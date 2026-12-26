@@ -166,7 +166,8 @@ import {Crowd} from './crowd.ts'
 import {Motors,motorModels} from './motors.ts'
 import {addPorcellino} from './porcellino.ts'
 import {CampusProps} from './site.ts'
-import {getModels,Person} from './people.ts'
+import {getModels,humans,Person} from './people.ts'
+import {reflectedPeople} from './vehicle-reflections.ts'
 import {Terrain} from './terrain.ts'
 import {Interiors} from './interiors.ts'
 import {Architecture} from './buildings.ts'
@@ -255,6 +256,8 @@ async function start(){
   bindFurniture(renderer,scene,rooms.group,camera,sun)
   depthBatch(renderer,scene,camera,gfx.walls,[arch.group,site.group])
   const masks=reflectionMasks(renderer,terrain,motors.sky)
+  const reflections=reflectedPeople(motors.sky,scene,humans)
+  canvas.addEventListener('webglcontextrestored',()=>{motors.moved=true})
   const silver=silverMirror(plan,camera,mobile,motors.sky.renderTarget.texture,gfx.time,gfx.air)
   if(silver){scene.add(silver);lake(gfx,silver)}
   addPorcellino(site,models.statue,motors.sky.renderTarget.texture)
@@ -1205,7 +1208,7 @@ async function start(){
     transit.group.visible=false
     if(silver)silver.visible=false
     presentDetail(scene,{arch,woods,terrain,site,grass},renderer)
-    motors.reflect(renderer,scene,gfx.air,draw=>masks.capture(eye,draw))
+    motors.reflect(renderer,scene,gfx.air,draw=>masks.capture(eye,draw),reflections)
     if(silver)silver.visible=terrain.group.visible
     transit.group.visible=true
     if(atrium)atrium.visible=!rooms.active&&camera.position.distanceToSquared(atrium.position)<(mobile?65:138)**2

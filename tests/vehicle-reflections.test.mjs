@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Motors} from '../src/motors.ts'
+import {reflectedPeople} from '../src/vehicle-reflections.ts'
+import {Bone,CubeCamera,Group,Scene,Vector3,WebGLCoordinateSystem,WebGLCubeRenderTarget} from 'three'
 
 function street(){
   const scene={},renderer={shadowMap:{autoUpdate:true}}
@@ -75,4 +77,176 @@ test('a failed reflection restores the scene and retries the next draw',()=>{
   motors.sky.update=update
   assert.equal(draw(1161),2)
   assert.equal(draw(1162),2)
+})
+
+function crossing(side=256){
+  const scene=new Scene(),root=new Group(),group=new Group(),model=new Group(),head=new Bone(),hand=new Bone()
+  root.add(group);group.add(model);model.add(head,hand);scene.add(root)
+  head.position.y=1.8;hand.position.set(.35,1,0)
+  group.position.set(0,0,-6)
+  const person={group,model,bones:{Head:head,HandL:hand}}
+  const cube=new CubeCamera(1.3,330,new WebGLCubeRenderTarget(side))
+  cube.position.y=1.5
+  const people=reflectedPeople(cube,scene,new Set([new WeakRef(person)]))
+  const motors=Object.assign(Object.create(Motors.prototype),{group:new Group(),sky:cube,moved:true})
+  const before={},target=cube.renderTarget
+  let out=before,face=4,level=2,passes=[],foreign=0
+  const renderer={
+    coordinateSystem:WebGLCoordinateSystem,xr:{enabled:true},shadowMap:{autoUpdate:true},
+    getRenderTarget:()=>out,getActiveCubeFace:()=>face,getActiveMipmapLevel:()=>level,
+    setRenderTarget(t,f=0,l=0){out=t;face=f;level=l},
+    render(s,cam){
+      assert.equal(s,scene);assert.equal(out,target);assert.equal(cube.children[face],cam)
+      assert(!renderer.xr.enabled&&!renderer.shadowMap.autoUpdate&&!motors.group.visible)
+      if(target.scissorTest){
+        assert(target.viewport.equals(target.scissor))
+        assert(target.viewport.z>0&&target.viewport.w>0)
+        assert(target.viewport.x>=0&&target.viewport.x+target.viewport.z<=side)
+        assert(target.viewport.y>=0&&target.viewport.y+target.viewport.w<=side)
+        // The cropped image must still land at the original texel.
+        const point=new Vector3(.2,1.6,-5)
+        const a=point.clone().project(cam),{x,y,z,w}=target.viewport
+        const q=cam.clone()
+        q.matrixWorldInverse.copy(cam.matrixWorldInverse);q.updateProjectionMatrix()
+        const b=point.project(q)
+        assert(Math.abs(x+(a.x+1)*z/2-(b.x+1)*side/2)<1e-9)
+        assert(Math.abs(y+(a.y+1)*w/2-(b.y+1)*side/2)<1e-9)
+        if(renderer.fail)throw Error('interrupted')
+      }
+      passes.push(face)
+    }
+  }
+  function draw(instant=0){
+    passes=[]
+    const air={reflectionKey:String(instant),vehicleSky:{instant,state:'steady',cloud:.3,
+      visibility:3000,sun:[0,1,0],moon:[0,-1,0],phase:.5}}
+    try{
+      motors.reflect(renderer,scene,air,fn=>{foreign++;fn()},people)
+    }finally{
+      assert(out===before&&face===4&&level===2)
+      assert(!target.scissorTest&&renderer.xr.enabled&&renderer.shadowMap.autoUpdate&&motors.group.visible)
+      assert.deepEqual(target.viewport.toArray(),[0,0,side,side])
+      assert.deepEqual(target.scissor.toArray(),[0,0,side,side])
+    }
+    return passes
+  }
+  return {person,scene,root,group,model,hand,renderer,draw,cube,full:()=>foreign}
+}
+test('nearby people refresh their old and new faces, even when the clock is stopped',()=>{
+  const {draw,root,group,hand,scene,full}=crossing()
+  assert.equal(draw().length,6)
+  assert.deepEqual(draw(),[])
+  hand.position.x+=.002
+  assert.deepEqual(draw(),[])
+  hand.position.x+=.018
+  assert.deepEqual(draw(),[5])
+  group.position.x=6
+  assert.deepEqual(draw(),[0,5])
+  group.position.z=0
+  assert.deepEqual(draw(),[0,5])
+  root.visible=false
+  assert.deepEqual(draw(),[0])
+  assert.deepEqual(draw(),[])
+  root.visible=true
+  assert.deepEqual(draw(),[0])
+  scene.remove(root)
+  assert.deepEqual(draw(),[0])
+  assert.deepEqual(draw(),[])
+  assert.equal(full(),1)
+})
+test('partial motion does not delay the next complete sky or advance distant actors',()=>{
+  const {draw,group,full}=crossing(128)
+  assert.equal(draw().length,6)
+  for(let i=1;i<10;++i){
+    group.position.z-=.1
+    assert.deepEqual(draw(i*100),[5])
+  }
+  assert.equal(draw(1000).length,6)
+  group.position.z=-60
+  assert.deepEqual(draw(1010),[5])
+  group.position.z=-55
+  assert.deepEqual(draw(1020),[])
+  assert.equal(full(),2)
+})
+test('a failed partial draw restores projection and queues a complete retry',()=>{
+  const {draw,cube,hand,renderer}=crossing()
+  draw()
+  const camera=cube.children[5]
+  const a=camera.projectionMatrix.clone(),b=camera.projectionMatrixInverse.clone()
+  hand.position.z+=1
+  renderer.fail=true
+  assert.throws(()=>draw(1),/interrupted/)
+  assert(a.equals(camera.projectionMatrix)&&b.equals(camera.projectionMatrixInverse))
+  renderer.fail=false
+  assert.equal(draw(2).length,6)
+  assert.deepEqual(draw(3),[])
+})
+
+test('moving figures reuse the solid depth, preserving material groups and foreground glazing',()=>{
+  const {draw,renderer,cube,scene,model,hand}=crossing()
+  const wall=new Group(),pane=new Group(),finish={},other={},frame={},top={},target=cube.renderTarget
+  const records=[],frames=new Map(),bindings={},log=[]
+  const item=(object,material,group=null)=>({object,material,group})
+  const list={transmissive:[],opaque:[],sort(){}},sort=list.sort
+  const gl={
+    DRAW_FRAMEBUFFER:1,READ_FRAMEBUFFER:2,COLOR_BUFFER_BIT:4,DEPTH_BUFFER_BIT:8,NEAREST:16,
+    bindFramebuffer(mode,fb){bindings[mode]=fb},
+    blitFramebuffer(...args){
+      assert.deepEqual(args,[0,0,256,256,0,0,256,256,12,16])
+      log.push(bindings[1].owner===target?'load':'save')
+    }
+  }
+  const original=renderer.render
+  let retired=0
+  Object.assign(renderer,{
+    autoClear:true,sortObjects:true,getContext:()=>gl,renderLists:{get:()=>list},
+    properties:{get:t=>frames.get(t)},initRenderTarget(t){
+      if(frames.has(t))return
+      frames.set(t,{__webglFramebuffer:Array.from({length:6},(_,i)=>({owner:t,i}))})
+      t.addEventListener('dispose',()=>{frames.delete(t);retired++})
+    },
+    render(s,cam){
+      original.call(this,s,cam)
+      const face=this.getActiveCubeFace()
+      const active=frames.get(target).__webglFramebuffer[face]
+      if(!target.scissorTest)bindings[1]=bindings[2]=active
+      list.opaque=[item(wall,finish,frame),item(model,other),item(wall,finish,top)]
+      list.sort()
+      for(const {object,material,group} of [...list.opaque,item(pane,other)]){
+        if(this.stop&&group===frame)throw Error('interrupted street')
+        log.push(group===frame?'frame':group===top?'top':object===model?'person':'glass')
+        object.onAfterRender(this,s,cam,{},material,group)
+      }
+      records.push(log.splice(0))
+    }
+  })
+  const set=renderer.setRenderTarget
+  renderer.setRenderTarget=(t,f,l)=>{
+    set(t,f,l)
+    if(t===target)bindings[1]=bindings[2]=frames.get(t).__webglFramebuffer[f]
+  }
+  renderer.initRenderTarget(target)
+  draw()
+  assert.equal(records.length,6)
+  for(const row of records)assert.deepEqual(row,['frame','top','save','person','glass'])
+  assert(!Object.hasOwn(wall,'onAfterRender'))
+  hand.position.z+=.3
+  draw()
+  assert.deepEqual(records.at(-1),['load','person','glass'])
+  assert.equal(list.sort,sort)
+  assert(renderer.autoClear)
+  assert.equal(scene.background,null)
+  renderer.stop=true
+  assert.throws(()=>draw(1200),/interrupted street/)
+  assert(!Object.hasOwn(wall,'onAfterRender'))
+  assert.equal(list.sort,sort)
+  renderer.stop=false
+  list.transmissive.push(item(pane,other))
+  draw(1201)
+  assert.deepEqual(records.at(-1),['frame','person','top','glass'])
+  hand.position.x+=.4
+  draw(1202)
+  assert.deepEqual(records.at(-1),['frame','person','top','glass'])
+  target.dispose()
+  assert.equal(retired,2)
 })

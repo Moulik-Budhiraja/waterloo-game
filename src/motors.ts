@@ -11,6 +11,7 @@ import {fleets} from './things/surface-weather-layer/vehicles.ts'
 import type {Ground} from './height.ts'
 import {Beams} from './streets-beams.ts'
 import type {Air} from './horizon.ts'
+import type {reflectedPeople} from './vehicle-reflections.ts'
 
 type Sky=NonNullable<Air['vehicleSky']>
 function drift(a:readonly number[],b:readonly number[]){
@@ -390,24 +391,29 @@ export class Motors {
   }
   private reflected=''
   private skyAtCapture?:Sky
-  reflect(renderer:T.WebGLRenderer,scene:T.Scene,air?:Air,capture?:(draw:()=>void)=>void){
+  reflect(renderer:T.WebGLRenderer,scene:T.Scene,air?:Air,capture?:(draw:()=>void)=>void,people?:ReturnType<typeof reflectedPeople>){
     const skyKey=air?.reflectionKey??''
     const sky=air?.vehicleSky
-    if(!this.moved&&(this.reflected===skyKey||sameSky(this.skyAtCapture,sky)))return
     if(!this.group.visible&&!skyKey)return
+    const full=this.moved||this.reflected!==skyKey&&!sameSky(this.skyAtCapture,sky)
+    const dirty=people?.changed(full)
+    if(!full&&!dirty)return
     const visible=this.group.visible
     this.group.visible=false
     const auto=renderer.shadowMap.autoUpdate
     renderer.shadowMap.autoUpdate=false
-    const update=()=>this.sky.update(renderer,scene)
-    const render=capture?()=>capture(update):update
+    const update=()=>people?people.snapshot(renderer):this.sky.update(renderer,scene)
+    const render=!full?()=>people!.draw(renderer):capture?()=>capture(update):update
+    this.moved=true
     try{
       if(air?.reflectionPass)air.reflectionPass(this.sky.position,render)
       else render()
     }
     finally{renderer.shadowMap.autoUpdate=auto;this.group.visible=visible}
-    this.reflected=skyKey
-    this.skyAtCapture=sky
+    if(full){
+      this.reflected=skyKey
+      this.skyAtCapture=sky
+    }
     this.moved=false
   }
 }
