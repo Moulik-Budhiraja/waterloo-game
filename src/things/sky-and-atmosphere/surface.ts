@@ -1,3 +1,4 @@
+import {bindings} from '../clouds/binding.ts'
 import {bankInputs,bankShader,type Bank} from '../fog-and-mist/column.ts'
 import * as T from 'three'
 import type {Interiors} from '../../interiors.ts'
@@ -63,6 +64,14 @@ vec3 throughAir(vec3 light){
   vec3 v=columnDelta;
   float d=length(v);
   float t=exteriorStart(v);
+  #ifdef COLUMN_CLOUD
+    vec2 airUV=.5+(254./512.)*v.xz/max(.00001,d-v.y);
+    vec4 cloudSegment=texture2D(vapourColumn,airUV);
+    light*=cloudSegment.a;
+    #ifndef COLUMN_ADDITIVE
+      light+=cloudSegment.rgb;
+    #endif
+  #endif
   float f=clamp((cameraPosition.y+v.y)/96.,0.,2.);
   vec3 ext=mix(columnLight[0],columnLight[4],f);
   vec3 tau=ext*(d*(1.-t));
@@ -178,6 +187,10 @@ export function surfaces(renderer:T.WebGLRenderer,scene:T.Scene,sky:T.Mesh,rooms
       compile.call(m,shader,r)
       shader.uniforms={...shader.uniforms,...uniforms}
       extendColumn(shader,additive)
+      if(suffix.endsWith('-cloud')){
+        shader.uniforms.vapourColumn=bindings.get(renderer)!.map
+        shader.fragmentShader='#define COLUMN_CLOUD\nuniform sampler2D vapourColumn;\n'+shader.fragmentShader
+      }
       if(indoor)shader.fragmentShader='#define COLUMN_ROOM\n'+shader.fragmentShader
       if(kind){
         if(kind===4){
@@ -210,7 +223,9 @@ export function surfaces(renderer:T.WebGLRenderer,scene:T.Scene,sky:T.Mesh,rooms
     const kind=inspection.classify?.(o)??0
     const additive=m.blending===T.AdditiveBlending
     const indoor=uniforms.columnEdges.value>0
-    const suffix=tag+(indoor?'-room':'')+(additive?'-add':'-lit')+'-'+kind
+    const cloud=bindings.get(renderer)
+    const volume=cloud?.map.value&&cloud.uniforms.vapourActive.value
+    const suffix=tag+(indoor?'-room':'')+(additive?'-add':'-lit')+'-'+kind+(volume?'-cloud':'')
     if(active?!props.currentProgram?.cacheKey.endsWith(suffix):props.currentProgram?.cacheKey.includes(tag))m.needsUpdate=true
     if(!active)return direct.call(renderer,c,s,g,m,o,group)
     // Three retains the last uniform map across previously cached programs.
@@ -221,6 +236,7 @@ export function surfaces(renderer:T.WebGLRenderer,scene:T.Scene,sky:T.Mesh,rooms
     }
     if(props.uniforms&&props.uniforms.columnLight!==uniforms.columnLight)
       props.uniforms={...props.uniforms,...uniforms}
+    if(volume&&props.uniforms)props.uniforms.vapourColumn=cloud!.map
     if(kind&&props.uniforms)props.uniforms.columnProbe=probe
     let variant=variants.get(m)
     if(!variant||variant.suffix!==suffix||variant.key!==m.customProgramCacheKey||variant.compile!==m.onBeforeCompile){

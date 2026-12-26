@@ -1,3 +1,4 @@
+import {shader as clouds} from './things/clouds/shader.ts'
 import * as T from 'three'
 import {sampleSky,scatter,solarPath} from './things/sky-and-atmosphere/shader.ts'
 
@@ -145,6 +146,9 @@ export function firmament(air:Air,sky:T.Texture,time:{value:number}){
       #ifdef AIR_ANALYTIC
         ${scatter}
       #endif
+      #if defined(AIR_TABLE) || defined(AIR_ANALYTIC)
+        ${clouds}
+      #endif
       uniform float isolateSky,replaceClouds;
       uniform sampler2D skyTex;
       uniform float time,moonPhase;
@@ -167,10 +171,11 @@ export function firmament(air:Air,sky:T.Texture,time:{value:number}){
         #if defined(AIR_TABLE) || defined(AIR_ANALYTIC)
           col+=vec3(.65,.76,1.)*flash;
         #endif
+        vec3 clearAir=col;
         if(isolateSky<.5){
         float h=max(0.,r.y),vis=smoothstep(.005,.202,h);
         float cloud=smoothstep(.06,.51,cloudiness);
-        float blanket=smoothstep(.48,1.,cloudiness);
+        float blanket=smoothstep(.48,1.,cloudiness)*(1.-replaceClouds);
         vec3 windDir=vec3(wind.x,0.,wind.y);
         // Slowly advect the high and low cloud layers at different rates.
         // Crossfade two advection passes. At each wrap the outgoing
@@ -206,7 +211,7 @@ export function firmament(air:Air,sky:T.Texture,time:{value:number}){
           vec2 p=skyUv(r)*vec2(1392.,696.);
           float dice=sparkle(floor(p));
           float star=smoothstep(.994,1.,dice)*(1.-smoothstep(.04,.32,length(fract(p)-.5)));
-          col+=vec3(.56,.74,.94)*star*vis*twilight*(1.-cloudiness)*.73;
+          col+=vec3(.56,.74,.94)*star*vis*twilight*(1.-cloudiness*(1.-replaceClouds))*.73;
           vec3 ax=normalize(cross(toMoon,abs(toMoon.y)>.99999?vec3(1.,0.,0.):vec3(0.,1.,0.)));
           vec2 circle=vec2(dot(r,ax),dot(r,cross(ax,toMoon)))/.0132;
           float d=length(circle);
@@ -221,6 +226,9 @@ export function firmament(air:Air,sky:T.Texture,time:{value:number}){
           col=mix(lowSky,col,smoothstep(-.012,.068,h));
         #endif
         }
+        #if defined(AIR_TABLE) || defined(AIR_ANALYTIC)
+          if(replaceClouds>.5&&isolateSky<.5)col=vapourSky(col,cameraPosition,r,clearAir);
+        #endif
         gl_FragColor=vec4(col,1.);
         #include <colorspace_fragment>
       }`

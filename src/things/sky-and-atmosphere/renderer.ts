@@ -1,3 +1,5 @@
+import {bindings} from '../clouds/binding.ts'
+import {shader as cloudShader,uniforms as cloudUniforms} from '../clouds/shader.ts'
 import {bankInputs} from '../fog-and-mist/column.ts'
 import * as T from 'three'
 import type {Graphics} from '../../graphics.ts'
@@ -50,7 +52,7 @@ export function rendererSky(renderer:T.WebGLRenderer,gfx:Graphics,scene:T.Scene,
   const diffuse=texture(size,size)
   const bank=bankInputs()
   const uniforms={...bank.uniforms,
-    ...legacy.uniforms,toSun:air.toSun,airDiffuse:{value:diffuse},airTable:{value:null as T.Texture|null},
+    ...legacy.uniforms,...cloudUniforms(),toSun:air.toSun,airDiffuse:{value:diffuse},airTable:{value:null as T.Texture|null},
     airM:{value:0},airGain:{value:new T.Vector3()},airHeight:{value:0},airFill:{value:new T.Vector3()},airGround:{value:new T.Vector3()},
     species:{value:new T.Vector2(1,1)},isolateSky:{value:0},replaceClouds:{value:0}
   }
@@ -59,6 +61,21 @@ export function rendererSky(renderer:T.WebGLRenderer,gfx:Graphics,scene:T.Scene,
   const analytic=variant('AIR_ANALYTIC'),lookup=variant('AIR_TABLE')
   const pass=new T.ShaderMaterial({uniforms,vertexShader:screenVertex,fragmentShader:tableFragment,depthTest:false,depthWrite:false})
   const mesh=new T.Mesh(geometry,pass)
+  const eye={value:new T.Vector3()}
+  const mirror=new T.ShaderMaterial({uniforms:{...uniforms,cloudEye:eye},vertexShader:screenVertex,
+    depthTest:false,depthWrite:false,fragmentShader:cloudShader+`
+    uniform sampler2D airTable;
+    uniform vec3 cloudEye;
+    void main(){
+      vec2 uv=gl_FragCoord.xy/vec2(191.,108.);
+      float row=(gl_FragCoord.y-.5)/107.,lon=(gl_FragCoord.x-95.5)*.03306939635;
+      float q=(row-.28)/(row<.28?.28:.72),lat=1.570796327*q*abs(q);
+      vec3 dir=vec3(cos(lon)*cos(lat),sin(lat),sin(lon)*cos(lat));
+      gl_FragColor=vec4(vapourSky(texture2D(airTable,uv).rgb,cloudEye,dir),1.);
+    }`})
+  const reflected=new T.Mesh(geometry,mirror)
+  reflected.frustumCulled=false
+  let reflection:T.WebGLRenderTarget|undefined,mirrorKey=''
   mesh.frustumCulled=false
   let mode:Mode='automatic',held=false,job:Job|undefined,obsolete:Job|undefined
   let layerMap:ReturnType<typeof texture>|undefined,uploaded:Float32Array|undefined
@@ -112,7 +129,7 @@ export function rendererSky(renderer:T.WebGLRenderer,gfx:Graphics,scene:T.Scene,
       return {output,dispose}
     }catch(error){dispose();throw error}
   },clock)
-  function lost(){legacyView();uploaded=undefined;analyticOK=false;life.lost()}
+  function lost(){mirrorKey='';legacyView();uploaded=undefined;analyticOK=false;life.lost()}
   function restore(){if(active){held=false;life.retry()}}
   const canvas=renderer.domElement
   canvas.addEventListener('webglcontextlost',lost)
@@ -133,7 +150,7 @@ export function rendererSky(renderer:T.WebGLRenderer,gfx:Graphics,scene:T.Scene,
   }
   // Extension readers are arbitrary CPU functions of ray and distance.
   // Sample them only on registration, movement or revision change.
-  function layered(world:Atmosphere,frame:Frame,model:Model){
+  function layered(world:Atmosphere,frame:Frame,model:Model,skip?:string){
     const tex=layerMap??=texture(width,height)
     peak=Math.max(peak,bytes())
     for(let y=0;y<height;y++){
@@ -141,7 +158,7 @@ export function rendererSky(renderer:T.WebGLRenderer,gfx:Graphics,scene:T.Scene,
       for(let x=0;x<width;x++){
         const lon=(x/(width-1)-.5)*Math.PI*2
         const dir:RGB=[Math.cos(a)*Math.cos(lon),Math.sin(a),Math.cos(a)*Math.sin(lon)]
-        const value=world.sky(frame,dir,model)
+        const value=world.sky(frame,dir,model,skip)
         for(let c=0;c<3;c++)tex.image.data[(y*width+x)*4+c]=half(Math.min(65504,value[c]))
       }
     }
@@ -158,18 +175,27 @@ export function rendererSky(renderer:T.WebGLRenderer,gfx:Graphics,scene:T.Scene,
     air.sunGlow.value.fromArray(frame.direct)
     upload(model,origin.y)
     bank.bind(world.providers.bank,model,origin)
-    air.reflectionKey=[frame.generation,...sun,...frame.moonDirection,frame.moonPhase,frame.cloud,
+    const clouds=bindings.get(renderer)
+    const enabled=!!clouds?.bind(frame,model)
+    if(clouds){
+      Object.assign(uniforms,clouds.uniforms)
+      Object.assign(mirror.uniforms,clouds.uniforms)
+    }
+    uniforms.vapourActive.value=Number(enabled)
+    const other=world.providers.count-Number(!!clouds&&world.providers.has('clouds'))
+    const cpu=world.providers.cpuCount-Number(!!clouds&&world.providers.has('clouds'))
+    air.reflectionKey=[enabled?clouds?.version():'',frame.generation,...sun,...frame.moonDirection,frame.moonPhase,frame.cloud,
       model.m,world.providers.version,air.flash.value].join('/')
-    uniforms.replaceClouds.value=Number(world.providers.has('clouds'))
+    uniforms.replaceClouds.value=Number(enabled||(!clouds&&world.providers.has('clouds')))
     const output=life.resource?.output
     let map:T.Texture|undefined
-    if(!world.providers.cpuCount&&layerMap){layerMap.dispose();layerMap=undefined}
+    if(!cpu&&layerMap){layerMap.dispose();layerMap=undefined}
     if(output){
       // With no azimuthal layers the air column is symmetric about the
       // solar meridian. Fold the lookup there without moving any samples.
-      const fold=mode!=='full'&&!world.providers.count
+      const fold=mode!=='full'&&!other&&!enabled
       const horizontal=Math.hypot(sun[0],sun[2])
-      if(horizontal>1e-8&&!world.providers.count)air.airBasis.value.set(sun[0]/horizontal,sun[2]/horizontal)
+      if(horizontal>1e-8&&!other&&!enabled)air.airBasis.value.set(sun[0]/horizontal,sun[2]/horizontal)
       else air.airBasis.value.set(1,0)
       air.airFold.value=Number(fold)
       columns=fold?halfWidth:width
@@ -177,10 +203,10 @@ export function rendererSky(renderer:T.WebGLRenderer,gfx:Graphics,scene:T.Scene,
       // World direction parameterisation excludes projection and horizontal
       // translation unless a local layer consumes them.
       const next=[...sun,model.m,frame.cloud,origin.y,world.providers.version,
-        ...(world.providers.count?[frame.revision,origin.x,origin.z]:[])].join('/')
+        enabled,...(other?[frame.revision,origin.x,origin.z]:[])].join('/')
       try{
         if(key!==next){
-          if(world.providers.cpuCount)layered(world,frame,model)
+          if(cpu)layered(world,frame,model,clouds?'clouds':undefined)
           else {renderTo(output,mesh);draws++}
           key=next;refreshes++
         }
@@ -192,6 +218,16 @@ export function rendererSky(renderer:T.WebGLRenderer,gfx:Graphics,scene:T.Scene,
     air.physicalSky.value=Number(!!map)
     air.reflectionMap.value=map??photo
     uniforms.airTable.value=map??null
+    if(enabled&&map){
+      const next=[key,air.reflectionKey,origin.x,origin.y,origin.z].join('/')
+      if(next!==mirrorKey){
+        eye.value.set(origin.x,origin.y,origin.z)
+        reflection??=target(width,height)
+        renderTo(reflection,reflected)
+        mirrorKey=next
+      }
+      air.reflectionMap.value=reflection!.texture
+    }else if(reflection){reflection.dispose();reflection=undefined;mirrorKey=''}
     sky.material=map&&mode!=='analytic'?lookup:analytic
     if(!analyticOK){
       try{
@@ -239,7 +275,7 @@ export function rendererSky(renderer:T.WebGLRenderer,gfx:Graphics,scene:T.Scene,
     canvas.removeEventListener('webglcontextrestored',restore)
     life.stop();legacyView()
     air.skyChanged=previous
-    analytic.dispose();lookup.dispose();pass.dispose();geometry.dispose();diffuse.dispose();layerMap?.dispose()
+    reflection?.dispose();mirror.dispose();analytic.dispose();lookup.dispose();pass.dispose();geometry.dispose();diffuse.dispose();layerMap?.dispose()
     layerMap=undefined;job=obsolete=undefined;uploaded=undefined
   }
   life.retry()
