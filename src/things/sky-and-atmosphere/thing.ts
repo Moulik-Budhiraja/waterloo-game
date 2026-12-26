@@ -5,14 +5,22 @@ import type {Ephemeris} from '../sun-moon-ephemeris/index.ts'
 import {views} from '../sun-moon-ephemeris/live.ts'
 import {graphics} from '../material-library/bridge.ts'
 import {registerCapture} from '../capture-harness/thing.ts'
-import {atmosphere,materialInputs} from './service.ts'
+import type {Point} from './optics.ts'
+import {atmosphere,materialInputs,type Frame} from './service.ts'
 import {rendererSky} from './renderer.ts'
 import {controls,manualClock} from './qa.ts'
 import {flightPass} from './flight.ts'
 import {surfaces} from './surface.ts'
 import {wall} from './recovery.ts'
 
-type Binding={flight?:ReturnType<typeof flightPass>,draw:(camera:PerspectiveCamera,flight:boolean)=>void,qa?:ReturnType<typeof controls>}
+type ViewHook=(frame:Frame|undefined,anchor:Point,clouds:boolean)=>void
+export function bindSkyView(gfx:object,hook:ViewHook){
+  const binding=bindings.get(gfx)
+  if(!binding||binding.hook)throw Error('Unavailable sky view')
+  binding.hook=hook
+  return ()=>{if(binding.hook===hook)delete binding.hook}
+}
+type Binding={hook?:ViewHook,flight?:ReturnType<typeof flightPass>,draw:(camera:PerspectiveCamera,flight:boolean)=>void,qa?:ReturnType<typeof controls>}
 const bindings=new WeakMap<object,Binding>()
 export const aerialSky=(gfx:object)=>bindings.get(gfx)?.flight
 export const skyQA=(gfx:object)=>bindings.get(gfx)?.qa
@@ -50,6 +58,10 @@ export default {
     const aerial=flightPass(ctx.gfx,column.worlds)
     const {air}=ctx.gfx,prior=air.reflectionPass
     let current:ReturnType<typeof world.service.frame>|undefined
+    let anchor:Point=ctx.player
+    function notify(frame:Frame|undefined,p:Point){
+      bindings.get(ctx.gfx)?.hook?.(frame,p,world.providers.has('clouds'))
+    }
     const cube:NonNullable<typeof prior>=(position,draw)=>{
       const frame=current
       if(!frame){draw();return}
@@ -58,21 +70,24 @@ export default {
       // between faces, then restore the exact observer for the main pass.
       const origin={x:position.x,y:position.y,z:position.z}
       try{
-        gpu.bind(world,{...frame,origin})
-        column.bind(model,origin,world.providers.bank)
+        const borrowed=bindings.get(ctx.gfx)?.hook?world.service.frame({position:origin},origin):{...frame,origin}
+        notify(gpu.bind(world,borrowed)?borrowed:undefined,origin)
+        column.bind(world.profile(borrowed),origin,world.providers.bank)
         draw()
       }finally{
-        gpu.bind(world,frame)
+        notify(gpu.bind(world,frame)?frame:undefined,anchor)
         column.bind(model,frame.origin,world.providers.bank)
       }
     }
     air.reflectionPass=cube
     ctx.onCleanup(()=>{if(air.reflectionPass===cube)air.reflectionPass=prior})
     bindings.set(ctx.gfx,{qa,draw(c,flight){
-      const frame=world.service.frame(c,flight?c.position:undefined)
+      anchor=flight||c!==ctx.camera?c.position:ctx.player
+      const frame=world.service.frame(c,anchor)
       ctx.gfx.sky.position.copy(c.position)
       const active=gpu.bind(world,frame)
       current=active?frame:undefined
+      notify(current,anchor)
       this.flight=active?aerial:undefined
       column.bind(active?world.profile(frame):undefined,frame.origin,world.providers.bank)
       contribute(active?frame:undefined)
