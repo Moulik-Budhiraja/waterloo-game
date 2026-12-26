@@ -36,14 +36,14 @@ const wall=panel(0),glass=panel(.75),east=new Vector3(.8,.6,0)
 export function fixture(p:Position,mode:NonNullable<Conditions['light']>){
   return typeof mode==='number'?mode:mode==='split'?Number(p.x>=49.5):trace(p,east,mode==='glass'?glass:wall)
 }
-export function blockers(ctx:Context){
+export function blockers(ctx:Context,focus:Position=centre){
   const objects:Mesh[]=[]
   ctx.scene.traverse(o=>{
     if(eligible(o)&&fixed(o)&&kindOf(o)!=='leaves'&&!o.geometry.attributes.bough)objects.push(o)
   })
-  const cast=scenery(snapshot(objects,centre,reach+24))
+  const cast=scenery(snapshot(objects,focus,reach+24))
   const woods=forests.get(ctx.city)
-  const trees=[...new Set(woods?.grid.around(centre.x,centre.z,reach+32)??[])]
+  const trees=[...new Set(woods?.grid.around(focus.x,focus.z,reach+32)??[])]
   return (p:Position,d:Vector3)=>{
     let L=trace(p,d,cast)
     if(!L)return 0
