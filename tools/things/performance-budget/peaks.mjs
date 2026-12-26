@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {natural} from './account.mjs'
-import {sceneCeilings} from './ledger.mjs'
+import {sceneCeilings,verifyPairCosts} from './ledger.mjs'
 import {grid} from '../night-light-rendering/density.mjs'
 
 // These owners reach capacity in a dedicated room, service or rendering test.
@@ -267,7 +267,12 @@ export function measuredPeak(d,c,runs,pairs,record){
  const {owner,peak}=d,fixture=stressCase(owner)
  if(!d.cases.includes(c.id))return false
  const samples=runs.map(r=>r.draw.inventory.find(item=>item.owner===owner))
- if(!fixture)return samples.some(item=>item?.active.length===peak)
+ if(!fixture){
+   if(owner!=='ambient-light-and-occlusion'||peak!==2||samples.length!==3||pairs?.length!==3)return false
+   const complete=ids=>Array.isArray(ids)&&ids.length===2&&ids.includes('substrates')&&ids.includes('field')
+   return complete(d.resources)&&samples.every(item=>item?.peak===peak&&item.cases?.includes(c.id)&&
+     complete(item.resources)&&complete(item.active))
+ }
  if(c.id!==fixture||!record)return false
  validatePeak(d,c.device,record)
  assert.equal(runs.length,3)
@@ -289,15 +294,9 @@ export function measuredPeak(d,c,runs,pairs,record){
    sameIds(full.active,expected)
    if(owner==='campus-room-registry'||owner==='uw-course-timetable'){
      assert.deepEqual(control.active,[])
-     assert.equal(full.calls,0)
-     assert.equal(full.triangles,0)
+     assert.ok(full.calls===0&&full.triangles===0)
    }
-   assert.deepEqual(exclusive,full.spans.slice(1))
-   for(const [i,key] of ['calls','triangles'].entries()){
-     const differences=full.draws.map((frame,t)=>natural(natural(frame[i])-natural(control.draws[t][i])))
-     assert.equal(full[key],Math.max(...differences))
-   }
-   assert.equal(full.graphics,Math.max(0,natural(full.storage)-natural(control.storage)))
+   verifyPairCosts({full,control,exclusive},c.ticks)
  }
  return true
 }

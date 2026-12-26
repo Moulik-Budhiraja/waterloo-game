@@ -120,3 +120,24 @@ test('a diagnostic population cannot cover another case or replace measured cont
    assert.throws(()=>measuredPeak(d,c,copy,paired,record))
  }
 })
+
+test('ambient coverage needs both declared resources on each of the three runs',()=>{
+ const d={owner:'ambient-light-and-occlusion',cases:['budget-quad','budget-shops'],
+   peak:2,resources:['substrates','field'],active:['substrates','field']}
+ const runs=Array.from({length:3},()=>({draw:{inventory:[structuredClone(d)]}}))
+ const pairs=[{},{},{}]
+ const covered=(r,p=pairs,descriptor=d)=>measuredPeak(descriptor,{id:'budget-quad'},r,p)
+ runs[1].draw.inventory[0].active.reverse()
+ assert.ok(covered(runs))
+ assert.equal(covered(runs.slice(1)),false)
+ assert.equal(covered(runs,pairs.slice(1)),false)
+ assert.equal(covered(runs,pairs,{...d,resources:['a','b']}),false)
+ const altered=structuredClone(runs)
+ altered[1].draw.inventory[0].resources=['a','b']
+ assert.equal(covered(altered),false)
+ for(const ids of [[],['field'],['field','field'],['a','b'],['field','substrates','third']]){
+   const copy=structuredClone(runs)
+   copy[1].draw.inventory[0].active=ids
+   assert.equal(covered(copy),false)
+ }
+})

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {natural} from './account.mjs'
 import {percentile} from './passes.mjs'
+import {inspectPair} from './owner-evidence.mjs'
 
 // Geekbench 7 single-core scores. This is a scheduling proxy, not GPU calibration.
 // Draws, triangles and storage are measured directly at each target layout.
@@ -53,6 +54,35 @@ export function grade(owner,device,id,values,limits){
    return {owner,device,case:id,metric,value,limit,unit:metric.endsWith('Ms')?'ms':metric,difference:value-limit,over:value>limit}
  })
 }
+// Draw counts include the initial render. Timing covers only intervals
+// after it. Numeric equality accepts either sign of zero after a JSON trip.
+export function verifyPairCosts({full,control,exclusive},ticks){
+ const peaks=[0,0]
+ for(const side of [full,control]){
+   assert.ok(Array.isArray(side.draws)&&side.draws.length===ticks+1,'Incomplete paired draws')
+   if(side===full||'spans' in side){
+     assert.ok(Array.isArray(side.spans)&&side.spans.length===ticks+1,'Incomplete paired spans')
+     for(const v of side.spans)valid('percentileMs',v)
+   }
+ }
+ assert.ok(Array.isArray(exclusive)&&exclusive.length===ticks)
+ for(let t=0;t<=ticks;t++){
+   const a=full.draws[t],b=control.draws[t]
+   assert.ok(Array.isArray(a)&&Array.isArray(b)&&a.length===2&&b.length===2,'Invalid paired draw')
+   for(let i=0;i<2;i++)peaks[i]=Math.max(peaks[i],natural(natural(a[i])-natural(b[i])))
+   if(t)assert.ok(exclusive[t-1]===full.spans[t],'Incorrect exclusive span at tick '+t)
+ }
+ assert.ok(full.calls===peaks[0]&&full.triangles===peaks[1],'Incorrect paired submission peak')
+ if('memory' in full||'memory' in control||'startup' in full||'startup' in control){
+   // Lighting reports the allocating owner's handle peak, which can differ
+   // from the difference between the two whole-scene storage peaks.
+   assert.equal(full.startup?.owner,control.startup?.owner)
+   inspectPair(full.startup?.owner,{full,control},ticks)
+ }else{
+   const graphics=Math.max(0,natural(full.storage)-natural(control.storage))
+   assert.ok(full.graphics===graphics,'Incorrect paired graphics charge')
+ }
+}
 export function contribution(pairs){
  assert.equal(pairs.length,3)
  const delta=[],floor=[]
@@ -60,8 +90,10 @@ export function contribution(pairs){
  for(const [i,{full,control,exclusive,order}] of pairs.entries()){
    assert.equal(order,i===1?'control':'full')
    assert.deepEqual(full.parity,control.parity)
-   assert.ok(full.parity && full.intervals.length && full.intervals.length===control.intervals.length)
+   assert.ok(full.intervals.length && full.intervals.length===control.intervals.length)
+   assert.ok(Array.isArray(full.parity)&&full.parity.length===full.intervals.length+1,'Incomplete paired replay')
    assert.equal(exclusive.length,full.intervals.length)
+   verifyPairCosts(pairs[i],full.intervals.length)
    delta.push(Math.max(0,percentile(full.intervals)-percentile(control.intervals)))
    const sorted=exclusive.map(v=>valid('percentileMs',v)).sort((a,b)=>a-b)
    floor.push(sorted[Math.ceil(sorted.length*.95)-1])
