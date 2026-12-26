@@ -59,7 +59,7 @@ export default {
     const {air}=ctx.gfx,prior=air.reflectionPass
     let current:ReturnType<typeof world.service.frame>|undefined
     let anchor:Point=ctx.player
-    function notify(frame:Frame|undefined,p:Point){
+    function bindMoonFrame(frame:Frame|undefined,p:Point){
       bindings.get(ctx.gfx)?.hook?.(frame,p,world.providers.has('clouds'))
     }
     const cube:NonNullable<typeof prior>=(position,draw)=>{
@@ -71,11 +71,11 @@ export default {
       const origin={x:position.x,y:position.y,z:position.z}
       try{
         const borrowed=bindings.get(ctx.gfx)?.hook?world.service.frame({position:origin},origin):{...frame,origin}
-        notify(gpu.bind(world,borrowed)?borrowed:undefined,origin)
+        bindMoonFrame(gpu.bind(world,borrowed)?borrowed:undefined,origin)
         column.bind(world.profile(borrowed),origin,world.providers.bank)
         draw()
       }finally{
-        notify(gpu.bind(world,frame)?frame:undefined,anchor)
+        bindMoonFrame(gpu.bind(world,frame)?frame:undefined,anchor)
         column.bind(model,frame.origin,world.providers.bank)
       }
     }
@@ -87,7 +87,7 @@ export default {
       ctx.gfx.sky.position.copy(c.position)
       const active=gpu.bind(world,frame)
       current=active?frame:undefined
-      notify(current,anchor)
+      bindMoonFrame(current,anchor)
       this.flight=active?aerial:undefined
       column.bind(active?world.profile(frame):undefined,frame.origin,world.providers.bank)
       contribute(active?frame:undefined)
