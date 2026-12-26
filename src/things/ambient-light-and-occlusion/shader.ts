@@ -124,7 +124,13 @@ vec3 ambientChange(vec3 point,vec3 face,vec3 shading,out vec4 weights,out vec3 l
 `
 type Uniforms=ReturnType<typeof uniforms>
 export function bindMaterial(m:T.Material,values:Uniforms,qa:boolean,air?:Graphics["air"]){
-  const compile=m.onBeforeCompile,key=m.customProgramCacheKey,original=key.call(m)
+  return materialBinding(m,values,qa,air).attach()
+}
+// Explicit materials must return to their weather hook after every view.
+// Keep the functions for reuse while the underlying hooks stay the same.
+export function materialBinding(m:T.Material,values:Uniforms,qa:boolean,air?:Graphics["air"]){
+  const compile=m.onBeforeCompile,key=m.customProgramCacheKey
+  let original:string
   const wrapped:typeof compile=function(s,r){
     compile.call(m,s,r)
     const ground=s.fragmentShader.includes('vec4 groundMask=')
@@ -177,10 +183,19 @@ export function bindMaterial(m:T.Material,values:Uniforms,qa:boolean,air?:Graphi
       #include <opaque_fragment>`)
   }
   const cache=()=>(key===T.Material.prototype.customProgramCacheKey?original:key.call(m))+'-ambient-v2-'+(tracked.get(m)?.kind??roles.get(m)??m.type)+(qa?'-qa':'')
-  m.customProgramCacheKey=cache;m.onBeforeCompile=wrapped;m.needsUpdate=true
-  return ()=>{
+  function restore(){
     if(m.onBeforeCompile===wrapped)m.onBeforeCompile=compile
     if(m.customProgramCacheKey===cache)m.customProgramCacheKey=key
     m.needsUpdate=true
+  }
+  return {
+    matches(current?:Graphics["air"]){
+      return air===current&&compile===m.onBeforeCompile&&key===m.customProgramCacheKey
+    },
+    attach(){
+      original=key.call(m)
+      m.customProgramCacheKey=cache;m.onBeforeCompile=wrapped;m.needsUpdate=true
+      return restore
+    }
   }
 }
