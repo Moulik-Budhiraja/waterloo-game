@@ -8,7 +8,7 @@ import {links} from '../game-clock/live.ts'
 import {circuit,receiver,releaseCircuit} from './material.ts'
 import {anchors,animated,buildings,socketsByOwner} from './anchors.ts'
 import {hue,junctions,signalOn,sockets,type Signal} from './surfaces.ts'
-import {Sockets,lens,head} from './vehicles.ts'
+import {Sockets,lens,head,movingSource} from './vehicles.ts'
 import {source,world,type Fixture,type Source} from './photometry.ts'
 import type {registry} from './index.ts'
 import type {Rendering} from './renderer.ts'
@@ -218,7 +218,8 @@ export function collect(ctx:Context,host:ReturnType<typeof registry>,scene:Rende
         rows.push({...row,id,key:id,gate:'owner',dimmer})
       }
     }
-    const unique=new Map(rows.map(r=>[r.key,r]))
+    const unique=new Map<string,Fixture>()
+    for(const row of rows)unique.set(row.key,row)
     const staged:Source[]=[]
     for(const signal of signals){
       let pair=phases.get(signal)
@@ -229,7 +230,7 @@ export function collect(ctx:Context,host:ReturnType<typeof registry>,scene:Rende
       staged.push(pair[+signalOn(signal,ctx.gfx.time.value,ctx.gfx.junctionLens.value)])
     }
     for(const row of unique.values()){
-      try{staged.push(source('motion',row,1));faults.delete(row.id)}
+      try{staged.push(movingSource(row));faults.delete(row.id)}
       catch(error){
         if(!faults.has(row.id))console.warn('Invalid moving light',row.id,error)
         faults.add(row.id)

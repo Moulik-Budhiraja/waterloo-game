@@ -25,7 +25,7 @@ export function point(p:Vec){
   return Object.freeze({x:p.x,y:p.y,z:p.z})
 }
 const dot=(a:Vec,b:Vec)=>a.x*b.x+a.y*b.y+a.z*b.z
-function normalize(p:Vec){
+export function normalize(p:Vec){
   const {x,y,z}=point(p),length=Math.hypot(x,y,z)
   requireLight(length>0)
   return point({x:x/length,y:y/length,z:z/length})
