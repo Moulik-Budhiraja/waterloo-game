@@ -234,7 +234,10 @@ export class Solver {
     const handled=new Set<string>()
     while(time<dt-1e-12){
       const left=dt-time,pairs=this.space.pairs(left,undefined,bodies,joints)
-      let first=left
+      // A new joint island resolves at the start pose. Once any row
+      // fixes the split at zero, later sweeps cannot shorten it. Still
+      // visit all overlaps, including sensor exits and handled pairs.
+      let first=start&&joints.length?0:left
       for(const b of bodies)if(b.drive)first=Math.min(first,Math.max(0,b.drive.to.t-(this.tick-1)*dt-time))
       for(const p of pairs){
         const {a,b}=p
@@ -253,14 +256,14 @@ export class Solver {
           }
           continue
         }
+        if(!first)continue
         const hit=sweepTime(p,left,false,initial)
         if(hit!==undefined)first=Math.min(first,hit)
       }
-      for(const j of joints){
+      if(first)for(const j of joints){
         const taut=j.taut(left)
         if(taut!==undefined)first=Math.min(first,taut)
       }
-      if(start&&joints.length)first=0
       if(first>0){
         for(const b of bodies)b.advance(first)
         time+=first

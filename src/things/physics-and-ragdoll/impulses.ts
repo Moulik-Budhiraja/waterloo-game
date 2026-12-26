@@ -84,14 +84,20 @@ function relative(c:Contact,a:Body,b:Body){
   rel.crossVectors(a.w,c.armA).add(a.v)
   return b.mode==='static'?rel:rel.sub(vb.crossVectors(b.w,c.armB).add(b.v))
 }
-function push(c:Contact,a:Body,b:Body,v:V){
+// Apply each component in place. The two moment arms have opposite
+// signs, and each row must see the preceding row's new angular speed.
+function push(c:Contact,a:Body,b:Body,x:number,y:number,z:number){
   if(c.imB){
-    b.v.addScaledVector(v,c.imB)
-    b.twist(opposite.crossVectors(c.armB,v))
+    const {v,momentum:m}=b,r=c.armB
+    v.x+=x*c.imB;v.y+=y*c.imB;v.z+=z*c.imB
+    m.x+=r.y*z-r.z*y;m.y+=r.z*x-r.x*z;m.z+=r.x*y-r.y*x
+    b.w.copy(m).applyMatrix3(b.inverse)
   }
   if(c.imA){
-    a.v.addScaledVector(v,-c.imA)
-    a.twist(opposite.crossVectors(v,c.armA))
+    const {v,momentum:m}=a,r=c.armA
+    v.x+=x*-c.imA;v.y+=y*-c.imA;v.z+=z*-c.imA
+    m.x+=y*r.z-z*r.y;m.y+=z*r.x-x*r.z;m.z+=x*r.y-y*r.x
+    a.w.copy(m).applyMatrix3(a.inverse)
   }
 }
 function tangentK(b:Body,arm:V,n:V,im:number){
@@ -105,18 +111,19 @@ export function solve(c:Contact){
   const speed=relative(c,a,b).dot(n)
   const next=Math.max(0,c.impulse+(speed+c.rebound)/c.K)
   if(next!==c.impulse){
-    push(c,a,b,work.copy(n).multiplyScalar(next-c.impulse))
+    const change=next-c.impulse
+    push(c,a,b,n.x*change,n.y*change,n.z*change)
     if(c.mu)relative(c,a,b)
   }
   c.impulse=next
   if(!c.mu)return
-  const slip=rel.projectOnPlane(n),length=slip.length()
+  const slip=rel.addScaledVector(n,-n.dot(rel)/n.lengthSq()),length=slip.length()
   if(length<1e-12)return
   slip.divideScalar(length)
   const K=tangentK(a,c.armA,slip,c.imA)+tangentK(b,c.armB,slip,c.imB)
   const tangent=work.copy(c.friction).addScaledVector(slip,length/K)
   tangent.clampLength(0,c.mu*next)
-  push(c,a,b,rel.subVectors(tangent,c.friction))
+  push(c,a,b,tangent.x-c.friction.x,tangent.y-c.friction.y,tangent.z-c.friction.z)
   c.friction.copy(tangent)
 }
 export function separate(p:Pair,initial=false){

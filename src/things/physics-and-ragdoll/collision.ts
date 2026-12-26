@@ -33,6 +33,41 @@ function edge(g:Geometry,i:number,out:V){
   const pair=g.edges[i]
   return out.subVectors(g.vertices[pair[1]],g.vertices[pair[0]])
 }
+// Project a sphere centre or a capsule end onto a nearby face. Any
+// segment joining the two convex cores bounds their separation from
+// above. When that bound meets the face gap, no edge or vertex axis
+// can improve it. Interpolate the actual corners to include round-off
+// in their transforms, declining the shortcut outside metre-scale pairs.
+const relative=new V(),span=new V(),q0=new V(),q1=new V(),q2=new V(),q3=new V()
+function throughFace(round:Geometry,solid:Geometry,n:V,sign:number,gap:number){
+  const d=gap+round.radius
+  if(d<0||d>4||round.radius>4||round.flat||solid.radius)return false
+  let p=round.vertices[0]
+  if(round.vertices.length===2&&round.vertices[1].dot(n)*sign>p.dot(n)*sign)p=round.vertices[1]
+  const v=solid.vertices,a=v[0]
+  if(p.lengthSq()>64)return false
+  for(let i=0;i<v.length;i++)if(v[i].lengthSq()>64)return false
+  relative.subVectors(p,a)
+  if(v.length===8){
+    const x=fraction(a,v[1]),y=fraction(a,v[2]),z=fraction(a,v[4])
+    q0.lerpVectors(a,v[1],x).lerp(q1.lerpVectors(v[2],v[3],x),y)
+    q2.lerpVectors(v[4],v[5],x).lerp(q3.lerpVectors(v[6],v[7],x),y)
+    q0.lerp(q2,z)
+  }else{
+    const ab=q1.subVectors(v[1],a),ac=q2.subVectors(v[2],a)
+    const xx=ab.lengthSq(),xy=ab.dot(ac),yy=ac.lengthSq()
+    const xp=ab.dot(relative),yp=ac.dot(relative),det=xx*yy-xy*xy
+    const x=clamp((xp*yy-yp*xy)/det,0,1),y=clamp((yp*xx-xp*xy)/det,0,1-x)
+    q0.copy(a).addScaledVector(ab,x).addScaledVector(ac,y)
+  }
+  // Leave the rest of the 1e-12 axis tie tolerance for arithmetic
+  // on these bounded coordinates and normalized directions.
+  return q0.distanceTo(p)<=d+1e-13
+}
+function fraction(a:V,b:V){
+  span.subVectors(b,a)
+  return clamp(relative.dot(span)/span.lengthSq(),0,1)
+}
 export function separation(a:Geometry,b:Geometry,cutoff=Infinity){
   let gap=-Infinity
   const n=new V(1,0,0)
@@ -61,6 +96,8 @@ export function separation(a:Geometry,b:Geometry,cutoff=Infinity){
   // Within the episode margin still evaluate every axis for the manifold.
   for(const fn of a.faces){test(fn);if(gap>cutoff)return {gap,n}}
   for(const fn of b.faces){test(fn);if(gap>cutoff)return {gap,n}}
+  if(a.vertices.length<=2&&(b.vertices.length===3||directions(b))&&throughFace(a,b,n,1,gap)||
+    b.vertices.length<=2&&directions(a)&&throughFace(b,a,n,-1,gap))return {gap,n}
   // A box has twelve edges but only three directions. Keep the full
   // topology for closest-feature and manifold tests below.
   const left=directions(a),count=left?.length??a.edges.length

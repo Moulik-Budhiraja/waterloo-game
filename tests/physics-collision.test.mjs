@@ -1,9 +1,10 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {Box3,Vector3 as V} from 'three'
+import {Box3,Quaternion,Vector3 as V} from 'three'
 import {Grid} from '../src/geo.ts'
 import {Body,currentBounds} from '../src/things/physics-and-ragdoll/body.ts'
-import {at,manifold,pair} from '../src/things/physics-and-ragdoll/collision.ts'
+import {at,manifold,pair,separation,world} from '../src/things/physics-and-ragdoll/collision.ts'
+import {solid} from '../src/things/physics-and-ragdoll/shapes.ts'
 import {nearbySupports,Road} from '../src/things/physics-and-ragdoll/road.ts'
 import {PhysicsService} from '../src/things/physics-and-ragdoll/service.ts'
 import {Space} from '../src/things/physics-and-ragdoll/space.ts'
@@ -157,6 +158,27 @@ test('old snapshots stay immutable through mass, centre and shape changes',()=>{
   assert(service.impulseAt(handle,[0,1,0],[8,0,0]).ok)
   assert.equal(service.read(handle).velocity[0],2)
   assert.deepEqual(first,copy)
+})
+
+test('round contacts match every separating axis at faces, corners and the seam between two treads',()=>{
+  const box=solid({kind:'box',half:[1,.15,.5]})
+  const tread={vertices:[new V(-1,.15,-.5),new V(-1,.15,.5),new V(1,.15,.5)],
+    edges:[[0,1],[1,2],[2,0]],faces:[new V(0,1,0)],radius:0}
+  const angle=new Quaternion().setFromAxisAngle(new V(1,2,3).normalize(),.63)
+  for(const q of [new Quaternion(),angle])for(const target of [box,tread]){
+    const face=world(target,new V(),q)
+    for(const halfLength of [0,.24])for(const x of [-1.12,-1,-.6,0,.001,.9,1.04])for(const z of [-.5,0,.27,.58]){
+      const p=new V(x,.42+halfLength,z).applyQuaternion(q)
+      const round=world(solid({kind:'capsule',halfLength,radius:.3}),p,q)
+      // Repeating an endpoint forces the generic hull path without
+      // changing any support, edge, or closest-point direction.
+      const full={...round,vertices:[round.vertices[0],round.vertices.at(-1),round.vertices.at(-1)]}
+      for(const limit of [Infinity,.0021,-.001]){
+        assert.deepEqual(separation(round,face,limit),separation(full,face,limit))
+        assert.deepEqual(separation(face,round,limit),separation(face,full,limit))
+      }
+    }
+  }
 })
 
 test('correction planes and predicted poses never replace the exact contact witness',()=>{
