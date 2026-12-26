@@ -403,6 +403,7 @@
   "fixture": [
     "src/things/interaction-arbitration/qa.ts | label | 'Sit down'",
     "src/things/interaction-arbitration/qa.ts | label | 'Swing'",
+    "src/things/moon-and-moonlight/views.ts | label | 'Pitch'",
     "src/things/phone-network-and-numbers/fixture.ts | record | 'Carrier'",
     "src/things/reputation-and-gossip/fixture.ts | record | {owner:event.owner,receipt:String(serial),episode:act+serial,act,at:n.now(),public:act==='fight',reshare:act==='fight', groups:act==='fight'?[]:[key('staff')],recording,subject:'player'}",
     "src/things/sign-face-generator/qa.ts | show | !removed&&!handle?.stats().attached",
