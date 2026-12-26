@@ -17,7 +17,7 @@ export type World=((swept:Box3,planes?:Plane[],moving?:Body)=>Body[]) & {
   borrowsBounds?:boolean
 }
 type Named=string|(()=>string)
-type Span=Pick<Barrier,'a'|'b'|'r'|'base'|'top'>
+type Span=Pick<Barrier,'a'|'b'|'base'|'top'>
 
 // Match Grid.around's cell and insertion order without creating a generator
 // and iterators per layer of every vehicle sweep. Honour custom providers.
@@ -160,8 +160,8 @@ export function liveWorld(ctx:Pick<Context,'physics'|'ground'|'plan'|'rooms'|'so
     function include(body:Body){
       (result??=new Map()).set(body.handle.id,body)
     }
-    function span(name:string,line:Span,level=0,id?:string){
-      const {a,b,r,base,top}=line
+    function span(name:string,line:Span,r:number,level=0,id?:string){
+      const {a,b,base,top}=line
       if(max.y<base||min.y>top||Math.max(a[0],b[0])+r<min.x||Math.min(a[0],b[0])-r>max.x||
         Math.max(a[1],b[1])+r<min.z||Math.min(a[1],b[1])-r>max.z)return
       // Only grid barriers have stable object identities. A parked car
@@ -189,7 +189,7 @@ export function liveWorld(ctx:Pick<Context,'physics'|'ground'|'plan'|'rooms'|'so
       if(seen?.has(line)||physics.bodies?.cars?.proxy(line,moving))return
       seen??=new Set()
       seen.add(line)
-      span(layer,line,height)
+      span(layer,line,line.r,height)
     }
     function grid(name:string,bounds?:Bounds,level=0){
       if(!bounds)return
@@ -215,7 +215,7 @@ export function liveWorld(ctx:Pick<Context,'physics'|'ground'|'plan'|'rooms'|'so
           const dx=.01*(a[1]-b[1])/len,dz=.01*(b[0]-a[0])/len
           if(!physics.wet(x+dx,z+dz)&&!physics.wet(x-dx,z-dz))continue
           const y=plan.floor(x,z)
-          span('waterline',{a,b,r,base:y-1,top:y+2},0,'waterline/'+[...a,...b,r].join('/'))
+          span('waterline',{a,b,base:y-1,top:y+2},r,0,'waterline/'+[...a,...b,r].join('/'))
         }
       }
     }
@@ -313,8 +313,12 @@ export function liveWorld(ctx:Pick<Context,'physics'|'ground'|'plan'|'rooms'|'so
       }
     }
     function leaf(id:string,x:number,z:number,yaw:number,width:number,base:number,height:number,r:number,level=0){
-      const end=(s:number)=>local(x,z,yaw,s*Math.max(0,width/2-r),0)
-      span('door',{a:end(-1),b:end(1),r,base,top:base+height},level,id)
+      // A rotated leaf can extend at most half its length along either axis.
+      // Add the radius last to keep the same rounding at contact as span.
+      const half=Math.max(0,width/2-r)
+      if(max.y<base||min.y>base+height||x+half+r<min.x||x-half-r>max.x||z+half+r<min.z||z-half-r>max.z)return
+      const end=(s:number)=>local(x,z,yaw,s*half,0)
+      span('door',{a:end(-1),b:end(1),base,top:base+height},r,level,id)
     }
     function roomFaces(r:Room){
       grid('furniture',r.barriers,r.level)
@@ -359,14 +363,19 @@ export function liveWorld(ctx:Pick<Context,'physics'|'ground'|'plan'|'rooms'|'so
         if(room)for(const layer of room.layers??[room])roomFaces(layer)
         const item=sound.architecture?.live.get(layout)
         if(!item)continue
-        for(const pane of exterior.get(item.group)??[])span('glass',{...pane,r:.005})
-        for(const [i,panel] of item.panels.entries()){
+        for(const pane of exterior.get(item.group)??[])span('glass',pane,.005)
+        const {panels}=item
+        for(let i=0;i<panels.length;i++){
+          const panel=panels[i]
           const id='entry/'+layout.b.id+'/'+i
           if(item.bank?.visible||!panel.parts){
-            leaf(id,...panel.center,panel.yaw,panel.width,panel.y,panel.height,.04)
+            const {center}=panel
+            leaf(id,center[0],center[1],panel.yaw,panel.width,panel.y,panel.height,.04)
             continue
           }
-          for(const [j,part] of panel.parts.entries()){
+          const parts=panel.parts
+          for(let j=0;j<parts.length;j++){
+            const part=parts[j]
             const left=panel.leftSwingWidth
             const w=panel.telescoping?panel.width/4+.012:left?(j?panel.width-left:left):panel.width/panel.parts.length
             leaf(id+'/'+j,part.position.x,part.position.z,part.rotation.y,w,panel.y,panel.height,.04)

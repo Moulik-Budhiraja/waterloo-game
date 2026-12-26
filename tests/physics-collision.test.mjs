@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Box3,BufferGeometry,Float32BufferAttribute,Matrix3,Matrix4,Quaternion,Vector3 as V} from 'three'
 import {Grid} from '../src/geo.ts'
+import {exterior} from '../src/things/audio-system/panes.ts'
 import {Faces} from '../src/things/ground-surfaces/faces.ts'
 import {angular,Body,currentBounds,spinFromMomentum,turn} from '../src/things/physics-and-ragdoll/body.ts'
 import {anatomicalJoint,bounded} from '../src/things/physics-and-ragdoll/articulation.ts'
@@ -310,6 +311,57 @@ test('barriers, waterlines and layouts follow grid order across negative cells a
   assert.deepEqual(query(),direct)
   walls.around=function*(){yield lines[2]}
   assert.deepEqual(query().hits,['walls/0/-1/0/1/0.01/0/2',direct.hits.at(-1)])
+})
+
+test('a nested query preserves contact order across linked room doors and live window panes',()=>{
+  const ctx=scene(),layout={b:{id:42}},item={group:{},panels:[]}
+  ctx.plan.blocks.add(layout,1,1)
+  const layer=level=>({level,l:layout,y:0,yaw:0,bounds:[0,0,2,2],toRoom:p=>p,world:(x,z)=>[x,z],
+    group:{children:[{userData:{swingLeaf:{middle:0,width:1,height:2,depth:.08}},position:{x:1,y:0,z:1},rotation:{y:0}}]}})
+  ctx.rooms.live.set(layout,{layers:[layer(1),layer(2)]})
+  const pane={a:[0,-.005],b:[2,-.005],base:0,top:2,of:0}
+  const far={a:[0,5],b:[2,5],base:0,top:2,of:1}
+  exterior.set(item.group,[pane,far,{...pane,of:2}])
+  let nested
+  ctx.sound.architecture={live:{get(){
+    if(!nested){
+      nested=[]
+      nested=ids(query(bounds([.9,.2,4.9],[1.1,1.8,5.1])))
+    }
+    return item
+  }}}
+  const query=liveWorld(ctx),scan=()=>ids(query(bounds([0,.2,0],[2,1.8,2])))
+  const leaves=['room/42/1/leaf/0','room/42/2/leaf/0']
+  assert.deepEqual(scan(),[...leaves,'glass/0/-0.005/2/-0.005/0.005/0/2'])
+  assert.deepEqual(nested,['glass/0/5/2/5/0.005/0/2'])
+  pane.a[1]=pane.b[1]=-.005-Number.EPSILON
+  assert.deepEqual(scan(),leaves)
+  exterior.set(item.group,[{...pane,a:[0,0],b:[2,0]}])
+  assert.deepEqual(scan(),[...leaves,'glass/0/0/2/0/0.005/0/2'])
+  exterior.delete(item.group)
+  assert.deepEqual(scan(),leaves)
+})
+
+test('bank and individual door leaves touch at full reach and follow live rotations and widths',()=>{
+  const ctx=scene(),layout={b:{id:17}},bank={visible:true}
+  const part=x=>({position:{x,z:1},rotation:{y:0}})
+  const panel={center:[1,1],width:2,yaw:0,y:0,height:2,leftSwingWidth:1.2,parts:[part(1),part(1.5)]}
+  ctx.plan.blocks.add(layout,1,1)
+  ctx.sound.architecture={live:new Map([[layout,{group:{},panels:[panel],bank}]])}
+  const query=liveWorld(ctx),scan=x=>ids(query(bounds([x,.2,.99],[x+.01,1.8,1.01])))
+  assert.deepEqual(scan(2),['entry/17/0'])
+  assert.deepEqual(scan(2+2*Number.EPSILON),[])
+  bank.visible=false
+  assert.deepEqual(scan(1.5),['entry/17/0/0','entry/17/0/1'])
+  panel.parts[0].rotation.y=Math.PI/2
+  assert.deepEqual(scan(1.5),['entry/17/0/1'])
+  assert.deepEqual(scan(1.89),['entry/17/0/1'])
+  panel.telescoping=true
+  assert.deepEqual(scan(1.89),[])
+  panel.parts[1].position.x=8
+  assert.deepEqual(scan(1.5),[])
+  panel.parts=undefined
+  assert.deepEqual(scan(1.5),['entry/17/0'])
 })
 
 const part={id:'frame',shape:{kind:'box',half:[1,.25,.5]}}
