@@ -22,7 +22,7 @@ export function refine(bins:Map<number,number[]>,samples:Spot[],left:number,fron
     dense.push({key,list,d:focus?(x-focus.x)**2+(z-focus.z)**2:0})
   }
   dense.sort((a,b)=>a.d-b.d)
-  for(const {key,list} of dense){
+  candidate:for(const {key,list} of dense){
     if(start+used+64>=limit)break
     let bottom=Infinity,top=-Infinity
     for(const k of list){
@@ -33,9 +33,13 @@ export function refine(bins:Map<number,number[]>,samples:Spot[],left:number,fron
     const height=top-bottom+1
     if(height>64||Math.abs(bottom)>1e4)continue
     const ox=left+(key%nx)*cell,oz=front+Math.floor(key/nx)*cell
+    let required=used+1+height*across*across
+    if(start+required>limit)continue
     const groups:number[][]=Array.from({length:height*across*across},()=>[])
+    const daylight=new Uint16Array(groups.length)
     for(const k of list){
       const {p,s}=samples[k/4],r=Math.max(lensRadius,s.rangeM)+pad
+      const day=s.gate==='owner'&&s.effectiveCandela>0
       const cx=p.x-ox,cz=p.z-oz
       const xmin=Math.max(0,Math.floor((cx-r)/stride)),xmax=Math.min(across-1,Math.floor((cx+r)/stride))
       const zmin=Math.max(0,Math.floor((cz-r)/stride)),zmax=Math.min(across-1,Math.floor((cz+r)/stride))
@@ -47,19 +51,19 @@ export function refine(bins:Map<number,number[]>,samples:Spot[],left:number,fron
           if(remain<0)continue
           for(let x=xmin;x<=xmax;x++){
             const dx=Math.max(0,x*stride-cx,cx-(x+1)*stride)
-            if(dx*dx<=remain)groups[((y-bottom)*across+z)*across+x].push(k)
+            if(dx*dx>remain)continue
+            const j=((y-bottom)*across+z)*across+x,row=groups[j]
+            if(row.length%4===0)required++
+            if(start+required>limit)continue candidate
+            row.push(k)
+            if(day)daylight[j]++
           }
         }
       }
     }
-    let required=used+1+groups.length
-    const daylight=new Uint16Array(groups.length)
     for(let j=0;j<groups.length;j++){
-      const row=groups[j]
-      let day=0
-      for(const k of row)if(samples[k/4].s.gate==='owner'&&samples[k/4].s.effectiveCandela>0)day++
-      daylight[j]=day
-      required+=Math.ceil(row.length/4)+(day===row.length?0:Math.ceil(day/4))
+      const day=daylight[j]
+      if(day!==groups[j].length)required+=Math.ceil(day/4)
     }
     if(start+required>limit)continue
     if(required*4>extra.length){

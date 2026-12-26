@@ -11,7 +11,9 @@ const band=(s:number)=>Math.max(0,Math.min(7,Math.floor(s*4+4)))
 type Sample={p:Source['position'],start:number,count:number}
 export function directions(samples:Sample[],barriers:Map<Obstacle,number>,references:number[],walls:number,base:number,limit:number,
   focus?:Focus){
-  const shapes=Array.from(barriers.keys()),rows=Array.from({length:4*sides*slopes},()=>[] as number[])
+  const shapes=Array.from(barriers.keys()),rows=4*sides*slopes
+  const counts=new Uint16Array(rows)
+  let entries=new Int32Array(0)
   const offsets=new Map<number,number>()
   let data=new Float32Array(0),used=0
   const candidates=[]
@@ -20,11 +22,16 @@ export function directions(samples:Sample[],barriers:Map<Obstacle,number>,refere
     if(count>=12&&count<=1024)candidates.push({i,d:focus?(p.x-focus.x)**2+(p.z-focus.z)**2:0})
   }
   candidates.sort((a,b)=>a.d-b.d)
-  for(const {i} of candidates){
+  candidate:for(const {i} of candidates){
     const {p,start,count}=samples[i]
     if(Math.max(Math.abs(p.x),Math.abs(p.y),Math.abs(p.z))>1e5)continue
-    if(base+used+rows.length+1>=limit)break
-    for(const row of rows)row.length=0
+    let length=1+rows
+    const available=limit-base-used
+    if(length>=available)break
+    // Keep one scratch row per direction. Each obstacle can appear
+    // at most once in a given direction, even for a full-height slab.
+    counts.fill(0)
+    if(entries.length<count*rows)entries=new Int32Array(rows*Math.min(1024,Math.max(count,64,entries.length/rows*2)))
     for(let j=start;j<start+count;j++){
       const ref=references[j],id=ref<0?~ref:ref,k=(ref<0?-1:1)*(walls+2*id)
       const w=shapes[id],slab=!!w.slab
@@ -61,13 +68,15 @@ export function directions(samples:Sample[],barriers:Map<Obstacle,number>,refere
           const first=lo<=0&&near===0?0:band(lo/(lo<0?near:far))
           const last=hi>=0&&near===0?7:band(hi/(hi>0?near:far))
           const begin=(f*sides+col)*slopes
-          for(let y=first;y<=last;y++)rows[begin+y].push(k)
+          for(let y=first;y<=last;y++){
+            const row=begin+y,at=counts[row]++
+            length+=at===0?2:1
+            if(length>available)continue candidate
+            entries[row*count+at]=k
+          }
         }
       }
     }
-    let length=1+rows.length
-    for(const row of rows)if(row.length)length+=row.length+1
-    if(base+used+length>limit)continue
     if(used+length>data.length){
       const next=new Float32Array(Math.min(limit-base,Math.max(used+length,4096,data.length*2)))
       next.set(data)
@@ -78,14 +87,13 @@ export function directions(samples:Sample[],barriers:Map<Obstacle,number>,refere
     data[used++]=count
     offsets.set(i,base+used)
     const header=used
-    used+=rows.length
-    for(let j=0;j<rows.length;j++){
-      const row=rows[j]
-      if(!row.length)continue
+    used+=rows
+    for(let j=0;j<rows;j++){
+      const n=counts[j]
+      if(!n)continue
       data[header+j]=base+used
-      data[used++]=row.length
-      data.set(row,used)
-      used+=row.length
+      data[used++]=n
+      for(let k=j*count,end=k+n;k<end;k++)data[used++]=entries[k]
     }
   }
   return {offsets,data:data.subarray(0,used)}

@@ -2,7 +2,7 @@ import {directions,rayLookup} from './rays.ts'
 import {refine,lookup,type Focus} from './cells.ts'
 import type {Obstacle,Optics} from './occlusion.ts'
 import type {Physics} from '../../physics.ts'
-import {distSq,inRing} from '../../geo.ts'
+import {distSq,inRing,type Grid} from '../../geo.ts'
 import {requireLight,world,type Source} from './photometry.ts'
 
 // The first four texels of each entry hold one physical sample. Bin headers,
@@ -61,6 +61,33 @@ function sections(w:Obstacle){
 // frames. Reuse the broad phase only. Re-test its exact distance and height
 // against every candidate, and always rebuild the moving body mask.
 type Neighbours={x:number,z:number,r:number,near:Obstacle[],generation:number}
+type Tile={x:number,z:number,endX:number,endZ:number,list:Obstacle[]}
+// Many windows and all the samples of a panel see the same grid cells.
+// Share their ordered broad phase only for this one rebuild. Distance,
+// height, apertures and floor coverage are still evaluated per sample.
+function tiles(grid:Grid<Obstacle>,optics?:Optics){
+  const cache=new Map<number,Tile>()
+  const seen=new Set<Obstacle>()
+  return (p:Source['position'],r:number)=>{
+    const size=grid.size
+    const x=Math.floor((p.x-r)/size),z=Math.floor((p.z-r)/size)
+    const endX=Math.floor((p.x+r)/size),endZ=Math.floor((p.z+r)/size)
+    const key=((x*16384+z)*64+endX-x)*64+endZ-z
+    const old=cache.get(key)
+    if(old&&old.x===x&&old.z===z&&old.endX===endX&&old.endZ===endZ)return old.list
+    const list:Obstacle[]=[]
+    seen.clear()
+    for(let i=x;i<=endX;i++)for(let j=z;j<=endZ;j++){
+      const row=grid.cells.get(i*16384+j)
+      if(row)for(const w of row)if(!seen.has(w)){
+        seen.add(w)
+        list.push(optics?.wall(w)??w)
+      }
+    }
+    cache.set(key,{x,z,endX,endZ,list})
+    return list
+  }
+}
 export class Neighbourhoods {
   private rows=new Map<string,Neighbours>()
   private generation=0
@@ -92,6 +119,9 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
   const glows:number[]=[],ids:string[]=[]
   let switched=false,switchedGlow=false
   let left=Infinity,front=Infinity,right=-Infinity,back=-Infinity
+  const floors=!moving&&optics?tiles(optics.slabs):undefined
+  const groups=physics?[physics.walls,physics.headers,physics.outdoor]:[]
+  const fixed=!moving?groups.map(b=>tiles(b.grid,optics)):undefined
   cache?.begin()
   buffers?.begin()
   for(const s of sources){
@@ -135,8 +165,13 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
       if(local&&physics&&cache&&s.samples.length===1){
         if(s.enabled)for(const w of cache.candidates(s.key,p,r,physics,optics))link(w)
       }else{
-        if(optics&&local)for(const w of new Set(optics.slabs.around(p.x,p.z,r)))link(w)
-        if(physics&&s.enabled)for(const bounds of [physics.walls,physics.headers,physics.outdoor]){
+        if(optics&&local){
+          if(floors)for(const w of floors(p,r))link(w)
+          else for(const w of new Set(optics.slabs.around(p.x,p.z,r)))link(w)
+        }
+        if(local&&fixed&&s.enabled){
+          for(const candidates of fixed)for(const w of candidates(p,r))link(w)
+        }else if(physics&&s.enabled)for(const bounds of groups){
           const near=local?new Set(bounds.grid.around(p.x,p.z,r)):new Set(Array.from(bounds.grid.cells.values()).flat())
           for(const w of near)link(optics?.wall(w)??w)
         }

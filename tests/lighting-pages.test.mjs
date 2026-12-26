@@ -1,0 +1,61 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {Bounds} from '../src/physics.ts'
+import {Optics} from '../src/things/night-light-rendering/occlusion.ts'
+import {source} from '../src/things/night-light-rendering/photometry.ts'
+import {pack} from '../src/things/night-light-rendering/field.ts'
+import {directions} from '../src/things/night-light-rendering/rays.ts'
+import {refine} from '../src/things/night-light-rendering/cells.ts'
+
+test('neighbouring lamps share grid candidates but keep individual wall distances and page revisions',()=>{
+ const physics={walls:new Bounds(),outdoor:new Bounds(),headers:new Bounds()},optics=new Optics()
+ physics.walls.line([6,-60],[6,60],.1,0,10)
+ const fixture=x=>source('room',{position:{x,y:2,z:0},world:'waterloo',level:1,id:'item/'+x,key:'room/'+x,
+  kind:'point',candela:12,rangeM:3,kelvin:3000,evidence:{position:'test'}},1)
+ const list=[2.5,3.2,4.5,6,9.4,-10].map(fixture)
+ const count=(lamps)=>pack(lamps,physics,undefined,optics)
+ const one=list.map(s=>count([s]).links)
+ assert.deepEqual(one,[0,1,1,0,0,0])
+ const together=count(list)
+ assert.equal(together.barriers,1)
+ assert.deepEqual(list.map((_,i)=>together.data[i*16+14]),one)
+ physics.walls.grid.cells.clear()
+ assert.equal(count(list).links,0)
+})
+
+test('direction list packing preserves the order of overlapping and negative references, even at capacity',()=>{
+ const p={x:0,y:1,z:0}
+ const barriers=new Map(),refs=[]
+ for(let i=0;i<14;i++){
+  barriers.set({a:[1,-1],b:[1,1],base:0,top:2,r:.02},i)
+  refs.push(i%2?i:~i)
+ }
+ const samples=[{p,start:0,count:14},{p,start:0,count:12}]
+ const build=n=>directions(samples,barriers,refs,300,10,n)
+ const all=build(100000)
+ assert.equal(all.offsets.size,2)
+ const first=all.offsets.get(0)-10
+ const offset=all.data[first+2*8+4]-10
+ assert.equal(all.data[offset],14)
+ assert.deepEqual(Array.from(all.data.subarray(offset+1,offset+15)),refs.map((r,i)=>(r<0?-1:1)*(300+2*i)))
+ assert.deepEqual(build(10+all.data.length),all)
+ const short=build(10+all.data.length-1)
+ assert.equal(short.offsets.size,1)
+ assert.deepEqual(short.data,all.data.subarray(0,short.data.length))
+ assert.equal(build(10+129).data.length,0)
+})
+
+test('dense pages fall back intact at a full index and keep the day list in original order',()=>{
+ const samples=Array.from({length:24},(_,i)=>({p:{x:5,y:1,z:5},s:{gate:i%3?'owner':'automatic',rangeM:4,effectiveCandela:1}}))
+ const list=samples.map((_,i)=>4*i),bins=new Map([[0,list]])
+ const build=n=>refine(bins,samples,0,0,1,10,100,n)
+ const all=build(10000)
+ assert.equal(all.cells.size,1)
+ const row=4*(1+(-all.extra[0]*4+2)*4+2)
+ const [full,n,day,m]=all.extra.slice(row,row+4)
+ const values=(at,k)=>Array.from(all.extra.slice((at-100)*4,(at-100)*4+k))
+ assert.deepEqual(values(full,n),list)
+ assert.deepEqual(values(day,m),list.filter((_,i)=>i%3))
+ assert.deepEqual(build(100+all.extra.length/4),all)
+ assert.equal(build(99+all.extra.length/4).cells.size,0)
+})
