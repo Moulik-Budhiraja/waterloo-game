@@ -27,11 +27,14 @@ export class Terrain {
     const positions=new Float32Array(s*s*3),uv=new Float32Array(s*s*2),n=new Float32Array(s*s*3)
     const index:number[]=[],split:[number,number,number][]=[]
     const ground=surfaces?.base??this.ground,cell=(u:number,v:number)=>ground.fine?.[Math.round(v*.5+ground.half)*ground.width+Math.round(u*.5+ground.half)]||1
+    // Each survey height contributes to four normals. Keep the ungraded
+    // samples at full precision until the differences reach the normal buffer.
+    const raw=new Float64Array(s*s)
     for(let j=0;j<=w;j++)for(let i=0;i<=w;i++){
-      const k=j*s+i,px=x+i*2,pz=z+j*2
-      positions.set([px,ground.at(px,pz),pz],k*3)
-      n.set([ground.raw(px-2,pz)-ground.raw(px+2,pz),4,ground.raw(px,pz-2)-ground.raw(px,pz+2)],k*3)
-      uv.set([i/w,1-j/w],k*2)
+      const k=j*s+i,a=k*3,px=x+i*2,pz=z+j*2
+      positions[a]=px;positions[a+1]=ground.at(px,pz);positions[a+2]=pz
+      raw[k]=ground.raw(px,pz)
+      uv[k*2]=i/w;uv[k*2+1]=1-j/w
       if(j<w&&i<w){
         // Keep the earth out of the two open stairs and the marketplace light well.
         if(px>-326&&px< -210&&pz>-255&&pz< -131){
@@ -45,6 +48,12 @@ export class Terrain {
         if(cell(px,pz)>1){split.push([i,j,k]);continue}
         index.push(k,k+s,k+1,k+1,k+s,k+s+1)
       }
+    }
+    for(let j=0;j<=w;j++)for(let i=0;i<=w;i++){
+      const k=j*s+i,a=k*3,px=x+i*2,pz=z+j*2
+      n[a]=(i?raw[k-1]:ground.raw(px-2,pz))-(i<w?raw[k+1]:ground.raw(px+2,pz))
+      n[a+1]=4
+      n[a+2]=(j?raw[k-s]:ground.raw(px,pz-2))-(j<w?raw[k+s]:ground.raw(px,pz+2))
     }
     let [coords,normals,map]=pits.some(p=>p.x<x+256&&p.u>x&&p.z<z+256&&p.v>z)
       ?excavate(positions,n,uv,index,2):[positions,n,uv]

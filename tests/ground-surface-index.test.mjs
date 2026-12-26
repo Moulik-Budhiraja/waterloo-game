@@ -1,10 +1,33 @@
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import test from 'node:test'
-import {BufferGeometry,Float32BufferAttribute} from 'three'
+import {BufferGeometry,Float32BufferAttribute,Vector3} from 'three'
+import {WebGLAttributes} from 'three/src/renderers/webgl/WebGLAttributes.js'
+import {readBatchAttribute} from '../src/mesh-attributes.ts'
+import {Terrain} from '../src/terrain.ts'
 import {Faces} from '../src/things/ground-surfaces/faces.ts'
 import {Surfaces} from '../src/things/ground-surfaces/index.ts'
 import {writeGround} from '../src/things/ground-surfaces/vertices.ts'
+
+test('terrain normals reuse the unrounded survey under a grade, including the tile rim',()=>{
+ const height=(x,z)=>312.1234567+x*.000001+z*z*.000002
+ let reads=0
+ const ground={
+  at:(x,z)=>height(x,z)+x*.01,
+  raw(x,z){reads++;return height(x,z)}
+ }
+ const g=new Terrain({tiles:[]},ground,{}).shape(512,512)
+ assert.equal(reads,129*129+4*129)
+ const expected=new Float32Array(129*129*3),normal=new Vector3()
+ for(let j=0;j<=128;j++)for(let i=0;i<=128;i++){
+  const k=j*129+i,x=512+i*2,z=512+j*2
+  assert.equal(g.attributes.position.getY(k),Math.fround(ground.at(x,z)))
+  const dx=Math.fround(height(x-2,z)-height(x+2,z)),dz=Math.fround(height(x,z-2)-height(x,z+2))
+  normal.set(dx,4,dz).normalize().toArray(expected,k*3)
+ }
+ assert.deepEqual(g.attributes.normal.array,expected)
+ g.dispose()
+})
 
 test('packing keeps every indexed attribute, including seams and hard edges',()=>{
  const rows=[
@@ -33,6 +56,54 @@ test('packing keeps every indexed attribute, including seams and hard edges',()=
    normal.getZ(j),uv.getX(j),uv.getY(j),surface.getX(j)],rows[id].map(Math.fround))
  }
  assert.throws(()=>pack([0,1,rows.length]),/Invalid ground vertex/)
+ assert.throws(()=>pack([0,,2]),/Invalid ground vertex/)
+})
+
+test('discarded cuts leave the original bounds, border order and a narrow index',()=>{
+ const n=65540,positions=[]
+ for(let i=0;i<n;i++)positions.push(64+i/1024,0,140)
+ // Unreferenced seams, height extrema and the farthest point of the sphere.
+ positions.push(0,1,128,0,2,128,256,0,128,128,0,0,128,0,256,
+  128,-20,128,128,20,128,2,18,2,120,0,120,120,0,121,121,0,120)
+ const source=new BufferGeometry(),g=new BufferGeometry(),count=positions.length/3
+ source.setAttribute('position',new Float32BufferAttribute(positions,3))
+ writeGround(g,0,0,[n+8,n+9,n+10],positions,Array(3*count).fill(1),Array(2*count).fill(0),Array(count).fill(3))
+ for(const mesh of [source,g]){mesh.computeBoundingBox();mesh.computeBoundingSphere()}
+ assert.deepEqual(g.boundingBox,source.boundingBox)
+ assert.deepEqual(g.boundingSphere,source.boundingSphere)
+ assert.ok(g.index.array instanceof Uint16Array)
+ assert.deepEqual(g.attributes.position.array,new Float32Array(positions.slice(n*3)))
+ assert.deepEqual([...g.index.array],[8,9,10])
+})
+
+test('ground normals and UVs upload bit for bit after a context restore',()=>{
+ const g=new BufferGeometry(),positions=[],normals=[],uv=[],indices=[],codes=[]
+ for(let i=0;i<3072;i++){
+  positions.push(1+i%128,0,1+(i>>7))
+  normals.push(i%2?0:-0,1,0)
+  uv.push(i%8/8,i%3/3)
+  indices.push(i)
+  codes.push(3)
+ }
+ writeGround(g,0,0,indices,positions,normals,uv,codes)
+ const upload=()=>{
+  const arrays=[]
+  const renderer=WebGLAttributes({
+   createBuffer(){return {}},bindBuffer(){},deleteBuffer(){},
+   bufferData(_,a){arrays.push(a.slice())}
+  })
+  for(const a of [g.attributes.normal,g.attributes.uv]){
+   renderer.update(a)
+   renderer.remove(a)
+  }
+  return arrays
+ }
+ const expected=[new Float32Array(normals),new Float32Array(uv)]
+ assert.deepEqual(upload(),expected)
+ for(const a of [g.attributes.normal,g.attributes.uv])assert.ok(readBatchAttribute(a)?.ids)
+ assert.equal(g.attributes.normal.getX(0),-0)
+ assert.equal(g.attributes.uv.getY(2),Math.fround(2/3))
+ assert.deepEqual(upload(),expected)
 })
 
 test('packed contacts keep insertion order, holes, adjacent support and exact tie breaks',()=>{
