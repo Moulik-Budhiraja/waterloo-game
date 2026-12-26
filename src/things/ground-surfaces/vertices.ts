@@ -69,7 +69,10 @@ function groundAttribute(values:Float32Array,width:2|3){
  const data=new Uint16Array(values.length)
  for(let i=0;i<values.length;i++){
   const value=values[i]
-  if(!(value>=lo&&value<=1))return batchAttribute(values,width)
+  if(!(value>=lo&&value<=1)){
+   data.buffer.transfer?.(0)
+   return batchAttribute(values,width)
+  }
   data[i]=Math.round(value*scale)
  }
  return new BufferAttribute(width===3?new Int16Array(data.buffer):data,width,true)

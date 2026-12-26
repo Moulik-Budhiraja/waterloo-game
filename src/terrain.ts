@@ -1,3 +1,4 @@
+/// <reference lib="es2024.arraybuffer" />
 import {pits,excavate} from './excavation.ts'
 import {qLocal} from './quantum-plan.ts'
 import {unionLocal} from './union-plan.ts'
@@ -5,6 +6,12 @@ import * as T from 'three'
 import type {Ground} from './height.ts'
 import type {Campus} from './data.ts'
 import {Graphics,URL_BASE} from './graphics.ts'
+import {Surfaces} from './things/ground-surfaces/index.ts'
+
+const compileSurvey=Surfaces.prototype.compile
+function discard(a:T.TypedArray){
+  if(a.byteLength&&a.buffer instanceof ArrayBuffer)a.buffer.transfer?.(0)
+}
 
 type Tile={key:string,mesh:T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>,texture:T.Texture,used:number}
 export class Terrain {
@@ -55,6 +62,7 @@ export class Terrain {
       n[a+1]=4
       n[a+2]=(j?raw[k-s]:ground.raw(px,pz-2))-(j<w?raw[k+s]:ground.raw(px,pz+2))
     }
+    discard(raw)
     let [coords,normals,map]=pits.some(p=>p.x<x+256&&p.u>x&&p.z<z+256&&p.v>z)
       ?excavate(positions,n,uv,index,2):[positions,n,uv]
     if(split.length){
@@ -82,15 +90,32 @@ export class Terrain {
           }
         }
       }
-      const join=(a:Float32Array,b:number[])=>{const out=new Float32Array(a.length+b.length);out.set(a);out.set(b,a.length);return out}
+      const join=(a:Float32Array,b:number[])=>{
+        const out=new Float32Array(a.length+b.length)
+        out.set(a);out.set(b,a.length)
+        discard(a)
+        return out
+      }
       coords=join(coords,pos);normals=join(normals,nor);map=join(map,tex)
     }
+    if(coords!==positions)discard(positions)
+    if(normals!==n)discard(n)
+    if(map!==uv)discard(uv)
     g.setIndex(index)
     g.setAttribute('position',new T.BufferAttribute(coords,3))
     g.setAttribute('uv',new T.BufferAttribute(map,2))
     g.setAttribute('normal',new T.BufferAttribute(normals,3));g.normalizeNormals()
-    g.setAttribute('surface',new T.Uint8BufferAttribute(new Uint8Array(coords.length/3),1))
-    return surfaces?.compile(g,x,z)??g
+    const surface=new T.Uint8BufferAttribute(coords.length/3,1)
+    g.setAttribute('surface',surface)
+    const original=g.index!,compile=surfaces?.compile
+    const tile=compile?.call(surfaces,g,x,z)??g
+    // The survey replaces this private grid in full. Other compilers can
+    // retain the input, as can every reader of a published or retired tile.
+    if(compile===compileSurvey&&tile.index!==original){
+      discard(original.array);discard(surface.array)
+      discard(coords);discard(normals);discard(map)
+    }
+    return tile
   }
   load(i:number,j:number){
     const key=i+'_'+j

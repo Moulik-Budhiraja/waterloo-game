@@ -1,3 +1,4 @@
+/// <reference lib="es2024.arraybuffer" />
 import type {Columns} from './columns.ts'
 import type {Faces} from './faces.ts'
 
@@ -110,6 +111,7 @@ export function expose(faces:Faces,first:number,ix:number[],data:Columns,code:nu
  }
  start[ix.length/3]=result.length/3
  faces.remap(start)
+ start.buffer.transfer?.(0)
  sides.clear()
  for(const id of walls)sides.add(id)
  ix.length=0
@@ -162,4 +164,5 @@ export function removeBuried(faces:Faces,ix:number[],pos:ArrayLike<number>,sides
  const walls=Array.from(sides)
  sides.clear()
  for(const id of walls)sides.add(start[id])
+ start.buffer.transfer?.(0)
 }
