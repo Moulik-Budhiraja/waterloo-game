@@ -25,14 +25,16 @@ export function transfer(a:Body,b:Body,pointA:V,pointB:V,j:V){
   a.apply(j.clone().negate(),pointA)
 }
 export type Cache={normal:V,impulse:number,friction:V}
-export function constraints(pair:Pair,s:ReturnType<typeof at>,m:Material){
+export function constraints(pair:Pair,s:ReturnType<typeof at>,m:Material,report=true){
   const {a,b,witness}=pair,{n}=s
   const keys=witness&&(witness.keys??=new Map())
   return manifold(pair,s).map(({point,id})=>{
     const armA=delta(point,a.p),armB=delta(point,b.p)
-    const va=cross(a.w,armA).add(a.v),vb=cross(b.w,armB).add(b.v)
-    const relative=delta(va,vb),speed=relative.dot(n),closing=Math.max(0,speed)
-    const slip=relative.addScaledVector(n,-speed).length()
+    const u=a.w,v=b.w
+    const ax=u.y*armA.z-u.z*armA.y+a.v.x,ay=u.z*armA.x-u.x*armA.z+a.v.y,az=u.x*armA.y-u.y*armA.x+a.v.z
+    const bx=v.y*armB.z-v.z*armB.y+b.v.x,by=v.z*armB.x-v.x*armB.z+b.v.y,bz=v.x*armB.y-v.y*armB.x+b.v.z
+    const x=ax-bx,y=ay-by,z=az-bz
+    const speed=x*n.x+y*n.y+z*n.z,closing=Math.max(0,speed)
     const K=tangentK(a,armA,n,a.im)+tangentK(b,armB,n,b.im)
     const rebound=closing>=.5?closing*m.restitution:0
     let key=keys?.get(id)
@@ -42,8 +44,12 @@ export function constraints(pair:Pair,s:ReturnType<typeof at>,m:Material){
       // edge cross-product as it tumbles against another hull.
       if(keys&&keys.size<32)keys.set(id,key)
     }
-    return {pair,point,n,va,vb,armA,armB,imA:a.im,imB:b.im,closing,slip,K,rebound,key,mu:m.friction,
-      friction:new V(),warmFriction:new V(),impulse:0,warm:0,energy:K?closing*closing/(2*K):0}
+    // Ongoing supports still solve all twelve sweeps. Only a potential
+    // impact needs its original velocities after other rows have run.
+    const incoming=report?{va:new V(ax,ay,az),vb:new V(bx,by,bz),warmFriction:new V(),
+      slip:rel.set(x,y,z).addScaledVector(n,-speed).length(),energy:K?closing*closing/(2*K):0}:undefined
+    return {pair,point,n,armA,armB,imA:a.im,imB:b.im,closing,K,rebound,key,mu:m.friction,
+      friction:new V(),impulse:0,warm:0,incoming}
   })
 }
 export type Contact=ReturnType<typeof constraints>[number]
@@ -62,7 +68,7 @@ export function centredFace(cs:Contact[]){
   if(cs.length!==4||cs.some(c=>c.pair!==cs[0].pair))return
   const {pair:{a,b},closing,n,rebound}=cs[0]
   if(!closing||a.group!=='car'||b.group!=='car'||a.w.lengthSq()+b.w.lengthSq()>1e-16||
-    cs.some(c=>c.slip>1e-8||Math.abs(c.closing-closing)>1e-8))return
+    cs.some(c=>c.incoming!.slip>1e-8||Math.abs(c.closing-closing)>1e-8))return
   const centre=new V()
   for(const c of cs)centre.addScaledVector(c.point,.25)
   for(const body of [a,b])if(delta(centre,body.p).projectOnPlane(n).lengthSq()>1e-16)return
@@ -74,7 +80,7 @@ export function warmStart(c:Contact,cache?:Cache){
   if(!cache||cache.normal.dot(c.n)<.99||c.closing>=.5||!c.K)return
   c.impulse=c.warm=cache.impulse
   c.friction.copy(cache.friction).projectOnPlane(c.n)
-  c.warmFriction.copy(c.friction)
+  c.incoming?.warmFriction.copy(c.friction)
   const {a,b}=c.pair,j=work.copy(c.friction).addScaledVector(c.n,c.impulse)
   if(c.imB){b.v.addScaledVector(j,c.imB);b.twist(rel.crossVectors(c.armB,j))}
   if(c.imA){a.v.addScaledVector(j,-c.imA);a.twist(rel.crossVectors(j,c.armA))}

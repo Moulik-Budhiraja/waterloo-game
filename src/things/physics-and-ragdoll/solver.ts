@@ -112,9 +112,9 @@ export class Solver {
     if(c.closing<1e-8){e.resting=true;return}
     const impulse=cs.reduce((s,k)=>s+Math.max(0,k.impulse-k.warm),0)
     if(!impulse)return
-    const friction=new V(),j=new V(),point=new V()
+    const friction=new V(),j=new V(),point=new V(),incoming=c.incoming!
     for(const k of cs){
-      friction.add(delta(k.friction,k.warmFriction))
+      friction.add(delta(k.friction,k.incoming!.warmFriction))
       const amount=Math.max(0,k.impulse-k.warm)
       j.addScaledVector(k.n,amount)
       point.addScaledVector(k.point,amount/impulse)
@@ -123,14 +123,17 @@ export class Solver {
     e.hit=true
     const contributions=new Map(cs.map(k=>[k.pair.key,[k.pair.x.id,k.pair.y.id] as [string,string]]))
     this.emit('impact',a,{b:b.handle,episode:e.id,point:point.toArray(),normal:c.n.toArray(),
-      parts:[...contributions.values()],materials:[x.material,y.material],closing:c.closing,slip:c.slip,
-      incoming:[c.va.toArray(),c.vb.toArray()],outgoing:[a.pointVelocity(c.point).toArray(),b.pointVelocity(c.point).toArray()],
-      impulse,energy:c.energy,friction:friction.toArray(),reaction:[j.clone().negate().toArray(),j.toArray()],
-      contacts:cs.map(k=>({parts:[k.pair.x.id,k.pair.y.id],materials:[k.pair.x.material,k.pair.y.material],
-        point:k.point.toArray(),normal:k.n.toArray(),incoming:[k.va.toArray(),k.vb.toArray()],
-        outgoing:[a.pointVelocity(k.point).toArray(),b.pointVelocity(k.point).toArray()],
-        closing:k.closing,slip:k.slip,impulse:Math.max(0,k.impulse-k.warm),
-        energy:k.energy,friction:delta(k.friction,k.warmFriction).toArray()})),
+      parts:[...contributions.values()],materials:[x.material,y.material],closing:c.closing,slip:incoming.slip,
+      incoming:[incoming.va.toArray(),incoming.vb.toArray()],outgoing:[a.pointVelocity(c.point).toArray(),b.pointVelocity(c.point).toArray()],
+      impulse,energy:incoming.energy,friction:friction.toArray(),reaction:[j.clone().negate().toArray(),j.toArray()],
+      contacts:cs.map(k=>{
+        const {va,vb,slip,energy,warmFriction}=k.incoming!
+        return {parts:[k.pair.x.id,k.pair.y.id],materials:[k.pair.x.material,k.pair.y.material],
+          point:k.point.toArray(),normal:k.n.toArray(),incoming:[va.toArray(),vb.toArray()],
+          outgoing:[a.pointVelocity(k.point).toArray(),b.pointVelocity(k.point).toArray()],
+          closing:k.closing,slip,impulse:Math.max(0,k.impulse-k.warm),
+          energy,friction:delta(k.friction,warmFriction).toArray()}
+      }),
       instigator:a.instigator??b.instigator})
   }
   private margin(p:Pair){
@@ -138,9 +141,10 @@ export class Solver {
   }
   private resolve(pairs:Pair[],joints:Joint[],warm:boolean){
     if(!pairs.length&&!joints.length)return
-    const rows:Contact[]=[],parents=new Map<string,Contact[]>(),active:Pair[]=[]
-    for(const p of pairs){
-      const {a,b,x,y}=p
+    const rows:Contact[]=[],active:Pair[]=[]
+    let parents:Map<string,Contact[]>|undefined
+    for(let i=0;i<pairs.length;i++){
+      const p=pairs[i],{a,b,x,y}=p
       const s=at(p)
       if(s.gap>this.margin(p))continue
       const episode=this.begin(p)
@@ -150,8 +154,12 @@ export class Solver {
         mix(this.materials.get(left)!,this.materials.get(right)!)
       // Change mass and inertia at time of impact, before computing K.
       if(this.contact&&(a.group==='actor'||b.group==='actor'))this.contact(p,s,material,joints)
-      const points=constraints(p,s,material)
-      if(points.some(c=>c.closing>1e-6)||a.drive||b.drive){
+      // Chassis need the incoming state for a centred face. A resting
+      // pair can cause another impact only after new external motion.
+      const report=a.group==='car'&&b.group==='car'||!episode.hit&&(!episode.resting||
+        !!a.drive||!!b.drive||this.commanded.has(a)||this.commanded.has(b))
+      const points=constraints(p,s,material,report)
+      if((a.mode==='sleeping'||b.mode==='sleeping')&&(a.drive||b.drive||points.some(c=>c.closing>1e-6))){
         if(a.mode==='sleeping')this.wake(a)
         if(b.mode==='sleeping')this.wake(b)
       }
@@ -159,37 +167,34 @@ export class Solver {
       if(advances>=7)for(const c of points)c.rebound=0
       this.counts.set(p.key,advances+1)
       active.push(p)
-      // Established supports still solve every row. Only a fresh impact
-      // or a pair of chassis needs a second grouping by body.
-      if(a.group==='car'&&b.group==='car'||!episode.hit&&(!episode.resting||
-        a.drive||b.drive||this.commanded.has(a)||this.commanded.has(b))){
-        const group=parents.get(p.parent)
+      if(report){
+        const group=(parents??=new Map()).get(p.parent)
         if(group)group.push(...points)
         else parents.set(p.parent,points)
       }
       rows.push(...points)
     }
     // Capture every incoming velocity before seeding any simultaneous hit.
-    for(const cs of parents.values())if(this.counts.get(cs[0].pair.key)===1)centredFace(cs)
+    if(parents)for(const cs of parents.values())if(this.counts.get(cs[0].pair.key)===1)centredFace(cs)
     for(const c of rows){
       prepareContact(c)
       if(warm&&!c.impulse&&!this.used.has(c.key))warmStart(c,this.cache.get(c.key))
       this.used.add(c.key)
     }
     if(!rows.length&&!joints.length)return
-    for(const j of joints)j.prepare?.()
+    for(let i=0;i<joints.length;i++)joints[i].prepare?.()
     if(!joints.length)solveRows(rows,0,12)
     else for(let i=0;i<12;i++){
       solveRows(rows,i)
       for(let j=0;j<joints.length;j++)joints[j].solve()
     }
-    for(const cs of parents.values())this.impact(cs)
+    if(parents)for(const cs of parents.values())this.impact(cs)
     for(const j of joints)if(j.broken)this.endJoint(j,'limit')
     for(const c of rows)if(c.impulse||!this.next.has(c.key))
       this.next.set(c.key,{normal:c.n,impulse:c.impulse,friction:c.friction})
     for(let i=0;i<4;i++){
-      for(const p of active)separate(p)
-      for(const j of joints)j.correct()
+      for(let j=0;j<active.length;j++)separate(active[j])
+      for(let j=0;j<joints.length;j++)joints[j].correct()
     }
   }
   // A streamed face or a driven support can be replaced between frames.

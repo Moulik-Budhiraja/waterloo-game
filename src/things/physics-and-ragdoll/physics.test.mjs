@@ -226,6 +226,26 @@ test('support, slide and roll share a frozen contact and respect listener change
   assert.notDeepEqual(roll[0].point,events[0].point)
   assert.equal(events.length,3)
 })
+test('a new impulse on a resting pair still reports the full incoming contact',()=>{
+  const s=new PhysicsService(),impacts=trace(s,'impact'),begins=trace(s,'contactBegin')
+  placed(s,'floor',[0,-.1,0],box(5,.1,5),{mode:'static'})
+  const {handle}=placed(s,'ball',[0,.2,0],ball(),{gravity:true})
+  s.advance(12*dt)
+  assert.equal(impacts.length,0)
+  assert.equal(begins.length,1)
+  assert.ok(s.impulseAt(handle,s.read(handle).position,[1,-3,0]).ok)
+  s.advance(dt)
+  assert.equal(impacts.length,1)
+  const [hit]=impacts
+  assert.equal(hit.episode,begins[0].episode)
+  assert.equal(hit.contacts.length,1)
+  const [contact]=hit.contacts
+  assert.deepEqual(contact.incoming,hit.incoming)
+  assert.deepEqual(contact.friction,hit.friction)
+  assert.equal(contact.energy,hit.energy)
+  assert.equal(contact.slip,hit.slip)
+  assert.ok(contact.closing>=3&&contact.energy>0&&contact.slip>0)
+})
 test('swept rotating tip, query order, smooth recovery after changing the surface',()=>{
   const s=new PhysicsService()
   const wall=placed(s,'wall',[.7,0,-.7],box(.025,.2,.025),{mode:'static'})
