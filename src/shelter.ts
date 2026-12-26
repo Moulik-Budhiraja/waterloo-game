@@ -44,6 +44,7 @@ export class Shelter {
   })
   scene:T.Scene
   groups:Set<T.Object3D>
+  private dirty=true
   constructor(air:Air,scene:T.Scene,groups:T.Object3D[],mobile:boolean){
     this.scene=scene
     this.groups=new Set(groups)
@@ -77,9 +78,12 @@ export class Shelter {
     this.centre=air.roofCentre
     air.roofs.value=this.target.texture
   }
+  // Surface notifications can arrive after the roof pass. Keep its centre
+  // paired with the last completed texture until we draw the replacement.
+  invalidate(){this.dirty=true}
   update(renderer:T.WebGLRenderer,camera:T.Camera,force=false){
     const {x,z}=camera.position
-    if(!force&&Math.max(Math.abs(x-this.centre.value.x),Math.abs(z-this.centre.value.y))<13)return
+    if(!force&&!this.dirty&&Math.max(Math.abs(x-this.centre.value.x),Math.abs(z-this.centre.value.y))<13)return
     const X=Math.round(x),Z=Math.round(z)
     const old=renderer.getRenderTarget(),scene=this.scene
     const hidden=scene.children.filter(o=>o.visible&&!this.groups.has(o))
@@ -87,6 +91,7 @@ export class Shelter {
     const shadow=renderer.shadowMap.enabled,background=scene.background,override=scene.overrideMaterial
     this.camera.position.set(X,160,Z)
     this.camera.lookAt(X,0,Z)
+    this.dirty=false
     try{
       for(const obj of hidden)obj.visible=false
       renderer.shadowMap.enabled=false
@@ -99,6 +104,9 @@ export class Shelter {
       renderer.setRenderTarget(this.target)
       renderer.render(this.filter,this.screen)
       this.centre.value.set(X,Z)
+    }catch(error){
+      this.dirty=true
+      throw error
     }finally{
       renderer.setRenderTarget(old)
       renderer.setClearColor(color,alpha)

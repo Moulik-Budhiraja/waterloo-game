@@ -38,7 +38,7 @@ function install(ctx:Context){
   function invalidate(refresh=false){
     if(refresh)for(const grid of grids)dirty.add(grid)
     else grids=[]
-    air.roof.centre.value.set(1e8,1e8)
+    air.roof.invalidate()
   }
   function cover(x:number,z:number){
     const cached=grids.find(g=>Math.abs(x-g.x)<=9&&Math.abs(z-g.z)<=9)

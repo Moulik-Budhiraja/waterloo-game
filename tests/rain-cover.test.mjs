@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BufferGeometry,Float32BufferAttribute,Group,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,
-  PerspectiveCamera,PlaneGeometry,Ray,Vector3} from 'three'
+  PerspectiveCamera,PlaneGeometry,Ray,Scene,Vector3} from 'three'
+import {Air} from '../src/horizon.ts'
+import {Shelter} from '../src/shelter.ts'
 import {Cover} from '../src/things/rain-rendering/cover.ts'
 import {lines} from '../src/things/rain-rendering/lines.ts'
 import {seeds} from '../src/things/rain-rendering/profile.ts'
@@ -14,6 +16,40 @@ function panel(y){
   return m
 }
 const tree={x:0,y:0,z:0,sx:1,sz:1,type:1,row:16018,h:6,turn:0,foliage:.5}
+
+test('a late shelter refresh keeps the published texture aligned and retries a failed draw',()=>{
+  const air=new Air(),scene=new Scene(),eye=new PerspectiveCamera()
+  const roof=new Shelter(air,scene,[],true)
+  let draws=0,fail=false,again=false
+  const renderer={
+    shadowMap:{enabled:true},getRenderTarget:()=>null,setRenderTarget(){},
+    getClearColor:c=>c,getClearAlpha:()=>1,setClearColor(){},clear(){},
+    render(o){
+      if(o!==scene)return
+      draws++
+      if(fail)throw Error('Interrupted')
+      if(again)roof.invalidate()
+    }
+  }
+  eye.position.set(165,7,-371)
+  roof.update(renderer,eye)
+  roof.invalidate()
+  roof.invalidate()
+  assert.deepEqual(air.roofCentre.value.toArray(),[165,-371])
+  eye.position.x++
+  fail=true
+  assert.throws(()=>roof.update(renderer,eye),/Interrupted/)
+  assert.deepEqual(air.roofCentre.value.toArray(),[165,-371])
+  assert.equal(renderer.shadowMap.enabled,true)
+  fail=false
+  again=true
+  roof.update(renderer,eye)
+  assert.deepEqual(air.roofCentre.value.toArray(),[166,-371])
+  again=false
+  roof.update(renderer,eye)
+  roof.update(renderer,eye)
+  assert.equal(draws,4)
+})
 
 test('vertical rain coverage matches exact ray hits at facets, seams, slopes and clearance limits',()=>{
   let state=17
