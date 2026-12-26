@@ -1,0 +1,133 @@
+{
+  "observed": "2026-12-26",
+  "revision": "07195079bee65cd13bef5f35ffef63fb7b9cd072",
+  "status": "Diagnostic only. Repacked campus registry, separate localization audit failure at hobby-and-sports-gear-home/activity.ts:21. View runner reported Missing buildings -4_-2 after captures.",
+  "setup": "See Acceptance checks. The sweep is 41 by 61 vertical probes on level 2 of United College.",
+  "views": {
+    "approach": {
+      "x": -360,
+      "y": 9.550000190734863,
+      "z": 275.487,
+      "yaw": 0.428732,
+      "pitch": 0.12,
+      "blocked": false,
+      "wet": false,
+      "calls": 267,
+      "triangles": 2377640,
+      "camera": [
+        -357.6388969700193,
+        12.18179127957212,
+        279.6422411494122
+      ],
+      "date": [
+        2026,
+        10,
+        6
+      ],
+      "minute": 780,
+      "sky": "Clear"
+    },
+    "desk": {
+      "x": -355.03834318149467,
+      "y": 9.611,
+      "z": 257.1659219989205,
+      "yaw": 1.999528,
+      "pitch": 0.22,
+      "level": 2,
+      "inside": "United College",
+      "blocked": false,
+      "wet": false,
+      "calls": 338,
+      "triangles": 2259564,
+      "camera": [
+        -352.3203031517852,
+        12.338994675427305,
+        255.4617463647304
+      ],
+      "fov": 68,
+      "rot": [
+        -0.22,
+        1.999528,
+        0,
+        "YXZ"
+      ],
+      "count": 2501,
+      "hits": 0,
+      "date": [
+        2026,
+        10,
+        6
+      ],
+      "minute": 780,
+      "sky": "Clear"
+    },
+    "wide": {
+      "x": -355.03834318149467,
+      "y": 9.611,
+      "z": 257.1659219989205,
+      "yaw": 1.999528,
+      "pitch": 0.22,
+      "level": 2,
+      "inside": "United College",
+      "blocked": false,
+      "wet": false,
+      "calls": 361,
+      "triangles": 2384453,
+      "camera": [
+        -354.2807960110413,
+        12.011000000000001,
+        255.33531491804868
+      ],
+      "fov": 78,
+      "rot": [
+        -0.3803267591117577,
+        2.476419867665536,
+        0,
+        "YXZ"
+      ],
+      "count": 2501,
+      "hits": 0,
+      "date": [
+        2026,
+        10,
+        6
+      ],
+      "minute": 780,
+      "sky": "Clear"
+    },
+    "entry": {
+      "x": -351.71869100554045,
+      "y": 9.611,
+      "z": 255.64855275226955,
+      "yaw": 1.999528,
+      "pitch": 0.22,
+      "level": 2,
+      "inside": "United College",
+      "blocked": false,
+      "wet": false,
+      "calls": 353,
+      "triangles": 2297292,
+      "camera": [
+        -349.000650975831,
+        12.338994675427305,
+        253.94437711807944
+      ],
+      "fov": 68,
+      "rot": [
+        -0.22,
+        1.999528,
+        0,
+        "YXZ"
+      ],
+      "count": 2501,
+      "hits": 0,
+      "date": [
+        2026,
+        10,
+        6
+      ],
+      "minute": 780,
+      "sky": "Clear"
+    }
+  }
+}
