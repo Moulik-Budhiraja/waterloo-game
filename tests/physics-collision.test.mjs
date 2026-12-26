@@ -233,6 +233,39 @@ test('round contacts match every separating axis at faces, corners and the seam 
   }
 })
 
+test('box contacts match every separating axis inside a triangle and across its rim',()=>{
+  const slab=solid({kind:'box',half:[.12,.2,.17]})
+  const tilt=new Quaternion().setFromAxisAngle(new V(1,2,3).normalize(),.93)
+  const vertices=[new V(-1,0,-1),new V(-1,0,1),new V(1,0,1)]
+  for(const q of [new Quaternion(),tilt])for(const turn of [new Quaternion(),tilt]){
+    for(const corners of [vertices,[...vertices].reverse(),[vertices[0],new V(-1,0,-1+1e-10),vertices[2]]]){
+      const tri=world({vertices:corners,faces:[new V(0,1,0)],edges:[[0,1],[1,2],[2,0]],radius:0},new V(),q)
+      // An extra copy of a corner keeps every projection unchanged,
+      // while forcing the generic edge tests.
+      const full={...tri,vertices:[...tri.vertices,tri.vertices[0]]}
+      const height=Math.max(...slab.vertices.map(v=>v.clone().applyQuaternion(turn).y))
+      for(const gap of [-.025,-.008,-.001,0,.002,.04])for(const x of [-1.12,-.88,-.5,.03,.2,.4]){
+        const p=new V(x,height+gap,.2).applyQuaternion(q)
+        const box=world(slab,p,q.clone().multiply(turn))
+        for(const limit of [Infinity,.0021,-.001])
+          assert.deepEqual(separation(box,tri,limit),separation(box,full,limit))
+      }
+    }
+  }
+})
+
+test('reusing rotated vertices and normals preserves each component of the original transforms',()=>{
+  const box=solid({kind:'box',half:[.2,.1,.3]})
+  const p=new V(),q=new Quaternion(),prior=world(box,p,q)
+  for(let i=0;i<36;i++){
+    p.set(Math.sin(i),-i*.002,Math.cos(i))
+    q.setFromAxisAngle(new V(1,i-8,-4).normalize(),i*.76)
+    assert.equal(world(box,p,q,prior),prior)
+    assert.deepEqual(prior.vertices,box.vertices.map(v=>v.clone().applyQuaternion(q).add(p)))
+    assert.deepEqual(prior.faces,box.faces.map(v=>v.clone().applyQuaternion(q)))
+  }
+})
+
 test('a lone contact on a face keeps both points when the opposite edge tips away',()=>{
   const p={a:{p:new V(3,2,1)}}
   const l={vertices:[new V(.5,0,.25)],radius:.25}

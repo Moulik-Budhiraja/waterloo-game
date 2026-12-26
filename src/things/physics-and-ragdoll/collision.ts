@@ -13,11 +13,27 @@ export function pair(a:Body,b:Body,x:Lobe,y:Lobe):Pair{
 export const pairOrder=(l:Pair,r:Pair)=>keyOrder(l.a,r.a)||keyOrder(l.b,r.b)||compare(l.x.id,r.x.id)||compare(l.y.id,r.y.id)
 export const sensor=({a,b}:Pair)=>a.mode==='sensor'||b.mode==='sensor'
 export const tolerance=1e-6
+// Load the quaternion once per batch. Keep Vector3.applyQuaternion's
+// operation order so a nearly tied edge still wins the same contact.
+function rotate(points:V[],out:V[],q:Q,p?:V){
+  const {x,y,z,w}=q
+  for(let i=0;i<points.length;i++){
+    const a=points[i],b=out[i]
+    const tx=2*(y*a.z-z*a.y),ty=2*(z*a.x-x*a.z),tz=2*(x*a.y-y*a.x)
+    const rx=a.x+w*tx+y*tz-z*ty,ry=a.y+w*ty+z*tx-x*tz,rz=a.z+w*tz+x*ty-y*tx
+    if(p){b.x=rx+p.x;b.y=ry+p.y;b.z=rz+p.z}
+    else{b.x=rx;b.y=ry;b.z=rz}
+  }
+}
 export function world(shape:Geometry,p:V,q:Q,out?:Geometry):Geometry{
-  if(!out)return {edges:shape.edges,radius:shape.radius,flat:shape.flat,vertices:shape.vertices.map(v=>v.clone().applyQuaternion(q).add(p)),
-    faces:shape.faces.map(v=>v.clone().applyQuaternion(q))}
-  for(let i=0;i<shape.vertices.length;i++)out.vertices[i].copy(shape.vertices[i]).applyQuaternion(q).add(p)
-  for(let i=0;i<shape.faces.length;i++)out.faces[i].copy(shape.faces[i]).applyQuaternion(q)
+  if(!out){
+    const vertices:V[]=[],faces:V[]=[]
+    for(let i=0;i<shape.vertices.length;i++)vertices.push(shape.vertices[i].clone().applyQuaternion(q).add(p))
+    for(let i=0;i<shape.faces.length;i++)faces.push(shape.faces[i].clone().applyQuaternion(q))
+    return {edges:shape.edges,radius:shape.radius,flat:shape.flat,vertices,faces}
+  }
+  rotate(shape.vertices,out.vertices,q,p)
+  rotate(shape.faces,out.faces,q)
   return out
 }
 function pad(g:Geometry,n:V){
@@ -90,6 +106,41 @@ function project(a:Geometry,b:Geometry,n:V,gap:number,normal:V){
   }
   return gap
 }
+// Bound an overlap along any axis by two points of the box. Choose its
+// highest corner along n, then a point just across the triangle on the
+// same diagonal. For depth d, both projections must have a disc of radius
+// d inside the triangle, and every triangle vertex must lie at least d
+// between them. The two points then bound a test at angle t by
+// -d (|cos t| + |sin t|), so no edge can improve the current gap.
+// A positive gap needs just one corner above the triangle interior.
+const across=new V(),rim=new V(),inward=new V(),distance=new V()
+function crossesTriangle(box:Geometry,triangle:Geometry,n:V,gap:number){
+  if(box.radius||triangle.radius||gap<-.02||gap>.1)return false
+  const a=box.vertices,b=triangle.vertices
+  let index=0,peak=a[0].dot(n)
+  for(let i=1;i<8;i++){
+    const h=a[i].dot(n)
+    if(h>peak){peak=h;index=i}
+  }
+  const p=a[index],far=a[7-index],width=peak-far.dot(n)
+  // Limit the projection error to a fraction of the 1e-12 axis tie.
+  if(width<.0001||p.lengthSq()>36||far.lengthSq()>36)return false
+  const fraction=Math.max(0,1e-8-2*gap)/width
+  if(fraction>1)return false
+  const q=across.lerpVectors(p,far,fraction),low=q.dot(n)
+  let sign=1
+  for(let i=0;i<3;i++){
+    const v=b[i],h=v.dot(n)
+    if(h-peak>gap+1e-13||low-h>gap+1e-13||v.lengthSq()>36)return false
+    rim.subVectors(b[(i+1)%3],v)
+    inward.crossVectors(n,rim)
+    const first=inward.dot(distance.subVectors(p,v))
+    if(!i&&first<0)sign=-1
+    const limit=(Math.max(0,-gap)+1e-6)*rim.length()+1e-12
+    if(first*sign<limit||inward.dot(distance.subVectors(q,v))*sign<limit)return false
+  }
+  return true
+}
 export function separation(a:Geometry,b:Geometry,cutoff=Infinity){
   let gap=-Infinity
   const n=new V(1,0,0)
@@ -99,6 +150,7 @@ export function separation(a:Geometry,b:Geometry,cutoff=Infinity){
   for(let i=0;i<b.faces.length;i++){gap=project(a,b,n,gap,b.faces[i]);if(gap>cutoff)return {gap,n}}
   if(a.vertices.length<=2&&(b.vertices.length===3||directions(b))&&throughFace(a,b,n,1,gap)||
     b.vertices.length<=2&&directions(a)&&throughFace(b,a,n,-1,gap))return {gap,n}
+  if(a.vertices.length===8&&b.vertices.length===3&&crossesTriangle(a,b,n,gap))return {gap,n}
   // A box has twelve edges but only three directions. Keep the full
   // topology for closest-feature and manifold tests below.
   const left=directions(a),count=left?.length??a.edges.length
