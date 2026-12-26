@@ -1,0 +1,96 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {createClock} from '../game-clock/index.ts'
+import {createEnvironment} from '../environment-state/service.ts'
+import {outlook,waterlooSun} from '../../weather.ts'
+import {install} from '../surface-weather-layer/service.ts'
+import {SurfaceStage} from '../surface-weather-layer/shader.ts'
+import {film} from '../temperature-and-comfort/film.ts'
+import thing from './thing.ts'
+import {hour} from './water.ts'
+
+const epoch=1768500000000
+function scene(t,saved){
+  const clock=createClock(epoch)
+  const env=createEnvironment(clock,()=>outlook(waterlooSun(clock.now().instant),null,'Clear'))
+  env.replacePins('test',{wind:[0,0],celsius:-4,humidityPct:100,precipitation:'none',rateMmH:0})
+  const ctrl=new AbortController(),layerCtrl=new AbortController(),clean=[]
+  const ground={groundAt(x,z,level='ground'){
+    if(Math.hypot(x-165,z+371)>5)return null
+    return {x,y:5,z,level,normal:[0,1,0],code:4,part:'walk'}
+  },groundChanged(){return ()=>{}},supportsAt(){return []},groundReady:async()=>{}}
+  const layer=install(env,ground,()=>[],layerCtrl.signal,()=>clock.now().instant,async()=>{})
+  const deps={'game-clock':clock,'environment-state':env,'surface-weather-layer':layer.service,
+    'ground-surfaces':ground,'temperature-and-comfort':{film}}
+  const stage=new SurfaceStage(),city={}
+  const before=globalThis.location
+  globalThis.location={hostname:'example.org'}
+  const instance=thing.setup({city,signal:ctrl.signal,saved,gfx:{surfaceStage:stage},
+    get:id=>deps[id],onCleanup:f=>clean.push(f),checkpoint(){}})
+  globalThis.location=before
+  t.after(()=>{
+    ctrl.abort()
+    for(const fn of clean.reverse())fn()
+    layerCtrl.abort();layer.stop();env.stop();clock.stop()
+    assert.equal(stage.uniforms.swLocal.value,null)
+  })
+  return {clock,env,layer,stage,...instance}
+}
+const hit={x:165.0124,y:5,z:-371.311}
+test('quarter-metre field skips the old contact echo, preserves pin, survives checkpoint',async t=>{
+  const {service,save,layer,stage,env}=scene(t)
+  const receipt={id:'a',instant:epoch,point:hit,phase:'solid',part:'walk',material:'pavers',level:'ground',litres:.015625}
+  await service.ready()
+  const events=[]
+  const off=service.subscribe('test',e=>events.push(e))
+  assert.equal(service.acceptMelt(receipt),'accepted')
+  assert.equal(service.sample(hit).H,1)
+  assert.equal(service.sample({...hit,x:165.3}).H,0)
+  assert.equal(stage.uniforms.swCount.value,1)
+  assert.equal(layer.contacts.size,0)
+  env.replacePins('treatment',{ice:0})
+  assert.equal(service.sample(hit).H,0)
+  assert.equal(service.sample(hit).I,.25)
+  env.clearPins('treatment')
+  off();off()
+  assert.equal(events.length,1)
+  const restored=scene(t,JSON.parse(JSON.stringify(save())))
+  assert.equal(restored.service.acceptMelt(receipt),'duplicate')
+  assert.equal(restored.service.sample(hit).H,1)
+})
+test('source can retire, observations cannot accelerate thermal transfer',t=>{
+  const {service,clock,env,update}=scene(t)
+  const off=service.registerSource('pool',({instant})=>[{...hit,instant,L:2,depth:2,pool:'sink'}])
+  update();off();off()
+  for(let i=1;i<=4;i++){
+    clock.step(1800);env.refresh();update()
+    const p=service.sample(hit)
+    assert.equal(p.instant,epoch+i*hour/2)
+    assert.equal(p.I,i/2)
+    assert.deepEqual(service.sample(hit),p)
+  }
+})
+
+test('a continuous strip across a signed page seam populates both gutters before any contact',async t=>{
+  const {field}=await import('./map.ts')
+  const {cell,empty,centre}=await import('./water.ts')
+  const s=empty(epoch),stage=new SurfaceStage(),map=field(stage)
+  t.after(()=>map.stop())
+  for(let i=-12;i<=12;i++){
+    const c=cell(s,{x:centre(i),y:5,z:.125,A:1,level:'ground',part:'path',area:.0625,capacity:.25})
+    c.I=i===0?.125:.25
+  }
+  map.publish(s)
+  const {swLocal,swCount}=stage.uniforms
+  assert.equal(swCount.value,2)
+  const data=swLocal.value.image.data
+  for(let i=-12;i<=12;i++){
+    const x=i<0?65+i:67+i
+    assert.equal(data[4*(264+x)+1],i?255:128)
+  }
+  assert.equal(data[4*(264+65)+1],128)
+  assert.equal(data[4*(264+66)+1],255)
+  assert.equal(map.bytes(),264*264*4)
+  map.stop();map.stop()
+  assert.equal(map.bytes(),0)
+})

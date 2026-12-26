@@ -1,4 +1,4 @@
-import type {Material} from 'three'
+import type {Material,DataTexture} from 'three'
 import {travellers,travel} from './vehicles.ts'
 import {rainHeight} from '../../shelter.ts'
 import {tracked} from '../material-library/world.ts'
@@ -6,7 +6,7 @@ import {tracked} from '../material-library/world.ts'
 export const intervals=64,crowns=64,panes=20,edits=24
 const array=(n:number)=>({value:new Float32Array(n)})
 export function uniforms(){
-  return {swHistory:array(4*intervals),swStart:array(4),swTest:array(4),swPatch:array(4),swOrigin:array(3),
+  return {swLocal:{value:null as DataTexture|null},swCount:{value:0},swPages:array(16*4),swHeights:array(16*2),swHistory:array(4*intervals),swStart:array(4),swTest:array(4),swPatch:array(4),swOrigin:array(3),
     swCanopy:array(8*crowns),swPlanes:array(12*panes),swEdits:array(8*edits),
     swCold:array(4*intervals),swWinter:array(4),swFrozenPins:array(2),swNeeded:{value:0},swTravel:{value:0},swMoving:{value:0},swMotion:array(8*32),
     swPin:{value:-1},swTrees:{value:0},swRoofs:{value:0},swChanges:{value:0}}
@@ -123,6 +123,32 @@ vec2 swSolids(float A,float B){
 `
 
 export const stage=equations+`
+// Optional quarter-metre surface field. Each 64-cell page has a
+// one-texel gutter copied from its neighbours before publication.
+uniform sampler2D swLocal;
+uniform int swCount;
+uniform vec4 swPages[16];
+uniform vec2 swHeights[16];
+vec3 swLocalAt(vec2 p,float y){
+  vec2 q=p*4.;
+  vec2 page=floor(q/64.);
+  vec2 width=vec2(.001);
+  #ifndef SW_VERTEX
+    width=clamp(fwidth(q),vec2(.001),vec2(1.));
+  #endif
+  for(int i=0;i<swCount;i++){
+    vec4 entry=swPages[i];
+    if(any(notEqual(page,entry.xy)))continue;
+    // The raised plaza slab sits 0.131 m above its indexed support.
+    // Exclude unrelated paving on higher floors and roofs.
+    if(y<swHeights[i].x-.05||y>swHeights[i].y+.2)continue;
+    vec2 uv=q-page*64.;
+    vec2 a=floor(uv+.5);
+    vec2 edge=clamp((uv-a)/width,-.5,.5);
+    return texture2D(swLocal,(entry.zw+a+edge+1.)/264.).rgb;
+  }
+  return vec3(0.);
+}
 float swExposure(vec3 p,vec2 self){
   float height=max(abs(p.x-roofCentre.x),abs(p.z-roofCentre.y))<48.?roofAt(p.xz):-1.e5;
   bool mappedPane;
@@ -135,12 +161,17 @@ vec4 swLayer(vec3 p,float up,vec2 rest,float level,vec2 self){
   vec2 offset=p.xz-swPatch.xy;
   if(level==0.&&swPatch.z>0.&&max(abs(offset.x),abs(offset.y))<=swPatch.z)
     return vec4(swIntegrate(swTest,offset+swOrigin.xy,swPatch.w,swOrigin.z>0.),0.,0.,0.);
-  if(swNeeded==0.)return vec4(0.);
+  if(swNeeded==0.&&swCount==0)return vec4(0.);
   float E=level>0.?0.:level== -2.?1.:swExposure(p,self);
   float A=E*clamp(.25+.75*up,0.,1.);
   float B=E*clamp((up-.2)/.6,0.,1.);
   vec2 solid=swSolids(A,B);
   vec4 deposits=vec4(swIntegrate(swStart,rest,A,false),solid.y,A*swWinter.w,solid.x);
+  if(swCount>0&&(level==0.||level== -3.)&&up>0.){
+    vec3 patchValues=swLocalAt(p.xz,p.y);
+    deposits.xy=max(deposits.xy,patchValues.xy);
+    deposits.y*=1.-patchValues.z;
+  }
   vec3 pins=vec3(swPin,swFrozenPins);
   if(level>=0.)for(int i=0;i<swChanges;i++){
     vec4 cell=swEdits[2*i];
@@ -200,7 +231,7 @@ float swK=finishId==4||finishId==5||finishId==8?.12:
 float swUp=swSlope(vPoint,vObjectNormal);
 bool swPaving=swLevel<0.&&(m==2.||m==43.||m==44.||m==45.||m==46.||m==74.||m==168.||m==171.);
 if(!swPaving&&finishId>=0)swSeed=mlSeed;
-vec4 swRaw=swLayer(vPoint,swUp,swPaving?vPoint.xz:cityUV,swLevel,vec2(1.e6));
+vec4 swRaw=swLayer(vPoint,swUp,swPaving?vPoint.xz:cityUV,swPaving?-3.:swLevel,vec2(1.e6));
 ${motionFragment}
 vec4 swWater=swWeights(swRaw.x,swRaw.y,swRaw.z,swRaw.w,swGrain);
 diffuseColor.rgb=swColour(diffuseColor.rgb,swK,swWater);
@@ -299,7 +330,7 @@ function specialist(s:Program,role:Role){
   if(role==='grass'){
     // Evaluate the same coverage at the root before bending. No extra
     // grass geometry is created or uploaded when supply changes.
-    vertex=rainHeight+hashFunctions+stage.slice(0,stage.indexOf('float swSlope('))+vertex.replace('smoothstep(.08,.56,snowCover)',
+    vertex='#define SW_VERTEX\n'+rainHeight+hashFunctions+stage.slice(0,stage.indexOf('float swSlope('))+vertex.replace('smoothstep(.08,.56,snowCover)',
       'smoothstep(.08,.56,swLayer(base,1.,base.xz,0.,vec2(1.e6)).w/.05)')
   }
   if(motor)source=source.replace('smoothstep(.18,.56,diffuseColor.b)','smoothstep(.18,.56,swLamp)')
@@ -455,7 +486,7 @@ export class SurfaceStage{
     if(role==='bound')this.handles.set(m,{hook,restore})
     else this.members.set(m,{role,level,restore})
     m.addEventListener('dispose',restore)
-    m.customProgramCacheKey=()=>(tracked.has(m)?key.call(m):base)+(enabled()?'-surface-2-'+role+
+    m.customProgramCacheKey=()=>(tracked.has(m)?key.call(m):base)+(enabled()?'-surface-2-local-1-'+role+
       ((role==='fields'||role==='grass')&&this.finish?'-'+this.finish.version:''):'')
     m.onBeforeCompile=hook
     if(enabled())m.needsUpdate=true

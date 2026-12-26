@@ -1,0 +1,113 @@
+import type {Environment} from '../environment-state/index.ts'
+import {film} from '../temperature-and-comfort/film.ts'
+
+export const size=.25,area=size*size,hour=3600000
+export const unit=(x:number)=>Math.max(0,Math.min(1,x))
+export const index=(x:number)=>Math.floor(x/size)
+export const centre=(i:number)=>(i+.5)*size
+export const key=(x:number,z:number,level='ground')=>level+'/'+index(x)+'/'+index(z)
+export function capacity(rim:number[],drain=false){
+  const depth=Math.min(...rim)
+  return !drain&&rim.length===8&&depth>=.002-1e-12?Math.min(10,depth*1000):.25
+}
+export const rain=(s:Environment)=>['rain','drizzle','mixed'].includes(s.precipitation)?s.rateMmH:0
+export type Site={x:number,y:number,z:number,part:string,level:string,A:number,area:number,capacity:number}
+export type Cell=Site & {L:number,I:number,T:number,pool:string|null,source:string[],contactC:number|null,until:number|null}
+export type State={instant:number,cells:Record<string,Cell>,reserve:number,received:number,drain:number,dried:number,
+  exported:number,receipts:Record<string,{instant:number,ids:string[]}>}
+export function empty(instant:number):State{
+  return {instant,cells:{},reserve:0,received:0,drain:0,dried:0,exported:0,receipts:{}}
+}
+export function valid(s:unknown){
+  const v=s as State
+  const positive=(x:number)=>Number.isFinite(x)&&x>=0
+  return !!v&&Number.isSafeInteger(v.instant)&&[v.reserve,v.received,v.drain,v.dried,v.exported].every(positive)&&
+    v.reserve<=10&&!!v.cells&&!Array.isArray(v.cells)&&typeof v.cells==='object'&&Object.entries(v.cells).every(([k,c])=>
+      !!c&&[c.x,c.y,c.z].every(Number.isFinite)&&typeof c.level==='string'&&typeof c.part==='string'&&key(c.x,c.z,c.level)===k&&
+      c.area>0&&c.area<=area&&positive(c.L)&&positive(c.I)&&c.capacity>0&&c.capacity<=1000&&c.I+c.L<=c.capacity+1e-10&&
+      [c.T,c.A].every(n=>unit(n)===n)&&(c.pool===null||typeof c.pool==='string')&&
+      (c.contactC===null||Number.isFinite(c.contactC)&&Math.abs(c.contactC)<=70)&&(c.until===null||Number.isSafeInteger(c.until))&&
+      Array.isArray(c.source)&&c.source.every(id=>typeof id==='string'))&&
+    !!v.receipts&&typeof v.receipts==='object'&&!Array.isArray(v.receipts)&&Object.values(v.receipts).every(r=>
+      !!r&&Number.isSafeInteger(r.instant)&&Array.isArray(r.ids)&&r.ids.every(id=>typeof id==='string'))
+}
+export function cell(s:State,site:Site){
+  const k=key(site.x,site.z,site.level)
+  return s.cells[k]??={...site,L:0,I:0,T:0,until:null,pool:site.capacity>=2?k:null,source:[],contactC:null}
+}
+export function fields(c:Cell,G:number,wetness:number){
+  const J=unit(c.I/.25)
+  return {J,H:Math.max(G,J)*(1-c.T),wetness:Math.max(wetness,unit(c.L/.25))}
+}
+function fill(c:Cell,litres:number,solid:boolean,id:string){
+  const added=Math.max(0,Math.min(c.capacity-c.L-c.I,litres/c.area))
+  if(added&&!c.source.includes(id))c.source.push(id)
+  if(solid)c.I+=added
+  else c.L+=added
+  return Math.max(0,litres-added*c.area)
+}
+export function deliver(s:State,path:Site[],litres:number,id:string,solid=false){
+  if(!Number.isFinite(litres)||litres<0||!id)throw RangeError('Invalid water')
+  s.received+=litres
+  for(const site of path){
+    if(!litres)break
+    const c=cell(s,site)
+    c.capacity=Math.max(c.capacity,site.capacity)
+    litres=fill(c,litres,solid,id)
+  }
+  s.drain+=litres
+}
+export type Receipt={id:string,waterId?:string,producer?:string,instant:number,part:string,material:string,level:string,
+  point:{x:number,y:number,z:number},phase:'liquid'|'solid',litres?:number,lengthMm?:number}
+export function accept(s:State,r:Receipt,resolve:(r:Receipt)=>Site[]){
+  const litres=r?.litres??(r?.lengthMm??NaN)*.01
+  if(!r||![r.waterId??r.id,r.id,r.part,r.material,r.level,r.producer??'icicles'].every(x=>typeof x==='string'&&!!x)||
+    !Number.isSafeInteger(r.instant)||!['liquid','solid'].includes(r.phase)||!r.point||
+    ![r.point.x,r.point.y,r.point.z,litres].every(Number.isFinite)||litres<=0)return 'invalid'
+  const id=r.waterId??r.id,owner='source/'+(r.producer??'icicles'),last=s.receipts[owner]
+  if(Object.values(s.receipts).some(row=>row.ids.includes(id)))return 'duplicate'
+  if(r.instant<s.instant||last&&r.instant<last.instant)return 'stale'
+  if(r.instant>s.instant)return 'invalid'
+  const path=resolve(r)
+  if(!path.length||path[0].part!==r.part||path[0].level!==r.level)return 'missingSupport'
+  deliver(s,path,litres,id,r.phase==='solid')
+  s.receipts[owner]={instant:r.instant,ids:last?.instant===r.instant?[...last.ids,id]:[id]}
+  return 'accepted'
+}
+export type Supply={path:Site[],roofC?:number,roofA?:number,catchment?:number,contactC?:number}
+export function integrate(s:State,end:number,air:Environment,input:Supply,transfer=film){
+  if(!Number.isSafeInteger(end)||end<s.instant)throw RangeError('Invalid interval')
+  while(s.instant<end){
+    let to=Math.min(end,s.instant-s.instant%hour+hour)
+    for(const c of Object.values(s.cells))if(c.until!==null&&c.until>s.instant)to=Math.min(to,c.until)
+    const hours=(to-s.instant)/hour
+    for(const c of Object.values(s.cells)){
+      if(!c.pool||c.pool===key(c.x,c.z,c.level)){
+        const supply=rain(air)*hours*c.A*c.area
+        s.received+=supply
+        s.drain+=fill(c,supply,false,'rain')
+      }
+      const contactC=c.contactC??input.contactC??air.celsius
+      const next=transfer(air,{liquidMm:c.L,iceMm:c.I,contactC,hours})
+      c.I=next.iceMm;c.L=next.liquidMm
+      s.dried+=next.driedMm*c.area
+      if(c.until!==null&&to>=c.until){c.T=0;c.until=null}
+    }
+    // Melt arrives at the end of this interval. It cannot also have
+    // spent the preceding hour freezing on the receiver.
+    if(input.path.length){
+      const A=input.roofA??1,areaM2=Math.min(1,input.catchment??1)
+      if(['snow','icePellets'].includes(air.precipitation))s.reserve=Math.min(10,s.reserve+air.rateMmH*A*hours)
+      const roof=transfer(air,{contactC:input.roofC??air.celsius,liquidMm:0,iceMm:s.reserve,hours})
+      s.reserve=roof.iceMm
+      deliver(s,input.path,(roof.thawedMm+rain(air)*hours*A)*areaM2,'physics-shoe')
+    }
+    s.instant=to
+  }
+  return s
+}
+export function balance(s:State){
+  const retained=Object.values(s.cells).reduce((a,c)=>a+(c.I+c.L)*c.area,0)
+  return {retained,received:s.received,discharged:s.drain,dried:s.dried,exported:s.exported,
+    error:s.received-retained-s.drain-s.dried-s.exported}
+}
