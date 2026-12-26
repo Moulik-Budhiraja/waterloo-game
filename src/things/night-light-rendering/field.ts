@@ -1,3 +1,4 @@
+import {lamp,reach} from '../wet-reflections-at-night/kernel.ts'
 import {maskLookup,maskStride,restoreMasks} from './mask-intervals.ts'
 import {MovingCells,movingLookup} from './moving-cells.ts'
 import {directions,indexReach,rayLookup} from './rays.ts'
@@ -231,7 +232,7 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
   cache?.begin()
   for(const s of sources){
     if(s.world!==world)continue
-    const r=s.rangeM
+    const r=reach(s)
     if(s.gate==='owner'&&s.effectiveCandela>0){
       switched=true
       if(s.halo)switchedGlow=true
@@ -243,7 +244,7 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
       const start=references.length
       const local=r<=512&&Math.max(Math.abs(p.x),Math.abs(p.z))<1e12
       const old=samples[count]
-      const beam=moving&&s.kind==='spot'?footprint(s,p,old?.beam):undefined
+      const beam=moving&&s.kind==='spot'&&!lamp(s)?footprint(s,p,old?.beam):undefined
       if(local&&physics&&cache&&s.samples.length===1){
         if(s.enabled){
           const near=cache.candidates(s.key,p,r,physics,optics)
@@ -298,7 +299,7 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
   const mobile=moving?buffers?.cells??new MovingCells():undefined
   mobile?.begin(nx,nz,samples.length+moving!.length)
   for(let i=0;i<samples.length;i++){
-    const {s,p,beam}=samples[i],r=s.rangeM
+    const {s,p,beam}=samples[i],r=reach(s)
     const x0=Math.floor(((beam?.left??p.x-r)-left)/cell),x1=Math.floor(((beam?.right??p.x+r)-left)/cell)
     const z0=Math.floor(((beam?.front??p.z-r)-front)/cell),z1=Math.floor(((beam?.back??p.z+r)-front)/cell)
     if(mobile)mobile.add(x0,x1,z0,z1,i*4,false)
@@ -352,7 +353,7 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
     data[a+4]=s.tint[0];data[a+5]=s.tint[1];data[a+6]=s.tint[2];data[a+7]=gate*s.effectiveCandela/(20*s.samples.length)
     data[a+8]=axis?.x??0;data[a+9]=axis?.y??0;data[a+10]=axis?.z??0;data[a+11]=s.inner??0
     data[a+12]=s.kind==='spot'?s.outer!:s.kind==='rectangle'?-1:0
-    data[a+13]=refs*4+start;data[a+14]=count
+    data[a+13]=(lamp(s)?-1:1)*(refs*4+start);data[a+14]=count
     data[a+15]=gate*(faceClass(s.face)*2+(s.enabled?s.dimmer:0))
   }
   if(fine){
@@ -464,7 +465,7 @@ float nightMask(vec3 a,vec3 delta,vec2 refs,bool moving){
   vec2 reach=vec2(max(abs(delta.x),abs(delta.z)),abs(delta.y))*.0625+vec2(0.,.5);
   float gain=1.;
   for(int i=0;i<int(refs.y);i++){
-    int j=int(refs.x)+i;
+    int j=int(abs(refs.x))+i;
     float entry=nightRead(j>>2,moving)[j&3];
     if(!moving){
       float bound=fract(abs(entry));
@@ -580,6 +581,9 @@ float nightWindow(vec3 p,float occupied){
   return occupied>0.?nightLens(p,2,3.5).a:0.;
 }
 vec3 nightFace(vec3 p){return nightLens(p,0,1.).rgb;}
+#ifdef WET_STREET
+float wetLamp(int k,bool moving,vec3 p,vec4 origin,inout vec3 sum);
+#endif
 vec3 nightLocal(vec3 p,vec3 n,vec3 albedo,vec3 eye,float rough,float metal){
   if(nightEnabled==0.)return vec3(0.);
   vec3 sum=vec3(0.);
@@ -591,6 +595,10 @@ vec3 nightLocal(vec3 p,vec3 n,vec3 albedo,vec3 eye,float rough,float metal){
     vec4 origin=nightRead(k,moving);
     vec3 delta=p-origin.xyz;
     float d2=dot(delta,delta);
+    float retain=1.;
+    #ifdef WET_STREET
+    if(wetJ>0.&&rough>0.&&d2<576.)retain=wetLamp(k,moving,p,origin,sum);
+    #endif
     if(d2>=origin.w)continue;
     vec4 emission=nightRead(k+1,moving);
     float power=nightGain(emission.w);
@@ -626,7 +634,7 @@ vec3 nightLocal(vec3 p,vec3 n,vec3 albedo,vec3 eye,float rough,float metal){
       float a=rough*rough; a*=a;
       float denom=nh*nh*(a-1.)+1.;
       float D=a/max(.000001,3.14159*denom*denom);
-      response=albedo*(1.-metal)+mix(vec3(.04),albedo,metal)*D*.25;
+      response=albedo*(1.-metal)+mix(vec3(.04),albedo,metal)*D*.25*retain;
     }
     sum+=incoming*response;
   }

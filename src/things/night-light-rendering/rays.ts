@@ -183,7 +183,7 @@ export function indexReach(data:Float32Array,samples:number,walls:number,count:n
     // Allow for float32 interpolation and the radius addition at either
     // endpoint. A zero code leaves the original intersection test in charge.
     const pad=.01+magnitude*.000002
-    for(let k=data[i+13],end=k+n;k<end;k++){
+    for(let k=Math.abs(data[i+13]),end=k+n;k<end;k++){
       const address=data[k],wall=Math.abs(address),p=4*wall
       const a=data[p]-x,b=data[p+1]-z,c=data[p+2]-x,d=data[p+3]-z
       // A negative address tests only height. For ordinary walls, expand

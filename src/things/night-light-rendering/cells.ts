@@ -1,3 +1,4 @@
+import {reach} from '../wet-reflections-at-night/kernel.ts'
 import type {Source} from './photometry.ts'
 
 // One district tile can include windows and fixtures from many storeys.
@@ -46,7 +47,7 @@ export function refine(bins:Map<number,number[]>,samples:Spot[],left:number,fron
     if(start+used+64>=limit)break
     let bottom=Infinity,top=-Infinity
     for(let i=0;i<list.length;i++){
-      const {p,s}=samples[list[i]/4],r=Math.max(lensRadius,s.rangeM)+pad
+      const {p,s}=samples[list[i]/4],r=Math.max(lensRadius,reach(s))+pad
       bottom=Math.min(bottom,Math.floor((p.y-r)/rise))
       top=Math.max(top,Math.floor((p.y+r)/rise))
     }
@@ -61,7 +62,7 @@ export function refine(bins:Map<number,number[]>,samples:Spot[],left:number,fron
     counts.fill(0,0,n+layer)
     let span=0,remaining=(limit-start-required)*4
     for(let i=0;i<list.length;i++){
-      const k=list[i],{p,s}=samples[k/4],r=Math.max(lensRadius,s.rangeM)+pad
+      const k=list[i],{p,s}=samples[k/4],r=Math.max(lensRadius,reach(s))+pad
       const add=1+(daytime[k/4]<<16)
       const cx=p.x-ox,cz=p.z-oz
       const xmin=Math.max(0,Math.floor((cx-r)/stride)),xmax=Math.min(across-1,Math.floor((cx+r)/stride))

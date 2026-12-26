@@ -245,3 +245,34 @@ test('mobile probes keep source order across wide, rejected and empty updates',(
   for(const list of [rows.slice(-1),[],rows.toReversed()]){host.motion(list);verify()}
   host.stop()
 })
+
+test('wet street lamps survive the dense cell and moving spotlight filters out to the reflection limit',()=>{
+  const p={x:-20,y:4,z:4}
+  const s=lamp('street',p,{face:'lamp',kind:'spot',inner:8,outer:18,axis:{x:0,y:-1,z:0}})
+  const samples=[{s,p},...Array.from({length:160},(_,i)=>{
+    const q={x:i%8,y:i%4,z:i%10}
+    return {s:lamp(i,q,{rangeM:2}),p:q}
+  })]
+  const base=4000
+  const {extra,cells}=refine(new Map([[0,samples.map((_,i)=>i*4)]]),samples,0,0,1,10,base,base+65536,{x:0,z:0})
+  assert.equal(cells.get(0),base)
+  const [low,,span]=extra
+  const cell=4*(1+(-low*span+Math.floor(4*span/10))*span)
+  const offset=(extra[cell]-base)*4
+  assert.ok(extra[cell+1]>0)
+  assert.equal(extra[offset],0)
+  const physics={walls:new Bounds(),headers:new Bounds(),outdoor:new Bounds()}
+  physics.walls.line([-4,2],[-4,6],.1,0,5)
+  physics.walls.line([-2,2],[-2,6],.1,0,5)
+  for(const moving of [undefined,[]]){
+    const {data,grid:[left,front,nx],headers,cell}=pack([s],physics,moving)
+    assert.equal(data[3],9*9)
+    assert.ok(data[13]<0)
+    assert.equal(data[14],2)
+    const bin=Math.floor((1-left)/cell)+nx*Math.floor((4-front)/cell)
+    assert.equal(data[(headers+bin)*4+1],1)
+    const start=Math.abs(data[13])
+    assert.deepEqual(Array.from(data.subarray(start,start+2),ref=>data[4*Math.trunc(ref)]),[-4,-2])
+    if(!moving)assert.ok(data[start]%1>0)
+  }
+})
