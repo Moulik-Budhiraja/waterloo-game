@@ -207,6 +207,10 @@ export function reflectionMasks(renderer:T.WebGLRenderer,terrain:{tiles:Readonly
  }
  function lost(){
   reset()
+  // A restored Three context installs new texture properties. Release
+  // resident masks while the old disposal listeners still belong to
+  // this context. Their source images stay with the terrain tiles.
+  for(const {texture} of terrain.tiles.values())if(ordinary(texture)&&uploaded(texture))texture.dispose()
   tried=new WeakSet()
   test.dispose()
   probe.dispose()

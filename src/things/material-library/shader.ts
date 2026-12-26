@@ -1,10 +1,18 @@
-export const sampling=`
+const inputs=`
 uniform highp sampler2DArray mlBase,mlDetail;
 uniform highp uint mlSeed;
 uniform vec4 mlRecipe,mlControls,mlMasks,mlWeather;
 uniform vec3 mlMean,mlTint;
 uniform float mlDisabled,mlFine,mlLayout;
 struct Finish {vec3 colour; vec2 slope; float rough; float metal; float wear;};
+`
+// Keep the same rest coordinates and controls for shaders layered above
+// the material while its texture arrays are being restored.
+export const restoring=inputs+`
+Finish mlSample(vec2 p,vec2 dx,vec2 dy){
+ return Finish(mlMean*mlTint,vec2(0.),clamp(mlControls.x+mlControls.y,0.,1.),max(0.,mlControls.z),0.);
+}`
+export const sampling=inputs+`
 uint mlByte(uint h,uint b){return (h^b)*16777619u;}
 uint mlIndex(uint h,int n){
  h=mlByte(h,0u);
@@ -92,8 +100,8 @@ Finish mlSample(vec2 p,vec2 dx,vec2 dy){
  a.colour=clamp(a.colour,0.,1.);
  return a;
 }`
-export function terrainShader(source:string){
- return sampling+source.replace('float outside=street',`
+export function terrainShader(source:string,sample=sampling){
+ return sample+source.replace('float outside=street',`
  float mlArea=mlFine>1.?1.:mlRecipe.x==9.?(1.-r)*(1.-g)*(1.-b):paving;
  vec2 mlDx=dFdx(p),mlDy=dFdy(p);
  Finish ml=Finish(vec3(0.),vec2(0.),1.,0.,0.);

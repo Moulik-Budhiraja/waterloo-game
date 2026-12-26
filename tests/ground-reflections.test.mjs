@@ -186,6 +186,21 @@ for(const mode of ['empty','broken','visible','near','incomplete'])test('skip un
  f.masks.dispose()
 })
 
+test('a full terrain texture drops its old context disposal callback before reupload',()=>{
+ const f=setup()
+ f.renderer.initTexture(f.image)
+ f.gl.lost=true
+ f.renderer.domElement.dispatchEvent(new Event('webglcontextlost'))
+ assert.deepEqual(f.released,[f.image])
+ f.renderer.properties.dispose()
+ f.gl.lost=false
+ f.renderer.domElement.dispatchEvent(new Event('webglcontextrestored'))
+ f.render()
+ assert.deepEqual(f.released,[f.image,f.image])
+ assert.equal(f.copies.length,9)
+ f.masks.dispose()
+})
+
 for(const active of [false,true])test('context loss with '+(active?'active':'pending')+' levels',()=>{
  const f=setup()
  f.render()
