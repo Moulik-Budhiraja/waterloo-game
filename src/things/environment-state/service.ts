@@ -210,6 +210,13 @@ export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Con
       moonDirection:pins.moonDirection??patch.moonDirection??state.moonDirection,
       moonPhase:pins.moonPhase??patch.moonPhase??state.moonPhase}
   }
+  function hasIceOverride(surface:string){
+    check()
+    // Use the same published layers and saved changes as at(), including
+    // the frozen set during a capture. An explicit zero still takes priority.
+    for(const entry of active)if(entry.global.ice!==undefined||entry.local.get(surface)?.ice!==undefined)return true
+    return deposits.some(r=>r.surface===surface&&r.values.ice!==undefined)
+  }
   function at(arg:Point):Environment{
     check()
     const p=point(arg),site:Site=(p.surface&&sites.get(p.surface)||options.site?.(p,state))??{exposure:'unknown'}
@@ -322,7 +329,7 @@ export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Con
   }
   if(w){requireValid(!w.environment);w.environment=project}
   try{refresh()}catch(e){if(w)w.environment=undefined;throw e}
-  return {current,at,skyAt,supply,probe,register,invalidate,change,save,refresh,subscribe,replacePins,clearPins:(owner:string)=>replacePins(owner,null),stop,
+  return {current,at,skyAt,hasIceOverride,supply,probe,register,invalidate,change,save,refresh,subscribe,replacePins,clearPins:(owner:string)=>replacePins(owner,null),stop,
     trace(){check();return freeze({current:state,input,simulated:!!presentation,held:held!==undefined,pins:merged(),local:describe(active),failures:[...failures],consumers:[...consumers.values()]})},
     capture(global:unknown,local:unknown=[]){
       check()

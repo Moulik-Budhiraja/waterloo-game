@@ -56,6 +56,10 @@ function install(ctx:Context){
       const k=key(x,z,ground.deck?.(x,z)?.level),c=state.cells[k]
       return c?k+'/'+c.I+'/'+c.T+'/'+c.L:state.films?k:String(air.ice)
     },
+    iceFree(hit){
+      return !fixture&&!state.films?.some(f=>f.I)&&!lookup(hit.x,hit.z,hit.level,hit.part)?.I&&
+        weather.baseIceFree(id,hit)
+    },
     sample(hit){const h=weather.sample(hit);return h?{H:h.ice,snowDepthM:h.snowDepthM,treatment:lookup(hit.x,hit.z,hit.level,hit.part)?.T??0}:null},
     breakAt(hit,yaw){
       const c=lookup(hit.x,hit.z,hit.level,hit.part)
