@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import {withViewBuild} from '../../build.mjs'
 const args=process.argv.slice(2),option=name=>args.includes(name)?args[args.indexOf(name)+1]:undefined
 const n=Number(option('--case')),out=option('--out')
-assert([1,2].includes(n)&&out)
+assert([1,2,3,4].includes(n)&&out)
 if(option('--root'))await run(option('--root'))
 else await withViewBuild(resolve(out,'..'),run)
 async function run(root){
@@ -78,6 +78,10 @@ try{
          const [d,r,h]=key==='W'?[6,7,5]:[2,3,1.5]
          cam.position.set(x+d*s+r*c,y+h,z+d*c-r*s)
          cam.lookAt(x-2*s,y+1,z-2*c)
+       }else if(key==='P'){
+         const [u,v,p]=trace.mouth
+         cam.position.set(u-.58*c-.16*s,v+.14,p+.58*s-.16*c)
+         cam.lookAt(u-.14*s,v-.03,p-.14*c)
        }else if(key==='M'||key==='F'||key==='L'){
          const [u,v,p]=key==='F'?trace.end:trace.mouth
          const side=key==='L'?.09:.36,dist=key==='L'?.385:.22
@@ -141,6 +145,125 @@ try{
      }catch(e){console.error(e)}
    }
    return
+ }
+ async function pin(celsius,east){
+   const current=await page.evaluate(([celsius,east])=>{
+     const env=walk.environmentQA
+     env.release();env.capture({celsius,wind:[east,0],precipitation:'none',sky:'Clear'});env.refresh()
+     const state=env.current()
+     return [state.celsius,...state.wind]
+   },[celsius,east])
+   assert.deepEqual(current,[celsius,east,0])
+ }
+ const paired=1.933333
+ if(n===3){
+   for(const [temp,v,lit] of [[0,4,[1.68]],[5,3.99,[1.08]],[5.01,7.99,[1.68]],[-5,8,[]],[-5,25,[]]]){
+     await pin(temp,v);await stage({strikes:v===25?[999,999]:[349,350]})
+     let r
+     for(const t of [.4,.9,.95,1.08,1.2,1.5,1.68,2.2]){
+       r=await step(t)
+       assert(!r.failure,r.failure)
+       assert.equal(r.shield,v>=4)
+       if(v>=4)assert(Math.abs(Math.sin(r.heading)+1)<1e-6)
+       if(t===.9)assert(r.spark)
+       if(t===.95)assert(!r.spark&&r.flame===(v<4))
+       if(t===1.5&&v>=4)assert(r.spark)
+       await shot('wind'+v+'-'+t,'CWS'+(v===4&&[.9,1.5,1.68].includes(t)?'M':''))
+     }
+     record('wind'+v,r)
+     assert(r.gap<=.005&&r.lipMax<=.002&&r.angle<=.05236)
+     assert.deepEqual(times(r,'lit'),lit)
+     assert.deepEqual(times(r,'click'),v<4?[.9]:[.9,1.5])
+     if(v>=4)assert.equal(times(r,'reset')[0],1.2)
+     assert.equal(r.charges,100-lit.length)
+     if(!lit.length){
+       assert.deepEqual(times(r,'closed'),[2.2]);assert.equal(r.remaining,4);assert.equal(r.unit.def.condition==='spent',false)
+     }
+   }
+   for(const [temp,v,glass,expiry] of [[15,0,undefined,6.04],[-5,8,undefined,9.04],[-5,8,.42,9.04]]){
+     await pin(temp,v);await stage({pod:true,direct:true,...glass===undefined?{}:{glass}})
+     const label='cloud'+v+(glass?'glass':'')
+     for(const t of new Set([2.74,2.84,3.64,4.24,6.04,expiry-.001,expiry].sort((a,b)=>a-b))){
+       const r=await step(t)
+       assert(!r.failure,r.failure)
+       record(label+'-'+t,r)
+       if(t===2.84){
+         const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('waterloo.thing.1.smoking-and-vaping')).data.court)
+         assert.equal(saved.setup.pod,true);assert.equal(saved.setup.glass,glass)
+         assert.equal(saved.events.at(-1).marker,'consumed')
+         const l=r.clouds[0]
+         const forward=.36*(1/6)**2*(3-2/6)
+         assert(Math.abs(l.position[0]-l.origin[0]-forward*l.direction[0]-v*.035)<1e-6)
+       }
+       if(t===3.64&&glass)assert(r.clouds.some(l=>l.blocked))
+       if(glass)for(const l of r.clouds)assert(l.position[0]+l.radius<=l.glassX+1e-8)
+       assert.equal(r.lobes>0,t<expiry)
+       if(t!==expiry-.001)await shot(label+'-'+t)
+     }
+   }
+ }
+ if(n===4||args.includes('--pair')){
+   await pin(15,0)
+   for(const [name,willingness,stop] of [['yes',0,0],['no',750,0],['before',0,1.08],['after',0,1.09]]){
+     await stage({shared:true,willingness})
+     let r
+     const points=willingness?[0,1.2,1.3,1.5,1.6]:[0,1.2,1.4,1.6,paired,paired+.6,paired+.9,...(stop?[paired+stop]:[paired+1.08,paired+1.48])]
+     for(const t of points){
+       r=await step(t,!!stop&&t===paired+stop)
+       assert(!r.failure,r.failure)
+       if(t===0)assert.equal(r.line,'Could I get a light?')
+       if(t===1.2)assert.equal(r.line,willingness?'Sorry, no.':'Sure.')
+       await shot(name+'-'+t,'CWS'+(name==='yes'&&t===paired+.9?'P':''))
+       if(name==='yes'&&[0,1.2].includes(t))await page.screenshot({path:resolve(out,'subtitle'+t+'.jpg')})
+     }
+     record(name,r)
+     assert(r.gap<=.005&&r.lipMax<=.002&&r.angle<=.05236)
+     assert.deepEqual(times(r,'asked'),[0])
+     assert.deepEqual(times(r,willingness?'declined':'accepted'),[1.2])
+     assert.deepEqual(times(r,'pairedReady'),willingness?[]:[paired])
+     assert.equal(r.distance,willingness?1.1:.7)
+     const lit=willingness||stop===1.08?[]:[3.013333]
+     assert.deepEqual(times(r,'lit'),lit);assert.equal(r.charges,100-lit.length)
+     if(name==='yes')assert.deepEqual(times(r,'ready'),[3.413333])
+     assert.equal(r.lighter.owner,'break-court-39');assert.equal(r.lighter.place.actor,r.lighter.owner)
+     assert.equal(r.lighter.place.slot,'pocket2')
+   }
+   await stage({})
+   let r=await step(42.8,'hit')
+   await shot('impact')
+   assert.deepEqual(times(r,'dropped'),[42.8]);assert.deepEqual(times(r,'released'),[])
+   assert('anchor' in r.unit.place)
+   r=await step(43.2);record('impact',r);await shot('settled')
+   assert.equal(times(r,'settled').length,1);assert.equal(r.hot,1);assert.equal(r.filters,1)
+   const replay=await step(44,'hit')
+   assert.deepEqual(replay.events,r.events);assert.equal(replay.hot,1)
+   const batch=await page.evaluate(async()=>{
+     const q=breakQA
+     q.reset()
+     const wait=()=>new Promise(done=>setTimeout(done,0))
+     const ready=async()=>{for(let i=0;i<500&&q.loading().liveLeases<7;i++)await wait()}
+     let resolve
+     const old=q.stage({},undefined,new Promise(done=>resolve=done)).catch(()=>{})
+     await ready()
+     q.elapse(.1);q.reset();q.elapse(.1);await q.stage({});q.elapse(.1)
+     const live=q.loading()
+     resolve();await old;await wait()
+     const after=q.loading()
+     q.reset()
+     const stalled=q.stage({},undefined,new Promise(()=>{})).catch(e=>e.message)
+     await ready();q.elapse(8);await wait()
+     const backoff=q.loading()
+     q.elapse(2);await wait();await ready()
+     const retry=q.loading()
+     q.elapse(8)
+     const error=await stalled
+     return {live,after,backoff,retry,error,end:q.loading()}
+   })
+   record('batch',batch)
+   assert.deepEqual(batch.live,batch.after);assert(batch.live.active&&batch.live.liveLeases===7)
+   assert.equal(batch.backoff.liveLeases,0);assert.equal(batch.retry.attempt,2)
+   assert.equal(batch.error,'timeout');assert(!batch.end.pending&&!batch.end.active&&!batch.end.liveLeases)
+   console.log('PASS 4')
  }
  const complete=async (discard=0)=>{
    await stage({discard})
