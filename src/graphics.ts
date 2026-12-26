@@ -1,3 +1,4 @@
+import {wetReceiver} from './things/wet-reflections-at-night/stage.ts'
 import {Mask,maskHeader,maskFragment} from './things/camera-collision-indoors/mask.ts'
 import {sampleSky} from './things/sky-and-atmosphere/shader.ts'
 import {tileKey} from './things/campus-building-registry/presentation.ts'
@@ -197,7 +198,7 @@ if(m==1.) {
   totalEmissiveRadiance+=mix(frame,glass*shade+vec3(led,led*.88,led*.67),trim);
 } else if(m==4.||m==16.) {
   diffuseColor.rgb*=texture2D(streetTex,p*(m==9.?.95:.19)).rgb*3.1;
-  
+
 } else if(m==5.) {
   diffuseColor.rgb*=texture2D(barkTex,p*vec2(.77,.42)).rgb*4.4;
 } else if(m==6.){
@@ -1274,6 +1275,7 @@ export class Graphics {
     this.finishes?.track(m,control?'fields':interior?'rooms':'built')
     this.surfaceStage?.track(m,interior?'rooms':!!control)
     if(this.air)receiver(this.air,m,'surface')
+    if(control)wetReceiver(this,m)
     m.shadowSide=control?T.FrontSide:T.DoubleSide
     return m
   }

@@ -57,7 +57,17 @@ vec3 probeTrace(vec3 origin,vec3 face,vec3 d){
     vec3 H=mix(ambientGround,ambientSky,.5+.5*n.y);
     vec3 value=tint*(H+probeBeam*max(0.,dot(n,probeSun))+probeFlash)*.318309886;
     if(kind==3)value+=1.12*tint;
-    if(kind==4)value+=probeNight*vec3(1.,.83,.56)*1.16*tint;
+    if(kind==4){
+      vec3 emission=probeNight*vec3(1.,.83,.56)*1.16*tint;
+      #ifdef WET_STREET
+      if(wetJ>0.){
+        float share;
+        emission*=wetSocket(origin+depth*d,origin-.002*face,share);
+        wetFace=through*exp(-.0016*depth)*emission*share;
+      }
+      #endif
+      value+=emission;
+    }
     if(kind==1||kind==2)value+=probeNight*vec3(.38,.31,.21);
     float transmission=kind==2?.77:0.;
     sum+=through*(1.-transmission)*mix(value,probeLow,1.-exp(-.0016*depth));
@@ -87,6 +97,9 @@ vec3 probeLeaf(vec3 origin,vec3 d,vec3 background){
     bool frame=min(margin.x,margin.y)<.055||abs(delta.y+.31)<.035;
     vec3 light=.5*(ambientGround+ambientSky)+probeBeam*abs(dot(n,probeSun.xz));
     vec3 pane=light*vec3(.04,.08,.10)+probeNight*vec3(.38,.31,.21);
+    #ifdef WET_STREET
+    wetFace*=frame?0.:1.-centre.w;
+    #endif
     result=frame?.036*light:mix(background,pane,centre.w);
   }
   return result;
@@ -114,6 +127,9 @@ vec3 probeIncident(vec3 point,vec3 face,vec3 dir,float rough){
     float spread=mix(lo*lo,hi*hi,fract(lod));
     vec4 zone=ambientField(point.xz-ambientOrigin,0);
     vec3 fill=zone.a*mix(probeLow,probeHigh,.6)+zone.rgb*ambientGround*.31831;
+    #ifdef WET_STREET
+    wetFace*=(1.-mix(spread,1.,smoothstep(.34,.57,probeRough)))*(1.-smoothstep(${span/2-4}.,${span/2}.,edge));
+    #endif
     value=mix(value,fill,mix(spread,1.,smoothstep(.34,.57,probeRough)));
     if(edge>${span/2-4}.)value=mix(value,probeSky(d),smoothstep(${span/2-4}.,${span/2}.,edge));
   }else value=probeSky(d);
