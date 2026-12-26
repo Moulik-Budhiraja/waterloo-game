@@ -48,12 +48,13 @@ export async function coverage(page,id,dir,views,draw,faults){
   assert.equal(new Set(trace.samples.map(s=>s.sun.join())).size,points.length)
   for(const [i,s] of trace.samples.entries()){
     const local=trace.local[i]
+    assert.equal(s.providers.lunar,trace.start.reading.sample.providers.lunar)
     assert.deepEqual(s.point,points[i])
     assert.equal(s.instant,local.instant)
     assert.equal(s.instant,trace.start.reading.sample.instant)
     near(s.sun,local.sun);near(s.moonDirection,local.moonDirection)
     near(s.sun,local.orbit[0]);near(s.moonDirection,local.orbit[1])
-    for(const [k,v] of Object.entries(expected(local)))near(s[k],v,k.endsWith('RGB')?.0001:1e-6,k)
+    for(const [k,v] of Object.entries(expected(local,s)))near(s[k],v,k.endsWith('RGB')?.0001:1e-6,k)
   }
   if(faults)trace.recovery=await lifecycle()
   const after=await captureViews()

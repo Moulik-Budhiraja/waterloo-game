@@ -1,3 +1,5 @@
+import {position} from '../../../src/things/sun-moon-ephemeris/orbits.ts'
+import {observer} from '../../../src/things/sun-moon-ephemeris/index.ts'
 import assert from 'node:assert/strict'
 
 // Independent column-wise reference. Compare radiances after weighting,
@@ -6,7 +8,7 @@ const heights=[-12,-6,0,6,23,70]
 const q=x=>x<=0?0:x>=1?1:3*x*x-2*x*x*x
 const blend=(a,b,t)=>a.map((v,i)=>v*(1-t)+b[i]*t)
 const scale=(a,w)=>a.map(v=>v*w)
-export function expected({sun,moonDirection:m,cloud,snowDepthM}){
+export function expected({sun,moonDirection:m,cloud,snowDepthM},sample){
   const h=180/Math.PI*Math.asin(Math.max(-1,Math.min(1,sun[1])))
   let i=heights.findIndex(x=>x>=h)
   if(i<0)i=5
@@ -23,8 +25,17 @@ export function expected({sun,moonDirection:m,cloud,snowDepthM}){
   const skyRGB=scale(blend(high,[.81,.88,1],c),K)
   const groundRGB=scale(blend(blend(low,[.9,.91,1],c),[.83,.91,1],s),G)
   const illuminated=Math.max(0,Math.min(1,(1-sun.reduce((v,x,j)=>v+x*m[j],0))/2))
-  const moonStrength=.266*q((-h-6)/6)*q(m[1]/.41)*(1-c)*illuminated
-  const moonRGB=scale([155,187,234].map(x=>((x/255+.055)/1.055)**2.4),moonStrength)
+  const gate=.266*q((-h-6)/6)*q(m[1]/.41)*(1-c)
+  const bound=sample?.providers.lunar==='bound'
+  assert.ok(!sample||bound||sample.providers.lunar==='temporary')
+  let scalar=gate*illuminated
+  if(bound){
+    const {latitude,longitude}=observer(sample.point)
+    const r=position(sample.instant,latitude,longitude).moonDistanceEarthRadii
+    scalar=gate*Math.pow(10,Math.log2(illuminated))*Math.min(1,3025/(r*r))
+  }
+  const moonRGB=scale([155,187,234].map(x=>((x/255+.055)/1.055)**2.4),scalar)
+  const moonStrength=bound?Math.max(...moonRGB):scalar
   const activeDirection=h<=-3?m:sun
   return {D,K,G,altitudeDeg:h,twilight:1-q((h+10)/15),illuminated,moonStrength,sunRGB,skyRGB,groundRGB,moonRGB,
     activeDirection,incomingRay:D||moonStrength?scale(activeDirection,-1):null}
@@ -37,7 +48,7 @@ export function near(a,b,tol=1e-6,label='value'){
   else assert(Math.abs(a-b)<=tol,label+' '+a+' vs '+b)
 }
 export function verify({sample:s,actual:a},input){
-  const ref=expected(input)
+  const ref=expected(input,s)
   for(const [k,v] of Object.entries(ref))near(s[k],v,k.endsWith('RGB')?.0001:1e-6,k)
   near(s.sun,input.sun);near(s.moonDirection,input.moonDirection)
   near(a.axis,ref.activeDirection);near(a.distance,116)

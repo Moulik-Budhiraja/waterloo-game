@@ -50,3 +50,68 @@ test('failure unwinds, duplicates reject, loss invalidates before cleanup and la
   life.stop()
   assert.equal(removed,3)
 })
+
+import {beam,publication,reader} from '../src/things/moon-and-moonlight/index.ts'
+import {fixture,input} from '../src/things/time-of-day-lighting/fixture.ts'
+import {resolveLighting} from '../src/things/time-of-day-lighting/index.ts'
+
+test('direct normal phase, distance, horizon and cloud factors before twilight',()=>{
+  for(const [f,expected] of [[0,0],[.25,.00266],[.5,.0266],[1,.266]])near(beam(f,55,1,0),expected)
+  near(beam(1,55,1,.5),.1995)
+  near(beam(1,54.9179,.205,0),.133)
+  near(beam(1,60,.41,0),.266*(55/60)**2)
+  near(beam(1,55,-1,0),0)
+  for(const args of [[2,55,1,0],[1,NaN,1,0],[1,55,-2,0],[1,55,1,-1]])
+    assert.throws(()=>beam(...args),RangeError)
+})
+test('park publication follows effective vectors, independent of label and snow',()=>{
+  const instant=Date.UTC(2026,11,24)
+  const base={...input(0),...ephemeris.at(point,instant),instant,point,moonPhase:0}
+  const run=patch=>resolveLighting({...base,...patch},1,reader(ephemeris))
+  const s=run({}),m=publication(ephemeris,s,false)
+  assert.equal(s.providers.lunar,'bound')
+  assert.ok(Object.isFrozen(m.moonRGB)&&Object.isFrozen(m.incomingRay))
+  near(s.moonStrength,.213970)
+  m.moonRGB.forEach((v,i)=>near(v,[.085241,.129230,.213970][i]))
+  assert.deepEqual(run({snowDepthM:.05,moonPhase:.5}).moonRGB,s.moonRGB)
+  assert.equal(run({cloud:1}).incomingRay,null)
+  const twilight=resolveLighting(input(-9),1,reader(ephemeris))
+  near(twilight.moonStrength,Math.max(...reader(ephemeris)(twilight))*.5)
+})
+test('isolated host falls back on reader failure, recovers once and ignores stale releases',()=>{
+  const host=fixture()
+  try{
+    const {service,apply,registrations}=host
+    const bad=service.bindMoon('moon-and-moonlight',()=>{throw Error('injected')})
+    apply()
+    const failed=service.current()
+    assert.equal(failed.providers.lunar,'invalid')
+    assert.deepEqual(failed.moonRGB,resolveLighting(failed).moonRGB)
+    assert.throws(()=>publication(ephemeris,failed,false),RangeError)
+    bad();bad()
+    const remove=service.bindMoon('moon-and-moonlight',reader(ephemeris))
+    bad();apply()
+    assert.equal(registrations().lunar,1)
+    assert.equal(service.current().providers.lunar,'bound')
+    assert.throws(()=>service.bindMoon('duplicate',reader(ephemeris)),RangeError)
+    remove()
+    assert.equal(registrations().lunar,0)
+  }finally{host.dispose()}
+})
+
+import {expected} from '../tools/things/time-of-day-lighting/reference.mjs'
+import {waterlooSun} from '../src/weather.ts'
+
+test('station fallback and bound reference retain the same direction at the June night pin',()=>{
+  const instant=Date.parse('2026-06-21T23:00:00-04:00')
+  const {east,up,south,lunar}=waterlooSun(instant)
+  const base={...input(0),instant,sun:[east,up,south],moonDirection:[lunar.x,lunar.y,lunar.z]}
+  for(const bound of [false,true]){
+    const s=resolveLighting(base,0,bound?reader(ephemeris):undefined)
+    assert.equal(s.providers.lunar,bound?'bound':'temporary')
+    const ref=expected(base,s)
+    near(s.moonStrength,ref.moonStrength,1e-7)
+    if(!bound)near(s.moonStrength,.13584)
+    for(const key of ['moonRGB','incomingRay','activeDirection'])s[key].forEach((v,i)=>near(v,ref[key][i],1e-7))
+  }
+})

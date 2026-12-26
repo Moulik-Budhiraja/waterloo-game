@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {near} from './reference.mjs'
+import {near,verify} from './reference.mjs'
 
 // Time the same camera and snapshot, including a synchronous pixel read,
 // with and without the binding. The capture harness freezes performance.now.
@@ -69,7 +69,7 @@ export async function recovery(page,id){
     walk.render()
     const {sample,actual}=capture.observe(0).observations[id]
     return {committed:walk.clockQA.live().now().instant,projected:walk.waterloo.projection(),sample,actual}
-  },id)
+  },id).then(row=>{verify(row,row.sample);return row})
   await page.evaluate(()=>{walk.clockQA.live();walk.clockQA.unpin();walk.update(0,true)})
   const start=await read()
   await page.keyboard.press('m')

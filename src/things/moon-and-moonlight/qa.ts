@@ -1,3 +1,4 @@
+import {borrowed} from './views.ts'
 import {DataUtils,HalfFloatType,WebGLRenderTarget,type WebGLRenderer} from 'three'
 import type {Context} from '../feature-modules/index.ts'
 import type {skyQA} from '../sky-and-atmosphere/thing.ts'
@@ -6,7 +7,7 @@ import {face,lifetime,type MoonAndMoonlight,type MoonSample} from './index.ts'
 
 type View={at?:number[],angles?:number[]}
 export function controls(ctx:Context,renderer:WebGLRenderer,sky:NonNullable<ReturnType<typeof skyQA>>,
-  lighting:TimeOfDayLighting,service:MoonAndMoonlight,last:()=>MoonSample|undefined,generation:()=>number,valid:()=>boolean){
+  lighting:TimeOfDayLighting,service:MoonAndMoonlight,last:()=>MoonSample|undefined,generation:()=>number,valid:()=>boolean,enable:(on:boolean)=>void,count:()=>number){
   const {air,sky:dome}=ctx.gfx,u=air.lunar
   function check(){if(!valid())throw new DOMException('Stale Moon','AbortError')}
   function observe(){
@@ -77,6 +78,15 @@ export function controls(ctx:Context,renderer:WebGLRenderer,sky:NonNullable<Retu
       const frame=sky.stats(),s=service.current()
       if(name!=='applied'||frame.revision!==s.revision||frame.instant!==s.instant||frame.generation!==s.generation)
         throw Error('Moon not applied')
+    },
+    ...borrowed(ctx,renderer,lighting,last,check),
+    readers(){check();return count()},
+    bind(on:boolean){check();enable(on)},
+    batch(points:Parameters<MoonAndMoonlight['at']>[0][]){
+      check()
+      let notifications=0
+      const remove=lighting.subscribe('moon-and-moonlight-view',()=>notifications++)
+      try{return {samples:points.map(service.at),notifications}}finally{remove()}
     },
     observe,mask:(view:View)=>mask(view),
     forced(...args:Parameters<typeof face>){check();return mask({},face(...args))},

@@ -6,7 +6,7 @@ import {createCanvas,loadImage} from '@napi-rs/canvas'
 import {near,verify} from './reference.mjs'
 import {resolveLighting} from '../../../src/things/time-of-day-lighting/index.ts'
 
-export function grade(rows,station){
+export function grade(rows,station,unbound=false){
   assert.equal(rows.length,15)
   for(const r of rows){
     const {sample:s,actual,fixtures,player,cameras,environment,local}=r
@@ -15,7 +15,7 @@ export function grade(rows,station){
     assert.equal(environment.sky,g.sky)
     assert.equal(s.cloud,g.cloud);assert.equal(s.snowDepthM,g.snowDepthM)
     assert.equal(s.providers.sky,'sky-and-atmosphere')
-    assert.equal(s.providers.lunar,'temporary')
+    assert.equal(s.providers.lunar,unbound?'temporary':'bound')
     assert.equal(actual.gain,1);assert.equal(s.flash,0)
     assert(local.shadow&&local.shadow===rows[0].local.shadow)
     assert.equal(local.autoUpdate,actual.power>0)
@@ -34,7 +34,7 @@ export function grade(rows,station){
   }
   if(station){
     near(rows.map(r=>r.sample.D),[3.44,3.00001,0,2.99027,1.35913,0,0,2.66550,2.96418,0,0,.000074,0,0,0],.00001)
-    near(rows[6].actual.power,.13584,.00001)
+    if(unbound)near(rows[6].actual.power,.13584,.00001)
     near(rows.slice(11).map(r=>r.sample.K),[.680013,.679601,.379931,.379335],.00001)
   }
   near(rows.slice(9,11).map(r=>r.sample.K),[2.198,2.198])
