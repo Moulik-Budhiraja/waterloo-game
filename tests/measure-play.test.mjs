@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {runInNewContext} from 'node:vm'
-import {cpuCosts,distribution,observe,options} from '../tools/measure-play.mjs'
+import {cpuCosts,distribution,failedMessage,observe,options} from '../tools/measure-play.mjs'
 
 test('ordinary play reports frame percentiles and process CPU deltas per frame',()=>{
   const samples=[...Array(19).fill(20),120]
@@ -24,7 +24,14 @@ test('ordinary play reports frame percentiles and process CPU deltas per frame',
   assert.equal(options(['--phone','--night','--route','walk','--frames','60']).frames,60)
 })
 
-test('ordinary play counts every scene draw including instances and multi draws',async()=>{
+test('a stalled field fails the ordinary play measurement',()=>{
+  assert.ok(failedMessage('warning','ambient-light-and-occlusion Error: No surface progress for two seconds after module'))
+  assert.ok(failedMessage('warning','ambient-light-and-occlusion binding'))
+  assert.ok(failedMessage('error','Upload failed'))
+  assert.equal(failedMessage('warning','Optional browser extension unavailable'),false)
+})
+
+test('ordinary play counts only uploaded fields and exactly the frames between CPU samples',async()=>{
   let draws=0
   function submit(){draws++}
   const ext={multiDrawElementsWEBGL:submit,multiDrawArraysInstancedWEBGL:submit}
@@ -32,30 +39,74 @@ test('ordinary play counts every scene draw including instances and multi draws'
     TRIANGLES=4
     drawArrays=submit
     drawElementsInstanced=submit
+    texSubImage2D(){}
+    texImage2D(){}
     getExtension(){return ext}
   }
   class HTMLCanvasElement {
     constructor(id){this.id=id}
     getContext(){return new WebGL2RenderingContext()}
   }
-  let tick=0,step=()=>{}
-  const window={}
+  class Worker {
+    addEventListener(type,callback){this[type]=callback}
+  }
+  let tick=0,queued
+  const window={
+    requestAnimationFrame:fn=>{assert.equal(queued,undefined);queued=fn},
+    async readProcesses(){
+      assert.equal(queued,undefined)
+      await new Promise(resolve=>setImmediate(resolve))
+      assert.equal(queued,undefined)
+      return draws
+    }
+  }
   runInNewContext('('+observe+')()',{window,document:{hidden:false},HTMLCanvasElement,WebGL2RenderingContext,
-    performance:{now:()=>tick},requestAnimationFrame:done=>{step();tick+=15;done(tick)}})
+    performance:{now:()=>tick},Worker,URL,location:{href:'http://localhost/'}})
   const other=new HTMLCanvasElement('poster').getContext()
   const gl=new HTMLCanvasElement('scene').getContext()
-  step=()=>{
+  const worker=new window.Worker('/assets/things/ambient-light-and-occlusion/worker.js')
+  const data=new Uint16Array(32)
+  worker.message({data:{stage:'module'}})
+  worker.message({data:{page:{data}}})
+  other.texImage2D(0,data)
+  gl.texImage2D(0,data.slice())
+  await assert.rejects(window.measurePlay(1),/No lighting field/)
+  gl.texSubImage2D(0,data,0)
+  gl.texImage2D(0,data)
+  assert.equal(window.appliedFields,1)
+  let visible=true
+  function game(){
     other.drawArrays(4,0,45)
-    gl.drawArrays(4,0,9)
-    gl.drawElementsInstanced(4,12,0,0,5)
-    ext.multiDrawElementsWEBGL(4,[0,12,6],1,0,[0,0],0,2)
-    ext.multiDrawArraysInstancedWEBGL(4,[0,0],0,[3,9],0,[0,2,3],1,2)
+    if(visible){
+      gl.drawArrays(4,0,9)
+      gl.drawElementsInstanced(4,12,0,0,5)
+      ext.multiDrawElementsWEBGL(4,[0,12,6],1,0,[0,0],0,2)
+      ext.multiDrawArraysInstancedWEBGL(4,[0,0],0,[3,9],0,[0,2,3],1,2)
+    }
+    window.requestAnimationFrame(game)
   }
-  const rows=await window.measurePlay(2)
+  function advance(){
+    const run=queued
+    queued=undefined
+    run(tick+=15)
+  }
+  window.requestAnimationFrame(game)
+  const measurement=window.measurePlay(2,true)
+  advance()
+  assert.equal(queued,undefined)
+  await new Promise(resolve=>setImmediate(resolve))
+  advance()
+  advance()
+  const {rows,before,after}=await measurement
   assert.equal(draws,15)
+  assert.equal(before,5)
+  assert.equal(after-before,10)
   assert.deepEqual(Array.from(rows,r=>({...r})),Array(2).fill({calls:6,triangles:40,interval:15}))
-  step=()=>other.drawArrays(4,0,30)
-  await assert.rejects(window.measurePlay(1),/No rendered game frame/)
+  const missing=window.measurePlay(1)
+  advance()
+  visible=false
+  advance()
+  await assert.rejects(missing,/No rendered game frame/)
   window.walk={}
   await assert.rejects(window.measurePlay(1),/regular clock/)
 })

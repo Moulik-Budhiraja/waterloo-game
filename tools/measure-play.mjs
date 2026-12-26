@@ -59,10 +59,32 @@ export function cpuCosts(before,after,frames){
 export function observe(){
   const proto=HTMLCanvasElement.prototype,get=proto.getContext
   let installed=false,calls=0,triangles=0
+  // A completed worker can still be superseded before its page is used.
+  // Match the transferred buffer to the actual WebGL upload on the scene.
+  const pages=new WeakSet()
+  window.appliedFields=0
+  window.Worker=class extends Worker {
+    constructor(url,options){
+      super(url,options)
+      if(new URL(url,location.href).pathname==='/assets/things/ambient-light-and-occlusion/worker.js'){
+        this.addEventListener('message',({data})=>{
+          if(data.page?.data?.buffer)pages.add(data.page.data.buffer)
+        })
+      }
+    }
+  }
   proto.getContext=function(...args){
     const gl=get.apply(this,args)
     if(installed||this.id!=='scene'||!(gl instanceof WebGL2RenderingContext))return gl
     installed=true
+    for(const key of ['texImage2D','texSubImage2D']){
+      const upload=gl[key]
+      gl[key]=function(...args){
+        const result=upload.apply(this,args)
+        for(const value of args)if(ArrayBuffer.isView(value)&&pages.delete(value.buffer))window.appliedFields++
+        return result
+      }
+    }
     const count=(mode,n,instances=1)=>{
       calls++
       if(mode===gl.TRIANGLES)triangles+=Math.floor(n/3)*instances
@@ -86,23 +108,60 @@ export function observe(){
     }
     return gl
   }
-  window.measurePlay=async frames=>{
-    if(!installed||window.walk||document.hidden)throw Error('Expected a visible game on its regular clock')
-    const next=()=>new Promise(resolve=>requestAnimationFrame(resolve))
-    await next()
-    const rows=[]
-    let last=performance.now()
-    for(let i=0;i<frames;i++){
+  // The game schedules its next frame at the end of the drawing callback.
+  // Hold that registration only at the two CPU sample boundaries. No draw
+  // can slip in during a browser process query. Every measured update still
+  // uses the browser's own RAF timestamp and runs at the normal cadence.
+  const request=window.requestAnimationFrame.bind(window)
+  let running,observeFrame
+  window.requestAnimationFrame=function(fn){
+    const run=time=>{
+      running=fn
       calls=triangles=0
-      await next()
-      const now=performance.now()
-      if(!triangles||document.hidden)throw Error('No rendered game frame at '+i)
-      rows.push({interval:now-last,calls,triangles})
-      last=now
+      try{fn.call(window,time)}finally{running=undefined}
     }
-    return rows
+    if(fn===running&&observeFrame){
+      const wait=observeFrame(fn)
+      if(wait){
+        wait.finally(()=>request(run))
+        return 0
+      }
+    }
+    return request(run)
+  }
+  window.measurePlay=async(frames,record=false)=>{
+    if(!installed||window.walk||document.hidden)throw Error('Expected a visible game on its regular clock')
+    if(!window.appliedFields)throw Error('No lighting field uploaded')
+    if(observeFrame)throw Error('Already measuring a game')
+    const rows=[]
+    let loop,last,before
+    return new Promise((resolve,reject)=>{
+      observeFrame=fn=>{
+        if(loop?loop!==fn:!triangles)return
+        if(!triangles||document.hidden){
+          observeFrame=undefined
+          reject(Error('No rendered game frame at '+rows.length))
+          return
+        }
+        const now=performance.now()
+        if(!loop){
+          loop=fn;last=now
+          if(record)return window.readProcesses().then(p=>{before=p},reject)
+          return
+        }
+        rows.push({interval:now-last,calls,triangles})
+        last=now
+        if(rows.length===frames){
+          observeFrame=undefined
+          if(record)return window.readProcesses().then(after=>resolve({rows,before,after}),reject)
+          resolve({rows})
+        }
+      }
+    })
   }
 }
+
+export const failedMessage=(type,text)=>type==='error'||type==='warning'&&/ambient-light-and-occlusion|No surface progress/i.test(text)
 
 async function measure(root,{frames,warmup,phone=false,night=false,seed,route}){
   const revision=createHash('sha256').update(readFileSync(join(root,'main.js'))).digest('hex')
@@ -127,7 +186,7 @@ async function measure(root,{frames,warmup,phone=false,night=false,seed,route}){
     const cdp=await context.newCDPSession(page),errors=[]
     const processes=async()=>(await browserSession.send('SystemInfo.getProcessInfo')).processInfo
     page.on('pageerror',e=>errors.push(e.message))
-    page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+    page.on('console',m=>{if(failedMessage(m.type(),m.text()))errors.push(m.text())})
     page.on('response',r=>{if(!r.ok()&&r.status()>=400)errors.push(r.status()+' '+r.url())})
     const clock=Date.parse('2026-10-06T'+(night?'22':'13')+':00:00-04:00')
     let feeds=0
@@ -135,6 +194,7 @@ async function measure(root,{frames,warmup,phone=false,night=false,seed,route}){
       feeds++
       return r.fulfill({json:{clock,stale:false,report:{source:'CYKF',time:clock,celsius:19,cloud:0,code:0,wind:9,direction:230,rate:0}}})
     })
+    await page.exposeFunction('readProcesses',processes)
     await page.addInitScript(observe)
     const start=performance.now()
     await page.goto(url,{timeout:120000})
@@ -143,28 +203,29 @@ async function measure(root,{frames,warmup,phone=false,night=false,seed,route}){
       return document.body.classList.contains('ready')
     },undefined,{timeout:120000})
     const startupMs=performance.now()-start
-    const sample=n=>page.evaluate(async n=>{
+    await page.waitForFunction(()=>window.appliedFields>0,undefined,{timeout:60000})
+      .catch(()=>{throw Error(errors.join('\n')||'No lighting field reached the scene')})
+    const lightingMs=performance.now()-start
+    const sample=(n,record=false)=>page.evaluate(async({n,record})=>{
       let timer
       const timeout=new Promise((_,reject)=>{
         timer=setTimeout(()=>reject(Error('Game stopped drawing')),Math.max(60000,n*1000))
       })
-      try{return await Promise.race([window.measurePlay(n),timeout])}
+      try{return await Promise.race([window.measurePlay(n,record),timeout])}
       finally{clearTimeout(timer)}
-    },n)
+    },{n,record})
     await sample(warmup)
     if(!feeds||errors.length)throw Error(errors.join('\n')||'No weather input received')
     const key=route==='turn'?'ArrowLeft':route==='walk'?'w':null
     if(key)await page.keyboard.down(key)
-    const before=await processes()
-    const rows=await sample(frames)
-    const after=await processes()
+    const {before,rows,after}=await sample(frames,true)
     if(key)await page.keyboard.up(key)
     const heap=await cdp.send('Runtime.getHeapUsage')
     await cdp.send('HeapProfiler.collectGarbage')
     const retained=await cdp.send('Runtime.getHeapUsage')
     if(errors.length)throw Error(errors.join('\n'))
     const summary=Object.fromEntries(['interval','calls','triangles'].map(k=>[k,distribution(rows.map(r=>r[k]))]))
-    return {revision,browser:browser.version(),viewport,phone,night,seed,route,frames,warmup,startupMs,
+    return {revision,browser:browser.version(),viewport,phone,night,seed,route,frames,warmup,startupMs,lightingMs,
       cpuMsPerFrame:cpuCosts(before,after,frames),...summary,heap,retained}
   }finally{
     try{await browser?.close()}finally{
