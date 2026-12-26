@@ -549,18 +549,24 @@ export class Architecture {
     if(terminal(l.b.id)||isCage(l.b))return {group,panels,near}
     const panes:Drawn[]=[]
     exterior.set(group,panes)
-    const b=l.b,m=new Envelope(panes),windows=new Display(panes,true),st=style(b)
+    const b=l.b,m=new Envelope(panes,false,true),windows=new Display(panes,true),st=style(b)
     windows.glazing=true
     const H=storyHeight(b)
+    // Only the wall batch grows large. The mesh, panes and mounts own their
+    // finished data before we release its temporary vertex columns.
+    const finish=(glass?:T.Material):Model=>{
+      group.add(m.mesh(this.gfx.walls))
+      m.discardVertices()
+      if(glass&&windows.indices.length)group.add(windows.mesh(glass,false))
+      return {group,panels,near}
+    }
     if(b.ref==='CSB'){
       districtPlant(m,l,near)
-      group.add(m.mesh(this.gfx.walls))
-      return {group,panels,near}
+      return finish()
     }
     if(b.ref==='M4'){
       mathematics4(m,near)
-      group.add(m.mesh(this.gfx.walls))
-      return {group,panels,near}
+      return finish()
     }
     if(eastSection(b)){
       const compose=eastSection(b)===museum?museumSkin:eastSection(b)===physics?physicsSkin:sciencesSkin
@@ -576,9 +582,7 @@ export class Architecture {
         const e=l.edges[d.edge]
         m.frame(e.x,d.y,e.z,e.yaw,()=>portal(m,this.gfx.poster,l,e,d,panels))
       }
-      group.add(m.mesh(this.gfx.walls))
-      if(windows.indices.length)group.add(windows.mesh(this.glazing,false))
-      return {group,panels,near}
+      return finish(this.glazing)
     }
     if(engineeringMapped(l)||sixMapped(l)||b.ref==='ECH'||b.ref==='EC5'){
       if(b.ref==='EC5')enterpriseShell(m,l,near)
@@ -586,9 +590,7 @@ export class Architecture {
       else if(sixMapped(l))sixSkin(m,windows,l,this.plan,near)
       else engineeringSkin(m,windows,l,near)
       for(const e of l.edges)if(e.door)m.frame(e.x,b.base,e.z,e.yaw,()=>portal(m,this.gfx.poster,l,e,e.door!,panels))
-      group.add(m.mesh(this.gfx.walls))
-      if(windows.indices.length)group.add(windows.mesh(this.glazing,false))
-      return {group,panels,near}
+      return finish(this.glazing)
     }
     if(ecThree(b)||clinicPublic(b)||m3Place(b)||optometry(b)||b.ref==='PI'||galleryPublic(b)||wmrcPublic(b)||revPublic(b)||b.id===mkvCentre&&b.visit||westPlace(b.id)||clubPlace(b.id)||b.ref==='FH'||b.ref==='CIF'||slcPublic(b.ref)||dcPlace(b.ref)||b.ref==='MC'||healthPlace(b.ref)||b.ref==='QNC'||b.ref==='AL'||b.ref==='RCH'||b.ref==='LIB'||b.ref==='ML'||b.ref==='PAS'||environment(b)){
       const compose=ecThree(b)?ecThreeSkin:clinicPublic(b)?clinicSkin:m3Place(b)?mathThreeSkin:optometry(b)?optSkin:b.ref==='PI'?instituteSkin:galleryPublic(b)?gallerySkin:wmrcPublic(b)?wmrcSkin:revPublic(b)?revSkin:b.id===mkvCentre?mkvSkin:environment(b)?envSkin:b.ref==='ML'?languagesSkin:b.ref==='PAS'?psychologySkin:b.ref==='LIB'?porterSkin:westPlace(b.id)?westSkin:b.ref==='RCH'?couttsSkin:b.ref==='AL'?artsSkin:clubPlace(b.id)?clubSkin:healthPlace(b.ref)?healthSkin:b.ref==='QNC'?quantumSkin:b.ref==='MC'?mathSkin:dcPlace(b.ref)?davisSkin:slcPublic(b.ref)?unionSkin:b.ref==='FH'?fieldHouseFacade:iceFacade
@@ -599,28 +601,21 @@ export class Architecture {
         const e=l.edges[p.edge]
         m.frame(e.x,p.y,e.z,e.yaw,()=>portal(m,this.gfx.poster,l,e,p,panels))
       }
-      group.add(m.mesh(this.gfx.walls))
-      if(windows.indices.length)group.add(windows.mesh(this.glazing,false))
-      return {group,panels,near}
+      return finish(this.glazing)
     }
     if(b.id===craftsId){
       windows.edge=l.doors[0]?.edge??-1
       craftsExterior(m,windows,l,this.gfx,near)
       for(const e of l.edges)if(e.door)m.frame(e.x,b.base,e.z,e.yaw,()=>portal(m,this.gfx.poster,l,e,e.door!,panels))
-      group.add(m.mesh(this.gfx.walls))
-      if(windows.indices.length)group.add(windows.mesh(this.displayGlass,false))
-      return {group,panels,near}
+      return finish(this.displayGlass)
     }
     if(parkSkin(m,windows,l,this.gfx,near)){
-      group.add(m.mesh(this.gfx.walls))
-      if(windows.indices.length)group.add(windows.mesh(this.glazing,false))
-      return {group,panels,near}
+      return finish(this.glazing)
     }
     if(b.city){
       citySkin(m,l,this.plan,this.gfx,near)
       transfer(m,group)
-      group.add(m.mesh(this.gfx.walls))
-      return {group,panels,near}
+      return finish()
     }
 
     const hall=isHall(b)
@@ -713,14 +708,14 @@ export class Architecture {
     if(b.holes)for(const hole of b.holes)for(const [a,c,len,yaw] of segments(hole,true)){
       m.face((a[0]+c[0])/2,b.base+b.h/2,(a[1]+c[1])/2,len,b.h,st.wall,OFFICE,yaw+pi)
     }
-    group.add(m.mesh(this.gfx.walls))
-    if(windows.indices.length)group.add(windows.mesh(storefront.fits(l)?this.shopGlass.material:b.shop?this.displayGlass:this.glazing,false))
-    if(!hall)return {group,panels,near}
+    const model=finish(windows.indices.length&&storefront.fits(l)?this.shopGlass.material:b.shop?this.displayGlass:this.glazing)
+    if(!hall)return model
     const open=new Batch(),shut=new Batch()
     hallBay(open,l,near);hallSide(shut,l,near)
     const recess=open.mesh(this.gfx.walls)
     group.add(recess,shut.mesh(this.gfx.walls))
-    return {group,panels,near,recess}
+    model.recess=recess
+    return model
   }
   // The walls around a low roof cut through the plan of the floors above it.
   // Hide them while the player stands on one of those floors.

@@ -61,6 +61,8 @@ export class Batch {
       value:Array.from(vertices.attribute(key)),configurable:true,writable:true,enumerable:true
     })
     this.#vertices=undefined
+    // A custom facade may switch to raw arrays midway through a build.
+    if(!vertices.view)vertices.discard()
   }
   // A scan borrows the columns until render. Moving doors keep their own
   // copies. An unscoped view can outlive the builder and must stay valid.
@@ -68,8 +70,25 @@ export class Batch {
     const positions=this.#vertices?.attribute('positions')??this.positions
     const normals=this.#vertices?.attribute('normals')??this.normals
     if(typeof start==='number')return {positions:positions.slice(3*start),normals:normals.slice(3*start)}
-    if(start===undefined&&this.#vertices)this.#vertices.exposed=true
+    if(this.#vertices&&this.#vertices.view!=='retained')this.#vertices.view=start??'retained'
     return {positions,normals}
+  }
+  // Clipping interpolates completed vertices in batch coordinates. Applying
+  // the current frame or colour transform again would move the cut edge.
+  positionComponent(vertex:number,axis:0|1|2){
+    return (this.#vertices?.positions??this.positions)[3*vertex+axis]
+  }
+  splitEdge(left:number,right:number,t:number){
+    const i=this.kinds.length
+    const at=this.#vertices?.reserve()??-1
+    if(at===-1&&this.#vertices)this.materialize()
+    const data=this.#vertices??this
+    for(const key of Batch.fields){
+      const a=data[key],width=key==='uvs'?2:3,k=at<0?a.length:at*width
+      for(let j=0;j<width;j++)a[k+j]=a[left*width+j]*(1-t)+a[right*width+j]*t
+    }
+    this.kinds.push(this.kinds[left])
+    return i
   }
   // Only for a retired builder. The mesh owns its attributes. Its sockets
   // and any writable arrays already handed to callers must stay intact.

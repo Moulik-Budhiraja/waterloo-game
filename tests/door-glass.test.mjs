@@ -4,7 +4,7 @@ import {DoubleSide,MeshLambertMaterial} from 'three'
 import {aperture} from '../src/aperture.ts'
 import {Architecture} from '../src/buildings.ts'
 import {Envelope,exterior,windows} from '../src/things/audio-system/panes.ts'
-import {plan,venues} from './world.mjs'
+import {plan,venues,where} from './world.mjs'
 
 const architecture=()=>new Architecture(plan,{walls:new MeshLambertMaterial({side:DoubleSide}),poster:{sign(){}}})
 const area=p=>Math.hypot(p.b[0]-p.a[0],p.b[1]-p.a[1])*(p.top-p.base)
@@ -35,6 +35,55 @@ test('no window glass stands in any entrance, near or far',()=>{
     }
   }
   assert.ok(doors>400&&panes>30000,doors+' doors, '+panes+' panes')
+})
+
+test('exterior walls release their columns after clipping, raw roof edits and shopfront assembly',t=>{
+  const resize=ArrayBuffer.prototype.resize
+  if(!resize)return t.skip('Resizable buffers unavailable')
+  const arch=architecture(),columns=new Set()
+  t.mock.method(ArrayBuffer.prototype,'resize',function(size){
+    columns.add(this)
+    return resize.call(this,size)
+  })
+  for(const name of ['E2','PAC','Lazeez Shawarma'])for(const near of [true,false]){
+    columns.clear()
+    const {group}=arch.make(where(name),near)
+    assert.equal(columns.size,4)
+    for(const column of columns)assert.equal(column.byteLength,0)
+    const wall=group.children[0].geometry
+    assert.ok(wall.index.count&&wall.attributes.position.count)
+    assert.ok(wall.attributes.position.array.every(Number.isFinite))
+    for(const mesh of group.children)mesh.geometry.dispose()
+  }
+})
+
+test('a doorway split across a buffer boundary retains the original frame, bevels and pane ownership',t=>{
+  const resize=ArrayBuffer.prototype.resize
+  if(!resize)return t.skip('Resizable buffers unavailable')
+  function wall(buffered,onCut){
+    const m=new Envelope([],true,buffered)
+    for(let i=0;i<511;i++)m.quad([0,0,i],[1,0,i],[1,1,i],[0,1,i],0x36485c)
+    const start=m.indices.length
+    m.frame(21.381,4.245,-39.106,.41,()=>{
+      m.face(0,1.5,0,5.8,3,0xaaccfe,3,0,[-.03,.19,1.5,1.19],.67,1.04)
+      onCut?.()
+      aperture(m,start,{x:21.381,y:4.245,z:-39.106,w:1.43,yaw:.41},.12,2.405)
+    })
+    assert.ok(m.kinds.length>2048)
+    return m
+  }
+  const original=wall(false),buffered=wall(true)
+  assert.ok(ArrayBuffer.isView(buffered.coordinates('scan').positions))
+  let cutting=false,growth=0
+  t.mock.method(ArrayBuffer.prototype,'resize',function(size){
+    if(cutting&&size&&++growth===3)throw new RangeError('Third column refused growth')
+    return resize.call(this,size)
+  })
+  const fallback=wall(true,()=>{cutting=true})
+  assert.equal(growth,3)
+  for(const result of [buffered,fallback])for(const key of ['positions','normals','colors','uvs','indices','kinds','panes']){
+    assert.deepEqual(result[key],original[key])
+  }
 })
 test('a doorway leaves the rest of its window, in pieces that keep the number it was drawn with',()=>{
   const panes=[],m=new Envelope(panes),glass=new Envelope(panes,true)

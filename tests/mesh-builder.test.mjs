@@ -52,13 +52,40 @@ test('buffered room construction keeps double precision, mesh attributes and ind
 test('a failed growth after a partial resize preserves the completed prefix',t=>{
   const resize=ArrayBuffer.prototype.resize
   if(!resize)return t.skip('Resizable buffers unavailable')
-  let calls=0
+  let failAt,calls
+  const columns=new Set()
   t.mock.method(ArrayBuffer.prototype,'resize',function(size){
-    if(++calls===6)throw new RangeError('Growth refused')
+    columns.add(this)
+    if(size&&++calls===failAt)throw new RangeError('Growth refused')
     return resize.call(this,size)
   })
-  compare(build(new Batch()),build(new Batch(true)))
-  assert.equal(calls,6)
+  for(failAt of [2,6]){
+    columns.clear()
+    calls=0
+    compare(build(new Batch()),build(new Batch(true)))
+    assert.equal(calls,failAt)
+    for(const column of columns)assert.equal(column.byteLength,0)
+  }
+})
+
+test('clipping interpolates each stored component once and keeps the first endpoint material',()=>{
+  for(const buffered of [false,true]){
+    const m=new Batch(buffered),t=.273
+    m.frame(3.117,4.15,-9.72,-.685,()=>{
+      m.add([1.47,0,2],[0,0,1],0x334455,STEEL,-.47,.57,.91)
+      m.add([.11,.56,-.41],[0,1,0],0x87899a,LIGHT,1.22,-.38,.53)
+      assert.equal(m.splitEdge(1,0,t),2)
+    })
+    const retained=m.coordinates()
+    m.coordinates('scan')
+    assert.deepEqual(m.kinds,[STEEL,LIGHT,LIGHT])
+    for(const key of ['positions','normals','colors','uvs']){
+      const a=m[key],n=key==='uvs'?2:3
+      for(let j=0;j<n;j++)assert.equal(a[2*n+j],a[n+j]*(1-t)+a[j]*t)
+    }
+    assert.deepEqual(Array.from(retained.positions),m.positions)
+    assert.deepEqual(Array.from(retained.normals),m.normals)
+  }
 })
 
 test('only a retired builder shrinks its columns and a refused shrink cannot invalidate a mesh',t=>{
