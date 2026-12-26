@@ -18,7 +18,7 @@ test('expanded lamp bins preserve diffuse range and omit other faces',()=>{
   assert(field.data[13]<0)
   assert(Math.abs(field.data[3]-11.2**2)<.0001)
   assert.equal(resolve([head],{x:15,y:0,z:0}).lux,0)
-  for(const face of ['head','window','signal','sign','bulb',undefined]){
+  for(const face of ['head','window','bulb',undefined]){
     const other=source('other',{...fixture,face},1)
     assert.equal(lamp(other),false)
     assert.equal(pack([other]).grid[0],-11.2)
@@ -29,7 +29,7 @@ test('slopes keep the mirror intercept on the receiver',()=>{
   const L=mirror(hit,eye)
   for(const [i,value] of intercept(hit,eye,L).entries())assert(Math.abs(value-hit.point[i])<1e-10)
 })
-test('only coated field shaders bind once and preserve the fallback',()=>{
+test('coated field and raised shaders bind once and preserve the fallback',()=>{
   const gfx=new Graphics(),state=binding(gfx)
   const ground=gfx.material({}),wall=gfx.material()
   const compile=m=>{
@@ -48,10 +48,59 @@ test('only coated field shaders bind once and preserve the fallback',()=>{
   assert(shader.includes('wetJoint=seam'))
   assert(shader.includes('wetFilm*wetFace'))
   assert.equal(shader.match(/outgoingLight\+=nightLocal/g).length,1)
-  assert(!compile(wall).includes('#define WET_STREET'))
-  assert.equal(state.bound.size,1)
+  assert(compile(wall).includes('#define WET_STREET'))
+  assert.equal(state.bound.size,2)
   state.live=false
   assert(!compile(ground).includes('#define WET_STREET'))
   ground.dispose();wall.dispose()
   assert.equal(state.materials.size,0)
+})
+test('signal spill, masked sign quarters and window height follow physical sources',()=>{
+  const signal=source('motion',{...fixture,face:'signal',rangeM:4},1)
+  assert.equal(pack([signal]).grid[0],-24)
+  const sign={...fixture,face:'sign',kind:'rectangle',axis:{x:0,y:0,z:1},up:{x:0,y:1,z:0},
+    width:2,height:1,rangeM:5,candela:40,visibility:'positive-u'}
+  const {data,samples}=pack([source('surfaces',sign,1)])
+  assert.equal(samples,4)
+  assert.deepEqual([0,1,2,3].map(i=>data[16*i+7]),[0,0,-.5,-.5])
+  const pane=source('surfaces',{...sign,face:'window',circuit:'exterior/1'},1)
+  for(const [y,ok] of [[.5,true],[.499,false]])assert.equal(lamp(pane,{known:()=>true,at:()=>y}),ok)
+  assert(!lamp(source('residential',{...sign},1)))
+})
+
+import {Publication} from './publication.ts'
+import {bakeStreet} from './flight.ts'
+import {BufferGeometry} from 'three'
+import {stress} from '../../../tools/things/wet-reflections-at-night/city.mjs'
+
+test('failed generations, restart and duplicate delivery cannot install stale state',()=>{
+  const u={value:0},service=new Publication(u)
+  service.start()
+  const stale=service.stage(),fail=service.stage()
+  assert(fail('upload'))
+  assert.equal(u.value,0)
+  assert(!fail())
+  service.stop();service.stop()
+  service.start()
+  assert(!stale('late'))
+  assert.equal(u.value,1)
+  assert.equal(service.failure,null)
+  service.stop()
+  assert.equal(u.value,0)
+})
+test('flight masks use physical classes and clear old weights on repaint',async()=>{
+  const geo=new BufferGeometry(),points=[[0,0],[2,0],[3,0],[5,0]]
+  const page={resolve:x=>({code:x})}
+  const surfaces={tiles:new Map(),manifest:{pages:{'0_0':'test'}},pages:new Map([['0_0',page]])}
+  await bakeStreet(geo,{surfaces},points)
+  const attribute=geo.getAttribute('wetGround')
+  assert.deepEqual([...attribute.array],[0,0,0,0,0,0,255,0])
+  await bakeStreet(geo,{surfaces},[[4,0],[5,0],[3,0],[0,0]])
+  assert.deepEqual([...attribute.array],[0,255,255,0,0,0,0,0])
+  geo.dispose()
+})
+test('two dense fields retain all 65536 samples within the incremental budget',()=>{
+  const {peak,costs}=stress()
+  assert(peak>0&&peak<=16777216)
+  assert.equal(costs.reduce((n,s)=>n+s.samples,0),65536)
 })

@@ -1,3 +1,4 @@
+import {bakeStreet,flightChecks} from './things/wet-reflections-at-night/flight.ts'
 import {coat} from './things/fog-and-mist/effects.ts'
 import type {Flight} from './things/exposure-and-tonemapping/index.ts'
 import {flights} from './things/surface-weather-layer/shader.ts'
@@ -35,6 +36,7 @@ export class Aerial {
       const view=new Aerial(data,ground,mobile,true,lit)
       try{
         if(!near)await view.paint(x,z,span,span)
+        else if(flightChecks.has(ground))await view.paint(x,z,480,480)
         return view
       }catch(e){view.dispose();throw e}
     }
@@ -180,6 +182,7 @@ export class Aerial {
         points.push([x,z])
       }
       const heights=await ground.sampleView(points)
+      if(stage)await bakeStreet(geo,ground,points)
       points.forEach(([x,z],i)=>coords.setXYZ(i,x,ground.surfaces?.height(x,z)??heights[i],z))
       coords.needsUpdate=true
       geo.computeVertexNormals();geo.computeBoundingSphere()
@@ -318,7 +321,7 @@ export class Aerial {
       if(Math.abs(mix-previousMix)===1&&atmosphere)mix=.5
       previousMix=mix
       composite(mix)
-      captureFlight?.(mix,()=>composite(mix),active.scene)
+      captureFlight?.(mix,(weight=mix)=>composite(weight),active.scene)
     }
     const vertical=async(up:boolean,x:number,z:number,yaw:number)=>{
       const position=camera.position.clone(),rotation=camera.quaternion.clone()

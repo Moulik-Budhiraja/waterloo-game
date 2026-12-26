@@ -14,7 +14,7 @@ import {checks} from './checks.mjs'
 const {values}=parseArgs({options:{case:{type:'string'},out:{type:'string'}}})
 const cases=values.case.split(',').map(Number),base=resolve(values.out)
 let out=base
-assert(cases.every(n=>[1,2,3].includes(n))&&out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
+assert(cases.every(n=>[1,2,3,4,5,6,7].includes(n))&&out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
 mkdirSync(out)
 const id='wet-reflections-at-night'
 const views=[{id:'C',type:'player'},{id:'W',type:'fixed',at:[293,20,-86],angles:[.68,.53]},
@@ -48,6 +48,7 @@ await withViewBuild(out,async root=>{
       if(/Shader Error|VALIDATE_STATUS|GL_INVALID/.test(m.text()))errors.push(m.text())
     })
     await page.route('**/conditions',r=>r.fulfill({json:{clock:Date.parse(c.when),report:null}}))
+    await page.addInitScript(()=>{window.realTimers=[window.setTimeout,window.clearTimeout]})
     await page.addInitScript(prime,c)
     await page.addInitScript({content:'window.drawWet=('+draw+')'})
     await page.goto(line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa',{waitUntil:'domcontentloaded'})
@@ -67,7 +68,8 @@ await withViewBuild(out,async root=>{
         walk.clockQA.pin(fixtures['game-clock'].instant,'Clear')
         walk.update(0,true)
         await walk.skyQA.settled()
-        await capture.ready(wait)
+        const failed=qa.status('player').failure
+        await capture.ready(failed?wait.map(v=>v===id+'/applied'?id+'/failed':v):wait)
         await __take.drain()
         const {p,crowd,traffic,renderer,chase}=walk
         const snapshot=()=>JSON.stringify({seed:__take.seed,player:[p.x,p.y,p.z,p.heading,p.elapsed],
@@ -109,13 +111,27 @@ await withViewBuild(out,async root=>{
       console.log(label,data.frames[0].status,data.ground.wetness,data.ground.snowDepthM)
       assert.equal(errors.length,0)
       for(const frame of data.frames)assert.deepEqual(frame.changed,[])
-      assert(data.frames.every(f=>!f.gl&&f.status.bound>0&&!f.status.failure))
+      assert(data.frames.every(f=>!f.gl&&(settings.failure?f.status.failure:f.status.bound>0&&!f.status.failure)))
       return data
     }
+    const failures=[]
+    let travelled=false
     for(const n of cases){
+      if(travelled){
+        await page.emulateMedia({reducedMotion:'reduce'})
+        await page.evaluate(settle,{...c,fixtures:fixtures()})
+      }
+      travelled=n===6
       if(cases.length>1){out=join(base,String(n));mkdirSync(out)}
-      await checks({n,page,save,step})
+      try{await checks({n,page,save,step,out,views})}
+      catch(error){
+        console.error('Check',n,error)
+        failures.push(error)
+        if(page.isClosed()||errors.length)break
+        await page.evaluate(()=>{wetReflectionQA.fault('restart');wetReflectionQA.dispose()})
+      }
     }
     await page.evaluate(async()=>{await capture.prepare({'night-light-rendering':{}},138);wetReflectionQA.dispose()})
+    if(failures.length)throw new AggregateError(failures,'Wet reflection checks failed')
   }finally{await browser?.close();server.kill()}
 })

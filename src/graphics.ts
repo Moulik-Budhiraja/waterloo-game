@@ -1275,7 +1275,7 @@ export class Graphics {
     this.finishes?.track(m,control?'fields':interior?'rooms':'built')
     this.surfaceStage?.track(m,interior?'rooms':!!control)
     if(this.air)receiver(this.air,m,'surface')
-    if(control)wetReceiver(this,m)
+    if(!interior)wetReceiver(this,m,control?'fields':'built')
     m.shadowSide=control?T.FrontSide:T.DoubleSide
     return m
   }
