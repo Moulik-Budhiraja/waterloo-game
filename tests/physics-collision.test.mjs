@@ -195,6 +195,24 @@ test('a lone contact on a face keeps both points when the opposite edge tips awa
   }
 })
 
+test('saved contact points stay independent across face clips of different sizes',()=>{
+  const p={a:{p:new V(2,0,3)}},n=new V(0,1,0)
+  const ring=(size,y)=>({radius:0,vertices:Array.from({length:size},(_,i)=>{
+    const angle=2*Math.PI*i/size
+    return new V(Math.cos(angle),y,Math.sin(angle))
+  })})
+  const ball={vertices:[new V(0,.4,0)],radius:.1}
+  const one=manifold(p,{l:ball,r:ring(4,.5),n,gap:0})
+  const many=manifold(p,{l:ring(11,.5),r:ring(11,.5),n,gap:0})
+  assert.equal(many.length,4)
+  const saved=many.map(c=>c.point.toArray())
+  p.a.p.set(-3,0,-2)
+  const other=manifold(p,{l:ring(4,.5),r:ring(4,.5),n,gap:0})
+  assert.deepEqual(other.map(c=>c.id),['a0','a1','a2','a3'])
+  assert.deepEqual(one[0].point.toArray(),[2,.5,3])
+  assert.deepEqual(many.map(c=>c.point.toArray()),saved)
+})
+
 test('correction planes and predicted poses never replace the exact contact witness',()=>{
   const space=new Space(()=>[])
   const a=body('a',[0,0,0]),b=body('b',[1.9994,.5004,0],{mode:'static'})

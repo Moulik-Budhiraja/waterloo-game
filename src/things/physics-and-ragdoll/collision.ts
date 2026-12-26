@@ -68,34 +68,35 @@ function fraction(a:V,b:V){
   span.subVectors(b,a)
   return clamp(relative.dot(span)/span.lengthSq(),0,1)
 }
+function project(a:Geometry,b:Geometry,n:V,gap:number,normal:V){
+  const d=normal.lengthSq()
+  if(d<1e-22)return gap
+  axis.copy(normal).multiplyScalar(1/Math.sqrt(d))
+  let low=a.vertices[0].dot(axis),high=low,min=b.vertices[0].dot(axis),max=min
+  for(let i=1;i<a.vertices.length;i++){
+    const k=a.vertices[i].dot(axis)
+    low=Math.min(k,low);high=Math.max(k,high)
+  }
+  for(let i=1;i<b.vertices.length;i++){
+    const k=b.vertices[i].dot(axis)
+    min=Math.min(k,min);max=Math.max(k,max)
+  }
+  const ar=pad(a,axis),br=pad(b,axis)
+  const forward=min-br-(high+ar),backward=low-ar-(max+br)
+  if(Math.max(forward,backward)>gap+1e-12){
+    gap=Math.max(forward,backward)
+    n.copy(axis)
+    if(backward>forward)n.negate()
+  }
+  return gap
+}
 export function separation(a:Geometry,b:Geometry,cutoff=Infinity){
   let gap=-Infinity
   const n=new V(1,0,0)
-  function test(normal:V){
-    const d=normal.lengthSq()
-    if(d<1e-22)return
-    axis.copy(normal).multiplyScalar(1/Math.sqrt(d))
-    let low=a.vertices[0].dot(axis),high=low,min=b.vertices[0].dot(axis),max=min
-    for(let i=1;i<a.vertices.length;i++){
-      const k=a.vertices[i].dot(axis)
-      low=Math.min(k,low);high=Math.max(k,high)
-    }
-    for(let i=1;i<b.vertices.length;i++){
-      const k=b.vertices[i].dot(axis)
-      min=Math.min(k,min);max=Math.max(k,max)
-    }
-    const ar=pad(a,axis),br=pad(b,axis)
-    const forward=min-br-(high+ar),backward=low-ar-(max+br)
-    if(Math.max(forward,backward)>gap+1e-12){
-      gap=Math.max(forward,backward)
-      n.copy(axis)
-      if(backward>forward)n.negate()
-    }
-  }
   // Any separating plane gives a conservative lower bound for advancement.
   // Within the episode margin still evaluate every axis for the manifold.
-  for(const fn of a.faces){test(fn);if(gap>cutoff)return {gap,n}}
-  for(const fn of b.faces){test(fn);if(gap>cutoff)return {gap,n}}
+  for(let i=0;i<a.faces.length;i++){gap=project(a,b,n,gap,a.faces[i]);if(gap>cutoff)return {gap,n}}
+  for(let i=0;i<b.faces.length;i++){gap=project(a,b,n,gap,b.faces[i]);if(gap>cutoff)return {gap,n}}
   if(a.vertices.length<=2&&(b.vertices.length===3||directions(b))&&throughFace(a,b,n,1,gap)||
     b.vertices.length<=2&&directions(a)&&throughFace(b,a,n,-1,gap))return {gap,n}
   // A box has twelve edges but only three directions. Keep the full
@@ -107,7 +108,7 @@ export function separation(a:Geometry,b:Geometry,cutoff=Infinity){
     for(let i=0;i<count;i++){
       const from=left?left[i]:edge(a,i,leftEdge)
       for(let j=0;j<size;j++){
-        test(perpendicular.crossVectors(from,right?right[j]:edge(b,j,rightEdge)))
+        gap=project(a,b,n,gap,perpendicular.crossVectors(from,right?right[j]:edge(b,j,rightEdge)))
         if(gap>cutoff)return {gap,n}
       }
     }
@@ -115,27 +116,27 @@ export function separation(a:Geometry,b:Geometry,cutoff=Infinity){
   // For swept spheres and capsules the closest feature may be a vertex
   // or an interior point on an edge, not just a face of the core hull.
   if(a.radius||b.radius||!a.faces.length||!b.faces.length){
-    for(const p of a.vertices)for(const q of b.vertices){
-      test(direction.subVectors(q,p));if(gap>cutoff)return {gap,n}
+    for(let i=0;i<a.vertices.length;i++)for(let j=0;j<b.vertices.length;j++){
+      gap=project(a,b,n,gap,direction.subVectors(b.vertices[j],a.vertices[i]));if(gap>cutoff)return {gap,n}
     }
     for(let side=0;side<2;side++){
       const l=side?b:a,r=side?a:b
-      for(const p of l.vertices)for(const pair of r.edges){
-        const start=r.vertices[pair[0]]
+      for(let i=0;i<l.vertices.length;i++)for(let j=0;j<r.edges.length;j++){
+        const p=l.vertices[i],pair=r.edges[j],start=r.vertices[pair[0]]
         line.subVectors(r.vertices[pair[1]],start)
         direction.subVectors(p,start)
         direction.addScaledVector(line,-clamp(direction.dot(line)/(line.lengthSq()||1),0,1))
-        test(direction)
+        gap=project(a,b,n,gap,direction)
         if(gap>cutoff)return {gap,n}
         if(r.flat){
           const radial=perpendicular.copy(direction).setY(0)
-          test(radial)
-          test(direction.addScaledVector(radial.normalize(),-r.radius))
+          gap=project(a,b,n,gap,radial)
+          gap=project(a,b,n,gap,direction.addScaledVector(radial.normalize(),-r.radius))
         }
       }
     }
   }
-  if(gap===-Infinity)test(axes[0])
+  if(gap===-Infinity)gap=project(a,b,n,gap,axes[0])
   return {gap,n}
 }
 
@@ -196,25 +197,35 @@ export function sweepTime(p:Sweep,end:number,reverse=false,start?:ReturnType<typ
 // whether the other side is also a lone point and needs a separate test.
 function multiple(g:Geometry,n:V){
   let low=Infinity,second=Infinity
-  for(const v of g.vertices){
-    const d=v.dot(n)
+  for(let i=0;i<g.vertices.length;i++){
+    const d=g.vertices[i].dot(n)
     if(d<low){second=low;low=d}
     else if(d<second)second=d
   }
   return second-low<.001
 }
-function extreme(g:Geometry,n:V){
+type Point={v:V,i:number}
+// Reuse the corners while clipping a pair. Contacts keep their own point,
+// since another manifold can be built before the solver reads this one.
+const corners=()=>Array.from({length:8},()=>({v:new V(),i:0}))
+const leftPoints=corners(),rightPoints=corners(),margin=new V(),opposite=new V()
+function extreme(g:Geometry,n:V,scratch:Point[]){
   let depth=-Infinity
-  for(const p of g.vertices)depth=Math.max(depth,p.dot(n))
-  const margin=(g.flat?n.clone().setY(0).normalize():n.clone()).multiplyScalar(g.radius)
+  for(let i=0;i<g.vertices.length;i++)depth=Math.max(depth,g.vertices[i].dot(n))
+  margin.copy(n)
+  if(g.flat)margin.setY(0).normalize()
+  margin.multiplyScalar(g.radius)
   const points:Point[]=[]
   for(let i=0;i<g.vertices.length;i++){
     const v=g.vertices[i]
-    if(depth-v.dot(n)<.001)points.push({v:v.clone().add(margin),i})
+    if(depth-v.dot(n)<.001){
+      const p=scratch[points.length]??{v:new V(),i}
+      p.v.copy(v).add(margin);p.i=i
+      points.push(p)
+    }
   }
   return points
 }
-type Point={v:V,i:number}
 const sideA=new V(),sideB=new V(),sideC=new V()
 const orient=(a:V,b:V,c:V,n:V)=>sideC.crossVectors(sideA.subVectors(b,a),sideB.subVectors(c,a)).dot(n)
 const uAxis=new V(),vAxis=new V()
@@ -266,17 +277,18 @@ export function manifold(p:Sweep,s:ReturnType<typeof at>){
 }
 function contacts(p:Sweep,s:Gap){
   const {l,r,n,gap}=s
-  const a=outline(extreme(l,n),n)
+  const a=outline(extreme(l,n,leftPoints),n)
   const depth=a[0].v.dot(n)+gap*.5
   if(a.length===1&&multiple(r,n)){
     const {v,i}=a[0]
-    return [{point:v.addScaledVector(n,depth-v.dot(n)).add(p.a.p),id:'a'+i}]
+    return [{point:v.clone().addScaledVector(n,depth-v.dot(n)).add(p.a.p),id:'a'+i}]
   }
-  const b=outline(extreme(r,n.clone().negate()),n)
+  const b=outline(extreme(r,opposite.copy(n).negate(),rightPoints),n)
   const candidates:{point:V,id:string}[]=[]
   function add(v:V,id:string){
     const point=v.clone().addScaledVector(n,depth-v.dot(n)).add(p.a.p)
-    if(!candidates.some(c=>c.point.distanceToSquared(point)<1e-8))candidates.push({point,id})
+    for(let i=0;i<candidates.length;i++)if(candidates[i].point.distanceToSquared(point)<1e-8)return
+    candidates.push({point,id})
   }
   for(const {v,i} of a)if(a.length===1||inside(v,b,n))add(v,'a'+i)
   for(const {v,i} of b)if(b.length===1||inside(v,a,n))add(v,'b'+i)
@@ -295,8 +307,16 @@ function contacts(p:Sweep,s:Gap){
     }
     add(point,'mid')
   }
+  if(candidates.length<=4){
+    for(let i=1;i<candidates.length;i++){
+      const hit=candidates[i]
+      let j=i
+      while(j>0&&hit.id<candidates[j-1].id){candidates[j]=candidates[j-1];j--}
+      candidates[j]=hit
+    }
+    return candidates
+  }
   candidates.sort((a,b)=>compare(a.id,b.id))
-  if(candidates.length<=4)return candidates
   const chosen=[candidates.shift()!]
   while(chosen.length<4){
     let best=-1,index=0
