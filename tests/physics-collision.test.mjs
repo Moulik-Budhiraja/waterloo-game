@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {Box3,Vector3 as V} from 'three'
 import {Grid} from '../src/geo.ts'
 import {Body,currentBounds} from '../src/things/physics-and-ragdoll/body.ts'
-import {nearbySupports} from '../src/things/physics-and-ragdoll/road.ts'
+import {at,manifold,pair} from '../src/things/physics-and-ragdoll/collision.ts'
+import {nearbySupports,Road} from '../src/things/physics-and-ragdoll/road.ts'
 import {PhysicsService} from '../src/things/physics-and-ragdoll/service.ts'
 import {Space} from '../src/things/physics-and-ragdoll/space.ts'
 import {liveWorld} from '../src/things/physics-and-ragdoll/world.ts'
@@ -136,6 +137,79 @@ test('pose bounds refresh on movement, rotation and recentering while public swe
   b.properties({centre:[.3,0,0],inertia:[1,1,1]},1,false)
   assert.deepEqual(currentBounds(b,l),b.swept(l,0))
   assert.ok(first.max.x<2)
+})
+
+test('old snapshots stay immutable through mass, centre and shape changes',()=>{
+  const service=new PhysicsService()
+  const {handle}=service.registerBody({owner:'prop',id:'crate',position:[0,1,0],parts:[part],mass:2})
+  const first=service.read(handle),copy=structuredClone(first)
+  for(const value of [first,first.parts,first.inertia,first.position,first.orientation,first.center,first.velocity,first.spin])
+    assert(Object.isFrozen(value))
+  assert(service.setMass(handle,4).ok)
+  assert.deepEqual(service.read(handle).inertia,first.inertia.map(n=>n*2))
+  const properties={centre:[.05,0,0],inertia:[4,6,7]}
+  assert(service.setMassProperties(handle,properties).ok)
+  assert.deepEqual(service.read(handle).center,properties.centre)
+  assert.deepEqual(service.read(handle).inertia,[4,0,0,0,6,0,0,0,7])
+  assert(service.replaceParts(handle,[{id:'ball',shape:{kind:'sphere',radius:.25}}],first.revision+1).ok)
+  assert.deepEqual(service.read(handle).parts,['ball'])
+  assert.deepEqual(service.read(handle).center,[0,0,0])
+  assert(service.impulseAt(handle,[0,1,0],[8,0,0]).ok)
+  assert.equal(service.read(handle).velocity[0],2)
+  assert.deepEqual(first,copy)
+})
+
+test('correction planes and predicted poses never replace the exact contact witness',()=>{
+  const space=new Space(()=>[])
+  const a=body('a',[0,0,0]),b=body('b',[1.9994,.5004,0],{mode:'static'})
+  const bodies=[a,b]
+  space.beginStep(bodies)
+  const candidate=()=>space.pairs(0,undefined,bodies,[])[0]
+  const p=candidate()
+  at(p,0,true)
+  a.v.set(1,.4,.2);a.w.set(-.1,.5,.8);a.acceleration.set(3,-2,5)
+  const exact=()=>pair(a,b,a.lobes[0],b.lobes[0])
+  for(let i=0;i<24;i++){
+    a.q.setFromAxisAngle(new V(0,0,1),.001*i)
+    a.p.x+=.00002
+    const trial=at(p,.1)
+    assert.deepEqual(trial,at(exact(),.1))
+    at(p,0,true)
+    const sample=at(p),full=at(exact())
+    assert.deepEqual(sample.n,full.n)
+    assert.equal(sample.gap,full.gap)
+    assert.deepEqual(manifold(p,sample),manifold(exact(),full))
+    at(p,.25)
+    assert.deepEqual(manifold(p,at(p)),manifold(exact(),full))
+  }
+  a.properties({centre:[.002,0,0],inertia:[1,1,1]},2,false)
+  assert.deepEqual(at(candidate()).gap,at(exact()).gap)
+  space.endStep()
+})
+
+test('tyre and shape sweeps see a moving platform at its solved pose, including refined hits',()=>{
+  const road=new Road(),space=new Space(()=>[])
+  const b=body('platform',[0,0,0]),hub=new V(0,.58,0)
+  space.bodies.set(b.key,b)
+  const cast=refine=>space.cast({kind:'sphere',radius:.25},{position:[0,2,0]},{position:[0,-1,0]},{refine})
+  const before=cast(),tyre=road.sample(hub,[b],.3)
+  assert.equal(before.length,1)
+  assert.equal(tyre.support,b)
+  const point=tyre.point.clone(),normal=tyre.normal.clone()
+  b.v.set(15,-20,0);b.w.set(.5,1,1.5);b.torque.set(2,6,10);b.acceleration.set(1,-9.81,2)
+  assert.deepEqual(cast(),before)
+  const refined=cast((t,sample)=>{
+    assert(sample(t/2).gap>0)
+    assert(sample(t).gap<=1e-6)
+    return t+.01
+  })
+  assert.equal(refined[0].fraction,before[0].fraction+.01)
+  assert.notDeepEqual(refined[0].point,before[0].point)
+  const after=road.sample(hub,[b],.3)
+  assert.deepEqual(after.point,point)
+  assert.deepEqual(after.normal,normal)
+  b.p.x=20
+  assert.equal(road.sample(hub,[b],.3),undefined)
 })
 
 test('casts preserve callback order and recheck live poses and owner membership',()=>{

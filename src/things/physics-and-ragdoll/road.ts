@@ -1,7 +1,7 @@
 import {Box3,Vector3 as V} from 'three'
 import type {Context} from '../feature-modules/index.ts'
 import {Body,currentBounds} from './body.ts'
-import {at,pair,sweepTime} from './collision.ts'
+import {at,probe,sweepTime} from './collision.ts'
 import {radius as standard,type Contact} from './wheels.ts'
 
 type Floor=Pick<Context,'ground'|'plan'>
@@ -50,15 +50,15 @@ export class Road {
     }
     tyre.p.copy(hub);tyre.p.y+=.2
     for(const b of supports)for(const l of b.lobes){
-      const p=pair(tyre,b,tyre.lobes[0],l)
+      const {min,max}=currentBounds(b,l)
+      if(tyre.p.x+radius<min.x||tyre.p.x-radius>max.x||tyre.p.z+radius<min.z||tyre.p.z-radius>max.z||
+        tyre.p.y+radius<min.y||tyre.p.y-.4-radius>max.y)continue
       // A suspension sweep sees the start pose, irrespective of platform
       // velocity. Damping uses relative velocity at the actual hit instead.
-      const fixed=Object.create(b) as Body
-      fixed.v=new V();fixed.w=new V();fixed.torque=new V();fixed.acceleration=new V()
-      p.b=fixed
+      const p=probe(tyre,b,tyre.lobes[0],l)
       const t=sweepTime(p,1)
       if(t===undefined)continue
-      const s=at(p,t),normal=s.n.negate()
+      const s=p.hit??at(p,t),normal=s.n.negate()
       if(normal.y<.25||s.gap>1e-5)continue
       const compression=.4*(1-t)-Math.min(0,s.gap)/normal.y
       if(best&&best.compression>=compression)continue

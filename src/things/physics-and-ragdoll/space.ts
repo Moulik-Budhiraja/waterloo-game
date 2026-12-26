@@ -1,6 +1,6 @@
 import {Vector3 as V,type Box3} from 'three'
 import {Body,accepts,angular,compare,currentBounds,dt,keyOrder,type Handle} from './body.ts'
-import {at,manifold,pair,pairOrder,sweepTime,tolerance,type Pair} from './collision.ts'
+import {at,manifold,pair,pairOrder,probe,sweepTime,tolerance,type Pair} from './collision.ts'
 import {check,compound,rotation,vec,type Lobe,type Pose,type Shape,type Vec} from './shapes.ts'
 import type {Joint} from './impulses.ts'
 import type {World,Plane} from './world.ts'
@@ -14,10 +14,19 @@ export type Filter={
 }
 export type Hit={body:Handle,part:string,point:Vec,normal:Vec,material:string,level:number,fraction:number}
 type Entry={body:Body,lobe:Lobe,box:Box3}
+// A sweep ends as soon as the pair list is built. The solver can reuse
+// that scratch box on the next impulse split, leaving solved bounds intact.
+const sweeps=new WeakMap<Lobe,Entry>()
+function swept(body:Body,lobe:Lobe,time:number){
+  let row=sweeps.get(lobe)
+  if(row?.body===body)body.swept(lobe,time,row.box)
+  else sweeps.set(lobe,row={body,lobe,box:body.swept(lobe,time)})
+  return row
+}
 function entries(bodies:Iterable<Body>,time:number){
   const result:Entry[]=[]
   for(const body of bodies)if(!body.suspended)for(const lobe of body.lobes){
-    result.push({body,lobe,box:time?body.swept(lobe,time):currentBounds(body,lobe)})
+    result.push(time?swept(body,lobe,time):{body,lobe,box:currentBounds(body,lobe)})
   }
   return result
 }
@@ -57,9 +66,9 @@ export class Space {
     let rows=this.witnesses.get(x)
     if(!rows)this.witnesses.set(x,rows=new WeakMap())
     let p=rows.get(y)
-    if(!p||p.a!==a||p.b!==b){
+    if(!p||p.a!==a||p.b!==b||p.witness?.ca!==a.center||p.witness.cb!==b.center){
       p=pair(a,b,x,y)
-      p.witness={pa:a.p.clone(),pb:b.p.clone(),qa:a.q.clone(),qb:b.q.clone(),offset:0}
+      p.witness={pa:a.p.clone(),pb:b.p.clone(),qa:a.q.clone(),qb:b.q.clone(),ca:a.center,cb:b.center,offset:0}
       rows.set(y,p)
     }
     return p
@@ -105,7 +114,7 @@ export class Space {
     // Keep a conservative swept interval along each chassis axis. On a
     // grade, an axis-aligned box alone contains much of the road below
     // the floor pan, as well as both kerbs outside the side walls.
-    const l=a.lobes[0],pad=l.radius+a.angularSpeed(time)*time*l.reach+.0021
+    const l=a.lobes[0],pad=l.radius+(time?a.angularSpeed(time)*time*l.reach:0)+.0021
     const inverse=a.q.clone().invert()
     const range=(axis:V,margin=0)=>{
       const local=axis.clone().applyQuaternion(inverse)
@@ -118,13 +127,14 @@ export class Space {
       return {axis,min:start+lo-pad-margin+Math.min(0,drift)+Math.min(0,accel),
         max:start+hi+pad+margin+Math.max(0,drift)+Math.max(0,accel)}
     }
-    let limits=entry?.planes.map(({axis})=>range(axis))
-    if(!entry||!entry.bounds.containsBox(box)||!limits||
+    let limits=entry?.bounds.containsBox(box)?entry.planes.map(({axis})=>range(axis)):undefined
+    if(!entry||!limits||
       limits.some(({min,max},i)=>min<entry!.planes[i].min||max>entry!.planes[i].max)){
       const bounds=box.clone().expandByVector(new V(.33,.08,.33))
       const planes=[new V(0,1,0),new V(1,0,0),new V(0,0,1)].map((n,i)=>range(n.applyQuaternion(a.q),[.035,.06,.32][i]))
       entry={bounds,planes,faces:entries(this.world(bounds,planes,a),0)}
       this.road.set(a,entry)
+      if(!entry.faces.length)return []
       limits=planes.map(({axis})=>range(axis))
     }
     const hits:Body[]=[]
@@ -150,21 +160,29 @@ export class Space {
   world:World
   constructor(world:World){this.world=world}
   pairs(time:number,extra?:Body,bodies:Iterable<Body>=this.bodies.values(),joints=[...this.joints.values()]){
+    const result:Pair[]=[]
+    if(time&&!extra&&Array.isArray(bodies)&&bodies.length===1){
+      const a:Body=bodies[0]
+      if(a.suspended||!a.mobile&&!a.moving||a.accepts&&!a.accepts.has('world'))return result
+      for(const x of a.lobes)for(const b of this.faces(a,swept(a,x,time).box,time))
+        for(const y of b.lobes)result.push(this.candidate(a,b,x,y))
+      return result.sort(pairOrder)
+    }
     const all=entries(bodies,time)
     if(extra)all.push(...entries([extra],time))
-    const result:Pair[]=[]
     // Sweep and prune the moving proxies. Query the much larger static grids
     // only for occupied swept volumes, without maintaining a stale mirror.
     all.sort((a,b)=>a.box.min.x-b.box.min.x||keyOrder(a.body,b.body))
     for(let i=0;i<all.length;i++){
       const {body:a,lobe:x,box}=all[i]
-      for(let j=i+1;j<all.length&&all[j].box.min.x<=box.max.x;j++){
+      const fixed=!extra&&!a.mobile&&!a.drive
+      next:for(let j=i+1;j<all.length&&all[j].box.min.x<=box.max.x;j++){
         const {body:b,lobe:y}=all[j]
-        if(a===b||extra&&a!==extra&&b!==extra||!accepts(a,b)||!box.intersectsBox(all[j].box))continue
-        if(!extra&&!a.im&&!b.im&&!a.drive&&!b.drive)continue
+        if(a===b||extra&&a!==extra&&b!==extra||fixed&&!b.mobile&&!b.drive)continue
+        if(!box.intersectsBox(all[j].box)||!accepts(a,b))continue
         if(a.rig&&a.rig===b.rig&&(!a.mobile||!b.mobile))continue
-        if(joints.some(j=>j.def.collide===false&&
-          (j.a===a&&j.b===b||j.a===b&&j.b===a)))continue
+        for(const joint of joints)if(joint.def.collide===false&&
+          (joint.a===a&&joint.b===b||joint.a===b&&joint.b===a))continue next
         result.push(keyOrder(a,b)<0?this.candidate(a,b,x,y):this.candidate(b,a,y,x))
       }
       if((!extra||a===extra)&&(a.mobile||a.moving||!!extra)&&(!a.accepts||a.accepts.has('world')))
@@ -196,11 +214,10 @@ export class Space {
         filter.level!==undefined&&filter.level!==b.level||filter.sensors===false&&b.mode==='sensor'||
         filter.test&&!filter.test(b.handle,y.id))return
       // Queries are against the last solved poses, even for a moving target.
-      const fixed=Object.create(b) as Body
-      fixed.v=new V();fixed.w=new V();fixed.acceleration=new V();fixed.torque=new V()
-      const p=pair(a,fixed,x,y)
+      const p=probe(a,b,x,y)
       let fraction=sweepTime(p,1)
       if(fraction===undefined)return
+      const initial=filter.refine?undefined:p.hit
       if(filter.refine){
         fraction=filter.refine(fraction,t=>{
           const {gap,n}=at(p,t)
@@ -209,7 +226,7 @@ export class Space {
         if(fraction===undefined)return
         check(fraction>=0&&fraction<=1,'invalid refined fraction')
       }
-      const s=at(p,fraction)
+      const s=initial??at(p,fraction)
       if(s.gap>tolerance*2)return
       const point=manifold(p,s)[0].point.addScaledVector(a.v,fraction)
       hits.push({body:b.handle,part:y.id,material:y.material,level:b.level,

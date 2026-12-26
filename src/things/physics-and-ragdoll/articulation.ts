@@ -7,7 +7,11 @@ const rad=Math.PI/180
 const cones:Record<string,[number,number]>={Spine:[35,30],Head:[45,55],Arm:[115,80],Thigh:[85,45],Hand:[55,45],Foot:[35,20]}
 type Limits={elbow:number,knee:number}
 export function bounded(name:string,q:Q,limits:Limits){
-  const kind=name.replace(/[LR]$/,''),hinge=kind==='Fore'||kind==='Shin'
+  return limit(name.replace(/[LR]$/,''),q,limits,new Q())
+}
+const twist=new Q(),identity=new Q()
+function limit(kind:string,q:Q,limits:Limits,out:Q){
+  const hinge=kind==='Fore'||kind==='Shin'
   // Both elbows bend toward -Z. The mirrored knees bend toward +Z.
   const axis=hinge?axes[0]:axes[1]
   const sign=kind==='Shin'?-1:1
@@ -15,22 +19,23 @@ export function bounded(name:string,q:Q,limits:Limits){
   const angle=2*Math.atan2(component*Math.sign(q.w||1),Math.abs(q.w))
   if(hinge){
     const max=kind==='Fore'?Math.min(limits.elbow,145*rad):Math.min(limits.knee,140*rad)
-    return new Q().setFromAxisAngle(axis,sign*clamp(sign*angle,0,max))
+    return out.setFromAxisAngle(axis,sign*clamp(sign*angle,0,max))
   }
-  const [s,t]=cones[kind],swing=q.clone().multiply(new Q().setFromAxisAngle(axis,-angle))
+  const [s,t]=cones[kind],swing=out.copy(q).multiply(twist.setFromAxisAngle(axis,-angle))
   const size=2*Math.acos(Math.min(1,Math.abs(swing.w)))
-  if(size>s*rad)swing.slerp(new Q(),1-s*rad/size)
-  return swing.multiply(new Q().setFromAxisAngle(axis,clamp(angle,-t*rad,t*rad))).normalize()
+  if(size>s*rad)swing.slerp(identity,1-s*rad/size)
+  return swing.multiply(twist.setFromAxisAngle(axis,clamp(angle,-t*rad,t*rad))).normalize()
 }
-function sum(a:M,b:M){
-  const m=a.clone()
-  for(let i=0;i<9;i++)m.elements[i]+=b.elements[i]
+function sum(a:M,b:M,m:M){
+  for(let i=0;i<9;i++)m.elements[i]=a.elements[i]+b.elements[i]
   return m
 }
-function skew(v:V){return new M().set(0,-v.z,v.y,v.z,0,-v.x,-v.y,v.x,0)}
-function effective(b:Body,r:V){
-  const m=skew(r).multiply(b.inverse).multiply(skew(r)).multiplyScalar(-1)
-  for(const i of [0,4,8])m.elements[i]+=b.im
+const skew=new M(),other=new M()
+function effective(b:Body,r:V,m:M){
+  skew.set(0,-r.z,r.y,r.z,0,-r.x,-r.y,r.x,0)
+  m.copy(skew).multiply(b.inverse).multiply(skew).multiplyScalar(-1)
+  const e=m.elements,im=b.im
+  e[0]+=im;e[4]+=im;e[8]+=im
   return m
 }
 export function anatomicalJoint(a:Body,b:Body,name:string,anchor:V,limits:Limits){
@@ -40,6 +45,7 @@ export function anatomicalJoint(a:Body,b:Body,name:string,anchor:V,limits:Limits
     anchorA:la.toArray(),anchorB:lb.toArray()}
   const left=new V(),right=new V(),inverse=new M(),rotational=new M(),here=new Q()
   const j=new V(),k=new V(),relative=new V(),correction=new V()
+  const predicted=new Q(),boundedPose=new Q(),backward=new Q(),change=new V()
   const kind=name.replace(/[LR]$/,'')
   const cone=cones[kind],cosSwing=cone?Math.cos(cone[0]*rad/2):0,tanTwist=cone?Math.tan(cone[1]*rad/2):0
   // Bound the norm of a quaternion change by half the rotation angle.
@@ -47,23 +53,24 @@ export function anatomicalJoint(a:Body,b:Body,name:string,anchor:V,limits:Limits
   const inside=(q:Q,change:number)=>!!cone&&q.w*q.w+q.y*q.y>(cosSwing+change)**2&&
     Math.abs(q.y)+change<(Math.abs(q.w)-change)*tanTwist
   let drive:Q|undefined
-  const offset=()=>lb.clone().applyQuaternion(b.q).add(b.p).sub(la.clone().applyQuaternion(a.q)).sub(a.p)
+  const offset=(out=new V())=>out.copy(lb).applyQuaternion(b.q).add(b.p).sub(k.copy(la).applyQuaternion(a.q)).sub(a.p)
+  const excess=(q:Q)=>angular(q,limit(kind,q,limits,boundedPose),1,change).applyQuaternion(a.q)
   function couple(v:V){
     const impulse=v.applyMatrix3(rotational)
     b.twist(impulse);a.twist(impulse.negate())
   }
   function prepare(){
     left.copy(la).applyQuaternion(a.q);right.copy(lb).applyQuaternion(b.q)
-    inverse.copy(sum(effective(a,left),effective(b,right))).invert()
-    rotational.copy(sum(a.inverse,b.inverse)).invert()
-    here.copy(a.q).invert().multiply(b.q)
+    sum(effective(a,left,inverse),effective(b,right,other),inverse).invert()
+    sum(a.inverse,b.inverse,rotational).invert()
+    here.copy(backward.copy(a.q).invert()).multiply(b.q)
     if(inside(here,0))correction.setScalar(0)
-    else correction.copy(angular(here,bounded(name,here,limits),1)).applyQuaternion(a.q)
+    else correction.copy(excess(here))
   }
   function reset(){
     if(!a.im||!b.im||!a.moving&&!b.moving||!drive&&a.w.equals(b.w))return
     prepare()
-    const damping=delta(a.w,b.w).multiplyScalar(.02)
+    const damping=relative.subVectors(a.w,b.w).multiplyScalar(.02)
     if(drive){
       damping.add(angular(here,drive,1).applyQuaternion(a.q).multiplyScalar(.6).clampLength(0,.35))
       drive=undefined
@@ -79,28 +86,29 @@ export function anatomicalJoint(a:Body,b:Body,name:string,anchor:V,limits:Limits
     a.twist(k.crossVectors(j,left));b.twist(k.crossVectors(right,j))
     relative.subVectors(b.w,a.w)
     if(inside(here,relative.length()*dt*.5))return
-    const predicted=turn(here,relative.applyQuaternion(a.q.clone().invert()),dt)
-    const outward=angular(predicted,bounded(name,predicted,limits),1).applyQuaternion(a.q).sub(correction)
-    if(outward.dot(delta(b.w,a.w))<0&&outward.lengthSq()>1e-14)couple(outward.divideScalar(dt))
+    turn(here,relative.applyQuaternion(backward),dt,predicted)
+    const outward=excess(predicted).sub(correction)
+    if(outward.dot(relative.subVectors(b.w,a.w))<0&&outward.lengthSq()>1e-14)couple(outward.divideScalar(dt))
   }
   function correct(){
     if(!a.im||!b.im||!a.moving&&!b.moving)return
-    const q=a.q.clone().invert().multiply(b.q)
-    const v=inside(q,0)?undefined:angular(q,bounded(name,q,limits),1).applyQuaternion(a.q)
+    const q=predicted.copy(a.q).invert().multiply(b.q)
+    const v=inside(q,0)?undefined:excess(q)
     if(v&&v.lengthSq()>1e-14){
       const torque=v.applyMatrix3(rotational).multiplyScalar(.25)
-      for(const body of [a,b]){
-        body.q.copy(turn(body.q,torque.clone().applyMatrix3(body.inverse),body===a?-1:1))
+      for(let i=0;i<2;i++){
+        const body=i?b:a
+        body.q.copy(turn(body.q,j.copy(torque).applyMatrix3(body.inverse),body===a?-1:1,predicted))
         body.inertia();body.w.copy(body.momentum).applyMatrix3(body.inverse)
       }
     }
-    const d=offset().multiplyScalar(.25/(a.im+b.im))
+    const d=offset(j).multiplyScalar(.25/(a.im+b.im))
     a.p.addScaledVector(d,a.im);b.p.addScaledVector(d,-b.im)
   }
   function aligned(){
-    if(drive||offset().lengthSq()>1e-20)return false
+    if(drive||offset(j).lengthSq()>1e-20)return false
     const q=here.copy(a.q).invert().multiply(b.q)
-    return inside(q,0)||Math.abs(q.dot(bounded(name,q,limits)))>1-1e-14
+    return inside(q,0)||Math.abs(q.dot(limit(kind,q,limits,boundedPose)))>1-1e-14
   }
   return {a,b,def,aligned,broken:false,impulse:0,taut:()=>undefined,solve,correct,reset,prepare,offset,
     error:()=>offset().length(),target:(q:Q)=>{drive=bounded(name,q,limits)}}

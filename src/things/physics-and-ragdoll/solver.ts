@@ -1,7 +1,7 @@
 import {Vector3 as V} from 'three'
-import {Body,angular,compare,dt,freeze,idOf,keyOrder,type Handle,type Support} from './body.ts'
+import {Body,angular,compare,dt,freeze,freezeSupport,idOf,keyOrder,type Handle,type Support} from './body.ts'
 import {at,manifold,sensor,sweepTime,tolerance,type Pair} from './collision.ts'
-import {centredFace,constraints,defaults,mix,separate,solve,warmStart,type Cache,type Contact,type Material,type Joint} from './impulses.ts'
+import {centredFace,constraints,defaults,mix,prepareContact,separate,solve,warmStart,type Cache,type Contact,type Material,type Joint} from './impulses.ts'
 import {delta,type Vec} from './shapes.ts'
 import {islands} from './islands.ts'
 import {Space} from './space.ts'
@@ -18,7 +18,7 @@ export type Event=Readonly<{
     incoming:[Vec,Vec],outgoing:[Vec,Vec],closing:number,slip:number,impulse:number,energy:number,friction:Vec}[],
   reason?:string,transaction?:string,support?:Support|null
 }>
-export const surfaceKey=(a:string,b:string)=>JSON.stringify([a,b].sort())
+export const surfaceKey=(a:string,b:string)=>JSON.stringify(a<b?[a,b]:[b,a])
 export class Solver {
   observed?:(kind:EventKind)=>boolean
   contact?:(p:Pair,s:ReturnType<typeof at>,material:Material,joints:Joint[])=>void
@@ -45,6 +45,12 @@ export class Solver {
       time:kind==='release'?this.tick*dt:Math.max(0,this.tick-1)*dt+this.substep,...rest}))
   }
   wake(start:Body){
+    if(!start.mobile)return
+    if(!this.previous.has(start)){
+      if(start.mode==='sleeping'){start.mode='awake';this.emit('wake',start)}
+      start.quiet=0
+      return
+    }
     const group=new Set([start])
     for(const a of group){
       if(!a.mobile)continue
@@ -121,15 +127,17 @@ export class Solver {
     return this.episodes.has(p.parent)&&!sensor(p) ? .001 : tolerance*2
   }
   private resolve(pairs:Pair[],joints:Joint[],warm:boolean){
+    if(!pairs.length&&!joints.length)return
     const rows:Contact[]=[],parents=new Map<string,Contact[]>(),active:Pair[]=[]
     for(const p of pairs){
       const {a,b,x,y}=p
       const s=at(p)
       if(s.gap>this.margin(p))continue
-      this.begin(p)
+      const episode=this.begin(p)
       if(sensor(p)||!(a.im+b.im)||!a.moving&&!b.moving)continue
-      const material=this.surfaces.get(surfaceKey(x.material,y.material))??
-        mix(this.materials.get(x.material)!,this.materials.get(y.material)!)
+      const left=x.material,right=y.material
+      const material=(this.surfaces.size?this.surfaces.get(surfaceKey(left,right)):undefined)??
+        mix(this.materials.get(left)!,this.materials.get(right)!)
       // Change mass and inertia at time of impact, before computing K.
       if(this.contact&&(a.group==='actor'||b.group==='actor'))this.contact(p,s,material,joints)
       const points=constraints(p,s,material)
@@ -141,13 +149,20 @@ export class Solver {
       if(advances>=7)for(const c of points)c.rebound=0
       this.counts.set(p.key,advances+1)
       active.push(p)
-      if(!parents.has(p.parent))parents.set(p.parent,[])
-      parents.get(p.parent)!.push(...points)
+      // Established supports still solve every row. Only a fresh impact
+      // or a pair of chassis needs a second grouping by body.
+      if(a.group==='car'&&b.group==='car'||!episode.hit&&(!episode.resting||
+        a.drive||b.drive||this.commanded.has(a)||this.commanded.has(b))){
+        const group=parents.get(p.parent)
+        if(group)group.push(...points)
+        else parents.set(p.parent,points)
+      }
       rows.push(...points)
     }
     // Capture every incoming velocity before seeding any simultaneous hit.
     for(const cs of parents.values())if(this.counts.get(cs[0].pair.key)===1)centredFace(cs)
     for(const c of rows){
+      prepareContact(c)
       if(warm&&!c.impulse&&!this.used.has(c.key))warmStart(c,this.cache.get(c.key))
       this.used.add(c.key)
     }
@@ -250,7 +265,9 @@ export class Solver {
         for(const b of bodies)b.advance(first)
         time+=first
         this.substep=time
-        record()
+        // The end pose is recorded after the last resolution, including
+        // drive endpoints and penetration correction.
+        if(time<dt-1e-12)record()
       }
       this.resolve(pairs,joints,start)
       for(const b of bodies)if(b.drive&&b.drive.to.t<=(this.tick-1)*dt+time+1e-10){
@@ -259,7 +276,11 @@ export class Solver {
       }
       start=false
     }
-    for(const b of bodies)b.samples[b.samples.length-1]=b.sample(dt)
+    for(const b of bodies)b.samples.push(b.sample(dt))
+  }
+  private sleep(b:Body){
+    if(b.mode==='sleeping')return
+    b.mode='sleeping';b.v.setScalar(0);b.setSpin(new V());this.emit('sleep',b)
   }
   private groups(bodies:Body[],pairs:Pair[]){
     const graph=new Map<Body,Set<Body>>(),anchors=new Set<Body>()
@@ -280,16 +301,18 @@ export class Solver {
       if(s.gap>.0011||sensor(p))continue
       link(a,b)
       if(!report&&(a.rig&&a.rig===b.rig||Math.abs(s.n.y)<.5))continue
-      const {point}=manifold(p,s)[0]
+      let point:V|undefined
       const support=(body:Body,below:Body,normal:V,part:string)=>{
         if(!body.mobile||normal.y<.5||body.rig&&body.rig===below.rig)return
         if(!below.mobile&&!below.moving)anchors.add(body)
         if((supports.get(body)?.normal[1]??-1)>=normal.y)return
-        supports.set(body,freeze({body:below.handle,part,normal:normal.toArray(),point:point.toArray(),
+        point??=manifold(p,s)[0].point
+        supports.set(body,freezeSupport({body:below.handle,part,normal:normal.toArray(),point:point.toArray(),
           velocity:below.pointVelocity(point).toArray(),transform:below.pose()}))
       }
       support(a,b,s.n.clone().negate(),y.id);support(b,a,s.n,x.id)
       if(!report)continue
+      point??=manifold(p,s)[0].point
       const fields={b:b.handle,materials:[x.material,y.material] as [string,string],parts:[[x.id,y.id]] as [string,string][],point:point.toArray(),normal:s.n.toArray()}
       const slip=delta(a.pointVelocity(point),b.pointVelocity(point)).projectOnPlane(s.n).length()
       if(Math.abs(s.n.y)>=.5)this.emit('support',a,fields)
@@ -345,6 +368,13 @@ export class Solver {
       if(a.support?.body.id!==support?.body.id||a.support?.body.owner!==support?.body.owner||a.support?.part!==support?.part)
         this.emit('supportChange',a,{support:support??null})
       a.support=support
+      // Cars supported only by their own tyres are one-body islands.
+      // They have the same sleep threshold without a graph traversal.
+      if(!graph.has(a)){
+        if(!anchors.has(a)||a.v.length()>=.03||a.w.length()>=.05||a.loads.length)this.wake(a)
+        else if(++a.quiet>=60)this.sleep(a)
+        continue
+      }
       if(visited.has(a))continue
       const group=new Set([a])
       let supported=false,slow=true
@@ -354,12 +384,18 @@ export class Solver {
         if(anchors.has(item))supported=true
         if(item.v.length()>=.03||item.w.length()>=.05||item.loads.length)slow=false
       }
-      if(!supported||!slow){this.wake(a);continue}
+      if(!supported||!slow){
+        // This is the same breadth-first order as wake(a). Reuse the
+        // island we just visited instead of traversing it a second time.
+        for(const b of group){
+          if(b.mode==='sleeping'){b.mode='awake';this.emit('wake',b)}
+          b.quiet=0
+        }
+        continue
+      }
       let quiet=Infinity
       for(const b of group)quiet=Math.min(quiet,++b.quiet)
-      if(quiet>=60)for(const b of group)if(b.mode!=='sleeping'){
-        b.mode='sleeping';b.v.setScalar(0);b.setSpin(new V());this.emit('sleep',b)
-      }
+      if(quiet>=60)for(const b of group)this.sleep(b)
     }
   }
   step(){
@@ -370,18 +406,23 @@ export class Solver {
     this.space.beginStep(bodies)
     const initial=this.space.pairs(0)
     const restored=this.checkStart(initial)
-    const present=new Set<string>()
-    for(const p of initial)if((p.a.support||p.b.support)&&at(p).gap<=.002){
-      present.add(p.parent)
+    // An arm near several limbs and floor triangles only has to confirm
+    // its actual support. World faces can be republished with a new handle.
+    const present=new Set<Body>()
+    const on=(support:Support|undefined,h:Handle)=>support&&
+      (support.body===h||support.body.id===h.id&&support.body.owner===h.owner)
+    for(const p of initial){
+      const {a,b}=p,above=on(a.support,b.handle),below=on(b.support,a.handle)
+      if((above||below)&&at(p).gap<=.002){
+        if(above)present.add(a)
+        if(below)present.add(b)
+      }
     }
     for(const b of bodies){
-      if(b.support){
-        const k=idOf(b.support.body)
-        if(!present.has(JSON.stringify([b.key,k]))&&!present.has(JSON.stringify([k,b.key]))){
-          b.support=undefined
-          this.wake(b)
-          this.emit('supportChange',b,{support:null})
-        }
+      if(b.support&&!present.has(b)){
+        b.support=undefined
+        this.wake(b)
+        this.emit('supportChange',b,{support:null})
       }
       if(!restored.has(b))b.clear=b.sample(0)
     }
@@ -389,7 +430,7 @@ export class Solver {
     for(const j of joints)j.reset()
     this.used.clear();this.counts.clear();this.next.clear()
     for(const b of bodies){
-      b.samples=[b.sample(0)]
+      b.samples=[restored.has(b)?b.sample(0):b.clear]
       b.acceleration.setScalar(0);b.torque.setScalar(0)
       if(b.drive){
         const {from,to}=b.drive
@@ -407,7 +448,7 @@ export class Solver {
         }else b.torque.add(load.v)
         load.steps--
       }
-      b.loads=b.loads.filter(f=>f.steps>0)
+      if(b.loads.length)b.loads=b.loads.filter(f=>f.steps>0)
       if(!b.finite()){
         b.acceleration.setScalar(0);b.torque.setScalar(0);b.loads=[]
         b.v.setScalar(0);b.setSpin(new V());b.restore()
@@ -417,7 +458,8 @@ export class Solver {
     // A sustained normal load is an impulse on the supporting island. Free
     // flight keeps exact constant-acceleration displacement, even on a split.
     const grounded=new Set<Body>()
-    for(const b of bodies){
+    for(const b of bodies)if(b.support){
+      if(b.support.body.owner==='world'){grounded.add(b);continue}
       const chain=new Set<Body>()
       let current:Body|undefined=b
       while(current?.support&&!chain.has(current)){

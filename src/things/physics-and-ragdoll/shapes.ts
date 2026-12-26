@@ -29,9 +29,10 @@ export function rotation(a:Rotation=[0,0,0,1]){
   check(a.length===4&&a.every(Number.isFinite)&&Math.hypot(...a)>1e-12,'invalid rotation')
   return new Q(...a).normalize()
 }
-export function rotateTensor(m:M,q:Q){
-  const r=new M().setFromMatrix4(new Matrix4().makeRotationFromQuaternion(q))
-  return m.clone().premultiply(r).multiply(r.transpose())
+const basis=new M(),rotationMatrix=new Matrix4()
+export function rotateTensor(m:M,q:Q,out=new M()){
+  const r=basis.setFromMatrix4(rotationMatrix.makeRotationFromQuaternion(q))
+  return out.copy(m).premultiply(r).multiply(r.transpose())
 }
 function diagonal(x:number,y:number,z:number){return new M().set(x,0,0,0,y,0,0,0,z)}
 function add(m:M,n:M,scale:number){

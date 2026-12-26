@@ -22,20 +22,38 @@ export function freeze<T>(o:T):T{
   }
   return o
 }
-export function turn(q:Q,w:V,t:number){
-  const speed=w.length()
-  return speed*t?new Q().setFromAxisAngle(w.clone().divideScalar(speed),speed*t).multiply(q).normalize():q.clone()
+// Snapshot vectors and part names are already flat copies. Avoid walking
+// every coordinate as an object when publishing the fleet at 120 Hz.
+function frozen<T>(value:T){Object.freeze(value);return value}
+export function freezeSupport(s:Support){
+  if(Object.isFrozen(s))return s
+  frozen(s.body);frozen(s.point);frozen(s.normal);frozen(s.velocity)
+  frozen(s.transform.position)
+  if(s.transform.orientation)frozen(s.transform.orientation)
+  frozen(s.transform)
+  return frozen(s)
 }
-export function angular(from:Q,to:Q,time:number){
-  const q=to.clone().multiply(from.clone().invert())
-  const v=new V(q.x,q.y,q.z)
-  return v.normalize().multiplyScalar(Math.sign(q.w||1)*2*Math.acos(Math.min(1,Math.abs(q.w)))/time)
+const axis=new V(),relative=new Q(),backward=new Q(),rotated=new M()
+export function turn(q:Q,w:V,t:number,out=new Q()){
+  const speed=w.length()
+  return speed*t?out.setFromAxisAngle(axis.copy(w).divideScalar(speed),speed*t).multiply(q).normalize():out.copy(q)
+}
+export function angular(from:Q,to:Q,time:number,out=new V()){
+  const q=relative.copy(to).multiply(backward.copy(from).invert())
+  return out.set(q.x,q.y,q.z).normalize().multiplyScalar(Math.sign(q.w||1)*2*Math.acos(Math.min(1,Math.abs(q.w)))/time)
 }
 export function transform(p:V,q:Q):Pose{return {position:p.toArray(),orientation:q.toArray()}}
 export class Body {
   handle:Handle
   key:string
-  mode:Mode
+  private kind:Mode='awake'
+  private kg=1
+  private inverseMass=1
+  get mode(){return this.kind}
+  set mode(mode:Mode){
+    this.kind=mode
+    this.inverseMass=this.mobile?1/this.kg:0
+  }
   level:number
   group:string
   ignore?:Handle
@@ -48,7 +66,11 @@ export class Body {
   center:V
   tensor:M
   inverse=new M()
-  mass:number
+  get mass(){return this.kg}
+  set mass(value:number){
+    this.kg=value
+    this.inverseMass=this.mobile?1/value:0
+  }
   p:V
   q:Q
   v:V
@@ -127,15 +149,15 @@ export class Body {
     if(preserve){this.inertia();this.setSpin(this.w);this.seed()}
   }
   get mobile(){return this.mode==='awake'||this.mode==='sleeping'}
-  get im(){return this.mobile?1/this.mass:0}
+  get im(){return this.inverseMass}
   get moving(){return this.mode==='awake'||!!this.drive}
   inertia(){
-    if(this.mobile)this.inverse.copy(rotateTensor(this.tensor,this.q)).multiplyScalar(this.mass).invert()
+    if(this.mobile)rotateTensor(this.tensor,this.q,this.inverse).multiplyScalar(this.mass).invert()
     else this.inverse.multiplyScalar(0)
   }
   setSpin(w:V){
     this.w.copy(w)
-    this.momentum.copy(w).applyMatrix3(rotateTensor(this.tensor,this.q)).multiplyScalar(this.mass)
+    this.momentum.copy(w).applyMatrix3(rotateTensor(this.tensor,this.q,rotated)).multiplyScalar(this.mass)
   }
   pointVelocity(point:V){return cross(this.w,delta(point,this.p)).add(this.v)}
   apply(j:V,point:V){
@@ -161,11 +183,19 @@ export class Body {
       Number.isFinite(this.q.lengthSq())&&this.inverse.elements.every(Number.isFinite)
   }
   pose(){return transform(this.p,this.q)}
+  private shapeState?:{mass:number,lobes:Lobe[],tensor:M,origin:V,center:Vec,inertia:number[],parts:string[]}
   snapshot(){
-    return freeze({...this.handle,mode:this.mode,level:this.level,revision:this.revision,
-      ...this.pose(),mass:this.mass,velocity:this.v.toArray(),spin:this.w.toArray(),
-      center:this.center.toArray(),inertia:this.tensor.clone().multiplyScalar(this.mass).toArray(),
-      parts:this.lobes.map(p=>p.id),persistenceOwner:this.persistenceOwner,support:this.support??this.wheelSupport?.()})
+    let shape=this.shapeState
+    if(!shape||shape.lobes!==this.lobes||shape.mass!==this.mass||shape.tensor!==this.tensor||shape.origin!==this.center){
+      shape=this.shapeState={mass:this.mass,lobes:this.lobes,tensor:this.tensor,origin:this.center,
+        center:frozen(this.center.toArray()),inertia:frozen(this.tensor.clone().multiplyScalar(this.mass).toArray()),
+        parts:frozen(this.lobes.map(p=>p.id))}
+    }
+    const support=this.support??this.wheelSupport?.()
+    return frozen({...this.handle,mode:this.mode,level:this.level,revision:this.revision,
+      position:frozen(this.p.toArray()),orientation:frozen(this.q.toArray()),mass:this.mass,
+      velocity:frozen(this.v.toArray()),spin:frozen(this.w.toArray()),center:shape.center,inertia:shape.inertia,
+      parts:shape.parts,persistenceOwner:this.persistenceOwner,support:support&&freezeSupport(support)})
   }
   interpolate(t:number){
     const a=this.samples
@@ -196,14 +226,19 @@ export class Body {
       this.w.copy(this.momentum).applyMatrix3(this.inverse)
     }
   }
-  swept(l:Lobe,time:number){
-    const box=new Box3()
+  swept(l:Lobe,time:number,box=new Box3()){
+    const prior=current.get(l)
+    if(prior&&samePose(this,prior))box.copy(prior.core)
+    else coreBounds(this,l,box)
     const angle=time?this.angularSpeed(time)*time:0
-    const point=new V()
-    for(const v of l.vertices)box.expandByPoint(point.copy(v).applyQuaternion(this.q).add(this.p))
     box.expandByScalar(l.radius+Math.min(2,angle)*l.reach+.0021)
     if(!time)return box
-    for(let i=0;i<3;i++){
+    if(this.acceleration.x===0&&this.acceleration.y===0&&this.acceleration.z===0){
+      const x=this.v.x*time,y=this.v.y*time,z=this.v.z*time
+      box.min.x+=Math.min(0,x);box.max.x+=Math.max(0,x)
+      box.min.y+=Math.min(0,y);box.max.y+=Math.max(0,y)
+      box.min.z+=Math.min(0,z);box.max.z+=Math.max(0,z)
+    }else for(let i=0;i<3;i++){
       const v=this.v.getComponent(i),a=this.acceleration.getComponent(i),t=-v/a
       const end=(v+a*time/2)*time,extreme=t>0&&t<time?v*t/2:0
       box.min.setComponent(i,box.min.getComponent(i)+Math.min(0,extreme,end))
@@ -216,14 +251,25 @@ export class Body {
 // The camera and controller can cast many times against the same solved
 // scene. Keep one box per lobe for read-only broad-phase tests. Part
 // replacement gives a new lobe and recentring shifts the existing vertices.
-const current=new WeakMap<Lobe,{box:Box3,p:V,q:Q,center:V}>()
+type Bounds={core:Box3,box:Box3,p:V,q:Q,center:V}
+const current=new WeakMap<Lobe,Bounds>()
+function samePose(b:Body,row:Bounds){return b.center===row.center&&b.p.equals(row.p)&&b.q.equals(row.q)}
+function coreBounds(b:Body,l:Lobe,box:Box3){
+  const point=new V()
+  box.makeEmpty()
+  for(const v of l.vertices)box.expandByPoint(point.copy(v).applyQuaternion(b.q).add(b.p))
+  return box
+}
 export function currentBounds(b:Body,l:Lobe){
   const prior=current.get(l)
-  if(prior&&b.center===prior.center&&b.p.equals(prior.p)&&b.q.equals(prior.q))return prior.box
-  const box=b.swept(l,0)
+  if(prior&&samePose(b,prior))return prior.box
+  // The solver checks the current pose, then sweeps from it. Keep the
+  // unpadded box so each query applies its own margin exactly once.
+  const core=coreBounds(b,l,prior?.core??new Box3())
+  const box=core.clone().expandByScalar(l.radius+.0021)
   if(prior){
     prior.box=box;prior.center=b.center;prior.p.copy(b.p);prior.q.copy(b.q)
-  }else current.set(l,{box,p:b.p.clone(),q:b.q.clone(),center:b.center})
+  }else current.set(l,{core,box,p:b.p.clone(),q:b.q.clone(),center:b.center})
   return box
 }
 export type State=ReturnType<Body['snapshot']>

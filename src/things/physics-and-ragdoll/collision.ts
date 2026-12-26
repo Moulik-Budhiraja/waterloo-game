@@ -2,9 +2,10 @@ import {Vector3 as V,Quaternion as Q} from 'three'
 import {axes,clamp,cross,delta,type Geometry,type Lobe} from './shapes.ts'
 import {Body,compare,keyOrder} from './body.ts'
 
-type Gap={gap:number,n:V,l:Geometry,r:Geometry}
-type Witness={pa:V,pb:V,qa:Q,qb:Q,offset:number,result?:Gap}
-export type Pair={a:Body,b:Body,x:Lobe,y:Lobe,key:string,parent:string,witness?:Witness}
+type Gap={gap:number,n:V,l:Geometry,r:Geometry,points?:{point:V,id:string}[]}
+type Witness={pa:V,pb:V,qa:Q,qb:Q,ca:V,cb:V,offset:number,result?:Gap,prediction?:Gap,partial?:boolean,keys?:Map<string,string>}
+type Sweep={a:Body,b:Body,x:Lobe,y:Lobe,witness?:Witness,fixed?:boolean,hit?:Gap}
+export type Pair=Sweep&{key:string,parent:string}
 export function pair(a:Body,b:Body,x:Lobe,y:Lobe):Pair{
   const parent=JSON.stringify([a.key,b.key])
   return {a,b,x,y,parent,key:JSON.stringify([parent,x.id,y.id])}
@@ -12,34 +13,40 @@ export function pair(a:Body,b:Body,x:Lobe,y:Lobe):Pair{
 export const pairOrder=(l:Pair,r:Pair)=>keyOrder(l.a,r.a)||keyOrder(l.b,r.b)||compare(l.x.id,r.x.id)||compare(l.y.id,r.y.id)
 export const sensor=({a,b}:Pair)=>a.mode==='sensor'||b.mode==='sensor'
 export const tolerance=1e-6
-export function world(shape:Geometry,p:V,q:Q):Geometry{
-  return {edges:shape.edges,radius:shape.radius,flat:shape.flat,vertices:shape.vertices.map(v=>v.clone().applyQuaternion(q).add(p)),
+export function world(shape:Geometry,p:V,q:Q,out?:Geometry):Geometry{
+  if(!out)return {edges:shape.edges,radius:shape.radius,flat:shape.flat,vertices:shape.vertices.map(v=>v.clone().applyQuaternion(q).add(p)),
     faces:shape.faces.map(v=>v.clone().applyQuaternion(q))}
+  for(let i=0;i<shape.vertices.length;i++)out.vertices[i].copy(shape.vertices[i]).applyQuaternion(q).add(p)
+  for(let i=0;i<shape.faces.length;i++)out.faces[i].copy(shape.faces[i]).applyQuaternion(q)
+  return out
 }
-function edge(g:Geometry,[i,j]:[number,number]){return delta(g.vertices[j],g.vertices[i])}
 function pad(g:Geometry,n:V){
   // A Bounds line is an extruded stadium. Its ends are round in plan,
   // but the base and top stop exactly at the registered elevations.
   return g.flat?g.radius*Math.hypot(n.x,n.z):g.radius
 }
-function towards(p:V,a:V,b:V){
-  const u=delta(b,a)
-  return delta(p,a).addScaledVector(u,-clamp(delta(p,a).dot(u)/(u.lengthSq()||1),0,1))
+// Separating axes and edge directions are local to a single synchronous
+// test. Only the winning normal survives in the solver's contact cache.
+const axis=new V(),perpendicular=new V(),line=new V(),direction=new V(),leftEdge=new V(),rightEdge=new V()
+function directions(g:Geometry){return g.faces.length===3&&g.vertices.length===8?g.faces:undefined}
+function edge(g:Geometry,i:number,out:V){
+  const pair=g.edges[i]
+  return out.subVectors(g.vertices[pair[1]],g.vertices[pair[0]])
 }
 export function separation(a:Geometry,b:Geometry,cutoff=Infinity){
   let gap=-Infinity
-  const n=new V(1,0,0),axis=new V(),perpendicular=new V()
+  const n=new V(1,0,0)
   function test(normal:V){
     const d=normal.lengthSq()
     if(d<1e-22)return
     axis.copy(normal).multiplyScalar(1/Math.sqrt(d))
-    let low=Infinity,high=-Infinity,min=Infinity,max=-Infinity
-    for(const v of a.vertices){
-      const k=v.dot(axis)
+    let low=a.vertices[0].dot(axis),high=low,min=b.vertices[0].dot(axis),max=min
+    for(let i=1;i<a.vertices.length;i++){
+      const k=a.vertices[i].dot(axis)
       low=Math.min(k,low);high=Math.max(k,high)
     }
-    for(const v of b.vertices){
-      const k=v.dot(axis)
+    for(let i=1;i<b.vertices.length;i++){
+      const k=b.vertices[i].dot(axis)
       min=Math.min(k,min);max=Math.max(k,max)
     }
     const ar=pad(a,axis),br=pad(b,axis)
@@ -56,26 +63,38 @@ export function separation(a:Geometry,b:Geometry,cutoff=Infinity){
   for(const fn of b.faces){test(fn);if(gap>cutoff)return {gap,n}}
   // A box has twelve edges but only three directions. Keep the full
   // topology for closest-feature and manifold tests below.
-  const directions=(g:Geometry)=>g.faces.length===3&&g.vertices.length===8?g.faces:g.edges.map(i=>edge(g,i))
-  const left=directions(a),right=directions(b)
-  for(const i of left)for(const j of right){
-    test(perpendicular.crossVectors(i,j))
-    if(gap>cutoff)return {gap,n}
+  const left=directions(a),count=left?.length??a.edges.length
+  if(count){
+    const right=directions(b)
+    const size=right?.length??b.edges.length
+    for(let i=0;i<count;i++){
+      const from=left?left[i]:edge(a,i,leftEdge)
+      for(let j=0;j<size;j++){
+        test(perpendicular.crossVectors(from,right?right[j]:edge(b,j,rightEdge)))
+        if(gap>cutoff)return {gap,n}
+      }
+    }
   }
   // For swept spheres and capsules the closest feature may be a vertex
   // or an interior point on an edge, not just a face of the core hull.
   if(a.radius||b.radius||!a.faces.length||!b.faces.length){
     for(const p of a.vertices)for(const q of b.vertices){
-      test(delta(q,p));if(gap>cutoff)return {gap,n}
+      test(direction.subVectors(q,p));if(gap>cutoff)return {gap,n}
     }
-    for(const [l,r] of [[a,b],[b,a]])for(const p of l.vertices)for(const [i,j] of r.edges){
-      const direction=towards(p,r.vertices[i],r.vertices[j])
-      test(direction)
-      if(gap>cutoff)return {gap,n}
-      if(r.flat){
-        const radial=direction.clone().setY(0)
-        test(radial)
-        test(direction.addScaledVector(radial.normalize(),-r.radius))
+    for(let side=0;side<2;side++){
+      const l=side?b:a,r=side?a:b
+      for(const p of l.vertices)for(const pair of r.edges){
+        const start=r.vertices[pair[0]]
+        line.subVectors(r.vertices[pair[1]],start)
+        direction.subVectors(p,start)
+        direction.addScaledVector(line,-clamp(direction.dot(line)/(line.lengthSq()||1),0,1))
+        test(direction)
+        if(gap>cutoff)return {gap,n}
+        if(r.flat){
+          const radial=perpendicular.copy(direction).setY(0)
+          test(radial)
+          test(direction.addScaledVector(radial.normalize(),-r.radius))
+        }
       }
     }
   }
@@ -83,32 +102,47 @@ export function separation(a:Geometry,b:Geometry,cutoff=Infinity){
   return {gap,n}
 }
 
-// Translate both shapes to the first centre before taking projections.
-export function at({a,b,x,y,witness}:Pair,t=0):Gap{
+const origin=new V(),displacement=new V()
+// Keep trial sweeps separate from the solved geometry referenced by
+// constraints. A solver witness belongs to exactly one pair of lobes.
+export function at({a,b,x,y,witness,fixed}:Sweep,t=0,correction=false):Gap{
   const offset=a.overlap&&a.rig===b.rig?a.overlap.get(b)??0:0
-  if(!t&&witness?.result&&witness.offset===offset&&a.p.equals(witness.pa)&&b.p.equals(witness.pb)&&
+  if(!t&&witness?.result&&(!witness.partial||correction)&&witness.offset===offset&&a.p.equals(witness.pa)&&b.p.equals(witness.pb)&&
     a.q.equals(witness.qa)&&b.q.equals(witness.qb))return witness.result
-  const left=t?a.predicted(t):a,right=t?b.predicted(t):b
-  const l=world(x,new V(),left.q),r=world(y,delta(right.p,left.p),right.q)
-  const s=separation(l,r,witness ? .0021 : Infinity)
+  const left=t?a.predicted(t):a,right=t&&!fixed?b.predicted(t):b
+  const prior=t?witness?.prediction:witness?.result
+  const l=!t&&prior&&a.q.equals(witness!.qa)?prior.l:world(x,origin,left.q,prior?.l)
+  const r=world(y,displacement.subVectors(right.p,left.p),right.q,prior?.r)
+  // The four positional corrections only move overlaps deeper than a
+  // millimetre. A single separating plane can rule that out, but can't
+  // supply the winning normal to the next velocity solve or support test.
+  const cutoff=correction?-.001-offset:witness ? .0021 : Infinity
+  const s=separation(l,r,cutoff)
   const result={gap:s.gap+offset,n:s.n,l,r}
-  if(!t&&witness){
+  if(t&&witness)witness.prediction=result
+  else if(witness){
     witness.pa.copy(a.p);witness.pb.copy(b.p);witness.qa.copy(a.q);witness.qb.copy(b.q)
-    witness.offset=offset;witness.result=result
+    witness.offset=offset;witness.result=result;witness.partial=correction&&s.gap>cutoff
   }
   return result
 }
-export function sweepTime(p:Pair,end:number,reverse=false,start?:ReturnType<typeof at>){
-  const {a,b,x,y}=p
-  const spin=(a.angularSpeed(end)*(x.reach-x.radius)+b.angularSpeed(end)*(y.reach-y.radius))
-  const acceleration=delta(a.acceleration,b.acceleration)
-  const relative=delta(a.v,b.v)
+// Rays and tyres see the target's solved pose. They need no contact
+// episode keys and can use the final separation calculation for the hit.
+export function probe(a:Body,b:Body,x:Lobe,y:Lobe):Sweep{return {a,b,x,y,fixed:true}}
+export function sweepTime(p:Sweep,end:number,reverse=false,start?:ReturnType<typeof at>){
+  const {a,b,x,y,fixed}=p
+  const spin=a.angularSpeed(end)*(x.reach-x.radius)+(fixed?0:b.angularSpeed(end)*(y.reach-y.radius))
+  const acceleration=fixed?a.acceleration:delta(a.acceleration,b.acceleration)
+  const relative=fixed?a.v:delta(a.v,b.v)
   let t=reverse?end:0
   // The current separating plane cannot close any faster than translation
   // along its normal plus the maximum arc length of the two rotating cores.
   for(let i=0;i<80;i++){
-    const {gap,n}=!t&&start?start:at(p,t)
-    if(gap<=tolerance)return t
+    const result=!t&&start?start:at(p,t),{gap,n}=result
+    if(gap<=tolerance){
+      if(fixed)p.hit=result
+      return t
+    }
     const left=reverse?t:end-t
     const speed=(reverse?-1:1)*(relative.dot(n)+acceleration.dot(n)*t)+spin
     const bound=speed+Math.max(0,acceleration.dot(n))*left*.5
@@ -121,21 +155,35 @@ export function sweepTime(p:Pair,end:number,reverse=false,start?:ReturnType<type
   return t
 }
 function extreme(g:Geometry,n:V){
-  const depth=Math.max(...g.vertices.map(p=>p.dot(n)))
+  let depth=-Infinity
+  for(const p of g.vertices)depth=Math.max(depth,p.dot(n))
   const margin=(g.flat?n.clone().setY(0).normalize():n.clone()).multiplyScalar(g.radius)
-  return g.vertices.flatMap((v,i)=>depth-v.dot(n)<.001?[{v:v.clone().add(margin),i}]:[])
+  const points:Point[]=[]
+  for(let i=0;i<g.vertices.length;i++){
+    const v=g.vertices[i]
+    if(depth-v.dot(n)<.001)points.push({v:v.clone().add(margin),i})
+  }
+  return points
 }
 type Point={v:V,i:number}
+const sideA=new V(),sideB=new V(),sideC=new V()
+const orient=(a:V,b:V,c:V,n:V)=>sideC.crossVectors(sideA.subVectors(b,a),sideB.subVectors(c,a)).dot(n)
 function outline(points:Point[],n:V){
   if(points.length<=2)return points
   const u=cross(n,Math.abs(n.x)<.8?axes[0]:axes[1]).normalize(),v=cross(n,u)
   points.sort((a,b)=>a.v.dot(u)-b.v.dot(u)||a.v.dot(v)-b.v.dot(v))
+  if(points.length===3){
+    const [a,b,c]=points
+    const ascending=orient(a.v,b.v,c.v,n)>1e-12,descending=orient(c.v,b.v,a.v,n)>1e-12
+    if(ascending)return descending?[a,b,c,b]:points
+    return descending?[a,c,b]:[a,c]
+  }
   const chain=(ps:Point[])=>{
     const out:Point[]=[]
     for(const p of ps){
       while(out.length>1){
         const a=out[out.length-2].v,b=out[out.length-1].v
-        if(cross(delta(b,a),delta(p.v,a)).dot(n)>1e-12)break
+        if(orient(a,b,p.v,n)>1e-12)break
         out.pop()
       }
       out.push(p)
@@ -146,9 +194,16 @@ function outline(points:Point[],n:V){
 }
 function inside(p:V,polygon:Point[],n:V){
   if(polygon.length<3)return false
-  return polygon.every(({v},i)=>cross(delta(polygon[(i+1)%polygon.length].v,v),delta(p,v)).dot(n)>=-1e-9)
+  for(let i=0;i<polygon.length;i++)if(orient(polygon[i].v,polygon[(i+1)%polygon.length].v,p,n)<-1e-9)return false
+  return true
 }
-export function manifold(p:Pair,s:ReturnType<typeof at>){
+export function manifold(p:Sweep,s:ReturnType<typeof at>){
+  if(s.points)return s.points
+  const points=contacts(p,s)
+  if(p.witness?.result===s)s.points=points
+  return points
+}
+function contacts(p:Sweep,s:Gap){
   const {l,r,n,gap}=s
   const a=outline(extreme(l,n),n),b=outline(extreme(r,n.clone().negate()),n)
   const depth=a[0].v.dot(n)+gap*.5
@@ -159,11 +214,12 @@ export function manifold(p:Pair,s:ReturnType<typeof at>){
   }
   for(const {v,i} of a)if(a.length===1||inside(v,b,n))add(v,'a'+i)
   for(const {v,i} of b)if(b.length===1||inside(v,a,n))add(v,'b'+i)
-  if(a.length>1&&b.length>1)for(const [i,av] of a.entries())for(const [j,bv] of b.entries()){
-    const u=delta(a[(i+1)%a.length].v,av.v),v=delta(b[(j+1)%b.length].v,bv.v)
-    const det=cross(u,v).dot(n)
+  if(a.length>1&&b.length>1)for(let i=0;i<a.length;i++)for(let j=0;j<b.length;j++){
+    const av=a[i],bv=b[j]
+    const u=sideA.subVectors(a[(i+1)%a.length].v,av.v),v=sideB.subVectors(b[(j+1)%b.length].v,bv.v)
+    const det=perpendicular.crossVectors(u,v).dot(n)
     if(Math.abs(det)<1e-12)continue
-    const w=delta(bv.v,av.v),t=cross(w,v).dot(n)/det,k=cross(w,u).dot(n)/det
+    const w=sideC.subVectors(bv.v,av.v),t=perpendicular.crossVectors(w,v).dot(n)/det,k=perpendicular.crossVectors(w,u).dot(n)/det
     if(t>=0&&t<=1&&k>=0&&k<=1)add(av.v.clone().addScaledVector(u,t),'e'+av.i+'/'+bv.i)
   }
   if(!candidates.length){
