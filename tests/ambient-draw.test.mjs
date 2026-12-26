@@ -61,17 +61,19 @@ test('moving feet, paws and wheels preserve packed row contents, upload ranges a
 // Exercise the live draw owner and its real discovery, invalidation and
 // cleanup paths. Only the detached worker, canvas and GL driver are stubs.
 function setup(t,physics={}){
-  const restore=[],batches=[],scene=new T.Scene(),camera=new T.PerspectiveCamera(),city={}
+  const restore=[],batches=[],workers=[],scene=new T.Scene(),camera=new T.PerspectiveCamera(),city={}
   const globals={window:{__take:{seed:1}},location:{hostname:'localhost',search:'?qa'},
     document:{createElement:()=>({getContext:()=>({drawImage(){},scale(){},translate(){},
       getImageData:()=>({data:new Uint8ClampedArray(4)})})})},
     Worker:class {
+      constructor(){workers.push(this)}
+      terminated=0
       postMessage(batch){
         const {centre,objects}=batch
         batches.push(objects)
         queueMicrotask(()=>this.onmessage({data:{job:batch.job,page:page(centre.x-48,centre.z-48),elapsed:0,stages:{}}}))
       }
-      terminate(){}
+      terminate(){this.terminated++}
     }}
   for(const [key,value] of Object.entries(globals)){
     const prior=Object.getOwnPropertyDescriptor(globalThis,key)
@@ -93,7 +95,7 @@ function setup(t,physics={}){
     onCleanup:free=>restore.push(free)})
   const render=(run=()=>{},world=scene)=>views.get(city)(world,lens,camera,run)
   window.walk={render}
-  return {render,city,scene,ground,player,lens,batches,architecture,qa:window.ambientQA}
+  return {render,city,scene,ground,player,lens,batches,architecture,qa:window.ambientQA,workers,canvas:renderer.domElement}
 }
 
 test('trains and coaches sharing the station material follow probe rays without restarting the light map',async t=>{
@@ -456,4 +458,29 @@ test('shared material hooks, local contacts, nested views and paired control sur
   assert.equal(qa.observe().bindings,1)
   qa.prepare({mode:'legacy'})
   render(()=>assert.equal(lens.localContacts,false))
+})
+
+test('the first lighting module starts before draw, including after context restoration',async t=>{
+  const {workers,canvas,render,batches,qa}=setup(t)
+  const lose=()=>canvas.dispatchEvent(new Event('webglcontextlost'))
+  const restore=()=>canvas.dispatchEvent(new Event('webglcontextrestored'))
+  assert.equal(workers.length,1)
+  assert.equal(batches.length,0)
+  lose()
+  assert.equal(workers[0].terminated,1)
+  render()
+  assert.equal(workers.length,1)
+  restore();restore()
+  assert.equal(workers.length,2)
+  render(()=>assert.equal(batches.length,0))
+  lose()
+  await new Promise(setImmediate)
+  assert.equal(workers[1].terminated,1)
+  assert.equal(batches.length,0)
+  restore()
+  assert.equal(workers.length,3)
+  await qa.ready('applied')
+  assert.equal(batches.length,1)
+  assert.deepEqual(workers.map(w=>w.terminated),[1,1,1])
+  assert.equal(qa.observe().failure,'')
 })

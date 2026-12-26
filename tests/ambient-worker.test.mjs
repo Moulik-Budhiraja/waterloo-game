@@ -418,3 +418,80 @@ test('large occupied volumes preserve ranks across storage blocks and discard pr
   assert.equal(DataUtils.fromHalfFloat(next[2]),16)
   assert.equal(DataUtils.fromHalfFloat(next[4*8*cells+2]),-8)
 })
+
+function startupWorker(t){
+  const prior=globalThis.Worker,workers=[],timers=[],sent=Promise.withResolvers(),armed=Promise.withResolvers()
+  const idle=standby()
+  t.after(()=>{idle.clear();if(prior)globalThis.Worker=prior;else delete globalThis.Worker})
+  t.mock.method(AbortSignal,'timeout',ms=>{
+    const timer=new AbortController()
+    timers.push({ms,timer})
+    if(ms===2000)armed.resolve(timer)
+    return timer.signal
+  })
+  globalThis.Worker=class{
+    constructor(){workers.push(this)}
+    terminated=0
+    messages=0
+    postMessage(batch){this.messages++;sent.resolve(batch)}
+    terminate(){this.terminated++}
+  }
+  return {workers,idle,timers,sent:sent.promise,armed:armed.promise}
+}
+
+test('an unclaimed startup worker expires, and a superseding cold page owns its replacement',async t=>{
+  const {workers,idle,timers,sent}=startupWorker(t)
+  idle.warm();idle.warm()
+  assert.equal(workers.length,1)
+  assert.deepEqual(timers.map(t=>t.ms),[5000])
+  timers[0].timer.abort()
+  assert.equal(workers[0].terminated,1)
+  const first=request([],centre,false,undefined,idle,false)
+  assert.equal(workers.length,2)
+  assert.equal(workers[1].messages,0)
+  const next=request([],centre,false,first,idle,false)
+  await assert.rejects(first.ready,{name:'AbortError'})
+  const {job,reuse}=await sent
+  assert.equal(reuse,false)
+  assert.equal(workers[1].messages,1)
+  assert.deepEqual(timers.map(t=>t.ms),[5000,5000,2000])
+  timers[1].timer.abort()
+  workers[1].onmessage({data:{job:job-1,page:'stale'}})
+  workers[1].onmessage({data:{job,page:'fresh'}})
+  assert.equal((await next.ready).page,'fresh')
+  assert.deepEqual(workers.map(w=>w.terminated),[1,1])
+  assert.equal(idle.take(),undefined)
+})
+
+test('a cold module leaves the full two-second stall check on the actual page',async t=>{
+  const {workers,idle,timers,armed}=startupWorker(t)
+  idle.warm()
+  const stalled=request([],centre,true,undefined,idle,false)
+  assert.deepEqual(timers.map(t=>t.ms),[5000])
+  const alarm=await armed
+  assert.deepEqual(timers.map(t=>t.ms),[5000,2000])
+  assert.equal(workers[0].messages,0)
+  alarm.abort()
+  await assert.rejects(stalled.ready,/two seconds after start/)
+  assert.equal(workers[0].terminated,1)
+})
+
+test('startup worker launch and load errors reach the requesting page without a silent retry',async t=>{
+  const {workers,idle}=startupWorker(t)
+  const WorkerClass=globalThis.Worker
+  globalThis.Worker=class{constructor(){throw Error('blocked')}}
+  idle.warm()
+  globalThis.Worker=WorkerClass
+  const page=()=>request([],centre,false,undefined,idle,false)
+  await assert.rejects(page().ready,/blocked/)
+  assert.equal(workers.length,0)
+  idle.warm()
+  workers[0].onerror({message:'bad module'})
+  await assert.rejects(page().ready,/bad module/)
+  assert.equal(workers.length,1)
+  const pending=page()
+  workers[1].onmessageerror()
+  await assert.rejects(pending.ready,/Invalid surface page/)
+  assert.deepEqual(workers.map(w=>w.messages),[0,0])
+  assert.deepEqual(workers.map(w=>w.terminated),[1,1])
+})

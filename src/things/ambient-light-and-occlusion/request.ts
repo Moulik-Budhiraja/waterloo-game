@@ -13,11 +13,15 @@ export type Batch={objects:Item[],masks?:Mask[],buffer:ArrayBuffer,more:boolean}
 type Names=ReturnType<typeof names>
 type Lease={worker:Worker,job:number,source?:Names}
 
+const launch=()=>new Worker('/assets/things/ambient-light-and-occlusion/worker.js',{type:'module'})
+const failed=(e:ErrorEvent)=>Error(e.message||'Surface worker failed')
+const invalid=()=>Error('Invalid surface page')
+
 // Walking often crosses several page boundaries in quick succession.
 // Give the next page a chance to reuse the compiled lighting code. Never
 // keep a packet, scene or callback alive with the parked thread.
 export function standby(){
-  let saved:Lease|undefined,timeout:AbortSignal|undefined
+  let saved:Lease|undefined,timeout:AbortSignal|undefined,failure:Error|undefined
   function take(){
     const item=saved
     if(item){
@@ -27,7 +31,7 @@ export function standby(){
     }
     return item
   }
-  function clear(){take()?.worker.terminate()}
+  function clear(){take()?.worker.terminate();failure=undefined}
   function keep(lease:Lease){
     clear()
     saved=lease
@@ -36,7 +40,22 @@ export function standby(){
     timeout=AbortSignal.timeout(5000)
     timeout.addEventListener('abort',clear,{once:true})
   }
-  return {take,keep,clear}
+  // Start only the module while the city loads. Never send geometry or
+  // start a page timer until dispatch. Surface launch errors on that page.
+  function warm(){
+    if(saved||failure)return
+    try{
+      const worker=launch()
+      keep({worker,job:-1})
+      worker.onerror=e=>{clear();failure=failed(e)}
+      worker.onmessageerror=()=>{clear();failure=invalid()}
+    }catch(e){failure=e instanceof Error?e:Error(String(e))}
+  }
+  function start(){
+    if(failure){const error=failure;failure=undefined;throw error}
+    return launch()
+  }
+  return {take,keep,clear,warm,start}
 }
 
 // A single staging buffer cycles between the threads. The scene keeps
@@ -94,10 +113,11 @@ export function transport(objects:Packet[],source?:Names){
 // Defer staging until after this draw (and any synchronous
 // shader links). Superseded requests can then die before starting a worker.
 // The game's paused clock cannot stop either dispatch or the watchdog.
-export function request(objects:Packet[],centre:Point,stall=false,previous?:{handoff:()=>Lease|undefined},idle?:ReturnType<typeof standby>){
+export function request(objects:Packet[],centre:Point,stall=false,previous?:{handoff:()=>Lease|undefined},idle?:ReturnType<typeof standby>,reuse=!!idle){
   const {port1,port2}=new MessageChannel()
+  if(!previous&&!reuse)idle?.warm()
   const prior=previous?.handoff()??idle?.take(),job=prior?prior.job+1:0
-  const source=prior?.source??(idle?names():undefined)
+  const source=prior?.source??(reuse?names():undefined)
   let completed=false,aborted=false
   let worker=prior?.worker,cancel=()=>{},disarm=()=>{}
   const ready=new Promise<Result>((resolve,reject)=>{
@@ -109,9 +129,15 @@ export function request(objects:Packet[],centre:Point,stall=false,previous?:{han
       disarm=()=>timeout.removeEventListener('abort',expired)
       timeout.addEventListener('abort',expired,{once:true})
     }
+    function watch(w:Worker){
+      w.onerror=e=>reject(failed(e))
+      w.onmessageerror=()=>reject(invalid())
+      return w
+    }
+    if(worker)watch(worker)
     port1.onmessage=()=>{
       try{
-        worker??=new Worker('/assets/things/ambient-light-and-occlusion/worker.js',{type:'module'})
+        worker??=watch(idle?idle.start():launch())
         const next=transport(objects,source)
         function send(recycled?:ArrayBuffer){
           const batch=next(recycled)
@@ -127,8 +153,6 @@ export function request(objects:Packet[],centre:Point,stall=false,previous?:{han
             if(data.more)try{send(data.buffer)}catch(error){reject(error)}
           }else{completed=true;resolve(data)}
         }
-        worker.onerror=e=>reject(Error(e.message||'Surface worker failed'))
-        worker.onmessageerror=()=>reject(Error('Invalid surface page'))
         deadline('start')
         if(!stall)send()
       }catch(error){reject(error)}
@@ -136,7 +160,7 @@ export function request(objects:Packet[],centre:Point,stall=false,previous?:{han
     port2.postMessage(null)
   }).finally(()=>{
     port1.close();port2.close();disarm()
-    if(worker&&completed&&!aborted&&idle)idle.keep({worker,job,source})
+    if(worker&&completed&&!aborted&&idle&&reuse)idle.keep({worker,job,source})
     else worker?.terminate()
     worker=undefined
   })

@@ -71,7 +71,7 @@ export default {
       staged=undefined;failure='';cast=undefined
       const start=now()
       let item:ReturnType<typeof request>
-      try{item=pending=request(snapshot(objects,centre,pageRadius,parked,dynamic,rolling,!!cache),centre,fault==='stall',pending,cache?idle:undefined)}
+      try{item=pending=request(snapshot(objects,centre,pageRadius,parked,dynamic,rolling,!!cache),centre,fault==='stall',pending,idle,!!cache)}
       catch(error){cancel();throw error}
       started=now()-start
       function publish(result:Result){
@@ -387,7 +387,7 @@ export default {
       replay(){}
     }))
     function suspend(){lost=true;delayed=undefined;release()}
-    function resume(){if(!closed)lost=false}
+    function resume(){if(lost&&!closed){lost=false;idle.warm()}}
     canvas.addEventListener('webglcontextlost',suspend,true)
     canvas.addEventListener('webglcontextrestored',resume)
     views.set(ctx.city,draw)
@@ -530,6 +530,7 @@ export default {
       }})
       ctx.onCleanup(()=>{unregister();adapter.dispose()})
     }
+    idle.warm()
     return {service}
   }
 } satisfies Thing
