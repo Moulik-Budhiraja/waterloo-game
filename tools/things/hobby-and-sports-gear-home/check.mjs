@@ -108,7 +108,81 @@ try{
     for(const [i,s] of (await page.evaluate(()=>baseline)).entries())writeFileSync(join(out,i?'W.png':'C.png'),Buffer.from(s.split(',')[1],'base64'))
     const trials=process.argv[process.argv.indexOf('--case')+1]
     const models=JSON.parse(readFileSync('public/assets/things/hobby-and-sports-gear-home/catalogue.json')).rows.map(r=>r.model)
-    const report=[]
+    const report=[],failures=[]
+    const save=(name,b64)=>writeFileSync(join(out,name+'.jpg'),Buffer.from(b64,'base64'))
+    const same=async()=>assert(await page.evaluate(()=>controls().every((s,i)=>s===baseline[i])&&!walk.gearQA.stats().handles))
+    if(['9','coverage','audit'].includes(trials)){
+      const timing=await page.evaluate(async()=>{
+        const w=walk,c=w.chase.camera,saved=c.clone(),gl=w.renderer.getContext()
+        function measure(){
+          const values=[]
+          w.render();gl.finish()
+          for(let j=0;j<31;j++){
+            const start=performance.now();w.render();const dt=performance.now()-start
+            const {calls,triangles,textures}=w.info();gl.finish()
+            values.push({dt,calls,triangles,textures})
+          }
+          return values.sort((a,b)=>a.dt-b.dt)[15]
+        }
+        const pair=()=>{
+          try{
+            const normal=measure()
+            c.position.set(-387.447883,5.779,72.096370);c.lookAt(-392.300248,4.049,72.841055)
+            c.fov=76;c.updateProjectionMatrix();c.updateMatrixWorld()
+            return [normal,measure()]
+          }finally{c.copy(saved);c.updateMatrixWorld()}
+        }
+        const before=pair()
+        await w.gearQA.ready()
+        return {before,after:pair()}
+      })
+      console.log(timing);report.push(timing)
+      for(const [i,b] of timing.before.entries()){
+        const a=timing.after[i]
+        if(a.calls!==b.calls||a.triangles!==b.triangles||a.dt>b.dt+2)failures.push({i,a,b})
+      }
+      for(let i=0;i<5;i++){
+        await same()
+        const {image,...stats}=await page.evaluate(retain=>walk.gearQA.stress(retain),i===4)
+        console.log(stats);report.push(stats);save('stress'+i,image)
+        assert(stats.colour.calls<=352&&stats.colour.triangles<=224000&&stats.total.calls<=704&&stats.total.triangles<=448000)
+        assert(stats.memory.bytes<=(stats.memory.compressed?6991040:27962000))
+        await same()
+      }
+    }
+    if(['7','coverage','audit'].includes(trials)){
+      const root='public/assets/things/building-classification/placements/footprints/'
+      const cities={}
+      for(const c of JSON.parse(readFileSync(root+'manifest.json')).cells){
+        for(const b of JSON.parse(readFileSync(root+c.file)).rows){
+          const match=b.id.match(/\/campus-(-?\d+)$/)
+          if(match)cities[match[1]]=b.city
+        }
+      }
+      await same()
+      const result=await page.evaluate(c=>walk.gearQA.coverage(c),cities)
+      console.log(JSON.stringify(result.results.map(r=>[r.city,r.occupied,r.actual.totals])),result.unclassified)
+      report.push(result)
+      for(const row of result.results)assert.deepEqual(await page.evaluate(city=>walk.gearQA.audit(city),row.city),row.actual)
+      const rod=result.results[0].rods.rows[0]
+      const views=await page.evaluate(async name=>{
+        const q=walk.gearQA
+        await q.reset(name)
+        const views=[q.capture('detail'),q.capture('B'),q.capture('N')]
+        q.drain()
+        return views
+      },rod.model)
+      views.forEach((s,i)=>save(['close','wide','normal'][i],s))
+      await same()
+    }
+    if(['8','coverage'].includes(trials))for(const name of models){
+      await same()
+      const {images,results}=await page.evaluate(n=>walk.gearQA.optics(n),name)
+      for(const [key,value] of Object.entries(images))save(name+'-'+key,value)
+      console.log(name,results.map(r=>r.max).join(','))
+      report.push({name,results})
+      await same()
+    }
     const cases={
       3:{bag:['pane','block']},
       4:{guitar:['loss'],rod:['loss'],skates:['socket'],keyboard:[],machine:['cut'],easel:[],stick:[],bike:['walk']},
@@ -187,6 +261,6 @@ try{
     }
     await page.evaluate(()=>walk.gearQA.release())
     writeFileSync(join(out,'results.json'),JSON.stringify({setup,report,errors},null,2))
-    assert.deepEqual(errors,[])
+    assert.deepEqual(errors,[]);assert.deepEqual(failures,[])
   }
 }finally{await browser?.close();rmSync(scratch,{recursive:true,force:true})}

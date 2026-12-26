@@ -45,9 +45,9 @@ vec3 printInk(vec3 base){
  return base;
 }
 `
-export async function model(def:Definition,materials:Materials,signal:AbortSignal,cover=0,finish=0,wear:'clean'|'used'|'worn'='clean'){
+export async function model(def:Definition,materials:Materials,signal:AbortSignal,cover=0,finish=0,wear:'clean'|'used'|'worn'='clean',level=0){
   const {asset,data}=def,k=data.family
-  const handle=await loadLevel(asset,data.variant,0,signal)
+  const handle=await loadLevel(asset,data.variant,level,signal)
   try{
     const entries=[...handle.parts].map(([id,obj])=>({id,geometry:(obj as T.Mesh).geometry as T.BufferGeometry}))
     const g=mergeGeometries(entries.map(e=>e.geometry))
@@ -119,7 +119,7 @@ export async function model(def:Definition,materials:Materials,signal:AbortSigna
       }
       pos.needsUpdate=norm.needsUpdate=true;g.computeBoundingSphere()
     }
-    return {mesh,pose,cost:costFor(asset,data.variant,0,{instance:def.key},1),
+    return {mesh,pose,cost:costFor(asset,data.variant,level,{instance:def.key},1),
       release(){mesh.removeFromParent();binding.release();g.dispose();m.dispose();handle.release()}}
   }catch(e){handle.release();throw e}
 }

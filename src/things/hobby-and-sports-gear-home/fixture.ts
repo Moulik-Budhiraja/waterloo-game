@@ -238,7 +238,109 @@ export function fixture(w:any,ctx:Context,f:Furniture,inventory:Inventory,ready:
     })
     return {...run,views,markers}
   }
-  return {reset,trial,fixture:deployment,pose:(state:Pose)=>handles[0].pose(state),draw,capture,advance,command,
+  async function optics(name:string){
+    await reset(name)
+    for(const wall of blocks.slice(1,5))wall.visible=false
+    block(0,1.5,2,10,3,.005,0xb6cede)
+    const pane=blocks.at(-1)!
+    Object.assign(pane.material,{transparent:true,opacity:.09,depthWrite:false})
+    pane.castShadow=false
+    const gl=renderer.getContext(),images:Record<string,string>={},results=[]
+    const original=handles[0]
+    const levels=[original]
+    for(const l of [1,2]){
+      const h=await model(current,materials!,ctx.signal,0,0,'clean',l)
+      h.mesh.position.copy(original.mesh.position);h.mesh.receiveShadow=h.mesh.castShadow=true
+      stage.add(h.mesh);levels.push(h);handles.push(h)
+    }
+    for(const view of ['N','B','glass8','glass24','glass60','flight']){
+      const pixels=[]
+      pane.visible=view.startsWith('glass')
+      for(const [l,h] of levels.entries()){
+        for(const child of levels)child.mesh.visible=child===h
+        if(view==='N'||view==='B')draw(view)
+        else{
+          actor.visible=false
+          camera.position.set(...(view==='glass8'?[0,1.6,8]:view==='glass24'?[0,3,24]:[0,24,60]) as Vec).add(anchor)
+          camera.lookAt(anchor.clone().add(new T.Vector3(0,.8,0)))
+          camera.fov=55;camera.updateProjectionMatrix();camera.updateMatrixWorld()
+          renderer.render(scene,camera)
+        }
+        const p=new Uint8Array(gl.drawingBufferWidth*gl.drawingBufferHeight*4)
+        gl.readPixels(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,gl.RGBA,gl.UNSIGNED_BYTE,p)
+        pixels.push(p)
+        if(view==='N'||view==='B')images[view+l]=renderer.domElement.toDataURL('image/jpeg',.92).split(',')[1]
+        if(l){
+          let max=0,changed=0
+          for(let j=0;j<p.length;j+=4){
+            const ref=pixels[0],delta=Math.max(Math.abs(p[j]-ref[j]),Math.abs(p[j+1]-ref[j+1]),Math.abs(p[j+2]-ref[j+2]))
+            if(delta>1)changed++
+            max=Math.max(max,delta)
+          }
+          results.push({view,l,max,changed})
+        }
+      }
+    }
+    drain()
+    return {images,results}
+  }
+  async function stress(retained=false){
+    await reset('bag-square');drain()
+    block(0,-.05,0,48,.1,42,0xba966f)
+    stage.add(sun,sun.target,new T.HemisphereLight(0xfff9ed,0xc4bbaf,1.65))
+    camera.position.set(0,45,0).add(anchor);camera.up.set(0,0,-1);camera.lookAt(anchor)
+    camera.fov=60;camera.updateProjectionMatrix()
+    const batches=new Map<string,number[]>()
+    for(let n=0;n<224;n++){
+      const key=(retained||n<32?0:n<96?1:2)+'/'+data.rows[n%data.rows.length].model
+      if(!batches.has(key))batches.set(key,[])
+      batches.get(key)!.push(n)
+    }
+    const meshes:T.InstancedMesh[]=[]
+    const shadowCamera=sun.shadow.camera.clone()
+    Object.assign(sun.shadow.camera,{left:-34,right:34,top:34,bottom:-34,far:100})
+    sun.position.multiplyScalar(7);sun.shadow.camera.updateProjectionMatrix()
+    const gl=renderer.getContext() as WebGL2RenderingContext
+    const old=renderer.shadowMap.enabled,auto=renderer.info.autoReset
+    try{
+      for(const [key,indices] of batches){
+        const [l,id]=key.split('/')
+        const h=await model(defs.find(d=>d.asset.model===id)!,materials!,ctx.signal,0,0,'clean',Number(l))
+        handles.push(h)
+        const group=new T.InstancedMesh(h.mesh.geometry,h.mesh.material,indices.length)
+        indices.forEach((n,j)=>group.setMatrixAt(j,new T.Matrix4().makeTranslation((n%16-7.5)*3,0,(Math.floor(n/16)-6.5)*3)))
+        group.castShadow=true;stage.add(group);meshes.push(group)
+      }
+      const measure=(shadow:boolean)=>{
+        let calls=0,triangles=0,instances=0
+        const originals=new Map<string,Function>()
+        for(const key of ['drawArrays','drawElements','drawArraysInstanced','drawElementsInstanced']){
+          const api=gl as any,fn=api[key];originals.set(key,fn)
+          api[key]=function(...args:number[]){
+            const count=key.endsWith('Instanced')?args.at(-1)!:1
+            calls++;triangles+=count*args[key.includes('Arrays')?2:1]/3
+            if(key.endsWith('Instanced'))instances+=count
+            return fn.apply(gl,args)
+          }
+        }
+        try{
+          renderer.shadowMap.enabled=shadow;renderer.info.autoReset=false;renderer.info.reset()
+          renderer.render(scene,camera);gl.finish()
+          const r=renderer.info.render
+          if(r.calls!==calls||r.triangles!==triangles||instances<224)throw Error(JSON.stringify({calls,triangles,instances,r}))
+          return {calls,triangles,instances}
+        }finally{for(const [k,fn] of originals)(gl as any)[k]=fn}
+      }
+      const colour=measure(false),total=measure(true)
+      return {colour,total,memory:materials!.stats(),image:renderer.domElement.toDataURL('image/jpeg',.95).split(',')[1]}
+    }finally{
+      renderer.shadowMap.enabled=old;renderer.info.autoReset=auto
+      sun.position.set(-3,5,4);sun.shadow.camera.copy(shadowCamera)
+      for(const m of meshes)m.dispose()
+      drain()
+    }
+  }
+  return {ready,optics,stress,reset,trial,fixture:deployment,pose:(state:Pose)=>handles[0].pose(state),draw,capture,advance,command,
     fail:(cause:string)=>events.push({ms,cause,phase:'failed'}),release,trace:()=>events.slice(),drain,
     stats:()=>({handles:handles.length,ms,installed:!!inventory&&!!f,models:defs.map(d=>d.asset.model)})}
 }
