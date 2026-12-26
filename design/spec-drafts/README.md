@@ -1,6 +1,6 @@
 # Spec drafts
 
-547 finished drafts of wishlist specs. They are not part of the game yet, and this branch is not meant to be merged. A spec reaches `main` when its board task is claimed and submitted.
+580 finished drafts of wishlist specs. They are not part of the game yet, and this branch is not meant to be merged. A spec reaches `main` when its board task is claimed and submitted.
 
 - `specs/ID.md` is the draft. Each one was written by Opus 5.6 and corrected in a second pass against the source.
 - `reviews/ID.md` says what the second pass corrected.
