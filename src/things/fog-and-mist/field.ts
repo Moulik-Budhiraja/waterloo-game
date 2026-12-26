@@ -63,7 +63,7 @@ export function layers(p:Point,dir:RGB,length:number,strength:number,ground:(x:n
   }
   return list.length?list:undefined
 }
-export function path(a:Point,b:Point,B:number,strength:number,open:(p:Point)=>boolean,ground:(x:number,z:number)=>number){
+export function path(a:Point,b:Point,B:number,strength:number,open:(p:Point)=>boolean,ground:(x:number,z:number)=>number,read?:(p:Point,dir:RGB,length:number)=>Medium[]|undefined){
   point(a);point(b)
   const delta:RGB=[b.x-a.x,b.y-a.y,b.z-a.z],length=Math.hypot(...delta)
   if(!Number.isFinite(length))throw RangeError('Invalid fog path')
@@ -81,7 +81,7 @@ export function path(a:Point,b:Point,B:number,strength:number,open:(p:Point)=>bo
       else intervals.push({start,end})
       exterior+=end-start
     }
-    for(const l of layers(a,dir,length,strength,ground)??[])for(const span of intervals)
+    for(const l of (read?read(a,dir,length):layers(a,dir,length,strength,ground))??[])for(const span of intervals)
       depth+=l.extinction[0]*Math.max(0,Math.min(l.end,span.end)-Math.max(l.start,span.start))
   }
   return {intervals,depth,H:-Math.expm1(-Math.min(80,depth+B*k*exterior))}

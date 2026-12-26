@@ -1,3 +1,4 @@
+import {coat} from './things/fog-and-mist/effects.ts'
 import type {Flight} from './things/exposure-and-tonemapping/index.ts'
 import {flights} from './things/surface-weather-layer/shader.ts'
 import * as T from 'three'
@@ -406,7 +407,7 @@ export class Aerial {
 // Use world space for fine detail so highlights stay put during rotation.
 function surfaced(foliage:boolean){
   const material=new T.MeshLambertMaterial({vertexColors:true,side:foliage?T.FrontSide:T.DoubleSide})
-  material.onBeforeCompile=shader=>{
+  material.onBeforeCompile=(shader,renderer)=>{
     const varying='varying vec3 aerialPoint;\n'
     shader.vertexShader=varying+shader.vertexShader.replace('#include <project_vertex>',`
       #include <project_vertex>
@@ -426,6 +427,7 @@ function surfaced(foliage:boolean){
         float seam=smoothstep(.0,.24,min(joint.x,joint.y));
         diffuseColor.rgb*=(.91+.09*seam+.17*tone);`}
     `)
+    if(foliage)coat(shader,renderer)
   }
   material.customProgramCacheKey=()=>foliage?'flight-trees':'flight-buildings'
   return material

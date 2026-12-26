@@ -102,3 +102,159 @@ test('one reader, immediate publication, isolated observers, withdrawal, stale c
   assert.equal(sky.count,1);near(next.service.at(p).E,k)
   next.stop();assert.equal(sky.count,0)
 })
+
+import {readFileSync} from 'node:fs'
+import {insideWorld} from '../src/geo.ts'
+import {survey} from '../src/things/fog-and-mist/survey.ts'
+import {field,deep,coefficients,riverLevel} from '../src/things/fog-and-mist/basins.ts'
+import {arriving,rime,coverage,skirt,effects} from '../src/things/fog-and-mist/effects.ts'
+test('thaw shares the existing fog, is wind independent and cannot stack',()=>{
+  const {integrate}=field(()=>0)
+  for(const wind of [0,1.5,2.25,3,25]){
+    const {B,A,D}=weights(pair({...G,celsius:2,snowDepthM:.02,wind:[wind,0]}))
+    const {shallow,thaw}=coefficients(B,A,D)
+    near(shallow,0);near(thaw,2*k)
+    for(const d of [50,150]){
+      const list=integrate({x:0,y:0,z:0},[1,0,0],d,shallow,thaw)
+      const depth=list.reduce((s,l)=>s+l.extinction[0]*(l.end-l.start),0)
+      near(Math.exp(-k*d-depth),20**(-d/50))
+    }
+  }
+  for(const [i,h] of [40,80,120].entries())near(deep(h),1-i/2)
+  for(const [t,d] of [[-70,0],[0,0],[1,.5],[2,1],[4,1],[6,.5],[8,0],[70,0]]){
+    for(const [s,f] of [[0,0],[.01,.5],[.02,1]]){
+      const weight=(celsius,snowDepthM)=>weights(pair({...G,celsius,snowDepthM})).D
+      near(weight(t,s),d*f)
+      for(const delta of [-.001,.001]){
+        if(s+delta>=0)assert(Math.abs(weight(t,s+delta)-d*f)<.076)
+        if(Math.abs(t+delta)<=70)assert(Math.abs(weight(t+delta,s)-d*f)<.001)
+      }
+    }
+  }
+})
+test('rime eligibility, windward coverage and additive halo footprint',()=>{
+  for(const [t,R] of [[-30.001,0],[-30,1],[-2,1],[-1,.5],[-.1,.00725],[0,0]])near(rime(1,t,150),R)
+  near(rime(1,-2,477.336),.5);near(rime(1,-2,804.672),0);near(rime(1,-2,150,0),0)
+  for(const [w,west,east] of [[1,.8,.2],[-1,.2,.8],[0,.2,.2],[.25,.5,.2]]){
+    const [u]=arriving([w,0])
+    near(coverage(1,-u,true),west);near(coverage(1,u,true),east)
+  }
+  near(coverage(1,.75,false),.2);near(coverage(1,.75,true,.5,.5),.35)
+  near(coverage(1,.75,true,1),0)
+  const h=1-Math.exp(-150*k)
+  near(skirt(12,h,.5).diameter,34.8);near(skirt(12,h,.5).energy,.18703125)
+  near(skirt(48,1,1).diameter,48);near(skirt(12,0,0).energy,0)
+})
+test('all dated basins, shared keys, overlap and high bluff',()=>{
+  const count=kind=>survey.filter(s=>s.kind===kind).length
+  assert.deepEqual(['creek','stream','grass','pitch','marsh'].map(count),[94,8,101,6,29])
+  assert(!survey.some(s=>s.kind==='marsh'&&s.id===444))
+  const f=field((x,z)=>x>5000?riverLevel(x,z):x>1000&&x<1200?lake.stage:0)
+  let outside=0
+  for(const [x,z,id] of [[680.14,291.52,'Laurel/'],[-1169,-360,174],[1101,421,55],[-874,-520,'Playing Field 4'],
+    [3572,2624,40],[9076,6734,272],[10530,8448,272],[4706,7472,449]]){
+    const level=f.sample(x,-100,z).stage,q=f.sample(x,level+1,z)
+    assert(q.sourceIds.some(s=>id==='Laurel/'?String(s).startsWith(id):s===id),JSON.stringify(q))
+    near(q.M,1)
+    if(!insideWorld(x,z))outside++
+    console.log(x,z,q.sourceIds,level,q.inferred)
+  }
+  assert.equal(outside,4)
+  near(f.sample(10530,298.040619-330,8448).M,0)
+  const {rowSpans}=JSON.parse(readFileSync('tools/world/findings/spec-city-terrain-elevation/readings.json'))
+  const keys=new Set()
+  for(const rows of Object.values(rowSpans))for(const [j,a,b] of rows)for(let i=a;i<=b;i++)keys.add(i+'_'+j)
+  assert.equal(keys.size,3288)
+  let edges=0
+  for(const order of [[...keys],[...keys].reverse()])for(const key of order){
+    const [i,j]=key.split('_').map(Number),x=i*256+128,z=j*256+128
+    const q=f.sample(x,0,z)
+    near(f.sample(x,q.floor+1,z).W*2*k,2*k)
+    for(const [di,dj] of [[0,1],[1,0]])if(keys.has((i+di)+'_'+(j+dj))){
+      const u=x+128*di,v=z+128*dj
+      near(f.sample(u-1e-7*di,0,v-1e-7*dj).M,f.sample(u+1e-7*di,0,v+1e-7*dj).M)
+      edges++
+    }
+  }
+  assert.equal(edges,2*6394)
+})
+test('vehicle query, fallback and rebind leave no stale ice or glow',()=>{
+  const renderer={},sky=registry()
+  let status
+  sky.registerLayer=sky.register;sky.invalidateLayer=sky.invalidate
+  sky.subscribe=fn=>{status=fn;fn({event:'skyReady'});return ()=>{}}
+  for(let gen=1;gen<=2;gen++){
+    const effective={...G,visibilityM:150,celsius:-2}
+    const {service,stop}=fog({current:()=>pair(effective),subscribe:()=>()=>{}},
+      {at:()=>({...effective,exposure:'open'})},sky,()=>0,gen,renderer)
+    const a={x:0,y:1,z:0},b={...a,x:150},link=effects(renderer)
+    near(service.path(a,b).H,.95);near(service.path(a,b).depth,0)
+    near(link.ice.value[0],1);near(link.halo(a,b),.95)
+    status({event:'skyFailed'});assert(!link.halo);near(link.ice.value[0],0)
+    status({event:'skyReady'});near(link.ice.value[0],1)
+    stop();stop();assert(!link.halo);near(link.ice.value[0],0)
+  }
+})
+
+import {PerspectiveCamera,Scene} from 'three'
+import {Bounds} from '../src/physics.ts'
+import {specimen} from '../src/trees.ts'
+import {renderBinding} from '../src/things/night-light-rendering/renderer.ts'
+import {source} from '../src/things/night-light-rendering/photometry.ts'
+
+test('a powered static head, opaque interruption, removal and flight share one skirt',()=>{
+  const scene=new Scene(),camera=new PerspectiveCamera(55,16/9,.1,1250),renderer={initTexture(){}}
+  const physics={walls:new Bounds(),headers:new Bounds(),outdoor:new Bounds()}
+  const binding=renderBinding(scene,physics,renderer),original=scene.onBeforeRender
+  const lamp=enabled=>source('air',{position:{x:0,y:0,z:-150},id:'head',key:'lamp',world:'waterloo',level:0,
+    kind:'spot',axis:{x:0,y:-1,z:0},inner:55,outer:85,gate:'automatic',enabled,candela:320,rangeM:16,
+    kelvin:3000,evidence:{position:'isolated'}},1)
+  effects(renderer).halo=()=>.95
+  function read(world){
+    world.onBeforeRender(renderer,world,camera)
+    const g=world.children[0].geometry
+    return g.drawRange.count?g.getAttribute('fogHalo').getX(0):0
+  }
+  for(let i=0;i<2;i++){
+    binding.stage([lamp(true)])();binding.resume();binding.apply(1)
+    near(read(scene),.95)
+    binding.stage([lamp(false)])();near(read(scene),0)
+    binding.stage([lamp(true)])()
+    physics.walls.line([-1,-75],[1,-75],.1,-1,1)
+    near(read(scene),0)
+    physics.walls=new Bounds()
+    near(read(scene),.95)
+    const sheet=new Scene()
+    binding.view(sheet,1,()=>near(read(sheet),.95))
+    assert.equal(sheet.children.length,0)
+    binding.stage([])();near(read(scene),0)
+    binding.suspend();assert.equal(scene.onBeforeRender,original)
+  }
+})
+test('separate branch masks retain the hazel split and rest geometry at every tier',()=>{
+  for(const tier of [0,1,2]){
+    const {wood,leaf}=specimen(0,0,tier)
+    const {fineWood,bough,position}=wood.attributes
+    assert.equal(fineWood.count,position.count)
+    assert(fineWood.array.includes(0))
+    assert.equal(fineWood.array.includes(1),tier<2)
+    assert(!bough.array.includes(1))
+    wood.dispose();leaf.dispose()
+  }
+})
+test('ground publication invalidates the entire feather window once and ignores late data after stop',()=>{
+  const sky=registry()
+  sky.registerLayer=sky.register;sky.invalidateLayer=sky.invalidate
+  sky.subscribe=fn=>{fn({event:'skyReady'});return ()=>{}}
+  const h=fog({current:()=>pair(),subscribe:()=>()=>{}},{at:()=>({exposure:'open'})},sky,()=>lake.stage,1)
+  const before=sky.version,old={},pages=new Map([['4_1',old]])
+  h.refresh(pages);h.refresh(pages)
+  assert.equal(sky.version,before+1)
+  const rejected=new Map([['4_1',{}]])
+  // A staged page is not in LocalGround.pages until the owner commits it.
+  h.refresh(pages);assert.equal(sky.version,before+1)
+  h.refresh(rejected);assert.equal(sky.version,before+2)
+  h.stop()
+  const after=sky.version
+  h.refresh(pages);assert.equal(sky.version,after)
+})
