@@ -5,9 +5,11 @@ import {Bounds} from '../../physics.ts'
 import {vWorld} from '../../west-plan.ts'
 import {labs} from '../physics-and-ragdoll/lab.ts'
 import {controllerTests} from '../player-controller/thing.ts'
+import {mantleTests} from '../ledge-grab-and-mantle/thing.ts'
 import {filter} from '../player-controller/support.ts'
 import type {MotionEvent} from '../player-controller/controller.ts'
 import type {JumpFlight} from '../jump-and-landing/flight.ts'
+import {reserveChairs} from '../sit-anywhere/occupancy-qa.ts'
 import type {Terrain} from '../../terrain.ts'
 import type {Waterloo} from '../../weather.ts'
 import type {WebGLRenderer} from 'three'
@@ -19,7 +21,7 @@ const epoch=1781625600000
 export function preflight(now:number,seed:number){
   if(now!==epoch||seed!==138)throw Error('Invalid course or stale context')
 }
-const siteIds=['slc-miss','slc-ledge','mc-chair','pac-pad','ion-open','ion-shut','ion-depart',
+const siteIds=['slc-miss','slc-ledge','mc-chair','mc-occupied','pac-pad','ion-open','ion-shut','ion-depart',
   'dock-lip','dock-rail','field-drop','field-step','lake-return']
 const pair=(s:MotionEvent['after'])=>s.floor&&{body:s.floor.body,part:s.floor.part,region:s.floor.region,revision:s.floor.revision}
 function finite(value:unknown){
@@ -35,7 +37,8 @@ export function site(ctx:Context,options:Options){
   const walk=(window as unknown as {walk:Game}).walk
   const {transit}=walk,lab=controllerTests.get(p)!,body=labs.get(physics)!,controller=lab.controller
   const train=id.startsWith('ion-'),shut=id==='ion-shut',field=id.startsWith('field-'),lip=id==='dock-lip'
-  const isolated=!train&&id!=='mc-chair'
+  const mc=id==='mc-chair'||id==='mc-occupied',slc=id==='slc-ledge'||id==='slc-miss',isolated=!train&&!mc
+  let chairs:ReturnType<typeof reserveChairs>|undefined
   const [x,z,yaw,pitch]=pose
   const cleanup:(()=>void)[]=[]
   let active=true,origin=0,next=0,ordinal=0,events:unknown[]=[],error:unknown
@@ -56,7 +59,7 @@ export function site(ctx:Context,options:Options){
       module:1,at,speed,open,u,v,anchor:[q.x,q.y,q.z,q.a],boarded:t.boarded,riding:physics.riding}
   }
   function dispatch(e:KeyboardEvent){
-    if(!active||!['KeyE','KeyW','KeyS','Space'].includes(e.code))return
+    if(!active||!['KeyE','KeyW','KeyS','Space'].includes(e.code)&&!(chairs&&e.code==='Escape'))return
     events.push({kind:'dispatch',source:'Controls',step:2*(next-1),boundary:next-1,ordinal:ordinal++,
       phase:'after-input',op:e.type==='keydown'?'down':'up',code:e.code,seat:seat(),held:[...controls.keys]})
   }
@@ -87,7 +90,7 @@ export function site(ctx:Context,options:Options){
     }catch(e){error=e}
   }
   let height:number|undefined
-  return {
+  const course={
     async prepare(seed:number){
       preflight(Date.now(),seed)
       if(!siteIds.includes(id)||!config?.startsWith(profile+'-')||!body||!lab)throw Error('Unknown site or profile')
@@ -112,6 +115,14 @@ export function site(ctx:Context,options:Options){
           position:[0,9.835-origin[1],0],orientation:[0,Math.sin(yaw/2),0,Math.cos(yaw/2)],
           parts:[{id:'lip',shape:{kind:'box',half:[.9,.06,1]}}]}).ok)throw Error('Berth fixture refused')
         height=9.895
+      }
+      if(slc){
+        // These paired controls measure Walker.grab at the original reach.
+        // The separate managed replay uses a certified cap and a later catch.
+        const test=mantleTests.get(p)
+        if(!test?.city.status().bound)throw Error('Missing live mantle provider')
+        cleanup.push(()=>{if(mantleTests.get(p)===test)test.city.enable(true)})
+        test.city.enable(false)
       }
       if(id==='slc-ledge'){
         const bounds=new Bounds(),original=physics.outdoor.grid
@@ -161,7 +172,7 @@ export function site(ctx:Context,options:Options){
         if(!van?.some(b=>b.partition?.w===2.443&&b.partition.d===4.501))throw Error('Missing receiving van')
       }
       const room=rooms.active
-      const expected=id==='mc-chair'?['MC',2]:id==='pac-pad'?['PAC',1]:null
+      const expected=mc?['MC',2]:id==='pac-pad'?['PAC',1]:null
       const stand=controller.canStand(start.feet,start.shape,start.level)
       // The site check always rejects overlap. The separate approach
       // recording documents the level-one tile mismatch and cannot pass
@@ -180,6 +191,29 @@ export function site(ctx:Context,options:Options){
         !stand.clear&&!tile)
         throw Error('Invalid site '+JSON.stringify({id,feet:feet(),yaw:city.cam.yaw,pitch:city.cam.pitch,
           room:room?.l.b.ref,level:room?.level,activity:a,train:t,reason:stand.reason,contact:stand.contact,top:stand.support?.y,owner:start.owner,speed:start.speed}))
+      if(id==='mc-occupied'){
+        try{chairs=reserveChairs(ctx,[-141.364851,3.973,-201.317494])}
+        catch(e){throw Error('Invalid site mc-occupied, occupancy unavailable: '+e)}
+        const cast=chairs
+        cleanup.push(cast.dispose)
+        // Refresh the stale pre-reservation prompt through the live resolver.
+        controls.arbitration?.present(city.cam.bearing,walk.things.ready)
+        // The phone consumes Escape in the capture phase. Observe the real
+        // dismissal after that handler runs, just as we do for E on window.
+        const keyboard=controls.filter
+        if(!keyboard)throw Error('Invalid site mc-occupied, missing phone controls')
+        const observeKey=(e:KeyboardEvent)=>{
+          keyboard(e)
+          if(e.code==='Escape'&&e.cancelBubble)dispatch(e)
+        }
+        controls.filter=observeKey
+        cleanup.push(()=>{if(controls.filter===observeKey)controls.filter=keyboard})
+        // Capture runs this timer on the simulated clock, before update 36.
+        const timer=window.setTimeout(()=>{
+          if(active&&!ctx.signal.aborted)cast.release()
+        },36*1000/60)
+        cleanup.push(()=>window.clearTimeout(timer))
+      }
       origin=physics.bodies.tick
       cleanup.push(controller.onMotion(motion))
       cleanup.push(ctx.get<JumpFlight>('jump-and-landing').onFlight(e=>{
@@ -198,10 +232,13 @@ export function site(ctx:Context,options:Options){
       if(gl.isContextLost()||gl.drawingBufferWidth!==640||gl.drawingBufferHeight!==400)throw Error('Invalid drawing buffer')
       const s=controller.readMotion(),t=car(),point=seat()
       const owner=point?'seat':t?.boarded?'passenger':s.owner
+      const interaction=chairs?controls.arbitration?.service.current().interact:undefined
       const result=finite({events,origin,step:physics.bodies.tick-origin,owner,activity:controls.activity!.read().body,
         level:rooms.active?.level??0,building:rooms.active?.l.b.ref??null,feet:feet(),speed:p.speed,velocity:s.relative,
         visible:avatar.group.visible&&avatar.model.visible,groundRevision:ctx.ground.surfaces?.revision,
-        seat:point,train:t,grip:p.mantle??null,ledge:p.support??null,water:physics.swimmable(p.x,p.z),
+        seat:point,chairs:chairs?.read(),choice:chairs?interaction?.verb??null:undefined,
+        focus:chairs?controls.activity!.read().focus?.owner??null:undefined,
+        train:t,grip:p.mantle??null,ledge:p.support??null,water:physics.swimmable(p.x,p.z),
         swimPhase:p.swimPhase,swimDepth:p.swimDepth,phase:p.phase,grounded:p.grounded,
         stand:!point&&controller.canStand(s.feet,s.shape,s.level).clear,physical:!!physics.bodies.falls?.player,
         nearby:ctx.people.selected.filter(q=>Math.hypot(q.x-p.x,q.z-p.z)<.58&&Math.abs(q.y-p.y)<1.74).map(q=>q.id)})
@@ -217,4 +254,16 @@ export function site(ctx:Context,options:Options){
       for(const undo of cleanup.reverse())undo()
     }
   }
+  if(!slc)return course
+  // A failed load or site check can end the take before the first frame.
+  // Give the next take the original provider and collision grid immediately.
+  ctx.signal.addEventListener('abort',course.dispose,{once:true})
+  cleanup.push(()=>ctx.signal.removeEventListener('abort',course.dispose))
+  function guard<A,R>(run:(arg:A)=>Promise<R>){
+    return async(arg:A)=>{
+      try{live();return await run(arg)}
+      catch(error){course.dispose();throw error}
+    }
+  }
+  return {...course,prepare:guard(course.prepare),ready:guard(course.ready)}
 }

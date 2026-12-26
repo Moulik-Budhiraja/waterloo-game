@@ -25,7 +25,7 @@ function course(ctx:Context){
   const {player:p,controls,avatar,physics,city}=ctx
   const controller=ctx.get<PlayerController>('player-controller')
   const lab=controllerTests.get(p)!
-  let generation=0,active=false,prepared=false,origin=0,next=0
+  let generation=0,active=false,prepared=false,origin=0,next=0,pinned=false
   let off:(()=>void)|undefined
   let events:unknown[]=[]
   let world:ReturnType<typeof site>|undefined
@@ -39,6 +39,16 @@ function course(ctx:Context){
     restoreDrain?.();restoreDrain=undefined
     events=[]
     if(active){active=prepared=false;controls.clear();lab.clear()}
+    if(pinned){
+      pinned=false
+      if(!ctx.signal.aborted)lab.legacyGaits(false)
+    }
+  }
+  // The authored inputs and stop distances use the 1.93 m/s controller.
+  // Set its profile only on the disposable course, before any input.
+  function pin(){
+    lab.legacyGaits(true)
+    pinned=true
   }
   // The lighting owner stages a new atlas at each 16 m page boundary.
   // Drain it on frozen time, before *either* camera can draw that page.
@@ -97,10 +107,12 @@ function course(ctx:Context){
       if(!id.startsWith('arts-')){
         if(world||active)throw Error('Repeated course')
         world=site(ctx,params as Parameters<typeof site>[1])
+        pin()
         return world.prepare(seed)
       }
       if(!['arts-up','arts-down','arts-clear','arts-rain'].includes(id)||seed!==138||
         Date.now()!==epoch||active||!lab||lab.controller!==controller)throw Error('Invalid course or stale context')
+      pin()
       active=true
       const token=++generation
       down=id==='arts-down'
@@ -169,7 +181,7 @@ function course(ctx:Context){
 }
 
 export default {
-  id:'movement-test-courses',requires:['capture-harness','player-controller','jump-and-landing'],
+  id:'movement-test-courses',requires:['capture-harness','player-controller','jump-and-landing','sit-anywhere','smart-object-actions'],
   setup(ctx){
     if(!['127.0.0.1','localhost'].includes(location.hostname)||!('__take' in window)||
       !new URLSearchParams(location.search).has('qa'))return {}

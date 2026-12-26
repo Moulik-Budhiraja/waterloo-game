@@ -6,14 +6,14 @@ import {courses,required,inventory,coverage,registry} from './routes.mjs'
 import {withdrawal,approach} from './check.mjs'
 import {progress} from './measure.mjs'
 import {walkingGrade,physicsGrade} from './performance.mjs'
-import {padEpisode} from './assert-route.mjs'
+import {checkChairs,padEpisode} from './assert-route.mjs'
 import {preflight} from '../../../src/things/movement-test-courses/sites.ts'
 
 test('all seven sites retain their controls and distinct conditional schedules',()=>{
   const all=courses(),at=id=>all.find(c=>c.id===id)
   assert.throws(()=>registry([['new-owner','arts-up','dock-rail']]),/family/)
   assert.throws(()=>registry([['new-owner','arts-up','missing','arts-clear']]),/family/)
-  assert.equal(all.length,16)
+  assert.equal(all.length,17)
   assert.equal(new Set(inventory).size,22)
   assert.deepEqual(all.slice(4).map(c=>c.id),required.slice(4))
   assert.deepEqual(at('slc-ledge').inputs,at('slc-miss').inputs)
@@ -22,10 +22,19 @@ test('all seven sites retain their controls and distinct conditional schedules',
   assert.deepEqual(at('slc-ledge').inputs.slice(1,4),[[17,'down','Space'],[17,'up','Space'],[20,'down','Space']])
   assert.deepEqual(at('mc-chair').inputs.map(e=>e[0]),[6,8,48,50])
   assert.equal(at('mc-chair').level,'2')
+  const busy=at('mc-occupied')
+  assert.deepEqual(busy.pose,at('mc-chair').pose)
+  assert.deepEqual(busy.cameras,at('mc-chair').cameras)
+  assert.equal(busy.level,'2')
+  assert.equal(busy.ticks,90)
+  assert.deepEqual(busy.inputs.filter(e=>e[2]==='KeyE'),[...at('mc-chair').inputs,[72,'down','KeyE'],[74,'up','KeyE']])
+  assert.deepEqual(busy.inputs.filter(e=>e[2]!=='KeyE'),[[12,'down','Escape'],[14,'up','Escape']])
+  assert.notEqual(busy.fixtures[adapter].profile,at('mc-chair').fixtures[adapter].profile)
+  for(const tick of [6,7,35,36,48,72,90])assert(schedule(busy,[]).includes(tick))
   assert.equal(at('pac-pad').level,'1')
   assert.equal(at('ion-depart').ticks,1440)
   assert.equal(at('lake-return').ticks,390)
-  assert.deepEqual(coverage(required,required,()=>false).integrations.map(r=>r.ticks),[204,480,480,120,90,162])
+  assert.deepEqual(coverage(required,required,()=>false).integrations.map(r=>r.ticks),[204,480,480,120,162])
   const evidence=anchors(all)
   delete evidence.cases['ion-open']
   assert.throws(()=>anchors(all,evidence),/inventory/)
@@ -61,7 +70,15 @@ test('withdrawal is a regression, promotion requires a separate review, discover
   const before=coverage(required,required,()=>false)
   assert.deepEqual(coverage(without).lost,['mc-chair'])
   assert.equal(coverage(without).ok,false)
-  assert.equal(coverage(required,required,id=>id==='surface-swimming').ok,false)
+  const installed=id=>['sit-anywhere','smart-object-actions'].includes(id)
+  assert(coverage(required,required,installed).ok)
+  for(const owner of ['sit-anywhere','smart-object-actions']){
+    const result=coverage(required,required,id=>id!==owner&&installed(id))
+    assert.deepEqual(result.lost,['mc-occupied'])
+    assert(!result.ok)
+  }
+  assert.deepEqual(coverage(required.filter(id=>id!=='mc-occupied')).lost,['mc-occupied'])
+  assert.equal(coverage(required,required,id=>installed(id)||id==='surface-swimming').ok,false)
   assert.equal(coverage(required,[...required,'pac-swim'],()=>false).ok,false)
   assert.deepEqual(coverage(required,required,()=>false),before)
   assert.equal(withdrawal(required).ok,true)
@@ -92,6 +109,25 @@ test('loss of carriage or a changed seat fails on the first different boundary',
   assert.equal(auditAnchor({owners:[['passenger',36]],checkpoints:[]},{owners:[]}).first.step,72)
 })
 
+test('occupied MC requires the reviewed cast and live lock readback before the first E',()=>{
+  const all=courses(),data=anchors(all),prior=data.cases['mc-occupied']
+  const summary=structuredClone(prior.review.summary)
+  const chairs=summary.facts.chairs
+  const failures=[]
+  const check=(tick,event,ok)=>{if(!ok)failures.push([tick,event])}
+  checkChairs([{chairs}],check)
+  assert.deepEqual(failures,[])
+  checkChairs([{chairs},{chairs:chairs.slice(1)}],check)
+  assert.deepEqual(failures[0],[1,'chair inventory'])
+  failures.length=0
+  chairs[0].locked=false
+  checkChairs([{chairs}],check)
+  assert.deepEqual(failures[0],[0,'chair reservation'])
+  assert.equal(auditAnchor(prior,summary,prior.review.initial).first.event,'chair inventory')
+  prior.replayVerified=false
+  assert.throws(()=>anchors(all,data),/mc-occupied/)
+})
+
 test('a moving module does not provide progress, the second window catches backtracking',()=>{
   const c={ticks:61,pose:[0,0,0]}
   const rows=Array.from({length:62},(_,i)=>({held:['KeyW'],inputs:[],observations:{[adapter]:{
@@ -114,11 +150,20 @@ function timer(excess=30){
   const rates=Object.fromEntries([30,60,120,144].map(hz=>[hz,{release:90,step:120,stop:114,distance:1.351,speed:0,launches:0}]))
   const views=Object.fromEntries(['F-player','F-wide','A-player','A-wide'].map(id=>[id,{
     w:640,h:400,lit:256000,max:1,control:0,events:0,reduced:[3,4,5],disabled:[3,4,5]}]))
-  return {samples,cost,rates,views}
+  const live=structuredClone({samples,cost,rates})
+  live.cost.managed.distance=.98
+  for(const r of Object.values(live.rates))r.distance=.98
+  return {samples,cost,rates,views,live}
 }
 test('walking checks both p95s, all frame rates and identical instrumented pixels',()=>{
   assert.equal(walkingGrade(timer()).ok,true)
   assert.equal(walkingGrade(timer(30.01)).ok,false)
+  const live=timer()
+  live.live.rates[60].distance=1.351
+  assert.equal(walkingGrade(live).ok,false)
+  const swapped=timer()
+  swapped.cost.managed.distance=.98
+  assert.equal(walkingGrade(swapped).ok,false)
   const counter=timer()
   counter.rates[144].step--
   assert.equal(walkingGrade(counter).ok,false)

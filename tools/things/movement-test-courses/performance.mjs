@@ -11,25 +11,34 @@ import {json} from './evidence.mjs'
 const near=(v,x)=>Number.isFinite(v)&&Math.abs(v-x)<=.001
 const rank=(values,n)=>values.toSorted((a,b)=>a-b)[n-1]
 const trials=(values,n)=>values?.length===n&&values.every(x=>Number.isFinite(x)&&x>=0)
-export function walkingGrade({cost,samples,rates,views}){
+function walkingProfile({cost,samples,rates},distance){
   const {managed,legacy}=samples
   if(!trials(managed,21)||!trials(legacy,21))throw Error('Expected 21 walking pairs')
   const delta=managed.map((v,i)=>v-legacy[i])
   const paired=rank(delta,20)/120,batches=(rank(managed,20)-rank(legacy,20))/120
-  const timing=cost.managed.steps===2520&&cost.legacy.steps===2520&&near(cost.managed.distance,1.351)&&
+  const timing=cost.managed.steps===2520&&cost.legacy.steps===2520&&near(cost.managed.distance,distance)&&
     cost.managed.p95===rank(managed,20)&&cost.legacy.p95===rank(legacy,20)&&cost.paired.p95===paired&&
     paired<=.25&&batches<=.25
   const decisions=[30,60,120,144].every(hz=>{
     const r=rates[hz]
-    return r?.step===120&&r.release===90&&near(r.distance,1.351)&&near(r.speed,0)&&
+    return r?.step===120&&r.release===90&&near(r.distance,distance)&&near(r.speed,0)&&
       r.stop>=113&&r.stop<=115&&r.launches===0
   })
+  return {ok:timing&&decisions,paired,batches,limit:.25,unit:'ms/solve',timing,decisions}
+}
+
+export function walkingGrade(sample){
+  // The course pins the original 1.93 m/s controller. Exercise the live
+  // 1.4 m/s gait at every rate too, under exactly the same timing budget.
+  const reference=walkingProfile(sample,1.351)
+  const live=walkingProfile(sample.live,.98)
+  const {views}=sample
   const pixels=['F-player','F-wide','A-player','A-wide'].every(id=>{
     const v=views[id]
     return v?.w===640&&v.h===400&&v.lit>10000&&v.max<=1&&v.control===0&&v.events===0&&
       v.reduced.length===3&&v.reduced.every((x,i)=>x>0&&v.disabled[i]===x)
   })
-  return {ok:timing&&decisions&&pixels,paired,batches,limit:.25,unit:'ms/solve',timing,decisions,pixels}
+  return {...reference,live,pixels,ok:reference.ok&&live.ok&&pixels}
 }
 export function physicsGrade(data,arm){
   const read=k=>data[arm+'-'+k]
@@ -79,33 +88,40 @@ export async function walking(root,out){
     await page.waitForFunction(()=>window.walk?.things.ready&&walk.avatar.body&&document.body.classList.contains('ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0')
     const start=await gate(page.evaluate(settle,c))
     const device=host()
-    const {cost,samples}=await gate(page.evaluate(async()=>{
-      const lab=walk.controllerTest
-      await lab.reset('F')
-      const readings=new Float64Array(88)
-      let i=0
-      // One warm pair then 21 pairs. The owner brackets only its 120 solves.
-      const cost=lab.measure(()=>readings[i++]=wallClock())
-      if(i!==88)throw Error('Unexpected owner clock protocol')
-      const legacy=[],managed=[]
-      for(let j=4;j<i;j+=4){legacy.push(readings[j+1]-readings[j]);managed.push(readings[j+3]-readings[j+2])}
-      return {cost,samples:{legacy,managed}}
-    }))
-    const rates={},views={}
-    for(const hz of [30,60,120,144]){
-      await gate(page.evaluate(()=>walk.controllerTest.reset('F')))
-      await page.keyboard.down('w')
-      const release=await gate(page.evaluate(hz=>{walk.bodyLab.advance(.75,hz);return walk.bodyLab.tick},hz))
-      await page.keyboard.up('w')
-      rates[hz]={release,...await gate(page.evaluate(hz=>{
-        const {bodyLab:l,controllerTest:q,p}=walk
-        l.advance(.25,hz)
-        const events=q.trace()
-        return {step:q.read().step,distance:l.origin[2]-p.z,speed:p.speed,
-          stop:events.find(e=>e.kind==='motion'&&e.after.step>90&&!e.after.speed)?.after.step,
-          launches:events.filter(e=>e.kind==='launch').length}
-      },hz))}
+    async function trial(reference){
+      await gate(page.evaluate(pin=>walk.controllerTest.legacyGaits(pin),reference))
+      const {cost,samples}=await gate(page.evaluate(async()=>{
+        const lab=walk.controllerTest
+        await lab.reset('F')
+        const readings=new Float64Array(88)
+        let i=0
+        // One warm pair then 21 pairs. The owner brackets only its 120 solves.
+        const cost=lab.measure(()=>readings[i++]=wallClock())
+        if(i!==88)throw Error('Unexpected owner clock protocol')
+        const legacy=[],managed=[]
+        for(let j=4;j<i;j+=4){legacy.push(readings[j+1]-readings[j]);managed.push(readings[j+3]-readings[j+2])}
+        return {cost,samples:{legacy,managed}}
+      }))
+      const rates={}
+      for(const hz of [30,60,120,144]){
+        await gate(page.evaluate(()=>walk.controllerTest.reset('F')))
+        await page.keyboard.down('w')
+        const release=await gate(page.evaluate(hz=>{walk.bodyLab.advance(.75,hz);return walk.bodyLab.tick},hz))
+        await page.keyboard.up('w')
+        rates[hz]={release,...await gate(page.evaluate(hz=>{
+          const {bodyLab:l,controllerTest:q,p}=walk
+          l.advance(.25,hz)
+          const events=q.trace()
+          return {step:q.read().step,distance:l.origin[2]-p.z,speed:p.speed,
+            stop:events.find(e=>e.kind==='motion'&&e.after.step>90&&!e.after.speed)?.after.step,
+            launches:events.filter(e=>e.kind==='launch').length}
+        },hz))}
+      }
+      return {cost,samples,rates}
     }
+    const {cost,samples,rates}=await trial(true)
+    const live=await trial(false)
+    const views={}
     for(const place of ['F','A']){
       await gate(page.evaluate(async place=>{await walk.controllerTest.reset(place);await __take.drain();walk.render()},place))
       for(const eye of ['player','wide']){
@@ -118,7 +134,7 @@ export async function walking(root,out){
       }
     }
     if(error)throw error
-    const result={device,start,cost,samples,rates,views,detail:['courtDetail.full','ground.full']}
+    const result={device,start,cost,samples,rates,live,views,detail:['courtDetail.full','ground.full']}
     result.grade=walkingGrade(result)
     writeFileSync(join(out,'walking.json'),JSON.stringify(result,null,2))
     return result
