@@ -7,6 +7,7 @@ import type {Mesh} from './scene.ts'
 export function geometryKey(){
   let current:(number|undefined)[]=[],candidate:typeof current|undefined,index=0
   const instance=new Matrix4(),world=new Matrix4(),sphere=new Sphere()
+  const rows:number[]=[]
   function value(n:number|undefined){
     const prior=current[index]
     if(!candidate&&(index>=current.length||n!==prior&&!Object.is(n,prior)))candidate=current.slice(0,index)
@@ -59,14 +60,26 @@ export function geometryKey(){
       const g=mesh.geometry
       mesh.updateWorldMatrix(true,false)
       if(!g.boundingSphere)g.computeBoundingSphere()
-      const colour=mesh.instanceColor
+      rows.length=0
       for(let i=0;i<count;i++){
         mesh.getMatrixAt(i,instance)
         world.multiplyMatrices(mesh.matrixWorld,instance)
-        if(!within(mesh,x,z,radius))continue
-        value(3);value(mesh.id);value(g.id);value(i)
-        value(g.drawRange.start);value(g.drawRange.count);value(mesh.material.opacity)
-        for(let j=0;j<16;j++)value(world.elements[j])
+        if(within(mesh,x,z,radius))rows.push(i)
+      }
+      if(!rows.length)return
+      value(3);value(mesh.id);value(g.id);value(rows.length)
+      value(g.drawRange.start);value(g.drawRange.count);value(mesh.material.opacity)
+      const colour=mesh.instanceColor,data=mesh.instanceMatrix.array
+      const base=mesh.material.color
+      value(base.r);value(base.g);value(base.b)
+      for(const n of mesh.matrixWorld.elements)value(n)
+      // Keep the same inferred part IDs. Compare the poses and paint by
+      // location so a new distance ordering alone cannot starve a bake.
+      for(const i of rows)value(i)
+      if(rows.length>1)rows.sort((i,j)=>data[16*i+12]-data[16*j+12]||
+        data[16*i+14]-data[16*j+14]||data[16*i+13]-data[16*j+13])
+      for(const i of rows){
+        for(let j=16*i;j<16*i+16;j++)value(data[j])
         value(colour?.getX(i));value(colour?.getY(i));value(colour?.getZ(i))
       }
     },

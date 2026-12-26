@@ -213,6 +213,17 @@ test('the parked fleet only invalidates lighting when the local rows change',asy
   await check(8,0)
   fleet.parked[0]=0
   await check(8,0)
+  fleet.parked=[2]
+  place(0,1);place(1,2)
+  const a=new T.Color(.2,.4,.6),b=new T.Color(1,1,0)
+  body.setColorAt(0,a);body.setColorAt(1,b)
+  await check(9,2)
+  // Motors sorts by player distance on every street refresh.
+  place(0,2);place(1,1)
+  body.setColorAt(0,b);body.setColorAt(1,a)
+  await check(9,2)
+  body.setColorAt(1,b)
+  await check(10,2)
 })
 
 test('shared material hooks, local contacts, nested views and paired control survive cleanup and context loss',async t=>{
