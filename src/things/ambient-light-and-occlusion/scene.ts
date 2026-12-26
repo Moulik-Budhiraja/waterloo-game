@@ -15,7 +15,7 @@ export function fixed(mesh:Mesh){
     (kind==='built'||kind==='door'||kind==='pane'||kind==='leaves'||kind==='fields'||kind==='rooms'&&!mesh.material.transparent)
 }
 
-type Mask={alpha:Uint8ClampedArray,width:number,height:number,flip:boolean,cut:number}
+type Mask={alpha:Uint8ClampedArray|Uint8Array,bits?:boolean,width:number,height:number,flip:boolean,cut:number}
 const masks=new WeakMap<T.Texture,Mask>()
 function coverage(material:Mesh['material']){
   const map=material.map
@@ -27,9 +27,9 @@ function coverage(material:Mesh['material']){
     const ctx=canvas.getContext('2d')!
     ctx.drawImage(map.image,0,0)
     const data=ctx.getImageData(0,0,width,height).data
-    const alpha=new Uint8ClampedArray(width*height)
-    for(let i=0;i<alpha.length;i++)alpha[i]=data[i*4+3]
-    mask={alpha,width,height,flip:map.flipY,cut:255*material.alphaTest}
+    const cut=255*material.alphaTest,alpha=new Uint8Array(Math.ceil(width*height/8))
+    for(let i=0;i<width*height;i++)if(data[i*4+3]>=cut)alpha[i>>3]|=1<<(i&7)
+    mask={alpha,bits:true,width,height,flip:map.flipY,cut}
     masks.set(map,mask)
   }
   return mask
@@ -45,8 +45,8 @@ export type Packet={
   first:number,end:number,transform:number[],part:string,ground:boolean,room:boolean,metal:number,transmission:number,bounds:number[],dynamic?:boolean
 }
 
-// The worker receives structured clones, never transfers ownership of
-// live geometry. Repeated instances share the same typed array payload.
+// Snapshot the transforms, but retain the live read-only attributes here.
+// Only the worker transport's private staging buffer crosses ownership.
 export function snapshot(objects:Mesh[],centre:Point,radius:number,parked?:Map<Mesh,number>,dynamic?:Set<Mesh>){
   const packets:Packet[]=[]
   const area=new T.Box3().setFromCenterAndSize(new T.Vector3().copy(centre),new T.Vector3(radius*2,Math.max(80,radius*2),radius*2))

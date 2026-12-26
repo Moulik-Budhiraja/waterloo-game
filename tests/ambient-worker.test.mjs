@@ -1,0 +1,239 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
+import {Vector3} from 'three'
+import {directions} from '../src/things/ambient-light-and-occlusion/index.ts'
+import {indexFaces} from '../src/things/ambient-light-and-occlusion/grid.ts'
+import {hierarchy} from '../src/things/ambient-light-and-occlusion/trace.ts'
+import {capacity,collect,eachFace,pageBuilder} from '../src/things/ambient-light-and-occlusion/triangles.ts'
+import {request,transport} from '../src/things/ambient-light-and-occlusion/request.ts'
+
+const centre={x:-11.25,y:2.125,z:-4.75}
+const channel=(data,stride,offset=0,scale=1)=>({data,stride,offset,scale})
+function packet(part,vertices,extra={}){
+  return {
+    part,ground:false,room:false,metal:0,transmission:0,bounds:[centre.x,centre.y,centre.z,40],
+    pos:channel(new Float32Array(vertices),3),first:0,end:vertices.length/3,tint:[.8,.75,.62],
+    transform:[1,0,0,0,0,1,0,0,0,0,1,0,centre.x,centre.y,centre.z,1],...extra
+  }
+}
+const quad=[-4,0,-3,4,0,-3,4,.125,3,-4,.125,3]
+const index=new Uint16Array([0,1,2,0,2,3])
+const colours=channel(new Uint8Array([9,32,64,80,9,100,40,20,9,255,150,32,9,98,64,32]),4,1,1/255)
+const surface=channel(new Uint16Array([14,0,73,3]),1)
+function fixture(){
+  const mask={width:3,height:2,flip:true,cut:127.5,alpha:new Uint8ClampedArray([127,128,0,255,255,127])}
+  const uv=channel(new Uint16Array([0,0,65535,0,65535,65535,0,65535]),2,0,1/65535)
+  const plane=(part,y,extra={})=>packet(part,quad,{end:6,ix:index,
+    transform:[.99,0,.05,0,0,1,0,0,-.05,0,.99,0,centre.x,centre.y+y,centre.z,1],...extra})
+  return [
+    plane('pavers',0,{ground:true}),
+    plane('glass',1.02,{transmission:.48}),
+    plane('glass seam',1.02,{transmission:.75}),
+    plane('canopy',2.45,{mask,uv,col:colours}),
+    plane('roof',4.5,{col:colours,surface}),
+    packet('wall',[-.12,0,-3,-.12,0,3,-.12,4,3,-.12,4,-3],{end:6,ix:index,surface,col:colours}),
+    packet('door',[1.4,0,-1,1.4,2,-1,1.4,2,2,1.4,0,2],{end:6,ix:index,dynamic:true,col:colours}),
+    packet('furniture',[0,0,0,0,0,0,0,0,0,.1,.08,-.5,1,.2,-.5,.8,.123,.7],{room:true,first:3,metal:.25}),
+    packet('degenerate',[0,0,0,0,0,0,0,0,0]),
+    packet('out of frame',[99,0,0,99,2,1,99,2,0])
+  ]
+}
+
+test('streamed faces preserve transforms, colours, cutouts, draw ranges and ordered crossings',()=>{
+  const packets=fixture(),before=structuredClone(packets)
+  const {faces}=collect(packets,centre,80,true)
+  const builder=pageBuilder(centre,80)
+  builder.add(packets.slice(0,2));builder.add(packets.slice(2))
+  const page=builder.finish()
+  assert.equal(page.length,faces.length)
+  assert.equal(page.ground,2)
+  assert.deepEqual(page.inferred,packets.map(p=>p.part))
+  let i=0
+  eachFace(page,({covered,...face})=>{
+    const {covered:reference,...expected}=faces[i++]
+    assert.deepEqual(face,expected)
+    for(const [s,t] of [[0,0],[.2,.3],[.1,.789],[.8,.1],[1,0]])
+      assert.equal(covered?.(s,t),reference?.(s,t))
+  })
+  assert.equal(i,faces.length)
+  const grid=indexFaces(page,centre,80),reference=hierarchy(faces)
+  const up=new Vector3(0,1,0),o=new Vector3().copy(centre)
+  o.y+=.2
+  for(const dir of [...directions(up),up,new Vector3(-1,0,0),new Vector3(1,0,0)]){
+    for(const min of [0,1,2.6]){
+      const hit=grid.first(o,dir,32,min),original=reference.first(o,dir,32,min)
+      assert.equal(hit?.distance,original?.distance)
+      assert.equal(hit?.face.part,original?.face.part)
+      assert.equal(hit?.face.primitive,original?.face.primitive)
+      assert.deepEqual(hit?.face.colour,original?.face.colour)
+    }
+  }
+  assert.deepEqual(packets,before)
+})
+
+test('dense overlapping spans retain the first primitive across packed block boundaries',()=>{
+  const n=capacity+3
+  const ix=new Uint16Array(n*3)
+  for(let i=0;i<ix.length;i++)ix[i]=i%3
+  const face=packet('panel',[-.9,1,-.9,0,1,.9,.9,1,-.9],{ix,end:ix.length})
+  const builder=pageBuilder(centre,4)
+  builder.add([face])
+  const page=builder.finish()
+  assert.equal(page.length,n)
+  assert.equal(page.blocks.length,2)
+  for(const block of page.blocks){
+    assert.equal(block.positions.length,9)
+    assert.equal(block.materials.length,4)
+  }
+  // Deliberately provide less space than the index needs.
+  const grid=indexFaces(page,centre,4,{words:new Uint32Array(2),octants:new Uint8Array(1)})
+  const hit=grid.first(centre,new Vector3(0,1,0))
+  assert.equal(hit.distance,1)
+  assert.equal(hit.face.primitive,0)
+})
+
+test('the staging buffer alone changes owners and interleaved channels keep their offsets',()=>{
+  const array=new Float32Array(180000)
+  array.set([0,1,2,3,4,5])
+  const pos=channel(array,6),col=channel(array,6,3)
+  const p=packet('instance',[],{pos,col,end:3})
+  const second=packet('other',[],{pos:channel(new Float32Array(array),6),end:3})
+  const next=transport([p,second])
+  const first=next()
+  const copy=structuredClone(first,{transfer:[first.buffer]})
+  assert.equal(first.buffer.byteLength,0)
+  assert.equal(copy.objects[0].pos.data,copy.objects[0].col.data)
+  assert.equal(copy.objects[0].col.offset,3)
+  assert.deepEqual([...copy.objects[0].pos.data.slice(0,6)],[0,1,2,3,4,5])
+  assert.equal(copy.more,true)
+  const recycled=structuredClone(copy.buffer,{transfer:[copy.buffer]})
+  const final=next(recycled)
+  assert.equal(final.buffer,recycled)
+  assert.equal(final.more,false)
+  assert.equal(final.objects[0].part,'other')
+  assert.deepEqual([...array.slice(0,6)],[0,1,2,3,4,5])
+  assert.equal(second.pos.data.length,array.length)
+})
+
+test('worker messages preserve all progress stages and the complete reference lighting page',async t=>{
+  const packets=fixture(),before=structuredClone(packets)
+  // Force multiple batches and exercise the packed texture mask from snapshot.
+  for(const p of packets){
+    if(p.mask)p.mask={...p.mask,bits:true,alpha:Uint8Array.of(0b011010)}
+    const data=new Float32Array(175000)
+    data.set(p.pos.data)
+    p.pos=channel(data,3)
+  }
+  const worker=globalThis.Worker,prior=globalThis.self
+  t.after(()=>{
+    if(worker)globalThis.Worker=worker
+    else delete globalThis.Worker
+    if(prior)globalThis.self=prior
+    else delete globalThis.self
+  })
+  let instance,terminated=false,batches=0
+  const stages=[]
+  function deliver(message,options){
+    const data=structuredClone(message,options)
+    if(data.stage)stages.push(data.stage)
+    queueMicrotask(()=>instance?.onmessage({data}))
+  }
+  globalThis.self={postMessage:deliver}
+  await import('../src/things/ambient-light-and-occlusion/worker.ts')
+  globalThis.Worker=class{
+    constructor(){instance=this}
+    postMessage(message,options){
+      batches++
+      const data=structuredClone(message,options)
+      queueMicrotask(()=>globalThis.self.onmessage({data}))
+    }
+    terminate(){terminated=true}
+  }
+  const {page}=await request(packets,centre).ready
+  assert.ok(batches>1)
+  assert.equal(terminated,true)
+  assert.deepEqual(stages,['module','received','faces','floor','contacts',
+    ...Array.from({length:12},(_,i)=>'row'+i*8),'near','far'])
+  assert.equal(page.faces,15)
+  assert.equal(page.ground,2)
+  assert.deepEqual(page.inferred,before.map(p=>p.part))
+  // All RGBA16 words from the original object-per-triangle implementation.
+  assert.equal(createHash('sha256').update(page.data).digest('hex'),
+    'a6bd8dd2a25740b5886fe068205733dde807a267ad8fd83c79d9631f5da4963b')
+  packets.forEach((p,i)=>assert.deepEqual(p.pos.data.subarray(0,before[i].pos.data.length),before[i].pos.data))
+})
+
+test('cancelling a partially sent page ends its worker without detaching any scene attributes',async t=>{
+  const prior=globalThis.Worker
+  t.after(()=>{if(prior)globalThis.Worker=prior;else delete globalThis.Worker})
+  const first=Promise.withResolvers()
+  let sent=0,terminated=0
+  globalThis.Worker=class{
+    postMessage(message,options){
+      sent++
+      first.resolve(structuredClone(message,options))
+    }
+    terminate(){terminated++}
+  }
+  const packets=[0,1].map(i=>packet('part'+i,[],{pos:channel(new Float32Array(175000),3)}))
+  const work=request(packets,centre)
+  const batch=await first.promise
+  assert.ok(batch.more)
+  work.cancel()
+  await assert.rejects(work.ready,{name:'AbortError'})
+  assert.equal(sent,1)
+  assert.equal(terminated,1)
+  for(const p of packets)assert.equal(p.pos.data.length,175000)
+})
+
+test('texture masks keep the original cutoff, flip and wrapped barycentric sampling',async t=>{
+  const {Mesh,MeshLambertMaterial,PlaneGeometry,Texture}=await import('three')
+  const {snapshot}=await import('../src/things/ambient-light-and-occlusion/scene.ts')
+  const {maskAt}=await import('../src/things/ambient-light-and-occlusion/triangles.ts')
+  const alpha=new Uint8ClampedArray([0,127,128,255,13,190,164,1,250,90])
+  const data=new Uint8ClampedArray(alpha.length*4)
+  alpha.forEach((a,i)=>{data[4*i+3]=a})
+  const saved=globalThis.document
+  globalThis.document={createElement:()=>({getContext:()=>({drawImage(){},getImageData:()=>({data})})})}
+  const map=new Texture({width:5,height:2})
+  const mesh=new Mesh(new PlaneGeometry(1,1),new MeshLambertMaterial({map,alphaTest:.5}))
+  t.after(()=>{
+    if(saved)globalThis.document=saved
+    else delete globalThis.document
+    mesh.geometry.dispose();mesh.material.dispose();map.dispose()
+  })
+  const [p]=snapshot([mesh],{x:0,y:0,z:0},8)
+  assert.equal(p.mask.alpha.byteLength,2)
+  const expected=maskAt({...p,mask:{...p.mask,bits:false,alpha}},0,1,2)
+  const actual=maskAt(p,0,1,2)
+  for(let i=-20;i<=20;i++)for(let j=-12;j<=12;j++)
+    assert.equal(actual(i/17,j/11),expected(i/17,j/11))
+})
+
+test('large occupied volumes preserve ranks across storage blocks and discard previous surfaces',async()=>{
+  const {volume}=await import('../src/things/ambient-light-and-occlusion/volume.ts')
+  const {DataUtils}=await import('three')
+  const grid={side:96,rows:9,pitch:1,base:0,offset:0}
+  const cells=grid.side**2,size=cells*grid.rows,storage=[]
+  const data=new Uint16Array(4*size).fill(123)
+  const origin={x:0,y:0,z:0}
+  function layer(y,code,colour){
+    return {a:new Vector3(-100,y,-100),b:new Vector3(-100,y,200),c:new Vector3(200,y,-100),
+      part:'sheet',primitive:0,colour,code,transmission:0}
+  }
+  const layers=Array.from({length:8},(_,i)=>layer(i+.25,8,[1,1,1]))
+  layers.push(layer(7.4,1,[1,0,0]),{...layer(8.5,8,[0,0,0]),dynamic:true})
+  volume(data,layers,origin,grid,()=>{},storage)
+  for(const i of [0,127,128,4095,4096,65535,65536,8*cells-1]){
+    assert.equal(DataUtils.fromHalfFloat(data[4*i+2]),2048)
+    assert.equal(data[4*i],123)
+    assert.equal(data[4*i+1],123)
+  }
+  assert.equal(DataUtils.fromHalfFloat(data[4*8*cells+2]),-1)
+  assert.equal(data[4*8*cells+3],123)
+  const next=new Uint16Array(4*size)
+  volume(next,[layer(.25,1,[1,0,0])],origin,grid,()=>{},storage)
+  assert.equal(DataUtils.fromHalfFloat(next[2]),16)
+  assert.equal(DataUtils.fromHalfFloat(next[4*8*cells+2]),-8)
+})

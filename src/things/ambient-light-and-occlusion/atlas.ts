@@ -1,9 +1,8 @@
-import {detail,district,volume} from './volume.ts'
+import {detail,district,volume,type VoxelStorage} from './volume.ts'
 import * as T from 'three'
-import {directions,contact,type Point,type RGB} from './index.ts'
-import type {Face} from './trace.ts'
+import {directions,contact,requirePoint,type Point,type RGB} from './index.ts'
 import {indexFaces} from './grid.ts'
-import {collect} from './triangles.ts'
+import {eachFace,pageBuilder,type PageFaces} from './triangles.ts'
 import type {Packet} from './scene.ts'
 
 export const span=96,scale=12,width=span*scale,cells=96,step=span/cells
@@ -16,13 +15,13 @@ const at=(i:number)=>(i+.5)/scale
 
 // Project only walkable terrain into the height channel. Unlike the rain
 // roof map, this is the floor at the foot of the post, not the canopy.
-function floorImage(faces:Face[],x:number,z:number){
-  const floor=new Float32Array(width*width).fill(-Infinity)
+function floorImage(faces:PageFaces,floor:Float32Array,x:number,z:number){
+  for(let i=0;i<floor.length;i+=2){floor[i]=-Infinity;floor[i+1]=.24}
   const anchors=new Float32Array(cells*cells*4)
   const tri=new T.Triangle(),n=new T.Vector3()
-  for(const {a,b,c} of faces){
+  eachFace(faces,({a,b,c})=>{
     const ux=b.x-a.x,uz=b.z-a.z,vx=c.x-a.x,vz=c.z-a.z,det=ux*vz-uz*vx
-    if(Math.abs(det)<1e-10)continue
+    if(Math.abs(det)<1e-10)return
     // Resolve the exact plane at each ray origin. Rounding to a height
     // texel can start every ray beneath the surface on an incline.
     tri.set(a,b,c).getNormal(n)
@@ -46,44 +45,48 @@ function floorImage(faces:Face[],x:number,z:number){
         const dx=at(i)+x-a.x
         const s=(dx*vz-dz*vx)/det,t=(ux*dz-uz*dx)/det
         if(s>=-1e-7&&t>=-1e-7&&s+t<=1.0000001){
-          const k=j*width+i
+          const k=2*(j*width+i)
           floor[k]=Math.max(floor[k],a.y+s*(b.y-a.y)+t*(c.y-a.y))
         }
       }
     }
-  }
+  },true)
   // Extend only the floor reference across clipped building footprints.
   // This avoids interpolation against a sentinel at the facade. The
   // original triangles and their holes are retained for ray intersections.
   for(let pass=0;pass<4;pass++){
-    for(let i=width+1;i<floor.length-width-1;i++)if(!Number.isFinite(floor[i]))
-      floor[i]=Math.max(floor[i-width],floor[i+width],floor[i-1],floor[i+1])
+    for(let i=2*(width+1);i<floor.length-2*(width+1);i+=2)if(!Number.isFinite(floor[i]))
+      floor[i]=Math.max(floor[i-2*width],floor[i+2*width],floor[i-2],floor[i+2])
   }
-  return {floor,anchors}
+  for(let j=0;j<cells;j++)for(let i=0;i<cells;i++){
+    const k=4*(j*cells+i)
+    if(!anchors[k+2])anchors[k]=floor[2*(Math.floor((j+.5)*step*scale)*width+Math.floor((i+.5)*step*scale))]
+  }
+  return anchors
 }
 
 // Rasterise the distance to each opposing triangle, including creases in
 // an instanced mesh. Keep the shortest distance across overlapping parts.
-function distances(faces:Face[],floor:Float32Array,x:number,z:number,progress:(stage:string)=>void){
-  const gaps=new Float32Array(floor.length).fill(.24)
+function distances(faces:PageFaces,floor:Float32Array,x:number,z:number,progress:(stage:string)=>void){
   let low=Infinity,high=-Infinity
-  for(let i=0;i<floor.length;i++)if(Number.isFinite(floor[i])){
-    low=Math.min(low,floor[i]);high=Math.max(high,floor[i])
+  for(let i=0;i<floor.length;i+=2)if(Number.isFinite(floor[i])){
+    if(floor[i]<low)low=floor[i]
+    if(floor[i]>high)high=floor[i]
   }
   const p=new T.Vector3(),q=p.clone(),n=p.clone(),tri=new T.Triangle()
   let count=0
-  for(const {a,b,c,transmission,covered} of faces){
+  eachFace(faces,({a,b,c,transmission,covered})=>{
     if(++count%60000===0)progress('blocker'+count)
-    if(transmission||covered)continue
+    if(transmission||covered)return
     const left=near(Math.min(a.x,b.x,c.x)-x-.24),right=far(Math.max(a.x,b.x,c.x)-x+.24)
     const top=near(Math.min(a.z,b.z,c.z)-z-.24),bottom=far(Math.max(a.z,b.z,c.z)-z+.24)
-    if(right<left||bottom<top)continue
+    if(right<left||bottom<top)return
     const lo=Math.min(a.y,b.y,c.y),hi=Math.max(a.y,b.y,c.y)
-    if(lo>high+.24||hi<low+.002)continue
+    if(lo>high+.24||hi<low+.002)return
     tri.set(a,b,c).getNormal(n)
     // Horizontal slabs spanning many cells need only their perimeter
     // where they meet a lower surface. The floor itself is a receiver.
-    if(Math.abs(n.y)>.97&&((right-left)*(bottom-top)>256))continue
+    if(Math.abs(n.y)>.97&&((right-left)*(bottom-top)>256))return
     for(let j=top;j<=bottom;j++){
       // Clip long diagonal facades to the strip within 24 cm of
       // their plane before invoking the full closest-point query.
@@ -95,44 +98,66 @@ function distances(faces:Face[],floor:Float32Array,x:number,z:number,progress:(s
         end=Math.min(right,far(Math.max(u,v)+margin))
       }
       for(let i=begin;i<=end;i++){
-        const k=j*width+i,y=floor[k]
-        if(lo>y+gaps[k]||hi<y+.002)continue
+        const k=2*(j*width+i),y=floor[k]
+        if(lo>y+floor[k+1]||hi<y+.002)continue
         p.set(x+at(i),y,z+at(j))
         tri.closestPointToPoint(p,q)
         if(q.y<y+.002&&Math.abs(n.y)>.9)continue
         const d=p.distanceTo(q)
-        if(d<gaps[k])gaps[k]=d
+        if(d<floor[k+1])floor[k+1]=d
       }
     }
-  }
-  return {gaps}
+  },false)
 }
 
 export function bake(objects:Packet[],centre:Point,progress:(stage:string)=>void=()=>{}){
   progress('received')
+  const builder=pageBuilder(centre,span/2+32,progress)
+  builder.add(objects)
+  return bakePage(builder.finish(),centre,progress)
+}
+export function bakePage(faces:PageFaces,centre:Point,progress:(stage:string)=>void){
   const x=centre.x-span/2,z=centre.z-span/2
-  const {faces,ground}=collect(objects,centre,span/2+32,true,progress)
   progress('faces')
-  const {floor,anchors}=floorImage(ground,x,z)
-  progress('floor')
-  const {gaps}=distances(faces.filter(f=>!f.terrain),floor,x,z,progress)
-  progress('contacts')
-  const field=indexFaces(faces,centre,span/2+32)
+  // Until the final half-float encoding each pixel is two floats: height
+  // and gap. Afterwards the unused BA pair is scratch space for the grid.
   const data=new Uint16Array(width*height*4)
-  for(let i=0;i<floor.length;i++){
-    data[4*i]=half(Number.isFinite(floor[i])?floor[i]:-1024)
-    data[4*i+1]=half(contact(gaps[i]))
+  const floor=new Float32Array(data.buffer,0,width*width*2)
+  const anchors=floorImage(faces,floor,x,z)
+  progress('floor')
+  distances(faces,floor,x,z,progress)
+  progress('contacts')
+  for(let i=0;i<floor.length;i+=2){
+    data[2*i]=half(Number.isFinite(floor[i])?floor[i]:-1024)
+    data[2*i+1]=half(contact(floor[i+1]))
+    floor[i+1]=0
   }
+  // Trace the four oriented samples per cell into tightly packed rows
+  // at the end. The gap before them holds the index's octant masks.
+  const row=4*cells*4,samples=data.length-row*cells
+  const words=new Uint32Array(data.buffer,0,floor.length)
+  const octants=new Uint8Array(data.buffer,words.byteLength,samples*2-words.byteLength)
+  const field=indexFaces(faces,centre,span/2+32,{words,octants})
   const point=new T.Vector3(),normal=new T.Vector3(),origin=point.clone(),tri=new T.Triangle()
   const side=[new T.Vector3(1,0,0),new T.Vector3(-1,0,0),new T.Vector3(0,0,1),new T.Vector3(0,0,-1)]
   function store(k:number,A:number,P:RGB){
     data[k]=half(P[0]);data[k+1]=half(P[1]);data[k+2]=half(P[2]);data[k+3]=half(A)
   }
+  const tangent=new T.Vector3(),bitangent=new T.Vector3(),rotated=new T.Vector3()
   function resolve(k:number,o:T.Vector3,n:T.Vector3){
     let A=1,r=0,g=0,b=0
-    const rays=n===up?vertical:directions(n)
+    // The same cosine-weighted samples in the local basis of this surface.
+    // For the up normal the two tangent axes are +X and -Z.
+    if(n!==up){
+      requirePoint(n,true)
+      tangent.set(1,0,0).projectOnPlane(n)
+      if(tangent.lengthSq()<1e-6)tangent.set(0,0,1).projectOnPlane(n)
+      tangent.normalize()
+      bitangent.crossVectors(n,tangent)
+    }
     origin.copy(o).addScaledVector(n,.002)
-    for(const dir of rays){
+    for(const ray of vertical){
+      const dir=n===up?ray:rotated.copy(n).multiplyScalar(ray.y).addScaledVector(tangent,ray.x).addScaledVector(bitangent,-ray.z)
       let min=0,t=1
       for(;;){
         const hit=field.first(origin,dir,32,min)
@@ -152,8 +177,8 @@ export function bake(objects:Packet[],centre:Point,progress:(stage:string)=>void
     if(i===0&&j%8===0)progress('row'+j)
     const X=(i+.5)*step,Z=(j+.5)*step
     const index=4*(j*cells+i)
-    const y=anchors[index+2]?anchors[index]:floor[Math.floor(Z*scale)*width+Math.floor(X*scale)]
-    const k=((width+j)*width+i)*4
+    const y=anchors[index]
+    const k=samples+j*row+4*i
     if(!Number.isFinite(y)){
       for(let h=0;h<3;h++)store(k+4*h*cells,1,[0,0,0])
       continue
@@ -172,13 +197,15 @@ export function bake(objects:Packet[],centre:Point,progress:(stage:string)=>void
       resolve(k+4*cells,point,normal)
     }else store(k+4*cells,0,[.27,.25,.22])
     point.y=y+1.75
-    let best=step,wall:Face|undefined,axis=up
+    let best=step,wall=false,axis=up
     for(const dir of side){
       const hit=field.first(point,dir,best)
-      if(hit){best=hit.distance;wall=hit.face;axis=dir}
+      if(hit){
+        best=hit.distance;wall=true;axis=dir
+        tri.set(hit.face.a,hit.face.b,hit.face.c).getNormal(normal)
+      }
     }
     if(wall){
-      tri.set(wall.a,wall.b,wall.c).getNormal(normal)
       if(normal.dot(axis)>0)normal.negate()
       point.addScaledVector(axis,best)
       resolve(k+8*cells,point,normal)
@@ -191,11 +218,20 @@ export function bake(objects:Packet[],centre:Point,progress:(stage:string)=>void
     }
   }
   progress("near")
-  volume(data,faces,centre,detail,progress)
+  // Restore the shader's original row stride and clear all scratch words.
+  // Each source row is ahead of its destination, so walk forwards.
+  for(let j=0;j<cells;j++){
+    const dest=(width+j)*width*4
+    data.copyWithin(dest,samples+j*row,samples+(j+1)*row)
+    data.fill(0,dest+row,dest+width*4)
+  }
+  data.fill(0,(width+cells)*width*4)
+  for(let i=1;i<words.length;i+=2)words[i]=0
+  const storage:VoxelStorage=[]
+  volume(data,faces,centre,detail,progress,storage)
   progress("far")
-  volume(data,faces,centre,district,progress)
-  const inferred=Array.from(new Set(objects.map(o=>o.part)))
-  return {data,x,z,y:centre.y,faces:faces.length,ground:ground.length,inferred}
+  volume(data,faces,centre,district,progress,storage)
+  return {data,x,z,y:centre.y,faces:faces.length,ground:faces.ground,inferred:faces.inferred}
 }
 export function texture(page:ReturnType<typeof bake>){
   const {data}=page
