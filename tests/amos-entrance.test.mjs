@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {ShaderLib,Texture} from 'three'
 import {data,plan,phys} from './world.mjs'
 import {amosApron,amosEntrance,amosWalk,amosPanels} from '../src/amos-entrance.ts'
 import {floorType} from '../src/sound.ts'
@@ -62,8 +63,8 @@ test('city walk 4232 has one row of full-width concrete panels across the drive'
     const along=(a-x)*u+(b-z)*v,across=(b-z)*u-(a-x)*v
     assert.ok(along>=-.01&&along<=length&&Math.abs(across)<width/2)
   }
-  const material=Graphics.prototype.material.call({textures:{},air:{uniforms:{}}},{})
-  const shader={uniforms:{},vertexShader:'',fragmentShader:'#include <color_fragment>'}
+  const material=new Graphics().material(new Texture())
+  const shader={...ShaderLib.lambert,uniforms:{}}
   material.onBeforeCompile(shader)
   assert.ok(shader.fragmentShader.includes(amosPanels))
   assert.ok(amosPanels.includes('concreteSlabs(uv,2.0)'))
