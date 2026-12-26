@@ -5,6 +5,25 @@ import {storefrontCuts} from './storefront.ts'
 import {fit} from './fit.ts'
 import {Mechanism} from './mechanism.ts'
 import {Bodies} from './bodies.ts'
+import {ExteriorDoors} from './index.ts'
+
+test('overlapping storefront leases wake both positions when a doorway moves',()=>{
+  const changes=[]
+  const host=Object.assign(Object.create(ExteriorDoors.prototype),{masks:new Map(),solver:{
+    replaceWorld(_id,bounds){
+      const range=[bounds.min.x,bounds.max.x]
+      changes.push(range)
+      return ()=>changes.push(range)
+    }
+  }})
+  const lease=x=>host.mask('entry/42/0/1',{width:1,frame:{x,z:0}})
+  const first=lease(0),second=lease(0),last=lease(10)
+  first();last()
+  assert.equal(changes.length,3)
+  second()
+  assert.deepEqual(changes,[[-1.75,1.75],[-1.75,1.75],[-1.75,11.75],[-1.75,11.75]])
+  assert.equal(host.masks.size,0)
+})
 
 test('a pair hands off together, opens independently and keeps its original opposite pull',async()=>{
   const host=fixture({width:1.896,height:2.284})

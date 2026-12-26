@@ -1,4 +1,4 @@
-import {Vector3 as V} from 'three'
+import {Box3,Vector3 as V} from 'three'
 import {Falls} from './falls.ts'
 import {Cars} from './cars.ts'
 import {Body,dt,freeze,idOf,keyOrder,spinFromMomentum,type Handle,type Definition,type State} from './body.ts'
@@ -237,11 +237,17 @@ export class PhysicsService {
       this.solver.wake(b)
     })
   }
-  replaceWorld(id:string){
+  replaceWorld(id:string,extent?:Box3){
     check(!this.stopped&&!this.masks.has(id),'already replaced')
+    const bounds=extent?.clone()
+    const changed=()=>{
+      // A cached chassis corridor can still contain the old world face.
+      this.space.road.clear()
+      this.refresh(bounds,id)
+    }
     this.masks.add(id)
-    this.refresh()
-    return ()=>{if(this.masks.delete(id))this.refresh()}
+    changed()
+    return ()=>{if(this.masks.delete(id))changed()}
   }
   wake(h:Handle){return this.change(h,b=>this.solver.wake(b))}
   setMassProperties(h:Handle,properties:NonNullable<Definition['massProperties']>,mass?:number){
@@ -345,9 +351,15 @@ export class PhysicsService {
     })
   }
 
-  private refresh(){
+  private refresh(bounds?:Box3,face?:string){
     this.solver.cache.clear()
-    for(const b of this.space.bodies.values())if(b.mode==='sleeping')this.solver.wake(b)
+    const box=bounds&&new Box3()
+    for(const b of this.space.bodies.values())if(b.mode==='sleeping'){
+      // Wake the complete connected island if any lobe can reach the
+      // changed face. An existing support can also have moved away.
+      if(!bounds||b.support?.body.id===face||b.lobes.some(l=>bounds.intersectsBox(b.swept(l,0,box))))
+        this.solver.wake(b)
+    }
   }
   material(name:string,material:Material){
     return attempt(()=>{

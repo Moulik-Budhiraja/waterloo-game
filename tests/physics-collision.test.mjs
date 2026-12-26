@@ -13,6 +13,7 @@ import {PhysicsService} from '../src/things/physics-and-ragdoll/service.ts'
 import {Space} from '../src/things/physics-and-ragdoll/space.ts'
 import {TyreScratch,centre,suspension,tyreForces} from '../src/things/physics-and-ragdoll/wheels.ts'
 import {liveWorld} from '../src/things/physics-and-ragdoll/world.ts'
+import {doorwayBounds} from '../src/things/door-handling/hinge.ts'
 
 const bounds=(a,b)=>new Box3(new V(...a),new V(...b))
 const ids=bodies=>bodies.map(b=>b.handle.id)
@@ -315,6 +316,46 @@ const part={id:'frame',shape:{kind:'box',half:[1,.25,.5]}}
 function body(id,position,extra={}){
   return new Body({id,owner:'cars',group:'car',position,parts:[part],...extra},1)
 }
+
+test('door handoffs wake overlapping lobes, supported bodies and their islands without disturbing the street',()=>{
+  const service=new PhysicsService()
+  const mask='entry/25/1/0'
+  const near=body('wide',[2.6,0,0],{mode:'sleeping'})
+  const high=body('high',[0,14,1],{mode:'sleeping'})
+  const remote=body('far',[24,0,0],{mode:'sleeping'})
+  const linked=body('tethered',[30,0,0],{mode:'sleeping'})
+  const supported=body('supported',[9,0,0],{mode:'sleeping'})
+  supported.support={body:{id:mask,owner:'world'}}
+  const group=[near,high,remote,linked,supported]
+  for(const b of group)service.space.bodies.set(b.key,b)
+  service.solver.previous.set(near,new Set([linked]))
+  const area=doorwayBounds({x:0,z:0},1)
+  const undo=service.replaceWorld(mask,area)
+  const states=()=>group.map(b=>b.mode)
+  const expected=['awake','awake','sleeping','awake','awake']
+  assert.deepEqual(states(),expected)
+  for(const b of group)b.mode='sleeping'
+  area.makeEmpty()
+  undo()
+  assert.deepEqual(states(),expected)
+  for(const b of group)b.mode='sleeping'
+  undo()
+  assert.ok(group.every(b=>b.mode==='sleeping'))
+  service.replaceWorld('unknown')
+  assert.ok(group.every(b=>b.mode==='awake'))
+})
+
+test('masking and restoring a door both invalidate an already sampled vehicle corridor',()=>{
+  const car=body('car',[0,0,0])
+  const panel=body('panel',[1,0,0],{mode:'static',owner:'world',group:'world'})
+  const service=new PhysicsService(()=>[panel])
+  const hits=()=>service.space.pairs(0,undefined,[car],[]).map(p=>p.b.handle.id)
+  assert.deepEqual(hits(),['panel'])
+  const undo=service.replaceWorld('panel',doorwayBounds({x:1,z:0},1))
+  assert.deepEqual(hits(),[])
+  undo()
+  assert.deepEqual(hits(),['panel'])
+})
 
 test('nested world queries and interrupted callbacks keep their own bounds, filters and results',()=>{
   const ctx=scene(),walls=new Grid(2),furniture=new Grid(2)
