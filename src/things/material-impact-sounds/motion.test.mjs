@@ -67,6 +67,55 @@ test('world seam keeps phase and moving handle, suspension stops even without a 
   assert.deepEqual(out.map(r=>r[3]),[1,2,3,3])
   assert.equal(out.at(-1)[2],'suspended');assert.equal(t.active.size,0)
 })
+test('a quiet slide retains its point and materials when a roll makes it audible',()=>{
+  const t=new Travel(),out=[]
+  const a=Object.freeze({owner:'rig/FootL',id:'player',generation:4})
+  const b=Object.freeze({owner:'world',id:'floor',generation:0})
+  let reads=0,resolves=0
+  const s={tick:1,read:()=>assert.fail('full snapshot'),location:()=>{},
+    motion(h){
+      assert.equal(h,a)
+      reads++
+      return {mode:'awake',mass:2,velocity:[2,9,0],level:1}
+    }}
+  const bank={resolve(h,p,x,material){resolves++;return {material,inferred:false}}}
+  const slide={kind:'slide',step:1,time:1/120,a,b,point:[1,2,3],normal:[0,1,0],
+    parts:[['sole','floor']],materials:['rubber','wood'],slip:.001}
+  t.capture(bank,s,{...slide,b:{...a,owner:'rig/ShinL'}})
+  assert.equal(reads,0)
+  t.capture(bank,s,slide)
+  t.capture(bank,s,{...slide,kind:'roll',point:[9,9,9],materials:['glass','ceramic'],slip:0})
+  t.flush(s,0,1,(v,end)=>out.push([v,end]))
+  assert.equal(resolves,2)
+  assert.equal(out.length,1)
+  const [[shot]]=out
+  assert.deepEqual(shot.point,{x:1,y:2,z:3})
+  assert.deepEqual(shot.pair,['rubber','wood'])
+  assert.equal(shot.family,'roll')
+  assert.equal(shot.slip,.001)
+  assert.equal(shot.travel,2)
+  assert.equal(shot.player,true)
+})
+test('reusing silent contacts keeps the order of qualifying parts and leaves published samples untouched',()=>{
+  const t=new Travel(),out=[]
+  const bodies=['one','two'].map(id=>Object.freeze({owner:'tools',id,generation:1}))
+  const s={tick:0,location:()=>{},motion:()=>({mode:'driven',mass:2,velocity:[2,0,0],level:1})}
+  const bank={resolve:(_,p,x,material)=>({material,inferred:false})}
+  const slide=(i,part,slip)=>t.capture(bank,s,{kind:'slide',step:s.tick,time:s.tick/120,
+    a:bodies[i],b:{owner:'world',id:'floor',generation:0},normal:[0,1,0],point:[s.tick,i,0],
+    parts:[[part,'floor']],materials:['sheet','wood'],slip})
+  const flush=()=>t.flush(s,s.tick/120,3,(v,end)=>{if(!end)out.push(v)})
+  slide(0,'edge',.01);slide(1,'edge',.01);flush()
+  assert.equal(out.length,0)
+  s.tick++
+  slide(0,'edge',.01);slide(1,'corner',.3);slide(0,'corner',.2);flush()
+  assert.deepEqual(out.map(x=>[x.handles[0].id,x.parts[0],x.key]),[
+    ['two','corner','motion/3/1'],['one','corner','motion/3/2']])
+  const held=structuredClone(out)
+  s.tick++
+  slide(0,'heel',.4);slide(1,'tip',.4);flush()
+  assert.deepEqual(out.slice(0,2),held)
+})
 
 import {MaterialImpacts} from './index.ts'
 import {PhysicsService} from '../physics-and-ragdoll/service.ts'

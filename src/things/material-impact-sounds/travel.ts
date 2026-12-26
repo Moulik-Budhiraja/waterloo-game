@@ -1,16 +1,39 @@
-import type {Event,Handle,PhysicsService} from '../physics-and-ragdoll/service.ts'
+import type {Event,Handle,PhysicsService,Vec} from '../physics-and-ragdoll/service.ts'
 import type {Occurrence} from '../sound-asset-pipeline/index.ts'
 import {motion,type Texture} from './motion.ts'
-import type {Hit,MaterialImpacts} from './index.ts'
+import type {Face,Hit,MaterialImpacts} from './index.ts'
 
 export type Sample=Omit<Hit,'closing'|'energy'|'key'>&{
   step:number,parent:string,parts:string[],mass:number,slip:number,travel:number
 }
 export type Moving=Sample&Texture&{key:string,gain:number,closing:0,energy:0,firm:false,attack:boolean}
 export type Track={shot:Moving,choice:Occurrence,take?:number,start:number,phase:Phase}
-const id=(h:Handle)=>JSON.stringify([h.owner,h.id,h.generation])
-const same=(a:Handle,b:Handle)=>id(a)===id(b)
+const same=(a:Handle,b:Handle)=>a===b||a.owner===b.owner&&a.id===b.id&&a.generation===b.generation
 const free=(mode?:string)=>mode==='awake'||mode==='sleeping'
+const still=[0,0,0] as const
+export function state(s:PhysicsService,h:Handle){
+  if(typeof s.motion!=='function')return s.read(h)
+  return h.owner==='world'?null:s.motion(h)
+}
+type Identity={id:string,actor:string,level?:number,parent?:string}
+const identities=new WeakMap<Handle,Identity>()
+function identity(h:Handle){
+  let entry=identities.get(h)
+  if(!entry){
+    entry={id:JSON.stringify([h.owner,h.id,h.generation]),
+      actor:h.owner==='throws'?'throws/player':JSON.stringify([h.owner,h.id])}
+    if(Object.isFrozen(h))identities.set(h,entry)
+  }
+  return entry
+}
+function seam(h:Handle,level?:number){
+  const entry=identity(h)
+  if(!entry.parent||entry.level!==level){
+    entry.level=level
+    entry.parent=JSON.stringify([entry.id,'world',level])
+  }
+  return entry.parent
+}
 
 // Integral of the linear q ramps, in seconds of nominal texture playback.
 // The actual take rate may not be known until the mixer grants a slot.
@@ -32,68 +55,126 @@ export class Phase{
   }
 }
 
-type Frame={parts:Map<string,Sample>,ends:Event[]}
+// Keep the first sample's geometry and materials, then combine slide and
+// roll speeds. The flat list preserves first-contact order across parents.
+type Frame={parts:Sample[],byParent:Map<string,Sample[]>,ends:Event[]}
+const emptyFrame=():Frame=>({parts:[],byParent:new Map(),ends:[]})
+function append(f:Frame,row:Sample){
+  const rows=f.byParent.get(row.parent)
+  if(rows)rows.push(row)
+  else f.byParent.set(row.parent,[row])
+  f.parts.push(row)
+}
+function merge(row:Sample,slip:number,travel:number){
+  row.slip=Math.max(row.slip,slip)
+  row.travel=Math.max(row.travel,travel)
+}
+// A quiet contact cannot go to the mixer or observers. Reuse its buffers
+// only once both kinds of event have had a chance to contribute speed.
+class Contact implements Sample{
+  parent!:string
+  step!:number
+  time!:number
+  point={x:0,y:0,z:0}
+  normal!:Vec
+  mass!:number
+  travel!:number
+  slip!:number
+  actor!:string
+  player!:boolean
+  handles:Handle[]=[]
+  parts=['','']
+  raw=['','']
+  inferred=[false,false]
+  pair:[Face,Face]
+  constructor(a:Face,b:Face){this.pair=[a,b]}
+}
 export class Travel{
+  private quiet:Contact[]=[]
+
   active=new Map<string,Track>()
   private pending=new Map<number,Frame>()
   private serial=0
   private frame(step:number){
     let f=this.pending.get(step)
-    if(!f)this.pending.set(step,f={parts:new Map(),ends:[]})
+    if(!f)this.pending.set(step,f=emptyFrame())
     return f
   }
   cancel(parent:string){
-    for(const f of this.pending.values())for(const [key,row] of f.parts)
-      if(row.parent===parent)f.parts.delete(key)
+    for(const f of this.pending.values())if(f.byParent.delete(parent))f.parts=f.parts.filter(row=>row.parent!==parent)
   }
   add(row:Sample){
-    const parts=this.frame(row.step).parts
-    const key=JSON.stringify([row.parent,row.handles?.map(id),row.parts])
-    const old=parts.get(key)
-    if(old){old.slip=Math.max(old.slip,row.slip);old.travel=Math.max(old.travel,row.travel)}
-    else parts.set(key,row)
+    const f=this.frame(row.step)
+    const old=f.byParent.get(row.parent)?.find(r=>r.handles?.length===row.handles?.length&&
+      (!r.handles||r.handles.every((h,i)=>same(h,row.handles![i])))&&
+      r.parts?.length===row.parts?.length&&(!r.parts||r.parts.every((p,i)=>p===row.parts[i])))
+    if(old)merge(old,row.slip,row.travel)
+    else append(f,row)
   }
   capture(bank:MaterialImpacts,s:PhysicsService,e:Event){
     if(e.kind!=='slide'&&e.kind!=='roll'){
       if(e.kind!=='supportChange'||e.support===null)this.frame(e.step).ends.push(e)
       return
     }
-    const parts=e.parts?.[0],n=e.normal,point=e.point
-    if(!parts||!point||!n||!e.b||!e.materials||!point.every(Number.isFinite)||!(Math.hypot(...n)>0))return
-    const h=[e.a,e.b],states=h.map(x=>s.read(x))
-    if(h.some((x,i)=>!states[i]&&x.owner!=='world')||
-      h.every(x=>x.owner.startsWith('rig/'))&&e.a.id===e.b.id)return
-    const im=states.reduce((a,v)=>a+(free(v?.mode)?1/v!.mass:0),0)
-    const mass=im?1/im:states.find(v=>v?.mode==='driven')?.mass
+    const {a,b,normal:n,point,materials}=e,parts=e.parts?.[0]
+    if(!parts||!point||!n||!b||!materials||a.id===b.id&&a.owner.startsWith('rig/')&&b.owner.startsWith('rig/'))return
+    const length=Math.hypot(n[0],n[1],n[2])
+    if(!(length>0)||!point.every(Number.isFinite))return
+    const left=state(s,a),right=state(s,b)
+    if(!left&&a.owner!=='world'||!right&&b.owner!=='world')return
+    const freeA=free(left?.mode),freeB=free(right?.mode)
+    const im=(freeA?1/left!.mass:0)+(freeB?1/right!.mass:0)
+    const mass=im?1/im:left?.mode==='driven'?left.mass:right?.mode==='driven'?right.mass:undefined
     if(!mass)return
-    const velocities=states.map(v=>v?.velocity??[0,0,0])
-    const relative=velocities[0].map((x,i)=>x-velocities[1][i])
-    const along=relative.reduce((a,x,i)=>a+x*n[i],0)/Math.hypot(...n)**2
-    const travel=e.kind==='roll'?Math.hypot(...relative.map((x,i)=>x-along*n[i])):0
-    const world=h.findIndex(x=>x.owner==='world')
-    const parent=world<0?JSON.stringify(h.map(id).sort()):JSON.stringify([id(h[1-world]),'world',states[1-world]?.level])
+    const u=left?.velocity??still,v=right?.velocity??still
+    let travel=0
+    if(e.kind==='roll'){
+      const x=u[0]-v[0],y=u[1]-v[1],z=u[2]-v[2]
+      const along=(x*n[0]+y*n[1]+z*n[2])/length**2
+      travel=Math.hypot(x-along*n[0],y-along*n[1],z-along*n[2])
+    }
+    const parent=a.owner==='world'?seam(b,right?.level):b.owner==='world'?seam(a,left?.level):
+      JSON.stringify([identity(a).id,identity(b).id].sort())
     const pinned=this.active.get(parent)?.shot.handles?.[0]
-    const order=[0,1].sort((a,b)=>pinned?Number(same(h[b],pinned))-Number(same(h[a],pinned)):
-      Number(free(states[b]?.mode))-Number(free(states[a]?.mode))||
-      Math.hypot(...velocities[b])-Math.hypot(...velocities[a])||(id(h[a])<id(h[b])?-1:1))
-    const mover=h[order[0]],faces=order.map(i=>bank.resolve(h[i],parts[i],point,e.materials![i]))
-    const [x,y,z]=point
-    this.add({parent,step:e.step,time:e.time,point:{x,y,z},normal:n,mass,travel,slip:e.slip??0,
-      actor:mover.owner==='throws'?'throws/player':JSON.stringify([mover.owner,mover.id]),
-      player:h.some(x=>x.id==='player'||x.owner==='throws'),handles:order.map(i=>h[i]),
-      parts:order.map(i=>parts[i]),raw:order.map(i=>e.materials![i]),inferred:faces.map(f=>f.inferred),
-      pair:[faces[0].material,faces[1].material]})
+    const flip=pinned?same(b,pinned)&&!same(a,pinned):freeA!==freeB?freeB:
+      (Math.hypot(u[0],u[1],u[2])-Math.hypot(v[0],v[1],v[2])||(identity(b).id<identity(a).id?-1:1))<0
+    const i=flip?1:0,j=1-i,mover=flip?b:a,other=flip?a:b,slip=e.slip??0
+    const f=this.frame(e.step),prior=f.byParent.get(parent)
+    if(prior)for(let k=0;k<prior.length;k++){
+      const row=prior[k]
+      if(row.handles?.length===2&&same(row.handles[0],mover)&&same(row.handles[1],other)&&
+        row.parts?.length===2&&row.parts[0]===parts[i]&&row.parts[1]===parts[j]){
+        merge(row,slip,travel)
+        return
+      }
+    }
+    const first=bank.resolve(mover,parts[i],point,materials[i]),second=bank.resolve(other,parts[j],point,materials[j])
+    const row=this.quiet.pop()??new Contact(first.material,second.material)
+    row.parent=parent;row.step=e.step;row.time=e.time
+    row.point.x=point[0];row.point.y=point[1];row.point.z=point[2]
+    row.normal=n;row.mass=mass;row.travel=travel;row.slip=slip
+    row.actor=identity(mover).actor
+    row.player=a.id==='player'||b.id==='player'||a.owner==='throws'||b.owner==='throws'
+    row.handles[0]=mover;row.handles[1]=other
+    row.parts[0]=parts[i];row.parts[1]=parts[j]
+    row.raw[0]=materials[i];row.raw[1]=materials[j]
+    row.inferred[0]=first.inferred;row.inferred[1]=second.inferred
+    row.pair[0]=first.material;row.pair[1]=second.material
+    append(f,row)
   }
   flush(s:PhysicsService,now:number,epoch:number,emit:(shot:Moving,end?:string)=>void){
     if(!this.pending.size&&!this.active.size)return
     const frames=this.pending
     this.pending=new Map()
-    if((frames.size||this.active.size)&&s.tick!==undefined&&!frames.has(s.tick))frames.set(s.tick,{parts:new Map(),ends:[]})
+    if(s.tick!==undefined&&!frames.has(s.tick))frames.set(s.tick,emptyFrame())
     for(const [step,{parts,ends}] of [...frames].sort(([a],[b])=>a-b)){
       const winners=new Map<string,Moving>()
-      for(const row of parts.values()){
+      for(const row of parts){
         const scale=motion(row.mass,row.slip,row.travel)
-        if(!scale)continue
+        if(!scale){
+          if(row instanceof Contact&&this.quiet.length<256)this.quiet.push(row)
+          continue
+        }
         const old=winners.get(row.parent)
         if(!old||old.gain<scale.gain||old.gain===scale.gain&&JSON.stringify(row.parts)<JSON.stringify(old.parts))
           winners.set(row.parent,{...row,...scale,closing:0,energy:0,firm:false,key:'',attack:false})
