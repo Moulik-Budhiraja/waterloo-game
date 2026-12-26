@@ -1,3 +1,4 @@
+import {aperture} from './portal.ts'
 import {Group,Mesh,PointLight,DoubleSide,Vector3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import type {Context} from '../feature-modules/index.ts'
@@ -35,7 +36,13 @@ export function windowQA(ctx:Context,service:SoftFurnishings){
   }
   ctx.scene.add(parent)
  }
+ let restore:(()=>void)[]=[]
+ function detail(mode:string){
+  for(const off of restore.splice(0))off()
+  if(mode!=='full')restore=[view.field,view.rail].map(mesh=>aperture(mesh,parent,1.2,1.2))
+ }
  function reset(){
+  detail('full')
   service.openings.release(id)
   parent.removeFromParent()
   for(const child of hidden.splice(0))child.visible=true
@@ -82,5 +89,5 @@ export function windowQA(ctx:Context,service:SoftFurnishings){
   }
   return state()
  }
- return {prepare,reset,state,act,async stage(k:Treatment){kind=k;fraction=0;await load();return state()}}
+ return {detail,visible:(show:boolean)=>{view.root.visible=show},prepare,reset,state,act,async stage(k:Treatment){kind=k;fraction=0;await load();return state()}}
 }

@@ -46,7 +46,7 @@ export function definition(api:Furniture,k:Treatment,w:number,h:number){
  if(!result.ok)throw Error(JSON.stringify(result.errors))
  return result.definition
 }
-export type Opening={id:string,kind:Treatment,width:number,height:number,depth?:number,room:Room,
+export type Opening={singleAperture?:boolean,persistent?:boolean,endpoint?:()=>number,id:string,kind:Treatment,width:number,height:number,depth?:number,room:Room,
  changed?:(f:number,receipt:string,revision:number)=>void,approved:(depth:number)=>boolean,privateStudent?:boolean}
 export function fitOpening(api:Furniture,o:Opening){
  const {kind,width,height,room}=o
@@ -64,9 +64,10 @@ export function fitOpening(api:Furniture,o:Opening){
  }
 }
 export type Grant={reserve:()=>boolean,contact:()=>boolean,release:()=>void,clear:(from:number,to:number)=>boolean}
-export function operation(kind:Treatment,initial:number,commit:(f:number,receipt:string)=>void){
+export function operation(kind:Treatment,initial:number,commit:(f:number,receipt:string)=>void,prior?:string){
  let f=initial,held:Grant|undefined,touched=false
  const receipts=new Map<string,number>()
+ if(prior)receipts.set(prior,initial)
  function withdraw(){
   const g=held
   held=undefined;touched=false;g?.release()

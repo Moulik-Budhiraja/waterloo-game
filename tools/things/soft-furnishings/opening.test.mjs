@@ -130,3 +130,24 @@ test('mounted meshes, both sight directions, atomic refresh and release',async()
  }finally{globalThis.fetch=old;service.clear()}
  assert.equal(readers,0);assert.equal(parent.children.length,0)
 })
+test('persistent roller resumes a partial close and ignores the last receipt',async()=>{
+ const old=globalThis.fetch,signal=new AbortController().signal,parent=new Group()
+ globalThis.fetch=async url=>new Response(readFileSync('public'+url))
+ const saved=new Map(),o={kind:'roller',id:'permanent',persistent:true,endpoint:()=>1,room:ceiling(),approved:()=>true,width:1200,height:1200}
+ let writes=0
+ const open=()=>windows(api,()=>({pack:{arrays:[{},{}]},ready:Promise.resolve(),release(){},attach(){return ()=>{}}}),signal,saved,()=>writes++)
+ let runtime=open()
+ try{
+  const grant={clear:()=>true,reserve:()=>true,contact:()=>true,release(){}}
+  const {motion}=await runtime.mount(o,parent,0)
+  assert(motion.start(grant)&&motion.contact(grant)&&motion.move(grant,.5,'half'))
+  runtime.clear()
+  runtime=open()
+  const next=await runtime.mount(o,parent,0)
+  assert.equal(next.motion.fraction(),.5)
+  assert.equal(saved.get(o.id).endpoint,1)
+  assert(next.motion.move(grant,.5,'half'))
+  assert(!next.motion.move(grant,1,'half'))
+  assert.equal(writes,1)
+ }finally{runtime.clear();globalThis.fetch=old}
+})

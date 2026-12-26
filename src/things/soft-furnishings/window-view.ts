@@ -1,3 +1,4 @@
+import {aperture} from './portal.ts'
 import {DoubleSide,Mesh,MeshStandardMaterial,Raycaster,Vector3,Group,MeshDepthMaterial,RGBADepthPacking} from 'three'
 import {loadLevel} from '../asset-pipeline/index.ts'
 import type {Furniture,Vec} from '../furniture-asset-contract/index.ts'
@@ -60,11 +61,15 @@ export function deform(mesh:Mesh,k:Treatment,w:number,h:number){
  }
 }
 export type Sight={from:Vec,to:Vec}
-export function windows(api:Furniture,open:()=>Materials,signal:AbortSignal){
+export function windows(api:Furniture,open:()=>Materials,signal:AbortSignal,
+ saved=new Map<string,{pattern:number,revision:number,receipt:string,fraction?:number,endpoint?:number}>(),checkpoint=()=>{}){
  const live=new Map<string,View>(),pending=new Map<string,AbortController>()
  type View=Awaited<ReturnType<typeof mount>>
  async function mount(o:Opening,parent:Group,f:number,pattern=0,after?:()=>Promise<void>){
   const {id,kind:k,width:w,height:h}=o
+  const prior=o.persistent?saved.get(id):undefined
+  f=prior?.fraction??f
+  pattern=prior?.pattern??pattern
   const proposal=fitOpening(api,o)
   if(!proposal||!id||fixed(k)&&f!==0)throw Error('Unapproved covering')
   dimensions(k,w,h,f)
@@ -115,11 +120,17 @@ export function windows(api:Furniture,open:()=>Materials,signal:AbortSignal){
    root.position.set(0,h/2000,proposal.depth/1000)
    const pose=deform(field,k,w,h)
    pose(f)
-   let revision=1
+   let revision=prior?.revision??1
    const motion=operation(k,f,(next,receipt)=>{
-    pose(next);revision++;o.changed?.(next,receipt,revision)
-   })
+    pose(next);revision++
+    if(o.persistent){
+     saved.set(id,{pattern,revision,receipt,fraction:next,endpoint:o.endpoint?.()??next})
+     checkpoint()
+    }
+    o.changed?.(next,receipt,revision)
+   },prior?.receipt)
    cleanup.push(motion.withdraw)
+   if(o.singleAperture)for(const mesh of [rail,field])cleanup.push(aperture(mesh,parent,w/1000,h/1000))
    function sample(ray:Sight){
     if(dead)return
     const from=new Vector3(...ray.from),dir=new Vector3(...ray.to).sub(from),distance=dir.length()

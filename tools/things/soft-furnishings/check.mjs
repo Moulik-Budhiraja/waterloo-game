@@ -24,7 +24,7 @@ await withViewBuild(out,async root=>{
   const [line]=await once(server.stdout,'data')
   const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa'
   browser=await chromium.launch({channel:'chrome',timeout:240000,headless:true,args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
-  for(const mode of [4,5,45].includes(n)?(n===5?['night']:['day','night']):['room']){
+  for(const mode of n===678?['day','night','room']:[4,5,45].includes(n)?(n===5?['night']:['day','night']):['room']){
    const room=mode==='room',night=mode==='night'
    const sky=night?'Rain':'Clear',minute=night?1260:room?720:780
    const clock=Date.parse(room?'2026-12-19T17:00:00Z':night?'2026-10-07T01:00:00Z':'2026-10-06T17:00:00Z')
@@ -129,6 +129,12 @@ await withViewBuild(out,async root=>{
      report[name]={calls:r.calls,triangles:r.triangles,blocked:r.blocked,equal:r.a===r.b}
      console.log(name,report[name])
     }
+   }
+   if(n===678){
+    await (await import('./survey.mjs')).survey({page,room,mode,out,report,kit,call,shoot})
+    await page.close()
+    assert.deepEqual(errors,[])
+    continue
    }
    if(!room){
     const lab=(method,...args)=>page.evaluate(([method,args])=>window.windowLab[method](...args),[method,args])

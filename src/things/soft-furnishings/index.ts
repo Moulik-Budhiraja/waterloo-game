@@ -1,3 +1,4 @@
+import {joinSlots,census} from './supply.ts'
 import {windows,type Sight} from './window-view.ts'
 import {Mesh,Group} from 'three'
 import {loadLevel,costFor} from '../asset-pipeline/index.ts'
@@ -13,19 +14,20 @@ export type Request={id:string,city:string,building:string,unit:string,level:num
  pose:Pose,wear:'clean'|'used'|'worn',exposure?:0|250|600}
 export type Context=Support&{parent:Group,consent:()=>boolean,issued?:{placement:Placement,providers:Providers},
  afterBinding?:()=>Promise<void>,adopt?:(id:string)=>()=>void}
-type Change={pattern:number,receipt:string,revision:number}
+type Change={fraction?:number,endpoint?:number,pattern:number,receipt:string,revision:number}
 type Saved=[string,Change][]
 const valid=(n:number)=>Number.isInteger(n)&&n>=0&&n<=192
 export function accepts(x:unknown):x is Saved{
  return Array.isArray(x)&&x.every(row=>Array.isArray(row)&&row.length===2&&typeof row[0]==='string'&&row[0]&&
-  row[1]&&valid(row[1].pattern)&&Number.isSafeInteger(row[1].revision)&&row[1].revision>=2&&
+  row[1]&&[row[1].fraction,row[1].endpoint].every(f=>f===undefined||Number.isFinite(f)&&f>=0&&f<=1)&&valid(row[1].pattern)&&Number.isSafeInteger(row[1].revision)&&row[1].revision>=2&&
   typeof row[1].receipt==='string'&&row[1].receipt)&&new Set(x.map(r=>r[0])).size===x.length
 }
 type Event={event:'ready'|'changed'|'removed'|'failed',id:string,cause:string,old:number,revision:number,receipt:string}
 export function furnishings(api:Furniture,open:()=>Materials,signal:AbortSignal,saved:Saved=[],checkpoint=()=>{}){
- const openings=windows(api,open,signal)
+
  const defs=new Map(models.map(m=>[m,stock(api,m)]))
  const overrides=new Map(saved)
+ const openings=windows(api,open,signal,overrides,checkpoint)
  const listeners=new Set<{event:string,fn:(e:Event)=>void}>()
  let busy=false,generation=0
  function emit(e:Event){
@@ -139,7 +141,7 @@ export function furnishings(api:Furniture,open:()=>Materials,signal:AbortSignal,
   for(const t of [...staged,...active.values()])release(t)
   openings.clear();listeners.clear()
  }
- return {openings,plan,stage,publish,release,apply,clear,
+ return {joinSlots,census,openings,plan,stage,publish,release,apply,clear,
   catalogue:(filter?:Parameters<Furniture['catalogue']>[0])=>api.catalogue({...filter,family:'soft-furnishings'}),
   read:(id:string,observer:(id:string)=>boolean)=>observer?.(id)?active.get(id)?.record:undefined,
   sample:(id:string,ray:Sight)=>active.has(id)?{direct:1,diffuse:1}:openings.sample(id,ray),
