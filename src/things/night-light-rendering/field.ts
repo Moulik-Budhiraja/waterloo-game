@@ -10,7 +10,8 @@ import {requireLight,world,type Source} from './photometry.ts'
 // lists of sample offsets and static barriers share the same nearest sampler.
 // Grow by whole 8192-sample pages, never by dropping entries from a full bin.
 export const page=8192,width=256,glowStride=12
-type Sample={s:Source,p:Source['position'],start:number,count:number}
+type Beam={left:number,right:number,front:number,back:number}
+type Sample={s:Source,p:Source['position'],start:number,count:number,beam?:Beam}
 export type Field=ReturnType<typeof pack>
 
 // A displayed page lives in the texture's restoration copy. Recycle the
@@ -32,6 +33,22 @@ export class MotionBuffers {
 // Reserve the moving tail when writing the stationary page so the renderer
 // can use the same allocation for the WebGL context restoration copy.
 export function motionRows(height:number){return Math.ceil(height/64)*64}
+
+// A unit ray at angle t from the beam axis differs from that axis by at
+// most 2*sin(t/2) in each component. Pad the angle and origin for highp
+// rounding and keep the full five-metre lens search around the emitter.
+function footprint(s:Source,p:Source['position'],reuse?:Beam){
+  const {axis,outer,rangeM:r}=s
+  if(s.kind!=='spot'||!axis||!outer||outer>45||r<6||r>512||
+    Math.max(Math.abs(p.x),Math.abs(p.y),Math.abs(p.z))>1e5)return
+  const spread=2*Math.sin((outer+1)*Math.PI/360)
+  const beam=reuse??{left:0,right:0,front:0,back:0}
+  beam.left=p.x+Math.max(-r,Math.min(-5.2,r*(axis.x-spread)-.2))
+  beam.right=p.x+Math.min(r,Math.max(5.2,r*(axis.x+spread)+.2))
+  beam.front=p.z+Math.max(-r,Math.min(-5.2,r*(axis.z-spread)-.2))
+  beam.back=p.z+Math.min(r,Math.max(5.2,r*(axis.z+spread)+.2))
+  return beam
+}
 
 // Index slab edges by south coordinate and apertures by distance along
 // their wall. A horizontal parity ray needs only edges crossing its row.
@@ -108,7 +125,9 @@ function touchesBoundary(rings:NonNullable<Obstacle['slab']>,x:number,z:number,r
   return false
 }
 
-function link(w:Obstacle,p:Source['position'],r:number,mobile:boolean,barriers:Map<Obstacle,number>,references:number[]){
+function link(w:Obstacle,p:Source['position'],r:number,mobile:boolean,barriers:Map<Obstacle,number>,references:number[],beam?:Beam){
+  if(beam&&(Math.max(w.a[0],w.b[0])+w.r<beam.left||Math.min(w.a[0],w.b[0])-w.r>beam.right||
+    Math.max(w.a[1],w.b[1])+w.r<beam.front||Math.min(w.a[1],w.b[1])-w.r>beam.back))return
   if(w.slab){
     const dy=p.y-w.base
     if(Math.abs(dy)>=r)return
@@ -180,23 +199,24 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
       front=Math.min(front,p.z-r);back=Math.max(back,p.z+r)
       const start=references.length
       const local=r<=512&&Math.max(Math.abs(p.x),Math.abs(p.z))<1e12
+      const old=samples[count]
+      const beam=moving&&s.kind==='spot'?footprint(s,p,old?.beam):undefined
       if(local&&physics&&cache&&s.samples.length===1){
-        if(s.enabled)for(const w of cache.candidates(s.key,p,r,physics,optics))link(w,p,r,!!moving,barriers,references)
+        if(s.enabled)for(const w of cache.candidates(s.key,p,r,physics,optics))link(w,p,r,!!moving,barriers,references,beam)
       }else{
         if(optics&&local){
-          if(floors)for(const w of floors(p,r))link(w,p,r,!!moving,barriers,references)
-          else for(const w of new Set(optics.slabs.around(p.x,p.z,r)))link(w,p,r,!!moving,barriers,references)
+          if(floors)for(const w of floors(p,r))link(w,p,r,!!moving,barriers,references,beam)
+          else for(const w of new Set(optics.slabs.around(p.x,p.z,r)))link(w,p,r,!!moving,barriers,references,beam)
         }
         if(local&&fixed&&s.enabled){
-          for(const candidates of fixed)for(const w of candidates(p,r))link(w,p,r,!!moving,barriers,references)
+          for(const candidates of fixed)for(const w of candidates(p,r))link(w,p,r,!!moving,barriers,references,beam)
         }else if(physics&&s.enabled)for(const bounds of groups){
           const near=local?new Set(bounds.grid.around(p.x,p.z,r)):new Set(Array.from(bounds.grid.cells.values()).flat())
-          for(const w of near)link(optics?.wall(w)??w,p,r,!!moving,barriers,references)
+          for(const w of near)link(optics?.wall(w)??w,p,r,!!moving,barriers,references,beam)
         }
       }
-      const old=samples[count]
-      if(old){old.s=s;old.p=p;old.start=start;old.count=references.length-start}
-      else samples.push({s,p,start,count:references.length-start})
+      if(old){old.s=s;old.p=p;old.start=start;old.count=references.length-start;old.beam=beam}
+      else samples.push({s,p,start,count:references.length-start,beam})
       count++
     }
     ids.push(s.owner+'/'+s.id)
@@ -225,9 +245,9 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
   const mobile=moving?buffers?.cells??new MovingCells():undefined
   mobile?.begin(nx,nz,samples.length+moving!.length)
   for(let i=0;i<samples.length;i++){
-    const {s,p}=samples[i],r=s.rangeM
-    const x0=Math.floor((p.x-r-left)/cell),x1=Math.floor((p.x+r-left)/cell)
-    const z0=Math.floor((p.z-r-front)/cell),z1=Math.floor((p.z+r-front)/cell)
+    const {s,p,beam}=samples[i],r=s.rangeM
+    const x0=Math.floor(((beam?.left??p.x-r)-left)/cell),x1=Math.floor(((beam?.right??p.x+r)-left)/cell)
+    const z0=Math.floor(((beam?.front??p.z-r)-front)/cell),z1=Math.floor(((beam?.back??p.z+r)-front)/cell)
     if(mobile)mobile.add(x0,x1,z0,z1,i*4,false)
     else for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){
       const key=z*nx+x

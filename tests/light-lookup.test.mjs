@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {refine} from '../src/things/night-light-rendering/cells.ts'
 import {directions} from '../src/things/night-light-rendering/rays.ts'
-import {coarse,MotionBuffers,pack} from '../src/things/night-light-rendering/field.ts'
+import {coarse,MotionBuffers,Neighbourhoods,pack} from '../src/things/night-light-rendering/field.ts'
 import {registry} from '../src/things/night-light-rendering/index.ts'
 import {source,resolve} from '../src/things/night-light-rendering/photometry.ts'
 import {Bounds} from '../src/physics.ts'
@@ -188,6 +188,42 @@ test('sparse moving lighting preserves ordered beams and blockers at odd grid ed
   const empty=pack([],undefined,[],undefined,undefined,scratch)
   assert.equal(empty.headers,0)
   assert(empty.data.every(n=>!n))
+})
+
+test('moving spot cells cover the whole beam and nearby lens probes even when pointing straight up',()=>{
+  const rng=random(),scratch=new MotionBuffers(),p={x:52.9,y:10,z:-26.5}
+  for(let i=0;i<128;i++){
+    const angle=rng()*2*Math.PI,pitch=i<2?Math.PI*(i-.5):Math.PI*(rng()-.5)
+    const dir={x:Math.cos(angle)*Math.cos(pitch),y:Math.sin(pitch),z:Math.sin(angle)*Math.cos(pitch)}
+    const outer=[5,18,45,84][i%4],rangeM=12+rng()*80
+    const light=lamp(1,p,{kind:'spot',inner:1,outer,axis:dir,rangeM})
+    const {data,headers,cell,grid:[left,front,nx]}=pack([light],undefined,[],undefined,undefined,scratch)
+    assert(headers>=0)
+    for(let j=0;j<256;j++){
+      const phase=rng()*Math.PI*2,a=(j%3===0?outer:j%3===1?outer*rng():180*rng())*Math.PI/180
+      const d=(j%3===2?5:rangeM)*(j%2?1:rng()),side=Math.sin(a)*Math.cos(phase)
+      const forward=Math.cos(a)*Math.cos(pitch)-Math.sin(a)*Math.sin(phase)*Math.sin(pitch)
+      const x=p.x+d*(forward*Math.cos(angle)-side*Math.sin(angle))
+      const z=p.z+d*(forward*Math.sin(angle)+side*Math.cos(angle))
+      const bin=Math.floor((x-left)/cell)+nx*Math.floor((z-front)/cell)
+      assert.equal(data[(headers+bin)*4+1],1)
+    }
+    scratch.spare=data
+  }
+})
+
+test('rotating a stationary socket drops only blockers outside the current cone',()=>{
+  const physics={walls:new Bounds(),outdoor:new Bounds(),headers:new Bounds()}
+  for(const x of [-18,18])physics.walls.line([x,-1],[x,1],.1,0,4)
+  const cache=new Neighbourhoods(),scratch=new MotionBuffers()
+  for(const x of [1,-1,1]){
+    const s=lamp(1,{x:0,y:2,z:0},{kind:'spot',inner:8,outer:18,axis:{x,y:0,z:0},rangeM:28})
+    const row=pack([s],physics,[],undefined,cache,scratch)
+    assert.deepEqual(row.data,pack([s],physics,[]).data)
+    assert.equal(row.barriers,1)
+    assert.equal(row.data[row.data[row.data[13]]*4],18*x)
+    scratch.spare=row.data
+  }
 })
 
 test('mobile probes keep source order across wide, rejected and empty updates',()=>{
