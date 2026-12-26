@@ -165,6 +165,6 @@ test('both arms replay identical route inputs and restore the provider after eac
    }finally{stop()}
  }
  const pairs=await paired(session,c,rows,'shop',{maximumMs:30},{})
- assert.deepEqual(contribution(pairs),{percentileMs:0,calls:1,triangles:2,bytes:0})
+ assert.deepEqual(contribution('shop',pairs),{percentileMs:0,calls:1,triangles:2,bytes:0})
  assert.deepEqual(order,[-1,2,2,-1,-1,2].flatMap(t=>[['draw',t],['memory',t]]))
 })

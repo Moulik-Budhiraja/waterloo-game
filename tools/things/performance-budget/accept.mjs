@@ -60,7 +60,7 @@ export async function verify(n,dir){
          control:{...arm(0,0,0),heap:scene.bytes-v.bytes}
        }))
        await attempt(device+' '+key,key==='equal'?0:1,()=>{
-         const rows=grade('new',device,'budget-quad',contribution(pairs),share).filter(r=>r.over)
+         const rows=grade('new',device,'budget-quad',contribution('new',pairs),share).filter(r=>r.over)
          assert.deepEqual(rows.map(r=>r.metric),key==='equal'?[]:[key])
          assert.equal(grade('scene',device,'budget-quad',scene,cap).some(r=>r.over),false)
          results.push(...rows)

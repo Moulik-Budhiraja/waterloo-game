@@ -133,7 +133,7 @@ await game(out,async fresh=>{
       const rows=full.outputs.map((sample,tick)=>({tick,observations:{'performance-budget':{outputs:{[id]:sample}}}}))
       const pairs=await paired((mode,job)=>session(c,mode,job),c,rows,id,scene)
       save('pairs',pairs)
-      const charge=contribution(pairs)
+      const charge=contribution(id,pairs)
       const limits=ownerLimits(phone?'phone':'laptop',scene)
       const misses=Object.keys(limits).filter(k=>charge[k]>limits[k])
       const totals=pairs.map(({full})=>({p95:percentile(full.intervals),max:Math.max(...full.intervals),

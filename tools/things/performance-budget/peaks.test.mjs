@@ -1,5 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {contribution} from './ledger.mjs'
 import {stressCase,validatePeak,measuredPeak,submissionMetrics} from './peaks.mjs'
 
 function sample(owner,ids,work={},calls=0,triangles=0){
@@ -95,6 +96,31 @@ test('night stress requires all four floors alongside the live city',()=>{
  ])assert.throws(()=>verify(change))
 })
 
+// Each lighting handle costs 28 bytes. Whole-scene peaks differ by 400.
+function lightPairs(owner,ticks){
+ const ambient=owner==='ambient-light-and-occlusion'
+ function arm(control,i){
+   const startup={owner,control,count:ticks+1}
+   const data={usedSize:1,embedderHeapUsedSize:0,backingStorageSize:0}
+   const worker=ambient&&!control
+   const sample=tick=>({tick,id:'page',data,workers:[],started:+worker,bytes:1})
+   const samples=['ready',...Array.from({length:ticks+1},(_,j)=>j),'drain'].map(sample)
+   const disposals=worker?[{...sample('load'),before:0,retiring:1,bytes:2,workers:[{key:1,id:'worker',data}]}]:[]
+   const base=control?100:472,storage=control?100:500,heap=worker?2:1
+   const events=[[-1,'other',0,base,base,1]],claims=[]
+   if(!control){
+     events.push([-1,'3553:0',0,16,488,2],[-1,'3553:0',0,12,500,3])
+     claims.push([2,owner,ambient?'field':'pools',1],[3,owner,ambient?'substrates':'pools',2])
+   }
+   const graphics={peak:storage,live:storage,events,claims}
+   return {heap,storage,startup,draws:Array(ticks+1).fill([10,20]),spans:Array(ticks+1).fill(0),
+     intervals:Array(ticks).fill(16),parity:Array(ticks+1).fill('same'),
+     memory:{generation:i+'/'+control,startup:{...startup},samples,disposals,heap,bytes:heap+storage,graphics}}
+ }
+ return ['full','control','full'].map((order,i)=>({order,exclusive:Array(ticks).fill(0),
+   full:{...arm(false,i),calls:0,triangles:0,graphics:28},control:arm(true,i)}))
+}
+
 test('a diagnostic population cannot cover another case or replace measured controls',()=>{
  const owner='campus-room-registry',id=stressCase(owner),ids=['dc','mc']
  const d={owner,cases:[id],peak:2,resources:['detail'],batches:[],active:ids}
@@ -109,6 +135,21 @@ test('a diagnostic population cannot cover another case or replace measured cont
  assert.equal(measuredPeak(d,{...c,id:'budget-quad'},runs,pairs,record),false)
  assert.equal(measuredPeak(d,c,runs,pairs),false)
  assert.ok(measuredPeak(d,c,runs,pairs,record))
+ const wrong=lightPairs('night-light-rendering',c.ticks)
+ assert.equal(contribution('night-light-rendering',wrong).bytes,28)
+ for(const {full,control} of wrong)for(const side of [full,control])
+   Object.assign(side,{owner,caseId:id,device:c.device,active:side===full?ids:[]})
+ assert.throws(()=>contribution(owner,wrong),/Unexpected lighting evidence/)
+ assert.throws(()=>measuredPeak(d,c,runs,wrong,record),/Unexpected lighting evidence/)
+ const stripped=structuredClone(wrong)
+ for(const {full,control} of stripped)for(const side of [full,control]){
+   delete side.startup
+   delete side.memory
+ }
+ assert.throws(()=>contribution(owner,stripped),/graphics charge/)
+ for(const p of stripped)p.full.graphics=400
+ assert.equal(contribution(owner,stripped).bytes,400)
+ assert.ok(measuredPeak(d,c,runs,stripped,record))
  for(const mutate of [
    (r,p)=>p.pop(),(r,p)=>p[1].full.active=['dc'],r=>r[1].draw.inventory[0].active=[],
    (r,p)=>p[2].control.active=ids,(r,p)=>p[2].control.owner='other',(r,p)=>p[0].full.caseId='budget-quad',
@@ -125,10 +166,21 @@ test('ambient coverage needs both declared resources on each of the three runs',
  const d={owner:'ambient-light-and-occlusion',cases:['budget-quad','budget-shops'],
    peak:2,resources:['substrates','field'],active:['substrates','field']}
  const runs=Array.from({length:3},()=>({draw:{inventory:[structuredClone(d)]}}))
- const pairs=[{},{},{}]
- const covered=(r,p=pairs,descriptor=d)=>measuredPeak(descriptor,{id:'budget-quad'},r,p)
+ const pairs=lightPairs(d.owner,1)
+ const covered=(r,p=pairs,descriptor=d)=>measuredPeak(descriptor,{id:'budget-quad',ticks:1},r,p)
  runs[1].draw.inventory[0].active.reverse()
  assert.ok(covered(runs))
+ const crossed=lightPairs('night-light-rendering',1)
+ assert.throws(()=>covered(runs,crossed),/lighting owner/)
+ assert.throws(()=>contribution(d.owner,crossed),/lighting owner/)
+ for(const change of [
+   a=>{a.memory.startup.owner='night-light-rendering'},a=>{a.startup.control=true},
+   a=>{delete a.startup;delete a.memory}
+ ]){
+   const bad=structuredClone(pairs)
+   change(bad[1].full)
+   assert.throws(()=>contribution(d.owner,bad),/lighting/)
+ }
  assert.equal(covered(runs.slice(1)),false)
  assert.equal(covered(runs,pairs.slice(1)),false)
  assert.equal(covered(runs,pairs,{...d,resources:['a','b']}),false)

@@ -270,8 +270,10 @@ export function measuredPeak(d,c,runs,pairs,record){
  if(!fixture){
    if(owner!=='ambient-light-and-occlusion'||peak!==2||samples.length!==3||pairs?.length!==3)return false
    const complete=ids=>Array.isArray(ids)&&ids.length===2&&ids.includes('substrates')&&ids.includes('field')
-   return complete(d.resources)&&samples.every(item=>item?.peak===peak&&item.cases?.includes(c.id)&&
-     complete(item.resources)&&complete(item.active))
+   if(!complete(d.resources)||!samples.every(item=>item?.peak===peak&&item.cases?.includes(c.id)&&
+     complete(item.resources)&&complete(item.active)))return false
+   for(const pair of pairs)verifyPairCosts(owner,pair,c.ticks)
+   return true
  }
  if(c.id!==fixture||!record)return false
  validatePeak(d,c.device,record)
@@ -284,7 +286,8 @@ export function measuredPeak(d,c,runs,pairs,record){
    assert.ok(item)
    sameIds(item.active,expected)
  }
- for(const {full,control,exclusive} of pairs){
+ for(const pair of pairs){
+   const {full,control}=pair
    for(const side of [full,control]){
      assert.deepEqual([side.owner,side.device,side.caseId],[owner,c.device,fixture])
      assert.equal(side.draws.length,c.ticks+1)
@@ -296,7 +299,7 @@ export function measuredPeak(d,c,runs,pairs,record){
      assert.deepEqual(control.active,[])
      assert.ok(full.calls===0&&full.triangles===0)
    }
-   verifyPairCosts({full,control,exclusive},c.ticks)
+   verifyPairCosts(owner,pair,c.ticks)
  }
  return true
 }

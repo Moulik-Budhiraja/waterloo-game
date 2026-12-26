@@ -126,7 +126,7 @@ export async function audit(dir,job,accepted){
      const pairs=read(file)
      for(const p of pairs)assert.equal(p.full.intervals.length,c.ticks)
      if(lightingOwner(owner))inspectLightingPairs(owner,pairs,c.ticks,generations)
-     const costs=contribution(pairs)
+     const costs=contribution(owner,pairs)
      costs.percentileMs*=scale
      shares[id][owner]=ownerLimits(device,scenes[id],costs)
      const cap=accepted?.shares[id]?.[owner]??(accepted?ownerLimits(device,limits):shares[id][owner])

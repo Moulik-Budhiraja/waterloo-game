@@ -30,9 +30,9 @@ test('paired controls preserve workload and exclusive floor',()=>{
    const pairs=['full','control','full'].map(order=>({order,exclusive:[.5],
      full:{intervals:[17],heap:20,graphics:10,calls:1,triangles:8,parity:[0,1],storage:12,draws:[[1,8],[1,8]],spans:[0,.5]},
      control:{intervals:[ms],heap:22,parity:[0,1],storage:2,draws:[[0,0],[0,0]],spans:[0,0]}}))
-   assert.equal(contribution(pairs).percentileMs,want)
+   assert.equal(contribution('lamp',pairs).percentileMs,want)
    pairs[0].control.parity[1]='different'
-   assert.throws(()=>contribution(pairs))
+   assert.throws(()=>contribution('lamp',pairs))
  }
 })
 test('stale completion ignored and corrupt response rejected',()=>{
@@ -138,8 +138,8 @@ test('raw paired draws, exclusive spans and storage must agree with every summar
    full:{...arm(),draws:[[1010,70],[21,2000015],[10,15]],spans:[200,-0,99],calls:1000,triangles:2000000,
      storage:125,graphics:25},control:arm()}))
  const expected={percentileMs:99,calls:1000,triangles:2000000,bytes:25}
- assert.deepEqual(contribution(pairs),expected)
- assert.deepEqual(contribution(JSON.parse(JSON.stringify(pairs))),expected)
+ assert.deepEqual(contribution('lamp',pairs),expected)
+ assert.deepEqual(contribution('lamp',JSON.parse(JSON.stringify(pairs))),expected)
  const stripped=structuredClone(pairs)
  for(const {full,control} of stripped)for(const side of [full,control]){
    side.parity='same'
@@ -147,7 +147,7 @@ test('raw paired draws, exclusive spans and storage must agree with every summar
    delete side.spans
    delete side.storage
  }
- assert.throws(()=>contribution(stripped))
+ assert.throws(()=>contribution('lamp',stripped))
  for(const mutate of [
    p=>p.full.calls=0,p=>p.full.triangles=0,p=>p.full.graphics=0,p=>p.exclusive[1]=0,
    p=>p.full.spans.pop(),p=>p.control.spans.pop(),p=>p.control.draws.pop(),p=>p.control.draws[1][0]=22,
@@ -156,6 +156,6 @@ test('raw paired draws, exclusive spans and storage must agree with every summar
  ]){
    const bad=structuredClone(pairs)
    mutate(bad[1])
-   assert.throws(()=>contribution(bad))
+   assert.throws(()=>contribution('lamp',bad))
  }
 })

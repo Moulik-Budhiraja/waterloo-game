@@ -135,6 +135,6 @@ export async function paired(session,c,rows,owner,scene,share){
    pairs[0].recordings=recordings
    inspectLightingPairs(owner,pairs,c.ticks)
  }
- contribution(pairs)
+ contribution(owner,pairs)
  return pairs
 }
