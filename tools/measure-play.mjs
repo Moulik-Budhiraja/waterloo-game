@@ -324,9 +324,16 @@ async function measure(root,{frames,warmup,phone=false,night=false,shops=false,s
     if(errors.length)throw Error(errors.join('\n'))
     const end=await buffer()
     if(!size[0]||!size[1]||end.some((v,i)=>v!==size[i]))throw Error('Drawing buffer changed during measurement')
+    const graphics=await page.locator('#scene').evaluate(canvas=>{
+      const gl=canvas.getContext('webgl2')
+      if(!gl||gl.isContextLost())throw Error('Scene graphics context lost')
+      const debug=gl.getExtension('WEBGL_debug_renderer_info')
+      return {renderer:gl.getParameter(debug?.UNMASKED_RENDERER_WEBGL??gl.RENDERER),
+        astc:gl.getSupportedExtensions()?.includes('WEBGL_compressed_texture_astc')??false}
+    })
     const fields=['interval','calls','triangles','cubeCalls','cubeTriangles']
     const summary=Object.fromEntries(fields.map(k=>[k,distribution(rows.map(r=>r[k]))]))
-    return {revision,browser:browser.version(),viewport,buffer:size,phone,night,shops,seed,route,frames,warmup,startupMs,lightingMs,travel,
+    return {revision,browser:browser.version(),graphics,viewport,buffer:size,phone,night,shops,seed,route,frames,warmup,startupMs,lightingMs,travel,
       cpuMsPerFrame:cpuCosts(before,after,frames),...summary,heap,retained}
   }finally{
     try{await browser?.close()}finally{
