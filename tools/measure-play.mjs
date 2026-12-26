@@ -15,10 +15,12 @@ import {chrome} from './things/capture-harness/chrome.mjs'
 
 export function options(args){
   const {values:v}=parseArgs({args,options:{
-    build:{type:'string'},phone:{type:'boolean'},night:{type:'boolean'},
+    build:{type:'string'},phone:{type:'boolean'},night:{type:'boolean'},seed:{type:'string',default:'1'},
     frames:{type:'string',default:'120'},warmup:{type:'string',default:'36'},route:{type:'string',default:'idle'}
   }})
   if(!['idle','turn','walk'].includes(v.route))throw Error('Choose idle, walk or turn')
+  if(!/^\d+$/.test(v.seed)||+v.seed>0xffffffff)throw Error('Expected an unsigned 32-bit weather seed')
+  v.seed=+v.seed
   for(const key of ['frames','warmup']){
     if(!/^\d+$/.test(v[key])||+v[key]<1||+v[key]>3600)throw Error('Expected 1 to 3600 frames for '+key)
     v[key]=+v[key]
@@ -102,7 +104,7 @@ export function observe(){
   }
 }
 
-async function measure(root,{frames,warmup,phone=false,night=false,route}){
+async function measure(root,{frames,warmup,phone=false,night=false,seed,route}){
   const revision=createHash('sha256').update(readFileSync(join(root,'main.js'))).digest('hex')
   const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{
     env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
@@ -115,8 +117,12 @@ async function measure(root,{frames,warmup,phone=false,night=false,route}){
       '--mute-audio','--enable-gpu','--disable-accelerated-2d-canvas','--disable-gpu-rasterization',
       ...(process.platform==='darwin'?['--use-angle=metal']:[])]})
     const viewport=phone?{width:844,height:390}:{width:1280,height:720}
+    // A new player gets a random forecast independent of the airport
+    // report. Use the real saved setting so both builds see the same front.
+    const forecast={name:'waterloo.thing.1.weather-system',value:JSON.stringify({version:1,data:{model:1,seed}})}
     const context=await browser.newContext({viewport,isMobile:phone,hasTouch:phone,deviceScaleFactor:1,
-      locale:'en-CA',timezoneId:'America/Toronto'})
+      locale:'en-CA',timezoneId:'America/Toronto',
+      storageState:{cookies:[],origins:[{origin:new URL(url).origin,localStorage:[forecast]}]}})
     const page=await context.newPage(),browserSession=await browser.newBrowserCDPSession()
     const cdp=await context.newCDPSession(page),errors=[]
     const processes=async()=>(await browserSession.send('SystemInfo.getProcessInfo')).processInfo
@@ -158,7 +164,7 @@ async function measure(root,{frames,warmup,phone=false,night=false,route}){
     const retained=await cdp.send('Runtime.getHeapUsage')
     if(errors.length)throw Error(errors.join('\n'))
     const summary=Object.fromEntries(['interval','calls','triangles'].map(k=>[k,distribution(rows.map(r=>r[k]))]))
-    return {revision,browser:browser.version(),viewport,phone,night,route,frames,warmup,startupMs,
+    return {revision,browser:browser.version(),viewport,phone,night,seed,route,frames,warmup,startupMs,
       cpuMsPerFrame:cpuCosts(before,after,frames),...summary,heap,retained}
   }finally{
     try{await browser?.close()}finally{

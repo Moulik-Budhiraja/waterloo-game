@@ -42,7 +42,7 @@ Run `npm run check` and `npm test` for type, geometry and movement checks. After
 
 ### Measure ordinary play
 
-Run `node tools/measure-play.mjs` to start a fresh local test build and play 120 frames after warmup. Use `--phone` for the touch layout, `--night` for evening light, or `--route walk` or `--route turn` to hold a movement key. The game starts at its usual entrance with a fixed weather report. Its clock and simulation keep running.
+Run `node tools/measure-play.mjs` to start a fresh local test build and play 120 frames after warmup. Use `--phone` for the touch layout, `--night` for evening light, or `--route walk` or `--route turn` to hold a movement key. The game starts at its usual entrance with a fixed weather report and forecast seed. The default seed is 1. Use `--seed 7` to include rain in the daytime run. The clock and simulation keep running.
 
 For a comparison, pass `--build /path/to/staged/game` for each version. Use the same Chrome version, device, layout, route, `--warmup` and `--frames`. Run one browser at a time, then repeat in reverse order. Longer runs reduce the effect of loading and compilation. A faster game can cover less distance in a fixed number of frames. Use the recorded courses for exact route comparisons.
 

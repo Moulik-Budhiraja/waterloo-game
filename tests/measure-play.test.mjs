@@ -17,6 +17,10 @@ test('ordinary play reports frame percentiles and process CPU deltas per frame',
   assert.throws(()=>cpuCosts(before,[a,{...b,cpuTime:1}],100),/process changed/)
   assert.throws(()=>options(['--frames','0']))
   assert.throws(()=>options(['--route','teleport']))
+  assert.equal(options([]).seed,1)
+  assert.equal(options(['--seed','0']).seed,0)
+  assert.equal(options(['--seed','4294967295']).seed,4294967295)
+  for(const seed of ['-1','2.5','NaN','4294967296'])assert.throws(()=>options(['--seed',seed]))
   assert.equal(options(['--phone','--night','--route','walk','--frames','60']).frames,60)
 })
 
