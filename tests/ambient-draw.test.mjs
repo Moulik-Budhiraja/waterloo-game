@@ -66,7 +66,7 @@ function setup(t){
       postMessage(batch){
         const {centre,objects}=batch
         batches.push(objects)
-        queueMicrotask(()=>this.onmessage({data:{page:page(centre.x-48,centre.z-48),elapsed:0,stages:{}}}))
+        queueMicrotask(()=>this.onmessage({data:{job:batch.job,page:page(centre.x-48,centre.z-48),elapsed:0,stages:{}}}))
       }
       terminate(){}
     }}

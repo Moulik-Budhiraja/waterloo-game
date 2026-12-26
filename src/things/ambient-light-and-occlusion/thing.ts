@@ -23,7 +23,7 @@ import {texture,span,type Atlas} from './atlas.ts'
 import {bindMaterial,materialBinding,substrates,uniforms} from './shader.ts'
 import {sample} from './read.ts'
 import {actors,contactWriter,separation,type Segment} from './motion.ts'
-import {request,type Result} from './request.ts'
+import {request,standby,type Result} from './request.ts'
 import {collect} from './triangles.ts'
 import {hierarchy} from './trace.ts'
 import {eligible,fixed,kindOf,snapshot,type Mesh} from './scene.ts'
@@ -51,6 +51,7 @@ export default {
     let revision=0,commit='',failure='',generation=0,cost=0,peak=0
     let mode='active',debug=0,started=0,fault=''
     let pending:ReturnType<typeof request>|undefined,staged:Result|undefined
+    const idle=standby()
     let delayed:(()=>boolean)|undefined
     const parked=new Map<Mesh,number>()
     let fleetRows:readonly number[]|undefined
@@ -60,13 +61,13 @@ export default {
     ctx.onCleanup(night.subscribe(id,notice=>{lightRevision=notice.revision}))
     ctx.onCleanup(weather.subscribe(id,notice=>{finishRevision=notice.revision}))
     function cancel(){
-      pending?.cancel();pending=undefined;staged=undefined
+      pending?.cancel();pending=undefined;staged=undefined;idle.clear()
     }
     function refresh(objects:Mesh[],centre:Point,dynamic:Set<Mesh>){
       staged=undefined;failure='';cast=undefined
       const start=now()
       let item:ReturnType<typeof request>
-      try{item=pending=request(snapshot(objects,centre,pageRadius,parked,dynamic),centre,fault==='stall',pending)}
+      try{item=pending=request(snapshot(objects,centre,pageRadius,parked,dynamic),centre,fault==='stall',pending,cache?idle:undefined)}
       catch(error){cancel();throw error}
       started=now()-start
       function publish(result:Result){

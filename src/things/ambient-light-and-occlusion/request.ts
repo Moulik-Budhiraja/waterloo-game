@@ -11,6 +11,32 @@ type Item=Omit<Packet,'mask'>&{mask?:number}
 export type Batch={objects:Item[],masks?:Mask[],buffer:ArrayBuffer,more:boolean}
 type Lease={worker:Worker,job:number}
 
+// Walking often crosses several page boundaries in quick succession.
+// Give the next page a chance to reuse the compiled lighting code. Never
+// keep a packet, scene or callback alive with the parked thread.
+export function standby(){
+  let saved:Lease|undefined,timeout:AbortSignal|undefined
+  function take(){
+    const item=saved
+    if(item){
+      timeout!.removeEventListener('abort',clear)
+      item.worker.onerror=item.worker.onmessageerror=null
+      saved=timeout=undefined
+    }
+    return item
+  }
+  function clear(){take()?.worker.terminate()}
+  function keep(lease:Lease){
+    clear()
+    saved=lease
+    lease.worker.onmessage=null
+    lease.worker.onerror=lease.worker.onmessageerror=clear
+    timeout=AbortSignal.timeout(5000)
+    timeout.addEventListener('abort',clear,{once:true})
+  }
+  return {take,keep,clear}
+}
+
 // A single staging buffer cycles between the threads. The scene keeps
 // every original attribute intact, including shared and interleaved views.
 export function transport(objects:Packet[]){
@@ -66,12 +92,13 @@ export function transport(objects:Packet[]){
 // Defer staging until after this draw (and any synchronous
 // shader links). Superseded requests can then die before starting a worker.
 // The game's paused clock cannot stop either dispatch or the watchdog.
-export function request(objects:Packet[],centre:Point,stall=false,previous?:{handoff:()=>Lease|undefined}){
+export function request(objects:Packet[],centre:Point,stall=false,previous?:{handoff:()=>Lease|undefined},idle?:ReturnType<typeof standby>){
   const {port1,port2}=new MessageChannel()
-  const prior=previous?.handoff(),job=prior?prior.job+1:0
+  const prior=previous?.handoff()??idle?.take(),job=prior?prior.job+1:0
+  let completed=false,aborted=false
   let worker=prior?.worker,cancel=()=>{},disarm=()=>{}
   const ready=new Promise<Result>((resolve,reject)=>{
-    cancel=()=>reject(new DOMException('Surface page cancelled','AbortError'))
+    cancel=()=>{aborted=true;reject(new DOMException('Surface page cancelled','AbortError'))}
     function deadline(stage:string){
       disarm()
       const timeout=AbortSignal.timeout(2000)
@@ -92,7 +119,7 @@ export function request(objects:Packet[],centre:Point,stall=false,previous?:{han
           if(data.stage)deadline(data.stage)
           else if(data.buffer){
             if(data.more)try{send(data.buffer)}catch(error){reject(error)}
-          }else resolve(data)
+          }else{completed=true;resolve(data)}
         }
         worker.onerror=e=>reject(Error(e.message||'Surface worker failed'))
         worker.onmessageerror=()=>reject(Error('Invalid surface page'))
@@ -102,10 +129,13 @@ export function request(objects:Packet[],centre:Point,stall=false,previous?:{han
     }
     port2.postMessage(null)
   }).finally(()=>{
-    port1.close();port2.close();disarm();worker?.terminate();worker=undefined
+    port1.close();port2.close();disarm()
+    if(worker&&completed&&!aborted&&idle)idle.keep({worker,job})
+    else worker?.terminate()
+    worker=undefined
   })
   // Only an immediate replacement can take ownership. Explicit cancellation,
-  // context loss, failure and ordinary completion all retire the thread.
+  // context loss and failure all retire the thread.
   function handoff(){
     cancel()
     if(!worker)return

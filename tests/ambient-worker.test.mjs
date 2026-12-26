@@ -6,7 +6,7 @@ import {directions} from '../src/things/ambient-light-and-occlusion/index.ts'
 import {indexFaces} from '../src/things/ambient-light-and-occlusion/grid.ts'
 import {hierarchy} from '../src/things/ambient-light-and-occlusion/trace.ts'
 import {capacity,collect,eachFace,pageBuilder} from '../src/things/ambient-light-and-occlusion/triangles.ts'
-import {request,transport} from '../src/things/ambient-light-and-occlusion/request.ts'
+import {request,standby,transport} from '../src/things/ambient-light-and-occlusion/request.ts'
 
 const centre={x:-11.25,y:2.125,z:-4.75}
 const channel=(data,stride,offset=0,scale=1)=>({data,stride,offset,scale})
@@ -247,6 +247,64 @@ test('an immediate replacement takes over the worker and rejects late batches, t
   assert.equal(messages,3)
   assert.equal(terminated,1)
   assert.equal(last.handoff(),undefined)
+})
+
+test('only a successful page can lend its thread to a later page and only briefly',async t=>{
+  const prior=globalThis.Worker,timeout=AbortSignal.timeout
+  const idle=standby(),timers=[]
+  t.after(()=>{
+    idle.clear()
+    if(prior)globalThis.Worker=prior
+    else delete globalThis.Worker
+  })
+  t.mock.method(AbortSignal,'timeout',ms=>{
+    if(ms!==5000)return timeout(ms)
+    const ctrl=new AbortController()
+    timers.push(ctrl)
+    return ctrl.signal
+  })
+  let worker,created=0,terminated=0,sent
+  globalThis.Worker=class{
+    constructor(){created++;worker=this}
+    postMessage(batch){sent.resolve(batch.job)}
+    terminate(){terminated++}
+  }
+  const start=async job=>{
+    sent=Promise.withResolvers()
+    const item=request(fixture(),centre,false,undefined,idle)
+    assert.equal(await sent.promise,job)
+    if(job>0)worker.onmessage({data:{job:job-1,page:'stale'}})
+    return item
+  }
+  const done=async job=>{
+    const item=await start(job)
+    worker.onmessage({data:{job,page:'fresh'}})
+    assert.equal((await item.ready).page,'fresh')
+    assert.equal(worker.onmessage,null)
+  }
+  await done(0)
+  await done(1)
+  timers[0].abort()
+  assert.equal(created,1)
+  assert.equal(terminated,0)
+  timers[1].abort()
+  assert.equal(terminated,1)
+  await done(0)
+  const failed=await start(1)
+  worker.onerror({message:'lost'})
+  await assert.rejects(failed.ready,/lost/)
+  assert.equal(terminated,2)
+  const cancelled=await start(0)
+  cancelled.cancel()
+  await assert.rejects(cancelled.ready,{name:'AbortError'})
+  assert.equal(terminated,3)
+  await done(0)
+  worker.onmessageerror()
+  assert.equal(terminated,4)
+  await done(0)
+  idle.clear();idle.clear()
+  assert.equal(terminated,5)
+  assert.equal(created,5)
 })
 
 test('switching a running bake discards incomplete faces and tracing work from both older jobs',async t=>{
