@@ -9,19 +9,44 @@ import {Body} from '../physics-and-ragdoll/body.ts'
 import {chassis,centre} from '../physics-and-ragdoll/wheels.ts'
 import {rowFor,rows,properties} from './rows.ts'
 import {initial,requested} from './model.ts'
+import {steering} from './steering.ts'
 import {playerWheels} from './thing.ts'
 
-test('player takes the row springs, moves on driver requests and saves at the original chassis centre',()=>{
+function setup(powered=false){
   const s=new PhysicsService(),plan={floor:()=>0,blocks:new Grid(),terrain:{at:()=>0},data:{drives:[]}}
   const physics={bodies:s,plan,vehicles:new Bounds(),outdoor:new Bounds(),blocked:()=>false,wet:()=>false,height:()=>0}
   const drive=new Driving(new Grid(52),physics),cam={yaw:0,distance:5,place(){}},player=new Walker()
   const cars=s.connectCars({physics,plan,ground:{},city:{drive,cam},player,checkpoint(){}})
   const c={x:0,y:0,z:0,body:0,a:0,coat:123,matrix:new Matrix4(),parking:{key:'0/0/0',half:.907,len:2.368,top:1.493,walls:[]}}
   rowFor(c,'sedan')
-  const stop=cars.useWheels(playerWheels(()=>drive.car))
+  const stop=cars.useWheels(playerWheels(()=>drive.car,()=>!!drive.moving?.brake,powered?()=>drive.demand:undefined))
   drive.map.add(c,0,0);player.teleport(-1.52,0,0,0)
   assert(drive.enter(c,player,cam))
   s.advance(1)
+  return {s,cars,c,drive,player,cam,stop}
+}
+test('player throttle uses driven tyres and continues the shift through lift-off',()=>{
+  const {s,c,drive,player,cam,stop}=setup(true)
+  try{
+    const frame=forward=>{
+      drive.step(1/60,player,{forward,right:0},cam,[])
+      s.advance(1/60)
+    }
+    for(let i=0;i<180;i++)frame(1)
+    assert(Math.abs(drive.speed*3.6-41)<3)
+    const state=steering.get(c.matrix)
+    assert(state.driveTorque>0&&state.gear===1)
+    for(let i=0;i<200&&!state.shifting;i++)frame(1)
+    assert(state.shifting>0&&state.gear===2)
+    for(let i=0;i<12;i++)frame(0)
+    assert(state.shifting>.27&&state.shifting<.31)
+    for(let i=0;i<19;i++)frame(1)
+    assert.equal(state.shifting,0)
+    assert(state.driveTorque>0)
+  }finally{stop()}
+})
+test('player takes the row springs, moves on driver requests and saves at the original chassis centre',()=>{
+  const {s,cars,c,drive,stop}=setup()
   const state=s.read(cars.handle(c))
   assert.equal(state.mass,1305)
   assert(Math.abs(cars.save()[0].position[1]-centre(0))<1e-6)

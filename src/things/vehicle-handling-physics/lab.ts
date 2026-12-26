@@ -113,6 +113,7 @@ export function install(ctx:Context,fixture:Group){
           e.box.matrixWorldNeedsUpdate=true
         }
         const prev=e.samples.at(-1) as typeof snapshot|undefined
+        if(snapshot.shifting&&!prev?.shifting)e.events.push({type:'shift',from:prev?.gear,to:snapshot.gear,tick})
         if(snapshot.held&&!prev?.held)e.events.push({type:'held',tick})
         for(const [wheel,w] of snapshot.wheels.entries()){
           if(w.locked&&!prev?.wheels[wheel].locked)e.events.push({type:'lock',wheel,tick})

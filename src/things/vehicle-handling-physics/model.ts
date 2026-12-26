@@ -24,7 +24,7 @@ export function attitude(r:HandlingRow,s={pitch:0,roll:0,dp:0,dr:0},ax:number,ay
 export function initial(r:HandlingRow,speed:number){
   let gear=1
   while(gear<r.gears.length&&Math.abs(speed)*r.final*r.gears[gear-1]*30/(Math.PI*r.R)>.97*r.redline)gear++
-  return {gear,rpm:Math.max(r.idle,Math.abs(speed)*r.final*r.gears[gear-1]*30/(Math.PI*r.R)),shifting:0,
+  return {gear,driveTorque:0,rpm:Math.max(r.idle,Math.abs(speed)*r.final*r.gears[gear-1]*30/(Math.PI*r.R)),shifting:0,
     steerAngle:0,rack:0,still:0,held:false,airborne:false,slideAngle:0,throttle:0,brake:1,hand:0,speed,
     wheels:Array.from({length:4},()=>({load:0,z:0,landing:false,slip:0,slipAlong:0,slipAcross:0,omega:speed/r.R,
       surface:1,point:[0,0,0] as Vec,locked:false}))}
@@ -151,21 +151,35 @@ export function solve(r:HandlingRow,cg:Vec,s:ReturnType<typeof initial>,b:Body,s
   const speed=b.v.dot(forward),side=b.v.dot(right),v=Math.abs(speed)
   s.speed=speed;s.slideAngle=Math.atan2(side,v)
   s.brake=clamp(input.brake??0,0,1);s.hand=clamp(input.hand??0,0,1)
-  s.throttle=input.engine===false||s.brake>.05?0:clamp(input.hold===undefined?input.throttle??0:.6*(input.hold/3.6-speed)+.15,-1,1)
+  const demand=clamp(input.hold===undefined?input.throttle??0:.6*(input.hold/3.6-speed)+.15,-1,1)
+  const motor=r.curve==='motor',running=input.engine!==false
+  const burnout=running&&!motor&&r.drive===0&&r.front>=.5&&v<1.5&&demand>.5&&s.brake>.5
+  s.throttle=!running||s.brake>.05&&!burnout?0:demand
   turn(r,s,v,input.steer??0)
   const pedal=Math.abs(s.throttle),road=v/r.R*r.final*30/Math.PI,up=(.42+.55*pedal)*r.redline
-  s.shifting=Math.max(0,s.shifting-dt)
-  if(!s.shifting&&r.curve!=='motor'){
-    if(s.gear<r.gears.length&&road*r.gears[s.gear-1]>up){
+  const reverse=s.throttle<0||s.gear===-1&&!pedal
+  s.shifting=s.shifting<=dt+1e-9?0:s.shifting-dt
+  if(!running||reverse||s.gear<=0){
+    s.gear=!running?0:reverse?-1:initial(r,v).gear
+    s.shifting=0
+  }else if(!s.shifting&&!motor){
+    const next=r.gears[s.gear],lower=road*r.gears[s.gear-2]
+    const resistance=.6*r.CdA*v*v+.012*b.mass*g
+    if(next&&road*r.gears[s.gear-1]>up&&
+      (pedal<.9||pedal*power(r,road*next)*next*r.final*r.eff>resistance*r.R)){
       s.gear++;s.shifting=r.shift
-    }else if(s.gear>1&&road*r.gears[s.gear-2]<.8*up){s.gear--;s.shifting=.6*r.shift}
+    }else if(lower<Math.min(.8*up,.9*r.redline)){s.gear--;s.shifting=.6*r.shift}
   }
-  const ratio=r.final*(s.throttle<0&&r.curve!=='motor'?3.3:r.gears[s.gear-1])
+  const ratio=!running?0:r.final*(reverse?(motor?1:3.3):r.gears[s.gear-1])
   const launch=r.idle+(r.launch-r.idle)*pedal
   const wheelRPM=Math.abs(s.wheels.reduce((sum,w,i)=>sum+w.omega*(i<2?r.drive:1-r.drive),0)*ratio*15/Math.PI)
-  s.rpm=Math.max(launch,wheelRPM)
+  s.rpm=running?Math.max(launch,wheelRPM):0
   const converter=1+(r.conv-1)*Math.max(0,1-wheelRPM/Math.max(1,launch))
-  const torque=s.shifting||r.gov&&v*3.6>=r.gov?0:s.throttle*power(r,s.rpm)*converter*ratio*r.eff
+  const governor=reverse?(r.curve==='diesel'?15:45):r.gov
+  const torque=s.driveTorque=s.shifting||governor&&v*3.6>=governor?0:
+    s.throttle*power(r,s.rpm)*converter*ratio*r.eff*(reverse&&motor?.6:1)
+  // Both differential reactions use the same pre-step wheel speeds.
+  const delta=[s.wheels[1].omega-s.wheels[0].omega,s.wheels[3].omega-s.wheels[2].omega]
   const contacts=suspension(r,cg,s,b,sample,surface)
   const normalSum=new V()
   let loaded=0
@@ -197,10 +211,12 @@ export function solve(r:HandlingRow,cg:Vec,s:ReturnType<typeof initial>,b:Body,s
     }
     const drive=(front?r.drive:1-r.drive)/2,hand=!front&&s.hand>0
     const I=r.I+(input.engine!==false&&drive&&!s.shifting&&!hand?r.Ie*ratio**2/(r.drive===0||r.drive===1?2:4):0)
-    const brake=(front?r.split:1-r.split)*s.brake*r.brake*r.m*g*r.R/2+(hand?2*r.μ*mc*g*r.R*s.hand:0)
+    const brake=(burnout?(front?1:0):front?r.split:1-r.split)*s.brake*r.brake*r.m*g*r.R/2+(hand?2*r.μ*mc*g*r.R*s.hand:0)
     const drag=s.brake&&input.engine!==false&&pedal<.05?
       (r.curve==='motor'?.10:.07)*r.m*g*r.R*clamp(speed/3,-1,1):0
-    const T=hand?0:drive*(torque-drag)
+    const share=drive*torque,bound=Math.abs(share)+50
+    const coupling=clamp(.012*Math.abs(share)*delta[front?0:1],-bound,bound)
+    const T=hand?0:share+(i%2?-coupling:coupling)-drive*drag
     const sy=-vs/(V0*Math.tan(rad*r.sa))
     let fx=0,fy=0
     function residual(omega:number){
@@ -219,7 +235,10 @@ export function solve(r:HandlingRow,cg:Vec,s:ReturnType<typeof initial>,b:Body,s
       else lo=mid
     }
     let omega=(lo+hi)/2
-    if(T>0)omega=Math.min(omega,(vl+r.spin*r.sr*V0)/r.R)
+    if(share&&!hand){
+      const cap=(burnout?30:r.spin)*r.sr*V0
+      omega=share>0?Math.min(omega,(vl+cap)/r.R):Math.max(omega,(vl-cap)/r.R)
+    }
     if(s.brake&&Math.abs(vl)>1.5&&!hand){
       const direction=Math.sign(vl)
       omega=direction*Math.max(direction*omega,(Math.abs(vl)-r.sr*V0)/r.R)
