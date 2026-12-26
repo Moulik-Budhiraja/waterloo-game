@@ -1,4 +1,4 @@
-import {Vector3 as V,Quaternion as Q,type Box3} from 'three'
+import {Vector3 as V,Quaternion as Q,Box3} from 'three'
 import {Body,accepts,angular,compare,currentBounds,dt,idOf,keyOrder,type Handle} from './body.ts'
 import {at,manifold,pair,pairOrder,probe,sweepTime,tolerance,type Pair} from './collision.ts'
 import {check,compound,rotation,vec,type Lobe,type Pose,type Shape,type Vec} from './shapes.ts'
@@ -71,10 +71,30 @@ class Bodies extends Map<string,Body>{
   }
 }
 type RoadRange={lo:number,hi:number,min:number,max:number}
-type Corridor={bounds:Box3,planes:Plane[],faces:{body:Body,box:Box3}[],ranges:RoadRange[],q:Q,lobe:Lobe,center:V}
+type Corridor={
+  bounds:Box3,planes:Plane[],faces:{body:Body,box:Box3}[],ranges:RoadRange[],q:Q,
+  lobe?:Lobe,center?:V,reusable:boolean
+}
 const inverse=new Q(),localAxis=new V(),roadPadding=new V(.33,.08,.33),margins=[.035,.06,.32]
 function projected(){return {lo:Infinity,hi:-Infinity,min:0,max:0}}
-function plane(axis:V){return {axis,min:0,max:0}}
+function plane(){return {axis:new V(),min:0,max:0}}
+// Return only numerical scratch to the pool. A world callback that retains
+// the arguments to a sweep must keep seeing its original box and planes.
+class Roads extends Map<Body,Corridor>{
+  private pool:Corridor[]=[]
+  clear(){
+    for(const entry of this.values())if(entry.reusable&&this.pool.length<256){
+      entry.faces.length=0;entry.lobe=undefined;entry.center=undefined
+      this.pool.push(entry)
+    }
+    super.clear()
+  }
+  open(reusable=false):Corridor{
+    if(reusable&&this.pool.length)return this.pool.pop()!
+    return {bounds:new Box3(),planes:[plane(),plane(),plane()],faces:[],
+      ranges:[projected(),projected(),projected()],q:new Q(),reusable}
+  }
+}
 // Keep a conservative swept interval along each chassis axis. Reuse
 // the local projection until the chassis rotates or its geometry changes.
 function containsChassis(entry:Corridor,a:Body,l:Lobe,time:number,pad:number,opening=false){
@@ -105,6 +125,12 @@ function containsChassis(entry:Corridor,a:Body,l:Lobe,time:number,pad:number,ope
     }else if(row.min<limit.min||row.max>limit.max)fits=false
   }
   return fits
+}
+// Returning the sign avoids boxing a floating-point distance for each
+// comparison during sweep and prune. Preserve the tie order by body key.
+function byStart(a:Entry,b:Entry){
+  const x=a.box.min.x,y=b.box.min.x
+  return x<y?-1:x>y?1:keyOrder(a.body,b.body)
 }
 function sortedPair(l:Pair,r:Pair){return l.a.rank-r.a.rank||pairOrder(l,r)}
 export class Space {
@@ -160,7 +186,7 @@ export class Space {
   solving=false
   endStep(){this.nearby.clear();this.solving=false;this.order=undefined}
   // A chassis tests the same swept road faces repeatedly within a frame.
-  road=new Map<Body,Corridor>()
+  road=new Roads()
   // Append directly to the sorted pass's output. A limb can query the
   // same faces several times per tick, once per impact split.
   private addFaces(result:Pair[],a:Body,x:Lobe,box:Box3,time:number){
@@ -186,11 +212,15 @@ export class Space {
     let entry=this.road.get(a)
     const l=a.lobes[0],pad=l.radius+(time?a.angularSpeed(time)*time*l.reach:0)+.0021
     if(!entry||!entry.bounds.containsBox(box)||!containsChassis(entry,a,l,time,pad)){
-      const bounds=box.clone().expandByVector(roadPadding)
-      const planes=[plane(new V(0,1,0).applyQuaternion(a.q)),plane(new V(1,0,0).applyQuaternion(a.q)),plane(new V(0,0,1).applyQuaternion(a.q))]
-      entry={bounds,planes,faces:[],ranges:[projected(),projected(),projected()],q:a.q.clone(),lobe:l,center:a.center}
+      entry=this.road.open(this.world.borrowsBounds)
+      const {bounds,planes}=entry
+      bounds.copy(box).expandByVector(roadPadding)
+      planes[0].axis.set(0,1,0).applyQuaternion(a.q)
+      planes[1].axis.set(1,0,0).applyQuaternion(a.q)
+      planes[2].axis.set(0,0,1).applyQuaternion(a.q)
       containsChassis(entry,a,l,time,pad,true)
-      entry.faces=entries(this.world(bounds,planes,a),0)
+      const faces=this.world(bounds,planes,a)
+      if(faces.length)entry.faces=entries(faces,0)
       this.road.set(a,entry)
     }
     candidate:for(let i=0;i<entry.faces.length;i++){
@@ -273,7 +303,7 @@ export class Space {
       if(direct&&i&&all[i-1].body.rank>=b.rank)direct=false
     }
     let sorted=direct
-    if(!direct)all.sort((a,b)=>a.box.min.x-b.box.min.x||keyOrder(a.body,b.body))
+    if(!direct)all.sort(byStart)
     for(let i=0;i<all.length;i++){
       const {body:a,lobe:x,box}=all[i]
       const start=result.length

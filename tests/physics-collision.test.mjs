@@ -271,6 +271,39 @@ function body(id,position,extra={}){
   return new Body({id,owner:'cars',group:'car',position,parts:[part],...extra},1)
 }
 
+test('nested world queries and interrupted callbacks keep their own bounds, filters and results',()=>{
+  const ctx=scene(),walls=new Grid(2),furniture=new Grid(2)
+  const line=x=>({a:[x,.25],b:[x,.75],r:.01,base:0,top:1})
+  const a=line(.25),b=line(.75),c=line(6.5)
+  for(const item of [a,b])walls.add(item,item.a[0],.5)
+  furniture.add(c,6.5,.5)
+  ctx.physics.walls={grid:walls}
+  ctx.physics.furniture={grid:furniture}
+  const query=liveWorld(ctx),outer=body('outer',[.5,.5,.5]),inner=body('inner',[6.5,.5,.5])
+  const sweep=()=>query(bounds([.1,.1,.1],[.9,.9,.9]),[],outer)
+  const calls=[]
+  let nested,interrupt=false
+  ctx.physics.bodies={cars:{proxy(item,moving){
+    calls.push([moving.handle.id,item.a[0]])
+    if(item===a)nested=query(bounds([6.1,.1,.1],[6.9,.9,.9]),[],inner)
+    if(item===b&&interrupt)throw new Error('interrupted')
+    return false
+  }}}
+  const first=sweep()
+  assert.deepEqual(calls,[['outer',.25],['inner',6.5],['outer',.75]])
+  assert.deepEqual(ids(first),['walls/0.25/0.25/0.25/0.75/0.01/0/1','walls/0.75/0.25/0.75/0.75/0.01/0/1'])
+  assert.deepEqual(ids(nested),['furniture/6.5/0.25/6.5/0.75/0.01/0/1'])
+  interrupt=true
+  assert.throws(sweep,/interrupted/)
+  interrupt=false
+  calls.length=0
+  assert.deepEqual(sweep(),first)
+  assert.deepEqual(calls,[['outer',.25],['inner',6.5],['outer',.75]])
+  walls.cells.clear()
+  assert.deepEqual(sweep(),[])
+  assert.equal(first.length,2)
+})
+
 test('shared axle calculations leave each contact, force and custom sweep independent',()=>{
   const road=new Road(scene()),scratch=new TyreScratch(),car=body('car',[0,centre(0),0])
   const run=storage=>{
@@ -480,6 +513,40 @@ test('a warm chassis query tracks motion, rotation and shifted mass without drop
   chassis.p.x=3
   assert.deepEqual(hits(.01),[])
   assert.equal(reads,2)
+})
+
+test('reused chassis sweeps match fresh queries through frame changes and leave custom callbacks intact',()=>{
+  const ctx=scene(),query=liveWorld(ctx),live=new PhysicsService(query).space,retained=[]
+  const line={a:[0,-1],b:[0,1],base:0,top:1,r:.03},grid=new Grid(4)
+  grid.addBox(line,[0,-1,0,1],.03)
+  ctx.physics.walls={grid}
+  const separate=new PhysicsService((box,planes,moving)=>{
+    retained.push({box,planes,id:moving.handle.id})
+    return query(box,planes,moving)
+  }).space
+  const a=body('a',[0,.25,0]),b=body('b',[0,.25,0]),c=body('c',[0,.25,0])
+  const read=({box,planes,id})=>[id,box.min.toArray(),box.max.toArray(),planes.map(p=>[p.axis.toArray(),p.min,p.max])]
+  const pairs=(s,time)=>s.pairs(time,undefined,[b,a,c],[]).map(p=>[p.key,p.b.p.toArray()])
+  let first,borrowed
+  for(let i=0;i<12;i++){
+    live.road.clear();separate.road.clear()
+    a.p.x=b.p.x=(i%3-1)*.4
+    c.p.x=a.p.x-1e-12
+    if(i===4)b.properties({centre:[.2,.07,0],inertia:[1,1,1]},1,false)
+    b.q.setFromAxisAngle(new V(0,1,0),i*.37)
+    c.v.set(.2*i,0,-.5)
+    line.top=i%2?-.1:1
+    line.base=-.3
+    ctx.plan.floor=()=>i%3===2?-.8:.02
+    for(const t of [0,1/120,0])assert.deepEqual(pairs(live,t),pairs(separate,t))
+    if(!i){
+      first=retained.map(read)
+      borrowed=live.road.get(a).bounds
+      assert.deepEqual(first.map(([id])=>id),['c','a','b'])
+    }
+  }
+  assert.ok([...live.road.values()].some(entry=>entry.bounds===borrowed))
+  assert.deepEqual(retained.slice(0,first.length).map(read),first)
 })
 
 test('old snapshots stay immutable through mass, centre and shape changes',()=>{

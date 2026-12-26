@@ -12,7 +12,10 @@ import type {Face,GroundLink} from './ground.ts'
 import type {Material} from './impulses.ts'
 
 export type Plane={axis:V,min:number,max:number}
-export type World=(swept:Box3,planes?:Plane[],moving?:Body)=>Body[]
+export type World=((swept:Box3,planes?:Plane[],moving?:Body)=>Body[]) & {
+  // Opt in only when neither the box nor the clipping planes escape the call.
+  borrowsBounds?:boolean
+}
 type Named=string|(()=>string)
 type Span=Pick<Barrier,'a'|'b'|'r'|'base'|'top'>
 
@@ -147,8 +150,12 @@ export function liveWorld(ctx:Pick<Context,'physics'|'ground'|'plan'|'rooms'|'so
     }
     return name
   }
-  return (box,planes,moving)=>{
-    const {min,max}=box,center=box.getCenter(new V()),extent=Math.max(max.x-min.x,max.z-min.z)/2
+  // Keep one set of visitors and their scratch vector for the next sweep.
+  // A callback can start a nested query. Only a completed scan is reusable.
+  let idle:World|undefined
+  function scanner():World{
+    const center=new V(),empty=new Box3()
+    let box=empty,min=box.min,max=box.max,extent=0,planes:Plane[]|undefined,moving:Body|undefined
     let result:Map<string,Body>|undefined,seen:Set<Barrier>|undefined
     function include(body:Body){
       (result??=new Map()).set(body.handle.id,body)
@@ -168,7 +175,7 @@ export function liveWorld(ctx:Pick<Context,'physics'|'ground'|'plan'|'rooms'|'so
       }
       id??=name+'/'+[...a,...b,r,base,top].join('/')
       if(result?.has(id))return
-      const points=[a,b].flatMap(([x,z])=>[new V(x,base,z),new V(x,top,z)])
+      const points=[new V(a[0],base,a[1]),new V(a[0],top,a[1]),new V(b[0],base,b[1]),new V(b[0],top,b[1])]
       const side=cross(delta(points[2],points[0]),axes[1]).normalize()
       const body=staticBody(id,name,{vertices:points,faces:[axes[1],side],edges:[[0,1],[0,2],[1,3],[2,3]],radius:r,flat:true},level,'wall')
       include(body)
@@ -177,28 +184,39 @@ export function liveWorld(ctx:Pick<Context,'physics'|'ground'|'plan'|'rooms'|'so
         barriers.set(line,{body,x:a[0],z:a[1],u:b[0],v:b[1],r,base,top});built++
       }
     }
+    let layer='',height=0
+    function barrier(line:Barrier){
+      if(seen?.has(line)||physics.bodies?.cars?.proxy(line,moving))return
+      seen??=new Set()
+      seen.add(line)
+      span(layer,line,height)
+    }
     function grid(name:string,bounds?:Bounds,level=0){
       if(!bounds||bounds.grid.cells?.size===0)return
-      visit(bounds.grid,center,extent,line=>{
-        if(seen?.has(line)||physics.bodies?.cars?.proxy(line,moving))return
-        seen??=new Set()
-        seen.add(line)
-        span(name,line,level)
-      })
+      layer=name;height=level
+      visit(bounds.grid,center,extent,barrier)
     }
-    for(const name of ['walls','headers','closure','parcels','coach','outdoor','vehicles'] as const)grid(name,physics[name])
-    grid('furniture',physics.furniture,rooms.active?.level)
-    // Retain Driving's dry boundary without making a water surface solid
-    // to thrown props. Physics.wet owns bridge and cove exclusions.
-    if(planes&&physics.streams)for(const water of nearby(physics.streams,center,extent)){
-      const stream='w' in water,r=stream?water.w*.44:0
-      for(const ring of stream?[water.p]:[water.p,...water.holes??[]])for(const [a,b,len] of segments(ring,!stream)){
-        if(distSq(center.x,center.z,a,b)>(extent*1.42+r)**2)continue
-        const t=along(center.x,center.z,a,b),x=lerp(a[0],b[0],t),z=lerp(a[1],b[1],t)
-        const dx=.01*(a[1]-b[1])/len,dz=.01*(b[0]-a[0])/len
-        if(!physics.wet(x+dx,z+dz)&&!physics.wet(x-dx,z-dz))continue
-        const y=plan.floor(x,z)
-        span('waterline',{a,b,r,base:y-1,top:y+2},0,'waterline/'+[...a,...b,r].join('/'))
+    function barriersInRange(){
+      grid('walls',physics.walls)
+      grid('headers',physics.headers)
+      grid('closure',physics.closure)
+      grid('parcels',physics.parcels)
+      grid('coach',physics.coach)
+      grid('outdoor',physics.outdoor)
+      grid('vehicles',physics.vehicles)
+      grid('furniture',physics.furniture,rooms.active?.level)
+      // Retain Driving's dry boundary without making a water surface solid
+      // to thrown props. Physics.wet owns bridge and cove exclusions.
+      if(planes&&physics.streams)for(const water of nearby(physics.streams,center,extent)){
+        const stream='w' in water,r=stream?water.w*.44:0
+        for(const ring of stream?[water.p]:[water.p,...water.holes??[]])for(const [a,b,len] of segments(ring,!stream)){
+          if(distSq(center.x,center.z,a,b)>(extent*1.42+r)**2)continue
+          const t=along(center.x,center.z,a,b),x=lerp(a[0],b[0],t),z=lerp(a[1],b[1],t)
+          const dx=.01*(a[1]-b[1])/len,dz=.01*(b[0]-a[0])/len
+          if(!physics.wet(x+dx,z+dz)&&!physics.wet(x-dx,z-dz))continue
+          const y=plan.floor(x,z)
+          span('waterline',{a,b,r,base:y-1,top:y+2},0,'waterline/'+[...a,...b,r].join('/'))
+        }
       }
     }
     function triangle(id:string,part:string,vertices:V[],material:Named='hard',level=0){
@@ -232,64 +250,66 @@ export function liveWorld(ctx:Pick<Context,'physics'|'ground'|'plan'|'rooms'|'so
       if(!v){v=new V(x,plan.floor(x,z),z);(samples??=new Map()).set(key,v)}
       return v
     }
-    const surfaces=ground.surfaces
-    if(revision!==surfaces?.revision||original!==surfaces?.original||floorFn!==plan.floor||finished!==ground.finished){
-      revision=surfaces?.revision;original=surfaces?.original;floorFn=plan.floor;finished=ground.finished
-      cached=new WeakMap();decks.clear()
-    }
-    let tx=Infinity,tz=Infinity,sheet:Faces|undefined,cache:SheetCache|undefined
-    for(let i=Math.floor(min.x/2);i<=Math.floor(max.x/2);i++)for(let j=Math.floor(min.z/2);j<=Math.floor(max.z/2);j++){
-      if(Math.floor(i/128)!==tx||Math.floor(j/128)!==tz){
-        tx=Math.floor(i/128);tz=Math.floor(j/128)
-        const tile=tx+'_'+tz
-        sheet=surfaces?.tiles.get(tile)
-        cache=sheet&&cached.get(sheet)
-        if(sheet&&cache?.tile!==tile)cached.set(sheet,cache={tile,serial:++serial,cells:new Map(),size:0,recent:new Map()})
+    function groundInRange(){
+      const surfaces=ground.surfaces
+      if(revision!==surfaces?.revision||original!==surfaces?.original||floorFn!==plan.floor||finished!==ground.finished){
+        revision=surfaces?.revision;original=surfaces?.original;floorFn=plan.floor;finished=ground.finished
+        cached=new WeakMap();decks.clear()
       }
-      const x=i*2,z=j*2
-      if(sheet&&cache){
-        const key=i+256*j
-        let cell=cache.cells.get(key)
-        if(!cell){
-          cell=readCell(sheet,key)
-          if(cache.size>=4096||cache.cells.size>=512){cache.cells.clear();cache.size=0}
-          cache.cells.set(key,cell);cache.size+=cell.ids.length
+      let tx=Infinity,tz=Infinity,sheet:Faces|undefined,cache:SheetCache|undefined
+      for(let i=Math.floor(min.x/2);i<=Math.floor(max.x/2);i++)for(let j=Math.floor(min.z/2);j<=Math.floor(max.z/2);j++){
+        if(Math.floor(i/128)!==tx||Math.floor(j/128)!==tz){
+          tx=Math.floor(i/128);tz=Math.floor(j/128)
+          const tile=tx+'_'+tz
+          sheet=surfaces?.tiles.get(tile)
+          cache=sheet&&cached.get(sheet)
+          if(sheet&&cache?.tile!==tile)cached.set(sheet,cache={tile,serial:++serial,cells:new Map(),size:0,recent:new Map()})
         }
-        const {ids,points}=cell
-        if(cell.high>=min.y&&cell.low<=max.y)for(let k=0;k<ids.length;k++){
-          if(k%batchSize===0&&ids.length>=batchSize&&planes?.[1]&&
-            outside(points,9*ids.length+6*(k/batchSize),planes[1])){
-            k+=batchSize-1
-            continue
+        const x=i*2,z=j*2
+        if(sheet&&cache){
+          const key=i+256*j
+          let cell=cache.cells.get(key)
+          if(!cell){
+            cell=readCell(sheet,key)
+            if(cache.size>=4096||cache.cells.size>=512){cache.cells.clear();cache.size=0}
+            cache.cells.set(key,cell);cache.size+=cell.ids.length
           }
-          if(!intersects(points,9*k,box,planes))continue
-          const id=ids[k],previous=cache.recent.get(id)
-          if(previous){
-            include(previous)
-            continue
+          const {ids,points}=cell
+          if(cell.high>=min.y&&cell.low<=max.y)for(let k=0;k<ids.length;k++){
+            if(k%batchSize===0&&ids.length>=batchSize&&planes?.[1]&&
+              outside(points,9*ids.length+6*(k/batchSize),planes[1])){
+              k+=batchSize-1
+              continue
+            }
+            if(!intersects(points,9*k,box,planes))continue
+            const id=ids[k],previous=cache.recent.get(id)
+            if(previous){
+              include(previous)
+              continue
+            }
+            const {v,part}=sheet.face(id)
+            const vertices=v.map(p=>new V().fromArray(p)),name='terrain/'+cache.tile+'/'+id
+            triangle(name,part.id,vertices,on(cache.serial+'/'+name,vertices,[1,2,7].includes(part.code)?'turf':part.code===5?'road':'hard',{part:part.id,code:part.code}))
+            const body=result?.get(name)
+            if(body){
+              if(cache.recent.size>=128)cache.recent.clear()
+              cache.recent.set(id,body)
+            }
           }
-          const {v,part}=sheet.face(id)
-          const vertices=v.map(p=>new V().fromArray(p)),name='terrain/'+cache.tile+'/'+id
-          triangle(name,part.id,vertices,on(cache.serial+'/'+name,vertices,[1,2,7].includes(part.code)?'turf':part.code===5?'road':'hard',{part:part.id,code:part.code}))
-          const body=result?.get(name)
-          if(body){
-            if(cache.recent.size>=128)cache.recent.clear()
-            cache.recent.set(id,body)
+          // Published terrain and the plan built over it are stable
+          // until revision or sheet replacement. Always resample custom
+          // unversioned sources.
+          if(cell.overlay===undefined||revision===undefined){
+            cell.overlay=!(Math.abs(plan.floor(x+1,z+1)-ground.finished(x+1,z+1))<1e-6)
           }
+          if(!cell.overlay)continue
         }
-        // Published terrain and the plan built over it are stable
-        // until revision or sheet replacement. Always resample custom
-        // unversioned sources.
-        if(cell.overlay===undefined||revision===undefined){
-          cell.overlay=!(Math.abs(plan.floor(x+1,z+1)-ground.finished(x+1,z+1))<1e-6)
+        // Includes surveyed plates, bridge decks and sites without a streamed sheet.
+        const a=floor(x,z),b=floor(x+2,z),c=floor(x,z+2),d=floor(x+2,z+2)
+        for(const [k,face] of [[a,c,b],[b,c,d]].entries()){
+          const id='plan/'+i+'/'+j+'/'+k
+          triangle(id,'floor',face,on(id,face,'hard',{part:'floor'}))
         }
-        if(!cell.overlay)continue
-      }
-      // Includes surveyed plates, bridge decks and sites without a streamed sheet.
-      const a=floor(x,z),b=floor(x+2,z),c=floor(x,z+2),d=floor(x+2,z+2)
-      for(const [k,face] of [[a,c,b],[b,c,d]].entries()){
-        const id='plan/'+i+'/'+j+'/'+k
-        triangle(id,'floor',face,on(id,face,'hard',{part:'floor'}))
       }
     }
     function leaf(id:string,x:number,z:number,yaw:number,width:number,base:number,height:number,r:number,level=0){
@@ -332,26 +352,46 @@ export function liveWorld(ctx:Pick<Context,'physics'|'ground'|'plan'|'rooms'|'so
         }
       }
     }
-    const candidates=nearby(plan.blocks,center,extent+4)
-    for(const layout of candidates){
-      const room=rooms.live.get(layout)
-      if(room)for(const layer of room.layers??[room])roomFaces(layer)
-      const item=sound.architecture?.live.get(layout)
-      if(!item)continue
-      for(const pane of exterior.get(item.group)??[])span('glass',{...pane,r:.005})
-      for(const [i,panel] of item.panels.entries()){
-        const id='entry/'+layout.b.id+'/'+i
-        if(item.bank?.visible||!panel.parts){
-          leaf(id,...panel.center,panel.yaw,panel.width,panel.y,panel.height,.04)
-          continue
-        }
-        for(const [j,part] of panel.parts.entries()){
-          const left=panel.leftSwingWidth
-          const w=panel.telescoping?panel.width/4+.012:left?(j?panel.width-left:left):panel.width/panel.parts.length
-          leaf(id+'/'+j,part.position.x,part.position.z,part.rotation.y,w,panel.y,panel.height,.04)
+    function roomsInRange(){
+      const candidates=nearby(plan.blocks,center,extent+4)
+      for(const layout of candidates){
+        const room=rooms.live.get(layout)
+        if(room)for(const layer of room.layers??[room])roomFaces(layer)
+        const item=sound.architecture?.live.get(layout)
+        if(!item)continue
+        for(const pane of exterior.get(item.group)??[])span('glass',{...pane,r:.005})
+        for(const [i,panel] of item.panels.entries()){
+          const id='entry/'+layout.b.id+'/'+i
+          if(item.bank?.visible||!panel.parts){
+            leaf(id,...panel.center,panel.yaw,panel.width,panel.y,panel.height,.04)
+            continue
+          }
+          for(const [j,part] of panel.parts.entries()){
+            const left=panel.leftSwingWidth
+            const w=panel.telescoping?panel.width/4+.012:left?(j?panel.width-left:left):panel.width/panel.parts.length
+            leaf(id+'/'+j,part.position.x,part.position.z,part.rotation.y,w,panel.y,panel.height,.04)
+          }
         }
       }
     }
-    return result?[...result.values()]:[]
+    return (bounds,clipping,body)=>{
+      box=bounds;min=box.min;max=box.max;planes=clipping;moving=body
+      bounds.getCenter(center)
+      extent=Math.max(max.x-min.x,max.z-min.z)/2
+      barriersInRange();groundInRange();roomsInRange()
+      const hits=result?[...result.values()]:[]
+      result=undefined;seen=undefined;samples=undefined
+      box=empty;min=box.min;max=box.max;planes=undefined;moving=undefined
+      return hits
+    }
   }
+  const query:World=(box,planes,moving)=>{
+    const run=idle??scanner()
+    idle=undefined
+    const hits=run(box,planes,moving)
+    idle=run
+    return hits
+  }
+  query.borrowsBounds=true
+  return query
 }

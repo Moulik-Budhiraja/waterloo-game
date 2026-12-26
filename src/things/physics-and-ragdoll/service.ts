@@ -84,6 +84,7 @@ export class PhysicsService {
       const bodies=world(box,planes,moving)
       return this.masks.size?bodies.filter(b=>!this.masks.has(b.handle.id)):bodies
     })
+    this.space.world.borrowsBounds=world.borrowsBounds
     this.solver=new Solver(this.space)
     this.solver.observed=kind=>!!(this.listeners.get('*')?.size||this.listeners.get(kind)?.size)
   }
