@@ -139,7 +139,7 @@ vec3 reflection(vec3 dir) {
   vec3 col=mix(horizon(dir),photo,cloud*(1.-twilight)*.67);
   return mix(vec3(.067,.102,.095)*(1.-twilight*.89),col,smoothstep(-.09,.19,dir.y));
 }`
-const surface=`
+const surfaceSetup=`
 vec2 p=vMeter;
 float m=vSurface;
 vec3 viewDir=normalize(cameraPosition-vPoint);
@@ -147,7 +147,9 @@ vec3 n=normalize(vObjectNormal);
 float fresnel=pow(1.-abs(dot(viewDir,n)),3.);
 vec3 reflected=reflect(-viewDir,n);
 vec3 tint=diffuseColor.rgb;
-if(m==1.) {
+`
+const barkFinish='diffuseColor.rgb*=barkAt(p*vec2(.77,.42)).rgb*4.4;'
+const surface=surfaceSetup+`if(m==1.) {
   diffuseColor.rgb*=texture2D(brickTex,p*.26).rgb*1.90;
 } else if(m==2.) {
   diffuseColor.rgb*=texture2D(stoneTex,p*.4).rgb*1.76;
@@ -208,7 +210,7 @@ if(m==1.) {
   diffuseColor.rgb*=texture2D(streetTex,p*(m==9.?.95:.19)).rgb*3.1;
 
 } else if(m==5.) {
-  diffuseColor.rgb*=barkAt(p*vec2(.77,.42)).rgb*4.4;
+  ${barkFinish}
 } else if(m==6.){
   vec2 s=fract(p*1.64);
   float dark=smoothstep(.0,.019,min(min(s.x,s.y),min(1.-s.x,1.-s.y)));
@@ -1256,7 +1258,9 @@ export class Graphics {
     this.walls=this.material()
     this.sky=firmament(this.air,this.textures.sky,this.time)
   }
-  material(control?:T.Texture,interior?:ReturnType<LightPool['acquire']>){
+  material(finish?:T.Texture|'bark',interior?:ReturnType<LightPool['acquire']>){
+    const control=finish==='bark'?undefined:finish
+    const faces=finish==='bark'?surfaceSetup+barkFinish:surface
     const m=new T.MeshLambertMaterial({vertexColors:!control,side:T.FrontSide})
     const mask=control&&{value:control}
     const t=this.textures
@@ -1284,7 +1288,7 @@ export class Graphics {
           vFogDepth*=.445+.555/(1.+.068*elevation);
         #endif`)
       s.fragmentShader=maskHeader+shared+(interior?roomInputs:precipitation)+'\n'+(control?pavingMaps+mallShader:'')+s.fragmentShader
-        .replace('#include <color_fragment>','#include <color_fragment>\n'+maskFragment+(control?ground:interior?surface:surface+raisedPaving))
+        .replace('#include <color_fragment>','#include <color_fragment>\n'+maskFragment+(control?ground:interior?surface:faces+raisedPaving))
         .replace('#include <opaque_fragment>',(interior?roomShade:control?'':`
           if(twilight>.001){
             #ifndef NIGHT_LIGHTS
@@ -1299,6 +1303,10 @@ export class Graphics {
     if(this.air)receiver(this.air,m,'surface')
     if(control)wetReceiver(this,m)
     rigidSurface(m)
+    if(finish==='bark'){
+      const key=m.customProgramCacheKey
+      m.customProgramCacheKey=()=>'bark-'+key()
+    }
     m.shadowSide=control?T.FrontSide:T.DoubleSide
     return m
   }

@@ -1,9 +1,44 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {ShaderLib} from 'three'
 import {data} from './world.mjs'
-import {specimen} from '../src/trees.ts'
+import {specimen,Woods} from '../src/trees.ts'
+import {Graphics} from '../src/graphics.ts'
+import {BARK} from '../src/mesh.ts'
 import {canopy,spread} from '../src/canopy.ts'
 import {Grid,segments,bounds,distSq,inRing,local} from '../src/geo.ts'
+
+test('the wood program draws only bark at every detail level and keeps weather and both finish paths',()=>{
+  for(const kind of [0,1,2])for(const variant of [0,1])for(const tier of [0,1,2])for(const hazel of [false,true]){
+    const {wood}=specimen(kind,variant,tier,hazel)
+    const surfaces=wood.getAttribute('surface')
+    assert.ok(surfaces.count>0)
+    for(let i=0;i<surfaces.count;i++)assert.equal(surfaces.getX(i),BARK)
+  }
+  const gfx=new Graphics()
+  gfx.textures.canopy=null
+  const woods=new Woods({data:{trees:[[-705,-654,10,0]]},nearEntrance:()=>false,terrain:{at:()=>16}},gfx)
+  const bark=woods.group.children.find(o=>o.geometry?.hasAttribute('bough')).material
+  const wall=gfx.material()
+  const shade=m=>{
+    const shader={...ShaderLib.lambert,uniforms:{}}
+    m.onBeforeCompile(shader,{})
+    return shader.fragmentShader
+  }
+  for(const active of [false,true]){
+    gfx.finishes.update(active?{pack:{arrays:[null,null]}}:undefined)
+    assert.notEqual(bark.customProgramCacheKey(),wall.customProgramCacheKey())
+    const tree=shade(bark),building=shade(wall)
+    assert.ok(building.includes('if(m==1.)'))
+    assert.ok(!tree.includes('if(m==1.)'))
+    assert.ok(tree.includes('iceTexel=barkAt('))
+    assert.ok(tree.includes('skyExposure(vPoint)'))
+    for(const program of [tree,building]){
+      assert.equal(program.includes('diffuseColor.rgb*=barkAt('),!active)
+      assert.equal(program.includes('city=citySample('),active)
+    }
+  }
+})
 
 test('The wind-swept canopy encloses every branch and leaf at all three detail levels',()=>{
   for(const k of [0,1,2])for(const variant of [0,1])for(const lod of [0,1,2]){

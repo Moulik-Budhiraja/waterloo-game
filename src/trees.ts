@@ -188,10 +188,10 @@ export class Woods {
         #include <opaque_fragment>`)
       coat(s,r)
     }
-    const wood=gfx.material(),shade=wood.onBeforeCompile
+    // Every stem, root and branch uses bark. Leave the unrelated building
+    // finishes out of this program while keeping the same weather and light.
+    const wood=gfx.material('bark'),shade=wood.onBeforeCompile
     gfx.finishes?.track(leaves,'leaves')
-    const key=wood.customProgramCacheKey
-    wood.customProgramCacheKey=()=>'bark-'+key()
     wood.onBeforeCompile=(s,r)=>{
       shade.call(wood,s,r)
       s.uniforms.sitter=this.sitter
