@@ -1,7 +1,7 @@
 import {solids} from './compatibility/solids.mjs'
 import {BufferGeometry,BufferAttribute,Box3,Matrix4,Vector3} from 'three'
 import {limits} from '../../../src/things/asset-pipeline/index.ts'
-import {shells,texture,mipBytes,sha} from './measure.mjs'
+import {shells,pieces,texture,mipBytes,sha} from './measure.mjs'
 
 // Report failures without changing the legacy material, triangle order or collision.
 // A published model declares its own budget, sheets and collision.
@@ -45,6 +45,7 @@ export function conformance(path,g,bin,nodes,records,model){
   }
   const points=new Map()
   for(const [mi,mesh] of g.meshes.entries()){
+    const batch=model?.asset.batches?.find(b=>nodes.some(n=>n.mesh===mi&&n.name==='batch__'+b.id+'__l'+model.level))
     const positions=[],collision=[]
     points.set(mi,positions)
     for(const [pi,p] of mesh.primitives.entries()){
@@ -54,8 +55,9 @@ export function conformance(path,g,bin,nodes,records,model){
       if(p.attributes.NORMAL!==undefined)geo.setAttribute('normal',attribute(p.attributes.NORMAL))
       if(p.indices!==undefined)geo.setIndex(attribute(p.indices))
       try{
-        const sheet=slots.find(s=>s.id===g.materials?.[p.material]?.name)?.sheet
-        shells(geo,sheet)
+        const slot=g.materials?.[p.material]?.name,sheet=slots.find(s=>s.id===slot)?.sheet
+        const ranges=batch?.parts.flatMap(id=>model.file.parts[id].ranges.filter(r=>r.slot===slot))
+        for(const piece of ranges?pieces(geo,ranges):[geo])shells(piece,sheet)
         if(!model&&!(g.skins?.length||p.targets))collision.push(solids(geo))
       }catch(e){defects.push({mesh:mi,primitive:pi,reason:e.message})}
       const mat=g.materials?.[p.material],pbr=mat?.pbrMetallicRoughness

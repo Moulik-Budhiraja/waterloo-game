@@ -1,4 +1,4 @@
-import {Box3,Vector3,Quaternion} from 'three'
+import {Box3,BufferGeometry,Vector3,Quaternion} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
@@ -93,6 +93,31 @@ export function shells(geometry,sheet){
   for(const [k,v] of volumes)if(!sheets.has(k))check(v>0,'inward shell',v,'positive')
   return count
 }
+// Split a joined primitive so each part's shells are checked on their own.
+export function pieces(geometry,ranges){
+  const {index}=geometry
+  return ranges.map(({first,count})=>{
+    const piece=new BufferGeometry()
+    for(const [name,a] of Object.entries(geometry.attributes))piece.setAttribute(name,a)
+    return piece.setIndex(Array.from({length:count},(_,i)=>index?index.getX(first+i):first+i))
+  })
+}
+// _PART holds each vertex's position in the batch's part list.
+export function divide(geometry,parts){
+  const {position,_part:owner}=geometry.attributes,index=geometry.index,count=index?.count??position.count,ranges=[]
+  check(owner?.itemSize===1&&count%3===0,'_PART',owner?.itemSize,'one number per vertex')
+  for(let i=0;i<count;i+=3){
+    const [a,b,c]=[i,i+1,i+2].map(j=>owner.getX(index?index.getX(j):j)),part=parts[a]
+    check(part&&a===b&&b===c,'_PART triangle '+i/3,[a,b,c],parts)
+    const last=ranges.at(-1)
+    if(last?.part===part)last.count+=3
+    else{
+      check(!ranges.some(r=>r.part===part),'part range',part,'contiguous')
+      ranges.push({part,first:i,count:3})
+    }
+  }
+  return ranges
+}
 const parse=b=>new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.length),'')
 export async function measure(recipe,dir,name,level){
   const b=readFileSync(dir+'/'+name),{g,bin,canonical}=unpack(b)
@@ -118,16 +143,38 @@ export async function measure(recipe,dir,name,level){
   const names=new Set()
   for(const n of g.nodes){
     check(!names.has(n.name)&&!n.matrix&&(!n.scale||n.scale.every(x=>x===1)),'node',n.name,'unique unit transform')
-    if(n.name?.startsWith('part__'))check(!n.rotation&&!n.translation,'rigid origin',n.name,'identity')
+    if(/^(part|batch)__/.test(n.name))check(!n.rotation&&!n.translation,'rigid origin',n.name,'identity')
     names.add(n.name)
+  }
+  for(const {id} of recipe.joints)check(names.delete('joint__'+id),'joint','joint__'+id,'exported')
+  for(const skin of g.skins??[]){
+    check(g.accessors[skin.inverseBindMatrices]?.count===skin.joints.length,'inverse binds',skin.inverseBindMatrices,skin.joints.length)
+    // An exported armature adds one plain node above its root joints.
+    for(const [i,n] of g.nodes.entries())if(!skin.joints.includes(i)&&n.children?.some(j=>skin.joints.includes(j))){
+      check(n.mesh===undefined&&!n.rotation&&!n.translation,'skeleton',n.name,'identity without a mesh')
+      names.delete(n.name)
+    }
   }
   const {scene}=await parse(b)
   const reference=recipe.item==='asset-pipeline'&&recipe.model==='court-bench'?await import('./court-bench/reference.mjs'):null
   const original=reference?(await parse(readFileSync(dir+'/original.glb'))).scene:null
   scene.updateMatrixWorld(true)
-  const bounds=new Box3(),parts={},points={}
+  scene.traverse(({name,geometry,skeleton})=>{
+    if(!skeleton)return
+    const {skinIndex,skinWeight}=geometry.attributes
+    check(skinIndex&&skinWeight,'skin attributes',name,'joints and weights')
+    for(const j of skinIndex.array)check(j<skeleton.bones.length,'skin joint',j,skeleton.bones.length)
+  })
+  const bounds=new Box3(),parts={},points={},batches={}
   let indices=0,draws=0
+  function surface({material:m,geometry:geom},slots){
+    check(slots.includes(m.name),'slot',m.name,slots)
+    for(const t of Object.values(m))if(t?.isTexture)check(geom.attributes[t.channel?'uv'+t.channel:'uv'],'UV',t.channel,'bound')
+    return {sheet:recipe.slots.find(s=>s.id===m.name).sheet,colourDraws:m.transparent&&m.side===2?2:1}
+  }
+  const joined=new Set(recipe.batches?.flatMap(b=>b.parts))
   for(const p of recipe.parts){
+    if(joined.has(p.id))continue
     const key='part__'+p.id+'__'+p.slots[0]+'__l'+level,obj=scene.getObjectByName(key)
     check(obj&&names.delete(key),'binding',key,'visible node')
     reference?.compare(original,p,obj,key,level)
@@ -137,18 +184,38 @@ export async function measure(recipe,dir,name,level){
     obj.traverse(o=>{
       if(!o.isMesh)return
       const m=o.material,geom=o.geometry
-      check(p.slots.includes(m.name),'slot',m.name,p.slots)
-      for(const t of Object.values(m))if(t?.isTexture)check(geom.attributes[t.channel?'uv'+t.channel:'uv'],'UV',t.channel,'bound')
-      const count=shells(geom,recipe.slots.find(s=>s.id===m.name).sheet)
+      const {sheet,colourDraws}=surface(o,p.slots),count=shells(geom,sheet)
       cost.ranges.push({slot:m.name,first:0,count})
       cost.triangles+=count/3
-      cost.colourDraws+=m.transparent&&m.side===2?2:1
+      cost.colourDraws+=colourDraws
       cost.shadowDraws++
       indices+=count
       const pos=geom.attributes.position
       for(let i=0;i<pos.count;i++)vertices.push(new Vector3().fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld))
     })
     draws+=cost.colourDraws
+  }
+  for(const b of recipe.batches??[]){
+    const key='batch__'+b.id+'__l'+level,obj=scene.getObjectByName(key),cost=batches[b.id]={}
+    check(obj&&names.delete(key),'binding',key,'visible node')
+    bounds.expandByObject(obj,true)
+    const members=new Map(b.parts.map(id=>[id,recipe.parts.find(p=>p.id===id)]))
+    for(const id of b.parts)parts[id]={triangles:0,colourDraws:0,shadowDraws:0,ranges:[]}
+    obj.traverse(o=>{
+      if(!o.isMesh)return
+      const slot=o.material.name,ranges=divide(o.geometry,b.parts),split=pieces(o.geometry,ranges)
+      check(!cost[slot],'batch slot',slot,'one primitive')
+      for(const [i,{part,first,count}] of ranges.entries()){
+        const {sheet,colourDraws}=surface(o,members.get(part).slots)
+        shells(split[i],sheet)
+        parts[part].ranges.push({slot,first,count})
+        parts[part].triangles+=count/3
+        indices+=count
+        cost[slot]={colourDraws,shadowDraws:1}
+      }
+      draws+=cost[slot].colourDraws
+    })
+    for(const id of b.parts)check(parts[id].triangles,'batched part',id,'triangles')
   }
   for(const s of recipe.sockets){
     const key='socket__'+s.id
@@ -167,5 +234,5 @@ export async function measure(recipe,dir,name,level){
     }))
     check(hit===probe.solid,'probe',probe.point,probe.solid)
   }
-  return {sha256:sha(b),canonical,bytes:b.length,textureBytes,dimensions,contacts,parts,triangles:indices/3,colourDraws:draws}
+  return {sha256:sha(b),canonical,bytes:b.length,textureBytes,dimensions,contacts,parts,...recipe.batches&&{batches},triangles:indices/3,colourDraws:draws}
 }

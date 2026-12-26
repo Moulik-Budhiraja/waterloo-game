@@ -9,12 +9,15 @@ type Shape = Pose & {id:string} & (
 type Part = {id:string,parent:string|null,slots:string[],pivot:Vec,mass:number,anchor:string,
   status:'solid'|'trigger'|'decorative',reason?:string,shapes:Shape[],intact:string,replacement:string|null}
 type Cost = {triangles:number,colourDraws:number,shadowDraws:number}
-type File = {sha256:string,bytes:number,textureBytes:number,parts:Record<string,Cost>}
+type PartCost = Cost & {ranges?:{slot:string,first:number,count:number}[]}
+type BatchCost = Record<string,Omit<Cost,'triangles'>>
+type File = {sha256:string,bytes:number,textureBytes:number,parts:Record<string,PartCost>,
+  batches?:Record<string,BatchCost>}
 type Manifest = {
   version:1,item:string,model:string,reference:string,origin:string,seed:number,budget:string,
   inputs:{path:string,sha256:string}[],sources:{date:string,url:string,dimensions:Vec}[],
   variants:{id:string,tint:Record<string,string>,outputs:string[]}[],
-  levels:{bounds:Vec,maxInstances:number,eligible:boolean}[],parts:Part[],slots:{id:string}[],
+  levels:{bounds:Vec,maxInstances:number,eligible:boolean}[],parts:Part[],batches?:{id:string,parts:string[]}[],slots:{id:string}[],
   sockets:({id:string,part:string,size:Vec}&Pose)[],clips:{id:string,joint:string}[],joints:{id:string}[],
   files:Record<string,File>
 }
@@ -74,6 +77,10 @@ export function validateRecipe(value:unknown){
     requireField(p.status==='decorative'?!p.shapes.length&&p.reason:['solid','trigger'].includes(p.status)&&p.shapes.length,'collision')
     validateShapes(p.shapes)
   }
+  ids(a.batches??[],'batch')
+  const joined=(a.batches??[]).flatMap(b=>b.parts)
+  requireField(new Set(joined).size===joined.length&&joined.every(k=>parts.has(k))&&
+    (a.batches??[]).every(b=>b.parts.length>1),'batch parts')
   ids(a.sockets,'socket')
   for(const s of a.sockets){pose(s);requireField(parts.has(s.part)&&vec(s.size,true),'socket binding')}
   return a
@@ -93,6 +100,25 @@ export function readAsset(value:unknown){
       const c=f.parts[p.id]
       requireField(c&&[c.triangles,c.colourDraws,c.shadowDraws].every(n=>Number.isSafeInteger(n)&&n>=0),'cost '+p.id)
       triangles+=c.triangles;draws+=c.colourDraws
+    }
+    for(const b of a.batches??[]){
+      const slots=Object.entries(f.batches?.[b.id]??{})
+      const rows=b.parts.flatMap(k=>{
+        const c=f.parts[k],ranges=c.ranges??[],owned=a.parts.find(p=>p.id===k)!.slots
+        requireField(c.triangles>0&&!c.colourDraws&&!c.shadowDraws&&ranges.reduce((n,r)=>n+r.count,0)===3*c.triangles&&
+          ranges.every(r=>owned.includes(r.slot)&&slots.some(([slot])=>slot===r.slot)),'ranges '+k)
+        return ranges
+      })
+      requireField(slots.length,'batch '+b.id)
+      for(const [slot,c] of slots){
+        let end=0
+        for(const r of rows.filter(r=>r.slot===slot).sort((x,y)=>x.first-y.first)){
+          requireField(r.first===end&&Number.isSafeInteger(r.count)&&r.count>0&&r.count%3===0,'ranges '+slot)
+          end+=r.count
+        }
+        requireField(end&&[c.colourDraws,c.shadowDraws].every(n=>Number.isSafeInteger(n)&&n>0),'batch cost '+slot)
+        draws+=c.colourDraws
+      }
     }
     requireField(triangles<=cap[0][i]&&draws<=cap[1][i],'budget '+name)
   }
@@ -118,8 +144,11 @@ function lookup(a:Manifest,key:string,level:number){
 }
 export function costFor(a:Manifest,key:string,level:number,state:State,count:number){
   requireField(Number.isSafeInteger(count)&&count>=0,'count')
-  const {file}=lookup(a,key,level),parts=partsFor(a,state)
-  const sum=(k:keyof Cost)=>count*parts.reduce((n,p)=>n+file.parts[p.id][k],0)
+  const {file}=lookup(a,key,level),parts=partsFor(a,state),active=new Set(parts.map(p=>p.id))
+  // A joined draw remains until every part using its slot is gone.
+  const shared=(a.batches??[]).flatMap(b=>Object.entries(file.batches![b.id]).filter(([slot])=>
+    b.parts.some(k=>active.has(k)&&file.parts[k].ranges!.some(r=>r.slot===slot))).map(([,c])=>({triangles:0,...c})))
+  const sum=(k:keyof Cost)=>count*[...parts.map(p=>file.parts[p.id]),...shared].reduce((n,c)=>n+c[k],0)
   return {triangles:sum('triangles'),colourDraws:sum('colourDraws'),shadowDraws:sum('shadowDraws'),
     textureBytes:count&&parts.length?file.textureBytes:0,downloadBytes:count&&parts.length?file.bytes:0}
 }
@@ -149,7 +178,7 @@ export async function loadLevel(a:Manifest,key:string,level:number,signal:AbortS
   requireField(data.byteLength===file.bytes&&hash===file.sha256,'digest '+name)
   signal.throwIfAborted()
   const {scene,animations}=await new GLTFLoader().parseAsync(data,'')
-  const parts=new Map<string,Object3D>()
+  const parts=new Map<string,Object3D>(),batches=new Map<string,Object3D>()
   let released=false
   function release(){
     if(released)return
@@ -167,25 +196,28 @@ export async function loadLevel(a:Manifest,key:string,level:number,signal:AbortS
       }
     })
     for(const r of resources)r.dispose()
-    parts.clear()
+    parts.clear();batches.clear()
   }
   try{
     signal.throwIfAborted()
     const bounds=new Box3()
-    for(const p of a.parts){
-      const obj=scene.getObjectByName('part__'+p.id+'__'+p.slots[0]+'__l'+level)
-      requireField(obj,'part '+p.id)
+    const bind=(name:string,slots:string[])=>{
+      const obj=scene.getObjectByName(name+'__l'+level)
+      requireField(obj,name)
       obj.traverse(o=>{
         if(o instanceof Mesh)for(const m of [o.material].flat()){
-          requireField(p.slots.includes(m.name),'slot '+m.name)
+          requireField(slots.includes(m.name),'slot '+m.name)
           if(variant.tint[m.name])m.color.set(variant.tint[m.name])
         }
       })
       bounds.expandByObject(obj,true)
-      parts.set(p.id,obj)
+      return obj
     }
+    const joined=new Set(a.batches?.flatMap(b=>b.parts))
+    for(const p of a.parts)if(!joined.has(p.id))parts.set(p.id,bind('part__'+p.id+'__'+p.slots[0],p.slots))
+    for(const b of a.batches??[])batches.set(b.id,bind('batch__'+b.id,a.parts.filter(p=>b.parts.includes(p.id)).flatMap(p=>p.slots)))
     requireField(bounds.getSize(new Vector3()).toArray().every((x,i)=>Math.abs(x-a.levels[level].bounds[i])<=.001),'bounds')
-    return {scene,animations,parts,release}
+    return {scene,animations,parts,batches,release}
   }catch(e){release();throw e}
 }
 
