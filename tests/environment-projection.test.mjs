@@ -126,3 +126,31 @@ test('same-instant light publications still read mutable providers and apply loc
   assert.deepEqual(env.trace().failures,[])
   env.stop()
 })
+
+test('each local provider sees its own frozen reading and the preceding provider values',()=>{
+  const instant=1791306000000,raw=outlook(waterlooSun(instant),null,'Clear')
+  const env=createEnvironment(createClock(instant),()=>raw)
+  const reads=[],wind=[3,4]
+  env.register('wind','wind-field',s=>{reads.push(s);return {wind}})
+  env.register('surface','surface-weather-layer',s=>{reads.push(s);return {wetness:.8}})
+  env.register('lamp','light',s=>{reads.push(s);return {light:.2}})
+  const p={x:0,y:2,z:3}
+  const first=env.at(p)
+  wind[0]=-1
+  const second=env.at(p)
+  assert.equal(reads.length,6)
+  assert.deepEqual(reads[1].wind,[3,4])
+  assert.deepEqual(reads[4].wind,[-1,4])
+  assert.equal(reads[1].origins.wind,'provider')
+  assert.equal(reads[2].origins.wetness,'provider')
+  assert.equal(reads[2].wetness,.8)
+  assert.equal(first.origins.light,'provider')
+  assert.notEqual(first.origins,reads[2].origins)
+  for(const sample of [env.current(),...reads,first,second]){
+    for(const field of [sample,sample.origins,sample.estimates,sample.wind,sample.sun,sample.moonDirection])
+      assert.ok(Object.isFrozen(field))
+    assert.throws(()=>sample.estimates.push('ice'),TypeError)
+    assert.throws(()=>{sample.origins.wind='pin'},TypeError)
+  }
+  env.stop()
+})

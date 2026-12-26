@@ -8,6 +8,14 @@ import type {GameClock} from '../game-clock/index.ts'
 import {freeze,resolve,validate,requireValid,type Environment,type Pins} from './index.ts'
 
 type Notice={oldRevision:number,revision:number,instant:number,changed:string[]}
+function freezeReading(sample:Environment){
+  if(Object.isFrozen(sample))return sample
+  // These two collections hold only field names and source labels. Freeze
+  // them directly before the recursive pass over provider values.
+  Object.freeze(sample.origins)
+  Object.freeze(sample.estimates)
+  return freeze(sample)
+}
 export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Conditions,w?:Waterloo,options:Options={}){
   let published:Conditions,state:Environment,signature='',projecting=false,stopped=false,dirty=false
   let input:Report|null=null,held:Report|null|undefined,heldCached=false
@@ -45,7 +53,7 @@ export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Con
     if(!entry)return {}
     reading=true
     try{
-      const patch=entry.reader(freeze(s),p)
+      const patch=entry.reader(freezeReading(s),p)
       if(patch===undefined)return {}
       if(patch&&'lamps' in patch){
         requireValid(slot==='light'&&p&&Object.keys(patch).length===1&&Array.isArray(patch.lamps))
@@ -111,7 +119,7 @@ export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Con
         const old=state
         signature=key
         input=b.report&&freeze({...b.report})
-        state=freeze({...result.reading,revision:(old?.revision??0)+1})
+        state=freezeReading({...result.reading,revision:(old?.revision??0)+1})
         if(old&&listeners.size){
           const changed=(Object.keys(state) as (keyof Environment)[]).filter(k=>k!=='revision'&&JSON.stringify(old[k])!==JSON.stringify(state[k]))
           if(!changed.length)changed.push('surface')
@@ -227,7 +235,7 @@ export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Con
       }
       if(slot==='surface-weather-layer'&&surface)for(const row of deposits)if(row.surface===surface)apply(row.values,'durable')
     }
-    return freeze(sample)
+    return freezeReading(sample)
   }
   function probe(kind:Kind,arg:Point){
     const s=at(arg),result=receipt(kind,point(arg),s,state)
