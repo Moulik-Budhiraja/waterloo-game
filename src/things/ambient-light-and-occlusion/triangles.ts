@@ -170,7 +170,7 @@ export function pageBuilder(centre:Point,radius:number,progress?:(stage:string)=
   },progress,undefined,history)
   function add(packets:Packet[]){
     for(const packet of packets){
-      history?.record(packet)
+      history?.trackRevision(packet)
       inferred.add(packet.part)
       uv=packet.mask&&packet.uv
       scan(packet)

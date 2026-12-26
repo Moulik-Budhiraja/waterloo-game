@@ -22,7 +22,7 @@ export function overlap(centre:Point,old?:Saved){
   if(!valid||old&&(Math.abs(centre.x-old.centre.x)>=cells||Math.abs(centre.z-old.centre.z)>=cells))old=undefined
   const slots=new Uint16Array(old?edge*edge:0),boxes=new Float64Array(old?maxBoxes*6:0)
   let count=0,saved:Saved|undefined
-  function record({part,revision}:Packet){
+  function trackRevision({part,revision}:Packet){
     if(!valid)return
     if(!revision||parts.size>=1024||parts.has(part)){valid=false;return}
     // Repack the structured clone so the history holds dense numbers.
@@ -133,5 +133,5 @@ export function overlap(centre:Point,old?:Saved){
     for(let j=0;j<cells;j++)values.set(data.subarray(start+j*stride,start+j*stride+4*cells),4*j*cells)
     saved={centre,parts,anchors,values}
   }
-  return {record,change,finish,reader,save,prior:old?.centre,get saved(){return saved}}
+  return {trackRevision,change,finish,reader,save,prior:old?.centre,get saved(){return saved}}
 }
