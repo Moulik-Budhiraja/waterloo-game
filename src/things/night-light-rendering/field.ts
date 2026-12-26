@@ -1,3 +1,5 @@
+import {directions,rayLookup} from './rays.ts'
+import {refine,lookup,type Focus} from './cells.ts'
 import type {Obstacle,Optics} from './occlusion.ts'
 import type {Physics} from '../../physics.ts'
 import {distSq,inRing} from '../../geo.ts'
@@ -9,6 +11,26 @@ import {requireLight,world,type Source} from './photometry.ts'
 export const page=8192,width=256,glowStride=12
 type Sample={s:Source,p:Source['position'],start:number,count:number}
 export type Field=ReturnType<typeof pack>
+
+// A displayed page lives in the texture's restoration copy. Recycle the
+// outgoing work array only after publication, never during a staged update.
+export class MotionBuffers {
+  spare?:Float32Array
+  private rows:number[][]=[]
+  private used=0
+  begin(){this.used=0}
+  row(){
+    const list=this.rows[this.used++]??=[]
+    list.length=0
+    return list
+  }
+  acquire(length:number){
+    const previous=this.spare
+    this.spare=undefined
+    if(!previous||previous.buffer.byteLength<length*4)return new Float32Array(length)
+    return new Float32Array(previous.buffer,0,length).fill(0)
+  }
+}
 
 // Index slab edges by south coordinate and apertures by distance along
 // their wall. A horizontal parity ray needs only edges crossing its row.
@@ -64,12 +86,14 @@ export class Neighbourhoods {
     return row.near
   }
 }
-export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly Obstacle[],optics?:Optics,cache?:Neighbourhoods){
+export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly Obstacle[],optics?:Optics,cache?:Neighbourhoods,
+  buffers?:MotionBuffers,focus?:Focus){
   const samples:Sample[]=[],barriers=new Map<Obstacle,number>(),references:number[]=[]
   const glows:number[]=[],ids:string[]=[]
   let switched=false,switchedGlow=false
   let left=Infinity,front=Infinity,right=-Infinity,back=-Infinity
   cache?.begin()
+  buffers?.begin()
   for(const s of sources){
     if(s.world!==world)continue
     const r=s.rangeM
@@ -125,7 +149,7 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
       // its beam. An aperture can only be seen from its front half-space.
       const axis=s.kind==='rectangle'?s.axis:undefined
       const area=axis?s.width!*s.height!:s.face==='head'?.04:s.face==='tail'?.025:0
-      glows.push(s.position.x,s.position.y,s.position.z,...s.tint,
+      glows.push(s.position.x,s.position.y,s.position.z,s.tint[0],s.tint[1],s.tint[2],
         Math.min(1,s.candela/80)*s.dimmer,s.gate==='automatic'?1:0,
         axis?.x??0,axis?.y??0,axis?.z??0,area*s.dimmer)
     }
@@ -139,13 +163,15 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
   const cell=Math.max(10,Math.ceil(Math.max(right-left,back-front)/256))
   const nx=1+Math.floor((right-left)/cell),nz=1+Math.floor((back-front)/cell)
   const bins=new Map<number,number[]>()
-  for(const [i,{s,p}] of samples.entries()){
+  for(let i=0;i<samples.length;i++){
+    const {s,p}=samples[i]
     const r=s.rangeM
     for(let z=Math.floor((p.z-r-front)/cell);z<=Math.floor((p.z+r-front)/cell);z++)
       for(let x=Math.floor((p.x-r-left)/cell);x<=Math.floor((p.x+r-left)/cell);x++){
         const key=z*nx+x
-        if(!bins.has(key))bins.set(key,[])
-        bins.get(key)!.push(i*4)
+        let row=bins.get(key)
+        if(!row)bins.set(key,row=buffers?.row()??[])
+        row.push(i*4)
       }
   }
   // Store moving occluders once in every cell their cross-section touches.
@@ -157,13 +183,15 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
     for(let z=Math.floor((Math.min(b,d)-w.r-front)/cell);z<=Math.floor((Math.max(b,d)+w.r-front)/cell);z++)
       for(let x=Math.floor((Math.min(a,c)-w.r-left)/cell);x<=Math.floor((Math.max(a,c)+w.r-left)/cell);x++){
         const key=z*nx+x
-        if(!masks.has(key))masks.set(key,[])
-        masks.get(key)!.push(barriers.get(w)!)
+        let row=masks.get(key)
+        if(!row)masks.set(key,row=buffers?.row()??[])
+        row.push(barriers.get(w)!)
       }
   }
   const headers=moving?4*samples.length:4*page*Math.max(1,Math.ceil(samples.length/page))
   const lists=headers+nx*nz
-  const walls=lists+Array.from(bins.values()).reduce((n,list)=>n+Math.ceil(list.length/4),0)
+  let walls=lists
+  for(const list of bins.values())walls+=Math.ceil(list.length/4)
   let refs=walls+barriers.size*2
   const masksByWall=new Map<Obstacle,ReturnType<typeof sections>>()
   for(const w of barriers.keys())if(w.apertures||w.slab){
@@ -173,31 +201,50 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
   }
   const links=references.length
   for(const list of masks.values())references.push(...list)
-  const height=Math.ceil((refs+Math.ceil(references.length/4))/width)
+  const end=refs+Math.ceil(references.length/4)
+  // Bound the extra index to two MiB. Spend it on nearby tiles and rays
+  // first. A lamp outside these lists still uses the exact coarse search.
+  const fine=moving?undefined:refine(bins,samples,left,front,nx,cell,end,Math.min(end+65536,16384*width),focus)
+  const rayStart=end*4+(fine?.extra.length??0)
+  const rays=moving?undefined:directions(samples,barriers,references,walls,rayStart,Math.min(rayStart+262144,16384*width*4),focus)
+  const height=Math.ceil((rayStart+(rays?.data.length??0))/(4*width))
   requireLight(height<=16384)
-  const data=new Float32Array(width*height*4)
-  for(const [i,{s,p,start,count}] of samples.entries()){
+  const data=buffers?.acquire(width*height*4)??new Float32Array(width*height*4)
+  for(let i=0;i<samples.length;i++){
+    const {s,p,start,count}=samples[i],a=i*16
     const axis=s.axis,gate=s.gate==='automatic'?1:-1
-    data.set([p.x,p.y,p.z,s.rangeM*s.rangeM,
-      ...s.tint,gate*s.effectiveCandela/(20*s.samples.length),
-      axis?.x??0,axis?.y??0,axis?.z??0,s.inner??0,
-      s.kind==='spot'?s.outer!:s.kind==='rectangle'?-1:0,refs*4+start,count,
-      gate*(faceClass(s.face)*2+(s.enabled?s.dimmer:0))],16*i)
+    data[a]=p.x;data[a+1]=p.y;data[a+2]=p.z;data[a+3]=s.rangeM*s.rangeM
+    data[a+4]=s.tint[0];data[a+5]=s.tint[1];data[a+6]=s.tint[2];data[a+7]=gate*s.effectiveCandela/(20*s.samples.length)
+    data[a+8]=axis?.x??0;data[a+9]=axis?.y??0;data[a+10]=axis?.z??0;data[a+11]=s.inner??0
+    data[a+12]=s.kind==='spot'?s.outer!:s.kind==='rectangle'?-1:0
+    data[a+13]=refs*4+start;data[a+14]=count
+    data[a+15]=gate*(faceClass(s.face)*2+(s.enabled?s.dimmer:0))
+  }
+  if(fine)data.set(fine.extra,end*4)
+  if(rays){
+    data.set(rays.data,rayStart)
+    for(const [i,offset] of rays.offsets)data[16*i+14]=-offset
   }
   let next=lists
   for(const [k,list] of bins){
-    data.set([next,list.length],4*(headers+k))
+    data[4*(headers+k)]=next;data[4*(headers+k)+1]=list.length
+    if(fine){
+      data[4*(headers+k)+2]=fine.cells.get(k)??0
+      data[4*(headers+k)+3]=+list.some(k=>data[k*4+7]<0)
+    }
     data.set(list,next*4)
     next+=Math.ceil(list.length/4)
   }
   let mask=4*refs+links
   for(const [key,list] of masks){
-    data.set([mask,list.length],4*(headers+key)+2)
+    data[4*(headers+key)+2]=mask;data[4*(headers+key)+3]=list.length
     mask+=list.length
   }
   let nextMask=walls+barriers.size*2
   for(const [w,i] of barriers){
-    data.set([...w.a,...w.b,w.base,w.top,w.r,w.slab?-nextMask:w.apertures?nextMask:0],4*(walls+2*i))
+    const a=4*(walls+2*i)
+    data[a]=w.a[0];data[a+1]=w.a[1];data[a+2]=w.b[0];data[a+3]=w.b[1]
+    data[a+4]=w.base;data[a+5]=w.top;data[a+6]=w.r;data[a+7]=w.slab?-nextMask:w.apertures?nextMask:0
     const section=masksByWall.get(w)
     if(section){
       const {rows,start,scale}=section
@@ -215,8 +262,20 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
     const k=references[i]
     data[4*refs+i]=k<0?-(walls+2*(~k)):walls+2*k
   }
-  return {data,height,headers,switched,switchedGlow,grid:[left,front,nx,nz],cell,glows:new Float32Array(glows),ids,
+  return {data,height,baseHeight:Math.ceil(end/width),headers,switched,switchedGlow,grid:[left,front,nx,nz],cell,glows:new Float32Array(glows),ids,
     samples:samples.length,barriers:barriers.size,links:references.length}
+}
+
+export function coarse(field:Field){
+  const {baseHeight,grid,headers,samples,data}=field
+  if(field.height===baseHeight)return
+  for(let j=0;j<grid[2]*grid[3];j++)data[4*(headers+j)+2]=0
+  for(let j=0;j<samples;j++){
+    const k=j*16+14
+    if(data[k]<0)data[k]=data[-data[k]-1]
+  }
+  field.height=baseHeight
+  field.data=data.subarray(0,baseHeight*width*4)
 }
 
 // Face tags distinguish coincident lenses (e.g. indicator and headlight).
@@ -238,13 +297,7 @@ vec4 nightRead(int i,bool moving){
   if(moving)uv.y+=motionOffset;
   return texelFetch(nightData,uv,0);
 }
-ivec2 nightBin(vec3 p,bool moving){
-  vec4 grid=moving?motionGrid:nightGrid;
-  vec2 coord=(p.xz-grid.xy)/(moving?motionCell:nightCell);
-  vec2 tile=floor(coord);
-  if(any(lessThan(tile,vec2(0.)))||any(greaterThanEqual(tile,grid.zw)))return ivec2(0);
-  return ivec2(nightRead((moving?motionHeaders:nightHeaders)+int(tile.y)*int(grid.z)+int(tile.x),moving).xy);
-}
+${lookup}
 ivec2 nightSection(int base,float point,bool moving){
   vec3 index=nightRead(base,moving).xyz;
   int row=int(clamp(floor((point-index.x)*index.y),0.,index.z));
@@ -259,7 +312,9 @@ float nightDist(vec2 p,vec2 a,vec2 b){
   return dot(v,v);
 }
 float nightCross(vec2 a,vec2 b){return a.x*b.y-a.y*b.x;}
+${rayLookup}
 float nightMask(vec3 a,vec3 delta,vec2 refs,bool moving){
+  if(!moving&&refs.y<0.)refs=rayList(delta,int(-refs.y));
   float gain=1.;
   for(int i=0;i<int(refs.y);i++){
     int j=int(refs.x)+i;
@@ -336,7 +391,7 @@ vec4 nightLens(vec3 p,int tag,float radius){
   vec4 face=vec4(0.);
   for(int page=0;page<2;page++){
     bool moving=page==1;
-    ivec2 bin=nightBin(p,moving);
+    ivec2 bin=nightBin(p,moving,false,radius);
     for(int i=0;i<bin.y;i++){
       int k=nightIndex(bin,i,moving);
       vec3 delta=nightRead(k,moving).xyz-p;
@@ -363,7 +418,7 @@ vec3 nightLocal(vec3 p,vec3 n,vec3 albedo,vec3 eye,float rough,float metal){
   vec3 sum=vec3(0.);
   for(int page=0;page<2;page++){
   bool moving=page==1;
-  ivec2 bin=nightBin(p,moving);
+  ivec2 bin=nightBin(p,moving,true,0.);
   for(int i=0;i<bin.y;i++){
     int k=nightIndex(bin,i,moving);
     vec4 origin=nightRead(k,moving);

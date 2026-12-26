@@ -64,7 +64,7 @@ export default {
     const clock=ctx.get<TimeOfDayLighting>('time-of-day-lighting')
     const environment=ctx.get<EnvironmentState>('environment-state')
     const perception=ctx.get<Perception>('perception')
-    const scene=renderBinding(ctx.scene,ctx.physics,renderer)
+    const scene=renderBinding(ctx.scene,ctx.physics,renderer,ctx.player)
     const atlas=fixedRooms(ctx,key=>!!host.face(key)?.effectiveCandela)
     // Perception owns resident registration. Only borrow its geometric index.
     const floors=interiors({...ctx,people:Object.create(ctx.people,{residentPatron:{value:undefined}})})

@@ -1,0 +1,126 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {refine} from '../src/things/night-light-rendering/cells.ts'
+import {directions} from '../src/things/night-light-rendering/rays.ts'
+import {coarse,MotionBuffers,pack} from '../src/things/night-light-rendering/field.ts'
+import {registry} from '../src/things/night-light-rendering/index.ts'
+import {source,resolve} from '../src/things/night-light-rendering/photometry.ts'
+import {Bounds} from '../src/physics.ts'
+
+function random(){
+  let state=1234
+  return ()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296)
+}
+const lamp=(id,position,overrides={})=>source('motion',{id:String(id),key:'lamp/'+id,position,kind:'point',
+  level:0,world:'waterloo',inferred:true,rangeM:9,candela:45,kelvin:4300,evidence:{test:'light'},...overrides},1)
+
+test('dense lighting cells preserve every lit sample and every lens tie in source order',()=>{
+  const rng=random(),left=-717,front=250,stride=17,base=6501
+  const samples=Array.from({length:220},(_,i)=>{
+    const p={x:left-3+23*rng(),y:13*rng()-4,z:front-3+23*rng()}
+    const s=lamp(i,p,{rangeM:1+8*rng(),gate:i%3?'automatic':'owner',enabled:i%7!==0})
+    return {s,p}
+  })
+  const bins=new Map([[0,samples.map((_,i)=>i*4)]])
+  assert.equal(refine(bins,samples,left,front,1,stride,base,base+1).cells.size,0)
+  const {extra,cells}=refine(bins,samples,left,front,1,stride,base,base+65536)
+  assert.equal(cells.get(0),base)
+  const [bottom,levels]=extra
+  let checked=0
+  for(let i=0;i<800;i++){
+    const x=Math.fround(left+(i%8?stride*rng():stride*(i%3+1)/4))
+    const z=Math.fround(front+stride*rng()),y=Math.fround(i%7?20*rng()-6:4)
+    const col=Math.floor((x-left)*4/stride),row=Math.floor((z-front)*4/stride),floor=Math.floor(y/4)-bottom
+    assert(floor>=0&&floor<levels)
+    for(const day of [true,false]){
+      const at=4*(1+(floor*4+row)*4+col)+(day?2:0),first=(extra[at]-base)*4
+      const ids=Array.from(extra.subarray(first,first+extra[at+1]))
+      const match=k=>{
+        const {s,p}=samples[k/4]
+        if(day&&(s.gate==='automatic'||!s.effectiveCandela))return false
+        return Math.hypot(x-p.x,y-p.y,z-p.z)<(day?s.rangeM:Math.max(s.rangeM,5))
+      }
+      assert.deepEqual(ids.filter(match),bins.get(0).filter(match))
+      checked+=ids.length
+    }
+  }
+  assert(checked>1000&&checked<800*220)
+})
+
+test('angular light index keeps every reachable slab and capsule, including vertical rays and wedge boundaries',()=>{
+  const rng=random(),base=40300,walls=501,p={x:-1812.742,y:12.3,z:438.12}
+  const barriers=new Map(),references=[],hits=[]
+  const add=(a,b,r,base,top,slab)=>{
+    const id=barriers.size
+    barriers.set({a,b,r,base,top,slab},id)
+    references.push(slab&&id%3===0?~id:id)
+  }
+  for(let i=0;i<300;i++){
+    const angle=i<16?i*Math.PI/8:Math.PI*2*rng(),r=i%13===0?0:rng()*9
+    const x=r*Math.cos(angle),z=r*Math.sin(angle)
+    const y=i%11===0?0:i%9===0?.5*Math.max(Math.abs(x),Math.abs(z)):10*rng()-5
+    const u=p.x+x,v=p.z+z,h=p.y+y
+    hits.push([x,y,z])
+    if(i%4===0)add([u-rng(),v-rng()],[u+rng(),v+rng()],0,h,h,[])
+    else{
+      const a=rng()*2*Math.PI,along=rng(),dx=6*rng()-3,dz=6*rng()-3,w=rng()*.5
+      const ox=u+w*Math.sin(a),oz=v+w*Math.cos(a)
+      add([ox-along*dx,oz-along*dz],[ox+(1-along)*dx,oz+(1-along)*dz],w,h-rng(),h+rng())
+    }
+  }
+  const samples=[{p,start:0,count:references.length}]
+  const {data,offsets}=directions(samples,barriers,references,walls,base,base+100000)
+  assert.equal(offsets.get(0),base+1)
+  assert.equal(data[0],references.length)
+  assert.equal(directions(samples,barriers,references,walls,base,base+1).offsets.size,0)
+  const key=i=>(references[i]<0?-1:1)*(walls+2*i)
+  for(const [i,[x,y,z]] of hits.entries()){
+    const east=Math.abs(x)>=Math.abs(z),axis=east?x:z
+    const face=(east?0:2)+(axis<0?1:0),d=Math.max(Math.abs(axis),1e-20)
+    const col=Math.min(3,Math.max(0,Math.floor((east?z:x)/d*2+2)))
+    const slope=Math.min(7,Math.max(0,Math.floor(y/d*4+4)))
+    const index=data[1+(face*4+col)*8+slope]-base
+    const list=Array.from(data.subarray(index+1,index+1+data[index]))
+    assert(list.includes(key(i)),'missing barrier '+i)
+    assert.deepEqual(list,list.toSorted((a,b)=>Math.abs(a)-Math.abs(b)))
+  }
+})
+
+test('the moving page can reclaim both optional indexes without dropping a light or changing a barrier',()=>{
+  const physics={walls:new Bounds(),headers:new Bounds(),outdoor:new Bounds()}
+  for(let x=1;x<=21;x++)physics.walls.line([x/3,0],[x/3,1],.06,0,5)
+  const lights=Array.from({length:38},(_,i)=>lamp(i,{x:0,y:2,z:i*.05}))
+  const field=pack(lights,physics)
+  assert(field.height>field.baseHeight)
+  assert(field.data[14]<0)
+  const raw=pack(lights,physics,[])
+  coarse(field)
+  assert.equal(field.height,field.baseHeight)
+  assert.equal(field.data.length,field.height*1024)
+  for(let i=0;i<lights.length;i++){
+    assert.equal(field.data[16*i+14],21)
+    assert.equal(field.data[16*i+14],raw.data[16*i+14])
+  }
+  for(let k=0;k<field.grid[2]*field.grid[3];k++)assert.equal(field.data[(field.headers+k)*4+2],0)
+  assert.deepEqual(field.ids,raw.ids)
+  assert.deepEqual(field.glows,raw.glows)
+})
+
+test('motion scratch respects uncommitted pages and probes across cell boundaries',()=>{
+  const host=registry(),rng=random(),scratch=new MotionBuffers()
+  const lights=Array.from({length:120},(_,i)=>lamp(i,{x:160*rng()-80,y:2,z:160*rng()-80},{rangeM:i===0?300:16}))
+  const blockers=[{a:[-10,0],b:[20,4],r:.3,base:0,top:3}]
+  const prior=pack(lights,undefined,blockers,undefined,undefined,scratch)
+  const bytes=prior.data.slice()
+  for(const subset of [lights.slice(0,20),[],lights.slice(-3),lights,lights.slice(4)]){
+    const field=pack(subset,undefined,blockers,undefined,undefined,scratch)
+    assert.deepEqual(field,pack(subset,undefined,blockers))
+    assert.deepEqual(prior.data,bytes)
+    scratch.spare=field.data
+    host.motion(subset)
+    for(const x of [-16.1,-16,-15,0,16,16.01,32,48,60]){
+      const p={x,y:1,z:-x}
+      assert.deepEqual(host.service.at(p),resolve(host.service.current().sources,p))
+    }
+  }
+})

@@ -3,7 +3,8 @@ import * as T from 'three'
 import type {Physics} from '../../physics.ts'
 import {bind,scope} from '../performance-budget/index.ts'
 import {Optics,type Obstacle} from './occlusion.ts'
-import {Neighbourhoods,pack,width,glowStride,type Field} from './field.ts'
+import {coarse,MotionBuffers,Neighbourhoods,pack,width,glowStride,type Field} from './field.ts'
+import type {Focus} from './cells.ts'
 import {uniforms} from './material.ts'
 import {requireLight,type Source} from './photometry.ts'
 
@@ -77,8 +78,8 @@ function glow(values:ReturnType<typeof uniforms>){
   return points
 }
 
-export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRenderer){
-  const optics=new Optics(),neighbours=new Neighbourhoods()
+export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRenderer,focus?:Focus){
+  const optics=new Optics(),neighbours=new Neighbourhoods(),buffers=new MotionBuffers()
   const values=uniforms(),points=glow(values),moving=glow(values)
   let dynamic:Field|undefined,obstacles:readonly Obstacle[]=[]
   let field:Field|undefined,version=0,peak=0,control=false,active=false
@@ -93,9 +94,11 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
   let packed=new Float32Array(0)
   function publish(mobile:boolean){
     if(!field)return
-    const height=field.height,used=dynamic?.height??0
+    const used=dynamic?.height??0
+    if(field.height+used>16384)coarse(field)
+    const height=field.height
     const old=values.nightData.value
-    if(!mobile||!old||height+used>old.image.height){
+    if(!mobile||!old||height!==values.motionOffset.value||height+used>old.image.height){
       const rows=height+Math.min(16384-height,Math.ceil(used/64)*64)
       packed=new Float32Array(width*rows*4)
       packed.set(field.data)
@@ -111,6 +114,10 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
       if(active&&!control)uploadRows(renderer,old,height,height+used)
       else old.needsUpdate=true
     }
+    if(dynamic){
+      if(mobile&&!dynamic.data.byteOffset&&dynamic.data.buffer!==packed.buffer)buffers.spare=dynamic.data
+      dynamic.data=packed.subarray(field.data.length,field.data.length+dynamic.data.length)
+    }
   }
   // The meter replays the clock while simulation and CPU readers stay live.
   // Coalesce changed rows for the restorer without packing or uploading them.
@@ -121,9 +128,10 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
       else pendingStatic=sources
     }
     if(!mobile)neighbours.clear()
-    const next=scope(id,'index',()=>pack(sources,physics,mobile?obstacles:undefined,optics,mobile?neighbours:undefined))
+    const next=scope(id,'index',()=>mobile?pack(sources,physics,obstacles,optics,neighbours,buffers):
+      pack(sources,physics,undefined,optics,undefined,undefined,focus))
     const target=mobile?moving:points
-    requireLight(next.height+((mobile?field:dynamic)?.height??0)<=16384)
+    requireLight(next.baseHeight+((mobile?field:dynamic)?.baseHeight??0)<=16384)
     return ()=>{
       if(mobile){
         values.motionGrid.value.fromArray(next.grid)
@@ -244,6 +252,7 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
       // A shrinking glow batch retains the old interleaved allocation.
       // Avoid counting it twice when it is still the field's own array.
       const allocated=new Set<ArrayBufferView>([packed])
+      if(buffers.spare)allocated.add(buffers.spare)
       let bytes=packed.byteLength
       for(const batch of [points,moving]){
         const attribute=batch.geometry.getAttribute('position')

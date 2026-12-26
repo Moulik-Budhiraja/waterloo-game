@@ -35,12 +35,14 @@ function intersects(s:Source,{min,max}:Bounds){
 
 // CPU probes use the same physical footprints as the shader. Broad lights
 // stay in an overflow list so a finite but enormous reach cannot hang setup.
+const cell=(n:number)=>Math.floor(n/16)
+const reach=(s:Source)=>s.rangeM+(s.width||s.height?Math.hypot(s.width??0,s.height??0)/4:0)
+const overflow=(p:Vec,r:number)=>r>256||Math.max(Math.abs(p.x),Math.abs(p.z))>1e12
 function index(sources:readonly Source[]){
   const bins=new Map<string,Source[]>(),broad:Source[]=[]
-  const cell=(n:number)=>Math.floor(n/16)
   for(const s of sources){
-    const r=s.rangeM+Math.hypot(s.width??0,s.height??0)/4,p=s.position
-    if(r>256||Math.max(Math.abs(p.x),Math.abs(p.z))>1e12){broad.push(s);continue}
+    const r=reach(s),p=s.position
+    if(overflow(p,r)){broad.push(s);continue}
     for(let x=cell(p.x-r);x<=cell(p.x+r);x++)for(let z=cell(p.z-r);z<=cell(p.z+r);z++){
       const key=x+','+z
       if(!bins.has(key))bins.set(key,[])
@@ -53,6 +55,26 @@ function index(sources:readonly Source[]){
   }
 }
 const compare=(a:Source,b:Source)=>cmp(a.owner,b.owner)||cmp(a.id,b.id)
+
+// Most frames have no CPU probe at all. For a small number of nearby
+// lookups, filter the already ordered list instead of building every bucket.
+function mobileIndex(list:readonly Source[]){
+  let full:ReturnType<typeof index>|undefined,queries=0
+  let last:Source[]=[],x=NaN,z=NaN
+  return (p:Point)=>{
+    if(full)return full(p)
+    const i=cell(p.x),j=cell(p.z)
+    if(x===i&&z===j)return last
+    if(++queries>4)return (full=index(list))(p)
+    x=i;z=j
+    last=[]
+    for(const s of list){
+      const q=s.position,r=reach(s)
+      if(overflow(q,r)||cell(q.x-r)<=x&&cell(q.x+r)>=x&&cell(q.z-r)<=z&&cell(q.z+r)>=z)last.push(s)
+    }
+    return last
+  }
+}
 
 export function registry(options:Inputs={}){
   const suppressed=new Map<string,Set<string>>()
@@ -92,7 +114,7 @@ export function registry(options:Inputs={}){
     for(const [key,s] of active)if(!visible.has(key))removed.push(identity(s))
     const list=[...visible.values()].sort(compare)
     const commit=options.stageMotion?.(list)
-    const bins=index(list)
+    const bins=mobileIndex(list)
     return ()=>{
       commit?.()
       motion=next;active=visible;movingNear=bins;overrides=excluded

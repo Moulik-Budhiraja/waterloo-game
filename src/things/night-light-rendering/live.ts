@@ -158,15 +158,25 @@ export function collect(ctx:Context,host:ReturnType<typeof registry>,scene:Rende
           next.set(row.id,row)
         }
       }
-      const converted=new Set([...next.values()].filter(r=>r.circuit?.startsWith('room/')&&r.face==='bulb').map(r=>r.circuit))
+      // Room lamps only replace the exterior light of their own windows.
+      // Avoid scanning and copying the whole district for each pane.
+      const byCircuit=new Map<string,Fixture[]>()
+      for(const row of next.values()){
+        if(!row.circuit||row.face!=='bulb'&&row.face!=='window')continue
+        let entries=byCircuit.get(row.circuit)
+        if(!entries)byCircuit.set(row.circuit,entries=[])
+        entries.push(row)
+      }
       for(const r of rooms.values()){
-        const circuit='room/'+r.l.b.id+'/'+r.level,size=roomResponses.get(r),bound=converted.has(circuit)
-        if(size)size.w=+bound
-        halls.set(r,[...next.values()].filter(l=>l.circuit===circuit&&l.face==='bulb'&&l.position.y>r.y+r.h))
-        if(bound)for(const [id,s] of next)if(s.face==='window'&&s.circuit==='exterior/'+r.l.b.id&&
+        const circuit='room/'+r.l.b.id+'/'+r.level,size=roomResponses.get(r)
+        const lamps=byCircuit.get(circuit)?.filter(l=>l.face==='bulb')??[]
+        if(size)size.w=+!!lamps.length
+        halls.set(r,lamps.filter(l=>l.position.y>r.y+r.h))
+        if(!lamps.length)continue
+        for(const s of byCircuit.get('exterior/'+r.l.b.id)??[])if(s.face==='window'&&
           s.position.y>=r.y&&s.position.y<r.y+r.h&&
-          [...next.values()].some(l=>l.circuit==='room/'+r.l.b.id+'/'+r.level&&l.face==='bulb'&&
-            Math.hypot(l.position.x-s.position.x,l.position.y-s.position.y,l.position.z-s.position.z)<l.rangeM))next.delete(id)
+          lamps.some(l=>Math.hypot(l.position.x-s.position.x,l.position.y-s.position.y,l.position.z-s.position.z)<l.rangeM))
+          next.delete(s.id)
       }
       const list=[...next.values()]
       scene.optics.reset(panes,rooms.values())
