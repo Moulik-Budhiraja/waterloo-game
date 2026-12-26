@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   Bone,BufferGeometry,Float32BufferAttribute,Frustum,Matrix4,Mesh,MeshBasicMaterial,
-  MeshDepthMaterial,OrthographicCamera,PerspectiveCamera,Skeleton,SkinnedMesh,Uint16BufferAttribute,Vector3
+  MeshDepthMaterial,OrthographicCamera,PerspectiveCamera,Skeleton,SkinnedMesh,Uint16BufferAttribute,Uint32BufferAttribute,Vector3
 } from 'three'
 import {WebGLAttributes} from 'three/src/renderers/webgl/WebGLAttributes.js'
 import {clipSurfaces,rigidSurface,sourceVersion} from '../src/things/level-of-detail/clip.ts'
@@ -179,6 +179,67 @@ test('the shadow and player share one upload until their visible ranges change o
     c.left=-c.right
     c.updateProjectionMatrix()
     submit(c)
+  }
+})
+
+test('overlapping views share blocks, append only the new row and recover skipped uploads',()=>{
+  for(const Index of [Uint16BufferAttribute,Uint32BufferAttribute]){
+    const mesh=street(),g=mesh.geometry,depth=new MeshDepthMaterial(),span=64*3
+    g.setIndex(new Index(g.index.array.slice(0,-45),1))
+    const raw=g.index.array,camera=new OrthographicCamera(-35,19,4,-4,.1,110)
+    camera.position.z=49;camera.updateMatrixWorld()
+    let writes=0,sent=0,copies=0
+    const subarray=raw.subarray
+    raw.subarray=function(...args){copies++;return subarray.apply(this,args)}
+    function context(){
+      let data
+      const gl={createBuffer:()=>({}),bindBuffer(){},
+        bufferData(_,array){data=array.slice();writes++},
+        bufferSubData(_,offset,array,first=0,count=array.length-first){
+          data.set(array.subarray(first,first+count),offset/array.BYTES_PER_ELEMENT)
+          writes++;sent+=count
+        }}
+      let gpu=WebGLAttributes(gl)
+      const target={renderBufferDirect(c,s,g,m){
+        if(m.name==='skip')return
+        if(m.name==='reject')throw Error('interrupted')
+        gpu.update(g.index,0x8893)
+        const {start,count}=g.drawRange
+        return data.slice(start,start+count)
+      }}
+      clipSurfaces(target)
+      return {reset(){gpu=WebGLAttributes(gl)},draw(m=mesh.material,first=0,end=raw.length,columns=7){
+        camera.right=(columns-5)*8+3;camera.updateProjectionMatrix()
+        g.setDrawRange(first,end-first)
+        const got=target.renderBufferDirect(camera,null,g,m,mesh,null)
+        assert.strictEqual(g.index.array,raw)
+        assert.deepEqual(g.drawRange,{start:first,count:end-first})
+        if(m.name==='skip')return
+        const expected=[]
+        for(let i=first;i<end;i++)if(Math.floor(i/span)%9<columns)expected.push(raw[i])
+        assert.deepEqual(got,new raw.constructor(expected))
+      }}
+    }
+    const a=context(),b=context()
+    a.draw(mesh.material,0,45*span)
+    const initial=copies
+    a.draw(depth,span+3,43*span-6)
+    a.draw(mesh.material,0,45*span)
+    assert.equal(copies,initial,'resident views should not refill the staging buffer')
+    assert.equal(writes,1,'a clipped part of the other view needs no upload')
+    a.draw(mesh.material,0,54*span)
+    assert.equal(sent,7*span,'only the extra row changed')
+    a.draw(new MeshBasicMaterial({name:'skip'}),0,raw.length,8)
+    a.draw(mesh.material,3,span-9,8)
+    a.draw(mesh.material,9*span+3,raw.length,8)
+    a.reset()
+    a.draw(depth,15,raw.length,6)
+    a.draw(mesh.material,9*span+3,raw.length,8)
+    assert.throws(()=>a.draw(new MeshBasicMaterial({name:'reject'}),0,raw.length,5),/interrupted/)
+    assert.strictEqual(g.index.array,raw)
+    b.draw(depth,9,raw.length,8)
+    a.draw(mesh.material,0,raw.length,9)
+    assert.equal(sourceVersion(g.index),0)
   }
 })
 

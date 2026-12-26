@@ -78,7 +78,8 @@ function view(){
 type View=ReturnType<typeof view>
 type Stream={
   array:ArrayIndex,position:BufferAttribute,version:number,source:number,upload:number,
-  select:ReturnType<typeof blocks>,eye:View,shadow:View,packed:boolean
+  select:ReturnType<typeof blocks>,eye:View,shadow:View,packed:boolean,slots:ArrayIndex,
+  reset:boolean,owner:object,stage?:ReturnType<typeof staging>,staged?:ArrayIndex,descriptor:PropertyDescriptor
 }
 const streams=new WeakMap<BufferAttribute,Stream>()
 // WebGL tracks streaming uploads with the attribute's version. An upload
@@ -88,38 +89,75 @@ export function sourceVersion(index:BufferAttribute|null){
   return entry&&entry.upload===index?.version?entry.source:index?.version
 }
 
-// Pack the street and sun selections from opposite ends of the existing
-// buffer. A small shadow needn't evict a whole building between every two
-// player draws. If they overlap, only the current selection stays resident.
-function refresh(s:Stream,index:BufferAttribute,current:View){
-  const other=current===s.eye?s.shadow:s.eye
-  const fits=current.count+other.count<=index.count
-  const packed=current.ranges.length>2||fits&&other.ranges.length>2
-  if(!packed){
-    current.start=current.ranges[0]
-    other.resident=other.ranges.length===2
-    if(other.resident)other.start=other.ranges[0]
-    if(s.packed){
-      index.clearUpdateRanges()
-      index.needsUpdate=true
-    }
-  }else{
-    const keep=other.resident&&s.packed&&fits
-    other.resident=fits&&other.count>0
-    s.eye.start=0
-    s.shadow.start=index.count-s.shadow.count
-    index.clearUpdateRanges()
-    index.addUpdateRange(current.start,current.count)
-    if(other.resident&&!keep)index.addUpdateRange(other.start,other.count)
-    index.needsUpdate=true
+function record(order:ArrayIndex,ranges:number[],at:number){
+  for(let i=0;i<ranges.length;i+=2){
+    for(let j=Math.floor(ranges[i]/span);j*span<ranges[i+1];j++)order[at++]=j
   }
-  current.resident=true
-  s.packed=packed
-  s.upload=index.version
+  return at
 }
 
-// WebGL copies the submitted bytes synchronously. Keep one staging buffer
-// per renderer, not a spare full-sized element array for every city block.
+// Each destination slot holds a source block, including the two partly
+// visible ends. Slide the selection to reuse the longest prefix and suffix
+// already on the GPU. Only the gap between them needs a new upload.
+function packing(){
+  let order=new Uint32Array(0)
+  return (s:Stream,index:BufferAttribute,current:View)=>{
+    const {ranges}=current,other=current===s.eye?s.shadow:s.eye
+    if(!s.packed&&ranges.length===2){
+      current.start=ranges[0]
+      current.resident=true
+      return
+    }
+    const slots=s.slots,skip=ranges[0]%span
+    if(order.length<slots.length)order=new Uint32Array(slots.length)
+    const width=record(order,ranges,0)
+    const last=Math.floor((index.count-current.count-skip)/span)
+    // Keep both views if they fit, including an identical shared span.
+    const left=other.resident?Math.floor(other.start/span):slots.length
+    const right=other.resident?Math.ceil((other.start+other.count)/span):slots.length
+    // Only the last slot can be shorter than a full source block.
+    const before=width*span+other.start%span+other.count<=index.count
+    const after=right-left<=last
+    const forward=before===after?current===s.eye:before
+    let first=forward?0:last,lo=0,hi=width,keep=!other.resident
+    // Source blocks are unique within each selection. A matching run
+    // cannot overlap another match for the same prefix or suffix.
+    for(let i=0;i<=last;i++){
+      const start=forward?i:last-i
+      if(keep&&slots[start]!==order[0]&&slots[start+width-1]!==order[width-1])continue
+      let safe=true
+      if(other.resident){
+        const end=Math.min(right,start+width)
+        let p=Math.max(left,start)
+        while(p<end&&slots[p]===order[p-start])p++
+        safe=p>=end
+        if(!safe&&(keep||before||after))continue
+      }
+      let a=0,b=width
+      while(a<b&&slots[start+a]===order[a])a++
+      while(b>a&&slots[start+b-1]===order[b-1])b--
+      if(safe&&!keep||b-a<hi-lo){
+        lo=a;hi=b;first=start;keep=safe
+        if(lo===hi)break
+      }
+    }
+    if(!keep)other.resident=false
+    if(lo<hi){
+      for(let i=lo;i<hi;i++)slots[first+i]=order[i]
+      s.packed=true
+      const begin=(first+lo)*span
+      index.clearUpdateRanges()
+      if(!s.reset)index.addUpdateRange(begin,Math.min(index.count,(first+hi)*span)-begin)
+      index.needsUpdate=true
+      s.upload=index.version
+    }
+    current.start=first*span+skip
+    current.resident=true
+  }
+}
+
+// Three doesn't read the index on a cache hit. A fresh buffer, including
+// one recreated after context loss, needs the complete resident selections.
 function staging(){
   let buffer=new ArrayBuffer(0)
   return ({array,eye,shadow}:Stream)=>{
@@ -127,19 +165,32 @@ function staging(){
     const out=array instanceof Uint16Array?new Uint16Array(buffer,0,array.length):new Uint32Array(buffer,0,array.length)
     for(const view of [eye,shadow]){
       if(!view.resident)continue
+      let offset=Math.floor(view.start/span)*span
       const {ranges}=view
-      let offset=view.start
       for(let j=0;j<ranges.length;j+=2){
-        out.set(array.subarray(ranges[j],ranges[j+1]),offset)
-        offset+=ranges[j+1]-ranges[j]
+        const a=Math.floor(ranges[j]/span)*span,b=Math.ceil(ranges[j+1]/span)*span
+        out.set(array.subarray(a,Math.min(b,a+array.length-offset)),offset)
+        offset+=b-a
       }
     }
     return out
   }
 }
+// WebGLAttributes consumes update ranges on bufferSubData only. On a
+// full upload the staging buffer has no valid data outside the two views.
+function retainViews({slots,eye,shadow}:Stream){
+  slots.fill(-1)
+  if(eye.resident)record(slots,eye.ranges,Math.floor(eye.start/span))
+  if(shadow.resident)record(slots,shadow.ranges,Math.floor(shadow.start/span))
+}
+
+const staged={get(this:BufferAttribute){
+  const s=streams.get(this)!
+  return s.staged??=s.stage!(s)
+}}
 
 export function clipSurfaces(renderer:WebGLRenderer){
-  const draw=renderer.renderBufferDirect,matrix=new Matrix4(),stage=staging()
+  const draw=renderer.renderBufferDirect,matrix=new Matrix4(),stage=staging(),refresh=packing(),owner={}
   renderer.renderBufferDirect=function(camera,scene,g:BufferGeometry,material,o,group){
     if(o instanceof SkinnedMesh&&outsidePose(o,camera))return
     const index=g.index,position=g.attributes.position,range=g.drawRange
@@ -149,20 +200,31 @@ export function clipSurfaces(renderer:WebGLRenderer){
     if(!index||!mesh.isMesh||Array.isArray(mesh.material)||!rigid.has(mesh.material)||group||
       'isInstancedMesh' in o||'isSkinnedMesh' in o||'isBatchedMesh' in o||g.morphAttributes.position||
       !(position instanceof BufferAttribute)||!(position.array instanceof Float32Array)||position.itemSize!==3||position.normalized||
-      !(index.array instanceof Uint16Array||index.array instanceof Uint32Array)||index.count<4096||
+      !(index.array instanceof Uint16Array||index.array instanceof Uint32Array)||index.itemSize!==1||index.count<4096||
       start<0||start%3||end%3||('wireframe' in material&&material.wireframe)){
       if(index&&stream){
         streams.delete(index)
-        if(stream.packed){index.clearUpdateRanges();index.needsUpdate=true}
+        if(stream.packed||stream.reset||stream.owner!==owner){index.clearUpdateRanges();index.needsUpdate=true}
       }
       return draw.call(renderer,camera,scene,g,material,o,group)
     }
     let s=stream
-    if(!s||s.position!==position||s.version!==position.version||s.array!==index.array||s.upload!==index.version){
+    if(!s||s.owner!==owner||s.position!==position||s.version!==position.version||s.array!==index.array||s.upload!==index.version){
       const source=sourceVersion(index)!
-      if(s?.packed){index.clearUpdateRanges();index.needsUpdate=true}
+      const descriptor=Object.getOwnPropertyDescriptor(index,'array')
+      if(!descriptor?.configurable||!descriptor.writable){
+        if(s){streams.delete(index);index.clearUpdateRanges();index.needsUpdate=true}
+        return draw.call(renderer,camera,scene,g,material,o,group)
+      }
+      // A different renderer or a source edit can leave a packed buffer
+      // with an unrelated layout. Replace it on the first nonempty draw.
+      const reset=!!s||index.version!==0||index.updateRanges.length>0
+      if(reset){index.clearUpdateRanges();index.needsUpdate=true}
+      const n=Math.ceil(index.count/span)
+      const slots=n<65536?new Uint16Array(n):new Uint32Array(n)
+      for(let i=0;i<n;i++)slots[i]=i
       s={array:index.array,position,version:position.version,source,upload:index.version,
-        select:blocks(index.array,position),eye:view(),shadow:view(),packed:false}
+        select:blocks(index.array,position),eye:view(),shadow:view(),packed:false,owner,slots,reset,descriptor}
       streams.set(index,s)
     }
     matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(o.matrixWorld)
@@ -171,9 +233,35 @@ export function clipSurfaces(renderer:WebGLRenderer){
     if(!current.count)return
     if(!current.resident)refresh(s,index,current)
     const count=range.count
-    if(s.packed)index.array=stage(s)
+    if(s.packed){
+      s.stage=stage
+      Object.defineProperty(index,'array',staged)
+    }
+    const partial=index.updateRanges.length>0&&index.onUploadCallback===BufferAttribute.prototype.onUploadCallback
     g.setDrawRange(current.start,current.count)
-    try{return draw.call(renderer,camera,scene,g,material,o,group)}
-    finally{index.array=s.array;g.setDrawRange(start,count)}
+    try{
+      const result=draw.call(renderer,camera,scene,g,material,o,group)
+      if(s.staged&&(!partial||index.updateRanges.length)){
+        retainViews(s)
+        if(partial)index.clearUpdateRanges()
+      }
+      // A skipped submission must not lose its pending bytes when the
+      // next selection replaces the update range.
+      s.reset=!s.staged&&(s.reset||index.updateRanges.length>0)
+      if(s.reset)index.clearUpdateRanges()
+      return result
+    }catch(error){
+      index.clearUpdateRanges()
+      index.needsUpdate=true
+      s.upload=index.version
+      s.reset=true
+      throw error
+    }finally{
+      if(s.packed){
+        Object.defineProperty(index,'array',s.descriptor)
+        s.stage=s.staged=undefined
+      }
+      g.setDrawRange(start,count)
+    }
   }
 }
