@@ -165,6 +165,25 @@ export async function settle(c){
 }
 export async function boundary({tick,views}){
  const {p,chase,traffic,crowd,waterloo,controls,life}=walk
+ // A WASD press or scene click after the previous sample can request a
+ // browser lock. Let Controls receive the result before presenting the next
+ // camera pose. The game clock (including its timers) is frozen here.
+ if(controls.pointerState()==='pending'){
+  const deadline=AbortSignal.timeout(1000)
+  await new Promise((resolve,reject)=>{
+   const wait=new AbortController()
+   function settled(){
+    const pending=controls.pointerState()==='pending'
+    if(pending&&!deadline.aborted)return
+    wait.abort()
+    if(pending)reject(Error('Pointer lock still pending before tick '+tick))
+    else resolve()
+   }
+   document.addEventListener('pointerlockchange',settled,{signal:wait.signal})
+   document.addEventListener('pointerlockerror',settled,{signal:wait.signal})
+   deadline.addEventListener('abort',settled,{signal:wait.signal})
+  })
+ }
  if(tick)__take.advance(tick)
  await capture.region()
  await __take.drain()
