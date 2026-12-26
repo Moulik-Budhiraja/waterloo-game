@@ -128,14 +128,15 @@ export default {
       new URLSearchParams(location.search).has('qa')
     const adapter=recording?controls(renderer,service,scene,fixtures,value=>{layers=value},()=>clock.at(ctx.player),inputs,pages?.inventory):undefined
     ctx.onCleanup(registerCost(id,{
-      cases:['budget-quad','budget-shops','night-ring-road'],get peak(){return scene.peak},
+      // Ring Road adds four floors of 64 by 64 emitters to the live city.
+      cases:['budget-quad','budget-shops','night-ring-road'],peak:4*64*64,
       resources:['pools','glows'],batches:['pools','glows'],active:scene.active,
       control(){
         controlled=true
         const restore=scene.control()
         return ()=>{controlled=false;restore();host.project(clock.current())}
       },
-      record(){
+      sampleOutput(){
         const {instant,twilight}=service.current()
         return {instant,twilight}
       },

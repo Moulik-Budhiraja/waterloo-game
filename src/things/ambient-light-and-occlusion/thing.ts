@@ -268,7 +268,8 @@ export default {
     }}
     ctx.onCleanup(registerCost(id,{
       cases:['budget-quad','budget-shops'],resources:['substrates','field'],batches:[],
-      get peak(){return Math.max(1,peak)},
+      // Population counts resident resources. The QA byte peak is separate.
+      peak:2,
       active:()=>cache?['substrates','field']:u.ambientSoil.value?['substrates']:[],
       control(){
         const previous=mode

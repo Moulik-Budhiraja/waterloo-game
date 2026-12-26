@@ -1,10 +1,12 @@
-import {Group,Mesh,InstancedMesh,MeshStandardMaterial,MeshBasicMaterial,CanvasTexture,SRGBColorSpace,RepeatWrapping} from 'three'
+import {Group,Mesh,InstancedMesh,MeshStandardMaterial,MeshBasicMaterial,CanvasTexture,SRGBColorSpace,RepeatWrapping,
+  Matrix4,OrthographicCamera,Scene,WebGLRenderTarget,type WebGLRenderer} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {surface} from '../reach-and-press/surfaces.ts'
 import type {Room} from '../../room.ts'
 import {readAsset,loadLevel} from '../asset-pipeline/index.ts'
 import {Equipment,Generation,models,type Model} from './equipment.ts'
 import {installed,fixture} from './thing.ts'
+import {capacity} from './budget.ts'
 
 async function loadKit(signal:AbortSignal){
   const api=installed
@@ -213,6 +215,53 @@ function draw(root:Group,e:Equipment,desk=false){
 }
 const acrylic=new MeshStandardMaterial({transparent:true,opacity:.18,color:0xbadceb,roughness:.15,depthWrite:false})
 export const checkoutCase={
+  // Submit the entire equipment envelope together, including displays,
+  // readers, belts and rollers. The live models still use full geometry.
+  async population(renderer:WebGLRenderer){
+    await this.prepare()
+    const scene=new Scene(),target=new WebGLRenderTarget(512,256)
+    const camera=new OrthographicCamera(-34,34,17,-17,.1,100)
+    camera.position.set(0,40,10);camera.lookAt(0,0,0)
+    const roots:Group[]=[],batches:InstancedMesh[]=[],ids=new Set<string>()
+    const before=renderer.getRenderTarget(),auto=renderer.info.autoReset
+    try{
+      for(const [i,model] of (['long','kiosk','rack'] as const).entries()){
+        const n=capacity[i],root=new Group()
+        roots.push(root)
+        draw(root,new Equipment(model))
+        root.updateMatrixWorld()
+        root.traverse(o=>{
+          if(!(o instanceof Mesh))return
+          const pieces=o instanceof InstancedMesh?o.count:1
+          const batch=new InstancedMesh(o.geometry,o.material,n*pieces)
+          batches.push(batch)
+          batch.frustumCulled=false
+          const matrix=new Matrix4(),part=new Matrix4()
+          for(let j=0;j<n;j++)for(let k=0;k<pieces;k++){
+            matrix.makeTranslation(4*(j%16-7.5),0,2.5*(Math.floor(j/16)+[0,1,3][i]-5.5)).multiply(o.matrixWorld)
+            if(o instanceof InstancedMesh){o.getMatrixAt(k,part);matrix.multiply(part)}
+            batch.setMatrixAt(j*pieces+k,matrix)
+          }
+          batch.onAfterRender=()=>{
+            for(let j=0;j<batch.count/pieces;j++)ids.add(model+'/'+j)
+          }
+          scene.add(batch)
+        })
+      }
+      renderer.info.autoReset=false
+      renderer.info.reset()
+      renderer.setRenderTarget(target)
+      renderer.render(scene,camera)
+      const {calls,triangles}=renderer.info.render
+      return {ids:[...ids],calls,triangles}
+    }finally{
+      renderer.setRenderTarget(before)
+      renderer.info.autoReset=auto
+      target.dispose()
+      for(const batch of batches)batch.dispose()
+      for(const root of roots)clear(root)
+    }
+  },
   audit:()=>installed?.audit('Waterloo'),
   displayed:()=>installed?.displays.size,
   mounted:(room:Room)=>lanes.get(room)?.size??0,

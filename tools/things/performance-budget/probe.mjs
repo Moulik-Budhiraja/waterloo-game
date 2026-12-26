@@ -7,6 +7,7 @@ import {cases,name,evidence} from './cases.mjs'
 import {game} from './session.mjs'
 import {frames,memory,images} from './passes.mjs'
 import {fixtures,summary} from './report.mjs'
+import {measurePeaks} from './peaks.mjs'
 
 // Match the harness inventory before a measurement page is opened.
 export function identity(root){
@@ -44,6 +45,8 @@ export async function measure(open,c,out,baseline,check,ledger){
    }
    results.metrics=summary(c,results.runs)
    const descriptors=results.runs[0].draw.inventory??[]
+   // Each layout gets fresh pages for populations outside the two turns.
+   if(c.id==='budget-quad')await measurePeaks(open,c,descriptors,out)
    for(const {owner} of descriptors){
      assert.match(owner,/^[a-z0-9]+(-[a-z0-9]+)*$/)
      const {paired}=await import('./pairs.mjs')
