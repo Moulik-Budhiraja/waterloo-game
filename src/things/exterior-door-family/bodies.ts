@@ -83,10 +83,28 @@ export class Bodies {
       this.rows.set(p,{center,handle:row.handle,remove:row.remove})
     }
   }
+  // The storefront's wall caps, glazing, floor and side trim can all
+  // touch its jambs at rest. Only those fixed host surfaces move out
+  // of the sweep. Other obstacles in the arc still stop the leaf.
+  private jambs?:Set<string>
+  private cacheJambs(){
+    const {bank,solver}=this,{frame:{x,y,z,yaw},assembly:{options:{width,height},cut}}=bank
+    if(!cut.legacy||this.jambs)return
+    this.jambs=new Set()
+    for(const side of [-1,1]){
+      const [u,v]=local(x,z,yaw,side*width/2,0)
+      const hits=solver.overlap({kind:'box',half:[.04,height/2,.04]},
+        {position:[u,y+height/2,v],orientation:new Quaternion().setFromAxisAngle(up,yaw).toArray()},
+        {owner:'world',test:(b,part)=>part==='walls'||part==='glass'||part==='outdoor'||
+          part==='room'&&b.id.startsWith('room/'+cut.building+'/'+cut.level+'/')})
+      for(const h of hits)this.jambs.add(h.body.id)
+    }
+  }
   // Use a single conservative leaf envelope for the intact infill and
   // test the projections separately. The solver retains each rail and light.
   private cast(p:Pose,from:number,to:number){
     const {bank,solver}=this
+    this.cacheJambs()
     const slide=!!p.m.track,storm=p.m.name==='storm'
     const face:Box={id:'body',part:'body',center:[0,slide?.97:1.025,0],
       size:slide?[.88,1.94,.04]:[.9144,2.032,storm?.03175:.04445]}
@@ -96,7 +114,10 @@ export class Bodies {
       const {size:[w,h,d],center}=box
       const hit=solver.sweep({kind:'box',half:[w/2,h/2,d/2]},transform(bank,p,from,center),transform(bank,p,to,center),{
         actors:false,sensors:false,accepts:this.fixture?['door-stop']:['solid','thrown','car','door-stop','world','home'],
-        test:(b,part)=>this.external(b)&&!(b.owner==='world'&&(part==='terrain'||part==='plan'))})[0]
+        // Arcade headers are camera guards. Plan floor triangles touch
+        // the sill and carry the part name "floor" in the live world.
+        test:(b,part)=>this.external(b)&&!(b.owner==='world'&&(part==='terrain'||part==='plan'||
+          this.jambs&&(part==='headers'||part==='floor'&&b.id.startsWith('plan/')||this.jambs.has(b.id))))})[0]
       if(hit)return hit.body.id
     }
   }

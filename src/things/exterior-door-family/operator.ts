@@ -15,6 +15,7 @@ export class Operator {
   private bank:Mechanism
   readonly main:Pose
   readonly moving:Pose[]
+  retreat=false
   power=true
   coupled=true
   private powered=false
@@ -282,6 +283,12 @@ export class Operator {
           for(let i=1;i<a.length;i++)if((a[i][0]<bend)!==(b[i][0]<bend))bank.cue(main,'joint')
         }
         left-=Math.abs(q-from)*duration
+      }
+      // The actor pulling the door can step back more slowly than the
+      // swinging tip. Wait at the last safe position for the next step.
+      if(hit==='player'&&dir>0&&this.retreat){
+        if(q!==from)this.publish('changed')
+        return
       }
       if(hit){
         this.stop(hit);this.brake=this.garage||dir>0

@@ -2,7 +2,7 @@ import {Vector3} from 'three'
 import type {PhysicsService} from '../physics-and-ragdoll/service.ts'
 import type {Context} from '../feature-modules/index.ts'
 import {Leaf} from '../door-handling/hinge.ts'
-import {assist,choose,follow,occupied,platePoint,reachLayer,retract,type Choice} from '../door-handling/hand.ts'
+import {assist,choose,clearing,follow,occupied,platePoint,reachLayer,retract,type Choice} from '../door-handling/hand.ts'
 import type {DoorHandling} from '../door-handling/thing.ts'
 import type {Layer} from '../character-animation/layers.ts'
 import type {PlayerActivity} from '../player-activity-state/index.ts'
@@ -26,8 +26,15 @@ function adapter({bank,bodies}:Live,p:Pose,s:Socket){
   leaf.key=m.key;leaf.revision=p.revision;leaf.generation=bank.generation
   leaf.level=bank.assembly.cut.level;leaf.ordinary=true;leaf.handle=bodies.handle(p)
   leaf.arc=m.arc*m.hand;leaf.track=m.track;leaf.q=p.q
-  const origin=point(bank.frame,m,p.q,[0,0,0])
+  // The shared step back needs the actual hinge and the gap beside its mate.
+  const {legacy}=bank.assembly.cut
+  const origin=point(bank.frame,m,p.q,legacy?m.pivot:[0,0,0])
   leaf.pivot=[origin.x,origin.z]
+  if(legacy){
+    leaf.width=bank.assembly.options.width
+    leaf.bankWidth=leaf.width*(legacy.sibling?2:1)
+    leaf.depth=.075
+  }
   leaf.hardware=()=>({reach:0,height:leaf.grip(1).y-bank.frame.y,span:.05,radius:0,stand:Math.abs(s.center[2]),horizontal:true})
   leaf.grip=(_side,q=leaf.q)=>point(bank.frame,m,q,s.center)
   if(s.part.startsWith('plate-')){
@@ -57,7 +64,13 @@ function reachContext(ctx:Context,leaf:Leaf,socket:Socket):Context{
           (!filter?.test||filter.test(body,part))})
     }
     const end=new Vector3(...to.position),start=new Vector3(...from.position)
-    if(shape.kind!=='sphere'||shape.radius<.01||end.distanceTo(leaf.grip(side))>.004)
+    const gap=end.distanceTo(leaf.grip(side))
+    // The palm touches the projecting shop pull before its centre reaches
+    // the socket. Keep the full sweep against everything except that grip.
+    if(socket.part==='pull'&&shape.kind==='sphere'&&shape.radius>=.01&&gap>.004&&gap<=shape.radius+.004)
+      return service.sweep(shape,from,to,{...filter,test:(body,part)=>
+        !(body===leaf.handle&&part==='pull/grip')&&(!filter?.test||filter.test(body,part))})
+    if(shape.kind!=='sphere'||shape.radius<.01||gap>.004)
       return service.sweep(shape,from,to,filter)
     const length=start.distanceTo(end),t=length>.16?1-.16/length:0
     const mid={position:start.lerp(end,t).toArray()}
@@ -86,6 +99,11 @@ export function contacts(ctx:Context,live:()=>Live[],note:Note){
   const resolver=ctx.get<InteractionArbitration>('interaction-arbitration')
   const handling=ctx.get<DoorHandling>('door-handling')
   let attempt:Attempt|undefined
+  let retreat:{a:Attempt,to:[number,number]}|undefined
+  function stopRetreat(){
+    if(retreat?.a.bank.operator)retreat.a.bank.operator.retreat=false
+    retreat=undefined
+  }
   function query(v:View){
     const offers:Offer[]=[]
     if(attempt)return offers
@@ -124,6 +142,7 @@ export function contacts(ctx:Context,live:()=>Live[],note:Note){
     return offers
   }
   function cancel(reason:string){
+    stopRetreat()
     const a=attempt
     if(!a)return
     attempt=undefined
@@ -157,6 +176,14 @@ export function contacts(ctx:Context,live:()=>Live[],note:Note){
     activity.recover(a.token)
   }
   function step(seconds:number){
+    // As with an ordinary pull, finish stepping clear even if the hand
+    // has already let go. Voluntary movement takes priority in assist().
+    if(retreat){
+      const {a,to}=retreat
+      const left=a.start+.78-(ctx.player.elapsed-seconds)
+      if(left<1e-9||!a.bank.bound||ctx.avatar.body!==a.layer.body||a.layer.body.controlled||a.p.target!==1)stopRetreat()
+      else assist(ctx,a.leaf,a.choice,Math.min(seconds,left),true,to)
+    }
     const a=attempt
     if(!a)return
     const {handle,token,p,bank,leaf,layer,choice}=a
@@ -201,6 +228,10 @@ export function contacts(ctx:Context,live:()=>Live[],note:Note){
       handle.report('refusal',reason);activity.cancel(token,reason);return
     }
     a.committed=true
+    if(bank.assembly.cut.legacy&&bank.operator&&choice.pull&&p.target===1){
+      const to=clearing(leaf,choice,ctx.player)
+      if(to){retreat={a,to};bank.operator.retreat=true}
+    }
     handle.report('commit')
     if(p.target===null||!a.carrier.m.mass||p.m.guide)recover(a)
   }
