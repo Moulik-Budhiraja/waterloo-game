@@ -84,7 +84,7 @@ export class Satchels {
     const e=crowd.encounters,t=p.elapsed,m=this.move
     this.onDraw?.(t)
     const held:typeof this.last=new Map()
-    const show=(pos:Vector3,yaw:number,carrier?:Person)=>{
+    const placeBag=(pos:Vector3,yaw:number,carrier?:Person)=>{
       const bag=this.next()
       if(bag.parent!==scene){scene.add(bag);reflectedProps.add(bag)}
       if(carrier)carriedBy.set(bag,carrier)
@@ -181,7 +181,7 @@ export class Satchels {
       }
       this.air.delete(id)
       held.set(id,{pos,yaw,time:t,velocity,spin})
-      const mesh=show(pos,yaw,person)
+      const mesh=placeBag(pos,yaw,person)
       if(adopted)mesh.quaternion.copy(adopted.rotation)
     }
     for(const r of crowd.selected){
@@ -231,7 +231,7 @@ export class Satchels {
         yaw=flight.yaw+wrap(yaw-flight.yaw)*u
         if(u===1)this.air.delete(b.id)
       }
-      if(gap(p,b)<=48)show(pos,yaw)
+      if(gap(p,b)<=48)placeBag(pos,yaw)
     }
     if(e.carrying!==undefined&&!this.falling?.(e.carrying)&&!driving&&hand)hold(e.carrying,avatar,hand,weight)
     this.last=held

@@ -69,8 +69,6 @@
     "src/playhouse.ts | show | r",
     "src/porter.ts | counter | mid",
     "src/porter.ts | counter | x",
-    "src/satchels.ts | show | pos",
-    "src/satchels.ts | show | pos",
     "src/things/character-animation/owners.ts | present | actor",
     "src/things/character-animation/owners.ts | record | 'cycles'",
     "src/things/character-animation/owners.ts | record | 'renison-exchange/'+i",
