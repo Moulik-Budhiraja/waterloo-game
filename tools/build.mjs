@@ -90,7 +90,7 @@ async function build(out,view=false,verifyCopy){
   if(existsSync('src/things')||existsSync(out+'/assets/sound')||existsSync(out+'/assets/things/sound-asset-pipeline'))
     (await import('./things/sound-asset-pipeline/pack.mjs')).pack(out,view)
   const plugins=existsSync('src/things/feature-modules/catalog.ts')?[(await import('./things/feature-modules/catalog.mjs')).catalogPlugin()]:[]
-  if(plugins.length)plugins.push(resourceIds())
+  if(plugins.length)plugins.push(resourceIds(),(await import('./three-disposals.mjs')).contextDisposals())
   // Synchronized sources link dependencies outside the build root. Keep resolution local.
   const preserveSymlinks=lstatSync("node_modules").isSymbolicLink()
   // Supply only the missing wall metadata for the map sheets already
