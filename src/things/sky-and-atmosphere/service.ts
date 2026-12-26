@@ -105,7 +105,7 @@ export function atmosphere({environment,ephemeris,status,instant,observer}:Optio
     return freeze({generation:base.generation,revision:base.revision,rgb:rgb(i=>Math.PI*sum[i]/count)})
   }
   return {providers,profile,sample,measure,sky,
-    service:{frame,skyAt,segment,irradianceAt,registerLayer(owner:string,reader:Reader,signal?:AbortSignal){
+    service:{frame,skyAt,segment,irradianceAt,invalidateLayer:providers.invalidate,registerLayer(owner:string,reader:Reader,signal?:AbortSignal){
       guard()
       return providers.register(owner,reader,signal)
     }},

@@ -1,3 +1,5 @@
+import {bankShader} from '../fog-and-mist/column.ts'
+
 // A single camera-independent sky in world directions. The square root warp
 // gives the densest spacing at the horizon and the end columns share a seam.
 export const sampleSky=`
@@ -37,7 +39,7 @@ vec3 sunlightAt(float h,float u){
   return exp(-min(vec3(80.),airR*slantDepth(h,u,8000.)+airM*slantDepth(h,u,1200.)));
 }
 `
-export const scatter=solarPath+`
+export const scatter=solarPath+bankShader+`
 uniform vec3 airGain,airFill,airGround;
 uniform vec2 species;
 uniform sampler2D airDiffuse;
@@ -78,9 +80,22 @@ void airColumn(vec3 dir,float h,float len,bool sky,out vec3 T,out vec3 I){
   I=vec3(0.);
   T=vec3(1.);
   float a=0.;
+  if(bankStrength>0.){
+    vec2 span=bankSpan(bankEye,dir,0.,len);
+    if(span.y>span.x){
+      vec3 ext=airR+airM;
+      vec3 base=(sunlightAt(0.,toSun.y)*(airR*phase.x+.9*airM*phase.y)
+        +indirectAir(0.,toSun.y)*(airR+.9*airM))*airGain/ext+airFill;
+      T=exp(-ext*span.x);
+      I=(1.-T)*base;
+      bankMarch(bankEye,dir,span,ext,base,T,I);
+      a=span.y;
+    }
+  }
+  float begin=a;
   for(int j=1;j<=64;j++){
     float f=float(j)/64.;
-    float b=len*(sky?f*f*f:f),d=.5*(a+b);
+    float b=begin+(len-begin)*(sky?f*f*f:f),d=.5*(a+b);
     float z=sky?radial(h,dir.y,d):max(0.,h+d*dir.y);
     float u=sky?clamp(((planet+h)*toSun.y+d*mu)/(planet+z),-1.,1.):toSun.y;
     vec2 rho=sky?airDensity(z):meanDensity(h+dir.y*a,h+dir.y*b);
@@ -114,7 +129,7 @@ uniform vec2 airBasis;
 `+scatter+`
 void main(){
   float row=(gl_FragCoord.y-.5)/107.;
-  float lon=abs(gl_FragCoord.x-(airFold>.5?.5:95.5))*(3.141592654/95.);
+  float lon=(gl_FragCoord.x-(airFold>.5?.5:95.5))*(3.141592654/95.);
   float q=(row-.28)/(row<.28?.28:.72);
   float lat=1.570796327*q*abs(q);
   vec2 hor=airBasis*cos(lon)+vec2(-airBasis.y,airBasis.x)*sin(lon);
@@ -123,4 +138,3 @@ void main(){
 }`
 export const screenVertex=`
 void main(){gl_Position=vec4(position.xy,0.,1.);}`
-

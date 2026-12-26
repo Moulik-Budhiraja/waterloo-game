@@ -59,11 +59,11 @@ export default {
       const origin={x:position.x,y:position.y,z:position.z}
       try{
         gpu.bind(world,{...frame,origin})
-        column.bind(model,origin)
+        column.bind(model,origin,world.providers.bank)
         draw()
       }finally{
         gpu.bind(world,frame)
-        column.bind(model,frame.origin)
+        column.bind(model,frame.origin,world.providers.bank)
       }
     }
     air.reflectionPass=cube
@@ -74,7 +74,7 @@ export default {
       const active=gpu.bind(world,frame)
       current=active?frame:undefined
       this.flight=active?aerial:undefined
-      column.bind(active?world.profile(frame):undefined,frame.origin)
+      column.bind(active?world.profile(frame):undefined,frame.origin,world.providers.bank)
       contribute(active?frame:undefined)
     }})
     ctx.onCleanup(()=>bindings.delete(ctx.gfx))

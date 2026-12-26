@@ -1,3 +1,4 @@
+import type {Bank} from '../fog-and-mist/column.ts'
 import type {Layer} from './transport.ts'
 import {type RGB,type Point} from './optics.ts'
 
@@ -57,7 +58,13 @@ export function layers(){
     }finally{reading=false}
     return entries
   }
-  return {register,collect,guard,get version(){return version},get count(){return registered.size},
+  function compiled(){
+    return (registered.get('fog-and-mist') as (Reader&{bank?:Bank})|undefined)?.bank
+  }
+  return {register,collect,guard,get version(){return version},get bank(){return compiled()},
+    invalidate(){guard();version++},
+    get cpuCount(){return registered.size-Number(!!compiled())},
+    get count(){return registered.size-Number(compiled()?.strength===0)},
     has:(name:string)=>registered.has(name),stats:()=>({errors,owners:[...failures.keys()]}),
     stop(){for(const remove of cleanup)remove();failures.clear()}}
 }
