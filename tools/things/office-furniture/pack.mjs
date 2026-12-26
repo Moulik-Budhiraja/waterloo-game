@@ -11,10 +11,20 @@ const {scene}=await new GLTFLoader().parseAsync(new Uint8Array(readFileSync(dir+
 scene.updateMatrixWorld(true)
 const index={}
 for(const root of scene.children){
- if(['Monitor','Platform','Plug'].includes(root.name)||root.name.endsWith('Drive'))continue
+ if(['Wall','Parcel','Monitor','Platform','Plug'].includes(root.name)||/Drive|Upper|Lower|Pane/.test(root.name))continue
  const model=root.name.toLowerCase(),folder=dir+model+'/'
  mkdirSync(folder,{recursive:true})
  const files={},levels=[],parts=[['frame',root]]
+ if(model.endsWith('chair')){
+  const caster=new T.Group()
+  for(const o of [...root.children]){
+   const b=new T.Box3().setFromObject(o,true)
+   if(b.max.y<.08&&b.max.z<-.28)caster.add(o)
+  }
+  parts.push(['caster',caster])
+ }
+ if(model.endsWith('file'))for(const name of ['Upper','Lower'])parts.push([name.toLowerCase(),scene.getObjectByName(root.name.replace('File',name))])
+ if(model.endsWith('reception'))parts.push(['pane',scene.getObjectByName(root.name.replace('Reception','Pane'))])
  if(model.endsWith('lift'))parts.push(['drive',scene.getObjectByName(root.name.replace('Lift','Drive'))])
  for(let level=0;level<3;level++){
   const output=new T.Group(),cost={}
@@ -23,15 +33,16 @@ for(const root of scene.children){
    group.name='part__'+key+'__graphite__l'+level
    output.add(group)
    const groups=new Map()
-   const children=node.children.map(o=>({o,box:new T.Box3().setFromObject(o,true)}))
+   const flat=level&&(model.endsWith('file')||model.endsWith('reception')||model.endsWith('chair'))
+   const children=(flat?key==='frame'?parts.flatMap(([,o])=>o.children):[]:node.children).map(o=>({o,box:new T.Box3().setFromObject(o,true)}))
    if(level)children.sort((a,b)=>b.box.getSize(new T.Vector3()).length()-a.box.getSize(new T.Vector3()).length())
    for(const {o,box} of children.slice(0,[100,Math.floor(80/parts.length),Math.floor(20/parts.length)][level])){
     const material=o.material.name
     let geo=level?new T.BoxGeometry(...box.getSize(new T.Vector3()).toArray()).translate(...box.getCenter(new T.Vector3()).toArray()):o.geometry.clone().applyMatrix4(o.matrixWorld)
     if(geo.index)geo=geo.toNonIndexed()
     for(const name of Object.keys(geo.attributes))if(!['position','normal'].includes(name))geo.deleteAttribute(name)
-    const slot=level===2?'graphite':['wood','cloth'].includes(material)?material:level===0&&material==='steel'?'steel':'graphite'
-    const base=slot==='graphite'?o.material.color:new T.Color(1,1,1)
+    const slot=flat||key==='caster'?'graphite':material==='glass'?'glass':model.endsWith('file')||level===2?'graphite':['wood','cloth'].includes(material)?material:level===0&&material==='steel'?'steel':'graphite'
+    const base=slot==='graphite'||slot==='glass'?o.material.color:new T.Color(1,1,1)
     const n=geo.attributes.position.count
     geo.setAttribute('color',new T.Float32BufferAttribute(Array.from({length:n},()=>base.toArray()).flat(),3))
     if(!groups.has(slot))groups.set(slot,[])
@@ -41,7 +52,7 @@ for(const root of scene.children){
    for(const [name,geos] of groups){
     const geometry=mergeGeometries(geos)
     triangles+=geometry.attributes.position.count/3
-    group.add(new T.Mesh(geometry,new T.MeshStandardMaterial({name,vertexColors:true,roughness:({cloth:.89,wood:.57,steel:.36})[name]??.41,color:name==='steel'?0x989b9c:0xffffff})))
+    group.add(new T.Mesh(geometry,new T.MeshStandardMaterial({name,transparent:name==='glass',opacity:name==='glass'?.18:1,vertexColors:true,roughness:({glass:.08,cloth:.89,wood:.57,steel:.36})[name]??.41,color:name==='steel'?0x989b9c:0xffffff})))
    }
    cost[key]={triangles,colourDraws:groups.size,shadowDraws:groups.size}
   }

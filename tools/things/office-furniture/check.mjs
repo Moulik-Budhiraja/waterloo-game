@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 
 const arg=k=>process.argv[process.argv.indexOf(k)+1]
 const out=resolve(arg('--out')),which=Number(arg('--case'))
-assert([0,1,2,3].includes(which))
+assert([0,1,2,3,4,5,6,456].includes(which))
 assert(out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
 mkdirSync(out,{recursive:true})
 await withViewBuild(out,async root=>{
@@ -90,7 +90,7 @@ await withViewBuild(out,async root=>{
       for(const v of views)writeFileSync(join(out,name+'-'+v+'.jpg'),Buffer.from(await invoke('record',v),'base64'))
     }
     const {run}=await import('./cases.mjs')
-    await run(which,invoke,shot,out)
+    for(const n of which===456?[4,5,6]:[which])await run(n,invoke,shot,out)
     assert.deepEqual(errors,[])
     await invoke('dispose')
   }finally{await browser?.close();server.kill()}

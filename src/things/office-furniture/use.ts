@@ -4,12 +4,14 @@ import {createResolver,type Handle,type Offer} from '../interaction-arbitration/
 import {createActivity} from '../player-activity-state/index.ts'
 import {approach} from '../furniture-interactions/motion.ts'
 import type {Furniture} from '../furniture-asset-contract/index.ts'
-import {clearances,type Block} from './index.ts'
+import {clearances,screened,type Block} from './index.ts'
 type Station={api:Furniture,preview:(id:string,blocks:Block[])=>ReturnType<Furniture['fit']>|undefined}
-type Ticket={generation:number,plan:import('./index.ts').Plan,pieces:{id:string,kind:string,binding?:{id:string}}[],blocks:Block[]}
+type Ticket={generation:number,plan:import('./index.ts').Plan,pieces:{id:string,kind:string,def?:import('../furniture-asset-contract/index.ts').Definition,binding?:{id:string}}[],blocks:Block[]}
 type Token=NonNullable<ReturnType<Furniture['reserve']>['token']>
 export function operate(service:Station,t:Ticket,fit:(lift:boolean)=>boolean,sound:(name:string)=>void){
- const {api}=service,p=t.plan,lift=p.kind==='lift',piece=t.pieces.find(o=>o.kind===(lift?'lift':'chair'))!
+ const {api}=service,p=t.plan,lift=p.kind==='lift',piece=p.kind==='table'?t.pieces[3]:t.pieces.find(o=>o.kind===(lift?'lift':'chair'))!
+ const offset=p.kind==='reception'?-.8:0,edge=p.kind==='table'?-.55:0
+ let driver='',broken=false
  const id=piece.binding!.id,target=lift?'operate':'seat',low=p.mobility?800:740
  const activity=createActivity(),resolver=createResolver(activity)
  activity.register('life',{sit:0,stand:0,use:1})
@@ -20,7 +22,11 @@ export function operate(service:Station,t:Ticket,fit:(lift:boolean)=>boolean,sou
  const emit=(event:string)=>events.push({at:now,event,actor})
  function access(){
   const f=service.preview(piece.id,t.blocks)
-  if(!f?.ok||!level||!granted||!clearances(p,t.blocks))return []
+  if(p.visitor){
+   const desk=t.pieces[0].def,x=p.visitor==='high'?-.55:1.05
+   if(!desk||screened(desk,[x,1.55,1.2],[offset,.461,-.34])||screened(desk,[x,.9,1.2],[offset,.461,-.34]))return []
+  }
+  if(broken||driver||!f?.ok||!level||!granted||!clearances(p,t.blocks))return []
   const point=f.points[0]
   if(!point?.usable)return []
   if(lift){
@@ -59,8 +65,8 @@ export function operate(service:Station,t:Ticket,fit:(lift:boolean)=>boolean,sou
   handle=h;time=now;stage=occupant?'standing':lift?'press':'sitting';A=approach(0);emit('begin')
   return true
  }
- const aim=()=>new Vector3(lift?.55:0,lift?(height-15)/1000:.461,lift?0:-.34)
- const feet=()=>new Vector3(lift?.55:side*.69,0,-.35)
+ const aim=()=>new Vector3(lift?.55:offset,lift?(height-15)/1000:.461,lift?0:edge-.34)
+ const feet=()=>new Vector3(lift?.55:offset+side*.69,0,edge-.35)
  function offer():Offer{
   const point=aim()
   return {id:'station',generation:t.generation,verb:intent(),revision:serial,slot:'interact',intent:intent(),context:{owner:'life',target:id},priority:90,
@@ -126,8 +132,24 @@ export function operate(service:Station,t:Ticket,fit:(lift:boolean)=>boolean,sou
    step()
   }
  }
- function inspect(){return {now,stage,elapsed:now-time,A,height,occupant,side,events:[...events],running,demand:running?120:0,access:access(),actor}}
- return {input,advanceTo,inspect,pose(){side=access()[0]??-1},
+ function inspect(){return {driver,broken,now,stage,elapsed:now-time,A,height,occupant,side,events:[...events],running,demand:running?120:0,access:access(),actor}}
+ return {input,advanceTo,inspect,
+  ride(who:string,clear:boolean,stable:boolean,stop=false){
+   if(stop){
+    if(!driver||driver!==who||!stable)return false
+    driver='';emit('stopped');return true
+   }
+   if(!clear||!stable||!who||driver||broken||stage!=='seated'||!occupant||!granted)return false
+   driver=who;emit('handoff');return true
+  },
+  invalidate(){
+   if(broken)return
+   broken=true;driver='';emit('invalidated')
+   if(token){api.release(token,occupant?'physics':'cancel');token=undefined}
+   if(occupant){occupant='';emit('vacated')}
+   finish('cancel')
+  },
+  pose(){side=access()[0]??-1},
   obstacle(blocks:Block[]){t.blocks=blocks;recheck()},
   grant(value:boolean){granted=value;recheck()},
   force(options:{power?:boolean,pelvis?:boolean,level?:boolean}){

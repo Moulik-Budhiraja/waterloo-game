@@ -4,7 +4,7 @@ from math import sin, cos, pi
 out=pathlib.Path(__file__).resolve().parents[3]/'public/assets/things/office-furniture'
 b.ops.wm.read_factory_settings(use_empty=True)
 mats={}
-for name,col,r in [('cloth','659377',.89),('wood','E0C39C',.57),('steel','989B9C',.36),('graphite','30373B',.41),('rubber','181B20',.68),('screen','39556B',.28),('floor','A09789',.86),('edge','855B3D',.57)]:
+for name,col,r in [('glass','D6EBE9',.08),('enamel','F1F0E8',.29),('cloth','659377',.89),('wood','E0C39C',.57),('steel','989B9C',.36),('graphite','30373B',.41),('rubber','181B20',.68),('screen','39556B',.28),('floor','A09789',.86),('edge','855B3D',.57)]:
  m=b.data.materials.new(name);m.diffuse_color=[(v/255)**2.2 for v in bytes.fromhex(col)]+[1];m.roughness=r;mats[name]=m
  m.use_nodes=True
  bsdf=m.node_tree.nodes.get('Principled BSDF')
@@ -98,6 +98,74 @@ for era in ['classic','modern']:
   for y in [55,h-8]:box(frame,0,y,0,w-36,16,60,3)
   box(frame,0,737,0,w-36,20,60)
   box('graphite',0,99,0,w-36,68,60)
+def slab(m,y,h,r):
+ # Rounded plan with an independent 2 mm eased perimeter.
+ pts=[]
+ for i,(x,z) in enumerate([(1,1),(-1,1),(-1,-1),(1,-1)]):
+  for j in range(9):
+   a=(i+j/8)*pi/2
+   pts.append((x*(2100-r)+r*cos(a),z*(550-r)+r*sin(a)))
+ n=len(pts);mesh=b.data.meshes.new('Conference')
+ mesh.from_pydata([pos(x,Y,z) for Y in [y-h/2,y+h/2] for x,z in pts],[],[list(range(n)),list(reversed(range(n,2*n)))]+[[i,n+i,n+(i+1)%n,(i+1)%n] for i in range(n)])
+ o=b.data.objects.new('Top',mesh);b.context.collection.objects.link(o)
+ mod=o.modifiers.new('edge','BEVEL');mod.width=.002;mod.segments=1
+ finish(o,m)
+for era in ['classic','modern']:
+ old=era=='classic';frame='steel' if old else 'graphite'
+ start(era+'Table')
+ slab('edge',712,4,10 if old else 80);slab('wood',727,26,10 if old else 80)
+ for s in [-1,1]:
+  x=s*700
+  box(frame,x,14,0,180,28,460,5)
+  box('wood' if old else frame,x,355,0,180 if old else 122,654,460 if old else 350,6)
+  box(frame,x,696,0,180,28,460,4)
+  box('graphite',x,740,0,160,1,80)
+  box('steel',x,740.6,4,154,1,66)
+ box(frame,0,677,0,1220,66,84,4)
+ start(era+'Board')
+ box('enamel',0,1400,-17,1740,940,34,2)
+ for s in [-1,1]:
+  box(frame,s*885,1400,-17.5,30,1000,35,2)
+  box(frame,0,1400+s*485,-17.5,1740,30,35,2)
+  for k in [-1,1]:
+   box('graphite',s*884,1400+k*484,-19,32,32,32,4)
+   rod('steel',(s*840,1400+k*440,-22),(s*840,1400+k*440,0),8)
+ box(frame,0,906,-70,1200,12,70,2);box(frame,0,922,-100,1200,20,10,2)
+ start(era+'File')
+ for s in [-1,1]:
+  box(frame,230*s,360,275,20,720,550,3)
+  for y in [90,410]:box('steel',215*s,y,240,10,30,460,1)
+ box(frame,0,365,540,440,710,20,2)
+ box('wood' if old else frame,0,730,275,480,20,550,3)
+ box('rubber',0,25,285,440,50,490,2)
+ for name,y in [('Upper',620),('Lower',300)]:
+  start(era+name)
+  for s in [-1,1]:box('steel',205*s,y-95,220,10,250,400,2)
+  box('steel',0,y-225,220,420,10,400,2)
+  box('steel',0,y-95,425,420,250,10,2)
+  face='wood' if old else 'steel'
+  box(face,0,y-136,10,436,228,20,2)
+  box(face,0,y+42,10,436,40,20,2)
+  for s in [-1,1]:box(face,153*s,y,10,130,44,20,1)
+  box('rubber',0,y,18,176,44,4)
+  box(frame,0,y+14,7,176,16,14,1)
+  if name=='Upper':rod('graphite',(170,y,0),(170,y,5),10,16)
+ start(era+'Reception')
+ for x in [-1570,0,1570,530]:
+  box('wood' if old or x<0 else frame,x,355,425,60,710,850,2)
+ box('wood',-550,725,350,2100,30,700,2)
+ box('wood',1050,725,175,1100,30,350,2)
+ box('wood',-550,1065,700,2100,30,300,2)
+ box('wood',1050,785,600,1100,30,500,2)
+ for x in [530,1570]:box(frame,x,740,600,60,60,500,2)
+ box('cloth',-550,532,788,1980,1036,52,4)
+ for x in [-1570,470]:box('wood',x,880,700,60,340,300,2)
+ for y in [42,1020]:box(frame,-550,y,818,1980,36,8,1)
+ for x in [-1480,380]:box(frame,x,1130,700,40,100,28,3)
+ rod('graphite',(-100,740,600),(-100,741,600),30,24)
+ start(era+'Pane');box('glass',-550,1530,700,1900,700,12,2)
+start('Wall');box('floor',0,1300,3650,2000,2600,100)
+start('Parcel');box('edge',0,525,170,400,250,300,3)
 start('Monitor')
 box('graphite',0,7,0,265,14,196,6);box('graphite',0,144,45,45,265,36,5)
 box('graphite',0,295,0,552,328,32,7);box('screen',0,296,-16,536,308,2)
