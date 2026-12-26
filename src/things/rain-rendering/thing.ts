@@ -150,7 +150,11 @@ function install(ctx:Context){
   }))
   const canvas=renderer.domElement
   canvas.addEventListener('webglcontextlost',lost,{signal:ctx.signal})
-  canvas.addEventListener('webglcontextrestored',retry,{signal:ctx.signal})
+  canvas.addEventListener('webglcontextrestored',()=>{
+    // The height texture is empty even when the same roofs are in view.
+    invalidate()
+    retry()
+  },{signal:ctx.signal})
   retry()
   function sample(p:{x:number,y:number,z:number}){
     live()
@@ -197,6 +201,7 @@ function install(ctx:Context){
   }
   function finish(time:number){
     if(!air.drops.visible||air.drops.material.uniforms.snowpack.value>0||current().kind==='hail'){
+      if(primary){primary=undefined;grids=[]}
       const q=queues.primary
       q.begin(ctx.camera.position,time,current().instant)
       q.advance(time,[])

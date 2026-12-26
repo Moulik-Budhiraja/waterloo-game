@@ -38,16 +38,18 @@ function heightAt(cell:Cell,x:number,z:number){
 // A surface notification can come from a distant door, or just from the
 // weather changing on a surface. Keep each mesh's occupied cells so only
 // changed or retired meshes have to leave and re-enter the rain index.
-function patch(m:Mesh,seen:number){
+type Patch={seen:symbol,rank:number,keys:Set<number>,water?:Face[]}
+function snapshot(m:Mesh){
   const g=m.geometry,p=g.attributes.position,index=g.index,s=g.attributes.surface
   const poses=m instanceof InstancedMesh?m.instanceMatrix:undefined
-  return {seen,rank:0,keys:new Set<number>(),name:m.name,matrix:m.matrixWorld.clone(),g,p,array:p.array,
-    water:undefined as Face[]|undefined,s,codes:s?.array,material:s&&('data' in s?s.data.version:s.version),
+  return {name:m.name,matrix:m.matrixWorld.clone(),g,p,array:p.array,
+    s,codes:s?.array,material:s&&('data' in s?s.data.version:s.version),
     version:'data' in p?p.data.version:p.version,index,order:sourceVersion(index),indices:index?.array,
     start:g.drawRange.start,length:g.drawRange.count,poses,instances:poses?.version,count:m instanceof InstancedMesh?m.count:1}
 }
-type Patch=ReturnType<typeof patch>
-function unchanged(r:Patch,m:Mesh){
+type Snapshot=ReturnType<typeof snapshot>
+function unchanged(r:Snapshot|undefined,m:Mesh){
+  if(!r)return false
   const g=m.geometry,p=g.attributes.position,index=g.index,s=g.attributes.surface
   return r.g===g&&r.name===m.name&&r.p===p&&r.array===p.array&&
     r.s===s&&r.codes===s?.array&&r.material===(s&&('data' in s?s.data.version:s.version))&&
@@ -73,9 +75,12 @@ export class Cover {
   banks=new Map<string,readonly [number,number,number,number]>()
   private water:Face[][]=[]
   cells=new Map<number,Cell>()
+  // Retired meshes can disappear while a rain observer is idle. Only the
+  // cell removal information needs to outlive the mesh and its buffers.
+  private snapshots=new WeakMap<Mesh,Snapshot>()
   private patches=new Map<number,Patch>()
   private overlay=new Set<number>()
-  revision=0
+  revision=Symbol()
   readonly x:number
   readonly z:number
   readonly radius:number
@@ -156,7 +161,7 @@ export class Cover {
     this.patches.delete(id)
   }
   load(groups:Set<Object3D>,ignore:Object3D,trees:Iterable<Crown>,rooms:Iterable<Room>=[],silver?:Mesh){
-    ++this.revision
+    this.revision=Symbol()
     // Canopies and interiors are cheap to re-read, including changing
     // foliage, annexes and storeys. Remove them before editing roof cells.
     for(const k of this.overlay){
@@ -171,10 +176,11 @@ export class Cover {
       if(!(m instanceof Mesh)||m===ignore||!m.geometry.attributes.position)return
       let row=this.patches.get(m.id)
       if(row?.seen===this.revision)return
-      if(row&&unchanged(row,m))row.seen=this.revision
+      if(row&&unchanged(this.snapshots.get(m),m))row.seen=this.revision
       else{
         if(row)this.remove(m.id,row)
-        row=patch(m,this.revision)
+        row={seen:this.revision,rank:0,keys:new Set()}
+        this.snapshots.set(m,snapshot(m))
         this.mesh(m,row)
         this.patches.set(m.id,row)
       }

@@ -16,7 +16,7 @@ export function lines(seed:Float32Array,cover:(x:number,z:number)=>Cover,render:
   const points=new Float64Array(count*3),vel=new Float32Array(count*2)
   const dead=new Uint8Array(count),life=new Uint32Array(count)
   const frustum=new Frustum(),matrix=new Matrix4(),a=new Vector3(),b=new Vector3()
-  let last:Step|undefined,index:Cover|undefined,revision=0,masked=0,wraps=0,stops=0
+  let last:Step|undefined,revision:symbol|undefined,masked=0,wraps=0,stops=0
   const observer:Observer={
     step(next,offset,data){
       const {x,y,z,time}=next
@@ -70,14 +70,14 @@ export function lines(seed:Float32Array,cover:(x:number,z:number)=>Cover,render:
         vel[j]=data[k+2];vel[j+1]=data[k+3]
       }
       contacts?.queue.advance(time,hits,grid)
-      index=grid;revision=grid.revision
+      revision=grid.revision
       last=next
     },
     view(cam){
       if(!last)return
       const {D,weight}=profile()
       const grid=cover(last.x,last.z)
-      const changed=grid!==index||revision!==grid.revision
+      const changed=revision!==grid.revision
       cam.updateMatrixWorld()
       frustum.setFromProjectionMatrix(matrix.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
       const n=isolated()?Math.min(1,Math.ceil(weight)):Math.ceil(weight)
@@ -94,7 +94,7 @@ export function lines(seed:Float32Array,cover:(x:number,z:number)=>Cover,render:
         render.tip.setXYZW(size,b.x,b.y,b.z,w)
         render.motion.setXYZW(size++,u,v,span,Math.min(1,weight-i))
       }
-      index=grid;revision=grid.revision
+      revision=grid.revision
       render.display(size,D,cam)
       contacts?.display(cam)
     }
