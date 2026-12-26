@@ -223,6 +223,24 @@ test('correction planes and predicted poses never replace the exact contact witn
   space.endStep()
 })
 
+test('world faces retain pair order across limb, chassis and single-body sweeps',()=>{
+  const terrain=['right','left'].map(id=>body(id,[0,0,0],{owner:'world',mode:'static',group:'world'}))
+  const space=new Space(()=>terrain)
+  const a=body('a',[0,0,0],{group:'actor'}),b=body('b',[.3,0,0])
+  a.rig={}
+  const joint={a,b,def:{collide:false}}
+  const keys=(list,joints,time=0)=>space.pairs(time,undefined,list,joints).map(p=>[p.a.handle.id,p.b.handle.id])
+  const ground=[['a','left'],['a','right'],['b','left'],['b','right']]
+  assert.deepEqual(keys([b,a],[joint]),ground)
+  space.beginStep([a,b])
+  assert.deepEqual(keys([b,a],[joint]),ground)
+  assert.deepEqual(keys([a],[joint],1/120),ground.slice(0,2))
+  assert.deepEqual(keys([b],[joint],1/120),ground.slice(2))
+  joint.def.collide=true
+  assert.deepEqual(keys([a,b],[joint],1/120),[['a','b'],...ground])
+  space.endStep()
+})
+
 test('tyre and shape sweeps see a moving platform at its solved pose, including refined hits',()=>{
   const road=new Road(),space=new Space(()=>[])
   const b=body('platform',[0,0,0]),hub=new V(0,.58,0)

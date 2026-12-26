@@ -117,9 +117,14 @@ export class Space {
   endStep(){this.nearby.clear();this.solving=false}
   // A chassis tests the same swept road faces repeatedly within a frame.
   road=new Map<Body,{bounds:Box3,planes:Plane[],faces:{body:Body,box:Box3}[]}>()
-  faces(a:Body,box:Box3,time:number){
+  // Append directly to the sorted pass's output. A limb can query the
+  // same faces several times per tick, once per impact split.
+  private addFaces(result:Pair[],a:Body,x:Lobe,box:Box3,time:number){
     if(a.group!=='car'||a.lobes.length!==1){
-      if(!this.solving)return this.world(box)
+      if(!this.solving){
+        for(const b of this.world(box))for(const y of b.lobes)result.push(this.candidate(a,b,x,y))
+        return
+      }
       let row=a.rig?this.nearby.get(a.rig):undefined
       if(!row||!row.bounds.containsBox(box))row=this.nearby.get(a)
       if(!row||!row.bounds.containsBox(box)){
@@ -127,9 +132,12 @@ export class Space {
         row={bounds,faces:entries(this.world(bounds),0)}
         this.nearby.set(a,row)
       }
-      const result:Body[]=[]
-      for(const entry of row.faces)if(entry.box.intersectsBox(box))result.push(entry.body)
-      return result
+      for(let i=0;i<row.faces.length;i++){
+        const {body,box:bounds}=row.faces[i]
+        if(bounds.intersectsBox(box))for(let j=0;j<body.lobes.length;j++)
+          result.push(this.candidate(a,body,x,body.lobes[j]))
+      }
+      return
     }
     let entry=this.road.get(a)
     // Keep a conservative swept interval along each chassis axis. On a
@@ -155,10 +163,9 @@ export class Space {
       const planes=[new V(0,1,0),new V(1,0,0),new V(0,0,1)].map((n,i)=>range(n.applyQuaternion(a.q),[.035,.06,.32][i]))
       entry={bounds,planes,faces:entries(this.world(bounds,planes,a),0)}
       this.road.set(a,entry)
-      if(!entry.faces.length)return []
+      if(!entry.faces.length)return
       limits=planes.map(({axis})=>range(axis))
     }
-    const hits:Body[]=[]
     for(const f of entry.faces)if(f.box.intersectsBox(box)){
       const lobe=f.body.lobes[0]
       if(l.clearance&&a.wheelPlane&&f.body.handle.id.startsWith('terrain/')){
@@ -174,9 +181,8 @@ export class Space {
           lo=Math.min(lo,k);hi=Math.max(hi,k)
         }
         return hi+lobe.radius>=min&&lo-lobe.radius<=max
-      }))hits.push(f.body)
+      }))for(const y of f.body.lobes)result.push(this.candidate(a,f.body,x,y))
     }
-    return hits
   }
   world:World
   constructor(world:World){this.world=world}
@@ -185,9 +191,8 @@ export class Space {
     if(time&&!extra&&Array.isArray(bodies)&&bodies.length===1){
       const a:Body=bodies[0]
       if(a.suspended||!a.mobile&&!a.moving||a.accepts&&!a.accepts.has('world'))return result
-      for(const x of a.lobes)for(const b of this.faces(a,swept(a,x,time).box,time))
-        for(const y of b.lobes)result.push(this.candidate(a,b,x,y))
-      return result.sort(pairOrder)
+      for(const x of a.lobes)this.addFaces(result,a,x,swept(a,x,time).box,time)
+      return result.length>1?result.sort(pairOrder):result
     }
     const all=entries(bodies,time)
     if(extra)all.push(...entries([extra],time))
@@ -202,14 +207,16 @@ export class Space {
         if(a===b||extra&&a!==extra&&b!==extra||fixed&&!b.mobile&&!b.drive)continue
         if(!box.intersectsBox(all[j].box)||!accepts(a,b))continue
         if(a.rig&&a.rig===b.rig&&(!a.mobile||!b.mobile))continue
-        for(const joint of joints)if(joint.def.collide===false&&
-          (joint.a===a&&joint.b===b||joint.a===b&&joint.b===a))continue next
+        for(let k=0;k<joints.length;k++){
+          const joint=joints[k]
+          if((joint.a===a&&joint.b===b||joint.a===b&&joint.b===a)&&joint.def.collide===false)continue next
+        }
         result.push(keyOrder(a,b)<0?this.candidate(a,b,x,y):this.candidate(b,a,y,x))
       }
       if((!extra||a===extra)&&(a.mobile||a.moving||!!extra)&&(!a.accepts||a.accepts.has('world')))
-        for(const b of this.faces(a,box,time))for(const y of b.lobes)result.push(this.candidate(a,b,x,y))
+        this.addFaces(result,a,x,box,time)
     }
-    return result.sort(pairOrder)
+    return result.length>1?result.sort(pairOrder):result
   }
   cast(shape:Shape,from:Pose,to:Pose,filter:Filter={}){
     const parts=[{id:'shape',shape}]
