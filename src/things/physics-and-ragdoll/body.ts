@@ -198,7 +198,7 @@ export class Body {
   }
   swept(l:Lobe,time:number){
     const box=new Box3()
-    const angle=this.angularSpeed(time)*time
+    const angle=time?this.angularSpeed(time)*time:0
     const point=new V()
     for(const v of l.vertices)box.expandByPoint(point.copy(v).applyQuaternion(this.q).add(this.p))
     box.expandByScalar(l.radius+Math.min(2,angle)*l.reach+.0021)
@@ -212,6 +212,19 @@ export class Body {
     return box
   }
   angularSpeed(time:number){return this.w.length()+(time&&this.torque.lengthSq()?this.torque.clone().applyMatrix3(this.inverse).length()*time:0)}
+}
+// The camera and controller can cast many times against the same solved
+// scene. Keep one box per lobe for read-only broad-phase tests. Part
+// replacement gives a new lobe and recentring shifts the existing vertices.
+const current=new WeakMap<Lobe,{box:Box3,p:V,q:Q,center:V}>()
+export function currentBounds(b:Body,l:Lobe){
+  const prior=current.get(l)
+  if(prior&&b.center===prior.center&&b.p.equals(prior.p)&&b.q.equals(prior.q))return prior.box
+  const box=b.swept(l,0)
+  if(prior){
+    prior.box=box;prior.center=b.center;prior.p.copy(b.p);prior.q.copy(b.q)
+  }else current.set(l,{box,p:b.p.clone(),q:b.q.clone(),center:b.center})
+  return box
 }
 export type State=ReturnType<Body['snapshot']>
 export function accepts(a:Body,b:Body){

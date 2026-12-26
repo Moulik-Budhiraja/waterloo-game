@@ -1,7 +1,7 @@
 import {Vector3 as V,type Box3} from 'three'
-import {Body,accepts,angular,compare,dt,keyOrder,type Handle} from './body.ts'
+import {Body,accepts,angular,compare,currentBounds,dt,keyOrder,type Handle} from './body.ts'
 import {at,manifold,pair,pairOrder,sweepTime,tolerance,type Pair} from './collision.ts'
-import {check,rotation,vec,type Lobe,type Pose,type Shape,type Vec} from './shapes.ts'
+import {check,compound,rotation,vec,type Lobe,type Pose,type Shape,type Vec} from './shapes.ts'
 import type {Joint} from './impulses.ts'
 import type {World,Plane} from './world.ts'
 
@@ -16,13 +16,35 @@ export type Hit={body:Handle,part:string,point:Vec,normal:Vec,material:string,le
 type Entry={body:Body,lobe:Lobe,box:Box3}
 function entries(bodies:Iterable<Body>,time:number){
   const result:Entry[]=[]
-  for(const body of bodies)if(!body.suspended)for(const lobe of body.lobes)result.push({body,lobe,box:body.swept(lobe,time)})
+  for(const body of bodies)if(!body.suspended)for(const lobe of body.lobes){
+    result.push({body,lobe,box:time?body.swept(lobe,time):currentBounds(body,lobe)})
+  }
   return result
+}
+// Door interaction can send dozens of rays to one owner in the same
+// frame. Group only on request, preserving the registry's insertion order.
+class Bodies extends Map<string,Body>{
+  private groups?:Map<string,Body[]>
+  set(key:string,b:Body){this.groups=undefined;return super.set(key,b)}
+  delete(key:string){this.groups=undefined;return super.delete(key)}
+  clear(){this.groups=undefined;super.clear()}
+  owned(owner:string){
+    if(!this.groups){
+      this.groups=new Map()
+      for(const b of this.values()){
+        const {owner}=b.handle,rows=this.groups.get(owner)
+        if(rows)rows.push(b)
+        else this.groups.set(owner,[b])
+      }
+    }
+    return this.groups.get(owner)??[]
+  }
 }
 export class Space {
   reach?:(box:Box3)=>void
   actors?:(box:Box3)=>Body[]
-  bodies=new Map<string,Body>()
+  bodies=new Bodies()
+  private spheres=new Map<number,ReturnType<typeof compound>>()
   joints=new Map<string,Joint>()
   // Closed faces can be shared by the start check, continuous sweeps and
   // support pass, but never across a registration or a world update.
@@ -151,8 +173,18 @@ export class Space {
     return result.sort(pairOrder)
   }
   cast(shape:Shape,from:Pose,to:Pose,filter:Filter={}){
-    const a=new Body({owner:'query',id:'sweep',parts:[{id:'shape',shape}],position:from.position,orientation:from.orientation,
-      group:filter.group,accepts:filter.accepts},-1)
+    const parts=[{id:'shape',shape}]
+    let geometry
+    if(shape.kind==='sphere'){
+      geometry=this.spheres.get(shape.radius)
+      if(!geometry){
+        geometry=compound(parts,'hard')
+        if(this.spheres.size>=64)this.spheres.clear()
+        this.spheres.set(shape.radius,geometry)
+      }
+    }
+    const a=new Body({owner:'query',id:'sweep',parts,position:from.position,orientation:from.orientation,
+      group:filter.group,accepts:filter.accepts},-1,geometry)
     a.v.subVectors(vec(to.position),a.p)
     a.w.copy(angular(a.q,rotation(to.orientation??from.orientation),1))
     const x=a.lobes[0],bounds=a.swept(x,1)
@@ -183,7 +215,23 @@ export class Space {
       hits.push({body:b.handle,part:y.id,material:y.material,level:b.level,
         fraction,point:point.toArray(),normal:s.n.negate().toArray()})
     }
-    for(const {body,lobe,box} of entries(this.bodies.values(),0))if(bounds.intersectsBox(box))test(body,lobe)
+    // Owner-specific door and camera rays need no bounds for the rest of
+    // the fleet. Finish the broad phase before running user callbacks.
+    const candidates:Entry[]=[]
+    const bodies=filter.owner?this.bodies.owned(filter.owner):this.bodies.values()
+    for(const body of bodies){
+      if(body.suspended)continue
+      for(const lobe of body.lobes){
+        // A rotation cannot carry a lobe past its reach. Check the
+        // enclosing cube before accessing the exact solved bounds.
+        const r=lobe.reach*1.000001+.003,p=body.p
+        if(p.x+r<bounds.min.x||p.x-r>bounds.max.x||
+          p.z+r<bounds.min.z||p.z-r>bounds.max.z||p.y+r<bounds.min.y||p.y-r>bounds.max.y)continue
+        const box=currentBounds(body,lobe)
+        if(bounds.intersectsBox(box))candidates.push({body,lobe,box})
+      }
+    }
+    for(const {body,lobe} of candidates)test(body,lobe)
     if(this.actors&&filter.actors!==false&&(!filter.owner||filter.owner.startsWith('rig/'))&&(!a.accepts||a.accepts.has('actor')))for(const b of this.actors(bounds))
       for(const y of b.lobes)if(bounds.intersectsBox(b.swept(y,0)))test(b,y)
     if(!a.accepts||a.accepts.has('world'))for(const b of this.world(bounds))for(const y of b.lobes)test(b,y)

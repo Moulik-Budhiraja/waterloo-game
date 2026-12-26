@@ -1,6 +1,6 @@
 import {Box3,Vector3 as V} from 'three'
 import type {Context} from '../feature-modules/index.ts'
-import {Body} from './body.ts'
+import {Body,currentBounds} from './body.ts'
 import {at,pair,sweepTime} from './collision.ts'
 import {radius as standard,type Contact} from './wheels.ts'
 
@@ -71,15 +71,35 @@ export class Road {
 
 export function nearbySupports(bodies:Iterable<Body>){
   const candidates:{box:Box3,b:Body}[]=[]
+  let widest=0
   for(const b of bodies){
     if(b.group==='actor'||b.mode==='sensor'||b.accepts&&!b.accepts.has('car'))continue
-    const box=new Box3()
-    for(const l of b.lobes)box.union(b.swept(l,0))
+    const box=b.lobes.length===1?currentBounds(b,b.lobes[0]):new Box3()
+    if(b.lobes.length!==1)for(const l of b.lobes)box.union(currentBounds(b,l))
     candidates.push({box,b})
+    widest=Math.max(widest,box.max.x-box.min.x)
+  }
+  // For a fleet, avoid scanning every chassis for every axle. Each
+  // strip keeps insertion order and covers the full 2.1 m query margin.
+  // A very wide platform is cheaper to test directly.
+  let strips:Map<number,typeof candidates>|undefined
+  if(candidates.length>=48&&widest<128){
+    strips=new Map()
+    for(const row of candidates){
+      const {min,max}=row.box,start=Math.floor((min.x-3)/16),end=Math.floor((max.x+3)/16)
+      if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)){strips=undefined;break}
+      for(let i=start;i<=end;i++){
+        const list=strips.get(i)
+        if(list)list.push(row)
+        else strips.set(i,[row])
+      }
+    }
   }
   return (body:Body)=>{
     const {x,y,z}=body.p,result:Body[]=[]
-    for(const {box,b} of candidates){
+    const rows=strips?strips.get(Math.floor(x/16)):candidates
+    if(!rows)return result
+    for(const {box,b} of rows){
       if(b===body||box.min.y>y+.2||box.max.y<y-1.45||
         box.min.x>x+2.1||box.max.x<x-2.1||box.min.z>z+2.1||box.max.z<z-2.1)continue
       result.push(b)

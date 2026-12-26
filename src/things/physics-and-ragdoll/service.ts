@@ -77,7 +77,10 @@ export class PhysicsService {
   private masks=new Set<string>()
   private separating=new Map<Body,{shape:Shape,until:number}>()
   constructor(world:World=()=>[]){
-    this.space=new Space((box,planes,moving)=>world(box,planes,moving).filter(b=>!this.masks.has(b.handle.id)))
+    this.space=new Space((box,planes,moving)=>{
+      const bodies=world(box,planes,moving)
+      return this.masks.size?bodies.filter(b=>!this.masks.has(b.handle.id)):bodies
+    })
     this.solver=new Solver(this.space)
     this.solver.observed=kind=>!!(this.listeners.get('*')?.size||this.listeners.get(kind)?.size)
   }
