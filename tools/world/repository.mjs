@@ -53,7 +53,16 @@ export function repository(root=process.env.WORLD_SOURCE||process.cwd(),ref='ref
  function materialize(head,source){
   if(!sha(head))throw Error('Invalid source')
   mkdirSync(source,{recursive:true})
-  const extract=folder=>execFileSync('tar',['-xf','-','-C',folder],{...options,input:git(['archive',head])})
+  // A fresh checkout already exceeds the child process output buffer.
+  // Finish writing the archive before extracting any files from it.
+  function extract(folder){
+   const temp=mkdtempSync(resolve(tmpdir(),'world-archive-'))
+   try{
+    const archive=join(temp,'source.tar')
+    git(['archive','--format=tar','--output='+archive,head])
+    execFileSync('tar',['-xf',archive,'-C',folder],options)
+   }finally{rmSync(temp,{recursive:true,force:true})}
+  }
   const cache=process.env.WORLD_CACHE
   if(cache&&process.platform==='darwin')cachedArchive(resolve(cache),head,source,extract)
   else extract(source)
