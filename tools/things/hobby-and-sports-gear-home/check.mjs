@@ -109,6 +109,38 @@ try{
     const trials=process.argv[process.argv.indexOf('--case')+1]
     const models=JSON.parse(readFileSync('public/assets/things/hobby-and-sports-gear-home/catalogue.json')).rows.map(r=>r.model)
     const report=[]
+    const cases={
+      3:{bag:['pane','block']},
+      4:{guitar:['loss'],rod:['loss'],skates:['socket'],keyboard:[],machine:['cut'],easel:[],stick:[],bike:['walk']},
+      5:{trainer:['break'],mat:['roll']},6:{game:['cancel','handoff'],guitar:['theft','handoff'],machine:['handoff'],easel:['handoff'],rod:['handoff'],skates:['handoff']}
+    }
+    for(const [n,families] of Object.entries(cases)){
+      if(![n,'activities'].includes(trials))continue
+      for(const [family,extras] of Object.entries(families)){
+        const model=family==='game'?'game-trading':models.find(m=>m.startsWith(family+'-'))
+        for(const scenario of [...(family!=='game'&&n==='6'?[]:['base']),...extras]){
+          const result=await page.evaluate(async({model,scenario})=>{
+            const q=walk.gearQA
+            const same=()=>controls().every((s,i)=>s===baseline[i])
+            if(!same())throw Error('kitchen before '+model)
+            await q.reset(model)
+            const trials=[]
+            for(const [actor,input] of [['P','E'],['P','touch'],['R','routine'],['R','touch']]){
+              const mode=input==='E'&&['guitar','rod','skates','stick'].some(k=>model.startsWith(k))&&scenario!=='theft'?'primary':input
+              trials.push(q.trial(actor,mode,scenario,!trials.length))
+            }
+            q.drain()
+            if(q.stats().handles||!same())throw Error('drain '+model)
+            return trials
+          },{model:family==='game'&&scenario==='handoff'?'game-chess':model,scenario})
+          for(const trial of result){
+            for(const [key,s] of Object.entries(trial.views))writeFileSync(join(out,[n,model,scenario,key].join('-')+'.jpg'),Buffer.from(s,'base64'))
+            delete trial.views
+          }
+          report.push({n,model,scenario,result});console.log(n,model,scenario)
+        }
+      }
+    }
     for(const n of [1,2]){
       if(!['0',String(n)].includes(trials))continue
       for(const name of n===1?models:['game-chess','mat-rounded','stand-fork']){

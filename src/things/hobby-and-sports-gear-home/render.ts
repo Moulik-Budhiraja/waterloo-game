@@ -6,7 +6,7 @@ import type {Materials} from '../material-library/resources.ts'
 import type {Definition,Vec} from '../furniture-asset-contract/index.ts'
 import {finishes} from './index.ts'
 
-export type Pose={fraction?:number,key?:number,turn?:number,line?:number,positions?:Record<number,number>,feed?:number}
+export type Pose={exercise?:number,seated?:boolean,selected?:number,fraction?:number,key?:number,turn?:number,line?:number,positions?:Record<number,number>,feed?:number}
 const xAxis=new T.Vector3(1,0,0),zAxis=new T.Vector3(0,0,1)
 const art=`
 varying vec3 local;
@@ -111,6 +111,7 @@ export async function model(def:Definition,materials:Materials,signal:AbortSigna
               const p=asset.sockets.find(s=>s.id==='spot-'+target)!
               v.x+=-.28-p.center[0]-(tag%9===0?4:(tag-1)%9-4)*.022
               v.z+=p.center[2]-(Math.floor((tag-1)/9)-4)*.022;v.y+=.020
+              if(state.selected===tag)rotate([-.28-p.center[0],.033,p.center[2]],xAxis,Math.PI/12)
             }
           }
           pos.setXYZ(i,v.x,v.y,v.z);norm.setXYZ(i,n.x,n.y,n.z)

@@ -1,3 +1,4 @@
+import {exercise} from './trials.ts'
 import * as T from 'three'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import type {Context} from '../feature-modules/index.ts'
@@ -21,6 +22,39 @@ export function fixture(w:any,ctx:Context,f:Furniture,inventory:Inventory,ready:
   let materials:ReturnType<typeof openMaterials>|undefined
   const get=(k:string)=>defs.find(d=>d.data.family===k)!
   const actor=clone(ctx.avatar.group)
+  const joints=new Map<string,T.Bone>()
+  const rest=new Map<T.Bone,T.Quaternion>()
+  actor.traverse(o=>{
+    if(o instanceof T.Bone){
+      joints.set(o.name.toLowerCase().replace('joint__','').replace('-',''),o)
+      rest.set(o,o.quaternion.clone())
+    }
+  })
+  function restore(){for(const [bone,q] of rest)bone.quaternion.copy(q)}
+  function bend(name:string,x:number,z=0){
+    const bone=joints.get(name)
+    if(bone)bone.rotation.set(x,0,z)
+  }
+  // Reach a world-space feature with the cloned rig. Solve the two arm
+  // links in the plane through the shoulder, target and outside elbow pole.
+  function reach(side:string,local:Vec){
+    const arm=joints.get('arm'+side),fore=joints.get('fore'+side),hand=joints.get('hand'+side)
+    if(!arm||!fore||!hand)return
+    const at=(o:T.Object3D)=>o.getWorldPosition(new T.Vector3())
+    const goal=stage.localToWorld(new T.Vector3(...local)),start=at(arm)
+    const axis=goal.clone().sub(start),a=at(fore).distanceTo(start),b=at(hand).distanceTo(at(fore))+.065
+    const d=Math.min(a+b-.0001,Math.max(Math.abs(a-b)+.001,axis.length()))
+    axis.normalize()
+    const pole=new T.Vector3(side==='r'?1:-1,-1,.3).projectOnPlane(axis).normalize()
+    const along=(a*a+d*d-b*b)/(2*d)
+    const elbow=axis.clone().multiplyScalar(along).addScaledVector(pole,Math.sqrt(Math.max(0,a*a-along*along)))
+    function aim(o:T.Bone,child:T.Bone,dir:T.Vector3){
+      const inverse=o.parent!.getWorldQuaternion(new T.Quaternion()).invert()
+      o.quaternion.setFromUnitVectors(child.position.clone().normalize(),dir.normalize().applyQuaternion(inverse))
+      o.updateWorldMatrix(true,true)
+    }
+    aim(arm,fore,elbow.clone());aim(fore,hand,axis.multiplyScalar(d).sub(elbow));hand.rotation.set(0,0,0)
+  }
   actor.traverse(o=>{if(o instanceof T.Mesh)o.castShadow=true})
   const sun=new T.DirectionalLight(0xffefd5,2.1)
   sun.position.set(-3,5,4)
@@ -45,7 +79,7 @@ export function fixture(w:any,ctx:Context,f:Furniture,inventory:Inventory,ready:
     return h
   }
   async function reset(name:string,cover=0,person='P'){
-    drain()
+    drain();restore()
     data=await ready()
     defs=f.catalogue().filter(d=>d.asset.item===item)
     current=defs.find(d=>d.asset.model===name)!
@@ -91,6 +125,8 @@ export function fixture(w:any,ctx:Context,f:Furniture,inventory:Inventory,ready:
       const radius=Math.max(...current.data.size)/1000
       const distance=Math.max(.62,radius*1.62)
       camera.position.set(side?distance:distance*.36,target.y+distance*(k==='game'?1.25:.56),target.z+distance*(side?.42:1));camera.fov=42
+     }else if(k==='mat'&&p.z<-.5){
+      target.set(0,1,-.9);camera.position.set(2.35,2.1,1.2)
     }else camera.position.set(p.x+(side?.95:1.53),2.16,p.z+(side?-1.53:.95))
     camera.position.add(anchor);camera.lookAt(target.add(anchor));camera.updateProjectionMatrix();camera.updateMatrixWorld()
     actor.visible=view!=='detail'
@@ -145,7 +181,64 @@ export function fixture(w:any,ctx:Context,f:Furniture,inventory:Inventory,ready:
     return false
   }
   function release(){drain();sun.shadow.dispose();materials?.release();materials=undefined}
-  return {reset,fixture:deployment,pose:(state:Pose)=>handles[0].pose(state),draw,capture,advance,command,
+  function trial(person:string,input:Parameters<typeof exercise>[3],scenario:string,record:boolean){
+    const views:Record<string,string>={},markers:unknown[]=[]
+    const base=actor.position.clone()
+    const run=exercise(defs,current,person,input,scenario,(time,state,pairHeld,z)=>{
+      if(!record)return
+      handles[0].pose(state)
+      const family=current.data.family
+      if(family==='bag')handles[1].mesh.position.set(...(pairHeld?[base.x-.23,.84,base.z-.18]:[-.195,.04,0]) as Vec)
+      if(family==='bike'){handles[0].mesh.position.z=z;actor.position.z=base.z+z}
+      restore()
+      actor.position.copy(base);actor.rotation.y=['bike','trainer'].includes(family)?Math.PI/2:0
+      if(family==='bike')actor.position.z+=z
+      if(family==='mat'&&state.exercise!==undefined){
+        const t=state.exercise
+        actor.position.z=-.9;actor.position.y=-.03*(1-t)
+        for(const side of ['l','r']){
+          bend('arm'+side,2.094*t,side==='l'?-.14:.14)
+          bend('thigh'+side,.262*(1-t));bend('shin'+side,-.524*(1-t))
+        }
+      }
+      if(family==='trainer'&&state.seated){
+        actor.position.set(0,0,.14);actor.rotation.y=0
+        bend('spine',-.22)
+        for(const side of ['l','r']){
+          const angle=(state.turn??0)*Math.PI*2+(side==='l'?Math.PI:0)
+          const drop=.58+.165*Math.cos(angle),ahead=.101+.165*Math.sin(angle)
+          const knee=Math.acos(Math.min(1,Math.hypot(drop,ahead)/.84))
+          bend('thigh'+side,knee+Math.atan2(ahead,drop));bend('shin'+side,-2*knee)
+          bend('foot'+side,knee-Math.atan2(ahead,drop));bend('arm'+side,1.04)
+        }
+      }
+      if(family==='bag'&&time>=550&&time<1250){
+        actor.position.y=-.24;actor.position.z+=.08
+        bend('thighl',.82);bend('thighr',.82);bend('shinl',-1.64);bend('shinr',-1.64)
+        bend('spine',-.84)
+        const a=(state.fraction??0)*Math.PI/2
+        reach('r',[0,.39+.019*Math.cos(a)+.387*Math.sin(a),-.2+.387*Math.cos(a)-.019*Math.sin(a)])
+      }
+      if(family==='bag'&&pairHeld)reach('l',[base.x-.264,1.125,base.z-.18])
+      if(family==='keyboard'&&state.fraction){
+        const key=current.asset.sockets.find(s=>s.id==='key-'+state.key)!
+        const pos=handles[0].mesh.position
+        bend('spine',-.5);reach('r',[pos.x+key.center[0],pos.y+key.center[1]-.008,pos.z+key.center[2]])
+      }
+      if(family==='trainer'&&state.seated){reach('l',[-.23,1.1,-.36]);reach('r',[.23,1.1,-.36])}
+      if(family==='guitar'&&scenario!=='theft'||family==='guitar'&&time>=700||family==='rod'){
+        bend('arml',.44);bend('armr',.34);bend('forel',.85);bend('forer',.84)
+        handles[0].mesh.position.set(base.x,family==='rod'?.88:.62,base.z-.26)
+      }
+      for(const v of ['N','B']){
+        const jpg=capture(v)
+        const name=Object.keys(views).find(key=>views[key]===jpg)??v+'-'+time+'-'+markers.length
+        views[name]=jpg;markers.push([time,v,name])
+      }
+    })
+    return {...run,views,markers}
+  }
+  return {reset,trial,fixture:deployment,pose:(state:Pose)=>handles[0].pose(state),draw,capture,advance,command,
     fail:(cause:string)=>events.push({ms,cause,phase:'failed'}),release,trace:()=>events.slice(),drain,
     stats:()=>({handles:handles.length,ms,installed:!!inventory&&!!f,models:defs.map(d=>d.asset.model)})}
 }
