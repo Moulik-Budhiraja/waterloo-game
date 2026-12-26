@@ -1,0 +1,177 @@
+// Measure the regular game loop in a fresh Chrome process. Compare identical
+// commands across builds, reversing their order on the second run. Use the
+// deterministic movement and budget checks for frame and input parity.
+import {spawn} from 'node:child_process'
+import {once} from 'node:events'
+import {readFileSync,realpathSync} from 'node:fs'
+import {createHash} from 'node:crypto'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {pathToFileURL} from 'node:url'
+import {parseArgs} from 'node:util'
+import {chromium} from 'playwright-core'
+import {withViewBuild} from './build.mjs'
+import {chrome} from './things/capture-harness/chrome.mjs'
+
+export function options(args){
+  const {values:v}=parseArgs({args,options:{
+    build:{type:'string'},phone:{type:'boolean'},night:{type:'boolean'},
+    frames:{type:'string',default:'120'},warmup:{type:'string',default:'36'},route:{type:'string',default:'idle'}
+  }})
+  if(!['idle','turn','walk'].includes(v.route))throw Error('Choose idle, walk or turn')
+  for(const key of ['frames','warmup']){
+    if(!/^\d+$/.test(v[key])||+v[key]<1||+v[key]>3600)throw Error('Expected 1 to 3600 frames for '+key)
+    v[key]=+v[key]
+  }
+  return v
+}
+
+export function distribution(samples){
+  if(!samples.length||!samples.every(Number.isFinite))throw Error('Incomplete frame data')
+  const a=samples.toSorted((x,y)=>x-y)
+  return {mean:a.reduce((s,n)=>s+n,0)/a.length,p50:a[Math.ceil(a.length/2)-1],p95:a[Math.ceil(a.length*.95)-1]}
+}
+
+// CPU seconds accumulated across threads of each browser process. Don't
+// count the lifetime of an unrelated process created before the sample.
+export function cpuCosts(before,after,frames){
+  if(!Number.isSafeInteger(frames)||frames<1||!before.length)throw Error('No process sample')
+  const byId=new Map(after.map(p=>[p.id,p]))
+  const totals={}
+  for(const p of before){
+    const q=byId.get(p.id)
+    if(!q||p.type!==q.type||q.cpuTime<p.cpuTime)throw Error('Browser process changed during measurement')
+    const type=p.type.toLowerCase()
+    totals[type]=(totals[type]??0)+1000*(q.cpuTime-p.cpuTime)/frames
+    byId.delete(p.id)
+  }
+  for(const p of byId.values()){
+    const type=p.type.toLowerCase()
+    totals[type]=(totals[type]??0)+1000*p.cpuTime/frames
+  }
+  return {total:Object.values(totals).reduce((a,b)=>a+b,0),byProcessType:totals}
+}
+
+// Only the game's scene canvas contributes draw counts. Include offscreen
+// renders, shadow maps and all instances. No camera or clock hooks.
+export function observe(){
+  const proto=HTMLCanvasElement.prototype,get=proto.getContext
+  let installed=false,calls=0,triangles=0
+  proto.getContext=function(...args){
+    const gl=get.apply(this,args)
+    if(installed||this.id!=='scene'||!(gl instanceof WebGL2RenderingContext))return gl
+    installed=true
+    const count=(mode,n,instances=1)=>{
+      calls++
+      if(mode===gl.TRIANGLES)triangles+=Math.floor(n/3)*instances
+      if(mode===gl.TRIANGLE_FAN||mode===gl.TRIANGLE_STRIP)triangles+=Math.max(0,n-2)*instances
+    }
+    for(const key of ['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced','drawRangeElements']){
+      const fn=gl[key],slot=key==='drawRangeElements'?3:key.includes('Arrays')?2:1,instanced=key.endsWith('Instanced')
+      gl[key]=function(...args){
+        count(args[0],args[slot],instanced?args.at(-1):1)
+        return fn.apply(this,args)
+      }
+    }
+    const multi=gl.getExtension('WEBGL_multi_draw')
+    if(multi)for(const kind of ['Elements','Arrays'])for(const instanced of [true,false]){
+      const key='multiDraw'+kind+(instanced?'Instanced':'')+'WEBGL'
+      const fn=multi[key],slot=kind==='Elements'?1:3
+      multi[key]=function(...args){
+        for(let j=0;j<args.at(-1);j++)count(args[0],args[slot][args[slot+1]+j],instanced?args.at(-3)[args.at(-2)+j]:1)
+        return fn.apply(this,args)
+      }
+    }
+    return gl
+  }
+  window.measurePlay=async frames=>{
+    if(!installed||window.walk||document.hidden)throw Error('Expected a visible game on its regular clock')
+    const next=()=>new Promise(resolve=>requestAnimationFrame(resolve))
+    await next()
+    const rows=[]
+    let last=performance.now()
+    for(let i=0;i<frames;i++){
+      calls=triangles=0
+      await next()
+      const now=performance.now()
+      if(!triangles||document.hidden)throw Error('No rendered game frame at '+i)
+      rows.push({interval:now-last,calls,triangles})
+      last=now
+    }
+    return rows
+  }
+}
+
+async function measure(root,{frames,warmup,phone=false,night=false,route}){
+  const revision=createHash('sha256').update(readFileSync(join(root,'main.js'))).digest('hex')
+  const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{
+    env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
+  let browser
+  try{
+    const [line]=await once(server.stdout,'data',{signal:AbortSignal.timeout(15000)})
+    const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)?.[0]
+    if(!url)throw Error('Missing test server address')
+    browser=await chromium.launch({...chrome(),headless:true,timeout:90000,args:[
+      '--mute-audio','--enable-gpu','--disable-accelerated-2d-canvas','--disable-gpu-rasterization',
+      ...(process.platform==='darwin'?['--use-angle=metal']:[])]})
+    const viewport=phone?{width:844,height:390}:{width:1280,height:720}
+    const context=await browser.newContext({viewport,isMobile:phone,hasTouch:phone,deviceScaleFactor:1,
+      locale:'en-CA',timezoneId:'America/Toronto'})
+    const page=await context.newPage(),browserSession=await browser.newBrowserCDPSession()
+    const cdp=await context.newCDPSession(page),errors=[]
+    const processes=async()=>(await browserSession.send('SystemInfo.getProcessInfo')).processInfo
+    page.on('pageerror',e=>errors.push(e.message))
+    page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+    page.on('response',r=>{if(!r.ok()&&r.status()>=400)errors.push(r.status()+' '+r.url())})
+    const clock=Date.parse('2026-10-06T'+(night?'22':'13')+':00:00-04:00')
+    let feeds=0
+    await page.route('**/conditions',r=>{
+      feeds++
+      return r.fulfill({json:{clock,stale:false,report:{source:'CYKF',time:clock,celsius:19,cloud:0,code:0,wind:9,direction:230,rate:0}}})
+    })
+    await page.addInitScript(observe)
+    const start=performance.now()
+    await page.goto(url,{timeout:120000})
+    await page.waitForFunction(()=>{
+      if(!document.querySelector('#retry').hidden)throw Error(document.querySelector('#status').innerText)
+      return document.body.classList.contains('ready')
+    },undefined,{timeout:120000})
+    const startupMs=performance.now()-start
+    const sample=n=>page.evaluate(async n=>{
+      let timer
+      const timeout=new Promise((_,reject)=>{
+        timer=setTimeout(()=>reject(Error('Game stopped drawing')),Math.max(60000,n*1000))
+      })
+      try{return await Promise.race([window.measurePlay(n),timeout])}
+      finally{clearTimeout(timer)}
+    },n)
+    await sample(warmup)
+    if(!feeds||errors.length)throw Error(errors.join('\n')||'No weather input received')
+    const key=route==='turn'?'ArrowLeft':route==='walk'?'w':null
+    if(key)await page.keyboard.down(key)
+    const before=await processes()
+    const rows=await sample(frames)
+    const after=await processes()
+    if(key)await page.keyboard.up(key)
+    const heap=await cdp.send('Runtime.getHeapUsage')
+    await cdp.send('HeapProfiler.collectGarbage')
+    const retained=await cdp.send('Runtime.getHeapUsage')
+    if(errors.length)throw Error(errors.join('\n'))
+    const summary=Object.fromEntries(['interval','calls','triangles'].map(k=>[k,distribution(rows.map(r=>r[k]))]))
+    return {revision,browser:browser.version(),viewport,phone,night,route,frames,warmup,startupMs,
+      cpuMsPerFrame:cpuCosts(before,after,frames),...summary,heap,retained}
+  }finally{
+    try{await browser?.close()}finally{
+      if(server.exitCode===null&&server.signalCode===null){
+        const closed=once(server,'exit')
+        server.kill()
+        await closed
+      }
+    }
+  }
+}
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+  const opts=options(process.argv.slice(2))
+  const result=opts.build?await measure(realpathSync(opts.build),opts):await withViewBuild(tmpdir(),root=>measure(root,opts))
+  console.log(JSON.stringify(result))
+}

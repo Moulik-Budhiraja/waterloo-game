@@ -40,6 +40,14 @@ On a phone, use the stick to walk, drag to look around and tap the prompts to in
 
 Run `npm run check` and `npm test` for type, geometry and movement checks. After building, `npm run verify` plays through the game in desktop and touch layouts using an installed copy of Google Chrome.
 
+### Measure ordinary play
+
+Run `node tools/measure-play.mjs` to start a fresh local test build and play 120 frames after warmup. Use `--phone` for the touch layout, `--night` for evening light, or `--route walk` or `--route turn` to hold a movement key. The game starts at its usual entrance with a fixed weather report. Its clock and simulation keep running.
+
+For a comparison, pass `--build /path/to/staged/game` for each version. Use the same Chrome version, device, layout, route, `--warmup` and `--frames`. Run one browser at a time, then repeat in reverse order. Longer runs reduce the effect of loading and compilation. A faster game can cover less distance in a fixed number of frames. Use the recorded courses for exact route comparisons.
+
+The JSON reports frame intervals in milliseconds, submitted triangles and draw calls. CPU milliseconds per frame include Chrome's renderer, browser and other processes. The GPU process figure measures CPU work submitting graphics. Heap readings cover the main page before and after garbage collection. The separate performance budget measures graphics storage and checks recorded play.
+
 ## Reconstruction
 
 [Sources and methods](REFERENCES.md) covers the aerial photography, laser measurements, floor plans, camera matching and sound credits. The survey tools take their original reference files as inputs. The game uses the resulting meshes, maps and fitted measurements. Details and access routes are still being checked against real places.
