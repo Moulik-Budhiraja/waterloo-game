@@ -16,16 +16,33 @@ export function aperture(m:Batch,start:number,port:Pick<Portal,'x'|'z'|'w'|'y'|'
     return w/2+(axis===0?u:-u)
   }
   const faces=idx.splice(start)
+  // Most triangles miss the opening. Check the original indices before
+  // allocating a polygon and the lists needed to split it.
+  function missesOpening(from:number,end:number){
+    if(range<Infinity){
+      let k=from
+      while(k<end){
+        const i=faces[k]
+        const distance=Math.abs((m.positionComponent(i,0)-x)*s+(m.positionComponent(i,2)-z)*c)
+        if(!(distance>range))break
+        k++
+      }
+      if(k===end)return true
+    }
+    for(let axis=0;axis<4;axis++){
+      let k=from
+      while(k<end&&signed(faces[k],axis)<0)k++
+      if(k===end)return true
+    }
+    return false
+  }
   for(let j=0;j<faces.length;j+=3){
-    let poly=faces.slice(j,j+3)
-    if(range<Infinity&&poly.every(i=>Math.abs((m.positionComponent(i,0)-x)*s+(m.positionComponent(i,2)-z)*c)>range)){
-      idx.push(...poly)
+    const end=Math.min(j+3,faces.length)
+    if(missesOpening(j,end)){
+      for(let k=j;k<end;k++)idx.push(faces[k])
       continue
     }
-    if([0,1,2,3].some(axis=>poly.every(i=>signed(i,axis)<0))){
-      idx.push(...poly)
-      continue
-    }
+    let poly=faces.slice(j,end)
     for(let axis=0;axis<4&&poly.length>=3;axis++){
       const inside:number[]=[],outside:number[]=[]
       for(let a=0,b=poly.length-1;a<poly.length;b=a++){

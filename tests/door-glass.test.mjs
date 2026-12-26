@@ -85,6 +85,20 @@ test('a doorway split across a buffer boundary retains the original frame, bevel
     assert.deepEqual(result[key],original[key])
   }
 })
+
+test('a door cut keeps the triangle order of walls beyond its jamb, head and depth',()=>{
+  const glass=new Envelope([],true,true)
+  glass.face(-4,1.5,0,3,3,0)
+  glass.face(0,4,0,3,1,0)
+  glass.face(0,1.5,-.401,3,3,0)
+  const fixed=glass.indices.slice()
+  // Exactly on the depth boundary, the pane still intersects the opening.
+  glass.face(0,1.5,-.4,3,3,0)
+  aperture(glass,0,{x:0,z:0,y:0,yaw:0,w:2},.4,2.1)
+  assert.deepEqual(glass.indices.slice(0,fixed.length),fixed)
+  assert.ok(glass.indices.length>fixed.length+6)
+  assert.deepEqual([...windows(glass.panes)].map(([of,parts])=>[of,parts.length]),[[0,1],[1,1],[2,1],[3,3]])
+})
 test('a doorway leaves the rest of its window, in pieces that keep the number it was drawn with',()=>{
   const panes=[],m=new Envelope(panes),glass=new Envelope(panes,true)
   // Three windows 3 m wide and one 5 m behind them. The door spans the first joint.
