@@ -1,7 +1,7 @@
 import {Grid,distSq,local,bounds,type Pt,type Ring} from '../../geo.ts'
 import type {Barrier,Physics} from '../../physics.ts'
 import type {Room} from '../../room.ts'
-import {crosses} from '../perception/scene.ts'
+import {crossedBarriers} from '../perception/scene.ts'
 import type {Vec,Layer} from '../perception/senses.ts'
 import type {Pane} from '../audio-system/panes.ts'
 
@@ -26,7 +26,8 @@ export function through(a:Vec,b:Vec,w:Obstacle){
   const t=((w.a[0]-a.x)*z-(w.a[1]-a.z)*x)/(dx*z-dz*x)
   if(!(t>0&&t<1))return 0
   const y=a.y+t*(b.y-a.y),u=((a.x+t*dx-w.a[0])*x+(a.z+t*dz-w.a[1])*z)/Math.hypot(x,z)
-  return w.apertures.find(q=>u>=q.left&&u<=q.right&&y>=q.base&&y<=q.top)?.transmission??0
+  for(const q of w.apertures)if(u>=q.left&&u<=q.right&&y>=q.base&&y<=q.top)return q.transmission??0
+  return 0
 }
 
 // Do not change collision shapes. Match the envelope to each wall once and
@@ -59,10 +60,10 @@ export class Optics {
     return value
   }
   trace(a:Vec,b:Vec,physics:Physics,layers:Layer[]){
-    const x=(a.x+b.x)/2,z=(a.z+b.z)/2,r=Math.max(Math.abs(a.x-b.x),Math.abs(a.z-b.z))/2
-    for(const bounds of [physics.walls,physics.headers]){
-      for(const w of new Set(bounds.grid.around(x,z,r))){
-        if(!crosses(a,b,w))continue
+    for(let i=0;i<2;i++){
+      const walls=crossedBarriers((i?physics.headers:physics.walls).grid,a,b)
+      if(!walls)continue
+      for(const w of walls){
         if(distSq(a.x,a.z,w.a,w.b)<=w.r*w.r&&a.y>=w.base&&a.y<=w.top)continue
         const mask=through(a,b,this.wall(w))
         layers.push({kind:mask?'clear':'wall',id:'envelope/'+layers.length})

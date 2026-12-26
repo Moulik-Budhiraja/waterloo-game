@@ -1,100 +1,203 @@
 import type {Floor} from './rooms.ts'
 import type {Context,Frame} from '../feature-modules/index.ts'
 import type {Barrier} from '../../physics.ts'
-import {inRing} from '../../geo.ts'
+import {inRing,Grid} from '../../geo.ts'
 import {clamp,light,type Vec,type Scene,type Layer} from './senses.ts'
 import {sunlight} from '../sun-moon-ephemeris/live.ts'
 
-// Intersection of the open ray interval with a closed, finite cylinder or wall capsule.
-export function crosses(a:Vec,b:Vec,w:Barrier){
- let lo=0,hi=1
- function clip(x:number,d:number,min:number,max:number){
-  if(!d)return x>=min&&x<=max
-  const u=(min-x)/d,v=(max-x)/d
-  lo=Math.max(lo,Math.min(u,v));hi=Math.min(hi,Math.max(u,v))
-  return lo<=hi&&lo<1&&hi>0
- }
- if(!clip(a.y,b.y-a.y,w.base,w.top))return false
- const x=a.x-w.a[0],z=a.z-w.a[1],dx=b.x-a.x,dz=b.z-a.z
- const u=w.b[0]-w.a[0],v=w.b[1]-w.a[1],len=Math.hypot(u,v)
- function cap(x:number,z:number){
-  const A=dx*dx+dz*dz,B=dx*x+dz*z,C=x*x+z*z-w.r*w.r
-  if(!A)return C<=0
-  const root=Math.sqrt(B*B-A*C),l=Math.max(lo,(-B-root)/A),h=Math.min(hi,(-B+root)/A)
-  return l<=h&&l<1&&h>0
- }
- return cap(x,z)||cap(x-u,z-v)||len>0&&clip(x*u+z*v,dx*u+dz*v,0,len*len)&&clip(x*v-z*u,dx*v-dz*u,-w.r*len,w.r*len)
+function cap(x:number,z:number,dx:number,dz:number,r:number,lo:number,hi:number){
+ const A=dx*dx+dz*dz,B=dx*x+dz*z,C=x*x+z*z-r*r
+ if(!A)return C<=0
+ const square=B*B-A*C
+ if(square<0)return false
+ const root=Math.sqrt(square),l=Math.max(lo,(-B-root)/A),h=Math.min(hi,(-B+root)/A)
+ return l<=h&&l<1&&h>0
 }
+
+// Intersection of the open ray interval with a closed, finite cylinder or wall capsule.
+function intersects(a:Vec,b:Vec,ax:number,az:number,bx:number,bz:number,r:number,base:number,top:number){
+ const dy=b.y-a.y
+ let lo=0,hi=1
+ if(!dy){
+  if(!(a.y>=base&&a.y<=top))return false
+ }else{
+  const from=(base-a.y)/dy,to=(top-a.y)/dy
+  lo=Math.max(lo,Math.min(from,to));hi=Math.min(hi,Math.max(from,to))
+  if(!(lo<=hi&&lo<1&&hi>0))return false
+ }
+ const x=a.x-ax,z=a.z-az,dx=b.x-a.x,dz=b.z-a.z
+ if(cap(x,z,dx,dz,r,lo,hi))return true
+ const u=bx-ax,v=bz-az
+ if(!u&&!v)return false
+ if(cap(x-u,z-v,dx,dz,r,lo,hi))return true
+ const len=Math.hypot(u,v)
+ // Clip along the wall first, then across its thickness.
+ for(let i=0;i<2;i++){
+  const start=i?x*v-z*u:x*u+z*v,d=i?dx*v-dz*u:dx*u+dz*v
+  const min=i?-r*len:0,max=i?r*len:len*len
+  if(!d){
+   if(!(start>=min&&start<=max))return false
+  }else{
+   const from=(min-start)/d,to=(max-start)/d
+   lo=Math.max(lo,Math.min(from,to));hi=Math.min(hi,Math.max(from,to))
+   if(!(lo<=hi&&lo<1&&hi>0))return false
+  }
+ }
+ return true
+}
+
+export function crosses(a:Vec,b:Vec,w:Barrier){
+ return intersects(a,b,w.a[0],w.a[1],w.b[0],w.b[1],w.r,w.base,w.top)
+}
+
+export function personBlocks(a:Vec,b:Vec,p:Vec){
+ // The receiver's exclusion radius also encloses the .21 m body.
+ if(p.x<Math.min(a.x,b.x)-.22||p.x>Math.max(a.x,b.x)+.22||
+    p.z<Math.min(a.z,b.z)-.22||p.z>Math.max(a.z,b.z)+.22)return false
+ if(Math.hypot(p.x-b.x,p.z-b.z)<.22)return false
+ return intersects(a,b,p.x,p.z,p.x,p.z,.21,p.y,p.y+1.72)
+}
+
+function gridLines(ctx:Context,a:Vec,dx:number,dy:number,dz:number,start:number,d:number){
+ const low=Math.min(start,start+d),high=Math.max(start,start+d)
+ for(let k=Math.floor(low/2)*2+2;k<high;k+=2){
+  const t=(k-start)/d
+  if(ctx.ground.at(a.x+t*dx,a.z+t*dz)>=a.y+t*dy)return true
+ }
+ return false
+}
+
 function underground(a:Vec,b:Vec,ctx:Context){
  // Terrain triangles meet along grid lines and x+z diagonals.
  const dx=b.x-a.x,dz=b.z-a.z,dy=b.y-a.y
- const below=(t:number)=>ctx.ground.at(a.x+t*dx,a.z+t*dz)>=a.y+t*dy
- for(const [start,d] of [[a.x,dx],[a.z,dz],[a.x+a.z,dx+dz]]){
-  const low=Math.min(start,start+d),high=Math.max(start,start+d)
-  for(let k=Math.floor(low/2)*2+2;k<high;k+=2)if(below((k-start)/d))return true
- }
- return below(.5)
+ return gridLines(ctx,a,dx,dy,dz,a.x,dx)||gridLines(ctx,a,dx,dy,dz,a.z,dz)||
+  gridLines(ctx,a,dx,dy,dz,a.x+a.z,dx+dz)||ctx.ground.at(a.x+.5*dx,a.z+.5*dz)>=a.y+.5*dy
 }
-export function liveScene(ctx:Context,local:Frame['local'],vehicles?:(ctx:Context,a:Vec,b:Vec,layers:Layer[])=>void,floors?:Map<string,Floor>):Scene{
- const ids=new WeakMap<object,string>()
- let count=0
- const room=ctx.rooms.active
- const inside=(p:Vec)=>{
-  if(!room)return false
-  const [x,z]=room.toRoom([p.x,p.z])
-  return inRing(x,z,room.outer)&&!room.holes.some(h=>inRing(x,z,h))
+
+const groups=['walls','headers','closure','furniture','parcels','coach','vehicles','outdoor','sight'] as const
+type Group=typeof groups[number]|'interior'
+
+function post(w:Barrier){
+ return w.partition?w.partition.w<=1&&w.partition.d<=1:Math.hypot(w.a[0]-w.b[0],w.a[1]-w.b[1])+2*w.r<=1
+}
+
+function onFloor(f:Floor,p:Vec){
+ if(!(p.y>=f.y&&p.y<=f.y+f.h))return false
+ const q=f.toRoom([p.x,p.z])
+ return f.contains(q[0],q[1])
+}
+
+// Collect only intersected faces, in the order of their first cell.
+// Empty rays need neither a generator nor a set of nearby obstacles.
+export function crossedBarriers(grid:Grid<Barrier>,a:Vec,b:Vec,skipCabins=false){
+ const x=(a.x+b.x)/2,z=(a.z+b.z)/2,r=Math.max(Math.abs(a.x-b.x),Math.abs(a.z-b.z))/2
+ // Visit native cells directly in Grid.around order. A custom query
+ // still controls its own contents and ordering.
+ let i0=0,i1=0,j0=0,j1=0,custom:Barrier[]|undefined
+ if(grid.around===Grid.prototype.around){
+  if(!grid.cells.size)return
+  const s=grid.size
+  i0=Math.floor((x-r)/s);i1=Math.floor((x+r)/s)
+  j0=Math.floor((z-r)/s);j1=Math.floor((z+r)/s)
+ }else custom=[...grid.around(x,z,r)]
+ // Keep the padded bounds from Bounds.line as a broad phase. Testing
+ // the whole square of cells in order still fixes the first-hit IDs.
+ const left=Math.min(a.x,b.x)-.65,right=Math.max(a.x,b.x)+.65
+ const front=Math.min(a.z,b.z)-.65,back=Math.max(a.z,b.z)+.65
+ let seen:Set<Barrier>|undefined
+ for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){
+  const cell=custom??grid.cells.get(i*16384+j)
+  if(!cell)continue
+  for(let k=0;k<cell.length;k++){
+   const w=cell[k]
+   if(skipCabins&&(w.traffic&&w.camera||w.railCabin))continue
+   const p=w.a,q=w.b,pad=w.r,px=p[0]
+   if(px>right+pad&&q[0]>right+pad||px<left-pad&&q[0]<left-pad)continue
+   const pz=p[1]
+   if(pz>back+pad&&q[1]>back+pad||pz<front-pad&&q[1]<front-pad)continue
+   if(seen?.has(w)||!crosses(a,b,w))continue
+   // Deduplicate barriers, preserving distinct faces of a shared partition.
+   seen??=new Set()
+   seen.add(w)
+  }
  }
- const within=(p:Vec)=>!!room&&p.y>=room.y&&p.y<=room.y+room.h&&inside(p)
- /** Whether two points are in one room, on a floor of its own. */
- const indoors=(a:Vec,b:Vec)=>within(a)&&within(b)||
-  !!floors&&[...floors.values()].some(f=>[a,b].every(p=>p.y>=f.y&&p.y<=f.y+f.h&&f.contains(...f.toRoom([p.x,p.z]))))
- const hits=(a:Vec,b:Vec)=>{
-  const layers:Layer[]=[],phys=ctx.physics
-  for(const name of ['walls','headers','closure','furniture','parcels','coach','vehicles','outdoor','sight'] as const){
-   const grid=phys[name]?.grid
-   if(!grid)continue
-   const radius=Math.max(Math.abs(a.x-b.x),Math.abs(a.z-b.z))/2
-   for(const w of new Set(grid.around((a.x+b.x)/2,(a.z+b.z)/2,radius))){
-    if(vehicles&&name==='vehicles'&&(w.traffic&&w.camera||w.railCabin))continue
-    if(!crosses(a,b,w))continue
-    const part=w.partition??w
-    if(!ids.has(part))ids.set(part,name+'/'+ ++count)
-    const post=w.partition?w.partition.w<=1&&w.partition.d<=1:Math.hypot(w.a[0]-w.b[0],w.a[1]-w.b[1])+2*w.r<=1
-    layers.push({id:ids.get(part)!,kind:name==='vehicles'||name==='coach'?'panel':name==='closure'?'door':name==='outdoor'&&post?'post':'wall'})
-   }
+ return seen
+}
+
+type Vehicles=(ctx:Context,a:Vec,b:Vec,layers:Layer[])=>void
+type Trace={room:Context['rooms']['active'],ids?:WeakMap<object,string>,count:number}
+
+function inside(room:NonNullable<Trace['room']>,x:number,z:number){
+ return inRing(x,z,room.outer)&&!room.holes.some(h=>inRing(x,z,h))
+}
+
+function within(room:Trace['room'],p:Vec){
+ if(!room||!(p.y>=room.y&&p.y<=room.y+room.h))return false
+ const [x,z]=room.toRoom([p.x,p.z])
+ return inside(room,x,z)
+}
+
+function walls(state:Trace,name:Group,grid:Grid<Barrier>,a:Vec,b:Vec,layers:Layer[],skipCabins=false){
+ const hits=crossedBarriers(grid,a,b,skipCabins)
+ if(!hits)return
+ for(const w of hits){
+  const part=w.partition??w
+  let id=state.ids?.get(part)
+  if(!id){
+   state.ids??=new WeakMap()
+   id=name+'/'+ ++state.count
+   state.ids.set(part,id)
   }
-  vehicles?.(ctx,a,b,layers)
-  if(floors)for(const f of floors.values()){
-   const [l,t,r,bottom]=f.rect
-   if(Math.min(a.x,b.x)>r||Math.max(a.x,b.x)<l||Math.min(a.z,b.z)>bottom||Math.max(a.z,b.z)<t||
-    Math.min(a.y,b.y)>f.y+f.h||Math.max(a.y,b.y)<f.y)continue
-   for(const bounds of [f.sight,f.barriers]){
-    if(bounds===phys.sight||bounds===phys.furniture)continue
-    const radius=Math.max(Math.abs(a.x-b.x),Math.abs(a.z-b.z))/2
-    for(const w of new Set(bounds.grid.around((a.x+b.x)/2,(a.z+b.z)/2,radius))){
-     if(!crosses(a,b,w))continue
-     const part=w.partition??w
-     if(!ids.has(part))ids.set(part,'interior/'+ ++count)
-     layers.push({id:ids.get(part)!,kind:'wall'})
-    }
-   }
-   for(const y of [f.y,f.y+f.h]){
-    const k=(y-a.y)/(b.y-a.y)
-    if(!(k>0&&k<1))continue
-    const [x,z]=f.toRoom([a.x+(b.x-a.x)*k,a.z+(b.z-a.z)*k])
-    if(f.contains(x,z)&&!f.floorVoids.some(h=>inRing(x,z,h)))layers.push({id:'slab/'+y,kind:'floor'})
-   }
-  }
-  if(room&&!floors)for(const y of [room.y,room.y+room.h]){
-   const t=(y-a.y)/(b.y-a.y)
-   if(!(t>0&&t<1))continue
-   const p={x:a.x+(b.x-a.x)*t,y,z:a.z+(b.z-a.z)*t},[x,z]=room.toRoom([p.x,p.z])
-   if(inside(p)&&!room.floorVoids.some(h=>inRing(x,z,h)))layers.push({id:'slab/'+y,kind:'floor'})
-  }
-  // Inside one room there is a floor, and the ground around the building may lie above it.
-  if(!indoors(a,b)&&underground(a,b,ctx))layers.push({id:'ground',kind:'terrain'})
-  return layers
+  layers.push({id,kind:name==='vehicles'||name==='coach'?'panel':name==='closure'?'door':name==='outdoor'&&post(w)?'post':'wall'})
  }
+}
+
+function trace(state:Trace,ctx:Context,a:Vec,b:Vec,vehicles?:Vehicles,floors?:Map<string,Floor>){
+ const {room}=state
+ const layers:Layer[]=[],phys=ctx.physics
+ for(const name of groups){
+  const grid=phys[name]?.grid
+  if(grid)walls(state,name,grid,a,b,layers,!!vehicles&&name==='vehicles')
+ }
+ vehicles?.(ctx,a,b,layers)
+ // In a shared room the surrounding terrain may lie above the floor.
+ let indoors=within(room,a)&&within(room,b)
+ if(floors)for(const f of floors.values()){
+  if(!indoors&&b.y>=f.y&&b.y<=f.y+f.h&&onFloor(f,a)&&onFloor(f,b))indoors=true
+  const rect=f.rect
+  if(Math.min(a.x,b.x)>rect[2]||Math.max(a.x,b.x)<rect[0]||Math.min(a.z,b.z)>rect[3]||Math.max(a.z,b.z)<rect[1]||
+   Math.min(a.y,b.y)>f.y+f.h||Math.max(a.y,b.y)<f.y)continue
+  for(let i=0;i<2;i++){
+   const bounds=i?f.barriers:f.sight
+   if(bounds!==phys.sight&&bounds!==phys.furniture)walls(state,'interior',bounds.grid,a,b,layers)
+  }
+  for(let i=0;i<2;i++){
+   const y=i?f.y+f.h:f.y
+   const k=(y-a.y)/(b.y-a.y)
+   if(!(k>0&&k<1))continue
+   const [x,z]=f.toRoom([a.x+(b.x-a.x)*k,a.z+(b.z-a.z)*k])
+   if(f.contains(x,z)&&!f.floorVoids.some(h=>inRing(x,z,h)))layers.push({id:'slab/'+y,kind:'floor'})
+  }
+ }
+ if(room&&!floors)for(let i=0;i<2;i++){
+  const y=i?room.y+room.h:room.y
+  const t=(y-a.y)/(b.y-a.y)
+  if(!(t>0&&t<1))continue
+  const [x,z]=room.toRoom([a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t])
+  if(inside(room,x,z)&&!room.floorVoids.some(h=>inRing(x,z,h)))layers.push({id:'slab/'+y,kind:'floor'})
+ }
+ if(!indoors&&underground(a,b,ctx))layers.push({id:'ground',kind:'terrain'})
+ return layers
+}
+
+// One-off light probes own their layer list and start a fresh ID sequence.
+export function rayLayers(ctx:Context,a:Vec,b:Vec,vehicles?:Vehicles,floors?:Map<string,Floor>){
+ return trace({room:ctx.rooms.active,count:0},ctx,a,b,vehicles,floors)
+}
+
+export function liveScene(ctx:Context,local:Frame['local'],vehicles?:Vehicles,floors?:Map<string,Floor>):Scene{
+ const room=ctx.rooms.active,state:Trace={room,count:0}
+ const hits=(a:Vec,b:Vec)=>trace(state,ctx,a,b,vehicles,floors)
  const sky=sunlight.get(ctx.city)
  function daylight(p:Vec){
   const reading=sky?.(p)
@@ -103,8 +206,8 @@ export function liveScene(ctx:Context,local:Frame['local'],vehicles?:(ctx:Contex
    hits(p,{x:p.x+east*40,y:p.y+up*40,z:p.z+south*40}).some(h=>h.kind!=='clear'&&h.kind!=='open')}
  }
  return {hits,altitude:local.altitude,sky:local.sky,shadow:p=>daylight(p).shadow(),light(p){
-  if(!room||!within(p)){
-   if(floors)for(const f of floors.values())if(p.y>=f.y&&p.y<=f.y+f.h&&f.contains(...f.toRoom([p.x,p.z])))return 0
+  if(!room||!within(room,p)){
+   if(floors)for(const f of floors.values())if(onFloor(f,p))return 0
    return light(daylight(p),p)
   }
   const image=ctx.gfx.lights.maps.get(room.l.b.id+'_'+room.level)?.sampler.value.image

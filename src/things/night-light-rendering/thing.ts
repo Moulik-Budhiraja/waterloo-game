@@ -1,7 +1,6 @@
 import {lightPages} from './pages.ts'
 import {bindViews} from './view.ts'
 import {Bounds} from '../../physics.ts'
-import {crosses} from '../perception/scene.ts'
 import {roomResponses} from '../../lighting.ts'
 import {collect,halls,presentations} from './live.ts'
 import type {Context,Thing} from '../feature-modules/index.ts'
@@ -14,7 +13,7 @@ import {graphics} from '../material-library/bridge.ts'
 import {registerCapture} from '../capture-harness/thing.ts'
 import {sessions} from '../world-streaming/ground.ts'
 import {registerCost,scope,deferred} from '../performance-budget/index.ts'
-import {liveScene} from '../perception/scene.ts'
+import {liveScene,personBlocks,rayLayers} from '../perception/scene.ts'
 import {interiors} from '../perception/rooms.ts'
 import {cabins} from '../perception/cabins.ts'
 import type {Layer,Perception,Vec} from '../perception/index.ts'
@@ -84,12 +83,11 @@ export default {
         a={x:a.x+(b.x-a.x)*.067/d,y:a.y,z:a.z+(b.z-a.z)*.067/d}
       }
       try{
-        const hits=[...liveScene(optical,ctx.clock.current(),cabins,floors.floors).hits(a,b)]
+        const hits=rayLayers(optical,a,b,cabins,floors.floors)
         scene.optics.trace(a,b,ctx.physics,hits)
-        for(const p of [ctx.player,...ctx.people.selected]){
-          if(Math.hypot(p.x-b.x,p.z-b.z)<.22)continue
-          const at:[number,number]=[p.x,p.z]
-          if(crosses(a,b,{a:at,b:at,base:p.y,top:p.y+1.72,r:.21,camera:false})){
+        const people=ctx.people.selected
+        for(let i=-1;i<people.length;i++){
+          if(personBlocks(a,b,i<0?ctx.player:people[i])){
             hits.push({kind:'person',id:'body'})
             break
           }
