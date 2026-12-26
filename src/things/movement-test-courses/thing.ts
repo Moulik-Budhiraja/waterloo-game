@@ -1,3 +1,4 @@
+import {observerVisible} from '../third-person-camera/observer.ts'
 import {site} from './sites.ts'
 import type {Thing,Context} from '../feature-modules/index.ts'
 import {registerCapture} from '../capture-harness/thing.ts'
@@ -169,7 +170,7 @@ function course(ctx:Context){
       const shoes=lab.shoes().map(s=>({side:s.side,pivot:s.pivot??null,
         driftMm:s.drift===null?null:s.drift*1000,gapsMm:s.gap.map(x=>x*1000)}))
       return JSON.parse(JSON.stringify({events:rows,shoes,step:physics.bodies.tick-origin,origin,
-        visible:avatar.group.visible&&avatar.model.visible,activity:controls.activity!.read().body,
+        visible:observerVisible(avatar,city.cam),activity:controls.activity!.read().body,
         standing:!p.mantle&&!p.swimming&&!city.life.seat&&!physics.bodies.falls?.player,
         groundRevision:ctx.ground.surfaces?.revision},(_,v)=>{
         if(typeof v==='number'&&!Number.isFinite(v))throw Error('Nonfinite movement observation')

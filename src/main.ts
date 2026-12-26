@@ -1,3 +1,4 @@
+import {observerDraw} from './things/third-person-camera/observer.ts'
 import {clipSurfaces} from './things/level-of-detail/clip.ts'
 import {shareSceneUniforms} from './scene-uniforms.ts'
 import {labs as timetableLabs} from './things/grt-network-and-timetables/thing.ts'
@@ -1201,7 +1202,9 @@ async function start(){
     const strength=reveal.w,scale=mask.w
     if(lens.presentation?.primary===false){reveal.w=0;mask.w=0}
     try{
-      ambientView(city,scene,lens,eye,()=>drawGround(terrain,eye,()=>lens.draw(renderer,scene,eye),ground.surfaces?.full))
+      const drawView=()=>ambientView(city,scene,lens,eye,()=>drawGround(terrain,eye,()=>lens.draw(renderer,scene,eye),ground.surfaces?.full))
+      if(lens.presentation?.primary===false)observerDraw(avatar,chase,drawView)
+      else drawView()
     }finally{reveal.w=strength;mask.w=scale}
   }
   async function go(x:number,z:number,yaw:number,pitch=.18,pin=false,token?:string){

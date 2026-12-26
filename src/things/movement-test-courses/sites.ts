@@ -1,3 +1,4 @@
+import {observerVisible} from '../third-person-camera/observer.ts'
 import type {Context} from '../feature-modules/index.ts'
 import type {Transit} from '../../transit.ts'
 import {local,Grid} from '../../geo.ts'
@@ -235,7 +236,7 @@ export function site(ctx:Context,options:Options){
       const interaction=chairs?controls.arbitration?.service.current().interact:undefined
       const result=finite({events,origin,step:physics.bodies.tick-origin,owner,activity:controls.activity!.read().body,
         level:rooms.active?.level??0,building:rooms.active?.l.b.ref??null,feet:feet(),speed:p.speed,velocity:s.relative,
-        visible:avatar.group.visible&&avatar.model.visible,groundRevision:ctx.ground.surfaces?.revision,
+        visible:observerVisible(avatar,city.cam),groundRevision:ctx.ground.surfaces?.revision,
         seat:point,chairs:chairs?.read(),choice:chairs?interaction?.verb??null:undefined,
         focus:chairs?controls.activity!.read().focus?.owner??null:undefined,
         train:t,grip:p.mantle??null,ledge:p.support??null,water:physics.swimmable(p.x,p.z),
