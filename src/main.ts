@@ -39,6 +39,7 @@ import {worlds,roomPoint} from './things/environment-state/geometry.ts'
 import {environmentQA,readers} from "./things/environment-state/thing.ts"
 import {groundFeelQA} from './things/ground-material-behaviour/thing.ts'
 import {forests} from "./things/surface-weather-layer/render.ts"
+import {morningQA} from "./things/frost-and-dew/thing.ts"
 import {surfaceWeatherQA} from "./things/surface-weather-layer/thing.ts"
 import {weatherQA} from "./things/weather-system/thing.ts"
 import {phenologyQA} from './things/seasonal-phenology/thing.ts'
@@ -1521,6 +1522,7 @@ async function start(){
       chase.distance=2.7;chase.place(-.32,.17);update(0,true);render()
     },residentQA(city,camera,render,()=>{freeze=true},async()=>{host.stop();await host.start()}))},
     get environmentQA(){return environmentQA(city)},
+    get morningQA(){return morningQA(city)},
     get surfaceWeatherQA(){return surfaceWeatherQA(city)},
     get weatherQA(){return weatherQA(city)},
     get phenologyQA(){return phenologyQA(city)},

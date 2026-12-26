@@ -62,7 +62,7 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:(p:Point)=>It
       activeOwner:id,provenance:{wetness:'estimate',snowDepthM:snow.rows.at(-1)!.measured?city.origins.snowDepthM:'estimate',ice:'estimate',frost:'estimate'}})
   }
   type Estimate=ReturnType<typeof model>
-  type Contributor={owner:string,reader:(hit:Estimate)=>number|null}
+  type Contributor={owner:string,field?:boolean,reader:(hit:Estimate)=>number|null}
   const writers=new Map<Channel,Contributor>()
   // Retain the result of real specialist contact reads for the matching
   // terrain or floor cell. Never invoke a JavaScript owner per fragment.
@@ -93,8 +93,12 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:(p:Point)=>It
       }
     }finally{reading=false}
     if(writers.size&&(hit.key.startsWith('ground/')||hit.key.startsWith('room/'))){
-      if(Object.keys(values).length){
-        contacts.set(hit.key,values);contactRevision++
+      // A full-field frost extension already supplies every fragment. Keep
+      // other channels in the sparse correction cache for this same cell.
+      const cached=writers.get('frost')?.field?{...values}:values
+      if(cached!==values)delete cached.frost
+      if(Object.keys(cached).length){
+        contacts.set(hit.key,cached);contactRevision++
       }else if(contacts.delete(hit.key))contactRevision++
     }
     return {values,sources}
@@ -212,10 +216,10 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:(p:Point)=>It
       listeners.set(owner,fn)
       return ()=>{if(listeners.get(owner)===fn)listeners.delete(owner)}
     },
-    contribute(owner:string,channel:Channel,reader:Contributor['reader']){
+    contribute(owner:string,channel:Channel,reader:Contributor['reader'],options?:{fullField?:boolean}){
       check();requireValid(validId(owner)&&typeof reader==='function'&&!writers.has(channel)&&
         ['wetness','snowDepthM','ice','frost'].includes(channel))
-      const entry={owner,reader}
+      const entry={owner,reader,field:channel==='frost'&&options?.fullField}
       writers.set(channel,entry);clearContacts();env.invalidate(id)
       return ()=>{
         if(writers.get(channel)===entry){check();writers.delete(channel);clearContacts();env.invalidate(id)}

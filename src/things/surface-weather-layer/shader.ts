@@ -351,6 +351,16 @@ export class SurfaceStage{
   private members=new Map<Material,{role:Role,level:{value:number},restore:()=>void}>()
   private handles=new Map<Material,{hook:Material['onBeforeCompile'],restore:()=>void}>()
   private binding?:Binding
+  private finish?:{version:string,compile:(s:Program,role:'fields'|'grass')=>void}
+  lawnFinish(finish:NonNullable<SurfaceStage['finish']>){
+    if(this.finish)throw Error('Lawn finish already bound')
+    const refresh=()=>{
+      for(const [m,{role}] of this.members)if(role==='fields'||role==='grass')m.needsUpdate=true
+    }
+    this.finish=finish
+    refresh()
+    return ()=>{if(this.finish===finish){this.finish=undefined;refresh()}}
+  }
   // Three retains a single uniform table even when switching back to
   // a cached program. Fallback must keep the same sampler bindings.
   private air?:Air
@@ -439,14 +449,15 @@ export class SurfaceStage{
           if(role!=='fields')shader.vertexShader=motionVertex+shader.vertexShader.replace(
             '#include <project_vertex>','swCargo=swCarried();\n#include <project_vertex>')
         }else specialist(shader,role)
+        if(role==='fields'||role==='grass')this.finish?.compile(shader,role)
       }catch(e){this.binding.report(role+' '+String(e))}
     }
     if(role==='bound')this.handles.set(m,{hook,restore})
     else this.members.set(m,{role,level,restore})
     m.addEventListener('dispose',restore)
-    m.customProgramCacheKey=()=>(tracked.has(m)?key.call(m):base)+(enabled()?'-surface-2-'+role:'')
+    m.customProgramCacheKey=()=>(tracked.has(m)?key.call(m):base)+(enabled()?'-surface-2-'+role+
+      ((role==='fields'||role==='grass')&&this.finish?'-'+this.finish.version:''):'')
     m.onBeforeCompile=hook
     if(enabled())m.needsUpdate=true
   }
 }
-
