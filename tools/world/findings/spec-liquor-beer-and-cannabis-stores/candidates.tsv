@@ -1,0 +1,65 @@
+city	shop	osm	lon	lat	name
+Kitchener	alcohol	node/10025852459	-80.4566406	43.4661123	Counterpoint Brewing Co.
+Kitchener	alcohol	node/1838331961	-80.5541798	43.4254038	LCBO
+Kitchener	alcohol	node/1903017201	-80.4829049	43.4242069	LCBO
+Waterloo	alcohol	node/503048814	-80.5217836	43.4620358	LCBO
+Kitchener	alcohol	node/6049560656	-80.4310617	43.3929771	LCBO
+Waterloo	alcohol	node/996069266	-80.5686561	43.4684342	LCBO
+Kitchener	alcohol	way/156976531	-80.4742784	43.4605791	LCBO
+Waterloo	alcohol	way/172998354	-80.5723241	43.4456210	The Beer Store
+Kitchener	alcohol	way/180770663	-80.4438730	43.4494823	LCBO
+Kitchener	alcohol	way/187354609	-80.4516756	43.4191324	LCBO
+Kitchener	alcohol	way/200009562	-80.4954889	43.4522440	LCBO
+Kitchener	alcohol	way/217642608	-80.4576398	43.4671782	The Beer Store
+Kitchener	alcohol	way/30622894	-80.5258807	43.4311143	The Beer Store
+Waterloo	alcohol	way/421346185	-80.5337060	43.5011818	LCBO
+Kitchener	alcohol	way/43250541	-80.5100397	43.4392505	LCBO
+Kitchener	alcohol	way/439955969	-80.4959806	43.4523425	The Beer Store
+Waterloo	alcohol	way/490685370	-80.5364676	43.5049467	The Beer Store
+Kitchener	alcohol	way/68282368	-80.4584045	43.4114606	The Beer Store
+Kitchener	alcohol	way/68282600	-80.4441391	43.4328826	The Beer Store
+Waterloo	alcohol	way/69013083	-80.5127419	43.4710790	The Beer Store
+Waterloo	cannabis	node/10284183812	-80.5600632	43.4378361	Insalata Cannabis Market
+Kitchener	cannabis	node/10811367054	-80.4984839	43.4059015	Cannaverse
+Kitchener	cannabis	node/10832912230	-80.4887742	43.4501287	Chronicles Cannabis
+Waterloo	cannabis	node/11172616403	-80.5717175	43.4456707	Tokyo Smoke
+Kitchener	cannabis	node/1136693163	-80.4384492	43.4249775	Fika Local
+Waterloo	cannabis	node/11599290941	-80.5148406	43.4710689	Tokyo Smoke
+Kitchener	cannabis	node/11920141009	-80.5536466	43.4244445	Canna Cabana
+Kitchener	cannabis	node/11963131944	-80.4467747	43.4199217	The Hunny Pot Cannabis Co.
+Waterloo	cannabis	node/12209363448	-80.5236924	43.4753130	Session 7
+Kitchener	cannabis	node/12763266757	-80.4845137	43.4681267	Adoreweed Cannabis
+Waterloo	cannabis	node/13342965284	-80.5796486	43.4439939	Pop's Cannabis
+Kitchener	cannabis	node/14152750222	-80.4622508	43.4103859	Hunny Pot Cannabis
+Kitchener	cannabis	node/14321017933	-80.4318478	43.3947054	Four20 Cannabis
+Kitchener	cannabis	node/14337011891	-80.5264343	43.4284759	Canna Cabana
+Kitchener	cannabis	node/1623082999	-80.4853335	43.4580352	Zen Cannabis
+Waterloo	cannabis	node/1626379707	-80.5224434	43.4670158	Uptown Herb
+Kitchener	cannabis	node/2098921284	-80.4928991	43.4510634	The Cannabist Shop
+Kitchener	cannabis	node/2098921315	-80.4918385	43.4506998	Pur Cannabis
+Waterloo	cannabis	node/4632183164	-80.5706305	43.4467647	Buddies Cannabis
+Kitchener	cannabis	node/527377967	-80.4432348	43.4192092	Dab Glass
+Kitchener	cannabis	node/702860204	-80.4776246	43.4807244	The Bridgeport Cannabis Co.
+Kitchener	cannabis	node/7857830092	-80.4801844	43.4130819	Hunny Pot Cannabis
+Waterloo	cannabis	node/8740263305	-80.5231475	43.4673009	The Cannabist Shop
+Waterloo	cannabis	node/8826703034	-80.5343328	43.5009801	Sessions Cannabis
+Kitchener	cannabis	node/9112115314	-80.5117471	43.4385689	Highland Cannabis
+Waterloo	cannabis	node/9445482267	-80.5375587	43.4616603	Growers Retail
+Kitchener	cannabis	node/9916025035	-80.4896694	43.4490706	Sativa Bliss Cannabis Boutique
+Waterloo	cannabis	way/143670599	-80.5233532	43.4764433	Buddies Cannabis
+Waterloo	cannabis	way/149825110	-80.5218307	43.4645936	Canna Cabana
+Kitchener	cannabis	way/246967281	-80.4488362	43.4687991	The Cannabist Shop
+Kitchener	e-cigarette	node/12331646056	-80.4685546	43.4616048	Wholesale Smoke
+Kitchener	e-cigarette	node/12427842702	-80.4923842	43.4508955	Savage Cloud
+Waterloo	e-cigarette	node/12968731278	-80.5248735	43.4774418	VIP Vape
+Waterloo	e-cigarette	node/12972371227	-80.5244792	43.4786621	I Do Vape
+Waterloo	e-cigarette	node/14414155341	-80.5352203	43.4729709	Super Vape
+Waterloo	e-cigarette	node/1467702264	-80.5133533	43.4920413	Savour the Vapour
+Kitchener	e-cigarette	node/1532305764	-80.4943155	43.4450751	Suck My Vape
+Kitchener	e-cigarette	node/1838347617	-80.5055362	43.4402377	Union Vape Co
+Kitchener	e-cigarette	node/2140296040	-80.4876487	43.4507322	Wholesaler Vape
+Kitchener	e-cigarette	node/527377969	-80.4434581	43.4191715	Savour the Vapour
+Kitchener	e-cigarette	node/7058563791	-80.4115158	43.3860541	VIP vape
+Waterloo	e-cigarette	node/7804246741	-80.5710746	43.4467797	Savour the Vapour
+Waterloo	e-cigarette	node/9061302977	-80.5262411	43.4843837	Signature Vape Plus
+Waterloo	e-cigarette	way/1285259163	-80.5375756	43.4729209	The Friendly Vapour
