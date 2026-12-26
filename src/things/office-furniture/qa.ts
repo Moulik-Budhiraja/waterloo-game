@@ -1,3 +1,4 @@
+import {compare} from './stress.ts'
 import {caption,original} from '../localized-text-system/controls.ts'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -138,7 +139,7 @@ export function laboratory(ctx:Context,service:ReturnType<typeof office>){
   const cam=ctx.camera.clone(),parent=body.group.parent,visible=body.model.visible,shown=body.group.visible
   cam.fov=55;cam.updateProjectionMatrix()
   const show=view!=='detail'&&view!=='run'&&view!=='reference'
-  if(view==='W')cam.position.set(-4.5,2.7,t!.plan.visitor?4.5:-4.5)
+  if(view==='W'||view==='glass')cam.position.set(-4.5,2.7,t!.plan.visitor?4.5:-4.5)
   else if(t!.plan.kind==='table')cam.position.set(view==='detail'?2.9:1.4,view==='detail'?1.66:2.08,view==='detail'?-2.5:-4.3)
   else if(t!.plan.visitor)cam.position.set(1.9,1.73,3.6)
   else if(t!.plan.kind==='file')cam.position.set(-1.66,1.35,-1.7)
@@ -151,21 +152,27 @@ export function laboratory(ctx:Context,service:ReturnType<typeof office>){
    if(t!.plan.reference)cam.position.set(1,1.85,-3.1)
    else if(t!.plan.kind==='cubicle')cam.position.set(.57,1.8,-2.55)
   }
-  cam.lookAt(view==='reference'?-1:0,view==='W'?.8:view==='detail'?.52:t!.plan.kind==='file'?.55:.72,0)
+  cam.lookAt(view==='reference'?-1:0,view==='W'||view==='glass'?.8:view==='detail'?.52:t!.plan.kind==='file'?.55:.72,0)
   cam.updateMatrixWorld()
   if(show){scene.add(body.group);body.group.visible=body.model.visible=true}
+  const pane=view==='glass'?new T.Mesh(new T.PlaneGeometry(6,4),new T.MeshPhysicalMaterial({transparent:true,opacity:.18,color:0xd6ebe9,roughness:.08})):undefined
+  if(pane){
+   pane.position.copy(cam.position).lerp(new T.Vector3(0,.8,0),.5)
+   pane.quaternion.copy(cam.quaternion);scene.add(pane)
+  }
   const shadows=renderer.shadowMap.enabled
   try{
    renderer.shadowMap.enabled=true;renderer.shadowMap.needsUpdate=true
    renderer.render(scene,cam)
-   return renderer.domElement.toDataURL('image/jpeg',.94).split(',')[1]
+   return renderer.domElement.toDataURL(view==='glass'||t!.plan.finish===4?'image/png':'image/jpeg',.94).split(',')[1]
   }finally{
+   if(pane){pane.removeFromParent();pane.geometry.dispose();pane.material.dispose()}
    renderer.shadowMap.enabled=shadows
    if(show){body.group.removeFromParent();parent?.add(body.group)}
    body.group.visible=shown;body.model.visible=visible
   }
  }
- return {fixture,reset,inspect,record,pose:()=>unit!.pose(),input:(key:string,who:string,drawer?:'upper'|'lower')=>unit!.input(key,who,drawer),
+ return {compare:compare.bind(null,renderer,service.api,ctx.signal),fixture,reset,inspect,record,pose:()=>unit!.pose(),input:(key:string,who:string,drawer?:'upper'|'lower')=>unit!.input(key,who,drawer),
   reserve:(i:number)=>meeting!.reserve(i),release:(i:number)=>meeting!.release(i),
   probe(p:Plan){try{return layout(p)}catch{return null}},transferGap,
   transfer:(p:import('./rooms.ts').Parcel)=>unit&&'transfer' in unit&&unit.transfer(p),

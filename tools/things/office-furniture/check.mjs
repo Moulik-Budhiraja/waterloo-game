@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 
 const arg=k=>process.argv[process.argv.indexOf(k)+1]
 const out=resolve(arg('--out')),which=Number(arg('--case'))
-assert([0,1,2,3,4,5,6,456].includes(which))
+assert([0,1,2,3,4,5,6,7,9,10,456,7910].includes(which))
 assert(out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
 mkdirSync(out,{recursive:true})
 await withViewBuild(out,async root=>{
@@ -19,7 +19,7 @@ await withViewBuild(out,async root=>{
   let browser
   try{
     const [line]=await once(server.stdout,'data')
-    const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa'
+    const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa&officeControl'
     browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',timeout:90000,args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
     const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1,timezoneId:'America/Toronto',locale:'en-CA'})
     page.setDefaultTimeout(180000)
@@ -59,6 +59,16 @@ await withViewBuild(out,async root=>{
     const ground=await page.evaluate(()=>({y:walk.p.y,inside:!!walk.rooms.active,blocked:walk.phys.blocked(walk.p.x,walk.p.y+.114,walk.p.z,.35,1.8)}))
     assert(Math.abs(ground.y+.44)<.001&&!ground.inside&&!ground.blocked,JSON.stringify(ground))
     const log={ground}
+    const invoke=(method,...args)=>page.evaluate(([m,a])=>walk.officeFurnitureQA[m](...a),[method,args])
+    const live=[7,9,10,7910].includes(which)
+    for(const phase of live?['before','after']:['control']){
+    if(phase==='after'){
+      assert(await invoke('delay'))
+      await invoke('fail')
+      assert((await invoke('audit')).fallback)
+      assert(await invoke('publish'))
+      console.log('Published',await invoke('audit'),await invoke('stats'))
+    }
     for(const view of ['normal','wide','reverse']){
       const {data,...result}=await page.evaluate(({view,pose})=>{
         const w=walk,c=w.chase.camera,saved=c.clone(),shown=w.avatar.model.visible
@@ -79,13 +89,19 @@ await withViewBuild(out,async root=>{
         assert(result.eye.every((x,i)=>Math.abs(x-expected[i])<=.001))
         assert.equal(result.fov,55)
       }
-      log[view]=result
+      log[phase+view]=result
       console.log(view,result.eye)
-      writeFileSync(join(out,view+'.png'),Buffer.from(data.split(',')[1],'base64'))
+      writeFileSync(join(out,phase+view+'.png'),Buffer.from(data.split(',')[1],'base64'))
+    }
     }
     writeFileSync(join(out,'view.json'),JSON.stringify({pose,log,errors},null,2))
     assert.deepEqual(errors,[])
-    const invoke=(method,...args)=>page.evaluate(([m,a])=>walk.officeFurnitureQA[m](...a),[method,args])
+    if(live){
+      const {verify}=await import('./live.mjs')
+      await verify(page,invoke,out,at,which,log)
+      assert.deepEqual(errors,[])
+      return
+    }
     async function shot(name,views=['N','W']){
       for(const v of views)writeFileSync(join(out,name+'-'+v+'.jpg'),Buffer.from(await invoke('record',v),'base64'))
     }

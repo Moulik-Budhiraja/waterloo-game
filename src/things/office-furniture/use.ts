@@ -57,7 +57,7 @@ export function operate(service:Station,t:Ticket,fit:(lift:boolean)=>boolean,sou
   if(!occupant){
    const e=evidence(),q=api.points(id,actor,lift?'use':'sit',e).find(o=>o.id===target)
    if(q?.reason!=='ready')return false
-   token=api.reserve({actor,id,producer:'office-furniture',operation:t.generation+'-'+ ++serial,expected:q.expected,target},e).token
+   token=api.reserve({actor,id,producer:'office-furniture',operation:t.generation+'-'+piece.id+'-'+ ++serial,expected:q.expected,target},e).token
    if(!token)return false
   }
   action=activity.begin(intent(),{owner:'life',target:id,movement:'cancel-on-move'})

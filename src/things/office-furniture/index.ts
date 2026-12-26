@@ -7,7 +7,7 @@ export const stock={
  executive:[1900,740,900,68000,98000],lift:[1600,1080,750,44000,74000],chair:[680,1030,680,14000,32000]
 }
 export type Kind=keyof typeof stock
-export type Plan={kind?:'bench'|'cubicle'|'executive'|'lift'|'table'|'file'|'reception',visitor?:'high'|'low',screen?:'bank'|'clinic',locked?:boolean,width?:number,depth?:number,wall?:'solid'|'glass',wallGap?:number,finish?:number,bays?:number,opposed?:boolean,park?:boolean,mobility?:boolean,display?:number,slack?:number,gap?:number,reference?:boolean}
+export type Plan={west?:boolean,kind?:'bench'|'cubicle'|'executive'|'lift'|'table'|'file'|'reception',visitor?:'high'|'low',screen?:'bank'|'clinic',locked?:boolean,width?:number,depth?:number,wall?:'solid'|'glass',wallGap?:number,finish?:number,bays?:number,opposed?:boolean,park?:boolean,mobility?:boolean,display?:number,slack?:number,gap?:number,reference?:boolean}
 export type Block=[number,number,number,number,number,number]
 export const identity:[number,number,number,number]=[0,0,0,1]
 const metres=(a:number[])=>a.map(v=>v/1000) as Vec
@@ -46,6 +46,7 @@ export function transferGap(pitch:number){
 export function layout(p:Plan){
  const rows:{kind:Kind,x:number,z:number,yaw:number}[]=[]
  const add=(kind:Kind,x:number,z:number,yaw=0)=>rows.push({kind,x,z,yaw})
+ if(p.west){for(const z of [801,3259])add("chair",14008,z,-Math.PI/2);return rows}
  const n=p.bays??1,cube=p.kind==='cubicle',pitch=cube?2260:1600
  if(p.opposed&&p.kind&&p.kind!=='bench'||n>1&&(p.kind==='executive'||p.kind==='lift')||!Number.isInteger(n)||n<1||n>3||p.mobility&&p.kind!=='lift')throw Error('invalid allocation')
  if(p.kind==='table'){

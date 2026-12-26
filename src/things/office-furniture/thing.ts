@@ -1,3 +1,6 @@
+import {programmes} from './programme.ts'
+import {westmount,westPose} from './west.ts'
+import {floor} from './site.ts'
 import {bind,openMaterials,plane} from '../material-library/index.ts'
 import {graphics} from '../material-library/bridge.ts'
 import {Group,Mesh,MeshStandardMaterial} from 'three'
@@ -20,6 +23,11 @@ export function office(ctx:Context,api:Furniture,owners?:{inventory:Inventory,da
  let generation=0,current:Ticket|undefined,index:Manifest|undefined
  const listeners=new Set<(event:string,t:Ticket)=>void>()
  const emit=(event:string,t:Ticket)=>{for(const fn of listeners)try{fn(event,t)}catch{/* observer */}}
+ function support(t:Ticket,kind:Kind,blocks=t.blocks){
+  const r=room(blocks,t.plan.gap,true,kind==='board')
+  if(t.plan.west)r.support.gap=p=>p[1]-floor
+  return r
+ }
  function release(t:Ticket){
   if(t.released)return
   t.released=true
@@ -35,11 +43,11 @@ export function office(ctx:Context,api:Furniture,owners?:{inventory:Inventory,da
    const finish=plan.finish??3
    for(const {kind,x,z,yaw} of layout(plan)){
     const def=define(api,index,kind,finish),id=kind+'-'+t.pieces.length
-    const pose={center:[x/1000,0,z/1000] as Vec,rotation:[0,Math.sin(yaw/2),0,Math.cos(yaw/2)] as [number,number,number,number]}
-    const result=api.fit(def,pose,room([],plan.gap,true,kind==='board'))
+    const pose=plan.west?westPose(t.pieces.length):{center:[x/1000,0,z/1000] as Vec,rotation:[0,Math.sin(yaw/2),0,Math.cos(yaw/2)] as [number,number,number,number]}
+    const result=api.fit(def,pose,support(t,kind))
     if(!result.ok)throw Error('Unsupported '+id+JSON.stringify(result.reasons))
     const asset=await loadLevel(def.asset,'stock',0,signal),root=asset.scene
-    root.position.set(...pose.center);root.rotation.y=yaw
+    root.position.set(x/1000,plan.west?.014:0,z/1000);root.rotation.y=yaw
     const materials=openMaterials(graphics.get(ctx.gfx)!.renderer)
     const handles:ReturnType<typeof bind>[]=[]
     t.pieces.push({id,kind,pose,root,def,release(){
@@ -48,7 +56,8 @@ export function office(ctx:Context,api:Furniture,owners?:{inventory:Inventory,da
     await materials.ready;signal.throwIfAborted()
     root.traverse(o=>{
      if(!(o instanceof Mesh)||!(o.material instanceof MeshStandardMaterial))return
-     o.castShadow=o.receiveShadow=true
+     // Keep the seat and back in the sun map. The lens supplies contact shadows for the small hardware.
+     o.castShadow=!plan.west||o.material.name==='cloth';o.receiveShadow=true
      const m=o.material,wood=m.name==='wood',cloth=m.name==='cloth'
      if(!wood&&!cloth)return
      const frame=plane([0,0,0],[1,0,0],wood?[0,0,1]:[0,1,0])
@@ -75,10 +84,10 @@ export function office(ctx:Context,api:Furniture,owners?:{inventory:Inventory,da
   if(current===t)return t
   try{
    for(const p of t.pieces){
-    const key='office/'+t.generation+'/'+p.id
-    p.binding=api.bind(p.def,{provider:key,key,revision:1,owner:'venue',permitted:['player','resident'],
+    const key=t.plan.west?'westmount/67691661/'+p.id:'office/'+t.generation+'/'+p.id
+    p.binding=api.bind(p.def,{provider:key,key,revision:1,owner:'venue',permitted:t.plan.west?(labs.has(ctx.avatar)&&new URLSearchParams(location.search).has('officeControl')?['player']:[]):['player','resident'],
      place:{room:'office',level:0,city:'Waterloo',anchor:'floor',support:p.kind==='board'?'wall':'floor',xyz:p.pose.center,q:p.pose.rotation}},
-     {room:()=>room(t.blocks,t.plan.gap,true,p.kind==='board'),open:k=>t.open(k),ready:k=>t.ready(k),project:(id,blocking)=>{
+     {room:()=>support(t,p.kind),open:k=>t.open(k),ready:k=>t.ready(k),project:(id,blocking)=>{
       if(id!=='caster')return
       const part=p.root.getObjectByName('part__caster__graphite__l0')
       if(part)part.visible=blocking
@@ -95,9 +104,9 @@ export function office(ctx:Context,api:Furniture,owners?:{inventory:Inventory,da
  ctx.onCleanup(()=>{generation++;if(current)release(current);listeners.clear()})
  function preview(id:string,blocks:Block[]){
   const p=current?.pieces.find(p=>p.id===id)
-  if(p)return api.fit(p.def,p.pose,room(blocks,current?.plan.gap,true,p.kind==='board'))
+  if(p)return api.fit(p.def,p.pose,support(current!,p.kind,blocks))
  }
- return {prepare,publish,release,station,candidate:layout,api,
+ return {prepare,publish,release,station,candidate:layout,programmes,api,
   meeting:(t:Ticket)=>meetings(api,t),
   filing:(t:Ticket,sound:(id:string)=>void,fit:()=>boolean)=>filing(api,t,owners?.inventory??ctx.get<Inventory>('inventory-and-ownership'),sound,fit),
   caster(t:Ticket){
@@ -124,11 +133,13 @@ export function office(ctx:Context,api:Furniture,owners?:{inventory:Inventory,da
 export default {id:'office-furniture',scope:'world',requires:['furniture-asset-contract','furniture-interactions','inventory-and-ownership','damage-model'],
  setup(ctx){
   const service=office(ctx,ctx.get<Furniture>('furniture-asset-contract'))
+  const west=westmount(ctx,service)
   ctx.get<ReturnType<typeof interactions>>('furniture-interactions')
   if(['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')){
    const owners={inventory:createInventory(),damage:new DamageModel()}
-   const lab=laboratory(ctx,office(ctx,furniture(ctx.signal,owners),owners));labs.set(ctx.avatar,lab)
+   const lab=laboratory(ctx,office(ctx,furniture(ctx.signal,owners),owners));labs.set(ctx.avatar,Object.assign(lab,west))
    ctx.onCleanup(()=>{lab.dispose();labs.delete(ctx.avatar)})
   }
-  return {service}
+  if(!labs.has(ctx.avatar)||!new URLSearchParams(location.search).has('officeControl'))void west.publish().catch(()=>false)
+  return {service:Object.assign(service,{west})}
  }} satisfies Thing
