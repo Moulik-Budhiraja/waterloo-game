@@ -3,11 +3,14 @@ import assert from 'node:assert/strict'
 import {Vector4} from 'three'
 import {WebGLUniforms} from 'three/src/renderers/webgl/WebGLUniforms.js'
 import {shareSceneUniforms} from '../src/scene-uniforms.ts'
+import {bankInputs} from '../src/things/fog-and-mist/column.ts'
+import {aerosol} from '../src/things/sky-and-atmosphere/optics.ts'
+import {diffuseTable} from '../src/things/sky-and-atmosphere/diffuse.ts'
 
-function fixture(){
+function fixture(words=576){
   const calls=[]
   const info=[{name:'swCanopy[0]',size:8,type:0x8b52},{name:'junctionLens[0]',size:4,type:0x1406},
-    {name:'bankGrid[0]',size:144,type:0x8dc8},{name:'mlSeeds[0]',size:10,type:0x1405},
+    {name:'bankGrid[0]',size:words/4,type:0x8dc8},{name:'mlSeeds[0]',size:10,type:0x1405},
     {name:'swHeights[0]',size:16,type:0x8b50},{name:'columnLight[0]',size:8,type:0x8b51},
     {name:'foreign[0]',type:0x8b52,size:8}]
   const upload=(location,data)=>calls.push({...location,data:data.slice()})
@@ -59,6 +62,38 @@ test('cloud, fog, ice and material arrays keep all components, including unsigne
     set(p,name,v);set(p,name,v);set(q,name,v)
     assert.deepEqual(calls.slice(4).map(c=>c.id),[1,2])
   }
+})
+
+test('fog updates reach both cameras when the player crosses a window or borrows another grid',()=>{
+  const {calls,compile,set}=fixture(768),a=compile(1),b=compile(2)
+  const bank=bankInputs(),m=aerosol(150),model={m,sun:[0,1,0],cloud:1,table:diffuseTable(m)}
+  const data=bank.uniforms.bankGrid.value
+  const grid={strength:1,version:1,grid:new Uint32Array(768)}
+  const eye={x:0,y:1,z:0}
+  const draw=(p=a,d=data)=>set(p,'bankGrid',d)
+  for(let i=0;i<100;i++)draw()
+  assert.equal(calls.length,2)
+  grid.grid[767]=0x80000010
+  bank.bind(grid,model,eye)
+  draw();draw();draw(b);draw(b)
+  assert.equal(calls.length,5)
+  grid.version++
+  grid.grid[767]=8
+  bank.bind(grid,model,eye)
+  draw();draw(b)
+  grid.grid[767]=12
+  bank.bind(grid,model,{...eye,x:16})
+  draw();draw(b)
+  const foreign=data.slice()
+  foreign[767]=9
+  draw(a,foreign);draw()
+  assert.deepEqual(calls.map(c=>c.data[767]),[0,0,0x80000010,0x80000010,0x80000010,8,8,12,12,9,12])
+  grid.sample=x=>({P:x<0?.5:.25,stage:0,floor:0})
+  grid.version++
+  bank.bind(grid,model,eye)
+  draw();draw(b)
+  assert.equal(calls.at(-1).data[0]&255,128)
+  assert.equal(calls.at(-2).data[767]&255,64)
 })
 
 test('unrelated uniforms and vector fallback keep their original uploads',()=>{

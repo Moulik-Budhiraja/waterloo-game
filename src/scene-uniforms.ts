@@ -14,6 +14,13 @@ type Uniform={
 type Program={getUniforms():{map:Record<string,Uniform>}}
 type Properties={currentProgram?:Program}
 
+// The fog window has one writer. Its 768 words can reach the same program
+// several hundred times per frame, even in clear weather.
+const fogRevisions=new WeakMap<Uint32Array,number>()
+export function beginFogGrid(grid:Uint32Array){
+  fogRevisions.set(grid,(fogRevisions.get(grid)??0)+1)
+}
+
 function remember(u:Uniform){
   const send=u.setValue
   const components=u.type===vec4||u.type===uvec4?4:u.type===vec3?3:u.type===vec2?2:u.type===float||u.type===uint?1:0
@@ -21,13 +28,18 @@ function remember(u:Uniform){
   const length=u.size*components
   const ArrayType=u.type===uint||u.type===uvec4?Uint32Array:Float32Array
   let input:Float32Array|Uint32Array|undefined,words:Uint32Array|undefined,previous:Uint32Array|undefined
+  let revision:number|undefined
   u.setValue=function(gl,data,textures){
     // Foreign materials can bind vectors or a different array view. Always
     // let the renderer handle those and drop the last known value.
     if(!(data instanceof ArrayType)||data.length!==length){
       previous=input=words=undefined
+      revision=undefined
       return send.call(this,gl,data,textures)
     }
+    const version=data instanceof Uint32Array?fogRevisions.get(data):undefined
+    if(version!==undefined&&input===data&&revision===version)return
+    revision=undefined
     if(input!==data){
       words=data instanceof Uint32Array?data:new Uint32Array(data.buffer,data.byteOffset,length)
       input=data
@@ -37,10 +49,11 @@ function remember(u:Uniform){
     if(previous){
       let i=0
       while(i<length&&words![i]===previous[i])i++
-      if(i===length)return
+      if(i===length){revision=version;return}
     }
     send.call(this,gl,data,textures)
     ;(previous??=new Uint32Array(length)).set(words!)
+    revision=version
   }
 }
 
