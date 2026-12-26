@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
+import {Batch} from '../src/mesh.ts'
 import {batchAttribute,readBatchAttribute} from '../src/mesh-attributes.ts'
 import {links} from '../src/things/game-clock/live.ts'
 import {anchors,animated,socketsByOwner} from '../src/things/night-light-rendering/anchors.ts'
@@ -293,4 +294,33 @@ test('an invalid lamp never replaces the last full frame and a repaired key resu
   assert.equal(read(),repaired)
   assert.equal(warn.mock.callCount(),2)
   live.detach()
+})
+
+test('surveying boxes, paired lenses and panes keeps distinct transformed centres and directions',()=>{
+  const b=new Batch()
+  b.box(0,1,2,.7,.4,.3,0xfff6cf,8)
+  b.tube([2,1,5],[2,1,6],.1,.1,new T.Color(2,2,2),8,145)
+  b.face(-4,2,5,3,2,0xffffff,169)
+  b.post(3,2,1,.21,.12,0xffedbf,7,.12,8)
+  const mesh=b.mesh(new T.MeshBasicMaterial())
+  mesh.position.set(31,5,-12)
+  mesh.rotation.y=.74
+  mesh.updateMatrixWorld()
+  const points=[],wall={building:7,level:2,room:true,glazing:false}
+  const {records}=sockets(mesh,wall,p=>{points.push(p);return true})
+  const ids=anchors.get(mesh.geometry),pos=mesh.geometry.getAttribute('position')
+  const vertex=i=>new T.Vector3().fromBufferAttribute(pos,i).applyMatrix4(mesh.matrixWorld)
+  const centres=[]
+  for(let n=0;n<ids.length;n+=2){
+    const [i,count]=ids.slice(n,n+2),centre=vertex(i)
+    for(let j=1;j<count;j++)centre.add(vertex(i+j))
+    centres.push(centre.multiplyScalar(1/count))
+  }
+  assert.deepEqual(records.map(r=>r.face),['bulb','head','sign','bulb'])
+  assert.deepEqual(points,centres)
+  assert.deepEqual(records.map(r=>r.position),centres)
+  const axis=new T.Vector3()
+  for(let j=ids[2];j<ids[2]+ids[3];j+=2)axis.add(vertex(j+1).sub(vertex(j)))
+  assert.deepEqual(records[1].axis,axis.setY(0).normalize().setY(-Math.tan(5*Math.PI/180)).normalize())
+  assert.equal(records[3].candela,10)
 })

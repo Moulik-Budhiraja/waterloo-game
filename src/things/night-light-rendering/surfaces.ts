@@ -84,18 +84,20 @@ export function sockets(obj:Mesh,wall:Wall,near:(p:Vector3)=>boolean){
   const {geometry:g,matrixWorld:matrix}=obj,ids=anchors.get(g)??[]
   const {position,normal,color,uv,surface}=g.attributes
   const records:Fixture[]=[],signals:Signal[]=[]
-  const at=(i:number)=>new Vector3().fromBufferAttribute(position,i).applyMatrix4(matrix)
+  // A box can have 24 transformed vertices. Keep the centre and axis
+  // of each light independent, and reuse the other vertices locally.
+  const sample=new Vector3(),start=new Vector3()
+  const at=(i:number,out=new Vector3())=>out.fromBufferAttribute(position,i).applyMatrix4(matrix)
   const root=wall.room?'room/'+wall.building+'/'+wall.level:'exterior/'+wall.building
   for(let n=0;n<ids.length;n+=2){
     const i=ids[n],count=ids[n+1],kind=surface.getX(i)
     const p=at(i)
     if(count!==1){
-      for(let j=1;j<count;j++)p.add(at(i+j))
+      for(let j=1;j<count;j++)p.add(at(i+j,sample))
       p.multiplyScalar(1/count)
     }
     if(!near(p)&&!wall.room&&kind!==144&&kind!==145)continue
-    const tint=hue(color.getX(i),color.getY(i),color.getZ(i))
-    const base={world,level:wall.level,position:p,inferred:true,evidence}
+    const tint=hue(color.getX(i),color.getY(i),color.getZ(i)),level=wall.level
     if(kind===8||kind===145||kind===144){
       const signal=kind===144
       // The amber markers, red rear lenses and white coach/tram heads
@@ -104,7 +106,7 @@ export function sockets(obj:Mesh,wall:Wall,near:(p:Vector3)=>boolean){
         const white=tint[1]>.5,id=root+'/running/'+pointKey(p)
         if(white&&count>=6){
           const axis=new Vector3()
-          for(let j=0;j<count;j+=2)axis.add(at(i+j+1).sub(at(i+j)))
+          for(let j=0;j<count;j+=2)axis.add(at(i+j+1,sample).sub(at(i+j,start)))
           axis.y=0
           if(axis.lengthSq()>1e-9){
             axis.normalize().setY(-Math.tan(5*Math.PI/180)).normalize()
@@ -118,9 +120,9 @@ export function sockets(obj:Mesh,wall:Wall,near:(p:Vector3)=>boolean){
       }
       const face=signal?'signal':kind===145?'lamp':'bulb'
       const id=root+'/'+face+'/'+pointKey(p)
-      const string=kind===8&&count!==24&&count!==4&&at(i).distanceTo(at(i+1))<.36
-      const row:Fixture={...base,id,key:id,kind:'point',face,linearRGB:tint,circuit:root,
-        ...(kind===145?{kind:'spot',axis:{x:0,y:-1,z:0},inner:55,outer:85} as const:{}),
+      const string=kind===8&&count!==24&&count!==4&&at(i,sample).distanceTo(at(i+1,start))<.36
+      const row:Fixture={world,level,position:p,inferred:true,evidence,id,key:id,kind:'point',face,linearRGB:tint,circuit:root,
+        ...(kind===145?{kind:'spot',axis:{x:0,y:-1,z:0},inner:55,outer:85} as const:undefined),
         candela:signal?12:kind===145?600:string?10:60,
         rangeM:signal?4:kind===145?20:string?3:6,gate:wall.room||signal?'owner':'automatic'}
       if(signal)signals.push({row,phase:uv.getX(i),code:uv.getY(i)})
@@ -128,7 +130,7 @@ export function sockets(obj:Mesh,wall:Wall,near:(p:Vector3)=>boolean){
       continue
     }
     const axis=new Vector3().fromBufferAttribute(normal,i).transformDirection(matrix)
-    const a=at(i),right=at(i+1).sub(a),vert=at(i+3).sub(a)
+    const a=at(i,start),right=at(i+1,sample).sub(a),vert=at(i+3).sub(a)
     const w=right.length(),h=vert.length()
     if(!w||!h||Math.abs(axis.y)>.01)continue
     axis.y=0;axis.normalize()
@@ -138,7 +140,8 @@ export function sockets(obj:Mesh,wall:Wall,near:(p:Vector3)=>boolean){
     function pane(position:Vector3,width:number,height:number,dimmer:number,linearRGB:RGB,floor:number,bay:number){
       if(width<=0||height<=0||!dimmer)return
       const key=id+'/'+floor+'/'+bay
-      records.push({...base,position,axis,up,width,height,kind:'rectangle',face:sign?'sign':'window',linearRGB,
+      records.push({world,level,position,inferred:true,evidence,axis,up,width,height,kind:'rectangle',
+        face:sign?'sign':'window',linearRGB,
         id:key,key,gate:sign&&kind!==167?'owner':'automatic',dimmer,candela:sign?40:80,rangeM:sign?5:8,circuit:root})
     }
     if(sign){
