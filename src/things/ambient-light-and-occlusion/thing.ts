@@ -96,6 +96,13 @@ export default {
       releases.set(m,free)
     }
     const draw:Draw=(world,lens,camera,run,flight)=>{
+      if(mode==='control'){
+        // Keep the lens on the same pass schedule as the live field.
+        // Legacy mode would add a different full-screen obscurance pass.
+        const previous=lens.localContacts
+        if(cache&&lens.enabled&&!lost)lens.localContacts=true
+        try{return run()}finally{lens.localContacts=previous}
+      }
       if(busy||closed||lost||mode==='legacy'||!lens.enabled)return run()
       const sheet=world!==ctx.scene
       const objects:Mesh[]=[],panes:Mesh[]=[],vehicles:T.InstancedMesh[]=[],paws:T.Mesh[]=[],people:typeof ctx.avatar[]=[]
@@ -273,7 +280,7 @@ export default {
       active:()=>cache?['substrates','field']:u.ambientSoil.value?['substrates']:[],
       control(){
         const previous=mode
-        mode='legacy'
+        mode='control'
         return ()=>{mode=previous}
       },
       // Lighting has no simulation outputs to feed back to a replay.
