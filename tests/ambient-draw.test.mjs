@@ -84,13 +84,69 @@ function setup(t,physics={}){
     getRenderTarget:()=>target,setRenderTarget:t=>assert.equal(t,target),getContext:()=>({isContextLost:()=>false})}
   graphics.set(gfx,{renderer,camera})
   const ground={surfaces:{revision:1}},player={x:0,y:0,z:0},lens={localContacts:false,enabled:true}
-  ambient.setup({gfx,city,ground,player,scene,physics,rooms:{},signal:new AbortController().signal,
+  const architecture={live:new Map()}
+  ambient.setup({gfx,city,ground,player,scene,physics,sound:{architecture},rooms:{},signal:new AbortController().signal,
     get:k=>k==='time-of-day-lighting'?{current:()=>light}:{subscribe:()=>()=>{}},
     onCleanup:free=>restore.push(free)})
   const render=(run=()=>{},world=scene)=>views.get(city)(world,lens,camera,run)
   window.walk={render}
-  return {render,scene,ground,player,lens,batches,qa:window.ambientQA}
+  return {render,scene,ground,player,lens,batches,architecture,qa:window.ambientQA}
 }
+
+test('the light field keeps the closed door in the ray margin when only the camera turns',async t=>{
+  const {scene,player,architecture,batches,render,qa}=setup(t)
+  const group=new T.Group(),bank=new T.Group(),leaf=new T.Group()
+  const wood=new T.MeshLambertMaterial(),glass=new T.MeshPhongMaterial({opacity:.28,transparent:true})
+  tracked.set(wood,{kind:'built',active:()=>true,compile:wood.onBeforeCompile})
+  tracked.set(glass,{kind:'door',active:()=>true,compile:glass.onBeforeCompile})
+  const panel={center:[61,0],width:2,open:0},make=m=>new T.Mesh(new T.PlaneGeometry(1,2),m)
+  const back=make(wood),front=make(wood),frame=make(wood),pane=make(glass)
+  leaf.add(frame,pane);bank.add(back,front);group.add(bank,leaf);scene.add(group)
+  architecture.live.set({}, {group,bank,panels:[panel]})
+  function detail(value){
+    bank.visible=!value
+    leaf.visible=value
+  }
+  const ready=async count=>{
+    await qa.ready('applied')
+    assert.equal(batches.length,count)
+  }
+  leaf.position.x=bank.position.x=61
+  detail(false);await ready(1)
+  assert.deepEqual(batches[0].map(o=>o.part),[back,front].map(o=>'built/'+o.id+'/0'))
+  panel.parts=[leaf]
+  detail(true);await ready(2)
+  const pieces=batches[1].map(o=>o.part)
+  assert.deepEqual(pieces,['built/'+frame.id+'/0','door/'+pane.id+'/0'])
+  for(let i=0;i<12;i++){
+    detail(i%2===1)
+    render(()=>{assert.equal(bank.visible,i%2===0);assert.equal(leaf.visible,!bank.visible)})
+  }
+  await ready(2)
+  detail(false)
+  player.x=9
+  // A new page covers the door. The visible panel now belongs to the
+  // primary area and has to participate in all subsequent changes.
+  await ready(3)
+  assert.deepEqual(batches.at(-1).map(o=>o.part),batches[0].map(o=>o.part))
+  detail(true);await ready(4)
+  player.x=0;await ready(5)
+  leaf.rotation.y=.5;panel.open=.4;await ready(6)
+  detail(false);await ready(7)
+  assert.deepEqual(batches.at(-1).map(o=>o.part),batches[0].map(o=>o.part))
+  leaf.rotation.y=0;panel.open=0
+  detail(true);await ready(8)
+  detail(false);await ready(8)
+  group.visible=false;await ready(9)
+  assert.equal(batches.at(-1).length,0)
+  group.visible=true
+  // A centre just outside the page can still have a leaf crossing its edge.
+  panel.center[0]=leaf.position.x=bank.position.x=48.5
+  await ready(10)
+  assert.deepEqual(batches.at(-1).map(o=>o.part),batches[0].map(o=>o.part))
+  detail(true);await ready(11)
+  assert.deepEqual(batches.at(-1).map(o=>o.part),pieces)
+})
 
 test('only changed page inputs request another bake, including sliding doors, visibility and parked cars',async t=>{
   const {scene,ground,player,batches,render,qa}=setup(t)

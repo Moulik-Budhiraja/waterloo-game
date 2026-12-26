@@ -1,4 +1,4 @@
-import {leaves} from './doors.ts'
+import {fieldDoors,leaves} from './doors.ts'
 import {geometryKey} from './geometry-key.ts'
 import {referenceCube} from './cube.ts'
 import {controls as reflectionControls} from './diagnostics.ts'
@@ -200,15 +200,7 @@ export default {
           if(!sheet){
             const dynamic=leaves(panes,p,u)
             const buildingsChanged=dirty||geometry.changed()
-            if(buildingsChanged){
-              cast=undefined
-              localGeometry.begin(X,Z,ctx.ground.surfaces?.revision)
-              for(let i=0;i<visible;i++){
-                const m=objects[i],kind=kindOf(m)
-                if(kind==='built'&&!m.geometry.attributes.bough||kind==='door')
-                  localGeometry.localPart(m,kind==='door',X,Z,pageRadius)
-              }
-            }
+            if(buildingsChanged)cast=undefined
             const fleet=fleets.get(ctx.ground)
             // Direct probe rays reach beyond the baked page. Rebuild
             // their index whenever the fleet publishes a new placement.
@@ -238,9 +230,22 @@ export default {
             objects.length=visible
             const last=resident
             resident=objects;objects=last
-            if(dirty||parking.changed()||buildingsChanged&&localGeometry.changed()){
-              scope(id,'surfaces',()=>refresh(resident,{x:X,z:Z,y:p.y},dynamic))
-              parking.commit();dirty=false
+            const carsChanged=parking.changed()
+            if(buildingsChanged||carsChanged){
+              const field=fieldDoors(ctx.sound?.architecture,resident,X,Z,span/2)
+              if(buildingsChanged){
+                localGeometry.begin(X,Z,ctx.ground.surfaces?.revision)
+                for(const m of field){
+                  if(parked.has(m))continue
+                  const kind=kindOf(m)
+                  if(kind==='built'&&!m.geometry.attributes.bough||kind==='door')
+                    localGeometry.localPart(m,kind==='door',X,Z,pageRadius)
+                }
+              }
+              if(dirty||carsChanged||localGeometry.changed()){
+                scope(id,'surfaces',()=>refresh(field,{x:X,z:Z,y:p.y},dynamic))
+                parking.commit();dirty=false
+              }
             }
             if(buildingsChanged){geometry.commit();localGeometry.commit()}
           }

@@ -1,6 +1,44 @@
-import {PlaneGeometry} from 'three'
-import type {Mesh} from './scene.ts'
+import {PlaneGeometry,type Object3D} from 'three'
+import {eligible,fixed,type Mesh} from './scene.ts'
+import type {Architecture} from '../../buildings.ts'
 import type {Point} from './index.ts'
+
+// Looking away from a shop swaps its doors for one opaque panel so the
+// player cannot see through an unloaded room. In the outer ray margin of
+// the light map, keep using the detailed closed leaves once built. This
+// keeps a pan from cancelling the same bake on every visibility change.
+// Screen draws, local contacts and direct probes keep their own live list.
+export function fieldDoors(arch:Architecture|undefined,objects:Mesh[],x:number,z:number,halfSpan:number){
+  if(!arch)return objects
+  let replacements:Map<Mesh,Mesh[]>|undefined
+  const panel:Mesh[]=[]
+  function collect(o:Object3D){if(eligible(o)&&fixed(o))panel.push(o)}
+  for(const {bank,group,panels} of arch.live.values()){
+    if(!bank?.visible||!panels.length)continue
+    // Include the whole opening and its trim at page boundaries, even for
+    // sliding panels that extend beyond the middle of the opening.
+    if(panels.some(d=>d.open!==0||!d.parts?.length||
+      Math.max(Math.abs(d.center[0]-x),Math.abs(d.center[1]-z))<=halfSpan+d.width+.25||
+      d.parts.some(part=>part.parent!==group||part.visible)))continue
+    panel.length=0
+    bank.traverseVisible(collect)
+    if(!panel.length)continue
+    const leaves:Mesh[]=[]
+    function add(o:Object3D){if(eligible(o)&&fixed(o))leaves.push(o)}
+    for(const d of panels)for(const part of d.parts!)for(const child of part.children)child.traverseVisible(add)
+    if(!leaves.length)continue
+    replacements??=new Map()
+    for(let i=0;i<panel.length;i++)replacements.set(panel[i],i===0?leaves:[])
+  }
+  if(!replacements)return objects
+  const field:Mesh[]=[]
+  for(const mesh of objects){
+    const parts=replacements.get(mesh)
+    if(parts)field.push(...parts)
+    else field.push(mesh)
+  }
+  return field
+}
 
 // The architecture owner moves the common parent of a pane and its
 // frame, including sliding leaves with constant yaw. Read both axes from
