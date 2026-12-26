@@ -3,6 +3,7 @@ export type Descriptor={
  cases:readonly string[], peak:number, resources:readonly string[], batches:readonly string[]
  active():readonly string[]
  control():()=>void
+ record?(tick:number):unknown
  replay(tick:number,outputs:unknown):void
 }
 export type Observation={
@@ -31,6 +32,18 @@ export function registerCost(owner:string,descriptor:Descriptor){
 }
 export function inventory(){
  return Array.from(owners,([owner,d])=>({owner,cases:d.cases,peak:d.peak,active:d.active(),resources:d.resources,batches:d.batches}))
+}
+// A capture can include diagnostic readings unrelated to the provider's
+// public outputs. Record only its control inputs, including explicit nulls
+// for owners without a simulation output at this boundary.
+export function recordOutputs(tick:number){
+ const values:Record<string,unknown>=Object.create(null)
+ for(const [owner,d] of owners){
+   const value=d.record?d.record(tick):null
+   if(value===undefined)throw Error('Missing cost output '+owner+' '+tick)
+   values[owner]=value
+ }
+ return values
 }
 export function observe(listener:(event:Observation)=>void){
  listeners.add(listener)

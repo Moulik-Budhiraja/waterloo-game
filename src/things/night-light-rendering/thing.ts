@@ -135,10 +135,11 @@ export default {
         const restore=scene.control()
         return ()=>{controlled=false;restore();host.project(clock.current())}
       },
-      replay(_tick,outputs){
-        const sample=outputs as {instant:number,twilight:number}
-        if(sample)host.project(sample)
-      }
+      record(){
+        const {instant,twilight}=service.current()
+        return {instant,twilight}
+      },
+      replay(_tick,outputs){host.project(outputs as {instant:number,twilight:number})}
     }))
     const cleanup:(()=>void)[]=[]
     function detach(){
