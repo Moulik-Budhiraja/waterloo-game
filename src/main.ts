@@ -109,6 +109,7 @@ import {meadow} from './grass.ts'
 import {lake} from './things/wind-field/water.ts'
 import {mapWalls} from './things/wind-field/walls.ts'
 import {advanceWind} from './things/wind-field/motion.ts'
+import {snowQA} from './things/snowfall-rendering/thing.ts'
 import {windQA} from './things/wind-field/thing.ts'
 import {Repairs,shop as repairShop} from './repairs.ts'
 import {prices} from './city-state.ts'
@@ -1313,6 +1314,7 @@ async function start(){
           await aerial.fly(renderer,camera,start,q,gfx.air.twilight.value,!!rooms.active,
             ()=>{
               gfx.sky.position.copy(camera.position)
+              if(atmosphere.drops.visible&&camera.position.y<160)atmosphere.view(renderer,camera)
               // Keep the edge of the on-foot shadow map outside the flight view.
               const light=sun.shadow.camera,centre=sun.target.position
               const radius=Math.max(extent,camera.position.distanceTo(centre)*Math.hypot(camera.aspect,1)*.72)
@@ -1521,6 +1523,7 @@ async function start(){
     get surfaceWeatherQA(){return surfaceWeatherQA(city)},
     get weatherQA(){return weatherQA(city)},
     get phenologyQA(){return phenologyQA(city)},
+    get snowQA(){return snowQA(city)},
     get windQA(){return windQA(city)},
     get comfortQA(){return comfortQA(city)},
     get relationshipProbe(){
