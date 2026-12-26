@@ -395,6 +395,7 @@
     "tools/streets-crossings.mjs | generator | ctx.fillStyle='white';ctx.font='bold 13px Arial';ctx.fillText(j+' '+way.id,x+4,z+17)",
     "tools/streets-parking.mjs | generator | for(let i=0;i<f.h;i+=5){g.fillStyle='#0005';g.fillRect(0,i*10,width,1);g.fillStyle='black';g.fillRect(0,i*10-7,24,16);g.fillStyle='white';g.font='12px Arial';g.textAlign='center';g.fillText(i,12,i*10+5)}",
     "tools/streets-parking.mjs | generator | for(let i=0;i<f.w;i+=5){g.fillStyle='#0005';g.fillRect(i*10,0,1,height);g.fillStyle='black';g.fillRect(i*10-12,0,24,16);g.fillStyle='white';g.font='12px Arial';g.textAlign='center';g.fillText(i,i*10,12)}",
+    "tools/things/smoking-and-vaping/print.mjs | generator | for(const [i,line] of lines.entries())c.fillText(line,0,j*256-136+i*54,462)",
     "tools/warriors.mjs | generator | g.fillStyle=fill;g.fillText(s,0,0);g.restore()",
     "tools/warriors.mjs | generator | if(edge){g.strokeStyle=edge;g.lineWidth=weight;g.strokeText(s,0,0)}",
     "tools/waste-labels.mjs | generator | g.fillStyle='#e6dc66';g.font='34px Label';g.fillText(name,x+W/2,P+8+L/2+2)",
