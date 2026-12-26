@@ -24,6 +24,9 @@ await game(out,async fresh=>{
     // Wait for window displays before either arm starts. Their models
     // replace the plain shelves and change both draw and triangle counts.
     await s.page.evaluate(async()=>{
+      storefrontQA.refresh()
+      const seed=__take.seed
+      try{walk.render()}finally{__take.seed=seed}
       const displays=await foodLab.displays()
       if(displays.some(d=>!d.ready))throw Error('Unsettled food display')
       await __take.drain()
