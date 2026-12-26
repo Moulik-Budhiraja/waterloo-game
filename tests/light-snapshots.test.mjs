@@ -183,3 +183,53 @@ test('survey changes report ordered additions, edits and removals before changin
   assert.deepEqual(notices.at(-1).removed,['survey/b','survey/d','survey/e','survey/f'])
   assert.equal(host.face(car.key).owner,'bus')
 })
+
+test('repeated poses commit atomically and still stage unchanged lamps for moving blockers',()=>{
+  let fail=false,nested=false
+  const stages=[],notices=[],rows=x=>['z','a','m'].map(id=>mobile('bus',id,x))
+  const host=registry({stageMotion:list=>{
+    stages.push(list)
+    return ()=>{
+      if(nested){nested=false;host.motion(rows(9))}
+      if(fail)throw Error('upload failed')
+    }
+  }})
+  host.service.subscribe('poses',change=>notices.push(change))
+  host.project({instant:1,twilight:1})
+  const lamps=rows(1)
+  host.motion(rows(0))
+  host.motion(lamps)
+  const prior=host.service.current(),count=notices.length
+  host.motion(lamps)
+  assert.equal(stages.length,3)
+  assert.equal(notices.length,count)
+  fail=true
+  assert.throws(()=>host.motion(rows(2)),/upload failed/)
+  assert.equal(host.service.current(),prior)
+  assert.equal(host.face('moving/a').position.x,1)
+  fail=false
+  nested=true
+  host.motion(rows(3))
+  assert.equal(notices.length,count+2)
+  assert.deepEqual(notices.at(-1).changed,['bus/z','bus/a','bus/m'])
+  assert.deepEqual(stages.map(list=>list[0].position.x),[0,1,1,2,3,9])
+  assert.equal(prior.sources[0].position.x,1)
+  assert.equal(host.face('moving/a').position.x,3)
+  host.project({instant:2,twilight:.5})
+  assert.deepEqual(notices.at(-1).changed,['bus/z','bus/a','bus/m'])
+  host.stop()
+})
+
+test('new lamps tied with survivors follow submission order even as other keys disappear',()=>{
+  const host=registry(),lamp=key=>mobile('bus','tie',0,{key})
+  const a=lamp('a'),b=lamp('b'),c=mobile('bus','z')
+  host.motion([a,c])
+  host.motion([a,c])
+  host.motion([b,a])
+  assert.deepEqual(keys(host.service.current().sources),['b','a'])
+  host.motion([b,c,a])
+  assert.deepEqual(keys(host.service.current().sources),['b','a','moving/z'])
+  host.motion([c,b])
+  assert.deepEqual(keys(host.service.current().sources),['b','moving/z'])
+  host.stop()
+})

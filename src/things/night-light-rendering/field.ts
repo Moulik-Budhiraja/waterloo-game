@@ -166,7 +166,7 @@ export class Neighbourhoods {
   clear(){this.rows.clear()}
   begin(){this.generation++}
   end(){
-    for(const [id,value] of this.rows)if(value.generation!==this.generation)this.rows.delete(id)
+    this.rows.forEach((value,id)=>{if(value.generation!==this.generation)this.rows.delete(id)})
   }
   candidates(id:string,p:Source['position'],r:number,physics:Physics,optics?:Optics){
     let row=this.rows.get(id)
@@ -204,7 +204,8 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
       switched=true
       if(s.halo)switchedGlow=true
     }
-    for(const p of s.samples){
+    for(let j=0;j<s.samples.length;j++){
+      const p=s.samples[j]
       left=Math.min(left,p.x-r);right=Math.max(right,p.x+r)
       front=Math.min(front,p.z-r);back=Math.max(back,p.z+r)
       const start=references.length
@@ -212,7 +213,10 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
       const old=samples[count]
       const beam=moving&&s.kind==='spot'?footprint(s,p,old?.beam):undefined
       if(local&&physics&&cache&&s.samples.length===1){
-        if(s.enabled)for(const w of cache.candidates(s.key,p,r,physics,optics))link(w,p,r,!!moving,barriers,references,beam)
+        if(s.enabled){
+          const near=cache.candidates(s.key,p,r,physics,optics)
+          for(let i=0;i<near.length;i++)link(near[i],p,r,!!moving,barriers,references,beam)
+        }
       }else{
         if(optics&&local){
           if(floors)for(const w of floors(p,r))link(w,p,r,!!moving,barriers,references,beam)

@@ -206,45 +206,92 @@ export function registry(options:Inputs={}){
   // the street survey on every wheel turn would dominate the presentation.
   let motion:Row=new Map(),active:Row=new Map(),movingNear=mobileIndex()
   let overrides=new Set<string>(),fixed:Row=new Map()
-  // A pose update normally retains every visible key. When the previous
-  // order is still strictly sorted, the same set is visible under the same
-  // exclusions. Leave additions, ties and new exclusions to the stable sort.
+  // Keep the sorted survivors when a car or indicator enters or leaves.
+  // Reordered or equal identities need the original stable submission order.
   function priorOrder(next:Row){
-    if(next.size!==moving.length)return
-    const list=new Array<Source>(moving.length)
+    if(!moving.length||!next.size)return
+    const list=new Array<Source>(Math.min(next.size,moving.length))
+    let n=0
     for(let i=0;i<moving.length;i++){
       const value=next.get(moving[i].key)
-      if(!value||i>0&&compare(list[i-1],value)>=0)return
-      list[i]=value
+      if(!value)continue
+      if(n&&compare(list[n-1],value)>=0)return
+      list[n++]=value
     }
+    list.length=n
     return list
   }
+  // After two identical key sequences, remember each submitted row's
+  // position in the sorted list. Keep the original key order for notices.
+  let slots:Int32Array|undefined
+  function remap(list:Sources,visible:Row){
+    if(visible.size!==active.size)return
+    const keys=visible.keys()
+    for(const key of active.keys())if(keys.next().value!==key)return
+    const byKey=new Map<string,number>(),order=new Int32Array(list.length)
+    for(let i=0;i<list.length;i++){
+      if(!Object.isFrozen(list[i]))return
+      byKey.set(list[i].key,i)
+    }
+    let i=0
+    for(const key of visible.keys())order[i++]=byKey.get(key)!
+    return order
+  }
+  function stageList(list:Source[],next:Row,visible:Row,excluded:Set<string>,order?:Int32Array,pose=false){
+    const commit=options.stageMotion?.(list)
+    return ()=>{
+      commit?.()
+      // No reader can see a new pose until staging and its commit succeed.
+      // A nested publication may have replaced the active map meanwhile.
+      if(pose)for(let i=0;i<list.length;i++){
+        const s=list[i]
+        if(s!==moving[i]||next!==active)next.set(s.key,s)
+      }
+      motion=next;active=visible;overrides=excluded;slots=order
+      if(moving.length!==list.length||list.some((s,i)=>s!==moving[i])){
+        moving=list;lastProbe=undefined
+      }
+    }
+  }
+  function pose(records:Sources){
+    const order=slots
+    if(!order||records.length!==order.length||records.length!==moving.length||active!==motion)return false
+    const list=new Array<Source>(records.length),changed:string[]=[]
+    for(let i=0;i<records.length;i++){
+      const rank=order[i],s=records[i],prior=moving[rank]
+      if(prior!==s){
+        if(!s.inferred||s.key!==prior.key||s.owner!==prior.owner||s.id!==prior.id||!Object.isFrozen(s))return false
+        changed.push(identity(s))
+      }
+      list[rank]=s
+    }
+    stageList(list,active,active,overrides,order,true)()
+    if(changed.length)publish([],changed,[])
+    return true
+  }
   function stageMotion(next:Row,excluded:Set<string>,added:string[],changed:string[],removed:string[]){
-    // Published maps are replaced as a unit. Only a suppressed moving
-    // inference needs a separate view of the same records.
+    // Only a suppressed moving inference needs a separate visible map.
     let visible=next
-    const ordered=excluded===overrides?priorOrder(next):undefined
+    let ordered=excluded===overrides?priorOrder(next):undefined
+    const retained=ordered?.length
     for(const s of next.values()){
       const key=s.key
-      if(!ordered&&excluded.has(key)){
+      if(retained!==next.size&&excluded.has(key)){
         if(visible===next)visible=new Map(next)
         visible.delete(key)
         continue
       }
       const prior=active.get(key)
-      if(!prior)added.push(identity(s))
+      if(!prior){added.push(identity(s));ordered?.push(s)}
       else if(prior!==s)changed.push(identity(s))
     }
-    if(!ordered)for(const s of active.values())if(!visible.has(s.key))removed.push(identity(s))
-    const list=ordered??[...visible.values()].sort(compare)
-    const commit=options.stageMotion?.(list)
-    return ()=>{
-      commit?.()
-      motion=next;active=visible;overrides=excluded
-      if(moving.length!==list.length||list.some((s,i)=>s!==moving[i])){
-        moving=list;lastProbe=undefined
-      }
+    if(retained!==moving.length)for(const s of active.values())if(!visible.has(s.key))removed.push(identity(s))
+    if(ordered&&retained!==ordered.length){
+      ordered.sort(compare)
+      for(let i=1;i<ordered.length;i++)if(!compare(ordered[i-1],ordered[i])){ordered=undefined;break}
     }
+    const list=ordered??[...visible.values()].sort(compare)
+    return stageList(list,next,visible,excluded,ordered&&visible===next?remap(list,visible):undefined)
   }
   function swap(owner:string,next?:Row){
     requireLight(!committing)
@@ -276,7 +323,8 @@ export function registry(options:Inputs={}){
       else if(rows[i++]!==s)changed.push(identity(s))
     }
     while(i<rows.length)removed.push(identity(rows[i++]))
-    const update=stageMotion(motion,hidden,added,changed,removed)
+    // Hold a separate map across survey callbacks, which may submit poses.
+    const update=stageMotion(new Map(motion),hidden,added,changed,removed)
     if(added.length||changed.length||removed.length){
       const bins=index(sorted)
       const commit=options.stage?.(sorted)
@@ -394,6 +442,7 @@ export function registry(options:Inputs={}){
     },
     motion(records:readonly Source[]){
       check()
+      if(pose(records))return
       const next:Row=new Map()
       for(const s of records){
         requireLight(s.inferred&&!next.has(s.key))
@@ -423,6 +472,7 @@ export function registry(options:Inputs={}){
       if(stopped)return
       stopped=true
       rows=[];moving=[];near=index(rows);snapshot=undefined;reset();automatic=[]
+      slots=undefined
       fixed.clear();active.clear();motion.clear();movingNear=mobileIndex();overrides.clear()
       owners.clear();suppressed.clear();listeners.clear()
     }
