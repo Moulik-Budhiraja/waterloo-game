@@ -28,10 +28,10 @@ export function panes({renderer,scene}:Host){
         gl_FragColor=vec4(d/32.,0.,0.,transmission);
       }`
   })
-  function draw(glass:T.Material[],depth:T.Texture,world:T.Matrix4,projection:T.Matrix4){
+  function draw(glass:T.Material[],depth:T.Texture,world:T.Matrix4,projection:T.Matrix4,worldScene=scene){
     const {width,height}=depth.image
     if(target&&(target.width!==width||target.height!==height)){target.dispose();target=undefined}
-    const list=renderer.renderLists.get(scene,0)
+    const list=renderer.renderLists.get(worldScene,0)
     for(const {object,geometry,material:m,group} of list.transparent){
       if(!geometry||group||m.depthWrite||!glass.includes(m)||!(object instanceof T.Mesh))continue
       if(!geometry.boundingSphere)geometry.computeBoundingSphere()
@@ -51,7 +51,7 @@ export function panes({renderer,scene}:Host){
     const before=renderer.getRenderTarget(),auto=renderer.autoClear
     const colour=renderer.getClearColor(new T.Color()),alpha=renderer.getClearAlpha()
     try{
-      target??=new T.WebGLRenderTarget(width,height,{type:T.HalfFloatType,depthBuffer:false,
+      target??=new T.WebGLRenderTarget(width,height,{type:T.UnsignedByteType,depthBuffer:false,
         minFilter:T.NearestFilter,magFilter:T.NearestFilter})
       target.texture.name='Solar panes'
       camera.matrix.copy(world)
@@ -71,5 +71,5 @@ export function panes({renderer,scene}:Host){
       renderer.setRenderTarget(before)
     }
   }
-  return {draw,dispose(){material.dispose();target?.dispose()},get bytes(){return target?8*target.width*target.height:0}}
+  return {draw,dispose(){material.dispose();target?.dispose()},get bytes(){return target?4*target.width*target.height:0}}
 }

@@ -8,18 +8,18 @@ export async function install(){
   let calls=0,triangles=0
   info.reset=()=>{calls+=info.render.calls;triangles+=info.render.triangles;reset()}
   const pixel=new Uint8Array(4)
-  function draw(){
+  function draw(paint=walk.render){
     reset();calls=triangles=0
     const start=performance.now()
-    walk.render()
+    paint()
     gl.readPixels(480,270,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
     const ms=performance.now()-start
     return {ms,calls:calls+info.render.calls,triangles:triangles+info.render.triangles,error:gl.getError(),pixel:[...pixel]}
   }
-  async function setCase({pose,when,height,visibilityM=30000}){
+  async function setCase({pose,when,height,snowDepthM=0,visibilityM=30000}){
     q.dispose();e.release()
     k.pin(Date.parse(when),'Clear')
-    e.capture({sky:'Clear',cloud:0,storm:false,precipitation:'none',rateMmH:0,snowDepthM:0,wetness:0,wind:[0,0],visibilityM})
+    e.capture({sky:'Clear',cloud:0,storm:false,precipitation:'none',rateMmH:0,snowDepthM,wetness:0,wind:[0,0],visibilityM})
     e.refresh()
     if(!await walk.go(...pose))throw Error('go failed')
     await walk.streaming.drain()
@@ -42,7 +42,8 @@ export async function install(){
   const hash=async data=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),b=>b.toString(16).padStart(2,'0')).join('')
   const canvas=renderer.domElement
   let original,addition
-  function readAfterDraw(mode='single'){
+  function readAfterDraw(mode='single',paint=walk.render,resetPair=false){
+    if(resetPair)original=addition=undefined
     const render=renderer.render
     let extra
     renderer.render=function(...args){
@@ -55,7 +56,7 @@ export async function install(){
       return result
     }
     let counts
-    try{counts=draw()}finally{renderer.render=render}
+    try{counts=draw(paint)}finally{renderer.render=render}
     const index=mode==='detail'?4*(270*960+480):0
     const gpu=Array.from(extra?.subarray(index,index+3)??[0,0,0])
     const data={...g.readAfterDraw(),...counts,gpu,state:h.state('player').values}
@@ -65,7 +66,7 @@ export async function install(){
       function compare(a,b,scale){
         let max=0,over=0
         for(let i=0;i<a.length;i+=4){
-          const d=scale*Math.max(...[0,1,2].map(j=>Math.abs(a[i+j]-b[i+j])))
+          const d=scale*Math.max(Math.abs(a[i]-b[i]),Math.abs(a[i+1]-b[i+1]),Math.abs(a[i+2]-b[i+2]))
           max=Math.max(max,d);if(d>2)over++
         }
         return {max,over}
@@ -96,7 +97,7 @@ export async function install(){
   }
   function timing(on){
     g.enabled(on);g.trace(false)
-    const rows=Array.from({length:13},draw).slice(3).sort((a,b)=>a.ms-b.ms)
+    const rows=Array.from({length:13},()=>draw()).slice(3).sort((a,b)=>a.ms-b.ms)
     g.trace(true)
     return {rows,median:rows[4].ms,p90:rows[8].ms,ledger:h.ledger()}
   }

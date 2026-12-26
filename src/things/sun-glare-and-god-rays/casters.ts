@@ -26,15 +26,20 @@ export function casters({renderer,scene,atmosphere}:Host,mesh:T.Mesh){
   // A private shadow camera only. Never install this light in the world.
   const spare=new T.DirectionalLight()
   spare.name='Solar column'
-  spare.shadow.mapSize.setScalar(1024)
-  Object.assign(spare.shadow.camera,{left:-34,right:34,bottom:-34,top:34,near:.5,far:270})
+  spare.shadow.mapSize.setScalar(1016)
+
   const idle=mesh.onBeforeRender
-  function prepare(view:View){
+  function prepare(view:View,world=scene){
     const {eye,light}=view
     const sun=atmosphere.sun
-    if(sun.castShadow&&sun.shadow.map&&sun.shadow.autoUpdate&&renderer.shadowMap.enabled&&
+    if(world===scene&&sun.castShadow&&sun.shadow.map&&sun.shadow.autoUpdate&&renderer.shadowMap.enabled&&
       covers(sun.shadow.camera,eye,light,view))return sun.shadow
-    spare.position.copy(eye).addScaledVector(light,160)
+    const flight=world!==scene
+    const radius=flight?Math.max(64,eye.y*1.8):Math.max(34,eye.y*1.2)
+    const distance=Math.max(160,radius+100)
+    Object.assign(spare.shadow.camera,{left:-radius,right:radius,bottom:-radius,top:radius,near:.5,far:distance+radius+80})
+    spare.shadow.camera.updateProjectionMatrix()
+    spare.position.copy(eye).addScaledVector(light,distance)
     spare.target.position.copy(eye)
     spare.updateMatrixWorld();spare.target.updateMatrixWorld()
     spare.shadow.camera.up.set(0,Math.abs(light.y)>.999999?0:1,Math.abs(light.y)>.999999?1:0)
@@ -44,14 +49,23 @@ export function casters({renderer,scene,atmosphere}:Host,mesh:T.Mesh){
       mesh.onBeforeRender=idle
       const shadow=renderer.shadowMap
       const {enabled,needsUpdate}=shadow
+      const borrowed:T.Mesh[]=[]
       try{
+        if(flight)world.traverseVisible(o=>{
+          if(o instanceof T.Mesh&&!o.castShadow&&o.geometry.hasAttribute('surface')){
+            borrowed.push(o);o.castShadow=true
+          }
+        })
         shadow.enabled=shadow.needsUpdate=true
-        shadow.render([spare],scene,meshCamera)
-      }finally{shadow.enabled=enabled;shadow.needsUpdate=needsUpdate}
+        shadow.render([spare],world,meshCamera)
+      }finally{
+        for(const o of borrowed)o.castShadow=false
+        shadow.enabled=enabled;shadow.needsUpdate=needsUpdate
+      }
     }
     return spare.shadow
   }
   const meshCamera=new T.Camera()
   return {prepare,reset(){mesh.onBeforeRender=idle},dispose(){spare.dispose()},
-    get bytes(){return spare.shadow.map?1024*1024*8:0}}
+    get bytes(){return spare.shadow.map?1016*1016*8:0}}
 }
