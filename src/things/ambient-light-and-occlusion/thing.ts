@@ -30,6 +30,7 @@ import {eligible,fixed,kindOf,snapshot,type Mesh} from './scene.ts'
 import {contact,diffuse,requirePoint,type Point} from './index.ts'
 
 const id='ambient-light-and-occlusion'
+const pageRadius=span/2+32
 const pawName=/^Paw(?:00[1-3])?$/
 const now=()=>Performance.prototype.now.call(performance)
 export default {
@@ -52,6 +53,7 @@ export default {
     let pending:ReturnType<typeof request>|undefined,staged:Result|undefined
     let delayed:(()=>boolean)|undefined
     const parked=new Map<Mesh,number>()
+    let fleetRows:readonly number[]|undefined
     let cast:Cast|undefined,invalidations=0
     let resident:Mesh[]=[],stages:Record<string,number>={}
     let lightRevision=0,finishRevision=0
@@ -63,7 +65,7 @@ export default {
     function refresh(objects:Mesh[],centre:Point,dynamic:Set<Mesh>){
       cancel();failure='';cast=undefined
       const start=now()
-      const item=pending=request(snapshot(objects,centre,span/2+32,parked,dynamic),centre,fault==='stall')
+      const item=pending=request(snapshot(objects,centre,pageRadius,parked,dynamic),centre,fault==='stall')
       started=now()-start
       function publish(result:Result){
         if(item!==pending)return false
@@ -189,15 +191,21 @@ export default {
           if(!sheet){
             const dynamic=leaves(panes,p,u)
             const fleet=fleets.get(ctx.ground)
+            // Direct probe rays reach beyond the baked page. Rebuild
+            // their index whenever the fleet publishes a new placement.
+            if(fleetRows!==fleet?.parked){fleetRows=fleet?.parked;cast=undefined}
             parked.clear()
             if(fleet)for(let i=0;i<fleet.parked.length;i++){
               const count=fleet.parked[i]
               if(!count)continue
               if(fleet.group.visible)for(let part=0;part<2;part++){
                 const m=part?fleet.panes[i]:fleet.bins[i]
-                if(m&&eligible(m)&&m.visible){parked.set(m,count);objects[visible++]=m}
+                if(m&&eligible(m)&&m.visible){
+                  parked.set(m,count);objects[visible++]=m
+                  geometry.vehicles(m,count,X,Z,pageRadius)
+                }
               }
-              geometry.parked(i,count)
+              if(!fleet.bins[i])geometry.parked(i,count)
             }
             objects.length=visible
             const last=resident

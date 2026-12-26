@@ -127,6 +127,52 @@ test('only changed page inputs request another bake, including sliding doors, vi
   await ready(12)
 })
 
+test('the parked fleet only invalidates lighting when the local rows change',async t=>{
+  const {scene,ground,batches,render,qa}=setup(t)
+  const group=new T.Group(),body=new T.InstancedMesh(new T.BoxGeometry(2,2,4),new T.MeshLambertMaterial(),6)
+  const fleet={group,bins:[body],panes:[],parked:[1]}
+  const place=(i,x,z=0)=>body.setMatrixAt(i,new T.Matrix4().makeTranslation(x,0,z))
+  place(0,10)
+  place(1,150)
+  place(2,190)
+  group.add(body)
+  scene.add(group)
+  fleets.set(ground,fleet)
+  const check=async(n,size)=>{
+    body.instanceMatrix.needsUpdate=true
+    render()
+    await qa.ready('applied')
+    assert.equal(batches.length,n)
+    assert.equal(batches.at(-1).length,size)
+  }
+  await check(1,1)
+  // The driving model streams further than the 96 m light field and
+  // 32 m tracing margin. Its outlying rows are absent from the bake.
+  fleet.parked=[3]
+  await check(1,1)
+  fleet.parked[0]=2
+  await check(1,1)
+  place(1,81)
+  await check(2,2)
+  place(1,80)
+  await check(3,2)
+  body.setColorAt(1,new T.Color(.5,.25,.25))
+  await check(4,2)
+  place(2,5)
+  await check(4,2) // Moving traffic shares the buffer beyond parked[0].
+  group.position.x=-6
+  await check(5,2)
+  group.visible=false
+  await check(6,0)
+  group.visible=true
+  await check(7,2)
+  place(0,100)
+  place(1,100,120)
+  await check(8,0)
+  fleet.parked[0]=0
+  await check(8,0)
+})
+
 test('shared material hooks, local contacts, nested views and paired control survive cleanup and context loss',async t=>{
   const {scene,lens,render,qa}=setup(t)
   const m=new T.MeshStandardMaterial(),surface=m.onBeforeCompile,key=m.customProgramCacheKey
