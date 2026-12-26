@@ -48,6 +48,7 @@ export type GroundMaterials=Readonly<{
   // reads `at(contact).tyre` and `.drag` for its forces, which arrive through
   // the physics service and are never multiplied by ours as well.
   handling:Tyres['handling']
+  patch:Tyres['patch']
 }>
 
 // Metres from the player within which every wheel of a car reads for itself.
@@ -176,7 +177,7 @@ export default {
       tyres.stop();steps.stop();resolver.stop();holds.stop()
     })
     const service:GroundMaterials=Object.freeze({at:resolver.at,kinds:table,refine,replace:holds.replace,
-      onStep:steps.onStep,onTyre:tyres.onTyre,rolling:tyres.rolling,handling:tyres.handling})
+      onStep:steps.onStep,onTyre:tyres.onTyre,rolling:tyres.rolling,patch:tyres.patch,handling:tyres.handling})
     if(['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')){
       const standing=()=>{
         if(!p.grounded&&!p.swimming)return null

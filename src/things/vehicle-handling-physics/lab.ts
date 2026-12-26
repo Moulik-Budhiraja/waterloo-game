@@ -10,7 +10,7 @@ import {check,clamp,type Vec} from '../physics-and-ragdoll/shapes.ts'
 import {family} from '../../road-contact.ts'
 import type {Build,Car} from '../../stalls.ts'
 import {lookup,properties,register,rowFor,rows} from './rows.ts'
-import {initial,attitude,solve,type Control,type Surface} from './model.ts'
+import {roads,initial,attitude,solve,type Control,type Surface} from './model.ts'
 import {bench,loads} from './bench.ts'
 
 const sizes:Record<string,Vec>={minivan:[5.15,2,1.73],pickup:[5.89,2.03,1.96],boxtruck:[7,2.4,3.1],bus:[12.19,2.59,3.15]}
@@ -63,7 +63,7 @@ export function install(ctx:Context,fixture:Group){
       steering.set(e.car.matrix,e.state)
       const drive=ctx.city.drive
       if(e.car===drive.car&&drive.moving)drive.moving.brake=Number(!!input.brake)
-      return solve(r,e.cg,e.state,b,sample,input,surface,wind,lane?{...request,...lane}:undefined)
+      return solve(r,e.cg,e.state,b,sample,input,surface,wind,lane?{...request,...lane}:undefined,surface?undefined:roads.get(ctx.physics))
     })
   }
   function reset(){

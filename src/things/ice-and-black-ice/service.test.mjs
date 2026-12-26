@@ -163,3 +163,48 @@ test('adjacent cells can break independently but glaze, black ice and treated po
   assert.equal(service.sample(hit).crack,null)
   assert.equal(service.sample(other).crack.x,other.x)
 })
+
+test('specialist readers share one committed strike, can decline and leave without a stale pose',t=>{
+  const {qa,service}=scene(t)
+  qa.reset('E','Clear')
+  qa.force({pool:'shared',I:.25})
+  const log=[]
+  const events=service.subscribe('weather-reactions',e=>log.push(e.type))
+  assert.throws(()=>service.subscribe('weather-reactions',()=>{}))
+  const release=service.claimResponse('ice-and-snow-footing','player',e=>{
+    assert.ok(Object.isFrozen(e))
+    assert.equal(e.H,1)
+    assert.equal(e.treatment,0)
+    assert.equal(e.snowDepthM,0)
+    assert.ok(e.contact)
+    log.push('read')
+    return {accepted:true}
+  })
+  const row={actor:'player',foot:'right',point:hit,step:0,speed:2,yaw:0}
+  qa.strike([row,row])
+  assert.deepEqual(log,['read','strike','crack'])
+  release();release();events();events()
+  assert.deepEqual(qa.bindings(),{owners:[],sources:[],listeners:[]})
+  qa.strike([{...row,step:1}])
+  assert.equal(qa.motion().events.filter(e=>e.type==='crack').length,1)
+  assert.equal(log.length,3)
+})
+
+test('glaze observer samples a wire without footing and cannot feed a missing icicle receipt',t=>{
+  const {qa,service}=scene(t)
+  qa.reset('E','Clear')
+  const wire={...hit,y:10,level:'wire',owner:'power',part:'wire',normal:[0,1,0],family:'metal'}
+  const values=[]
+  const remove=service.subscribe('ice-storm-glaze',()=>values.push(service.sample(wire)))
+  const melt={point:hit,instant:epoch,phase:'solid',material:'pavers',level:'ground',part:'wrong',id:'tip',litres:.01}
+  assert.equal(service.acceptMelt(melt),'missingSupport')
+  assert.equal(service.acceptMelt({...melt,part:'walk'}),'accepted')
+  assert.equal(service.acceptMelt({...melt,part:'walk'}),'duplicate')
+  assert.equal(values.length,1)
+  assert.equal(values[0].I,0)
+  assert.equal(values[0].G,0)
+  assert.equal(values[0].contactC,-4)
+  remove();remove()
+  qa.force({T:.2})
+  assert.equal(values.length,1)
+})

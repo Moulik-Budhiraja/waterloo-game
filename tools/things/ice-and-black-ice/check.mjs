@@ -1,4 +1,5 @@
-// Use a fresh output directory outside source and one location per process (E or P).
+// Use a fresh output directory outside source and one location per process (E, P, R or D).
+import {roadChecks,drive,audit} from "./roads.mjs"
 import {pedestrians,recovery} from './pedestrians.mjs'
 import {withViewBuild} from '../../build.mjs'
 import {select} from '../capture-harness/schema.mjs'
@@ -32,8 +33,10 @@ assert(!dir.startsWith(process.cwd()+sep))
 mkdirSync(dir)
 const c=select('design/specs/capture-harness.md','quad')
 Object.assign(c,{ticks:2,inputs:[],stills:[0],level:'ground',sky:'Clear',when:'2026-01-15T13:00:00-05:00',seed:17})
-assert.ok(['E','P'].includes(process.argv[3]),'Pass E or P after the output path')
+assert.ok(['E','P','R','D'].includes(process.argv[3]),'Pass E, P, R or D after the output path')
 const rows=[
+  ['R',[76,-300,.68,.32],[76,34,-285],[0,1.107149]],
+  ['D',[960,474,.812,.24],[960,14,484],[0,1.08]],
   ['E',[165.0124,-371.311,1.4,.16],[169.0124,13.002,-366.311],[.59,.47]],
   ['P',[30.577515,-50.409903,-.08,.27],[33,10,-48],[.34,.78]],
 ]
@@ -70,6 +73,11 @@ await withViewBuild(dir,async root=>{
       if(id==='P')views.push({id:'shoe',type:'fixed',at:[29.8,4.65,-55.1],angles:[-2.334,.58]})
       if(id==='E')views.push({id:'high',type:'fixed',at:[165.0124,126.002,-356.311],angles:[0,1.44]})
 
+      if(process.argv[4]==='car'){
+        await drive(page,dir,pose,views)
+        await page.evaluate(()=>__take.close())
+        continue
+      }
       const checks=[]
       for(const rain of id==='E'&&process.argv[4]!=='recovery'?(process.argv[4]==='pedestrians'?[false,true]:[true,false]):[false]){
         const label=id+(rain?'Glaze':'Clear')
@@ -86,6 +94,10 @@ await withViewBuild(dir,async root=>{
           await capture.prepare({'surface-weather-layer':{row:weather},'ice-and-black-ice':{letter:id,weather}},17)
           await capture.ready(['environment-state/published','surface-weather-layer/committed','ice-and-black-ice/committed'])
           const q=walk.iceQA
+          if(id==='D'||id==='R'){
+            const h=walk.plan.terrain.surfaces.groundAt(...(id==='D'?[960,474,'deck-2']:[76,-300]))
+            return [{hit:h,ice:q.probe(h),feel:walk.groundFeel.at(h)}]
+          }
           const points=id==='E'?[[165.0124,-371.311],[160.98249,-378.7517]]:[[q.trace().shoe.x,q.trace().shoe.z]]
           return points.map(([x,z])=>{
             const h=walk.plan.terrain.surfaces.groundAt(x,z)
@@ -105,6 +117,15 @@ await withViewBuild(dir,async root=>{
         const out={samples,frame,draws:{}}
         const save=()=>writeFileSync(join(dir,label+'.json'),JSON.stringify(out,null,2)+'\n')
         save()
+        if(['scan','reverse'].includes(process.argv[4])){
+          await audit(page,dir,process.argv[4]==='reverse')
+          break
+        }
+        if(id==='D'||id==='R'){
+          out.road=await roadChecks(page,id)
+          console.log('Phase witnesses',out.road.rows)
+          save()
+        }
         if(process.argv[4]==='recovery'){
           await recovery(page,dir,pose,views)
           break
@@ -133,12 +154,19 @@ await withViewBuild(dir,async root=>{
           })
           console.log('pool',out.pool.result.map(v=>[v.pool,v.I,v.H]),out.pool.trace)
           save()
-          await page.evaluate(async()=>{
+          out.cells=await page.evaluate(async()=>{
             const q=walk.iceQA
             q.reset('E','Clear')
+            q.shadeRay('clear')
             q.force({bounds:[163,-373.25,167,-369.25],I:.25})
             await q.ready()
+            return Array.from({length:25},(_,i)=>{
+              const h=walk.plan.terrain.surfaces.groundAt(164.375+.25*(i%5),-371.875+.25*Math.floor(i/5))
+              return [h.part,q.probe(h).H,walk.surfaceWeatherQA.worldDiagnostic(h).ice]
+            })
           })
+          save()
+          assert.ok(out.cells.every(([,a,b])=>a===1&&Math.abs(b-1)<.005))
         }
         if(id==='P'){
           out.outlet=await page.evaluate(async()=>{
@@ -168,14 +196,14 @@ await withViewBuild(dir,async root=>{
           const records={}
           // Warm both states at this camera, including exposure, roof and
           // precipitation targets, before counting any lens work.
-          for(const mode of ['auto','disabled']){
+          for(const mode of id==='R'||id==='D'?['auto','auto']:['auto','disabled']){
             await page.evaluate(async mode=>{
               walk.iceQA.detail(mode)
               await walk.iceQA.ready()
             },mode)
             await page.evaluate(draw,{view,tick:0,control:true})
           }
-          for(const mode of ['disabled','auto','constrained','full']){
+          for(const mode of id==='R'||id==='D'?['auto','constrained','full']:['disabled','auto','constrained','full']){
             await page.evaluate(async mode=>{
               const q=walk.iceQA
               q.detail(mode);await q.ready()
@@ -200,6 +228,23 @@ await withViewBuild(dir,async root=>{
           out.draws[view.id]=records
           save()
         }
+        if(id==='E'&&!rain&&process.argv[4]==='cost'){
+          out.flight={}
+          for(const mode of ['auto','constrained','full']){
+            const data=await page.evaluate(async mode=>{
+              const q=walk.surfaceWeatherQA
+              walk.iceQA.detail(mode)
+              q.mode(true,mode)
+              await q.ready()
+              return q.flight()
+            },mode)
+            const path=join(dir,'flight-'+mode+'.png')
+            writeFileSync(path,Buffer.from(data,'base64'))
+            out.flight[mode]=await difference(join(dir,'flight-auto.png'),path)
+            save()
+            assert.ok(out.flight[mode].max<=1)
+          }
+        }
         out.probes=await page.evaluate(async({samples,rain})=>{
           const q=walk.iceQA
           const reads=samples.map(({hit})=>({cpu:q.probe(hit),gpu:walk.surfaceWeatherQA.worldDiagnostic(hit)}))
@@ -221,7 +266,7 @@ await withViewBuild(dir,async root=>{
         console.log('readback',out.probes.reads.map(v=>[v.cpu.H,v.gpu.ice]))
         checks.push(()=>{
           for(const records of Object.values(out.draws))for(const r of Object.values(records)){
-            for(const k of ['calls','triangles','draws','passes'])assert.equal(r[k],records.disabled[k])
+            for(const k of ['calls','triangles','draws','passes'])assert.equal(r[k],(records.disabled??records.auto)[k])
             assert.equal(r.gl,0)
             assert.ok(!r.diff||r.diff.max<=1)
             assert.ok(r.stats.bytes<=8388608)
@@ -242,7 +287,7 @@ await withViewBuild(dir,async root=>{
             assert.equal(ice.J,1)
             assert.deepEqual(receipts,['accepted','duplicate'])
             assert.ok(Math.abs(balance.error)<1e-8)
-          }else{
+          }else if(id==='E'){
             const {result,rejected,late,retry,restored,stopped}=out.pool
             assert.equal(result[0].pool,null)
             assert.ok(result[1].pool)
@@ -252,7 +297,23 @@ await withViewBuild(dir,async root=>{
           }
         })
       }
-      if(id==='P'||process.argv[4]==='pedestrians'){
+      if(id==='R'&&process.argv[4]==='brakes')await drive(page,dir,pose,views)
+      if(id==='D'){
+        const result=await page.evaluate(async pose=>{
+          const q=walk.iceQA,g=walk.plan.terrain.surfaces
+          const before=q.probe(g.groundAt(960,474,'deck-2'))
+          const terrain=walk.terrain
+          terrain.drop(terrain.tiles.get('3_1'))
+          const absent=!g.groundAt(960,474,'deck-2')
+          await terrain.load(3,1)
+          await __take.drain()
+          await q.ready()
+          return {before,absent,after:q.probe(g.groundAt(960,474,'deck-2'))}
+        },pose)
+        writeFileSync(join(dir,'travel.json'),JSON.stringify(result,null,2)+'\n')
+        assert.ok(result.absent&&result.before.I===result.after.I&&result.before.triangle===result.after.triangle)
+      }
+      if(id==='P'||['pedestrians','cost'].includes(process.argv[4])){
         const {png,records}=await page.evaluate(()=>walk.surfaceWeatherQA.rig())
         writeFileSync(join(dir,'bench.png'),Buffer.from(png,'base64'))
         writeFileSync(join(dir,'bench.json'),JSON.stringify(records,null,2)+'\n')

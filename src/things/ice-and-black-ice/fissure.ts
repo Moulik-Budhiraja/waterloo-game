@@ -27,10 +27,9 @@ vec3 iceScatter(vec3 base,vec3 p,float H){
   float width=max(.0001,max(length(dFdx(p.xz)),length(dFdy(p.xz))));
   if(iceBroken==0||H<=0.)return base;
   vec2 q=p.xz*4.,page=floor(q/64.);
-  for(int i=0;i<swCount;i++){
-    vec4 e=swPages[i];
-    if(any(notEqual(e.xy,page))||p.y<swHeights[i].x-.05||p.y>swHeights[i].y+.2)continue;
-    ivec2 uv=ivec2(e.zw+floor(q)-page*64.)+ivec2(1,265);
+  vec2 origin;
+  if(swPage(page,p.y,origin)){
+    ivec2 uv=ivec2(origin+floor(q)-page*64.)+ivec2(1,1+textureSize(swLocal,0).x);
     if(texelFetch(swLocal,uv,0).a<.25)return base;
     float mask=0.;
     for(int j=-1;j<=1;j++)for(int k=-1;k<=1;k++){
@@ -46,10 +45,10 @@ vec3 iceScatter(vec3 base,vec3 p,float H){
 }
 `
 export function paving(stage:SurfaceStage,iceBroken:{value:number}){
-  return stage.pavingFinish({version:'fissure-2',compile(shader,role){
+  return stage.pavingFinish({version:'fissure-3',compile(shader,role){
     Object.assign(shader.uniforms,{iceBroken})
     const base=role==='fields'?'value':'diffuseColor.rgb'
-    const h=role==='fields'?'swRaw.y':'swPaving?swRaw.y:0.'
+    const h=role==='fields'?'swRaw.y':'(swPaving||swDeck)?swRaw.y:0.'
     shader.fragmentShader=shader.fragmentShader.replace('void main() {',code+'\nvoid main() {')
       .replace('swColour('+base+',','swColour(iceScatter('+base+',vPoint,'+h+'),')
   }})
