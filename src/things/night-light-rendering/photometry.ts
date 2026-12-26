@@ -20,15 +20,28 @@ export function requireLight(test:unknown):asserts test{
 export const name=(v:string)=>typeof v==='string'&&!!v.trim()
 export const finite=(v:number)=>Number.isFinite(v)&&Number.isFinite(Math.fround(v))&&(!v||!!Math.fround(v))
 export const unit=(v:number)=>finite(v)&&v>=0&&v<=1
-export function point(p:Vec){
-  requireLight(p&&[p.x,p.y,p.z].every(finite))
-  return Object.freeze({x:p.x,y:p.y,z:p.z})
+function vector(x:number,y:number,z:number){
+  requireLight(finite(x)&&finite(y)&&finite(z))
+  return Object.freeze({x,y,z})
 }
+export function point(p:Vec){
+  requireLight(p)
+  return vector(p.x,p.y,p.z)
+}
+// Share only frozen results. A negative zero in an axis must survive normalization.
+const upVector=vector(0,1,0),downVector=vector(0,-1,0)
 const dot=(a:Vec,b:Vec)=>a.x*b.x+a.y*b.y+a.z*b.z
 export function normalize(p:Vec){
-  const {x,y,z}=point(p),length=Math.hypot(x,y,z)
+  requireLight(p)
+  const {x,y,z}=p
+  requireLight(finite(x)&&finite(y)&&finite(z))
+  if(Object.is(x,0)&&Object.is(z,0)){
+    if(y===1)return upVector
+    if(y===-1)return downVector
+  }
+  const length=Math.hypot(x,y,z)
   requireLight(length>0)
-  return point({x:x/length,y:y/length,z:z/length})
+  return vector(x/length,y/length,z/length)
 }
 const anchors:readonly [number,...RGB][]=[
   [1800,1,.28,.05],[3000,1,.695,.392],[4000,1,.82,.62],[6500,1,1,1],[10000,.62,.76,1]
@@ -44,6 +57,7 @@ export function colour(k:number):RGB{
   const channel=(j:number)=>t===1?b[j]:a[j]+t*(b[j]-a[j])
   return [channel(1),channel(2),channel(3)]
 }
+const warm=Object.freeze(colour(3000)),cool=Object.freeze(colour(6500))
 export function attenuation(d:number,r:number){
   return Math.max(0,1-(d/r)**4)/Math.max(d*d,.25)
 }
@@ -67,16 +81,21 @@ export function source(owner:string,input:Fixture,twilight:number):Source{
     dimmer=1,gate='owner',enabled=true,halo=true}=input
   requireLight(name(id)&&name(key)&&name(world)&&Number.isSafeInteger(level)&&
     finite(r)&&r>=1&&finite(r*r)&&finite(candela)&&candela>=0&&finite(4*candela)&&
-    unit(dimmer)&&finite(candela*dimmer)&&['owner','automatic'].includes(gate)&&
+    unit(dimmer)&&finite(candela*dimmer)&&(gate==='owner'||gate==='automatic')&&
     typeof enabled==='boolean'&&typeof halo==='boolean'&&
-    ['point','spot','rectangle'].includes(kind)&&evidence&&typeof evidence==='object'&&!Array.isArray(evidence)&&
-    Object.keys(evidence).length&&Object.entries(evidence).every(([k,v])=>name(k)&&name(v)))
-  for(const field of [input.circuit,input.face,input.socket,input.visibility])requireLight(field===undefined||name(field))
+    (kind==='point'||kind==='spot'||kind==='rectangle')&&evidence&&typeof evidence==='object'&&!Array.isArray(evidence))
+  const labels=Object.keys(evidence)
+  requireLight(labels.length)
+  for(let i=0;i<labels.length;i++)requireLight(name(labels[i])&&name(evidence[labels[i]]))
+  const {circuit,face,socket,visibility}=input
+  requireLight((circuit===undefined||name(circuit))&&(face===undefined||name(face))&&
+    (socket===undefined||name(socket))&&(visibility===undefined||name(visibility)))
   requireLight(input.inferred===undefined||typeof input.inferred==='boolean')
   requireLight((kelvin===undefined)!==(linearRGB===undefined))
   if(linearRGB!==undefined)requireLight(Array.isArray(linearRGB)&&linearRGB.length===3&&
-    [0,1,2].every(i=>unit(linearRGB[i]))&&Math.max(...linearRGB)===1)
-  const tint:RGB=linearRGB?[linearRGB[0],linearRGB[1],linearRGB[2]]:colour(kelvin!)
+    unit(linearRGB[0])&&unit(linearRGB[1])&&unit(linearRGB[2])&&Math.max(linearRGB[0],linearRGB[1],linearRGB[2])===1)
+  const tint:RGB=linearRGB?[linearRGB[0],linearRGB[1],linearRGB[2]]:
+    kelvin===3000?warm:kelvin===6500?cool:colour(kelvin!)
   const position=point(input.position)
   const axis=input.axis===undefined?undefined:normalize(input.axis)
   const up=input.up===undefined?undefined:normalize(input.up)
@@ -94,17 +113,17 @@ export function source(owner:string,input:Fixture,twilight:number):Source{
     requireLight(axis&&up&&Math.abs(dot(axis,up))<=1e-6&&width&&height&&finite(width)&&width>0&&finite(height)&&height>0)
     const right={x:axis.y*up.z-axis.z*up.y,y:axis.z*up.x-axis.x*up.z,z:axis.x*up.y-axis.y*up.x}
     samples=[]
-    for(const u of [-width/4,width/4])for(const v of [-height/4,height/4]){
-      const at=(k:keyof Vec)=>position[k]+right[k]*u+up[k]*v
-      samples.push(point({x:at('x'),y:at('y'),z:at('z')}))
+    for(let i=0;i<4;i++){
+      const u=(i<2?-width:width)/4,v=(i%2?height:-height)/4
+      samples.push(vector(position.x+right.x*u+up.x*v,position.y+right.y*u+up.y*v,position.z+right.z*u+up.z*v))
     }
   }
   const effectiveCandela=enabled?candela*dimmer*(gate==='automatic'?twilight:1):0
   requireLight(finite(effectiveCandela)&&finite(effectiveCandela/(20*samples.length))&&
-    tint.every(c=>finite(c*effectiveCandela)))
+    finite(tint[0]*effectiveCandela)&&finite(tint[1]*effectiveCandela)&&finite(tint[2]*effectiveCandela))
   const record={...input,owner,position,dimmer,gate,halo,enabled,effectiveCandela,
-    ...(axis?{axis}:{}),...(up?{up}:{}),samples:Object.freeze(samples),tint:Object.freeze(tint),
-    ...(linearRGB?{linearRGB:tint}:{}),evidence:Object.freeze({...evidence})}
+    ...(axis?{axis}:undefined),...(up?{up}:undefined),samples:Object.freeze(samples),tint:Object.freeze(tint),
+    ...(linearRGB?{linearRGB:tint}:undefined),evidence:Object.freeze({...evidence})}
   return Object.freeze(record)
 }
 
@@ -127,10 +146,12 @@ export function resolve(sources:readonly Source[],p:Point,normal?:Vec,trace?:Tra
   point(p)
   const n=normal&&normalize(normal),ids:string[]=[],linearRGB:[number,number,number]=[0,0,0]
   let lux=0
-  for(const s of sources){
+  for(let i=0;i<sources.length;i++){
+    const s=sources[i]
     if(!s.effectiveCandela||s.world!==(p.world??world)||p.level!==undefined&&p.level!==s.level)continue
     let total=0
-    for(const a of s.samples){
+    for(let j=0;j<s.samples.length;j++){
+      const a=s.samples[j]
       const x=p.x-a.x,y=p.y-a.y,z=p.z-a.z,d=Math.hypot(x,y,z)
       if(d>=s.rangeM)continue
       let gain=1

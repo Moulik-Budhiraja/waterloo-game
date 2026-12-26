@@ -30,9 +30,14 @@ type Inputs={
 const cmp=(a:string,b:string)=>a===b?0:a<b?-1:1
 export const identity=(s:Source)=>s.owner+'/'+s.id
 function intersects(s:Source,{min,max}:Bounds){
-  for(const p of s.samples){
-    const x=Math.max(min.x-p.x,0,p.x-max.x),y=Math.max(min.y-p.y,0,p.y-max.y),z=Math.max(min.z-p.z,0,p.z-max.z)
-    if(x*x+y*y+z*z<=s.rangeM*s.rangeM)return true
+  const rr=s.rangeM*s.rangeM
+  for(let i=0;i<s.samples.length;i++){
+    const p=s.samples[i],x=Math.max(min.x-p.x,0,p.x-max.x)
+    if(x*x>rr)continue
+    const z=Math.max(min.z-p.z,0,p.z-max.z)
+    if(z*z>rr)continue
+    const y=Math.max(min.y-p.y,0,p.y-max.y)
+    if(x*x+y*y+z*z<=rr)return true
   }
   return false
 }
@@ -43,23 +48,39 @@ const cell=(n:number)=>Math.floor(n/16)
 const reach=(s:Source)=>s.rangeM+(s.width||s.height?Math.hypot(s.width??0,s.height??0)/4:0)
 const overflow=(p:Vec,r:number)=>r>256||Math.max(Math.abs(p.x),Math.abs(p.z))>1e12
 function index(sources:readonly Source[]){
-  const bins=new Map<number,Map<number,Source[]>>(),broad:Source[]=[]
-  for(const s of sources){
-    const r=reach(s),p=s.position
+  // Keep the ordered east-west columns, but store the north-south span
+  // only once per source. Most occupied cells never receive a CPU probe.
+  type Column={ids:number[],hits?:Map<number,Source[]>}
+  const columns=new Map<number,Column>(),broad:Source[]=[]
+  const spans=new Float64Array(2*sources.length)
+  for(let i=0;i<sources.length;i++){
+    const s=sources[i],r=reach(s),p=s.position
     if(overflow(p,r)){broad.push(s);continue}
-    for(let x=cell(p.x-r);x<=cell(p.x+r);x++){
-      let column=bins.get(x)
-      if(!column)bins.set(x,column=new Map())
-      for(let z=cell(p.z-r);z<=cell(p.z+r);z++){
-        let list=column.get(z)
-        if(!list)column.set(z,list=[])
-        list.push(s)
-      }
+    spans[2*i]=cell(p.z-r)
+    spans[2*i+1]=cell(p.z+r)
+    for(let x=cell(p.x-r),end=cell(p.x+r);x<=end;x++){
+      const column=columns.get(x)
+      if(column)column.ids.push(i)
+      else columns.set(x,{ids:[i]})
     }
   }
+  let x=NaN,z=NaN,last:Sources=[]
   return (p:Point)=>{
-    const nearby=bins.get(cell(p.x))?.get(cell(p.z))??[]
-    return broad.length?[...nearby,...broad].sort(compare):nearby
+    const i=cell(p.x),j=cell(p.z)
+    if(x===i&&z===j)return last
+    x=i;z=j
+    const column=columns.get(i)
+    if(!column)return last=broad
+    let nearby=column.hits?.get(j)
+    if(!nearby){
+      nearby=[]
+      for(let k=0;k<column.ids.length;k++){
+        const n=column.ids[k]
+        if(spans[2*n]<=j&&j<=spans[2*n+1])nearby.push(sources[n])
+      }
+      if(nearby.length)(column.hits??=new Map()).set(j,nearby)
+    }
+    return last=merge(nearby,broad)
   }
 }
 const compare=(a:Source,b:Source)=>cmp(a.owner,b.owner)||cmp(a.id,b.id)
@@ -308,27 +329,35 @@ export function registry(options:Inputs={}){
     }
     const hidden=new Set(next?retired:[])
     for(const [name,keys] of suppressed)if(name!==owner)for(const key of keys)hidden.add(key)
-    const winners=new Map<string,Source>(),physical=new Set<string>()
-    for(const [key,row] of owners)for(const s of (key===owner?next?.values()??[]:row.values())){
-      const kind=(s.inferred?'inferred/':'explicit/')+s.key
-      requireLight(!physical.has(kind))
-      physical.add(kind)
+    const winners=new Map<string,Source>(),inferred=new Set<string>(),explicit=new Set<string>()
+    function take(s:Source){
+      const keys=s.inferred?inferred:explicit
+      requireLight(!keys.has(s.key))
+      keys.add(s.key)
       if(!s.inferred||!hidden.has(s.key)&&!winners.has(s.key))winners.set(s.key,s)
     }
-    for(const key of winners.keys())hidden.add(key)
+    for(const [key,row] of owners)(key===owner?next:row)?.forEach(take)
+    // Keep the two uniqueness checks separate until every owner passes.
+    // Their union and the retired keys hide exactly the same moving lamps.
+    const excluded=inferred
+    explicit.forEach(key=>excluded.add(key))
+    hidden.forEach(key=>excluded.add(key))
     const sorted=Object.freeze([...winners.values()].sort(compare))
     // A survey replacement can touch thousands of lamps. Both snapshots
     // are already sorted and each owner publishes at most one row per id.
-    const added:string[]=[],changed:string[]=[],removed:string[]=[]
+    const added:string[]=[],changed:string[]=[],removed:string[]=[],switched:string[]=[]
     let i=0
-    for(const s of sorted){
+    for(let j=0;j<sorted.length;j++){
+      const s=sorted[j]
       while(i<rows.length&&compare(rows[i],s)<0)removed.push(identity(rows[i++]))
-      if(i===rows.length||compare(rows[i],s)>0)added.push(identity(s))
-      else if(rows[i++]!==s)changed.push(identity(s))
+      const key=identity(s)
+      if(i===rows.length||compare(rows[i],s)>0)added.push(key)
+      else if(rows[i++]!==s)changed.push(key)
+      if(s.gate==='automatic'&&s.effectiveCandela>0)switched.push(key)
     }
     while(i<rows.length)removed.push(identity(rows[i++]))
     // Hold a separate map across survey callbacks, which may submit poses.
-    const update=stageMotion(new Map(motion),hidden,added,changed,removed)
+    const update=stageMotion(new Map(motion),excluded,added,changed,removed)
     if(added.length||changed.length||removed.length){
       const commit=options.stage?.(sorted)
       committing=true
@@ -337,9 +366,9 @@ export function registry(options:Inputs={}){
         update()
         rows=sorted;fixed=winners;reset()
         near=undefined
-        automatic=sorted.filter(s=>s.gate==='automatic'&&s.effectiveCandela>0).map(identity)
+        automatic=switched
       }finally{committing=false}
-    }else overrides=hidden
+    }else overrides=excluded
     if(next){
       owners.set(owner,next)
       suppressed.set(owner,retired)

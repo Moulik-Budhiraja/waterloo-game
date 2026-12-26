@@ -81,7 +81,7 @@ function sections(w:Obstacle){
 // frames. Reuse the broad phase only. Re-test its exact distance and height
 // against every candidate, and always rebuild the moving body mask.
 type Neighbours={x:number,z:number,r:number,near:Obstacle[],generation:number}
-type Tile={x:number,z:number,endX:number,endZ:number,list:Obstacle[],input?:Array<Obstacle|null>}
+type Tile={x:number,z:number,endX:number,endZ:number,list:Obstacle[],input?:Uint16Array|Uint32Array}
 // Consecutive district surveys usually see the same outdoor walls. Retain
 // at most one survey of raw references. Geometry, pane cuts and distance
 // are checked anew, including changes made to a wall in place.
@@ -90,14 +90,15 @@ function unchanged(grids:Grid<Obstacle>[],tile:Tile){
   const {input,x,z,endX,endZ}=tile
   if(!input)return false
   let n=0
-  for(const grid of grids){
+  for(let g=0;g<grids.length;g++){
+    const grid=grids[g]
     for(let i=x;i<=endX;i++)for(let j=z;j<=endZ;j++){
       const row=grid.cells.get(i*16384+j)
-      if(row)for(let k=0;k<row.length;k++)if(input[n++]!==row[k])return false
+      if(row)for(let k=0;k<row.length;k++)if(tile.list[input[n++]-1]!==row[k])return false
     }
     // Duplicates are removed within each grid only. A move across the
     // boundary can change the result even when the order stays the same.
-    if(input[n++]!==null)return false
+    if(input[n++]!==0)return false
   }
   return n===input.length
 }
@@ -112,7 +113,11 @@ function tiles(grids:Grid<Obstacle>[],optics?:Optics){
   // Larger surveys still get a complete lookup within this build.
   let room=optics?262144:0
   if(optics)previous.set(optics,cache)
-  const seen=new Set<Obstacle>()
+  // Number each distinct wall once per grid. A tile stores the original
+  // sequence as one-based indices into its list, with zero between grids.
+  // The serial lets a new grid reuse the map without clearing it.
+  const seen=new Map<Obstacle,number>(),indices:number[]=[]
+  let serial=0
   return (p:Source['position'],r:number)=>{
     const x=Math.floor((p.x-r)/size),z=Math.floor((p.z-r)/size)
     const endX=Math.floor((p.x+r)/size),endZ=Math.floor((p.z+r)/size)
@@ -126,25 +131,35 @@ function tiles(grids:Grid<Obstacle>[],optics?:Optics){
       cache.set(key,tile)
       return tile.list
     }
-    let input:Array<Obstacle|null>|undefined=room>=grids.length?[]:undefined
+    const first=serial
+    let record=room>=grids.length,n=0
     const list:Obstacle[]=[]
-    for(const grid of grids){
-      seen.clear()
+    for(let g=0;g<grids.length;g++){
+      const grid=grids[g]
+      const begin=serial
       for(let i=x;i<=endX;i++)for(let j=z;j<=endZ;j++){
         const row=grid.cells.get(i*16384+j)
         if(!row)continue
-        if(input&&input.length+row.length+grids.length>room)input=undefined
-        for(const w of row){
-          input?.push(w)
-          if(seen.has(w))continue
-          seen.add(w)
-          list.push(w)
+        if(record&&n+row.length+grids.length>room)record=false
+        for(let k=0;k<row.length;k++){
+          const w=row[k]
+          let id=seen.get(w)
+          if(id===undefined||id<=begin){
+            list.push(w)
+            id=++serial
+            seen.set(w,id)
+          }
+          if(record)indices[n++]=id-first
         }
       }
-      input?.push(null)
+      if(record)indices[n++]=0
     }
-    if(input)room-=input.length
-    else if(optics){previous.delete(optics);room=0}
+    let input:Uint16Array|Uint32Array|undefined
+    if(record){
+      input=list.length>65535?new Uint32Array(n):new Uint16Array(n)
+      for(let i=0;i<n;i++)input[i]=indices[i]
+      room-=n
+    }else if(optics){previous.delete(optics);room=0}
     cache.set(key,{x,z,endX,endZ,list,input})
     return list
   }
@@ -218,10 +233,20 @@ export class Neighbourhoods {
     return row.near
   }
 }
+// Static surveys can fill thousands of halos. Write straight into their
+// final float buffer instead of growing a temporary array of doubles.
+function haloData(sources:readonly Source[]){
+  let size=0
+  for(let i=0;i<sources.length;i++){
+    const s=sources[i]
+    if(s.world===world&&s.halo&&s.enabled&&s.candela*s.dimmer>0)size+=glowStride
+  }
+  return new Float32Array(size)
+}
 export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly Obstacle[],optics?:Optics,cache?:Neighbourhoods,
   buffers?:MotionBuffers,focus?:Focus,tail=0){
   const samples=buffers?.samples??[],barriers=new Map<Obstacle,number>(),references=buffers?.refs??[]
-  const glows=buffers?.energy??[],ids:string[]=[]
+  const glows=buffers?.energy??haloData(sources),ids:string[]=[]
   let count=0,glow=0
   references.length=0
   let switched=false,switchedGlow=false
@@ -230,7 +255,8 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
   const groups=physics?[physics.walls,physics.headers,physics.outdoor]:[]
   const fixed=!moving?wallTiles(groups.map(b=>b.grid),optics):undefined
   cache?.begin()
-  for(const s of sources){
+  for(let source=0;source<sources.length;source++){
+    const s=sources[source]
     if(s.world!==world)continue
     const r=reach(s)
     if(s.gate==='owner'&&s.effectiveCandela>0){
@@ -252,12 +278,14 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
         }
       }else{
         if(optics&&local){
-          if(floors)for(const w of floors(p,r))link(w,p,r,!!moving,barriers,references,beam)
-          else for(const w of new Set(optics.slabs.around(p.x,p.z,r)))link(w,p,r,!!moving,barriers,references,beam)
+          if(floors){
+            const near=floors(p,r)
+            for(let i=0;i<near.length;i++)link(near[i],p,r,!!moving,barriers,references,beam)
+          }else for(const w of new Set(optics.slabs.around(p.x,p.z,r)))link(w,p,r,!!moving,barriers,references,beam)
         }
         if(local&&fixed&&s.enabled){
-          for(const candidates of fixed){
-            const list=candidates(p,r)
+          for(let group=0;group<fixed.length;group++){
+            const list=fixed[group](p,r)
             for(let i=0;i<list.length;i++){
               const w=list[i]
               if(w.slab)link(optics?.wall(w)??w,p,r,false,barriers,references)
@@ -285,7 +313,7 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
       glows[glow++]=axis?.x??0;glows[glow++]=axis?.y??0;glows[glow++]=axis?.z??0;glows[glow++]=area*s.dimmer
     }
   }
-  glows.length=glow
+  if(Array.isArray(glows))glows.length=glow
   samples.length=count
   cache?.end()
   if(moving)for(const w of moving){
@@ -321,14 +349,15 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
   const offset=4*page*Math.max(1,Math.ceil(samples.length/page))
   const {headers,lists}=mobile?.layout(4*samples.length)??{headers:offset,lists:offset+nx*nz}
   let walls=lists+(mobile?.texels??0)
-  for(const list of bins.values())walls+=Math.ceil(list.length/4)
+  bins.forEach(list=>{walls+=Math.ceil(list.length/4)})
   let refs=walls+barriers.size*2
   const masksByWall=new Map<Obstacle,ReturnType<typeof sections>>()
-  for(const w of barriers.keys())if(w.apertures||w.slab){
+  barriers.forEach((_,w)=>{
+    if(!w.apertures&&!w.slab)return
     const mask=sections(w)
     masksByWall.set(w,mask)
     refs+=1+mask.rows.length+mask.rows.reduce((n,row)=>n+row.length/4,0)
-  }
+  })
   const links=references.length+(mobile?.links??0)
   const end=refs+Math.ceil(links/4)
   // Bound the extra index to two MiB. Spend it on nearby tiles and rays
@@ -362,10 +391,10 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
   }
   if(rays){
     data.set(rays.data,rayStart)
-    for(const [i,offset] of rays.offsets)data[16*i+14]=-offset
+    rays.offsets.forEach((offset,i)=>{data[16*i+14]=-offset})
   }
   let next=lists
-  for(const [k,list] of bins){
+  bins.forEach((list,k)=>{
     data[4*(headers+k)]=next;data[4*(headers+k)+1]=list.length
     if(fine){
       data[4*(headers+k)+2]=fine.cells.get(k)??0
@@ -373,9 +402,9 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
     }
     data.set(list,next*4)
     next+=Math.ceil(list.length/4)
-  }
+  })
   let nextMask=walls+barriers.size*2
-  for(const [w,i] of barriers){
+  barriers.forEach((i,w)=>{
     const a=4*(walls+2*i)
     data[a]=w.a[0];data[a+1]=w.a[1];data[a+2]=w.b[0];data[a+3]=w.b[1]
     data[a+4]=w.base;data[a+5]=w.top;data[a+6]=w.r;data[a+7]=w.slab?-nextMask:w.apertures?nextMask:0
@@ -391,7 +420,7 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
         nextMask+=row.length/4
       }
     }
-  }
+  })
   for(let i=0;i<references.length;i++){
     const k=references[i]
     data[4*refs+i]=k<0?-(walls+2*(~k)):walls+2*k
@@ -401,8 +430,8 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
     rays.data.buffer.transfer?.(0)
   }
   mobile?.write(data,headers,lists,4*refs+references.length,walls,end,tables,cell,left,front)
-  return {data,height,tables,tableStart:end,baseHeight:Math.ceil(end/width),headers,switched,switchedGlow,grid:[left,front,nx,nz],cell,glows:new Float32Array(glows),ids,
-    samples:samples.length,barriers:barriers.size,links}
+  return {data,height,tables,tableStart:end,baseHeight:Math.ceil(end/width),headers,switched,switchedGlow,grid:[left,front,nx,nz],cell,
+    glows:glows instanceof Float32Array?glows:new Float32Array(glows),ids,samples:samples.length,barriers:barriers.size,links}
 }
 
 export function coarse(field:Field){
