@@ -93,10 +93,10 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:(p:Point)=>It
       }
     }finally{reading=false}
     if(writers.size&&(hit.key.startsWith('ground/')||hit.key.startsWith('room/'))){
-      // A full-field frost extension already supplies every fragment. Keep
-      // other channels in the sparse correction cache for this same cell.
-      const cached=writers.get('frost')?.field?{...values}:values
-      if(cached!==values)delete cached.frost
+      // A material-mapped contributor already reaches unvisited fragments.
+      // Echoing a point sample here would overwrite the whole half-metre cell.
+      const cached={...values}
+      for(const [channel,writer] of writers)if(writer.field)delete cached[channel]
       if(Object.keys(cached).length){
         contacts.set(hit.key,cached);contactRevision++
       }else if(contacts.delete(hit.key))contactRevision++
@@ -128,7 +128,7 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:(p:Point)=>It
     try{s=env.at({...q,surface})}finally{query=undefined}
     const {hit,values,sources}=request.result??resolveHit(request.p,s)
     const provenance={...hit.provenance,...sources}
-    const result={...hit,...values,provenance}
+    const result={...hit,...values,provenance,baseIce:hit.ice}
     for(const field of ['wetness','snowDepthM','ice'] as const){
       const origin=s.origins[field]
       if(origin==='pin'||origin==='durable'){
@@ -219,12 +219,13 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:(p:Point)=>It
     contribute(owner:string,channel:Channel,reader:Contributor['reader'],options?:{fullField?:boolean}){
       check();requireValid(validId(owner)&&typeof reader==='function'&&!writers.has(channel)&&
         ['wetness','snowDepthM','ice','frost'].includes(channel))
-      const entry={owner,reader,field:channel==='frost'&&options?.fullField}
+      const entry={owner,reader,field:options?.fullField}
       writers.set(channel,entry);clearContacts();env.invalidate(id)
       return ()=>{
         if(writers.get(channel)===entry){check();writers.delete(channel);clearContacts();env.invalidate(id)}
       }
     },
+    invalidate(){check();env.invalidate(id)},
     correct(rows:Correction[]){
       check()
       const saved=env.save().changes

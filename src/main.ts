@@ -51,6 +51,7 @@ import {groundFeelQA} from './things/ground-material-behaviour/thing.ts'
 import {forests} from "./things/surface-weather-layer/render.ts"
 import {morningQA} from "./things/frost-and-dew/thing.ts"
 import {surfaceWeatherQA} from "./things/surface-weather-layer/thing.ts"
+import {iceQA} from "./things/ice-and-black-ice/thing.ts"
 import {weatherQA} from "./things/weather-system/thing.ts"
 import {phenologyQA} from './things/seasonal-phenology/thing.ts'
 import {comfortQA} from "./things/temperature-and-comfort/thing.ts"
@@ -1549,6 +1550,7 @@ async function start(){
     get environmentQA(){return environmentQA(city)},
     get morningQA(){return morningQA(city)},
     get surfaceWeatherQA(){return surfaceWeatherQA(city)},
+    get iceQA(){return iceQA(city)},
     get weatherQA(){return weatherQA(city)},
     get phenologyQA(){return phenologyQA(city)},
     get snowQA(){return snowQA(city)},
