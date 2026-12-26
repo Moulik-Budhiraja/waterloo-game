@@ -133,22 +133,33 @@ function reading(revision:number,instant:number,view:View):Snapshot{
   })
 }
 
-// Most frames have no CPU probe at all. For a small number of nearby
-// lookups, filter the already ordered list instead of building every bucket.
-function mobileIndex(list:readonly Source[]){
-  let full:ReturnType<typeof index>|undefined,queries=0
+// A few CPU readers can cross several city blocks in one update. Building
+// thousands of short-lived buckets for those queries costs more than a scan
+// through the ordered cell extents. Project lazily, only on the first query
+// of the committed pose. Failed staging leaves the previous lookup intact.
+function mobileIndex(){
+  let rows:Sources|undefined,ranges=new Float64Array(0)
   let last:Source[]=[],x=NaN,z=NaN
-  return (p:Point)=>{
-    if(full)return full(p)
+  return (list:Sources,p:Point)=>{
     const i=cell(p.x),j=cell(p.z)
-    if(x===i&&z===j)return last
-    if(++queries>4)return (full=index(list))(p)
+    if(rows!==list){
+      if(ranges.length<4*list.length)ranges=new Float64Array(4*list.length)
+      for(let n=0,k=0;n<list.length;n++,k+=4){
+        const s=list[n],q=s.position,r=reach(s)
+        if(overflow(q,r)){
+          ranges[k]=ranges[k+2]=-Infinity
+          ranges[k+1]=ranges[k+3]=Infinity
+        }else{
+          ranges[k]=cell(q.x-r);ranges[k+1]=cell(q.x+r)
+          ranges[k+2]=cell(q.z-r);ranges[k+3]=cell(q.z+r)
+        }
+      }
+      rows=list
+    }else if(x===i&&z===j)return last
     x=i;z=j
     last=[]
-    for(const s of list){
-      const q=s.position,r=reach(s)
-      if(overflow(q,r)||cell(q.x-r)<=x&&cell(q.x+r)>=x&&cell(q.z-r)<=z&&cell(q.z+r)>=z)last.push(s)
-    }
+    for(let n=0,k=0;n<list.length;n++,k+=4)
+      if(ranges[k]<=i&&ranges[k+1]>=i&&ranges[k+2]<=j&&ranges[k+3]>=j)last.push(list[n])
     return last
   }
 }
@@ -193,7 +204,7 @@ export function registry(options:Inputs={}){
   }
   // Moving inference has its own small spatial index and GPU batch. Rebuilding
   // the street survey on every wheel turn would dominate the presentation.
-  let motion:Row=new Map(),active:Row=new Map(),movingNear=index([])
+  let motion:Row=new Map(),active:Row=new Map(),movingNear=mobileIndex()
   let overrides=new Set<string>(),fixed:Row=new Map()
   function stageMotion(next:Row,excluded:Set<string>,added:string[],changed:string[],removed:string[]){
     // Published maps are replaced as a unit. Only a suppressed moving
@@ -213,10 +224,9 @@ export function registry(options:Inputs={}){
     for(const s of active.values())if(!visible.has(s.key))removed.push(identity(s))
     const list=[...visible.values()].sort(compare)
     const commit=options.stageMotion?.(list)
-    const bins=mobileIndex(list)
     return ()=>{
       commit?.()
-      motion=next;active=visible;movingNear=bins;overrides=excluded
+      motion=next;active=visible;overrides=excluded
       if(moving.length!==list.length||list.some((s,i)=>s!==moving[i])){
         moving=list;lastProbe=undefined
       }
@@ -322,11 +332,11 @@ export function registry(options:Inputs={}){
       check()
       point(p)
       requireLight((p.world===undefined||name(p.world))&&(p.level===undefined||Number.isSafeInteger(p.level)))
-      const fixed=near(p),moving=movingNear(p)
-      if(lastProbe?.fixed!==fixed||lastProbe.moving!==moving){
+      const fixed=near(p),localRows=movingNear(moving,p)
+      if(lastProbe?.fixed!==fixed||lastProbe.moving!==localRows){
         const lights:Source[]=[]
-        for(const s of merge(fixed,moving))if(s.effectiveCandela&&(twilight||s.gate!=='automatic'))lights.push(local(s))
-        lastProbe={fixed,moving,lights}
+        for(const s of merge(fixed,localRows))if(s.effectiveCandela&&(twilight||s.gate!=='automatic'))lights.push(local(s))
+        lastProbe={fixed,moving:localRows,lights}
       }
       // Only the candidate set is reusable. A point, normal, projector or
       // occluder can change even between two reads of the same cell.
@@ -398,7 +408,7 @@ export function registry(options:Inputs={}){
       if(stopped)return
       stopped=true
       rows=[];moving=[];near=index(rows);snapshot=undefined;reset();automatic=[]
-      fixed.clear();active.clear();motion.clear();movingNear=index([]);overrides.clear()
+      fixed.clear();active.clear();motion.clear();movingNear=mobileIndex();overrides.clear()
       owners.clear();suppressed.clear();listeners.clear()
     }
   }

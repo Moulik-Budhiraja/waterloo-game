@@ -172,3 +172,23 @@ test('sparse moving lighting preserves ordered beams and blockers at odd grid ed
   assert.equal(empty.headers,0)
   assert(empty.data.every(n=>!n))
 })
+
+test('mobile probes keep source order across wide, rejected and empty updates',()=>{
+  let reject=false
+  const host=registry({stageMotion(){if(reject)throw Error('staging');return ()=>{}}})
+  const rows=[lamp(6,{x:-32,y:2,z:-14}),lamp(3,{x:0,y:2,z:0},{rangeM:300}),
+    lamp(9,{x:1e13,y:2,z:-2}),lamp(2,{x:-17,y:2,z:0}),lamp(0,{x:-24,y:2,z:-10},{rangeM:43})]
+  const verify=()=>{
+    const all=host.service.current().sources
+    for(const x of [-32,-31.99,-16,-16.01,0,16,32,1e13,0,-16,32,1e13+1]){
+      const p={x,y:1,z:x>1e12?-2:x/3}
+      assert.deepEqual(host.service.at(p),resolve(all,p))
+    }
+  }
+  host.motion(rows);verify()
+  reject=true
+  assert.throws(()=>host.motion(rows.slice(1)),/staging/);verify()
+  reject=false
+  for(const list of [rows.slice(-1),[],rows.toReversed()]){host.motion(list);verify()}
+  host.stop()
+})
