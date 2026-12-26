@@ -282,8 +282,7 @@ async function start(){
   const hud=new Hud(data,travel,toggle,()=>!!controls.activity?.can('menuChoice',{owner:'map'}).allowed,session.mapBlocks)
   if(session.mapBlocks)mapWalls(plan,session.mapBlocks)
   session.mapBlocks=undefined
-  let flightEye:T.Vector3|undefined
-  const skyView=createView(waterloo,p,c=>atmosphere.set(c,p.elapsed,flightEye??p))
+  const skyView=createView(waterloo,p,(c,observer)=>atmosphere.set(c,p.elapsed,observer))
   const closeWeather=conditionsPanel(waterloo,()=>{
     hud.map(p)
     hud.mapEvent?.(el('weather').hidden?'back':'weather')
@@ -1369,8 +1368,7 @@ async function start(){
               site.updateCells(start.x,start.z)
             },light=>{
               if(!current())return
-              flightEye=camera.position
-              try{skyView.draw(flightEye)}finally{flightEye=undefined}
+              skyView.draw(camera.position)
               prepareSky(gfx,camera,true)
               if(!atmosphere.lighting?.flight())light.position.copy(sun.position).sub(sun.target.position)
               if(aerialSky(gfx))document.body.style.setProperty('--haze',gfx.air.lowSky.value.getStyle())
