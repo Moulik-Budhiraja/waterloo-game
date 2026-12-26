@@ -332,3 +332,44 @@ test('passive joints cannot stop a skeleton sliding on frictionless ground',()=>
     }finally{s.dispose()}
   }
 })
+
+test('a linked rig keeps sliding on ice past nearby and unloaded pavement',()=>{
+  // At the shared edge both faces enter the solve, but only the ice carries weight.
+  for(const gap of [.00066,0]){
+    const s=new PhysicsService(),rig={}
+    try{
+      const add=definition=>{
+        const r=s.registerBody(definition)
+        assert.ok(r.ok,r.reason)
+        return s.space.bodies.registered(r.handle)
+      }
+      assert.ok(s.material('ice',{friction:0,restitution:0}).ok)
+      const slab=(id,z,material)=>add({owner:'test',id,mode:'static',position:[0,-.1,z],material,
+        parts:[{id:'floor',shape:{kind:'box',half:[10,.1,1]}}]})
+      const radius=.2
+      slab('ice',-1,'ice')
+      slab('pavement',1+Math.sqrt((radius+gap)**2-radius**2),'hard')
+      const limb=(owner,x)=>{
+        const b=add({owner,id:'skater',group:'actor',position:[x,radius,0],velocity:[.08,0,0],resistance:0,
+          material:'flesh',parts:[{id:'joint',shape:{kind:'sphere',radius}}]})
+        b.rig=rig
+        return b
+      }
+      const a=limb('rig/Hips',-.5),b=limb('rig/Spine',.5)
+      assert.ok(s.joint({id:'link',kind:'distance',a:a.handle,b:b.handle,length:1,collide:false}).ok)
+      s.solver.passive.add(rig)
+      for(let i=0;i<75;i++){
+        s.advance(dt)
+        for(const limb of [a,b]){
+          assert.equal(limb.support.body.id,'ice')
+          near(limb.v.x,.08,1e-10)
+        }
+      }
+      // Grip on the loaded face still settles the whole rig.
+      assert.ok(s.surface('flesh','ice',{friction:.7,restitution:0}).ok)
+      for(let i=0;i<75;i++)s.advance(dt)
+      assert.equal(a.mode,'sleeping')
+      assert.equal(b.mode,'sleeping')
+    }finally{s.dispose()}
+  }
+})

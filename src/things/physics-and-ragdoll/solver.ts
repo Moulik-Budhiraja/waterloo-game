@@ -304,6 +304,15 @@ export class Solver {
     if(b.mode==='sleeping')return
     b.mode='sleeping';b.v.setScalar(0);b.setSpin(new V());this.emit('sleep',b)
   }
+  // The support margin can include an adjacent face. Only contacts that
+  // took a normal impulse in this step can provide friction for settling.
+  private carriesLoad(p:Pair,s:ReturnType<typeof at>){
+    for(const {id} of manifold(p,s)){
+      const contact=this.next.get(p.witness?.keys?.get(id)??p.key+'/'+id)
+      if(contact&&contact.impulse>0&&contact.normal.dot(s.n)>=.99)return true
+    }
+    return false
+  }
   private groups(bodies:Body[],pairs:Pair[]){
     const graph=new Map<Body,Set<Body>>(),anchors=new Set<Body>()
     const supports=new Map<Body,Support>()
@@ -336,7 +345,7 @@ export class Solver {
           if(!below.mobile&&!below.moving){
             anchors.add(body)
             const rig=body.rig
-            if(rig&&this.passive.has(rig)){
+            if(rig&&this.passive.has(rig)&&this.carriesLoad(p,s)){
               // Use the evaluated surface pair, including live overrides.
               // A free slide cannot be damped away as joint jitter.
               const a=x.material,b=y.material
