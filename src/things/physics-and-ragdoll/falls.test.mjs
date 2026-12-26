@@ -333,31 +333,43 @@ test('passive joints cannot stop a skeleton sliding on frictionless ground',()=>
   }
 })
 
+function skatingPair(s,{gap=0,mass=1,drift=0,pavementMass}={}){
+  const rig={}
+  const add=definition=>{
+    const r=s.registerBody(definition)
+    assert.ok(r.ok,r.reason)
+    return s.space.bodies.registered(r.handle)
+  }
+  assert.ok(s.material('ice',{friction:0,restitution:0}).ok)
+  const slab=(id,x,z,material)=>add({owner:'test',id,mode:'static',position:[x,-.1,z],material,
+    parts:[{id:'floor',shape:{kind:'box',half:[10,.1,1]}}]})
+  const radius=.2
+  if(pavementMass===undefined){
+    slab('ice',0,-1,'ice')
+    slab('pavement',0,1+Math.sqrt((radius+gap)**2-radius**2),'hard')
+  }else{
+    // One limb on each surface, with a horizontal link carrying no weight.
+    slab('ice',-10,0,'ice')
+    slab('pavement',10,0,'hard')
+  }
+  const limb=(owner,x,mass)=>{
+    const b=add({owner,id:'skater',mass,group:'actor',position:[x,radius,0],velocity:[.08,0,drift],resistance:0,
+      material:'flesh',parts:[{id:'joint',shape:{kind:'sphere',radius}}]})
+    b.rig=rig
+    return b
+  }
+  const a=limb('rig/Hips',-.5,mass),b=limb('rig/Spine',.5,pavementMass??mass)
+  assert.ok(s.joint({id:'link',kind:'distance',a:a.handle,b:b.handle,length:1,collide:false}).ok)
+  return {rig,a,b}
+}
+
 test('a linked rig keeps sliding on ice past nearby and unloaded pavement',()=>{
   // At the shared edge both faces enter the solve, but only the ice carries weight.
   // Both very light and heavy limbs must distinguish contact noise from grip.
   for(const [gap,mass] of [[.00066,1],[.0002,1],[.0002,1e8],[.00005,1e-8],[0,1]]){
-    const s=new PhysicsService(),rig={}
+    const s=new PhysicsService()
     try{
-      const add=definition=>{
-        const r=s.registerBody(definition)
-        assert.ok(r.ok,r.reason)
-        return s.space.bodies.registered(r.handle)
-      }
-      assert.ok(s.material('ice',{friction:0,restitution:0}).ok)
-      const slab=(id,z,material)=>add({owner:'test',id,mode:'static',position:[0,-.1,z],material,
-        parts:[{id:'floor',shape:{kind:'box',half:[10,.1,1]}}]})
-      const radius=.2
-      slab('ice',-1,'ice')
-      slab('pavement',1+Math.sqrt((radius+gap)**2-radius**2),'hard')
-      const limb=(owner,x)=>{
-        const b=add({owner,id:'skater',mass,group:'actor',position:[x,radius,0],velocity:[.08,0,0],resistance:0,
-          material:'flesh',parts:[{id:'joint',shape:{kind:'sphere',radius}}]})
-        b.rig=rig
-        return b
-      }
-      const a=limb('rig/Hips',-.5),b=limb('rig/Spine',.5)
-      assert.ok(s.joint({id:'link',kind:'distance',a:a.handle,b:b.handle,length:1,collide:false}).ok)
+      const {rig,a,b}=skatingPair(s,{gap,mass})
       s.solver.passive.add(rig)
       for(let i=0;i<75;i++){
         s.advance(dt)
@@ -372,5 +384,38 @@ test('a linked rig keeps sliding on ice past nearby and unloaded pavement',()=>{
       assert.equal(a.mode,'sleeping')
       assert.equal(b.mode,'sleeping')
     }finally{s.dispose()}
+  }
+})
+
+test('a sideways drift into a pavement seam cannot stop a rig supported by ice',()=>{
+  const s=new PhysicsService()
+  try{
+    const {rig,a,b}=skatingPair(s,{gap:.0002,drift:.000003})
+    for(let i=0;i<60;i++)s.advance(dt)
+    s.solver.passive.add(rig)
+    for(let i=0;i<2;i++)s.advance(dt)
+    for(const limb of [a,b]){
+      assert.equal(limb.support.body.id,'ice')
+      near(limb.v.x,.07995,1e-5)
+    }
+  }finally{s.dispose()}
+})
+
+test('settling drag follows the fraction of the rig supported by pavement',()=>{
+  function speed(mass,pavementMass,settle){
+    const s=new PhysicsService()
+    try{
+      const {rig,a,b}=skatingPair(s,{mass,pavementMass})
+      s.advance(dt)
+      if(settle)s.solver.passive.add(rig)
+      s.advance(dt)
+      assert.equal(a.support.body.id,'ice')
+      assert.equal(b.support.body.id,'pavement')
+      return a.v.length()
+    }finally{s.dispose()}
+  }
+  for(const [ice,road] of [[99999,1],[9,1],[1,1],[1,9]]){
+    const change=speed(ice,road,false)-speed(ice,road,true)
+    near(change,6*dt*road/(ice+road),1e-10)
   }
 })

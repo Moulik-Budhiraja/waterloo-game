@@ -8,6 +8,7 @@ import {Space} from './space.ts'
 
 const restSpeed=1e-8
 
+type StepContact=Cache&{load?:number}
 type Episode={pair:Pair,id:string,clear:number,last?:number,hit:boolean,resting:boolean,exit?:number}
 export type EventKind='release'|'contactBegin'|'contactEnd'|'impact'|'support'|'supportChange'|'slide'|'roll'|
   'sleep'|'wake'|'jointBreak'|'removed'|'fault'|'down'|'brace'|'lift'|'low'|'recovered'|'interrupted'|'regionMissing'
@@ -44,7 +45,7 @@ export class Solver {
   cache=new Map<string,Cache>()
   private sequence=0
   private previous=new Map<Body,Set<Body>>()
-  private next=new Map<string,Cache>()
+  private next=new Map<string,StepContact>()
   private used=new Set<string>()
   private counts=new Map<string,number>()
   private commanded=new Set<Body>()
@@ -195,8 +196,17 @@ export class Solver {
     }
     if(parents)for(const cs of parents.values())this.impact(cs)
     for(const j of joints)if(j.broken)this.endJoint(j,'limit')
-    for(const c of rows)if(c.impulse||!this.next.has(c.key))
-      this.next.set(c.key,{normal:c.n,impulse:c.impulse,friction:c.friction})
+    for(const c of rows)if(c.impulse||!this.next.has(c.key)){
+      const contact:StepContact={normal:c.n,impulse:c.impulse,friction:c.friction}
+      const {a,b}=c.pair
+      // Keep the last impulse for warm starts. A passive rig's load also
+      // includes earlier solves of the same contact in this step.
+      if(!warm&&c.impulse&&(a.rig&&this.passive.has(a.rig)||b.rig&&this.passive.has(b.rig))){
+        const prior=this.next.get(c.key)
+        if(prior&&prior.normal.dot(c.n)>=.99)contact.load=c.impulse+(prior.load??prior.impulse)
+      }
+      this.next.set(c.key,contact)
+    }
     for(let i=0;i<4;i++){
       for(let j=0;j<active.length;j++)separate(active[j])
       for(let j=0;j<joints.length;j++)joints[j].correct()
@@ -306,20 +316,19 @@ export class Solver {
     if(b.mode==='sleeping')return
     b.mode='sleeping';b.v.setScalar(0);b.setSpin(new V());this.emit('sleep',b)
   }
-  // An adjacent face inside the support margin can get a roundoff-sized
-  // impulse. Compare its change in speed to the same rest threshold as
-  // impacts so a heavier limb doesn't turn numerical noise into grip.
-  private carriesLoad(p:Pair,s:ReturnType<typeof at>,body:Body){
+  // Match only the solved points on this face in the current step.
+  private normalImpulse(p:Pair,s:ReturnType<typeof at>){
+    let impulse=0
     for(const {id} of manifold(p,s)){
       const contact=this.next.get(p.witness?.keys?.get(id)??p.key+'/'+id)
-      if(contact&&contact.impulse*body.im>=restSpeed&&contact.normal.dot(s.n)>=.99)return true
+      if(contact&&contact.normal.dot(s.n)>=.99)impulse+=contact.load??contact.impulse
     }
-    return false
+    return impulse
   }
   private groups(bodies:Body[],pairs:Pair[]){
     const graph=new Map<Body,Set<Body>>(),anchors=new Set<Body>()
     const supports=new Map<Body,Support>()
-    let drag:Map<object,number>|undefined
+    let drag:Map<object,{impulse:number,limit:number}>|undefined
     for(const b of bodies)if(b.wheelGrounded)anchors.add(b)
     const link=(a:Body,b:Body)=>{
       if(!a.im||!b.im)return
@@ -348,16 +357,22 @@ export class Solver {
           if(!below.mobile&&!below.moving){
             anchors.add(body)
             const rig=body.rig
-            if(rig&&this.passive.has(rig)&&this.carriesLoad(p,s,body)){
-              // Use the evaluated surface pair, including live overrides.
-              // A free slide cannot be damped away as joint jitter.
-              const a=x.material,b=y.material
-              const mu=this.surfaces.get(surfaceKey(a,b))?.friction??
-                Math.sqrt(this.materials.get(a)!.friction*this.materials.get(b)!.friction)
-              const limit=Math.min(6,9.81*mu*Math.abs(s.n.y))
-              if(limit>0){
+            if(rig&&this.passive.has(rig)){
+              // Weight each face's contribution by its share of the load.
+              // Frictionless contacts still carry part of the rig's weight.
+              const impulse=this.normalImpulse(p,s)
+              if(impulse*body.im>=restSpeed){
                 drag??=new Map()
-                drag.set(rig,Math.max(drag.get(rig)??0,limit))
+                // Use the evaluated surface pair, including live overrides.
+                const a=x.material,b=y.material
+                const mu=this.surfaces.get(surfaceKey(a,b))?.friction??
+                  Math.sqrt(this.materials.get(a)!.friction*this.materials.get(b)!.friction)
+                const limit=Math.min(6,9.81*mu*Math.abs(s.n.y))
+                const load=drag.get(rig)
+                if(load){
+                  load.impulse+=impulse
+                  load.limit+=(limit-load.limit)*(impulse/load.impulse)
+                }else drag.set(rig,{impulse,limit})
               }
             }
           }
@@ -429,7 +444,7 @@ export class Solver {
         b.v.lengthSq()>.15*.15||b.w.lengthSq()>1||b.drive||this.commanded.has(b)||
         supports.has(b)&&!anchors.has(b)))drag.delete(b.rig)
       for(const b of bodies)if(b.mode==='awake'&&b.rig){
-        const limit=drag.get(b.rig)
+        const limit=drag.get(b.rig)?.limit
         if(!limit)continue
         const speed=b.v.length(),spin=b.w.length()
         // Apply the same limit at a 5 cm contact radius.
