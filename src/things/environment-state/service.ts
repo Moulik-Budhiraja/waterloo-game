@@ -8,6 +8,22 @@ import type {GameClock} from '../game-clock/index.ts'
 import {freeze,resolve,validate,requireValid,type Environment,type Pins} from './index.ts'
 
 type Notice={oldRevision:number,revision:number,instant:number,changed:string[]}
+function changedField(old:Environment,next:Environment,key:keyof Environment){
+  const a=old[key],b=next[key]
+  if(a===b||key==='revision')return false
+  if(key==='origins'){
+    // Compare field order as well as labels, just like the serialized notice.
+    const names=Object.keys(old.origins),other=Object.keys(next.origins)
+    if(names.length!==other.length)return true
+    for(let i=0;i<names.length;i++){
+      const name=names[i]
+      if(name!==other[i]||old.origins[name]!==next.origins[name])return true
+    }
+    return false
+  }
+  if(Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>v===b[i]))return false
+  return JSON.stringify(a)!==JSON.stringify(b)
+}
 function freezeReading(sample:Environment){
   if(Object.isFrozen(sample))return sample
   // These two collections hold only field names and source labels. Freeze
@@ -33,9 +49,9 @@ export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Con
     if(stopped)throw new DOMException('Environment stopped','AbortError')
     requireValid(!reading)
   }
-  const ordered=(map:Map<string,Layer>)=>[...map].sort(([a],[b])=>Number(a==='capture')-Number(b==='capture')).map(([,l])=>l)
+  const ordered=(map:Map<string,Layer>)=>map.size?[...map].sort(([a],[b])=>Number(a==='capture')-Number(b==='capture')).map(([,l])=>l):[]
   const merged=(surface?:string,list=active):Pins=>list.length?merge(...list.flatMap(l=>[l.global,l.local.get(surface??'')??{}])):{}
-  const describe=(list:Layer[])=>[...new Set(list.flatMap(l=>[...l.local.keys()]))].sort().map(surface=>({surface,values:merged(surface,list)}))
+  const describe=(list:Layer[])=>list.length?[...new Set(list.flatMap(l=>[...l.local.keys()]))].sort().map(surface=>({surface,values:merged(surface,list)})):[]
   // Keep the appearance and the physical patch together, including held takes.
   const presentations=new WeakMap<Pins,Presentation>()
   const captured=new Map<string,Pins>()
@@ -111,7 +127,9 @@ export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Con
           const prior=resolveAt(b,epoch,provided,slot==='weather-system'?{}:pins)
           const patch=produce(slot,{...prior.reading,revision})
           if(slot==='weather-system')presentation=presentations.get(patch)
-          provided=merge(provided,patch)
+          // These slots run in order. Only the weather slot can change
+          // precipitation or its rate, so no lower layer needs clearing.
+          Object.assign(provided,patch)
         }
         const result=resolveAt(b,epoch,provided,pins)
         if(presentation||b.manual&&live.get('weather-system')?.appearance)result.conditions.simulated=true
@@ -121,7 +139,7 @@ export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Con
         input=b.report&&freeze({...b.report})
         state=freezeReading({...result.reading,revision:(old?.revision??0)+1})
         if(old&&listeners.size){
-          const changed=(Object.keys(state) as (keyof Environment)[]).filter(k=>k!=='revision'&&JSON.stringify(old[k])!==JSON.stringify(state[k]))
+          const changed=(Object.keys(state) as (keyof Environment)[]).filter(k=>changedField(old,state,k))
           if(!changed.length)changed.push('surface')
           const event=freeze({oldRevision:old.revision,revision:state.revision,instant:epoch,changed})
           for(const [id,fn] of [...listeners])if(listeners.get(id)===fn)try{fn(event)}catch{}
@@ -225,7 +243,17 @@ export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Con
           delete effective[k]
         }
       }
-      sample={...sample,...effective,origins:fields,estimates:sample.estimates.filter(k=>!Object.hasOwn(patch,k))}
+      const estimates=sample.estimates.filter(k=>!Object.hasOwn(patch,k))
+      // Live readers already received a deep-frozen snapshot. Their patches
+      // are validated and frozen, so only the two new collections need work.
+      // A held capture can reuse a patch without visiting a live reader.
+      const frozen=Object.isFrozen(sample)
+      sample={...sample,...effective,origins:fields,estimates}
+      if(frozen){
+        Object.freeze(fields)
+        Object.freeze(estimates)
+        Object.freeze(sample)
+      }
     }
     for(const slot of ['wind-field','surface-weather-layer','light'] as const){
       if(live.has(slot)){

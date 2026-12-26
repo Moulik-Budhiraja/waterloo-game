@@ -83,9 +83,15 @@ export function resolve(raw:Conditions,time:ReturnType<GameClock['at']>,report:R
     ice:p.ice??(precipitation==='freezingRain'?1:0),light:p.light??Math.max(0,Math.min(1,(altitude+6)/16))}
   for(const key of Object.keys(physical)){
     const pinned=Object.hasOwn(p,key)||key==='wind'&&(p.windEast!==undefined||p.windSouth!==undefined)
-    origins[key]=pinned?'pin':['sun','moonDirection','moonPhase'].includes(key)?'clock':
-      r&&estimates.includes(key)?'preset':source
-    if(!pinned&&origins[key]!=='clock'&&(!r||['wetness','ice','light'].includes(key))&&!estimates.includes(key))estimates.push(key)
+    if(pinned)origins[key]='pin'
+    else if(key==='sun'||key==='moonDirection'||key==='moonPhase')origins[key]='clock'
+    // Only the optional readings can already be in the estimates list.
+    else if((key==='humidityPct'||key==='visibilityM'||key==='snowDepthM')&&estimates.includes(key))
+      origins[key]=r?'preset':source
+    else{
+      origins[key]=source
+      if(!r||key==='wetness'||key==='ice'||key==='light')estimates.push(key)
+    }
   }
   for(const key of ['instant','date','season','offset'])origins[key]='clock'
   origins.altitude=origins.sun

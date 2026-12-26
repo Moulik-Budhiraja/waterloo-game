@@ -4,7 +4,60 @@ import {BufferAttribute,Group,Mesh,MeshBasicMaterial,PlaneGeometry} from 'three'
 import {roofs} from '../src/things/environment-state/geometry.ts'
 import {createEnvironment} from '../src/things/environment-state/service.ts'
 import {createClock} from '../src/things/game-clock/index.ts'
-import {outlook,waterlooSun} from '../src/weather.ts'
+import {outlook,waterlooSun,Waterloo} from '../src/weather.ts'
+
+test('solar projections isolate repeated reads, clock overrides and both Toronto folds',()=>{
+  const first=Date.parse('2026-11-01T05:30:00Z'),second=first+3600000
+  const s=waterlooSun(first),expected=structuredClone(s)
+  s.lunar.x=10;s.sunrise=0
+  assert.deepEqual(waterlooSun(first),expected)
+  assert.deepEqual(waterlooSun(first,90),expected)
+  const later=waterlooSun(second)
+  assert.equal(later.minute,expected.minute)
+  assert.equal(later.offset,-300)
+  assert.equal(expected.offset,-240)
+  assert.notDeepEqual(later.lunar,expected.lunar)
+  assert.deepEqual(waterlooSun(second,90),later)
+  assert.deepEqual(waterlooSun(first),expected)
+  assert.notEqual(waterlooSun(first+1).east,expected.east)
+  assert.notEqual(waterlooSun(first-86400000).sunrise,expected.sunrise)
+  assert.deepEqual(waterlooSun(first),expected)
+})
+
+test('weather projections track same-instant report edits and keep captured readings isolated',()=>{
+  const t=Date.parse('2026-10-28T17:00:00Z'),w=new Waterloo(true)
+  w.projection=()=>t
+  w.report={source:'CYKF',time:t,celsius:7,cloud:80,code:61,wind:0,direction:0,rate:2}
+  const env=createEnvironment(createClock(t),()=>w.value,w),events=[],calls=[]
+  const wind=[1,2],p={x:0,y:0,z:0}
+  env.register('air','wind-field',()=>{calls.push('wind');return {wind}})
+  env.register('ice','surface-weather-layer',s=>{
+    calls.push(['ice',Object.isFrozen(s),Object.isFrozen(s.wind),Object.isFrozen(s.origins),Object.isFrozen(s.estimates)])
+    return {ice:0}
+  })
+  env.subscribe('observer',event=>events.push(event.changed))
+  const first=env.at(p)
+  assert.equal(first.origins.humidityPct,'preset')
+  assert.deepEqual(first.estimates,['humidityPct','visibilityM','snowDepthM','wetness','light'])
+  env.capture({cloud:.25});env.refresh()
+  const held=env.at(p)
+  wind[0]=3;w.report.celsius=11;w.report.humidityPct=72
+  env.invalidate('air')
+  assert.deepEqual(env.at(p),held)
+  assert.equal(w.value.celsius,7)
+  assert.equal(w.value.cloud,.25)
+  assert.equal(calls.length,4)
+  env.release()
+  const live=env.at(p)
+  assert.equal(w.value.celsius,11)
+  assert.equal(live.humidityPct,72)
+  assert.equal(live.origins.humidityPct,'report')
+  assert.deepEqual(live.wind,[3,2])
+  assert.deepEqual(held.wind,[1,2])
+  assert.deepEqual(calls,Array(3).fill(['wind',['ice',true,true,true,true]]).flat())
+  assert.deepEqual(events.at(-1),['cloud','celsius','humidityPct','origins','estimates'])
+  env.stop()
+})
 
 const open={exposure:'open',clearSky:true}
 const opaque={exposure:'covered',clearSky:false}
