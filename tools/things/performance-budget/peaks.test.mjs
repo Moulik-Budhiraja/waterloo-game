@@ -1,35 +1,46 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {stressCase,validatePeak} from './peaks.mjs'
+import {stressCase,validatePeak,measuredPeak,submissionMetrics} from './peaks.mjs'
 
 function sample(owner,ids,work={},calls=0,triangles=0){
  const id=stressCase(owner)
  const descriptor={owner,peak:ids.length,cases:[id],batches:[],resources:[]}
  const record={id,device:'phone',declaration:structuredClone(descriptor),result:{ids,...work},
    raw:{calls,triangles,segments:[{calls,triangles}],extra:0}}
- const verify=(mutate=()=>{})=>{
+ const verify=(mutate=()=>{},inspect=validatePeak)=>{
    const copy=structuredClone(record)
    mutate(copy)
-   validatePeak(descriptor,'phone',copy)
+   return inspect(descriptor,'phone',copy)
  }
  return verify
 }
 
 test('population evidence must match the owner, device, case and registered capacity',()=>{
- const verify=sample('uw-course-timetable',['dismiss','approach'],{counts:[40,51,0],room:'free',next:'B'})
+ const registry='a'.repeat(64),revision='v',active=['A/0','B/0']
+ const records=[['dismiss','A','A/0'],['approach','B','B/0']]
+ const verify=sample('uw-course-timetable',active,{
+   registry,revision,schedule:{registry,revision,records,boundaries:[[20,2],[10,2],[0,1]]},
+   delivery:{instant:10,revision,records:structuredClone(records),active:[...active],skipped:false}})
  verify()
  for(const change of [
    r=>r.device='desktop',r=>r.id='budget-quad',r=>r.declaration.owner='room-plates',
    r=>r.declaration.batches.push('unexpected'),r=>r.declaration.peak++,r=>r.result.ids.pop(),
-   r=>r.result.ids[1]='dismiss',r=>r.result.counts[0]=0
+   r=>r.result.ids[1]='A/0',r=>r.result.delivery.instant=20,r=>r.result.delivery.revision='wrong',
+   r=>r.result.schedule.boundaries.push([30,3]),r=>r.result.delivery.active.pop(),
+   r=>r.result.schedule.boundaries.push([0,1]),r=>r.result.schedule.registry='b'.repeat(64),
+   r=>r.result.delivery.skipped=true,r=>r.result.delivery.records.reverse(),
+   r=>r.result.delivery.records[0][2]='C/0',r=>delete r.result.schedule,
+   r=>r.result.unavailable='No installed data',
+   r=>r.result={ids:['dismiss','approach'],counts:[40,51,0],room:'free',next:'B'}
  ])assert.throws(()=>verify(change))
 })
 
 test('a full catalogue does not prove simultaneous room residency and release',()=>{
  const ids=['dc','mc']
- const verify=sample('campus-room-registry',ids,{buildings:ids,pages:2,released:0,bytes:20,revision:'a'.repeat(64)})
+ const verify=sample('campus-room-registry',ids,{buildings:ids,resident:ids,complete:true,pages:2,released:0,bytes:20,revision:'a'.repeat(64)})
  verify()
- for(const change of [r=>r.result.pages--,r=>r.result.released++,r=>r.result.bytes=0,r=>r.result.revision=''])
+ for(const change of [r=>r.result.pages--,r=>r.result.released++,r=>r.result.bytes=0,r=>r.result.revision='',
+   r=>r.result.draft=true,r=>r.result.complete=false,r=>r.result.resident=[]])
    assert.throws(()=>verify(change))
 })
 
@@ -44,13 +55,68 @@ test('render stress requires the actual population and the corresponding WebGL d
  ])assert.throws(()=>verify(change))
 })
 
+test('matching storefront totals still fail over the two-scene submission limit',()=>{
+ const ids=['source','destination'].flatMap(side=>Array.from({length:80},(_,i)=>
+   side+'/'+(i<4?'near':i<16?'middle':'far')+'/'+i))
+ const batches=['source','destination'].flatMap(side=>[
+   {side,pass:'colour',calls:6,triangles:256800},{side,pass:'depth',calls:3,triangles:253440}])
+ const verify=sample('storefront-kit',ids,{batches},18,1020480)
+ assert.throws(()=>verify(),/triangles limit/)
+ const rows=verify(undefined,submissionMetrics)
+ assert.deepEqual(rows.map(m=>[m.metric,m.value,m.limit,m.over]),
+   [['calls',18,36,false],['triangles',1020480,352000,true]])
+ verify(r=>{
+   for(const b of r.result.batches)b.triangles=88000
+   r.raw.triangles=r.raw.segments[0].triangles=352000
+ })
+})
+
 test('night stress requires all four floors alongside the live city',()=>{
  const ids=Array.from({length:16384},(_,i)=>'air/grid/'+(i>>12)+'/'+((i>>6)&63)+'/'+(i&63))
  const active=ids.concat(Array.from({length:2931},(_,i)=>'street/'+i))
  const verify=sample('night-light-rendering',ids,{active,count:active.length,points:ids.length,twilight:1},400,2000000)
  verify()
+ function draw(calls,triangles){
+   return ({raw})=>{
+     raw.calls=raw.segments[0].calls=calls
+     raw.triangles=raw.segments[0].triangles=triangles
+   }
+ }
+ verify(draw(1200,4000000))
+ assert.throws(()=>verify(draw(1201,4000000)),/calls limit/)
+ assert.throws(()=>verify(draw(1200,4000001)),/triangles limit/)
+ const metrics=verify(draw(5000,8000000),submissionMetrics)
+ assert.deepEqual(metrics.map(r=>[r.owner,r.limit,r.over]),[['scene',1200,true],['scene',4000000,true]])
+ verify(draw(1500,5000000),(d,_,r)=>validatePeak(d,'desktop',{...r,device:'desktop'}))
+ assert.throws(()=>verify(draw(1500,5000001),(d,_,r)=>validatePeak(d,'desktop',{...r,device:'desktop'})),/triangles limit/)
  for(const change of [
    r=>r.result.active.pop(),r=>r.result.points--,r=>r.result.twilight=0,
    r=>{r.result.active=r.result.ids;r.result.count=ids.length}
  ])assert.throws(()=>verify(change))
+})
+
+test('a diagnostic population cannot cover another case or replace measured controls',()=>{
+ const owner='campus-room-registry',id=stressCase(owner),ids=['dc','mc']
+ const d={owner,cases:[id],peak:2,resources:['detail'],batches:[],active:ids}
+ const c={id,device:'desktop',ticks:120}
+ const record={id,device:c.device,declaration:d,raw:{calls:0,triangles:0,extra:0,segments:[]},
+   result:{ids,resident:ids,buildings:ids,complete:true,revision:'a'.repeat(64),pages:2,released:0,bytes:1}}
+ const runs=Array.from({length:3},()=>({draw:{inventory:[structuredClone(d)]}}))
+ const side=()=>({caseId:id,device:c.device,owner,draws:Array.from({length:121},()=>[10,20]),
+   intervals:Array(120).fill(16),parity:Array(121).fill('same'),storage:10})
+ const pairs=Array.from({length:3},()=>({full:{...side(),active:ids,spans:Array(121).fill(.25),
+   calls:0,triangles:0,graphics:0},control:{...side(),active:[]},exclusive:Array(120).fill(.25)}))
+ assert.equal(measuredPeak(d,{...c,id:'budget-quad'},runs,pairs,record),false)
+ assert.equal(measuredPeak(d,c,runs,pairs),false)
+ assert.ok(measuredPeak(d,c,runs,pairs,record))
+ for(const mutate of [
+   (r,p)=>p.pop(),(r,p)=>p[1].full.active=['dc'],r=>r[1].draw.inventory[0].active=[],
+   (r,p)=>p[2].control.active=ids,(r,p)=>p[2].control.owner='other',(r,p)=>p[0].full.caseId='budget-quad',
+   (r,p)=>p[1].full.calls=1,(r,p)=>p[1].full.graphics=1,(r,p)=>p[1].full.intervals.pop(),
+   (r,p)=>p[1].control.draws.pop(),(r,p)=>p[1].exclusive[0]=0
+ ]){
+   const [copy,paired]=structuredClone([runs,pairs])
+   mutate(copy,paired)
+   assert.throws(()=>measuredPeak(d,c,copy,paired,record))
+ }
 })

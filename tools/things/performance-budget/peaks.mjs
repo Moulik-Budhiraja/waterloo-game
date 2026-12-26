@@ -2,12 +2,8 @@ import assert from 'node:assert/strict'
 import {writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {natural} from './account.mjs'
-import {roomProbe} from '../campus-room-registry/roomProbe.mjs'
+import {sceneCeilings} from './ledger.mjs'
 import {grid} from '../night-light-rendering/density.mjs'
-import {fixture,mc,day} from '../uw-course-timetable/fixtures.mjs'
-import {parents,reconcile} from '../campus-room-registry/import.mjs'
-import {frozen} from '../campus-room-registry/observations.mjs'
-import {pack} from '../campus-room-registry/release.mjs'
 
 // These owners reach capacity in a dedicated room, service or rendering test.
 // A count of ordinary residents in an outdoor turn cannot prove that workload.
@@ -31,7 +27,7 @@ function scenario(c,id){
 
 // Run inside the staged game. The render fixtures return the IDs of submitted
 // instances before releasing their offscreen targets and borrowed geometry.
-async function populate({owner,c,timetable,survey}){
+async function populate({owner,c}){
  const live=()=>budgetMeter.inventory().find(d=>d.owner===owner)
  const declaration=live()
  const gl=walk.renderer.getContext()
@@ -39,36 +35,41 @@ async function populate({owner,c,timetable,survey}){
  budgetMeter.begin()
  let result
  if(owner==='campus-room-registry'){
-   const {parent,register,run}=window.peakRooms
-   // The shipped pointer deliberately withholds an unfinished survey.
-   // Use the registry's own verified draft in a separate generation only.
-   let local,release
-   try{
-     if(run.service.status!=='ready'){
-       if(!run.service.reason?.includes('Room survey incomplete'))throw Error(run.service.reason)
-       local=register(parent,survey.parent,async name=>{
-         if(!Object.hasOwn(survey.files,name))throw Error('No survey page '+name)
-         return new TextEncoder().encode(survey.files[name]).buffer
-       },true)
-       await local.started
-     }
-     const current=local??run
-     release=roomProbe({...peakRooms,run:current})
-     const buildings=await Promise.all(['DC','MC'].map(code=>probe.id(code)))
-     const {peak,after}=await probe.ownerSample()
-     result={ids:peak.active,pages:peak.pages,released:after.pages,bytes:peak.peakBytes,buildings,
-       revision:current.service.coverage().revision,draft:Boolean(local)}
-   }finally{release?.();local?.stop()}
+   const {parent,run}=window.peakRooms
+   const service=run.service
+   const coverage=service.status==='ready'?service.coverage():undefined
+   if(!coverage?.manifest.complete){
+     result={unavailable:service.reason??'No complete published room survey'}
+   }else{
+     const held=[],buildings=[]
+     try{
+       for(const code of ['DC','MC']){
+         const match=await parent.resolve(code,{kind:'building'})
+         if(match.status!=='found')throw Error('Unknown building '+code)
+         const id=match.record.id
+         buildings.push(id)
+         const h=await service.open(id)
+         held.push(h)
+         if(h.revision!==coverage.revision)throw Error('Changed room release')
+         if(code==='DC'&&h.find('1350').status!=='found')throw Error('Missing DC 1350')
+       }
+       // Read the registered observer before either handle is released.
+       const peak=run.inspect()
+       result={ids:live().active,resident:peak.active,pages:peak.pages,bytes:peak.peakBytes,buildings,
+         revision:coverage.revision,complete:coverage.manifest.complete}
+     }finally{for(const h of held.reverse())h.release()}
+     result.released=run.inspect().pages
+   }
  }else if(owner==='uw-course-timetable'){
-   const q=walk.timetableQA,{input,mc,day}=timetable
-   const at=q.pin(day,590),t=q.create(input,at-1)
-   try{
-     const ids=[]
-     t.subscribe({place:'MC'},e=>ids.push(...e.records.map(r=>r.kind)))
-     q.advanceMs(1)
-     const f=t.flow('MC',at)
-     result={ids,counts:[f.departing,f.incoming,f.inside],room:t.roomAt(mc,at).status,next:t.next(mc,at)?.group}
-   }finally{q.dispose()}
+   // The QA cursor runs an independent teaching term. Current occupancy
+   // also misses deliveries such as a departing allocation's final clear.
+   const {live:status}=walk.timetableQA.read()
+   const observation=window.peakClasses?.()
+   if(!status.ready||!observation?.delivery||!observation.schedule){
+     result={unavailable:status.reason??'No observed boundary from the installed timetable'}
+   }else{
+     result={ids:observation.delivery.active,registry:status.registry,revision:status.revision,...observation}
+   }
  }else if(owner==='room-plates'){
    result=await walk.plateQA.population()
  }else if(owner==='office-furniture'){
@@ -103,15 +104,23 @@ async function populate({owner,c,timetable,survey}){
 }
 
 function attachRooms(){
- window.roomProbe=env=>{
-   window.peakRooms=env
+ window.roomProbe=({parent,run})=>{
+   window.peakRooms={parent,run}
    return ()=>{delete window.peakRooms}
  }
 }
-async function roomSurvey(){
- const {files,manifest,revision}=pack(reconcile(await parents(),frozen()))
- return {parent:manifest.parent,files:{'release.json':JSON.stringify({revision}),
-   ...Object.fromEntries([...files].map(([name,body])=>[revision+'/'+name,body]))}}
+function attachTimetable(){
+ window.timetableProbe=({subscribe,boundary})=>{
+   let delivery
+   const off=subscribe({place:'campus'},event=>{
+     const {instant,revision,records,skipped}=event
+     const active=budgetMeter.inventory().find(d=>d.owner==='uw-course-timetable').active
+     delivery={instant,revision,skipped,active:[...active],
+       records:records.map(({kind,booking})=>[kind,booking.meeting,booking.allocation])}
+   })
+   window.peakClasses=()=>({schedule:boundary(),delivery})
+   return ()=>{off();delete window.peakClasses}
+ }
 }
 export async function measurePeaks(open,base,descriptors,directory){
  for(const {owner} of descriptors){
@@ -119,14 +128,11 @@ export async function measurePeaks(open,base,descriptors,directory){
    if(!id)continue
    const c=scenario(base,id)
    console.log('Measuring population',c.device,owner,id)
-   const survey=owner==='campus-room-registry'?await roomSurvey():undefined
    const evidence=await open(c,'draw',async({page,generation})=>{
-     if(survey)await page.evaluate(roomProbe)
      if(id==='night-ring-road')await page.evaluate('window.gridNight=('+grid+')')
-     const timetable=id==='mc-2065'?{input:fixture(),mc,day}:undefined
-     const data=await page.evaluate(populate,{owner,c,timetable,survey})
+     const data=await page.evaluate(populate,{owner,c})
      return {generation,id,device:c.device,...data}
-   },survey?attachRooms:undefined)
+   },owner==='campus-room-registry'?attachRooms:owner==='uw-course-timetable'?attachTimetable:undefined)
    writeFileSync(join(directory,owner+'.peak.json'),JSON.stringify(evidence))
  }
 }
@@ -135,11 +141,32 @@ const range=(n,f)=>Array.from({length:n},(_,i)=>f(i))
 function sameIds(actual,expected){
  assert.deepEqual(actual.toSorted(),expected.toSorted())
 }
-export function validatePeak(d,device,record){
+// Only these isolated submissions have both an owner and item-specific
+// batch ceilings. Night and debris contain draws from the whole scene.
+const batchLimits={
+ 'room-plates':{calls:12,triangles:43600},
+ 'office-furniture':{calls:256,triangles:136000},
+ 'checkout-counters-and-tills':{calls:544,triangles:264000},
+ 'storefront-kit':{calls:36,triangles:352000}
+}
+function diagnosticDraws(owner,device,record){
+ const whole=owner==='night-light-rendering'||owner==='breakage-and-debris'
+ const {calls,triangles}=whole?sceneCeilings(device):batchLimits[owner]
+ // The office image comparison also submits a reference and a floor.
+ const observed=owner==='office-furniture'?record.result:record.raw
+ return Object.entries({calls,triangles}).map(([metric,limit])=>{
+   const value=natural(observed[metric])
+   return {owner:whole?'scene':owner,device,case:record.id,pass:'diagnostic',metric,unit:metric,
+      value,limit,difference:value-limit,over:value>limit}
+ })
+}
+
+export function submissionMetrics(d,device,record){
  const {owner,peak}=d,{id,declaration,result,raw}=record
  assert.equal(record.device,device)
  assert.ok(id&&id===stressCase(owner)&&d.cases.includes(id))
  for(const key of ['owner','cases','peak','resources','batches'])assert.deepEqual(declaration[key],d[key])
+ assert.ok(!result.unavailable,result.unavailable)
  assert.ok(natural(peak)>0)
  assert.ok(Array.isArray(result.ids)&&result.ids.every(id=>typeof id==='string'&&id.length))
  assert.equal(result.ids.length,peak)
@@ -149,19 +176,39 @@ export function validatePeak(d,device,record){
  }
  const {ids}=result
  if(owner==='campus-room-registry'){
+   assert.equal(result.complete,true)
+   assert.ok(!result.draft)
    assert.equal(result.pages,2)
+   sameIds(ids,result.resident)
    sameIds(ids,result.buildings)
    assert.match(result.revision,/^[\da-f]{64}$/)
    assert.equal(result.released,0)
-   assert.ok(result.bytes>0)
-   return
+   assert.ok(natural(result.bytes)>0)
+   return []
  }
  if(owner==='uw-course-timetable'){
-   assert.deepEqual(ids,['dismiss','approach'])
-   assert.deepEqual(result.counts,[40,51,0])
-   assert.equal(result.room,'free')
-   assert.equal(result.next,'B')
-   return
+   const {schedule,delivery,registry,revision}=result
+   assert.match(registry,/^[a-f0-9]{64}$/)
+   assert.ok(revision&&revision===schedule.revision&&revision===delivery.revision)
+   assert.equal(schedule.registry,registry)
+   assert.equal(delivery.skipped,false)
+   let at,count=0
+   const seen=new Set()
+   for(const [instant,size] of schedule.boundaries){
+     assert.ok(Number.isSafeInteger(instant)&&!seen.has(instant)&&natural(size)>0)
+     seen.add(instant)
+     if(size>count||size===count&&instant<at){count=size;at=instant}
+   }
+   assert.equal(count,peak)
+   assert.equal(delivery.instant,at)
+   assert.deepEqual(delivery.records,schedule.records)
+   sameIds(ids,delivery.active)
+   sameIds(ids,delivery.records.map(([kind,meeting,allocation])=>{
+     assert.ok(['dismiss','clear','approach','begin'].includes(kind))
+     assert.ok(meeting&&allocation.startsWith(meeting+'/'))
+     return allocation
+   }))
+   return []
  }
  assert.ok(raw.calls>0&&raw.triangles>0)
  if(owner==='breakage-and-debris'){
@@ -181,7 +228,7 @@ export function validatePeak(d,device,record){
    assert.deepEqual(result.batches.map(b=>[b.side,b.pass]),
      [['source','colour'],['source','depth'],['destination','colour'],['destination','depth']])
    for(const key of ['calls','triangles']){
-     assert.ok(result.batches.every(b=>b[key]>0))
+     assert.ok(result.batches.every(b=>natural(b[key])>0))
      assert.equal(raw[key],result.batches.reduce((sum,b)=>sum+b[key],0))
    }
  }else if(owner==='office-furniture'){
@@ -191,21 +238,66 @@ export function validatePeak(d,device,record){
    assert.equal(result.multiple,1)
    assert.ok(natural(result.max)<=2)
    assert.equal(result.errors,0)
-   assert.ok(result.calls>0&&result.calls<=256&&result.triangles>0&&result.triangles<=136000)
+   assert.ok(result.calls>0&&result.triangles>0)
    assert.equal(result.triangles,result.levels.reduce((sum,n)=>sum+n,0))
    assert.ok(raw.calls>=result.calls+1&&raw.triangles>=result.triangles+2)
  }else if(owner==='room-plates'){
    sameIds(ids,[['plate',[8,24,96]],['panel',[2,6,16]]].flatMap(([model,counts])=>
      counts.flatMap((n,i)=>range(n,j=>model+'/'+i+'/'+j))))
    assert.equal(result.count,152)
-   assert.ok(result.calls<=12&&result.triangles<=43600)
    for(const k of ['calls','triangles']){
      assert.equal(raw[k],result[k])
      assert.equal(result.actual[k],result[k])
    }
  }else if(owner==='checkout-counters-and-tills'){
    sameIds(ids,[['long',16],['kiosk',32],['rack',144]].flatMap(([model,n])=>range(n,i=>model+'/'+i)))
-   assert.ok(result.calls<=544&&result.triangles<=264000)
    for(const k of ['calls','triangles'])assert.equal(raw[k],result[k])
  }
+ return diagnosticDraws(owner,device,record)
+}
+
+export function validatePeak(d,device,record){
+ for(const row of submissionMetrics(d,device,record))
+   assert.ok(!row.over,'Diagnostic '+d.owner+' exceeds '+row.metric+' limit')
+}
+
+// A one-off draw or a resident count is diagnostic. Award coverage only in
+// the declared case, after its scene and owner measurements have been graded.
+export function measuredPeak(d,c,runs,pairs,record){
+ const {owner,peak}=d,fixture=stressCase(owner)
+ if(!d.cases.includes(c.id))return false
+ const samples=runs.map(r=>r.draw.inventory.find(item=>item.owner===owner))
+ if(!fixture)return samples.some(item=>item?.active.length===peak)
+ if(c.id!==fixture||!record)return false
+ validatePeak(d,c.device,record)
+ assert.equal(runs.length,3)
+ assert.equal(pairs.length,3)
+ if(owner==='breakage-and-debris')assert.equal(c.ticks,7200)
+ if(owner==='night-light-rendering'||owner==='campus-room-registry')assert.equal(c.ticks,120)
+ const expected=owner==='night-light-rendering'?record.result.active:record.result.ids
+ for(const item of samples){
+   assert.ok(item)
+   sameIds(item.active,expected)
+ }
+ for(const {full,control,exclusive} of pairs){
+   for(const side of [full,control]){
+     assert.deepEqual([side.owner,side.device,side.caseId],[owner,c.device,fixture])
+     assert.equal(side.draws.length,c.ticks+1)
+     assert.equal(side.intervals.length,c.ticks)
+     assert.equal(side.parity.length,c.ticks+1)
+   }
+   sameIds(full.active,expected)
+   if(owner==='campus-room-registry'||owner==='uw-course-timetable'){
+     assert.deepEqual(control.active,[])
+     assert.equal(full.calls,0)
+     assert.equal(full.triangles,0)
+   }
+   assert.deepEqual(exclusive,full.spans.slice(1))
+   for(const [i,key] of ['calls','triangles'].entries()){
+     const differences=full.draws.map((frame,t)=>natural(natural(frame[i])-natural(control.draws[t][i])))
+     assert.equal(full[key],Math.max(...differences))
+   }
+   assert.equal(full.graphics,Math.max(0,natural(full.storage)-natural(control.storage)))
+ }
+ return true
 }

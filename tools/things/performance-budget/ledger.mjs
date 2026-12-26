@@ -13,6 +13,11 @@ const hard={laptop:[20,50,1500,5000000,2147483648],phone:[35,70,1200,4000000,161
 const initial={laptop:[1,32,100000,33554432],phone:[2,16,50000,16777216]}
 const keys=['percentileMs','maximumMs','calls','triangles','bytes']
 const shares=keys.filter(k=>k!=='maximumMs')
+export function sceneCeilings(layout){
+ const values=hard[layout==='desktop'?'laptop':layout]
+ assert.ok(values,'Unknown layout '+layout)
+ return Object.fromEntries(keys.map((k,i)=>[k,values[i]]))
+}
 function valid(k,v){
  if(k.endsWith('Ms')){
    if(!Number.isFinite(v)||v<0)throw Error('Invalid duration')

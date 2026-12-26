@@ -10,7 +10,7 @@ import {original} from '../capture-harness/compare.mjs'
 import {cases,name} from './cases.mjs'
 import {probe,destination,identity} from './probe.mjs'
 import {summary} from './report.mjs'
-import {stressCase,validatePeak} from './peaks.mjs'
+import {stressCase,submissionMetrics,measuredPeak} from './peaks.mjs'
 import {grade,provisional,sceneLimits,ownerLimits,contribution} from './ledger.mjs'
 
 const read=file=>JSON.parse(readFileSync(file))
@@ -62,7 +62,7 @@ export function verifyJob(job,reply){
 export async function audit(dir,job,accepted){
  const scenes={},metrics=[],missing=[],profiles={},shares={},registered=new Map()
  const unregistered=new Set(job.owners)
- const generations=new Set()
+ const generations=new Set(),populations=new Map()
  for(const c of cases){
    const id=name(c),device=c.device==='desktop'?'laptop':'phone',path=join(dir,id)
    const {m}=await original(join(path,'original/manifest.json'))
@@ -90,7 +90,6 @@ export async function audit(dir,job,accepted){
        assert.equal(entry.signature,signature)
        entry.seen++
        assert.equal(new Set(d.active).size,d.active.length,'Duplicate active ID '+d.owner)
-       if(!stressCase(d.owner)&&d.cases.includes(c.id)&&d.active.length===d.peak)entry.peak.add(device)
        registered.set(d.owner,entry)
      }
      return {time,draw,mem}
@@ -110,8 +109,13 @@ export async function audit(dir,job,accepted){
          const row=read(population)
          assert.ok(row.generation&&!generations.has(row.generation))
          generations.add(row.generation)
-         validatePeak(d,c.device,row)
-         registered.get(owner).peak.add(device)
+         try{
+           const draws=submissionMetrics(d,c.device,row)
+           for(const metric of draws)metrics.push({...metric,evidence:id+'/'+owner+'.peak.json'})
+           if(!draws.some(m=>m.over))populations.set(device+'/'+owner,row)
+         }catch(error){
+           missing.push({id,owner,reason:'Invalid population '+stressCase(owner)+': '+error.message})
+         }
        }else missing.push({id,owner,reason:'missing populated case '+stressCase(owner)})
      }
      if(!existsSync(file)){
@@ -125,6 +129,7 @@ export async function audit(dir,job,accepted){
      shares[id][owner]=ownerLimits(device,scenes[id],costs)
      const cap=accepted?.shares[id]?.[owner]??(accepted?ownerLimits(device,limits):shares[id][owner])
      metrics.push(...grade(owner,device,c.id,costs,cap).map(r=>({...r,evidence:id+'/'+owner+'.pairs.json'})))
+     if(measuredPeak(d,c,runs,pairs,populations.get(device+'/'+owner)))registered.get(owner).peak.add(device)
    }
    for(const [i,row] of grade('scene',device,c.id,values,limits).entries()){
      const {run,tick,value,graphicsTick}=raw[i]
@@ -132,7 +137,9 @@ export async function audit(dir,job,accepted){
    }
  }
  for(const [owner,r] of registered){
-   if(r.seen!==cases.length*3||r.peak.size!==2)missing.push({owner,reason:'inconsistent registration or missing peak'})
+   if(r.seen!==cases.length*3)missing.push({owner,reason:'inconsistent registration'})
+   for(const device of ['laptop','phone'])if(!r.peak.has(device))
+     missing.push({owner,device,reason:'Missing measured peak and paired controls for '+(stressCase(owner)??'declared case')})
  }
  return {scenes,shares,metrics,profiles,missing,unregistered:[...unregistered].sort(),unregisteredCount:unregistered.size}
 }

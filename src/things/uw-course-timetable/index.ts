@@ -293,6 +293,21 @@ export function createTimetable(clock:GameClock,coverage:()=>string|undefined,re
     binding=undefined;offResidents=undefined;listeners.clear()
     live=undefined;people=roster();batches=[];unavailable=unknown('Disposed')
   }
-  return {service,install,refresh,stop,save}
+  // The installed term owns the boundary order. Copy only primitive values
+  // for the loopback observer so it cannot edit the live index.
+  function boundary(){
+    const term=current()
+    if(!term||stopped)return
+    const {table,data}=term
+    const boundaries=Array.from(table.edges,([instant,list])=>[instant,list.length] as const)
+    let at=Infinity,count=0
+    for(const [instant,size] of boundaries){
+      if(size>count||size===count&&instant<at){at=instant;count=size}
+    }
+    if(!count)return
+    const records=table.edges.get(at)!.map(({kind,booking})=>[kind,booking.meeting,booking.allocation])
+    return {revision:data.revision,registry:data.registry,boundaries,records}
+  }
+  return {service,install,refresh,stop,save,boundary}
 }
 export type Timetable=ReturnType<typeof createTimetable>['service']

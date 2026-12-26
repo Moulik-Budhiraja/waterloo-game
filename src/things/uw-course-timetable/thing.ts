@@ -44,8 +44,11 @@ export default {
     const ready=data.ready&&data.registry===revision()
     if(ready)run.install(nextTerm(clock.now().instant))
     if(typeof location!=='undefined'&&['127.0.0.1','localhost'].includes(location.hostname)&&
-      new URLSearchParams(location.search).has('qa'))
+      new URLSearchParams(location.search).has('qa')){
       ctx.onCleanup(attach(ctx.city,run.service,clock,rooms,ctx.signal))
+      if('__take' in window&&'timetableProbe' in window&&typeof window.timetableProbe==='function')
+        ctx.onCleanup(window.timetableProbe({subscribe:run.service.subscribe,boundary:run.boundary}))
+    }
     return {service:run.service,teardown:run.stop,save:ready?run.save:undefined}
   }
 } satisfies Thing

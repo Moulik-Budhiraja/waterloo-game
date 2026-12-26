@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {frames,memory} from './passes.mjs'
+import {stressCase} from './peaks.mjs'
 import {contribution,ownerLimits} from './ledger.mjs'
 
 // Only the descriptor knows its replay format. A diagnostic observation
@@ -78,7 +79,13 @@ export async function paired(session,c,rows,owner,scene,share){
      await install(s)
      const r=await frames(s,'draw')
      const data=await s.page.evaluate(()=>pair.finish())
-     return {...data,intervals:r.entries.slice(1).map((v,i)=>v-r.entries[i]),
+     if(c.id===stressCase(owner)){
+       const item=r.inventory.find(d=>d.owner===owner)
+       assert.ok(item,'Missing measured owner '+owner)
+       Object.assign(data,{owner,caseId:c.id,device:c.device,active:item.active})
+     }
+     return {...data,
+       intervals:r.entries.slice(1).map((v,i)=>v-r.entries[i]),
        draws:r.rows.map(r=>[r.raw.calls,r.raw.triangles])}
    })
    const mem=await session('memory',async s=>{
