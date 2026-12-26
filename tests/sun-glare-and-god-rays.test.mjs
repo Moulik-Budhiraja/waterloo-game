@@ -4,6 +4,23 @@ import {Matrix4,PerspectiveCamera,Vector3} from 'three'
 import {optics,kernel,radial} from '../src/things/sun-glare-and-god-rays/optics.ts'
 import {lifecycle} from '../src/things/sun-glare-and-god-rays/lifecycle.ts'
 
+test('the solar passes share a live aperture without cloning render targets',async t=>{
+  const {pipeline}=await import('../src/things/sun-glare-and-god-rays/gpu.ts')
+  const warn=t.mock.method(console,'warn'),passes=[]
+  let target=null
+  const renderer={capabilities:{maxTextures:16,maxVertexTextures:16},
+    getContext:()=>({checkFramebufferStatus:()=>1,FRAMEBUFFER_COMPLETE:1,getProgramParameter:()=>true}),
+    getRenderTarget:()=>target,setRenderTarget:value=>{target=value},
+    compile:mesh=>passes.push([mesh.material.uniforms.samplesMap.value,target.texture]),
+    properties:{get:()=>({currentProgram:{program:{}}})}}
+  const p=pipeline({renderer,lens:{pass:{},grade:{vertexShader:''}}})
+  t.after(p.dispose)
+  assert.equal(target,null)
+  assert.equal(passes.length,2)
+  for(const [texture,aperture] of passes)assert.equal(texture,aperture)
+  assert.equal(warn.mock.callCount(),0)
+})
+
 function camera(){
   const c=new PerspectiveCamera(55,16/9,.1,1500)
   c.position.set(413.853122,9.933443,-210.832894)
