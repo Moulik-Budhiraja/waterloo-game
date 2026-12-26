@@ -2,11 +2,15 @@ import {Frustum,Matrix4,Vector3} from 'three'
 import type {Observer,Step} from '../wind-field/transport.ts'
 import type {Cover} from './cover.ts'
 import type {batch} from './shader.ts'
+import type {receivers} from './receivers.ts'
+import {Queue,type Contact} from './contacts.ts'
 import {count,length} from './profile.ts'
 
 const wrap=(v:number,size:number)=>v-size*Math.floor(v/size)
 export function lines(seed:Float32Array,cover:(x:number,z:number)=>Cover,render:ReturnType<typeof batch>,
-  profile:()=>{D:number,weight:number},isolated:()=>boolean){
+  profile:()=>{D:number,weight:number,F:number},isolated:()=>boolean,
+  contacts?:{id:string,queue:Queue,land:ReturnType<typeof receivers>,display:(cam:import('three').Camera)=>void}){
+  const hits:Contact[]=[],end=new Vector3(),eye=new Vector3()
   const points=new Float64Array(count*3),vel=new Float32Array(count*2)
   const dead=new Uint8Array(count),life=new Uint32Array(count)
   const frustum=new Frustum(),matrix=new Matrix4(),a=new Vector3(),b=new Vector3()
@@ -14,9 +18,13 @@ export function lines(seed:Float32Array,cover:(x:number,z:number)=>Cover,render:
   const observer:Observer={
     step(next,offset,data){
       const {x,y,z,time}=next
+      contacts?.queue.begin(next,time,next.frame?.instant)
       const grid=cover(x,z)
       const dt=last?time-last.time:0
       const n=isolated()?1:count
+      const {weight,F}=profile()
+      eye.set(x,y,z)
+      hits.length=0
       masked=0
       for(let i=0;i<n;i++){
         const k=i*4,j=i*2,h=i*3,fall=11+seed[k+3]*4
@@ -31,7 +39,26 @@ export function lines(seed:Float32Array,cover:(x:number,z:number)=>Cover,render:
           a.copy(b)
           dead[i]=0
         }
-        if(!dead[i]&&grid.blocked(a,b,i,life[i])){
+        let blocked=!dead[i]&&grid.blocked(a,b,i,life[i])
+        if(contacts&&!dead[i]&&!restart&&dt>0){
+          // Extend over Float32 seed quantization at exact frame endpoints.
+          end.copy(b)
+          end.y-=.000005
+          const hit=contacts.land(grid,a,end)
+          if(hit){
+            const {point}=hit
+            const approach=point.clone()
+            approach.y=hit.drawY??point.y
+            if(!grid.blocked(a,approach.lerp(a,1e-5),i,life[i])){
+              blocked=true
+              if(i<weight&&F>0&&point.distanceToSquared(eye)<441){
+                const birth=time-dt*Math.max(0,(point.y-b.y)/(a.y-b.y))
+                hits.push({...hit,id:contacts.id+'/'+life[i]+'/'+i,slot:i,birth,w:seed[k+3],strength:F*Math.min(1,weight-i)})
+              }
+            }
+          }
+        }
+        if(blocked){
           dead[i]=1
           if(!restart&&dt>0)stops++
         }
@@ -39,6 +66,7 @@ export function lines(seed:Float32Array,cover:(x:number,z:number)=>Cover,render:
         b.toArray(points,h)
         vel[j]=data[k+2];vel[j+1]=data[k+3]
       }
+      contacts?.queue.advance(time,hits,grid)
       index=grid;revision=grid.revision
       last=next
     },
@@ -65,6 +93,7 @@ export function lines(seed:Float32Array,cover:(x:number,z:number)=>Cover,render:
       }
       index=grid;revision=grid.revision
       render.display(size,D,cam)
+      contacts?.display(cam)
     }
   }
   return {observer,trace:()=>({time:last?.time??null,masked,wraps,stops,

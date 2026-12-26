@@ -4,7 +4,7 @@ import type {Room} from '../../room.ts'
 import {hash} from '../material-library/catalog.ts'
 import {sourceVersion} from '../level-of-detail/clip.ts'
 
-type Face={owner:number,id:string,a:Vector3,b:Vector3,c:Vector3,low:number,high:number}
+export type Face={owner:number,code?:number,silver:boolean,id:string,a:Vector3,b:Vector3,c:Vector3,low:number,high:number}
 type Tree=NonNullable<ReturnType<typeof ellipse>>&{row:number,f:number}
 type Cell={high:number,roof:number,faces:Face[],trees:Tree[],rooms?:Room[]}
 const key=(x:number,z:number)=>Math.floor(x)*100000+Math.floor(z)
@@ -39,16 +39,18 @@ function heightAt(cell:Cell,x:number,z:number){
 // weather changing on a surface. Keep each mesh's occupied cells so only
 // changed or retired meshes have to leave and re-enter the rain index.
 function patch(m:Mesh,seen:number){
-  const g=m.geometry,p=g.attributes.position,index=g.index
+  const g=m.geometry,p=g.attributes.position,index=g.index,s=g.attributes.surface
   const poses=m instanceof InstancedMesh?m.instanceMatrix:undefined
   return {seen,keys:new Set<number>(),name:m.name,matrix:m.matrixWorld.clone(),g,p,array:p.array,
+    water:undefined as Face[]|undefined,s,codes:s?.array,material:s&&('data' in s?s.data.version:s.version),
     version:'data' in p?p.data.version:p.version,index,order:sourceVersion(index),indices:index?.array,
     start:g.drawRange.start,length:g.drawRange.count,poses,instances:poses?.version,count:m instanceof InstancedMesh?m.count:1}
 }
 type Patch=ReturnType<typeof patch>
 function unchanged(r:Patch,m:Mesh){
-  const g=m.geometry,p=g.attributes.position,index=g.index
+  const g=m.geometry,p=g.attributes.position,index=g.index,s=g.attributes.surface
   return r.g===g&&r.name===m.name&&r.p===p&&r.array===p.array&&
+    r.s===s&&r.codes===s?.array&&r.material===(s&&('data' in s?s.data.version:s.version))&&
     r.version===('data' in p?p.data.version:p.version)&&r.index===index&&r.indices===index?.array&&
     r.order===sourceVersion(index)&&r.start===g.drawRange.start&&r.length===g.drawRange.count&&
     r.matrix.equals(m.matrixWorld)&&(!(m instanceof InstancedMesh)||
@@ -68,6 +70,8 @@ export function enters(e:Tree,p:Position,q:Position){
 }
 
 export class Cover {
+  banks=new Map<string,readonly [number,number,number,number]>()
+  private water:Face[][]=[]
   cells=new Map<number,Cell>()
   private patches=new Map<Mesh,Patch>()
   private overlay=new Set<number>()
@@ -101,8 +105,15 @@ export class Cover {
     const r=Math.max(t.crown?.rx??3*t.sx,t.crown?.rz??3*t.sz)
     this.insert(t.x-r,t.z-r,t.x+r,t.z+r,e.top,undefined,{...e,row:t.row,f:t.foliage??1})
   }
-  mesh(m:Mesh,keys?:Set<number>){
-    const g=m.geometry,pos=g.attributes.position
+  private edges({a,b,c}:Face){
+    // Interior edges of the transformed water triangles cancel in pairs.
+    for(const [u,v] of [[a,b],[b,c],[c,a]]){
+      const A=u.toArray().join(','),B=v.toArray().join(','),key=A<B?A+'/'+B:B+'/'+A
+      if(!this.banks.delete(key))this.banks.set(key,[u.x,u.z,v.x,v.z])
+    }
+  }
+  mesh(m:Mesh,row?:Patch){
+    const g=m.geometry,pos=g.attributes.position,surface=g.attributes.surface,silver=m.name==='Silver Lake'
     if(!pos)return
     const a=new Vector3(),b=new Vector3(),c=new Vector3(),matrix=new Matrix4(),box=new Box3()
     const end=Math.min(g.index?.count??pos.count,g.drawRange.start+g.drawRange.count)
@@ -121,8 +132,14 @@ export class Cover {
         const z=Math.min(a.z,b.z,c.z),Z=Math.max(a.z,b.z,c.z)
         if(Z<n||z>s)continue
         const high=Math.max(a.y,b.y,c.y)
-        this.insert(x,z,X,Z,high,{a:a.clone(),b:b.clone(),c:c.clone(),low:Math.min(a.y,b.y,c.y),high,
-          owner:m.id,id:(m.name||m.id)+'/'+j+'/'+i/3},undefined,undefined,keys)
+        const code=surface?.getX(g.index?g.index.getX(i):i)
+        const face={code,silver,a:a.clone(),b:b.clone(),c:c.clone(),low:Math.min(a.y,b.y,c.y),high,
+          owner:m.id,id:(m.name||m.id)+'/'+j+'/'+i/3}
+        if(silver||code===6){
+          if(row)(row.water??=[]).push(face)
+          else this.edges(face)
+        }
+        this.insert(x,z,X,Z,high,face,undefined,undefined,row?.keys)
       }
     }
   }
@@ -138,7 +155,7 @@ export class Cover {
     }
     this.patches.delete(m)
   }
-  load(groups:Set<Object3D>,ignore:Object3D,trees:Iterable<Crown>,rooms:Iterable<Room>=[]){
+  load(groups:Set<Object3D>,ignore:Object3D,trees:Iterable<Crown>,rooms:Iterable<Room>=[],silver?:Mesh){
     ++this.revision
     // Canopies and interiors are cheap to re-read, including changing
     // foliage, annexes and storeys. Remove them before editing roof cells.
@@ -148,20 +165,33 @@ export class Cover {
       else{cell.high=cell.roof;cell.trees.length=0;cell.rooms=undefined}
     }
     this.overlay.clear()
+    const water:Face[][]=[]
     const visit=(m:Object3D)=>{
       if(!(m instanceof Mesh)||m===ignore||!m.geometry.attributes.position)return
-      const prior=this.patches.get(m)
-      if(prior&&unchanged(prior,m)){prior.seen=this.revision;return}
-      if(prior)this.remove(m,prior)
-      const row=patch(m,this.revision)
-      this.mesh(m,row.keys)
-      this.patches.set(m,row)
+      let row=this.patches.get(m)
+      if(row?.seen===this.revision)return
+      if(row&&unchanged(row,m))row.seen=this.revision
+      else{
+        if(row)this.remove(m,row)
+        row=patch(m,this.revision)
+        this.mesh(m,row)
+        this.patches.set(m,row)
+      }
+      if(row.water)water.push(row.water)
     }
     for(const root of groups){
       root.updateWorldMatrix(true,true)
       root.traverse(visit)
     }
+    if(silver){silver.updateWorldMatrix(true,false);visit(silver)}
     for(const [m,r] of this.patches)if(r.seen!==this.revision)this.remove(m,r)
+    // A shoreline may span several tiles. Replay cancellations in survey
+    // order when any contributing mesh moves, disappears or changes class.
+    if(water.length!==this.water.length||water.some((v,i)=>v!==this.water[i])){
+      this.banks.clear()
+      for(const faces of water)for(const face of faces)this.edges(face)
+      this.water=water
+    }
     for(const base of rooms)for(const r of base.layers??[base]){
       let l=Infinity,n=Infinity,h=-Infinity,s=-Infinity
       for(const ring of [r.outer,...r.annexes??[]])for(const point of ring){
@@ -192,9 +222,13 @@ export class Cover {
     for(const e of this.cells.get(key(p.x,p.z))?.trees??[])if(enters(e,p,p))value*=1-e.f
     return value
   }
+  above(p:Position,q:Position){
+    const k=key(p.x,p.z)
+    return k===key(q.x,q.z)&&(this.cells.get(k)?.high??-Infinity)<Math.min(p.y,q.y)
+  }
   // Segment parameter (0,1]. Shared edges have one winner.
   first(p:Position,q:Position){
-    let t=Infinity,id=''
+    let t=Infinity,face:Face|undefined
     ray.origin.copy(p)
     ray.direction.subVectors(q,p)
     const len=ray.direction.lengthSq()
@@ -207,10 +241,10 @@ export class Cover {
         for(const f of cell.faces){
           if(f.high<low||f.low>high||!ray.intersectTriangle(f.a,f.b,f.c,false,hit))continue
           const u=hit.sub(ray.origin).dot(ray.direction)/len
-          if(u>0&&u<=1+1e-10&&(u<t||u===t&&f.id<id)){t=u;id=f.id}
+          if(u>0&&u<=1+1e-10&&(u<t||u===t&&face&&f.id<face.id)){t=u;face=f}
         }
       }
-    return id?{id,t:Math.min(t,1)}:null
+    return face?{id:face.id,t:Math.min(t,1),face}:null
   }
   blocked(p:Position,q:Position,i:number,life:number,draw?:number){
     const end=this.cells.get(key(q.x,q.z))

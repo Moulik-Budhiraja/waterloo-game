@@ -140,6 +140,42 @@ test('local rain edits agree with a fresh load, including removals, instance cha
   assert.equal(map.cells.size,0)
 })
 
+test('shorelines cancel across tiles and return after the lake moves or a water surface changes',()=>{
+  const grid=new Cover(0,0),left=panel(2),right=panel(2),roots=new Set([left])
+  const surface=new Float32BufferAttribute([6,6,6,6],1)
+  left.geometry.setAttribute('surface',surface)
+  left.geometry.applyMatrix4(new Matrix4().makeRotationX(-Math.PI/2))
+  right.geometry.copy(left.geometry).deleteAttribute('surface')
+  left.rotation.x=right.rotation.x=0
+  right.name='Silver Lake'
+  right.position.x=5
+  function check(size,lake=right){
+    grid.load(roots,null,[],[],lake)
+    const ref=new Cover(0,0)
+    for(const m of roots)ref.mesh(m)
+    if(lake)ref.mesh(lake)
+    assert.equal(grid.banks.size,size)
+    assert.deepEqual([...grid.banks],[...ref.banks])
+    const hit=g=>g.first(point(0,4,0),point(0,0,0))
+    assert.deepEqual(hit(grid),hit(ref))
+  }
+  check(6)
+  check(6)
+  right.position.x++
+  check(8)
+  surface.array.fill(2);surface.needsUpdate=true
+  check(4)
+  surface.array.fill(6);surface.needsUpdate=true
+  check(8)
+  left.geometry.deleteAttribute('surface')
+  check(4)
+  check(0,null)
+  right.name='building'
+  check(0)
+  roots.clear()
+  check(0,null)
+})
+
 test('a roof placed between an update and a view masks the same drop until wrap',()=>{
   const grid=new Cover(0,0),roots=new Set(),seed=seeds(),camera=new PerspectiveCamera()
   seed.set([0,1/23,0,.5])
