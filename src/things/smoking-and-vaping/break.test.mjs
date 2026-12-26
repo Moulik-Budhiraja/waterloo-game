@@ -47,3 +47,63 @@ test('inventory hand reservations, issuer update and replay',()=>{
     k.grips.dispose();replay.grips.dispose()
   }
 })
+
+import {pairedReady,threshold,lifetime} from './break.ts'
+import {Batch} from './loading.ts'
+test('wind samples through ignition, retry and heavy rain',()=>{
+  assert.deepEqual([0,3.99,4,7.99,8,11.99,12,25].map(threshold),[50,50,350,350,800,800,1000,1000])
+  assert.deepEqual([-70,-.01,0,5,5.01,70].map(lifetime),[4.8,4.8,3.6,3.6,1.8,1.8])
+  for(const [speed,lit] of [[3.99,[1.08]],[4,[1.68]],[7.99,[1.68]],[8,[]],[25,[]]]){
+    const b=new Break({strikes:speed===25?[999,999]:[349,350]})
+    b.advance(46,()=>true,()=>{},false,()=>({speed}))
+    assert.deepEqual(times(b,'lit'),lit)
+    assert.equal(b.charges,100-lit.length)
+    assert.deepEqual(times(b,'closed'),[lit.length?lit[0]+42.32:2.2])
+    assert.equal(times(b,'birth').length,24*lit.length)
+  }
+  const b=new Break({strikes:[349,999]})
+  b.advance(3,()=>true,()=>{},false,()=>({speed:b.time===1080000?4:0}))
+  assert.deepEqual(times(b,'snuffed'),[1.08])
+  assert.deepEqual(times(b,'lit'),[1.86])
+  const rain=new Break({})
+  rain.advance(3,()=>true,()=>{},false,()=>({speed:0,rain:true}))
+  assert.deepEqual(times(rain,'click'),[])
+  assert.equal(rain.closed,true)
+})
+test('a single joint clock gates requests, withdrawal and cancellation',()=>{
+  const no=run({shared:true,willingness:750},5)
+  assert.deepEqual(times(no,'declined'),[1.2])
+  assert.deepEqual(times(no,'approach'),[])
+  for(const [offset,lit] of [[1.08,0],[1.09,1],[1.48,1]]){
+    const b=run({shared:true,willingness:749},pairedReady+offset,offset<1.48)
+    assert.deepEqual(times(b,'asked'),[0])
+    assert.deepEqual(times(b,'accepted'),[1.2])
+    assert.equal(times(b,'lit').length,lit)
+    assert.equal(b.charges,100-lit)
+  }
+})
+test('a new generation survives stale completion and retries stop at eighteen seconds',async()=>{
+  const b=new Batch()
+  let resolve
+  const old=b.start(()=>new Promise(done=>resolve=done)).catch(e=>e.message)
+  b.advance(.1);b.stop();b.advance(.2)
+  const live=await b.start(async()=>42)
+  b.advance(.3);resolve(0)
+  assert.equal(await old,'stopped');assert.equal(live,42);assert(!b.controller.signal.aborted)
+  const stalled=new Batch(),signals=[]
+  const pending=stalled.start(signal=>{signals.push(signal);return new Promise(()=>{})})
+  const flush=()=>new Promise(done=>setImmediate(done))
+  stalled.advance(8);await flush();assert(signals[0].aborted)
+  stalled.advance(10);await flush();assert.equal(signals.length,2)
+  stalled.advance(18);await assert.rejects(pending,/timeout/)
+  assert(signals[1].aborted);assert(!stalled.pending)
+})
+
+import {nearest} from './break.ts'
+test('no request through glass, to a busy hand, or beyond the same level',()=>{
+  const first={id:'a',age:19,distance:2,level:0,onBreak:true,free:true,charges:1,eyesClear:true,handsClear:true,willingness:750}
+  for(const patch of [{level:1},{distance:2.01},{charges:0},{onBreak:false},{age:18},{free:false},{handsClear:false},{eyesClear:false}]){
+    assert.equal(nearest([{...first,...patch}],0),undefined)
+  }
+  assert.equal(nearest([{...first,id:'b',willingness:0},first],0),first)
+})
