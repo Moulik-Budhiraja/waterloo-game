@@ -54,7 +54,10 @@ export default {
       observer:c=>c===ctx.camera?ctx.player:c.position})
     ctx.onCleanup(world.stop)
     ctx.onCleanup(()=>contribute())
-    ctx.onCleanup(gpu.life.subscribe(s=>{if(s.mode==='original'){column.bind();contribute()}}))
+    ctx.onCleanup(gpu.life.subscribe(s=>{
+      view.setSkyGeneration(s.generation)
+      if(s.mode==='original'){column.bind();contribute()}
+    }))
     const qa=clock?controls(ctx,renderer,weather,environment,world,gpu,clock,column):undefined
     const aerial=flightPass(ctx.gfx,column.worlds)
     const {air}=ctx.gfx,prior=air.reflectionPass

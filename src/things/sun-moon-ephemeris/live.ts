@@ -44,12 +44,13 @@ export const sunlight=new WeakMap<object,(p:Site)=>Sky>()
 export const views=new WeakMap<object,ReturnType<typeof createView>>()
 export function createView(w:Waterloo,player:Site,set:(value:Conditions,observer:Site)=>void){
   let binding:ReturnType<typeof bind>|undefined
+  let skyGeneration=0
   function bind(clock:GameClock,env:EnvironmentState,runtime:Runtime,signal:AbortSignal,record?:(p:Site,t:number)=>void){
     if(binding)throw Error('Duplicate sky view')
     const here=minutes(clock),park=minutes(clock)
     const previous=w.onChange
     let anchor:Site|undefined
-    let last:{x:number,y:number,z:number,t:number,revision:number,raw:Conditions,value:Conditions}|undefined
+    let last:{x:number,y:number,z:number,t:number,revision:number,skyGeneration:number,raw:Conditions,value:Conditions}|undefined
     function apply(){
       if(signal.aborted||binding!==session)return
       const p=anchor??player,t=w.projection!()
@@ -58,6 +59,7 @@ export function createView(w:Waterloo,player:Site,set:(value:Conditions,observer
       // same instant. Reapply the uniforms (the shadow target may move)
       // without republishing or repeating either calculation.
       if(last&&last.raw===raw&&last.t===t&&last.revision===revision&&last.x===x&&last.y===y&&last.z===z){
+        last.skyGeneration=skyGeneration
         set(last.value,p)
         return false
       }
@@ -65,7 +67,7 @@ export function createView(w:Waterloo,player:Site,set:(value:Conditions,observer
       const times=here(p,sample.date)
       const value=project(raw,env.current().instant===t?env.skyAt(p):sample,times)
       const changed=!last||value.sunrise!==last.value.sunrise||value.sunset!==last.value.sunset
-      last={x,y,z,t,revision,raw,value}
+      last={x,y,z,t,revision,skyGeneration,raw,value}
       set(value,p)
       record?.(p,t)
       return changed
@@ -80,10 +82,10 @@ export function createView(w:Waterloo,player:Site,set:(value:Conditions,observer
         anchor=p
         if(apply()&&!p)previous()
       },
-      // A weather tick can see newly streamed roof geometry while simulation
-      // is paused. Keep the held observer, including an active flight camera.
+      // A roof change or a sky retry can occur while simulation is paused.
+      // Reapply the held observer only if an ordinary draw has not done so.
       sync(instant:number,revision:number){
-        if(!last||last.t!==instant||last.revision!==revision)apply()
+        if(!last||last.t!==instant||last.revision!==revision||last.skyGeneration!==skyGeneration)apply()
       },
       times:()=>last?.value??w.value,
       westOpen(){
@@ -103,6 +105,7 @@ export function createView(w:Waterloo,player:Site,set:(value:Conditions,observer
     return session
   }
   return {bind,weather:w,draw(p?:Site){if(binding)binding.draw(p);else set(w.value,p??player)},
+    setSkyGeneration(generation:number){skyGeneration=generation},
     sync(instant:number,revision:number){binding?.sync(instant,revision)},
     times:()=>binding?.times()??w.value,westOpen:()=>binding?.westOpen()??open(w.value.minute,w.value)}
 }
