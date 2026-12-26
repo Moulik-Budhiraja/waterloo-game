@@ -13,7 +13,7 @@ import type {Material} from './impulses.ts'
 
 export type Plane={axis:V,min:number,max:number}
 export type World=((swept:Box3,planes?:Plane[],moving?:Body)=>Body[]) & {
-  // Opt in only when neither the box nor the clipping planes escape the call.
+  // Opt in only for read-only use of the bounds and planes during this call.
   borrowsBounds?:boolean
 }
 type Named=string|(()=>string)
@@ -56,7 +56,7 @@ function staticBody(id:string,part:string,g:Geometry,level:number,material:Named
 // a box per eight consecutive faces in dense cells, in publication order.
 const batchSize=8
 type Points=Float32Array|Float64Array
-type Cell={ids:ArrayLike<number>,points:Points,low:number,high:number,overlay?:boolean}
+type Cell={ids:ArrayLike<number>,points:Points,low:number,high:number}
 type SheetCache={tile:string,serial:number,cells:Map<number,Cell>,size:number,recent:Map<number,Body>}
 function precisePoints(sheet:Faces,ids:ArrayLike<number>,extra:number){
   const points=new Float64Array(9*ids.length+extra)
@@ -140,13 +140,13 @@ export function liveWorld(ctx:Pick<Context,'physics'|'ground'|'plan'|'rooms'|'so
       named.clear()
       link=now;version=now.version;sheets=revision
     }
-    let name=named.get(id)
+    let name=revision===undefined?undefined:named.get(id)
     if(name===undefined){
       const [a,b,c]=vertices
       const material=now.material({...face,x:(a.x+b.x+c.x)/3,y:(a.y+b.y+c.y)/3,z:(a.z+b.z+c.z)/3})
       name=material.name
       if(!registered.has(name)){register(name,material);registered.add(name)}
-      named.set(id,name)
+      if(revision!==undefined)named.set(id,name)
     }
     return name
   }
@@ -192,7 +192,7 @@ export function liveWorld(ctx:Pick<Context,'physics'|'ground'|'plan'|'rooms'|'so
       span(layer,line,height)
     }
     function grid(name:string,bounds?:Bounds,level=0){
-      if(!bounds||bounds.grid.cells?.size===0)return
+      if(!bounds)return
       layer=name;height=level
       visit(bounds.grid,center,extent,barrier)
     }
@@ -229,7 +229,7 @@ export function liveWorld(ctx:Pick<Context,'physics'|'ground'|'plan'|'rooms'|'so
       if(!new Box3().setFromPoints(vertices).intersectsBox(box))return
       // A plan ID fixes the three horizontal positions. Reuse its
       // geometry only if all three live floor samples also agree.
-      const deck=id.startsWith('plan/')
+      const deck=revision!==undefined&&id.startsWith('plan/')
       if(deck){
         const prior=decks.get(id)
         if(prior&&prior.a===a.y&&prior.b===b.y&&prior.c===c.y){include(prior.body);return}
@@ -256,14 +256,17 @@ export function liveWorld(ctx:Pick<Context,'physics'|'ground'|'plan'|'rooms'|'so
         revision=surfaces?.revision;original=surfaces?.original;floorFn=plan.floor;finished=ground.finished
         cached=new WeakMap();decks.clear()
       }
+      // An unversioned sheet can edit its bucket or vertices in place.
+      // Share its cell data and bodies only within this scan.
+      const bySheet=surfaces&&revision===undefined?new WeakMap<Faces,SheetCache>():cached
       let tx=Infinity,tz=Infinity,sheet:Faces|undefined,cache:SheetCache|undefined
       for(let i=Math.floor(min.x/2);i<=Math.floor(max.x/2);i++)for(let j=Math.floor(min.z/2);j<=Math.floor(max.z/2);j++){
         if(Math.floor(i/128)!==tx||Math.floor(j/128)!==tz){
           tx=Math.floor(i/128);tz=Math.floor(j/128)
           const tile=tx+'_'+tz
           sheet=surfaces?.tiles.get(tile)
-          cache=sheet&&cached.get(sheet)
-          if(sheet&&cache?.tile!==tile)cached.set(sheet,cache={tile,serial:++serial,cells:new Map(),size:0,recent:new Map()})
+          cache=sheet&&bySheet.get(sheet)
+          if(sheet&&cache?.tile!==tile)bySheet.set(sheet,cache={tile,serial:++serial,cells:new Map(),size:0,recent:new Map()})
         }
         const x=i*2,z=j*2
         if(sheet&&cache){
@@ -296,19 +299,16 @@ export function liveWorld(ctx:Pick<Context,'physics'|'ground'|'plan'|'rooms'|'so
               cache.recent.set(id,body)
             }
           }
-          // Published terrain and the plan built over it are stable
-          // until revision or sheet replacement. Always resample custom
-          // unversioned sources.
-          if(cell.overlay===undefined||revision===undefined){
-            cell.overlay=!(Math.abs(plan.floor(x+1,z+1)-ground.finished(x+1,z+1))<1e-6)
-          }
-          if(!cell.overlay)continue
+          // A boarding ramp can move without a new terrain publication.
+          if(Math.abs(plan.floor(x+1,z+1)-ground.finished(x+1,z+1))<1e-6)continue
         }
         // Includes surveyed plates, bridge decks and sites without a streamed sheet.
         const a=floor(x,z),b=floor(x+2,z),c=floor(x,z+2),d=floor(x+2,z+2)
         for(const [k,face] of [[a,c,b],[b,c,d]].entries()){
           const id='plan/'+i+'/'+j+'/'+k
-          triangle(id,'floor',face,on(id,face,'hard',{part:'floor'}))
+          // The same plan ID can sample a different material at a new height.
+          const height=(face[0].y+face[1].y+face[2].y)/3
+          triangle(id,'floor',face,on(id+'/'+height,face,'hard',{part:'floor'}))
         }
       }
     }

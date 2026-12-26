@@ -73,26 +73,25 @@ class Bodies extends Map<string,Body>{
 type RoadRange={lo:number,hi:number,min:number,max:number}
 type Corridor={
   bounds:Box3,planes:Plane[],faces:{body:Body,box:Box3}[],ranges:RoadRange[],q:Q,
-  lobe?:Lobe,center?:V,reusable:boolean
+  lobe?:Lobe,center?:V
 }
 const inverse=new Q(),localAxis=new V(),roadPadding=new V(.33,.08,.33),margins=[.035,.06,.32]
 function projected(){return {lo:Infinity,hi:-Infinity,min:0,max:0}}
 function plane(){return {axis:new V(),min:0,max:0}}
-// Return only numerical scratch to the pool. A world callback that retains
-// the arguments to a sweep must keep seeing its original box and planes.
+// Return only numerical scratch to the pool.
 class Roads extends Map<Body,Corridor>{
   private pool:Corridor[]=[]
   clear(){
-    for(const entry of this.values())if(entry.reusable&&this.pool.length<256){
+    for(const entry of this.values())if(this.pool.length<256){
       entry.faces.length=0;entry.lobe=undefined;entry.center=undefined
       this.pool.push(entry)
     }
     super.clear()
   }
-  open(reusable=false):Corridor{
-    if(reusable&&this.pool.length)return this.pool.pop()!
+  open():Corridor{
+    if(this.pool.length)return this.pool.pop()!
     return {bounds:new Box3(),planes:[plane(),plane(),plane()],faces:[],
-      ranges:[projected(),projected(),projected()],q:new Q(),reusable}
+      ranges:[projected(),projected(),projected()],q:new Q()}
   }
 }
 // Keep a conservative swept interval along each chassis axis. Reuse
@@ -159,6 +158,15 @@ export class Space {
   }
   private nearby=new Map<object,{bounds:Box3,faces:Entry[]}>()
   private order?:Body[]
+  // Solved bounds survive registration, and sweep boxes are reused. Only
+  // providers that borrow read-only inputs may see the solver's own objects.
+  private queryFaces(bounds:Box3,planes?:Plane[],moving?:Body){
+    if(!this.world.borrowsBounds){
+      bounds=bounds.clone()
+      if(planes)planes=planes.map(({axis,min,max})=>({axis:axis.clone(),min,max}))
+    }
+    return planes?this.world(bounds,planes,moving):this.world(bounds)
+  }
   // Share the world query across limbs. The exact lobe bounds still
   // select candidates individually, including if a later impulse escapes.
   beginStep(bodies:Body[]){
@@ -180,7 +188,7 @@ export class Space {
     }
     for(const [rig,bounds] of envelopes){
       bounds.expandByScalar(.025)
-      this.nearby.set(rig,{bounds,faces:entries(this.world(bounds),0)})
+      this.nearby.set(rig,{bounds,faces:entries(this.queryFaces(bounds),0)})
     }
   }
   solving=false
@@ -192,14 +200,14 @@ export class Space {
   private addFaces(result:Pair[],a:Body,x:Lobe,box:Box3,time:number){
     if(a.group!=='car'||a.lobes.length!==1){
       if(!this.solving){
-        for(const b of this.world(box))for(const y of b.lobes)result.push(this.candidate(a,b,x,y))
+        for(const b of this.queryFaces(box))for(const y of b.lobes)result.push(this.candidate(a,b,x,y))
         return
       }
       let row=a.rig?this.nearby.get(a.rig):undefined
       if(!row||!row.bounds.containsBox(box))row=this.nearby.get(a)
       if(!row||!row.bounds.containsBox(box)){
         const bounds=box.clone().expandByScalar(.016+a.v.length()*time)
-        row={bounds,faces:entries(this.world(bounds),0)}
+        row={bounds,faces:entries(this.queryFaces(bounds),0)}
         this.nearby.set(a,row)
       }
       for(let i=0;i<row.faces.length;i++){
@@ -212,14 +220,14 @@ export class Space {
     let entry=this.road.get(a)
     const l=a.lobes[0],pad=l.radius+(time?a.angularSpeed(time)*time*l.reach:0)+.0021
     if(!entry||!entry.bounds.containsBox(box)||!containsChassis(entry,a,l,time,pad)){
-      entry=this.road.open(this.world.borrowsBounds)
+      entry=this.road.open()
       const {bounds,planes}=entry
       bounds.copy(box).expandByVector(roadPadding)
       planes[0].axis.set(0,1,0).applyQuaternion(a.q)
       planes[1].axis.set(1,0,0).applyQuaternion(a.q)
       planes[2].axis.set(0,0,1).applyQuaternion(a.q)
       containsChassis(entry,a,l,time,pad,true)
-      const faces=this.world(bounds,planes,a)
+      const faces=this.queryFaces(bounds,planes,a)
       if(faces.length)entry.faces=entries(faces,0)
       this.road.set(a,entry)
     }
@@ -392,7 +400,7 @@ export class Space {
     for(const {body,lobe} of candidates)test(body,lobe)
     if(this.actors&&filter.actors!==false&&(!filter.owner||filter.owner.startsWith('rig/'))&&(!a.accepts||a.accepts.has('actor')))for(const b of this.actors(bounds))
       for(const y of b.lobes)if(bounds.intersectsBox(b.swept(y,0)))test(b,y)
-    if(!a.accepts||a.accepts.has('world'))for(const b of this.world(bounds))for(const y of b.lobes)test(b,y)
+    if(!a.accepts||a.accepts.has('world'))for(const b of this.queryFaces(bounds))for(const y of b.lobes)test(b,y)
     return hits.sort((l,r)=>l.fraction-r.fraction||compare(l.body.owner,r.body.owner)||
       compare(l.body.id,r.body.id)||compare(l.part,r.part))
   }

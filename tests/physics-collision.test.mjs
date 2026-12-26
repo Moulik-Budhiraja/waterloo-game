@@ -173,6 +173,38 @@ test('stream replacements, floor overlays, masks and materials take effect on wa
   assert.deepEqual(ids(world(region)),plan)
 })
 
+test('a moving plan floor can appear and disappear without republishing its terrain',()=>{
+  const ctx=scene(),{surfaces}=ctx.ground
+  surfaces.tiles.set('0_0',sheet([triangle(0)],[[0,[0]]]))
+  ctx.physics.ground={version:1,material:({y})=>({name:y>.5?'upper':'lower'})}
+  let height=0
+  ctx.plan.floor=()=>height
+  const warm=liveWorld(ctx,()=>{}),read=query=>query(region).map(b=>[b.handle.id,b.p.y,b.lobes[0].material])
+  for(const next of [0,.4,.8,0]){
+    height=next
+    const faces=read(warm)
+    assert.deepEqual(faces,read(liveWorld(ctx,()=>{})))
+    assert.equal(faces.length,height?3:1)
+    assert.equal(faces.at(-1)[1],height)
+  }
+})
+
+test('an unversioned terrain edit invalidates both the cell bounds and the body for that face',()=>{
+  const ctx=scene(),{surfaces}=ctx.ground,face=triangle(0)
+  delete surfaces.revision
+  surfaces.tiles.set('0_0',sheet([face],[[0,[0]]]))
+  const warm=liveWorld(ctx),first=warm(region)[0]
+  for(const point of face.v)point[1]=.5
+  const fresh=liveWorld(ctx)
+  for(const y of [0,.5]){
+    const box=bounds([.1,y-.05,.1],[1.9,y+.05,1.9])
+    const read=query=>query(box).map(b=>[b.handle.id,b.p.y])
+    assert.deepEqual(read(warm),read(fresh))
+  }
+  assert.equal(warm(region)[0].p.y,.5)
+  assert.equal(first.p.y,0)
+})
+
 test('an unversioned floor can change its overlay and individual corner heights on the same sheet',()=>{
   const ctx=scene(),{surfaces}=ctx.ground
   delete surfaces.revision
@@ -233,6 +265,19 @@ test('cached barriers still follow live grids, proxy filters, room levels and in
   assert.deepEqual(world(box),[])
   line.top=1;grid.cells.clear()
   assert.deepEqual(world(box),[])
+})
+
+test('a custom barrier provider runs independently of its backing grid contents',()=>{
+  const ctx=scene(),grid=new Grid(2),line={a:[0,1],b:[2,1],base:0,top:2,r:.1}
+  let calls=0
+  grid.around=function*(){calls++;yield line}
+  ctx.physics.walls={grid}
+  const query=liveWorld(ctx),box=bounds([.25,.2,.25],[1.75,.6,1.75])
+  const expected=['walls/0/1/2/1/0.1/0/2']
+  assert.deepEqual(ids(query(box)),expected)
+  grid.add({...line,a:[99,100],b:[100,100]},100,100)
+  assert.deepEqual(ids(query(box)),expected)
+  assert.equal(calls,2)
 })
 
 test('barriers, waterlines and layouts follow grid order across negative cells and custom providers',()=>{
@@ -493,6 +538,49 @@ test('pose bounds refresh on movement, rotation and recentering while public swe
   b.properties({centre:[.3,0,0],inertia:[1,1,1]},1,false)
   assert.deepEqual(currentBounds(b,l),b.swept(l,0))
   assert.ok(first.max.x<2)
+})
+
+test('a custom world cannot empty the solved bounds it received during registration',()=>{
+  const boxes=[],service=new PhysicsService(box=>{boxes.push(box);return []})
+  const result=service.registerBody({owner:'props',id:'box',position:[0,0,0],parts:[part]})
+  assert.ok(result.ok)
+  boxes[0].makeEmpty()
+  const hits=service.ray([-3,0,0],[3,0,0],{owner:'props'})
+  assert.deepEqual(hits.map(hit=>hit.body.id),['box'])
+})
+
+test('timed sweeps leave earlier boxes held by custom providers unchanged',()=>{
+  const boxes=[],space=new Space(box=>{boxes.push(box);return []})
+  const moving=body('test',[0,0,0],{group:'prop',velocity:[4,0,0]})
+  space.pairs(.1,undefined,[moving])
+  const first=boxes[0].clone()
+  space.pairs(.3,undefined,[moving])
+  assert.ok(boxes[1].max.x>first.max.x)
+  assert.deepEqual(boxes[0],first)
+})
+
+test('custom world casts leave the bounds retained by the reach callback unchanged',()=>{
+  const space=new Space(box=>{box.makeEmpty();return []})
+  let reached
+  space.reach=box=>{reached=box}
+  space.cast({kind:'sphere',radius:.1},{position:[-2,0,0]},{position:[2,0,0]})
+  assert.equal(reached.isEmpty(),false)
+})
+
+test('custom world callbacks cannot change the saved extent of an active solve',()=>{
+  for(const group of ['prop','actor','car']){
+    const queries=[],moving=body('test',[0,0,0],{group})
+    if(group==='actor')moving.rig={}
+    const space=new Space((box,planes)=>{queries.push({box,planes});return []})
+    space.beginStep([moving])
+    space.pairs(0,undefined,[moving])
+    const {box,planes}=queries[0]
+    box.makeEmpty()
+    if(planes)planes[0].min=Infinity
+    space.pairs(0,undefined,[moving])
+    space.endStep()
+    assert.equal(queries.length,1,group)
+  }
 })
 
 test('a warm chassis query tracks motion, rotation and shifted mass without dropping a kerb',()=>{
