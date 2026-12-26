@@ -140,6 +140,30 @@ test('local rain edits agree with a fresh load, including removals, instance cha
   assert.equal(map.cells.size,0)
 })
 
+test('a refresh preserves the first surveyed surface when coincident triangles have the same name',()=>{
+  const first=panel(2),second=panel(2),root=new Group(),roots=new Set([root])
+  for(const [m,code] of [[first,3],[second,6]]){
+    m.name='platform'
+    m.geometry.setAttribute('surface',new Float32BufferAttribute([code,code,code,code],1))
+    root.add(m)
+  }
+  const grid=new Cover(0,0)
+  function check(code){
+    const sample=g=>g.load(roots,null,[]).first(point(.3,5,.2),point(.3,0,.2)).face.code
+    assert.equal(sample(new Cover(0,0)),code)
+    assert.equal(sample(grid),code)
+  }
+  check(3)
+  first.geometry.attributes.surface.needsUpdate=true
+  check(3)
+  root.add(first)
+  check(6)
+  second.geometry.attributes.position.needsUpdate=true
+  check(6)
+  root.remove(second)
+  check(3)
+})
+
 test('shorelines cancel across tiles and return after the lake moves or a water surface changes',()=>{
   const grid=new Cover(0,0),left=panel(2),right=panel(2),roots=new Set([left])
   const surface=new Float32BufferAttribute([6,6,6,6],1)

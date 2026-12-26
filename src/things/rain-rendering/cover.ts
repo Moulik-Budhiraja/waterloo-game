@@ -41,7 +41,7 @@ function heightAt(cell:Cell,x:number,z:number){
 function patch(m:Mesh,seen:number){
   const g=m.geometry,p=g.attributes.position,index=g.index,s=g.attributes.surface
   const poses=m instanceof InstancedMesh?m.instanceMatrix:undefined
-  return {seen,keys:new Set<number>(),name:m.name,matrix:m.matrixWorld.clone(),g,p,array:p.array,
+  return {seen,rank:0,keys:new Set<number>(),name:m.name,matrix:m.matrixWorld.clone(),g,p,array:p.array,
     water:undefined as Face[]|undefined,s,codes:s?.array,material:s&&('data' in s?s.data.version:s.version),
     version:'data' in p?p.data.version:p.version,index,order:sourceVersion(index),indices:index?.array,
     start:g.drawRange.start,length:g.drawRange.count,poses,instances:poses?.version,count:m instanceof InstancedMesh?m.count:1}
@@ -73,7 +73,7 @@ export class Cover {
   banks=new Map<string,readonly [number,number,number,number]>()
   private water:Face[][]=[]
   cells=new Map<number,Cell>()
-  private patches=new Map<Mesh,Patch>()
+  private patches=new Map<number,Patch>()
   private overlay=new Set<number>()
   revision=0
   readonly x:number
@@ -143,17 +143,17 @@ export class Cover {
       }
     }
   }
-  private remove(m:Mesh,prior:Patch){
+  private remove(id:number,prior:Patch){
     for(const k of prior.keys){
       const cell=this.cells.get(k)!
       let n=0,high=-Infinity
-      for(const f of cell.faces)if(f.owner!==m.id){
+      for(const f of cell.faces)if(f.owner!==id){
         cell.faces[n++]=f;high=Math.max(high,f.high)
       }
       if(!n)this.cells.delete(k)
       else{cell.faces.length=n;cell.high=cell.roof=high}
     }
-    this.patches.delete(m)
+    this.patches.delete(id)
   }
   load(groups:Set<Object3D>,ignore:Object3D,trees:Iterable<Crown>,rooms:Iterable<Room>=[],silver?:Mesh){
     ++this.revision
@@ -166,17 +166,19 @@ export class Cover {
     }
     this.overlay.clear()
     const water:Face[][]=[]
+    let rank=0
     const visit=(m:Object3D)=>{
       if(!(m instanceof Mesh)||m===ignore||!m.geometry.attributes.position)return
-      let row=this.patches.get(m)
+      let row=this.patches.get(m.id)
       if(row?.seen===this.revision)return
       if(row&&unchanged(row,m))row.seen=this.revision
       else{
-        if(row)this.remove(m,row)
+        if(row)this.remove(m.id,row)
         row=patch(m,this.revision)
         this.mesh(m,row)
-        this.patches.set(m,row)
+        this.patches.set(m.id,row)
       }
+      row.rank=rank++
       if(row.water)water.push(row.water)
     }
     for(const root of groups){
@@ -184,7 +186,7 @@ export class Cover {
       root.traverse(visit)
     }
     if(silver){silver.updateWorldMatrix(true,false);visit(silver)}
-    for(const [m,r] of this.patches)if(r.seen!==this.revision)this.remove(m,r)
+    for(const [id,r] of this.patches)if(r.seen!==this.revision)this.remove(id,r)
     // A shoreline may span several tiles. Replay cancellations in survey
     // order when any contributing mesh moves, disappears or changes class.
     if(water.length!==this.water.length||water.some((v,i)=>v!==this.water[i])){
@@ -226,6 +228,12 @@ export class Cover {
     const k=key(p.x,p.z)
     return k===key(q.x,q.z)&&(this.cells.get(k)?.high??-Infinity)<Math.min(p.y,q.y)
   }
+  private earlier(a:Face,b:Face){
+    if(a.id!==b.id)return a.id<b.id
+    // Coincident meshes can have identical names and triangle numbers.
+    // Match a fresh survey even when one mesh was just reinserted.
+    return (this.patches.get(a.owner)?.rank??Infinity)<(this.patches.get(b.owner)?.rank??Infinity)
+  }
   // Segment parameter (0,1]. Shared edges have one winner.
   first(p:Position,q:Position){
     let t=Infinity,face:Face|undefined
@@ -241,7 +249,7 @@ export class Cover {
         for(const f of cell.faces){
           if(f.high<low||f.low>high||!ray.intersectTriangle(f.a,f.b,f.c,false,hit))continue
           const u=hit.sub(ray.origin).dot(ray.direction)/len
-          if(u>0&&u<=1+1e-10&&(u<t||u===t&&face&&f.id<face.id)){t=u;face=f}
+          if(u>0&&u<=1+1e-10&&(u<t||u===t&&face&&this.earlier(f,face))){t=u;face=f}
         }
       }
     return face?{id:face.id,t:Math.min(t,1),face}:null
