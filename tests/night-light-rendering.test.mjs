@@ -399,6 +399,29 @@ test('a failed flight view leaves the street attached, releases the borrowed nod
   binding.suspend()
 })
 
+test('replacing a light page retains the moving tail and the last complete restoration copy',()=>{
+  const physics={walls:new Bounds(),headers:new Bounds(),outdoor:new Bounds()}
+  const binding=renderBinding(new Scene(),physics,{initTexture(){}})
+  const fixed=source('street',point,1)
+  const moving=source('car',{...point,position:{x:33,y:2,z:40}},1)
+  const page=()=>binding.values.nightData.value.image.data
+  binding.stage([fixed])()
+  binding.stageMotion([moving])()
+  const prior=page(),expected=prior.slice()
+  for(let i=0;i<3;i++){
+    const commit=binding.stage([fixed])
+    assert.deepEqual(page(),expected)
+    commit()
+    assert.deepEqual(page(),expected)
+  }
+  if(ArrayBuffer.prototype.transfer)assert.equal(prior.byteLength,0)
+  binding.resume()
+  binding.suspend()
+  binding.resume()
+  assert.deepEqual(page(),expected)
+  binding.suspend()
+})
+
 test('moving broad phase preserves exact capsule hits and rolls over at a page change',()=>{
   const physics={walls:new Bounds(),headers:new Bounds(),outdoor:new Bounds()}
   physics.walls.line([15,0],[15,1],.06,0,5)

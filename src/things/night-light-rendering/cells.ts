@@ -77,6 +77,7 @@ export function refine(bins:Map<number,number[]>,samples:Spot[],left:number,fron
     if(required*4>extra.length){
       const next=new Float32Array(Math.min((limit-start)*4,Math.max(required*4,extra.length*2,4096)))
       next.set(extra)
+      if(extra.length)extra.buffer.transfer?.(0)
       extra=next
     }
     cells.set(key,start+used)

@@ -80,6 +80,7 @@ export function directions(samples:Sample[],barriers:Map<Obstacle,number>,refere
     if(used+length>data.length){
       const next=new Float32Array(Math.min(limit-base,Math.max(used+length,4096,data.length*2)))
       next.set(data)
+      if(data.length)data.buffer.transfer?.(0)
       data=next
     }
     // Keep the original reference count so all extra tables can be

@@ -16,7 +16,7 @@ export type Field=ReturnType<typeof pack>
 // A displayed page lives in the texture's restoration copy. Recycle the
 // outgoing work array only after publication, never during a staged update.
 export class MotionBuffers {
-  spare?:Float32Array
+  spare?:Float32Array<ArrayBuffer>
   readonly cells=new MovingCells()
   readonly samples:Sample[]=[]
   readonly refs:number[]=[]

@@ -91,16 +91,18 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
   }
   // The built-material shader already uses all 16 fragment samplers on
   // WebGL 2. Append the moving page and upload only that sub-rectangle.
-  let packed:Float32Array=new Float32Array(0)
+  let packed:Float32Array<ArrayBuffer>=new Float32Array(0)
   function publish(mobile:boolean){
     if(!field)return
     const used=dynamic?.height??0
     if(field.height+used>16384)coarse(field)
     const height=field.height
     const old=values.nightData.value
+    const retired=packed.buffer
     if(!mobile||!old||height!==values.motionOffset.value||height+used>old.image.height){
       const rows=Math.min(16384,height+motionRows(used))
       const length=width*rows*4
+      const stage=field.data.buffer
       if(!field.data.byteOffset&&field.data.buffer.byteLength===length*4){
         packed=new Float32Array(field.data.buffer)
       }else{
@@ -114,6 +116,7 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
       values.motionOffset.value=height
       values.nightData.value=texture({...field,height:rows,data:packed})
       old?.dispose()
+      if(stage!==retired&&stage!==packed.buffer)stage.transfer?.(0)
     }else if(dynamic){
       packed.set(dynamic.data,field.data.length)
       if(active&&!control)uploadRows(renderer,old,height,height+used)
@@ -123,6 +126,10 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
       if(mobile&&!dynamic.data.byteOffset&&dynamic.data.buffer!==packed.buffer)buffers.spare=dynamic.data
       dynamic.data=packed.subarray(field.data.length,field.data.length+dynamic.data.length)
     }
+    // A region change can publish several pages before the next GC. Both
+    // views must point to the new page before retiring the previous one.
+    // Suspension alone still needs the full page for context restoration.
+    if(retired!==packed.buffer&&retired.byteLength)retired.transfer?.(0)
   }
   // The meter replays the clock while simulation and CPU readers stay live.
   // Coalesce changed rows for the restorer without packing or uploading them.
