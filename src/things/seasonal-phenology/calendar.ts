@@ -9,14 +9,17 @@ export type Departures=readonly [march:number,september:number]
 export type DatePair=readonly [month:number,date:number]
 export const knot=(year:number,[m,d]:DatePair,shift:number)=>Date.UTC(year,m-1,d)/day+.5+shift
 
+const windows:Partial<Record<3|9,{year:number,dates:string[]}>>={}
 function mean(year:number,month:3|9,reader?:AnchorReader,override?:number){
   if(override!==undefined)return {mean:override,source:'fixture' as const}
   if(reader){
     // Only a complete set of standard dates can replace the inferred window.
     try{
+      let period=windows[month]
+      if(!period||period.year!==year)windows[month]=period={year,dates:[]}
       let sum=0
       for(let d=1;d<=14;d++){
-        const date=iso(Date.UTC(year,month-1,d)/day)
+        const date=period.dates[d-1]??=iso(Date.UTC(year,month-1,d)/day)
         const {low,high}=reader(date)
         if(low.date!==date||high.date!==date||![low.deltaC,high.deltaC].every(Number.isFinite))
           throw RangeError('Invalid temperature anchor')
