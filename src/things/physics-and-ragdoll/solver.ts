@@ -6,6 +6,8 @@ import {delta,type Vec} from './shapes.ts'
 import {islands} from './islands.ts'
 import {Space} from './space.ts'
 
+const restSpeed=1e-8
+
 type Episode={pair:Pair,id:string,clear:number,last?:number,hit:boolean,resting:boolean,exit?:number}
 export type EventKind='release'|'contactBegin'|'contactEnd'|'impact'|'support'|'supportChange'|'slide'|'roll'|
   'sleep'|'wake'|'jointBreak'|'removed'|'fault'|'down'|'brace'|'lift'|'low'|'recovered'|'interrupted'|'regionMissing'
@@ -109,7 +111,7 @@ export class Solver {
     // A pair initially at rest carries weight without starting a crash.
     // Re-arm it for new external motion, not for numerical settling.
     if(e.resting&&!a.drive&&!b.drive&&!this.commanded.has(a)&&!this.commanded.has(b))return
-    if(c.closing<1e-8){e.resting=true;return}
+    if(c.closing<restSpeed){e.resting=true;return}
     const impulse=cs.reduce((s,k)=>s+Math.max(0,k.impulse-k.warm),0)
     if(!impulse)return
     const friction=new V(),j=new V(),point=new V(),incoming=c.incoming!
@@ -304,12 +306,13 @@ export class Solver {
     if(b.mode==='sleeping')return
     b.mode='sleeping';b.v.setScalar(0);b.setSpin(new V());this.emit('sleep',b)
   }
-  // The support margin can include an adjacent face. Only contacts that
-  // took a normal impulse in this step can provide friction for settling.
-  private carriesLoad(p:Pair,s:ReturnType<typeof at>){
+  // An adjacent face inside the support margin can get a roundoff-sized
+  // impulse. Compare its change in speed to the same rest threshold as
+  // impacts so a heavier limb doesn't turn numerical noise into grip.
+  private carriesLoad(p:Pair,s:ReturnType<typeof at>,body:Body){
     for(const {id} of manifold(p,s)){
       const contact=this.next.get(p.witness?.keys?.get(id)??p.key+'/'+id)
-      if(contact&&contact.impulse>0&&contact.normal.dot(s.n)>=.99)return true
+      if(contact&&contact.impulse*body.im>=restSpeed&&contact.normal.dot(s.n)>=.99)return true
     }
     return false
   }
@@ -345,7 +348,7 @@ export class Solver {
           if(!below.mobile&&!below.moving){
             anchors.add(body)
             const rig=body.rig
-            if(rig&&this.passive.has(rig)&&this.carriesLoad(p,s)){
+            if(rig&&this.passive.has(rig)&&this.carriesLoad(p,s,body)){
               // Use the evaluated surface pair, including live overrides.
               // A free slide cannot be damped away as joint jitter.
               const a=x.material,b=y.material

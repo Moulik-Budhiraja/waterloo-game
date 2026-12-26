@@ -335,7 +335,8 @@ test('passive joints cannot stop a skeleton sliding on frictionless ground',()=>
 
 test('a linked rig keeps sliding on ice past nearby and unloaded pavement',()=>{
   // At the shared edge both faces enter the solve, but only the ice carries weight.
-  for(const gap of [.00066,0]){
+  // Both very light and heavy limbs must distinguish contact noise from grip.
+  for(const [gap,mass] of [[.00066,1],[.0002,1],[.0002,1e8],[.00005,1e-8],[0,1]]){
     const s=new PhysicsService(),rig={}
     try{
       const add=definition=>{
@@ -350,7 +351,7 @@ test('a linked rig keeps sliding on ice past nearby and unloaded pavement',()=>{
       slab('ice',-1,'ice')
       slab('pavement',1+Math.sqrt((radius+gap)**2-radius**2),'hard')
       const limb=(owner,x)=>{
-        const b=add({owner,id:'skater',group:'actor',position:[x,radius,0],velocity:[.08,0,0],resistance:0,
+        const b=add({owner,id:'skater',mass,group:'actor',position:[x,radius,0],velocity:[.08,0,0],resistance:0,
           material:'flesh',parts:[{id:'joint',shape:{kind:'sphere',radius}}]})
         b.rig=rig
         return b
