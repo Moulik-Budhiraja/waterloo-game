@@ -1,0 +1,4348 @@
+{
+ "errors": [],
+ "households": 1000,
+ "knownHomes": 2,
+ "requested": 78892,
+ "short": 0,
+ "counts": {
+  "tray": 1000,
+  "fork": 4812,
+  "knife": 4812,
+  "spoon": 4812,
+  "teaspoon": 4812,
+  "blade": 1266,
+  "tool": 7000,
+  "side": 4812,
+  "bowl": 4812,
+  "glass": 4812,
+  "mug": 4493,
+  "tin": 4493,
+  "pan": 3191,
+  "rack": 1000,
+  "jar": 4000,
+  "carton": 1406,
+  "tub": 1491,
+  "produce": 3493,
+  "hinge": 1000,
+  "drink": 2391,
+  "frozen": 2491,
+  "dry": 6493
+ },
+ "programmes": [
+  {
+   "city": "Waterloo",
+   "style": 0,
+   "registered": 94,
+   "cold": {
+    "mass": 7600,
+    "volume": 22100070,
+    "count": 14,
+    "depth": 385
+   },
+   "lines": [
+    [
+     "tray",
+     "tray-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "fork",
+     "fork-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "fork",
+     "fork-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "fork",
+     "fork-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "fork",
+     "fork-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "fork",
+     "fork-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "fork",
+     "fork-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "knife",
+     "knife-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "knife",
+     "knife-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "knife",
+     "knife-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "knife",
+     "knife-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "knife",
+     "knife-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "knife",
+     "knife-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "spoon",
+     "spoon-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "spoon",
+     "spoon-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "spoon",
+     "spoon-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "spoon",
+     "spoon-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "spoon",
+     "spoon-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "spoon",
+     "spoon-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "teaspoon",
+     "teaspoon-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "teaspoon",
+     "teaspoon-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "teaspoon",
+     "teaspoon-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "teaspoon",
+     "teaspoon-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "teaspoon",
+     "teaspoon-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "teaspoon",
+     "teaspoon-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "blade",
+     "blade-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tool",
+     "tool-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tool",
+     "tool-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tool",
+     "tool-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tool",
+     "tool-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tool",
+     "tool-5",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tool",
+     "tool-6",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tool",
+     "tool-7",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "side",
+     "side-6",
+     "shared",
+     false,
+     true
+    ],
+    [
+     "side",
+     "side-1",
+     "shared",
+     false,
+     true
+    ],
+    [
+     "side",
+     "side-4",
+     "shared",
+     false,
+     true
+    ],
+    [
+     "side",
+     "side-4",
+     "shared",
+     false,
+     true
+    ],
+    [
+     "side",
+     "side-6",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "side",
+     "side-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "bowl",
+     "bowl-5",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "bowl",
+     "bowl-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "bowl",
+     "bowl-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "bowl",
+     "bowl-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "bowl",
+     "bowl-5",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "bowl",
+     "bowl-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "glass",
+     "glass-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "glass",
+     "glass-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "glass",
+     "glass-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "glass",
+     "glass-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "glass",
+     "glass-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "glass",
+     "glass-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "mug",
+     "mug-5",
+     "a",
+     false,
+     false
+    ],
+    [
+     "mug",
+     "mug-7",
+     "b",
+     false,
+     false
+    ],
+    [
+     "mug",
+     "mug-7",
+     "x",
+     false,
+     false
+    ],
+    [
+     "mug",
+     "mug-9",
+     "z",
+     false,
+     false
+    ],
+    [
+     "mug",
+     "mug-10",
+     "a",
+     false,
+     false
+    ],
+    [
+     "mug",
+     "mug-1",
+     "b",
+     false,
+     false
+    ],
+    [
+     "tin",
+     "tin-1",
+     "a",
+     false,
+     false
+    ],
+    [
+     "tin",
+     "tin-3",
+     "b",
+     false,
+     false
+    ],
+    [
+     "tin",
+     "tin-3",
+     "x",
+     false,
+     false
+    ],
+    [
+     "tin",
+     "tin-2",
+     "z",
+     false,
+     false
+    ],
+    [
+     "tin",
+     "tin-2",
+     "a",
+     false,
+     false
+    ],
+    [
+     "tin",
+     "tin-2",
+     "b",
+     false,
+     false
+    ],
+    [
+     "pan",
+     "skillet-1",
+     "shared",
+     true,
+     false
+    ],
+    [
+     "pan",
+     "saucepan-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "rack",
+     "rack-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "jar",
+     "jar-1",
+     "a",
+     false,
+     false
+    ],
+    [
+     "jar",
+     "jar-2",
+     "b",
+     false,
+     false
+    ],
+    [
+     "jar",
+     "jar-3",
+     "x",
+     false,
+     false
+    ],
+    [
+     "jar",
+     "jar-4",
+     "z",
+     false,
+     false
+    ],
+    [
+     "carton",
+     "carton-2",
+     "a",
+     false,
+     false
+    ],
+    [
+     "carton",
+     "carton-1",
+     "b",
+     false,
+     false
+    ],
+    [
+     "tub",
+     "tub-1",
+     "a",
+     false,
+     false
+    ],
+    [
+     "tub",
+     "tub-4",
+     "b",
+     false,
+     false
+    ],
+    [
+     "produce",
+     "produce-1",
+     "a",
+     false,
+     false
+    ],
+    [
+     "produce",
+     "produce-1",
+     "b",
+     false,
+     false
+    ],
+    [
+     "produce",
+     "produce-2",
+     "x",
+     false,
+     false
+    ],
+    [
+     "produce",
+     "produce-2",
+     "z",
+     false,
+     false
+    ],
+    [
+     "produce",
+     "produce-2",
+     "a",
+     false,
+     false
+    ],
+    [
+     "hinge",
+     "hinge-2",
+     "a",
+     false,
+     false
+    ],
+    [
+     "drink",
+     "bottle-4",
+     "a",
+     false,
+     false
+    ],
+    [
+     "drink",
+     "bottle-3",
+     "b",
+     false,
+     false
+    ],
+    [
+     "drink",
+     "bottle-4",
+     "x",
+     false,
+     false
+    ],
+    [
+     "drink",
+     "bottle-3",
+     "z",
+     false,
+     false
+    ],
+    [
+     "frozen",
+     "frozen-2",
+     "a",
+     false,
+     false
+    ],
+    [
+     "frozen",
+     "frozen-3",
+     "b",
+     false,
+     false
+    ],
+    [
+     "frozen",
+     "frozen-1",
+     "x",
+     false,
+     false
+    ],
+    [
+     "dry",
+     "noodle-2",
+     "a",
+     false,
+     false
+    ],
+    [
+     "dry",
+     "noodle-4",
+     "b",
+     false,
+     false
+    ],
+    [
+     "dry",
+     "cereal-2",
+     "x",
+     false,
+     false
+    ],
+    [
+     "dry",
+     "rice-1",
+     "z",
+     false,
+     false
+    ],
+    [
+     "dry",
+     "noodle-1",
+     "a",
+     false,
+     false
+    ],
+    [
+     "dry",
+     "noodle-2",
+     "b",
+     false,
+     false
+    ],
+    [
+     "dry",
+     "cereal-3",
+     "x",
+     false,
+     false
+    ],
+    [
+     "dry",
+     "rice-4",
+     "z",
+     false,
+     false
+    ]
+   ]
+  },
+  {
+   "city": "Kitchener",
+   "style": 1,
+   "registered": 98,
+   "cold": {
+    "mass": 7600,
+    "volume": 22100070,
+    "count": 14,
+    "depth": 385
+   },
+   "lines": [
+    [
+     "tray",
+     "tray-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "fork",
+     "fork-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "fork",
+     "fork-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "fork",
+     "fork-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "fork",
+     "fork-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "fork",
+     "fork-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "fork",
+     "fork-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "knife",
+     "knife-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "knife",
+     "knife-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "knife",
+     "knife-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "knife",
+     "knife-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "knife",
+     "knife-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "knife",
+     "knife-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "spoon",
+     "spoon-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "spoon",
+     "spoon-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "spoon",
+     "spoon-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "spoon",
+     "spoon-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "spoon",
+     "spoon-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "spoon",
+     "spoon-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "teaspoon",
+     "teaspoon-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "teaspoon",
+     "teaspoon-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "teaspoon",
+     "teaspoon-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "teaspoon",
+     "teaspoon-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "teaspoon",
+     "teaspoon-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "teaspoon",
+     "teaspoon-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "blade",
+     "blade-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "blade",
+     "blade-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tool",
+     "tool-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tool",
+     "tool-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tool",
+     "tool-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tool",
+     "tool-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tool",
+     "tool-5",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tool",
+     "tool-6",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tool",
+     "tool-7",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "side",
+     "side-6",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "side",
+     "side-6",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "side",
+     "side-6",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "side",
+     "side-6",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "side",
+     "side-6",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "side",
+     "side-6",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "bowl",
+     "bowl-5",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "bowl",
+     "bowl-5",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "bowl",
+     "bowl-5",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "bowl",
+     "bowl-5",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "bowl",
+     "bowl-5",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "bowl",
+     "bowl-5",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "glass",
+     "glass-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "glass",
+     "glass-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "glass",
+     "glass-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "glass",
+     "glass-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "glass",
+     "glass-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "glass",
+     "glass-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "mug",
+     "mug-5",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "mug",
+     "mug-7",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "mug",
+     "mug-7",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "mug",
+     "mug-9",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "mug",
+     "mug-10",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "mug",
+     "mug-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tin",
+     "tin-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tin",
+     "tin-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tin",
+     "tin-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tin",
+     "tin-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tin",
+     "tin-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tin",
+     "tin-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "pan",
+     "skillet-1",
+     "shared",
+     true,
+     false
+    ],
+    [
+     "pan",
+     "stockpot-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "pan",
+     "saucepan-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "pan",
+     "wok-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "pan",
+     "braiser-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "rack",
+     "rack-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "jar",
+     "jar-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "jar",
+     "jar-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "jar",
+     "jar-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "jar",
+     "jar-5",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "carton",
+     "carton-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "carton",
+     "carton-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tub",
+     "tub-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tub",
+     "tub-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "produce",
+     "produce-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "produce",
+     "produce-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "produce",
+     "produce-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "produce",
+     "produce-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "produce",
+     "produce-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "hinge",
+     "hinge-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "drink",
+     "bottle-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "drink",
+     "bottle-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "drink",
+     "bottle-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "drink",
+     "bottle-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "frozen",
+     "frozen-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "frozen",
+     "frozen-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "frozen",
+     "frozen-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "dry",
+     "rice-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "dry",
+     "rice-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "dry",
+     "cereal-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "dry",
+     "noodle-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "dry",
+     "rice-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "dry",
+     "rice-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "dry",
+     "cereal-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "dry",
+     "noodle-4",
+     "shared",
+     false,
+     false
+    ]
+   ]
+  },
+  {
+   "city": "Waterloo",
+   "style": 2,
+   "registered": 94,
+   "cold": {
+    "mass": 7600,
+    "volume": 22100070,
+    "count": 14,
+    "depth": 385
+   },
+   "lines": [
+    [
+     "tray",
+     "tray-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "fork",
+     "fork-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "fork",
+     "fork-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "fork",
+     "fork-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "fork",
+     "fork-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "fork",
+     "fork-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "fork",
+     "fork-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "knife",
+     "knife-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "knife",
+     "knife-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "knife",
+     "knife-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "knife",
+     "knife-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "knife",
+     "knife-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "knife",
+     "knife-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "spoon",
+     "spoon-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "spoon",
+     "spoon-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "spoon",
+     "spoon-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "spoon",
+     "spoon-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "spoon",
+     "spoon-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "spoon",
+     "spoon-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "teaspoon",
+     "teaspoon-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "teaspoon",
+     "teaspoon-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "teaspoon",
+     "teaspoon-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "teaspoon",
+     "teaspoon-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "teaspoon",
+     "teaspoon-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "teaspoon",
+     "teaspoon-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "blade",
+     "blade-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tool",
+     "tool-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tool",
+     "tool-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tool",
+     "tool-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tool",
+     "tool-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tool",
+     "tool-5",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tool",
+     "tool-6",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tool",
+     "tool-7",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "side",
+     "side-6",
+     "shared",
+     false,
+     true
+    ],
+    [
+     "side",
+     "side-1",
+     "shared",
+     false,
+     true
+    ],
+    [
+     "side",
+     "side-4",
+     "shared",
+     false,
+     true
+    ],
+    [
+     "side",
+     "side-4",
+     "shared",
+     false,
+     true
+    ],
+    [
+     "side",
+     "side-6",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "side",
+     "side-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "bowl",
+     "bowl-5",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "bowl",
+     "bowl-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "bowl",
+     "bowl-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "bowl",
+     "bowl-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "bowl",
+     "bowl-5",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "bowl",
+     "bowl-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "glass",
+     "glass-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "glass",
+     "glass-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "glass",
+     "glass-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "glass",
+     "glass-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "glass",
+     "glass-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "glass",
+     "glass-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "mug",
+     "mug-5",
+     "a",
+     false,
+     false
+    ],
+    [
+     "mug",
+     "mug-7",
+     "b",
+     false,
+     false
+    ],
+    [
+     "mug",
+     "mug-7",
+     "x",
+     false,
+     false
+    ],
+    [
+     "mug",
+     "mug-9",
+     "z",
+     false,
+     false
+    ],
+    [
+     "mug",
+     "mug-10",
+     "a",
+     false,
+     false
+    ],
+    [
+     "mug",
+     "mug-1",
+     "b",
+     false,
+     false
+    ],
+    [
+     "tin",
+     "tin-1",
+     "a",
+     false,
+     false
+    ],
+    [
+     "tin",
+     "tin-3",
+     "b",
+     false,
+     false
+    ],
+    [
+     "tin",
+     "tin-3",
+     "x",
+     false,
+     false
+    ],
+    [
+     "tin",
+     "tin-2",
+     "z",
+     false,
+     false
+    ],
+    [
+     "tin",
+     "tin-2",
+     "a",
+     false,
+     false
+    ],
+    [
+     "tin",
+     "tin-2",
+     "b",
+     false,
+     false
+    ],
+    [
+     "pan",
+     "skillet-1",
+     "shared",
+     true,
+     false
+    ],
+    [
+     "pan",
+     "wok-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "rack",
+     "rack-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "jar",
+     "jar-3",
+     "a",
+     false,
+     false
+    ],
+    [
+     "jar",
+     "jar-4",
+     "b",
+     false,
+     false
+    ],
+    [
+     "jar",
+     "jar-5",
+     "x",
+     false,
+     false
+    ],
+    [
+     "jar",
+     "jar-6",
+     "z",
+     false,
+     false
+    ],
+    [
+     "carton",
+     "carton-2",
+     "a",
+     false,
+     false
+    ],
+    [
+     "carton",
+     "carton-1",
+     "b",
+     false,
+     false
+    ],
+    [
+     "tub",
+     "tub-1",
+     "a",
+     false,
+     false
+    ],
+    [
+     "tub",
+     "tub-4",
+     "b",
+     false,
+     false
+    ],
+    [
+     "produce",
+     "produce-1",
+     "a",
+     false,
+     false
+    ],
+    [
+     "produce",
+     "produce-1",
+     "b",
+     false,
+     false
+    ],
+    [
+     "produce",
+     "produce-2",
+     "x",
+     false,
+     false
+    ],
+    [
+     "produce",
+     "produce-2",
+     "z",
+     false,
+     false
+    ],
+    [
+     "produce",
+     "produce-2",
+     "a",
+     false,
+     false
+    ],
+    [
+     "hinge",
+     "hinge-2",
+     "a",
+     false,
+     false
+    ],
+    [
+     "drink",
+     "bottle-4",
+     "a",
+     false,
+     false
+    ],
+    [
+     "drink",
+     "bottle-3",
+     "b",
+     false,
+     false
+    ],
+    [
+     "drink",
+     "bottle-4",
+     "x",
+     false,
+     false
+    ],
+    [
+     "drink",
+     "bottle-3",
+     "z",
+     false,
+     false
+    ],
+    [
+     "frozen",
+     "frozen-2",
+     "a",
+     false,
+     false
+    ],
+    [
+     "frozen",
+     "frozen-3",
+     "b",
+     false,
+     false
+    ],
+    [
+     "frozen",
+     "frozen-1",
+     "x",
+     false,
+     false
+    ],
+    [
+     "dry",
+     "rice-2",
+     "a",
+     false,
+     false
+    ],
+    [
+     "dry",
+     "noodle-4",
+     "b",
+     false,
+     false
+    ],
+    [
+     "dry",
+     "rice-2",
+     "x",
+     false,
+     false
+    ],
+    [
+     "dry",
+     "cereal-1",
+     "z",
+     false,
+     false
+    ],
+    [
+     "dry",
+     "rice-1",
+     "a",
+     false,
+     false
+    ],
+    [
+     "dry",
+     "noodle-2",
+     "b",
+     false,
+     false
+    ],
+    [
+     "dry",
+     "rice-3",
+     "x",
+     false,
+     false
+    ],
+    [
+     "dry",
+     "cereal-4",
+     "z",
+     false,
+     false
+    ]
+   ]
+  },
+  {
+   "city": "Kitchener",
+   "style": 3,
+   "registered": 98,
+   "cold": {
+    "mass": 7600,
+    "volume": 22100070,
+    "count": 14,
+    "depth": 385
+   },
+   "lines": [
+    [
+     "tray",
+     "tray-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "fork",
+     "fork-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "fork",
+     "fork-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "fork",
+     "fork-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "fork",
+     "fork-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "fork",
+     "fork-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "fork",
+     "fork-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "knife",
+     "knife-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "knife",
+     "knife-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "knife",
+     "knife-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "knife",
+     "knife-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "knife",
+     "knife-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "knife",
+     "knife-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "spoon",
+     "spoon-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "spoon",
+     "spoon-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "spoon",
+     "spoon-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "spoon",
+     "spoon-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "spoon",
+     "spoon-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "spoon",
+     "spoon-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "teaspoon",
+     "teaspoon-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "teaspoon",
+     "teaspoon-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "teaspoon",
+     "teaspoon-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "teaspoon",
+     "teaspoon-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "teaspoon",
+     "teaspoon-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "teaspoon",
+     "teaspoon-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "blade",
+     "blade-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "blade",
+     "blade-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tool",
+     "tool-5",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tool",
+     "tool-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tool",
+     "tool-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tool",
+     "tool-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tool",
+     "tool-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tool",
+     "tool-6",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tool",
+     "tool-7",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "side",
+     "side-6",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "side",
+     "side-6",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "side",
+     "side-6",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "side",
+     "side-6",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "side",
+     "side-6",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "side",
+     "side-6",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "bowl",
+     "bowl-5",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "bowl",
+     "bowl-5",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "bowl",
+     "bowl-5",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "bowl",
+     "bowl-5",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "bowl",
+     "bowl-5",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "bowl",
+     "bowl-5",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "glass",
+     "glass-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "glass",
+     "glass-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "glass",
+     "glass-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "glass",
+     "glass-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "glass",
+     "glass-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "glass",
+     "glass-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "mug",
+     "mug-5",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "mug",
+     "mug-7",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "mug",
+     "mug-7",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "mug",
+     "mug-9",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "mug",
+     "mug-10",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "mug",
+     "mug-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tin",
+     "tin-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tin",
+     "tin-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tin",
+     "tin-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tin",
+     "tin-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tin",
+     "tin-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tin",
+     "tin-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "pan",
+     "skillet-1",
+     "shared",
+     true,
+     false
+    ],
+    [
+     "pan",
+     "tinpan-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "pan",
+     "saucepan-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "pan",
+     "stockpot-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "pan",
+     "wok-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "rack",
+     "rack-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "jar",
+     "jar-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "jar",
+     "jar-5",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "jar",
+     "jar-6",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "jar",
+     "jar-7",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "carton",
+     "carton-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "carton",
+     "carton-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tub",
+     "tub-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "tub",
+     "tub-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "produce",
+     "produce-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "produce",
+     "produce-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "produce",
+     "produce-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "produce",
+     "produce-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "produce",
+     "produce-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "hinge",
+     "hinge-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "drink",
+     "bottle-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "drink",
+     "bottle-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "drink",
+     "bottle-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "drink",
+     "bottle-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "frozen",
+     "frozen-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "frozen",
+     "frozen-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "frozen",
+     "frozen-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "dry",
+     "cereal-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "dry",
+     "cereal-4",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "dry",
+     "rice-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "dry",
+     "noodle-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "dry",
+     "cereal-1",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "dry",
+     "cereal-2",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "dry",
+     "rice-3",
+     "shared",
+     false,
+     false
+    ],
+    [
+     "dry",
+     "noodle-4",
+     "shared",
+     false,
+     false
+    ]
+   ]
+  }
+ ],
+ "views": [
+  {
+   "city": "Waterloo",
+   "unsupported": [
+    "room-furnishing-generator",
+    "kitchens-generator",
+    "container-contents",
+    "dining-rooms-generator"
+   ],
+   "installed": 0,
+   "visible": 0,
+   "programmes": []
+  },
+  {
+   "city": "Kitchener",
+   "unsupported": [
+    "room-furnishing-generator",
+    "kitchens-generator",
+    "container-contents",
+    "dining-rooms-generator"
+   ],
+   "installed": 0,
+   "visible": 0,
+   "programmes": []
+  },
+  {
+   "name": "home",
+   "paired": [
+    [
+     [
+      257,
+      2094183
+     ],
+     [
+      257,
+      2094183
+     ]
+    ],
+    [
+     [
+      201,
+      1703202
+     ],
+     [
+      201,
+      1703202
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "fridge",
+   "paired": [
+    [
+     [
+      176,
+      1546171
+     ],
+     [
+      176,
+      1546171
+     ]
+    ],
+    [
+     [
+      590,
+      3039132
+     ],
+     [
+      590,
+      3039132
+     ]
+    ]
+   ]
+  },
+  {
+   "cost": [
+    {
+     "shadow": false,
+     "calls": 6,
+     "triangles": 299008,
+     "expected": 299008
+    },
+    {
+     "shadow": true,
+     "calls": 5,
+     "triangles": 279040,
+     "expected": 279040
+    }
+   ]
+  },
+  {
+   "key": "loaded",
+   "result": [
+    {
+     "pose": "chase",
+     "glass": false,
+     "counts": [
+      [
+       175,
+       1545503
+      ],
+      [
+       194,
+       1547947
+      ],
+      [
+       194,
+       1547947
+      ]
+     ],
+     "max": 0,
+     "changed": 11856
+    },
+    {
+     "pose": "wide",
+     "glass": false,
+     "counts": [
+      [
+       589,
+       3038464
+      ],
+      [
+       608,
+       3040908
+      ],
+      [
+       608,
+       3040908
+      ]
+     ],
+     "max": 0,
+     "changed": 6617
+    },
+    {
+     "pose": 3,
+     "glass": false,
+     "counts": [
+      [
+       2,
+       2
+      ],
+      [
+       21,
+       2446
+      ],
+      [
+       21,
+       2446
+      ]
+     ],
+     "max": 0,
+     "changed": 9070
+    },
+    {
+     "pose": 13,
+     "glass": false,
+     "counts": [
+      [
+       2,
+       2
+      ],
+      [
+       21,
+       2446
+      ],
+      [
+       21,
+       2446
+      ]
+     ],
+     "max": 0,
+     "changed": 537
+    },
+    {
+     "pose": 23,
+     "glass": false,
+     "counts": [
+      [
+       2,
+       2
+      ],
+      [
+       21,
+       2446
+      ],
+      [
+       21,
+       2446
+      ]
+     ],
+     "max": 0,
+     "changed": 183
+    },
+    {
+     "pose": 33,
+     "glass": false,
+     "counts": [
+      [
+       2,
+       2
+      ],
+      [
+       21,
+       2446
+      ],
+      [
+       21,
+       2446
+      ]
+     ],
+     "max": 0,
+     "changed": 102
+    },
+    {
+     "pose": "11.99",
+     "glass": false,
+     "counts": [
+      [
+       2,
+       2
+      ],
+      [
+       21,
+       2446
+      ],
+      [
+       21,
+       2446
+      ]
+     ],
+     "max": 0,
+     "changed": 1470
+    },
+    {
+     "pose": "12",
+     "glass": false,
+     "counts": [
+      [
+       2,
+       2
+      ],
+      [
+       21,
+       2446
+      ],
+      [
+       21,
+       2446
+      ]
+     ],
+     "max": 0,
+     "changed": 1476
+    },
+    {
+     "pose": "12.01",
+     "glass": false,
+     "counts": [
+      [
+       2,
+       2
+      ],
+      [
+       21,
+       2446
+      ],
+      [
+       21,
+       2446
+      ]
+     ],
+     "max": 0,
+     "changed": 1473
+    },
+    {
+     "pose": "63.99",
+     "glass": false,
+     "counts": [
+      [
+       2,
+       2
+      ],
+      [
+       21,
+       2446
+      ],
+      [
+       21,
+       2446
+      ]
+     ],
+     "max": 0,
+     "changed": 37269
+    },
+    {
+     "pose": "64",
+     "glass": false,
+     "counts": [
+      [
+       2,
+       2
+      ],
+      [
+       21,
+       2446
+      ],
+      [
+       21,
+       2446
+      ]
+     ],
+     "max": 0,
+     "changed": 37269
+    },
+    {
+     "pose": "64.01",
+     "glass": false,
+     "counts": [
+      [
+       2,
+       2
+      ],
+      [
+       21,
+       2446
+      ],
+      [
+       21,
+       2446
+      ]
+     ],
+     "max": 0,
+     "changed": 37302
+    },
+    {
+     "pose": "chase",
+     "glass": true,
+     "counts": [
+      [
+       176,
+       1545515
+      ],
+      [
+       195,
+       1547959
+      ],
+      [
+       195,
+       1547959
+      ]
+     ],
+     "max": 0,
+     "changed": 11729
+    },
+    {
+     "pose": "wide",
+     "glass": true,
+     "counts": [
+      [
+       590,
+       3038476
+      ],
+      [
+       609,
+       3040920
+      ],
+      [
+       609,
+       3040920
+      ]
+     ],
+     "max": 0,
+     "changed": 6541
+    },
+    {
+     "pose": 3,
+     "glass": true,
+     "counts": [
+      [
+       3,
+       14
+      ],
+      [
+       22,
+       2458
+      ],
+      [
+       22,
+       2458
+      ]
+     ],
+     "max": 0,
+     "changed": 9046
+    },
+    {
+     "pose": 13,
+     "glass": true,
+     "counts": [
+      [
+       3,
+       14
+      ],
+      [
+       22,
+       2458
+      ],
+      [
+       22,
+       2458
+      ]
+     ],
+     "max": 0,
+     "changed": 535
+    },
+    {
+     "pose": 23,
+     "glass": true,
+     "counts": [
+      [
+       3,
+       14
+      ],
+      [
+       22,
+       2458
+      ],
+      [
+       22,
+       2458
+      ]
+     ],
+     "max": 0,
+     "changed": 183
+    },
+    {
+     "pose": 33,
+     "glass": true,
+     "counts": [
+      [
+       3,
+       14
+      ],
+      [
+       22,
+       2458
+      ],
+      [
+       22,
+       2458
+      ]
+     ],
+     "max": 0,
+     "changed": 102
+    },
+    {
+     "pose": "11.99",
+     "glass": true,
+     "counts": [
+      [
+       3,
+       14
+      ],
+      [
+       22,
+       2458
+      ],
+      [
+       22,
+       2458
+      ]
+     ],
+     "max": 0,
+     "changed": 1466
+    },
+    {
+     "pose": "12",
+     "glass": true,
+     "counts": [
+      [
+       3,
+       14
+      ],
+      [
+       22,
+       2458
+      ],
+      [
+       22,
+       2458
+      ]
+     ],
+     "max": 0,
+     "changed": 1471
+    },
+    {
+     "pose": "12.01",
+     "glass": true,
+     "counts": [
+      [
+       3,
+       14
+      ],
+      [
+       22,
+       2458
+      ],
+      [
+       22,
+       2458
+      ]
+     ],
+     "max": 0,
+     "changed": 1471
+    },
+    {
+     "pose": "63.99",
+     "glass": true,
+     "counts": [
+      [
+       3,
+       14
+      ],
+      [
+       22,
+       2458
+      ],
+      [
+       22,
+       2458
+      ]
+     ],
+     "max": 0,
+     "changed": 37240
+    },
+    {
+     "pose": "64",
+     "glass": true,
+     "counts": [
+      [
+       3,
+       14
+      ],
+      [
+       22,
+       2458
+      ],
+      [
+       22,
+       2458
+      ]
+     ],
+     "max": 0,
+     "changed": 37238
+    },
+    {
+     "pose": "64.01",
+     "glass": true,
+     "counts": [
+      [
+       3,
+       14
+      ],
+      [
+       22,
+       2458
+      ],
+      [
+       22,
+       2458
+      ]
+     ],
+     "max": 0,
+     "changed": 37269
+    }
+   ]
+  },
+  {
+   "key": "missing",
+   "result": [
+    {
+     "pose": "chase",
+     "glass": false,
+     "counts": [
+      [
+       175,
+       1545503
+      ],
+      [
+       191,
+       1547223
+      ],
+      [
+       191,
+       1547223
+      ]
+     ],
+     "max": 0,
+     "changed": 11893
+    },
+    {
+     "pose": "wide",
+     "glass": false,
+     "counts": [
+      [
+       589,
+       3038464
+      ],
+      [
+       605,
+       3040184
+      ],
+      [
+       605,
+       3040184
+      ]
+     ],
+     "max": 0,
+     "changed": 6620
+    },
+    {
+     "pose": 3,
+     "glass": false,
+     "counts": [
+      [
+       2,
+       2
+      ],
+      [
+       18,
+       1722
+      ],
+      [
+       18,
+       1722
+      ]
+     ],
+     "max": 0,
+     "changed": 9057
+    },
+    {
+     "pose": 13,
+     "glass": false,
+     "counts": [
+      [
+       2,
+       2
+      ],
+      [
+       18,
+       1722
+      ],
+      [
+       18,
+       1722
+      ]
+     ],
+     "max": 0,
+     "changed": 536
+    },
+    {
+     "pose": 23,
+     "glass": false,
+     "counts": [
+      [
+       2,
+       2
+      ],
+      [
+       18,
+       1722
+      ],
+      [
+       18,
+       1722
+      ]
+     ],
+     "max": 0,
+     "changed": 183
+    },
+    {
+     "pose": 33,
+     "glass": false,
+     "counts": [
+      [
+       2,
+       2
+      ],
+      [
+       18,
+       1722
+      ],
+      [
+       18,
+       1722
+      ]
+     ],
+     "max": 0,
+     "changed": 102
+    },
+    {
+     "pose": "11.99",
+     "glass": false,
+     "counts": [
+      [
+       2,
+       2
+      ],
+      [
+       18,
+       1722
+      ],
+      [
+       18,
+       1722
+      ]
+     ],
+     "max": 0,
+     "changed": 1466
+    },
+    {
+     "pose": "12",
+     "glass": false,
+     "counts": [
+      [
+       2,
+       2
+      ],
+      [
+       18,
+       1722
+      ],
+      [
+       18,
+       1722
+      ]
+     ],
+     "max": 0,
+     "changed": 1472
+    },
+    {
+     "pose": "12.01",
+     "glass": false,
+     "counts": [
+      [
+       2,
+       2
+      ],
+      [
+       18,
+       1722
+      ],
+      [
+       18,
+       1722
+      ]
+     ],
+     "max": 0,
+     "changed": 1472
+    },
+    {
+     "pose": "63.99",
+     "glass": false,
+     "counts": [
+      [
+       2,
+       2
+      ],
+      [
+       18,
+       1722
+      ],
+      [
+       18,
+       1722
+      ]
+     ],
+     "max": 0,
+     "changed": 37246
+    },
+    {
+     "pose": "64",
+     "glass": false,
+     "counts": [
+      [
+       2,
+       2
+      ],
+      [
+       18,
+       1722
+      ],
+      [
+       18,
+       1722
+      ]
+     ],
+     "max": 0,
+     "changed": 37246
+    },
+    {
+     "pose": "64.01",
+     "glass": false,
+     "counts": [
+      [
+       2,
+       2
+      ],
+      [
+       18,
+       1722
+      ],
+      [
+       18,
+       1722
+      ]
+     ],
+     "max": 0,
+     "changed": 37278
+    },
+    {
+     "pose": "chase",
+     "glass": true,
+     "counts": [
+      [
+       176,
+       1545515
+      ],
+      [
+       192,
+       1547235
+      ],
+      [
+       192,
+       1547235
+      ]
+     ],
+     "max": 0,
+     "changed": 11728
+    },
+    {
+     "pose": "wide",
+     "glass": true,
+     "counts": [
+      [
+       590,
+       3038476
+      ],
+      [
+       606,
+       3040196
+      ],
+      [
+       606,
+       3040196
+      ]
+     ],
+     "max": 0,
+     "changed": 6540
+    },
+    {
+     "pose": 3,
+     "glass": true,
+     "counts": [
+      [
+       3,
+       14
+      ],
+      [
+       19,
+       1734
+      ],
+      [
+       19,
+       1734
+      ]
+     ],
+     "max": 0,
+     "changed": 9054
+    },
+    {
+     "pose": 13,
+     "glass": true,
+     "counts": [
+      [
+       3,
+       14
+      ],
+      [
+       19,
+       1734
+      ],
+      [
+       19,
+       1734
+      ]
+     ],
+     "max": 0,
+     "changed": 535
+    },
+    {
+     "pose": 23,
+     "glass": true,
+     "counts": [
+      [
+       3,
+       14
+      ],
+      [
+       19,
+       1734
+      ],
+      [
+       19,
+       1734
+      ]
+     ],
+     "max": 0,
+     "changed": 183
+    },
+    {
+     "pose": 33,
+     "glass": true,
+     "counts": [
+      [
+       3,
+       14
+      ],
+      [
+       19,
+       1734
+      ],
+      [
+       19,
+       1734
+      ]
+     ],
+     "max": 0,
+     "changed": 101
+    },
+    {
+     "pose": "11.99",
+     "glass": true,
+     "counts": [
+      [
+       3,
+       14
+      ],
+      [
+       19,
+       1734
+      ],
+      [
+       19,
+       1734
+      ]
+     ],
+     "max": 0,
+     "changed": 1465
+    },
+    {
+     "pose": "12",
+     "glass": true,
+     "counts": [
+      [
+       3,
+       14
+      ],
+      [
+       19,
+       1734
+      ],
+      [
+       19,
+       1734
+      ]
+     ],
+     "max": 0,
+     "changed": 1470
+    },
+    {
+     "pose": "12.01",
+     "glass": true,
+     "counts": [
+      [
+       3,
+       14
+      ],
+      [
+       19,
+       1734
+      ],
+      [
+       19,
+       1734
+      ]
+     ],
+     "max": 0,
+     "changed": 1471
+    },
+    {
+     "pose": "63.99",
+     "glass": true,
+     "counts": [
+      [
+       3,
+       14
+      ],
+      [
+       19,
+       1734
+      ],
+      [
+       19,
+       1734
+      ]
+     ],
+     "max": 0,
+     "changed": 37233
+    },
+    {
+     "pose": "64",
+     "glass": true,
+     "counts": [
+      [
+       3,
+       14
+      ],
+      [
+       19,
+       1734
+      ],
+      [
+       19,
+       1734
+      ]
+     ],
+     "max": 0,
+     "changed": 37231
+    },
+    {
+     "pose": "64.01",
+     "glass": true,
+     "counts": [
+      [
+       3,
+       14
+      ],
+      [
+       19,
+       1734
+      ],
+      [
+       19,
+       1734
+      ]
+     ],
+     "max": 0,
+     "changed": 37262
+    }
+   ]
+  },
+  {
+   "key": "damaged",
+   "result": [
+    {
+     "pose": "chase",
+     "glass": false,
+     "counts": [
+      [
+       175,
+       1545503
+      ],
+      [
+       194,
+       1547835
+      ],
+      [
+       194,
+       1547835
+      ]
+     ],
+     "max": 0,
+     "changed": 11895
+    },
+    {
+     "pose": "wide",
+     "glass": false,
+     "counts": [
+      [
+       589,
+       3038464
+      ],
+      [
+       608,
+       3040796
+      ],
+      [
+       608,
+       3040796
+      ]
+     ],
+     "max": 0,
+     "changed": 6511
+    },
+    {
+     "pose": 3,
+     "glass": false,
+     "counts": [
+      [
+       2,
+       2
+      ],
+      [
+       21,
+       2334
+      ],
+      [
+       21,
+       2334
+      ]
+     ],
+     "max": 0,
+     "changed": 9062
+    },
+    {
+     "pose": 13,
+     "glass": false,
+     "counts": [
+      [
+       2,
+       2
+      ],
+      [
+       21,
+       2334
+      ],
+      [
+       21,
+       2334
+      ]
+     ],
+     "max": 0,
+     "changed": 536
+    },
+    {
+     "pose": 23,
+     "glass": false,
+     "counts": [
+      [
+       2,
+       2
+      ],
+      [
+       21,
+       2334
+      ],
+      [
+       21,
+       2334
+      ]
+     ],
+     "max": 0,
+     "changed": 181
+    },
+    {
+     "pose": 33,
+     "glass": false,
+     "counts": [
+      [
+       2,
+       2
+      ],
+      [
+       21,
+       2334
+      ],
+      [
+       21,
+       2334
+      ]
+     ],
+     "max": 0,
+     "changed": 102
+    },
+    {
+     "pose": "11.99",
+     "glass": false,
+     "counts": [
+      [
+       2,
+       2
+      ],
+      [
+       21,
+       2334
+      ],
+      [
+       21,
+       2334
+      ]
+     ],
+     "max": 0,
+     "changed": 1467
+    },
+    {
+     "pose": "12",
+     "glass": false,
+     "counts": [
+      [
+       2,
+       2
+      ],
+      [
+       21,
+       2334
+      ],
+      [
+       21,
+       2334
+      ]
+     ],
+     "max": 0,
+     "changed": 1473
+    },
+    {
+     "pose": "12.01",
+     "glass": false,
+     "counts": [
+      [
+       2,
+       2
+      ],
+      [
+       21,
+       2334
+      ],
+      [
+       21,
+       2334
+      ]
+     ],
+     "max": 0,
+     "changed": 1473
+    },
+    {
+     "pose": "63.99",
+     "glass": false,
+     "counts": [
+      [
+       2,
+       2
+      ],
+      [
+       21,
+       2334
+      ],
+      [
+       21,
+       2334
+      ]
+     ],
+     "max": 0,
+     "changed": 37273
+    },
+    {
+     "pose": "64",
+     "glass": false,
+     "counts": [
+      [
+       2,
+       2
+      ],
+      [
+       21,
+       2334
+      ],
+      [
+       21,
+       2334
+      ]
+     ],
+     "max": 0,
+     "changed": 37272
+    },
+    {
+     "pose": "64.01",
+     "glass": false,
+     "counts": [
+      [
+       2,
+       2
+      ],
+      [
+       21,
+       2334
+      ],
+      [
+       21,
+       2334
+      ]
+     ],
+     "max": 0,
+     "changed": 37303
+    },
+    {
+     "pose": "chase",
+     "glass": true,
+     "counts": [
+      [
+       176,
+       1545515
+      ],
+      [
+       195,
+       1547847
+      ],
+      [
+       195,
+       1547847
+      ]
+     ],
+     "max": 0,
+     "changed": 11728
+    },
+    {
+     "pose": "wide",
+     "glass": true,
+     "counts": [
+      [
+       590,
+       3038476
+      ],
+      [
+       609,
+       3040808
+      ],
+      [
+       609,
+       3040808
+      ]
+     ],
+     "max": 0,
+     "changed": 6433
+    },
+    {
+     "pose": 3,
+     "glass": true,
+     "counts": [
+      [
+       3,
+       14
+      ],
+      [
+       22,
+       2346
+      ],
+      [
+       22,
+       2346
+      ]
+     ],
+     "max": 0,
+     "changed": 9049
+    },
+    {
+     "pose": 13,
+     "glass": true,
+     "counts": [
+      [
+       3,
+       14
+      ],
+      [
+       22,
+       2346
+      ],
+      [
+       22,
+       2346
+      ]
+     ],
+     "max": 0,
+     "changed": 535
+    },
+    {
+     "pose": 23,
+     "glass": true,
+     "counts": [
+      [
+       3,
+       14
+      ],
+      [
+       22,
+       2346
+      ],
+      [
+       22,
+       2346
+      ]
+     ],
+     "max": 0,
+     "changed": 183
+    },
+    {
+     "pose": 33,
+     "glass": true,
+     "counts": [
+      [
+       3,
+       14
+      ],
+      [
+       22,
+       2346
+      ],
+      [
+       22,
+       2346
+      ]
+     ],
+     "max": 0,
+     "changed": 102
+    },
+    {
+     "pose": "11.99",
+     "glass": true,
+     "counts": [
+      [
+       3,
+       14
+      ],
+      [
+       22,
+       2346
+      ],
+      [
+       22,
+       2346
+      ]
+     ],
+     "max": 0,
+     "changed": 1467
+    },
+    {
+     "pose": "12",
+     "glass": true,
+     "counts": [
+      [
+       3,
+       14
+      ],
+      [
+       22,
+       2346
+      ],
+      [
+       22,
+       2346
+      ]
+     ],
+     "max": 0,
+     "changed": 1472
+    },
+    {
+     "pose": "12.01",
+     "glass": true,
+     "counts": [
+      [
+       3,
+       14
+      ],
+      [
+       22,
+       2346
+      ],
+      [
+       22,
+       2346
+      ]
+     ],
+     "max": 0,
+     "changed": 1472
+    },
+    {
+     "pose": "63.99",
+     "glass": true,
+     "counts": [
+      [
+       3,
+       14
+      ],
+      [
+       22,
+       2346
+      ],
+      [
+       22,
+       2346
+      ]
+     ],
+     "max": 0,
+     "changed": 37254
+    },
+    {
+     "pose": "64",
+     "glass": true,
+     "counts": [
+      [
+       3,
+       14
+      ],
+      [
+       22,
+       2346
+      ],
+      [
+       22,
+       2346
+      ]
+     ],
+     "max": 0,
+     "changed": 37252
+    },
+    {
+     "pose": "64.01",
+     "glass": true,
+     "counts": [
+      [
+       3,
+       14
+      ],
+      [
+       22,
+       2346
+      ],
+      [
+       22,
+       2346
+      ]
+     ],
+     "max": 0,
+     "changed": 37282
+    }
+   ]
+  }
+ ]
+}

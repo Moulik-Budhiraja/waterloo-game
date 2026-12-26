@@ -8,7 +8,7 @@ import {once} from 'node:events'
 import {mkdirSync,writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 const through=Number(process.argv[process.argv.indexOf("--through")+1])
-assert([1,2].includes(through))
+assert([1,2,3].includes(through))
 const out=resolve(process.argv[process.argv.indexOf("--out")+1])
 assert(!out.startsWith(resolve(".")+"/"))
 mkdirSync(out,{recursive:true})
@@ -147,7 +147,7 @@ await withViewBuild(out,async root=>{
          const z=drawer?-.1535+travel/1000:-.18
          c.position.copy(drawer?(travel?local(.01,.52,z+.07):local(-.27,.25,.48)):local(.16,.29,z+.47))
          const h=state.units[1]?.metrics?.bounds?.max?.y??state.units[1]?.metrics?.size?.[1]/1000
-         const centre=drawer?.022:key==='loaded'?.06:key==='tins'?.055:h*.5
+         const centre=drawer?.022:key.startsWith('profile/')?.11:['loaded','missing','damaged'].includes(key)?.06:key==='tins'?.055:h*.5
          c.lookAt(local(0,centre,z));c.fov=drawer?40:h>.18?44:38;c.near=.01
         }
         c.updateProjectionMatrix();c.updateMatrixWorld();w.render()
@@ -158,7 +158,7 @@ await withViewBuild(out,async root=>{
       }finally{c.copy(old);c.updateMatrixWorld()}
       return {images,counts,state}
      },{key,ms,settings,width,travel})
-     const name=[key,ms,settings,width].filter(x=>x!==undefined).join('-')
+     const name=[key.replaceAll('/','-'),ms,settings,width].filter(x=>x!==undefined).join('-')
      for(const [i,data] of images.entries())writeFileSync(join(out,name+'-'+i+'.jpg'),Buffer.from(data,'base64'))
      log.push({name,...row});save()
      return row.state
@@ -167,6 +167,11 @@ await withViewBuild(out,async root=>{
      const w=walk
      w.p.teleport(-379.582342,3.099,81.206763,-.836163);w.chase.place(-.836163,.52)
     })
+    if(through===3){
+     const {coverage}=await import('./coverage.mjs')
+     await coverage({page,record,stage,take,out,log,save})
+     save();assert.deepEqual(errors,[]);return
+    }
     if(through===2){
      const {exercise}=await import('./exercise.mjs')
      await exercise({page,record,stage,take,out,log,save})

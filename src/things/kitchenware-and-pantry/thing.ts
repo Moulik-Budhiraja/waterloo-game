@@ -1,3 +1,5 @@
+import {audit as cityAudit,propose,verifyBatch} from './programme.ts'
+import {damage,pane as glazing,budget} from './detail.ts'
 import {Group,Mesh,MeshStandardMaterial,Vector3,Box3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import type {Thing,Context} from '../feature-modules/index.ts'
@@ -100,9 +102,16 @@ function lab(ctx:Context,api:ReturnType<typeof transfers>){
    }
   }else if(tins){
    for(const p of stock(settings))await add(p.key,p.x,1058,-180)
-  }else if(key==='loaded'){
+  }else if(key==='budget'){
+   for(const k of ['jar-1','rack-1','knife-1'])await add(k,0,1058,-180)
+  }else if(key.startsWith('profile/')){
+   const [,dish,pack]=key.split('/')
+   await add(dish,-107,1058,-200)
+   await add(pack,110,1058,-200)
+  }else if(['loaded','missing','damaged'].includes(key)){
    await add('rack-1',0,1058,-180)
-   for(const [i,p] of sockets.entries())await add('jar-'+(i+1),p.x,1058+p.y,-180)
+   if(key==='damaged')damage(group.children[1] as Group,{part:3,cp:0})
+   for(const [i,p] of sockets.entries())if(i!==1||key!=='missing')await add('jar-'+(i+1),p.x,1058+p.y,-180)
   }else{
    const r=unit(key),pose=fit(r,{...board,width:key==='wok-1'?500:436})
    if(!pose.ok)throw Error(key+' '+pose.reason)
@@ -142,7 +151,7 @@ function lab(ctx:Context,api:ReturnType<typeof transfers>){
   reset();models.dispose();materials.release()
   fixture?.traverse(o=>{if(o instanceof Mesh){o.geometry.dispose();o.material.dispose()}})
  }
- return {reset,stage,sample,force,inject,audit,dispose,recovery:(reject:boolean)=>{now=0;return recovery(reject,ms=>{while(now<ms)now+=Math.min(10,ms-now)})},contained,age,slide,loose,dryPortions,
+ return {group,pane:glazing,budget,propose,verifyBatch,cityAudit,reset,stage,sample,force,inject,audit,dispose,recovery:(reject:boolean)=>{now=0;return recovery(reject,ms=>{while(now<ms)now+=Math.min(10,ms-now)})},contained,age,slide,loose,dryPortions,
   grip:()=>active?.sample(),touch:()=>active?.touch(),fault:()=>active?.fault(),reload:()=>active?.reload(),stats:()=>({variants:catalogue().map(r=>r.key)}),
   advanceTo(ms:number){if(ms<now)throw Error('clock');while(now<ms)now+=Math.min(10,ms-now);return sample()}}
 }
@@ -167,6 +176,6 @@ export default {
    }
    expose();ctx.onCleanup(qa.dispose)
   }
-  return {service:{...api,catalogue,fit,drawer,stock,exposed,dryPortions}}
+  return {service:{...api,propose,audit:cityAudit,stats:()=>({variants:catalogue().length,installed:0,visible:0}),catalogue,fit,drawer,stock,exposed,dryPortions}}
  }
 } satisfies Thing
