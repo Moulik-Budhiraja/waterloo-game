@@ -8,6 +8,7 @@ import {Bodies} from './bodies.ts'
 import {ExteriorDoors} from './index.ts'
 import {Bounds} from '../../physics.ts'
 import {arcadeProps} from '../../arcade.ts'
+import {exterior} from '../audio-system/panes.ts'
 import {CLINIC} from '../../plaza.ts'
 import {liveWorld} from '../physics-and-ragdoll/world.ts'
 import {PhysicsService} from '../physics-and-ragdoll/service.ts'
@@ -47,6 +48,11 @@ test('a storefront clears the sill and wall caps but stops at a diagonal wall or
     const along=open([-.543*side,.0575],undefined,[-.51*side,.8],side)
     assert.match(along.blocked,/^walls\//)
     assert(along.q>0&&along.q<1)
+    // The latch swings into this wall immediately. Letting the stile
+    // enter the wall even one step can prevent closing it again.
+    const latch=open([.543*side,.0575],()=>-.01,[.51*side,.8],side)
+    assert.match(latch.blocked,/^walls\//)
+    assert.equal(latch.q,0)
   }
   const rising=open(undefined,(_,z)=>-.02+.075*Math.max(0,z))
   assert.match(rising.blocked,/^plan\//)
@@ -56,26 +62,45 @@ test('a storefront clears the sill and wall caps but stops at a diagonal wall or
 
 test('shop hardware clears the clinic divider and the interior mat at Lazeez',()=>{
   const layout={b:{id:CLINIC,base:-.04,visit:true},doors:[{edge:0}],edges:[{x:0,z:0,yaw:0,length:10.127}]}
-  function sweep(width,x,hand,mat){
+  function sweep(width,x,hand,mat,edge=-.012){
     const cut={city:'Waterloo',building:String(layout.b.id),unit:'shell',level:1,opening:'test',height:2.284,width,
       role:'shop',hand,recess:0,trim:.045,source:'fixture',confidence:'high',floor:'ground',ready:true,route:'door',
       frame:{x,y:0,z:.011,yaw:0},legacy:{key:'shop',arc:-1.531,scale:2.284/2.74,valid:()=>true}}
     const live=new Map(),physics={walls:new Bounds(),outdoor:new Bounds()}
-    if(mat===undefined)arcadeProps(physics,layout)
+    const item={group:{},panels:[]},sound={architecture:{live:new Map([[layout,item]])}}
+    if(mat===undefined){
+      arcadeProps(physics,layout)
+      // The clinic's neighbouring glass ends at the latch, 38 mm
+      // in front of the closed leaf and parallel to the shop front.
+      const edge=x+width/2
+      exterior.set(item.group,[{a:[edge,.049],b:[edge+3.988,.049],base:.095,top:2.589}])
+    }
     else live.set(layout,{l:layout,level:1,y:0,bounds:[-2,-2,2,2],toRoom:p=>p,world:(x,z)=>[x,z],
       group:{children:[]},body:{index:{array:[0,1,2]},attributes:{position:{array:[
-        -.647,mat,-.012,.647,mat,-.012,.647,mat,-1.251
+        -.647,mat,edge,.647,mat,edge,.647,mat,-1.251
       ]}}}})
     const bank=new Mechanism(fit(cut,new Map()),1)
-    const solver=new PhysicsService(liveWorld({physics,ground:{},rooms:{live},sound:{},
+    const solver=new PhysicsService(liveWorld({physics,ground:{},rooms:{live},sound,
       plan:{floor:()=>0,blocks:{around:()=>[layout]}}}))
-    const bodies=new Bodies(bank,solver,false)
-    try{return bank.sweep('shop',0,1)}
-    finally{bodies.dispose();bank.dispose();solver.dispose()}
+    const bodies=new Bodies(bank,solver,false),leaf=bank.named('main')
+    const stop=solver.beforeStep((_,tick)=>bodies.step(tick),'tick')
+    try{
+      assert.equal(bank.request(leaf.m.key,leaf.revision,'player',1,{
+        generation:1,phase:'contact',part:'pull',side:1,target:1
+      }).status,'committed')
+      for(let i=0;i<60;i++)solver.advance(1/120)
+      return {q:leaf.q,blocked:leaf.blocked}
+    }finally{stop();bodies.dispose();bank.dispose();solver.dispose()}
   }
-  assert.equal(sweep(1.256,.4475,1),undefined)
-  assert.equal(sweep(.944,0,-1,.038),undefined)
-  assert.match(sweep(.944,0,-1,.11),/^room\//)
+  assert.equal(sweep(1.256,.4475,1).q,1)
+  for(const side of [-1,1]){
+    assert.equal(sweep(.944,0,side,.025,-.001).q,1)
+    assert.equal(sweep(.944,0,side,.038).q,1)
+    for(const stop of [sweep(.944,0,side,.11),sweep(.944,0,side,.038,.15)]){
+      assert.match(stop.blocked,/^room\//)
+      assert.equal(stop.q,0)
+    }
+  }
 })
 
 test('overlapping storefront leases wake both positions when a doorway moves',()=>{

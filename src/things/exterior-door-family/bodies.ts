@@ -90,7 +90,9 @@ export class Bodies {
     const {bank,solver}=this,{cut}=bank.assembly
     if(!cut.legacy||this.jambs)return
     this.jambs=new Set()
-    const leaf=bank.named('main')!
+    const leaf=bank.named('main')!,{y}=bank.frame
+    const {width,height}=bank.assembly.options
+    let mat=false
     for(const {id,center,size:[w,h,d]} of leaf.m.boxes){
       // Probe the two closed stiles. A wall just outside one can still
       // block the door once it starts turning.
@@ -98,7 +100,29 @@ export class Bodies {
       const hits=solver.overlap({kind:'box',half:[w/2,h/2,d/2]},transform(bank,leaf,0,center),
         {owner:'world',test:(b,part)=>part==='walls'||part==='glass'||part==='outdoor'||
           part==='room'&&b.id.startsWith('room/'+cut.building+'/'+cut.level+'/')})
-      for(const h of hits)this.jambs.add(h.body.id)
+      for(const hit of hits){
+        if(hit.part==='room'){
+          if(hit.point[1]>y+.038001)continue
+          mat=true
+        }
+        this.jambs.add(hit.body.id)
+      }
+    }
+    // The latch moves through its cap on the very first step. A strip
+    // running forward past that cap is an obstruction, even when its
+    // first point of contact is identical to the end of a glass panel.
+    const latch=-Math.sign(leaf.m.pivot[0])*(width/2-.06)
+    const forward=solver.overlap({kind:'box',half:[.12,height/2,.06]},
+      transform(bank,leaf,0,[latch,height/2,.18]),
+      {owner:'world',test:b=>this.jambs!.has(b.id)})
+    for(const hit of forward)this.jambs.delete(hit.body.id)
+    if(mat){
+      // A low mat may touch the closed stile from behind. Check the
+      // exterior half separately so a projecting step still blocks it.
+      const front=solver.overlap({kind:'box',half:[width/2,.02,.019]},
+        transform(bank,leaf,0,[0,.02,.02]),
+        {owner:'world',test:(b,part)=>part==='room'&&this.jambs!.has(b.id)})
+      for(const hit of front)this.jambs.delete(hit.body.id)
     }
   }
   // A sweep reports just the first contact with each wall. If that

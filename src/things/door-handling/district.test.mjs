@@ -14,7 +14,7 @@ test('closed panels retain exactly the same transform through a handoff and afte
     const {layout,item,panel,close}=fixture({center:[270.57,-239.73],yaw:.507433,width:1.896,open:.125,...options})
     try{
       for(const part of panel.parts)part.rotation.y=panel.yaw
-      Architecture.prototype.moveDoor.call({},panel,item,{x:0,y:0,z:0},1,false)
+      Object.create(Architecture.prototype).moveDoor(panel,item,{x:0,y:0,z:0},1,false)
       const pose=()=>panel.parts.map(part=>{part.updateMatrix();return part.matrix.toArray()})
       const closed=pose(),mount=shell(layout,item,panel)
       for(const q of [0,.7,0]){
