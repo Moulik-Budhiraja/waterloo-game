@@ -76,7 +76,7 @@ export async function frames({page,c},mode){
  },{c,mode})
 }
 export async function memory({page,heap:meter,generation,c,gate},lost,stale){
- const {samples,disposals}=meter
+ const {samples,disposals}=meter,parity=[]
  await gate(meter.sample('ready'))
  if(stale)await gate(page.evaluate(old=>{
    const s=budgetMeter.storage,before=s.live
@@ -84,7 +84,7 @@ export async function memory({page,heap:meter,generation,c,gate},lost,stale){
    if(s.live!==before)throw Error('Stale allocation accepted')
  },stale))
  for(let tick=0;tick<=c.ticks;tick++){
-   await gate(page.evaluate(async({tick,lost,inputs})=>{
+   const row=await gate(page.evaluate(async({tick,lost,inputs})=>{
      window.pair?.before(tick)
      budgetMeter.storage.tick=tick
      if(lost&&tick===15){
@@ -98,17 +98,19 @@ export async function memory({page,heap:meter,generation,c,gate},lost,stale){
      const seed=__take.seed
      walk.render()
      __take.seed=seed
+     if(window.budgetStartup)return window.pair.after(tick,true)
    },{tick,lost,inputs:c.inputs}))
+   if(row)parity.push(row)
    await gate(meter.sample(tick))
  }
  await gate(page.evaluate(async()=>{window.pair?.finish();await __take.drain();walk.controls.clear();__take.close();capture.dispose()}))
  await gate(meter.sample('drain'))
  const graphics=await gate(page.evaluate(()=>{
    const {peak,live,events}=budgetMeter.storage
-   return {peak,live,events}
+   return {peak,live,events,claims:budgetMeter.lighting.claims}
  }))
  const {peak:heap}=heapPeak({samples,disposals})
- return {generation,samples,disposals,heap,graphics,bytes:natural(heap+graphics.peak)}
+ return {generation,samples,disposals,heap,graphics,bytes:natural(heap+graphics.peak),...(parity.length?{parity}:{})}
 }
 
 export function comparePixels(a,b,tolerance=0,previous){

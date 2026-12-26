@@ -10,6 +10,7 @@ import {original} from '../capture-harness/compare.mjs'
 import {cases,name} from './cases.mjs'
 import {probe,destination,identity} from './probe.mjs'
 import {summary} from './report.mjs'
+import {lightingOwner,inspectLightingPairs} from './owner-evidence.mjs'
 import {stressCase,submissionMetrics,measuredPeak} from './peaks.mjs'
 import {grade,provisional,sceneLimits,ownerLimits,contribution} from './ledger.mjs'
 
@@ -124,6 +125,7 @@ export async function audit(dir,job,accepted){
      }
      const pairs=read(file)
      for(const p of pairs)assert.equal(p.full.intervals.length,c.ticks)
+     if(lightingOwner(owner))inspectLightingPairs(owner,pairs,c.ticks,generations)
      const costs=contribution(pairs)
      costs.percentileMs*=scale
      shares[id][owner]=ownerLimits(device,scenes[id],costs)

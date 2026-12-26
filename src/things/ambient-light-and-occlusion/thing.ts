@@ -17,7 +17,7 @@ import {graphics} from '../material-library/bridge.ts'
 import {registerCapture} from '../capture-harness/thing.ts'
 import type {Thing} from '../feature-modules/index.ts'
 import type {TimeOfDayLighting} from '../time-of-day-lighting/index.ts'
-import {bind,scope,registerCost} from '../performance-budget/index.ts'
+import {bind,scope,registerCost,startup} from '../performance-budget/index.ts'
 import {views,type Draw} from './view.ts'
 import {texture,span,type Atlas} from './atlas.ts'
 import {bindMaterial,materialBinding,substrates,uniforms} from './shader.ts'
@@ -43,6 +43,8 @@ export default {
     const weather=ctx.get<ReturnType<typeof install>['service']>('surface-weather-layer')
     const night=ctx.get<NightLights>('night-light-rendering')
     const recording='__take' in window&&['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')
+    const replay=recording?startup(id):undefined
+    if(replay?.control)return replay.suppressAmbient({ctx,renderer,registerCost,registerCapture,views,nightLights:night,weather})
     const u=uniforms(),canvas=renderer.domElement
     const releases=new Map<T.Material,()=>void>(),listeners=new Map<string,(revision:number)=>void>()
     let cache:Atlas|undefined,segments:Segment[]=[],dirty=true,closed=false,lost=false,busy=false
@@ -174,6 +176,7 @@ export default {
       }
       if(busy||closed||lost||mode==='legacy'||!lens.enabled)return run()
       sheet=world!==ctx.scene
+      replay?.begin('ambient',[sheet,!!flight])
       view++;visible=0
       const local=lens.localContacts,previous=renderer.getRenderTarget()
       let applied=false
@@ -267,6 +270,7 @@ export default {
           if(failure!==String(e))console.warn(id,'binding',e)
           failure=String(e)
         }
+        replay?.end('ambient',applied)
         try{
           if(fault==='draw')throw Error('Interrupted auxiliary view')
           run()
@@ -393,6 +397,7 @@ export default {
           return state()
         },
         async ready(name:string){
+          replay?.gate(name)
           const {walk}=window as unknown as {walk:{render():void}}
           walk.render()
           if(pending){await pending.ready.catch(()=>{});walk.render()}
@@ -404,6 +409,7 @@ export default {
           if(name==='failed'&&!failure)throw Error('Missing injected failure')
           if(name==='applied'&&mode!=='legacy'&&(!cache||failure||pending))throw Error(failure||'No surfaces')
           if(renderer.getContext().isContextLost()||renderer.info.programs?.some(p=>!renderer.getContext().getProgramParameter(p.program,renderer.getContext().LINK_STATUS)))throw Error('Program unavailable')
+          replay?.applied()
         },
         observe:state,
         dispose(){restoreDetail?.();restoreDetail=undefined;delayed=undefined;mode='active';debug=0;fault='';inputs={};fixture=null;Reflect.deleteProperty(window,'ambientQA')}

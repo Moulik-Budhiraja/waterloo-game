@@ -1,3 +1,4 @@
+import type {Startup} from '../performance-budget/index.ts'
 import {bridge} from '../game-clock/thing.ts'
 import * as T from 'three'
 import {roomResponses} from '../../lighting.ts'
@@ -152,7 +153,7 @@ function blockers(ctx:Context){
   return [...walls]
 }
 
-export function collect(ctx:Context,host:ReturnType<typeof registry>,scene:Rendering){
+export function collect(ctx:Context,host:ReturnType<typeof registry>,scene:Rendering,replay?:Startup){
   const transit=links.get(ctx.city)?.transit
   const road=ctx.city.motors.beams,rail=transit?.beams
   const surfaces=host.service.register('surfaces')
@@ -182,7 +183,8 @@ export function collect(ctx:Context,host:ReturnType<typeof registry>,scene:Rende
       if(kind){
         if(kind==='spill'){
           if(!spills.has(o))spills.set(o,o.visible)
-          o.visible=false
+          if(replay)replay.deliver('spill',o.uuid,()=>{o.visible=false})
+          else o.visible=false
         }else effectsNow.push(o)
         continue
       }
@@ -233,7 +235,8 @@ export function collect(ctx:Context,host:ReturnType<typeof registry>,scene:Rende
       for(const r of rooms.values()){
         const circuit='room/'+r.l.b.id+'/'+r.level,size=roomResponses.get(r)
         const lamps=byCircuit.get(circuit)?.filter(l=>l.face==='bulb')??[]
-        if(size)size.w=+!!lamps.length
+        if(size&&replay)replay.deliver('room',[r.l.b.id,r.level,+!!lamps.length],()=>{size.w=+!!lamps.length})
+        else if(size)size.w=+!!lamps.length
         halls.set(r,lamps.filter(l=>l.position.y>r.y+r.h))
         if(!lamps.length)continue
         for(const s of byCircuit.get('exterior/'+r.l.b.id)??[])if(s.face==='window'&&

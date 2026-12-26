@@ -12,7 +12,9 @@ import {lightingScenes} from '../time-of-day-lighting/thing.ts'
 import {graphics} from '../material-library/bridge.ts'
 import {registerCapture} from '../capture-harness/thing.ts'
 import {sessions} from '../world-streaming/ground.ts'
-import {registerCost,scope,deferred} from '../performance-budget/index.ts'
+import {links} from '../game-clock/live.ts'
+import {animated} from './anchors.ts'
+import {registerCost,scope,deferred,startup} from '../performance-budget/index.ts'
 import {liveScene,personBlocks,rayLayers} from '../perception/scene.ts'
 import {interiors} from '../perception/rooms.ts'
 import {cabins} from '../perception/cabins.ts'
@@ -63,12 +65,16 @@ export default {
     const clock=ctx.get<TimeOfDayLighting>('time-of-day-lighting')
     const environment=ctx.get<EnvironmentState>('environment-state')
     const perception=ctx.get<Perception>('perception')
-    const scene=renderBinding(ctx.scene,ctx.physics,renderer,ctx.player)
-    const atlas=fixedRooms(ctx,key=>!!host.face(key)?.effectiveCandela)
     // Perception owns resident registration. Only borrow its geometric index.
     const floors=interiors({...ctx,people:Object.create(ctx.people,{residentPatron:{value:undefined}})})
     floors.refresh()
     const sight=()=>liveScene(ctx,ctx.clock.current(),cabins,floors.floors)
+    const replay=startup(id),stream=sessions.get(ctx.plan)?.world
+    if(replay?.control)return replay.suppressNight({ctx,clock,environment,perception,world,sight,air,flares,presentations,
+      registerCost,stream,links,animated,roomResponses,refreshFloors:()=>floors.refresh()})
+    replay?.begin('create')
+    const scene=renderBinding(ctx.scene,ctx.physics,renderer,ctx.player)
+    const atlas=fixedRooms(ctx,key=>!!host.face(key)?.effectiveCandela)
     const optical=Object.create(ctx,{physics:{value:Object.create(ctx.physics,{
       walls:{value:new Bounds()},headers:{value:new Bounds()}
     })}})
@@ -101,27 +107,33 @@ export default {
       }
     }
     const host=registry({trace,stage:scene.stage,stageMotion:scene.stageMotion,apply:scene.apply,
-      invalidate(){if(live)environment.invalidate(id)}})
+      invalidate(){
+        if(!live)return
+        if(replay)replay.deliver('invalidate',null,()=>environment.invalidate(id))
+        else environment.invalidate(id)
+      }})
+    replay?.end('create')
     const {service}=host
     // WorldStreaming publishes new colliders at ready, then retires outgoing
     // ones synchronously. Re-index after that transaction, before the next draw.
-    const stream=sessions.get(ctx.plan)?.world
     if(stream)ctx.onCleanup(stream.on('ready',()=>{
       const generation=stream.current()
       queueMicrotask(deferred(id,()=>{
         if(ctx.signal.aborted||stream.current()!==generation)return
-        try{host.refresh()}catch(error){console.warn('Night light barriers',generation?.generation,error)}
+        try{if(replay)replay.run('refresh',null,host.refresh);else host.refresh()}catch(error){console.warn('Night light barriers',generation?.generation,error)}
       }))
     }))
     ctx.onCleanup(host.stop)
     ctx.onCleanup(scene.suspend)
+    replay?.begin('fixtures')
     const fixtures=staticLights(ctx,service)
-    const inputs=collect(ctx,host,scene)
-    const pages=stream&&lightPages(stream,service)
+    const inputs=collect(ctx,host,scene,replay)
+    replay?.end('fixtures')
+    const pages=stream&&lightPages(stream,service,replay)
     if(pages)ctx.onCleanup(pages.dispose)
     // geometry.site still asks for the fallback even with a live light slot.
     // Its return is discarded in that case. Trace the actual point only once.
-    const transport={add:fixtures.add,illumination:()=>0}
+    const transport={add:replay?(row:Parameters<typeof fixtures.add>[0])=>replay.run('add',row,()=>fixtures.add(row)):fixtures.add,illumination:()=>0}
     const recording=typeof window!=='undefined'&&'__take' in window&&['localhost','127.0.0.1'].includes(location.hostname)&&
       new URLSearchParams(location.search).has('qa')
     const adapter=recording?controls(renderer,service,scene,fixtures,value=>{layers=value},()=>clock.at(ctx.player),inputs,pages?.inventory):undefined
@@ -149,12 +161,16 @@ export default {
       if(ctx.signal.aborted||live)return
       try{
         const project=(s:ReturnType<TimeOfDayLighting['current']>)=>{
-          if(!controlled)scope(id,'project',()=>host.project(s))
+          if(!controlled)scope(id,'project',()=>replay?
+            replay.run('project',[s.instant,s.twilight],()=>host.project(s)):host.project(s))
         }
         project(clock.current())
         cleanup.push(clock.subscribe(id,project))
-        cleanup.push(environment.register(id,'light',(_state,p)=>p?
-          scope(id,'reader',()=>({light:Math.max(atlas(p),service.at(p).light)})):undefined))
+        cleanup.push(environment.register(id,'light',(_state,p)=>{
+          const value=p?scope(id,'reader',()=>({light:Math.max(atlas(p),service.at(p).light)})):undefined
+          if(replay)replay.read(p,value?.light??null)
+          return value
+        }))
         cleanup.push(perception.registerScene(e=>e.world===world&&e.revision===0?
           {...sight(),light:p=>environment.at(p).light}:undefined))
         if(adapter)cleanup.push(registerCapture(id,adapter))
@@ -162,10 +178,12 @@ export default {
         cleanup.push(inputs.detach)
         presentations.set(ctx.city,()=>scope(id,'fixtures',()=>{
           floors.refresh()
-          inputs.refresh()
+          if(replay)replay.run('present',null,inputs.refresh)
+          else inputs.refresh()
         }))
         cleanup.push(()=>presentations.delete(ctx.city))
-        scene.resume()
+        if(replay)replay.run('resume',null,scene.resume)
+        else scene.resume()
         cleanup.push(scene.suspend)
         cleanup.push(bindViews(ctx.city,scene,air))
         bindMaterials(air,scene.values)
@@ -194,7 +212,7 @@ export default {
     ctx.onCleanup(()=>canvas.removeEventListener('webglcontextlost',lost))
     canvas.addEventListener('webglcontextrestored',attach)
     ctx.onCleanup(()=>canvas.removeEventListener('webglcontextrestored',attach))
-    return {service,update(){
+    return {service:replay?replay.publicLights(service):service,update(){
       if(live&&!controlled)scope(id,'update',()=>{floors.refresh();scene.resources()})
     }}
   }

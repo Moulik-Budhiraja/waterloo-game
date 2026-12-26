@@ -116,6 +116,7 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
       field.data=packed.subarray(0,field.data.length)
       values.motionOffset.value=height
       values.nightData.value=texture({...field,height:rows,data:packed})
+      bind(id,values.nightData.value,'pools')
       old?.dispose()
       if(stage!==retired&&stage!==packed.buffer)stage.transfer?.(0)
     }else if(dynamic){
@@ -170,6 +171,7 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
         geometry.setAttribute('tint',new T.InterleavedBufferAttribute(buffer,3,3))
         geometry.setAttribute('controls',new T.InterleavedBufferAttribute(buffer,2,6))
         geometry.setAttribute('aperture',new T.InterleavedBufferAttribute(buffer,4,8))
+        bind(id,geometry,'glows')
         geometry.boundingSphere=new T.Sphere(new T.Vector3(),Infinity)
       }
       copies[mobile?1:0].geometry=target.geometry

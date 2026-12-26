@@ -28,10 +28,10 @@ export function destination(dir){
 }
 export async function measure(open,c,out,baseline,check,ledger){
  const results={id:name(c),runs:[]}
- const session=(mode,fn)=>open(c,mode,async s=>{
+ const session=(mode,fn,init)=>open(c,mode,async s=>{
    assert.deepEqual(s.start,baseline.manifest.start)
    return fn(s)
- })
+ },init)
  if(check!==3){
    for(let i=0;i<3;i++){
      console.log(name(c),'run',i+1)

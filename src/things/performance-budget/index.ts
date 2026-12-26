@@ -76,8 +76,31 @@ export function deferred<T extends unknown[]>(owner:string,fn:(...args:T)=>void)
  const session=active
  return (...args:T)=>{if(session===active)scope(owner,'job',()=>fn(...args))}
 }
+// Memory passes install this bridge before navigation, ahead of startup uploads.
+type LightingMeter={budgetMeter?:{lighting?:{bind(owner:string,resource:object,key:string):void}}}
+const lightingMeter=typeof window==='undefined'||!('__take' in window)?undefined:(window as LightingMeter).budgetMeter?.lighting
+// The paired runner provides these methods before any feature starts.
+// Loading an ordinary game, demo or capture never installs a replay.
+export type Startup={
+  owner:string,control:boolean,setup():void,
+  begin(key:string,input?:unknown):void,end(key:string,result?:unknown):unknown,
+  run<T>(key:string,input:unknown,fn:()=>T):T,
+  deliver(key:string,value:unknown,fn:()=>void):void,
+  read(point:unknown,value?:number|null):{light:number}|undefined,
+  publicLights<T>(service:T):T,
+  pages(stream:unknown,provider:unknown):()=>void,
+  gate(name:string):void,applied():void,
+  suppressAmbient(input:object):{service:unknown},suppressNight(input:object):{service:unknown}
+}
+export function startup(owner:string){
+  if(typeof window==='undefined'||!('__take' in window)||!('budgetMeter' in window)||
+     !['localhost','127.0.0.1'].includes(location.hostname)||!new URLSearchParams(location.search).has('qa'))return
+  const plan=(window as Window & {budgetStartup?:Startup}).budgetStartup
+  if(plan?.owner===owner){plan.setup();return plan}
+}
 export function bind(owner:string,resource:object,key:string){
  active?.bind(owner,resource,key)
+ lightingMeter?.bind(owner,resource,key)
 }
 
 // A control lives for one take. Refuse missing or out-of-order outputs before

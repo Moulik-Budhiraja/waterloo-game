@@ -145,7 +145,7 @@ test('both arms replay identical route inputs and restore the provider after eac
    Object.assign(state.walk,{info:()=>({ms:20}),render(){draw=true},
      renderer:{info:{render:{calls:1,triangles:2}},
        getContext:()=>({getExtension:()=>({}),getParameter:()=>'Hardware'})}})
-   Object.assign(state.budgetMeter,{begin(){},storage:{peak:5,live:4,events:[]},finish(){
+   Object.assign(state.budgetMeter,{begin(){},storage:{peak:5,live:4,events:[]},lighting:{claims:[]},finish(){
      const n=draw?(suppressed?1:2):0
      draw=false
      return {calls:n,triangles:n*2,extra:0,segments:[]}

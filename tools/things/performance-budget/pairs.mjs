@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import {startupInit} from './startup.mjs'
+import {lightingOwner,inspectMemory,inspectLightingPairs} from './owner-evidence.mjs'
 import {frames,memory} from './passes.mjs'
 import {stressCase} from './peaks.mjs'
 import {contribution,ownerLimits} from './ledger.mjs'
@@ -22,6 +24,7 @@ export function recordedOutputs(rows,owner,ticks){
 // to its active ids, or null for the same entry at the same position.
 export function installPair({owner,outputs,limits,control}){
  const costs=budgetMeter.costs
+ window.budgetStartup?.start()
  const recording=costs.recordCosts(()=>limits,window.realNow)
  let adapter
  try{adapter=costs.control(owner,outputs,control)}
@@ -52,14 +55,17 @@ export function installPair({owner,outputs,limits,control}){
    return changes
  }
  window.pair={
-   before(tick){adapter.advance(tick)},
-   after(tick){
+   before(tick){window.budgetStartup?.before(tick);adapter.advance(tick)},
+   after(tick,stream=false){
+     window.budgetStartup?.after(tick)
      spans.push(recording.closeFrame()[owner]??0)
      const {p,chase,traffic,crowd,controls}=walk
-     parity.push([tick,p.x,p.y,p.z,chase.yaw,chase.pitch,__take.seed,
+     const state=[tick,p.x,p.y,p.z,chase.yaw,chase.pitch,__take.seed,
        crowd.selected.map(a=>[a.id,a.x,a.y,a.z,a.a,a.action,a.route?.tag,a.route?.phase,a.route?.time]),
        traffic.visible.map(a=>[a.id,a.x,a.z,a.segment,a.s,a.velocity]),
-       inventory(),[...controls.keys]])
+       inventory(),[...controls.keys]]
+     if(stream)return state
+     parity.push(state)
    },
    finish(){
      try{adapter.finish()}finally{recording.disconnect()}
@@ -72,27 +78,46 @@ export async function paired(session,c,rows,owner,scene,share){
  const device=c.device==='desktop'?'laptop':'phone'
  const outputs=recordedOutputs(rows,owner,c.ticks)
  const limits={...share??ownerLimits(device,scene),maximumMs:scene.maximumMs}
- const pairs=[]
- async function take(control){
-   const install=s=>s.page.evaluate(installPair,{owner,outputs,limits,control})
-   const draw=await session('draw',async s=>{
-     await install(s)
-     const r=await frames(s,'draw')
-     const data=await s.page.evaluate(()=>pair.finish())
-     if(c.id===stressCase(owner)){
-       const item=r.inventory.find(d=>d.owner===owner)
-       assert.ok(item,'Missing measured owner '+owner)
-       Object.assign(data,{owner,caseId:c.id,device:c.device,active:item.active})
+ const pairs=[],tracked=lightingOwner(owner),recordings={}
+ async function pass(mode,control,record=false){
+   const init=tracked?startupInit(owner,control,recordings[mode]):undefined
+   return session(mode,async s=>{
+     await s.page.evaluate(installPair,{owner,outputs,limits,control})
+     let result
+     if(mode==='memory')result=await memory(s)
+     else{
+       const r=await frames(s,'draw')
+       const data=await s.page.evaluate(()=>pair.finish())
+       if(c.id===stressCase(owner)){
+         const item=r.inventory.find(d=>d.owner===owner)
+         assert.ok(item,'Missing measured owner '+owner)
+         Object.assign(data,{owner,caseId:c.id,device:c.device,active:item.active})
+       }
+       result={...data,intervals:r.entries.slice(1).map((v,i)=>v-r.entries[i]),
+         draws:r.rows.map(r=>[r.raw.calls,r.raw.triangles])}
      }
-     return {...data,
-       intervals:r.entries.slice(1).map((v,i)=>v-r.entries[i]),
-       draws:r.rows.map(r=>[r.raw.calls,r.raw.triangles])}
-   })
-   const mem=await session('memory',async s=>{
-     await install(s)
-     return memory(s)
-   })
-   return {...draw,heap:mem.heap,storage:mem.graphics.peak}
+     if(tracked){
+       const proof=await s.page.evaluate(ticks=>budgetStartup.finish(ticks),c.ticks)
+       if(record){recordings[mode]=proof.rows;return}
+       result.startup=proof
+     }
+     return result
+   },init)
+ }
+ if(tracked){
+   await pass('draw',false,true)
+   await pass('memory',false,true)
+ }
+ async function take(control){
+   const draw=await pass('draw',control)
+   const mem=await pass('memory',control)
+   const arm={...draw,heap:mem.heap,storage:mem.graphics.peak}
+   if(lightingOwner(owner)){
+     arm.memory=mem
+     const measured=inspectMemory(owner,arm,c.ticks,control)
+     if(!control)arm.graphics=measured.peak
+   }
+   return arm
  }
  for(const order of ['full','control','full']){
    const first=await take(order==='control'),second=await take(order==='full')
@@ -103,8 +128,12 @@ export async function paired(session,c,rows,owner,scene,share){
      assert.ok(deltas.every(n=>n>=0),'Control added submissions')
      full[key]=Math.max(...deltas)
    }
-   full.graphics=Math.max(0,full.storage-control.storage)
+   if(!lightingOwner(owner))full.graphics=Math.max(0,full.storage-control.storage)
    pairs.push({order,full,control,exclusive:full.spans.slice(1)})
+ }
+ if(tracked){
+   pairs[0].recordings=recordings
+   inspectLightingPairs(owner,pairs,c.ticks)
  }
  contribution(pairs)
  return pairs
