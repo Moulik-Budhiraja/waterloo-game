@@ -6,6 +6,7 @@ export type Fitting=[x:number,y:number,z:number,range:number,strength:number,hal
 // All colours used by the dome and by the reflected sky are linear.
 export class Air {
   projectedSky?:string
+  discMask?:()=>boolean
   skyChanged?:()=>void
   reflectionKey=''
   reflectionPass?:(position:T.Vector3,render:()=>void)=>void
@@ -124,7 +125,7 @@ float poolAt(vec3 p){
 `
 export function firmament(air:Air,sky:T.Texture,time:{value:number}){
   const shader=new T.ShaderMaterial({
-    uniforms:{...air.uniforms,...air.lunar,skyTex:{value:sky},time,isolateSky:{value:0},replaceClouds:{value:0}},
+    uniforms:{discMask:{get value(){return Number(air.discMask?.()??false)}},...air.uniforms,...air.lunar,skyTex:{value:sky},time,isolateSky:{value:0},replaceClouds:{value:0}},
     side:T.BackSide,depthWrite:false,toneMapped:false,
     vertexShader:`
       varying vec3 skyRay;
@@ -147,7 +148,7 @@ export function firmament(air:Air,sky:T.Texture,time:{value:number}){
       #ifdef AIR_ANALYTIC
         ${scatter}
       #endif
-      uniform float isolateSky,replaceClouds;
+      uniform float isolateSky,replaceClouds,discMask;
       uniform sampler2D skyTex;
       uniform float time,moonPhase;
       uniform vec3 toMoon;
@@ -170,6 +171,7 @@ export function firmament(air:Air,sky:T.Texture,time:{value:number}){
         #if defined(AIR_TABLE) || defined(AIR_ANALYTIC)
           col+=vec3(.65,.76,1.)*flash;
         #endif
+        float opacity=1.;
         if(isolateSky<.5){
         float h=max(0.,r.y),vis=smoothstep(.005,.202,h);
         float cloud=smoothstep(.06,.51,cloudiness);
@@ -204,6 +206,10 @@ export function firmament(air:Air,sky:T.Texture,time:{value:number}){
             discColor*=pow(min(vec3(1.),80000.*direct),vec3(.2));
           }
         #endif
+        float through=(1.-min(density,.994))*(1.-blanket);
+        // HDR lens only. Normal source-over blending multiplies the remaining
+        // opening through panes, before the scene's multisample resolve.
+        if(discMask>.5)opacity=1.-(replaceClouds>.5?1.:through);
         col+=discColor*rim*(1.-min(density,.994))*(1.-blanket)*2.;
         vec3 lunar=vec3(0.);
         bool bound=false;
@@ -235,7 +241,7 @@ export function firmament(air:Air,sky:T.Texture,time:{value:number}){
           col=mix(lowSky,col,smoothstep(-.012,.068,h));
         #endif
         }
-        gl_FragColor=vec4(col,1.);
+        gl_FragColor=vec4(col,opacity);
         #include <colorspace_fragment>
       }`
   })

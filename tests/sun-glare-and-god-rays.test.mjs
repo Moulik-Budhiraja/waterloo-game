@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {Matrix4,PerspectiveCamera,Vector3} from 'three'
+import {optics,kernel,radial} from '../src/things/sun-glare-and-god-rays/optics.ts'
+import {lifecycle} from '../src/things/sun-glare-and-god-rays/lifecycle.ts'
+
+function camera(){
+  const c=new PerspectiveCamera(55,16/9,.1,1500)
+  c.position.set(413.853122,9.933443,-210.832894)
+  c.rotation.set(.1,2.220959409,0,'YXZ')
+  c.updateMatrixWorld()
+  return c
+}
+const white=[1,1,1]
+const close=(x,y,tol=1e-6)=>assert(Math.abs(x-y)<tol,x+' versus '+y)
+test('University Avenue chase and radial anchors',()=>{
+  const c=camera()
+  const o=optics(c.matrixWorldInverse,c.projectionMatrix,[-.791792,.098589,.602782],[.235102,.133232,.031853])
+  close(o.a,5.657932,.0001)
+  close(o.b,.077636,.0001)
+  for(const [i,v] of [1.353487,1.152732,.840314].entries())close(o.scale[i]*o.pixel(.5,.5),v,.0001)
+  for(const [d,w] of [[0,1],[2,.43046875],[4,.196875],[8,.0875],[16,0]])close(radial(d),w)
+  assert.deepEqual([0,20,40,90].map(b=>kernel(b,40)),[1,.25,0,0])
+})
+test('rolled off-axis projection, changed clips, half aperture and offscreen rejection',()=>{
+  const c=camera()
+  c.rotation.z=.42;c.near=.013;c.far=2500;c.fov=68
+  c.setViewOffset(1920,1080,300,100,960,540)
+  c.updateMatrixWorld()
+  const sun=c.getWorldDirection(new Vector3()).toArray()
+  const o=optics(c.matrixWorldInverse,c.projectionMatrix,sun,white)
+  close(o.b,0,.00001)
+  close(o.pixel(660/960,100/540),1,.00001)
+  assert.equal(o.rays.filter(({uv})=>uv[0]>660/960).length,16)
+  for(const {ray,uv} of o.rays){
+    const p=ray.clone().multiplyScalar(2).add(c.position).project(c)
+    close(uv[0],p.x*.5+.5);close(uv[1],p.y*.5+.5)
+  }
+  const reverse=optics(c.matrixWorldInverse,c.projectionMatrix,sun.map(x=>-x),white)
+  assert.deepEqual(reverse.scale,[0,0,0])
+  assert(reverse.rays.every(({uv})=>uv[0]<0))
+})
+test('singular inputs, vertical basis and horizon ramp',()=>{
+  const c=camera(),v=c.matrixWorldInverse,p=c.projectionMatrix
+  assert.equal(optics(v,p,[0,0,0],white),undefined)
+  assert.equal(optics(new Matrix4().multiplyScalar(0),p,white,white),undefined)
+  assert.equal(optics(v,p,[NaN,0,1],white),undefined)
+  const zenith=optics(v,p,[0,1,0],[1,0,0])
+  assert.deepEqual(zenith.Q,[1,.4,.4])
+  assert(zenith.rays.every(r=>Number.isFinite(r.ray.length())))
+  close(optics(v,p,[0,Math.sin(Math.PI/180),Math.cos(Math.PI/180)],white).Q[0],.5)
+  assert.deepEqual(optics(v,p,[0,0,-1],white).Q,[0,0,0])
+})
+test('timeout, stale completion, duplicate subscriptions and stop',async()=>{
+  let callback,resolve,count=0,disposed=0
+  const life=lifecycle(()=>({attach(){count++;return ()=>count--},dispose(){disposed++}}),
+    {after(ms,fn){assert.equal(ms,5000);callback=fn;return ()=>{callback=null}}})
+  const states=[]
+  const off=life.subscribe('test',s=>{assert(Object.isFrozen(s));states.push(s.status)})
+  assert.throws(()=>life.subscribe('test',()=>{}))
+  life.start(new Promise(ok=>{resolve=ok}))
+  callback()
+  assert.equal(life.current().reason,'timeout')
+  life.start()
+  resolve();await Promise.resolve()
+  assert.equal(count,1)
+  assert.deepEqual(states,['dormant','building','degraded','building','ready'])
+  off();off();life.stop();life.stop();life.start()
+  assert.equal(count,0);assert.equal(disposed,2);assert.equal(callback,null)
+})
