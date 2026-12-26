@@ -1,3 +1,4 @@
+import {flightBay} from './things/sun-glare-and-god-rays/facade.ts'
 import {coat} from './things/fog-and-mist/effects.ts'
 import type {Flight} from './things/exposure-and-tonemapping/index.ts'
 import {flights} from './things/surface-weather-layer/shader.ts'
@@ -215,7 +216,8 @@ export class Aerial {
               blocks.quad([x+dx,y+.12,z+dz],[u+dx,y+.12,v+dz],[u-dx,y+.12,v-dz],[x-dx,y+.12,z-dz],0xcccbc4)
             }
           }
-          blocks.quad([x,b.base-1,z],[u,b.base-1,v],[u,y,v],[x,y,z],b.h<12?0x906e5a:0xb1a797)
+          blocks.quad([x,b.base-1,z],[u,b.base-1,v],[u,y,v],[x,y,z],b.h<12?0x906e5a:0xb1a797,
+            ...flightBay(b,Math.hypot(u-x,v-z)))
         }
       }
     }

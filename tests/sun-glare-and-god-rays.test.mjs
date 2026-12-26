@@ -106,3 +106,50 @@ test('avenue elevated observer reuses the visible shadow frustum until tilted ou
   c.rotation.x+=.2
   assert(!contained())
 })
+
+import {MeshLambertMaterial,ShaderLib} from 'three'
+import {surfaces,extendSurface} from '../src/things/sun-glare-and-god-rays/surface.ts'
+
+test('material ownership follows abort, disposal and replacement without stale removal',()=>{
+  const s=surfaces(),m=new MeshLambertMaterial(),a=new AbortController(),b=new AbortController()
+  const reader=()=>({snow:.5,glass:1,roughness:.5,transmission:.25})
+  const remove=s.bindSurface('roof',m,reader,a.signal)
+  assert.throws(()=>s.bindSurface('other',m,reader,b.signal))
+  assert.deepEqual(s.read(m,{}),reader())
+  a.abort()
+  assert.equal(s.size,0)
+  assert.throws(()=>s.bindSurface('expired',m,reader,a.signal))
+  s.bindSurface('new',m,reader,b.signal)
+  remove();remove()
+  assert.equal(s.size,1)
+  m.dispose()
+  assert.equal(s.size,0)
+  s.bindSurface('reload',m,reader,b.signal)
+  s.stop();b.abort()
+  assert.equal(s.size,0)
+})
+
+test('source variant keeps alpha test and deformation and reads coating after deposition',()=>{
+  const s={...ShaderLib.lambert}
+  s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>','vec4 swWater=swWeights(w,i,f,d,g);')
+  extendSurface(s,false)
+  assert.ok(s.vertexShader.indexOf('solarView=-mvPosition')>s.vertexShader.indexOf('#include <project_vertex>'))
+  assert.ok(s.fragmentShader.indexOf('solarSnow=swWater.w')>s.fragmentShader.indexOf('#include <alphatest_fragment>'))
+  assert.match(s.fragmentShader,/outgoingLight-totalEmissiveRadiance/)
+  assert.match(s.fragmentShader,/solarGlass=0\./)
+  assert.ok(!ShaderLib.lambert.fragmentShader.includes('solarGlass'))
+})
+
+import {flightBay} from '../src/things/sun-glare-and-god-rays/facade.ts'
+test('replacement quads retain bay counts, not whole-wall glass',()=>{
+  const block={levels:10,h:30,city:{style:'office'}}
+  assert.deepEqual(flightBay(block,19.7),[96,[0,-1/3,10,10]])
+  assert.deepEqual(flightBay(block,4),[0])
+  assert.deepEqual(flightBay({...block,city:{style:'plant'}},25),[0])
+  assert.deepEqual(flightBay({...block,city:undefined},25),[0])
+  const shader={...ShaderLib.lambert}
+  extendSurface(shader,false,false,true)
+  assert.match(shader.fragmentShader,/glassMask\*\(1\.-dividers\)/)
+  assert.match(shader.vertexShader,/solarBay=surface/)
+  assert.doesNotMatch(shader.fragmentShader,/solarSnow=swWater/)
+})

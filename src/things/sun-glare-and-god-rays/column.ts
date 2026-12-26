@@ -1,3 +1,4 @@
+import {reflectance,tent} from './surface.ts'
 import {solarPath} from '../sky-and-atmosphere/shader.ts'
 import {bankShader} from '../fog-and-mist/column.ts'
 
@@ -6,7 +7,7 @@ export type Column={end:number,albedo:number,pane:number,neighbours:number[],cen
 // Borrow the dome's optical coefficients and residual grid. The aperture
 // already contains cloud opacity, but a shaft has its own sun path even
 // when no part of the disc projects into the frame.
-export const column=`
+const common=`
 #include <packing>
 ${solarPath}
 ${bankShader}
@@ -92,14 +93,71 @@ vec3 incident(vec3 p){
   vec3 t=sqrt(sunlightAt(max(p.y,0.),light.y));
   return H*(.4*max(t.r,max(t.g,t.b))+.6*t)*localPass(p);
 }
+`
+const optics=`
+uniform highp sampler2D reflection,blurred;
+uniform vec2 focal,centre;
+uniform bool reflecting;
+${tent}
+`
+export const horizontal=optics+`
 void main(){
+  gl_FragColor=vec4(spread(reflection,ivec2(gl_FragCoord.xy),ivec2(1,0),focal,centre),1.);
+}`
+export const illuminate=common+`
+${reflectance}
+uniform highp sampler2D surfaceMask;
+uniform bool detached;
+uniform vec4 testFinish;
+uniform vec3 testEye,testNormal,testSun;
+uniform float testCoverage;
+void main(){
+  if(detached){
+    float v=solarSource(normalize(testNormal),normalize(testEye),normalize(testSun),
+      testFinish.x,testFinish.y,testFinish.z,testFinish.w);
+    gl_FragColor=vec4(vec3(v*clamp(testCoverage,0.,1.)),1.);
+    return;
+  }
+  vec4 mask=texelFetch(surfaceMask,ivec2(gl_FragCoord.xy),0);
+  gl_FragColor=vec4(0.);
+  if(!(mask.r>0.)||!(mask.b>0.))return;
+  vec3 ray=normalize(direction),eye=world[3].xyz,p=eye+ray*mask.b;
+  vec3 q=(toCaster*vec4(p+.01*light,1.)).xyz;
+  if(any(lessThan(q,vec3(0.)))||any(greaterThan(q,vec3(1.))))return;
+  float lit=squareAt(q,vec2(0.));
+  gl_FragColor.a=lit;
+  if(lit==0.)return;
+  float h=max(0.,.5*(p.y+eye.y));
+  vec3 tau=mask.b*(airR*exp(-h/8000.)+airM*exp(-h/1200.));
+  if(bankStrength>0.){
+    vec2 span=bankSpan(eye,ray,0.,mask.b);
+    float stepM=max(0.,span.y-span.x)/16.;
+    for(int i=0;i<16;i++)tau+=stepM*bankAt(eye+ray*(span.x+(float(i)+.5)*stepM));
+  }
+  gl_FragColor.rgb=min(1.6,mask.r)*incident(p)*weather()*lit*exp(-tau);
+}`
+export const column=common+optics+`
+uniform float layerInput;
+void main(){
+  if(layerInput>=0.&&!diagnostic){
+    gl_FragColor=vec4(vec3(layerInput*columnGain),0.);
+    return;
+  }
   vec2 uv=diagnostic?probe:gl_FragCoord.xy/vec2(textureSize(depth,0));
   float z=textureLod(depth,uv,0.).r;
   vec4 hit=inverseProjection*vec4(uv*2.-1.,2.*z-1.,1.);
   vec3 ray=diagnostic?normalize(mat3(world)*hit.xyz):normalize(direction);
   if(forced)ray=light;
   float cosine=clamp(dot(ray,light),-1.,1.);
-  if(!diagnostic&&cosine<=.5)discard;
+  vec3 reflected=vec3(0.);
+  if(!diagnostic&&reflecting){
+    ivec2 at=ivec2(gl_FragCoord.xy);
+    reflected=.5*(texelFetch(reflection,at,0).rgb+spread(blurred,at,ivec2(0,1),focal,centre));
+  }
+  if(!diagnostic&&cosine<=.5){
+    gl_FragColor=vec4(reflected*columnGain,0.);
+    return;
+  }
   float d=degrees(atan(length(cross(ray,light)),cosine));
   vec2 k=max(vec2(0.),1.-d/vec2(4.,16.));
   vec3 lens=energy*dot(k*k,vec2(.65,.35));
@@ -136,6 +194,6 @@ void main(){
   }
   float angular=max(0.,1.-d/60.);
   vec3 shaft=.45*angular*angular*clamp(8.*cloud*sum,0.,1.);
-  gl_FragColor=diagnostic?(gl_FragCoord.y<1.?record:vec4(shaft,d)):vec4(lens+shaft*columnGain,0.);
+  gl_FragColor=diagnostic?(gl_FragCoord.y<1.?record:vec4(shaft,d)):vec4(lens+(shaft+reflected)*columnGain,0.);
 }
 `

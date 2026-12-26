@@ -3,13 +3,16 @@ import type {Host} from '../exposure-and-tonemapping/binding.ts'
 import type {Glare} from '../exposure-and-tonemapping/index.ts'
 import {clamp,type RGB} from '../sky-and-atmosphere/optics.ts'
 import {layers} from '../fog-and-mist/field.ts'
-import {column,type Column} from './column.ts'
+import type {SurfaceStage} from '../surface-weather-layer/shader.ts'
+import {presentations,replay} from './replay.ts'
+import type {Sample,surfaces} from './surface.ts'
+import {column,horizontal,illuminate,type Column} from './column.ts'
 import {panes} from './panes.ts'
 import {casters} from './casters.ts'
 import {optics,radial} from './optics.ts'
 
-export type Fixture={sun?:RGB,T?:RGB,U?:number,gain?:number,plane?:T.WebGLRenderTarget,fail?:boolean,column?:Column,probe?:[number,number]}
-type Source={glass:T.Material[],uniforms:Record<string,T.IUniform>,sun:RGB,T:RGB,strength:number,ground:(x:number,z:number)=>number}
+export type Fixture={blend?:{near:number,far:number,weight:number},surface?:Sample,sun?:RGB,T?:RGB,U?:number,gain?:number,plane?:T.WebGLRenderTarget,fail?:boolean,column?:Column,probe?:[number,number]}
+type Source={snow:boolean,glass:T.Material[],uniforms:Record<string,T.IUniform>,sun:RGB,T:RGB,strength:number,ground:(x:number,z:number)=>number}
 const aperture=`
 uniform highp sampler2D colour,depth,state;
 uniform vec3 points[32];
@@ -46,15 +49,19 @@ void main(){
   energy=power*(sum/32.)*columnGain;
   gl_Position=vec4(position.xy,0.,1.);
 }`
-export function pipeline(host:Host,source:()=>Source,fixture?:Fixture){
+export function pipeline(host:Host,source:()=>Source,stage:SurfaceStage,bindings:ReturnType<typeof surfaces>,fixture?:Fixture){
   const {renderer,lens}=host
   const gl=renderer.getContext()
-  if(renderer.capabilities.maxTextures<5||!renderer.capabilities.maxVertexTextures)throw Error('Missing aperture samplers')
+  if(renderer.capabilities.maxTextures<8||!renderer.capabilities.maxVertexTextures)throw Error('Missing aperture samplers')
   const map=new T.WebGLRenderTarget(32,1,{type:T.FloatType,depthBuffer:false,
     minFilter:T.NearestFilter,magFilter:T.NearestFilter})
   map.texture.name='Solar aperture'
   const points=Array.from({length:32},()=>new T.Vector3())
-  const u={sheets:{value:null as T.Texture|null},hasGlass:{value:false},columnEdges:{value:0},
+  const u={layerInput:{value:-1},surfaceMask:{value:null as T.Texture|null},reflection:{value:null as T.Texture|null},
+    blurred:{value:null as T.Texture|null},reflecting:{value:false},detached:{value:false},
+    testFinish:{value:new T.Vector4()},testEye:{value:new T.Vector3()},testNormal:{value:new T.Vector3()},
+    testSun:{value:new T.Vector3()},testCoverage:{value:1},focal:{value:new T.Vector2()},centre:{value:new T.Vector2()},
+    sheets:{value:null as T.Texture|null},hasGlass:{value:false},columnEdges:{value:0},
     columnFloor:{value:new T.Vector2()},columnWall:{value:new Float32Array(256)},march:{value:false},forced:{value:false},diagnostic:{value:false},probe:{value:new T.Vector2()},
     pocket:{value:new T.Vector4()},adjacent:{value:new T.Vector4()},openCentre:{value:0},
     weight:{value:1},H:{value:0},toCaster:{value:new T.Matrix4()},metre:{value:new T.Vector2()},
@@ -66,19 +73,26 @@ export function pipeline(host:Host,source:()=>Source,fixture?:Fixture){
   const add=new T.ShaderMaterial({uniforms:u,vertexShader:vertex,fragmentShader:column,
     depthWrite:false,depthTest:false,toneMapped:false,transparent:true,blending:T.CustomBlending,
     blendSrc:T.OneFactor,blendDst:T.OneFactor})
+  const lightPass=new T.ShaderMaterial({uniforms:u,vertexShader:vertex,fragmentShader:illuminate,
+    depthWrite:false,depthTest:false,toneMapped:false})
+  const filter=new T.ShaderMaterial({uniforms:u,vertexShader:lens.grade.vertexShader,fragmentShader:horizontal,
+    depthWrite:false,depthTest:false,toneMapped:false})
   const mesh=new T.Mesh(lens.pass.geometry,gather)
   mesh.frustumCulled=false
   const shadows=casters(host,mesh),windows=panes(host)
+  const materials=replay(host,stage,bindings)
+  let frames:ReturnType<typeof presentations>|undefined,raw:T.WebGLRenderTarget|undefined,lit:T.WebGLRenderTarget|undefined
+  function retire(){raw?.dispose();lit?.dispose();raw=lit=undefined}
   let trace:T.WebGLRenderTarget|undefined
   const diagnostic=add.clone()
   diagnostic.uniforms=u
   diagnostic.blending=T.NoBlending
   const before=renderer.getRenderTarget()
-  function dispose(){windows.dispose();shadows.dispose();trace?.dispose();diagnostic.dispose();map.dispose();gather.dispose();add.dispose()}
+  function dispose(){frames?.stop();retire();materials.dispose();lightPass.dispose();filter.dispose();windows.dispose();shadows.dispose();trace?.dispose();diagnostic.dispose();map.dispose();gather.dispose();add.dispose()}
   try{
     renderer.setRenderTarget(map)
     if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Incomplete aperture')
-    for(const material of [gather,add]){
+    for(const material of [gather,add,lightPass,filter]){
       mesh.material=material
       renderer.compile(mesh,lens.camera)
       const props=renderer.properties.get(material) as {currentProgram?:{program:WebGLProgram}}
@@ -91,7 +105,7 @@ export function pipeline(host:Host,source:()=>Source,fixture?:Fixture){
   let inspect=false
   const draw:Glare=view=>{
     traces.length=0
-    const {sun,T:direct,strength,ground,uniforms,glass}=source()
+    const {snow,sun,T:direct,strength,ground,uniforms,glass}=source()
     for(const key of ['bankGrid','bankOffset','bankMix','bankStrength','airM','time','wind','cloudiness','replaceClouds','skyTex'])
       add.uniforms[key]=uniforms[key]
     const o=optics(view.view,view.projection,fixture?.sun??sun,fixture?.T??direct)
@@ -100,8 +114,14 @@ export function pipeline(host:Host,source:()=>Source,fixture?:Fixture){
     if(!width||!height)return
     const active=o.scale.some(v=>v>0)
     const test=fixture?.column
-    const shafts=!!test||(!fixture?.plane&&o.a>0&&o.b<120&&uniforms.airM?.value>0)
-    if(!active&&!inspect&&!shafts)return
+    const surface=fixture?.surface,blend=fixture?.blend
+    const shafts=!blend&&!surface&&(!!test||(!fixture?.plane&&o.a>0&&o.b<120&&uniforms.airM?.value>0))
+    const reflect=!!surface||!blend&&(!test&&!fixture?.plane&&o.a>0)
+    if(!active&&!inspect&&!shafts&&!reflect&&!blend)return
+    if(raw&&(raw.width!==width||raw.height!==height))retire()
+    const p=view.projection.elements
+    u.focal.value.set(width*p[0]/2,height*p[5]/2)
+    u.centre.value.set(width*(1-p[8])/2,height*(1-p[9])/2)
     u.H.value=clamp(o.a/2)
     u.forced.value=!!test
     if(test){
@@ -121,19 +141,23 @@ export function pipeline(host:Host,source:()=>Source,fixture?:Fixture){
     u.inverseProjection.value.copy(o.inverse);u.world.value.copy(o.world);u.light.value.copy(light)
     u.overrideGain.value=fixture?.gain??-1
     const saved=renderer.getRenderTarget()
-    function layer(scene:Readonly<T.Texture>,depth:Readonly<T.Texture>,weight:number){
+    function layer(scene:Readonly<T.Texture>,depth:Readonly<T.Texture>,weight:number,input=-1){
       if(!weight)return
+      u.layerInput.value=input
       u.colour.value=fixture?.plane?.texture??scene
       u.depth.value=fixture?.plane?.depthTexture??depth
       u.state.value=view.gpu.texture
       u.power.value.fromArray(o!.scale)
+      if(surface)u.power.value.setScalar(0)
       u.weight.value=weight
-      const caster=shafts&&!test&&scene.name!=='Exposure/flight'?shadows.prepare(o!):undefined
+      const frame=frames?.take(scene)
+      const world=frame?.scene??host.scene
+      const caster=(shafts||reflect)&&!test&&!surface&&frame?shadows.prepare(o!,world):undefined
       u.columnEdges.value=0
       if(caster){
         // Read the occupied-room polygon from the same draw as the
         // atmosphere's surface shader. Never mutate its uniforms.
-        for(const {material} of renderer.renderLists.get(host.scene,0).opaque){
+        for(const {material} of renderer.renderLists.get(world,0).opaque){
           const props=renderer.properties.get(material) as {uniforms?:Record<string,T.IUniform>}
           const room=props.uniforms
           if(!room?.columnEdges)continue
@@ -145,17 +169,55 @@ export function pipeline(host:Host,source:()=>Source,fixture?:Fixture){
           break
         }
       }
-      u.sheets.value=caster?windows.draw(glass,depth,o!.world,view.projection):null
+      u.sheets.value=caster?windows.draw(glass,depth,o!.world,view.projection,world):null
       u.hasGlass.value=!!u.sheets.value
       mesh.material=gather
       renderer.setRenderTarget(map)
       renderer.render(mesh,lens.camera)
-      u.march.value=!!test||!!caster?.map
+      u.march.value=!!test||shafts&&!!caster?.map
       if(caster?.map){
         u.casters.value=caster.map.texture
         u.toCaster.value.copy(caster.matrix)
         const c=caster.camera
         u.metre.value.set(1/(c.right-c.left),1/(c.top-c.bottom))
+      }
+      u.reflecting.value=!!surface||reflect&&!!caster?.map&&!!frame
+      let census={},material:number[]=[],sourcePixel:number[]=[]
+      if(u.reflecting.value){
+        raw??=new T.WebGLRenderTarget(width,height,{type:T.HalfFloatType,depthBuffer:false})
+        lit??=new T.WebGLRenderTarget(width,height,{type:T.HalfFloatType,depthBuffer:false})
+        raw.texture.name='Solar material'
+        lit.texture.name='Solar reflection'
+        const pixel=(target:T.WebGLRenderTarget)=>{
+          const data=new Float32Array(4),before=renderer.getRenderTarget()
+          try{
+            renderer.setRenderTarget(target)
+            gl.readPixels(Math.floor(width/2),Math.floor(height/2),1,1,gl.RGBA,gl.FLOAT,data)
+            return Array.from(data)
+          }finally{renderer.setRenderTarget(before)}
+        }
+        u.detached.value=!!surface
+        if(surface){
+          u.testFinish.value.set(surface.snow,surface.glass,surface.roughness,surface.Y)
+          u.testEye.value.fromArray(surface.eye)
+          u.testNormal.value.fromArray(surface.normal??[0,1,0])
+          u.testSun.value.fromArray(surface.sun)
+          u.testCoverage.value=surface.coverage
+        }else{
+          census=materials.draw(world,frame!.camera,depth,light,glass,snow,raw)
+          if(inspect)material=pixel(raw)
+        }
+        u.surfaceMask.value=raw.texture
+        mesh.material=lightPass
+        renderer.setRenderTarget(lit)
+        renderer.render(mesh,lens.camera)
+        if(inspect)sourcePixel=pixel(lit)
+        u.surfaceMask.value=null
+        u.reflection.value=lit.texture
+        mesh.material=filter
+        renderer.setRenderTarget(raw)
+        renderer.render(mesh,lens.camera)
+        u.blurred.value=raw.texture
       }
       if(inspect){
         trace??=new T.WebGLRenderTarget(32,2,{type:T.FloatType,depthBuffer:false})
@@ -176,25 +238,30 @@ export function pipeline(host:Host,source:()=>Source,fixture?:Fixture){
         const V=visibility.reduce((x,y)=>x+y,0)/32,gain=values[3]
         const centre=o!.scale.map(v=>v*V*weight*radial(o!.b))
         const pixel=o!.scale.map(v=>v*V*weight*o!.pixel((Math.floor(width/2)+.5)/width,(Math.floor(height/2)+.5)/height))
-        traces.push({weight,uv,intervals,shaft,angle:samples[131],caster:caster?.map?.width,
+        traces.push({census,material,sourcePixel,layer:scene.name,weight,uv,intervals,shaft,angle:samples[131],caster:caster?.map?.width,
           glass:u.hasGlass.value,edges:u.columnEdges.value,matrix:caster?.matrix.toArray(),aerosol:uniforms.airM?.value,V,gain,visibility,depthMask,centre,after:centre.map(v=>v*gain),pixel,
           eye:eye.toArray(),a:o!.a,b:o!.b,Q:o!.Q,F:o!.F,sun:light.toArray(),T:fixture?.T??direct,
           projection:view.projection.toArray(),view:view.view.toArray(),bank:strength})
       }
-      if(active||u.march.value)view.add(()=>{
+      if(active||u.march.value||u.reflecting.value||blend)view.add(()=>{
         mesh.material=add
         renderer.render(mesh,lens.camera)
         if(fixture?.fail)throw Error('Injected post-write fault')
       })
     }
     try{
-      layer(view.scene,view.depth,1-(view.far?.weight??0))
-      if(view.far)layer(view.far.scene,view.far.depth,view.far.weight)
+      const mix=blend?.weight??view.far?.weight??0
+      if(mix<1)layer(view.scene,view.depth,1-mix,blend?.near)
+      if(mix>0){
+        const far=view.far??view
+        layer(far.scene,far.depth,mix,blend?.far)
+      }
     }finally{
       shadows.reset()
+      u.surfaceMask.value=u.reflection.value=u.blurred.value=null
       u.sheets.value=u.casters.value=u.colour.value=u.depth.value=u.state.value=null
       renderer.setRenderTarget(saved)
     }
   }
-  return {draw,dispose,traces,get bytes(){return 512+windows.bytes+shadows.bytes+(trace?1024:0)},inspect(value:boolean){inspect=value}}
+  return {draw,dispose,traces,capture(){frames=presentations(host)},get bytes(){return 512+(raw?16*raw.width*raw.height:0)+windows.bytes+shadows.bytes+(trace?1024:0)},inspect(value:boolean){inspect=value}}
 }

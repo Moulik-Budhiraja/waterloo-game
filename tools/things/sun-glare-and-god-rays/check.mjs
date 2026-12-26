@@ -1,4 +1,4 @@
-// node tools/things/sun-glare-and-god-rays/check.mjs --through 2 --out ../proof
+// node tools/things/sun-glare-and-god-rays/check.mjs --through 3 --out ../proof
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {spawn} from 'node:child_process'
@@ -7,22 +7,27 @@ import {mkdirSync,writeFileSync} from 'node:fs'
 import {resolve,sep} from 'node:path'
 import {chromium} from 'playwright-core'
 import {withViewBuild} from '../../build.mjs'
+import {manifest,observers,recovery} from './map.mjs'
+import {travel} from './travel.mjs'
+import {survey} from './surface.mjs'
 import {install} from './browser.mjs'
 
 const args=process.argv.slice(2)
-const second=args[1]==='2'
-assert.deepEqual(args.slice(0,3),['--through',second?'2':'1','--out'])
+const third=args[1]==='3',second=third||args[1]==='2'
+assert.deepEqual(args.slice(0,3),['--through',third?'3':second?'2':'1','--out'])
 const out=resolve(args[3])
 assert(out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
 mkdirSync(out)
 const selected=args.slice(4).filter(v=>!v.startsWith('poses='))
-const poses=args.find(v=>v.startsWith('poses='))?.slice(6)??(second?'AEXNC':'AEXN')
+const poses=args.find(v=>v.startsWith('poses='))?.slice(6)??(third?'AEXNCGS':second?'AEXNC':'AEXN')
 const run=name=>!selected.length||selected.includes(name)
 const A={pose:[410.23,-207.55,2.220959409,-.1],height:8.36545,wide:[410.23,32,-207.55,2.220959409,-.1],when:'2026-01-11T16:24:00-05:00'}
 const E={pose:[300,-39.592,-1.7413,-.04645],height:1.31184,wide:[300,74,-39.592,-1.7413,-.04645],when:'2026-10-06T07:45:00-04:00'}
 const X={pose:[300,-39.592,2.755,-.08],height:E.height,wide:[300,18,-39.592,2.755,.16],when:'2026-02-20T17:25:00-05:00'}
 const N={...X,when:'2026-02-20T22:00:00-05:00'}
 const C={pose:[165.0124,-371.311,-1.2,-.18],height:6.002,wide:[164.31,8,-369.23,-1.2,-.2055],when:'2026-06-21T07:00:00-04:00'}
+const G={pose:[161.7463,-362.6071,-2.645226,-.04],height:6.002,wide:[151,24,-383,-2.581,.194],when:C.when}
+const S={pose:[280.32,-101.35,.67,.16],height:2.9486,wide:[293,20,-86,.68,.53],when:'2026-12-21T12:20:00-05:00',snowDepthM:.05}
 const issues=[]
 function check(ok,name){
   if(!ok){issues.push(name);console.error('FAIL',name)}
@@ -44,9 +49,9 @@ await withViewBuild(out,async root=>{
   let browser
   try{
     const [line]=await once(server.stdout,'data')
-    for(const [id,setup] of Object.entries({A,E,X,N,C})){
+    for(const [id,setup] of Object.entries({A,E,X,N,C,G,S})){
       if(!poses.includes(id)||id==='C'&&!second)continue
-      if(id!=='A'&&id!=='C'&&!run('pairs')&&!run('detail'))continue
+      if('EXN'.includes(id)&&!run('pairs')&&!run('detail'))continue
       // Evict the previous city's high-detail meshes and driver allocations.
       browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--enable-gpu','--ignore-gpu-blocklist','--js-flags=--expose-gc']})
       try{await take(browser,id,setup)}finally{await browser.close();browser=undefined}
@@ -86,9 +91,9 @@ await withViewBuild(out,async root=>{
         const off=await shot(key+'-off','pair')
         await enable(true)
         const on=await shot(key+'-on','pair'),s=on.layers[0]
-        console.log(key,s?.b,s?.V,s?.centre,on.gpu,on.pixel)
+        console.log(key,s?.census,s?.material,s?.sourcePixel,s?.b,s?.V,s?.centre,on.gpu,on.pixel)
         check(on.serial===off.serial&&on.state.every((x,i)=>x===off.state[i])&&on.bloom===off.bloom,key+' exposure/bloom')
-        check(s&&on.gpu.every((v,i)=>close(v,(s.pixel[i]+s.shaft[i])*s.gain)),key+' GPU')
+        if(!'GS'.includes(id))check(s&&on.gpu.every((v,i)=>close(v,(s.pixel[i]+s.shaft[i])*s.gain)),key+' GPU')
         if(id==='C'){
           console.log(key,'shaft',s.shaft,'caster',s.caster,'T',s.T,'end',s.intervals[0][3])
           check(s.caster>0,key+' caster')
@@ -102,7 +107,7 @@ await withViewBuild(out,async root=>{
           await page.evaluate(()=>glareQA.forceSource())
         }
         if(key==='E-near'||/^[XN]/.test(key))check(s.centre.every(v=>v===0),key+' suppressed')
-        else if(id!=='C')check(s.V>0,key+' opening')
+        else if('AE'.includes(id))check(s.V>0,key+' opening')
       }
       async function sweep(){
         for(const reverse of [false,true])for(let i=0;i<25;i++){
@@ -245,7 +250,7 @@ await withViewBuild(out,async root=>{
           const key=label+'-'+name
           await eye(v)
           if(run('pairs'))await pair(key)
-          if((label==='A'||label==='C1500')&&run('timing')){
+          if((label==='A'||label==='C1500'||label==='G'||label==='S')&&run('timing')){
             const time=async flag=>save(key+'-time-'+flag,await page.evaluate(f=>solar.timing(f),flag))
             const off=await time(false),on=await time(true)
             const delta=[on.median-off.median,on.p90-off.p90]
@@ -256,26 +261,51 @@ await withViewBuild(out,async root=>{
           if(run('detail'))for(const tier of ['full','automatic','constrained']){
             const data=save(key+'-'+tier,await page.evaluate(t=>solar.detail(t),tier))
             console.log(key,tier,data.imageDiff,data.termDiff)
-            if(data.imageDiff.over||data.termDiff.over)console.log('Geometry mismatch',key,tier)
+            check(!data.imageDiff.over&&!data.termDiff.over,key+' '+tier+' detail')
             await page.evaluate(()=>window.gc?.())
           }
         }
       }
+      if('GS'.includes(id)&&run('surface'))await survey(page,id,setup,save,check)
       if(id==='C'&&run('sweep')){
         await page.evaluate(()=>solar.weather(1500))
         await crown()
         await page.evaluate(()=>solar.weather(30000))
       }
       if(id==='C'&&run('columns'))await columns()
+      if(third&&id==='A'&&run('manifest')){
+        const data=save('manifest',await page.evaluate(manifest))
+        console.log('manifest',data.forward.length,data.reverse.length,data.skylines.length,data.trees.length)
+        check(data.forward.length>0&&data.forward.join()===data.reverse.reverse().join()&&
+          data.bindings.every(([,n])=>n>0)&&data.skylines.some(s=>s.panes.length),'manifest traversal')
+      }
       if(id==='A'&&run('observers')){
+        if(third)await observers(page,save,check)
         const rows=await page.evaluate(()=>solar.observers())
         save('observers',{rows})
         check(rows.every((r,i)=>r.providers===1&&r.layers[0].V===1-i%2&&r.error===0&&
           r.ledger.filter(t=>t.name==='Exposure/glare').length===1),'eight observers')
       }
+      if(third&&id==='A'&&run('blend')){
+        for(const weight of [0,.5,1]){
+          const row=save('blend-'+weight,await page.evaluate(w=>{
+            glareQA.replay(.2,.8,w)
+            try{return solar.readAfterDraw()}finally{glareQA.forceSource()}
+          },weight))
+          check(row.gpu.every(v=>close(v,.2+.6*weight))&&row.layers.length===(weight===.5?2:1),'blend '+weight)
+        }
+      }
       if(id==='A'&&run('sweep'))await sweep()
       if(id==='A'&&run('probes'))await probes()
+      if(third&&id==='A'&&(run('flight')||run('interrupt'))){
+        const trials=run('flight')?['arrival','cancel','reduced']:['cancel','reduced']
+        await travel(page,A,save,check,run('flightDetail'),trials)
+      }
       await page.evaluate(()=>solar.close())
+      if(third&&id==='A'&&run('recovery')){
+        await page.evaluate(()=>glareQA.trace(true))
+        await recovery(page,save,check)
+      }
     }
   }finally{try{await browser?.close()}finally{server.kill()}}
 })

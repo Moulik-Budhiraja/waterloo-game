@@ -1,4 +1,4 @@
-import type {ShaderMaterial} from 'three'
+import {Raycaster,Vector2,Vector3,type ShaderMaterial} from 'three'
 import type {Thing} from '../feature-modules/index.ts'
 import type {Atmosphere} from '../sky-and-atmosphere/service.ts'
 import type {Status} from '../sky-and-atmosphere/recovery.ts'
@@ -9,6 +9,7 @@ import {hosts} from '../exposure-and-tonemapping/binding.ts'
 import type {Exposure} from '../exposure-and-tonemapping/index.ts'
 import {plane,type Opening} from './coverage.ts'
 import {pipeline,type Fixture} from './gpu.ts'
+import {surfaces} from './surface.ts'
 import {lifecycle} from './lifecycle.ts'
 
 type Sky=Atmosphere['service']&{subscribe(fn:(s:Status)=>void):()=>void}
@@ -22,12 +23,14 @@ export default {
     const recorder='__take' in window?skyQA(ctx.gfx):undefined
     const clock=recorder?manualClock():undefined
     const fixture:Fixture={}
+    const bindings=surfaces()
+    ctx.onCleanup(bindings.stop)
     const mask=()=>{
       const target=renderer.getRenderTarget()
       return !!target&&(target===lens.screen||target.texture.name==='Exposure/flight')&&
         lens.screen.texture.name==='Exposure/scene'&&!!lens.grade.uniforms.grade.value
     }
-    let ready=false,inspect=false,paused=false
+    let ready=false,inspect=false,paused=false,lost=false
     const life=lifecycle(()=>{
       if(!lens.exposure||lens.screen.texture.name!=='Exposure/scene')throw Error('HDR unavailable')
       const gpu=pipeline(host,()=>{
@@ -37,20 +40,34 @@ export default {
         const {r,g,b}=air.sunGlow.value
         const arch=ctx.sound.architecture
         const glass=arch?[ctx.rooms.glass,arch.glazing,arch.doorGlass,arch.displayGlass,arch.shopGlass.material]:[ctx.rooms.glass]
-        return {uniforms,glass,sun:air.toSun.value.toArray(),T:[r,g,b],
+        const sw=ctx.gfx.surfaceStage.uniforms
+        const snow=air.snowpack.value>0||sw.swFrozenPins.value[1]>0||sw.swWinter.value[0]>0||
+          sw.swWinter.value[2]>0||sw.swChanges.value>0
+        return {snow,uniforms,glass,sun:air.toSun.value.toArray(),T:[r,g,b],
           strength:uniforms.bankStrength?.value??0,ground:(x,z)=>ctx.ground.known(x,z)?ctx.ground.at(x,z):-Infinity}
-      },recorder?fixture:undefined)
+      },ctx.gfx.surfaceStage,bindings,recorder?fixture:undefined)
       gpu.inspect(inspect)
       return {...gpu,get bytes(){return gpu.bytes},attach(){
         if(air.discMask)throw Error('Duplicate solar coverage')
         const remove=exposure.bindGlare(ctx.id,gpu.draw)
+        gpu.capture()
         air.discMask=mask
         return ()=>{if(air.discMask===mask)delete air.discMask;remove()}
       }}
     },clock)
     function retry(gate?:Promise<void>){
-      if(!ctx.signal.aborted&&ready&&!paused)life.start(gate)
+      if(!ctx.signal.aborted&&ready&&!paused&&!lost)life.start(gate)
     }
+    // A synchronous skyReady during restoration may precede the exposure
+    // listener that reinstalls the HDR target. Wait for both owners.
+    renderer.domElement.addEventListener('webglcontextlost',()=>{
+      lost=true
+      life.suspend()
+    },{signal:ctx.signal})
+    renderer.domElement.addEventListener('webglcontextrestored',()=>{
+      lost=false
+      retry()
+    },{signal:ctx.signal})
     ctx.onCleanup(life.stop)
     ctx.onCleanup(life.subscribe(ctx.id,s=>{
       if(s.status==='degraded')console.warn('glareFailed',s.reason)
@@ -91,6 +108,20 @@ export default {
         release(){release?.();release=undefined},
         step:clock.advance,setEye:recorder.pose,setDetail:recorder.geometry.select,
         forceSource(value?:Omit<Fixture,'plane'>){clear();Object.assign(fixture,value)},
+        gate:recorder.gate,
+        replay(near:number,far:number,weight:number){clear();fixture.blend={near,far,weight};fixture.gain=1},
+        hit(){
+          const c=recorder.camera??ctx.camera,r=new Raycaster()
+          r.setFromCamera(new Vector2(1/lens.size.x,1/lens.size.y),c)
+          const list=renderer.renderLists.get(host.scene,0)
+          const [hit]=r.intersectObjects([...list.opaque,...list.transparent].map(i=>i.object),false)
+          if(!hit?.face)return
+          const n=hit.face.normal.clone().transformDirection(hit.object.matrixWorld)
+          const code='geometry' in hit.object?(hit.object.geometry as import('three').BufferGeometry).getAttribute('surface')?.getX(hit.face.a):undefined
+          return {code,object:hit.object.id,triangle:hit.faceIndex,point:hit.point.toArray(),normal:n.toArray(),
+            incidence:Math.abs(n.dot(r.ray.direction)),sun:new Vector3().copy(r.ray.direction).reflect(n).toArray()}
+        },
+        forceSurface(value?:Fixture['surface']){fixture.surface=value},
         forceColumn(value?:Fixture['column']){fixture.column=value},
         probe(value?:Fixture['probe']){fixture.probe=value},
         segment:sky.segment,
@@ -98,7 +129,7 @@ export default {
         fail(on:boolean){fixture.fail=on},
         readAfterDraw(id='player'){
           const frame=exposure.current(id)
-          return {...life.current(),providers:Number(!!life.live),layers:life.live?.traces.slice()??[],
+          return {...life.current(),bindings:bindings.size,providers:Number(!!life.live),layers:life.live?.traces.slice()??[],
             serial:frame?.serial,bytes:life.live?.bytes??0,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}
         }
       }
@@ -106,6 +137,6 @@ export default {
       Object.assign(window,{glareQA:qa})
       ctx.onCleanup(()=>{clear();unregister();Reflect.deleteProperty(window,'glareQA');release?.()})
     }
-    return {service:{current:life.current,subscribe:life.subscribe,retry:()=>retry()}}
+    return {service:{bindSurface:bindings.bindSurface,current:life.current,subscribe:life.subscribe,retry:()=>retry()}}
   }
 } satisfies Thing
