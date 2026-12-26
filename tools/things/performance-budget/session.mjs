@@ -17,7 +17,7 @@ export async function game(out,fn){
      const [line]=await once(server.stdout,'data',{signal:AbortSignal.timeout(90000)})
      const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa'
      browser=await chromium.launch({channel:'chrome',headless:true,timeout:90000,args:['--mute-audio','--enable-gpu','--disable-accelerated-2d-canvas','--disable-gpu-rasterization',...(process.platform==='darwin'?['--use-angle=metal']:[])]})
-     return await fn((c,mode,job)=>session(browser,url,script,c,mode,job),root)
+     return await fn((c,mode,job,init)=>session(browser,url,script,c,mode,job,init),root)
    }finally{
      try{await browser?.close()}finally{
        if(server.exitCode===null&&!server.signalCode){const done=once(server,'exit');server.kill();await done}
@@ -26,7 +26,7 @@ export async function game(out,fn){
  })
 }
 
-async function session(browser,url,script,c,mode,job){
+async function session(browser,url,script,c,mode,job,init){
  const [width,height]=c.viewport,phone=c.device==='phone',generation=randomUUID()
  const ctx=await browser.newContext({viewport:{width,height},isMobile:phone,hasTouch:phone,deviceScaleFactor:1,locale:'en-CA',timezoneId:'America/Toronto'})
  let page,cdp,heap,abort,timer,error,closing=false,opened=false
@@ -61,6 +61,7 @@ async function session(browser,url,script,c,mode,job){
      document.addEventListener('visibilitychange',()=>{if(document.hidden)throw Error('Hidden page')})
      ${instrument?script+';budget.install("'+generation+'",'+['memory','fault'].includes(mode)+')':''}
    `})
+   if(init)await page.addInitScript(init)
    await gate(page.goto(url))
    await gate(page.waitForFunction(()=>{
      if(!document.querySelector('#retry').hidden)throw Error(document.querySelector('#status').textContent)
