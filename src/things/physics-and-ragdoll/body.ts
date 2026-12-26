@@ -158,7 +158,7 @@ export class Body {
   get im(){return this.inverseMass}
   get moving(){return this.mode==='awake'||!!this.drive}
   inertia(){
-    if(this.mobile)rotateTensor(this.tensor,this.q,this.inverse).multiplyScalar(this.mass).invert()
+    if(this.mobile)rotateTensor(this.tensor,this.q,this.inverse,this.mass)
     else this.inverse.multiplyScalar(0)
   }
   setSpin(w:V){

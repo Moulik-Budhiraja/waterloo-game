@@ -165,7 +165,16 @@ test('world inertia and spin match full rotations, including in-place tensor upd
     b.inverse.invert()
     spinFromMomentum(b)
     assert.deepEqual(b.w,b.momentum.clone().applyMatrix3(b.inverse))
+    b.q.copy(q)
+    b.tensor=tensor
+    for(const kg of [.003,1,62.7]){
+      b.mass=kg
+      b.inertia()
+      assert.deepEqual(b.inverse,expected.clone().multiplyScalar(kg).invert())
+    }
   }
+  const singular=new Matrix3().set(1,0,0,0,1,0,0,0,0)
+  assert.deepEqual(rotateTensor(singular,new Quaternion(),singular,2),new Matrix3().multiplyScalar(0))
 })
 
 test('an off-centre joint transfers the same impulse and torque at each sweep',()=>{

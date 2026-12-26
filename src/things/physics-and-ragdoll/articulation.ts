@@ -30,12 +30,17 @@ function sum(a:M,b:M,m:M){
   for(let i=0;i<9;i++)m.elements[i]=a.elements[i]+b.elements[i]
   return m
 }
-const skew=new M(),other=new M()
+const other=new M()
 function effective(b:Body,r:V,m:M){
-  skew.set(0,-r.z,r.y,r.z,0,-r.x,-r.y,r.x,0)
-  m.multiplyMatrices(skew,b.inverse).multiply(skew).multiplyScalar(-1)
-  const e=m.elements,im=b.im
-  e[0]+=im;e[4]+=im;e[8]+=im
+  // m⁻¹ I - [r] I⁻¹ [r]. Retain the zero products too, so a
+  // coordinate with no rotation has the same signed zero.
+  const {x,y,z}=r,e=b.inverse.elements,im=b.im,t=m.elements
+  const ax=0*e[0]-z*e[1]+y*e[2],ay=0*e[3]-z*e[4]+y*e[5],az=0*e[6]-z*e[7]+y*e[8]
+  const bx=z*e[0]+0*e[1]-x*e[2],by=z*e[3]+0*e[4]-x*e[5],bz=z*e[6]+0*e[7]-x*e[8]
+  const cx=-y*e[0]+x*e[1]+0*e[2],cy=-y*e[3]+x*e[4]+0*e[5],cz=-y*e[6]+x*e[7]+0*e[8]
+  t[0]=-(ax*0+ay*z-az*y)+im;t[3]=-(-ax*z+ay*0+az*x);t[6]=-(ax*y-ay*x+az*0)
+  t[1]=-(bx*0+by*z-bz*y);t[4]=-(-bx*z+by*0+bz*x)+im;t[7]=-(bx*y-by*x+bz*0)
+  t[2]=-(cx*0+cy*z-cz*y);t[5]=-(-cx*z+cy*0+cz*x);t[8]=-(cx*y-cy*x+cz*0)+im
   return m
 }
 export function anatomicalJoint(a:Body,b:Body,name:string,anchor:V,limits:Limits){
@@ -95,11 +100,11 @@ export function anatomicalJoint(a:Body,b:Body,name:string,anchor:V,limits:Limits
     ma.x+=dy*left.z-dz*left.y;ma.y+=dz*left.x-dx*left.z;ma.z+=dx*left.y-dy*left.x
     mb.x+=right.y*dz-right.z*dy;mb.y+=right.z*dx-right.x*dz;mb.z+=right.x*dy-right.y*dx
     spinFromMomentum(a);spinFromMomentum(b)
-    relative.subVectors(b.w,a.w)
-    if(cone&&inside(here,relative.length()*dt*.5))return
-    turn(here,relative.applyQuaternion(backward),dt,predicted)
+    const rx=v.x-u.x,ry=v.y-u.y,rz=v.z-u.z
+    if(cone&&inside(here,Math.sqrt(rx*rx+ry*ry+rz*rz)*dt*.5))return
+    turn(here,relative.set(rx,ry,rz).applyQuaternion(backward),dt,predicted)
     const outward=excess(predicted).sub(correction)
-    if(outward.dot(relative.subVectors(b.w,a.w))<0&&outward.lengthSq()>1e-14)couple(outward.divideScalar(dt))
+    if(outward.x*rx+outward.y*ry+outward.z*rz<0&&outward.lengthSq()>1e-14)couple(outward.divideScalar(dt))
   }
   function correct(){
     if(!a.im||!b.im||!a.moving&&!b.moving)return

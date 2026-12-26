@@ -29,7 +29,7 @@ export function rotation(a:Rotation=[0,0,0,1]){
   check(a.length===4&&a.every(Number.isFinite)&&Math.hypot(...a)>1e-12,'invalid rotation')
   return new Q(...a).normalize()
 }
-export function rotateTensor(m:M,q:Q,out=new M()){
+export function rotateTensor(m:M,q:Q,out=new M(),mass?:number){
   const {x,y,z,w}=q,x2=x+x,y2=y+y,z2=z+z
   const xx=x*x2,xy=x*y2,xz=x*z2,yy=y*y2,yz=y*z2,zz=z*z2
   const wx=w*x2,wy=w*y2,wz=w*z2
@@ -40,9 +40,22 @@ export function rotateTensor(m:M,q:Q,out=new M()){
   const ax=a*t[0]+b*t[1]+c*t[2],ay=a*t[3]+b*t[4]+c*t[5],az=a*t[6]+b*t[7]+c*t[8]
   const bx=d*t[0]+e*t[1]+f*t[2],by=d*t[3]+e*t[4]+f*t[5],bz=d*t[6]+e*t[7]+f*t[8]
   const cx=g*t[0]+h*t[1]+i*t[2],cy=g*t[3]+h*t[4]+i*t[5],cz=g*t[6]+h*t[7]+i*t[8]
-  r[0]=ax*a+ay*b+az*c;r[3]=ax*d+ay*e+az*f;r[6]=ax*g+ay*h+az*i
-  r[1]=bx*a+by*b+bz*c;r[4]=bx*d+by*e+bz*f;r[7]=bx*g+by*h+bz*i
-  r[2]=cx*a+cy*b+cz*c;r[5]=cx*d+cy*e+cz*f;r[8]=cx*g+cy*h+cz*i
+  const m11=ax*a+ay*b+az*c,m12=ax*d+ay*e+az*f,m13=ax*g+ay*h+az*i
+  const m21=bx*a+by*b+bz*c,m22=bx*d+by*e+bz*f,m23=bx*g+by*h+bz*i
+  const m31=cx*a+cy*b+cz*c,m32=cx*d+cy*e+cz*f,m33=cx*g+cy*h+cz*i
+  if(mass===undefined)return out.set(m11,m12,m13,m21,m22,m23,m31,m32,m33)
+  // A changed pose needs the inverse of the mass-scaled tensor. Keep
+  // both intermediate matrices in registers until the last write.
+  const n11=m11*mass,n12=m12*mass,n13=m13*mass
+  const n21=m21*mass,n22=m22*mass,n23=m23*mass
+  const n31=m31*mass,n32=m32*mass,n33=m33*mass
+  const c11=n33*n22-n32*n23,c12=n32*n13-n33*n12,c13=n23*n12-n22*n13
+  const det=n11*c11+n21*c12+n31*c13
+  if(det===0)return out.set(0,0,0,0,0,0,0,0,0)
+  const inv=1/det
+  r[0]=c11*inv;r[3]=c12*inv;r[6]=c13*inv
+  r[1]=(n31*n23-n33*n21)*inv;r[4]=(n33*n11-n31*n13)*inv;r[7]=(n21*n13-n23*n11)*inv
+  r[2]=(n32*n21-n31*n22)*inv;r[5]=(n31*n12-n32*n11)*inv;r[8]=(n22*n11-n21*n12)*inv
   return out
 }
 function diagonal(x:number,y:number,z:number){return new M().set(x,0,0,0,y,0,0,0,z)}
