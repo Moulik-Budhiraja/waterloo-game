@@ -95,7 +95,7 @@ export class PhysicsService {
     check(b,'stale handle')
     return b
   }
-  private notify(kind:string,e:Event){
+  private dispatchTo(kind:string,e:Event){
     const listeners=this.listeners.get(kind)
     if(listeners)for(const fn of listeners){
       try{fn(e)}catch(error){console.error('physics listener',error)}
@@ -111,8 +111,8 @@ export class PhysicsService {
           const release=this.borrowed.get(e.a)
           this.borrowed.delete(e.a);if(release)returnResource(release)
         }
-        this.notify(e.kind,e)
-        this.notify('*',e)
+        this.dispatchTo(e.kind,e)
+        this.dispatchTo('*',e)
       }
     }finally{this.motions=undefined;this.publishing=false}
   }
