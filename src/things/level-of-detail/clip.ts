@@ -89,7 +89,7 @@ export function sourceVersion(index:BufferAttribute|null){
   return entry&&entry.upload===index?.version?entry.source:index?.version
 }
 
-function record(order:ArrayIndex,ranges:number[],at:number){
+function writeBlockOrder(order:ArrayIndex,ranges:number[],at:number){
   for(let i=0;i<ranges.length;i+=2){
     for(let j=Math.floor(ranges[i]/span);j*span<ranges[i+1];j++)order[at++]=j
   }
@@ -110,7 +110,7 @@ function packing(){
     }
     const slots=s.slots,skip=ranges[0]%span
     if(order.length<slots.length)order=new Uint32Array(slots.length)
-    const width=record(order,ranges,0)
+    const width=writeBlockOrder(order,ranges,0)
     const last=Math.floor((index.count-current.count-skip)/span)
     // Keep both views if they fit, including an identical shared span.
     const left=other.resident?Math.floor(other.start/span):slots.length
@@ -180,8 +180,8 @@ function staging(){
 // full upload the staging buffer has no valid data outside the two views.
 function retainViews({slots,eye,shadow}:Stream){
   slots.fill(-1)
-  if(eye.resident)record(slots,eye.ranges,Math.floor(eye.start/span))
-  if(shadow.resident)record(slots,shadow.ranges,Math.floor(shadow.start/span))
+  if(eye.resident)writeBlockOrder(slots,eye.ranges,Math.floor(eye.start/span))
+  if(shadow.resident)writeBlockOrder(slots,shadow.ranges,Math.floor(shadow.start/span))
 }
 
 const staged={get(this:BufferAttribute){
