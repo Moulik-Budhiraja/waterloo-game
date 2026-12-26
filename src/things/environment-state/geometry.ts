@@ -1,6 +1,6 @@
 import {sourceVersion} from '../level-of-detail/clip.ts'
 import {Grid} from '../../geo.ts'
-import {Box3,BufferAttribute,Matrix4,Mesh,InstancedMesh,Vector3,type Object3D,type InterleavedBufferAttribute} from 'three'
+import {Box3,BufferAttribute,BufferGeometry,Matrix4,Mesh,InstancedMesh,Vector3,Object3D,type InterleavedBufferAttribute} from 'three'
 import type {Context} from '../feature-modules/index.ts'
 import type {Room} from '../../room.ts'
 import type {Terrain} from '../../terrain.ts'
@@ -98,23 +98,43 @@ type Patch={
   position:BufferAttribute|InterleavedBufferAttribute,version:number,indices:BufferAttribute|null,order?:number,
   poses?:BufferAttribute,instances:number,count:number,start:number,length:number,glass:boolean,seen:number
 }
+type Entry={node:Object3D,parent:Object3D|null,slot:number,children:number,flat:boolean,world:boolean,patch?:Patch}
+function plain(node:Object3D){
+  return node.updateWorldMatrix===Object3D.prototype.updateWorldMatrix&&node.updateMatrix===Object3D.prototype.updateMatrix&&
+    node.traverse===Object3D.prototype.traverse&&node.matrix.compose===Matrix4.prototype.compose&&
+    node.matrixWorld.multiplyMatrices===Matrix4.prototype.multiplyMatrices
+}
+function untransformed(node:Object3D){
+  const {position:p,quaternion:q,scale:s}=node
+  return node.matrixAutoUpdate&&node.matrixWorldAutoUpdate===true&&
+    Object.is(p.x,0)&&Object.is(p.y,0)&&Object.is(p.z,0)&&
+    Object.is(q.x,0)&&Object.is(q.y,0)&&Object.is(q.z,0)&&q.w===1&&s.x===1&&s.y===1&&s.z===1
+}
 export function roofs(groups:Set<Object3D>,ignore?:Object3D){
   const meshes=new Map<Mesh,Patch>(),regions=new Grid<Patch>(32)
   let revision=0,cycle=0,seen=0,rebuild=false
   const d=96/448
   const offsets=[-d,d]
   const cell=(v:number)=>Math.floor(v/regions.size)
+  function unchanged(p:Patch,m:Mesh,flat=false){
+    const g=m.geometry,position=g.attributes.position
+    if(p.position!==position||p.version!==('data' in position?position.data.version:position.version)||
+      p.indices!==g.index||p.order!==sourceVersion(g.index)||p.start!==g.drawRange.start||p.length!==g.drawRange.count)return false
+    if(m instanceof InstancedMesh){
+      if(p.poses!==m.instanceMatrix||p.instances!==m.instanceMatrix.version||p.count!==m.count)return false
+    }else if(p.poses)return false
+    const glass=Array.isArray(m.material)?m.material.every(v=>v.transparent):m.material.transparent
+    return p.glass===glass&&(flat||p.matrix.equals(m.matrixWorld))
+  }
   function visit(m:Object3D){
     if(m===ignore||!(m instanceof Mesh)||!m.geometry.attributes.position)return
     const p=meshes.get(m),g=m.geometry,position=g.attributes.position
     if(p?.seen!==cycle)seen++
+    if(p&&unchanged(p,m)){p.seen=cycle;return}
     const version='data' in position?position.data.version:position.version
     const poses=m instanceof InstancedMesh?m.instanceMatrix:undefined
     const instances=poses?.version??0,count=m instanceof InstancedMesh?m.count:1
     const glass=Array.isArray(m.material)?m.material.every(v=>v.transparent):m.material.transparent
-    if(p&&p.position===position&&p.version===version&&p.indices===g.index&&p.order===sourceVersion(g.index)&&
-      p.start===g.drawRange.start&&p.length===g.drawRange.count&&p.poses===poses&&p.instances===instances&&p.count===count&&
-      p.glass===glass&&p.matrix.equals(m.matrixWorld)){p.seen=cycle;return}
     const source=m instanceof InstancedMesh?m:g
     if(poses&&(!p||p.position!==position||version!==p.version))g.computeBoundingBox()
     source.computeBoundingBox()
@@ -130,14 +150,66 @@ export function roofs(groups:Set<Object3D>,ignore?:Object3D){
     else meshes.set(m,next)
     revision++
   }
-  function sync(){
+  // Repeated projections usually see the same terrain and building batches.
+  // Verify membership, order, transforms and every drawing input before
+  // reusing the survey. Custom scene graph hooks retain Three's traversal.
+  let roots:Object3D[]=[],entries:Entry[]=[],ready=false
+  function stable(){
+    if(!ready||groups.size!==roots.length)return false
+    let i=0
+    for(const root of groups){
+      if(root!==roots[i++]||!plain(root))return false
+      for(let p=root.parent;p;p=p.parent)if(!plain(p))return false
+    }
+    let changed:Mesh[]|undefined
+    for(let j=0;j<entries.length;j++){
+      const row=entries[j],{node,parent,slot,children,world,patch}=row
+      if(node.parent!==parent||node.children.length!==children||slot>=0&&parent!.children[slot]!==node||!plain(node))return false
+      if(row.flat&&untransformed(node)){
+        // A world-space batch with its default pose under an identity parent
+        // still needs both matrices reset and the usual renderer dirty flag.
+        Matrix4.prototype.copy.call(node.matrix,identity)
+        Matrix4.prototype.copy.call(node.matrixWorld,identity)
+        node.matrixWorldNeedsUpdate=true
+      }else{
+        row.flat=false
+        node.updateWorldMatrix(slot<0,false)
+        if(children&&node.matrixWorld.equals(identity)!==world)return false
+      }
+      if(node instanceof Mesh&&node!==ignore&&node.geometry.attributes.position){
+        if(!patch)return false
+        if(!unchanged(patch,node,row.flat)){
+          if(node.geometry.computeBoundingBox!==BufferGeometry.prototype.computeBoundingBox||
+            node instanceof InstancedMesh&&node.computeBoundingBox!==InstancedMesh.prototype.computeBoundingBox)return false
+          changed??=[]
+          changed.push(node)
+        }
+      }else if(patch)return false
+    }
+    if(changed)for(const mesh of changed)visit(mesh)
+    return true
+  }
+  function survey(){
+    ready=false
+    roots=[...groups];entries=[]
     seen=0
     cycle++
     for(const root of groups){
       root.updateWorldMatrix(true,true)
-      root.traverse(visit)
+      root.traverse(node=>{
+        visit(node)
+        const parent=node.parent,slot=node===root?-1:parent?.children.indexOf(node)??-1
+        const world=node.matrixWorld.equals(identity)
+        entries.push({node,parent,slot,world,children:node.children.length,
+          flat:slot>=0&&world&&parent!.matrixWorld.equals(identity)&&untransformed(node),
+          patch:node instanceof Mesh&&node.geometry.attributes.position&&node!==ignore?meshes.get(node):undefined})
+      })
     }
     if(seen<meshes.size)for(const [m,p] of meshes)if(p.seen!==cycle){meshes.delete(m);revision++;rebuild=true}
+    ready=entries.every(e=>plain(e.node))
+  }
+  function sync(){
+    if(!stable())survey()
     if(rebuild){
       regions.cells.clear()
       for(const p of meshes.values()){
@@ -169,7 +241,9 @@ export function roofs(groups:Set<Object3D>,ignore?:Object3D){
     }
     return {exposure:'open' as const,clearSky:true}
   }
-  return {sync,sample,evict(){for(const p of meshes.values())p.hit=undefined},stop(){meshes.clear();regions.cells.clear()}}
+  return {sync,sample,evict(){for(const p of meshes.values())p.hit=undefined},stop(){
+    ready=false;entries=[];roots=[];meshes.clear();regions.cells.clear()
+  }}
 }
 export function roomPoint(p:Point,r?:Room):Point{
   if(!r)return {x:p.x,y:p.y,z:p.z}
