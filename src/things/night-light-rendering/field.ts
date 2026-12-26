@@ -1,3 +1,4 @@
+import {maskLookup,maskStride,restoreMasks} from './mask-intervals.ts'
 import {MovingCells,movingLookup} from './moving-cells.ts'
 import {directions,rayLookup} from './rays.ts'
 import {refine,lookup,type Focus} from './cells.ts'
@@ -280,7 +281,12 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
   // Bound the extra index to two MiB. Spend it on nearby tiles and rays
   // first. A lamp outside these lists still uses the exact coarse search.
   const fine=moving?undefined:refine(bins,samples,left,front,nx,cell,end,Math.min(end+65536,16384*width),focus)
-  const rayStart=end*4+(fine?.extra.length??0)
+  // Use only space already reserved for the moving page. The original
+  // list remains available if the static page grows to the texture limit.
+  const capacity=Math.min(16384,motionRows(Math.ceil(end/width)))*width
+  const tables=mobile&&cell<=1000&&Math.max(Math.abs(left),Math.abs(front),Math.abs(right),Math.abs(back))<=1e5?
+    Math.min(mobile.dense,Math.max(0,Math.floor((capacity-end)/maskStride))):0
+  const rayStart=(end+tables*maskStride)*4+(fine?.extra.length??0)
   const rays=moving?undefined:directions(samples,barriers,references,walls,rayStart,Math.min(rayStart+262144,16384*width*4),focus)
   const height=Math.ceil((rayStart+(rays?.data.length??0))/(4*width))
   requireLight(height<=16384)
@@ -316,7 +322,6 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
     data.set(list,next*4)
     next+=Math.ceil(list.length/4)
   }
-  mobile?.write(data,headers,lists,4*refs+references.length,walls)
   let nextMask=walls+barriers.size*2
   for(const [w,i] of barriers){
     const a=4*(walls+2*i)
@@ -339,17 +344,23 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
     const k=references[i]
     data[4*refs+i]=k<0?-(walls+2*(~k)):walls+2*k
   }
-  return {data,height,baseHeight:Math.ceil(end/width),headers,switched,switchedGlow,grid:[left,front,nx,nz],cell,glows:new Float32Array(glows),ids,
+  mobile?.write(data,headers,lists,4*refs+references.length,walls,end,tables,cell,left,front)
+  return {data,height,tables,tableStart:end,baseHeight:Math.ceil(end/width),headers,switched,switchedGlow,grid:[left,front,nx,nz],cell,glows:new Float32Array(glows),ids,
     samples:samples.length,barriers:barriers.size,links}
 }
 
 export function coarse(field:Field){
   const {baseHeight,grid,headers,samples,data}=field
   if(field.height===baseHeight)return
-  for(let j=0;j<grid[2]*grid[3];j++)data[4*(headers+j)+2]=0
-  for(let j=0;j<samples;j++){
-    const k=j*16+14
-    if(data[k]<0)data[k]=data[-data[k]-1]
+  if(field.tables){
+    restoreMasks(data,field.tableStart,field.tables)
+    field.tables=0
+  }else{
+    for(let j=0;j<grid[2]*grid[3];j++)data[4*(headers+j)+2]=0
+    for(let j=0;j<samples;j++){
+      const k=j*16+14
+      if(data[k]<0)data[k]=data[-data[k]-1]
+    }
   }
   field.height=baseHeight
   field.data=data.subarray(0,baseHeight*width*4)
@@ -451,14 +462,29 @@ float nightMask(vec3 a,vec3 delta,vec2 refs,bool moving){
   }
   return gain;
 }
+${maskLookup}
 float movingMask(vec3 a,vec3 delta){
+  vec3 endPoint=a+delta;
+  bool local=all(lessThan(max(abs(a),abs(endPoint)),vec3(1.e5)));
   vec2 start=(a.xz-motionGrid.xy)/motionCell;
   vec2 finish=start+delta.xz/motionCell;
   ivec2 lo=max(ivec2(0),ivec2(floor(min(start,finish))));
   ivec2 hi=min(ivec2(motionGrid.zw)-1,ivec2(floor(max(start,finish))));
   for(int z=lo.y;z<=hi.y;z++)for(int x=lo.x;x<=hi.x;x++){
     vec2 refs=movingBin(ivec2(x,z)).zw;
-    if(refs.y>0.&&nightMask(a,delta,refs,true)==0.)return 0.;
+    if(refs.y<0.&&local){
+      int bits=movingCandidates(int(-refs.y),start,finish,ivec2(x,z),vec2(a.y,endPoint.y));
+      while(bits!=0){
+        // Visit set bits in source order. WebGL 2 has no findLSB.
+        int bit=bits&-bits;
+        float index=floor(log2(float(bit))+.5);
+        if(nightMask(a,delta,vec2(refs.x+index,1.),true)==0.)return 0.;
+        bits-=bit;
+      }
+    }else{
+      if(refs.y<0.)refs.y=nightRead(int(-refs.y),true).z;
+      if(refs.y>0.&&nightMask(a,delta,refs,true)==0.)return 0.;
+    }
   }
   return 1.;
 }

@@ -94,6 +94,7 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
   let packed:Float32Array<ArrayBuffer>=new Float32Array(0)
   function publish(mobile:boolean){
     if(!field)return
+    if(dynamic&&field.baseHeight+dynamic.height>16384)coarse(dynamic)
     const used=dynamic?.height??0
     if(field.height+used>16384)coarse(field)
     const height=field.height

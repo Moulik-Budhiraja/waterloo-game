@@ -1,3 +1,5 @@
+import {buildMasks,maskStride} from './mask-intervals.ts'
+
 // Moving lights and occluders cover a few streets of a campus-wide grid.
 // Count the incidences, then fill contiguous lists in source order. The
 // counters double as write cursors and belong to the builder, never the page.
@@ -14,11 +16,12 @@ export class MovingCells {
   private cells=0
   texels=0
   links=0
+  dense=0
 
   begin(nx:number,nz:number,count:number){
     this.nx=nx
     this.size=nx*nz
-    this.bins=this.masks=this.cells=this.spanEnd=this.split=this.links=this.texels=0
+    this.bins=this.masks=this.cells=this.spanEnd=this.split=this.links=this.texels=this.dense=0
     if(this.starts.length<this.size*2){
       this.starts=new Int32Array(this.size*2)
       this.keys=new Int32Array(this.size*2)
@@ -37,6 +40,9 @@ export class MovingCells {
     else this.split=this.spanEnd
     for(let row=first;row<=last;row+=nx)for(let key=row;key<=row+width;key++){
       const count=starts[base+key]++
+      // Exact integer masks fit up to 24 bits in a float texel.
+      if(mask&&count===2)this.dense++
+      if(mask&&count===24)this.dense--
       if(!mask&&!(count&3))this.texels++
       if(!count){
         if(mask)keys[base+this.masks++]=key
@@ -59,7 +65,8 @@ export class MovingCells {
     return {headers:sparse?~offset:offset,lists:offset+(sparse?compact:this.size)}
   }
 
-  write(data:Float32Array,headers:number,lists:number,maskStart:number,walls:number){
+  write(data:Float32Array,headers:number,lists:number,maskStart:number,walls:number,
+    extra:number,tables:number,cell:number,left:number,front:number){
     const {nx,size,keys,starts,spans,bins,masks}=this
     const stride=Math.ceil(nx/4)
     const start=(~headers)*4,first=(~headers)+this.directory()
@@ -79,6 +86,7 @@ export class MovingCells {
         rank+=entry>>8
       }
     }
+    let used=0
     for(let i=0;i<bins+masks;i++){
       const mask=i>=bins
       const key=mask?keys[size+i-bins]:keys[i]
@@ -97,6 +105,11 @@ export class MovingCells {
       if(mask){
         data[header]=starts[slot]=maskStart
         maskStart+=count
+        if(used<tables&&count>=3&&count<=24){
+          const table=(extra+used++*maskStride)*4
+          data[table]=key
+          data[table+3]=header+1
+        }
       }else{
         data[header]=lists
         starts[slot]=lists*4
@@ -110,6 +123,7 @@ export class MovingCells {
       for(let row=base+spans[i];row<=end;row+=nx)
         for(let k=row;k<=row+width;k++)data[starts[k]++]=value
     }
+    if(used)buildMasks(data,extra,used,nx,cell,left,front)
   }
 }
 
