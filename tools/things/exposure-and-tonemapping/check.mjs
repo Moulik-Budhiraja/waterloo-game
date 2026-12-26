@@ -118,6 +118,9 @@ async function run(browser,url,name,checks){
       if(!document.querySelector('#retry').hidden)throw Error(document.querySelector('#status').textContent)
       return window.walk&&document.body.classList.contains('ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0'
     },null,{timeout:240000})
+    // These ledgers measure the lens in isolation, including its original
+    // storage and post-draw limits. Release only the optional QA provider.
+    await page.evaluate(()=>window.glareQA?.enabled(false))
     const initial=await page.evaluate(settle,c)
     assert.equal(initial.minute,Number(c.when.slice(11,13))*60+Number(c.when.slice(14,16)))
     const conditions=await page.evaluate(()=>walk.waterloo.value)
@@ -260,7 +263,10 @@ async function run(browser,url,name,checks){
     if(checks.includes(7)&&!motion)await recovery(page,c,save,image,errors)
     assert.deepEqual(errors,[])
     await page.evaluate(()=>{__take.close?.();capture.dispose()})
-  }finally{await page.context().close()}
+  }finally{
+    try{await page.evaluate(()=>window.glareQA?.enabled(true))}
+    finally{await page.context().close()}
+  }
 }
 await withViewBuild(out,async root=>{
   const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
