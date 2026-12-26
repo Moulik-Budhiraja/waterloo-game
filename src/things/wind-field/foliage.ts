@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type {Graphics} from '../../graphics.ts'
-import {reader} from './motion.ts'
+import {planted,reader} from './motion.ts'
 
 const transform=`
   mat2 placement=mat2(instanceMatrix[0].xz,instanceMatrix[2].xz);
@@ -28,7 +28,7 @@ export const plantMotion=transform+`
     response*.024*vec2(cos(t),sin(t*1.4)));`
 
 type Stand={crown:T.InstancedMesh,radius:number}
-type Patch={attr:T.InstancedBufferAttribute,roots:Float32Array,v:Float32Array,version:number,revision:number,key?:object}
+type Patch=ReturnType<typeof planted>&{attr:T.InstancedBufferAttribute,v:Float32Array,revision:number}
 type Shader=Parameters<T.Material['onBeforeCompile']>[0]
 export function plants(gfx:Graphics,material:T.MeshLambertMaterial,owner:string,stands:Stand[][],visible=()=>true){
   const tree=owner==='tree-framework'
@@ -70,25 +70,15 @@ export function plants(gfx:Graphics,material:T.MeshLambertMaterial,owner:string,
         const {instanceMatrix:m}=mesh
         if(!patch){
           const attr=new T.InstancedBufferAttribute(new Float32Array(m.count*3),3).setUsage(T.DynamicDrawUsage)
-          patch={attr,roots:new Float32Array(m.count*3),v:new Float32Array(m.count*2),version:-1,revision:-1}
+          patch={attr,...planted(mesh,tree),v:new Float32Array(m.count*2),revision:-1}
           patches.set(mesh,patch)
           mesh.geometry.setAttribute('plantWind',attr)
           mesh.addEventListener('dispose',remove)
           if(mesh.castShadow){mesh.customDepthMaterial=depth;mesh.customDistanceMaterial=distance}
         }
         if(!n)continue
-        if(patch.version===m.version&&patch.key===key){patch.revision=next;continue}
-        patch.key=key
-        const {roots,attr,v}=patch
-        if(patch.version!==m.version){
-          for(let i=0;i<n;i++){
-            roots[3*i]=m.array[16*i+12]
-            roots[3*i+1]=m.array[16*i+13]+(tree?5*m.array[16*i+5]:0)
-            roots[3*i+2]=m.array[16*i+14]
-          }
-          patch.version=m.version
-        }
-        field.batch(roots.subarray(0,n*3),v.subarray(0,n*2))
+        const {attr,v}=patch
+        if(!patch.fill(field,key,v)){patch.revision=next;continue}
         for(let i=0;i<n;i++)attr.setXYZ(i,v[2*i],v[2*i+1],radius)
         attr.clearUpdateRanges()
         attr.addUpdateRange(0,n*3)

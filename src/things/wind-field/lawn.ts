@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type {Graphics} from '../../graphics.ts'
-import {reader} from './motion.ts'
+import {planted,reader} from './motion.ts'
 
 // Inverse horizontal instance transform, scaled by the smaller column length.
 // Direction and response are in world space. The existing phase, snow mask,
@@ -14,10 +14,10 @@ export const displacement=`
 export function bindLawn(gfx:Graphics,mesh:T.InstancedMesh<T.BufferGeometry,T.MeshLambertMaterial>,setClock:(time?:{value:number})=>void){
   reader(gfx,field=>{
     const {material,geometry,instanceMatrix}=mesh
-    const roots=new Float32Array(instanceMatrix.count*3)
+    const {roots,fill}=planted(mesh,false)
     const flow=new T.InstancedBufferAttribute(new Float32Array(instanceMatrix.count*2),2).setUsage(T.DynamicDrawUsage)
     const time={value:gfx.time.value}
-    let revision=-1,placement=-1,key:object|undefined
+    let revision=-1
     geometry.setAttribute('lawnFlow',flow)
     // Release any previously compiled variant so surface-weather can wrap
     // the original material again with the matching cache key and uniforms.
@@ -28,18 +28,8 @@ export function bindLawn(gfx:Graphics,mesh:T.InstancedMesh<T.BufferGeometry,T.Me
       name:'lawn-grass-system',
       update(elapsed,next){
         time.value=elapsed
-        const current=field.placement()
-        if(placement===instanceMatrix.version&&key===current){revision=next;return}
-        key=current
+        if(!fill(field,field.placement(),flow.array as Float32Array)){revision=next;return}
         const n=mesh.count
-        if(placement!==instanceMatrix.version){
-          const a=instanceMatrix.array
-          for(let i=0;i<n;i++){
-            roots[i*3]=a[i*16+12];roots[i*3+1]=a[i*16+13];roots[i*3+2]=a[i*16+14]
-          }
-          placement=instanceMatrix.version
-        }
-        field.batch(roots.subarray(0,n*3),(flow.array as Float32Array).subarray(0,n*2))
         flow.clearUpdateRanges()
         if(n)flow.addUpdateRange(0,n*2)
         flow.needsUpdate=true

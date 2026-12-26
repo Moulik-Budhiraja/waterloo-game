@@ -14,6 +14,7 @@ const wrap=(n:number,lo:number,length:number)=>n-Math.floor((n-lo)/length)*lengt
 // within a camera's periodic volume changes when that camera moves.
 export function falling(seeds:ArrayLike<number>){
   const n=seeds.length/4,offset=new Float64Array(2*n),data=new Float32Array(4*n)
+  const bands=new Uint8Array(11*11)
   // Factor the fixed seed phases out of the per-step trigonometry.
   const wave=new Float64Array(seeds.length)
   for(let i=0;i<wave.length;i+=4){
@@ -22,6 +23,23 @@ export function falling(seeds:ArrayLike<number>){
   }
   let previous:Step|undefined,maxStep=0,steps=0
   let region:ReturnType<NonNullable<Frame['walls']>['volume']>|undefined
+  function move(i:number,j:number,dx:number,dz:number){
+    const ox=offset[j]+=dx,oz=offset[j+1]+=dz
+    data[i]=ox>=-21.5&&ox<21.5?ox:wrap(ox,-21.5,43)
+    data[i+1]=oz>=-21.5&&oz<21.5?oz:wrap(oz,-21.5,43)
+    maxStep=Math.max(maxStep,dx*dx+dz*dz)
+  }
+  // An empty volume between fronts, or a pin, has the same velocity at
+  // every height. Preserve the previous velocity on entry to the volume.
+  function uniform(dt:number,east:number,south:number,correctX:number,correctZ:number){
+    const k=dt*.5
+    for(let i=0,j=0;i<data.length;i+=4,j+=2){
+      const u=data[i+2],v=data[i+3]
+      move(i,j,k*(u+east),k*(v+south))
+      if(!dt){data[i+2]=east;data[i+3]=south}
+      else if(u!==east||v!==south){data[i+2]=correctX;data[i+3]=correctZ}
+    }
+  }
   function advance(next:Step){
     const {time,frame,snow}=next,dt=previous?time-previous.time:0
     const rate=snow?.415:.234
@@ -33,12 +51,23 @@ export function falling(seeds:ArrayLike<number>){
     else if(!region?.contains(next.x,next.z)||previous?.frame.walls!==frame.walls)
       region=frame.walls?.volume(next.x,next.z,frame.east,frame.south)
     const local=region?.gain??frame.gain
-    const {m,steady,headroom,gust,east:ux,south:uz}=frame
-    const freeX=Math.fround(ux*rate*m),freeZ=Math.fround(uz*rate*m)
-    const map=steady?region:undefined
-    const speedAt=(x:number,y:number,z:number)=>
-      rate*Math.min(25,(steady?m:m+headroom*gust(x,z))*local(x,y,z))
-    for(let i=0,j=0;i<seeds.length;i+=4,j+=2){
+    const {m,headroom,gust,east:ux,south:uz}=frame
+    // Bound both wrapped positions with eleven 4 m tiles on each axis.
+    // Only skip gusts proven zero throughout a tile at this exact instant.
+    const x0=next.x-22,z0=next.z-22
+    const steady=frame.steady||frame.quiet(x0,z0,x0+44,z0+44)
+    if(!steady)for(let j=0,k=0;j<11;j++)for(let i=0;i<11;i++){
+      const x=x0+4*i,z=z0+4*j
+      bands[k++]=+!frame.quiet(x-1e-8,z-1e-8,x+4+1e-8,z+4+1e-8)
+    }
+    const exposed=(x:number,z:number)=>steady||!bands[Math.floor((x-x0)/4)+11*Math.floor((z-z0)/4)]?
+      m:m+headroom*gust(x,z)
+    const map=region
+    // Keep the original predictor's multiplication order before rounding.
+    const freeX=Math.fround(map&&frame.steady?ux*rate*m:ux*(rate*m))
+    const freeZ=Math.fround(map&&frame.steady?uz*rate*m:uz*(rate*m))
+    if(frame.still||steady&&map?.empty)uniform(dt,freeX,freeZ,ux*(rate*m),uz*(rate*m))
+    else for(let i=0,j=0;i<seeds.length;i+=4,j+=2){
       const id=seeds[i+3],fall=snow?-.64-id*1.03:-11-id*4
       const x=seeds[i]*43+offset[j]+(snow?wave[i]*a+wave[i+1]*b:0)
       const z=seeds[i+2]*43+offset[j+1]+(snow?wave[i+2]*c-wave[i+3]*d:0)
@@ -47,20 +76,21 @@ export function falling(seeds:ArrayLike<number>){
       const px=wrap(x+u*dt,loX,43),pz=wrap(z+v*dt,loZ,43)
       let east=freeX,south=freeZ
       const cell=map?Math.floor((px-map.x0)*2)+map.size*Math.floor((pz-map.z0)*2):0
-      if(!map||map.active[cell]){
-        const y=wrap(seeds[i+1]*23+time*fall,loY,23)
-        const speed=map?rate*Math.min(25,m*map.obstructed(cell,px,y,pz)):speedAt(px,y,pz)
+      const sample=!steady||!map||map.active[cell]
+      let y=0
+      if(sample){
+        y=wrap(seeds[i+1]*23+time*fall,loY,23)
+        const gain=map?y<map.roof[cell]?map.obstructed(cell,px,y,pz):1:local(px,y,pz)
+        const speed=rate*Math.min(25,exposed(px,pz)*gain)
         east=Math.fround(ux*speed);south=Math.fround(uz*speed)
       }
       const dx=k*(u+east),dz=k*(v+south)
-      const ox=offset[j]+=dx,oz=offset[j+1]+=dz
-      data[i]=ox>=-21.5&&ox<21.5?ox:wrap(ox,-21.5,43)
-      data[i+1]=oz>=-21.5&&oz<21.5?oz:wrap(oz,-21.5,43)
-      maxStep=Math.max(maxStep,dx*dx+dz*dz)
+      move(i,j,dx,dz)
       if(!dt){data[i+2]=east;data[i+3]=south;continue}
       if(u===east&&v===south)continue
-      const y=wrap(seeds[i+1]*23+time*fall,loY,23)
-      const speed=speedAt(wrap(x+dx,loX,43),y,wrap(z+dz,loZ,43))
+      if(!sample)y=wrap(seeds[i+1]*23+time*fall,loY,23)
+      const qx=wrap(x+dx,loX,43),qz=wrap(z+dz,loZ,43)
+      const speed=rate*Math.min(25,exposed(qx,qz)*local(qx,y,qz))
       data[i+2]=ux*speed;data[i+3]=uz*speed
     }
     if(dt)steps++

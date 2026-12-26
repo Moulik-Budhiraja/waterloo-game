@@ -153,7 +153,7 @@ function volume(grid:Grid<Wall>,fallback:Walls['gain'],cx:number,cz:number,east:
   const size=96,x0=Math.floor(cx)-24,z0=Math.floor(cz)-24,r=Math.SQRT2/4+1e-8
   const starts=new Int32Array(size*size),ends=new Int32Array(size*size),active=new Uint8Array(size*size)
   const primary:(Part|undefined)[]=new Array(size*size),opposite:(Part|undefined)[]=new Array(size*size)
-  const below=new Float64Array(size*size).fill(-Infinity)
+  const below=new Float64Array(size*size).fill(-Infinity),roof=new Float64Array(size*size).fill(-Infinity)
   // Many neighbouring cells refer to the very same wall or corner.
   const parts:Part[]=[],faces=new Map<Edge,Part>(),corners=new Map<Edge,Part>(),sides=new Map<Edge,Part>(),boundary=new Map<Wall,Part>()
   for(let j=0,k=0;j<size;j++)for(let i=0;i<size;i++,k++){
@@ -218,7 +218,11 @@ function volume(grid:Grid<Wall>,fallback:Walls['gain'],cx:number,cz:number,east:
       parts.length=next
     }
     ends[k]=mixed?-1:parts.length
-    active[k]=Number(ends[k]!==starts[k])
+    // An active cell can shelter. A channel additionally needs two sides.
+    active[k]=ends[k]===starts[k]?0:left&&right?2:1
+    // Even an ambiguous cell is free above the highest candidate roof.
+    if(mixed)for(const wall of rows!)roof[k]=Math.max(roof[k],wall.roof)
+    else for(let n=starts[k];n<parts.length;n++)roof[k]=Math.max(roof[k],parts[n].roof)
     // A full-alignment face dominates every more distant corner until
     // its roof fade starts. Check the *whole* cell and exclude channels.
     if(!mixed&&(!left||!right))for(let n=starts[k];n<parts.length;n++){
@@ -253,7 +257,7 @@ function volume(grid:Grid<Wall>,fallback:Walls['gain'],cx:number,cz:number,east:
   }
   function gain(x:number,y:number,z:number){
     const k=Math.floor((x-x0)*2)+size*Math.floor((z-z0)*2)
-    return active[k]?obstructed(k,x,y,z):1
+    return y<roof[k]?obstructed(k,x,y,z):1
   }
   function obstructed(k:number,x:number,y:number,z:number){
     if(y<=below[k]){
@@ -268,6 +272,7 @@ function volume(grid:Grid<Wall>,fallback:Walls['gain'],cx:number,cz:number,east:
   function combine(k:number,x:number,y:number,z:number){
     const end=ends[k]
     if(end===-1)return fallback(x,y,z,east,south)
+    const channel=active[k]===2
     let shelter=0,left=0,right=0
     for(let i=starts[k];i<end;i++){
       const p=parts[i]
@@ -283,26 +288,31 @@ function volume(grid:Grid<Wall>,fallback:Walls['gain'],cx:number,cz:number,east:
         if(!corner){
           d=u*e.nx+v*e.nz
           const b=e.nx*east+e.nz*south
-          h=smooth(.5,.9,-b);c*=1-smooth(.1,.5,Math.abs(b))
-          side=e.nz*east-e.nx*south
+          h=smooth(.5,.9,-b)
+          if(channel&&c){c=1-smooth(.1,.5,Math.abs(b));side=e.nz*east-e.nx*south}
+          else c=0
         }
       }
       if(d<0&&!corner)continue
       if(corner){
         d=Math.sqrt(u*u+v*v)
         const b=(u*east+v*south)/d
-        h=smooth(.5,.9,-b)
-        c*=1-smooth(.1,.5,Math.abs(b))
-        side=v*east-u*south
+        if(b<-.5){h=smooth(.5,.9,-b);c=0}
+        else if(channel&&c&&b<.5){
+          h=0;c=1-smooth(.1,.5,Math.abs(b));side=v*east-u*south
+        }else continue
       }
       let weight=d<=8?1:1-smooth(8,24,d)
       if(y>p.roof-4)weight*=smooth(0,4,p.roof-y)
       if(y<p.under+2)weight*=smooth(0,2,y-p.under)
-      shelter=Math.max(shelter,weight*h)
-      if(side<0)left=Math.max(left,weight*c)
-      if(side>0)right=Math.max(right,weight*c)
+      if(h){
+        shelter=Math.max(shelter,weight*h)
+        if(!channel&&shelter===1)return 1-.7
+      }else if(side<0)left=Math.max(left,weight*c)
+      else if(side>0)right=Math.max(right,weight*c)
     }
     return (1-.7*shelter)*(1+.25*Math.min(left,right))
   }
-  return {gain,active,size,x0,z0,obstructed,contains:(x:number,z:number)=>x>=x0+21.5&&x<=x0+26.5&&z>=z0+21.5&&z<=z0+26.5}
+  return {gain,active,roof,size,x0,z0,obstructed,empty:!active.some(Boolean),
+    contains:(x:number,z:number)=>x>=x0+21.5&&x<=x0+26.5&&z>=z0+21.5&&z<=z0+26.5}
 }

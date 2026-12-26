@@ -10,6 +10,12 @@ export type WindReading=ReturnType<WindField['sample']>
 type Output=Float32Array|Float64Array|number[]
 type Notice=Parameters<EnvironmentState['subscribe']>[1]
 type Frame=ReturnType<typeof snapshot>
+export function writeWind(out:Output,j:number,v:Environment['wind'],float:boolean){
+  out[j]=v[0];out[j+1]=v[1]
+  if(float&&v[0]*v[0]+v[1]*v[1]>624.99&&Math.hypot(Math.fround(v[0]),Math.fround(v[1]))>25){
+    out[j]*=1-1.2e-7;out[j+1]*=1-1.2e-7
+  }
+}
 export function install(clock:Pick<GameClock,'at'>,env:EnvironmentState,blocks:Building[]=[]){
   let geometry=walls([]),failure='',ready=false
   try{geometry=walls(blocks);ready=true}catch(error){failure=String(error)}
@@ -71,26 +77,31 @@ export function install(clock:Pick<GameClock,'at'>,env:EnvironmentState,blocks:B
       exposure,surface,unknown,inferred:unknown||report.inferred,shelter,channel})
   }
   let hitRevision=-1,hits:Set<string>|undefined
-  // A stable exposed mean without a pulse preserves every rooted vector
-  // across clock publications. Never reuse a cache across local overrides.
-  let steady:Frame|undefined
-  function placement(){
-    const f=current()
+  // A held clock preserves the gust even as unrelated environment fields
+  // publish revisions. A steady fixture also survives advancing the clock.
+  let placed:Frame|undefined
+  function localPins(f:Frame){
     if(hitRevision!==f.revision){
       const locals=env.trace().local.filter(r=>r.values.wind||r.values.cloud!==undefined)
       hits=locals.length?new Set(locals.map(r=>r.surface)):undefined
       hitRevision=f.revision
     }
-    if(hits||!f.steady)return f
-    if(steady&&steady.walls===f.walls&&steady.still===f.still&&steady.mean[0]===f.mean[0]&&steady.mean[1]===f.mean[1])return steady
-    return steady=f
+  }
+  function placement(){
+    const f=current()
+    localPins(f)
+    if(hits||!detach)return
+    if(placed&&(placed.instant===f.instant||placed.steady&&f.steady)&&placed.walls===f.walls&&
+      placed.still===f.still&&placed.mean[0]===f.mean[0]&&placed.mean[1]===f.mean[1])return placed
+    return placed=f
   }
   function batch(points:ArrayLike<number>,out:Output){
     live()
     requireValid(points&&Number.isSafeInteger(points.length)&&points.length>=0&&points.length%3===0&&
       (Array.isArray(out)||out instanceof Float32Array||out instanceof Float64Array)&&out.length===points.length/3*2)
     for(let i=0;i<points.length;i++)requireValid(Number.isFinite(points[i]))
-    const f=placement()
+    const f=current()
+    localPins(f)
     const unbound=detach?undefined:env.current().wind
     const input=ArrayBuffer.isView(points)&&ArrayBuffer.isView(out)&&points.buffer===out.buffer?Array.from(points):points
     const result=hits?new Float64Array(out.length):out
@@ -98,10 +109,7 @@ export function install(clock:Pick<GameClock,'at'>,env:EnvironmentState,blocks:B
       const x=input[i],z=input[i+2]
       const v=hits?.has(ground(x,z))?env.at({x,y:input[i+1],z}).wind:
         unbound??f.vector(f.gust(x,z),f.gain(x,input[i+1],z))
-      result[j]=v[0];result[j+1]=v[1]
-      if(out instanceof Float32Array&&v[0]*v[0]+v[1]*v[1]>624.99&&Math.hypot(Math.fround(v[0]),Math.fround(v[1]))>25){
-        result[j]*=1-1.2e-7;result[j+1]*=1-1.2e-7
-      }
+      writeWind(result,j,v,out instanceof Float32Array)
     }
     if(result!==out)for(let j=0;j<out.length;j++)out[j]=result[j]
     return out
@@ -129,6 +137,7 @@ export function install(clock:Pick<GameClock,'at'>,env:EnvironmentState,blocks:B
     live()
     const next=fixture(raw)
     params=next
+    placed=undefined
     frame=input=undefined
     if(detach&&!env.trace().held)env.invalidate(id)
     return params
@@ -139,6 +148,7 @@ export function install(clock:Pick<GameClock,'at'>,env:EnvironmentState,blocks:B
     for(const off of subscriptions)off()
     disconnect()
     edits.clear();hits=undefined
+    placed=undefined
     params=fixture()
     frame=input=undefined
   }

@@ -10,6 +10,7 @@ import {Woods} from '../src/trees.ts'
 import {skies,Waterloo} from '../src/weather.ts'
 import {createClock} from '../src/things/game-clock/index.ts'
 import {createEnvironment} from '../src/things/environment-state/service.ts'
+import {ground} from '../src/things/environment-state/local.ts'
 import {install as weather} from '../src/things/weather-system/world.ts'
 import {install as comfort} from '../src/things/temperature-and-comfort/index.ts'
 import {envelope,schedule} from '../src/things/wind-field/field.ts'
@@ -20,6 +21,7 @@ import wind,{absent,installed} from '../src/things/wind-field/thing.ts'
 import {createHost} from '../src/things/feature-modules/index.ts'
 import {graphics} from '../src/things/material-library/bridge.ts'
 import {bindLawn} from '../src/things/wind-field/lawn.ts'
+import {plants} from '../src/things/wind-field/foliage.ts'
 import {advanceWind,bind,viewWind} from '../src/things/wind-field/motion.ts'
 import * as T from 'three'
 
@@ -246,7 +248,7 @@ test('Mast tangent takes the increasing-azimuth tie and keeps the whole chord cl
 test('Named future subscribers receive the same crest without creating production readers',t=>{
   const b=detached(t),f=b.start({source:'report',base:[10,0],pulse})
   const samples=new Map()
-  assert.equal(new Set([...installed,...absent]).size,17)
+  assert.equal(new Set([...installed,...absent]).size,18)
   const off=absent.map(owner=>f.subscribe(owner,()=>samples.set(owner,f.sample(p))))
   b.stepTo(july+500)
   assert.equal(samples.size,absent.length)
@@ -312,6 +314,85 @@ const gap={x:379.68,z:-977.52,y:40,enclosure:{exposure:'open'}}
 const channel={source:'report',base:[4.4,8.98],pulse:{...steady,startMs:january}}
 const crosswind={...channel,base:[5,0]}
 const rect=(x0,z0,x1,z1)=>[[x0,z0],[x1,z0],[x1,z1],[x0,z1]]
+
+test('Rooted grass and crown buffers match fresh batches after gusts, moves, pins, and wall edits',t=>{
+  const block={id:1,p:rect(-20,-12,0,12),base:0,h:8}
+  const clock=createClock(january),weather=new Waterloo(true),gfx={time:{value:0}}
+  let now=january
+  weather.projection=()=>now
+  const env=createEnvironment(clock,()=>weather.value,weather,{site:p=>({surface:ground(p.x,p.z),exposure:'open'})})
+  const config={source:'report',base:[5,0],pulse:{origin:[0,0],startMs:january,amplitude:1}}
+  const run=install(clock,env,[block]),field=run.service
+  run.prepare(config)
+  const meshes=[false,true].map(tree=>{
+    const m=new T.InstancedMesh(new T.BufferGeometry(),new T.MeshLambertMaterial(),3)
+    m.geometry.setAttribute('position',new T.Float32BufferAttribute([0,1,0],3))
+    for(const [i,x] of [2,9,24].entries())m.setMatrixAt(i,new T.Matrix4().makeTranslation(x,1,0))
+    m.count=2
+    if(tree)plants(gfx,m.material,'tree-framework',[[{crown:m,radius:2}]])
+    else bindLawn(gfx,m,()=>{})
+    return m
+  })
+  const motion=bind(gfx,field,()=>field.current().revision)
+  t.after(()=>{motion.release();run.stop();env.stop();clock.stop()})
+  function check(ms){
+    now=january+ms
+    env.refresh()
+    motion.update(ms/1000)
+    for(const [tree,m] of meshes.entries()){
+      const attr=m.geometry.attributes[tree?'plantWind':'lawnFlow'],a=m.instanceMatrix.array
+      const points=[],actual=[]
+      for(let i=0;i<m.count;i++){
+        points.push(a[16*i+12],Math.fround(a[16*i+13]+tree*5*a[16*i+5]),a[16*i+14])
+        actual.push(attr.getX(i),attr.getY(i))
+      }
+      assert.deepEqual(actual,[...field.batch(points,new Float32Array(actual.length))])
+    }
+  }
+  for(const ms of [0,100,700])check(ms)
+  const version=meshes[0].geometry.attributes.lawnFlow.version,revision=field.current().revision
+  env.invalidate('wind-field')
+  check(700)
+  assert(field.current().revision>revision)
+  assert.equal(meshes[0].geometry.attributes.lawnFlow.version,version)
+  assert(motion.receipts().every(r=>r.revision===field.current().revision))
+  run.prepare({...config,pulse:{...config.pulse,amplitude:0}});check(700)
+  run.prepare(config);check(700)
+  for(const ms of [1500,3600,3700])check(ms)
+  for(const m of meshes)m.count=3 // Existing buffer, newly active root
+  check(3700)
+  for(const m of meshes){
+    m.setMatrixAt(1,new T.Matrix4().makeScale(1,1.37,1).setPosition(5,1,0))
+    m.instanceMatrix.needsUpdate=true
+  }
+  check(3700)
+  env.replacePins('test',{local:[{surface:ground(2,0),values:{wind:[0,7]}}]})
+  check(3700)
+  assert.equal(meshes[0].geometry.attributes.lawnFlow.getY(0),7)
+  env.clearPins('test')
+  check(3700)
+  field.replaceBlock(1,1,null);check(3700)
+  field.replaceBlock(1,2,block);check(3700)
+  for(const base of [[8,0],[0,-8],[0,0],[15,20]]){
+    run.prepare({...config,base})
+    check(3700)
+  }
+  env.replacePins('test',{wind:[3,4]});check(3700)
+  env.clearPins('test')
+  run.prepare({...config,base:[15,20]})
+  check(250)
+  const receipts=motion.receipts()
+  const lawn=meshes[0],flow=lawn.geometry.attributes.lawnFlow,saved=flow.array.slice()
+  lawn.instanceMatrix.array[12]=4
+  lawn.instanceMatrix.array[28]=NaN
+  lawn.instanceMatrix.needsUpdate=true
+  assert.throws(()=>motion.update(.25),RangeError)
+  assert.deepEqual(flow.array,saved)
+  assert.deepEqual(motion.receipts(),receipts)
+  lawn.instanceMatrix.array[28]=5
+  lawn.instanceMatrix.needsUpdate=true
+  check(250)
+})
 
 test('Tower passage, glass deck, exposed roof, crosswind, destruction and revision-ordered repair',t=>{
   const b=sandbox(january,plan.blocks)
@@ -467,7 +548,7 @@ test('Steam integrates lag increments, resets on birth and follows changing wind
 
 test('Particle acceleration resolves the exact nearest feature, including ambiguous and non-convex cells',()=>{
   const index=walls(plan.blocks),rnd=random(17)
-  for(const [x,z] of [[381,-975],[-705,-654],[-296,-16],[88,542],[1121,286],[835,494]]){
+  for(const [x,z] of [[381,-975],[-705,-654],[-296,-16],[88,542],[1121,286],[835,494],[245,-242],[46,44]]){
     for(const angle of [0,Math.atan2(8.98,4.4),-1.322,Math.PI/2,Math.PI]){
       const u=Math.cos(angle),v=Math.sin(angle),region=index.volume(x,z,u,v)
       for(let i=0;i<10000;i++){
@@ -475,6 +556,58 @@ test('Particle acceleration resolves the exact nearest feature, including ambigu
         near(region.gain(a,y,b),index.gain(a,y,b,u,v),1e-8)
       }
     }
+  }
+})
+
+test('Quiet gust bounds never drop a front crossing the box, including negative cycles and forced pulses',t=>{
+  const b=detached(t,january),field=b.start(crosswind),rnd=random(227)
+  let quiet=0,active=0
+  for(const base of [[10,0],[-3,4],[.5,-9],[-2,-7]])for(const forced of [false,true]){
+    const pulse={origin:[0,0],startMs:january,amplitude:1}
+    b.prepare({source:'report',base,...forced?{pulse}:{}})
+    const f=field.current()
+    for(let i=0;i<128;i++){
+      const frame=f.at((forced?january:0)+Math.round((rnd()-.5)*30000))
+      const x=rnd()*200-100,z=rnd()*200-100,size=44*rnd()
+      const clear=frame.quiet(x,z,x+size,z+size)
+      if(clear)quiet++
+      for(const dx of [0,.25,.5,.75,1])for(const dz of [0,.25,.5,.75,1]){
+        const sample=frame.gust(x+size*dx,z+size*dz)
+        if(clear)assert.equal(sample,0)
+        if(sample)active++
+      }
+    }
+  }
+  assert(quiet>0&&active>0)
+  b.prepare({...crosswind,pulse:{origin:[0,0],startMs:january,amplitude:1}})
+  const f=field.current()
+  assert(f.quiet(0,0,4,4))
+  assert(!f.at(january+1).quiet(0,0,4,4))
+  assert(!f.at(january+2599).quiet(0,0,4,4))
+  assert(f.at(january+2601).quiet(0,0,4,4))
+})
+
+test('Falling rain and snow match per-centre resolution through camera moves, roof edits and wind shifts',t=>{
+  const b=sandbox(january,plan.blocks)
+  t.after(b.dispose)
+  const field=b.start({base:[4.8,-1.1],source:'manual'}),rnd=random(41210071)
+  const seeds=Float32Array.from({length:1024*4},()=>rnd())
+  for(const snow of [false,true]){
+    const rain=falling(seeds),direct=falling(seeds)
+    for(let i=0;i<=36;i++){
+      if(i===8)b.replaceBlock(-10,snow?3:1,{base:0,h:20,p:rect(239,-252,242,-231)})
+      if(i===16)b.replaceBlock(-10,snow?4:2,null)
+      if(i===24)b.prepare({...crosswind,pulse:{origin:[246,-242],startMs:january+400,amplitude:1}})
+      if(i===32)b.prepare(crosswind)
+      const frame=field.current().at(january+Math.round(i*1000/60))
+      const step={frame,snow,time:i/60,x:i>=32?-705:245+.19*i,y:10,z:i>=32?-654:-242}
+      rain.advance(step)
+      // No regional index or quiet shortcut. Resolve the full campus
+      // geometry and each gust at the predictor and corrected positions.
+      direct.advance({...step,frame:{...frame,walls:undefined,quiet:()=>false}})
+      assert.deepEqual(rain.data,direct.data)
+    }
+    b.prepare({base:[4.8,-1.1],source:'manual'})
   }
 })
 
@@ -489,20 +622,21 @@ test('Invalid initial geometry is inferred free air, failed replacements keep th
   assert.equal(b.trace().edits,0)
 })
 
-test('The seventeen owner contracts match the current wishlist exactly, including moving points at the winter crest',t=>{
+test('The eighteen owner contracts match the current wishlist exactly, including moving points at the winter crest',t=>{
   const b=detached(t,january)
   const rows=new Map(),origin={x:-705,z:-654,y:17.165,enclosure:{exposure:'open'}}
   const w=b.start({source:'report',base:[10,0],pulse:{origin:[origin.x,origin.z],startMs:january,amplitude:1}})
   for(const owner of absent)w.subscribe(owner,()=>rows.set(owner,w.sample(origin)))
   b.stepTo(january+500)
-  assert.equal(rows.size,7)
+  assert.equal(rows.size,8)
+  assert(rows.has('trick-throws'))
   for(const [id,s] of rows){
     near(s.wind[0],70/3.6);near(s.wind[1],0)
     if(id==='windstorm-damage')near(s.excess,70/3.6-10)
   }
   assert.deepEqual(w.current().sky,[10,0])
   const owners=load().filter(o=>o.deps.includes('wind-field')).map(o=>o.id)
-  assert.equal(installed.length+absent.length,17)
+  assert.equal(installed.length+absent.length,18)
   assert.deepEqual([...installed,...absent].sort(),owners.sort())
 })
 
