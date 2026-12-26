@@ -6,6 +6,9 @@ import {codes} from '../material-library/world.ts'
 import {describe} from '../material-library/catalog.ts'
 
 type Mask=NonNullable<Packet['mask']>
+export function colourOffset(col:NonNullable<Packet['col']>,i:number){
+  return (col.ids?col.ids[i]:i)*col.stride+col.offset
+}
 function covered(mask:Mask,u:number,v:number){
   const {width,height,flip,alpha,cut}=mask
   const x=Math.floor((u-Math.floor(u))*width),y=Math.floor((v-Math.floor(v))*height)
@@ -63,7 +66,7 @@ function scanner(centre:Point,radius:number,coarse:boolean,visit:Visit,progress?
         Math.max(Math.abs(a.x-x),Math.abs(a.z-z))>30)&&!packet.mask)continue
       const code=surface?surface.data[i*surface.stride+surface.offset]:0
       const d=codes[code]==='metals'?0:1-packet.metal
-      const start=col?(col.ids?col.ids[i]:i)*col.stride+col.offset:0
+      const start=col?colourOffset(col,i):0
       const r=packet.ground?pavers[0]:col?col.data[start]*col.scale:1
       const g=packet.ground?pavers[1]:col?col.data[start+1]*col.scale:1
       const blue=packet.ground?pavers[2]:col?col.data[start+2]*col.scale:1
