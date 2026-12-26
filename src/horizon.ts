@@ -1,3 +1,4 @@
+import {lunarShader,lunarUniforms} from './things/moon-and-moonlight/shader.ts'
 import * as T from 'three'
 import {sampleSky,scatter,solarPath} from './things/sky-and-atmosphere/shader.ts'
 
@@ -22,6 +23,7 @@ export class Air {
   snowpack={value:0}
   toSun={value:new T.Vector3(69,58,72).normalize()}
   toMoon={value:new T.Vector3(0,1,0)}
+  lunar=lunarUniforms()
   moonPhase={value:.5}
   wind={value:new T.Vector2()}
   lowSky={value:new T.Color(0xb4cbde)}
@@ -123,7 +125,7 @@ float poolAt(vec3 p){
 `
 export function firmament(air:Air,sky:T.Texture,time:{value:number}){
   const shader=new T.ShaderMaterial({
-    uniforms:{...air.uniforms,skyTex:{value:sky},time,isolateSky:{value:0},replaceClouds:{value:0}},
+    uniforms:{...air.uniforms,...air.lunar,skyTex:{value:sky},time,isolateSky:{value:0},replaceClouds:{value:0}},
     side:T.BackSide,depthWrite:false,toneMapped:false,
     vertexShader:`
       varying vec3 skyRay;
@@ -151,6 +153,7 @@ export function firmament(air:Air,sky:T.Texture,time:{value:number}){
       uniform float time,moonPhase;
       uniform vec3 toMoon;
       varying vec3 skyRay;
+      ${lunarShader}
       float sparkle(vec2 p){
         vec3 k=fract(vec3(p.xyx)*vec3(.1291,.11369,.13187));
         k+=dot(k,k.yzx+21.227);
@@ -203,19 +206,30 @@ export function firmament(air:Air,sky:T.Texture,time:{value:number}){
           }
         #endif
         col+=discColor*rim*(1.-min(density,.994))*(1.-blanket)*2.;
+        vec3 lunar=vec3(0.);
+        bool bound=false;
+        #if defined(AIR_TABLE) || defined(AIR_ANALYTIC)
+          vec3 dx=dFdx(r),dy=dFdy(r);
+          bound=lunarRadius>0.;
+          if(bound&&lunarOutput!=1.)lunar=lunarFace(r,dx,dy,blanket);
+          if(lunarOutput==2.){gl_FragColor=vec4(lunar,1.);return;}
+          col+=lunarTint*lunar.z;
+        #endif
         if(twilight>.03&&r.y>.007){
           vec2 p=skyUv(r)*vec2(1392.,696.);
           float dice=sparkle(floor(p));
           float star=smoothstep(.994,1.,dice)*(1.-smoothstep(.04,.32,length(fract(p)-.5)));
-          col+=vec3(.56,.74,.94)*star*vis*twilight*(1.-cloudiness)*.73;
-          vec3 ax=normalize(cross(toMoon,abs(toMoon.y)>.99999?vec3(1.,0.,0.):vec3(0.,1.,0.)));
-          vec2 circle=vec2(dot(r,ax),dot(r,cross(ax,toMoon)))/.0132;
-          float d=length(circle);
-          if(d<5.&&dot(r,toMoon)>.9){
-            vec3 face=circle.x*ax+circle.y*cross(ax,toMoon)-toMoon*sqrt(max(0.,1.-d*d));
-            float lit=smoothstep(-.045,.045,dot(face,toSun));
-            float disc=(1.-smoothstep(.88,1.,d))*(.034+.8*lit);
-            col+=vec3(.746,.843,.95)*(disc+.05*exp(-d))*(1.-density)*twilight*vis;
+          col+=vec3(.56,.74,.94)*star*(1.-lunar.x)*vis*twilight*(1.-cloudiness)*.73;
+          if(!bound){
+            vec3 ax=normalize(cross(toMoon,abs(toMoon.y)>.99999?vec3(1.,0.,0.):vec3(0.,1.,0.)));
+            vec2 circle=vec2(dot(r,ax),dot(r,cross(ax,toMoon)))/.0132;
+            float d=length(circle);
+            if(d<5.&&dot(r,toMoon)>.9){
+              vec3 face=circle.x*ax+circle.y*cross(ax,toMoon)-toMoon*sqrt(max(0.,1.-d*d));
+              float lit=smoothstep(-.045,.045,dot(face,toSun));
+              float disc=(1.-smoothstep(.88,1.,d))*(.034+.8*lit);
+              col+=vec3(.746,.843,.95)*(disc+.05*exp(-d))*(1.-density)*twilight*vis;
+            }
           }
         }
         #if !defined(AIR_TABLE) && !defined(AIR_ANALYTIC)
