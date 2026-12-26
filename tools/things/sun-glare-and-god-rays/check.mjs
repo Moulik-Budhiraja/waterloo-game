@@ -1,4 +1,4 @@
-// node tools/things/sun-glare-and-god-rays/check.mjs --through 1 --out ../proof
+// node tools/things/sun-glare-and-god-rays/check.mjs --through 2 --out ../proof
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {spawn} from 'node:child_process'
@@ -10,17 +10,19 @@ import {withViewBuild} from '../../build.mjs'
 import {install} from './browser.mjs'
 
 const args=process.argv.slice(2)
-assert.deepEqual(args.slice(0,3),['--through','1','--out'])
+const second=args[1]==='2'
+assert.deepEqual(args.slice(0,3),['--through',second?'2':'1','--out'])
 const out=resolve(args[3])
 assert(out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
 mkdirSync(out)
 const selected=args.slice(4).filter(v=>!v.startsWith('poses='))
-const poses=args.find(v=>v.startsWith('poses='))?.slice(6)??'AEXN'
+const poses=args.find(v=>v.startsWith('poses='))?.slice(6)??(second?'AEXNC':'AEXN')
 const run=name=>!selected.length||selected.includes(name)
 const A={pose:[410.23,-207.55,2.220959409,-.1],height:8.36545,wide:[410.23,32,-207.55,2.220959409,-.1],when:'2026-01-11T16:24:00-05:00'}
 const E={pose:[300,-39.592,-1.7413,-.04645],height:1.31184,wide:[300,74,-39.592,-1.7413,-.04645],when:'2026-10-06T07:45:00-04:00'}
 const X={pose:[300,-39.592,2.755,-.08],height:E.height,wide:[300,18,-39.592,2.755,.16],when:'2026-02-20T17:25:00-05:00'}
 const N={...X,when:'2026-02-20T22:00:00-05:00'}
+const C={pose:[165.0124,-371.311,-1.2,-.18],height:6.002,wide:[164.31,8,-369.23,-1.2,-.2055],when:'2026-06-21T07:00:00-04:00'}
 const issues=[]
 function check(ok,name){
   if(!ok){issues.push(name);console.error('FAIL',name)}
@@ -42,8 +44,9 @@ await withViewBuild(out,async root=>{
   let browser
   try{
     const [line]=await once(server.stdout,'data')
-    for(const [id,setup] of Object.entries({A,E,X,N})){
-      if(!poses.includes(id)||id!=='A'&&!run('pairs')&&!run('detail'))continue
+    for(const [id,setup] of Object.entries({A,E,X,N,C})){
+      if(!poses.includes(id)||id==='C'&&!second)continue
+      if(id!=='A'&&id!=='C'&&!run('pairs')&&!run('detail'))continue
       // Evict the previous city's high-detail meshes and driver allocations.
       browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--enable-gpu','--ignore-gpu-blocklist','--js-flags=--expose-gc']})
       try{await take(browser,id,setup)}finally{await browser.close();browser=undefined}
@@ -85,7 +88,13 @@ await withViewBuild(out,async root=>{
         const on=await shot(key+'-on','pair'),s=on.layers[0]
         console.log(key,s?.b,s?.V,s?.centre,on.gpu,on.pixel)
         check(on.serial===off.serial&&on.state.every((x,i)=>x===off.state[i])&&on.bloom===off.bloom,key+' exposure/bloom')
-        check(s&&on.gpu.every((v,i)=>close(v,s.pixel[i]*s.gain)),key+' GPU')
+        check(s&&on.gpu.every((v,i)=>close(v,(s.pixel[i]+s.shaft[i])*s.gain)),key+' GPU')
+        if(id==='C'){
+          console.log(key,'shaft',s.shaft,'caster',s.caster,'T',s.T,'end',s.intervals[0][3])
+          check(s.caster>0,key+' caster')
+          if(key.startsWith('C150-'))check(on.gpu.every(x=>x===0),key+' dense fog')
+          if(key==='C1500-near')check(s.Q[0]<=.00279,key+' aerosol')
+        }
         if(key==='A-near'){
           await page.evaluate(()=>{glareQA.forceSource({U:1});glareQA.setCoverage('open')})
           const forced=await read('chord')
@@ -93,7 +102,7 @@ await withViewBuild(out,async root=>{
           await page.evaluate(()=>glareQA.forceSource())
         }
         if(key==='E-near'||/^[XN]/.test(key))check(s.centre.every(v=>v===0),key+' suppressed')
-        else check(s.V>0,key+' opening')
+        else if(id!=='C')check(s.V>0,key+' opening')
       }
       async function sweep(){
         for(const reverse of [false,true])for(let i=0;i<25;i++){
@@ -149,26 +158,115 @@ await withViewBuild(out,async root=>{
         await eye('near')
         check((await read('restart')).providers===1,'restarted')
       }
-      console.log(id,save(id,await page.evaluate(s=>solar.setCase(s),setup)))
-      for(const [name,v] of [['near','near'],['wide',setup.wide]]){
-        const key=id+'-'+name
-        await eye(v)
-        if(run('pairs'))await pair(key)
-        if(id==='A'&&run('timing')){
-          const time=async flag=>save(key+'-time-'+flag,await page.evaluate(f=>solar.timing(f),flag))
-          const off=await time(false),on=await time(true)
-          const delta=[on.median-off.median,on.p90-off.p90]
-          console.log(key,'ms',delta,on.rows[4])
-          check(delta[0]<=4&&delta[1]<=8,key+' timing')
-          for(const r of on.rows)check(!r.error&&r.calls<=3*off.rows[4].calls+6&&r.triangles<=3*off.rows[4].triangles+6,key+' budget')
+      async function columns(){
+        await eye(C.wide)
+        const trunk=save('trunk',await page.evaluate(()=>{
+          glareQA.probe([700.5/960,149.5/540])
+          try{return solar.readAfterDraw()}finally{glareQA.probe()}
+        }))
+        const end=trunk.layers[0].intervals[0][3]
+        check(end>0&&end<10,'near trunk')
+        const expected=[.225,.2025,0,.10125,0,.45,0,0,0]
+        for(const [i,value] of expected.entries()){
+          await page.evaluate(i=>{
+            const c=walk.skyQA.camera
+            glareQA.forceSource({sun:c.getWorldDirection(c.position.clone()).toArray(),T:[1,1,1],U:1,gain:1})
+            glareQA.setCoverage('closed')
+            glareQA.forceColumn({end:i===2?4:i===3?8:32,albedo:i===8?0:i>=1&&i<=3?.9:1,pane:i===3?.5:1,
+              neighbours:i===4?[1,1,1,1]:i>=5?[0,0,0,0]:[1,1,0,0],centre:i===7?0:1,U:i===6?0:1})
+          },i)
+          const data=await read('column-'+i),s=data.layers[0]
+          const w=s.intervals.reduce((a,x)=>a+x[0],0)
+          console.log('Column',i,w,s.shaft,data.gpu)
+          check(s.V===0&&close(w,i===2?0:.125)&&data.gpu.every(x=>value?close(x,value):x===0),'column '+i)
         }
-        if(run('detail'))for(const tier of ['full','automatic','constrained']){
-          const data=save(key+'-'+tier,await page.evaluate(t=>solar.detail(t),tier))
-          console.log(key,tier,data.imageDiff,data.termDiff)
-          if(data.imageDiff.over||data.termDiff.over)console.log('Geometry mismatch',key,tier)
-          await page.evaluate(()=>window.gc?.())
+        await page.evaluate(()=>glareQA.forceSource())
+        for(const v of [30000,1500,150]){
+          const w=await page.evaluate(v=>solar.weather(v),v)
+          save('segment-'+v,{w})
+          check(Math.abs(w-(1-20**(-32/v)))<1e-6,'horizontal segment '+v)
+        }
+        await page.evaluate(()=>solar.weather(30000))
+        await eye('near')
+        const residual=await page.evaluate(()=>{
+          const sky=walk.skyQA.service,a={x:164.31,y:0,z:-369.23},b={...a,x:a.x+32}
+          const before=sky.segment(a,b).T[1]
+          const e=-Math.log(.875)/4
+          const remove=sky.registerLayer('shaft-check',(_base,_dir,[,length])=>length>=8?
+            {start:4,end:8,extinction:[e,e,e],scattering:[e,e,e],total:false}:undefined)
+          try{return sky.segment(a,b).T[1]/before}finally{remove()}
+        })
+        save('residual',{residual,end})
+        check(Math.abs(residual-.875)<1e-6,'one residual')
+        await shot('C-restored')
+      }
+      async function crown(){
+        const rows=[]
+        for(let f=0;f<25;f++){
+          const v=[...C.wide]
+          v[3]+=(f-12)*.08
+          await page.evaluate(async v=>{glareQA.setEye(v);await glareQA.ready()},v)
+          const data=await shot('crown-'+f)
+          const s=data.layers[0]
+          rows.push(s)
+          console.log(f,data.pixel,s.intervals[0][3],s.V,s.shaft[0])
+        }
+        check(rows[3].intervals[0][3]>10&&rows.slice(4,14).every(s=>s.intervals[0][3]<7)&&
+          rows[14].intervals[0][3]===32,'facade, crown and sky')
+        check(rows.some(s=>s.V===0&&s.shaft[0]>0),'shaft outside direct sightline')
+        check(rows.every(s=>s.caster&&s.intervals.length===32),'caster coverage')
+        check(rows.some(s=>s.intervals[0][3]===32)&&rows.some(s=>s.intervals[0][3]<32),'foreground and sky')
+        check(rows.some(s=>s.intervals.some(x=>x[1]===0))&&rows.some(s=>s.intervals.some(x=>x[1]===1)),'gaps')
+        // Project the same sky ray from two orientations, avoiding any
+        // quantization differences at foreground depth discontinuities.
+        const ray=await page.evaluate(async v=>{
+          const q=walk.skyQA
+          glareQA.setEye(v);await glareQA.ready()
+          return q.camera.getWorldDirection(q.camera.position.clone()).toArray()
+        },[...C.wide.slice(0,3),C.wide[3]+.32,C.wide[4]])
+        const lane=[]
+        for(const turn of [0,.16]){
+          const v=[...C.wide];v[3]+=turn
+          const data=await page.evaluate(async ({v,ray})=>{
+            glareQA.setEye(v);await glareQA.ready()
+            const c=walk.skyQA.camera,p=c.position.clone().fromArray(ray).add(c.position).project(c)
+            glareQA.probe([.5+.5*p.x,.5+.5*p.y])
+            try{return solar.readAfterDraw()}finally{glareQA.probe()}
+          },{v,ray})
+          lane.push(save('lane-'+turn,data).layers[0])
+        }
+        check(lane[0].intervals.every((x,i)=>x.every((n,j)=>close(n,lane[1].intervals[i][j]))),'world anchored')
+      }
+      console.log(id,save(id,await page.evaluate(s=>solar.setCase(s),setup)))
+      const cases=id==='C'?[['C',30000],['C1500',1500],['C150',150],['C-return',30000]]:[[id]]
+      for(const [label,visibility] of cases){
+        if(visibility)await page.evaluate(v=>solar.weather(v),visibility)
+        for(const [name,v] of [['near','near'],['wide',setup.wide]]){
+          const key=label+'-'+name
+          await eye(v)
+          if(run('pairs'))await pair(key)
+          if((label==='A'||label==='C1500')&&run('timing')){
+            const time=async flag=>save(key+'-time-'+flag,await page.evaluate(f=>solar.timing(f),flag))
+            const off=await time(false),on=await time(true)
+            const delta=[on.median-off.median,on.p90-off.p90]
+            console.log(key,'ms',delta,on.rows[4])
+            check(delta[0]<=4&&delta[1]<=8,key+' timing')
+            for(const r of on.rows)check(!r.error&&r.calls<=3*off.rows[4].calls+6&&r.triangles<=3*off.rows[4].triangles+6,key+' budget')
+          }
+          if(run('detail'))for(const tier of ['full','automatic','constrained']){
+            const data=save(key+'-'+tier,await page.evaluate(t=>solar.detail(t),tier))
+            console.log(key,tier,data.imageDiff,data.termDiff)
+            if(data.imageDiff.over||data.termDiff.over)console.log('Geometry mismatch',key,tier)
+            await page.evaluate(()=>window.gc?.())
+          }
         }
       }
+      if(id==='C'&&run('sweep')){
+        await page.evaluate(()=>solar.weather(1500))
+        await crown()
+        await page.evaluate(()=>solar.weather(30000))
+      }
+      if(id==='C'&&run('columns'))await columns()
       if(id==='A'&&run('observers')){
         const rows=await page.evaluate(()=>solar.observers())
         save('observers',{rows})

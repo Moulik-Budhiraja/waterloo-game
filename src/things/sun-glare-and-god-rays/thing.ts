@@ -35,11 +35,13 @@ export default {
         // direction and direct transmission, including detached eyes.
         const uniforms=(ctx.gfx.sky.material as ShaderMaterial).uniforms
         const {r,g,b}=air.sunGlow.value
-        return {sun:air.toSun.value.toArray(),T:[r,g,b],
+        const arch=ctx.sound.architecture
+        const glass=arch?[ctx.rooms.glass,arch.glazing,arch.doorGlass,arch.displayGlass,arch.shopGlass.material]:[ctx.rooms.glass]
+        return {uniforms,glass,sun:air.toSun.value.toArray(),T:[r,g,b],
           strength:uniforms.bankStrength?.value??0,ground:(x,z)=>ctx.ground.known(x,z)?ctx.ground.at(x,z):-Infinity}
       },recorder?fixture:undefined)
       gpu.inspect(inspect)
-      return {...gpu,attach(){
+      return {...gpu,get bytes(){return gpu.bytes},attach(){
         if(air.discMask)throw Error('Duplicate solar coverage')
         const remove=exposure.bindGlare(ctx.id,gpu.draw)
         air.discMask=mask
@@ -89,12 +91,15 @@ export default {
         release(){release?.();release=undefined},
         step:clock.advance,setEye:recorder.pose,setDetail:recorder.geometry.select,
         forceSource(value?:Omit<Fixture,'plane'>){clear();Object.assign(fixture,value)},
+        forceColumn(value?:Fixture['column']){fixture.column=value},
+        probe(value?:Fixture['probe']){fixture.probe=value},
+        segment:sky.segment,
         setCoverage,
         fail(on:boolean){fixture.fail=on},
         readAfterDraw(id='player'){
           const frame=exposure.current(id)
           return {...life.current(),providers:Number(!!life.live),layers:life.live?.traces.slice()??[],
-            serial:frame?.serial,bytes:life.live?512:0,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}
+            serial:frame?.serial,bytes:life.live?.bytes??0,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}
         }
       }
       const unregister=registerCapture(ctx.id,qa)

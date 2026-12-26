@@ -16,10 +16,10 @@ export async function install(){
     const ms=performance.now()-start
     return {ms,calls:calls+info.render.calls,triangles:triangles+info.render.triangles,error:gl.getError(),pixel:[...pixel]}
   }
-  async function setCase({pose,when,height}){
+  async function setCase({pose,when,height,visibilityM=30000}){
     q.dispose();e.release()
     k.pin(Date.parse(when),'Clear')
-    e.capture({sky:'Clear',cloud:0,storm:false,precipitation:'none',rateMmH:0,snowDepthM:0,wetness:0,wind:[0,0],visibilityM:30000})
+    e.capture({sky:'Clear',cloud:0,storm:false,precipitation:'none',rateMmH:0,snowDepthM:0,wetness:0,wind:[0,0],visibilityM})
     e.refresh()
     if(!await walk.go(...pose))throw Error('go failed')
     await walk.streaming.drain()
@@ -27,7 +27,7 @@ export async function install(){
     g.prepare({pose:'near'},17)
     await g.ready()
     const v=e.current(),{x,y,z,blocked}=walk.info()
-    if(blocked||Math.abs(y-height)>.02||v.instant!==Date.parse(when)||v.cloud||v.visibilityM!==30000)
+    if(blocked||Math.abs(y-height)>.02||v.instant!==Date.parse(when)||v.cloud||v.visibilityM!==visibilityM)
       throw Error('Unsettled arrival '+JSON.stringify({x,y,z,blocked,instant:v.instant,cloud:v.cloud}))
     h.prepare({cameras:['player'],ticks:[0],freeze:true},17)
     await h.ready('ready')
@@ -117,7 +117,16 @@ export async function install(){
       for(let i=1;i<8;i++)h.forget('solar-'+i)
     }
   }
-  window.solar={draw,readAfterDraw,shot,detail,timing,setCase,eye,observers,close(){
+  async function weather(visibilityM){
+    e.capture({sky:'Clear',cloud:0,storm:false,precipitation:'none',rateMmH:0,snowDepthM:0,wetness:0,wind:[0,0],visibilityM})
+    e.refresh()
+    walk.update(0,true)
+    await g.ready()
+    if(q.stats().visibilityM!==visibilityM)throw Error('Visibility pin lost')
+    const a={x:164.31,y:0,z:-369.23}
+    return 1-g.segment(a,{...a,x:a.x+32}).T[1]
+  }
+  window.solar={weather,draw,readAfterDraw,shot,detail,timing,setCase,eye,observers,close(){
     info.reset=reset
     h.dispose();g.dispose()
   }}
