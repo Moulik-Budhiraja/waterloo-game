@@ -1,6 +1,6 @@
 import {Color,Vector3,type Mesh} from 'three'
 import {smooth} from '../../geo.ts'
-import {world,type RGB,type Fixture} from './photometry.ts'
+import {fixedSocket,world,type RGB,type Fixture} from './photometry.ts'
 import {head,lens} from './vehicles.ts'
 import {anchors} from './anchors.ts'
 
@@ -50,6 +50,33 @@ export function signalOn({phase,code}:Signal,time:number,slots:Float32Array){
   return code%4===(override>=0?override:t<27.5?0:t<31?1:2)
 }
 type Wall={building:number,level:number,room:boolean,glazing:boolean}
+// Opening one room changes which exterior windows are lit, but need not
+// reconstruct every other window from its vertices. Keep the unfiltered
+// fixtures so the caller can redo the circuit and overlap decisions.
+export function mountedSockets(){
+  const columns=['position','color','surface','normal','uv']
+  type Entry={keys:unknown[],matrix:Mesh['matrixWorld'],result:ReturnType<typeof sockets>}
+  const entries=new WeakMap<Mesh,Entry>()
+  return (mesh:Mesh,wall:Wall,cx:number,cz:number)=>{
+    const g=mesh.geometry,keys:unknown[]=[g,wall.building,wall.level,wall.room,wall.glazing,cx,cz]
+    for(const key of columns){
+      const attribute=g.attributes[key]
+      if(!attribute){keys.push(null);continue}
+      const data='isInterleavedBufferAttribute' in attribute?attribute.data:attribute
+      keys.push(attribute,data.array,data.version)
+    }
+    const ids=anchors.get(g)
+    if(ids)for(const n of ids)keys.push(n)
+    const old=entries.get(mesh)
+    if(old&&old.keys.length===keys.length&&old.matrix.equals(mesh.matrixWorld)&&keys.every((v,i)=>v===old.keys[i]))
+      return old.result
+    const result=sockets(mesh,wall,p=>Math.abs(p.x-cx)<=144&&Math.abs(p.z-cz)<=144)
+    result.records=result.records.map(fixedSocket)
+    entries.set(mesh,{keys,matrix:mesh.matrixWorld.clone(),result})
+    return result
+  }
+}
+
 export function sockets(obj:Mesh,wall:Wall,near:(p:Vector3)=>boolean){
   const {geometry:g,matrixWorld:matrix}=obj,ids=anchors.get(g)??[]
   const {position,normal,color,uv,surface}=g.attributes

@@ -51,7 +51,17 @@ export function legacyPower(strength:number,r:number,height?:number){
   const h=Math.min(.9*r,Math.max(.5,Number.isFinite(height)?height!:.4*r))
   return 20*strength*h*h/(1-(h/r)**4)
 }
+// A fixed socket can appear in several consecutive district surveys.
+// Only the immutable result of our own validation can skip the next one.
+const prepared=new WeakSet<Source>()
+export function fixedSocket(input:Fixture){
+  const lamp=source('surfaces',input,1)
+  prepared.add(lamp)
+  return lamp
+}
 export function source(owner:string,input:Fixture,twilight:number):Source{
+  // Keep a fresh identity for each replace and its change notification.
+  if(owner==='surfaces'&&twilight===1&&prepared.has(input as Source))return Object.freeze({...input as Source})
   requireLight(input&&typeof input==='object'&&name(owner)&&unit(twilight))
   const {id,key,world,level,rangeM:r,candela,kind,evidence,kelvin,linearRGB,
     dimmer=1,gate='owner',enabled=true,halo=true}=input

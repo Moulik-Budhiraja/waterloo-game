@@ -8,7 +8,7 @@ import type {Context} from '../feature-modules/index.ts'
 import {links} from '../game-clock/live.ts'
 import {circuit,receiver,releaseCircuit} from './material.ts'
 import {anchors,animated,buildings,lampRevision,socketsByOwner} from './anchors.ts'
-import {hue,junctions,signalOn,sockets,type Signal} from './surfaces.ts'
+import {hue,junctions,mountedSockets,signalOn,sockets,type Signal} from './surfaces.ts'
 import {Sockets,lens,head,movingSource,animatedEvidence as evidence} from './vehicles.ts'
 import {source,world,type Fixture,type Source} from './photometry.ts'
 import type {registry} from './index.ts'
@@ -157,6 +157,7 @@ export function collect(ctx:Context,host:ReturnType<typeof registry>,scene:Rende
   const transit=links.get(ctx.city)?.transit
   const road=ctx.city.motors.beams,rail=transit?.beams
   const surfaces=host.service.register('surfaces')
+  const readFixed=mountedSockets()
   const survey=new Grid<number[]>(2)
   for(const [x,y,z] of ctx.gfx.air.fittings)survey.add([x,y,z],x,z,.6)
   const roadSockets=new Sockets(ctx.ground),railSockets=new Sockets()
@@ -176,7 +177,6 @@ export function collect(ctx:Context,host:ReturnType<typeof registry>,scene:Rende
   function refresh(){
     const fixed:T.Mesh[]=[],effectsNow:Lamp[]=[],mobile:T.Mesh[]=[]
     const cx=Math.round(ctx.player.x/64)*64,cz=Math.round(ctx.player.z/64)*64
-    const near=(p:T.Vector3)=>Math.abs(p.x-cx)<=144&&Math.abs(p.z-cz)<=144
     const components:number[]=[cx,cz]
     for(const o of lamps.scan(ctx.scene)){
       const kind=animated.get(o)
@@ -215,7 +215,7 @@ export function collect(ctx:Context,host:ReturnType<typeof registry>,scene:Rende
         }
         o.updateWorldMatrix(true,false)
         const glazing=(o.material as T.Material).transparent
-        const result=sockets(o,{building,level:room?.level??0,room:!!room,glazing},near)
+        const result=readFixed(o,{building,level:room?.level??0,room:!!room,glazing},cx,cz)
         heads.push(...result.signals)
         for(const row of result.records){
           const {x,y,z}=row.position

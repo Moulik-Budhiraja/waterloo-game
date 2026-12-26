@@ -5,7 +5,7 @@ import {links} from '../src/things/game-clock/live.ts'
 import {anchors,animated,socketsByOwner} from '../src/things/night-light-rendering/anchors.ts'
 import {collect} from '../src/things/night-light-rendering/live.ts'
 import {source} from '../src/things/night-light-rendering/photometry.ts'
-import {signalHead} from '../src/things/night-light-rendering/surfaces.ts'
+import {mountedSockets,signalHead,sockets} from '../src/things/night-light-rendering/surfaces.ts'
 import {lens,movingSource} from '../src/things/night-light-rendering/vehicles.ts'
 
 function setup(){
@@ -41,6 +41,43 @@ function cycle(name){
   return mesh
 }
 const ids=rows=>rows.map(row=>row.id)
+
+test('a fixed socket reuses only the same survey, wall, transform, attributes and anchors',()=>{
+  const g=glass(),mesh=new T.Mesh(g),read=mountedSockets()
+  const wall={building:4,level:0,room:false,glazing:false}
+  const survey=(description=wall,x=0)=>read(mesh,description,x,0)
+  assert.deepEqual(survey().records,[])
+  const span=[0,1]
+  anchors.set(g,span)
+  const a=survey(),prepared=a.records[0]
+  assert.equal(a,survey())
+  const direct=source('surfaces',sockets(mesh,wall,()=>true).records[0],1)
+  const published=source('surfaces',prepared,1)
+  assert.deepEqual(published,direct)
+  assert.notEqual(published,source('surfaces',prepared,1))
+  assert.ok(Object.isFrozen(published)&&Object.isFrozen(prepared)&&Object.isFrozen(prepared.position))
+  assert.throws(()=>source('surfaces',{...prepared,rangeM:NaN},1))
+  assert.equal(source('owner',prepared,1).owner,'owner')
+  assert.notEqual(survey({...wall,glazing:true}),a)
+  assert.notDeepEqual(ids(survey({...wall,building:8}).records),ids(a.records))
+  mesh.position.x=5
+  mesh.updateMatrixWorld()
+  assert.equal(survey().records[0].position.x,5)
+  g.attributes.position.setX(0,3)
+  g.attributes.position.needsUpdate=true
+  assert.equal(survey().records[0].position.x,8)
+  const other=glass()
+  mesh.geometry=other
+  assert.deepEqual(survey().records,[])
+  mesh.geometry=g
+  g.setAttribute('surface',new T.Float32BufferAttribute([8],1))
+  g.setAttribute('position',new T.Float32BufferAttribute([1,0,0,1.5,0,0],3))
+  assert.equal(survey().records[0].position.x,6)
+  assert.deepEqual(survey(wall,192).records,[])
+  assert.equal(survey({...wall,room:true,level:2},192).records[0].level,2)
+  span.length=0
+  assert.deepEqual(survey({...wall,room:true,level:2},192).records,[])
+})
 
 test('attached lamps follow registration, shared geometry, hidden parents and reparenting on each refresh',()=>{
   const {scene,transit,live,fixed,gfx,read}=setup(),coach=new T.Group(),glass1=glass()
