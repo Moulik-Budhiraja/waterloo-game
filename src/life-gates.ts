@@ -35,8 +35,9 @@ export function ringSlabs(outer:Ring){
   const boundary:Ring=[rear,[ramp[0],shopBack],[ramp[0],rampToe],[ramp[2],rampToe],[ramp[2],rampEnd],
     [ramp[1],rampEnd],[ramp[1],shopSide],[ringHigh,shopSide],[ringHigh,shopFront],end]
   const hall:Ring=[...outer.slice(0,56),...boundary,...outer.slice(62)]
-  const shop:Ring=[rear,...outer.slice(56,62),end,[ringLow,shopFront],[ringLow,shopSide],[ramp[1],shopSide],[ramp[1],rampEnd],
+  const frontage:Ring=[rear,...outer.slice(56,62),end]
+  const shop:Ring=[...frontage,[ringLow,shopFront],[ringLow,shopSide],[ramp[1],shopSide],[ramp[1],rampEnd],
     [ramp[0],rampEnd],[ramp[0],shopBack]]
-  const underside:Ring=[rear,...outer.slice(56,62),end,...boundary.slice(1,-1).reverse()]
-  return {hall,shop,underside}
+  const underside:Ring=[...frontage,...boundary.slice(1,-1).reverse()]
+  return {hall,shop,underside,frontage}
 }

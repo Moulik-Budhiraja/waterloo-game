@@ -103,10 +103,13 @@ function floors(r:Room,pac:boolean) {
   const delta=levels[level]
   r.h=levels[level+1]-delta-.258
   const outer=r.outer
+  const cut=!pac&&level<2?ringSlabs(outer):undefined
   if(pac&&level===1)r.outer=athleteAnnex(outer)
   if(pac&&level===3){r.outer=gallery.slice();r.h=3.021}
   if(!pac){
-    if(level===0)r.outer=[...outer.slice(36),...outer.slice(0,18),[-30.984,27.371],[-27.687,15.754],[-23.457,10.414],[-13.174,6.772],[-3.389,7.242],[3.735,1.007],[4.291,-11.174],outer[35]]
+    // Split the basement wall at each end of the lowered landing.
+    if(level===0&&cut)r.outer=[...outer.slice(36,56),...cut.frontage,...outer.slice(62),...outer.slice(0,18),
+      [-30.984,27.371],[-27.687,15.754],[-23.457,10.414],[-13.174,6.772],[-3.389,7.242],[3.735,1.007],[4.291,-11.174],outer[35]]
     if(level===2)r.outer=lifeGallery(outer)
     if(level===3)r.outer=lifeThird(outer)
   }
@@ -117,7 +120,6 @@ function floors(r:Room,pac:boolean) {
   const roof=roofHoles(pac,level+1)
   if(pac&&level===2)roof.splice(0,1,gym,pool)
   const mat=(level===2&&!pac)||level===3?CARPET:TILE
-  const cut=!pac&&level<2?ringSlabs(outer):undefined
   const ground=cut&&level===1?cut.hall:r.outer
   let cuts=r.floorVoids
   if(pac&&level===1){
@@ -221,11 +223,12 @@ function floors(r:Room,pac:boolean) {
     const exposed=edgeFrame(r.outer)
     for(const e of exposed){
       const {a,yaw}=e,door=r.entranceEdge(e)?.door
+      const h=cut?.frontage.includes(a)&&cut.frontage.includes(e.b)?r.h+ringDatum:r.h
       for(const [u,v] of strips({...e,door})){
         const [x,z]=local(...a,yaw,(u+v)/2,0),w=v-u
-        m.box(x,r.h*.5,z,w+.05,r.h,.132,wall,PLASTER,yaw)
+        m.box(x,h*.5,z,w+.05,h,.132,wall,PLASTER,yaw)
         m.box(x,.088,z,w+.054,.172,.178,0x404243,STEEL,yaw)
-        r.wall(local(...a,yaw,u,0),local(...a,yaw,v,0))
+        r.wall(local(...a,yaw,u,0),local(...a,yaw,v,0),.08,h)
       }
       if(!door)continue
       const [x,z]=local(...a,yaw,door.t,0)
