@@ -43,18 +43,22 @@ const cell=(n:number)=>Math.floor(n/16)
 const reach=(s:Source)=>s.rangeM+(s.width||s.height?Math.hypot(s.width??0,s.height??0)/4:0)
 const overflow=(p:Vec,r:number)=>r>256||Math.max(Math.abs(p.x),Math.abs(p.z))>1e12
 function index(sources:readonly Source[]){
-  const bins=new Map<string,Source[]>(),broad:Source[]=[]
+  const bins=new Map<number,Map<number,Source[]>>(),broad:Source[]=[]
   for(const s of sources){
     const r=reach(s),p=s.position
     if(overflow(p,r)){broad.push(s);continue}
-    for(let x=cell(p.x-r);x<=cell(p.x+r);x++)for(let z=cell(p.z-r);z<=cell(p.z+r);z++){
-      const key=x+','+z
-      if(!bins.has(key))bins.set(key,[])
-      bins.get(key)!.push(s)
+    for(let x=cell(p.x-r);x<=cell(p.x+r);x++){
+      let column=bins.get(x)
+      if(!column)bins.set(x,column=new Map())
+      for(let z=cell(p.z-r);z<=cell(p.z+r);z++){
+        let list=column.get(z)
+        if(!list)column.set(z,list=[])
+        list.push(s)
+      }
     }
   }
   return (p:Point)=>{
-    const nearby=bins.get(cell(p.x)+','+cell(p.z))??[]
+    const nearby=bins.get(cell(p.x))?.get(cell(p.z))??[]
     return broad.length?[...nearby,...broad].sort(compare):nearby
   }
 }
@@ -168,7 +172,7 @@ export function registry(options:Inputs={}){
   const suppressed=new Map<string,Set<string>>()
   const owners=new Map<string,Row>(),listeners=new Map<string,Listener>()
   let stopped=false,committing=false,revision=0,instant=0,twilight=0
-  let rows:Sources=Object.freeze([]),near=index(rows),snapshot:Snapshot|undefined
+  let rows:Sources=Object.freeze([]),near:ReturnType<typeof index>|undefined,snapshot:Snapshot|undefined
   let moving:Sources=Object.freeze([]),view:View|undefined,stationary:Layer|undefined
   let projectedFaces:WeakMap<Source,Source>|undefined
   let lastProbe:{fixed:Sources,moving:Sources,lights:Sources}|undefined
@@ -326,14 +330,13 @@ export function registry(options:Inputs={}){
     // Hold a separate map across survey callbacks, which may submit poses.
     const update=stageMotion(new Map(motion),hidden,added,changed,removed)
     if(added.length||changed.length||removed.length){
-      const bins=index(sorted)
       const commit=options.stage?.(sorted)
       committing=true
       try{
         commit?.()
         update()
         rows=sorted;fixed=winners;reset()
-        near=bins
+        near=undefined
         automatic=sorted.filter(s=>s.gate==='automatic'&&s.effectiveCandela>0).map(identity)
       }finally{committing=false}
     }else overrides=hidden
@@ -395,7 +398,9 @@ export function registry(options:Inputs={}){
       check()
       point(p)
       requireLight((p.world===undefined||name(p.world))&&(p.level===undefined||Number.isSafeInteger(p.level)))
-      const fixed=near(p),localRows=movingNear(moving,p)
+      // Only point probes need this index. A survey can be replaced several
+      // times while the renderer and area queries use their own lookups.
+      const fixed=(near??=index(rows))(p),localRows=movingNear(moving,p)
       if(lastProbe?.fixed!==fixed||lastProbe.moving!==localRows){
         const lights:Source[]=[]
         for(const s of merge(fixed,localRows))if(s.effectiveCandela&&(twilight||s.gate!=='automatic'))lights.push(local(s))
@@ -471,7 +476,7 @@ export function registry(options:Inputs={}){
     stop(){
       if(stopped)return
       stopped=true
-      rows=[];moving=[];near=index(rows);snapshot=undefined;reset();automatic=[]
+      rows=[];moving=[];near=undefined;snapshot=undefined;reset();automatic=[]
       slots=undefined
       fixed.clear();active.clear();motion.clear();movingNear=mobileIndex();overrides.clear()
       owners.clear();suppressed.clear();listeners.clear()

@@ -59,6 +59,32 @@ test('transaction rejects malformed, duplicate, nonfinite and stale records befo
   owner.patch(2,[],['missing'])
   assert.equal(service.current(),before)
 })
+test('point probes use the last committed survey across replacements, cell edges and rejected stages',()=>{
+  let reject=false
+  const {service}=registry({stage:()=>()=>{
+    if(reject){
+      assert.ok(service.at(p).lux>0)
+      throw Error('reject')
+    }
+  }})
+  const owner=service.register('street')
+  const lamp=(id,x,z,rangeM=16)=>({...point,id,key:id,rangeM,position:{x,y:4,z}})
+  owner.replace(1,[lamp('a',64,48)])
+  owner.replace(2,[lamp('b',-64,-48)])
+  owner.replace(3,[lamp('c',0,0),lamp('edge',-16.5,16.5),lamp('far',1e11,1e11),lamp('wide',16,16,300)])
+  const samples=[p,{x:-16,y:0,z:15.9},{x:-16.1,y:0,z:16},{x:1e11,y:0,z:1e11}]
+  const compare=()=>{
+    for(const q of samples)assert.deepEqual(service.at(q),resolve(service.current().sources,q))
+  }
+  compare()
+  reject=true
+  assert.throws(()=>owner.replace(4,[]),/reject/)
+  compare()
+  reject=false
+  owner.replace(4,[])
+  compare()
+  near(service.at(p).lux,0)
+})
 test('clock changes, observer order, override disposal, restart and failed staging',()=>{
   const order=[]
   let fail=false
