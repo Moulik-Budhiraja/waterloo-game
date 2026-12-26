@@ -13,6 +13,7 @@ import {survey} from './survey.ts'
 import {stageGround,type Change} from './refresh.ts'
 import type {Terrain} from '../../terrain.ts'
 import {Faces} from './faces.ts'
+import {writeGround} from './vertices.ts'
 import type {WorldStreaming} from '../world-streaming/index.ts'
 import {Atlas,streamPlans} from './atlas.ts'
 import {Corridor,type Part} from './ring.ts'
@@ -153,9 +154,7 @@ export class Surfaces{
    g.dispose();throw Error('Invalid staged ground '+key)
   }
   let published=false,retired=false
-  g.addEventListener('dispose',()=>{
-   if(this.tiles.get(key)===faces)this.tiles.delete(key)
-  })
+  faces.retireWithGeometry(this.tiles,key)
   return {
    publish:()=>{
     if(retired||this.revision!==revision)throw Error('Stale ground '+key)
@@ -177,29 +176,31 @@ export class Surfaces{
   return g
  }
  tiles=new Map<string,Faces>()
+ // Nearby probes share the key string. Always read the current sheet so
+ // replacement, cancellation and streaming take effect immediately.
+ private lastTile={i:NaN,j:NaN,name:''}
+ private tileAt(x:number,z:number){
+  const i=Math.floor(x/256),j=Math.floor(z/256),last=this.lastTile
+  if(last.i!==i||last.j!==j){last.i=i;last.j=j;last.name=i+'_'+j}
+  return last.name
+ }
  private locate(x:number,z:number){
   if(this.original)return
-  return this.tiles.get(Math.floor(x/256)+'_'+Math.floor(z/256))?.locate(key(x,z),x,z)
+  return this.tiles.get(this.tileAt(x,z))?.locate(key(x,z),x,z)
  }
  height(x:number,z:number){return this.locate(x,z)?.y}
  // The scaled grass clump's outermost root is 0.15144 m from its origin.
  rootClear(x:number,z:number){
   if(this.original)return true
   if(this.ring){
+   if(this.locate(x,z)?.part.code!==1)return false
    const r=.152
    for(let i=Math.floor((x-r)/2);i<=Math.floor((x+r)/2);i++)
     for(let j=Math.floor((z-r)/2);j<=Math.floor((z+r)/2);j++){
-     const sheet=this.tiles.get(Math.floor(i/128)+'_'+Math.floor(j/128))
-     if(!sheet)return false
-     for(const {v,part} of sheet.get(i+256*j)??[]){
-      if(part.code===1)continue
-      for(let k=0;k<3;k++){
-       const a=v[k],b=v[(k+1)%3]
-       if(distSq(x,z,[a[0],a[2]],[b[0],b[2]])<=r*r)return false
-      }
-     }
+     const sheet=this.tiles.get(this.tileAt(2*i,2*j))
+     if(!sheet?.rootClear(i+256*j,x,z,r))return false
     }
-   return this.locate(x,z)?.part.code===1
+   return true
   }
   if(!cell(x,z))return true
   const r=.152
@@ -218,13 +219,13 @@ export class Surfaces{
   if(this.original)return
   const at=this.locate(x,z)
   if(at)return at.part.code
-  const page=this.pages.get(Math.floor(x/256)+'_'+Math.floor(z/256))
+  const page=this.pages.get(this.tileAt(x,z))
   if(page)return page.resolve(x,z).code
   const c=cell(x,z)
   return c&&winner(c,x,z)?.code
  }
  groundAt(x:number,z:number,level='ground'){
-  const tile=Math.floor(x/256)+'_'+Math.floor(z/256)
+  const tile=this.tileAt(x,z)
   if(level!=='ground')return this.tiles.has(tile)?deckAt(x,z,this.revision,level):null
   const found=this.locate(x,z)
   if(!found||found.part.code===6||found.part.code===8)return null
@@ -236,7 +237,7 @@ export class Surfaces{
  }
  groundRegion(box:import('../../geo.ts').Rect,level='ground'){return region(this,box,level)}
  deck(x:number,z:number){
-  if(x<878||z<420||!this.tiles.has(Math.floor(x/256)+'_'+Math.floor(z/256)))return null
+  if(x<878||z<420||!this.tiles.has(this.tileAt(x,z)))return null
   return deckAt(x,z,this.revision)
  }
  supportsAt(x:number,z:number){
@@ -254,7 +255,7 @@ export class Surfaces{
   const times=new Set([0,1])
   for(let i=Math.floor(Math.min(from[0],to[0])/2);i<=Math.floor(Math.max(from[0],to[0])/2);i++)
    for(let j=Math.floor(Math.min(from[1],to[1])/2);j<=Math.floor(Math.max(from[1],to[1])/2);j++){
-    const faces=this.tiles.get(Math.floor(i/128)+'_'+Math.floor(j/128))?.get(i+j*256)
+    const faces=this.tiles.get(this.tileAt(2*i,2*j))?.get(i+j*256)
     for(const f of faces??[]){
      f.v.forEach((a,k)=>{
       const b=f.v[(k+1)%3],u=cross(a,b,...from),v=cross(a,b,...to)
@@ -437,14 +438,11 @@ export class Surfaces{
   }
   if(page&&!this.original)removeBuried(faces,out,pos,sides)
   if(page?.splits&&!this.original)joinBorders(page.splits,x,z,faces,out,pos,nor,tex,codes)
-  g.setIndex(out)
-  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
-  g.setAttribute('normal',new T.Float32BufferAttribute(nor,3))
-  g.setAttribute('uv',new T.Float32BufferAttribute(tex,2))
-  g.setAttribute('surface',new T.Uint8BufferAttribute(codes,1))
+  writeGround(g,x,z,out,pos,nor,tex,codes)
+  faces.seal()
   g.userData.extra=(out.length-indices.length)/3-(stone?.all.filter(({a})=>a[0][0]>=x&&a[0][0]<x+256&&a[0][2]>=z&&a[0][2]<z+256).length??0)*10
   this.tiles.set(tile,faces)
-  g.addEventListener('dispose',()=>{if(this.tiles.get(tile)===faces)this.tiles.delete(tile)})
+  faces.retireWithGeometry(this.tiles,tile)
   return g
  }
 }
