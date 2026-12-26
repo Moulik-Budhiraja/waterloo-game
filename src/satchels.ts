@@ -1,3 +1,4 @@
+import {reflectedProps} from './vehicle-reflections.ts'
 import {smooth,wrap} from "./geo.ts"
 import {Vector3,MeshStandardMaterial,type Mesh,type Quaternion,type Scene} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -85,7 +86,7 @@ export class Satchels {
     const held:typeof this.last=new Map()
     const show=(pos:Vector3,yaw:number)=>{
       const bag=this.next()
-      if(bag.parent!==scene)scene.add(bag)
+      if(bag.parent!==scene){scene.add(bag);reflectedProps.add(bag)}
       bag.position.copy(pos)
       bag.rotation.set(0,yaw,0)
       return bag

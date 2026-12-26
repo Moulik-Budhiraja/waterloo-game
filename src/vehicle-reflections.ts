@@ -10,6 +10,10 @@ function pose(){
 }
 type Pose=ReturnType<typeof pose>
 
+// Some carried objects are positioned in world space and can change
+// hands without ever becoming children of the character that holds them.
+export const reflectedProps=new WeakSet<Object3D>()
+
 // Save the solid part of the street, including depth, before drawing the
 // people. The next small update can reuse those pixels, then redraw people
 // and all translucent surfaces in their normal order. A window in front of
@@ -142,8 +146,10 @@ function rig(root:Object3D){
   return {root,changed,bounds:new Box3(),moving:false,separate:false}
 }
 
-export function reflectedPeople(cube:CubeCamera,scene:Scene,actors:Iterable<WeakRef<Person>>,vehicles:readonly Object3D[]=[]){
+export function reflectedPeople(cube:CubeCamera,scene:Scene,actors:Iterable<WeakRef<Person>>,vehicles:readonly Object3D[]=[],
+  mounted?:()=>Person|undefined){
   const last=new Map<Person,Pose>(),next=pose(),local=new Box3()
+  const props=new Map<Object3D,{bounds:Box3,matrix:Matrix4,seen:number}>()
   const rigs=vehicles.map(rig),centre=new Vector3()
   const roots=new Set<Object3D>(),layer=street(cube,scene,roots)
   const regions=Array.from({length:6},()=>new Box2()),cameras=cube.children as PerspectiveCamera[]
@@ -183,6 +189,7 @@ export function reflectedPeople(cube:CubeCamera,scene:Scene,actors:Iterable<Weak
     roots.clear()
     for(const box of regions)box.makeEmpty()
     const scheduled=full
+    const rider=mounted?.(),rigRadius=side*.16+2
     for(const rig of rigs){
       const {root,bounds,changed}=rig
       root.getWorldPosition(centre)
@@ -194,7 +201,7 @@ export function reflectedPeople(cube:CubeCamera,scene:Scene,actors:Iterable<Weak
       }
       // The origin is at the tyres or the passenger's feet. Include the
       // whole rig where it straddles the cutoff, including a boarding hand.
-      const nearby=visible(root)&&centre.distanceTo(cube.position)<=side*.16+2
+      const nearby=visible(root)&&centre.distanceTo(cube.position)<=rigRadius
       if(nearby){
         if(!changed()&&!bounds.isEmpty())continue
       }else if(bounds.isEmpty())continue
@@ -216,6 +223,24 @@ export function reflectedPeople(cube:CubeCamera,scene:Scene,actors:Iterable<Weak
       }
       if(rig.separate)roots.add(rig.root)
     }
+    for(const prop of scene.children){
+      if(!prop.visible||!reflectedProps.has(prop))continue
+      roots.add(prop)
+      if(prop.getWorldPosition(centre).distanceTo(cube.position)>rigRadius)continue
+      let prior=props.get(prop)
+      if(prior){
+        prior.seen=tick
+        if(!full&&prior.matrix.equals(prop.matrixWorld))continue
+        if(!full&&!prior.bounds.isEmpty())mark(prior.bounds)
+      }else props.set(prop,prior={bounds:new Box3(),matrix:new Matrix4(),seen:tick})
+      prior.matrix.copy(prop.matrixWorld)
+      prior.bounds.setFromObject(prop)
+      if(!full&&!prior.bounds.isEmpty())mark(prior.bounds)
+    }
+    for(const [prop,prior] of props)if(prior.seen!==tick){
+      if(!full&&!prior.bounds.isEmpty())mark(prior.bounds)
+      props.delete(prop)
+    }
     for(const ref of actors){
       const person=ref.deref()
       if(!person||!visible(person.group))continue
@@ -224,7 +249,7 @@ export function reflectedPeople(cube:CubeCamera,scene:Scene,actors:Iterable<Weak
       const distance=group.getWorldPosition(next.points[0]).distanceTo(cube.position)
       // At this range a standing figure is about six pixels high.
       // More distant figures are picked up in the next complete capture.
-      if(distance>side*.16)continue
+      if(distance>(person===rider?rigRadius:side*.16))continue
       group.updateWorldMatrix(false,true)
       next.visible=model.visible
       for(let i=0;i<joints.length;i++){
@@ -234,16 +259,18 @@ export function reflectedPeople(cube:CubeCamera,scene:Scene,actors:Iterable<Weak
       let prior=last.get(person)
       if(prior){
         prior.seen=tick
-        const tolerance=(.75*distance/side)**2
+        // A mounted rider has the vehicle's origin. Update both at the
+        // same distance and cadence so a wheel cannot outrun the helmet.
+        const tolerance=person===rider?0:(.75*distance/side)**2
         if(!full&&prior.visible===next.visible&&
           next.points.every((p,i)=>p.distanceToSquared(prior!.points[i])<=tolerance))continue
-        if(!full)mark(prior.bounds)
+        if(!full&&!prior.bounds.isEmpty())mark(prior.bounds)
       }else last.set(person,prior=pose())
       prior.seen=tick
       prior.visible=next.visible
       for(let j=0;j<next.points.length;j++)prior.points[j].copy(next.points[j])
       prior.bounds.setFromPoints(prior.points).expandByScalar(.75)
-      if(!full)mark(prior.bounds)
+      if(!full&&!prior.bounds.isEmpty())mark(prior.bounds)
     }
     for(const [person,saved] of last)if(saved.seen!==tick){
       if(!full)mark(saved.bounds)
