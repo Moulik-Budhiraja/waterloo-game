@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {DataUtils,Triangle,Vector3} from 'three'
 import {bake,scale,width} from '../src/things/ambient-light-and-occlusion/atlas.ts'
 import {indexFaces} from '../src/things/ambient-light-and-occlusion/grid.ts'
-import {contact} from '../src/things/ambient-light-and-occlusion/index.ts'
+import {contact,directions} from '../src/things/ambient-light-and-occlusion/index.ts'
 import {collect,pageBuilder} from '../src/things/ambient-light-and-occlusion/triangles.ts'
 import {hierarchy} from '../src/things/ambient-light-and-occlusion/trace.ts'
 
@@ -44,6 +44,38 @@ test('an exact triangle edge is covered while an arbitrarily small negative bary
   assert.equal(field.first(new Vector3(-Number.EPSILON/32,0,.25),up),undefined)
 })
 
+test('hemisphere rays on metre cells, midplanes and shared triangle edges preserve both crossings',()=>{
+  const sheet=(part,y)=>packet(part,[
+    -3,y,-3,3,y,-3,-3,y,3,3,y,3,-3,y,3,3,y,-3
+  ],{transmission:.5})
+  const packets=[sheet('pane',.75),sheet('roof',1.75)]
+  const original=hierarchy(collect(packets,centre,6,true).faces)
+  const field=indexFaces(build(packets,6),centre,6,{words:new Uint32Array(5000),octants:new Uint8Array(720*1024)})
+  const up=new Vector3(0,1,0),rays=[up,...directions(up),new Vector3(1,1,-1),new Vector3(-1,1,1)]
+  for(const x of [-1,-.5,0,.5,1])for(const delta of [-1e-10,-Number.EPSILON,0,Number.EPSILON,1e-10]){
+    const point=new Vector3(x+delta,.125,-x)
+    const home=field.prepareHemisphere(point,up)
+    assert.notEqual(home,-1)
+    for(const dir of rays)for(const min of [0,.625]){
+      const expected=original.first(point,dir,4,min),hit=field.first(point,dir,4,min,home)
+      assert.equal(hit?.distance,expected?.distance)
+      assert.equal(hit?.face.part,expected?.face.part)
+      assert.equal(hit?.face.primitive,expected?.face.primitive)
+    }
+  }
+})
+
+test('an overflowing direction list falls back to every triangle in the cell',()=>{
+  const ix=Uint16Array.from({length:513*3},(_,i)=>i%3)
+  const panel=packet('panel',[-1,.5,-1,1,.5,-1,0,.5,1],{ix,end:ix.length})
+  const field=indexFaces(build([panel],4),centre,4,{words:new Uint32Array(5000),octants:new Uint8Array(720*1024)})
+  const up=new Vector3(0,1,0),home=field.prepareHemisphere(centre,up)
+  assert.equal(home,-1)
+  const hit=field.first(centre,up,4,0,home)
+  assert.equal(hit.distance,.5)
+  assert.equal(hit.face.primitive,0)
+})
+
 test('random packed rays preserve cutouts, nearest distances and colours with and without atlas scratch',()=>{
   const random=seeded(42629),range=n=>(random()*2-1)*n
   const packets=[]
@@ -75,7 +107,7 @@ test('random packed rays preserve cutouts, nearest distances and colours with an
     const min=i%3?0:random(),limit=2+random()*3,expected=reference.first(o,d,limit,min)
     if(expected)hits++
     for(const field of [full,small]){
-      const got=field.first(o,d,limit,min)
+      const got=field.first(o,d,limit,min,field.prepareHemisphere(o,d))
       assert.equal(got?.distance,expected?.distance)
       assert.equal(got?.face.part,expected?.face.part)
       assert.equal(got?.face.primitive,expected?.face.primitive)

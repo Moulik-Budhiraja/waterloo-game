@@ -208,11 +208,12 @@ export function bakePage(faces:PageFaces,centre:Point,progress:(stage:string)=>v
       bitangent.crossVectors(n,tangent)
     }
     origin.copy(o).addScaledVector(n,.002)
+    const home=field.prepareHemisphere(origin,n)
     for(const ray of vertical){
       const dir=n===up?ray:rotated.copy(n).multiplyScalar(ray.y).addScaledVector(tangent,ray.x).addScaledVector(bitangent,-ray.z)
       let min=0,t=1
       for(;;){
-        const hit=field.first(origin,dir,32,min)
+        const hit=field.first(origin,dir,32,min,home)
         if(!hit)break
         const {face:{transmission,colour},distance}=hit
         const w=t*(1-transmission)*Math.min(1,(32-distance)/8)/64

@@ -15,6 +15,15 @@ function orderedParts(faces:PageFaces){
   return true
 }
 
+// Project a metre cube and a triangle onto the three edge normals in
+// one coordinate plane. A gap on any axis rules out this cell.
+function separated(x:number,y:number,ex:number,ey:number,fx:number,fy:number,normal:number){
+  const a=ex*y-ey*x,b=fx*y-fy*x,mid=normal*.5,radius=Math.abs(mid)
+  return Math.abs(a-mid)>radius+.50001*(Math.abs(ex)+Math.abs(ey))||
+    Math.abs(b+mid)>radius+.50001*(Math.abs(fx)+Math.abs(fy))||
+    Math.abs(b-a+mid)>radius+.50001*(Math.abs(fx-ex)+Math.abs(fy-ey))
+}
+
 // Keep the original metre cells and DDA order. Only store the occupied
 // height interval of each column and coalesce consecutive triangle IDs.
 export function indexFaces(faces:Face[]|PageFaces,centre:Point,radius:number,scratch?:{words:Uint32Array,octants:Uint8Array}){
@@ -52,10 +61,20 @@ export function indexFaces(faces:Face[]|PageFaces,centre:Point,radius:number,scr
     }
     n.crossVectors(edge.subVectors(b,a),span.subVectors(c,a))
     const half=(Math.abs(n.x)+Math.abs(n.y)+Math.abs(n.z))*.50001
+    // A triangle extending past the index can still be hit outside it.
+    // Retain the full candidate lists for those and for unresolved ties.
+    const refine=clip&&xMin>=0&&xMax<w&&yMin>=0&&yMax<h&&zMin>=0&&zMax<w&&
+      (x1-x0+1)*(y1-y0+1)*(z1-z0+1)>4
     for(let y=y0;y<=y1;y++)for(let z=z0;z<=z1;z++){
       const fixed=(y+Y+.5-a.y)*n.y+(z+Z+.5-a.z)*n.z
       for(let x=x0;x<=x1;x++){
         if(Math.abs(fixed+(x+X+.5-a.x)*n.x)>half)continue
+        if(refine){
+          const rx=x+X+.5-a.x,ry=y+Y+.5-a.y,rz=z+Z+.5-a.z
+          if(separated(ry,rz,edge.y,edge.z,span.y,span.z,n.x)||
+            separated(rz,rx,edge.z,edge.x,span.z,span.x,n.y)||
+            separated(rx,ry,edge.x,edge.y,span.x,span.y,n.z))continue
+        }
         const cell=base[z*w+x]+2*y
         if(pass===1){
           if(!(id&countMask)||heads[previous+cell]!==id){heads[cell]+=2;needed+=2}
@@ -138,9 +157,50 @@ export function indexFaces(faces:Face[]|PageFaces,centre:Point,radius:number,scr
   const geometry=new Float64Array(buffer,offset,slots*9)
   const tags=new Uint32Array(buffer,offset+geometry.byteLength,slots).fill(0)
   const seen=new Uint32Array(buffer,tags.byteOffset+tags.byteLength,slots)
+  // The first cell is common to a receiver's entire hemisphere. Filter it
+  // once by the receiver plane and each ray's three direction signs. A
+  // full list falls back to the unfiltered cell without discarding hits.
+  const stride=1024,localWords=8*stride
+  const local=spare&&spare.length>=slots*bytes+4*localWords?
+    new Uint32Array(buffer,seen.byteOffset+seen.byteLength,localWords):undefined
+  const tops=new Uint16Array(8)
+  function prepareHemisphere(o:Point,n:Point){
+    if(!local||!clip||!blocks)return -1
+    const x=Math.floor(o.x-X),y=Math.floor(o.y-Y),z=Math.floor(o.z-Z)
+    if(x<0||x>=w||z<0||z>=w)return -1
+    const column=z*w+x
+    if(y<lower[column]||y>=upper[column])return -1
+    const cell=base[column]+2*y,top=heads[cell],end=heads[cell-2]
+    if(top===end)return -1
+    for(let i=0;i<8;i++)tops[i]=i*stride+1
+    for(let j=end;j<top;j+=2){
+      const link=links[j],word=link&wordMask
+      const last=word>>>bits,begin=last-(word&mask)
+      const {indices:ix,positions:v}=blocks[last>>>blockBits]
+      for(let id=begin,i=id%capacity*5;id<=last;id++,i+=5){
+        const ia=3*ix[i],ib=3*ix[i+1],ic=3*ix[i+2]
+        const ax=v[ia]-o.x,ay=v[ia+1]-o.y,az=v[ia+2]-o.z
+        const bx=v[ib]-o.x,by=v[ib+1]-o.y,bz=v[ib+2]-o.z
+        const cx=v[ic]-o.x,cy=v[ic+1]-o.y,cz=v[ic+2]-o.z
+        if(ax*n.x+ay*n.y+az*n.z < -1e-6&&bx*n.x+by*n.y+bz*n.z < -1e-6&&
+          cx*n.x+cy*n.y+cz*n.z < -1e-6)continue
+        let signs=(Math.max(ax,bx,cx)<-1e-6?0x55:Math.min(ax,bx,cx)>1e-6?0xaa:255)&
+          (Math.max(ay,by,cy)<-1e-6?0x33:Math.min(ay,by,cy)>1e-6?0xcc:255)&
+          (Math.max(az,bz,cz)<-1e-6?0x0f:Math.min(az,bz,cz)>1e-6?0xf0:255)
+        while(signs){
+          const sign=31-Math.clz32(signs&-signs),at=tops[sign]
+          signs&=signs-1
+          if(at>=(sign+1)*stride)return -1
+          local[at]=(link&0xff000000)|(id<<bits)
+          tops[sign]=at+2
+        }
+      }
+    }
+    return cell
+  }
   let query=0
   let result:{distance:number,face:Face}|undefined
-  function first(o:Point,d:Vector3,limit=32,min=0){
+  function first(o:Point,d:Vector3,limit=32,min=0,home=-1){
     let x=Math.floor(o.x-X),y=Math.floor(o.y-Y),z=Math.floor(o.z-Z)
     const sx=d.x<0?-1:1,sy=d.y<0?-1:1,sz=d.z<0?-1:1
     const dx=1/Math.abs(d.x||1e-24),dy=1/Math.abs(d.y||1e-24),dz=1/Math.abs(d.z||1e-24)
@@ -153,7 +213,8 @@ export function indexFaces(faces:Face[]|PageFaces,centre:Point,radius:number,scr
     while(x>=0&&y>=0&&z>=0&&x<w&&y<h&&z<w){
       const column=z*w+x
       if(y>=lower[column]&&y<upper[column]){
-        const cell=base[column]+2*y,end=heads[cell-2],top=heads[cell]
+        const cell=base[column]+2*y,same=cell===home
+        const list=same?local!:links,end=same?hi*stride+1:heads[cell-2],top=same?tops[hi]:heads[cell]
         if(top!==end){
           // When the ray stays in the grid, the hit cell will be visited.
           // Otherwise a long triangle in this cell can hit beyond the grid,
@@ -170,15 +231,16 @@ export function indexFaces(faces:Face[]|PageFaces,centre:Point,radius:number,scr
               (first>=start?1<<lo:0)|(last<=stop?1<<hi:0)
           }else path=(1<<(lo^low))|(1<<(hi^high))|(first>=min?1<<lo:0)|(last<=limit?1<<hi:0)
           for(let j=top-2;j>=end;j-=2){
-            const link=links[j]
+            const link=list[j]
             if(!(path&(octants?octants[j>>1]:link>>>24)))continue
             const word=link&wordMask
             const last=word>>>bits,begin=last-(word&mask)
+            const key=last>>>blockBits,salt=Math.imul(key,0x9e3779b1)
             for(let id=last;id>=begin;id--){
               // Scalar Möller–Trumbore in the original cross/dot order.
               // Most candidates miss, so defer material and UV reads.
               let x0,y0,z0,ex,ey,ez,fx,fy,fz
-              const slot=(id+Math.imul(id>>>blockBits,0x9e3779b1))&(slots-1),p=9*slot
+              const slot=(id+salt)&(slots-1),p=9*slot
               if(tags[slot]===id+1){
                 // A triangle in several cells only needs one test. Its
                 // distance limit can only shrink over the course of a ray.
@@ -187,7 +249,7 @@ export function indexFaces(faces:Face[]|PageFaces,centre:Point,radius:number,scr
                 ex=geometry[p+3];ey=geometry[p+4];ez=geometry[p+5]
                 fx=geometry[p+6];fy=geometry[p+7];fz=geometry[p+8]
               }else if(blocks){
-                const block=blocks[id>>>blockBits]
+                const block=blocks[key]
                 const xyz=block.positions,ix=block.indices,i=id%capacity*5
                 const ia=3*ix[i],ib=3*ix[i+1],ic=3*ix[i+2]
                 x0=xyz[ia];y0=xyz[ia+1];z0=xyz[ia+2]
@@ -217,7 +279,7 @@ export function indexFaces(faces:Face[]|PageFaces,centre:Point,radius:number,scr
               if(v<0||u+v>1||u<0||u>1)continue
               const distance=(fx*qx+fy*qy+fz*qz)/det
               if(distance<=min||distance>limit)continue
-              if(blocks?blocks[id>>>blockBits].mask:plain![id].covered){
+              if(blocks?blocks[key].mask:plain![id].covered){
                 if(!get(id).covered!(u,v))continue
               }
               if(distance===limit&&best>=0){
@@ -240,5 +302,5 @@ export function indexFaces(faces:Face[]|PageFaces,centre:Point,radius:number,scr
     result.distance=limit
     return result
   }
-  return {first}
+  return {first,prepareHemisphere}
 }
