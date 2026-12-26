@@ -134,7 +134,8 @@ function nightCall(control,rows,mutate){
      })
      tape.run('resume',null,()=>{Math.random();cost++})
      air.bake()
-     service=tape.publicLights({subscribe(_key,cb){notify=cb;return ()=>{}},at(){return {light:.25}}})
+     service=tape.publicLights({subscribe(_key,cb){notify=cb;return ()=>{}},at(){return {light:.25}},
+       streetLamps(){return {...output,revision:3,sources:18000}}})
    }
    service.subscribe(ambient,change=>log.push(['notice',change]))
    const page=pages.stage({key:'5_1'},ctx.signal)
@@ -147,6 +148,7 @@ function nightCall(control,rows,mutate){
      presentations.get(ctx.city)()
      log.push(['surface',spill.visible,roomResponses.get(room).w,globals.__take.seed])
      log.push(service.at(readPoint))
+     log.push(service.streetLamps())
      tape.after(i)
    }
    return {log,cost,...tape.finish(2)}
@@ -167,6 +169,12 @@ test('night control routes beams, replays actual probes, pages and events with n
  const stale=structuredClone(rows)
  stale.find(row=>row[1]==='light')[3]='0.5'
  assert.throws(()=>nightCall(false,stale),/different output/)
+ const lamps=structuredClone(rows)
+ const counts=lamps.filter(row=>row[1]==='streetLamps')
+ assert.equal(counts.length,3)
+ assert(counts.every(row=>row[3].length<100))
+ counts[0][3]=counts[0][3].replace('18000','17999')
+ assert.throws(()=>nightCall(false,lamps),/different output for streetLamps/)
 })
 
 test('Ring Road validates the injected grid and readiness without allocating lights in the control',async()=>{

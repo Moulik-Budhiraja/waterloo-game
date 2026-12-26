@@ -190,7 +190,8 @@ export function installStartup({owner,control,rows}){
      const replayed=event(name,args,current)
      return control?replayed:current
    }}
-   return Object.freeze({register,subscribe,at:sample('at'),current:sample('current'),query:sample('query')})
+   return Object.freeze({register,subscribe,at:sample('at'),current:sample('current'),
+     streetLamps:sample('streetLamps'),query:sample('query')})
  }
  // A streaming transaction can ask for the original list of names again,
  // even if the light owner no longer holds any CPU or graphics resources.

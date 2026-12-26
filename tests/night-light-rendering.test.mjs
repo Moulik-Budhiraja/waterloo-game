@@ -4,6 +4,7 @@ import {Air} from '../src/horizon.ts'
 import {registry} from '../src/things/night-light-rendering/index.ts'
 import {attenuation,colour,legacyPower,overhead,source,transmit,resolve} from '../src/things/night-light-rendering/photometry.ts'
 import {pack,page} from '../src/things/night-light-rendering/field.ts'
+import {lamp} from '../src/things/wet-reflections-at-night/kernel.ts'
 import {MeshStandardMaterial} from 'three'
 import {bindMaterials,receiver,uniforms} from '../src/things/night-light-rendering/material.ts'
 
@@ -237,6 +238,41 @@ test('road, rail and weather use the active route pose without a near mesh or ra
   }
   beams.begin(0,0);beams.finish();assert.equal(queue.rows.length,0)
   beams.mesh.geometry.dispose();beams.mesh.material.dispose()
+})
+
+test('the street lamp count follows fixture edits, moving owners, overrides and twilight',()=>{
+  const host=registry(),{service}=host
+  const check=n=>{
+    const {revision,instant,twilight,sources}=service.current()
+    const summary=service.streetLamps()
+    assert(Object.isFrozen(summary))
+    assert.deepEqual(summary,{revision,instant,twilight,sources:sources.filter(lamp).length})
+    assert.equal(summary.sources,n)
+    return summary
+  }
+  const street={...point,face:'lamp'}
+  const moving=(id,face)=>source('motion',{...point,id,key:id,face,inferred:true},1)
+  const owner=service.register('lamps')
+  check(0)
+  owner.replace(0,[street])
+  const saved=check(1)
+  host.motion([moving('a','lamp'),moving('b','head')])
+  check(2)
+  host.project({instant:1234,twilight:.25})
+  check(2)
+  host.motion([moving('a','head'),moving('b','head')])
+  check(1)
+  host.motion([moving('a','lamp'),moving('b','lamp')])
+  check(3)
+  owner.patch(1,[{...point,id:'override',key:'b'}],[])
+  check(2)
+  owner.dispose()
+  check(2)
+  host.motion([])
+  check(0)
+  assert.equal(saved.sources,1)
+  host.stop()
+  assert.throws(()=>service.streetLamps())
 })
 
 test('motion index and GPU stage retire both previous footprints, explicit suppression survives repair and disposal',()=>{

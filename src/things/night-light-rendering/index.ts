@@ -1,4 +1,5 @@
 import type {Vec} from '../perception/senses.ts'
+import {lamp} from '../wet-reflections-at-night/kernel.ts'
 import {name,point,requireLight,resolve,source,unit,type Fixture,type Point,type Source,type Trace} from './photometry.ts'
 export type {Fixture,Point,Source,RGB} from './photometry.ts'
 
@@ -16,6 +17,7 @@ type Handle={
 export type NightLights=Readonly<{
   register(owner:string):Handle
   current():Snapshot
+  streetLamps():Readonly<Omit<Snapshot,'sources'>&{sources:number}>
   at(p:Point,normal?:Vec):ReturnType<typeof resolve>
   query(bounds:Bounds,world:string):readonly Source[]
   subscribe(owner:string,fn:Listener):()=>void
@@ -117,8 +119,18 @@ function projected(rows:Sources,twilight:number):Sources{
 // committed arrays and gate here, so even an unread snapshot can outlive
 // the registry. Moving lights share the same fixed projection until dusk,
 // dawn or a new survey actually changes its values.
-type Layer={rows:Sources,values?:Sources,split?:[Sources,Sources]}
+type Layer={rows:Sources,values?:Sources,split?:[Sources,Sources],lamps?:number}
 type View={fixed:Layer,moving:Layer,twilight:number,all?:Sources}
+// The reflection status only needs a count. The owner's light classification
+// is independent of the twilight projection and of the merged display order.
+function lampCount(layer:Layer){
+  if(layer.lamps===undefined){
+    let count=0
+    for(const s of layer.rows)if(lamp(s))count++
+    layer.lamps=count
+  }
+  return layer.lamps
+}
 function values(layer:Layer,twilight:number){
   return layer.values??=projected(layer.rows,twilight)
 }
@@ -423,6 +435,11 @@ export function registry(options:Inputs={}){
   }
   const service:NightLights=Object.freeze({
     register,current,
+    streetLamps(){
+      check()
+      const v=selection()
+      return Object.freeze({revision,instant,twilight,sources:lampCount(v.fixed)+lampCount(v.moving)})
+    },
     at(p:Point,normal?:Vec){
       check()
       point(p)
