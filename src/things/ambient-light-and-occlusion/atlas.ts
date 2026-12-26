@@ -168,6 +168,15 @@ export function bake(objects:Packet[],centre:Point,progress:(stage:string)=>void
   return bakePage(builder.finish(),centre,progress)
 }
 export function bakePage(faces:PageFaces,centre:Point,progress:(stage:string)=>void){
+  const steps=bakeSteps(faces,centre,progress)
+  let step=steps.next()
+  while(!step.done)step=steps.next()
+  return step.value
+}
+
+// The worker returns to its message queue between passes and bands.
+// Synchronous fixture bakes exhaust the same iterator in one call.
+export function* bakeSteps(faces:PageFaces,centre:Point,progress:(stage:string)=>void){
   const x=centre.x-span/2,z=centre.z-span/2
   progress('faces')
   // Until the final half-float encoding each pixel is two floats: height
@@ -176,8 +185,10 @@ export function bakePage(faces:PageFaces,centre:Point,progress:(stage:string)=>v
   const floor=new Float32Array(data.buffer,0,width*width*2)
   const anchors=floorImage(faces,floor,x,z)
   progress('floor')
+  yield
   distances(faces,floor,x,z,progress)
   progress('contacts')
+  yield
   const open=Math.fround(.24),openCode=half(contact(open))
   for(let i=0;i<floor.length;i+=2){
     data[2*i]=half(Number.isFinite(floor[i])?floor[i]:-1024)
@@ -227,7 +238,7 @@ export function bakePage(faces:PageFaces,centre:Point,progress:(stage:string)=>v
   // Three oriented layers. Use the actual downward-facing surface and
   // wall normals, so a canopy and the paving below never share a sample.
   for(let j=0;j<cells;j++)for(let i=0;i<cells;i++){
-    if(i===0&&j%8===0)progress('row'+j)
+    if(i===0&&j%8===0){progress('row'+j);yield}
     const X=(i+.5)*step,Z=(j+.5)*step
     const index=4*(j*cells+i)
     const y=anchors[index]
@@ -271,6 +282,7 @@ export function bakePage(faces:PageFaces,centre:Point,progress:(stage:string)=>v
     }
   }
   progress("near")
+  yield
   // Restore the shader's original row stride and clear all scratch words.
   // Each source row is ahead of its destination, so walk forwards.
   for(let j=0;j<cells;j++){
@@ -283,6 +295,7 @@ export function bakePage(faces:PageFaces,centre:Point,progress:(stage:string)=>v
   const storage:VoxelStorage=[]
   volume(data,faces,centre,detail,progress,storage)
   progress("far")
+  yield
   volume(data,faces,centre,district,progress,storage)
   return {data,x,z,y:centre.y,faces:faces.length,ground:faces.ground,inferred:faces.inferred}
 }

@@ -63,9 +63,11 @@ export default {
       pending?.cancel();pending=undefined;staged=undefined
     }
     function refresh(objects:Mesh[],centre:Point,dynamic:Set<Mesh>){
-      cancel();failure='';cast=undefined
+      staged=undefined;failure='';cast=undefined
       const start=now()
-      const item=pending=request(snapshot(objects,centre,pageRadius,parked,dynamic),centre,fault==='stall')
+      let item:ReturnType<typeof request>
+      try{item=pending=request(snapshot(objects,centre,pageRadius,parked,dynamic),centre,fault==='stall',pending)}
+      catch(error){cancel();throw error}
       started=now()-start
       function publish(result:Result){
         if(item!==pending)return false

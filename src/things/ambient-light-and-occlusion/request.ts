@@ -9,6 +9,7 @@ type ArrayData=Channel['data']
 type Mask=NonNullable<Packet['mask']>
 type Item=Omit<Packet,'mask'>&{mask?:number}
 export type Batch={objects:Item[],masks?:Mask[],buffer:ArrayBuffer,more:boolean}
+type Lease={worker:Worker,job:number}
 
 // A single staging buffer cycles between the threads. The scene keeps
 // every original attribute intact, including shared and interleaved views.
@@ -65,9 +66,10 @@ export function transport(objects:Packet[]){
 // Defer staging until after this draw (and any synchronous
 // shader links). Superseded requests can then die before starting a worker.
 // The game's paused clock cannot stop either dispatch or the watchdog.
-export function request(objects:Packet[],centre:Point,stall=false){
+export function request(objects:Packet[],centre:Point,stall=false,previous?:{handoff:()=>Lease|undefined}){
   const {port1,port2}=new MessageChannel()
-  let worker:Worker|undefined,cancel=()=>{},disarm=()=>{}
+  const prior=previous?.handoff(),job=prior?prior.job+1:0
+  let worker=prior?.worker,cancel=()=>{},disarm=()=>{}
   const ready=new Promise<Result>((resolve,reject)=>{
     cancel=()=>reject(new DOMException('Surface page cancelled','AbortError'))
     function deadline(stage:string){
@@ -79,13 +81,14 @@ export function request(objects:Packet[],centre:Point,stall=false){
     }
     port1.onmessage=()=>{
       try{
-        worker=new Worker('/assets/things/ambient-light-and-occlusion/worker.js',{type:'module'})
+        worker??=new Worker('/assets/things/ambient-light-and-occlusion/worker.js',{type:'module'})
         const next=transport(objects)
         function send(recycled?:ArrayBuffer){
           const batch=next(recycled)
-          worker!.postMessage({...batch,centre},{transfer:[batch.buffer]})
+          worker!.postMessage({...batch,centre,job},{transfer:[batch.buffer]})
         }
         worker.onmessage=({data})=>{
+          if((data.job??0)!==job)return
           if(data.stage)deadline(data.stage)
           else if(data.buffer){
             if(data.more)try{send(data.buffer)}catch(error){reject(error)}
@@ -99,7 +102,17 @@ export function request(objects:Packet[],centre:Point,stall=false){
     }
     port2.postMessage(null)
   }).finally(()=>{
-    port1.close();port2.close();disarm();worker?.terminate()
+    port1.close();port2.close();disarm();worker?.terminate();worker=undefined
   })
-  return {ready,cancel}
+  // Only an immediate replacement can take ownership. Explicit cancellation,
+  // context loss, failure and ordinary completion all retire the thread.
+  function handoff(){
+    cancel()
+    if(!worker)return
+    const lease={worker,job}
+    worker.onmessage=worker.onmessageerror=worker.onerror=null
+    worker=undefined
+    return lease
+  }
+  return {ready,cancel,handoff}
 }

@@ -214,6 +214,66 @@ test('cancelling a partially sent page ends its worker without detaching any sce
   for(const p of packets)assert.equal(p.pos.data.length,175000)
 })
 
+test('an immediate replacement takes over the worker and rejects late batches, timers and results',async t=>{
+  const prior=globalThis.Worker
+  t.after(()=>{if(prior)globalThis.Worker=prior;else delete globalThis.Worker})
+  const sent=Array.from({length:3},()=>Promise.withResolvers())
+  let worker,workers=0,terminated=0,messages=0
+  globalThis.Worker=class{
+    constructor(){workers++;worker=this}
+    postMessage(batch,options){
+      messages++
+      sent[batch.job].resolve(structuredClone(batch,options))
+    }
+    terminate(){terminated++}
+  }
+  const packets=[0,1].map(i=>packet('part'+i,[],{pos:channel(new Float32Array(175000),3)}))
+  const first=request(packets,centre)
+  const stale=await sent[0].promise
+  assert.equal(stale.more,true)
+  const second=request(fixture(),centre,false,first)
+  await assert.rejects(first.ready,{name:'AbortError'})
+  await sent[1].promise
+  const last=request(fixture(),centre,false,second)
+  await assert.rejects(second.ready,{name:'AbortError'})
+  await sent[2].promise
+  assert.equal(terminated,0)
+  assert.equal(workers,1)
+  worker.onmessage({data:stale})
+  worker.onmessage({data:{job:1,stage:'near'}})
+  worker.onmessage({data:{job:1,page:{x:110}}})
+  worker.onmessage({data:{job:2,page:{x:90}}})
+  assert.equal((await last.ready).page.x,90)
+  assert.equal(messages,3)
+  assert.equal(terminated,1)
+  assert.equal(last.handoff(),undefined)
+})
+
+test('switching a running bake discards incomplete faces and tracing work from both older jobs',async t=>{
+  const prior=globalThis.self
+  t.after(()=>{if(prior)globalThis.self=prior;else delete globalThis.self})
+  const done=Promise.withResolvers(),messages=[]
+  globalThis.self={postMessage(message,options){
+    const data=structuredClone(message,options)
+    messages.push(data)
+    if(data.stage==='row0'&&data.job===1)queueMicrotask(()=>send(2,[]))
+    if(data.page)done.resolve(data)
+  }}
+  await import('../src/things/ambient-light-and-occlusion/worker.ts?replacement')
+  function send(job,objects,more=false){
+    const batch=transport(objects)()
+    self.onmessage({data:{...batch,more,job,centre}})
+  }
+  send(0,fixture(),true)
+  send(1,fixture())
+  const {job,page}=await done.promise
+  assert.equal(job,2)
+  assert.equal(page.faces,0)
+  assert.deepEqual(page.inferred,[])
+  assert.equal(messages.filter(m=>m.page).length,1)
+  assert.equal(messages.some(m=>m.job===1&&m.stage==='near'),false)
+})
+
 test('texture masks keep the original cutoff, flip and wrapped barycentric sampling',async t=>{
   const {Mesh,MeshLambertMaterial,PlaneGeometry,Texture}=await import('three')
   const {snapshot}=await import('../src/things/ambient-light-and-occlusion/scene.ts')
