@@ -75,75 +75,88 @@ export function warmStart(c:Contact,cache?:Cache){
   c.impulse=c.warm=cache.impulse
   c.friction.copy(cache.friction).projectOnPlane(c.n)
   c.warmFriction.copy(c.friction)
-  transfer(c.pair.a,c.pair.b,c.point,c.point,c.friction.clone().addScaledVector(c.n,c.impulse))
+  const {a,b}=c.pair,j=work.copy(c.friction).addScaledVector(c.n,c.impulse)
+  if(c.imB){b.v.addScaledVector(j,c.imB);b.twist(rel.crossVectors(c.armB,j))}
+  if(c.imA){a.v.addScaledVector(j,-c.imA);a.twist(rel.crossVectors(j,c.armA))}
 }
 // Contact rows are solved serially. Reuse scratch vectors in the twelve
 // sweeps without retaining mutable references in the cache or event.
 const rel=new V(),work=new V()
-// Apply each component in place. The two moment arms have opposite
-// signs, and each row must see the preceding row's new angular speed.
-function push(c:Contact,a:Body,b:Body,impulse:V){
-  const {x,y,z}=impulse
-  if(c.imB){
-    const {v,momentum:m}=b,r=c.armB
-    v.x+=x*c.imB;v.y+=y*c.imB;v.z+=z*c.imB
-    m.x+=r.y*z-r.z*y;m.y+=r.z*x-r.x*z;m.z+=r.x*y-r.y*x
-    spinFromMomentum(b)
-  }
-  if(c.imA){
-    const {v,momentum:m}=a,r=c.armA
-    v.x+=x*-c.imA;v.y+=y*-c.imA;v.z+=z*-c.imA
-    m.x+=y*r.z-z*r.y;m.y+=z*r.x-x*r.z;m.z+=x*r.y-y*r.x
-    spinFromMomentum(a)
-  }
-}
 function tangentK(b:Body,arm:V,n:V,im:number){
   if(!im)return 0
   const x=arm.y*n.z-arm.z*n.y,y=arm.z*n.x-arm.x*n.z,z=arm.x*n.y-arm.y*n.x
   const e=b.inverse.elements
   return im+(x*(e[0]*x+e[3]*y+e[6]*z)+y*(e[1]*x+e[4]*y+e[7]*z)+z*(e[2]*x+e[5]*y+e[8]*z))
 }
-export function solve(c:Contact){
-  if(!c.K)return
-  const {a,b}=c.pair,{n,armA:r,armB:s,friction:f}=c,{v,w}=a
-  const dynamic=b.mode!=='static'
-  // Relative velocity at the contact, including each rotating moment arm.
-  let x=w.y*r.z-w.z*r.y+v.x,y=w.z*r.x-w.x*r.z+v.y,z=w.x*r.y-w.y*r.x+v.z
-  if(dynamic){
-    x-=b.w.y*s.z-b.w.z*s.y+b.v.x
-    y-=b.w.z*s.x-b.w.x*s.z+b.v.y
-    z-=b.w.x*s.y-b.w.y*s.x+b.v.z
-  }
-  const speed=x*n.x+y*n.y+z*n.z
-  const next=Math.max(0,c.impulse+(speed+c.rebound)/c.K)
-  if(next!==c.impulse){
-    push(c,a,b,work.copy(n).multiplyScalar(next-c.impulse))
-    // Friction uses the velocity after the normal impulse.
-    x=w.y*r.z-w.z*r.y+v.x;y=w.z*r.x-w.x*r.z+v.y;z=w.x*r.y-w.y*r.x+v.z
-    if(dynamic){
-      x-=b.w.y*s.z-b.w.z*s.y+b.v.x
-      y-=b.w.z*s.x-b.w.x*s.z+b.v.y
-      z-=b.w.x*s.y-b.w.y*s.x+b.v.z
+export function solve(c:Contact){if(c.K)solveRows([c],0)}
+// Consecutive contacts often share the first body. Keep its velocity
+// and momentum in locals until another body takes its place. Apply each
+// impulse to the other side immediately and flush both before any joint.
+export function solveRows(rows:Contact[],first:number,count=1){
+  if(!rows.length)return
+  let a=rows[first&1?rows.length-1:0].pair.a,e=a.inverse.elements
+  let {x:vx,y:vy,z:vz}=a.v,{x:wx,y:wy,z:wz}=a.w,{x:mx,y:my,z:mz}=a.momentum
+  for(let i=first;i<first+count;i++)for(let j=0;j<rows.length;j++){
+    const c=rows[i&1?rows.length-1-j:j]
+    if(!c.K)continue
+    if(a!==c.pair.a){
+      a.v.set(vx,vy,vz);a.momentum.set(mx,my,mz);a.w.set(wx,wy,wz)
+      a=c.pair.a;e=a.inverse.elements
+      vx=a.v.x;vy=a.v.y;vz=a.v.z
+      wx=a.w.x;wy=a.w.y;wz=a.w.z
+      mx=a.momentum.x;my=a.momentum.y;mz=a.momentum.z
+    }
+    const b=c.pair.b,{n,armA:r,armB:s,friction:f}=c
+    const dynamic=b.mode!=='static'
+    // The friction pass sees the velocity after the normal impulse.
+    for(let pass=0;pass<2;pass++){
+      if(pass&&!c.mu)break
+      let x=wy*r.z-wz*r.y+vx,y=wz*r.x-wx*r.z+vy,z=wx*r.y-wy*r.x+vz
+      if(dynamic){
+        x-=b.w.y*s.z-b.w.z*s.y+b.v.x
+        y-=b.w.z*s.x-b.w.x*s.z+b.v.y
+        z-=b.w.x*s.y-b.w.y*s.x+b.v.z
+      }
+      let dx:number,dy:number,dz:number
+      if(!pass){
+        const speed=x*n.x+y*n.y+z*n.z
+        const next=Math.max(0,c.impulse+(speed+c.rebound)/c.K)
+        const previous=c.impulse
+        c.impulse=next
+        if(next===previous)continue
+        const scale=next-previous
+        dx=n.x*scale;dy=n.y*scale;dz=n.z*scale
+      }else{
+        const d=(n.x*x+n.y*y+n.z*z)/n.lengthSq()
+        x-=n.x*d;y-=n.y*d;z-=n.z*d
+        const length=Math.sqrt(x*x+y*y+z*z)
+        if(length<1e-12)break
+        const scale=1/length
+        x*=scale;y*=scale;z*=scale
+        const ax=r.y*z-r.z*y,ay=r.z*x-r.x*z,az=r.x*y-r.y*x
+        let K=c.imA?c.imA+(ax*(e[0]*ax+e[3]*ay+e[6]*az)+ay*(e[1]*ax+e[4]*ay+e[7]*az)+az*(e[2]*ax+e[5]*ay+e[8]*az)):0
+        if(c.imB)K+=tangentK(b,s,rel.set(x,y,z),c.imB)
+        const change=length/K
+        x=f.x+x*change;y=f.y+y*change;z=f.z+z*change
+        // Preserve the separate normalization and Coulomb clamp.
+        const size=Math.sqrt(x*x+y*y+z*z),unit=1/(size||1),force=Math.max(0,Math.min(c.mu*c.impulse,size))
+        x=x*unit*force;y=y*unit*force;z=z*unit*force
+        dx=x-f.x;dy=y-f.y;dz=z-f.z;f.set(x,y,z)
+      }
+      if(c.imB){
+        const {v,momentum:m}=b
+        v.x+=dx*c.imB;v.y+=dy*c.imB;v.z+=dz*c.imB
+        m.x+=s.y*dz-s.z*dy;m.y+=s.z*dx-s.x*dz;m.z+=s.x*dy-s.y*dx
+        spinFromMomentum(b)
+      }
+      if(c.imA){
+        vx-=dx*c.imA;vy-=dy*c.imA;vz-=dz*c.imA
+        mx+=dy*r.z-dz*r.y;my+=dz*r.x-dx*r.z;mz+=dx*r.y-dy*r.x
+        wx=e[0]*mx+e[3]*my+e[6]*mz;wy=e[1]*mx+e[4]*my+e[7]*mz;wz=e[2]*mx+e[5]*my+e[8]*mz
+      }
     }
   }
-  c.impulse=next
-  if(!c.mu)return
-  const d=(n.x*x+n.y*y+n.z*z)/n.lengthSq()
-  x-=n.x*d;y-=n.y*d;z-=n.z*d
-  const length=Math.sqrt(x*x+y*y+z*z)
-  if(length<1e-12)return
-  const scale=1/length
-  x*=scale;y*=scale;z*=scale
-  rel.set(x,y,z)
-  const K=tangentK(a,r,rel,c.imA)+tangentK(b,s,rel,c.imB)
-  const change=length/K
-  x=f.x+x*change;y=f.y+y*change;z=f.z+z*change
-  // Keep normalization and the Coulomb clamp separate so the rounding
-  // of every sweep matches Vector3.clampLength.
-  const size=Math.sqrt(x*x+y*y+z*z),unit=1/(size||1),force=Math.max(0,Math.min(c.mu*next,size))
-  x=x*unit*force;y=y*unit*force;z=z*unit*force
-  push(c,a,b,work.set(x-f.x,y-f.y,z-f.z))
-  f.set(x,y,z)
+  a.v.set(vx,vy,vz);a.momentum.set(mx,my,mz);a.w.set(wx,wy,wz)
 }
 export function separate(p:Pair,initial=false){
   const {a,b,witness:w}=p

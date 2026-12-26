@@ -1,7 +1,7 @@
 import {Vector3 as V} from 'three'
 import {Body,angular,compare,dt,freeze,freezeSupport,idOf,type Handle,type Support} from './body.ts'
 import {at,manifold,sensor,sweepTime,tolerance,type Pair} from './collision.ts'
-import {centredFace,constraints,defaults,mix,prepareContact,separate,solve,warmStart,type Cache,type Contact,type Material,type Joint} from './impulses.ts'
+import {centredFace,constraints,defaults,mix,prepareContact,separate,solveRows,warmStart,type Cache,type Contact,type Material,type Joint} from './impulses.ts'
 import {delta,type Vec} from './shapes.ts'
 import {islands} from './islands.ts'
 import {Space} from './space.ts'
@@ -178,9 +178,10 @@ export class Solver {
     }
     if(!rows.length&&!joints.length)return
     for(const j of joints)j.prepare?.()
-    for(let i=0;i<12;i++){
-      for(let j=0;j<rows.length;j++)solve(rows[i&1?rows.length-j-1:j])
-      for(const j of joints)j.solve()
+    if(!joints.length)solveRows(rows,0,12)
+    else for(let i=0;i<12;i++){
+      solveRows(rows,i)
+      for(let j=0;j<joints.length;j++)joints[j].solve()
     }
     for(const cs of parents.values())this.impact(cs)
     for(const j of joints)if(j.broken)this.endJoint(j,'limit')

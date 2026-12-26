@@ -6,7 +6,7 @@ import {Body,currentBounds,spinFromMomentum} from '../src/things/physics-and-rag
 import {anatomicalJoint} from '../src/things/physics-and-ragdoll/articulation.ts'
 import {at,manifold,pair,separation,world} from '../src/things/physics-and-ragdoll/collision.ts'
 import {rotateTensor,solid} from '../src/things/physics-and-ragdoll/shapes.ts'
-import {k,solve,transfer} from '../src/things/physics-and-ragdoll/impulses.ts'
+import {k,solve,solveRows,transfer} from '../src/things/physics-and-ragdoll/impulses.ts'
 import {nearbySupports,Road} from '../src/things/physics-and-ragdoll/road.ts'
 import {PhysicsService} from '../src/things/physics-and-ragdoll/service.ts'
 import {Space} from '../src/things/physics-and-ragdoll/space.ts'
@@ -226,6 +226,30 @@ test('twelve friction sweeps match the vector equations for fixed and moving con
       assert.deepEqual(row.friction,expected.friction)
       for(const side of ['a','b'])for(const key of ['v','w','momentum'])
         assert.deepEqual(row.pair[side][key],expected.pair[side][key])
+    }
+  }
+  // Each moving body changes sides mid-sweep. Check the state seen by
+  // intervening joints and by contacts solved in one uninterrupted batch.
+  function pile(){
+    const a=body('a',[-1,0,0],{mass:3,velocity:[5,-2,.2],spin:[.7,.1,-1]})
+    const b=body('b',[1,0,0],{mass:4,velocity:[-.5,-1,.1],spin:[-.4,0,.82]})
+    const floor=body('c',[0,-.5,0],{mode:'static'})
+    function contact(a,b,point,n,mu){
+      return {pair:{a,b},point,n,armA:point.clone().sub(a.p),armB:point.clone().sub(b.p),
+        imA:a.im,imB:b.im,K:k(a,point,n)+k(b,point,n),impulse:0,friction:new V(),mu,rebound:0}
+    }
+    return [contact(a,b,new V(0,.15,-.1),new V(1,0,0),.4),
+      contact(a,floor,new V(-1,-.25,.2),new V(0,-1,0),.6),
+      contact(b,floor,new V(1,-.25,-.1),new V(0,-1,0),.5),
+      contact(b,a,new V(0,-.1,.2),new V(-1,0,0),0),
+      contact(floor,a,new V(-.8,-.25,-.3),new V(0,1,0),.5)]
+  }
+  for(const chunk of [1,12]){
+    const expected=pile(),rows=pile()
+    for(let i=0;i<12;i+=chunk){
+      solveRows(rows,i,chunk)
+      for(let j=i;j<i+chunk;j++)for(const c of j&1?expected.toReversed():expected)reference(c)
+      assert.deepEqual(rows,expected)
     }
   }
 })
