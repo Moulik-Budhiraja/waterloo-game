@@ -6,12 +6,12 @@ import type {Focus} from './cells.ts'
 // those references by ray direction once, then intersect the original shapes.
 // Four horizontal faces, four wedges per face and eight slope intervals.
 // The two end intervals include vertical rays.
-const sides=4,slopes=8
+const sides=4,slopes=8,rows=4*sides*slopes
 const band=(s:number)=>Math.max(0,Math.min(7,Math.floor(s*4+4)))
 type Sample={p:Source['position'],start:number,count:number}
 export function directions(samples:Sample[],barriers:Map<Obstacle,number>,references:number[],walls:number,base:number,limit:number,
   focus?:Focus){
-  const shapes=Array.from(barriers.keys()),rows=4*sides*slopes
+  const shapes=Array.from(barriers.keys())
   const counts=new Uint16Array(rows)
   // Many neighbouring directions meet exactly the same walls. A slot
   // points at a previous ordered row. Reuse it only after comparing every
@@ -118,6 +118,65 @@ export function directions(samples:Sample[],barriers:Map<Obstacle,number>,refere
     offsets.set(i,base+header)
   }
   return {offsets,data:data.subarray(0,used)}
+}
+
+// A signed blocker address below 2^18 has six spare fractional bits in
+// float32. Store a lower bound on horizontal or vertical reach in quarter
+// metres. The integer part remains the original signed texel address.
+export function indexReach(data:Float32Array,samples:number,walls:number,count:number,first:number,
+  rays:ReturnType<typeof directions>){
+  if(!count||walls>=262144)return
+  // The directional table is already copied into data. Reuse its staging
+  // storage to visit each shared row once per lamp. The 262144-scalar
+  // budget holds at most 2032 directional tables.
+  const scratch=rays.data
+  const seen=new Uint16Array(scratch.buffer,0,scratch.length).fill(0)
+  const bounds=scratch.byteLength>=seen.byteLength+count?
+    new Uint8Array(scratch.buffer,seen.byteLength,count):new Uint8Array(rays.offsets.size?count:0)
+  let visit=0
+  function mark(i:number,n:number,dense:boolean){
+    const x=data[i],y=data[i+1],z=data[i+2]
+    const magnitude=Math.max(Math.abs(x),Math.abs(y),Math.abs(z))
+    // Allow for float32 interpolation and the radius addition at either
+    // endpoint. A zero code leaves the original intersection test in charge.
+    const pad=.01+magnitude*.000002
+    for(let k=data[i+13],end=k+n;k<end;k++){
+      const address=data[k],wall=Math.abs(address),p=4*wall
+      const a=data[p]-x,b=data[p+1]-z,c=data[p+2]-x,d=data[p+3]-z
+      // A negative address tests only height. For ordinary walls, expand
+      // the same box as nightMask by its radius before rounding down.
+      const horizontal=address<0||data[p+6]>1e5?0:
+        Math.max(Math.min(a,c),-Math.max(a,c),Math.min(b,d),-Math.max(b,d))-data[p+6]
+      const vertical=Math.max(data[p+4]-y,y-data[p+5])
+      const step=Math.min(31,Math.floor(4*(Math.max(horizontal,vertical)-pad)))
+      const code=step>0&&wall<262144&&magnitude<=1e5?step+(vertical>horizontal?32:0):0
+      if(dense)bounds[(wall-walls)>>1]=code
+      else data[k]=address+(address<0?-code:code)/64
+    }
+  }
+  // Leave singletons and the coarse backups of indexed lights intact.
+  for(let i=0;i<samples*16;i+=16)if(data[i+14]>1)mark(i,data[i+14],false)
+  // Visit in publication order. References to a row before this header
+  // are shared with earlier lamps. Keep only a bound valid for all of them.
+  rays.offsets.forEach((start,i)=>{
+    visit++
+    mark(16*i,data[start-1],true)
+    for(let j=0;j<rows;j++){
+      const row=data[start+j]
+      if(!row||seen[row-first]===visit)continue
+      seen[row-first]=visit
+      for(let k=row+1,end=k+data[row];k<end;k++){
+        const entry=data[k],address=Math.trunc(entry),wall=Math.abs(address)
+        let code=bounds[(wall-walls)>>1]
+        if(row<start){
+          // A bound on one axis cannot replace a bound on the other.
+          const old=Math.abs(entry-address)*64
+          code=(old^code)&32?0:Math.min(old,code)
+        }
+        data[k]=address+(address<0?-code:code)/64
+      }
+    }
+  })
 }
 
 export const rayLookup=`

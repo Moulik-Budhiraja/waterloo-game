@@ -1,6 +1,6 @@
 import {maskLookup,maskStride,restoreMasks} from './mask-intervals.ts'
 import {MovingCells,movingLookup} from './moving-cells.ts'
-import {directions,rayLookup} from './rays.ts'
+import {directions,indexReach,rayLookup} from './rays.ts'
 import {refine,lookup,type Focus} from './cells.ts'
 import type {Obstacle,Optics} from './occlusion.ts'
 import type {Physics} from '../../physics.ts'
@@ -84,23 +84,32 @@ type Tile={x:number,z:number,endX:number,endZ:number,list:Obstacle[]}
 // Many windows and all the samples of a panel see the same grid cells.
 // Share their ordered broad phase only for this one rebuild. Distance,
 // height, apertures and floor coverage are still evaluated per sample.
-function tiles(grid:Grid<Obstacle>,optics?:Optics){
+function wallTiles(grids:Grid<Obstacle>[],optics?:Optics){
+  // Walls, headers and outdoor objects normally share one tile footprint.
+  // Keep separate lookups if their grids have different resolutions.
+  if(grids.length&&grids.every(g=>g.size===grids[0].size))return [tiles(grids,optics)]
+  return grids.map(grid=>tiles([grid],optics))
+}
+function tiles(grids:Grid<Obstacle>[],optics?:Optics){
+  const size=grids[0].size
   const cache=new Map<number,Tile>()
   const seen=new Set<Obstacle>()
   return (p:Source['position'],r:number)=>{
-    const size=grid.size
     const x=Math.floor((p.x-r)/size),z=Math.floor((p.z-r)/size)
     const endX=Math.floor((p.x+r)/size),endZ=Math.floor((p.z+r)/size)
     const key=((x*16384+z)*64+endX-x)*64+endZ-z
     const old=cache.get(key)
     if(old&&old.x===x&&old.z===z&&old.endX===endX&&old.endZ===endZ)return old.list
     const list:Obstacle[]=[]
-    seen.clear()
-    for(let i=x;i<=endX;i++)for(let j=z;j<=endZ;j++){
-      const row=grid.cells.get(i*16384+j)
-      if(row)for(const w of row)if(!seen.has(w)){
-        seen.add(w)
-        list.push(optics?.wall(w)??w)
+    for(const grid of grids){
+      // Preserve group order and deduplicate only within each grid.
+      seen.clear()
+      for(let i=x;i<=endX;i++)for(let j=z;j<=endZ;j++){
+        const row=grid.cells.get(i*16384+j)
+        if(row)for(const w of row)if(!seen.has(w)){
+          seen.add(w)
+          list.push(optics?.wall(w)??w)
+        }
       }
     }
     cache.set(key,{x,z,endX,endZ,list})
@@ -184,9 +193,9 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
   references.length=0
   let switched=false,switchedGlow=false
   let left=Infinity,front=Infinity,right=-Infinity,back=-Infinity
-  const floors=!moving&&optics?tiles(optics.slabs):undefined
+  const floors=!moving&&optics?tiles([optics.slabs]):undefined
   const groups=physics?[physics.walls,physics.headers,physics.outdoor]:[]
-  const fixed=!moving?groups.map(b=>tiles(b.grid,optics)):undefined
+  const fixed=!moving?wallTiles(groups.map(b=>b.grid),optics):undefined
   cache?.begin()
   for(const s of sources){
     if(s.world!==world)continue
@@ -210,7 +219,14 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
           else for(const w of new Set(optics.slabs.around(p.x,p.z,r)))link(w,p,r,!!moving,barriers,references,beam)
         }
         if(local&&fixed&&s.enabled){
-          for(const candidates of fixed)for(const w of candidates(p,r))link(w,p,r,!!moving,barriers,references,beam)
+          for(const candidates of fixed){
+            const list=candidates(p,r)
+            for(let i=0;i<list.length;i++){
+              const w=list[i]
+              if(w.slab)link(w,p,r,false,barriers,references)
+              else if(wallInRange(w,p,r))references.push(numberOf(barriers,w))
+            }
+          }
         }else if(physics&&s.enabled)for(const bounds of groups){
           const near=local?new Set(bounds.grid.around(p.x,p.z,r)):new Set(Array.from(bounds.grid.cells.values()).flat())
           for(const w of near)link(optics?.wall(w)??w,p,r,!!moving,barriers,references,beam)
@@ -309,7 +325,6 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
   }
   if(rays){
     data.set(rays.data,rayStart)
-    rays.data.buffer.transfer?.(0)
     for(const [i,offset] of rays.offsets)data[16*i+14]=-offset
   }
   let next=lists
@@ -343,6 +358,10 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
   for(let i=0;i<references.length;i++){
     const k=references[i]
     data[4*refs+i]=k<0?-(walls+2*(~k)):walls+2*k
+  }
+  if(rays){
+    indexReach(data,samples.length,walls,barriers.size,rayStart,rays)
+    rays.data.buffer.transfer?.(0)
   }
   mobile?.write(data,headers,lists,4*refs+references.length,walls,end,tables,cell,left,front)
   return {data,height,tables,tableStart:end,baseHeight:Math.ceil(end/width),headers,switched,switchedGlow,grid:[left,front,nx,nz],cell,glows:new Float32Array(glows),ids,
@@ -404,10 +423,18 @@ float nightCross(vec2 a,vec2 b){return a.x*b.y-a.y*b.x;}
 ${rayLookup}
 float nightMask(vec3 a,vec3 delta,vec2 refs,bool moving){
   if(!moving&&refs.y<0.)refs=rayList(delta,int(-refs.y));
+  // The lower five fractional bits store quarter metres. Compare in
+  // units of 1/64, with bit 5 selecting vertical instead of XZ reach.
+  vec2 reach=vec2(max(abs(delta.x),abs(delta.z)),abs(delta.y))*.0625+vec2(0.,.5);
   float gain=1.;
   for(int i=0;i<int(refs.y);i++){
     int j=int(refs.x)+i;
-    int k=int(nightRead(j>>2,moving)[j&3]);
+    float entry=nightRead(j>>2,moving)[j&3];
+    if(!moving){
+      float bound=fract(abs(entry));
+      if(bound>(bound<.5?reach.x:reach.y))continue;
+    }
+    int k=int(entry);
     if(k<0){
       float height=nightRead(1-k,moving).x;
       if(abs(delta.y)>=1.e-7){
