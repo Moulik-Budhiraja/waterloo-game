@@ -8,7 +8,7 @@ import {withViewBuild} from '../../build.mjs'
 import {prime,settle} from '../../../src/things/capture-harness/browser.mjs'
 
 const [, ,milestone,destination]=process.argv
-assert(milestone==='1'&&destination&&isAbsolute(destination),'Pass 1 and an absolute output directory')
+assert(['1','2'].includes(milestone)&&destination&&isAbsolute(destination),'Pass 1 or 2 and an absolute output directory')
 const out=resolve(destination)
 assert(!(out+sep).startsWith(resolve('.')+sep),'Output must be outside source')
 mkdirSync(out,{recursive:true})
@@ -71,7 +71,8 @@ await withViewBuild(out,async root=>{
         const events=c.trace().filter(e=>e.kind==='contact')
         await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
         const row=document.querySelector('[data-gauge="stamina"]')
-        return {current,gate,weight,requests,starts,sequence,d:l.origin[2]-p.z,speed:p.speed,held:controls.keys.size,
+        return {phase:controls.activity.read().action?.phase,practice:s.read().practiceMetres,
+          punches:s.trace().filter(e=>e.kind==='effort'&&e.interval.mode==='punch').length,current,gate,weight,requests,starts,sequence,d:l.origin[2]-p.z,speed:p.speed,held:controls.keys.size,
           meter:hud.stamina?.current,low:hud.stamina?.low,blocked:hud.suppressed,fill:row?.querySelector('.body-fill')?.getBoundingClientRect().width,
           notch:!!row?.querySelector('.body-alert'),contacts:events.map(e=>(e.after.step-1+e.contact.fraction)/120),
           events:s.trace().filter(e=>['empty','recovered'].includes(e.kind)).map(e=>e.kind)}
@@ -99,6 +100,11 @@ await withViewBuild(out,async root=>{
     }
     const sprint=['Shift','w']
     try{
+      if(milestone==='2'){
+        await (await import('./shared.mjs')).shared({page,out,save,near,reset,sample,down,up})
+        assert.deepEqual(errors,[])
+        return
+      }
       const start=await reset('sprint')
       assert.equal(start.fill,undefined)
       await down(...sprint)

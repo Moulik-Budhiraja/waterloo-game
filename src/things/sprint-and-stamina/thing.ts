@@ -18,7 +18,7 @@ export default {
     const controller=ctx.get<PlayerController>('player-controller'),gaits=ctx.get<Gaits>('locomotion-gaits')
     const hud=ctx.get<HudReadouts>('hud-core-readouts'),audio=ctx.get<AudioService>('audio-system')
     const {player,avatar,signal,onCleanup}=ctx
-    const reserve=new Reserve(controller.session)
+    const reserve=new Reserve(controller.session,()=>controller.generation)
     onCleanup(()=>reserve.stop())
     onCleanup(gaits.registerSpeedLimit(id,()=>reserve.read().gate?3:null))
     const qa=['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')
@@ -59,27 +59,92 @@ export default {
       latest=sample
       return true
     }
+    const bind=reserve.channels.bind.bind(reserve.channels)
+    let combat=bind('melee-punching','combat'),serial=0,lastToken:string|undefined
+    const receipt=()=>({player:'player' as const,generation:controller.generation,session:controller.session,sequence:++serial})
+    function swing(token?:string){
+      if(token&&lastToken===token)return
+      lastToken=token
+      combat.spend('punch',receipt())
+    }
+    function notice(e:{event:string,token?:string}){
+      if(e.event==='swing')swing(e.token)
+    }
+    const city=ctx.city
+    city.swingStarted=swing
+    let melee:typeof city.melee,unsubscribe:(()=>void)|undefined
+    function observe(){
+      if(melee===city.melee)return
+      unsubscribe?.();melee=city.melee
+      unsubscribe=melee?.subscribe(notice)
+    }
+    observe()
+    onCleanup(()=>{unsubscribe?.();if(city.swingStarted===swing)delete city.swingStarted})
+    // Walker resolves variable-length slices before the fixed physics clock runs.
+    const pending:Interval[]=[]
+    const effort:NonNullable<Walker['effort']>={
+      gated:()=>reserve.read().gate,
+      resolve(mode,duration,drive,metres,dive){
+        if(duration<=0)return
+        pending.push({generation:controller.generation,tick:0,mode,duration,drive,metres})
+        if(qa&&trace.length<5000)trace.push({kind:'walker',mode,duration,drive,metres,dive})
+      }
+    }
+    player.effort=effort
+    onCleanup(()=>{if(player.effort===effort)delete player.effort})
+    let stroke:number|undefined
+    onCleanup(controller.onRetire(()=>{pending.length=0;stroke=undefined;lastToken=undefined}))
+    function solve(generation:number,tick:number,drive=0,metres=0){
+      const duration=1/120
+      const start=player.mantle?.stroke?player.mantle.start:stroke
+      stroke=player.mantle?.stroke?start:undefined
+      if(start!==undefined){
+        const covered=Math.min(player.elapsed,start+.52)-Math.max(start,player.elapsed-duration)
+        if(covered>0)return commit({generation,tick,duration,drive:covered,metres:0,mode:'mantle'})
+      }
+      while(pending.length&&pending[0].generation!==generation)pending.shift()
+      if(pending.length){
+        const mode=pending[0].mode
+        let left=duration,paid=0,distance=0
+        while(left>1e-10&&pending.length){
+          const slice=pending[0],part=Math.min(left,slice.duration),d=slice.metres*part/slice.duration
+          const active=Math.min(part,slice.drive)
+          distance+=d;paid+=active;left-=part
+          slice.duration-=part;slice.drive-=active;slice.metres-=d
+          if(slice.duration<1e-10)pending.shift()
+        }
+        return commit({generation,tick,duration,drive:paid,metres:distance,mode})
+      }
+      return commit({generation,tick,duration,drive,metres})
+    }
     onCleanup(gaits.subscribeResolved(r=>{
       if(r.session!==controller.session)return
       const sprint=r.sprint&&r.uncapped>5.8&&(r.limit>5.8||r.limitOwner==='stairs'&&player.pace>5.8)
-      commit({generation:r.generation,tick:r.tick,duration:1/120,drive:sprint?r.driveSeconds:0,metres:r.driveMetres})
+      solve(r.generation,r.tick,sprint?r.driveSeconds:0,r.driveMetres)
     }))
-    // The same physics clock keeps running for passengers and other non-gait owners.
-    // The controller commits first. A resolved gait already owns its tick.
     let physics=controller.ridingPhysics
     const idle=(tick:number)=>{
       if(physics!==controller.ridingPhysics||latest?.tick===tick&&latest.generation===controller.generation)return
-      commit({generation:controller.generation,tick,duration:1/120,drive:0,metres:0})
+      solve(controller.generation,tick)
     }
     let off=physics.afterStep(idle)
+    function syncPhysics(){
+      if(physics!==controller.ridingPhysics){off();physics=controller.ridingPhysics;off=physics.afterStep(idle)}
+    }
     onCleanup(()=>off())
     if(qa){
       const game=()=> (window as unknown as {walk:{activityTest:{isolate(on:boolean):void},bodyLab:{advance(s:number,hz:number):void}}}).walk
       const read=()=>({...reserve.read(),weight:weight(),requests,starts,revision,observers:reserve.observers,hud:hud.read()})
-      staminaTests.set(player,{ready:true,read,trace:()=>trace.slice(),
+      staminaTests.set(player,{ready:true,read,bind,receipt,
+        action(result:string){
+          if(trace.length<5000)trace.push({kind:'injected',result})
+          notice({event:result==='start'?'swing':result,token:'injected'})
+        },trace:()=>trace.slice(),
         reset(current=100,reject=false){
+          syncPhysics();observe()
           voice?.stop();requests=starts=trace.length=0;deny=reject;latest=undefined
-          reserve.reset(current);publish();return read()
+          reserve.reset(current);pending.length=0;stroke=undefined;lastToken=undefined
+          combat=bind('melee-punching','combat');publish();return read()
         },
         isolate:(on:boolean)=>game().activityTest.isolate(on),
         faults:()=>latest&&[commit(latest),commit({...latest,generation:latest.generation-1}),commit({...latest,drive:-1})],
@@ -98,10 +163,11 @@ export default {
         }})
       onCleanup(()=>staminaTests.delete(player))
     }
-    return {service:{read:()=>reserve.read(),subscribe:reserve.subscribe.bind(reserve)},update(){
+    return {service:{bind,read:()=>reserve.read(),subscribe:reserve.subscribe.bind(reserve)},update(){
+      observe()
       if(retry){retry=false;present()}
       if(player.dive>0)voice?.stop()
-      if(physics!==controller.ridingPhysics){off();physics=controller.ridingPhysics;off=physics.afterStep(idle)}
+      syncPhysics()
     }}
   }
 } satisfies Thing

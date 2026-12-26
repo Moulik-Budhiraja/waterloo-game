@@ -98,6 +98,7 @@ export class Connections {
   strike=-10
   strikeReport?:import("./things/interaction-arbitration/index.ts").Handle
   strikeToken?:string
+  swingStarted?:(token?:string)=>void
   combination=0
   meals=new Map<number,{type:Product,start:number,interval:number,hands:Gestures,receipt?:{point:Vector3,yaw:number}}>()
   projectile?:{mesh:Mesh,v:Vector3,end:number,mass?:number}
@@ -847,6 +848,7 @@ export class Connections {
     this.combination=!chase&&e.carrying===undefined&&p.elapsed-this.strike<1.15?(this.combination+1)%4:0
     this.strike=p.elapsed;p.heading=yaw
     e.swing={start:p.elapsed,yaw,connected:false,style:this.combination}
+    this.swingStarted?.(this.strikeToken)
     this.perception?.prepare('swing')()
   }
   bag(){return this.bags()[0]}
@@ -1013,6 +1015,7 @@ export class Connections {
           if(this.activity&&!this.strikeToken)return
           this.strike=t
           e.swing={start:t,yaw,connected:false,turning:true}
+          this.swingStarted?.(this.strikeToken)
           this.perception?.prepare('swing')()
         }
       }

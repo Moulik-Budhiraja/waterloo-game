@@ -465,6 +465,7 @@ export class Physics {
 }
 export type Input={source?:'touch'|'pad'|'keyboard',explicit?:boolean,runAllowed?:boolean,bicycle?:import('./things/bicycle-riding/index.ts').Levels,right:number,forward:number,run:boolean,jump:boolean,jumpHeld?:boolean,facing?:number}
 export class Walker {
+  effort?:{gated():boolean,resolve(mode:'normal'|'fast'|'mantle',duration:number,drive:number,metres:number,dive:number):void}
   x=0;y=0;z=0;heading=0;vx=0;vz=0;vy=0
   speed=0;phase=0;grounded=true;moving=0;running=0;land=0;elapsed=0
   easeTurnUntil=0
@@ -576,6 +577,7 @@ export class Walker {
       // Give the hands time to plant before starting the upward stroke.
       const lift=m.grip===undefined?k:Math.max(0,(k-.18)/.82)
       this.y=lerp(m.y,m.ty,smooth(0,.55,lift))+.085*Math.sin(Math.min(1,lift)*Math.PI)
+      this.effort?.resolve('mantle',dt,Math.max(0,Math.min(dt,m.start+.52-this.elapsed+dt)),0,0)
       if(k>=1){this.mantle=undefined;this.support=m.ledge;this.grounded=true}
       return
     }
@@ -592,7 +594,9 @@ export class Walker {
       if(input.jump&&mag>.1&&this.swimDepth===1&&this.dive<.13&&physics.roof(this.x,this.z,this.y)>silverLevel+1.65)this.dive=1
     }
     const stroke=1-.095*Math.cos(2*this.swimPhase)
-    const waterSpeed=this.dive>0?5.3+2.3*Math.sin(Math.PI*this.dive):(input.run?4.65:2.75)*stroke
+    const waterEffort=this.swimming?this.effort:undefined
+    const fast=input.run&&!waterEffort?.gated()
+    const waterSpeed=this.dive>0?5.3+2.3*Math.sin(Math.PI*this.dive):(fast?4.65:2.75)*stroke
     const velocity=(this.swimming?waterSpeed:Math.min(this.pace,input.run?5.8:1.93))/Math.max(1,mag)
     const f=Math.sin(yaw),c=Math.cos(yaw)
     const wx=(right*c-forward*f)*velocity,wz=(-forward*c-right*f)*velocity
@@ -626,6 +630,7 @@ export class Walker {
       if(hits.some(hit=>hit.blocked)){x=this.x;z=this.z}
     }
     const travelled=Math.hypot(x-this.x,z-this.z)
+    const propelled=mag>.1&&this.dive===0&&(x-this.x)*wx+(z-this.z)*wz>0
     this.x=x;this.z=z
     physics.walkY=this.y
     if(this.support&&!supported(this.support,x,z,-.31)){this.support=undefined;this.grounded=false}
@@ -660,5 +665,6 @@ export class Walker {
     this.running=smooth(2.3,5.4,this.speed)
     this.moving=smooth(.04,1.28,this.speed)
     this.phase+=Math.PI*2*travelled/lerp(1.62,3.79,this.running)
+    waterEffort?.resolve(fast?'fast':'normal',dt,propelled?dt:0,travelled,this.dive)
   }
 }
