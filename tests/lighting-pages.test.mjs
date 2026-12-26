@@ -79,3 +79,45 @@ test('shared ray lists verify every signed barrier before using a previous addre
  assert.deepEqual(row(0),positive)
  assert.deepEqual(row(2),[...positive.slice(0,-1),-positive.at(-1)])
 })
+
+test('a directional row preserves repeats and signed wall indices across every 32-bit boundary',()=>{
+ const p={x:0,y:1,z:0},walls=new Map()
+ for(let i=0;i<70;i++)walls.set({a:[1,-1],b:[1,1],base:0,top:2,r:.02},i)
+ for(const count of [31,32,33,64,65,1024]){
+  const refs=Array.from({length:count},(_,i)=>i%3?i%70:~(i%70))
+  const expected=refs.map(v=>v<0?-(70+2*~v):70+2*v)
+  const {data,offsets}=directions([{p,start:0,count}],walls,refs,70,256,100000)
+  const k=offsets.get(0)-256
+  for(const j of [4,12,20,28]){
+   const at=data[k+j]-256
+   assert.equal(data[at],count)
+   assert.deepEqual(Array.from(data.subarray(at+1,at+count+1)),expected)
+  }
+ }
+})
+
+test('dense lamp columns keep the exact vertical range and daylight order on both sides of zero',()=>{
+ const start=700,cell=10,pad=.005+257*cell*1e-6
+ const samples=Array.from({length:80},(_,i)=>({
+  p:{x:i*3%14-2,y:i*11%51-25,z:i*7%13-1},
+  s:{rangeM:3+i%9,gate:i%3?'owner':'automatic',effectiveCandela:i%4}
+ }))
+ const list=samples.map((_,i)=>4*i).reverse()
+ const {extra,cells}=refine(new Map([[0,list]]),samples,0,0,1,cell,start,50000)
+ assert.equal(cells.get(0),start)
+ const [bottom,height,across]=extra,stride=cell/across
+ for(let y=bottom;y<bottom+height;y++)for(let z=0;z<across;z++)for(let x=0;x<across;x++){
+  const row=4*(1+((y-bottom)*across+z)*across+x)
+  const expected=list.filter(k=>{
+   const {s,p}=samples[k/4],r=Math.max(5,s.rangeM)+pad
+   const d=(i,w,u)=>Math.max(0,i*w-u,u-(i+1)*w)
+   return d(x,stride,p.x)**2<=r*r-d(y,4,p.y)**2-d(z,stride,p.z)**2
+  })
+  const read=j=>Array.from(extra.subarray((extra[j]-start)*4,(extra[j]-start)*4+extra[j+1]))
+  assert.deepEqual(read(row),expected)
+  assert.deepEqual(read(row+2),expected.filter(k=>{
+   const {s}=samples[k/4]
+   return s.gate==='owner'&&s.effectiveCandela>0
+  }))
+ }
+})

@@ -11,13 +11,6 @@ const band=(s:number)=>Math.max(0,Math.min(7,Math.floor(s*4+4)))
 type Sample={p:Source['position'],start:number,count:number}
 export function directions(samples:Sample[],barriers:Map<Obstacle,number>,references:number[],walls:number,base:number,limit:number,
   focus?:Focus){
-  const shapes=Array.from(barriers.keys())
-  const counts=new Uint16Array(rows)
-  // Many neighbouring directions meet exactly the same walls. A slot
-  // points at a previous ordered row. Reuse it only after comparing every
-  // signed reference, so collisions simply cost a little more space.
-  const dictionary=new Uint32Array(16384)
-  let entries=new Int32Array(0)
   const offsets=new Map<number,number>()
   let data=new Float32Array(0),used=0
   const candidates=[]
@@ -25,26 +18,40 @@ export function directions(samples:Sample[],barriers:Map<Obstacle,number>,refere
     const {p,count}=samples[i]
     if(count>=12&&count<=1024)candidates.push({i,d:focus?(p.x-focus.x)**2+(p.z-focus.z)**2:0})
   }
-  candidates.sort((a,b)=>a.d-b.d)
-  candidate:for(const {i} of candidates){
+  if(!candidates.length||limit-base<=1+rows)return {offsets,data}
+  const shapes=Array.from(barriers.keys())
+  // Each of the 1024 possible references gets one bit. The extra row
+  // lets a vertical span end just beyond the final slope interval.
+  const counts=new Int16Array(rows+1),masks=new Uint32Array((rows+1)*32)
+  const keys=new Int32Array(1024),entries=new Int32Array(1024)
+  // Many neighbouring directions meet exactly the same walls. A slot
+  // points at a previous ordered row. Reuse it only after comparing every
+  // signed reference, so collisions simply cost a little more space.
+  const dictionary=new Uint32Array(16384)
+  let touched:Uint16Array|undefined
+  candidates.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0)
+  candidate:for(let q=0;q<candidates.length;q++){
+    const i=candidates[q].i
     const {p,start,count}=samples[i]
-    if(Math.max(Math.abs(p.x),Math.abs(p.y),Math.abs(p.z))>1e5)continue
+    const extent=Math.max(Math.abs(p.x),Math.abs(p.y),Math.abs(p.z))
+    if(extent>1e5)continue
     let length=1+rows
     const available=limit-base-used
     if(length>=available)break
-    // Keep one scratch row per direction. Each obstacle can appear
-    // at most once in a given direction, even for a full-height slab.
+    const words=(count+31)>>>5
+    masks.fill(0,0,(rows+1)*words)
     counts.fill(0)
-    if(entries.length<count*rows)entries=new Int32Array(rows*Math.min(1024,Math.max(count,64,entries.length/rows*2)))
+    const px=p.x,py=p.y,pz=p.z
     for(let j=start;j<start+count;j++){
       const ref=references[j],id=ref<0?~ref:ref,k=(ref<0?-1:1)*(walls+2*id)
       const w=shapes[id],slab=!!w.slab
-      const x=w.a[0]-p.x,z=w.a[1]-p.z,X=w.b[0]-p.x,Z=w.b[1]-p.z
+      const local=j-start,word=(local>>>5)*(rows+1),bit=1<<(local&31)
+      keys[local]=k
+      const x=w.a[0]-px,z=w.a[1]-pz,X=w.b[0]-px,Z=w.b[1]-pz
       // Expand to cover rounding in texture storage, ray subtraction,
       // division and bin selection. A floor uses its whole bounding box.
-      const pad=.002+.000001*Math.max(Math.abs(p.x),Math.abs(p.y),Math.abs(p.z),
-        Math.abs(x),Math.abs(z),Math.abs(X),Math.abs(Z),Math.abs(w.base),Math.abs(w.top))
-      const r=w.r+pad,lo=w.base-p.y-pad,hi=w.top-p.y+pad
+      const pad=.002+.000001*Math.max(extent,Math.abs(x),Math.abs(z),Math.abs(X),Math.abs(Z),Math.abs(w.base),Math.abs(w.top))
+      const r=w.r+pad,lo=w.base-py-pad,hi=w.top-py+pad
       for(let f=0;f<4;f++){
         const sign=f%2?-1:1
         const a=sign*(f<2?x:z),b=sign*(f<2?X:Z),u=f<2?z:x,v=f<2?Z:X
@@ -72,13 +79,22 @@ export function directions(samples:Sample[],barriers:Map<Obstacle,number>,refere
           const first=lo<=0&&near===0?0:band(lo/(lo<0?near:far))
           const last=hi>=0&&near===0?7:band(hi/(hi>0?near:far))
           const begin=(f*sides+col)*slopes
-          for(let y=first;y<=last;y++){
-            const row=begin+y,at=counts[row]++
-            length+=at===0?2:1
-            entries[row*count+at]=k
-          }
+          if(first>last)continue
+          // Toggle only the ends. Adjacent spans of the same obstacle
+          // cancel at their common boundary, including across wedges.
+          masks[word+begin+first]^=bit
+          masks[word+begin+last+1]^=bit
+          counts[begin+first]++
+          counts[begin+last+1]--
+          length+=last+1-first
         }
       }
+    }
+    let size=0
+    for(let j=0;j<rows;j++){
+      size+=counts[j]
+      counts[j]=size
+      if(size)length++
     }
     if(Math.min(limit-base,used+length)>data.length){
       const next=new Float32Array(Math.min(limit-base,Math.max(used+length,4096,data.length*2)))
@@ -88,33 +104,60 @@ export function directions(samples:Sample[],barriers:Map<Obstacle,number>,refere
     }
     // The leading count can restore the coarse list if the moving
     // lights ever need the last rows of the texture.
+    let recorded=0
     const mark=used
     data[used++]=count
     const header=used
     used+=rows
+    // If a single word is unchanged the preceding row is still in its
+    // dictionary slot. Only bypass the float comparison for exact indices.
+    const share=words===1&&walls>=0&&walls+2*shapes.length<=16777216
     for(let j=0;j<rows;j++){
-      const n=counts[j],first=j*count
+      const n=counts[j],prev=j&&counts[j-1]
       if(!n){data[header+j]=0;continue}
-      let hash=n
-      for(let k=first;k<first+n;k++)hash=(Math.imul(hash,16777619)^entries[k])|0
+      let hash=n,index=0
+      if(share&&prev&&!masks[j]){
+        masks[j]=masks[j-1]
+        data[header+j]=data[header+j-1]
+        continue
+      }
+      // Sweep set bits from low to high to preserve every reference's
+      // original position, including repeated or signed addresses.
+      for(let h=0;h<words;h++){
+        const row=h*(rows+1)+j
+        if(prev)masks[row]^=masks[row-1]
+        for(let m=masks[row];m;m&=m-1){
+          const k=keys[h*32+31-Math.clz32(m&-m)]
+          entries[index++]=k
+          hash=(Math.imul(hash,16777619)^k)|0
+        }
+      }
       const slot=hash&16383
       const prior=dictionary[slot]
       if(prior&&prior+n<used&&data[prior]===n){
         let k=0
-        while(k<n&&entries[first+k]===data[prior+1+k])k++
+        while(k<n&&entries[k]===data[prior+1+k])k++
         if(k===n){data[header+j]=base+prior;continue}
       }
       // Never publish half a table. Keep the coarse list for this light.
       if(used+n+1>limit-base){
         used=mark
-        dictionary.fill(0)
+        // The first rollback empties the dictionary. On consecutive
+        // failures only this attempt's writes need clearing.
+        if(touched)for(let i=0;i<recorded;i++)dictionary[touched[i]]=0
+        else{
+          dictionary.fill(0)
+          touched=new Uint16Array(rows)
+        }
         continue candidate
       }
+      if(touched)touched[recorded++]=slot
       dictionary[slot]=used
       data[header+j]=base+used
       data[used++]=n
-      for(let k=first;k<first+n;k++)data[used++]=entries[k]
+      for(let k=0;k<n;k++)data[used++]=entries[k]
     }
+    touched=undefined
     offsets.set(i,base+header)
   }
   return {offsets,data:data.subarray(0,used)}
