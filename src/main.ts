@@ -10,6 +10,7 @@ import {labs as utilityLabs} from './things/home-utilities-and-hvac/thing.ts'
 import {deskPose} from './things/desks-and-office-chairs-home/pose.ts'
 import {labs as deskLabs} from './things/desks-and-office-chairs-home/thing.ts'
 import {labs as plumbingLabs} from "./things/plumbing-fixtures/thing.ts"
+import {labs as officeLabs} from './things/office-furniture/thing.ts'
 import {worlds as restWorlds,labs as restLabs} from './things/furniture-interactions/thing.ts'
 import {labs as seatingLabs} from "./things/sofas-and-armchairs/thing.ts"
 import {smartCourts} from './things/smart-object-actions/thing.ts'
@@ -1502,6 +1503,7 @@ async function start(){
     get homeLightsQA(){return homeLightLabs.get(life)},
     get utilitiesQA(){return utilityLabs.get(life)},
     get homeDesksQA(){return deskLabs.get(life)},
+    get officeFurnitureQA(){return officeLabs.get(avatar)},
     get furnitureQA(){return restLabs.get(life)},
     get plumbingQA(){return plumbingLabs.get(life)},
     get softSeatingQA(){return seatingLabs.get(life)},
