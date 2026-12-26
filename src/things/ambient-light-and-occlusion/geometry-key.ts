@@ -13,6 +13,14 @@ export function geometryKey(){
     candidate?.push(n)
     index++
   }
+  // Snapshot intersects a box with this transformed bounding sphere.
+  // Admit all heights so walking uphill cannot evict a valid contributor.
+  function within(mesh:Mesh,x:number,z:number,radius:number){
+    sphere.copy(mesh.geometry.boundingSphere!).applyMatrix4(world)
+    const dx=Math.max(0,Math.abs(sphere.center.x-x)-radius)
+    const dz=Math.max(0,Math.abs(sphere.center.z-z)-radius)
+    return dx*dx+dz*dz<=sphere.radius*sphere.radius
+  }
   return {
     begin(x:number,z:number,revision:number|undefined){
       candidate=undefined;index=0
@@ -20,9 +28,26 @@ export function geometryKey(){
     },
     part(mesh:Mesh,door:boolean){
       value(door?1:0)
-      value(mesh.geometry.id);value(mesh.position.x);value(mesh.parent?.rotation.y);value(mesh.geometry.drawRange.count)
-      if(door){
-        value(mesh.parent?.position.x);value(mesh.parent?.position.z);value(mesh.material.opacity)
+      value(mesh.id);value(mesh.geometry.id)
+      value(mesh.position.x);value(mesh.position.y);value(mesh.position.z);value(mesh.rotation.y)
+      const p=mesh.parent
+      value(p?.position.x);value(p?.position.y);value(p?.position.z);value(p?.rotation.y)
+      value(mesh.geometry.drawRange.start);value(mesh.geometry.drawRange.count);value(mesh.material.opacity)
+    },
+    // Check the narrower footprint only after a change in the streamed
+    // scene. A camera turn can replace a distant building's geometry.
+    localPart(mesh:Mesh,door:boolean,x:number,z:number,radius:number){
+      mesh.updateWorldMatrix(true,false)
+      if(!mesh.geometry.boundingSphere)mesh.geometry.computeBoundingSphere()
+      if(mesh instanceof InstancedMesh){
+        for(let i=0;i<mesh.count;i++){
+          mesh.getMatrixAt(i,instance)
+          world.multiplyMatrices(mesh.matrixWorld,instance)
+          if(within(mesh,x,z,radius)){this.part(mesh,door);break}
+        }
+      }else{
+        world.copy(mesh.matrixWorld)
+        if(within(mesh,x,z,radius))this.part(mesh,door)
       }
     },
     parked(i:number,count:number){value(2);value(i);value(count)},
@@ -38,10 +63,7 @@ export function geometryKey(){
       for(let i=0;i<count;i++){
         mesh.getMatrixAt(i,instance)
         world.multiplyMatrices(mesh.matrixWorld,instance)
-        sphere.copy(g.boundingSphere!).applyMatrix4(world)
-        const dx=Math.max(0,Math.abs(sphere.center.x-x)-radius)
-        const dz=Math.max(0,Math.abs(sphere.center.z-z)-radius)
-        if(dx*dx+dz*dz>sphere.radius*sphere.radius)continue
+        if(!within(mesh,x,z,radius))continue
         value(3);value(mesh.id);value(g.id);value(i)
         value(g.drawRange.start);value(g.drawRange.count);value(mesh.material.opacity)
         for(let j=0;j<16;j++)value(world.elements[j])

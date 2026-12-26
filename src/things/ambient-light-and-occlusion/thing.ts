@@ -47,7 +47,7 @@ export default {
     const releases=new Map<T.Material,()=>void>(),listeners=new Map<string,(revision:number)=>void>()
     let cache:Atlas|undefined,segments:Segment[]=[],dirty=true,closed=false,lost=false,busy=false
     let contacts:ReturnType<typeof contactWriter>|undefined
-    const geometry=geometryKey()
+    const geometry=geometryKey(),localGeometry=geometryKey(),parking=geometryKey()
     let revision=0,commit='',failure='',generation=0,cost=0,peak=0
     let mode='active',debug=0,started=0,fault=''
     let pending:ReturnType<typeof request>|undefined,staged:Result|undefined
@@ -88,7 +88,8 @@ export default {
       return (cache?.data.byteLength??0)+(u.ambientSoil.value?4194300:0)
     }
     function release(){
-      cancel();cast=undefined;resident=[];objects=[];parked.clear();generation++;dirty=true;geometry.clear();commit=''
+      cancel();cast=undefined;resident=[];objects=[];parked.clear();generation++;dirty=true;commit=''
+      geometry.clear();localGeometry.clear();parking.clear();fleetRows=undefined
       cache?.map.dispose();cache=undefined;contacts=undefined;segments=[];u.probeDoorCount.value=0
       u.ambientSoil.value?.dispose();u.ambientSoil.value=u.ambientMap.value=null
       for(const free of releases.values())free()
@@ -190,11 +191,22 @@ export default {
           }
           if(!sheet){
             const dynamic=leaves(panes,p,u)
+            const buildingsChanged=dirty||geometry.changed()
+            if(buildingsChanged){
+              cast=undefined
+              localGeometry.begin(X,Z,ctx.ground.surfaces?.revision)
+              for(let i=0;i<visible;i++){
+                const m=objects[i],kind=kindOf(m)
+                if(kind==='built'&&!m.geometry.attributes.bough||kind==='door')
+                  localGeometry.localPart(m,kind==='door',X,Z,pageRadius)
+              }
+            }
             const fleet=fleets.get(ctx.ground)
             // Direct probe rays reach beyond the baked page. Rebuild
             // their index whenever the fleet publishes a new placement.
             if(fleetRows!==fleet?.parked){fleetRows=fleet?.parked;cast=undefined}
             parked.clear()
+            parking.begin(X,Z,undefined)
             if(fleet)for(let i=0;i<fleet.parked.length;i++){
               const count=fleet.parked[i]
               if(!count)continue
@@ -202,18 +214,19 @@ export default {
                 const m=part?fleet.panes[i]:fleet.bins[i]
                 if(m&&eligible(m)&&m.visible){
                   parked.set(m,count);objects[visible++]=m
-                  geometry.vehicles(m,count,X,Z,pageRadius)
+                  parking.vehicles(m,count,X,Z,pageRadius)
                 }
               }
-              if(!fleet.bins[i])geometry.parked(i,count)
+              if(!fleet.bins[i])parking.parked(i,count)
             }
             objects.length=visible
             const last=resident
             resident=objects;objects=last
-            if(dirty||geometry.changed()){
+            if(dirty||parking.changed()||buildingsChanged&&localGeometry.changed()){
               scope(id,'surfaces',()=>refresh(resident,{x:X,z:Z,y:p.y},dynamic))
-              geometry.commit();dirty=false
+              parking.commit();dirty=false
             }
+            if(buildingsChanged){geometry.commit();localGeometry.commit()}
           }
           // The sheet is drawn first during an aerial cross-fade. Commit
           // before either pass, so both see the same completed generation.

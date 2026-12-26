@@ -127,6 +127,48 @@ test('only changed page inputs request another bake, including sliding doors, vi
   await ready(12)
 })
 
+test('a distant building changing detail cannot cancel a local lighting update',async t=>{
+  const {scene,ground,batches,player,render,qa}=setup(t)
+  const material=new T.MeshLambertMaterial()
+  tracked.set(material,{kind:'built',active:()=>true,compile:material.onBeforeCompile})
+  const building=new T.Mesh(new T.BoxGeometry(4,2,4),material)
+  const frame=new T.Group()
+  frame.position.x=160
+  frame.add(building);scene.add(frame)
+  const check=async(n,size)=>{
+    render()
+    await qa.ready('applied')
+    assert.equal(batches.length,n)
+    assert.equal(batches.at(-1).length,size)
+  }
+  render()
+  building.geometry=new T.BoxGeometry(2,2,2)
+  await check(1,0)
+  building.visible=false
+  await check(1,0)
+  building.visible=true
+  await check(1,0)
+  building.position.x=-79
+  await check(2,1) // Only the near edge is inside.
+  building.geometry=new T.BoxGeometry(.5,.5,.5)
+  await check(3,0)
+  player.x=11
+  await check(4,1)
+  ground.surfaces.revision++
+  await check(5,1)
+  const group=new T.InstancedMesh(new T.BoxGeometry(),material,2)
+  group.setMatrixAt(0,new T.Matrix4().makeTranslation(400,0,0))
+  group.setMatrixAt(1,new T.Matrix4().makeTranslation(0,0,0))
+  scene.add(group)
+  await check(6,2)
+  group.visible=false
+  await check(7,1)
+  frame.position.z=130
+  await check(8,0)
+  building.position.z=-120
+  await check(9,1)
+})
+
 test('the parked fleet only invalidates lighting when the local rows change',async t=>{
   const {scene,ground,batches,render,qa}=setup(t)
   const group=new T.Group(),body=new T.InstancedMesh(new T.BoxGeometry(2,2,4),new T.MeshLambertMaterial(),6)
