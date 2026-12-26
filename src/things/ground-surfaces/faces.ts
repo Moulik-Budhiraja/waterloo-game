@@ -125,6 +125,7 @@ export class Faces {
  get buckets(){return this.cells??this.rows}
  private parts:Part[]=[]
  private owners?:Uint16Array
+ private centres?:Float64Array
  private recent?:{x:number,z:number,k:number,id:number,y:number}
  private precise?:Map<number,V[]>
  private geometry:BufferGeometry
@@ -252,7 +253,8 @@ export class Faces {
   // point. Cache scalars on the immutable tile, never a caller's object.
   const last=this.recent
   if(last&&last.x===x&&last.z===z&&last.k===k)return {id:last.id,y:last.y,part:this.part(last.id)}
-  let hit=this.inside(k,x,z)
+  const mid=last&&Number.isInteger(x)&&(x&1)&&Number.isInteger(z)&&(z&1)
+  let hit=mid?this.centre(k,x,z):this.inside(k,x,z)
   // An open stair or excavation can own the positive side of a grid
   // line. Its closed rim still belongs to the adjacent supporting face.
   const west=Number.isInteger(x)&&!(x&1),north=Number.isInteger(z)&&!(z&1)
@@ -260,6 +262,24 @@ export class Faces {
   if(north)hit=higher(hit,this.inside(k-256,x,z))
   if(west&&north)hit=higher(hit,this.inside(k-257,x,z))
   if(last&&hit){last.x=x;last.z=z;last.k=k;last.id=hit.id;last.y=hit.y}
+  return hit
+ }
+ // Vehicle sweeps repeatedly ask for the exact centre of each 2 m
+ // cell. Only sealed geometry has this cache. Store numbers so the
+ // caller can change the returned hit without changing later results.
+ private centre(k:number,x:number,z:number){
+  const table=this.centres??=new Float64Array(512*5)
+  // Direct-mapped slots. Check the full key and both coordinates,
+  // since several points can share a key. An odd x is never zero.
+  const i=(Math.imul(k,0x9e3779b1)>>>23)*5
+  if(table[i]===x&&table[i+1]===z&&table[i+2]===k){
+   const id=table[i+3]
+   if(id<0)return
+   return {id,y:table[i+4],part:this.part(id)}
+  }
+  const hit=this.inside(k,x,z)
+  table[i]=x;table[i+1]=z;table[i+2]=k
+  table[i+3]=hit?hit.id:-1;table[i+4]=hit?hit.y:0
   return hit
  }
  private inside(k:number,x:number,z:number):Hit|undefined{

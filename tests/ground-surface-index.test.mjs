@@ -232,6 +232,68 @@ test('packed contacts keep insertion order, holes, adjacent support and exact ti
  assert.throws(()=>sheet.remap(new Int32Array()),/published tile/)
 })
 
+test('cell centre contacts keep exact heights, tie order and independence across tiles and key collisions',()=>{
+ const index=new Surfaces()
+ function tile(dy){
+  const geometry=new BufferGeometry(),sheet=new Faces(geometry),raw=new Faces(geometry)
+  const pos=[],parts=[]
+  function add(k,x,z,y,id,rank){
+   const part={id,rank,code:3,ring:[]}
+   const n=parts.length
+   for(const target of [raw,sheet])target.add(k,n,part)
+   parts.push(part)
+   pos.push(x-1,y,z-1,x-1,y+.155,z+1,x+1,y+.581,z-1)
+  }
+  add(0,1,1,dy,'grass',2)
+  add(0,1,1,dy,'walk',3)
+  add(-257,-1,-1,dy+2,'other',1)
+  add(1,1,1,dy+4,'same-centre',1)
+  add(0,513,-1,dy+7,'same-key',1)
+  add(2,5,1,dy,'separate',1)
+  geometry.setAttribute('position',new Float32BufferAttribute(pos,3))
+  geometry.setIndex(Array.from({length:pos.length/3},(_,i)=>i))
+  sheet.seal()
+  return {sheet,raw}
+ }
+ const {sheet,raw}=tile(0)
+ for(let pass=0;pass<3;pass++)for(const p of [[0,1,1],[-257,-1,-1],[0,1,1],[1,1,1],[0,513,-1],[0,1,1],[0,1+1e-6,1],[2,5,1],[0,1,1],[0,0,1],[2,1,1],[0,1,1]]){
+  const actual=sheet.locate(...p),expected=raw.locate(...p)
+  assert.deepEqual(actual,expected)
+  if(actual){
+   assert.equal(actual.part,expected.part)
+   actual.id=-1;actual.y=99
+  }
+ }
+ index.tiles.set('0_0',sheet)
+ const h=index.height(1,1)
+ assert.equal(sheet.locate(0,1,1).part.id,'walk')
+ index.original=true
+ assert.equal(index.height(1,1),undefined)
+ index.original=false
+ index.revision++
+ const next=tile(3)
+ index.tiles.set('0_0',next.sheet)
+ assert.equal(index.height(1,1),next.raw.locate(0,1,1).y)
+ assert.notEqual(index.height(1,1),h)
+ index.tiles.delete('0_0')
+ assert.equal(index.height(1,1),undefined)
+})
+
+test('editable and precise centre probes see the latest triangle coordinates',()=>{
+ for(const precise of [false,true]){
+  const g=new BufferGeometry(),sheet=new Faces(g,precise)
+  const pos=[[0,0,0],[0,0,2],[2,0,0]]
+  g.setAttribute('position',new Float32BufferAttribute(pos.flat(),3))
+  g.setIndex([0,1,2])
+  sheet.add(0,0,{id:'ground',code:3,ring:[]},pos)
+  if(precise)sheet.seal()
+  assert.equal(sheet.locate(0,1,1).y,0)
+  const height=precise?.5+1e-11:.5
+  for(let i=0;i<3;i++){g.attributes.position.setY(i,height);pos[i][1]=height}
+  assert.equal(sheet.locate(0,1,1).y,height)
+ }
+})
+
 test('cell runs preserve scattered IDs, wide keys and the longest contiguous lists',()=>{
  const sheet=new Faces(new BufferGeometry()),part={id:'walk',code:3,ring:[]}
  const run=(first,count)=>Uint32Array.from({length:count},(_,i)=>first+i)
