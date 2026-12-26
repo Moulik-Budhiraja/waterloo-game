@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {Box3,Matrix3,Matrix4,Quaternion,Vector3 as V} from 'three'
 import {Grid} from '../src/geo.ts'
 import {Body,currentBounds,spinFromMomentum} from '../src/things/physics-and-ragdoll/body.ts'
+import {anatomicalJoint} from '../src/things/physics-and-ragdoll/articulation.ts'
 import {at,manifold,pair,separation,world} from '../src/things/physics-and-ragdoll/collision.ts'
 import {rotateTensor,solid} from '../src/things/physics-and-ragdoll/shapes.ts'
 import {k,solve,transfer} from '../src/things/physics-and-ragdoll/impulses.ts'
@@ -139,6 +140,33 @@ test('world inertia and spin match full rotations, including in-place tensor upd
     b.inverse.invert()
     spinFromMomentum(b)
     assert.deepEqual(b.w,b.momentum.clone().applyMatrix3(b.inverse))
+  }
+})
+
+test('an off-centre joint transfers the same impulse and torque at each sweep',()=>{
+  const arms=()=>[body('a',[-1,.125,.5],{mass:3,velocity:[.5,.1,-.2],spin:[.2,.1,-.3]}),
+    body('b',[1,.5,0],{mass:7,velocity:[-.3,.7,.4],spin:[-.1,.12,.08]})]
+  const [a,b]=arms(),[l,r]=arms(),pivot=new V(.25,-.5,.25)
+  const joint=anatomicalJoint(a,b,'ArmL',pivot,{knee:2,elbow:2})
+  joint.prepare()
+  function effective(body){
+    const {x,y,z}=pivot.clone().sub(body.p)
+    const skew=new Matrix3().set(0,-z,y,z,0,-x,-y,x,0)
+    const m=skew.clone().multiply(body.inverse).multiply(skew).multiplyScalar(-1)
+    for(const i of [0,4,8])m.elements[i]+=body.im
+    return m
+  }
+  const inverse=effective(l),other=effective(r)
+  for(let i=0;i<9;i++)inverse.elements[i]+=other.elements[i]
+  inverse.invert()
+  for(let i=0;i<12;i++){
+    const impulse=l.pointVelocity(pivot).sub(r.v).sub(r.w.clone().cross(pivot.clone().sub(r.p))).applyMatrix3(inverse)
+    transfer(l,r,pivot,pivot,impulse)
+    joint.solve()
+    for(const key of ['v','w','momentum']){
+      assert.deepEqual(a[key],l[key])
+      assert.deepEqual(b[key],r[key])
+    }
   }
 })
 

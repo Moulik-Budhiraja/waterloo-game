@@ -84,11 +84,19 @@ export function anatomicalJoint(a:Body,b:Body,name:string,anchor:V,limits:Limits
     if(!a.im||!b.im||!a.moving&&!b.moving)return
     // Solve all three anchor axes as a block. The impulse acts on both
     // mass centres and the two moment arms, never just on a child.
-    j.crossVectors(a.w,left).add(a.v).sub(b.v).sub(k.crossVectors(b.w,right)).applyMatrix3(inverse)
-    a.v.addScaledVector(j,-a.im);b.v.addScaledVector(j,b.im)
-    a.twist(k.crossVectors(j,left));b.twist(k.crossVectors(right,j))
+    const {w:u,v:va,momentum:ma}=a,{w:v,v:vb,momentum:mb}=b
+    const x=u.y*left.z-u.z*left.y+va.x-vb.x-(v.y*right.z-v.z*right.y)
+    const y=u.z*left.x-u.x*left.z+va.y-vb.y-(v.z*right.x-v.x*right.z)
+    const z=u.x*left.y-u.y*left.x+va.z-vb.z-(v.x*right.y-v.y*right.x)
+    const e=inverse.elements
+    const dx=e[0]*x+e[3]*y+e[6]*z,dy=e[1]*x+e[4]*y+e[7]*z,dz=e[2]*x+e[5]*y+e[8]*z
+    va.x-=dx*a.im;va.y-=dy*a.im;va.z-=dz*a.im
+    vb.x+=dx*b.im;vb.y+=dy*b.im;vb.z+=dz*b.im
+    ma.x+=dy*left.z-dz*left.y;ma.y+=dz*left.x-dx*left.z;ma.z+=dx*left.y-dy*left.x
+    mb.x+=right.y*dz-right.z*dy;mb.y+=right.z*dx-right.x*dz;mb.z+=right.x*dy-right.y*dx
+    spinFromMomentum(a);spinFromMomentum(b)
     relative.subVectors(b.w,a.w)
-    if(inside(here,relative.length()*dt*.5))return
+    if(cone&&inside(here,relative.length()*dt*.5))return
     turn(here,relative.applyQuaternion(backward),dt,predicted)
     const outward=excess(predicted).sub(correction)
     if(outward.dot(relative.subVectors(b.w,a.w))<0&&outward.lengthSq()>1e-14)couple(outward.divideScalar(dt))

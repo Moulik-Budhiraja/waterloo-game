@@ -29,14 +29,21 @@ export function rotation(a:Rotation=[0,0,0,1]){
   check(a.length===4&&a.every(Number.isFinite)&&Math.hypot(...a)>1e-12,'invalid rotation')
   return new Q(...a).normalize()
 }
-const basis=new M()
 export function rotateTensor(m:M,q:Q,out=new M()){
-  // R I Rᵀ only needs the rotational 3 by 3 basis.
   const {x,y,z,w}=q,x2=x+x,y2=y+y,z2=z+z
   const xx=x*x2,xy=x*y2,xz=x*z2,yy=y*y2,yz=y*z2,zz=z*z2
   const wx=w*x2,wy=w*y2,wz=w*z2
-  const r=basis.set(1-(yy+zz),xy-wz,xz+wy,xy+wz,1-(xx+zz),yz-wx,xz-wy,yz+wx,1-(xx+yy))
-  return out.multiplyMatrices(r,m).multiply(r.transpose())
+  // Rotate the rows first, then the columns. Keep R I Rᵀ in that
+  // order, including when the input and output are the same tensor.
+  const a=1-(yy+zz),b=xy-wz,c=xz+wy,d=xy+wz,e=1-(xx+zz),f=yz-wx,g=xz-wy,h=yz+wx,i=1-(xx+yy)
+  const t=m.elements,r=out.elements
+  const ax=a*t[0]+b*t[1]+c*t[2],ay=a*t[3]+b*t[4]+c*t[5],az=a*t[6]+b*t[7]+c*t[8]
+  const bx=d*t[0]+e*t[1]+f*t[2],by=d*t[3]+e*t[4]+f*t[5],bz=d*t[6]+e*t[7]+f*t[8]
+  const cx=g*t[0]+h*t[1]+i*t[2],cy=g*t[3]+h*t[4]+i*t[5],cz=g*t[6]+h*t[7]+i*t[8]
+  r[0]=ax*a+ay*b+az*c;r[3]=ax*d+ay*e+az*f;r[6]=ax*g+ay*h+az*i
+  r[1]=bx*a+by*b+bz*c;r[4]=bx*d+by*e+bz*f;r[7]=bx*g+by*h+bz*i
+  r[2]=cx*a+cy*b+cz*c;r[5]=cx*d+cy*e+cz*f;r[8]=cx*g+cy*h+cz*i
+  return out
 }
 function diagonal(x:number,y:number,z:number){return new M().set(x,0,0,0,y,0,0,0,z)}
 function add(m:M,n:M,scale:number){
