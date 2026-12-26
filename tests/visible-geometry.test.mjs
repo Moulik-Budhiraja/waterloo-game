@@ -4,6 +4,7 @@ import {
   Bone,BufferGeometry,Float32BufferAttribute,Frustum,Matrix4,Mesh,MeshBasicMaterial,
   MeshDepthMaterial,OrthographicCamera,PerspectiveCamera,Skeleton,SkinnedMesh,Uint16BufferAttribute,Vector3
 } from 'three'
+import {WebGLAttributes} from 'three/src/renderers/webgl/WebGLAttributes.js'
 import {clipSurfaces,rigidSurface,sourceVersion} from '../src/things/level-of-detail/clip.ts'
 import {outsidePose,actorSurface} from '../src/things/level-of-detail/skin.ts'
 
@@ -124,6 +125,61 @@ test('successive compact draws share staging and restore the right bytes on a ca
   assert.equal(new Set(submitted.map(v=>v.storage)).size,1)
   assert.notDeepEqual(submitted[0].copy,submitted[2].copy)
   assert.deepEqual(submitted[0].copy,submitted[3].copy)
+})
+
+test('the shadow and player share one upload until their visible ranges change or overlap',()=>{
+  const mesh=street(),raw=mesh.geometry.index.array,depth=new MeshDepthMaterial()
+  const eye=new OrthographicCamera(-5,5,4,-4,.1,110),sun=eye.clone()
+  eye.position.set(-16,0,49)
+  sun.position.set(24,0,49)
+  let gpu,data,writes=0
+  const gl={createBuffer:()=>({}),bindBuffer(){},
+    bufferData(_,array){data=array.slice();writes++},
+    bufferSubData(_,offset,array,first=0,count=array.length-first){
+      data.set(array.subarray(first,first+count),offset/array.BYTES_PER_ELEMENT)
+      writes++
+    }}
+  gpu=WebGLAttributes(gl)
+  const target={renderBufferDirect(c,s,g){
+    const {start,count}=g.drawRange
+    gpu.update(g.index,0x8893)
+    assert.deepEqual(data.slice(start,start+count),g.index.array.slice(start,start+count))
+    return data.slice(start,start+count)
+  }}
+  clipSurfaces(target)
+  const submit=c=>{
+    c.updateMatrixWorld()
+    const result=target.renderBufferDirect(c,null,mesh.geometry,c===sun?depth:mesh.material,mesh,null)
+    assert.equal(raw,mesh.geometry.index.array)
+    return result
+  }
+  const a=submit(eye),b=submit(sun),initial=writes
+  assert.notDeepEqual(a,b)
+  for(let i=0;i<5;i++){
+    assert.deepEqual(submit(eye),a)
+    assert.deepEqual(submit(sun),b)
+  }
+  assert.equal(writes,initial)
+  gpu=WebGLAttributes(gl)
+  assert.deepEqual(submit(sun),b)
+  assert.deepEqual(submit(eye),a)
+  assert.equal(writes,initial+1)
+  eye.left=-50;eye.right=50;eye.updateProjectionMatrix()
+  for(let i=0;i<3;i++){
+    assert.deepEqual(submit(eye),raw)
+    assert.deepEqual(submit(sun),b)
+  }
+  eye.left=-5;eye.right=5;eye.updateProjectionMatrix()
+  assert.deepEqual(submit(eye),a)
+  assert.deepEqual(submit(sun),b)
+  for(let i=0;i<90;i++){
+    const c=i%2?eye:sun
+    c.position.x=30*Math.cos(i*.4)
+    c.right=5+i%41
+    c.left=-c.right
+    c.updateProjectionMatrix()
+    submit(c)
+  }
 })
 
 test('joint bounds handle moving limbs, blended poses across the view, shadows and invalid weights',()=>{

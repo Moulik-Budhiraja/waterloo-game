@@ -1,4 +1,4 @@
-import {BufferAttribute,Frustum,Matrix4,SkinnedMesh,type BufferGeometry,type Material,type WebGLRenderer} from 'three'
+import {BufferAttribute,Frustum,Matrix4,MeshDepthMaterial,SkinnedMesh,type BufferGeometry,type Material,type WebGLRenderer} from 'three'
 import {outsidePose} from './skin.ts'
 
 // Only the city and ground materials promise that their vertices remain
@@ -35,8 +35,8 @@ function blocks(index:ArrayIndex,position:BufferAttribute){
       boxes[a+3+j]=Math.max(boxes[b+3+j],boxes[b+9+j])
     }
   }
-  const frustum=new Frustum(),projection=new Matrix4(),planes=frustum.planes
-  let low=0,high=0,first=true,selected:number[]=[],previous:number[]=[]
+  const frustum=new Frustum(),planes=frustum.planes
+  let low=0,high=0,selected:number[]=[]
   function visit(node:number,from:number,to:number,mask:number){
     if(from>=high||to<=low)return
     const b=6*node
@@ -56,24 +56,29 @@ function blocks(index:ArrayIndex,position:BufferAttribute){
     if(selected[selected.length-1]===start)selected[selected.length-1]=end
     else selected.push(start,end)
   }
-  return (matrix:Matrix4,start:number,end:number)=>{
-    if(!first&&start===low&&end===high&&projection.equals(matrix))return
-    frustum.setFromProjectionMatrix(projection.copy(matrix))
-    low=start;high=end
+  return (view:View,matrix:Matrix4,start:number,end:number)=>{
+    if(start===view.low&&end===view.high&&view.projection.equals(matrix))return
+    frustum.setFromProjectionMatrix(view.projection.copy(matrix))
+    low=view.low=start;high=view.high=end
     selected.length=0
     visit(1,0,leaves*span,63)
-    if(!first&&previous.length===selected.length&&previous.every((v,i)=>v===selected[i]))return
-    first=false
-    const result=selected
+    const previous=view.ranges
+    if(previous.length===selected.length&&previous.every((v,i)=>v===selected[i]))return
+    view.ranges=selected
     selected=previous
-    previous=result
-    return result
+    view.resident=false
+    view.count=0
+    for(let j=0;j<view.ranges.length;j+=2)view.count+=view.ranges[j+1]-view.ranges[j]
   }
 }
 
+function view(){
+  return {projection:new Matrix4(),low:-1,high:-1,ranges:[] as number[],resident:false,start:0,count:0}
+}
+type View=ReturnType<typeof view>
 type Stream={
   array:ArrayIndex,position:BufferAttribute,version:number,source:number,upload:number,
-  select:ReturnType<typeof blocks>,ranges?:number[],start:number,count:number
+  select:ReturnType<typeof blocks>,eye:View,shadow:View,packed:boolean
 }
 const streams=new WeakMap<BufferAttribute,Stream>()
 // WebGL tracks streaming uploads with the attribute's version. An upload
@@ -82,35 +87,52 @@ export function sourceVersion(index:BufferAttribute|null){
   const entry=index&&streams.get(index)
   return entry&&entry.upload===index?.version?entry.source:index?.version
 }
-function refresh(s:Stream,index:BufferAttribute,selection:number[]){
-  const compact=selection.length>2
-  const changed=compact||s.ranges
-  s.start=selection[0]??0
-  s.count=selection.length?selection[1]-s.start:0
-  s.ranges=compact?selection:undefined
-  if(compact){
-    s.start=s.count=0
-    for(let j=0;j<selection.length;j+=2)s.count+=selection[j+1]-selection[j]
-  }
-  if(changed){
+
+// Pack the street and sun selections from opposite ends of the existing
+// buffer. A small shadow needn't evict a whole building between every two
+// player draws. If they overlap, only the current selection stays resident.
+function refresh(s:Stream,index:BufferAttribute,current:View){
+  const other=current===s.eye?s.shadow:s.eye
+  const fits=current.count+other.count<=index.count
+  const packed=current.ranges.length>2||fits&&other.ranges.length>2
+  if(!packed){
+    current.start=current.ranges[0]
+    other.resident=other.ranges.length===2
+    if(other.resident)other.start=other.ranges[0]
+    if(s.packed){
+      index.clearUpdateRanges()
+      index.needsUpdate=true
+    }
+  }else{
+    const keep=other.resident&&s.packed&&fits
+    other.resident=fits&&other.count>0
+    s.eye.start=0
+    s.shadow.start=index.count-s.shadow.count
     index.clearUpdateRanges()
-    if(compact)index.addUpdateRange(0,s.count)
+    index.addUpdateRange(current.start,current.count)
+    if(other.resident&&!keep)index.addUpdateRange(other.start,other.count)
     index.needsUpdate=true
-    s.upload=index.version
   }
+  current.resident=true
+  s.packed=packed
+  s.upload=index.version
 }
 
 // WebGL copies the submitted bytes synchronously. Keep one staging buffer
 // per renderer, not a spare full-sized element array for every city block.
 function staging(){
   let buffer=new ArrayBuffer(0)
-  return (array:ArrayIndex,ranges:number[])=>{
+  return ({array,eye,shadow}:Stream)=>{
     if(buffer.byteLength<array.byteLength)buffer=new ArrayBuffer(2**Math.ceil(Math.log2(array.byteLength)))
     const out=array instanceof Uint16Array?new Uint16Array(buffer,0,array.length):new Uint32Array(buffer,0,array.length)
-    let offset=0
-    for(let j=0;j<ranges.length;j+=2){
-      out.set(array.subarray(ranges[j],ranges[j+1]),offset)
-      offset+=ranges[j+1]-ranges[j]
+    for(const view of [eye,shadow]){
+      if(!view.resident)continue
+      const {ranges}=view
+      let offset=view.start
+      for(let j=0;j<ranges.length;j+=2){
+        out.set(array.subarray(ranges[j],ranges[j+1]),offset)
+        offset+=ranges[j+1]-ranges[j]
+      }
     }
     return out
   }
@@ -131,25 +153,26 @@ export function clipSurfaces(renderer:WebGLRenderer){
       start<0||start%3||end%3||('wireframe' in material&&material.wireframe)){
       if(index&&stream){
         streams.delete(index)
-        if(stream.ranges){index.clearUpdateRanges();index.needsUpdate=true}
+        if(stream.packed){index.clearUpdateRanges();index.needsUpdate=true}
       }
       return draw.call(renderer,camera,scene,g,material,o,group)
     }
     let s=stream
     if(!s||s.position!==position||s.version!==position.version||s.array!==index.array||s.upload!==index.version){
       const source=sourceVersion(index)!
-      if(s?.ranges){index.clearUpdateRanges();index.needsUpdate=true}
+      if(s?.packed){index.clearUpdateRanges();index.needsUpdate=true}
       s={array:index.array,position,version:position.version,source,upload:index.version,
-        select:blocks(index.array,position),start:0,count:0}
+        select:blocks(index.array,position),eye:view(),shadow:view(),packed:false}
       streams.set(index,s)
     }
     matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(o.matrixWorld)
-    const selection=s.select(matrix,start,end)
-    if(selection)refresh(s,index,selection)
-    if(!s.count)return
+    const current=material instanceof MeshDepthMaterial?s.shadow:s.eye
+    s.select(current,matrix,start,end)
+    if(!current.count)return
+    if(!current.resident)refresh(s,index,current)
     const count=range.count
-    if(s.ranges)index.array=stage(s.array,s.ranges)
-    g.setDrawRange(s.start,s.count)
+    if(s.packed)index.array=stage(s)
+    g.setDrawRange(current.start,current.count)
     try{return draw.call(renderer,camera,scene,g,material,o,group)}
     finally{index.array=s.array;g.setDrawRange(start,count)}
   }
