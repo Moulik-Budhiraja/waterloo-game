@@ -322,6 +322,26 @@ test('pose bounds refresh on movement, rotation and recentering while public swe
   assert.ok(first.max.x<2)
 })
 
+test('a warm chassis query tracks motion, rotation and shifted mass without dropping a kerb',()=>{
+  const chassis=body('driver',[0,0,0])
+  const kerb=body('kerb',[1.025,0,0],{owner:'world',mode:'static',group:'world',
+    parts:[{id:'end',shape:{kind:'sphere',radius:.01}}]})
+  let reads=0
+  const space=new Space(()=>{reads++;return [kerb]})
+  const hits=t=>space.pairs(t,undefined,[chassis],[]).map(p=>p.b.handle.id)
+  assert.deepEqual(hits(0),[])
+  chassis.v.x=1.8
+  assert.deepEqual(hits(.01),['kerb'])
+  chassis.properties({centre:[.02,0,0],inertia:[1,1,1]},1,false)
+  assert.deepEqual(hits(.01),[])
+  chassis.q.setFromAxisAngle(new V(0,1,0),.08)
+  assert.deepEqual(hits(.01),['kerb'])
+  assert.equal(reads,1)
+  chassis.p.x=3
+  assert.deepEqual(hits(.01),[])
+  assert.equal(reads,2)
+})
+
 test('old snapshots stay immutable through mass, centre and shape changes',()=>{
   const service=new PhysicsService()
   const {handle}=service.registerBody({owner:'prop',id:'crate',position:[0,1,0],parts:[part],mass:2})

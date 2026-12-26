@@ -1,4 +1,4 @@
-import {Vector3 as V,type Box3} from 'three'
+import {Vector3 as V,Quaternion as Q,type Box3} from 'three'
 import {Body,accepts,angular,compare,currentBounds,dt,idOf,keyOrder,type Handle} from './body.ts'
 import {at,manifold,pair,pairOrder,probe,sweepTime,tolerance,type Pair} from './collision.ts'
 import {check,compound,rotation,vec,type Lobe,type Pose,type Shape,type Vec} from './shapes.ts'
@@ -70,6 +70,42 @@ class Bodies extends Map<string,Body>{
     return this.groups.get(owner)??[]
   }
 }
+type RoadRange={lo:number,hi:number,min:number,max:number}
+type Corridor={bounds:Box3,planes:Plane[],faces:{body:Body,box:Box3}[],ranges:RoadRange[],q:Q,lobe:Lobe,center:V}
+const inverse=new Q(),localAxis=new V(),roadPadding=new V(.33,.08,.33),margins=[.035,.06,.32]
+function projected(){return {lo:Infinity,hi:-Infinity,min:0,max:0}}
+function plane(axis:V){return {axis,min:0,max:0}}
+// Keep a conservative swept interval along each chassis axis. Reuse
+// the local projection until the chassis rotates or its geometry changes.
+function containsChassis(entry:Corridor,a:Body,l:Lobe,time:number,pad:number,opening=false){
+  const rotate=opening||entry.lobe!==l||entry.center!==a.center||!entry.q.equals(a.q)
+  let fits=true
+  if(rotate){
+    entry.lobe=l;entry.center=a.center;entry.q.copy(a.q)
+    inverse.copy(a.q).invert()
+  }
+  for(let i=0;i<3;i++){
+    const limit=entry.planes[i],axis=limit.axis,row=entry.ranges[i]
+    if(rotate){
+      const local=localAxis.copy(axis).applyQuaternion(inverse)
+      let lo=Infinity,hi=-Infinity
+      for(let j=0;j<l.vertices.length;j++){
+        const k=l.vertices[j].dot(local)
+        lo=Math.min(lo,k);hi=Math.max(hi,k)
+      }
+      row.lo=lo;row.hi=hi
+    }
+    const start=a.p.dot(axis),drift=a.v.dot(axis)*time,accel=a.acceleration.dot(axis)*time*time/2
+    const low=start+row.lo-pad,high=start+row.hi+pad
+    row.min=low+Math.min(0,drift)+Math.min(0,accel)
+    row.max=high+Math.max(0,drift)+Math.max(0,accel)
+    if(opening){
+      limit.min=low-margins[i]+Math.min(0,drift)+Math.min(0,accel)
+      limit.max=high+margins[i]+Math.max(0,drift)+Math.max(0,accel)
+    }else if(row.min<limit.min||row.max>limit.max)fits=false
+  }
+  return fits
+}
 function sortedPair(l:Pair,r:Pair){return l.a.rank-r.a.rank||pairOrder(l,r)}
 export class Space {
   reach?:(box:Box3)=>void
@@ -124,7 +160,7 @@ export class Space {
   solving=false
   endStep(){this.nearby.clear();this.solving=false;this.order=undefined}
   // A chassis tests the same swept road faces repeatedly within a frame.
-  road=new Map<Body,{bounds:Box3,planes:Plane[],faces:{body:Body,box:Box3}[]}>()
+  road=new Map<Body,Corridor>()
   // Append directly to the sorted pass's output. A limb can query the
   // same faces several times per tick, once per impact split.
   private addFaces(result:Pair[],a:Body,x:Lobe,box:Box3,time:number){
@@ -148,48 +184,34 @@ export class Space {
       return
     }
     let entry=this.road.get(a)
-    // Keep a conservative swept interval along each chassis axis. On a
-    // grade, an axis-aligned box alone contains much of the road below
-    // the floor pan, as well as both kerbs outside the side walls.
     const l=a.lobes[0],pad=l.radius+(time?a.angularSpeed(time)*time*l.reach:0)+.0021
-    const inverse=a.q.clone().invert()
-    const range=(axis:V,margin=0)=>{
-      const local=axis.clone().applyQuaternion(inverse)
-      let lo=Infinity,hi=-Infinity
-      for(const v of l.vertices){
-        const k=v.dot(local)
-        lo=Math.min(lo,k);hi=Math.max(hi,k)
-      }
-      const start=a.p.dot(axis),drift=a.v.dot(axis)*time,accel=a.acceleration.dot(axis)*time*time/2
-      return {axis,min:start+lo-pad-margin+Math.min(0,drift)+Math.min(0,accel),
-        max:start+hi+pad+margin+Math.max(0,drift)+Math.max(0,accel)}
-    }
-    let limits=entry?.bounds.containsBox(box)?entry.planes.map(({axis})=>range(axis)):undefined
-    if(!entry||!limits||
-      limits.some(({min,max},i)=>min<entry!.planes[i].min||max>entry!.planes[i].max)){
-      const bounds=box.clone().expandByVector(new V(.33,.08,.33))
-      const planes=[new V(0,1,0),new V(1,0,0),new V(0,0,1)].map((n,i)=>range(n.applyQuaternion(a.q),[.035,.06,.32][i]))
-      entry={bounds,planes,faces:entries(this.world(bounds,planes,a),0)}
+    if(!entry||!entry.bounds.containsBox(box)||!containsChassis(entry,a,l,time,pad)){
+      const bounds=box.clone().expandByVector(roadPadding)
+      const planes=[plane(new V(0,1,0).applyQuaternion(a.q)),plane(new V(1,0,0).applyQuaternion(a.q)),plane(new V(0,0,1).applyQuaternion(a.q))]
+      entry={bounds,planes,faces:[],ranges:[projected(),projected(),projected()],q:a.q.clone(),lobe:l,center:a.center}
+      containsChassis(entry,a,l,time,pad,true)
+      entry.faces=entries(this.world(bounds,planes,a),0)
       this.road.set(a,entry)
-      if(!entry.faces.length)return
-      limits=planes.map(({axis})=>range(axis))
     }
-    for(const f of entry.faces)if(f.box.intersectsBox(box)){
+    candidate:for(let i=0;i<entry.faces.length;i++){
+      const f=entry.faces[i]
+      if(!f.box.intersectsBox(box))continue
       const lobe=f.body.lobes[0]
       if(l.clearance&&a.wheelPlane&&f.body.handle.id.startsWith('terrain/')){
         const {point,normal}=a.wheelPlane
         const height=normal.dot(point)+l.clearance-normal.dot(f.body.p)
         if(lobe.vertices.every(v=>normal.dot(v)<height))continue
       }
-      if(limits.every(({axis,min,max})=>{
-        const origin=f.body.p.dot(axis)
+      for(let k=0;k<3;k++){
+        const axis=entry.planes[k].axis,{min,max}=entry.ranges[k],origin=f.body.p.dot(axis)
         let lo=Infinity,hi=-Infinity
-        for(const v of lobe.vertices){
-          const k=v.dot(axis)+origin
-          lo=Math.min(lo,k);hi=Math.max(hi,k)
+        for(let j=0;j<lobe.vertices.length;j++){
+          const projection=lobe.vertices[j].dot(axis)+origin
+          lo=Math.min(lo,projection);hi=Math.max(hi,projection)
         }
-        return hi+lobe.radius>=min&&lo-lobe.radius<=max
-      }))for(const y of f.body.lobes)result.push(this.candidate(a,f.body,x,y))
+        if(!(hi+lobe.radius>=min&&lo-lobe.radius<=max))continue candidate
+      }
+      for(const y of f.body.lobes)result.push(this.candidate(a,f.body,x,y))
     }
   }
   world:World
