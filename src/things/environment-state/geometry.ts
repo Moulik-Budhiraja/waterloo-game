@@ -1,6 +1,6 @@
 import {sourceVersion} from '../level-of-detail/clip.ts'
 import {Grid} from '../../geo.ts'
-import {Box3,Matrix4,Mesh,InstancedMesh,Vector3,type Object3D,type BufferAttribute,type InterleavedBufferAttribute} from 'three'
+import {Box3,BufferAttribute,Matrix4,Mesh,InstancedMesh,Vector3,type Object3D,type InterleavedBufferAttribute} from 'three'
 import type {Context} from '../feature-modules/index.ts'
 import type {Room} from '../../room.ts'
 import type {Terrain} from '../../terrain.ts'
@@ -10,6 +10,7 @@ import {ground,type Point,type Site} from './local.ts'
 
 export type World={terrain:Terrain,groups:Set<Object3D>,grass:Object3D}
 export const worlds=new WeakMap<object,World>()
+const identity=new Matrix4()
 // Keep one integer per triangle reference, shared with the drawing geometry.
 // A height bound answers most outdoor queries without touching any vertices.
 function index(mesh:Mesh,bounds:Box3){
@@ -26,8 +27,18 @@ function index(mesh:Mesh,bounds:Box3){
   const a=new Vector3(),b=new Vector3(),c=new Vector3(),matrix=new Matrix4()
   const instances=mesh instanceof InstancedMesh?mesh.count:1
   const transforms:Matrix4[]=[]
+  // The terrain and most building batches already store world coordinates.
+  // Custom, normalized, interleaved and instanced attributes keep their readers.
+  const direct=!(mesh instanceof InstancedMesh)&&mesh.matrixWorld.equals(identity)&&
+    position instanceof BufferAttribute&&position.itemSize===3&&!position.normalized&&
+    position.array instanceof Float32Array&&position.getX===BufferAttribute.prototype.getX&&
+    position.getY===BufferAttribute.prototype.getY&&position.getZ===BufferAttribute.prototype.getZ&&
+    (!ix||!ix.normalized&&ix.itemSize===1&&ix.getX===BufferAttribute.prototype.getX)
   function vertex(v:Vector3,i:number){
-    v.fromBufferAttribute(position,ix?ix.getX(i):i).applyMatrix4(matrix)
+    if(direct){
+      const k=3*(ix?ix.array[i]:i),xyz=position.array
+      v.set(xyz[k],xyz[k+1],xyz[k+2])
+    }else v.fromBufferAttribute(position,ix?ix.getX(i):i).applyMatrix4(matrix)
   }
   function face(i:number){vertex(a,i);vertex(b,i+1);vertex(c,i+2)}
   // Store the cell rectangle temporarily, so the second pass can fill
@@ -89,11 +100,14 @@ type Patch={
 }
 export function roofs(groups:Set<Object3D>,ignore?:Object3D){
   const meshes=new Map<Mesh,Patch>(),regions=new Grid<Patch>(32)
-  let revision=0,cycle=0
+  let revision=0,cycle=0,seen=0,rebuild=false
   const d=96/448
+  const offsets=[-d,d]
+  const cell=(v:number)=>Math.floor(v/regions.size)
   function visit(m:Object3D){
     if(m===ignore||!(m instanceof Mesh)||!m.geometry.attributes.position)return
     const p=meshes.get(m),g=m.geometry,position=g.attributes.position
+    if(p?.seen!==cycle)seen++
     const version='data' in position?position.data.version:position.version
     const poses=m instanceof InstancedMesh?m.instanceMatrix:undefined
     const instances=poses?.version??0,count=m instanceof InstancedMesh?m.count:1
@@ -104,25 +118,33 @@ export function roofs(groups:Set<Object3D>,ignore?:Object3D){
     const source=m instanceof InstancedMesh?m:g
     if(poses&&(!p||p.position!==position||version!==p.version))g.computeBoundingBox()
     source.computeBoundingBox()
-    meshes.set(m,{mesh:m,bounds:source.boundingBox!.clone().applyMatrix4(m.matrixWorld),matrix:m.matrixWorld.clone(),
+    // A swinging door usually stays in the same broad-phase cells. Replace
+    // its bounds and triangle index without re-inserting every city mesh.
+    const bounds=source.boundingBox!.clone().applyMatrix4(m.matrixWorld)
+    if(!p||cell(p.bounds.min.x-d)!==cell(bounds.min.x-d)||cell(p.bounds.min.z-d)!==cell(bounds.min.z-d)||
+      cell(p.bounds.max.x+d)!==cell(bounds.max.x+d)||cell(p.bounds.max.z+d)!==cell(bounds.max.z+d))rebuild=true
+    const next={mesh:m,bounds,matrix:m.matrixWorld.clone(),hit:undefined,
       position,version,indices:g.index,order:sourceVersion(g.index),poses,instances,count,glass,
-      start:g.drawRange.start,length:g.drawRange.count,seen:cycle})
+      start:g.drawRange.start,length:g.drawRange.count,seen:cycle}
+    if(p)Object.assign(p,next)
+    else meshes.set(m,next)
     revision++
   }
   function sync(){
-    const before=revision
+    seen=0
     cycle++
     for(const root of groups){
       root.updateWorldMatrix(true,true)
       root.traverse(visit)
     }
-    for(const [m,p] of meshes)if(p.seen!==cycle){meshes.delete(m);revision++}
-    if(revision!==before){
+    if(seen<meshes.size)for(const [m,p] of meshes)if(p.seen!==cycle){meshes.delete(m);revision++;rebuild=true}
+    if(rebuild){
       regions.cells.clear()
       for(const p of meshes.values()){
         const {min,max}=p.bounds
         regions.addBox(p,[min.x,min.z,max.x,max.z],d)
       }
+      rebuild=false
     }
     return revision
   }
@@ -141,8 +163,9 @@ export function roofs(groups:Set<Object3D>,ignore?:Object3D){
       return clear
     }
     const centre=hit(x,z)
-    if(centre)for(const a of [-d,d])for(const b of [-d,d]){
-      if(hit(x+a,z)&&hit(x,z+b)&&hit(x+a,z+b))return {exposure:'covered' as const,clearSky:centre===1}
+    if(centre)for(const a of offsets){
+      if(!hit(x+a,z))continue
+      for(const b of offsets)if(hit(x,z+b)&&hit(x+a,z+b))return {exposure:'covered' as const,clearSky:centre===1}
     }
     return {exposure:'open' as const,clearSky:true}
   }

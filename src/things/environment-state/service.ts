@@ -26,7 +26,7 @@ export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Con
     requireValid(!reading)
   }
   const ordered=(map:Map<string,Layer>)=>[...map].sort(([a],[b])=>Number(a==='capture')-Number(b==='capture')).map(([,l])=>l)
-  const merged=(surface?:string,list=active)=>merge(...list.flatMap(l=>[l.global,l.local.get(surface??'')??{}]))
+  const merged=(surface?:string,list=active):Pins=>list.length?merge(...list.flatMap(l=>[l.global,l.local.get(surface??'')??{}])):{}
   const describe=(list:Layer[])=>[...new Set(list.flatMap(l=>[...l.local.keys()]))].sort().map(surface=>({surface,values:merged(surface,list)}))
   // Keep the appearance and the physical patch together, including held takes.
   const presentations=new WeakMap<Pins,Presentation>()
@@ -66,7 +66,7 @@ export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Con
   }
   let basis:ReturnType<typeof base>,provided:Pins={},presentation:Presentation|undefined
   function resolveAt(b:ReturnType<typeof base>,epoch:number,provider:Pins,pins:Pins){
-    const combined=merge(provider,pins)
+    const combined=Object.keys(pins).length?merge(provider,pins):provider
     const result=resolve(b.raw,clock.at(epoch),b.report,b.manual,b.cached,combined,
       pins.precipitation===undefined&&pins.rateMmH===undefined?presentation:undefined,pins.sky!==undefined,pins)
     const {origins}=result.reading
@@ -207,8 +207,16 @@ export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Con
       light:pins.light??Math.max(daylight,live.has('light')?0:site.light??0)}
     function apply(patch:Pins,source:string){
       const fields={...sample.origins}
-      for(const k of Object.keys(patch))if(!Object.hasOwn(pins,k))fields[k]=source
-      const effective=Object.fromEntries(Object.entries(patch).filter(([k])=>!Object.hasOwn(pins,k)))
+      // The reader still runs for every point. Its validated patch can be
+      // applied directly unless an override masks one of the returned fields.
+      let effective=patch
+      for(const k of Object.keys(patch) as (keyof Pins)[]){
+        if(!Object.hasOwn(pins,k))fields[k]=source
+        else{
+          if(effective===patch)effective={...patch}
+          delete effective[k]
+        }
+      }
       sample={...sample,...effective,origins:fields,estimates:sample.estimates.filter(k=>!Object.hasOwn(patch,k))}
     }
     for(const slot of ['wind-field','surface-weather-layer','light'] as const){
