@@ -11,6 +11,7 @@ import {banquet,chapelChair,renChair,unitedChair,vanstoneSeat} from './west-banq
 import {equipment} from "./fitness.ts"
 import {fountainMass} from './drinking-fountain.ts'
 import * as T from 'three'
+import {furnitureBatch} from './things/level-of-detail/furnishings.ts'
 import {Batch,BRICK,GLASS,LIGHT,MARKET,PAINT,PLASTER,STACK,SLATS,STEEL,STONE,TERMINAL,UPHOLSTERY,WOOD,tint,type V} from './mesh.ts'
 import {random} from './geo.ts'
 export const ink=0x242c31,ivory=0xe4e1d7,oak=0xc28752,mahogany=0x794526,silver=0xb2b9ba,teal=0x1b6571,amber=0xedb62a,red=0xac3430
@@ -336,6 +337,7 @@ export class Furnishings {
       mesh.castShadow=true;mesh.receiveShadow=true
       instances.forEach((m,i)=>mesh.setMatrixAt(i,m))
       mesh.computeBoundingSphere()
+      furnitureBatch(mesh)
       g.add(mesh)
     }
   }
