@@ -86,19 +86,71 @@ export function transport(model:Model,path:Ray,layers:readonly Layer[]=[],steps=
   return {T:rgb(i=>Math.max(T[i],Math.exp(-80))*(T[i]===0?0:1)),I:rgb(i=>I[i])}
 }
 
+// All level-ground flux queries use the same 24 paths. Store integration
+// distances and densities once. Only the transmission and path integrals
+// depend on visibility. Keep double precision and transport's operation order.
+const rays=24,steps=24
+function groundPath(i:number){
+  const f=(i+.5)/rays,r=Math.sqrt(f),a=i*2.39996323
+  const {dir,length}=ray(0,[r*Math.cos(a),Math.sqrt(1-f),r*Math.sin(a)])
+  const column=()=>new Float64Array(steps)
+  const distance=column(),height=column(),air=column(),haze=column(),span=column()
+  let start=0
+  for(let j=0;j<steps;j++){
+    const u=(j+1)/steps,end=length*(u*u*u)
+    distance[j]=(start+end)*.5
+    height[j]=heightAt(0,dir[1],distance[j])
+    air[j]=density(height[j],scaleR)
+    haze[j]=density(height[j],scaleM)
+    span[j]=end-start
+    start=end
+  }
+  return {dir,distance,height,air,haze,span,T:[1,1,1],
+    pass:new Float64Array(steps*3),integral:new Float64Array(steps*3)}
+}
+let paths:ReturnType<typeof groundPath>[]|undefined,lastM:number|undefined
+function prepare(m:number){
+  const all=paths??=Array.from({length:rays},(_,i)=>groundPath(i))
+  if(Object.is(lastM,m))return all
+  for(const {air,haze,span,T,pass,integral} of all){
+    T.fill(1)
+    for(let j=0;j<steps;j++){
+      const dust=m*haze[j]
+      for(let c=0;c<3;c++){
+        const ext=air[j]*R[c]+dust,tau=ext*span[j]
+        pass[j*3+c]=T[c]
+        integral[j*3+c]=ext?-Math.expm1(-tau)/ext:span[j]
+        T[c]*=transmit(tau)
+      }
+    }
+  }
+  lastM=m
+  return all
+}
+
 // Cosine-weighted sky flux / pi, excluding the direct solar disc.
 // The flux for a level Lambertian terminal depends only on solar altitude
 // and optical profile. No dependence on view direction or world bearing.
 export function groundReturn(model:Model):RGB{
   if(model.ground)return model.ground
-  const total=[0,0,0],count=24
-  const y=model.sun[1],sun:RGB=[Math.sqrt(Math.max(0,1-y*y)),y,0]
-  const vertical={...model,sun}
-  for(let i=0;i<count;i++){
-    const f=(i+.5)/count,r=Math.sqrt(f),a=i*2.39996323
-    const path=ray(0,[r*Math.cos(a),Math.sqrt(1-f),r*Math.sin(a)])
-    const {I}=transport(vertical,path,[],24)
-    for(let c=0;c<3;c++)total[c]+=I[c]
+  const {m,table,rayleigh,mie}=model,y=model.sun[1],sun:RGB=[Math.sqrt(Math.max(0,1-y*y)),y,0]
+  const total=[0,0,0],exposure=gain(y),fill=ambient(model)
+  const beam:[number,number,number]=[0,0,0],sky:[number,number,number]=[0,0,0]
+  for(const {dir,distance,height,air,haze,T,pass,integral} of prepare(m)){
+    const mu=dot(dir,sun),p=phase(mu),I=[0,0,0]
+    for(let j=0;j<steps;j++){
+      const d=distance[j],z=height[j],r=air[j],dust=m*haze[j]
+      const cosine=clamp((earth*y+d*mu)/(earth+z),-1,1)
+      const direct=sunlight(z,cosine,m,beam,r,haze[j]),indirect=diffuse(table,z,cosine,sky)
+      for(let c=0;c<3;c++){
+        const base=r*R[c]+dust
+        const molecular=rayleigh===false?0:r*R[c],mist=mie===false?0:.9*dust
+        const single=direct[c]*(molecular*p.rayleigh+mist*p.mie)
+        const multiple=indirect[c]*(molecular+mist)
+        I[c]+=pass[j*3+c]*((single+multiple)*exposure[c]+base*fill[c])*integral[j*3+c]
+      }
+    }
+    for(let c=0;c<3;c++)total[c]+=I[c]+T[c]*fill[c]
   }
-  return rgb(i=>.18*total[i]/count)
+  return rgb(i=>.18*total[i]/rays)
 }
