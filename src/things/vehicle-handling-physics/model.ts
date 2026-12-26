@@ -212,7 +212,7 @@ export function solve(r:HandlingRow,cg:Vec,s:ReturnType<typeof initial>,b:Body,s
     const drive=(front?r.drive:1-r.drive)/2,hand=!front&&s.hand>0
     const I=r.I+(input.engine!==false&&drive&&!s.shifting&&!hand?r.Ie*ratio**2/(r.drive===0||r.drive===1?2:4):0)
     const brake=(burnout?(front?1:0):front?r.split:1-r.split)*s.brake*r.brake*r.m*g*r.R/2+(hand?2*r.μ*mc*g*r.R*s.hand:0)
-    const drag=s.brake&&input.engine!==false&&pedal<.05?
+    const drag=running&&pedal<.05?
       (r.curve==='motor'?.10:.07)*r.m*g*r.R*clamp(speed/3,-1,1):0
     const share=drive*torque,bound=Math.abs(share)+50
     const coupling=clamp(.012*Math.abs(share)*delta[front?0:1],-bound,bound)
@@ -260,5 +260,11 @@ export function solve(r:HandlingRow,cg:Vec,s:ReturnType<typeof initial>,b:Body,s
   const down=aeroLoad(r,b,speed)
   air.multiplyScalar(-.6*r.CdA*air.length())
   if(down)air.add(new V(...down.force))
-  return {samples,force:air.toArray(),torque:down?.torque}
+  const moment=new V(...(down?.torque??[0,0,0]))
+  if(!guide&&loaded>=3&&Math.hypot(speed,side)>4){
+    const limit=(s.hand?60:14)*rad
+    const catchUp=clamp((Math.abs(s.slideAngle)-limit)/(10*rad),0,1)
+    moment.y-=3*b.mass*b.tensor.elements[4]*b.w.y*catchUp
+  }
+  return {samples,force:air.toArray(),torque:moment.toArray()}
 }
