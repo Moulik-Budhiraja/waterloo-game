@@ -29,6 +29,22 @@ function influence(p:BufferAttribute,i:BufferAttribute,w:BufferAttribute){
 type Cache={v:number,i:BufferAttribute,w:BufferAttribute,iv:number,wv:number,joints?:Joint[]}
 const cache=new WeakMap<BufferAttribute,Cache>()
 const frustum=new Frustum(),matrix=new Matrix4(),boneMatrix=new Matrix4(),toWorld=new Matrix4(),extent=new Box3()
+// For an affine joint, each world bound comes from the box corner
+// selected by the signs of one row. Keep Three's order of operations.
+function extreme(row:number,a:Vector3,b:Vector3){
+  const e=matrix.elements,x=e[row],y=e[row+4],z=e[row+8]
+  return x*(x<0?b.x:a.x)+y*(y<0?b.y:a.y)+z*(z<0?b.z:a.z)+e[row+12]
+}
+function jointBounds(box:Box3){
+  const e=matrix.elements
+  if(e[3]===0&&e[7]===0&&e[11]===0&&e[15]>0){
+    const {min:a,max:b}=box,w=1/e[15],{min,max}=extent
+    min.set(extreme(0,a,b)*w,extreme(1,a,b)*w,extreme(2,a,b)*w)
+    max.set(extreme(0,b,a)*w,extreme(1,b,a)*w,extreme(2,b,a)*w)
+    if(Number.isFinite(min.x+min.y+min.z+max.x+max.y+max.z))return
+  }
+  extent.copy(box).applyMatrix4(matrix)
+}
 export function outsidePose(mesh:SkinnedMesh,camera:Camera){
   if(Array.isArray(mesh.material)||!people.has(mesh.material)||mesh.geometry.morphAttributes.position)return false
   const {position:p,skinIndex:i,skinWeight:w}=mesh.geometry.attributes
@@ -51,7 +67,7 @@ export function outsidePose(mesh:SkinnedMesh,camera:Camera){
     if(bone>=mesh.skeleton.bones.length)return false
     boneMatrix.fromArray(transforms,16*bone)
     matrix.multiplyMatrices(toWorld,boneMatrix).multiply(mesh.bindMatrix)
-    extent.copy(box).applyMatrix4(matrix)
+    jointBounds(box)
     const {min,max}=extent
     for(let j=0;j<6;j++){
       if(!(mask&(1<<j)))continue
