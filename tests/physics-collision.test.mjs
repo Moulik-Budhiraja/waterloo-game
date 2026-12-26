@@ -102,6 +102,31 @@ test('an unversioned floor can change its overlay and individual corner heights 
   assert.equal(world(region).length,1)
 })
 
+test('support reports follow a live material and moved ground without changing earlier snapshots',()=>{
+  let material='hard'
+  const floor=body('tread',[0,-.25,0],{mode:'static',owner:'world',group:'world'})
+  Object.defineProperty(floor.lobes[0],'material',{get:()=>material})
+  const service=new PhysicsService(()=>[floor]),hits=[]
+  service.on('support',e=>hits.push(e))
+  const result=service.registerBody({owner:'player',id:'test',position:[0,.2,0],
+    parts:[{id:'ball',shape:{kind:'sphere',radius:.2}}]})
+  assert(result.ok)
+  const read=()=>service.read(result.handle).support.transform
+  service.advance(1/120)
+  const first=read()
+  service.advance(1/120)
+  assert.equal(read(),first)
+  material='road'
+  floor.p.x=.05
+  floor.q.setFromAxisAngle(new V(0,1,0),.07)
+  service.advance(1/120)
+  assert.deepEqual(hits.map(e=>e.materials),[['hard','hard'],['hard','hard'],['hard','road']])
+  assert.equal(hits[0].parts,hits[1].parts)
+  assert.deepEqual(read(),floor.pose())
+  assert.deepEqual(first,{position:[0,-.25,0],orientation:[0,0,0,1]})
+  assert.ok(Object.isFrozen(first.position)&&Object.isFrozen(first.orientation))
+})
+
 test('cached barriers still follow live grids, proxy filters, room levels and in-place edits',()=>{
   const ctx=scene(),world=liveWorld(ctx),grid=new Grid(1)
   const line={a:[0,1],b:[2,1],base:0,top:2,r:.1}

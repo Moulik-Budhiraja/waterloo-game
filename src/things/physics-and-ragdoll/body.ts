@@ -188,8 +188,12 @@ export class Body {
     this.seed()
   }
   finite(){
-    return [this.p,this.v,this.w,this.acceleration,this.torque,this.momentum].every(v=>Number.isFinite(v.lengthSq()))&&
-      Number.isFinite(this.q.lengthSq())&&this.inverse.elements.every(Number.isFinite)
+    if(!Number.isFinite(this.p.lengthSq())||!Number.isFinite(this.v.lengthSq())||!Number.isFinite(this.w.lengthSq())||
+      !Number.isFinite(this.acceleration.lengthSq())||!Number.isFinite(this.torque.lengthSq())||
+      !Number.isFinite(this.momentum.lengthSq())||!Number.isFinite(this.q.lengthSq()))return false
+    const e=this.inverse.elements
+    for(let i=0;i<e.length;i++)if(!Number.isFinite(e[i]))return false
+    return true
   }
   pose(){return transform(this.p,this.q)}
   private shapeState?:{mass:number,lobes:Lobe[],tensor:M,origin:V,center:Vec,inertia:number[],parts:string[]}

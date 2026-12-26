@@ -3,7 +3,8 @@ import {axes,clamp,cross,delta,type Geometry,type Lobe} from './shapes.ts'
 import {Body,compare,keyOrder} from './body.ts'
 
 type Gap={gap:number,n:V,l:Geometry,r:Geometry,points?:{point:V,id:string}[]}
-type Witness={pa:V,pb:V,qa:Q,qb:Q,ca:V,cb:V,offset:number,result?:Gap,prediction?:Gap,partial?:boolean,keys?:Map<string,string>}
+type Witness={pa:V,pb:V,qa:Q,qb:Q,ca:V,cb:V,offset:number,result?:Gap,prediction?:Gap,partial?:boolean,keys?:Map<string,string>,
+  tag?:{materials:[string,string],parts:[string,string][]}}
 type Sweep={a:Body,b:Body,x:Lobe,y:Lobe,witness?:Witness,fixed?:boolean,hit?:Gap}
 export type Pair=Sweep&{key:string,parent:string}
 export function pair(a:Body,b:Body,x:Lobe,y:Lobe):Pair{

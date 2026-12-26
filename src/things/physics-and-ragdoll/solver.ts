@@ -6,7 +6,7 @@ import {delta,type Vec} from './shapes.ts'
 import {islands} from './islands.ts'
 import {Space} from './space.ts'
 
-type Episode={pair:Pair,id:string,clear:number,hit:boolean,resting:boolean,exit?:number}
+type Episode={pair:Pair,id:string,clear:number,last?:number,hit:boolean,resting:boolean,exit?:number}
 export type EventKind='release'|'contactBegin'|'contactEnd'|'impact'|'support'|'supportChange'|'slide'|'roll'|
   'sleep'|'wake'|'jointBreak'|'removed'|'fault'|'down'|'brace'|'lift'|'low'|'recovered'|'interrupted'|'regionMissing'
 export type Event=Readonly<{
@@ -20,6 +20,15 @@ export type Event=Readonly<{
 }>
 export const surfaceKey=(a:string,b:string)=>JSON.stringify(a<b?[a,b]:[b,a])
 const firstVelocity=new V(),secondVelocity=new V(),reversed=new V()
+function supportPose(b:Body,previous?:Support){
+  if(b.mode==='static'&&previous?.body===b.handle){
+    const {position:p,orientation:q}=previous.transform
+    if(q&&Object.is(p[0],b.p.x)&&Object.is(p[1],b.p.y)&&Object.is(p[2],b.p.z)&&
+      Object.is(q[0],b.q.x)&&Object.is(q[1],b.q.y)&&Object.is(q[2],b.q.z)&&Object.is(q[3],b.q.w))
+      return previous.transform
+  }
+  return b.pose()
+}
 export class Solver {
   observed?:(kind:EventKind)=>boolean
   contact?:(p:Pair,s:ReturnType<typeof at>,material:Material,joints:Joint[])=>void
@@ -296,48 +305,62 @@ export class Solver {
       if(!graph.has(b))graph.set(b,new Set())
       graph.get(a)!.add(b);graph.get(b)!.add(a)
     }
-    const close=new Set<string>()
     const supportEvents=!this.observed||this.observed('support')
     const slideEvents=!this.observed||this.observed('slide'),rollEvents=!this.observed||this.observed('roll')
     const report=supportEvents||slideEvents||rollEvents
     for(const p of pairs){
       const {a,b,x,y}=p,s=at(p)
       if(s.gap>.002)continue
-      close.add(p.parent)
+      const episode=this.episodes.get(p.parent)
+      if(episode)episode.last=this.tick
       if(s.gap>.0011||sensor(p))continue
       link(a,b)
-      if(!report&&(a.rig&&a.rig===b.rig||Math.abs(s.n.y)<.5))continue
-      let point:V|undefined
-      const support=(body:Body,below:Body,normal:V,part:string)=>{
-        if(!body.mobile||normal.y<.5||body.rig&&body.rig===below.rig)return
-        if(!below.mobile&&!below.moving)anchors.add(body)
-        if((supports.get(body)?.normal[1]??-1)>=normal.y)return
-        point??=manifold(p,s)[0].point
-        supports.set(body,freezeSupport({body:below.handle,part,normal:normal.toArray(),point:point.toArray(),
-          velocity:below.pointVelocity(point,firstVelocity).toArray(),transform:below.pose()}))
+      // Only one of the two opposite normals can support weight. Keep
+      // the same contact point for the support and all its reports.
+      const vertical=Math.abs(s.n.y)>=.5
+      if(!report&&(!vertical||a.rig&&a.rig===b.rig))continue
+      let hit:Vec|undefined,point:V|undefined
+      if(vertical&&(!a.rig||a.rig!==b.rig)){
+        const down=s.n.y<0,body=down?a:b,below=down?b:a
+        if(body.mobile){
+          if(!below.mobile&&!below.moving)anchors.add(body)
+          if((supports.get(body)?.normal[1]??-1)<Math.abs(s.n.y)){
+            const normal=down?reversed.copy(s.n).negate():s.n
+            point=manifold(p,s)[0].point
+            hit=point.toArray()
+            supports.set(body,freezeSupport({body:below.handle,part:down?y.id:x.id,normal:normal.toArray(),point:hit,
+              velocity:below.pointVelocity(point,firstVelocity).toArray(),transform:supportPose(below,body.support)}))
+          }
+        }
       }
-      support(a,b,reversed.copy(s.n).negate(),y.id);support(b,a,s.n,x.id)
       if(!report)continue
       point??=manifold(p,s)[0].point
-      const materials:[string,string]=[x.material,y.material]
+      const left=x.material,right=y.material
       const slip=slideEvents?a.pointVelocity(point,firstVelocity).sub(b.pointVelocity(point,secondVelocity)).projectOnPlane(s.n).length():0
-      const supported=supportEvents&&Math.abs(s.n.y)>=.5
+      const supported=supportEvents&&vertical
       const rolling=rollEvents&&firstVelocity.subVectors(a.w,b.w).projectOnPlane(s.n).length()>1e-5
       if(!supported&&!(slip>1e-5)&&!rolling)continue
-      // The three reports describe the same contact. The handles are
-      // immutable already. Freeze the shared copies just once per pair.
-      const parts:[string,string][]=[[x.id,y.id]],hit=point.toArray(),normal=s.n.toArray()
-      Object.freeze(materials);Object.freeze(parts[0]);Object.freeze(parts);Object.freeze(hit);Object.freeze(normal)
-      const fields={a:a.handle,step:this.tick,substep:this.substep,time:Math.max(0,this.tick-1)*dt+this.substep,
-        b:b.handle,materials,parts,point:hit,normal}
-      if(supported)this.events.push(Object.freeze({kind:'support',...fields}))
-      if(slip>1e-5)this.events.push(Object.freeze({kind:'slide',...fields,slip}))
-      if(rolling)this.events.push(Object.freeze({kind:'roll',...fields}))
+      // Parts are stable across solves, but a live ground material can
+      // change on the same face. Recheck it before sharing frozen arrays.
+      let tag=p.witness?.tag
+      if(!tag||tag.materials[0]!==left||tag.materials[1]!==right||tag.parts[0][0]!==x.id||tag.parts[0][1]!==y.id){
+        const parts:[string,string][]=[[x.id,y.id]],materials:[string,string]=[left,right]
+        Object.freeze(materials);Object.freeze(parts[0]);Object.freeze(parts)
+        tag={materials,parts}
+        if(p.witness)p.witness.tag=tag
+      }
+      if(!hit){hit=point.toArray();Object.freeze(hit)}
+      const normal=s.n.toArray()
+      Object.freeze(normal)
+      const {materials,parts}=tag,step=this.tick,substep=this.substep,time=Math.max(0,step-1)*dt+substep
+      if(supported)this.events.push(Object.freeze({kind:'support',a:a.handle,step,substep,time,b:b.handle,materials,parts,point:hit,normal}))
+      if(slip>1e-5)this.events.push(Object.freeze({kind:'slide',a:a.handle,step,substep,time,b:b.handle,materials,parts,point:hit,normal,slip}))
+      if(rolling)this.events.push(Object.freeze({kind:'roll',a:a.handle,step,substep,time,b:b.handle,materials,parts,point:hit,normal}))
     }
     for(const j of this.space.joints.values())if(!j.a.suspended&&!j.b.suspended)link(j.a,j.b)
     for(const [key,e] of this.episodes){
       if(e.pair.a.suspended||e.pair.b.suspended)continue
-      if(close.has(key))e.clear=0
+      if(e.last===this.tick)e.clear=0
       else if(++e.clear>=2)this.close(key)
     }
     for(const [b,neighbours] of this.previous)if(b.suspended)graph.set(b,neighbours)
