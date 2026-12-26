@@ -65,15 +65,54 @@ function floorImage(faces:PageFaces,floor:Float32Array,x:number,z:number){
   return anchors
 }
 
+// Triangle.closestPointToPoint's vertex, edge and interior regions, with
+// the three edges shared across all texels. Preserve its projection order.
+function closest(a:T.Vector3,b:T.Vector3,c:T.Vector3,ab:T.Vector3,ac:T.Vector3,bc:T.Vector3,
+  x:number,y:number,z:number,q:T.Vector3){
+  const ax=x-a.x,ay=y-a.y,az=z-a.z
+  const d1=ab.x*ax+ab.y*ay+ab.z*az,d2=ac.x*ax+ac.y*ay+ac.z*az
+  if(d1<=0&&d2<=0)return q.copy(a)
+  const bx=x-b.x,by=y-b.y,bz=z-b.z
+  const d3=ab.x*bx+ab.y*by+ab.z*bz,d4=ac.x*bx+ac.y*by+ac.z*bz
+  if(d3>=0&&d4<=d3)return q.copy(b)
+  const vc=d1*d4-d3*d2
+  if(vc<=0&&d1>=0&&d3<=0)return q.copy(a).addScaledVector(ab,d1/(d1-d3))
+  const cx=x-c.x,cy=y-c.y,cz=z-c.z
+  const d5=ab.x*cx+ab.y*cy+ab.z*cz,d6=ac.x*cx+ac.y*cy+ac.z*cz
+  if(d6>=0&&d5<=d6)return q.copy(c)
+  const vb=d5*d2-d1*d6
+  if(vb<=0&&d2>=0&&d6<=0)return q.copy(a).addScaledVector(ac,d2/(d2-d6))
+  const va=d3*d6-d5*d4
+  if(va<=0&&d4-d3>=0&&d5-d6>=0)return q.copy(b).addScaledVector(bc,(d4-d3)/((d4-d3)+(d5-d6)))
+  const inv=1/(va+vb+vc)
+  return q.copy(a).addScaledVector(ab,vb*inv).addScaledVector(ac,vc*inv)
+}
+
 // Rasterise the distance to each opposing triangle, including creases in
 // an instanced mesh. Keep the shortest distance across overlapping parts.
 function distances(faces:PageFaces,floor:Float32Array,x:number,z:number,progress:(stage:string)=>void){
+  // Reject whole triangles whose expanded footprint cannot reach any
+  // receiver. The tile ranges fit in the still-unused sample rows.
+  const shift=4,size=1<<shift,across=width>>shift
+  const ranges=new Float32Array(floor.buffer,floor.byteOffset+floor.byteLength,2*across*across)
   let low=Infinity,high=-Infinity
-  for(let i=0;i<floor.length;i+=2)if(Number.isFinite(floor[i])){
-    if(floor[i]<low)low=floor[i]
-    if(floor[i]>high)high=floor[i]
+  for(let z0=0,k=0;z0<width;z0+=size)for(let x0=0;x0<width;x0+=size){
+    let min=Infinity,max=-Infinity
+    for(let j=z0;j<z0+size;j++){
+      const begin=2*(j*width+x0)
+      for(let i=begin;i<begin+2*size;i+=2){
+        const y=floor[i]
+        if(!Number.isFinite(y))continue
+        if(y<min)min=y
+        if(y>max)max=y
+      }
+    }
+    ranges[k++]=min;ranges[k++]=max
+    if(min<low)low=min
+    if(max>high)high=max
   }
-  const p=new T.Vector3(),q=p.clone(),n=p.clone(),tri=new T.Triangle()
+  const n=new T.Vector3(),tri=new T.Triangle()
+  const ab=new T.Vector3(),ac=ab.clone(),bc=ab.clone(),q=ab.clone()
   let count=0
   eachFace(faces,({a,b,c,transmission,covered})=>{
     if(++count%60000===0)progress('blocker'+count)
@@ -83,31 +122,43 @@ function distances(faces:PageFaces,floor:Float32Array,x:number,z:number,progress
     if(right<left||bottom<top)return
     const lo=Math.min(a.y,b.y,c.y),hi=Math.max(a.y,b.y,c.y)
     if(lo>high+.24||hi<low+.002)return
+    let visible=false
+    for(let j=top>>shift;j<=bottom>>shift&&!visible;j++){
+      const start=2*(j*across+(left>>shift)),end=2*(j*across+(right>>shift))
+      for(let k=start;k<=end;k+=2){
+        if(lo<=ranges[k+1]+.24&&hi>=ranges[k]+.002){visible=true;break}
+      }
+    }
+    if(!visible)return
     tri.set(a,b,c).getNormal(n)
     // Horizontal slabs spanning many cells need only their perimeter
     // where they meet a lower surface. The floor itself is a receiver.
     if(Math.abs(n.y)>.97&&((right-left)*(bottom-top)>256))return
+    ab.subVectors(b,a);ac.subVectors(c,a);bc.subVectors(c,b)
+    const horizontal=Math.abs(n.y)>.9
     for(let j=top;j<=bottom;j++){
+      const pz=z+at(j)
       // Clip long diagonal facades to the strip within 24 cm of
       // their plane before invoking the full closest-point query.
       let begin=left,end=right
       if(Math.abs(n.x)>.01){
-        const u=a.x-x-((z+at(j)-a.z)*n.z+(low-a.y)*n.y)/n.x
+        const u=a.x-x-((pz-a.z)*n.z+(low-a.y)*n.y)/n.x
         const v=u-(high-low)*n.y/n.x,margin=.24/Math.abs(n.x)
         begin=Math.max(left,near(Math.min(u,v)-margin))
         end=Math.min(right,far(Math.max(u,v)+margin))
       }
       for(let i=begin;i<=end;i++){
-        const k=2*(j*width+i),y=floor[k]
-        if(lo>y+floor[k+1]||hi<y+.002)continue
-        p.set(x+at(i),y,z+at(j))
-        tri.closestPointToPoint(p,q)
-        if(q.y<y+.002&&Math.abs(n.y)>.9)continue
-        const d=p.distanceTo(q)
-        if(d<floor[k+1])floor[k+1]=d
+        const k=2*(j*width+i),y=floor[k],gap=floor[k+1]
+        if(lo>y+gap||hi<y+.002)continue
+        const px=x+at(i)
+        closest(a,b,c,ab,ac,bc,px,y,pz,q)
+        if(q.y<y+.002&&horizontal)continue
+        const dx=px-q.x,dy=y-q.y,dz=pz-q.z,d=dx*dx+dy*dy+dz*dz
+        if(d<gap*gap)floor[k+1]=Math.sqrt(d)
       }
     }
   },false)
+  ranges.fill(0)
 }
 
 export function bake(objects:Packet[],centre:Point,progress:(stage:string)=>void=()=>{}){
@@ -127,13 +178,14 @@ export function bakePage(faces:PageFaces,centre:Point,progress:(stage:string)=>v
   progress('floor')
   distances(faces,floor,x,z,progress)
   progress('contacts')
+  const open=Math.fround(.24),openCode=half(contact(open))
   for(let i=0;i<floor.length;i+=2){
     data[2*i]=half(Number.isFinite(floor[i])?floor[i]:-1024)
-    data[2*i+1]=half(contact(floor[i+1]))
+    data[2*i+1]=floor[i+1]===open?openCode:half(contact(floor[i+1]))
     floor[i+1]=0
   }
   // Trace the four oriented samples per cell into tightly packed rows
-  // at the end. The gap before them holds the index's octant masks.
+  // at the end. The gap before them holds the ray index's scratch data.
   const row=4*cells*4,samples=data.length-row*cells
   const words=new Uint32Array(data.buffer,0,floor.length)
   const octants=new Uint8Array(data.buffer,words.byteLength,samples*2-words.byteLength)
