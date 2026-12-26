@@ -1,3 +1,4 @@
+import {contacts} from './contacts.mjs'
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
@@ -9,10 +10,11 @@ import {select} from '../capture-harness/schema.mjs'
 import {prime,settle,boundary,draw} from '../../../src/things/capture-harness/browser.mjs'
 
 const out=resolve(process.argv[3])
-assert(process.argv[2]==='1'&&out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
+assert(['1','2'].includes(process.argv[2])&&out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
 mkdirSync(out)
 const instant=1791306000000
 const poses={E:[165.0124,-371.311,1.4,.16],B:[67.185,-295.369,1.743,.15]}
+if(process.argv[2]==='2')poses.L=[1071.4383567266475,399.7322976740415,.6012-Math.PI,.24]
 const probes={E:[[165.0124,6.371245,-371.311],[160.98249,6.395088,-378.7517],[168.8102278391396,6.381738,-369.2313185949112]],
   B:[[65,4.9,-297],[62.7,4.89885,-294.59]]}
 function setup(place){
@@ -23,7 +25,8 @@ function setup(place){
     fixed('wide',[169.0124,13.002,-366.311],[.59,.47])
     fixed('tree',[164.31,8,-369.23],[-1.5708,.28])
     fixed('high',[165.0124,126.002,-356.311],[0,1.44])
-  }else fixed('wide',[73,11,-293],[1.42,.53])
+  }else if(place==='L')fixed('wide',[1071,22,373],[-2.915,.615])
+  else fixed('wide',[73,11,-293],[1.42,.53])
   c.wait.push('environment-state/published','rain-rendering/bound')
   const global={sky:'Rain',precipitation:'rain',rateMmH:12,wind:[5,0]}
   return Object.assign(c,{ticks:2,seed:17,inputs:[],stills:[0],level:'ground',pose:poses[place],when:'2026-10-06T13:00:00-04:00',sky:'Rain',
@@ -63,10 +66,21 @@ async function check(page,place,c,task){
         },png)
         writeFileSync(path,Buffer.from(jpeg,'base64'))
       }else await page.screenshot({path,quality:97})
-      assert(batches<=1&&faces<=37200)
+      assert(batches<=3&&faces<=49488)
     }
   }
   const first=await state()
+  if(process.argv[2]==='2'&&place==='E'){
+    const audit=await page.evaluate(()=>{
+      const q=walk.rainQA
+      return {forward:q.audit(),reverse:q.audit(true),fills:[0,2049,1024].map(l=>q.fill(2049,l))}
+    })
+    writeFileSync(join(out,'audit.json'),JSON.stringify(audit))
+    assert.deepEqual(audit.forward,audit.reverse.reverse())
+    assert(audit.forward.every(p=>p.exposure==='open'&&p.D===1))
+    assert.deepEqual(audit.fills.map(f=>f.triangles),[12288,4096,8192])
+    console.log('city samples',audit.forward.length*2)
+  }
   const original=await page.evaluate(()=>[walk.chase.yaw,walk.chase.pitch,__take.seed])
   if(place==='E'){
     const measured=await page.evaluate(([x,y,z])=>{
@@ -85,7 +99,15 @@ async function check(page,place,c,task){
   assert.equal(first.weight,18600)
   await show('start')
   assert.deepEqual(await page.evaluate(()=>[walk.chase.yaw,walk.chase.pitch,__take.seed]),original)
-  const results=await page.evaluate(points=>points.map(([x,y,z])=>{
+  if(process.argv[2]==='2'&&['contacts','audit'].includes(task)){
+    await contacts(page,place,c,out,show,task)
+    return
+  }
+  if(place==='L'&&task?.includes('contacts')){
+    await contacts(page,place,c,out,show,'contacts')
+    await page.evaluate(()=>walk.rainQA.reset())
+  }
+  const results=place==='L'?[]:await page.evaluate(points=>points.map(([x,y,z])=>{
     const qa=walk.rainQA
     const roof=walk.atmosphere.roof,t=roof.target,a=new Uint8Array(4)
     const {x:cx,y:cz}=roof.centre.value
@@ -104,10 +126,12 @@ async function check(page,place,c,task){
   })
   console.log(drift)
   writeFileSync(join(out,place+'.json'),JSON.stringify({start,rows,results,drift}))
-  assert(results[0].atlas<results[0].point[1]&&results[1].atlas>results[1].point[1])
-  assert.deepEqual(results.map(r=>r.slot.dead),place==='E'?[false,true,true]:[false,true])
-  assert(Math.abs(results[1].column.hit.t-.5)<1e-6)
-  if(place==='E')assert(Math.abs(drift.tip[0]-163.117)<.00001&&Math.abs(drift.tip[1]-7.302)<.00001)
+  if(place!=='L'){
+    assert(results[0].atlas<results[0].point[1]&&results[1].atlas>results[1].point[1])
+    assert.deepEqual(results.map(r=>r.slot.dead),place==='E'?[false,true,true]:[false,true])
+    assert(Math.abs(results[1].column.hit.t-.5)<1e-6)
+    if(place==='E')assert(Math.abs(drift.tip[0]-163.117)<.00001&&Math.abs(drift.tip[1]-7.302)<.00001)
+  }
   const save=()=>writeFileSync(join(out,place+'.json'),JSON.stringify({start,rows,results,drift}))
   if(task==='quick')return
   if(task==='mobile'){
@@ -125,9 +149,13 @@ async function check(page,place,c,task){
         await page.evaluate(async id=>{
           await __take.drain()
           walk.lens.exposure?.forget(id)
+          const mirror=walk.scene.getObjectByName('Silver Lake')?.userData.reflections
+          if(mirror)mirror.last=-Infinity
         },view.id)
         return page.evaluate(draw,{view,tick:0,control:true})
       }
+      // Settle lazy reflection and detail work before both samples.
+      await measure()
       const on=await measure()
       await page.evaluate(()=>walk.rainQA.enabled(false))
       const {calls,triangles}=await measure()
@@ -139,6 +167,14 @@ async function check(page,place,c,task){
   }
   if(!task||task.includes('parity')){
     await page.evaluate(async()=>{await __take.drain();await walk.surfaceWeatherQA.ready()})
+    const actors=()=>page.evaluate(()=>{
+      const {crowd,traffic}=walk
+      const person=({id,x,y,z,a,action,route})=>[id,x,y,z,a,action,route?.tag,route?.phase,route?.time]
+      return {selected:crowd.selected.map(person),riders:crowd.riders.map(person),seed:__take.seed,
+        drivers:traffic.cars.map(({id,x,z,segment,s,velocity})=>[id,x,z,segment,s,velocity])}
+    })
+    const held=await actors()
+    writeFileSync(join(out,place+'-actors.json'),JSON.stringify(held))
     const aim=await page.evaluate(()=>[walk.chase.yaw,walk.chase.pitch,__take.seed])
     for(const time of [0,.25]){
       if(time)await step(time)
@@ -169,6 +205,7 @@ async function check(page,place,c,task){
         }
       }
     }
+    assert.deepEqual(await actors(),held)
     assert.deepEqual(await page.evaluate(()=>[walk.chase.yaw,walk.chase.pitch,__take.seed]),aim)
     await page.evaluate(()=>walk.rainQA.reset())
   }
@@ -191,6 +228,14 @@ async function check(page,place,c,task){
       for(const m of rainBench.children)m.geometry.dispose()
       delete window.rainBench
     })}
+  }
+  if(process.argv[2]==='2'&&(!task||place!=='L'&&task.includes('contacts'))){
+    await contacts(page,place,c,out,show,'contacts')
+    await page.evaluate(()=>{
+      const q=walk.rainQA
+      q.setWeather({sky:'Rain',precipitation:'rain',rateMmH:12,wind:[5,0]})
+      walk.update(0,true);q.reset()
+    })
   }
   if(place==='E'&&(!task||task.includes('weather'))){
     const phases=[['drizzle',.25,0,2325],['rain',4,0,9300],['rain',1000,25,18600],['freezingRain',4,0,9300],
@@ -266,7 +311,8 @@ async function check(page,place,c,task){
     console.log('lifecycle',states.map(r=>r.generation))
   }
   save()
-  for(const r of rows)if(r.baseline)assert(r.on.calls<=r.calls&&r.on.triangles<=r.triangles,JSON.stringify(r))
+  const added=process.argv[2]==='2'?2:0
+  for(const r of rows)if(r.baseline)assert(r.on.calls<=r.calls+added&&r.on.triangles<=r.triangles+added*6144,JSON.stringify(r))
   for(const r of rows)if('delta' in r)assert(r.delta<=1,JSON.stringify(r))
 }
 await withViewBuild(out,async root=>{

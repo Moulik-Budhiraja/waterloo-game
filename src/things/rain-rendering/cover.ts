@@ -3,7 +3,7 @@ import {ellipse,type Crown,type Position} from '../surface-weather-layer/film.ts
 import type {Room} from '../../room.ts'
 import {hash} from '../material-library/catalog.ts'
 
-type Face={id:string,a:Vector3,b:Vector3,c:Vector3,low:number,high:number}
+export type Face={code?:number,silver:boolean,id:string,a:Vector3,b:Vector3,c:Vector3,low:number,high:number}
 type Tree=NonNullable<ReturnType<typeof ellipse>>&{row:number,f:number}
 type Cell={high:number,faces:Face[],trees:Tree[],rooms?:Room[]}
 const key=(x:number,z:number)=>Math.floor(x)*100000+Math.floor(z)
@@ -23,6 +23,7 @@ export function enters(e:Tree,p:Position,q:Position){
 }
 
 export class Cover {
+  banks=new Map<string,readonly [number,number,number,number]>()
   cells=new Map<number,Cell>()
   readonly x:number
   readonly z:number
@@ -69,7 +70,16 @@ export class Cover {
         const z=Math.min(a.z,b.z,c.z),Z=Math.max(a.z,b.z,c.z)
         if(Z<n||z>s)continue
         const high=Math.max(a.y,b.y,c.y)
-        this.insert(x,z,X,Z,high,{a:a.clone(),b:b.clone(),c:c.clone(),low:Math.min(a.y,b.y,c.y),high,
+        const code=g.getAttribute('surface')?.getX(g.index?g.index.getX(i):i)
+        const silver=m.name==='Silver Lake'
+        if(silver||code===6){
+          // Interior edges of the transformed water triangles cancel in pairs.
+          for(const [u,v] of [[a,b],[b,c],[c,a]]){
+            const A=u.toArray().join(','),B=v.toArray().join(','),key=A<B?A+'/'+B:B+'/'+A
+            if(!this.banks.delete(key))this.banks.set(key,[u.x,u.z,v.x,v.z])
+          }
+        }
+        this.insert(x,z,X,Z,high,{code,silver,a:a.clone(),b:b.clone(),c:c.clone(),low:Math.min(a.y,b.y,c.y),high,
           id:(m.name||m.id)+'/'+j+'/'+i/3})
       }
     }
@@ -112,9 +122,13 @@ export class Cover {
     for(const e of this.cells.get(key(p.x,p.z))?.trees??[])if(enters(e,p,p))value*=1-e.f
     return value
   }
+  above(p:Position,q:Position){
+    const k=key(p.x,p.z)
+    return k===key(q.x,q.z)&&(this.cells.get(k)?.high??-Infinity)<Math.min(p.y,q.y)
+  }
   // Segment parameter (0,1]. Shared edges have one winner.
   first(p:Position,q:Position){
-    let t=Infinity,id=''
+    let t=Infinity,face:Face|undefined
     ray.origin.copy(p)
     ray.direction.subVectors(q,p)
     const len=ray.direction.lengthSq()
@@ -127,10 +141,10 @@ export class Cover {
         for(const f of cell.faces){
           if(f.high<low||f.low>high||!ray.intersectTriangle(f.a,f.b,f.c,false,hit))continue
           const u=hit.sub(ray.origin).dot(ray.direction)/len
-          if(u>0&&u<=1+1e-10&&(u<t||u===t&&f.id<id)){t=u;id=f.id}
+          if(u>0&&u<=1+1e-10&&(u<t||u===t&&face&&f.id<face.id)){t=u;face=f}
         }
       }
-    return id?{id,t:Math.min(t,1)}:null
+    return face?{id:face.id,t:Math.min(t,1),face}:null
   }
   blocked(p:Position,q:Position,i:number,life:number,draw?:number){
     const end=this.cells.get(key(q.x,q.z))
