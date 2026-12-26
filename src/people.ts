@@ -155,6 +155,25 @@ export type Pose=Pick<Walker,'heading'|'x'|'y'|'z'|'moving'|'running'|'grounded'
 let props:T.Group
 import {actors,type Source} from './things/resident-model/bodies.ts'
 export const humans=new Set<WeakRef<Person>>()
+// Three stores one column-major Float32 matrix per bone. Write each
+// world × inverse bind product straight into that buffer in the same order
+// as Matrix4.multiplyMatrices. The texture can be replaced after a restore.
+const missingBone=new T.Matrix4()
+function updateBones(this:T.Skeleton){
+  const {bones,boneInverses,boneMatrices,boneTexture}=this
+  for(let i=0;i<bones.length;i++){
+    const a=(bones[i]?.matrixWorld??missingBone).elements,b=boneInverses[i].elements
+    for(let j=0;j<16;j+=4){
+      const x=b[j],y=b[j+1],z=b[j+2],w=b[j+3],at=i*16+j
+      boneMatrices[at]=a[0]*x+a[4]*y+a[8]*z+a[12]*w
+      boneMatrices[at+1]=a[1]*x+a[5]*y+a[9]*z+a[13]*w
+      boneMatrices[at+2]=a[2]*x+a[6]*y+a[10]*z+a[14]*w
+      boneMatrices[at+3]=a[3]*x+a[7]*y+a[11]*z+a[15]*w
+    }
+  }
+  if(boneTexture)boneTexture.needsUpdate=true
+}
+
 export class Person {
   private generation=0
   private identity?:string
@@ -265,6 +284,7 @@ export class Person {
     person.traverse(o=>{
       if(o instanceof T.Bone)this.bones[o.name]=o
       if(!(o instanceof T.Mesh))return
+      if(o instanceof T.SkinnedMesh&&o.skeleton?.update===T.Skeleton.prototype.update)o.skeleton.update=updateBones
       o.frustumCulled=false;o.castShadow=true;o.receiveShadow=true
       o.material=this.material
       if(palette>=0){
