@@ -131,3 +131,55 @@ test('repeated page and point reads retain closed edges and reevaluate visibilit
     assert.deepEqual(service.at(p,normal),resolve(sources,p,normal))
   }
 })
+
+test('moving fixtures keep submission order in notices and stable ties in the draw list',()=>{
+  const notices=[],staged=[]
+  let refuse=false
+  const host=registry({stageMotion:list=>()=>{
+    if(refuse)throw Error('rejected pose')
+    staged.push(keys(list))
+  }})
+  host.service.subscribe('test',c=>notices.push(c))
+  const light=(id,key)=>mobile('bus',id,0,{key})
+  host.motion([light('b','left'),light('a','right')])
+  const first=host.service.current()
+  host.motion([light('b','left'),light('a','right')])
+  assert.deepEqual(notices.at(-1).changed,['bus/b','bus/a'])
+  assert.deepEqual(staged.at(-1),['right','left'])
+  const before=host.service.current()
+  refuse=true
+  assert.throws(()=>host.motion([light('a','right'),light('b','left')]),/rejected pose/)
+  assert.equal(host.service.current(),before)
+  assert.equal(notices.length,2)
+  refuse=false
+  host.motion([light('a','left'),light('b','right')])
+  assert.deepEqual(staged.at(-1),['left','right'])
+  host.motion([light('tie','right'),light('tie','left')])
+  assert.deepEqual(staged.at(-1),['right','left'])
+  host.motion([light('tie','left'),light('tie','right')])
+  assert.deepEqual(staged.at(-1),['left','right'])
+  host.motion([light('c','rear'),light('b','right')])
+  const {added,changed,removed}=notices.at(-1)
+  assert.deepEqual([added,changed,removed],[['bus/c'],['bus/b'],['bus/tie']])
+  assert.deepEqual(keys(first.sources),['right','left'])
+})
+
+test('survey changes report ordered additions, edits and removals before changing moving overrides',()=>{
+  const host=registry(),notices=[]
+  const owner=host.service.register('survey')
+  host.service.subscribe('test',c=>notices.push(c))
+  const car=mobile('bus','socket')
+  host.motion([car])
+  owner.replace(0,['g','a','e','c'].map(id=>fixture(id)))
+  owner.replace(1,[fixture('e',1),fixture('f'),fixture('d',0,{key:car.key}),fixture('b')])
+  const {added,changed,removed}=notices.at(-1)
+  assert.deepEqual(added,['survey/b','survey/d','survey/f'])
+  assert.deepEqual(changed,['survey/e'])
+  assert.deepEqual(removed,['survey/a','survey/c','survey/g','bus/socket'])
+  host.motion([car])
+  assert.equal(host.face(car.key).owner,'survey')
+  owner.dispose()
+  assert.deepEqual(notices.at(-1).added,['bus/socket'])
+  assert.deepEqual(notices.at(-1).removed,['survey/b','survey/d','survey/e','survey/f'])
+  assert.equal(host.face(car.key).owner,'bus')
+})

@@ -206,13 +206,27 @@ export function registry(options:Inputs={}){
   // the street survey on every wheel turn would dominate the presentation.
   let motion:Row=new Map(),active:Row=new Map(),movingNear=mobileIndex()
   let overrides=new Set<string>(),fixed:Row=new Map()
+  // A pose update normally retains every visible key. When the previous
+  // order is still strictly sorted, the same set is visible under the same
+  // exclusions. Leave additions, ties and new exclusions to the stable sort.
+  function priorOrder(next:Row){
+    if(next.size!==moving.length)return
+    const list=new Array<Source>(moving.length)
+    for(let i=0;i<moving.length;i++){
+      const value=next.get(moving[i].key)
+      if(!value||i>0&&compare(list[i-1],value)>=0)return
+      list[i]=value
+    }
+    return list
+  }
   function stageMotion(next:Row,excluded:Set<string>,added:string[],changed:string[],removed:string[]){
     // Published maps are replaced as a unit. Only a suppressed moving
     // inference needs a separate view of the same records.
     let visible=next
+    const ordered=excluded===overrides?priorOrder(next):undefined
     for(const s of next.values()){
       const key=s.key
-      if(excluded.has(key)){
+      if(!ordered&&excluded.has(key)){
         if(visible===next)visible=new Map(next)
         visible.delete(key)
         continue
@@ -221,8 +235,8 @@ export function registry(options:Inputs={}){
       if(!prior)added.push(identity(s))
       else if(prior!==s)changed.push(identity(s))
     }
-    for(const s of active.values())if(!visible.has(s.key))removed.push(identity(s))
-    const list=[...visible.values()].sort(compare)
+    if(!ordered)for(const s of active.values())if(!visible.has(s.key))removed.push(identity(s))
+    const list=ordered??[...visible.values()].sort(compare)
     const commit=options.stageMotion?.(list)
     return ()=>{
       commit?.()
@@ -252,15 +266,16 @@ export function registry(options:Inputs={}){
     }
     for(const key of winners.keys())hidden.add(key)
     const sorted=Object.freeze([...winners.values()].sort(compare))
-    const before=new Map(rows.map(s=>[identity(s),s]))
-    const added:string[]=[],changed:string[]=[]
+    // A survey replacement can touch thousands of lamps. Both snapshots
+    // are already sorted and each owner publishes at most one row per id.
+    const added:string[]=[],changed:string[]=[],removed:string[]=[]
+    let i=0
     for(const s of sorted){
-      const id=identity(s),prior=before.get(id)
-      if(!prior)added.push(id)
-      else if(prior!==s)changed.push(id)
-      before.delete(id)
+      while(i<rows.length&&compare(rows[i],s)<0)removed.push(identity(rows[i++]))
+      if(i===rows.length||compare(rows[i],s)>0)added.push(identity(s))
+      else if(rows[i++]!==s)changed.push(identity(s))
     }
-    const removed=[...before.keys()]
+    while(i<rows.length)removed.push(identity(rows[i++]))
     const update=stageMotion(motion,hidden,added,changed,removed)
     if(added.length||changed.length||removed.length){
       const bins=index(sorted)
