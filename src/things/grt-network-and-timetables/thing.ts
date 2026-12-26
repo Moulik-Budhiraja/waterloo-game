@@ -63,6 +63,11 @@ export default {
       arrivals:(...args:Parameters<GRT['arrivals']>)=>live.current?.arrivals(...args),
       departures:(...args:Parameters<GRT['departures']>)=>live.current?.departures(...args)}
     return {service,update({dt}){bus.publish();if(!document.hidden)live.advance(dt*1000)},
-      save:()=>({block:bus.save(),revision:live.revision||((ctx.saved as {revision?:string})?.revision??'')}),teardown:stop}
+      save(){
+        // A pending load or an isolated replay does not own the saved trip.
+        if(!bus.enabled||!live.current)return ctx.saved??{revision:live.revision}
+        const block=bus.save(),revision=live.revision
+        return block?{revision,block}:{revision}
+      },teardown:stop}
   }
 } satisfies Thing
