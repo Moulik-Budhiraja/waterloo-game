@@ -80,19 +80,37 @@ function sections(w:Obstacle){
 // frames. Reuse the broad phase only. Re-test its exact distance and height
 // against every candidate, and always rebuild the moving body mask.
 type Neighbours={x:number,z:number,r:number,near:Obstacle[],generation:number}
-type Tile={x:number,z:number,endX:number,endZ:number,list:Obstacle[]}
-// Many windows and all the samples of a panel see the same grid cells.
-// Share their ordered broad phase only for this one rebuild. Distance,
-// height, apertures and floor coverage are still evaluated per sample.
+type Tile={x:number,z:number,endX:number,endZ:number,list:Obstacle[],input?:Array<Obstacle|null>}
+// Consecutive district surveys usually see the same outdoor walls. Retain
+// at most one survey of raw references. Geometry, pane cuts and distance
+// are checked anew, including changes made to a wall in place.
+const previous=new WeakMap<Optics,Map<number,Tile>>()
+function unchanged(grids:Grid<Obstacle>[],tile:Tile){
+  const {input,x,z,endX,endZ}=tile
+  if(!input)return false
+  let n=0
+  for(const grid of grids){
+    for(let i=x;i<=endX;i++)for(let j=z;j<=endZ;j++){
+      const row=grid.cells.get(i*16384+j)
+      if(row)for(let k=0;k<row.length;k++)if(input[n++]!==row[k])return false
+    }
+    // Duplicates are removed within each grid only. A move across the
+    // boundary can change the result even when the order stays the same.
+    if(input[n++]!==null)return false
+  }
+  return n===input.length
+}
 function wallTiles(grids:Grid<Obstacle>[],optics?:Optics){
-  // Walls, headers and outdoor objects normally share one tile footprint.
-  // Keep separate lookups if their grids have different resolutions.
   if(grids.length&&grids.every(g=>g.size===grids[0].size))return [tiles(grids,optics)]
-  return grids.map(grid=>tiles([grid],optics))
+  if(optics)previous.delete(optics)
+  return grids.map(grid=>tiles([grid]))
 }
 function tiles(grids:Grid<Obstacle>[],optics?:Optics){
   const size=grids[0].size
-  const cache=new Map<number,Tile>()
+  const cache=new Map<number,Tile>(),prior=optics&&previous.get(optics)
+  // Larger surveys still get a complete lookup within this build.
+  let room=optics?262144:0
+  if(optics)previous.set(optics,cache)
   const seen=new Set<Obstacle>()
   return (p:Source['position'],r:number)=>{
     const x=Math.floor((p.x-r)/size),z=Math.floor((p.z-r)/size)
@@ -100,19 +118,33 @@ function tiles(grids:Grid<Obstacle>[],optics?:Optics){
     const key=((x*16384+z)*64+endX-x)*64+endZ-z
     const old=cache.get(key)
     if(old&&old.x===x&&old.z===z&&old.endX===endX&&old.endZ===endZ)return old.list
+    if(optics&&cache.size>=8192){previous.delete(optics);room=0}
+    const tile=prior?.get(key)
+    if(tile?.input&&tile.input.length<=room&&tile.x===x&&tile.z===z&&tile.endX===endX&&tile.endZ===endZ&&unchanged(grids,tile)){
+      room-=tile.input.length
+      cache.set(key,tile)
+      return tile.list
+    }
+    let input:Array<Obstacle|null>|undefined=room>=grids.length?[]:undefined
     const list:Obstacle[]=[]
     for(const grid of grids){
-      // Preserve group order and deduplicate only within each grid.
       seen.clear()
       for(let i=x;i<=endX;i++)for(let j=z;j<=endZ;j++){
         const row=grid.cells.get(i*16384+j)
-        if(row)for(const w of row)if(!seen.has(w)){
+        if(!row)continue
+        if(input&&input.length+row.length+grids.length>room)input=undefined
+        for(const w of row){
+          input?.push(w)
+          if(seen.has(w))continue
           seen.add(w)
-          list.push(optics?.wall(w)??w)
+          list.push(w)
         }
       }
+      input?.push(null)
     }
-    cache.set(key,{x,z,endX,endZ,list})
+    if(input)room-=input.length
+    else if(optics){previous.delete(optics);room=0}
+    cache.set(key,{x,z,endX,endZ,list,input})
     return list
   }
 }
@@ -227,8 +259,8 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
             const list=candidates(p,r)
             for(let i=0;i<list.length;i++){
               const w=list[i]
-              if(w.slab)link(w,p,r,false,barriers,references)
-              else if(wallInRange(w,p,r))references.push(numberOf(barriers,w))
+              if(w.slab)link(optics?.wall(w)??w,p,r,false,barriers,references)
+              else if(wallInRange(w,p,r))references.push(numberOf(barriers,optics?.wall(w)??w))
             }
           }
         }else if(physics&&s.enabled)for(const bounds of groups){

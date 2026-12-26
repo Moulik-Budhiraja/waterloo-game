@@ -367,6 +367,48 @@ import {renderBinding} from '../src/things/night-light-rendering/renderer.ts'
 import {Neighbourhoods,glowStride} from '../src/things/night-light-rendering/field.ts'
 import {consumers} from '../tools/things/night-light-rendering/city.mjs'
 
+test('consecutive surveys verify ordered wall memberships and reread shape, glass and group changes',()=>{
+  const walls=new Bounds(),headers=new Bounds(),outdoor=new Bounds()
+  const physics={walls,headers,outdoor}
+  const a=walls.line([-4,2],[4,2],.1,0,7,true,{b:{id:8}})
+  const b=walls.line([-4,3],[4,3],.08,0,6)
+  const lamp=source('test',point,1),current=new Optics(),panes=new Map()
+  const compare=()=>{
+    const run=optics=>{
+      optics.reset(panes,[])
+      return pack([lamp],physics,undefined,optics)
+    }
+    const reused=run(current)
+    assert.deepEqual(reused,run(new Optics()))
+    return reused
+  }
+  assert.equal(compare().links,2)
+  assert.equal(compare().links,2)
+  panes.set(8,[{a:[-1,2],b:[1,2],base:1,top:3}])
+  const glass=compare()
+  panes.get(8)[0].top=4
+  assert.notDeepEqual(compare().data,glass.data)
+  a.base=20
+  assert.equal(compare().links,1)
+  a.base=0
+  for(const row of walls.grid.cells.values())row.reverse()
+  assert.equal(compare().links,2)
+  walls.grid.cells.clear()
+  walls.grid.cells.set(0,[a,b,b])
+  assert.equal(compare().links,2)
+  walls.grid.cells.set(0,[a,b])
+  headers.grid.cells.set(0,[b])
+  assert.equal(compare().links,3)
+  const c={...b,base:40}
+  headers.grid.cells.get(0)[0]=c
+  assert.equal(compare().links,2)
+  headers.grid.size=5
+  headers.grid.cells.set(0,[a])
+  assert.equal(compare().links,3)
+  walls.grid.cells.clear()
+  assert.equal(compare().links,1)
+})
+
 test('tickets keep the last published footprints across a seam and revoke abandoned generations',()=>{
   let provider,removed=0
   const stream={register(value){provider=value;return ()=>removed++}}

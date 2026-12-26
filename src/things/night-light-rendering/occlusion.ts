@@ -1,4 +1,4 @@
-import {Grid,distSq,local,bounds,type Pt,type Ring} from '../../geo.ts'
+import {Grid,distSq,local,bounds,type Ring} from '../../geo.ts'
 import type {Barrier,Physics} from '../../physics.ts'
 import type {Room} from '../../room.ts'
 import {crossedBarriers} from '../perception/scene.ts'
@@ -10,12 +10,15 @@ export type Obstacle=Barrier & {apertures?:Aperture[],slab?:Ring[]}
 export function apertures(w:Barrier,panes:readonly Pane[]){
   const x=w.b[0]-w.a[0],z=w.b[1]-w.a[1],length=Math.hypot(x,z)
   if(!length)return []
-  const across=([u,v]:Pt)=>((u-w.a[0])*x+(v-w.a[1])*z)/length
-  const depth=([u,v]:Pt)=>((u-w.a[0])*z-(v-w.a[1])*x)/length
+  const ax=w.a[0],az=w.a[1]
   const list:Aperture[]=[]
-  for(const {a,b,base,top} of panes){
-    if(base>=w.top||top<=w.base||Math.max(Math.abs(depth(a)),Math.abs(depth(b)))>.36)continue
-    const u=across(a),v=across(b),left=Math.max(0,Math.min(u,v)),right=Math.min(length,Math.max(u,v))
+  for(let i=0;i<panes.length;i++){
+    const {a,b,base,top}=panes[i]
+    if(base>=w.top||top<=w.base)continue
+    const x0=a[0]-ax,z0=a[1]-az,x1=b[0]-ax,z1=b[1]-az
+    if(Math.abs((x0*z-z0*x)/length)>.36||Math.abs((x1*z-z1*x)/length)>.36)continue
+    const u=(x0*x+z0*z)/length,v=(x1*x+z1*z)/length
+    const left=Math.max(0,Math.min(u,v)),right=Math.min(length,Math.max(u,v))
     if(left<right)list.push({left,right,base,top,transmission:.8})
   }
   return list
