@@ -22,6 +22,7 @@ test('ordinary play reports frame percentiles and process CPU deltas per frame',
   assert.equal(options(['--seed','4294967295']).seed,4294967295)
   for(const seed of ['-1','2.5','NaN','4294967296'])assert.throws(()=>options(['--seed',seed]))
   assert.equal(options(['--phone','--night','--route','walk','--frames','60']).frames,60)
+  assert.equal(options(['--phone','--shops','--night']).shops,true)
 })
 
 test('a stalled field fails the ordinary play measurement',()=>{
@@ -67,13 +68,19 @@ test('ordinary play counts only uploaded fields and exactly the frames between C
   const worker=new window.Worker('/assets/things/ambient-light-and-occlusion/worker.js')
   const data=new Uint16Array(32)
   worker.message({data:{stage:'module'}})
-  worker.message({data:{page:{data}}})
+  worker.message({data:{page:{data,x:16,z:0}}})
   other.texImage2D(0,data)
   gl.texImage2D(0,data.slice())
   await assert.rejects(window.measurePlay(1),/No lighting field/)
   gl.texSubImage2D(0,data,0)
   gl.texImage2D(0,data)
   assert.equal(window.appliedFields,1)
+  assert.deepEqual({...window.fieldOrigin},{x:16,z:0})
+  const next=new Uint16Array(32)
+  worker.message({data:{page:{data:next,x:224,z:-288}}})
+  assert.deepEqual({...window.fieldOrigin},{x:16,z:0})
+  gl.texImage2D(0,next)
+  assert.deepEqual({...window.fieldOrigin},{x:224,z:-288})
   let visible=true
   function game(){
     other.drawArrays(4,0,45)

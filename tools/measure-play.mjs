@@ -15,7 +15,7 @@ import {chrome} from './things/capture-harness/chrome.mjs'
 
 export function options(args){
   const {values:v}=parseArgs({args,options:{
-    build:{type:'string'},phone:{type:'boolean'},night:{type:'boolean'},seed:{type:'string',default:'1'},
+    build:{type:'string'},phone:{type:'boolean'},night:{type:'boolean'},shops:{type:'boolean'},seed:{type:'string',default:'1'},
     frames:{type:'string',default:'120'},warmup:{type:'string',default:'36'},route:{type:'string',default:'idle'}
   }})
   if(!['idle','turn','walk'].includes(v.route))throw Error('Choose idle, walk or turn')
@@ -61,14 +61,15 @@ export function observe(){
   let installed=false,calls=0,triangles=0
   // A completed worker can still be superseded before its page is used.
   // Match the transferred buffer to the actual WebGL upload on the scene.
-  const pages=new WeakSet()
+  const pages=new WeakMap()
   window.appliedFields=0
   window.Worker=class extends Worker {
     constructor(url,options){
       super(url,options)
       if(new URL(url,location.href).pathname==='/assets/things/ambient-light-and-occlusion/worker.js'){
         this.addEventListener('message',({data})=>{
-          if(data.page?.data?.buffer)pages.add(data.page.data.buffer)
+          const page=data.page
+          if(page?.data?.buffer)pages.set(page.data.buffer,{x:page.x,z:page.z})
         })
       }
     }
@@ -81,7 +82,13 @@ export function observe(){
       const upload=gl[key]
       gl[key]=function(...args){
         const result=upload.apply(this,args)
-        for(const value of args)if(ArrayBuffer.isView(value)&&pages.delete(value.buffer))window.appliedFields++
+        for(const value of args)if(ArrayBuffer.isView(value)){
+          const origin=pages.get(value.buffer)
+          if(!origin)continue
+          window.fieldOrigin=origin
+          pages.delete(value.buffer)
+          window.appliedFields++
+        }
         return result
       }
     }
@@ -163,7 +170,7 @@ export function observe(){
 
 export const failedMessage=(type,text)=>type==='error'||type==='warning'&&/ambient-light-and-occlusion|No surface progress/i.test(text)
 
-async function measure(root,{frames,warmup,phone=false,night=false,seed,route}){
+async function measure(root,{frames,warmup,phone=false,night=false,shops=false,seed,route}){
   const revision=createHash('sha256').update(readFileSync(join(root,'main.js'))).digest('hex')
   const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{
     env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
@@ -206,6 +213,20 @@ async function measure(root,{frames,warmup,phone=false,night=false,seed,route}){
     await page.waitForFunction(()=>window.appliedFields>0,undefined,{timeout:60000})
       .catch(()=>{throw Error(errors.join('\n')||'No lighting field reached the scene')})
     const lightingMs=performance.now()-start
+    if(shops){
+      await page.click('#map')
+      await page.waitForSelector('body.paused')
+      await page.keyboard.press('Digit2')
+      await page.waitForSelector('#overlay',{state:'hidden',timeout:90000})
+      // The old field remains available until the new page is actually
+      // uploaded. Wait for the 96 m field covering the Shops landing.
+      await page.waitForFunction(()=>{
+        const {x,z}=window.fieldOrigin
+        return x<=268.4&&x+96>268.4&&z<=-239.2&&z+96> -239.2
+      },undefined,{timeout:90000}).catch(()=>{throw Error(errors.join('\n')||'No lighting field at Shops')})
+    }
+    const buffer=()=>page.locator('#scene').evaluate(c=>[c.width,c.height])
+    const size=await buffer()
     const sample=(n,record=false)=>page.evaluate(async({n,record})=>{
       let timer
       const timeout=new Promise((_,reject)=>{
@@ -224,8 +245,10 @@ async function measure(root,{frames,warmup,phone=false,night=false,seed,route}){
     await cdp.send('HeapProfiler.collectGarbage')
     const retained=await cdp.send('Runtime.getHeapUsage')
     if(errors.length)throw Error(errors.join('\n'))
+    const end=await buffer()
+    if(!size[0]||!size[1]||end.some((v,i)=>v!==size[i]))throw Error('Drawing buffer changed during measurement')
     const summary=Object.fromEntries(['interval','calls','triangles'].map(k=>[k,distribution(rows.map(r=>r[k]))]))
-    return {revision,browser:browser.version(),viewport,phone,night,seed,route,frames,warmup,startupMs,lightingMs,
+    return {revision,browser:browser.version(),viewport,buffer:size,phone,night,shops,seed,route,frames,warmup,startupMs,lightingMs,
       cpuMsPerFrame:cpuCosts(before,after,frames),...summary,heap,retained}
   }finally{
     try{await browser?.close()}finally{
