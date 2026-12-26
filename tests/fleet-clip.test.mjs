@@ -8,7 +8,8 @@ import {WebGLBindingStates} from 'three/src/renderers/webgl/WebGLBindingStates.j
 import {WebGLGeometries} from 'three/src/renderers/webgl/WebGLGeometries.js'
 import {WebGLObjects} from 'three/src/renderers/webgl/WebGLObjects.js'
 import {Motors} from '../src/motors.ts'
-import {bindFleetClip} from '../src/things/level-of-detail/fleet.ts'
+import {bindInstances} from '../src/things/level-of-detail/instances.ts'
+import {fleetViews} from '../src/things/level-of-detail/fleet.ts'
 import {fleet as weather} from '../src/things/surface-weather-layer/vehicles.ts'
 import {steering} from '../src/things/vehicle-handling-physics/steering.ts'
 import {project} from '../src/things/vehicle-framework/projection.ts'
@@ -27,7 +28,7 @@ function fixture(){
   eye.position.y=1.65
   let draws=0,output
   const renderer={renderBufferDirect(...args){draws++;output(...args)}}
-  const clip=bindFleetClip(renderer,scene,eye,motors)
+  const clip=bindInstances(renderer,scene,eye,fleetViews(motors))
   weather(motors,{})
   const cars=[]
   for(let body=0;body<4;body++)for(const scale of [1,9]){

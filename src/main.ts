@@ -1,7 +1,9 @@
 import {observerDraw} from './things/third-person-camera/observer.ts'
 import {reflectionMasks} from './things/ground-surfaces/reflections.ts'
 import {clipSurfaces} from './things/level-of-detail/clip.ts'
-import {bindFleetClip} from './things/level-of-detail/fleet.ts'
+import {bindInstances} from './things/level-of-detail/instances.ts'
+import {fleetViews} from './things/level-of-detail/fleet.ts'
+import {plantViews} from './things/level-of-detail/plants.ts'
 import {shareSceneUniforms} from './scene-uniforms.ts'
 import {labs as timetableLabs} from './things/grt-network-and-timetables/thing.ts'
 import {labs as grtLabs} from './things/grt-bus-fleet/thing.ts'
@@ -247,7 +249,7 @@ async function start(){
   lawnPartner(models.street[4])
   const site=new CampusProps(phys,gfx,models.sign,undefined,!!session.local)
   const motors=new Motors(site.cars,vehicles,mobile,ground)
-  bindFleetClip(renderer,scene,camera,motors)
+  bindInstances(renderer,scene,camera,[...fleetViews(motors),...plantViews(woods,grass.mesh)])
   const masks=reflectionMasks(renderer,terrain,motors.sky)
   const silver=silverMirror(plan,camera,mobile,motors.sky.renderTarget.texture,gfx.time,gfx.air)
   if(silver){scene.add(silver);lake(gfx,silver)}
