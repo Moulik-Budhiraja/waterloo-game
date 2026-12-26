@@ -143,15 +143,19 @@ function crossesTriangle(box:Geometry,triangle:Geometry,n:V,gap:number){
   return true
 }
 export function separation(a:Geometry,b:Geometry,cutoff=Infinity){
+  const n=new V()
+  return {gap:distanceAlongAxes(a,b,n,cutoff),n}
+}
+function distanceAlongAxes(a:Geometry,b:Geometry,n:V,cutoff:number){
   let gap=-Infinity
-  const n=new V(1,0,0)
+  n.set(1,0,0)
   // Any separating plane gives a conservative lower bound for advancement.
   // Within the episode margin still evaluate every axis for the manifold.
-  for(let i=0;i<a.faces.length;i++){gap=project(a,b,n,gap,a.faces[i]);if(gap>cutoff)return {gap,n}}
-  for(let i=0;i<b.faces.length;i++){gap=project(a,b,n,gap,b.faces[i]);if(gap>cutoff)return {gap,n}}
+  for(let i=0;i<a.faces.length;i++){gap=project(a,b,n,gap,a.faces[i]);if(gap>cutoff)return gap}
+  for(let i=0;i<b.faces.length;i++){gap=project(a,b,n,gap,b.faces[i]);if(gap>cutoff)return gap}
   if(a.vertices.length<=2&&(b.vertices.length===3||directions(b))&&throughFace(a,b,n,1,gap)||
-    b.vertices.length<=2&&directions(a)&&throughFace(b,a,n,-1,gap))return {gap,n}
-  if(a.vertices.length===8&&b.vertices.length===3&&crossesTriangle(a,b,n,gap))return {gap,n}
+    b.vertices.length<=2&&directions(a)&&throughFace(b,a,n,-1,gap))return gap
+  if(a.vertices.length===8&&b.vertices.length===3&&crossesTriangle(a,b,n,gap))return gap
   // A box has twelve edges but only three directions. Keep the full
   // topology for closest-feature and manifold tests below.
   const left=directions(a),count=left?.length??a.edges.length
@@ -162,7 +166,7 @@ export function separation(a:Geometry,b:Geometry,cutoff=Infinity){
       const from=left?left[i]:edge(a,i,leftEdge)
       for(let j=0;j<size;j++){
         gap=project(a,b,n,gap,perpendicular.crossVectors(from,right?right[j]:edge(b,j,rightEdge)))
-        if(gap>cutoff)return {gap,n}
+        if(gap>cutoff)return gap
       }
     }
   }
@@ -170,7 +174,7 @@ export function separation(a:Geometry,b:Geometry,cutoff=Infinity){
   // or an interior point on an edge, not just a face of the core hull.
   if(a.radius||b.radius||!a.faces.length||!b.faces.length){
     for(let i=0;i<a.vertices.length;i++)for(let j=0;j<b.vertices.length;j++){
-      gap=project(a,b,n,gap,direction.subVectors(b.vertices[j],a.vertices[i]));if(gap>cutoff)return {gap,n}
+      gap=project(a,b,n,gap,direction.subVectors(b.vertices[j],a.vertices[i]));if(gap>cutoff)return gap
     }
     for(let side=0;side<2;side++){
       const l=side?b:a,r=side?a:b
@@ -180,7 +184,7 @@ export function separation(a:Geometry,b:Geometry,cutoff=Infinity){
         direction.subVectors(p,start)
         direction.addScaledVector(line,-clamp(direction.dot(line)/(line.lengthSq()||1),0,1))
         gap=project(a,b,n,gap,direction)
-        if(gap>cutoff)return {gap,n}
+        if(gap>cutoff)return gap
         if(r.flat){
           const radial=perpendicular.copy(direction).setY(0)
           gap=project(a,b,n,gap,radial)
@@ -190,7 +194,7 @@ export function separation(a:Geometry,b:Geometry,cutoff=Infinity){
     }
   }
   if(gap===-Infinity)gap=project(a,b,n,gap,axes[0])
-  return {gap,n}
+  return gap
 }
 
 const origin=new V(),displacement=new V()
@@ -208,12 +212,16 @@ export function at({a,b,x,y,witness,fixed}:Sweep,t=0,correction=false):Gap{
   // millimetre. A single separating plane can rule that out, but can't
   // supply the winning normal to the next velocity solve or support test.
   const cutoff=correction?-.001-offset:witness ? .0021 : Infinity
-  const s=separation(l,r,cutoff)
-  const result={gap:s.gap+offset,n:s.n,l,r}
+  // Only solver pairs have scratch witnesses. Once a manifold has
+  // published its normal to a contact row, leave that normal alone for
+  // the next warm start. A rejected plane can be reused immediately.
+  const result=prior&&!prior.points?prior:{gap:0,n:new V(),l,r}
+  const gap=distanceAlongAxes(l,r,result.n,cutoff)
+  result.gap=gap+offset
   if(t&&witness)witness.prediction=result
   else if(witness){
     witness.pa.copy(a.p);witness.pb.copy(b.p);witness.qa.copy(a.q);witness.qb.copy(b.q)
-    witness.offset=offset;witness.result=result;witness.partial=correction&&s.gap>cutoff
+    witness.offset=offset;witness.result=result;witness.partial=correction&&gap>cutoff
   }
   return result
 }

@@ -50,6 +50,7 @@ export function spinFromMomentum(b:Body){
   b.w.set(e[0]*x+e[3]*y+e[6]*z,e[1]*x+e[4]*y+e[7]*z,e[2]*x+e[5]*y+e[8]*z)
 }
 export class Body {
+  rank=0
   handle:Handle
   key:string
   private kind:Mode='awake'
@@ -268,9 +269,16 @@ type Bounds={core:Box3,box:Box3,p:V,q:Q,center:V}
 const current=new WeakMap<Lobe,Bounds>()
 function samePose(b:Body,row:Bounds){return b.center===row.center&&b.p.equals(row.p)&&b.q.equals(row.q)}
 function coreBounds(b:Body,l:Lobe,box:Box3){
-  const point=new V()
-  box.makeEmpty()
-  for(const v of l.vertices)box.expandByPoint(point.copy(v).applyQuaternion(b.q).add(b.p))
+  const points=l.vertices,{x,y,z,w}=b.q,p=b.p
+  let lx=Infinity,ly=Infinity,lz=Infinity,hx=-Infinity,hy=-Infinity,hz=-Infinity
+  for(let i=0;i<points.length;i++){
+    const a=points[i]
+    const tx=2*(y*a.z-z*a.y),ty=2*(z*a.x-x*a.z),tz=2*(x*a.y-y*a.x)
+    const rx=a.x+w*tx+y*tz-z*ty+p.x,ry=a.y+w*ty+z*tx-x*tz+p.y,rz=a.z+w*tz+x*ty-y*tx+p.z
+    lx=Math.min(lx,rx);ly=Math.min(ly,ry);lz=Math.min(lz,rz)
+    hx=Math.max(hx,rx);hy=Math.max(hy,ry);hz=Math.max(hz,rz)
+  }
+  box.min.set(lx,ly,lz);box.max.set(hx,hy,hz)
   return box
 }
 export function currentBounds(b:Body,l:Lobe){

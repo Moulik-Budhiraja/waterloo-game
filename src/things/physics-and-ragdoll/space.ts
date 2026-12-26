@@ -70,6 +70,7 @@ class Bodies extends Map<string,Body>{
     return this.groups.get(owner)??[]
   }
 }
+function sortedPair(l:Pair,r:Pair){return l.a.rank-r.a.rank||pairOrder(l,r)}
 export class Space {
   reach?:(box:Box3)=>void
   actors?:(box:Box3)=>Body[]
@@ -95,17 +96,24 @@ export class Space {
     return p
   }
   private nearby=new Map<object,{bounds:Box3,faces:Entry[]}>()
+  private order?:Body[]
   // Share the world query across limbs. The exact lobe bounds still
   // select candidates individually, including if a later impulse escapes.
   beginStep(bodies:Body[]){
     this.solving=true
+    // Joint islands sweep at least twice. Only those steps amortize
+    // building an index for comparing registered bodies by name.
+    if(this.joints.size){
+      const order=this.order=this.bodies.ordered()
+      for(let i=0;i<order.length;i++)order[i].rank=i
+    }
     const envelopes=new Map<object,Box3>()
     for(const b of bodies)if(b.rig&&b.mobile){
       let bounds=envelopes.get(b.rig)
       for(const l of b.lobes){
-        const box=b.swept(l,dt)
+        const box=swept(b,l,dt).box
         if(bounds)bounds.union(box)
-        else envelopes.set(b.rig,bounds=box)
+        else envelopes.set(b.rig,bounds=box.clone())
       }
     }
     for(const [rig,bounds] of envelopes){
@@ -114,7 +122,7 @@ export class Space {
     }
   }
   solving=false
-  endStep(){this.nearby.clear();this.solving=false}
+  endStep(){this.nearby.clear();this.solving=false;this.order=undefined}
   // A chassis tests the same swept road faces repeatedly within a frame.
   road=new Map<Body,{bounds:Box3,planes:Plane[],faces:{body:Body,box:Box3}[]}>()
   // Append directly to the sorted pass's output. A limb can query the
@@ -232,13 +240,23 @@ export class Space {
     }
     const all=entries(bodies,time)
     if(extra)all.push(...entries([extra],time))
-    // Sweep and prune the moving proxies. Query the much larger static grids
-    // only for occupied swept volumes, without maintaining a stale mirror.
-    all.sort((a,b)=>a.box.min.x-b.box.min.x||keyOrder(a.body,b.body))
+    // A small island often arrives in body order with one lobe each.
+    // Check those boxes directly and sort just the hits for each body.
+    // Keep sweep and prune for large, merged or unordered groups.
+    const order=this.order
+    let ranked=!!order&&!extra,direct=ranked&&!!time&&all.length<=24
+    if(order&&ranked)for(let i=0;i<all.length;i++){
+      const b=all[i].body
+      if(order[b.rank]!==b){ranked=false;direct=false;break}
+      if(direct&&i&&all[i-1].body.rank>=b.rank)direct=false
+    }
+    let sorted=direct
+    if(!direct)all.sort((a,b)=>a.box.min.x-b.box.min.x||keyOrder(a.body,b.body))
     for(let i=0;i<all.length;i++){
       const {body:a,lobe:x,box}=all[i]
+      const start=result.length
       const fixed=!extra&&!a.mobile&&!a.drive
-      next:for(let j=i+1;j<all.length&&all[j].box.min.x<=box.max.x;j++){
+      next:for(let j=i+1;j<all.length&&(direct||all[j].box.min.x<=box.max.x);j++){
         const {body:b,lobe:y}=all[j]
         if(a===b||extra&&a!==extra&&b!==extra||fixed&&!b.mobile&&!b.drive)continue
         if(!box.intersectsBox(all[j].box)||!accepts(a,b))continue
@@ -247,12 +265,19 @@ export class Space {
           const joint=joints[k]
           if((joint.a===a&&joint.b===b||joint.a===b&&joint.b===a)&&joint.def.collide===false)continue next
         }
-        result.push(keyOrder(a,b)<0?this.candidate(a,b,x,y):this.candidate(b,a,y,x))
+        result.push(direct||keyOrder(a,b)<0?this.candidate(a,b,x,y):this.candidate(b,a,y,x))
       }
       if((!extra||a===extra)&&(a.mobile||a.moving||!!extra)&&(!a.accepts||a.accepts.has('world')))
         this.addFaces(result,a,x,box,time)
+      if(result.length-start>24)sorted=false
+      if(sorted)for(let j=start+1;j<result.length;j++){
+        const p=result[j]
+        let k=j
+        while(k>start&&pairOrder(p,result[k-1])<0){result[k]=result[k-1];k--}
+        result[k]=p
+      }
     }
-    return result.length>1?result.sort(pairOrder):result
+    return !sorted&&result.length>1?result.sort(ranked?sortedPair:pairOrder):result
   }
   cast(shape:Shape,from:Pose,to:Pose,filter:Filter={}){
     const parts=[{id:'shape',shape}]

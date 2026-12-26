@@ -394,6 +394,7 @@ test('correction planes and predicted poses never replace the exact contact witn
   at(p,0,true)
   a.v.set(1,.4,.2);a.w.set(-.1,.5,.8);a.acceleration.set(3,-2,5)
   const exact=()=>pair(a,b,a.lobes[0],b.lobes[0])
+  const normals=[]
   for(let i=0;i<24;i++){
     a.q.setFromAxisAngle(new V(0,0,1),.001*i)
     a.p.x+=.00002
@@ -404,9 +405,11 @@ test('correction planes and predicted poses never replace the exact contact witn
     assert.deepEqual(sample.n,full.n)
     assert.equal(sample.gap,full.gap)
     assert.deepEqual(manifold(p,sample),manifold(exact(),full))
+    normals.push([sample.n,sample.n.clone()])
     at(p,.25)
     assert.deepEqual(manifold(p,at(p)),manifold(exact(),full))
   }
+  for(const [held,original] of normals)assert.deepEqual(held,original)
   a.properties({centre:[.002,0,0],inertia:[1,1,1]},2,false)
   assert.deepEqual(at(candidate()).gap,at(exact()).gap)
   space.endStep()
@@ -460,6 +463,24 @@ test('world faces retain pair order across limb, chassis and single-body sweeps'
   joint.def.collide=true
   assert.deepEqual(keys([a,b],[joint],1/120),[['a','b'],...ground])
   space.endStep()
+})
+
+test('sorted islands, merged islands and unregistered probes visit the same pairs in order',()=>{
+  const terrain=Array.from({length:30},(_,i)=>body('face'+(30-i),[0,0,0],{owner:'world',mode:'static',group:'world'}))
+  const space=new Space(()=>terrain)
+  const arms=['a','b','c','d'].map((id,i)=>body(id,[.18-.08*i,0,0],{group:'actor'}))
+  for(const b of arms.slice().reverse())space.bodies.set(b.key,b)
+  space.joints.set('hinge',{a:arms[0],b:arms[1],def:{collide:false}})
+  const probe=body('z',[0,0,0])
+  const sweeps=[arms,arms.slice().reverse(),[arms[2],arms[0],arms[1],probe]]
+  const run=()=>sweeps.map(items=>space.pairs(1/120,undefined,items).map(p=>p.key))
+  for(const size of [30,2]){
+    terrain.length=size
+    const expected=run()
+    space.beginStep(arms)
+    assert.deepEqual(run(),expected)
+    space.endStep()
+  }
 })
 
 test('tyre and shape sweeps see a moving platform at its solved pose, including refined hits',()=>{
