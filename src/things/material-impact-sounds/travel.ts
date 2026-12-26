@@ -11,6 +11,11 @@ export type Track={shot:Moving,choice:Occurrence,take?:number,start:number,phase
 const same=(a:Handle,b:Handle)=>a===b||a.owner===b.owner&&a.id===b.id&&a.generation===b.generation
 const free=(mode?:string)=>mode==='awake'||mode==='sleeping'
 const still=[0,0,0] as const
+function tangent(u:readonly number[],v:readonly number[],n:Vec,length:number){
+  const x=u[0]-v[0],y=u[1]-v[1],z=u[2]-v[2]
+  const along=(x*n[0]+y*n[1]+z*n[2])/length**2
+  return Math.hypot(x-along*n[0],y-along*n[1],z-along*n[2])
+}
 export function state(s:PhysicsService,h:Handle){
   if(typeof s.motion!=='function')return s.read(h)
   return h.owner==='world'?null:s.motion(h)
@@ -91,6 +96,11 @@ class Contact implements Sample{
 }
 export class Travel{
   private quiet:Contact[]=[]
+  private slide?:Event
+  private contact!:Sample
+  private left!:readonly number[]
+  private right!:readonly number[]
+  private length=0
 
   active=new Map<string,Track>()
   private pending=new Map<number,Frame>()
@@ -101,6 +111,7 @@ export class Travel{
     return f
   }
   cancel(parent:string){
+    this.slide=undefined
     for(const f of this.pending.values())if(f.byParent.delete(parent))f.parts=f.parts.filter(row=>row.parent!==parent)
   }
   add(row:Sample){
@@ -112,12 +123,21 @@ export class Travel{
     else append(f,row)
   }
   capture(bank:MaterialImpacts,s:PhysicsService,e:Event){
+    const slide=this.slide
+    this.slide=undefined
     if(e.kind!=='slide'&&e.kind!=='roll'){
       if(e.kind!=='supportChange'||e.support===null)this.frame(e.step).ends.push(e)
       return
     }
     const {a,b,normal:n,point,materials}=e,parts=e.parts?.[0]
     if(!parts||!point||!n||!b||!materials||a.id===b.id&&a.owner.startsWith('rig/')&&b.owner.startsWith('rig/'))return
+    // The solver shares one frozen contact between adjacent slide and
+    // roll reports. Velocities stay fixed while it delivers the pair.
+    if(slide&&e.kind==='roll'&&s.notifying&&slide.normal===n&&slide.point===point&&slide.parts===e.parts&&
+      slide.materials===materials&&slide.a===a&&slide.b===b&&slide.step===e.step){
+      merge(this.contact,e.slip??0,tangent(this.left,this.right,n,this.length))
+      return
+    }
     const length=Math.hypot(n[0],n[1],n[2])
     if(!(length>0)||!point.every(Number.isFinite))return
     const left=state(s,a),right=state(s,b)
@@ -127,12 +147,7 @@ export class Travel{
     const mass=im?1/im:left?.mode==='driven'?left.mass:right?.mode==='driven'?right.mass:undefined
     if(!mass)return
     const u=left?.velocity??still,v=right?.velocity??still
-    let travel=0
-    if(e.kind==='roll'){
-      const x=u[0]-v[0],y=u[1]-v[1],z=u[2]-v[2]
-      const along=(x*n[0]+y*n[1]+z*n[2])/length**2
-      travel=Math.hypot(x-along*n[0],y-along*n[1],z-along*n[2])
-    }
+    const travel=e.kind==='roll'?tangent(u,v,n,length):0
     const parent=a.owner==='world'?seam(b,right?.level):b.owner==='world'?seam(a,left?.level):
       JSON.stringify([identity(a).id,identity(b).id].sort())
     const pinned=this.active.get(parent)?.shot.handles?.[0]
@@ -161,8 +176,12 @@ export class Travel{
     row.inferred[0]=first.inferred;row.inferred[1]=second.inferred
     row.pair[0]=first.material;row.pair[1]=second.material
     append(f,row)
+    if(e.kind==='slide'&&s.notifying){
+      this.slide=e;this.contact=row;this.left=u;this.right=v;this.length=length
+    }
   }
   flush(s:PhysicsService,now:number,epoch:number,emit:(shot:Moving,end?:string)=>void){
+    this.slide=undefined
     if(!this.pending.size&&!this.active.size)return
     const frames=this.pending
     this.pending=new Map()
@@ -187,7 +206,7 @@ export class Travel{
           next.handles.reverse();next.parts.reverse();next.raw?.reverse();next.inferred?.reverse()
           next.actor=prev.actor
         }
-        const changed=next&&(prev.family!==next.family||String(prev.pair)!==String(next.pair))
+        const changed=next&&(prev.family!==next.family||prev.pair[0]!==next.pair[0]||prev.pair[1]!==next.pair[1])
         const missed=step-prev.step-(next?1:0)>=2
         if(changed||missed){
           if(next)next.attack=!!changed&&!missed

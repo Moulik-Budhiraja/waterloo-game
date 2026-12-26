@@ -2,7 +2,7 @@ import {registration,name,type ImpactPort} from './ports.ts'
 export type {ImpactPort,Contact,Notice} from './ports.ts'
 import {sustain,rates,validateMotion} from './motion.ts'
 import {Travel,state,type Moving,type Sample,type Track} from './travel.ts'
-import {transfer,type AudioService,type Handle as Voice,type Cue,type Point} from '../audio-system/index.ts'
+import {distanceGain,type AudioService,type Handle as Voice,type Cue,type Point} from '../audio-system/index.ts'
 import type {SoundAssets,Occurrence} from '../sound-asset-pipeline/index.ts'
 import type {PhysicsService,Handle,Event,Vec} from '../physics-and-ragdoll/service.ts'
 import type {DamageModel} from '../damage-model/model.ts'
@@ -51,6 +51,17 @@ type Entry={shot:Shot,track?:Track,graph?:ReturnType<typeof sustain>,choice:Occu
 export type Decision=Readonly<Hit&Partial<Shot>&{phase:'resolved'|'suppressed'|'admitted'|'ended',family:'hit'|'roll'|'scrape',q?:number,attack?:boolean,slip?:number,travel?:number,
   reason?:string,take?:number,mixerGain?:number,sequence?:number,audioTime?:number}>
 const faceKey=(h:Handle,p:string)=>JSON.stringify([h.owner,h.id,h.generation,p])
+function frozen<T>(v:T){Object.freeze(v);return v}
+function snapshot(hit:Hit){
+  const {handles,normal,parts,raw,inferred}=hit
+  // The solver sends flat, frozen contact data. Copy even its handles so
+  // a trace cannot be used to control a body. Injected reports can have
+  // extra fields and arrive with a cloned, unfrozen normal.
+  if(!handles||!normal||!Object.isFrozen(normal)||!parts||!raw||!inferred)return freeze(structuredClone(hit))
+  return {...hit,point:frozen({...hit.point}),pair:frozen([...hit.pair] as [Face,Face]),
+    handles:frozen(handles.map(h=>frozen({...h}))),normal:frozen([...normal] as Vec),
+    parts:frozen(parts.slice()),raw:frozen(raw.slice()),inferred:frozen(inferred.slice())}
+}
 function infer(owner:string,part:string,raw:string,profile?:string){
   const face=(profile===undefined?undefined:material(profile,part,owner))??material(raw,part,owner)
   return Object.freeze({material:face??'concrete',source:profile?'damage':face?'mapping':'fallback',inferred:!profile,raw,part,owner})
@@ -144,7 +155,7 @@ export class MaterialImpacts {
   private emit(hit:Hit,phase:Decision['phase'],reason?:string,e?:Entry,cue?:Cue){
     if(!this.observers.size)return
     for(const fn of this.observers)try{
-      fn(freeze({...structuredClone(hit),phase,family:(hit as Moving).family??'hit',reason,take:e?.take,
+      fn(frozen({...snapshot(hit),phase,family:(hit as Moving).family??'hit',reason,take:e?.take,
         sequence:cue?.sequence,mixerGain:cue?.gain,audioTime:cue?.time}))
     }catch{}
   }
@@ -274,7 +285,7 @@ export class MaterialImpacts {
       this.emit(shot,end?'ended':'resolved',end,this.live.get(shot.key)))
     if(!batch.length&&!this.travel.active.size){
       if(this.live.size)this.audio.batchLevels(()=>{
-        for(const e of this.live.values())if(e.track||!transfer(this.audio.pose,e.shot.point).gain)this.remove(e)
+        for(const e of this.live.values())if(e.track||!distanceGain(this.audio.pose,e.shot.point))this.remove(e)
       })
       return
     }
@@ -292,18 +303,23 @@ export class MaterialImpacts {
         if(!old||old.energy<hit.energy||old.energy===hit.energy&&old.key>hit.key)groups.set(hit.group,shot)
       }
     }
-    const tracks=new Map([...this.travel.active.values()].map(t=>[t.shot.key,t]))
-    const all=[...this.live.values()].filter(e=>!e.track).map(e=>e.shot).concat(shots,[...tracks.values()].map(t=>t.shot))
-    const ranked=all.map(s=>({s,value:s.gain*transfer(this.audio.pose,s.point).gain}))
-      .filter(({s,value})=>value>0&&(!s.group||groups.get(s.group)===s||this.live.has(s.key)))
-      .sort((a,b)=>Number(b.s.player)-Number(a.s.player)||b.value-a.value||ascii(a.s.key,b.s.key))
-    const keep=new Set(ranked.slice(0,12).map(r=>r.s))
+    const tracks=[...this.travel.active.values()],ranked:{s:Shot,value:number}[]=[]
+    const rank=(s:Shot)=>{
+      const value=s.gain*distanceGain(this.audio.pose,s.point)
+      if(value>0&&(!s.group||groups.get(s.group)===s||this.live.has(s.key)))ranked.push({s,value})
+    }
+    for(const e of this.live.values())if(!e.track)rank(e.shot)
+    for(const s of shots)rank(s)
+    for(const t of tracks)rank(t.shot)
+    ranked.sort((a,b)=>Number(b.s.player)-Number(a.s.player)||b.value-a.value||ascii(a.s.key,b.s.key))
+    const keep=new Set<Shot>()
+    for(let i=0;i<12&&i<ranked.length;i++)keep.add(ranked[i].s)
     this.audio.batchLevels(()=>{
       for(const e of this.live.values()){
         if(e.track)e.shot=e.track.shot
         if(!keep.has(e.shot))this.remove(e)
       }
-      for(const t of tracks.values()){
+      for(const t of tracks){
         const s=t.shot
         if(!keep.has(s))continue
         const entry=this.live.get(s.key)

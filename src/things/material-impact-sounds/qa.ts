@@ -10,7 +10,15 @@ export function install(ctx:Context,service:MaterialImpacts){
   const body=labs.get(ctx.physics)!
   const events:Decision[]=[]
   let serial=0,now=0
-  ctx.onCleanup(service.observe(e=>{if(events.length<2048)events.push(e)}))
+  let stop:(()=>void)|undefined
+  function record(){
+    stop??=service.observe(e=>{
+      events.push(e)
+      if(events.length===2048){stop?.();stop=undefined}
+    })
+  }
+  record()
+  ctx.onCleanup(()=>stop?.())
   const lab={
     service,rows,variations:()=>new Variations(),
     bytes:()=>ctx.sound.engine?bytes(ctx.sound.engine.ctx):0,
@@ -24,6 +32,7 @@ export function install(ctx:Context,service:MaterialImpacts){
       lab.disconnected=false
       service.connect(body.service,seed)
       serial=now=events.length=0
+      record()
       body.service.surface('hard','hard',{friction:0,restitution:mode==='A'?.5:0})
       if(mode==='empty')return origin
       const sphere={kind:'sphere' as const,radius:.2}

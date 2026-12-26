@@ -117,6 +117,30 @@ test('reusing silent contacts keeps the order of qualifying parts and leaves pub
   assert.deepEqual(out.slice(0,2),held)
 })
 
+test('only adjacent reports on the same solved contact share a motion read',()=>{
+  const t=new Travel(),out=[]
+  const a=Object.freeze({owner:'props',id:'A',generation:1}),b=Object.freeze({owner:'world',id:'B',generation:0})
+  let reads=0
+  const solver={tick:1,notifying:true,location(){},motion(){
+    return {mode:'awake',mass:2,velocity:[++reads,1,0],level:1}
+  }}
+  const bank={resolve:(_,p,x,material)=>({material,inferred:false})}
+  const contact={a,b,step:1,time:1/120,normal:Object.freeze([0,1,0]),point:Object.freeze([0,0,0]),
+    parts:Object.freeze([Object.freeze(['ball','floor'])]),materials:Object.freeze(['glass','wood'])}
+  const report=(kind,extra={})=>t.capture(bank,solver,Object.freeze({...contact,kind,...extra}))
+  report('slide',{slip:.01})
+  report('roll')
+  assert.equal(reads,1)
+  report('slide',{slip:.02})
+  report('roll',{point:Object.freeze([2,0,0])})
+  assert.equal(reads,3)
+  t.flush(solver,0,1,v=>out.push(v))
+  assert.equal(out.length,1)
+  assert.equal(out[0].travel,3)
+  assert.equal(out[0].slip,.02)
+  assert.equal(out[0].point.x,0)
+})
+
 import {MaterialImpacts} from './index.ts'
 import {PhysicsService} from '../physics-and-ragdoll/service.ts'
 import {AudioService} from '../audio-system/index.ts'

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {AudioService,buses,protect,ramp,transfer} from '../src/things/audio-system/index.ts'
+import {AudioService,buses,distanceGain,protect,ramp,transfer} from '../src/things/audio-system/index.ts'
 
 const ear={x:0,y:0,z:0},pose={ear,right:{...ear,x:1},forward:{...ear,z:-1}}
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,`${a} != ${b}`)
@@ -8,12 +8,15 @@ test('head crossings, hard sides, vertical and distance knee',()=>{
   for(const [x,g] of [[0,1],[.125,1],[2,1],[4,.5],[24,1/12],[28,1/28],[32,0],[512,0]]){
     for(const sign of [-1,1]){
       const v=transfer(pose,{...ear,x:x*sign})
+      assert.equal(distanceGain(pose,{...ear,x:x*sign}),v.gain)
       near(v.gain,g);near(v.pan,sign*Math.min(1,x/.25))
     }
   }
   const up=transfer(pose,{...ear,y:4})
   near(up.pan,0);near(up.elevation,Math.PI/2);near(up.gain,.5)
   near(transfer(pose,{...ear,z:-4}).forward,4)
+  const raised={...pose,ear:{x:3,y:-1,z:5}}
+  assert.equal(distanceGain(raised,ear,1,7),transfer(raised,ear,1,7).gain)
 })
 test('interrupted automation starts at the instantaneous level',()=>{
   const values=[]
