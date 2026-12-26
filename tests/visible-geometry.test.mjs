@@ -103,6 +103,29 @@ test('edits, empty selections, non-city draws and thrown draws restore the full 
   assert.deepEqual(draw(mesh,camera).array,raw)
 })
 
+test('successive compact draws share staging and restore the right bytes on a cached view',()=>{
+  const meshes=[street(),street(),street()]
+  const camera=new OrthographicCamera(-4,4,4,-4,.1,80)
+  camera.position.z=40;camera.updateMatrixWorld()
+  const submitted=[]
+  const renderer={renderBufferDirect(c,s,g){
+    const {start,count}=g.drawRange
+    assert(count<g.index.count)
+    submitted.push({storage:g.index.array.buffer,copy:g.index.array.slice(start,start+count)})
+  }}
+  clipSurfaces(renderer)
+  const originals=meshes.map(m=>m.geometry.index.array)
+  for(const i of [0,1,2,0]){
+    const m=meshes[i]
+    m.position.x=i*8;m.updateMatrixWorld()
+    renderer.renderBufferDirect(camera,null,m.geometry,m.material,m,null)
+    assert.strictEqual(m.geometry.index.array,originals[i])
+  }
+  assert.equal(new Set(submitted.map(v=>v.storage)).size,1)
+  assert.notDeepEqual(submitted[0].copy,submitted[2].copy)
+  assert.deepEqual(submitted[0].copy,submitted[3].copy)
+})
+
 test('joint bounds handle moving limbs, blended poses across the view, shadows and invalid weights',()=>{
   const g=new BufferGeometry(),material=new MeshBasicMaterial(),bones=[new Bone(),new Bone()]
   g.setAttribute('position',new Float32BufferAttribute([0,0,0,1,0,0,0,1,0],3))

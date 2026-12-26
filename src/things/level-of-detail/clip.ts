@@ -73,7 +73,7 @@ function blocks(index:ArrayIndex,position:BufferAttribute){
 
 type Stream={
   array:ArrayIndex,position:BufferAttribute,version:number,source:number,upload:number,
-  select:ReturnType<typeof blocks>,buffer?:ArrayIndex,compact:boolean,start:number,count:number
+  select:ReturnType<typeof blocks>,ranges?:number[],start:number,count:number
 }
 const streams=new WeakMap<BufferAttribute,Stream>()
 // WebGL tracks streaming uploads with the attribute's version. An upload
@@ -84,19 +84,14 @@ export function sourceVersion(index:BufferAttribute|null){
 }
 function refresh(s:Stream,index:BufferAttribute,selection:number[]){
   const compact=selection.length>2
-  const changed=compact||s.compact
+  const changed=compact||s.ranges
   s.start=selection[0]??0
   s.count=selection.length?selection[1]-s.start:0
+  s.ranges=compact?selection:undefined
   if(compact){
-    const out=s.buffer??=s.array instanceof Uint16Array?new Uint16Array(s.array.length):new Uint32Array(s.array.length)
-    let n=0
-    for(let j=0;j<selection.length;j+=2){
-      out.set(s.array.subarray(selection[j],selection[j+1]),n)
-      n+=selection[j+1]-selection[j]
-    }
-    s.start=0;s.count=n
+    s.start=s.count=0
+    for(let j=0;j<selection.length;j+=2)s.count+=selection[j+1]-selection[j]
   }
-  s.compact=compact
   if(changed){
     index.clearUpdateRanges()
     if(compact)index.addUpdateRange(0,s.count)
@@ -105,8 +100,24 @@ function refresh(s:Stream,index:BufferAttribute,selection:number[]){
   }
 }
 
+// WebGL copies the submitted bytes synchronously. Keep one staging buffer
+// per renderer, not a spare full-sized element array for every city block.
+function staging(){
+  let buffer=new ArrayBuffer(0)
+  return (array:ArrayIndex,ranges:number[])=>{
+    if(buffer.byteLength<array.byteLength)buffer=new ArrayBuffer(2**Math.ceil(Math.log2(array.byteLength)))
+    const out=array instanceof Uint16Array?new Uint16Array(buffer,0,array.length):new Uint32Array(buffer,0,array.length)
+    let offset=0
+    for(let j=0;j<ranges.length;j+=2){
+      out.set(array.subarray(ranges[j],ranges[j+1]),offset)
+      offset+=ranges[j+1]-ranges[j]
+    }
+    return out
+  }
+}
+
 export function clipSurfaces(renderer:WebGLRenderer){
-  const draw=renderer.renderBufferDirect,matrix=new Matrix4()
+  const draw=renderer.renderBufferDirect,matrix=new Matrix4(),stage=staging()
   renderer.renderBufferDirect=function(camera,scene,g:BufferGeometry,material,o,group){
     if(o instanceof SkinnedMesh&&outsidePose(o,camera))return
     const index=g.index,position=g.attributes.position,range=g.drawRange
@@ -120,16 +131,16 @@ export function clipSurfaces(renderer:WebGLRenderer){
       start<0||start%3||end%3||('wireframe' in material&&material.wireframe)){
       if(index&&stream){
         streams.delete(index)
-        if(stream.compact){index.clearUpdateRanges();index.needsUpdate=true}
+        if(stream.ranges){index.clearUpdateRanges();index.needsUpdate=true}
       }
       return draw.call(renderer,camera,scene,g,material,o,group)
     }
     let s=stream
     if(!s||s.position!==position||s.version!==position.version||s.array!==index.array||s.upload!==index.version){
       const source=sourceVersion(index)!
-      if(s?.compact){index.clearUpdateRanges();index.needsUpdate=true}
+      if(s?.ranges){index.clearUpdateRanges();index.needsUpdate=true}
       s={array:index.array,position,version:position.version,source,upload:index.version,
-        select:blocks(index.array,position),compact:false,start:0,count:0}
+        select:blocks(index.array,position),start:0,count:0}
       streams.set(index,s)
     }
     matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(o.matrixWorld)
@@ -137,7 +148,7 @@ export function clipSurfaces(renderer:WebGLRenderer){
     if(selection)refresh(s,index,selection)
     if(!s.count)return
     const count=range.count
-    if(s.compact)index.array=s.buffer!
+    if(s.ranges)index.array=stage(s.array,s.ranges)
     g.setDrawRange(s.start,s.count)
     try{return draw.call(renderer,camera,scene,g,material,o,group)}
     finally{index.array=s.array;g.setDrawRange(start,count)}
