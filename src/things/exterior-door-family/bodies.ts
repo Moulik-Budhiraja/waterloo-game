@@ -83,18 +83,19 @@ export class Bodies {
       this.rows.set(p,{center,handle:row.handle,remove:row.remove})
     }
   }
-  // The storefront's wall caps, glazing, floor and side trim can all
-  // touch its jambs at rest. Only those fixed host surfaces move out
-  // of the sweep. Other obstacles in the arc still stop the leaf.
+  // A wall can touch a jamb and still project into the swing. These are
+  // candidates for trim contact, not whole surfaces to omit from a sweep.
   private jambs?:Set<string>
   private cacheJambs(){
-    const {bank,solver}=this,{frame:{x,y,z,yaw},assembly:{options:{width,height},cut}}=bank
+    const {bank,solver}=this,{cut}=bank.assembly
     if(!cut.legacy||this.jambs)return
     this.jambs=new Set()
-    for(const side of [-1,1]){
-      const [u,v]=local(x,z,yaw,side*width/2,0)
-      const hits=solver.overlap({kind:'box',half:[.04,height/2,.04]},
-        {position:[u,y+height/2,v],orientation:new Quaternion().setFromAxisAngle(up,yaw).toArray()},
+    const leaf=bank.named('main')!
+    for(const {id,center,size:[w,h,d]} of leaf.m.boxes){
+      // Probe the two closed stiles. A wall just outside one can still
+      // block the door once it starts turning.
+      if(id!=='frame/0'&&id!=='frame/1')continue
+      const hits=solver.overlap({kind:'box',half:[w/2,h/2,d/2]},transform(bank,leaf,0,center),
         {owner:'world',test:(b,part)=>part==='walls'||part==='glass'||part==='outdoor'||
           part==='room'&&b.id.startsWith('room/'+cut.building+'/'+cut.level+'/')})
       for(const h of hits)this.jambs.add(h.body.id)
@@ -112,13 +113,25 @@ export class Bodies {
     for(const box of bank.operator||p.missing.size?p.m.boxes:[face,...projections]){
       if(box.part==='wire')continue
       const {size:[w,h,d],center}=box
-      const hit=solver.sweep({kind:'box',half:[w/2,h/2,d/2]},transform(bank,p,from,center),transform(bank,p,to,center),{
+      const hits=solver.sweep({kind:'box',half:[w/2,h/2,d/2]},transform(bank,p,from,center),transform(bank,p,to,center),{
         actors:false,sensors:false,accepts:this.fixture?['door-stop']:['solid','thrown','car','door-stop','world','home'],
-        // Arcade headers are camera guards. Plan floor triangles touch
-        // the sill and carry the part name "floor" in the live world.
+        // Arcade headers are camera guards.
         test:(b,part)=>this.external(b)&&!(b.owner==='world'&&(part==='terrain'||part==='plan'||
-          this.jambs&&(part==='headers'||part==='floor'&&b.id.startsWith('plan/')||this.jambs.has(b.id))))})[0]
-      if(hit)return hit.body.id
+          this.jambs&&part==='headers'))})
+      for(const hit of hits){
+        if(this.jambs&&hit.body.owner==='world'){
+          const {x,y,z,yaw}=bank.frame,[px,py,pz]=hit.point
+          // Only flush contact with the sill is harmless. A sloped deck
+          // can start below the door and rise into the outer stile.
+          if(hit.part==='floor'&&hit.body.id.startsWith('plan/')&&py<=y+.00001)continue
+          if(this.jambs.has(hit.body.id)){
+            const [across,depth]=local(0,0,-yaw,px-x,pz-z)
+            // Wall strips end in 105 mm caps, 11 mm behind the glass.
+            if(Math.hypot(Math.abs(across)-bank.assembly.options.width/2,depth)<=.12)continue
+          }
+        }
+        return hit.body.id
+      }
     }
   }
   occupied(){
