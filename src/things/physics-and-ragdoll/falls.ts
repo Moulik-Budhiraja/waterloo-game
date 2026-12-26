@@ -182,7 +182,8 @@ export class Falls {
     if(f?.phase==='brace'&&f.site){
       for(const name of ['palmL','palmR','ballL','ballR']){
         const at=readSocket(h,name).position
-        const y=f.site.p.y+(name.startsWith('ball')?f.site.feet[name.endsWith('L')?0:1]:0)
+        const offsets=name.startsWith('ball')?f.site.feet:f.site.palms
+        const y=f.site.p.y+(offsets?.[name.endsWith('L')?0:1]??0)
         if(at&&Math.abs(at.y-y)<.025)plants.push({name,point:at.toArray(),support:f.site.support})
       }
     }

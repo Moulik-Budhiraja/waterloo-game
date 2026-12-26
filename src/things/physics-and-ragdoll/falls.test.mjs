@@ -109,6 +109,25 @@ test('11. Supported front and back, rise markers, exactly one return',async()=>{
     assert(!falls.player);assert.equal(markers.filter(e=>e.type==='returned').length,1)
   }
 })
+test('both palms and both toes plant on their own tread at lift',async()=>{
+  for(const up of [false,true])for(const sign of [-1,1]){
+    const {s,h,avatar,plate,place,advance,times}=await setup()
+    plate.remove()
+    place('low',[-1.52*sign,.35,-3],[1.5,.05,2.5])
+    place('high',[1.48*sign,.49,-3],[1.5,.05,2.5])
+    settledPose(h,up,new V(0,.54,-3))
+    assert(s.bindRig(avatar)&&s.knockDown(h,undefined,true))
+    while(s.tick<300&&!times('lift').length)advance(dt)
+    assert.equal(times('lift').length,1)
+    const plants=s.pose(h).plants
+    assert.deepEqual(plants.map(p=>p.name),['palmL','palmR','ballL','ballR'])
+    for(const {point:[x,y,z]} of plants){
+      const hit=s.ray([x,y+.2,z],[x,y-.3,z],{owner:'tests'})[0]
+      assert.equal(hit.part,x*sign<0?'low':'high')
+      near(y,hit.point[1],.005)
+    }
+  }
+})
 test('11. Reimpact invalidates old completion and uses one supported deadline',async()=>{
   const {flat,advance,h,s,falls,times,markers}=await setup()
   flat(false)
