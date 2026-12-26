@@ -231,5 +231,15 @@ export function reflectedPeople(cube:CubeCamera,scene:Scene,actors:Iterable<Weak
       renderer.setRenderTarget(before,face,level)
     }
   }
-  return {changed,draw,snapshot:(renderer:WebGLRenderer)=>layer.snapshot(renderer,last.size>0)}
+  // All faces of one probe see the same pose. A normal renderer.render
+  // walks the whole city again for each camera, including hidden rooms.
+  function views(render:()=>void){
+    if(!scene.matrixWorldAutoUpdate)return render()
+    scene.updateMatrixWorld()
+    scene.matrixWorldAutoUpdate=false
+    try{render()}finally{scene.matrixWorldAutoUpdate=true}
+  }
+  return {changed,
+    draw:(renderer:WebGLRenderer)=>views(()=>draw(renderer)),
+    snapshot:(renderer:WebGLRenderer)=>views(()=>layer.snapshot(renderer,last.size>0))}
 }

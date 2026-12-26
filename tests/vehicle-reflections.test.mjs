@@ -154,6 +154,39 @@ test('nearby people refresh their old and new faces, even when the clock is stop
   assert.deepEqual(draw(),[])
   assert.equal(full(),1)
 })
+test('cube faces share one scene transform pass, including cropped views and error recovery',()=>{
+  const {scene,renderer,group,draw}=crossing()
+  const sign=new Group(),before=scene.updateMatrixWorld,render=renderer.render
+  scene.add(sign)
+  let updates=0
+  scene.updateMatrixWorld=function(force){updates++;before.call(this,force)}
+  renderer.render=function(...args){
+    assert.equal(scene.matrixWorldAutoUpdate,false)
+    assert.equal(sign.matrixWorld.elements[12],sign.position.x)
+    return render.apply(this,args)
+  }
+  sign.position.x=2
+  assert.equal(draw().length,6)
+  assert.equal(updates,1)
+  assert.ok(scene.matrixWorldAutoUpdate)
+  assert.deepEqual(draw(),[])
+  assert.equal(updates,1)
+  group.position.x=6
+  sign.position.x=3
+  assert.deepEqual(draw(),[0,5])
+  assert.equal(updates,2)
+  assert.ok(scene.matrixWorldAutoUpdate)
+  renderer.fail=true
+  group.position.z=0
+  assert.throws(()=>draw(),/interrupted/)
+  assert.equal(updates,3)
+  assert.ok(scene.matrixWorldAutoUpdate)
+  renderer.fail=false
+  scene.matrixWorldAutoUpdate=false
+  assert.equal(draw().length,6)
+  assert.equal(updates,3)
+  assert.equal(scene.matrixWorldAutoUpdate,false)
+})
 test('partial motion does not delay the next complete sky or advance distant actors',()=>{
   const {draw,group,full}=crossing(128)
   assert.equal(draw().length,6)
