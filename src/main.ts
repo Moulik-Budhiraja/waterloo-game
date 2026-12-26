@@ -257,7 +257,6 @@ async function start(){
   bindFurniture(renderer,scene,rooms.group,camera,sun)
   depthBatch(renderer,scene,camera,gfx.walls,[arch.group,site.group])
   const masks=reflectionMasks(renderer,terrain,motors.sky)
-  const reflections=reflectedPeople(motors.sky,scene,humans)
   canvas.addEventListener('webglcontextrestored',()=>{motors.moved=true})
   const silver=silverMirror(plan,camera,mobile,motors.sky.renderTarget.texture,gfx.time,gfx.air)
   if(silver){scene.add(silver);lake(gfx,silver)}
@@ -369,6 +368,7 @@ async function start(){
   const cycles:Awaited<ReturnType<typeof installCycles>>=await installCycles(scene,p,phys,chase,life,
     ()=>!!controls.activity?.can(cycles?.mounted?'control':'enter',{owner:'transport'}).allowed&&!city.out&&!onDuty&&!drive.car&&!travelling,
     ()=>crowd.selected,city.state,avatar)
+  const reflections=reflectedPeople(motors.sky,scene,humans,cycles.root.children)
   cycles.feedback=(...args)=>hud.feedback?.(...args)
   city.workDay=localDay
   city.setMinute=minute=>waterloo.set({...waterloo.choice,minute})

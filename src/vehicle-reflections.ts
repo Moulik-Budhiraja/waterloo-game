@@ -1,4 +1,4 @@
-import {Box2,Box3,Matrix4,Vector3,Vector4,WebGLCubeRenderTarget,type CubeCamera,type Object3D,type PerspectiveCamera,
+import {Box2,Box3,Matrix4,Vector3,Vector4,WebGLCubeRenderTarget,type CubeCamera,type Mesh,type Object3D,type PerspectiveCamera,
   type Scene,type WebGLRenderer} from 'three'
 import type {Person} from './people.ts'
 
@@ -118,8 +118,34 @@ function street(cube:CubeCamera,scene:Scene,roots:Set<Object3D>){
   return {snapshot,draw}
 }
 
-export function reflectedPeople(cube:CubeCamera,scene:Scene,actors:Iterable<WeakRef<Person>>){
+// The rider, vehicle and boarding passenger are siblings in the scene.
+// Keep each rig out of the saved street even before anyone mounts it.
+// Check articulated parts too, e.g. the stand and passenger can change
+// visibility while the motorcycle itself is parked.
+function rig(root:Object3D){
+  const parts:{node:Object3D,matrix:Matrix4,visible:boolean}[]=[]
+  root.traverse(node=>parts.push({node,matrix:new Matrix4(),visible:false}))
+  const mesh=root as Mesh
+  let geometry=mesh.geometry
+  function changed(){
+    root.updateWorldMatrix(false,true)
+    let dirty=geometry!==mesh.geometry
+    geometry=mesh.geometry
+    for(const part of parts){
+      const {node}=part,matrix=node===root?node.matrixWorld:node.matrix
+      if(part.visible===node.visible&&part.matrix.equals(matrix))continue
+      part.matrix.copy(matrix)
+      part.visible=node.visible
+      dirty=true
+    }
+    return dirty
+  }
+  return {root,changed,bounds:new Box3()}
+}
+
+export function reflectedPeople(cube:CubeCamera,scene:Scene,actors:Iterable<WeakRef<Person>>,vehicles:readonly Object3D[]=[]){
   const last=new Map<Person,Pose>(),next=pose(),local=new Box3()
+  const rigs=vehicles.map(rig),centre=new Vector3()
   const roots=new Set<Object3D>(),layer=street(cube,scene,roots)
   const regions=Array.from({length:6},()=>new Box2()),cameras=cube.children as PerspectiveCamera[]
   const target=cube.renderTarget,side=target.width
@@ -157,6 +183,28 @@ export function reflectedPeople(cube:CubeCamera,scene:Scene,actors:Iterable<Weak
     ++tick
     roots.clear()
     for(const box of regions)box.makeEmpty()
+    for(const {root,bounds,changed} of rigs){
+      roots.add(root)
+      root.getWorldPosition(centre)
+      // The hose is drawn in world coordinates, unlike the vehicle groups.
+      const g=(root as Mesh).geometry
+      if(g){
+        if(!g.boundingSphere)g.computeBoundingSphere()
+        centre.copy(g.boundingSphere!.center).applyMatrix4(root.matrixWorld)
+      }
+      // The origin is at the tyres or the passenger's feet. Include the
+      // whole rig where it straddles the cutoff, including a boarding hand.
+      const nearby=visible(root)&&centre.distanceTo(cube.position)<=side*.16+2
+      if(nearby){
+        if(!changed()&&!bounds.isEmpty()&&!full)continue
+        if(!full&&!bounds.isEmpty())mark(bounds)
+        bounds.setFromObject(root)
+        if(!full&&!bounds.isEmpty())mark(bounds)
+      }else if(!bounds.isEmpty()){
+        if(!full)mark(bounds)
+        bounds.makeEmpty()
+      }
+    }
     for(const ref of actors){
       const person=ref.deref()
       if(!person||!visible(person.group))continue
