@@ -2,9 +2,10 @@ import {Matrix4,Vector3} from 'three'
 import {smooth} from '../../geo.ts'
 import type {RoadCar} from '../../motors.ts'
 import type {Vec} from '../perception/senses.ts'
-import {finite,name,normalize,requireLight,source,unit,world,type Fixture,type RGB,type Source} from './photometry.ts'
+import {finite,name,requireLight,source,unit,world,type Fixture,type RGB,type Source} from './photometry.ts'
 
 const tilt=5*Math.PI/180
+export const animatedEvidence=Object.freeze({position:'animated model',colour:'linear material',rangeM:'inferred',candela:'inferred'})
 const evidence=Object.freeze({position:'owner pose, inferred lens offset',candela:'inferred',rangeM:'Beams',colour:'lens',gate:'running and brake controls'})
 export type Socket={id:string,position:Vec,axis:Vec,enabled:boolean,candela:number,rangeM:number,inner:number,outer:number}
 export function head(id:string,position:Vec,axis:Vec,rail:boolean,dimmer:number):Fixture{
@@ -16,27 +17,42 @@ export function lens(id:string,position:Vec,face:string,linearRGB:RGB,dimmer:num
     linearRGB,dimmer,gate:'owner',inferred:true,evidence}
 }
 
-// Validate the four fixed photometric profiles once. Socket poses and
+// Validate the fixed photometric profiles once. Socket poses and
 // dimmers are still read after the vehicle owner has applied damage.
 const origin={x:0,y:0,z:0},forward={x:0,y:0,z:-1}
 const road=source('motion',head('road',origin,forward,false,1),1)
 const rail=source('motion',head('rail',origin,forward,true,1),1)
 const tail=source('motion',lens('tail',origin,'tail',[1,.02,.005],1),1)
 const blink=source('motion',lens('blink',origin,'indicator',[1,.243,.0053],1),1)
+const spray=source('motion',{id:'spray',key:'spray',world,level:0,position:origin,kind:'point',face:'spray',
+  gate:'automatic',rangeM:3,candela:10,linearRGB:[1,1,1],inferred:true,evidence:animatedEvidence},1)
 function profile(row:Fixture){
-  if(!row||typeof row!=='object'||row.evidence!==evidence||row.inferred!==true||
-    row.gate!=='owner'||row.world!==world||row.level!==0||
-    row.id!==row.key||row.id!==row.socket||row.halo!==undefined||row.enabled!==undefined||
+  if(!row||typeof row!=='object'||row.inferred!==true||row.world!==world||row.level!==0||
+    row.id!==row.key||row.halo!==undefined||row.enabled!==undefined||
     row.circuit!==undefined||row.visibility!==undefined||row.up!==undefined||row.projection!==undefined||
     row.width!==undefined||row.height!==undefined)return
-  if(row.kind==='spot'&&row.face==='head'&&row.kelvin===road.kelvin&&row.linearRGB===undefined&&
-     row.candela===road.candela&&row.inner===road.inner&&row.outer===road.outer)
-    return row.rangeM===road.rangeM?road:row.rangeM===rail.rangeM?rail:undefined
-  if(row.kind==='point'&&row.kelvin===undefined&&row.candela===tail.candela&&row.rangeM===tail.rangeM&&
-    row.axis===undefined&&row.inner===undefined&&row.outer===undefined){
-    if(row.face==='tail'&&row.linearRGB===tail.tint)return tail
-    if(row.face==='indicator'&&row.linearRGB===blink.tint)return blink
-  }
+  if(row.evidence===evidence&&row.gate==='owner'&&(row.socket===row.id||row.socket&&name(row.socket))){
+    if(row.kind==='spot'&&row.face==='head'&&row.kelvin===road.kelvin&&row.linearRGB===undefined&&
+       row.candela===road.candela&&row.inner===road.inner&&row.outer===road.outer)
+      return row.rangeM===road.rangeM?road:row.rangeM===rail.rangeM?rail:undefined
+    if(row.kind==='point'&&row.kelvin===undefined&&row.candela===tail.candela&&row.rangeM===tail.rangeM&&
+      row.axis===undefined&&row.inner===undefined&&row.outer===undefined){
+      if(row.face==='tail'&&row.linearRGB===tail.tint)return tail
+      if(row.face==='indicator'&&row.linearRGB===blink.tint)return blink
+      if(row.face&&name(row.face))return tail
+    }
+  }else if(row.evidence===animatedEvidence&&row.gate==='automatic'&&row.face==='spray'&&row.socket===undefined&&
+    row.kind==='point'&&row.kelvin===undefined&&row.candela===spray.candela&&row.rangeM===spray.rangeM&&
+    row.axis===undefined&&row.inner===undefined&&row.outer===undefined)return spray
+}
+function snapshot(col:RGB|undefined):RGB{
+  requireLight(Array.isArray(col)&&col.length===3&&unit(col[0])&&unit(col[1])&&unit(col[2])&&
+    Math.max(col[0],col[1],col[2])===1)
+  return Object.freeze([col[0],col[1],col[2]])
+}
+function vector(x:number,y:number,z:number){
+  requireLight(finite(x)&&finite(y)&&finite(z))
+  return Object.freeze({x,y,z})
 }
 // Both headlights point in the same direction. Save the numeric inputs
 // separately because a caller may move the original vector in place.
@@ -45,7 +61,10 @@ function beamAxis(p:Vec){
   requireLight(p)
   const {x,y,z}=p
   if(direction&&Object.is(x,ax)&&Object.is(y,ay)&&Object.is(z,az))return direction
-  direction=normalize({x,y,z})
+  requireLight(finite(x)&&finite(y)&&finite(z))
+  const length=Math.hypot(x,y,z)
+  requireLight(length>0)
+  direction=vector(x/length,y/length,z/length)
   ax=x;ay=y;az=z
   return direction
 }
@@ -56,15 +75,15 @@ export function movingSource(row:Fixture):Source{
   requireLight(name(row.id)&&unit(dimmer))
   requireLight(row.position)
   const {x,y,z}=row.position
-  requireLight(finite(x)&&finite(y)&&finite(z))
-  const position=Object.freeze({x,y,z}),effectiveCandela=base.candela*dimmer,tint=base.tint
+  const position=vector(x,y,z),effectiveCandela=base.candela*dimmer
+  const tint=base.kind==='spot'||row.linearRGB===base.tint?base.tint:snapshot(row.linearRGB)
   requireLight(finite(effectiveCandela)&&finite(effectiveCandela/20)&&finite(tint[0]*effectiveCandela)&&
     finite(tint[1]*effectiveCandela)&&finite(tint[2]*effectiveCandela))
   const samples=Object.freeze([position])
   if(base.kind==='spot')return Object.freeze({...row,owner:'motion',position,dimmer,gate:'owner',halo:true,
     enabled:true,effectiveCandela,axis:beamAxis(row.axis!),samples,tint,evidence})
-  return Object.freeze({...row,owner:'motion',position,dimmer,gate:'owner',halo:true,
-    enabled:true,effectiveCandela,samples,tint,linearRGB:tint,evidence})
+  return Object.freeze({...row,owner:'motion',position,dimmer,gate:base.gate,halo:true,
+    enabled:true,effectiveCandela,samples,tint,linearRGB:tint,evidence:row.evidence})
 }
 
 const remote=new Matrix4()
