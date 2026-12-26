@@ -19,6 +19,7 @@ export type Event=Readonly<{
   reason?:string,transaction?:string,support?:Support|null
 }>
 export const surfaceKey=(a:string,b:string)=>JSON.stringify(a<b?[a,b]:[b,a])
+const firstVelocity=new V(),secondVelocity=new V(),reversed=new V()
 export class Solver {
   observed?:(kind:EventKind)=>boolean
   contact?:(p:Pair,s:ReturnType<typeof at>,material:Material,joints:Joint[])=>void
@@ -296,7 +297,9 @@ export class Solver {
       graph.get(a)!.add(b);graph.get(b)!.add(a)
     }
     const close=new Set<string>()
-    const report=!this.observed||this.observed('support')||this.observed('slide')||this.observed('roll')
+    const supportEvents=!this.observed||this.observed('support')
+    const slideEvents=!this.observed||this.observed('slide'),rollEvents=!this.observed||this.observed('roll')
+    const report=supportEvents||slideEvents||rollEvents
     for(const p of pairs){
       const {a,b,x,y}=p,s=at(p)
       if(s.gap>.002)continue
@@ -311,16 +314,25 @@ export class Solver {
         if((supports.get(body)?.normal[1]??-1)>=normal.y)return
         point??=manifold(p,s)[0].point
         supports.set(body,freezeSupport({body:below.handle,part,normal:normal.toArray(),point:point.toArray(),
-          velocity:below.pointVelocity(point).toArray(),transform:below.pose()}))
+          velocity:below.pointVelocity(point,firstVelocity).toArray(),transform:below.pose()}))
       }
-      support(a,b,s.n.clone().negate(),y.id);support(b,a,s.n,x.id)
+      support(a,b,reversed.copy(s.n).negate(),y.id);support(b,a,s.n,x.id)
       if(!report)continue
       point??=manifold(p,s)[0].point
-      const fields={b:b.handle,materials:[x.material,y.material] as [string,string],parts:[[x.id,y.id]] as [string,string][],point:point.toArray(),normal:s.n.toArray()}
-      const slip=delta(a.pointVelocity(point),b.pointVelocity(point)).projectOnPlane(s.n).length()
-      if(Math.abs(s.n.y)>=.5)this.emit('support',a,fields)
-      if(slip>1e-5)this.emit('slide',a,{...fields,slip})
-      if(delta(a.w,b.w).projectOnPlane(s.n).length()>1e-5)this.emit('roll',a,fields)
+      const materials:[string,string]=[x.material,y.material]
+      const slip=slideEvents?a.pointVelocity(point,firstVelocity).sub(b.pointVelocity(point,secondVelocity)).projectOnPlane(s.n).length():0
+      const supported=supportEvents&&Math.abs(s.n.y)>=.5
+      const rolling=rollEvents&&firstVelocity.subVectors(a.w,b.w).projectOnPlane(s.n).length()>1e-5
+      if(!supported&&!(slip>1e-5)&&!rolling)continue
+      // The three reports describe the same contact. The handles are
+      // immutable already. Freeze the shared copies just once per pair.
+      const parts:[string,string][]=[[x.id,y.id]],hit=point.toArray(),normal=s.n.toArray()
+      Object.freeze(materials);Object.freeze(parts[0]);Object.freeze(parts);Object.freeze(hit);Object.freeze(normal)
+      const fields={a:a.handle,step:this.tick,substep:this.substep,time:Math.max(0,this.tick-1)*dt+this.substep,
+        b:b.handle,materials,parts,point:hit,normal}
+      if(supported)this.events.push(Object.freeze({kind:'support',...fields}))
+      if(slip>1e-5)this.events.push(Object.freeze({kind:'slide',...fields,slip}))
+      if(rolling)this.events.push(Object.freeze({kind:'roll',...fields}))
     }
     for(const j of this.space.joints.values())if(!j.a.suspended&&!j.b.suspended)link(j.a,j.b)
     for(const [key,e] of this.episodes){

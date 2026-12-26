@@ -159,7 +159,10 @@ export class Body {
     this.w.copy(w)
     this.momentum.copy(w).applyMatrix3(rotateTensor(this.tensor,this.q,rotated)).multiplyScalar(this.mass)
   }
-  pointVelocity(point:V){return cross(this.w,delta(point,this.p)).add(this.v)}
+  pointVelocity(point:V,out=new V()){
+    out.subVectors(point,this.p)
+    return out.crossVectors(this.w,out).add(this.v)
+  }
   apply(j:V,point:V){
     if(!this.im)return
     this.v.addScaledVector(j,this.im)

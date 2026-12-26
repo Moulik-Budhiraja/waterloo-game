@@ -203,6 +203,29 @@ test('sorted state and motion reads track removals and replacement generations',
   assert.deepEqual(ids(),[])
   assert.equal(s.motion(next),null)
 })
+test('support, slide and roll share a frozen contact and respect listener changes',()=>{
+  const s=new PhysicsService(),events=[]
+  placed(s,'floor',[0,-.1,0],box(5,.1,5),{mode:'static'})
+  placed(s,'ball',[0,.2,0],ball(),{gravity:true,velocity:[3,0,0],spin:[1,0,0]})
+  const names=['support','slide','roll']
+  const stop=s.on('*',e=>{if(names.includes(e.kind))events.push(e)})
+  s.advance(dt)
+  assert.deepEqual(events.map(e=>e.kind),names)
+  assert.ok(events[1].slip>0)
+  for(const e of events){
+    assert.ok(Object.isFrozen(e)&&Object.isFrozen(e.parts[0]))
+    for(const field of ['parts','materials','normal','point','a','b']){
+      assert.ok(Object.isFrozen(e[field]))
+      assert.equal(e[field],events[0][field])
+    }
+  }
+  stop()
+  const roll=trace(s,'roll')
+  s.advance(dt)
+  assert.equal(roll.length,1)
+  assert.notDeepEqual(roll[0].point,events[0].point)
+  assert.equal(events.length,3)
+})
 test('swept rotating tip, query order, smooth recovery after changing the surface',()=>{
   const s=new PhysicsService()
   const wall=placed(s,'wall',[.7,0,-.7],box(.025,.2,.025),{mode:'static'})
