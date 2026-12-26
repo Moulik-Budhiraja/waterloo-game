@@ -74,12 +74,18 @@ export function rendererSky(renderer:T.WebGLRenderer,gfx:Graphics,scene:T.Scene,
     air.reflectionMap.value=photo;air.physicalSky.value=0
     uniforms.airTable.value=null
   }
+  let complete:T.WebGLRenderTarget|undefined
   function renderTo(output:T.WebGLRenderTarget,object:T.Mesh){
     const saved=renderer.getRenderTarget(),face=renderer.getActiveCubeFace(),mip=renderer.getActiveMipmapLevel()
     try{
       renderer.setRenderTarget(output)
-      const gl=renderer.getContext()
-      if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Sky target incomplete')
+      // The table's attachments stay fixed between allocations. Querying GL
+      // on every change of the sun would wait for the preceding frame.
+      if(complete!==output){
+        const gl=renderer.getContext()
+        if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Sky target incomplete')
+        if(object===mesh)complete=output
+      }
       renderer.render(object,camera)
     }finally{renderer.setRenderTarget(saved,face,mip)}
   }
@@ -87,6 +93,9 @@ export function rendererSky(renderer:T.WebGLRenderer,gfx:Graphics,scene:T.Scene,
     key=''
     if(!renderer.extensions.has('EXT_color_buffer_float')&&!renderer.extensions.has('EXT_color_buffer_half_float'))return null
     const output=target(columns,height)
+    // Three also disposes the backing framebuffer on setSize. Context loss
+    // retires the target through the same recovery path.
+    output.addEventListener('dispose',()=>{if(complete===output)complete=undefined})
     let live=true
     allocated++;peak=Math.max(peak,bytes())
     function dispose(){
