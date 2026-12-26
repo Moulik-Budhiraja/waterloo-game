@@ -1,7 +1,8 @@
 import {plazaShortcut} from './plaza-shortcut.mjs'
 import {startup} from './startup.mjs'
-import {aim,use} from './aim.mjs'
-import {approachBag,contact} from './contact.mjs'
+import {aim,pullFrontDoor,use} from './aim.mjs'
+import {approachBag,contact,finishCombination,pursue} from './contact.mjs'
+import {extension,samples} from '../src/things/melee-punching/timing.ts'
 import {check,leafView,seats,solidView,sweep} from './leaf-view.mjs'
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
@@ -61,6 +62,44 @@ async function advance(p,n){
     return walk.info()
   },n)
 }
+async function approachCounter(p,type,travel=true){
+  await p.evaluate(async({type,travel})=>{
+    const w=walk,bowl=type==='bowl'
+    if(travel){
+      const l=w.plan.layouts.find(l=>bowl?l.b.id===39606053:l.b.ref==='HLTH')
+      const target=w.rooms.load(l,1)
+      await w.go(...(bowl?target.world(7.92,9):target.world(30.4,51.7)),target.yaw,.36)
+    }
+    const r=w.rooms.active
+    await r.ready
+    // Stand at the public side of each counter with the ordering
+    // surface in front of the right hand.
+    const [x,z]=bowl?r.world(10.763,7.456):r.world(26.109,45.04)
+    w.p.teleport(x,r.y,z,r.yaw)
+    w.chase.place(r.yaw,.36)
+    w.update(0,true);w.render()
+  },{type,travel})
+}
+// Talking advances the resident log. Presenting a packed order also
+// records a hold, and cancelling a gift returns it to the same slot.
+// No other inventory, relationship, job or payment change is allowed.
+function pendingOrder(actual,before,gift,retried=false){
+  const expected=structuredClone(before),{food,receipts}=expected.property
+  expected.residentSerial+=retried?(gift?3:2):1
+  const stow=receipts.at(-1).changes[0]
+  assert.equal(stow.kind,'stow')
+  assert.equal(stow.id,food)
+  const hold={kind:'hold',id:food}
+  const records=gift?[hold,stow]:[hold]
+  if(gift&&retried)records.push(hold)
+  for(const change of records){
+    const last=receipts.at(-1),minute=actual.property.receipts[receipts.length]?.minute
+    assert.ok(Number.isSafeInteger(minute)&&minute>=last.minute)
+    const revisions=Object.fromEntries(Object.entries(last.expected).map(([key,value])=>[key,value+1]))
+    receipts.push({...last,serial:last.serial+1,minute,expected:revisions,changes:[change]})
+  }
+  assert.deepEqual(actual,expected)
+}
 async function lunchMemory(p,type,gift=false){
   const choose=text=>p.getByRole('button',{name:text,exact:true}).click()
   const panel=()=>p.locator('#phonePanel').innerText()
@@ -97,24 +136,14 @@ async function lunchMemory(p,type,gift=false){
   if(!gift){
     await ask()
     await choose('I could pick something up')
-    await choose('I’ll bring it back here')
+    await choose('I’ll bring it back here and trade numbers')
     assert.equal((await data()).work.fee,8)
     await deliver()
     assert.match(await panel(),/untouched order/)
     await choose('Leave')
   }
   const job=(await data()).work
-  await p.evaluate(async type=>{
-    const w=walk,bowl=type==='bowl'
-    const r=w.rooms.load(w.plan.layouts.find(l=>bowl?l.b.id===39606053:l.b.ref==='HLTH'),1)
-    const [x,z]=bowl?r.world(8.663,8.195):r.world(27.26,45.566)
-    const yaw=bowl?-.0564:r.yaw
-    await w.go(...(bowl?r.world(7.92,9):r.world(30.4,51.7)),yaw,.14)
-    await r.ready
-    w.p.teleport(x,r.y,z,yaw)
-    w.chase.place(yaw,.162)
-    w.update(0,true);w.render()
-  },type)
+  await approachCounter(p,type)
   await use(p,type+'/serve')
   await advance(p,55)
   const cost=type==='bowl'?12:3
@@ -127,7 +156,7 @@ async function lunchMemory(p,type,gift=false){
   await advance(p,65)
   await choose('Leave')
   await advance(p,60)
-  assert.deepEqual(await data(),before)
+  pendingOrder(await data(),before,gift)
   if(gift){
     await ask()
     assert.match(await panel(),/skipped lunch/)
@@ -153,7 +182,7 @@ async function lunchMemory(p,type,gift=false){
       walk.city.meals.get(id)?.hands.held?.uuid],id)
     if(d.item){
       assert.equal(contact,false)
-      assert.deepEqual(d,before)
+      pendingOrder(d,before,gift,true)
       assert.equal(held,hand)
       assert.equal(received,undefined)
     }else{
@@ -212,15 +241,7 @@ async function cityLife(p){
   await choose('Find work')
   await choose('Food delivery')
   await choose('Track job')
-  await p.evaluate(async()=>{
-    const w=walk,r=w.rooms.load(w.plan.layouts.find(l=>l.b.ref==='HLTH'),1)
-    await w.go(...r.world(30.4,51.7),r.yaw+3.67,.14)
-    await w.rooms.active.ready
-    const [x,z]=r.world(27.26,45.566)
-    w.p.teleport(x,r.y,z,r.yaw)
-    w.chase.place(r.yaw,.162)
-    w.update(0,true);w.render()
-  })
+  await approachCounter(p,'coffee')
   await use(p,'coffee/serve')
   await advance(p,53)
   assert.equal(await p.evaluate(()=>walk.city.state.data.cash),start-3)
@@ -235,7 +256,7 @@ async function cityLife(p){
   await advance(p,115)
   assert.match(await p.locator('#routeHint').textContent(),/closer/)
   await p.keyboard.down('w')
-  await advance(p,17)
+  await advance(p,26)
   await p.keyboard.up('w')
   await advance(p,26)
   await p.evaluate(()=>walk.chase.zoom(-800))
@@ -266,6 +287,7 @@ async function cityLife(p){
     })
     assert.ok(result.continuous,'Cup lost on frame '+frame)
     assert.equal(result.cash,result.received?start+8:start-3)
+    if(frame===90)assert.ok(!result.received&&result.distances.every(d=>d<.145))
     if(result.received&&!paid){
       assert.ok(frame>90&&result.distances.every(d=>d<.145))
       paid=true
@@ -284,26 +306,38 @@ async function cityLife(p){
   await p.evaluate(()=>walk.chase.zoom(540))
   await advance(p,1500)
   assert.equal(await p.evaluate(()=>walk.city.meals.size),0)
-  await p.evaluate(()=>walk.go(258.817325,-246.919818,2.061,.3))
+  // Approach the same SUV on the driver's side. Steering input before
+  // the door shuts interrupts the entry animation.
+  await p.evaluate(()=>walk.go(256.082644,-245.459845,-1.08042,.3))
   await use(p,'/enter')
   await choose('Get keys')
+  assert.ok(await p.evaluate(()=>walk.city.passage.active))
+  for(let i=0;i<18&&await p.evaluate(()=>walk.city.passage.active);i++)await advance(p,10)
+  assert.ok(await p.evaluate(()=>!walk.city.passage.active&&!!walk.city.drive.car))
   await p.keyboard.down('s')
   await advance(p,84)
   await p.keyboard.up('s')
-  assert.ok(await p.evaluate(()=>walk.city.drive.distance>1))
+  assert.ok(await p.evaluate(()=>walk.city.drive.distance>1&&walk.city.drive.speed<-.55))
   await screens(p,'reverse')
-  await p.keyboard.press('e')
+  await use(p,'/brake')
   await advance(p,48)
-  await p.keyboard.press('e')
+  for(let i=0;i<12&&await p.evaluate(()=>walk.city.drive.brakeBeforeExit);i++)await advance(p,4)
+  await use(p,'/exit')
   await advance(p,35)
-  assert.ok(await p.evaluate(()=>!!walk.cabins.exiting&&!!walk.city.drive.car))
+  assert.ok(await p.evaluate(()=>{
+    const {passage,drive}=walk.city
+    return passage.active&&passage.door?.fraction>0&&passage.door.car===drive.car
+  }))
   await screens(p,'leaving-car')
   await advance(p,49)
   assert.deepEqual(await p.evaluate(()=>[!!walk.city.drive.car,walk.info().blocked,walk.city.state.data.cash]),[false,false,start-4])
   console.log('Courier job, receipt, handoff, car access, reverse, brake and park passed')
   await p.evaluate(()=>walk.go(46.24,44.16,.644,.19))
   await use(p,sender)
-  assert.equal(await p.getByText('Punch',{exact:true}).count(),0)
+  // The HUD retains its last primary label while dialogue makes it inert.
+  assert.equal(await p.locator('#phonePanel').getByText('Punch',{exact:true}).count(),0)
+  assert.equal(await p.getByRole('button',{name:/\bPunch\b/}).count(),0)
+  assert.equal(await p.locator('#hud[inert]').count(),1)
   await choose('What are you up to?')
   await screens(p,'conversation')
   await choose('I’m heading that way')
@@ -367,18 +401,41 @@ async function cityLife(p){
   await p.evaluate(()=>walk.go(46.57-Math.sin(2.2)*.83,42.16-Math.cos(2.2)*.83,2.2+Math.PI,.22))
   await p.waitForFunction(()=>walk.city.satchels.model!==undefined)
   const click=()=>p.mouse.click(600,360)
+  // A straight punch can first connect 50 ms into the swing. Sample
+  // each frame until the hit and require the reaction on that frame.
+  const first=samples(0,extension[0],extension[0])[0]
+  assert.equal(first,50)
+  const strikes=await p.evaluateHandle(()=>{
+    const events=[]
+    const stop=walk.city.melee.subscribe(e=>events.push(e))
+    return {events,stop}
+  })
   await click()
-  await advance(p,4)
-  assert.equal(await p.evaluate(()=>walk.crowd.encounters.active.size),0)
-  await advance(p,26)
+  const result=await strikes.evaluate(({events,stop})=>{
+    const active=walk.crowd.encounters.active
+    const before=[active.size]
+    try{
+      for(let i=1;i<=9;i++){
+        walk.update(1/60)
+        const hit=events.find(e=>e.event==='contact')
+        if(hit)return {before,frame:i,target:hit.target,mode:active.get(hit.target)?.mode,
+          delay:hit.time-events.find(e=>e.event==='swing').time}
+        before.push(active.size)
+      }
+    }finally{stop()}
+  })
+  await strikes.dispose()
+  assert.ok(result&&result.delay>=first&&result.frame>=3)
+  assert.equal(result.target,100064)
+  assert.ok(result.before.every(n=>n===0))
+  assert.equal(result.mode,'fight')
+  await advance(p,30-result.frame)
   assert.equal(await p.evaluate(()=>walk.crowd.encounters.active.get(100064)?.mode),'fight')
   await screens(p,'reaction')
-  for(let i=0;i<3;i++){await click();await advance(p,30)}
+  await finishCombination(p,click,n=>advance(p,n))
   assert.equal(await p.evaluate(()=>walk.crowd.encounters.active.get(100064)?.mode),'run')
   assert.ok(await p.evaluate(()=>walk.city.impact?walk.crowd.encounters.bags.has(100064):!walk.city.bag()))
-  await p.keyboard.down('Shift')
-  await p.keyboard.down('w')
-  await advance(p,30)
+  await pursue(p,await p.evaluate(()=>!!walk.city.impact),n=>advance(p,n))
   await click()
   await advance(p,30)
   await p.keyboard.up('w')
@@ -413,11 +470,12 @@ async function desktop(p){
   })
   assert.equal(ctx[0],'running');assert.ok(ctx[1]>5.94&&ctx[2]===4&&ctx[3])
   await p.keyboard.down('w')
-  // Reaching full speed takes .30 s, so the second step lands at 1.62 m, just
-  // after one second.
-  const forward=await advance(p,62)
-  assert.ok(Math.hypot(forward.x-init.x,forward.z-init.z)>1.425)
+  // The walk accelerates to 1.4 m/s over .30 s. Check the second footfall
+  // on time, then the full 1.47 m travelled in 1.20 s, including acceleration.
+  await advance(p,62)
   assert.ok(await p.evaluate(()=>walk.sound.engine.footsteps>=2))
+  const forward=await advance(p,10)
+  assert.ok(Math.abs(Math.hypot(forward.x-init.x,forward.z-init.z)-1.47)<.01)
   await p.waitForFunction(()=>{
     const data=new Float32Array(4096);walk.analyser.getFloatTimeDomainData(data)
     return data.some(q=>Math.abs(q)>.00056)
@@ -541,13 +599,10 @@ async function desktop(p){
   }
   console.log('All map destinations passed')
   for(let key of ['Lazeez Shawarma','Phở Anh Vũ','Williams Fresh Cafe','Waterloo Walk-in Clinic','D Spot Dessert Cafe','SLC','PAC','DC','PSE','LIB']){
-    await p.evaluate(async key=>{
-      const w=walk,l=w.plan.layouts.find(l=>l.b.ref===key||l.b.shop===key)
-      const {x,z,yaw}=l.doors[0]
-      await w.go(x+Math.sin(yaw)*.884,z+Math.cos(yaw)*.884,yaw,.146)
-    },key)
+    const shop=await pullFrontDoor(p,key)
     await p.keyboard.down('w')
-    const enter=await advance(p,94)
+    // Cross the threshold, then step back out before the closer shuts.
+    const enter=await advance(p,shop?94:key==='LIB'?74:82)
     await p.keyboard.up('w')
     const active=await p.evaluate(()=>walk.rooms.active?.l.b)
     assert.ok(active&&(active.ref===key||active.shop===key),'Cannot enter '+key)
@@ -556,8 +611,8 @@ async function desktop(p){
     await advance(p,15)
     if(key==='Lazeez Shawarma')await screens(p,'lazeez')
     await p.keyboard.down('s');const exit=await advance(p,95);await p.keyboard.up('s')
-    await advance(p,15)
-    assert.ok(!exit.inside&&!exit.blocked,'Cannot exit '+key)
+    const outside=await advance(p,15)
+    assert.ok(!exit.inside&&!exit.blocked&&!outside.inside&&!outside.blocked,'Cannot exit '+key)
   }
   console.log('Entrances and exits passed')
   await p.evaluate(async()=>{
@@ -590,9 +645,8 @@ async function desktop(p){
   await p.evaluate(async()=>{await Promise.all(Array.from(walk.rooms.live.values(),r=>r.ready));walk.render()})
   assert.equal(await p.evaluate(()=>walk.phys.passage?.line.name),'E6 Bridge')
   await screens(p,'skyway')
-  // Continue until the far landing. The surveyed doorway is farther
-  // from the start of the bridge than the old position on the canopy.
-  for(let n=0;n<26&&await p.evaluate(()=>!!walk.phys.passage);n++)await advance(p,10)
+  // After the stair sprint, stamina can run out halfway across.
+  for(let n=0;n<50&&await p.evaluate(()=>!!walk.phys.passage);n++)await advance(p,10)
   await p.keyboard.up('w')
   await p.keyboard.up('Shift')
   await advance(p,20)
@@ -607,13 +661,23 @@ async function desktop(p){
     walk.chase.place(r.lift.angle,.063)
     await r.ready;walk.update(0,true);walk.render()
   })
-  await p.keyboard.press('e')
-  await p.waitForSelector('#lift')
+  const callLift=async keyboard=>{
+    const approach=await p.evaluate(()=>walk.reachQA.approach('lift'))
+    assert.match(approach.offer?.key??'',/^lift\//,'No reachable lift button')
+    if(keyboard)await p.keyboard.press('e')
+    else await p.click('#act')
+    await p.evaluate(()=>{
+      for(let i=0;i<66&&!walk.lift.visible;i++)walk.update(1/60)
+      walk.render()
+    })
+    await p.waitForSelector('#lift')
+  }
+  await callLift(true)
   await screens(p,'elevator')
   await p.keyboard.press('Escape')
   await p.waitForSelector('#lift',{state:'hidden'})
   for(const stop of [1,2,3,6,7,8,9,10,2]){
-    await p.click('#act')
+    await callLift(false)
     if(stop===10)await p.keyboard.press('0')
     else await p.locator('[data-stop="'+stop+'"]').click()
     await p.waitForSelector('#lift',{state:'hidden'})
@@ -626,7 +690,13 @@ async function desktop(p){
   console.log('All Dana Porter elevator stops passed')
   await p.evaluate(async()=>{
     const t=walk.transit.trains[0]
-    t.time=t.schedule.runs[0].end+13.81
+    // Reach the platform during the first southbound call in the
+    // live timetable. The game clock advances normally for the ride.
+    const clock=walk.clockQA.live(),now=clock.now()
+    const untilMs=clock.nextOccurrence(now.date,8*60,now.instant+11000)-11000
+    const result=clock.skip({owner:'gameplay',id:'ride',untilMs,reason:'wait'})
+    if(result.status!=='complete'||!t.run.active||t.state.at!==0||t.state.open!==1)
+      throw Error('Morning ION unavailable at University of Waterloo')
     walk.update(0,true)
     const q=t.poses[3]
     await walk.go(q.x-2.039*Math.sin(q.a),q.z-2.039*Math.cos(q.a),q.a-Math.PI,.113)
@@ -637,23 +707,32 @@ async function desktop(p){
   await p.keyboard.up('w')
   await advance(p,27)
   assert.ok(await p.evaluate(()=>walk.phys.riding))
-  await p.evaluate(()=>{
-    walk.chase.place(walk.transit.trains[0].poses[3].a+Math.PI/2,.047)
-    for(let i=0;i<300;i++)walk.update(1/24)
-    walk.render()
-  })
-  await screens(p,'carriage')
-  for(let run=0;run<6;run++){
-    const check=await p.evaluate(()=>{
-      for(let i=0;i<271;i++){
-        walk.update(1/24)
-        if(!walk.phys.riding)return false
+  const ride=ticks=>p.evaluate(async ticks=>{
+    const t=walk.transit.trains[0]
+    for(let i=0;i<ticks;i++){
+      const at=t.run.shift.now
+      walk.update(1/24)
+      // Loading a new collision neighbourhood suspends the entire
+      // simulation. Count only ticks that actually ran.
+      if(t.run.shift.now===at){
+        const deadline=performance.now()+15000
+        while(t.run.shift.now===at){
+          if(performance.now()>deadline)throw Error('ION stalled at '+at)
+          await new Promise(requestAnimationFrame)
+          walk.update(1/24)
+        }
       }
-      walk.render()
-      return true
-    })
-    assert.ok(check,'Ride interrupted')
-  }
+      if(!walk.phys.riding)throw Error('Ride interrupted at '+at)
+    }
+    walk.render()
+    return t.state.at===1&&t.state.open===1
+  },ticks)
+  await p.evaluate(()=>walk.chase.place(walk.transit.trains[0].poses[3].a+Math.PI/2,.047))
+  await ride(300)
+  await screens(p,'carriage')
+  let arrived=false
+  for(let run=0;run<12&&(run<6||!arrived);run++)arrived=await ride(271)
+  assert(arrived,'The ION never opened its doors at Laurier')
   await p.evaluate(async()=>{
     const t=walk.transit.trains[0]
     await walk.terrain.loadStart(walk.p.x,walk.p.z)
@@ -661,13 +740,14 @@ async function desktop(p){
     walk.update(0,true);walk.render()
   })
   assert.equal(await p.evaluate(()=>walk.transit.trains[0].state.at),1)
+  assert.match(await p.locator('h1').textContent(),/Laurier/i)
   await screens(p,'arrival')
   await p.keyboard.down('w')
   await advance(p,68)
   await p.keyboard.up('w')
   await advance(p,24)
   assert.equal(await p.evaluate(()=>walk.phys.riding),false)
-  assert.match(await p.locator('h1').textContent(),/Laurier/i)
+  assert.match(await p.locator('h1').textContent(),/Conestoga.*6119/i)
   assert.ok(!(await p.evaluate(()=>walk.info())).blocked)
   console.log('Boarding, travel on the ION and exit at Laurier passed')
   await p.evaluate(()=>document.exitPointerLock())
@@ -677,7 +757,7 @@ async function desktop(p){
     const w=walk,l=w.plan.layouts.find(l=>l.b.ref==='HLTH')
     const room=w.rooms.load(l,1)
     const [x,z]=room.world(30.4,51.7)
-    await w.go(x,z,room.yaw+3.67,.14)
+    await w.go(x,z,room.yaw+3.67,.4)
     await w.rooms.active.ready
     w.chase.distance=3.33
     w.update(0,true);w.render()
@@ -692,12 +772,7 @@ async function desktop(p){
   assert.match(await p.locator('#act').textContent(),/stand up/i)
   await p.click('#act')
   assert.equal((await advance(p,22)).blocked,false)
-  await p.evaluate(async()=>{
-    const w=walk,r=w.rooms.active
-    w.p.teleport(r.world(27.26,45.566)[0],r.y,r.world(27.26,45.566)[1],r.yaw)
-    w.chase.place(r.yaw,.162)
-    w.update(0,true);w.render()
-  })
+  await approachCounter(p,'coffee',false)
   assert.match(await p.locator('#act').textContent(),/coffee/i)
   await p.keyboard.press('e')
   await advance(p,53)
@@ -707,7 +782,12 @@ async function desktop(p){
   await advance(p,45)
   assert.equal(await p.evaluate(()=>walk.life.motion),'eat')
   await screens(p,'coffee')
-  await p.evaluate(async()=>{walk.chase.distance=4.85;await walk.go(720.51,448.82,2.093,.12)})
+  await p.evaluate(async()=>{
+    walk.chase.distance=4.85
+    await walk.go(720.748,448.691,2.097,.12)
+    await walk.streaming.drain()
+  })
+  await advance(p,3)
   assert.match(await p.locator('#act').textContent(),/free throw/i)
   assert.ok(!await p.evaluate(()=>walk.life.product||walk.life.seat))
   await p.keyboard.press('e')
@@ -732,7 +812,8 @@ async function tableTennis(p,touch=false,room=false){
     const games=[...new Set([...a.points.cells.values()].flat())].filter(q=>q.volley)
     const q=touch?games.at(-1):games[0]
     const yaw=q.yaw+Math.PI
-    if(!room)await w.go(q.x,q.z,yaw,.24)
+    // Look down at the serve from the close zoom used in the lecture hall.
+    if(!room)await w.go(q.x,q.z,yaw,.9)
     else{
       w.p.teleport(q.x,q.y,q.z,yaw);w.chase.place(yaw,.24);w.update(0,true);w.render()
     }
@@ -776,14 +857,16 @@ async function library(p,touch=false){
   assert.match(await p.locator('#act').textContent(),/take a book/i)
   await press();await advance(p,52)
   for(let i=0;i<3;i++){
-    const [spread,centred]=await p.evaluate(()=>{
-      const r=walk.life.volume
-      const v=r.group.position.clone()
-      r.group.getWorldPosition(v).project(walk.chase.camera)
-      return [walk.life.reading.spread,Math.hypot(v.x,v.y)<.012&&v.z<1]
+    const [spread,centred,distance]=await p.evaluate(()=>{
+      const {group}=walk.life.volume,{camera}=walk.chase
+      const v=group.getWorldPosition(group.position.clone())
+      const distance=v.distanceTo(camera.position)
+      v.project(camera)
+      return [walk.life.reading.spread,group.visible&&Math.hypot(v.x,v.y)<.012&&Math.abs(v.z)<1,distance]
     })
     assert.equal(spread,i)
     assert.ok(centred,'Bound pages in view')
+    assert.ok(Math.abs(distance-.425)<.005,'Pages stay at reading distance')
     assert.match(await p.locator('#act').textContent(),i===2?/close book/i:/turn page/i)
     if(i===0)await screens(p,touch?'phone-book':'book')
     await press();await advance(p,54)
@@ -837,7 +920,9 @@ async function lectureHall(p,touch=false){
     const publish=()=>p.evaluate(()=>walk.controls.arbitration.present(walk.chase.yaw,true))
     await publish()
     await p.mouse.click(spot.x,spot.y)
-    assert(await p.evaluate(()=>!walk.life.seat&&walk.crowd.encounters.swing?.start===walk.p.elapsed))
+    // Melee timestamps are quantized to nanoseconds at the input edge.
+    assert(await p.evaluate(()=>!walk.life.seat&&
+      Math.round(walk.crowd.encounters.swing?.start*1e9)===Math.round(walk.p.elapsed*1e9)))
     await advance(p,64)
     await p.evaluate(({X,Y,Z})=>{
       const c=walk.chase.camera
@@ -911,6 +996,9 @@ async function mobile(p){
     }),'Phone overlaps university name')
   }
   await p.setViewportSize(initial)
+  // A resize moves the stick and releases its current pointer. Wait for
+  // the restored control to be stable and able to receive the touch.
+  await p.locator('#stick').tap({trial:true})
   const position=await p.locator('#stick').boundingBox()
   const x=position.x+position.width*.5,y=position.y+position.height*.5
   const c=await p.context().newCDPSession(p)
@@ -938,7 +1026,7 @@ async function mobile(p){
   await p.tap('#clearPin')
   assert.ok(!await p.isVisible('#pin'))
   const original=p.viewportSize()
-  for(const [width,height] of [[879,800],[880,800],[881,800],[659,600],[660,600],[661,600],[320,480],[360,500],[384,512],[320,568],[375,667],[568,320],[667,375],[390,844],[844,390]]){
+  for(const [width,height] of [[879,800],[880,800],[881,800],[659,600],[660,600],[661,600],[320,480],[360,500],[384,512],[320,568],[380,630],[381,630],[375,667],[568,320],[667,375],[390,844],[844,390]]){
     await p.setViewportSize({width,height})
     await checkTravelLayout(p)
     const map=await p.locator('#full').boundingBox()

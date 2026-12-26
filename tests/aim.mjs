@@ -23,3 +23,51 @@ export async function use(page,want){
   assert(await aim(page,want),'Nothing nearby offers '+want)
   await page.keyboard.press('e')
 }
+
+// Start outside the first public entrance. The shop bar is on the
+// opposite side at Lazeez. Leave the player room to step back as the
+// leaf swings out, then walk through under ordinary keyboard control.
+export async function pullFrontDoor(page,key){
+  const door=await page.evaluate(async key=>{
+    const l=walk.plan.layouts.find(l=>l.b.ref===key||l.b.shop===key)
+    const {x,z,yaw,w}=l.doors[0],sin=Math.sin(yaw),cos=Math.cos(yaw)
+    const shop=!!l.b.shop,side=key==='Lazeez Shawarma'?-1:1
+    const grip=w<1.5?(w/2-.125)*side:.125
+    const back=shop?.436:.65,across=shop?grip-side*.19:0
+    await walk.go(x+sin*back+cos*across,z+cos*back-sin*across,yaw,.62)
+    await walk.streaming.drain()
+    for(let i=0;i<10;i++)walk.update(1/60)
+    return {x,z,shop,id:JSON.stringify(String(l.b.id))}
+  },key)
+  // A freshly streamed shop hands its front door to the fitted shop
+  // hardware. Wait for that handoff and an advancing physics clock.
+  await page.waitForFunction(({shop,id})=>{
+    const solver=walk.phys.bodies,before=solver.time
+    walk.update(1/60)
+    return solver.time>before&&(!shop||walk.doorQA.pose().leaves.some(l=>
+      l.owner==='exterior-door-family'&&l.key.includes(id)))
+  },door)
+  const target=await page.evaluate(({x,z,shop,id})=>{
+    const {chase,controls,doorQA}=walk
+    for(let i=0;i<4;i++)walk.update(1/60)
+    const leaves=doorQA.pose().leaves.filter(l=>l.key.includes(id)&&(!l.at||Math.hypot(l.at.x-x,l.at.z-z)<.2))
+    if(shop){
+      const leaf=leaves.find(l=>l.key.includes('"right"'))??leaves[0]
+      const grip=leaf.sockets.find(s=>s.id==='grip-out')
+      chase.camera.lookAt(...grip.center)
+      chase.camera.updateMatrixWorld(true)
+      controls.arbitration.present(chase.bearing,true)
+    }
+    return {keys:leaves.filter(l=>l.q===0).map(l=>l.key),label:controls.arbitration.service.current().interact?.label}
+  },door)
+  assert.equal(target.label,'Pull','Missing door pull at '+key)
+  await page.keyboard.press('e')
+  const opened=await page.evaluate(keys=>{
+    for(let i=0;i<67;i++)walk.update(1/60)
+    const {chase,doorQA}=walk
+    chase.rotate(0,(.146-chase.pitch)/.0036)
+    return doorQA.pose().leaves.some(l=>keys.includes(l.key)&&l.q===1)
+  },target.keys)
+  assert(opened,'Front door did not open at '+key)
+  return door.shop
+}
