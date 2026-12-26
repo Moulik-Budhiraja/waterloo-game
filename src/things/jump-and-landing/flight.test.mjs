@@ -1,6 +1,9 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {Matrix3,Vector3} from 'three'
 import {Walker,Bounds} from '../../physics.ts'
+import {Body} from '../physics-and-ragdoll/body.ts'
+import {capsule,height} from '../player-controller/cast.ts'
 import {PhysicsService} from '../physics-and-ragdoll/service.ts'
 import {liveWorld} from '../physics-and-ragdoll/world.ts'
 import {PlayerController} from '../player-controller/controller.ts'
@@ -10,7 +13,7 @@ import {createActivity} from '../player-activity-state/index.ts'
 import {registerOwners} from '../player-activity-state/live.ts'
 import {direction,grade,producer,stable,turn} from './landing.ts'
 import {JumpFlight} from './flight.ts'
-import {rise,descent,liftFor} from './arc.ts'
+import {rise,descent,liftFor,trajectory} from './arc.ts'
 
 const dt=1/120,walk={forward:1},run={...walk,run:true}
 const near=(actual,expected,tolerance=1e-6)=>assert(Math.abs(actual-expected)<tolerance,actual+' != '+expected)
@@ -43,6 +46,27 @@ function fixture(plate=true,services){
   }
   return {p,s,controller,phys,events,trace,box,step,flight,of:kind=>events.filter(e=>e.kind===kind)}
 }
+
+test('the underside of a stair landing stops a jump even within one capsule radius of the ramp',()=>{
+  const y=2.85,vertices=[new Vector3(-2,0,-2),new Vector3(2,0,-2),new Vector3(0,0,2)]
+  const landing=new Body({owner:'world',id:'landing',mode:'static',group:'world',parts:[],position:[0,y,0]},0,
+    {center:new Vector3(),tensor:new Matrix3(),lobes:[{id:'room',vertices,faces:[new Vector3(0,-1,0)],
+      reach:3,radius:0,material:'wall',edges:[[0,1],[1,2],[2,0]]}]})
+  const s=new PhysicsService(()=>[landing])
+  const stair={bottom:[-6,0],top:[0,0],width:2,lower:1,y:0,rise:3,landing:0,entryRiser:.15}
+  const phys={current:true,stairs:[stair],flightAt:()=>undefined,roof:()=>Infinity,height:()=>0,swimmable:()=>false}
+  try{
+    for(const x of [.32,.15]){
+      const p={x,y:y-height-.01,z:0,vx:0,vy:4,vz:0}
+      const {contacts}=trajectory()(p,phys,s,{x:0,z:0},capsule)
+      assert.equal(contacts.length,1,'distance past ramp '+x)
+      assert.equal(contacts[0].part,'room')
+      assert.equal(contacts[0].normal[1],-1)
+      near(contacts[0].at[1]+height,y)
+      assert(p.y+height<=y&&p.vy<=0)
+    }
+  }finally{s.dispose()}
+})
 
 test('flat walk and sprint solve exact flight time, range and incoming velocity independent of outer frequency',()=>{
   for(const hz of [30,60,120,144])for(const input of [walk,run]){

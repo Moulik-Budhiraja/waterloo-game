@@ -85,7 +85,8 @@ function boundary(p:Walker,move:Vector,q:Floor,dest:Floor):Hit|undefined{
 // Only substitute a registered ramp for its own underlying treads.
 // Walls, rails, other floors and soffits still participate.
 export function atFlight(phys:Physics,hit:Hit){
-  if(hit.body.owner!=='world'||hit.part!=='room')return false
+  // The same triangle is a tread from above and a ceiling from below.
+  if(hit.body.owner!=='world'||hit.part!=='room'||hit.normal[1]< -1e-7)return false
   const [x,y,z]=hit.point
   const run=phys.flightAt(x,z,y)
   if(!run||!run.stair.rise)return stairEnd(phys,x,y,z)||!!run&&y>=run.y-stepLimit&&y<=run.y+.01
