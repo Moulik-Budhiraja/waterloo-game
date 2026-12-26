@@ -1,7 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {Box3,Matrix3,Matrix4,Quaternion,Vector3 as V} from 'three'
+import {Box3,BufferGeometry,Float32BufferAttribute,Matrix3,Matrix4,Quaternion,Vector3 as V} from 'three'
 import {Grid} from '../src/geo.ts'
+import {Faces} from '../src/things/ground-surfaces/faces.ts'
 import {angular,Body,currentBounds,spinFromMomentum,turn} from '../src/things/physics-and-ragdoll/body.ts'
 import {anatomicalJoint,bounded} from '../src/things/physics-and-ragdoll/articulation.ts'
 import {at,manifold,pair,separation,world} from '../src/things/physics-and-ragdoll/collision.ts'
@@ -89,6 +90,56 @@ test('terrain bounds and oriented planes keep the same ordered faces as testing 
     assert.deepEqual(ids(world(query,planes)),expected)
   }
   assert.equal(right.reads,reads)
+})
+
+test('dense road cells keep every face touching the side plane including the final partial batch',()=>{
+  const ctx=scene(),world=liveWorld(ctx)
+  const faces=Array.from({length:35},(_,i)=>{
+    const x=[.25,1.75,.75,1.25,.875][Math.floor(i/8)]
+    return {part:{id:'road',code:5},v:[[x,0,.2],[x,0,.4],[x+.125,0,.2]]}
+  })
+  const list=faces.map((_,i)=>i)
+  ctx.ground.surfaces.tiles.set('0_0',sheet(faces,[[0,list]]))
+  const plane={axis:new V(0,1,0),min:0,max:0}
+  const names=indices=>indices.map(i=>'terrain/0_0/'+i)
+  for(const sign of [-1,1]){
+    const side={axis:new V(sign,0,0),min:sign*.875,max:sign*.875}
+    assert.deepEqual(ids(world(region,[plane,side])),names([...list.slice(16,24),...list.slice(32)]))
+    side.min=side.max=sign*(.875+Number.EPSILON)
+    assert.deepEqual(ids(world(region,[plane,side])),names(list.slice(32)))
+  }
+  assert.deepEqual(ids(world(region)),names(list))
+})
+
+test('a cold road query reads indexed terrain in cell order and retains precise surveys after a reload',()=>{
+  const ctx=scene(),world=liveWorld(ctx)
+  const ordered=[5,0,1,7,6,3,4,2,8]
+  const install=(height,precise=false)=>{
+    const g=new BufferGeometry(),tile=new Faces(g,precise)
+    const faces=ordered.map((_,i)=>triangle(height+i/32))
+    g.setAttribute('position',new Float32BufferAttribute(faces.flatMap(f=>f.v.flat()),3))
+    g.setIndex(faces.flatMap((_,i)=>[3*i+1,3*i+2,3*i]))
+    for(const id of ordered)tile.add(0,id,faces[id].part,faces[id].v)
+    tile.seal()
+    ctx.ground.surfaces.tiles.set('0_0',tile)
+    return tile
+  }
+  const planes=[{axis:new V(0,1,0),min:0,max:.25},{axis:new V(1,0,0),min:.25,max:1}]
+  const installed=install(0),packed=installed.copyPositions(ordered,12)
+  assert.ok(packed instanceof Float32Array)
+  assert.deepEqual([...packed.slice(0,9*ordered.length)],ordered.flatMap(id=>installed.face(id).v.flat()))
+  packed.fill(-1)
+  const first=world(region,planes)
+  assert.deepEqual(ids(first),ordered.map(id=>'terrain/0_0/'+id))
+  assert.deepEqual(first.map(b=>b.p.y),ordered.map(id=>id/32))
+  assert.deepEqual(world(region,planes),first)
+  install(.25)
+  assert.deepEqual(ids(world(region,planes)),['terrain/0_0/0'])
+  const precise=install(.25+1e-10,true)
+  assert.equal(precise.copyPositions(ordered),undefined)
+  assert.deepEqual(world(region,planes),[])
+  install(0)
+  assert.deepEqual(ids(world(region,planes)),ids(first))
 })
 
 test('stream replacements, floor overlays, masks and materials take effect on warm cells',()=>{

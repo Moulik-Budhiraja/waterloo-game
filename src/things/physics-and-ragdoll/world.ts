@@ -24,24 +24,54 @@ function staticBody(id:string,part:string,g:Geometry,level:number,material:Named
     {lobes:[{...g,vertices,reach,id:part,get material(){return typeof material==='string'?material:material()}}],center:new V(),tensor:new Matrix3()})
 }
 
-// A road cell can have hundreds of cut faces. A passing car normally
-// rejects all of them with the plane under its chassis. Keep the exact
-// published coordinates together and construct bodies only for survivors.
-type Cell={ids:ArrayLike<number>,points:Float64Array,low:number,high:number,overlay?:boolean}
+// A road cell can have hundreds of cut faces. Keep the exact published
+// coordinates together and construct bodies only for survivors. Append
+// a box per eight consecutive faces in dense cells, in publication order.
+const batchSize=8
+type Points=Float32Array|Float64Array
+type Cell={ids:ArrayLike<number>,points:Points,low:number,high:number,overlay?:boolean}
 type SheetCache={tile:string,serial:number,cells:Map<number,Cell>,size:number,recent:Map<number,Body>}
+function precisePoints(sheet:Faces,ids:ArrayLike<number>,extra:number){
+  const points=new Float64Array(9*ids.length+extra)
+  let k=0
+  for(let i=0;i<ids.length;i++)for(const p of sheet.face(ids[i]).v){
+    points[k++]=p[0];points[k++]=p[1];points[k++]=p[2]
+  }
+  return points
+}
 function readCell(sheet:Faces,key:number):Cell{
-  const ids=sheet.buckets.get(key)??[],points=new Float64Array(9*ids.length)
-  let low=Infinity,high=-Infinity,k=0
-  for(let i=0;i<ids.length;i++){
-    const {v}=sheet.face(ids[i])
-    for(const p of v){
-      points[k++]=p[0];points[k++]=p[1];points[k++]=p[2]
-      low=Math.min(low,p[1]);high=Math.max(high,p[1])
+  const ids=sheet.buckets.get(key)??[]
+  const extra=ids.length>=batchSize?6*Math.ceil(ids.length/batchSize):0
+  const points=sheet.copyPositions?.(ids,extra)??precisePoints(sheet,ids,extra)
+  const end=9*ids.length
+  let low=Infinity,high=-Infinity,offset=end
+  for(let start=0;start<end;start+=9*batchSize){
+    const stop=Math.min(end,start+9*batchSize)
+    let minX=Infinity,minY=Infinity,minZ=Infinity,maxX=-Infinity,maxY=-Infinity,maxZ=-Infinity
+    for(let k=start;k<stop;k+=3){
+      minY=Math.min(minY,points[k+1]);maxY=Math.max(maxY,points[k+1])
+      if(extra){
+        minX=Math.min(minX,points[k]);maxX=Math.max(maxX,points[k])
+        minZ=Math.min(minZ,points[k+2]);maxZ=Math.max(maxZ,points[k+2])
+      }
+    }
+    low=Math.min(low,minY);high=Math.max(high,maxY)
+    if(extra){
+      points[offset++]=minX;points[offset++]=minY;points[offset++]=minZ
+      points[offset++]=maxX;points[offset++]=maxY;points[offset++]=maxZ
     }
   }
   return {ids,points,low,high}
 }
-function intersects(points:Float64Array,k:number,box:Box3,planes?:Plane[]){
+// Test the two extreme corners along the chassis' side axis. Use the same
+// arithmetic as the vertex test so a face on either plane stays eligible.
+function outside(points:Points,i:number,plane:Plane){
+  const {axis:{x,y,z},min,max}=plane
+  const minX=points[i],minY=points[i+1],minZ=points[i+2],maxX=points[i+3],maxY=points[i+4],maxZ=points[i+5]
+  return (x<0?minX:maxX)*x+(y<0?minY:maxY)*y+(z<0?minZ:maxZ)*z<min||
+    (x<0?maxX:minX)*x+(y<0?maxY:minY)*y+(z<0?maxZ:minZ)*z>max
+}
+function intersects(points:Points,k:number,box:Box3,planes?:Plane[]){
   const ax=points[k],ay=points[k+1],az=points[k+2]
   const bx=points[k+3],by=points[k+4],bz=points[k+5]
   const cx=points[k+6],cy=points[k+7],cz=points[k+8]
@@ -203,6 +233,11 @@ export function liveWorld(ctx:Pick<Context,'physics'|'ground'|'plan'|'rooms'|'so
         }
         const {ids,points}=cell
         if(cell.high>=min.y&&cell.low<=max.y)for(let k=0;k<ids.length;k++){
+          if(k%batchSize===0&&ids.length>=batchSize&&planes?.[1]&&
+            outside(points,9*ids.length+6*(k/batchSize),planes[1])){
+            k+=batchSize-1
+            continue
+          }
           if(!intersects(points,9*k,box,planes))continue
           const id=ids[k],previous=cache.recent.get(id)
           if(previous){

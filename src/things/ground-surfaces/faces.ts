@@ -164,6 +164,23 @@ export class Faces {
   const p=this.geometry.attributes.position
   return [p.getX(i),p.getY(i),p.getZ(i)]
  }
+ // Copy a run of published triangle coordinates without constructing a
+ // Face and three vertex arrays per ID. Leave room for caller-owned bounds.
+ copyPositions(ids:ArrayLike<number>,extra=0){
+  const p=this.geometry.attributes.position
+  if(this.precise||!this.geometry.index||!p||p.itemSize!==3||p.normalized||
+   'isInterleavedBufferAttribute' in p||!(p.array instanceof Float32Array))return
+  const ix=this.geometry.index.array,xyz=p.array,points=new Float32Array(9*ids.length+extra)
+  let k=0
+  for(let i=0;i<ids.length;i++){
+   const start=3*ids[i]
+   for(let j=start;j<start+3;j++){
+    const a=3*ix[j]
+    points[k++]=xyz[a];points[k++]=xyz[a+1];points[k++]=xyz[a+2]
+   }
+  }
+  return points
+ }
  face(id:number):Face{
   const ix=this.geometry.index!.array,k=3*id
   const v=this.precise?.get(id)??[this.vertex(ix[k]),this.vertex(ix[k+1]),this.vertex(ix[k+2])]
