@@ -1,7 +1,7 @@
 import {Vector3 as V} from 'three'
 import {Falls} from './falls.ts'
 import {Cars} from './cars.ts'
-import {Body,dt,freeze,idOf,spinFromMomentum,type Handle,type Definition,type State} from './body.ts'
+import {Body,dt,freeze,idOf,keyOrder,spinFromMomentum,type Handle,type Definition,type State} from './body.ts'
 import {at,pair,sensor} from './collision.ts'
 import {joint,valid,separate,type JointDef,type Material,type Surface} from './impulses.ts'
 import {check,compound,rotation,vec,type Pose,type Part,type Shape,type Vec} from './shapes.ts'
@@ -21,6 +21,7 @@ type Result<T>={ok:true}&T|{ok:false,reason:string}
 type Listener=(e:Event)=>void
 type Motion=Pick<State,'mode'|'mass'|'level'|'velocity'|'revision'>
 type Step=(states:readonly State[],tick:number)=>void
+type Tick=(states:undefined,tick:number)=>void
 type Launch=Pose & {transaction:string,velocity:Vec,spin:Vec}
 function attempt<T extends object>(fn:()=>T):Result<T>{
   try{return {ok:true,...fn()}}catch(e){return {ok:false,reason:e instanceof Error?e.message:String(e)}}
@@ -63,7 +64,7 @@ export class PhysicsService {
   private space:Space
   private solver:Solver
   private listeners=new Map<string,Set<Listener>>()
-  private before=new Set<Step>()
+  private before=new Set<Step|{tick:Tick}>()
   private results=new Set<(tick:number)=>void>()
   private overrides=new Map<string,{a:string,b:string,value:Surface}>()
   private queue:(()=>void)[]=[]
@@ -205,7 +206,21 @@ export class PhysicsService {
     return {suspended:b.suspended,room:b.room?.id,level:b.level}
   }
   support(h:Handle){return this.read(h)?.support??null}
-  states(){return Object.freeze(this.space.bodies.ordered().map(b=>b.snapshot()))}
+  someBody(test:(owner:string,mode:State['mode'])=>boolean){
+    for(const b of this.space.bodies.values())if(test(b.handle.owner,b.mode))return true
+    return false
+  }
+  states(owner?:string|readonly string[]){
+    const bodies=this.space.bodies
+    if(owner===undefined)return Object.freeze(bodies.ordered().map(b=>b.snapshot()))
+    // Select before sorting so a short-lived body from another owner
+    // doesn't force an ordered copy of the whole registry.
+    const selected:Body[]=[]
+    for(const b of bodies.values())if(typeof owner==='string'?owner===b.handle.owner:owner.includes(b.handle.owner))
+      selected.push(b)
+    if(selected.length>1)selected.sort(keyOrder)
+    return Object.freeze(selected.map(b=>b.snapshot()))
+  }
   private change(h:Handle,action:(b:Body)=>void){
     return this.write(()=>action(this.body(h)))
   }
@@ -396,10 +411,15 @@ export class PhysicsService {
     this.listeners.set(kind,set);set.add(fn)
     return ()=>{set.delete(fn)}
   }
-  beforeStep(fn:Step){
+  // Clock-only subscribers participate in the same ordered pass, including
+  // deferred writes, without requesting a snapshot of every body.
+  beforeStep(fn:Step):()=>void
+  beforeStep(fn:Tick,mode:'tick'):()=>void
+  beforeStep(fn:Step|Tick,mode?:'tick'){
     check(!this.stopped,'stopped')
-    this.before.add(fn)
-    return ()=>{this.before.delete(fn)}
+    const call=mode==='tick'?{tick:fn as Tick}:fn as Step
+    this.before.add(call)
+    return ()=>{this.before.delete(call)}
   }
   // A prepared step may suspend. Only a completed solve can commit its
   // staged character motion, after physical takeovers and before observers.
@@ -441,7 +461,10 @@ export class PhysicsService {
                   this.solver.surfaces.set(key,m);this.refresh()
                 }
               }
-              for(const call of this.before)call(states??=this.states(),this.tick+1)
+              for(const call of this.before){
+                if(typeof call==='function')call(states??=this.states(),this.tick+1)
+                else call.tick(undefined,this.tick+1)
+              }
             }
             finally{this.publishing=false}
             commanded||=this.queue.length>0

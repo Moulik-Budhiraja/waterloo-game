@@ -30,6 +30,7 @@ type FlightOwner={
 }
 
 let serial=0
+const moves=(owner:string,mode:State['mode'])=>mode!=='static'&&mode!=='sensor'&&!owner.startsWith('rig/')
 const neutral=():Input=>({forward:0,right:0,jump:false,run:false})
 type Kind='repair'|'transfer'|'supportLoss'|'supportGain'|'driveStop'|'step'|'slideStart'|'slideEnd'|'contact'|'launch'|'landing'|'motion'
 type Sample=ReturnType<PlayerController['readMotion']>
@@ -141,10 +142,11 @@ export class PlayerController {
   }
   connect(service:PhysicsService){
     if(this.service===service||this.stopped)return
-    const start=(states:readonly State[],step:number)=>{
+    const start=(states:readonly State[]|undefined,step:number)=>{
       if(this.service!==service)return
+      const dynamic=states?states.some(b=>moves(b.owner,b.mode)):service.someBody(moves)
       this.proposals.flush()
-      this.dynamic=states.some(b=>b.mode!=='static'&&b.mode!=='sensor'&&!b.owner.startsWith('rig/'))
+      this.dynamic=dynamic
       this.doors=this.phys.movingDoors
       this.before=this.stage(step)
     }
@@ -187,7 +189,7 @@ export class PlayerController {
       }
       this.moving=undefined
     }
-    const detach=service.beforeStep(start)
+    const detach=service.beforeStep(start,'tick')
     let off:()=>void
     try{off=service.afterStep(finish)}catch(error){detach();throw error}
     this.remove?.()

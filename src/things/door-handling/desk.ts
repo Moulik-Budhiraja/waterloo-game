@@ -127,7 +127,7 @@ export class Desk {
           pad.display()
         }
         if(changed)this.publish()
-      })
+      },'tick')
     }catch(error){this.dispose();throw error}
   }
   private publish(){

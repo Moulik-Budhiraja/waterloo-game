@@ -1,6 +1,6 @@
 import {Matrix4,Quaternion,Vector3 as V,Box3,Ray} from 'three'
 import type {extract,Point,Profile} from './index.ts'
-import type {PhysicsService,Handle,Shape,Hit} from '../physics-and-ragdoll/service.ts'
+import type {PhysicsService,Handle,Shape,Hit,State} from '../physics-and-ragdoll/service.ts'
 import {freeze} from '../physics-and-ragdoll/body.ts'
 import {check,vec} from '../physics-and-ragdoll/shapes.ts'
 import {Loads} from './loads.ts'
@@ -142,7 +142,7 @@ export class TraversalService {
   constructor(physics:PhysicsService){
     this.physics=physics
     const refresh=()=>{if(this.moving.size)for(const fn of this.moving.values())fn()}
-    this.off.push(physics.beforeStep(refresh),physics.afterStep(refresh))
+    this.off.push(physics.beforeStep(refresh,'tick'),physics.afterStep(refresh))
     for(const kind of ['removed','contactEnd','jointBreak','supportChange'] as const)
       this.off.push(physics.on(kind,e=>{this.moving.get(e.a)?.();if(e.b)this.moving.get(e.b)?.()}))
   }
@@ -178,12 +178,9 @@ export class TraversalService {
     const generation=++serial,id=input.instance,body=input.body
     const def={...input,solids:structuredClone(input.solids),pose:input.pose.clone(),parts:[...input.parts],patches:input.patches.map(p=>({
       ...p,local:p.local?.clone(),marks:structuredClone(p.marks),profile:structuredClone(p.profile)}))}
-    const solved=()=>{
-      const s=body&&this.physics.read(body)
-      if(!s)return
-      return new Matrix4().compose(vec(s.position),new Quaternion(...s.orientation!),new V(1,1,1)).multiply(def.pose)
-    }
-    let current=stage({...def,pose:solved()??def.pose},generation,this.physics)
+    const solved=(s:State)=>new Matrix4().compose(vec(s.position),new Quaternion(...s.orientation!),new V(1,1,1)).multiply(def.pose)
+    const initial=body&&this.physics.read(body)
+    let current=stage({...def,pose:initial?solved(initial):def.pose},generation,this.physics)
     const update=(delta:Partial<Pick<Binding,'active'|'pose'|'level'|'occupied'>>)=>this.commit(()=>{
       check(this.entries.get(id)===current&&!this.stopped,'stale '+id)
       const next=stage({...current.def,...delta,pose:delta.pose?.clone()??current.def.pose},generation,this.physics)
@@ -198,9 +195,9 @@ export class TraversalService {
     this.commit(()=>{
       check(!this.stopped&&!this.entries.has(id)&&(!body||!this.moving.has(body)),'duplicate or stopped '+id)
       if(body)this.moving.set(body,()=>{
-        const pose=solved()
-        if(!pose)return release()
-        const state=this.physics.read(body)!
+        const state=this.physics.read(body)
+        if(!state)return release()
+        const pose=solved(state)
         if(!pose.equals(current.def.pose)||!vec(state.velocity).equals(vec(current.velocity)))update({pose})
       })
       this.swap(undefined,current,'ready')

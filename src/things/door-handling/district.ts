@@ -192,7 +192,7 @@ export class District {
         this.byKey.set(q.key,a)
         if(q.enabled)w.index.put(q,q.at,m.width+1.2)
       }
-      if(!this.stop)this.stop=w.solver.beforeStep((_,tick)=>this.step(tick))
+      if(!this.stop)this.stop=w.solver.beforeStep((_,tick)=>this.step(tick),'tick')
       this.publish(a);this.flush()
       for(const q of m.leaves)w.emit('ready',q,{generation})
     }catch(error){

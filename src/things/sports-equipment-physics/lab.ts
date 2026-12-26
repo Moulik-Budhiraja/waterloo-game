@@ -174,7 +174,7 @@ export function lab(ctx:Context){
           }
         }
         move(0)
-        fixtures.push(body().service.beforeStep((_,tick)=>move?.(tick/120)))
+        fixtures.push(body().service.beforeStep((_,tick)=>move?.(tick/120),'tick'))
       }
       const patch=bones.ArmR.getWorldPosition(new V()).add(new V(0,-.10,-.35))
       let serial=0,owner=''

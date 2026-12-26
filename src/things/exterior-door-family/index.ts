@@ -100,7 +100,7 @@ export class ExteriorDoors {
     this.clearSight??=sight(physics,this.solver)
     this.unsubscribe??=this.solver.beforeStep((_,tick)=>{
       for(const {bodies,manual} of this.live())if(!manual)bodies.step(tick)
-    })
+    },'tick')
     const grid=new Bounds()
     for(const {bodies} of rows)bodies.project(grid,sound.service)
     physics.homeDoors=this.previous=grid
