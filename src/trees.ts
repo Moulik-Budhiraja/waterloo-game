@@ -1,3 +1,4 @@
+import {coat} from './things/fog-and-mist/effects.ts'
 import type {Tree} from './data.ts'
 import * as T from 'three'
 import {cleared} from './edge-stones.ts'
@@ -109,6 +110,7 @@ export function specimen(kind:number,variant:number,quality:number,hazel=false){
   const wood=trunk.geometry()
   const bough=new Uint8Array(wood.attributes.position.count)
   if(hazel&&pine)bough.fill(1,branchStart)
+  wood.setAttribute('fineWood',new T.BufferAttribute(new Uint8Array(bough.length).fill(1,branchStart),1))
   wood.setAttribute('bough',new T.BufferAttribute(bough,1))
   const leaf=leaves.geometry()
   // Each card has four rest vertices. Keep atlas UVs for the alpha edge,
@@ -163,7 +165,7 @@ export class Woods {
     const leaves=new T.MeshLambertMaterial({map:tex,vertexColors:true,alphaTest:.43,side:T.DoubleSide,alphaToCoverage:true})
     leaves.shadowSide=T.DoubleSide
     const wind=plants(gfx,leaves,'tree-framework',this.layers)
-    leaves.onBeforeCompile=s=>{
+    leaves.onBeforeCompile=(s,r)=>{
       s.uniforms.age=this.time
       s.uniforms.sitter=this.sitter
       s.uniforms.breeze=gfx.air.wind
@@ -184,6 +186,7 @@ export class Woods {
         outgoingLight+=diffuseColor.rgb*vec3(.201,.255,.096)*(1.-nightLeaf*.956);
         outgoingLight=mix(outgoingLight,vec3(.549,.615,.675)*(1.-nightLeaf*.832),frost*.442);
         #include <opaque_fragment>`)
+      coat(s,r)
     }
     const wood=gfx.material(),shade=wood.onBeforeCompile
     gfx.finishes?.track(leaves,'leaves')
@@ -196,6 +199,7 @@ export class Woods {
         #include <begin_vertex>
         slim=max(bough,step(length(instanceMatrix[0].xyz),${(youngWidth+.0001).toFixed(4)}));`)
       s.fragmentShader='uniform vec4 sitter;varying float slim;\n'+s.fragmentShader.replace('#include <alphatest_fragment>',sightline(true))
+      coat(s,r,true)
     }
     const stand=(type:number,variant:number,lod:number,hazel=false)=>{
       const tree=specimen(type,variant,lod,hazel)

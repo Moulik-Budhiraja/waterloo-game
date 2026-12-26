@@ -373,6 +373,9 @@ function specialist(s:Program,role:Role){
   s.vertexShader=vertex
 }
 
+const receiverRoles=['fields','grass','built','skyline','flight','window','motor'] as const
+type ReceiverRole=typeof receiverRoles[number]
+function receiver(role:Role):role is ReceiverRole{return receiverRoles.some(r=>r===role)}
 type Binding={report:(error:string)=>void,air?:Air}
 export class SurfaceStage{
   readonly uniforms=uniforms()
@@ -382,11 +385,11 @@ export class SurfaceStage{
   private members=new Map<Material,{role:Role,level:{value:number},restore:()=>void}>()
   private handles=new Map<Material,{hook:Material['onBeforeCompile'],restore:()=>void}>()
   private binding?:Binding
-  private finish?:{version:string,compile:(s:Program,role:'fields'|'grass')=>void}
+  private finish?:{version:string,compile:(s:Program,role:ReceiverRole)=>void}
   lawnFinish(finish:NonNullable<SurfaceStage['finish']>){
     if(this.finish)throw Error('Lawn finish already bound')
     const refresh=()=>{
-      for(const [m,{role}] of this.members)if(role==='fields'||role==='grass')m.needsUpdate=true
+      for(const [m,{role}] of this.members)if(receiver(role))m.needsUpdate=true
     }
     this.finish=finish
     refresh()
@@ -483,14 +486,14 @@ export class SurfaceStage{
           if(role!=='fields')shader.vertexShader=motionVertex+shader.vertexShader.replace(
             '#include <project_vertex>','swCargo=swCarried();\n#include <project_vertex>')
         }else specialist(shader,role)
-        if(role==='fields'||role==='grass')this.finish?.compile(shader,role)
+        if(receiver(role))this.finish?.compile(shader,role)
       }catch(e){this.binding.report(role+' '+String(e))}
     }
     if(role==='bound')this.handles.set(m,{hook,restore})
     else this.members.set(m,{role,level,restore})
     m.addEventListener('dispose',restore)
     m.customProgramCacheKey=()=>(tracked.has(m)?key.call(m):base)+(enabled()?'-surface-2-local-1-'+role+
-      ((role==='fields'||role==='grass')&&this.finish?'-'+this.finish.version:''):'')
+      (receiver(role)&&this.finish?'-'+this.finish.version:''):'')
     m.onBeforeCompile=hook
     if(enabled())m.needsUpdate=true
   }

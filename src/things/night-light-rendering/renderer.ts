@@ -1,5 +1,6 @@
 import {uploadRows} from '../../texture-rows.ts'
 import * as T from 'three'
+import {halos,headsFor} from '../fog-and-mist/halos.ts'
 import type {Physics} from '../../physics.ts'
 import {bind,scope} from '../performance-budget/index.ts'
 import {Optics,type Obstacle} from './occlusion.ts'
@@ -17,16 +18,19 @@ export function texture(field:Field){
 }
 
 function glow(values:ReturnType<typeof uniforms>){
-  const scale={value:1},fog={value:0}
+  const scale={value:1},fog={value:0},limit={value:48}
   const material=new T.ShaderMaterial({
-    uniforms:{...values,nightScale:scale,nightFog:fog},
+    uniforms:{...values,nightScale:scale,nightFog:fog,fogLimit:limit},
     vertexShader:`
+      attribute float fogHalo;
+      uniform float fogLimit;
       attribute vec3 tint;
       attribute vec2 controls;
       attribute vec4 aperture;
       uniform float nightSheet;
       uniform float nightGate,nightScale,nightFog;
-      varying vec3 energy;
+      varying vec3 energy,skirtEnergy;
+      varying float coreScale;
       varying float pixel,depth;
       void main(){
         vec4 p=modelViewMatrix*vec4(position,1.);
@@ -34,7 +38,10 @@ function glow(values:ReturnType<typeof uniforms>){
         float z=max(.001,-p.z);
         float ppm=nightScale*projectionMatrix[1][1]/z;
         float size=clamp(.5*ppm,3.,48.);
-        gl_PointSize=size;pixel=.5/size;depth=z;
+        size=min(size,fogLimit);
+        gl_PointSize=min(fogLimit,size*(1.+2.*fogHalo));
+        coreScale=gl_PointSize/size;
+        pixel=.5/gl_PointSize;depth=z;
         float gate=mix(1.,nightGate,controls.y);
         vec3 ray=cameraPosition-position;
         float cosine=dot(aperture.xyz,aperture.xyz)>0.?
@@ -45,23 +52,29 @@ function glow(values:ReturnType<typeof uniforms>){
         float area=aperture.w*ppm*ppm*max(cosine,0.);
         float face=nightSheet*2.*min(area,1.)*12./(3.14159265*size*size);
         energy=(.35*controls.x+face)*gate*tint;
+        skirtEnergy=.35*fogHalo*.35*controls.x*gate*tint;
 
         if(cosine<=0.||p.z>=0.||gate==0.)gl_Position=vec4(0.,0.,2.,1.);
       }`,
     fragmentShader:`
-      varying vec3 energy;
+      varying vec3 energy,skirtEnergy;
+      varying float coreScale;
       varying float pixel,depth;
       uniform float nightFog;
       float coverage(vec2 p){
         float f=max(0.,1.-4.*dot(p,p));return f*f;
       }
+      float filterGlow(vec2 p,vec2 v){
+        return .25*(coverage(p+v)+coverage(p-v)+coverage(p+vec2(v.x,-v.y))+coverage(p+vec2(-v.x,v.y)));
+      }
       void main(){
         vec2 p=gl_PointCoord-.5,v=vec2(pixel*.5);
-        float w=.25*(coverage(p+v)+coverage(p-v)+coverage(p+vec2(v.x,-v.y))+coverage(p+vec2(-v.x,v.y)));
+        vec3 glow=energy*filterGlow(p*coreScale,v*coreScale)+skirtEnergy*filterGlow(p,v);
+        float w=1.;
         #ifndef VIEW_COLUMN
           w*=exp(-nightFog*nightFog*depth*depth);
         #endif
-        gl_FragColor=vec4(energy*w,1.);
+        gl_FragColor=vec4(glow*w,1.);
         #include <colorspace_fragment>
       }`,
     blending:T.AdditiveBlending,transparent:true,depthTest:true,depthWrite:false
@@ -71,7 +84,13 @@ function glow(values:ReturnType<typeof uniforms>){
   points.renderOrder=5
   points.frustumCulled=false
   const viewport=new T.Vector4()
+  let measured=false
   points.onBeforeRender=(renderer,scene)=>{
+    if(!measured){
+      const gl=renderer.getContext()
+      limit.value=Math.min(48,gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE)[1])
+      measured=true
+    }
     scale.value=renderer.getCurrentViewport(viewport).w*.5
     fog.value=scene.fog instanceof T.FogExp2?scene.fog.density:0
   }
@@ -174,6 +193,7 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
         bind(id,geometry,'glows')
         geometry.boundingSphere=new T.Sphere(new T.Vector3(),Infinity)
       }
+      headsFor(target.geometry,sources,mobile)
       copies[mobile?1:0].geometry=target.geometry
       target.geometry.setDrawRange(0,next.glows.length/glowStride)
       peak=Math.max(peak,(field?.ids.length??0)+(dynamic?.ids.length??0))
@@ -206,8 +226,11 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
     copy.frustumCulled=false
     return copy
   })
+  const hook=halos(points,physics,optics)
+  let unhook:(()=>void)|undefined
   function view(world:T.Scene,twilight:number,draw:()=>void){
     const gate=values.nightGate.value,sheet=values.nightSheet.value
+    const restore=world!==scene?hook(world):undefined
     try{
       apply(twilight)
       values.nightSheet.value=+(world!==scene)
@@ -220,6 +243,7 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
       }
       draw()
     }finally{
+      restore?.()
       if(world!==scene)for(const copy of copies)copy.removeFromParent()
       values.nightSheet.value=sheet
       apply(gate)
@@ -227,6 +251,7 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
   }
   function resume(){
     active=true
+    unhook??=hook(scene)
     for(const {value} of [values.nightData])if(value){
       value.needsUpdate=true
       renderer.initTexture(value)
@@ -237,6 +262,7 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
   }
   function suspend(){
     active=false
+    unhook?.();unhook=undefined
     neighbours.clear()
     for(const batch of [points,moving]){
       batch.removeFromParent()

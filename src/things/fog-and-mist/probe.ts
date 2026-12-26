@@ -15,7 +15,7 @@ export function compare(renderer:T.WebGLRenderer,sun:RGB,length:number,pool=true
   const cpu=section(length,pool,0,sun)
   const m=aerosol(150),model={m,sun,cloud:1,table:diffuseTable(m)}
   const bank=bankInputs(),eye={x:1101,y:-5.267,z:421}
-  bank.bind({strength:pool?k:0,grid:new Uint32Array(576).fill(0xffffffff)},model,eye)
+  bank.bind({strength:pool?k:0,grid:new Uint32Array(768).fill(255|(1436<<8)|(1436<<20))},model,eye)
   const field=new Float32Array(24)
   incident(model,0,field)
   const diffuse=new T.DataTexture(model.table,size,size,T.RGBAFormat,T.FloatType)
