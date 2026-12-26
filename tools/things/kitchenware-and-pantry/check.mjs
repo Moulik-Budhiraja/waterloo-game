@@ -7,7 +7,8 @@ import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {mkdirSync,writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
-assert.equal(process.argv[process.argv.indexOf("--through")+1],"1")
+const through=Number(process.argv[process.argv.indexOf("--through")+1])
+assert([1,2].includes(through))
 const out=resolve(process.argv[process.argv.indexOf("--out")+1])
 assert(!out.startsWith(resolve(".")+"/"))
 mkdirSync(out,{recursive:true})
@@ -114,6 +115,7 @@ await withViewBuild(out,async root=>{
       q.advanceTo(ms)
       if(travel)q.force(travel)
       const state=q.sample(),images=[],counts=[]
+      if(key==="takeout-1"&&settings!==undefined)state.aged=q.age(settings)
       f.record(key!=='drawer'||travel>0)
       const old=c.clone(),a=-.836163
       const drawer=key==='drawer'
@@ -165,6 +167,11 @@ await withViewBuild(out,async root=>{
      const w=walk
      w.p.teleport(-379.582342,3.099,81.206763,-.836163);w.chase.place(-.836163,.52)
     })
+    if(through===2){
+     const {exercise}=await import('./exercise.mjs')
+     await exercise({page,record,stage,take,out,log,save})
+     save();assert.deepEqual(errors,[])
+    }
     const variants=await page.evaluate(()=>walk.pantryQA.stats().variants)
     assert.equal(variants.length,127)
     for(const k of ['loaded',...variants]){

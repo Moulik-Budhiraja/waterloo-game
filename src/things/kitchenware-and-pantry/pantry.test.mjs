@@ -65,3 +65,66 @@ test('initial stock and hard limits',()=>{
  for(const a of [capacity(75),capacity(76,1771),capacity(76,1772,3)])assert.equal(a.ok,false)
  assert.equal(stock(2215).length,4);assert.equal(stock(2214).length,3)
 })
+
+import {contained} from './storage.ts'
+import {range} from '../pick-up-and-hold/geometry.ts'
+import {dryPortions,takeout} from './transfer.ts'
+test('issuer holds one contained tin and reloads its remaining row',()=>{
+ const {unit,load}=contained()
+ assert.equal(unit.owner,'home')
+ assert.equal(unit.holder,'player')
+ assert.equal(unit.place.slot,'right')
+ assert.equal(load.row.mass,1329)
+ assert.equal(load.row.volume,1940736)
+ assert.deepEqual([.94,.941,1.6,1.601].map(d=>range(1.058,false,d)),['reach','closer','closer','outside'])
+})
+test('food exposure, confirmed cuts, changed identity and empty tare',()=>{
+ assert.deepEqual([29,30,60].map(takeout).map(v=>[v.age,v.condition]),[[89,'fresh'],[90,'fading'],[120,'spent']])
+ const key='rice-1',id='original',receipt={key,id,cut:1}
+ const project=r=>dryPortions(key,id,r)
+ for(const r of [undefined,{...receipt,id:'another'},{...receipt,key:'rice-2'}])assert.equal(project(r).gross,1020)
+ for(const r of [receipt,structuredClone(receipt)])assert.equal(project(r).gross,920)
+ assert.equal(project({...receipt,cut:9}).fold,38)
+ assert.equal(project({...receipt,cut:10}).gross,20)
+ assert.throws(()=>project({...receipt,cut:11}))
+})
+
+import {grip} from './transfer.ts'
+import {validate} from '../held-props-and-grips/profiles.ts'
+import {binding,recovery} from './binding.ts'
+test('catalogue grips retain real contact and paired grip requirements',()=>{
+ for(const r of catalogue()){
+  const p=grip(r.key)
+  validate(p)
+  if(!r.food){
+   assert.deepEqual(p.patches.R.point,r.grips.at(-1).map(x=>x/1000))
+   assert.equal(p.minimum,r.grips.length)
+  }
+ }
+})
+test('late success and rejection leave one generation and no orphan',async()=>{
+ for(const reject of [true,false])assert.deepEqual(await recovery(reject),{events:[1],live:1,leases:0})
+ const slot=binding()
+ let disposed=0
+ const first={release:()=>disposed++}
+ await slot.load(async()=>first)
+ await assert.rejects(slot.load(async()=>{throw Error('offline')}))
+ assert.equal(slot.current,first)
+ slot.release();slot.release()
+ assert.equal(disposed,1)
+})
+
+import {exposed} from './storage.ts'
+test('drawer commits only at stop and exposes the next piece after removal',()=>{
+ const {pieces}=drawer(6)
+ const open=(items,travel=300,confirmed=true)=>exposed(items,travel,confirmed,()=>false)
+ for(const t of [0,150,299])assert.deepEqual(open(pieces,t),[])
+ assert.deepEqual(open(pieces,300,false),[])
+ assert.deepEqual(exposed(pieces,300,true,()=>true),[])
+ const top=open(pieces)
+ assert.equal(top.length,4)
+ const next=open(pieces.filter(p=>p.id!==top[0]))
+ assert.equal(next.length,4)
+ assert(!next.includes(top[0]))
+ assert.deepEqual(next.slice(1),top.slice(1))
+})

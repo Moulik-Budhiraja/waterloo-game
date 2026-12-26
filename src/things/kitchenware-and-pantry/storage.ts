@@ -3,7 +3,7 @@ import type {Furniture,Pose} from '../furniture-asset-contract/index.ts'
 import type {readAsset} from '../asset-pipeline/index.ts'
 import {unit,utensils,type Unit} from './index.ts'
 
-export function capacity(width=76,grams=1772,count=4){
+function capacityGraph(width:number,grams:number,count:number){
  const graph=createInventory(),cabinet=itemId('test','cabinet')
  const inside:[number,number,number]=[340,160,100]
  try{
@@ -16,11 +16,26 @@ export function capacity(width=76,grams=1772,count=4){
     return {key:String(i),owner:'home',permitted:['player'],place:{parent:cabinet,slot:'row',position:String(i)},
      def:{kind:'tin',size:r.size,mass:r.mass}}
    })]})
-  const load=graph.load(cabinet)
+  return graph
+ }catch(error){
+  if(['cabinet','0','1','2','3'].some(k=>graph.get(itemId('test',k))))throw Error('partial batch')
+  throw error
+ }
+}
+export function contained(){
+ const graph=capacityGraph(76,1772,4),id=itemId('test','0')
+ const request={actor:'player',producer:'test',serial:1,expected:{},minute:720,changes:[{id,kind:'hold' as const}]}
+ const plan=graph.preview(request)
+ if(plan.status!=='valid'||graph.commit({...request,expected:plan.expected}).status!=='committed')throw Error('Contained hold failed')
+ const restored=createInventory(JSON.parse(JSON.stringify(graph.save())))
+ return {unit:restored.get(id),load:restored.load(itemId('test','cabinet'))}
+}
+export function capacity(width=76,grams=1772,count=4){
+ try{
+  const load=capacityGraph(width,grams,count).load(itemId('test','cabinet'))
   if(!load||!('row' in load))throw Error('missing cabinet load')
   return {ok:true,load:load.row}
  }catch(error){
-  if(['cabinet','0','1','2','3'].some(k=>graph.get(itemId('test',k))))throw Error('partial batch')
   return {ok:false,reason:String(error)}
  }
 }
@@ -45,4 +60,18 @@ export function register(service:Furniture,a:ReturnType<typeof readAsset>,r:Unit
   obstacles:[],required:stores.map(s=>s.id),connected:true,route:()=>true})
  if(!check.ok||!service.catalogue({family:r.form}).some(v=>v.key===result.definition.key))throw Error(JSON.stringify(check))
  return check
+}
+
+// Evaluate the withdrawal in drawer coordinates. A visible stem alone does
+// not prove the utensil can clear the lip or its neighbours.
+export function exposed(pieces:readonly {id:string,key:string,x:number,y:number}[],travel:number,
+ confirmed:boolean,blocked:(x:number,y:number,z:number,width:number,depth:number)=>boolean){
+ if(!confirmed||travel!==300)return []
+ return pieces.filter(p=>{
+  const r=unit(p.key),[w,h,d]=r.size
+  if(pieces.some(other=>other.x===p.x&&other.y>p.y))return false
+  const z=travel-153.5
+  if(z-d/2<5||w+8>75||p.y+h>50)return false
+  return !blocked(p.x,p.y+h,z,w+8,d+8)
+ }).map(p=>p.id).sort()
 }

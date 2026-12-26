@@ -60,8 +60,9 @@ export function library(materials:Materials,service:Furniture,food:FoodItems,sig
   function release(){root.removeFromParent();while(cleanup.length)cleanup.pop()!()}
   try{
    if(r.food){
-    await food.ready(r.key,1)
-    cleanup.push(()=>food.release(r.key))
+    const generation=await food.ready(r.key,1)
+    if(food.current(r.key)?.generation!==generation)throw Error('stale serving')
+    cleanup.push(()=>{if(food.current(r.key)?.generation===generation)food.release(r.key)})
     const model=food.current(r.key)!.value
     root.add(model.root)
     const metrics=model.pose(r.count!)
