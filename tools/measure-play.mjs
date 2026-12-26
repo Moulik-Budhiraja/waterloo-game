@@ -58,7 +58,9 @@ export function cpuCosts(before,after,frames){
 // renders, shadow maps and all instances. No camera or clock hooks.
 export function observe(){
   const proto=HTMLCanvasElement.prototype,get=proto.getContext
-  let installed=false,calls=0,triangles=0
+  let installed=false,calls=0,triangles=0,cubeCalls=0,cubeTriangles=0
+  let trip,overlay,unsupported=false
+  const atShops=({x,z})=>x<=268.4&&x+96>268.4&&z<=-239.2&&z+96> -239.2
   // A completed worker can still be superseded before its page is used.
   // Match the transferred buffer to the actual WebGL upload on the scene.
   const pages=new WeakMap()
@@ -86,21 +88,56 @@ export function observe(){
           const origin=pages.get(value.buffer)
           if(!origin)continue
           window.fieldOrigin=origin
+          if(trip&&atShops(origin))trip.fieldMs??=performance.now()-trip.start
           pages.delete(value.buffer)
           window.appliedFields++
         }
         return result
       }
     }
-    const count=(mode,n,instances=1)=>{
+    // Track the actual colour attachment, including a face first bound
+    // during warmup. Copying the reflection background can bind different
+    // read and draw targets. Never query the driver inside a frame.
+    let read,draw
+    const cubes=new WeakSet(),bind=gl.bindFramebuffer,dispose=gl.deleteFramebuffer
+    gl.bindFramebuffer=function(target,buffer){
+      if(target!==gl.READ_FRAMEBUFFER)draw=buffer
+      if(target!==gl.DRAW_FRAMEBUFFER)read=buffer
+      return bind.apply(this,arguments)
+    }
+    gl.deleteFramebuffer=function(buffer){
+      if(read===buffer)read=null
+      if(draw===buffer)draw=null
+      cubes.delete(buffer)
+      return dispose.apply(this,arguments)
+    }
+    for(const key of ['framebufferTexture2D','framebufferTextureLayer','framebufferRenderbuffer']){
+      const attach=gl[key]
+      gl[key]=function(target,slot,face,texture){
+        const buffer=target===gl.READ_FRAMEBUFFER?read:draw
+        if(buffer&&slot===gl.COLOR_ATTACHMENT0){
+          if(key==='framebufferTexture2D'&&texture&&face>=gl.TEXTURE_CUBE_MAP_POSITIVE_X&&face<=gl.TEXTURE_CUBE_MAP_NEGATIVE_Z)cubes.add(buffer)
+          else cubes.delete(buffer)
+        }
+        return attach.apply(this,arguments)
+      }
+    }
+    const count=(mode,n,instances,indexed)=>{
+      const before=triangles
       calls++
       if(mode===gl.TRIANGLES)triangles+=Math.floor(n/3)*instances
-      if(mode===gl.TRIANGLE_FAN||mode===gl.TRIANGLE_STRIP)triangles+=Math.max(0,n-2)*instances
+      if(mode===gl.TRIANGLE_FAN||mode===gl.TRIANGLE_STRIP){
+        // Index counts alone don't tell us where primitive restarts occur.
+        if(indexed)unsupported=true
+        else triangles+=Math.max(0,n-2)*instances
+      }
+      if(cubes.has(draw)){cubeCalls++;cubeTriangles+=triangles-before}
     }
     for(const key of ['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced','drawRangeElements']){
       const fn=gl[key],slot=key==='drawRangeElements'?3:key.includes('Arrays')?2:1,instanced=key.endsWith('Instanced')
+      const indexed=key.includes('Elements')
       gl[key]=function(...args){
-        count(args[0],args[slot],instanced?args.at(-1):1)
+        count(args[0],args[slot],instanced?args.at(-1):1,indexed)
         return fn.apply(this,args)
       }
     }
@@ -109,7 +146,7 @@ export function observe(){
       const key='multiDraw'+kind+(instanced?'Instanced':'')+'WEBGL'
       const fn=multi[key],slot=kind==='Elements'?1:3
       multi[key]=function(...args){
-        for(let j=0;j<args.at(-1);j++)count(args[0],args[slot][args[slot+1]+j],instanced?args.at(-3)[args.at(-2)+j]:1)
+        for(let j=0;j<args.at(-1);j++)count(args[0],args[slot][args[slot+1]+j],instanced?args.at(-3)[args.at(-2)+j]:1,kind==='Elements')
         return fn.apply(this,args)
       }
     }
@@ -124,7 +161,7 @@ export function observe(){
   window.requestAnimationFrame=function(fn){
     const run=time=>{
       running=fn
-      calls=triangles=0
+      calls=triangles=cubeCalls=cubeTriangles=0
       try{fn.call(window,time)}finally{running=undefined}
     }
     if(fn===running&&observeFrame){
@@ -136,6 +173,32 @@ export function observe(){
     }
     return request(run)
   }
+  // During descent the new lighting can be uploaded before the map closes.
+  // Date both events independently. Stop at the first game draw with both,
+  // before registering another frame or asking Playwright to poll the DOM.
+  // The map consumes the shortcut in the capture phase. Register first.
+  window.addEventListener('keydown',event=>{
+    if(!overlay||trip||event.code!=='Digit2')return
+    trip={start:performance.now()}
+    const closed=new MutationObserver(()=>{
+      if(!overlay.hidden)return
+      trip.mapMs=performance.now()-trip.start
+      closed.disconnect()
+    })
+    closed.observe(overlay,{attributes:true,attributeFilter:['hidden']})
+  },true)
+  window.beginShops=()=>{
+    if(observeFrame)throw Error('Already measuring a game')
+    overlay=document.getElementById('overlay')
+    if(overlay.hidden)throw Error('Expected an open map')
+    observeFrame=()=>{
+      if(!triangles||trip?.mapMs==null||trip.fieldMs==null||!atShops(window.fieldOrigin))return
+      const {mapMs,fieldMs,start}=trip,readyMs=performance.now()-start
+      overlay=trip=observeFrame=undefined
+      return window.readProcesses().then(after=>{window.measuredTrip={mapMs,fieldMs,readyMs,after}},
+        error=>{window.tripError=String(error)})
+    }
+  }
   window.measurePlay=async(frames,record=false)=>{
     if(!installed||window.walk||document.hidden)throw Error('Expected a visible game on its regular clock')
     if(!window.appliedFields)throw Error('No lighting field uploaded')
@@ -144,6 +207,11 @@ export function observe(){
     let loop,last,before
     return new Promise((resolve,reject)=>{
       observeFrame=fn=>{
+        if(unsupported){
+          observeFrame=undefined
+          reject(Error('Unsupported indexed strip or fan in triangle counts'))
+          return
+        }
         if(loop?loop!==fn:!triangles)return
         if(!triangles||document.hidden){
           observeFrame=undefined
@@ -153,10 +221,13 @@ export function observe(){
         const now=performance.now()
         if(!loop){
           loop=fn;last=now
-          if(record)return window.readProcesses().then(p=>{before=p},reject)
+          if(record)return window.readProcesses().then(p=>{before=p;last=performance.now()},error=>{
+            observeFrame=undefined
+            reject(error)
+          })
           return
         }
-        rows.push({interval:now-last,calls,triangles})
+        rows.push({interval:now-last,calls,triangles,cubeCalls,cubeTriangles})
         last=now
         if(rows.length===frames){
           observeFrame=undefined
@@ -217,19 +288,19 @@ async function measure(root,{frames,warmup,phone=false,night=false,shops=false,s
     if(shops){
       await page.click('#map')
       await page.waitForSelector('body.paused')
-      const first=await processes(),depart=performance.now()
+      await page.evaluate(()=>window.beginShops())
+      const first=await processes()
       await page.keyboard.press('Digit2')
       await page.waitForSelector('#overlay',{state:'hidden',timeout:90000})
-      const mapMs=performance.now()-depart
       // The old field remains available until the new page is actually
       // uploaded. Wait for the 96 m field covering the Shops landing.
       // Older builds can spend over a minute restarting this bake.
-      await page.waitForFunction(()=>{
-        const {x,z}=window.fieldOrigin
-        return x<=268.4&&x+96>268.4&&z<=-239.2&&z+96> -239.2
-      },undefined,{timeout:180000}).catch(()=>{throw Error(errors.join('\n')||'No lighting field at Shops')})
-      const readyMs=performance.now()-depart
-      travel={mapMs,readyMs,cpuMs:cpuCosts(first,await processes(),1)}
+      const done=await page.waitForFunction(()=>window.measuredTrip||window.tripError,undefined,{timeout:180000})
+        .catch(()=>{throw Error(errors.join('\n')||'No lighting field at Shops')})
+      const result=await done.jsonValue()
+      if(typeof result==='string')throw Error(result)
+      const {after,...times}=result
+      travel={...times,cpuMs:cpuCosts(first,after,1)}
     }
     const buffer=()=>page.locator('#scene').evaluate(c=>[c.width,c.height])
     const size=await buffer()
@@ -253,7 +324,8 @@ async function measure(root,{frames,warmup,phone=false,night=false,shops=false,s
     if(errors.length)throw Error(errors.join('\n'))
     const end=await buffer()
     if(!size[0]||!size[1]||end.some((v,i)=>v!==size[i]))throw Error('Drawing buffer changed during measurement')
-    const summary=Object.fromEntries(['interval','calls','triangles'].map(k=>[k,distribution(rows.map(r=>r[k]))]))
+    const fields=['interval','calls','triangles','cubeCalls','cubeTriangles']
+    const summary=Object.fromEntries(fields.map(k=>[k,distribution(rows.map(r=>r[k]))]))
     return {revision,browser:browser.version(),viewport,buffer:size,phone,night,shops,seed,route,frames,warmup,startupMs,lightingMs,travel,
       cpuMsPerFrame:cpuCosts(before,after,frames),...summary,heap,retained}
   }finally{
