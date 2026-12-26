@@ -16,11 +16,16 @@ function limit(kind:string,q:Q,limits:Limits,out:Q){
   const axis=hinge?axes[0]:axes[1]
   const sign=kind==='Shin'?-1:1
   const component=hinge?q.x:q.y
-  const angle=2*Math.atan2(component*Math.sign(q.w||1),Math.abs(q.w))
+  const signed=component*Math.sign(q.w||1)
   if(hinge){
     const max=kind==='Fore'?Math.min(limits.elbow,145*rad):Math.min(limits.knee,140*rad)
+    // Past full extension the clamp gives exactly zero, including the
+    // opposite sign of zero for the mirrored knee axis.
+    if(sign*signed<=0&&max>=0&&Number.isFinite(q.w))return out.set(sign*0,sign*0,sign*0,1)
+    const angle=2*Math.atan2(signed,Math.abs(q.w))
     return out.setFromAxisAngle(axis,sign*clamp(sign*angle,0,max))
   }
+  const angle=2*Math.atan2(signed,Math.abs(q.w))
   const [s,t]=cones[kind],swing=out.copy(q).multiply(twist.setFromAxisAngle(axis,-angle))
   const size=2*Math.acos(Math.min(1,Math.abs(swing.w)))
   if(size>s*rad)swing.slerp(identity,1-s*rad/size)
@@ -114,7 +119,7 @@ export function anatomicalJoint(a:Body,b:Body,name:string,anchor:V,limits:Limits
       const torque=v.applyMatrix3(rotational).multiplyScalar(.25)
       for(let i=0;i<2;i++){
         const body=i?b:a
-        body.q.copy(turn(body.q,j.copy(torque).applyMatrix3(body.inverse),body===a?-1:1,predicted))
+        turn(body.q,j.copy(torque).applyMatrix3(body.inverse),body===a?-1:1,body.q)
         body.inertia();spinFromMomentum(body)
       }
     }

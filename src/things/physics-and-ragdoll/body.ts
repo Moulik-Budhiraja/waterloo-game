@@ -33,14 +33,28 @@ export function freezeSupport(s:Support){
   frozen(s.transform)
   return frozen(s)
 }
-const axis=new V(),relative=new Q(),backward=new Q(),rotated=new M()
+const rotated=new M()
+// Apply the axis-angle increment before the old pose. Read the input
+// quaternion completely so a joint can write the result in place.
 export function turn(q:Q,w:V,t:number,out=new Q()){
-  const speed=w.length()
-  return speed*t?out.setFromAxisAngle(axis.copy(w).divideScalar(speed),speed*t).multiply(q).normalize():out.copy(q)
+  const speed=w.length(),angle=speed*t
+  if(!angle)return out.copy(q)
+  const scale=1/speed,s=Math.sin(angle/2),r=Math.cos(angle/2)
+  const x=w.x*scale*s,y=w.y*scale*s,z=w.z*scale*s
+  const a=x*q.w+r*q.x+y*q.z-z*q.y,b=y*q.w+r*q.y+z*q.x-x*q.z
+  const c=z*q.w+r*q.z+x*q.y-y*q.x,d=r*q.w-x*q.x-y*q.y-z*q.z
+  const norm=Math.sqrt(a*a+b*b+c*c+d*d)
+  if(norm===0)return out.identity()
+  const inv=1/norm
+  return out.set(a*inv,b*inv,c*inv,d*inv)
 }
 export function angular(from:Q,to:Q,time:number,out=new V()){
-  const q=relative.copy(to).multiply(backward.copy(from).invert())
-  return out.set(q.x,q.y,q.z).normalize().multiplyScalar(Math.sign(q.w||1)*2*Math.acos(Math.min(1,Math.abs(q.w)))/time)
+  // Multiply the destination orientation by the conjugate of the source.
+  const a=-from.x,b=-from.y,c=-from.z,d=from.w,{x,y,z,w}=to
+  const rx=x*d+w*a+y*c-z*b,ry=y*d+w*b+z*a-x*c,rz=z*d+w*c+x*b-y*a,rw=w*d-x*a-y*b-z*c
+  const scale=1/(Math.sqrt(rx*rx+ry*ry+rz*rz)||1)
+  const speed=Math.sign(rw||1)*2*Math.acos(Math.min(1,Math.abs(rw)))/time
+  return out.set(rx*scale*speed,ry*scale*speed,rz*scale*speed)
 }
 export function transform(p:V,q:Q):Pose{return {position:p.toArray(),orientation:q.toArray()}}
 // Recompute angular velocity after an impulse or a change of orientation.

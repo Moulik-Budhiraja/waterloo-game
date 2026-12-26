@@ -2,8 +2,8 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Box3,Matrix3,Matrix4,Quaternion,Vector3 as V} from 'three'
 import {Grid} from '../src/geo.ts'
-import {Body,currentBounds,spinFromMomentum} from '../src/things/physics-and-ragdoll/body.ts'
-import {anatomicalJoint} from '../src/things/physics-and-ragdoll/articulation.ts'
+import {angular,Body,currentBounds,spinFromMomentum,turn} from '../src/things/physics-and-ragdoll/body.ts'
+import {anatomicalJoint,bounded} from '../src/things/physics-and-ragdoll/articulation.ts'
 import {at,manifold,pair,separation,world} from '../src/things/physics-and-ragdoll/collision.ts'
 import {rotateTensor,solid} from '../src/things/physics-and-ragdoll/shapes.ts'
 import {k,solve,solveRows,transfer} from '../src/things/physics-and-ragdoll/impulses.ts'
@@ -152,6 +152,28 @@ const part={id:'frame',shape:{kind:'box',half:[1,.25,.5]}}
 function body(id,position,extra={}){
   return new Body({id,owner:'cars',group:'car',position,parts:[part],...extra},1)
 }
+
+test('in-place turns, relative angular velocities and hinge stops match quaternion operations',()=>{
+  const axis=new V(1,0,0),limits={elbow:2,knee:1.9}
+  for(const angle of [0,-0,.73,-1.91,Math.PI,4.7,-5.2]){
+    const q=new Quaternion().setFromAxisAngle(new V(1,3,-2).normalize(),angle)
+    for(const w of [new V(),new V(.7,-.2,1.15),new V(-.8,.5,-.3)])for(const t of [-1,0,1/120,1]){
+      const speed=w.length()
+      const rotor=new Quaternion().setFromAxisAngle(w.clone().divideScalar(speed||1),speed*t)
+      const expected=speed*t?rotor.multiply(q).normalize():q.clone()
+      const out=q.clone()
+      assert.deepEqual(turn(out,w,t,out).toArray(),expected.toArray())
+      const d=expected.clone().multiply(q.clone().invert())
+      const v=new V(d.x,d.y,d.z).normalize().multiplyScalar(Math.sign(d.w||1)*2*Math.acos(Math.min(1,Math.abs(d.w)))*128)
+      assert.deepEqual(angular(q,expected,1/128),v)
+    }
+    for(const [name,sign,max] of [['ShinL',-1,limits.knee],['ForeR',1,limits.elbow]]){
+      const bend=2*Math.atan2(q.x*Math.sign(q.w||1),Math.abs(q.w))
+      const expected=new Quaternion().setFromAxisAngle(axis,sign*Math.max(0,Math.min(max,sign*bend)))
+      assert.deepEqual(bounded(name,q,limits).toArray(),expected.toArray())
+    }
+  }
+})
 
 test('world inertia and spin match full rotations, including in-place tensor updates',()=>{
   const b=body('ball',[0,0,0]),tensor=new Matrix3().set(4,.7,-.3,.7,5,.9,-.3,.9,6)
