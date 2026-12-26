@@ -1,4 +1,4 @@
-import {Box3,Frustum,Matrix4,Mesh,Uint8BufferAttribute,Vector3,type BufferGeometry} from 'three'
+import {Box3,Mesh,Uint8BufferAttribute,Vector3,type BufferGeometry} from 'three'
 import type {Layout} from '../../layout.ts'
 import type {Context} from '../feature-modules/index.ts'
 import type {Detail} from '../level-of-detail/index.ts'
@@ -94,7 +94,7 @@ export function stream(ctx:Context,detail:Detail,rows:Span[]){
       for(const row of byId.get(l.b.id)??[])for(const p of surfaces(row,exterior.get(m.group)??[])){
         const polygon=p.polygon.map(v=>new Vector3(...v)),box=new Box3().setFromPoints(polygon)
         stops.push(detail.registerOpening({host:p.id,polygon,floor:1,rooms:[row.room!],open:false,transmission:.82,
-          contributes:({camera})=>new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)).intersectsBox(box),
+          bounds:box,
           prepare(){
             if(rooms.active||rooms.phys.passage||rooms.detailRooms.has(l)||!m.near&&!rooms.live.has(l))return
             const current=rooms.live.get(l)

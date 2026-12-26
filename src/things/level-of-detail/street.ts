@@ -1,5 +1,5 @@
 import {residents} from './residents.ts'
-import {Box3,Frustum,Matrix4,Mesh,Vector3,type Object3D} from 'three'
+import {Box3,Matrix4,Mesh,Vector3,type Object3D} from 'three'
 import type {Architecture} from '../../buildings.ts'
 import type {Woods} from '../../trees.ts'
 import type {CampusProps} from '../../site.ts'
@@ -14,12 +14,15 @@ import type {Detail,Part} from './index.ts'
 import type {View} from './policy.ts'
 
 export type Sources={arch:Architecture,woods:Woods,site:CampusProps,terrain:Terrain,grass:{mesh:Mesh}}
+type Binding={part:Part,node:Object3D,frame:number,x:number,z:number,remove:()=>void}
 export class Street{
-  records=new Map<string,{part:Part,node:Object3D,remove:()=>void}>()
+  records=new Map<string,Binding>()
   entrance?:Vector3[]
   private panes=new Map<Layout,()=>void>()
   private tiles=new Map<string,ReturnType<typeof tile>>()
-  private seen=new Set<string>()
+  private frame=0
+  private previous:Binding[]=[]
+  private cursor=0
   private sources?:Sources
   private seam?:{west:Mesh,east:Mesh,a:number[][],b:number[][],valid:boolean}
   force?:string
@@ -31,15 +34,31 @@ export class Street{
     ctx.people.detailAt=district
     this.extras=residents(ctx.people)
   }
-  private bind(owner:string,id:string,node:Object3D,x:number,z:number,part='body'){
+  private bind(owner:string,id:string,node:Object3D,x:number,z:number,part='body',roomBounds?:Box3){
+    // Most frames visit the same objects in order. Only skip the key lookup
+    // when both the source and its placement are still identical.
+    const index=this.cursor++,last=this.previous[index]
+    if(last?.node===node&&last.frame===this.frame-1&&last.x===x&&last.z===z&&
+      last.part.owner===owner&&last.part.instance===id&&last.part.part===part){
+      last.frame=this.frame
+      return last.part
+    }
     const label=owner+'/'+id+'/'+part
-    this.seen.add(label)
     const old=this.records.get(label)
-    if(old?.node===node&&old.part.area===key(x,z))return old.part
+    if(old?.node===node&&old.part.area===key(x,z)){
+      old.frame=this.frame;old.x=x;old.z=z;this.previous[index]=old
+      return old.part
+    }
     old?.remove()
-    const bounds=owner==='tree'||owner==='person'?new Box3():new Box3().setFromObject(node)
+    const binding=this.register(label,owner,id,node,x,z,part,roomBounds)
+    this.records.set(label,binding)
+    this.previous[index]=binding
+    return binding.part
+  }
+  private register(label:string,owner:string,id:string,node:Object3D,x:number,z:number,part:string,roomBounds?:Box3){
+    const bounds=roomBounds?.clone()??(owner==='tree'||owner==='person'?new Box3():new Box3().setFromObject(node))
     let draws=0,triangles=0
-    node.traverse(o=>{
+    if(!roomBounds)node.traverse(o=>{
       if(o instanceof Mesh){
         draws++
         triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3*(o.count??1)
@@ -49,11 +68,12 @@ export class Street{
       transform:node.matrixWorld,bindings:node,passes:['eye','shadow','reflection'],batch:label,
       levels:[{level:0,triangles,draws,bytes:0,missing:0,limit:Infinity,proof:()=>true}],apply:()=>{}}
     const off=this.service.registerPart(record)
-    this.records.set(label,{part:record,node,remove:()=>{
+    const binding:Binding={part:record,node,x,z,frame:this.frame,remove:()=>{
+      binding.frame=-1
       off()
       if(owner==='ground'){this.tiles.get(id)?.dispose();this.tiles.delete(id)}
-    }})
-    return record
+    }}
+    return binding
   }
   private opening(l:Layout){
     const {rooms}=this.ctx
@@ -65,7 +85,7 @@ export class Street{
     this.entrance=polygon
     const box=new Box3().setFromPoints(polygon)
     const off=this.service.registerOpening({host:l.b.id+'/west',floor:1,rooms:[l.b.id+'/1'],polygon,open:false,transmission:1,
-      contributes:({camera})=>new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)).intersectsBox(box),
+      bounds:box,
       prepare:()=>{
         if(rooms.active||rooms.phys.passage)return
         rooms.detailRooms.add(l)
@@ -87,23 +107,27 @@ export class Street{
       this.sources=s
       arch.detailAt=woods.detailAt=site.detailAt=district
     }
-    this.seen.clear()
+    this.frame++;this.cursor=0
     for(const [l,off] of this.panes){
       if(!arch.live.has(l)){off();this.panes.delete(l)}
       rooms.detailRooms.delete(l)
     }
-    for(const [l,m] of arch.live)if(district(...l.origin)||l.b.ref==='PSE'){
-      this.bind('building',String(l.b.id),m.group,...l.origin)
+    arch.live.forEach((m,l)=>{
+      const x=l.origin[0],z=l.origin[1]
+      if(!district(x,z)&&l.b.ref!=='PSE')return
+      this.bind('building',String(l.b.id),m.group,x,z)
       if(l.b.ref==='PSE'&&!this.panes.has(l))this.opening(l)
-    }
+    })
     this.service.visibleRooms(view)
-    for(const [l,r] of rooms.live)if(rooms.detailRooms.has(l)){
-      this.bind('room',String(l.b.id),r.group,...l.origin,String(r.level))
-      const light=this.bind('lighting',String(l.b.id),r.group,...l.origin,String(r.level))
+    rooms.live.forEach((r,l)=>{
+      if(!rooms.detailRooms.has(l))return
+      const x=l.origin[0],z=l.origin[1],id=String(l.b.id),level=String(r.level)
+      const room=this.bind('room',id,r.group,x,z,level)
+      const light=this.bind('lighting',id,r.group,x,z,level,room.bounds)
       light.bindings=this.ctx.gfx.lights.maps.get(l.b.id+'_'+r.level)
       light.levels[0].draws=light.levels[0].triangles=0
-    }
-    for(const [id,c] of site.cells)if(c.obj&&district(c.x,c.z))this.bind('prop',String(id),c.obj,c.x,c.z)
+    })
+    site.cells.forEach((c,id)=>{if(c.obj&&district(c.x,c.z))this.bind('prop',String(id),c.obj,c.x,c.z)})
     this.extras.update(this.ctx.player.elapsed)
     for(const [id,{person,row}] of this.extras.live){
       const p=this.bind('person',String(id),person.group,row.x,row.z)
@@ -156,7 +180,8 @@ export class Street{
       const span=t.update()
       p.levels[1].triangles=span?span.count/3:p.levels[0].triangles
     }
-    for(const [id,r] of this.records)if(!this.seen.has(id)){r.remove();this.records.delete(id)}
+    this.previous.length=this.cursor
+    this.records.forEach((r,id)=>{if(r.frame!==this.frame){r.remove();this.records.delete(id)}})
   }
   dispose(){
     if(this.sources){
@@ -167,6 +192,6 @@ export class Street{
     this.ctx.people.detailAt=undefined
     for(const off of this.panes.values())off()
     for(const r of this.records.values())r.remove()
-    this.records.clear();this.panes.clear()
+    this.records.clear();this.panes.clear();this.previous.length=0
   }
 }
