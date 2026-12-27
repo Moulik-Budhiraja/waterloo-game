@@ -3,6 +3,7 @@ import {trainingMessages} from '../sprint-and-stamina/messages.ts'
 import {bodyMessages} from '../hud-core-readouts/messages.ts'
 import {touchMessages} from '../touch-hud-layout/messages.ts'
 import {settingsMessages} from '../settings-menu/messages.ts'
+import {recipeMessages} from '../recipe-discovery/messages.ts'
 import {workbenchMessages} from '../crafting-interface/messages.ts'
 import {craftingMessages} from '../crafting-system/messages.ts'
 import {materialMessages} from '../crafting-materials/messages.ts'
@@ -57,6 +58,7 @@ export const messages=[
   ...settingsMessages,
   ...craftingMessages,
   ...workbenchMessages,
+  ...recipeMessages,
   ...materialMessages,
   ...traitMessages,
   ...moodMessages,
@@ -79,6 +81,10 @@ export const messages=[
     {name:'literal',grams:'count',batch:'count',seconds:'fixed1',layers:'count',total:'count'},
     '{name} · estimated left {grams} g / {batch} g · {seconds} s · {layers}/{total}',
     '{name} · reste estimé {grams} g / {batch} g · {seconds} s · {layers}/{total}'),
+  message('crafting-system.printer.trial','Printer progress before discovering the design',
+    {grams:'count',batch:'count',seconds:'fixed1',layers:'count',total:'count'},
+    'Trial · estimated left {grams} g / {batch} g · {seconds} s · {layers}/{total}',
+    'Essai · reste estimé {grams} g / {batch} g · {seconds} s · {layers}/{total}'),
   message('crafting-system.printer.detach','Remove a print support',{},'Snap off support','Détacher le support'),
   message('crafting-system.printer.missed','Pickup missed',{},'Could not collect this part','Impossible de récupérer cette pièce'),
   message('electronics-bench.action.select','Cycle between available assembly plans',{},'Select','Sélectionner'),

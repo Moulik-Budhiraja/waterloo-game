@@ -8,6 +8,7 @@ function message<const K extends string>(key:K,en:string,fr:string){
 export const workbenchMessages=[
   message('bill.quote','Print quote unavailable','Tarif indisponible'),
   message('job.cancel','Cancel job','Annuler le travail'),
+  message('job.trial','Trial','Essai'),
   message('job.deposited',' · Filament deposited',' · Filament déposé'),
   message('preview.next','Next side','Côté suivant'),
   message('preview.pause','Pause','Pause'),

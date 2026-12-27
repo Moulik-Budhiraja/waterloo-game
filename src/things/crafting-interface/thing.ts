@@ -2,7 +2,7 @@ import type {Context,Thing} from '../feature-modules/index.ts'
 import type {Inspection,Workstations} from '../crafting-system/thing.ts'
 import type {Materials} from '../crafting-materials/index.ts'
 import type {Ui,Item} from '../ui-framework/index.ts'
-import {catalogue,publications,type Change,type Snapshot} from './index.ts'
+import {catalogue,publications,type Change,type Snapshot,type Subpage} from './index.ts'
 import {bill,reason,type Words} from './bill.ts'
 import {graphics} from '../material-library/bridge.ts'
 import {inspection} from './preview.ts'
@@ -22,6 +22,7 @@ function setup(ctx:Context){
   let session=0,revision=0,point:Inspection|undefined,panel:HTMLElement|undefined
   let selected='',method='',expanded='',query='',message='',signature='',confirmed=false,painting=false
   let working='',jobStation:string|undefined,verb='',phase='',sequence=0,progress=''
+  let subpage:Subpage|undefined
   const pins=new Map<string,Record<string,string>>()
   // A method keeps its control even when a stock change moves it up or down.
   const methodId=(route:string)=>'method-'+encodeURIComponent(route)
@@ -42,6 +43,7 @@ function setup(ctx:Context){
   const focus=(id:string)=>[...panel?.querySelectorAll<HTMLElement>('[data-control]')??[]].find(n=>n.dataset.control===id)?.focus()
   function leave(){
     if(!point)return
+    subpage?.leave();subpage=undefined
     preview.reset()
     point=panel=undefined
     selected=method=expanded=query=message=signature=''
@@ -49,8 +51,31 @@ function setup(ctx:Context){
     events.emit('closed')
   }
   function close(){ui.dismiss(owner,menu);leave()}
-  onCleanup(ui.register(owner,{id:menu,title:title(),kind:'menu',slot:'menu',capture:'blocking',close:leave}))
+  onCleanup(ui.register(owner,{id:menu,title:title(),kind:'menu',slot:'menu',capture:'blocking',close:leave,
+    keys(e){
+      if(!subpage||e.code!=='Escape')return false
+      e.preventDefault();e.stopImmediatePropagation()
+      if(!e.repeat)back()
+      return true
+    }}))
   onCleanup(ui.register(owner,{id:'job',title:title(),kind:'hud',slot:'action',capture:'passive'}))
+  function back(){
+    if(!subpage)return
+    subpage.leave();subpage=undefined
+    paint('selection',selected?'result-'+selected:'parts')
+  }
+  // The extension uses this same blocking entry, station lease and menu session.
+  function enter(page:Subpage){
+    if(!point||subpage||!point.valid())return
+    preview.reset()
+    const sides=panel?.querySelector('.workbench-sides')
+    if(sides)sides.replaceWith(...sides.children)
+    const detail=panel?.querySelector('.workbench-detail')
+    if(detail){panel?.querySelector('.ui-list')?.append(...detail.children);detail.remove()}
+    panel?.classList.remove('workbench','pair')
+    subpage=page
+    page.open(point,{back,dismiss:close,present:model=>subpage===page&&ui.present(owner,menu,{...model,revision:++revision})})
+  }
   function choose(key:string){
     if(selected===key)return
     selected=key;method=expanded=message='';confirmed=false
@@ -90,7 +115,7 @@ function setup(ctx:Context){
     }else events.emit('refused')
   }
   function paint(change:Change,move?:string){
-    if(!point||painting||signal.aborted)return
+    if(!point||painting||subpage||signal.aborted)return
     if(!point.valid()){close();return}
     const print=running(point.station)
     if(print){
@@ -118,6 +143,7 @@ function setup(ctx:Context){
     signature=key
     const items:Item[]=[{id:'search',type:'field',label:copy('crafting-interface.menu.search'),value:query,
       command:e=>{query=String(e.value??'');message='';paint('selection','search')}}]
+    for(const adapter of events.adapters())if(adapter.inspect)items.push(...adapter.inspect(current?.product,enter))
     let section=''
     const rowId=(key:string)=>'result-'+key
     for(const r of rows){
@@ -237,7 +263,7 @@ function setup(ctx:Context){
     if(e.type==='started'&&e.route){
       working=e.job;phase=e.type;jobStation=e.station
       const [id,key]=JSON.parse(e.route)
-      verb=c.result(id)?.routes.find(r=>r.id===key)?.verb??title()
+      verb=c.requirement(actor,e.route)?.known==='known'?c.result(id)?.routes.find(r=>r.id===key)?.verb??title():copy('crafting-interface.job.trial')
       events.emit('started')
     }else if(e.job===working){
       phase=e.type
@@ -252,7 +278,7 @@ function setup(ctx:Context){
   // Ui also offers numeric shortcuts by calling button.click(). An irreversible
   // operation accepts only the native click from pointer, keyboard or accessibility.
   window.addEventListener('click',e=>{
-    if(!point||!(e.target instanceof HTMLElement)||!panel?.contains(e.target)||!['start','cancel-job'].includes(e.target.dataset.control??''))return
+    if(!point||!(e.target instanceof HTMLElement)||!panel?.contains(e.target)||!['start','cancel-job','attempt'].includes(e.target.dataset.control??''))return
     if(!e.isTrusted||e.button!==0||!e.detail&&(e.altKey||e.metaKey||e.ctrlKey||e.shiftKey)){
       e.preventDefault();e.stopImmediatePropagation()
     }

@@ -5,6 +5,11 @@ import type {Residents} from '../resident-model/index.ts'
 import type {Voices} from '../voice-pipeline/index.ts'
 import {Returns} from './stroll.ts'
 import type {Guidance} from '../../crowd.ts'
+import {SkinnedMesh} from 'three'
+import {Hands} from './hands.ts'
+import {Carry,childModel,childPose} from './carry.ts'
+import {Tour,file} from './tour.ts'
+import type {Pose as RigPose} from '../character-animation/rig.ts'
 import type {Person} from '../../people.ts'
 import {random} from '../../geo.ts'
 import {seed} from '../resident-model/index.ts'
@@ -14,22 +19,24 @@ import {Track,layout,sweep,pitch,bypass,type Strip,type Obstacle,type Slot,type 
 export const provider='group-walking-and-formations'
 export type Member={
   id:string,city:number,s:number,r:number,walk:boolean,talk:boolean,available:boolean,
-  profile:Profile,phase?:number,dependentOn?:string
+  profile:Profile,phase?:number,dependentOn?:string,hands?:boolean,carry?:boolean,escort?:boolean,nonWalker?:boolean
 }
 export type Manifest={
   members:Member[],leader?:string,topic:keyof typeof exchanges,evidence:string,departure:number,
-  start:Pose,goal:Pose,via?:Pose[],origin?:number,booking?:string
+  start:Pose,goal:Pose,via?:Pose[],origin?:number,booking?:string,contact?:'hands'|'carry'
 }
 export type MovementOwner={
   body:()=>Person|undefined,pace:()=>number,free:()=>boolean,
   release:(position:Guidance,reason:string)=>void
+  supportProfile?:()=>boolean
+  balanceLost?:(pair:{id:string,pose?:RigPose,velocity:{x:number,y:number,z:number}}[])=>void
 }
-type Walker=Member&{g:Guidance,body?:Person,owner:MovementOwner,radius:number,held:boolean,
+export type Walker=Member&{previousY:number,g:Guidance,body?:Person,owner:MovementOwner,radius:number,held:boolean,
   slot:Slot,lag:number,handle?:Handle,cleared:boolean,branch?:number,previous:Point}
 type State='proposed'|'assembling'|'moving'|'yielding'|'crossing'|'regrouping'|'suspended'|'ended'
 type Event={event:string,id:string,revision:number,time:number,tick:number,member?:string,reason?:string}
 type Listener=(e:Readonly<Event>)=>void
-type Change={member:string,talk?:boolean,held?:boolean}
+type Change={member:string,talk?:boolean,held?:boolean,hands?:boolean,carry?:boolean}
 type Receipt={id:string,generation:number,ready:Promise<boolean>}
 const clamp=(v:number,k:number)=>Math.max(-k,Math.min(k,v))
 const delta=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -55,6 +62,12 @@ export class Party{
   cancelled=''
   gate?:{id:string,start:number,end:number}
   draw:()=>number
+  handDraw:()=>number
+  carryDraw:()=>number
+  pairs:Hands[]=[]
+  transfer?:Carry
+  tour?:Tour
+  lastDt=0
   private stationary=0
   private lastProgress=0
   private prior=new Map<number,Point>()
@@ -71,6 +84,8 @@ export class Party{
     this.system=system;this.id=id;this.generation=generation;this.manifest=manifest
 
     this.draw=random(seed(JSON.stringify([id,manifest.departure,manifest.members.map(w=>w.id),'speech'])))
+    const channel=(name:string)=>random(seed(JSON.stringify([id,manifest.departure,manifest.members.map(w=>w.id),name])))
+    this.handDraw=channel('hands');this.carryDraw=channel('carry')
     this.leader=manifest.leader??manifest.members.find(m=>m.dependentOn)?.dependentOn??manifest.members.map(m=>m.id).sort()[0]
     this.conversation=new Conversation(system.voices,id+'/'+generation,manifest.topic,(a,b)=>{
       const {physics}=system.ctx
@@ -121,7 +136,7 @@ export class Party{
         s<(m.origin??0)||s>track.end||Math.abs(r)+radii[i]>edge.width/2||
         !nav.clearSection(edge,[p.x,p.z],[p.x,p.z],profile)||this.members.some(w=>delta(w.g,p)<w.radius+radii[i]-1e-9))throw Error('Occupied stance')
       const g:Guidance={...p,y:nav.height(edge,[p.x,p.z]),a:Math.atan2(-fx,-fz),phase:member.phase??i,moving:0,running:0}
-      const w:Walker={...member,owner,body,g,radius:radii[i],held:false,slot:slots[i],lag:0,cleared:false,previous:p}
+      const w:Walker={...member,owner,body,g,radius:radii[i],held:false,slot:slots[i],lag:0,cleared:false,previous:p,previousY:g.y}
       this.members.push(w)
       if(this.gate){
         const exit=this.gate.end+this.exitOffset(i)
@@ -132,19 +147,57 @@ export class Party{
         if(!route||route.sections[0]?.gate!==this.gate.id)throw Error('Missing crossing')
       }
     }
+    if(m.topic==='tour'&&m.booking&&!this.gate){
+      if(this.members[0].id!==this.leader)throw Error('Guide must lead')
+      this.tour=new Tour(this)
+      await this.tour.prepare()
+    }
+    if(this.tour)file(this.members).forEach((slot,i)=>this.members[i].slot=slot)
     this.abort.signal.throwIfAborted()
     if(this.members.some(w=>!w.owner.free()||ctx.people.guidance.has(w.city)||people.forBody(w.body!)!==w.id))throw Error('Lost binding')
     this.project(this.members,true)
     this.stateTo('assembling')
     for(const w of this.members){
       ctx.people.guidance.set(w.city,w.g)
-      w.g.gesture=npc=>this.conversation.gesture(w,npc,this.time,this.waiting||w.cleared?this.members.at(-1):undefined)
+      w.g.gesture=npc=>{
+        if(npc.body?.controlled)return
+        this.tour?.pose(w)
+        this.conversation.gesture(w,npc,this.time,this.waiting||w.cleared?this.members.at(-1):undefined)
+        if(this.transfer)this.transfer.pose(w,npc)
+        else if(w.dependentOn&&npc.bones.ShinL.position.length()<.3)childPose(npc,0,w.g.phase,w.g.moving)
+      }
     }
     if(!this.pinned&&this.members.length>=2&&this.members.slice(0,2).every(w=>w.talk)){
       void this.conversation.prepare(this.members[0],this.members[1]).catch(()=>this.emit('missing-take'))
     }
     this.stateTo(this.gate?'crossing':'moving')
     return true
+  }
+  pose(w:Walker){
+    const npc=w.body!,g=w.g
+    npc.pose({...g,heading:g.a,elapsed:this.time,grounded:!(this.transfer?.loaded&&this.transfer.b===w),running:0,land:0,vy:0},
+      ()=>g.y,true,'walk',false)
+    g.gesture?.(npc)
+  }
+  offer(action?:Manifest['contact']){
+    if(this.gate||this.tour||this.transfer&&this.transfer.phase!=='finished')return
+    const child=this.members.find(w=>w.dependentOn)
+    if(action==='carry'&&!child){this.emit('refused',this.leader,'missing dependent');return}
+    if(child&&action!=='hands'&&(action==='carry'||child.nonWalker||child.carry&&this.carryDraw()<.25)){
+      if(this.pairs.some(pair=>pair.phase!=='free'))return
+      const adult=this.members.find(w=>w.id===child.dependentOn)!
+      this.transfer=new Carry(this,adult,child)
+      this.transfer.begin()
+      return
+    }
+    if(!this.pairs.length){
+      for(const [i,a] of this.members.entries()){
+        const b=this.members[i+1]
+        if(!b||!action&&!a.hands&&!b.hands||this.pairs.some(pair=>pair.b===a))continue
+        this.pairs.push(new Hands(this,a,b))
+      }
+    }
+    for(const pair of this.pairs)pair.offer(action==='hands')
   }
   xy(s:number):[number,number]{const p=this.track.point(s);return [p.x,p.z]}
   exitOffset(i:number){
@@ -176,6 +229,11 @@ export class Party{
   end(reason:string,dispose=false){
     if(this.state==='ended')return
     this.conversation.stop()
+    if(!dispose&&this.transfer&&!['ready','finished','physics'].includes(this.transfer.phase)){
+      this.cancelled=reason;this.transfer.cancel();return
+    }
+    for(const pair of this.pairs)pair.drop(reason)
+    this.transfer?.stop();this.tour?.stop()
     if(!dispose&&this.members.some(w=>w.handle?.occupied)){
       this.cancelled=reason
       return
@@ -191,12 +249,15 @@ export class Party{
     this.system.retire(this)
     this.emit('ended',undefined,reason)
   }
+  envelope(w:Walker){
+    return this.transfer?.loaded&&this.transfer.a===w?this.transfer.radius:w.radius
+  }
   speed(w:Walker){
     if(w.held||this.system.ctx.people.hold===w.city&&!w.handle?.occupied)return 0
     const {x,y,z}=w.g
     const feel=this.pinned?undefined:this.system.ground?.at({x,y,z,body:w.body,time:this.elapsed,moving:true})
     if(feel&&!feel.ready&&!w.handle?.occupied)return 0
-    const speed=Math.min(1.6,w.profile.pace??1.33,w.owner.pace(),this.track.at(w.s).edge.limit??Infinity,feel?.cap??Infinity)
+    const speed=Math.min(this.transfer?.loaded&&this.transfer.a===w?1.1:1.6,w.profile.pace??1.33,w.owner.pace(),this.track.at(w.s).edge.limit??Infinity,feel?.cap??Infinity)
     return Number.isFinite(speed)?Math.max(0,speed):0
   }
   move(w:Walker,s:number,r:number,dt:number,part=0){
@@ -205,22 +266,23 @@ export class Party{
     if(d<1e-10)return true
     if(d>this.speed(w)*dt+1e-7)return false
     const {edge}=this.track.at(w.s)
+    const radius=this.envelope(w)
     this.checks++
-    if(!nav.clearSection(edge,[a.x,a.z],[p.x,p.z],w.profile))return false
+    if(!nav.clearSection(edge,[a.x,a.z],[p.x,p.z],radius===w.radius?w.profile:{...w.profile,radius}))return false
     const [x,z]=ctx.physics.move(a.x,a.z,a.y,p.x-a.x,p.z-a.z)
     if(Math.hypot(x-p.x,z-p.z)>1e-7)return false
-    if(Math.abs(a.y-ctx.player.y)<1.74&&sweep(a,p,ctx.player)<w.radius+.39)return false
+    if(Math.abs(a.y-ctx.player.y)<1.74&&sweep(a,p,ctx.player)<radius+.39)return false
     for(const other of this.members){
-      if(other===w)continue
-      const gap=sweep(a,p,other.previous,other.g)-w.radius-other.radius
+      if(other===w||this.transfer?.loaded&&this.transfer.b===other)continue
+      const gap=sweep(a,p,other.previous,other.g)-radius-this.envelope(other)
       if(gap< -1e-8)return false
       this.minGap=Math.min(this.minGap,gap)
     }
     if(!this.pinned)for(const other of ctx.people.selected){
       if(this.members.some(m=>m.city===other.id)||Math.abs(a.y-other.y)>1.74)continue
-      if(sweep(a,p,this.prior.get(other.id)??other,other)<w.radius+.3)return false
+      if(sweep(a,p,this.prior.get(other.id)??other,other)<radius+.3)return false
     }
-    if(this.obstacle&&sweep(a,p,this.track.point(this.obstacle.s,this.obstacle.r))<w.radius+this.obstacle.radius)return false
+    if(this.obstacle&&sweep(a,p,this.track.point(this.obstacle.s,this.obstacle.r))<radius+this.obstacle.radius)return false
     const h=w.handle
     if(h&&this.gate&&w.s>=this.gate.start-1e-9){
       const before=h.occupied
@@ -231,7 +293,9 @@ export class Party{
     this.maxSpeed=Math.max(this.maxSpeed,d/dt)
     this.maxSide=Math.max(this.maxSide,Math.abs(r-w.r)/dt)
     a.a=Math.atan2(a.x-p.x,a.z-p.z)
-    a.x=p.x;a.z=p.z;a.y=nav.height(edge,[p.x,p.z]);a.phase+=d*2*Math.PI/1.62;a.moving=1
+    const span=this.tour?.phase==='back'&&w.id===this.leader?1.1:
+      this.transfer?.loaded&&this.transfer.a===w?1.32:w.dependentOn&&w.radius<=.22?.82:1.62
+    a.x=p.x;a.z=p.z;a.y=nav.height(edge,[p.x,p.z]);a.phase+=d*2*Math.PI/span;a.moving=1
     w.r=r;w.s=s
     return true
   }
@@ -277,7 +341,7 @@ export class Party{
         const x=body.x-edge.a[0],z=body.z-edge.a[1]
         const s=start+x*fx+z*fz,r=z*fx-x*fz
         if(s<Math.max(front,start)||s>Math.min(end,preview)||result&&s>=result.s)continue
-        if(!this.members.some(w=>Math.abs(r-w.slot.r)<radius+w.radius+.1))continue
+        if(!this.members.some(w=>!w.g.carried&&Math.abs(r-w.slot.r)<radius+this.envelope(w)+.1))continue
         result={s,r,radius}
       }
     }
@@ -285,12 +349,21 @@ export class Party{
     for(const actor of ctx.people.selected)if(!this.members.some(w=>w.city===actor.id))consider(actor,.3)
     return result
   }
-  walk(dt:number){
-    const roster=this.members,radii=roster.map(w=>w.radius)
-    const front=Math.max(...roster.map(w=>w.s)),rear=Math.min(...roster.map(w=>w.s-w.radius))
+  walk(dt:number,roster=this.members){
+    const radii=roster.map(w=>this.envelope(w))
+    const front=Math.max(...roster.map(w=>w.s)),rear=Math.min(...roster.map(w=>w.s-this.envelope(w)))
     const preview=front+Math.max(6,radii.reduce((a,r)=>a+Math.max(1,2*r+.2),0))
     const width=this.track.width(rear,preview,this.strips)
     let slots=layout(radii,width)
+    if(this.tour&&slots.length)slots=file(roster)
+    for(const pair of this.pairs)if(pair.near){
+      const i=roster.indexOf(pair.a),left=slots[i],right=slots[i+1]
+      if(!left||!right||left.row!==right.row){
+        pair.retry=true;pair.pauseUntil=this.time+16/30;pair.drop('ground');return
+      }
+      const mid=(left.r+right.r)/2,half=Math.max(.7,pair.a.radius+pair.b.radius+.1)/2
+      left.r=mid-half;right.r=mid+half;left.back=right.back=Math.min(left.back,right.back)
+    }
     const o=this.obstruction(front,preview)
     if(o&&o.s>=rear&&o.s<=preview&&this.join===undefined){
       const lines=bypass(width,o,radii,slots)
@@ -341,7 +414,7 @@ export class Party{
       let target=Math.max(w.s,lead-back)
       if(row>0){
         const prior=roster.slice(0,i).filter(q=>q.slot.row===row-1&&(w.branch===undefined||w.branch===q.branch))
-        if(prior.some(q=>q.s-w.s<pitch(w.radius,q.radius)-1e-8&&Math.abs(w.r-r)>1e-8))continue
+        if(prior.some(q=>q.s-w.s<pitch(this.envelope(w),this.envelope(q))-1e-8&&Math.abs(w.r-r)>1e-8))continue
       }
       if(this.state==='regrouping'&&roster.some(q=>q.lag>1e-8))target=Math.max(w.s,front-back)
       const ds=Math.sqrt(Math.max(0,budget*budget-dx*dx))
@@ -375,27 +448,55 @@ export class Party{
     if(dt<=0||this.state==='ended'||this.state==='proposed')return
     this.tick++;this.elapsed=elapsed
     for(const w of this.members){
-      w.previous={x:w.g.x,z:w.g.z};w.g.moving=0
       w.body=w.owner.body()
       if(!w.body||!w.owner.free()||this.system.people.forBody(w.body)!==w.id||this.system.people.get(w.id)?.death!==undefined||
         this.system.ctx.people.guidance.get(w.city)!==w.g||w.body.body?.controlled||
         this.system.ctx.people.encounters.active.has(w.city)||(this.system.ctx.people.flee.get(w.city)??0)>elapsed){
-        this.end('interrupted')
-        if(!this.cancelled)return
+        if(this.transfer?.loaded)this.transfer.handoff()
+        // An unavailable rig cannot play a return animation. Its original
+        // support still owns it before lift, otherwise handoff owns both.
+        this.end('interrupted',!!this.transfer)
+        if(!this.cancelled||this.transfer)return
       }
     }
+    this.lastDt=dt
+    for(const w of this.members){
+      w.previousY=w.g.y;w.previous={x:w.g.x,z:w.g.z};w.g.moving=0
+    }
+    if(this.tick===1&&!this.transfer&&!this.pairs.length)this.offer(this.manifest.contact)
+    if(this.tour){
+      const pass=this.tour.step(dt)
+      this.time+=dt
+      if(pass)this.walk(dt)
+      return
+    }
+    if(this.transfer?.phase==='finished'&&this.transfer.b.nonWalker){this.stateTo('suspended');this.time+=dt;return}
+    if(this.transfer&&this.transfer.phase!=='finished'){
+      this.conversation.stop()
+      this.time+=dt
+      this.transfer.step(dt)
+      return
+    }
+    const hold=this.pairs.map(pair=>pair.before()).some(Boolean)
     if(!this.gate&&this.state==='moving'&&!this.members.some(w=>this.system.ctx.people.hold===w.city))this.conversation.step(this.time,this.members,this.draw)
     else this.conversation.stop()
     this.time+=dt
     if(this.gate)this.street(dt)
-    else this.walk(dt)
+    else if(!hold)this.walk(dt)
+    for(const pair of this.pairs)pair.after()
   }
   read(){
     const c=this.conversation
     const turn=c.started&&c.pair?freeze({speaker:c.pair[c.turn].id,listener:c.pair[1-c.turn].id,age:this.time-c.start}):undefined
-    return freeze({turn,id:this.id,leader:this.leader,generation:this.generation,revision:this.revision,state:this.state,
+    const t=this.tour,h=this.transfer
+    const tour=t&&freeze({phase:t.phase,progress:t.progress,toes:t.toes,dots:freeze([...t.dots])})
+    const transfer=h&&freeze({phase:h.phase,loaded:h.loaded,radius:h.radius,fit:freeze([...h.fit]),rise:h.rise})
+    const contacts=freeze(this.pairs.map(pair=>freeze({phase:pair.phase,a:pair.a.id,b:pair.b.id,
+      fits:freeze(pair.layers?.map(l=>freeze({status:l.results[0]?.status,position:l.results[0]?.position,angle:l.results[0]?.angle}))??[])})))
+    return freeze({tour,transfer,contacts,turn,id:this.id,leader:this.leader,generation:this.generation,revision:this.revision,state:this.state,
       reason:this.reason,time:this.time,join:this.join,members:freeze(this.members.map(w=>freeze({
-        id:w.id,s:w.s,r:w.r,lag:w.lag,branch:w.branch,slot:freeze({...w.slot}),x:w.g.x,y:w.g.y,z:w.g.z,a:w.g.a,
+        id:w.id,s:w.s,r:w.r,lag:w.lag,branch:w.branch,slot:w.g.carried?undefined:freeze({...w.slot}),
+        radius:this.envelope(w),carriedBy:w.g.carried?h?.a.id:undefined,x:w.g.x,y:w.g.y,z:w.g.z,a:w.g.a,
         support:this.track.at(w.s).edge.support,gate:w.handle?.occupied,cleared:w.cleared,phase:w.g.phase,moving:w.g.moving})))})
   }
 }
@@ -416,6 +517,34 @@ export class WalkGroups{
   constructor(ctx:Context,nav:Navigation,people:Residents,voices:Voices,ground?:GroundMaterials){
     this.ground=ground
     this.ctx=ctx;this.nav=nav;this.people=people;this.voices=voices
+  }
+  childModel(signal:AbortSignal){return childModel(signal)}
+  private model?:ReturnType<typeof childModel>
+  private fitted=new Map<number,{role:number,palette:number,fitted:true}>()
+  // Install once before selecting the city slot. Both the primary and
+  // overflow pools ask Crowd for this same model and its physical scale.
+  async fitChild(city:number,id:string){
+    const {people,ctx}=this,crowd=ctx.people,row=people.get(id)
+    const available=()=>people.resolve('city',city)===id&&!crowd.uniforms.has(city)&&
+      !crowd.selected.some(w=>w.id===city)&&!crowd.guidance.has(city)
+    if(!row||row.age!==4||!available())throw Error('Unavailable child slot')
+    const model=await (this.model??=childModel(ctx.signal).catch(error=>{this.model=undefined;throw error}))
+    ctx.signal.throwIfAborted()
+    if(!available())throw Error('Lost child slot')
+    const role=crowd.models.includes(model)?crowd.models.indexOf(model):crowd.models.push(model)-1
+    const outfit={role,palette:Number(row.appearance.palette??0),fitted:true as const}
+    crowd.uniforms.set(city,outfit);this.fitted.set(city,outfit)
+    return ()=>{if(crowd.uniforms.get(city)===outfit){crowd.uniforms.delete(city);this.fitted.delete(city)}}
+  }
+  contact(id:string,action:'hands'|'carry'|'lower'|'cancel'){
+    const p=this.active.get(id)
+    if(!p||p.state==='proposed')return false
+    if(action==='lower')p.transfer?.lower()
+    else if(action==='cancel'){
+      p.transfer?.cancel()
+      for(const pair of p.pairs)pair.drop('cancel')
+    }else p.offer(action)
+    return true
   }
   reserve(id:string,strips:Strip[]){
     const p=this.active.get(id)
@@ -470,6 +599,14 @@ export class WalkGroups{
   amend(id:string,revision:number,change:Change){
     const party=this.active.get(id),w=party?.members.find(m=>m.id===change.member)
     if(!party||!w||party.revision!==revision)return false
+    if(change.hands!==undefined){
+      w.hands=change.hands
+      if(!w.hands)for(const pair of party.pairs)if(pair.a===w||pair.b===w)pair.drop('withdrawn')
+    }
+    if(change.carry!==undefined){
+      w.carry=change.carry
+      if(!w.carry)party.transfer?.cancel()
+    }
     if(change.talk!==undefined)w.talk=change.talk
     if(change.held!==undefined&&!w.handle?.occupied)w.held=change.held
     if(!w.talk||w.held)party.conversation.stop()
@@ -482,8 +619,13 @@ export class WalkGroups{
     if(p.members.length<=2||p.gate||p.members.some(m=>m.dependentOn===member)||w.dependentOn)p.end(reason)
     else{
       p.conversation.stop();p.revision++
+      p.pairs=p.pairs.filter(pair=>{
+        if(pair.a!==w&&pair.b!==w)return true
+        pair.drop(reason);return false
+      })
+      if(p.tour&&member===p.leader){p.tour.stop();p.tour.phase='handover';p.stateTo('suspended');p.emit('replacement',member)}
       p.members.splice(p.members.indexOf(w),1)
-      if(p.leader===member)p.leader=p.members.map(m=>m.id).sort()[0]
+      if(!p.tour&&p.leader===member)p.leader=p.members.map(m=>m.id).sort()[0]
       p.project([...p.members,w],true,w)
       p.release(w,reason);p.emit('left',member,reason)
     }
@@ -495,7 +637,7 @@ export class WalkGroups{
     for(const p of this.active.values())if(p.manifest.members.some(m=>m.id===person)&&(p.state==='proposed'||p.members.some(m=>m.id===person)))return p.read()
   }
   occupied(support:string,interval:readonly [number,number]){
-    return [...this.active.values()].flatMap(p=>p.read().members.filter(w=>w.support===support&&w.s>=interval[0]&&w.s<=interval[1]))
+    return [...this.active.values()].flatMap(p=>p.read().members.filter(w=>!w.carriedBy&&w.support===support&&w.s+w.radius>=interval[0]&&w.s-w.radius<=interval[1]))
   }
   on(event:string,fn:Listener){
     const set=this.listeners.get(event)??new Set()
@@ -516,6 +658,15 @@ export class WalkGroups{
   dispose(){
     for(const p of this.active.values())p.end('disposed',true)
     this.returns.dispose(this.ctx)
+    const crowd=this.ctx.people
+    for(const [city,outfit] of this.fitted)if(crowd.uniforms.get(city)===outfit)crowd.uniforms.delete(city)
+    this.fitted.clear()
+    void this.model?.then(model=>{
+      if(crowd.models.at(-1)===model)crowd.models.pop()
+      model.traverse(o=>{
+        if(o instanceof SkinnedMesh){o.skeleton.dispose();o.geometry.dispose();for(const m of [o.material].flat())m.dispose()}
+      })
+    },()=>{})
     this.listeners.clear();this.owners.clear();this.receipts.clear();this.latest.clear()
   }
 }

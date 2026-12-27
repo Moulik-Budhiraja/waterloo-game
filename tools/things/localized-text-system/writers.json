@@ -1,5 +1,7 @@
 {
   "non-text": [
+    "src/things/recipe-discovery/menu.ts | textContent | style",
+    "src/things/crafting-interface/thing.ts | present | owner",
     "src/things/crafting-interface/thing.ts | present | owner",
     "src/things/crafting-interface/thing.ts | present | owner",
     "src/things/crafting-interface/thing.ts | show | row?.section==='Seen'?row.outline:model??current?.product",
@@ -134,6 +136,7 @@
     "src/west-lawn-game.ts | show | item.side<0?8:ball?i-1:i"
   ],
   "descriptor-relay": [
+    "src/things/recipe-discovery/menu.ts | label | offer.status==='ready'?summary(offer.terms):reason",
     "src/things/crafting-interface/preview.ts | textContent | label",
     "src/things/crafting-interface/preview.ts | aria-label | label",
     "src/things/crafting-interface/thing.ts | textContent | print.detail",
@@ -142,7 +145,6 @@
     "src/things/crafting-interface/thing.ts | label | print.detail",
     "src/things/laser-cutting-and-cnc/editor.ts | textContent | title",
     "src/things/laser-cutting-and-cnc/editor.ts | aria-label | title",
-    "src/things/laser-cutting-and-cnc/view.ts | textContent | name(active.station,active.product)",
     "src/things/laser-cutting-and-cnc/view.ts | textContent | name(id,p.product)",
     "src/things/crafting-interface/bill.ts | label | (pinned?'✓ ':'')+describe(x)+'\\n'+v.def.size.join(' × ')+' mm · '+condition+' · '+v.owner",
     "src/things/crafting-interface/thing.ts | label | (confirmed&&p.route===method?'✓ ':'')+p.method+'\\n'+reason(p.reason,t)",
@@ -267,7 +269,7 @@
     "src/shift.ts | fillText | text",
     "src/shift.ts | textContent | line+'\\n'+note",
     "src/sound.ts | aria-label | this.button.title",
-    "src/things/crafting-system/thing.ts | notify | outcome(service,e.result!)",
+    "src/things/crafting-system/thing.ts | notify | outcome(service,result,learned)",
     "src/things/hud-core-readouts/readings.ts | textContent | line",
     "src/things/hud-core-readouts/readings.ts | textContent | run",
     "src/things/hud-core-readouts/readings.ts | textContent | run.text",
@@ -451,6 +453,7 @@
     "tools/waste-labels.mjs | generator | words.forEach((w,j)=>g.fillText(w,u,v+56+j*14,150))"
   ],
   "fixture": [
+    "src/things/recipe-discovery/thing.ts | present | yaw",
     "src/things/dog-breeds/fixture.ts | body | npc",
     "src/things/dog-breeds/fixture.ts | show | phys",
     "src/things/dog-breeds/thing.ts | show | time",

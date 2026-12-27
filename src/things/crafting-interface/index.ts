@@ -1,9 +1,16 @@
+import type {Item,Model} from '../ui-framework/index.ts'
+import type {Inspection} from '../crafting-system/thing.ts'
 import type {Crafting,Preview,Silhouette} from '../crafting-system/index.ts'
 
 export type Row={key:string,outline?:symbol,name:string,methods:Preview[],section:'Ready'|'Missing'|'Seen',ready:number}
 export type Snapshot=Readonly<{session:number,station?:string,revision:number,focus:string,status:'closed'|'inspecting'|'selected'|'attended'|'running',row?:string,phase?:string}>
 export type Change='opened'|'selection'|'changed'|'refused'|'started'|'closed'|'previewReady'
+export type Subpage={
+  open:(point:Inspection,host:{present:(model:Omit<Model,'revision'>)=>boolean,back:()=>void,dismiss:()=>void})=>void
+  leave:()=>void
+}
 export type Presentation={
+  inspect?:(product:string|undefined,enter:(page:Subpage)=>void)=>Item[]
   detail?:(station:string,route:string)=>string|undefined
   source?:(route:string,slot:string)=>string|undefined
   model?:(product:string,route:string)=>string|undefined
@@ -55,7 +62,7 @@ export function publications(read:()=>Snapshot){
     registerPresentation(owner,revision,adapter){
       const prior=adapters.get(owner)
       if(!owner.trim()||!adapter||!Object.keys(adapter).length||Object.entries(adapter).some(([k,v])=>
-        !['detail','source','model','track'].includes(k)||typeof v!=='function'))throw Error('Invalid presentation')
+        !['detail','source','model','track','inspect'].includes(k)||typeof v!=='function'))throw Error('Invalid presentation')
       if(prior?.revision===revision&&prior.adapter===adapter)return prior.remove
       if(revision!==(prior?.revision??0)+1)throw Error('Presentation revision')
       const remove=()=>{if(adapters.get(owner)?.remove===remove)adapters.delete(owner)}

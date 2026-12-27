@@ -1,5 +1,5 @@
 import {sampleBody} from '../character-animation/rig.ts'
-import {SkinnedMesh} from 'three'
+import {SkinnedMesh,type Object3D} from 'three'
 import type {Gate} from '../navigation/index.ts'
 import type {Person} from '../../people.ts'
 import type {Guidance} from '../../crowd.ts'
@@ -38,10 +38,12 @@ export function controls(service:WalkGroups){
       releases.push(()=>{if(cells.get(key)===kept)cells.set(key,walls)})
     }
   }
-  function populate(count:number){
+  function populate(count:number,child?:Object3D){
     for(let i=0;i<count;i++){
-      const label='ABCDEFG'[i],id=people.role('groupQA',label),city=81000001+i
-      const body=ctx.people.createBody(0,i).identify('groupQA',label)
+      const label='ABCDEFG'[i],id=child?people.resolve('town',i?'p0019':'p0017')!:people.role('groupQA',label),city=81000001+i
+      const palette=Number(people.get(id)?.appearance.palette??i)
+      const body=ctx.people.createBody(child&&i?child:0,child?palette:i).identify('groupQA',label)
+      if(child&&i)ctx.people.group.add(body.group)
       if(!body.body)throw Error('Rig unavailable')
       releases.push(()=>{body.releaseRig();body.group.removeFromParent();body.material.dispose()
         body.model.traverse(o=>{if(o instanceof SkinnedMesh){o.skeleton.dispose();o.geometry.dispose()}})
@@ -63,22 +65,47 @@ export function controls(service:WalkGroups){
     const p=party!
     for(const w of p.members){
       if(!w.body||people.forBody(w.body)!==w.id)throw Error('Lost actor')
-      pose(w.body,w.g)
+      w.body.group.visible=true
+      p.pose(w)
+      w.body.group.updateMatrixWorld(true)
+      if(w.body.body)sampleBody(w.body.body,p.time)
     }
     return p.read()
   }
-  async function route(input:Omit<Manifest,'members'|'departure'|'topic'|'evidence'>,positions:number[][]){
-    const manifest:Manifest={...input,topic:'class',departure:0,evidence:'confirmed class departure',
+  async function route(input:Omit<Manifest,'members'|'departure'|'topic'|'evidence'>,positions:number[][],mode?:'couple'|'family'|'tour',consent=true){
+    const manifest:Manifest={...input,topic:mode??'class',departure:0,evidence:mode??'confirmed class departure',
+      leader:actors[0].id,booking:mode==='tour'?'confirmed':undefined,
       members:positions.map(([s,r],i)=>({id:actors[i].id,city:actors[i].city,s,r,phase:i,available:true,walk:true,talk:true,
-        profile:{mode:'walk',radius:.3,height:1.74,pace:1.25}}))}
+        hands:mode==='couple'&&(consent||!i),carry:mode==='family'&&(consent||!i),dependentOn:mode==='family'&&i?actors[0].id:undefined,
+        profile:{mode:'walk',radius:mode==='family'&&i?.22:.3,height:mode==='family'&&i?1.04:1.74,pace:1.25}}))}
     const receipt=service.request('groupQA',++serial,manifest)
     const p=party=service.active.get(receipt.id)!
     p.pinned=true;p.draw=()=>draw
     if(!await receipt.ready)throw Error(p.reason)
+    if(mode==='couple'){p.handDraw=()=>0;p.offer()}
+    if(mode==='family'){p.carryDraw=()=>0;p.offer()}
     frames.push(capture())
     return p.track.parts
   }
   return {reset,pin,populate,route,layout,capture,
+    async family(){
+      const model=await service.childModel(ctx.signal)
+      try{return populate(2,model)}
+      finally{model.traverse(o=>{if(o instanceof SkinnedMesh){o.skeleton.dispose();o.geometry.dispose();for(const m of [o.material].flat())m.dispose()}})}
+    },
+    fit(height:number){party!.pairs[0].height=height},
+    support(allowed:boolean){party!.transfer!.denied=!allowed},
+    transfer(action:'lower'|'cancel'|'carry'|'hands'){return service.contact(party!.id,action)},
+    withdraw(){const p=party!;return service.amend(p.id,p.revision,{member:p.members[1].id,hands:false})},
+    tour(blocked:boolean,leave?:number){
+      const p=party!
+      p.tour!.blocked=blocked
+      if(leave!==undefined){
+        const id=p.members[leave].id
+        service.leave(p.id,id,'parted')
+        return {id,roster:people.members(p.id),bound:!!service.forMember(id)}
+      }
+    },
     snapshot(at:number){
       const row=(frames as ReturnType<Party['read']>[]).find(f=>f.time>=at-1e-8)
       if(!row)throw Error('Missing motion sample')
@@ -114,13 +141,14 @@ export function controls(service:WalkGroups){
       while(p.time<time-1e-9&&p.state!=='ended'){
         before?.(p.time);nav.elapsed=p.time
         p.step(Math.min(time-p.time,1/60),p.time)
+        if(p.tour||p.transfer)capture()
         frames.push(p.read())
       }
       return capture()
     },
     trace(){
       const p=party!
-      return {events,frames,minGap:p.minGap,maxSpeed:p.maxSpeed,maxSide:p.maxSide,checks:p.checks,
+      return {events,frames,profiles:actors.map(({id})=>{const row=people.get(id)!;return {id,age:row.age,household:row.household,languages:row.languages}}),minGap:p.minGap,maxSpeed:p.maxSpeed,maxSide:p.maxSide,checks:p.checks,
         reservations:nav.stats().reservations,roster:people.members(p.id),actors:actors.map(a=>[a.id,...a.body.group.position.toArray()])}
     },
     dispose(){reset();off()}

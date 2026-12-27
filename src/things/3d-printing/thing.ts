@@ -196,10 +196,11 @@ async function setup(ctx:Context){
       const state=sample(job.elapsed,job.total-.6,batch.grams,[...craft.result(job.product)!.def.size])
       const mark=job.id+'/'+Math.ceil(state.remaining)
       if(mark!==last){
-        ctx.city.notify(ref('crafting-system.printer.progress',{
-          name:literal(craft.result(job.product)!.name,'en-CA'),grams:state.grams,batch:batch.grams,
-          seconds:state.remaining,layers:state.complete,total:state.total
-        }),last.startsWith(job.id+'/'))
+        const known=job.drawing&&craft.requirement(job.actor,decode(job.drawing)?.route??job.drawing)?.known==='known'
+        const progress={grams:state.grams,batch:batch.grams,seconds:state.remaining,layers:state.complete,total:state.total}
+        ctx.city.notify(known?
+          ref('crafting-system.printer.progress',{name:literal(craft.result(job.product)!.name,'en-CA'),...progress}):
+          ref('crafting-system.printer.trial',progress),last.startsWith(job.id+'/'))
       }
       last=mark
       return

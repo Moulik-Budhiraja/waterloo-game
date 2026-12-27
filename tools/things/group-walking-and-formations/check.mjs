@@ -10,7 +10,8 @@ import {rehearsal} from './rehearsal.mjs'
 import {layout} from '../../../src/things/group-walking-and-formations/formation.ts'
 
 const arg=k=>process.argv[process.argv.indexOf(k)+1]
-assert.equal(arg('--through'),'1')
+const through=Number(arg('--through'))
+assert([1,2].includes(through))
 assert(process.argv.includes('--out'))
 const out=resolve(arg('--out'))
 assert(!((out+sep).startsWith(process.cwd()+sep)))
@@ -35,13 +36,15 @@ assert.deepEqual(sizes(4,4),[0,0,1,1])
 assert.deepEqual(sizes(5,4),[0,0,0,1,1])
 assert.deepEqual(sizes(6,1.6),[0,0,1,1,2,2])
 
-const selected=process.env.GROUP_CASES?.split(',')??['path','split','file','street','live']
-assert(selected.every(name=>['path','split','file','street','live'].includes(name)))
+const choices=['path','split','file','street','live',...through===2?['hands','carry','tour']:[]]
+const selected=process.env.GROUP_CASES?.split(',')??choices
+assert(selected.every(name=>choices.includes(name)))
 let pack=null
 if(selected.includes('path')){
   try{pack=rehearsal(out)}
   catch(error){console.error('Rehearsal preparation failed',error);process.exitCode=1}
 }
+const guide=selected.includes('tour')?rehearsal(out,'tour'):null
 const {blocks}=JSON.parse(readFileSync('public/assets/campus.json'))
 const {outputFiles}=await build({
   entryPoints:{main:'src/main.ts','assets/things/ambient-light-and-occlusion/worker':'src/things/ambient-light-and-occlusion/worker.ts'},
@@ -68,7 +71,7 @@ try{
   url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]
   // Switch signals with a fresh game. Restarting the whole feature host in
   // place also flushes unrelated saves and retains the old streamed area.
-  for(const batch of [['path','split'],['file'],['street'],['live']]){
+  for(const batch of [['path','split'],['file'],['street'],['live'],['hands','carry','tour']]){
     const names=batch.filter(name=>selected.includes(name))
     if(!names.length)continue
     try{await run(names,names[0]==='street')}
@@ -104,7 +107,7 @@ async function run(batch,legacy){
       Math.random=()=>((s=(Math.imul(1664525,s)+1013904223)>>>0)/4294967296)
       if(pack)window.voiceRehearsal=pack
       Object.defineProperty(window,'walk',{configurable:true,set(w){w.freeze();Object.defineProperty(window,'walk',{value:w})}})
-    },{epoch,pack:batch.includes('path')?pack:null})
+    },{epoch,pack:batch.includes('path')?pack:batch.includes('tour')?guide:null})
     const evaluate=async(fn,arg)=>{
       let timer
       try{return await Promise.race([page.evaluate(fn,arg),new Promise((_,fail)=>{timer=setTimeout(()=>fail(Error('90 s readiness watchdog')),90000)})])}
@@ -124,7 +127,7 @@ async function run(batch,legacy){
     assert.deepEqual(errors,[])
 
     async function scenario(name){
-      const [pose,wide,a,b,length]=cases[name==='live'?'street':name==='split'?'path':name]
+      const [pose,wide,a,b,length]=cases[name==='live'?'street':['split','hands','carry','tour'].includes(name)?'path':name]
       const scale=length?length/Math.hypot(b[0]-a[0],b[1]-a[1]):1
       const ground=([x,z])=>({x,z,support:'ground'})
       const route={start:ground(a),goal:ground([a[0]+scale*(b[0]-a[0]),a[1]+scale*(b[1]-a[1])]),origin:length?0:-Math.hypot(2.84,2.63)}
@@ -139,15 +142,23 @@ async function run(batch,legacy){
       console.log(name,'at camera')
       const counts=[]
       async function capture(label){
-        for(const camera of ['chase','wide']){
-          const {image,info}=await evaluate(({wide})=>{
+        const detail=['hands-linked','hands-stride','carry-0','carry-back','carry-seat','carry-settle','carry-stride','carry-floor','tour-mid'].includes(label)
+        for(const camera of detail?['chase','wide','close']:['chase','wide']){
+          const {image,info}=await evaluate(({wide,close})=>{
             const w=walk,c=w.chase.camera,previous=c.clone()
             try{
               if(wide){c.position.set(...wide.slice(0,3));c.rotation.set(-wide[4],wide[3],0,'YXZ');c.updateMatrixWorld()}
+              if(close){
+                const {members:[a,b]}=q.capture(),x=(a.x+b.x)/2,y=a.y+.97,z=(a.z+b.z)/2
+                const d=close==='hands-linked'?2.12:2.45
+                if(close==='tour-mid')c.position.set(x+.8*d,y+.21,z-.6*d)
+                else c.position.set(x-.43*d,y+.21,z-.9*d)
+                c.lookAt(x,y,z);c.updateMatrixWorld()
+              }
               w.render();w.renderer.getContext().finish()
               return {image:w.renderer.domElement.toDataURL('image/jpeg',.96),info:{...w.info(),eye:c.position.toArray(),fov:c.fov}}
             }finally{c.copy(previous);c.updateMatrixWorld()}
-          },{wide:camera==='wide'?wide:null})
+          },{wide:camera==='wide'?wide:null,close:camera==='close'?label:null})
           near(info.fov,55)
           counts.push({label,camera,info})
           writeFileSync(resolve(out,label+'-'+camera+'.jpg'),Buffer.from(image.split(',')[1],'base64'))
@@ -176,6 +187,151 @@ async function run(batch,legacy){
         console.log(label,result.events.map(e=>[e.event,e.time,e.reason]),result.frames.at(-1).members.map(m=>[m.s,m.r]))
         assert((result.checks>0||label==="street-0.5")&&result.maxSide<=.600001&&result.maxSpeed<=1.250001&&result.minGap>=-1e-8)
         return result
+      }
+      if(['hands','carry','tour'].includes(name)){
+        const mode={hands:'couple',carry:'family',tour:'tour'}[name]
+        const positions=name==='tour'?Array.from({length:7},(_,i)=>[i?7.8-i:8,0]):
+          [[3,name==='hands'?-.35:-.3],[3,name==='hands'?.35:.3]]
+        async function begin(label,consent=true){
+          const data=await evaluate(async({route,positions,mode,consent})=>{
+            q.reset();q.pin()
+            const ids=mode==='family'?await q.family():q.populate(positions.length)
+            const track=await q.route(route,positions,mode,consent)
+            return {track,ids}
+          },{route,positions,mode,consent})
+          save(label+'-route',data)
+          await capture(label+'-0')
+          return data.ids
+        }
+        const record=async label=>{
+          const t=await evaluate(()=>q.trace())
+          save(label,t)
+          console.log(label,t.events.map(e=>[e.event,e.time]),t.frames.at(-1).members.map(m=>[m.s,m.r]))
+          return t
+        }
+        const names=t=>t.events.map(e=>e.event).filter(k=>!['proposed','assembling','moving','amended'].includes(k))
+        if(name==='hands'){
+          await begin('hands')
+          const linked=await step(.3,'hands-linked')
+          save('palms',linked)
+          assert.equal(linked.contacts[0].phase,'linked')
+          assert.equal(linked.contacts[0].fits.length,2)
+          for(const f of linked.contacts[0].fits)assert(f.status==='fit'&&f.position<=.005&&f.angle<=.05236)
+          near((await step(1,'hands-ready')).members[0].s,3)
+          await step(1.5,'hands-stride')
+          await evaluate(()=>q.transfer('hands'))
+          const walk=await step(3,'hands-walk')
+          walk.members.forEach((m,i)=>{near(m.s,5.5);near(m.r,positions[i][1])})
+          assert(await evaluate(()=>q.withdraw()))
+          await capture('hands-release')
+          await step(3.1,'hands-finish')
+          const success=await record('hands')
+          assert.deepEqual(names(success),['begin','contact','linked','released','finish'])
+          near(success.events.find(e=>e.event==='linked').time,.3)
+          near(success.events.find(e=>e.event==='released').time,3)
+          for(const kind of ['refused','cancel','miss']){
+            await begin('hands-'+kind,kind!=='refused')
+            await step(.2,'hands-'+kind+'-reach')
+            if(kind==='cancel')await evaluate(()=>q.transfer('cancel'))
+            if(kind==='miss')await evaluate(()=>q.fit(2))
+            await step(.3,'hands-'+kind+'-contact')
+            const f=await step(.4,'hands-'+kind+'-end')
+            assert.equal(f.contacts[0].phase,'free')
+            const t=await record('hands-'+kind)
+            assert.deepEqual(names(t),kind==='refused'?[kind]:['begin',kind,'finish'])
+            if(kind!=='refused')near(t.events.at(-1).time,kind==='cancel'?.3:.4)
+          }
+        }
+        if(name==='carry'){
+          for(const kind of ['carry','denied','reverse']){
+            await begin(kind)
+            await step(.267,kind+'-back')
+            if(kind==='reverse'){
+              await step(.5,kind+'-stop')
+              await evaluate(()=>q.transfer('cancel'))
+              const f=await step(1,kind+'-end')
+              near(f.members[1].r,.3)
+              assert.deepEqual(names(await record(kind)),['begin','back-contact','cancel','finish'])
+              continue
+            }
+            await step(.601,kind+'-seat')
+            await step(1.268,kind+'-lift')
+            const settle=await step(1.602,kind+'-settle')
+            const t=await record(kind+'-markers')
+            assert.deepEqual(t.profiles.map(w=>[w.id,w.age,w.household,w.languages.includes('de')]),
+              [['p0017',49,'h0005',true],['p0019',4,'h0005',true]])
+            assert.deepEqual(names(t),['begin','back-contact','seat-contact','lifted','settled'])
+            t.events.slice(-4).forEach((e,i)=>near(e.time,[.267,.601,1.268,1.602][i],1/60))
+            assert(settle.transfer.loaded&&settle.transfer.fit.every(Boolean))
+            await step(2.202,kind+'-forward')
+            const f=await step(4.202,kind+'-stride')
+            near(f.members[0].s,5.2);near(f.members[1].phase,settle.members[1].phase)
+            assert.equal(f.members[1].moving,0)
+            await evaluate(()=>q.transfer('lower'))
+            await step(5.102,kind+'-lower')
+            if(kind==='denied')await evaluate(()=>q.support(false))
+            const floor=await step(5.203,kind+'-floor')
+            const end=await step(kind==='denied'?6.002:5.804,kind+'-end')
+            const result=await record(kind)
+            assert.equal(result.roster.length,2)
+            assert(result.frames.every(f=>!f.transfer.loaded||f.transfer.fit.every(Boolean)),'Lost a support fit')
+            assert(result.maxSpeed<=1.100001)
+            assert.deepEqual(names(result).slice(-3),kind==='denied'?['lowering','miss','settled']:['lowering','grounded','finish'])
+            if(kind==='denied')assert(end.transfer.loaded&&end.transfer.phase==='carry')
+            else{
+              near(floor.members[1].y,floor.members[0].y);near(floor.members[1].r-floor.members[0].r,.6)
+              assert(!floor.transfer.loaded&&end.transfer.phase==='finished')
+            }
+          }
+        }
+        if(name==='tour'){
+          if(!await evaluate(()=>walk.sound.enabled))await page.click('#audio')
+          await evaluate(async()=>{await walk.sound.engine.ready;walk.audioQA.record()})
+          await page.waitForFunction(()=>walk.sound.engine.active&&walk.sound.engine.ctx.state==='running',null,{timeout:90000})
+          for(const kind of ['tour','blocked','part']){
+            const ids=await begin(kind)
+            assert.deepEqual(await evaluate(()=>{walk.voiceQA.reset();return q.prepare()}),['ready','ready'])
+            const turn=await step(.78,kind+'-turn')
+            near(turn.members[6].s,1.8)
+            const dots=turn.tour.dots
+            assert(dots[0]>=.5&&dots[1]<=-.5)
+            const audio=await evaluate(async()=>{
+              const v=walk.voiceQA.service,start=performance.now()
+              for(let i=1;i<=60;i++){
+                await new Promise(r=>setTimeout(r,Math.max(0,start+i*1000/60-performance.now())))
+                v.update();q.advanceTo(.78+i/60)
+              }
+              return {trace:walk.voiceQA.trace(),cues:walk.audioQA.trace().filter(c=>c.owner==='voice-pipeline')}
+            })
+            save(kind+'-audio',audio)
+            const mid=await step(1.78,kind+'-mid')
+            near(mid.members[0].s,9)
+            if(kind!=='tour'){
+              await evaluate(()=>q.tour(true))
+              await step(2.56,kind+'-stop')
+              if(kind==='part'){
+                const left=await evaluate(()=>q.tour(true,6))
+                assert(!left.bound&&left.roster.length===6&&left.id===ids[6].id)
+                assert.deepEqual((await step(4,kind+'-leave')).members.map(w=>w.id),ids.slice(0,6).map(w=>w.id))
+                await record(kind)
+                continue
+              }
+              near((await step(4,kind+'-wait')).members[0].s,9)
+              await evaluate(()=>q.tour(false))
+              await step(4.78,kind+'-resume')
+            }
+            const end=kind==='tour'?2.78:5.78
+            const final=await step(end,kind+'-end')
+            near(final.members[0].s,10)
+            final.members.forEach((m,i)=>{assert.equal(m.id,ids[i].id);near(m.s,positions[i][0]+2)})
+            const ready=await step(end+.78,kind+'-forward')
+            const t=await record(kind)
+            assert.equal(ready.tour.phase,'done')
+            assert(ready.tour.toes>=3,'Missing reverse toe plants')
+            assert(t.events.some(e=>e.event==='speech-start'&&e.member===ids[0].id))
+            assert(t.maxSpeed<=1.000001)
+          }
+        }
       }
       if(name==='file'){
         const positions=Array.from({length:6},(_,i)=>[6-i,0])

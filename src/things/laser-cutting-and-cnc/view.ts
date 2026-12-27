@@ -48,7 +48,10 @@ export function inspector(ctx:Context,resolver:InteractionArbitration,read:Previ
     last=key
     panel.hidden=true
     if(here&&active){
-      title.textContent=name(active.station,active.product)
+      const known=craft.result(active.product)?.routes.some(r=>
+        craft.requirement(active.actor,JSON.stringify([active.product,r.id]))?.known==='known')
+      title.textContent=known?name(active.station,active.product):copy(router(active.station)?
+        'laser-cutting-and-cnc.job.router-trial':'laser-cutting-and-cnc.job.laser-trial')
       canvas.hidden=true;canvas.style.display='none'
       stock.textContent=phrase(ref('laser-cutting-and-cnc.job.remaining',{seconds:active.remaining}))
       bill.textContent=active.reason?copy(stops.get(active.reason)??'laser-cutting-and-cnc.job.inspection'):''

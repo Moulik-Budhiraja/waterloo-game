@@ -1,3 +1,4 @@
+import {owns} from '../character-animation/layers.ts'
 import type {Person} from '../../people.ts'
 import type {Guidance} from '../../crowd.ts'
 import {literal,ref} from '../localized-text-system/index.ts'
@@ -9,7 +10,7 @@ export const exchanges={
   friends:['How was practice?','We finally won a game.'],
   couple:['Dinner on the porch tonight?','Sure, I’ll bring the blankets.'],
   family:['Who packed the apples?','They’re in my bag.'],
-  tour:['Where’s the next stop?','Just past the library.']
+  tour:['The library is straight ahead.','Is that our next stop?']
 } as const
 type Speaker={id:string,g:Guidance,body?:Person,talk:boolean,held?:boolean}
 export class Conversation{
@@ -37,7 +38,7 @@ export class Conversation{
     const original=exchanges[this.topic][index],exchange=this.producer+'/'+this.ordinal
     return {producer:this.producer,serial:this.serial+1,occurrence:exchange+'/'+index,exchange,
       speaker:a.id,body:a.body,language:'en',line:ref('subtitles-and-captions.speech.original',{line:literal(original,'en')}),
-      original,route:'direct',priority:0,addressee:'other',valid:()=>this.allowed(a,b),
+      original,route:'direct',priority:this.topic==='tour'?10:0,addressee:'other',valid:()=>this.allowed(a,b),
       point:()=>(a.body?.body&&readSocket(a.body.body,'mouth').position)??{x:a.g.x,y:a.g.y+1.5,z:a.g.z}}
   }
   prepare(a:Speaker,b:Speaker){
@@ -88,8 +89,10 @@ export class Conversation{
     npc.bones.Head.rotation.y+=Math.min(.65,Math.max(-.65,Math.atan2(Math.sin(angle),Math.cos(angle))))
     if(age!==undefined){
       const k=Math.max(0,1-Math.abs(age/.4-1))
-      npc.bones.ArmR.rotation.x-=.38*k
-      npc.bones.HandR.rotation.z+=.27*k
+      const side=owns(npc.body,'ArmR')?'L':'R'
+      if(owns(npc.body,'Arm'+side))return
+      npc.bones['Arm'+side].rotation.x-=.38*k
+      npc.bones['Hand'+side].rotation.z+=.27*k
     }
   }
   stop(){

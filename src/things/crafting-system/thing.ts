@@ -31,7 +31,7 @@ export function terms(p:Preview){
   const words={verb:literal(p.verb,'en-CA'),article:/^[aeiou]/.test(p.name)?'an' as const:'a' as const,name:literal(p.name,'en-CA'),seconds:p.seconds,grade:p.grade as 'rough'|'standard'|'fine',risk:p.failure}
   return p.stolen.length?ref('crafting-system.offer.stolen',words):ref('crafting-system.offer.work',words)
 }
-export function outcome(crafting:Crafting,e:Evidence){
+export function outcome(crafting:Crafting,e:Evidence,learned=false){
   const {points,level,toNext}=crafting.practice(e.actor,e.discipline)
   const product=crafting.result(e.product),name=product?.name??e.product
   const route=product?.routes.find(r=>r.id===JSON.parse(e.route)[1])
@@ -40,7 +40,8 @@ export function outcome(crafting:Crafting,e:Evidence){
   // Catalogue names are registered data, so they keep their own language.
   if(e.outcome==='made'){
     const made={grade:e.grade as 'rough'|'standard'|'fine',name:literal(name,'en-CA'),quality:e.quality}
-    return toNext?ref('crafting-system.result.made',{...made,...rising}):ref('crafting-system.result.made-top',{...made,...reached})
+    return toNext?ref(learned?'crafting-system.result.learned':'crafting-system.result.made',{...made,...rising}):
+      ref(learned?'crafting-system.result.learned-top':'crafting-system.result.made-top',{...made,...reached})
   }
   const failed={operation:literal(e.operation??'','en-CA'),loss:literal(loss,'en-CA'),waste:e.waste}
   return toNext?ref('crafting-system.result.failed',{...failed,...rising}):ref('crafting-system.result.failed-top',{...failed,...reached})
@@ -216,7 +217,16 @@ function bind(ctx:Context){
   try{unbind=inventory.bindUse(producer,use)}
   catch(error){if((error as Error).message!=='busy')throw error}
   ctx.onCleanup(()=>unbind?.())
-  ctx.onCleanup(service.subscribe({actor,type:'practice'},e=>city.notify(outcome(service,e.result!))))
+  // Result is delivered before the discovery observer, practice just after it.
+  const first=new WeakSet<Evidence>()
+  ctx.onCleanup(service.subscribe({actor,type:'result'},e=>{
+    if(e.result?.outcome==='made'&&service.requirement(actor,e.result.route)?.known!=='known')first.add(e.result)
+  }))
+  ctx.onCleanup(service.subscribe({actor,type:'practice'},e=>{
+    const result=e.result!
+    const learned=first.has(result)&&service.requirement(actor,result.route)?.known==='known'
+    city.notify(outcome(service,result,learned))
+  }))
   ctx.onCleanup(service.subscribe({actor,type:'use'},e=>{
     if(e.work?.use!=='eat')return
     // The last portion takes the item with it, so its name comes from the history.
@@ -227,13 +237,17 @@ function bind(ctx:Context){
   // The worker can be far away when a machine has news.
   ctx.onCleanup(service.subscribe({actor},e=>{
     if(!e.route||!e.job)return
-    const [product,method]=JSON.parse(e.route) as string[],found=service.result(product),name=literal(found?.name??product,'en-CA')
+    const [product,method]=JSON.parse(e.route) as string[],found=service.result(product)
     // Handwork is reported where it happens.
     if(!found?.routes.find(r=>r.id===method)?.machine)return
-    if(e.type==='running')city.notify(ref('crafting-system.notice.running',{name,seconds:Math.ceil(service.job(e.job)?.remaining??0)}))
-    else if(e.type==='paused')city.notify(ref('crafting-system.notice.held',{name}))
-    else if(e.type==='clearance')city.notify(ref('crafting-system.notice.full',{name}))
-    else if(e.type==='cancel'&&['stock','destroyed'].includes(e.reason??''))city.notify(ref('crafting-system.notice.stopped',{name}))
+    const name=service.requirement(actor,e.route)?.known==='known'?literal(found?.name??product,'en-CA'):undefined
+    if(e.type==='running'){
+      const seconds=Math.ceil(service.job(e.job)?.remaining??0)
+      city.notify(name?ref('crafting-system.notice.running',{name,seconds}):ref('crafting-system.notice.trial-running',{seconds}))
+    }else if(e.type==='paused')city.notify(name?ref('crafting-system.notice.held',{name}):ref('crafting-system.notice.trial-held'))
+    else if(e.type==='clearance')city.notify(name?ref('crafting-system.notice.full',{name}):ref('crafting-system.notice.trial-full'))
+    else if(e.type==='cancel'&&['stock','destroyed'].includes(e.reason??''))
+      city.notify(name?ref('crafting-system.notice.stopped',{name}):ref('crafting-system.notice.trial-stopped'))
   }))
   // Only listen for the inventory's disk write while progress is waiting on it.
   let watching:(()=>void)|undefined

@@ -1,0 +1,93 @@
+import {validate} from '../feature-modules/storage.ts'
+import {check,integer,key,valid,itemId,type Data as InventoryData,type Request} from '../inventory-and-ownership/index.ts'
+import {evidence,producer} from '../crafting-system/record.ts'
+import type {Crafting,Product} from '../crafting-system/index.ts'
+
+export const specialists=['carbon-drone-frame','inspection-rover','delivery-robot']
+export type Fact={actor:string,product:string,source:string,revision:number,minute:number,receipt:string,sequence:number,
+  producer:string,state:'seen'|'known',identity:string}
+export type Data={cursor:number,facts:Fact[]}
+const meanings=new WeakMap<Product,string>()
+export function identity(p:Product){
+  let value=meanings.get(p)
+  if(!value){value=JSON.stringify([p.id,p.use,p.effect,p.def.kind]);meanings.set(p,value)}
+  return value
+}
+export const index=(f:Fact)=>key(f.actor,f.product)
+export function accepts(value:unknown):value is Data{
+  try{
+    validate(value)
+    const data=value as Data
+    check(Object.keys(data).sort().join()==='cursor,facts'&&Array.isArray(data.facts))
+    integer(data.cursor)
+    const rows=new Set<string>(),receipts=new Set<string>()
+    for(const f of data.facts){
+      check(Object.keys(f).sort().join()==='actor,identity,minute,producer,product,receipt,revision,sequence,source,state')
+      check([f.actor,f.product,f.source,f.receipt,f.producer,f.identity].every(valid))
+      const definition=JSON.parse(f.identity),source=JSON.parse(f.source),receipt=JSON.parse(f.receipt)
+      check(Array.isArray(definition)&&definition.length===4&&definition[0]===f.product&&definition[3]===f.product)
+      check(Array.isArray(source)&&source.length===2&&source.every(valid)&&Array.isArray(receipt)&&receipt[0]===f.actor)
+      integer(f.minute);integer(f.revision,1);integer(f.sequence,1)
+      if(f.state==='seen'){
+        check(f.producer!==producer&&source[0]===f.producer&&f.receipt===key(f.actor,f.source,f.revision,f.sequence))
+      }else{
+        check(f.state==='known'&&f.producer===producer&&source[0]===f.product&&f.sequence<=data.cursor&&!specialists.includes(f.product))
+        check(f.receipt===key(f.actor,integer(receipt[1],1)))
+      }
+      const proof=key(f.producer,f.receipt)
+      check(!rows.has(index(f))&&!receipts.has(proof))
+      rows.add(index(f));receipts.add(proof)
+    }
+    return true
+  }catch{return false}
+}
+
+// Only an actual issue in the crafting stream can substantiate a successful trial.
+// Supply, use, collection and even a committed machine deposit are not lessons.
+export function made(c:Crafting,q:Request,prior?:Fact):Fact|undefined{
+  if(q.producer!==producer)return
+  const change=q.changes.find(v=>v.kind==='issue')
+  if(!change)return
+  try{
+    const e=evidence(q)
+    if(e.phase!=='terminal'||e.outcome!=='made'||e.actor!==q.actor||specialists.includes(e.product))return
+    const p=c.result(e.product)
+    if(!p&&!prior)return
+    if(p&&!p.routes.some(r=>key(p.id,r.id)===e.route&&r.discipline===e.discipline))return
+    if(change.id!==itemId(producer,key(e.product,e.actor,e.start),1)||change.id!==e.item||
+      change.def?.kind!==e.product||change.def.use!==producer||p&&change.def.mass!==p.def.mass)return
+    if(q.changes.some(v=>v.cause!==change.cause)||!e.used.length||new Set(e.used).size!==e.used.length||
+      !e.used.every(id=>q.changes.some(v=>v.id===id&&(v.kind==='retire'||v.kind==='attach'))))return
+    return {actor:e.actor,product:e.product,source:e.route,revision:p?c.requirement(e.actor,e.route)!.revision:prior!.revision,
+      minute:integer(q.minute),receipt:e.job,sequence:q.serial,producer,state:'known',identity:p?identity(p):prior!.identity}
+  }catch{return}
+}
+
+export function replay(c:Crafting,data:InventoryData,saved?:Data){
+  const rows=new Map<string,Fact>(),proof=new Map<number,Fact>()
+  for(const f of saved?.facts??[])if(f.state==='seen')rows.set(index(f),f)
+  const prior=new Map(saved?.facts.filter(f=>f.state==='known').map(f=>[f.sequence,f]))
+  let cursor=0
+  for(const entry of data.entries){
+    if(!('request' in entry)||entry.request.producer!==producer)continue
+    const q=entry.request
+    if(q.serial>cursor+1)return
+    check(q.serial===cursor+1,'Duplicate inventory serial')
+    cursor=q.serial
+    const f=made(c,q,prior.get(q.serial))
+    if(!f)continue
+    proof.set(cursor,f)
+    if(rows.get(index(f))?.state!=='known')rows.set(index(f),f)
+  }
+  if(saved&&saved.cursor>cursor)return
+  for(const f of saved?.facts??[]){
+    if(f.state!=='known')continue
+    const confirmed=proof.get(f.sequence)
+    // A missing definition is dormant. Never replace an old identity by a namesake.
+    check(confirmed,'Missing craft receipt')
+    if(confirmed.identity!==f.identity)rows.set(index(f),f)
+    check(confirmed.receipt===f.receipt&&confirmed.actor===f.actor&&confirmed.product===f.product&&
+      confirmed.source===f.source&&confirmed.minute===f.minute,'Conflicting craft receipt')
+  }
+  return {rows,cursor}
+}

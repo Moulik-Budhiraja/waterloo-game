@@ -118,6 +118,8 @@ export const laserMessages=[
   message('preview.quality','Part quality and practice score',score,
     'Quality {quality}/100 · practice {points}/100','Qualité {quality}/100 · pratique {points}/100'),
   message('job.remaining','Seconds remaining on the laser',{seconds:'fixed1'},'{seconds} s','{seconds} s'),
+  message('job.laser-trial','Unidentified laser job',{},'Trial · laser','Essai · laser'),
+  message('job.router-trial','Unidentified CNC job',{},'Trial · CNC','Essai · CNC'),
   message('job.power','Power interrupted',{},'Restore power','Rétablir le courant'),
   message('job.extraction','Extraction interrupted',{},'Extraction stopped','Aspiration arrêtée'),
   message('job.head','Damaged cutting head',{},'Repair the head','Réparer la tête'),
