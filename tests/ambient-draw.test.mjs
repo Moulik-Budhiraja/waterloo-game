@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto'
 import * as T from 'three'
 import {Architecture} from '../src/buildings.ts'
 import ambient from '../src/things/ambient-light-and-occlusion/thing.ts'
-import {views} from '../src/things/ambient-light-and-occlusion/view.ts'
+import {prepareReflection,views} from '../src/things/ambient-light-and-occlusion/view.ts'
 import {actors,contactWriter,separation} from '../src/things/ambient-light-and-occlusion/motion.ts'
 import {width,height,cells,span} from '../src/things/ambient-light-and-occlusion/atlas.ts'
 import {graphics} from '../src/things/material-library/bridge.ts'
@@ -97,6 +97,54 @@ function setup(t,physics={}){
   window.walk={render}
   return {render,city,scene,ground,player,lens,batches,architecture,qa:window.ambientQA,workers,canvas:renderer.domElement}
 }
+
+test('the first car reflection shares permanent programs without applying the field or taking over weather hooks',async t=>{
+  const {city,scene,lens,batches,qa,render}=setup(t)
+  const g=new T.PlaneGeometry()
+  const wall=new T.MeshLambertMaterial(),hidden=new T.MeshPhongMaterial(),array=new T.MeshPhongMaterial()
+  const wet=new T.MeshStandardMaterial(),ignored=new T.MeshLambertMaterial()
+  const rail=new T.MeshBasicMaterial()
+  explicit.add(wet);roles.set(ignored,'ignore');roles.set(rail,'rail')
+  const behind=new T.Mesh(g,hidden)
+  behind.visible=false
+  scene.add(behind,...[wall,wall,wet,ignored,rail,[array,array]].map(m=>new T.Mesh(g,m)))
+  const original=[wall,hidden,array,wet,ignored,rail].map(m=>m.onBeforeCompile)
+  const prepare=()=>prepareReflection(city,scene,lens)
+  prepareReflection({},scene,lens)
+  lens.enabled=false;prepare();lens.enabled=true
+  assert.equal(qa.observe().bindings,0)
+  prepare()
+  assert.equal(qa.observe().bindings,3)
+  assert.equal(batches.length,0)
+  assert.equal(lens.localContacts,false)
+  assert.notEqual(wall.onBeforeCompile,original[0])
+  assert.equal(hidden.onBeforeCompile,original[1])
+  assert.notEqual(array.onBeforeCompile,original[2])
+  assert.equal(wet.onBeforeCompile,original[3])
+  assert.equal(ignored.onBeforeCompile,original[4])
+  assert.notEqual(rail.onBeforeCompile,original[5])
+  const s={...T.ShaderLib.lambert,uniforms:{}}
+  wall.onBeforeCompile(s,{})
+  assert.equal(s.uniforms.ambientMode.value,0)
+  assert.ok(s.uniforms.ambientSoil.value)
+  const version=wall.version
+  prepare()
+  assert.equal(wall.version,version)
+  render(()=>assert.notEqual(wet.onBeforeCompile,original[3]))
+  assert.equal(wet.onBeforeCompile,original[3])
+  assert.equal(wall.version,version)
+  await qa.ready('applied')
+  render(()=>assert.equal(s.uniforms.ambientMode.value,1))
+  assert.equal(s.uniforms.ambientMode.value,0)
+  qa.stop();prepare()
+  assert.equal(wall.onBeforeCompile,original[0])
+  assert.equal(s.uniforms.ambientSoil.value,null)
+  assert.equal(qa.observe().bindings,0)
+  qa.restart();prepare()
+  assert.equal(qa.observe().bindings,3)
+  qa.stop();qa.restart();qa.prepare({mode:'legacy'});prepare()
+  assert.equal(qa.observe().bindings,0)
+})
 
 test('trains and coaches sharing the station material follow probe rays without restarting the light map',async t=>{
   const {city,scene,batches,qa,render}=setup(t)

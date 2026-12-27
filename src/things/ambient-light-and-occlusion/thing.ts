@@ -132,6 +132,22 @@ export default {
       return false
     }
     function forProbes(){return transient.length?resident.concat(transient):resident}
+    function substratesReady(){
+      if(u.ambientSoil.value)return
+      u.ambientSoil.value=substrates(ctx.gfx)
+      bind(id,u.ambientSoil.value,'substrates')
+    }
+    function attachArray(parts:T.Material[]){
+      for(const part of parts)if(part instanceof T.MeshLambertMaterial||part instanceof T.MeshPhongMaterial||
+        part instanceof T.MeshStandardMaterial)attach(part)
+    }
+    function permanent(o:T.Object3D){
+      if(!(o instanceof T.Mesh)||!o.material)return
+      const m=o.material
+      if(Array.isArray(m))return attachArray(m)
+      const role=roles.get(m)
+      if(role==='rail'||(eligible(o)&&!explicit.has(m)&&role!=='ignore'))attach(m)
+    }
     function discover(o:T.Object3D){
       if(!sheet){
         const person=actors.get(o)
@@ -141,11 +157,7 @@ export default {
       const m=o.material
       if(!m)return
       if(o.userData.contactPlane)planes.set(m,m.colorWrite)
-      if(Array.isArray(m)){
-        for(const part of m)if(part instanceof T.MeshLambertMaterial||part instanceof T.MeshPhongMaterial||
-          part instanceof T.MeshStandardMaterial)attach(part)
-        return
-      }
+      if(Array.isArray(m))return attachArray(m)
       let info=materials.get(m)
       if(!info){
         info={draw:0,lit:eligible(o),kind:undefined}
@@ -212,8 +224,7 @@ export default {
           if(fault==='link')throw Error('Rejected reflection program')
           if(fault==='provider')throw Error('Bad ambient provider')
           if(!u.ambientSoil.value){
-            u.ambientSoil.value=substrates(ctx.gfx)
-            bind(id,u.ambientSoil.value,'substrates')
+            substratesReady()
             if(fault==='setup'){release();throw Error('Interrupted after substrates')}
           }
           if(!sheet){
@@ -390,6 +401,19 @@ export default {
     function resume(){if(lost&&!closed){lost=false;idle.warm()}}
     canvas.addEventListener('webglcontextlost',suspend,true)
     canvas.addEventListener('webglcontextrestored',resume)
+    // The first car reflection can precede the main view. Use the same
+    // programs for both, keeping ambientMode off for the cube. Only bind
+    // persistent materials here, leaving weather hooks scoped to draw().
+    draw.prepare=(world,lens)=>{
+      if(u.ambientSoil.value||busy||closed||lost||fault||mode==='control'||mode==='legacy'||!lens.enabled)return
+      try{
+        substratesReady()
+        world.traverseVisible(permanent)
+      }catch(e){
+        if(failure!==String(e))console.warn(id,'binding',e)
+        failure=String(e)
+      }
+    }
     views.set(ctx.city,draw)
     ctx.onCleanup(()=>{
       closed=true;delayed=undefined

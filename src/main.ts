@@ -28,7 +28,7 @@ import {hosts as vehicleHosts} from './things/vehicle-framework/providers.ts'
 import {catalogueLabs} from './things/vehicle-catalogue/lab.ts'
 import {vehicleAudioLabs} from './things/vehicle-audio/lab.ts'
 import {vehicleLabs} from './things/vehicle-framework/lab.ts'
-import {ambientView} from './things/ambient-light-and-occlusion/view.ts'
+import {ambientView,prepareReflection} from './things/ambient-light-and-occlusion/view.ts'
 import {drawNight} from './things/night-light-rendering/view.ts'
 import {presentations} from './things/night-light-rendering/live.ts'
 import {probes as plateProbes} from './things/room-plates/qa.ts'
@@ -1216,7 +1216,10 @@ async function start(){
     transit.group.visible=false
     if(silver)silver.visible=false
     presentDetail(scene,{arch,woods,terrain,site,grass},renderer)
-    motors.reflect(renderer,scene,gfx.air,draw=>masks.capture(eye,draw),reflections)
+    motors.reflect(renderer,scene,gfx.air,draw=>{
+      prepareReflection(city,scene,lens)
+      masks.capture(eye,draw)
+    },reflections)
     if(silver)silver.visible=terrain.group.visible
     transit.group.visible=true
     if(atrium)atrium.visible=!rooms.active&&camera.position.distanceToSquared(atrium.position)<(mobile?65:138)**2
