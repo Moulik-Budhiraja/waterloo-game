@@ -1,0 +1,91 @@
+import {Color,MeshStandardMaterial,Vector3} from 'three'
+import {describe} from '../material-library/catalog.ts'
+import {palette,type Dog} from './profile.ts'
+
+const fabric=describe('fabric'),plastic=describe('plastics'),metal=describe('metals')
+const patterns=['lab','gold','saddle','mask','solid','merle','parti','sable','tux','tri']
+const surface=`
+varying vec3 restDog;
+varying float zoneDog;
+uniform vec3 dimsDog, headDog, baseDog, tanDog, blackDog, whiteDog;
+uniform vec3 islandsDog[14];
+uniform float toneDog, wetDog, napDog, leatherDog;
+uniform int patternDog;
+float edgeDog(float d){return smoothstep(-.001,.001,d);}
+vec3 paintDog(int z){
+  float h=dimsDog.x,b=dimsDog.y,k=dimsDog.z;
+  vec3 p=restDog,local=p-headDog;
+  float x=abs(p.x), y=p.y;
+  vec3 c=baseDog;
+  if(z==10)return vec3(.003);
+  if(z==11)return vec3(.01444,.01229,.01229);
+  if(z==12)return vec3(.03955,.01938,.00972);
+  if(z==13)return vec3(.05286,.03955,.03434);
+  if(z==14)return vec3(.01521,.18447,.18782);
+  if(z==15)return vec3(.5333,.5583,.5776);
+  bool muzzle=z==4||z==5;
+  bool front=z==2||(z==1&&p.z>.49*b);
+  float bib=front?edgeDog(p.z-.52*b-x*.36):0.;
+  float blaze=(z==3||muzzle)?edgeDog(.075*k-x)*edgeDog(local.z-.18*k):0.;
+  float sock=z==8?edgeDog(.25*h-y):0.;
+  float saddle=z==1?edgeDog(min(y-.74*h,.5*b-abs(p.z))):0.;
+  if(patternDog==2){
+    c=mix(c,blackDog,max(saddle,z==9||muzzle||z==7?1.:z==3?edgeDog(local.z-.24*k):0.));
+  }
+  if(patternDog==3&&(muzzle||z==7))c=blackDog;
+  if(patternDog==5||patternDog==6){
+    float island=0.;
+    if(z==1||z==8){
+      for(int i=0;i<7;i++){
+        vec3 patchDog=islandsDog[i+(p.x>0.?0:7)];
+        island=max(island,edgeDog(patchDog.z-distance(p.zy,patchDog.xy)));
+      }
+    }
+    if(patternDog==5)c=mix(c,blackDog,island);
+    else c=mix(whiteDog,c,z==7||z==6?1.:z==3?edgeDog(x-.10*k):island);
+  }
+  if(patternDog==5||patternDog==9){
+    float pointDog=z==6?1.:z==8?edgeDog(.49*h-y):z==3?edgeDog(-.05*k-local.y):0.;
+    c=mix(c,tanDog,pointDog);
+  }
+  if(patternDog==7){
+    c=mix(c,blackDog,z==7?.75:saddle*.67);
+    if(z==2)c=whiteDog;
+  }
+  if(patternDog==5||patternDog>=7)c=mix(c,whiteDog,max(max(blaze,bib),sock));
+  if(z==8)c*=.76+.24*smoothstep(0.,.10*h,y);
+  return clamp(c*toneDog*(1.-.2*wetDog),0.,1.);
+}`
+export function coat(d:Dog,wetness=0){
+  const wet=Math.max(0,Math.min(1,wetness))
+  const mat=new MeshStandardMaterial({roughness:.83,metalness:0})
+  const spots=['l','r'].flatMap(side=>Array.from({length:7},(_,i)=>{
+    const v=d.spots[side as 'l'|'r'][i]
+    return v?new Vector3(v.z,v.y,v.r):new Vector3(0,0,-1)
+  }))
+  mat.onBeforeCompile=shader=>{
+    const uniforms={dimsDog:new Vector3(d.H,d.B,d.K),headDog:new Vector3(0,d.H*1.24,d.B/2+.34*d.H),
+      islandsDog:spots,patternDog:patterns.indexOf(d.pattern),toneDog:d.tone,baseDog:new Color(palette[d.pigment]),
+      tanDog:new Color(palette.tan),blackDog:new Color(palette.black),whiteDog:new Color(palette.white),
+      wetDog:wet,napDog:fabric.scale,leatherDog:plastic.scale,ringRoughness:metal.roughness}
+    for(const [key,value] of Object.entries(uniforms))shader.uniforms[key]={value}
+    shader.vertexShader='attribute float _zone; varying vec3 restDog; varying float zoneDog;\n'+shader.vertexShader
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nrestDog=position; zoneDog=_zone;')
+    shader.fragmentShader=surface+'\nuniform float ringRoughness;\n'+shader.fragmentShader
+      .replace('#include <color_fragment>',`
+        int dogZone=int(zoneDog+.5);
+        diffuseColor.rgb*=paintDog(dogZone);
+        vec2 grainDog=vec2(dot(restDog,vec3(3100.,3900.,-530.)),dot(restDog,vec3(-1730.,3240.,610.)));
+        vec2 threadsDog=sin(grainDog)*(1.-smoothstep(vec2(.45),vec2(3.),fwidth(grainDog)));
+      `).replace('#include <roughnessmap_fragment>',`
+        float roughnessFactor=(dogZone==11?.42:dogZone==12?.16:dogZone==13?.68:dogZone==15?ringRoughness:
+          dogZone<10?.83-.15*wetDog:.62)+.03*threadsDog.x;
+      `).replace('#include <metalnessmap_fragment>','float metalnessFactor=dogZone==15?1.:0.;')
+      .replace('#include <normal_fragment_maps>',`
+        vec3 tangentDog=normalize(cross(normal,abs(normal.y)<.99?vec3(0,1,0):vec3(1,0,0)));
+        normal=normalize(normal+(dogZone<10?napDog:leatherDog)/3.*
+          (threadsDog.x*tangentDog+threadsDog.y*cross(normal,tangentDog)));
+      `)
+  }
+  return mat
+}
