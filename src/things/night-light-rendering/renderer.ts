@@ -180,8 +180,15 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
       publish(mobile)
       const previous=target.geometry.getAttribute('position')
       if(previous instanceof T.InterleavedBufferAttribute&&previous.data.array.length>=next.glows.length){
-        previous.data.array.set(next.glows)
+        const visible=previous.data.array
+        visible.set(next.glows)
         previous.data.needsUpdate=true
+        // Point the committed field at the geometry before recycling the
+        // staging array. A later pose must not change a pending commit.
+        if(mobile&&visible instanceof Float32Array&&visible.buffer instanceof ArrayBuffer&&visible.buffer!==next.glows.buffer){
+          buffers.spareGlows=next.glows
+          next.glows=new Float32Array(visible.buffer,visible.byteOffset,next.glows.length)
+        }
       }else{
         target.geometry.dispose()
         const geometry=target.geometry=new T.BufferGeometry()
@@ -193,7 +200,9 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
         bind(id,geometry,'glows')
         geometry.boundingSphere=new T.Sphere(new T.Vector3(),Infinity)
       }
-      headsFor(target.geometry,sources,mobile)
+      // Only fixed street lamps can have a fog skirt. The moving attribute
+      // stays zero for the lifetime of its geometry.
+      if(!mobile||!target.geometry.getAttribute('fogHalo'))headsFor(target.geometry,sources,mobile)
       copies[mobile?1:0].geometry=target.geometry
       target.geometry.setDrawRange(0,next.glows.length/glowStride)
       peak=Math.max(peak,(field?.ids.length??0)+(dynamic?.ids.length??0))
@@ -294,6 +303,7 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
       // Avoid counting it twice when it is still the field's own array.
       const allocated=new Set<ArrayBufferView>([packed])
       if(buffers.spare)allocated.add(buffers.spare)
+      if(buffers.spareGlows)allocated.add(buffers.spareGlows)
       let bytes=packed.byteLength
       for(const batch of [points,moving]){
         const attribute=batch.geometry.getAttribute('position')

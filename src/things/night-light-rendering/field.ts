@@ -23,7 +23,7 @@ export class MotionBuffers {
   readonly cells=new MovingCells()
   readonly samples:Sample[]=[]
   readonly refs:number[]=[]
-  readonly energy:number[]=[]
+  spareGlows?:Float32Array<ArrayBuffer>
   acquire(length:number){
     const previous=this.spare
     this.spare=undefined
@@ -307,14 +307,16 @@ export class Neighbourhoods {
     return row.near
   }
 }
-// Static surveys can fill thousands of halos. Write straight into their
-// final float buffer instead of growing a temporary array of doubles.
-function haloData(sources:readonly Source[]){
+// A moving batch writes the same twelve floats per visible lens as a
+// fixed survey. Count them first so each staged view has the exact size.
+function haloData(sources:readonly Source[],reused?:Float32Array<ArrayBuffer>){
   let size=0
   for(let i=0;i<sources.length;i++){
     const s=sources[i]
     if(s.world===world&&s.halo&&s.enabled&&s.candela*s.dimmer>0)size+=glowStride
   }
+  if(reused&&reused.buffer.byteLength>=size*4)
+    return reused.length===size?reused:new Float32Array(reused.buffer,0,size)
   return new Float32Array(size)
 }
 
@@ -326,7 +328,8 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
   const prior=!moving&&optics?previous.get(optics)?.reserve:undefined
   const initial=physics?Math.max(8*sources.length,Math.min(prior?.links??0,32*sources.length)):0
   const references=buffers?.refs??new WallLinks(initial)
-  const glows=buffers?.energy??haloData(sources),ids:string[]=[]
+  const glows=haloData(sources,buffers?.spareGlows),ids:string[]=[]
+  if(buffers)buffers.spareGlows=undefined
   let prefix='',owner:string|undefined
   let count=0,glow=0
   references.length=0
@@ -402,7 +405,6 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
       glows[glow++]=axis?.x??0;glows[glow++]=axis?.y??0;glows[glow++]=axis?.z??0;glows[glow++]=area*s.dimmer
     }
   }
-  if(Array.isArray(glows))glows.length=glow
   samples.length=count
   cache?.end()
   if(moving)for(const w of moving){
@@ -518,7 +520,7 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
   }
   mobile?.write(data,headers,lists,4*refs+references.length,walls,end,tables,cell,left,front)
   return {data,height,tables,tableStart:end,baseHeight:Math.ceil(end/width),headers,switched,switchedGlow,grid:[left,front,nx,nz],cell,
-    glows:glows instanceof Float32Array?glows:new Float32Array(glows),ids,samples:samples.length,barriers:barriers.size,links}
+    glows,ids,samples:samples.length,barriers:barriers.size,links}
 }
 
 export function coarse(field:Field){

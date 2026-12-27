@@ -403,7 +403,7 @@ import {Scene} from 'three'
 import {Bounds} from '../src/physics.ts'
 import {lightPages} from '../src/things/night-light-rendering/pages.ts'
 import {renderBinding} from '../src/things/night-light-rendering/renderer.ts'
-import {Neighbourhoods,glowStride} from '../src/things/night-light-rendering/field.ts'
+import {MotionBuffers,Neighbourhoods,glowStride} from '../src/things/night-light-rendering/field.ts'
 import {consumers} from '../tools/things/night-light-rendering/city.mjs'
 
 test('consecutive surveys verify ordered wall memberships and reread shape, glass and group changes',()=>{
@@ -526,6 +526,66 @@ test('replacing a light page retains the moving tail and the last complete resto
   binding.suspend()
   binding.resume()
   assert.deepEqual(page(),expected)
+  binding.suspend()
+})
+
+test('only released halo storage can back a later pose, including after shrinking to zero',()=>{
+  const scratch=new MotionBuffers()
+  const rows=Array.from({length:5},(_,i)=>source('car',{...point,id:String(i),position:{x:i,y:3,z:4}},1))
+  const stage=list=>pack(list,undefined,[],undefined,undefined,scratch)
+  const initial=stage(rows)
+  scratch.spareGlows=initial.glows
+  const hidden=stage([])
+  assert.equal(hidden.glows.buffer,initial.glows.buffer)
+  assert.equal(hidden.glows.length,0)
+  scratch.spareGlows=hidden.glows
+  const pending=stage(rows.slice(2))
+  assert.equal(pending.glows.buffer,initial.glows.buffer)
+  assert.equal(pending.glows.length,3*glowStride)
+  const next=stage(rows.slice(0,2))
+  assert.notEqual(next.glows.buffer,pending.glows.buffer)
+  assert.deepEqual(pending.glows,pack(rows.slice(2)).glows)
+  scratch.spareGlows=next.glows
+  assert.deepEqual(stage(rows).glows,pack(rows).glows)
+})
+
+test('staged moving lenses keep the displayed pose and never dirty their zero fog weights',()=>{
+  const street=new Scene(),physics={walls:new Bounds(),headers:new Bounds(),outdoor:new Bounds()}
+  const binding=renderBinding(street,physics,{initTexture(){},properties:{get:()=>({})}})
+  binding.stage([])()
+  binding.resume()
+  const lenses=xs=>xs.map(x=>source('car',{...point,id:String(x),position:{x,y:3,z:4}},1))
+  const stage=xs=>binding.stageMotion(lenses(xs))
+  const batch=street.children.at(-1)
+  function read(xs){
+    const g=batch.geometry,values=g.getAttribute('position').data.array
+    assert.equal(g.drawRange.count,xs.length)
+    assert.deepEqual(values.subarray(0,xs.length*glowStride),pack(lenses(xs)).glows)
+    const fog=g.getAttribute('fogHalo')
+    assert.ok(fog.array.every(v=>v===0))
+    return fog
+  }
+  stage([1,2,3])()
+  const fog=read([1,2,3]),version=fog.version
+  stage([4,5])()
+  const first=stage([6]),second=stage([7,8,9])
+  read([4,5])
+  second()
+  read([7,8,9])
+  first()
+  read([6])
+  assert.equal(fog.version,version)
+  stage([])()
+  assert.equal(read([]),fog)
+  stage([10,11,12,13])()
+  assert.notEqual(read([10,11,12,13]),fog)
+  const restore=binding.control()
+  stage([14,15])()
+  read([10,11,12,13])
+  restore()
+  binding.suspend()
+  binding.resume()
+  read([14,15])
   binding.suspend()
 })
 
