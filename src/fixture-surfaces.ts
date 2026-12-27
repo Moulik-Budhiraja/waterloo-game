@@ -1,4 +1,4 @@
-import {BufferAttribute,InstancedMesh,Mesh,type Object3D} from 'three'
+import {BufferAttribute,Color,InstancedMesh,Mesh,type BufferGeometry,type Material,type Object3D} from 'three'
 
 // vSurface is flat. Check the complete attribute, including sections
 // outside the current draw range, before omitting any wall finishes.
@@ -32,6 +32,17 @@ const room=inspect(code=>Number.isInteger(code)&&(
 export function fixturesOnly(object:Object3D){
   return object instanceof InstancedMesh&&fixture(object)
 }
+
+const white=new Color()
+export function fixtureInstances(g:BufferGeometry,material:Material|Material[]|undefined,capacity:number){
+  const mesh=new InstancedMesh(g,material,capacity)
+  // Share one program with painted fixtures. Three initializes the entire
+  // tint buffer to white on the first write, including unused slots.
+  if(capacity&&material&&'fixturesOnly' in material&&material.fixturesOnly===fixturesOnly&&fixture(mesh))
+    mesh.setColorAt(0,white)
+  return mesh
+}
+
 export function roomFinishes(object:Object3D){
   return object instanceof InstancedMesh?furniture(object):object instanceof Mesh&&room(object)
 }

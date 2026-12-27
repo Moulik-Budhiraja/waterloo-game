@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {BufferGeometry,Float16BufferAttribute,Float32BufferAttribute,InstancedMesh,Mesh,
+import {BufferGeometry,Color,Float16BufferAttribute,Float32BufferAttribute,InstancedMesh,Mesh,
   ShaderLib,Uint8BufferAttribute,Uint16BufferAttribute} from 'three'
-import {fixturesOnly,roomFinishes} from '../src/fixture-surfaces.ts'
+import {fixtureInstances,fixturesOnly,roomFinishes} from '../src/fixture-surfaces.ts'
 import {Graphics,Signs} from '../src/graphics.ts'
 import {Batch} from '../src/mesh.ts'
 import {bindMaterials,uniforms} from '../src/things/night-light-rendering/material.ts'
@@ -30,6 +30,20 @@ test('the fixture program covers every vertex including masked faces and dormant
     g.setAttribute('surface',a)
     assert.equal(fixturesOnly(batch),false)
   }
+})
+
+test('plain and painted fixtures share the tint attribute without recoloring any plain part',()=>{
+  const other=new Graphics().material(),walls=Object.assign(new Graphics().material(),{fixturesOnly})
+  const g=new BufferGeometry().setAttribute('surface',new Uint8BufferAttribute([7,8,0],1))
+  const mesh=fixtureInstances(g,walls,4)
+  assert.deepEqual([...mesh.instanceColor.array],Array(12).fill(1))
+  mesh.setColorAt(2,new Color(.5,.25,.75))
+  assert.deepEqual([...mesh.instanceColor.array],[1,1,1,1,1,1,.5,.25,.75,1,1,1])
+  assert.equal(fixtureInstances(g,other,1).instanceColor,null)
+  assert.equal(fixtureInstances(g,undefined,1).instanceColor,null)
+  assert.equal(fixtureInstances(g,walls,0).instanceColor,null)
+  g.setAttribute('surface',new Uint8BufferAttribute([7,8,73],1))
+  assert.equal(fixtureInstances(g,walls,1).instanceColor,null)
 })
 
 test('the shared finish code keeps material details, directional lighting and weather in both shaders',()=>{

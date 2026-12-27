@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {fixtureInstances} from './fixture-surfaces.ts'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {PAINT,STEEL} from './mesh.ts'
@@ -146,7 +147,7 @@ export class WasteStations {
       return g
     }
     const add=(name:string,geometry:T.BufferGeometry,material=this.material,shadow=true)=>{
-      const mesh=new T.InstancedMesh(geometry,material,2)
+      const mesh=fixtureInstances(geometry,material,2)
       mesh.name='Waste '+name;mesh.count=0;mesh.visible=false;mesh.castShadow=shadow;mesh.receiveShadow=true
       this.pools.set(name,{mesh,count:0});this.group.add(mesh)
     }
@@ -173,7 +174,7 @@ export class WasteStations {
   private put(name:string,matrix:T.Matrix4){
     const pool=this.pools.get(name)!
     if(pool.count>=pool.mesh.instanceMatrix.count){
-      const old=pool.mesh,next=new T.InstancedMesh(old.geometry,old.material,old.instanceMatrix.count*2)
+      const old=pool.mesh,next=fixtureInstances(old.geometry,old.material,old.instanceMatrix.count*2)
       next.name=old.name;next.castShadow=old.castShadow;next.receiveShadow=true
       next.instanceMatrix.array.set(old.instanceMatrix.array)
       this.group.remove(old);old.dispose();this.group.add(next);pool.mesh=next
