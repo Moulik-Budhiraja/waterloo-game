@@ -1,21 +1,23 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Vector4} from 'three'
+import {Matrix4,Vector4} from 'three'
 import {WebGLUniforms} from 'three/src/renderers/webgl/WebGLUniforms.js'
 import {shareSceneUniforms} from '../src/scene-uniforms.ts'
 import {bankInputs} from '../src/things/fog-and-mist/column.ts'
 import {aerosol} from '../src/things/sky-and-atmosphere/optics.ts'
 import {diffuseTable} from '../src/things/sky-and-atmosphere/diffuse.ts'
 
-function fixture(words=576,signals=4){
+function fixture(words=576,signals=4,lights=1){
   const calls=[]
   const info=[{name:'swCanopy[0]',size:8,type:0x8b52},{name:'junctionLens[0]',size:signals,type:0x1406},
     {name:'bankGrid[0]',size:words/4,type:0x8dc8},{name:'mlSeeds[0]',size:10,type:0x1405},
     {name:'swHeights[0]',size:16,type:0x8b50},{name:'columnLight[0]',size:8,type:0x8b51},
+    {name:'directionalShadowMatrix[0]',size:lights,type:0x8b5c},{name:'swThin[0]',size:9,type:0x1406},
     {name:'foreign[0]',type:0x8b52,size:8}]
   const upload=(location,data)=>calls.push({...location,data:data.slice()})
   const gl={
     getProgramParameter:()=>info.length,getActiveUniform:(_,i)=>info[i],getUniformLocation:(id,name)=>({id,name}),
+    uniformMatrix4fv:(location,transpose,data)=>{assert.equal(transpose,false);upload(location,data)},
     uniform4fv:upload,uniform3fv:upload,uniform2fv:upload,uniform1fv:upload,uniform4uiv:upload,uniform1uiv:upload
   }
   function compile(id){const table=new WebGLUniforms(gl,id);return {getUniforms:()=>table}}
@@ -123,5 +125,38 @@ test('a single changed word reaches the GPU in every group and partial tail',()=
         assert.deepEqual(new Uint32Array(calls.at(-1).data.buffer),bits)
       }
     }
+  }
+})
+
+test('thin ice and shadow matrices only upload changes to each linked program',()=>{
+  for(const n of [1,2,4]){
+    const {set,compile,calls}=fixture(576,4,n),a=compile(1),b=compile(2)
+    const mats=Array.from({length:n},()=>new Matrix4()),ice=new Float32Array(9)
+    const draw=(p=a,lights=mats)=>{
+      set(p,'directionalShadowMatrix',lights)
+      set(p,'swThin',ice)
+    }
+    for(let i=0;i<200;i++)draw()
+    draw(a,mats.map(m=>m.clone()))
+    assert.equal(calls.length,3)
+    draw(b);draw(b);draw(b)
+    assert.equal(calls.length,6)
+    mats[n-1].elements[12]=1/3
+    ice[8]=-0
+    draw();draw();draw(b);draw(b)
+    assert.equal(calls.length,10)
+    for(const i of [6,8]){
+      assert.equal(calls[i].data[n*16-4],Math.fround(1/3))
+      assert.ok(Object.is(calls[i+1].data[8],-0))
+    }
+    const custom=mats.slice()
+    let writes=0
+    custom[0]={toArray(out,i){writes++;mats[0].toArray(out,i);out[i]=.25}}
+    draw(a,custom);draw(a,custom)
+    assert.equal(writes,2)
+    assert.equal(calls.at(-1).data[0],.25)
+    draw();draw()
+    assert.equal(calls.at(-1).data[0],1)
+    assert.equal(calls.length,13)
   }
 })

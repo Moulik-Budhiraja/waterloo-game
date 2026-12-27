@@ -1,11 +1,11 @@
-import type {WebGLRenderer} from 'three'
+import {Matrix4,type WebGLRenderer} from 'three'
 
 // Three caches individual uniforms but sends flat arrays on every material
 // change. The room materials share these inputs, often hundreds of times per
 // frame. Each linked program owns its own copy, including after context loss.
-const shared=['swCanopy','swHistory','swCold','swMotion','swPlanes','swEdits','swPages','swHeights',
+const shared=['swThin','swCanopy','swHistory','swCold','swMotion','swPlanes','swEdits','swPages','swHeights',
   'probeDoors','junctionLens','bankGrid','columnLight','columnWall','mlRecipes','mlMeans','mlSeeds']
-const float=0x1406,vec2=0x8b50,vec3=0x8b51,vec4=0x8b52,uint=0x1405,uvec4=0x8dc8
+const mat4=0x8b5c,float=0x1406,vec2=0x8b50,vec3=0x8b51,vec4=0x8b52,uint=0x1405,uvec4=0x8dc8
 
 type Uniform={
   type:number,size:number,
@@ -34,15 +34,29 @@ function sameWords(a:Uint32Array,b:Uint32Array){
   return true
 }
 
+// Three flattens the shadow matrix list for every material. Round to
+// float32 once here so comparisons match the bits sent to WebGL.
+function flattenShadow(list:unknown[],out:Float32Array){
+  for(let i=0;i<list.length;i++){
+    const m=list[i]
+    if(!(m instanceof Matrix4)||m.toArray!==Matrix4.prototype.toArray)return false
+    m.toArray(out,16*i)
+  }
+  // Three recognizes a flattened list by its first numeric component.
+  return !Number.isNaN(out[0])
+}
+
 function remember(u:Uniform){
   const send=u.setValue
-  const components=u.type===vec4||u.type===uvec4?4:u.type===vec3?3:u.type===vec2?2:u.type===float||u.type===uint?1:0
+  const components=u.type===mat4?16:u.type===vec4||u.type===uvec4?4:u.type===vec3?3:u.type===vec2?2:u.type===float||u.type===uint?1:0
   if(!components)return
   const length=u.size*components
   const ArrayType=u.type===uint||u.type===uvec4?Uint32Array:Float32Array
   let input:Float32Array|Uint32Array|undefined,words:Uint32Array|undefined,previous:Uint32Array|undefined
   let revision:number|undefined
+  const shadow=u.type===mat4?new Float32Array(length):undefined
   u.setValue=function(gl,data,textures){
+    if(shadow&&Array.isArray(data)&&data.length===u.size&&flattenShadow(data,shadow))data=shadow
     // Foreign materials can bind vectors or a different array view. Always
     // let the renderer handle those and drop the last known value.
     if(!(data instanceof ArrayType)||data.length!==length){
@@ -80,6 +94,8 @@ export function shareSceneUniforms(renderer:WebGLRenderer){
         const u=table?.[name]
         if(u?.size>1&&typeof u.setValue==='function')remember(u)
       }
+      const shadow=table?.directionalShadowMatrix
+      if(shadow?.size>0&&shadow.type===mat4&&typeof shadow.setValue==='function')remember(shadow)
     }
     return result
   }
