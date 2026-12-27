@@ -1,0 +1,123 @@
+{
+  "consumers": [
+    "crafted-toys",
+    "prototype-gadgets"
+  ],
+  "stats": {
+    "normal": {
+      "legacy": true,
+      "shadows": false,
+      "zone": "Sedra Student Design Centre",
+      "x": 152.82200876167417,
+      "y": 6.045,
+      "z": -324.4058928312454,
+      "inside": "Engineering 5",
+      "level": 1,
+      "blocked": false,
+      "wet": false,
+      "calls": 827,
+      "triangles": 3332195,
+      "fit": true,
+      "textures": 120,
+      "target": [
+        153.8552081258841,
+        -324.96546773579007
+      ],
+      "eye": [
+        150.8107659342158,
+        8.6811097145113,
+        -322.83897257435086
+      ],
+      "fov": 68,
+      "minute": 720,
+      "sky": "Clear"
+    },
+    "wide": {
+      "legacy": true,
+      "shadows": false,
+      "zone": "Sedra Student Design Centre",
+      "x": 152.82200876167417,
+      "y": 6.045,
+      "z": -324.4058928312454,
+      "inside": "Engineering 5",
+      "level": 1,
+      "blocked": false,
+      "wet": false,
+      "calls": 1279,
+      "triangles": 4040006,
+      "fit": true,
+      "textures": 124,
+      "target": [
+        153.8552081258841,
+        -324.96546773579007
+      ],
+      "eye": [
+        147.24845144299044,
+        10.045,
+        -327.34758279032457
+      ],
+      "fov": 74,
+      "minute": 720,
+      "sky": "Clear"
+    },
+    "high": {
+      "legacy": true,
+      "shadows": false,
+      "zone": "Sedra Student Design Centre",
+      "x": 152.82200876167417,
+      "y": 6.045,
+      "z": -324.4058928312454,
+      "inside": "Engineering 5",
+      "level": 1,
+      "blocked": false,
+      "wet": false,
+      "calls": 632,
+      "triangles": 3712592,
+      "fit": true,
+      "textures": 124,
+      "target": [
+        153.8552081258841,
+        -324.96546773579007
+      ],
+      "eye": [
+        153.8552081258841,
+        102.045,
+        -323.96546773579007
+      ],
+      "fov": 55,
+      "minute": 720,
+      "sky": "Clear"
+    },
+    "test": {
+      "id": "sedra-fixture-solder",
+      "ordinary": true,
+      "events": [
+        "begin",
+        "started",
+        "peak",
+        "stroke",
+        "peak",
+        "stroke",
+        "peak",
+        "stroke",
+        "peak",
+        "stroke",
+        "contact",
+        "commit",
+        "result",
+        "practice",
+        "recover",
+        "finish"
+      ],
+      "output": "bike-tail-light",
+      "point": {
+        "x": 153.52546364794475,
+        "y": 7.095,
+        "z": -324.7868800002971
+      },
+      "seconds": 2.4,
+      "quality": 45,
+      "risk": 10
+    }
+  }
+}
