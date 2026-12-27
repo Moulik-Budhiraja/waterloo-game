@@ -214,3 +214,65 @@ test('unknown instance fields and changed pane transforms keep the source rows',
   eye.layers.set(2)
   prepare();draw(gpu.check(all))
 })
+
+function selected(stream,camera){
+  camera.updateMatrixWorld()
+  const {state}=stream
+  const m=new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(state.body.matrixWorld)
+  stream.prepare(new T.Frustum().setFromProjectionMatrix(m),camera,m)
+  return state.kept<0?all:Array.from(state.ids.subarray(0,state.kept))
+}
+
+test('side-on cars clear each frustum sooner, but one displaced or steered tyre keeps every draw',()=>{
+  const {motors,clip}=fixture()
+  for(const shadow of [false,true]){
+    const camera=shadow?new T.OrthographicCamera(-4,4,4,-4,.1,100):new T.PerspectiveCamera(90,1,.1,100)
+    // Align the right and top clip planes with local X and Y respectively.
+    const edge=d=>shadow?4+d:10+d*Math.SQRT2
+    const side=d=>new T.Matrix4().makeRotationY(shadow?0:-Math.PI/4).setPosition(edge(d),0,-10)
+    const top=d=>new T.Matrix4().makeRotationX(shadow?0:Math.PI/4).setPosition(0,edge(d),-10)
+    for(const stream of shadow?fleetViews(motors,true):clip.streams){
+      const {body}=stream.state
+      const {_steer:rack,_travel:travel,_cruise:roll}=body.geometry.attributes
+      const poses=[side(1.72),side(.6),top(1.72),top(.06),top(1.72),side(1.26)]
+      for(const i of all){
+        body.setMatrixAt(i,poses[i])
+        travel.setXYZW(i,0,0,0,0);rack.setX(i,0);roll.setXY(i,1,0)
+      }
+      body.instanceMatrix.needsUpdate=travel.needsUpdate=rack.needsUpdate=roll.needsUpdate=true
+      const before=selected(stream,camera)
+      assert.ok(!before.includes(0)&&!before.includes(2)&&!before.includes(4))
+      assert.ok(outside(body,5,camera))
+      travel.setW(2,-2).needsUpdate=true
+      rack.setXY(5,Math.PI/2,1).needsUpdate=true
+      assert.deepEqual(selected(stream,camera),[1,2,3,5])
+      assert.ok(!outside(body,2,camera)&&!outside(body,5,camera))
+      assert.ok(outside(body,0,camera)&&outside(body,4,camera))
+    }
+  }
+})
+
+test('malformed vehicle rows, changed axles and unbounded materials fall back to the source',()=>{
+  const {motors,clip,eye}=fixture()
+  const [stream]=clip.streams,{body}=stream.state,g=body.geometry
+  const {_travel:travel,_steer:rack,_cruise:roll,_axle:axle}=g.attributes
+  rack.setX(0,NaN).needsUpdate=true
+  travel.setW(2,Infinity).needsUpdate=true
+  roll.setX(5,1.1).needsUpdate=true
+  assert.deepEqual(selected(stream,eye),all)
+  rack.setX(0,0).needsUpdate=true
+  travel.setW(2,0).needsUpdate=true
+  roll.setXY(5,1,0).needsUpdate=true
+  assert.deepEqual(selected(stream,eye),front)
+  body.material.displacementMap=new T.Texture()
+  assert.deepEqual(selected(stream,eye),all)
+  body.material.displacementMap=null
+  assert.deepEqual(selected(stream,eye),front)
+  axle.needsUpdate=true
+  assert.deepEqual(selected(stream,eye),all)
+  for(const malformed of [null,new T.BufferAttribute(new Float32Array(4),2),axle.clone().setX(0,NaN)]){
+    if(!malformed)g.deleteAttribute('_axle')
+    else g.setAttribute('_axle',malformed)
+    assert.equal(fleetViews({...motors,bins:[body]}).length,0)
+  }
+})
