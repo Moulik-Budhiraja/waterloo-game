@@ -91,6 +91,34 @@ test('a grant before the capture boundary needs no wait',async t=>{
  a.released()
 })
 
+test('switching from keyboard to touch releases the scene lock before the button hit test',t=>{
+ const a=take(t)
+ const down=pointerType=>window.dispatchEvent(Object.assign(new Event('pointerdown'),{pointerType}))
+ a.press()
+ a.grant()
+ down('mouse')
+ assert.equal(document.pointerLockElement,a.scene)
+ down('touch')
+ assert.equal(document.pointerLockElement,null)
+ document.dispatchEvent(new Event('pointerlockchange'))
+ assert.equal(a.controls.pointerState(),'free')
+ const other={}
+ a.grant(other)
+ down('pen')
+ assert.equal(document.pointerLockElement,other)
+ a.released()
+})
+
+test('a pending keyboard lock cannot take the screen from a touch gesture',t=>{
+ const a=take(t)
+ a.press()
+ window.dispatchEvent(Object.assign(new Event('pointerdown'),{pointerType:'touch'}))
+ a.grant()
+ assert.equal(document.pointerLockElement,null)
+ assert.equal(a.controls.pointerState(),'unlocked')
+ a.released()
+})
+
 test('a denied scene click records the real fallback and a later request can succeed',async t=>{
  const a=take(t)
  a.scene.dispatchEvent(Object.assign(new Event('mousedown'),{button:0}))
