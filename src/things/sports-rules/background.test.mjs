@@ -38,6 +38,22 @@ function seen(options={}){
 }
 const facts=({score,fouls,phase,period,clock,line,team})=>({score,fouls,phase,period,clock,line,team})
 
+test('a scripted game records new participants even when the same lineup is edited in place',()=>{
+  const w=unseen({def:{id:'replacement',rules:'baseball-varsity'}})
+  w.to(0)
+  const script=w.engine.script(w.id)
+  w.to(script.at(3).at)
+  const {active}=script.at(0).state.line.a
+  active[0]='p0001'
+  w.to(script.at(2).at)
+  active[0]='p0002'
+  w.to(24*3600000)
+  const [row]=w.engine.owed()
+  assert.deepEqual(row.a,['p0001','p0002'])
+  assert.deepEqual(row.full,[])
+  w.engine.stop()
+})
+
 test('possessions fill a period exactly and stay between 9.34 and 24 seconds',()=>{
   for(let i=0;i<300;i++){
     const all=divide(600000,random(i))

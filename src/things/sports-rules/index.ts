@@ -194,7 +194,7 @@ type Live={def:MatchDef,rules:Ruleset,total:number,now:number,revision:number,se
   /** Seconds the player has been in a match that nobody draws. */
   alone:number
   /** Who has played and who has looked on, once it has begun. */
-  people:People|null
+  people:People|null,knownLine?:Pair<readonly string[]>
   /** Somebody else's whistle, and what became of each call. */
   umpire:Umpire|null}
 type Umpire={owner:string,calls:Map<string,boolean>,missed:number,cautions:Record<string,number>,filed:boolean}
@@ -364,12 +364,27 @@ export function createRules(options:{now:()=>number,saved?:unknown,
     return here.filter(p=>p!=='player').reduce<string|null>((b,p)=>b===null||skill(p)>skill(b)?p:b,null)
   }
   const spirit=(m:Live)=>({a:rating(m.cards.a,m.given.a),b:rating(m.cards.b,m.given.b)})
+  function sameLine(a:readonly string[],b:readonly string[]){
+    if(a===b)return true
+    if(a.length!==b.length)return false
+    for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false
+    return true
+  }
+  // Only reuse a lineup after recording it made no changes. Keep a copy
+  // of the IDs since a competition can hold the original arrays.
+  function noteLine(m:Live,state:State){
+    const {a,b}=state.line
+    if(m.knownLine&&sameLine(a.active,m.knownLine.a)&&sameLine(b.active,m.knownLine.b))return
+    const next=note(m.people,state)
+    m.knownLine=next&&next===m.people?{a:a.active.slice(),b:b.active.slice()}:undefined
+    m.people=next
+  }
   /** Make `state` the present one, and say what changed. */
   function commit(m:Live,state:State,steps=1,at=options.now(),event?:Step['event']){
     const was=m.state
     let league:League|undefined
     m.state=state;m.revision+=steps
-    m.people=note(m.people,state)
+    noteLine(m,state)
     const source=attached(m.def.id)
     if(source&&state.phase!=='gathering'&&state.phase!=='planned')source.reached(m.def.id,at,state,event)
     if(over(state.phase)){
@@ -384,13 +399,16 @@ export function createRules(options:{now:()=>number,saved?:unknown,
       m.captains=m.rules.organised?{a:captain(m,'a'),b:captain(m,'b')}:null
       m.asks.clear();dirty=true
     }else if(!m.list&&state.phase!=='live'&&state.phase!=='planned'&&state.phase!=='gathering'){m.mark=image(m);dirty=true}
-    for(const k of names)if(state.score[k]!==was.score[k])m.scored[k]=state.at
+    const scoredA=state.score.a!==was.score.a,scoredB=state.score.b!==was.score.b
+    if(scoredA)m.scored.a=state.at
+    if(scoredB)m.scored.b=state.at
     // A possession that is being replayed ends with a score or with the other side's ball.
-    if(m.replay&&(state.ball&&state.ball!==m.replay||state.score.a!==was.score.a||state.score.b!==was.score.b))m.replay=null
-    if(state.score.a!==was.score.a||state.score.b!==was.score.b)tell(m,'score')
+    if(m.replay&&(state.ball&&state.ball!==m.replay||scoredA||scoredB))m.replay=null
+    if(scoredA||scoredB)tell(m,'score')
     if(state.team.a+state.team.b>was.team.a+was.team.b)tell(m,'foul')
     if(state.period!==was.period||state.phase==='break'&&was.phase!=='break')tell(m,'period')
-    if(state.line!==was.line&&JSON.stringify(state.line)!==JSON.stringify(was.line))tell(m,'substitution')
+    if(state.line!==was.line&&(!sameLine(state.line.a.active,was.line.a.active)||!sameLine(state.line.b.active,was.line.b.active)||
+      JSON.stringify(state.line)!==JSON.stringify(was.line)))tell(m,'substitution')
     if((state.phase==='suspended')!==(was.phase==='suspended')&&!over(state.phase))tell(m,'suspended')
     if(over(state.phase))tell(m,'final')
     if(league)say({type:'table',match:league.id,instant:at,revision:league.results.length})
@@ -555,7 +573,11 @@ export function createRules(options:{now:()=>number,saved?:unknown,
     rates??={a:[],b:[]}
     for(const k of names)if(rates[k].length!==sides[k].players.length)
       rates[k]=sides[k].players.map(p=>profile?.ratings?.[k]??Math.round(100*strength(options.skill?.(p,`sport/${m.rules.sport}`)??50,options.skill?.(p,'sport/pace')??50))/100)
-    const known=new Map(names.flatMap(k=>sides[k].players.map((p,i)=>[p,rates![k][i]] as const))),steps:Step[]=[]
+    const known=new Map<string,number>(),steps:Step[]=[]
+    for(const k of names){
+      const {players}=sides[k]
+      for(let i=0;i<players.length;i++)known.set(players[i],rates[k][i])
+    }
     playOn(m.rules,m.state,newShifts(),{rng:random(profile?.seed??seed('sports-rules/'+m.def.id+(from?'/'+from:''))),until:Infinity,home:place(m),steps,
       rate:p=>known.get(p)??50,fit:p=>!m.state.out.includes(p)})
     source?.inputs(m.def.id,rates,m.state,world)
@@ -998,7 +1020,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,
   function add(def:MatchDef,rules:Ruleset,state:State,serials:Record<string,number>={},revision=0,temper=calm(),cards=clean(),people:People|null=null){
     const m:Live={def,rules,total:state.at,now:state.at,revision,serials,base:state,batch:[],state,mark:null,handle:null!,
       contacts:[],temper,whistle:null,foul:null,replay:null,quarrels:[],scored:{a:-1,b:-1},rng:random(seed('officials/'+def.id+'/'+revision)),
-      cards,asks:new Set(),shifts:newShifts(),after:0,captains:null,given:{a:null,b:null},list:null,alone:0,people,umpire:null}
+      cards,asks:new Set(),shifts:newShifts(),after:0,captains:null,given:{a:null,b:null},list:null,alone:0,people,knownLine:undefined,umpire:null}
     m.handle=Object.freeze({
       snapshot(){
         // What the rules will do at this very instant is not done yet, so later events of the instant can still count.
@@ -1284,7 +1306,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,
       const m=live.get(id)
       if(stopped||!m||m.list||!count(ms)||!ms||over(m.state.phase))return false
       const steps:Step[]=[],{state,shifts,events}=ahead(m,m.now+ms,undefined,steps)
-      for(const x of steps)m.people=note(m.people,x.state)
+      for(const x of steps)noteLine(m,x.state)
       m.now+=ms;m.total=m.now;m.shifts=shifts;m.batch=[];m.asks.clear()
       Object.assign(m,{contacts:[],whistle:null,foul:null,quarrels:[],replay:null})
       commit(m,state,Math.max(1,events));m.base=m.state;m.scored={a:-1,b:-1}

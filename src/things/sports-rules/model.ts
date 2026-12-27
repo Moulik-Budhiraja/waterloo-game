@@ -64,7 +64,7 @@ export function playOn(r:Ruleset,from:State,shifts:Shifts,m:Model):Played{
   const pick=<T>(list:readonly T[])=>list[Math.floor(rng()*list.length)]
   const done=()=>stopped||over(s.phase)||s.at>=until
   const begins=(was:State)=>side!==undefined&&(s.phase==='break')!==(was.phase==='break')||side!==undefined&&s.period!==was.period
-  const keep=(event?:Step['event'])=>{events++;m.steps?.push({at:s.at,state:s,...(event?{event}:{})})}
+  const keep=(event?:Step['event'])=>{events++;m.steps?.push(event?{at:s.at,state:s,event}:{at:s.at,state:s})}
   /** Let time pass, with everything the rules do by themselves in it. With `stay`, what falls on the very end waits. */
   function go(to:number,stay=false){
     // A match counts whole milliseconds.
@@ -101,7 +101,7 @@ export function playOn(r:Ruleset,from:State,shifts:Shifts,m:Model):Played{
   /** How much better one side is than the other, from -1 to 1. */
   const edge=(k:Side)=>Math.max(-1,Math.min(1,(rate(k)-rate(other(k)))/100+(m.home===k?home:-home)))
   if(r.family!=='possession'){
-    script(r,{state:()=>s,rng,done,go,change,edge,rate:m.rate,event:(kind,actor,data,target)=>event(kind,actor,data,target)})
+    script(r,{state:()=>s,rng,done,go,change,edge,rate:m.rate,event})
     return {state:s,shifts:mine,events,stopped}
   }
   /** How long the next possession lasts, so that those of a period fill its clock exactly. */
