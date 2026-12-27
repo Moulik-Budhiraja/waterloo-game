@@ -468,3 +468,4 @@ export class Cover {
 // grid or its prototype must receive their original calls.
 const defaultFirst=Cover.prototype.first
 export const defaultBlocked=Cover.prototype.blocked
+export const defaultAbove=Cover.prototype.above

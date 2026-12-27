@@ -187,6 +187,29 @@ test('each bead follows its own swept arc and retires after its first obstacle',
   ])
 })
 
+test('open air clears all ceilings in the column and respects live overrides',()=>{
+  const {g,land}=rig(),a=point(.2,3,.1),b=point(.3,2,.1),gap=.000005
+  const lower={outer:[[-2,-2],[2,-2],[2,2],[-2,2]],world:(x,z)=>[x,z],toRoom:p=>p,y:0,h:.5,inside:()=>true}
+  const upper={...lower,y:1}
+  g.load(new Set(),null,[],[lower,upper])
+  assert.equal(land.clear(g,a,b,gap),true)
+  upper.h=1
+  assert.equal(land.clear(g,a,b,gap),true)
+  upper.h+=.001
+  assert.equal(land.clear(g,a,b,gap),false)
+  assert.equal(g.blocked(a,b,0,0),true)
+  upper.h=.5
+  assert.equal(land.clear(g,a,point(.3,1.5+gap,.1),gap),false)
+  for(const name of ['above','blocked']){
+    const original=Cover.prototype[name]
+    try{
+      Cover.prototype[name]=()=>false
+      assert.equal(land.clear(g,a,b,gap),false)
+    }finally{Cover.prototype[name]=original}
+  }
+  assert.equal(land.clear(g,a,b,gap),true)
+})
+
 test('open air still checks newly registered water readers and moving room bounds',()=>{
   const {g,water,land}=rig(),seed=seeds(),queue=new Queue()
   const room={outer:[[-2,-2],[2,-2],[2,2],[-2,2]],world:(x,z)=>[x,z],toRoom:p=>p,

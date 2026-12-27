@@ -3,7 +3,7 @@ import type {Context} from '../feature-modules/index.ts'
 import type {Surfaces} from '../ground-surfaces/index.ts'
 import type {SurfaceWeather} from '../surface-weather-layer/service.ts'
 import {createResolver} from '../ground-material-behaviour/resolve.ts'
-import {Cover,type LandingProbe} from './cover.ts'
+import {defaultAbove,defaultBlocked,type Cover,type LandingProbe} from './cover.ts'
 import {nearby,splashes,type registry,type Contact} from './contacts.ts'
 
 type Landing=Pick<Contact,'point'|'normal'|'kind'|'receiver'|'boundary'|'valid'>&{drawY?:number}
@@ -68,13 +68,17 @@ export function receivers(ctx:Context,ground:Surfaces,surface:SurfaceWeather,wat
     return {point:p,drawY:y,normal,kind:'hard',receiver:level+'/'+part,valid}
   }
   // The same open cell clears both the real segment and its extended
-  // endpoint. Room bounds are live, so still ask blocked in those cells.
+  // endpoint. A room can move above the cached column height. Recheck
+  // its current ceiling before clearing a drop without testing the floor plan.
   function clear(grid:Cover,a:Vector3,b:Vector3,extension:number){
-    if(water.readers.size||grid.blocked!==Cover.prototype.blocked||grid.above!==Cover.prototype.above)return false
+    if(water.readers.size||grid.blocked!==defaultBlocked||grid.above!==defaultAbove)return false
     const x=Math.floor(b.x),z=Math.floor(b.z)
     if(x!==Math.floor(a.x)||z!==Math.floor(a.z))return false
     const cell=grid.cells.at(x,z)
-    return !cell?.rooms&&(cell?.high??-Infinity)<Math.min(a.y,b.y-extension)
+    if(!((cell?.high??-Infinity)<Math.min(a.y,b.y-extension)))return false
+    const rooms=cell?.rooms
+    if(rooms)for(let i=0;i<rooms.length;i++)if(b.y<rooms[i].y+rooms[i].h)return false
+    return true
   }
   builtIn.add(land)
   return Object.assign(land,{clear})
