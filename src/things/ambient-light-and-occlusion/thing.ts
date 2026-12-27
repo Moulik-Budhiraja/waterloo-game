@@ -145,6 +145,7 @@ export default {
       if(!(o instanceof T.Mesh)||!o.material)return
       const m=o.material
       if(Array.isArray(m))return attachArray(m)
+      if(releases.has(m))return
       const role=roles.get(m)
       if(role==='rail'||(eligible(o)&&!explicit.has(m)&&role!=='ignore'))attach(m)
     }
@@ -401,11 +402,12 @@ export default {
     function resume(){if(lost&&!closed){lost=false;idle.warm()}}
     canvas.addEventListener('webglcontextlost',suspend,true)
     canvas.addEventListener('webglcontextrestored',resume)
-    // The first car reflection can precede the main view. Use the same
-    // programs for both, keeping ambientMode off for the cube. Only bind
-    // persistent materials here, leaving weather hooks scoped to draw().
+    // A freshly streamed room can appear in a car reflection before the
+    // main view, even after the first light map is ready. Share its program
+    // with the main view but keep ambientMode off for the cube. Explicit
+    // weather bindings still belong to draw().
     draw.prepare=(world,lens)=>{
-      if(u.ambientSoil.value||busy||closed||lost||fault||mode==='control'||mode==='legacy'||!lens.enabled)return
+      if(busy||closed||lost||fault||mode==='control'||mode==='legacy'||!lens.enabled)return
       try{
         substratesReady()
         world.traverseVisible(permanent)

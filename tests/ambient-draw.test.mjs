@@ -146,6 +146,36 @@ test('the first car reflection shares permanent programs without applying the fi
   assert.equal(qa.observe().bindings,0)
 })
 
+test('rooms streamed after the first reflection keep one program when the street camera sees them',async t=>{
+  const {city,scene,lens,qa,render}=setup(t)
+  const room=new T.Group(),floor=new T.MeshLambertMaterial(),chair=new T.MeshPhongMaterial()
+  const geometry=new T.PlaneGeometry(),prepare=()=>prepareReflection(city,scene,lens)
+  const finishes=[floor,chair],original=finishes.map(m=>m.onBeforeCompile)
+  room.add(new T.Mesh(geometry,floor),new T.InstancedMesh(geometry,chair,1))
+  room.visible=false
+  scene.add(room)
+  prepare()
+  render()
+  await qa.ready('applied')
+  assert.deepEqual(finishes.map(m=>m.onBeforeCompile),original)
+  const before=qa.observe().bindings
+  room.visible=true
+  prepare()
+  assert.equal(qa.observe().bindings,before+2)
+  const keys=finishes.map(m=>m.customProgramCacheKey()),versions=finishes.map(m=>m.version)
+  const shader={...T.ShaderLib.lambert,uniforms:{}}
+  floor.onBeforeCompile(shader,{})
+  assert.equal(shader.uniforms.ambientMode.value,0)
+  prepare()
+  render(()=>assert.deepEqual(finishes.map(m=>m.customProgramCacheKey()),keys))
+  assert.deepEqual(finishes.map(m=>m.version),versions)
+  assert.equal(shader.uniforms.ambientMode.value,0)
+  scene.remove(room)
+  for(const m of finishes)m.dispose()
+  assert.equal(qa.observe().bindings,before)
+  assert.deepEqual(finishes.map(m=>m.onBeforeCompile),original)
+})
+
 test('trains and coaches sharing the station material follow probe rays without restarting the light map',async t=>{
   const {city,scene,batches,qa,render}=setup(t)
   const walls=new T.MeshLambertMaterial()
