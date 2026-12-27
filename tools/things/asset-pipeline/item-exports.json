@@ -18,6 +18,7 @@
   "home-utilities-and-hvac/plant.py": {"clean":"boiler branch cooler duct electric-tank furnace gas-tank grille pipe pump-switch radiator strip sump thermostat wing"},
   "home-utilities-and-hvac/build.py": {"clean":"panel"},
   "kitchenware-and-pantry/support.py": {"single":"support"},
+  "makerspace-equipment/bench.py": {"sedra":"bench"},
   "melee-punching/hands.py": {"single":"fists"},
   "office-furniture/build.py": {"stock":"classicback classicbench classicboard classicchair classicexecutive classicfile classiclift classicreception classicreturn classictable lead modernback modernbench modernboard modernchair modernexecutive modernfile modernlift modernreception modernreturn moderntable","single":"stations"},
   "patio-and-outdoor-furniture/models.py": {"finish-0":"family-0 family-1 gas-0 gas-1 kettle-0 kettle-1 muskoka-0 muskoka-1 pair-0 pair-1 shade-0 shade-1 shell-0 shell-1 sling-0 sling-1 tower-0 tower-1 wicker-0 wicker-1","finish-1":"family-0 family-1 gas-0 gas-1 kettle-0 kettle-1 muskoka-0 muskoka-1 pair-0 pair-1 shade-0 shade-1 shell-0 shell-1 sling-0 sling-1 tower-0 tower-1 wicker-0 wicker-1","finish-2":"family-0 family-1 gas-0 gas-1 kettle-0 kettle-1 muskoka-0 muskoka-1 pair-0 pair-1 shade-0 shade-1 shell-0 shell-1 sling-0 sling-1 tower-0 tower-1 wicker-0 wicker-1","finish-3":"family-0 family-1 gas-0 gas-1 kettle-0 kettle-1 muskoka-0 muskoka-1 pair-0 pair-1 shade-0 shade-1 shell-0 shell-1 sling-0 sling-1 tower-0 tower-1 wicker-0 wicker-1"},
