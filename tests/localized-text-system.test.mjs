@@ -207,6 +207,23 @@ test('translated actions preserve arbitration identity, original words and cents
   }finally{release()}
 })
 
+test('workshop notices preserve unit IDs and localize live numbers without changing the bill',()=>{
+  const stock=literal('sheet/{7}'),owner=literal('Éloïse')
+  const rows=[
+    [ref('laser-cutting-and-cnc.preview.disputed',{stock,owner}),'sheet/{7} · Éloïse · disputed','sheet/{7} · Éloïse · contesté'],
+    [ref('laser-cutting-and-cnc.job.remaining',{seconds:25}),'25.0 s','25,0 s'],
+    [ref('laser-cutting-and-cnc.job.extraction'),'Extraction stopped','Aspiration arrêtée'],
+    [ref('crafting-system.printer.progress',{grams:15,seconds:15.5,layers:36}),
+      'Cable clip · estimated left 15 g / 30 g PETG · 15.5 s · 36/75','Attache · reste estimé 15 g / 30 g PETG · 15,5 s · 36/75'],
+    [ref('electronics-bench.action.plan',{name:literal('LED'),method:literal('wire'),seconds:3.6,quality:40,risk:20}),
+      'Select LED · wire · 3.6 s · Q40 · 20%','Sélectionner LED · wire · 3,6 s · Q40 · 20 %']
+  ]
+  for(const [field,en,fr] of rows){
+    assert.equal(resolve(field,'en-CA').text,en)
+    assert.equal(resolve(field,'fr-CA').text,fr)
+  }
+})
+
 test('a suspended primary action can relabel without acquiring a winner',()=>{
   let locale='fr-CA',revision=1
   const release=mount({read:()=>({locale,revision}),resolve:field=>resolve(field,locale)})

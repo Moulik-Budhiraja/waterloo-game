@@ -1,6 +1,7 @@
 import type {Context,Thing} from '../feature-modules/index.ts'
 import type equipment from '../makerspace-equipment/thing.ts'
 import type {Crafting} from '../crafting-system/index.ts'
+import {ref} from '../localized-text-system/index.ts'
 import {clear} from '../interaction-arbitration/geometry.ts'
 import {space} from '../held-props-and-grips/impact.ts'
 import {models} from './view.ts'
@@ -75,9 +76,8 @@ async function setup(ctx:Context){
       const ident=space(ctx)
       if(ident.room!==s.place.room||ident.city!==s.place.city||ident.level!==s.place.level)continue
       const key='crafting-system/'+encodeURIComponent(s.id)+'/work'
-      const fr=document.documentElement.lang==='fr-CA'
       if(offer?.key===key&&craft.offer('player',s.id)?.route===route){
-        if(last!==key)ctx.city.notify(fr?'Attache · PETG 30 g · 0 $ · sans support':'Cable clip · 30 g PETG · $0 · no supports')
+        if(last!==key)ctx.city.notify(ref('crafting-system.printer.clip'))
         last=key
         return
       }
@@ -87,8 +87,7 @@ async function setup(ctx:Context){
       const state=sample(job.elapsed,job.total-.6)
       const mark=job.id+'/'+Math.ceil(state.remaining)
       if(mark!==last){
-        const text=fr?'Attache · reste estimé':'Cable clip · estimated left'
-        ctx.city.notify(text+' '+state.grams+' g / 30 g PETG · '+state.remaining.toFixed(1)+' s · '+state.complete+'/75',last.startsWith(job.id+'/'))
+        ctx.city.notify(ref('crafting-system.printer.progress',{grams:state.grams,seconds:state.remaining,layers:state.complete}),last.startsWith(job.id+'/'))
       }
       last=mark
       return
