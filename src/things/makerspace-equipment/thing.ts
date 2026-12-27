@@ -53,6 +53,9 @@ export type ProcessContext=Readonly<{
 }>
 export type Process={
   revision:number,run?:(product:string,route:string)=>number|undefined,change?:(event:unknown)=>void,
+  // Apply a station's physical insert before Furniture verifies the stores and collision.
+  insert?:(spec:ReturnType<typeof machine>,id:string)=>readonly number[]
+  upgrade?:(provider:string,id:string)=>void
   collect?:(station:string,actor:string)=>boolean,pickup?:(station:string)=>number|undefined,snap?:Instrument,
   prepare?:(signal:AbortSignal)=>Promise<void>,
   motor?:(product:string)=>Instrument|undefined,release?:(parts:ReadonlyMap<string,Object3D>,scene:Object3D)=>void,
@@ -70,7 +73,7 @@ function setup(ctx:Context){
   saved[key]=localState
   const processes=new Map<string,Process>()
   const providerFor=(family:string,id:string)=>processes.get(JSON.stringify([family,id]))??processes.get(family)
-  const verbs:Record<string,string>={'wooden-spoon':'Stir','gear-reducer':'Turn','cable-clip':'Fasten','dough-scraper':'Scrape','drill-template':'Align','bike-tail-light':'Signal','napkin-ring':'Bundle'}
+  const verbs:Record<string,string>={'wooden-spoon':'Stir','gear-reducer':'Turn','cable-clip':'Fasten','dough-scraper':'Scrape','drill-template':'Align','layout-stencil':'Align','bike-tail-light':'Signal','napkin-ring':'Bundle'}
   // A selected product remains usable after its station streams out.
   const resolver=ctx.get<InteractionArbitration>('interaction-arbitration')
   ctx.onCleanup(resolver.register({id:owner,
@@ -91,13 +94,15 @@ function setup(ctx:Context){
   const def=f.define(asset,data)
   if(!def.ok)throw Error(JSON.stringify(def.errors))
   const bench={manifest:readAsset(asset),definition:def.definition,data,variant:'sedra'}
-  function equipment(kind?:Kind,variant?:Variant){
+  function equipment(kind?:Kind,variant?:Variant,id?:string){
     if(!kind||kind==="bench")return {...bench,spec:undefined}
-    const spec=machine(kind,variant),d=f.define(spec.asset,spec.data)
+    const spec=machine(kind,variant)
+    const bed=id?providerFor(spec.family,id)?.insert?.(spec,id):undefined
+    const d=f.define(spec.asset,spec.data)
     if(!d.ok)throw Error(JSON.stringify(d.errors))
-    return {manifest:readAsset(spec.asset),definition:d.definition,data:spec.data,spec,variant:variant??kind}
+    return {manifest:readAsset(spec.asset),definition:d.definition,data:spec.data,spec,variant:spec.data.variant,bed}
   }
-  let silent=false,blockedShelf=false,fixtureKind:Machine|undefined
+  let silent=false,blockedShelf=false,fixtureKind:Machine|undefined,fixtureVariant:Variant|undefined
   const qa=runtimes.get(ctx.city)
   let permission:((actor:string)=>boolean)|undefined
   let serial=0,fixture=false,gap=0,team=false,active:Room|undefined,pending:AbortController|undefined
@@ -107,7 +112,7 @@ function setup(ctx:Context){
   function install(room:Room,model:Awaited<ReturnType<typeof loadLevel>>,north:boolean,config:ReturnType<typeof equipment>,socket?:Socket){
     const {definition,manifest,data,spec,variant}=config
     const w=spec?.w??1.8,d=spec?.d??.8,front=d/2
-    const id=socket?.id??(north?'sedra-fixture'+(spec?'-'+variant:''):key),provider=id===key?owner:spec||socket?owner+'/'+id:north?'sedra-fixture':owner
+    const id=socket?.id??(north?'sedra-fixture'+(spec?'-'+(fixtureVariant??variant):''):key),provider=id===key?owner:spec||socket?owner+'/'+id:north?'sedra-fixture':owner
     const unobstructed=(cx:number,cz:number,rotation:number)=>{
       if(!room.fits(cx,cz,w,d,rotation,0))return false
       const [x,z]=room.world(cx,cz)
@@ -136,6 +141,7 @@ function setup(ctx:Context){
     scene.position.set(x,y,z);scene.rotation.y=yaw
     let detached=false
     const hidden=new Set<string>()
+    if(spec)providerFor(spec.family,id)?.upgrade?.(provider,id)
     const binding=f.bind(definition,{provider,key:id,owner:socket?.owner??'sedra',revision:1,permitted:['player'],
       place:{...placement,support:'floor',xyz:[x,y,z],q}},
       {room:()=>site,dismount(){},perform:(_,actor)=>evidence(actor).clear,clear:()=>true,
@@ -151,12 +157,12 @@ function setup(ctx:Context){
         clear(ctx.physics,{x:p.x,y:p.y+.35,z:p.z},{...base,y:y+.35})
       return {profile:'adult',minute:ctx.clock.current().minute,level,stance,reach,clear:ok}
     }
-    const row=placementFor(id),family=spec?.family??'wood-bench'
+    const row=placementFor(id),bed='bed' in config&&config.bed||row?.bed,family=spec?.family??'wood-bench'
     const settings=saved[id]??{power:true,locked:false,angle:0,finish:1}
     const specialist=()=>providerFor(family,id)
     let pinned:Process|undefined
     const tools=spec?[{id:id+'/'+spec.capability,capability:spec.capability,powered:spec.kind!=='wall',level:['printer','solder','sewing'].includes(spec.kind)?1:2,
-      maxLength:row?.bed.length?Math.floor(row.bed[0]):spec.kind==='printer'?256:spec.kind==='laser'?900:1500}]:[{id:'carving',capability:'carving',level:1,powered:false}]
+      maxLength:bed?.length?Math.floor(bed[0]):spec.kind==='printer'?256:spec.kind==='laser'?900:1500}]:[{id:'carving',capability:'carving',level:1,powered:false}]
     let worker:string|undefined,job:string|undefined,failed=false,progress=0
     let power=settings.power,loop=false,phase=0,finished=false,duration=30.6
     const powered=()=>power&&(socket?.power?.()??true)
@@ -316,7 +322,7 @@ function setup(ctx:Context){
         const process=pinned??specialist()
         try{
           const adjusted=process?.motion?.(frame,model.parts,Object.freeze({id,scene,variant,active,output:result?.id,result:result?.def.kind,failed,hidden,
-            bed:row?.bed??(spec.kind==='laser'?[900,600]:[])}))
+            bed:bed??(spec.kind==='laser'?[900,600]:[])}))
           if(adjusted)gain=adjusted.gain
         }catch(error){console.warn(error)}
         phase=frame.s
@@ -394,7 +400,7 @@ function setup(ctx:Context){
         const inspection=permitted||socket?.collect?.(actor)
         return {id,unit,point:{...point},yaw,family,reach:1.2,permitted,status,revision:settings.finish,process:pinned?.revision,
           output:inspection?result?.id:undefined,tools:tools.map(t=>({...t})),job:job??active?.id,physical,
-          bed:row?.bed,progress:active?.progress??(result?1:progress/Math.max(1,Math.round(duration/.6))),
+          bed,progress:active?.progress??(result?1:progress/Math.max(1,Math.round(duration/.6))),
           free:!active&&!job&&!result,cost:costFor(manifest,variant,0,{instance:id},1)}
       },
       dispose(){
@@ -420,8 +426,9 @@ function setup(ctx:Context){
     },{once:true})
     ready=(async()=>{
       await room.ready
-      const config=equipment(fixtureKind)
-      if(config.spec&&fixture)await providerFor(config.spec.family,'sedra-fixture-'+config.variant)?.prepare?.(abort.signal)
+      const id='sedra-fixture-'+(fixtureVariant??fixtureKind)
+      const config=equipment(fixtureKind,fixtureVariant,fixture?id:undefined)
+      if(config.spec&&fixture)await providerFor(config.spec.family,id)?.prepare?.(abort.signal)
       const model=await loadLevel(config.manifest,config.variant,0,abort.signal)
       try{abort.signal.throwIfAborted();current=install(room,model,fixture,config)}
       catch(e){model.release();throw e}
@@ -433,7 +440,7 @@ function setup(ctx:Context){
     const prior=mounted.get(socket.id)
     if(prior?.away)prior.cancel()
     if(!socket.id||!room.l.b.ref||mounted.has(socket.id)||current?.id===socket.id)throw Error('Invalid machine binding')
-    const abort=new AbortController(),config=equipment(socket.kind,socket.variant)
+    const abort=new AbortController(),config=equipment(socket.kind,socket.variant,socket.id)
     const entry:Binding={unload(){
       if(!entry.station||!c.machines(socket.id).length)return entry.cancel()
       entry.away=true
@@ -541,7 +548,7 @@ function setup(ctx:Context){
       },
       set silent(v:boolean){silent=v},get mounted(){return mounted},set blocked(v:boolean){blockedShelf=v},store:ctx.get('save-state'),service:{...service,access(allowed:boolean){team=allowed}},ctx,get bench(){return current},set gap(v:number){gap=v},
       async settle(){await ready;return current?.id},
-      async mount(north:boolean,kind?:Machine){reset();fixtureKind=kind;fixture=north;update();await ready;return current?.id}}
+      async mount(north:boolean,kind?:Machine,variant?:Variant){reset();fixtureKind=kind;fixtureVariant=variant;fixture=north;update();await ready;return current?.id}}
     Object.assign(window,{sedraQA:state})
     ctx.onCleanup(()=>Reflect.deleteProperty(window,'sedraQA'))
   }

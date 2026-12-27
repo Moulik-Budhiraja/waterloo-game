@@ -5,6 +5,7 @@ import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {copyFileSync,mkdirSync,writeFileSync} from 'node:fs'
 import {resolve} from 'node:path'
+import {trial} from './stencil.mjs'
 import {reset} from './fixture.mjs'
 import {stop} from 'esbuild'
 import {chromium} from 'playwright-core'
@@ -12,10 +13,13 @@ import {withGame} from '../../world/findings/eit-exit-frame-height/view.mjs'
 import {engWorld,engYaw} from '../../../src/eng-plan.ts'
 
 const out=resolve(process.argv[process.argv.indexOf('--out')+1])
-const number=Number(process.argv[process.argv.indexOf('--case')+1])
-assert.ok([1,2].includes(number))
+const requested=Number(process.argv[process.argv.indexOf('--case')+1])
+assert.ok([1,2,3,4].includes(requested))
 const series=process.argv.includes('--series')
-const trials=series?['touch','denial','miss','contact','glass','wall','slab','door','extraction','power','broken','swap','loss','edge','remove','away','choose','move','reload','production']:number===1?['hold','touch','denial','choose','production']:
+const combined=series&&requested===3&&process.argv.includes('--materials')
+const trials=combined?['draw','cross','birch','acrylic','card','small','lid','draw-touch','birch-touch','acrylic-touch','card-touch','production']:
+  requested===3?['draw','cross','draw-touch','production']:requested===4?
+  ['birch','acrylic','card','small','lid','birch-touch','acrylic-touch','card-touch']:series?['touch','denial','miss','contact','glass','wall','slab','door','extraction','power','broken','swap','loss','edge','remove','away','choose','move','reload','production']:requested===1?['hold','touch','denial','choose','production']:
   ['move','miss','contact','glass','wall','slab','door','extraction','power','broken','reload','swap','loss','edge','away','remove']
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,a+' expected '+b)
 mkdirSync(out,{recursive:true})
@@ -37,11 +41,12 @@ await withGame(out,async root=>{
     const failures=[]
     for(const kind of trials){
       if(process.env.ONLY&&!process.env.ONLY.split(',').includes(kind))continue
+      const number=combined&&!['draw','cross','draw-touch','production'].includes(kind)?4:requested
       console.log('Trial',kind)
-      const dir=resolve(out,kind),production=kind==='production',touch=kind==='touch'
+      const dir=resolve(out,kind),production=kind==='production',touch=kind==='touch'||kind.endsWith('-touch')
       mkdirSync(dir,{recursive:true})
       const repeat=!!retained
-      const page=retained??await browser.newPage({viewport:{width:800,height:450},deviceScaleFactor:1,timezoneId:'America/Toronto',locale:'en-CA'})
+      const page=retained??await browser.newPage({viewport:{width:800,height:450},deviceScaleFactor:1,hasTouch:number>=3,timezoneId:'America/Toronto',locale:'en-CA'})
       if(series)retained=page
       const close=async()=>{if(!series)await page.close()}
       try{
@@ -65,17 +70,17 @@ await withGame(out,async root=>{
       }
       const boot=async(loaded=false)=>{
         await page.waitForFunction(()=>window.walk?.things.ready&&document.body.classList.contains('ready')&&+getComputedStyle(document.querySelector('#loading')).opacity===0,null,{timeout:90000})
-        const start=await page.evaluate(reset,{player:engWorld(-20.759,52.5),yaw:engYaw,production,loaded,kind,repeat:repeat&&!loaded})
+        const start=await page.evaluate(reset,{player:engWorld(-20.759,52.5),yaw:engYaw,production,loaded,kind,number,repeat:repeat&&!loaded})
         assert.equal(start.zone,'Sedra Student Design Centre')
         assert.ok(start.ev.clear)
         assert.equal(start.head,100)
-        if(!loaded){
+        if(!loaded&&kind!=='small'){
           assert.equal(start.preview.preview.status,'ready',JSON.stringify(start))
           assert.equal(start.preview.stock,start.stock)
           assert.equal(start.preview.owner,'player')
           assert.equal(start.preview.preview.failure,20)
           assert.equal(start.preview.preview.quality,40)
-          assert.equal(start.preview.preview.waste,610)
+          if(number<=2)assert.equal(start.preview.preview.waste,610)
         }
         if(!await page.evaluate(()=>document.body.classList.contains('audio')))await page.click('#audio',{timeout:5000,force:true})
         await page.evaluate(async()=>{
@@ -108,7 +113,7 @@ await withGame(out,async root=>{
           const stats={kind,view,zone:r.at(x,z),x,y,z,inside,level:r.level,blocked,wet,calls,triangles,target,at,
             eye:c.position.toArray(),fov:c.fov,minute:waterloo.value.minute,sky:waterloo.value.sky,point:sedraQA.bench.point,frame}
           const png=renderer.domElement.toDataURL(series?'image/jpeg':'image/png',.96)
-          if(name.startsWith('half-')&&!series){
+          if(name.startsWith('half-')&&(!series||kind==='draw')){
             const {scene}=sedraQA.bench
             const visible=scene.visible
             scene.visible=false
@@ -131,7 +136,7 @@ await withGame(out,async root=>{
         assert.ok(!stats.wet&&stats.level===1&&!stats.blocked&&stats.minute===720&&stats.sky==='Clear')
       }
       const views=async(label,names=['normal','wide'])=>{
-        if(series&&repeat&&['contact','before','half','used'].includes(label)&&!production&&kind!=='contact')return
+        if(series&&repeat&&['contact','before','half','used'].includes(label)&&!production&&kind!=='contact'&&kind!=='birch')return
         for(const view of names)await capture(label+'-'+view,view)
       }
       const at=async(time,override={})=>{
@@ -143,6 +148,10 @@ await withGame(out,async root=>{
         down?page.keyboard.down('e'):page.keyboard.up('e')
       const press=async t=>{await key(true);await at(t+.08);await key(false)}
       const count=(s,type)=>s.events.filter(e=>e.type===type).length
+      if(number>=3){
+        await trial({page,dir,kind,number,press,at,views,capture,series,start,combined})
+        await close();continue
+      }
       const initial=await at(0)
       assert.ok(initial.offer?.endsWith('/work'),JSON.stringify(initial))
       await views('before')
@@ -155,6 +164,7 @@ await withGame(out,async root=>{
         await row.waitFor({timeout:2500})
         await page.screenshot({path:resolve(dir,'list.jpg'),quality:94})
         await row.click({timeout:2500})
+        await page.locator('[data-cut=pin]').click({timeout:2500})
         const selected=await at(.2)
         assert.ok(selected.offer?.endsWith('/work'))
         assert.ok(await page.locator('[data-cut-preview]').isVisible())
@@ -290,11 +300,12 @@ await withGame(out,async root=>{
       await close()
       }catch(error){
         console.error('Trial failed',kind,error)
+        if(number>=3)await page.screenshot({path:resolve(dir,'failure.jpg'),timeout:3000}).catch(()=>{})
         failures.push(kind)
         if(!series)await close()
         else {
           await page.keyboard.up('e').catch(()=>{})
-          if(kind==='choose')await page.keyboard.press('Escape').catch(()=>{})
+          if(kind==='choose'||number>=3)await page.keyboard.press('Escape').catch(()=>{})
         }
       }
     }

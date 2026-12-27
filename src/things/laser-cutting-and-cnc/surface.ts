@@ -1,7 +1,7 @@
 import {BufferAttribute,BufferGeometry,Color,DoubleSide,Mesh,MeshBasicMaterial,MeshStandardMaterial,
   Object3D,ShapeUtils,Vector2,Vector3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import {sample,top,type Point} from './path.ts'
+import {sample,type Point} from './path.ts'
 
 type Profile={vertices:Vector3[],colour:Color}
 type Profiles=Record<string,Profile>
@@ -55,49 +55,91 @@ function batch(parent:Object3D,material:MeshStandardMaterial|MeshBasicMaterial,c
 
 export function surface(scene:Object3D,profiles:Profiles){
   const options={transparent:true,vertexColors:true,side:DoubleSide,depthWrite:false}
-  const stock=batch(scene,new MeshStandardMaterial({...options,roughness:.12}),1800)
-  const effects=batch(scene,new MeshBasicMaterial({...options,toneMapped:false}),480)
+  const material=new MeshStandardMaterial({...options,roughness:.12})
+  const stock=batch(scene,material,5100)
+  const effects=batch(scene,new MeshBasicMaterial({...options,toneMapped:false}),720)
   const {Blank,Edge,Pin,Mist,Vent}=profiles
-  const extent=(key:'x'|'y'|'z')=>Math.max(...Blank.vertices.map(v=>v[key]))
-  const w=extent('x'),d=extent('z'),base=top-extent('y')
-  const outside=[{x:-w,z:-d},{x:w,z:-d},{x:w,z:d},{x:-w,z:d}]
-  const wall=(a:Point,b:Point,bright:boolean)=>{
+  const extent=(key:'x'|'z')=>Math.max(...Blank.vertices.map(v=>Math.abs(v[key])))
+  const corners=[...new Map(Blank.vertices.map(v=>[[v.x,v.z].join('/'),{x:v.x/extent('x'),z:v.z/extent('z')}])).values()]
+    .sort((a,b)=>Math.atan2(a.z,a.x)-Math.atan2(b.z,b.x))
+  const face=new Color(),edge=new Color(),mist=new Color()
+  const point=(v:Point)=>new Vector2(v.x,v.z)
+  // Keep grain in sheet coordinates, and flute pitch independent of the
+  // number of vertices needed for a particular opening.
+  const finish={value:0}
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.cutFinish=finish
+    shader.vertexShader='varying vec3 cutPosition;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\ncutPosition=position;')
+    shader.fragmentShader='varying vec3 cutPosition; uniform float cutFinish;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      if(cutFinish==1.0){
+        vec2 p=cutPosition.xz/.5;
+        diffuseColor.rgb*=.97+.03*sin(125.*p.y+3.*sin(30.*p.y+4.*p.x)+.3*sin(33.*p.x));
+      }else if(cutFinish==2.0 && diffuseColor.r<.3){
+        diffuseColor.rgb*=.78+.22*cos((cutPosition.x+cutPosition.z)*1570.7963);
+      }`)
+  }
+  let base=0,top=0,lip=0,alpha=1
+  let outside:Point[]=[]
+  function wall(a:Point,b:Point,cut:boolean,sign:number){
+    const l=Math.hypot(b.x-a.x,b.z-a.z)
+    if(l<1e-12)return
     for(const v of Edge.vertices){
       const q=v.x>0?b:a
-      stock.vertex(q.x,base+v.y,q.z,bright?Edge.colour:Blank.colour,bright?1:.65)
+      stock.vertex(q.x,v.y>.001?top:base,q.z,cut?edge:face,cut?1:Math.max(.65,alpha))
+    }
+    if(cut&&lip)for(const v of Edge.vertices){
+      const q=v.x>0?b:a,k=v.y>.001?sign*lip/l:0
+      stock.vertex(q.x-(b.z-a.z)*k,top+.00001,q.z+(b.x-a.x)*k,edge,1)
     }
   }
-  function plate(border:Point[],hole:Point[]=[]){
-    const points=border.concat(hole)
-    const poly=(row:Point[])=>row.map(v=>new Vector2(v.x,v.z))
-    const triangles=ShapeUtils.triangulateShape(poly(border),hole.length?[poly(hole)]:[])
+  function plate(border:Point[],...holes:Point[][]){
+    const loops=holes.filter(h=>h.length>=3)
+    const points=border.concat(...loops)
+    const triangles=ShapeUtils.triangulateShape(border.map(point),loops.map(h=>h.map(point)))
     for(const tri of triangles){
-      for(const i of tri)stock.vertex(points[i].x,base,points[i].z,Blank.colour,.35)
-      for(const i of tri.reverse())stock.vertex(points[i].x,top,points[i].z,Blank.colour,.35)
+      for(const i of tri)stock.vertex(points[i].x,base,points[i].z,face,alpha)
+      for(const i of tri.reverse())stock.vertex(points[i].x,top,points[i].z,face,alpha)
     }
-    for(const loop of [border,hole])loop.forEach((v,i)=>wall(v,loop[(i+1)%loop.length],loop!==outside))
+    for(const loop of [border,...loops]){
+      const sign=Math.sign(ShapeUtils.area(loop.map(point)))*(loop===border?1:-1)
+      loop.forEach((v,i)=>wall(v,loop[(i+1)%loop.length],loop!==outside,sign))
+    }
   }
-  const instance=(p:Profile,x:number,y:number,z:number,scale=1,alpha=1)=>{
-    for(const v of p.vertices)effects.vertex(x+v.x*scale,y+v.y*scale,z+v.z*scale,p.colour,alpha)
+  const instance=(p:Profile,x:number,y:number,z:number,scale=1,opacity=1,colour=p.colour)=>{
+    for(const v of p.vertices)effects.vertex(x+v.x*scale,y+v.y*scale,z+v.z*scale,colour,opacity)
   }
   let last=''
-  function draw(path:ReturnType<typeof sample>,loaded:boolean,residue:boolean,visible:boolean){
-    const key=[path.fraction,path.contact,path.wisps.length,path.wisps[0]?.alpha,loaded,residue,visible].join('/')
+  function draw(path:ReturnType<typeof sample>,loaded:boolean,residue:boolean,visible:boolean,shelf=false,held=false){
+    const {inner,outer,fraction,hole,stock:s}=path
+    const key=[s.id,path.phase,fraction,path.contact,path.wisps[0]?.alpha,loaded,residue,visible,shelf,held,JSON.stringify(hole)].join('/')
     if(key===last)return
     last=key
     stock.start();effects.start()
-    if(visible)instance(Vent,0,1.055,-.4)
-    if(visible&&(loaded||residue)){
-      const {inner,outer,fraction}=path
-      if(!fraction&&!residue)plate(outside)
+    if(visible&&!held)instance(Vent,0,1.055,-.4)
+    if(visible&&(loaded||residue||shelf)){
+      const w=s.size[0]/2000,d=s.size[1]/2000
+      outside=corners.map(v=>({x:v.x*w,z:v.z*d}))
+      base=held?0:shelf?.385:.9755
+      top=base+s.size[2]/1000
+      stock.mesh.position.z=shelf&&!held?.37:0
+      lip=s.lip
+      face.set(s.face);edge.set(s.edge);mist.set(s.mist)
+      alpha=s.id==='acrylic'?.35:1
+      finish.value=s.id==='birch'?1:s.id==='card'?2:0
+      if(material.transparent!==(alpha<1)){
+        material.transparent=alpha<1;material.depthWrite=alpha===1;material.needsUpdate=true
+      }
+      material.roughness=s.roughness
+      if(shelf)plate(inner.slice(0,4),hole)
+      else if(!fraction&&!residue)plate(outside,hole)
       else if(residue||fraction===1||inner.length===5&&Math.abs(inner[4].z-inner[0].z)<1e-10){
-        // The inner island separates as the last straight segment reaches
-        // the starting corner. Close the waste contour across the end cap.
         plate(outside,fraction===1?outer.slice(0,-1):outer)
-        if(!residue)plate(inner.slice(0,4))
-      }else plate(outside,[...outer,...inner.slice().reverse()])
+        if(!residue)plate(inner.slice(0,4),hole)
+      }else plate(outside,[...outer,...inner.slice().reverse()],hole)
       if(path.contact)instance(Pin,path.x,top,path.z)
-      for(const v of path.wisps)instance(Mist,v.x,v.y,v.z,v.diameter/.006,v.alpha)
+      for(const v of path.wisps)instance(Mist,v.x,v.y,v.z,v.diameter/.006,v.alpha,mist)
     }
     stock.end();effects.end()
   }
