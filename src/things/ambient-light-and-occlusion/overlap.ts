@@ -17,9 +17,8 @@ function same(a:number[],b:number[]){
   return true
 }
 
-// A parked worker retains the upward field, heights, normals and part
-// revisions. Only the startup handoff also identifies other receivers.
-// Keep a candidate private until the worker publishes a completed bake.
+// A local fallback retains the upward field, heights, normals and part
+// revisions. A transferable page also identifies wall and ceiling hits.
 export function overlap(centre:Point,old?:Saved,bootstrap=false){
   const parts=new Map<string,Part>()
   let valid=span===cells&&Number.isSafeInteger(centre.x)&&Number.isSafeInteger(centre.z)&&Number.isFinite(centre.y)
@@ -27,6 +26,7 @@ export function overlap(centre:Point,old?:Saved,bootstrap=false){
   const slots=new Uint16Array(old?edge*edge:0),boxes=new Float64Array(old?maxBoxes*6:0)
   const receivers=bootstrap?new Uint32Array(2*cells*cells):undefined
   const ids=receivers||old?.receivers?new Map<string,number>():undefined
+  const output=receivers&&old?new Map<string,number>():ids
   let count=0,saved:Saved|undefined
   function trackRevision({part,revision}:Packet){
     if(!valid)return
@@ -72,11 +72,12 @@ export function overlap(centre:Point,old?:Saved,bootstrap=false){
       p.z0=Math.min(p.z0,v.z0);p.z1=Math.max(p.z1,v.z1)
       if(!Number.isFinite(p.x0+p.x1+p.y0+p.y1+p.z0+p.z1)){valid=false;return}
     }
-    let order=0
-    if(!old){
-      if(ids)for(const id of parts.keys())ids.set(id,order++)
-      return
+    if(receivers){
+      let order=0
+      for(const id of parts.keys())output!.set(id,order++)
     }
+    if(!old)return
+    let order=0
     for(const [id,p] of old.parts){
       const next=parts.get(id)
       if(!next||!same(next.revision,p.revision)){changed(p);if(next)changed(next)}
@@ -85,17 +86,19 @@ export function overlap(centre:Point,old?:Saved,bootstrap=false){
     }
     for(const [id,p] of parts)if(!old.parts.has(id))changed(p)
   }
-  // The initial page also records the exact triangle and selecting ray.
-  // Only an unchanged part has the same ordinal on the next page.
-  function receiver(index:number,layer:number,{part,primitive}:{part:string,primitive:number},axis=0){
-    const id=ids!.get(part)
-    let key=0
+  function key(id:number|undefined,primitive:number,axis:number){
     if(id!==undefined&&Number.isSafeInteger(primitive)&&primitive>=0){
       const n=1+axis+4*(id+maxParts*primitive)
-      if(n<=0xffffffff)key=n
+      if(n<=0xffffffff)return n
     }
-    if(receivers)receivers[index/2+layer-1]=key
-    return key
+    return 0
+  }
+  // Compare against the last page's part order, but record this page's
+  // order. A newly visible mesh can shift every subsequent ordinal.
+  function receiver(index:number,layer:number,{part,primitive}:{part:string,primitive:number},axis=0){
+    const prior=key(ids!.get(part),primitive,axis)
+    if(receivers)receivers[index/2+layer-1]=output===ids?prior:key(output!.get(part),primitive,axis)
+    return prior
   }
   function reader(anchors:Float32Array,vertical:Vector3[]){
     if(!valid||!old||count===maxBoxes)return

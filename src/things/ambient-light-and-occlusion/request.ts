@@ -13,8 +13,8 @@ type Mask=NonNullable<Packet['mask']>
 type Item=Omit<Packet,'mask'>&{mask?:number}
 export type Batch={objects:Item[],masks?:Mask[],buffer:ArrayBuffer,more:boolean}
 type Names=ReturnType<typeof names>
-type Lease={worker:Worker,job:number,source?:Names,seed?:undefined}|
-  {worker?:undefined,job:-1,source:Names,seed:Seed,field:WeakRef<Uint16Array>}
+type History={worker?:undefined,job:-1,source:Names,seed:Seed,field:WeakRef<Uint16Array>}
+type Lease={worker:Worker,job:number,source?:Names,history?:History}|History
 
 const launch=()=>new Worker('/assets/things/ambient-light-and-occlusion/worker.js',{type:'module'})
 const failed=(e:ErrorEvent)=>Error(e.message||'Surface worker failed')
@@ -28,24 +28,32 @@ export function standby(){
   function take(){
     const item=saved
     if(item){
-      timeout!.removeEventListener('abort',clear)
+      timeout!.removeEventListener('abort',expire)
       if(item.worker)item.worker.onerror=item.worker.onmessageerror=null
       saved=timeout=undefined
     }
     return item
   }
   function clear(){take()?.worker?.terminate();failure=undefined}
-  function keep(lease:Lease){
+  // The next cell can arrive after the thread has gone away, especially
+  // when shader compilation stalls the first walk. Keep the bounded seed
+  // for the remainder of its thirty seconds without keeping the atlas.
+  function expire(){
+    const item=take()
+    if(item?.worker){
+      item.worker.terminate()
+      if(item.history)keep(item.history,25000)
+    }
+  }
+  function keep(lease:Lease,remaining=30000){
     clear()
     saved=lease
     if(lease.worker){
       lease.worker.onmessage=null
       lease.worker.onerror=lease.worker.onmessageerror=clear
     }
-    // The first walk can follow a long shader link or an idle camera.
-    // Keep the small transferable seed longer, never its worker.
-    timeout=AbortSignal.timeout(lease.worker?5000:30000)
-    timeout.addEventListener('abort',clear,{once:true})
+    timeout=AbortSignal.timeout(lease.worker?5000:remaining)
+    timeout.addEventListener('abort',expire,{once:true})
   }
   // Start only the module while the city loads. Never send geometry or
   // start a page timer until dispatch. Surface launch errors on that page.
@@ -126,9 +134,9 @@ export function request(objects:Packet[],centre:Point,stall=false,previous?:{han
   const {port1,port2}=new MessageChannel()
   if(!previous&&!reuse)idle?.warm()
   const prior=previous?.handoff()??idle?.take(),job=prior?prior.job+1:0
-  const bootstrap=!reuse&&!!idle&&objects.length>0&&objects.length<=maxParts
-  let source=prior?.source??(reuse||bootstrap?names():undefined)
-  let pending=reuse&&prior?.seed?prior:undefined,published:Lease|undefined
+  const transferable=!!idle&&objects.length>0&&objects.length<=maxParts
+  let source=prior?.source??(reuse||transferable?names():undefined)
+  let pending=reuse?(prior?.worker?prior.history:prior):undefined,published:History|undefined
   let completed=false,aborted=false
   let worker=prior?.worker,cancel=()=>{},disarm=()=>{}
   const ready=new Promise<Result>((resolve,reject)=>{
@@ -152,6 +160,7 @@ export function request(objects:Packet[],centre:Point,stall=false,previous?:{han
         const next=transport(objects,source)
         function send(recycled?:ArrayBuffer){
           const batch=next(recycled)
+          const bootstrap=transferable&&!!source&&source.serial<=2048
           const field=pending?.field.deref()
           const seed=field&&pending?recover(pending.seed,field,centre):undefined
           const transfer=[batch.buffer]
@@ -170,7 +179,7 @@ export function request(objects:Packet[],centre:Point,stall=false,previous?:{han
           }else{
             // Keep the matching weak identity table with the seed only.
             // The idle lease must never hold the atlas or its geometry.
-            if(bootstrap&&data.seed&&source&&source.serial<=2048&&data.page?.data instanceof Uint16Array){
+            if(transferable&&data.seed&&source&&source.serial<=2048&&data.page?.data instanceof Uint16Array){
               published={job:-1,source,seed:data.seed,field:new WeakRef(data.page.data)}
             }
             completed=true
@@ -185,7 +194,7 @@ export function request(objects:Packet[],centre:Point,stall=false,previous?:{han
     port2.postMessage(null)
   }).finally(()=>{
     port1.close();port2.close();disarm()
-    if(worker&&completed&&!aborted&&idle&&reuse)idle.keep({worker,job,source})
+    if(worker&&completed&&!aborted&&idle&&reuse)idle.keep({worker,job,source,history:published})
     else{
       worker?.terminate()
       if(completed&&!aborted&&idle&&published)idle.keep(published)
@@ -197,7 +206,7 @@ export function request(objects:Packet[],centre:Point,stall=false,previous?:{han
   function handoff():Lease|undefined{
     cancel()
     if(!worker)return pending
-    const lease={worker,job,source}
+    const lease={worker,job,source,history:pending}
     worker.onmessage=worker.onmessageerror=worker.onerror=null
     worker=undefined
     return lease

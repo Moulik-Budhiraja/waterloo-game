@@ -66,7 +66,31 @@ test('wall and ceiling reuse requires the same part, primitive, ray, height and 
   assert.equal(check(2,{y:5}),false)
 })
 
-test('the first worker retires and a queued replacement transfers its history once without touching the live page',async t=>{
+test('successive seeds distinguish the old receiver order from the new one',()=>{
+  const first=initial()
+  const middle=overlap(here,first,true)
+  const extra={part:'other',primitive:wall.primitive}
+  middle.trackRevision({part:extra.part,revision})
+  middle.trackRevision({part,revision})
+  middle.finish({blocks:[]})
+  const slot=index/2
+  // The other wall was inserted ahead of this one. Look up brick
+  // using its original slot, but publish its new position for later.
+  assert.equal(middle.receiver(index,1,wall),first.receivers[slot])
+  assert.equal(middle.receiver(index,2,extra,2),0)
+  middle.save(new Uint16Array(stride),0,4*cells,new Float32Array(stride))
+  const saved=unpack(recover(pack(middle.saved),field(),here))
+  const last=overlap(here,saved,true)
+  last.trackRevision({part,revision})
+  last.trackRevision({part:extra.part,revision})
+  last.finish({blocks:[]})
+  assert.notEqual(last.receiver(index,1,extra),saved.receivers[slot])
+  assert.equal(last.receiver(index,1,wall),saved.receivers[slot])
+  assert.notEqual(last.receiver(index,2,wall,2),saved.receivers[slot+1])
+  assert.equal(last.receiver(index,2,extra,2),saved.receivers[slot+1])
+})
+
+test('a queued replacement and a new worker can each reuse the last completed page without touching it',async t=>{
   const original=globalThis.Worker,endpoint=globalThis.self,idle=standby(),timers=[],events=[]
   let launched=0,terminated=0
   t.after(()=>{
@@ -134,8 +158,36 @@ test('the first worker retires and a queued replacement transfers its history on
   assert.equal(Buffer.compare(prior,Buffer.from(bake(first,here).data.buffer)),0)
   assert.equal(Buffer.compare(Buffer.from(page.data.buffer),Buffer.from(bake(packets,next).data.buffer)),0)
   assert.ok(first.every(p=>p.pos.data.byteLength))
-  idle.clear()
+  const timeout=timers.at(-1).timer
+  const dropped=request(capture(here),here,false,undefined,idle)
+  roof.position.y+=.5
+  const changed=capture(here)
+  const third=request(changed,here,false,dropped,idle)
+  await assert.rejects(dropped.ready,{name:'AbortError'})
+  const live=(await third.ready).page
+  assert.deepEqual(events.at(-1),[2,true])
+  assert.equal(launched,2)
+  assert.equal(terminated,1)
+  timeout.abort()
+  assert.equal(terminated,1)
+  const expected=Buffer.from(bake(changed,here).data.buffer)
+  assert.equal(Buffer.compare(Buffer.from(live.data.buffer),expected),0)
+  // Retire the thread. The compact history can still follow the player.
+  assert.equal(timers.at(-1).ms,5000)
+  timers.at(-1).timer.abort()
   assert.equal(terminated,2)
+  const following=capture(next)
+  const fresh=(await request(following,next,false,undefined,idle).ready).page
+  assert.deepEqual(events.at(-1),[0,true])
+  assert.equal(launched,3)
+  assert.equal(Buffer.compare(Buffer.from(fresh.data.buffer),Buffer.from(bake(following,next).data.buffer)),0)
+  assert.equal(Buffer.compare(Buffer.from(live.data.buffer),expected),0)
+  timers.at(-1).timer.abort()
+  assert.equal(terminated,3)
+  timers.at(-1).timer.abort()
+  assert.equal(idle.take(),undefined)
+  idle.clear()
+  assert.equal(terminated,3)
 })
 
 test('a seed expires independently and a failed dispatch cannot leave it for a retry',async t=>{

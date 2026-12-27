@@ -25,7 +25,9 @@ function build(steps:ReturnType<typeof bakeSteps>,history?:ReturnType<typeof ove
     close();stop=undefined
     const page=step.value
     const seed=bootstrap&&history?.saved?pack(history.saved):undefined
-    prior=bootstrap?undefined:history?.saved
+    // Transfer ownership or keep the local fallback, never both. The
+    // transfer detaches the anchor and receiver buffers from this thread.
+    prior=seed?undefined:history?.saved
     const transfer=[page.data.buffer]
     if(seed)transfer.push(seed.rows.buffer,seed.anchors.buffer,seed.receivers.buffer)
     self.postMessage({job,page,stages,elapsed:performance.now()-start,seed},{transfer})

@@ -2,8 +2,7 @@ import {cells,height,width} from './atlas.ts'
 import type {Point} from './index.ts'
 import type {Saved} from './overlap.ts'
 
-// The first worker retires even when the player is standing still. Take
-// only its completed, bounded overlap data back to the main thread.
+// Take only completed, bounded overlap data back to the main thread.
 export type Seed={
   centre:Point,keys:string[],rows:DataView<ArrayBuffer>,
   receivers:Uint32Array<ArrayBuffer>,anchors:Float32Array<ArrayBuffer>
