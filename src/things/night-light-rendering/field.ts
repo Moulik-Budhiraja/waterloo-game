@@ -805,7 +805,7 @@ vec4 nightLenses(vec3 p,int tag,float radius,float running,out vec3 head,out vec
   vec4 face=vec4(0.);
   for(int page=0;page<2;page++){
     bool moving=page==1;
-    ivec2 bin=nightBin(p,moving,false,radius);
+    ivec2 bin=nightBin(p,moving,false,nightSearch(tag,max(radius,running)));
     for(int i=0;i<bin.y;i++){
       int k=nightIndex(bin,i,moving);
       vec3 delta=nightRead(k,moving).xyz-p;

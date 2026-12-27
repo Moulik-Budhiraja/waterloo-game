@@ -14,7 +14,7 @@ function random(){
 const lamp=(id,position,overrides={})=>source('motion',{id:String(id),key:'lamp/'+id,position,kind:'point',
   level:0,world:'waterloo',inferred:true,rangeM:9,candela:45,kelvin:4300,evidence:{test:'light'},...overrides},1)
 
-for(const span of [4,2])test(`dense lighting cells preserve every lit sample and lens tie across ${span} columns`,()=>{
+for(const span of [8,4,2])test(`dense lighting cells preserve every lit sample and lens tie across ${span} columns`,()=>{
   const rng=random(),left=-717,front=250,stride=17,base=6501
   const samples=Array.from({length:220},(_,i)=>{
     const p={x:left-3+23*rng(),y:13*rng()-4,z:front-3+23*rng()}
@@ -23,7 +23,7 @@ for(const span of [4,2])test(`dense lighting cells preserve every lit sample and
   })
   const bins=new Map([[0,samples.map((_,i)=>i*4)]])
   assert.equal(refine(bins,samples,left,front,1,stride,base,base+1).cells.size,0)
-  const focus={x:left+(span===2?75:0),z:front}
+  const focus={x:left+(span===2?75:span===4?40:0),z:front}
   const {extra,cells}=refine(bins,samples,left,front,1,stride,base,base+65536,focus)
   assert.equal(cells.get(0),base)
   const [bottom,levels]=extra
@@ -275,4 +275,34 @@ test('wet street lamps survive the dense cell and moving spotlight filters out t
     assert.deepEqual(Array.from(data.subarray(start,start+2),ref=>data[4*Math.trunc(ref)]),[-4,-2])
     if(!moving)assert.ok(data[start]%1>0)
   }
+})
+
+test('a crowded tile keeps each bulb and window lens and skips the unlit side beyond it',()=>{
+  const start=117,cell=16
+  const p={x:8,y:2,z:8}
+  const window=(x,y=0)=>({p,s:{kind:'rectangle',face:'window',axis:{x,y,z:0},rangeM:8,gate:'owner',effectiveCandela:1}})
+  const lamps=[{p,s:{kind:'point',face:'bulb',rangeM:3,gate:'owner',effectiveCandela:1}},
+    window(1),window(-1),window(.6,.8)]
+  const samples=Array.from({length:200},(_,i)=>lamps[i%lamps.length])
+  const bins=new Map([[0,samples.map((_,i)=>i*4)]])
+  const build=(x,n=65536)=>refine(bins,samples,0,0,1,cell,start,start+n,{x,z:8})
+  const {extra}=build(8)
+  const [bottom,,across]=extra
+  assert.equal(across,8)
+  function kinds(x,y=2){
+    const row=4*(1+((Math.floor(y/4)-bottom)*across+4)*across+Math.floor(x/2))
+    const first=(extra[row]-start)*4
+    return Array.from(extra.slice(first,first+extra[row+1]),id=>(id/4)%4)
+  }
+  const keep=(...kinds)=>samples.map((_,i)=>i%4).filter(k=>kinds.includes(k))
+  assert.deepEqual(kinds(1),keep(2,3))
+  assert.deepEqual(kinds(2.25),keep(1,2,3))
+  assert.deepEqual(kinds(4.5),keep(0,1,2,3))
+  assert.deepEqual(kinds(14),keep(1,3))
+  // A tilted rectangle can still reach above its own back edge.
+  assert.deepEqual(kinds(1.9,6),keep(2,3))
+  const ordinary=build(40)
+  assert.equal(ordinary.extra[2],4)
+  assert.ok(ordinary.extra.length<extra.length)
+  assert.deepEqual(build(8,ordinary.extra.length/4),ordinary)
 })

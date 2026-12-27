@@ -7,23 +7,42 @@ import type {Source} from './photometry.ts'
 type Spot={s:Source,p:Source['position']}
 export type Focus={x:number,z:number}
 const rise=4,lensRadius=5
+const bulbLookup=3.5,windowLookup=4
+// Wider lens requests use the original tile. Keep the matching face
+// even when the light is switched off or pointing away from the eye.
+function lookupRange(s:Source){
+  return s.face==='bulb'?bulbLookup:s.face==='window'?windowLookup:lensRadius
+}
 type Tile={ox:number,oz:number,across:number,stride:number,bottom:number}
 function markSpans(tile:Tile,samples:Spot[],list:ArrayLike<number>,daytime:Uint8Array,pad:number,
   counts:Int32Array,spans:Uint16Array,remaining:number){
   const {ox,oz,across,stride,bottom}=tile,layer=across*across
   let span=0
   for(let i=0;i<list.length;i++){
-    const k=list[i],{p,s}=samples[k/4],r=Math.max(lensRadius,reach(s))+pad
+    const k=list[i],{p,s}=samples[k/4],r=Math.max(lookupRange(s),reach(s))+pad
     const add=1+(daytime[k/4]<<16)
     const cx=p.x-ox,cz=p.z-oz
     const xmin=Math.max(0,Math.floor((cx-r)/stride)),xmax=Math.min(across-1,Math.floor((cx+r)/stride))
     const zmin=Math.max(0,Math.floor((cz-r)/stride)),zmax=Math.min(across-1,Math.floor((cz+r)/stride))
-    const low=Math.floor((p.y-r)/rise),high=Math.floor((p.y+r)/rise),rr=r*r
+    const low=Math.floor((p.y-r)/rise),high=Math.floor((p.y+r)/rise)
+    const lens=lookupRange(s)+pad
+    const axis=s.kind==='rectangle'?s.axis:undefined
     for(let z=zmin;z<=zmax;z++){
       const dz=Math.max(0,z*stride-cz,cz-(z+1)*stride),zz=dz*dz
       for(let x=xmin;x<=xmax;x++){
         const dx=Math.max(0,x*stride-cx,cx-(x+1)*stride),xx=dx*dx
+        let rr=r*r
         if(xx>rr-zz)continue
+        // Rectangular sources light only the front half-space. Use
+        // the farthest corner and both extremes of the height range.
+        // Behind it only the lens can contribute.
+        if(axis){
+          const dot=axis.x*((axis.x>=0?x+1:x)*stride-cx)+axis.z*((axis.z>=0?z+1:z)*stride-cz)
+          if(dot+r*Math.abs(axis.y)< -pad*4){
+            rr=lens*lens
+            if(xx>rr-zz)continue
+          }
+        }
         // A sphere reaches consecutive storeys in each column. Trim
         // both ends with the original distance test, in the same order
         // of operations even at a rounded boundary.
@@ -89,44 +108,52 @@ export function refine(bins:Bins,samples:Spot[],left:number,front:number,nx:numb
   })
   if(!dense.length)return {cells,extra}
   dense.sort((a,b)=>b.priority-a.priority)
-  // At most 64 storeys, 16 cells per storey and 4096 samples per tile.
+  // At most 64 storeys, 64 cells per storey and 4096 samples per tile.
   // The low 16 bits count all samples. The high 16 count daylight samples.
   // The extra storey marks the end of spans through the top of the tile.
-  const counts=new Int32Array(65*16),full=new Uint32Array(64*16),lit=new Uint32Array(64*16)
+  const counts=new Int32Array(65*64),full=new Uint32Array(64*64),lit=new Uint32Array(64*64)
   let spans=new Uint16Array(0)
   for(const {key,list,d,day:active,shared} of dense){
-    // Keep four subdivisions out to 70 m for the busiest day tiles.
-    // At two subdivisions, a lit room can spill hundreds of candidates
-    // into a neighbouring outdoor cell with only a few actual lights.
-    const across=d<=1600||(active>=300&&d<=4900)?4:2,stride=cell/across
+    // Spend more of the same index on the busiest nearby shop floors.
+    // A coarse neighbourhood still covers every lamp outside this range.
+    const fine=d<=625&&list.length>=192&&list.length<=1024
+    const across=d<=1600||active>=300&&d<=4900?4:2
     if(start+used+64>=limit)break
     let bottom=Infinity,top=-Infinity
     for(let i=0;i<list.length;i++){
-      const {p,s}=samples[list[i]/4],r=Math.max(lensRadius,reach(s))+pad
+      const {p,s}=samples[list[i]/4],r=Math.max(lookupRange(s),reach(s))+pad
       bottom=Math.min(bottom,Math.floor((p.y-r)/rise))
       top=Math.max(top,Math.floor((p.y+r)/rise))
     }
     const height=top-bottom+1
     if(height>64||Math.abs(bottom)>1e4)continue
     const ox=left+(key%nx)*cell,oz=front+Math.floor(key/nx)*cell
-    const layer=across*across,n=height*layer
-    let required=(used+1+n)*4
-    if(required>(limit-start)*4)continue
-    const capacity=3*layer*list.length
-    if(capacity>spans.length)spans=new Uint16Array(Math.min(3*16*4096,Math.max(capacity,2*spans.length)))
-    counts.fill(0,0,n+layer)
-    const span=markSpans({ox,oz,across,stride,bottom},samples,list,daytime,pad,counts,spans,(limit-start)*4-required)
-    if(span<0)continue
-    // Sum the starts and ends in each column to size all lists before
-    // publishing the tile. Pad only the end of the tile.
-    for(let j=0;j<n;j++){
-      if(j>=layer)counts[j]+=counts[j-layer]
-      const day=counts[j]>>>16,count=counts[j]&65535
-      required+=count
-      if(!shared&&day!==count)required+=day
+    // A packed cell can grow beyond the remaining page. Try the
+    // ordinary four columns before falling back to the district tile.
+    function measure(across:number){
+      const stride=cell/across,layer=across*across,n=height*layer
+      let required=(used+1+n)*4
+      if(required>(limit-start)*4)return
+      const capacity=3*layer*list.length
+      if(capacity>spans.length)spans=new Uint16Array(Math.min(3*16*4096,Math.max(capacity,2*spans.length)))
+      counts.fill(0,0,n+layer)
+      const span=markSpans({ox,oz,across,stride,bottom},samples,list,daytime,pad,counts,spans,(limit-start)*4-required)
+      if(span<0)return
+      // Sum the starts and ends in each column to size all lists before
+      // publishing the tile. Pad only the end of the tile.
+      for(let j=0;j<n;j++){
+        if(j>=layer)counts[j]+=counts[j-layer]
+        const day=counts[j]>>>16,count=counts[j]&65535
+        required+=count
+        if(!shared&&day!==count)required+=day
+      }
+      required=Math.ceil(required/4)*4
+      if(required>(limit-start)*4)return
+      return {across,span,n,layer,required}
     }
-    required=Math.ceil(required/4)*4
-    if(required>(limit-start)*4)continue
+    const layout=(fine?measure(8):undefined)??measure(across)
+    if(!layout)continue
+    const {span,n,layer,required}=layout
     if(required>extra.length){
       const next=new Float32Array(Math.min((limit-start)*4,Math.max(required,extra.length*2,4096,reserve)))
       next.set(extra)
@@ -136,7 +163,7 @@ export function refine(bins:Bins,samples:Spot[],left:number,front:number,nx:numb
     cells.set(key,start+used)
     extra[used*4]=bottom
     extra[used*4+1]=height
-    extra[used*4+2]=across
+    extra[used*4+2]=layout.across
     const rows=(used+1)*4
     let tail=rows+n*4
     // The full texture has at most 2^24 scalars. Quarter-texel row
@@ -179,6 +206,12 @@ export function refine(bins:Bins,samples:Spot[],left:number,front:number,nx:numb
 }
 
 export const lookup=`
+// Bulbs and windows use the same radii as their fine CPU lists.
+// An unusually wide search must fall back to the original tile.
+float nightSearch(int tag,float radius){
+  if((tag==1&&radius>${bulbLookup})||(tag==2&&radius>${windowLookup}.))return ${lensRadius+1}.;
+  return radius;
+}
 ivec2 nightList(vec2 row){return ivec2(row.x*4.,row.y);}
 ivec2 nightBin(vec3 p,bool moving,bool lighting,float radius){
   vec4 grid=moving?motionGrid:nightGrid;
