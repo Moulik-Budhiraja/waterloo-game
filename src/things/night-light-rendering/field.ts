@@ -3,7 +3,7 @@ import {maskLookup,maskStride,restoreMasks} from './mask-intervals.ts'
 import {MovingCells,movingLookup} from './moving-cells.ts'
 import {directions,indexReach,rayLookup} from './rays.ts'
 import {refine,lookup,type Focus} from './cells.ts'
-import type {Obstacle,Optics} from './occlusion.ts'
+import {Optics,type Obstacle} from './occlusion.ts'
 import type {Physics} from '../../physics.ts'
 import {distSq,inRing,type Grid} from '../../geo.ts'
 import {requireLight,world,type Source} from './photometry.ts'
@@ -81,58 +81,95 @@ function sections(w:Obstacle){
 // frames. Reuse the broad phase only. Re-test its exact distance and height
 // against every candidate, and always rebuild the moving body mask.
 type Neighbours={x:number,z:number,r:number,near:Obstacle[],generation:number}
-type Tile={x:number,z:number,endX:number,endZ:number,list:Obstacle[],input?:Uint16Array|Uint32Array}
-// Consecutive district surveys usually see the same outdoor walls. Retain
-// at most one survey of raw references. Geometry, pane cuts and distance
-// are checked anew, including changes made to a wall in place.
-const previous=new WeakMap<Optics,Map<number,Tile>>()
-function unchanged(grids:Grid<Obstacle>[],tile:Tile){
-  const {input,x,z,endX,endZ}=tile
-  if(!input)return false
-  let n=0
-  for(let g=0;g<grids.length;g++){
-    const grid=grids[g]
-    for(let i=x;i<=endX;i++)for(let j=z;j<=endZ;j++){
-      const row=grid.cells.get(i*16384+j)
-      if(row)for(let k=0;k<row.length;k++)if(tile.list[input[n++]-1]!==row[k])return false
-    }
-    // Duplicates are removed within each grid only. A move across the
-    // boundary can change the result even when the order stays the same.
-    if(input[n++]!==0)return false
+
+type Tile={x:number,z:number,endX:number,endZ:number,list:Obstacle[]}
+type Membership={tiles:Map<number,Tile>,keys:Float64Array,items:Obstacle[],
+  reserve?:{links:number,fine:number,rays:number}}
+const reserve=(size=0)=>Math.min(262144,Math.ceil(size*1.125))
+// Overlapping light searches can visit the same cell hundreds of times.
+// Compare its ordered membership once per survey. Only raw references
+// are shared. Glass cuts, position and height are still read on every hit.
+const previous=new WeakMap<Optics,Membership>()
+function membership(grids:Grid<Obstacle>[],optics:Optics,tiles:Map<number,Tile>){
+  const last=previous.get(optics)
+  previous.delete(optics)
+  let cells=grids.length,entries=0
+  for(const grid of grids){
+    cells+=grid.cells.size
+    grid.cells.forEach(row=>{entries+=row.length})
   }
-  return n===input.length
+  // A larger grid still builds completely but does not persist a copy.
+  if(cells>65536||entries>131072)return
+  const shape=last&&last.keys.length===cells*2&&last.items.length===entries?last:undefined
+  let ordered=!!shape
+  const keys=shape?.keys??new Float64Array(cells*2)
+  const items=shape?.items??new Array<Obstacle>(entries)
+  const dirty=new Set<number>()
+  let i=0,j=0
+  function row(list:Obstacle[],key:number){
+    if(keys[i]!==key||keys[i+1]!==list.length)ordered=false
+    keys[i++]=key;keys[i++]=list.length
+    let changed=false
+    for(let k=0;k<list.length;k++){
+      if(items[j]!==list[k])changed=true
+      items[j++]=list[k]
+    }
+    if(ordered&&changed)dirty.add(key)
+  }
+  // Keep grid boundaries. A repeated wall is removed within one grid,
+  // but belongs twice to a tile when it appears in two different grids.
+  for(const grid of grids){
+    if(keys[i]!==grid.size||keys[i+1]!==grid.cells.size)ordered=false
+    keys[i++]=grid.size;keys[i++]=grid.cells.size
+    grid.cells.forEach(row)
+  }
+  previous.set(optics,{tiles,keys,items})
+  if(!shape||!ordered)return
+  // With the same cell layout a reordered, replaced or duplicated wall
+  // only invalidates tiles touching its cell. Moving a grid boundary or
+  // changing the length of a row above discards every prior tile.
+  function reusable({x,z,endX,endZ}:Tile){
+    if(!dirty.size)return true
+    for(let i=x;i<=endX;i++)for(let j=z;j<=endZ;j++)if(dirty.has(i*16384+j))return false
+    return true
+  }
+  return {tiles:shape.tiles,reusable}
 }
 function wallTiles(grids:Grid<Obstacle>[],optics?:Optics){
   if(grids.length&&grids.every(g=>g.size===grids[0].size))return [tiles(grids,optics)]
   if(optics)previous.delete(optics)
   return grids.map(grid=>tiles([grid]))
 }
-function tiles(grids:Grid<Obstacle>[],optics?:Optics){
+function tiles(grids:Grid<Obstacle>[],optics?:Optics,bound=false){
   const size=grids[0].size
-  const cache=new Map<number,Tile>(),prior=optics&&previous.get(optics)
-  // Larger surveys still get a complete lookup within this build.
-  let room=optics?262144:0
-  if(optics)previous.set(optics,cache)
-  // Number each distinct wall once per grid. A tile stores the original
-  // sequence as one-based indices into its list, with zero between grids.
-  // The serial lets a new grid reuse the map without clearing it.
-  const seen=new Map<Obstacle,number>(),indices:number[]=[]
-  let serial=0
+  const cache=new Map<number,Tile>(),prior=optics&&membership(grids,optics,cache)
+  const none:Obstacle[]=[]
+  let first=-Infinity,last=Infinity
+  if(bound){
+    // Room floors occupy a small part of the world. Queries outside the
+    // occupied key interval need neither a cell scan nor an empty tile.
+    first=Infinity;last=-Infinity
+    grids[0].cells.forEach((_,key)=>{first=Math.min(first,key);last=Math.max(last,key)})
+  }
+  const seen=new Map<Obstacle,number>()
+  // Bound the complete retained survey, including its membership copy.
+  let serial=0,room=262144-(optics?previous.get(optics)?.items.length??0:0)
+  function remember(key:number,tile:Tile){
+    room-=tile.list.length
+    if(optics&&(room<0||cache.size>=8192))previous.delete(optics)
+    cache.set(key,tile)
+    return tile.list
+  }
   return (p:Source['position'],r:number)=>{
     const x=Math.floor((p.x-r)/size),z=Math.floor((p.z-r)/size)
     const endX=Math.floor((p.x+r)/size),endZ=Math.floor((p.z+r)/size)
+    if(endX*16384+endZ<first||x*16384+z>last)return none
     const key=((x*16384+z)*64+endX-x)*64+endZ-z
     const old=cache.get(key)
     if(old&&old.x===x&&old.z===z&&old.endX===endX&&old.endZ===endZ)return old.list
-    if(optics&&cache.size>=8192){previous.delete(optics);room=0}
-    const tile=prior?.get(key)
-    if(tile?.input&&tile.input.length<=room&&tile.x===x&&tile.z===z&&tile.endX===endX&&tile.endZ===endZ&&unchanged(grids,tile)){
-      room-=tile.input.length
-      cache.set(key,tile)
-      return tile.list
-    }
-    const first=serial
-    let record=room>=grids.length,n=0
+    const tile=prior?.tiles.get(key)
+    if(prior&&tile&&tile.x===x&&tile.z===z&&tile.endX===endX&&tile.endZ===endZ&&prior.reusable(tile))
+      return remember(key,tile)
     const list:Obstacle[]=[]
     for(let g=0;g<grids.length;g++){
       const grid=grids[g]
@@ -140,7 +177,6 @@ function tiles(grids:Grid<Obstacle>[],optics?:Optics){
       for(let i=x;i<=endX;i++)for(let j=z;j<=endZ;j++){
         const row=grid.cells.get(i*16384+j)
         if(!row)continue
-        if(record&&n+row.length+grids.length>room)record=false
         for(let k=0;k<row.length;k++){
           const w=row[k]
           let id=seen.get(w)
@@ -149,19 +185,10 @@ function tiles(grids:Grid<Obstacle>[],optics?:Optics){
             id=++serial
             seen.set(w,id)
           }
-          if(record)indices[n++]=id-first
         }
       }
-      if(record)indices[n++]=0
     }
-    let input:Uint16Array|Uint32Array|undefined
-    if(record){
-      input=list.length>65535?new Uint32Array(n):new Uint16Array(n)
-      for(let i=0;i<n;i++)input[i]=indices[i]
-      room-=n
-    }else if(optics){previous.delete(optics);room=0}
-    cache.set(key,{x,z,endX,endZ,list,input})
-    return list
+    return remember(key,{x,z,endX,endZ,list})
   }
 }
 // An obstacle may be shared by hundreds of lights in the frame.
@@ -294,15 +321,24 @@ function haloData(sources:readonly Source[]){
 export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly Obstacle[],optics?:Optics,cache?:Neighbourhoods,
   buffers?:MotionBuffers,focus?:Focus,tail=0){
   const samples=buffers?.samples??[],barriers=new Map<Obstacle,number>()
-  const references=buffers?.refs??new WallLinks(physics?8*sources.length:0)
+  // Reserve scratch space from the last survey without keeping its buffers.
+  // Limit the hint when the district shrinks. All tables still grow on demand.
+  const prior=!moving&&optics?previous.get(optics)?.reserve:undefined
+  const initial=physics?Math.max(8*sources.length,Math.min(prior?.links??0,32*sources.length)):0
+  const references=buffers?.refs??new WallLinks(initial)
   const glows=buffers?.energy??haloData(sources),ids:string[]=[]
+  let prefix='',owner:string|undefined
   let count=0,glow=0
   references.length=0
   let switched=false,switchedGlow=false
   let left=Infinity,front=Infinity,right=-Infinity,back=-Infinity
-  const floors=!moving&&optics?tiles([optics.slabs]):undefined
+  // A custom wall resolver can edit another cell while this build is
+  // still in progress. Leave such lookups live, including the floor grid.
+  const survey=!moving&&!cache&&sources.length>=128&&optics&&optics.wall===Optics.prototype.wall
+  if(!moving&&optics&&!survey)previous.delete(optics)
+  const floors=!moving&&optics?tiles([optics.slabs],undefined,survey):undefined
   const groups=physics?[physics.walls,physics.headers,physics.outdoor]:[]
-  const fixed=!moving?wallTiles(groups.map(b=>b.grid),optics):undefined
+  const fixed=!moving?wallTiles(groups.map(b=>b.grid),survey?optics:undefined):undefined
   cache?.begin()
   for(let source=0;source<sources.length;source++){
     const s=sources[source]
@@ -353,7 +389,8 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
       else samples.push({s,p,start,count:references.length-start,beam})
       count++
     }
-    ids.push(s.owner+'/'+s.id)
+    if(owner!==s.owner){owner=s.owner;prefix=owner+'/'}
+    ids.push(prefix+s.id)
     if(s.halo&&s.enabled&&s.candela*s.dimmer>0){
       // An exposed point (including a vehicle lens) is independent of
       // its beam. An aperture can only be seen from its front half-space.
@@ -398,18 +435,22 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
   requireLight(walls<=16384*width)
   const bins=mobile?undefined:cells.fixed()
   let refs=walls+barriers.size*2
-  const masksByWall=new Map<Obstacle,ReturnType<typeof sections>>()
+  // Both passes visit the same insertion-ordered map. Keep only the
+  // sections that exist, in their eventual texture order.
+  const masks:ReturnType<typeof sections>[]=[]
   barriers.forEach((_,w)=>{
     if(!w.apertures&&!w.slab)return
     const mask=sections(w)
-    masksByWall.set(w,mask)
+    masks.push(mask)
     refs+=1+mask.rows.length+mask.rows.reduce((n,row)=>n+row.length/4,0)
   })
   const links=references.length+(mobile?.links??0)
   const end=refs+Math.ceil(links/4)
   // Bound the extra index to two MiB. Spend it on nearby tiles and rays
   // first. A lamp outside these lists still uses the exact coarse search.
-  const fine=bins?refine(bins,samples,left,front,nx,cell,end,Math.min(end+65536,16384*width),focus):undefined
+  const hint=64*sources.length
+  const fine=bins?refine(bins,samples,left,front,nx,cell,end,Math.min(end+65536,16384*width),focus,
+    Math.min(prior?.fine??0,hint)):undefined
   // Use only space already reserved for the moving page. The original
   // list remains available if the static page grows to the texture limit.
   const capacity=Math.min(16384,motionRows(Math.ceil(end/width)))*width
@@ -417,7 +458,12 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
     Math.min(mobile.dense,Math.max(0,Math.floor((capacity-end)/maskStride))):0
   const rayStart=(end+tables*maskStride)*4+(fine?.extra.length??0)
   const linksBySample=references instanceof WallLinks?references.data.subarray(0,references.length):references
-  const rays=moving?undefined:directions(samples,barriers,linksBySample,walls,rayStart,Math.min(rayStart+262144,16384*width*4),focus)
+  const rays=moving?undefined:directions(samples,barriers,linksBySample,walls,rayStart,Math.min(rayStart+262144,16384*width*4),focus,
+    Math.min(prior?.rays??0,hint))
+  if(survey){
+    const saved=previous.get(optics)
+    if(saved)saved.reserve={links:reserve(references.length),fine:reserve(fine?.extra.length),rays:reserve(rays?.data.length)}
+  }
   const height=Math.ceil((rayStart+(rays?.data.length??0))/(4*width))
   requireLight(height<=16384)
   const length=width*height*4
@@ -442,14 +488,13 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
     rays.offsets.forEach((offset,i)=>{data[16*i+14]=-offset})
   }
   if(bins&&fine)bins.write(data,headers,lists,fine.cells)
-  let nextMask=walls+barriers.size*2
+  let nextMask=walls+barriers.size*2,nextSection=0
   barriers.forEach((i,w)=>{
     const a=4*(walls+2*i)
     data[a]=w.a[0];data[a+1]=w.a[1];data[a+2]=w.b[0];data[a+3]=w.b[1]
     data[a+4]=w.base;data[a+5]=w.top;data[a+6]=w.r;data[a+7]=w.slab?-nextMask:w.apertures?nextMask:0
-    const section=masksByWall.get(w)
-    if(section){
-      const {rows,start,scale}=section
+    if(w.apertures||w.slab){
+      const {rows,start,scale}=masks[nextSection++]
       const meta=4*nextMask++
       data[meta]=start;data[meta+1]=scale;data[meta+2]=rows.length-1
       const head=nextMask

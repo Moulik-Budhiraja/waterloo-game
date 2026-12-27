@@ -31,7 +31,7 @@ test('direction list packing preserves the order of overlapping and negative ref
   refs.push(i%2?i:~i)
  }
  const samples=[{p,start:0,count:14},{p,start:0,count:12}]
- const build=n=>directions(samples,barriers,refs,300,10,n)
+ const build=(n,reserve)=>directions(samples,barriers,refs,300,10,n,undefined,reserve)
  const all=build(100000)
  assert.equal(all.offsets.size,2)
  const first=all.offsets.get(0)-10
@@ -43,12 +43,19 @@ test('direction list packing preserves the order of overlapping and negative ref
  assert.equal(short.offsets.size,1)
  assert.deepEqual(short.data,all.data.subarray(0,short.data.length))
  assert.equal(build(10+129).data.length,0)
+ // A prior survey can reserve scratch space, never extra texture rows.
+ const warm=build(100000,8192)
+ assert.deepEqual(warm,all)
+ assert.equal(warm.data.buffer.byteLength,8192*4)
+ const clipped=build(10+all.data.length-1,8192)
+ assert.deepEqual(clipped,short)
+ assert.ok(clipped.data.buffer.byteLength<all.data.byteLength)
 })
 
 test('dense pages fall back intact at a full index and keep the day list in original order',()=>{
  const samples=Array.from({length:24},(_,i)=>({p:{x:5,y:1,z:5},s:{gate:i%3?'owner':'automatic',rangeM:4,effectiveCandela:1}}))
  const list=samples.map((_,i)=>4*i),bins=new Map([[0,list]])
- const build=n=>refine(bins,samples,0,0,1,10,100,n)
+ const build=(n,reserve)=>refine(bins,samples,0,0,1,10,100,n,undefined,reserve)
  const all=build(10000)
  assert.equal(all.cells.size,1)
  const row=4*(1+(-all.extra[0]*4+2)*4+2)
@@ -58,6 +65,13 @@ test('dense pages fall back intact at a full index and keep the day list in orig
  assert.deepEqual(values(day,m),list.filter((_,i)=>i%3))
  assert.deepEqual(build(100+all.extra.length/4),all)
  assert.equal(build(99+all.extra.length/4).cells.size,0)
+ const warm=build(10000,8192)
+ assert.deepEqual(warm,all)
+ assert.equal(warm.extra.buffer.byteLength,8192*4)
+ const clipped=build(100+all.extra.length/4,8192)
+ assert.deepEqual(clipped,all)
+ assert.equal(clipped.extra.buffer.byteLength,all.extra.byteLength)
+ assert.equal(build(99+all.extra.length/4,8192).cells.size,0)
 })
 
 test('shared ray lists verify every signed barrier before using a previous address',()=>{

@@ -68,3 +68,72 @@ test('static halos skip hidden sources and snapshots own validated colours and a
   assert.deepEqual([glows[0],glows[glowStride]],[-8,4])
   assert.throws(()=>source('room',lamp('bad',0,0,{evidence:{source:'ok',detail:''}}),1),RangeError)
 })
+
+test('large surveys compare ordered cell membership once and retain fresh geometry and glass',()=>{
+  const optics=new Optics(),panes=new Map()
+  const physics={walls:{grid:new Grid(10)},headers:{grid:new Grid(10)},outdoor:{grid:new Grid(10)}}
+  const a={a:[1,-1],b:[1,1],r:.1,base:0,top:4,owner:{b:{id:8}}}
+  const b={a:[2,-1],b:[2,1],r:.1,base:0,top:4}
+  const c={a:[3,-1],b:[3,1],r:.1,base:0,top:4}
+  const {walls,headers,outdoor}=physics
+  const row=[a,b,a]
+  walls.grid.cells.set(0,row)
+  headers.grid.cells.set(0,[a])
+  outdoor.grid.cells.set(0,[c])
+  const lights=Array.from({length:144},(_,i)=>source(i<60?'room':'air',
+    lamp(String(i),i%2?0:-4,i%3-1,{rangeM:8}),1))
+  function check(){
+    const build=o=>{
+      o.reset(panes,[])
+      return pack(lights,physics,undefined,o,undefined,undefined,{x:1,z:0},5)
+    }
+    const value=build(optics),fresh=build(new Optics())
+    assert.deepEqual(value,fresh)
+    assert.ok(Buffer.from(value.data.buffer).equals(Buffer.from(fresh.data.buffer)))
+    return value
+  }
+  const before=check(),saved=before.data.slice()
+  assert.equal(check().links,4*lights.length)
+  row.splice(0,3,b,a,b)
+  assert.notDeepEqual(check().data,saved)
+  row[1]=c
+  check()
+  a.base=20
+  assert.equal(check().links,3*lights.length)
+  a.base=0
+  panes.set(8,[{a:[1,-.5],b:[1,.5],base:.5,top:2}])
+  const glass=check()
+  panes.get(8)[0].top=3
+  assert.notDeepEqual(check().data,glass.data)
+  walls.grid.cells.set(0,[b])
+  headers.grid.cells.set(0,[a,b,c])
+  check()
+  outdoor.grid.cells.delete(0)
+  outdoor.grid.cells.set(16384,[c])
+  check()
+  headers.grid.size=5
+  check()
+  headers.grid.size=10
+  check()
+  assert.deepEqual(before.data,saved)
+})
+
+test('a custom wall callback can change a later tile during the same large survey',()=>{
+  const physics={walls:{grid:new Grid(10)},headers:{grid:new Grid(10)},outdoor:{grid:new Grid(10)}}
+  const optics=new Optics(),cells=physics.walls.grid.cells
+  const wall=x=>({a:[x,-1],b:[x,1],r:.1,base:0,top:4})
+  const west=wall(1),east=wall(41),replacement=wall(42)
+  cells.set(0,[west])
+  cells.set(4*16384,[east])
+  const lights=Array.from({length:128},(_,i)=>source('room',lamp(String(i),i*40,0),1))
+  pack(lights,physics,undefined,optics)
+  const visits=[]
+  optics.wall=w=>{
+    visits.push(w)
+    if(w===west)cells.set(4*16384,[replacement])
+    return w
+  }
+  const value=pack(lights,physics,undefined,optics)
+  assert.deepEqual(visits,[west,replacement])
+  assert.deepEqual(value,pack(lights,physics,undefined,new Optics()))
+})

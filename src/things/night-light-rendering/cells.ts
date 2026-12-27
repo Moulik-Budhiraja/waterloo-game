@@ -55,7 +55,7 @@ export const refinable=(n:number)=>n>=16&&n<=4096
 
 type Bins={forEach(visit:(row:ArrayLike<number>,key:number)=>void):void}
 export function refine(bins:Bins,samples:Spot[],left:number,front:number,nx:number,cell:number,
-    start:number,limit:number,focus?:Focus){
+    start:number,limit:number,focus?:Focus,reserve=0){
   const cells=new Map<number,number>()
   const extent=Math.max(Math.abs(left),Math.abs(front),cell*257)
   if(extent>1e5||start>=limit)return {cells,extra:new Float32Array()}
@@ -119,7 +119,7 @@ export function refine(bins:Bins,samples:Spot[],left:number,front:number,nx:numb
     }
     if(start+required>limit)continue
     if(required*4>extra.length){
-      const next=new Float32Array(Math.min((limit-start)*4,Math.max(required*4,extra.length*2,4096)))
+      const next=new Float32Array(Math.min((limit-start)*4,Math.max(required*4,extra.length*2,4096,reserve)))
       next.set(extra)
       if(extra.length)extra.buffer.transfer?.(0)
       extra=next

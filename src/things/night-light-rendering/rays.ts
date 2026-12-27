@@ -60,7 +60,7 @@ function wedges(w:Obstacle,p:Source['position'],extent:number,local:number,masks
 }
 
 export function directions(samples:Sample[],barriers:Map<Obstacle,number>,references:ArrayLike<number>,walls:number,base:number,limit:number,
-  focus?:Focus){
+  focus?:Focus,reserve=0){
   const offsets=new Map<number,number>()
   let data=new Float32Array(0),used=0
   const candidates=[]
@@ -103,7 +103,7 @@ export function directions(samples:Sample[],barriers:Map<Obstacle,number>,refere
       if(size)length++
     }
     if(Math.min(limit-base,used+length)>data.length){
-      const next=new Float32Array(Math.min(limit-base,Math.max(used+length,4096,data.length*2)))
+      const next=new Float32Array(Math.min(limit-base,Math.max(used+length,4096,data.length*2,reserve)))
       next.set(data)
       if(data.length)data.buffer.transfer?.(0)
       data=next
