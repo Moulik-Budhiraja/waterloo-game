@@ -12,7 +12,7 @@ const same=(a:Pt,b:Pt)=>a[0]===b[0]&&a[1]===b[1]
 // A run of neighbouring probes along a curb or across a terrain tile
 // usually visits the same long rings. Each page keeps at most 2 KiB of
 // offsets into the original survey. A collision replaces one entire row.
-class SurveyView extends DataView {
+class SurveyView extends DataView<ArrayBuffer> {
  rows?:Int32Array
  candidates(start:number,end:number,z:number){
   const rows=this.rows??=new Int32Array(16*32),base=((start>>4)&15)*32
