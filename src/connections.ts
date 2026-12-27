@@ -36,6 +36,7 @@ const names=['Sedan','SUV','Hatchback','Sports car']
 
 import {exchangeContact} from './city-state.ts'
 export class Connections {
+  classifieds?:{open:()=>void,key:(e:KeyboardEvent)=>boolean,leave:()=>void}
   voice?:{turn:(actor:Person,line:Reference,valid:()=>boolean)=>void,advance:()=>void,close:()=>void}
   mobile?:ReturnType<typeof import('./things/phone-network-and-numbers/live.ts').mobile>
   remote(){return this.mobile?.remote()??true}
@@ -43,6 +44,7 @@ export class Connections {
   // Set by ground-material-behaviour. Share of the usual reach at which the
   // player's last step is heard, or undefined where the ground says nothing.
   stepCarry?:()=>number|undefined
+  dating?:{topic:(id:string|number,choices:Choice[],valid:()=>boolean)=>void,inbox:(choices:Choice[])=>void,qa?:object}
   numbers?:{
     offer:(target:string|number,origin:'books'|'job'|'meeting')=>(()=>import('./things/phone-network-and-numbers/network.ts').Receipt|undefined)|undefined
     finish:(receipt?:import('./things/phone-network-and-numbers/network.ts').Receipt)=>string
@@ -224,6 +226,7 @@ export class Connections {
   private calling=0
   private reviewing=false
   close(voluntary=false){
+    this.classifieds?.leave()
     const handset=this.open&&this.panel.classList.contains('handset')
     if(voluntary&&this.open)this.feedback?.('phone','close',handset?'phone-lower':'back')
     this.removeDetails?.();this.removeDetails=undefined
@@ -526,7 +529,7 @@ export class Connections {
           value2:verbatim(d.keys.includes(car.parking!.key)?'Member':'$12 access')}):
         fixed('connections.line.no-parked-cars-nearby'),
       ref('connections.line.courier-work-count-orders-completed',{count:d.jobs})
-    ],[choice(label('phone.home.jobs'),()=>this.jobs()),choice(label('phone.home.back'),()=>this.phone()),choice(label('connections.choice.used-laptops'),()=>this.devices.search(true)),choice(label('connections.choice.used-phones'),()=>this.devices.search(false)),choice(label('connections.choice.search-by-location'),()=>this.devices.nearby())])
+    ],[choice(label('phone.home.jobs'),()=>this.jobs()),choice(label('phone.home.back'),()=>this.phone()),choice(label('connections.choice.used-laptops'),()=>this.devices.search(true)),choice(label('connections.choice.used-phones'),()=>this.devices.search(false)),choice(label('connections.choice.search-by-location'),()=>this.devices.nearby()),...this.classifieds?[choice(ref('city.dialog.original',{value:verbatim('Classifieds')}),this.classifieds.open)]:[]])
   }
   private direction(q:Point){
     const angle=wrap(Math.atan2(this.p.x-q.x,this.p.z-q.z)-this.cam.yaw)
@@ -751,6 +754,7 @@ export class Connections {
     this.state.residents?.line(id,line??greeting,opening)
     this.state.save()
     if(!line)this.numbers?.topic(id,choices,()=>this.speaking(r))
+    if(!line)this.dating?.topic(id,choices,()=>this.speaking(r))
     this.show(ref('connections.heading.resident',{name:literal(firstName(id)),
       trust:mem.trust<0?'wary':mem.trust?'friendly':'nearby'}),line??reply,choices)
     if(speech&&r.actor)this.voice?.turn(r.actor.person,speech,()=>this.speaking(r))

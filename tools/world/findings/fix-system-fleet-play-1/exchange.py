@@ -27,4 +27,4 @@ for i in [-1,1]:
     piece('Button', (i*.023,-.063,.025), (.018,.011,.002), (.48,.51,.53))
     piece('Blade', (i*.023,-.118,.015), (.008,.04,.003), (.63,.67,.7))
 bpy.ops.wm.save_as_mainfile(filepath=str(Path(__file__).with_suffix('.blend')))
-bpy.ops.export_scene.gltf(filepath=str(Path.cwd()/'public/assets/fleet-exchange.glb'),export_apply=True)
+bpy.ops.export_scene.gltf(filepath=str(Path.cwd()/'public/assets/fleet-exchange.glb'),export_apply=True,export_texcoords=False)

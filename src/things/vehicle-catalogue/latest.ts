@@ -1,1 +1,1 @@
-export const latest='fa1e618fff02be72b4bf5480ab90d1d8e317e02b6ff0d5043bb2f74905e90f59'
+export const latest='2bbf98a5c7e2a85124810562da460f297634574e26be49adc36179239fcb3d2f'

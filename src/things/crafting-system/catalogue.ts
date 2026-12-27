@@ -40,9 +40,13 @@ export type Station={
   deposit?:{unit:string,slot:string},bay?:Bay,
   // A refundable deposit held by the owner in exchange for access.
   rental?:{owner:string,cents:number},
+  // Canonical specialist terms. Undefined leaves the ordinary bill unchanged.
+  process?:(request:{actor:string,station:string,product:string,route:string,units:readonly string[],pinned?:string,loaded?:boolean})=>
+    {drawing:string}|{reason:string}|undefined
   // Seconds this station needs for one run of a machine route.
   run?:(product:string,route:string)=>number|undefined,
   // Read before every stroke. The tip is the tool's distance from the work point in metres.
+  guard?:(actor:string,job:string)=>string|{contact:()=>boolean,release:()=>void}
   sample?:(actor:string,stroke:number)=>Sample|undefined
 }
 export type Work={actor:string,unit:string,use:string,effect:Effect,quality:number,grade:string}

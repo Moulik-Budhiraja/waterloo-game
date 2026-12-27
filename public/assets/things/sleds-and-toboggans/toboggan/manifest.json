@@ -1,0 +1,688 @@
+{
+  "version": 1,
+  "item": "sleds-and-toboggans",
+  "model": "toboggan",
+  "reference": "bench",
+  "origin": "ground",
+  "seed": 138,
+  "budget": "prop",
+  "inputs": [
+    {
+      "path": "tools/things/sleds-and-toboggans/build.py",
+      "sha256": "2c0534040bf4d11ae3e29d629258d4789eac18edd65f34e7b41438b104f42abb"
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://www.canadiantire.ca/en/pdp/torpedo-sled-48-in-0820083p.html",
+      "date": "2026-12-26",
+      "dimensions": [
+        0.54,
+        0.145,
+        1.17
+      ]
+    }
+  ],
+  "variants": [
+    {
+      "id": "stock",
+      "tint": {},
+      "outputs": [
+        "stock-l0.glb",
+        "stock-l1.glb",
+        "stock-l2.glb"
+      ]
+    }
+  ],
+  "levels": [
+    {
+      "bounds": [
+        0.54,
+        0.145,
+        1.17
+      ],
+      "maxInstances": 106,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        0.54,
+        0.145,
+        1.17
+      ],
+      "maxInstances": 106,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        0.54,
+        0.145,
+        1.17
+      ],
+      "maxInstances": 106,
+      "eligible": false
+    }
+  ],
+  "parts": [
+    {
+      "id": "body",
+      "parent": null,
+      "slots": [
+        "plastics"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 1.52,
+      "anchor": "free",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "piece-0",
+          "type": "box",
+          "center": [
+            0,
+            0.018000000000000002,
+            0.09499999999999997
+          ],
+          "size": [
+            0.5,
+            0.012,
+            0.98
+          ],
+          "rotation": [
+            -1.0,
+            0,
+            0,
+            6.123233995736766e-17
+          ]
+        },
+        {
+          "id": "piece-1",
+          "type": "box",
+          "center": [
+            0,
+            0.019162490535604558,
+            -0.4135335805915322
+          ],
+          "size": [
+            0.5,
+            0.012,
+            0.03714000505052138
+          ],
+          "rotation": [
+            -0.9995095468148636,
+            0,
+            0,
+            0.03131558439413361
+          ]
+        },
+        {
+          "id": "piece-2",
+          "type": "box",
+          "center": [
+            0,
+            0.02376777881867171,
+            -0.4498885066662157
+          ],
+          "size": [
+            0.5,
+            0.012,
+            0.03630169203548359
+          ],
+          "rotation": [
+            -0.9954512913126982,
+            0,
+            0,
+            0.09527185641038834
+          ]
+        },
+        {
+          "id": "piece-3",
+          "type": "box",
+          "center": [
+            0,
+            0.03280137673876316,
+            -0.4841340982115458
+          ],
+          "size": [
+            0.5,
+            0.012,
+            0.03469944698586759
+          ],
+          "rotation": [
+            -0.9865742524564894,
+            0,
+            0,
+            0.16331333194175848
+          ]
+        },
+        {
+          "id": "piece-4",
+          "type": "box",
+          "center": [
+            0,
+            0.04591612819390988,
+            -0.5149543163495842
+          ],
+          "size": [
+            0.5,
+            0.012,
+            0.032487157764916105
+          ],
+          "rotation": [
+            -0.9711478193897345,
+            0,
+            0,
+            0.23847832793476967
+          ]
+        },
+        {
+          "id": "piece-5",
+          "type": "box",
+          "center": [
+            0,
+            0.06260804064052794,
+            -0.5411647573814639
+          ],
+          "size": [
+            0.5,
+            0.012,
+            0.029908740436147066
+          ],
+          "rotation": [
+            -0.9460535231453466,
+            0,
+            0,
+            0.32401038771045154
+          ]
+        },
+        {
+          "id": "piece-6",
+          "type": "box",
+          "center": [
+            0,
+            0.08223565324422613,
+            -0.5617581687573141
+          ],
+          "size": [
+            0.5,
+            0.012,
+            0.027311106769853336
+          ],
+          "rotation": [
+            -0.9063344892579168,
+            0,
+            0,
+            0.4225609939187372
+          ]
+        },
+        {
+          "id": "piece-7",
+          "type": "box",
+          "center": [
+            0,
+            0.1040446878599363,
+            -0.5759431572268792
+          ],
+          "size": [
+            0.5,
+            0.012,
+            0.02514230159472833
+          ],
+          "rotation": [
+            -0.8455873379635239,
+            0,
+            0,
+            0.5338371042516258
+          ]
+        },
+        {
+          "id": "piece-8",
+          "type": "box",
+          "center": [
+            0,
+            0.12719703551802422,
+            -0.5831746016383068
+          ],
+          "size": [
+            0.5,
+            0.012,
+            0.02388656942649179
+          ],
+          "rotation": [
+            -0.7592229213447647,
+            0,
+            0,
+            0.65083066592219
+          ]
+        },
+        {
+          "id": "piece-9",
+          "type": "box",
+          "center": [
+            0,
+            0.079,
+            0.575
+          ],
+          "size": [
+            0.5,
+            0.132,
+            0.02
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "piece-10",
+          "type": "box",
+          "center": [
+            0,
+            0.027,
+            0.245
+          ],
+          "size": [
+            0.37,
+            0.006,
+            0.39
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "piece-11",
+          "type": "box",
+          "center": [
+            0,
+            0.027,
+            -0.215
+          ],
+          "size": [
+            0.37,
+            0.006,
+            0.39
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "piece-12",
+          "type": "box",
+          "center": [
+            -0.15,
+            0.006,
+            0.075
+          ],
+          "size": [
+            0.018,
+            0.012,
+            0.98
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "piece-13",
+          "type": "box",
+          "center": [
+            -0.26,
+            0.083,
+            0
+          ],
+          "size": [
+            0.02,
+            0.124,
+            1.17
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "piece-14",
+          "type": "box",
+          "center": [
+            0.15,
+            0.006,
+            0.075
+          ],
+          "size": [
+            0.018,
+            0.012,
+            0.98
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "piece-15",
+          "type": "box",
+          "center": [
+            0.26,
+            0.083,
+            0
+          ],
+          "size": [
+            0.02,
+            0.124,
+            1.17
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "body",
+      "replacement": null
+    },
+    {
+      "id": "handles",
+      "parent": null,
+      "slots": [
+        "plastics"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0.38,
+      "anchor": "free",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "piece-0",
+          "type": "box",
+          "center": [
+            -0.235,
+            0.091,
+            0.285
+          ],
+          "size": [
+            0.016,
+            0.008,
+            0.132
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "piece-1",
+          "type": "box",
+          "center": [
+            -0.248,
+            0.088,
+            0.22699999999999998
+          ],
+          "size": [
+            0.04200000000000002,
+            0.014,
+            0.016
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "piece-2",
+          "type": "box",
+          "center": [
+            -0.248,
+            0.088,
+            0.34299999999999997
+          ],
+          "size": [
+            0.04200000000000002,
+            0.014,
+            0.016
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "piece-3",
+          "type": "box",
+          "center": [
+            0.235,
+            0.091,
+            0.285
+          ],
+          "size": [
+            0.016,
+            0.008,
+            0.132
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "piece-4",
+          "type": "box",
+          "center": [
+            0.248,
+            0.088,
+            0.22699999999999998
+          ],
+          "size": [
+            0.04200000000000002,
+            0.014,
+            0.016
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "piece-5",
+          "type": "box",
+          "center": [
+            0.248,
+            0.088,
+            0.34299999999999997
+          ],
+          "size": [
+            0.04200000000000002,
+            0.014,
+            0.016
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "handles",
+      "replacement": null
+    }
+  ],
+  "slots": [
+    {
+      "id": "plastics"
+    }
+  ],
+  "sockets": [
+    {
+      "id": "grip-left",
+      "part": "handles",
+      "size": [
+        0.016,
+        0.008,
+        0.1
+      ],
+      "center": [
+        -0.235,
+        0.095,
+        0.285
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "grip-right",
+      "part": "handles",
+      "size": [
+        0.016,
+        0.008,
+        0.1
+      ],
+      "center": [
+        0.235,
+        0.095,
+        0.285
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "seat-0",
+      "part": "body",
+      "size": [
+        0.32,
+        0.001,
+        0.42
+      ],
+      "center": [
+        0,
+        0.03,
+        0.245
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "seat-1",
+      "part": "body",
+      "size": [
+        0.32,
+        0.001,
+        0.42
+      ],
+      "center": [
+        0,
+        0.03,
+        -0.215
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ],
+  "clips": [],
+  "joints": [],
+  "files": {
+    "stock-l0.glb": {
+      "sha256": "ed17823bb7daf6e7d96ce0d79e004f4b4a35eb6e1e97a2727feaddb23eb19a81",
+      "bytes": 31916,
+      "textureBytes": 0,
+      "parts": {
+        "body": {
+          "triangles": 328,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "handles": {
+          "triangles": 168,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        }
+      }
+    },
+    "stock-l1.glb": {
+      "sha256": "8d364913d542abe25ec3ef3b7d7f3cd973a7d3962d4bc09e1724914c226933eb",
+      "bytes": 31916,
+      "textureBytes": 0,
+      "parts": {
+        "body": {
+          "triangles": 328,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "handles": {
+          "triangles": 168,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        }
+      }
+    },
+    "stock-l2.glb": {
+      "sha256": "ab85fb1297decdf283da3ecfc511a0b2ae92308057699c560ec0775ca2d1ad8f",
+      "bytes": 18180,
+      "textureBytes": 0,
+      "parts": {
+        "body": {
+          "triangles": 256,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "handles": {
+          "triangles": 0,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        }
+      }
+    }
+  }
+}

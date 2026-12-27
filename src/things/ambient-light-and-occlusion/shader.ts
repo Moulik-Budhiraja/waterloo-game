@@ -8,9 +8,13 @@ import * as T from 'three'
 import type {Graphics} from '../../graphics.ts'
 import {width,height,cells,span,scale,step} from './atlas.ts'
 
+// The finish atlas already supplies cloth, countertops and terrazzo to
+// every material. Only these three maps need layers for ambient light.
+const layers=[['gravel','streetTex'],['earth','earthTex'],['cement','stoneTex']] as const
+export const substrateBytes=layers.length*4*(4*512*512-1)/3
 export function substrates(gfx:Graphics){
-  const {gravel,earth,cement}=gfx.textures
-  return surfaceLayers(gravel,earth,cement)
+  const [first,...rest]=layers.map(([name])=>gfx.textures[name])
+  return surfaceLayers(first,...rest)
 }
 
 export const response=`
@@ -121,12 +125,14 @@ export function materialBinding(m:T.Material,values:Uniforms,qa:boolean,air?:Gra
     Object.assign(s.uniforms,values)
     const kind=tracked.get(m)?.kind
     if(ground||kind==='rooms'||kind==='built'){
-      s.fragmentShader=`uniform highp sampler2DArray ambientSoil;
-        vec4 ambientAggregate(vec2 p){return texture(ambientSoil,vec3(p,0.));}
-        vec4 ambientCement(vec2 p){return texture(ambientSoil,vec3(p,2.));}
-        vec4 ambientEarth(vec2 p){return texture(ambientSoil,vec3(p,1.));}
-      `+s.fragmentShader.replaceAll('texture2D(streetTex,','ambientAggregate(').replaceAll('texture2D(earthTex,','ambientEarth(')
-        .replaceAll('texture2D(stoneTex,','ambientCement(')
+      let header='uniform highp sampler2DArray ambientSoil;\n'
+      for(const [i,[,sampler]] of layers.entries()){
+        const call='texture2D('+sampler+','
+        if(!s.fragmentShader.includes(call))continue
+        header+=`vec4 ambientLayer${i}(vec2 p){return texture(ambientSoil,vec3(p,${i}.));}\n`
+        s.fragmentShader=s.fragmentShader.replaceAll(call,`ambientLayer${i}(`)
+      }
+      s.fragmentShader=header+s.fragmentShader
     }
     const inject=radiance(s.fragmentShader)
     s.fragmentShader=receivers(s.fragmentShader,m).replace(/void main\s*\(\s*\)\s*\{/,token=>inject+'\n'+token)
@@ -164,7 +170,7 @@ export function materialBinding(m:T.Material,values:Uniforms,qa:boolean,air?:Gra
       }
       #include <opaque_fragment>`)
   }
-  const cache=()=>(key===T.Material.prototype.customProgramCacheKey?original:key.call(m))+'-ambient-v2-'+(tracked.get(m)?.kind??roles.get(m)??m.type)+(qa?'-qa':'')
+  const cache=()=>(key===T.Material.prototype.customProgramCacheKey?original:key.call(m))+'-ambient-v3-'+(tracked.get(m)?.kind??roles.get(m)??m.type)+(qa?'-qa':'')
   function restore(){
     if(m.onBeforeCompile===wrapped)m.onBeforeCompile=compile
     if(m.customProgramCacheKey===cache)m.customProgramCacheKey=key

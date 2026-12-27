@@ -11,14 +11,15 @@ import {conformance} from './conformance.mjs'
 import {recipes,rebuild} from './rebuild.mjs'
 import {reference} from './review.mjs'
 import {build} from './asset.mjs'
-import {things,published,owners} from './owners.mjs'
+import {things,published,owners,itemExports} from './owners.mjs'
 
 const court='assets/campus-bench.glb'
 const fields=['meshes','nodes','skins','animations','images']
 const save=(path,value)=>writeFileSync(path,JSON.stringify(value,null,2))
 function walk(root,prefix=''){
   return readdirSync(join(root,prefix),{withFileTypes:true}).flatMap(d=>{
-    const p=join(prefix,d.name)
+    // Registry keys are public URLs, not native filesystem paths.
+    const p=prefix?prefix+'/'+d.name:d.name
     if(d.isSymbolicLink())throw Error('Unsupported link '+p)
     return d.isDirectory()?walk(root,p):/\.glb$/i.test(p)?[p]:[]
   }).sort()
@@ -41,7 +42,7 @@ function selectors(path,g){
   return [...groups.values()]
 }
 function inspect(path,b,model){
-  const {g,bin,canonical}=unpack(b,!model)
+  const {g,bin,canonical}=unpack(b,!model,model?.asset)
   const nodes=Array(g.nodes.length).fill(null)
   function visit(i,parent,world){
     const n=g.nodes[i]
@@ -52,7 +53,9 @@ function inspect(path,b,model){
     const parts=[]
     if(n.mesh!==undefined)for(const p of g.meshes[n.mesh].primitives){
       const positions=g.accessors[p.attributes.POSITION]
-      assert.equal(p.mode??4,4)
+      // This is a morph lookup keyed by vertex, not a triangle draw.
+      const lookup=path===things+'melee-punching/fists.glb'&&p.mode===0&&p.attributes._INDEX!==undefined&&p.targets?.length
+      if(!lookup)assert.equal(p.mode??4,4)
       if(p.material!==undefined)assert(g.materials[p.material])
       const index=p.indices===undefined?null:g.accessors[p.indices]
       if(p.indices!==undefined){
@@ -65,8 +68,11 @@ function inspect(path,b,model){
         }
       }
       const count=index?.count??positions.count
-      assert.equal(count%3,0)
-      parts.push({...p,triangles:count/3})
+      if(lookup)parts.push({...p,triangles:0,points:count})
+      else{
+        assert.equal(count%3,0)
+        parts.push({...p,triangles:count/3})
+      }
     }
     nodes[i]={...n,parent,world:matrix.elements,parts}
     for(const child of n.children??[])visit(child,i,matrix)
@@ -91,11 +97,12 @@ function inspect(path,b,model){
 }
 export function scan(root='public',registry,tools){
   const found=registry?{errors:[]}:published(root,tools)
-  registry??=owners(found.models)
-  const paths=walk(root),missing=[],duplicates=[],removed=[],files=[],{errors}=found
+  registry??=[...owners(found.models),...tools?[]:itemExports()]
+  const byPath=Map.groupBy(registry,([p])=>p)
+  const paths=walk(root),seen=new Set(paths),missing=[],duplicates=[],removed=[],files=[],{errors}=found
   const counts=Object.fromEntries(fields.map(k=>[k,0]))
   for(const path of paths){
-    const entries=registry.filter(([p])=>p===path)
+    const entries=byPath.get(path)??[]
     if(!entries.length)missing.push(path)
     if(entries.length>1)duplicates.push(path)
     try{
@@ -106,7 +113,7 @@ export function scan(root='public',registry,tools){
       files.push({path,script,kind,...model&&{model:model.key,level:model.level,reference:model.asset.reference},...data})
     }catch(e){errors.push({path,error:e.message})}
   }
-  for(const [p] of registry)if(!paths.includes(p))removed.push(p)
+  for(const [p] of registry)if(!seen.has(p))removed.push(p)
   return {paths,counts,missing,duplicates,removed,errors,files}
 }
 export function courtTotals(){
@@ -137,7 +144,8 @@ export function fixture(out){
 // build.mjs makes that comparison itself unless it is told to publish.
 async function compare(out,signal){
   const {models}=published(),failed=new Map(),shared=Map.groupBy(models.filter(m=>m.script.endsWith('.mjs')),m=>m.script)
-  for(const {key} of models.filter(m=>m.script.endsWith('.py'))){
+  for(const {key,script,family} of models.filter(m=>m.script.endsWith('.py'))){
+    if(family){failed.set(key,'Requires item-specific rebuild: '+script);continue}
     try{await build(key,join(out,'models',key),{compare:true,signal})}
     catch(e){signal.throwIfAborted();failed.set(key,e.message)}
   }
@@ -158,7 +166,7 @@ async function compare(out,signal){
 export async function audit(out,signal){
   const result=scan()
   save(join(out,'catalogue.json'),result)
-  const paths=readdirSync('public',{recursive:true}).filter(p=>/\.glb$/i.test(p)).sort()
+  const paths=readdirSync('public',{recursive:true}).filter(p=>/\.glb$/i.test(p)).map(p=>p.replaceAll('\\','/')).sort()
   assert.deepEqual(result.paths,paths)
   const counts=Object.fromEntries(fields.map(k=>[k,0]))
   for(const p of paths){
@@ -182,6 +190,7 @@ export async function audit(out,signal){
   const failures=[]
   for(const f of result.files){
     const reasons=[]
+    if(f.kind==='item')reasons.push('Requires item-specific rebuild: '+f.script)
     const check=checks[f.path]
     if(check&&!check.matches)reasons.push(check.script.endsWith('/recover.py')?'Missing independent source':'Rebuild mismatch')
     if(rebuilt.has(f.model))reasons.push('Rebuild mismatch: '+rebuilt.get(f.model))

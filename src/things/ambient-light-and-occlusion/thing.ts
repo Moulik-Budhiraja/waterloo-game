@@ -21,7 +21,7 @@ import type {TimeOfDayLighting} from '../time-of-day-lighting/index.ts'
 import {bind,scope,registerCost,startup} from '../performance-budget/index.ts'
 import {views,type Draw} from './view.ts'
 import {texture,span,type Atlas} from './atlas.ts'
-import {bindMaterial,materialBinding,substrates,uniforms} from './shader.ts'
+import {bindMaterial,materialBinding,substrates,substrateBytes,uniforms} from './shader.ts'
 import {sample} from './read.ts'
 import {actors,contactWriter,separation,type Segment} from './motion.ts'
 import {request,standby,type Result} from './request.ts'
@@ -92,7 +92,7 @@ export default {
       if(closed||lost||ctx.signal.aborted)throw new DOMException('Ambient stopped','AbortError')
     }
     function bytes(){
-      return (cache?.data.byteLength??0)+(u.ambientSoil.value?4194300:0)
+      return (cache?.data.byteLength??0)+(u.ambientSoil.value?substrateBytes:0)
     }
     function release(){
       cancel();cast=undefined;resident=[];objects=[];parked.clear();generation++;dirty=true;commit=''

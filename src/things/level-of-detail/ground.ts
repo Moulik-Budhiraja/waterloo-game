@@ -12,8 +12,10 @@ export function runs(g:BufferGeometry){
   }
   return blocks
 }
-export function range(blocks:ReturnType<typeof runs>,eye:Camera){
-  const f=new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse))
+export function eyePlanes(eye:Camera){
+  return new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse))
+}
+export function range(blocks:ReturnType<typeof runs>,eye:Camera,f=eyePlanes(eye)){
   const first=blocks.findIndex(b=>f.intersectsBox(b.box))
   if(first<0)return null
   let last=blocks.length-1
@@ -70,7 +72,7 @@ export function tile(mesh:Mesh,camera:Camera){
     g.setDrawRange(original.start,original.count)
     after.apply(this,args)
   }
-  return {selected,update(){return selected.span=range(blocks,camera)},dispose(){
+  return {selected,update(planes?:Frustum){return selected.span=range(blocks,camera,planes)},dispose(){
     mesh.onBeforeRender=before;mesh.onAfterRender=after
   }}
 }

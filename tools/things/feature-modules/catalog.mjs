@@ -2,7 +2,9 @@ import {lstatSync,readdirSync,readFileSync} from 'node:fs'
 import {resolve,join} from 'node:path'
 import ts from 'typescript'
 
-export const isCatalog=file=>/(^|\/)things\/feature-modules\/catalog\.ts$/.test(file)
+// esbuild sends native absolute paths; replay handlers also pass URL paths.
+const catalogPath=/(^|[\\/])things[\\/]feature-modules[\\/]catalog\.ts$/
+export const isCatalog=file=>catalogPath.test(file)
 function stat(path){
   const info=lstatSync(path,{throwIfNoEntry:false})
   if(info?.isSymbolicLink())throw Error(path+': symlink on feature discovery path')
@@ -49,7 +51,7 @@ export function catalogSource(root=process.cwd()){
 
 export function catalogPlugin(root=process.cwd()){
   return {name:'feature-modules',setup(build){
-    build.onLoad({filter:/things\/feature-modules\/catalog\.ts$/},()=>({
+    build.onLoad({filter:catalogPath},()=>({
       contents:catalogSource(root),loader:'ts',resolveDir:resolve(root,'src/things/feature-modules')
     }))
   }}

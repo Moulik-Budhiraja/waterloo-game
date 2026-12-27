@@ -9,7 +9,7 @@ import type {Layout} from '../../layout.ts'
 import {engWorld,engSeam} from '../../eng-plan.ts'
 import {key} from '../world-streaming/index.ts'
 import {district} from './area.ts'
-import {compatible,edge,tile} from './ground.ts'
+import {compatible,edge,eyePlanes,tile} from './ground.ts'
 import type {Detail,Part} from './index.ts'
 import type {View} from './policy.ts'
 
@@ -170,18 +170,22 @@ export class Street{
       const a=edge(west.geometry,0),b=edge(east.geometry,0)
       this.seam={west:west.geometry,east:east.geometry,a,b,valid:compatible(a,b)}
     }
+    // All Terrain tiles use immutable world-space geometry. Clip only whole
+    // off-camera runs, never resample a border or change the shadow pass.
+    const planes=eyePlanes(camera)
     for(const [id,{mesh}] of terrain.tiles){
       const [x,z]=id.split('_').map(Number)
       const p=this.bind('ground',id,mesh,x*256,z*256)
-      if(mesh!==west&&mesh!==east)continue
       let t=this.tiles.get(id)
       if(!t){
         const binding=tile(mesh,camera)
         this.tiles.set(id,t=binding)
         p.apply=level=>{binding.selected.enabled=level===1}
-        p.levels.push({...p.levels[0],level:1,proof:v=>['fine','touch'].includes(v.profile)&&v.pass==='eye'&&!!this.seam?.valid&&(!this.force||this.force===id)&&!!binding.selected.span})
+        const seamTile=id==='-1_0'||id==='0_0'
+        p.levels.push({...p.levels[0],level:1,proof:v=>['fine','touch'].includes(v.profile)&&v.pass==='eye'&&
+          (!seamTile||!!this.seam?.valid)&&(!this.force||this.force===id)&&!!binding.selected.span})
       }
-      const span=t.update()
+      const span=t.update(planes)
       p.levels[1].triangles=span?span.count/3:p.levels[0].triangles
     }
     this.previous.length=this.cursor

@@ -1,6 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {guard,next,queued,samples} from './timing.ts'
+import {guard,next,queued,samples,interrupted} from './timing.ts'
+
+test('the pane cut at contact leaves the guard intact, but a new blow still interrupts',()=>{
+  const stroke={start:6080}
+  assert(!interrupted(stroke,6.08))
+  assert(interrupted(stroke,6.17))
+  assert(interrupted(stroke,6.18))
+  stroke.cut=6.18
+  for(let t=6190;t<=stroke.start+guard[0];t+=10)assert(!interrupted(stroke,6.18))
+  assert(interrupted(stroke,6.19))
+})
 
 test('each straight owns a half-open 150 ms queue, the hook owns none',()=>{
   for(const i of [0,1,2]){

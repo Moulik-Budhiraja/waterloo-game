@@ -7,6 +7,7 @@ import {bindFurniture} from './things/level-of-detail/furnishings.ts'
 import {fleetViews} from './things/level-of-detail/fleet.ts'
 import {plantViews} from './things/level-of-detail/plants.ts'
 import {shareSceneUniforms} from './scene-uniforms.ts'
+import {classifiedsQA} from './things/classifieds-and-marketplace/registry.ts'
 import {labs as timetableLabs} from './things/grt-network-and-timetables/thing.ts'
 import {labs as grtLabs} from './things/grt-bus-fleet/thing.ts'
 import {checkoutCase} from './things/checkout-counters-and-tills/view.ts'
@@ -796,7 +797,7 @@ async function start(){
   const events:unknown[]=[]
   let current=waterloo.value
   hud.lift=lift
-  lift.filter=e=>{if(!controls.filter)return false;controls.filter(e);return true}
+  lift.filter=e=>{if(city.classifieds?.key(e))return true;if(!controls.filter)return false;controls.filter(e);return true}
   if(run)run.clock.sample=seconds=>bridge(city)?.api.sampleDuty(seconds)
   navigationTraffic.set(crowd,traffic)
   residentWorlds.set(crowd,{traffic,care:pets.s})
@@ -1430,7 +1431,10 @@ async function start(){
       if(current()){
         bridge(city)?.cancel()
         city.notify(words('main.notice.travel-unavailable-try-again'))
+        // The flight borrowed the chase camera. Recompute its ground pose
+        // before presenting the recovery frame, even while the map is paused.
         chase.place(chase.yaw,chase.pitch)
+        update(0,true)
         render()
       }
     }finally{
@@ -1522,6 +1526,11 @@ async function start(){
     },
     get animals(){return behaviourLabs.get(city)?.api},
     get perception(){return perceptionWorlds.get(city)},
+    get datingQA(){
+      const qa=city.dating?.qa
+      const resident=residentQA(city,camera,render,()=>{freeze=true},async()=>{host.stop();await host.start()})
+      return qa&&{...qa,pin:resident?.pin,renderPair:resident?.renderPair,reload:()=>location.reload()}
+    },
     get messagingQA(){
       const qa=city.devices.conversations?.qa
       const resident=residentQA(city,camera,render,()=>{freeze=true},async()=>{host.stop();await host.start()})
@@ -1573,6 +1582,7 @@ async function start(){
     get pickupQA(){return pickupQA.get(city)},
     get gripQA(){return gripQA(city,render)},
     get meleeQA(){return city.melee?.qa},
+    get classifiedsQA(){return classifiedsQA.get(city)},
     get inventoryQA(){return inventoryQA(city,render)},
     get clockQA(){return clockQA(city)},
     get timetableQA(){return timetableQA(city,camera,render)},

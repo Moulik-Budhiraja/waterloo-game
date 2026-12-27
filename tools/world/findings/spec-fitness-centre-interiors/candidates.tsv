@@ -1,0 +1,44 @@
+city	screen	source	name	sport	landmark	provisional	address	first_lon_lat
+Kitchener	dojo	node/12849771464	Karate Olympic Centre	karate	no	combat	-	-80.4502188,43.4690013
+Kitchener	dojo	node/13800194670	Volpe Martial Arts	-	no	combat	3	-80.5191851,43.4465538
+Kitchener	dojo	node/13869860180	Classical Martial Arts Centre	-	no	combat	300 Gage Avenue 6	-80.5170992,43.4457952
+Kitchener	dojo	node/7641668278	TKO Fighting Arts	kickboxing	no	combat	300 Mill Street	-80.4845526,43.4365043
+Kitchener	dojo	node/8641613507	Octa	martial_arts	no	combat	248 Stirling Avenue South 5-6	-80.4858148,43.4404579
+Kitchener	fitness	node/10241308807	Midtown Yoga KW	yoga	yes	mat	663 Belmont Avenue West	-80.517779,43.4526826
+Kitchener	fitness	node/11225996199	LImitless Performance	-	no	training	-	-80.4575732,43.4652515
+Kitchener	fitness	node/13335050171	The Branches Yoga	yoga	no	mat	-	-80.4797403,43.4543597
+Kitchener	fitness	node/13800377769	Polsky's Strength & Conditioning	-	no	training	5	-80.5168766,43.4472417
+Kitchener	fitness	node/14362846701	Anytime Fitness	-	no	club	720 Westmount Road East	-80.4998972,43.4175967
+Kitchener	fitness	node/2508919554	GoodLife Fitness	-	no	club	589 Fairway Road South	-80.4473555,43.4192087
+Kitchener	fitness	node/2619230216	Anytime Fitness	-	no	club	-	-80.4437207,43.4702436
+Kitchener	fitness	node/4354439328	Crunch Fitness	-	no	club	777 Weber Street East	-80.4607649,43.4387165
+Kitchener	fitness	node/6566599501	Playgrounds Movement Training Centre	parkour	no	review	907 Frederick Street 10	-80.4575142,43.4654547
+Kitchener	fitness	node/7090053809	Personal Edge Training	-	yes	training	417 King Street West 5	-80.4970274,43.4521149
+Kitchener	fitness	node/7373614593	F45 Training	-	no	training	137 Glasglow Street 590	-80.5130861,43.4498938
+Kitchener	fitness	node/7377201572	F45 Training	-	yes	training	4336 King Street East	-80.3960341,43.4075031
+Kitchener	fitness	node/7431799858	Cyclone Spin Studio	spinning	yes	spin	305 King Street West 103	-80.4950016,43.4515741
+Kitchener	fitness	node/7857830098	Planet Fitness	-	no	club	-	-80.4804449,43.4136375
+Kitchener	fitness	node/8784361310	The Attic	yoga	no	mat	-	-80.4898445,43.449969
+Kitchener	fitness	node/9525491153	Redline Conditioning	-	no	training	675 Queen Street South 110	-80.4956547,43.4418286
+Kitchener	fitness	way/149329652	Grand River Rocks & Go Bananas	climbing	no	review	264 Victoria Street North	-80.4866688,43.4575094
+Kitchener	fitness	way/207115539	GoodLife Fitness	-	no	club	-	-80.5024039,43.4042685
+Kitchener	name	node/12790594587	Canadian Martial Arts Centre	-	no	combat	-	-80.4905528,43.4445694
+Waterloo	dojo	node/12881056594	Gentle Arts Dojo	-	yes	combat	14a	-80.523571,43.4633064
+Waterloo	dojo	node/5284220066	Shamuon Generation of Martial Arts	kung_fu;martial_arts;karate;kickboxing	no	combat	550 Parkside Drive D3	-80.5422065,43.4941931
+Waterloo	fitness	node/10774536633	Hauser Fitness Centre	fitness	no	review	-	-80.5326954,43.4642306
+Waterloo	fitness	node/11190737921	Fit4Less	-	no	club	-	-80.5511542,43.4965675
+Waterloo	fitness	node/12885284071	Spinco	cycling	no	spin	113	-80.5230595,43.4629537
+Waterloo	fitness	node/12885564360	hustl+flow	yoga;boxing;pilates;weightlifting	no	mixed	-	-80.5214462,43.4624896
+Waterloo	fitness	node/12956906001	Foundation Fitness	-	yes	training	496 Albert Street	-80.5404208,43.4867357
+Waterloo	fitness	node/13520863041	Salt Secret Waterloo	spa	no	review	55 Erb Street East 113	-80.5185623,43.4649193
+Waterloo	fitness	node/2780200892	Orangetheory Fitness	-	yes	training	450 Columbia Street West 18-20	-80.5690738,43.4681564
+Waterloo	fitness	node/308703125	Fit4Less	-	yes	club	-	-80.5560374,43.4528647
+Waterloo	fitness	node/4092747162	The Bright Side Studio	-	no	mat	55 Erb Street East 103	-80.5187051,43.4653606
+Waterloo	fitness	node/4211187873	Crunch Fitness	-	no	club	-	-80.5432066,43.4958298
+Waterloo	fitness	node/6159574992	Movementality	-	no	mat	188 King Street South A	-80.5187935,43.4603078
+Waterloo	fitness	node/7797898022	Club Pilates	pilates	no	mat	-	-80.5748715,43.4463467
+Waterloo	fitness	way/172973110	Movati Athletic	-	yes	club	405 The Boardwalk	-80.5663749,43.4382405
+Waterloo	fitness	way/69013068	Anytime Fitness	-	yes	club	75 Weber Street North	-80.513701,43.4703813
+Waterloo	fitness	way/69013076	GoodLife Fitness	-	yes	club	270 Weber Street North	-80.5201429,43.4797124
+Waterloo	name	node/2302078631	The Whip Boxing Academy	-	no	combat	178 Weber Street North	-80.5162239,43.4760077
+Waterloo	sport	node/4211196358	Karate Japan Martial Arts Centre	martial_arts	no	combat	-	-80.536783,43.5006916

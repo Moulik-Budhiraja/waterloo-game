@@ -14,6 +14,14 @@ test('root cycles and court models include every reachable node once',()=>{
   for(const f of inventory.files)assert.deepEqual(f.qualifiedReductions,[])
 })
 
+test('shared item exporters retain their declared authoring script and level',()=>{
+  for(const [path,script] of [['teaching-lab-kit/sink','lab.py'],['tabletop-and-bar-games-equipment/dart','bar.py'],['sleds-and-toboggans/wood','build.py']]){
+    const group=inventory.files.filter(f=>f.model===path)
+    assert.deepEqual(group.map(f=>f.level),[0,1,2])
+    for(const f of group)assert.equal(f.script,join('tools/things',path.split('/')[0],script))
+  }
+})
+
 test('coverage and duplication are independent of the filesystem scan',()=>{
   const r=scan('public',[['cycles.glb','first'],['cycles.glb','second'],['deleted.glb','third']])
   assert.deepEqual(r.duplicates,['cycles.glb'])
@@ -45,7 +53,7 @@ test('installed hulls and byte-sharing levels remain tied to their validated sou
     builds[f.path]={script:f.script,shipped:f.canonical,matches:rows[i].status==='reproduced'}
   }
   assert.deepEqual(JSON.parse(JSON.stringify(compatible(files,builds))),rows)
-  assert.deepEqual(rows.filter(f=>f.status==='missing-source').map(f=>f.path),['exchange','practice','trail','watcard'].map(n=>'assets/'+n+'.glb'))
+  assert.deepEqual(rows.filter(f=>f.status!=='reproduced').map(f=>f.path),[])
   assert(rows.some(f=>f.records.length)&&rows.some(f=>f.collision.length))
   builds[files[0].path].shipped='changed'
   assert.throws(()=>compatible(files,builds))
@@ -69,6 +77,9 @@ test('legacy bindings reject stale inputs, archived exports and duplicate owners
     assert.throws(()=>readCompatibility(data,f.path,'0'.repeat(64)),/compatibility source/)
   }
   const f=data.files.find(r=>r.collision.length)
+  for(const status of ['mismatch','missing-source']){
+    assert.throws(()=>readCompatibility({version:1,files:[{...f,status}]},f.path,f.sha256),/unverified source/)
+  }
   f.collision.push(f.collision[0])
   assert.throws(()=>readCompatibility(data,f.path,f.sha256),/collision owner/)
 })

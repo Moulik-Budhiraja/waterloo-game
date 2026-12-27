@@ -1,0 +1,174 @@
+{
+  "version": 1,
+  "item": "tabletop-and-bar-games-equipment",
+  "model": "block",
+  "reference": "campus-bench",
+  "origin": "centre",
+  "seed": 37,
+  "budget": "small",
+  "inputs": [
+    {
+      "path": "tools/things/tabletop-and-bar-games-equipment/build.py",
+      "sha256": "7d4eefe0cfd398a83b417336f7748f19c983f1b24d4c5513bfdb9cf3dd117851"
+    }
+  ],
+  "sources": [
+    {
+      "date": "2026-12-26",
+      "url": "https://www.gamesontap.ca/games/",
+      "dimensions": [
+        0.02,
+        0.02,
+        0.02
+      ]
+    }
+  ],
+  "variants": [
+    {
+      "id": "plain",
+      "tint": {},
+      "outputs": [
+        "plain-l0.glb",
+        "plain-l1.glb",
+        "plain-l2.glb"
+      ]
+    }
+  ],
+  "levels": [
+    {
+      "bounds": [
+        0.02,
+        0.02,
+        0.02
+      ],
+      "maxInstances": 81,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        0.02,
+        0.02,
+        0.02
+      ],
+      "maxInstances": 81,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        0.02,
+        0.02,
+        0.02
+      ],
+      "maxInstances": 81,
+      "eligible": false
+    }
+  ],
+  "parts": [
+    {
+      "id": "body",
+      "parent": null,
+      "slots": [
+        "finish"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0.005,
+      "anchor": "free",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "body",
+          "type": "box",
+          "center": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "size": [
+            0.02,
+            0.02,
+            0.02
+          ]
+        }
+      ],
+      "intact": "body",
+      "replacement": null
+    }
+  ],
+  "slots": [
+    {
+      "id": "finish"
+    }
+  ],
+  "sockets": [
+    {
+      "id": "grip",
+      "part": "body",
+      "center": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.02,
+        0.02,
+        0.02
+      ]
+    }
+  ],
+  "clips": [],
+  "joints": [],
+  "files": {
+    "plain-l0.glb": {
+      "sha256": "1baa03011b77097df2682f842e2e9c98c55a287d2143eee82957e533ca45ec26",
+      "bytes": 2068,
+      "textureBytes": 0,
+      "parts": {
+        "body": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        }
+      }
+    },
+    "plain-l1.glb": {
+      "sha256": "7e0155dbc6ca029ed4ddb78d805319af9f522cf8fd8ae16f284cc4c59c3dd1b9",
+      "bytes": 2068,
+      "textureBytes": 0,
+      "parts": {
+        "body": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        }
+      }
+    },
+    "plain-l2.glb": {
+      "sha256": "cbb75f72acb1c1bc0ba2ebd45106bd17521eb5c1703e4760ed6338ef05e7ca1f",
+      "bytes": 2068,
+      "textureBytes": 0,
+      "parts": {
+        "body": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        }
+      }
+    }
+  }
+}

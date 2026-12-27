@@ -1,7 +1,7 @@
 export const text=(s:unknown):s is string=>typeof s==='string'&&!!s.trim()
 export const natural=(n:number)=>Number.isSafeInteger(n)&&n>=0
 export const distinct=(ids:string[])=>Array.isArray(ids)&&ids.every(text)&&new Set(ids).size===ids.length
-const kinds=['class','team','household','floor','staff','workplace','neighbourhood'] as const
+const kinds=['match','class','team','household','floor','staff','workplace','neighbourhood'] as const
 export type Rights={id:string,read:boolean,post:boolean,enrolled:boolean,start?:number,end?:number}
 export type Roster={owner:string,kind:typeof kinds[number],key:string,label:string,revision:number,members:Rights[],closed?:boolean}
 export type Channel=Omit<Roster,'members'>&{members:(Rights&{interval:number,left?:boolean})[],sequence:number}
@@ -9,6 +9,8 @@ export const channelKey=(g:Pick<Roster,'kind'|'owner'|'key'>)=>JSON.stringify([g
 export function validRoster(g:Roster){
   return g&&kinds.includes(g.kind)&&[g.owner,g.key,g.label].every(text)&&natural(g.revision)&&g.revision>0&&
     (g.closed===undefined||typeof g.closed==='boolean')&&Array.isArray(g.members)&&
+    (g.kind!=='match'||g.owner==='dating-and-romance'&&g.members.length===2&&
+      g.members.every(m=>m?.read&&m.post&&m.enrolled&&m.start===undefined&&m.end===undefined))&&
     g.members.every(m=>m&&[m.read,m.post,m.enrolled].every(b=>typeof b==='boolean')&&natural(m.start??0)&&
       natural(m.end??1)&&(m.end??Infinity)>(m.start??0))&&distinct(g.members.map(m=>m.id))
 }

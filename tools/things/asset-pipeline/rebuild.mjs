@@ -13,42 +13,50 @@ function add(script,names){
     recipes.set(path,'tools/'+script+'.py')
   }
 }
-for(const name of 'arts-steps bench bike-cage campus-bench campus-lamp campus-notices carwash coutts-steps device-models dog door-control door-surround edge-stones fountain grass grt lounge-seating moss mower patio-post picnic porcellino racks repair-stand satchel self-check sink study-props waste-station'.split(' '))add(name,name)
+for(const name of 'arts-steps bike-cage campus-bench campus-lamp campus-notices carwash coutts-steps device-models dog door-control door-surround edge-stones fountain grass grt lounge-seating moss mower patio-post picnic porcellino racks repair-stand satchel self-check sink study-props waste-station'.split(' '))add(name,name)
 add('models','barista pedestrian reader runner scholar server student varsity wordmark')
 add('neighbours','Bea Books Ivo Maya Nora')
 add('vehicles','hatch sedan sport utility')
-add('cycle-models','cycles')
+const scenes='things/asset-pipeline/compatibility/scenes'
+add(scenes,'bench cycles exchange practice trail watcard')
 add('stop-sign','stop')
 add('world/findings/fix-system-bus-shift-play-1/equipment','equipment')
 add('world/findings/fix-system-fleet-play-1/make','fleet visitor-hatch visitor-sedan visitor-utility')
 add('world/findings/fix-system-fleet-play-1/exchange','fleet-exchange')
 add('world/findings/fix-routines-home-build-integration-1/shirt','shirt')
-const recovery='things/asset-pipeline/compatibility/recover'
-add(recovery,'exchange practice trail watcard')
+
 export {recipes}
 // Files an item exports outside the pipeline, with the arguments for each one.
 const held='assets/things/held-props-and-grips/',loads='tools/things/held-props-and-grips/loads.py'
+const gym='tools/things/gym-equipment/'
 export const loose=new Map([
+  ...['treadmill','elliptical','bike','rower','power-rack','bench','dumbbell-rack','cable-machine'].map(name=>[
+    'assets/things/gym-equipment/'+name+'.glb',
+    {script:gym+'build.py',args:['--',name],inputs:[gym+'models/'+name+'.py']}
+  ]),
   ['assets/things/door-handling/belt.glb',{script:'tools/things/door-handling/belt.py',args:[]}],
   [held+'cup-qa.glb',{script:'tools/things/held-props-and-grips/cup.py',args:[]}],
   [held+'loads-qa.glb',{script:loads,args:[]}],
   ...['pedestrian','scholar','student'].map(style=>[held+'pack-'+style+'.glb',{script:loads,args:['--',style]}])
 ])
 
-export async function rebuild(out,signal){
+export async function rebuild(out,signal,only){
+  if(only)for(const path of only)if(!recipes.has(path)&&!loose.has(path))throw Error('Unknown model '+path)
   const results={}
   const jobs=Array.from(new Set(recipes.values()),script=>({script,dir:script.slice(6,-3),
     args:script.endsWith('/make.py')?['--',null]:[],paths:Array.from(recipes).filter(([,s])=>s===script).map(([p])=>p)}))
-  for(const [path,{script,args}] of loose)jobs.push({script,args,dir:path.slice(7,-4),paths:[path]})
-  for(const {script,dir,args,paths} of jobs){
-    const inputs=[script]
-    const archived=script==='tools/'+recovery+'.py'
-    if(archived)inputs.push(...paths.map(p=>'public/'+p))
+  for(const [path,recipe] of loose)jobs.push({...recipe,dir:path.slice(7,-4),paths:[path]})
+  for(const {script,dir,args,paths,inputs:extra=[]} of jobs){
+    if(only&&!paths.some(p=>only.has(p)))continue
+    const inputs=[script,...extra]
+    if(script==='tools/'+scenes+'.py'){
+      const base='tools/'+scenes+'/'
+      inputs.push(base+'oak.jpg',...paths.map(p=>base+p.split('/').pop().replace('.glb','.json.gz')))
+    }
     if(script==='tools/arts-steps.py')inputs.push('src/arts-steps.ts')
     if(script==='tools/porcellino.py'||script===loads)inputs.push('tools/models.py')
     if(script.endsWith('/make.py'))inputs.push('tools/vehicles.py')
     if(inputs.includes('tools/vehicles.py'))inputs.push('tools/models.py')
-    if(script==='tools/bench.py')inputs.push('public/assets/oak.webp')
     if(script==='tools/waste-station.py')inputs.push('tools/waste-labels.mjs')
     const digests=Object.fromEntries(inputs.map(p=>[p,sha(readFileSync(p))]))
     for(const attempt of ['first','second']){
@@ -56,7 +64,7 @@ export async function rebuild(out,signal){
       const cwd=resolve(out,attempt,dir)
       mkdirSync(join(cwd,'public/assets'),{recursive:true})
       for(const p of inputs){
-        const dest=join(cwd,archived?p.replace('public/assets/','archive/'):p)
+        const dest=join(cwd,p)
         mkdirSync(dirname(dest),{recursive:true})
         copyFileSync(p,dest)
       }
@@ -82,7 +90,7 @@ export async function rebuild(out,signal){
             row.shipped=unpack(readFileSync('public/'+path),true).canonical
             if(row.first.canonical&&row.first.canonical!==row.second.canonical)
               row.changedStreams=differences(out,path,dir)
-            row.matches=!archived&&!!row.first.canonical&&row.first.canonical===row.second.canonical&&row.second.canonical===row.shipped
+            row.matches=!!row.first.canonical&&row.first.canonical===row.second.canonical&&row.second.canonical===row.shipped
           }
         }catch(e){row[attempt]={error:e.message}}
       }

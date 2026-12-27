@@ -1,0 +1,91 @@
+{
+  "consumers": [
+    "3d-printing",
+    "campus-maker-spaces",
+    "electronics-bench",
+    "hobby-makerspace-crafts",
+    "innovation-arena",
+    "laser-cutting-and-cnc",
+    "metalworking-station"
+  ],
+  "stats": {
+    "normal": {
+      "legacy": true,
+      "shadows": false,
+      "zone": "Sedra Student Design Centre",
+      "x": 152.82200876167417,
+      "y": 6.045,
+      "z": -324.4058928312454,
+      "inside": "Engineering 5",
+      "level": 1,
+      "blocked": false,
+      "wet": false,
+      "calls": 903,
+      "triangles": 3885961,
+      "target": [
+        154.14098667343154,
+        -325.12024377321734
+      ],
+      "eye": [
+        150.8107659342158,
+        8.6811097145113,
+        -322.83897257435086
+      ],
+      "fov": 68,
+      "minute": 720,
+      "sky": "Clear"
+    },
+    "wide": {
+      "legacy": true,
+      "shadows": false,
+      "zone": "Sedra Student Design Centre",
+      "x": 152.82200876167417,
+      "y": 6.045,
+      "z": -324.4058928312454,
+      "inside": "Engineering 5",
+      "level": 1,
+      "blocked": false,
+      "wet": false,
+      "calls": 1283,
+      "triangles": 4446620,
+      "target": [
+        154.14098667343154,
+        -325.12024377321734
+      ],
+      "eye": [
+        147.24845144299044,
+        10.045,
+        -327.34758279032457
+      ],
+      "fov": 74,
+      "minute": 720,
+      "sky": "Clear"
+    },
+    "high": {
+      "legacy": true,
+      "shadows": false,
+      "zone": "Sedra Student Design Centre",
+      "x": 152.82200876167417,
+      "y": 6.045,
+      "z": -324.4058928312454,
+      "inside": "Engineering 5",
+      "level": 1,
+      "blocked": false,
+      "wet": false,
+      "calls": 625,
+      "triangles": 3772062,
+      "target": [
+        154.14098667343154,
+        -325.12024377321734
+      ],
+      "eye": [
+        154.14098667343154,
+        102.045,
+        -324.12024377321734
+      ],
+      "fov": 55,
+      "minute": 720,
+      "sky": "Clear"
+    }
+  }
+}

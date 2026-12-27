@@ -424,7 +424,7 @@ test('shared material hooks, local contacts, nested views and paired control sur
     assert.equal(lens.localContacts,true)
     assert.equal(plane.colorWrite,false)
     assert.notEqual(m.onBeforeCompile,surface)
-    assert.match(m.customProgramCacheKey(),/-ambient-v2-/)
+    assert.match(m.customProgramCacheKey(),/-ambient-v3-/)
   }
   assert.throws(()=>render(()=>{check();render(check);throw Error('draw failed')}),/draw failed/)
   assert.equal(plane.colorWrite,true)
@@ -442,7 +442,7 @@ test('shared material hooks, local contacts, nested views and paired control sur
   m.customProgramCacheKey=program
   for(variant of [1,2])render(()=>{
     assert.notEqual(m.onBeforeCompile,replacement)
-    assert.ok(m.customProgramCacheKey().startsWith(program()+'-ambient-v2-'))
+    assert.ok(m.customProgramCacheKey().startsWith(program()+'-ambient-v3-'))
   })
   assert.equal(m.onBeforeCompile,replacement)
   assert.equal(m.customProgramCacheKey,program)
