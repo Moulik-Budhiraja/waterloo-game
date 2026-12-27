@@ -97,9 +97,30 @@ function glow(values:ReturnType<typeof uniforms>){
   return points
 }
 
+// Use the same packed origins, power and squared ranges as the shader.
+// A dark lens can still be nearest for a sign or a brake light. Only
+// skip surface illumination, leaving lens selection and blockers intact.
+function clearRadius(field:Field|undefined,x:number,z:number,day:boolean){
+  let radius=512
+  if(!field)return radius*radius
+  const {samples,data}=field
+  for(let i=0;i<16*samples;i+=16){
+    const power=data[i+7]
+    if(power===0||day&&power>0)continue
+    const a=data[i]-x,b=data[i+2]-z
+    const range=Math.sqrt(data[i+3])
+    const r=data[i+13]<0?Math.max(24,range):range
+    // Leave room for arithmetic on both sides of the range test.
+    radius=Math.min(radius,Math.sqrt(a*a+b*b)-r-.025-r*.00001)
+    if(!(radius>0))return 0
+  }
+  return radius*radius
+}
+
 export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRenderer,focus?:Focus){
   const optics=new Optics(),neighbours=new Neighbourhoods(),buffers=new MotionBuffers()
   const values=uniforms(),points=glow(values),moving=glow(values)
+  let dayRadius=0
   let dynamic:Field|undefined,obstacles:readonly Obstacle[]=[]
   let field:Field|undefined,version=0,peak=0,control=false,active=false
   function present(){
@@ -176,6 +197,15 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
         values.nightCell.value=next.cell
         values.nightHeaders.value=next.headers
         field=next
+      }
+      if(focus){
+        const v=values.nightClear.value
+        if(!mobile){
+          v.x=Math.fround(focus.x);v.y=Math.fround(focus.z)
+          dayRadius=clearRadius(field,v.x,v.y,true)
+        }
+        v.w=clearRadius(dynamic,v.x,v.y,false)
+        v.z=Math.min(v.w,dayRadius)
       }
       publish(mobile)
       const previous=target.geometry.getAttribute('position')

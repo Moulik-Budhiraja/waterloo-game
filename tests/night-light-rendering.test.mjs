@@ -506,6 +506,42 @@ test('a failed flight view leaves the street attached, releases the borrowed nod
   binding.suspend()
 })
 
+test('only committed lamp ranges can exclude a surface from the daylight and traffic searches',()=>{
+  const physics={walls:new Bounds(),headers:new Bounds(),outdoor:new Bounds()}
+  const focus={x:10,z:-2},binding=renderBinding(new Scene(),physics,{initTexture(){},properties:{get:()=>({})}},focus)
+  const clear=binding.values.nightClear.value
+  const light=(x,fields={})=>source('town',{...point,id:String(x),gate:'owner',position:{x,y:4,z:-2},...fields},1)
+  const within=(q,d)=>assert(q<d*d&&q>(d-.1)**2)
+  binding.stage([light(10,{gate:'automatic'}),light(42,{face:'lamp'}),light(12,{enabled:false})])()
+  binding.stageMotion([light(50)])()
+  assert.deepEqual([clear.x,clear.y],[10,-2])
+  within(clear.z,8) // wet pavement can reflect a head beyond its nominal range
+  within(clear.w,24)
+  const near=binding.stageMotion([light(14)]),far=binding.stageMotion([light(81)])
+  within(clear.w,24)
+  far()
+  within(clear.z,8)
+  within(clear.w,55)
+  near()
+  assert.equal(clear.z,0)
+  assert.equal(clear.w,0)
+  focus.x=42
+  binding.stageMotion([light(81)])()
+  assert.equal(clear.x,10)
+  within(clear.w,55)
+  binding.stage([light(47)])()
+  assert.equal(clear.x,42)
+  assert.equal(clear.z,0)
+  within(clear.w,23)
+  binding.resume()
+  const restore=binding.control()
+  binding.stageMotion([light(42,{gate:'automatic'})])()
+  within(clear.w,23)
+  restore()
+  assert.equal(clear.w,0)
+  binding.suspend()
+})
+
 test('replacing a light page retains the moving tail and the last complete restoration copy',()=>{
   const physics={walls:new Bounds(),headers:new Bounds(),outdoor:new Bounds()}
   const binding=renderBinding(new Scene(),physics,{initTexture(){}})
