@@ -1,5 +1,7 @@
 import {names,revision} from './source.ts'
 import type {Point} from './index.ts'
+import {maxParts} from './overlap.ts'
+import {recover,type Seed} from './seed.ts'
 import type {Packet} from './scene.ts'
 import type {bake} from './atlas.ts'
 
@@ -11,7 +13,8 @@ type Mask=NonNullable<Packet['mask']>
 type Item=Omit<Packet,'mask'>&{mask?:number}
 export type Batch={objects:Item[],masks?:Mask[],buffer:ArrayBuffer,more:boolean}
 type Names=ReturnType<typeof names>
-type Lease={worker:Worker,job:number,source?:Names}
+type Lease={worker:Worker,job:number,source?:Names,seed?:undefined}|
+  {worker?:undefined,job:-1,source:Names,seed:Seed,field:WeakRef<Uint16Array>}
 
 const launch=()=>new Worker('/assets/things/ambient-light-and-occlusion/worker.js',{type:'module'})
 const failed=(e:ErrorEvent)=>Error(e.message||'Surface worker failed')
@@ -26,24 +29,30 @@ export function standby(){
     const item=saved
     if(item){
       timeout!.removeEventListener('abort',clear)
-      item.worker.onerror=item.worker.onmessageerror=null
+      if(item.worker)item.worker.onerror=item.worker.onmessageerror=null
       saved=timeout=undefined
     }
     return item
   }
-  function clear(){take()?.worker.terminate();failure=undefined}
+  function clear(){take()?.worker?.terminate();failure=undefined}
   function keep(lease:Lease){
     clear()
     saved=lease
-    lease.worker.onmessage=null
-    lease.worker.onerror=lease.worker.onmessageerror=clear
-    timeout=AbortSignal.timeout(5000)
+    if(lease.worker){
+      lease.worker.onmessage=null
+      lease.worker.onerror=lease.worker.onmessageerror=clear
+    }
+    // The first walk can follow a long shader link or an idle camera.
+    // Keep the small transferable seed longer, never its worker.
+    timeout=AbortSignal.timeout(lease.worker?5000:30000)
     timeout.addEventListener('abort',clear,{once:true})
   }
   // Start only the module while the city loads. Never send geometry or
   // start a page timer until dispatch. Surface launch errors on that page.
   function warm(){
-    if(saved||failure)return
+    if(saved?.worker||failure)return
+    // A cold request supersedes any uncommitted page and its seed.
+    if(saved)clear()
     try{
       const worker=launch()
       keep({worker,job:-1})
@@ -117,7 +126,9 @@ export function request(objects:Packet[],centre:Point,stall=false,previous?:{han
   const {port1,port2}=new MessageChannel()
   if(!previous&&!reuse)idle?.warm()
   const prior=previous?.handoff()??idle?.take(),job=prior?prior.job+1:0
-  const source=prior?.source??(reuse?names():undefined)
+  const bootstrap=!reuse&&!!idle&&objects.length>0&&objects.length<=maxParts
+  let source=prior?.source??(reuse||bootstrap?names():undefined)
+  let pending=reuse&&prior?.seed?prior:undefined,published:Lease|undefined
   let completed=false,aborted=false
   let worker=prior?.worker,cancel=()=>{},disarm=()=>{}
   const ready=new Promise<Result>((resolve,reject)=>{
@@ -141,7 +152,12 @@ export function request(objects:Packet[],centre:Point,stall=false,previous?:{han
         const next=transport(objects,source)
         function send(recycled?:ArrayBuffer){
           const batch=next(recycled)
-          worker!.postMessage({...batch,centre,job,reuse:!!source},{transfer:[batch.buffer]})
+          const field=pending?.field.deref()
+          const seed=field&&pending?recover(pending.seed,field,centre):undefined
+          const transfer=[batch.buffer]
+          if(seed)transfer.push(seed.rows.buffer,seed.anchors.buffer,seed.receivers.buffer,seed.values.buffer)
+          worker!.postMessage({...batch,centre,job,reuse,bootstrap,seed},{transfer})
+          pending=undefined
         }
         worker.onmessage=({data})=>{
           if((data.job??0)!==job)return
@@ -151,7 +167,16 @@ export function request(objects:Packet[],centre:Point,stall=false,previous?:{han
             // geometry, even below the worker's triangle reporting interval.
             deadline('batch')
             if(data.more)try{send(data.buffer)}catch(error){reject(error)}
-          }else{completed=true;resolve(data)}
+          }else{
+            // Keep the matching weak identity table with the seed only.
+            // The idle lease must never hold the atlas or its geometry.
+            if(bootstrap&&data.seed&&source&&source.serial<=2048&&data.page?.data instanceof Uint16Array){
+              published={job:-1,source,seed:data.seed,field:new WeakRef(data.page.data)}
+            }
+            completed=true
+            const {seed:_,...result}=data
+            resolve(result)
+          }
         }
         deadline('start')
         if(!stall)send()
@@ -161,14 +186,17 @@ export function request(objects:Packet[],centre:Point,stall=false,previous?:{han
   }).finally(()=>{
     port1.close();port2.close();disarm()
     if(worker&&completed&&!aborted&&idle&&reuse)idle.keep({worker,job,source})
-    else worker?.terminate()
-    worker=undefined
+    else{
+      worker?.terminate()
+      if(completed&&!aborted&&idle&&published)idle.keep(published)
+    }
+    worker=pending=published=source=undefined
   })
   // Only an immediate replacement can take ownership. Explicit cancellation,
   // context loss and failure all retire the thread.
-  function handoff(){
+  function handoff():Lease|undefined{
     cancel()
-    if(!worker)return
+    if(!worker)return pending
     const lease={worker,job,source}
     worker.onmessage=worker.onmessageerror=worker.onerror=null
     worker=undefined

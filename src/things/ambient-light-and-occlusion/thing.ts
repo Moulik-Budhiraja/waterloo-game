@@ -71,7 +71,7 @@ export default {
       staged=undefined;failure='';cast=undefined
       const start=now()
       let item:ReturnType<typeof request>
-      try{item=pending=request(snapshot(objects,centre,pageRadius,parked,dynamic,rolling,!!cache),centre,fault==='stall',pending,idle,!!cache)}
+      try{item=pending=request(snapshot(objects,centre,pageRadius,parked,dynamic,rolling,true),centre,fault==='stall',pending,idle,!!cache)}
       catch(error){cancel();throw error}
       started=now()-start
       function publish(result:Result){

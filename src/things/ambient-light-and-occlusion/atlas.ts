@@ -265,7 +265,7 @@ export function* bakeSteps(faces:PageFaces,centre:Point,progress:(stage:string)=
     }
     store(k,A,[r,g,b])
   }
-  const reuse=history?.reader(anchors,vertical)
+  const reuse=history?.reader(anchors,vertical),receiver=history?.receiver
   // Three oriented layers. Use the actual downward-facing surface and
   // wall normals, so a canopy and the paving below never share a sample.
   for(let j=0;j<cells;j++)for(let i=0;i<cells;i++){
@@ -281,7 +281,8 @@ export function* bakeSteps(faces:PageFaces,centre:Point,progress:(stage:string)=
     point.set(x+X,y,z+Z)
     if(anchors[index+2])normal.fromArray(anchors,index+1).normalize()
     else normal.copy(up)
-    if(!reuse?.(point,normal,data,k,index))resolve(k,point,normal.y>.999999?up:normal)
+    const reused=reuse?.(point,normal,data,k,index)
+    if(!reused)resolve(k,point,normal.y>.999999?up:normal)
     point.y+=.5
     const above=field.first(point,up,10)
     if(above&&!above.face.transmission){
@@ -289,21 +290,24 @@ export function* bakeSteps(faces:PageFaces,centre:Point,progress:(stage:string)=
       tri.set(a,b,c).getNormal(normal)
       if(normal.y>0)normal.negate()
       point.y+=above.distance
-      resolve(k+4*cells,point,normal)
+      const key=receiver?.(index,1,above.face)
+      if(!reused||!key||!reuse?.(point,normal,data,k+4*cells,index,1,key))resolve(k+4*cells,point,normal)
     }else store(k+4*cells,0,[.27,.25,.22])
     point.y=y+1.75
-    let best=step,wall=false,axis=up
-    for(const dir of side){
+    let best=step,wall=false,axis=up,wallKey=0
+    for(let d=0;d<side.length;d++){
+      const dir=side[d]
       const hit=field.first(point,dir,best)
       if(hit){
         best=hit.distance;wall=true;axis=dir
+        if(receiver)wallKey=receiver(index,2,hit.face,d)
         tri.set(hit.face.a,hit.face.b,hit.face.c).getNormal(normal)
       }
     }
     if(wall){
       if(normal.dot(axis)>0)normal.negate()
       point.addScaledVector(axis,best)
-      resolve(k+8*cells,point,normal)
+      if(!reused||!wallKey||!reuse?.(point,normal,data,k+8*cells,index,2,wallKey))resolve(k+8*cells,point,normal)
       const m=k+12*cells
       data[m]=half(normal.x);data[m+1]=half(normal.y);data[m+2]=half(normal.z)
       data[m+3]=half(normal.dot(point)-normal.x*(x+X)-normal.z*(z+Z))
