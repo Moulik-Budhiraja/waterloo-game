@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {registerHooks} from 'node:module'
-import {contextDisposals,fixturePrograms,packedUniforms,restoreDisposals} from '../tools/three-disposals.mjs'
+import {contextDisposals,instanceBindings,fixturePrograms,packedUniforms,restoreDisposals} from '../tools/three-disposals.mjs'
 import {build} from 'esbuild'
 
 const entry=import.meta.resolve('three')
@@ -140,6 +140,7 @@ test('resource callbacks follow two restorations and dispose only the live uploa
 })
 
 test('adapter rejects an unexpected dependency change',()=>{
+  assert.throws(()=>instanceBindings(source.replace('function WebGLObjects(', 'function Renamed(')),/instance bindings/)
   assert.throws(()=>fixturePrograms(source.replace('materialProperties.instancing = parameters.instancing;', '')),/fixture adapter/)
   assert.throws(()=>restoreDisposals(source.replace('function WebGLGeometries(', 'function Renamed(')),/disposal adapter/)
   assert.throws(()=>packedUniforms(source.replace('gl.bufferData( gl.UNIFORM_BUFFER, size','gl.bufferData( gl.UNIFORM_BUFFER, bytes')),/block adapter/)
@@ -436,5 +437,60 @@ test('city finishes link together before the first uniform query, once per graph
     assert.equal(scene.linkCity,undefined)
     for(const mesh of list){mesh.dispose?.();mesh.material.dispose()}
     g.dispose();r.dispose()
+  }
+})
+
+test('shared geometry reuses each set of instance attributes and retires it with any owner',()=>{
+  for(const first of ['batch','geometry','material','renderer']){
+    const d=device(),r=d.renderer,gl=r.getContext(),camera=new T.PerspectiveCamera(),scene=new T.Scene()
+    const g=new T.BoxGeometry(),m=new T.MeshBasicMaterial()
+    const a=new T.InstancedMesh(g,m,1),b=new T.InstancedMesh(g,m,1)
+    a.frustumCulled=b.frustumCulled=false
+    scene.add(a,b)
+    const binds=[],pointers=[]
+    gl.getProgramParameter=(p,k)=>k===gl.ACTIVE_ATTRIBUTES ? 1 : k===gl.LINK_STATUS
+    gl.getActiveAttrib=()=>({name:'instanceMatrix',type:gl.FLOAT_MAT4,size:1})
+    gl.getAttribLocation=()=>0
+    gl.bindVertexArray=vao=>{if(vao)binds.push(vao)}
+    gl.vertexAttribPointer=(...args)=>pointers.push(args)
+    function draw(){
+      binds.length=pointers.length=0
+      r.render(scene,camera)
+      assert.equal(binds.length,2)
+      assert.notEqual(binds[0],binds[1])
+      for(const vao of binds)assert.equal(vao.dead,false)
+      return binds.slice()
+    }
+    const [va,vb]=draw()
+    assert.equal(pointers.length,8)
+    a.instanceMatrix.needsUpdate=true
+    const same=draw()
+    assert.equal(same[0],va)
+    assert.equal(same[1],vb)
+    assert.ok(pointers.length<=4,'only the renderer reset can force a rebind')
+    m.wireframe=true
+    const [wa,wb]=draw()
+    assert.equal(new Set([va,vb,wa,wb]).size,4)
+    m.wireframe=false
+    const again=draw()
+    assert.equal(again[0],va)
+    assert.equal(again[1],vb)
+    if(first==='batch'){
+      // The first batch can be uploaded again without disturbing its sibling.
+      a.dispose()
+      assert.ok(va.dead&&wa.dead)
+      assert.ok(!vb.dead&&!wb.dead)
+      const fresh=draw()
+      assert.notEqual(fresh[0],va)
+      assert.equal(fresh[1],vb)
+    }
+    if(first==='geometry')g.dispose()
+    if(first==='material')m.dispose()
+    if(first==='renderer')r.dispose()
+    if(first!=='batch')assert.ok([va,vb,wa,wb].every(v=>v.dead))
+    a.dispose();b.dispose()
+    g.dispose();m.dispose()
+    if(first!=='renderer')r.dispose()
+    assert.ok([va,vb,wa,wb,...binds].every(v=>v.dead))
   }
 })

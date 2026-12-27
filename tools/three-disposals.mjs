@@ -156,12 +156,60 @@ function routeDisposal(listeners, key, handler) {
   return source
 }
 
+// A row of shops can share a single display geometry and shader. Each
+// InstancedMesh has its own placement and colour buffers. Give those
+// buffers their own VAO so alternating shops do not rebind every attribute.
+export function instanceBindings(source){
+  function replace(fragment,replacement,count=1){
+    if(source.split(fragment).length!==count+1)throw Error('Check the Three.js instance bindings at '+fragment)
+    source=source.replaceAll(fragment,replacement)
+  }
+  replace('const bindingStates = {};',`$&
+    const byInstance = new WeakMap();
+    function releaseInstance( mesh ) {
+      const states = byInstance.get(mesh);
+      if ( !states ) return;
+      byInstance.delete(mesh);
+      for ( const state of states ) {
+        delete state.map[state.key];
+        deleteVertexArrayObject( state.object );
+      }
+      states.clear();
+    }`)
+  replace('getBindingState( geometry, program, material )','getBindingState( geometry, program, material, object )',2)
+  // Ordinary draws retain Three's boolean keys. Object IDs are unique
+  // nonnegative integers, with negative keys for the wireframe variants.
+  replace('const wireframe = ( material.wireframe === true );',`
+    const lines = material.wireframe === true;
+    const wireframe = object.isInstancedMesh ? (lines ? -1-object.id : object.id) : lines;`)
+  replace('stateMap[ wireframe ] = state;',`$&
+    if ( object.isInstancedMesh ) {
+      let states = byInstance.get(object);
+      if ( !states ) byInstance.set(object, states = new Set());
+      states.add(state);
+      state.bindings = states;
+      state.map = stateMap;
+      state.key = wireframe;
+    }`)
+  // A program, a geometry or the mesh itself can retire first.
+  replace('deleteVertexArrayObject( stateMap[ wireframe ].object );',`
+    const state = stateMap[ wireframe ];
+    state.bindings?.delete(state);
+    deleteVertexArrayObject( state.object );`,3)
+  replace('releaseStatesOfGeometry: releaseStatesOfGeometry,','releaseInstance, $&')
+  replace('function WebGLObjects( gl, geometries, attributes, info )','function WebGLObjects( gl, geometries, attributes, info, bindingStates )')
+  replace('new WebGLObjects( _gl, geometries, attributes, info );','new WebGLObjects( _gl, geometries, attributes, info, bindingStates );')
+  replace('attributes.remove( instancedMesh.instanceMatrix );','bindingStates.releaseInstance( instancedMesh ); $&')
+  return source
+}
+
+
 export function contextDisposals(){
   return {name:'context-disposals',setup(build){
     build.onLoad({filter:/three\/build\/three\.module\.js$/},({path})=>{
       const {version}=JSON.parse(readFileSync(resolve(path,'../../package.json'),'utf8'))
       if(version!=='0.180.0')throw Error('Check the Three.js disposal adapter for '+version)
-      return {contents:fixturePrograms(packedUniforms(restoreDisposals(readFileSync(path,'utf8')))),loader:'js'}
+      return {contents:fixturePrograms(packedUniforms(restoreDisposals(instanceBindings(readFileSync(path,'utf8'))))),loader:'js'}
     })
   }}
 }
