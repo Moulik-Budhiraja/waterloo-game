@@ -35,7 +35,8 @@ export function replay({renderer,lens}:Host,stage:SurfaceStage,bindings:ReturnTy
   const idle=trigger.onBeforeRender
   batch.add(trigger)
   const solarDepth={value:null as T.Texture|null},solarLight={value:new T.Vector3()}
-  const variants=new Map<T.Material,ReturnType<typeof make>>()
+  type Variant=ReturnType<typeof make>
+  const variants=new Map<T.Material,Variant>()
   function make(m:T.Material,pane:boolean,key:string,coated:boolean){
     const copy=m.clone(),version=m.version,compile=m.onBeforeCompile
     const solarOverride={value:new T.Vector4()},solarNormal={value:new T.Vector3()}
@@ -49,9 +50,12 @@ export function replay({renderer,lens}:Host,stage:SurfaceStage,bindings:ReturnTy
       Object.assign(shader.uniforms,{solarDepth,solarLight,solarOverride,solarNormal})
       extendSurface(shader,pane,coated,stage.role(m)==='skyline')
     }
+    let disposed=false
     function release(){
+      if(disposed)return
+      disposed=true
       m.removeEventListener('dispose',release)
-      variants.delete(m)
+      if(variants.get(m)?.copy===copy)variants.delete(m)
       copy.dispose()
     }
     m.addEventListener('dispose',release)
@@ -61,6 +65,7 @@ export function replay({renderer,lens}:Host,stage:SurfaceStage,bindings:ReturnTy
     glass:T.Material[],snow:boolean,target:T.WebGLRenderTarget){
     const list=renderer.renderLists.get(scene,0)
     const count:Record<string,number>={}
+    const retired:Variant[]=[]
     const {enabled,autoUpdate,needsUpdate}=renderer.shadowMap
     const auto=renderer.autoClear,colour=renderer.getClearColor(new T.Color()),alpha=renderer.getClearAlpha()
     const before=renderer.getRenderTarget()
@@ -91,7 +96,11 @@ export function replay({renderer,lens}:Host,stage:SurfaceStage,bindings:ReturnTy
             const key=m.customProgramCacheKey()+'-solar-source-'+Number(pane)+'-'+Number(coated)
             let v=variants.get(m)
             if(!v||v.version!==m.version||v.key!==key||v.compile!==m.onBeforeCompile){
-              v?.release()
+              // Three advances a transparent material's version twice when
+              // drawing its two sides. Refresh the copy, but let replacement
+              // draws acquire all shared programs before releasing the last
+              // reference to any of them.
+              if(v)retired.push(v)
               v=make(m,pane,key,coated)
               variants.set(m,v)
             }
@@ -115,6 +124,7 @@ export function replay({renderer,lens}:Host,stage:SurfaceStage,bindings:ReturnTy
       Object.assign(renderer.shadowMap,{enabled,autoUpdate,needsUpdate})
       renderer.setClearColor(colour,alpha)
       renderer.setRenderTarget(before)
+      for(const v of retired)v.release()
     }
   }
   return {draw,dispose(){for(const v of variants.values())v.release();empty.dispose()}}

@@ -127,6 +127,78 @@ test('avenue elevated observer reuses the visible shadow frustum until tilted ou
 import {MeshLambertMaterial,ShaderLib} from 'three'
 import {surfaces,extendSurface} from '../src/things/sun-glare-and-god-rays/surface.ts'
 
+test('changing two-sided glass refreshes the solar uniforms without relinking the same programs',async()=>{
+  const {replay}=await import('../src/things/sun-glare-and-god-rays/replay.ts')
+  const {Mesh,InstancedMesh,PlaneGeometry,Scene,DoubleSide,Color}=await import('three')
+  const m=new MeshLambertMaterial({transparent:true,side:DoubleSide,opacity:.7})
+  const scene=new Scene(),g=new PlaneGeometry(),cam=new PerspectiveCamera()
+  const rows=[new Mesh(g,m),new InstancedMesh(g,m,1)].map(object=>({object,geometry:g,material:m}))
+  const refs=new Map(),owners=new Map(),generations=[]
+  let links=0,fail=false,revision=0,disposals=0
+  m.onBeforeCompile=s=>{s.uniforms.testRevision={value:revision}}
+  let bound=null
+  const renderer={
+    renderLists:{get:()=>({opaque:[],transmissive:[],transparent:rows})},
+    shadowMap:{enabled:true,autoUpdate:true,needsUpdate:false},autoClear:true,
+    clear(){},getClearColor:()=>new Color(),setClearColor(){},getClearAlpha:()=>1,
+    getRenderTarget:()=>bound,setRenderTarget:v=>{bound=v},
+    render:batch=>batch.children[0].onBeforeRender(),
+    renderBufferDirect(camera,batch,geometry,copy,object){
+      assert.equal(copy.opacity,m.opacity)
+      assert.equal(copy.side,DoubleSide)
+      let owned=owners.get(copy)
+      if(!owned){
+        owners.set(copy,owned=new Set())
+        copy.addEventListener('dispose',()=>{
+          assert.ok(owners.delete(copy))
+          disposals++
+          for(const key of owned)refs.set(key,refs.get(key)-1)
+        })
+      }
+      const key=copy.customProgramCacheKey()+'/'+!!object.isInstancedMesh
+      if(!owned.has(key)){
+        if(!refs.get(key))links++
+        refs.set(key,(refs.get(key)??0)+1)
+        owned.add(key)
+        const program={...ShaderLib.lambert,uniforms:{}}
+        copy.onBeforeCompile(program,renderer)
+        generations.push(program.uniforms.testRevision.value)
+        assert.equal(program.uniforms.solarOverride.value.w,m.opacity)
+      }
+      if(fail)throw Error('interrupted replay')
+    }
+  }
+  const solar=replay({renderer,lens:{pass:{geometry:g}}},{role:()=>'pane'},surfaces())
+  const draw=()=>solar.draw(scene,cam,{},new Vector3(1,0,0),[m],false,{})
+  for(revision=0;revision<3;revision++){
+    m.needsUpdate=true;m.needsUpdate=true
+    m.opacity-=.1
+    draw()
+    assert.equal(owners.size,1)
+    assert.equal(links,2)
+  }
+  assert.deepEqual(generations,[0,0,1,1,2,2])
+  draw()
+  assert.equal(disposals,2)
+  m.customProgramCacheKey=()=>'new finish'
+  draw()
+  assert.equal(links,4)
+  m.needsUpdate=true
+  fail=true
+  assert.throws(draw,/interrupted replay/)
+  assert.equal(bound,null)
+  assert.equal(renderer.autoClear,true)
+  assert.equal(owners.size,1)
+  assert.equal(disposals,4)
+  fail=false;draw()
+  m.dispose()
+  assert.equal(owners.size,0)
+  assert.equal(disposals,5)
+  draw();solar.dispose();solar.dispose()
+  assert.equal(disposals,6)
+  assert.ok([...refs.values()].every(n=>n===0))
+})
+
 test('material ownership follows abort, disposal and replacement without stale removal',()=>{
   const s=surfaces(),m=new MeshLambertMaterial(),a=new AbortController(),b=new AbortController()
   const reader=()=>({snow:.5,glass:1,roughness:.5,transmission:.25})
