@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {registerHooks} from 'node:module'
-import {contextDisposals,restoreDisposals} from '../tools/three-disposals.mjs'
+import {contextDisposals,packedUniforms,restoreDisposals} from '../tools/three-disposals.mjs'
 import {build} from 'esbuild'
 
 const entry=import.meta.resolve('three')
@@ -20,8 +20,9 @@ const T=await import(entry).finally(()=>hook.deregister())
 function device(){
   const canvas=Object.assign(new EventTarget(),{width:10,height:10,style:{}})
   let epoch=0,lost=false,token=0
-  const deletes=[]
+  const deletes=[],blocks=[]
   const gl=new Proxy({
+    bufferData(target,data){if(target===gl.UNIFORM_BUFFER)blocks.push(data)},
     canvas,getExtension:name=>name==='EXT_color_buffer_float'?{}:null,isContextLost:()=>lost,getContextAttributes:()=>({alpha:true}),
     getParameter(k){
       if(k===gl.VERSION)return 'WebGL 2.0'
@@ -60,7 +61,7 @@ function device(){
     if(previous===undefined)delete globalThis.self
     else globalThis.self=previous
   }
-  return {renderer,deletes,
+  return {renderer,deletes,blocks,
     lose(){lost=true;assert.equal(canvas.dispatchEvent(new Event('webglcontextlost',{cancelable:true})),false)},
     restore(){epoch++;lost=false;canvas.dispatchEvent(new Event('webglcontextrestored'))}
   }
@@ -137,6 +138,31 @@ test('resource callbacks follow two restorations and dispose only the live uploa
 
 test('adapter rejects an unexpected dependency change',()=>{
   assert.throws(()=>restoreDisposals(source.replace('function WebGLGeometries(', 'function Renamed(')),/disposal adapter/)
+  assert.throws(()=>packedUniforms(source.replace('gl.bufferData( gl.UNIFORM_BUFFER, size','gl.bufferData( gl.UNIFORM_BUFFER, bytes')),/block adapter/)
+})
+
+test('built-in tile materials share one packed upload until the graphics context changes',()=>{
+  const d=device(),r=d.renderer,a=sceneAssets()
+  const data=new Float32Array([8,1.25,2,7])
+  const group=Object.assign(new T.UniformsGroup().setName('Paving'),{packedData:data})
+  const materials=[0,1].map(()=>{
+    const m=Object.assign(new T.MeshLambertMaterial(),{uniformsGroups:[group]})
+    a.scene.add(new T.Mesh(a.items.g,m))
+    return m
+  })
+  for(let i=1;i<=3;i++){
+    if(i>1){d.lose();d.restore()}
+    for(let j=0;j<4;j++)a.upload(r)
+    assert.equal(d.blocks.length,i)
+    assert.equal(d.blocks.at(-1),data)
+    assert.equal(group._listeners.dispose.length,1)
+  }
+  for(const m of materials)m.dispose()
+  const before=d.deletes.length
+  group.dispose()
+  assert.deepEqual(d.deletes.slice(before),['Buffer'])
+  a.dispose()
+  r.dispose()
 })
 
 test('a second renderer still owns its copy after the first loses context',()=>{

@@ -1,6 +1,23 @@
 import {readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 
+// Route immutable, prepacked std140 data through Three's own binding point,
+// context restoration and disposal paths. r180 normally only checks custom
+// shader materials, and copies each individual uniform again when it changes.
+export function packedUniforms(source){
+  function replace(fragment,replacement){
+    if(source.split(fragment).length!==2)throw Error('Check the Three.js uniform block adapter at '+fragment)
+    source=source.replace(fragment,replacement)
+  }
+  replace('if ( material.isShaderMaterial || material.isRawShaderMaterial ) {',
+    'if ( material.uniformsGroups !== undefined ) {')
+  replace('gl.bufferData( gl.UNIFORM_BUFFER, size, usage );',
+    'gl.bufferData( gl.UNIFORM_BUFFER, uniformsGroup.packedData ?? size, usage );')
+  replace('state.updateUBOMapping( uniformsGroup, webglProgram );',
+    '$&\n\t\tif ( uniformsGroup.packedData !== undefined ) return;')
+  return source
+}
+
 // Three r180 replaces its WebGL managers on context restoration, but the
 // resource listeners otherwise keep the retired managers and GL handles.
 // Bind the listener once per renderer and route only to the live manager.
@@ -107,7 +124,7 @@ export function contextDisposals(){
     build.onLoad({filter:/three\/build\/three\.module\.js$/},({path})=>{
       const {version}=JSON.parse(readFileSync(resolve(path,'../../package.json'),'utf8'))
       if(version!=='0.180.0')throw Error('Check the Three.js disposal adapter for '+version)
-      return {contents:restoreDisposals(readFileSync(path,'utf8')),loader:'js'}
+      return {contents:packedUniforms(restoreDisposals(readFileSync(path,'utf8'))),loader:'js'}
     })
   }}
 }

@@ -1158,7 +1158,7 @@ if(abs(apron.x)<31.95&&apron.y>-.1&&apron.y<(abs(apron.x)<3.?5.9:2.32)){
 }
 ${rackPaving}
 ${patioPaving}
-${surveys}
+${surveys.body}
 vec2 axis=mat2(.605,-.796,.796,.605)*p;
 vec2 grassP=p*.247;
 vec3 lawn=texture2D(grassTex,grassP).rgb;
@@ -1258,6 +1258,7 @@ type Tex=Record<string,T.Texture>
 import {SurfaceStage} from './things/surface-weather-layer/shader.ts'
 import {WorldFinishes} from './things/material-library/world.ts'
 export class Graphics {
+  private paving=Object.assign(new T.UniformsGroup().setName('Paving'),{packedData:surveys.data})
   followMask=new Mask()
   finishes=new WorldFinishes()
   surfaceStage=new SurfaceStage()
@@ -1294,6 +1295,7 @@ export class Graphics {
     const control=finish==='bark'?undefined:finish
     const faces=finish==='bark'?surfaceSetup+barkFinish:surface
     const m=new T.MeshLambertMaterial({vertexColors:!control,side:T.FrontSide})
+    if(control)Object.assign(m,{uniformsGroups:[this.paving]})
     const mask=control&&{value:control}
     const t=this.textures
     m.customProgramCacheKey=()=>control?'fields':interior?'rooms':'built'
@@ -1319,7 +1321,7 @@ export class Graphics {
           float elevation=max(0.,vPoint.y-min(cameraPosition.y,8.));
           vFogDepth*=.445+.555/(1.+.068*elevation);
         #endif`)
-      s.fragmentShader=maskHeader+shared+(interior?roomInputs:precipitation)+'\n'+(control?pavingMaps+mallShader:'')+s.fragmentShader
+      s.fragmentShader=maskHeader+shared+(interior?roomInputs:precipitation)+'\n'+(control?surveys.header+pavingMaps+mallShader:'')+s.fragmentShader
         .replace('#include <color_fragment>','#include <color_fragment>\n'+maskFragment+(control?ground:interior?surface:faces+raisedPaving))
         .replace('#include <opaque_fragment>',(interior?roomShade:control?'':`
           if(twilight>.001){

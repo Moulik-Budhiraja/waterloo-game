@@ -13,19 +13,19 @@ type Area={
 export type PavingArea=(test:string,point?:string)=>Area
 
 export function pavingMasks(build:(area:PavingArea)=>string){
-  const edges:string[]=[],rings:string[]=[]
+  const edges:number[]=[],rings:number[]=[]
   const areas:{test:string,point:string,first:number,end:number}[]=[]
   function pavingArea(test:string,point='p'){
     const area={test,point,first:-1,end:-1}
     function distance(points:Ring){
       if(area.first===-1){
-        area.first=rings.length
+        area.first=rings.length/2
         areas.push(area)
-      }else if(area.end!==rings.length)throw Error('Keep each paving survey together')
-      const index=rings.length
-      rings.push(`ivec2(${edges.length},${points.length})`)
-      for(const [x,z] of points)edges.push(`vec2(${f(x)},${f(z)})`)
-      area.end=rings.length
+      }else if(area.end!==rings.length/2)throw Error('Keep each paving survey together')
+      const index=rings.length/2
+      rings.push(edges.length/2,points.length)
+      for(const [x,z] of points)edges.push(+f(x),+f(z))
+      area.end=index+1
       return `pavingDistance[${index}]`
     }
     function paint(points:Ring,name:string,boxed=false){
@@ -40,28 +40,39 @@ export function pavingMasks(build:(area:PavingArea)=>string){
     return {test,paint,distance}
   }
   const markings=build(pavingArea)
-  if(!rings.length)return markings
-  const count=rings.length,n=edges.length
+  if(!rings.length)return {header:'',body:markings,data:new Float32Array()}
+  // Literal arrays can turn into hundreds of per-fragment selects on
+  // ANGLE. Pack two pairs per std140 row, with the ring spans at the end.
+  const count=rings.length/2,n=edges.length/2
+  const data=new Float32Array(Math.ceil((n+count)/2)*4)
+  if(data.byteLength>16384)throw Error('Paving survey exceeds the WebGL 2 uniform block guarantee')
+  data.set(edges)
+  data.set(rings,edges.length)
+  const header=`
+layout(std140) uniform Paving {vec4 pavingPairs[${data.length/4}];};
+vec2 pavingPair(int index){
+  vec4 row=pavingPairs[index/2];
+  return (index&1)==0?row.xy:row.zw;
+}
+`
   // Overlapping areas share one traversal. Only the original area tests
   // below can read the distances, even when the range spans another area.
   const ranges=areas.map(({test,first,end})=>
     `if(${test}){beginPlot=min(beginPlot,${first});endPlot=${end};}`).join('\n')
   const points=areas.filter(a=>a.point!=='p').map(({point,first,end})=>
     `if(plot>=${first}&&plot<${end})localP=${point};`).join('\n')
-  return `
-const vec2 pavingVertices[${n}]=vec2[${n}](${edges.join(',')});
-const ivec2 pavingBounds[${count}]=ivec2[${count}](${rings.join(',')});
+  const body=`
 float pavingDistance[${count}];
 int beginPlot=${count},endPlot=0;
 ${ranges}
 for(int plot=beginPlot;plot<endPlot;plot++){
   vec2 localP=p;
   ${points}
-  ivec2 bounds=pavingBounds[plot];
-  vec2 previous=pavingVertices[bounds.x+bounds.y-1];
+  ivec2 bounds=ivec2(pavingPair(${n}+plot));
+  vec2 previous=pavingPair(bounds.x+bounds.y-1);
   float reach=1e6,side=1.;
   for(int i=0;i<bounds.y;i++){
-    vec2 a=pavingVertices[bounds.x+i],e=previous-a,w=localP-a;
+    vec2 a=pavingPair(bounds.x+i),e=previous-a,w=localP-a;
     vec2 q=w-e*clamp(dot(w,e)/dot(e,e),0.,1.);
     reach=min(reach,dot(q,q));
     bvec3 c=bvec3(localP.y>=a.y,localP.y<previous.y,e.x*w.y>e.y*w.x);
@@ -71,4 +82,5 @@ for(int plot=beginPlot;plot<endPlot;plot++){
   pavingDistance[plot]=-side*sqrt(reach);
 }
 `+markings
+  return {header,body,data}
 }

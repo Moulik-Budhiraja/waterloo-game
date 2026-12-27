@@ -129,7 +129,7 @@ test('the survey stops at its own edge',()=>{
     const [x,z]=lotAt(...p)
     assert.ok(x>=box[0]&&z>=box[1]&&x<=box[2]&&z<=box[3])
   }
-  assert.doesNotMatch(pavingMasks(driveMask),/NaN|undefined|--\d/)
+  assert.doesNotMatch(pavingMasks(driveMask).body,/NaN|undefined|--\d/)
 })
 
 test('road meets road at the survey edge without a seam',()=>{
