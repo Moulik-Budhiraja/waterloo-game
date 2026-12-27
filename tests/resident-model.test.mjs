@@ -3,10 +3,20 @@ import assert from 'node:assert/strict'
 import town from '../public/assets/population.json' with {type:'json'}
 import baseline from '../tools/world/findings/spec-resident-model/baseline.json' with {type:'json'}
 import {cases} from '../tools/things/resident-model/cases.mjs'
-import {createResidents,accepts} from '../src/things/resident-model/index.ts'
+import {createResidents,accepts,seed} from '../src/things/resident-model/index.ts'
 import {working} from '../src/household.ts'
 
 const reset=()=>createResidents(1023,town)
+
+test('game seeds use UTF-8 bytes for ASCII IDs, Unicode and lone surrogates',()=>{
+  const all=String.fromCharCode(...Array.from({length:128},(_,i)=>i))
+  for(const id of ['',all,'guest/warriors/baseball/2/sport/pace','René/🏀','a\ud800z','\udc00']){
+    let expected=2166136261
+    for(const b of new TextEncoder().encode(id))expected=Math.imul(expected^b,16777619)>>>0
+    assert.equal(seed(id),expected)
+  }
+})
+
 for(const n of [1,2,3])test('Lester resident case '+n,()=>{
   const api={service:reset(),working,isolated:createResidents,reset}
   cases({town,api,n,counts:baseline.counts})

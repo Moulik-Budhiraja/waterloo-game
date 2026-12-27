@@ -66,8 +66,11 @@ function plainTree(value:object){
 const order=(a:{id:string},b:{id:string})=>a.id<b.id?-1:a.id>b.id?1:0
 export function seed(id:string){
   let n=2166136261
-  for(const b of new TextEncoder().encode(id))n=Math.imul(n^b,16777619)>>>0
-  return n
+  // ASCII game IDs already have one UTF-8 byte per code unit.
+  if(typeof id==='string'&&!/[^\x00-\x7f]/.test(id)){
+    for(let i=0;i<id.length;i++)n=Math.imul(n^id.charCodeAt(i),16777619)
+  }else for(const b of new TextEncoder().encode(id))n=Math.imul(n^b,16777619)
+  return n>>>0
 }
 function validateProfile(p:Person){
   check(valid(p.id)&&valid(p.household)&&valid(p.name)&&valid(p.duty)&&valid(p.role)&&natural(p.age!)&&
