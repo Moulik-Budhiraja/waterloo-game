@@ -331,3 +331,43 @@ test('dense rain cells keep exact hits across height bands, negative seams and e
   assert.equal(grid.top(-.75,-.75),6)
   assert.equal(drop(6.01,5.99).face.a.y,6)
 })
+
+test('the slanted drop and extended landing ray can hit different triangles',()=>{
+  const geometry=new BufferGeometry()
+  geometry.setAttribute('position',new Float32BufferAttribute([
+    .5,.5,0, 1,.5,0, .5,.5,1,
+    0,.25,0, 1,.25,0, 0,.25,1
+  ],3))
+  const grid=new Cover(0,0)
+  grid.mesh(new Mesh(geometry))
+  const p=new Vector3(.25,1,.25),tip=new Vector3(.75,0,.25),end=new Vector3()
+  const ray=new Ray(),hit=new Vector3(),probe={amount:.000005}
+  // The visible tip grazes the high ledge. Its extension goes under
+  // that edge. Compare each result to its own original Three.js ray.
+  function independent(q){
+    ray.origin.copy(p)
+    ray.direction.subVectors(q,p)
+    for(const f of grid.cells.get(0).faces){
+      if(!ray.intersectTriangle(f.a,f.b,f.c,false,hit))continue
+      const t=hit.sub(ray.origin).dot(ray.direction)/ray.direction.lengthSq()
+      if(t>0&&t<=1+1e-10)return {id:f.id,t:Math.min(1,t),face:f}
+    }
+    return null
+  }
+  for(let i=-64;i<=64;i++){
+    tip.x=.75+i/2**22
+    end.copy(tip)
+    end.y-=probe.amount
+    assert.equal(grid.blocked(p,tip,0,0,undefined,probe),true)
+    assert.deepEqual(grid.first(p,tip),independent(tip))
+    assert.deepEqual(probe.hit,independent(end))
+    assert.deepEqual(grid.landing(p,end,probe),independent(end))
+    if(!i){
+      assert.equal(grid.first(p,tip).face.high,.5)
+      assert.equal(grid.landing(p,end,probe).face.high,.25)
+    }
+  }
+  // An edited segment or a different survey must get a fresh query.
+  assert.equal(grid.landing(p,point(.2,.75,.2),probe),null)
+  assert.equal(new Cover(0,0).landing(p,end,probe),null)
+})

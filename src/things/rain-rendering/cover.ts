@@ -1,15 +1,19 @@
-import {Box3,InstancedMesh,Matrix4,Mesh,Ray,Vector3,type Object3D} from 'three'
+import {Box3,InstancedMesh,Matrix4,Mesh,Vector3,type Object3D} from 'three'
 import {ellipse,type Crown,type Position} from '../surface-weather-layer/film.ts'
 import type {Room} from '../../room.ts'
 import {hash} from '../material-library/catalog.ts'
 import {sourceVersion} from '../level-of-detail/clip.ts'
 
 export type Face={owner:number,code?:number,silver:boolean,id:string,a:Vector3,b:Vector3,c:Vector3,low:number,high:number}
+type Hit={id:string,t:number,face:Face}
+// One synchronous cover check can also test the receiver's extended tip.
+// Reset the result before the next drop, even if a room ends the check.
+export type LandingProbe={amount:number,hit?:Hit|null,survey?:symbol,
+  ax?:number,ay?:number,az?:number,bx?:number,by?:number,bz?:number}
 type Tree=NonNullable<ReturnType<typeof ellipse>>&{row:number,f:number}
 type Cell={mask?:Mask,high:number,roof:number,faces:Face[],trees:Tree[],rooms?:Room[]}
 const key=(x:number,z:number)=>Math.floor(x)*100000+Math.floor(z)
 const pitch=96/448
-const ray=new Ray(),hit=new Vector3()
 
 // A dense cell can contain thousands of faces. The first 16 rows of bits
 // index their height intervals. The other 16 cover quarter-metre squares
@@ -147,7 +151,10 @@ export class Cover {
   private snapshots=new WeakMap<Mesh,Snapshot>()
   private patches=new Map<number,Patch>()
   private overlay=new Set<number>()
+  // A room or revision reader may edit the survey between the two calls.
+  // Direct mesh additions are also possible without a load.
   revision=Symbol()
+  private survey=this.revision
   readonly x:number
   readonly z:number
   readonly radius:number
@@ -186,6 +193,7 @@ export class Cover {
     }
   }
   mesh(m:Mesh,row?:Patch){
+    if(!row)this.survey=Symbol()
     const g=m.geometry,pos=g.attributes.position,surface=g.attributes.surface,silver=m.name==='Silver Lake'
     if(!pos)return
     const a=new Vector3(),b=new Vector3(),c=new Vector3(),matrix=new Matrix4(),box=new Box3()
@@ -231,6 +239,7 @@ export class Cover {
   }
   load(groups:Set<Object3D>,ignore:Object3D,trees:Iterable<Crown>,rooms:Iterable<Room>=[],silver?:Mesh){
     this.revision=Symbol()
+    this.survey=this.revision
     // Canopies and interiors are cheap to re-read, including changing
     // foliage, annexes and storeys. Remove them before editing roof cells.
     for(const k of this.overlay){
@@ -311,12 +320,27 @@ export class Cover {
   }
   // Segment parameter (0,1]. Shared edges have one winner.
   first(p:Position,q:Position){
+    return this.scan(p,q)
+  }
+  // The landing call still reads the live ground revision and checks
+  // custom cover methods. Use this result only for that exact segment.
+  landing(p:Position,q:Position,extra:LandingProbe){
+    if(extra.hit!==undefined&&this.first===defaultFirst&&extra.survey===this.survey&&
+      p.x===extra.ax&&p.y===extra.ay&&p.z===extra.az&&q.x===extra.bx&&q.y===extra.by&&q.z===extra.bz)return extra.hit
+    return this.first(p,q)
+  }
+  private scan(p:Position,q:Position,extra?:LandingProbe){
     let t=Infinity,face:Face|undefined
-    ray.origin.copy(p)
-    ray.direction.subVectors(q,p)
-    const len=ray.direction.lengthSq()
+    const ox=p.x,oy=p.y,oz=p.z
+    const dx=q.x-p.x,dy=q.y-p.y,dz=q.z-p.z,len=dx*dx+dy*dy+dz*dz
     if(!len)return null
-    const low=Math.min(p.y,q.y),high=Math.max(p.y,q.y)
+    // Lowering the tip changes the ray direction. Visit the union of
+    // the two spans and check each one's own height interval below.
+    const end=extra?q.y-extra.amount:q.y,other=end-p.y
+    const low=Math.min(p.y,end),high=Math.max(p.y,q.y)
+    const tipLow=Math.min(p.y,q.y),endHigh=Math.max(p.y,end)
+    const otherLen=dx*dx+other*other+dz*dz
+    let next=Infinity,second:Face|undefined
     for(let x=Math.floor(Math.min(p.x,q.x));x<=Math.max(p.x,q.x);x++)
       for(let z=Math.floor(Math.min(p.z,q.z));z<=Math.max(p.z,q.z);z++){
         const cell=this.cells.get(key(x,z))
@@ -334,14 +358,49 @@ export class Cover {
             bits&=bits-1
           }
           const f=cell.faces[i]
-          if(f.high<low||f.low>high||!ray.intersectTriangle(f.a,f.b,f.c,false,hit))continue
-          const u=hit.sub(ray.origin).dot(ray.direction)/len
-          if(u>0&&u<=1+1e-10&&(u<t||u===t&&face&&this.earlier(f,face))){t=u;face=f}
+          if(f.high<low||f.low>high)continue
+          // Both rays share an origin and XZ direction. Keep Three's dot
+          // product order, including the rounded world hit before projection.
+          const {a,b,c}=f
+          const bx=b.x-a.x,by=b.y-a.y,bz=b.z-a.z,cx=c.x-a.x,cy=c.y-a.y,cz=c.z-a.z
+          const nx=by*cz-bz*cy,ny=bz*cx-bx*cz,nz=bx*cy-by*cx
+          const X=ox-a.x,Y=oy-a.y,Z=oz-a.z
+          const rx=dx*(Y*cz-Z*cy),ry=Z*cx-X*cz,rz=dz*(X*cy-Y*cx)
+          const sx=dx*(by*Z-bz*Y),sy=bz*X-bx*Z,sz=dz*(bx*Y-by*X)
+          for(let j=extra?1:0;j>=0;j--){
+            if(j?f.low>endHigh:f.high<tipLow)continue
+            const v=j?other:dy
+            const det=dx*nx+v*ny+dz*nz
+            if(!det)continue
+            const sign=det>0?1:-1
+            const r=sign*(rx+v*ry+rz)
+            if(r<0)continue
+            const s=sign*(sx+v*sy+sz)
+            if(s<0||r+s>Math.abs(det))continue
+            const distance=-sign*(X*nx+Y*ny+Z*nz)
+            if(distance<0)continue
+            const k=distance/Math.abs(det)
+            const u=((ox+dx*k-ox)*dx+(oy+v*k-oy)*v+(oz+dz*k-oz)*dz)/(j?otherLen:len)
+            if(!(u>0&&u<=1+1e-10))continue
+            if(j){
+              if(u<next||u===next&&second&&this.earlier(f,second)){next=u;second=f}
+            }else if(u<t||u===t&&face&&this.earlier(f,face)){t=u;face=f}
+          }
         }
       }
+    if(extra){
+      extra.hit=second?{id:second.id,t:Math.min(next,1),face:second}:null
+      extra.survey=this.survey
+      extra.ax=ox;extra.ay=oy;extra.az=oz
+      extra.bx=q.x;extra.by=end;extra.bz=q.z
+    }
     return face?{id:face.id,t:Math.min(t,1),face}:null
   }
-  blocked(p:Position,q:Position,i:number,life:number,draw?:number){
+  blocked(p:Position,q:Position,i:number,life:number,draw?:number,extra?:LandingProbe){
+    if(extra){
+      extra.hit=undefined
+      if(!(extra.amount>=0&&Number.isFinite(extra.amount)))extra=undefined
+    }
     const end=this.cells.get(key(q.x,q.z))
     const low=Math.min(p.y,q.y)
     if(end?.rooms)for(const r of end.rooms)
@@ -356,9 +415,15 @@ export class Cover {
         for(const e of cell.trees)if(e.f>0&&enters(e,p,q)&&(e.f>=1||(draw??hash(e.row,i,life)/4294967296)<e.f))return true
       }
     if(!faces)return false
-    if(this.first(p,q))return true
+    const first=this.first
+    if(extra&&first===defaultFirst?this.scan(p,q,extra):first.call(this,p,q))return true
     if(!end||end.roof<q.y)return false
     const h=heightAt(end,q.x,q.z)
     return h>=q.y&&(h<=q.y+.35||this.quadrant(q.x,q.z,q.y+.35))
   }
 }
+
+// Keep the methods as defined here. Replacements on either an individual
+// grid or its prototype must receive their original calls.
+const defaultFirst=Cover.prototype.first
+export const defaultBlocked=Cover.prototype.blocked

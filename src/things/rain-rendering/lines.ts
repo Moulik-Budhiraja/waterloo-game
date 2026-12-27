@@ -1,8 +1,8 @@
 import {Frustum,Matrix4,Vector3} from 'three'
 import type {Observer,Step} from '../wind-field/transport.ts'
-import type {Cover} from './cover.ts'
+import {defaultBlocked,type Cover,type LandingProbe} from './cover.ts'
 import type {batch} from './shader.ts'
-import type {receivers} from './receivers.ts'
+import {acceptsProbe,type receivers} from './receivers.ts'
 import {Queue,type Contact} from './contacts.ts'
 import {count,length} from './profile.ts'
 
@@ -20,6 +20,7 @@ export function lines(seed:Float32Array,cover:(x:number,z:number)=>Cover,render:
   const observer:Observer={
     step(next,offset,data){
       const {x,y,z,time}=next
+      const extra:LandingProbe={amount:extension}
       contacts?.queue.begin(next,time,next.frame?.instant)
       const grid=cover(x,z)
       const dt=last?time-last.time:0
@@ -43,11 +44,15 @@ export function lines(seed:Float32Array,cover:(x:number,z:number)=>Cover,render:
         }
         const contact=!dead[i]&&!restart&&dt>0?contacts:undefined
         const clear=contact?.land.clear?.(grid,a,b,extension)
-        let blocked=!dead[i]&&!clear&&grid.blocked(a,b,i,life[i])
+        const together=contact&&!clear&&grid.blocked===defaultBlocked
+        let blocked=!dead[i]&&!clear&&(together?
+          grid.blocked(a,b,i,life[i],undefined,extra):grid.blocked(a,b,i,life[i]))
         if(contact&&!clear){
           end.copy(b)
           end.y-=extension
-          const hit=contact.land(grid,a,end)
+          const land=contact.land
+          const hit=together&&extra.hit!==undefined&&acceptsProbe(land)?
+            land(grid,a,end,extra):land.call(contact,grid,a,end)
           if(hit){
             const {point}=hit
             const approach=point.clone()

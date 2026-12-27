@@ -223,3 +223,53 @@ test('a drop just above the surface uses the same endpoint tolerance for cover a
     assert.equal(queue.active.length,Number(gap<.000005))
   }
 })
+
+test('a revision read can place a nearer receiver after the rain cover check',()=>{
+  const {g,water,tiles}=rig(),seed=seeds(),queue=new Queue()
+  const ledge=new Mesh(new PlaneGeometry(4,4))
+  ledge.rotation.x=-Math.PI/2
+  ledge.position.y=.5
+  ledge.updateMatrixWorld()
+  let placed=false
+  const index={tiles,get revision(){
+    if(!placed){g.mesh(ledge);placed=true}
+    return 1
+  },supportsAt:()=>[{level:'ground',part:'paving',code:4,y:.5,revision:1,x:0,z:0}]}
+  const land=receivers({plan:{floor:()=>.5,data:{areas:[],streets:[]}}},index,
+    {sample:()=>({snowDepthM:0,exposure:'open'})},water)
+  seed.set([0,1.3/23,0,.5])
+  const state=lines(seed,()=>g,{},()=>profile('rain',4,1),()=>true,{queue,land,id:'1/primary'})
+  for(const time of [0,.11])state.observer.step({time,x:0,y:0,z:0},new Float64Array(2),new Float32Array(4))
+  assert.equal(queue.active.length,1)
+  near(queue.active[0].point.y,.5)
+})
+
+test('custom cover and landing callbacks keep their arguments, receiver and order',()=>{
+  for(const override of [null,'instance','prototype','blocked']){
+    const {g}=rig(),seed=seeds(),calls=[]
+    const target=override==='instance'?g:Cover.prototype
+    const method=override==='blocked'?'blocked':'first',original=target[method]
+    const contact={id:'flight',queue:new Queue(),land(...args){
+      assert.equal(this,contact)
+      calls.push(['land',args.length])
+      return null
+    }}
+    contact.land.clear=function(...args){
+      assert.equal(this,contact.land)
+      calls.push(['clear',args.length])
+      return false
+    }
+    seed.set([0,1.3/23,0,.5])
+    const state=lines(seed,()=>g,{},()=>profile('rain',4,1),()=>true,contact)
+    const step=time=>state.observer.step({time,x:0,y:0,z:0},new Float64Array(2),new Float32Array(4))
+    step(0)
+    if(override)target[method]=function(...args){
+      assert.equal(this,g)
+      calls.push([method,args.length])
+      return original.apply(this,args)
+    }
+    try{step(.11)}finally{if(override)target[method]=original}
+    const expected=override?[[method,method==='first'?2:4]]:[]
+    assert.deepEqual(calls,[['clear',4],...expected,['land',3]])
+  }
+})

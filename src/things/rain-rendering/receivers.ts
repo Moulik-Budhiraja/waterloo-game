@@ -3,21 +3,24 @@ import type {Context} from '../feature-modules/index.ts'
 import type {Surfaces} from '../ground-surfaces/index.ts'
 import type {SurfaceWeather} from '../surface-weather-layer/service.ts'
 import {createResolver} from '../ground-material-behaviour/resolve.ts'
-import {Cover} from './cover.ts'
+import {Cover,type LandingProbe} from './cover.ts'
 import {nearby,splashes,type registry,type Contact} from './contacts.ts'
 
 type Landing=Pick<Contact,'point'|'normal'|'kind'|'receiver'|'boundary'|'valid'>&{drawY?:number}
 type Land={
-  (grid:Cover,a:Vector3,b:Vector3):Landing|null
+  (grid:Cover,a:Vector3,b:Vector3,extra?:LandingProbe):Landing|null
   clear?:(grid:Cover,a:Vector3,b:Vector3,extension:number)=>boolean
 }
+// Custom landing callbacks retain their original three arguments.
+const builtIn=new WeakSet<Land>()
+export function acceptsProbe(land:Land){return builtIn.has(land)}
 export function receivers(ctx:Context,ground:Surfaces,surface:SurfaceWeather,water:ReturnType<typeof registry>):Land{
   const materials=createResolver({index:ground,data:()=>ctx.plan.data,surface:(x,z)=>ctx.ground.surface(x,z)})
   // Only a real intersection needs to retain a page and revision.
-  function land(grid:Cover,a:Vector3,b:Vector3):Landing|null{
+  function land(grid:Cover,a:Vector3,b:Vector3,extra?:LandingProbe):Landing|null{
     if(!water.readers.size&&grid.above(a,b))return null
     const revision=ground.revision
-    const face=grid.first(a,b)
+    const face=extra?grid.landing(a,b,extra):grid.first(a,b)
     const supplied=water.readers.size?water.query(a,b,revision):null
     return face||supplied?resolve(grid,a,b,revision,face,supplied):null
   }
@@ -72,5 +75,6 @@ export function receivers(ctx:Context,ground:Surfaces,surface:SurfaceWeather,wat
     const cell=grid.cells.get(x*100000+z)
     return !cell?.rooms&&(cell?.high??-Infinity)<Math.min(a.y,b.y-extension)
   }
+  builtIn.add(land)
   return Object.assign(land,{clear})
 }
