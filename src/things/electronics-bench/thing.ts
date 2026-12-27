@@ -1,5 +1,8 @@
+import {DirectionalLight,PlaneGeometry,Mesh,MeshBasicMaterial} from 'three'
 import type {Context,Thing} from '../feature-modules/index.ts'
-import {sites} from '../makerspace-equipment/sites.ts'
+import {positions,crosswalk,permitted,shelfReason,type Grant} from './city.ts'
+import {municipality} from '../held-props-and-grips/municipality.ts'
+import type {Socket} from '../makerspace-equipment/thing.ts'
 import type equipment from '../makerspace-equipment/thing.ts'
 import type {Crafting,Target,Work} from '../crafting-system/index.ts'
 import type {Inventory} from '../inventory-and-ownership/index.ts'
@@ -11,9 +14,9 @@ import {literal,ref} from '../localized-text-system/index.ts'
 import {load,type Kit} from './fit.ts'
 import {mount,type Bench} from './station.ts'
 import {carry} from './light.ts'
-import {loadRegistry} from './load.ts'
+import {loadRegistry,outputs} from './load.ts'
 import {sources} from './sources.ts'
-import {beacon,cord,robot,rangeBeacon,indicator,nearest,type Pulse,type Receiver,type Reading} from './beacon.ts'
+import {beacon,rangeBeacon,indicator,nearest,type Pulse,type Receiver,type Reading} from './beacon.ts'
 import {travel} from './index.ts'
 
 const id='electronics-bench',light='bike-tail-light',actor='player'
@@ -26,17 +29,27 @@ function setup(ctx:Context){
   const host=ctx.get<ReturnType<typeof equipment.setup>['service']>('makerspace-equipment')
   const activity=ctx.get<PlayerActivity>('player-activity-state'),resolver=ctx.get<InteractionArbitration>('interaction-arbitration')
   const stations=new Map<string,Bench>(),pulses=new Map<string,Pulse>(),bikes=new Map<string,Target>()
-  const loads=loadRegistry()
+  const loads=loadRegistry(),downstream=outputs(c,inv,pulses)
+  ctx.onCleanup(downstream.dispose)
   ctx.onCleanup(loads.clear)
   const stock=sources(inv,ctx.get('home-electronics'),()=>ctx.clock.current().minute)
-  const handled=(kind?:string)=>kind===light||kind===beacon||kind===robot||kind===cord
+  const handled=(kind?:string)=>kind&&c.result(kind)?.routes.some(r=>r.families.includes(id))
   const listeners=new Set<(e:Notice)=>void>()
   let time=0,action:Gesture|undefined,kit:Kit|undefined,held:ReturnType<typeof carry>|undefined,loading:Promise<void>|undefined
   let probeGap=0,switchGap=0
   const p=ctx.player
-  function emit(type:string,station?:string,unit?:string,value?:string,serial=action?.handle.serial??0){
-    const e=Object.freeze({type,station,unit,value,time,serial,actor,revision:inv.get(unit??'')?.revision??1})
-    for(const fn of [...listeners])if(listeners.has(fn))try{fn(e)}catch{}
+  const pending:Notice[]=[]
+  let notifying=false
+  function emit(type:string,station?:string,unit?:string,value?:string,serial=action?.handle.serial??0,who=actor){
+    pending.push(Object.freeze({type,station,unit,value,time,serial,actor:who,revision:inv.get(unit??'')?.revision??1}))
+    if(notifying)return
+    notifying=true
+    try{
+      while(pending.length){
+        const e=pending.shift()!
+        for(const fn of [...listeners])if(listeners.has(fn))try{fn(e)}catch{}
+      }
+    }finally{notifying=false}
   }
   function finish(reason?:string){
     const a=action
@@ -69,6 +82,8 @@ function setup(ctx:Context){
       if(kit)attach(key)
       else void ensure()
     }
+    if(type==='invalidation'&&stations.has(key)&&(event as {event?:{cause?:string}}).event?.cause==='condition')
+      emit('damaged',key)
     if(type==='removal')waiting.delete(key)
     if(type==='removal'&&stations.has(key)){
       if(action?.bench?.id===key)finish('unload')
@@ -83,8 +98,8 @@ function setup(ctx:Context){
   }))
   ctx.onCleanup(host.bindProcess(id,{revision:1,
     change(event){
-      const e=event as {type:string,station:string,result?:{item?:string},sequence:number}
-      if(e.type==='result'&&e.result?.item)emit('assembled',e.station,e.result.item,undefined,e.sequence)
+      const e=event as {type:string,station:string,actor:string,result?:{item?:string},sequence:number}
+      if(e.type==='result'&&e.result?.item)emit('assembled',e.station,e.result.item,undefined,e.sequence,e.actor)
     },
     motion(_,parts){
       for(const bench of stations.values())if(bench.rig.head===parts.get('head'))bench.draw()
@@ -147,7 +162,7 @@ function setup(ctx:Context){
       if(view.actor!==actor||action||!kit)return offers
       const item=selected()
       if(item&&handled(item.def.kind)&&item.holder===actor&&item.grip&&(view.item==='fists'||view.item===item.id)){
-        const verb=item.def.kind===robot?'follow':item.def.kind===cord?'extend':'signal'
+        const verb=c.result(item.def.kind)!.use
         offers.push({id:item.id,generation:1,verb,slot:'primary',intent:'use',kind:'use',item:view.item,self:item.id,
           priority:161,revision:item.revision,context:{owner:id,target:item.id,movement:'cancel-on-move'},...caption(original(verb[0].toUpperCase()+verb.slice(1)))})
       }
@@ -186,10 +201,10 @@ function setup(ctx:Context){
         c.select(actor,o.id,route)
         return true
       }
-      const bench=o.verb==='test'?stations.get(o.id):undefined,item=bench?bench.inspect(actor)?.item:selected()
+      const bench=o.slot==='interact'&&o.verb==='test'?stations.get(o.id):undefined,item=bench?bench.inspect(actor)?.item:selected()
       const side=bench?free():item&&'actor' in item.place&&item.place.slot==='left'?'L':'R'
       if(!ctx.avatar.body||ctx.avatar.body.controlled||!item||!side||!bench&&(item.id!==o.id||pulses.has(item.id)||!c.product(item.id)?.uses))return false
-      if(!bench&&[robot,cord].includes(item.def.kind))return c.use(actor,item.id).status==='used'
+      if(!bench&&item.def.kind!==light&&item.def.kind!==beacon)return c.use(actor,item.id).status==='used'
       const guard=bench?.reserve(actor,handle.serial)
       if(bench&&!guard)return false
       const token=activity.begin('use',o.context)
@@ -266,38 +281,95 @@ function setup(ctx:Context){
     for(const [key,pulse] of pulses)if(time>=pulse.until-1e-9){disconnect(key,pulse);pulses.delete(key)}
     draw()
   }
+  async function install(room:Parameters<typeof host.mountMachine>[0],socket:Socket,level:1|2|3,iron:boolean){
+    if(socket.kind!=='solder'||socket.variant&&socket.variant!=='solder'||![1,2,3].includes(level)||
+      ctx.rooms.active!==room||ctx.signal.aborted)throw Error('Invalid electronics position')
+    const key=socket.id
+    await ensure()
+    ctx.signal.throwIfAborted()
+    if(!kit||ctx.rooms.active!==room||socket.id!==key)throw Error('Station unavailable')
+    const remove=await host.mountMachine(room,{...socket,kind:'solder',variant:'solder'})
+    if(ctx.signal.aborted||ctx.rooms.active!==room||socket.id!==key||!stations.get(key)?.equip(level,level,iron?level:0)){
+      remove();throw Error('Electronics position expired')
+    }
+    return remove
+  }
+  const blocked=new Set<string>()
+  const confirmed=new Set<string>((ctx.saved as {aliases?:string[]}|undefined)?.aliases??[])
   const service={
-    ...stock,bindLoad:loads.bindLoad,loads:loads.loads,
-    // An owner that supplies an equipped free position explicitly declares
-    // its tools. Existing installations retain their original ratings.
-    async mountEquipped(room:Parameters<typeof host.mountMachine>[0],socket:Parameters<typeof host.mountMachine>[1],level:1|2|3){
-      if(socket.kind!=='solder'||socket.variant&&socket.variant!=='solder'||![1,2,3].includes(level)||
-        ctx.rooms.active!==room||ctx.signal.aborted)throw Error('Invalid electronics position')
-      const key=socket.id
-      await ensure()
-      ctx.signal.throwIfAborted()
-      if(!kit||ctx.rooms.active!==room||socket.id!==key)throw Error('Station unavailable')
-      const remove=await host.mountMachine(room,{...socket,kind:'solder',variant:'solder'})
-      if(ctx.signal.aborted||ctx.rooms.active!==room||socket.id!==key||!stations.get(key)?.equip(level)){
-        remove();throw Error('Electronics position expired')
-      }
-      return remove
+    ...stock,connect:downstream.connect,bindLoad:loads.bindLoad,loads:loads.loads,
+    // Generic sockets remain available for documented home installations.
+    mountEquipped(room:Parameters<typeof host.mountMachine>[0],socket:Socket,level:1|2|3){
+      if(positions.some(row=>row.id===socket.id))throw Error('Venue credentials required')
+      return install(room,socket,level,true)
     },
-    stations:(place?:string)=>Object.freeze(c.stations(place).filter(key=>stations.has(key))),
+    // Only a venue owner can supply a measured socket and live permissions.
+    // Never derive a position, title or user credential from an address.
+    async mountSeat(room:Parameters<typeof host.mountMachine>[0],socket:Socket,seat:string,
+      credentials:(actor:string)=>Grant|undefined,rating:1|2|3){
+      const row=positions.find(r=>r.id===socket.id&&r.seat===seat)
+      if(!row||!room.l.b.ref||room.level!==row.level||municipality(...room.world(socket.x,socket.z)).toLowerCase()!==row.city||
+        (row.site==='sedra'||row.site==='syde')&&room.l.b.ref!=='E5'||rating>row.rating||!socket.sweep?.())
+        throw Error('Unconfirmed electronics socket')
+      const allow=(who:string)=>permitted(row,ctx.clock.current(),credentials(who))&&socket.access(who)&&
+        (socket.run?.(who)??true)&&!!socket.sweep?.()
+      try{
+        const remove=await install(room,{...socket,access:allow},rating,row.iron)
+        blocked.delete(row.id)
+        if(!confirmed.has(row.id)){confirmed.add(row.id);ctx.checkpoint()}
+        const bench=stations.get(row.id)!
+        let revision=0,iron=row.iron,meter=true
+        // This capability stays with the mounting owner. A streamed-out
+        // controller must not change the next instance under the same key.
+        return Object.assign(remove,{condition(next:number,parts:{iron:boolean,meter:boolean}){
+          if(stations.get(row.id)!==bench||ctx.signal.aborted||!Number.isSafeInteger(next)||next<1||
+            typeof parts.iron!=='boolean'||typeof parts.meter!=='boolean'||parts.iron&&!row.iron)return false
+          if(next===revision)return parts.iron===iron&&parts.meter===meter
+          if(next!==revision+1)return false
+          revision=next
+          if(iron===parts.iron&&meter===parts.meter)return true
+          const lost=iron&&!parts.iron||meter&&!parts.meter
+          iron=parts.iron;meter=parts.meter
+          if(!meter&&action?.bench===bench)finish('meter')
+          bench.condition(rating,meter?rating:0,iron?rating:0)
+          if(lost)emit('damaged',row.id,undefined,!iron?'iron':'meter',revision)
+          return true
+        }})
+      }catch(error){if(!stations.has(row.id))blocked.add(row.id);throw error}
+    },
+    stations:(place?:string)=>Object.freeze(c.stations().filter(key=>{
+      const b=stations.get(key)
+      return b&&(!place||[key,b.base.place.room,b.base.place.city].some(v=>v.toLowerCase()===place.toLowerCase()))
+    })),
     read(key:string,who:string){
       const b=stations.get(key),s=host.read(key,who)
-      if(b&&s?.permitted)return Object.freeze({id:key,ready:s.status==='ready',status:s.status,reading:b.value||'--',
-        selected:b.inspect(who)?.item.id,capabilities:c.availability(who,key)?.tools})
+      if(!b||!s?.permitted)return
+      const availability=c.availability(who,key)
+      return Object.freeze({id:key,ready:s.status==='ready'&&!!availability?.open,status:s.status,reading:b.value||'--',
+        selected:b.inspect(who)?.item.id,capabilities:availability?.tools,power:availability?.power,
+        sockets:Object.freeze({work:Object.freeze({...b.base.point}),meter:Object.freeze({x:b.aim.x,y:b.aim.y,z:b.aim.z})}),
+        limits:Object.freeze({input:inv.get(b.base.input.unit)?.def.bins?.input,output:inv.get(b.base.output.unit)?.def.bins?.output}),
+        condition:'condition' in s.physical?s.physical.condition:undefined})
     },
-    audit(city:string){
-      return Object.freeze(sites.flatMap(site=>host.catalogue(site)).filter(row=>row.city===city&&row.family===id)
-        .sort((a,b)=>a.id.localeCompare(b.id)).map(row=>Object.freeze({id:row.id,site:row.site,mounted:stations.has(row.id)})))
+    audit(city:string,includePending=false){
+      const rows=includePending?positions:crosswalk(confirmed)
+      return Object.freeze(rows.filter(r=>r.city===city.toLowerCase()).map(row=>{
+        const mounted=stations.has(row.id)
+        return Object.freeze({...row,mounted,confirmed:confirmed.has(row.id),
+          status:mounted?'playable':blocked.has(row.id)||waiting.has(row.id)?'blocked':'unavailable'})
+      }))
     },
     previewFrame(who:string,key:string,route:string,pins?:Record<string,string>){
       if(!stations.has(key)||!host.read(key,who)?.permitted)return
       try{
         const [product,method]=JSON.parse(route)
-        if(c.result(product)?.routes.some(r=>r.id===method&&r.families.includes(id)))return c.preview(who,key,route,pins)
+        const item=c.result(product)
+        if(item?.routes.some(r=>r.id===method&&r.families.includes(id))){
+          const preview=c.preview(who,key,route,pins)
+          if(preview.reason==='unknown')return
+          const reason=shelfReason(item)
+          return reason?Object.freeze({...preview,status:'blocked',reason,plan:undefined}):preview
+        }
       }catch{return}
     },
     inspect(who:string,key:string){
@@ -335,7 +407,7 @@ function setup(ctx:Context){
       listeners.add(fn);return ()=>listeners.delete(fn)
     }}
   if(typeof window!=='undefined'&&['127.0.0.1','localhost'].includes(location.hostname)&&location.search.includes('qa')){
-    Object.assign(window,{electronicsQA:{stations,money:ctx.get('economy'),physics:ctx.get('physics-and-ragdoll'),advance,draw,service,activity,get held(){return held},get loading(){return loading},
+    Object.assign(window,{electronicsQA:{sun:()=>new DirectionalLight(),pane:()=>new Mesh(new PlaneGeometry(2,2),new MeshBasicMaterial({transparent:true,opacity:.18,color:0x94adbf})),stations,money:ctx.get('economy'),physics:ctx.get('physics-and-ragdoll'),advance,draw,service,activity,get held(){return held},get loading(){return loading},
       set probeGap(n:number){probeGap=n},set switchGap(n:number){switchGap=n}}})
     ctx.onCleanup(()=>Reflect.deleteProperty(window,'electronicsQA'))
   }
@@ -348,8 +420,14 @@ function setup(ctx:Context){
     if(!kit&&!loading&&event.ids.includes(inv.selection(actor))&&handled(selected()?.def.kind))void ensure()
   }))
   if(handled(selected()?.def.kind)||c.stations().some(key=>c.station(key)?.family===id))void ensure()
-  return {service,save:()=>({}),update({dt}:{dt:number}){advance(dt)}}
+  return {service,save:()=>({aliases:[...confirmed].sort()}),update({dt}:{dt:number}){advance(dt)}}
 }
-export default {id:'electronics-bench',scope:'world',version:1,accepts:v=>!!v&&typeof v==='object'&&!Array.isArray(v)&&!Object.keys(v).length,
+export function accepts(v:unknown){
+  if(!v||typeof v!=='object'||Array.isArray(v))return false
+  if(!Object.keys(v).length)return true
+  if(Object.keys(v).length!==1||!('aliases' in v)||!Array.isArray(v.aliases))return false
+  return new Set(v.aliases).size===v.aliases.length&&v.aliases.every(id=>positions.some(r=>r.id===id))
+}
+export default {id:'electronics-bench',scope:'world',version:1,accepts,
   requires:['makerspace-equipment','crafting-system','home-electronics','player-activity-state','inventory-and-ownership',
     'interaction-arbitration','furniture-asset-contract','audio-system','save-state','economy','physics-and-ragdoll'],setup} satisfies Thing

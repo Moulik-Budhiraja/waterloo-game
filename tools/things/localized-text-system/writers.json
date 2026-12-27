@@ -1,5 +1,8 @@
 {
   "non-text": [
+    "src/things/crafting-interface/thing.ts | present | owner",
+    "src/things/crafting-interface/thing.ts | present | owner",
+    "src/things/crafting-interface/thing.ts | textContent | style",
     "src/things/3d-printing/targets.ts | show | s.id",
     "src/things/3d-printing/thing.ts | show | view.id",
     "src/things/sleds-and-toboggans/thing.ts | notify | 'carried'",
@@ -130,6 +133,12 @@
     "src/west-lawn-game.ts | show | item.side<0?8:ball?i-1:i"
   ],
   "descriptor-relay": [
+    "src/things/crafting-interface/bill.ts | label | (pinned?'✓ ':'')+describe(x)+'\\n'+v.def.size.join(' × ')+' mm · '+condition+' · '+v.owner",
+    "src/things/crafting-interface/thing.ts | label | (confirmed&&p.route===method?'✓ ':'')+p.method+'\\n'+reason(p.reason,t)",
+    "src/things/crafting-interface/thing.ts | label | confirmed||detail.problem?current.verb:current.verb+' · '+hint",
+    "src/things/crafting-interface/thing.ts | label | message",
+    "src/things/crafting-interface/thing.ts | placeholder | items[0].label",
+    "src/things/crafting-system/thing.ts | label | menu.inspect()",
     "src/things/laser-cutting-and-cnc/editor.ts | aria-label | label",
     "src/things/laser-cutting-and-cnc/editor.ts | textContent | label",
     "src/things/laser-cutting-and-cnc/editor.ts | textContent | word('save')",
@@ -354,6 +363,7 @@
     "src/things/settings-menu/screen.ts | innerHTML | '<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM10 2.5h4l.6 2.7 1.7.9 2.6-.9 2 3.5-2 1.9v2.8l2 1.9-2 3.5-2.6-.9-1.7.9-.6 2.7h-4l-.6-2.7-1.7-.9-2.6.9-2-3.5 2-1.9v-2.8l-2-1.9 2-3.5 2.6.9 1.7-.9z\"/></svg>'"
   ],
   "verbatim-data": [
+    "src/things/crafting-interface/thing.ts | label | row.name",
     "src/things/laser-cutting-and-cnc/grid.ts | fillText | String(i)",
     "src/things/laser-cutting-and-cnc/grid.ts | fillText | String(i)",
     "src/things/laser-cutting-and-cnc/grid.ts | fillText | error?'× '+(i+1):String(i+1)",
@@ -432,6 +442,9 @@
     "tools/waste-labels.mjs | generator | words.forEach((w,j)=>g.fillText(w,u,v+56+j*14,150))"
   ],
   "fixture": [
+    "src/things/dog-breeds/fixture.ts | body | npc",
+    "src/things/dog-breeds/fixture.ts | show | phys",
+    "src/things/dog-breeds/thing.ts | show | time",
     "src/things/moon-and-moonlight/views.ts | label | 'Pitch'",
     "src/things/interaction-arbitration/qa.ts | label | 'Sit down'",
     "src/things/interaction-arbitration/qa.ts | label | 'Swing'",

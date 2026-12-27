@@ -116,7 +116,10 @@ box(18,926,155,6,1,6,'775442');part('cold')
 rod((0,1158,0),(0,1217,0),6,rubber)
 for i in range(5):rod((0,1162+i*9,0),(0,1166+i*9,0),8,body,6)
 part('relief')
-rod((0,0,0),(0,25,0),2,rubber,4);part('cord')
+# Adjacent flexible links share their end planes. Remove the internal caps.
+rod((0,0,0),(0,25,0),2,rubber,4)
+faces.pop();faces.pop(0)
+part('cord')
 box(0,9,0,70,18,50,body,3)
 part('case')
 box(0,21,0,64,6,44,red,2)
@@ -219,6 +222,22 @@ for x in [-77,77]:
 box(0,58,9,120,30,70,body,4)
 box(0,48,-48,60,10,26,metal)
 part('robot')
+# 300 x 180 x 140 mm pickup. Axles span the long dimension of the shelf.
+for x in [-93,93]:
+    for side in [-1,1]:
+        rod((x,39,side*56),(x,39,side*89),39,rubber,8)
+        rod((x,39,side*89),(x,39,side*90),20,metal,5)
+box(0,64,0,300,46,130,'1877a8')
+box(43,113,0,102,54,122,amber,8)
+box(44,114,0,89,34,124,'23313d')
+box(-73,89,0,121,5,108,body)
+for z in [-42,42]:
+    box(148,67,z,4,13,20,'f9efca')
+part('truck')
+# A fitted storage sleeve on the shelf for results without a dedicated mesh.
+box(0,48,0,200,96,150,'38434d')
+box(0,98,0,200,4,150,amber)
+part('sleeve')
 path=out/'instruments.glb'
 bpy.ops.export_scene.gltf(filepath=str(path.resolve()),export_format='GLB',export_yup=True,export_vertex_color='ACTIVE',export_all_vertex_colors=True)
 raw=path.read_bytes()

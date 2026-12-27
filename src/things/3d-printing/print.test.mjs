@@ -156,3 +156,77 @@ test('break is a single 70 ms tapered shot, never a second loop',async()=>{
   cue.stop()
   await cue.ended
 })
+
+test('44 costs, four full-detail printer variants, all active parts, shadows and map release',async t=>{
+  const {catalogue,sites}=await import('../makerspace-equipment/sites.ts')
+  const {finish,allocation}=await import('../makerspace-equipment/finish.ts')
+  const {costFor}=await import('../asset-pipeline/index.ts')
+  const {basic}=await import('../../../tools/things/3d-printing/bills.mjs')
+  const prior=globalThis.fetch,ac=new AbortController()
+  globalThis.fetch=async url=>new Response(await readFile('public'+url))
+  t.after(()=>{globalThis.fetch=prior})
+  const view=await models(ac.signal),variants=new Map(),all=[]
+  const totals=[[0,0,0],[0,0,0],[0,0,0]]
+  let peak=0,draws=0,productPeak=0
+  try{
+    for(const row of sites.flatMap(catalogue).filter(r=>r.kind==='printer')){
+      const variant=row.site==='eastside'?'printer':row.variant
+      const asset=readAsset(machine('printer',variant).asset)
+      for(const [i,total] of totals.entries()){
+        const cost=costFor(asset,variant,i,{instance:row.id},1)
+        assert.ok(cost.colourDraws<=[8,4,2][i]&&cost.triangles<=[8000,2000,500][i])
+        assert.ok(cost.shadowDraws<=[8,4,2][i])
+        assert.equal(cost.textureBytes,0)
+        total[0]+=cost.triangles;total[1]+=cost.colourDraws;total[2]+=cost.shadowDraws
+        assert.equal(asset.levels[i].eligible,i===0)
+      }
+      const m=await loadLevel(asset,variant,0,ac.signal)
+      const release=finish(m.scene)
+      all.push(()=>{view.release(m.parts);release();m.release()})
+      const panel=display('printer',id=>m.parts.get(id),.75)
+      assert.equal(allocation(),4194300)
+      const frame=(b,time,active,result,failed=false,blocked=false)=>{
+        const f=panel(time,b.seconds,active&&!blocked,blocked,true,active,!!result,failed)
+        view.motion(f,m.parts,{variant,id:row.id,active:active?{total:b.seconds,product:b.product}:undefined,
+          result,failed,feed:b.stock[0],inserts:b.stock.includes('insert-pack')})
+        let calls=0,triangles=0
+        m.scene.traverseVisible(o=>{
+          if(!o.isMesh)return
+          const g=o.geometry
+          calls++
+          triangles+=Math.min(g.drawRange.count,g.index?.count??g.attributes.position.count)/3
+        })
+        const g=m.parts.get('product').geometry
+        productPeak=Math.max(productPeak,Math.min(g.drawRange.count,g.index?.count??g.attributes.position.count)/3)
+        peak=Math.max(peak,triangles);draws=Math.max(draws,calls)
+        assert.ok(calls<=8&&triangles<=8000,variant+' '+b.product+' '+calls+' / '+triangles)
+      }
+      const clip=basic.find(b=>b.product==='cable-clip')
+      frame(clip,.5,true)
+      if(variant==='twin'){
+        assert.deepEqual(m.parts.get('stock').position.toArray(),[.315,1.357,0])
+        const g=m.parts.get('bed').geometry
+        g.computeBoundingBox()
+        assert.deepEqual(['x','z','y'].map(k=>Math.round(1000*(g.boundingBox.max[k]-g.boundingBox.min[k]))),[300,320,20])
+      }
+      variants.set(variant,(variants.get(variant)??0)+1)
+      if(variants.get(variant)>1)continue
+      for(const b of basic){
+        frame(b,(b.seconds+.6)/2,true)
+        frame(b,b.seconds,false,b.product)
+      }
+      frame(clip,30.6,false,undefined,true)
+      frame(clip,30.6,true,undefined,false,true)
+      m.parts.get('head').visible=false
+      frame(clip,15.6,true)
+    }
+    assert.equal(all.length,44)
+    assert.deepEqual(['printer','grey','twin','specialty'].map(v=>variants.get(v)),[27,12,2,3])
+    t.diagnostic(JSON.stringify({totals,peak,draws,productPeak,bytes:allocation()}))
+    assert.ok(productPeak<=2000)
+  }finally{
+    for(const release of all.reverse())release()
+    view.dispose()
+  }
+  assert.equal(allocation(),0)
+})

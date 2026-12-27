@@ -40,7 +40,7 @@ export function pose(seconds:number){
   const t=seconds%0.6
   return {rise:.12*(ease(t/.35)-ease((t-.35)/.15)),slide:-.09*(ease((t-.5)/.06)-ease((t-.56)/.04))}
 }
-export type Socket={id:string,kind:Kind,variant?:Variant,collect?:(actor:string)=>boolean,sweep?:()=>boolean,x:number,z:number,yaw:number,owner:string,access:(actor:string)=>boolean,
+export type Socket={operators?:readonly string[],id:string,kind:Kind,variant?:Variant,collect?:(actor:string)=>boolean,sweep?:()=>boolean,x:number,z:number,yaw:number,owner:string,access:(actor:string)=>boolean,
   actor?:(id:string)=>{x:number,y:number,z:number,room:Room}|undefined,power?:()=>boolean,run?:(actor:string)=>boolean}
 type Settings={power:boolean,locked:boolean,angle:number,finish:number}
 function accepts(v:unknown):v is Record<string,Settings>{
@@ -52,7 +52,8 @@ export type ProcessContext=Readonly<{
   output?:string,result?:string,failed:boolean,hidden:ReadonlySet<string>
 }>
 export type Process={
-  revision:number,run?:(product:string,route:string)=>number|undefined,change?:(event:unknown)=>void,
+  settle?:(id:string,actor:string,receipt:{item:string}|{drawing:string},transfer:()=>boolean)=>boolean,
+  revision:number,run?:(product:string,route:string,station:string)=>number|undefined,change?:(event:unknown)=>void,
   // Apply a station's physical insert before Furniture verifies the stores and collision.
   insert?:(spec:ReturnType<typeof machine>,id:string)=>readonly number[]
   upgrade?:(provider:string,id:string)=>void
@@ -60,7 +61,7 @@ export type Process={
   prepare?:(signal:AbortSignal)=>Promise<void>,
   motor?:(product:string)=>Instrument|undefined,release?:(parts:ReadonlyMap<string,Object3D>,scene:Object3D)=>void,
   process?:(request:Parameters<NonNullable<import('../crafting-system/catalogue.ts').Station['process']>>[0],
-    site:{room:Room,x:number,y:number,z:number,yaw:number,detached:boolean,hidden:ReadonlySet<string>})=>{drawing:string}|{reason:string}|undefined,
+    site:{room:Room,x:number,y:number,z:number,yaw:number,detached:boolean,hidden:ReadonlySet<string>})=>{drawing:string,beneficiary?:string}|{reason:string}|undefined,
   motion?:(frame:unknown,parts:ReadonlyMap<string,Object3D>,context?:ProcessContext)=>void|{gain:number}
 }
 export type MachineFrame=ReturnType<typeof motion>&{tip:Vector3}
@@ -142,7 +143,7 @@ function setup(ctx:Context){
     let detached=false
     const hidden=new Set<string>()
     if(spec)providerFor(spec.family,id)?.upgrade?.(provider,id)
-    const binding=f.bind(definition,{provider,key:id,owner:socket?.owner??'sedra',revision:1,permitted:['player'],
+    const binding=f.bind(definition,{provider,key:id,owner:socket?.owner??'sedra',revision:1,permitted:['player',...socket?.operators??[]],
       place:{...placement,support:'floor',xyz:[x,y,z],q}},
       {room:()=>site,dismount(){},perform:(_,actor)=>evidence(actor).clear,clear:()=>true,
         project:(name,blocking)=>{if(blocking)hidden.delete(name);else hidden.add(name);if(!detached)part(name).visible=blocking}})
@@ -208,7 +209,11 @@ function setup(ctx:Context){
       }
     }
     let remove:()=>void
-    try{remove=c.registerStation({id,place:placement,base,point,slots:1,family,run:(product,route)=>(pinned??specialist())?.run?.(product,route),
+    try{remove=c.registerStation({id,place:placement,base,point,slots:1,family,run:(product,route)=>(pinned??specialist())?.run?.(product,route,id),
+      settle:spec?.kind==='printer'?(actor,receipt,transfer)=>{
+        const provider=pinned??specialist()
+        return provider?.settle?provider.settle(id,actor,receipt,transfer):transfer()
+      }:undefined,
       process:request=>(pinned??specialist())?.process?.(request,{room,x,y,z,yaw,detached,hidden}),tools,equipment:unit,
       input:{unit,slot:'input'},output:{unit,slot:'output'},
       sample(actor){
@@ -500,7 +505,7 @@ function setup(ctx:Context){
       if(target)target.cancel();else reset()
       return true
     },
-    async mountGroup(room:Room,site:Venue,sockets:ReadonlyMap<string,{x:number,z:number,yaw:number,sweep?:()=>boolean,actor?:Socket['actor']}>,credentials:(actor:string,row:Placement)=>Credentials){
+    async mountGroup(room:Room,site:Venue,sockets:ReadonlyMap<string,{x:number,z:number,yaw:number,sweep?:()=>boolean,actor?:Socket['actor'],operators?:Socket['operators']}>,credentials:(actor:string,row:Placement)=>Credentials){
       if(catalogue(site).some(r=>mounted.has(r.id)&&!mounted.get(r.id)?.away))throw Error('Duplicate group')
       if(site==='sedra'&&current?.id===key){
         if(current.read('player').job)throw Error('Sedra bench in use')

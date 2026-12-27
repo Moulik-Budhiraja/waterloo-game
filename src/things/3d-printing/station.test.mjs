@@ -17,25 +17,26 @@ import {AudioService} from '../audio-system/index.ts'
 import {municipality} from '../held-props-and-grips/municipality.ts'
 
 const route=JSON.stringify(['cable-clip','print']),id='printer-test',actor='player'
-async function station(t,saved={}){
+async function station(t,saved={},config={}){
+  const id=config.id??'printer-test'
   const old=globalThis.fetch,stop=[],abort=new AbortController()
   globalThis.fetch=async url=>new Response(await readFile('public'+url))
   const inventory=createInventory(saved.inventory,()=>true),damage=new DamageModel(),audio=new AudioService()
   const f=furniture(abort.signal,{inventory,damage})
   const run=createCrafting({inventory,saved:saved.craft,minute:()=>720,clear:()=>true,seed:37}),c=run.service
   const providers={},activity=createActivity()
-  const services={'furniture-asset-contract':f,'crafting-system':c,'inventory-and-ownership':inventory,
+  const services={'save-state':config.store,'furniture-asset-contract':f,'crafting-system':c,'inventory-and-ownership':inventory,
     'damage-model':damage,'audio-system':audio,'player-activity-state':activity,'interaction-arbitration':{register:p=>{providers[p.id]=p;return ()=>delete providers[p.id]}}}
   const room={l:{b:{ref:'E5'}},level:1,y:6,world:(x,z)=>[x,z],yaw:0,group:new Group(),barriers:new Bounds(),fits:()=>true,cleanup:[],ready:Promise.resolve()}
   const player={x:150,y:6,z:-324},ctx={get:k=>services[k],rooms:{active:room,rendered:new Set()},city:{notify(){}},player,avatar:{},controls:{},camera:{position:{x:150,y:7.45,z:-324}},
-    signal:abort.signal,physics:{walls:room.barriers},clock:{current:()=>({year:2026,month:10,day:6,minute:720})},checkpoint(){},onCleanup:fn=>stop.push(fn)}
+    signal:abort.signal,physics:{walls:room.barriers},clock:{current:()=>({year:2026,month:10,day:6,minute:720})},checkpoint(){config.store?.write(feature.save())},onCleanup:fn=>stop.push(fn)}
   const machine=equipment.setup(ctx),api=services['makerspace-equipment']=machine.service
   const feature=await printing.setup({...ctx,saved:saved.print})
   c.registerActor(actor,{read:()=>({feet:player,city:municipality(player.x,player.z),room:'E5',level:1,ready:true})})
   const events=[],trace=[]
   c.subscribe({station:id},e=>trace.push(e))
   feature.service.subscribe(e=>events.push(e.type))
-  const off=await api.mountMachine(room,{kind:'printer',id,x:150,z:-325.175,yaw:0,owner:'shop',access:()=>true})
+  const off=await api.mountMachine(room,{kind:'printer',id,x:150,z:-325.175,yaw:0,owner:'shop',access:()=>true,...config,actor:()=>({...player,room})})
   const unit=api.read(id,actor).unit
   const advance=dt=>{run.advance(dt);machine.update()}
   const read=()=>feature.service.read(id,actor)
@@ -60,7 +61,7 @@ async function station(t,saved={}){
     return reports
   }
   const tick=dt=>{feature.update({dt});machine.update()}
-  return {activity,tick,detach,api,unit,inventory,read,start,events,trace,advance,save,c,player,run,room,ctx}
+  return {feature,providers,activity,tick,detach,api,unit,inventory,read,start,events,trace,advance,save,c,player,run,room,ctx}
 }
 
 test('confirmed failure survives remount, clears on the next start and does not mint a pickup',async t=>{
@@ -159,7 +160,7 @@ test('late replacement is disposed after double stop without removing its succes
   globalThis.fetch=original
   resume()
   await assert.rejects(replacement,/stale/)
-  assert.equal(s.api.read(id,actor).process,2)
+  assert.equal(s.api.read(id,actor).process,3)
   s.advance(29.6)
   assert.equal(s.trace.filter(e=>e.type==='result').length,1)
 })
@@ -187,9 +188,9 @@ function load(s,product,method='print',roll=20,beforeStart){
 
 test('printer quotes and progress distinguish material, inserts, supports and layer totals',async t=>{
   for(const [product,method,en,fr,grams,layers] of [
-    ['funnel','print','60 g PETG · $0 · no supports','60 g PETG · 0 $ · sans support',60,600],
-    ['camera-mount','print','250 g PLA + 20 g inserts · $0 · 1 support','250 g PLA + inserts 20 g · 0 $ · 1 support',250,250],
-    ['knob','print-2','250 g reclaimed + 20 g inserts · $0 · no supports','250 g recyclé + inserts 20 g · 0 $ · sans support',250,150]
+    ['funnel','print','60 g PETG · $0.00 · no supports','60 g PETG · 0,00 $ · sans support',60,600],
+    ['camera-mount','print','250 g PLA + 20 g inserts · $0.00 · 1 support','250 g PLA + inserts 20 g · 0,00 $ · 1 support',250,250],
+    ['knob','print-2','250 g reclaimed + 20 g inserts · $0.00 · no supports','250 g recyclé + inserts 20 g · 0,00 $ · sans support',250,150]
   ]){
     const s=await station(t),notices=[],name=s.c.result(product).name
     s.ctx.city.notify=field=>notices.push(field)
@@ -345,4 +346,280 @@ test('lawful removal during the bend cancels the link even on return to the tray
   assert.equal(s.read().supports,0)
   assert.equal(s.c.collect(actor,id,item).status,'committed')
   assert.ok(!s.events.includes('detached'))
+})
+
+const north='waterloo/rpc/2/2002/printer-1'
+async function campus(t,saved={},config={}){
+  const socket={id:north,operators:['A','B'],...config}
+  const s=await station(t,saved,socket),line=s.feature.service
+  const policy={open:true,revision:1}
+  const wallet={balance:209,receipts:new Set()}
+  line.bindVenue(socket.id.includes('eastside')?'eastside':'rpc',{
+    read:()=>policy,
+    settle(key,who,amount,transfer){
+      if(wallet.receipts.has(key))return transfer()
+      if(wallet.balance<amount||!transfer())return false
+      wallet.receipts.add(key);wallet.balance-=amount
+      return true
+    }
+  })
+  for(const a of ['A','B'])s.c.registerActor(a,{read:()=>({feet:s.player,city:municipality(s.player.x,s.player.z),room:'E5',level:1,ready:true})})
+  function supply(a,slot='input',kind='print-filament'){
+    const result=s.c.supply(a,'spool-'+a+'-'+kind,kind,a,{parent:s.unit,slot,...(slot==='output'?{position:'c1'}:{})},'fixture')
+    assert.equal(result.status,'committed')
+    return result.id
+  }
+  return {...s,line,policy,wallet,supply}
+}
+function vacant(s){
+  const item=s.inventory.contents(s.unit).find(v=>v.place.slot==='output')
+  const producer='line-check',q={producer,serial:s.inventory.serial(producer),actor,minute:720,changes:[{id:item.id,kind:'move',place:{anchor:'away',offsite:true}}],expected:{}}
+  assert.equal(s.inventory.commit({...q,expected:s.inventory.preview(q).expected}).status,'committed')
+  s.tick(.01)
+}
+function arrive(s){
+  s.supply(actor,'output','hardwood-blank')
+  assert.equal(s.line.request(actor,north,route,1),undefined)
+  for(const [i,a] of [actor,'A','B'].entries()){
+    s.supply(a)
+    if(i)s.tick(.1)
+    assert.equal(s.line.request(a,north,route,1),i+1)
+    assert.equal(s.line.line('rpc','self',a).ticket.ahead,i)
+  }
+  s.tick(.79);vacant(s)
+  assert.equal(s.line.line('rpc','self',actor).ticket.seconds,60)
+  assert.equal(s.c.machines().length,0)
+}
+test('RPC clock, reload, 59.99 confirmation and a pre-contact restart',async t=>{
+  const s=await campus(t)
+  arrive(s)
+  s.tick(10)
+  const r=await campus(t,s.save())
+  const ticket=()=>r.line.line('rpc','self',actor).ticket
+  assert.equal(ticket().seconds,50)
+  r.tick(49.99)
+  assert.ok(Math.abs(ticket().remaining-.01)<1e-9)
+  const plan=r.c.preview(actor,north,route).plan
+  assert.equal(r.c.start(plan,1).status,'started')
+  const before=await campus(t,r.save())
+  assert.equal(before.line.line('rpc','self',actor).ticket.number,1)
+  r.advance(.6);r.tick(.6)
+  assert.equal(ticket(),undefined)
+  assert.equal(r.c.machines().length,1)
+  const restored=await campus(t,r.save())
+  assert.equal(restored.line.line('rpc','self',actor).ticket,undefined)
+})
+test('expiry precedes player press, A withdraws, B starts and collects the only clip',async t=>{
+  const s=await campus(t)
+  arrive(s)
+  s.tick(60)
+  assert.equal(s.line.line('rpc','self','A').ticket.seconds,60)
+  assert.equal(s.c.preview(actor,north,route).reason,'turn')
+  s.tick(1)
+  assert.ok(s.line.withdraw('A',2))
+  s.tick(1)
+  const p=s.c.preview('B',north,route)
+  assert.ok(p.plan,p.reason)
+  s.run.test.force(20)
+  assert.equal(s.c.start(p.plan,1).status,'started')
+  s.advance(30.6)
+  const item=s.c.waiting('B',north).id
+  assert.equal(s.c.product(item).mass,20)
+  assert.equal(s.c.collect(actor,north,item).status,'refused')
+  assert.equal(s.c.collect('B',north,item).status,'committed')
+  assert.equal(s.c.collect('B',north,item).status,'refused')
+})
+test('RPC owner price changes invalidate a press, denied payment leaves the exact result for retry',async t=>{
+  const s=await campus(t)
+  s.supply(actor)
+  const previous=s.c.preview(actor,north,route)
+  s.policy.operatorStock=true;s.policy.revision++
+  assert.equal(s.c.start(previous.plan,1).reason,'stale')
+  assert.equal(s.line.quote(actor,north,route).cents,210)
+  s.run.test.force(20)
+  assert.equal(s.c.start(s.c.preview(actor,north,route).plan,1).status,'started')
+  s.advance(30.6)
+  const item=s.c.waiting(actor,north).id
+  assert.equal(s.c.collect(actor,north,item).status,'refused')
+  assert.equal(s.wallet.balance,209)
+  s.wallet.balance=210
+  assert.equal(s.c.collect(actor,north,item).status,'committed')
+  assert.equal(s.c.collect(actor,north,item).status,'refused')
+  assert.deepEqual([s.wallet.balance,s.wallet.receipts.size],[0,1])
+})
+test('booked AE stock is free, ordinary student cannot start in the reserved position',async t=>{
+  const s=await campus(t)
+  s.supply(actor)
+  Object.assign(s.policy,{reserved:true,operatorStock:true})
+  assert.equal(s.c.preview(actor,north,route).reason,'access')
+  s.policy.booked=true
+  assert.equal(s.line.quote(actor,north,route).cents,0)
+  assert.equal(s.c.start(s.c.preview(actor,north,route).plan,1).status,'started')
+})
+test('specialty order needs a staffed decision and delivers title to beneficiary',async t=>{
+  const id=north.slice(0,-1)+'31',s=await campus(t,{}, {id,variant:'twin'})
+  s.supply(actor);s.supply('A')
+  assert.equal(s.c.preview(actor,id,route).reason,'access')
+  assert.equal(s.c.preview('A',id,route).reason,'access')
+  Object.assign(s.policy,{operatorStock:false,order:{id:'order-1',operator:'A',approved:true,beneficiary:actor,route}})
+  const p=s.c.preview('A',id,route)
+  assert.equal(p.plan.beneficiary,actor)
+  s.run.test.force(20)
+  assert.equal(s.c.start(p.plan,1).status,'started')
+  s.advance(30.6)
+  assert.equal(s.c.waiting('A',id),undefined)
+  assert.equal(s.c.product(s.c.waiting(actor,id).id).owner,actor)
+})
+test('Eastside P1S keeps its original key, card and reservation gate the same press',async t=>{
+  const id='waterloo/eastside/1/1/printer-1',s=await campus(t,{},{id,variant:'grey'})
+  s.supply(actor)
+  const b=s.policy.reservation={id:'noon',card:false,from:720,to:840,arrived:720,confirmed:true,fits:true,allowed:true}
+  assert.equal(s.c.preview(actor,id,route).reason,'access')
+  b.card=true
+  assert.equal(s.line.quote(actor,id,route).colour,0x303338)
+  b.arrived=731;assert.equal(s.line.quote(actor,id,route),undefined)
+  b.arrived=720
+  s.run.test.force(20)
+  assert.equal(s.c.start(s.c.preview(actor,id,route).plan,1).status,'started')
+  s.advance(30.6)
+  assert.equal(s.c.collect(actor,id,s.c.waiting(actor,id).id).status,'committed')
+  assert.deepEqual([s.wallet.balance,s.wallet.receipts.size],[9,1])
+})
+test('prototype binding pins the bracket revision and returns one original with material history',async t=>{
+  const s=await station(t),p=s.c.result('camera-mount'),r=p.routes.find(r=>r.id==='print'),done=[]
+  const d={product:p.id,route:JSON.stringify([p.id,r.id]),stock:r.slots.map(x=>x.id),size:p.def.size,level:1,capability:'printing',
+    lattice:1,socket:[10,5,10],use:p.use,complete:item=>done.push(item)}
+  const register=(v,def)=>s.feature.service.registerPart('prototype-gadgets',v,def)
+  assert.throws(()=>register(1,{...d,output:{action:'convert'}}))
+  assert.throws(()=>register(1,{...d,seconds:0}))
+  const remove=register(1,d)
+  load(s,p.id)
+  s.advance(.6)
+  register(2,{...d,complete:()=>assert.fail('wrong revision')})
+  remove();remove()
+  s.advance(30);s.advance(30)
+  assert.equal(done.length,1)
+  assert.deepEqual([done[0].id,done[0].quality,done[0].history.used.length],[s.read().item,40,2])
+})
+
+test('both cities mount and remount all nine groups without duplicate bindings',async t=>{
+  const {sites,catalogue,footprints}=await import('../makerspace-equipment/sites.ts')
+  const s=await station(t),ids=new Set()
+  for(const site of sites){
+    const rows=catalogue(site)
+    const sockets=new Map(rows.map((r,i)=>[r.id,{x:-20.759+1.25+i%8*2.5,z:51+Math.floor(i/8)*3.5+1.85-footprints[r.kind][1]/2,yaw:0}]))
+    const mount=()=>s.api.mountGroup(s.room,site,sockets,(_,row)=>({member:true,team:row.bay,venture:true,staff:true}))
+    const first=await mount()
+    const units=rows.map(r=>s.api.read(r.id,actor).unit)
+    await assert.rejects(mount,/Duplicate/)
+    for(const r of rows){
+      if(r.kind!=='printer')continue
+      assert.equal(s.c.station(r.id).family,'3d-printer')
+      assert.ok(!ids.has(r.id))
+      ids.add(r.id)
+    }
+    first();first()
+    assert.ok(rows.every(r=>!s.c.station(r.id)))
+    const second=await mount()
+    assert.deepEqual(rows.map(r=>s.api.read(r.id,actor).unit),units)
+    second()
+  }
+  assert.equal(ids.size,44)
+  assert.ok(!catalogue('kpl').length&&!catalogue('cph').some(r=>r.kind==='printer'))
+  assert.equal(s.room.group.children.length,1)
+})
+test('pickup-only and full closure share no implicit permission to produce',async t=>{
+  for(const collect of [false,true]){
+    const settings={open:true}
+    const s=await campus(t,{},{access:()=>settings.open,collect:()=>settings.open||collect})
+    s.supply(actor)
+    settings.open=false
+    assert.equal(s.c.preview(actor,north,route).reason,'permission')
+    settings.open=true
+    s.run.test.force(20)
+    assert.equal(s.c.start(s.c.preview(actor,north,route).plan,1).status,'started')
+    s.advance(30.6)
+    const item=s.c.waiting(actor,north).id
+    settings.open=false
+    assert.equal(s.c.collect(actor,north,item).status,collect?'committed':'refused')
+  }
+})
+
+test('Eastside bills one reserved period across a failed job and a retry',async t=>{
+  const id='waterloo/eastside/1/1/printer-1',s=await campus(t,{},{id,variant:'grey'})
+  s.policy.reservation={id:'noon',card:true,from:720,to:840,arrived:720,confirmed:true,fits:true,allowed:true,slot:8}
+  assert.equal(s.line.quote(actor,id,route).colour,0x855c9e)
+  for(const [index,roll] of [19,20].entries()){
+    s.c.supply(actor,'test-'+index,'print-filament',actor,{parent:s.unit,slot:'input'},'fixture')
+    s.run.test.force(roll)
+    assert.equal(s.c.start(s.c.preview(actor,id,route).plan,s.c.nextStart(actor)).status,'started')
+    s.advance(.5)
+    assert.deepEqual([s.wallet.balance,s.wallet.receipts.size],[9,1])
+    s.advance(30.1)
+    assert.equal(!!s.c.waiting(actor,id),!!index)
+  }
+})
+
+test('one real 30-unit wave, two booked positions, lowest eligible vacancy and temporary outage',async t=>{
+  const {catalogue}=await import('../makerspace-equipment/sites.ts')
+  const s=await station(t),rows=catalogue('rpc').filter(r=>r.kind==='printer'&&r.ordinal<=30)
+  const ids=rows.map(r=>r.id).sort(),reserved=ids.slice(-2),release=[]
+  const line=s.feature.service,parcels=new Map()
+  line.bindVenue('rpc',{read:(a,id)=>({open:true,revision:1,booked:a==='A',reserved:reserved.includes(id)})})
+  s.c.registerActor('A',{read:()=>({feet:s.player,city:municipality(s.player.x,s.player.z),room:'E5',level:1,ready:true})})
+  const put=(a,lot,id,output=false)=>{
+    const unit=s.api.read(id,a).unit
+    const r=s.c.supply(a,lot,output?'hardwood-blank':'print-filament',a,
+      {parent:unit,slot:output?'output':'input',...(output?{position:'c1'}:{})},'fixture')
+    assert.equal(r.status,'committed')
+    return r.id
+  }
+  for(const [i,id] of ids.entries()){
+    const x=160+2.5*(i%8),z=-325.175+3.5*Math.floor(i/8)
+    release.push(await s.api.mountMachine(s.room,{id,kind:'printer',variant:rows.find(r=>r.id===id).variant,
+      owner:'rpc',x,z,yaw:0,operators:['A'],actor:()=>({...s.player,room:s.room}),access:()=>true}))
+    if(!reserved.includes(id))parcels.set(id,put(actor,'parcel-'+i,id,true))
+  }
+  function approach(id){
+    const {point}=s.api.read(id,actor)
+    Object.assign(s.player,{x:point.x,z:point.z+.8})
+  }
+  function clear(id){
+    const producer='vacancy',q={producer,serial:s.inventory.serial(producer),actor,minute:720,expected:{},
+      changes:[{id:parcels.get(id),kind:'move',place:{anchor:'away',offsite:true}}]}
+    assert.equal(s.inventory.commit({...q,expected:s.inventory.preview(q).expected}).status,'committed')
+  }
+  approach(ids[0]);put(actor,'spool',ids[0])
+  assert.equal(line.request(actor,ids[0],route,1),1)
+  assert.equal(line.line('rpc','self',actor).ticket.station,undefined)
+  for(const id of reserved){
+    approach(id);put('A','reserved-'+id,id)
+    assert.ok(s.c.preview('A',id,route).plan)
+  }
+  clear(ids[0]);s.tick(1)
+  assert.equal(line.line('rpc','self',actor).ticket.station,ids[0])
+  s.api.setPower(ids[0],false);s.tick(.1)
+  assert.equal(line.line('rpc','self',actor).ticket.station,undefined)
+  clear(ids[1]);s.api.setPower(ids[0],true);s.tick(.1)
+  assert.equal(line.line('rpc','self',actor).ticket.station,ids[0])
+  for(const off of release.reverse())off()
+})
+
+test('pending checkpoint hides a new command until retry confirms the same serial',async t=>{
+  let watch,deny=true
+  const store={
+    snapshot:()=>({status:'empty'}),
+    watch(id,fn){watch=fn;return ()=>{}},
+    write(data){watch({status:deny?'pending':'durable',record:{data}})}
+  }
+  const s=await campus(t,{},{store})
+  s.supply(actor,'output','hardwood-blank')
+  s.supply(actor)
+  assert.equal(s.line.request(actor,north,route,1),undefined)
+  assert.equal(s.line.line('rpc','self',actor).ticket,undefined)
+  assert.ok(!s.events.includes('queued'))
+  deny=false;s.tick(.1)
+  assert.equal(s.line.request(actor,north,route,1),1)
+  assert.equal(s.line.line('rpc','self',actor).ticket.number,1)
+  assert.deepEqual(s.events.filter(e=>e==='queued'),['queued'])
 })

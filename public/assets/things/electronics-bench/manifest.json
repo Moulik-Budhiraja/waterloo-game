@@ -1,7 +1,7 @@
 {
   "seed": 37,
-  "sha256": "4bf933897e987597cfb18856fa829bc57351520a855985f6fc836dfed81f1c72",
-  "bytes": 342728,
+  "sha256": "a6b41ffd99813c14fc3c2a89381d52aabe3f21b4f9f79b7c67b69883545cf1bc",
+  "bytes": 362444,
   "parts": {
     "meter": 576,
     "fixture": 476,
@@ -45,7 +45,7 @@
     "bead3": 28,
     "cold": 12,
     "relief": 136,
-    "cord": 12,
+    "cord": 8,
     "case": 28,
     "light": 168,
     "switchcap": 28,
@@ -100,9 +100,11 @@
     "offline": 2,
     "receive": 2,
     "extension": 192,
-    "robot": 212
+    "robot": 212,
+    "truck": 264,
+    "sleeve": 24
   },
-  "fittedTriangles": 4854,
+  "fittedTriangles": 4950,
   "units": "m",
   "sockets": {
     "tip": [

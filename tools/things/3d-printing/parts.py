@@ -88,6 +88,30 @@ box(0,385,195,418,.4,312,carbon)
 box(0,380,358,420,2,2,steel)
 part('bracket')
 
+# The pedestal top below is 1078 mm. Rails surround the 312 x 332
+# opening, with 6 mm clearance to the twin plate on all four sides.
+for sign in [-1,1]:
+    box(sign*190.5,1135,0,69,114,430,'424952')
+    box(0,1135,sign*190.5,312,114,49,'424952')
+    box(sign*158,1192,0,4,1,328,steel)
+# Timing belt, tensioners and individual teeth behind the carriage.
+box(0,1532,-46,340,9,3,carbon)
+for i in range(41):
+    box(-160+i*8,1532,-43,4,8,3,carbon)
+for x in (-171,171):
+    loft([[(x+8*cos(i*pi/8),y,-46+8*sin(i*pi/8)) for i in range(16)]
+          for y in (1526,1538)],steel)
+part('well')
+
+box(289,1357,0,18,26,32,carbon)
+loft([[(x,1357+8.9*cos(i*pi/8),8.9*sin(i*pi/8)) for i in range(16)]
+      for x in (298,325)],steel)
+box(0,385,195,418,.4,312,carbon)
+box(0,380,358,420,2,2,steel)
+part('side-bracket')
+box(0,1419,0,300,20,320,'71787d')
+part('wide-plate')
+
 for j in range(3):
     rows = []
     for i in range(23):

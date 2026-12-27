@@ -46,6 +46,7 @@ import {copy,english,fixed,phrase} from './things/localized-text-system/screen.t
 import {presentDetail} from './things/level-of-detail/thing.ts'
 import {beforeServicePhysics} from './things/offscreen-city-simulation/thing.ts'
 import {cityServicesQA} from './things/offscreen-city-simulation/qa.ts'
+import {groupQA} from './things/group-walking-and-formations/thing.ts'
 import {navigationQA,navigationTraffic} from './things/navigation/thing.ts'
 import {worlds,roomPoint} from './things/environment-state/geometry.ts'
 import {environmentQA,readers} from "./things/environment-state/thing.ts"
@@ -1601,6 +1602,7 @@ async function start(){
     get settingsQA(){return settingsQA(city)},
     audioQA:audioQA(sound,p,()=>rooms.active,()=>chase.yaw,go,update,render,v=>audioFixture=v,async()=>{sound.enable(false);host.stop();await host.start()}),
     get cityServices(){return cityServicesQA.get(city)},
+    get groupQA(){return groupQA.get(crowd)},
     get navigation(){return navigationQA.get(crowd)},
     get junctionQA(){return junction(city)?.qa},
     streaming:areaControls(session),

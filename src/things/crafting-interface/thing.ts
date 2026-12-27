@@ -1,0 +1,226 @@
+import type {Context,Thing} from '../feature-modules/index.ts'
+import type {Inspection,Workstations} from '../crafting-system/thing.ts'
+import type {Materials} from '../crafting-materials/index.ts'
+import type {Ui,Item} from '../ui-framework/index.ts'
+import {catalogue,publications,type Change,type Snapshot} from './index.ts'
+import {bill,reason,type Words} from './bill.ts'
+import {style} from './style.ts'
+import {copy} from '../localized-text-system/screen.ts'
+
+const owner='crafting-interface',actor='player',menu='designs'
+function setup(ctx:Context){
+  const c=ctx.get<Workstations>('crafting-system'),ui=ctx.get<Ui>('ui-framework')
+  const materials=ctx.get<Materials>('crafting-materials')
+  const {signal,onCleanup}=ctx
+  const t:Words=(en,fr)=>document.documentElement.lang==='fr-CA'?fr:en
+  const title=()=>copy('crafting-interface.menu.title')
+  let session=0,revision=0,point:Inspection|undefined,panel:HTMLElement|undefined
+  let selected='',method='',expanded='',query='',message='',signature='',confirmed=false,painting=false
+  let working='',jobStation:string|undefined,verb='',phase='',sequence=0,progress=''
+  const pins=new Map<string,Record<string,string>>()
+  // A method keeps its control even when a stock change moves it up or down.
+  const methodId=(route:string)=>'method-'+encodeURIComponent(route)
+  const read=():Snapshot=>Object.freeze({session,revision,station:point?.station??jobStation,focus:point?ui.read().focus:'',
+    status:point?confirmed?'selected':'inspecting':working?'attended':'closed',row:selected||undefined,phase:phase||undefined})
+  const events=publications(read)
+  onCleanup(events.dispose)
+  const css=document.createElement('style')
+  css.textContent=style
+  document.head.append(css)
+  onCleanup(()=>css.remove())
+  const focus=(id:string)=>[...panel?.querySelectorAll<HTMLElement>('[data-control]')??[]].find(n=>n.dataset.control===id)?.focus()
+  function leave(){
+    if(!point)return
+    point=panel=undefined
+    selected=method=expanded=query=message=signature=''
+    pins.clear();confirmed=false
+    events.emit('closed')
+  }
+  function close(){ui.dismiss(owner,menu);leave()}
+  onCleanup(ui.register(owner,{id:menu,title:title(),kind:'menu',slot:'menu',capture:'blocking',close:leave}))
+  onCleanup(ui.register(owner,{id:'job',title:title(),kind:'hud',slot:'action',capture:'passive'}))
+  function choose(key:string){
+    if(selected===key)return
+    selected=key;method=expanded=message='';confirmed=false
+  }
+  function snapshot(){
+    const station=point!.station
+    const rows=catalogue(c,station,query,copy('crafting-interface.menu.unidentified'),pins)
+    const row=rows.find(r=>r.key===selected)??rows[0]
+    choose(row?.key??'')
+    const current=row?.methods.find(p=>p.route===method)??row?.methods[0]
+    if(current?.route!==method){confirmed=false;method=current?.route??'';expanded=''}
+    const exact=pins.get(method)??{}
+    if(method)pins.set(method,exact)
+    const detail=current&&bill(c,materials,station,current,exact,expanded,t,events.adapters())
+    const serial=c.nextStart(actor)
+    const pair=!!row&&innerWidth>=820&&Math.min(innerWidth-24,ui.tokens().safe?.width??innerWidth)>=796
+    const key=JSON.stringify([serial,rows,detail?.signature,document.documentElement.lang,pair])
+    return {rows,row,current,detail,key,serial,pair}
+  }
+  function activate(){
+    const at=point
+    if(!at||!confirmed)return
+    if(!at.valid()){close();events.emit('refused');return}
+    const before=signature,{key,current,detail,serial}=snapshot()
+    if(key!==before||!confirmed||!current?.plan||detail?.problem){
+      message=reason('stale',t);paint('refused');return
+    }
+    const saved={selected,method,query,expanded,pins:[...pins] as const}
+    close()
+    const answer=detail?.matching&&at.valid()?materials.confirm(detail.matching,serial):at.confirm(current.plan,serial)
+    if(answer.status==='started'||answer.status==='duplicate')return
+    if(at.valid()){
+      point=at;session++;selected=saved.selected;method=saved.method;query=saved.query;expanded=saved.expanded
+      for(const [route,values] of saved.pins)pins.set(route,values)
+      message=reason(answer.reason??'stale',t);confirmed=true
+      paint('refused')
+    }else events.emit('refused')
+  }
+  function paint(change:Change,move?:string){
+    if(!point||painting||signal.aborted)return
+    if(!point.valid()){close();return}
+    const {rows,row,current,detail,key,pair}=snapshot()
+    if(change==='changed'&&signature===key)return
+    if(change==='changed')message=reason('stale',t)
+    signature=key
+    const items:Item[]=[{id:'search',type:'field',label:copy('crafting-interface.menu.search'),value:query,
+      command:e=>{query=String(e.value??'');message='';paint('selection','search')}}]
+    let section=''
+    const rowId=(key:string)=>'result-'+key
+    for(const r of rows){
+      if(section!==r.section){
+        section=r.section
+        items.push({id:'section-'+section,type:'heading',label:section==='Seen'?copy('crafting-interface.menu.seen'):section==='Ready'?copy('crafting-interface.menu.ready'):copy('crafting-interface.menu.missing')})
+      }
+      items.push({id:rowId(r.key),label:r.name+(r.methods.length?'\n'+r.ready+' / '+r.methods.length+copy('crafting-interface.menu.count'):''),
+        command:()=>{choose(r.key);paint('selection',r.methods.length?methodId(r.methods.find(p=>p.route===method)?.route??r.methods[0].route):rowId(r.key))}})
+    }
+    if(!rows.length)items.push({id:'empty',type:'text',label:copy('crafting-interface.menu.empty')})
+    const summary=(item:Item)=>item.id==='tools'||item.id==='output'
+    if(pair&&detail)items.push(...detail.items.filter(summary))
+    const split=items.length
+    if(row)items.push({id:'result',type:'heading',label:row.name})
+    if(message&&row)items.push({id:'notice',type:'text',label:message})
+    if(current&&detail){
+      for(const p of row.methods){
+        items.push({id:methodId(p.route),label:(confirmed&&p.route===method?'✓ ':'')+p.method+'\n'+reason(p.reason,t),
+          command:()=>{
+            if(method!==p.route)expanded=''
+            method=p.route;message='';confirmed=true;paint('selection',p.plan?'start':methodId(p.route))
+          }})
+      }
+      for(const item of detail.items){
+        if(pair&&summary(item))continue
+        const action=detail.actions.get(item.id)
+        if(action)item.command=()=>{action();message='';paint('selection')}
+        if(item.id.startsWith('slot-')){
+          const slot=c.requirement(actor,method)!.slots[Number(item.id.slice(5))].id
+          item.command=()=>{expanded=expanded===slot?'':slot;paint('selection',item.id)}
+        }
+        items.push(item)
+      }
+      const hint=copy('crafting-interface.menu.method')
+      items.push({id:'start',label:confirmed||detail.problem?current.verb:current.verb+' · '+hint,
+        disabled:!confirmed?hint:detail.problem,command:activate})
+      items.push({id:'back',label:copy('crafting-interface.menu.back'),feedback:'back',
+        command:()=>{confirmed=false;expanded='';paint('selection',rowId(row.key))}})
+    }
+    painting=true
+    try{
+      const prior=panel?.querySelector<HTMLElement>('.workbench-detail')
+      const grid=panel?.querySelector<HTMLElement>('.ui-list')
+      const top=grid?.scrollTop??0,right=prior?.scrollTop??0
+      const old=(document.activeElement as HTMLElement)?.dataset.control
+      // Ui diffs its flat list by control id. Return both panes to that list before diffing.
+      if(prior&&grid){grid.append(...prior.children);prior.remove()}
+      const shown=ui.present(owner,menu,{revision:++revision,title:title(),items,selected:row&&rowId(row.key),
+        localize:()=>root=>{
+          panel=root
+          root.classList.add('workbench');root.classList.toggle('pair',pair)
+          const list=root.querySelector<HTMLElement>('div.ui-list')!
+          const input=list.querySelector('input')!
+          input.placeholder=items[0].label
+          if(pair&&!root.querySelector('.workbench-detail')){
+            const aside=document.createElement('div')
+            aside.className='ui-list workbench-detail'
+            aside.append(...[...list.children].slice(split))
+            root.append(aside);aside.scrollTop=right
+          }
+          list.scrollTop=top
+          for(const n of root.querySelectorAll('.chosen'))n.classList.remove('chosen')
+          if(current)root.querySelector('[data-control="'+methodId(current.route)+'"]')?.classList.add('chosen')
+          for(const n of root.querySelectorAll('[data-control^="slot-"]'))n.classList.toggle('changed',!!message)
+          const notice=root.querySelector('[data-control="notice"]')
+          if(notice)notice.setAttribute('role','status')
+          root.querySelector('output')?.setAttribute('role',notice?'none':'status')
+        }})
+      if(!shown){leave();return}
+      const next=move??old
+      if(next)focus(next)
+      if(next==='start'&&detail?.problem&&current)focus(methodId(current.route))
+      if(change==='opened'&&row)focus(rowId(row.key))
+      events.emit(change)
+    }finally{painting=false}
+  }
+  function update(){
+    if(point)try{paint('changed')}catch{close();events.emit('refused')}
+    if(!working)return
+    const job=c.job(working)
+    if(!job)return
+    const value=verb+(phase==='recover'?copy('crafting-interface.job.recovery'):'')+' · '+job.remaining.toLocaleString(t('en-CA','fr-CA'),{minimumFractionDigits:1,maximumFractionDigits:1})+' s'
+    if(progress===value)return
+    progress=value
+    ui.present(owner,'job',{title:value,revision:++revision,progress:job.progress})
+  }
+  onCleanup(c.subscribe({actor},e=>{
+    if(e.sequence<=sequence||!e.job)return
+    sequence=e.sequence
+    if(e.type==='started'&&e.route){
+      working=e.job;phase=e.type;jobStation=e.station
+      const [id,key]=JSON.parse(e.route)
+      verb=c.result(id)?.routes.find(r=>r.id===key)?.verb??title()
+      events.emit('started')
+    }else if(e.job===working){
+      phase=e.type
+      if(e.type==='finish'||e.type==='cancel'){
+        working=progress=phase='';jobStation=undefined
+        ui.dismiss(owner,'job')
+      }
+      events.emit('changed')
+    }
+  }))
+  // Ui also offers numeric shortcuts by calling button.click(). An irreversible
+  // operation accepts only the native click from pointer, keyboard or accessibility.
+  window.addEventListener('click',e=>{
+    if(!point||!(e.target instanceof HTMLElement)||!panel?.contains(e.target)||e.target.dataset.control!=='start')return
+    if(!e.isTrusted||e.button!==0||!e.detail&&(e.altKey||e.metaKey||e.ctrlKey||e.shiftKey)){
+      e.preventDefault();e.stopImmediatePropagation()
+    }
+  },{signal,capture:true})
+  window.addEventListener('focusin',e=>{
+    if(painting||!point||!(e.target instanceof HTMLElement)||!panel?.contains(e.target))return
+    const id=e.target.dataset.control
+    // A pointer focus precedes its click. Repainting here would invalidate that press.
+    if(id?.startsWith('result-')&&!e.target.matches(':active')&&id.slice(7)!==selected){
+      choose(id.slice(7));paint('selection',id)
+    }
+  },{signal})
+  window.addEventListener('blur',close,{signal})
+  window.addEventListener('pagehide',close,{signal})
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)close()},{signal})
+  onCleanup(c.bindWorkbench({inspect:title,open(at){
+    if(point||signal.aborted)return
+    point=at;session++
+    const preferred=c.selection(actor,at.station)
+    if(preferred){selected=JSON.parse(preferred)[0];method=preferred}
+    try{paint('opened')}catch{close();events.emit('refused')}
+  },change:update}))
+  onCleanup(close)
+  if(['localhost','127.0.0.1'].includes(location.hostname)&&location.search.includes('qa')){
+    Object.assign(window,{workbenchQA:{service:events.service,update}})
+    onCleanup(()=>Reflect.deleteProperty(window,'workbenchQA'))
+  }
+  return {service:events.service,update}
+}
+export default {id:'crafting-interface',requires:['crafting-system','crafting-materials','ui-framework'],setup} satisfies Thing
