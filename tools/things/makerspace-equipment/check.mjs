@@ -12,7 +12,15 @@ const out=resolve(process.argv[process.argv.indexOf('--out')+1])
 mkdirSync(out,{recursive:true})
 const trial=Number(process.argv[process.argv.indexOf('--case')+1]),south=trial===3
 const player=engWorld(-20.759,south?60.6:52.5)
-assert.ok([1,2,3].includes(trial))
+assert.ok([1,2,3,4,5].includes(trial))
+const machines=[
+  ['printer','cable-clip','print','print-filament','printing',10],
+  ['laser','dough-scraper','laser','acrylic-sheet','digital',610],
+  ['router','drill-template','route','plywood-sheet','digital',2380]
+]
+const runs=trial===4?machines.flatMap(m=>['success','fail','edge',...(m[0]==='printer'?['away']:[])].map(mode=>[m,mode])):
+  trial===5?['power','reload','remove'].map(mode=>[machines[0],mode]):[[[],null]]
+
 await withGame(out,async root=>{
  copyFileSync('REFERENCES.md',resolve(root,'assets/sources.txt'))
  for(const owner of ['sound-asset-pipeline','world-streaming','navigation']){
@@ -26,7 +34,11 @@ await withGame(out,async root=>{
   browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--enable-gpu','--use-angle=metal']})
   const directory=out
   for(const touch of process.argv.includes('--both')?[false,true]:[process.argv.includes('--touch')]){
-  const target=touch?resolve(directory,'touch'):directory
+  for(const [bill,mode] of runs){
+  const [kind,product,method,material,skill,waste]=bill
+  if(process.env.ONLY&&!process.env.ONLY.split(',').includes(kind+'-'+mode))continue
+  const target=resolve(directory,touch?'touch':'',mode?kind+'-'+mode:'')
+  console.log('Trial',kind,mode,touch)
   mkdirSync(target,{recursive:true})
   const page=await browser.newPage({viewport:{width:1280,height:720},deviceScaleFactor:1,timezoneId:'America/Toronto',locale:'en-CA'})
   page.on('pageerror',e=>console.error(e.message))
@@ -39,7 +51,7 @@ await withGame(out,async root=>{
   await page.goto(line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa',{timeout:90000})
   const boot=async()=>{
   await page.waitForFunction(()=>window.walk?.things.ready&&document.body.classList.contains('ready')&&+getComputedStyle(document.querySelector('#loading')).opacity===0,null,{timeout:90000})
-  await page.evaluate(async({player,yaw,south,loaded})=>{
+  await page.evaluate(async({player,yaw,south,loaded,bill,mode})=>{
    const {freeze,controls,waterloo,rooms,plan,go,p,chase,update,render,info,renderer}=walk
    freeze();controls.clear();waterloo.set({sky:'Clear',minute:720})
    await walk.materialQA.settled()
@@ -57,39 +69,39 @@ await withGame(out,async root=>{
 
    const state=window.sedraQA
    if(!state)throw Error('Missing bench service')
-   const id=south?await state.settle():await state.mount(true)
+   const id=south?await state.settle():await state.mount(true,bill[0])
    if(!id)throw Error('No bench')
    const {bench,c,qa,service,inv}=state
    const events=[]
    c.subscribe({station:id},e=>events.push(e))
-   const route=JSON.stringify(['wooden-spoon','blank'])
+   const route=JSON.stringify(bill.length?bill.slice(1,3):['wooden-spoon','blank'])
    c.select('player',id,route)
-   if(!loaded)qa.test.seed('player','wood',0)
-   qa.test.force(99)
-   const supply=loaded?{}:c.supply('player','trial','hardwood-blank','player',{parent:bench.unit,slot:'input'},'fixture')
+   if(!loaded)qa.test.seed('player',bill[4]??'wood',0)
+   qa.test.force(mode==='fail'?19:mode==='edge'?20:99)
+   const supply=loaded?{}:c.supply('player','trial',bill[3]??'hardwood-blank','player',{parent:bench.unit,slot:'input'},'fixture')
    service.access(!south)
    const present=()=>{bench.draw();controls.arbitration.present(yaw,true);return controls.arbitration.service.current().interact?.id}
    const preview=()=>c.preview('player',id,route)
    Object.assign(state,{events,present,preview,id,room})
    console.log('SETUP',JSON.stringify({id,supply:supply.status,reason:supply.reason,ev:bench.evidence('player'),preview:preview().reason,offer:present()}))
-  },{player,yaw:engYaw+(south?Math.PI:0),south,loaded:reload})
+  },{player,yaw:engYaw+(south?Math.PI:0),south,bill,mode,loaded:reload})
   }
   let reload=false
   await boot()
   const capture=async label=>{
-   const {images,stats}=await page.evaluate(({south,label})=>{
+   const {images,stats}=await page.evaluate(({south,label,kind})=>{
    const {chase,render,info,renderer,rooms,waterloo}=walk,room=rooms.active
    sedraQA.bench.draw()
    const c=chase.camera,normal=c.clone(),images={},stats={}
    const target=room.world(-20.759,51),eye=room.world(-26,56)
-   for(const view of ['normal','wide',...(['contact','bowl'].includes(label)?['detail']:[])]){
+   for(const view of ['normal','wide',...(['contact','bowl','half','delivered','paused','clearance'].includes(label)?['detail']:[])]){
     c.copy(normal)
     if(view==='wide'){
      c.position.set(eye[0],room.y+4,eye[1]);c.lookAt(target[0],room.y+1,target[1]);c.fov=74;c.updateProjectionMatrix()
     }
     if(view==='detail'){
      const sign=south?-1:1,at=room.world(-20.759,south?61.8:51.3),from=room.world(-20.759+sign*1.24,(south?61.8:51.3)+sign*1.64)
-     c.position.set(from[0],room.y+1.49,from[1]);c.lookAt(at[0],room.y+.8,at[1]);c.fov=47;c.updateProjectionMatrix()
+     c.position.set(from[0],room.y+(kind?2.02:1.49),from[1]);c.lookAt(at[0],room.y+(kind?.93:.8),at[1]);c.fov=kind==='router'?66:kind==='printer'?49:47;c.updateProjectionMatrix()
     }
     c.updateMatrixWorld(true);render();render()
     const {x,y,z,inside,blocked,wet,calls,triangles}=info()
@@ -98,7 +110,7 @@ await withGame(out,async root=>{
    }
    c.copy(normal);c.updateMatrixWorld(true)
    return {stats,images}
-  },{south,label})
+  },{south,label,kind})
   for(const [name,url] of Object.entries(images))writeFileSync(resolve(target,label+'-'+name+'.png'),Buffer.from(url.split(',')[1],'base64'))
   writeFileSync(resolve(target,label+'.json'),JSON.stringify(stats,null,2))
   }
@@ -133,6 +145,102 @@ await withGame(out,async root=>{
   await page.keyboard.press("Shift")
   await step(0)
   await capture('before')
+  if(mode){
+    const state=()=>page.evaluate(()=>{
+      const {bench,c,inv,qa,events,id,cues}=sedraQA
+      const frame=bench.draw()
+      return {m:c.machines(id)[0],worker:qa.running('player'),events,cues:cues?.map(e=>e.phase),frame,
+        stock:inv.contents(bench.unit).map(v=>[v.id,v.def.kind,v.place.slot])}
+    })
+    const snap=async name=>{
+      const value=await state()
+      writeFileSync(resolve(target,name+'.json'),JSON.stringify(value,null,2))
+      console.log(name,value.m?.status,value.m?.elapsed,value.events.map(e=>e.type),value.cues?.filter(p=>p==='start'))
+      return value
+    }
+    assert.deepEqual(await page.evaluate(()=>{const p=sedraQA.preview();return [p.failure,p.quality,p.grade,p.waste]}),[20,40,'rough',waste])
+    await key(true);await step(8);await key(false);await step(41)
+    const free=await snap('free')
+    assert.equal(free.m,undefined);assert.equal(free.events.filter(e=>e.type==='commit').length,0)
+    await step(1)
+    const deposit=await snap('deposit')
+    assert.equal(deposit.events.filter(e=>e.type==='commit').length,1)
+    assert.equal(deposit.m.status,'setup')
+    await step(10)
+    const start=await snap('run')
+    assert.equal(start.cues.filter(p=>p==='start').length,1);assert.equal(start.worker,undefined);assert.equal(start.m.status,'running')
+    await step(40)
+    const shift=async id=>page.evaluate(id=>{
+      const {inv}=sedraQA
+      const q={producer:'maker-test',serial:1,minute:720,actor:'player',expected:{},changes:[{id,kind:'move',place:{anchor:'away',offsite:true}}]}
+      return inv.commit({...q,expected:inv.preview(q).expected}).status
+    },id)
+    if(mode==='remove'){
+      assert.equal(await shift(start.stock[0][0]),'committed')
+      await step(2960)
+      const gone=await snap('gone')
+      assert.equal(gone.m,undefined);assert.ok(gone.events.some(e=>e.type==='cancel'&&e.reason==='stock'))
+      assert.equal(gone.stock.length,0)
+      await capture('cancelled');await page.close();continue
+    }
+    if(mode==='away')await page.evaluate(()=>{walk.p.x+=4})
+    if(mode==='power'||mode==='reload'){
+      await step(460)
+      const before=await snap('cut')
+      assert.equal(before.m.remaining,25)
+      if(mode==='power'){
+        await page.evaluate(()=>sedraQA.bench.setPower(false));await step(300)
+        const paused=await snap('pause')
+        assert.equal(paused.cues.at(-1),'end');assert.equal(paused.m.status,'paused');assert.deepEqual(paused.frame,before.frame)
+        await capture('paused')
+        await page.evaluate(()=>sedraQA.bench.setPower(true))
+      }else{
+        await page.evaluate(()=>walk.things.flush())
+        await page.waitForFunction(()=>['inventory-and-ownership','crafting-system'].every(id=>sedraQA.store.snapshot(id).status==='durable')&&
+          Math.abs(sedraQA.store.snapshot('crafting-system').record.data.machines[0].elapsed-5.6)<1e-6)
+        reload=true;await page.reload({timeout:90000});await boot()
+        const restored=await snap('restored')
+        assert.equal(restored.m.remaining,25);assert.equal(restored.m.id,start.m.id)
+      }
+      await step(1000)
+    }else await step(1460)
+    const mid=await snap('middle')
+    assert.equal(mid.frame.segments,5)
+    assert.equal(mid.frame.layers,7);assert.equal(mid.frame.holes,2)
+    assert.ok(Math.abs(mid.frame.s-15)<1e-7)
+    await capture('half')
+    if(mode==='reload'){
+      await step(1400)
+      const filler=await page.evaluate(()=>{const {c,bench}=sedraQA;return c.supply('player','filler','hardwood-blank','player',{parent:bench.unit,slot:'output',position:'c1'},'fixture')})
+      assert.equal(filler.status,'committed')
+      await step(100)
+      const waiting=await snap('full')
+      assert.equal(waiting.m.status,'clearance');assert.ok(!waiting.events.some(e=>e.type==='result'))
+      await capture('clearance')
+      await step(40)
+      await page.evaluate(()=>sedraQA.qa.test.force(0))
+      assert.equal(await shift(filler.id),'committed')
+      assert.deepEqual(await page.evaluate(()=>{const {c,id}=sedraQA,a=c.attach(id),job=c.machines(id)[0].id;return [a.ready(job),a.ready(job)]}),[true,false])
+      await step(0)
+    }else await step(1500)
+    const done=await snap('outcome')
+    if(mode==='power')assert.deepEqual(done.cues.filter(p=>p!=='update'),['start','end','start','end'])
+    const results=done.events.filter(e=>e.type==='result')
+    assert.equal(results.length,1)
+    const result=results[0].result
+    assert.equal(result.outcome,mode==='fail'?'failed':'made')
+    await capture('delivered')
+    if(mode!=='fail'){
+      assert.equal(result.waste,waste);assert.equal(result.quality,40)
+      assert.deepEqual(done.stock,[[result.item,product,'output']])
+      if(mode==='away'){await step(40);await page.evaluate(()=>{walk.p.x-=4})}
+      await step(['away','reload'].includes(mode)?10:50);await key(true);await step(8);await key(false);await step(12)
+      assert.deepEqual(await page.evaluate(item=>{const {inv,c,id}=sedraQA;return [inv.get(item)?.holder,c.collect('player',id,item).status]},result.item),['player','refused'])
+      assert.deepEqual((await state()).stock,[])
+      await capture('after')
+    }else assert.deepEqual(done.stock,[])
+    await page.close();continue
+  }
   if(!south)assert.deepEqual(await page.evaluate(()=>{const p=sedraQA.preview();return [p.failure,p.quality,p.grade]}),[10,45,'rough'])
   if(south){
     await key(true);await step(8);await key(false);await step(92)
@@ -177,7 +285,7 @@ await withGame(out,async root=>{
     assert.equal(failure.events.find(e=>e.result?.outcome==='failed')?.result.waste,200)
     assert.deepEqual(failure.stock,[])
     await capture('offcuts')
-    await page.evaluate(()=>{const s=sedraQA;s.qa.test.force(10);s.qa.test.seed('player','wood',0)
+    await page.evaluate(()=>{const s=sedraQA;s.qa.test.force(10);s.qa.test.seed('player',bill[4]??'wood',0)
       s.c.supply('player','other','hardwood-blank','player',{parent:s.bench.unit,slot:'input'},'fixture')})
     await step(0)
   }
@@ -230,6 +338,7 @@ await withGame(out,async root=>{
     if(s.bench?.id!==s.id||s.c.near(p).filter(row=>row.id===s.id).length!==1)throw Error('duplicate binding')
   })
   await page.close()
+  }
   }
  }finally{
   try{await browser?.close()}finally{if(server.exitCode===null&&server.signalCode===null){const end=once(server,'exit');server.kill();await end}}
