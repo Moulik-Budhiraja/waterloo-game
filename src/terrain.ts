@@ -1,4 +1,5 @@
 /// <reference lib="es2024.arraybuffer" />
+import {terrainSeams} from './things/weeds-and-volunteer-plants/seams.ts'
 import {pits,excavate} from './excavation.ts'
 import {qLocal} from './quantum-plan.ts'
 import {unionLocal} from './union-plan.ts'
@@ -126,6 +127,7 @@ export class Terrain {
       if(this.pending.get(key)!==promise){texture.dispose();return}
       texture.anisotropy=4
       const mesh=new T.Mesh(this.ground.surfaces?.take(key)??this.shape(i*256,j*256),this.gfx.material(texture))
+      terrainSeams(mesh.material)
       mesh.receiveShadow=true;mesh.renderOrder=-2
       this.group.add(mesh)
       this.tiles.set(key,{key,mesh,texture,used:this.gen})

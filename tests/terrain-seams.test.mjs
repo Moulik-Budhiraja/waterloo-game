@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {MeshLambertMaterial} from 'three'
+import {BufferGeometry,MeshLambertMaterial,ShaderLib,Texture} from 'three'
+import {Terrain} from '../src/terrain.ts'
+import {Graphics} from '../src/graphics.ts'
+import {bindMaterial,uniforms} from '../src/things/ambient-light-and-occlusion/shader.ts'
 import {seams} from '../src/things/weeds-and-volunteer-plants/seams.ts'
 
 function root(x,z){
@@ -54,4 +57,51 @@ test('empty and split pavement share one program with independent, live fissure 
   assert.equal(first.uniforms.gritCount.value,0)
   assert.equal(second.uniforms.gritCount.value,0)
   empty()
+})
+
+test('a tile streamed during a flight shares the lit terrain program through every refit',async()=>{
+  const surfaces={take:()=>new BufferGeometry()}
+  const terrain=new Terrain({tiles:['0_0','1_0']},{surfaces},new Graphics())
+  terrain.image=async()=>new Texture()
+  const light=uniforms()
+  const shader=m=>{
+    const s={...ShaderLib.lambert,uniforms:{}}
+    m.onBeforeCompile(s)
+    return s
+  }
+  await terrain.load(0,0)
+  const a=terrain.tiles.get('0_0').mesh.material
+  const clear=seams(surfaces,[root(24,15)])
+  const dropA=bindMaterial(a,light,false)
+  const key=a.customProgramCacheKey(),first=shader(a)
+  assert.equal(first.uniforms.gritCount.value,1)
+  assert.equal(first.uniforms.ambientMap,light.ambientMap)
+
+  // A page retires while the plant simulation is paused in the air.
+  clear()
+  assert.equal(a.customProgramCacheKey(),key)
+  assert.equal(first.uniforms.gritCount.value,0)
+  await terrain.load(1,0)
+  const b=terrain.tiles.get('1_0').mesh.material,dropB=bindMaterial(b,light,false)
+  const second=shader(b)
+  assert.equal(b.customProgramCacheKey(),key)
+  assert.equal(second.fragmentShader,first.fragmentShader)
+  assert.equal(second.uniforms.gritCount.value,0)
+
+  const planted=seams(surfaces,[root(260,2)])
+  assert.equal(first.uniforms.gritCount.value,0)
+  assert.equal(second.uniforms.gritCount.value,1)
+  assert.equal(a.customProgramCacheKey(),key)
+  assert.equal(b.customProgramCacheKey(),key)
+  planted()
+  const dense=seams(surfaces,Array.from({length:65},(_,i)=>root(80+i,1)))
+  assert.notEqual(a.customProgramCacheKey(),key)
+  assert.match(shader(a).fragmentShader,/grit\[128\]/)
+  dense()
+  assert.equal(a.customProgramCacheKey(),key)
+  assert.equal(shader(a).uniforms.ambientMap,light.ambientMap)
+  assert.equal(shader(a).fragmentShader,first.fragmentShader)
+  dropA();dropB()
+  assert.doesNotMatch(a.customProgramCacheKey(),/ambient/)
+  terrain.clear()
 })
