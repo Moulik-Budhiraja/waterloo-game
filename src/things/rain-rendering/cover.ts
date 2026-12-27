@@ -381,6 +381,14 @@ export class Cover {
     const low=Math.min(p.y,end),high=Math.max(p.y,q.y)
     const tipLow=Math.min(p.y,q.y),endHigh=Math.max(p.y,end)
     const otherLen=dx*dx+other*other+dz*dz
+    // The rounded world hit projected back onto either ray is monotone
+    // in its parameter. Check a point just past the tip once per ray.
+    // If rounding brings that point back onto either segment, use the
+    // original projection for every face, even for very short drops.
+    const beyond=1.001
+    const xPast=(ox+dx*beyond-ox)*dx,zPast=(oz+dz*beyond-oz)*dz
+    const bounded=(xPast+(oy+dy*beyond-oy)*dy+zPast)/len>1+1e-10&&
+      (!extra||(xPast+(oy+other*beyond-oy)*other+zPast)/otherLen>1+1e-10)
     let next=Infinity,second:Face|undefined
     for(let x=Math.floor(Math.min(p.x,q.x));x<=Math.max(p.x,q.x);x++)
       for(let z=Math.floor(Math.min(p.z,q.z));z<=Math.max(p.z,q.z);z++){
@@ -406,19 +414,24 @@ export class Cover {
           const bx=b.x-a.x,by=b.y-a.y,bz=b.z-a.z,cx=c.x-a.x,cy=c.y-a.y,cz=c.z-a.z
           const nx=by*cz-bz*cy,ny=bz*cx-bx*cz,nz=bx*cy-by*cx
           const X=ox-a.x,Y=oy-a.y,Z=oz-a.z
+          const d0=dx*nx+dy*ny+dz*nz,d1=extra?dx*nx+other*ny+dz*nz:d0
+          const plane=X*nx+Y*ny+Z*nz
+          // Skip the edge tests only when both tips miss the plane.
+          const reach=plane>0?-Math.min(d0,d1):Math.max(d0,d1)
+          if(reach<=0||bounded&&Math.abs(plane)>reach*beyond)continue
           const rx=dx*(Y*cz-Z*cy),ry=Z*cx-X*cz,rz=dz*(X*cy-Y*cx)
           const sx=dx*(by*Z-bz*Y),sy=bz*X-bx*Z,sz=dz*(bx*Y-by*X)
           for(let j=extra?1:0;j>=0;j--){
             if(j?f.low>endHigh:f.high<tipLow)continue
             const v=j?other:dy
-            const det=dx*nx+v*ny+dz*nz
+            const det=j?d1:d0
             if(!det)continue
             const sign=det>0?1:-1
             const r=sign*(rx+v*ry+rz)
             if(r<0)continue
             const s=sign*(sx+v*sy+sz)
             if(s<0||r+s>Math.abs(det))continue
-            const distance=-sign*(X*nx+Y*ny+Z*nz)
+            const distance=-sign*plane
             if(distance<0)continue
             const k=distance/Math.abs(det)
             const u=((ox+dx*k-ox)*dx+(oy+v*k-oy)*v+(oz+dz*k-oz)*dz)/(j?otherLen:len)

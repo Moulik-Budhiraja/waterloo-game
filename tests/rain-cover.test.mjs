@@ -405,3 +405,20 @@ test('the rain column index follows mesh moves, tree removal, and sparse cells',
     verify()
   }
 })
+
+test('a short rain segment can reach a tilted face after its world hit rounds back onto the tip',()=>{
+  const grid=new Cover(0,0)
+  const y=1e6,unit=2**-33
+  const p=new Vector3(.25,y,.25),q=new Vector3(.25,y-unit,.25)
+  const a=new Vector3(0,y-unit,0),b=new Vector3(1,y-2*unit,0),c=new Vector3(0,y-unit,1)
+  const face={id:'slope',a,b,c,low:b.y,high:a.y}
+  grid.insert(0,0,1,1,a.y,face)
+  const ray=new Ray(p,new Vector3().subVectors(q,p))
+  assert.deepEqual(ray.intersectTriangle(a,b,c,false,new Vector3()),q)
+  assert.equal(grid.first(p,q)?.face,face)
+  const probe={amount:unit}
+  grid.blocked(p,q,0,0,undefined,probe)
+  assert.equal(probe.hit?.face,face)
+  assert.equal(probe.hit.t,.5)
+  assert.equal(grid.first(p,new Vector3(.25,y+unit,.25)),null)
+})
