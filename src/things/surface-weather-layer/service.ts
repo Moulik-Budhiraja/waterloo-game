@@ -1,4 +1,4 @@
-import {freeze,requireValid,type EnvironmentState,type Environment} from '../environment-state/index.ts'
+import {freeze,requireValid,type EnvironmentState,type Environment,type GroundAir} from '../environment-state/index.ts'
 import {ground,point,validId,type Point,type Correction} from '../environment-state/local.ts'
 import type {Surfaces} from '../ground-surfaces/index.ts'
 import {Film,catchment,distance,retention,supply,transmission,type Position,type Crown} from './film.ts'
@@ -35,7 +35,7 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:(p:Point)=>It
   const report=(key:string)=>{
     if(!failures.has(key)){failures.add(key);console.warn(id,key)}
   }
-  function model(p:Hit,s:Environment,film:Film,exposure=s.exposure){
+  function model(p:Hit,s:Environment,film:Film,exposure=s.exposure,air:GroundAir=s){
     observed=true
     const {x,y,z}=p,level=p.level??'ground'
     const face=p.normal&&p.part&&p.owner&&p.code!==undefined&&p.run&&p.triangle?null:index.groundAt(x,z,level)
@@ -53,7 +53,7 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:(p:Point)=>It
     const key=p.surface??s.surface??(level==='ground'?ground(x,z):level+'/'+(p.part??face?.part))
     const deposits=paths.get(pathKey(key,rest))?.read(film,snow,T,{A,B,up})??
       {wetness:film.sample(A,T),...snow.sample(A,B)}
-    const frost=A*dawn(s)
+    const frost=A*dawn(s,air)
     return freeze({key,revision,instant:film.instant,inferred,seed,A,B,rest,world:[x,y,z],normal,level,class:code,
       owner:p.owner??source?.owner??face?.owner??id,part:p.part??source?.part??face?.part??key,triangle:p.triangle??face?.triangle??null,
       run:p.run??face?.run??null,family:p.family??source?.family??(level.startsWith('deck-')?'wood':families[code]??null),
@@ -176,8 +176,8 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:(p:Point)=>It
   })
   // The open horizontal face bounds all static deposits. A clear forecast
   // alone is insufficient: a puddle can outlast the rain by ten minutes.
-  function bareGround(p:Hit,surface:string){
-    if(!known.has(surface)||paths.size||contacts.has(surface)||dawn(city)!==0)return
+  function bareGround(p:Hit,surface:string,air:GroundAir){
+    if(!known.has(surface)||paths.size||contacts.has(surface)||dawn(city,air)!==0)return
     const last=active.rows.length-1
     if(active.rows[last].supply!==0||active.start()!==last)return
     const peak=snow.sample(1,1)
@@ -193,21 +193,21 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:(p:Point)=>It
   }
   const service={
     sample,
-    // Rooted plants need only the four deposits. A cold, humid dawn can
-    // depend on local sun and wind, so keep the full query in that case.
+    // Rooted plants need only the four deposits. Frost depends on the
+    // local sun and wind even if the city centre has no frost.
     coating(p:Hit){
       check()
-      if(p.level!=='ground'||!p.normal||!p.part||p.object||p.surface||p.rest||
-        city.celsius<=0&&city.humidityPct>80&&city.cloud<1)return sample(p)
+      if(p.level!=='ground'||!p.normal||!p.part||p.object||p.surface||p.rest)return sample(p)
       const surface=ground(p.x,p.z)
-      return env.readGround({...p,surface},(s,exposure)=>{
+      return env.readGround({...p,surface},(s,exposure,air)=>{
         if(s!==city)return
-        const hit=model({...p,surface},s,active,exposure)
+        const hit=model({...p,surface},s,active,exposure,air)
         const {values}=replacements(hit)
         if(exposure!=='unknown')known.add(surface)
         return {wetness:values.wetness??hit.wetness,snowDepthM:values.snowDepthM??hit.snowDepthM,
           ice:values.ice??hit.ice,frost:values.frost??hit.frost}
-      },s=>s===city?bareGround(p,surface):undefined)??sample(p)
+      },(s,air)=>s===city?bareGround(p,surface,air):undefined,
+      city.celsius<=0&&city.humidityPct>80&&city.cloud<1)??sample(p)
     },
     // Only a previously sampled, stationary patch can skip the full
     // environment query. The open horizontal surface bounds all winter ice.

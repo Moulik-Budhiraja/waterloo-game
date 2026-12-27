@@ -43,13 +43,14 @@ export function install(clock:Pick<GameClock,'at'>,env:EnvironmentState,blocks:B
   function attach(){
     live()
     if(detach)return
-    detach=env.register(id,id,(s,p)=>{
+    function read(s:Environment,p?:Point){
       if(stopped||!p||s.origins.wind==='pin'||s.exposure==='inside')return
       const f=resolve(s)
       const gain=f.gain(p.x,p.y,p.z,query),gust=f.gust(p.x,p.z)
       if(query){query.mean=f.vector(0,gain);query.gust=gust}
       return {wind:f.vector(gust,gain)}
-    })
+    }
+    detach=env.register(id,id,Object.assign(read,{outdoorWind:true}))
   }
   function disconnect(){
     const off=detach

@@ -5,7 +5,7 @@ type Options={hits?:Scene['hits'],saved?:unknown,checkpoint?:()=>void,site?:(p:P
 type Layer={global:Pins,local:Map<string,Pins>}
 import {outlook,waterlooSun,type Conditions,type Presentation,type Report,type Waterloo} from '../../weather.ts'
 import type {GameClock} from '../game-clock/index.ts'
-import {freeze,resolve,validate,requireValid,type Environment,type Pins} from './index.ts'
+import {freeze,resolve,validate,requireValid,type Environment,type GroundAir,type Pins} from './index.ts'
 
 type Notice={oldRevision:number,revision:number,instant:number,changed:string[]}
 function changedField(old:Environment,next:Environment,key:keyof Environment){
@@ -217,29 +217,38 @@ export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Con
     for(const entry of active)if(entry.global.ice!==undefined||entry.local.get(surface)?.ice!==undefined)return true
     return deposits.some(r=>r.surface===surface&&r.values.ice!==undefined)
   }
-  // A ground film can use the published weather and the live roof test
-  // without requesting lamp brightness, shadow rays or wind. Defer to at()
-  // for captures and any edits that can change the local result.
-  function readGround<T>(arg:Point,read:(s:Environment,exposure:Environment['exposure'])=>T,
-    independent?:(s:Environment)=>T|undefined){
+  // Ground deposits need the live roof test, but not lamp or shadow rays.
+  // Only frost needs the local sun and wind. Readers that need the full
+  // point environment, captures and local edits still go through at().
+  function readGround<T>(arg:Point,read:(s:Environment,exposure:Environment['exposure'],air:GroundAir)=>T,
+    independent?:(s:Environment,air:GroundAir)=>T|undefined,localAir=false){
     check()
     const {surface}=arg
     if(!surface||held!==undefined||active.some(l=>l.local.has(surface))||
       deposits.some(r=>r.surface===surface)||state.origins.wetness==='pin'||
       state.origins.ice==='pin'||state.origins.snowDepthM==='pin')return
     const p=point(arg)
+    let air:GroundAir=state
+    if(localAir&&state.precipitation==='none'){
+      const field=live.get('wind-field')
+      if(field&&!field.reader.outdoorWind)return
+      const sun=state.origins.sun==='pin'?state.sun:orbits(p).sun??state.sun
+      const wind=field?produce('wind-field',state,p).wind??state.wind:state.wind
+      const altitude=Math.asin(Math.max(-1,Math.min(1,sun[1])))*180/Math.PI
+      air={sun,altitude,wind}
+    }
     // Only skip the roof test when all exposures give the same answer.
     // Apply capture, edit and point validation to both paths.
     if(independent){
       reading=true
       try{
-        const result=independent(state)
+        const result=independent(state,air)
         if(result!==undefined)return result
       }finally{reading=false}
     }
     const site=sites.get(surface)??options.site?.(p,state)
     reading=true
-    try{return read(state,p.enclosure?.exposure??site?.exposure??'unknown')}
+    try{return read(state,p.enclosure?.exposure??site?.exposure??'unknown',air)}
     finally{reading=false}
   }
   function at(arg:Point):Environment{

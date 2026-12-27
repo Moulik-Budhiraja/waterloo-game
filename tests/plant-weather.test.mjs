@@ -5,9 +5,10 @@ import {createClock} from '../src/things/game-clock/index.ts'
 import {createEnvironment} from '../src/things/environment-state/service.ts'
 import {ground} from '../src/things/environment-state/local.ts'
 import {install} from '../src/things/surface-weather-layer/service.ts'
+import {install as windField} from '../src/things/wind-field/index.ts'
 
 const films=({wetness,snowDepthM,ice,frost})=>({wetness,snowDepthM,ice,frost})
-function scene(t,sky='Rain'){
+function scene(t,sky='Rain',withField=false){
   const clock=createClock(Date.UTC(2026,9,6,17)),abort=new AbortController()
   let exposure='open',lights=0,winds=0,shadows=0,sites=0
   const env=createEnvironment(clock,()=>outlook(waterlooSun(clock.now().instant),null,sky),undefined,{
@@ -18,10 +19,11 @@ function scene(t,sky='Rain'){
   const key=ground(root.x,root.z)
   const index={groundAt:()=>root,groundChanged:()=>()=>{}}
   const layer=install(env,index,()=>[],abort.signal,()=>clock.now().instant,async()=>{})
-  env.register('wind','wind-field',()=>{winds++;return {wind:[2,1]}})
+  const wind=withField?windField(clock,env):undefined
+  if(!wind)env.register('wind','wind-field',()=>{winds++;return {wind:[2,1]}})
   env.register('lamps','light',()=>{lights++;return {light:.57}})
   env.replacePins('season',{celsius:12})
-  t.after(()=>{abort.abort();layer.stop();env.stop();clock.stop()})
+  t.after(()=>{abort.abort();layer.stop();wind?.stop();env.stop();clock.stop()})
   const {sample,coating}=layer.service
   function compare(p=root){
     const a=films(coating(p)),b=films(sample(p))
@@ -117,6 +119,40 @@ test('plants keep live shelter and every ground specialist without a separate li
   assert.equal(compare().ice,0)
   assert.equal(reads.at(-1).exposure,'inside')
   assert.equal(layer.failures.size,0)
+})
+
+test('local sunrise and wind drive plant frost without a lamp or shadow query',t=>{
+  const {env,layer,clock,root,key,compare,cost,cover}=scene(t,'Clear',true)
+  const weather={celsius:-4,humidityPct:97,cloud:.1,precipitation:'none'}
+  let rising=true
+  env.register('sun','sun-moon-ephemeris',(_,p)=>({sun:rising&&p?[1,0,0]:[-1,0,0]}))
+  env.replacePins('season',weather)
+  const before=cost()
+  const a=layer.service.coating(root)
+  assert(a.frost>0)
+  assert.deepEqual(cost(),before)
+  assert.deepEqual(films(a),films(layer.service.sample(root)))
+  rising=false
+  assert.equal(compare().frost,0)
+  rising=true
+  for(const exposure of ['open','covered','inside','unknown']){
+    cover(exposure)
+    for(const wind of [undefined,[0,0],[5,0],[.1,-.3]]){
+      env.replacePins('season',wind?{...weather,wind}:weather)
+      clock.step(.2);env.refresh()
+      const {frost}=compare()
+      if(exposure==='covered'||exposure==='inside'||wind?.[0]===5)assert.equal(frost,0)
+      else if(wind)assert(frost>0)
+    }
+  }
+  cover('open')
+  env.replacePins('season',{...weather,sun:[-1,0,0]})
+  assert.equal(compare().frost,0)
+  env.replacePins('local',{local:[{surface:key,values:{sun:[1,0,0],wind:[0,0]}}]})
+  assert(compare().frost>0)
+  env.clearPins('local')
+  env.replacePins('season',{...weather,precipitation:'snow',rateMmH:1})
+  assert.equal(compare().frost,0)
 })
 
 test('frost, edits, explicit zero, holds and weather changes retain the full ground reading',t=>{

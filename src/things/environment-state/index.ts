@@ -106,4 +106,5 @@ export function resolve(raw:Conditions,time:ReturnType<GameClock['at']>,report:R
   return {reading,conditions}
 }
 export type Environment=Readonly<ReturnType<typeof resolve>['reading']&{revision:number}>
+export type GroundAir=Pick<Environment,'sun'|'altitude'|'wind'>
 export type EnvironmentState=ReturnType<typeof import('./service.ts').createEnvironment>

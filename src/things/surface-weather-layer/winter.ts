@@ -1,12 +1,12 @@
-import type {Environment} from '../environment-state/index.ts'
+import type {Environment,GroundAir} from '../environment-state/index.ts'
 import {clamp,incoming} from './film.ts'
 
 export const slope=(up:number)=>clamp((up-.2)/.6)
 type Sky=Pick<Environment,'sun'|'altitude'|'precipitation'|'humidityPct'|'cloud'|'wind'|'celsius'>
-export function dawn(s:Sky){
-  if(s.sun[0]<=0||s.precipitation!=='none'||s.celsius>0)return 0
-  return clamp((s.altitude+12)/6)*clamp((8-s.altitude)/8)*clamp((s.humidityPct-80)/20)*
-    (1-s.cloud)*clamp(1-Math.hypot(...s.wind)/5)
+export function dawn(s:Sky,air:GroundAir=s){
+  if(air.sun[0]<=0||s.precipitation!=='none'||s.celsius>0)return 0
+  return clamp((air.altitude+12)/6)*clamp((8-air.altitude)/8)*clamp((s.humidityPct-80)/20)*
+    (1-s.cloud)*clamp(1-Math.hypot(...air.wind)/5)
 }
 
 export type WinterInput={depth:number,measured:boolean,freeze:boolean,thaw:boolean}
