@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createStore} from './store.ts'
 import {createHost} from '../feature-modules/index.ts'
-import {validate} from '../feature-modules/storage.ts'
+import {checkpoints,validate} from '../feature-modules/storage.ts'
 
 const id='constructor',key='waterloo.thing.1.'+id
 const row=(data,version=1)=>({version,data})
@@ -205,4 +205,71 @@ test('reading after an initial denial cannot authorize a default flush over unse
     assert.deepEqual(f.db.read(id),row(edited?0:7))
     assert.equal(f.disk.get(key),raw)
   }
+})
+
+test('host copies isolate both guards and every reader while preserving shared children',()=>{
+  const guards=[],descriptor={...owner,accepts:v=>{guards.push(v);return true}}
+  const f=fixture(undefined,descriptor)
+  const api=f.db.connect(new AbortController().signal),input=Object.assign(Object.create(null),{n:-0})
+  const model={left:[input],['__proto__']:input},seen=[]
+  const put=checkpoints(f.db)(descriptor,assert.fail).write
+  api.watch(id,s=>{s.record.data.left[0].n=3})
+  api.watch(id,s=>seen.push(s.record.data))
+  put(model)
+  assert.equal(guards.length,2)
+  assert.notEqual(guards[0],guards[1])
+  input.n=4
+  guards[0].left[0].n=5
+  guards[1].left[0].n=6
+  const first=api.snapshot(id).record
+  first.data.left[0].n=7
+  assert.equal(seen.length,1)
+  for(const data of [seen[0],api.snapshot(id).record.data,api.capture().image.rows[0].data]){
+    assert.equal(Object.hasOwn(data,'__proto__'),true)
+    assert.equal(Object.getPrototypeOf(data),Object.prototype)
+    assert.equal(data.left[0],data.__proto__)
+    assert.equal(data.left[0].n,-0)
+  }
+  const raw=f.disk.get(key)
+  assert.equal(raw,'{"version":1,"data":{"left":[{"n":0}],"__proto__":{"n":0}}}')
+  assert.deepEqual(f.db.read(id),JSON.parse(raw))
+})
+
+test('host writes recheck mutated guard data and isolate wrapped writers',()=>{
+  let invalid=false,held
+  const descriptor={...owner,accepts:v=>{if(invalid)v.n=NaN;return true}}
+  const f=fixture(undefined,descriptor),api=f.db.connect(new AbortController().signal)
+  const put=checkpoints(f.db)(descriptor,assert.fail).write
+  put({n:1})
+  invalid=true
+  put({n:2})
+  assert.equal(f.writes(),1)
+  assert.deepEqual(api.snapshot(id).record,row({n:1}))
+  invalid=false
+  const original=f.db.write
+  f.db.write=function(k,record){
+    assert.equal(this,f.db)
+    held=record
+    original(k,record)
+  }
+  put({n:3})
+  held.data.n=4
+  assert.deepEqual(api.snapshot(id).record,row({n:3}))
+  assert.equal(f.disk.get(key),JSON.stringify(row({n:3})))
+})
+
+test('a host write compares session records even when the durable bytes differ',()=>{
+  const f=fixture(' {"data":1,"version":1} '),api=f.db.connect(new AbortController().signal)
+  const put=checkpoints(f.db)(owner,assert.fail).write,log=[]
+  api.watch(id,s=>log.push([s.status,s.record.data]))
+  put(1);put(1)
+  assert.deepEqual(log,[])
+  f.quota(true)
+  put(2);put(3);put(3)
+  f.quota(false)
+  put(3);put(3)
+  f.disk.delete(key)
+  put(3);put(4);put(4)
+  assert.deepEqual(log,[['pending',2],['pending',3],['durable',3],['conflict',3],['conflict',4]])
+  assert.equal(f.disk.size,0)
 })

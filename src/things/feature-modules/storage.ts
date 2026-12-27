@@ -4,6 +4,18 @@ export interface Store {
   read(id:string):unknown
   write(id:string,record:RecordData):void
 }
+
+// A published record must have no references back to the owner or guard.
+// A managed writer can take the host's detached copy instead of cloning it
+// again. Direct calls and wrappers still use the regular write path.
+type Write=Store['write']
+const detached=new WeakMap<Write,Write>()
+export function checkpointWriter(write:(id:string,row:RecordData,owned:boolean)=>void):Write{
+  const direct:Write=(id,row)=>write(id,row,false)
+  detached.set(direct,(id,row)=>write(id,row,true))
+  return direct
+}
+
 const prefix='waterloo.thing.1.'
 export const browserStore:Store={
   read(id){
@@ -65,7 +77,10 @@ export function checkpoints(store:Store){
       if(protectedRecord&&!unreadable)return
       pending.set(id,record)
       if(unreadable)return
-      store.write(id,structuredClone(record))
+      const write=store.write
+      const copy=structuredClone(record),take=detached.get(write)
+      if(take)take(id,copy)
+      else Reflect.apply(write,store,[id,copy])
       pending.delete(id)
     }}
   }

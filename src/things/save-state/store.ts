@@ -1,11 +1,13 @@
-import {channel,service} from './service.ts'
+import {channel,copyRecord,service} from './service.ts'
 import type {Thing} from '../feature-modules/index.ts'
-import {validate} from '../feature-modules/storage.ts'
+import {checkpointWriter,validate} from '../feature-modules/storage.ts'
 
 export type Row={version:number,data:unknown}
 type Status='empty'|'durable'|'upgraded'|'pending'|'unavailable'|'conflict'|'corrupt'|'unsupported'|'migration-failed'|'newer'
 export type Entry={
   status:Status,raw?:string|null,record?:Row,dirty?:boolean,protected?:boolean,original?:number
+  // The host supplied an exclusive, validated structured clone.
+  owned?:boolean
 }
 type Backend=Pick<Storage,'getItem'|'setItem'>
 const key=(id:string)=>'waterloo.thing.1.'+id
@@ -96,14 +98,14 @@ export function createStore(entries:readonly Thing[],backend:()=>Backend=()=>loc
       return structuredClone(entry.record)
     },
     status(id:string){return cache.get(id)?.status},
-    write(id:string,row:Row){
+    write:checkpointWriter((id,row,owned)=>{
       const owner=owners.get(id)
       if(!owner)return
       let encoded:string,record:Row
       try{
-        if(!envelope(row)||row.version!==owner.version||owner.accepts?.(structuredClone(row.data))!==true)
-          throw Error()
-        record={version:row.version,data:structuredClone(row.data)}
+        if(!envelope(row)||row.version!==owner.version)throw Error()
+        if(owner.accepts?.(owned?copyRecord(row.data):structuredClone(row.data))!==true)throw Error()
+        record=owned?row:{version:row.version,data:structuredClone(row.data)}
         encoded=JSON.stringify(record)
       }catch{
         console.warn(id,'write','invalid payload',owner.version)
@@ -112,7 +114,7 @@ export function createStore(entries:readonly Thing[],backend:()=>Backend=()=>loc
       const prior=cache.get(id)??load(id,owner)
       if(prior.protected){cache.set(id,prior);return}
       // Publish session progress even when storage is denied or another tab won.
-      const next:Entry={...prior,record,dirty:true}
+      const next:Entry={...prior,record,dirty:true,owned}
       try{
         if(next.status==='conflict')return
         let storage,raw
@@ -128,6 +130,6 @@ export function createStore(entries:readonly Thing[],backend:()=>Backend=()=>loc
         }catch{next.status='pending';return}
         Object.assign(next,{status:'durable',raw:encoded,original:record.version,dirty:false})
       }finally{publish(id,next)}
-    }
+    })
   }
 }

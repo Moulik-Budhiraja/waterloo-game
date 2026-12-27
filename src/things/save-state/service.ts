@@ -18,10 +18,41 @@ export interface SaveState {
 const sorted=(rows:Slot[]):Image=>({format:1,rows:rows.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0)})
 const invalid=(id:string|null=null,status:Issue['status']='format'):Result=>({image:null,issues:[{id,status}]})
 
+// Only copy validated JSON from a private structured clone. Raw submissions
+// still go through the platform clone, including its rejection of proxies.
+// Preserve aliasing, signed zeros and own properties named __proto__.
+export function copyRecord<T>(data:T):T{
+  if(data===null||typeof data!=='object')return data
+  const seen=new Map<object,unknown[]|Record<string,unknown>>()
+  function copy(value:object){
+    const prior=seen.get(value)
+    if(prior)return prior
+    const result=Array.isArray(value)?value.slice():{...value}
+    seen.set(value,result)
+    return result
+  }
+  const result=copy(data)
+  // Map iteration also visits children added as we go.
+  for(const row of seen.values()){
+    if(Array.isArray(row)){
+      for(let i=0;i<row.length;i++){
+        const v=row[i]
+        if(v&&typeof v==='object')row[i]=copy(v)
+      }
+    }else{
+      for(const key of Object.keys(row)){
+        const v=row[key]
+        if(v&&typeof v==='object')row[key]=copy(v)
+      }
+    }
+  }
+  return result as T
+}
+
 export function describe(id:string,entry?:Entry):Snapshot{
   const status=entry?.status??'unregistered'
   const result:Snapshot={id,status}
-  if(entry?.record)result.record=structuredClone(entry.record)
+  if(entry?.record)result.record=entry.owned?copyRecord(entry.record):structuredClone(entry.record)
   if(entry?.original!==undefined)result.originalVersion=entry.original
   if(!['empty','durable','upgraded'].includes(status))result.reason=status
   return result
@@ -41,9 +72,12 @@ export function channel(){
       if(set.delete(sub)&&!set.size)watchers.delete(id)
     }
   }
+  // Only a successful host write has canonical bytes in raw. Older reads
+  // may be migrated, pending, or formatted with different whitespace.
+  const contents=(e:Entry)=>e.owned&&e.status==='durable'?e.raw:JSON.stringify(e.record)
   function publish(id:string,prior:Entry|undefined,next:Entry){
     const set=watchers.get(id)
-    if(!set?.size||!prior||prior.status===next.status&&JSON.stringify(prior.record)===JSON.stringify(next.record))return
+    if(!set?.size||!prior||prior.status===next.status&&contents(prior)===contents(next))return
     const recipients=[...set]
     queue.push(()=>{
       for(const sub of recipients)if(set.has(sub)){
