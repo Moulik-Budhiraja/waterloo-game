@@ -116,7 +116,10 @@ export async function trial({page,dir,kind,number,press,at,views,capture,series,
   if(combined?kind==='production':kind==='draw'){
     await page.evaluate(()=>walk.things.flush())
     await page.waitForFunction(()=>['inventory-and-ownership','crafting-system','laser-cutting-and-cnc'].every(id=>sedraQA.store.snapshot(id).status==='durable'))
-    await page.evaluate(async()=>{walk.things.stop();await walk.things.restart()})
+    const address=page.url()
+    await page.goto('about:blank')
+    await page.goto(address,{timeout:90000})
+    await page.waitForFunction(()=>window.cutQA?.service&&window.sedraQA?.c,null,{timeout:90000})
     const restored=await page.evaluate(({item,board})=>{
       const marks=[]
       cutQA.service.registerBoard(board,()=>undefined,(mark,restored)=>marks.push({mark,restored}))

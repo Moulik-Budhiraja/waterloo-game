@@ -3,7 +3,7 @@ import type {Context} from '../feature-modules/index.ts'
 import type {InteractionArbitration} from '../interaction-arbitration/index.ts'
 import type {Crafting,Preview} from '../crafting-system/index.ts'
 import {route} from './path.ts'
-import {stations,product,stocks,key as stockKey,type Loop} from './stencil.ts'
+import {stations,product,options,router,panel as panelKind,jig,bores,key as stockKey,type Loop} from './stencil.ts'
 
 type PreviewCut=(actor:string,id:string,slot?:number,material?:string)=>{
   preview:Preview,stock?:string,owner?:string,drawing:{width:number,depth:number,opening:Loop},bed:readonly number[]
@@ -24,6 +24,10 @@ export function inspector(ctx:Context,resolver:InteractionArbitration,read:Previ
   panel.append(title,canvas,stock,bill)
   document.body.append(panel)
   let last=''
+  function name(id:string,kind:string,fr:boolean){
+    if(!router(id))return kind===product?(fr?'Pochoir · laser':'Stencil · laser'):fr?'Coupe-pâte · laser':'Dough scraper · laser'
+    return (kind===panelKind?(fr?'Panneau':'Panel'):kind===jig?(fr?'Gabarit':'Drill template'):(fr?'Pochoir':'Stencil'))+' · CNC'
+  }
   function update(){
     const current=resolver.current().interact
     const id=stations.find(id=>current?.key==='crafting-system/'+encodeURIComponent(id)+'/work')
@@ -42,22 +46,22 @@ export function inspector(ctx:Context,resolver:InteractionArbitration,read:Previ
         sweep:['Obstructed path','Trajectoire bloquée'],inspection:['Check drawing','Vérifier le dessin'],
         permission:['Check access and equipment','Vérifier l’accès et la machine']
       }
-      title.textContent=active.product===product?(fr?'Pochoir · laser':'Stencil · laser'):fr?'Coupe-pâte · laser':'Dough scraper · laser'
+      title.replaceChildren(name(active.station,active.product,fr))
       canvas.hidden=true;canvas.style.display='none'
-      stock.textContent=active.remaining.toLocaleString(fr?'fr-CA':'en-CA',{minimumFractionDigits:1})+' s'
-      bill.textContent=active.reason?(reasons[active.reason]??reasons.inspection)[Number(fr)]:''
+      stock.replaceChildren(active.remaining.toLocaleString(fr?'fr-CA':'en-CA',{minimumFractionDigits:1})+' s')
+      bill.replaceChildren(active.reason?(reasons[active.reason]??reasons.inspection)[Number(fr)]:'')
       panel.hidden=false
       return
     }
     canvas.hidden=false;canvas.style.display='block'
     if(!id)return
     const selected=craft.offer('player',id)?.route
-    const picked=stocks.find(v=>stockKey(v)===selected)
+    const picked=options.find(v=>stockKey(v)===selected)
     if(!picked&&selected!==route)return
     const row=read('player',id,undefined,picked?.id)
     if(!row?.preview.plan)return
     const {preview:p,bed,drawing:{width,depth,opening}}=row
-    const stockRow=picked??stocks[1],{size,mass}=stockRow
+    const stockRow=picked??options[1],{size,mass}=stockRow
     const fmt=(n:number)=>n.toLocaleString(fr?'fr-CA':'en-CA')
     const scale=Math.min(350/bed[0],150/bed[1])
     g.clearRect(0,0,360,152)
@@ -69,19 +73,20 @@ export function inspector(ctx:Context,resolver:InteractionArbitration,read:Previ
     g.fillStyle='#f4f1e9';g.strokeStyle='#126D80';g.lineWidth=1.6/scale
     g.beginPath();g.rect(0,0,width,depth)
     opening.forEach(([u,v],i)=>i?g.lineTo(u,v):g.moveTo(u,v))
+    if(picked?.id===jig)for(const [x,y] of bores){g.moveTo(x+8,y);g.arc(x,y,8,0,Math.PI*2)}
     g.closePath();g.fill('evenodd');g.stroke();g.restore()
-    const i=stocks.indexOf(stockRow)
-    title.textContent=picked?(fr?'Pochoir · laser':'Stencil · laser'):fr?'Coupe-pâte · laser':'Dough scraper · laser'
-    stock.textContent=(fr?['Bouleau','Acrylique','Carton']:['Birch','Acrylic','Card'])[i]+' · '+size.join(' × ')+' mm · '+mass+' g'
-    const finish=(fr?['bord bruni','bord poli','bord foncé']:['toasted rim','polished edge','dark flutes'])[i]
+    const i=options.indexOf(stockRow)
+    title.replaceChildren(name(id,p.product,fr))
+    stock.replaceChildren((i>=4?(fr?'Contreplaqué':'Plywood'):(fr?['Bouleau','Acrylique','Carton']:['Birch','Acrylic','Card'])[i%3])+' · '+size.join(' × ')+' mm · '+mass+' g')
+    const finish=router(id)?(fr?'plis clairs':'pale plies'):(fr?['bord bruni','bord poli','bord foncé']:['toasted rim','polished edge','dark flutes'])[i]
     const detail=[fmt(p.seconds)+' s · '+finish,
       row.stock+' · '+row.owner+(p.stolen.length?(fr?' · contesté':' · disputed'):''),
       (fr?'Lit ':'Bed ')+bed.map(fmt).join(' × ')+' mm',
-      (picked?(fr?'Intérieur en premier':'Inside first'):(fr?'1 tour':'1 pass'))+' · '+width+' × '+depth+' mm · '+(fr?'trait ':'kerf ')+fmt(.2)+' mm',
+      (picked?(fr?'Intérieur en premier':'Inside first'):(fr?'1 tour':'1 pass'))+' · '+width+' × '+depth+' mm · '+(fr?'trait ':'kerf ')+fmt(router(id)?10:.2)+' mm',
       (mass-p.waste)+' g · '+p.waste+(fr?' g de déchets':' g waste'),
       (fr?'Risque ':'Risk ')+p.failure+(fr?' % · perte de ':'% · lose ')+mass+' g',
       (fr?'Qualité ':'Quality ')+p.quality+'/100 · '+(fr?'pratique ':'practice ')+p.points+'/100']
-    bill.replaceChildren(...detail.map(line=>{const div=document.createElement('div');div.textContent=line;return div}))
+    bill.replaceChildren(...detail.map(line=>{const div=document.createElement('div');div.replaceChildren(line);return div}))
     panel.hidden=false
   }
   return {update,dispose:()=>panel.remove()}

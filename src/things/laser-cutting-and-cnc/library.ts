@@ -3,7 +3,7 @@ import type {Crafting,Point,Work} from '../crafting-system/index.ts'
 import type {Inventory} from '../inventory-and-ownership/index.ts'
 import type {SaveState} from '../save-state/service.ts'
 import {clear} from '../interaction-arbitration/geometry.ts'
-import {design,normalize,positive,problem,product,restore,square,stations,stocks,type Design,type Loop,type Stock} from './stencil.ts'
+import {design,normalize,positive,compatible,invalid,key,panel,preset,product,restore,result,stations,type Design,type Loop,type Stock} from './stencil.ts'
 
 export const owner='laser-cutting-and-cnc'
 type Board={point:Point,width:number,depth:number,open:boolean}
@@ -46,13 +46,13 @@ export function library(ctx:Context,craft:Crafting,inventory:Inventory,issued:(i
   }
   function select(actor:string,id:string,stock:Stock,p:Loop,slot?:number){
     const old=slot?slots.get(index(actor,slot)):undefined
-    if(!stations.includes(id)||problem(p)||slot&&(!old||JSON.stringify(old.opening)!==JSON.stringify(normalize(p))))return
+    if(!stations.includes(id)||!compatible(id,stock)||invalid(stock,p)||slot&&(!old||old.product!==result(stock)||JSON.stringify(old.opening)!==JSON.stringify(normalize(p,stock.id===panel))))return
     const row=design(id,stock,p,old?.slot?{slot:old.slot,revision:old.revision!}:undefined)
     selected.set(index(actor,id),row)
     return row
   }
   function saveDrawing(actor:string,id:string,stock:Stock,p:Loop,replace?:number){
-    if(!actor||!stations.includes(id)||problem(p)||!stocks.includes(stock))return
+    if(!actor||!stations.includes(id)||!compatible(id,stock)||invalid(stock,p))return
     let slot=replace??1
     if(replace===undefined)while(slots.has(index(actor,slot)))slot++
     if(!positive(slot)||slot>32)return
@@ -121,13 +121,13 @@ export function library(ctx:Context,craft:Crafting,inventory:Inventory,issued:(i
     }
   }
   function current(actor:string,id:string,s:Stock){
-    const d=selected.get(index(actor,id))
-    return design(id,s,d?.opening??square,d?.slot?{slot:d.slot,revision:d.revision!}:undefined)
+    const saved=selected.get(index(actor,id)),d=saved?.product===result(s)?saved:undefined
+    return design(id,s,d?.opening??preset(s),d?.slot?{slot:d.slot,revision:d.revision!}:undefined)
   }
   function preview(actor:string,id:string,s:Stock,d:Design){
     const k=index(actor,id),old=selected.get(k)
     selected.set(k,d)
-    try{return craft.preview(actor,id,JSON.stringify([product,s.id]))}
+    try{return craft.preview(actor,id,key(s))}
     finally{if(old)selected.set(k,old);else selected.delete(k)}
   }
   return {drawings,select,preview,saveDrawing,registerBoard,current,
