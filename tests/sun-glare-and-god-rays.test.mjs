@@ -3,6 +3,7 @@ import test from 'node:test'
 import {Matrix4,PerspectiveCamera,Vector3} from 'three'
 import {optics,kernel,radial} from '../src/things/sun-glare-and-god-rays/optics.ts'
 import {lifecycle} from '../src/things/sun-glare-and-god-rays/lifecycle.ts'
+import {tileReach,tileSize} from '../src/things/sun-glare-and-god-rays/column.ts'
 
 test('the solar passes share a live aperture without cloning render targets',async t=>{
   const {pipeline}=await import('../src/things/sun-glare-and-god-rays/gpu.ts')
@@ -16,9 +17,38 @@ test('the solar passes share a live aperture without cloning render targets',asy
   const p=pipeline({renderer,lens:{pass:{},grade:{vertexShader:''}}})
   t.after(p.dispose)
   assert.equal(target,null)
-  assert.equal(passes.length,4) // aperture, shafts, lighting replay and filtering
+  assert.equal(passes.length,5) // aperture, shafts, lighting replay, occupancy and filtering
   for(const [texture,aperture] of passes)assert.equal(texture,aperture)
   assert.equal(warn.mock.callCount(),0)
+})
+
+test('every contributing glare sample lies inside the tile search, including shifted and partial tiles',()=>{
+  for(const [width,height,fx,fy,cx,cy] of [[844,390,312,312,422,195],[1280,720,540,520,640,360],
+    [967,543,330,400,-35,644],[1179,2556,2160,1880,684,1182],[528,510,124,218,582,170]]){
+    for(const [w,h,f,g,u,v] of [[width,height,fx,fy,cx,cy],[height,width,fy,fx,cy,cx]]){
+      const limit=tileReach(w,f,u,h,g,v)
+      assert.ok(limit>0&&limit<Math.ceil(w/tileSize))
+      // Compare actual rays. Along one row the angle grows monotonically
+      // in either direction, so check the first pixel of each excluded tail.
+      for(let i=0;i<w;i++){
+        const first=(Math.floor(i/tileSize)-limit)*tileSize
+        const last=(Math.floor(i/tileSize)+limit+1)*tileSize
+        for(const j of [first-1,last]){
+          if(j<0||j>=w)continue
+          const x=(i+.5-u)/f,z=(j+.5-u)/f
+          for(const row of [0,h-1,Math.floor(h/2),Math.max(0,Math.min(h-1,Math.floor(v)))]){
+            const y=(row+.5-v)/g
+            const a=new Vector3(x,y,1),b=new Vector3(z,y,1)
+            assert.ok(a.angleTo(b)>=Math.PI/120)
+          }
+        }
+      }
+    }
+  }
+  for(const f of [0,1,-100,NaN,Infinity]){
+    assert.equal(tileReach(844,f,422,390,310,195),-1)
+    assert.equal(tileReach(844,310,422,390,f,195),-1)
+  }
 })
 
 function camera(){
