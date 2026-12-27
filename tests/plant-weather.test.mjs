@@ -7,11 +7,11 @@ import {ground} from '../src/things/environment-state/local.ts'
 import {install} from '../src/things/surface-weather-layer/service.ts'
 
 const films=({wetness,snowDepthM,ice,frost})=>({wetness,snowDepthM,ice,frost})
-function scene(t){
+function scene(t,sky='Rain'){
   const clock=createClock(Date.UTC(2026,9,6,17)),abort=new AbortController()
-  let exposure='open',lights=0,winds=0,shadows=0
-  const env=createEnvironment(clock,()=>outlook(waterlooSun(clock.now().instant),null,'Rain'),undefined,{
-    site:()=>({exposure}),shadow(){shadows++;return false}
+  let exposure='open',lights=0,winds=0,shadows=0,sites=0
+  const env=createEnvironment(clock,()=>outlook(waterlooSun(clock.now().instant),null,sky),undefined,{
+    site:()=>{sites++;return {exposure}},shadow(){shadows++;return false}
   })
   const root={x:-1.01,y:.13,z:2.75,owner:'ground-surfaces',level:'ground',part:'lawn',run:'grass',
     code:1,triangle:'a/3',normal:{x:.1,y:1,z:-.3}}
@@ -28,8 +28,60 @@ function scene(t){
     assert.deepEqual(a,b)
     return a
   }
-  return {env,clock,layer,root,key,abort,compare,cover:v=>{exposure=v},cost:()=>({lights,winds,shadows})}
+  return {env,clock,layer,root,key,abort,compare,cover:v=>{exposure=v},visits:()=>sites,cost:()=>({lights,winds,shadows})}
 }
+
+test('a known dry root skips shelter only while every field certifies bare ground',t=>{
+  const {env,layer,root,key,visits,compare}=scene(t,'Clear')
+  const {coating,contribute,correct}=layer.service
+  const zero={wetness:0,snowDepthM:0,ice:0,frost:0}
+  let active=false,reads=0
+  contribute('ice','ice',()=>{reads++;return active?.54:null},{fullField:true,bare(x,z,part){
+    assert.deepEqual([x,z,part],[root.x,root.z,root.part])
+    return !active
+  }})
+  assert.deepEqual(coating(root),zero)
+  assert.equal(reads,1)
+  const start=visits()
+  for(let i=0;i<20;i++)assert.deepEqual(coating(root),zero)
+  assert.equal(reads,1)
+  assert.equal(visits(),start)
+  assert.throws(()=>coating({...root,normal:[0,0,0]}))
+  assert.throws(()=>coating({...root,y:NaN}))
+  active=true
+  assert.equal(compare().ice,.54)
+  assert.equal(reads,3)
+  active=false
+  const remove=contribute('drip','wetness',()=>.21,{fullField:true})
+  assert.equal(compare().wetness,.21)
+  remove()
+  assert.deepEqual(coating(root),zero)
+  correct([{surface:key,values:{snowDepthM:.1}}])
+  assert.equal(compare().snowDepthM,.1)
+  correct([{surface:key,values:null}])
+  env.replacePins('local',{local:[{surface:key,values:{wetness:.6}}]})
+  assert.equal(compare().wetness,.6)
+  env.clearPins('local')
+  env.capture({ice:.2})
+  env.refresh()
+  assert.equal(compare().ice,.2)
+  env.release()
+})
+
+test('a clear sky does not erase drying rain or melting ice on a known root',t=>{
+  const {env,clock,compare}=scene(t,'Clear')
+  compare()
+  for(const precipitation of ['rain','freezingRain']){
+    env.replacePins('season',{precipitation,rateMmH:2,celsius:-3})
+    clock.step(1);env.refresh()
+    const storm=compare()
+    env.replacePins('season',{precipitation:'none',celsius:10})
+    const after=compare()
+    const field=precipitation==='rain'?'wetness':'ice'
+    assert.ok(storm[field]>0,field)
+    assert.equal(after[field],storm[field])
+  }
+})
 
 test('plants keep live shelter and every ground specialist without a separate lighting and wind pass',t=>{
   const {env,layer,root,key,compare,cover,cost}=scene(t)

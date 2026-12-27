@@ -220,13 +220,23 @@ export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Con
   // A ground film can use the published weather and the live roof test
   // without requesting lamp brightness, shadow rays or wind. Defer to at()
   // for captures and any edits that can change the local result.
-  function readGround<T>(arg:Point,read:(s:Environment,exposure:Environment['exposure'])=>T){
+  function readGround<T>(arg:Point,read:(s:Environment,exposure:Environment['exposure'])=>T,
+    independent?:(s:Environment)=>T|undefined){
     check()
     const {surface}=arg
     if(!surface||held!==undefined||active.some(l=>l.local.has(surface))||
       deposits.some(r=>r.surface===surface)||state.origins.wetness==='pin'||
       state.origins.ice==='pin'||state.origins.snowDepthM==='pin')return
     const p=point(arg)
+    // Only skip the roof test when all exposures give the same answer.
+    // Apply capture, edit and point validation to both paths.
+    if(independent){
+      reading=true
+      try{
+        const result=independent(state)
+        if(result!==undefined)return result
+      }finally{reading=false}
+    }
     const site=sites.get(surface)??options.site?.(p,state)
     reading=true
     try{return read(state,p.enclosure?.exposure??site?.exposure??'unknown')}

@@ -62,7 +62,8 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:(p:Point)=>It
       activeOwner:id,provenance:{wetness:'estimate',snowDepthM:snow.rows.at(-1)!.measured?city.origins.snowDepthM:'estimate',ice:'estimate',frost:'estimate'}})
   }
   type Estimate=ReturnType<typeof model>
-  type Contributor={owner:string,field?:boolean,reader:(hit:Estimate)=>number|null}
+  type BareGround=(x:number,z:number,part:string)=>boolean
+  type Contributor={owner:string,field?:boolean,reader:(hit:Estimate)=>number|null,bare?:BareGround}
   const writers=new Map<Channel,Contributor>()
   // Retain the result of real specialist contact reads for the matching
   // terrain or floor cell. Never invoke a JavaScript owner per fragment.
@@ -173,6 +174,23 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:(p:Point)=>It
     const {wetness,snowDepthM,ice}=result.hit
     return {wetness,snowDepthM,ice,...values}
   })
+  // The open horizontal face bounds all static deposits. A clear forecast
+  // alone is insufficient: a puddle can outlast the rain by ten minutes.
+  function bareGround(p:Hit,surface:string){
+    if(!known.has(surface)||paths.size||contacts.has(surface)||dawn(city)!==0)return
+    const last=active.rows.length-1
+    if(active.rows[last].supply!==0||active.start()!==last)return
+    const peak=snow.sample(1,1)
+    if(peak.ice!==0||peak.snowDepthM!==0)return
+    reading=true
+    try{
+      for(const writer of writers.values()){
+        if(!writer.field||writer.bare?.(p.x,p.z,p.part!)!==true)return
+      }
+    }finally{reading=false}
+    unit(p.normal)
+    return {wetness:0,snowDepthM:0,ice:0,frost:0}
+  }
   const service={
     sample,
     // Rooted plants need only the four deposits. A cold, humid dawn can
@@ -189,7 +207,7 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:(p:Point)=>It
         if(exposure!=='unknown')known.add(surface)
         return {wetness:values.wetness??hit.wetness,snowDepthM:values.snowDepthM??hit.snowDepthM,
           ice:values.ice??hit.ice,frost:values.frost??hit.frost}
-      })??sample(p)
+      },s=>s===city?bareGround(p,surface):undefined)??sample(p)
     },
     // Only a previously sampled, stationary patch can skip the full
     // environment query. The open horizontal surface bounds all winter ice.
@@ -244,10 +262,12 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:(p:Point)=>It
       listeners.set(owner,fn)
       return ()=>{if(listeners.get(owner)===fn)listeners.delete(owner)}
     },
-    contribute(owner:string,channel:Channel,reader:Contributor['reader'],options?:{fullField?:boolean}){
+    // A field may certify that it adds nothing at this ground location
+    // for any slope or shelter. Otherwise its reader always runs.
+    contribute(owner:string,channel:Channel,reader:Contributor['reader'],options?:{fullField?:boolean,bare?:BareGround}){
       check();requireValid(validId(owner)&&typeof reader==='function'&&!writers.has(channel)&&
         ['wetness','snowDepthM','ice','frost'].includes(channel))
-      const entry={owner,reader,field:options?.fullField}
+      const entry={owner,reader,field:options?.fullField,bare:options?.bare}
       writers.set(channel,entry);clearContacts();env.invalidate(id)
       return ()=>{
         if(writers.get(channel)===entry){check();writers.delete(channel);clearContacts();env.invalidate(id)}

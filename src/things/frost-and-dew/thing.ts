@@ -96,7 +96,9 @@ function install(ctx:Context){
     if(hit.part==='roof'||hit.part==='handrail'||hit.level==='object'&&(hit.class===4||hit.class===28||hit.class===14&&rail(x,z)>=0))
       return grid.sample(visible,{x,y,z},hit.E,hit.normal[1])
   }
-  const contribute=()=>layer.contribute(id,'frost',hit=>read(hit)?.frost??null,{fullField:true})
+  const contribute=()=>layer.contribute(id,'frost',hit=>read(hit)?.frost??null,{
+    fullField:true,bare:(_x,_z,part)=>part!=='windscreen'&&!visible?.rows.length
+  })
   let release=contribute()
   ctx.onCleanup(()=>release())
   function sample(p:Hit){
