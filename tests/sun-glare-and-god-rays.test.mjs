@@ -238,7 +238,7 @@ test('solar replay follows both shader sources and surface flags even with a fix
   const {Mesh,PlaneGeometry,Scene,DoubleSide,Color}=await import('three')
   const m=new MeshLambertMaterial({transparent:true,side:DoubleSide})
   const g=new PlaneGeometry(),object=new Mesh(g,m),scene=new Scene(),cam=new PerspectiveCamera()
-  let vertex='',fragment='',pane=true,snow=false,role='built',calls=0
+  let vertex='',fragment='',pane=true,snow=false,authored=false,role='built',calls=0
   m.customProgramCacheKey=()=>'glass'
   m.onBeforeCompile=s=>{
     s.vertexShader=vertex+s.vertexShader
@@ -253,13 +253,16 @@ test('solar replay follows both shader sources and surface flags even with a fix
       const program={...ShaderLib.lambert,uniforms:{}},revision=calls+1
       copy.onBeforeCompile(program,renderer)
       const expected={vertexShader:vertex+ShaderLib.lambert.vertexShader,fragmentShader:fragment+ShaderLib.lambert.fragmentShader}
-      extendSurface(expected,pane,snow,role==='skyline')
+      extendSurface(expected,pane,snow||authored,role==='skyline')
+      assert.equal(program.fragmentShader.includes('#define SOLAR_GLASS_ONLY'),!snow&&!authored)
+      assert.equal(program.fragmentShader.includes('float solarY=0.'),!snow&&!authored)
+      assert.ok(program.fragmentShader.includes('#include <alphatest_fragment>'))
       assert.equal(program.uniforms.revision.value,revision)
       assert.equal(program.vertexShader,expected.vertexShader)
       assert.equal(program.fragmentShader,expected.fragmentShader)
     }
   }
-  const solar=replay({renderer,lens:{pass:{geometry:g}}},{role:()=>role},surfaces())
+  const bindings=surfaces(),solar=replay({renderer,lens:{pass:{geometry:g}}},{role:()=>role},bindings)
   function draw(){
     m.needsUpdate=true;m.needsUpdate=true
     solar.draw(scene,cam,{},new Vector3(1,0,0),pane?[m]:[],snow,{})
@@ -270,7 +273,11 @@ test('solar replay follows both shader sources and surface flags even with a fix
   snow=true;draw()
   pane=false;draw()
   role='skyline';draw()
-  assert.equal(calls,7)
+  snow=false;draw()
+  const remove=bindings.bindSurface('window',m,()=>({snow:.5,glass:.2,roughness:.4,transmission:0}),new AbortController().signal)
+  authored=true;draw()
+  remove();authored=false;draw()
+  assert.equal(calls,10)
   solar.dispose()
 })
 

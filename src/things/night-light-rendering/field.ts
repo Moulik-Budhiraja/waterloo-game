@@ -836,6 +836,11 @@ float wetLamp(int k,bool moving,vec3 p,vec3 delta,vec4 meta,out vec4 energy,out 
 vec3 wetReflected(vec4 energy,vec3 weights,float gain);
 #endif
 vec3 nightLocal(vec3 p,vec3 n,vec3 albedo,vec3 eye,float rough,float metal){
+  // Only snow uses the lit luminance in the solar material pass.
+  // Keep the glass masks, normals and coverage from the surface shader.
+  #ifdef SOLAR_GLASS_ONLY
+  return vec3(0.);
+  #else
   if(nightEnabled==0.)return vec3(0.);
   vec3 sum=vec3(0.);
   for(int page=0;page<2;page++){
@@ -926,6 +931,7 @@ vec3 nightLocal(vec3 p,vec3 n,vec3 albedo,vec3 eye,float rough,float metal){
   }
   }
   return sum;
+  #endif
 }
 vec3 nightIrradiance(vec3 p,vec3 n){return nightLocal(p,n,vec3(1.),vec3(0.),0.,0.);}
 `
