@@ -116,6 +116,19 @@ export class Carry{
     }
     this.phase='pickup';this.position();p.emit('begin',a.id,'carry')
   }
+  resume(){
+    const {a,b,p}=this,adult=a.body?.body,child=b.body?.body
+    if(!adult||!child||b.dependentOn!==a.id||p.system.people.edge(a.id,b.id)?.label!=='parentOf'||
+      !this.safe(false)||Math.abs(child.bones.ShinL.position.length()-.2)>.04)throw Error('Missing confirmed support')
+    for(const [body,mask] of [[adult,{...masks.L,...masks.R}],[child,masks.full]] as const){
+      const result=playLayer(body,{kind:'paired',mask,start:0,token:p.id+'/carry',rate:1,loop:true,clip:{duration:1}})
+      if(!result.accepted)throw Error('Occupied support')
+      this.layers.push(result.layer)
+    }
+    this.loaded=this.back=this.seat=true;this.phase='carry';b.g.carried=true
+    b.body!.feet.reset();this.position();p.pose(b);p.pose(a)
+    if(!this.fit.every(Boolean))throw Error('Missing support fit')
+  }
   lower(){
     if(this.phase==='pickup'&&this.loaded||this.phase==='turn'){this.pending=true;return}
     if(this.phase!=='carry'||!this.safe(true)||!this.clearArc(true)||this.b.nonWalker)return
