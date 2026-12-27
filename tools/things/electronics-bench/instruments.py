@@ -30,6 +30,12 @@ def rod(a,b,r,c,n=10):
     a,b=Vector(a),Vector(b)
     axis=(b-a).normalized(); u=axis.orthogonal().normalized(); w=axis.cross(u)
     rings([[p+r*(cos(i*2*pi/n)*u+sin(i*2*pi/n)*w) for i in range(n)] for p in [a,b]],c)
+def pane(x,y,z,w,h,c):
+    # Flush, planar display segments.
+    k=len(v)
+    for a,b in [(-1,-1),(1,-1),(1,1),(-1,1)]:
+        v.append(((x+a*w/2)/1000,-z/1000,(y+b*h/2)/1000)); colours.append(c)
+    faces.append(list(range(k,k+4)))
 def part(name,tilt=False):
     if tilt:
         for i,(x,z,y) in enumerate(v):
@@ -76,15 +82,16 @@ rod((-202,1007,190),(-202,1018,190),8,rubber)
 box(-212,923,147,30,6,9,metal)
 box(-221,927,147,15,5,10,rubber)
 part('fixture')
+segments=[(0,6,6,1),(3,3,1,5),(3,-3,1,5),(0,-6,6,1),(-3,-3,1,5),(-3,3,1,5),(0,0,6,1)]
 for i in range(4):
-    for j,(x,y,w,h) in enumerate([(0,6,6,1),(3,3,1,5),(3,-3,1,5),(0,-6,6,1),(-3,-3,1,5),(-3,3,1,5),(0,0,6,1)]):
-        box(-33+i*14+x,43+y,34.5,w,h,1,'92ffbb')
+    for j,(x,y,w,h) in enumerate(segments):
+        pane(-33+i*14+x,43+y,34.5,w,h,'92ffbb')
         part(f'd{i}s{j}',True)
-box(-27,37,34.5,1.5,1.5,1,'92ffbb');part('decimal',True)
+pane(-27,37,34.5,1.5,1.5,'92ffbb');part('decimal',True)
 for i,pattern in enumerate([['01110','10001','10001','01010','11011'],['10001','10001','10001','01010','00100']]):
     for j,row in enumerate(pattern):
         for k,pixel in enumerate(row):
-            if pixel=='1':box(27+1.1*k,45-j*1.1,34.5,1.1,1.1,1,'92ffbb')
+            if pixel=='1':pane(27+1.1*k,45-j*1.1,34.5,1.1,1.1,'92ffbb')
     part('volts' if i else 'ohms',True)
 rod((-202,926,190),(-202,947,190),1.5,metal)
 rod((-202,947,190),(-202,1050,190),6,red)
@@ -107,9 +114,9 @@ for i in range(4):
     part('bead'+str(i))
 box(18,926,155,6,1,6,'775442');part('cold')
 rod((0,1158,0),(0,1217,0),6,rubber)
-for i in range(5):rod((0,1162+i*9,0),(0,1166+i*9,0),8,body)
+for i in range(5):rod((0,1162+i*9,0),(0,1166+i*9,0),8,body,6)
 part('relief')
-rod((0,0,0),(0,25,0),2,rubber,6);part('cord')
+rod((0,0,0),(0,25,0),2,rubber,4);part('cord')
 box(0,9,0,70,18,50,body,3)
 part('case')
 box(0,21,0,64,6,44,red,2)
@@ -123,12 +130,103 @@ for i in range(32):
     v.append((cos(i*pi/16),sin(i*pi/16),0));colours.append('000000')
     faces.append([0,1+i,1+(i+1)%32])
 part('patch')
+# The board, receiver and strip lie flat on the insulating mat. Keep each
+# piece separate so the station can show only units present in Inventory.
+pcb='246546'
+box(-220,915,-25,100,6,60,pcb)
+box(-220,921,-25,45,3,18,'1877a8')
+for z in [-33,-17]:
+    for i in range(10):box(-240+4*i,923,z,1,5,1,metal)
+box(-220,924,-25,10,3,10,rubber)
+box(-241,924,-25,8,6,8,metal)
+part('board')
+box(-90,915,-25,60,6,40,pcb)
+box(-96,920,-25,34,4,29,metal)
+for i in range(3):box(-72+i*4,918,-25,2,1,32,copper)
+part('radio')
+box(145,916,-25,200,8,60,metal)
+for i in range(9):box(57+i*22,921,-25,12,2,12,amber)
+part('strip')
+for i,c in enumerate([red,'379ad1',amber,pcb]):
+    box(-18+i*12,929,155,9,6,14,c)
+    part('boot'+str(i))
+box(0,932,155,48,6,13,rubber)
+box(-19,936,155,6,3,9,amber)
+part('keyclip')
+box(18,938,155,6,6,6,red)
+part('stud')
+# Three separately tied coils, each supported directly by the deck.
+for index,c in enumerate([red,'379ad1',rubber]):
+    x=-180+index*180
+    for i in range(9):
+        a=i*2*pi/9; b=(i+1)*2*pi/9
+        rod((x+63*cos(a),922,-15+38*sin(a)),(x+63*cos(b),922,-15+38*sin(b)),10,c,4)
+    box(x+63,922,-15,22,22,8,'d8ddde')
+    rod((x+30,921,16),(x+68,921,23),3,copper,4)
+    part('bundle'+str(index))
+# Frame axes: +Y up, -Z away from the holder. The dial faces the holder.
+box(0,25,0,150,50,100,body,4)
+box(0,1,0,62,2,54,rubber)
+for x in [-84,84]:box(x,32,0,16,64,144,'485766',3)
+box(0,65,0,148,30,98,'38434d',3)
+box(0,68,-49,16,15,4,red)
+box(0,105,-25,100,50,100,body,5)
+rod((0,104,-74),(0,104,-75),17,'080f19',12)
+rod((0,104,-75),(0,104,-75.5),10,'243944',12)
+rod((72,64,-44),(72,137,-44),3,rubber,6)
+box(0,82,53,156,94,38,'23313d',5)
+rod((-37,81,71),(-37,81,74),36,metal,20)
+rod((-37,81,74),(-37,81,75),32,'142022',20)
+for i in range(6):
+    a=i*pi/10
+    box(-37+27*sin(a),81+27*cos(a),75.4,2,2,.6,'ffffff')
+box(35,86,73,69,35,3,'0b1719')
+part('frame')
+rod((-64,97,8),(-64,97,35),13,metal,10)
+rod((-61,97,33),(-61,97,38),4,copper,6)
+part('motor')
+box(-64,97,16,24,30,36,'1877a8',2)
+rod((-64,98,34),(-64,98,38),6,metal,6)
+part('servo')
+box(-37,93,76,3,25,1,red)
+rod((-37,81,76),(-37,81,77),4,amber,8)
+part('needle')
+for x in [-96,96]:box(x,43,0,8,9,148,'ffffff')
+for z in [-70,70]:box(0,43,z,184,9,8,'ffffff')
+part('rim')
+box(58,6,51,14,10,6,amber)
+part('trigger')
+for i in range(4):
+    for j,(x,y,w,h) in enumerate(segments):
+        pane(14+i*14+x*1.4,86+y*1.4,75,w*1.4,h*1.4,'92ffbb')
+        part(f'n{i}s{j}')
+for x in [57,62]:pane(x,63,73,4,5,'92ffbb')
+part('linked')
+pane(60,63,73.5,12,2,red)
+part('offline')
+pane(8,44,35,7,4,'92ffbb');part('receive',True)
+# Coiled lead, plug and trailing socket. A two-wheel differential chassis.
+for i in range(12):
+    a=i*pi/6;b=(i+1)*pi/6
+    rod((92*cos(a),12,56*sin(a)),(92*cos(b),12,56*sin(b)),9,rubber,4)
+for x in [-94,94]:box(x,16,0,35,30,46,amber)
+for x in [-101,-87]:box(x,16,29,3,7,14,metal)
+part('extension')
+box(0,28,0,135,30,134,pcb,5)
+for x in [-77,77]:
+    rod((x-12,31,0),(x+12,31,0),31,rubber,12)
+    rod((x-13,31,0),(x+13,31,0),17,amber,8)
+box(0,58,9,120,30,70,body,4)
+box(0,48,-48,60,10,26,metal)
+part('robot')
 path=out/'instruments.glb'
 bpy.ops.export_scene.gltf(filepath=str(path.resolve()),export_format='GLB',export_yup=True,export_vertex_color='ACTIVE',export_all_vertex_colors=True)
 raw=path.read_bytes()
 total=sum(costs.values())+47*costs['cord']
+print('Full station triangles',total+3044)
 assert total+3044<=8000,total
 (out/'manifest.json').write_text(json.dumps(dict(seed=37,sha256=hashlib.sha256(raw).hexdigest(),bytes=len(raw),parts=costs,
     fittedTriangles=total,units='m',sockets=dict(tip=[0,1,0],tail=[0,1.217,0],grip=[0,1.125,0],support=[-.13,.926,.155],
     probe=[-.202,.926,.19],clip=[-.212,.926,.147],button=[-.30,1.02,.29],switch=[.034,.014,0],
+    aperture=[0,.104,-.0755],antenna=[.072,.137,-.044],needle=[-.037,.081,.076],trigger=[.058,.006,.051],
     pads=[[(-18+12*i)/1000,.926,.155] for i in range(4)])),indent=2)+'\n')

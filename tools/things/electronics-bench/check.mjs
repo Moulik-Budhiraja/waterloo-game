@@ -1,4 +1,5 @@
 // Adapted from the makerspace-equipment E5 survey. Run from the game root with a directory outside source for evidence.
+import {specialist} from './specialist.mjs'
 import {stop} from 'esbuild'
 import {createInventory} from '../../../src/things/inventory-and-ownership/index.ts'
 import {createCrafting} from '../../../src/things/crafting-system/index.ts'
@@ -12,7 +13,7 @@ import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 import {engWorld,engYaw} from '../../../src/eng-plan.ts'
 const arg=k=>process.argv[process.argv.indexOf(k)+1],mode=Number(arg('--case'))
-if(![1,2].includes(mode)||!arg('--out')?.startsWith('/'))throw Error('Pass a new evidence directory outside source')
+if(![1,2,3,4,5].includes(mode)||!arg('--out')?.startsWith('/'))throw Error('Pass a new evidence directory outside source')
 const out=resolve(arg('--out'))
 if(out===process.cwd()||out.startsWith(process.cwd()+'/'))throw Error('Use an output directory outside source')
 mkdirSync(out)
@@ -67,10 +68,10 @@ await withGame(out,async root=>{
     c.subscribe({station:id},v=>events.push(v))
     a.service.subscribe(v=>{if(!['selection','reject'].includes(v.event))trace.push(v)})
     s.audio.observe(v=>{if(['makerspace-equipment','electronics-bench'].includes(v.owner)&&v.phase==='start')cues.push([v.owner,v.key,v.gain])})
-    for(const type of ['activated','tested'])e.service.on(type,v=>trace.push(v))
+    for(const type of ['activated','tested','received','disconnected'])e.service.on(type,v=>trace.push(v))
     function reset(){
       a.cancel('reset');s.gap=0;e.probeGap=0;e.switchGap=0
-      const units=[...inv.contents(bench.unit),...inv.held('player').filter(v=>v.def.kind==='bike-tail-light')]
+      const units=[...inv.contents(bench.unit),...inv.at(id).filter(v=>'xyz' in v.place&&!v.def.fixed&&v.id!==bench.unit),...inv.held('player').filter(v=>v.def.use==='crafting-system')]
       if(units.length){
         const producer='crafting-system',q={producer,actor:'player',minute:720,serial:inv.serial(producer),expected:{},
           changes:units.map(v=>({id:v.id,kind:'retire',cause:'qa-reset'}))}
@@ -85,13 +86,13 @@ await withGame(out,async root=>{
       events.length=trace.length=cues.length=0;t=0
       cam.copy(normal);cam.updateMatrixWorld(true)
     }
-    function seed(kind,condition){
-      const v=c.supply('player','electronics-'+(++n),kind,'player',{parent:bench.unit,slot:'input'},'fixture',undefined,undefined,condition)
+    function seed(kind,condition,place={parent:bench.unit,slot:'input'},owner='player',source='fixture'){
+      const v=c.supply('player','electronics-'+(++n),kind,owner,place,source,undefined,undefined,condition)
       if(v.status!=='committed')throw Error('supply '+v.reason)
       return v.id
     }
     function aim(meter){
-      const target=meter?b.aim:bench.point
+      const target=meter==='panel'?b.panel:meter?b.aim:bench.point
       cam.copy(normal);cam.lookAt(target.x,target.y,target.z);cam.updateMatrixWorld(true)
     }
     function present(meter=false){
@@ -150,9 +151,10 @@ await withGame(out,async root=>{
           cam.position.set(147.248451,10.045,-327.347583);cam.lookAt(153.855208,7.045,-324.965468);cam.fov=74
         }
         if(view==='close'){
-          const eye=label.endsWith('-start')?[-.42,1.82,.73]:/^(work|fail)/.test(label)?[.35,1.64,-.43]:[-.82,1.44,.76]
+          const eye=label.endsWith('-finish')?[-.28,.61,.84]:/-(contact|clip|key)$/.test(label)?[.39,1.57,-.37]:label.endsWith('-start')?[-.42,1.82,.73]:/^(work|fail)/.test(label)?[.35,1.64,-.43]:[-.82,1.44,.76]
           cam.position.copy(bench.scene.localToWorld(bench.scene.position.clone().fromArray(eye)))
-          cam.lookAt(bench.scene.localToWorld(bench.scene.position.clone().set(-.035,.98,.09)));cam.fov=45
+          const target=label.endsWith('-finish')?[0,.427,.235]:[-.035,.98,.09]
+          cam.lookAt(bench.scene.localToWorld(bench.scene.position.clone().fromArray(target)));cam.fov=45
         }
         if(view==='side'){
           cam.position.copy(bench.scene.localToWorld(bench.scene.position.clone().set(.80,1.43,.44)))
@@ -163,6 +165,11 @@ await withGame(out,async root=>{
           cam.position.copy(pos).add(bench.scene.localToWorld(bench.scene.position.clone().set(-.19,.06,-.38)).sub(bench.scene.localToWorld(bench.scene.position.clone().set(0,0,0))))
           cam.lookAt(pos);cam.fov=42
         }
+        if(view==='close'&&label.startsWith('scan')){
+          const g=e.held.group
+          cam.position.copy(g.localToWorld(g.position.clone().set(.15,.22,.35)))
+          cam.lookAt(g.localToWorld(g.position.clone().set(0,.075,.04)));cam.fov=34
+        }
         cam.updateProjectionMatrix();cam.updateMatrixWorld(true);render();render()
         const {calls,triangles,blocked,wet}=walk.info()
         costs[view]={eye:cam.position.toArray(),calls,triangles,blocked,wet,textures:renderer.info.memory.textures}
@@ -172,12 +179,12 @@ await withGame(out,async root=>{
       return {images,costs}
     }
     function record(){
-      const stock=inv.contents(bench.unit),held=inv.held('player').find(v=>v.def.kind==='bike-tail-light')
+      const stock=[...inv.contents(bench.unit),...inv.at(id).filter(v=>'xyz' in v.place&&!v.def.fixed&&v.id!==bench.unit)],held=inv.get(inv.selection('player'))
       return {t,events,trace,cues,stock:stock.map(v=>[v.id,v.def.kind]),value:b.value,points:c.practice('player','electronics').points,
         action:e.activity.read().action,selection:inv.selection('player'),held:held&&c.product(held.id),pulse:held&&e.service.sample(held.id),
         beam:!!e.held?.material.emissive.getHex()&&e.held.group.visible,patch:e.held?.patch.visible,handGap:b.fitError,contact:contact()}
     }
-    Object.assign(window,{trial:{id,reset,seed,pose,aim,present,input,advanceTo,press,contact,interrupt,capture,record,events,trace,cues,
+    Object.assign(window,{trial:{id,room,cam,normal,b,restart:()=>{t=0;events.length=trace.length=cues.length=0},reset,seed,pose,aim,present,input,advanceTo,press,contact,interrupt,capture,record,events,trace,cues,
       save:()=>s.store.snapshot('inventory-and-ownership').status,settle:()=>Promise.all([bench.voice?.ready,b.ready,s.ctx.sound.engine?.ready]),
       dispose:()=>s.reset()}})
   },{player,yaw:engYaw})
@@ -208,6 +215,11 @@ await withGame(out,async root=>{
   const made=r=>r.events.find(e=>e.type==='result')?.result
   const errors=[]
   const check=(value,msg)=>{if(!value){console.error('FAIL',msg);errors.push(msg)}}
+  if(mode>=3)for(const current of process.argv.includes('--combined')?[4,5,3]:[mode]){
+    console.log('CASE',current)
+    try{await specialist({page,mode:current,check,advance,record,press,made,capture,result,save})}
+    catch(error){console.error(error);errors.push(String(error))}
+  }
   if(mode===2||process.argv.includes('--both')){
     for(const [label,kind,condition,gap,expected] of [
       ['continuous','wire-bundle',undefined,0,'0.4 Ω'],['open','wire-bundle','unseated',0,'OL'],

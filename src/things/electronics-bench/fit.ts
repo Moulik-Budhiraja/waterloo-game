@@ -1,5 +1,7 @@
 import {BufferAttribute,BufferGeometry,Color,Matrix4,Mesh,Object3D,Quaternion,Vector3 as V} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {digits as numerals,beacon} from './beacon.ts'
+import {framePart,partUsed} from './product.ts'
 import {iron} from './index.ts'
 import type {Status} from '../crafting-system/index.ts'
 
@@ -43,14 +45,17 @@ export function cable(end:V){
     return m
   })
 }
-const numerals:Record<string,string>={'0':'1111110','4':'0110011','6':'1011111',O:'1111110',L:'0001110','-':'0000001'}
-
 // Keep all added deck parts in the existing bed draw. The immutable Blender
 // vertex ranges are the bind pose; only moving ranges get rewritten.
 export function fit(root:Object3D,kit:Kit){
   const part=(id:string)=>root.getObjectByName('part__'+id+'__workshop__l0') as Mesh
   const bed=part('bed'),head=part('head'),control=part('control'),stock=part('stock'),product=part('product')
   const initial=bed.geometry,original=control.position.x
+  const ironHead=head.geometry
+  // Reuse the authored test probe on the same tool socket for the last
+  // two continuity strokes. Its tip is at the original (0,1,0) landmark.
+  const probeHead=kit.meshes.get('probe')!.geometry.clone().translate(.202,.074,-.19)
+  probeHead.setAttribute('uv',new BufferAttribute(new Float32Array(probeHead.attributes.position.count*2).fill(.25),2))
   const positions:number[]=[],normals:number[]=[],colors:number[]=[],uv:number[]=[],indices:number[]=[]
   const groups=new Map<string,{start:number,mesh:Mesh}>()
   function append(name:string,mesh:Mesh){
@@ -93,8 +98,8 @@ export function fit(root:Object3D,kit:Kit){
     lastReading=text
     const digits=text.split(' ')[0].replace('.','')
     for(const [name,{start,mesh}] of groups){
-      if(!/^d\ds\d$|^decimal$|^volts$|^ohms$/.test(name))continue
-      const lit=name==='decimal'?text.includes('.'):name==='volts'?text.endsWith('V'):name==='ohms'?text.endsWith('Ω'):
+      if(!/^d\ds\d$|^decimal$|^volts$|^ohms$|^receive$/.test(name))continue
+      const lit=name==='receive'?text.endsWith(' link'):name==='decimal'?text.includes('.'):name==='volts'?text.endsWith('V'):name==='ohms'?text.endsWith('Ω'):
         numerals[digits[Number(name[1])]]?.[Number(name[3])]==='1'
       const c=mesh.geometry.attributes.color
       for(let i=0;i<c.count;i++){
@@ -120,22 +125,38 @@ export function fit(root:Object3D,kit:Kit){
     }
     return head.visible?tip().distanceTo(root.localToWorld(new V(p.x,.926,p.z))):Infinity
   }
-  function draw(job:Status|undefined,gap:number,count:number,failed:boolean,sample:string,probe:number,lead:boolean,light:boolean,pack:boolean,card:boolean){
-    pose(job,gap);display(sample)
+  function draw(job:Status|undefined,gap:number,count:number,failed:boolean,sample:string,probe:number,lead:boolean,light:boolean,pack:boolean,card:boolean,
+    work:{method:string,output:string,servo:boolean,stock:string[],linked:boolean,bundles:number}){
+    const wire=work.method.startsWith('wire'),program=work.method.startsWith('program')||['geared','servo'].includes(work.method)
+    const total=job?Math.round(job.total/.6):0,clip=program&&job&&count>=total-1
+    const dry=!!job&&job.elapsed>=.35-1e-9&&!job.result&&['geared','servo'].includes(work.method)
+    const shown=dry?beacon:work.output
+    head.geometry=job&&wire&&job.elapsed>=(total-2)*.6-1e-9?probeHead:ironHead
+    pose(job,gap);display(sample+(work.linked?' link':''))
     if(!light)product.visible=false
     if(!card&&!job&&!failed)stock.visible=false
-    const key=[count,failed,probe,lead,pack].join()
+    const key=[count,failed,probe,lead,pack,shown,dry,clip,wire,work.servo,work.bundles,work.stock.join()].join()
     if(lastMarks===key)return
     lastMarks=key
     move('probe',new Matrix4().makeTranslation(0,.03*(1-probe),0))
     move('terminals',lead?rest:undefined)
-    move('pack',pack?rest:undefined)
+    move('pack',pack&&!dry?rest:undefined)
+    for(const [name,kind] of [['board','controller-board'],['radio','radio-module'],['strip','led-strip']])
+      move(name,work.stock.includes(kind)?rest:undefined)
+    const placement=new Matrix4().makeTranslation(dry?.195:0,dry?.912:.385,dry?.155:.235)
+    for(const name of groups.keys())if(framePart(name)||name==='extension'||name==='robot')
+      move(name,partUsed(name,shown,work.servo)?placement:undefined)
+    move('keyclip',clip?rest:undefined)
+    move('stud',clip?new Matrix4().makeTranslation(0,count===total?-.003:0,0):undefined)
+    for(let i=0;i<4;i++)move('boot'+i,wire&&job?new Matrix4().makeTranslation(0,i<count?0:.005,0):undefined)
+    for(let i=0;i<3;i++)move('bundle'+i,i<work.bundles?rest:undefined)
     move('cold',failed?rest:undefined)
-    for(let i=0;i<4;i++)move('bead'+i,i<count&&(!failed||i<3)?rest:undefined)
+    for(let i=0;i<4;i++)move('bead'+i,!wire&&i<count&&(!failed||i<3)?rest:undefined)
   }
   return {root,head,tip,pose,draw,dispose(){
     control.position.x=original
     if(bed.parent)bed.geometry=initial
+    head.geometry=ironHead;probeHead.dispose()
     geometry.dispose()
     if(!root.parent)initial.dispose()
   }}

@@ -4,12 +4,15 @@ import type equipment from '../makerspace-equipment/thing.ts'
 import type {Crafting,Target,Work} from '../crafting-system/index.ts'
 import type {Inventory} from '../inventory-and-ownership/index.ts'
 import type {PlayerActivity} from '../player-activity-state/index.ts'
-import type {InteractionArbitration,Handle,Offer} from '../interaction-arbitration/index.ts'
+import {project,type InteractionArbitration,type Handle,type Offer} from '../interaction-arbitration/index.ts'
 import {clear} from '../interaction-arbitration/geometry.ts'
 import {caption,original} from '../localized-text-system/controls.ts'
 import {load,type Kit} from './fit.ts'
 import {mount,type Bench} from './station.ts'
 import {carry} from './light.ts'
+import {loadRegistry} from './load.ts'
+import {sources} from './sources.ts'
+import {beacon,cord,robot,rangeBeacon,indicator,nearest,type Pulse,type Receiver,type Reading} from './beacon.ts'
 import {travel} from './index.ts'
 
 const id='electronics-bench',light='bike-tail-light',actor='player'
@@ -21,7 +24,11 @@ function setup(ctx:Context){
   const c=ctx.get<Crafting>('crafting-system'),inv=ctx.get<Inventory>('inventory-and-ownership')
   const host=ctx.get<ReturnType<typeof equipment.setup>['service']>('makerspace-equipment')
   const activity=ctx.get<PlayerActivity>('player-activity-state'),resolver=ctx.get<InteractionArbitration>('interaction-arbitration')
-  const stations=new Map<string,Bench>(),pulses=new Map<string,number>(),bikes=new Map<string,Target>()
+  const stations=new Map<string,Bench>(),pulses=new Map<string,Pulse>(),bikes=new Map<string,Target>()
+  const loads=loadRegistry()
+  ctx.onCleanup(loads.clear)
+  const stock=sources(inv,ctx.get('home-electronics'),()=>ctx.clock.current().minute)
+  const handled=(kind?:string)=>kind===light||kind===beacon||kind===robot||kind===cord
   const listeners=new Set<(e:Notice)=>void>()
   let time=0,action:Gesture|undefined,kit:Kit|undefined,held:ReturnType<typeof carry>|undefined,loading:Promise<void>|undefined
   let probeGap=0,switchGap=0
@@ -51,7 +58,7 @@ function setup(ctx:Context){
     if(kit||loading)return loading
     return loading=load(ctx.signal).then(result=>{
       if(ctx.signal.aborted){result.dispose();return}
-      kit=result;held=carry(ctx,inv,kit)
+      kit=result;held=carry(ctx,inv,kit,c)
       for(const key of c.stations())attach(key)
     }).catch(e=>{if(!ctx.signal.aborted)console.warn('Electronics instruments',e)}).finally(()=>{loading=undefined})
   }
@@ -82,7 +89,7 @@ function setup(ctx:Context){
       for(const bench of stations.values())if(bench.rig.head===parts.get('head'))bench.draw()
     }}))
   function activate(work:Work){
-    pulses.set(work.unit,time+2)
+    pulses.set(work.unit,{until:time+2,serial:action!.handle.serial})
     const shoulder={x:p.x,y:p.y+1.374,z:p.z}
     const targets=[...bikes.values()].flatMap(b=>{
       let s
@@ -93,8 +100,32 @@ function setup(ctx:Context){
     }).sort((a,b)=>a.d-b.d||a.b.id.localeCompare(b.b.id))
     try{targets[0]?.b.mix(work)}catch{}
   }
-  ctx.onCleanup(c.registerResults(id,1,[{id:light,
-    refuse:w=>action?.unit!==w.unit||action.bench||action.t<.15-1e-9||pulses.has(w.unit)?'switch':undefined,act:activate}]))
+  const receivers=()=>[...stations.values()].map(b=>b.receiver)
+  const available=(m:Receiver)=>m.available()&&![...pulses.values()].some(p=>p.receiver===m.id)
+  function disconnect(unit:string,pulse:Pulse){
+    const station=pulse.receiver
+    if(!station)return
+    pulse.receiver=undefined
+    stations.get(station)?.receiver.display()
+    emit('disconnected',station,unit,undefined,pulse.serial)
+  }
+  function link(unit:string,pulse:Pulse){
+    if(!held||pulse.value===undefined)return
+    const start=held.antenna()
+    const receiver=nearest(start,receivers().filter(available),end=>!!held?.visible(unit,end))
+    if(receiver){
+      pulse.receiver=receiver.id
+      receiver.display(pulse.value)
+      emit('received',receiver.id,unit,String(pulse.value),pulse.serial)
+    }
+  }
+  let reading:Reading|undefined
+  const locked=(w:Work)=>action?.unit!==w.unit||action.bench||action.t<.15-1e-9||pulses.has(w.unit)?'switch':undefined
+  ctx.onCleanup(c.registerRecipes(id,1,[rangeBeacon]))
+  ctx.onCleanup(c.registerResults(id,1,[{id:light,refuse:locked,act:activate},{
+    id:beacon,refuse:w=>locked(w)??(reading===undefined?'scanner':undefined),
+    act:w=>pulses.set(w.unit,{until:time+2,value:reading,serial:action!.handle.serial})
+  }]))
   ctx.onCleanup(activity.register(id,{use:0}))
   function free(){
     const items=inv.held(actor).filter(v=>v.grip)
@@ -114,9 +145,25 @@ function setup(ctx:Context){
       const offers:Offer[]=[]
       if(view.actor!==actor||action||!kit)return offers
       const item=selected()
-      if(item?.def.kind===light&&item.holder===actor&&item.grip&&(view.item==='fists'||view.item===item.id)){
-        offers.push({id:item.id,generation:1,verb:'signal',slot:'primary',intent:'use',kind:'use',item:view.item,self:item.id,
-          priority:161,revision:item.revision,context:{owner:id,target:item.id,movement:'cancel-on-move'},...caption(original('Signal'))})
+      if(item&&handled(item.def.kind)&&item.holder===actor&&item.grip&&(view.item==='fists'||view.item===item.id)){
+        const verb=item.def.kind===robot?'follow':item.def.kind===cord?'extend':'signal'
+        offers.push({id:item.id,generation:1,verb,slot:'primary',intent:'use',kind:'use',item:view.item,self:item.id,
+          priority:161,revision:item.revision,context:{owner:id,target:item.id,movement:'cancel-on-move'},...caption(original(verb[0].toUpperCase()+verb.slice(1)))})
+      }
+      // The right-hand selector cycles only known bills that can start.
+      // Never force a substitute when a selected bill becomes unavailable.
+      for(const b of stations.values()){
+        const selector:Offer={id:b.id,generation:1,verb:'select',slot:'interact',intent:'use',kind:'use',directOnly:true,
+          priority:160,revision:1,label:'Select',context:{owner:id,target:b.id},
+          space:{aim:b.panel,base:b.base.base,allowance:.450000001,reach:1.200000001,radius:.065,terminal:b.terminal}}
+        if(!project(view,selector)||c.waiting(actor,b.id))continue
+        const current=c.offer(actor,b.id)
+        const choices=c.list(actor,b.id).filter(r=>r.status==='ready')
+        if(!choices.length||current&&choices.length===1)continue
+        const choice=choices[(choices.findIndex(r=>r.route===current?.route)+1)%choices.length]
+        if(choice.status!=='ready')continue
+        offers.push({...selector,revision:JSON.stringify(choice.plan),metadata:{route:choice.route},
+          ...caption(original('Select '+choice.name+' · '+choice.method+' · '+choice.seconds+' s · Q'+choice.quality+' · '+choice.failure+'%'))})
       }
       if(free())for(const b of stations.values()){
         const hit=b.inspect(actor)
@@ -131,9 +178,16 @@ function setup(ctx:Context){
     },
     begin(handle,o){
       if(action||activity.read().body!=='idle'||activity.read().status.injured)return false
+      if(o.verb==='select'){
+        const route=handle.metadata?.route
+        if(typeof route!=='string'||!stations.has(o.id)||JSON.stringify(c.preview(actor,o.id,route).plan)!==o.revision)return false
+        c.select(actor,o.id,route)
+        return true
+      }
       const bench=o.verb==='test'?stations.get(o.id):undefined,item=bench?bench.inspect(actor)?.item:selected()
       const side=bench?free():item&&'actor' in item.place&&item.place.slot==='left'?'L':'R'
       if(!ctx.avatar.body||ctx.avatar.body.controlled||!item||!side||!bench&&(item.id!==o.id||pulses.has(item.id)||!c.product(item.id)?.uses))return false
+      if(!bench&&[robot,cord].includes(item.def.kind))return c.use(actor,item.id).status==='used'
       const guard=bench?.reserve(actor,handle.serial)
       if(bench&&!guard)return false
       const token=activity.begin('use',o.context)
@@ -149,13 +203,22 @@ function setup(ctx:Context){
       a.done=true;a.handle.report('miss');activity.recover(a.token);return
     }
     if(!a.handle.report('contact'))return finish('contact')
+    if(!b&&selected()?.def.kind===beacon){
+      held?.draw(a.unit,false,1,1)
+      reading=held?.measure(a.unit)
+    }
     const ok=activity.commit(a.token,{effect:()=>{
       if(b)return !!hit&&!!a.guard?.contact()
       return c.use(actor,a.unit).status==='used'
     }})
+    reading=undefined
     if(!ok)return finish('refused')
     a.done=true;a.handle.report('commit')
-    if(!b)emit('activated',undefined,a.unit)
+    if(!b){
+      const pulse=pulses.get(a.unit)
+      emit('activated',undefined,a.unit,pulse?.value===undefined?undefined:String(pulse.value))
+      if(pulse)link(a.unit,pulse)
+    }
     if(b&&hit){
       b.commit(a.unit+'/'+a.revision,hit.text)
       emit('tested',b.id,a.unit,hit.text)
@@ -163,10 +226,15 @@ function setup(ctx:Context){
     activity.recover(a.token)
   }
   function draw(){
-    for(const b of stations.values())b.draw()
-    const key=inv.selection(actor),remaining=(pulses.get(key)??time)-time
+    const key=inv.selection(actor),pulse=pulses.get(key),remaining=(pulse?.until??time)-time
     const pressing=action&&!action.bench?travel(action.t):0
-    held?.draw(key,remaining>0,pressing,Math.max(pressing,Math.min(1,remaining/.25)))
+    held?.draw(key,remaining>0,pressing,Math.max(pressing,Math.min(1,remaining/.25)),pulse,time)
+    for(const [unit,v] of pulses)if(v.receiver){
+      const m=stations.get(v.receiver)?.receiver
+      if(!m?.available()||unit!==key||selected()?.holder!==actor||!held?.group.visible||
+         held.antenna().distanceTo(m.point)>8.000000001||!held.visible(unit,m.point))disconnect(unit,v)
+    }
+    for(const b of stations.values())b.draw()
   }
   let room=ctx.rooms.active
   function advance(dt:number){
@@ -193,10 +261,26 @@ function setup(ctx:Context){
       }
     }
     time=end
-    for(const [key,until] of pulses)if(time>=until-1e-9)pulses.delete(key)
+    for(const [key,pulse] of pulses)if(time>=pulse.until-1e-9){disconnect(key,pulse);pulses.delete(key)}
     draw()
   }
   const service={
+    ...stock,bindLoad:loads.bindLoad,loads:loads.loads,
+    // An owner that supplies an equipped free position explicitly declares
+    // its tools. Existing installations retain their original ratings.
+    async mountEquipped(room:Parameters<typeof host.mountMachine>[0],socket:Parameters<typeof host.mountMachine>[1],level:1|2|3){
+      if(socket.kind!=='solder'||socket.variant&&socket.variant!=='solder'||![1,2,3].includes(level)||
+        ctx.rooms.active!==room||ctx.signal.aborted)throw Error('Invalid electronics position')
+      const key=socket.id
+      await ensure()
+      ctx.signal.throwIfAborted()
+      if(!kit||ctx.rooms.active!==room||socket.id!==key)throw Error('Station unavailable')
+      const remove=await host.mountMachine(room,{...socket,kind:'solder',variant:'solder'})
+      if(ctx.signal.aborted||ctx.rooms.active!==room||socket.id!==key||!stations.get(key)?.equip(level)){
+        remove();throw Error('Electronics position expired')
+      }
+      return remove
+    },
     stations:(place?:string)=>Object.freeze(c.stations(place).filter(key=>stations.has(key))),
     read(key:string,who:string){
       const b=stations.get(key),s=host.read(key,who)
@@ -214,8 +298,31 @@ function setup(ctx:Context){
         if(c.result(product)?.routes.some(r=>r.id===method&&r.families.includes(id)))return c.preview(who,key,route,pins)
       }catch{return}
     },
-    inspect(who:string,key:string){const v=inv.get(key);if(v?.holder===who||v?.owner===who)return c.product(key)},
-    sample:(key:string)=>pulses.has(key)?Object.freeze({unit:key,until:pulses.get(key)}):undefined,
+    inspect(who:string,key:string){
+      const v=inv.get(key)
+      if(!v||v.holder!==who&&v.owner!==who)return
+      const product=c.product(key)
+      if(!product)return
+      const inputs=product.history?.used.map(unit=>{
+        const receipts=inv.history(unit).flatMap(event=>event.terms.changes.flatMap(change=>{
+          if(change.id!==unit)return []
+          if(change.kind==='sell')return [{kind:'sale',receipt:event.terms.receipt,serial:event.serial}]
+          if(change.kind!=='issue'||!change.cause)return []
+          try{
+            const cause=JSON.parse(change.cause)
+            if(cause.phase==='recovery')return [{kind:'recovery',receipt:cause.receipt,serial:event.serial,donor:cause.donor}]
+            if(cause.phase==='supply')return [{kind:'supply',receipt:cause.source,serial:event.serial}]
+          }catch{}
+          return []
+        }))
+        return Object.freeze({unit,receipts:Object.freeze(receipts.map(r=>Object.freeze(r)))})
+      })
+      return Object.freeze({...product,inputs:Object.freeze(inputs??[])})
+    },
+    sample(key:string){
+      const pulse=pulses.get(key)
+      if(pulse)return Object.freeze({unit:key,...pulse,...(pulse.value!==undefined?indicator(pulse.value,time+2-pulse.until):{})})
+    },
     bindBike(b:Target){
       if(b.on!=='bicycle'||b.use!=='signal'||!b.id||bikes.has(b.id))throw Error('Invalid bicycle socket')
       bikes.set(b.id,b)
@@ -226,7 +333,7 @@ function setup(ctx:Context){
       listeners.add(fn);return ()=>listeners.delete(fn)
     }}
   if(typeof window!=='undefined'&&['127.0.0.1','localhost'].includes(location.hostname)&&location.search.includes('qa')){
-    Object.assign(window,{electronicsQA:{stations,advance,draw,service,activity,get held(){return held},get loading(){return loading},
+    Object.assign(window,{electronicsQA:{stations,money:ctx.get('economy'),physics:ctx.get('physics-and-ragdoll'),advance,draw,service,activity,get held(){return held},get loading(){return loading},
       set probeGap(n:number){probeGap=n},set switchGap(n:number){switchGap=n}}})
     ctx.onCleanup(()=>Reflect.deleteProperty(window,'electronicsQA'))
   }
@@ -236,11 +343,11 @@ function setup(ctx:Context){
     kit?.dispose()
   })
   ctx.onCleanup(inv.subscribe({},event=>{
-    if(!kit&&!loading&&event.ids.includes(inv.selection(actor))&&selected()?.def.kind===light)void ensure()
+    if(!kit&&!loading&&event.ids.includes(inv.selection(actor))&&handled(selected()?.def.kind))void ensure()
   }))
-  if(selected()?.def.kind===light||c.stations().some(key=>c.station(key)?.family===id))void ensure()
+  if(handled(selected()?.def.kind)||c.stations().some(key=>c.station(key)?.family===id))void ensure()
   return {service,save:()=>({}),update({dt}:{dt:number}){advance(dt)}}
 }
 export default {id:'electronics-bench',scope:'world',version:1,accepts:v=>!!v&&typeof v==='object'&&!Array.isArray(v)&&!Object.keys(v).length,
   requires:['makerspace-equipment','crafting-system','home-electronics','player-activity-state','inventory-and-ownership',
-    'interaction-arbitration','furniture-asset-contract','audio-system','save-state','physics-and-ragdoll'],setup} satisfies Thing
+    'interaction-arbitration','furniture-asset-contract','audio-system','save-state','economy','physics-and-ragdoll'],setup} satisfies Thing

@@ -18,18 +18,22 @@ export function reading(kind:string,condition?:string){
   return status==='spent'?'OL':'0.4 Ω'
 }
 
-export const chirp:Instrument=(ctx,destination,time)=>{
-  const buffer=ctx.createBuffer(1,Math.round(ctx.sampleRate*.1),ctx.sampleRate),samples=buffer.getChannelData(0)
-  for(let i=0;i<samples.length;i++){
-    const t=i/ctx.sampleRate
-    samples[i]=Math.sin(2*Math.PI*880*t)*Math.min(1,t/.005,(.1-t)/.015)
+function tone(duration:number,hz:number):Instrument{
+  return (ctx,destination,time)=>{
+    const buffer=ctx.createBuffer(1,Math.round(ctx.sampleRate*duration),ctx.sampleRate),samples=buffer.getChannelData(0)
+    for(let i=0;i<samples.length;i++){
+      const t=i/ctx.sampleRate
+      samples[i]=Math.sin(2*Math.PI*hz*t)*Math.min(1,t/.005,(duration-t)/.015)
+    }
+    const source=ctx.createBufferSource()
+    source.buffer=buffer;source.connect(destination)
+    const ended=new Promise<void>(resolve=>source.onended=()=>{source.disconnect();resolve()})
+    source.start(time)
+    return {ended,stop:()=>source.stop()}
   }
-  const source=ctx.createBufferSource()
-  source.buffer=buffer;source.connect(destination)
-  const ended=new Promise<void>(resolve=>source.onended=()=>{source.disconnect();resolve()})
-  source.start(time)
-  return {ended,stop:()=>source.stop()}
 }
+
+export const chirp=tone(.1,880),click=tone(.06,1400)
 
 export function ease(t:number){
   t=Math.max(0,Math.min(1,t))
