@@ -1,3 +1,4 @@
+import {pavingMasks} from '../src/paving-rings.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
@@ -37,7 +38,7 @@ test('the station stands on a concrete strip that turns round the lawn corner',(
   assert.ok(!lawnAt(phys,...alongEast(5,1.5))&&!lawnAt(phys,...alongEast(5,-1)))
   assert.equal(floorType(plan.terrain,...alongEast(5,2.5)),'grass')
   assert.equal(floorType(plan.terrain,...alongEast(5,1)),'paving')
-  assert.doesNotMatch(courtMask+courtPaving+courtConcrete,/NaN|undefined|--\d/)
+  assert.doesNotMatch(pavingMasks(courtMask)+courtPaving+courtConcrete,/NaN|undefined|--\d/)
 })
 
 test('eight rings keep the fitted size, stand on the strip and leave room to pass',async()=>{

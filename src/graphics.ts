@@ -1,3 +1,4 @@
+import {pavingMasks} from './paving-rings.ts'
 import {wetReceiver} from './things/wet-reflections-at-night/stage.ts'
 import {surfaceLayers} from './surface-layers.ts'
 import {loadSheet} from './texture-blocks.ts'
@@ -22,7 +23,7 @@ import {pathPaving,mallShader} from './two-row-path.ts'
 import {courtMask,courtPaving,courtConcrete} from './tatham-court.ts'
 import {landing as lazaridisWalk,verge as lazaridisVerge} from './lazaridis-walk.ts'
 import {brickerDrive,brickerPanels} from './bricker.ts'
-import {lotMask,lotStuds,ringMask} from './tatham-lot.ts'
+import {lotMask,lotStuds} from './tatham-lot.ts'
 import {driveMask} from './tatham-drive.ts'
 import {receiver} from './things/night-light-rendering/material.ts'
 import {Air,daylight,pools,firmament} from './horizon.ts'
@@ -1003,6 +1004,55 @@ vec4 asphaltAt(vec2 p){return texture(pavingMaps,vec3(p,0.));}
 vec4 paversAt(vec2 p){return texture(pavingMaps,vec3(p,1.));}
 vec4 walkAt(vec2 p){return texture(pavingMaps,vec3(p,2.));}
 `
+const surveys=pavingMasks(pavingArea=>{
+  const vergeArea=pavingArea('p.x>1020.&&p.x<1041.&&p.y> -641.&&p.y< -615.')
+  const clayfieldArea=pavingArea('p.x>1211.&&p.x<1274.&&p.y> -248.&&p.y< -164.')
+  const curbArea=pavingArea('(p.x>390.&&p.x<408.&&p.y> -325.&&p.y< -311.)||(p.x>192.&&p.x<209.&&p.y> -817.&&p.y< -800.)')
+  const brickerArea=pavingArea('p.x>1243.&&p.x<1254.&&p.y> -263.&&p.y< -252.')
+  return `${courtMask(pavingArea)}
+${lotMask(pavingArea)}
+${driveMask(pavingArea)}
+${dietzMask(pavingArea)}
+${pommelMask(pavingArea)}
+${larchMask(pavingArea)}
+${oldPostMask(pavingArea)}
+${amosMask(pavingArea)}
+${roslinMask(pavingArea)}
+${princessMask}
+float lazaridis=0.;
+if(${vergeArea.test}){
+  vec2 lot=p;
+  float soft=max(.012,(fwidth(p.x)+fwidth(p.y))*.5),verge=0.;
+  ${vergeArea.paint(lazaridisVerge,'verge')}
+  ${vergeArea.paint(lazaridisWalk,'lazaridis')}
+  float keep=1.-max(verge,lazaridis);
+  r*=keep;g*=keep;b=b*keep+lazaridis;
+}
+if(${clayfieldArea.test}){
+  vec2 lot=p;
+  float soft=.04,landing=0.,asphalt=0.;
+  ${clayfield.map(c=>clayfieldArea.paint(c.road,'asphalt')+c.walks.map(w=>clayfieldArea.paint(w,'landing')).join('')).join('')}
+  float keep=1.-max(landing,asphalt);
+  r=r*keep+asphalt*(1.-landing);g*=keep;b=b*keep+landing;
+}
+// Continue the same road texture over the two lowered driveway aprons.
+// The curb endpoints fix the opening, the uphill flares are inferred.
+if(${curbArea.test}){
+  vec2 lot=p;
+  float soft=.045,apron=0.;
+  ${curbArea.paint([[404.53,-322.49],[406.87,-318.15],[397,-313.4],[392,-316.5],[392,-322.5],[400,-322.5]],'apron')}
+  ${curbArea.paint([[206.95,-805.71],[198.4,-801.61],[193.6,-811.5],[202.3,-815.5]],'apron')}
+  r=mix(r,1.,apron);g*=1.-apron;b*=1.-apron;
+}
+float driveway=0.;
+if(${brickerArea.test}){
+  vec2 lot=p;
+  float soft=.045;
+  ${brickerArea.paint(brickerDrive,'driveway')}
+  r*=1.-driveway;g*=1.-driveway;b=mix(b,1.,driveway);
+}
+`
+})
 const ground=`
 vec2 p=vPoint.xz;
 vec4 groundMask=texture2D(maskTex,(vMeter*1536.+2.)/1540.);
@@ -1084,49 +1134,7 @@ if(abs(apron.x)<31.95&&apron.y>-.1&&apron.y<(abs(apron.x)<3.?5.9:2.32)){
 }
 ${rackPaving}
 ${patioPaving}
-${courtMask}
-${lotMask}
-${driveMask}
-${dietzMask}
-${pommelMask}
-${larchMask}
-${oldPostMask}
-${amosMask}
-${roslinMask}
-${princessMask}
-float lazaridis=0.;
-if(p.x>1020.&&p.x<1041.&&p.y> -641.&&p.y< -615.){
-  vec2 lot=p;
-  float soft=max(.012,(fwidth(p.x)+fwidth(p.y))*.5),verge=0.;
-  ${ringMask(lazaridisVerge,'verge')}
-  ${ringMask(lazaridisWalk,'lazaridis')}
-  float keep=1.-max(verge,lazaridis);
-  r*=keep;g*=keep;b=b*keep+lazaridis;
-}
-if(p.x>1211.&&p.x<1274.&&p.y> -248.&&p.y< -164.){
-  vec2 lot=p;
-  float soft=.04,landing=0.,asphalt=0.;
-  ${clayfield.map(c=>ringMask(c.road,'asphalt')+c.walks.map(w=>ringMask(w,'landing')).join('')).join('')}
-  float keep=1.-max(landing,asphalt);
-  r=r*keep+asphalt*(1.-landing);g*=keep;b=b*keep+landing;
-}
-// Continue the same road texture over the two lowered driveway aprons.
-// The curb endpoints fix the opening, the uphill flares are inferred.
-if((p.x>390.&&p.x<408.&&p.y> -325.&&p.y< -311.)||
-   (p.x>192.&&p.x<209.&&p.y> -817.&&p.y< -800.)){
-  vec2 lot=p;
-  float soft=.045,apron=0.;
-  ${ringMask([[404.53,-322.49],[406.87,-318.15],[397,-313.4],[392,-316.5],[392,-322.5],[400,-322.5]],'apron')}
-  ${ringMask([[206.95,-805.71],[198.4,-801.61],[193.6,-811.5],[202.3,-815.5]],'apron')}
-  r=mix(r,1.,apron);g*=1.-apron;b*=1.-apron;
-}
-float driveway=0.;
-if(p.x>1243.&&p.x<1254.&&p.y> -263.&&p.y< -252.){
-  vec2 lot=p;
-  float soft=.045;
-  ${ringMask(brickerDrive,'driveway')}
-  r*=1.-driveway;g*=1.-driveway;b=mix(b,1.,driveway);
-}
+${surveys}
 vec2 axis=mat2(.605,-.796,.796,.605)*p;
 vec2 grassP=p*.247;
 vec3 lawn=texture2D(grassTex,grassP).rgb;

@@ -1,5 +1,5 @@
 import {inRing,nearLine,type Ring} from './geo.ts'
-import {ringMask} from './tatham-lot.ts'
+import type {PavingArea} from './paving-rings.ts'
 
 // Waterloo spring 2026 layer 44, south of Hickory. Snap the concrete
 // edge to the game's curb, retaining the planting strip to the east.
@@ -13,16 +13,19 @@ export function larchPaving(x:number,z:number,margin=0){
     (inRing(x,z,entry)||(margin>0&&nearLine(x,z,edge,margin)))
 }
 
-export const larchMask=`
+export function larchMask(pavingArea:PavingArea){
+  const area=pavingArea('p.x>857.&&p.x<883.&&p.y> -810.&&p.y< -790.')
+  return `
 float larch=0.,mosaic=0.;
-if(p.x>857.&&p.x<883.&&p.y> -810.&&p.y< -790.){
+if(${area.test}){
   vec2 lot=p;
   float soft=max(.008,(fwidth(p.x)+fwidth(p.y))*.5);
-  ${ringMask(entry,'larch')}
-  ${ringMask(field,'mosaic')}
+  ${area.paint(entry,'larch')}
+  ${area.paint(field,'mosaic')}
   r*=1.-larch;g*=1.-larch;b=mix(b,1.,larch);
 }
 `
+}
 
 // Larch Street Woonerf project photos show mixed grey rectangular
 // units. Module size and joint spacing are estimates, in metres.

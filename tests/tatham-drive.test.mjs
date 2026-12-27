@@ -1,3 +1,4 @@
+import {pavingMasks} from '../src/paving-rings.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {asphalt,box,driveGround,driveMask,east,flush,gap,joined,kerbs,repaint,signAt,stopBars,surveyed,west} from '../src/tatham-drive.ts'
@@ -128,7 +129,7 @@ test('the survey stops at its own edge',()=>{
     const [x,z]=lotAt(...p)
     assert.ok(x>=box[0]&&z>=box[1]&&x<=box[2]&&z<=box[3])
   }
-  assert.doesNotMatch(driveMask,/NaN|undefined|--\d/)
+  assert.doesNotMatch(pavingMasks(driveMask),/NaN|undefined|--\d/)
 })
 
 test('road meets road at the survey edge without a seam',()=>{

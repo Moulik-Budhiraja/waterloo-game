@@ -1,3 +1,4 @@
+import {pavingMasks} from '../src/paving-rings.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {aisle,dividers,flush,kerbs,lotAt,lotGround,lotMask,lotUv,parkedCars,plates,posts,replaces,symbols} from '../src/tatham-lot.ts'
@@ -84,5 +85,5 @@ test('surfaces match the aerial and stop at the survey edge',()=>{
   for(const p of [[4,-3],[-8,10],[8,60],[30,10]])assert.equal(lotGround(...lotAt(...p),plan.terrain),undefined)
   // The bed beside the loop walk runs on to the walk. It used to stop at x=112.
   for(const p of [[112.4,152.5],[113.4,150.3]])assert.equal(lotGround(...p,plan.terrain),'bed')
-  assert.doesNotMatch(lotMask,/NaN|undefined|--\d/)
+  assert.doesNotMatch(pavingMasks(lotMask),/NaN|undefined|--\d/)
 })
