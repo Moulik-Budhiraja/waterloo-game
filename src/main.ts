@@ -7,6 +7,7 @@ import {bindFurniture} from './things/level-of-detail/furnishings.ts'
 import {fleetViews} from './things/level-of-detail/fleet.ts'
 import {plantViews} from './things/level-of-detail/plants.ts'
 import {shareSceneUniforms} from './scene-uniforms.ts'
+import {walkingShadow} from './walking-shadow.ts'
 import {classifiedsQA} from './things/classifieds-and-marketplace/registry.ts'
 import {labs as timetableLabs} from './things/grt-network-and-timetables/thing.ts'
 import {labs as grtLabs} from './things/grt-bus-fleet/thing.ts'
@@ -215,13 +216,7 @@ async function start(){
   renderer.shadowMap.type=T.PCFSoftShadowMap
   const sun=new T.DirectionalLight(0xffefdb,3.36)
   sun.castShadow=true
-  const extent=mobile?28:42
-  sun.shadow.mapSize.setScalar(mobile?1536:3072)
-  Object.assign(sun.shadow.camera,{left:-extent,right:extent,top:extent,bottom:-extent,near:.5,far:245})
-  sun.shadow.camera.updateProjectionMatrix()
-  // Offset by the shadow filter footprint so sloped pavement does not
-  // self-shadow in repeating bands at grazing angles.
-  sun.shadow.bias=-.00017;sun.shadow.normalBias=3.7*extent/sun.shadow.mapSize.x
+  const {extent,centreShadow}=walkingShadow(sun,mobile)
   const dome=new T.HemisphereLight(0xbedaff,0xf1d9cf,1.52)
   scene.add(dome,sun,sun.target)
   const gfx=new Graphics()
@@ -1216,6 +1211,7 @@ async function start(){
   }
   function render(){
     const eye=prepareSky(gfx,materialGraphics.get(gfx)?.camera??camera)
+    centreShadow(eye)
     gfx.surfaceStage.prepare?.()
     if(mirror)mirror.visible=false
     if(atrium)atrium.visible=false
