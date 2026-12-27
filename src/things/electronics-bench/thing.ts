@@ -1,3 +1,4 @@
+import {selectors} from '../crafting-interface/selector.ts'
 import {DirectionalLight,PlaneGeometry,Mesh,MeshBasicMaterial} from 'three'
 import type {Context,Thing} from '../feature-modules/index.ts'
 import {positions,crosswalk,permitted,shelfReason,type Grant} from './city.ts'
@@ -143,6 +144,7 @@ function setup(ctx:Context){
     act:w=>pulses.set(w.unit,{until:time+2,value:reading,serial:action!.handle.serial})
   }]))
   ctx.onCleanup(activity.register(id,{use:0}))
+  const wrapped=new WeakSet<Bench>()
   function free(){
     const items=inv.held(actor).filter(v=>v.grip)
     if(items.reduce((n,v)=>n+v.grip,0)>=2)return
@@ -175,8 +177,15 @@ function setup(ctx:Context){
         if(!project(view,selector)||c.waiting(actor,b.id))continue
         const current=c.offer(actor,b.id)
         const choices=c.list(actor,b.id).filter(r=>r.status==='ready')
-        if(!choices.length||current&&choices.length===1)continue
-        const choice=choices[(choices.findIndex(r=>r.route===current?.route)+1)%choices.length]
+        const bound=selectors.has(c)
+        if(!choices.length||!bound&&current&&choices.length===1)continue
+        const index=choices.findIndex(r=>r.route===current?.route)
+        if(bound&&!wrapped.has(b)&&index===choices.length-1&&c.selection(actor,b.id)===current?.route){
+          offers.push({...selector,verb:'designs',revision:current!.route,
+            ...caption(original(document.documentElement.lang==='fr-CA'?'Tous les modèles':'All designs'))})
+          continue
+        }
+        const choice=choices[bound&&wrapped.has(b)?0:(index+1)%choices.length]
         if(choice.status!=='ready')continue
         offers.push({...selector,revision:JSON.stringify(choice.plan),metadata:{route:choice.route},
           ...caption(ref('electronics-bench.action.plan',{name:literal(choice.name,'en-CA'),method:literal(choice.method,'en-CA'),
@@ -195,9 +204,15 @@ function setup(ctx:Context){
     },
     begin(handle,o){
       if(action||activity.read().body!=='idle'||activity.read().status.injured)return false
+      if(o.verb==='designs'){
+        const b=stations.get(o.id)
+        if(!b||c.selection(actor,o.id)!==o.revision)return false
+        return !!selectors.get(c)?.(o.id,handle,()=>{wrapped.add(b)})
+      }
       if(o.verb==='select'){
         const route=handle.metadata?.route
         if(typeof route!=='string'||!stations.has(o.id)||JSON.stringify(c.preview(actor,o.id,route).plan)!==o.revision)return false
+        wrapped.delete(stations.get(o.id)!)
         c.select(actor,o.id,route)
         return true
       }

@@ -1,3 +1,4 @@
+import {team,validAssignment,studyFact,visitFact,studySource,teacher,projects,lamp,type Social} from './receipts.ts'
 import {validate} from '../feature-modules/storage.ts'
 import {check,integer,key,valid,itemId,type Data as InventoryData,type Request} from '../inventory-and-ownership/index.ts'
 import {evidence,producer} from '../crafting-system/record.ts'
@@ -6,7 +7,8 @@ import type {Crafting,Product} from '../crafting-system/index.ts'
 export const specialists=['carbon-drone-frame','inspection-rover','delivery-robot']
 export type Fact={actor:string,product:string,source:string,revision:number,minute:number,receipt:string,sequence:number,
   producer:string,state:'seen'|'known',identity:string}
-export type Data={cursor:number,facts:Fact[]}
+export type Roles={robotics:string[],electronics:string}
+export type Data={cursor:number,facts:Fact[],roles?:Roles}
 const meanings=new WeakMap<Product,string>()
 export function identity(p:Product){
   let value=meanings.get(p)
@@ -18,7 +20,12 @@ export function accepts(value:unknown):value is Data{
   try{
     validate(value)
     const data=value as Data
-    check(Object.keys(data).sort().join()==='cursor,facts'&&Array.isArray(data.facts))
+    check(['cursor,facts','cursor,facts,roles'].includes(Object.keys(data).sort().join())&&Array.isArray(data.facts))
+    if('roles' in data){
+      const {robotics,electronics}=data.roles!
+      check(Array.isArray(robotics)&&robotics.length===2&&robotics.every(valid)&&valid(electronics)&&
+        new Set([...robotics,electronics,'player']).size===4)
+    }
     integer(data.cursor)
     const rows=new Set<string>(),receipts=new Set<string>()
     for(const f of data.facts){
@@ -30,6 +37,12 @@ export function accepts(value:unknown):value is Data{
       integer(f.minute);integer(f.revision,1);integer(f.sequence,1)
       if(f.state==='seen'){
         check(f.producer!==producer&&source[0]===f.producer&&f.receipt===key(f.actor,f.source,f.revision,f.sequence))
+      }else if(f.producer===teacher){
+        check(f.state==='known'&&projects.includes(f.product)&&f.actor==='player'&&f.revision===1&&valid(receipt[3])&&
+          source[1]===team(f.product)&&validAssignment(receipt[8])&&
+          f.receipt===key(f.actor,source[0],f.product,receipt[3],f.minute,source[1],f.revision,f.identity,receipt[8]))
+      }else if(f.producer===studySource){
+        check(f.state==='known'&&f.product===lamp&&f.sequence<=data.cursor&&f.revision===1&&f.receipt===key(f.actor,source[1],f.sequence))
       }else{
         check(f.state==='known'&&f.producer===producer&&source[0]===f.product&&f.sequence<=data.cursor&&!specialists.includes(f.product))
         check(f.receipt===key(f.actor,integer(receipt[1],1)))
@@ -63,10 +76,11 @@ export function made(c:Crafting,q:Request,prior?:Fact):Fact|undefined{
   }catch{return}
 }
 
-export function replay(c:Crafting,data:InventoryData,saved?:Data){
+export function replay(c:Crafting,data:InventoryData,saved?:Data,social:Social=[]){
   const rows=new Map<string,Fact>(),proof=new Map<number,Fact>()
   for(const f of saved?.facts??[])if(f.state==='seen')rows.set(index(f),f)
-  const prior=new Map(saved?.facts.filter(f=>f.state==='known').map(f=>[f.sequence,f]))
+  const visits=new Map<number,Fact>()
+  const prior=new Map(saved?.facts.filter(f=>f.state==='known'&&f.producer!==teacher).map(f=>[f.sequence,f]))
   let cursor=0
   for(const entry of data.entries){
     if(!('request' in entry)||entry.request.producer!==producer)continue
@@ -74,18 +88,30 @@ export function replay(c:Crafting,data:InventoryData,saved?:Data){
     if(q.serial>cursor+1)return
     check(q.serial===cursor+1,'Duplicate inventory serial')
     cursor=q.serial
-    const f=made(c,q,prior.get(q.serial))
+    const f=studyFact(c,q)??made(c,q,prior.get(q.serial))
     if(!f)continue
     proof.set(cursor,f)
     if(rows.get(index(f))?.state!=='known')rows.set(index(f),f)
   }
   if(saved&&saved.cursor>cursor)return
+  let serial=0
+  for(const event of social){
+    if(event.producer!==teacher)continue
+    if(event.serial>serial+1)return
+    check(event.serial===++serial,'Duplicate lesson serial')
+    const f=visitFact(c,event)
+    if(!f)continue
+    visits.set(event.serial,f)
+    const old=rows.get(index(f))
+    if(old?.state!=='known'||old.minute>=f.minute)rows.set(index(f),f)
+  }
   for(const f of saved?.facts??[]){
     if(f.state!=='known')continue
-    const confirmed=proof.get(f.sequence)
+    const confirmed=(f.producer===teacher?visits:proof).get(f.sequence)
+    if(f.producer===teacher&&!confirmed)return
     // A missing definition is dormant. Never replace an old identity by a namesake.
-    check(confirmed,'Missing craft receipt')
-    if(confirmed.identity!==f.identity)rows.set(index(f),f)
+    check(confirmed&&confirmed.producer===f.producer,'Missing owner receipt')
+    rows.set(index(f),f)
     check(confirmed.receipt===f.receipt&&confirmed.actor===f.actor&&confirmed.product===f.product&&
       confirmed.source===f.source&&confirmed.minute===f.minute,'Conflicting craft receipt')
   }

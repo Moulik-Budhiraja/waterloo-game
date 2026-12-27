@@ -58,6 +58,7 @@ export const laserMessages=[
   message('menu.pin','Select without starting',{},'Pin','Fixer'),
   message('menu.run','Start cut',{},'Run','Lancer'),
   message('menu.back','Leave editor',{},'Back','Retour'),
+  message('menu.designs','Open the design catalogue',{},'All designs','Tous les modèles'),
   message('menu.cancel','Keep existing drawing',{},'Cancel','Annuler'),
   message('menu.replace','Choose a saved drawing to replace',{},'Replace a drawing','Remplacer un dessin'),
   message('menu.square','Square template',{},'Square','Carré'),

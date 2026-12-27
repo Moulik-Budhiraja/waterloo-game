@@ -1,3 +1,5 @@
+import {french} from './french.ts'
+import type {Socket} from './tracks.ts'
 import type {Item,Model} from '../ui-framework/index.ts'
 import type {Inspection} from '../crafting-system/thing.ts'
 import type {Crafting,Preview,Silhouette} from '../crafting-system/index.ts'
@@ -15,6 +17,7 @@ export type Presentation={
   source?:(route:string,slot:string)=>string|undefined
   model?:(product:string,route:string)=>string|undefined
   track?:(job:string)=>void|(()=>void)
+  socket?:(station:string,actor:string,job:string)=>Socket|undefined
 }
 export type Workbench={
   read:()=>Snapshot
@@ -43,10 +46,11 @@ export function group(list:readonly (Preview|Silhouette)[],query:string,unknown:
     }).sort((a,b)=>rank[a.section]-rank[b.section]||compare(a.key,b.key))
 }
 
-export function catalogue(c:Crafting,station:string,query:string,unknown:string,pins:Map<string,Record<string,string>>,outlines?:ReadonlyMap<string,symbol>){
+export function catalogue(c:Crafting,station:string,query:string,unknown:string,pins:Map<string,Record<string,string>>,outlines?:ReadonlyMap<string,symbol>,fr=false){
   const list=c.list('player',station,outlines).map(p=>{
     const exact=p.route&&pins.get(p.route)
-    return exact&&p.route?c.preview('player',station,p.route,exact):p
+    const row=exact&&p.route?c.preview('player',station,p.route,exact):p
+    return fr&&row.status!=='seen'?french(c,row):row
   })
   return group(list,query,unknown)
 }
@@ -62,7 +66,7 @@ export function publications(read:()=>Snapshot){
     registerPresentation(owner,revision,adapter){
       const prior=adapters.get(owner)
       if(!owner.trim()||!adapter||!Object.keys(adapter).length||Object.entries(adapter).some(([k,v])=>
-        !['detail','source','model','track','inspect'].includes(k)||typeof v!=='function'))throw Error('Invalid presentation')
+        !['detail','source','model','track','socket','inspect'].includes(k)||typeof v!=='function'))throw Error('Invalid presentation')
       if(prior?.revision===revision&&prior.adapter===adapter)return prior.remove
       if(revision!==(prior?.revision??0)+1)throw Error('Presentation revision')
       const remove=()=>{if(adapters.get(owner)?.remove===remove)adapters.delete(owner)}

@@ -1,5 +1,12 @@
 // Keep the framework's single focus boundary and both lists in document order.
 export const style=`
+@property --workbench-space{syntax:"<length>";inherits:false;initial-value:0px}
+:root{--workbench-space:calc(100dvw - max(12px,var(--left)) - max(12px,var(--right)))}
+body:has(.workbench) [data-cut-preview]{display:none}
+.workbench .ui-list{grid-template-columns:minmax(0,1fr)}
+.workbench .ui-list>*{min-width:0;overflow-wrap:anywhere}
+.workbench .ui-list :is(button,input){min-height:44px;max-width:100%;box-sizing:border-box}
+.workbench>strong{overflow-wrap:anywhere;min-width:0}
 .ui-menu.workbench{
  --w: min(390px,100% - max(12px,var(--left)) - max(12px,var(--right)));
  --h: calc(100dvh - max(12px,var(--top)) - max(12px,var(--bottom)));

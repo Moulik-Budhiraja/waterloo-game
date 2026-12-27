@@ -1,9 +1,10 @@
+import {selectors} from '../crafting-interface/selector.ts'
 import {local} from '../../geo.ts'
 import type {Context} from '../feature-modules/index.ts'
 import type {Equipment} from '../makerspace-equipment/thing.ts'
 import type {Ui} from '../ui-framework/index.ts'
 import type {Inventory} from '../inventory-and-ownership/index.ts'
-import type {InteractionArbitration} from '../interaction-arbitration/index.ts'
+import type {InteractionArbitration,Handle} from '../interaction-arbitration/index.ts'
 import type {Crafting,Preview} from '../crafting-system/index.ts'
 import {action} from '../localized-text-system/controls.ts'
 import {literal,ref} from '../localized-text-system/index.ts'
@@ -80,7 +81,7 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
       }
       return true
     }}))
-  function openMachine(id:string){
+  function openMachine(id:string,handle:Handle){
     const rows=craft.list(actor,id).filter((v):v is Preview=>v.status!=='seen')
     if(!rows.length)return
     const first=rows.find(r=>r.route===craft.selection(actor,id))??rows.find(r=>r.plan)??rows[0]
@@ -205,6 +206,9 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
         d.product===panel?'laser-cutting-and-cnc.menu.panel-slot':'laser-cutting-and-cnc.menu.slot',{slot:d.slot!,revision:d.revision!})),
         ()=>replace?store(d.slot):pick(d.opening,d),d.opening,d.product===panel)
       if(replace)return
+      if(selectors.has(craft))button(side,'designs',copy('laser-cutting-and-cnc.menu.designs'),()=>{
+        if(selectors.get(craft)?.(id,handle,()=>openMachine(id,handle)))dismiss()
+      })
       if(materialButtons.has(options[4])){
         button(side,'vent',copy('laser-cutting-and-cnc.menu.vent'),()=>pick(vent,undefined,panel),vent,true)
         button(side,'solid',copy('laser-cutting-and-cnc.menu.solid'),()=>pick([],undefined,panel),[],true)
@@ -345,7 +349,7 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
           space:{base:s.base,aim:{...s.point,x,z},reach:1.2+1e-9,allowance:.45+1e-9,radius:.12}}]
       })
     },
-    begin(_,offer){queueMicrotask(()=>{if(!ctx.signal.aborted)openMachine(offer.id)});return true}
+    begin(handle,offer){queueMicrotask(()=>{if(!ctx.signal.aborted)openMachine(offer.id,handle)});return true}
   }))
   return ()=>{
     if(!station)return

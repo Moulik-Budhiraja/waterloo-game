@@ -68,6 +68,7 @@ export async function print(page,out,only){
     }
     const args={player:engWorld(-20.759,52.5),yaw:engYaw,mode,loaded,reset:reuse&&!loaded,
       draw:mode==='fail'?19:20,gap:0,power:!loaded,bill:billFor('clip')}
+    if(!reuse||loaded)await page.evaluate(()=>window.discoveryQA?.detach())
     await page.evaluate(install,args)
     const initial=await page.evaluate(attach,args)
     await save()
@@ -75,6 +76,7 @@ export async function print(page,out,only){
     console.log('Printer',mode,initial.id,initial.job?.id)
     write(mode+(loaded?'-reload':'-setup'),initial)
     if(loaded){origin=-5.6;return initial}
+    if(mode==='clip'&&only.includes('0'))await images('clip-empty')
     assert.match(await key(),/\/inspect$/)
     await page.locator('.workbench canvas').waitFor({timeout:10000})
     const menu=await call('record')
@@ -83,6 +85,21 @@ export async function print(page,out,only){
     assert.equal(await page.locator('.workbench [data-control^=method-]').count(),1)
     if(mode==='clip'){
       await images('clip-entry')
+      if(only.includes('0')){
+        const pause=page.locator('.workbench [data-control=play]')
+        await pause.click()
+        const before=await call('seekPreview',0)
+        await images('clip-paused')
+        assert.equal((await call('seekPreview',1)).frames,before.frames)
+        assert.equal(before.calls,1);assert.equal(before.triangles,316)
+        await page.keyboard.press('Escape')
+        await images('clip-closed')
+        for(let i=0;i<10;i++){
+          await key()
+          await page.locator('.workbench canvas').waitFor({timeout:10000})
+          if(i<9)await page.keyboard.press('Escape')
+        }
+      }
       const side=await call('seekPreview',2.4)
       assert.equal(side.angle,90);assert.equal(side.triangles,316)
       write('clip-side',side)

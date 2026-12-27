@@ -1,0 +1,151 @@
+import type {AudioService,Handle} from '../audio-system/index.ts'
+import {click} from '../electronics-bench/index.ts'
+import {key} from '../inventory-and-ownership/index.ts'
+import type {Context} from '../feature-modules/index.ts'
+import type {Crafting} from '../crafting-system/index.ts'
+import type {Residents} from '../resident-model/index.ts'
+import type {relationships} from '../relationships/index.ts'
+import type {PlayerActivity} from '../player-activity-state/index.ts'
+import type {Person} from '../../people.ts'
+import type {Resident} from '../../crowd.ts'
+import {clear} from '../interaction-arbitration/geometry.ts'
+import {choice,label,type Choice} from '../localized-text-system/city.ts'
+import {literal,ref} from '../localized-text-system/index.ts'
+import {accepts,visible,type createDiscovery,type Perception} from './index.ts'
+import {within,type Meeting,type Hosts} from './lessons.ts'
+import {lamp,rover,lessonLines} from './receipts.ts'
+import {presenter} from './presenter.ts'
+
+const owner='recipe-discovery',player='player'
+export function liveLessons(ctx:Context,c:Crafting,r:Residents,activity:PlayerActivity){
+  const {city,people,player:p}=ctx,art=presenter(ctx,c)
+  const audio=ctx.get<AudioService>('audio-system')
+  let probe:Handle|undefined
+  ctx.onCleanup(()=>probe?.dispose())
+  const rel=ctx.get<ReturnType<typeof relationships>>('relationships')
+  // Sorted adult students in the Dec 27 town export. A streamed subset
+  // must not renumber the volunteers when a new neighbourhood arrives.
+  const roles=(accepts(ctx.saved)&&ctx.saved.roles)||{robotics:['p0047','p0055'],electronics:'p0160'}
+  const robotics=new Set(roles.robotics),tutor=roles.electronics
+  const speakers=new WeakMap<Meeting,{person:Person,id?:number}>()
+  let runtime:ReturnType<typeof createDiscovery>,target:ReturnType<typeof art.present>,seen:Perception|undefined
+  let source:ReturnType<typeof runtime.service.register>,active=false
+  const fixture={id:'',member:false,consent:true,free:true,door:false,hidden:false,gap:0}
+  const trace:unknown[]=[]
+  ctx.onCleanup(activity.register(owner,{work:2,interact:0}))
+  const hosts:Hosts={roles,residents:r,relations:rel,
+    tutor:id=>id===fixture.id||id===tutor,
+    member:id=>id===fixture.id?fixture.member:robotics.has(id),
+    present(stage){
+      const track=art.present(stage,stage.meeting&&speakers.get(stage.meeting)?.person)
+      if(!track){void art.load();return}
+      target=track
+      return {pose:track.pose,visible(){
+        const v=track.observation()
+        if(!v||!visible(v,1)||fixture.hidden||fixture.door)return false
+        if(!stage.meeting&&runtime.service.read(player,stage.product)==='hidden'){
+          seen=v
+          try{source.sight(player,'lamp')}finally{seen=undefined}
+        }
+        return true
+      },gap:()=>Math.max(track.gap(),fixture.gap),close(){track.close();if(target===track)target=undefined}}
+    },
+    hold(stage){
+      const target=stage.station??stage.meeting!.teacher
+      const token=activity.begin('work',{owner,target,hands:2,subtype:'study',movement:'cancel-on-move'})
+      if(!token)return
+      active=true
+      const id=stage.meeting&&speakers.get(stage.meeting)?.id
+      if(id!==undefined)people.hold=id
+      const x=p.x,y=p.y,z=p.z
+      return {valid(){
+        const a=activity.read()
+        return !ctx.signal.aborted&&a.action?.token===token&&!a.focus&&!a.status.down&&a.restraint==='free'&&a.body==='idle'&&
+          Math.hypot(x-p.x,z-p.z,y-p.y)<.01&&(id===undefined||people.hold===id)
+      },commit:effect=>!!activity.commit(token,{effect}),recover:()=>activity.recover(token),
+      release(done){
+        active=false
+        if(id!==undefined&&people.hold===id)people.hold=undefined
+        if(done)activity.finish(token);else activity.cancel(token,'interrupted')
+      }}
+    },
+    notify(e,stage){
+      if(qa)trace.push({...e,detail:target?.measure()})
+      if(e.type==='contact'&&stage.station){
+        const point=c.station(stage.station)?.point
+        if(point)try{
+          probe??=audio.register(owner,'probe',{asset:{instrument:click},point,gain:.09,r:2,R:32,send:1,priority:0})
+          probe.move(point);probe.start({})
+        }catch{ /* A missing audio device cannot invalidate a physical contact. */ }
+      }
+      if(e.type==='peak'&&stage.meeting)city.notify(label(lessonLines(stage.product)[e.beat].id))
+      if(e.type==='miss'||e.type==='cancel')city.notify(ref('recipe-discovery.lesson.stopped'))
+    }}
+  const qa=typeof window!=='undefined'&&['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')
+  function attach(d:typeof runtime){
+    runtime=d
+    source=d.service.register('study-tray',1,[{id:'lamp',product:lamp,observe:()=>seen}])
+    ctx.onCleanup(d.service.subscribe({actor:player,type:'learned'},e=>{
+      if(active)city.notify(ref('recipe-discovery.lesson.learned',{name:literal(c.result(e.product!)!.name,'en-CA')}))
+    }))
+    const stop=()=>d.school?.cancel()
+    window.addEventListener('blur',stop,{signal:ctx.signal})
+    window.addEventListener('pagehide',stop,{signal:ctx.signal})
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()},{signal:ctx.signal})
+    ctx.onCleanup(rel.subscribe(undefined,()=>{if(active)queueMicrotask(()=>{if(!ctx.signal.aborted)d.school?.advance(0)})}))
+    city.makerTopic=topic
+    ctx.onCleanup(()=>{if(city.makerTopic===topic)city.makerTopic=undefined})
+  }
+  function talk(m:Meeting,person:Person,choices:Choice[],valid:()=>boolean,id?:number){
+    const school=runtime.school!
+    if(!school.open(m))return
+    speakers.set(m,{person,id})
+    void art.load()
+    const name=r.get(m.teacher)!.name
+    const leave=choice(label('recipe-discovery.talk.leave'),()=>city.close())
+    function question(product?:string){
+      if(!valid()){city.close();return}
+      const busy=label('recipe-discovery.talk.busy')
+      if(!m.free()){city.show(name,[busy,m.next?.()??''],[leave]);return}
+      const list=school.disclose(m.encounter),project=product??list[0]
+      if(!list.includes(project)){city.show(name,label('recipe-discovery.talk.no'),[leave]);return}
+      const text=label(project===rover?'recipe-discovery.talk.rover':'recipe-discovery.talk.lamp')
+      const next=choice(label('recipe-discovery.talk.show'),()=>{
+        if(!valid()){city.close();return}
+        city.close()
+        const answer=runtime.service.ask(m.encounter,project)
+        if(answer.status==='refused')city.notify(answer.reason==='busy'?busy:label(answer.reason==='sight'?
+          'recipe-discovery.talk.sight':'recipe-discovery.talk.no'))
+      })
+      const others=list.filter(p=>p!==project).map(p=>choice(label(p===lamp?
+        'recipe-discovery.talk.other-lamp':'recipe-discovery.talk.other-rover'),()=>question(p)))
+      city.show(name,[text,m.snag??''],[next,...others,leave])
+    }
+    choices.push(choice(label('recipe-discovery.talk.ask'),()=>question()))
+  }
+  let last:{person:Person,encounter:string}|undefined
+  function topic(body:Resident,choices:Choice[],valid:()=>boolean,opening:boolean){
+    const person=body.actor?.person,id=r.resolve('city',body.id)
+    if(!person||!id||r.forBody(person)!==id||![lamp,rover].some(p=>runtime.service.read(id,p)==='known'))return
+    if(opening){
+      const event=r.socialSource().events.at(-1)
+      if(!event||event.producer!=='city')return
+      last={person,encounter:key('city',event.sequence)}
+    }
+    if(last?.person!==person)return
+    const room=ctx.rooms.active
+    const live=()=>room===ctx.rooms.active&&body.actor?.person===person&&r.forBody(person)===id&&r.resolve('city',body.id)===id&&
+      people.selected.includes(body)&&person.group.visible&&!people.encounters.active.has(body.id)&&(people.flee.get(body.id)??0)<=p.elapsed&&
+      !city.out&&!city.state.data.custody&&city.near(body)&&within(p.x-body.x,p.y-body.y,p.z-body.z)&&
+      clear(ctx.physics,{x:p.x,y:p.y+1.374,z:p.z},{x:body.x,y:body.y+1.374,z:body.z})&&
+      !people.selected.some(v=>v!==body&&Math.abs(v.y-p.y)<.5&&blocks(v,body))
+    const free=()=>!r.current(id)?.activity&&!body.evacuating&&!body.seat&&
+      !r.get(id)?.assignments.some(a=>a.primary&&a.start<=r.minute()&&(a.end===null||a.end>r.minute()))
+    talk({teacher:id,encounter:last.encounter,live,consent:()=>!body.evacuating,free},person,choices,valid,body.id)
+  }
+  function blocks(v:Resident,b:Resident){
+    const x=b.x-p.x,z=b.z-p.z,u=((v.x-p.x)*x+(v.z-p.z)*z)/(x*x+z*z)
+    return u>0&&u<1&&Math.hypot(p.x+x*u-v.x,p.z+z*u-v.z)<.3
+  }
+  return {hosts,attach,fixture,trace,art,talk,measure:()=>target?.measure()}
+}

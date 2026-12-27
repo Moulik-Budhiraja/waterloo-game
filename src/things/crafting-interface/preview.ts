@@ -87,7 +87,7 @@ export function inspection(renderer:WebGLRenderer|undefined,t:Words,refresh:()=>
     handles:()=>library.handles,
     show(next?:string|symbol,colour?:number){
       finish=colour
-      select(next&&library.get(next)?next:undefined)
+      select(next)
       try{display?.draw(pose.angle(),finish)}catch{stop();failed=true}
       return key?controls():[]
     },

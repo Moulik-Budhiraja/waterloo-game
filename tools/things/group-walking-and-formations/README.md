@@ -1,4 +1,4 @@
-# Walking parties, milestones 1 and 2
+# Walking parties, milestones 1 through 3
 
 Use Node 24, Chrome, FFmpeg with libmp3lame and ffprobe. From the project root, choose a fresh directory outside the checkout.
 
@@ -33,4 +33,21 @@ The manifest contact field requests hands or carry at departure. Otherwise the s
 
 For an ordered tour use topic tour, a booking key and the resident guide first as leader. Start in file with the first visitor 1.20 m behind, then 1.00 m pitch. The service loads the walk library and uses back-cycle only during clear reverse travel. A replacement event asks the booking owner for a new authorised guide. The player never receives a forced turn or job credit.
 
-Demand scheduling and persistent or offscreen restoration belong to milestone 3.
+## Demand and recovery
+
+Use --through 3 for the complete run. The new GROUP_CASES names are demand, restore, cost and ambient. GROUP_FROM and GROUP_TO select a half-open range of the 57 exposures in demand. Every range independently rebuilds and checks the three allocations in both orders. The two-person, three-person and large-party quotas count people, including willing solo travellers in the denominator. The 75 percent target is a design choice.
+
+Run these from the root, with the output outside the checkout.
+
+```sh
+node tools/world/findings/spec-group-walking-and-formations/audit.mjs
+node tools/things/group-walking-and-formations/coverage.mjs ../walk-coverage.json
+node --test tests/group-walking-and-formations.test.mjs tools/things/group-walking-and-formations/*.test.mjs
+node tools/things/group-walking-and-formations/check.mjs --through 3 --out ../walk-proof
+```
+
+The coverage pass stages navigation pages in both orders over the game floor. It tests centred lanes on each segment with the real pedestrian clearance function. A crossing gets at most one column. Sky links require a separate support quote. A whole-record exclusion does not ban a clear subsegment. The runtime still checks turns, dynamic actors, gates, support and weather. Add --write after the output name to refresh the derived student roster and dated fallback dismissal windows from the local timetable and town records. This does not assign a course to anyone.
+
+For already assembled trips use request as above. For a batch of willing travellers call depart with the provider name, producer serial, civil instant in milliseconds, OfferedTrip rows and, only for a class change, the actual dismissal instant. Include solo, busy and declining travellers. A common leg names an agreed route with the same origin and parting point. Supply a scheduled key for an indivisible party or a booking key and an explicit guide for a tour. Retain control of solos, declined trips, inaccessible routes and onward travel after the shared leg. A visitor owner can use registerBookings to suppress inferred departures. The resident model owns all body bindings.
+
+Active walks use the host's version 1 world checkpoint. A provider may call stream on removal of its visible actors. Without a compatible offscreen owner the last confirmed cursor is held. Re-register the same IDs at their recorded poses and call resume on return. Supply consent on the movement owner to recheck any changes. The service re-quotes the leg and checks resident facts before installing guidance. It never saves an actor, speech token, gate handle or callback. An occupied crossing stays with its owner during streaming. After a cold restart, navigation must accept the saved crossing prefix before the replacement handle can move. A missing compatible support, revision or grant leaves the cursor pending.

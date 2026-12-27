@@ -4,7 +4,6 @@
     "src/things/crafting-interface/thing.ts | present | owner",
     "src/things/crafting-interface/thing.ts | present | owner",
     "src/things/crafting-interface/thing.ts | present | owner",
-    "src/things/crafting-interface/thing.ts | show | row?.section==='Seen'?row.outline:model??current?.product",
     "src/things/crafting-interface/thing.ts | present | owner",
     "src/things/crafting-interface/thing.ts | present | owner",
     "src/things/crafting-interface/thing.ts | textContent | style",
@@ -141,7 +140,15 @@
     "src/things/reputation-and-gossip/news.ts | notify | to",
     "src/things/reputation-and-gossip/thing.ts | record | sequence",
     "src/things/reputation-and-gossip/thing.ts | record | {owner:'response',receipt:String(sequence),episode:'response/'+sequence,act:'shove', at:news.now(),public:true,reshare:false,groups:[],recording:false,subject:'player'}",
-    "src/west-lawn-game.ts | show | item.side<0?8:ball?i-1:i"
+    "src/west-lawn-game.ts | show | item.side<0?8:ball?i-1:i",
+    "src/things/crafting-interface/thing.ts | show | row?.section==='Seen'?row.outline:model??(current&&modelKey(current.product,current.route))",
+    "src/things/recipe-discovery/lessons.ts | present | stage",
+    "src/things/recipe-discovery/lessons.ts | notify | e",
+    "src/things/recipe-discovery/lessons.ts | present | stage",
+    "src/things/recipe-discovery/lessons.ts | notify | e",
+    "src/things/recipe-discovery/live.ts | present | stage",
+    "src/things/recipe-discovery/menu.ts | show | lamp",
+    "src/things/recipe-discovery/sequence.ts | notify | {type,time,beat}"
   ],
   "descriptor-relay": [
     "src/things/recipe-discovery/menu.ts | label | offer.status==='ready'?summary(offer.terms):reason",
@@ -158,7 +165,6 @@
     "src/things/crafting-interface/thing.ts | label | (confirmed&&p.route===method?'✓ ':'')+p.method+'\\n'+reason(p.reason,t)",
     "src/things/crafting-interface/thing.ts | label | confirmed||detail.problem?current.verb:current.verb+' · '+hint",
     "src/things/crafting-interface/thing.ts | label | message",
-    "src/things/crafting-interface/thing.ts | placeholder | items[0].label",
     "src/things/crafting-system/thing.ts | label | menu.inspect()",
     "src/things/laser-cutting-and-cnc/editor.ts | aria-label | label",
     "src/things/laser-cutting-and-cnc/editor.ts | textContent | label",
@@ -375,7 +381,13 @@
     "src/west-mudies.ts | counter | prompt",
     "src/west-office-screen.ts | fillText | clock",
     "src/west-office-screen.ts | fillText | skyLabel(skyText)",
-    "src/west-tv.ts | fillText | text"
+    "src/west-tv.ts | fillText | text",
+    "src/things/crafting-interface/thing.ts | label | row.name",
+    "src/things/recipe-discovery/live.ts | notify | label(lessonLines(stage.product)[e.beat].id)",
+    "src/things/recipe-discovery/live.ts | body | [busy,m.next?.()??'']",
+    "src/things/recipe-discovery/live.ts | body | [text,m.snag??'']",
+    "src/things/recipe-discovery/menu.ts | label | name",
+    "src/things/recipe-discovery/menu.ts | label | [name,...lines].join('\\n')"
   ],
   "decorative-svg": [
     "src/conditions.ts | innerHTML | symbol(sky)",
@@ -385,7 +397,6 @@
   ],
   "verbatim-data": [
     "src/things/crafting-interface/preview.ts | aria-label | productName",
-    "src/things/crafting-interface/thing.ts | label | row.name",
     "src/connections.ts | notify | d.history[0]",
     "src/connections.ts | notify | this.state.data.history[0]",
     "src/connections.ts | notify | this.state.data.history[0]",
@@ -415,7 +426,10 @@
     "src/things/reputation-and-gossip/thing.ts | body | current.map(i=>i.text)",
     "src/things/ui-framework/panels.ts | textContent | image.alt",
     "src/things/ui-framework/panels.ts | title | image.title",
-    "src/things/ui-framework/panels.ts | title | item.disabled??''"
+    "src/things/ui-framework/panels.ts | title | item.disabled??''",
+    "src/things/recipe-discovery/live.ts | show | name",
+    "src/things/recipe-discovery/live.ts | show | name",
+    "src/things/recipe-discovery/live.ts | show | name"
   ],
   "scene-lettering": [
     "tools/things/tabletop-and-bar-games-equipment/print.mjs | generator | c.fillText(text,x,y)",
@@ -476,7 +490,8 @@
     "src/things/sign-face-generator/qa.ts | show | false",
     "src/things/sign-face-generator/qa.ts | show | true",
     "src/things/sign-face-generator/qa.ts | show | true",
-    "src/things/sign-face-generator/qa.ts | show | true"
+    "src/things/sign-face-generator/qa.ts | show | true",
+    "src/things/recipe-discovery/fixture.ts | show | r.get(id)!.name"
   ],
   "offline-review": [
     "tools/streets-survey.mjs | generator | g.fillStyle='#fff';g.fillText(j,12,top+body/2+j*scale+4);g.fillText(j,c.width-12,top+body/2+j*scale+4)",
@@ -497,6 +512,7 @@
     "tools/things/asset-pipeline/review.mjs | generator | subjects.forEach((s,j)=>c.fillText(s.label+' '+s.bounds.dimensions.map(n=>n.toFixed(4)).join(' × ')+' m width '+(2.5*s.radius).toFixed(4)+' m',18+768*j,1591,730))",
     "tools/things/sign-face-generator/rig.mjs | generator | else ctx.fillText('Provisional • '+name+' • front and profile at left',535,1170)",
     "tools/things/sign-face-generator/rig.mjs | generator | if(gallery)ctx.fillText('Provisional STOP • '+name+' • front, oblique, reverse, edge',25,1062)",
-    "tools/things/sign-face-generator/specimens.mjs | generator | ctx.fillText(title,x,788)"
+    "tools/things/sign-face-generator/specimens.mjs | generator | ctx.fillText(title,x,788)",
+    "tools/things/crafting-interface/gallery.mjs | generator | ctx.fillStyle='#e5efed';ctx.font='13px sans-serif';ctx.fillText(id,x+12,y+150)"
   ]
 }

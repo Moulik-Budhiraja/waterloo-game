@@ -9,7 +9,7 @@ import {chromium} from 'playwright-core'
 import {withViewBuild} from '../../build.mjs'
 import {engWorld,engYaw} from '../../../src/eng-plan.ts'
 
-async function install({player,yaw}){
+async function install({player,yaw,milestone}){
   const {freeze,controls,waterloo,rooms,plan,p,chase,update,render,renderer}=walk
   freeze();controls.clear();waterloo.set({sky:'Clear',minute:720})
   await walk.materialQA.settled();await walk.materialQA.mode({legacy:true})
@@ -36,9 +36,10 @@ async function install({player,yaw}){
       return r.id
     })
   }
-  supply()
+  let speaker
+  if(milestone!==2)supply()
   function aim(){
-    const v=bench.point
+    const v=speaker??bench.point
     cam.copy(normal);cam.lookAt(v.x,v.y,v.z);cam.updateMatrixWorld(true)
     d.present(yaw)
     const winner=controls.arbitration.service.current().interact?.key
@@ -49,6 +50,12 @@ async function install({player,yaw}){
     cam.copy(normal)
     if(view==='W'){
       cam.position.set(147.248451,10.045,-327.347583);cam.lookAt(154.140987,7.045,-325.120244);cam.fov=74
+    }else if(view==='joint'||view==='maker'){
+      const point=discoveryQA.measure()?.joint
+      if(point){
+        cam.position.set(...point).add(cam.position.clone().set(...(view==='maker'?[-.22,.18,-.19]:[.12,.25,-.26])))
+        cam.lookAt(...point);cam.fov=view==='joint'?36:47
+      }
     }else if(view==='side'){
       cam.position.copy(bench.scene.localToWorld(bench.scene.position.clone().set(.8,1.43,.44)))
       cam.lookAt(bench.scene.localToWorld(bench.scene.position.clone().set(-.07,1,.12)));cam.fov=36
@@ -57,10 +64,10 @@ async function install({player,yaw}){
     const {wet,blocked,x,y,z,calls,triangles}=walk.info()
     return {x,y,z,wet,blocked,calls,triangles,eye:cam.position.toArray(),fov:cam.fov}
   }
-  const record=()=>({audit:d.audit(),machines:c.machines(id),events,edges,changes:d.trace,rows:c.list(actor,id),journal:d.service.journal(actor),
+  const record=()=>({steps:discoveryQA.steps,social:discoveryQA.social(),audit:d.audit(),machines:c.machines(id),events,edges,changes:d.trace,rows:c.list(actor,id),journal:d.service.journal(actor),
     points:c.practice(actor,printer?'printing':'electronics').points,stock:inv.contents(bench.unit).map(v=>[v.def.kind,v.gross]),
     menu:document.querySelector('.ui-menu')?.innerText,save:s.store.snapshot('recipe-discovery').status})
-  Object.assign(window,{fixture:{id,aim,camera,record,supply,async print(){
+  Object.assign(window,{fixture:{id,aim,speaker(pos){speaker=pos},camera,record,supply,async print(){
     id=await s.mount(true,'printer');bench=s.bench;printer=true
     s.service.access(true);bench.setPower(true);await bench.voice?.ready
     qa.test.seed(actor,'printing',0);qa.test.force(20)
@@ -71,8 +78,8 @@ async function install({player,yaw}){
     if(stock.status!=='committed')throw Error(stock.reason)
     return id
   },advance(ms){
-    for(let n=ms;n>0;n-=10){const dt=Math.min(n,10)/1000;qa.advance(dt);if(printer)printingQA.advance(dt);else e.advance(dt)}
-    bench.draw();if(!printer)e.draw();d.advance(ms/1000);window.workbenchQA?.update()
+    for(let n=ms;n>0;n-=10){const dt=Math.min(n,10)/1000;qa.advance(dt);if(milestone===2)d.advance(dt);if(printer)printingQA.advance(dt);else e.advance(dt)}
+    bench.draw();if(!printer)e.draw();if(milestone!==2)d.advance(ms/1000);window.workbenchQA?.update()
   },sight(){
     const loc={city:'waterloo',room:'E5',level:1},eye={x:p.x,y:p.y+1.6,z:p.z}
     return d.sight({kind:'world',revision:1,front:true,loaded:true,present:true,awake:true,eye,point:{...eye,z:p.z+1},
@@ -86,10 +93,10 @@ async function install({player,yaw}){
   return {id,point:bench.point,pose:camera('C'),winner:aim(),audit:d.audit(),sky:waterloo.value.sky,minute:waterloo.value.minute}
 }
 
-export async function replay(page,out){
+export async function replay(page,out,milestone=1,mode='bench',touch=false){
   page.setDefaultTimeout(5000)
   const write=(name,data)=>writeFileSync(resolve(out,name+'.json'),JSON.stringify(data,null,2)+'\n')
-  const setup=await page.evaluate(install,{player:engWorld(-20.759,52.5),yaw:engYaw})
+  const setup=await page.evaluate(install,{player:engWorld(-20.759,52.5),yaw:engYaw,milestone})
   console.log('E5',setup);write('setup',setup)
   const {x,y,z}=setup.pose
   for(const [index,n] of [x,y,z,setup.point.x,setup.point.y,setup.point.z].entries())
@@ -132,10 +139,113 @@ export async function replay(page,out){
       await advance(40);await fingers.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
     }else{
       await button.focus();await page.keyboard.down('Enter')
-      if(id!=='attempt'&&id!=='retry')await advance(40)
+      if(id!=='attempt'&&id!=='retry'&&id!=='study')await advance(40)
       await page.keyboard.up('Enter')
     }
-    if(id!=='attempt'&&id!=='retry')await advance(40)
+    if(id!=='attempt'&&id!=='retry'&&id!=='study')await advance(40)
+  }
+  if(milestone===2){
+    const qa=(name,...args)=>page.evaluate(([name,args])=>discoveryQA[name](...args),[name,args])
+    await qa('load')
+    const chat=async(label,touch=false)=>{
+      const button=page.locator('[data-control="'+label+'"]:visible')
+      if(touch){
+        const box=await button.boundingBox()
+        await fingers.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:box.x+box.width/2,y:box.y+box.height/2}]})
+        await advance(40);await fingers.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+      }else{await button.focus();await page.keyboard.down('Enter');await page.keyboard.up('Enter')}
+    }
+    if(mode==='bench'||mode==='interrupt'){
+      const unit=await qa('sample',setup.id)
+      await capture('entry')
+      if(mode==='interrupt'){
+        const failures=[]
+        for(const cause of ['door','hidden','permission','movement']){
+          assert.match(await edge(touch),/\/inspect$/)
+          for(const control of ['samples','sample-0','study'])await select(control,touch)
+          await advance(2290)
+          assert(await qa('measure'))
+          await page.evaluate(cause=>{
+            if(cause==='permission')sedraQA.service.access(false)
+            else if(cause==='movement')walk.p.x+=.25
+            else discoveryQA.stage({[cause]:true})
+          },cause)
+          await advance(110)
+          const state=await call('record')
+          assert.equal(await qa('measure'),undefined)
+          assert.equal(state.journal.length,0)
+          assert.equal(state.points,0)
+          assert.equal(await page.evaluate(id=>sedraQA.inv.get(id)?.gross,unit),80)
+          failures.push({cause,unit,state})
+          await page.evaluate(cause=>{
+            if(cause==='permission')sedraQA.service.access(true)
+            else if(cause==='movement')walk.p.x-=.25
+            else discoveryQA.stage({[cause]:false})
+          },cause)
+        }
+        write('interruptions',failures)
+      }
+      assert.match(await edge(touch),/\/inspect$/)
+      await select('samples',touch)
+      await select('sample-0',touch)
+      const decision=await capture('warning')
+      console.log('Presented',await qa('measure'))
+      assert.match(decision.menu,/80 g/)
+      await select('study',touch)
+      const contacts=[]
+      for(let i=0;i<4;i++){
+        if(i===3){
+          await advance(590)
+          assert(await page.evaluate(id=>!!sedraQA.inv.get(id),unit))
+          await advance(10)
+        }else await advance(i?600:500)
+        const measured=await qa('measure')
+        console.log('Study',i,measured)
+        assert(measured?.gripError<=.02)
+        assert.deepEqual(measured.tip,measured.joint)
+        contacts.push(measured)
+        await capture('contact-'+i,i===3?['C','W','side','joint']:['side','joint'])
+        assert(measured)
+      }
+      write('sockets',contacts)
+      await advance(100)
+      const row=await call('record')
+      assert.equal(row.points,0)
+      assert.equal(row.stock.length,0)
+      assert.equal(row.journal[0].product,'bike-tail-light')
+      assert.equal(row.changes.filter(e=>e.type==='learned').length,1)
+    }else{
+      assert.equal(await qa('pair'),'committed')
+      const pos=await qa('encounter')
+      await qa('roster',mode==='rover')
+      await call('speaker',pos)
+      await capture('greeting')
+      assert.match(await edge(touch),/\/greet$/)
+      await chat('What are you making?',touch)
+      await capture('request')
+      await chat('Could you show me?',touch)
+      console.log('After question',await qa('measure'),await qa('social'))
+      for(let i=0;i<4;i++){
+        await advance(i===0?500:i===3?590:600)
+        if(i===3){
+          assert.equal((await qa('social')).visits,0);await advance(10)
+        }
+        const measured=await qa('measure')
+        assert(measured?.gripError<=.02)
+        assert.deepEqual(measured.tip,measured.joint)
+        console.log('Demonstration',i,measured)
+        await capture('lesson-'+i,i===3?['C','W','maker']:['maker'])
+      }
+      const result=await qa('social')
+      write('visit',result)
+      assert.deepEqual(result,{toward:[2,3,1,0,0],reverse:[2,2,1,0,0],visits:1,openings:1})
+      await advance(100)
+      await qa('roster',false)
+      assert.equal((await call('record')).journal[0].product,mode==='rover'?'inspection-rover':'bike-tail-light')
+    }
+    await page.evaluate(()=>walk.things.flush())
+    write('final',await call('record'))
+    return
   }
   assert.match(await edge(),/\/inspect$/)
   const first=await capture('hidden')
@@ -225,9 +335,9 @@ export async function replay(page,out){
 
 if(import.meta.url===pathToFileURL(process.argv[1]).href){
   const out=resolve(process.argv[3]??'.')
-  if(process.argv[2]!=='1'||out===process.cwd()||out.startsWith(process.cwd()+sep))throw Error('Pass 1 and a fresh output directory outside source')
+  if(!['1','2'].includes(process.argv[2])||out===process.cwd()||out.startsWith(process.cwd()+sep))throw Error('Pass 1 or 2 and a fresh output directory outside source')
   mkdirSync(out)
-  writeFileSync(resolve(out,'isolated.log'),execFileSync(process.execPath,['--test','src/things/recipe-discovery/discovery.test.mjs']))
+  writeFileSync(resolve(out,'isolated.log'),execFileSync(process.execPath,['--test','src/things/recipe-discovery/discovery.test.mjs','src/things/recipe-discovery/lessons.test.mjs']))
   await withViewBuild(out,async root=>{
     const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
     let browser
@@ -243,6 +353,14 @@ if(import.meta.url===pathToFileURL(process.argv[1]).href){
       await page.goto(line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa#platform5')
       await page.waitForFunction(()=>window.walk?.things.ready&&document.body.classList.contains('ready')&&+getComputedStyle(document.querySelector('#loading')).opacity===0,null,{timeout:90000})
       await replay(page,out)
+      if(process.argv[2]==='2')for(const mode of ['bench','maker','rover','interrupt'])for(const touch of [false,true]){
+        const dir=resolve(out,mode+(touch?'-touch':''))
+        mkdirSync(dir)
+        await page.evaluate(()=>localStorage.clear())
+        await page.reload()
+        await page.waitForFunction(()=>window.walk?.things.ready&&document.body.classList.contains('ready')&&+getComputedStyle(document.querySelector('#loading')).opacity===0,null,{timeout:90000})
+        await replay(page,dir,2,mode,touch)
+      }
     }finally{await browser?.close();server.kill()}
   })
 }

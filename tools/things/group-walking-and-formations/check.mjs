@@ -11,7 +11,7 @@ import {layout} from '../../../src/things/group-walking-and-formations/formation
 
 const arg=k=>process.argv[process.argv.indexOf(k)+1]
 const through=Number(arg('--through'))
-assert([1,2].includes(through))
+assert([1,2,3].includes(through))
 assert(process.argv.includes('--out'))
 const out=resolve(arg('--out'))
 assert(!((out+sep).startsWith(process.cwd()+sep)))
@@ -36,7 +36,7 @@ assert.deepEqual(sizes(4,4),[0,0,1,1])
 assert.deepEqual(sizes(5,4),[0,0,0,1,1])
 assert.deepEqual(sizes(6,1.6),[0,0,1,1,2,2])
 
-const choices=['path','split','file','street','live',...through===2?['hands','carry','tour']:[]]
+const choices=['path','split','file','street','live',...through>=2?['hands','carry','tour']:[],...through===3?['demand','restore','cost','ambient']:[]]
 const selected=process.env.GROUP_CASES?.split(',')??choices
 assert(selected.every(name=>choices.includes(name)))
 let pack=null
@@ -71,7 +71,7 @@ try{
   url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]
   // Switch signals with a fresh game. Restarting the whole feature host in
   // place also flushes unrelated saves and retains the old streamed area.
-  for(const batch of [['path','split'],['file'],['street'],['live'],['hands','carry','tour']]){
+  for(const batch of [['path','split'],['file'],['street'],['live'],['hands','carry','tour'],['demand','cost','ambient'],['restore']]){
     const names=batch.filter(name=>selected.includes(name))
     if(!names.length)continue
     try{await run(names,names[0]==='street')}
@@ -127,7 +127,7 @@ async function run(batch,legacy){
     assert.deepEqual(errors,[])
 
     async function scenario(name){
-      const [pose,wide,a,b,length]=cases[name==='live'?'street':['split','hands','carry','tour'].includes(name)?'path':name]
+      const [pose,wide,a,b,length]=cases[name==='live'?'street':['split','hands','carry','tour','demand','cost','restore','ambient'].includes(name)?'path':name]
       const scale=length?length/Math.hypot(b[0]-a[0],b[1]-a[1]):1
       const ground=([x,z])=>({x,z,support:'ground'})
       const route={start:ground(a),goal:ground([a[0]+scale*(b[0]-a[0]),a[1]+scale*(b[1]-a[1])]),origin:length?0:-Math.hypot(2.84,2.63)}
@@ -141,8 +141,8 @@ async function run(batch,legacy){
       await page.waitForFunction(live=>walk.navigation.ready&&window.q&&(!live||walk.junctionQA.ready),name==='live',{timeout:90000})
       console.log(name,'at camera')
       const counts=[]
-      async function capture(label){
-        const detail=['hands-linked','hands-stride','carry-0','carry-back','carry-seat','carry-settle','carry-stride','carry-floor','tour-mid'].includes(label)
+      async function capture(label,view=wide){
+        const detail=['cohort-01-4','cohort-00-4','hands-linked','hands-stride','carry-0','carry-back','carry-seat','carry-settle','carry-stride','carry-floor','tour-mid'].includes(label)
         for(const camera of detail?['chase','wide','close']:['chase','wide']){
           const {image,info}=await evaluate(({wide,close})=>{
             const w=walk,c=w.chase.camera,previous=c.clone()
@@ -158,7 +158,7 @@ async function run(batch,legacy){
               w.render();w.renderer.getContext().finish()
               return {image:w.renderer.domElement.toDataURL('image/jpeg',.96),info:{...w.info(),eye:c.position.toArray(),fov:c.fov}}
             }finally{c.copy(previous);c.updateMatrixWorld()}
-          },{wide:camera==='wide'?wide:null,close:camera==='close'?label:null})
+          },{wide:camera==='wide'?view:null,close:camera==='close'?label:null})
           near(info.fov,55)
           counts.push({label,camera,info})
           writeFileSync(resolve(out,label+'-'+camera+'.jpg'),Buffer.from(image.split(',')[1],'base64'))
@@ -331,6 +331,190 @@ async function run(batch,legacy){
             assert(t.events.some(e=>e.event==='speech-start'&&e.member===ids[0].id))
             assert(t.maxSpeed<=1.000001)
           }
+        }
+      }
+      if(name==='ambient'){
+        const run=await evaluate(async()=>{
+          q.reset()
+          const seen=[]
+          for(let i=0;i<180;i++){
+            walk.update(1/60)
+            if(i%6===0){
+              await new Promise(r=>setTimeout(r,100))
+              seen.push(q.activity())
+            }
+          }
+          return seen
+        })
+        save('ambient',run)
+        await capture('ambient')
+        console.log('departure',run.at(-1))
+        assert(run.some(frame=>frame.parties.some(p=>p.members.length>=2&&p.time>0)),'No live departure')
+      }
+      if(name==='demand'){
+        const result=await evaluate(t=>q.demand(t),epoch)
+        save('allocation',result)
+        assert.deepEqual(result.bounds,[false,true,true,false])
+        assert.equal(result.end,epoch-300000)
+        assert.deepEqual(await evaluate(t=>q.demand(t,false,true),epoch),result)
+        const solo=await evaluate(t=>q.demand(t,true),epoch)
+        assert.equal(solo.groups.length,120)
+        assert.equal(new Set(result.groups.flat()).size,120)
+        const expected=[2,3,2,2,3,2,2,3,2,2,3,2,2]
+        assert.deepEqual(result.groups.map(g=>g.length),[4,5,6].flatMap(k=>[...expected,k,...Array(10-k).fill(1)]))
+        assert.equal(result.small,90)
+        const lo=Number(process.env.GROUP_FROM??0),hi=Number(process.env.GROUP_TO??result.groups.length)
+        for(const [index,ids] of result.groups.entries()){
+          if(index<lo||index>=hi)continue
+          const label='cohort-'+String(index).padStart(2,'0')
+          const positions=layout(ids.map(()=>.3),6.2).map(s=>[3-s.back,s.r])
+          const track=await evaluate(async({ids,positions,route})=>{
+            q.reset();q.pin();q.students(ids)
+            return q.route(route,positions)
+          },{ids,positions,route})
+          save(label+'-route',track)
+          await capture(label+'-0')
+          const state=await step(4,label+'-4')
+          assert.deepEqual(state.members.map(m=>m.id),ids)
+          state.members.forEach((m,i)=>{near(m.s,positions[i][0]+5);near(m.r,positions[i][1])})
+          const t=await evaluate(()=>q.trace())
+          save(label,t)
+          assert(t.checks>0&&t.maxSpeed<=1.250001&&t.maxSide<=.600001&&t.minGap>=-1e-8)
+          console.log(label,'passed',ids)
+        }
+      }
+      if(name==='restore'){
+        for(const mode of ['family','couple']){
+          await evaluate(async({mode,route})=>{
+            q.reset();q.pin()
+            if(mode==='family')await q.family()
+            else q.populate(2)
+            const r=mode==='family'?.30:.35
+            await q.route(route,[[3,-r],[3,r]],mode)
+          },{mode,route})
+          await capture(mode+'-start')
+          const saved=await step(mode==='family'?3:2,mode+'-save')
+          const before=await evaluate(()=>q.roster())
+          assert.equal(before.facts.length,2)
+          assert.equal(await evaluate(()=>q.storage(true)),'pending')
+          assert.equal(await evaluate(()=>q.storage()),'durable')
+          assert(await evaluate(()=>q.stream()))
+          const restored=await evaluate(()=>q.restart())
+          await capture(mode+'-resume')
+          const after=await evaluate(()=>q.roster())
+          save(mode+'-restored',{before,after,saved,restored})
+          assert.deepEqual(before,after)
+          assert(restored.generation>saved.generation)
+          for(const [i,m] of restored.members.entries())for(const k of ['x','y','z','s','r','phase'])near(m[k],saved.members[i][k])
+          if(mode==='family'){
+            assert(restored.transfer.loaded&&restored.transfer.fit.every(Boolean))
+            assert.equal(restored.members[1].carriedBy,restored.members[0].id)
+            assert((await step(4,'supported')).transfer.loaded)
+          }else{
+            near(restored.members[0].s,4.25)
+            assert.equal(restored.contacts.length,1)
+            assert.equal(restored.contacts[0].phase,'linked')
+            near((await step(3,'before-withdraw')).members[0].s,5.5)
+            const end=await evaluate(()=>{q.withdraw();return q.leave()})
+            assert.equal(end.reason,'withdrawn')
+            assert.deepEqual(end.facts,[])
+            assert.equal(await evaluate(()=>q.storage()),'durable')
+            await capture('withdrawn')
+            await evaluate(()=>window.gc?.())
+            const events=await evaluate(()=>q.trace().events)
+            assert.equal(events.filter(e=>e.event==='linked').length,1)
+            assert(!events.some(e=>e.event==='speech-request'))
+            save('withdrawal',{end,events})
+            for(const [label,target] of [['away',cases.file],['return',cases.path]]){
+              // Release the previous WebGL world before the return leg. Verify
+              // the withdrawal in a new host using the same durable store.
+              if(label==='return'){
+                await evaluate(()=>{q.dispose();window.gc?.()})
+                await page.goto('about:blank')
+                await page.goto(url+'?qa',{timeout:90000})
+                await page.waitForFunction(()=>window.walk&&walk.things.ready&&document.body.classList.contains('ready')&&
+                  getComputedStyle(document.querySelector('#loading')).opacity==='0',null,{timeout:90000})
+                await evaluate(async t=>{
+                  await document.fonts.ready
+                  walk.freeze();walk.waterloo.set({sky:'Clear',minute:595});walk.clockQA.pin(t,'Clear')
+                  window.q=walk.groupQA
+                },epoch)
+              }
+              await evaluate(async pose=>{
+                if(!await walk.go(...pose))throw Error('Travel rejected')
+                await walk.streaming.drain();walk.update(0,true);walk.render()
+              },target[0])
+              await page.waitForFunction(()=>walk.navigation.ready,null,{timeout:90000})
+              await capture(label,target[1])
+              const current=await evaluate(id=>q.history(id),saved.id)
+              save(label+'-history',current)
+              assert.deepEqual(current.facts,[])
+              assert.equal(current.reason,'withdrawn')
+            }
+          }
+        }
+      }
+      if(name==='cost'){
+        const measure=()=>evaluate(async wide=>{
+          const c=walk.chase.camera,old=c.clone()
+          try{
+            await window.courtDetail?.settled
+            return [false,true].map(other=>{
+              if(other){c.position.set(...wide.slice(0,3));c.rotation.set(-wide[4],wide[3],0,'YXZ');c.updateMatrixWorld()}
+              walk.render();walk.render();walk.renderer.getContext().finish()
+              const {calls,triangles,textures}=walk.info()
+              return {calls,triangles,textures}
+            })
+          }finally{c.copy(old);c.updateMatrixWorld()}
+        },wide)
+        const baseline=await measure(),cycles=[]
+        const positions=layout(Array(6).fill(.3),6.2).map(s=>[3-s.back,s.r])
+        for(let i=0;i<10;i++){
+          await start('cost',positions)
+          if(!i){
+            await capture('six')
+            await evaluate(()=>q.interrupt())
+            const unbound=await measure()
+            await evaluate(({route,positions})=>q.route(route,positions),{route,positions})
+            const bound=await measure()
+            console.log({baseline,unbound,bound})
+            save('cost',{baseline,unbound,bound})
+            assert.deepEqual(bound,unbound)
+          }
+          cycles.push(await evaluate(()=>{q.interrupt();return q.cost()}))
+          assert.deepEqual(cycles[i],cycles[0])
+        }
+        save('cycles',cycles)
+        for(const mode of ['trio','family']){
+          await evaluate(async({route,mode})=>{
+            q.reset();q.pin()
+            if(mode==='family'){await q.family();await q.route(route,[[3,-.3],[3,.3]],mode)}
+            else{q.populate(3);await q.route(route,[[3,-.8],[3,0],[3,.8]])}
+            q.advanceTo(4)
+          },{route,mode})
+          await capture(mode+'-detail')
+          const result=await evaluate(async wide=>{
+            const c=walk.chase.camera,old=c.clone(),gl=walk.renderer.getContext()
+            try{
+              await window.courtDetail?.settled
+              return [false,true].map(other=>{
+                if(other){c.position.set(...wide.slice(0,3));c.rotation.set(-wide[4],wide[3],0,'YXZ');c.updateMatrixWorld()}
+                const levels=[]
+                const [a,b]=[false,true].map(full=>{
+                  levels.push(q.detail(full))
+                  walk.render();gl.finish()
+                  const bytes=new Uint8Array(640*360*4)
+                  gl.readPixels(0,0,640,360,gl.RGBA,gl.UNSIGNED_BYTE,bytes)
+                  if(!bytes.some(n=>n>0))throw Error('Empty framebuffer')
+                  return bytes
+                })
+                return {levels,max:a.reduce((v,n,i)=>Math.max(v,Math.abs(n-b[i])),0)}
+              })
+            }finally{q.detail(false);c.copy(old);c.updateMatrixWorld()}
+          },wide)
+          save(mode+'-pixels',result)
+          console.log(mode,result)
+          assert(result.every(r=>r.max<=1))
         }
       }
       if(name==='file'){

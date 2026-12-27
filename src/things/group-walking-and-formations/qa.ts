@@ -1,10 +1,16 @@
+import {links} from '../game-clock/live.ts'
 import {sampleBody} from '../character-animation/rig.ts'
 import {SkinnedMesh,type Object3D} from 'three'
 import type {Gate} from '../navigation/index.ts'
 import type {Person} from '../../people.ts'
 import type {Guidance} from '../../crowd.ts'
 import {layout,type Strip,type Obstacle} from './formation.ts'
-import type {Manifest,WalkGroups,Party} from './index.ts'
+import {provider,type Manifest,type WalkGroups,Party} from './index.ts'
+import {allocate,dismissal,inferred} from './demand.ts'
+import {students} from './patterns.ts'
+import {calendarBook} from '../game-clock/calendar.ts'
+import type {SaveState} from '../save-state/service.ts'
+import {accepts} from './save.ts'
 
 export function controls(service:WalkGroups){
   const {ctx,people,nav}=service
@@ -38,17 +44,24 @@ export function controls(service:WalkGroups){
       releases.push(()=>{if(cells.get(key)===kept)cells.set(key,walls)})
     }
   }
-  function populate(count:number,child?:Object3D){
+  function populate(count:number,child?:Object3D,ids?:string[]){
     for(let i=0;i<count;i++){
-      const label='ABCDEFG'[i],id=child?people.resolve('town',i?'p0019':'p0017')!:people.role('groupQA',label),city=81000001+i
+      const label='ABCDEFG'[i],id=ids?ids[i]:child?people.resolve('town',i?'p0019':'p0017')!:people.role('groupQA',label),city=81000001+i
       const palette=Number(people.get(id)?.appearance.palette??i)
-      const body=ctx.people.createBody(child&&i?child:0,child?palette:i).identify('groupQA',label)
+      const existing=ids&&links.get(ctx.city)?.homes.actors.find(body=>people.forBody(body)===id)
+      const body=existing||ctx.people.createBody(child&&i?child:0,child||ids?palette:i).identify('groupQA',label)
       if(child&&i)ctx.people.group.add(body.group)
       if(!body.body)throw Error('Rig unavailable')
-      releases.push(()=>{body.releaseRig();body.group.removeFromParent();body.material.dispose()
-        body.model.traverse(o=>{if(o instanceof SkinnedMesh){o.skeleton.dispose();o.geometry.dispose()}})
-        for(const mesh of [body.footShade,...body.shadow])mesh.geometry.dispose()})
-      releases.push(people.bind(id,'groupQA',body))
+      if(existing){
+        const {group}=existing,{visible}=group,position=group.position.clone(),rotation=group.rotation.clone(),scale=group.scale.clone()
+        group.scale.setScalar(1)
+        releases.push(()=>{group.visible=visible;group.position.copy(position);group.rotation.copy(rotation);group.scale.copy(scale)})
+      }else{
+        releases.push(()=>{body.releaseRig();body.group.removeFromParent();body.material.dispose()
+          body.model.traverse(o=>{if(o instanceof SkinnedMesh){o.skeleton.dispose();o.geometry.dispose()}})
+          for(const mesh of [body.footShade,...body.shadow])mesh.geometry.dispose()})
+        releases.push(people.bind(id,'groupQA',body))
+      }
       releases.push(service.register(id,{body:()=>body,pace:()=>1.25,free:()=>true,release:()=>{}}))
       actors.push({id,body,city})
     }
@@ -78,6 +91,14 @@ export function controls(service:WalkGroups){
       members:positions.map(([s,r],i)=>({id:actors[i].id,city:actors[i].city,s,r,phase:i,available:true,walk:true,talk:true,
         hands:mode==='couple'&&(consent||!i),carry:mode==='family'&&(consent||!i),dependentOn:mode==='family'&&i?actors[0].id:undefined,
         profile:{mode:'walk',radius:mode==='family'&&i?.22:.3,height:mode==='family'&&i?1.04:1.74,pace:1.25}}))}
+    if(positions.length===1){
+      // A solitary trip uses the same cursor without group membership.
+      const single=party=new Party(service,'solo/'+(++serial),serial,manifest)
+      single.pinned=true;single.draw=()=>draw
+      await single.assemble()
+      frames.push(capture())
+      return single.track.parts
+    }
     const receipt=service.request('groupQA',++serial,manifest)
     const p=party=service.active.get(receipt.id)!
     p.pinned=true;p.draw=()=>draw
@@ -87,7 +108,71 @@ export function controls(service:WalkGroups){
     frames.push(capture())
     return p.track.parts
   }
-  return {reset,pin,populate,route,layout,capture,
+  const roster=()=>({facts:people.members(party!.id),stats:service.stats(),decisions:party!.draws,
+    time:party!.time,reason:service.completed.get(party!.id),members:party!.members.map(w=>w.id)})
+  function storage(deny=false){
+    const store=ctx.get<SaveState>('save-state'),write=Storage.prototype.setItem
+    try{
+      if(deny)Storage.prototype.setItem=function(k,v){
+        if(k==='waterloo.thing.1.'+provider)throw Error('Denied walk write')
+        write.call(this,k,v)
+      }
+      service.checkpoint()
+      return store.snapshot(provider).status
+    }finally{Storage.prototype.setItem=write}
+  }
+  return {reset,pin,populate,route,layout,capture,roster,storage,
+    async demand(now:number,cancelled=false,reverse=false){
+      const ids=students.slice(0,120),book=calendarBook(),end=inferred(book.at(now))
+      if(end===undefined)throw Error('Missing teaching window')
+      for(const id of reverse?ids.slice().reverse():ids)if(!await people.loadIdentity(id))throw Error('Missing student '+id)
+      const rows=ids.map(id=>({id,site:'Waterloo',leg:'Path',metres:15,willing:true,free:true}))
+      const result=allocate(reverse?rows.reverse():rows,dismissal(now,end,cancelled),String(end),service.world,people,0)
+      return {...result,end,bounds:[-1000,0,599000,600000].map(dt=>dismissal(end+dt,end))}
+    },
+    activity(){
+      return {parties:[...service.active.values()].filter(p=>!p.pinned).map(p=>p.read()),
+        history:service.history(),aliases:[...service.aliases],departures:[...service.departures],stats:service.stats(),
+        staged:[...ctx.people.guidance.keys()].filter(n=>n>=82000000&&n<84000000)}
+    },
+    students(ids:string[]){return populate(ids.length,undefined,ids)},
+    history(id:string){return {facts:people.members(id),reason:service.completed.get(id)}},
+    stream(){
+      const ok=service.stream(party!.id)
+      if(ok)for(const a of actors)a.body.group.visible=false
+      return ok
+    },
+    async restart(){
+      const id=party!.id,data=ctx.get<SaveState>('save-state').snapshot(provider).record?.data
+      if(!accepts(data))throw Error('Invalid stored checkpoint')
+      service.install(data)
+      const restored=await service.resume(id,true)
+      if(!restored)throw Error('Failed restore')
+      party=restored
+      return capture()
+    },
+    leave(){
+      const p=party!
+      service.leave(p.id,p.members[1].id,'withdrawn')
+      return roster()
+    },
+    cost(){
+      if(!party)throw Error('Missing cost actors')
+      return {guidance:ctx.people.guidance.size,...service.stats(),handles:nav.stats().handles}
+    },
+    detail(full:boolean){
+      return actors.map(({body,id})=>{
+        let triangles=0,meshes=0
+        body.model.traverse(o=>{
+          if(o instanceof SkinnedMesh){
+            meshes++;triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3
+            if(full)o.visible=true
+          }
+        })
+        if(!meshes||!body.group.visible)throw Error('Missing actor '+id)
+        return {id,meshes,triangles,level:'full-only'}
+      })
+    },
     async family(){
       const model=await service.childModel(ctx.signal)
       try{return populate(2,model)}

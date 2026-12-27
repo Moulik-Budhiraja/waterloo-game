@@ -64,7 +64,7 @@ export async function install({player,yaw}){
   }
   function offer(meter=false){
     advance(0)
-    const v=meter?kit.aim:bench.point
+    const v=meter==='selector'?kit.panel:meter?kit.aim:(w.support??bench).point
     cam.copy(normal);cam.lookAt(v.x,v.y,v.z);cam.updateMatrixWorld(true);a.present(yaw,true)
     const key=a.service.current().interact?.key
     cam.copy(normal);cam.updateMatrixWorld(true)
@@ -88,8 +88,9 @@ export async function install({player,yaw}){
       cam.position.set(147.248451,10.045,-327.347583)
       cam.lookAt(154.140987,7.045,-325.120244);cam.fov=74
     }else if(view==='side'){
-      cam.position.copy(bench.scene.localToWorld(bench.scene.position.clone().set(.8,1.43,.44)))
-      cam.lookAt(bench.scene.localToWorld(bench.scene.position.clone().set(-.07,1,.12)));cam.fov=36
+      const support=w.support??bench
+      cam.position.copy(support.scene.localToWorld(support.scene.position.clone().set(.8,1.43,.44)))
+      cam.lookAt(support.scene.localToWorld(support.scene.position.clone().set(-.07,1,.12)));cam.fov=36
     }
     cam.updateProjectionMatrix();cam.updateMatrixWorld(true);render()
     const {calls,triangles,wet,blocked,x,y,z}=walk.info()

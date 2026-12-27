@@ -217,3 +217,30 @@ test('no backing across a step hidden between level endpoints',async t=>{
   near(p.members[0].s,9)
   assert.equal(p.tour.phase,'waiting')
 })
+test('stream and restart restore consented palms and loaded support before motion',async()=>{
+  for(const mode of ['couple','family']){
+    const {p,service,advance,events}=await start(mode)
+    advance(mode==='family'?3:2)
+    const before=p.read(),data=service.save(),n=events.length
+    assert(service.stream(p.id))
+    service.install(data)
+    const restored=await service.resume(p.id,true)
+    assert(restored)
+    const after=restored.read()
+    assert.equal(events.length,n)
+    assert.equal(after.time,before.time)
+    assert(after.generation>before.generation)
+    assert.deepEqual(service.people.members(p.id),p.members.map(w=>w.id))
+    for(const [i,w] of after.members.entries())for(const k of ['s','r','x','y','z','phase'])near(w[k],before.members[i][k])
+    if(mode==='couple'){
+      assert.equal(after.contacts[0].phase,'linked')
+      near(after.members[0].s,4.25)
+    }else{
+      assert(after.transfer.loaded&&after.transfer.fit.every(Boolean))
+      assert.equal(after.members[1].carriedBy,'p0017')
+    }
+    restored.step(1/60,after.time)
+    assert(restored.members[0].s>after.members[0].s)
+    service.dispose()
+  }
+})
