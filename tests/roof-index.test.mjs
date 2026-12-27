@@ -1,10 +1,30 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Group,Mesh,MeshBasicMaterial,PlaneGeometry,InstancedMesh,Matrix4,InterleavedBufferAttribute,InterleavedBuffer} from 'three'
+import {Group,Mesh,MeshBasicMaterial,PlaneGeometry,InstancedMesh,Matrix4,InterleavedBufferAttribute,InterleavedBuffer,BufferGeometry,Float32BufferAttribute} from 'three'
 import {roofs} from '../src/things/environment-state/geometry.ts'
 
 const open={exposure:'open',clearSky:true},cover={exposure:'covered',clearSky:false},glass={exposure:'covered',clearSky:true}
 const here={x:32,y:1,z:-32}
+test('low roofs in a tall cell keep the exact clearance and edge tolerance in either winding',()=>{
+ const g=new BufferGeometry(),group=new Group(),scene=roofs(new Set([group]))
+ const pos=new Float32BufferAttribute([
+   0,1,0, 3,1,0, 0,1,3,
+   2,9,2, 3,9,2, 2,9,3
+ ],3)
+ g.setAttribute('position',pos)
+ group.add(new Mesh(g,new MeshBasicMaterial()))
+ for(const order of [[0,1,2],[1,0,2],[2,0,1]]){
+   g.setIndex([...order,3,4,5])
+   scene.sync()
+   const p={x:1,z:1,y:.65}
+   assert.deepEqual(scene.sample(p),open)
+   assert.deepEqual(scene.sample({...p,y:.65-1e-10}),cover)
+   assert.deepEqual(scene.sample({x:1,z:2+1e-8,y:0}),cover)
+   assert.deepEqual(scene.sample({x:1,z:2+1e-7,y:0}),open)
+   assert.deepEqual(scene.sample({x:2.2,z:2.2,y:7}),cover)
+ }
+})
+
 test('weather uses drawing indices, current glass, instance transforms and active ranges',()=>{
  const group=new Group(),scene=roofs(new Set([group]))
  const g=new PlaneGeometry(4,4,2,2).rotateX(-Math.PI/2)

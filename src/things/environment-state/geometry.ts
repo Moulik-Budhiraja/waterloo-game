@@ -66,11 +66,13 @@ function index(mesh:Mesh,bounds:Box3):Hit{
     position.array instanceof Float32Array&&position.getX===BufferAttribute.prototype.getX&&
     position.getY===BufferAttribute.prototype.getY&&position.getZ===BufferAttribute.prototype.getZ&&
     (!ix||!ix.normalized&&ix.itemSize===1&&ix.getX===BufferAttribute.prototype.getX)
+  function raw(v:Vector3,i:number){
+    const k=3*i,xyz=position.array
+    v.set(xyz[k],xyz[k+1],xyz[k+2])
+  }
   function vertex(v:Vector3,i:number){
-    if(direct){
-      const k=3*(ix?ix.array[i]:i),xyz=position.array
-      v.set(xyz[k],xyz[k+1],xyz[k+2])
-    }else v.fromBufferAttribute(position,ix?ix.getX(i):i).applyMatrix4(matrix)
+    if(direct)raw(v,ix?ix.array[i]:i)
+    else v.fromBufferAttribute(position,ix?ix.getX(i):i).applyMatrix4(matrix)
   }
   function face(i:number){vertex(a,i);vertex(b,i+1);vertex(c,i+2)}
   // Store the cell rectangle temporarily, so the second pass can fill
@@ -105,21 +107,44 @@ function index(mesh:Mesh,bounds:Box3):Hit{
   }
   // Include the edge tolerance of the barycentric test in height rejection.
   const slack=(max.y-min.y)*2e-8+1e-8
+  function above(x:number,y:number,z:number){
+    // Two weights at most can be negative by 1e-8 each. Bound that
+    // overshoot with room for rounding, using the live heights.
+    const scale=1+Math.abs(a.y)+Math.abs(b.y)+Math.abs(c.y)
+    if(scale<Number.MAX_VALUE/4&&Math.max(a.y,b.y,c.y)+scale*1e-7<=y)return false
+    const u=b.x-a.x,v=b.z-a.z,w=c.x-a.x,t=c.z-a.z,det=u*t-v*w
+    const dx=x-a.x,dz=z-a.z
+    const r=dx*(t/det)+dz*(-w/det)
+    // Even the smallest admissible s must satisfy the final sum test.
+    if(r< -1e-8||r-1e-8>1.00000001)return false
+    const s=dx*(-v/det)+dz*(u/det)
+    if(s< -1e-8||r+s>1.00000001)return false
+    return a.y+r*(b.y-a.y)+s*(c.y-a.y)>y
+  }
   const hit:Hit=(x,y,z)=>{
     const col=cell(x)-left,row=cell(z)-front
     if(col<0||col>=cols||row<0||row>=rows)return false
     const k=row*cols+col
     if(top[k]+slack<=y)return false
+    const first=offsets[k],last=offsets[k+1]
+    if(first===last)return false
+    // World-space batches have a single transform. Keep live index and
+    // vertex reads interleaved even when the buffers change in place.
+    if(direct&&ix){
+      matrix.copy(transforms[0])
+      for(let i=first;i<last;i++){
+        const j=start+3*ids[i]
+        raw(a,ix.array[j]);raw(b,ix.array[j+1]);raw(c,ix.array[j+2])
+        if(above(x,y,z))return true
+      }
+      return false
+    }
     let previous=-1
-    for(let i=offsets[k];i<offsets[k+1];i++){
-      const id=ids[i],n=Math.floor(id/perInstance)
+    for(let i=first;i<last;i++){
+      const id=ids[i],n=instances===1?0:Math.floor(id/perInstance)
       if(n!==previous){matrix.copy(transforms[n]);previous=n}
       face(start+3*(id-n*perInstance))
-      const u=b.x-a.x,v=b.z-a.z,w=c.x-a.x,t=c.z-a.z,det=u*t-v*w
-      const dx=x-a.x,dz=z-a.z
-      const r=dx*(t/det)+dz*(-w/det),s=dx*(-v/det)+dz*(u/det)
-      if(r< -1e-8||s< -1e-8||r+s>1.00000001)continue
-      if(a.y+r*(b.y-a.y)+s*(c.y-a.y)>y)return true
+      if(above(x,y,z))return true
     }
     return false
   }
