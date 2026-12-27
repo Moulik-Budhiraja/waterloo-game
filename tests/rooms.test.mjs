@@ -49,6 +49,24 @@ test('turning back to a shop can reuse a hidden room briefly without delaying tr
     assert.equal(first.visible,false)
     scan(6.9)
     assert.equal(rooms.live.size,0)
+    for(const action of ['turn','leave','travel','timeout','other floor','joined']){
+      const {rooms,list:[r],scan}=fixture()
+      r.l.b={id:382735686,ref:'PSE'}
+      r.l.doors[0].x=373.2
+      r.layers=[r]
+      if(action==='other floor')r.level=2
+      scan(1)
+      rooms.detailRooms.clear()
+      if(action==='joined')r.joined={l:{}}
+      scan(action==='timeout'?4.26:3.7,action==='leave'?4:0,action==='travel')
+      if(action==='turn'){
+        assert.equal(r.visible,false)
+        assert.equal(rooms.load(r.l,1),r)
+        rooms.detailRooms.add(r.l)
+        scan(4)
+        assert.equal(r.visible,true)
+      }else assert.equal(r.released,true,action)
+    }
     for(const action of ['walk','travel','snap while visible','upper floor','connected floors','joined','ordinary building','distant']){
       const {rooms,list:[r],scan}=fixture()
       if(action==='upper floor')r.ground=false

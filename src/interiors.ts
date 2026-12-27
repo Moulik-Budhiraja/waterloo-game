@@ -415,7 +415,11 @@ export class Interiors {
         const d=range(l),far=d>reach(l)+13
         if((!r.ground&&!r.layers)||!nearby.has(l)||far){
           const view=this.recentViews.get(r)
-          if(far&&view&&!r.joined&&retained<14&&d<137&&p.elapsed<view.until&&(view.x-x)**2+(view.z-z)**2<16){
+          // The Quad overlooks Pearl Sullivan's atrium hundreds of metres
+          // from its nearest door. Its surveyed opening can still bring the
+          // same floor back into view on the next turn.
+          if(far&&view&&!r.joined&&retained<14&&(d<137||l.b.ref==='PSE'&&r.level===1)&&
+            p.elapsed<view.until&&(view.x-x)**2+(view.z-z)**2<16){
             retained++
             continue
           }
