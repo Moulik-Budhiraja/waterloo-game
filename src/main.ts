@@ -1379,11 +1379,9 @@ async function start(){
               // Keep the overhead frame on screen while the ground view warms.
               if(arrived){
                 update(0,true)
-                const target=renderer.getRenderTarget()
                 prepareSky(gfx,camera)
-                renderer.setRenderTarget(lens.screen)
-                try{ambientView(city,scene,lens,camera,()=>renderer.render(scene,camera),atmosphere.lighting?.flight())}finally{renderer.setRenderTarget(target)}
-                await renderer.compileAsync(scene,camera)
+                await lens.warmLanding(renderer,scene,camera,()=>
+                  ambientView(city,scene,lens,camera,()=>renderer.render(scene,camera),atmosphere.lighting?.flight()))
               }
             },radius=>{
               site.railFlight={from:[start.x,start.z],to:[q.x,q.z],radius}

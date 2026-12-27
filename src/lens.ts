@@ -143,6 +143,15 @@ export class Lens {
     u.baseImage.value=this.screen.texture
     u.zBuffer.value=this.screen.depthTexture
   }
+  async warmLanding(renderer:T.WebGLRenderer,scene:T.Scene,cam:T.PerspectiveCamera,draw:()=>void){
+    const target=renderer.getRenderTarget()
+    renderer.setRenderTarget(this.screen)
+    try{draw()}finally{renderer.setRenderTarget(target)}
+    // The draw linked the visible materials with their ambient lighting.
+    // Compiling after those bindings are gone visits even hidden buildings
+    // and selects canvas variants. Only a direct canvas view uses them.
+    if(!this.enabled)await renderer.compileAsync(scene,cam)
+  }
   draw(renderer:T.WebGLRenderer,scene:T.Scene,cam:T.PerspectiveCamera,output:T.WebGLRenderTarget|null=null){
     if(!this.size.x||!this.size.y)return
     if(this.enabled&&this.exposure?.draw(scene,cam,output,this.presentation))return
