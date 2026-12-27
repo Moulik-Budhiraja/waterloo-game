@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {loadCold} from './things/level-of-detail/cold.ts'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {isCage} from './bike-cage.ts'
 import {PAINT,STEEL,ZINC,type Batch} from './mesh.ts'
@@ -238,7 +238,7 @@ export class CycleParking {
     return copy
   }
   async load(url='/assets/'+asset){
-    const {scene}=await new GLTFLoader().loadAsync(url)
+    const {scene}=await loadCold(url)
     this.adopt(scene)
   }
   adopt(scene:T.Object3D){
