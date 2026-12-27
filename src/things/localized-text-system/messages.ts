@@ -38,6 +38,16 @@ function food<const I extends string>(id:I,en:string,fr:string){
     variants(en,['coffee','drink','tea','meal','snack','pizza slice','burger','rice bowl','ice cream','chicken on rice','chicken on fries','chicken combo']),
     variants(fr,['café','boisson','thé','repas','collation','pointe de pizza','hamburger','bol de riz','crème glacée','poulet sur riz','poulet sur frites','combo de poulet']))
 }
+function printerQuote(reclaimed:string,inserts:string,cost:string,none:string):Pattern{
+  const price=(feed:string)=>({select:'support',branches:{
+    one:feed+' · '+cost+' · 1 support',none:feed+' · '+cost+' · '+none
+  }})
+  function batch(material:string){
+    const feed='{name} · {grams} g '+material
+    return {select:'inserts',branches:{with:price(feed+inserts),without:price(feed)}}
+  }
+  return {select:'polymer',branches:{pla:batch('PLA'),petg:batch('PETG'),reclaimed:batch(reclaimed)}}
+}
 export const messages=[
   ...bodyMessages,
   ...trainingMessages,
@@ -48,12 +58,15 @@ export const messages=[
   ...traitMessages,
   ...moodMessages,
   ...sportsMessages,
-  message('crafting-system.printer.clip','Printer material and cost',{},
-    'Cable clip · 30 g PETG · $0 · no supports','Attache · PETG 30 g · 0 $ · sans support'),
+  message('crafting-system.printer.quote','Printer material, inserts, cost and supports',
+    {name:'literal',grams:'count',polymer:['pla','petg','reclaimed'],inserts:['with','without'],support:['one','none']},
+    printerQuote('reclaimed',' + 20 g inserts','$0','no supports'),printerQuote('recyclé',' + inserts 20 g','0 $','sans support')),
   message('crafting-system.printer.progress','Remaining filament, seconds and completed layers',
-    {grams:'count',seconds:'fixed1',layers:'count'},
-    'Cable clip · estimated left {grams} g / 30 g PETG · {seconds} s · {layers}/75',
-    'Attache · reste estimé {grams} g / 30 g PETG · {seconds} s · {layers}/75'),
+    {name:'literal',grams:'count',batch:'count',seconds:'fixed1',layers:'count',total:'count'},
+    '{name} · estimated left {grams} g / {batch} g · {seconds} s · {layers}/{total}',
+    '{name} · reste estimé {grams} g / {batch} g · {seconds} s · {layers}/{total}'),
+  message('crafting-system.printer.detach','Remove a print support',{},'Snap off support','Détacher le support'),
+  message('crafting-system.printer.missed','Pickup missed',{},'Could not collect this part','Impossible de récupérer cette pièce'),
   message('electronics-bench.action.select','Cycle between available assembly plans',{},'Select','Sélectionner'),
   message('electronics-bench.action.plan','Choose the next assembly plan',
     {name:'literal',method:'literal',seconds:'decimal',quality:'count',risk:'count'},

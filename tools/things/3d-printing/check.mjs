@@ -8,11 +8,14 @@ import {chromium} from 'playwright-core'
 import {engWorld,engYaw} from '../../../src/eng-plan.ts'
 import {build,stop} from 'esbuild'
 import assert from 'node:assert/strict'
+import {basic,billFor} from './bills.mjs'
 import {install,capture} from './fixture.mjs'
 
 const arg=name=>process.argv[process.argv.indexOf('--'+name)+1]
 const out=resolve(arg('out')),trial=Number(arg('case'))
-const cases=[[],['clip','touch'],['fail','limit','miss','move','glass','level'],['power','lost','cancel','replace']]
+const cases=[[],['clip','touch'],['fail','limit','miss','move','glass','level'],['power','lost','cancel','replace'],
+  ['bracket','bracket-touch','bracket-fail','bracket-move'],
+  ['case','gear','hinge','hinge-block','case-touch','gear-touch','hinge-touch',...basic.map((_,i)=>'route-'+i)]]
 assert.ok(cases[trial]?.length)
 mkdirSync(out,{recursive:true})
 assert.equal(readdirSync(out).length,0)
@@ -33,11 +36,14 @@ await withGame(out,async root=>{
   const [line]=await once(server.stdout,'data')
   const launch=()=>chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--enable-gpu','--disable-dev-shm-usage','--js-flags=--expose-gc']})
   const reuse=process.argv.includes('--reuse')
-  const modes=process.argv.includes('--all')?['fail','miss','glass','level','cancel','lost','replace','limit','move','touch','power','clip']:cases[trial]
+  const modes=process.argv.includes('--parts')?['bracket','case','gear','hinge','hinge-block','bracket-fail','bracket-touch','case-touch','gear-touch','hinge-touch','bracket-move']:
+    process.argv.includes('--all')?['fail','miss','glass','level','cancel','lost','replace','limit','move','touch','power','clip']:cases[trial]
+  if(process.argv.includes('--parts')&&process.argv.includes('--matrix'))modes.push(...basic.map((_,i)=>'route-'+i))
   let shared
   const errors=[]
   browser=await launch()
   for(const mode of modes){
+   const bill=billFor(mode)
    const trial=cases.findIndex(list=>list.includes(mode))
    if(process.env.ONLY&&!process.env.ONLY.split(',').includes(mode))continue
    async function openPage(storageState){
@@ -58,18 +64,18 @@ await withGame(out,async root=>{
     const reset=!!shared&&!loaded
     if(!reset)await page.goto(url,{timeout:90000})
     await page.waitForFunction(()=>window.walk?.things.ready&&document.body.classList.contains('ready')&&+getComputedStyle(document.querySelector('#loading')).opacity===0,null,{timeout:90000})
-    const first=await page.evaluate(install,{player,reset,mode,yaw:engYaw,loaded,draw:mode==='fail'?19:20,gap:mode==='limit'?.020:mode==='miss'?.021:0,power:!loaded||mode!=='power'})
+    const first=await page.evaluate(install,{player,reset,mode,bill,yaw:engYaw,loaded,draw:mode.startsWith('route-')?99:mode.endsWith('fail')?19:20,gap:mode==='limit'?.020:mode==='miss'?.021:0,power:!loaded||mode!=='power'})
     console.log('mounted',mode,first.id,first.offer,first.frame.grams)
     assert.equal(first.id,'sedra-fixture-printer')
     write(mode+(loaded?'-reload':'-setup'),first)
     if(!await page.evaluate(()=>document.body.classList.contains('audio')))await page.click('#audio',{timeout:5000,force:true})
-    await page.evaluate(async()=>{
+    await page.evaluate(async compact=>{
       const s=sedraQA
       await Promise.all([s.ctx.sound.engine.ready,s.bench.voice.ready])
       s.audio.setBus('effects',1);s.audio.setMaster(1)
       walk.update(0,true)
-      window.gc?.()
-    })
+      if(!compact)window.gc?.()
+    },reset&&mode.startsWith('route-'))
     await page.keyboard.press('Shift')
     await page.evaluate(()=>walk.things.flush())
     await page.waitForFunction(()=>['crafting-system','inventory-and-ownership'].every(id=>sedraQA.store.snapshot(id).status==='durable'))
@@ -99,20 +105,27 @@ await withGame(out,async root=>{
     console.log(mode,name,snapshot.job?.status,snapshot.offer,snapshot.events.map(e=>e.type).join(','))
     write(mode+'-'+name,snapshot)
     if(!process.env.MARKS||process.env.MARKS.split(',').some(m=>m===name||m===mode+'-'+name)){
-      for(const view of (process.env.VIEWS||(['half','result','paused'].includes(name)?'C,W,detail':'C,W')).split(',')){
+      const preset=process.env.VIEWS==='parts'?(name==='used'?'target':name==='half'?'detail,C,W':'shelf,W,C'):process.env.VIEWS
+      for(const view of (preset||(['half','result','paused'].includes(name)?'C,W,detail':'C,W')).split(',')){
         await photo(name,view)
       }
     }
     return snapshot
    }
-   const key=down=>mode==='touch'?page.evaluate(d=>walk.controls.arbitration.edge('interact',d,'touch','touch'),down):down?page.keyboard.down('e'):page.keyboard.up('e')
+   const key=down=>mode.endsWith('touch')?page.evaluate(d=>walk.controls.arbitration.edge('interact',d,'touch','touch'),down):down?page.keyboard.down('e'):page.keyboard.up('e')
    const press=async t=>{await key(true);await at(t+.08);await key(false)}
    try{
    await boot()
+   if(bill.product==='bird-feeder'){
+     const reason=await page.evaluate(bill=>sedraQA.c.preview('player',sedraQA.bench.id,JSON.stringify([bill.product,bill.method])).reason,bill)
+     assert.ok(reason)
+     write(mode+'-excluded',{reason})
+     continue
+   }
    if(!await page.evaluate(()=>printCase.at(0).offer)){
      const debug=await page.evaluate(()=>{
        const s=sedraQA,b=s.bench
-       const preview=s.c.preview('player',b.id,JSON.stringify(['cable-clip','print']))
+       const preview=s.c.offer('player',b.id)
        return {preview,reach:b.evidence('player'),camera:walk.chase.camera.position.toArray(),status:s.store.snapshot('crafting-system').status}
      })
      write(mode+'-refusal',debug)
@@ -120,6 +133,88 @@ await withGame(out,async root=>{
    }
    const initial=await at(0,'before')
    assert.equal(initial.offer,initial.id)
+   if(trial>=4){
+    const end=bill.seconds
+    await press(0)
+    assert.equal((await at(.6,'run')).job?.status,'running')
+    const half=await at((end+.6)/2,'half')
+    assert.equal(half.frame.product,bill.product)
+    assert.ok(Math.abs(half.frame.complete+half.frame.fraction-bill.height*2.5)<1e-8)
+    assert.equal(half.frame.supports,Number(bill.supported))
+    const final=await at(end,'result'),result=final.events.find(e=>e.type==='result')?.result
+    if(mode==='bracket-fail'){
+      assert.equal(result.waste,20)
+      assert.deepEqual(final.stock.map(a=>a[1]),['pla-bundle'])
+      assert.equal(final.practice,1)
+      continue
+    }
+    assert.equal(final.frame.product,bill.product)
+    assert.equal(result.product,bill.product)
+    assert.equal(result.route,JSON.stringify([bill.product,bill.method]))
+    assert.equal(result.waste,bill.waste)
+    assert.equal(final.practice,2)
+    assert.equal(final.stock[0][0],result.item)
+    await at(end+.5)
+    await press(end+.5)
+    if(bill.supported){
+      const bent=await at(end+.85,'bent')
+      assert.equal(bent.frame.flex,12)
+      assert.equal(bent.held.length,0)
+      if(mode==='bracket-move'){
+        await at(31.59)
+        await page.keyboard.down('w')
+        await page.evaluate(()=>walk.controls.tick(.01,walk.chase))
+        await at(31.6)
+        await page.keyboard.up('w')
+        await page.evaluate(()=>{walk.controls.tick(0,walk.chase);printCase.home()})
+        assert.equal((await at(32,'interrupted')).print.item,result.item)
+        await at(32.1);await press(32.1)
+        assert.equal((await at(32.6,'retry')).held[0].id,result.item)
+        await save()
+        const restored=await at(0,'restored')
+        assert.equal(restored.held[0].id,result.item)
+        assert.equal(restored.frame.supports,0)
+        continue
+      }
+      const snap=await at(end+1,'snap')
+      assert.equal(snap.held[0]?.id,result.item)
+      assert.equal(snap.frame.supports,0)
+      assert.equal(snap.cues.filter(e=>e==='start').length,bent.cues.filter(e=>e==='start').length+1)
+    }
+    const picked=await at(end+(bill.supported?1.1:.7),'picked')
+    assert.equal(picked.held[0].id,result.item)
+    assert.equal(picked.practice,2)
+    assert.equal(await page.evaluate(item=>sedraQA.c.collect('player',sedraQA.bench.id,item).status,result.item),'refused')
+    if(mode.startsWith('route-'))continue
+    if(mode.startsWith('case'))await page.evaluate(mode=>{
+      sedraQA.inv.register('test-'+mode,1,{units:[{key:'bud',owner:'player',place:{actor:'player',slot:'left'},
+        def:{kind:'test-earbud',mass:10,size:[15,15,10]}}]})
+      printCase.earbud=sedraQA.inv.held('player').find(v=>v.def.kind==='test-earbud').id
+    },mode)
+    if(mode==='hinge-block')await page.evaluate(()=>{
+      const p=printingQA.strip(sedraQA.bench.id,55*Math.PI/180,.035,0)
+      const w=sedraQA.ctx.physics.walls.line([p.x,p.z],[p.x,p.z],.005,p.y-.005,p.y+.005)
+      printCase.open=()=>{for(const list of sedraQA.ctx.physics.walls.grid.cells.values())if(list.includes(w))list.splice(list.indexOf(w),1)}
+    })
+    const use=end+(bill.supported?1.4:1)
+    await at(use,'ready')
+    await page.mouse.move(640,360)
+    if(mode.endsWith('-touch'))await page.evaluate(()=>walk.controls.arbitration.edge('primary',true,'touch','touch'))
+    else await page.mouse.down()
+    await at(use+.08)
+    if(mode.endsWith('-touch'))await page.evaluate(()=>walk.controls.arbitration.edge('primary',false,'touch','touch'))
+    else await page.mouse.up()
+    const used=await at(use+.1,'used')
+    assert.equal(used.held[0].id,result.item)
+    if(mode.startsWith('case')){
+      assert.ok(await page.evaluate(id=>sedraQA.inv.contents(id).some(i=>i.id===printCase.earbud),result.item))
+      assert.equal(used.held[0].uses,45)
+    }else{
+      assert.equal(used.frame.demo.value,mode.startsWith('gear')?3:mode==='hinge-block'?0:mode.startsWith('hinge')?110:1)
+      assert.equal(used.held[0].uses,mode==='hinge-block'?40:39)
+    }
+    continue
+   }
    if(mode==='glass'||mode==='level'){
     await page.evaluate(mode=>{
       const {ctx,bench}=sedraQA

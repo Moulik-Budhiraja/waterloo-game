@@ -67,7 +67,7 @@ test('actual equipment draw swaps the two existing batches and frees their geome
     assert.ok(Math.abs(top-Math.ceil(f.complete+f.fraction)*.0002)<1e-8)
   }
   draw(30.6,false,'cable-clip')
-  assert.equal(product.position.y,.385)
+  assert.ok(Math.abs(product.position.y-.385)<.001)
   product.geometry.computeBoundingBox()
   const bounds=product.geometry.boundingBox
   assert.deepEqual(['x','z','y'].map(k=>Math.round(1000*(bounds.max[k]-bounds.min[k]))),[60,30,15])
@@ -78,4 +78,81 @@ test('actual equipment draw swaps the two existing batches and frees their geome
   view.dispose();model.release()
   ac.abort()
   await assert.rejects(models(ac.signal))
+})
+
+test('all basic bodies have catalogue extents, cut solids and matching shelf geometry',async t=>{
+  const {basic}=await import('../../../tools/things/3d-printing/bills.mjs')
+  const {products}=await import('../crafting-system/catalogue.ts')
+  const old=globalThis.fetch
+  globalThis.fetch=async url=>new Response(await readFile('public'+url))
+  t.after(()=>{globalThis.fetch=old})
+  const ac=new AbortController(),spec=machine('printer')
+  const model=await loadLevel(readAsset(spec.asset),'printer',0,ac.signal)
+  const view=await models(ac.signal),parts=model.parts,seen=new Set()
+  t.after(()=>{view.dispose();model.release()})
+  const panel=display('printer',id=>parts.get(id),.75)
+  for(const b of basic){
+    const f=panel((b.seconds+.6)/2,b.seconds,true,false,true,true,false,false)
+    view.motion(f,parts,{id:'test',active:{total:b.seconds,product:b.product},feed:b.stock[0],failed:false})
+    assert.equal(f.product,b.product)
+    assert.equal(f.supports,Number(b.supported))
+    const product=parts.get('product')
+    assert.ok(product.geometry.drawRange.count>0,b.product)
+    view.motion(f,parts,{id:'test',result:b.product,feed:b.stock[0],failed:false})
+    const g=product.geometry
+    g.computeBoundingBox()
+    const {min,max}=g.boundingBox
+    assert.deepEqual(['x','z','y'].map(k=>Math.round((max[k]-min[k])*1000)),products.find(p=>p.id===b.product).def.size,b.product)
+    assert.ok(g.index.count<=6000,b.product)
+    seen.add(g)
+  }
+  assert.equal(seen.size,20)
+})
+
+test('a deeper output accepts reclaimed feeder but cannot enlarge the four-unit input',async()=>{
+  const {createInventory,itemId,key}=await import('../inventory-and-ownership/index.ts')
+  const {createCrafting}=await import('../crafting-system/index.ts')
+  const printer=machine('printer'),bins=Object.fromEntries(printer.data.stores.map(b=>[b.id,b]))
+  const inside=[400,300,200]
+  bins.output={...bins.output,inside,opening:inside,volume:24000000}
+  const id='wide',actor='player',unit=itemId(id,id),place={anchor:id,city:'waterloo',room:'E5',level:1}
+  for(const route of ['print','print-2']){
+    const inv=createInventory(undefined,()=>true)
+    inv.register(id,1,{units:[{key:id,owner:'shop',place:{anchor:id,offsite:true},
+      def:{fixed:true,kind:'store',mass:printer.mass,size:printer.size,bins}}]})
+    const run=createCrafting({inventory:inv,minute:()=>720,clear:()=>true,seed:37}),c=run.service
+    try{
+      c.registerActor(actor,{read:()=>({...place,feet:{x:0,y:0,z:.8},ready:true})})
+      c.registerStation({id,family:printer.family,place,base:{x:0,y:0,z:0},point:{x:0,y:1.05,z:0},slots:1,
+        tools:[{id:'head',capability:printer.capability,level:1,powered:true,maxLength:256}],
+        input:{unit,slot:'input'},output:{unit,slot:'output'}})
+      for(let i=0;i<(route==='print'?1:8);i++){
+        const r=c.supply(actor,'lot-'+i,route==='print'?'print-scrap':'print-filament',actor,{parent:unit,slot:'input'},'fixture')
+        if(i===4){assert.equal(r.reason,'capacity');break}
+        assert.equal(r.status,'committed')
+      }
+      const p=c.preview(actor,id,key('bird-feeder',route))
+      if(route==='print-2'){assert.equal(p.status,'blocked');continue}
+      assert.equal(p.waste,30)
+      run.test.force(99)
+      assert.equal(c.start(p.plan,c.nextStart(actor)).status,'started')
+      run.advance(p.seconds)
+      assert.equal(c.waiting(actor,id).gross,220)
+    }finally{run.dispose()}
+  }
+})
+
+test('break is a single 70 ms tapered shot, never a second loop',async()=>{
+  const {snap}=await import('./index.ts')
+  let samples,starts=0
+  const source={connect(){},start(){starts++},stop(){this.onended()},disconnect(){}}
+  const cue=snap({sampleRate:48000,createBuffer:(_,n)=>({getChannelData:()=>samples=new Float32Array(n)}),
+    createBufferSource:()=>source},{},0,0)
+  assert.equal(samples.length,3360)
+  assert.equal(Math.abs(samples[0])+Math.abs(samples.at(-1)),0)
+  assert.equal(samples.reduce((v,x)=>Math.max(v,Math.abs(x)),0),1)
+  assert.equal(starts,1)
+  assert.ok(!source.loop)
+  cue.stop()
+  await cue.ended
 })

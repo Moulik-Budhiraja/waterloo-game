@@ -1,5 +1,5 @@
 // Installed by the loopback driver only. All presses go through Controls.
-export async function install({player,yaw,loaded,draw,gap,power,reset:reuse,mode}){
+export async function install({player,yaw,loaded,draw,gap,power,reset:reuse,mode,bill}){
   if(!['127.0.0.1','localhost'].includes(location.hostname))throw Error('Loopback only')
   const {freeze,controls,waterloo,rooms,plan,p,chase,update,renderer}=walk
   freeze();controls.clear();waterloo.set({sky:'Clear',minute:720})
@@ -15,8 +15,8 @@ export async function install({player,yaw,loaded,draw,gap,power,reset:reuse,mode
     prior.dispose()
     qa.interrupt('player','reset')
     for(const job of c.machines(bench.id))c.cancel(job.id)
-    for(const item of [...inv.contents(bench.unit),...inv.held('player')]){
-      if(['cable-clip','print-filament','hardwood-blank'].includes(item.def.kind)&&prior.remove(item.id)!=='committed')throw Error('Reset '+item.id)
+    for(const item of [...inv.contents(bench.unit),...inv.held('player').filter(item=>item.grip)]){
+      if((c.product(item.id)||c.material(item.def.kind)||item.def.kind==='test-earbud')&&prior.remove(item.id)!=='committed')throw Error('Reset '+item.id)
     }
   }else rooms.reset()
   const room=reuse?rooms.active:rooms.load(plan.layouts.find(l=>l.b.ref==='E5'),1)
@@ -31,7 +31,7 @@ export async function install({player,yaw,loaded,draw,gap,power,reset:reuse,mode
   home();update(0,true);update(0,true)
   const s=sedraQA,{qa,c,service,inv}=s
   let time=0,id,bench,events=[],cues=[],stop=()=>{},loose=1
-  const route=JSON.stringify(['cable-clip','print'])
+  const route=JSON.stringify([bill.product,bill.method])
   // Reconstruct the demonstration cable from the same transaction that wore
   // the held clip. Do not save a parallel copy of the inventory or the job.
   if(loaded)for(const item of inv.held('player')){
@@ -60,8 +60,11 @@ export async function install({player,yaw,loaded,draw,gap,power,reset:reuse,mode
     qa.test.force(draw)
     if(!loaded){
       qa.test.seed('player','printing',0)
-      const r=c.supply('player','clip-lot-'+mode,'print-filament','player',{parent:bench.unit,slot:'input'},'fixture')
-      if(r.status!=='committed')throw Error(JSON.stringify(r))
+      for(const [i,stock] of bill.stock.entries()){
+        const r=c.supply('player','print-lot-'+mode+'-'+i,stock,'player',{parent:bench.unit,slot:'input'},'fixture')
+        if(i===4&&r.reason==='capacity')break
+        if(r.status!=='committed')throw Error(JSON.stringify(r))
+      }
     }
     return at(0)
   }
@@ -69,14 +72,14 @@ export async function install({player,yaw,loaded,draw,gap,power,reset:reuse,mode
     if(seconds<time-1e-9)throw Error('Clock reversal')
     while(time<seconds-1e-10){
       const dt=Math.min(.01,seconds-time)
-      qa.advance(dt);time+=dt
+      qa.advance(dt);printingQA.advance(dt);time+=dt
     }
     time=seconds
     change?.()
     const frame=bench.draw()
     controls.arbitration.present(yaw,true)
     const offers=controls.arbitration.service.current()
-    return {time,id,events,cues,loose,frame,job:c.machines(id)[0],worker:qa.running('player'),
+    return {time,id,events,cues,loose,frame,print:printingQA.service.read(id,'player'),job:c.machines(id)[0],worker:qa.running('player'),
       offer:offers.interact?.key.split('/')[1],primary:offers.primary?.key,selected:inv.selection('player'),
       practice:c.practice('player','printing').points,stock:inv.contents(bench.unit).map(v=>[v.id,v.def.kind,v.place.slot]),
       held:inv.held('player').map(v=>c.product(v.id)).filter(Boolean)}
@@ -96,6 +99,12 @@ export function capture(view){
     if(view==='W'){
       c.position.set(147.248451,10.045,-327.347583)
       c.lookAt(154.140987,7.045,-325.120244);c.fov=74
+    }else if(view==='shelf'||view==='target'){
+      const shelf=view==='shelf'
+      const from=room.world(shelf?-20.62:-20.42,shelf?51.88:52.02)
+      const target=room.world(shelf?-20.759:-20.57,shelf?51.64:51.68)
+      c.position.set(from[0],room.y+(shelf?.51:1.08),from[1])
+      c.lookAt(target[0],room.y+(shelf?.41:.94),target[1]);c.fov=shelf?22:23
     }else if(view==='detail'){
       const from=room.world(-20.30,52.12),target=room.world(-20.68,51.325)
       c.position.set(from[0],room.y+1.65,from[1]);c.lookAt(target[0],room.y+1.34,target[1]);c.fov=35

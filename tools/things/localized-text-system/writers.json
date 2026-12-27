@@ -1,5 +1,7 @@
 {
   "non-text": [
+    "src/things/3d-printing/targets.ts | show | s.id",
+    "src/things/3d-printing/thing.ts | show | view.id",
     "src/things/sleds-and-toboggans/thing.ts | notify | 'carried'",
     "src/things/sleds-and-toboggans/thing.ts | notify | 'changed'",
     "src/things/sleds-and-toboggans/thing.ts | notify | 'changed'",

@@ -213,8 +213,10 @@ test('workshop notices preserve unit IDs and localize live numbers without chang
     [ref('laser-cutting-and-cnc.preview.disputed',{stock,owner}),'sheet/{7} · Éloïse · disputed','sheet/{7} · Éloïse · contesté'],
     [ref('laser-cutting-and-cnc.job.remaining',{seconds:25}),'25.0 s','25,0 s'],
     [ref('laser-cutting-and-cnc.job.extraction'),'Extraction stopped','Aspiration arrêtée'],
-    [ref('crafting-system.printer.progress',{grams:15,seconds:15.5,layers:36}),
-      'Cable clip · estimated left 15 g / 30 g PETG · 15.5 s · 36/75','Attache · reste estimé 15 g / 30 g PETG · 15,5 s · 36/75'],
+    [ref('crafting-system.printer.quote',{name:literal('camera mount'),grams:250,polymer:'pla',inserts:'with',support:'one'}),
+      'camera mount · 250 g PLA + 20 g inserts · $0 · 1 support','camera mount · 250 g PLA + inserts 20 g · 0 $ · 1 support'],
+    [ref('crafting-system.printer.progress',{name:literal('camera mount'),grams:125,batch:250,seconds:15.5,layers:124,total:250}),
+      'camera mount · estimated left 125 g / 250 g · 15.5 s · 124/250','camera mount · reste estimé 125 g / 250 g · 15,5 s · 124/250'],
     [ref('electronics-bench.action.plan',{name:literal('LED'),method:literal('wire'),seconds:3.6,quality:40,risk:20}),
       'Select LED · wire · 3.6 s · Q40 · 20%','Sélectionner LED · wire · 3,6 s · Q40 · 20 %']
   ]

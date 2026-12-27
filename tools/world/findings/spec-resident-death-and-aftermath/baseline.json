@@ -1,0 +1,142 @@
+{
+  "year": 2026,
+  "month": 9,
+  "day": 17,
+  "minute": 1023,
+  "sky": "Clear",
+  "follow": {
+    "x": 461.62,
+    "y": 11.428750242150484,
+    "z": -688.55,
+    "yaw": -0.32,
+    "pitch": 0.17,
+    "wet": false,
+    "blocked": false,
+    "calls": 374,
+    "triangles": 1378988,
+    "textures": 105,
+    "eye": [
+      461.19505664759004,
+      13.73489118084829,
+      -685.9325212725295
+    ],
+    "fov": 55
+  },
+  "nora": [
+    462.8,
+    11.443250079613513,
+    -689.15
+  ],
+  "phase": "offered",
+  "offer": [
+    "hello",
+    "Say hello to Nora"
+  ],
+  "crowd": [
+    1116,
+    499,
+    498,
+    1119,
+    503,
+    1457,
+    1118
+  ],
+  "people": 2493,
+  "households": 1000,
+  "shared": 93,
+  "shared3": 41,
+  "ties": {
+    "friend": 2,
+    "housemates": 172,
+    "partners": 552,
+    "parentOf": 1305,
+    "lodgesWith": 26
+  },
+  "wide": {
+    "x": 461.62,
+    "y": 11.428750242150484,
+    "z": -688.55,
+    "yaw": -0.32,
+    "pitch": 0.17,
+    "wet": false,
+    "blocked": false,
+    "calls": 412,
+    "triangles": 1432589,
+    "textures": 105,
+    "eye": [
+      459,
+      15.22875,
+      -685
+    ],
+    "fov": 72
+  },
+  "batches": [
+    [
+      4,
+      1000000
+    ],
+    [
+      4.099999904632568,
+      1000000
+    ],
+    [
+      4.599999904632568,
+      1000000
+    ],
+    [
+      3.200000286102295,
+      1000000
+    ],
+    [
+      3.299999713897705,
+      1000000
+    ],
+    [
+      3.1000003814697266,
+      1000000
+    ]
+  ],
+  "resolution": 0.09999990463256836,
+  "detail": [
+    0,
+    0
+  ],
+  "bootShaders": 11,
+  "receipt": {
+    "status": "committed",
+    "sequence": 1,
+    "revisions": {
+      "p0003": 1
+    }
+  },
+  "death": 29827983,
+  "visible": true,
+  "offerAfter": [
+    "hello",
+    "Say hello to Nora"
+  ],
+  "shifts": 1200,
+  "edges": [
+    [
+      "p0003",
+      "housemates",
+      "p0004"
+    ],
+    [
+      "p0001",
+      "friend",
+      "p0003"
+    ],
+    [
+      "p0002",
+      "friend",
+      "p0003"
+    ]
+  ],
+  "absoluteMinute": 29827983,
+  "tieCount": 2057,
+  "consumers": [
+    "waterloo-cemeteries",
+    "erb-good-funeral-home"
+  ]
+}
