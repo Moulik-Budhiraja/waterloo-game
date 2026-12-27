@@ -16,11 +16,18 @@ import {chrome} from './things/capture-harness/chrome.mjs'
 export function options(args){
   const {values:v}=parseArgs({args,options:{
     build:{type:'string'},phone:{type:'boolean'},night:{type:'boolean'},shops:{type:'boolean'},seed:{type:'string',default:'1'},
+    rain:{type:'boolean'},'step-hz':{type:'string'},
     frames:{type:'string',default:'120'},warmup:{type:'string',default:'36'},route:{type:'string',default:'idle'}
   }})
   if(!['idle','turn','walk'].includes(v.route))throw Error('Choose idle, walk or turn')
   if(!/^\d+$/.test(v.seed)||+v.seed>0xffffffff)throw Error('Expected an unsigned 32-bit weather seed')
   v.seed=+v.seed
+  if(v['step-hz']!==undefined){
+    const hz=v['step-hz']
+    if(!/^\d+$/.test(hz)||+hz<12||+hz>240)throw Error('Expected 12 to 240 simulation steps per second')
+    v.stepHz=+hz
+    delete v['step-hz']
+  }
   for(const key of ['frames','warmup']){
     if(!/^\d+$/.test(v[key])||+v[key]<1||+v[key]>3600)throw Error('Expected 1 to 3600 frames for '+key)
     v[key]=+v[key]
@@ -55,8 +62,13 @@ export function cpuCosts(before,after,frames){
 }
 
 // Only the game's scene canvas contributes draw counts. Include offscreen
-// renders, shadow maps and all instances. No camera or clock hooks.
-export function observe(){
+// renders, shadow maps and all instances. Optionally advance by the same
+// amount of simulated time per game frame on slow and fast builds. Keep
+// performance.now(), process CPU times and browser pacing in real time.
+export function observe(stepHz=0){
+  let primary,origin,start,stamp,step=0,elapsed=0
+  const clock=Date.now
+  if(stepHz)Date.now=()=>start===undefined?clock():Math.floor(start+elapsed)
   const proto=HTMLCanvasElement.prototype,get=proto.getContext
   let installed=false,calls=0,triangles=0,cubeCalls=0,cubeTriangles=0
   let trip,overlay,unsupported=false
@@ -154,14 +166,18 @@ export function observe(){
   }
   // The game schedules its next frame at the end of the drawing callback.
   // Hold that registration only at the two CPU sample boundaries. No draw
-  // can slip in during a browser process query. Every measured update still
-  // uses the browser's own RAF timestamp and runs at the normal cadence.
+  // can slip in during a browser process query.
   const request=window.requestAnimationFrame.bind(window)
   let running,observeFrame
   window.requestAnimationFrame=function(fn){
     const run=time=>{
       running=fn
       calls=triangles=cubeCalls=cubeTriangles=0
+      if(stepHz&&primary===fn){
+        elapsed=++step*1000/stepHz
+        time=origin+elapsed
+      }
+      stamp=time
       try{fn.call(window,time)}finally{running=undefined}
     }
     if(fn===running&&observeFrame){
@@ -204,7 +220,7 @@ export function observe(){
     if(!window.appliedFields)throw Error('No lighting field uploaded')
     if(observeFrame)throw Error('Already measuring a game')
     const rows=[]
-    let loop,last,before
+    let loop,last,before,firstStep
     return new Promise((resolve,reject)=>{
       observeFrame=fn=>{
         if(unsupported){
@@ -220,6 +236,15 @@ export function observe(){
         }
         const now=performance.now()
         if(!loop){
+          if(stepHz){
+            if(primary&&primary!==fn){
+              observeFrame=undefined
+              reject(Error('Game frame callback changed'))
+              return
+            }
+            if(!primary){primary=fn;origin=stamp;start=clock()}
+            firstStep=step
+          }
           loop=fn;last=now
           if(record)return window.readProcesses().then(p=>{before=p;last=performance.now()},error=>{
             observeFrame=undefined
@@ -231,7 +256,9 @@ export function observe(){
         last=now
         if(rows.length===frames){
           observeFrame=undefined
-          if(record)return window.readProcesses().then(after=>resolve({rows,before,after}),reject)
+          if(stepHz&&step-firstStep!==frames)return reject(Error('Unexpected simulation step count'))
+          const simulation=stepHz?{stepHz,steps:frames,durationMs:frames*1000/stepHz}:undefined
+          if(record)return window.readProcesses().then(after=>resolve({rows,before,after,simulation}),reject)
           resolve({rows})
         }
       }
@@ -241,7 +268,7 @@ export function observe(){
 
 export const failedMessage=(type,text)=>type==='error'||type==='warning'&&/ambient-light-and-occlusion|No surface progress/i.test(text)
 
-async function measure(root,{frames,warmup,phone=false,night=false,shops=false,seed,route}){
+async function measure(root,{frames,warmup,phone=false,night=false,shops=false,rain=false,stepHz=0,seed,route}){
   const revision=createHash('sha256').update(readFileSync(join(root,'main.js'))).digest('hex')
   const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{
     env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
@@ -257,23 +284,26 @@ async function measure(root,{frames,warmup,phone=false,night=false,shops=false,s
     // A new player gets a random forecast independent of the airport
     // report. Use the real saved setting so both builds see the same front.
     const forecast={name:'waterloo.thing.1.weather-system',value:JSON.stringify({version:1,data:{model:1,seed}})}
+    const localStorage=[forecast]
+    if(rain)localStorage.push({name:'waterloo.atmosphere.v1',value:JSON.stringify({sky:'Rain',minute:night?1320:960})})
     const context=await browser.newContext({viewport,isMobile:phone,hasTouch:phone,deviceScaleFactor:1,
       locale:'en-CA',timezoneId:'America/Toronto',
-      storageState:{cookies:[],origins:[{origin:new URL(url).origin,localStorage:[forecast]}]}})
+      storageState:{cookies:[],origins:[{origin:new URL(url).origin,localStorage}]}})
     const page=await context.newPage(),browserSession=await browser.newBrowserCDPSession()
     const cdp=await context.newCDPSession(page),errors=[]
     const processes=async()=>(await browserSession.send('SystemInfo.getProcessInfo')).processInfo
     page.on('pageerror',e=>errors.push(e.message))
     page.on('console',m=>{if(failedMessage(m.type(),m.text()))errors.push(m.text())})
     page.on('response',r=>{if(!r.ok()&&r.status()>=400)errors.push(r.status()+' '+r.url())})
-    const clock=Date.parse('2026-10-06T'+(night?'22':'13')+':00:00-04:00')
+    const clock=Date.parse('2026-10-06T'+(night?'22':rain?'16':'13')+':00:00-04:00')
     let feeds=0
     await page.route('**/conditions',r=>{
       feeds++
-      return r.fulfill({json:{clock,stale:false,report:{source:'CYKF',time:clock,celsius:19,cloud:0,code:0,wind:9,direction:230,rate:0}}})
+      const weather=rain?{celsius:9,cloud:100,code:63,wind:18,rate:4}:{celsius:19,cloud:0,code:0,wind:9,rate:0}
+      return r.fulfill({json:{clock,stale:false,report:{source:'CYKF',time:clock,...weather,direction:230}}})
     })
     await page.exposeFunction('readProcesses',processes)
-    await page.addInitScript(observe)
+    await page.addInitScript(observe,stepHz)
     const start=performance.now()
     await page.goto(url,{timeout:120000})
     await page.waitForFunction(()=>{
@@ -316,7 +346,7 @@ async function measure(root,{frames,warmup,phone=false,night=false,shops=false,s
     if(!feeds||errors.length)throw Error(errors.join('\n')||'No weather input received')
     const key=route==='turn'?'ArrowLeft':route==='walk'?'w':null
     if(key)await page.keyboard.down(key)
-    const {before,rows,after}=await sample(frames,true)
+    const {before,rows,after,simulation}=await sample(frames,true)
     if(key)await page.keyboard.up(key)
     const heap=await cdp.send('Runtime.getHeapUsage')
     await cdp.send('HeapProfiler.collectGarbage')
@@ -333,7 +363,7 @@ async function measure(root,{frames,warmup,phone=false,night=false,shops=false,s
     })
     const fields=['interval','calls','triangles','cubeCalls','cubeTriangles']
     const summary=Object.fromEntries(fields.map(k=>[k,distribution(rows.map(r=>r[k]))]))
-    return {revision,browser:browser.version(),graphics,viewport,buffer:size,phone,night,shops,seed,route,frames,warmup,startupMs,lightingMs,travel,
+    return {revision,browser:browser.version(),graphics,viewport,buffer:size,phone,night,shops,rain,seed,route,frames,warmup,simulation,startupMs,lightingMs,travel,
       cpuMsPerFrame:cpuCosts(before,after,frames),...summary,heap,retained}
   }finally{
     try{await browser?.close()}finally{

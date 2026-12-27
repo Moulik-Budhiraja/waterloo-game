@@ -19,6 +19,10 @@ test('ordinary play reports frame percentiles and process CPU deltas per frame',
   assert.throws(()=>options(['--frames','0']))
   assert.throws(()=>options(['--route','teleport']))
   assert.equal(options([]).seed,1)
+  assert.equal(options([]).stepHz,undefined)
+  assert.equal(options(['--rain','--night']).rain,true)
+  for(const hz of ['12','30','60','240'])assert.equal(options(['--step-hz',hz]).stepHz,+hz)
+  for(const hz of ['11','30.5','241','NaN'])assert.throws(()=>options(['--step-hz',hz]))
   assert.equal(options(['--seed','0']).seed,0)
   assert.equal(options(['--seed','4294967295']).seed,4294967295)
   for(const seed of ['-1','2.5','NaN','4294967296'])assert.throws(()=>options(['--seed',seed]))
@@ -33,7 +37,8 @@ test('a stalled field fails the ordinary play measurement',()=>{
   assert.equal(failedMessage('warning','Optional browser extension unavailable'),false)
 })
 
-test('ordinary play counts only uploaded fields and exactly the frames between CPU samples',async()=>{
+for(const hz of [0,30])test('play counts uploaded fields and real frame time with '+
+  (hz?'fixed simulation steps':'the browser clock'),async()=>{
   let draws=0
   function submit(){draws++}
   const ext={multiDrawElementsWEBGL:submit,multiDrawArraysInstancedWEBGL:submit}
@@ -82,7 +87,8 @@ test('ordinary play counts only uploaded fields and exactly the frames between C
       return draws
     }
   }
-  runInNewContext('('+observe+')()',{window,document:{hidden:false,getElementById:()=>overlay},MutationObserver,HTMLCanvasElement,WebGL2RenderingContext,
+  const date={now:()=>tick},frames=[],clock=[]
+  runInNewContext('('+observe+')(hz)',{window,hz,Date:date,document:{hidden:false,getElementById:()=>overlay},MutationObserver,HTMLCanvasElement,WebGL2RenderingContext,
     performance:{now:()=>tick},Worker,URL,location:{href:'http://localhost/'}})
   select({code:'Digit2'})
   assert.equal(changed,undefined)
@@ -109,7 +115,9 @@ test('ordinary play counts only uploaded fields and exactly the frames between C
   gl.bindFramebuffer(gl.FRAMEBUFFER,face)
   gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_CUBE_MAP_NEGATIVE_Z,{},0)
   gl.bindFramebuffer(gl.FRAMEBUFFER,null)
-  function game(){
+  function game(time){
+    frames.push(time)
+    clock.push(date.now())
     other.drawArrays(4,0,45)
     if(visible){
       const otherTarget={}
@@ -140,7 +148,16 @@ test('ordinary play counts only uploaded fields and exactly the frames between C
   await new Promise(resolve=>setImmediate(resolve))
   advance()
   advance()
-  const {rows,before,after}=await measurement
+  const {rows,before,after,simulation}=await measurement
+  if(hz){
+    assert.deepEqual({...simulation},{stepHz:hz,steps:2,durationMs:2000/hz})
+    assert.deepEqual(frames,[15,15+1000/hz,15+2000/hz])
+    assert.deepEqual(clock,[15,48,81])
+  }else{
+    assert.equal(simulation,undefined)
+    assert.deepEqual(frames,[15,130,145])
+    assert.deepEqual(clock,frames)
+  }
   assert.equal(draws,15)
   assert.equal(before,5)
   assert.equal(after-before,10)
