@@ -76,6 +76,7 @@ import {ephemerisQA} from './things/sun-moon-ephemeris/thing.ts'
 import {createView,views} from './things/sun-moon-ephemeris/live.ts'
 import {timetableQA} from './things/uw-course-timetable/qa.ts'
 import {clockQA,bridge,links} from './things/game-clock/thing.ts'
+import {probes as resultsProbes} from './things/simulated-local-sports-results/qa.ts'
 import {mantleTests} from './things/ledge-grab-and-mantle/thing.ts'
 import {jumpTests} from './things/jump-and-landing/thing.ts'
 import {staminaTests} from './things/sprint-and-stamina/thing.ts'
@@ -1589,6 +1590,7 @@ async function start(){
     get classifiedsQA(){return classifiedsQA.get(city)},
     get inventoryQA(){return inventoryQA(city,render)},
     get clockQA(){return clockQA(city)},
+    get resultsQA(){return resultsProbes.get(city)},
     get timetableQA(){return timetableQA(city,camera,render)},
     get ephemerisQA(){return ephemerisQA(city)},
     get reachQA(){return reachLabs.get(p)},

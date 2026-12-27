@@ -115,7 +115,26 @@ export type Report=Readonly<{game:string,score:readonly [number,number],winner?:
 /** A finished game as others ask for it. An estimated one was never played out. */
 export type Outcome=Readonly<{id:string,league?:string,sport:string,rules:string,at:number,teams:readonly [string,string],names:readonly [string,string]
   score:readonly [number,number],winner:State['winner'],overtime?:true,estimated?:true,title?:true}>
+export type CompetitionProfile={
+  seed?:number,ratings?:Pair<number>,timeline?:(base:State,steps:readonly Step[])=>number[]
+}
+export interface Competition {
+  owns(id:string):boolean
+  canonical(id:string):string
+  due(until:number):readonly {id:string,start:number}[]
+  definition(id:string):MatchDef
+  profile(id:string):CompetitionProfile
+  inputs(id:string,rates:Pair<number[]>,base:State,world:number):void
+  reached(id:string,at:number,state:State,event?:Step['event']):void
+  receipt(final:Final):void
+  recorded(id:string):Final|undefined
+  archive():readonly Final[]
+  intervene?(id:string,event:PlayEvent):boolean
+  results(from:number,until:number):readonly Outcome[]
+  table(id:string):readonly Row[]
+}
 export interface SportsRules {
+  bindCompetition(owner:string,provider:Competition):()=>void
   rules(id:string):Ruleset|null
   /** Add a row for as long as its owner lives. Throws when the row is malformed or its ID is taken. */
   define(owner:string,row:Ruleset):()=>void
@@ -171,7 +190,7 @@ type Live={def:MatchDef,rules:Ruleset,total:number,now:number,revision:number,se
   /** Milliseconds since the final, its captains, and what each side was given by the other. */
   after:number,captains:Pair<string|null>|null,given:Pair<0|1|2|null>
   /** Everything that will happen in a match nobody plays by hand. `i` is the next step. */
-  list:Origin&{base:State,steps:readonly Step[],i:number}|null
+  list:Origin&{base:State,steps:readonly Step[],times?:number[],i:number}|null
   /** Seconds the player has been in a match that nobody draws. */
   alone:number
   /** Who has played and who has looked on, once it has begun. */
@@ -315,6 +334,8 @@ export function createRules(options:{now:()=>number,saved?:unknown,
   let horizon=Infinity
   let due:Due[]=[],mine:Own[]=[]
   const drivers=createDrivers()
+  let provider:Competition|undefined
+  const attached=(id:string)=>provider?.owns(id)?provider:undefined
   /** What residents remember. Whoever keeps their memories answers for them. */
   let recall:{played(person:string,id:string):boolean,talk(person:string):readonly Topic[]}|undefined
 
@@ -344,18 +365,21 @@ export function createRules(options:{now:()=>number,saved?:unknown,
   }
   const spirit=(m:Live)=>({a:rating(m.cards.a,m.given.a),b:rating(m.cards.b,m.given.b)})
   /** Make `state` the present one, and say what changed. */
-  function commit(m:Live,state:State,steps=1,at=options.now()){
+  function commit(m:Live,state:State,steps=1,at=options.now(),event?:Step['event']){
     const was=m.state
     let league:League|undefined
     m.state=state;m.revision+=steps
     m.people=note(m.people,state)
+    const source=attached(m.def.id)
+    if(source&&state.phase!=='gathering'&&state.phase!=='planned')source.reached(m.def.id,at,state,event)
     if(over(state.phase)){
       m.mark=null;m.batch=[]
       finals.push(freeze({id:m.def.id,rules:m.rules.id,start:m.def.start,at,phase:state.phase,
         score:[state.score.a,state.score.b] as const,names:[m.def.sides.a.name,m.def.sides.b.name] as const,winner:state.winner,
         ...(campus(m.rules)&&state.phase!=='abandoned'?{spirit:[spirit(m).a,spirit(m).b] as const}:{}),
         ...(state.overtime||state.shootout?{overtime:true as const}:{})}))
-      league=receive(m)
+      if(source)source.receipt(finals.at(-1)!)
+      else league=receive(m)
       remember(m)
       m.captains=m.rules.organised?{a:captain(m,'a'),b:captain(m,'b')}:null
       m.asks.clear();dirty=true
@@ -470,7 +494,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,
     horizon=Infinity
     if(until<wake||!calendar&&!leagues.size)return false
     if(calendar)seen??={since:now-whole,through:now-whole}
-    const due:{id:string,start:number,def:()=>MatchDef}[]=(calendar?.between(seen!.through,until)??[]).map(f=>({id:f.id,start:f.start,def:()=>calendar!.def(f)}))
+    const due:{id:string,start:number,def:()=>MatchDef}[]=(calendar?.between(seen!.through,until)??[]).filter(f=>!attached(f.id)&&!attached(f.row)).map(f=>({id:f.id,start:f.start,def:()=>calendar!.def(f)}))
     let later=until+3600000
     for(const l of leagues.values()){
       if(!l.def||l.champion!==undefined||![l.def.rules,...l.def.rotation??[]].every(r=>book.has(r)))continue
@@ -527,13 +551,15 @@ export function createRules(options:{now:()=>number,saved?:unknown,
   function foresee(m:Live,world:number,rates?:Origin['rates']){
     m.state=pass(m.rules,m.state,m.now)
     const from=m.state.at,{sides}=m.def
+    const source=attached(m.def.id),profile=source?.profile(m.def.id)
     rates??={a:[],b:[]}
     for(const k of names)if(rates[k].length!==sides[k].players.length)
-      rates[k]=sides[k].players.map(p=>Math.round(100*strength(options.skill?.(p,`sport/${m.rules.sport}`)??50,options.skill?.(p,'sport/pace')??50))/100)
+      rates[k]=sides[k].players.map(p=>profile?.ratings?.[k]??Math.round(100*strength(options.skill?.(p,`sport/${m.rules.sport}`)??50,options.skill?.(p,'sport/pace')??50))/100)
     const known=new Map(names.flatMap(k=>sides[k].players.map((p,i)=>[p,rates![k][i]] as const))),steps:Step[]=[]
-    playOn(m.rules,m.state,newShifts(),{rng:random(seed('sports-rules/'+m.def.id+(from?'/'+from:''))),until:Infinity,home:place(m),steps,
+    playOn(m.rules,m.state,newShifts(),{rng:random(profile?.seed??seed('sports-rules/'+m.def.id+(from?'/'+from:''))),until:Infinity,home:place(m),steps,
       rate:p=>known.get(p)??50,fit:p=>!m.state.out.includes(p)})
-    m.list={from,world,rates,base:m.state,steps,i:0}
+    source?.inputs(m.def.id,rates,m.state,world)
+    m.list={from,world,rates,base:m.state,steps,times:profile?.timeline?.(m.state,steps),i:0}
     Object.assign(m,{batch:[],contacts:[],whistle:null,quarrels:[],replay:null,base:m.state})
     m.temper.leaving=null;m.asks.clear()
     m.mark=image(m);dirty=true
@@ -558,20 +584,68 @@ export function createRules(options:{now:()=>number,saved?:unknown,
     })) as Pair<Line>
     const state=gather(m.rules,{...m.state,line},now,start)
     if(state.phase==='planned'||state.phase==='gathering')return
-    commit(m,state,1,over(state.phase)?Math.min(now,start+10*60000):now);m.base=m.state
+    commit(m,state,1,over(state.phase)?Math.min(now,start+10*60000):attached(m.def.id)?start:now);m.base=m.state
     if(!over(m.state.phase)&&!inside(m))foresee(m,start)
   }
   /** What the list has up to an instant. */
-  function follow(m:Live,to:number){
+  function follow(m:Live,to:number,one=false){
     const list=m.list!
     while(m.list===list&&list.i<list.steps.length&&list.steps[list.i].at<=to){
       const x=list.steps[list.i++]
       m.now=Math.max(m.now,x.at)
       if(x.event?.kind==='contact')m.foul={person:x.event.actor,kind:x.event.data!.foul!,at:x.at-bounds.shown}
-      commit(m,x.state,1,list.world+x.at-list.from)
+      commit(m,x.state,1,list.world+(list.times?.[list.i-1]??(x.at-list.from)),x.event)
+      if(one)break
     }
     m.now=Math.max(m.now,to);m.total=Math.max(m.total,m.now);m.base=m.state
     if(over(m.state.phase))m.list=null
+  }
+  /** Merge starts and reached events by world instant. A long skip holds only the
+   * scripts that overlap. Observing a covered game never drives its clock. */
+  function advanceCompetition(source:Competition,now:number){
+    const due=source.due(now)
+    const active=new Set([...live.values()].filter(m=>source.owns(m.def.id)&&m.def.background&&!over(m.state.phase)))
+    let index=0
+    const when=(m:Live)=>{
+      const l=m.list
+      if(!l)return m.state.phase==='planned'||m.state.phase==='gathering'?m.def.start:Infinity
+      const step=l.steps[l.i]
+      return step?l.world+(l.times?.[l.i]??(step.at-l.from)):Infinity
+    }
+    while(true){
+      const d=due[index]
+      let at=d?.start??Infinity,id=d?.id??'',next:Live|undefined
+      for(const m of active){
+        const t=when(m)
+        if(t<at||t===at&&m.def.id<id){next=m;at=t;id=m.def.id}
+      }
+      if(at>now)break
+      if(!next){
+        index++
+        if(!live.has(id)&&service.open('sports-rules',source.definition(id)).status==='invalid')throw Error('Invalid competition game '+id)
+        const m=live.get(id)
+        if(m&&!over(m.state.phase))active.add(m)
+        continue
+      }
+      if(next.list)follow(next,next.list.steps[next.list.i].at,true)
+      else {
+        begin(next)
+        if(!next.list)active.delete(next)
+      }
+      if(over(next.state.phase)){
+        active.delete(next)
+        if(now-at>whole&&!sights.has(id)&&!floors.has(id))live.delete(id)
+      }
+    }
+    for(const m of active){
+      const l=m.list
+      if(!l){if(!inside(m)&&m.state.phase!=='suspended')begin(m);continue}
+      const prev=l.i?l.steps[l.i-1].at:l.from
+      const elapsed=now-l.world-(l.i?l.times?.[l.i-1]??(prev-l.from):0)
+      const scale=l.times&&m.state.phase==='live'?1.9:1
+      m.now=Math.max(m.now,prev+Math.floor(elapsed/scale))
+      m.total=m.now
+    }
   }
   /** Something other than a play event changes the state now. */
   function change(m:Live,fn:(s:State)=>State|'late'|'invalid'):Status{
@@ -596,8 +670,16 @@ export function createRules(options:{now:()=>number,saved?:unknown,
     const last=Object.hasOwn(m.serials,source)?m.serials[source]:0
     if(serial<=last)return 'duplicate'
     if(serial>last+1)return 'stale'
-    // A match that goes on by itself takes nobody's word for what happens in it.
-    if(instant>m.now||m.list)return 'invalid'
+    // Only a bound match operator can interrupt a script. Reject a bad
+    // action before discarding any part of the plan.
+    const interrupt=!!m.list
+    if(instant>m.now)return 'invalid'
+    if(interrupt){
+      if(instant!==m.now||!attached(m.def.id)?.intervene?.(m.def.id,e))return 'invalid'
+      const test=reduce(m.rules,pass(m.rules,m.state,instant),e)
+      if(typeof test==='string')return test
+      byHand(m)
+    }
     // From here on the serial is spent, whatever becomes of the event.
     m.serials[source]=serial
     reach(m,instant)
@@ -618,7 +700,8 @@ export function createRules(options:{now:()=>number,saved?:unknown,
     const fresh=kind==='restart'||kind==='ready'
     m.base=fresh?state:base;m.batch=fresh?[]:[...arrived,row]
     if(kind==='contact')noted(m,row)
-    commit(m,state)
+    commit(m,state,1,options.now(),row)
+    if(interrupt&&!over(state.phase))foresee(m,options.now())
     return 'committed'
   }
   /** Keep a contact until it has been judged and can no longer be called. */
@@ -933,7 +1016,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,
       ask:(p:string)=>ask(m,p),
       rate:(by:string,points:0|1|2)=>rate(m,by,points),
       // A storm may hold up a ball game on grass for half an hour. On a street a car goes by whenever it does.
-      suspend:(_reason:string)=>change(m,s=>suspend(s,m.rules.sport==='slo-pitch'?30*60000:m.rules.sport==='ball-hockey'&&!m.rules.organised?year:undefined)),
+      suspend:(_reason:string)=>change(m,s=>suspend(s,attached(m.def.id)?year:m.rules.sport==='slo-pitch'?30*60000:m.rules.sport==='ball-hockey'&&!m.rules.organised?year:undefined)),
       resume:()=>change(m,resume),
       intent(p:string){
         const {x,y,z,yaw,length,width}=def.place,o=spot(m.rules,m.state,p,length,width),c=Math.cos(yaw),s=Math.sin(yaw)
@@ -1008,6 +1091,21 @@ export function createRules(options:{now:()=>number,saved?:unknown,
     })
   }
   const service:SportsRules={
+    bindCompetition(owner,source){
+      if(stopped||provider||!text(owner))throw Error('Competition unavailable')
+      provider=source
+      wake=-Infinity
+      for(const f of finals)if(source.owns(f.id))source.receipt(f)
+      // The save may have been read before its provider was attached.
+      for(const m of live.values())if(source.owns(m.def.id)){
+        const final=source.recorded(m.def.id)
+        if(final){
+          live.delete(m.def.id)
+          if(!finals.some(f=>f.id===final.id))finals.push(final)
+        }else if(m.list)foresee(m,m.list.world,m.list.rates)
+      }
+      return ()=>{if(provider===source){provider=undefined;wake=-Infinity}}
+    },
     rules:id=>book.get(id)??null,
     define(owner,row){
       if(stopped||!text(owner)||!valid(row)||book.has(row.id))throw Error('Invalid or duplicate ruleset '+owner+' '+row?.id)
@@ -1022,8 +1120,9 @@ export function createRules(options:{now:()=>number,saved?:unknown,
       if(!text(owner)||!validDef(def)||!stands(def.place))return {status:'invalid',id}
       const old=live.get(id)
       if(old)return {status:JSON.stringify(old.def)===JSON.stringify(def)?'duplicate':'invalid',id}
-      const one=calendar?.canonical(id)??id
-      if(waiting.has(id)||finals.some(f=>f.id===one)||one!==id&&live.has(one))return {status:'duplicate',id}
+      const one=attached(id)?.canonical(id)??calendar?.canonical(id)??id
+      if(attached(id)&&(owner!=='sports-rules'||id!==one))return {status:'invalid',id}
+      if(attached(id)?.recorded(id)||waiting.has(id)||finals.some(f=>f.id===one)||one!==id&&live.has(one))return {status:'duplicate',id}
       const rules=book.get(dated(def.rules,def.start))
       if(!rules||rules.unconfirmed?.length||def.background&&!(rules.organised&&modelled(rules)))return {status:'invalid',id}
       const line=(k:Side):Line=>{
@@ -1038,7 +1137,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,
       tell(m,'opened')
       return {status:'committed',id}
     },
-    match:id=>(live.get(id)??live.get(calendar?.canonical(id)??id))?.handle??null,
+    match:id=>(live.get(id)??live.get(attached(id)?.canonical(id)??calendar?.canonical(id)??id))?.handle??null,
     league(owner,input){
       const id=typeof input?.id==='string'?input.id:''
       if(stopped)return {status:'disposed',id}
@@ -1077,6 +1176,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,
       const l=leagues.get(id)
       if(l?.rows)return l.rows
       if(l?.def)return standing(l)
+      if(attached(id))return provider!.table(id)
       if(!calendar?.parse(id))return []
       const all=calendar.games(id),results=ontario(id),order=calendar.order(id)
       const rows=table(calendar.teams(id),results,{...order,pending:waitingFor(results)})
@@ -1092,8 +1192,12 @@ export function createRules(options:{now:()=>number,saved?:unknown,
           person!==undefined&&!played(person,o.id)&&!squads?.().some(s=>s.includes(person)))return
         taken.add(o.id);out.push(Object.freeze(o))
       }
+      if(provider)for(const o of provider.results(from,until)){
+        const d=()=>provider!.definition(o.id)
+        add(o,o.league?.split('/')[1],()=>[d().sides.a.players,d().sides.b.players])
+      }
       for(const f of finals){
-        if(f.phase==='abandoned')continue
+        if(f.phase==='abandoned'||attached(f.id))continue
         const id=f.id.replace(/(\/replay)+$/,''),c=calendar?.find(id),l=c?undefined:[...leagues.values()].find(l=>l.def&&id.startsWith(l.id+'/')),g=l&&games(l).find(g=>g.id===id)
         const league=c?tableOf(c):l?.id,m=live.get(f.id)
         const squads=()=>{const d=c?calendar!.def(c):g?fixture(l!,g):m?.def;return d?[d.sides.a.players,d.sides.b.players]:[]}
@@ -1106,7 +1210,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,
         for(let s=first;s<=day0(Math.min(until,options.now()));s++)for(const y of [s,s+1])for(const f of calendar.year(y).matches){const t=tableOf(f);if(t)known.add(t)}
         for(const id of known){
           const l=leagues.get(id)
-          if(l?.rows)continue
+          if(l?.rows||attached(id))continue
           const {names}=calendar.order(id),t=calendar.parse(id)!,rules=calendar.games(id)[0].rules
           for(const r of ontario(id))add({id:r.id,league:id,sport:sportOf(rules),rules,at:r.at,teams:[r.a,r.b],names:[names(r.a),names(r.b)],score:r.score,winner:r.winner,
             ...(r.overtime?{overtime:r.overtime}:{}),...(r.estimated?{estimated:r.estimated}:{})},t.sport,()=>{const f=calendar.find(r.id),d=f&&calendar.def(f);return d?[d.sides.a.players,d.sides.b.players]:[]})
@@ -1125,7 +1229,11 @@ export function createRules(options:{now:()=>number,saved?:unknown,
         .map(m=>({m,d:Math.hypot(distance(m.def.place,x,z),Math.max(0,Math.abs(y-m.def.place.y)-1))}))
         .filter(o=>o.d<=metres).sort((a,b)=>a.d-b.d||(a.m.def.id<b.m.def.id?-1:1)).map(o=>o.m.handle)
     },
-    finals:()=>[...finals],
+    finals(){
+      if(!provider)return [...finals]
+      const all=finals.filter(f=>!attached(f.id))
+      return all.concat(provider.archive()).sort((a,b)=>a.at-b.at||(a.id<b.id?-1:1))
+    },
     talk:person=>text(person)?recall?.talk(person)??[]:[],
     skill:(person,key)=>options.skill?.(person,key)??50,
     drive:(owner,sport,driver)=>{if(stopped)throw Error('Sports are over');return drivers.drive(owner,sport,driver)},
@@ -1214,8 +1322,9 @@ export function createRules(options:{now:()=>number,saved?:unknown,
       if(stopped||!(dt>0)||!Number.isFinite(dt))return
       if(!settled)settle()
       const more=agenda()
+      if(provider)advanceCompetition(provider,options.now())
       // After a long skip results arrive in the order in which the games ended.
-      const mine=[...live.values()].filter(m=>m.def.background&&!over(m.state.phase))
+      const mine=[...live.values()].filter(m=>m.def.background&&!attached(m.def.id)&&!over(m.state.phase))
       for(const m of mine)begin(m)
       const ends=(m:Live)=>m.list?m.list.world+m.list.steps.at(-1)!.at-m.list.from:Infinity
       for(const m of mine.filter(m=>m.list).sort((a,b)=>ends(a)-ends(b)||(a.def.id<b.def.id?-1:1))){
@@ -1225,6 +1334,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,
       }
       for(const m of [...live.values()]){
         if(m.list||mine.includes(m)&&over(m.state.phase))continue
+        if(m.state.phase==='suspended'&&attached(m.def.id))continue
         if(over(m.state.phase)){
           m.after=Math.min(rates,m.after+dt*1000)
           // Its result stays, but nobody can do anything with the match itself any more.
