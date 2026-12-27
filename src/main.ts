@@ -210,7 +210,6 @@ async function start(){
   const canvas=el<HTMLCanvasElement>('scene')
   const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',alpha:false})
   shareSceneUniforms(renderer)
-  clipSurfaces(renderer)
   const mobile=matchMedia('(pointer:coarse)').matches
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFSoftShadowMap
@@ -237,6 +236,7 @@ async function start(){
   const p=new Walker(),phys=new Physics(plan,!!session.local),chase=new Chase(),avatar=new Person(models.student)
   const camera=chase.camera
   const lens=new Lens(renderer,mobile,gfx.inside)
+  clipSurfaces(renderer,lens)
   const terrain=new Terrain(data,ground,gfx)
   session.bind(terrain)
   session.onError=terrain.onError=fail

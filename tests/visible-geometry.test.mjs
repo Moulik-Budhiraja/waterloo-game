@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   Bone,BufferGeometry,DynamicDrawUsage,Float32BufferAttribute,Frustum,Matrix4,Mesh,MeshBasicMaterial,StaticDrawUsage,StreamDrawUsage,
-  MeshDepthMaterial,OrthographicCamera,PerspectiveCamera,Skeleton,SkinnedMesh,Uint16BufferAttribute,Uint32BufferAttribute,Vector3
+  MeshDepthMaterial,OrthographicCamera,PerspectiveCamera,PlaneGeometry,Skeleton,SkinnedMesh,Uint16BufferAttribute,Uint32BufferAttribute,Vector3
 } from 'three'
 import {WebGLAttributes} from 'three/src/renderers/webgl/WebGLAttributes.js'
 import {clipSurfaces,rigidSurface,sourceVersion} from '../src/things/level-of-detail/clip.ts'
@@ -25,20 +25,49 @@ function street(){
   g.setIndex(indices)
   return new Mesh(g,material)
 }
-function renderer(){
+function renderer(lens){
   const submitted=[]
   const renderer={renderBufferDirect(camera,scene,g,m,o,group){
     const {start,count}=g.drawRange
     submitted.push({array:g.index.array.slice(start,start+count),version:g.index.version,group})
     if(m.name==='reject')throw Error('rejected draw')
   }}
-  clipSurfaces(renderer)
+  clipSurfaces(renderer,lens)
   return {submitted,draw(o,c,m=o.material,group=null){
     submitted.length=0
     renderer.renderBufferDirect(c,null,o.geometry,m,o,group)
     return submitted[0]
   }}
 }
+test('contact planes follow the current lens and retain depth and stencil passes',()=>{
+  const lens={localContacts:false}
+  const {draw}=renderer(lens),eye=new PerspectiveCamera(),plane=new MeshBasicMaterial({transparent:true,depthWrite:false})
+  const mesh=new Mesh(new PlaneGeometry(1,1),plane)
+  mesh.userData.contactPlane=true
+  assert.ok(draw(mesh,eye))
+  // A replay can select a detailed contact map before the material is
+  // masked. A nested view may still select a different material.
+  lens.localContacts=true
+  assert.equal(draw(mesh,eye),undefined)
+  assert.ok(draw(mesh,eye,new MeshBasicMaterial({depthWrite:false})))
+  lens.localContacts=false
+  assert.ok(draw(mesh,eye))
+  plane.colorWrite=false
+  assert.equal(draw(mesh,eye),undefined)
+  // A depth or stencil pass may still use the same geometry.
+  for(const key of ['depthWrite','stencilWrite']){
+    plane[key]=true
+    assert.ok(draw(mesh,eye))
+    plane[key]=false
+  }
+  assert.ok(draw(mesh,eye,new MeshDepthMaterial()))
+  mesh.userData.contactPlane=false
+  assert.ok(draw(mesh,eye))
+  mesh.userData.contactPlane=true
+  plane.colorWrite=true
+  assert.ok(draw(mesh,eye))
+})
+
 test('small rigid draws use the current object transform and each camera without repacking',()=>{
   const eye=new PerspectiveCamera(40,1,.1,100),sun=new OrthographicCamera(-9,9,9,-9,.1,100)
   const g=new BufferGeometry(),m=new MeshBasicMaterial(),o=new Mesh(g,m)

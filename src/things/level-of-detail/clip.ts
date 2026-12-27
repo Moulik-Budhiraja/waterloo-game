@@ -216,10 +216,14 @@ function hiddenPiece(p:BufferAttribute,c:Coverage|undefined,frustum:Frustum){
   return !frustum.intersectsBox(cached.box)||c&&occlusion(cached.bounds,0,c.mask,c.planes)===-1
 }
 
-export function clipSurfaces(renderer:WebGLRenderer){
+export function clipSurfaces(renderer:WebGLRenderer,lens?:{readonly localContacts:boolean}){
   const volume=new Frustum(),pose=new Matrix4().makeScale(0,0,0)
   const draw=renderer.renderBufferDirect,matrix=new Matrix4(),stage=staging(),refresh=packing(),owner={}
   renderer.renderBufferDirect=function(camera,scene,g:BufferGeometry,material,o,group){
+    // The ambient field masks the fallback shadow under feet and cars
+    // only while it covers the current view. Keep depth and stencil passes.
+    if(!material.depthWrite&&!material.stencilWrite&&o.userData.contactPlane&&
+      (!material.colorWrite||lens?.localContacts&&(o as import('three').Mesh).material===material))return
     if(o instanceof SkinnedMesh&&outsidePose(o,camera))return
     const part=facets.get(g)
     if(part)return part(renderer,draw,camera,scene,g,material,o,group)
