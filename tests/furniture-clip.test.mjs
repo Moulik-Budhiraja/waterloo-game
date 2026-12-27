@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {context} from './instance-bindings.mjs'
-import {bindFurniture,furnitureBatch} from '../src/things/level-of-detail/furnishings.ts'
+import {bindFurniture,displayBatch,furnitureBatch} from '../src/things/level-of-detail/furnishings.ts'
 
 const all=Array.from({length:24},(_,i)=>i)
 const toward=all.filter(i=>i%3===0),away=all.filter(i=>i%3===1)
@@ -100,4 +100,89 @@ test('an empty view submits nothing and a shared shape can exceed its compact st
   prepare();gpu.upload()
   draw(a,eye,()=>assert.fail('empty view'))
   draw(a,shadow,()=>assert.fail('empty shadow view'))
+})
+
+function shelf(){
+  const scene=new T.Scene(),rooms=new T.Group(),sun=new T.DirectionalLight()
+  const target=new T.WebGLCubeRenderTarget(128),cube=new T.CubeCamera(1.3,330,target)
+  const camera=cube.children[0],eye=new T.PerspectiveCamera()
+  const geometry=new T.BoxGeometry(.012,.012,.012),source=geometry.attributes.position
+  const data=new T.InterleavedBuffer(new Float32Array(source.count*12),12)
+  const position=new T.InterleavedBufferAttribute(data,3,4)
+  for(let i=0;i<source.count;i++)position.setXYZ(i,source.getX(i),source.getY(i),source.getZ(i))
+  geometry.setAttribute('position',position)
+  const material=new T.MeshStandardMaterial({transparent:true,depthWrite:false})
+  const points=[[.125,.125],[0,0],[-.125,.125],[0,.125],[.375,0],[.375,.125]]
+  const mesh=new T.InstancedMesh(geometry,material,points.length)
+  points.forEach(([x,y],i)=>mesh.setMatrixAt(i,new T.Matrix4().makeTranslation(x,y,-16)))
+  mesh.computeBoundingSphere()
+  displayBatch(mesh)
+  rooms.add(mesh);scene.add(rooms,cube)
+  let check
+  const renderer={coordinateSystem:T.WebGLCoordinateSystem,shadowMap:{enabled:false},capabilities:{precision:'highp'},
+    getRenderTarget:()=>target,renderBufferDirect(...args){check(...args)}}
+  bindFurniture(renderer,scene,rooms,eye,sun)
+  const gpu=context([mesh])
+  function prepare(c=camera){
+    scene.updateMatrixWorld();c.updateMatrixWorld()
+    scene.onBeforeRender(renderer,scene,c)
+    gpu.upload()
+  }
+  function draw(indices,c=camera){
+    check=indices?gpu.check(indices):()=>assert.fail('expected an empty shelf')
+    renderer.renderBufferDirect(c,scene,geometry,material,mesh,null)
+    assert.equal(mesh.count,points.length)
+    assert.equal(geometry.attributes.instanceMatrix,undefined)
+  }
+  return {camera,eye,mesh,geometry,target,prepare,draw,data,position,renderer}
+}
+
+test('reflected bottles keep their shelf order and straddling texels on a cropped cube face',()=>{
+  const {camera,eye,mesh,target,prepare,draw}=shelf()
+  prepare()
+  draw([0,2,5])
+  draw([0,1,2,3,4,5],eye)
+  const base=camera.projectionMatrix.clone()
+  target.viewport.set(48,48,32,32)
+  camera.projectionMatrix.premultiply(new T.Matrix4().makeScale(4,4,1))
+  prepare()
+  draw([0,2,5])
+  camera.projectionMatrix.copy(base)
+  draw([0,1,2,3,4,5])
+  target.viewport.set(0,0,128,128)
+  mesh.position.z=-220
+  prepare()
+  draw()
+  mesh.position.z=0
+  prepare(eye)
+  draw([0,1,2,3,4,5],eye)
+})
+
+test('a different target, multisampling, lower precision and edits restore the complete shelf',()=>{
+  const full=[0,1,2,3,4,5]
+  for(const edit of [
+    f=>f.target.samples=4,
+    f=>f.target.viewport.w=32,
+    f=>f.renderer.getRenderTarget=()=>null,
+    f=>f.position.offset=1,
+    f=>f.data.needsUpdate=true,
+    f=>f.mesh.instanceMatrix.needsUpdate=true,
+    f=>f.mesh.matrixWorld.makeTranslation(1,0,0)
+  ]){
+    const f=shelf()
+    f.prepare()
+    f.draw([0,2,5])
+    edit(f)
+    f.draw(full)
+  }
+  const f=shelf()
+  f.prepare()
+  f.draw([0,2,5])
+  f.renderer.capabilities.precision='mediump'
+  f.prepare()
+  f.draw(full)
+  f.renderer.capabilities.precision='highp'
+  f.target.samples=4
+  f.prepare()
+  f.draw(full)
 })
