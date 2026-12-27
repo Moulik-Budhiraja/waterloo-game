@@ -1,4 +1,5 @@
 import {plazaShortcut} from './plaza-shortcut.mjs'
+import {frozenSteps} from './frozen-steps.mjs'
 import {startup} from './startup.mjs'
 import {aim,pullFrontDoor,use} from './aim.mjs'
 import {approachBag,contact,finishCombination,pursue} from './contact.mjs'
@@ -56,11 +57,7 @@ async function open(url,width,height,mobile=false){
   }finally{trace.stop()}
 }
 async function advance(p,n){
-  return p.evaluate(n=>{
-    for(let i=0;i<n;i++)walk.update(1/60)
-    walk.render()
-    return walk.info()
-  },n)
+  return p.evaluate(frozenSteps,{ticks:n})
 }
 // Walk a level aisle from rest. Sample the turn, W movement and braking
 // in the same room so a snap across a partition cannot pass as a route.
@@ -775,26 +772,7 @@ async function desktop(p){
   await p.keyboard.up('w')
   await advance(p,27)
   assert.ok(await p.evaluate(()=>walk.phys.riding))
-  const ride=ticks=>p.evaluate(async ticks=>{
-    const t=walk.transit.trains[0]
-    for(let i=0;i<ticks;i++){
-      const at=t.run.shift.now
-      walk.update(1/24)
-      // Loading a new collision neighbourhood suspends the entire
-      // simulation. Count only ticks that actually ran.
-      if(t.run.shift.now===at){
-        const deadline=performance.now()+15000
-        while(t.run.shift.now===at){
-          if(performance.now()>deadline)throw Error('ION stalled at '+at)
-          await new Promise(requestAnimationFrame)
-          walk.update(1/24)
-        }
-      }
-      if(!walk.phys.riding)throw Error('Ride interrupted at '+at)
-    }
-    walk.render()
-    return t.state.at===1&&t.state.open===1
-  },ticks)
+  const ride=ticks=>p.evaluate(frozenSteps,{ticks,ride:true})
   await p.evaluate(()=>walk.chase.place(walk.transit.trains[0].poses[3].a+Math.PI/2,.047))
   await ride(300)
   await screens(p,'carriage')
