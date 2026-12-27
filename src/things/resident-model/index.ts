@@ -689,7 +689,12 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
     return freeze(Object.keys(state.rows).filter(id=>fact(id,'group-walking-and-formations',group)).sort())
   }
   function save(){
-    const out=structuredClone(state),keys=new Set(out.keys)
+    // Registration produces sorted, unique strings. Reuse those values but
+    // detach the list itself. Restored records may have a different order.
+    const base=state.keys
+    const ordered=!saved||base.every((id,i)=>typeof id==='string'&&id!=='player'&&(!i||base[i-1]<id))
+    const out:Data=ordered?structuredClone({...state,keys:[]}):structuredClone(state)
+    const keys=new Set(out.keys)
     for(const d of Object.values(out.rows)){
       const p=d.profile
       keys.add(p.id);keys.add(p.household);keys.add(key('wallet',p.id))
@@ -699,7 +704,20 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
     for(const e of out.events)keys.add(e.initiator)
     for(const k of Object.keys(out.edges))for(const id of JSON.parse(k))keys.add(id)
     for(const i of Object.values(out.items)){keys.add(i.id);keys.add(i.owner);if(i.holder)keys.add(i.holder)}
-    keys.delete('player');out.keys=[...keys].sort()
+    keys.delete('player')
+    if(ordered){
+      out.keys=base.slice()
+      for(const id of keys){
+        let left=0,right=base.length
+        while(left<right){
+          const mid=Math.floor((left+right)/2)
+          if(base[mid]<id)left=mid+1
+          else right=mid
+        }
+        if(left===base.length||base[left]!==id)out.keys.push(id)
+      }
+      if(out.keys.length!==base.length)out.keys.sort()
+    }else out.keys=[...keys].sort()
     return out
   }
   function unit(id:string,home:number,capacity:number,city:string){

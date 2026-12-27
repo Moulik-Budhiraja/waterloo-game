@@ -13,7 +13,7 @@ const id='resident-model'
 function probe(observe:(enabled:boolean)=>void,service:Residents,store:SaveState,homes:NonNullable<ReturnType<typeof links.get>>['homes']){
   const trace:unknown[]=[]
   const off=service.subscribe(undefined,e=>trace.push(e))
-  return {service,observe,off,trace:()=>structuredClone(trace),status:()=>store.snapshot(id).status,
+  return {service,observe,off,trace:()=>structuredClone(trace),status:()=>store.snapshot(id,'status').status,
     reset:()=>createResidents(1023,homes.town),isolated:createResidents,working,
     snapshot:service.snapshot,advanceTo:service.advanceTo,transact:service.commit,
     async registerLater(result:Promise<Parameters<Residents['register']>>){
@@ -50,10 +50,10 @@ export default {
     if(!link||link.homes.town.people!==ctx.city.workers)throw Error('Missing resident town')
     const {homes}=link,clock=ctx.get<GameClock>('game-clock'),store=ctx.get<SaveState>('save-state')
     const now=()=>Math.floor(clock.now().instant/60000)
-    let status=store.snapshot(id).status
+    let status=store.snapshot(id,'status').status
     const service=createResidents(now(),homes.town,ctx.saved as ReturnType<Residents['save']>,()=>{
       ctx.checkpoint()
-      status=store.snapshot(id).status
+      status=store.snapshot(id,'status').status
       if(status!=='durable')console.warn(id,status)
     },homes.s)
     const session=sessions.get(ctx.plan)
@@ -94,7 +94,7 @@ export default {
       if(service.get(person)?.death===undefined)ctx.onCleanup(service.bind(person,'lester/'+person,body))
     }
     ctx.onCleanup(clock.subscribe(id,e=>service.advanceTo(Math.floor(('reached' in e?e.reached:e.instant)/60000))))
-    ctx.onCleanup(store.watch(id,e=>{status=e.status}))
+    ctx.onCleanup(store.watch(id,e=>{status=e.status},'status'))
     if(link.qa){
       const qa=probe(bodies.observe,service,store,homes)
       probes.set(ctx.city,qa)

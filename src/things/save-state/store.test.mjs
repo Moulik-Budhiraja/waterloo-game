@@ -125,6 +125,37 @@ test('a distant target stops at the first absent own migration edge',()=>{
   assert.equal(f.db.status(id),'unsupported')
 })
 
+test('status readers omit payloads and keep same-status and nested notifications in order',()=>{
+  const descriptor={...owner,accepts:Array.isArray}
+  const f=fixture(undefined,descriptor),ctrl=new AbortController(),api=f.db.connect(ctrl.signal)
+  const put=checkpoints(f.db)(descriptor,assert.fail).write,status=[],full=[]
+  const read=()=>api.snapshot(id,'status')
+  assert.deepEqual(read(),{id,status:'empty'})
+  const off=api.watch(id,s=>{
+    status.push(s)
+    if(status.length===1)put([2])
+  },'status')
+  api.watch(id,s=>full.push(s))
+  put([1]);put([2])
+  f.quota(true);put([3])
+  f.quota(false);put([3])
+  f.deny(true);put([4]);f.deny(false)
+  assert.equal(read().status,'pending')
+  f.disk.set(key,JSON.stringify(row([99])))
+  put([5])
+  assert.deepEqual(full.map(s=>s.record.data[0]),[1,2,3,3,4,4,5])
+  assert.deepEqual(status.map(s=>s.status),['durable','durable','pending','durable','unavailable','pending','conflict'])
+  assert.deepEqual(status,full.map(({record,...rest})=>rest))
+  assert.deepEqual(read(),status.at(-1))
+  full.at(-1).record.data[0]=0
+  assert.deepEqual(api.snapshot(id).record,row([5]))
+  off();put([6])
+  assert.equal(full.length,8)
+  assert.equal(status.length,7)
+  ctrl.abort()
+  assert.throws(read,{name:'AbortError'})
+})
+
 test('one lazy read, detached delivery, nested checkpoints and removal during delivery',()=>{
   let reads=0,raw=JSON.stringify(row([1]))
   const db=createStore([{...owner,accepts:Array.isArray}],()=>({

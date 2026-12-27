@@ -9,9 +9,12 @@ export type Image={format:1,rows:Slot[]}
 type Issue={id:string|null,status:Status|'format'|'duplicate'|'device'}
 export type Result={image:Image|null,issues:Issue[]}
 type Listener=(event:Snapshot)=>void
+// A status-only read or notification omits the detached record. Watchers
+// still hear every change, including new data with the same status.
+type Mode='status'
 export interface SaveState {
-  snapshot(id:string):Snapshot
-  watch(id:string,fn:Listener):()=>void
+  snapshot(id:string,mode?:Mode):Snapshot
+  watch(id:string,fn:Listener,mode?:Mode):()=>void
   capture():Result
   inspect(image:unknown):Result
 }
@@ -49,24 +52,24 @@ export function copyRecord<T>(data:T):T{
   return result as T
 }
 
-export function describe(id:string,entry?:Entry):Snapshot{
+export function describe(id:string,entry?:Entry,mode?:Mode):Snapshot{
   const status=entry?.status??'unregistered'
   const result:Snapshot={id,status}
-  if(entry?.record)result.record=entry.owned?copyRecord(entry.record):structuredClone(entry.record)
+  if(mode!=='status'&&entry?.record)result.record=entry.owned?copyRecord(entry.record):structuredClone(entry.record)
   if(entry?.original!==undefined)result.originalVersion=entry.original
   if(!['empty','durable','upgraded'].includes(status))result.reason=status
   return result
 }
 
 export function channel(){
-  type Subscription={fn:Listener}
+  type Subscription={fn:Listener,mode?:Mode}
   const watchers=new Map<string,Set<Subscription>>()
   const queue:Array<()=>void>=[]
   let delivering=false
-  function watch(id:string,fn:Listener){
+  function watch(id:string,fn:Listener,mode?:Mode){
     let set=watchers.get(id)
     if(!set)watchers.set(id,set=new Set())
-    const sub={fn}
+    const sub={fn,mode}
     set.add(sub)
     return ()=>{
       if(set.delete(sub)&&!set.size)watchers.delete(id)
@@ -81,7 +84,7 @@ export function channel(){
     const recipients=[...set]
     queue.push(()=>{
       for(const sub of recipients)if(set.has(sub)){
-        try{sub.fn(describe(id,next))}catch{console.warn(id,'watch','listener failed')}
+        try{sub.fn(describe(id,next,sub.mode))}catch{console.warn(id,'watch','listener failed')}
       }
     })
     if(delivering)return
@@ -98,15 +101,15 @@ export function channel(){
 
 export function service(signal:AbortSignal,owners:Map<string,Thing>,lookup:(id:string)=>Entry|undefined,
   watch:SaveState['watch'],decode:(owner:Thing,raw:string)=>Entry):SaveState{
-  function snapshot(id:string){
+  function snapshot(id:string,mode?:Mode){
     signal.throwIfAborted()
-    return describe(id,lookup(id))
+    return describe(id,lookup(id),mode)
   }
   return Object.freeze({
     snapshot,
-    watch(id:string,fn:Listener){
-      snapshot(id)
-      return watch(id,fn)
+    watch(id:string,fn:Listener,mode?:Mode){
+      snapshot(id,mode)
+      return watch(id,fn,mode)
     },
     capture():Result{
       signal.throwIfAborted()

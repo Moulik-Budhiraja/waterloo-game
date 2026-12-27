@@ -21,6 +21,25 @@ for(const n of [1,2,3])test('Lester resident case '+n,()=>{
     }
   }
 })
+test('checkpoint keys stay sorted and detached across generated people and unordered restores',()=>{
+  const s=reset(),initial=s.save()
+  const base=initial.keys.slice()
+  initial.keys.reverse()
+  assert.deepEqual(s.save().keys,base)
+  for(const residents of [s,createResidents(1023,town,initial)]){
+    const id=residents.role('city',17123),home=residents.get(id).household,wallet=JSON.stringify(['wallet',id])
+    assert.equal(residents.commit('game',1,{[id]:0},[
+      {kind:'relationship',id,to:'player',delta:{trust:1}},
+      {kind:'skill',id,key:'sport/basketball',value:52}
+    ],'player').status,'committed')
+    const expected=[...new Set([...base,id,home,wallet])].sort(),saved=residents.save()
+    assert.deepEqual(saved.keys,expected)
+    assert.ok(accepts(saved))
+    saved.keys.length=0
+    assert.deepEqual(residents.save().keys,expected)
+  }
+})
+
 test('atomic writes, ordered notifications, stale binding and death',()=>{
   const s=reset(),id='p0003',body={},seen=[]
   const release=s.bind(id,'door',body)
