@@ -142,10 +142,50 @@ export function enters(e:Tree,p:Position,q:Position){
   return (a+t*u)**2+(b+t*v)**2<1
 }
 
+// Most rain surveys cover a 65 by 65 metre square. Keep the live cells
+// in row order too, so each drop can get its column without hashing it.
+class Columns extends Map<number,Cell>{
+  private tiles:(Cell|undefined)[]
+  private left:number
+  private front:number
+  private stride:number
+  constructor(x:number,z:number,radius:number){
+    super()
+    this.left=Math.floor(x-radius);this.front=Math.floor(z-radius)
+    // Keep wider or non-local surveys sparse. In town, subtracting the
+    // corner key gives an exact non-negative row and column offset.
+    this.stride=radius>=0&&radius<=96&&Math.max(Math.abs(x),Math.abs(z))<=1e6?Math.ceil(2*radius)+1:0
+    this.tiles=new Array(this.stride*this.stride)
+  }
+  private slot(k:number){
+    if(!Number.isSafeInteger(k))return -1
+    const n=k-(this.left*100000+this.front),i=Math.floor(n/100000),j=n-i*100000
+    return i>=0&&i<this.stride&&j<this.stride?i*this.stride+j:-1
+  }
+  override set(k:number,cell:Cell){
+    const i=this.slot(k)
+    if(i>=0)this.tiles[i]=cell
+    return super.set(k,cell)
+  }
+  override delete(k:number){
+    const i=this.slot(k)
+    if(i>=0)this.tiles[i]=undefined
+    return super.delete(k)
+  }
+  override clear(){
+    this.tiles.fill(undefined)
+    super.clear()
+  }
+  at(x:number,z:number){
+    const i=x-this.left,j=z-this.front,w=this.stride
+    return i>=0&&i<w&&j>=0&&j<w?this.tiles[i*w+j]:this.get(x*100000+z)
+  }
+}
+
 export class Cover {
   banks=new Map<string,readonly [number,number,number,number]>()
   private water:Face[][]=[]
-  cells=new Map<number,Cell>()
+  readonly cells:Columns
   // Retired meshes can disappear while a rain observer is idle. Only the
   // cell removal information needs to outlive the mesh and its buffers.
   private snapshots=new WeakMap<Mesh,Snapshot>()
@@ -160,6 +200,7 @@ export class Cover {
   readonly radius:number
   constructor(x:number,z:number,radius=32){
     this.x=x;this.z=z;this.radius=radius
+    this.cells=new Columns(x,z,radius)
   }
   private insert(x:number,z:number,X:number,Z:number,high:number,face?:Face,tree?:Tree,room?:Room,keys?:Set<number>){
     const r=this.radius
@@ -290,7 +331,7 @@ export class Cover {
     return this
   }
   top(x:number,z:number){
-    const cell=this.cells.get(key(x,z))
+    const cell=this.cells.at(Math.floor(x),Math.floor(z))
     return cell?heightAt(cell,x,z):-Infinity
   }
   private quadrant(x:number,z:number,h:number){
@@ -305,12 +346,12 @@ export class Cover {
   }
   transmission(p:Position){
     let value=1
-    for(const e of this.cells.get(key(p.x,p.z))?.trees??[])if(enters(e,p,p))value*=1-e.f
+    for(const e of this.cells.at(Math.floor(p.x),Math.floor(p.z))?.trees??[])if(enters(e,p,p))value*=1-e.f
     return value
   }
   above(p:Position,q:Position){
-    const k=key(p.x,p.z)
-    return k===key(q.x,q.z)&&(this.cells.get(k)?.high??-Infinity)<Math.min(p.y,q.y)
+    const x=Math.floor(p.x),z=Math.floor(p.z)
+    return key(x,z)===key(q.x,q.z)&&(this.cells.at(x,z)?.high??-Infinity)<Math.min(p.y,q.y)
   }
   private earlier(a:Face,b:Face){
     if(a.id!==b.id)return a.id<b.id
@@ -343,7 +384,7 @@ export class Cover {
     let next=Infinity,second:Face|undefined
     for(let x=Math.floor(Math.min(p.x,q.x));x<=Math.max(p.x,q.x);x++)
       for(let z=Math.floor(Math.min(p.z,q.z));z<=Math.max(p.z,q.z);z++){
-        const cell=this.cells.get(key(x,z))
+        const cell=this.cells.at(x,z)
         if(!cell||cell.roof<low)continue
         const m=mask(cell,x,z)
         if(m&&high<m.low)continue
@@ -401,7 +442,7 @@ export class Cover {
       extra.hit=undefined
       if(!(extra.amount>=0&&Number.isFinite(extra.amount)))extra=undefined
     }
-    const end=this.cells.get(key(q.x,q.z))
+    const end=this.cells.at(Math.floor(q.x),Math.floor(q.z))
     const low=Math.min(p.y,q.y)
     if(end?.rooms)for(const r of end.rooms)
       if(q.y>=r.y-.05&&q.y<r.y+r.h&&r.inside(...r.toRoom([q.x,q.z])))return true
@@ -409,7 +450,7 @@ export class Cover {
     let faces=false
     for(let x=Math.floor(Math.min(p.x,q.x));x<=Math.max(p.x,q.x);x++)
       for(let z=Math.floor(Math.min(p.z,q.z));z<=Math.max(p.z,q.z);z++){
-        const cell=this.cells.get(key(x,z))
+        const cell=this.cells.at(x,z)
         if(!cell||cell.high<low)continue
         if(cell.roof>=low)faces=true
         for(const e of cell.trees)if(e.f>0&&enters(e,p,q)&&(e.f>=1||(draw??hash(e.row,i,life)/4294967296)<e.f))return true

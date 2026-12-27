@@ -151,3 +151,67 @@ test('weather-system gain enters once, cancellation restores the committed front
   assert.equal(sample().wetness,initial)
   assert.deepEqual(env.trace().failures,[])
 })
+
+test('rain checks shelter and snow without relighting each drop',t=>{
+  const {env,clock,service,layer,p,surface,stop}=scene(t)
+  const face={...p,surface:undefined,normal:[0,1,0],level:'ground',part:'path',code:4,triangle:'court/1'}
+  let lamps=0,fields=0
+  env.register('street','light',(_,p)=>{if(p)lamps++;return {light:.2}})
+  const pick=({exposure,snowDepthM})=>({exposure,snowDepthM})
+  const compare=(hit=face)=>{
+    const a=pick(service.impact(hit))
+    assert.deepEqual(a,pick(service.sample(hit)))
+    return a
+  }
+  assert.deepEqual(pick(service.impact(face)),{exposure:'open',snowDepthM:0})
+  assert.equal(lamps,0)
+  // Even the first impact registers a correction target.
+  service.correct([{surface,values:{snowDepthM:.04}}])
+  assert.equal(compare().snowDepthM,.04)
+  assert.equal(lamps,2)
+  env.replacePins('local',{local:[{surface,values:{snowDepthM:0}}]})
+  assert.equal(compare().snowDepthM,0)
+  env.clearPins('local')
+  service.correct([{surface,values:null}])
+  const reads=[]
+  const off=service.contribute('pool','wetness',h=>{
+    reads.push(h)
+    assert.throws(()=>env.at(p))
+    return h.A*.3
+  })
+  const drift=service.contribute('snow','snowDepthM',h=>h.B*.03,{fullField:true})
+  for(const exposure of ['open','covered','inside','unknown']){
+    env.supply(surface,exposure==='unknown'?undefined:{exposure})
+    assert.deepEqual(compare(),{exposure,snowDepthM:(exposure==='open'||exposure==='unknown')?.03:0})
+    assert.deepEqual(reads.at(-2),reads.at(-1))
+    assert.deepEqual(layer.contacts.get(surface),{wetness:reads.at(-1).A*.3})
+  }
+  assert.equal(reads.length,8)
+  const plank={...face,level:'deck-3',part:'plank',y:8}
+  env.supply('deck-3/plank',{exposure:'open'})
+  assert.equal(compare(plank).snowDepthM,.03)
+  off();drift()
+  assert.equal(layer.contacts.size,0)
+  env.supply(surface,{exposure:'open'})
+  let clear=true
+  service.contribute('field','ice',()=>{fields++;return clear?null:.3},{fullField:true,bare:()=>clear})
+  service.impact(face)
+  assert.equal(fields,0)
+  clear=false
+  compare()
+  assert.equal(fields,2)
+  env.capture({snowDepthM:.17})
+  env.refresh()
+  assert.equal(compare().snowDepthM,.17)
+  env.release()
+  clear=true
+  for(const precipitation of ['snow','freezingRain','rain','none']){
+    env.replacePins('season',{celsius:-2,precipitation})
+    clock.step(.5);env.refresh()
+    compare()
+    compare({...face,normal:[1,.3,0]})
+  }
+  assert.throws(()=>service.impact({...face,normal:[0,0,0]}))
+  stop()
+  assert.throws(()=>service.impact(face),{name:'AbortError'})
+})

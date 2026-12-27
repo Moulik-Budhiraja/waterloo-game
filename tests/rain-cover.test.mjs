@@ -371,3 +371,37 @@ test('the slanted drop and extended landing ray can hit different triangles',()=
   assert.equal(grid.landing(p,point(.2,.75,.2),probe),null)
   assert.equal(new Cover(0,0).landing(p,end,probe),null)
 })
+
+test('the rain column index follows mesh moves, tree removal, and sparse cells',()=>{
+  for(const radius of [0,4.5,32,124]){
+    const g=new Cover(-12.25,-994.75,radius),mesh=panel(2),root=new Group()
+    mesh.position.set(g.x,2,g.z)
+    root.add(mesh)
+    const survey=trees=>g.load(new Set([root]),null,trees)
+    function verify(){
+      for(let x=-25;x<-3;x++)for(let z=-1002;z<-988;z++)
+        assert.equal(g.cells.at(x,z),g.cells.get(x*100000+z))
+    }
+    survey([{...tree,x:g.x,z:g.z}])
+    verify()
+    assert.ok(Math.abs(g.top(g.x,g.z)-2)<1e-12)
+    const cell=g.cells.get(-13*100000-995)
+    mesh.position.x+=6
+    mesh.position.y+=2
+    survey([])
+    assert.equal(g.top(g.x,g.z),-Infinity)
+    verify()
+    root.clear()
+    survey([])
+    assert.equal(g.cells.size,0)
+    const outside=-23*100000-992
+    g.cells.set(outside,cell)
+    verify()
+    g.cells.delete(outside)
+    verify()
+    g.cells.set(-13*100000-995,cell)
+    verify()
+    g.cells.clear()
+    verify()
+  }
+})

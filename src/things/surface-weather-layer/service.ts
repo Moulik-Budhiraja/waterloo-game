@@ -182,17 +182,44 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:(p:Point)=>It
     if(active.rows[last].supply!==0||active.start()!==last)return
     const peak=snow.sample(1,1)
     if(peak.ice!==0||peak.snowDepthM!==0)return
+    if(!emptyFields(p))return
+    unit(p.normal)
+    return {wetness:0,snowDepthM:0,ice:0,frost:0}
+  }
+  function emptyFields(p:Hit){
     reading=true
     try{
       for(const writer of writers.values()){
         if(!writer.field||writer.bare?.(p.x,p.z,p.part!)!==true)return
       }
     }finally{reading=false}
-    unit(p.normal)
-    return {wetness:0,snowDepthM:0,ice:0,frost:0}
+    return true
   }
   const service={
     sample,
+    // Rain contacts need shelter and snow. Preserve the live specialists
+    // and their contact records, without tracing lamps or sunlight.
+    impact(p:Hit){
+      check()
+      if(!p.level||!p.part||!p.normal||p.surface||p.rest||p.object)return sample(p)
+      const surface=p.level==='ground'?ground(p.x,p.z):p.level+'/'+p.part
+      return env.readGround({...p,surface},(s,exposure,air)=>{
+        if(s!==city)return
+        // A wet face may still be free of snow. Only the open horizontal
+        // maximum is needed when every field certifies this patch.
+        if(p.level==='ground'&&!paths.size&&!contacts.has(surface)&&
+          snow.sample(1,1).snowDepthM===0&&emptyFields(p)){
+          unit(p.normal)
+          observed=true
+          if(exposure!=='unknown')known.add(surface)
+          return {exposure,snowDepthM:0}
+        }
+        const hit=model({...p,surface},s,active,exposure,air)
+        const {values}=replacements(hit)
+        if(exposure!=='unknown')known.add(surface)
+        return {exposure,snowDepthM:values.snowDepthM??hit.snowDepthM}
+      },undefined,city.celsius<=0&&city.humidityPct>80&&city.cloud<1)??sample(p)
+    },
     // Rooted plants need only the four deposits. Frost depends on the
     // local sun and wind even if the city centre has no frost.
     coating(p:Hit){

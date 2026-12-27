@@ -60,7 +60,8 @@ export function receivers(ctx:Context,ground:Surfaces,surface:SurfaceWeather,wat
     const floor=support.level==='ground'?ctx.plan.floor(x,z):support.y
     if(Math.abs(y-floor)<=.00201&&Math.abs(support.y-floor)>.01)p.y=floor
     const {level,part,code}=support
-    const film=surface.sample({x,y:p.y,z,normal,part,level,code,triangle:face.id})
+    const hit={x,y:p.y,z,normal,part,level,code,triangle:face.id}
+    const film=surface.impact?surface.impact(hit):surface.sample(hit)
     if(!film||film.exposure!=='open')return null
     const {kind}=materials.at({...support,y,normal})
     if(!splashes(kind,normal.y,film.snowDepthM))return null
@@ -72,7 +73,7 @@ export function receivers(ctx:Context,ground:Surfaces,surface:SurfaceWeather,wat
     if(water.readers.size||grid.blocked!==Cover.prototype.blocked||grid.above!==Cover.prototype.above)return false
     const x=Math.floor(b.x),z=Math.floor(b.z)
     if(x!==Math.floor(a.x)||z!==Math.floor(a.z))return false
-    const cell=grid.cells.get(x*100000+z)
+    const cell=grid.cells.at(x,z)
     return !cell?.rooms&&(cell?.high??-Infinity)<Math.min(a.y,b.y-extension)
   }
   builtIn.add(land)
