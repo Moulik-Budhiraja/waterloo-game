@@ -47,6 +47,32 @@ test('fixed-point parts preserve painter order, boundaries, holes and ownership'
  assert.equal(page.resolve(-10,5),chosen)
 })
 
+test('repeated scans of long outlines retain edge ties, holes and crowded crossings',()=>{
+ const loop=(x,z,r,n)=>Array.from({length:n},(_,j)=>{
+  const a=j*2*Math.PI/n
+  return [Math.round((x+r*Math.sin(a))*1e5)/1e5,Math.round((z+r*Math.cos(a))*1e5)/1e5]
+ })
+ // Start at an exact integer height so queries straddle both band boundaries.
+ const ring=loop(-128,100,95,60),hole=loop(-128,100,18,36).reverse()
+ const teeth=Array.from({length:40},(_,i)=>[-188+i*3,i%2?120:80])
+ const parts=[
+  {id:'field',code:4,rank:2,ring,holes:[hole]},
+  {id:'edge',code:3,rank:1,ring:[...teeth,[-71,75],[-188,75]],holes:[]}
+ ]
+ const bytes=encode(parts),page=new Atlas('-1_0',bytes)
+ new Uint8Array(bytes).fill(0)
+ function check(x,z){
+  const i=parts.findLastIndex(p=>inRing(x,z,p.ring)&&!p.holes.some(h=>inRing(x,z,h)))
+  assert.equal(page.resolve(x,z),i<0?turf:page.parts[i])
+ }
+ for(const p of parts)for(const line of [p.ring,...p.holes]){
+  for(const [x,z] of line)for(const d of [0,-1e-11,1e-11])check(x+d,z-d)
+ }
+ for(const z of [100,99,101.99999,102,103,80,79.99999,80.00001,118,120,100]){
+  for(let x=-226;x<=-30;x+=.25)check(x,z)
+ }
+})
+
 test('mesh builds discard edge grids and recover both diagonals, with reversed repeats removed',async()=>{
  const a=[-8,0],b=[-2,6],c=[-8,6],d=[-2,0]
  const parts=[[a,b,d],[b,a,c],[c,d,a]].map((ring,rank)=>({id:'road',rank,code:5,ring}))

@@ -9,6 +9,45 @@ export const turf:Part={ring:[],code:1,id:'lawn'}
 type Edge=[Pt,Pt]
 const same=(a:Pt,b:Pt)=>a[0]===b[0]&&a[1]===b[1]
 
+// A run of neighbouring probes along a curb or across a terrain tile
+// usually visits the same long rings. Each page keeps at most 2 KiB of
+// offsets into the original survey. A collision replaces one entire row.
+class SurveyView extends DataView {
+ rows?:Int32Array
+ candidates(start:number,end:number,z:number){
+  const rows=this.rows??=new Int32Array(16*32),base=((start>>4)&15)*32
+  // Mark the first visit with -start. Build only on a second nearby
+  // probe so isolated queries can use a single pass over the ring.
+  if((rows[base]!==start&&rows[base]!==-start)||z<rows[base+1]||z>=rows[base+2]){
+   const row=Math.floor(z)
+   rows[base]=-start;rows[base+1]=row-1;rows[base+2]=row+2
+   return -1
+  }
+  if(rows[base]===start)return base
+  rows[base]=start
+  // Intersect the stored half-open band in fixed-point units. Integer
+  // metre boundaries are exact in both representations.
+  const hi=rows[base+2]*1e5,lo=rows[base+1]*1e5
+  let prev=this.getInt32(end-4,true),size=base+4
+  for(let at=start+4;at<end;at+=8){
+   const next=this.getInt32(at+4,true)
+   if(next!==prev&&(next<hi||prev<hi)&&(next>lo||prev>lo)){
+    // Dense outlines still use the full crossing test.
+    if(size===base+32){size=-1;break}
+    rows[size++]=at
+   }
+   prev=next
+  }
+  rows[base+3]=size
+  return base
+ }
+}
+
+function crosses(data:DataView,x:number,z:number,a:number,b:number,az:number,bz:number){
+ const ax=data.getInt32(a,true)/1e5,bx=data.getInt32(b,true)/1e5
+ return x<(bx-ax)*(z-az)/(bz-az)+ax
+}
+
 // Keep one copy of the fixed-point plan. Only the flight painter and
 // mesh compiler need coordinate pairs. Point queries read crossings directly.
 class SurveyPart implements Part {
@@ -19,10 +58,10 @@ class SurveyPart implements Part {
  #top:number
  #right:number
  #bottom:number
- #data:DataView
+ #data:SurveyView
  #start:number
  #rings:number
- constructor(id:string,code:number,rank:number,data:DataView,start:number,n:number,rect:Rect){
+ constructor(id:string,code:number,rank:number,data:SurveyView,start:number,n:number,rect:Rect){
   this.id=id;this.code=code;this.rank=rank
   this.#left=rect[0];this.#top=rect[1];this.#right=rect[2];this.#bottom=rect[3]
   this.#data=data;this.#start=start;this.#rings=n
@@ -50,15 +89,30 @@ class SurveyPart implements Part {
   const view=this.#data
   let off=this.#start
   for(let j=0;j<this.#rings;j++){
-   const end=off+4+view.getInt32(off,true)*8
-   let hit=false,bz=view.getInt32(end-4,true)/1e5,prev=end-8
-   for(off+=4;off<end;off+=8){
-    const az=view.getInt32(off+4,true)/1e5
-    if((az>z)!==(bz>z)){
-     const ax=view.getInt32(off,true)/1e5,bx=view.getInt32(prev,true)/1e5
-     if(x<(bx-ax)*(z-az)/(bz-az)+ax)hit=!hit
+   const count=view.getInt32(off,true),end=off+4+count*8
+   // Only store offsets representable as positive signed words.
+   const base=count>24&&end<=0x7fffffff&&typeof x==='number'&&typeof z==='number'?view.candidates(off,end,z):-1
+   const rows=view.rows
+   let hit=false
+   if(rows&&base>=0&&rows[base+3]>=0){
+    for(let i=base+4,limit=rows[base+3];i<limit;i++){
+     const k=rows[i],prev=k===off+4?end-8:k-8
+     const az=view.getInt32(k+4,true)/1e5,bz=view.getInt32(prev+4,true)/1e5
+     if((az>z)!==(bz>z)&&crosses(view,x,z,k,prev,az,bz))hit=!hit
     }
-    bz=az;prev=off
+    off=end
+   }else{
+    // Compare integer endpoints with the greatest fixed-point value
+    // at or below z. Decode the nearest tick to settle rounding ties
+    // exactly as the floating-point comparison does on the cached path.
+    let cut=Math.round(z*1e5)
+    if(cut/1e5>z)cut--
+    let bz=view.getInt32(end-4,true),prev=end-8
+    for(off+=4;off<end;off+=8){
+     const az=view.getInt32(off+4,true)
+     if((az>cut)!==(bz>cut)&&crosses(view,x,z,off,prev,az/1e5,bz/1e5))hit=!hit
+     bz=az;prev=off
+    }
    }
    if(j===0?!hit:hit)return false // Inside the outer ring and outside every hole.
   }
@@ -79,7 +133,7 @@ export class Atlas {
   this.splits=splits
   // A caller can reuse or transfer its input after the page is decoded.
   buffer=buffer.slice(0)
-  const view=new DataView(buffer),decoder=new TextDecoder()
+  const view=new SurveyView(buffer),decoder=new TextDecoder()
   let off=0
   function int(){const n=view.getInt32(off,true);off+=4;return n}
   const tag=int(),x=int(),z=int(),count=int()
