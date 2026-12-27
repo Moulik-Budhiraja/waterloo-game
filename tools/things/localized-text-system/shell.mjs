@@ -50,7 +50,7 @@ export function project(html){
     !used.has('shell.boot.loading')||!used.has('shell.boot.retry'))throw Error('Missing shell fields')
   if(source.match(/<script id="boot-copy">[\s\S]*?<\/script>/g)?.length!==1)throw Error('Missing or duplicate boot projection')
   early.failure=values('shell.boot.connection')
-  const script='('+boot.toString()+')('+accepts.toString().replace(/ +(?=\)|\n|\{)/g,'')+','+JSON.stringify(early).replaceAll('<','\\u003c')+')'
+  const script='('+boot.toString()+')('+accepts.toString().replace(/ +(?=\)|\r?\n|\{)/g,'')+','+JSON.stringify(early).replaceAll('<','\\u003c')+')'
   return source.replace(/<script id="boot-copy">[\s\S]*?<\/script>/,()=>'<script id="boot-copy">'+script+'</script>')
 }
 export function verifyShell(){

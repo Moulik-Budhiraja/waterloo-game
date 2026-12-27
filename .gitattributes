@@ -1,0 +1,2 @@
+# These published JSON pages are fetched and checked by byte digest.
+public/assets/things/campus-building-registry/**/*.json text eol=lf

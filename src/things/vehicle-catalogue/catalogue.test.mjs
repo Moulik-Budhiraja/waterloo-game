@@ -8,14 +8,19 @@ import {descriptor,bundled} from './index.ts'
 import {prices} from '../economy/prices.ts'
 import {placements,identity} from '../vehicle-framework/index.ts'
 
-async function probe(){
+async function probe(saved){
   const controller=new AbortController()
   const store={snapshot:()=>({status:'empty'}),watch:()=>()=>{}}
   const market=prices(()=>{},[])
-  const {service,save}=await descriptor(bundled).setup({signal:controller.signal,onCleanup(){},
+  const {service,save}=await descriptor(bundled).setup({saved,signal:controller.signal,onCleanup(){},
     get:id=>id==='save-state'?store:market})
   return {service,save,controller}
 }
+test('only the previous cycles export migrates to the rebuilt catalogue',async()=>{
+  const prior={release:3,digest:'fa1e618fff02be72b4bf5480ab90d1d8e317e02b6ff0d5043bb2f74905e90f59'}
+  assert.deepEqual((await probe(prior)).save(),{release:3,digest:latest})
+  assert.equal((await probe({...prior,digest:'0'.repeat(64)})).save,undefined)
+})
 test('stable canonical rows and pinned digest',async()=>{
   assert.equal(await digestOf(build(1,legacy().reverse())),digest)
   for(const n of [-1,0,.5,NaN,2**53])assert.throws(()=>build(n,legacy()))

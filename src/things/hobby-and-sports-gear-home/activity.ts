@@ -17,11 +17,11 @@ type RecordState={model:string,revision:number,fraction:number,stop:number,cycle
 export type Saved={records:Record<string,RecordState>,receipts:Record<string,string[]>}
 export function accepts(data:unknown):data is Saved{
   const s=data as Saved
-  const record=(o:unknown)=>!!o&&typeof o==='object'&&!Array.isArray(o)
-  return !!s&&record(s.records)&&record(s.receipts)&&
+  const isRecord=(o:unknown)=>!!o&&typeof o==='object'&&!Array.isArray(o)
+  return !!s&&isRecord(s.records)&&isRecord(s.receipts)&&
     Object.values(s.receipts).every(a=>Array.isArray(a)&&a.every(t=>typeof t==='string'))&&
     Object.values(s.records).every(r=>!!r&&typeof r.model==='string'&&[0,1].includes(r.stop)&&
-      Number.isFinite(r.fraction)&&r.fraction>=0&&r.fraction<=1&&r.lines<=10&&r.feed<20&&record(r.positions)&&
+      Number.isFinite(r.fraction)&&r.fraction>=0&&r.fraction<=1&&r.lines<=10&&r.feed<20&&isRecord(r.positions)&&
       [r.revision,r.cycles,r.lines,r.feed,2*r.turn,...Object.values(r.positions)].every(n=>Number.isSafeInteger(n)&&n>=0))
 }
 const clamp=(t:number)=>Math.max(0,Math.min(t,1))

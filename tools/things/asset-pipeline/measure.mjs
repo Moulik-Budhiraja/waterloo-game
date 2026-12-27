@@ -31,7 +31,7 @@ function sorted(x){
   if(Array.isArray(x))return x.map(sorted)
   return x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,sorted(x[k])])):x
 }
-export function unpack(b,legacy=false){
+export function unpack(b,legacy=false,recipe){
   const u=i=>b.readUInt32LE(i),n=u(12),start=28+n
   check(u(0)===0x46546c67&&u(4)===2&&u(8)===b.length&&u(16)===0x4e4f534a&&u(start-4)===0x004e4942&&start+u(start-8)===b.length,'GLB',b.length,u(8))
   const g=JSON.parse(b.subarray(20,20+n))
@@ -43,17 +43,55 @@ export function unpack(b,legacy=false){
     const off=v.byteOffset??0
     check(v.buffer===0&&off>=0&&v.byteLength>0&&off+v.byteLength<=bin.length,'bufferView',v,bin.length)
   }
-  for(const a of g.accessors){
+  for(const [index,a] of g.accessors.entries()){
     const v=g.bufferViews[a.bufferView],off=a.byteOffset??0
     const size=({5120:1,5121:1,5122:2,5123:2,5125:4,5126:4})[a.componentType]
-    const width=size*({SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16})[a.type],stride=v.byteStride??width
-    check(!a.sparse&&Number.isInteger(a.count)&&a.count>0&&off>=0&&off%size===0&&stride>=width&&stride%size===0&&off+(a.count-1)*stride+width<=v.byteLength,'accessor',a,v.byteLength)
+    const width=size*({SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16})[a.type],stride=v?.byteStride??width
+    // Blender uses sparse, zero-based deltas on cloth morph targets. Never
+    // accept sparse base geometry: the catalogue measures its dense streams.
+    if(a.sparse){
+      const {indices,values,count}=a.sparse
+      const morph=g.meshes?.some(m=>m.primitives.some(p=>p.targets?.some(t=>Object.values(t).includes(index))))
+      const bytes=({5121:1,5123:2,5125:4})[indices.componentType]
+      check(legacy&&morph&&a.bufferView===undefined&&off===0&&a.type==='VEC3'&&size===4&&a.componentType===5126&&
+        Number.isSafeInteger(a.count)&&Number.isSafeInteger(count)&&count>0&&count<=a.count&&bytes,'sparse morph',index,'float deltas')
+      const start=(part,size,width)=>{
+        const view=g.bufferViews[part.bufferView],offset=part.byteOffset??0
+        check(view&&!view.byteStride&&Number.isInteger(offset)&&offset>=0&&offset+width*count<=view.byteLength&&
+          ((view.byteOffset??0)+offset)%size===0,'sparse view',part,'packed')
+        return (view.byteOffset??0)+offset
+      }
+      const ids=start(indices,bytes,bytes),data=start(values,size,width)
+      let previous=-1
+      for(let i=0;i<count;i++){
+        const id=bin.readUIntLE(ids+i*bytes,bytes)
+        check(id>previous&&id<a.count,'sparse index',id,a.count)
+        previous=id
+        for(let j=0;j<width;j+=4)check(Number.isFinite(bin.readFloatLE(data+i*width+j)),'sparse delta',id,'finite')
+      }
+      continue
+    }
+    check(v&&Number.isInteger(a.count)&&a.count>0&&off>=0&&off%size===0&&stride>=width&&stride%size===0&&off+(a.count-1)*stride+width<=v.byteLength,'accessor',a,v?.byteLength)
     if(a.componentType===5126)for(let i=0;i<a.count;i++)for(let j=0;j<width;j+=4){
       const f=bin.readFloatLE((v.byteOffset??0)+off+i*stride+j)
       check(Number.isFinite(f),'float',f,'finite')
     }
   }
-  for(const skin of g.skins??[])for(const j of skin.joints)check(g.nodes[j]&&(legacy||g.nodes[j].name.startsWith('joint__')),'unbound bone',j,'joint')
+  const declared=new Set(recipe?.joints.map(j=>j.id))
+  for(const skin of g.skins??[]){
+    check(skin.joints.length&&new Set(skin.joints).size===skin.joints.length,'skin joints',skin.joints,'unique')
+    for(const j of skin.joints){
+      const name=g.nodes[j]?.name
+      // The original animal rig binds its manifest IDs without a prefix.
+      const id=name?.startsWith('joint__')?name.slice(7):recipe?.item==='animal-rigs-and-locomotion'?name:null
+      check(g.nodes[j]&&(legacy||id&&(!recipe||declared.has(id))),'unbound bone',name??j,'declared joint')
+    }
+    if(skin.inverseBindMatrices!==undefined){
+      const bind=g.accessors[skin.inverseBindMatrices]
+      check(bind?.type==='MAT4'&&bind.componentType===5126&&bind.count===skin.joints.length,'bind matrices',bind?.count,skin.joints.length)
+    }
+  }
+  for(const n of g.nodes)if(n.skin!==undefined)check(g.skins?.[n.skin]&&g.meshes?.[n.mesh],'skin binding',n.name,'skin and mesh')
   return {g,bin,canonical:sha(JSON.stringify(sorted(g))+sha(bin))}
 }
 // Weld attribute seams by exact position and check signed volume per connected shell.
@@ -95,7 +133,7 @@ export function shells(geometry,sheet){
 }
 const parse=b=>new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.length),'')
 export async function measure(recipe,dir,name,level){
-  const b=readFileSync(dir+'/'+name),{g,bin,canonical}=unpack(b)
+  const b=readFileSync(dir+'/'+name),{g,bin,canonical}=unpack(b,false,recipe)
   const limit=limits[recipe.budget][2],textures=new Map()
   for(const image of g.images??[]){
     const view=g.bufferViews[image.bufferView],offset=view?.byteOffset??0
@@ -154,6 +192,15 @@ export async function measure(recipe,dir,name,level){
     const key='socket__'+s.id
     check(names.delete(key),'socket',key,'exported')
     socket(scene.getObjectByName(key).getWorldPosition(new Vector3()).toArray(),s.center)
+  }
+  for(const skin of g.skins??[]){
+    for(const j of skin.joints){
+      check(g.nodes[j].mesh===undefined&&scene.getObjectByName(g.nodes[j].name)?.isBone,'joint',g.nodes[j].name,'bound bone')
+      names.delete(g.nodes[j].name)
+    }
+    // Only consume a non-rendering wrapper actually parenting this skin.
+    const armature=g.nodes.find(n=>n.name==='skeleton')
+    if(armature&&armature.mesh===undefined&&armature.children?.length&&armature.children.every(i=>skin.joints.includes(i)))names.delete(armature.name)
   }
   check(!names.size,'extra nodes',[...names],[])
   budget(indices,draws,recipe.budget,level)

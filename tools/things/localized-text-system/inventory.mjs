@@ -81,7 +81,7 @@ export function inspect(file,source,add){
   visit(root)
 }
 
-function paths(root){return readdirSync(root,{recursive:true}).sort().map(file=>join(root,file))}
+function paths(root){return readdirSync(root,{recursive:true}).map(file=>join(root,file).replaceAll('\\','/')).sort()}
 // The only authored static HTML is a generated projection. Bindings and
 // decorative close glyphs carry no translatable wording.
 function inspectShell(html,add){

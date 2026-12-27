@@ -1,6 +1,6 @@
 // A directory pin never creates a door. Measure the actual Layout opening,
 // remembering unpaired wall observations without granting travel or access.
-import {readFileSync} from 'node:fs'
+import {existsSync,readFileSync} from 'node:fs'
 import {Plan} from '../../../src/layout.ts'
 import {Ground} from '../../../src/height.ts'
 import {distSq} from '../../../src/geo.ts'
@@ -12,6 +12,16 @@ const cm=x=>Math.round(x*100)/100
 const coords=(x,z)=>[cm(x),cm(z)]
 const token=id=>String(id).replace(/^-/,'neg-')
 const reference=key=>owner+'/entrances/'+key
+// V8's trigonometry differs by a last bit across platforms. Keep the survey's
+// existing encoding only for numerically identical headings. Otherwise a one-ulp
+// difference changes the content address of the entire campus directory.
+const survey=new URL('./placements/entrances/campus.json',import.meta.url)
+const headings=new Map((existsSync(survey)?JSON.parse(readFileSync(survey)):[]).map(r=>[r.id,r.properties.yaw]))
+function heading(key,yaw){
+ const stored=headings.get(key)
+ const angle=Math.atan2(Math.sin(yaw),Math.cos(yaw))
+ return Number.isFinite(stored)&&Math.abs(stored-angle)<=2*Number.EPSILON*Math.max(1,Math.abs(angle))?stored:angle
+}
 function planSurvey(){
  const land=asset('ground.bin'),data=JSON.parse(asset('campus.json'))
  data.assembly=JSON.parse(asset('assembly.json'))
@@ -78,7 +88,7 @@ export function openings({directory,entrances,audit}){
    const key=prefix+(m?m.j:'door-'+d.edge+'-'+i)
    const prior=old.get(key)?.properties.attributes
    const offset=t=>coords(d.x+Math.sin(d.yaw)*t,d.z+Math.cos(d.yaw)*t)
-   const facing=Math.atan2(Math.sin(d.yaw),Math.cos(d.yaw))
+   const facing=heading(key,d.yaw)
    const verified=onWall&&(edge.door===d||l.outlets?.includes(d))
    const fit={threshold:offset(0),outside:offset(.65),inside:offset(-.65),facing:facing===Math.PI?-Math.PI:facing,
     width:cm(d.w),wallGap:Number.isFinite(gap)?cm(gap):null,layout:b.id,edge:d.edge,

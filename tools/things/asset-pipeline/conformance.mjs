@@ -18,6 +18,14 @@ export function conformance(path,g,bin,nodes,records,model){
       defects.push({reason:'Invalid motion-only export'})
     return {defects,textures:[]}
   }
+  if(!g.meshes&&g.animations?.length&&/^assets\/things\/sitting-leaning-lying-poses\/(seats|transfers)-v1\.glb$/.test(path)){
+    for(const animation of g.animations)for(const channel of animation.channels){
+      const sampler=animation.samplers[channel.sampler]
+      if(!g.nodes[channel.target.node]||!g.accessors[sampler?.input]||!g.accessors[sampler?.output])
+        defects.push({reason:'Invalid pose track',clip:animation.name})
+    }
+    return {defects,textures:[]}
+  }
   const slots=model?.asset.slots??[]
   function attribute(index){
     const a=g.accessors[index],v=g.bufferViews[a.bufferView]
@@ -50,6 +58,11 @@ export function conformance(path,g,bin,nodes,records,model){
     for(const [pi,p] of mesh.primitives.entries()){
       const geo=new BufferGeometry(),position=attribute(p.attributes.POSITION)
       positions.push(position)
+      if(p.mode===0){
+        for(const index of [p.attributes._INDEX,...p.targets.flatMap(t=>Object.values(t))])
+          if(g.accessors[index]?.count!==position.count)defects.push({reason:'Invalid morph lookup',index})
+        continue
+      }
       geo.setAttribute('position',position)
       if(p.attributes.NORMAL!==undefined)geo.setAttribute('normal',attribute(p.attributes.NORMAL))
       if(p.indices!==undefined)geo.setIndex(attribute(p.indices))
