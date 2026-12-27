@@ -22,7 +22,7 @@ type Walk={update:(dt:number,snap?:boolean)=>void,render:()=>void,chase:{distanc
 const game=()=>(window as unknown as {walk:Walk}).walk
 // A missing or retired rig has no measured palm transform. The solver uses
 // Infinity to reject that fit. Keep the status and any actual measurements.
-function fitTrace(f:NonNullable<Pickup['lastFit']>){
+export function fitTrace(f:NonNullable<Pickup['lastFit']>){
   if(f.status!=='missing'&&f.status!=='stale')return f
   const measured=(n:number)=>n===Infinity?null:n
   return {...f,position:measured(f.position),angle:measured(f.angle),gap:measured(f.gap)}

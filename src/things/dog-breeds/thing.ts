@@ -14,6 +14,17 @@ import {fixture} from './fixture.ts'
 import {walks} from './walk.ts'
 import {resolve,type Choices,type Dog} from './profile.ts'
 
+function recordTrace(dog:Dog){
+  return {...dog,row:dog.row??null,ownerMass:dog.ownerMass??null}
+}
+function eventTrace(e:unknown){
+  if(e&&typeof e==='object'){
+    if('reason' in e)return {...e,reason:e.reason??null}
+    if('point' in e)return {...e,point:e.point??null}
+  }
+  return e
+}
+
 function discard(group?:Group){
   group?.removeFromParent()
   group?.traverse(o=>{
@@ -241,7 +252,14 @@ export default {
           qa.stage([{row}])
           return {row}
         },
-        ready:id=>qa.ready(id||'proof'),observe:qa.observe,dispose:qa.dispose
+        ready:id=>qa.ready(id||'proof'),
+        observe(){
+          const v=qa.observe(),w=v.walk
+          const walk=w?.record?{...w,record:recordTrace(w.record),reason:w.reason??null,
+            lead:w.lead??null,root:w.root??null,state:w.state??null}:w??null
+          return {...v,walk,state:v.state??null,events:v.events.map(eventTrace),records:v.records.map(recordTrace)}
+        },
+        dispose:qa.dispose
       }))
     }
     // The behaviour owner must first withdraw its legacy contact writer

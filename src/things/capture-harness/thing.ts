@@ -16,9 +16,10 @@ export function registerCapture(id:string,adapter:Adapter){
   adapters.set(id,adapter)
   return ()=>{if(adapters.get(id)===adapter)adapters.delete(id)}
 }
-function checked(value:unknown){
-  const data=JSON.stringify(value,(_,v)=>{
-    if(typeof v==='number'&&!Number.isFinite(v)||['undefined','function','symbol'].includes(typeof v))throw Error('Invalid capture observation')
+function checked(id:string,value:unknown){
+  const data=JSON.stringify(value,(key,v)=>{
+    if(typeof v==='number'&&!Number.isFinite(v)||['undefined','function','symbol'].includes(typeof v))
+      throw Error('Invalid capture observation for '+id+(key?' at '+key:''))
     return v
   })
   return JSON.parse(data)
@@ -57,7 +58,7 @@ export default {
         for(const id of Object.keys(fixtures).sort()){
           const adapter=adapters.get(id)
           if(!adapter?.prepare)throw Error('Missing fixture '+id)
-          resolved[id]=checked(await adapter.prepare(fixtures[id],seed))
+          resolved[id]=checked(id,await adapter.prepare(fixtures[id],seed))
         }
         return resolved
       },
@@ -76,7 +77,7 @@ export default {
       observe(tick:number){
         const observations=Object.create(null),events=[]
         for(const [id,a] of adapters)if(a.observe){
-          const state=checked(a.observe(tick))
+          const state=checked(id,a.observe(tick))
           observations[id]=state
           for(const event of state?.events??[])events.push({id,event})
         }

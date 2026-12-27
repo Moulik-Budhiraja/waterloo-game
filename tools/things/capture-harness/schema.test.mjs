@@ -39,7 +39,7 @@ test('QA adapters check readback, dispose in reverse after failure and leave ord
  assert.throws(()=>registerCapture('a',{}),/duplicate/)
  await assert.rejects(window.capture.prepare({z:{},a:{}},17),/failed/)
  await assert.rejects(window.capture.ready(['z/missing']),/Missing/)
- assert.throws(()=>window.capture.observe(0),/Invalid/)
+ assert.throws(()=>window.capture.observe(0),/Invalid capture observation for a at x/)
  stop()
  assert.deepEqual(calls,[17,'stop a','stop z'])
  assert.equal(window.capture,undefined)

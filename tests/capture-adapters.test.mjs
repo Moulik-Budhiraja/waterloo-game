@@ -20,6 +20,8 @@ import {laboratory as sofas} from '../src/things/sofas-and-armchairs/qa.ts'
 import {seating} from '../src/things/sofas-and-armchairs/index.ts'
 import {furnished} from '../src/things/sofas-and-armchairs/room.ts'
 import {furniture} from '../src/things/furniture-asset-contract/index.ts'
+import dogs from '../src/things/dog-breeds/thing.ts'
+import sleds from '../src/things/sleds-and-toboggans/thing.ts'
 
 // The two live adapters use constructor parameter properties.
 const hook=registerHooks({load(url,context,next){
@@ -45,6 +47,39 @@ function replay(t){
   const read=id=>window.capture.observe(0).observations[id]
   return {ctx,read}
 }
+
+test('a normal street replay needs neither a staged companion nor a sled',t=>{
+  const {ctx,read}=replay(t)
+  Object.assign(ctx,{id:dogs.id,scene:new Scene(),player:{x:6,y:3,z:4,elapsed:2},people:{mobile:false}})
+  dogs.setup(ctx)
+  const dog=read(dogs.id)
+  assert.equal(dog.state,null)
+  assert.equal(dog.walk,null)
+  assert.deepEqual(dog.records,[])
+  assert.equal(dog.owners,0)
+  const off=()=>()=>{}
+  let held,interact
+  const pickup={held:()=>held,plan:()=>undefined,subscribe:off,fits:[]}
+  const services={'pick-up-and-hold':pickup,'material-impact-sounds':{observe:off},
+    'inventory-and-ownership':{bindUse:off,get:()=>undefined}}
+  ctx.get=name=>services[name]
+  ctx.id=sleds.id
+  sleds.setup(ctx)
+  assert.deepEqual(read(sleds.id),{events:[],roots:0,feet:[6,3,4],held:null,fits:[],unit:null,
+    winner:null,planned:false,time:0})
+  ctx.controls.arbitration={service:{current:()=>({interact})}}
+  held={id:'parcel',hands:2}
+  interact={key:'carry'}
+  const fit={status:'missing',side:'L',position:Infinity,angle:Infinity,gap:Infinity,bend:0}
+  pickup.fits.push(fit)
+  const state=read(sleds.id)
+  assert.deepEqual(state.held,held)
+  assert.equal(state.winner,'carry')
+  assert.deepEqual(state.fits,[{...fit,position:null,angle:null,gap:null}])
+  assert.equal(fit.angle,Infinity)
+  fit.status='fit'
+  assert.throws(()=>read(sleds.id),/Invalid capture observation for sleds-and-toboggans at position/)
+})
 
 test('pickup capture works before a fixture, at placement, and during a reach',async t=>{
   const {ctx,read}=replay(t),activity={}
