@@ -49,6 +49,7 @@ export type Hold={
 }
 type Entry<T>={value:T,version:number}
 type Job={
+  guard?:{contact:()=>boolean,release:()=>void},
   id:string,start:number,plan:Plan,terms:string,station:Entry<Station>,recipe:Entry<Product>,route:Route,tools:string[],compartment?:string,
   markers:Marker[],next:number,elapsed:number,total:number,hold:Hold,status:'working'|'recovering'|'missed',outcome?:Evidence,loaded?:boolean
 }
@@ -389,7 +390,12 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
     // The next inventory step must fit now. Contact checks it again.
     const ready=route.machine?load(j):batch(j,true,now.quality)
     if(!ready.request)return refuse(ready.reason??'output')
-    const hold=body.hold?body.hold(j.plan):{}
+    const guard=station.value.guard?.(input.actor,id)
+    if(typeof guard==='string')return refuse(guard)
+    let hold:Hold|undefined
+    try{hold=body.hold?body.hold(j.plan):{}}
+    finally{if(!hold)guard?.release()}
+    j.guard=guard
     if(!hold)return refuse('activity')
     j.hold=hold
     jobs.set(id,j)
@@ -401,6 +407,7 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
   const terms=new Map<string,string>()
   function close(j:Job,status:string,reason?:string){
     jobs.delete(j.id)
+    j.guard?.release()
     if(!j.loaded)ended.set(j.id,describe(j,status,reason))
     terms.set(j.id,j.terms)
     while(terms.size>256){const old=terms.keys().next().value!;ended.delete(old);terms.delete(old)}
@@ -509,10 +516,15 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
     const gap=sampled(station.value,plan.actor,j.markers[j.next].index)?.tip??0
     const index=j.markers[j.next].index
     if(!(gap<=tip+tolerance)){
+      j.guard?.release();j.guard=undefined
       j.status='missed'
       j.total=j.elapsed+recovery
       note(j,'miss',{index});j.hold.miss?.()
       return
+    }
+    if(j.guard){
+      if(!j.guard.contact()){interrupt(j,'contact');return}
+      j.guard.release();j.guard=undefined
     }
     note(j,'stroke',{index})
     if(!last)return
@@ -940,7 +952,7 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
     pending:()=>state.intents.length>0,
     save():Data{return structuredClone(confirmed?{...confirmed,intents:state.intents}:state)},
     dispose(){
-      for(const j of [...jobs.values()]){jobs.delete(j.id);j.hold.cancel?.('unload')}
+      for(const j of [...jobs.values()]){jobs.delete(j.id);j.guard?.release();j.hold.cancel?.('unload')}
       rentals?.dispose()
       listeners.clear();queue.length=0
     },

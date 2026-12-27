@@ -43,6 +43,7 @@ export type Station={
   // Seconds this station needs for one run of a machine route.
   run?:(product:string,route:string)=>number|undefined,
   // Read before every stroke. The tip is the tool's distance from the work point in metres.
+  guard?:(actor:string,job:string)=>string|{contact:()=>boolean,release:()=>void}
   sample?:(actor:string,stroke:number)=>Sample|undefined
 }
 export type Work={actor:string,unit:string,use:string,effect:Effect,quality:number,grade:string}
