@@ -45,12 +45,86 @@ export function validate(value:unknown,stack=new Set<object>()){
   }
   stack.delete(value)
 }
+// Only this exact guard can consume its verified input, once, before
+// calling the schema. Retained copies and calls through wrappers go
+// through the ordinary descriptor checks again.
+type Guard=NonNullable<Thing['accepts']>
+const checks=new WeakMap<Guard,WeakSet<object>>()
+export function jsonGuard<T>(inspect:(value:unknown)=>value is T){
+  const verified=new WeakSet<object>()
+  function accepts(value:unknown):value is T{
+    try{
+      if(value===null||typeof value!=='object'||!verified.delete(value))validate(value)
+    }catch{return false}
+    return inspect(value)
+  }
+  checks.set(accepts,verified)
+  return accepts
+}
+
+// A fresh structured clone has only enumerable data fields on ordinary
+// objects, but the owner's first guard may have introduced a cycle, a
+// sparse array, a nonfinite number or a non-JSON type before cloning.
+// A null mark means the current path is still visiting this object.
+function checkClone(data:unknown,copy:boolean){
+  const seen=new Map<object,object|null>()
+  function visit(value:unknown):unknown{
+    if(value===null||typeof value==='boolean'||typeof value==='string'||Number.isFinite(value))return value
+    if(typeof value!=='object')throw Error()
+    const prior=seen.get(value)
+    if(prior===null)throw Error()
+    if(prior)return prior
+    seen.set(value,null)
+    const array=Array.isArray(value),proto=Object.getPrototypeOf(value)
+    if(array?proto!==Array.prototype:proto!==Object.prototype&&proto!==null)throw Error()
+    if(array){
+      if(Object.keys(value).length!==value.length)throw Error()
+      const out=copy?new Array<unknown>(value.length):value
+      for(let i=0;i<value.length;i++){
+        if(!Object.hasOwn(value,i))throw Error()
+        const next=visit(value[i])
+        if(copy)out[i]=next
+      }
+      seen.set(value,out)
+      return out
+    }
+    const out:Record<string,unknown>=copy?{...value}:value as Record<string,unknown>
+    for(const k of Object.keys(out)){
+      const next=visit(out[k])
+      if(copy)out[k]=next
+    }
+    seen.set(value,out)
+    return out
+  }
+  return visit(data)
+}
+
+function guard(item:Thing,data:unknown,verified:boolean){
+  const test=item.accepts
+  if(test==null)return false
+  const target=checks.get(test)
+  if(target&&data!==null&&typeof data==='object'){
+    if(!verified){
+      try{checkClone(data,false)}catch{return false}
+    }
+    target.add(data)
+  }
+  return Reflect.apply(test,item,[data])
+}
+
+// Validate and copy together. Nothing handed to either guard is retained
+// by the managed store, even when the guard keeps or edits its argument.
+export function acceptsCheckpoint(item:Thing,record:RecordData){
+  const data=checkClone(record.data,true)
+  return record.version===item.version&&guard(item,data,true)===true
+}
+
 function payload(item:Thing,record:unknown){
   const r=record as RecordData
   if(!r||!Number.isSafeInteger(r.version)||r.version<=0||r.version!==item.version)throw Error('Unknown save version')
   validate(r.data)
   const data=structuredClone(r.data)
-  if(!item.accepts?.(data))throw Error('Save guard rejected data')
+  if(!guard(item,data,false))throw Error('Save guard rejected data')
   return data
 }
 

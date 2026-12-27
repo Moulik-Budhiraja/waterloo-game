@@ -2,7 +2,7 @@ import {firstName} from '../../city-state.ts'
 import {random} from '../../geo.ts'
 import {character} from '../../encounters.ts'
 import type {Town,Save} from '../../household.ts'
-import {validate} from '../feature-modules/storage.ts'
+import {jsonGuard,validate} from '../feature-modules/storage.ts'
 
 export const limits={hunger:360,thirst:180,bladder:240,fatigue:960,hygiene:1440,social:2880}
 type Need=keyof typeof limits
@@ -102,9 +102,8 @@ function custody(i:Item,has:(id:string)=>boolean,lookup:(id:string)=>Item|undefi
     const parent=lookup(h);check(parent);h=parent.holder
   }
 }
-export function accepts(raw:unknown):raw is Data{
+export const accepts=jsonGuard((raw:unknown):raw is Data=>{
   try{
-    validate(raw)
     const s=raw as Data,keys=new Set(s.keys),has=(id:string)=>id==='player'||keys.has(id)
     check(Array.isArray(s.keys)&&s.keys.every(valid)&&keys.size===s.keys.length&&!keys.has('player'))
     check(natural(s.spawn??0))
@@ -163,7 +162,7 @@ export function accepts(raw:unknown):raw is Data{
     for(const [k,e] of [...Object.entries(s.edges),...Object.entries(s.legacyEdges??{})]){const pair=JSON.parse(k);check(pair.length===2&&pair.every(has));scores(e)}
     return true
   }catch{return false}
-}
+})
 
 export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=()=>{},books?:Save){
   check(natural(origin))

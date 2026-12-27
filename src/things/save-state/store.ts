@@ -1,6 +1,6 @@
-import {channel,copyRecord,service} from './service.ts'
+import {channel,service} from './service.ts'
 import type {Thing} from '../feature-modules/index.ts'
-import {checkpointWriter,validate} from '../feature-modules/storage.ts'
+import {acceptsCheckpoint,checkpointWriter,validate} from '../feature-modules/storage.ts'
 
 export type Row={version:number,data:unknown}
 type Status='empty'|'durable'|'upgraded'|'pending'|'unavailable'|'conflict'|'corrupt'|'unsupported'|'migration-failed'|'newer'
@@ -13,8 +13,19 @@ type Backend=Pick<Storage,'getItem'|'setItem'>
 const key=(id:string)=>'waterloo.thing.1.'+id
 const valid=(v:number)=>Number.isSafeInteger(v)&&v>0
 
-function envelope(row:Row){
-  validate(row)
+function envelope(row:Row,owned=false){
+  // The detached host path checks data while copying it for the guard.
+  // Both paths still require exactly the same envelope and version.
+  if(!owned)validate(row)
+  else{
+    if(!row||typeof row!=='object'||Reflect.ownKeys(row).length!==2)return false
+    const proto=Object.getPrototypeOf(row)
+    if(proto!==Object.prototype&&proto!==null)return false
+    for(const key of ['version','data']){
+      const d=Object.getOwnPropertyDescriptor(row,key)
+      if(!d?.enumerable||!('value' in d))return false
+    }
+  }
   return !!row&&typeof row==='object'&&!Array.isArray(row)&&Object.keys(row).length===2&&
     Object.hasOwn(row,'data')&&Object.hasOwn(row,'version')&&valid(row.version)
 }
@@ -103,8 +114,10 @@ export function createStore(entries:readonly Thing[],backend:()=>Backend=()=>loc
       if(!owner)return
       let encoded:string,record:Row
       try{
-        if(!envelope(row)||row.version!==owner.version)throw Error()
-        if(owner.accepts?.(owned?copyRecord(row.data):structuredClone(row.data))!==true)throw Error()
+        if(!envelope(row,owned))throw Error()
+        if(owned){
+          if(!acceptsCheckpoint(owner,row))throw Error()
+        }else if(row.version!==owner.version||owner.accepts?.(structuredClone(row.data))!==true)throw Error()
         record=owned?row:{version:row.version,data:structuredClone(row.data)}
         encoded=JSON.stringify(record)
       }catch{

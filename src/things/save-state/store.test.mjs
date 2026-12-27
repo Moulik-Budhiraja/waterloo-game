@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createStore} from './store.ts'
 import {createHost} from '../feature-modules/index.ts'
-import {checkpoints,validate} from '../feature-modules/storage.ts'
+import {checkpoints,jsonGuard,validate} from '../feature-modules/storage.ts'
 
 const id='constructor',key='waterloo.thing.1.'+id
 const row=(data,version=1)=>({version,data})
@@ -272,4 +272,81 @@ test('a host write compares session records even when the durable bytes differ',
   put(3);put(4);put(4)
   assert.deepEqual(log,[['pending',2],['pending',3],['durable',3],['conflict',3],['conflict',4]])
   assert.equal(f.disk.size,0)
+})
+
+test('the host rechecks structural edits made by the first save guard',()=>{
+  let edit,calls=0
+  const descriptor={...owner,accepts:jsonGuard(data=>{calls++;edit?.(data);return true})}
+  const f=fixture(undefined,descriptor),api=f.db.connect(new AbortController().signal)
+  const put=checkpoints(f.db)(descriptor,assert.fail).write
+  const log=[]
+  api.watch(id,s=>log.push(s.status))
+  put({n:1})
+  assert.equal(calls,2)
+  for(const mutation of [
+    d=>{d.n=NaN},d=>{d.n=Infinity},d=>{d.n=undefined},d=>{d.n=3n},
+    d=>{d.n=new Date(0)},d=>{d.n=new Map()},d=>{d.n=new Uint8Array(2)},
+    d=>{d.n=Array(3)},d=>{d.n=Object.assign(Array(1),{extra:1})},
+    d=>{d.n=Object.assign([1],{extra:1})},d=>{d.n=[{back:d}]}
+  ]){
+    calls=0
+    edit=mutation
+    put({n:2})
+    assert.equal(calls,1)
+    assert.deepEqual(api.snapshot(id).record,row({n:1}))
+  }
+  assert.equal(f.disk.get(key),JSON.stringify(row({n:1})))
+  assert.equal(f.writes(),1)
+  assert.deepEqual(log,['durable'])
+})
+
+test('a guard can retain, recheck and edit a shared child without lending its validation',()=>{
+  const held=[],again=[]
+  const accepts=jsonGuard(data=>{
+    held.push(data)
+    if(held.length===1){
+      const child={n:-0}
+      data.a=child
+      data.b=[child]
+      data.p={['__proto__']:child}
+    }else if(held.length===2){
+      data.a.n=Infinity
+      again.push(accepts(data))
+      held[0].a.n=9
+    }
+    return true
+  })
+  const descriptor={...owner,accepts}
+  const f=fixture(undefined,descriptor),api=f.db.connect(new AbortController().signal)
+  const put=checkpoints(f.db)(descriptor,assert.fail).write
+  put({})
+  assert.deepEqual(again,[false])
+  assert.equal(held.length,2)
+  assert.equal(held[1].a,held[1].b[0])
+  assert.equal(held[1].a,held[1].p.__proto__)
+  assert.equal(held[1].a.n,Infinity)
+  assert.equal(accepts(held[1]),false)
+  const saved=api.snapshot(id).record.data
+  assert.equal(saved.a.n,-0)
+  assert.equal(saved.a,saved.b[0])
+  assert.equal(saved.a,saved.p.__proto__)
+  assert.equal(f.disk.get(key),JSON.stringify(row(saved)))
+})
+
+test('wrapped guards still check descriptors and a changed owner version blocks the write',()=>{
+  let reads=0
+  const accepts=jsonGuard(()=>true)
+  const descriptor={...owner,accepts(data){
+    Object.defineProperty(data,'extra',{enumerable:true,get(){reads++}})
+    return accepts(data)
+  }}
+  const f=fixture(undefined,descriptor),put=checkpoints(f.db)(descriptor,assert.fail).write
+  assert.throws(()=>put({}),/guard/)
+  assert.equal(reads,0)
+  let calls=0
+  descriptor.accepts=jsonGuard(()=>{calls++;descriptor.version++;return true})
+  put({n:1})
+  assert.equal(calls,1)
+  assert.equal(f.writes(),0)
+  assert.equal(f.db.status(id),'empty')
 })
