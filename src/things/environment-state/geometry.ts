@@ -1,6 +1,6 @@
 import {sourceVersion} from '../level-of-detail/clip.ts'
 import {Grid} from '../../geo.ts'
-import {Box3,BufferAttribute,BufferGeometry,Matrix4,Mesh,InstancedMesh,Vector3,Object3D,type InterleavedBufferAttribute} from 'three'
+import {Box3,BufferAttribute,BufferGeometry,Float32BufferAttribute,Uint16BufferAttribute,Matrix4,Mesh,InstancedMesh,Vector3,Object3D,type InterleavedBufferAttribute} from 'three'
 import type {Context} from '../feature-modules/index.ts'
 import type {Room} from '../../room.ts'
 import type {Terrain} from '../../terrain.ts'
@@ -16,6 +16,15 @@ const cloneBox=Box3.prototype.clone,cloneMatrix=Matrix4.prototype.clone,copyMatr
 const {getX,getY,getZ}=BufferAttribute.prototype
 const {getMatrixAt}=InstancedMesh.prototype
 function buffer(a:BufferAttribute){return Object.getOwnPropertyDescriptor(a,'array')?.value}
+// Accessor properties can run code on each read. Keep Three's original
+// interleaving for those and for subclasses with their own component readers.
+function ordinary(a:BufferAttribute,width:number,prototype:object){
+  const type=Object.getPrototypeOf(a)
+  return (type===BufferAttribute.prototype||type===prototype)&&!Object.hasOwn(a,'getX')&&
+    (width===1||!Object.hasOwn(a,'getY')&&!Object.hasOwn(a,'getZ'))&&
+    Object.getOwnPropertyDescriptor(a,'itemSize')?.value===width&&
+    Object.getOwnPropertyDescriptor(a,'normalized')?.value===false
+}
 // Walking repacks distant bikes, racks and bins even when they stay in
 // place. Keep a bounded copy of small, ordinary batches and compare it
 // at the first query after an upload. The arrays can still change between
@@ -32,9 +41,13 @@ function repack(mesh:Mesh){
   const vertices=new Float32Array(p.array),indices=new Uint16Array(i.array)
   const poses=m.array.slice(0,16*n),world=mesh.matrixWorld.elements.slice()
   const {start,count}=g.drawRange
-  return ()=>mesh.geometry===g&&g.attributes.position===p&&g.index===i&&g.drawRange.start===start&&g.drawRange.count===count&&
+  const unchanged=()=>mesh.geometry===g&&g.attributes.position===p&&g.index===i&&g.drawRange.start===start&&g.drawRange.count===count&&
     mesh.instanceMatrix===m&&mesh.count===n&&standard()&&p.array.length===vertices.length&&i.array.length===indices.length&&
     same(world,mesh.matrixWorld.elements)&&same(poses,m.array)&&same(vertices,p.array)&&same(indices,i.array)
+  const readable=()=>ordinary(p,3,Float32BufferAttribute.prototype)&&ordinary(i,1,Uint16BufferAttribute.prototype)&&
+    p.getX===getX&&p.getY===getY&&p.getZ===getZ&&i.getX===getX&&
+    buffer(p) instanceof Float32Array&&buffer(i) instanceof Uint16Array
+  return {vertices,indices,unchanged,readable}
 }
 function same(snapshot:ArrayLike<number>,current:ArrayLike<number>){
   for(let i=0;i<snapshot.length;i++)if(!Object.is(snapshot[i],current[i]))return false
@@ -54,13 +67,12 @@ function index(mesh:Mesh,bounds:Box3):Hit{
   const cell=(n:number)=>Math.floor(n/spacing)
   const left=cell(min.x),front=cell(min.z)
   const cols=cell(max.x)-left+1,rows=cell(max.z)-front+1
-  const size=cols*rows,top=new Float64Array(size).fill(-Infinity)
-  const offsets=new Uint32Array(size+1)
+  const size=cols*rows,top=new Float64Array(size)
   const a=new Vector3(),b=new Vector3(),c=new Vector3(),matrix=new Matrix4()
   const instances=mesh instanceof InstancedMesh?mesh.count:1
   const transforms:Matrix4[]=[]
   // The terrain and most building batches already store world coordinates.
-  // Custom, normalized, interleaved and instanced attributes keep their readers.
+  // Custom, normalized and interleaved attributes keep their readers.
   const direct=!(mesh instanceof InstancedMesh)&&mesh.matrixWorld.equals(identity)&&
     position instanceof BufferAttribute&&position.itemSize===3&&!position.normalized&&
     position.array instanceof Float32Array&&position.getX===BufferAttribute.prototype.getX&&
@@ -75,57 +87,130 @@ function index(mesh:Mesh,bounds:Box3):Hit{
     else v.fromBufferAttribute(position,ix?ix.getX(i):i).applyMatrix4(matrix)
   }
   function face(i:number){vertex(a,i);vertex(b,i+1);vertex(c,i+2)}
-  // Store the cell rectangle temporarily, so the second pass can fill
-  // contiguous spans without transforming any vertex twice.
-  const rectangles=new Uint32Array(instances*perInstance)
-  for(let n=0;n<instances;n++){
-    if(mesh instanceof InstancedMesh){mesh.getMatrixAt(n,matrix);matrix.premultiply(mesh.matrixWorld)}
-    else matrix.copy(mesh.matrixWorld)
-    transforms.push(matrix.clone())
-    for(let j=0;j<perInstance;j++){
-      face(start+3*j)
-      const det=(b.x-a.x)*(c.z-a.z)-(b.z-a.z)*(c.x-a.x)
-      if(Math.abs(det)<1e-9)continue
-      const x0=cell(Math.min(a.x,b.x,c.x))-left,x1=cell(Math.max(a.x,b.x,c.x))-left
-      const z0=cell(Math.min(a.z,b.z,c.z))-front,z1=cell(Math.max(a.z,b.z,c.z))-front
+  // A single batch of racks or benches can surround a whole block.
+  // Use each instance box to bound the height of the cells it touches.
+  // Only batches with a snapshot can defer indexing. Build from those
+  // original vertices and indices even if the live buffers change.
+  function coverage(){
+    if(!repacked||!(mesh instanceof InstancedMesh)||perInstance<8||repacked.vertices.length>perInstance*9||
+      start<0||!Number.isSafeInteger(start)||!repacked.readable()||
+      Object.getPrototypeOf(mesh)!==InstancedMesh.prototype||Object.hasOwn(mesh,'getMatrixAt'))return
+    const local=new Box3().setFromArray(repacked.vertices),box=new Box3()
+    if(!Number.isFinite(local.min.x+local.min.y+local.min.z+local.max.x+local.max.y+local.max.z))return
+    top.fill(-Infinity)
+    const poses:Matrix4[]=[]
+    for(let n=0;n<instances;n++){
+      const pose=new Matrix4()
+      mesh.getMatrixAt(n,pose);pose.premultiply(mesh.matrixWorld)
+      const e=pose.elements
+      // Only affine transforms keep the extrema at box corners.
+      if(e[3]!==0||e[7]!==0||e[11]!==0||e[15]!==1)return
+      box.copy(local).applyMatrix4(pose)
+      const x0=cell(box.min.x)-left,x1=cell(box.max.x)-left
+      const z0=cell(box.min.z)-front,z1=cell(box.max.z)-front
+      if(!(0<=x0&&x0<=x1&&x1<cols&&0<=z0&&z0<=z1&&z1<rows))return
+      if((x1-x0+1)*(z1-z0+1)>4*perInstance)return
+      for(let z=z0;z<=z1;z++)for(let k=z*cols+x0;k<=z*cols+x1;k++)top[k]=Math.max(top[k],box.max.y)
+      poses.push(pose)
+    }
+    transforms.push(...poses)
+    return true
+  }
+  const deferred=coverage()
+  function build(){
+    top.fill(-Infinity)
+    const offsets=new Uint32Array(size+1)
+    // Store the cell rectangle temporarily, so the second pass can fill
+    // contiguous spans without transforming any vertex twice.
+    const rectangles=new Uint32Array(instances*perInstance)
+    function record(id:number,ax:number,ay:number,az:number,bx:number,by:number,bz:number,cx:number,cy:number,cz:number){
+      const det=(bx-ax)*(cz-az)-(bz-az)*(cx-ax)
+      if(Math.abs(det)<1e-9)return
+      const x0=cell(Math.min(ax,bx,cx))-left,x1=cell(Math.max(ax,bx,cx))-left
+      const z0=cell(Math.min(az,bz,cz))-front,z1=cell(Math.max(az,bz,cz))-front
       // One-based final column reserves zero for a vertical or degenerate face.
-      rectangles[n*perInstance+j]=x0|((x1+1)<<8)|(z0<<16)|(z1<<24)
-      const y=Math.max(a.y,b.y,c.y)
+      rectangles[id]=x0|((x1+1)<<8)|(z0<<16)|(z1<<24)
+      const y=Math.max(ay,by,cy)
       for(let z=z0;z<=z1;z++)for(let k=z*cols+x0;k<=z*cols+x1;k++){
         top[k]=Math.max(top[k],y)
         offsets[k+1]++
       }
     }
+    function stage(n:number,xyz:Float32Array|Float64Array,order:Uint16Array|Uint32Array){
+      for(let j=0,i=start;j<perInstance;j++,i+=3){
+        const p=3*order[i],q=3*order[i+1],r=3*order[i+2]
+        record(n*perInstance+j,xyz[p],xyz[p+1],xyz[p+2],xyz[q],xyz[q+1],xyz[q+2],xyz[r],xyz[r+1],xyz[r+2])
+      }
+    }
+    const world=deferred&&repacked&&new Float64Array(repacked.vertices.length)
+    for(let n=0;n<instances;n++){
+      if(world&&repacked){
+        // Transform shared vertices once per instance, recycling one
+        // double-precision column across the batch.
+        const v=repacked.vertices,e=transforms[n].elements
+        for(let i=0;i<v.length;i+=3){
+          const x=v[i],y=v[i+1],z=v[i+2]
+          world[i]=e[0]*x+e[4]*y+e[8]*z+e[12]
+          world[i+1]=e[1]*x+e[5]*y+e[9]*z+e[13]
+          world[i+2]=e[2]*x+e[6]*y+e[10]*z+e[14]
+        }
+        stage(n,world,repacked.indices)
+        continue
+      }
+      if(mesh instanceof InstancedMesh){mesh.getMatrixAt(n,matrix);matrix.premultiply(mesh.matrixWorld)}
+      else matrix.copy(mesh.matrixWorld)
+      transforms.push(matrix.clone())
+      if(direct&&ix){
+        const xyz=buffer(position),order=buffer(ix)
+        if(xyz instanceof Float32Array&&(order instanceof Uint16Array||order instanceof Uint32Array)){
+          stage(n,xyz,order)
+          continue
+        }
+      }
+      for(let j=0;j<perInstance;j++){
+        face(start+3*j)
+        record(n*perInstance+j,a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z)
+      }
+    }
+    for(let i=1;i<=size;i++)offsets[i]+=offsets[i-1]
+    const ids=rectangles.length<=65536?new Uint16Array(offsets[size]):new Uint32Array(offsets[size])
+    const cursor=offsets.slice()
+    for(let i=0;i<rectangles.length;i++){
+      const rect=rectangles[i]
+      if(!rect)continue
+      const x0=rect&255,endX=(rect>>>8)&255,z0=(rect>>>16)&255,z1=rect>>>24
+      for(let z=z0;z<=z1;z++)for(let k=z*cols+x0;k<z*cols+endX;k++)ids[cursor[k]++]=i
+    }
+    return {offsets,ids}
   }
-  for(let i=1;i<=size;i++)offsets[i]+=offsets[i-1]
-  const ids=new Uint32Array(offsets[size]),cursor=offsets.slice()
-  for(let i=0;i<rectangles.length;i++){
-    const rect=rectangles[i]
-    if(!rect)continue
-    const x0=rect&255,endX=(rect>>>8)&255,z0=(rect>>>16)&255,z1=rect>>>24
-    for(let z=z0;z<=z1;z++)for(let k=z*cols+x0;k<z*cols+endX;k++)ids[cursor[k]++]=i
-  }
+  let data=deferred?undefined:build()
   // Include the edge tolerance of the barycentric test in height rejection.
   const slack=(max.y-min.y)*2e-8+1e-8
-  function above(x:number,y:number,z:number){
+  function above(x:number,y:number,z:number,ax:number,ay:number,az:number,bx:number,by:number,bz:number,cx:number,cy:number,cz:number){
     // Two weights at most can be negative by 1e-8 each. Bound that
     // overshoot with room for rounding, using the live heights.
-    const scale=1+Math.abs(a.y)+Math.abs(b.y)+Math.abs(c.y)
-    if(scale<Number.MAX_VALUE/4&&Math.max(a.y,b.y,c.y)+scale*1e-7<=y)return false
-    const u=b.x-a.x,v=b.z-a.z,w=c.x-a.x,t=c.z-a.z,det=u*t-v*w
-    const dx=x-a.x,dz=z-a.z
+    const scale=1+Math.abs(ay)+Math.abs(by)+Math.abs(cy)
+    if(scale<Number.MAX_VALUE/4&&Math.max(ay,by,cy)+scale*1e-7<=y)return false
+    const u=bx-ax,v=bz-az,w=cx-ax,t=cz-az,det=u*t-v*w
+    const dx=x-ax,dz=z-az
     const r=dx*(t/det)+dz*(-w/det)
     // Even the smallest admissible s must satisfy the final sum test.
     if(r< -1e-8||r-1e-8>1.00000001)return false
     const s=dx*(-v/det)+dz*(u/det)
     if(s< -1e-8||r+s>1.00000001)return false
-    return a.y+r*(b.y-a.y)+s*(c.y-a.y)>y
+    return ay+r*(by-ay)+s*(cy-ay)>y
   }
   const hit:Hit=(x,y,z)=>{
     const col=cell(x)-left,row=cell(z)-front
     if(col<0||col>=cols||row<0||row>=rows)return false
     const k=row*cols+col
     if(top[k]+slack<=y)return false
+    if(!data){
+      // The exact cell height can be lower than the instance box.
+      data=build()
+      if(top[k]+slack<=y)return false
+    }
+    const {offsets,ids}=data
     const first=offsets[k],last=offsets[k+1]
     if(first===last)return false
     // World-space batches have a single transform. Keep live index and
@@ -134,8 +219,28 @@ function index(mesh:Mesh,bounds:Box3):Hit{
       matrix.copy(transforms[0])
       for(let i=first;i<last;i++){
         const j=start+3*ids[i]
-        raw(a,ix.array[j]);raw(b,ix.array[j+1]);raw(c,ix.array[j+2])
-        if(above(x,y,z))return true
+        const p=3*ix.array[j],u=position.array,ax=u[p],ay=u[p+1],az=u[p+2]
+        const q=3*ix.array[j+1],v=position.array,bx=v[q],by=v[q+1],bz=v[q+2]
+        const r=3*ix.array[j+2],w=position.array
+        if(above(x,y,z,ax,ay,az,bx,by,bz,w[r],w[r+1],w[r+2]))return true
+      }
+      return false
+    }
+    // In-place edits can replace either reader. For ordinary buffers,
+    // apply the captured poses in the same order as Vector3.applyMatrix4.
+    if(ix&&repacked?.readable()){
+      const xyz=position.array,order=ix.array
+      for(let i=first;i<last;i++){
+        const id=ids[i],n=Math.floor(id/perInstance),j=start+3*(id-n*perInstance)
+        const e=transforms[n].elements,p=3*order[j],q=3*order[j+1],r=3*order[j+2]
+        const ax=xyz[p],ay=xyz[p+1],az=xyz[p+2],bx=xyz[q],by=xyz[q+1],bz=xyz[q+2],cx=xyz[r],cy=xyz[r+1],cz=xyz[r+2]
+        const aw=1/(e[3]*ax+e[7]*ay+e[11]*az+e[15])
+        const bw=1/(e[3]*bx+e[7]*by+e[11]*bz+e[15])
+        const cw=1/(e[3]*cx+e[7]*cy+e[11]*cz+e[15])
+        if(above(x,y,z,
+          (e[0]*ax+e[4]*ay+e[8]*az+e[12])*aw,(e[1]*ax+e[5]*ay+e[9]*az+e[13])*aw,(e[2]*ax+e[6]*ay+e[10]*az+e[14])*aw,
+          (e[0]*bx+e[4]*by+e[8]*bz+e[12])*bw,(e[1]*bx+e[5]*by+e[9]*bz+e[13])*bw,(e[2]*bx+e[6]*by+e[10]*bz+e[14])*bw,
+          (e[0]*cx+e[4]*cy+e[8]*cz+e[12])*cw,(e[1]*cx+e[5]*cy+e[9]*cz+e[13])*cw,(e[2]*cx+e[6]*cy+e[10]*cz+e[14])*cw))return true
       }
       return false
     }
@@ -144,11 +249,11 @@ function index(mesh:Mesh,bounds:Box3):Hit{
       const id=ids[i],n=instances===1?0:Math.floor(id/perInstance)
       if(n!==previous){matrix.copy(transforms[n]);previous=n}
       face(start+3*(id-n*perInstance))
-      if(above(x,y,z))return true
+      if(above(x,y,z,a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z))return true
     }
     return false
   }
-  if(repacked)hit.repacked=repacked
+  if(repacked)hit.repacked=repacked.unchanged
   return hit
 }
 
