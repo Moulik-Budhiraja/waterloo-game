@@ -6,20 +6,43 @@ import {coat} from './coat.ts'
 import {hairSpecs,breeds,type Dog} from './profile.ts'
 
 type Fit={joints:Record<string,number[]>,lead:number[]}
-export async function template(signal:AbortSignal){
+export async function template(signal:AbortSignal,lod=0){
   const response=await fetch('/assets/things/dog-breeds/companion/manifest.json',{signal})
   if(!response.ok)throw Error('Missing companion manifest')
   const raw=await response.json(),asset=readAsset(raw),state={instance:'companion'}
-  const cost=costFor(asset,'companion',0,state,1)
-  if(partsFor(asset,state).length!==1||socketsFor(asset,state).length||cost.triangles>12000||
+  const cost=costFor(asset,'companion',lod,state,1)
+  if(partsFor(asset,state).length!==1||socketsFor(asset,state).length||cost.triangles>[12000,8000,4000][lod]||
     cost.colourDraws!==1||cost.shadowDraws!==1||cost.textureBytes)throw Error('Invalid companion cost')
-  const level=await loadLevel(asset,'companion',0,signal)
-  return {level,cost,fits:raw.fits as Fit[],profile:raw.animal as Parameters<typeof pose>[1],
-    digest:asset.files['companion-l0.glb'].sha256}
+  const level=await loadLevel(asset,'companion',lod,signal)
+  return {level,cost,lod,fits:raw.fits as Fit[],profile:raw.animal as Parameters<typeof pose>[1],
+    digest:asset.files['companion-l'+lod+'.glb'].sha256}
 }
 export type Template=Awaited<ReturnType<typeof template>>
+// Walk slots and physical owners share bytes and immutable morph data within
+// a world. A failed generation never poisons the next fetch.
+export function library(){
+  function load(){
+    const abort=new AbortController()
+    return {abort,ready:template(abort.signal),users:0}
+  }
+  let current:ReturnType<typeof load>|undefined
+  return ()=>{
+    const entry=current??=load()
+    entry.users++
+    let closed=false
+    return {ready:entry.ready,release(){
+      if(closed)return
+      closed=true
+      if(--entry.users)return
+      if(entry===current)current=undefined
+      entry.abort.abort()
+      entry.ready.then(s=>s.level.release(),()=>{})
+    }}
+  }
+}
+export type Library=ReturnType<typeof library>
 export function fit(source:Template,d:Dog,collar=false,wet=0,missingJaw=false){
-  const root=clone(source.level.scene),candidate=root.getObjectByName('part__body__fur__l0')
+  const root=clone(source.level.scene),candidate=root.getObjectByName('part__body__fur__l'+source.lod)
   if(!(candidate instanceof SkinnedMesh))throw Error('Missing companion')
   const mesh=candidate
   root.name='companion/'+d.id
@@ -176,6 +199,34 @@ export function fit(source:Template,d:Dog,collar=false,wet=0,missingJaw=false){
       previous=current
       return swept
     }
-    return {...skin,body,socket,bounds,cost:{...source.cost,triangles:g.index!.count/3},release,revision:d.revision+'/'+source.digest}
+    // A blended vertex lies in the convex hull of its bone contributions.
+    // Bound those in bone space once, then transform 34 boxes per crowd tick
+    // instead of reskinning every vertex for each visibility/clearance query.
+    const envelopes=mesh.skeleton.bones.map(()=>new Box3())
+    for(let i=0;i<position.count;i++){
+      base.fromBufferAttribute(position,i).applyMatrix4(mesh.bindMatrix)
+      for(let j=0;j<4;j++)if(skinWeight.getComponent(i,j)>0){
+        const k=skinIndex.getComponent(i,j)
+        envelopes[k].expandByPoint(p.copy(base).applyMatrix4(mesh.skeleton.boneInverses[k]))
+      }
+    }
+    const scratch=new Box3()
+    function envelope(out:Box3){
+      root.updateMatrixWorld(true)
+      out.makeEmpty()
+      for(const [i,box] of envelopes.entries())if(!box.isEmpty())
+        out.union(scratch.copy(box).applyMatrix4(mesh.skeleton.bones[i].matrixWorld))
+      return out
+    }
+    const rest=mesh.boundingBox!.clone()
+    function sample(){
+      const frames=skin.sample()
+      for(const key of ['lip','lead']){
+        const frame=socket(key)
+        if(frame)frames[key]=frame
+      }
+      return frames
+    }
+    return {...skin,body,sample,socket,bounds,envelope,rest,mesh,cost:{...source.cost,triangles:g.index!.count/3},release,revision:d.revision+'/'+source.digest}
   }catch(e){release();throw e}
 }

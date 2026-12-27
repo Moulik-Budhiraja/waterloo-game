@@ -160,7 +160,17 @@ export function dogSlot(asset:GLTF,size=1,plan?:Physics['plan']){
   root.add(model,cord)
   if(typeof document!=='undefined')model.add(contact(.68*size,1.34*size))
   const hand=new T.Vector3(),end=new T.Vector3()
-  return {root,pose(npc:Person,x:number,y:number,z:number,a:number,c:Companion,time:number,attached=true,standing=false,loose?:T.Vector3){
+  function attach(target:T.Vector3){
+    root.worldToLocal(end.copy(target))
+    const length=hand.distanceTo(end)
+    const sag=Math.min(length*.32,T.MathUtils.clamp(.42-.24*length,.055,.24))
+    for(let i=0;i<points.count;i++){
+      const t=i/(points.count-1)
+      points.setXYZ(i,T.MathUtils.lerp(hand.x,end.x,t),T.MathUtils.lerp(hand.y,end.y,t)-4*t*(1-t)*sag,T.MathUtils.lerp(hand.z,end.z,t))
+    }
+    points.needsUpdate=true
+  }
+  return {root,attach,pose(npc:Person,x:number,y:number,z:number,a:number,c:Companion,time:number,attached=true,standing=false,loose?:T.Vector3){
     cord.visible=attached
     model.position.set(x,y,z);model.rotation.y=a;model.scale.setScalar(c.scale)
     const action=standing?stand:walk
@@ -170,17 +180,15 @@ export function dogSlot(asset:GLTF,size=1,plan?:Physics['plan']){
     else npc.bones.HandL.localToWorld(hand.set(0,-.064,-.018))
     ring.getWorldPosition(end)
     fit?.()
-    root.worldToLocal(hand);root.worldToLocal(end)
-    const length=hand.distanceTo(end)
-    const sag=Math.min(length*.32,T.MathUtils.clamp(.42-.24*length,.055,.24))
-    for(let i=0;i<points.count;i++){
-      const t=i/(points.count-1)
-      points.setXYZ(i,T.MathUtils.lerp(hand.x,end.x,t),T.MathUtils.lerp(hand.y,end.y,t)-4*t*(1-t)*sag,T.MathUtils.lerp(hand.z,end.z,t))
-    }
-    points.needsUpdate=true
+    root.worldToLocal(hand)
+    attach(end)
     root.visible=true
   }}
 }
+
+export type WalkFrame={slot:ReturnType<typeof dogSlot>,route:Stroll,c:Companion,elapsed:number,
+  x:number,y:number,z:number,a:number,threat:boolean}
+export const walkSkins=new WeakMap<Physics,(frame?:WalkFrame)=>void>()
 
 export class DogWalks {
   routes:ReturnType<typeof dogRoutes>
@@ -193,7 +201,9 @@ export class DogWalks {
   body?:(id:string|Stroll,x:number,y:number,z:number)=>void
   reserved=0
   used=0
+  private world:Physics
   constructor(phys:Physics,paths:Stroll[]){
+    this.world=phys
     this.routes=dogRoutes(phys,paths)
     // Established pairs keep their original resident IDs for Talk, saved
     // contacts and clothing. Swap the displaced walker into the vacated slot.
@@ -211,6 +221,7 @@ export class DogWalks {
   reset(){
     this.used=0;this.visible.clear()
     for(const slot of this.pool)slot.root.visible=false
+    walkSkins.get(this.world)?.()
   }
   show(phys:Physics,npc:Person,m:Stroll,hour:number,elapsed:number,occupied:Pt[],mobile:boolean,threat?:{x:number,z:number}){
     const c=this.routes.get(m)
@@ -235,7 +246,9 @@ export class DogWalks {
       npc.group.parent!.add(slot.root)
       this.pool.push(slot)
     }
-    this.pool[this.used++].pose(npc,x,y,z,a,c,threat?(elapsed*1.6)%1:walkTime(m,c,elapsed),true,false,this.end?.(m.tag))
+    const slot=this.pool[this.used++]
+    slot.pose(npc,x,y,z,a,c,threat?(elapsed*1.6)%1:walkTime(m,c,elapsed),true,false,this.end?.(m.tag))
+    walkSkins.get(phys)?.({slot,route:m,c,elapsed,x,y,z,a,threat:!!threat})
     occupied.push([x,z])
   }
 }

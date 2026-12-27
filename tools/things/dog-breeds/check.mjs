@@ -1,5 +1,7 @@
 import {once} from 'node:events'
 import {spawn} from 'node:child_process'
+import {select} from '../../../src/things/dog-breeds/detail.ts'
+import {replay} from './walks.mjs'
 import {coverage} from './coverage.mjs'
 import {mkdirSync,writeFileSync,readFileSync} from 'node:fs'
 import {resolve,sep} from 'node:path'
@@ -8,7 +10,7 @@ import {withViewBuild} from '../../build.mjs'
 
 const args=process.argv.slice(2)
 const which=args[args.indexOf('--case')+1]
-if(!['1','2','3','4','m2','all'].includes(which)||!args.includes('--out'))throw Error('--case 1|2|3|4|m2|all --out PATH')
+if(!['1','2','3','4','5','6','7','8','m2','all'].includes(which)||!args.includes('--out'))throw Error('--case 1|2|3|4|5|6|7|8|m2|all --out PATH')
 const out=resolve(args[args.indexOf('--out')+1])
 if(out===process.cwd()||out.startsWith(process.cwd()+sep))throw Error('Keep evidence outside source')
 mkdirSync(out,{recursive:true})
@@ -59,7 +61,40 @@ await withViewBuild(out,async root=>{
       return {origin:[p.x,p.y,p.z],samples:grid.length,min:Math.min(...grid),max:Math.max(...grid)}
     })
     console.log(setup)
-    for(const check of which==='all'?[1,2,3,4]:which==='m2'?[4,3]:[Number(which)]){
+    for(const check of which==='all'?[1,2,3,4,5,6,7,8]:which==='m2'?[4,3]:[Number(which)]){
+      if(check>=5){
+        const variants=check===5?['waterloo','kitchener','','absent','late']:check===6?['desktop','mobile']:
+          check===7?[...table.map((_,i)=>String(i+1)),'labmix','goldmix','rescue','team']:
+          ['loaded','empty','loaded','empty','loaded','empty']
+        const results=[],reductions=new Set()
+        if(check===7){
+          let previous=0
+          if([23,24,25,79,80,81].map(n=>select(n)).join()!=='2,2,1,1,1,0'||
+            [73,72,22,21,25,81].map(n=>previous=select(n,previous)).join()!=='0,1,1,2,1,0'||
+            select(24,undefined,false)!==1)throw Error('Detail hysteresis')
+        }
+        for(const [i,variant] of [...variants.entries()].slice(offset,offset+count)){
+          for(const view of check===7?['follow']:['follow','wide']){
+            const key=[check,i,variant,view].join('-')
+            const run=await page.evaluate(replay,{check,variant,view,key,images:check!==8||i<2})
+            writeFileSync(resolve(out,key+'.json'),JSON.stringify({setup,...run})+'\n')
+            if(check===7)for(const sample of run.samples)for(const s of sample.selection)
+              if(s.level&&s.triangles>0&&s.triangles<=([12000,8000,4000][s.level]))reductions.add(s.level)
+            if(check===8&&view==='follow')results.push(run.samples[0])
+            console.log('Replay '+key)
+            if(errors.length)throw Error(errors.join('\n'))
+          }
+        }
+        if(check===7&&!offset&&count>=variants.length&&reductions.size!==2)throw Error('Missing actual reduction')
+        if(results.length===6){
+          for(const [metric,budget] of [['median',4],['maximum',8]]){
+            const deltas=[0,2,4].map(i=>results[i][metric]-results[i+1][metric]).sort((a,b)=>a-b)
+            console.log(metric,deltas)
+            if(deltas[1]>budget)throw Error(metric+' over budget')
+          }
+        }
+        continue
+      }
       const runs=check===3?[
         // Group the adult silhouettes before comparing both age variants, so the
         // same neutral catalogue is easy to review in a short capture batch.

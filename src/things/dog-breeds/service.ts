@@ -1,16 +1,20 @@
+import {dogs as pets} from '../../care.ts'
+import {petKey} from '../damage-model/population.ts'
 import {Vector3} from 'three'
 import {resolve,replay,type Dog} from './profile.ts'
-import {fit,template} from './skin.ts'
+import {fit,library,type Library} from './skin.ts'
 import type {service} from '../animal-rigs-and-locomotion/service.ts'
 
 type Animals=ReturnType<typeof service>
 type Rig=ReturnType<Animals['bind']>
-export type Placement=Omit<Parameters<Animals['bind']>[1],'asset'|'skin'|'revision'> & {collar?:boolean,wet?:number}
+export type Placement=Omit<Parameters<Animals['bind']>[1],'asset'|'skin'|'revision'> & {collar?:boolean,wet?:number,cleanliness?:()=>number,
+  party?:boolean,distanceSquared?:number}
 type Event={kind:string,id:string,generation:number,stage:string,revision:string,reason?:string}
 type Save={record:Dog,revision:string,rig:NonNullable<Placement['snapshot']>}
-type Controls={beforeLoad?:()=>Promise<void>,missingJaw?:boolean}
+type Controls={borrow?:Library,mobile?:boolean,walkers?:()=>number,ambient?:(id:string)=>Dog|undefined,
+  register?:(dog:Dog,skin:ReturnType<typeof fit>)=>void,beforeLoad?:()=>Promise<void>,missingJaw?:boolean}
 type Entry={dog:Dog,place:Placement,generation:number,stage:string,elapsed:number,rig?:Rig,skin?:ReturnType<typeof fit>,
-  age?:Dog,refitting?:boolean,release:()=>void,fail:(e:unknown)=>void,ready:Promise<void>}
+  admit?:()=>void,age?:Dog,refitting?:boolean,release:()=>void,fail:(e:unknown)=>void,ready:Promise<void>}
 export function kennel(animals:Animals,controls:Controls={}){
   let serial=0,stopped=false
   const pending=new Map<string,Entry>(),active=new Map<string,Entry>()
@@ -19,36 +23,48 @@ export function kennel(animals:Animals,controls:Controls={}){
     const event={kind,id:e.dog.id,generation:e.generation,stage:e.stage,revision:e.dog.revision,reason}
     for(const cb of listeners)cb(event)
   }
-  function pool(){
-    const abort=new AbortController()
-    return {users:0,abort,source:template(abort.signal)}
+  const borrow=controls.borrow??library()
+  let users=0
+  function room(id:string){
+    const ids=new Set(active.keys())
+    for(const e of pending.values())if(e.stage!=='capacity')ids.add(e.dog.id)
+    return ids.has(id)||ids.size+(controls.walkers?.()??0)<(controls.mobile?7:8)
   }
-  let shared:ReturnType<typeof pool>|undefined
+  function fill(){
+    if(stopped)return
+    const waiting=[...pending.values()].filter(e=>e.admit)
+    waiting.sort((a,b)=>Number(!!b.place.party)-Number(!!a.place.party)||
+      (a.place.distanceSquared??Infinity)-(b.place.distanceSquared??Infinity)||a.dog.id.localeCompare(b.dog.id))
+    for(const e of waiting)if(room(e.dog.id))e.admit!()
+  }
   function acquire(record:Dog,place:Placement,refitting=false){
     const dog=replay(record)
     if(JSON.stringify(dog)!==JSON.stringify(record))throw Error('Incompatible dog')
     if(stopped)throw Error('Stopped')
     const {id,mass}=dog
+    if(authored(id)||controls.ambient?.(id))throw Error('Existing owner')
     const previous=pending.get(id)??active.get(id)
     if(previous&&JSON.stringify(previous.dog)===JSON.stringify(dog)&&
       JSON.stringify(previous.place)===JSON.stringify(place)&&
       Object.entries(place).every(([k,v])=>typeof v!=='function'||previous.place[k as keyof Placement]===v))return handle(previous)
     pending.get(id)?.release()
     const cancel=new AbortController()
-    let resource:ReturnType<typeof pool>|undefined
+    let resource:ReturnType<Library>|undefined
     const e:Entry={dog,place,refitting,generation:++serial,stage:'pending',elapsed:0,release,fail,ready:Promise.resolve()}
+    const wait=room(id)?null:new Promise<void>(resolve=>{
+      e.stage='capacity'
+      e.admit=()=>{e.stage='pending';e.admit=undefined;resolve()}
+    })
     pending.set(id,e)
     function close(){
       if(pending.get(id)===e)pending.delete(id)
       if(active.get(id)===e)active.delete(id)
       cancel.abort()
+      e.admit?.()
+      fill()
       e.rig?.release()
       e.skin?.release()
-      if(resource&&!--resource.users){
-        resource.abort.abort()
-        resource.source.then(s=>s.level.release(),()=>{})
-        if(shared===resource)shared=undefined
-      }
+      if(resource){users--;resource.release()}
     }
     function release(){
       if(cancel.signal.aborted)return
@@ -61,11 +77,12 @@ export function kennel(animals:Animals,controls:Controls={}){
       emit('failed',e,String(error))
     }
     async function load(){
+      if(wait){await wait;cancel.signal.throwIfAborted()}
       if(controls.beforeLoad)await controls.beforeLoad()
       cancel.signal.throwIfAborted()
-      resource=shared??=pool()
-      resource.users++
-      const source=await resource.source
+      resource=borrow()
+      users++
+      const source=await resource.ready
       cancel.signal.throwIfAborted()
       e.stage='loaded'
       e.elapsed=0
@@ -96,6 +113,7 @@ export function kennel(animals:Animals,controls:Controls={}){
       pending.delete(id)
       active.set(id,e)
       old?.release()
+      controls.register?.(dog,skin)
       e.stage='visible'
       if(old)emit('changed',e)
       emit('ready',e)
@@ -108,7 +126,11 @@ export function kennel(animals:Animals,controls:Controls={}){
   }
   function handle(e:Entry){
     const live=()=>active.get(e.dog.id)===e
-    return {ready:e.ready,release:e.release,generation:e.generation,get rig(){return live()?e.rig:null},
+    return {ready:e.ready,get status(){return e.stage},get record(){return e.dog},
+      cleanliness:()=>live()?e.place.cleanliness?.():undefined,
+      restBounds:()=>live()?e.skin!.rest.clone():null,
+      cost:()=>live()?e.skin!.cost:null,
+      release:e.release,generation:e.generation,get rig(){return live()?e.rig:null},
       read:()=>live()?e.rig!.read():null,bounds:()=>live()?e.skin!.bounds():null,
       socket:(key:string)=>live()?e.rig!.socket(key)??e.skin!.socket(key):null}
   }
@@ -146,7 +168,8 @@ export function kennel(animals:Animals,controls:Controls={}){
       return e?handle(e):null
     },
     update(dt:number){
-      for(const e of pending.values())if((e.elapsed+=dt)>=30-1e-8)e.fail('timeout')
+      if(pending.size)fill()
+      for(const e of pending.values())if(!e.admit&&(e.elapsed+=dt)>=30-1e-8)e.fail('timeout')
       for(const [id,e] of active){
         if(!e.age||pending.has(id)||!supported(e))continue
         const state=e.rig!.read()!
@@ -154,18 +177,26 @@ export function kennel(animals:Animals,controls:Controls={}){
       }
     },
     describe(id:string){
-      const d=active.get(id)?.dog
-      if(!d)return null
+      const d=active.get(id)?.dog??controls.ambient?.(id)
+      if(!d)return authored(id)
       return immutableDescription(d)
     },
     subscribe(cb:(event:Event)=>void){listeners.add(cb);return ()=>listeners.delete(cb)},
     release(id:string){pending.get(id)?.release();active.get(id)?.release()},
-    audit:()=>({visible:active.size,pending:pending.size,users:shared?.users??0}),
+    audit:()=>({visible:active.size,pending:pending.size,users}),
     dispose(){
       stopped=true
       for(const e of [...pending.values(),...active.values()])e.release()
       listeners.clear()
     }}
+}
+
+function authored(id:string){
+  const pet=pets.find(p=>petKey(p.name)===id)
+  if(pet)return Object.freeze({id,name:pet.name,breed:pet.mix,months:12*pet.age,mass:pet.kg})
+  if(id==='animal:park/retriever')return Object.freeze({id,breed:'Golden retriever',mass:30})
+  if(id==='animal:park/collie')return Object.freeze({id,breed:'Border collie',mass:20})
+  return null
 }
 
 function immutableDescription(d:Dog){

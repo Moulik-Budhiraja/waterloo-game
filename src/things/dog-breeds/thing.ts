@@ -1,4 +1,5 @@
-import {Mesh,Group,SkinnedMesh,Vector3} from 'three'
+import {passes,freezeLight} from './proof.ts'
+import {type WebGLRenderer,Mesh,Group,SkinnedMesh,Vector3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import type {Context,Thing} from '../feature-modules/index.ts'
 import {registerCapture} from '../capture-harness/thing.ts'
@@ -6,6 +7,11 @@ import {PhysicsService} from '../physics-and-ragdoll/service.ts'
 import {service} from '../animal-rigs-and-locomotion/service.ts'
 import {gauge} from '../animal-rigs-and-locomotion/pose.ts'
 import {kennel,type Placement} from './service.ts'
+import type {Detail} from '../level-of-detail/index.ts'
+import {detail} from './detail.ts'
+import {library,type fit} from './skin.ts'
+import {fixture} from './fixture.ts'
+import {walks} from './walk.ts'
 import {resolve,type Choices,type Dog} from './profile.ts'
 
 function discard(group?:Group){
@@ -21,13 +27,23 @@ function discard(group?:Group){
 
 function lab(ctx:Context){
   let solver=new PhysicsService(),animals=service(ctx.scene,solver)
-  const gates:{beforeLoad?:()=>Promise<void>,missingJaw?:boolean}={}
+  let walker:Awaited<ReturnType<typeof fixture>>|undefined,timing=false
+  const skins=new Map<string,ReturnType<typeof fit>>(),levels=new Map<string,ReturnType<typeof detail>>()
+  function register(dog:Dog,skin:ReturnType<typeof fit>){
+    skins.set(dog.id,skin)
+    levels.set(dog.id,detail(dog.id,skin))
+  }
+  const gates:{register:typeof register,mobile?:boolean,beforeLoad?:()=>Promise<void>,missingJaw?:boolean}={register}
   let dogs=kennel(animals,gates),platform:Placement['platform'],deck:Group|undefined,legacy:Group|undefined
   let calibration:Awaited<ReturnType<typeof gauge>>|undefined
   let unlock:(()=>void)|undefined,origin=[0,0,0],fraction=1,time=0,seed=138,draws:Record<string,number>={}
   const handles=new Map<string,ReturnType<typeof dogs.acquire>>(),records=new Map<string,Dog>()
   const events:unknown[]=[]
   function dispose(){
+    if(walker)discard(walker.dispose())
+    walker=undefined
+    timing=false
+    gates.mobile=false
     dogs.dispose()
     unlock?.()
     unlock=gates.beforeLoad=undefined
@@ -38,12 +54,13 @@ function lab(ctx:Context){
     discard(legacy)
     calibration?.release()
     deck=legacy=calibration=platform=undefined
+    skins.clear();levels.clear()
     handles.clear()
     records.clear()
     events.length=0
   }
   async function reset(n:number,worldSeed=138){
-    if(![1,2,3,4].includes(n))throw Error('Unknown case')
+    if(![1,2,3,4,5,6,7,8].includes(n))throw Error('Unknown case')
     dispose()
     seed=worldSeed
     time=0
@@ -95,7 +112,7 @@ function lab(ctx:Context){
     }
   }
   function observe(){
-    return {origin,time,events:events.slice(),records:[...records.values()],state:handles.get('proof')?.read(),
+    return {origin,time,walk:walker?.read(),events:events.slice(),records:[...records.values()],state:handles.get('proof')?.read(),
       states:[...handles.values()].map(h=>h.read()),...dogs.audit(),owners:animals.count(),binding:animals.pending(),
       handles:solver.states().filter(s=>s.owner.startsWith('animal/')).length,
       roots:ctx.scene.children.filter(o=>o.name.startsWith('companion/')).length}
@@ -109,6 +126,7 @@ function lab(ctx:Context){
       c.position.copy(centre).add(new Vector3(view==='portrait'?.78:0,.12,view==='portrait'?.68:1).multiplyScalar(distance))
       c.lookAt(centre)
     }
+    if(view==='flight'){c.position.set(x,y+55,z+5);c.fov=64;c.lookAt(x,y+.6,z-5)}
     if(view==='wide'){c.position.set(x+6+t,y+6,z+5);c.fov=64;c.lookAt(x,y+.6,z-5)}
     if(view==='close'){c.position.set(x-.5,y+.79,z-3.25);c.fov=35;c.lookAt(x-.45,y+.58,z-5)}
     if(view==='pair'){c.position.set(x,y+1.05,z-1.9);c.fov=40;c.lookAt(x,y+.62,z-5)}
@@ -139,7 +157,27 @@ function lab(ctx:Context){
     })
     return {lowest,bends}
   }
-  return {reset,stage,observe,record,dispose,reference,anatomy,
+  function advance(seconds:number){
+    for(let i=0;i<Math.round(seconds*120);i++){
+      time+=1/120
+      dogs.update(1/120)
+      walker?.tick(time)
+      if(timing||animals.count())solver.advance(1/120)
+    }
+  }
+  return {reset,stage,observe,record,dispose,reference,anatomy,advance,
+    passes:(r:WebGLRenderer)=>passes(r,ctx.camera,skins,records),
+    freezeLight:(r:WebGLRenderer)=>freezeLight(r,ctx.camera,skins,levels,origin),
+    setLevel(level?:number){for(const l of levels.values())l.force(level)},
+    mobile(value:boolean){gates.mobile=value},
+    timing(value:boolean){timing=value},
+    update(dt:number){if(timing)advance(dt)},
+    status:(id:string)=>handles.get(id)?.status,
+    cost:(id:string)=>handles.get(id)?.cost(),
+    async walkSlot(options:Parameters<Awaited<ReturnType<typeof fixture>>['show']>[1]={}){
+      walker??=await fixture(ctx.scene,origin,()=>({months:48,draws}),async()=>{await gates.beforeLoad?.()})
+      return walker.show(time,options)
+    },
     save:(id='proof')=>dogs.snapshot(id),
     restore(save:NonNullable<ReturnType<typeof dogs.snapshot>>){
       const h=dogs.restore(save,{position:save.rig.position,yaw:save.rig.yaw,platform,accept:()=>fraction})
@@ -161,27 +199,40 @@ function lab(ctx:Context){
       }
     },
     ready:(id='proof')=>(dogs.current(id)??handles.get(id))!.ready,
-    advance(seconds:number){
-      for(let i=0;i<Math.round(seconds*120);i++){
-        time+=1/120
-        dogs.update(1/120)
-        if(animals.count())solver.advance(1/120)
-      }
-    },
     move:(id:string,velocity:[number,number,number])=>handles.get(id)?.rig?.move(velocity),
     cancel:(serial:number)=>handles.get('proof')?.rig?.cancel(serial),
     release:(id='proof')=>dogs.release(id)}
 }
 
 export default {
-  id:'dog-breeds',requires:['animal-rigs-and-locomotion'],scope:'world',
+  id:'dog-breeds',requires:['animal-rigs-and-locomotion','level-of-detail'],scope:'world',
   setup(ctx){
     ctx.signal.throwIfAborted()
-    const dogs=kennel(ctx.get<ReturnType<typeof service>>('animal-rigs-and-locomotion'))
+    const borrow=library()
+    const host=ctx.get<Detail>('level-of-detail')
+    const parts=new Map<string,ReturnType<typeof detail>>()
+    function register(dog:Dog,skin:ReturnType<typeof fit>){
+      const part=detail(dog.id,skin,host)
+      parts.set(dog.id,part)
+      const release=skin.release
+      skin.release=()=>{
+        if(parts.get(dog.id)===part)parts.delete(dog.id)
+        release()
+      }
+    }
+    const adapter:ReturnType<typeof walks>=walks(ctx.physics,{borrow,register,blocked:(id):boolean=>{
+      const counts=dogs.audit()
+      return !!dogs.current(id)||(!adapter.active.has(id)&&counts.users+adapter.active.size>=(ctx.people.mobile?7:8))
+    }})
+    const dogs=kennel(ctx.get<ReturnType<typeof service>>('animal-rigs-and-locomotion'),{
+      borrow,register,mobile:ctx.people.mobile,walkers:()=>adapter.active.size,ambient:id=>adapter.active.get(id)?.dog})
+    ctx.onCleanup(adapter.dispose)
     ctx.onCleanup(dogs.dispose)
+    let clock:((dt:number)=>void)|undefined
     if(['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')){
       const qa=lab(ctx),host=window as Window & {dogBreedsQA?:typeof qa}
       host.dogBreedsQA=qa
+      clock=qa.update
       ctx.onCleanup(()=>{qa.dispose();delete host.dogBreedsQA})
       if('__take' in window)ctx.onCleanup(registerCapture(ctx.id,{
         async prepare(params,seed){
@@ -193,6 +244,20 @@ export default {
         ready:id=>qa.ready(id||'proof'),observe:qa.observe,dispose:qa.dispose
       }))
     }
-    return {service:dogs,update({dt}){dogs.update(dt)}}
+    // The behaviour owner must first withdraw its legacy contact writer
+    // and route eligibility. No second body exists during the transfer.
+    function handoff(id:string,withdraw:(id:string)=>boolean,place:Omit<Placement,'position'|'yaw'>={}){
+      const w=adapter.active.get(id)
+      if(!w?.seen||!w.skin?.root.visible||!withdraw(id))return null
+      const {slot,x,y,z,a}=w.frame
+      adapter.release(id)
+      slot.root.visible=false
+      return dogs.acquire(w.dog,{collar:true,...place,position:[x,y,z],yaw:a})
+    }
+    return {service:{...dogs,handoff},update({dt}){
+      adapter.update(dt)
+      dogs.update(dt)
+      for(const part of parts.values())part.refit()
+      clock?.(dt)}}
   }
 } satisfies Thing
