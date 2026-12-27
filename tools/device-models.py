@@ -81,4 +81,4 @@ for name,dimensions,center,mat in [
 ]:
     part(name,dimensions,center,mat,.00045).rotation_euler.x=-.205
 bpy.ops.wm.save_as_mainfile(filepath=str(root/"tools/device-models.blend"))
-bpy.ops.export_scene.gltf(filepath=str(root/"public/assets/device-models.glb"),export_format="GLB",export_cameras=False)
+bpy.ops.export_scene.gltf(filepath=str(root/"public/assets/device-models.glb"),export_format="GLB",export_cameras=False,export_texcoords=False)

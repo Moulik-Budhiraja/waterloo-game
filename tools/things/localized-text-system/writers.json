@@ -1,5 +1,32 @@
 {
   "non-text": [
+    "src/things/sleds-and-toboggans/thing.ts | notify | 'carried'",
+    "src/things/sleds-and-toboggans/thing.ts | notify | 'changed'",
+    "src/things/sleds-and-toboggans/thing.ts | notify | 'changed'",
+    "src/things/sleds-and-toboggans/thing.ts | notify | 'changed'",
+    "src/things/sleds-and-toboggans/thing.ts | notify | 'failed'",
+    "src/things/sleds-and-toboggans/thing.ts | notify | 'ready'",
+    "src/things/sleds-and-toboggans/thing.ts | notify | 'removed'",
+    "src/things/sleds-and-toboggans/thing.ts | notify | 'stored'",
+    "src/things/sleds-and-toboggans/thing.ts | notify | 'stored'",
+    "src/things/sleds-and-toboggans/thing.ts | notify | kind",
+    "src/things/sleds-and-toboggans/thing.ts | notify | type==='commit'?'carried':'changed'",
+    "src/things/sleds-and-toboggans/thing.ts | present | 0",
+    "src/things/ice-and-black-ice/catch.ts | notify | 'cancelled'",
+    "src/things/ice-and-black-ice/catch.ts | notify | 'catchPeak'",
+    "src/things/ice-and-black-ice/catch.ts | notify | 'recovered'",
+    "src/things/ice-and-black-ice/catch.ts | notify | 'slipStart'",
+    "src/things/ice-and-black-ice/catch.ts | notify | on?'shuffleStart':'shuffleEnd'",
+    "src/things/ice-and-black-ice/thing.ts | notify | event",
+    "src/things/ice-and-black-ice/thing.ts | notify | record",
+    "src/things/sky-and-atmosphere/thing.ts | notify | current",
+    "src/things/sky-and-atmosphere/thing.ts | notify | gpu.bind(world,borrowed)?borrowed:undefined",
+    "src/things/sky-and-atmosphere/thing.ts | notify | gpu.bind(world,frame)?frame:undefined",
+    "src/things/smoking-and-vaping/live.ts | body | models.batch",
+    "src/things/smoking-and-vaping/live.ts | notify | e",
+    "src/things/smoking-and-vaping/live.ts | show | art.group",
+    "src/things/smoking-and-vaping/loose.ts | body | batch",
+    "src/things/smoking-and-vaping/loose.ts | show | group",
     "src/things/home-electronics/qa.ts | present | cam.yaw",
     "src/things/home-electronics/qa.ts | present | cam.yaw",
     "src/cabins.ts | body | 800000+q.driver.id",
@@ -101,6 +128,7 @@
     "src/west-lawn-game.ts | show | item.side<0?8:ball?i-1:i"
   ],
   "descriptor-relay": [
+    "src/things/smoking-and-vaping/perform.ts | bindLines | original(line)",
     "src/things/audio-mix-and-priorities/menu.ts | aria-valuetext | row.display",
     "src/things/audio-mix-and-priorities/menu.ts | ariaLabel | row.muteName",
     "src/things/audio-mix-and-priorities/menu.ts | label | ref(`audio-mix-and-priorities.level.${key}`)",
@@ -350,6 +378,8 @@
     "src/things/ui-framework/panels.ts | title | item.disabled??''"
   ],
   "scene-lettering": [
+    "tools/things/tabletop-and-bar-games-equipment/print.mjs | generator | c.fillText(text,x,y)",
+    "tools/things/smoking-and-vaping/print.mjs | generator | for(const [i,line] of lines.entries())c.fillText(line,0,j*256-136+i*54,462)",
     "src/eng-east-joins.ts | label | '1162'",
     "src/eng-east-joins.ts | label | '2128'",
     "src/eng-east-plan.ts | label | 'ROOF GARDEN'",
@@ -391,6 +421,7 @@
     "tools/waste-labels.mjs | generator | words.forEach((w,j)=>g.fillText(w,u,v+56+j*14,150))"
   ],
   "fixture": [
+    "src/things/moon-and-moonlight/views.ts | label | 'Pitch'",
     "src/things/interaction-arbitration/qa.ts | label | 'Sit down'",
     "src/things/interaction-arbitration/qa.ts | label | 'Swing'",
     "src/things/phone-network-and-numbers/fixture.ts | record | 'Carrier'",

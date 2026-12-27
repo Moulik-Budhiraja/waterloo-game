@@ -46,7 +46,7 @@ const source=data=>{
   'export const tiles:Readonly<Record<string,string>>='+JSON.stringify(aliases,null,1)+'\n'
 }
 export function verifyProjection(data){
- assert(readFileSync(dest,'utf8')===source(data),'Regenerate campus labels and signage')
+ assert(readFileSync(dest,'utf8').replaceAll('\r\n','\n')===source(data),'Regenerate campus labels and signage')
 }
 export function verifyAtlas(root,data){
  verifyProjection(data)

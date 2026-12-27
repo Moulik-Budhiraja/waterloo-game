@@ -1,7 +1,7 @@
 // Resolve against the exact installed bytes. Shared levels keep the original
 // selector and skeleton, so there is no conversion or pose approximation.
 import {limits} from '../../../../src/things/asset-pipeline/index.ts'
-import {recipes} from '../rebuild.mjs'
+import {recipes,rebuild} from '../rebuild.mjs'
 import {sha} from '../measure.mjs'
 import {scan} from '../catalogue.mjs'
 import {readFileSync,writeFileSync} from 'node:fs'
@@ -29,9 +29,31 @@ export function compatible(files,builds){
     return {path:f.path,sha256:f.sha256,status,collision,records}
   })
 }
-if(import.meta.url===pathToFileURL(process.argv[1]??'').href){
+async function install(){
   const inventory=scan(),builds={}
   for(const field of ['missing','duplicates','removed','errors'])assert.deepEqual(inventory[field],[])
+  const installed='public/assets/things/asset-pipeline/compatibility.json'
+  const refresh=process.argv[2]==='--refresh'
+  if(refresh){
+    const [out,...paths]=process.argv.slice(3)
+    assert(out&&paths.length&&paths.every(p=>recipes.has(p)),'Expected --refresh OUT LEGACY_PATH ...')
+    const previous=JSON.parse(readFileSync(installed)).files
+    const checks=await rebuild(out,new AbortController().signal,new Set(paths))
+    const files=inventory.files.filter(f=>f.kind==='legacy')
+    assert.equal(files.length,previous.length)
+    const rows=files.map((f,i)=>{
+      assert.equal(previous[i].path,f.path)
+      const row=checks[f.path]
+      if(!row){assert.equal(previous[i].sha256,f.sha256,f.path);return previous[i]}
+      assert(row.matches&&row.script===f.script&&row.first.canonical===f.canonical&&row.second.canonical===f.canonical,f.path)
+      for(const [input,digest] of Object.entries(row.inputs))assert.equal(sha(readFileSync(input)),digest,input)
+      assert.equal(sha(readFileSync('public/'+f.path)),f.sha256,f.path)
+      return compatible([f],checks)[0]
+    })
+    writeFileSync(installed,JSON.stringify({version:1,files:rows})+'\n')
+    console.log('Verified',Object.keys(checks))
+    return
+  }
   assert(process.argv.length>=3,'Expected audit directory')
   for(const root of process.argv.slice(2)){
     const run=JSON.parse(readFileSync(join(root,'rebuild.json')))
@@ -46,6 +68,7 @@ if(import.meta.url===pathToFileURL(process.argv[1]??'').href){
   }
   const rows=compatible(inventory.files,builds)
   assert.equal(rows.length,Object.keys(builds).length)
-  writeFileSync('public/assets/things/asset-pipeline/compatibility.json',JSON.stringify({version:1,files:rows})+'\n')
+  writeFileSync(installed,JSON.stringify({version:1,files:rows})+'\n')
   console.log(rows.filter(f=>f.records.length).map(f=>f.path),rows.flatMap(f=>f.collision).flatMap(p=>p.shapes).length)
 }
+if(import.meta.url===pathToFileURL(process.argv[1]??'').href)await install()

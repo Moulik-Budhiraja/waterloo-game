@@ -151,8 +151,9 @@ test('a writer killed on either side of the switch leaves only the live audit fi
   s.build()
   const kill=(max,after)=>spawnSync(process.execPath,['--input-type=module','-e',`import fs from 'node:fs'
     import {run} from ${JSON.stringify(new URL('cli.mjs',import.meta.url).href)}
+    import {basename} from 'node:path'
     const rename=fs.renameSync
-    if(${after})fs.renameSync=(from,to)=>{rename(from,to);if(to.endsWith('/manifest.json'))process.exit(42)}
+    if(${after})fs.renameSync=(from,to)=>{rename(from,to);if(basename(to)==='manifest.json')process.exit(42)}
     run('build','probe-a','posts',{max:${max},beforeSwitch(){if(!${after})process.exit(42)}})`],{cwd:root})
   const move=x=>{s.rows[3].geometry=point([x,5]);s.write()}
   let x=60,dead

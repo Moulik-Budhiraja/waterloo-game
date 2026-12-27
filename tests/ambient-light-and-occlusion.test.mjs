@@ -3,7 +3,9 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {directions,diffuse,integrate,contact} from '../src/things/ambient-light-and-occlusion/index.ts'
 import {hierarchy} from '../src/things/ambient-light-and-occlusion/trace.ts'
-import {bindMaterial,uniforms} from '../src/things/ambient-light-and-occlusion/shader.ts'
+import {bindMaterial,uniforms,substrateBytes} from '../src/things/ambient-light-and-occlusion/shader.ts'
+import {Graphics} from '../src/graphics.ts'
+import {WorldFinishes} from '../src/things/material-library/world.ts'
 import {separation,moving} from '../src/things/ambient-light-and-occlusion/motion.ts'
 import {height,width,cells} from '../src/things/ambient-light-and-occlusion/atlas.ts'
 import {Lens} from '../src/lens.ts'
@@ -70,6 +72,29 @@ test('pose bins forget the previous feet on the next draw',()=>{
   moving(a,[],[])
   assert.ok(data.subarray(4*(width+cells)*width,4*((width+cells)*width+48*48)).every(v=>!v))
   map.dispose()
+})
+test('exteriors, interiors and ground share substrate layers and retain the two-page memory budget',()=>{
+  assert.equal(substrateBytes,8388600)
+  assert(2*width*height*8+substrateBytes<=32000000)
+  for(const active of [false,true])for(const kind of ['built','rooms','fields']){
+    const finishes=new WorldFinishes(),gfx={textures:{},air:{uniforms:{}},followMask:{},finishes}
+    const m=Graphics.prototype.material.call(gfx,kind==='fields'?{}:undefined,kind==='rooms'?{uniforms:{}}:undefined)
+    if(active)finishes.update({pack:{arrays:[null,null]}})
+    const compile=()=>{
+      const s={...T.ShaderLib.lambert,uniforms:{}}
+      m.onBeforeCompile(s,{})
+      return s.fragmentShader
+    }
+    const original=compile(),release=bindMaterial(m,uniforms(),false),packed=compile()
+    assert.match(packed,/uniform highp sampler2DArray ambientSoil;/)
+    const names=['streetTex','earthTex','stoneTex','clothTex','tableTex','terrazzoTex']
+    for(const [i,name] of names.entries()){
+      const call=`texture2D(${name},`
+      assert(!packed.includes(call))
+      if(original.includes(call))assert(packed.includes(`texture(ambientSoil,vec3(p,${i}.))`))
+    }
+    release();assert.equal(compile(),original);m.dispose()
+  }
 })
 test('compile chain and lens retain legacy entry points, grade and rollback',()=>{
   const m=new T.MeshLambertMaterial(),shader={fragmentShader:T.ShaderLib.lambert.fragmentShader,uniforms:{}}

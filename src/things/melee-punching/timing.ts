@@ -1,4 +1,5 @@
 export const guard=[450,300,700,780,900]
+export const interrupted=(stroke:{start:number,cut?:number},hurt:number)=>hurt>stroke.start/1000&&hurt!==stroke.cut
 export const extension=[100,100,100,180,300]
 export const kind=['straight','straight','hook','heavy','run']
 export const gain=[.65,.65,.78,1,.85]

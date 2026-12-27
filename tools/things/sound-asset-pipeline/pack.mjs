@@ -1,5 +1,5 @@
 import {existsSync,lstatSync,readFileSync,readdirSync,rmSync,writeFileSync} from 'node:fs'
-import {join} from 'node:path'
+import {join,sep} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {ScopeIndex} from '../../../src/things/sound-asset-pipeline/scopes.ts'
 import {json} from './rights.mjs'
@@ -15,7 +15,8 @@ export function inventory(root,reverse=false){
     if(!audio.test(name))continue
     const path=join(root,name)
     if(!lstatSync(path).isFile())throw Error(name+': expected regular audio file')
-    files.set(name,readFileSync(path))
+    // Delivery keys are release URLs, not native filesystem paths.
+    files.set(name.split(sep).join('/'),readFileSync(path))
   }
   return files
 }
