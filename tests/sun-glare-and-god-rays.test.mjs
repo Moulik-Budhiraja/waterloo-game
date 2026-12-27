@@ -369,54 +369,37 @@ test('replacement quads retain bay counts, not whole-wall glass',()=>{
   assert.doesNotMatch(shader.fragmentShader,/solarSnow=swWater/)
 })
 
-test('only plain opaque city faces can leave the dry reflection pass',async()=>{
+test('the dry reflection mask keeps the wall distance behind a transparent window',async()=>{
   const {replay}=await import('../src/things/sun-glare-and-god-rays/replay.ts')
-  const {fixturesOnly,roomFinishes}=await import('../src/fixture-surfaces.ts')
-  const {Mesh,InstancedMesh,PlaneGeometry,Scene,Color,Float32BufferAttribute,Uint16BufferAttribute}=await import('three')
-  const cam=new PerspectiveCamera(),scene=new Scene(),g=new PlaneGeometry(),m=new MeshLambertMaterial()
-  const a=new Uint16BufferAttribute([0,1,2,256+17],1)
-  g.setAttribute('surface',a)
-  g.setDrawRange(0,3)
-  const rows=[new Mesh(g,m),new InstancedMesh(g,m,2)].map(object=>({object,geometry:g,material:m}))
-  const submitted=[]
+  const {roomFinishes}=await import('../src/fixture-surfaces.ts')
+  const {Mesh,PlaneGeometry,Scene,Color,Uint16BufferAttribute,NoBlending,CustomBlending,
+    OneFactor,OneMinusSrcAlphaFactor}=await import('three')
+  const wall=new MeshLambertMaterial(),glass=new MeshLambertMaterial({transparent:true,opacity:.206})
+  wall.roomFinishes=roomFinishes
+  const scene=new Scene(),cam=new PerspectiveCamera(),g=new PlaneGeometry()
+  g.setAttribute('surface',new Uint16BufferAttribute([0,0,0,0],1))
+  const opaque={object:new Mesh(g,wall),geometry:g,material:wall}
+  const window={object:new Mesh(g,glass),geometry:g,material:glass}
+  const drawn=[]
   const renderer={
-    renderLists:{get:()=>({opaque:rows,transmissive:[],transparent:[]})},
+    renderLists:{get:()=>({opaque:[opaque],transmissive:[],transparent:[window]})},
     shadowMap:{enabled:true,autoUpdate:true,needsUpdate:false},autoClear:true,
     clear(){},getClearColor:()=>new Color(),setClearColor(){},getClearAlpha:()=>1,
     getRenderTarget:()=>null,setRenderTarget(){},
     render:batch=>batch.children[0].onBeforeRender(),
-    renderBufferDirect(camera,batch,geometry,copy,object){submitted.push(object)}
-  }
-  let role='built'
-  const bindings=surfaces(),pass=replay({renderer,lens:{pass:{geometry:g}}},{role:()=>role},bindings)
-  const draw=(expected,snow=false,glass=[])=>{
-    submitted.length=0
-    pass.draw(scene,cam,{},new Vector3(1,0,0),glass,snow,{})
-    assert.equal(submitted.length,expected)
-  }
-  try{
-    draw(2)
-    m.fixturesOnly=fixturesOnly
-    draw(0)
-    draw(2,true)
-    draw(2,false,[m])
-    m.transparent=true;draw(2);m.transparent=false
-    m.depthWrite=false;draw(2);m.depthWrite=true
-    m.depthTest=false;draw(2);m.depthTest=true
-    delete m.fixturesOnly
-    m.roomFinishes=roomFinishes
-    role='rooms'
-    draw(0)
-    const remove=bindings.bindSurface('frost',m,()=>({snow:1,glass:0,roughness:1,transmission:0}),new AbortController().signal)
-    draw(2);remove();draw(0)
-    for(const code of [3,12,29,30,31,32,47,69,70,90,95,98,158,159,160,161,201,515]){
-      a.setX(3,256+code)
-      a.needsUpdate=true
-      draw(2)
+    renderBufferDirect(camera,batch,geometry,copy,object){
+      drawn.push(object===opaque.object?'wall':'window')
+      if(object===opaque.object)assert.equal(copy.blending,NoBlending)
+      else{
+        assert.equal(copy.blending,CustomBlending)
+        assert.equal(copy.blendSrc,OneFactor)
+        assert.equal(copy.blendDst,OneMinusSrcAlphaFactor)
+      }
     }
-    a.array=new Uint16Array([0,2,20,22]);draw(0)
-    a.array=new Uint16Array([0,2,20,3]);draw(2)
-    g.setAttribute('surface',new Float32BufferAttribute([0,0,0,1.5],1));draw(2)
-    g.deleteAttribute('surface');draw(2)
-  }finally{pass.dispose();g.dispose();m.dispose()}
+  }
+  const pass=replay({renderer,lens:{pass:{geometry:g}}},{role:m=>m===wall?'rooms':'window'},surfaces())
+  try{
+    pass.draw(scene,cam,{},new Vector3(1,0,0),[glass],false,{})
+    assert.deepEqual(drawn,['wall','window'])
+  }finally{pass.dispose();g.dispose();wall.dispose();glass.dispose()}
 })

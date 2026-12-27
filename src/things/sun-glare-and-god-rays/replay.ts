@@ -1,7 +1,6 @@
 import * as T from 'three'
 import type {Host} from '../exposure-and-tonemapping/binding.ts'
 import type {SurfaceStage} from '../surface-weather-layer/shader.ts'
-import {solidFinish} from '../../fixture-surfaces.ts'
 import {surfaceAt} from '../material-library/index.ts'
 import {replayDepth} from '../level-of-detail/occlusion.ts'
 import {extendSurface,type surfaces} from './surface.ts'
@@ -112,9 +111,8 @@ export function replay({renderer,lens}:Host,stage:SurfaceStage,bindings:ReturnTy
               m instanceof T.MeshStandardMaterial||m instanceof T.MeshBasicMaterial))continue
             const kind=override?'authored':pane?'glass':role??'unknown'
             count[kind]=(count[kind]??0)+1
-            // The resolved scene depth already occludes the glass. In dry
-            // conditions a solid wall cannot add reflected sunlight.
-            if(!snow&&!pane&&!override&&wall&&geometry===object.geometry&&solidFinish(object,m))continue
+            // Solid walls write distance even when dry. A transparent pane
+            // blends with that distance before the shadow lookup.
             const coated=snow||!!override
             const key=m.customProgramCacheKey()+'-solar-source-'+Number(pane)+'-'+Number(coated)
             let v=variants.get(m)

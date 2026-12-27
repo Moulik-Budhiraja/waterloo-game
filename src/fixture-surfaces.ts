@@ -46,16 +46,3 @@ export function fixtureInstances(g:BufferGeometry,material:Material|Material[]|u
 export function roomFinishes(object:Object3D){
   return object instanceof InstancedMesh?furniture(object):object instanceof Mesh&&room(object)
 }
-
-// Only these opaque city finishes lack every glass branch in the solar
-// shader. Check the full attribute, even if the camera clips part of it.
-// Keep the ordinary replay for unrecognised materials and surface codes.
-const solid=inspect(code=>Number.isInteger(code)&&(
-  code>=0&&code<=28&&code!==3&&code!==12||code>=33&&code<=68&&code!==47||
-  code>=71&&code<=78||code===167||code===169||code===170||code===172||finishes.has(code)))
-
-export function solidFinish(object:Mesh,material:Material){
-  return material.depthTest&&material.depthWrite&&!material.transparent&&(
-    'fixturesOnly' in material&&material.fixturesOnly===fixturesOnly||
-    'roomFinishes' in material&&material.roomFinishes===roomFinishes)&&solid(object)
-}
