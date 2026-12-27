@@ -1,0 +1,167 @@
+{
+  "dandelion-0": {
+    "leaves": 5,
+    "buds": 1,
+    "triangles": [
+      50,
+      12,
+      44
+    ],
+    "height": 0.14,
+    "diameter": 0.16
+  },
+  "dandelion-1": {
+    "leaves": 6,
+    "buds": 1,
+    "triangles": [
+      60,
+      12,
+      44
+    ],
+    "height": 0.14,
+    "diameter": 0.16
+  },
+  "dandelion-2": {
+    "leaves": 7,
+    "buds": 1,
+    "triangles": [
+      70,
+      12,
+      44
+    ],
+    "height": 0.14,
+    "diameter": 0.16
+  },
+  "plantain-0": {
+    "leaves": 6,
+    "buds": 2,
+    "triangles": [
+      72,
+      18,
+      48
+    ],
+    "height": 0.23,
+    "diameter": 0.19
+  },
+  "plantain-1": {
+    "leaves": 7,
+    "buds": 2,
+    "triangles": [
+      84,
+      18,
+      48
+    ],
+    "height": 0.23,
+    "diameter": 0.19
+  },
+  "plantain-2": {
+    "leaves": 8,
+    "buds": 2,
+    "triangles": [
+      96,
+      18,
+      48
+    ],
+    "height": 0.23,
+    "diameter": 0.19
+  },
+  "crabgrass-0": {
+    "leaves": 8,
+    "buds": 1,
+    "triangles": [
+      80,
+      12,
+      30
+    ],
+    "height": 0.15,
+    "diameter": 0.36
+  },
+  "crabgrass-1": {
+    "leaves": 9,
+    "buds": 1,
+    "triangles": [
+      88,
+      12,
+      30
+    ],
+    "height": 0.15,
+    "diameter": 0.36
+  },
+  "crabgrass-2": {
+    "leaves": 10,
+    "buds": 1,
+    "triangles": [
+      96,
+      12,
+      30
+    ],
+    "height": 0.15,
+    "diameter": 0.36
+  },
+  "thistle-0": {
+    "leaves": 8,
+    "buds": 4,
+    "triangles": [
+      80,
+      30,
+      48
+    ],
+    "height": 0.65,
+    "diameter": 0.31
+  },
+  "thistle-1": {
+    "leaves": 9,
+    "buds": 4,
+    "triangles": [
+      88,
+      30,
+      48
+    ],
+    "height": 0.65,
+    "diameter": 0.31
+  },
+  "thistle-2": {
+    "leaves": 10,
+    "buds": 4,
+    "triangles": [
+      96,
+      30,
+      48
+    ],
+    "height": 0.65,
+    "diameter": 0.31
+  },
+  "chicory-0": {
+    "leaves": 5,
+    "buds": 5,
+    "triangles": [
+      50,
+      36,
+      45
+    ],
+    "height": 0.75,
+    "diameter": 0.32
+  },
+  "chicory-1": {
+    "leaves": 6,
+    "buds": 5,
+    "triangles": [
+      60,
+      36,
+      45
+    ],
+    "height": 0.75,
+    "diameter": 0.32
+  },
+  "chicory-2": {
+    "leaves": 7,
+    "buds": 5,
+    "triangles": [
+      70,
+      36,
+      45
+    ],
+    "height": 0.75,
+    "diameter": 0.32
+  }
+}
