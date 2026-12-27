@@ -1,0 +1,304 @@
+{
+  "consumers": [
+    "game-chess",
+    "game-euchre-and-cards",
+    "game-foosball-air-hockey",
+    "game-table-tennis"
+  ],
+  "ends": [
+    {
+      "x": -24.24177491648287,
+      "y": 4.28850305083414,
+      "z": 84.78994529794936,
+      "yaw": 2.9162163267948964
+    },
+    {
+      "x": -23.306763100122136,
+      "y": 4.28850305083414,
+      "z": 80.71175833518443,
+      "yaw": -0.2253763267948965
+    },
+    {
+      "x": -20.112560352063827,
+      "y": 4.304850676589474,
+      "z": 81.5731130753122,
+      "yaw": -0.23237632679489661
+    },
+    {
+      "x": -21.076096336332174,
+      "y": 4.304850676589474,
+      "z": 85.64465509364138,
+      "yaw": 2.9092163267948967
+    }
+  ],
+  "weather": {
+    "sky": "Clear",
+    "cloud": 0,
+    "snow": 0,
+    "rain": 0,
+    "celsius": 19,
+    "mist": 0,
+    "storm": false,
+    "windX": 2.435925161963088,
+    "windZ": -0.5623776358596632,
+    "minute": 780,
+    "dayOfWeek": 2,
+    "year": 2026,
+    "month": 10,
+    "day": 6,
+    "offset": -240,
+    "sunrise": 445.53126800040036,
+    "sunset": 1134.193340618741,
+    "east": 0.04436363056267691,
+    "up": 0.6582466440499934,
+    "south": 0.7514939945736224,
+    "altitude": 41.166288598928666,
+    "moon": 0.8634198080662117,
+    "lunar": {
+      "x": -0.6710962771952592,
+      "y": 0.6695823078053865,
+      "z": 0.3182598306551996,
+      "phase": 0.8634198080662117
+    },
+    "wetness": 0,
+    "snowDepthM": 0,
+    "reported": false,
+    "simulated": true
+  },
+  "views": {
+    "normal-normal": {
+      "eye": [
+        -24.801253707869176,
+        8.112849875578746,
+        89.10961736094379
+      ],
+      "fov": 55,
+      "counts": {
+        "x": -24.241775,
+        "y": 4.2918492793393135,
+        "z": 84.789945,
+        "arm": 4.85,
+        "yaw": -0.225376,
+        "pitch": 0.38,
+        "blocked": false,
+        "wet": false,
+        "ms": 17,
+        "frame": 95,
+        "calls": 1216,
+        "triangles": 5773861,
+        "points": 9469,
+        "lines": 0,
+        "geometries": 964,
+        "textures": 80
+      }
+    },
+    "normal-wide": {
+      "eye": [
+        -31,
+        11,
+        89
+      ],
+      "fov": 55,
+      "counts": {
+        "x": -24.241775,
+        "y": 4.2918492793393135,
+        "z": 84.789945,
+        "arm": 4.85,
+        "yaw": -0.225376,
+        "pitch": 0.38,
+        "blocked": false,
+        "wet": false,
+        "ms": 17,
+        "frame": 106,
+        "calls": 703,
+        "triangles": 5453439,
+        "points": 9469,
+        "lines": 0,
+        "geometries": 969,
+        "textures": 80
+      }
+    },
+    "normal-high": {
+      "eye": [
+        -24,
+        89,
+        84
+      ],
+      "fov": 55,
+      "counts": {
+        "x": -24.241775,
+        "y": 4.2918492793393135,
+        "z": 84.789945,
+        "arm": 4.85,
+        "yaw": -0.225376,
+        "pitch": 0.38,
+        "blocked": false,
+        "wet": false,
+        "ms": 17,
+        "frame": 137,
+        "calls": 920,
+        "triangles": 7017378,
+        "points": 9469,
+        "lines": 0,
+        "geometries": 969,
+        "textures": 81
+      }
+    },
+    "legacy-normal": {
+      "eye": [
+        -24.801253707869176,
+        8.112849875578746,
+        89.10961736094379
+      ],
+      "fov": 55,
+      "counts": {
+        "x": -24.241775,
+        "y": 4.2918492793393135,
+        "z": 84.789945,
+        "arm": 4.85,
+        "yaw": -0.225376,
+        "pitch": 0.38,
+        "blocked": false,
+        "wet": false,
+        "ms": 17,
+        "frame": 148,
+        "calls": 1113,
+        "triangles": 5769619,
+        "points": 7882,
+        "lines": 0,
+        "geometries": 969,
+        "textures": 105
+      }
+    },
+    "legacy-wide": {
+      "eye": [
+        -31,
+        11,
+        89
+      ],
+      "fov": 55,
+      "counts": {
+        "x": -24.241775,
+        "y": 4.2918492793393135,
+        "z": 84.789945,
+        "arm": 4.85,
+        "yaw": -0.225376,
+        "pitch": 0.38,
+        "blocked": false,
+        "wet": false,
+        "ms": 17,
+        "frame": 159,
+        "calls": 705,
+        "triangles": 5454027,
+        "points": 7882,
+        "lines": 0,
+        "geometries": 969,
+        "textures": 106
+      }
+    },
+    "legacy-high": {
+      "eye": [
+        -24,
+        89,
+        84
+      ],
+      "fov": 55,
+      "counts": {
+        "x": -24.241775,
+        "y": 4.2918492793393135,
+        "z": 84.789945,
+        "arm": 4.85,
+        "yaw": -0.225376,
+        "pitch": 0.38,
+        "blocked": false,
+        "wet": false,
+        "ms": 17,
+        "frame": 169,
+        "calls": 899,
+        "triangles": 7017126,
+        "points": 7882,
+        "lines": 0,
+        "geometries": 969,
+        "textures": 106
+      }
+    },
+    "unshadowed-normal": {
+      "eye": [
+        -24.801253707869176,
+        8.112849875578746,
+        89.10961736094379
+      ],
+      "fov": 55,
+      "counts": {
+        "x": -24.241775,
+        "y": 4.2918492793393135,
+        "z": 84.789945,
+        "arm": 4.85,
+        "yaw": -0.225376,
+        "pitch": 0.38,
+        "blocked": false,
+        "wet": false,
+        "ms": 17,
+        "frame": 180,
+        "calls": 1096,
+        "triangles": 5684174,
+        "points": 7882,
+        "lines": 0,
+        "geometries": 969,
+        "textures": 106
+      }
+    },
+    "unshadowed-wide": {
+      "eye": [
+        -31,
+        11,
+        89
+      ],
+      "fov": 55,
+      "counts": {
+        "x": -24.241775,
+        "y": 4.2918492793393135,
+        "z": 84.789945,
+        "arm": 4.85,
+        "yaw": -0.225376,
+        "pitch": 0.38,
+        "blocked": false,
+        "wet": false,
+        "ms": 17,
+        "frame": 191,
+        "calls": 685,
+        "triangles": 5295927,
+        "points": 7882,
+        "lines": 0,
+        "geometries": 969,
+        "textures": 106
+      }
+    },
+    "unshadowed-high": {
+      "eye": [
+        -24,
+        89,
+        84
+      ],
+      "fov": 55,
+      "counts": {
+        "x": -24.241775,
+        "y": 4.2918492793393135,
+        "z": 84.789945,
+        "arm": 4.85,
+        "yaw": -0.225376,
+        "pitch": 0.38,
+        "blocked": false,
+        "wet": false,
+        "ms": 17,
+        "frame": 201,
+        "calls": 702,
+        "triangles": 5337539,
+        "points": 7882,
+        "lines": 0,
+        "geometries": 969,
+        "textures": 106
+      }
+    }
+  }
+}
