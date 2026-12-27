@@ -12,33 +12,32 @@ vec3 wetFace=vec3(0.);
 // A negative blocker pointer tags a participating sample. Energy is packed
 // before clock projection. Undo only the owner's dimmer and 20-lux scale.
 const lighting=`
-float wetLamp(int k,bool moving,vec3 p,vec4 origin,inout vec3 sum){
-  vec4 meta=nightRead(k+3,moving);
-  if(meta.y>=0.)return 1.;
-  vec3 delta=p-origin.xyz;
+float wetLamp(int k,bool moving,vec3 p,vec3 delta,vec4 meta,out vec4 energy,out vec3 weights,out float gain){
   float distanceM=length(delta),blend=wetJ*wetReach(distanceM);
-  vec4 energy=nightRead(k+1,moving);
+  energy=nightRead(k+1,moving);
   float dimmer=mod(abs(meta.w),2.);
+  weights=vec3(0.);
+  gain=0.;
   if(energy.w==0.||dimmer==0.)return 1.;
   vec3 centre;
   vec2 axes;
   float K=wetKernel(cameraPosition-p,-delta,wetN,wetDX,wetDY,centre,axes);
   if(K>0.){
-    float gain=nightTransmission;
+    gain=nightTransmission;
     if(meta.x>0.){
       vec4 frame=nightRead(k+2,moving);
       float angle=degrees(acos(clamp(dot(delta/distanceM,frame.xyz),-1.,1.)));
       gain*=1.-smoothstep(frame.w,meta.x,angle);
     }
-    vec3 path=delta+.002*wetN;
-    if(wetVisibility<0.){
-      gain*=nightMask(origin.xyz,path,meta.yz,moving);
-      if(gain>0.)gain*=movingMask(origin.xyz,path);
-    }else gain*=wetVisibility;
-    float peak=wetPeak(abs(energy.w)*20./dimmer);
-    sum+=energy.rgb*(blend*.32*wetFilm*K*wetG*gain*peak*dimmer);
+    weights=vec3(blend,K,dimmer);
   }
+  // Retain applies to the material highlight even when the kernel misses.
   return 1.-blend;
+}
+vec3 wetReflected(vec4 energy,vec3 weights,float gain){
+  float blend=weights.x,K=weights.y,dimmer=weights.z;
+  float peak=wetPeak(abs(energy.w)*20./dimmer);
+  return energy.rgb*(blend*.32*wetFilm*K*wetG*gain*peak*dimmer);
 }
 // Only a unique physical socket can own a luminous volume hit.
 float wetSocket(vec3 hit,vec3 p,out float amount){

@@ -529,14 +529,22 @@ float nightDist(vec2 p,vec2 a,vec2 b){
 }
 float nightCross(vec2 a,vec2 b){return a.x*b.y-a.y*b.x;}
 ${rayLookup}
-float nightMask(vec3 a,vec3 delta,vec2 refs,bool moving){
+float nightMask(vec3 a,vec3 delta,vec2 refs,bool moving,int bits){
   if(!moving&&refs.y<0.)refs=rayList(delta,int(-refs.y));
   // The lower five fractional bits store quarter metres. Compare in
   // units of 1/64, with bit 5 selecting vertical instead of XZ reach.
   vec2 reach=vec2(max(abs(delta.x),abs(delta.z)),abs(delta.y))*.0625+vec2(0.,.5);
   float gain=1.;
-  for(int i=0;i<int(refs.y);i++){
-    int j=int(abs(refs.x))+i;
+  int count=int(refs.y),first=int(abs(refs.x));
+  while(bits!=0||count>0){
+    int j=first;
+    if(bits!=0){
+      int bit=bits&-bits;
+      j+=int(floor(log2(float(bit))+.5));
+      bits-=bit;
+    }else{
+      first++;count--;
+    }
     float entry=nightRead(j>>2,moving)[j&3];
     if(!moving){
       float bound=fract(abs(entry));
@@ -598,30 +606,42 @@ float nightMask(vec3 a,vec3 delta,vec2 refs,bool moving){
   return gain;
 }
 ${maskLookup}
-float movingMask(vec3 a,vec3 delta){
+// The lamp's own wall list and the moving cells use the same tests. One
+// call site keeps the driver from inlining that search for each list form.
+// Preserve the lamp's fractional transmission. Body shadows are binary.
+vec2 shadowRay(vec3 a,vec3 delta,vec2 walls,bool moving,float power,bool film){
   vec3 endPoint=a+delta;
   bool local=all(lessThan(max(abs(a),abs(endPoint)),vec3(1.e5)));
   vec2 start=(a.xz-motionGrid.xy)/motionCell;
   vec2 finish=start+delta.xz/motionCell;
   ivec2 lo=max(ivec2(0),ivec2(floor(min(start,finish))));
   ivec2 hi=min(ivec2(motionGrid.zw)-1,ivec2(floor(max(start,finish))));
-  for(int z=lo.y;z<=hi.y;z++)for(int x=lo.x;x<=hi.x;x++){
-    vec2 refs=movingBin(ivec2(x,z)).zw;
-    if(refs.y<0.&&local){
-      int bits=movingCandidates(int(-refs.y),start,finish,ivec2(x,z),vec2(a.y,endPoint.y));
-      while(bits!=0){
-        // Visit set bits in source order. WebGL 2 has no findLSB.
-        int bit=bits&-bits;
-        float index=floor(log2(float(bit))+.5);
-        if(nightMask(a,delta,vec2(refs.x+index,1.),true)==0.)return 0.;
-        bits-=bit;
+  bool lamp=true;
+  int x=lo.x,z=lo.y;
+  while(lamp||(lo.x<=hi.x&&z<=hi.y)){
+    int bits=0;
+    vec2 refs=walls;
+    if(!lamp){
+      refs=movingBin(ivec2(x,z)).zw;
+      if(refs.y<0.){
+        if(local){
+          bits=movingCandidates(int(-refs.y),start,finish,ivec2(x,z),vec2(a.y,endPoint.y));
+          refs.y=0.;
+        }else refs.y=nightRead(int(-refs.y),true).z;
       }
+    }
+    float gain=nightMask(a,delta,refs,moving||!lamp,bits);
+    if(lamp){
+      power*=gain;
+      if(film?!(power>0.):power==0.)return vec2(power,1.);
+      lamp=false;
     }else{
-      if(refs.y<0.)refs.y=nightRead(int(-refs.y),true).z;
-      if(refs.y>0.&&nightMask(a,delta,refs,true)==0.)return 0.;
+      if(gain==0.)return vec2(power,0.);
+      x++;
+      if(x>hi.x){x=lo.x;z++;}
     }
   }
-  return 1.;
+  return vec2(power,1.);
 }
 float nightGain(float value){return value>=0.?value*nightGate:-value;}
 vec4 nightLens(vec3 p,int tag,float radius){
@@ -653,7 +673,8 @@ float nightWindow(vec3 p,float occupied){
 }
 vec3 nightFace(vec3 p){return nightLens(p,0,1.).rgb;}
 #ifdef WET_STREET
-float wetLamp(int k,bool moving,vec3 p,vec4 origin,inout vec3 sum);
+float wetLamp(int k,bool moving,vec3 p,vec3 delta,vec4 meta,out vec4 energy,out vec3 weights,out float gain);
+vec3 wetReflected(vec4 energy,vec3 weights,float gain);
 #endif
 vec3 nightLocal(vec3 p,vec3 n,vec3 albedo,vec3 eye,float rough,float metal){
   if(nightEnabled==0.)return vec3(0.);
@@ -668,34 +689,66 @@ vec3 nightLocal(vec3 p,vec3 n,vec3 albedo,vec3 eye,float rough,float metal){
     float d2=dot(delta,delta);
     float retain=1.;
     #ifdef WET_STREET
-    if(wetJ>0.&&rough>0.&&d2<576.)retain=wetLamp(k,moving,p,origin,sum);
+    // Trace the film first, then the material. Sharing the shadow calls
+    // prevents drivers from inlining both blocker searches twice.
+    bool wet=wetJ>0.&&rough>0.&&d2<576.;
+    for(int pass=wet?0:1;pass<2;pass++){
+    bool film=pass==0;
+    #else
+    const bool film=false;
     #endif
-    if(d2>=origin.w)continue;
-    vec4 emission=nightRead(k+1,moving);
-    float power=nightGain(emission.w);
-    if(power==0.)continue;
-    vec4 meta=nightRead(k+3,moving);
-    vec3 L=vec3(0.);
-    if(d2>0.){
-      L=-delta*inversesqrt(d2);
-      float mu=dot(n,n)==0.?1.:max(0.,dot(n,L));
-      if(mu==0.)continue;
-      power*=mu;
-      if(meta.x!=0.){
-        vec4 frame=nightRead(k+2,moving);
-        float c=clamp(-dot(L,frame.xyz),-1.,1.);
-        if(meta.x<0.)power*=max(0.,c);
-        else if(c<cos(radians(frame.w))){
-          float t=clamp((meta.x-degrees(acos(c)))/(meta.x-frame.w),0.,1.);
-          power*=t*t*(3.-2.*t);
+    vec4 emission,meta;
+    vec3 L=vec3(0.),path=delta;
+    float power;
+    bool testMask;
+    #ifdef WET_STREET
+    vec3 weights;
+    if(film){
+      meta=nightRead(k+3,moving);
+      if(meta.y>=0.)continue;
+      retain=wetLamp(k,moving,p,delta,meta,emission,weights,power);
+      if(weights.y==0.)continue;
+      path=delta+.002*wetN;
+      testMask=wetVisibility<0.;
+      if(!testMask)power*=wetVisibility;
+    }else
+    #endif
+    {
+      if(d2>=origin.w)continue;
+      emission=nightRead(k+1,moving);
+      power=nightGain(emission.w);
+      if(power==0.)continue;
+      meta=nightRead(k+3,moving);
+      testMask=d2>0.;
+      if(testMask){
+        L=-delta*inversesqrt(d2);
+        float mu=dot(n,n)==0.?1.:max(0.,dot(n,L));
+        if(mu==0.)continue;
+        power*=mu;
+        if(meta.x!=0.){
+          vec4 frame=nightRead(k+2,moving);
+          float c=clamp(-dot(L,frame.xyz),-1.,1.);
+          if(meta.x<0.)power*=max(0.,c);
+          else if(c<cos(radians(frame.w))){
+            float t=clamp((meta.x-degrees(acos(c)))/(meta.x-frame.w),0.,1.);
+            power*=t*t*(3.-2.*t);
+          }
         }
+        if(power==0.)continue;
       }
-      if(power==0.)continue;
-      power*=nightMask(origin.xyz,delta,meta.yz,moving);
-      if(power==0.)continue;
-      power*=movingMask(origin.xyz,delta);
-      power*=nightTransmission;
     }
+    if(testMask){
+      vec2 shadow=shadowRay(origin.xyz,path,meta.yz,moving,power,film);
+      if(!film&&shadow.x==0.)continue;
+      power=shadow.x*shadow.y;
+    }
+    #ifdef WET_STREET
+    if(film){
+      sum+=wetReflected(emission,weights,power);
+      continue;
+    }
+    #endif
+    if(testMask)power*=nightTransmission;
     float ratio=d2/origin.w;
     vec3 incoming=emission.rgb*(power*(1.-ratio*ratio)/max(d2,.25));
     vec3 response=albedo;
@@ -708,6 +761,9 @@ vec3 nightLocal(vec3 p,vec3 n,vec3 albedo,vec3 eye,float rough,float metal){
       response=albedo*(1.-metal)+mix(vec3(.04),albedo,metal)*D*.25*retain;
     }
     sum+=incoming*response;
+    #ifdef WET_STREET
+    }
+    #endif
   }
   }
   return sum;
