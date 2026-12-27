@@ -120,7 +120,7 @@ function index(mesh:Mesh,bounds:Box3):Hit{
   function build(){
     top.fill(-Infinity)
     const offsets=new Uint32Array(size+1)
-    // Store the cell rectangle temporarily, so the second pass can fill
+    // Store each cell rectangle so the second pass can fill
     // contiguous spans without transforming any vertex twice.
     const rectangles=new Uint32Array(instances*perInstance)
     function record(id:number,ax:number,ay:number,az:number,bx:number,by:number,bz:number,cx:number,cy:number,cz:number){
@@ -173,6 +173,9 @@ function index(mesh:Mesh,bounds:Box3):Hit{
       }
     }
     for(let i=1;i<=size;i++)offsets[i]+=offsets[i-1]
+    return {offsets,rectangles}
+  }
+  function finish({rectangles,offsets}:ReturnType<typeof build>){
     const ids=rectangles.length<=65536?new Uint16Array(offsets[size]):new Uint32Array(offsets[size])
     const cursor=offsets.slice()
     for(let i=0;i<rectangles.length;i++){
@@ -183,7 +186,19 @@ function index(mesh:Mesh,bounds:Box3):Hit{
     }
     return {offsets,ids}
   }
-  let data=deferred?undefined:build()
+  // The terrain often clears every query by height alone. Keep its original
+  // rectangles until a cell really needs triangle references, provided they
+  // fit in the same space. Never rescan live attributes to finish the table.
+  let staged=deferred?undefined:build()
+  let data:ReturnType<typeof finish>|undefined
+  if(staged){
+    const {rectangles,offsets}=staged
+    const bytes=rectangles.length<=65536?2:4
+    if(!direct||rectangles.byteLength>offsets[size]*bytes){
+      data=finish(staged)
+      staged=undefined
+    }
+  }
   // Include the edge tolerance of the barycentric test in height rejection.
   const slack=(max.y-min.y)*2e-8+1e-8
   function above(x:number,y:number,z:number,ax:number,ay:number,az:number,bx:number,by:number,bz:number,cx:number,cy:number,cz:number){
@@ -207,22 +222,34 @@ function index(mesh:Mesh,bounds:Box3):Hit{
     if(top[k]+slack<=y)return false
     if(!data){
       // The exact cell height can be lower than the instance box.
-      data=build()
+      data=finish(staged??build())
+      staged=undefined
       if(top[k]+slack<=y)return false
     }
     const {offsets,ids}=data
     const first=offsets[k],last=offsets[k+1]
     if(first===last)return false
-    // World-space batches have a single transform. Keep live index and
-    // vertex reads interleaved even when the buffers change in place.
     if(direct&&ix){
       matrix.copy(transforms[0])
+      // Inline the same test as above to avoid boxing nine coordinates
+      // per face during startup. Keep each index read next to its vertex.
       for(let i=first;i<last;i++){
         const j=start+3*ids[i]
-        const p=3*ix.array[j],u=position.array,ax=u[p],ay=u[p+1],az=u[p+2]
-        const q=3*ix.array[j+1],v=position.array,bx=v[q],by=v[q+1],bz=v[q+2]
-        const r=3*ix.array[j+2],w=position.array
-        if(above(x,y,z,ax,ay,az,bx,by,bz,w[r],w[r+1],w[r+2]))return true
+        const p=3*ix.array[j],a=position.array,ax=a[p],ay=a[p+1],az=a[p+2]
+        const q=3*ix.array[j+1],b=position.array,bx=b[q],by=b[q+1],bz=b[q+2]
+        const h=3*ix.array[j+2],c=position.array,cx=c[h],cy=c[h+1],cz=c[h+2]
+        // The height bound cannot reject a triangle with a higher vertex.
+        if(ay<=y&&by<=y&&cy<=y){
+          const scale=1+Math.abs(ay)+Math.abs(by)+Math.abs(cy)
+          if(scale<Number.MAX_VALUE/4&&Math.max(ay,by,cy)+scale*1e-7<=y)continue
+        }
+        const u=bx-ax,v=bz-az,w=cx-ax,t=cz-az,det=u*t-v*w
+        const dx=x-ax,dz=z-az
+        const r=dx*(t/det)+dz*(-w/det)
+        if(r< -1e-8||r-1e-8>1.00000001)continue
+        const s=dx*(-v/det)+dz*(u/det)
+        if(s< -1e-8||r+s>1.00000001)continue
+        if(ay+r*(by-ay)+s*(cy-ay)>y)return true
       }
       return false
     }
@@ -422,24 +449,28 @@ export function roofs(groups:Set<Object3D>,ignore?:Object3D){
     }
     return revision
   }
-  function sample({x,y,z}:Point){
-    const candidates=regions.at(x,z)
-    function hit(px:number,pz:number){
-      let clear=0
-      if(candidates)for(const p of candidates){
-        const {min,max}=p.bounds
-        if(max.y<=y+.35||x+d<min.x||x-d>max.x||z+d<min.z||z-d>max.z)continue
-        if((p.hit??=index(p.mesh,p.bounds))(px,y+.35,pz)){
-          if(!p.glass)return 2
-          clear=1
-        }
+  // Every offset uses the same central bounds and clearance.
+  function probe(candidates:Patch[],x:number,y:number,z:number,px:number,pz:number){
+    let clear=0
+    for(let i=0;i<candidates.length;i++){
+      const p=candidates[i],{min,max}=p.bounds
+      if(max.y<=y||x+d<min.x||x-d>max.x||z+d<min.z||z-d>max.z)continue
+      if((p.hit??=index(p.mesh,p.bounds))(px,y,pz)){
+        if(!p.glass)return 2
+        clear=1
       }
-      return clear
     }
-    const centre=hit(x,z)
-    if(centre)for(const a of offsets){
-      if(!hit(x+a,z))continue
-      for(const b of offsets)if(hit(x,z+b)&&hit(x+a,z+b))return {exposure:'covered' as const,clearSky:centre===1}
+    return clear
+  }
+  function sample({x,y,z}:Point){
+    const candidates=regions.at(x,z),height=y+.35
+    if(candidates){
+      const centre=probe(candidates,x,height,z,x,z)
+      if(centre)for(const a of offsets){
+        if(!probe(candidates,x,height,z,x+a,z))continue
+        for(const b of offsets)if(probe(candidates,x,height,z,x,z+b)&&probe(candidates,x,height,z,x+a,z+b))
+          return {exposure:'covered' as const,clearSky:centre===1}
+      }
     }
     return {exposure:'open' as const,clearSky:true}
   }
