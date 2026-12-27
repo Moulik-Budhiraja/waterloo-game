@@ -1,7 +1,10 @@
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-const browser=await chromium.launch({executablePath:chromium.executablePath(),headless:true,args:['--enable-unsafe-swiftshader','--no-first-run']})
+import {chrome} from '../tools/things/capture-harness/chrome.mjs'
+const executablePath=chromium.executablePath()
+const launch=fs.existsSync(executablePath)?{executablePath}:chrome()
+const browser=await chromium.launch({...launch,headless:true,args:['--enable-unsafe-swiftshader','--no-first-run']})
 try{
 const page=await browser.newPage({hasTouch:true,viewport:{width:1120,height:720}})
 page.on('console',msg=>{if(msg.text().startsWith('travel'))console.log(msg.text())})

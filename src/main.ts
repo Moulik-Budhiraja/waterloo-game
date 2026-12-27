@@ -1126,7 +1126,10 @@ async function start(){
     if(transfer&&!city.out)avatar.feet.refit(avatar)
     recovery.restore(rooms.active?.activity)
     if(fleet.moving||cabins.pulling?.phase==='enter')avatar.group.visible=false
-    if(!ridingBike)cycles.draw()
+    // Register parked cycles for collision before the walk. Pose
+    // the hand and check the menu after the controller places the player.
+    const cyclesAfterStep=!!controller?.pending&&!ridingBike
+    if(!ridingBike)cycles.draw(cyclesAfterStep)
     pets.open=local.minute>=360&&local.minute<1380
     pets.draw(p)
     if(snap||Math.abs(lastYaw-chase.yaw)>.08||p.elapsed>lastLook+.23||dirty){
@@ -1180,6 +1183,7 @@ async function start(){
       if(!reading)chase.tick(dt,pose,phys,false,!!life.seat,passing)
       gfx.sky.position.copy(camera.position)
     }
+    if(cyclesAfterStep)cycles.present()
     if(solving){
       presentCars()
       cabins.update(traffic,p,city,avatar,mobile)
