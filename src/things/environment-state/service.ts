@@ -199,16 +199,32 @@ export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Con
   const orbits=(p:Point)=>live.has('sun-moon-ephemeris')?produce('sun-moon-ephemeris',state,p):{}
   // The view and perception need directions without a second pass through
   // exposure, lamp rays, wind and deposits. Sight rays already know their layer.
-  function skyAt(arg:Point,locate=true){
-    check()
-    const p=point(arg)
+  function skyPins(p:Point,locate=true){
     const surface=p.surface??(locate&&p.enclosure?.exposure!=='inside'&&active.some(l=>l.local.size)
       ?options.site?.(p,state).surface:undefined)
-    const pins=merged(surface),patch=orbits(p)
+    return merged(surface)
+  }
+  function directions(p:Point,pins:Pins){
+    const patch=orbits(p)
     const sun=pins.sun??patch.sun??state.sun
     return {sun,altitude:Math.asin(Math.max(-1,Math.min(1,sun[1])))*180/Math.PI,
       moonDirection:pins.moonDirection??patch.moonDirection??state.moonDirection,
       moonPhase:pins.moonPhase??patch.moonPhase??state.moonPhase}
+  }
+  function skyAt(arg:Point,locate=true){
+    check()
+    const p=point(arg)
+    return directions(p,skyPins(p,locate))
+  }
+  function atmosphereAt(arg:Point){
+    check()
+    // Captures hold each reader's first response at the point. Preserve
+    // that order even when only the air column is needed for this draw.
+    if(held!==undefined)return at(arg)
+    const p=point(arg),pins=skyPins(p)
+    // Wind, ground, shelter and lamps cannot change either of these fields.
+    return {...directions(p,pins),instant:state.instant,revision:state.revision,
+      cloud:pins.cloud??state.cloud,visibilityM:pins.visibilityM??state.visibilityM}
   }
   function hasIceOverride(surface:string){
     check()
@@ -363,7 +379,7 @@ export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Con
   }
   if(w){requireValid(!w.environment);w.environment=project}
   try{refresh()}catch(e){if(w)w.environment=undefined;throw e}
-  return {current,at,skyAt,hasIceOverride,readGround,supply,probe,register,invalidate,change,save,refresh,subscribe,replacePins,clearPins:(owner:string)=>replacePins(owner,null),stop,
+  return {current,at,skyAt,atmosphereAt,hasIceOverride,readGround,supply,probe,register,invalidate,change,save,refresh,subscribe,replacePins,clearPins:(owner:string)=>replacePins(owner,null),stop,
     trace(){check();return freeze({current:state,input,simulated:!!presentation,held:held!==undefined,pins:merged(),local:describe(active),failures:[...failures],consumers:[...consumers.values()]})},
     capture(global:unknown,local:unknown=[]){
       check()

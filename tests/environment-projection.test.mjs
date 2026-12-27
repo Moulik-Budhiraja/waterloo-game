@@ -4,6 +4,7 @@ import {BufferAttribute,Group,Mesh,MeshBasicMaterial,PlaneGeometry} from 'three'
 import {roofs} from '../src/things/environment-state/geometry.ts'
 import {createEnvironment} from '../src/things/environment-state/service.ts'
 import {createClock} from '../src/things/game-clock/index.ts'
+import {atmosphere} from '../src/things/sky-and-atmosphere/service.ts'
 import {outlook,waterlooSun,Waterloo} from '../src/weather.ts'
 
 test('solar projections isolate repeated reads, clock overrides and both Toronto folds',()=>{
@@ -22,6 +23,43 @@ test('solar projections isolate repeated reads, clock overrides and both Toronto
   assert.notEqual(waterlooSun(first+1).east,expected.east)
   assert.notEqual(waterlooSun(first-86400000).sunrise,expected.sunrise)
   assert.deepEqual(waterlooSun(first),expected)
+})
+
+test('the atmospheric column respects local sky overrides without tracing the lamps and ground',()=>{
+  const instant=Date.parse('2026-10-28T17:00:00Z'),weather=outlook(waterlooSun(instant),null,'Rain')
+  const calls=[],p={x:3,y:1,z:-2}
+  const env=createEnvironment(createClock(instant),()=>weather,undefined,{
+    site(point){calls.push('site');return {exposure:'open',surface:point.x>0?'hill':'vale'}},
+    shadow(){calls.push('shadow');return true}
+  })
+  const orbit={sun:[0,.6,.8],moonDirection:[0,0,1],moonPhase:.25}
+  env.register('orbit','sun-moon-ephemeris',(_,point)=>point?orbit:undefined)
+  env.register('wind','wind-field',()=>{calls.push('wind');return {wind:[0,1]}})
+  env.register('ground','surface-weather-layer',()=>{calls.push('ground');return {ice:0}})
+  env.register('lamp','light',()=>{calls.push('lamp');return {light:1}})
+  const world=atmosphere({environment:env,ephemeris:{at:()=>orbit},status:()=>({generation:1,mode:'table'}),
+    instant:()=>instant,observer:c=>c.position})
+  function compare(where,expected){
+    const full=env.at(where)
+    calls.length=0
+    const air=world.sample(p,where)
+    assert.deepEqual(calls,expected)
+    for(const key of ['sun','altitude','moonDirection','moonPhase','visibilityM','cloud','revision','instant'])
+      assert.deepEqual(air[key],full[key],key)
+  }
+  compare(p,[])
+  env.replacePins('test',{global:{cloud:.55,visibilityM:2000},local:[
+    {surface:'hill',values:{cloud:0,visibilityM:0,moonPhase:0}},
+    {surface:'vale',values:{sun:[1,0,0],cloud:1,moonDirection:[0,1,0]}}
+  ]})
+  compare(p,['site'])
+  compare({...p,x:-2},['site'])
+  compare({...p,surface:'vale'},[])
+  compare({...p,enclosure:{exposure:'inside'}},[])
+  env.capture({sun:[0,1,0]})
+  env.refresh()
+  compare(p,['site','shadow'])
+  world.stop();env.stop()
 })
 
 test('weather projections track same-instant report edits and keep captured readings isolated',()=>{
