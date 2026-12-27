@@ -7,7 +7,7 @@ import {chromium} from 'playwright-core'
 import {withViewBuild} from '../../build.mjs'
 const arg=k=>process.argv[process.argv.indexOf('--'+k)+1]
 const out=resolve(arg('out')),which=Number(arg('case'))
-assert([1,2,3,4,5,6].includes(which)&&!out.startsWith(process.cwd()+'/'))
+assert([1,2,3,4,5,6,7,8,9].includes(which)&&!out.startsWith(process.cwd()+'/'))
 mkdirSync(out,{recursive:true})
 const sequence=['ready','begin','fit','contact','commit','attach','finish','release','settled']
 const times=[0,.1,.68,.68,.68,.68,1.22,2.10,2.44]
@@ -50,6 +50,178 @@ async function run(root){
  walk.update(0,true)
  })
  const qa=(n,...a)=>page.evaluate(([n,...a])=>sledQA[n](...a),[n,...a])
+ if(which>=7){
+   if(which!==9)await page.evaluate(()=>{
+     // Leave space for the removable garage slab, including the thin saucer base.
+     for(const {mesh} of walk.terrain.tiles.values())mesh.position.y-=.08
+   })
+   const advance=t=>page.evaluate(t=>{
+     while(t-walk.p.elapsed>1e-9){
+       const step=Math.min(1/120,t-walk.p.elapsed)
+       walk.update(step)
+     }
+     return sledQA.observe()
+   },t)
+   async function record(tag,views=['C','W']){
+     const stats={}
+     for(const v of views){
+       const {full,mask,...cost}=await page.evaluate(({v,tag})=>{
+         const canvas=document.querySelector('#scene'),tmp=document.createElement('canvas')
+         tmp.width=canvas.width;tmp.height=canvas.height
+         const g=tmp.getContext('2d',{willReadFrequently:true})
+         function draw(hide){
+           const renderer=walk.renderer,original=renderer.renderBufferDirect,passes={}
+           renderer.renderBufferDirect=function(camera,scene,geometry,material,...args){
+             const k=(material.isMeshDepthMaterial||material.isMeshDistanceMaterial?'shadow':'colour')+'/'+camera.id
+             const cost=passes[k]??=[0,0],before={...renderer.info.render}
+             original.call(this,camera,scene,geometry,material,...args)
+             cost[0]+=renderer.info.render.calls-before.calls
+             cost[1]+=renderer.info.render.triangles-before.triangles
+           }
+           try{sledQA.capture(v,hide)}finally{renderer.renderBufferDirect=original}
+           const {calls,triangles}=walk.renderer.info.render
+           g.drawImage(canvas,0,0)
+           return {calls,triangles,passes,pixels:g.getImageData(0,0,tmp.width,tmp.height)}
+         }
+         const a=draw(true),b=draw(false),full=tmp.toDataURL()
+         let n=0,max=0,lost=0
+         const data=b.pixels.data
+         window.gridRefs??={}
+         const prior=window.gridRefs[v],coverage=new Uint8Array(data.length/4)
+         for(let j=0;j<data.length;j+=4){
+           coverage[j/4]=Number([0,1,2].some(k=>data[j+k]!==a.pixels.data[j+k]))
+           if(tag==='repeat'||tag==='disposed'){
+             if(coverage[j/4]!==prior.coverage[j/4])lost++
+             for(let k=0;k<3;k++)max=Math.max(max,Math.abs(data[j+k]-prior.data[j+k]))
+           }
+         }
+         if(tag==='grid106'||tag==='unloaded')window.gridRefs[v]={data:data.slice(),coverage}
+         for(let i=0;i<b.pixels.data.length;i+=4){
+           if([0,1,2].every(j=>a.pixels.data[i+j]===b.pixels.data[i+j]))b.pixels.data.fill(0,i,i+3)
+           else n++
+         }
+         g.putImageData(b.pixels,0,0)
+         const passes=Object.entries(b.passes).map(([k,[c,t]])=>[k,c-(a.passes[k]?.[0]??0),t-(a.passes[k]?.[1]??0)]).filter(([,c,t])=>c||t)
+         return {full,mask:tmp.toDataURL(),n,max,lost,passes,calls:b.calls-a.calls,triangles:b.triangles-a.triangles,base:[a.calls,a.triangles]}
+       },{v,tag})
+       for(const [suffix,data] of [['',full],['-mask',mask]])writeFileSync(resolve(out,(mode==='resident'?'resident-':'')+tag+'-'+v+suffix+'.png'),Buffer.from(data.split(',')[1],'base64'))
+       stats[v]=cost
+     }
+     console.log(tag,JSON.stringify(stats))
+     return stats
+   }
+   if(which>=8){
+     const {plan}=await import('../../../tests/world.mjs')
+     const {homes,homeEntries}=await import('../../../src/city-homes.ts')
+     const {municipality}=await import('../../../src/things/held-props-and-grips/municipality.ts')
+     const rows=plan.layouts.filter(({b,edges})=>homes.has(b.city?.style)&&edges.some(e=>homeEntries(b,e).some(d=>d.garage)))
+       .map(({b})=>({city:municipality(...b.p[0]),building:String(b.id)}))
+     await qa('facades',rows)
+     if(which===8){
+       const a=await qa('cover')
+       await qa('facades',rows.reverse())
+       assert.deepEqual(await qa('cover',true),a)
+       assert.equal(a.eligible.length,106)
+       assert(a.rows.every(r=>r.reason==='missing geometry'))
+       writeFileSync(resolve(out,'facades.json'),JSON.stringify(a))
+     }
+   }
+   if(which===9){
+     await advance(.1)
+     for(const [n,tag] of [[0,'empty'],[4,'grid4'],[106,'grid106'],[106,'repeat'],[0,'unloaded'],[0,'disposed']]){
+       if(n===106)await advance(.2)
+       const manifest=await qa('grid',n)
+       console.log('manifest',manifest)
+       assert.equal(manifest.bodies,n)
+       const costs=await record(tag,['C','W','F'])
+       for(const c of Object.values(costs))assert(!c.lost&&c.max<=2&&c.passes.every(([,d,t])=>d<=6*n&&t<=4000*n)&&(!n||c.n))
+     }
+     return
+   }
+   const resident=mode==='resident',entry=await qa('garage',resident);console.log(entry)
+   await record('start',['C','W','close'])
+   await advance(.1)
+   if(which===8){
+     const a=await qa('cover')
+     await advance(.2)
+     const b=await qa('cover',true)
+     assert.deepEqual(a,b)
+     writeFileSync(resolve(out,'coverage.json'),JSON.stringify(a))
+     console.log(a.rows.length,a.eligible.length,a.mix,a.open,a.closed,a.missing)
+     assert.equal(a.eligible.length,107)
+     assert.deepEqual(a.mix,[6,4,4,2])
+     assert(a.open.scheduled&&!a.closed.scheduled)
+     await record('reverse')
+     await advance(.3)
+     const stream=await qa('stream')
+     console.log(stream)
+     assert.equal(new Set(stream.ids).size,14)
+     assert.equal(stream.roots,1)
+     assert.equal(stream.seats.length,2)
+     await advance(.4);await record('consumers')
+     return
+   }
+   await qa('aim')
+   console.log('winner',(await qa('observe')).winner)
+   if(!resident)await page.keyboard.down('e')
+   await advance(.15)
+   if(!resident)await page.keyboard.up('e')
+   await record('begin')
+   for(const t of [.68,1.22,1.3]){
+     const o=await advance(t)
+     if(resident&&t===.68){const result=await qa('resident');console.log(result);assert(result.ok)}
+     console.log(t,o.events,o.held)
+     await record('time'+t)
+     if(t===1.3)assert.equal(o.unit.grip,2)
+   }
+   for(const t of [3.3,7.3,11.3,13.3]){
+     const o=await page.evaluate(t=>{
+       const p=walk.p,orig=walk.phys.height
+       walk.phys.height=function(x,z){return x>589.3&&x<591?-2.1355+.1*Math.max(0,172.3-z):orig.call(this,x,z)}
+       try{
+         while(t-p.elapsed>1e-9){
+           const step=Math.min(1/120,t-p.elapsed),s=p.elapsed+step-1.3
+           p.x=588.2+Math.min(s,2,12-s);p.z=172.3-Math.max(0,Math.min(s-2,10-s))
+           p.heading=s<=2?-Math.PI/2:s<=6?0:s<=10?Math.PI:Math.PI/2
+           walk.update(step)
+         }
+         return sledQA.observe()
+       }finally{walk.phys.height=orig}
+     },t)
+     console.log(t,o.feet,o.held,o.fits)
+     assert.equal(o.unit.grip,2)
+     if(t===7.3)assert(Math.abs(o.feet[1]+1.7355)<.001)
+     await record('time'+t)
+   }
+   await page.evaluate(()=>{walk.p.heading=0;walk.update(0,true);walk.chase.camera?.updateMatrixWorld?.()})
+   await advance(13.4)
+   await page.evaluate(()=>{const c=walk.camera??walk.chase.camera;c.lookAt(588.2,-2.1355,171.6);c.updateMatrixWorld()})
+   if(resident){
+     for(const mode of ['occupied','cancel']){
+       const r=await qa('returnTest',mode)
+       assert(!r.result&&r.holder===entry.a&&r.roots===1)
+     }
+     assert((await qa('returnTest','clear')).result)
+   }else await page.mouse.click(480,300)
+   await advance(13.45);await record('return')
+   const end=await advance(13.741)
+   console.log('end',end.unit?.storage,end.unit?.xyz,end.events,end.held)
+   await record('stored',['C','W','close'])
+   assert(end.unit.storage&&!end.held&&end.roots===1)
+   await page.evaluate(async()=>{walk.things.flush();walk.things.stop();await walk.things.restart()})
+   await page.waitForFunction(()=>window.sledQA)
+   await qa('garage',resident,true)
+   await qa('aim');await page.keyboard.down('e')
+   await advance(13.8);await page.keyboard.up('e')
+   const closed=await advance(15)
+   assert.equal(closed.unit.revision,end.unit.revision)
+   assert.equal(closed.unit.id,end.unit.id)
+   await record('closed')
+   const stale=await qa('stale')
+   console.log(stale)
+   assert(!stale.stock&&stale.roots===1&&stale.result.reason==='revoked')
+   return
+ }
  if(which>=4){
    const wall=which===6?mode:undefined,grade=mode.startsWith('grade')?.1:0
    const packed=mode==='passes'?undefined:mode.endsWith('fresh')?0:1
@@ -270,7 +442,7 @@ async function run(root){
  }finally{await page.close()}
  }
  const forms=['saucer','toboggan','carpet','wood']
- const variants=which===4?forms.flatMap(f=>['fresh','packed'].map(m=>[f,m])):which===5?['grade-fresh','grade-packed','passes'].map(m=>['toboggan',m]):which===6?['fixed','free'].map(m=>['toboggan',m]):which===1?forms.flatMap(f=>['tap','touch','hold'].map(m=>[f,m])):which===2?['glass','move','miss','reload','late'].map(m=>['saucer',m]):[['carpet','detail']]
+ const variants=which===7?[["saucer","city"],["saucer","resident"]]:which>=8?[["saucer","city"]]:which===4?forms.flatMap(f=>['fresh','packed'].map(m=>[f,m])):which===5?['grade-fresh','grade-packed','passes'].map(m=>['toboggan',m]):which===6?['fixed','free'].map(m=>['toboggan',m]):which===1?forms.flatMap(f=>['tap','touch','hold'].map(m=>[f,m])):which===2?['glass','move','miss','reload','late'].map(m=>['saucer',m]):[['carpet','detail']]
  for(const [f,m] of variants)if(m!==process.env.SKIP&&(!process.env.MODE||process.env.MODE===m)&&(!process.env.FORM||process.env.FORM===f))await trial(f,m)
  }finally{await browser?.close();server.kill()}
 }
