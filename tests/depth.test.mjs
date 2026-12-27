@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {depthBatch} from '../src/things/level-of-detail/depth.ts'
-import {replayDepth,rigidContents,roomShell} from '../src/things/level-of-detail/occlusion.ts'
+import {coverage,occlusion,panels,replayDepth,rigidContents,roomShell} from '../src/things/level-of-detail/occlusion.ts'
 
 function triangleList(n=100){
   const g=new T.BufferGeometry(),p=[],faces=[]
@@ -480,4 +480,27 @@ test('local room coordinates use the current walls and floor pose on both passes
     mesh.position.y=0
     assert.deepEqual(draw(),[])
   }
+})
+
+test('a row of storefronts hides objects behind the outer panels and keeps every opening',()=>{
+  const world=new T.Scene(),eye=new T.PerspectiveCamera(90,2,.1,200),mesh=new T.Mesh()
+  eye.updateMatrixWorld()
+  const points=[]
+  for(let x=-46;x<=46;x+=4){
+    const l=x-1.6,r=x+1.6
+    points.push(l,-3,-50,r,-3,-50,r,3,-50,l,-3,-50,r,3,-50,l,3,-50)
+  }
+  const renderer={},walls=panels(renderer,world,eye,Float32Array.from(points))
+  walls.rebuild(points.length)
+  walls.activate()
+  const {mask,planes}=coverage(renderer,world,eye,mesh,mesh.material)
+  assert.equal(mask,0xffffff)
+  const hidden=(x,z)=>occlusion(Float32Array.of(x-.1,-.1,z-.1,x+.1,.1,z+.1),0,mask,planes)===-1
+  for(let x=-46;x<=46;x+=4){
+    assert.equal(hidden(x*2,-100),true)
+    assert.equal(hidden(x,-50),false)
+    assert.equal(hidden((x+2)*2,-100),false)
+  }
+  walls.clear()
+  assert.equal(coverage(renderer,world,eye,mesh,mesh.material),undefined)
 })

@@ -1,7 +1,9 @@
 import {Box3,InstancedMesh,InterleavedBufferAttribute,type BufferGeometry,type Object3D,Frustum,LessEqualDepth,Matrix4,PerspectiveCamera,Plane,Vector3,
   type Camera,type Material,type Mesh,type Scene,type Texture,type WebGLRenderer} from 'three'
 
-const limit=6
+// Leave the sign bit free for the fully hidden result. In a row of
+// shops, the back and side walls can hide an entire floor of displays.
+const limit=24
 const identity=new Matrix4()
 export type Coverage={mask:number,planes:Float64Array}
 type Pass={world:Scene,renderer:WebGLRenderer,pose:Matrix4,projection:Matrix4,cover:Coverage}
@@ -48,7 +50,7 @@ export function panels(renderer:WebGLRenderer,world:Scene,eye:Camera,p:Float32Ar
     e.setFromMatrixPosition(camera.matrixWorld)
     // Prefer broad walls near the horizon. This ranking limits the number
     // of tests only. The five plane tests below decide every exclusion.
-    scores.fill(.005)
+    scores.fill(.001)
     let n=0
     for(const i of quads){
       const x=p[i],y=p[i+1],z=p[i+2],X=p[i+3],Y=p[i+7],Z=p[i+5]
