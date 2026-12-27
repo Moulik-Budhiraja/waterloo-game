@@ -7,7 +7,7 @@ import {worlds} from '../src/things/resident-model/bodies.ts'
 import {links} from '../src/things/game-clock/live.ts'
 import {Optics} from '../src/things/night-light-rendering/occlusion.ts'
 import {cabins} from '../src/things/perception/cabins.ts'
-import {crosses,liveScene,personBlocks,rayLayers} from '../src/things/perception/scene.ts'
+import {crossedBarriers,crosses,liveScene,personBlocks,rayLayers} from '../src/things/perception/scene.ts'
 
 const point=(x,z,y=1.2)=>({x,y,z})
 const layer=(id,kind)=>({id,kind})
@@ -25,6 +25,57 @@ test('finite wall faces and round ends include tangencies and exclude the ray en
  assert(!crosses(point(1,0,2),point(1,0,3),w))
  assert(crosses(point(1,0,1),point(1,0,1),w))
  assert(!crosses(point(1,0,.999),point(1,0,.999),w))
+})
+
+test('projected wall bounds keep every crossing in cell order for sun, lamp and level rays',()=>{
+ const rand=random(19246),walls=new Bounds(),jitter=n=>(2*rand()-1)*n
+ for(let i=0;i<260;i++){
+  const x=jitter(42),z=jitter(42),base=jitter(4),r=rand()*.4
+  const end=i%3?[x+jitter(18),z+jitter(18)]:[x,z]
+  const wall=walls.line([x,z],end,r,base,base+rand()*8)
+  if(i%9===0)wall.railCabin=true
+  if(i%11===0)wall.traffic=true
+ }
+ const {grid}=walls
+ for(let i=0;i<600;i++){
+  const a=point(jitter(26),jitter(26),jitter(3))
+  const b=i%3?point(a.x+jitter(30),a.z+jitter(30),i%3===1?a.y:jitter(7)):
+   point(a.x-26.884,a.z+22.925,a.y+18.753)
+  const skip=!!(i%2),reach=Math.max(Math.abs(a.x-b.x),Math.abs(a.z-b.z))/2
+  const expected=new Set()
+  for(const wall of grid.around((a.x+b.x)/2,(a.z+b.z)/2,reach)){
+   if(skip&&(wall.railCabin||wall.traffic&&wall.camera))continue
+   if(crosses(a,b,wall))expected.add(wall)
+  }
+  const got=[...crossedBarriers(grid,a,b,skip)??[]]
+  assert.equal(got.length,expected.size)
+  let k=0
+  for(const wall of expected)assert.equal(got[k++],wall)
+ }
+})
+
+test('the wall filter preserves tangencies, vertical and tiny rays and live custom queries',()=>{
+ const walls=new Bounds(),{grid}=walls
+ const edge=walls.circle(20,.1+1e-14,.1,0,2)
+ const face=walls.line([9,-3],[9,3],.25,1,2)
+ const tiny=walls.line([0,0],[Number.MIN_VALUE,0],.001,0,2)
+ const post=walls.circle(0,0,.125,0,2)
+ let active=[face,edge,face,tiny,post]
+ grid.around=()=>active
+ function check(a,b){
+  const expected=new Set(active.filter(w=>crosses(a,b,w)))
+  assert.deepEqual([...crossedBarriers(grid,a,b)??[]],[...expected])
+ }
+ check(point(0,0),point(40,0))
+ check(point(0,0,1),point(40,0,5))
+ check(point(40,0,5),point(0,0,1))
+ check(point(9.25,0,0),point(9.25,0,3))
+ check(point(.125,0),point(.125,0))
+ check(point(.125,0),point(.125,1e-120))
+ check(point(.2,.25),point(.4,.25))
+ active=[edge,face]
+ edge.top=1
+ check(point(0,0),point(40,0))
 })
 
 test('the player and bystanders block like standing cylinders except at the receiver',()=>{

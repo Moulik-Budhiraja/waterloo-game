@@ -104,6 +104,11 @@ export function crossedBarriers(grid:Grid<Barrier>,a:Vec,b:Vec,skipCabins=false)
  // the whole square of cells in order still fixes the first-hit IDs.
  const left=Math.min(a.x,b.x)-.65,right=Math.max(a.x,b.x)+.65
  const front=Math.min(a.z,b.z)-.65,back=Math.max(a.z,b.z)+.65
+ const dx=b.x-a.x,dz=b.z-a.z,dy=b.y-a.y
+ const lengthSq=dx*dx+dz*dz
+ // Keep the exact test for vertical rays and extreme scales where
+ // squared products could underflow or overflow.
+ const length=lengthSq>Number.EPSILON&&lengthSq<Number.MAX_SAFE_INTEGER?Math.sqrt(lengthSq):0
  let seen:Set<Barrier>|undefined
  for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){
   const cell=custom??grid.cells.get(i*16384+j)
@@ -111,9 +116,28 @@ export function crossedBarriers(grid:Grid<Barrier>,a:Vec,b:Vec,skipCabins=false)
   for(let k=0;k<cell.length;k++){
    const w=cell[k]
    if(skipCabins&&(w.traffic&&w.camera||w.railCabin))continue
-   const p=w.a,q=w.b,pad=w.r,px=p[0]
+   const p=w.a,q=w.b,pad=w.r,px=p[0],pz=p[1]
+   const extent=Math.abs(q[0]-px)+Math.abs(q[1]-pz)
+   if(length&&(extent===0||extent>=Number.EPSILON&&extent<Number.MAX_SAFE_INTEGER)){
+    const sx=px-a.x,sz=pz-a.z,ex=q[0]-a.x,ez=q[1]-a.z
+    // Across the ray, the wall projects to the interval between these
+    // cross products, widened by its radius. Compare twice its midpoint
+    // to its full width, leaving slack for near-tangent roundoff in cap.
+    const from=sx*dz-sz*dx,to=ex*dz-ez*dx
+    const limit=length*(Math.abs(pad)+1e-7*(1+Math.abs(sx)+Math.abs(sz)+extent))
+    if(Math.abs(from+to)>Math.abs(from-to)+2*limit)continue
+    // Along the ray, only the part within the wall's height can hit.
+    // Dot products use squared length units, so scale the ray interval.
+    let lo=0,hi=lengthSq
+    if(dy){
+     const u=(w.base-a.y)/dy,v=(w.top-a.y)/dy
+     lo=lengthSq*Math.max(0,Math.min(u,v))
+     hi=lengthSq*Math.min(1,Math.max(u,v))
+    }else if(a.y<w.base||a.y>w.top)continue
+    const start=sx*dx+sz*dz,end=ex*dx+ez*dz
+    if(Math.min(start,end)>hi+limit||Math.max(start,end)<lo-limit)continue
+   }
    if(px>right+pad&&q[0]>right+pad||px<left-pad&&q[0]<left-pad)continue
-   const pz=p[1]
    if(pz>back+pad&&q[1]>back+pad||pz<front-pad&&q[1]<front-pad)continue
    if(seen?.has(w)||!crosses(a,b,w))continue
    // Deduplicate barriers, preserving distinct faces of a shared partition.
