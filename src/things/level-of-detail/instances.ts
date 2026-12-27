@@ -131,6 +131,17 @@ type Stream={
   prepare(frustum:T.Frustum,camera:T.Camera,matrix:T.Matrix4):void
 }
 
+// On overcast days the sun shafts use a separate shadow camera. Its
+// depth pass follows the player render, so it can reuse the depth rows.
+// The player rows, including the corresponding glass, stay untouched.
+type ShadowDraw=(light:T.DirectionalLight,render:()=>void)=>void
+const additional=new WeakMap<T.Scene,{renderer:T.WebGLRenderer,draw:ShadowDraw}>()
+export function shadowInstances(renderer:T.WebGLRenderer,world:T.Scene,light:T.DirectionalLight,render:()=>void){
+  const pass=additional.get(world)
+  if(pass?.renderer===renderer)return pass.draw(light,render)
+  render()
+}
+
 // Three uploads each geometry once before either pass. The sun needs its
 // own rows, since a car behind the player can cast a shadow in front.
 export function bindInstances(renderer:T.WebGLRenderer,world:T.Scene,eye:T.Camera,streams:Stream[],
@@ -146,7 +157,7 @@ export function bindInstances(renderer:T.WebGLRenderer,world:T.Scene,eye:T.Camer
   const frustum=new T.Frustum(),view=new T.Matrix4(),matrix=new T.Matrix4()
   const prior=world.onBeforeRender,direct=renderer.renderBufferDirect
   const control={enabled:true,streams}
-  let prepared=false,casting=false
+  let prepared=false,casting:T.Camera|undefined
   function prepare(c:T.Camera,list:Stream[]){
     view.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse)
     for(const entry of list){
@@ -155,23 +166,32 @@ export function bindInstances(renderer:T.WebGLRenderer,world:T.Scene,eye:T.Camer
       entry.prepare(frustum,c,matrix)
     }
   }
+  if(shadows)additional.set(world,{renderer,draw(source,render){
+    if(!prepared||!control.enabled||world.overrideMaterial||renderer.xr?.isPresenting)return render()
+    casting=undefined
+    source.shadow.updateMatrices(source)
+    prepare(source.shadow.camera,shadows.streams)
+    casting=source.shadow.camera
+    // The previous shadow camera can no longer rely on these rows.
+    try{render()}finally{casting=undefined}
+  }})
   world.onBeforeRender=function(r,s,c,g,m,k){
     prior.call(this,r,s,c,g,m,k)
     if(c!==eye||r!==renderer)return
-    prepared=casting=false
+    prepared=false;casting=undefined
     if(!control.enabled||world.overrideMaterial||r.xr?.isPresenting||'isArrayCamera' in c)return
     prepare(c,streams)
     if(shadows&&sun&&light&&r.shadowMap.enabled&&sun.castShadow&&sun.visible&&
       (sun.shadow.autoUpdate||sun.shadow.needsUpdate)){
       sun.shadow.updateMatrices(sun)
       prepare(light,shadows.streams)
-      casting=true
+      casting=light
     }
     prepared=true
   }
   renderer.renderBufferDirect=function(camera,scene,g,material,o,group){
     const mesh=o as T.InstancedMesh
-    const shadow=casting&&camera===light&&!scene&&material instanceof T.MeshDepthMaterial&&!mesh.customDepthMaterial
+    const shadow=casting===camera&&!scene&&material instanceof T.MeshDepthMaterial&&!mesh.customDepthMaterial
     const s=mesh.isInstancedMesh&&prepared&&control.enabled&&!world.overrideMaterial&&!group&&
       (shadow?depth.get(o):scene===world&&camera===eye&&material===mesh.material&&views.get(o))
     if(!s||s.kept<0||g!==mesh.geometry||s.total!==mesh.count||

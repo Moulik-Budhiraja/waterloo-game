@@ -5,7 +5,7 @@ import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {context} from './instance-bindings.mjs'
 import {Motors} from '../src/motors.ts'
-import {bindInstances} from '../src/things/level-of-detail/instances.ts'
+import {bindInstances,shadowInstances} from '../src/things/level-of-detail/instances.ts'
 import {fleetViews} from '../src/things/level-of-detail/fleet.ts'
 import {fleet as weather} from '../src/things/surface-weather-layer/vehicles.ts'
 import {steering} from '../src/things/vehicle-handling-physics/steering.ts'
@@ -65,7 +65,7 @@ function fixture(casting=false){
     for(const m of meshes)renderer.renderBufferDirect(camera,world,m.geometry,material??m.material,m,null)
     return draws
   }
-  return {scene,eye,clip,motors,meshes,prepare,draw,sun}
+  return {scene,eye,clip,motors,meshes,prepare,draw,sun,renderer}
 }
 
 test('sun and player keep independent car rows, even when the only shadow comes from behind the camera',()=>{
@@ -96,6 +96,43 @@ test('sun and player keep independent car rows, even when the only shadow comes 
   sun.shadow.autoUpdate=false
   prepare()
   draw(fresh.check(all),light,null,depth)
+})
+
+test('the solar column can reuse the shadow rows without changing the player, glass or following sun pass',()=>{
+  const {sun,scene,renderer,prepare,draw,meshes,clip}=fixture(true)
+  const spare=new T.DirectionalLight(),eye=spare.shadow.camera,depth=new T.MeshDepthMaterial()
+  spare.position.set(0,60,-14);spare.target.position.set(0,0,-14)
+  eye.up.set(0,0,-1)
+  spare.updateMatrixWorld();spare.target.updateMatrixWorld()
+  const gpu=context(meshes),selected=rows=>(...args)=>gpu.check(args[4].castShadow?rows:all)(...args)
+  const solar=fn=>shadowInstances(renderer,scene,spare,fn)
+  const pass=rows=>draw(selected(rows),eye,null,depth)
+  sun.shadow.autoUpdate=false
+  prepare();gpu.upload()
+  solar(()=>{
+    pass(all)
+    gpu.upload()
+    pass([1,3,4])
+    draw(gpu.check(front))
+  })
+  pass(all)
+  shadowInstances({},scene,spare,()=>pass(all))
+  clip.enabled=false
+  solar(()=>pass(all))
+  clip.enabled=true
+  assert.throws(()=>solar(()=>{pass([1,3,4]);throw Error('cancelled')}),/cancelled/)
+  pass(all)
+  sun.shadow.autoUpdate=true
+  prepare();gpu.upload()
+  draw(selected([0]),sun.shadow.camera,null,depth)
+  solar(()=>{
+    gpu.upload()
+    pass([1,3,4])
+  })
+  draw(gpu.check(front))
+  draw(gpu.check(all),sun.shadow.camera,null,depth)
+  prepare();gpu.upload()
+  draw(selected([0]),sun.shadow.camera,null,depth)
 })
 
 test('moving cars and glass keep each lamp, steering, suspension and weather row through a context reset',()=>{
