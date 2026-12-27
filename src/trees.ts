@@ -1,6 +1,7 @@
 import {coat} from './things/fog-and-mist/effects.ts'
 import type {Tree} from './data.ts'
 import * as T from 'three'
+import {instanceRows} from './instance-updates.ts'
 import {cleared} from './edge-stones.ts'
 import {Batch,BARK,tint} from './mesh.ts'
 import type {Graphics} from './graphics.ts'
@@ -148,8 +149,21 @@ const sightline=(wood:boolean)=>`
       if(open>fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))))discard;
     }
   }`
-type Stand={radius:number,rows?:number[],overflow?:Stand,bark:T.InstancedMesh,crown:T.InstancedMesh,capacity:number,index:number}
-type Instance={row:number,sx:number,sz:number,x:number,z:number,y:number,h:number,variant:number,type:number,turn:number,col:T.Color,near?:Stand}
+type Stand={
+  radius:number,rows?:number[],overflow?:Stand,bark:T.InstancedMesh,crown:T.InstancedMesh,capacity:number,index:number
+  slots:Instance[],changed:boolean
+}
+type Instance=Readonly<{row:number,sx:number,sz:number,x:number,z:number,y:number,h:number,variant:number,type:number,turn:number,col:T.Color,near?:Stand}>
+function batch(bark:T.InstancedMesh,crown:T.InstancedMesh,capacity:number,radius:number):Stand{
+  crown.setColorAt(0,new T.Color())
+  // Three uploads the whole buffer on creation and after context restoration.
+  for(const attr of [bark.instanceMatrix,crown.instanceMatrix,crown.instanceColor!])attr.onUpload(()=>attr.clearUpdateRanges())
+  return {bark,crown,capacity,radius,index:0,slots:[],changed:false}
+}
+function publish(attr:T.BufferAttribute,count:number){
+  instanceRows(attr,count)
+  attr.needsUpdate=true
+}
 const mat=new T.Matrix4(),q=new T.Quaternion(),pos=new T.Vector3(),scale=new T.Vector3()
 export class Woods {
   group=new T.Group()
@@ -211,9 +225,8 @@ export class Woods {
         mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
         mesh.count=0
       }
-      crown.setColorAt(0,new T.Color())
       this.group.add(bark,crown)
-      return {bark,crown,capacity,index:0,radius:spread(type)}
+      return batch(bark,crown,capacity,spread(type))
     }
     for(let lod=0;lod<3;lod++){
       const tier:Stand[]=[]
@@ -241,10 +254,15 @@ export class Woods {
       const list=this.grid.at(x,z)!
       list.sort((a,b)=>rows.get(a)!-rows.get(b)!)
       return ()=>{
-        list.splice(list.indexOf(item),1)
+        const at=list.indexOf(item)
+        if(at<0)return
+        list.splice(at,1)
         if(!list.length)this.grid.cells.delete(this.grid.key(x,z))
         if(near){
-          this.layers[0].splice(this.layers[0].indexOf(near),1)
+          const tier=this.layers[0],slot=tier.indexOf(near)
+          tier.splice(slot,1)
+          // Detail bindings include the batch number as well as the row.
+          for(let i=slot;i<tier.length;i++)tier[i].slots.length=0
           for(const mesh of [near.bark,near.crown]){
             mesh.removeFromParent();mesh.geometry.dispose();mesh.dispose()
           }
@@ -267,7 +285,7 @@ export class Woods {
     const forward=new T.Vector3()
     camera.getWorldDirection(forward)
     const look=Math.atan2(forward.x,forward.z), angle=Math.min(1.58,Math.atan(Math.tan(camera.fov*pi/360)*camera.aspect)+.24)
-    for(const t of this.layers)for(const a of t)a.index=0
+    for(const t of this.layers)for(const a of t){a.index=0;a.changed=false}
     for(const e of this.grid.around(x,z,450)){
       const dx=e.x-x,dz=e.z-z,d=dx*dx+dz*dz
       const bound=this.detailAt?.(e.x,e.z)
@@ -285,27 +303,36 @@ export class Woods {
               this.group.add(out)
               return out
             }
-            a.overflow={radius:a.radius,bark:copy(a.bark),crown:copy(a.crown),capacity:a.capacity,index:0}
+            a.overflow=batch(copy(a.bark),copy(a.crown),a.capacity,a.radius)
             this.layers[0].push(a.overflow)
           }
           a=a.overflow
         }
       }
       if(a.index>=a.capacity)continue
+      const slot=a.index++
+      if(this.detailAt&&lod===0)(a.rows??=[])[slot]=e.row
+      // Placement and colour are fixed at insertion. Streaming a new tree
+      // at the same survey row creates a different instance.
+      if(a.slots[slot]===e)continue
+      a.slots[slot]=e
+      a.changed=true
       const factor=e.h*.1
       pos.set(e.x,e.y-.065,e.z);q.setFromAxisAngle(up,e.turn)
       scale.set(e.sx,factor,e.sz)
       mat.compose(pos,q,scale)
-      if(this.detailAt&&lod===0)(a.rows??=[])[a.index]=e.row
-      a.bark.setMatrixAt(a.index,mat)
-      a.crown.setMatrixAt(a.index,mat);a.crown.setColorAt(a.index,e.col);a.index++
+      a.bark.setMatrixAt(slot,mat)
+      a.crown.setMatrixAt(slot,mat);a.crown.setColorAt(slot,e.col)
     }
     for(const tier of this.layers)for(const a of tier){
+      // A renderer can miss a longer view. Republish newly exposed slots
+      // even if their CPU transforms happen to be unchanged.
+      a.slots.length=a.index
       for(const mesh of [a.bark,a.crown]){
         mesh.count=a.index;mesh.visible=a.index>0
-        mesh.instanceMatrix.needsUpdate=true
+        if(a.changed)publish(mesh.instanceMatrix,a.index)
       }
-      if(a.crown.instanceColor)a.crown.instanceColor.needsUpdate=true
+      if(a.changed)publish(a.crown.instanceColor!,a.index)
     }
   }
 }

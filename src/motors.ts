@@ -1,6 +1,7 @@
 import {steering} from './things/vehicle-handling-physics/steering.ts'
 import {mask,intact,parkedLights,filterLights,writeMask,paneCut,bumperCut} from './things/vehicle-framework/projection.ts'
 import * as T from 'three'
+import {instanceRows} from './instance-updates.ts'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type {Driver} from './traffic.ts'
 import type {Car} from './stalls.ts'
@@ -180,6 +181,26 @@ export function rolling(g:T.BufferGeometry,k:number,moving:boolean,n:number){
   g.setAttribute('_travel',new T.InstancedBufferAttribute(new Float32Array(n*4),4).setUsage(T.DynamicDrawUsage))
   return values
 }
+
+function publish(m:T.InstancedMesh){
+  const {instanceMatrix,instanceColor,count}=m
+  instanceMatrix.needsUpdate=true
+  instanceRows(instanceMatrix,count)
+  if(instanceColor){
+    instanceColor.needsUpdate=true
+    instanceRows(instanceColor,count)
+  }
+  // Contact shadows only carry transforms. Glass shares the body's
+  // matrix and condition, so it needs no separate upload.
+  const a=m.geometry.attributes
+  if(a._cruise){
+    instanceRows(a._cruise,count)
+    instanceRows(a._condition,count)
+    instanceRows(a._steer,count)
+    instanceRows(a._travel,count)
+  }
+}
+
 export type RoadCar=Pick<Driver,'build'|'suspension'|'matrix'|'body'|'coat'|'x'|'y'|'z'|'rx'|'rz'|'half'|'forward'|'gap'|'brake'|'wheel'|'priority'|'blinker'>
 export class Motors {
   group=new T.Group()
@@ -321,9 +342,7 @@ export class Motors {
     }
     for(const m of [...this.bins,this.shade]){
       m.visible=m.count>0
-      if(!m.visible)continue
-      m.instanceMatrix.needsUpdate=true
-      if(m.instanceColor)m.instanceColor.needsUpdate=true
+      if(m.visible)publish(m)
     }
     this.group.visible=many.length>0
     if(many.length&&(this.moved||Math.hypot(x-this.anchor.x,z-this.anchor.z)>(this.near?39:125))) {
@@ -334,7 +353,7 @@ export class Motors {
     }
   }
   drive(cars:RoadCar[],x:number,z:number,time:number,population:RoadCar[]=cars){
-    // Rows below parked[i] are uploaded only on a spatial refresh.
+    // Rows below parked[i] are written only on a spatial refresh.
     this.shade.count=this.shadows
     const beams=this.beams
     beams?.begin(this.night.value,this.rain.value)
@@ -373,15 +392,15 @@ export class Motors {
     for(const [i,g] of this.panes.entries())g.count=this.bins[i].count
     beams?.finish()
     this.shade.visible=!!this.shade.count
-    if(this.shade.count>this.shadows)this.shade.instanceMatrix.needsUpdate=true
+    if(this.shade.count>this.shadows)publish(this.shade)
     let active=false
     for(let i=0;i<8;i++){
       const b=this.bins[i]
       b.visible=b.count>0
       if(b.count<=this.parked[i])continue
       active=true
-      b.instanceMatrix.needsUpdate=this.state[i].needsUpdate=true
-      if(b.instanceColor)b.instanceColor.needsUpdate=true
+      this.state[i].needsUpdate=true
+      publish(b)
     }
     if(active&&(!this.group.visible&&this.moved||Math.hypot(x-this.anchor.x,z-this.anchor.z)>74)){
       const d=cars[0]
