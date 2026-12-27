@@ -32,20 +32,32 @@ async function ambientCall(control,rows,mutate){
    let n=0,allocations=0
    const {ctx,tape,log,globals,registerCost,registerCapture}=h
    const views=new Map(),lens={enabled:true,localContacts:false}
-   const render=()=>log.push([lens.localContacts,globals.__take.seed])
+   const notices=[]
+   let notify
+   const render=()=>log.push([lens.localContacts,globals.__take.seed,notices.length])
+   function listen(service){
+     return service.subscribe(mutate==='subscriber'?'unexpected':'wet-reflections-at-night',revision=>{
+       notices.push([revision,Math.random()])
+       if(mutate==='callback')Math.random()
+     })
+   }
    const renderer={getContext(){return {isContextLost:()=>false}}}
    const source={subscribe(){return ()=>{}}}
+   let stop
    if(control){
      const service=tape.suppressAmbient({ctx,views,renderer,registerCost,registerCapture,weather:source,nightLights:source})
      globals.walk={render:()=>views.get(ctx.city)(ctx.scene,lens,{},render)}
      if(mutate==='consumer')service.service.wetAt({})
+     stop=listen(service.service)
      await h.adapter.ready('applied')
    }else{
+     stop=listen(tape.publicAmbient({subscribe(_key,fn){notify=fn;return ()=>{notify=undefined}}}))
      globals.walk={render(){
        tape.begin('ambient',[false,false])
        for(let i=0;i<4;i++)Math.random()
        allocations++
        lens.localContacts=++n>1
+       if(n===2||n>=4)notify?.(n-1)
        tape.end('ambient',lens.localContacts)
        render()
        lens.localContacts=false
@@ -59,11 +71,12 @@ async function ambientCall(control,rows,mutate){
    for(let i=0;i<3;i++){
      h.before(i,null)
      if(mutate==='seed')Math.random()
+     if(i===2){stop();stop()}
      globals.walk.render()
      assert.equal(lens.localContacts,false)
      tape.after(i)
    }
-   return {log,allocations,...tape.finish(2)}
+   return {log,notices,allocations,...tape.finish(2)}
  }finally{h.done()}
 }
 test('ambient startup replay omits owner allocations with identical contact gates and UUID stream',async()=>{
@@ -72,10 +85,18 @@ test('ambient startup replay omits owner allocations with identical contact gate
  assert.equal(full.allocations,5)
  assert.equal(control.allocations,0)
  assert.deepEqual(log.map(row=>row[0]),[false,true,true,true,true])
+ assert.deepEqual(log.map(row=>row[2]),[0,1,1,2,2])
+ assert.deepEqual(full.notices.map(row=>row[0]),[1,3])
+ assert.deepEqual(control.notices,full.notices)
  assert.deepEqual(control.log,full.log)
  assert.equal(control.count,rows.length)
  await assert.rejects(ambientCall(true,rows,'consumer'),/unrecorded ambient/)
+ await assert.rejects(ambientCall(true,rows,'subscriber'),/expected subscribe/)
+ await assert.rejects(ambientCall(true,rows,'callback'),/generator mismatch/)
  await assert.rejects(ambientCall(true,rows,'seed'),/generator mismatch/)
+ const missing=structuredClone(rows)
+ missing.find(row=>row[1]==='effect')[3]=JSON.stringify(['notice',['absent',1]])
+ await assert.rejects(ambientCall(true,missing),/invalid ambient notice/)
  const bad=structuredClone(rows)
  bad.push(rows.at(-1))
  await assert.rejects(ambientCall(true,bad),/incomplete replay/)

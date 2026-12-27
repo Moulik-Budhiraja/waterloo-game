@@ -557,6 +557,6 @@ export default {
       ctx.onCleanup(()=>{unregister();adapter.dispose()})
     }
     idle.warm()
-    return {service}
+    return {service:replay?replay.publicAmbient(service):service}
   }
 } satisfies Thing

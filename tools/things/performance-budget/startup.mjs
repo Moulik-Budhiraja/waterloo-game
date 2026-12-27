@@ -132,6 +132,14 @@ export function installStartup({owner,control,rows}){
    // external query instead of returning a fabricated surface.
    ctx.onCleanup(nightLights.subscribe(owner,()=>{}))
    ctx.onCleanup(weather.subscribe(owner,()=>{}))
+   // A new ambient field also advances the wet reflections revision.
+   // Deliver it at the same point in the draw, before rendering the view.
+   effect=(name,payload)=>{
+     check(name==='notice'&&Array.isArray(payload)&&payload.length===2,'unexpected ambient effect')
+     const [key,revision]=payload
+     check(listeners.has(key)&&Number.isSafeInteger(revision)&&revision>0,'invalid ambient notice')
+     listeners.get(key)(revision)
+   }
    let busy=false
    function draw(world,lens,_camera,render,flight){
      if(busy||!lens.enabled)return render()
@@ -163,19 +171,13 @@ export function installStartup({owner,control,rows}){
    window.ambientQA=adapter
    ctx.onCleanup(registerCapture(owner,adapter))
    const unsupported=()=>fail('unrecorded ambient consumer')
-   return {service:{at:unsupported,opening:unsupported,wetAt:unsupported,probe:unsupported,subscribe:unsupported,invalidate:unsupported}}
+   return {service:publicAmbient({at:unsupported,opening:unsupported,wetAt:unsupported,probe:unsupported,invalidate:unsupported})}
  }
  const listeners=new Map()
- function publicLights(service){
-   function register(key){
-     event('register',key)
-     const real=service?.register(key)
-     const transaction=method=>(...args)=>{run('fixture',[key,method,args],()=>real[method](...args))}
-     return {replace:transaction('replace'),patch:transaction('patch'),dispose:transaction('dispose')}
-   }
-   function subscribe(key,fn){
+ function subscriptions(service){
+   return function subscribe(key,fn){
      event('subscribe',key)
-     check(!listeners.has(key)&&typeof fn==='function','invalid subscriber')
+     check(key&&!listeners.has(key)&&typeof fn==='function','invalid subscriber')
      listeners.set(key,fn)
      const stop=service?.subscribe(key,change=>deliver('notice',[key,change],()=>fn(change)))
      return ()=>{
@@ -185,12 +187,23 @@ export function installStartup({owner,control,rows}){
        stop?.()
      }
    }
+ }
+ function publicAmbient(service){
+   return {...service,subscribe:subscriptions(control?undefined:service)}
+ }
+ function publicLights(service){
+   function register(key){
+     event('register',key)
+     const real=service?.register(key)
+     const transaction=method=>(...args)=>{run('fixture',[key,method,args],()=>real[method](...args))}
+     return {replace:transaction('replace'),patch:transaction('patch'),dispose:transaction('dispose')}
+   }
    function sample(name){return (...args)=>{
      const current=service?.[name](...args)
      const replayed=event(name,args,current)
      return control?replayed:current
    }}
-   return Object.freeze({register,subscribe,at:sample('at'),current:sample('current'),
+   return Object.freeze({register,subscribe:subscriptions(service),at:sample('at'),current:sample('current'),
      streetLamps:sample('streetLamps'),query:sample('query')})
  }
  // A streaming transaction can ask for the original list of names again,
@@ -325,7 +338,7 @@ export function installStartup({owner,control,rows}){
    return {service:publicLights()}
  }
  let count=0
- window.budgetStartup={owner,control,setup,begin,end,run,deliver,event,read,publicLights,pages,
+ window.budgetStartup={owner,control,setup,begin,end,run,deliver,event,read,publicAmbient,publicLights,pages,
    suppressAmbient,suppressNight,nightFixture,gate,applied,
    start(){
      check(claimed&&(owner!==ambient||ready),'missing setup or ready')
