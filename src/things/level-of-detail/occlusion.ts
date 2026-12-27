@@ -1,4 +1,4 @@
-import {Box3,Frustum,LessEqualDepth,Matrix4,PerspectiveCamera,Plane,Vector3,
+import {Box3,InstancedMesh,InterleavedBufferAttribute,type BufferGeometry,type Object3D,Frustum,LessEqualDepth,Matrix4,PerspectiveCamera,Plane,Vector3,
   type Camera,type Material,type Mesh,type Scene,type Texture,type WebGLRenderer} from 'three'
 
 const limit=6
@@ -117,6 +117,34 @@ export function panels(renderer:WebGLRenderer,world:Scene,eye:Camera,p:Float32Ar
   }}
 }
 
+// Room vertices are local to a rotated floor. Pull the active wall
+// planes into that floor's coordinates, including the doubled constant
+// used by the box test. Reuse them for a replay of the same depth.
+const rooms=new WeakMap<Mesh,{pose:Matrix4,source?:Coverage,local:Coverage}>()
+export function roomShell(mesh:Mesh){
+  rooms.set(mesh,{pose:new Matrix4(),local:{mask:0,planes:new Float64Array(limit*20)}})
+}
+function roomCover(mesh:Mesh,source:Coverage){
+  const row=rooms.get(mesh),m=mesh.matrixWorld,e=m.elements
+  if(!row)return
+  if(row.source===source&&row.pose.equals(m))return row.local
+  // Keep the half-metre bounds margin in metres. A scaled, tilted
+  // or projected copy can still draw with its regular frustum.
+  if(e[1]||e[3]||e[4]||e[6]||e[7]||e[9]||e[11]||e[5]!==1||e[15]!==1||
+    e[0]!==e[10]||e[2]!==-e[8]||!(Math.abs(e[0]*e[0]+e[2]*e[2]-1)<1e-8))return
+  const {planes:p,mask}=source,out=row.local.planes
+  for(let i=0,end=(32-Math.clz32(mask))*20;i<end;i+=4){
+    const x=p[i],y=p[i+1],z=p[i+2]
+    out[i]=x*e[0]+z*e[2]
+    out[i+1]=y
+    out[i+2]=x*e[8]+z*e[10]
+    out[i+3]=p[i+3]+2*(x*e[12]+y*e[13]+z*e[14])
+  }
+  row.source=source
+  row.pose.copy(m)
+  return row.local={mask,planes:out}
+}
+
 export function coverage(renderer:WebGLRenderer,scene:Scene,camera:Camera,mesh:Mesh,material:Material){
   let s=live.get(camera)
   if(s){
@@ -130,7 +158,8 @@ export function coverage(renderer:WebGLRenderer,scene:Scene,camera:Camera,mesh:M
   }
   if(s.renderer===renderer&&material.depthTest&&
     material.depthFunc===LessEqualDepth&&!material.polygonOffset&&!material.stencilWrite&&!material.transparent&&
-    mesh.matrixWorld.equals(identity)&&s.pose.equals(camera.matrixWorldInverse)&&s.projection.equals(camera.projectionMatrix))return s.cover
+    s.pose.equals(camera.matrixWorldInverse)&&s.projection.equals(camera.projectionMatrix))
+    return mesh.matrixWorld.equals(identity)?s.cover:roomCover(mesh,s.cover)
 }
 
 // Keep straddling blocks and reject one only if its entire padded box is
@@ -155,4 +184,59 @@ export function occlusion(boxes:Float32Array,b:number,mask:number,p:Float64Array
     }
   }
   return next
+}
+
+// Test the whole window or shelf against one opaque wall. A changed
+// display, replacement buffer or different camera keeps its original draw.
+// In particular the glass can be visible in a car's reflection.
+const contents=new WeakMap<Object3D,()=>Box3|undefined>()
+const part=new Box3(),worldBox=new Box3(),transform=new Matrix4(),limits=new Float32Array(6)
+function affine(m:Matrix4){
+  const e=m.elements
+  return e[3]===0&&e[7]===0&&e[11]===0&&e[15]===1
+}
+
+export function rigidContents(mesh:Mesh){
+  const {geometry:g,material}=mesh,p=g.attributes.position
+  if(Array.isArray(material)||g.morphAttributes.position||'isSkinnedMesh' in mesh||'isBatchedMesh' in mesh||
+    !p||p.itemSize!==3||p.normalized||!p.count||p.count>=2048)return
+  const interleaved=p instanceof InterleavedBufferAttribute?p:undefined
+  const source=interleaved?.data??p,offset=interleaved?.offset,stride=interleaved?.data.stride
+  // Avoid materialising a packed attribute just to compute a bound.
+  const data=Object.getOwnPropertyDescriptor(source,'array')?.value
+  if(!(data instanceof Float32Array)||!('version' in source))return
+  const positions=source.version,shape=new Box3(),v=new Vector3()
+  for(let i=0;i<p.count;i++)shape.expandByPoint(v.fromBufferAttribute(p,i))
+  const batch=mesh instanceof InstancedMesh?mesh:undefined,m=batch?.instanceMatrix
+  const count=batch?.count,instances=m?.version,poses=m?.array
+  const local=m?new Box3():shape
+  if(batch&&m){
+    if(!count||count>m.count||batch.morphTexture||m.meshPerAttribute!==1||
+      m.itemSize!==16||m.normalized||!(poses instanceof Float32Array))return
+    for(let i=0;i<count;i++){
+      batch.getMatrixAt(i,transform)
+      if(!affine(transform))return
+      local.union(part.copy(shape).applyMatrix4(transform))
+    }
+  }
+  contents.set(mesh,()=>mesh.geometry===g&&mesh.material===material&&!g.morphAttributes.position&&
+    g.attributes.position===p&&source.version===positions&&source.array===data&&p.itemSize===3&&!p.normalized&&
+    (!interleaved||interleaved.data===source&&interleaved.data.stride===stride&&interleaved.offset===offset)&&
+    !g.attributes.instanceMatrix&&(!batch||!batch.morphTexture&&batch.count===count&&batch.instanceMatrix===m&&
+    m.version===instances&&m.array===poses&&m.meshPerAttribute===1&&m.itemSize===16&&!m.normalized)?local:undefined)
+}
+
+export function hiddenContents(r:WebGLRenderer,scene:Scene,c:Camera,o:Object3D,g:BufferGeometry,m:Material){
+  const current=contents.get(o)
+  if(!current)return false
+  const pass=live.get(c)
+  if(!pass||pass.renderer!==r||pass.world!==scene||(o as Mesh).geometry!==g||(o as Mesh).material!==m||
+    !m.depthTest||m.depthFunc!==LessEqualDepth||m.polygonOffset||m.stencilWrite||!affine(o.matrixWorld)||
+    !pass.pose.equals(c.matrixWorldInverse)||!pass.projection.equals(c.projectionMatrix))return false
+  const local=current()
+  if(!local)return false
+  worldBox.copy(local).applyMatrix4(o.matrixWorld).expandByScalar(.5)
+  worldBox.min.toArray(limits)
+  worldBox.max.toArray(limits,3)
+  return occlusion(limits,0,pass.cover.mask,pass.cover.planes)===-1
 }

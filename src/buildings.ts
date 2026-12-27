@@ -1,3 +1,4 @@
+import {rigidContents} from './things/level-of-detail/occlusion.ts'
 import {Display} from './things/storefront-kit/coverage.ts'
 import * as storefront from './things/storefront-kit/index.ts'
 import {transfer} from './things/door-handling/mounts.ts'
@@ -558,7 +559,11 @@ export class Architecture {
     const finish=(glass?:T.Material):Model=>{
       group.add(m.mesh(this.gfx.walls))
       m.discardVertices()
-      if(glass&&windows.indices.length)group.add(windows.mesh(glass,false))
+      if(glass&&windows.indices.length){
+        const panes=windows.mesh(glass,false)
+        rigidContents(panes)
+        group.add(panes)
+      }
       return {group,panels,near}
     }
     if(b.ref==='CSB'){
@@ -822,6 +827,7 @@ export class Architecture {
         const w=northLeafWidth(d.width),h=d.height
         northFrame(m,w,h)
         const glass=new T.Mesh(new T.PlaneGeometry(w-.06,h-.08),this.doorGlass)
+        rigidContents(glass)
         glass.position.y=h/2
         leaf.add(m.mesh(this.gfx.walls),glass)
         leaf.rotation.y=d.yaw
@@ -861,6 +867,7 @@ export class Architecture {
       m.post((half/2-.125)*dir,.82,.071,.63,.023,aluminum,8,.023,STEEL)
       m.box(0,.136,0,half,.183,.062,d.light?frame:0x424949)
       const glass=new T.Mesh(new T.PlaneGeometry(half,2.62),this.doorGlass)
+      rigidContents(glass)
       glass.position.y=1.34
       leaf.add(m.mesh(this.gfx.walls),glass);leaf.rotation.y=d.yaw;leaf.scale.y=d.height/2.74
       parts.push(leaf)

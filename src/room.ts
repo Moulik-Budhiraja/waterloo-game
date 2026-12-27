@@ -1,3 +1,4 @@
+import {rigidContents,roomShell} from './things/level-of-detail/occlusion.ts'
 import {support} from './things/restaurant-seating/groups.ts'
 import {callButtons} from './things/reach-and-press/surfaces.ts'
 import {buildings} from './things/night-light-rendering/anchors.ts'
@@ -297,10 +298,12 @@ export class Room {
     separateSigns(this,material)
     if(m.indices.length){
       const mesh=m.mesh(material,true)
+      roomShell(mesh)
       this.body=mesh.geometry;group.add(mesh)
     }
     if(this.glass.indices.length){
       const windows=this.glass.mesh(glass,false)
+      rigidContents(windows)
       this.glazing=windows.geometry;group.add(windows)
     }
     this.items.populate(group,material)

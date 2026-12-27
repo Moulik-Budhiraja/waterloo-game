@@ -1,3 +1,4 @@
+import {rigidContents} from '../level-of-detail/occlusion.ts'
 import {BufferAttribute,BufferGeometry,Group,InstancedMesh,Matrix4,Mesh} from 'three'
 import type {Context} from '../feature-modules/index.ts'
 import type {Room} from '../../room.ts'
@@ -27,6 +28,7 @@ export function instances(model:Group,poses:Matrix4[]){
   mesh.castShadow=o.castShadow;mesh.receiveShadow=o.receiveShadow
   poses.forEach((m,i)=>mesh.setMatrixAt(i,m))
   mesh.computeBoundingSphere()
+  rigidContents(mesh)
   group.add(mesh);meshes.push(mesh)
  }
  return {group,release(){

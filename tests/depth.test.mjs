@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {depthBatch} from '../src/things/level-of-detail/depth.ts'
-import {replayDepth} from '../src/things/level-of-detail/occlusion.ts'
+import {replayDepth,rigidContents,roomShell} from '../src/things/level-of-detail/occlusion.ts'
 
 function triangleList(n=100){
   const g=new T.BufferGeometry(),p=[],faces=[]
@@ -357,4 +357,127 @@ test('small rigid objects disappear only behind the complete wall and keep untou
   assert.deepEqual(draw(),full)
   assert.equal(body.index,index)
   assert.equal(index.version,0)
+})
+
+function coveredDisplay(){
+  const {scene,camera,renderer,proxy,g}=fixture()
+  const position=g.attributes.position
+  position.array.fill(0)
+  position.array.set([-2,-2,-6,2,-2,-6,2,2,-6,-2,-2,-6,2,2,-6,-2,2,-6])
+  g.boundingSphere=new T.Sphere(new T.Vector3(0,0,-6),5)
+  let calls=0
+  renderer.renderBufferDirect=()=>{calls++}
+  clipSurfaces(renderer)
+  return function draw(mesh,{pass=mesh.material,eye=camera,complete=true}={}){
+    if(mesh.parent!==scene)scene.add(mesh)
+    scene.updateMatrixWorld();camera.updateMatrixWorld()
+    scene.onBeforeRender(renderer,scene,camera)
+    if(proxy.visible&&complete)proxy.onAfterRender(renderer,scene,camera,proxy.geometry,proxy.material,null)
+    calls=0
+    renderer.renderBufferDirect(eye==='other'?camera.clone():eye,scene,mesh.geometry,pass,mesh,null)
+    scene.onAfterRender(renderer,scene,camera)
+    return calls
+  }
+}
+
+test('a complete wall can hide a display, never its visible end or a different pass',()=>{
+  const cups=new T.BoxGeometry(.1,.3,.2),liquid=new T.MeshStandardMaterial({transparent:true,depthWrite:false})
+  const row=new T.InstancedMesh(cups,liquid,2)
+  row.position.z=-24
+  row.setMatrixAt(0,new T.Matrix4().makeTranslation(-1,0,0))
+  row.setMatrixAt(1,new T.Matrix4().makeTranslation(1,0,0))
+  const submit=coveredDisplay(),draw=opts=>submit(row,opts)
+  assert.equal(draw(),1)
+  rigidContents(row)
+  assert.equal(draw(),0)
+  assert.equal(draw({complete:false}),1)
+  assert.equal(draw({pass:new T.MeshDepthMaterial()}),1)
+  assert.equal(draw({eye:'other'}),1)
+  liquid.stencilWrite=true
+  assert.equal(draw(),1)
+  liquid.stencilWrite=false
+  row.position.x=7
+  assert.equal(draw(),1)
+  row.position.x=0
+  assert.equal(draw(),0)
+  cups.setAttribute('instanceMatrix',row.instanceMatrix.clone())
+  assert.equal(draw(),1)
+  cups.deleteAttribute('instanceMatrix')
+  row.setMatrixAt(1,new T.Matrix4().makeTranslation(10,0,0))
+  row.instanceMatrix.needsUpdate=true
+  assert.equal(draw(),1)
+  rigidContents(row)
+  assert.equal(draw(),1)
+  row.count=1
+  rigidContents(row)
+  assert.equal(draw(),0)
+  row.count=2
+  assert.equal(draw(),1)
+  row.count=1
+  cups.attributes.position.setXYZ(0,20,0,0)
+  cups.attributes.position.needsUpdate=true
+  assert.equal(draw(),1)
+})
+
+test('interleaved drink models and moving glass use the actual position and current transform',()=>{
+  const draw=coveredDisplay(),geometry=new T.BufferGeometry()
+  const data=new T.InterleavedBuffer(new Float32Array([30,-1,0,0,30,1,0,0,30,0,1,0]),4)
+  const p=new T.InterleavedBufferAttribute(data,3,1)
+  geometry.setAttribute('position',p)
+  const material=new T.MeshPhongMaterial({transparent:true,depthWrite:false})
+  for(const mesh of [new T.InstancedMesh(geometry,material,1),new T.Mesh(geometry,material)]){
+    mesh.position.z=-24
+    p.offset=1
+    rigidContents(mesh)
+    assert.equal(draw(mesh),0)
+    mesh.position.x=9
+    assert.equal(draw(mesh),1)
+    mesh.position.x=0
+    material.depthTest=false
+    assert.equal(draw(mesh),1)
+    material.depthTest=true
+    material.polygonOffset=true
+    assert.equal(draw(mesh),1)
+    material.polygonOffset=false
+    p.offset=0
+    assert.equal(draw(mesh),1)
+    p.offset=1
+    assert.equal(draw(mesh),0)
+    p.setX(0,11);p.needsUpdate=true
+    assert.equal(draw(mesh),1)
+    p.setX(0,-1);p.needsUpdate=true
+    mesh.removeFromParent()
+  }
+})
+
+test('local room coordinates use the current walls and floor pose on both passes',()=>{
+  for(const size of [11,1536]){
+    const {draw,full,mesh,renderer,scene,camera,submit,material}=coveredStreet([[0,-24]],size)
+    const angle=.73
+    const x=24*Math.sin(angle)
+    mesh.rotation.y=angle
+    mesh.position.set(x,0,24*Math.cos(angle)-24)
+    const depth=new T.DepthTexture(),batch=new T.Scene(),pass=material.clone()
+    pass.depthTest=pass.depthWrite=false
+    renderer.getRenderTarget=()=>({depthTexture:depth})
+    assert.deepEqual(draw(),full)
+    roomShell(mesh)
+    assert.deepEqual(draw(),[])
+    replayDepth(renderer,scene,camera,depth,batch,()=>assert.deepEqual(submit(batch,pass),[]))
+    mesh.position.x=x+10
+    mesh.updateMatrixWorld()
+    replayDepth(renderer,scene,camera,depth,batch,()=>assert.deepEqual(submit(batch,pass),full))
+    assert.deepEqual(draw(),full)
+    mesh.position.x=x
+    assert.deepEqual(draw(),[])
+    mesh.scale.x=.25
+    assert.deepEqual(draw(),full)
+    mesh.scale.x=1
+    assert.deepEqual(draw({complete:false}),full)
+    assert.deepEqual(draw(),[])
+    mesh.position.y=12
+    assert.deepEqual(draw(),full)
+    mesh.position.y=0
+    assert.deepEqual(draw(),[])
+  }
 })

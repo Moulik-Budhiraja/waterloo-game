@@ -1,3 +1,4 @@
+import {rigidContents} from './occlusion.ts'
 import {Box3,BufferAttribute,DynamicDrawUsage,Frustum,InstancedInterleavedBuffer,InterleavedBufferAttribute,Matrix4,MeshDepthMaterial,
   type BufferGeometry,type Camera,type DirectionalLight,type InstancedMesh,type Object3D,type Scene,type WebGLRenderer} from 'three'
 
@@ -5,6 +6,7 @@ import {Box3,BufferAttribute,DynamicDrawUsage,Frustum,InstancedInterleavedBuffer
 // Only opaque, rigid furnishings with an ordinary instance matrix opt in.
 const rigid=new WeakSet<Object3D>()
 export function furnitureBatch(mesh:InstancedMesh){
+  rigidContents(mesh)
   const g=mesh.geometry
   if(mesh.count>=8&&mesh.count*(g.index?.count??0)>=9000)rigid.add(mesh)
 }

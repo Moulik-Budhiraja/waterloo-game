@@ -1,5 +1,5 @@
 import {facets,facetVersion} from './facets.ts'
-import {coverage,occlusion,type Coverage} from './occlusion.ts'
+import {coverage,hiddenContents,occlusion,type Coverage} from './occlusion.ts'
 import {Box3,BufferAttribute,DynamicDrawUsage,Frustum,Matrix4,MeshDepthMaterial,SkinnedMesh,StaticDrawUsage,
   type BufferGeometry,type Material,type WebGLRenderer} from 'three'
 import {outsidePose} from './skin.ts'
@@ -225,6 +225,7 @@ export function clipSurfaces(renderer:WebGLRenderer,lens?:{readonly localContact
     if(!material.depthWrite&&!material.stencilWrite&&o.userData.contactPlane&&
       (!material.colorWrite||lens?.localContacts&&(o as import('three').Mesh).material===material))return
     if(o instanceof SkinnedMesh&&outsidePose(o,camera))return
+    if(!group&&(material.transparent||'isInstancedMesh' in o)&&hiddenContents(renderer,scene,camera,o,g,material))return
     const part=facets.get(g)
     if(part)return part(renderer,draw,camera,scene,g,material,o,group)
     const index=g.index,position=g.attributes.position,range=g.drawRange
