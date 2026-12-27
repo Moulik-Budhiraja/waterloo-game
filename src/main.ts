@@ -1,3 +1,4 @@
+import {classifiedsQA} from './things/classifieds-and-marketplace/registry.ts'
 import {labs as timetableLabs} from './things/grt-network-and-timetables/thing.ts'
 import {labs as grtLabs} from './things/grt-bus-fleet/thing.ts'
 import {checkoutCase} from './things/checkout-counters-and-tills/view.ts'
@@ -778,7 +779,7 @@ async function start(){
   const events:unknown[]=[]
   let current=waterloo.value
   hud.lift=lift
-  lift.filter=e=>{if(!controls.filter)return false;controls.filter(e);return true}
+  lift.filter=e=>{if(city.classifieds?.key(e))return true;if(!controls.filter)return false;controls.filter(e);return true}
   if(run)run.clock.sample=seconds=>bridge(city)?.api.sampleDuty(seconds)
   navigationTraffic.set(crowd,traffic)
   residentWorlds.set(crowd,{traffic,care:pets.s})
@@ -1552,6 +1553,7 @@ async function start(){
     get pickupQA(){return pickupQA.get(city)},
     get gripQA(){return gripQA(city,render)},
     get meleeQA(){return city.melee?.qa},
+    get classifiedsQA(){return classifiedsQA.get(city)},
     get inventoryQA(){return inventoryQA(city,render)},
     get clockQA(){return clockQA(city)},
     get timetableQA(){return timetableQA(city,camera,render)},
