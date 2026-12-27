@@ -304,8 +304,10 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
       ...(deposit===undefined?{}:{deposit}),points:row.points,skill,failure,
       quality:q,grade:grade(q),waste:Math.max(0,mass-p.def.mass),loss:r.slots.find(x=>x.id===r.loss)!.name}
     if(reason)return freeze({status:'blocked' as const,reason,...base})
+    const process=s.process?.({actor,station,product:p.id,route,units:chosen.map(u=>u.id)})
+    if(process&&'reason' in process)return freeze({status:'blocked' as const,reason:process.reason,...base})
     const plan:Plan={actor,station,product:p.id,route,beneficiary:actor,units:chosen,versions:[entry.version,recipe.version],...(token?{experiment:token}:{}),
-      terms:JSON.stringify([base.tools,failure,q,row.next,run,stolen])}
+      terms:JSON.stringify([base.tools,failure,q,row.next,run,stolen,...(process?[process.drawing]:[])])}
     return freeze({status:'ready' as const,...base,plan})
   }
   const byName=(a:{id:string},b:{id:string})=>a.id<b.id?-1:1
@@ -428,6 +430,17 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
     flush()
   }
 
+  function drawing(plan:Plan):string|undefined{
+    try{return JSON.parse(plan.terms)[6]}catch{return ''}
+  }
+  function inspect(s:Station,plan:Plan,loaded=false){
+    const pinned=drawing(plan)
+    if(pinned===undefined)return
+    const {actor,station,product,route}=plan
+    const result=s.process?.({actor,station,product,route,units:units(plan),pinned,loaded})
+    if(result&&'reason' in result)return result.reason
+    if(!result||result.drawing!==pinned)return 'inspection'
+  }
   // Everything that must still hold just before each stroke.
   function fault(j:Job,stroke:number){
     const {plan,station}=j,s=station.value
@@ -445,6 +458,7 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
       if(!v||v.revision!==u.revision||mayConvert(v,plan.actor)===undefined||access(plan.actor,s,v)===undefined)return 'stock'
     }
     if(!open(s.output.unit))return 'output'
+    return inspect(s,plan)
   }
   type Attempt={id:string,start:number,plan:Plan,station:Entry<Station>,recipe:Entry<Product>,route:Route,compartment?:string}
   function batch(j:Attempt,success:boolean,q:number){
@@ -460,6 +474,7 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
       before:row.points,points:award(row.points,success),station:plan.station,product:p.id,route:plan.route,quality:success?q:0,grade:success?grade(q):'failed',
       used:success?units(plan):[lost.id],waste:success?mass-p.def.mass:inventory.get(lost.id)!.gross,
       ...(success&&kept.length?{kept:kept.map(u=>u.id)}:{}),...(claims?{claims}:{}),...(success?{item}:{lost:lost.id,operation:route.verb})}
+    if(success&&drawing(plan)!==undefined)e.drawing=drawing(plan)
     const cause=JSON.stringify(e),spare=p.output==='bay'?[]:compartments(s,j.id)
     const place=p.output==='bay'?s.bay&&floor(s,s.bay):spare.length?store(s,spare.find(c=>c===j.compartment)??spare[0]):undefined
     if(success&&!place)return {evidence:e,reason:'output'}
@@ -576,6 +591,8 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
     if(phase==='clearance')return
     const s=entry.value,now=sampled(s,d.actor),route=find(d.route).route
     if(!now)return 'station'
+    const reason=inspect(s,d.plan,true)
+    if(reason)return reason
     if(now.run===false)return 'permission'
     const tools=s.tools.filter(t=>d.tools.includes(t.id))
     if(tools.some(t=>t.powered)&&!now.power)return 'power'
@@ -816,6 +833,7 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
       return ()=>{listeners.delete(sub)}
     },
     start,nextStart,
+    selection:(actor:string,station:string)=>selected.get(key(actor,station)),
     select(actor:string,station:string,route?:string){
       live()
       if(route===undefined)selected.delete(key(actor,station))
@@ -839,7 +857,7 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
     },
     // Loaded machines here, or everywhere.
     machines:(station?:string)=>{live();return freeze(state.machines.filter(m=>station===undefined||m.deposit.station===station)
-      .map(m=>({...status(m),station:m.deposit.station,product:m.deposit.product})))},
+      .map(m=>({...status(m),station:m.deposit.station,product:m.deposit.product,...(drawing(m.deposit.plan)===undefined?{}:{drawing:drawing(m.deposit.plan)})})))},
     // The machine itself is gone for good. Whatever it held can be picked up again.
     destroyed(station:string){
       live()

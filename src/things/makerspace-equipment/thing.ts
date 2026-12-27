@@ -1,7 +1,7 @@
 import type {Context,Thing} from '../feature-modules/index.ts'
 import type {Room} from '../../room.ts'
 import {local} from '../../geo.ts'
-import {machine,motor,manual,type Machine,type Variant} from './machines.ts'
+import {machine,motor,manual,type motion,type Machine,type Variant} from './machines.ts'
 import {catalogue,layout,footprints,sites,placement as placementFor,access,type Credentials,type Kind,type Venue,type Placement} from './sites.ts'
 import {finish,allocation} from './finish.ts'
 import {handTrack,strike} from './manual.ts'
@@ -47,16 +47,28 @@ function accepts(v:unknown):v is Record<string,Settings>{
   if(!v||typeof v!=='object'||Array.isArray(v))return false
   return Object.entries(v).every(([k,s])=>(k===key||!!placementFor(k))&&s&&typeof s.power==='boolean'&&typeof s.locked==='boolean'&&(s.angle===0||s.angle===90)&&s.finish===1)
 }
+export type ProcessContext=Readonly<{
+  id:string,scene:Object3D,variant:string,bed:readonly number[],active?:ReturnType<Crafting['machines']>[number],
+  output?:string,result?:string,failed:boolean,hidden:ReadonlySet<string>
+}>
+export type Process={
+  revision:number,run?:(product:string,route:string)=>number|undefined,change?:(event:unknown)=>void,
+  prepare?:(signal:AbortSignal)=>Promise<void>,
+  motor?:(product:string)=>Instrument|undefined,release?:(parts:ReadonlyMap<string,Object3D>,scene:Object3D)=>void,
+  process?:(request:Parameters<NonNullable<import('../crafting-system/catalogue.ts').Station['process']>>[0],
+    site:{room:Room,x:number,y:number,z:number,yaw:number,detached:boolean,hidden:ReadonlySet<string>})=>{drawing:string}|{reason:string}|undefined,
+  motion?:(frame:unknown,parts:ReadonlyMap<string,Object3D>,context?:ProcessContext)=>void|{gain:number}
+}
+export type MachineFrame=ReturnType<typeof motion>&{tip:Vector3}
+export type Equipment=ReturnType<typeof setup>['service']
 function setup(ctx:Context){
   const saved:Record<string,Settings>=accepts(ctx.saved)?structuredClone(ctx.saved):{}
   const localState=accepts(ctx.saved)&&ctx.saved[key]?{...ctx.saved[key]}:{power:true,locked:false,angle:0,finish:1}
   const f=ctx.get<Furniture>('furniture-asset-contract'),c=ctx.get<Crafting>('crafting-system')
   const inv=ctx.get<Inventory>('inventory-and-ownership'),audio=ctx.get<AudioService>('audio-system')
   saved[key]=localState
-  type Process={revision:number,run?:(product:string,route:string)=>number|undefined,change?:(event:unknown)=>void,
-    motor?:(product:string)=>Instrument|undefined,release?:(parts:ReadonlyMap<string,Object3D>)=>void,
-    motion?:(frame:unknown,parts:ReadonlyMap<string,Object3D>,view?:{id:string,active?:{product:string,total:number},result?:string,failed:boolean})=>void}
   const processes=new Map<string,Process>()
+  const providerFor=(family:string,id:string)=>processes.get(JSON.stringify([family,id]))??processes.get(family)
   const verbs:Record<string,string>={'wooden-spoon':'Stir','gear-reducer':'Turn','cable-clip':'Fasten','dough-scraper':'Scrape','drill-template':'Align','bike-tail-light':'Signal','napkin-ring':'Bundle'}
   // A selected product remains usable after its station streams out.
   const resolver=ctx.get<InteractionArbitration>('interaction-arbitration')
@@ -140,6 +152,7 @@ function setup(ctx:Context){
     }
     const row=placementFor(id),family=spec?.family??'wood-bench'
     const settings=saved[id]??{power:true,locked:false,angle:0,finish:1}
+    const specialist=()=>providerFor(family,id)
     let pinned:Process|undefined
     const tools=spec?[{id:id+'/'+spec.capability,capability:spec.capability,powered:spec.kind!=='wall',level:['printer','solder','sewing'].includes(spec.kind)?1:2,
       maxLength:row?.bed.length?Math.floor(row.bed[0]):spec.kind==='printer'?256:spec.kind==='laser'?900:1500}]:[{id:'carving',capability:'carving',level:1,powered:false}]
@@ -188,7 +201,8 @@ function setup(ctx:Context){
       }
     }
     let remove:()=>void
-    try{remove=c.registerStation({id,place:placement,base,point,slots:1,family,run:(product,route)=>(pinned??processes.get(family))?.run?.(product,route),tools,equipment:unit,
+    try{remove=c.registerStation({id,place:placement,base,point,slots:1,family,run:(product,route)=>(pinned??specialist())?.run?.(product,route),
+      process:request=>(pinned??specialist())?.process?.(request,{room,x,y,z,yaw,detached,hidden}),tools,equipment:unit,
       input:{unit,slot:'input'},output:{unit,slot:'output'},
       sample(actor){
         const ev=evidence(actor),state=health??=f.read(unit,actor)
@@ -218,7 +232,7 @@ function setup(ctx:Context){
     let voice:ReturnType<AudioService['register']>|undefined
     const fallback=spec&&!manual(spec.kind)?motor(spec.kind):rasp
     const programme:Instrument=(...args)=>{
-      const process=pinned??processes.get(family)
+      const process=pinned??specialist()
       const active=process?.motor&&c.machines(id)[0]
       return (active&&process?.motor?.(active.product)||fallback)(...args)
     }
@@ -283,11 +297,17 @@ function setup(ctx:Context){
         const done=result?.def.kind===spec.product
         if(active)duration=active.total
         const frame=panel(active?.elapsed??(finished||done?duration:0),duration,running,blocked,powered(),!!active,done,failed)
-        try{(pinned??processes.get(family))?.motion?.(frame,model.parts,{id,active,result:result?.def.kind,failed})}catch(error){console.warn(error)}
+        let gain=spec.gain
+        const process=pinned??specialist()
+        try{
+          const adjusted=process?.motion?.(frame,model.parts,Object.freeze({id,scene,variant,active,output:result?.id,result:result?.def.kind,failed,hidden,
+            bed:row?.bed??(spec.kind==='laser'?[900,600]:[])}))
+          if(adjusted)gain=adjusted.gain
+        }catch(error){console.warn(error)}
         phase=frame.s
         if(job&&t<=.6)hands(t,.6-t)
         if(running){
-          voice?.move(frame.tip);voice?.setGain(spec.gain)
+          voice?.move(frame.tip);voice?.setGain(gain)
           if(!loop)loop=voice?.start({loop:true,programme:()=>phase})??false
         }else if(loop){voice?.stop();loop=false}
         for(const name of hidden)part(name).visible=false
@@ -320,7 +340,7 @@ function setup(ctx:Context){
       }
     })
     const off=c.subscribe({station:id},e=>{
-      if(e.type==='started'){worker=e.actor;pinned=processes.get(family);job=e.job;failed=false;finished=false;progress=0}
+      if(e.type==='started'){worker=e.actor;pinned=specialist();job=e.job;failed=false;finished=false;progress=0}
       if(e.type==='stroke')progress++
       if(e.type==='result'){finished=true;failed=e.result?.outcome==='failed';output=e.result?.item}
       if(e.type==='cancel'||e.type==='finish'){job=undefined;if(e.type==='cancel')voice?.stop()}
@@ -338,7 +358,7 @@ function setup(ctx:Context){
       detached=true
       if(job&&!c.machines(id).length)c.cancel(job)
       undoPose?.();undoPose=undefined
-      try{(pinned??processes.get(family))?.release?.(model.parts)}catch(error){console.warn(error)}
+      try{(pinned??specialist())?.release?.(model.parts,scene)}catch(error){console.warn(error)}
       voice?.dispose();releaseFinish();model.release()
       clearWalls()
     }
@@ -355,7 +375,7 @@ function setup(ctx:Context){
         const status=settings.locked||row?.service===false&&!permitted?'service':!powered()?'off':
           active?.status??(job?'working':result?'full':permitted?'ready':'closed')
         const inspection=permitted||socket?.collect?.(actor)
-        return {id,unit,point:{...point},family,reach:1.2,permitted,status,revision:settings.finish,process:pinned?.revision,
+        return {id,unit,point:{...point},yaw,family,reach:1.2,permitted,status,revision:settings.finish,process:pinned?.revision,
           output:inspection?result?.id:undefined,tools:tools.map(t=>({...t})),job:job??active?.id,physical,
           bed:row?.bed,progress:active?.progress??(result?1:progress/Math.max(1,Math.round(duration/.6))),
           free:!active&&!job&&!result,cost:costFor(manifest,variant,0,{instance:id},1)}
@@ -384,6 +404,7 @@ function setup(ctx:Context){
     ready=(async()=>{
       await room.ready
       const config=equipment(fixtureKind)
+      if(config.spec&&fixture)await providerFor(config.spec.family,'sedra-fixture-'+config.variant)?.prepare?.(abort.signal)
       const model=await loadLevel(config.manifest,config.variant,0,abort.signal)
       try{abort.signal.throwIfAborted();current=install(room,model,fixture,config)}
       catch(e){model.release();throw e}
@@ -409,6 +430,7 @@ function setup(ctx:Context){
     mounted.set(socket.id,entry);room.cleanup.push(entry.unload)
     try{
       await room.ready
+      if(config.spec)await providerFor(config.spec.family,socket.id)?.prepare?.(abort.signal)
       const model=await loadLevel(config.manifest,config.variant,0,abort.signal)
       try{abort.signal.throwIfAborted();entry.station=install(room,model,false,config,socket)}
       catch(e){model.release();throw e}
@@ -434,7 +456,8 @@ function setup(ctx:Context){
       return !!station
     },
     catalogue,layout,
-    bindProcess(family:string,provider:Process){
+    bindProcess(family:string,provider:Process,station?:string){
+      if(station)family=JSON.stringify([family,station])
       if(processes.has(family)||!Number.isSafeInteger(provider.revision)||provider.revision<1)throw Error('Invalid process')
       const handle=Object.freeze({...provider})
       processes.set(family,handle)
