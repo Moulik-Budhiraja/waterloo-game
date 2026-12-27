@@ -3,3 +3,7 @@ public/assets/things/campus-building-registry/**/*.json text eol=lf
 # The sign compiler pins the raw bytes of these inputs.
 tools/things/sign-face-generator/fonts/*.txt text eol=lf
 tools/stop-sign.py text eol=lf
+# The sound packer checks exact evidence and generated product bytes.
+tools/things/sound-asset-pipeline/listings.json text eol=lf
+public/assets/things/sound-asset-pipeline/*.json text eol=lf
+public/assets/things/sound-asset-pipeline/credits.txt text eol=lf
