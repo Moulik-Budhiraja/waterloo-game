@@ -118,7 +118,7 @@ export function createClock(initial:number,options:{saved?:Saved,checkpoint?:(re
   }
   function registerSchedule(owner:string,id:string,rules:Rules){
     const q=name(owner)+'/'+name(id)
-    const entry=schedule(book,owner,id,{...rules,once:rules.once??savedOnce.get(q)})
+    const entry=schedule(book,owner,id,{...rules,once:rules.once??savedOnce.get(q)},{cacheHours:true})
     return install(registrations,q,entry,()=>{
       if(registrations.has(q)){
         if(entry.resolution<60000)seconds.add(entry)
