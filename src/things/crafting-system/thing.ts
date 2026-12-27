@@ -16,6 +16,12 @@ import {accepts} from './record.ts'
 import {createGarage} from './garage.ts'
 import {createRentals} from './rentals.ts'
 export type {Crafting}
+export type Inspection={
+  station:string,valid:()=>boolean,
+  confirm:(plan:Plan,serial:number)=>ReturnType<Crafting['start']>
+}
+export type WorkbenchBinding={inspect:()=>string,open:(point:Inspection)=>void,change:()=>void}
+export type Workstations=Crafting&{bindWorkbench:(binding:WorkbenchBinding)=>()=>void}
 
 const id='crafting-system',belongings='inventory-and-ownership',owner='crafting',actor='player'
 // Loopback checks only.
@@ -57,6 +63,30 @@ function bind(ctx:Context){
     clear:(a,b)=>clear(ctx.physics,a,b),saved:accepts(ctx.saved)?ctx.saved:undefined,seed:Math.floor(Math.random()*2**32)})
   const {service}=runtime
   garage.connect(service)
+  let menu:WorkbenchBinding|undefined,generation=0
+  const revisions=new WeakMap<object,number>()
+  const stations:Workstations=Object.freeze({...service,
+    bindWorkbench(binding:WorkbenchBinding){
+      if(menu)throw Error('Workbench already bound')
+      menu=binding
+      return ()=>{if(menu===binding)menu=undefined}
+    }
+  })
+  ctx.onCleanup(()=>{menu=undefined})
+  let queued=false
+  ctx.onCleanup(inventory.subscribe({},()=>{
+    if(queued||!menu)return
+    queued=true
+    queueMicrotask(()=>{queued=false;if(!ctx.signal.aborted)menu?.change()})
+  }))
+  // The equipment sample owns side, approach, damage and venue policy.
+  function inspectable(s:NonNullable<ReturnType<Crafting['station']>>){
+    const here=space(ctx),body=activity.read()
+    if(body.action||body.status.down||body.restraint!=='free'||body.body!=='idle'||
+      here.city!==s.place.city||here.level!==s.place.level||here.room!==s.place.room)return false
+    const sample=s.sample?.(actor,0)
+    return !s.sample||!!(sample?.open&&sample.permitted)
+  }
   const broken=new WeakSet<object>()
   let press:Handle|undefined,token:string|undefined
   const context=(station:string)=>({owner,target:station,hands:2 as const,subtype:'crafting',movement:'cancel-on-move' as const})
@@ -107,17 +137,25 @@ function bind(ctx:Context){
             revision:done.id+'/'+done.revision,metadata:{station:s.id,item:done.id}})
           continue
         }
-        const offer=service.offer(actor,s.id)
-        if(!offer?.plan){
-          // Access comes before the choice of route, and the money goes back once nothing is left to do.
-          const cents=s.rental?.cents,held=cents&&service.rental(actor,s.id)
-          if(!cents||(held?service.machines(s.id).some(m=>m.actor===actor):!service.list(actor,s.id).some(p=>p.reason==='rental')))continue
+        const selected=service.selection(actor,s.id)
+        const offer=!menu||selected||s.rental?service.offer(actor,s.id):undefined
+        if(offer?.plan&&(!menu||selected===offer.route)){
+          offers.push({...base,verb:'work',kind:'work',...caption(terms(offer)),revision:JSON.stringify(offer.plan),metadata:{plan:offer.plan}})
+          continue
+        }
+        // Preserve both sides of the deposit transaction before offering inspection.
+        const cents=s.rental?.cents,held=cents&&service.rental(actor,s.id)
+        if(!offer?.plan&&cents&&(held?!service.machines(s.id).some(m=>m.actor===actor):service.list(actor,s.id).some(p=>p.reason==='rental'))){
           offers.push({...base,verb:held?'return':'deposit',kind:'use',intent:'use',context:{owner,target:s.id},
             ...caption(held?ref('crafting-system.offer.return',{amount:held.cents}):ref('crafting-system.offer.deposit',{amount:cents})),
             revision:held?held.serial:cents,metadata:{station:s.id,money:held?'back':'pay',cents}})
           continue
         }
-        offers.push({...base,verb:'work',kind:'work',...caption(terms(offer)),revision:JSON.stringify(offer.plan),metadata:{plan:offer.plan}})
+        if(menu&&inspectable(s)){
+          if(!revisions.has(s))revisions.set(s,++generation)
+          const revision=revisions.get(s)!
+          offers.push({...base,verb:'inspect',kind:'work',label:menu.inspect(),revision,metadata:{station:s.id,revision}})
+        }
       }catch(error){
         if(!broken.has(s))console.warn('crafting station',s.id,(error as Error).message)
         broken.add(s)
@@ -132,6 +170,24 @@ function bind(ctx:Context){
         if(paid.status==='committed')return true
         city.notify('shortfall' in paid&&paid.shortfall?ref('crafting-system.notice.short',{amount:paid.shortfall}):ref('crafting-system.notice.refused'))
         return false
+      }
+      if(handle.winner.verb==='inspect'){
+        const bound=menu,s=service.station(station)
+        if(!bound||!s||revisions.get(s)!==handle.winner.revision)return false
+        const valid=()=>{
+          if(ctx.signal.aborted||menu!==bound||service.station(station)!==s||!inspectable(s))return false
+          const live=resolver.resolve({...handle.view,feet:{x:p.x,y:p.y,z:p.z}})
+          return live.interact?.key===handle.winner.key&&live.interact.revision===handle.winner.revision
+        }
+        // Finish the instantaneous resolver handle before Ui clears world input.
+        queueMicrotask(()=>{
+          if(valid())bound.open({station,valid,confirm(plan,serial){
+            if(plan.actor!==actor||plan.station!==station||serial!==service.nextStart(actor)||!valid())
+              return {status:'refused',reason:'stale'}
+            return service.start(plan,serial)
+          }})
+        })
+        return true
       }
       if(!plan)return service.collect(actor,station,item).status==='committed'
       press=handle
@@ -192,7 +248,7 @@ function bind(ctx:Context){
     runtimes.set(city,mine)
     ctx.onCleanup(()=>{if(runtimes.get(city)===mine)runtimes.delete(city)})
   }
-  return {service,save:runtime.save,update({dt}:{dt:number}){runtime.advance(dt);garage.update(space(ctx));follow()}}
+  return {service:stations,save:runtime.save,update({dt}:{dt:number}){runtime.advance(dt);garage.update(space(ctx));follow()}}
 }
 export default {
   id:'crafting-system',version:1,scope:'world',accepts,
