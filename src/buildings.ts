@@ -437,7 +437,8 @@ export class Architecture {
   displayGlass=storefront.glass().material
   shopGlass=storefront.glass()
   coatShopGlass:ReturnType<typeof storefront.weather>
-  doorGlass=new T.MeshPhongMaterial({color:0x658b99,transparent:true,opacity:.34,side:T.DoubleSide,depthWrite:false})
+  // Each leaf has one flat pane. Only one side can face the camera.
+  doorGlass=new T.MeshPhongMaterial({color:0x658b99,transparent:true,opacity:.34,side:T.DoubleSide,depthWrite:false,forceSinglePass:true})
   constructor(plan:Plan,gfx:Graphics,mobile=false){
     this.plan=plan;this.gfx=gfx
     this.skyline=new CitySkyline(plan,gfx,this.group)
