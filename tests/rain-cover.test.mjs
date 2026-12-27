@@ -238,6 +238,43 @@ test('a refresh preserves the first surveyed surface when coincident triangles h
   check(3)
 })
 
+test('equal rain hits keep the first grid cell before considering mesh order within it',()=>{
+  for(const swap of [false,true]){
+    const xyz=(x,y,z)=>swap?[z,y,x]:[x,y,z]
+    const pos=(x,y,z)=>point(...xyz(x,y,z))
+    function platform(left,code){
+      const g=new BufferGeometry()
+      g.setAttribute('position',new Float32BufferAttribute([
+        ...xyz(left,0,0),...xyz(1,0,0),...xyz(0,0,1)
+      ],3))
+      g.setAttribute('surface',new Float32BufferAttribute([code,code,code],1))
+      const m=new Mesh(g)
+      m.name='platform'
+      return m
+    }
+    const paving=platform(0,3),water=platform(-1,6)
+    const roots=new Set([paving,water]),grid=new Cover(0,0)
+    function check(start,expected,end=.0625){
+      grid.load(roots,null,[])
+      const p=pos(start,.125,.25),q=pos(end,-.125,.25)
+      const extra={amount:.000005},tip=pos(end,q.y-extra.amount,.25)
+      assert.equal(grid.first(p,q).face.code,expected)
+      assert.equal(grid.blocked(p,q,0,0,undefined,extra),true)
+      assert.equal(extra.hit.face.code,expected)
+      assert.equal(grid.landing(p,tip,extra).face.code,expected)
+    }
+    // Both hits lie over the paving. Only water belongs to the first cell.
+    check(-.03125,6)
+    check(.0625,6,-.03125)
+    check(.03125,3)
+    paving.geometry.attributes.position.needsUpdate=true
+    check(-.03125,6)
+    check(.03125,3)
+    water.name='z-last'
+    check(-.03125,3)
+  }
+})
+
 test('shorelines cancel across tiles and return after the lake moves or a water surface changes',()=>{
   const grid=new Cover(0,0),left=panel(2),right=panel(2),roots=new Set([left])
   const surface=new Float32BufferAttribute([6,6,6,6],1)

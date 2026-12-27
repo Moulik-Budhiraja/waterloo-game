@@ -353,10 +353,12 @@ export class Cover {
     const x=Math.floor(p.x),z=Math.floor(p.z)
     return key(x,z)===key(q.x,q.z)&&(this.cells.at(x,z)?.high??-Infinity)<Math.min(p.y,q.y)
   }
-  private earlier(a:Face,b:Face){
+  private earlier(a:Face,b:Face,sameCell:boolean){
     if(a.id!==b.id)return a.id<b.id
-    // Coincident meshes can have identical names and triangle numbers.
-    // Match a fresh survey even when one mesh was just reinserted.
+    // A fresh scan visits cells first, then meshes in survey order.
+    // A mesh spanning two cells can win in the first one even when
+    // another mesh with the same face ID was surveyed earlier.
+    if(!sameCell)return false
     return (this.patches.get(a.owner)?.rank??Infinity)<(this.patches.get(b.owner)?.rank??Infinity)
   }
   // Segment parameter (0,1]. Shared edges have one winner.
@@ -397,6 +399,7 @@ export class Cover {
         const m=mask(cell,x,z)
         if(m&&high<m.low)continue
         const start=m?band(low,m.low,m.scale):0,stop=m?band(high,m.low,m.scale):0
+        let hitHere=false,landingHere=false
         // Short drops touch one or two adjacent bands. Scan longer rays
         // in full so the middle of a segment never falls through a gap.
         for(let i=0,bits=0;i<cell.faces.length;i++){
@@ -437,8 +440,8 @@ export class Cover {
             const u=((ox+dx*k-ox)*dx+(oy+v*k-oy)*v+(oz+dz*k-oz)*dz)/(j?otherLen:len)
             if(!(u>0&&u<=1+1e-10))continue
             if(j){
-              if(u<next||u===next&&second&&this.earlier(f,second)){next=u;second=f}
-            }else if(u<t||u===t&&face&&this.earlier(f,face)){t=u;face=f}
+              if(u<next||u===next&&second&&this.earlier(f,second,landingHere)){next=u;second=f;landingHere=true}
+            }else if(u<t||u===t&&face&&this.earlier(f,face,hitHere)){t=u;face=f;hitHere=true}
           }
         }
       }
