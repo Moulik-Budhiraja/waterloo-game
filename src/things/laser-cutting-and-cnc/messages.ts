@@ -6,6 +6,7 @@ function message<const K extends string,const P extends Row['params']>(key:K,con
 }
 
 const issues={
+  offset:['Bit does not fit','Fraise trop large'],
   limit:['Eight corners maximum','Huit sommets maximum'],open:['Join the first point','Rejoindre le premier point'],
   border:['Leave 20 mm at edges','Laisser 20 mm au bord'],short:['Edge under 20 mm','Segment de moins de 20 mm'],
   duplicate:['Duplicate corner','Sommet répété'],cross:['Edges cross','Segments croisés'],
@@ -33,7 +34,23 @@ const saved={slot:'count',revision:'count'} as const
 const score={quality:'count',points:'count'} as const
 
 export const laserMessages=[
-  message('menu.title','Choose a laser drawing',{},'Laser drawings','Dessins de découpe'),
+  message('menu.title','Choose a laser or CNC drawing',{},'Cut drawings','Dessins de découpe'),
+  message('menu.birch-route','CNC stencil stock',{},'Birch stencil','Pochoir en bouleau'),
+  message('menu.jig','CNC drill template',{},'Drill template','Gabarit'),
+  message('menu.panel','CNC panel',{},'Panel','Panneau'),
+  message('menu.shelter','Use a panel for shelter',{},'Shelter','Abriter'),
+  message('menu.vent','Vented panel preset',{},'Vented panel','Panneau ventilé'),
+  message('menu.solid','Solid panel preset',{},'Solid panel','Panneau plein'),
+  message('menu.panel-slot','Saved panel drawing',saved,'№ {slot} · Panel · v{revision}','№ {slot} · Panneau · v{revision}'),
+  message('menu.twice','Solid panel kerf and order',{kerf:'decimal'},'Kerf {kerf} mm · Two passes','Trait {kerf} mm · Deux passes'),
+  message('menu.plies','Router edge finish',{},'Rounded corners · pale plies','Angles arrondis · plis clairs'),
+  message('menu.choose-slot','Team drawing storage full',{},'Choose a slot to replace','Choisir un dessin à remplacer'),
+  message('menu.request','Submit team drawing',{},'Request','Demander'),
+  message('team.woodshop','Team workshop destination',{},'E5 CNC','E5 CNC'),
+  message('team.rpc','Team shop destination 1',{},'RPC 1','RPC 1'),
+  message('team.long','Team shop destination 2',{},'RPC 2','RPC 2'),
+  message('team.replace','Replace team drawing',{slot:'count'},'Replace {slot}','Remplacer {slot}'),
+  message('team.requested','Team drawing submitted',{destination:'literal'},'Requested · {destination}','Demande · {destination}'),
   message('menu.scraper','Product name',{},'Dough scraper','Coupe-pâte'),
   message('menu.undo','Remove last edit',{},'Undo','Annuler'),
   message('menu.new','New drawing',{},'New','Nouveau'),
@@ -73,6 +90,12 @@ export const laserMessages=[
     'Risk {risk} % · loss {loss}','Risque {risk} % · perte {loss}'),
   message('menu.quality','Part quality and practice score',score,
     'Quality {quality} · practice {points}','Qualité {quality} · pratique {points}'),
+  message('preview.panel','CNC panel preview and active cut heading',{},'Panel · CNC','Panneau · CNC'),
+  message('preview.jig','CNC drill template preview and active cut heading',{},'Drill template · CNC','Gabarit · CNC'),
+  message('preview.router','CNC stencil preview and active cut heading',{},'Stencil · CNC','Pochoir · CNC'),
+  message('preview.plywood','Plywood dimensions and weight',sheet,
+    'Plywood · {width} × {depth} × {thickness} mm · {mass} g','Contreplaqué · {width} × {depth} × {thickness} mm · {mass} g'),
+  message('preview.plies','Total time and router finish',{seconds:'decimal'},'{seconds} s · pale plies','{seconds} s · plis clairs'),
   message('preview.title','Scraper preview and active cut heading',{},'Dough scraper · laser','Coupe-pâte · laser'),
   message('preview.stencil','Stencil preview and active cut heading',{},'Stencil · laser','Pochoir · laser'),
   message('preview.stock','Sheet dimensions and weight',{...sheet,material:materials},

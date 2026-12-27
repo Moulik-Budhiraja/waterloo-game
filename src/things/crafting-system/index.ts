@@ -21,7 +21,7 @@ export type Actor={read:()=>Body|undefined,hold?:(plan:Plan)=>Hold|undefined,fee
 export type Known='hidden'|'seen'|'known'
 // Who has learned what. A token lets one attempt run at something not yet known.
 export type Knowledge={read:(actor:string,product:string)=>Known,allow?:(actor:string,token:string,route:string)=>boolean,spend?:(actor:string,token:string)=>void}
-export type Silhouette=Readonly<{status:'seen',silhouette:string,product?:undefined,route?:undefined,plan?:undefined,reason?:undefined}>
+export type Silhouette=Readonly<{status:'seen',silhouette:string,outline?:symbol,product?:undefined,route?:undefined,plan?:undefined,reason?:undefined}>
 type Unit=Plan['units'][number]
 // One accessible piece of stock. It is taken when this actor stole it and forbidden when they have no right to use it.
 export type Eligible=Readonly<{unit:View,right:'own'|'taken'|'none'}>
@@ -325,17 +325,21 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
     for(const byte of new TextEncoder().encode(key(state.seed,product)))n=(Math.imul(n,31)+byte)>>>0
     return 'shape-'+n.toString(16)
   }
-  function list(actor:string,station:string):readonly (Preview|Silhouette)[]{
+  function list(actor:string,station:string,outlines?:ReadonlyMap<string,symbol>):readonly (Preview|Silhouette)[]{
     live()
     const s=stations.get(station)?.value
     if(!s)return []
-    const rows=stock(actor,s),seen=new Set<string>()
+    const rows=stock(actor,s),seen=new Set<string>(),shapes=new Set<string>()
     return freeze(routes(station).flatMap((r):(Preview|Silhouette)[]=>{
       const id=JSON.parse(r)[0] as string,state=known(actor,id)
       if(state==='known')return [preview(actor,station,r,{},undefined,rows)]
       if(state==='hidden'||seen.has(id))return []
       seen.add(id)
-      return [{status:'seen',silhouette:silhouette(id)}]
+      const base=silhouette(id),outline=outlines?.get(id)
+      let shape=base
+      while(shapes.has(shape))shape+='-'
+      shapes.add(shape)
+      return [{status:'seen',silhouette:shape,...(outline?{outline}:{})}]
     }))
   }
   // The first route that can start, without working out the ones after it. Reading

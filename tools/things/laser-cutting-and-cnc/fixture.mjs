@@ -20,15 +20,24 @@ export async function reset({player,yaw,loaded,production,kind,repeat,number}){
   const s=window.sedraQA,q=window.cutQA
   if(!s||!q)throw Error('Missing specialist')
   q.reset()
-  const stencil=number>=3,wide=number===4&&kind!=='small'
-  const id=await s.mount(true,'laser',wide?'long':undefined)
+  const cnc=number>=5&&!['laser','standard','long','cph','mini','kwartz'].includes(kind)
+  const stencil=number===3||number===4,wide=number===4&&kind!=='small'
+  s.silent=kind==='silent'
+  const id=cnc?await s.mount(true,'router','router'):await s.mount(true,'laser',wide?'long':undefined)
   if(!id)throw Error('Missing laser')
   const {bench,qa,c,service,inv,damage,audio}=s,events=[],cues=[],effects=[],ready=[]
+  const voice={}
+  if(number>=5&&bench.voice){
+    const {move,setGain}=bench.voice
+    bench.voice.move=p=>{voice.point=[p.x,p.y,p.z];return move(p)}
+    bench.voice.setGain=g=>{voice.gain=g;return setGain(g)}
+  }
   const stockRow=q.stocks.find(v=>v.id===kind.replace('-touch',''))??q.stocks[kind==='small'||kind==='lid'?2:0]
-  const material=stencil?stockRow.material:'acrylic-sheet'
-  const route=stencil?JSON.stringify(['layout-stencil',stockRow.id]):JSON.stringify(['dough-scraper','laser'])
+  const custom=kind.startsWith('custom'),product=cnc?(kind.startsWith('jig')?'drill-template':'bat-house-panel'):undefined
+  const material=cnc?'plywood-sheet':stencil?stockRow.material:'acrylic-sheet'
+  const route=cnc?JSON.stringify([product,'route']):stencil?JSON.stringify(['layout-stencil',stockRow.id]):JSON.stringify(['dough-scraper','laser'])
   service.access(true)
-  c.select('player',id,number===3?undefined:route)
+  c.select('player',id,number===3||custom?undefined:route)
   if(number===4){
     const rect=[[40,20],[120,20],[120,80],[40,80]]
     const draft=q.book.saveDrawing('player',id,stockRow,rect)
@@ -75,9 +84,9 @@ export async function reset({player,yaw,loaded,production,kind,repeat,number}){
       const i=cell.indexOf(w);if(i>=0)cell.splice(i,1)
     }
     s.gap=0;bench.setPower(true)
-    if(damage.readPart(bench.keys.head).cp===0)head(false)
+    if(damage.readPart(bench.keys.head)?.cp===0)head(false)
     for(const item of [...inv.contents(bench.unit),...inv.held('player')]){
-      if(['acrylic-sheet','dough-scraper','thin-birch-ply','cardboard-sheet','layout-stencil'].includes(item.def.kind))remove(item.id)
+      if(['acrylic-sheet','dough-scraper','thin-birch-ply','cardboard-sheet','layout-stencil','plywood-sheet','drill-template','bat-house-panel'].includes(item.def.kind))remove(item.id)
     }
     if(inv.contents(bench.unit).length)throw Error('Nonempty fixture')
     s.reset()
@@ -117,6 +126,18 @@ export async function reset({player,yaw,loaded,production,kind,repeat,number}){
     if(o.swap||o.remove)remove()
     if(o.swap&&supply('other').status!=='committed')throw Error('Sheet replacement')
     if(o.away)p.x+=4
+    if(o.unsupervised)q.interlock('permission',id)
+    if(o.return)q.interlock(undefined,id)
+    if(o.destroy){service.destroy(id);return {events,machine:c.machines(id)[0]}}
+    if(o.fill){
+      const parcel=c.supply('player','parcel','thin-birch-ply','player',{parent:bench.unit,slot:'output',position:'c1'},'fixture',[200,100,3],100)
+      if(parcel.status!=='committed')throw Error(JSON.stringify(parcel))
+      q.parcel=parcel.id
+    }
+    if(o.empty){
+      const job=c.machines(id)[0],handle=c.attach(id)
+      remove(q.parcel);handle.ready(job.id);handle.ready(job.id)
+    }
     if(o.return)p.teleport(player[0],room.y,player[1],yaw)
     if(o.obstacle){
       const {point}=bench,grid=s.ctx.physics.walls
@@ -124,17 +145,22 @@ export async function reset({player,yaw,loaded,production,kind,repeat,number}){
       const slab=o.obstacle==='slab'
       walls=o.obstacle==='open'?[]:grid.box((p.x+point.x)/2,(p.z+point.z)/2,.2,.01,yaw,p.y+(slab?1.207:0),slab?.01:2)
     }
-    const held=inv.held('player').find(v=>v.def.kind===(stencil?'layout-stencil':'dough-scraper'))
-    if(held&&!q.target){
+    const held=inv.held('player').find(v=>v.def.kind===(product??(stencil?'layout-stencil':'dough-scraper')))
+    if(held&&cnc&&!q.target){
+      const jig=product==='drill-template'
+      q.target=c.registerVessel({id:'cut-target',use:jig?'align':'shelter',on:jig?'board':'wall',
+        read:()=>({open:true,point:bench.point}),mix:e=>effects.push(e.effect)})
+    }
+    if(held&&!cnc&&!q.target){
       q.target=stencil?q.service.registerBoard(kind==='draw'?'test-board':'test-board-'+kind,()=>({width:300,depth:200,open:true,point:bench.point}),
         (mark,restored)=>effects.push({mark,restored})):c.registerVessel({id:'counter',use:'scrape',on:'counter',read:()=>({open:true,point:bench.point}),mix:e=>effects.push(e.effect)})
     }
     const frame=present(),machine=c.machines(id)[0],item=events.find(e=>e.type==='result')?.result?.item
-    return {time,events,ready,frame,machine,stock:current()?.id,worker:qa.running('player'),cue:cues.at(-1),effects,
+    return {time,events,ready,frame,voice,machine,stock:current()?.id,worker:qa.running('player'),cue:cues.at(-1),effects,
       offer:controls.arbitration.service.current().interact?.key,held:held?.id,uses:held&&c.product(held.id)?.uses,
       product:item&&c.product(item),cut:item&&q.service.cutFor(item),practice:c.practice('player','digital').points}
   }
-  const preview=q.service.previewCut('player',id,undefined,stencil?stockRow.id:undefined)
+  const preview=q.service.previewCut('player',id,undefined,product??(stencil?stockRow.id:undefined))
   present()
   return {id,stock,material,ev:bench.evidence('player'),preview,zone:room.at(p.x,p.z),head:damage.readPart(bench.keys.head).cp}
 }

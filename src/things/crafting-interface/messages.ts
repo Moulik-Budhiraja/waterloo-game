@@ -6,6 +6,19 @@ function message<const K extends string>(key:K,en:string,fr:string){
 }
 
 export const workbenchMessages=[
+  message('bill.quote','Print quote unavailable','Tarif indisponible'),
+  message('job.cancel','Cancel job','Annuler le travail'),
+  message('job.deposited',' · Filament deposited',' · Filament déposé'),
+  message('preview.next','Next side','Côté suivant'),
+  message('preview.pause','Pause','Pause'),
+  message('preview.play','Play','Lecture'),
+  message('preview.previous','Previous side','Côté précédent'),
+  message('preview.retry','Retry','Réessayer'),
+  message('preview.unavailable','Preview unavailable','Aperçu indisponible'),
+  message('printer.active','Printing','Impression'),
+  message('printer.deposited','Filament deposited','Filament déposé'),
+  message('printer.layers',' layers',' couches'),
+  message('printer.paused','Paused','En pause'),
   message('bill.automatic','Automatic','Automatique'),
   message('bill.bay','Vehicle bay','Baie'),
   message('bill.consumed','Consumed','Consommé'),

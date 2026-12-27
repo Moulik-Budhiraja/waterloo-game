@@ -1,6 +1,8 @@
 import {BufferAttribute,BufferGeometry,Color,DoubleSide,Mesh,MeshBasicMaterial,MeshStandardMaterial,
   Object3D,ShapeUtils,Vector2,Vector3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {jig,type Design} from './stencil.ts'
+import type {toolpath} from './router.ts'
 import {sample,type Point} from './path.ts'
 
 type Profile={vertices:Vector3[],colour:Color}
@@ -19,8 +21,18 @@ export async function profiles(signal:AbortSignal){
     profiles[o.name]={vertices,colour:o.material.color.clone()}
     g.dispose();o.material.dispose()
   })
+  const chip=await fetch('/assets/things/laser-cutting-and-cnc/chip.glb',{signal})
+  if(!chip.ok)throw Error('Missing wood profile')
+  const wood=await new GLTFLoader().parseAsync(await chip.arrayBuffer(),'')
+  wood.scene.traverse(o=>{
+    if(!(o instanceof Mesh))return
+    const g:BufferGeometry=o.geometry,p=g.getAttribute('position'),index=g.index
+    profiles.Chip={vertices:Array.from({length:index?.count??p.count},(_,i)=>
+      new Vector3().fromBufferAttribute(p,index?index.getX(i):i)),colour:new Color(0xdab884)}
+    g.dispose();o.material.dispose()
+  })
   signal.throwIfAborted()
-  for(const name of ['Blank','Edge','Pin','Mist','Vent'])if(!profiles[name]?.vertices.length)throw Error('Missing '+name)
+  for(const name of ['Blank','Edge','Pin','Mist','Vent','Chip'])if(!profiles[name]?.vertices.length)throw Error('Missing '+name)
   return profiles
 }
 
@@ -66,14 +78,18 @@ export function surface(scene:Object3D,profiles:Profiles){
   const point=(v:Point)=>new Vector2(v.x,v.z)
   // Keep grain in sheet coordinates, and flute pitch independent of the
   // number of vertices needed for a particular opening.
-  const finish={value:0}
+  const finish={value:0},bottom={value:0}
   material.onBeforeCompile=shader=>{
     shader.uniforms.cutFinish=finish
+    shader.uniforms.cutBottom=bottom
     shader.vertexShader='varying vec3 cutPosition;\n'+shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\ncutPosition=position;')
-    shader.fragmentShader='varying vec3 cutPosition; uniform float cutFinish;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+    shader.fragmentShader='varying vec3 cutPosition; uniform float cutFinish, cutBottom;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
-      if(cutFinish==1.0){
+      if(cutFinish==3.0 && diffuseColor.b>.20){
+        float layer=floor((cutPosition.y-cutBottom)*500.);
+        diffuseColor.rgb=mix(vec3(.701,.479,.231),vec3(.413,.220,.084),mod(layer,2.));
+      }else if(cutFinish==1.0 || cutFinish==3.0){
         vec2 p=cutPosition.xz/.5;
         diffuseColor.rgb*=.97+.03*sin(125.*p.y+3.*sin(30.*p.y+4.*p.x)+.3*sin(33.*p.x));
       }else if(cutFinish==2.0 && diffuseColor.r<.3){
@@ -143,5 +159,48 @@ export function surface(scene:Object3D,profiles:Profiles){
     }
     stock.end();effects.end()
   }
-  return {draw,dispose(){effects.dispose();stock.dispose()}}
+  function routed(path:ReturnType<ReturnType<typeof toolpath>>,shape:Design,loaded:boolean,residue:boolean,shelf:boolean,held=false){
+    const {inner,outer,fraction,holes,plugs,origin,rough}=path
+    stock.start();effects.start()
+    if(loaded||residue||shelf){
+      const thin=shape.material==='thin-birch-ply',w=thin?.3:.5,d=thin?.15:.3
+      outside=corners.map(v=>({x:v.x*w,z:v.z*d}))
+      base=held?0:shelf?.385:.976
+      top=base+(thin?.003:shelf&&shape.product===jig?.006:.012)
+      stock.mesh.position.z=held?0:shelf?(origin?.675:.25):origin
+      lip=.0004;alpha=1
+      face.set(0xcda776);edge.set(0xdab884)
+      bottom.value=base;finish.value=3
+      if(material.transparent){material.transparent=false;material.depthWrite=true;material.needsUpdate=true}
+      material.roughness=.58
+      const complete=inner.length===5&&Math.hypot(inner[4].x-inner[0].x,inner[4].z-inner[0].z)<1e-9
+      if(shelf)plate(inner.slice(0,4),...holes)
+      else if(residue||fraction===1||complete){
+        plate(outside,fraction===1?outer.slice(0,-1):outer)
+        if(!residue)plate(inner.slice(0,4),...holes)
+      }else if(rough){
+        // The first pass leaves a continuous six millimetre floor. The
+        // second pass removes only the part of that floor already swept.
+        const high=top,low=base
+        top-=.006
+        if(fraction)plate(outside,[...outer,...inner.slice().reverse()])
+        else plate(outside)
+        base=top;top=high
+        if(rough.inner.length===5){
+          plate(outside,rough.outer.slice(0,-1));plate(rough.inner.slice(0,4))
+        }else plate(outside,[...rough.outer,...rough.inner.slice().reverse()])
+        base=low
+      }else if(!fraction)plate(outside,...holes)
+      else plate(outside,[...outer,...inner.slice().reverse()],...holes)
+      for(const plug of plugs)plate(plug)
+      for(const chip of path.chips){
+        for(const p of profiles.Chip.vertices){
+          const c=Math.cos(chip.a),s=Math.sin(chip.a)
+          effects.vertex(chip.x+p.x*c-p.z*s,chip.y+p.y,chip.z+origin+p.x*s+p.z*c,profiles.Chip.colour,1)
+        }
+      }
+    }
+    stock.end();effects.end()
+  }
+  return {draw,routed,drawEmpty(){stock.mesh.visible=effects.mesh.visible=false},dispose(){effects.dispose();stock.dispose()}}
 }

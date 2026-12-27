@@ -8,11 +8,14 @@ import {chromium} from 'playwright-core'
 import {withViewBuild} from '../../build.mjs'
 import {engWorld,engYaw} from '../../../src/eng-plan.ts'
 import {install} from './fixture.mjs'
+import {print} from './print.mjs'
+import {inspect,spoon} from './inspect.mjs'
 
 export async function replay(page,out,only='123'){
   const write=(name,value)=>writeFileSync(resolve(out,name+'.json'),JSON.stringify(value,null,2)+'\n')
   const call=(name,...args)=>page.evaluate(([name,args])=>workbenchQA[name](...args),[name,args])
   page.setDefaultTimeout(4000)
+  if(!/[1234s]/.test(only))return print(page,out,only)
   const first=await page.evaluate(install,{player:engWorld(-20.759,52.5),yaw:engYaw})
   write('setup',first);console.log('Setup',first)
   let variant=0
@@ -213,12 +216,18 @@ export async function replay(page,out,only='123'){
     assert.equal((await record('collected')).held.filter(kind=>kind==='bike-tail-light').length,1)
     await images('collected')
   })
+  if(only.includes('4'))await inspect(page,out,{call,images,reset,key,button})
+  if(only.includes('4')||only.includes('s'))await spoon(page,{call,images})
+  if(/[56cp]/.test(only)){
+    await page.evaluate(()=>workbenchQA.releaseKnowledge())
+    await print(page,out,only)
+  }
   if(failures.length)throw new AggregateError(failures,'Workbench failures')
   console.log('Workbench checks passed',only)
 }
 
 async function main(){
-  assert.equal(process.argv[2],'1')
+  assert(['1','2'].includes(process.argv[2]))
   const out=resolve(process.argv[3])
   assert(!out.startsWith(process.cwd()+sep)&&out!==process.cwd())
   mkdirSync(out,{recursive:true})
@@ -237,7 +246,7 @@ async function main(){
       await page.addInitScript(()=>{let s=37;Math.random=()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296)})
       await page.goto(line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa#platform5')
       await page.waitForFunction(()=>window.walk?.things.ready&&document.body.classList.contains('ready')&&+getComputedStyle(document.querySelector('#loading')).opacity===0)
-      await replay(page,out,process.argv[4])
+      await replay(page,out,process.argv[4]??(process.argv[2]==='2'?'123456':'123'))
     }finally{await browser?.close();server.kill()}
   })
 }

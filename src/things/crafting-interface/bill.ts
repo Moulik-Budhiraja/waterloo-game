@@ -4,6 +4,7 @@ import {sourceTitle} from '../crafting-materials/rows.ts'
 import {fixed,phrase,type StaticKey} from '../localized-text-system/screen.ts'
 import {resolve,type Locale} from '../localized-text-system/index.ts'
 import type {Item} from '../ui-framework/index.ts'
+import type {Printer} from './printer.ts'
 import type {Presentation} from './index.ts'
 
 export type Words=(en:string,fr:string)=>string
@@ -16,6 +17,7 @@ function reader(locale:Locale){
   }
 }
 const english=reader('en-CA'),french=reader('fr-CA')
+export const wordsFor=(t:Words)=>t('en-CA','fr-CA')==='fr-CA'?french:english
 const reasons:Record<string,StaticKey>={
   stock:'crafting-interface.reason.stock',authority:'crafting-interface.reason.authority',
   tools:'crafting-interface.reason.tools',hands:'crafting-interface.reason.hands',
@@ -25,7 +27,7 @@ const reasons:Record<string,StaticKey>={
   stale:'crafting-interface.reason.stale',closed:'crafting-interface.reason.closed'
 }
 export function reason(code:string|undefined,t:Words){
-  const words=t('en-CA','fr-CA')==='fr-CA'?french:english
+  const words=wordsFor(t)
   if(!code)return words('crafting-interface.menu.ready')
   return Object.hasOwn(reasons,code)?words(reasons[code]):code.replaceAll('-',' ')
 }
@@ -38,7 +40,7 @@ function limits(slot:Slot){
 }
 
 export function bill(c:Crafting,materials:Materials,station:string,p:Preview,pins:Record<string,string>,
-  expanded:string,t:Words,adapters:Presentation[]){
+  expanded:string,t:Words,adapters:Presentation[],printer?:Printer){
   const actor='player',items:Item[]=[],actions=new Map<string,()=>void>()
   const product=c.result(p.product)!,route=product.routes.find(r=>r.id===JSON.parse(p.route)[1])!
   const stock=c.eligible(actor,station)??[],available=c.availability(actor,station)!
@@ -60,7 +62,9 @@ export function bill(c:Crafting,materials:Materials,station:string,p:Preview,pin
   const managed=p.units.length>0&&p.units.every(u=>rows.get(u.id)?.unit.def.condition?.startsWith('materials '))
   const matching=supplied.status==='complete'&&JSON.stringify(supplied.plan.work)===JSON.stringify(p.plan)?supplied.plan:undefined
   const lost=Object.entries(pins).some(([slot,id])=>!p.units.some(u=>u.slot===slot&&u.id===id))
-  const problem=lost?words('crafting-interface.bill.lost'):
+  const printing=c.station(station)?.family==='3d-printer'
+  const quote=printing?printer?.quote(actor,station,p.route):undefined
+  const problem=printing&&!quote?words('crafting-interface.bill.quote'):lost?words('crafting-interface.bill.lost'):
     !available.power&&p.missing.length?reason('power',t):p.reason?reason(p.reason,t):
     managed&&!matching?words('crafting-interface.bill.terms'):undefined
   const loss=p.units.find(u=>u.slot===route.loss),mass=loss&&rows.get(loss.id)?.unit.gross
@@ -107,6 +111,7 @@ export function bill(c:Crafting,materials:Materials,station:string,p:Preview,pin
   text('output',product.name+' · '+product.def.mass+' g · '+product.def.size.join(' × ')+' mm\n'+
     (product.output==='bay'?words('crafting-interface.bill.bay'):words('crafting-interface.bill.shelf'))+' · '+
     (p.machine?words('crafting-interface.bill.setup')+seconds(.6)+' + '+seconds(p.seconds-.6):p.strokes+' × '+seconds(.6))+
-    '\n'+(details??(owned?words('crafting-interface.bill.own'):words('crafting-interface.bill.third-party')))+(available.deposit!==undefined?' · '+words('crafting-interface.bill.deposit')+money(available.deposit):''))
-  return {items,actions,problem,matching,signature:JSON.stringify([p,available,pins,matching,items,stock.map(({unit:v,right})=>[v.id,v.revision,right])])}
+    '\n'+(details??(owned?words('crafting-interface.bill.own'):words('crafting-interface.bill.third-party')))+
+    (quote?' · '+money(quote.cents):'')+(available.deposit!==undefined?' · '+words('crafting-interface.bill.deposit')+money(available.deposit):''))
+  return {items,actions,problem,matching,colour:quote?.colour,signature:JSON.stringify([p,quote,available,pins,matching,items,stock.map(({unit:v,right})=>[v.id,v.revision,right])])}
 }

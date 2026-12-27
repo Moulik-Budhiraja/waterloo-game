@@ -1,7 +1,7 @@
 import type {Crafting,Preview,Silhouette} from '../crafting-system/index.ts'
 
-export type Row={key:string,name:string,methods:Preview[],section:'Ready'|'Missing'|'Seen',ready:number}
-export type Snapshot=Readonly<{session:number,station?:string,revision:number,focus:string,status:'closed'|'inspecting'|'selected'|'attended',row?:string,phase?:string}>
+export type Row={key:string,outline?:symbol,name:string,methods:Preview[],section:'Ready'|'Missing'|'Seen',ready:number}
+export type Snapshot=Readonly<{session:number,station?:string,revision:number,focus:string,status:'closed'|'inspecting'|'selected'|'attended'|'running',row?:string,phase?:string}>
 export type Change='opened'|'selection'|'changed'|'refused'|'started'|'closed'|'previewReady'
 export type Presentation={
   detail?:(station:string,route:string)=>string|undefined
@@ -20,7 +20,7 @@ export function group(list:readonly (Preview|Silhouette)[],query:string,unknown:
   const rows=new Map<string,Row>(),filter=query.trim().toLowerCase()
   for(const p of list){
     if(p.status==='seen'){
-      if(!filter)rows.set(p.silhouette,{key:p.silhouette,name:unknown,methods:[],section:'Seen',ready:0})
+      if(!filter)rows.set(p.silhouette,{key:p.silhouette,outline:p.outline,name:unknown,methods:[],section:'Seen',ready:0})
       continue
     }
     let r=rows.get(p.product)
@@ -36,8 +36,8 @@ export function group(list:readonly (Preview|Silhouette)[],query:string,unknown:
     }).sort((a,b)=>rank[a.section]-rank[b.section]||compare(a.key,b.key))
 }
 
-export function catalogue(c:Crafting,station:string,query:string,unknown:string,pins:Map<string,Record<string,string>>){
-  const list=c.list('player',station).map(p=>{
+export function catalogue(c:Crafting,station:string,query:string,unknown:string,pins:Map<string,Record<string,string>>,outlines?:ReadonlyMap<string,symbol>){
+  const list=c.list('player',station,outlines).map(p=>{
     const exact=p.route&&pins.get(p.route)
     return exact&&p.route?c.preview('player',station,p.route,exact):p
   })

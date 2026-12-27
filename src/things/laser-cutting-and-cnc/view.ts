@@ -5,7 +5,7 @@ import {copy,phrase} from '../localized-text-system/screen.ts'
 import type {InteractionArbitration} from '../interaction-arbitration/index.ts'
 import type {Crafting,Preview} from '../crafting-system/index.ts'
 import {route} from './path.ts'
-import {stations,product,stocks,key as stockKey,type Loop} from './stencil.ts'
+import {stations,product,options,router,panel as panelKind,jig,bores,key as stockKey,type Loop} from './stencil.ts'
 
 type PreviewCut=(actor:string,id:string,slot?:number,material?:string)=>{
   preview:Preview,stock?:string,owner?:string,drawing:{width:number,depth:number,opening:Loop},bed:readonly number[]
@@ -31,6 +31,11 @@ export function inspector(ctx:Context,resolver:InteractionArbitration,read:Previ
   panel.append(title,canvas,stock,bill)
   document.body.append(panel)
   let last=''
+  function name(id:string,kind:string){
+    if(!router(id))return copy(kind===product?'laser-cutting-and-cnc.preview.stencil':'laser-cutting-and-cnc.preview.title')
+    return copy(kind===panelKind?'laser-cutting-and-cnc.preview.panel':
+      kind===jig?'laser-cutting-and-cnc.preview.jig':'laser-cutting-and-cnc.preview.router')
+  }
   function update(){
     const current=resolver.current().interact
     const id=stations.find(id=>current?.key==='crafting-system/'+encodeURIComponent(id)+'/work')
@@ -43,7 +48,7 @@ export function inspector(ctx:Context,resolver:InteractionArbitration,read:Previ
     last=key
     panel.hidden=true
     if(here&&active){
-      title.textContent=copy(active.product===product?'laser-cutting-and-cnc.preview.stencil':'laser-cutting-and-cnc.preview.title')
+      title.textContent=name(active.station,active.product)
       canvas.hidden=true;canvas.style.display='none'
       stock.textContent=phrase(ref('laser-cutting-and-cnc.job.remaining',{seconds:active.remaining}))
       bill.textContent=active.reason?copy(stops.get(active.reason)??'laser-cutting-and-cnc.job.inspection'):''
@@ -53,12 +58,12 @@ export function inspector(ctx:Context,resolver:InteractionArbitration,read:Previ
     canvas.hidden=false;canvas.style.display='block'
     if(!id)return
     const selected=craft.offer('player',id)?.route
-    const picked=stocks.find(v=>stockKey(v)===selected)
+    const picked=options.find(v=>stockKey(v)===selected)
     if(!picked&&selected!==route)return
     const row=read('player',id,undefined,picked?.id)
     if(!row?.preview.plan)return
     const {preview:p,bed,drawing:{width,depth,opening}}=row
-    const stockRow=picked??stocks[1],{size,mass}=stockRow
+    const stockRow=picked??options[1],{size,mass}=stockRow
     const scale=Math.min(350/bed[0],150/bed[1])
     g.clearRect(0,0,360,152)
     g.save()
@@ -69,16 +74,21 @@ export function inspector(ctx:Context,resolver:InteractionArbitration,read:Previ
     g.fillStyle='#f4f1e9';g.strokeStyle='#126D80';g.lineWidth=1.6/scale
     g.beginPath();g.rect(0,0,width,depth)
     opening.forEach(([u,v],i)=>i?g.lineTo(u,v):g.moveTo(u,v))
+    if(picked?.id===jig)for(const [x,y] of bores){g.moveTo(x+8,y);g.arc(x,y,8,0,Math.PI*2)}
     g.closePath();g.fill('evenodd');g.stroke();g.restore()
-    title.textContent=copy(picked?'laser-cutting-and-cnc.preview.stencil':'laser-cutting-and-cnc.preview.title')
-    stock.textContent=phrase(ref('laser-cutting-and-cnc.preview.stock',
-      {material:stockRow.id,width:size[0],depth:size[1],thickness:size[2],mass}))
+    title.textContent=name(id,p.product)
+    const sheet={width:size[0],depth:size[1],thickness:size[2],mass}
+    const material=stockRow.id==='birch-route'?'birch':stockRow.id
+    const plywood=material===jig||material===panelKind
+    stock.textContent=plywood?phrase(ref('laser-cutting-and-cnc.preview.plywood',sheet)):
+      phrase(ref('laser-cutting-and-cnc.preview.stock',{...sheet,material}))
     const detail=[
-      phrase(ref('laser-cutting-and-cnc.preview.finish',{seconds:p.seconds,material:stockRow.id})),
+      router(id)||plywood?phrase(ref('laser-cutting-and-cnc.preview.plies',{seconds:p.seconds})):
+        phrase(ref('laser-cutting-and-cnc.preview.finish',{seconds:p.seconds,material})),
       phrase(ref(p.stolen.length?'laser-cutting-and-cnc.preview.disputed':'laser-cutting-and-cnc.preview.owner',
         {stock:literal(row.stock??''),owner:literal(row.owner??'')})),
       phrase(ref('laser-cutting-and-cnc.preview.bed',{width:bed[0],depth:bed[1]})),
-      phrase(ref(picked?'laser-cutting-and-cnc.preview.inside':'laser-cutting-and-cnc.preview.pass',{width,depth,kerf:.2})),
+      phrase(ref(picked?'laser-cutting-and-cnc.preview.inside':'laser-cutting-and-cnc.preview.pass',{width,depth,kerf:router(id)?10:.2})),
       phrase(ref('laser-cutting-and-cnc.preview.waste',{part:mass-p.waste,waste:p.waste})),
       phrase(ref('laser-cutting-and-cnc.preview.risk',{risk:p.failure,mass})),
       phrase(ref('laser-cutting-and-cnc.preview.quality',{quality:p.quality,points:p.points}))]

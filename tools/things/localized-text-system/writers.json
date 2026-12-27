@@ -2,6 +2,9 @@
   "non-text": [
     "src/things/crafting-interface/thing.ts | present | owner",
     "src/things/crafting-interface/thing.ts | present | owner",
+    "src/things/crafting-interface/thing.ts | show | row?.section==='Seen'?row.outline:model??current?.product",
+    "src/things/crafting-interface/thing.ts | present | owner",
+    "src/things/crafting-interface/thing.ts | present | owner",
     "src/things/crafting-interface/thing.ts | textContent | style",
     "src/things/3d-printing/targets.ts | show | s.id",
     "src/things/3d-printing/thing.ts | show | view.id",
@@ -113,8 +116,6 @@
     "src/things/hud-core-readouts/strip.ts | present | id",
     "src/things/interaction-arbitration/thing.ts | present | read(yaw)",
     "src/things/interaction-arbitration/thing.ts | show | w",
-    "src/things/laser-cutting-and-cnc/editor.ts | present | owner",
-    "src/things/laser-cutting-and-cnc/editor.ts | show | offer.id",
     "src/things/laser-cutting-and-cnc/editor.ts | textContent | style",
     "src/things/level-of-detail/court.ts | present | sources",
     "src/things/level-of-detail/thing.ts | present | s.site.furniture",
@@ -133,6 +134,16 @@
     "src/west-lawn-game.ts | show | item.side<0?8:ball?i-1:i"
   ],
   "descriptor-relay": [
+    "src/things/crafting-interface/preview.ts | textContent | label",
+    "src/things/crafting-interface/preview.ts | aria-label | label",
+    "src/things/crafting-interface/thing.ts | textContent | print.detail",
+    "src/things/crafting-interface/thing.ts | aria-label | print.detail",
+    "src/things/crafting-interface/thing.ts | label | print.status",
+    "src/things/crafting-interface/thing.ts | label | print.detail",
+    "src/things/laser-cutting-and-cnc/editor.ts | textContent | title",
+    "src/things/laser-cutting-and-cnc/editor.ts | aria-label | title",
+    "src/things/laser-cutting-and-cnc/view.ts | textContent | name(active.station,active.product)",
+    "src/things/laser-cutting-and-cnc/view.ts | textContent | name(id,p.product)",
     "src/things/crafting-interface/bill.ts | label | (pinned?'✓ ':'')+describe(x)+'\\n'+v.def.size.join(' × ')+' mm · '+condition+' · '+v.owner",
     "src/things/crafting-interface/thing.ts | label | (confirmed&&p.route===method?'✓ ':'')+p.method+'\\n'+reason(p.reason,t)",
     "src/things/crafting-interface/thing.ts | label | confirmed||detail.problem?current.verb:current.verb+' · '+hint",
@@ -363,10 +374,8 @@
     "src/things/settings-menu/screen.ts | innerHTML | '<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM10 2.5h4l.6 2.7 1.7.9 2.6-.9 2 3.5-2 1.9v2.8l2 1.9-2 3.5-2.6-.9-1.7.9-.6 2.7h-4l-.6-2.7-1.7-.9-2.6.9-2-3.5 2-1.9v-2.8l-2-1.9 2-3.5 2.6.9 1.7-.9z\"/></svg>'"
   ],
   "verbatim-data": [
+    "src/things/crafting-interface/preview.ts | aria-label | productName",
     "src/things/crafting-interface/thing.ts | label | row.name",
-    "src/things/laser-cutting-and-cnc/grid.ts | fillText | String(i)",
-    "src/things/laser-cutting-and-cnc/grid.ts | fillText | String(i)",
-    "src/things/laser-cutting-and-cnc/grid.ts | fillText | error?'× '+(i+1):String(i+1)",
     "src/connections.ts | notify | d.history[0]",
     "src/connections.ts | notify | this.state.data.history[0]",
     "src/connections.ts | notify | this.state.data.history[0]",

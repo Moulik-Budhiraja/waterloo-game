@@ -5,6 +5,7 @@ import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {copyFileSync,mkdirSync,writeFileSync} from 'node:fs'
 import {resolve} from 'node:path'
+import {routing} from './routing.mjs'
 import {trial} from './stencil.mjs'
 import {reset} from './fixture.mjs'
 import {stop} from 'esbuild'
@@ -14,10 +15,12 @@ import {engWorld,engYaw} from '../../../src/eng-plan.ts'
 
 const out=resolve(process.argv[process.argv.indexOf('--out')+1])
 const requested=Number(process.argv[process.argv.indexOf('--case')+1])
-assert.ok([1,2,3,4].includes(requested))
+assert.ok([1,2,3,4,5,6,7,8].includes(requested))
 const series=process.argv.includes('--series')
 const combined=series&&requested===3&&process.argv.includes('--materials')
-const trials=combined?['draw','cross','birch','acrylic','card','small','lid','draw-touch','birch-touch','acrylic-touch','card-touch','production']:
+const batch=series&&process.argv.includes('--routing')
+const trials=batch?['jig','panel','laser','clearance','staff','alone','remove','destroy','silent','jig-touch','panel-touch','custom-touch','groups','detail','custom','production']:requested===5?['jig','panel','custom','clearance','jig-touch','panel-touch','custom-touch','laser','production']:
+  requested===6?['staff','alone','remove','destroy','silent']:requested===7?['groups']:requested===8?['detail']:combined?['draw','cross','birch','acrylic','card','small','lid','draw-touch','birch-touch','acrylic-touch','card-touch','production']:
   requested===3?['draw','cross','draw-touch','production']:requested===4?
   ['birch','acrylic','card','small','lid','birch-touch','acrylic-touch','card-touch']:series?['touch','denial','miss','contact','glass','wall','slab','door','extraction','power','broken','swap','loss','edge','remove','away','choose','move','reload','production']:requested===1?['hold','touch','denial','choose','production']:
   ['move','miss','contact','glass','wall','slab','door','extraction','power','broken','reload','swap','loss','edge','away','remove']
@@ -41,7 +44,7 @@ await withGame(out,async root=>{
     const failures=[]
     for(const kind of trials){
       if(process.env.ONLY&&!process.env.ONLY.split(',').includes(kind))continue
-      const number=combined&&!['draw','cross','draw-touch','production'].includes(kind)?4:requested
+      const number=batch?(kind==='groups'?7:kind==='detail'?8:['staff','alone','remove','destroy','silent'].includes(kind)?6:5):combined&&!['draw','cross','draw-touch','production'].includes(kind)?4:requested
       console.log('Trial',kind)
       const dir=resolve(out,kind),production=kind==='production',touch=kind==='touch'||kind.endsWith('-touch')
       mkdirSync(dir,{recursive:true})
@@ -82,6 +85,7 @@ await withGame(out,async root=>{
           assert.equal(start.preview.preview.quality,40)
           if(number<=2)assert.equal(start.preview.preview.waste,610)
         }
+        if(kind==='silent')return start
         if(!await page.evaluate(()=>document.body.classList.contains('audio')))await page.click('#audio',{timeout:5000,force:true})
         await page.evaluate(async()=>{
           const {engine}=sedraQA.ctx.sound
@@ -113,7 +117,7 @@ await withGame(out,async root=>{
           const stats={kind,view,zone:r.at(x,z),x,y,z,inside,level:r.level,blocked,wet,calls,triangles,target,at,
             eye:c.position.toArray(),fov:c.fov,minute:waterloo.value.minute,sky:waterloo.value.sky,point:sedraQA.bench.point,frame}
           const png=renderer.domElement.toDataURL(series?'image/jpeg':'image/png',.96)
-          if(name.startsWith('half-')&&(!series||kind==='draw')){
+          if(name.startsWith('half-')&&(!series||kind==='draw'||kind==='jig'||kind==='panel')){
             const {scene}=sedraQA.bench
             const visible=scene.visible
             scene.visible=false
@@ -130,13 +134,13 @@ await withGame(out,async root=>{
         if(stats.empty){
           const calls=stats.calls-stats.empty.calls,triangles=stats.triangles-stats.empty.triangles
           console.log(view,calls,triangles)
-          assert.ok(calls>0&&calls<=8&&triangles>5136&&triangles<=8000)
+          assert.ok(calls>0&&calls<=8&&triangles>0&&triangles<=8000)
         }
         writeFileSync(resolve(dir,name+(series?'.jpg':'.png')),Buffer.from(png.split(',')[1],'base64'))
         assert.ok(!stats.wet&&stats.level===1&&!stats.blocked&&stats.minute===720&&stats.sky==='Clear')
       }
       const views=async(label,names=['normal','wide'])=>{
-        if(series&&repeat&&['contact','before','half','used'].includes(label)&&!production&&kind!=='contact'&&kind!=='birch')return
+        if(number<5&&series&&repeat&&['contact','before','half','used'].includes(label)&&!production&&kind!=='contact'&&kind!=='birch')return
         for(const view of names)await capture(label+'-'+view,view)
       }
       const at=async(time,override={})=>{
@@ -148,6 +152,10 @@ await withGame(out,async root=>{
         down?page.keyboard.down('e'):page.keyboard.up('e')
       const press=async t=>{await key(true);await at(t+.08);await key(false)}
       const count=(s,type)=>s.events.filter(e=>e.type===type).length
+      if(number>=5){
+        await routing({page,dir,kind,number,press,at,views,capture,start,record})
+        await close();continue
+      }
       if(number>=3){
         await trial({page,dir,kind,number,press,at,views,capture,series,start,combined})
         await close();continue

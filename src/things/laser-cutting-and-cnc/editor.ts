@@ -9,12 +9,15 @@ import {action} from '../localized-text-system/controls.ts'
 import {literal,ref} from '../localized-text-system/index.ts'
 import {copy,phrase} from '../localized-text-system/screen.ts'
 import {issueCode} from './messages.ts'
+import {clear} from '../interaction-arbitration/geometry.ts'
+import type {venues} from './venues.ts'
 import {grid} from './grid.ts'
-import {design,key,layout,product,square,stations,stocks,triangle,type Design,type Loop,type Stock} from './stencil.ts'
+import {design,key,layout,product,square,stations,options,triangle,panel,jig,router,result,preset,vent,compatible,rpc,long,woodshop,type Design,type Loop,type Stock} from './stencil.ts'
 import type {Library} from './library.ts'
 import {route} from './path.ts'
 
 const style=`
+body:has(.cut-editor) [data-cut-preview]{display:none}
 .ui-menu:has(.cut-editor){width:min(768px,100%);padding:16px;background:#13383b;color:#fff}
 .ui-menu:has(.cut-editor)>:not(aside){display:none}
 .cut-editor{display:grid;grid-template-columns:480px 240px;gap:16px;text-align:left;font:600 13px/1.4 Inter,sans-serif}
@@ -31,29 +34,35 @@ const style=`
 .cut-editor [role=status]{color:#ffcf87;margin-left:auto}
 @media(max-width:767px){.cut-editor{grid-template-columns:minmax(0,1fr)}.cut-editor .cut-inspector{max-height:none}}
 `
-function thumbnail(loop:Loop){
+function thumbnail(loop:Loop,large=false){
+  const scale=large?.096:.3
   const c=document.createElement('canvas')
   c.width=48;c.height=30
   const g=c.getContext('2d')!
   g.fillStyle='#84beba';g.beginPath();g.rect(0,0,48,30)
-  loop.forEach(([x,y],i)=>i?g.lineTo(x*.3,y*.3):g.moveTo(x*.3,y*.3))
+  loop.forEach(([x,y],i)=>i?g.lineTo(x*scale,y*scale):g.moveTo(x*scale,y*scale))
   g.closePath();g.fill('evenodd')
   return c
 }
-export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafting,equipment:Equipment,book:Library,inventory:Inventory){
+export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafting,equipment:Equipment,book:Library,inventory:Inventory,venue:ReturnType<typeof venues>){
   const ui=ctx.get<Ui>('ui-framework'),owner=ctx.id,page='drawings',actor='player'
+  const presentPage=ui.present.bind(ui,owner,page)
   const word=(reason:string)=>phrase(ref('laser-cutting-and-cnc.menu.issue',{reason:issueCode(reason)}))
+  const material=(id:Stock['id'])=>id===panel?copy('laser-cutting-and-cnc.menu.panel'):
+    id===jig?copy('laser-cutting-and-cnc.menu.jig'):id==='birch-route'?copy('laser-cutting-and-cnc.menu.birch-route'):
+    phrase(ref('laser-cutting-and-cnc.menu.material',{material:id}))
   const title=()=>copy('laser-cutting-and-cnc.menu.title')
   const sheet=document.createElement('style')
   sheet.textContent=style;document.head.append(sheet)
   let revision=0,station='',active:ReturnType<typeof grid>|undefined,root:HTMLElement|undefined
+  let team='',destination=''
   let pointer:number|undefined
   const dismiss=()=>ui.dismiss(owner,page)
   const end=(e:PointerEvent)=>{if(pointer===e.pointerId){pointer=undefined;e.stopImmediatePropagation();e.preventDefault()}}
   for(const type of ['pointercancel','pointerup'] as const)window.addEventListener(type,end,{capture:true,signal:ctx.signal})
   ctx.onCleanup(()=>{sheet.remove();active?.dispose()})
   ctx.onCleanup(ui.register(owner,{id:page,kind:'menu',slot:'menu',title:title(),capture:'blocking',
-    close(){station='';active?.dispose();active=undefined;root=undefined},
+    close(){station='';team='';destination='';active?.dispose();active=undefined;root=undefined},
     keys(e){
       if(!active||!root)return false
       const {code}=e
@@ -71,14 +80,15 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
       }
       return true
     }}))
-  function show(id:string){
+  function openMachine(id:string){
     const rows=craft.list(actor,id).filter((v):v is Preview=>v.status!=='seen')
     if(!rows.length)return
     const first=rows.find(r=>r.route===craft.selection(actor,id))??rows.find(r=>r.plan)??rows[0]
-    let bill=first.route,s=stocks.find(s=>key(s)===bill),slot:Design|undefined,replace=false
+    let bill=first.route,s=options.find(s=>key(s)===bill),slot:Design|undefined,replace=false
     const node=document.createElement('div'),left=document.createElement('div'),header=document.createElement('div')
     const side=document.createElement('div'),bar=document.createElement('div'),detail=document.createElement('output')
     const note=document.createElement('span'),zoom=document.createElement('span')
+    const showZoom=(value:number)=>{zoom.textContent=phrase(ref('laser-cutting-and-cnc.menu.scale',{zoom:value}))}
     node.className='cut-editor';header.className=bar.className='cut-tools';side.className='cut-inspector'
     note.setAttribute('role','status')
     function begin(e:PointerEvent){
@@ -88,10 +98,10 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
     }
     const pad=grid(()=>{slot=undefined;refresh()},begin)
     node.append(left,side);left.append(header,pad.pane,bar);side.append(detail)
-    function button(parent:HTMLElement,name:string,label:string,action:()=>void,opening?:Loop){
+    function button(parent:HTMLElement,name:string,label:string,action:()=>void,opening?:Loop,large=false){
       const b=document.createElement('button')
       b.type='button';b.dataset.cut=name;b.textContent=label;b.setAttribute('aria-label',label)
-      if(opening)b.prepend(thumbnail(opening))
+      if(opening)b.prepend(thumbnail(opening,large))
       b.onpointerdown=e=>{
         e.preventDefault()
         if(b.disabled||!begin(e))return
@@ -103,15 +113,20 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
     }
     const {bed,feed}=layout(id)
     const materialButtons=new Map<Stock,HTMLButtonElement>()
+    const cnc=router(id)
+    function load(p:Loop,stock?:Stock){
+      pad.load(p,!!stock,stock?.id,cnc)
+      showZoom(1)
+    }
     function choose(stock:Stock){
-      if(!s)pad.load(square)
+      if(!s||result(s)!==result(stock)){slot=undefined;load(preset(stock),stock)}
       s=stock;bill=key(stock);refresh()
     }
-    for(const stock of stocks)if(rows.some(p=>p.route===key(stock)))
-      materialButtons.set(stock,button(header,stock.id,phrase(ref('laser-cutting-and-cnc.menu.material',{material:stock.id})),()=>choose(stock)))
+    for(const stock of options)if(rows.some(p=>p.route===key(stock)))
+      materialButtons.set(stock,button(header,stock.id,material(stock.id),()=>choose(stock)))
     header.append(note)
     const undo=button(bar,'undo',copy('laser-cutting-and-cnc.menu.undo'),()=>pad.undo())
-    const blank=button(bar,'new',copy('laser-cutting-and-cnc.menu.new'),()=>{slot=undefined;pad.load([]);refresh();pad.canvas.focus()})
+    const blank=button(bar,'new',copy('laser-cutting-and-cnc.menu.new'),()=>{slot=undefined;load([],s);refresh();pad.canvas.focus()})
     function store(n?:number){
       if(!s||pad.issue)return
       if(n===undefined&&book.drawings(actor).length===32){replace=true;list();return}
@@ -134,10 +149,9 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
     const pin=button(bar,'pin',copy('laser-cutting-and-cnc.menu.pin'),()=>accept(false))
     const run=button(bar,'run',copy('laser-cutting-and-cnc.menu.run'),()=>accept(true))
     button(bar,'back',copy('laser-cutting-and-cnc.menu.back'),dismiss)
-    const displayZoom=(value:number)=>{zoom.textContent=phrase(ref('laser-cutting-and-cnc.menu.scale',{zoom:value}))}
-    button(bar,'out','−',()=>displayZoom(pad.scale(-1)))
-    displayZoom(1);bar.append(zoom)
-    button(bar,'in','+',()=>displayZoom(pad.scale(1)))
+    button(bar,'out','−',()=>showZoom(pad.scale(-1)))
+    showZoom(1);bar.append(zoom)
+    button(bar,'in','+',()=>showZoom(pad.scale(1)))
     function refresh(){
       const issue=s&&pad.issue
       const d=s&&!issue?design(id,s,pad.opening,slot?.slot?{slot:slot.slot,revision:slot.revision!}:undefined):undefined
@@ -147,19 +161,22 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
       const reason=issue??(oversize?'bed':p.reason)
       note.textContent=reason?word(reason):slot?phrase(ref('laser-cutting-and-cnc.menu.revision',{slot:slot.slot!,revision:slot.revision!})):''
       pin.disabled=run.disabled=!!reason||!p.plan||replace
-      save.disabled=!s||!!issue||replace;undo.disabled=!s||!pad.opening.length||replace;blank.disabled=!s||replace
+      save.disabled=!s||s.id===jig||!!issue||replace;undo.disabled=!s||!pad.opening.length||replace;blank.disabled=!s||s.id===jig||replace
       for(const [row,b] of materialButtons)b.setAttribute('aria-pressed',String(row===s))
-      const stock=s??(bill===route?stocks[1]:undefined)
+      const stock=s??(bill===route?options[1]:undefined)
       const size=(width:number,depth:number,thickness:number,mass:number)=>
         phrase(ref('laser-cutting-and-cnc.menu.stock',{width,depth,thickness,mass}))
       detail.textContent=[
-        s?phrase(ref('laser-cutting-and-cnc.menu.stencil',{material:s.id})):p.name,
+        s?s.id===panel||s.id===jig||s.id==='birch-route'?material(s.id):
+          phrase(ref('laser-cutting-and-cnc.menu.stencil',{material:s.id})):p.name,
         stock&&size(stock.size[0],stock.size[1],stock.size[2],stock.mass),
         phrase(ref('laser-cutting-and-cnc.preview.bed',{width:bed[0],depth:bed[1]})),
         phrase(ref('laser-cutting-and-cnc.menu.tray',{width:feed[0],depth:feed[1],height:feed[2]})),
-        stock&&(s?size(160,100,4,10):size(150,110,20,90)),
-        stock&&phrase(ref(s?'laser-cutting-and-cnc.menu.inside':'laser-cutting-and-cnc.menu.pass',{kerf:.2})),
-        s&&phrase(ref('laser-cutting-and-cnc.menu.finish',{material:s.id})),
+        stock&&(s?.id===panel?size(500,300,12,700):s?.id===jig?size(200,150,6,120):s?size(160,100,4,10):size(150,110,20,90)),
+        stock&&phrase(ref(s?.id===panel&&!pad.opening.length?'laser-cutting-and-cnc.menu.twice':
+          s?'laser-cutting-and-cnc.menu.inside':'laser-cutting-and-cnc.menu.pass',{kerf:cnc?10:.2})),
+        s&&(s.id===panel||s.id===jig||s.id==='birch-route'?copy('laser-cutting-and-cnc.menu.plies'):
+          phrase(ref('laser-cutting-and-cnc.menu.finish',{material:s.id}))),
         ...p.units.map(u=>phrase(ref('laser-cutting-and-cnc.menu.sheet',{stock:literal(u.id),owner:literal(inventory.get(u.id)?.owner??'')}))),
         p.stolen.length?copy('laser-cutting-and-cnc.menu.disputed'):'',
         !unit&&p.shortages.map(v=>v.name+' · '+v.source).join('\n'),
@@ -176,29 +193,144 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
         button(side,'cancel',copy('laser-cutting-and-cnc.menu.cancel'),()=>{replace=false;list()})
         refresh()
       }
-      const pick=(p:Loop,d?:Design)=>{
-        const material=s??stocks.find(t=>t.id===d?.route)??stocks[0]
+      const pick=(p:Loop,d?:Design,kind:string=product)=>{
+        const target=d?.product??kind
+        const material=s&&result(s)===target?s:options.find(t=>compatible(id,t)&&result(t)===target&&(!d||d.route===t.id))??
+          options.find(t=>compatible(id,t)&&result(t)===target)
+        if(!material)return
         if(!materialButtons.has(material))return
-        choose(material);pad.load(p);slot=d;refresh();side.scrollTop=0
+        choose(material);load(p,material);slot=d;refresh();side.scrollTop=0
       }
-      for(const d of book.drawings(actor))button(side,'slot-'+d.slot,phrase(ref('laser-cutting-and-cnc.menu.slot',{slot:d.slot!,revision:d.revision!})),
-        ()=>replace?store(d.slot):pick(d.opening,d),d.opening)
+      for(const d of book.drawings(actor))button(side,'slot-'+d.slot,phrase(ref(
+        d.product===panel?'laser-cutting-and-cnc.menu.panel-slot':'laser-cutting-and-cnc.menu.slot',{slot:d.slot!,revision:d.revision!})),
+        ()=>replace?store(d.slot):pick(d.opening,d),d.opening,d.product===panel)
       if(replace)return
-      if(materialButtons.size){
+      if(materialButtons.has(options[4])){
+        button(side,'vent',copy('laser-cutting-and-cnc.menu.vent'),()=>pick(vent,undefined,panel),vent,true)
+        button(side,'solid',copy('laser-cutting-and-cnc.menu.solid'),()=>pick([],undefined,panel),[],true)
+      }
+      if([...materialButtons.keys()].some(t=>result(t)===product)){
         button(side,'square',copy('laser-cutting-and-cnc.menu.square'),()=>pick(square),square)
         button(side,'triangle',copy('laser-cutting-and-cnc.menu.triangle'),()=>pick(triangle),triangle)
       }
-      for(const r of rows)if(r.product!==product)button(side,r.route===route?'scraper':r.route,r.route===route?copy('laser-cutting-and-cnc.menu.scraper'):r.name+' · '+r.method,()=>{
-        slot=undefined;bill=r.route;s=undefined;pad.load([],false);refresh()
+      for(const r of rows)if(!options.some(t=>key(t)===r.route))button(side,r.route===route?'scraper':r.route,r.route===route?copy('laser-cutting-and-cnc.menu.scraper'):r.name+' · '+r.method,()=>{
+        slot=undefined;bill=r.route;s=undefined;load([]);refresh()
       })
     }
-    pad.load(s?book.current(actor,id,s).opening:[],!!s)
+    load(s?book.current(actor,id,s).opening:[],s)
     refresh();list()
-    if(ui.present(owner,page,{title:title(),revision:++revision,preview(mount){
+    if(presentPage({title:title(),revision:++revision,preview(mount){
       if(!mount.contains(node)){mount.replaceChildren(node);(s&&materialButtons.get(s)||run).focus({preventScroll:true})}
     }})){station=id;active=pad;root=node}
     else pad.dispose()
   }
+  // The venue supplies only a work surface and its session proof. A desk
+  // can submit drawings, never a Crafting offer or a remote machine job.
+  const destinations=[rpc,long,woodshop]
+  function nearby(bay:string,id:string){
+    const d=venue.desk(actor,bay,id),p=ctx.player
+    if(d&&Math.hypot(p.x-d.base.x,p.z-d.base.z)<=1.2+1e-9&&Math.abs(p.y-d.base.y)<=.45+1e-9&&
+      clear(ctx.physics,{x:p.x,y:p.y+1.374,z:p.z},d.aim))return d
+  }
+  function desk(bay:string){
+    const id=destinations.find(id=>nearby(bay,id))
+    if(!id)return
+    team=bay;destination=id
+    const node=document.createElement('div'),left=document.createElement('div'),bar=document.createElement('div')
+    const side=document.createElement('div'),header=document.createElement('div'),note=document.createElement('output')
+    node.className='cut-editor';side.className='cut-inspector';header.className=bar.className='cut-tools'
+    let stock:Stock=router(id)?options[4]:options[0],slot:number|undefined
+    const pad=grid(()=>{slot=undefined;refresh()},e=>{
+      if(!e.isPrimary||pointer!==undefined||e.button!==0)return false
+      pointer=e.pointerId
+      return true
+    })
+    function button(parent:HTMLElement,title:string,fn:()=>void){
+      const b=document.createElement('button')
+      b.type='button';b.textContent=title;b.setAttribute('aria-label',title)
+      b.onpointerdown=e=>{
+        if(!e.isPrimary||pointer!==undefined||e.button!==0)return
+        pointer=e.pointerId;e.preventDefault();fn()
+      }
+      b.onclick=e=>{if(!e.detail)fn()}
+      parent.append(b)
+      return b
+    }
+    function select(s:Stock,p:Loop=preset(s),n?:number){
+      stock=s;slot=n;pad.load(p,true,s.id,router(destination));refresh()
+    }
+    function save(n?:number){
+      if(!nearby(bay,destination)||pad.issue)return
+      const d=venue.service.saveTeamDrawing(actor,bay,destination,stock.id,pad.opening,n)
+      if(!d){note.replaceChildren(copy('laser-cutting-and-cnc.menu.choose-slot'));return}
+      select(stock,d.opening,d.slot)
+    }
+    const optionsFor=()=>options.filter(s=>compatible(destination,s)&&s.id!==jig&&s.id!=='card')
+    function refresh(){
+      header.replaceChildren();side.replaceChildren(note)
+      for(const id of destinations){
+        const b=button(header,copy(id===woodshop?'laser-cutting-and-cnc.team.woodshop':
+          id===rpc?'laser-cutting-and-cnc.team.rpc':'laser-cutting-and-cnc.team.long'),()=>{
+          if(!nearby(bay,id))return
+          destination=id;select(optionsFor()[0])
+        })
+        b.disabled=!nearby(bay,id);b.setAttribute('aria-pressed',String(id===destination))
+      }
+      for(const s of optionsFor())button(header,material(s.id),()=>select(s)).setAttribute('aria-pressed',String(s===stock))
+      note.replaceChildren(bay+' · '+destination+'\n'+(pad.issue?word(pad.issue):slot?'№ '+slot:material(stock.id)))
+      saveButton.disabled=!!pad.issue;send.disabled=!slot||!!pad.issue
+      const drawings=venue.service.teamDrawings(actor,bay,destination)
+      for(const d of drawings){
+        const s=optionsFor().find(s=>result(s)===d.product&&d.material===s.material)
+        if(s)button(side,'№ '+d.slot+' · '+material(s.id),()=>select(s,d.opening,d.slot)).prepend(thumbnail(d.opening,s.id===panel))
+        if(drawings.length===32)button(side,phrase(ref('laser-cutting-and-cnc.team.replace',{slot:d.slot!})),()=>save(d.slot)).disabled=!!pad.issue
+      }
+    }
+    button(bar,copy('laser-cutting-and-cnc.menu.undo'),()=>pad.undo())
+    button(bar,copy('laser-cutting-and-cnc.menu.new'),()=>select(stock,[]))
+    const saveButton=button(bar,copy('laser-cutting-and-cnc.menu.save'),()=>save())
+    const send=button(bar,copy('laser-cutting-and-cnc.menu.request'),()=>{
+      if(!slot||!nearby(bay,destination))return
+      const response=venue.service.reserveDrawing(actor,bay,slot,destination)
+      note.replaceChildren(response?phrase(ref('laser-cutting-and-cnc.team.requested',{destination:literal(destination)})):word('permission'))
+    })
+    button(bar,copy('laser-cutting-and-cnc.menu.back'),dismiss)
+    button(bar,'−',()=>pad.scale(-1));button(bar,'+',()=>pad.scale(1))
+    node.append(left,side);left.append(header,pad.pane,bar)
+    select(stock)
+    if(presentPage({title:title(),revision:++revision,preview(mount){
+      if(!mount.contains(node))mount.replaceChildren(node)
+    }})){station=bay;active=pad;root=node}
+    else{team='';destination='';pad.dispose()}
+  }
+  ctx.onCleanup(resolver.register({id:owner+'/team',
+    query(view){
+      if(station||view.actor!==actor)return []
+      return [...venue.desks()].flatMap(bay=>{
+        const d=destinations.map(id=>nearby(bay,id)).find(Boolean)
+        if(!d)return []
+        return [{id:bay,generation:1,verb:'drawings',revision:1,slot:'interact' as const,intent:'use' as const,kind:'use',
+          priority:161,context:{owner:'crafting',target:bay},...action('laser-cutting-and-cnc.menu.title'),
+          space:{base:d.base,aim:d.aim,reach:1.2,allowance:.45,radius:.12}}]
+      })
+    },
+    begin(_,offer){queueMicrotask(()=>{if(!ctx.signal.aborted)desk(offer.id)});return true}
+  }))
+  ctx.onCleanup(resolver.register({id:owner+'/panel',
+    query(view){
+      const id=inventory.selection(view.actor)
+      if(id==='fists'||view.item!=='fists'&&view.item!==id)return []
+      const item=inventory.get(id)
+      if(!item?.grip||item.holder!==view.actor||item.def.kind!==panel)return []
+      return [{id,generation:1,verb:'shelter',revision:item.revision,slot:'primary',intent:'use',kind:'use',
+        item:view.item,self:id,priority:160,context:{owner:'crafting',target:id},...action('laser-cutting-and-cnc.menu.shelter')}]
+    },
+    begin(handle,offer){
+      if(inventory.selection(handle.view.actor)!==offer.id)return false
+      inventory.dispatch(handle.view.actor,()=>{})
+      return true
+    }
+  }))
   ctx.onCleanup(resolver.register({id:owner,
     query(view){
       if(view.actor!==actor||station)return []
@@ -213,10 +345,14 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
           space:{base:s.base,aim:{...s.point,x,z},reach:1.2+1e-9,allowance:.45+1e-9,radius:.12}}]
       })
     },
-    begin(_,offer){queueMicrotask(()=>{if(!ctx.signal.aborted)show(offer.id)});return true}
+    begin(_,offer){queueMicrotask(()=>{if(!ctx.signal.aborted)openMachine(offer.id)});return true}
   }))
   return ()=>{
     if(!station)return
+    if(team){
+      if(!nearby(team,destination)||ctx.controls.activity?.read().status.down)dismiss()
+      return
+    }
     const machine=equipment.read(station,actor)
     if(!machine?.permitted||!machine.free||ctx.controls.activity?.read().status.down||
       !craft.near(ctx.player).some(s=>s.id===station)||['closed','floor','reach','blocked','permission','unavailable'].includes(craft.preview(actor,station,route).reason??''))dismiss()

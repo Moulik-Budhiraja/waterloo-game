@@ -22,7 +22,7 @@ export async function install({player,yaw}){
   const cam=chase.camera,normal=cam.clone(),route=JSON.stringify(['bike-tail-light','solder'])
   const trace=[],events=[],edges=[]
   let known='known',count=0,time=0
-  c.registerKnowledge({read:(_,name)=>name==='bike-tail-light'?known:'hidden'})
+  w.releaseKnowledge=c.registerKnowledge({read:(_,name)=>name==='bike-tail-light'?known:'hidden'})
   c.subscribe({station:id},v=>events.push(v))
   w.service.subscribe((type,state)=>trace.push({type,state,time}))
   a.service.subscribe(v=>{if(!['selection','reject'].includes(v.event))edges.push(v)})

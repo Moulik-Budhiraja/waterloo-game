@@ -6,7 +6,8 @@ import {hand} from '../held-props-and-grips/index.ts'
 import {space} from '../held-props-and-grips/impact.ts'
 import {sample} from './path.ts'
 import {surface} from './surface.ts'
-import {product,stocks,type Design} from './stencil.ts'
+import {toolpath} from './router.ts'
+import {product,jig,panel,stocks,type Design} from './stencil.ts'
 
 // Bind to the current hand bone or the inventory's world transform. No
 // second item, placement, authority or pickup path for a changed holder.
@@ -22,10 +23,10 @@ export function pieces(ctx:Context,inv:Inventory,issued:(id:string)=>Design|unde
   }
   function sync(id:string){
     const unit=inv.get(id)
-    if(unit?.def.kind===product&&('xyz' in unit.place||'actor' in unit.place&&unit.grip))ids.add(id)
+    if(unit&&[product,jig,panel].includes(unit.def.kind)&&('xyz' in unit.place||'actor' in unit.place&&unit.grip))ids.add(id)
     else if(ids.delete(id))remove(id)
   }
-  for(const item of inv.byProvider('crafting-system'))if(item.def.kind===product)sync(item.id)
+  for(const item of inv.byProvider('crafting-system'))if([product,jig,panel].includes(item.def.kind))sync(item.id)
   ctx.onCleanup(inv.subscribe({},event=>event.ids.forEach(sync)))
   ctx.onCleanup(()=>{for(const id of models.keys())remove(id);ids.clear()})
   return ()=>{
@@ -47,7 +48,8 @@ export function pieces(ctx:Context,inv:Inventory,issued:(id:string)=>Design|unde
         const shape=issued(id)
         if(!shape)continue
         const group=new Group(),model=surface(group,data)
-        model.draw(sample(30,false,shape.opening,stocks.find(s=>s.material===shape.material)),false,false,true,true,true)
+        if(shape.kerf===10)model.routed(toolpath(shape)(30,false),shape,false,false,true,true)
+        else model.draw(sample(30,false,shape.opening,stocks.find(s=>s.material===shape.material)),false,false,true,true,true)
         obj={group,model};models.set(id,obj)
       }
       const {group}=obj

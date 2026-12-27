@@ -252,6 +252,28 @@ test('laser drawings keep the selected material, actual bed, part mass and edito
   assert.equal(resolve(ref('laser-cutting-and-cnc.menu.issue',{reason:'cross'}),'fr-CA').text,'Segments croisés')
 })
 
+test('CNC and workbench controls keep the selected machine, tool size and drawing identity',()=>{
+  const rows=[
+    [ref('laser-cutting-and-cnc.menu.twice',{kerf:10}),'Kerf 10 mm · Two passes','Trait 10 mm · Deux passes'],
+    [ref('laser-cutting-and-cnc.menu.issue',{reason:'offset'}),'Bit does not fit','Fraise trop large'],
+    [ref('laser-cutting-and-cnc.menu.panel-slot',{slot:32,revision:7}),'№ 32 · Panel · v7','№ 32 · Panneau · v7'],
+    [ref('laser-cutting-and-cnc.preview.jig'),'Drill template · CNC','Gabarit · CNC'],
+    [ref('laser-cutting-and-cnc.preview.router'),'Stencil · CNC','Pochoir · CNC'],
+    [ref('laser-cutting-and-cnc.preview.panel'),'Panel · CNC','Panneau · CNC'],
+    [ref('laser-cutting-and-cnc.preview.plies',{seconds:16.5}),'16.5 s · pale plies','16,5 s · plis clairs'],
+    [ref('laser-cutting-and-cnc.preview.plywood',{width:1000,depth:600,thickness:12,mass:2500}),
+      'Plywood · 1,000 × 600 × 12 mm · 2,500 g','Contreplaqué · 1 000 × 600 × 12 mm · 2 500 g'],
+    [ref('laser-cutting-and-cnc.team.requested',{destination:literal('E5/{1}')}),'Requested · E5/{1}','Demande · E5/{1}'],
+    [ref('crafting-interface.preview.next'),'Next side','Côté suivant'],
+    [ref('crafting-interface.job.cancel'),'Cancel job','Annuler le travail'],
+    [ref('crafting-interface.bill.quote'),'Print quote unavailable','Tarif indisponible']
+  ]
+  for(const [field,en,fr] of rows){
+    assert.equal(resolve(field,'en-CA').text,en)
+    assert.equal(resolve(field,'fr-CA').text,fr)
+  }
+})
+
 test('a suspended primary action can relabel without acquiring a winner',()=>{
   let locale='fr-CA',revision=1
   const release=mount({read:()=>({locale,revision}),resolve:field=>resolve(field,locale)})

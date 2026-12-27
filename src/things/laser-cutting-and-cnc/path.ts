@@ -19,9 +19,9 @@ const rectangle=(a:number,b:number)=>[
 ]
 const scraper=rectangle(a,b)
 export type Point={x:number,z:number}
-export function trace(distance:number,stencil=false){
-  const a=stencil?.08:.075,b=stencil?.05:.055
-  const sides=stencil?rectangle(a,b):scraper
+export function trace(distance:number,stencil=false,width?:number,depth?:number,r=.0001){
+  const a=width??(stencil?.08:.075),b=depth??(stencil?.05:.055),arc=Math.PI*r/2
+  const sides=stencil||width?rectangle(a,b):scraper
   const inner:Point[]=[],outer:Point[]=[]
   let x=-a,z=-b-r
   const vertex=(u:number,v:number,nx:number,nz:number)=>{
