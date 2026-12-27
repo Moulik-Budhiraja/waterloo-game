@@ -159,7 +159,7 @@ export function depthBatch(renderer:WebGLRenderer,world:Scene,eye:Camera,materia
     mesh.visible=!!entries.length
   }
   world.onAfterRender=function(...args){
-    cover.clear()
+    cover.finish()
     mesh.visible=false
     after.apply(this,args)
   }

@@ -1,11 +1,23 @@
 import {Box3,Frustum,LessEqualDepth,Matrix4,PerspectiveCamera,Plane,Vector3,
-  type Camera,type Material,type Mesh,type Scene,type WebGLRenderer} from 'three'
+  type Camera,type Material,type Mesh,type Scene,type Texture,type WebGLRenderer} from 'three'
 
 const limit=6
 const identity=new Matrix4()
 export type Coverage={mask:number,planes:Float64Array}
 type Pass={world:Scene,renderer:WebGLRenderer,pose:Matrix4,projection:Matrix4,cover:Coverage}
 const live=new WeakMap<Camera,Pass>()
+type Frame={depth:Texture,pass:Pass}
+const lastDepth=new WeakMap<Camera,Frame>()
+const replay=new WeakMap<Scene,Frame>()
+
+// The solar material pass reads the finished eye depth in its fragment
+// shader. It can reuse the same occluded ranges for that attachment only.
+export function replayDepth(renderer:WebGLRenderer,world:Scene,camera:Camera,depth:Texture,batch:Scene,draw:()=>void){
+  const last=lastDepth.get(camera)
+  if(!last||last.depth!==depth||last.pass.world!==world||last.pass.renderer!==renderer)return draw()
+  replay.set(batch,last)
+  try{draw()}finally{replay.delete(batch)}
+}
 
 // Use only opaque walls submitted in this camera's depth pass. A building
 // outline cannot prove that a window, doorway or damaged wall is solid.
@@ -79,7 +91,18 @@ export function panels(renderer:WebGLRenderer,world:Scene,eye:Camera,p:Float32Ar
     }
     return {renderer,world,pose,projection,cover:{mask:(1<<n)-1,planes}}
   }
-  return {rebuild,clear:()=>live.delete(eye),activate(){
+  let attachment:Texture|null|undefined
+  return {rebuild,clear(){
+    live.delete(eye)
+    lastDepth.delete(eye)
+    attachment=undefined
+  },finish(){
+    const active=live.get(eye)
+    if(active&&attachment&&renderer.getRenderTarget()?.depthTexture===attachment)
+      lastDepth.set(eye,{depth:attachment,pass:active})
+    live.delete(eye)
+    attachment=undefined
+  },activate(){
     // A reflection can reverse the winding or replace the near plane.
     // Only a standard perspective projection supports this proof.
     const f=eye.projectionMatrix.elements
@@ -87,13 +110,25 @@ export function panels(renderer:WebGLRenderer,world:Scene,eye:Camera,p:Float32Ar
       !(f[0]>0&&f[5]>0&&f[10]<=-1&&f[14]<0)||f[11]!==-1||
       f[1]||f[2]||f[3]||f[4]||f[6]||f[7]||f[12]||f[13]||f[15])return
     if(!pass||!pose.equals(eye.matrixWorldInverse)||!projection.equals(eye.projectionMatrix))pass=choose(eye)
-    if(pass.cover.mask)live.set(eye,pass)
+    if(pass.cover.mask){
+      live.set(eye,pass)
+      attachment=renderer.getRenderTarget?.()?.depthTexture
+    }
   }}
 }
 
 export function coverage(renderer:WebGLRenderer,scene:Scene,camera:Camera,mesh:Mesh,material:Material){
-  const s=live.get(camera)
-  if(s&&s.renderer===renderer&&s.world===scene&&mesh.material===material&&material.depthTest&&
+  let s=live.get(camera)
+  if(s){
+    if(s.world!==scene||mesh.material!==material)return
+  }else{
+    if(material.depthTest||material.depthWrite||material.transparent||Array.isArray(mesh.material))return
+    const source=replay.get(scene)
+    if(!source||source!==lastDepth.get(camera))return
+    s=source.pass
+    material=mesh.material
+  }
+  if(s.renderer===renderer&&material.depthTest&&
     material.depthFunc===LessEqualDepth&&!material.polygonOffset&&!material.stencilWrite&&!material.transparent&&
     mesh.matrixWorld.equals(identity)&&s.pose.equals(camera.matrixWorldInverse)&&s.projection.equals(camera.projectionMatrix))return s.cover
 }

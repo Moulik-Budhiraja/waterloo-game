@@ -3,6 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {depthBatch} from '../src/things/level-of-detail/depth.ts'
+import {replayDepth} from '../src/things/level-of-detail/occlusion.ts'
 
 function triangleList(n=100){
   const g=new T.BufferGeometry(),p=[],faces=[]
@@ -211,7 +212,12 @@ function coveredStreet(){
     assert.deepEqual(body.drawRange,{start:0,count:Infinity})
     return submitted
   }
-  return {draw,renderer,camera,scene,body,mesh,source,material,building,g,backdrop,position,
+  function submit(batch,pass,eye=camera){
+    submitted=[]
+    renderer.renderBufferDirect(eye,batch,body,pass,mesh,null)
+    return submitted
+  }
+  return {draw,submit,renderer,camera,scene,body,mesh,source,material,building,g,backdrop,position,
     full:index,trimmed:index.slice(0,1536).concat(index.slice(3072))}
 }
 
@@ -260,6 +266,43 @@ test('camera, target and material changes never borrow the player occlusion deci
   assert.deepEqual(draw(),full)
   material.transparent=false
   assert.deepEqual(draw(),trimmed)
+})
+
+test('solar replay only borrows the matching completed depth draw and releases it after a failure',()=>{
+  const {draw,submit,full,trimmed,camera,renderer,scene,material}=coveredStreet()
+  const batch=new T.Scene(),depth=new T.DepthTexture(),other=new T.DepthTexture()
+  const pass=material.clone()
+  pass.depthTest=pass.depthWrite=false
+  let attachment=depth
+  renderer.getRenderTarget=()=>({depthTexture:attachment})
+  function replay({texture=depth,eye=camera,world=scene,r=renderer}={}){
+    let indices
+    replayDepth(r,world,eye,texture,batch,()=>{indices=submit(batch,pass,eye)})
+    return indices
+  }
+  assert.deepEqual(draw(),trimmed)
+  assert.deepEqual(replay(),trimmed)
+  assert.deepEqual(submit(batch,pass),full)
+  assert.deepEqual(replay({texture:other}),full)
+  assert.deepEqual(replay({world:new T.Scene()}),full)
+  assert.deepEqual(replay({r:{}}),full)
+  assert.deepEqual(replay({eye:camera.clone()}),full)
+  camera.position.x=.01;camera.updateMatrixWorld()
+  assert.deepEqual(replay(),full)
+  camera.position.x=0;camera.updateMatrixWorld()
+  pass.transparent=true
+  assert.deepEqual(replay(),full)
+  pass.transparent=false
+  assert.throws(()=>replayDepth(renderer,scene,camera,depth,batch,()=>{
+    assert.deepEqual(submit(batch,pass),trimmed)
+    throw Error('interrupted replay')
+  }),/interrupted replay/)
+  assert.deepEqual(submit(batch,pass),full)
+  draw({after(){attachment=other}})
+  assert.deepEqual(replay({texture:other}),full)
+  attachment=depth
+  draw({complete:false})
+  assert.deepEqual(replay(),full)
 })
 
 test('reflected, oblique and near-clipped walls provide no occlusion',()=>{
