@@ -670,3 +670,48 @@ test('a long facade keeps the original opening extents on both sides of a row bo
       data[j+2]===1&&data[j+3]===3))
   }
 })
+
+test('unchanged signal runs rebind wall links, moving cells and offsets after a source edit',()=>{
+  const physics={walls:new Bounds(),headers:new Bounds(),outdoor:new Bounds()}
+  const wall=physics.walls.line([-2,1],[2,1],.1,0,7)
+  const optics=new Optics(),cache=new Neighbourhoods(),buffers=new MotionBuffers()
+  const make=(i,options={})=>source('motion',{...point,id:'s'+i,key:'s'+i,face:'signal',
+    position:{x:i%8,y:3,z:0},rangeM:4,enabled:i%3===0,...options},1)
+  const lights=Array.from({length:72},(_,i)=>make(i))
+  const panel=source('room',{...point,kind:'rectangle',axis:down,up:{x:1,y:0,z:0},width:4,height:2},1)
+  const check=(prefix=[],extra=[])=>{
+    const rows=[...prefix,...lights,...extra]
+    const field=pack(rows,physics,[],optics,cache,buffers)
+    const fresh=pack(rows,physics,[],optics,new Neighbourhoods())
+    assert.equal(field.links,fresh.links)
+    assert.ok(Buffer.from(field.data.buffer).equals(Buffer.from(fresh.data.buffer)))
+    assert.deepEqual(field,fresh)
+    return field
+  }
+  const original=check([panel]),run=buffers.signals
+  assert.ok(run)
+  const before=original.data.slice()
+  assert.ok(check().links>0)
+  wall.base=12
+  assert.equal(check().links,0)
+  wall.base=0
+  const far=make(300,{position:{x:-5000,y:4,z:-800}})
+  check([far,panel],[make(303)])
+  assert.equal(buffers.signals,run)
+  lights[33]=make(33,{enabled:false})
+  lights[34]=make(34,{enabled:true,dimmer:.5,gate:'automatic'})
+  check([panel])
+  assert.notEqual(buffers.signals,run)
+  check([panel])
+  assert.deepEqual(original.data,before)
+  const begin=cache.begin.bind(cache)
+  cache.begin=()=>{begin();lights[21]=make(21,{dimmer:.5})}
+  check()
+  assert.equal(buffers.signals,undefined)
+  delete cache.begin
+  lights[12]={...lights[12]}
+  check()
+  assert.equal(buffers.signals,undefined)
+  lights[12].dimmer=0
+  check()
+})

@@ -16,9 +16,64 @@ type Beam={left:number,right:number,front:number,back:number}
 type Sample={s:Source,p:Source['position'],start:number,count:number,beam?:Beam}
 export type Field=ReturnType<typeof pack>
 
+// The street signals share one stable run between light changes.
+// Keep only its immutable columns. Every enabled lens still visits the
+// current wall list and gets fresh links and cell membership.
+type SignalRun={rows:Source[],ids:string[],glows:Float32Array,data:Float32Array,
+  west:number,north:number,cell:number,boxes:Int32Array,
+  left:number,front:number,right:number,back:number,switched:boolean,switchedGlow:boolean}
+function matchSignals(block:SignalRun|undefined,sources:readonly Source[]){
+  if(!block)return -1
+  const {rows}=block,start=sources.indexOf(rows[0])
+  if(start<0||start+rows.length>sources.length)return -1
+  for(let i=1;i<rows.length;i++)if(rows[i]!==sources[start+i])return -1
+  return start
+}
+function signalRun(sources:readonly Source[],ids:string[],glows:Float32Array,data:Float32Array,
+    west:number,north:number,cell:number):SignalRun|undefined{
+  let n=0,first=0,len=0
+  for(let i=0;i<sources.length;i++){
+    const s=sources[i]
+    n=s.face==='signal'&&s.world===world&&s.kind==='point'&&s.samples.length===1?n+1:0
+    if(n>len){len=n;first=i+1-len}
+  }
+  // Keep at most 256 KiB of typed columns, even if all lenses are lit.
+  // Short runs cost less to rewrite than to index.
+  if(len<64||len>2048)return
+  const boxes=new Int32Array(len*4)
+  // A source, a physical sample and an exposed halo each have a
+  // different offset when an earlier light is hidden or rectangular.
+  let names=0,count=0,glow=0,end=0
+  let left=Infinity,right=-Infinity,front=Infinity,back=-Infinity
+  let switched=false,switchedGlow=false
+  for(let i=0;i<first+len;i++){
+    const s=sources[i]
+    if(s.world!==world)continue
+    const lit=s.halo&&s.enabled&&s.candela*s.dimmer>0
+    if(lit)end+=glowStride
+    if(i<first){names++;count+=s.samples.length;glow=end;continue}
+    const p=s.samples[0],r=s.rangeM
+    if(!Object.isFrozen(s)||!Object.isFrozen(s.samples)||!Object.isFrozen(p)||
+        !Object.isFrozen(s.position)||!Object.isFrozen(s.axis)||!Object.isFrozen(s.tint)||
+        !(r<=512&&Math.max(Math.abs(p.x),Math.abs(p.z))<1e12))return
+    if(s.gate==='owner'&&s.effectiveCandela>0){
+      switched=true
+      if(s.halo)switchedGlow=true
+    }
+    const at=4*(i-first)
+    boxes[at]=Math.floor((p.x-r-west)/cell);boxes[at+1]=Math.floor((p.x+r-west)/cell)
+    boxes[at+2]=Math.floor((p.z-r-north)/cell);boxes[at+3]=Math.floor((p.z+r-north)/cell)
+    left=Math.min(left,p.x-r);right=Math.max(right,p.x+r)
+    front=Math.min(front,p.z-r);back=Math.max(back,p.z+r)
+  }
+  return {boxes,west,north,cell,rows:sources.slice(first,first+len),glows:glows.slice(glow,end),ids:ids.slice(names,names+len),
+    data:data.slice(16*count,16*(count+len)),left,right,front,back,switched,switchedGlow}
+}
+
 // A displayed page lives in the texture's restoration copy. Recycle the
 // outgoing work array only after publication, never during a staged update.
 export class MotionBuffers {
+  signals?:SignalRun
   spare?:Float32Array<ArrayBuffer>
   readonly cells=new MovingCells()
   readonly samples:Sample[]=[]
@@ -309,11 +364,12 @@ export class Neighbourhoods {
 }
 // A moving batch writes the same twelve floats per visible lens as a
 // fixed survey. Count them first so each staged view has the exact size.
-function haloData(sources:readonly Source[],reused?:Float32Array<ArrayBuffer>){
+function haloData(sources:readonly Source[],reused?:Float32Array<ArrayBuffer>,block?:SignalRun,first=-1){
   let size=0
   for(let i=0;i<sources.length;i++){
     const s=sources[i]
-    if(s.world===world&&s.halo&&s.enabled&&s.candela*s.dimmer>0)size+=glowStride
+    if(i===first&&block){size+=block.glows.length;i+=block.rows.length-1}
+    else if(s.world===world&&s.halo&&s.enabled&&s.candela*s.dimmer>0)size+=glowStride
   }
   if(reused&&reused.buffer.byteLength>=size*4)
     return reused.length===size?reused:new Float32Array(reused.buffer,0,size)
@@ -328,7 +384,14 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
   const prior=!moving&&optics?previous.get(optics)?.reserve:undefined
   const initial=physics?Math.max(8*sources.length,Math.min(prior?.links??0,32*sources.length)):0
   const references=buffers?.refs??new WallLinks(initial)
-  const glows=haloData(sources,buffers?.spareGlows),ids:string[]=[]
+  // A custom resolver can change a later source or obstacle mid-build.
+  const memo=moving&&physics&&cache&&sources.length>=64&&
+    cache.begin===Neighbourhoods.prototype.begin&&cache.end===Neighbourhoods.prototype.end&&
+    cache.candidates===Neighbourhoods.prototype.candidates&&cache.exact===Neighbourhoods.prototype.exact&&
+    (!optics||optics.wall===Optics.prototype.wall)?buffers:undefined
+  const block=memo?.signals,first=matchSignals(block,sources)
+  let base=-1
+  const glows=haloData(sources,buffers?.spareGlows,block,first),ids:string[]=[]
   if(buffers)buffers.spareGlows=undefined
   let prefix='',owner:string|undefined
   let count=0,glow=0
@@ -344,6 +407,30 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
   const fixed=!moving?wallTiles(groups.map(b=>b.grid),survey?optics:undefined):undefined
   cache?.begin()
   for(let source=0;source<sources.length;source++){
+    if(source===first&&block&&cache&&physics){
+      base=count
+      left=Math.min(left,block.left);right=Math.max(right,block.right)
+      front=Math.min(front,block.front);back=Math.max(back,block.back)
+      switched||=block.switched;switchedGlow||=block.switchedGlow
+      glows.set(block.glows,glow);glow+=block.glows.length
+      ids.push(...block.ids)
+      for(let j=0;j<block.rows.length;j++){
+        const s=block.rows[j],p=s.samples[0],r=s.rangeM
+        const start=references.length
+        if(s.enabled){
+          const near=cache.candidates(s.key,p,r,physics,optics)
+          for(let k=0;k<near.length;k++)link(near[k],p,r,true,barriers,references)
+        }
+        const old=samples[count]
+        if(old){
+          old.s=s;old.p=p;old.beam=undefined
+          old.start=start;old.count=references.length-start
+        }else samples.push({s,p,start,count:references.length-start,beam:undefined})
+        count++
+      }
+      source+=block.rows.length-1
+      continue
+    }
     const s=sources[source]
     if(s.world!==world)continue
     const r=reach(s)
@@ -418,6 +505,12 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
   const mobile=moving?cells:undefined
   cells.begin(nx,nz,samples.length+(moving?.length??0))
   for(let i=0;i<samples.length;i++){
+    if(i===base&&block&&block.cell===cell&&block.west===left&&block.north===front){
+      const {boxes}=block
+      for(let j=0;j<boxes.length;j+=4)cells.add(boxes[j],boxes[j+1],boxes[j+2],boxes[j+3],i*4+j,false)
+      i+=block.rows.length-1
+      continue
+    }
     const {s,p,beam}=samples[i],r=reach(s)
     const x0=Math.floor(((beam?.left??p.x-r)-left)/cell),x1=Math.floor(((beam?.right??p.x+r)-left)/cell)
     const z0=Math.floor(((beam?.front??p.z-r)-front)/cell),z1=Math.floor(((beam?.back??p.z+r)-front)/cell)
@@ -472,6 +565,16 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
   const data=buffers?.acquire(length)??(tail?new Float32Array(width*Math.min(16384,height+motionRows(tail))*4)
     .subarray(0,length):new Float32Array(length))
   for(let i=0;i<samples.length;i++){
+    if(i===base&&block){
+      // Wall numbers and link offsets belong to the current page.
+      data.set(block.data,i*16)
+      for(let j=0;j<block.rows.length;j++){
+        const row=samples[i+j],a=16*(i+j)
+        data[a+13]=refs*4+row.start;data[a+14]=row.count
+      }
+      i+=block.rows.length-1
+      continue
+    }
     const {s,p,start,count}=samples[i],a=i*16
     const axis=s.axis,gate=s.gate==='automatic'?1:-1
     data[a]=p.x;data[a+1]=p.y;data[a+2]=p.z;data[a+3]=s.rangeM*s.rangeM
@@ -519,6 +622,7 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
     rays.data.buffer.transfer?.(0)
   }
   mobile?.write(data,headers,lists,4*refs+references.length,walls,end,tables,cell,left,front)
+  if(buffers&&first<0)buffers.signals=memo?signalRun(sources,ids,glows,data,left,front,cell):undefined
   return {data,height,tables,tableStart:end,baseHeight:Math.ceil(end/width),headers,switched,switchedGlow,grid:[left,front,nx,nz],cell,
     glows,ids,samples:samples.length,barriers:barriers.size,links}
 }

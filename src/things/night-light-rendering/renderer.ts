@@ -304,6 +304,10 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
       const allocated=new Set<ArrayBufferView>([packed])
       if(buffers.spare)allocated.add(buffers.spare)
       if(buffers.spareGlows)allocated.add(buffers.spareGlows)
+      if(buffers.signals){
+        const {data,glows,boxes}=buffers.signals
+        allocated.add(data);allocated.add(glows);allocated.add(boxes)
+      }
       let bytes=packed.byteLength
       for(const batch of [points,moving]){
         const attribute=batch.geometry.getAttribute('position')
