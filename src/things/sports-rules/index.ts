@@ -1,3 +1,4 @@
+import {readonlyGuard,reusableRow} from '../feature-modules/storage.ts'
 import {freeze,exact} from '../localized-text-system/catalogue.ts'
 import {rulesets,valid,dated,type Ruleset} from './rulesets.ts'
 import {initial,advance,next,reduce,order,over,pass,pastHalf,gather,suspend,resume,reopened,without,shorten,names,phases,kinds,grades,
@@ -274,7 +275,7 @@ function validState(s:unknown){
     s.winner===null&&Array.isArray(s.short)
 }
 /** A ruleset this build does not know is accepted, because a refused record could never be written again. */
-export function accepts(data:unknown){
+export const accepts=readonlyGuard((data:unknown)=>{
   // Records from before milestone 3 have no courts.
   if(!object(data)||!exact(data,['matches','finals',...optional(data,'courts','leagues','calendar','due','mine')])||
     // And those from before milestone 8 know nothing about who played.
@@ -294,7 +295,7 @@ export function accepts(data:unknown){
       finite(f.start)&&finite(f.at)&&over(f.phase as Phase)&&Array.isArray(f.score)&&f.score.length===2&&f.score.every(count)&&
       Array.isArray(f.names)&&f.names.length===2&&f.names.every(n=>text(n))&&[null,'a','b','draw'].includes(f.winner as null))&&
     new Set([...data.matches,...data.finals].map(m=>(m as Final).id??(m as Record_).def.id)).size===data.matches.length+data.finals.length
-}
+})
 
 /** Metres from a point to the edge of a place, and zero on it. */
 export function distance(p:Place,x:number,z:number){
@@ -389,10 +390,10 @@ export function createRules(options:{now:()=>number,saved?:unknown,
     if(source&&state.phase!=='gathering'&&state.phase!=='planned')source.reached(m.def.id,at,state,event)
     if(over(state.phase)){
       m.mark=null;m.batch=[]
-      finals.push(freeze({id:m.def.id,rules:m.rules.id,start:m.def.start,at,phase:state.phase,
+      finals.push(freeze(reusableRow({id:m.def.id,rules:m.rules.id,start:m.def.start,at,phase:state.phase,
         score:[state.score.a,state.score.b] as const,names:[m.def.sides.a.name,m.def.sides.b.name] as const,winner:state.winner,
         ...(campus(m.rules)&&state.phase!=='abandoned'?{spirit:[spirit(m).a,spirit(m).b] as const}:{}),
-        ...(state.overtime||state.shootout?{overtime:true as const}:{})}))
+        ...(state.overtime||state.shootout?{overtime:true as const}:{})})))
       if(source)source.receipt(finals.at(-1)!)
       else league=receive(m)
       remember(m)

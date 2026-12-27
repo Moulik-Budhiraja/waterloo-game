@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createStore} from './store.ts'
 import {createHost} from '../feature-modules/index.ts'
-import {checkpoints,jsonGuard,validate} from '../feature-modules/storage.ts'
+import {checkpoints,jsonGuard,readonlyGuard,reusableRow,validate} from '../feature-modules/storage.ts'
 
 const id='constructor',key='waterloo.thing.1.'+id
 const row=(data,version=1)=>({version,data})
@@ -380,4 +380,76 @@ test('wrapped guards still check descriptors and a changed owner version blocks 
   assert.equal(calls,1)
   assert.equal(f.writes(),0)
   assert.equal(f.db.status(id),'empty')
+})
+
+test('both read-only checks run and a retained result cannot alter a pending checkpoint',()=>{
+  const held=[]
+  const descriptor={...owner,accepts:readonlyGuard(jsonGuard(data=>{held.push(data);return true}))}
+  const f=fixture(undefined,descriptor),api=f.db.connect(new AbortController().signal)
+  const put=checkpoints(f.db)(descriptor,assert.fail).write
+  const log=[]
+  api.watch(id,s=>{log.push([s.status,s.record.data.a[0].v]);s.record.data.a[0].v=7})
+  const a=[{v:-0}],data={a,['__proto__']:a}
+  f.quota(true)
+  put(data)
+  assert.equal(held.length,2)
+  assert.equal(held[0],held[1])
+  assert.throws(()=>{held[0].a[0].v=1},TypeError)
+  a[0].v=3
+  const pending=api.snapshot(id).record.data
+  assert.equal(pending.a,pending.__proto__)
+  assert.equal(pending.a[0].v,-0)
+  pending.a[0].v=9
+  assert.equal(api.snapshot(id).record.data.a[0].v,-0)
+  f.quota(false)
+  put(data)
+  put(data)
+  assert.equal(held.length,6)
+  assert.equal(f.disk.get(key),JSON.stringify(row(data)))
+  assert.equal(f.writes(),1)
+  assert.deepEqual(log,[['pending',-0],['durable',3]])
+  const loaded=checkpoints(f.db)(descriptor,assert.fail).saved
+  loaded.a[0].v=10
+  assert.equal(api.snapshot(id).record.data.a[0].v,3)
+})
+
+test('a changed second guard or an ordinary store gets a private mutable copy',()=>{
+  const seen=[]
+  const descriptor={...owner,accepts:readonlyGuard(function(data){
+    assert.equal(this,descriptor)
+    seen.push(data)
+    this.accepts=function(next){seen.push(next);next.rows.push(2);return true}
+    return true
+  })}
+  const f=fixture(undefined,descriptor)
+  checkpoints(f.db)(descriptor,assert.fail).write({rows:[1]})
+  assert.equal(seen.length,2)
+  assert.deepEqual(seen[0].rows,[1])
+  assert.deepEqual(seen[1].rows,[1,2])
+  assert.equal(f.disk.get(key),JSON.stringify(row({rows:[1]})))
+  const read=readonlyGuard(()=>true)
+  const submitted={rows:[3]}
+  const plain={read(){},write(k,record){record.data.rows.push(4)}}
+  checkpoints(plain)({...owner,accepts:read},assert.fail).write(submitted)
+  assert.deepEqual(submitted.rows,[3])
+})
+
+test('reusable results preserve aliases and do not certify malformed input',()=>{
+  const a=[-0],data=reusableRow({a,b:a})
+  a[0]=3
+  assert.equal(data.a,data.b)
+  assert.equal(data.a[0],-0)
+  assert.throws(()=>data.a.pop(),TypeError)
+  let reads=0
+  const cyclic={}
+  cyclic.self=cyclic
+  const f=fixture(undefined,{...owner,accepts:()=>true})
+  const put=checkpoints(f.db)({...owner,accepts:readonlyGuard(()=>true)},assert.fail).write
+  for(const bad of [cyclic,[NaN],{n:undefined},Array(2),new Date(),new Map(),{[Symbol()]:2},
+    Object.defineProperty({},'hidden',{value:4}),{get n(){reads++;return 2}},new Proxy({},{})]){
+    const value=reusableRow(bad)
+    assert.throws(()=>put({results:[value]}))
+  }
+  assert.equal(reads,0)
+  assert.equal(f.writes(),0)
 })

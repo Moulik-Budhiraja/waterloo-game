@@ -143,6 +143,6 @@ export function createStore(entries:readonly Thing[],backend:()=>Backend=()=>loc
         }catch{next.status='pending';return}
         Object.assign(next,{status:'durable',raw:encoded,original:record.version,dirty:false})
       }finally{publish(id,next)}
-    })
+    },true)
   }
 }
