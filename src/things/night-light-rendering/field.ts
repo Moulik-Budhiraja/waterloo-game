@@ -738,8 +738,10 @@ float nightMask(vec3 a,vec3 delta,vec2 refs,bool moving,int bits){
     vec2 u=a.xz+lo*delta.xz,v=a.xz+hi*delta.xz,b=ends.xy,c=ends.zw;
     if(any(lessThan(max(u,v)+h.z,min(b,c)))||any(greaterThan(min(u,v)-h.z,max(b,c))))continue;
     float r=h.z*h.z;
-    if(nightDist(b,u,v)<=r||nightDist(c,u,v)<=r||nightDist(u,b,c)<=r||nightDist(v,b,c)<=r||
-       (nightCross(v-u,b-u)*nightCross(v-u,c-u)<0.&&nightCross(c-b,u-b)*nightCross(c-b,v-b)<0.)){
+    // A ray through the wall needs no closest-point projections.
+    // Keep the four distance checks for grazes and zero-length segments.
+    if((nightCross(v-u,b-u)*nightCross(v-u,c-u)<0.&&nightCross(c-b,u-b)*nightCross(c-b,v-b)<0.)||
+       nightDist(v,b,c)<=r||nightDist(u,b,c)<=r||nightDist(b,u,v)<=r||nightDist(c,u,v)<=r){
       if(h.w==0.)return 0.;
       vec2 edge=c-b;
       float t=nightCross(b-a.xz,edge)/nightCross(delta.xz,edge);
