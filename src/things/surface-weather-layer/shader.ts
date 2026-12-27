@@ -317,6 +317,8 @@ type Program=Parameters<Material['onBeforeCompile']>[0]
 type Role='fields'|'built'|'rooms'|'leaves'|'plant'|'grass'|'motor'|'window'|'rail'|'pane'|'door'|'fabric'|'generic'|'metal'|'flight'|'skyline'|'wood'|'bound'|'ignore'
 export const flights=new WeakMap<object,SurfaceStage>()
 export const roles=new WeakMap<Material,Role>()
+// Merged rigid parts can supply their original rest coordinates in metres.
+export const weatherCoordinates=new WeakSet<Material>()
 const hashFunctions=sampling.slice(sampling.indexOf('uint mlByte'),sampling.indexOf('vec2 mlOffset'))
 const vary='varying vec3 swPoint; varying vec2 swRest; flat varying vec2 swSelf;\n'
 const position=`
@@ -330,7 +332,7 @@ const position=`
 
 // Chained after the original compiler so alpha masks, skinned vertices,
 // lamp controls, rolling axles and any owner's lighting remain available.
-function specialist(s:Program,role:Role){
+function specialist(s:Program,role:Role,metricUV=false){
   const plant=['leaves','plant','grass'].includes(role)
   const glass=['pane','door','rail','window'].includes(role)
   const motor=role==='motor',rail=role==='rail',ride=motor||role==='window'
@@ -347,9 +349,14 @@ function specialist(s:Program,role:Role){
     motor?'(typeID==0.?.28:.12)':glass||role==='metal'?'.12':role==='flight'||role==='skyline'?'.37':'.28'
   const library=fragment.includes('uint mlIndex(')
   let vertex=vary+s.vertexShader.replace('#include <project_vertex>',position+`
+    ${role==='generic'||role==='metal'?'if(swMetricUV)swRest=uv;':''}
     swPoint=(swTransform*vec4(${plant?'position':'transformed'},1.)).xyz;
     ${role==='leaves'?'swSelf=swTransform[3].xz;':''}
     #include <project_vertex>`)
+  if(role==='generic'||role==='metal'){
+    vertex='uniform bool swMetricUV;\n'+vertex
+    s.uniforms.swMetricUV={value:metricUV}
+  }
   const values=`
     float swUp=${role==='grass'?'1.':plant?'clamp(normalize(swGrowth).y,-1.,1.)':
       'swSlope(swPoint,cross(dFdx(swPoint),dFdy(swPoint))*(gl_FrontFacing?1.:-1.))'};
@@ -542,7 +549,7 @@ export class SurfaceStage{
           shader.fragmentShader=extend(shader.fragmentShader,role==='fields',role==='rooms')
           if(role!=='fields')shader.vertexShader=motionVertex+shader.vertexShader.replace(
             '#include <project_vertex>','swCargo=swCarried();\n#include <project_vertex>')
-        }else specialist(shader,role)
+        }else specialist(shader,role,weatherCoordinates.has(m))
         if(role==='fields'||role==='built')this.paving?.compile(shader,role)
         if(receiver(role))this.finish?.compile(shader,role)
       }catch(e){this.binding.report(role+' '+String(e))}
