@@ -279,6 +279,37 @@ test('cell centre contacts keep exact heights, tie order and independence across
  assert.equal(index.height(1,1),undefined)
 })
 
+test('overlapping vehicle sweeps reuse colliding cell centres without mixing heights',()=>{
+ const g=new BufferGeometry(),sheet=new Faces(g),pos=[]
+ // All six keys share the same slot in a direct-mapped 512-entry table.
+ const cells=[[0,0],[98,2],[61,6],[1,11],[122,12],[85,16]]
+ for(const [i,j] of cells){
+  const x=i*2,z=j*2,k=i+256*j
+  sheet.add(k,pos.length/9,{id:'ground-'+k,code:5,ring:[]})
+  pos.push(x,k,z,x,k,z+2,x+2,k,z)
+ }
+ g.setAttribute('position',new Float32BufferAttribute(pos,3))
+ g.setIndex(Array.from({length:pos.length/3},(_,i)=>i))
+ sheet.seal()
+ let reads=0
+ const index=g.index
+ Object.defineProperty(g,'index',{get(){reads++;return index}})
+ function sweep(n){
+  for(const [i,j] of cells.slice(0,n)){
+   const k=i+256*j,hit=sheet.locate(k,2*i+1,2*j+1)
+   assert.equal(hit.y,k)
+   assert.equal(hit.part.id,'ground-'+k)
+   hit.y=-1
+  }
+ }
+ sweep(4)
+ const first=reads
+ sweep(4)
+ assert.equal(reads,first)
+ // More keys than slots force replacements. The contact stays exact.
+ sweep(6);sweep(6)
+})
+
 test('editable and precise centre probes see the latest triangle coordinates',()=>{
  for(const precise of [false,true]){
   const g=new BufferGeometry(),sheet=new Faces(g,precise)

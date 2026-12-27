@@ -15,6 +15,7 @@ import {stageGround,type Change} from './refresh.ts'
 import type {Terrain} from '../../terrain.ts'
 import {Fragments} from './fragments.ts'
 import {Faces} from './faces.ts'
+import {tileAt} from './tiles.ts'
 import {writeGround} from './vertices.ts'
 import type {WorldStreaming} from '../world-streaming/index.ts'
 import {Atlas,streamPlans} from './atlas.ts'
@@ -154,17 +155,9 @@ export class Surfaces{
   return g
  }
  tiles=new Map<string,Faces>()
- // Nearby probes share the key string. Always read the current sheet so
- // replacement, cancellation and streaming take effect immediately.
- private lastTile={i:NaN,j:NaN,name:''}
- private tileAt(x:number,z:number){
-  const i=Math.floor(x/256),j=Math.floor(z/256),last=this.lastTile
-  if(last.i!==i||last.j!==j){last.i=i;last.j=j;last.name=i+'_'+j}
-  return last.name
- }
  private locate(x:number,z:number){
   if(this.original)return
-  return this.tiles.get(this.tileAt(x,z))?.locate(key(x,z),x,z)
+  return this.tiles.get(tileAt(x,z))?.locate(key(x,z),x,z)
  }
  height(x:number,z:number){return this.locate(x,z)?.y}
  // The scaled grass clump's outermost root is 0.15144 m from its origin.
@@ -175,7 +168,7 @@ export class Surfaces{
    const r=.152
    for(let i=Math.floor((x-r)/2);i<=Math.floor((x+r)/2);i++)
     for(let j=Math.floor((z-r)/2);j<=Math.floor((z+r)/2);j++){
-     const sheet=this.tiles.get(this.tileAt(2*i,2*j))
+     const sheet=this.tiles.get(tileAt(2*i,2*j))
      if(!sheet?.rootClear(i+256*j,x,z,r))return false
     }
    return true
@@ -197,13 +190,13 @@ export class Surfaces{
   if(this.original)return
   const at=this.locate(x,z)
   if(at)return at.part.code
-  const page=this.pages.get(this.tileAt(x,z))
+  const page=this.pages.get(tileAt(x,z))
   if(page)return page.resolve(x,z).code
   const c=cell(x,z)
   return c&&winner(c,x,z)?.code
  }
  groundAt(x:number,z:number,level='ground'){
-  const tile=this.tileAt(x,z)
+  const tile=tileAt(x,z)
   if(level!=='ground')return this.tiles.has(tile)?deckAt(x,z,this.revision,level):null
   const found=this.locate(x,z)
   if(!found||found.part.code===6||found.part.code===8)return null
@@ -215,7 +208,7 @@ export class Surfaces{
  }
  groundRegion(box:import('../../geo.ts').Rect,level='ground'){return region(this,box,level)}
  deck(x:number,z:number){
-  if(x<878||z<420||!this.tiles.has(this.tileAt(x,z)))return null
+  if(x<878||z<420||!this.tiles.has(tileAt(x,z)))return null
   return deckAt(x,z,this.revision)
  }
  supportsAt(x:number,z:number){
@@ -233,7 +226,7 @@ export class Surfaces{
   const times=new Set([0,1])
   for(let i=Math.floor(Math.min(from[0],to[0])/2);i<=Math.floor(Math.max(from[0],to[0])/2);i++)
    for(let j=Math.floor(Math.min(from[1],to[1])/2);j<=Math.floor(Math.max(from[1],to[1])/2);j++){
-    const faces=this.tiles.get(this.tileAt(2*i,2*j))?.get(i+j*256)
+    const faces=this.tiles.get(tileAt(2*i,2*j))?.get(i+j*256)
     for(const f of faces??[]){
      f.v.forEach((a,k)=>{
       const b=f.v[(k+1)%3],u=cross(a,b,...from),v=cross(a,b,...to)

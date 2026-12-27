@@ -6,6 +6,7 @@ import {Bounds} from '../src/physics.ts'
 import {Grid} from '../src/geo.ts'
 import {exterior} from '../src/things/audio-system/panes.ts'
 import {Faces} from '../src/things/ground-surfaces/faces.ts'
+import {Surfaces} from '../src/things/ground-surfaces/index.ts'
 import {angular,Body,currentBounds,spinFromMomentum,turn} from '../src/things/physics-and-ragdoll/body.ts'
 import {anatomicalJoint,bounded} from '../src/things/physics-and-ragdoll/articulation.ts'
 import {at,manifold,pair,separation,world} from '../src/things/physics-and-ragdoll/collision.ts'
@@ -64,6 +65,37 @@ test('wheels share a terrain normal only within a published sheet and sample dec
   const deck=pavement(ctx,.3,.4)
   assert.equal(deck.part,'floor')
   assert.equal(deck.point.y,1.5)
+})
+
+test('axles, floor heights and sweeps agree across signed tile boundaries and replacements',()=>{
+  const ctx=scene(),index=ctx.ground.surfaces=new Surfaces()
+  const world=liveWorld(ctx)
+  ctx.plan.floor=ctx.ground.finished=(x,z)=>index.height(x,z)??0
+  function put(i,j,y){
+    const x=i*256,z=j*256,g=new BufferGeometry(),s=new Faces(g)
+    g.setAttribute('position',new Float32BufferAttribute([x,y,z,x,y,z+2,x+2,y,z],3))
+    g.setIndex([0,1,2])
+    s.add(128*i+256*128*j,0,{id:'road',code:5,ring:[]})
+    s.seal()
+    index.tiles.set(i+'_'+j,s)
+  }
+  function check(i,j,y){
+    const x=i*256,z=j*256,name='terrain/'+i+'_'+j+'/0'
+    assert.equal(index.height(x,z),y)
+    const tyre=pavement(ctx,x+.25,z+.25)
+    assert.equal(tyre.point.y,y)
+    assert.equal(tyre.world,name)
+    assert.deepEqual(ids(world(bounds([x+.1,y-.1,z+.1],[x+1.9,y+.1,z+1.9]))),[name])
+  }
+  // Opposite ends and out-of-range coordinates must not alias each other.
+  const tiles=[[-8,-8,1],[7,7,2],[0,0,3],[-1,0,4],[8,-8,5],[-9,7,6],[0,16,7]]
+  for(const row of tiles)put(...row)
+  for(let pass=0;pass<2;pass++)for(const row of tiles)check(...row)
+  index.tiles.delete('-1_0')
+  assert.equal(index.height(-256,.25),undefined)
+  assert.equal(pavement(ctx,-255.75,.25).part,'floor')
+  put(-1,0,8)
+  check(-1,0,8)
 })
 
 test('terrain bounds and oriented planes keep the same ordered faces as testing every vertex',()=>{

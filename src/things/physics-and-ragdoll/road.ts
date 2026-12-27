@@ -1,6 +1,7 @@
 import {Box3,Vector3 as V} from 'three'
 import type {Context} from '../feature-modules/index.ts'
 import type {Faces} from '../ground-surfaces/faces.ts'
+import {tileAt} from '../ground-surfaces/tiles.ts'
 import {Body,currentBounds} from './body.ts'
 import {at,probe,sweepTime} from './collision.ts'
 import {radius as standard,type Contact} from './wheels.ts'
@@ -13,7 +14,7 @@ type Floor=Pick<Context,'ground'|'plan'>
 // Intersect the vertical axle path with the same indexed triangles as the
 // terrain draw. Deck and custom Plan surfaces take precedence at their sites.
 export function pavement({ground,plan}:Floor,x:number,z:number){
-  const tile=Math.floor(x/256)+'_'+Math.floor(z/256)
+  const tile=tileAt(x,z)
   const sheet=ground.surfaces?.tiles.get(tile)
   const hit=sheet?.locate(Math.floor(x/2)+256*Math.floor(z/2),x,z,true)
   const y=plan.floor(x,z)

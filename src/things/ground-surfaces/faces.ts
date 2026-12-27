@@ -272,14 +272,20 @@ export class Faces {
  // caller can change the returned hit without changing later results.
  private centre(k:number,x:number,z:number){
   const table=this.centres??=new Float64Array(512*5)
-  // Direct-mapped slots. Check the full key and both coordinates,
-  // since several points can share a key. An odd x is never zero.
-  const i=(Math.imul(k,0x9e3779b1)>>>23)*5
-  if(table[i]===x&&table[i+1]===z&&table[i+2]===k){
-   const id=table[i+3]
-   if(id<0)return
-   return {id,y:table[i+4],part:this.part(id)}
+  // Each sweep revisits clusters of cells. Give colliding centres
+  // four slots and check both coordinates as well as the full key.
+  const start=(Math.imul(k,0x9e3779b1)>>>25)*20
+  let i=start
+  for(;i<start+20;i+=5){
+   if(!table[i])break // An odd x is never zero.
+   if(table[i]===x&&table[i+1]===z&&table[i+2]===k){
+    const id=table[i+3]
+    if(id<0)return
+    return {id,y:table[i+4],part:this.part(id)}
+   }
   }
+  // If full, use the low bits to spread replacements over the group.
+  if(i===start+20)i=start+(k&3)*5
   const hit=this.inside(k,x,z)
   table[i]=x;table[i+1]=z;table[i+2]=k
   table[i+3]=hit?hit.id:-1;table[i+4]=hit?hit.y:0

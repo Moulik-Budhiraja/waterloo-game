@@ -5,6 +5,7 @@ import type {Barrier,Bounds} from '../../physics.ts'
 import type {Room} from '../../room.ts'
 import type {Context} from '../feature-modules/index.ts'
 import type {Faces} from '../ground-surfaces/faces.ts'
+import {tileAt} from '../ground-surfaces/tiles.ts'
 import {exterior} from '../audio-system/panes.ts'
 import {Body} from './body.ts'
 import {axes,cross,delta,type Geometry} from './shapes.ts'
@@ -261,14 +262,14 @@ export function liveWorld(ctx:Pick<Context,'physics'|'ground'|'plan'|'rooms'|'so
       const bySheet=surfaces&&revision===undefined?new WeakMap<Faces,SheetCache>():cached
       let tx=Infinity,tz=Infinity,sheet:Faces|undefined,cache:SheetCache|undefined
       for(let i=Math.floor(min.x/2);i<=Math.floor(max.x/2);i++)for(let j=Math.floor(min.z/2);j<=Math.floor(max.z/2);j++){
+        const x=i*2,z=j*2
         if(Math.floor(i/128)!==tx||Math.floor(j/128)!==tz){
           tx=Math.floor(i/128);tz=Math.floor(j/128)
-          const tile=tx+'_'+tz
+          const tile=tileAt(x,z)
           sheet=surfaces?.tiles.get(tile)
           cache=sheet&&bySheet.get(sheet)
           if(sheet&&cache?.tile!==tile)bySheet.set(sheet,cache={tile,serial:++serial,cells:new Map(),size:0,recent:new Map()})
         }
-        const x=i*2,z=j*2
         if(sheet&&cache){
           const key=i+256*j
           let cell=cache.cells.get(key)
