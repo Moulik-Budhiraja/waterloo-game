@@ -1,3 +1,4 @@
+import {borrow} from './things/weeds-and-volunteer-plants/aerial.ts'
 import {flightBay} from './things/sun-glare-and-god-rays/facade.ts'
 import {coat} from './things/fog-and-mist/effects.ts'
 import type {Flight} from './things/exposure-and-tonemapping/index.ts'
@@ -292,11 +293,12 @@ export class Aerial {
     let ahead:ReturnType<typeof prepare>
     const renderSheet=(output:T.WebGLRenderTarget|null)=>{
       const saved=renderer.getRenderTarget()
+      const restorePlants=borrow(renderer,active.scene)
       try{
         if(atmosphere?.(active,output))return
         renderer.setRenderTarget(output)
         renderer.render(active.scene,camera)
-      }finally{renderer.setRenderTarget(saved)}
+      }finally{restorePlants?.();renderer.setRenderTarget(saved)}
     }
     let seconds=0
     const composite=(mix:number)=>{

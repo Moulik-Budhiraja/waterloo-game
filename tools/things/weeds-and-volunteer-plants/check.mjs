@@ -1,5 +1,8 @@
-// Run with a fresh external output directory and optional july, may, winter, off, reverse, flight or return.
-import {flight} from './flight.mjs'
+// Use a fresh output directory. For milestone 2 run coverage (SCAN=1 includes
+// both lease orders), flight, return, travel. FIRST and LAST split long sweeps.
+// REDUCED_FIRST=1 changes the redraw order for the actual trip.
+import {coverage} from './coverage.mjs'
+import {flight,travel} from './flight.mjs'
 import {withViewBuild} from '../../build.mjs'
 import {select} from '../capture-harness/schema.mjs'
 import {prime,settle,draw} from '../../../src/things/capture-harness/browser.mjs'
@@ -16,13 +19,13 @@ assert(!parent.startsWith(realpathSync('.')+sep),'Choose an output directory out
 mkdirSync(out)
 const pose=[78.829,-300,-Math.PI/2,.48],at=[78.829,34.42316,-285],angles=[0,Math.atan(2)]
 const cases=[['july',pose,at,angles,'2026-07-10T12:00:00-04:00','Clear'],['may',pose,at,angles,'2026-05-10T12:00:00-04:00','Clear'],['winter',pose,at,angles,'2026-01-16T12:00:00-05:00','Clear']]
-for(const variant of ['off','reverse','flight','return'])cases.push([variant,...cases[0].slice(1)])
+for(const variant of ['off','reverse','return','flight','coverage','audit','backwards','travel','isolate'])cases.push([variant,...cases[0].slice(1)])
 await withViewBuild(out,async root=>{
  const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
  let browser
  try{
   const [line]=await once(server.stdout,'data')
-  browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--enable-gpu',...(process.platform==='darwin'?['--use-angle=metal']:[]),'--ignore-gpu-blocklist']})
+  browser=await chromium.launch({channel:'chrome',headless:true,args:['--js-flags=--expose-gc --max-old-space-size=1792','--mute-audio','--enable-gpu',...(process.platform==='darwin'?['--use-angle=metal']:[]),'--ignore-gpu-blocklist']})
   for(const [name,pose,at,angles,when,sky] of cases){
    const compact=process.argv.includes('compact')
    if(compact?name!=='july':process.argv[3]&&!process.argv.slice(3).includes(name))continue
@@ -32,7 +35,7 @@ await withViewBuild(out,async root=>{
     fixtures:{'weeds-and-volunteer-plants':{},'seasonal-phenology':{march:0,september:0,liquidMm:20},'game-clock':{instant:Date.parse(when)},'environment-state':{global:{sky,wind:[5,0]}}},
     cameras:[{id:'close',type:'player'},{id:'wide',type:'fixed',at,angles}]})
    if(!['may','winter'].includes(name))c.cameras.push({id:'high',type:'fixed',at:[78.829,154.42316,-225],angles})
-   const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1,locale:'en-CA',timezoneId:'America/Toronto',reducedMotion:'reduce'})
+   const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1,locale:'en-CA',timezoneId:'America/Toronto',reducedMotion:name==='travel'?'no-preference':'reduce'})
    page.on('console',m=>{if(m.type()==='error')console.error(m.text().slice(0,1400))})
    const errors=[]
    page.on('pageerror',e=>{console.error(e);errors.push(String(e))})
@@ -50,9 +53,10 @@ await withViewBuild(out,async root=>{
      if(!document.querySelector('#retry').hidden)throw Error(document.querySelector('#status').textContent)
      return window.walk?.things.ready&&document.body.classList.contains('ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0'
     },null,{timeout:138000})
-    await page.evaluate(()=>clearInterval(window.loaderTimer))
+    await page.evaluate(()=>{clearInterval(window.loaderTimer);window.gc?.()})
     console.log(name,'ready')
     const {x,y,z,level,minute,sky:actual}=await page.evaluate(settle,c)
+    await page.evaluate(()=>window.gc?.())
     console.log(name,'settled')
     assert.equal(level,'ground')
     assert.equal(actual,sky)
@@ -104,6 +108,58 @@ await withViewBuild(out,async root=>{
      return counts
     }
     const mode=value=>page.evaluate(v=>volunteers.mode(v),value)
+    if(name==='coverage'){
+     // Independent checks must still run if an earlier assertion fails.
+     try{await coverage(page,shoot,c.cameras,trio,save)}
+     catch(e){console.error('coverage failed',e);process.exitCode=1;await page.evaluate(()=>volunteers.reset())}
+     const seed=await page.evaluate(()=>volunteers.stats())
+     console.log('submitted roots',seed.rooted,seed.visible)
+    }
+    if(name==='coverage'&&process.env.SCAN){
+     await page.evaluate(()=>volunteers.reset())
+     let first
+     try{for(const reverse of [false,true]){
+      const report=await page.evaluate(reverse=>volunteers.scan(reverse),reverse)
+      save(reverse?'reverse':'forward',report)
+      console.log('survey',reverse,JSON.stringify({...report,roots:report.roots.length}))
+      if(first)assert.deepEqual(report,first)
+      first=report
+      assert.equal(report.handles,0)
+      assert.equal(report.roots.length,new Set(report.roots).size)
+      assert.equal(report.totals.pending??0,0)
+     }}catch(e){console.error('scan failed',e);process.exitCode=1}
+    }
+    if(name==='coverage'&&process.env.SWEEP){
+     await page.evaluate(rows=>{volunteers.reset();volunteers.sites(rows)},trio)
+     const reverse=process.env.SWEEP==='reverse'
+     const isolated=await page.evaluate(reverse=>volunteers.sweep(reverse),reverse)
+     save('isolated',isolated)
+     console.log('isolated',isolated[0],isolated[20])
+     assert(isolated[0][4]>0&&isolated.every(r=>r[5]<=1&&r[7]===0))
+     const frames=[]
+     for(let i=0;i<=80;i+=21){
+      frames.push(...await page.evaluate(flight,{reverse,first:i,last:Math.min(80,i+20)}))
+      save('frames',frames)
+      console.log('frames',frames.length,Math.max(...frames.map(f=>f.delta)))
+     }
+     assert(frames.length===81&&frames.every(f=>f.delta<=1))
+    }
+    if(name==='audit'||name==='backwards'){
+     await page.evaluate(()=>volunteers.reset())
+     const report=await page.evaluate(reverse=>volunteers.scan(reverse),name==='backwards')
+     save('report',report)
+     console.log(name,JSON.stringify({...report,roots:report.roots.length}))
+     assert.equal(report.handles,0)
+     assert.equal(report.roots.length,new Set(report.roots).size)
+     assert.equal(report.totals.pending??0,0)
+    }
+    if(name==='travel'){
+     const result=await page.evaluate(travel,process.env.REDUCED_FIRST==='1')
+     save('trip',result)
+     console.log(JSON.stringify(result))
+     assert(result.some(r=>r.mix>0&&r.mix<1)&&result.some(r=>r.mix===1))
+     assert(result.every(r=>r.delta<=1))
+    }
     if(compact){
      await shoot({id:'wide',at:[79.42,5.07,-300.4],angles:[-.93,.25]},'detail')
      const fissure=start.poses.find(p=>p.id.length>1&&p.z>-20)
@@ -154,10 +210,18 @@ await withViewBuild(out,async root=>{
      }
     }
     if(name==='flight'||name==='return'){
-     const frames=await page.evaluate(flight,name==='return')
-     save('frames',frames)
+     const first=Number(process.env.FIRST??0),last=Number(process.env.LAST??80)
+     const reverse=name==='return',frames=[]
+     for(let i=first;i<=last;i+=21){
+      frames.push(...await page.evaluate(flight,{reverse,first:i,last:Math.min(last,i+20)}))
+      save('frames',frames)
+     }
+     const sweep=await page.evaluate(r=>volunteers.sweep(r),reverse)
+     save('isolated',sweep)
+     console.log('isolated',sweep[0],sweep[20],sweep[40])
+     assert(sweep[0][4]>0&&sweep.every(r=>r[5]<=1&&r[7]===0))
      console.log('flight',name,Math.max(...frames.map(f=>f.delta)))
-     assert.equal(frames.length,81)
+     assert.equal(frames.length,last-first+1)
      assert.ok(frames.every(f=>f.delta<=1))
     }
     if(name==='winter'){
@@ -269,7 +333,7 @@ await withViewBuild(out,async root=>{
      assert.equal(restored.materials.arrays,initial.materials.arrays)
      console.log('faults',replacement.ready,stopped.bytes,failed.error,restored.ready)
     }
-    if(name==='july'||name==='reverse'){
+    if(name==='july'||name==='reverse'||name==='isolate'){
      if(name==='july')await page.evaluate(async pose=>{
       walk.controls.clear();await walk.go(...pose);walk.update(0,true);await __take.drain()
      },pose)

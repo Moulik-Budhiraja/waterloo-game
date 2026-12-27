@@ -54,12 +54,13 @@ export function batch(key:string,source:T.BufferGeometry,capacity:number,materia
  m.onBeforeCompile=(s,r)=>{
   compile.call(m,s,r)
   s.uniforms.weedMask=mask
+  s.uniforms.weedOffset={value:1+species*7203+Number(key.at(-1))*2401}
   s.uniforms.plantShape={value:new T.Vector2(heights[species],species)}
   s.vertexShader=`
-   uniform vec2 plantShape;
+   uniform vec2 plantShape; uniform float weedOffset;
    attribute vec4 collar,habit,motion,surfaceState;
    varying float weedID; varying vec4 weedTint;
-   varying float weedAbove;
+   varying float weedAbove,weedCut,weedBrown;
   `+s.vertexShader.replace('#include <beginnormal_vertex>',`
    #include <beginnormal_vertex>
    float c=cos(collar.w),sn=sin(collar.w);
@@ -73,21 +74,24 @@ export function batch(key:string,source:T.BufferGeometry,capacity:number,materia
    float rise=dot(transformed.xz,surfaceState.xy);
    transformed.y+=rise*(1.-smoothstep(0.,.1,h));
    weedAbove=transformed.y-rise-motion.z;
+   weedCut=surfaceState.w-transformed.y;
    transformed+=collar.xyz;
    float tag=floor(uv.x+.5);
-   float stage=habit.w;
+   float stage=floor(habit.w);
+   weedBrown=fract(habit.w)*2.;
    if(tag==2.&&stage!=2.||tag==1.&&(stage==0.||(plantShape.y==0.&&stage==2.)))weedAbove=-1.;
-   weedID=surfaceState.w;
+   weedID=float(gl_InstanceID)+weedOffset;
    weedTint=vec4(habit.z,motion.w,surfaceState.z,tag>0.&&stage==2.?1.:0.);
   `)
-  s.fragmentShader='uniform bool weedMask; uniform vec2 plantShape; varying float weedID; varying vec4 weedTint; varying float weedAbove;\n'+s.fragmentShader.replace('#include <dithering_fragment>',`
+  s.fragmentShader='uniform bool weedMask; uniform vec2 plantShape; varying float weedID; varying vec4 weedTint; varying float weedAbove,weedCut,weedBrown;\n'+s.fragmentShader.replace('#include <dithering_fragment>',`
    #include <dithering_fragment>
    if(weedMask)gl_FragColor=vec4(mod(weedID,256.)/255.,floor(weedID/256.)/255.,0.,1.);
   `).replace('#include <color_fragment>',`
    #include <color_fragment>
-   if(weedAbove<0.)discard;
+   if(weedAbove<0.||weedCut<0.)discard;
    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.515,.356,.114),weedTint.x);
    diffuseColor.rgb=mix(diffuseColor.rgb,plantShape.y==0.?vec3(.73,.708,.565):plantShape.y==1.?vec3(.223,.136,.053):vec3(.65,.55,.36),weedTint.w);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.2195,.1195,.0595),weedBrown);
    diffuseColor.rgb*=gl_FrontFacing?1.:.87;
    diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.19*weedTint.y),vec3(.82,.86,.89),.55*weedTint.z);
   `)
@@ -99,8 +103,8 @@ export function batch(key:string,source:T.BufferGeometry,capacity:number,materia
   current=rows
   rows.forEach((p,i)=>{
    const n=p.normal
-   data.array.set([p.x,p.y,p.z,p.turn,p.width,p.scale,p.dry,p.head==='seed'?2:p.head==='closed'?0:1,
-    ...p.tip,p.snow,p.wet,-n.x/n.y,-n.z/n.y,p.frost,1+species*7203+Number(key.at(-1))*2401+i],16*i)
+   data.array.set([p.x,p.y,p.z,p.turn,p.width,p.scale,p.dry,(p.head==='seed'?2:p.head==='closed'?0:1)+p.brown*.5,
+    ...p.tip,p.snow,p.wet,-n.x/n.y,-n.z/n.y,p.frost,p.height>=heights[species]*p.scale?2:p.height],16*i)
   })
   data.needsUpdate=true
   g.instanceCount=rows.length

@@ -8,7 +8,7 @@ import type {Root} from './sites.ts'
 export function seams(ground:Surfaces,roots:Root[]){
  const remove:(()=>void)[]=[]
  for(const {mesh,key} of ground.terrain?.tiles.values()??[]){
-  const [u,v]=key.split('_').map(n=>n*256)
+  const [u,v]=key.split('_').map(n=>Number(n)*256)
   const paths=roots.flatMap(r=>r.path&&r.hit&&Math.abs(r.x-u-128)<129&&Math.abs(r.z-v-128)<129?[r.path]:[])
   if(!paths.length)continue
   const frames=paths.map(([a,b,,d])=>{

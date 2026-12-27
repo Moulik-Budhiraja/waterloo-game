@@ -9,6 +9,7 @@ export function ranges(source:T.BufferGeometry,g:T.InstancedBufferGeometry,heigh
  g.setIndex(index)
  const pos=source.attributes.position,uv=source.attributes.uv
  const active=new Uint8Array(input.count/3),screen=new Float64Array(pos.count*3)
+ const frustum=new T.Frustum(),sphere=new T.Sphere(new T.Vector3(),1)
  const projection=new T.Matrix4(),point=new T.Vector4(),viewport=new T.Vector4()
  let compact=false
  function full(){
@@ -25,8 +26,11 @@ export function ranges(source:T.BufferGeometry,g:T.InstancedBufferGeometry,heigh
   active.fill(0)
   renderer.getCurrentViewport(viewport)
   projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+  frustum.setFromProjectionMatrix(projection)
   const target=renderer.getRenderTarget(),single=target&&target.samples===0
   for(const p of rows){
+   sphere.center.set(p.x,p.y,p.z)
+   if(!frustum.intersectsSphere(sphere))continue
    const c=Math.cos(p.turn),s=Math.sin(p.turn),n=p.normal
    for(let i=0;i<pos.count;i++){
     const y=pos.getY(i),h=Math.min(1,Math.max(0,y/height)),x=pos.getX(i)*p.width,z=pos.getZ(i)*p.width
