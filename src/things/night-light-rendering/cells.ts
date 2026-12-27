@@ -64,7 +64,7 @@ export function refine(bins:Bins,samples:Spot[],left:number,front:number,nx:numb
   // the GPU. Include cells on both sides of a possible rounded boundary.
   const pad=.005+extent*1e-6
   let daytime=new Uint8Array(0)
-  const dense:{key:number,list:ArrayLike<number>,d:number,priority:number}[]=[]
+  const dense:{key:number,list:ArrayLike<number>,d:number,day:number,shared:boolean,priority:number}[]=[]
   bins.forEach((list,key)=>{
     if(!refinable(list.length))return
     if(!daytime.length){
@@ -75,12 +75,17 @@ export function refine(bins:Bins,samples:Spot[],left:number,front:number,nx:numb
       }
     }
     const x=left+(key%nx+.5)*cell,z=front+(Math.floor(key/nx)+.5)*cell
-    let day=0
-    for(let i=0;i<list.length;i++)day+=daytime[list[i]/4]
+    // If the day lights form one run here, they'll still form one
+    // run in each smaller cell, even after we drop out-of-range lamps.
+    let day=0,last=-1,shared=true
+    for(let i=0;i<list.length;i++)if(daytime[list[i]/4]){
+      if(day&&last!==i-1)shared=false
+      day++;last=i
+    }
     const d=focus?(x-focus.x)**2+(z-focus.z)**2:0
     // Rank by the approximate screen area of a tile and the number of
     // candidates it covers. Unswitched lamps also compete for daylight.
-    dense.push({key,list,d,priority:(list.length+3*day)/(d+1024)})
+    dense.push({key,list,d,day,shared,priority:(list.length+3*day)/(d+1024)})
   })
   if(!dense.length)return {cells,extra}
   dense.sort((a,b)=>b.priority-a.priority)
@@ -89,8 +94,11 @@ export function refine(bins:Bins,samples:Spot[],left:number,front:number,nx:numb
   // The extra storey marks the end of spans through the top of the tile.
   const counts=new Int32Array(65*16),full=new Uint32Array(64*16),lit=new Uint32Array(64*16)
   let spans=new Uint16Array(0)
-  for(const {key,list,d} of dense){
-    const across=d<=1600?4:2,stride=cell/across
+  for(const {key,list,d,day:active,shared} of dense){
+    // Keep four subdivisions out to 70 m for the busiest day tiles.
+    // At two subdivisions, a lit room can spill hundreds of candidates
+    // into a neighbouring outdoor cell with only a few actual lights.
+    const across=d<=1600||(active>=300&&d<=4900)?4:2,stride=cell/across
     if(start+used+64>=limit)break
     let bottom=Infinity,top=-Infinity
     for(let i=0;i<list.length;i++){
@@ -102,24 +110,25 @@ export function refine(bins:Bins,samples:Spot[],left:number,front:number,nx:numb
     if(height>64||Math.abs(bottom)>1e4)continue
     const ox=left+(key%nx)*cell,oz=front+Math.floor(key/nx)*cell
     const layer=across*across,n=height*layer
-    let required=used+1+n
-    if(start+required>limit)continue
+    let required=(used+1+n)*4
+    if(required>(limit-start)*4)continue
     const capacity=3*layer*list.length
     if(capacity>spans.length)spans=new Uint16Array(Math.min(3*16*4096,Math.max(capacity,2*spans.length)))
     counts.fill(0,0,n+layer)
-    const span=markSpans({ox,oz,across,stride,bottom},samples,list,daytime,pad,counts,spans,(limit-start-required)*4)
+    const span=markSpans({ox,oz,across,stride,bottom},samples,list,daytime,pad,counts,spans,(limit-start)*4-required)
     if(span<0)continue
     // Sum the starts and ends in each column to size all lists before
-    // publishing the tile, including the padding on each list.
+    // publishing the tile. Pad only the end of the tile.
     for(let j=0;j<n;j++){
       if(j>=layer)counts[j]+=counts[j-layer]
       const day=counts[j]>>>16,count=counts[j]&65535
-      required+=Math.ceil(count/4)
-      if(day!==count)required+=Math.ceil(day/4)
+      required+=count
+      if(!shared&&day!==count)required+=day
     }
-    if(start+required>limit)continue
-    if(required*4>extra.length){
-      const next=new Float32Array(Math.min((limit-start)*4,Math.max(required*4,extra.length*2,4096,reserve)))
+    required=Math.ceil(required/4)*4
+    if(required>(limit-start)*4)continue
+    if(required>extra.length){
+      const next=new Float32Array(Math.min((limit-start)*4,Math.max(required,extra.length*2,4096,reserve)))
       next.set(extra)
       if(extra.length)extra.buffer.transfer?.(0)
       extra=next
@@ -128,44 +137,59 @@ export function refine(bins:Bins,samples:Spot[],left:number,front:number,nx:numb
     extra[used*4]=bottom
     extra[used*4+1]=height
     extra[used*4+2]=across
-    let header=4*(++used)
-    used+=n
+    const rows=(used+1)*4
+    let tail=rows+n*4
+    // The full texture has at most 2^24 scalars. Quarter-texel row
+    // addresses are exact in float32, up to the last channel.
     for(let j=0;j<n;j++){
-      const day=counts[j]>>>16,count=counts[j]&65535
-      extra[header]=start+used
+      const header=rows+j*4,day=counts[j]>>>16,count=counts[j]&65535
+      extra[header]=start+tail/4
       extra[header+1]=count
-      full[j]=used*4
-      used+=Math.ceil(count/4)
-      extra[header+2]=day===count?extra[header]:start+used
+      full[j]=tail
+      tail+=count
       extra[header+3]=day
-      lit[j]=day===count?0:used*4
-      if(day!==count)used+=Math.ceil(day/4)
-      header+=4
+      if(day===count||!day){
+        extra[header+2]=extra[header]
+        lit[j]=0
+      }else if(shared){
+        // Point the day row at its first light as we write the full row.
+        extra[header+2]=0
+        lit[j]=0
+      }else{
+        extra[header+2]=start+tail/4
+        lit[j]=tail
+        tail+=day
+      }
     }
     // Spans hold the sample's list index, first cell and exclusive end.
     // Visit them in source order so equal-distance lens ties still agree.
     for(let i=0;i<span;i+=3){
       const k=list[spans[i]],day=daytime[k/4]
       for(let j=spans[i+1];j<spans[i+2];j+=layer){
-        extra[full[j]++]=k
-        if(day&&lit[j])extra[lit[j]++]=k
+        const pos=full[j]++
+        extra[pos]=k
+        if(!day)continue
+        if(lit[j])extra[lit[j]++]=k
+        else if(!extra[rows+j*4+2])extra[rows+j*4+2]=start+pos/4
       }
     }
+    used=required/4
   }
   return {cells,extra:extra.subarray(0,used*4)}
 }
 
 export const lookup=`
+ivec2 nightList(vec2 row){return ivec2(row.x*4.,row.y);}
 ivec2 nightBin(vec3 p,bool moving,bool lighting,float radius){
   vec4 grid=moving?motionGrid:nightGrid;
   vec2 coord=(p.xz-grid.xy)/(moving?motionCell:nightCell);
   vec2 tile=floor(coord);
   if(any(lessThan(tile,vec2(0.)))||any(greaterThanEqual(tile,grid.zw)))return ivec2(0);
-  if(moving)return ivec2(movingBin(ivec2(tile)).xy);
+  if(moving)return nightList(movingBin(ivec2(tile)).xy);
   vec4 bin=nightRead(nightHeaders+int(tile.y)*int(grid.z)+int(tile.x),false);
   bool day=lighting&&nightGate==0.;
   if(day&&bin.w==0.)return ivec2(0);
-  if(bin.z==0.||radius>${lensRadius}.)return ivec2(bin.xy);
+  if(bin.z==0.||radius>${lensRadius}.)return nightList(bin.xy);
   int base=int(bin.z);
   vec3 stack=nightRead(base,false).xyz;
   float level=floor(p.y/${rise}.)-stack.x;
@@ -173,6 +197,6 @@ ivec2 nightBin(vec3 p,bool moving,bool lighting,float radius){
   int span=int(stack.z);
   ivec2 cell=ivec2((coord-tile)*stack.z);
   vec4 row=nightRead(base+1+(int(level)*span+cell.y)*span+cell.x,false);
-  return ivec2(day?row.zw:row.xy);
+  return nightList(day?row.zw:row.xy);
 }
 `

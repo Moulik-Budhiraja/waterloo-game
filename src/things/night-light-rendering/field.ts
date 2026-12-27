@@ -671,7 +671,8 @@ ivec2 nightSection(int base,float point,bool moving){
   return ivec2(nightRead(base+1+row,moving).xy);
 }
 int nightIndex(ivec2 bin,int i,bool moving){
-  return int(nightRead(bin.x+(i>>2),moving)[i&3]);
+  int slot=bin.x+i;
+  return int(nightRead(slot>>2,moving)[slot&3]);
 }
 float nightDist(vec2 p,vec2 a,vec2 b){
   vec2 d=b-a;

@@ -169,3 +169,49 @@ test('static cells keep the first encounter, padding and signed wall links when 
    for(let j=1;j<=13;j++)assert.equal(Math.trunc(data[start+j]),address+2*j)
  }
 })
+
+test('daylight reuses a consecutive run without losing any channel at the end of the texture',()=>{
+ const list=Array.from({length:23},(_,i)=>4*i),bins=new Map([[0,list]])
+ const limit=16384*256
+ for(const separate of [false,true]){
+   const lit=i=>separate?i%2===1:i>=3&&i<14
+   const samples=list.map((_,i)=>({p:{x:5,y:1,z:5},
+     s:{rangeM:6,effectiveCandela:1,gate:lit(i)?'owner':'automatic'}}))
+   const values=list.filter((_,i)=>lit(i))
+   const build=start=>refine(bins,samples,0,0,1,10,start,limit)
+   const start=limit-build(100).extra.length/4
+   const {extra,cells}=build(start)
+   assert.equal(cells.get(0),start)
+   assert.equal(extra.length,4*(limit-start))
+   assert.equal(build(start+1).cells.size,0)
+   const channels=new Set()
+   let tail=4*(1+extra[1]*extra[2]**2)
+   for(let row=4;row<4*(1+extra[1]*extra[2]**2);row+=4){
+     if(!extra[row+1])continue
+     const [full,n,day,d]=extra.subarray(row,row+4)
+     const offset=address=>Math.fround(address*4)-start*4
+     assert.equal(offset(full),tail)
+     assert.equal(offset(day),tail+(separate?n:3))
+     assert.deepEqual(Array.from(extra.subarray(tail,tail+n)),list)
+     assert.deepEqual(Array.from(extra.subarray(offset(day),offset(day)+d)),values)
+     channels.add(offset(day)%4)
+     tail+=n+(separate?d:0)
+   }
+   assert.equal(Math.ceil(tail/4)*4,extra.length)
+   if(!separate)assert.equal(channels.size,4)
+ }
+})
+
+test('a crowded day tile can use finer cells away from the player',()=>{
+ const samples=Array.from({length:340},(_,i)=>({p:{x:i%15,y:2,z:i*11%17},
+   s:{rangeM:6,effectiveCandela:1,gate:'owner'}}))
+ const list=samples.map((_,i)=>i*4),start=15000
+ const build=x=>refine(new Map([[0,list]]),samples,0,0,1,17,start,start+65536,{x,z:8})
+ const {extra}=build(65)
+ assert.equal(extra[2],4)
+ assert.equal(build(100).extra[2],2)
+ const row=4*(1+((0-extra[0])*4+1)*4+2)
+ const at=(extra[row+2]-start)*4
+ const inside=k=>Math.hypot(samples[k/4].p.x-9,samples[k/4].p.z-5)<6
+ assert.deepEqual(Array.from(extra.subarray(at,at+extra[row+3])).filter(inside),list.filter(inside))
+})
