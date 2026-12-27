@@ -167,7 +167,9 @@ export function playOn(r:Ruleset,from:State,shifts:Shifts,m:Model):Played{
     if(done()||s.phase!=='dead'||s.at<s.ready)continue
     if(s.shootout){
       const k=s.ball??'a'
-      if(!event('shot',s.line[k].active[0],{free:true,made:rng()<.35}))break
+      const shooters=r.shootoutGoal?[...s.line[k].active,...s.line[k].bench].filter(fit):s.line[k].active
+      const by=shooters[r.shootoutGoal?s.shootout[k].taken%shooters.length:0]
+      if(!event('shot',by,{free:true,made:rng()<.35}))break
       go(s.at+1000)
       continue
     }
