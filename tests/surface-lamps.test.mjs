@@ -17,7 +17,7 @@ test('every luminous finish shares a lookup with its original emitter and reach'
   const s=compile()
   assert.match(s,/#define NIGHT_LIGHTS/)
   assert.equal(s.match(/faceLamp=surfaceLens\(vPoint,m\)/g)?.length,1)
-  assert.equal(s.match(/return nightLens\(p,tag,radius\)/g)?.length,1)
+  assert.equal(s.match(/nightLenses\(p,tag,radius,m==145\.\?\.95:0\.,head,marker\)/g)?.length,1)
   assert.doesNotMatch(s,/nightWindow\(vPoint|nightFace\(/)
   // Keep all window types, including the seeded treatment on distant pages.
   assert.match(s,/m==3\.\|\|m==12\.\|\|m==47\.\|\|\(m>=29\.&&m<=32\.\)\|\|\(m>=90\.&&m<=98\.\)\|\|\(m>=158\.&&m<=161\.\)/)
@@ -30,7 +30,9 @@ test('every luminous finish shares a lookup with its original emitter and reach'
   assert.deepEqual(finishes,{
     8:[1,3.5],23:[7,2],144:[3,.18],145:[0,1],167:[7,5],169:[7,5],175:[0,1],177:[0,1],178:[7,2]
   })
-  assert.deepEqual([...s.matchAll(/nightLens\(vPoint,(\d+),([\d.]+)\)/g)].map(([,tag,r])=>[+tag,+r]),[[4,.95],[5,.95]])
+  assert.doesNotMatch(s,/nightLens\(vPoint,(?:4|5),/)
+  assert.match(s,/if\(m==145\.\)lamp.rgb=max\(max\(head,marker\),lamp.rgb\);/)
+  assert.match(s,/totalEmissiveRadiance\+=faceLamp.rgb\*2.53;/)
   bindMaterials(gfx.air)
   assert.equal(compile(),day)
 })

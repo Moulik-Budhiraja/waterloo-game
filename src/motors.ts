@@ -120,9 +120,11 @@ function clearCoat(reflection:T.Texture,night:{value:number},rain:{value:number}
               // Night tails and brake lights occupy the red lenses. The
               // white front strips switch from DRL to a brighter low beam.
               #ifdef NIGHT_LIGHTS
-              vec3 front=nightLens(wp,4,.85).rgb*smoothstep(.18,.56,diffuseColor.b)*2.88;
-              vec3 back=nightLens(wp,5,.85).rgb*3.137;
-              outgoingLight+=enabled*mix(front,back,lamps.y)+3.38*lamps.w*nightLens(wp,6,.85).rgb;
+              vec3 head,tail;
+              vec3 indicator=nightLenses(wp,6,.85,.85,head,tail).rgb;
+              vec3 front=head*smoothstep(.18,.56,diffuseColor.b)*2.88;
+              vec3 back=tail*3.137;
+              outgoingLight+=enabled*mix(front,back,lamps.y)+3.38*lamps.w*indicator;
               #else
               float low=max(overrideLow,max(smoothstep(.03,.67,night),smoothstep(.13,.73,coating)));
               float white=smoothstep(.18,.56,diffuseColor.b);

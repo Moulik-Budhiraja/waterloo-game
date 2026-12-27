@@ -126,7 +126,10 @@ vec4 surfaceLens(vec3 p,float m){
   else if(m==178.||m==23.){tag=7;radius=2.;}
   else if(m==144.){tag=3;radius=.18;}
   else return vec4(0.);
-  return nightLens(p,tag,radius);
+  vec3 head,marker;
+  vec4 lamp=nightLenses(p,tag,radius,m==145.?.95:0.,head,marker);
+  if(m==145.)lamp.rgb=max(max(head,marker),lamp.rgb);
+  return lamp;
 }
 float nightWindow(vec4 lens,float occupied){
   if(lens.a<0.)return nightGate*occupied;
@@ -920,9 +923,7 @@ const signals=`if(m==144.) {
   float on=smoothstep(.12,.65,twilight);
   float early=running*(.42+wetness*.21);
   #ifdef NIGHT_LIGHTS
-  vec3 head=nightLens(vPoint,4,.95).rgb;
-  vec3 marker=nightLens(vPoint,5,.95).rgb;
-  totalEmissiveRadiance+=max(max(head,marker),faceLamp.rgb)*2.53;
+  totalEmissiveRadiance+=faceLamp.rgb*2.53;
   #else
   totalEmissiveRadiance+=tint*mix(early,1.84+running*.69,on);
   #endif

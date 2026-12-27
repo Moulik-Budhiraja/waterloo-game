@@ -689,9 +689,12 @@ vec2 shadowRay(vec3 a,vec3 delta,vec2 walls,bool moving,float power,bool film){
   return vec2(power,1.);
 }
 float nightGain(float value){return value>=0.?value*nightGate:-value;}
-vec4 nightLens(vec3 p,int tag,float radius){
+// Running lights can share the receiver and both cell lists with the
+// primary tag. Keep three independent radii and first-hit tie breaks.
+vec4 nightLenses(vec3 p,int tag,float radius,float running,out vec3 head,out vec3 tail){
+  head=vec3(0.);tail=vec3(0.);
   if(nightEnabled==0.)return vec4(0.);
-  float best=radius*radius;
+  vec3 best=vec3(radius*radius,running*running,running*running);
   vec4 face=vec4(0.);
   for(int page=0;page<2;page++){
     bool moving=page==1;
@@ -700,16 +703,26 @@ vec4 nightLens(vec3 p,int tag,float radius){
       int k=nightIndex(bin,i,moving);
       vec3 delta=nightRead(k,moving).xyz-p;
       float d=dot(delta,delta);
-      if(d>=best)continue;
+      if(d>=max(best.x,max(best.y,best.z)))continue;
       float code=nightRead(k+3,moving).w;
-      if(int(abs(code)*.5)!=tag)continue;
-      best=d;
+      int source=int(abs(code)*.5);
+      if(source==tag){if(d>=best.x)continue;best.x=d;}
+      else if(source==4){if(d>=best.y)continue;best.y=d;}
+      else if(source==5){if(d>=best.z)continue;best.z=d;}
+      else continue;
       vec4 energy=nightRead(k+1,moving);
       float gain=energy.w==0.?0.:mod(abs(code),2.)*(code>=0.?nightGate:1.);
-      face=vec4(energy.rgb*gain,gain);
+      if(source==tag)face=vec4(energy.rgb*gain,gain);
+      else if(source==4)head=energy.rgb*gain;
+      else tail=energy.rgb*gain;
     }
   }
+  head*=nightEnabled;tail*=nightEnabled;
   return face*nightEnabled;
+}
+vec4 nightLens(vec3 p,int tag,float radius){
+  vec3 head,tail;
+  return nightLenses(p,tag,radius,0.,head,tail);
 }
 #ifdef WET_STREET
 float wetLamp(int k,bool moving,vec3 p,vec3 delta,vec4 meta,out vec4 energy,out vec3 weights,out float gain);

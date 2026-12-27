@@ -5,6 +5,7 @@ import {BufferGeometry,Float16BufferAttribute,Float32BufferAttribute,InstancedMe
 import {fixturesOnly,roomFinishes} from '../src/fixture-surfaces.ts'
 import {Graphics,Signs} from '../src/graphics.ts'
 import {Batch} from '../src/mesh.ts'
+import {bindMaterials,uniforms} from '../src/things/night-light-rendering/material.ts'
 
 test('the fixture program covers every vertex including masked faces and dormant draw ranges',()=>{
   const g=new BufferGeometry(),batch=new InstancedMesh(g,undefined,1)
@@ -142,4 +143,21 @@ test('compact interiors share the original finish bodies and the room light atla
   assert.match(room,/if\(m==169\.\)/)
   assert.doesNotMatch(furniture,/if\(m==78\.\)/)
   m.dispose()
+})
+
+test('the room bulb uses its finish lookup while the reflected ceiling still samples its own point',()=>{
+  const gfx=new Graphics(),m=gfx.material(undefined,{uniforms:{}})
+  bindMaterials(gfx.air,uniforms())
+  try{
+    for(const roomFinishes of [false,true])for(const instancing of [false,true]){
+      const s={...ShaderLib.lambert,uniforms:{},roomFinishes,instancing}
+      m.onBeforeCompile(s)
+      const source=s.fragmentShader
+      assert.match(source,/m==8\.\)\{tag=1;radius=3\.5;\}/)
+      assert.match(source,/vec4 faceLamp=surfaceLens\(vPoint,m\);[\s\S]*if\(m==8\.\)lit\+=faceLamp.rgb\*\.92;/)
+      assert.doesNotMatch(source,/nightLens\(vPoint,1,3\.5\)/)
+      assert.match(source,/nightLens\(aim,1,1\.5\).a/)
+      assert.match(source,/if\(m==8\.\)lit\+=diffuseColor.rgb\*\.92;/)
+    }
+  }finally{bindMaterials(gfx.air);m.dispose()}
 })
