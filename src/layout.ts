@@ -53,14 +53,14 @@ import {linkBuildings,type Passage,type Portal} from './links.ts'
 import {exteriorFloor} from './approach.ts'
 import {onRow,cornerShop,westBay,eastBay,frontage} from './plaza.ts'
 import {retailEntries} from './shops-plan.ts'
-import {Grid, along, bounds, clamp, distSq, insideWorld, inRing, local, midpoint, segments, wrap, type Pt, type Ring, winding} from './geo.ts'
+import {Grid, along, bounds, clamp, distSq, insideWorld, inRing, local, midpoint, segments, wrap, type Pt, type Rect, type Ring, winding} from './geo.ts'
 import type {Block,Campus,Line} from './data.ts'
 import type {Ground} from './height.ts'
 
 export type Entrance={x:number,z:number,yaw:number,w:number,t:number,edge:number,official:boolean,rise?:number,height?:number}
 export type Edge={a:Pt,b:Pt,length:number,yaw:number,x:number,z:number,door?:Entrance,party?:boolean,common?:Pt,link?:Portal,upperLink?:Portal}
 export type Layout={b:Block,edges:Edge[],doors:Entrance[],outlets?:Portal[],origin:Pt,yaw:number,size:Pt,adjoins?:Layout,sharedFloor?:number,
-  joints?:import('./joints.ts').Joint[],shellLimits?:(edge:Edge,index:number)=>Pt}
+  footprintBox?:{ring:Ring,rect:Rect},joints?:import('./joints.ts').Joint[],shellLimits?:(edge:Edge,index:number)=>Pt}
 // Surveyed buildings can share one local origin hundreds of metres
 // from the door. Measure draw distance to their actual extents instead.
 const extents=new WeakMap<Layout,ReturnType<typeof bounds>>()
@@ -128,7 +128,9 @@ export class Plan {
     for(const b of data.blocks){
       const layout=this.layout(b)
       if(!layout)continue
-      this.blocks.addBox(layout,bounds(b.p),1)
+      const rect=bounds(b.p)
+      layout.footprintBox={ring:b.p,rect}
+      this.blocks.addBox(layout,rect,1)
       this.layouts.push(layout)
     }
     for(const line of data.streets)if(['foot','bike','service','road','aisle','steps'].includes(line.type)&&!line.sky){
@@ -239,7 +241,13 @@ export class Plan {
   at(x:number,z:number){
     const row=this.blocks.at(x,z)
     if(row)for(let i=0;i<row.length;i++){
-      const l=row[i]
+      // Each wheel queries the floor several times a frame. The 25 m
+      // grid can include a whole block of shops next to the road.
+      const l=row[i],box=l.footprintBox
+      if(box&&box.ring===l.b.p){
+        const r=box.rect
+        if(x<r[0]||z<r[1]||x>r[2]||z>r[3])continue
+      }
       if(!l.b.lifted&&footprint(l.b,x,z))return l
     }
   }
