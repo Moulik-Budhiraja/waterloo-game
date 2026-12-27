@@ -7,6 +7,8 @@ import {resolve,sep} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {chromium} from 'playwright-core'
 import {withViewBuild} from '../../build.mjs'
+import {products} from '../../../src/things/crafting-system/catalogue.ts'
+import {rangeBeacon} from '../../../src/things/electronics-bench/beacon.ts'
 import {engWorld,engYaw} from '../../../src/eng-plan.ts'
 
 async function install({player,yaw,milestone}){
@@ -20,6 +22,7 @@ async function install({player,yaw,milestone}){
   p.teleport(player[0],room.y,player[1],yaw)
   chase.distance=2.7;chase.place(yaw,.27);update(0,true);update(0,true);render()
   const d=discoveryQA,s=sedraQA,e=electronicsQA,{c,inv,qa}=s,actor='player'
+  const initialPositions=milestone===3?d.position().filter(p=>p.registered):[]
   let id=await s.mount(true,'solder'),bench=s.bench,printer=false
   s.service.access(true);s.service.setPower(id,true)
   await e.loading
@@ -37,7 +40,7 @@ async function install({player,yaw,milestone}){
     })
   }
   let speaker
-  if(milestone!==2)supply()
+  if(milestone===1)supply()
   function aim(){
     const v=speaker??bench.point
     cam.copy(normal);cam.lookAt(v.x,v.y,v.z);cam.updateMatrixWorld(true)
@@ -78,8 +81,8 @@ async function install({player,yaw,milestone}){
     if(stock.status!=='committed')throw Error(stock.reason)
     return id
   },advance(ms){
-    for(let n=ms;n>0;n-=10){const dt=Math.min(n,10)/1000;qa.advance(dt);if(milestone===2)d.advance(dt);if(printer)printingQA.advance(dt);else e.advance(dt)}
-    bench.draw();if(!printer)e.draw();if(milestone!==2)d.advance(ms/1000);window.workbenchQA?.update()
+    for(let n=ms;n>0;n-=10){const dt=Math.min(n,10)/1000;qa.advance(dt);if(milestone>=2)d.advance(dt);if(printer)printingQA.advance(dt);else e.advance(dt)}
+    bench.draw();if(!printer)e.draw();if(milestone===1)d.advance(ms/1000);window.workbenchQA?.update()
   },sight(){
     const loc={city:'waterloo',room:'E5',level:1},eye={x:p.x,y:p.y+1.6,z:p.z}
     return d.sight({kind:'world',revision:1,front:true,loaded:true,present:true,awake:true,eye,point:{...eye,z:p.z+1},
@@ -90,7 +93,7 @@ async function install({player,yaw,milestone}){
       changes:[{id:item.id,kind:'move',place:{actor,slot:'pocket1'}}]}
     return inv.commit({...q,expected:inv.preview(q).expected}).status
   }}})
-  return {id,point:bench.point,pose:camera('C'),winner:aim(),audit:d.audit(),sky:waterloo.value.sky,minute:waterloo.value.minute}
+  return {id,initialPositions,point:bench.point,pose:camera('C'),winner:aim(),audit:d.audit(),sky:waterloo.value.sky,minute:waterloo.value.minute}
 }
 
 export async function replay(page,out,milestone=1,mode='bench',touch=false){
@@ -144,16 +147,249 @@ export async function replay(page,out,milestone=1,mode='bench',touch=false){
     }
     if(id!=='attempt'&&id!=='retry'&&id!=='study')await advance(40)
   }
-  if(milestone===2){
+  if(milestone>=2){
     const qa=(name,...args)=>page.evaluate(([name,args])=>discoveryQA[name](...args),[name,args])
     await qa('load')
     const chat=async(label,touch=false)=>{
       const button=page.locator('[data-control="'+label+'"]:visible')
+      await button.scrollIntoViewIfNeeded()
       if(touch){
         const box=await button.boundingBox()
         await fingers.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:box.x+box.width/2,y:box.y+box.height/2}]})
         await advance(40);await fingers.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
       }else{await button.focus();await page.keyboard.down('Enter');await page.keyboard.up('Enter')}
+    }
+    const compare=async(view,active=false,track='track')=>{
+      const result=await page.evaluate(({view,active})=>{
+        const {renderer}=walk,gl=renderer.getContext(),w=gl.drawingBufferWidth,h=gl.drawingBufferHeight
+        fixture.camera(view)
+        const read=()=>{
+          walk.render()
+          const {calls,triangles,textures}=walk.info()
+          return {calls,triangles,textures}
+        }
+        const savedDetail=courtDetail.full
+        function pixels(full){
+          courtDetail.full=full;discoveryQA.detail(true)
+          const stats=read(),rgb=new Uint8Array(w*h*4)
+          gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,rgb)
+          return {stats,rgb}
+        }
+        const pairs=[]
+        for(const shadows of [false,true]){
+          renderer.shadowMap.enabled=shadows
+          courtDetail.full=true
+          discoveryQA.detail(false)
+          read()
+          const off=read()
+          discoveryQA.detail(true)
+          read()
+          const a=pixels(true),b=pixels(false)
+          let max=0,lit=0
+          for(let i=0;i<a.rgb.length;i++)if(i%4<3){
+            max=Math.max(max,Math.abs(a.rgb[i]-b.rgb[i]))
+            lit+=Number(a.rgb[i]>8)
+          }
+          pairs.push({shadows,off,on:a.stats,max,lit,active})
+        }
+        renderer.shadowMap.enabled=false
+        courtDetail.full=savedDetail;discoveryQA.detail(true)
+        fixture.camera('C')
+        return pairs
+      },{view,active})
+      write((active?track:'idle')+'-'+view,result)
+      for(const {off,on,max,lit} of result){
+        assert(lit>100000&&max<=1,JSON.stringify(result))
+        if(!active)assert.deepEqual(on,off)
+        assert(on.triangles-off.triangles<=4000&&on.calls-off.calls<=6)
+      }
+    }
+    if(mode==='directory'){
+      await page.evaluate(()=>sedraQA.ctx.city.numbers.place({place:'E5',level:1,grade:1,x:walk.p.x,y:walk.p.y,z:walk.p.z})&&true)
+      await page.keyboard.press('p')
+      await chat('Projects')
+      await chat('Meet the tutors')
+      await page.waitForSelector('[data-control="electronics · Sam"]:visible')
+      console.log('directory',await page.locator('#phonePanel').innerText())
+      await page.screenshot({path:resolve(out,'directory.jpg')})
+      await chat('electronics · Sam')
+      console.log('visit',await page.locator('#phonePanel').innerText())
+      await page.screenshot({path:resolve(out,'visit.jpg')})
+      const location=await page.evaluate(()=>{
+        const {ctx}=sedraQA,r=walk.residents.service,id='p0160'
+        ctx.city.close()
+        const a=r.get(id).assignments.find(a=>a.provider==='project-meetings')
+        const [place,x,z]=JSON.parse(a.place),{p,rooms,chase,update,render}=walk
+        rooms.reset()
+        p.teleport(x+35,ctx.physics.height(x+35,z),z,Math.PI/2)
+        for(let i=0;i<4;i++){discoveryQA.advance(.01);update(.01,true)}
+        const y=ctx.physics.height(x,z),stop=ctx.city.stops.find(s=>s.place===place)
+        const dx=x-stop.x,dz=z-stop.z
+        const yaw=Math.atan2(dx,dz)
+        p.teleport(x+dx,ctx.physics.height(x+dx,z+dz),z+dz,yaw)
+        chase.distance=2.7;chase.place(yaw,.27)
+        for(let i=0;i<4;i++){discoveryQA.advance(.01);update(.01,true)}
+        chase.camera.lookAt(x,y+1.2,z);chase.camera.updateMatrixWorld(true)
+        render();discoveryQA.present(yaw)
+        return {x,y,z,place,dx,dz,p:[p.x,p.y,p.z],state:r.current(id),winner:walk.controls.arbitration.service.current().interact?.key}
+      })
+      console.log('location',location);write('location',location)
+      await page.screenshot({path:resolve(out,'outdoor.jpg')})
+      assert.match(location.winner,/\/greet$/)
+      await page.keyboard.press('e')
+      await chat('Workshop classes')
+      await chat('bike tail light')
+      await chat('Join')
+      await advance(2300)
+      write('outdoor-steps',await page.evaluate(()=>discoveryQA.steps))
+      console.log('result',await page.evaluate(()=>discoveryQA.service.journal('player')))
+      await page.evaluate(()=>walk.render())
+      await page.screenshot({path:resolve(out,'lesson.jpg')})
+      assert.equal(await page.evaluate(()=>discoveryQA.service.journal('player')[0]?.product),'bike-tail-light')
+      return
+    }
+    if(mode==='samples'){
+      for(const product of ['desk-fan','portable-radio','alarm-clock','line-following-robot','doorbell','bike-tail-light']){
+        const unit=await qa('sample',setup.id,product)
+        assert.match(await edge(touch),/\/inspect$/)
+        for(const item of ['samples','sample-0','study'])await select(item,touch)
+        for(let i=0;i<4;i++){
+          await advance(i?600:500)
+          const detail=await qa('measure')
+          console.log(product,i,detail?.gripError,detail?.triangles)
+          assert(detail&&detail.gripError<=.02&&detail.triangles<=2000,product+' contact '+i)
+          if(i===3)await capture(product,['joint'])
+        }
+        await advance(100)
+        assert.equal(await page.evaluate(id=>sedraQA.inv.get(id),unit),undefined)
+        assert.equal((await call('record')).journal.at(-1).product,product)
+      }
+      return
+    }
+    if(mode==='cost'){
+      const positions=await qa('position')
+      assert.equal(new Set(positions.map(p=>p.id)).size,80)
+      for(const p of positions)if(p.registered)assert.deepEqual(p.actual,[p.city,p.level,p.family])
+      write('positions',positions)
+      for(const pose of ['C','W'])await compare(pose)
+      assert.equal(await qa('pair'),'committed')
+      await call('speaker',await qa('encounter'))
+      for(const [i,project] of ['robotics','aerial','autonomy'].entries()){
+        await page.evaluate(({i,project})=>discoveryQA.service.bindRoster('comp-design-teams',i+1,
+          [{resident:'p0026',project,role:'maker'}])&&true,{i,project})
+        await edge()
+        await chat('What are you making?')
+        await chat('Could you show me?')
+        await advance(2300)
+        const row=await call('record')
+        assert.equal(row.journal.length,i+1)
+        for(const pose of ['C','W'])await compare(pose,true,project)
+        await advance(100)
+      }
+      const result=await page.evaluate(keys=>{
+        const s=discoveryQA.service,c=sedraQA.c
+        const actual=[...new Set(c.requirements('player').map(r=>r.product))]
+        for(const product of actual)if(s.read('player',product)!=='known'){
+          const owner='web-browser-and-sites'
+          const off=s.bindSources(owner,1,[{id:'proof',kind:'plan',product,revision:1,access:()=>true,foreground:()=>true}])
+          const session=s.openPlan({owner,id:'proof',revision:1})
+          if(!session?.advance(0))throw Error(product)
+          off()
+        }
+        const batches=[]
+        for(let j=0;j<6;j++){
+          let matched=0
+          const start=performance.now()
+          for(let i=0;i<100000;i++)matched+=Number(s.read('player',keys[i%keys.length])==='known')
+          batches.push({matched,ms:performance.now()-start})
+        }
+        return {products:keys.length,additions:actual.filter(id=>!keys.includes(id)),batches,median:batches.slice(1).map(b=>b.ms).sort((a,b)=>a-b)[2]}
+      },[...products,rangeBeacon].map(p=>p.id))
+      write('reads',result)
+      console.log('Cached reads',result)
+      assert.equal(result.products,301)
+      assert(result.median<50&&result.batches.every(b=>b.matched===100000))
+      return
+    }
+    if(milestone===3){
+      const web=mode==='plan',book=mode==='manual'
+      if(web){
+        await capture('arrival')
+        const phone=await page.evaluate(()=>{
+          const mobile=sedraQA.ctx.city.numbers
+          mobile.place({place:'E5',level:1,grade:1,x:walk.p.x,y:walk.p.y,z:walk.p.z})
+          return mobile.phone.status()
+        })
+        write('network',phone)
+        await page.keyboard.press('p')
+        await chat('Projects',touch)
+        console.log('Phone',await page.evaluate(()=>[sedraQA.ctx.city.message,sedraQA.ctx.city.panel.dataset.page,sedraQA.ctx.city.numbers.phone.status()]))
+        await page.locator('#phonePanel input[type=search]').fill('visibility')
+        await chat('Search',touch)
+      }else{
+        assert.equal(await qa('pair',0),'committed')
+        await call('speaker',await qa('encounter'))
+        await capture('arrival')
+        if(book){
+          await qa('borrow')
+          await call('aim')
+          await qa('primary',true,touch);await advance(40);await qa('primary',false,touch)
+        }else{
+          assert.match(await edge(touch),/\/greet$/)
+          await chat('Workshop classes',touch)
+        }
+      }
+      await capture('index')
+      await chat('bike tail light',touch)
+      if(!book&&!web){
+        await capture('booking')
+        await chat('Join',touch)
+      }
+      if(!web){
+        await advance(book?340:2290)
+        assert.equal((await call('record')).journal.length,0)
+        await capture('before',book?['C','W','maker']:['maker'])
+        if(!touch)for(const pose of ['C','W'])await compare(pose,true,mode)
+        await advance(10)
+      }else await page.waitForFunction(()=>discoveryQA.service.journal('player').length===1)
+      const result=await capture('learned',web||book?['C','W']:['C','W','maker'])
+      assert.equal(result.journal[0].product,'bike-tail-light')
+      assert.equal(result.journal.length,1)
+      assert.equal(result.rows.length,2)
+      assert.equal(result.points,0)
+      assert.equal(result.stock.length,0)
+      assert.equal(result.social.visits,0)
+      if(!web&&!book)await advance(100)
+      else await page.keyboard.press('Escape')
+      await page.evaluate(()=>walk.things.flush())
+      write('final',await call('record'))
+      if(mode==='class'){
+        await qa('encounter',false);await call('speaker',null)
+        await page.emulateMedia({reducedMotion:'reduce'})
+        assert.match(await edge(touch),/\/inspect$/)
+        await page.waitForFunction(()=>document.querySelector('.workbench aside canvas'))
+        const preview=await page.evaluate(()=>{
+          const before=courtDetail.full,frames=[]
+          for(const full of [true,false]){
+            courtDetail.full=full
+            workbenchQA.seekPreview(0)
+            const canvas=document.querySelector('.workbench aside canvas')
+            frames.push(canvas.getContext('2d').getImageData(0,0,320,320).data)
+          }
+          courtDetail.full=before
+          let max=0,lit=0
+          for(let i=0;i<frames[0].length;i++)if(i%4<3){
+            max=Math.max(max,Math.abs(frames[0][i]-frames[1][i]))
+            lit+=Number(frames[0][i]>8)
+          }
+          return {...discoveryQA.audit(),max,lit}
+        })
+        write('preview',preview)
+        assert(preview.max<=1&&preview.lit>1000&&preview.triangles===224&&preview.calls===3)
+        await capture('known')
+        await page.keyboard.press('Escape')
+      }
+      return
     }
     if(mode==='bench'||mode==='interrupt'){
       const unit=await qa('sample',setup.id)
@@ -203,6 +439,7 @@ export async function replay(page,out,milestone=1,mode='bench',touch=false){
         console.log('Study',i,measured)
         assert(measured?.gripError<=.02)
         assert.deepEqual(measured.tip,measured.joint)
+        if(i===3&&!touch&&mode==='bench')for(const pose of ['C','W'])await compare(pose,true,mode)
         contacts.push(measured)
         await capture('contact-'+i,i===3?['C','W','side','joint']:['side','joint'])
         assert(measured)
@@ -335,9 +572,15 @@ export async function replay(page,out,milestone=1,mode='bench',touch=false){
 
 if(import.meta.url===pathToFileURL(process.argv[1]).href){
   const out=resolve(process.argv[3]??'.')
-  if(!['1','2'].includes(process.argv[2])||out===process.cwd()||out.startsWith(process.cwd()+sep))throw Error('Pass 1 or 2 and a fresh output directory outside source')
+  if(!['1','2','3'].includes(process.argv[2])||out===process.cwd()||out.startsWith(process.cwd()+sep))throw Error('Pass 1, 2 or 3 and a fresh output directory outside source')
   mkdirSync(out)
   writeFileSync(resolve(out,'isolated.log'),execFileSync(process.execPath,['--test','src/things/recipe-discovery/discovery.test.mjs','src/things/recipe-discovery/lessons.test.mjs']))
+  if(process.argv[2]==='3'){
+    writeFileSync(resolve(out,'audit.log'),execFileSync(process.execPath,['tools/world/findings/spec-recipe-discovery/audit.mjs']))
+    writeFileSync(resolve(out,'coverage.log'),execFileSync(process.execPath,['tools/things/recipe-discovery/coverage.mjs']))
+    // Fail before copying a city-sized public tree when the build cannot run.
+    ;(await import('../localized-text-system/inventory.mjs')).report()
+  }
   await withViewBuild(out,async root=>{
     const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
     let browser
@@ -353,13 +596,14 @@ if(import.meta.url===pathToFileURL(process.argv[1]).href){
       await page.goto(line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa#platform5')
       await page.waitForFunction(()=>window.walk?.things.ready&&document.body.classList.contains('ready')&&+getComputedStyle(document.querySelector('#loading')).opacity===0,null,{timeout:90000})
       await replay(page,out)
-      if(process.argv[2]==='2')for(const mode of ['bench','maker','rover','interrupt'])for(const touch of [false,true]){
+      if(+process.argv[2]>=2)for(const mode of ['bench','maker','rover','interrupt',...process.argv[2]==='3'?['class','manual','plan','cost','samples','directory']:[]])for(const touch of [false,true]){
+        if((mode==='cost'||mode==='samples'||mode==='directory')&&touch)continue
         const dir=resolve(out,mode+(touch?'-touch':''))
         mkdirSync(dir)
         await page.evaluate(()=>localStorage.clear())
         await page.reload()
         await page.waitForFunction(()=>window.walk?.things.ready&&document.body.classList.contains('ready')&&+getComputedStyle(document.querySelector('#loading')).opacity===0,null,{timeout:90000})
-        await replay(page,dir,2,mode,touch)
+        await replay(page,dir,['class','manual','plan','cost','samples','directory'].includes(mode)?3:2,mode,touch)
       }
     }finally{await browser?.close();server.kill()}
   })

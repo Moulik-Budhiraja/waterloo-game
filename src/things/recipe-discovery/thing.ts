@@ -1,3 +1,5 @@
+import {sites,catalogue} from '../makerspace-equipment/sites.ts'
+import {search} from './projects.ts'
 import {liveLessons} from './live.ts'
 import {controls} from './fixture.ts'
 import {Box3,Raycaster,Vector3} from 'three'
@@ -41,7 +43,7 @@ function setup(ctx:Context){
   ctx.onCleanup(store.watch('resident-model',s=>{if(!detached&&s.status==='durable')runtime.settle()}))
   live.attach(runtime)
   menu=page(ctx,c,d,runtime.school!,live.art)
-  function advance(dt=0){runtime.school!.advance(dt);menu.update(dt)}
+  function advance(dt=0){live.checkLoan();runtime.school!.advance(dt);runtime.library.advance(dt);menu.update(dt)}
   function held():Perception|undefined{
     const selected=inventory.get(inventory.selection(actor))
     if(!selected?.grip||selected.holder!==actor||selected.def.kind!==lamp)return
@@ -74,8 +76,18 @@ function setup(ctx:Context){
       seekPreview:(dt:number)=>{angle:number,held:number,loading:boolean,failed:boolean}}}).workbenchQA
     const source=d.register('fixture',1,[{id:'lens',product:lamp,observe:()=>observation}])
     const qa={...controls(ctx,live,inventory,c),service:d,trace,detach(){menu.close();menu.remove();detached=true;runtime.dispose()},reset(){menu.close();trace.length=0},mount:()=>menu,
+      source:(term:string)=>search(c,term).map(p=>({name:p.name,subject:p.routes[0].discipline})),
+      page:(state:Partial<typeof live.fixture>)=>Object.assign(live.fixture,state),
+      position:()=>sites.flatMap(catalogue).map(({id,city,level,family})=>{
+        const station=c.station(id)
+        return {id,city,level,family,registered:!!station,actual:station&&[station.place.city,station.place.level,station.family]}
+      }),
+      // These parts have one geometry at every distance. Never replace the
+      // gameplay camera when comparing the full and reduced renderer passes.
+      detail:(show=true)=>{live.show(show);return show?live.measure():undefined},
       pin:(station:string,ids:string[])=>d.quote(actor,station,ids),
       present:(yaw:number)=>ctx.controls.arbitration?.present(yaw,true),
+      primary:(down:boolean,touch=false)=>ctx.controls.arbitration?.edge('primary',down,touch?'touch':'Mouse0',touch?'touch':'mouse'),
       edge:(down:boolean,touch=false)=>ctx.controls.arbitration?.edge('interact',down,touch?'touch':'KeyE',touch?'touch':'keyboard'),
       advance,sight(view:Perception){observation=view;return source.sight(actor,'lens')},
       injectFault(type:string){if(type==='hold')preview().resolveModel('hold')

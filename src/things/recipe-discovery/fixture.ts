@@ -43,10 +43,10 @@ export function controls(ctx:Context,live:ReturnType<typeof liveLessons>,inv:Inv
   ctx.onCleanup(clear)
   return {stage:(patch:Partial<typeof f>)=>Object.assign(f,patch),roster:(member:boolean)=>{f.member=member},
     measure:live.measure,steps:live.trace,load:live.art.load,
-    sample(station:string){
+    sample(station:string,product=lamp){
       const s=c.station(station)!,serial=inv.serial(producer),unit=itemId(producer,key('specimen',serial),1)
       const q:Request={producer,serial,actor,minute:r.minute(),expected:{},changes:[{kind:'issue',id:unit,owner:actor,
-        place:{parent:s.input.unit,slot:s.input.slot},def:{...c.result(lamp)!.def,use:producer},cause:'fixture gift'}]}
+        place:{parent:s.input.unit,slot:s.input.slot},def:{...c.result(product)!.def,use:producer},cause:'fixture gift'}]}
       const preview=inv.preview(q)
       if(preview.status!=='valid')throw Error(preview.status)
       q.expected=preview.expected
@@ -62,6 +62,12 @@ export function controls(ctx:Context,live:ReturnType<typeof liveLessons>,inv:Inv
       const result=r.commit(tag,serial+1,{[id]:r.get(id)!.revision},[
         {kind:'relationship',id,to:actor,met:true,delta:{liking,trust}}])
       return result.status
+    },
+    borrow(){
+      const who=person
+      if(!who)return
+      const valid=()=>person===who&&r.forBody(who)===id&&!f.door&&within(p.x-who.group.position.x,p.y-who.group.position.y,p.z-who.group.position.z)
+      live.talk({teacher:id,encounter:'reference',live:valid,consent:()=>f.consent,free:()=>f.free},who,[],valid,undefined,true)
     },
     encounter(show=true){
       clear()

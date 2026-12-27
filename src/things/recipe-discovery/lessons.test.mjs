@@ -8,12 +8,16 @@ import {relationships} from '../relationships/index.ts'
 import {createDiscovery,accepts} from './index.ts'
 import {within} from './lessons.ts'
 import {teacher,rover,lamp,studySource} from './receipts.ts'
+import {rangeBeacon} from '../electronics-bench/beacon.ts'
+import {products} from '../crafting-system/catalogue.ts'
+import {article,joints,teams,publicDesign} from './projects.ts'
 import {identity} from './record.ts'
+import {volunteers,freeAt} from './volunteers.ts'
 
 const actor='player',maker='p0026',station='E5',minute=29855040,unit=itemId(station,'bench')
 const place={anchor:station,room:station,city:'waterloo',level:1}
 const source={...town,people:town.people.filter(p=>p.id===maker),edges:[],fleet:[],households:town.households.filter(h=>h.members.includes(maker)).map(h=>({...h,members:[maker],vehicles:[]}))}
-function fixture({saved,liking=1,trust=0,reverse=0,confirmed,confirmedSocial}={}){
+function fixture({beacon=false,saved,liking=1,trust=0,reverse=0,confirmed,confirmedSocial}={}){
   const inv=createInventory(saved?.inv,()=>true),r=createResidents(minute,source,saved?.r),rel=relationships(r)
   const state={sight:true,active:true,free:true,consent:true,member:true,tutor:true,gap:0,door:false,permission:true,body:maker,x:1.2,y:0}
   const events=[]
@@ -25,6 +29,7 @@ function fixture({saved,liking=1,trust=0,reverse=0,confirmed,confirmedSocial}={}
     ]).status,'committed')
   }
   const test=createCrafting({inventory:inv,minute:r.minute,seed:37,clear:()=>!state.door}),c=test.service
+  if(beacon)c.registerRecipes('electronics-bench',1,[rangeBeacon])
   const bins={input:bin([500,450,140],5000,8),output:{...bin([400,300,150],2000,1),separate:true}}
   inv.register(station,1,{units:[{key:'bench',owner:'team',place:{anchor:station,offsite:true},
     def:{fixed:true,kind:'store',mass:48000,size:[1200,1350,750],bins}}]})
@@ -42,14 +47,14 @@ function fixture({saved,liking=1,trust=0,reverse=0,confirmed,confirmedSocial}={}
     const serial=r.serial('hello')+1,encounter=key('hello',serial)
     const opening={kind:'opening',actor,subject:maker,encounter,minute,fact:encounter,receipt:encounter}
     assert.equal(rel.apply('hello',serial,{[maker]:r.get(maker).revision},[opening]).status,'committed')
-    assert(d.school.open({teacher:maker,encounter,live:()=>state.body===maker&&!state.door&&within(state.x,state.y,0),
+    assert(d.school.open(state.meeting={teacher:maker,encounter,live:()=>state.body===maker&&!state.door&&within(state.x,state.y,0),
       consent:()=>state.consent,free:()=>state.free}))
     return encounter
   }
   const sample=itemId('crafting-system','gift',1)
-  function issue(){
+  function issue(product=lamp){
     const q={producer:'crafting-system',serial:inv.serial('crafting-system'),actor,minute,expected:{},
-      changes:[{kind:'issue',owner:actor,id:sample,place:{parent:unit,slot:'input'},def:c.result(lamp).def,cause:'gift'}]}
+      changes:[{kind:'issue',owner:actor,id:sample,place:{parent:unit,slot:'input'},def:c.result(product).def,cause:'gift'}]}
     assert.equal(inv.commit({...q,expected:inv.preview(q).expected}).status,'committed')
   }
   const study=()=>s.study(actor,station,sample)
@@ -319,4 +324,235 @@ test('4 · unknown salvage source denies study without falling back to destructi
   assert.equal(w.study().status,'ready')
   w.d.dispose()
   assert(w.state.closed)
+})
+
+function page(w,kind='plan',product=lamp,state={}){
+  const source={actor,owner:'test',copy:'reference',revision:1,product,access:()=>!state.away,
+    foreground:()=>!state.hidden,release:()=>state.closed=true,pose:t=>state.t=t}
+  return kind==='manual'?w.d.library.readSpread(source):w.d.library.openPlan(source)
+}
+function join(w,product=lamp){
+  w.greet()
+  const s=w.state
+  return w.s.attend(s.meeting,product,{reserve:()=>!s.taken&&(s.taken=true),valid:()=>!s.lost,release:()=>s.taken=false})
+}
+
+test('6 · class attendance, booking, cancellation and retry without private visit',()=>{
+  for(const fault of [{lost:true},{sight:false},{free:false},{active:false},{body:'other'}]){
+    const w=fixture({liking:0})
+    w.state.lost=true
+    assert.equal(join(w).status,'refused')
+    w.state.lost=false
+    assert.equal(join(w).status,'started')
+    w.advance(2.29)
+    const old={...w.state}
+    Object.assign(w.state,fault);w.advance(.01)
+    assert.equal(w.state.taken,false)
+    assert.equal(w.s.read(actor,lamp),'hidden')
+    Object.assign(w.state,old,{taken:false})
+    assert.equal(join(w).status,'started')
+    w.advance(2.3)
+    assert.equal(w.s.read(actor,lamp),'known')
+    assert.equal(w.r.serial(teacher),0)
+    assert.equal(w.c.practice(actor,'electronics').points,0)
+    assert.equal(w.c.list(actor,station).length,2)
+    w.advance(.1)
+    assert.equal(w.state.taken,false)
+    assert.equal(fixture({saved:w.save()}).s.read(actor,lamp),'known')
+  }
+})
+
+test('6 · wrong spread, early return, broken connection, background and stale response',()=>{
+  const w=fixture(),state={hidden:true}
+  assert(w.s.search('visibility').includes('bike tail light'))
+  assert.equal(page(w,'plan',lamp,{away:true}),undefined)
+  let session=page(w,'manual',lamp,state)
+  assert.equal(session.advance(.34),false)
+  state.away=true
+  assert.equal(session.advance(.01),false)
+  assert(state.closed)
+  state.away=false
+  session=page(w,'manual',lamp,state)
+  assert.equal(session.advance(.35),false)
+  const stale=page(w,'plan',lamp,state)
+  assert.equal(stale.advance(0),false)
+  stale.close();state.hidden=false
+  assert.equal(stale.advance(0),false)
+  assert.equal(session.advance(.1),false)
+  assert.equal(w.s.journal(actor).length,0)
+  assert(page(w,'plan').advance(0))
+  assert(page(w,'manual').advance(.35))
+  assert.equal(w.events.filter(e=>e.type==='learned').length,1)
+  const saved=w.save()
+  assert(accepts(saved.d))
+  const restored=fixture({saved})
+  restored.state.permission=false
+  assert.equal(restored.s.read(actor,lamp),'known')
+  assert(!restored.c.availability(actor,station).permitted)
+  assert.match(restored.s.journal(actor)[0].transcript,/red ribs/)
+  saved.d.facts[0].minute++
+  assert(!accepts(saved.d))
+})
+
+test('7 · independent retirement and recovery for all six intact specimens',()=>{
+  for(const product of joints.keys()){
+    const w=fixture()
+    w.issue(product)
+    const offer=w.study()
+    assert.equal(offer.grams,w.c.result(product).def.mass)
+    assert.equal(offer.begin().status,'started')
+    w.advance(2.29);assert(w.inv.get(w.sample))
+    w.advance(.11)
+    assert.equal(w.inv.get(w.sample),undefined)
+    assert.equal(w.s.read(actor,product),'known')
+    assert.equal(fixture({saved:w.save()}).s.read(actor,product),'known')
+  }
+})
+
+test('7 · three exclusive teams and six private routes, no indirect teaching',()=>{
+  for(const [id,project] of teams){
+    const w=fixture()
+    for(const kind of ['manual','plan'])assert.equal(page(w,kind,id),undefined)
+    assert.equal(join(w,id).status,'refused')
+    const roster=role=>[{resident:maker,project,role}]
+    w.s.bindRoster('comp-design-teams',1,roster('visitor'))
+    assert.equal(w.s.read(maker,id),'hidden')
+    w.s.bindRoster('comp-design-teams',2,roster('maker'))
+    assert.equal(w.show(id),'started')
+    w.advance(2.29)
+    w.s.bindRoster('comp-design-teams',3,[])
+    assert.equal(w.s.read(actor,id),'hidden')
+    w.s.bindRoster('comp-design-teams',4,roster('maker'))
+    assert.equal(w.show(id),'started')
+    w.advance(2.4)
+    w.s.bindRoster('comp-design-teams',5,[])
+    assert.equal(w.s.read(maker,id),'hidden')
+    assert.equal(fixture({saved:w.save()}).s.read(actor,id),'known')
+  }
+})
+
+test('7 · removable product, all public sources, no goods or practice',()=>{
+  const sample=fixture()
+  assert.equal(sample.s.search('').length,297)
+  const remove=sample.c.registerRecipes('electronics-bench',1,[rangeBeacon])
+  assert.equal(sample.s.search('').length,298)
+  const extra={...rangeBeacon,id:'test-beacon',name:'Trial gauge',effect:{...rangeBeacon.effect,by:2},def:{...rangeBeacon.def,kind:'test-beacon'}}
+  const off=sample.c.registerRecipes('test',1,[extra])
+  assert.equal(sample.s.search('').length,299)
+  const pending=page(sample,'plan',extra.id)
+  off()
+  assert(!pending.advance(0))
+  assert.equal(sample.s.search('').length,298)
+  remove()
+  let count=0
+  for(const p of [...products,rangeBeacon].filter(publicDesign)){
+    assert(article(p).length>=6)
+    for(const kind of ['manual','plan','class','maker']){
+      const w=fixture({beacon:true})
+      w.s.bindRoster('comp-design-teams',1,[{resident:maker,project:p.routes[0].discipline,role:'maker'}])
+      if(kind==='maker'||kind==='class'){
+        assert.equal(kind==='maker'?w.show(p.id):join(w,p.id).status,'started',p.id)
+        w.advance(2.4)
+      }else assert(page(w,kind,p.id).advance(.35))
+      assert.equal(w.s.journal(actor).length,1)
+      assert.equal(w.s.read(actor,p.id),'known',p.id)
+      assert.equal(w.c.practice(actor,p.routes[0].discipline).points,0)
+      assert.equal(w.inv.contents(unit).length,0)
+      w.d.dispose()
+      count++
+    }
+  }
+  assert.equal(count,1192)
+})
+
+test('6 · scoped provider handoff cancels pending pages and rejects stale or foreign references',()=>{
+  const {s,d}=fixture()
+  const owner='web-browser-and-sites',ref={owner,id:'spread',revision:1}
+  const row={id:'spread',kind:'plan',product:lamp,revision:1,access:()=>true,foreground:()=>true}
+  assert.equal(s.openPlan(ref),undefined)
+  assert.throws(()=>s.bindSources('foreign',1,[row]))
+  assert.throws(()=>s.bindSources(owner,1,[row,{...row,id:'private',product:rover}]))
+  assert(!d.library.browser())
+  const remove=s.bindSources(owner,1,[row])
+  assert(d.library.browser())
+  assert.equal(remove,s.bindSources(owner,1,[row]))
+  assert.throws(()=>s.bindSources(owner,1,[{...row,product:'reading-light'}]))
+  assert.throws(()=>s.bindSources(owner,3,[row]))
+  assert.equal(s.readSpread(ref),undefined)
+  const pending=s.openPlan(ref)
+  const stop=s.bindSources(owner,2,[row])
+  remove()
+  assert.equal(pending.advance(0),false)
+  assert(!s.openPlan(ref))
+  assert.equal(s.read(actor,lamp),'hidden')
+  assert(s.openPlan({...ref,revision:2}).advance(0))
+  stop();stop()
+  assert(!d.library.browser())
+  assert.equal(s.read(actor,lamp),'known')
+  assert.throws(()=>s.bindSources('collect-recipes',1,[{...row,kind:'manual'}]))
+})
+
+test('6 · each source survives travel to a Kitchener bench without granting membership',()=>{
+  for(const kind of ['manual','plan','class']){
+    const w=fixture()
+    if(kind==='class'){
+      assert.equal(join(w).status,'started')
+      w.advance(2.4)
+    }else assert(page(w,kind).advance(.35))
+    const saved=w.save(),inv=createInventory(saved.inv,()=>true)
+    const run=createCrafting({inventory:inv,minute:()=>minute,seed:37,clear:()=>true}),c=run.service
+    const d=createDiscovery({inventory:inv,craft:c,minute:()=>minute,saved:saved.d})
+    const id='kitchener/kwartzlab/2/1/solder-1',place={anchor:id,city:'kitchener',room:'kwartzlab',level:2}
+    c.registerActor(actor,{read:()=>({...place,feet:{x:0,y:0,z:.8},ready:true})})
+    let member=true
+    c.registerStation({id,family:'electronics-bench',place,base:{x:0,y:0,z:0},point:{x:0,y:1.05,z:0},
+      slots:1,equipment:unit,tools:[{id:'tool',capability:'soldering',level:1,powered:true}],
+      input:{unit,slot:'input'},output:{unit,slot:'output'},sample:()=>({power:true,permitted:member,open:true})})
+    for(const material of ['led-strip','battery-pack'])
+      assert.equal(c.supply(actor,material,material,actor,{parent:unit,slot:'input'},'fixture').status,'committed')
+    const preview=c.preview(actor,id,key(lamp,'solder'))
+    assert(preview.plan)
+    member=false
+    assert.equal(c.start(preview.plan,c.nextStart(actor)).status,'refused')
+    assert.equal(d.service.read(actor,lamp),'known')
+    assert.equal(c.practice(actor,'electronics').points,0)
+    d.dispose()
+  }
+})
+
+test('7 · inferred roster survives reload, respects other appointments and replaces a vacancy',()=>{
+  const r=createResidents(minute,town)
+  const roles=volunteers(r),id=roles.electronics
+  assert.equal(id,'p0160')
+  assert.equal(new Set(Object.values(roles.groups).flat()).size,13)
+  assert.deepEqual(volunteers(r,roles),roles)
+  assert(freeAt(r,id,minute,minute+60,720))
+  const value={provider:'campus',key:'lab',primary:true,start:minute+45,end:minute+120,duty:'student',place:'E5'}
+  assert.equal(r.commit('campus',1,{[id]:0},[{kind:'assignment',id,value}]).status,'committed')
+  assert(!freeAt(r,id,minute,minute+60,720))
+  assert(freeAt(r,id,minute,minute+45,720))
+  assert.equal(r.commit('campus',2,{[id]:1},[{kind:'death',id}]).status,'committed')
+  assert(!freeAt(r,id,minute,minute+45,720))
+  const next=volunteers(r,roles)
+  assert.notEqual(next.electronics,id)
+  assert.deepEqual(next.groups.aerial,roles.groups.aerial)
+  assert.equal(new Set(Object.values(next.groups).flat()).size,13)
+})
+
+test('8 · cached knowledge and idle updates do not enumerate the catalogue',()=>{
+  const inv=createInventory(undefined,()=>true)
+  const run=createCrafting({inventory:inv,minute:()=>minute,seed:37,clear:()=>true})
+  let scans=0
+  const craft={...run.service,requirements(...args){scans++;return run.service.requirements(...args)}}
+  const d=createDiscovery({inventory:inv,craft,minute:()=>minute})
+  assert(page({d}).advance(0))
+  scans=0
+  for(let i=0;i<100000;i++){
+    if(i%100===0)d.library.advance(.01)
+    assert.equal(d.service.read(actor,lamp),'known')
+  }
+  assert.equal(scans,0)
+  assert(d.service.search('visibility').includes('bike tail light'))
+  assert(scans>0)
+  d.dispose()
 })

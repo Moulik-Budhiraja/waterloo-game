@@ -8,7 +8,7 @@ import type {Crafting} from '../crafting-system/index.ts'
 import type {RecipeDiscovery,Inspection,Quote} from './index.ts'
 import type {presenter} from './presenter.ts'
 import type {lessons} from './lessons.ts'
-import {lamp,rover,transcript} from './receipts.ts'
+import {article,title} from './projects.ts'
 import {stock} from './trials.ts'
 import type {Words} from '../crafting-interface/bill.ts'
 
@@ -96,39 +96,39 @@ export function page(ctx:Context,c:Crafting,d:RecipeDiscovery,school:ReturnType<
       return
     }
     for(const [i,v] of rows.entries()){
-      items.push({id:'sample-'+i,label:t('Bike tail light ','Feu arrière ')+(i+1),
+      items.push({id:'sample-'+i,label:title(c.result(v.def.kind)!,t('en','fr')==='fr')+' '+(i+1),
         detail:(v.holder?t('Carried','Sur soi'):t('Bench','Établi'))+' · '+v.gross+' g',
         command:()=>{
-          specimen=t('Bike tail light ','Feu arrière ')+(i+1)
+          specimen=title(c.result(v.def.kind)!,t('en','fr')==='fr')+' '+(i+1)
           const offer=d.study(actor,station,v.id)
           chosen=offer.status==='ready'?offer:undefined
-          message=chosen?'':t('Bring the intact lamp into view.','Gardez le feu intact en vue.')
+          message=chosen?'':t('Bring the intact sample into view.','Gardez le objet intact en vue.')
           paint()
         }})
     }
-    if(!rows.length)items.push({id:'none',type:'text',label:t('No accessible intact lamp. Keep both hands free.','Aucun feu intact accessible. Libérez les deux mains.')})
+    if(!rows.length)items.push({id:'none',type:'text',label:t('No accessible intact sample. Keep both hands free.','Aucun objet intact accessible. Libérez les deux mains.')})
     if(!chosen)model.reset()
     if(chosen){
       const current=chosen
-      items.push({id:'terms',type:'text',label:specimen+' · '+t('Insulated probe · Power isolated · 2.40 s\nThe lamp will be destroyed. All 80 g become waste. No parts returned.',
-        'Sonde isolée · Hors tension · 2,40 s\nLe feu sera détruit. 80 g de déchets. Aucune pièce récupérée.')},
-        {id:'study',label:t('Take apart this lamp','Démonter ce feu'),command:()=>{
+      items.push({id:'terms',type:'text',label:specimen+' · '+t('Insulated probe · Power isolated · 2.40 s\nThe sample will be destroyed. All '+current.grams+' g become waste. No parts returned.',
+        'Sonde isolée · Hors tension · 2,40 s\nL’objet sera détruit. '+current.grams+' g de déchets. Aucune pièce récupérée.')},
+        {id:'study',label:t('Take apart this sample','Démonter cet objet'),command:()=>{
           if(current!==chosen||!at?.valid())return
           submitting=true
           try{close()}finally{submitting=false}
           if(current.begin().status!=='started'){
             current.withdraw()
-            ctx.city.notify(original(t('The lamp or bench is no longer available.','Le feu ou le poste n’est plus disponible.')))
+            ctx.city.notify(original(t('The sample or bench is no longer available.','L’objet ou le poste n’est plus disponible.')))
           }
         }})
-      items.push(...model.show(lamp))
+      items.push(...model.show(current.product))
     }
   }
   function journal(items:Item[]){
     const entries=d.journal(actor)
     for(const [i,e] of entries.entries()){
-      const taught=[lamp,rover].includes(e.product)&&['robotics','public'].includes(JSON.parse(e.source)[1])
-      items.push({id:'note-'+i,type:'text',label:c.result(e.product)!.name+(taught?'\n'+transcript(e.product,t('en','fr')==='fr').join('\n'):'')})
+      const taught=e.transcript!==c.result(e.product)!.name
+      items.push({id:'note-'+i,type:'text',label:title(c.result(e.product)!,t('en','fr')==='fr')+(taught?'\n'+article(c.result(e.product)!,t('en','fr')==='fr').join('\n'):'')})
     }
     if(!entries.length)items.push({id:'none',type:'text',label:t('No designs learned yet.','Aucun modèle appris.')})
   }

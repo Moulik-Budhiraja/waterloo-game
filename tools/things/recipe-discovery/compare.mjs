@@ -16,7 +16,11 @@ const script=await build({stdin:{contents:`
     for(const [file,parts] of [
       ['electronics-bench/instruments',['case','light','switchcap']],
       ['recipe-discovery/study',['shell','lens','button']],
-      ['recipe-discovery/study',['carrier','scanner','plug']]
+      ['recipe-discovery/study',['carrier','scanner','plug']],
+      ...['fan','clock','radio','robot','bell'].map(n=>['recipe-discovery/study',[n+'Base',n+'Cover',n+'Insert']]),
+      ['recipe-discovery/study',['volume','leaf']],
+      ...['wood','textiles','metal','digital','printing','electronics','cooking','aerial','autonomy'].map(n=>
+        ['recipe-discovery/study',[n+'Fixture',n+'Piece']])
     ]){
       const item=await load({file,parts},new AbortController().signal)
       const lease=stage(renderer,item)
@@ -36,7 +40,7 @@ const script=await build({stdin:{contents:`
 `,resolveDir:process.cwd()},bundle:true,write:false})
 const browser=await chromium.launch({channel:'chrome',headless:true})
 try{
-  const page=await browser.newPage({viewport:{width:960,height:960}})
+  const page=await browser.newPage({viewport:{width:960,height:5760}})
   await page.route('**/*',route=>{
     const path=new URL(route.request().url()).pathname
     if(path==='/')return route.fulfill({contentType:'text/html',body:'<style>body{margin:0;line-height:0}</style><body></body>'})
