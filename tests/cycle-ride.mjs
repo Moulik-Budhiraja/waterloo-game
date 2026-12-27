@@ -153,45 +153,54 @@ async function returnBike(){
  await page.evaluate(()=>{walk.cycles.resident.started=walk.p.elapsed-270})
 }
 await returnBike()
+async function followRoute({leg,grade}){
+ const {cycles:c,p}=walk
+ let waiting=0,clearance=Infinity,start=performance.now()
+ for(let j=0;j<(grade?4500:6000)&&!c.arrived;j++){
+  if(grade&&j%250===0)console.log("travel",j,c.distance,c.message)
+  // Crossing a streaming boundary can pause the entire simulation.
+  // Give the load a turn and count only steps that actually ran.
+  const previous=p.elapsed
+  walk.update(.1)
+  if(previous===p.elapsed){
+   const deadline=performance.now()+15000
+   while(previous===p.elapsed){
+    if(performance.now()>deadline)throw Error('Ride stalled at '+[p.x,p.z,c.segment])
+    await new Promise(requestAnimationFrame)
+    walk.update(.1)
+   }
+  }
+  for(const {path} of walk.transit.trains){
+   const q=path.sample(path.nearest(p.x,p.z))
+   clearance=Math.min(clearance,Math.hypot(q.x-p.x,q.z-p.z))
+  }
+  if(grade&&Math.hypot(p.x-(leg?345:382),p.z+(leg?292.74:544.72))<.65){
+   await walk.terrain.loadStart(p.x,p.z)
+   return [p.x,p.z,c.vehicles[leg].yaw,clearance]
+  }
+  if(!grade&&c.message==='Yield'){
+   if(++waiting>300)break
+  }else waiting=0
+  if(performance.now()-start>=100){
+   await new Promise(resolve=>setTimeout(resolve,0))
+   start=performance.now()
+  }
+ }
+ if(grade)throw Error('Missed the grade on leg '+leg)
+ if(clearance<60)throw Error('Check rail approach '+clearance)
+ return {segment:c.segment,elapsed:p.elapsed,clearance}
+}
 async function ride(){
  await page.keyboard.down('w')
  const leg=await page.evaluate(()=>walk.cycles.active?walk.cycles.leg:0)
  if(leg!==2){
-  const found=await page.evaluate(async leg=>{
-   const c=walk.cycles
-   let nearest=Infinity
-   for(let j=0;j<4500&&!c.arrived;j++){
-    if(j%250===0)console.log("travel",j,c.distance,c.message)
-    walk.update(.1)
-    for(const {path} of walk.transit.trains){
-     const q=path.sample(path.nearest(walk.p.x,walk.p.z))
-     nearest=Math.min(nearest,Math.hypot(q.x-walk.p.x,q.z-walk.p.z))
-    }
-    if(Math.hypot(walk.p.x-(leg?345:382),walk.p.z+(leg?292.74:544.72))<.65){
-     await walk.terrain.loadStart(walk.p.x,walk.p.z)
-     return [walk.p.x,walk.p.z,c.vehicles[leg].yaw,nearest]
-    }
-   }
-  },leg)
+  const found=await page.evaluate(followRoute,{leg,grade:true})
   console.log('grade',found)
   assert.ok(found&&found[3]>60)
   await photo(leg?'demo':'bikeGrade',found[2]+Math.PI/2,3.55,.16)
   await photo(leg?'wide':'bikeWide',found[2]-.75,7,.25)
  }
- console.log(await page.evaluate(()=>{
- const c=walk.cycles
- let waiting=0,clearance=Infinity
- for(let j=0;j<6000&&!c.arrived;j++){
-  walk.update(.1)
-  for(const {path} of walk.transit.trains){
-   const q=path.sample(path.nearest(walk.p.x,walk.p.z))
-   clearance=Math.min(clearance,Math.hypot(q.x-walk.p.x,q.z-walk.p.z))
-  }
-  if(c.message==='Yield'){if(++waiting>300)break}else waiting=0
- }
- if(clearance<60)throw Error('Check rail approach '+clearance)
- return {segment:c.segment,elapsed:walk.p.elapsed,clearance}
- }),await state())
+ console.log(await page.evaluate(followRoute,{leg,grade:false}),await state())
  await page.keyboard.up('w')
 }
 await check(()=>walk.cycles.arrived)
