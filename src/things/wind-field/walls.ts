@@ -82,7 +82,10 @@ function index(blocks:Map<number,Wall>):Walls{
     return index(next)
   }
   function gain(x:number,y:number,z:number,east:number,south:number,report?:Exposure){
-    const candidates=y<top?grid.at(x,z):undefined
+    return resolve(x,y,z,east,south,undefined,report)
+  }
+  function resolve(x:number,y:number,z:number,east:number,south:number,subset?:Wall[],report?:Exposure){
+    const candidates=y<top?subset??grid.at(x,z):undefined
     if(!candidates)return 1
     let shelter=0,left=0,right=0
     for(let i=0;i<candidates.length;i++){
@@ -119,7 +122,7 @@ function index(blocks:Map<number,Wall>):Walls{
     if(report){report.shelter=shelter;report.channel=channel}
     return (1-.7*shelter)*(1+.25*channel)
   }
-  return Object.freeze<Walls>({gain,replace,count:blocks.size,volume:(x,z,east,south)=>volume(grid,gain,x,z,east,south)})
+  return Object.freeze<Walls>({gain,replace,count:blocks.size,volume:(x,z,east,south)=>volume(grid,resolve,x,z,east,south)})
 }
 
 // A convex polygon's closest feature is constant throughout a cell if
@@ -148,8 +151,50 @@ function feature(w:Wall,x:number,z:number,r:number){
   }
   return inside?-1:-2
 }
+// Keep all edges that could win a closest-point query anywhere inside a
+// square. Bound the same rounded projection as gain, including its separate
+// endpoint branch. Keep ties in survey order and retain every near-zero hit.
+function shortlist(w:Wall,l:number,n:number,side:number,east:number,south:number,channel:boolean):Wall|undefined{
+  const r=l+side,s=n+side,box=w.box
+  if(r<=box[0]-24||l>=box[2]+24||s<=box[1]-24||n>=box[3]+24)return
+  const lower:number[]=[]
+  // The smallest upper distance bounds the winner. A competing edge
+  // can still win on a tie, or end the search early below 1e-20.
+  let limit=576,effect=Infinity
+  for(const e of w.edges){
+    const x=e.x-r,X=e.x-l,z=e.z-s,Z=e.z-n
+    const a=-((e.dx>0?X:x)*e.dx+(e.dz>0?Z:z)*e.dz)*e.inv
+    const b=-((e.dx>0?x:X)*e.dx+(e.dz>0?z:Z)*e.dz)*e.inv
+    if(!Number.isFinite(a)||!Number.isFinite(b))return w
+    // The projection interval includes both clamps. At t >= 1 the
+    // resolver subtracts directly from the stored endpoint.
+    const lo=Math.min(1,Math.max(0,a)),hi=Math.min(1,Math.max(0,b))
+    let u=x+(e.dx>0?lo:hi)*e.dx,U=X+(e.dx>0?hi:lo)*e.dx
+    let v=z+(e.dz>0?lo:hi)*e.dz,V=Z+(e.dz>0?hi:lo)*e.dz
+    if(hi===1){
+      u=Math.min(u,e.u-r);U=Math.max(U,e.u-l)
+      v=Math.min(v,e.v-s);V=Math.max(V,e.v-n)
+    }
+    const du=Math.max(0,u,-U),dv=Math.max(0,v,-V)
+    const farX=Math.max(U,-u),farZ=Math.max(V,-v)
+    const dot=(east>=0?u:U)*east+(south>=0?v:V)*south
+    const d2=du*du+dv*dv
+    if(!Number.isFinite(d2))return w
+    // A negative dot divided by the shortest distance is a lower bound
+    // on alignment. A channel needs two tall walls on opposite sides.
+    if(d2<1e-20||channel&&w.tall||!(dot/Math.sqrt(d2)>=-.5))effect=Math.min(effect,d2)
+    lower.push(d2)
+    limit=Math.min(limit,farX*farX+farZ*farZ)
+  }
+  // Keep even a non-blocking winner if it could mask another edge.
+  limit=Math.max(limit,1e-20)
+  if(effect>limit)return
+  const edges=w.edges.filter((_,i)=>lower[i]<=limit)
+  return edges.length===w.edges.length?w:{...w,edges}
+}
 type Part={mightBlock:boolean,wall?:Wall,x:number,z:number,nx:number,nz:number,h:number,c:number,side:number,roof:number,under:number,corner:boolean}
-function volume(grid:Grid<Wall>,fallback:Walls['gain'],cx:number,cz:number,east:number,south:number){
+type Resolve=(x:number,y:number,z:number,east:number,south:number,subset?:Wall[])=>number
+function volume(grid:Grid<Wall>,resolve:Resolve,cx:number,cz:number,east:number,south:number){
   const size=96,x0=Math.floor(cx)-24,z0=Math.floor(cz)-24,r=Math.SQRT2/4+1e-8
   const starts=new Int32Array(size*size),ends=new Int32Array(size*size),active=new Uint8Array(size*size)
   const primary:(Part|undefined)[]=new Array(size*size),opposite:(Part|undefined)[]=new Array(size*size)
@@ -269,9 +314,33 @@ function volume(grid:Grid<Wall>,fallback:Walls['gain'],cx:number,cz:number,east:
     }
     return combine(k,x,y,z)
   }
+  // Each 2 m square stays in a single grid bin. Build its shortlist once
+  // on demand, scoped to this wall snapshot, wind direction and volume.
+  const divisions=8,side=grid.size/divisions,stride=Math.ceil(size*.5/side)+1
+  const west=Math.floor(x0/side)*side,north=Math.floor(z0/side)*side
+  const clips:(Wall[]|undefined)[]=[]
+  function nearby(x:number,y:number,z:number){
+    const l=Math.floor(x/grid.size*divisions)*side,n=Math.floor(z/grid.size*divisions)*side
+    const i=(l-west)/side,j=(n-north)/side
+    if(!(i>=0&&i<stride&&j>=0&&j<stride&&x>=l&&x<l+side&&z>=n&&z<n+side))
+      return resolve(x,y,z,east,south)
+    const key=i+stride*j
+    let cells=clips[key]
+    if(!cells){
+      clips[key]=cells=[]
+      const candidates=grid.at(x,z)??[]
+      let tall=0
+      for(const w of candidates)if(w.tall)tall++
+      for(const w of candidates){
+        const part=shortlist(w,l,n,side,east,south,tall>1)
+        if(part)cells.push(part)
+      }
+    }
+    return cells.length?resolve(x,y,z,east,south,cells):1
+  }
   function combine(k:number,x:number,y:number,z:number){
     const end=ends[k]
-    if(end===-1)return fallback(x,y,z,east,south)
+    if(end===-1)return nearby(x,y,z)
     const channel=active[k]===2
     let shelter=0,left=0,right=0
     for(let i=starts[k];i<end;i++){
@@ -282,7 +351,7 @@ function volume(grid:Grid<Wall>,fallback:Walls['gain'],cx:number,cz:number,east:
       if(p.wall){
         const region=feature(p.wall,x,z,0)
         if(region===-1)continue
-        if(region===-2)return fallback(x,y,z,east,south)
+        if(region===-2)return nearby(x,y,z)
         const e=p.wall.edges[region>>1]
         u=e.x-x;v=e.z-z;corner=!!(region&1)
         if(!corner){

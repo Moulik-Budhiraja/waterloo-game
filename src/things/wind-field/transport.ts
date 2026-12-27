@@ -30,12 +30,10 @@ export function falling(seeds:ArrayLike<number>,observer?:Observer){
   }
   let previous:Step|undefined,maxStep=0,steps=0
   let region:ReturnType<NonNullable<Frame['walls']>['volume']>|undefined
-  function move(i:number,j:number,dx:number,dz:number){
-    const ox=offset[j]+=dx,oz=offset[j+1]+=dz
+  function move(i:number,ox:number,oz:number,d2:number){
     data[i]=ox>=-21.5&&ox<21.5?ox:wrap(ox,-21.5,43)
     data[i+1]=oz>=-21.5&&oz<21.5?oz:wrap(oz,-21.5,43)
     // Avoid boxing an unchanged maximum for every drop. Let Math.max propagate NaN.
-    const d2=dx*dx+dz*dz
     if(!(d2<=maxStep))maxStep=Math.max(maxStep,d2)
   }
   // An empty volume between fronts, or a pin, has the same velocity at
@@ -44,7 +42,9 @@ export function falling(seeds:ArrayLike<number>,observer?:Observer){
     const k=dt*.5
     for(let i=0,j=0;i<data.length;i+=4,j+=2){
       const u=data[i+2],v=data[i+3]
-      move(i,j,k*(u+east),k*(v+south))
+      const dx=k*(u+east),dz=k*(v+south)
+      const ox=offset[j]+=dx,oz=offset[j+1]+=dz
+      move(i,ox,oz,dx*dx+dz*dz)
       if(!dt){data[i+2]=east;data[i+3]=south}
       else if(u!==east||v!==south){data[i+2]=correctX;data[i+3]=correctZ}
     }
@@ -94,7 +94,8 @@ export function falling(seeds:ArrayLike<number>,observer?:Observer){
         east=Math.fround(ux*speed);south=Math.fround(uz*speed)
       }
       const dx=k*(u+east),dz=k*(v+south)
-      move(i,j,dx,dz)
+      const ox=offset[j]+=dx,oz=offset[j+1]+=dz
+      move(i,ox,oz,dx*dx+dz*dz)
       if(!dt){data[i+2]=east;data[i+3]=south;continue}
       if(u===east&&v===south)continue
       if(!sample)y=wrap(seeds[i+1]*23+time*fall,loY,23)

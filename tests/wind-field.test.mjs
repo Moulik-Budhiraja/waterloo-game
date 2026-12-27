@@ -560,6 +560,23 @@ test('Particle acceleration resolves the exact nearest feature, including ambigu
   }
 })
 
+test('wind at concave corners, courtyards and bin boundaries keeps the first edge even after an edit',()=>{
+  const row={id:1,base:-1,h:21,p:[[-16,-16],[2,-16],[2,-8],[10,-8],[10,0],[2,0],[2,0],[-16,0]],
+    holes:[[[-12,-14],[-4,-14],[-4,-4],[-12,-4]]]}
+  const map=walls([row,{id:2,base:0,h:30,lifted:3,p:[[-16,1],[-4,1],[-4,8],[-9,8],[-9,16],[-16,16]]}])
+  const changed=map.replace(1,{...row,removed:[[0,2],[1,1]]})
+  for(const [u,v] of [[1,0],[0,-1],[-.5,Math.sqrt(.75)],[-1,0]]){
+    const first=map.volume(0,0,u,v),next=changed.volume(0,0,u,v)
+    for(const a of [-16,-12,-9,-8,-4,0,2,10,16])for(const b of [-16,-14,-8,-4,0,1,8,16]){
+      for(const offset of [0,1e-11,-1e-11,1e-7,-1e-7,.875])for(const y of [0,3.1,12,19.875,24]){
+        const x=a+offset,z=b-offset
+        assert.equal(first.gain(x,y,z),map.gain(x,y,z,u,v))
+        assert.equal(next.gain(x,y,z),changed.gain(x,y,z,u,v))
+      }
+    }
+  }
+})
+
 test('Quiet gust bounds never drop a front crossing the box, including negative cycles and forced pulses',t=>{
   const b=detached(t,january),field=b.start(crosswind),rnd=random(227)
   let quiet=0,active=0
