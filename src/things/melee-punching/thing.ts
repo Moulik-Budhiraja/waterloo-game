@@ -14,7 +14,7 @@ import {aim,ease,pose} from './pose.ts'
 import {advance,clip} from './stride.ts'
 import {dt} from '../physics-and-ragdoll/body.ts'
 import {controllers} from '../player-controller/thing.ts'
-import {guard,next,queued,samples,kind,extension,gain,cause,draw,qualified} from './timing.ts'
+import {guard,next,queued,samples,kind,extension,gain,cause,draw,qualified,interrupted} from './timing.ts'
 import {sounds} from './sound.ts'
 import {playLayer,stopLayer,masks,type Layer} from '../character-animation/layers.ts'
 import {readSocket,sampleBody} from '../character-animation/rig.ts'
@@ -22,7 +22,7 @@ import type {Perception} from '../perception/index.ts'
 import {fixture} from './fixture.ts'
 
 type Intent={down:number,up?:number,h?:Handle,yaw:number,line:Vector3}
-type Stroke=Intent & {running:boolean,charged:boolean,spent:number,previous:Map<number,Vector3>,sampled:number,layer:Layer,hand?:string,token:string,style:number,right:boolean,start:number,drive?:number,last:number,hit?:number,stop:number,done:boolean}
+type Stroke=Intent & {running:boolean,charged:boolean,spent:number,previous:Map<number,Vector3>,sampled:number,layer:Layer,hand?:string,token:string,style:number,right:boolean,start:number,drive?:number,last:number,hit?:number,cut?:number,stop:number,done:boolean}
 export type Notice=Readonly<{event:string,time:number,token?:string,style?:number,side?:string,[k:string]:unknown}>
 type Listener=(e:Notice)=>void
 export type Melee=Awaited<ReturnType<typeof bind>>['service']
@@ -232,7 +232,7 @@ async function bind(ctx:Context){
     const s=active
     if(!s)return
     if(s.layer.ended||s.layer.body!==avatar.body||activity.read().hands?.id!==s.hand||!allowed()||
-      activity.read().action?.token!==s.token||!s.done&&s.h?.signal.aborted||e.hurt>s.start/1000)return cancel('interrupted')
+      activity.read().action?.token!==s.token||!s.done&&s.h?.signal.aborted||interrupted(s,e.hurt))return cancel('interrupted')
     progress(s,t)
     const age=t-s.start,delta=s.yaw-p.heading,turn=Math.max(0,t-s.sampled)*Math.PI*.003
     s.sampled=t
@@ -285,7 +285,11 @@ async function bind(ctx:Context){
     if(!s.done&&!qa?.isolated&&s.last<peakAt&&d>=peakAt&&e.swing){
       strike(peakAt)
       const effect=city.solidStrike(avatar,s.right,cause(s.style))
+      const before=e.hurt
       if(effect&&activity.commit(s.token,{effect})){
+        // A bare hand can be cut by the very pane this stroke just broke.
+        // Keep the wound, but don't treat it as a second blow during recovery.
+        if(e.hurt!==before&&e.model.readBody()?.last?.cause==='glass')s.cut=e.hurt
         s.done=true;s.hit=peakAt;s.stop=s.style===3?80:60;e.swing.connected=true
         s.h?.report('contact');s.h?.report('commit')
         const hand=avatar.bones[s.right?'HandR':'HandL'].getWorldPosition(new Vector3())
