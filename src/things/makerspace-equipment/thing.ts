@@ -54,7 +54,8 @@ function setup(ctx:Context){
   const inv=ctx.get<Inventory>('inventory-and-ownership'),audio=ctx.get<AudioService>('audio-system')
   saved[key]=localState
   type Process={revision:number,run?:(product:string,route:string)=>number|undefined,change?:(event:unknown)=>void,
-    motion?:(frame:unknown,parts:ReadonlyMap<string,Object3D>)=>void}
+    motor?:(product:string)=>Instrument|undefined,release?:(parts:ReadonlyMap<string,Object3D>)=>void,
+    motion?:(frame:unknown,parts:ReadonlyMap<string,Object3D>,view?:{id:string,active?:{product:string,total:number},result?:string,failed:boolean})=>void}
   const processes=new Map<string,Process>()
   const verbs:Record<string,string>={'wooden-spoon':'Stir','gear-reducer':'Turn','cable-clip':'Fasten','dough-scraper':'Scrape','drill-template':'Align','bike-tail-light':'Signal','napkin-ring':'Bundle'}
   // A selected product remains usable after its station streams out.
@@ -215,7 +216,13 @@ function setup(ctx:Context){
     const releaseFinish=finish(scene)
     room.group.attach(scene)
     let voice:ReturnType<AudioService['register']>|undefined
-    try{if(!silent)voice=audio.register(owner,id+'/'+(spec?.kind??'rasp'),{asset:{instrument:spec?manual(spec.kind)?strike(spec.kind,()=>progress>=Math.round(duration/.6)):motor(spec.kind):rasp},point,gain:spec?.gain??.2,r:2,R:32,send:1,priority:0})}catch{}
+    const fallback=spec&&!manual(spec.kind)?motor(spec.kind):rasp
+    const programme:Instrument=(...args)=>{
+      const process=pinned??processes.get(family)
+      const active=process?.motor&&c.machines(id)[0]
+      return (active&&process?.motor?.(active.product)||fallback)(...args)
+    }
+    try{if(!silent)voice=audio.register(owner,id+'/'+(spec?.kind??'rasp'),{asset:{instrument:spec?manual(spec.kind)?strike(spec.kind,()=>progress>=Math.round(duration/.6)):programme:rasp},point,gain:spec?.gain??.2,r:2,R:32,send:1,priority:0})}catch{}
     const tip=new Vector3()
     let undoPose:(()=>void)|undefined
     function hands(t:number,remaining:number){
@@ -276,7 +283,7 @@ function setup(ctx:Context){
         const done=result?.def.kind===spec.product
         if(active)duration=active.total
         const frame=panel(active?.elapsed??(finished||done?duration:0),duration,running,blocked,powered(),!!active,done,failed)
-        try{pinned?.motion?.(frame,model.parts)}catch(error){console.warn(error)}
+        try{(pinned??processes.get(family))?.motion?.(frame,model.parts,{id,active,result:result?.def.kind,failed})}catch(error){console.warn(error)}
         phase=frame.s
         if(job&&t<=.6)hands(t,.6-t)
         if(running){
@@ -331,6 +338,7 @@ function setup(ctx:Context){
       detached=true
       if(job&&!c.machines(id).length)c.cancel(job)
       undoPose?.();undoPose=undefined
+      try{(pinned??processes.get(family))?.release?.(model.parts)}catch(error){console.warn(error)}
       voice?.dispose();releaseFinish();model.release()
       clearWalls()
     }
