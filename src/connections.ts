@@ -44,6 +44,7 @@ export class Connections {
   // Set by ground-material-behaviour. Share of the usual reach at which the
   // player's last step is heard, or undefined where the ground says nothing.
   stepCarry?:()=>number|undefined
+  makerTopic?:(resident:Resident,choices:Choice[],valid:()=>boolean,opening:boolean)=>void
   dating?:{topic:(id:string|number,choices:Choice[],valid:()=>boolean)=>void,inbox:(choices:Choice[])=>void,qa?:object}
   numbers?:{
     offer:(target:string|number,origin:'books'|'job'|'meeting')=>(()=>import('./things/phone-network-and-numbers/network.ts').Receipt|undefined)|undefined
@@ -746,6 +747,7 @@ export class Connections {
     this.state.save()
     if(!line)this.numbers?.topic(id,choices,()=>this.speaking(r))
     if(!line)this.dating?.topic(id,choices,()=>this.speaking(r))
+    if(!line)this.makerTopic?.(r,choices,()=>this.speaking(r),opening)
     this.show(ref('connections.heading.resident',{name:literal(firstName(id)),
       trust:mem.trust<0?'wary':mem.trust?'friendly':'nearby'}),line??reply,choices)
     if(speech&&r.actor)this.voice?.turn(r.actor.person,speech,()=>this.speaking(r))

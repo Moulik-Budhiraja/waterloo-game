@@ -183,12 +183,40 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
     if(v.owner===actor||v.grants?.some(g=>g.actor===actor&&g.uses.includes('convert')&&(g.end===undefined||minute()<g.end)))return 0
     if(v.thefts?.length&&inventory.history(v.id).some(e=>e.actor===actor&&e.terms.changes.some(c=>c.kind==='take'&&v.thefts!.includes(c.case!))))return 1
   }
+  // External hand work uses the same stance, equipment guard and stock paths.
+  const studies=new Map<string,{actor:string,unit:string,tool:string}>()
+  function samples(actor:string,station:string){
+    live()
+    const s=stations.get(station)?.value
+    if(!s||stance(actor,s))return []
+    return [...new Set([...inventory.held(actor),...inventory.contents(s.input.unit),...inventory.at(s.place.anchor)])]
+      .filter(v=>products.has(v.def.kind)&&access(actor,s,v)!==undefined&&mayConvert(v,actor)===0)
+  }
+  function reserveStudy(actor:string,station:string,unit:string,capability:string){
+    live()
+    const s=stations.get(station)?.value,v=samples(actor,station).find(u=>u.id===unit)
+    if(!s||!v||delivering||studies.has(station)||[...studies.values()].some(h=>h.actor===actor||h.unit===unit)||
+      [...jobs.values()].some(j=>j.plan.actor===actor||j.plan.station===station||units(j.plan).includes(unit))||
+      state.machines.some(m=>m.deposit.station===station||units(m.deposit.plan).includes(unit)))return
+    const tool=s.tools.find(t=>t.capability===capability&&t.level>=1&&!lent(s,t.id)&&(!t.powered||sampled(s,actor)?.power))
+    if(!tool)return
+    const guard=s.guard?.(actor,key('study',unit,v.revision))
+    if(typeof guard==='string')return
+    const lease={actor,unit,tool:tool.id}
+    studies.set(station,lease)
+    function valid(){
+      return studies.get(station)===lease&&stations.get(station)?.value===s&&
+        samples(actor,station).some(u=>u.id===unit&&u.revision===v!.revision)
+    }
+    return {valid,contact:()=>valid()&&(!guard||guard.contact()),
+      release(){if(studies.get(station)===lease){studies.delete(station);guard?.release()}}}
+  }
   function stock(actor:string,s:Station,all=false){
     const rank=['common','uncommon','rare'],busy=new Set([...[...jobs.values()].filter(j=>j.status==='working').map(j=>j.plan),...state.machines.map(m=>m.deposit.plan)].flatMap(units))
     const rows:{v:View,m:Material,order:(number|string)[],right?:0|1}[]=[]
     for(const v of new Set([...inventory.held(actor),...inventory.contents(s.input.unit),...inventory.at(s.place.anchor)])){
       const m=materials.get(v.def.kind)?.value
-      if(!m||busy.has(v.id)||!all&&steward?.refuse?.(v))continue
+      if(!m||busy.has(v.id)||[...studies.values()].some(h=>h.unit===v.id)||!all&&steward?.refuse?.(v))continue
       const where=access(actor,s,v)
       if(where===undefined)continue
       const right=mayConvert(v,actor)
@@ -259,7 +287,8 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
   // One tool shared by two benches serves one of them at a time.
   function lent(s:Station,id:string){
     if(!s.tools.find(t=>t.id===id)?.exclusive)return false
-    return [...jobs.values()].some(j=>j.plan.station!==s.id&&j.tools.includes(id))||state.machines.some(m=>m.deposit.station!==s.id&&m.deposit.tools.includes(id))
+    return [...studies].some(([station,h])=>station!==s.id&&h.tool===id)||
+      [...jobs.values()].some(j=>j.plan.station!==s.id&&j.tools.includes(id))||state.machines.some(m=>m.deposit.station!==s.id&&m.deposit.tools.includes(id))
   }
   function preview(actor:string,station:string,route:string,pins:Record<string,string>={},token?:string,shared?:ReturnType<typeof stock>):Preview{
     live();visits++
@@ -296,6 +325,7 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
     const running=here.length+loaded.filter(m=>!here.some(j=>j.id===m.id)).length
     const deposit=s.rental&&!rentals?.held(actor,station)?s.rental.cents:undefined
     const reason=stance(actor,s)??(!now?'unavailable':!now.open?'closed':!now.permitted?'permission':deposit!==undefined?'rental':!r.families.includes(s.family)?'station':
+      studies.has(station)||[...studies.values()].some(h=>h.actor===actor)||
       [...jobs.values()].some(j=>j.plan.actor===actor)||state.machines.some(m=>m.deposit.actor===actor&&m.deposit.discipline===r.discipline)||running>=s.slots||tools.some(t=>reserved.has(t.id)||lent(s,t.id))?'busy':
       !allowed(p,chosen.map(u=>byId.get(u.id)!.m))?'prohibited':missing.length?'tools':shortages.length?options(false).some((list,i)=>!picked[i]&&list.length)?'authority':'stock':
       hands?'hands':mass<p.def.mass?'mass':!r.machine||Number.isInteger(run)&&run>=1&&run<=86400?room(s,p,actor):'run')
@@ -788,7 +818,7 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
     return freeze([...products.values()].map(e=>e.value).sort(byName).flatMap(p=>[...p.routes].sort(byName).filter(r=>test(p,r)).map(r=>key(p.id,r.id))))
   }
   const service=Object.freeze({
-    registerMaterials,registerRecipes,
+    registerMaterials,registerRecipes,samples,reserveStudy,
     registerStations,
     registerVessel:(v:Vessel)=>put(vessels,v.id,v),registerActor:(id:string,a:Actor)=>put(actors,id,a),
     // One bench at a time, for an owner whose equipment comes and goes.
@@ -929,7 +959,7 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
       if(!s)return
       const now=sampled(s,actor),used=new Set([...[...jobs.values()].filter(j=>j.plan.station===station).map(j=>j.id),...state.machines.filter(m=>m.deposit.station===station).map(m=>m.id)]).size
       return freeze({place:{...s.place},open:!!now?.open,power:!!now?.power,permitted:!!now?.permitted,collect:!!now&&(now.collect??(now.open&&now.permitted)),
-        free:Math.max(0,s.slots-used),tools:s.tools.map(t=>({capability:t.capability,level:!now?.permitted||t.powered&&!now.power?0:t.level})),
+        free:studies.has(station)?0:Math.max(0,s.slots-used),tools:s.tools.map(t=>({capability:t.capability,level:!now?.permitted||t.powered&&!now.power?0:t.level})),
         ...(s.rental?{deposit:rentals?.held(actor,station)?0:s.rental.cents}:{})})
     },
     near:(p:Point)=>index.near(p),

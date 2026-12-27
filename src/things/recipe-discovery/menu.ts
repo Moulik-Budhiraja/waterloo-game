@@ -1,8 +1,14 @@
+import {inspection as specimenPreview} from '../crafting-interface/preview.ts'
+import {original} from '../localized-text-system/city.ts'
+import {graphics} from '../material-library/bridge.ts'
 import type {Context} from '../feature-modules/index.ts'
 import type {Item} from '../ui-framework/index.ts'
 import type {Subpage,Workbench} from '../crafting-interface/index.ts'
 import type {Crafting} from '../crafting-system/index.ts'
 import type {RecipeDiscovery,Inspection,Quote} from './index.ts'
+import type {presenter} from './presenter.ts'
+import type {lessons} from './lessons.ts'
+import {lamp,rover,transcript} from './receipts.ts'
 import {stock} from './trials.ts'
 import type {Words} from '../crafting-interface/bill.ts'
 
@@ -21,13 +27,24 @@ function summary(terms:Extract<Quote,{status:'ready'}>['terms'],t:Words){
     parts.some(p=>p.taken)?t('Stolen parts · The owner keeps their claim','Pièces volées · Droits du propriétaire maintenus'):''].filter(Boolean).join('\n')
 }
 
-export function page(ctx:Context,c:Crafting,d:RecipeDiscovery){
+export function page(ctx:Context,c:Crafting,d:RecipeDiscovery,school:ReturnType<typeof lessons>,art:ReturnType<typeof presenter>){
   const workbench=ctx.get<Workbench>('crafting-interface'),t=words
+  // Workbench resets its row preview on entry. Release this lease before
+  // returning so only one 320 px target can be alive.
+  const model=specimenPreview(graphics.get(ctx.gfx)?.renderer,t,paint,()=>{})
+  ctx.onCleanup(model.reset)
   let at:Inspection|undefined,host:Parameters<Subpage['open']>[1]|undefined
   let panel:HTMLElement|undefined
   let signature='',message='',submitting=false
   let selected:string[]=[],offer:Quote|undefined
+  let loading=false,session=0
+  let mode:'parts'|'samples'|'journal'='parts'
+  let specimen=''
+  let chosen:Extract<ReturnType<RecipeDiscovery['study']>,{status:'ready'}>|undefined
   function leave(){
+    session++;loading=false;model.reset()
+    if(!submitting)chosen?.withdraw()
+    chosen=undefined
     panel?.classList.remove('discovery-menu');panel=undefined
     if(!submitting&&!ctx.signal.aborted)d.withdraw(actor)
     selected=[];offer=at=host=undefined;signature=message=''
@@ -71,19 +88,65 @@ export function page(ctx:Context,c:Crafting,d:RecipeDiscovery){
     items.push({id:'terms',type:'text',label:offer.status==='ready'?summary(offer.terms,t):reason},
       {id:'attempt',label:t('Try','Essayer'),disabled:reason,command:submit})
   }
+  function samples(items:Item[],station:string){
+    const rows=school.samples(station)
+    if(rows.length&&!art.ready()){
+      items.push({id:'load-study',label:loading?t('Loading tools…','Chargement des outils…'):t('Retry','Réessayer'),
+        disabled:loading?t('Loading','Chargement'):undefined,command:load})
+      return
+    }
+    for(const [i,v] of rows.entries()){
+      items.push({id:'sample-'+i,label:t('Bike tail light ','Feu arrière ')+(i+1),
+        detail:(v.holder?t('Carried','Sur soi'):t('Bench','Établi'))+' · '+v.gross+' g',
+        command:()=>{
+          specimen=t('Bike tail light ','Feu arrière ')+(i+1)
+          const offer=d.study(actor,station,v.id)
+          chosen=offer.status==='ready'?offer:undefined
+          message=chosen?'':t('Bring the intact lamp into view.','Gardez le feu intact en vue.')
+          paint()
+        }})
+    }
+    if(!rows.length)items.push({id:'none',type:'text',label:t('No accessible intact lamp. Keep both hands free.','Aucun feu intact accessible. Libérez les deux mains.')})
+    if(!chosen)model.reset()
+    if(chosen){
+      const current=chosen
+      items.push({id:'terms',type:'text',label:specimen+' · '+t('Insulated probe · Power isolated · 2.40 s\nThe lamp will be destroyed. All 80 g become waste. No parts returned.',
+        'Sonde isolée · Hors tension · 2,40 s\nLe feu sera détruit. 80 g de déchets. Aucune pièce récupérée.')},
+        {id:'study',label:t('Take apart this lamp','Démonter ce feu'),command:()=>{
+          if(current!==chosen||!at?.valid())return
+          submitting=true
+          try{close()}finally{submitting=false}
+          if(current.begin().status!=='started'){
+            current.withdraw()
+            ctx.city.notify(original(t('The lamp or bench is no longer available.','Le feu ou le poste n’est plus disponible.')))
+          }
+        }})
+      items.push(...model.show(lamp))
+    }
+  }
+  function journal(items:Item[]){
+    const entries=d.journal(actor)
+    for(const [i,e] of entries.entries()){
+      const taught=[lamp,rover].includes(e.product)&&['robotics','public'].includes(JSON.parse(e.source)[1])
+      items.push({id:'note-'+i,type:'text',label:c.result(e.product)!.name+(taught?'\n'+transcript(e.product,t('en','fr')==='fr').join('\n'):'')})
+    }
+    if(!entries.length)items.push({id:'none',type:'text',label:t('No designs learned yet.','Aucun modèle appris.')})
+  }
   function stamp(station:string){
     return JSON.stringify([document.documentElement.lang,c.nextStart(actor),c.availability(actor,station),
-      stock(c,actor,station).map(r=>[r.id,r.v.revision,r.part])])
+      stock(c,actor,station).map(r=>[r.id,r.v.revision,r.part]),mode==='samples'&&school.samples(station).map(v=>[v.id,v.revision])])
   }
   function paint(){
     if(!at||ctx.signal.aborted)return
     if(!at.valid()){close();return}
     const {station}=at,items:Item[]=[]
-    parts(items,station)
+    if(mode==='samples')samples(items,station)
+    else if(mode==='journal')journal(items)
+    else parts(items,station)
     items.push({id:'back',label:t('Back to designs','Retour aux modèles'),feedback:'back',command:previous})
     signature=stamp(station)
-    if(!host?.present({items,text:message,
-      title:t('Try parts','Essayer des pièces'),
+    if(!host?.present({items,text:message,preview:chosen?model.preview(specimen):undefined,
+      title:mode==='samples'?t('Take apart','Démonter'):mode==='journal'?t('Design journal','Carnet de modèles'):t('Try parts','Essayer des pièces'),
       localize:()=>root=>{
         panel=root;root.classList.add('discovery-menu')
         root.querySelector('[data-control="terms"]')?.setAttribute('role','status')
@@ -92,15 +155,33 @@ export function page(ctx:Context,c:Crafting,d:RecipeDiscovery){
   const css=document.createElement('style')
   css.textContent=style
   document.head.append(css);ctx.onCleanup(()=>css.remove())
-  const subpage:Subpage={open(point,binding){at=point;host=binding;paint()},leave}
+  function load(){
+    const generation=session
+    loading=true
+    paint()
+    void art.load().then(()=>{
+      if(ctx.signal.aborted||generation!==session||!at)return
+      loading=false
+      paint()
+    })
+  }
+  const subpage:Subpage={open(point,binding){
+    at=point;host=binding
+    if(mode==='samples'&&!art.ready())load()
+    else paint()
+  },leave}
   const remove=workbench.registerPresentation(owner,1,{inspect(_product,enter){
-    return [{id:'parts',label:t('Try parts','Essayer des pièces'),command:()=>enter(subpage)}]
+    const open=(tab:typeof mode)=>()=>{mode=tab;enter(subpage)}
+    return [{id:'parts',label:t('Try parts','Essayer des pièces'),command:open('parts')},
+      {id:'samples',label:t('Take apart','Démonter'),command:open('samples')},
+      {id:'journal',label:t('Design journal','Carnet de modèles'),command:open('journal')}]
   }})
   ctx.onCleanup(remove)
-  function update(){
+  function update(dt=0){
     if(!at)return
+    if(chosen)model.tick(dt)
     if(!at.valid()){close();return}
-    if(signature!==stamp(at.station))paint()
+    if(signature!==stamp(at.station)){chosen?.withdraw();chosen=undefined;paint()}
   }
   ctx.onCleanup(d.subscribe({actor},()=>{if(at)queueMicrotask(()=>update())}))
   return {update,close,remove,inspection}
@@ -109,6 +190,8 @@ export function page(ctx:Context,c:Crafting,d:RecipeDiscovery){
 const style=`
     .discovery-menu{width:min(462px,100% - var(--left) - var(--right))}
     .discovery-menu .ui-list{white-space:pre-line}
+    .discovery-menu aside{height:116px;display:flex;justify-content:center}
+    .discovery-menu canvas{width:116px;height:116px}
     .discovery-menu [data-type="toggle"]{text-align:left;padding-inline:14px}
     .discovery-menu [aria-pressed="true"]{box-shadow:inset 4px 0 var(--gold);background:#ffcf3626}
     .discovery-menu [data-control="terms"]{line-height:1.5;padding:6px 4px;font-size:.93em}

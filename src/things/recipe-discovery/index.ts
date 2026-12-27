@@ -1,3 +1,6 @@
+import {lessons,type Hosts} from './lessons.ts'
+import {studyFact,visitFact,teacher,studySource,transcript,type Social} from './receipts.ts'
+export type {Hosts,Meeting,Stage,Salvage,Assignment} from './lessons.ts'
 import {check,freeze,integer,key,valid,type Inventory,type Data as InventoryData} from '../inventory-and-ownership/index.ts'
 import type {Crafting,Known,Point} from '../crafting-system/index.ts'
 import {producer} from '../crafting-system/record.ts'
@@ -14,7 +17,7 @@ export type Perception={
 }
 export type Profile={id:string,product:string,observe:(actor:string)=>Perception|undefined}
 export type Change=Readonly<{type:'seen'|'learned'|'invalidated'|'unavailable',actor:string,revision:number,handle?:string,product?:string}>
-type Options={craft:Crafting,inventory:Inventory,minute:()=>number,signal?:AbortSignal,saved?:Data,
+type Options={hosts?:Hosts,confirmedSocial?:()=>Social|undefined,craft:Crafting,inventory:Inventory,minute:()=>number,signal?:AbortSignal,saved?:Data,
   confirmed?:()=>InventoryData|undefined,checkpoint?:()=>void,protected?:boolean,inspection?:()=>Inspection|undefined,actor?:(id:string)=>boolean}
 
 export function visible(v:Perception,revision:number){
@@ -26,7 +29,7 @@ export function visible(v:Perception,revision:number){
   return d>0&&d<=3&&v.depth>0&&Number.isFinite(v.depth)&&Math.abs(v.x)<=.5&&Math.abs(v.y)<=.5
 }
 
-export function createDiscovery({craft:c,inventory:inv,minute,signal,saved,confirmed=inv.save,checkpoint=()=>{},
+export function createDiscovery({hosts,confirmedSocial=()=>hosts?.residents.socialSource().events??[],craft:c,inventory:inv,minute,signal,saved,confirmed=inv.save,checkpoint=()=>{},
   protected:locked=false,inspection,actor:exists=valid}:Options){
   let stopped=false,delivering=false,ready=false,revision=0,sequence=0
   let durable:Data={cursor:0,facts:[]}
@@ -37,6 +40,7 @@ export function createDiscovery({craft:c,inventory:inv,minute,signal,saved,confi
     return outlines.get(k)!
   }
   const rows=new Map<string,Fact>(),pending=new Map<number,Fact>()
+  const visits=new Map<number,Fact>()
   const listeners=new Set<{filter:Partial<Change>,fn:(event:Change)=>void}>()
   const profiles=new Map<string,{revision:number,records:Profile[],handle:ReturnType<typeof binding>}>()
   const live=()=>{signal?.throwIfAborted();if(stopped)throw new DOMException('Stopped','AbortError')}
@@ -51,13 +55,14 @@ export function createDiscovery({craft:c,inventory:inv,minute,signal,saved,confi
   }
   function read(actor:string,product:string):Known{
     live()
+    if(actor!=='player'&&school?.author(actor,product))return 'known'
     const f=rows.get(key(actor,product)),p=f&&c.result(product)
     return ready&&p&&f.identity===identity(p)?f.state:'hidden'
   }
   function journal(actor:string){
     live()
     return freeze([...rows.values()].filter(f=>f.actor===actor&&read(actor,f.product)==='known')
-      .map(({product,minute,source})=>({product,minute,source,transcript:c.result(product)!.name})))
+      .map(({product,minute,source,producer})=>({product,minute,source,transcript:producer===teacher?transcript(product).join(' '):c.result(product)!.name})))
   }
   function binding(owner:string,revision:number,records:Profile[]){
     function sight(actor:string,id:string){
@@ -105,16 +110,20 @@ export function createDiscovery({craft:c,inventory:inv,minute,signal,saved,confi
     if(locked||ready)return
     try{
       if(saved&&!accepts(saved))throw Error('Invalid discovery record')
-      const recovered=replay(c,data,saved)
+      const events=confirmedSocial()
+      if(!events)return
+      const recovered=replay(c,data,saved,events)
       if(!recovered)return // The next durable owner snapshot may close a gap.
       for(const [id,f] of recovered.rows){rows.set(id,f);sequence=Math.max(sequence,f.sequence)}
       durable={cursor:recovered.cursor,facts:[...rows.values()]}
+      const roles=saved?.roles??hosts?.roles
+      if(roles)durable.roles=structuredClone(roles)
       ready=true
     }catch{locked=true}
   }
   function settle(){
     live()
-    if(locked||ready&&!pending.size)return
+    if(locked||ready&&!pending.size&&!visits.size)return
     const data=confirmed()
     if(!data)return
     if(!ready){restore(data);return}
@@ -125,26 +134,44 @@ export function createDiscovery({craft:c,inventory:inv,minute,signal,saved,confi
       if(q.serial!==durable.cursor+1)break
       const f=pending.get(q.serial)
       if(f){
-        if(JSON.stringify(made(c,q))!==JSON.stringify(f))break
+        if(JSON.stringify(f.producer===studySource?studyFact(c,q):made(c,q))!==JSON.stringify(f))break
         durable.facts=durable.facts.filter(v=>index(v)!==index(f))
         durable.facts.push(f)
         pending.delete(q.serial)
       }
       durable.cursor=q.serial
     }
+    if(visits.size)for(const event of confirmedSocial()??[]){
+      if(event.producer!==teacher||!visits.has(event.serial))continue
+      const f=visits.get(event.serial)!
+      if(JSON.stringify(visitFact(c,event))!==JSON.stringify(f))break
+      durable.facts=durable.facts.filter(v=>index(v)!==index(f))
+      durable.facts.push(f)
+      visits.delete(event.serial)
+    }
     checkpoint()
   }
+  function promote(f:Fact){
+    if(read(f.actor,f.product)==='known')return
+    rows.set(index(f),f)
+    const queue=f.producer===teacher?visits:pending
+    queue.set(f.sequence,f)
+    attempts.withdraw(f.actor)
+    emit({type:'learned',actor:f.actor,product:f.product})
+    settle()
+  }
+  const school=hosts&&lessons(c,inv,hosts,read,promote,write,()=>ready)
   live()
   const attempts=trials(c,inv,read,write,()=>ready)
   let off:(()=>void)|undefined
   function dispose(){
     if(stopped)return
-    stopped=true;off?.();attempts.dispose();listeners.clear();profiles.clear();signal?.removeEventListener('abort',dispose)
+    school?.cancel();stopped=true;off?.();attempts.dispose();listeners.clear();profiles.clear();signal?.removeEventListener('abort',dispose)
   }
   try{
     settle()
     off=c.observe(e=>{
-      if(!ready||e.phase!=='terminal'||e.outcome!=='made'||!e.item||read(e.actor,e.product)==='known')return
+      if(!ready||e.phase!=='terminal'||e.outcome!=='made'||!e.item||rows.get(key(e.actor,e.product))?.state==='known')return
       const event=inv.history(e.item).find(h=>h.producer===producer&&h.terms.changes.some(v=>v.kind==='issue'&&v.id===e.item))
       if(!event||event.terms.changes[0].cause!==JSON.stringify(e))return
       const f=made(c,event.terms)
@@ -156,7 +183,16 @@ export function createDiscovery({craft:c,inventory:inv,minute,signal,saved,confi
     })
     signal?.addEventListener('abort',dispose,{once:true})
   }catch(error){dispose();throw error}
-  const service=Object.freeze({read,journal,register,quote:attempts.quote,withdraw:attempts.withdraw,
+  const unavailable=Object.freeze({status:'refused' as const,reason:'unavailable'})
+  const service=Object.freeze({read,journal,register,bindRoster:school?.bindRoster,bindSalvage:school?.bindSalvage,
+    ask(encounter:string,project:string){write();return school?.ask(encounter,project)??unavailable},
+    study(actor:string,station:string,unit:string){
+      write()
+      const point=inspection?.()
+      if(inspection&&(!point||point.station!==station||!point.valid()))return unavailable
+      return school?.study(actor,station,unit)??unavailable
+    },
+    quote:attempts.quote,withdraw:attempts.withdraw,
     attempt(id:string){
       write()
       const point=inspection?.()
@@ -169,7 +205,7 @@ export function createDiscovery({craft:c,inventory:inv,minute,signal,saved,confi
       listeners.add(sub)
       return ()=>{listeners.delete(sub)}
     }})
-  return {service,dispose,settle,save(){live();return structuredClone(!ready&&saved?saved:durable)},
-    audit:()=>({ready,locked,revision,pending:pending.size,listeners:listeners.size,providers:profiles.size})}
+  return {service,school,dispose,settle,save(){live();return structuredClone(!ready&&saved?saved:durable)},
+    audit:()=>({ready,locked,revision,pending:pending.size+visits.size,listeners:listeners.size,providers:profiles.size})}
 }
 export type RecipeDiscovery=ReturnType<typeof createDiscovery>['service']

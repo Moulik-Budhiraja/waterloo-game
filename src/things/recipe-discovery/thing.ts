@@ -1,3 +1,5 @@
+import {liveLessons} from './live.ts'
+import {controls} from './fixture.ts'
 import {Box3,Raycaster,Vector3} from 'three'
 import type {Context,Thing} from '../feature-modules/index.ts'
 import type {Crafting} from '../crafting-system/index.ts'
@@ -23,14 +25,23 @@ function setup(ctx:Context){
     return snap.status==='empty'?{entries:[]}:snap.status==='durable'?snap.record?.data as InventoryData:undefined
   }
   let menu:ReturnType<typeof page>
-  const runtime=createDiscovery({craft:c,inventory,inspection:()=>menu?.inspection(),minute:residents.minute,actor:a=>a===actor||!!residents.get(a),
+  const live=liveLessons(ctx,c,residents,activity)
+  const confirmedSocial=()=>{
+    const snap=store.snapshot('resident-model')
+    if(snap.status==='empty')return []
+    if(snap.status==='durable')return (snap.record?.data as ReturnType<Residents['save']>).events
+  }
+  const runtime=createDiscovery({hosts:live.hosts,confirmedSocial,craft:c,inventory,inspection:()=>menu?.inspection(),minute:residents.minute,actor:a=>a===actor||!!residents.get(a),
     signal:ctx.signal,checkpoint:ctx.checkpoint,saved:accepts(ctx.saved)?ctx.saved:undefined,confirmed,
     protected:!['empty','durable','upgraded','pending'].includes(store.snapshot(id).status)})
   let detached=false
   const d=runtime.service
   ctx.onCleanup(runtime.dispose)
   ctx.onCleanup(store.watch(owner,s=>{if(!detached&&s.status==='durable')runtime.settle()}))
-  menu=page(ctx,c,d)
+  ctx.onCleanup(store.watch('resident-model',s=>{if(!detached&&s.status==='durable')runtime.settle()}))
+  live.attach(runtime)
+  menu=page(ctx,c,d,runtime.school!,live.art)
+  function advance(dt=0){runtime.school!.advance(dt);menu.update(dt)}
   function held():Perception|undefined{
     const selected=inventory.get(inventory.selection(actor))
     if(!selected?.grip||selected.holder!==actor||selected.def.kind!==lamp)return
@@ -62,11 +73,11 @@ function setup(ctx:Context){
     const preview=()=>(window as unknown as {workbenchQA:{resolveModel:(mode:string)=>void,
       seekPreview:(dt:number)=>{angle:number,held:number,loading:boolean,failed:boolean}}}).workbenchQA
     const source=d.register('fixture',1,[{id:'lens',product:lamp,observe:()=>observation}])
-    const qa={service:d,trace,detach(){menu.close();menu.remove();detached=true;runtime.dispose()},reset(){menu.close();trace.length=0},mount:()=>menu,
+    const qa={...controls(ctx,live,inventory,c),service:d,trace,detach(){menu.close();menu.remove();detached=true;runtime.dispose()},reset(){menu.close();trace.length=0},mount:()=>menu,
       pin:(station:string,ids:string[])=>d.quote(actor,station,ids),
       present:(yaw:number)=>ctx.controls.arbitration?.present(yaw,true),
       edge:(down:boolean,touch=false)=>ctx.controls.arbitration?.edge('interact',down,touch?'touch':'KeyE',touch?'touch':'keyboard'),
-      advance:menu.update,sight(view:Perception){observation=view;return source.sight(actor,'lens')},
+      advance,sight(view:Perception){observation=view;return source.sight(actor,'lens')},
       injectFault(type:string){if(type==='hold')preview().resolveModel('hold')
         else if(type==='remove')preview().seekPreview(5)},
       restore(){preview().resolveModel('release')},record:runtime.save,
@@ -77,8 +88,8 @@ function setup(ctx:Context){
   return {service:d,save:()=>detached?ctx.saved??{cursor:0,facts:[]}:runtime.save(),update({dt}:{dt:number}){
     if(detached)return
     if(dt>0&&d.read(actor,lamp)==='hidden'&&inventory.selection(actor)!=='fists')grip.sight(actor,'held')
-    menu.update()
+    advance(dt)
   }}
 }
 export default {id:'recipe-discovery',scope:'world',version:1,accepts,setup,requires:['crafting-system','relationships','resident-model',
-  owner,'physics-and-ragdoll','crafting-interface','save-state','interaction-arbitration','player-activity-state','ui-framework']} satisfies Thing
+  owner,'audio-system','physics-and-ragdoll','crafting-interface','save-state','interaction-arbitration','player-activity-state','ui-framework']} satisfies Thing
