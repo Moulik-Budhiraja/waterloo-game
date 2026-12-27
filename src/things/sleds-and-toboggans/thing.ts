@@ -1,0 +1,210 @@
+import {Box3,BoxGeometry,Mesh,MeshStandardMaterial,Ray,Vector3} from 'three'
+import type {Thing,Context} from '../feature-modules/index.ts'
+import {obstructed} from '../pick-up-and-hold/carry.ts'
+import {registerCapture} from '../capture-harness/thing.ts'
+import {itemId,freeze,type Inventory} from '../inventory-and-ownership/index.ts'
+import type {Pickup} from '../pick-up-and-hold/index.ts'
+import {space} from '../held-props-and-grips/impact.ts'
+import {openMaterials} from '../material-library/index.ts'
+import {forms,issuer,model,finish,type Form} from './model.ts'
+
+type Stock={key:string,form:Form,seed:number,owner:string,xyz:[number,number,number]}
+type Load=Awaited<ReturnType<typeof model>>
+const accepts=(v:unknown):v is Stock[]=>Array.isArray(v)&&v.every(r=>r&&forms.includes(r.form)&&
+  typeof r.key==='string'&&typeof r.owner==='string'&&Number.isSafeInteger(r.seed)&&r.seed>=0&&r.seed<=4294967295&&
+  Array.isArray(r.xyz)&&r.xyz.length===3&&r.xyz.every(Number.isFinite))
+
+function setup(ctx:Context){
+  const pickup=ctx.get<Pickup>('pick-up-and-hold'),inv=ctx.get<Inventory>('inventory-and-ownership')
+  const library=ctx.get<{open():ReturnType<typeof openMaterials>}>('material-library')
+  const {player:p,scene,camera}=ctx
+  const stock=new Map<string,Stock>(),live=new Map<string,Load>(),remove=new Map<string,()=>void>()
+  const staged=new Map<string,AbortController>()
+  let materials:ReturnType<typeof openMaterials>|undefined,generation=0,revision=0
+  let pane:Mesh<BoxGeometry,MeshStandardMaterial>|undefined,fault=0
+  const events:{type:string,id:string,time:number,reason:string}[]=[]
+  const local=['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')
+  const listeners=new Map<string,Set<(e:unknown)=>void>>()
+  const drop=new Map<string,number>(),lift=new Map<string,number>()
+  function notify(kind:string,id:string){
+    const e=Object.freeze({kind,id,revision:inv.get(id)?.revision??0,time:p.elapsed})
+    for(const fn of listeners.get(kind)??[])fn(e)
+  }
+  function clear(id:string){
+    staged.get(id)?.abort();staged.delete(id)
+    remove.get(id)?.();remove.delete(id)
+    live.get(id)?.dispose();live.delete(id);drop.delete(id);lift.delete(id)
+  }
+  function read(id:string){
+    const unit=inv.get(id),r=stock.get(id),view=live.get(id)
+    if(!r||!unit||!view)return null
+    return freeze({...r,xyz:view.root.position.toArray(),q:view.root.quaternion.toArray(),id,...finish(r.seed),
+      owner:unit.owner,place:unit.place,revision:unit.revision,grip:unit.grip,parts:view.info.parts.map(part=>part.id),
+      sockets:view.info.sockets,level:view.level,serial:inv.serial(issuer)})
+  }
+  async function publish(r:Stock,level=0,delay?:()=>Promise<void>){
+    if(!accepts([r]))throw Error('Invalid sled')
+    const id=itemId(issuer,r.key)
+    staged.get(id)?.abort()
+    const controller=new AbortController()
+    staged.set(id,controller)
+    const signal=AbortSignal.any([controller.signal,ctx.signal])
+    let view:Load|undefined
+    try{
+      materials??=library.open()
+      const status=await materials.ready
+      if(status.event!=='materialsReady')throw Error(status.reason??'Materials unavailable')
+      signal.throwIfAborted()
+      view=await model(r.form,r.seed,id,materials,signal,level)
+      await delay?.()
+      signal.throwIfAborted()
+      const {root,info}=view
+      // The sheet is thinner than the height variation across a single
+      // terrain sample. Rest it on the highest support under its flat area.
+      if(r.form==='carpet'&&!inv.get(id)){
+        const [x,y,z]=r.xyz
+        let height=y
+        for(const dx of [-.22,0,.22])for(const dz of [-.33,0,.47]){
+          const h=ctx.physics.height(x+dx,z+dz)
+          if(Number.isFinite(h)&&h-y<=.015)height=Math.max(height,h)
+        }
+        r={...r,xyz:[x,height,z]}
+      }
+      if(!inv.get(id)){
+        inv.register(issuer,revision+1,{units:[{key:r.key,owner:r.owner,def:{kind:r.form,size:info.size,mass:info.mass,hands:2,use:issuer},
+          place:{...space(ctx),anchor:id,xyz:r.xyz,q:[0,0,0,1]}}]})
+        revision++
+      }
+      const unit=inv.get(id)!
+      if(unit.def.kind!==r.form)throw Error('Conflicting sled')
+      root.position.fromArray(r.xyz)
+      if('xyz' in unit.place){
+        root.position.fromArray(unit.place.xyz)
+        root.quaternion.fromArray(unit.place.q)
+      }
+      const panel=()=>pane&&new Box3().setFromObject(pane)
+      const gen=++generation
+      remove.get(id)?.()
+      const off=pickup.register(issuer,gen,[{id,generation:gen,issuer,profile:info.profile,root,
+        promptText:'Pick up '+r.form,support:{top:root.position.y,kind:'ground'},revision:()=>inv.get(id)?.revision??-1,
+        available:()=>live.has(id)&&!drop.has(id),residual:()=>fault,
+        blocked:b=>!!panel()?.intersectsBox(b)||obstructed(ctx,b),arm:(a,b,radius)=>{
+          const box=panel()?.expandByScalar(radius)
+          if(!box)return false
+          const hit=new Ray(a,b.clone().sub(a).normalize()).intersectBox(box,new Vector3())
+          return box.containsPoint(a)||!!hit&&hit.distanceTo(a)<=a.distanceTo(b)
+        }}])
+      remove.set(id,off);stock.set(id,structuredClone(r));live.get(id)?.dispose()
+      live.set(id,view);scene.add(root);view=undefined
+      ctx.checkpoint();notify('ready',id)
+      return id
+    }catch(e){if(!signal.aborted)notify('failed',id);throw e}
+    finally{view?.dispose();if(staged.get(id)===controller)staged.delete(id)}
+  }
+  ctx.onCleanup(inv.bindUse(issuer,id=>{if(pickup.held('player')?.id===id)pickup.release()}))
+  ctx.onCleanup(pickup.subscribe({},({type,id,time,reason})=>{
+    if(!stock.has(id)&&!staged.has(id))return
+    if(local)events.push({type,id,time,reason})
+    if(type==='attach')lift.set(id,reason==='restored'?time-1:time)
+    if(type==='release'){drop.set(id,time);lift.delete(id)}
+    if(type==='settled')drop.delete(id)
+    if(type==='commit'||type==='settled'||type==='release'){
+      ctx.checkpoint();notify(type==='commit'?'carried':'changed',id)
+    }
+  }))
+  function reset(){
+    for(const id of new Set([...staged.keys(),...live.keys()]))clear(id)
+    pane?.removeFromParent();pane?.geometry.dispose();pane?.material.dispose();pane=undefined
+    fault=0;events.length=0
+  }
+  ctx.onCleanup(()=>{reset();listeners.clear();materials?.release()})
+  const service={catalogue:()=>Object.freeze([...forms]),read,
+    publish:(record:Stock,expected?:number)=>{
+      const unit=inv.get(itemId(issuer,record.key))
+      if(unit&&expected!==unit.revision)return {reason:'stale'}
+      return publish(record)
+    },
+    place:(actor:string)=>actor==='player'&&live.has(pickup.held(actor)?.id??'')&&pickup.release(),
+    on(kind:string,fn:(e:unknown)=>void){
+      const set=listeners.get(kind)??new Set()
+      listeners.set(kind,set);set.add(fn)
+      return ()=>set.delete(fn)
+    }}
+  if(accepts(ctx.saved)){
+    revision=ctx.saved.length
+    for(const r of ctx.saved){
+      stock.set(itemId(issuer,r.key),r)
+      void publish(r).catch(e=>{if(!ctx.signal.aborted)console.warn(e)})
+    }
+  }
+  if(local){
+    let first=stock.keys().next().value??'',start=p.elapsed
+    const walk=()=>(window as unknown as {walk:{update(dt:number,snap?:boolean):void,render():void}}).walk
+    const qa={
+      async prepare(value:unknown){
+        const {form='saucer',glass=false,row=false,level=0,late=false}=value as {form:Form,glass:boolean,row:boolean,level:number,late:boolean}
+        reset();start=p.elapsed
+        for(const f of row?forms:[form]){
+          const x=588.2+(row?forms.indexOf(f)*1.5-2.25:.1),z=172.3-(row?3:.84)
+          const r:Stock={key:(row?'row-':'field-')+f,form:f,owner:'player',seed:0,xyz:[x,ctx.physics.height(x,z),z]}
+          if(late){
+            let resume!:()=>void,decoded!:()=>void
+            const gate=new Promise<void>(resolve=>resume=resolve),ready=new Promise<void>(resolve=>decoded=resolve)
+            const stale=publish(r,0,()=>{decoded();return gate}).catch(e=>e.name)
+            await Promise.race([ready,stale.then(()=>{throw Error('No staged model')})])
+            first=await publish(r);resume()
+            if(await stale!=='AbortError')throw Error('Stale publication')
+          }else first=await publish(r,level===1&&f!=='carpet'?0:level)
+        }
+        if(glass){
+          pane=new Mesh(new BoxGeometry(1,1.5,.01),new MeshStandardMaterial({transparent:true,opacity:.24,color:0xa0ddee}))
+          pane.position.set(p.x,p.y+.75,p.z-.42);scene.add(pane)
+        }
+        walk().update(0,true)
+      },
+      ready:async()=>{if(!live.size)throw Error('No sled')},
+      target:():[number,number,number]=>live.get(first)!.root.position.toArray(),
+      observe:()=>({events:events.map(e=>({...e,time:e.time-start})),roots:live.size,feet:[p.x,p.y,p.z],
+        held:pickup.held('player'),fits:pickup.fits,unit:read(first),winner:ctx.controls.arbitration?.service.current().interact?.key,
+        planned:!!pickup.plan(first),time:p.elapsed-start}),
+      dispose:reset,fault:(n:number)=>fault=n,
+      aim(){
+        const {root,info}=live.get(first)!
+        camera.lookAt(root.localToWorld(new Vector3(...info.profile.patches.L.point)))
+        camera.updateMatrixWorld()
+        ctx.controls.arbitration?.present(0,true)
+      },
+      detail(level:number){
+        live.forEach(v=>v.detail(level===1?32:120))
+        return [...live.values()].map(v=>({level:v.level,triangles:v.info.cost[v.level].triangles}))
+      },
+      tint(n:number){live.forEach(v=>v.tint(n))},
+      capture(view:string,hide=false){
+        const old=camera.clone()
+        try{
+          if(view==='W'){camera.position.set(598.2,6.8645,181.3);camera.lookAt(588.2,-1.4355,169.3);camera.fov=60}
+          if(view==='F'){camera.position.set(588.2,69.8645,169.3);camera.rotation.set(-Math.PI/2,0,0,'YXZ');camera.fov=55}
+          if(view==='close'){const a=live.get(first)!.root.position;camera.position.copy(a).add(new Vector3(.98,.64,-1.18));camera.lookAt(a);camera.fov=44}
+          camera.updateProjectionMatrix();camera.updateMatrixWorld()
+          live.forEach(v=>v.root.visible=!hide)
+          walk().render()
+        }finally{live.forEach(v=>v.root.visible=true);camera.copy(old);camera.updateMatrixWorld()}
+      }
+    }
+    Object.assign(window,{sledQA:qa})
+    ctx.onCleanup(()=>Reflect.deleteProperty(window,'sledQA'))
+    ctx.onCleanup(registerCapture(issuer,qa))
+  }
+  return {service,save:()=>[...stock.values()],update(){
+    for(const [id,v] of live)if(stock.get(id)?.form==='carpet'){
+      const t=drop.get(id)
+      const raised=lift.get(id)
+      const progress=raised===undefined?0:Math.min(1,Math.max(0,(p.elapsed-raised-.06)/.48))
+      v.curl(t===undefined?progress:Math.max(0,1-(p.elapsed-t)/.34))
+      const distance=camera.position.distanceTo(v.root.position)
+      const pixels=.94*document.getElementById('scene')!.clientHeight/(2*distance*Math.tan(camera.fov*Math.PI/360))
+      v.detail(pixels)
+    }
+  }}
+}
+export default {id:'sleds-and-toboggans',requires:['material-library','pick-up-and-hold','inventory-and-ownership'],scope:'world',version:1,accepts,setup} satisfies Thing
