@@ -9,9 +9,14 @@ import {targets} from './targets.ts'
 import type {Inventory} from '../inventory-and-ownership/index.ts'
 import {materials,products} from '../crafting-system/catalogue.ts'
 import {motor,orient,sample,snap,supported} from './index.ts'
+import {components} from './components.ts'
+import {decode,pool,venue} from './venue.ts'
+import {validBook,type RecordBook} from './line.ts'
+import {machine} from '../makerspace-equipment/machines.ts'
+import {placement} from '../makerspace-equipment/sites.ts'
 
-type Notice=Readonly<{station:string,type:string,job?:string,item?:string}>
-type Saved={failed:string[]}
+type Notice=Readonly<{station:string,type:string,number?:number,job?:string,item?:string}>
+type Saved={failed:string[],book?:RecordBook}
 const bills=new Map<string,{product:string,feed:string,inserts:boolean,grams:number}>()
 for(const p of products)for(const r of p.routes){
   if(!r.needs.some(n=>n.capability==='printing'&&n.level===1))continue
@@ -21,7 +26,8 @@ for(const p of products)for(const r of p.routes){
 }
 const accepts=(data:unknown):data is Saved=>{
   const list=(data as Saved)?.failed
-  return Array.isArray(list)&&list.every(v=>typeof v==='string'&&v.length>0)&&new Set(list).size===list.length
+  const book=(data as Saved)?.book
+  return (book===undefined||validBook(book,pool)&&book.commands.every(command=>bills.has(command.route)))&&Array.isArray(list)&&list.every(v=>typeof v==='string'&&v.length>0)&&new Set(list).size===list.length
 }
 async function setup(ctx:Context){
   const stations=ctx.get<Equipment>('makerspace-equipment'),craft=ctx.get<Crafting>('crafting-system')
@@ -35,33 +41,60 @@ async function setup(ctx:Context){
   // receipt so a reload can recover the polymer without a second job ledger.
   const clip=JSON.stringify(['cable-clip','print'])
   function bill(drawing?:string,output?:string){
-    return bills.get(drawing??(output?craft.product(output)?.history?.route:undefined)??clip)
+    return bills.get(decode(drawing)?.route??drawing??(output?craft.product(output)?.history?.route:undefined)??clip)
   }
   const listeners=new Set<(notice:Notice)=>void>()
+  const notifications:Notice[]=[]
+  let notifying=false
   function publish(notice:Notice){
-    Object.freeze(notice)
-    for(const fn of [...listeners])try{fn(notice)}catch(error){console.warn(error)}
+    notifications.push(Object.freeze(notice))
+    if(notifying)return
+    notifying=true
+    try{
+      while(notifications.length){
+        const next=notifications.shift()!
+        for(const fn of [...listeners])if(listeners.has(fn))try{fn(next)}catch(error){console.warn(error)}
+      }
+    }finally{notifying=false}
   }
+  const desk=venue(ctx,craft,inv,bills,accepts(ctx.saved)?ctx.saved.book:undefined,publish)
+  const parts=components(craft,bills)
+  ctx.onCleanup(parts.dispose)
   ctx.onCleanup(stations.bindProcess('3d-printer',{
-    revision:2,motor:()=>motor,release:display.release,snap,collect:stroke.collect,pickup:stroke.time,
-    process({route,units,product}){
+    revision:3,
+    insert(spec,id){
+      if(placement(id)?.site==='eastside')Object.assign(spec,machine('printer'))
+      if(spec.data.variant==='twin'){
+        const bed=spec.asset.parts.find(p=>p.id==='bed')!.shapes[0]
+        bed.size[0]=.3;bed.size[2]=.32
+        return [300,320,325]
+      }
+      return [256,256,256]
+    },
+    settle:desk.settle,motor:()=>motor,release:display.release,snap,collect:stroke.collect,pickup:stroke.time,
+    process({actor,station,route,units,product,pinned,loaded}){
       const batch=bills.get(route)
-      if(!batch)return
+      if(!batch)return {reason:'layout'}
       const stock=units.map(id=>inv.get(id))
       const grams=stock.reduce((g,v)=>g+(v?.def.kind===batch.feed?v.def.mass:0),0)
       if(grams!==batch.grams||batch.inserts!==stock.some(v=>v?.def.kind==='insert-pack'))return {reason:'stock'}
       if(supported.has(product)&&grams+(batch.inserts?20:0)-craft.result(product)!.def.mass<1)return {reason:'support'}
-      return {drawing:route}
+      return desk.process(actor,station,route,pinned,loaded,parts.read(route)?.revision)
     },
-    run(product){
+    run(product,route,id){
       const box=craft.result(product)?.def.size
-      if(!box||!orient(box,[256,256,256])||[...box].sort((a,b)=>a-b).some((v,i)=>v>[150,300,400][i]))return 0
+      if(!box||!orient(box,placement(id)?.bed??[256,256,256])||[...box].sort((a,b)=>a-b).some((v,i)=>v>[150,300,400][i]))return 0
+      return parts.read(route)?.seconds
     },
     motion(frame,parts,view){
       if(!view||ctx.signal.aborted)return
       const batch=bill(view.active?.drawing,view.output)
-      display.motion(frame as Parameters<typeof display.motion>[0],parts,
-        {...view,...batch,attached:!view.result||stroke.attached(view.id),flex:stroke.flex(view.id),demo:samples.show(view.id),waste:view.result||view.active?undefined:spent.get(view.id),failed:failed.has(view.id)||view.failed})
+      const drawing=view.active?.drawing??(view.output?craft.product(view.output)?.history?.drawing:undefined)
+      display.motion(frame as Parameters<typeof display.motion>[0],parts,{
+        ...view,...batch,colour:decode(drawing)?.colour,attached:!view.result||stroke.attached(view.id),
+        flex:stroke.flex(view.id),demo:samples.show(view.id),waste:view.result||view.active?undefined:spent.get(view.id),
+        failed:failed.has(view.id)||view.failed
+      })
     }
   }))
   ctx.onCleanup(craft.subscribe({},e=>{
@@ -69,6 +102,8 @@ async function setup(ctx:Context){
     const station=e.station
     if(e.type==='started'&&failed.delete(station))ctx.checkpoint()
     if(!e.route||!bills.has(e.route)||craft.station(station)?.family!=='3d-printer')return
+    if(e.job)desk.change(e.type,e.job,e.actor,station)
+    if(e.type==='result'&&e.result?.item)parts.deliver(e.result.item)
     if(e.type==='started')spent.delete(station)
     if(e.type==='result'&&e.result?.outcome==='failed'){failed.add(station);ctx.checkpoint()}
     const type=e.type==='started'?'admitted':e.type==='result'?e.result?.item?'delivered':'failed':
@@ -89,17 +124,25 @@ async function setup(ctx:Context){
     publish({type:'collected',station:e.id,item:e.output})
   }))
   const service={
+    registerPart:parts.registerPart,bindVenue:desk.bindVenue,line:desk.line,request:desk.request,withdraw:desk.withdraw,
+    quote(actor:string,id:string,route:string){
+      const terms=desk.terms(actor,id,route)
+      return terms&&Object.freeze(terms)
+    },
     read(station:string,actor:string){
       const s=stations.read(station,actor)
-      if(s?.family!=='3d-printer'||!s.permitted)return
+      if(s?.family!=='3d-printer'||!s.permitted&&!s.output)return
       const job=craft.machines(station)[0]
       const output=s.output&&!job?craft.product(s.output):undefined
       const item=output?.owner===actor&&output.history&&bills.has(output.history.route)?output:undefined
+      if(!s.permitted&&!item)return
       const product=job?.product??item?.definition
       const batch=bill(job?.drawing,s.output)
       const size=craft.result(product??batch?.product??'cable-clip')?.def.size
       const progress=sample(job?.elapsed??(item||failed.has(station)?30.6:0),job?job.total-.6:30,batch?.grams,size&&[...size])
-      return Object.freeze({station,state:failed.has(station)&&!job?'failed':job?.status??s.status,revision:2,supports:Number(job?supported.has(job.product):!!item&&stroke.attached(station)),flex:stroke.flex(station),
+      return Object.freeze({station,state:failed.has(station)&&!job?'failed':job?.status??s.status,
+        revision:3,ticket:desk.ticket(actor),supports:Number(job?supported.has(job.product):!!item&&stroke.attached(station)),
+        flex:stroke.flex(station),
         ...progress,grams:job?progress.grams:0,item:item?.id,grade:item?.grade,quality:item?.quality})
     },
     replaceTarget:samples.replace,
@@ -109,6 +152,7 @@ async function setup(ctx:Context){
   // Keep the quote alongside Crafting’s normal work prompt.
   let last=''
   function update(){
+    desk.notify()
     const p=ctx.player,offer=ctx.controls.arbitration?.service.current().interact
     for(const s of craft.near(p)){
       if(s.family!=='3d-printer')continue
@@ -117,17 +161,29 @@ async function setup(ctx:Context){
       const key='crafting-system/'+encodeURIComponent(s.id)+'/work'
       const fr=typeof document!=='undefined'&&document.documentElement.lang==='fr-CA'
       if(offer?.key===key){
-        const batch=bills.get(craft.offer('player',s.id)?.route??'')
+        const route=craft.offer('player',s.id)?.route??''
+        const batch=bills.get(route)
         if(!batch)continue
-        const tag=key+batch.product+batch.feed
+        const price=desk.terms('player',s.id,route)?.cents??0
+        const tag=key+batch.product+batch.feed+price
         const polymer=batch.feed==='pla-bundle'?'PLA':batch.feed==='print-filament'?'PETG':fr?'recyclé':'reclaimed'
         const inserts=batch.inserts?(fr?' + inserts 20 g':' + 20 g inserts'):''
         const count=supported.has(batch.product)?'1 support':fr?'sans support':'no supports'
-        if(last!==tag)ctx.city.notify([craft.result(batch.product)?.name,batch.grams+' g '+polymer+inserts,fr?'0 $':'$0',count].join(' · '))
+        if(last!==tag)ctx.city.notify([craft.result(batch.product)?.name,batch.grams+' g '+polymer+inserts,fr?(price/100).toFixed(2)+' $':'$'+(price/100).toFixed(2),count].join(' · '))
         last=tag
         return
       }
       const job=craft.machines(s.id)[0]
+      const group=pool(s.id),route=craft.selection('player',s.id)
+      if(group&&route&&!job&&!desk.ticket('player')&&!offer&&clear(ctx.physics,ctx.camera.position,s.point)){
+        const preview=craft.preview('player',s.id,route)
+        const alternate=preview.reason==='busy'||preview.reason==='output'||preview.reason==='turn'
+          ?desk.free('player',group,route)[0]:undefined
+        const message=preview.shortages.length?preview.shortages[0].name:
+          alternate?(fr?'Imprimante libre':'Free printer')+' #'+placement(alternate)!.ordinal:''
+        if(message&&message!==last)ctx.city.notify(message)
+        if(message){last=message;return}
+      }
       if(offer||job?.actor!=='player'||job.status!=='running')continue
       if(!s.sample?.('player',0)?.open||!clear(ctx.physics,ctx.camera.position,s.point))continue
       const batch=bill(job.drawing)
@@ -143,20 +199,23 @@ async function setup(ctx:Context){
     }
     last=''
   }
-  let lastSelection='',feed:string|undefined
+  let lastSelection='',feed:string|undefined,colour:number|undefined
   function advance(dt:number){
+    desk.reconcile(dt)
     stroke.advance(dt);samples.advance(dt)
     const selection=inv.selection('player')
     if(selection!==lastSelection){
       lastSelection=selection
-      feed=bills.get(craft.product(selection)?.history?.route??'')?.feed
+      const history=craft.product(selection)?.history
+      feed=bills.get(history?.route??'')?.feed
+      colour=decode(history?.drawing)?.colour
     }
-    display.carry(ctx,inv,feed)
+    display.carry(ctx,inv,feed,colour)
   }
   if(typeof window!=='undefined'&&['localhost','127.0.0.1'].includes(location.hostname)&&location.search.includes('qa')){
     Object.assign(window,{printingQA:{advance,service,strip:samples.strip}})
     ctx.onCleanup(()=>Reflect.deleteProperty(window,'printingQA'))
   }
-  return {service,update({dt}:{dt:number}){if(dt>0)advance(dt);update()},save:()=>({failed:[...failed]})}
+  return {service,update({dt}:{dt:number}){if(dt>0)advance(dt);update()},save:()=>({failed:[...failed],book:desk.save()})}
 }
-export default {id:'3d-printing',requires:['makerspace-equipment','crafting-system','inventory-and-ownership','interaction-arbitration','player-activity-state'],version:1,scope:'world',accepts,setup} satisfies Thing
+export default {id:'3d-printing',requires:['save-state','makerspace-equipment','crafting-system','inventory-and-ownership','interaction-arbitration','player-activity-state'],version:1,scope:'world',accepts,setup} satisfies Thing

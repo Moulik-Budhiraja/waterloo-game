@@ -3,6 +3,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import type {Context} from '../feature-modules/index.ts'
 import type {Inventory} from '../inventory-and-ownership/index.ts'
+import {shelfBatch} from './batch.ts'
 import {deposition} from './deposit.ts'
 import {products} from '../crafting-system/catalogue.ts'
 import {sample,supported} from './index.ts'
@@ -11,7 +12,7 @@ type Parts=ReadonlyMap<string,Object3D>
 type Frame={s:number,tip:Vector3}
 const basic=products.filter(p=>p.routes.some(r=>r.needs.some(n=>n.capability==='printing'&&n.level===1)))
 export type Demo={model:string,value:number,phase:number}
-type View={attached?:boolean,inserts?:boolean,feed?:string,grams?:number,flex?:number,waste?:string,demo?:Demo,id:string,active?:{product:string,total:number},result?:string,failed:boolean}
+type View={variant?:string,colour?:number,attached?:boolean,inserts?:boolean,feed?:string,grams?:number,flex?:number,waste?:string,demo?:Demo,id:string,active?:{product:string,total:number},result?:string,failed:boolean}
 export async function models(signal:AbortSignal){
   const response=await fetch('/assets/things/3d-printing/filament.glb',{signal})
   if(!response.ok)throw Error('Missing filament model')
@@ -27,7 +28,7 @@ export async function models(signal:AbortSignal){
   const held=new Mesh(shape('cable-clip').geometry,new MeshStandardMaterial({roughness:.48}))
   const scars=new Mesh(mesh('camera-mount-scars').geometry,new MeshStandardMaterial({vertexColors:true,roughness:.48}))
   held.add(scars)
-  function carry(ctx:Context,inv:Inventory,feed?:string){
+  function carry(ctx:Context,inv:Inventory,feed?:string,colour?:number){
     const body=ctx.avatar.body,item=inv.get(inv.selection('player'))
     if(!body||body.released||!item?.grip||item.holder!=='player'||!basic.some(p=>p.id===item.def.kind)){
       held.removeFromParent()
@@ -40,7 +41,7 @@ export async function models(signal:AbortSignal){
     held.name=item.id
     held.geometry=shape(item.def.kind).geometry
     held.position.set(x,y-item.def.size[2]/2000,z)
-    held.material.color.setHex(feed==='pla-bundle'?0xe6e3d9:0x929aa1)
+    held.material.color.setHex(colour??(feed==='pla-bundle'?0xe6e3d9:0x929aa1))
     scars.visible=supported.has(item.def.kind)
     if(scars.visible)scars.geometry=mesh(item.def.kind+'-scars').geometry
   }
@@ -52,33 +53,44 @@ export async function models(signal:AbortSignal){
       if(obj instanceof Mesh){obj.geometry.dispose();obj.material.dispose()}
     })
   }
-  const assets=[...Array.from(supported,id=>mesh(id+'-scars')),curls,reel,bracket,...basic.map(p=>shape(p.id)),...Array.from(supported,id=>mesh(id+'-web')),mesh('inserts'),mesh('cradle'),mesh('wheel'),mesh('lid')]
+  const assets=[mesh('well'),mesh('wide-plate'),mesh('side-bracket'),...Array.from(supported,id=>mesh(id+'-scars')),curls,reel,bracket,...basic.map(p=>shape(p.id)),...Array.from(supported,id=>mesh(id+'-web')),mesh('inserts'),mesh('cradle'),mesh('wheel'),mesh('lid')]
   if(signal.aborted||!assets.every(m=>m?.geometry.index&&m.geometry.attributes.color)){
     dispose()
     throw Error('Invalid or stale filament model')
   }
-  function mount(parts:Parts){
+  function mount(parts:Parts,twin:boolean){
     const stock=parts.get('stock') as Mesh,product=parts.get('product') as Mesh
-    const head=parts.get('head')!,bed=parts.get('bed')!
+    const head=parts.get('head')!,bed=parts.get('bed') as Mesh
     const frame=parts.get('frame') as Mesh
-    const fixed=bracket.geometry.clone()
-    fixed.deleteAttribute('_base')
-    if(frame.geometry.hasAttribute('uv')){
-      const uv=new Float32Array(fixed.attributes.position.count*2)
-      uv.fill(.25)
-      fixed.setAttribute('uv',new BufferAttribute(uv,2))
+    const previous=[stock,product,frame,bed].map(m=>({geometry:m.geometry,material:m.material}))
+    const shell=frame.geometry.clone(),positions=shell.attributes.position
+    // Lower only the four upper corners of the original solid pedestal.
+    for(let i=0;i<positions.count;i++){
+      if(Math.abs(positions.getY(i)-1.192)<1e-5&&Math.abs(Math.abs(positions.getX(i))-.225)<1e-5)
+        positions.setY(i,1.078)
     }
-    const previous=[stock,product,frame].map(m=>({geometry:m.geometry,material:m.material}))
-    const joined=mergeGeometries([frame.geometry,fixed])
+    function fixture(key:string){
+      const fixed=mesh(key).geometry.clone()
+      fixed.deleteAttribute('_base')
+      if(shell.hasAttribute('uv')){
+        const uv=new Float32Array(fixed.attributes.position.count*2)
+        uv.fill(.25)
+        fixed.setAttribute('uv',new BufferAttribute(uv,2))
+      }
+      return fixed
+    }
+    const additions=[shell,fixture('well'),fixture(twin?'side-bracket':'bracket')]
+    const joined=mergeGeometries(additions)
     frame.geometry=joined
-    fixed.dispose()
+    for(const g of additions)g.dispose()
+    if(twin)bed.geometry=fixture('wide-plate')
     const spool=reel.geometry.clone(),initial=reel.geometry.attributes.position
     const winding=spool.attributes.position
     const web=new Mesh(mesh('camera-mount-web').geometry,new MeshStandardMaterial({color:0xa4adb4,roughness:.48}))
     const demo=new Mesh(mesh('wheel').geometry,new MeshStandardMaterial({vertexColors:true,roughness:.48}))
     const inserts=new Mesh(mesh('inserts').geometry,demo.material)
     inserts.position.set(-.15,.625,.27)
-    frame.parent!.add(web,demo,inserts)
+    const batch=shelfBatch(parts.get('shelves') as Mesh,[web,demo,inserts])
     let current='',cut:ReturnType<typeof deposition>|undefined,support:ReturnType<typeof deposition>|undefined
     const tint=spool.attributes.color
     const hub=new MeshStandardMaterial({vertexColors:true,roughness:.48})
@@ -113,10 +125,10 @@ export async function models(signal:AbortSignal){
         support=supported.has(id)?deposition(mesh(id+'-web').geometry):undefined
       }
       const feed=view.feed??'print-filament'
-      if(lastFeed!==feed){
-        lastFeed=feed
+      if(lastFeed!==feed+view.colour){
+        lastFeed=feed+view.colour
         reclaimed.value=Number(feed==='print-scrap')
-        plastic.color.setHex(feed==='pla-bundle'?0xe6e3d9:0x929aa1)
+        plastic.color.setHex(view.colour??(feed==='pla-bundle'?0xe6e3d9:0x929aa1))
         for(let i=0;i<initial.count;i++)if(Math.abs(initial.getZ(i))<.0071){
           const c=plastic.color
           tint.setXYZ(i,c.r,c.g,c.b)
@@ -136,8 +148,9 @@ export async function models(signal:AbortSignal){
         winding.needsUpdate=true
       }
       stock.visible=true
-      stock.position.set(.271,1.357,.036)
-      stock.rotation.z=state.turns*2*Math.PI
+      if(twin)stock.position.set(.315,1.357,0)
+      else stock.position.set(.271,1.357,.036)
+      stock.rotation.set(0,twin?Math.PI/2:0,state.turns*2*Math.PI)
       head.position.set(state.x/1000,0,state.z/1000)
       head.localToWorld(frame.tip.set(0,1.429,0))
       bed.position.y=-state.drop/1000
@@ -175,13 +188,17 @@ export async function models(signal:AbortSignal){
         if(model==='cradle')demo.position.x+=Math.sin(phase)*value/1000
         if(model==='lid'){demo.position.set(.19,.90,.362);demo.rotation.x=-value*Math.PI/180}
       }
+      batch.draw()
       Object.assign(frame,state,{product:active||shelf?id:undefined,flex,supports:Number(web.visible&&!view.waste),demo:view.demo,x:head.position.x,z:head.position.z})
     }
     function dispose(){
       Object.assign(stock,previous[0])
       Object.assign(product,previous[1])
       Object.assign(frame,previous[2])
-      joined.dispose()
+      if(twin)bed.geometry.dispose()
+      Object.assign(bed,previous[3])
+      stock.rotation.set(0,0,0)
+      joined.dispose();batch.dispose()
       web.removeFromParent();demo.removeFromParent();inserts.removeFromParent()
       web.material.dispose();demo.material.dispose()
       hub.dispose();plastic.dispose();cut?.geometry.dispose();support?.geometry.dispose();spool.dispose()
@@ -192,7 +209,7 @@ export async function models(signal:AbortSignal){
     if(view.active&&!basic.some(p=>p.id===view.active!.product)){release(parts);return}
     if(view.result&&!basic.some(p=>p.id===view.result))view={...view,result:undefined}
     let instance=instances.get(parts)
-    if(!instance)instances.set(parts,instance=mount(parts))
+    if(!instance)instances.set(parts,instance=mount(parts,view.variant==='twin'))
     instance.draw(frame,view)
   }
   return {release,dispose,motion,carry}

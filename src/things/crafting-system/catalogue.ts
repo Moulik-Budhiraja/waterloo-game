@@ -42,7 +42,8 @@ export type Station={
   rental?:{owner:string,cents:number},
   // Canonical specialist terms. Undefined leaves the ordinary bill unchanged.
   process?:(request:{actor:string,station:string,product:string,route:string,units:readonly string[],pinned?:string,loaded?:boolean})=>
-    {drawing:string}|{reason:string}|undefined
+    {drawing:string,beneficiary?:string}|{reason:string}|undefined
+  settle?:(actor:string,receipt:{item:string}|{drawing:string},transfer:()=>boolean)=>boolean
   // Seconds this station needs for one run of a machine route.
   run?:(product:string,route:string)=>number|undefined,
   // Read before every stroke. The tip is the tool's distance from the work point in metres.

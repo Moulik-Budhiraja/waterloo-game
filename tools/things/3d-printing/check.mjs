@@ -9,13 +9,15 @@ import {engWorld,engYaw} from '../../../src/eng-plan.ts'
 import {build,stop} from 'esbuild'
 import assert from 'node:assert/strict'
 import {basic,billFor} from './bills.mjs'
+import {coverage,pair,projected} from './room.mjs'
 import {install,capture} from './fixture.mjs'
 
 const arg=name=>process.argv[process.argv.indexOf('--'+name)+1]
 const out=resolve(arg('out')),trial=Number(arg('case'))
 const cases=[[],['clip','touch'],['fail','limit','miss','move','glass','level'],['power','lost','cancel','replace'],
   ['bracket','bracket-touch','bracket-fail','bracket-move'],
-  ['case','gear','hinge','hinge-block','case-touch','gear-touch','hinge-touch',...basic.map((_,i)=>'route-'+i)]]
+  ['case','gear','hinge','hinge-block','case-touch','gear-touch','hinge-touch',...basic.map((_,i)=>'route-'+i)],
+  ['queue'],['paid'],['groups'],['printer','grey','twin','specialty'].flatMap(v=>['clip','fail','support','damage','blocked'].map(state=>'audit-'+v+'-'+state))]
 assert.ok(cases[trial]?.length)
 mkdirSync(out,{recursive:true})
 assert.equal(readdirSync(out).length,0)
@@ -36,14 +38,14 @@ await withGame(out,async root=>{
   const [line]=await once(server.stdout,'data')
   const launch=()=>chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--enable-gpu','--disable-dev-shm-usage','--js-flags=--expose-gc']})
   const reuse=process.argv.includes('--reuse')
-  const modes=process.argv.includes('--parts')?['bracket','case','gear','hinge','hinge-block','bracket-fail','bracket-touch','case-touch','gear-touch','hinge-touch','bracket-move']:
+  const modes=process.argv.includes('--room')?process.env.ONLY.split(','):process.argv.includes('--parts')?['bracket','case','gear','hinge','hinge-block','bracket-fail','bracket-touch','case-touch','gear-touch','hinge-touch','bracket-move']:
     process.argv.includes('--all')?['fail','miss','glass','level','cancel','lost','replace','limit','move','touch','power','clip']:cases[trial]
   if(process.argv.includes('--parts')&&process.argv.includes('--matrix'))modes.push(...basic.map((_,i)=>'route-'+i))
   let shared
   const errors=[]
   browser=await launch()
   for(const mode of modes){
-   const bill=billFor(mode)
+   const bill=billFor(mode.endsWith('-support')?'bracket':mode)
    const trial=cases.findIndex(list=>list.includes(mode))
    if(process.env.ONLY&&!process.env.ONLY.split(',').includes(mode))continue
    async function openPage(storageState){
@@ -66,12 +68,12 @@ await withGame(out,async root=>{
     await page.waitForFunction(()=>window.walk?.things.ready&&document.body.classList.contains('ready')&&+getComputedStyle(document.querySelector('#loading')).opacity===0,null,{timeout:90000})
     const first=await page.evaluate(install,{player,reset,mode,bill,yaw:engYaw,loaded,draw:mode.startsWith('route-')?99:mode.endsWith('fail')?19:20,gap:mode==='limit'?.020:mode==='miss'?.021:0,power:!loaded||mode!=='power'})
     console.log('mounted',mode,first.id,first.offer,first.frame.grams)
-    assert.equal(first.id,'sedra-fixture-printer')
+    assert.ok(first.id)
     write(mode+(loaded?'-reload':'-setup'),first)
     if(!await page.evaluate(()=>document.body.classList.contains('audio')))await page.click('#audio',{timeout:5000,force:true})
     await page.evaluate(async compact=>{
       const s=sedraQA
-      await Promise.all([s.ctx.sound.engine.ready,s.bench.voice.ready])
+      await Promise.all([s.ctx.sound.engine.ready,printCase.bench.voice.ready])
       s.audio.setBus('effects',1);s.audio.setMaster(1)
       walk.update(0,true)
       if(!compact)window.gc?.()
@@ -86,6 +88,7 @@ await withGame(out,async root=>{
     // Reopen only this disposable loopback context. Closing Chromium first
     // avoids keeping two complete copies of the city resident during reload.
     const state=await page.context().storageState()
+    write(mode+'-storage',state)
     await browser.close()
     browser=await launch()
     page=await openPage(state)
@@ -116,6 +119,85 @@ await withGame(out,async root=>{
    const press=async t=>{await key(true);await at(t+.08);await key(false)}
    try{
    await boot()
+   if(trial===8){
+     await at(0,'before')
+     const report=await page.evaluate(coverage)
+     write('manifest',report)
+     assert.equal(report.rows.length,44)
+     await page.keyboard.press('e')
+     assert.equal(await page.evaluate(()=>sedraQA.c.machines().length),0)
+     continue
+   }
+   if(trial===6){
+     const initial=await at(0,'before')
+     assert.equal(initial.offer,initial.id)
+     await press(0)
+     assert.equal((await at(.1,'joined')).line.ticket.number,1)
+     for(const [i,a] of ['A','B'].entries()){
+       await at(.1+i*.1)
+       assert.equal(await page.evaluate(a=>printingQA.service.request(a,printCase.bench.id,JSON.stringify(['cable-clip','print']),1),a),i+2)
+     }
+     await at(.99)
+     await page.evaluate(()=>printCase.remove(printCase.filler))
+     assert.equal((await at(1,'called')).line.ticket.seconds,60)
+     assert.equal((await at(11,'waiting')).line.ticket.seconds,50)
+     if(!process.env.SKIP_RELOAD){await save();origin=11}
+     await at(60.99)
+     await press(60.99)
+     assert.equal((await at(61.59,'started')).job.status,'running')
+     await at(76.59,'half')
+     await at(91.59,'result')
+     continue
+   }
+   if(trial===7){
+     const initial=await at(0,'before')
+     assert.equal(await page.evaluate(()=>printingQA.service.quote('player',printCase.bench.id,JSON.stringify(['cable-clip','print'])).cents),210)
+     await press(0)
+     const item=(await at(30.6,'result')).print.item
+     await at(31.1);await press(31.1)
+     assert.equal((await at(31.2,'denied')).print.item,item)
+     await page.evaluate(()=>printCase.balance=210)
+     await at(32);await press(32)
+     assert.equal((await at(32.1,'paid')).held[0].id,item)
+     assert.equal(await page.evaluate(()=>printCase.balance),0)
+     continue
+   }
+   if(trial===9){
+     const audit=async(t,state)=>{
+       await at(t,state)
+       const views=(process.env.PAIR_VIEWS||'C,W,H').split(',')
+       const rows=await page.evaluate(pair,{state,views})
+       write(mode+'-'+state+'-pairs',rows)
+       console.log(mode,state,JSON.stringify(rows))
+       for(const r of rows){
+         assert.ok(r.calls<=8&&r.triangles<=8000)
+         assert.equal(r.mask.count>0,r.view!=='H')
+         assert.equal(r.pair.count,0)
+       }
+       const reduction=await page.evaluate(projected)
+       write(mode+'-'+state+'-projection',reduction)
+       assert.ok(reduction.every(r=>r.coverage>0&&r.selected===0))
+     }
+     await press(0)
+     if(mode.endsWith('-clip'))await audit(.5,'deposit')
+     if(mode.endsWith('-damage')){
+       await at(15.6)
+       await page.evaluate(()=>{
+         const {damage}=sedraQA,bench=printCase.bench,target=bench.keys.head,producer='furniture-asset-contract',serial=damage.next(producer)
+         damage.applyBatch([{producer,actor:'player',target,serial,event:'strike'+serial,incident:'impact',revision:damage.readPart(target).revision,
+           point:[bench.point.x,bench.point.y,bench.point.z],normal:[1,0,0],zone:'torso',time:0,cause:'explicit',dose:200}])
+       })
+       await audit(15.61,'damage');continue
+     }
+     if(mode.endsWith('-blocked')){
+       await at(29)
+       await page.evaluate(()=>sedraQA.c.supply('player','blocked-'+printCase.bench.id,'hardwood-blank','player',
+         {parent:printCase.bench.unit,slot:'output',position:'c1'},'fixture'))
+     }
+     if(mode.endsWith('-clip')||mode.endsWith('-support'))await audit(15.6,'half')
+     await audit(30.6,'result')
+     continue
+   }
    if(bill.product==='bird-feeder'){
      const reason=await page.evaluate(bill=>sedraQA.c.preview('player',sedraQA.bench.id,JSON.stringify([bill.product,bill.method])).reason,bill)
      assert.ok(reason)
@@ -124,7 +206,7 @@ await withGame(out,async root=>{
    }
    if(!await page.evaluate(()=>printCase.at(0).offer)){
      const debug=await page.evaluate(()=>{
-       const s=sedraQA,b=s.bench
+       const s=sedraQA,b=printCase.bench
        const preview=s.c.offer('player',b.id)
        return {preview,reach:b.evidence('player'),camera:walk.chase.camera.position.toArray(),status:s.store.snapshot('crafting-system').status}
      })
@@ -347,7 +429,7 @@ await withGame(out,async root=>{
    }
    }catch(error){
     console.error('Trial failed',mode,error)
-    if(await page.evaluate(()=>!!window.sedraQA?.bench).catch(()=>false)){
+    if(await page.evaluate(()=>!!window.printCase?.bench).catch(()=>false)){
       for(const view of ['detail','W','C'])await photo('diagnostic',view).catch(()=>{})
     }
     if(!reuse||page.isClosed())throw error

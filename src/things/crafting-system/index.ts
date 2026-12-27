@@ -306,7 +306,7 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
     if(reason)return freeze({status:'blocked' as const,reason,...base})
     const process=s.process?.({actor,station,product:p.id,route,units:chosen.map(u=>u.id)})
     if(process&&'reason' in process)return freeze({status:'blocked' as const,reason:process.reason,...base})
-    const plan:Plan={actor,station,product:p.id,route,beneficiary:actor,units:chosen,versions:[entry.version,recipe.version],...(token?{experiment:token}:{}),
+    const plan:Plan={actor,station,product:p.id,route,beneficiary:process?.beneficiary??actor,units:chosen,versions:[entry.version,recipe.version],...(token?{experiment:token}:{}),
       terms:JSON.stringify([base.tools,failure,q,row.next,run,stolen,...(process?[process.drawing]:[])])}
     return freeze({status:'ready' as const,...base,plan})
   }
@@ -439,7 +439,7 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
     const {actor,station,product,route}=plan
     const result=s.process?.({actor,station,product,route,units:units(plan),pinned,loaded})
     if(result&&'reason' in result)return result.reason
-    if(!result||result.drawing!==pinned)return 'inspection'
+    if(!result||result.drawing!==pinned||(result.beneficiary??actor)!==plan.beneficiary)return 'inspection'
   }
   // Everything that must still hold just before each stroke.
   function fault(j:Job,stroke:number){
@@ -526,6 +526,21 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
   function stage(e:Evidence,p:Product,s:Station){
     return e.item&&p.output==='bay'?s.bay&&placement?.stage(e.item,p,s.bay,e.quality):nothing
   }
+  // Only a synchronous, single transfer counts. An owner cannot save the
+  // callback for a later frame or manufacture a receipt by returning true.
+  function settleStation(s:Station,actor:string,receipt:{item:string}|{drawing:string},transfer:()=>boolean){
+    if(!s.settle)return transfer()
+    let committed=false,open=true
+    try{
+      s.settle(actor,receipt,()=>{
+        if(!open)return false
+        open=false
+        return committed=transfer()
+      })
+    }catch(error){console.warn('Station settlement',error)}
+    finally{open=false}
+    return committed
+  }
   function strike(j:Job){
     const {plan,route,station}=j,last=j.markers[j.next+1].kind==='end'
     const gap=sampled(station.value,plan.actor,j.markers[j.next].index)?.tip??0
@@ -548,7 +563,8 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
       if(!q){interrupt(j,reason??'deposit');return}
       if(j.hold.contact&&!j.hold.contact()){interrupt(j,'contact');return}
       note(j,'contact',{index})
-      const effect=()=>dispatch(q,e)
+      const pinned=drawing(plan)
+      const effect=()=>pinned===undefined?dispatch(q,e):settleStation(station.value,plan.actor,{drawing:pinned},()=>dispatch(q,e))
       if(!(j.hold.commit?j.hold.commit(effect):effect())){interrupt(j,'commit');return}
       j.status='recovering';j.loaded=true
       note(j,'commit');j.hold.recover?.();note(j,'recover')
@@ -923,7 +939,11 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
     },
     collect(actor:string,station:string,id:string){
       live()
-      return waiting(actor,station)?.id===id?transact(actor,holding(id)):{status:'refused',reason:'reach'} as const
+      if(waiting(actor,station)?.id!==id)return {status:'refused',reason:'reach'} as const
+      const s=stations.get(station)!.value
+      if(!s.settle)return transact(actor,holding(id))
+      const committed=settleStation(s,actor,{item:id},()=>waiting(actor,station)?.id===id&&transact(actor,holding(id)).status==='committed')
+      return committed?{status:'committed'} as const:{status:'refused',reason:'settlement'} as const
     },
     give(actor:string,id:string,recipient:string,place:Place){
       live()

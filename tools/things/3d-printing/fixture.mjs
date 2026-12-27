@@ -9,15 +9,15 @@ export async function install({player,yaw,loaded,draw,gap,power,reset:reuse,mode
   // Optional constrained-host pass. Drop only the previous trial's stock
   // and grip via the owner. The default is a new browser context per branch.
   if(reuse){
-    const prior=window.printCase,{c,qa,inv,bench}=sedraQA
+    const prior=window.printCase,{c,qa,inv}=sedraQA,bench=prior.bench
     rooms.active.level=1
     prior.open?.()
-    prior.dispose()
     qa.interrupt('player','reset')
     for(const job of c.machines(bench.id))c.cancel(job.id)
     for(const item of [...inv.contents(bench.unit),...inv.held('player').filter(item=>item.grip)]){
-      if((c.product(item.id)||c.material(item.def.kind)||item.def.kind==='test-earbud')&&prior.remove(item.id)!=='committed')throw Error('Reset '+item.id)
+      if((c.product(item.id)||c.material(item.def.kind)||item.def.kind==='test-earbud')&&prior.remove(item.id,item.owner)!=='committed')throw Error('Reset '+item.id)
     }
+    prior.dispose()
   }else rooms.reset()
   const room=reuse?rooms.active:rooms.load(plan.layouts.find(l=>l.b.ref==='E5'),1)
   if(!reuse)rooms.enter(room)
@@ -30,7 +30,7 @@ export async function install({player,yaw,loaded,draw,gap,power,reset:reuse,mode
   }
   home();update(0,true);update(0,true)
   const s=sedraQA,{qa,c,service,inv}=s
-  let time=0,id,bench,events=[],cues=[],stop=()=>{},loose=1
+  let release=()=>{},unbind=()=>{},time=0,id,bench,events=[],cues=[],stop=()=>{},loose=1
   const route=JSON.stringify([bill.product,bill.method])
   // Reconstruct the demonstration cable from the same transaction that wore
   // the held clip. Do not save a parallel copy of the inventory or the job.
@@ -48,8 +48,34 @@ export async function install({player,yaw,loaded,draw,gap,power,reset:reuse,mode
   const audio=s.audio.observe(e=>{if(e.owner==='makerspace-equipment'&&e.phase!=='update')cues.push(e.phase)})
   async function reset(){
     stop()
-    id=await s.mount(true,'printer')
-    bench=s.bench
+    if(mode==='queue'||mode==='paid'){
+      await s.mount(false)
+      id='waterloo/rpc/2/2002/printer-1'
+      const socket={kind:'printer',id,variant:'printer',x:-20.759,z:51.325,yaw:0,owner:'rpc',access:()=>true,
+        operators:['A','B'],actor:()=>({x:p.x,y:p.y,z:p.z,room})}
+      release=await service.mountMachine(room,socket)
+      bench=s.mounted.get(id).station
+      printCase.balance=209
+      unbind=printingQA.service.bindVenue('rpc',{read:()=>({open:true,revision:1,operatorStock:mode==='paid'}),
+        settle:(key,actor,amount,transfer)=>{
+          if(printCase.balance<amount||!transfer())return false
+          printCase.balance-=amount
+          return true
+        }})
+      if(mode==='queue'&&!loaded){
+        const filler=c.supply('player','occupied','hardwood-blank','player',{parent:bench.unit,slot:'output',position:'c1'},'fixture')
+        if(filler.status!=='committed')throw Error('Tray')
+        printCase.filler=filler.id
+        for(const actor of ['A','B']){
+          c.registerActor(actor,{read:()=>({feet:p,city:c.station(id).place.city,room:room.l.b.ref,level:room.level,ready:true})})
+          const lot=c.supply(actor,'spool-'+actor,'print-filament',actor,{parent:bench.unit,slot:'input'},'fixture')
+          if(lot.status!=='committed')throw Error('Spool')
+        }
+      }
+    }else{
+      id=await s.mount(true,'printer',mode.startsWith('audit-')?mode.split('-')[1]:undefined)
+      bench=s.bench
+    }
     service.access(true)
     s.gap=gap
     bench.setPower(power)
@@ -80,15 +106,15 @@ export async function install({player,yaw,loaded,draw,gap,power,reset:reuse,mode
     controls.arbitration.present(yaw,true)
     const offers=controls.arbitration.service.current()
     return {time,id,events,cues,loose,frame,print:printingQA.service.read(id,'player'),job:c.machines(id)[0],worker:qa.running('player'),
-      offer:offers.interact?.key.split('/')[1],primary:offers.primary?.key,selected:inv.selection('player'),
+      line:printingQA.service.line('rpc','self','player'),offer:offers.interact&&decodeURIComponent(offers.interact.key.split('/')[1]),primary:offers.primary?.key,selected:inv.selection('player'),
       practice:c.practice('player','printing').points,stock:inv.contents(bench.unit).map(v=>[v.id,v.def.kind,v.place.slot]),
       held:inv.held('player').map(v=>c.product(v.id)).filter(Boolean)}
   }
-  function remove(id){
-    const q={producer:'printer-test',serial:inv.serial('printer-test'),minute:720,actor:'player',expected:{},changes:[{id,kind:'move',place:{anchor:'away',offsite:true}}]}
+  function remove(id,actor='player'){
+    const q={producer:'printer-test',serial:inv.serial('printer-test'),minute:720,actor,expected:{},changes:[{id,kind:'move',place:{anchor:'away',offsite:true}}]}
     return inv.commit({...q,expected:inv.preview(q).expected}).status
   }
-  window.printCase={reset,at,home,room,remove,get time(){return time},dispose(){stop();target();audio()}}
+  window.printCase={reset,at,home,room,remove,get bench(){return bench},get time(){return time},dispose(){stop();target();audio();release();unbind()}}
   return reset()
 }
 
@@ -96,7 +122,9 @@ export function capture(view){
   const {chase,render,renderer,info,rooms}=walk
   const c=chase.camera,normal=c.clone(),room=rooms.active
   try{
-    if(view==='W'){
+    if(view==='H'){
+      c.position.set(154.140987,102.045,-324.120244);c.lookAt(154.140987,7.045,-325.120244);c.fov=55
+    }else if(view==='W'){
       c.position.set(147.248451,10.045,-327.347583)
       c.lookAt(154.140987,7.045,-325.120244);c.fov=74
     }else if(view==='shelf'||view==='target'){
