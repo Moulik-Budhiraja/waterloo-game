@@ -170,7 +170,7 @@ test('large neighbourhoods cap the upload at whole triangles and leave room for 
   assert.deepEqual(v.updateRanges,[{start:0,count:900}])
 })
 
-function coveredStreet(){
+function coveredStreet(blocks=[[0,-3],[0,-24],[13,-24],[7.7,-24]],copies=512){
   const {scene,camera,material,building,source,proxy,renderer,g}=fixture()
   const position=g.attributes.position,backdrop=g.attributes.surface
   // Two triangles form a wall in the centre of the view. Keep the
@@ -181,8 +181,8 @@ function coveredStreet(){
   camera.fov=70;camera.aspect=2;camera.near=.052;camera.far=200;camera.updateProjectionMatrix()
   const positions=[],index=[]
   // A near block, one behind the panel, one next to it and a grazing edge.
-  for(const [x,z] of [[0,-3],[0,-24],[13,-24],[7.7,-24]]){
-    for(let i=0;i<512;i++){
+  for(const [x,z] of blocks){
+    for(let i=0;i<copies;i++){
       const j=positions.length/3,y=(i%8)*.05
       positions.push(x,y,z,x+.02,y,z,x+.02,y+.02,z)
       index.push(j,j+1,j+2)
@@ -329,4 +329,32 @@ test('reflected, oblique and near-clipped walls provide no occlusion',()=>{
   for(let i=0;i<6;i++)position.setX(i,-position.getX(i))
   position.needsUpdate=true
   assert.deepEqual(draw(),full)
+})
+
+test('small rigid objects disappear only behind the complete wall and keep untouched indices',()=>{
+  const {draw,full,body,material,mesh,scene,camera,renderer,submit}=coveredStreet([[0,-24]],11)
+  const {index,attributes:{position}}=body
+  const batch=new T.Scene(),depth=new T.DepthTexture(),pass=material.clone()
+  pass.depthTest=pass.depthWrite=false
+  renderer.getRenderTarget=()=>({depthTexture:depth})
+  assert.equal(index.count,33)
+  assert.deepEqual(draw({complete:false}),full)
+  assert.deepEqual(draw(),[])
+  replayDepth(renderer,scene,camera,depth,batch,()=>assert.deepEqual(submit(batch,pass),[]))
+  assert.deepEqual(draw({pass:new T.MeshDepthMaterial()}),full)
+  material.transparent=true
+  assert.deepEqual(draw(),full)
+  material.transparent=false
+  mesh.position.x=11
+  assert.deepEqual(draw(),full)
+  mesh.position.x=0
+  assert.deepEqual(draw(),[])
+  position.setX(3,9);position.needsUpdate=true
+  assert.deepEqual(draw(),full)
+  position.setX(3,0);position.needsUpdate=true
+  assert.deepEqual(draw(),[])
+  body.setAttribute('position',position.clone().setX(9,11))
+  assert.deepEqual(draw(),full)
+  assert.equal(body.index,index)
+  assert.equal(index.version,0)
 })

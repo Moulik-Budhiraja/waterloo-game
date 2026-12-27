@@ -1,6 +1,6 @@
 import {facets,facetVersion} from './facets.ts'
 import {coverage,occlusion,type Coverage} from './occlusion.ts'
-import {BufferAttribute,DynamicDrawUsage,Frustum,Matrix4,MeshDepthMaterial,SkinnedMesh,StaticDrawUsage,
+import {Box3,BufferAttribute,DynamicDrawUsage,Frustum,Matrix4,MeshDepthMaterial,SkinnedMesh,StaticDrawUsage,
   type BufferGeometry,type Material,type WebGLRenderer} from 'three'
 import {outsidePose} from './skin.ts'
 
@@ -201,7 +201,23 @@ const staged={get(this:BufferAttribute){
   return s.staged??=s.stage!(s)
 }}
 
+// Short rigid meshes still need to pass the wall test. Reject the
+// complete position buffer or keep the original draw, with no index uploads.
+const pieces=new WeakMap<BufferAttribute,{version:number,array:BufferAttribute['array'],bounds:Float32Array,box:Box3}>()
+function hiddenPiece(p:BufferAttribute,c:Coverage|undefined,frustum:Frustum){
+  let cached=pieces.get(p)
+  if(!cached||cached.version!==p.version||cached.array!==p.array){
+    const box=new Box3().setFromBufferAttribute(p).expandByScalar(.5)
+    const bounds=new Float32Array(6)
+    box.min.toArray(bounds)
+    box.max.toArray(bounds,3)
+    pieces.set(p,cached={version:p.version,array:p.array,bounds,box})
+  }
+  return !frustum.intersectsBox(cached.box)||c&&occlusion(cached.bounds,0,c.mask,c.planes)===-1
+}
+
 export function clipSurfaces(renderer:WebGLRenderer){
+  const volume=new Frustum(),pose=new Matrix4().makeScale(0,0,0)
   const draw=renderer.renderBufferDirect,matrix=new Matrix4(),stage=staging(),refresh=packing(),owner={}
   renderer.renderBufferDirect=function(camera,scene,g:BufferGeometry,material,o,group){
     if(o instanceof SkinnedMesh&&outsidePose(o,camera))return
@@ -214,12 +230,19 @@ export function clipSurfaces(renderer:WebGLRenderer){
     if(!index||!mesh.isMesh||Array.isArray(mesh.material)||!rigid.has(mesh.material)||group||
       'isInstancedMesh' in o||'isSkinnedMesh' in o||'isBatchedMesh' in o||g.morphAttributes.position||
       !(position instanceof BufferAttribute)||!(position.array instanceof Float32Array)||position.itemSize!==3||position.normalized||
-      !(index.array instanceof Uint16Array||index.array instanceof Uint32Array)||index.itemSize!==1||index.count<4096||
+      !(index.array instanceof Uint16Array||index.array instanceof Uint32Array)||index.itemSize!==1||(index.count<4096&&stream)||
       start<0||start%3||end%3||('wireframe' in material&&material.wireframe)){
       if(index&&stream){
         streams.delete(index)
         if(stream.packed||stream.reset||stream.owner!==owner){index.clearUpdateRanges();index.needsUpdate=true}
       }
+      return draw.call(renderer,camera,scene,g,material,o,group)
+    }
+    if(index.count<4096){
+      const covered=coverage(renderer,scene,camera,mesh,material)
+      matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(o.matrixWorld)
+      if(!pose.equals(matrix))volume.setFromProjectionMatrix(pose.copy(matrix))
+      if(position.count>0&&hiddenPiece(position,covered,volume))return
       return draw.call(renderer,camera,scene,g,material,o,group)
     }
     let s=stream

@@ -39,6 +39,28 @@ function renderer(){
     return submitted[0]
   }}
 }
+test('small rigid draws use the current object transform and each camera without repacking',()=>{
+  const eye=new PerspectiveCamera(40,1,.1,100),sun=new OrthographicCamera(-9,9,9,-9,.1,100)
+  const g=new BufferGeometry(),m=new MeshBasicMaterial(),o=new Mesh(g,m)
+  const position=new Float32BufferAttribute([0,0,-6, .2,0,-6, 0,.2,-6],3)
+  g.setAttribute('position',position)
+  g.setIndex([0,1,2])
+  const {draw}=renderer(),shadow=new MeshDepthMaterial()
+  o.position.x=6;o.updateMatrixWorld()
+  assert.deepEqual(draw(o,eye).array,g.index.array)
+  rigidSurface(m)
+  assert.equal(draw(o,eye),undefined)
+  assert.deepEqual(draw(o,sun,shadow).array,g.index.array)
+  eye.position.x=6;eye.updateMatrixWorld()
+  assert.ok(draw(o,eye))
+  o.position.x=-6;o.updateMatrixWorld()
+  assert.equal(draw(o,eye),undefined)
+  position.array=new Float32Array([12,0,-6, 12.2,0,-6, 12,.2,-6])
+  assert.ok(draw(o,eye))
+  assert.equal(g.index.version,0)
+  assert.equal(g.drawRange.count,Infinity)
+})
+
 test('lighting distinguishes an index edit from a clipped camera or shadow upload',()=>{
   const mesh=street(),index=mesh.geometry.index,ids=names(),{draw}=renderer()
   const eye=new PerspectiveCamera(52,1.6,.1,85),depth=new MeshDepthMaterial()
