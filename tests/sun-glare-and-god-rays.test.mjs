@@ -203,6 +203,47 @@ test('changing two-sided glass refreshes the solar uniforms without relinking th
   assert.ok([...refs.values()].every(n=>n===0))
 })
 
+test('solar replay follows both shader sources and surface flags even with a fixed material key',async()=>{
+  const {replay}=await import('../src/things/sun-glare-and-god-rays/replay.ts')
+  const {Mesh,PlaneGeometry,Scene,DoubleSide,Color}=await import('three')
+  const m=new MeshLambertMaterial({transparent:true,side:DoubleSide})
+  const g=new PlaneGeometry(),object=new Mesh(g,m),scene=new Scene(),cam=new PerspectiveCamera()
+  let vertex='',fragment='',pane=true,snow=false,role='built',calls=0
+  m.customProgramCacheKey=()=>'glass'
+  m.onBeforeCompile=s=>{
+    s.vertexShader=vertex+s.vertexShader
+    s.fragmentShader=fragment+s.fragmentShader
+    s.uniforms.revision={value:++calls}
+  }
+  const renderer={
+    renderLists:{get:()=>({opaque:[],transmissive:[],transparent:[{object,geometry:g,material:m}]})},
+    shadowMap:{},clear(){},getClearColor:()=>new Color(),setClearColor(){},getClearAlpha:()=>1,
+    getRenderTarget:()=>null,setRenderTarget(){},render:batch=>batch.children[0].onBeforeRender(),
+    renderBufferDirect(camera,batch,geometry,copy){
+      const program={...ShaderLib.lambert,uniforms:{}},revision=calls+1
+      copy.onBeforeCompile(program,renderer)
+      const expected={vertexShader:vertex+ShaderLib.lambert.vertexShader,fragmentShader:fragment+ShaderLib.lambert.fragmentShader}
+      extendSurface(expected,pane,snow,role==='skyline')
+      assert.equal(program.uniforms.revision.value,revision)
+      assert.equal(program.vertexShader,expected.vertexShader)
+      assert.equal(program.fragmentShader,expected.fragmentShader)
+    }
+  }
+  const solar=replay({renderer,lens:{pass:{geometry:g}}},{role:()=>role},surfaces())
+  function draw(){
+    m.needsUpdate=true;m.needsUpdate=true
+    solar.draw(scene,cam,{},new Vector3(1,0,0),pane?[m]:[],snow,{})
+  }
+  draw();draw()
+  vertex='// updated projection\n';draw()
+  fragment='// updated finish\n';draw()
+  snow=true;draw()
+  pane=false;draw()
+  role='skyline';draw()
+  assert.equal(calls,7)
+  solar.dispose()
+})
+
 test('material ownership follows abort, disposal and replacement without stale removal',()=>{
   const s=surfaces(),m=new MeshLambertMaterial(),a=new AbortController(),b=new AbortController()
   const reader=()=>({snow:.5,glass:1,roughness:.5,transmission:.25})

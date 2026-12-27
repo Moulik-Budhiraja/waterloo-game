@@ -37,6 +37,10 @@ export function replay({renderer,lens}:Host,stage:SurfaceStage,bindings:ReturnTy
   const solarDepth={value:null as T.Texture|null},solarLight={value:new T.Vector3()}
   type Variant=ReturnType<typeof make>
   const variants=new Map<T.Material,Variant>()
+  // Three refreshes both sides of transparent glass every frame. Only
+  // reuse the pure GLSL rewrite, after the owner's hook has run again.
+  const sources=new WeakMap<T.Material,{pane:boolean,coated:boolean,aerial:boolean,vertex:string,fragment:string,
+    solarVertex:string,solarFragment:string}>()
   function make(m:T.Material,pane:boolean,key:string,coated:boolean){
     const copy=m.clone(),version=m.version,compile=m.onBeforeCompile
     // The replay uses the same mesh and surface attribute as the colour
@@ -52,14 +56,24 @@ export function replay({renderer,lens}:Host,stage:SurfaceStage,bindings:ReturnTy
     copy.onBeforeCompile=(shader,r)=>{
       compile.call(m,shader,r)
       Object.assign(shader.uniforms,{solarDepth,solarLight,solarOverride,solarNormal})
-      extendSurface(shader,pane,coated,stage.role(m)==='skyline')
+      const aerial=stage.role(m)==='skyline'
+      if(!m.transparent||m.side!==T.DoubleSide||m.forceSinglePass)return extendSurface(shader,pane,coated,aerial)
+      const last=sources.get(m),vertex=shader.vertexShader,fragment=shader.fragmentShader
+      if(last&&last.pane===pane&&last.coated===coated&&last.aerial===aerial&&
+        last.vertex===vertex&&last.fragment===fragment){
+        shader.vertexShader=last.solarVertex
+        shader.fragmentShader=last.solarFragment
+        return
+      }
+      extendSurface(shader,pane,coated,aerial)
+      sources.set(m,{pane,coated,aerial,vertex,fragment,solarVertex:shader.vertexShader,solarFragment:shader.fragmentShader})
     }
     let disposed=false
     function release(){
       if(disposed)return
       disposed=true
       m.removeEventListener('dispose',release)
-      if(variants.get(m)?.copy===copy)variants.delete(m)
+      if(variants.get(m)?.copy===copy){variants.delete(m);sources.delete(m)}
       copy.dispose()
     }
     m.addEventListener('dispose',release)
