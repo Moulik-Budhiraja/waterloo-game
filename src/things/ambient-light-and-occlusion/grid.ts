@@ -24,6 +24,38 @@ function separated(x:number,y:number,ex:number,ey:number,fx:number,fy:number,nor
     Math.abs(b-a+mid)>radius+.50001*(Math.abs(fx-ex)+Math.abs(fy-ey))
 }
 
+// For each horizontal quadrant, find the tallest occupied column ahead
+// minus its Manhattan distance in two-metre tiles. The last plane first
+// holds tile heights, then the full grid limit for shallower rays.
+function horizons(w:number,h:number,upper:Uint8Array,spare?:Uint8Array){
+  const across=Math.ceil(w/2),area=across*across
+  if(!spare||spare.length<5*area||!Number.isInteger(w))return
+  const caps=spare.subarray(0,5*area),top=caps.subarray(4*area)
+  top.fill(0)
+  for(let z=0;z<w;z++)for(let x=0;x<w;x++){
+    const tile=(z>>1)*across+(x>>1)
+    top[tile]=Math.max(top[tile],upper[z*w+x])
+  }
+  for(let q=0;q<4;q++){
+    const sx=q&1?-1:1,sz=q&2?-1:1
+    for(let z=sz<0?0:across-1;z>=0&&z<across;z-=sz){
+      for(let x=sx<0?0:across-1;x>=0&&x<across;x-=sx){
+        const tile=z*across+x,i=q*area+tile
+        let high=top[tile]
+        if(x+sx>=0&&x+sx<across)high=Math.max(high,caps[i+sx]-1)
+        if(z+sz>=0&&z+sz<across)high=Math.max(high,caps[i+sz*across]-1)
+        caps[i]=high
+      }
+    }
+  }
+  // From a Y crossing, a ray rising at least a metre per two metres
+  // of horizontal travel can reach at most k+3 tiles away before leaving
+  // row y+k. Allow the rest of that row and a partial tile on each axis.
+  for(let i=0;i<4*area;i++)caps[i]=Math.min(h,caps[i]+3)
+  top.fill(h)
+  return caps
+}
+
 // Keep the original metre cells and DDA order. Only store the occupied
 // height interval of each column and coalesce consecutive triangle IDs.
 export function indexFaces(faces:Face[]|PageFaces,centre:Point,radius:number,scratch?:{words:Uint32Array,octants:Uint8Array}){
@@ -163,6 +195,8 @@ export function indexFaces(faces:Face[]|PageFaces,centre:Point,radius:number,scr
   const stride=1024,localWords=8*stride
   const local=spare&&spare.length>=slots*bytes+4*localWords?
     new Uint32Array(buffer,seen.byteOffset+seen.byteLength,localWords):undefined
+  const across=Math.ceil(w/2),area=across*across
+  const caps=horizons(w,h,upper,spare?.subarray(slots*bytes+4*localWords))
   const tops=new Uint16Array(8)
   function prepareHemisphere(o:Point,n:Point){
     if(!local||!clip||!blocks)return -1
@@ -201,16 +235,21 @@ export function indexFaces(faces:Face[]|PageFaces,centre:Point,radius:number,scr
   let query=0
   let result:{distance:number,face:Face}|undefined
   function first(o:Point,d:Vector3,limit=32,min=0,home=-1){
-    let x=Math.floor(o.x-X),y=Math.floor(o.y-Y),z=Math.floor(o.z-Z)
-    const sx=d.x<0?-1:1,sy=d.y<0?-1:1,sz=d.z<0?-1:1
-    const dx=1/Math.abs(d.x||1e-24),dy=1/Math.abs(d.y||1e-24),dz=1/Math.abs(d.z||1e-24)
-    let ax=(sx>0?x+1+X-o.x:o.x-x-X)*dx,ay=(sy>0?y+1+Y-o.y:o.y-y-Y)*dy,az=(sz>0?z+1+Z-o.z:o.z-z-Z)*dz
-    const lo=(d.x<0?1:0)|(d.y<0?2:0)|(d.z<0?4:0),hi=lo^7
-    const endX=o.x-X+limit*d.x,endY=o.y-Y+limit*d.y,endZ=o.z-Z+limit*d.z
+    const ox=o.x,oy=o.y,oz=o.z,vx=d.x,vy=d.y,vz=d.z
+    let x=Math.floor(ox-X),y=Math.floor(oy-Y),z=Math.floor(oz-Z)
+    const sx=vx<0?-1:1,sy=vy<0?-1:1,sz=vz<0?-1:1
+    const dx=1/Math.abs(vx||1e-24),dy=1/Math.abs(vy||1e-24),dz=1/Math.abs(vz||1e-24)
+    let ax=(sx>0?x+1+X-ox:ox-x-X)*dx,ay=(sy>0?y+1+Y-oy:oy-y-Y)*dy,az=(sz>0?z+1+Z-oz:oz-z-Z)*dz
+    const lo=(vx<0?1:0)|(vy<0?2:0)|(vz<0?4:0),hi=lo^7
+    const endX=ox-X+limit*vx,endY=oy-Y+limit*vy,endZ=oz-Z+limit*vz
     const bounded=clip&&min>=0&&endX>0&&endX<w&&endY>0&&endY<h&&endZ>0&&endZ<w
+    if(!(x>=0&&y>=0&&z>=0&&x<w&&y<h&&z<w))return
+    const steep=bounded&&limit<=32&&vy<=1&&2*vy>Math.abs(vx)+Math.abs(vz)+1e-6
+    const sky=area*(steep?(lo&1)+((lo&4)>>1):4)
+    const edgeX=sx<0?-1:Math.ceil(w),edgeZ=sz<0?-1:Math.ceil(w)
     query++
     let best=-1,entry=0
-    while(x>=0&&y>=0&&z>=0&&x<w&&y<h&&z<w){
+    for(;;){
       const column=z*w+x
       if(y>=lower[column]&&y<upper[column]){
         const cell=base[column]+2*y,same=cell===home
@@ -266,16 +305,16 @@ export function indexFaces(faces:Face[]|PageFaces,centre:Point,radius:number,scr
                 fx=c.x-x0;fy=c.y-y0;fz=c.z-z0
               }
               seen[slot]=query
-              const px=d.y*fz-d.z*fy,py=d.z*fx-d.x*fz,pz=d.x*fy-d.y*fx
+              const px=vy*fz-vz*fy,py=vz*fx-vx*fz,pz=vx*fy-vy*fx
               const det=ex*px+ey*py+ez*pz
               if(Math.abs(det)<1e-12)continue
-              const tx=o.x-x0,ty=o.y-y0,tz=o.z-z0
+              const tx=ox-x0,ty=oy-y0,tz=oz-z0
               const u=(tx*px+ty*py+tz*pz)/det
               // Fast rejection of the common miss. Repeat the exact edge
               // test below in case subtraction rounded a tiny negative u.
               if(Math.abs(u-.5)>.5)continue
               const qx=ty*ez-tz*ey,qy=tz*ex-tx*ez,qz=tx*ey-ty*ex
-              const v=(d.x*qx+d.y*qy+d.z*qz)/det
+              const v=(vx*qx+vy*qy+vz*qz)/det
               if(v<0||u+v>1||u<0||u>1)continue
               const distance=(fx*qx+fy*qy+fz*qz)/det
               if(distance<=min||distance>limit)continue
@@ -291,9 +330,20 @@ export function indexFaces(faces:Face[]|PageFaces,centre:Point,radius:number,scr
           }
         }
       }
-      if(ax<=ay&&ax<=az){if(ax>=limit)break;entry=ax;ax+=dx;x+=sx}
-      else if(ay<=az){if(ay>=limit)break;entry=ay;ay+=dy;y+=sy}
-      else{if(az>=limit)break;entry=az;az+=dz;z+=sz}
+      // Only the axis just crossed can take the ray outside the grid.
+      if(ax<=ay&&ax<=az){
+        if(ax>=limit)break
+        entry=ax;ax+=dx;x+=sx
+        if(x===edgeX)break
+      }else if(ay<=az){
+        if(ay>=limit)break
+        entry=ay;ay+=dy;y+=sy
+        if(y<0||y>=(caps?caps[sky+(z>>1)*across+(x>>1)]:h))break
+      }else{
+        if(az>=limit)break
+        entry=az;az+=dz;z+=sz
+        if(z===edgeZ)break
+      }
     }
     if(best<0)return
     if(plain)return {distance:limit,face:plain[best]}

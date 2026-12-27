@@ -163,3 +163,36 @@ test('floor contact tiles agree with direct closest points across height and til
   }
   assert.ok(touched>100)
 })
+
+test('steep rays still reach the far side of empty tiles at the slope boundary',()=>{
+  const up=new Vector3(0,1,0)
+  for(const sx of [-1,0,1])for(const sz of [-1,0,1]){
+    const slope=(Math.abs(sx)+Math.abs(sz))/2
+    if(!slope)continue
+    const o=new Vector3(sx*1.99,.99,sz*1.99)
+    // Start just short of a tile corner. Both panes are a long way
+    // beyond the first empty column, barely above the limiting slope.
+    function sheet(part,y,transmission){
+      const x=o.x+sx*(y-o.y)/slope,z=o.z+sz*(y-o.y)/slope
+      return packet(part,[x-.08,y,z-.08,x+.08,y,z-.08,x,y,z+.08],{transmission,ground:true})
+    }
+    const objects=[sheet('glass',15.1,.5),sheet('roof',15.25,0)]
+    const reference=hierarchy(collect(objects,centre,34,true).faces)
+    const field=indexFaces(build(objects,34),centre,34,{
+      words:new Uint32Array(10000),octants:new Uint8Array(720*1024).fill(255)
+    })
+    const home=field.prepareHemisphere(o,up)
+    for(const tilt of [-1e-5,0,1e-5]){
+      const dir=new Vector3(sx,slope+tilt,sz).normalize()
+      let min=0
+      for(const part of ['glass','roof']){
+        const expected=reference.first(o,dir,32,min),hit=field.first(o,dir,32,min,home)
+        assert.equal(expected?.face.part,part)
+        assert.equal(hit?.face.part,part)
+        assert.equal(hit.distance,expected.distance)
+        min=hit.distance+1e-6
+      }
+      assert.equal(field.first(o,dir,32,min,home),undefined)
+    }
+  }
+})
