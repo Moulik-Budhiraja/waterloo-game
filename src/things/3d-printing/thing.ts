@@ -191,7 +191,8 @@ async function setup(ctx:Context){
       const state=sample(job.elapsed,job.total-.6,batch.grams,[...craft.result(job.product)!.def.size])
       const mark=job.id+'/'+Math.ceil(state.remaining)
       if(mark!==last){
-        const text=craft.result(job.product)!.name+(fr?' · reste estimé':' · estimated left')
+        const known=job.drawing&&craft.requirement(job.actor,decode(job.drawing)?.route??job.drawing)?.known==='known'
+        const text=(known?craft.result(job.product)!.name:fr?'Essai':'Trial')+(fr?' · reste estimé':' · estimated left')
         ctx.city.notify(text+' '+state.grams+' g / '+batch.grams+' g · '+state.remaining.toFixed(1)+' s · '+state.complete+'/'+state.total,last.startsWith(job.id+'/'))
       }
       last=mark

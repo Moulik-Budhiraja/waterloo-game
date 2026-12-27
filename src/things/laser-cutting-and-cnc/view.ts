@@ -46,7 +46,8 @@ export function inspector(ctx:Context,resolver:InteractionArbitration,read:Previ
         sweep:['Obstructed path','Trajectoire bloquée'],inspection:['Check drawing','Vérifier le dessin'],
         permission:['Check access and equipment','Vérifier l’accès et la machine']
       }
-      title.replaceChildren(name(active.station,active.product,fr))
+      const known=craft.result(active.product)?.routes.some(r=>craft.requirement(active.actor,JSON.stringify([active.product,r.id]))?.known==='known')
+      title.replaceChildren(known?name(active.station,active.product,fr):(fr?'Essai':'Trial')+(router(active.station)?' · CNC':' · laser'))
       canvas.hidden=true;canvas.style.display='none'
       stock.replaceChildren(active.remaining.toLocaleString(fr?'fr-CA':'en-CA',{minimumFractionDigits:1})+' s')
       bill.replaceChildren(active.reason?(reasons[active.reason]??reasons.inspection)[Number(fr)]:'')

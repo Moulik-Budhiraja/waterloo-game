@@ -5,6 +5,7 @@ import {clear} from '../interaction-arbitration/geometry.ts'
 import {caption} from '../localized-text-system/controls.ts'
 import type {Economy} from '../economy/thing.ts'
 import type {GameClock} from '../game-clock/index.ts'
+import {phrase} from '../localized-text-system/screen.ts'
 import {literal,ref} from '../localized-text-system/index.ts'
 import type {PlayerActivity} from '../player-activity-state/index.ts'
 import type {Residents} from '../resident-model/index.ts'
@@ -216,7 +217,17 @@ function bind(ctx:Context){
   try{unbind=inventory.bindUse(producer,use)}
   catch(error){if((error as Error).message!=='busy')throw error}
   ctx.onCleanup(()=>unbind?.())
-  ctx.onCleanup(service.subscribe({actor,type:'practice'},e=>city.notify(outcome(service,e.result!))))
+  // Result is delivered before the discovery observer, practice just after it.
+  const first=new WeakSet<Evidence>()
+  ctx.onCleanup(service.subscribe({actor,type:'result'},e=>{
+    if(e.result?.outcome==='made'&&service.requirement(actor,e.result.route)?.known!=='known')first.add(e.result)
+  }))
+  ctx.onCleanup(service.subscribe({actor,type:'practice'},e=>{
+    const result=e.result!,notice=outcome(service,result)
+    if(first.has(result)&&service.requirement(actor,result.route)?.known==='known')
+      city.notify(phrase(notice)+(document.documentElement.lang==='fr-CA'?' · Modèle appris':' · Design learned'))
+    else city.notify(notice)
+  }))
   ctx.onCleanup(service.subscribe({actor,type:'use'},e=>{
     if(e.work?.use!=='eat')return
     // The last portion takes the item with it, so its name comes from the history.
@@ -227,7 +238,9 @@ function bind(ctx:Context){
   // The worker can be far away when a machine has news.
   ctx.onCleanup(service.subscribe({actor},e=>{
     if(!e.route||!e.job)return
-    const [product,method]=JSON.parse(e.route) as string[],found=service.result(product),name=literal(found?.name??product,'en-CA')
+    const [product,method]=JSON.parse(e.route) as string[],found=service.result(product)
+    const name=service.requirement(actor,e.route)?.known==='known'?literal(found?.name??product,'en-CA'):
+      document.documentElement.lang==='fr-CA'?literal('Essai','fr-CA'):literal('Trial','en-CA')
     // Handwork is reported where it happens.
     if(!found?.routes.find(r=>r.id===method)?.machine)return
     if(e.type==='running')city.notify(ref('crafting-system.notice.running',{name,seconds:Math.ceil(service.job(e.job)?.remaining??0)}))
