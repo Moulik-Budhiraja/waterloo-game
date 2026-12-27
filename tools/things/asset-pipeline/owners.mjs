@@ -7,7 +7,17 @@ export const things='assets/things/'
 const folders=p=>existsSync(p)?readdirSync(p,{withFileTypes:true}).filter(d=>d.isDirectory()).map(d=>d.name).sort():[]
 // These exporters write pipeline manifests for several models in one Blender
 // scene. They don't implement the per-model recipe/build.py CLI.
-function familyScript(item,model){
+function familyScript(item,model,inputs){
+  // A single item-local Python input identifies the authoring scene. Never
+  // execute manifest paths or infer ownership from arbitrary files on disk.
+  const names=inputs.flatMap(({path})=>{
+    for(const prefix of ['../','tools/things/'+item+'/'])if(path.startsWith(prefix)){
+      const name=path.slice(prefix.length)
+      if(/^[a-z][a-z0-9_-]*\.py$/.test(name))return [name]
+    }
+    return []
+  })
+  if(names.length===1)return names[0]
   switch(item){
     case 'animal-rigs-and-locomotion':case 'bar-counters-and-taps':
     case 'checkout-counters-and-tills':case 'toys-and-kids-items':return 'build.py'
@@ -27,7 +37,7 @@ export function published(root='public',tools='tools/things'){
       const data=JSON.parse(readFileSync(join(root,path)))
       if(data.item!==item||data.model!==model)continue
       const asset=readAsset(data)
-      const family=familyScript(item,model)
+      const family=familyScript(item,model,asset.inputs)
       const script=[key+'/build.py',item+'/build.mjs',...family?[item+'/'+family]:[]].map(p=>join(tools,p)).find(p=>existsSync(p))
       if(!script)throw Error('Missing build script')
       models.push({key,script,asset,family:!!family&&script===join(tools,item,family)})

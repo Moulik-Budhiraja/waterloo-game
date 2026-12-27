@@ -14,6 +14,14 @@ test('root cycles and court models include every reachable node once',()=>{
   for(const f of inventory.files)assert.deepEqual(f.qualifiedReductions,[])
 })
 
+test('shared item exporters retain their declared authoring script and level',()=>{
+  for(const [path,script] of [['teaching-lab-kit/sink','lab.py'],['tabletop-and-bar-games-equipment/dart','bar.py'],['sleds-and-toboggans/wood','build.py']]){
+    const group=inventory.files.filter(f=>f.model===path)
+    assert.deepEqual(group.map(f=>f.level),[0,1,2])
+    for(const f of group)assert.equal(f.script,join('tools/things',path.split('/')[0],script))
+  }
+})
+
 test('coverage and duplication are independent of the filesystem scan',()=>{
   const r=scan('public',[['cycles.glb','first'],['cycles.glb','second'],['deleted.glb','third']])
   assert.deepEqual(r.duplicates,['cycles.glb'])

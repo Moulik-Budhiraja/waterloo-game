@@ -1,5 +1,17 @@
 {
   "non-text": [
+    "src/things/sleds-and-toboggans/thing.ts | notify | 'carried'",
+    "src/things/sleds-and-toboggans/thing.ts | notify | 'changed'",
+    "src/things/sleds-and-toboggans/thing.ts | notify | 'changed'",
+    "src/things/sleds-and-toboggans/thing.ts | notify | 'changed'",
+    "src/things/sleds-and-toboggans/thing.ts | notify | 'failed'",
+    "src/things/sleds-and-toboggans/thing.ts | notify | 'ready'",
+    "src/things/sleds-and-toboggans/thing.ts | notify | 'removed'",
+    "src/things/sleds-and-toboggans/thing.ts | notify | 'stored'",
+    "src/things/sleds-and-toboggans/thing.ts | notify | 'stored'",
+    "src/things/sleds-and-toboggans/thing.ts | notify | kind",
+    "src/things/sleds-and-toboggans/thing.ts | notify | type==='commit'?'carried':'changed'",
+    "src/things/sleds-and-toboggans/thing.ts | present | 0",
     "src/things/ice-and-black-ice/catch.ts | notify | 'cancelled'",
     "src/things/ice-and-black-ice/catch.ts | notify | 'catchPeak'",
     "src/things/ice-and-black-ice/catch.ts | notify | 'recovered'",
@@ -366,6 +378,7 @@
     "src/things/ui-framework/panels.ts | title | item.disabled??''"
   ],
   "scene-lettering": [
+    "tools/things/tabletop-and-bar-games-equipment/print.mjs | generator | c.fillText(text,x,y)",
     "tools/things/smoking-and-vaping/print.mjs | generator | for(const [i,line] of lines.entries())c.fillText(line,0,j*256-136+i*54,462)",
     "src/eng-east-joins.ts | label | '1162'",
     "src/eng-east-joins.ts | label | '2128'",

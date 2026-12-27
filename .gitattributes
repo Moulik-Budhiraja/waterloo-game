@@ -1,2 +1,5 @@
 # These published JSON pages are fetched and checked by byte digest.
 public/assets/things/campus-building-registry/**/*.json text eol=lf
+# The sign compiler pins the raw bytes of these inputs.
+tools/things/sign-face-generator/fonts/*.txt text eol=lf
+tools/stop-sign.py text eol=lf
