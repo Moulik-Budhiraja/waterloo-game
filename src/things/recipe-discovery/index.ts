@@ -1,5 +1,8 @@
+import {pages} from './pages.ts'
+import {article,local,search} from './projects.ts'
+export type {Publication,PageRef} from './pages.ts'
 import {lessons,type Hosts} from './lessons.ts'
-import {studyFact,visitFact,teacher,studySource,transcript,type Social} from './receipts.ts'
+import {studyFact,visitFact,teacher,studySource,type Social} from './receipts.ts'
 export type {Hosts,Meeting,Stage,Salvage,Assignment} from './lessons.ts'
 import {check,freeze,integer,key,valid,type Inventory,type Data as InventoryData} from '../inventory-and-ownership/index.ts'
 import type {Crafting,Known,Point} from '../crafting-system/index.ts'
@@ -62,7 +65,7 @@ export function createDiscovery({hosts,confirmedSocial=()=>hosts?.residents.soci
   function journal(actor:string){
     live()
     return freeze([...rows.values()].filter(f=>f.actor===actor&&read(actor,f.product)==='known')
-      .map(({product,minute,source,producer})=>({product,minute,source,transcript:producer===teacher?transcript(product).join(' '):c.result(product)!.name})))
+      .map(({product,minute,source,producer})=>({product,minute,source,transcript:producer===teacher||producer===local?article(c.result(product)!).join(' '):c.result(product)!.name})))
   }
   function binding(owner:string,revision:number,records:Profile[]){
     function sight(actor:string,id:string){
@@ -116,7 +119,7 @@ export function createDiscovery({hosts,confirmedSocial=()=>hosts?.residents.soci
       if(!recovered)return // The next durable owner snapshot may close a gap.
       for(const [id,f] of recovered.rows){rows.set(id,f);sequence=Math.max(sequence,f.sequence)}
       durable={cursor:recovered.cursor,facts:[...rows.values()]}
-      const roles=saved?.roles??hosts?.roles
+      const roles=hosts?.roles??saved?.roles
       if(roles)durable.roles=structuredClone(roles)
       ready=true
     }catch{locked=true}
@@ -160,13 +163,26 @@ export function createDiscovery({hosts,confirmedSocial=()=>hosts?.residents.soci
     emit({type:'learned',actor:f.actor,product:f.product})
     settle()
   }
-  const school=hosts&&lessons(c,inv,hosts,read,promote,write,()=>ready)
+  function learn(actor:string,p:NonNullable<ReturnType<Crafting['result']>>,source:string,revision:number){
+    if(!ready||read(actor,p.id)==='known')return
+    const meaning=identity(p),time=integer(minute())
+    const receipt=key(actor,source,revision,++sequence,time,meaning)
+    const f:Fact={actor,product:p.id,source,revision,minute:time,receipt,sequence,producer:local,state:'known',identity:meaning}
+    rows.set(index(f),f)
+    durable.facts=durable.facts.filter(v=>index(v)!==index(f))
+    durable.facts.push(f)
+    attempts.withdraw(actor)
+    emit({type:'learned',actor,product:p.id})
+    checkpoint()
+  }
+  const library=pages(c,write,()=>ready,exists,learn)
+  const school=hosts&&lessons(c,inv,hosts,read,promote,write,()=>ready,learn)
   live()
   const attempts=trials(c,inv,read,write,()=>ready)
   let off:(()=>void)|undefined
   function dispose(){
     if(stopped)return
-    school?.cancel();stopped=true;off?.();attempts.dispose();listeners.clear();profiles.clear();signal?.removeEventListener('abort',dispose)
+    library.cancel();school?.cancel();stopped=true;off?.();attempts.dispose();listeners.clear();profiles.clear();signal?.removeEventListener('abort',dispose)
   }
   try{
     settle()
@@ -184,7 +200,9 @@ export function createDiscovery({hosts,confirmedSocial=()=>hosts?.residents.soci
     signal?.addEventListener('abort',dispose,{once:true})
   }catch(error){dispose();throw error}
   const unavailable=Object.freeze({status:'refused' as const,reason:'unavailable'})
-  const service=Object.freeze({read,journal,register,bindRoster:school?.bindRoster,bindSalvage:school?.bindSalvage,
+  const service=Object.freeze({read,journal,register,bindSources:library.bindSources,readSpread:library.spread,openPlan:library.plan,attend:school?.attend,
+    search(term:string){live();return search(c,term).map(p=>p.name)},
+    bindRoster:school?.bindRoster,bindSalvage:school?.bindSalvage,
     ask(encounter:string,project:string){write();return school?.ask(encounter,project)??unavailable},
     study(actor:string,station:string,unit:string){
       write()
@@ -205,7 +223,11 @@ export function createDiscovery({hosts,confirmedSocial=()=>hosts?.residents.soci
       listeners.add(sub)
       return ()=>{listeners.delete(sub)}
     }})
-  return {service,school,dispose,settle,save(){live();return structuredClone(!ready&&saved?saved:durable)},
+  return {service,school,library,dispose,settle,save(){
+    live()
+    if(ready&&hosts?.roles)durable.roles=structuredClone(hosts.roles)
+    return structuredClone(!ready&&saved?saved:durable)
+  },
     audit:()=>({ready,locked,revision,pending:pending.size+visits.size,listeners:listeners.size,providers:profiles.size})}
 }
 export type RecipeDiscovery=ReturnType<typeof createDiscovery>['service']

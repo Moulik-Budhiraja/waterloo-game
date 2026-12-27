@@ -147,8 +147,13 @@
     "src/things/recipe-discovery/lessons.ts | present | stage",
     "src/things/recipe-discovery/lessons.ts | notify | e",
     "src/things/recipe-discovery/live.ts | present | stage",
-    "src/things/recipe-discovery/menu.ts | show | lamp",
-    "src/things/recipe-discovery/sequence.ts | notify | {type,time,beat}"
+    "src/things/recipe-discovery/sequence.ts | notify | {type,time,beat}",
+    "src/things/recipe-discovery/lessons.ts | present | stage",
+    "src/things/recipe-discovery/lessons.ts | notify | e",
+    "src/things/recipe-discovery/live.ts | present | {meeting:m,product:p.id,book:true}",
+    "src/things/recipe-discovery/live.ts | present | {meeting:m,product:examples[0].id,book:true}",
+    "src/things/recipe-discovery/menu.ts | show | current.product",
+    "src/things/recipe-discovery/phone.ts | present | p"
   ],
   "descriptor-relay": [
     "src/things/recipe-discovery/menu.ts | label | offer.status==='ready'?summary(offer.terms):reason",
@@ -383,11 +388,21 @@
     "src/west-office-screen.ts | fillText | skyLabel(skyText)",
     "src/west-tv.ts | fillText | text",
     "src/things/crafting-interface/thing.ts | label | row.name",
-    "src/things/recipe-discovery/live.ts | notify | label(lessonLines(stage.product)[e.beat].id)",
     "src/things/recipe-discovery/live.ts | body | [busy,m.next?.()??'']",
     "src/things/recipe-discovery/live.ts | body | [text,m.snag??'']",
     "src/things/recipe-discovery/menu.ts | label | name",
-    "src/things/recipe-discovery/menu.ts | label | [name,...lines].join('\\n')"
+    "src/things/recipe-discovery/menu.ts | label | [name,...lines].join('\\n')",
+    "src/things/recipe-discovery/live.ts | notify | instructionFields(c.result(stage.product)!,french())[e.beat]",
+    "src/things/recipe-discovery/live.ts | choice | projectTitle(p,french())",
+    "src/things/recipe-discovery/live.ts | show | projectTitle(p,french())",
+    "src/things/recipe-discovery/live.ts | show | projectTitle(p,french())",
+    "src/things/recipe-discovery/live.ts | body | text",
+    "src/things/recipe-discovery/phone.ts | aria-label | input.placeholder",
+    "src/things/recipe-discovery/phone.ts | choice | projectTitle(p,french())",
+    "src/things/recipe-discovery/phone.ts | body | body",
+    "src/things/recipe-discovery/phone.ts | choice | subjectField(s)",
+    "src/things/recipe-discovery/phone.ts | show | projectTitle(p,french())",
+    "src/things/recipe-discovery/phone.ts | body | body"
   ],
   "decorative-svg": [
     "src/conditions.ts | innerHTML | symbol(sky)",
@@ -429,7 +444,9 @@
     "src/things/ui-framework/panels.ts | title | item.disabled??''",
     "src/things/recipe-discovery/live.ts | show | name",
     "src/things/recipe-discovery/live.ts | show | name",
-    "src/things/recipe-discovery/live.ts | show | name"
+    "src/things/recipe-discovery/live.ts | show | name",
+    "src/things/recipe-discovery/live.ts | show | name",
+    "src/things/recipe-discovery/meetings.ts | show | r.get(id)!.name"
   ],
   "scene-lettering": [
     "tools/things/tabletop-and-bar-games-equipment/print.mjs | generator | c.fillText(text,x,y)",
@@ -491,7 +508,9 @@
     "src/things/sign-face-generator/qa.ts | show | true",
     "src/things/sign-face-generator/qa.ts | show | true",
     "src/things/sign-face-generator/qa.ts | show | true",
-    "src/things/recipe-discovery/fixture.ts | show | r.get(id)!.name"
+    "src/things/recipe-discovery/fixture.ts | show | r.get(id)!.name",
+    "src/things/recipe-discovery/live.ts | show | on",
+    "src/things/recipe-discovery/thing.ts | show | show"
   ],
   "offline-review": [
     "tools/streets-survey.mjs | generator | g.fillStyle='#fff';g.fillText(j,12,top+body/2+j*scale+4);g.fillText(j,c.width-12,top+body/2+j*scale+4)",

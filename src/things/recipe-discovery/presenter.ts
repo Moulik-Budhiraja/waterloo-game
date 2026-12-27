@@ -6,7 +6,7 @@ import type {Person} from '../../people.ts'
 import type {Context} from '../feature-modules/index.ts'
 import type {Crafting} from '../crafting-system/index.ts'
 import type {Stage} from './lessons.ts'
-import {lamp} from './receipts.ts'
+import {lamp,rover,teams} from './projects.ts'
 import {reach} from '../electronics-bench/reach.ts'
 import {fitContact} from '../character-animation/hands.ts'
 import {clear} from '../interaction-arbitration/geometry.ts'
@@ -41,7 +41,9 @@ export function presenter(ctx:Context,c:Crafting){
     if(demo){
       if(!speaker?.body)return
       const pos=speaker.group.getWorldPosition(new V())
-      root.position.set((p.x+pos.x)/2,p.y+1.20,(p.z+pos.z)/2)
+      // Keep the tray in the demonstrator's reach on sloping pavements.
+      const span=Math.hypot(p.x-pos.x,p.z-pos.z),arm=Math.min(.5,.58/Math.max(span,.01))
+      root.position.set(pos.x+(p.x-pos.x)*arm,pos.y+1.20,pos.z+(p.z-pos.z)*arm)
       root.rotation.y=Math.atan2(p.x-pos.x,p.z-pos.z)
       parent=ctx.scene
     }else{
@@ -53,7 +55,16 @@ export function presenter(ctx:Context,c:Crafting){
       root.position.set(.018,.95,.17)
     }
     // A single vertex-colour batch, with rigid socket ranges from the GLB.
-    const names=[demo?'holder':'mat',...light?['shell','lens','button']:['carrier','scanner','plug'],'pointer']
+    const assembly=new Map([['desk-fan','fan'],['portable-radio','radio'],['alarm-clock','clock'],
+      ['line-following-robot','robot'],['doorbell','bell']]).get(stage.product)
+    const book=stage.book
+    const jig=demo&&!book&&!light&&stage.product!==rover&&!assembly?
+      teams.get(stage.product)??c.result(stage.product)!.routes[0].discipline:undefined
+    const names=[demo?'holder':'mat',...book?['volume','leaf']:jig?[jig+'Fixture',jig+'Piece']:light?['shell','lens','button']:
+      assembly?[assembly+'Base',assembly+'Cover',assembly+'Insert']:['carrier','scanner','plug'],'pointer']
+    const [width,depth,height]=c.result(stage.product)!.def.size.map(v=>v/1000)
+    const base=height*.4,centre=demo?0:.095,back=demo?0:-.065
+    if(names.some(n=>!parts.has(n)))return
     const objects=names.map(n=>parts.get(n)!)
     const geo=mergeGeometries(objects.map(o=>o.geometry)),body=new Mesh(geo,objects[0].material)
     body.castShadow=body.receiveShadow=true
@@ -63,14 +74,30 @@ export function presenter(ctx:Context,c:Crafting){
     const hand=!demo?reach(ctx,stage.station!,yaw):undefined
     let tip=new V(),joint=new V(),closedTrack=false,undo:(()=>void)|undefined
     let t=0,gripError=0
-    const joints=light?demo?[[0,.018,-.005],[0,.030,0],[.005,.018,.013],[.034,.0175,0]]:
+    const top=jig==='autonomy'?.026:jig==='cooking'?.022:.025
+    const joints=jig?[[-.019,.014,0],[0,top-.003,0],[-.017,top,0],[.017,top,0]]:book?[[.03,.013,-.034],[.04,.013,-.017],[.104,.015,-.013],[.104,.015,.015]]:
+      assembly?[[centre,height,back],[centre,height,0],[centre,height-.008,0],[centre+.009,base+.004,back+.022]]:
+      light?demo?[[0,.018,-.005],[0,.030,0],[.005,.018,.013],[.034,.0175,0]]:
       [[.034,.0175,0],[0,.030,0],[.034,.0175,0],[.005,.018,.013]]:
       [[-.05,.014,.026],[0,.032,-.01],[0,.033,.023],[.02,.032,-.01]]
     function draw(seconds:number){
       t=seconds
       const m=new Map<string,Matrix4>()
       const offset=(id:string,x:number,y:number,z=0)=>m.set(id,new Matrix4().makeTranslation(x,y,z))
-      if(!demo){
+      if(book){
+        const open=stage.book?Math.min(1,t/.2)*.5+Math.max(0,Math.min(1,(t-.2)/.15))*.5:1
+        m.set('leaf',new Matrix4().makeRotationZ(-Math.PI*(1-open)).setPosition(0,.031*(1-open),0))
+      }else if(jig){
+        const u=ease((t-.5)/.6)
+        const bottom=jig==='cooking'?.013:.014
+        offset(jig+'Piece',-.091*(1-ease((u-.25)*2)),(.04+bottom)*ease(4*u)-.04*ease((u-.75)*4)-bottom)
+      }else if(assembly){
+        const u=ease((t-.5)/.6),v=ease((t-1.1)/.6)
+        const lift=(f:number,start:number)=>.04*ease(4*f)-(.04+start)*ease((f-.75)*4)
+        offset(assembly+'Base',centre,0,back)
+        offset(assembly+'Cover',centre-(demo?0:width+.02)*ease((u-.25)*2),demo?.04*u:lift(u,base),back)
+        offset(assembly+'Insert',centre,lift(v,base+.005),back+(demo?.025:depth/2+.08)*ease((v-.25)*2))
+      }else if(!demo){
         const u=ease((t-.5)/.60),v=ease((t-1.1)/.60)
         offset('lens',-.10*ease((u-.25)*2),.04*ease(4*u)-.058*ease((u-.75)*4))
         offset('button',.055*ease(v*1.4),.022*ease(v*4)-.0325*ease((v-.7)/.3))
@@ -88,7 +115,8 @@ export function presenter(ctx:Context,c:Crafting){
       }
       function socket(i:number){
         const target=new V(...joints[i])
-        const name=light?i===1?'lens':!demo&&i===2||demo&&i===3?'button':'':i===2?'plug':i===1||i===3?'scanner':''
+        if(assembly&&(i===1||i===2))target.x-=centre
+        const name=book?'':jig?i===0?'':jig+'Piece':assembly?i===1?assembly+'Cover':i===2?assembly+'Insert':'':light?i===1?'lens':!demo&&i===2||demo&&i===3?'button':'':i===2?'plug':i===1||i===3?'scanner':''
         const matrix=m.get(name)
         return matrix?target.applyMatrix4(matrix):target
       }
@@ -98,6 +126,7 @@ export function presenter(ctx:Context,c:Crafting){
       const end=socket(Math.max(n-1,0)).lerp(point,ease(phase/.35))
       end.y+=(.065*(1-ease((phase-.35)/.15)+ease((phase-.5)/.10)))
       tip.copy(at(end))
+      if(stage.book)end.set(.146,.015,.028)
       offset('pointer',end.x,end.y,end.z)
       const position=geo.attributes.position,normal=geo.attributes.normal,tmp=new V()
       let start=0
@@ -112,7 +141,7 @@ export function presenter(ctx:Context,c:Crafting){
         start+=from.position.count
       }
       position.needsUpdate=normal.needsUpdate=true
-      const grip=at(end.clone().add(new V(0,.095,0)))
+      const grip=at(end.clone().add(new V(0,demo?.135:.095,0)))
       if(hand){
         const fitted=hand.apply('R',grip,ease(t/.3))
         gripError=fitted?.position??Infinity
@@ -150,7 +179,7 @@ export function presenter(ctx:Context,c:Crafting){
         barrier:open(eye)?'clear':'blocked'}
     }
     draw(0)
-    return {pose:draw,observation,gap:()=>Math.max(gripError,tip.distanceTo(joint)),
+    return {show:(on:boolean)=>{root.visible=on},pose:draw,observation,gap:()=>Math.max(gripError,tip.distanceTo(joint)),
       measure:()=>({seconds:t,tip:tip.toArray(),joint:joint.toArray(),gripError,triangles:geo.index!.count/3,view:observation()}),
       close(){if(closedTrack)return;closedTrack=true;hand?.restore();undo?.();root.removeFromParent();geo.dispose()}}
   }

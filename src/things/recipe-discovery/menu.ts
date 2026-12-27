@@ -7,14 +7,15 @@ import type {Crafting} from '../crafting-system/index.ts'
 import type {RecipeDiscovery,Inspection,Quote} from './index.ts'
 import type {presenter} from './presenter.ts'
 import type {lessons} from './lessons.ts'
-import {lamp,rover,lessonLines} from './receipts.ts'
+import {article,projectName,title} from './projects.ts'
 import {stock} from './trials.ts'
 import {ref,literal} from '../localized-text-system/index.ts'
 import {copy,phrase} from '../localized-text-system/screen.ts'
 import type {Words} from '../crafting-interface/bill.ts'
 
 const actor='player',owner='recipe-discovery'
-export const words:Words=(en,fr)=>document.documentElement.lang==='fr-CA'?fr:en
+export const french=()=>document.documentElement.lang==='fr-CA'
+export const words:Words=(en,fr)=>french()?fr:en
 type Terms=Extract<Quote,{status:'ready'}>['terms']
 const identity=(p:Terms['parts'][number])=>({name:literal(p.name,'en-CA'),number:p.number})
 function summary(terms:Terms){
@@ -101,7 +102,8 @@ export function page(ctx:Context,c:Crafting,d:RecipeDiscovery,school:ReturnType<
       return
     }
     for(const [i,v] of rows.entries()){
-      const name=phrase(ref('recipe-discovery.study.lamp',{number:i+1}))
+      const product=c.result(v.def.kind)!
+      const name=phrase(ref('recipe-discovery.study.sample',{name:projectName(product,french()),number:i+1}))
       items.push({id:'sample-'+i,label:name,
         detail:copy(v.holder?'recipe-discovery.part.carried':'recipe-discovery.part.bench')+
           ' · '+phrase(ref('recipe-discovery.part.mass',{grams:v.gross})),
@@ -128,15 +130,15 @@ export function page(ctx:Context,c:Crafting,d:RecipeDiscovery,school:ReturnType<
             ctx.city.notify(ref('recipe-discovery.study.unavailable'))
           }
         }})
-      items.push(...model.show(lamp))
+      items.push(...model.show(current.product))
     }
   }
   function journal(items:Item[]){
     const entries=d.journal(actor)
     for(const [i,e] of entries.entries()){
-      const taught=[lamp,rover].includes(e.product)&&['robotics','public'].includes(JSON.parse(e.source)[1])
-      const name=c.result(e.product)!.name
-      const lines=taught?lessonLines(e.product).map(row=>copy(row.id)):[]
+      const product=c.result(e.product)!,fr=french()
+      const name=title(product,fr)
+      const lines=e.transcript!==product.name?article(product,fr):[]
       items.push({id:'note-'+i,type:'text',label:[name,...lines].join('\n')})
     }
     if(!entries.length)items.push({id:'none',type:'text',label:copy('recipe-discovery.journal.empty')})

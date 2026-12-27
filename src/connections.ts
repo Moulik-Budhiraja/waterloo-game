@@ -44,6 +44,8 @@ export class Connections {
   // Set by ground-material-behaviour. Share of the usual reach at which the
   // player's last step is heard, or undefined where the ground says nothing.
   stepCarry?:()=>number|undefined
+  referenceHands?:()=>import('./things/player-activity-state/index.ts').Snapshot['hands']
+  projectOptions?:(choices:Choice[])=>void
   makerTopic?:(resident:Resident,choices:Choice[],valid:()=>boolean,opening:boolean)=>void
   dating?:{topic:(id:string|number,choices:Choice[],valid:()=>boolean)=>void,inbox:(choices:Choice[])=>void,qa?:object}
   numbers?:{
@@ -499,9 +501,9 @@ export class Connections {
     const summary=d.work?this.destination():d.reports?ref('phone.home.owed',{amount:cents(d.owed)}):
       d.item?this.state.food?.inspect()??ref('inventory.food.bag',{product:d.item.type}):label('phone.home.available')
     if(this.devices.client==='Phone'){
-      if(!this.mobile)return this.home(summary,choices)
-      this.mobile.options(choices)
-      return this.mobile.open(choices,summary)
+      this.mobile?.options(choices)
+      this.projectOptions?.(choices)
+      return this.mobile?this.mobile.open(choices,summary):this.home(summary,choices)
     }
     this.show(ref(this.devices.client==='Laptop'?'city.dialog.laptop':'city.dialog.computer',{amount:cents(d.cash)}),summary,choices)
   }
