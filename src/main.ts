@@ -1502,6 +1502,11 @@ async function start(){
     },
     get animals(){return behaviourLabs.get(city)?.api},
     get perception(){return perceptionWorlds.get(city)},
+    get datingQA(){
+      const qa=city.dating?.qa
+      const resident=residentQA(city,camera,render,()=>{freeze=true},async()=>{host.stop();await host.start()})
+      return qa&&{...qa,pin:resident?.pin,renderPair:resident?.renderPair,reload:()=>location.reload()}
+    },
     get messagingQA(){
       const qa=city.devices.conversations?.qa
       const resident=residentQA(city,camera,render,()=>{freeze=true},async()=>{host.stop();await host.start()})
