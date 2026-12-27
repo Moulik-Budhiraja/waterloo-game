@@ -29,6 +29,11 @@ test('wet and dry terrain share a shadow search and keep the live reflection con
         assert.equal(input.uniforms.wetVisibility,undefined)
         continue
       }
+      // Reflection can outlive the direct beam, including on the unlit
+      // side of the face. The film still runs before the material.
+      assert.match(local,/wet=wetJ>0\.&&rough>0\.&&d2<576\.;[\s\S]*wet=wet&&meta\.y<0\.;/)
+      assert.match(local,/if\(mu==0\.\)direct=false;[\s\S]*if\(!direct&&!wet\)continue;/)
+      assert.match(local,/for\(int pass=wet\?0:1;pass<\(direct\?2:1\);pass\+\+\)[\s\S]*wetLamp\(/)
       assert.equal(input.uniforms.wetVisibility,state.uniforms.wetVisibility)
       assert.equal(input.uniforms.wetActive,state.uniforms.wetActive)
       assert.match(local,/delta\s*\+\s*\.002\s*\*\s*wetN/)

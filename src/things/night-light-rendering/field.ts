@@ -855,25 +855,42 @@ vec3 nightLocal(vec3 p,vec3 n,vec3 albedo,vec3 eye,float rough,float metal){
     vec4 origin=nightRead(k,moving);
     vec3 delta=p-origin.xyz;
     float d2=dot(delta,delta);
+    bool direct=d2<origin.w;
+    // The wet film can reflect a street lamp beyond its direct range.
+    // Other lights only need the material pass, even in heavy rain.
+    #ifdef WET_STREET
+    bool wet=wetJ>0.&&rough>0.&&d2<576.;
+    if(!direct&&!wet)continue;
+    vec4 meta=nightRead(k+3,moving);
+    wet=wet&&meta.y<0.;
+    #else
+    const bool wet=false;
+    if(!direct)continue;
+    #endif
+    vec3 L=vec3(0.);
+    float mu=1.;
+    if(direct&&d2>0.){
+      L=-delta*inversesqrt(d2);
+      mu=dot(n,n)==0.?1.:max(0.,dot(n,L));
+      if(mu==0.)direct=false;
+    }
+    if(!direct&&!wet)continue;
     float retain=1.;
     #ifdef WET_STREET
-    // Trace the film first, then the material. Sharing the shadow calls
-    // prevents drivers from inlining both blocker searches twice.
-    bool wet=wetJ>0.&&rough>0.&&d2<576.;
-    for(int pass=wet?0:1;pass<2;pass++){
+    // Share one shadow call between the film and the material.
+    for(int pass=wet?0:1;pass<(direct?2:1);pass++){
     bool film=pass==0;
     #else
     const bool film=false;
+    vec4 meta=nightRead(k+3,moving);
     #endif
-    vec4 emission,meta;
-    vec3 L=vec3(0.),path=delta;
+    vec4 emission;
+    vec3 path=delta;
     float power;
     bool testMask;
     #ifdef WET_STREET
     vec3 weights;
     if(film){
-      meta=nightRead(k+3,moving);
-      if(meta.y>=0.)continue;
       retain=wetLamp(k,moving,p,delta,meta,emission,weights,power);
       if(weights.y==0.)continue;
       path=delta+.002*wetN;
@@ -882,16 +899,11 @@ vec3 nightLocal(vec3 p,vec3 n,vec3 albedo,vec3 eye,float rough,float metal){
     }else
     #endif
     {
-      if(d2>=origin.w)continue;
       emission=nightRead(k+1,moving);
       power=nightGain(emission.w);
       if(power==0.)continue;
-      meta=nightRead(k+3,moving);
       testMask=d2>0.;
       if(testMask){
-        L=-delta*inversesqrt(d2);
-        float mu=dot(n,n)==0.?1.:max(0.,dot(n,L));
-        if(mu==0.)continue;
         power*=mu;
         if(meta.x!=0.){
           vec4 frame=nightRead(k+2,moving);
