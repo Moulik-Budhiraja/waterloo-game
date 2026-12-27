@@ -226,6 +226,24 @@ test('workshop notices preserve unit IDs and localize live numbers without chang
   }
 })
 
+test('laser drawings keep the selected material, actual bed, part mass and editor state in both languages',()=>{
+  for(const [material,mass,en,fr] of [
+    ['birch',400,'toasted rim','bord bruni'],['acrylic',700,'polished edge','bord poli'],['card',300,'dark flutes','bord foncé']
+  ]){
+    const finish=ref('laser-cutting-and-cnc.preview.finish',{seconds:30.6,material})
+    const waste=ref('laser-cutting-and-cnc.preview.waste',{part:10,waste:mass-10})
+    assert.equal(resolve(finish,'en-CA').text,'30.6 s · '+en)
+    assert.equal(resolve(finish,'fr-CA').text,'30,6 s · '+fr)
+    assert.equal(resolve(waste,'en-CA').text,'10 g · '+(mass-10)+' g waste')
+    assert.equal(resolve(waste,'fr-CA').text,'10 g · '+(mass-10)+' g de déchets')
+  }
+  const bed=ref('laser-cutting-and-cnc.preview.bed',{width:1244.6,depth:711.2})
+  assert.equal(resolve(bed,'en-CA').text,'Bed 1,244.6 × 711.2 mm')
+  assert.equal(resolve(bed,'fr-CA').text,'Lit 1 244,6 × 711,2 mm')
+  assert.equal(resolve(ref('laser-cutting-and-cnc.menu.slot',{slot:32,revision:2}),'fr-CA').text,'№ 32 · Pochoir · v2')
+  assert.equal(resolve(ref('laser-cutting-and-cnc.menu.issue',{reason:'cross'}),'fr-CA').text,'Segments croisés')
+})
+
 test('a suspended primary action can relabel without acquiring a winner',()=>{
   let locale='fr-CA',revision=1
   const release=mount({read:()=>({locale,revision}),resolve:field=>resolve(field,locale)})

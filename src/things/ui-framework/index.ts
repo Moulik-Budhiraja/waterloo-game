@@ -10,6 +10,8 @@ export type Item={id:string,label:string,
   type?:'button'|'toggle'|'range'|'field'|'heading'|'text'|'image'|'tab',min?:number,max?:number,step?:number,value?:string|boolean|number}
 export type Definition={id:string,title:string,kind:'prompt'|'hud'|'display'|'menu'|'wheel'|'handset'|'map',slot:string,
   capture:'controls'|'passive'|'blocking',command?:Handler,initial?:string,controls?:readonly Item[],close?:(reason:string)=>void,
+  // A focused drawing surface can consume grid keys or dismiss before movement.
+  keys?:(event:KeyboardEvent)=>boolean
   container?:HTMLElement,columns?:number}
 export type Model=Readonly<{revision:string|number,title:string,text?:string,progress?:number,icon?:string,
   items?:readonly Item[],selected?:string,status?:'ready'|'busy'|'empty'|'error',

@@ -496,6 +496,7 @@ export default {
       }
       if(campus.active()){if(e.code==='Tab'||e.code.startsWith('Arrow'))navigation(()=>campus.keyboard(e));else campus.keyboard(e);return}
       if(panel){
+        if(modal?.def.keys?.(e))return
         e.stopImmediatePropagation()
         if(['Space','Enter'].includes(e.code)||e.target instanceof HTMLInputElement&&e.code!=='Escape'&&e.code!=='Tab'){
           if(e.repeat&&e.target instanceof HTMLButtonElement)e.preventDefault()
