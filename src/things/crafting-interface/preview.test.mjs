@@ -2,6 +2,33 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {turn} from './turn.ts'
 import {machine} from './printer.ts'
+import {inspection} from './preview.ts'
+import {motion,setMotion} from '../../motion.ts'
+
+test('preview autoplay follows the player setting when selecting a model',t=>{
+  const before=motion()
+  t.after(()=>setMotion(before))
+  const item=inspection(undefined,en=>en,()=>{},()=>{})
+  setMotion('on')
+  item.show('cable-clip')
+  assert.equal(item.qa.seekPreview().playing,false)
+  setMotion('off')
+  item.show('wooden-spoon')
+  assert.equal(item.qa.seekPreview().playing,true)
+})
+
+test('enabling reduced motion holds the displayed angle and still permits explicit play',()=>{
+  const pose=turn(false)
+  pose.command(1);pose.advance(.3)
+  assert.equal(pose.motion(true),true)
+  pose.advance(.3);assert.equal(pose.angle(),45)
+  assert.equal(pose.playing(),false)
+  pose.command(1);assert.equal(pose.angle(),135)
+  pose.command(0);assert.equal(pose.motion(true),false)
+  pose.advance(2.4);assert.equal(pose.angle(),225)
+  pose.command(0);pose.motion(false);pose.advance(1)
+  assert.equal(pose.angle(),225)
+})
 
 test('Preview clock wraps, reverses immediately, pauses mid step and resumes from the displayed yaw',()=>{
   const pose=turn(false)

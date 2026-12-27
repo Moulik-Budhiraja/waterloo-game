@@ -1,4 +1,5 @@
 import type {WebGLRenderer} from 'three'
+import {reduced} from '../../motion.ts'
 import type {Item} from '../ui-framework/index.ts'
 import type {StaticKey} from '../localized-text-system/index.ts'
 import {wordsFor,type Words} from './bill.ts'
@@ -40,11 +41,15 @@ export function inspection(renderer:WebGLRenderer|undefined,t:Words,refresh:()=>
   function select(next?:string|symbol){
     if(key===next)return
     stop();key=next
-    pose=turn(matchMedia('(prefers-reduced-motion: reduce)').matches)
+    pose=turn(reduced())
     if(next)void begin()
   }
   function tick(dt:number){
     if(!mount?.isConnected||document.hidden||!(dt>0))return
+    if(pose.motion(reduced()))syncLabel()
+    // A still preview keeps its canvas. Only loading and rotation need a
+    // visibility check, which can force layout after the HUD changes.
+    if(!active&&(!display||typeof key!=='string'||!pose.playing()))return
     const rect=mount.getBoundingClientRect(),pane=mount.parentElement!.getBoundingClientRect()
     if(!rect.width||rect.top>=pane.bottom||rect.bottom<=pane.top)return
     if(active){
@@ -68,7 +73,8 @@ export function inspection(renderer:WebGLRenderer|undefined,t:Words,refresh:()=>
       {id:'retry',label:words('crafting-interface.preview.retry'),command:()=>{void begin();refresh()}}]
     if(typeof key!=='string')return []
     const side=(id:string,label:string,dir:-1|0|1):Item=>({id,label,command:()=>{
-      pose.command(dir)
+      const stopped=pose.motion(reduced())
+      if(!stopped||dir)pose.command(dir)
       try{display?.draw(pose.angle(),finish)}catch{fail();return}
       syncLabel()
     }})
