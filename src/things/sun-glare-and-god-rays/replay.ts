@@ -39,6 +39,10 @@ export function replay({renderer,lens}:Host,stage:SurfaceStage,bindings:ReturnTy
   const variants=new Map<T.Material,Variant>()
   function make(m:T.Material,pane:boolean,key:string,coated:boolean){
     const copy=m.clone(),version=m.version,compile=m.onBeforeCompile
+    // The replay uses the same mesh and surface attribute as the colour
+    // draw. Three's material clone omits the two per-mesh selectors.
+    if('fixturesOnly' in m)Object.assign(copy,{fixturesOnly:m.fixturesOnly})
+    if('roomFinishes' in m)Object.assign(copy,{roomFinishes:m.roomFinishes})
     const solarOverride={value:new T.Vector4()},solarNormal={value:new T.Vector3()}
     copy.customProgramCacheKey=()=>key
     copy.depthTest=copy.depthWrite=false

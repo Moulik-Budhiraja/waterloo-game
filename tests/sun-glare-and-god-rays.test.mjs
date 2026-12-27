@@ -146,6 +146,8 @@ test('changing two-sided glass refreshes the solar uniforms without relinking th
     renderBufferDirect(camera,batch,geometry,copy,object){
       assert.equal(copy.opacity,m.opacity)
       assert.equal(copy.side,DoubleSide)
+      assert.equal(copy.fixturesOnly,m.fixturesOnly)
+      assert.equal(copy.roomFinishes,m.roomFinishes)
       let owned=owners.get(copy)
       if(!owned){
         owners.set(copy,owned=new Set())
@@ -171,6 +173,8 @@ test('changing two-sided glass refreshes the solar uniforms without relinking th
   const solar=replay({renderer,lens:{pass:{geometry:g}}},{role:()=>'pane'},surfaces())
   const draw=()=>solar.draw(scene,cam,{},new Vector3(1,0,0),[m],false,{})
   for(revision=0;revision<3;revision++){
+    if(revision===1)m.fixturesOnly=o=>o.isInstancedMesh
+    if(revision===2){delete m.fixturesOnly;m.roomFinishes=o=>o.isMesh}
     m.needsUpdate=true;m.needsUpdate=true
     m.opacity-=.1
     draw()

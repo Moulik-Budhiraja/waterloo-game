@@ -1,6 +1,6 @@
 import {pavingMasks} from './paving-rings.ts'
 import {wetReceiver} from './things/wet-reflections-at-night/stage.ts'
-import {fixturesOnly} from './fixture-surfaces.ts'
+import {fixturesOnly,roomFinishes} from './fixture-surfaces.ts'
 import {surfaceLayers} from './surface-layers.ts'
 import {loadSheet} from './texture-blocks.ts'
 import {rigidSurface} from './things/level-of-detail/clip.ts'
@@ -263,8 +263,7 @@ const edgeStone=`if(m==2.) {
   diffuseColor.rgb*=texture2D(stoneTex,p*.4).rgb*1.76;
   diffuseColor.rgb*=.93+.16*texture2D(streetTex,p*.081).g;
 }`
-const fixtureShader=faceSetup+edgeStone+' else '+fixtureFinishes+' else '+tileFinish+'\n'
-const surface=faceSetup+`if(m==1.) {
+const wallPanels=`if(m==1.) {
   diffuseColor.rgb*=texture2D(brickTex,p*.26).rgb*1.90;
 } else ${edgeStone} else if(m==73.) {
   // Cast walls show the horizontal shutter joints and a regular set
@@ -328,7 +327,8 @@ const surface=faceSetup+`if(m==1.) {
   float dark=smoothstep(.0,.019,min(min(s.x,s.y),min(1.-s.x,1.-s.y)));
   diffuseColor.rgb*=terrazzoAt(p*.59).rgb*2.32*(.80+.20*dark)*(.92+.12*noise21(floor(p*1.64)));
   totalEmissiveRadiance+=.039*tint+.031*fresnel;
-} else ${fixtureFinishes} else if(m==179.) {
+}`
+const metalCladding=`if(m==179.) {
   // Granite powder coat. Soft gray flecks of two to five millimetres,
   // turned off the lattice and faded before they reach one pixel.
   for(int i=0;i<2;i++){
@@ -346,7 +346,8 @@ const surface=faceSetup+`if(m==1.) {
   #else
   totalEmissiveRadiance+=vec3(.79,.87,.9)*p.x;
   #endif
-} else if(m==169.) {
+}`
+const signFaces=`if(m==169.) {
   diffuseColor.rgb=texture2D(labelsTex,p).rgb;
   #ifdef NIGHT_LIGHTS
   totalEmissiveRadiance+=diffuseColor.rgb*.42*faceLamp.a;
@@ -374,10 +375,12 @@ const surface=faceSetup+`if(m==1.) {
   #else
   totalEmissiveRadiance+=letters*redInk*(.067+.849*twilight);
   #endif
-} else if(m==17.) {
+}`
+const oakFinish=`if(m==17.) {
   diffuseColor.rgb*=texture2D(oakTex,p*vec2(.284,.46)).rgb*1.93;
   totalEmissiveRadiance+=fresnel*.066*tint;
-} else if(m==78.) {
+}`
+const woodFloor=`if(m==78.) {
   // Narrow wood-look planks laid along the room, four widths to a set, with
   // thin pale joints. Widen the joint to a pixel and fade it with distance.
   float set=floor(p.x/.52),u=p.x-set*.52;
@@ -422,7 +425,8 @@ const surface=faceSetup+`if(m==1.) {
   float bed=1.-smoothstep(.013,.096,p.y);
   diffuseColor.rgb*=.737+.61*grain;
   totalEmissiveRadiance+=vec3(.033,.034,.038)*(chalk+.412*bed+.36*fresnel);
-} else if(m==18.||m==21.) {
+}`
+const stockShelves=`if(m==18.||m==21.) {
   // A procedural bookcase or market shelf, with separate bindings and labels.
   bool books=m==18.;
   vec2 cell=p*vec2(books?24.:11.,books?3.33:3.91);
@@ -466,12 +470,14 @@ const surface=faceSetup+`if(m==1.) {
   paint*=smoothstep(0.,.08,st.x)*(1.-smoothstep(.93,1.,st.x))*(.53+tone);
   float emptySpace=step(.75+.23*tone,st.y);
   diffuseColor.rgb=mix(paint,vec3(.02,.014,.012),emptySpace)*(.64+st.y*.44);
-} else if(m==19.) {
+}`
+const wallTile=`if(m==19.) {
   vec2 unit=fract(p*vec2(.828,1.655));
   float edge=min(min(unit.x,1.-unit.x),min(unit.y,1.-unit.y));
   diffuseColor.rgb*=.5+.52*smoothstep(.0,.012,edge);
   diffuseColor.rgb*=terrazzoAt(p*.37).rgb*.72+.69;
-} else ${tileFinish} else if(m==23.) {
+}`
+const printedPage=`if(m==23.) {
   vec2 u=fract(p);
   float text=step(.27,fract(u.y*22.))*step(.24,noise21(floor(u*vec2(72.,22.))))*step(.26,u.x)*step(u.x,.91);
   vec3 screen=mix(tint.rgb,vec3(.024,.053,.086),step(.21,u.x));
@@ -481,7 +487,8 @@ const surface=faceSetup+`if(m==1.) {
   totalEmissiveRadiance+=screen+text*vec3(.24,.46,.41);
   #endif
   diffuseColor.rgb=screen;
-} else if(m==24.) {
+}`
+const posters=`if(m==24.) {
   vec4 art=texture2D(artTex,p);
   if(art.a<.42)discard;
   diffuseColor.rgb=art.rgb;
@@ -509,7 +516,8 @@ const surface=faceSetup+`if(m==1.) {
   float groove=.46+.54*smoothstep(.0,.11,uv.y);
   float notch=.5+.5*smoothstep(.0,.023,uv.x);
   diffuseColor.rgb*=bright*groove*notch*(.37+2.77*texture2D(streetTex,p*1.03).r);
-} else if(m>=29.&&m<=32.) {
+}`
+const facades=`if(m>=29.&&m<=32.) {
   vec2 pane=fract(p);
   float u=abs(pane.x-.5);
   float mask=smoothstep(.486,.513,pane.y+u);
@@ -643,7 +651,8 @@ const surface=faceSetup+`if(m==1.) {
   diffuseColor.rgb=tint*mix(.524,.103,glass);
   totalEmissiveRadiance=sky*vec3(.117,.159,.218)*(.967+.146*key+1.21*fresnel)+room*glass;
   totalEmissiveRadiance+=soffit*vec3(.036,.065,.093)*(.73+.26*key);
-} else if(m==33.||m==34.){
+}`
+const floorPatterns=`if(m==33.||m==34.){
   vec2 tiling=p*(m==34.?vec2(29.26,29.26):vec2(3.215,6.42));
   if(m==33.)tiling.x+=.5*mod(floor(tiling.y),2.);
   vec2 unit=fract(tiling);
@@ -887,7 +896,8 @@ const surface=faceSetup+`if(m==1.) {
 } else if(m==46.) {
   float gravel=texture2D(streetTex,vPoint.xz*.633).g;
   diffuseColor.rgb*=(.131+gravel*4.1)*(.755+.625*texture2D(stoneTex,vPoint.xz*.117).r);
-} else if(m==144.) {
+}`
+const signals=`if(m==144.) {
   // Cached heads keep their legacy phase and a dedicated optional face slot.
   float tick=mod(time+p.x,66.);
   float lamp=tick<27.5?0.:tick<31.?1.:2.;
@@ -916,7 +926,8 @@ const surface=faceSetup+`if(m==1.) {
   #else
   totalEmissiveRadiance+=tint*mix(early,1.84+running*.69,on);
   #endif
-} else if(m==44.) {
+}`
+const pavedSurfaces=`if(m==44.) {
   vec2 road=vPoint.xz;
   float grain=texture2D(streetTex,road*1.032).r;
   float wear=texture2D(stoneTex,road*.273).g;
@@ -963,16 +974,27 @@ const surface=faceSetup+`if(m==1.) {
   float grout=smoothstep(.459,.503,max(abs(fract(tile)-.5).x,abs(fract(tile)-.5).y));
   diffuseColor.rgb*=contrast*terrazzoAt(p*.64).rgb*2.39*(.976+.095*noise21(cell))*(1.-.126*grout);
   totalEmissiveRadiance+=vec3(.032+.033*fresnel);
-} else if(m>=90.&&m<=98.) {
+}`
+const highWindows=`if(m>=90.&&m<=98.) {
 ${cityWindows}
-} else if(m==40.) {
+}`
+const porcelain=`if(m==40.) {
   vec2 tile=p*6.181;
   vec2 unit=abs(fract(tile)-.5);
   float grout=smoothstep(.447,.496,max(unit.x,unit.y));
   float accent=smoothstep(.802,.854,unit.x+unit.y);
   diffuseColor.rgb*=(1.-max(.413*grout,.916*accent))*(.81+texture2D(stoneTex,p*1.79).r*.33);
-}
-`
+}`
+
+// Each flat surface code selects at most one of these groups. Independent
+// tests bound the shader compiler's branch depth on large city meshes.
+function finishes(...parts:string[]){return faceSetup+parts.join('\n')+'\n'}
+const fixtureShader=faceSetup+edgeStone+' else '+fixtureFinishes+' else '+tileFinish+'\n'
+const furnitureShader=finishes(edgeStone,fixtureFinishes,oakFinish,stockShelves,tileFinish,printedPage)
+const roomShader=finishes(wallPanels,fixtureFinishes,signFaces,oakFinish,woodFloor,stockShelves,wallTile,tileFinish,
+  printedPage,posters,floorPatterns,pavedSurfaces,porcelain)
+const surface=finishes(wallPanels,fixtureFinishes,metalCladding,signFaces,oakFinish,woodFloor,stockShelves,wallTile,tileFinish,
+  printedPage,posters,facades,floorPatterns,signals,pavedSurfaces,highWindows,porcelain)
 // The terrain and raised paving share sky exposure, puddles and street
 // light streaks. Room materials do not include this shader or its sampler.
 const precipitation=rainHeight+`
@@ -1304,6 +1326,7 @@ export class Graphics {
     const faces=finish==='bark'?surfaceSetup+barkFinish:surface
     const m=new T.MeshLambertMaterial({vertexColors:!control,side:T.FrontSide})
     if(control)Object.assign(m,{uniformsGroups:[this.paving]})
+    if(interior)Object.assign(m,{roomFinishes})
     const mask=control&&{value:control}
     const t=this.textures
     m.customProgramCacheKey=()=>control?'fields':interior?'rooms':'built'
@@ -1330,8 +1353,9 @@ export class Graphics {
           vFogDepth*=.445+.555/(1.+.068*elevation);
         #endif`)
       const exterior='fixturesOnly' in s&&s.fixturesOnly?fixtureShader:faces
+      const room='roomFinishes' in s&&s.roomFinishes?('instancing' in s&&s.instancing?furnitureShader:roomShader):surface
       s.fragmentShader=maskHeader+shared+(interior?roomInputs:precipitation)+'\n'+(control?surveys.header+pavingMaps+mallShader:'')+s.fragmentShader
-        .replace('#include <color_fragment>','#include <color_fragment>\n'+maskFragment+(control?ground:interior?surface:exterior+raisedPaving))
+        .replace('#include <color_fragment>','#include <color_fragment>\n'+maskFragment+(control?ground:interior?room:exterior+raisedPaving))
         .replace('#include <opaque_fragment>',(interior?roomShade:control?'':`
           if(twilight>.001){
             #ifndef NIGHT_LIGHTS

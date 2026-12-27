@@ -150,6 +150,7 @@ test('one material can switch programs across instanced batches and after contex
   camera.position.z=5
   const compiled=[]
   m.fixturesOnly=o=>o.userData.small
+  m.customProgramCacheKey=()=>'walls-air-lit'
   m.onBeforeCompile=s=>compiled.push(s.fixturesOnly)
   const draw=o=>{
     scene.clear().add(o)
@@ -163,6 +164,7 @@ test('one material can switch programs across instanced batches and after contex
     batch.userData.small=true
     r.compile(scene,camera)
     const small=draw(batch)
+    assert.ok(small.cacheKey.endsWith(',fixtures,walls-air-lit'))
     batch.userData.small=false
     const full=draw(batch)
     assert.notEqual(full,small)
@@ -174,6 +176,40 @@ test('one material can switch programs across instanced batches and after contex
     assert.notEqual(plain,small)
     assert.equal(draw(batch),small)
     assert.deepEqual(compiled,[true,false,false])
+  }
+  batch.dispose();m.dispose();g.dispose();r.dispose()
+})
+
+test('the room material rechecks its finish layout on plain and instanced draws',()=>{
+  const d=device(),r=d.renderer,camera=new T.PerspectiveCamera(),scene=new T.Scene()
+  const g=new T.BoxGeometry(),m=new T.MeshLambertMaterial(),batch=new T.InstancedMesh(g,m,1)
+  const shell=new T.Mesh(g,m)
+  batch.frustumCulled=shell.frustumCulled=false
+  camera.position.z=5
+  const compiled=[]
+  m.roomFinishes=o=>o.userData.room
+  m.customProgramCacheKey=()=>'rooms-air-lit'
+  m.onBeforeCompile=s=>compiled.push([s.roomFinishes,s.instancing])
+  const draw=(o,room)=>{
+    o.userData.room=room
+    scene.clear().add(o)
+    r.render(scene,camera)
+    return r.properties.get(m).currentProgram
+  }
+  for(let round=0;round<2;round++){
+    if(round){d.lose();d.restore()}
+    compiled.length=0
+    shell.userData.room=true
+    r.compile(scene.clear().add(shell),camera)
+    const inside=draw(shell,true),outside=draw(shell,false)
+    assert.ok(inside.cacheKey.endsWith(',room-finishes,rooms-air-lit'))
+    assert.ok(outside.cacheKey.endsWith(',rooms-air-lit'))
+    assert.equal(inside,draw(shell,true))
+    const chairs=draw(batch,true),custom=draw(batch,false)
+    assert.equal(chairs,draw(batch,true))
+    assert.equal(outside,draw(shell,false))
+    assert.equal(new Set([inside,outside,chairs,custom]).size,4)
+    assert.deepEqual(compiled,[[true,false],[false,false],[true,true],[false,true]])
   }
   batch.dispose();m.dispose();g.dispose();r.dispose()
 })

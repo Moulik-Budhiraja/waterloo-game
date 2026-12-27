@@ -2,8 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BufferGeometry,Float16BufferAttribute,Float32BufferAttribute,InstancedMesh,Mesh,
   ShaderLib,Uint8BufferAttribute,Uint16BufferAttribute} from 'three'
-import {fixturesOnly} from '../src/fixture-surfaces.ts'
-import {Graphics} from '../src/graphics.ts'
+import {fixturesOnly,roomFinishes} from '../src/fixture-surfaces.ts'
+import {Graphics,Signs} from '../src/graphics.ts'
+import {Batch} from '../src/mesh.ts'
 
 test('the fixture program covers every vertex including masked faces and dormant draw ranges',()=>{
   const g=new BufferGeometry(),batch=new InstancedMesh(g,undefined,1)
@@ -51,5 +52,94 @@ test('the shared finish code keeps material details, directional lighting and we
   assert.match(full,/if\(m==73\.\)/)
   assert.doesNotMatch(small,/if\(m==73\.\)/)
   assert.ok(full.length-small.length>25000)
+  m.dispose()
+})
+
+test('room shells, furniture and outside fixtures check the same attribute independently',()=>{
+  const g=new BufferGeometry(),wall=new Mesh(g),row=new InstancedMesh(g,undefined,1)
+  const a=new Uint16BufferAttribute([0,17],1)
+  g.setAttribute('surface',a)
+  g.setDrawRange(0,1)
+  const furniture=[0,2,7,8,9,10,11,13,14,15,17,18,20,21,22,23,175,177,180,191]
+  for(let i=0;i<512;i++){
+    const m=i%256
+    a.setX(1,i);a.needsUpdate=true
+    assert.equal(roomFinishes(wall),m<=28||m>=33&&m<=78||[167,169,170,172].includes(m))
+    assert.equal(roomFinishes(row),furniture.includes(m))
+    assert.equal(fixturesOnly(row),furniture.includes(m)&&![17,18,21,23].includes(m))
+  }
+  a.array=new Uint16Array([0,23])
+  assert.equal(roomFinishes(row),true)
+  assert.equal(fixturesOnly(row),false)
+  a.array=new Uint16Array([0,512])
+  assert.equal(roomFinishes(row),false)
+  const fractional=new Float32BufferAttribute([20,14.5],1)
+  g.setAttribute('surface',fractional)
+  assert.equal(roomFinishes(wall),false)
+  fractional.setX(1,78);fractional.needsUpdate=true
+  assert.equal(roomFinishes(wall),true)
+  fractional.normalized=true
+  assert.equal(roomFinishes(wall),false)
+  g.deleteAttribute('surface')
+  assert.equal(roomFinishes(wall),false)
+})
+
+test('an illuminated exit sign stays in the room shader with the walls',()=>{
+  const batch=new Batch(),signs=new Signs()
+  signs.tile=()=>[0,0,1,1]
+  batch.face(0,1,0,6,2,0xffffff,1)
+  signs.sign(batch,'EXIT',0,2,.01,.6,.25)
+  const wall=batch.mesh()
+  assert.ok(wall.geometry.attributes.surface.array.includes(169))
+  assert.equal(roomFinishes(wall),true)
+  wall.geometry.dispose()
+  wall.material.dispose()
+})
+
+test('compact interiors share the original finish bodies and the room light atlas',()=>{
+  const m=new Graphics().material(undefined,{uniforms:{}})
+  const compile=(roomFinishes,instancing)=>{
+    const s={...ShaderLib.lambert,uniforms:{},roomFinishes,instancing}
+    m.onBeforeCompile(s)
+    return s.fragmentShader
+  }
+  const full=compile(false,false),room=compile(true,false),furniture=compile(true,true)
+  assert.equal(compile(false,true),full)
+  assert.ok(full.length>room.length+10000&&room.length>furniture.length+10000)
+  const bodies=source=>{
+    const begin=source.indexOf('\n',source.indexOf('vec4 faceLamp=surfaceLens'))+1
+    const end=source.lastIndexOf('\n}',source.indexOf('#include <alphamap_fragment>'))+2
+    assert.ok(begin>0&&end>begin)
+    return source.slice(begin,end).split(/(?<=\n})(?: else |\n)(?=if\(m)/)
+  }
+  const original=new Set(bodies(full))
+  const g=new BufferGeometry(),a=new Uint8BufferAttribute([0],1)
+  g.setAttribute('surface',a)
+  for(const [text,object] of [[room,new Mesh(g)],[furniture,new InstancedMesh(g,undefined,1)]]){
+    assert.match(text,/uniform sampler2D lightAtlas/)
+    assert.match(text,/if\(m==18\.\|\|m==21\.\)/)
+    assert.match(text,/if\(m==23\.\)/)
+    assert.doesNotMatch(text,/if\(m>=29\.&&m<=32\.\)/)
+    const selected=new Set(bodies(text))
+    for(const part of selected)assert.ok(original.has(part),part.slice(0,50))
+    // All allowed codes must still execute their original branch. The groups
+    // can now run independently, so their conditions must also be disjoint.
+    const seen=new Set()
+    for(const part of original){
+      const condition=part.match(/^if\(([^)]+)\)/)[1]
+      const range=condition.match(/^m>=(\d+)\.&&m<=(\d+)\.$/)
+      const codes=range?Array.from({length:+range[2]-range[1]+1},(_,i)=>+range[1]+i):
+        condition.split('||').map(test=>Number(test.match(/^m==(\d+)\.$/)[1]))
+      for(const code of codes){
+        assert.ok(!seen.has(code),'overlapping finish '+code)
+        seen.add(code)
+        a.setX(0,code);a.needsUpdate=true
+        if(roomFinishes(object))assert.ok(selected.has(part),'missing finish '+code)
+      }
+    }
+  }
+  assert.match(room,/if\(m==78\.\)/)
+  assert.match(room,/if\(m==169\.\)/)
+  assert.doesNotMatch(furniture,/if\(m==78\.\)/)
   m.dispose()
 })

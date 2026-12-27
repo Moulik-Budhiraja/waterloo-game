@@ -28,10 +28,19 @@ export function fixturePrograms(source){
   }
   replace('const programCacheKey = programCache.getProgramCacheKey( parameters );',`
     parameters.fixturesOnly = parameters.instancing && material.fixturesOnly?.(object) === true;
-    const programCacheKey = programCache.getProgramCacheKey( parameters ) + ( parameters.fixturesOnly ? ',fixtures' : '' );`)
+    parameters.roomFinishes = material.roomFinishes?.(object) === true;
+    $&`)
+  // The atmosphere pass checks the material suffix to decide when to
+  // invalidate a program. Keep the renderer's variant before that suffix.
+  replace('array.push( parameters.customProgramCacheKey );',`
+    if ( parameters.fixturesOnly ) array.push( 'fixtures' );
+    else if ( parameters.roomFinishes ) array.push( 'room-finishes' );
+    $&`)
   replace('materialProperties.instancing = parameters.instancing;',
-    '$& materialProperties.fixturesOnly = parameters.fixturesOnly;')
+    '$& materialProperties.fixturesOnly = parameters.fixturesOnly; materialProperties.roomFinishes = parameters.roomFinishes;')
   replace('} else if ( object.isInstancedMesh && materialProperties.instancing === false ) {',`
+    } else if ( material.roomFinishes && material.roomFinishes(object) !== materialProperties.roomFinishes ) {
+      needsProgramChange = true;
     } else if ( object.isInstancedMesh && material.fixturesOnly &&
         material.fixturesOnly(object) !== materialProperties.fixturesOnly ) {
       needsProgramChange = true;
