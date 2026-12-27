@@ -151,6 +151,9 @@ function feature(w:Wall,x:number,z:number,r:number){
   }
   return inside?-1:-2
 }
+function projection(e:Edge,x:number,z:number,X:number,Z:number){
+  return -((e.dx>0?X:x)*e.dx+(e.dz>0?Z:z)*e.dz)*e.inv
+}
 // Keep all edges that could win a closest-point query anywhere inside a
 // square. Bound the same rounded projection as gain, including its separate
 // endpoint branch. Keep ties in survey order and retain every near-zero hit.
@@ -163,8 +166,7 @@ function shortlist(w:Wall,l:number,n:number,side:number,east:number,south:number
   let limit=576,effect=Infinity
   for(const e of w.edges){
     const x=e.x-r,X=e.x-l,z=e.z-s,Z=e.z-n
-    const a=-((e.dx>0?X:x)*e.dx+(e.dz>0?Z:z)*e.dz)*e.inv
-    const b=-((e.dx>0?x:X)*e.dx+(e.dz>0?z:Z)*e.dz)*e.inv
+    const a=projection(e,x,z,X,Z),b=projection(e,X,Z,x,z)
     if(!Number.isFinite(a)||!Number.isFinite(b))return w
     // The projection interval includes both clamps. At t >= 1 the
     // resolver subtracts directly from the stored endpoint.
@@ -192,6 +194,29 @@ function shortlist(w:Wall,l:number,n:number,side:number,east:number,south:number
   const edges=w.edges.filter((_,i)=>lower[i]<=limit)
   return edges.length===w.edges.length?w:{...w,edges}
 }
+type Tile={l:number,n:number,cells?:Wall[],point?:{x:number,z:number,roof:number,under:number}}
+// Outside the footprint, two adjacent segments often both clamp to
+// the same vertex throughout the square. Prove that for every possible
+// winner and keep the exact segment resolver for coincident points.
+function cornerOf(cells:Wall[],l:number,n:number,r:number,s:number){
+  if(cells.length!==1)return
+  const w=cells[0],box=w.box
+  if(!(r<=box[0]||l>=box[2]||s<=box[1]||n>=box[3]))return
+  if(l<=box[0]-24||r>=box[2]+24||n<=box[1]-24||s>=box[3]+24)return
+  let px:number|undefined,pz:number|undefined
+  for(const e of w.edges){
+    const x=e.x-r,X=e.x-l,z=e.z-s,Z=e.z-n
+    const a=projection(e,x,z,X,Z),b=projection(e,X,Z,x,z)
+    if(!Number.isFinite(a)||!Number.isFinite(b)||!(a>=1||b<=0))return
+    const u=a>=1?e.u:e.x,v=a>=1?e.v:e.z
+    if(px===undefined){px=u;pz=v}
+    else if(px!==u||pz!==v)return
+  }
+  if(px===undefined||pz===undefined)return
+  // A near-zero hit uses the first edge normal instead of the offset.
+  const du=Math.max(0,l-px,px-r),dv=Math.max(0,n-pz,pz-s)
+  if(du*du+dv*dv>=1e-20)return {x:px,z:pz,roof:w.roof,under:w.under}
+}
 type Part={mightBlock:boolean,wall?:Wall,x:number,z:number,nx:number,nz:number,h:number,c:number,side:number,roof:number,under:number,corner:boolean}
 type Resolve=(x:number,y:number,z:number,east:number,south:number,subset?:Wall[])=>number
 function volume(grid:Grid<Wall>,resolve:Resolve,cx:number,cz:number,east:number,south:number){
@@ -199,6 +224,22 @@ function volume(grid:Grid<Wall>,resolve:Resolve,cx:number,cz:number,east:number,
   const starts=new Int32Array(size*size),ends=new Int32Array(size*size),active=new Uint8Array(size*size)
   const primary:(Part|undefined)[]=new Array(size*size),opposite:(Part|undefined)[]=new Array(size*size)
   const below=new Float64Array(size*size).fill(-Infinity),roof=new Float64Array(size*size).fill(-Infinity)
+  // A 2 m square lies within one 16 m bin. Mixed cells share its
+  // candidate list and keep their original roof and activity flags.
+  const divisions=8,side=grid.size/divisions,stride=Math.ceil(size*.5/side)+1
+  const west=Math.floor(x0/side)*side,north=Math.floor(z0/side)*side
+  const clips:(Tile|undefined)[]=[]
+  function prepare(key:number,l:number,n:number,rows:Wall[]){
+    const cells:Wall[]=[],r=l+side,s=n+side
+    let tall=0
+    for(const w of rows)if(w.tall)tall++
+    for(const w of rows){
+      const part=shortlist(w,l,n,side,east,south,tall>1)
+      if(part)cells.push(part)
+    }
+    const point=cornerOf(cells,l,n,r,s)
+    return clips[key]={l,n,cells:point||!cells.length?undefined:cells,point}
+  }
   // Many neighbouring cells refer to the very same wall or corner.
   const parts:Part[]=[],faces=new Map<Edge,Part>(),corners=new Map<Edge,Part>(),sides=new Map<Edge,Part>(),boundary=new Map<Wall,Part>()
   for(let j=0,k=0;j<size;j++)for(let i=0;i<size;i++,k++){
@@ -256,13 +297,21 @@ function volume(grid:Grid<Wall>,resolve:Resolve,cx:number,cz:number,east:number,
       }
       parts.push(part)
     }
-    if(mixed)parts.length=starts[k]
-    else if(!left||!right||parts.length-starts[k]===1){
+    if(mixed){
+      parts.length=starts[k]
+      const l=Math.floor(x/side)*side,n=Math.floor(z/side)*side
+      // A negative end stores the square index. Reserve -1 for a point
+      // lookup just below zero, where division by the grid size can
+      // underflow to -0 and select the neighbouring bin.
+      const key=l+side===0||n+side===0?1:2+(l-west)/side+stride*(n-north)/side
+      if(key!==1&&!clips[key])prepare(key,l,n,rows!)
+      ends[k]=-key
+    }else if(!left||!right||parts.length-starts[k]===1){
       let next=starts[k]
       for(let n=next;n<parts.length;n++)if(parts[n].mightBlock)parts[next++]=parts[n]
       parts.length=next
     }
-    ends[k]=mixed?-1:parts.length
+    if(!mixed)ends[k]=parts.length
     // An active cell can shelter. A channel additionally needs two sides.
     active[k]=ends[k]===starts[k]?0:left&&right?2:1
     // Even an ambiguous cell is free above the highest candidate roof.
@@ -312,35 +361,36 @@ function volume(grid:Grid<Wall>,resolve:Resolve,cx:number,cz:number,east:number,
       const distance=Math.max(d,(q.x-x)*q.nx+(q.z-z)*q.nz)
       return 1+.25*(1-smooth(8,24,distance))
     }
-    return combine(k,x,y,z)
+    const end=ends[k]
+    if(end<0){
+      const tile=clips[-end]
+      // A rounded half-metre cell can straddle a square boundary.
+      if(tile&&x>=tile.l&&x<tile.l+side&&z>=tile.n&&z<tile.n+side)return query(tile,x,y,z)
+      return nearby(x,y,z)
+    }
+    return combine(k,x,y,z,end)
   }
-  // Each 2 m square stays in a single grid bin. Build its shortlist once
-  // on demand, scoped to this wall snapshot, wind direction and volume.
-  const divisions=8,side=grid.size/divisions,stride=Math.ceil(size*.5/side)+1
-  const west=Math.floor(x0/side)*side,north=Math.floor(z0/side)*side
-  const clips:(Wall[]|undefined)[]=[]
   function nearby(x:number,y:number,z:number){
     const l=Math.floor(x/grid.size*divisions)*side,n=Math.floor(z/grid.size*divisions)*side
     const i=(l-west)/side,j=(n-north)/side
     if(!(i>=0&&i<stride&&j>=0&&j<stride&&x>=l&&x<l+side&&z>=n&&z<n+side))
       return resolve(x,y,z,east,south)
-    const key=i+stride*j
-    let cells=clips[key]
-    if(!cells){
-      clips[key]=cells=[]
-      const candidates=grid.at(x,z)??[]
-      let tall=0
-      for(const w of candidates)if(w.tall)tall++
-      for(const w of candidates){
-        const part=shortlist(w,l,n,side,east,south,tall>1)
-        if(part)cells.push(part)
-      }
-    }
-    return cells.length?resolve(x,y,z,east,south,cells):1
+    const key=2+i+stride*j
+    const tile=clips[key]??prepare(key,l,n,grid.at(x,z)??[])
+    return query(tile,x,y,z)
   }
-  function combine(k:number,x:number,y:number,z:number){
-    const end=ends[k]
-    if(end===-1)return nearby(x,y,z)
+  function query(tile:Tile,x:number,y:number,z:number){
+    const p=tile.point
+    if(!p)return tile.cells?resolve(x,y,z,east,south,tile.cells):1
+    if(!(y<p.roof&&y>p.under))return 1
+    const u=p.x-x,v=p.z-z,dd=u*u+v*v
+    if(dd>=576)return 1
+    const d=Math.sqrt(dd),b=(u*east+v*south)/d
+    if(!(b<-.5))return 1
+    const weight=(1-smooth(8,24,d))*smooth(0,4,p.roof-y)*smooth(0,2,y-p.under)
+    return 1-.7*(weight*smooth(.5,.9,-b))
+  }
+  function combine(k:number,x:number,y:number,z:number,end:number){
     const channel=active[k]===2
     let shelter=0,left=0,right=0
     for(let i=starts[k];i<end;i++){

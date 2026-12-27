@@ -605,6 +605,38 @@ test('Quiet gust bounds never drop a front crossing the box, including negative 
   assert(f.at(january+2601).quiet(0,0,4,4))
 })
 
+test('A gust box can prime one cycle while the two wind sectors sample different cycles',t=>{
+  const c=Math.cos(Math.PI/8),s=Math.sin(Math.PI/8)
+  const position=(u,v)=>[-10*u,10*(u*c-v)/s]
+  const crest=n=>12*n+1.5+6*random((n>>>0)^17)()
+  for(const [date,month] of [[january,1],[july,7]]){
+    const frame=detached(t,date).start({base:[5,1],source:'report'}).current().at(0)
+    const direct=schedule({instant:0,month},frame.east,frame.south)
+    for(const n of [-1,16,0,-17]){
+      const [x,z]=position(crest(n),crest(n))
+      assert.equal(frame.quiet(x-1,z-1,x+1,z+1),false)
+      const samples=[crest(n),12*n-2,12*n+13,crest(n-1),crest(n+1),crest(n+16)]
+      for(const u of samples)for(const v of samples){
+        const point=position(u,v)
+        assert.equal(frame.gust(...point),direct(...point))
+      }
+    }
+  }
+})
+
+test('A fixed corner keeps its first normal at zero distance and its roof and underpass fades',()=>{
+  for(const gap of [0,5e-11,1.1e-10]){
+    const x=2+gap,z=4+gap
+    const index=walls([{id:1,base:0,h:14,lifted:2,p:[[x,z],[12,z],[12,11],[8,11],[8,8],[x,8]]}])
+    for(const [u,v] of [[-1,0],[0,-1],[-.8,-.6]]){
+      const region=index.volume(x,z,u,v)
+      for(const a of [x,2,2-1e-11,-.5,-8])for(const b of [z,4,4-1e-11,1,-12]){
+        for(const y of [2,3,4,10,13,14])assert.equal(region.gain(a,y,b),index.gain(a,y,b,u,v))
+      }
+    }
+  }
+})
+
 test('Falling rain and snow match per-centre resolution through camera moves, roof edits and wind shifts',t=>{
   const b=sandbox(january,plan.blocks)
   t.after(b.dispose)
@@ -622,7 +654,7 @@ test('Falling rain and snow match per-centre resolution through camera moves, ro
       rain.advance(step)
       // No regional index or quiet shortcut. Resolve the full campus
       // geometry and each gust at the predictor and corrected positions.
-      direct.advance({...step,frame:{...frame,walls:undefined,quiet:()=>false}})
+      direct.advance({...step,frame:{...field.current().at(frame.instant),walls:undefined,quiet:()=>false}})
       assert.deepEqual(rain.data,direct.data)
     }
     b.prepare({base:[4.8,-1.1],source:'manual'})

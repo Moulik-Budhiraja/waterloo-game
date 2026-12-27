@@ -44,7 +44,15 @@ export function fixture(input:unknown={}):Fixture{
 function smooth(u:number){
   return u<=0?0:u>=1?1:u*u*(3-2*u)
 }
-export const envelope=(age:number)=>age<=.5?smooth(age/.5):1-smooth((age-.5)/1.7)
+export const envelope=(age:number)=>{
+  if(age<=0||age>=2.2)return 0
+  if(age<=.5){
+    const t=age/.5
+    return t*t*(3-2*t)
+  }
+  const t=(age-.5)/1.7
+  return 1-t*t*(3-2*t)
+}
 
 const sectors=Array.from({length:16},(_,i)=>[Math.cos(i*Math.PI/8),Math.sin(i*Math.PI/8)])
 // A stand can straddle several cycles in arbitrary draw order. Only the
@@ -63,22 +71,22 @@ type Bounds=(x0:number,z0:number,x1:number,z1:number)=>boolean
 function quietBox(east:number,south:number,phase:(x:number,z:number)=>number,outside:(a:number,b:number)=>boolean):Bounds{
   return (x0,z0,x1,z1)=>outside(phase(east>0?x1:x0,south>0?z1:z0),phase(east>0?x0:x1,south>0?z0:z1))
 }
-function band([east,south]:number[],instant:number,winter:boolean){
-  const phase=(x:number,z:number)=>instant/1000-(x*east+z*south)/10
+function peak(event:Event,winter:boolean){
+  return winter&&event.draw>=.8?1:.5+.5*event.draw
+}
+function band([east,south]:number[],instant:number,prepare:(event:Event)=>void){
+  const seconds=instant/1000
+  const phase=(x:number,z:number)=>seconds-(x*east+z*south)/10
   const quiet=quietBox(east,south,phase,(a,b)=>{
     const first=Math.floor(a/12),last=Math.floor(b/12)
     if(!Number.isSafeInteger(first)||last-first>1)return false
-    const before=b-12*last-eventAt(last).onset<=0
-    const after=a-12*first-eventAt(first).onset>=2.2
-    return first===last?before||after:before&&after
+    const right=eventAt(last),left=eventAt(first)
+    const before=b-12*last-right.onset<=0,after=a-12*first-left.onset>=2.2
+    const clear=first===last?before||after:before&&after
+    if(!clear)prepare(after?right:left)
+    return clear
   })
-  const gust=(x:number,z:number)=>{
-    const q=phase(x,z),n=Math.floor(q/12)
-    const {onset,draw:b}=eventAt(n)
-    const amplitude=winter&&b>=.8?1:.5+.5*b
-    return amplitude*envelope(q-12*n-onset)
-  }
-  return {gust,quiet}
+  return {phase,quiet}
 }
 function front(time:Pick<Civil,'instant'|'month'>,east:number,south:number,pulse?:Pulse){
   if(pulse){
@@ -89,11 +97,41 @@ function front(time:Pick<Civil,'instant'|'month'>,east:number,south:number,pulse
   }
   const angle=Math.atan2(south,east)*8/Math.PI,first=Math.floor(angle),weight=smooth(angle-first)
   const winter=time.month===12||time.month<=2
-  const a=band(sectors[first&15],time.instant,winter)
-  if(!weight)return a
-  const b=band(sectors[(first+1)&15],time.instant,winter)
-  return {gust:(x:number,z:number)=>a.gust(x,z)*(1-weight)+b.gust(x,z)*weight,
-    quiet:(x0:number,z0:number,x1:number,z1:number)=>a.quiet(x0,z0,x1,z1)&&b.quiet(x0,z0,x1,z1)}
+  // A box crossing a front gives us a likely event for nearby samples.
+  // Gusts start 1 to 7 seconds into each 12 second cycle and last 2.2 s.
+  // Relative to this cycle the previous gust ends before -2 and the next
+  // starts no earlier than 13. Check each phase before using this event.
+  let start=NaN,onset=0,amplitude=0
+  function prepare(event:Event){
+    if(start===12*event.n||!Number.isSafeInteger(12*event.n))return
+    start=12*event.n
+    onset=event.onset
+    amplitude=peak(event,winter)
+  }
+  function samplePhase(q:number){
+    const n=Math.floor(q/12),event=eventAt(n)
+    return peak(event,winter)*envelope(q-12*n-event.onset)
+  }
+  const a=band(sectors[first&15],time.instant,prepare)
+  if(!weight)return {
+    gust:(x:number,z:number)=>{
+      const q=a.phase(x,z),t=q-start
+      if(t>=-2&&t<=13)return amplitude*envelope(t-onset)
+      return samplePhase(q)
+    },
+    quiet:a.quiet
+  }
+  const b=band(sectors[(first+1)&15],time.instant,prepare),other=1-weight
+  return {
+    gust:(x:number,z:number)=>{
+      const u=a.phase(x,z),v=b.phase(x,z)
+      const q=u-start,r=v-start
+      if(q>=-2&&q<=13&&r>=-2&&r<=13)
+        return amplitude*envelope(q-onset)*other+amplitude*envelope(r-onset)*weight
+      return samplePhase(u)*other+samplePhase(v)*weight
+    },
+    quiet:(x0:number,z0:number,x1:number,z1:number)=>a.quiet(x0,z0,x1,z1)&&b.quiet(x0,z0,x1,z1)
+  }
 }
 export function schedule(time:Pick<Civil,'instant'|'month'>,east:number,south:number,pulse?:Pulse){
   return front(time,east,south,pulse).gust
