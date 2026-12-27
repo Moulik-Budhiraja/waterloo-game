@@ -7,9 +7,9 @@ import {bankInputs} from '../src/things/fog-and-mist/column.ts'
 import {aerosol} from '../src/things/sky-and-atmosphere/optics.ts'
 import {diffuseTable} from '../src/things/sky-and-atmosphere/diffuse.ts'
 
-function fixture(words=576){
+function fixture(words=576,signals=4){
   const calls=[]
-  const info=[{name:'swCanopy[0]',size:8,type:0x8b52},{name:'junctionLens[0]',size:4,type:0x1406},
+  const info=[{name:'swCanopy[0]',size:8,type:0x8b52},{name:'junctionLens[0]',size:signals,type:0x1406},
     {name:'bankGrid[0]',size:words/4,type:0x8dc8},{name:'mlSeeds[0]',size:10,type:0x1405},
     {name:'swHeights[0]',size:16,type:0x8b50},{name:'columnLight[0]',size:8,type:0x8b51},
     {name:'foreign[0]',type:0x8b52,size:8}]
@@ -106,4 +106,22 @@ test('unrelated uniforms and vector fallback keep their original uploads',()=>{
   assert.equal(calls.length,6)
   assert.equal(calls[4].data[31],4)
   assert.deepEqual(calls[5].data,a)
+})
+
+test('a single changed word reaches the GPU in every group and partial tail',()=>{
+  for(let size=2;size<=17;size++){
+    const {calls,compile,set}=fixture(768,size),p=compile(1)
+    const data=new Float32Array(size+2).subarray(1,1+size)
+    const bits=new Uint32Array(data.buffer,data.byteOffset,size)
+    const draw=()=>set(p,'junctionLens',data)
+    draw();draw()
+    for(const [pass,word] of [0x80000000,0x7fc00001,0x7fc00002].entries()){
+      for(let i=0;i<size;i++){
+        bits[i]=word
+        draw();draw()
+        assert.equal(calls.length,3+pass*size+i)
+        assert.deepEqual(new Uint32Array(calls.at(-1).data.buffer),bits)
+      }
+    }
+  }
 })

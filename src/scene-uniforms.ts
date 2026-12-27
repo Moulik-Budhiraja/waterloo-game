@@ -21,6 +21,19 @@ export function beginFogGrid(grid:Uint32Array){
   fogRevisions.set(grid,(fogRevisions.get(grid)??0)+1)
 }
 
+// Most materials in one view reuse every word. Check two vec4s at
+// a time with a single branch. A set bit in any lane survives the OR.
+function sameWords(a:Uint32Array,b:Uint32Array){
+  const length=b.length,end=length&~7
+  let i=0
+  for(;i<end;i+=8){
+    if((a[i]^b[i])|(a[i+1]^b[i+1])|(a[i+2]^b[i+2])|(a[i+3]^b[i+3])|
+       (a[i+4]^b[i+4])|(a[i+5]^b[i+5])|(a[i+6]^b[i+6])|(a[i+7]^b[i+7]))return false
+  }
+  for(;i<length;i++)if(a[i]!==b[i])return false
+  return true
+}
+
 function remember(u:Uniform){
   const send=u.setValue
   const components=u.type===vec4||u.type===uvec4?4:u.type===vec3?3:u.type===vec2?2:u.type===float||u.type===uint?1:0
@@ -46,11 +59,7 @@ function remember(u:Uniform){
     }
     // Compare bits, including signed zero. Array identity alone is not
     // enough since the weather simulation edits the same buffers in place.
-    if(previous){
-      let i=0
-      while(i<length&&words![i]===previous[i])i++
-      if(i===length){revision=version;return}
-    }
+    if(previous&&sameWords(words!,previous)){revision=version;return}
     send.call(this,gl,data,textures)
     ;(previous??=new Uint32Array(length)).set(words!)
     revision=version
