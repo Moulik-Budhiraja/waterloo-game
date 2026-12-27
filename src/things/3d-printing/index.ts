@@ -50,3 +50,26 @@ export const motor:Instrument=(ctx,input,at,offset)=>{
   source.start(at,offset%buffer.duration)
   return {ended,stop:()=>source.stop()}
 }
+
+export const supported=new Set(['camera-mount','desk-hook','phone-stand','watch-stand'])
+
+// A short, deterministic noise burst through a resonator at 2.4 kHz.
+export const snap:Instrument=(ctx,input,at)=>{
+  const rate=ctx.sampleRate,b=ctx.createBuffer(1,Math.round(rate*.07),rate),a=b.getChannelData(0)
+  const decay=Math.exp(-Math.PI*650/rate),pole=2*decay*Math.cos(2*Math.PI*2400/rate)
+  let seed=37,last=0,older=0,peak=0
+  for(let i=0;i<a.length;i++){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0
+    const value=seed/2147483648-1+pole*last-decay*decay*older
+    older=last;last=value
+    a[i]=(value-older)*Math.min(1,i/(rate*.005),(a.length-1-i)/(rate*.015))
+    peak=Math.max(peak,Math.abs(a[i]))
+  }
+  for(let i=0;i<a.length;i++)a[i]/=peak
+  const source=ctx.createBufferSource()
+  source.buffer=b
+  source.connect(input)
+  const ended=new Promise<void>(resolve=>source.onended=()=>{source.disconnect();resolve()})
+  source.start(at)
+  return {ended,stop:()=>source.stop()}
+}

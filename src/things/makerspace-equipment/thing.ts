@@ -53,6 +53,7 @@ export type ProcessContext=Readonly<{
 }>
 export type Process={
   revision:number,run?:(product:string,route:string)=>number|undefined,change?:(event:unknown)=>void,
+  collect?:(station:string,actor:string)=>boolean,pickup?:(station:string)=>number|undefined,snap?:Instrument,
   prepare?:(signal:AbortSignal)=>Promise<void>,
   motor?:(product:string)=>Instrument|undefined,release?:(parts:ReadonlyMap<string,Object3D>,scene:Object3D)=>void,
   process?:(request:Parameters<NonNullable<import('../crafting-system/catalogue.ts').Station['process']>>[0],
@@ -210,7 +211,8 @@ function setup(ctx:Context){
         const ready=!settings.locked&&intact(data.points[0].required)&&sweep()
         const ok=ev.clear&&ready
         const permitted=socket?socket.access(actor):permission?.(actor)??team
-        if(spec)return {open:ok,collect:ev.clear&&(socket?.collect?.(actor)??permitted)&&intact(['frame','shelves']),permitted,power:powered(),
+        if(spec)return {open:ok,collect:ev.clear&&(socket?.collect?.(actor)??permitted)&&intact(['frame','shelves'])&&
+          ((pinned??specialist())?.collect?.(id,actor)??true),permitted,power:powered(),
           run:ready&&(socket?.run?.(actor)??permitted),tip:gap+pose(job?c.job(job)?.elapsed??0:0).rise}
         const edge=part('head')
         const clearance=job?pose(c.job(job)?.elapsed??0).rise:0
@@ -234,31 +236,43 @@ function setup(ctx:Context){
     const programme:Instrument=(...args)=>{
       const process=pinned??specialist()
       const active=process?.motor&&c.machines(id)[0]
-      return (active&&process?.motor?.(active.product)||fallback)(...args)
+      return (active&&process?.motor?.(active.product)||!active&&process?.snap||fallback)(...args)
     }
     try{if(!silent)voice=audio.register(owner,id+'/'+(spec?.kind??'rasp'),{asset:{instrument:spec?manual(spec.kind)?strike(spec.kind,()=>progress>=Math.round(duration/.6)):programme:rasp},point,gain:spec?.gain??.2,r:2,R:32,send:1,priority:0})}catch{}
     const tip=new Vector3()
     let undoPose:(()=>void)|undefined
-    function hands(t:number,remaining:number){
+    function hands(t:number,remaining:number,pickup=false){
       const body=ctx.avatar.body
-      if(worker!=='player'||!body||body.controlled)return
+      if(!pickup&&worker!=='player'||!body||body.controlled)return
       const weight=ease(t/.3)*ease(remaining/.1)
-      const joints=['Spine','ArmL','ArmR','ForeL','ForeR','HandL','HandR'].map(name=>body.bones[name])
+      const names=['Spine','ArmL','ArmR','ForeL','ForeR','HandL','HandR']
+      if(pickup)names.push('ThighL','ShinL','FootL','ThighR','ShinR','FootR')
+      const joints=names.map(name=>body.bones[name])
+      const hips=body.bones.Hips,standing=hips.position.y
       const rest=joints.map(j=>j.quaternion.clone())
+      // Lower the pelvis toward the shelf, solving both knees against
+      // the planted ankle targets before fitting the wrists.
+      if(pickup){
+        hips.position.y-=.836*(1-Math.cos(1.04*weight))
+        ctx.avatar.feet.refit(ctx.avatar)
+      }
+      const lowered=hips.position.y
       const spine=body.bones.Spine
-      spine.rotation.x+=((hand?-.84:-.54)-spine.rotation.x)*weight
+      spine.rotation.x+=((pickup?-1.22:hand?-.84:-.54)-spine.rotation.x)*weight
       ctx.avatar.group.updateMatrixWorld(true)
       for(const side of ['L','R'] as const){
         const lead=side==='R'
-        const goal=hand&&spec?lead?
+        const goal=pickup?scene.localToWorld(new Vector3(lead?0:-.13,.387+(lead?pose(t).rise+gap:0),front-.02)):
+          hand&&spec?lead?
           spec.kind==='sewing'?scene.localToWorld(new Vector3(-.15,.994+pose(t).rise,.115)):
             part('head').localToWorld(new Vector3(0,spec.kind==='wall'?.93:1.125,0)):
           scene.localToWorld(new Vector3(spec.kind==='sewing'?-.29:-.12,.96,.26)):spec?scene.localToWorld(new Vector3(lead?0:-.13,1.05+(lead?pose(t).rise+gap:0),front)):lead?part('head').localToWorld(new Vector3(.096,1.13,.314)):scene.localToWorld(new Vector3(-.13,1.085,.314))
-        fitContact(body,{side,socket:lead?'grip':'palm',object:id,level:'1',part:spec?'control':lead?'head':'jaw',revision:1,
+        fitContact(body,{side,socket:pickup?'fingertip':lead?'grip':'palm',object:id,level:'1',part:spec?'control':lead?'head':'jaw',revision:1,
           frame:new Matrix4().makeRotationY(yaw).setPosition(goal),sweep:(a,b)=>{
             if(clear(ctx.physics,a,b))return
             // The perimeter blocks walking, but the authored work above the
             // deck is reachable from its clear front edge.
+            if(pickup&&scene.worldToLocal(b.clone()).z>=front-.021&&evidence('player').clear)return
             if(hand&&b.y>=y+.9&&evidence('player').clear){
               const target=scene.worldToLocal(b.clone())
               if(Math.abs(target.x)<=w/2&&Math.abs(target.z)<=front)return
@@ -270,6 +284,7 @@ function setup(ctx:Context){
       const applied=joints.map(j=>j.quaternion.clone())
       undoPose=()=>{
         if(body.controlled||body.released)return
+        if(pickup&&hips.position.y===lowered)hips.position.y=standing
         joints.forEach((j,i)=>{if(j.quaternion.equals(applied[i]))j.quaternion.copy(rest[i])})
         ctx.avatar.group.updateMatrixWorld(true)
       }
@@ -305,7 +320,9 @@ function setup(ctx:Context){
           if(adjusted)gain=adjusted.gain
         }catch(error){console.warn(error)}
         phase=frame.s
-        if(job&&t<=.6)hands(t,.6-t)
+        const pickup=process?.pickup?.(id)
+        if(pickup!==undefined)hands(pickup,.6-pickup,true)
+        else if(job&&t<=.6)hands(t,.6-t)
         if(running){
           voice?.move(frame.tip);voice?.setGain(gain)
           if(!loop)loop=voice?.start({loop:true,programme:()=>phase})??false
@@ -450,6 +467,12 @@ function setup(ctx:Context){
   }
   const service={
     mountMachine,
+    snap(id:string){
+      const station=current?.id===id?current:mounted.get(id)?.station
+      if(!station||!providerFor(c.station(id)?.family??'',id)?.snap||c.machines(id).length)return
+      station.voice?.setGain(.14)
+      station.voice?.start({})
+    },
     setPower(id:string,on:boolean){
       const station=current?.id===id?current:mounted.get(id)?.station
       station?.setPower(on)
