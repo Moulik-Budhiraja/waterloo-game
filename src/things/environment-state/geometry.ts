@@ -123,7 +123,7 @@ function index(mesh:Mesh,bounds:Box3):Hit{
     // Store each cell rectangle so the second pass can fill
     // contiguous spans without transforming any vertex twice.
     const rectangles=new Uint32Array(instances*perInstance)
-    function record(id:number,ax:number,ay:number,az:number,bx:number,by:number,bz:number,cx:number,cy:number,cz:number){
+    function indexTriangle(id:number,ax:number,ay:number,az:number,bx:number,by:number,bz:number,cx:number,cy:number,cz:number){
       const det=(bx-ax)*(cz-az)-(bz-az)*(cx-ax)
       if(Math.abs(det)<1e-9)return
       const x0=cell(Math.min(ax,bx,cx))-left,x1=cell(Math.max(ax,bx,cx))-left
@@ -139,7 +139,7 @@ function index(mesh:Mesh,bounds:Box3):Hit{
     function stage(n:number,xyz:Float32Array|Float64Array,order:Uint16Array|Uint32Array){
       for(let j=0,i=start;j<perInstance;j++,i+=3){
         const p=3*order[i],q=3*order[i+1],r=3*order[i+2]
-        record(n*perInstance+j,xyz[p],xyz[p+1],xyz[p+2],xyz[q],xyz[q+1],xyz[q+2],xyz[r],xyz[r+1],xyz[r+2])
+        indexTriangle(n*perInstance+j,xyz[p],xyz[p+1],xyz[p+2],xyz[q],xyz[q+1],xyz[q+2],xyz[r],xyz[r+1],xyz[r+2])
       }
     }
     const world=deferred&&repacked&&new Float64Array(repacked.vertices.length)
@@ -169,7 +169,7 @@ function index(mesh:Mesh,bounds:Box3):Hit{
       }
       for(let j=0;j<perInstance;j++){
         face(start+3*j)
-        record(n*perInstance+j,a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z)
+        indexTriangle(n*perInstance+j,a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z)
       }
     }
     for(let i=1;i<=size;i++)offsets[i]+=offsets[i-1]
