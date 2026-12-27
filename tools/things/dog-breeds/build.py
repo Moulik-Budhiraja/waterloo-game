@@ -8,13 +8,13 @@ out = Path('public/assets/things/dog-breeds/companion')
 out.mkdir(parents=True, exist_ok=True)
 gauge = json.loads((out.parents[1]/'animal-rigs-and-locomotion/dog/manifest.json').read_text())
 rows = [s.split('|')[1:-1] for s in Path('design/specs/dog-breeds.md').read_text().splitlines()
-        if s.startswith('|') and s.split('|')[1].isdigit()][:11]
+        if s.startswith('|') and s.split('|')[1].isdigit()]
 for dims, kg in [('34/31/12/7/10', '7'), ('25/23/9/5/8', '3')]:
     rows.append([*rows[4][:2], dims, kg, *rows[4][4:-1], 'quick'])
 hair = dict(sleek=(4,0,0), dense=(12,0,0), feather=(16,1,0), ruff=(28,2,0),
-            silk=(40,2,12), wave=(24,4,10), curl=(22,6,14))
+            wire=(15,1,18), silk=(40,2,12), wave=(24,4,10), curl=(22,6,14))
 tails = dict(otter=(0,-10,-20,.14), brush=(-35,-50,-20,.16), flag=(-10,-15,5,.10),
-             high=(40,55,65,.08), curl=(55,140,220,.12), stub=(-35,-35,-35,.10))
+             whip=(-35,-45,-30,.07), sickle=(30,80,130,.12), high=(40,55,65,.08), curl=(55,140,220,.12), stub=(-35,-35,-35,.10))
 
 def xyz(p):
     return p[0],-p[2],p[1]
@@ -23,6 +23,7 @@ def sculpt(row, level):
     number, name, dims, kg, ear, tail, coat, pattern, gait = row
     H,B,W,M,K = [int(v)/100 for v in dims.split('/')]
     length, wave, beard = [v*.001 for v in hair[coat]]
+    beard = min(.15*K,beard)
     fur = min(.12*H,length)
     face = min(.15*K,length)
     fringe = min(.12*H,fur+(.03 if coat=='feather' else 0))
@@ -72,6 +73,9 @@ def sculpt(row, level):
             (-.47,1,.56,.455),(-.34,.994,.61,.416),(-.24,.988,.628,.38),(-.14,.99,.59,.396),
             (0,1,.53,.46),(.14,1,.49,.49),(.28,1,.48,.5),(.4,1,.48,.49),(.5,1,.50,.462),
             (.58,.98,.55,.405),(.65,.94,.62,.307),(.70,.89,.70,.19),(.72,.83,.76,.07)]:
+        if number in ('28','29'):
+            under+=.10*max(0,1-abs(z+.24)/.23)
+            width*=1-.20*max(0,1-abs(z+.24)/.29)
         w=blend('spine','pelvis' if z<0 else 'chest',min(1,abs(z)*2))
         rings.append(((0,(top+under)*H/2,z*B),(width*W+fur*.65,0,0),(0,(top-under)*H/2+fur*.65,0),w))
     loft(1,rings,24,wave*6)
@@ -100,7 +104,7 @@ def sculpt(row, level):
             for z,y,w,r in [(-.525,0,.1,.1),(-.45,0,.32,.31),(-.29,.01,.46,.405),
             (-.08,0,.5,.43),(.09,-.012,.49,.414),(.23,-.026,.45,.374),(.34,-.044,.388,.325),
             (.43,-.065,.31,.26),(.525,-.10,.205,.175)]],20,wave*3)
-    wide=number=='4'
+    wide=number in ('4','14','20','21','22','34')
     muzzle=(.36 if wide else .27)*K
     loft(4,[(stop+V((0,y*K,t*M)),(muzzle*w,0,0),(0,h*K,0),'head')
             for t,y,w,h in [(-.48,-.06,1.13,.21),(-.18,-.056,1.07,.19),(0,-.06,1,.16),
@@ -108,6 +112,13 @@ def sculpt(row, level):
     oval(5,'jaw',stop+V((0,-.212*K,.31*M)),(.84*muzzle,.09*K+beard,.60*M),12)
     oval(10,'jaw',stop+V((0,-.174*K,.39*M)),(.90*muzzle,.035*K,.57*M),12)
     oval(11,'head',nose+V((0,-.028,-.063))*K,(.159*K,.102*K,.083*K),14)
+    # Tapered chin locks. Use the same tags and winding even on a sleek face.
+    for j in range([17,11,3][level]):
+        t=(j+.5)/[17,11,3][level]
+        x=2*t-1
+        length=max(.0005,beard)*(.69+.31*cos(14*x))
+        c=stop+V((x*muzzle*.69,-.254*K-beard*.50,(.60-.32*x*x)*M))
+        oval(5,'jaw',c,(.057*K,.045*K,length),5,(x*.24,-1,.34))
     sleeves={}
     for s,side in [(1,'l'),(-1,'r')]:
         oval(10,'head',nose+V((s*.083,-.025,.002))*K,(.036*K,.029*K,.015*K),7)
@@ -126,6 +137,12 @@ def sculpt(row, level):
                 centre=earroot+V((s*(.26*t*L+.06*K*min(1,t*6)+.002),-.966*t*L,.105*K*sin(pi*t)))
                 u=V((0,0,1))*(.23*K+fringe*.36)*[.63,.86,1,1,.95,.86,.67,.41,.12][j]
                 v=V((-1,-s*.26,0))*(.074*K+.35*fringe)
+            elif ear=='rose':
+                fold=max(0,t-.5)
+                centre=earroot+V((s*.55*(t-1.5*fold),.835*(t-1.5*fold),-.866*fold))*L
+                width=.22*K*[1,1,.97,.92,.83,.70,.53,.32,.10][j]
+                u=V((.835,-s*.55,0))*width
+                v=V((0,-1,.58) if fold else (0,0,-1))*.065*K
             else:
                 fold=max(0,t-2/3) if ear=='tip' else 0
                 centre=earroot+V((s*.259*t,.966*(t-1.174*fold),.985*fold))*L
@@ -151,8 +168,8 @@ def sculpt(row, level):
             # A continuous envelope over the pole chain. Keep elbow and stifle
             # inside the muscle, with a high tuck behind the last rib.
             sections=[]
-            for y,z,r,t in [(1,.015,.03,-1),(.95,-.02,.072,-.9),(.87,0,.102,-.7),
-                   (.77,.036,.108,-.37),(.67,.082,.09,-.1),(.61,.106,.079,.5),
+            for y,z,r,t in [(1,.015,.03,-1),(.95,0,.065,-.94),(.87,0,.095,-.80),
+                   (.77,.022,.109,-.54),(.67,.082,.09,-.1),(.61,.106,.079,.5),
                    (.55,.106,.069,.92),(.48,.078,.056,1),(.36,.036,.044,1),
                    (.27,.002,.036,1.16),(.22,-.018,.041,1.5),(.176,-.015,.033,1.9),
                    (.12,-.007,.029,2),(.067,0,.031,2.4),(.04,0,.021,3)]:
@@ -160,7 +177,7 @@ def sculpt(row, level):
                 j=min(3,math.floor(t+1))
                 w=blend(links[j],links[j+1],t+1-j)
                 scale=(.83 if fore else 1.22) if y>.46 else 1
-                c=paw+V((0,y,pole*z*(.78 if fore else 1.24)))*H
+                c=paw+V((-s*W*.09*max(0,(y-.62)/.38),y,pole*z*(.78 if fore else 1.24)))*H
                 hairline=min(1,max(0,(y-.09)*4))*(fringe if fore else mane)
                 sections.append((c-V((0,0,hairline*.26)),(min(r*H,W*.22)+hairline*.24,0,0),
                                  (0,0,r*scale*H*1.19+hairline*.52),w))
@@ -187,6 +204,10 @@ def sculpt(row, level):
             c=a+d*(j*size/4)
             sections.append((c+v*f*.38,(r+f*.27,0,0),v*(r+f*.73),'tail'+str(i)))
         a+=d*size
+    # Smooth each change of tail direction across the neighbouring rings.
+    for i in (4,8):
+        a,b,c=sections[i-1:i+2]
+        sections[i]=((a[0]+b[0]*2+c[0])/4,b[1],(a[2]+c[2])*.5,b[3])
     loft(9,sections,12,wave*10)
     # Layered locks on the bib, breeches and behind the forelimbs.
     for i in range([66,40,10][level]):
@@ -229,7 +250,16 @@ for level in range(3):
     mesh.from_pydata(verts,[],faces)
     mesh.materials.append(bpy.data.materials.new('fur'))
     for poly in mesh.polygons: poly.use_smooth=True
-    for name,values in [('_zone',zones),('_vid',range(len(zones)))]:
+    # Jaw leather, nostrils and paws need different growth centres from the skull and leg.
+    growth=[]
+    for zone,(x,z,y),weight in zip(zones,verts,weights):
+        paw=zone in (8,13) and len(weight)==1 and next(iter(weight)).endswith(('foot','toe0'))
+        if paw: code=3
+        elif zone in (4,5,11) or (zone==10 and ('jaw' in weight or -z>points['head'].z+.525*.17)): code=2
+        elif zone in (3,6,7,10,12): code=1
+        else: code=0
+        growth.append(code)
+    for name,values in [('_growth',growth),('_zone',zones),('_vid',range(len(zones)))]:
         attr=mesh.attributes.new(name,'FLOAT','POINT')
         for v,value in zip(attr.data,values): v.value=value
     obj=bpy.data.objects.new('part__body__fur__l'+str(level),mesh)

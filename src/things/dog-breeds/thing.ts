@@ -1,4 +1,4 @@
-import {Mesh,Group,SkinnedMesh} from 'three'
+import {Mesh,Group,SkinnedMesh,Vector3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import type {Context,Thing} from '../feature-modules/index.ts'
 import {registerCapture} from '../capture-harness/thing.ts'
@@ -43,7 +43,7 @@ function lab(ctx:Context){
     events.length=0
   }
   async function reset(n:number,worldSeed=138){
-    if(![1,2].includes(n))throw Error('Unknown case')
+    if(![1,2,3,4].includes(n))throw Error('Unknown case')
     dispose()
     seed=worldSeed
     time=0
@@ -52,7 +52,15 @@ function lab(ctx:Context){
     solver=new PhysicsService()
     animals=service(ctx.scene,solver)
     dogs=kennel(animals,gates)
-    dogs.subscribe(e=>events.push({...e,time}))
+    dogs.subscribe(e=>{
+      events.push({...e,time})
+      if(e.kind==='ready'){
+        const h=dogs.current(e.id)!
+        handles.set(e.id,h)
+        records.set(e.id,dogs.snapshot(e.id)!.record)
+        h.rig?.subscribe(event=>events.push(event))
+      }
+    })
     ctx.controls.clear()
     const {x,y,z}=ctx.player
     origin=[x,y,z]
@@ -78,13 +86,12 @@ function lab(ctx:Context){
   function stage(input:(Choices&{id?:string})[],placements:Partial<Placement>[]=[]){
     for(const [i,options] of input.entries()){
       const id=options.id??'proof'
-      const d=resolve(id,seed,{...options,draws:{...draws,...options.draws}})
+      const d=resolve(id,seed,{months:48,...options,draws:{...draws,...options.draws}})
       const place=placements[i],offset=place?.position??[-1,.25,-5]
       const h=dogs.acquire(d,{yaw:Math.PI/2,...place,platform,accept:()=>fraction,
         position:[origin[0]+offset[0],origin[1]+offset[1],origin[2]+offset[2]]})
       handles.set(id,h)
       records.set(id,d)
-      h.ready.then(()=>h.rig?.subscribe(e=>events.push(e)),()=>{})
     }
   }
   function observe(){
@@ -95,6 +102,13 @@ function lab(ctx:Context){
   }
   function record(view:string,t=0){
     const [x,y,z]=origin,c=ctx.camera
+    if(view==='profile'||view==='portrait'){
+      const box=handles.get('proof')!.bounds()!,centre=box.getCenter(new Vector3()),size=box.getSize(new Vector3())
+      const distance=Math.max(size.x/1.6,size.y)*1.95+size.z*.55
+      c.fov=35
+      c.position.copy(centre).add(new Vector3(view==='portrait'?.78:0,.12,view==='portrait'?.68:1).multiplyScalar(distance))
+      c.lookAt(centre)
+    }
     if(view==='wide'){c.position.set(x+6+t,y+6,z+5);c.fov=64;c.lookAt(x,y+.6,z-5)}
     if(view==='close'){c.position.set(x-.5,y+.79,z-3.25);c.fov=35;c.lookAt(x-.45,y+.58,z-5)}
     if(view==='pair'){c.position.set(x,y+1.05,z-1.9);c.fov=40;c.lookAt(x,y+.62,z-5)}
@@ -102,7 +116,38 @@ function lab(ctx:Context){
     c.updateProjectionMatrix()
     return {position:c.position.toArray(),orientation:c.quaternion.toArray(),fov:c.fov}
   }
-  return {reset,stage,observe,record,dispose,reference,
+  // Inspect the posed skin as well as the solver locks. A planted socket alone
+  // cannot tell us if a toe tuft is below the platform or a knee bent backwards.
+  function anatomy(id='proof'){
+    const root=ctx.scene.getObjectByName('companion/'+id)!
+    const mesh=root.getObjectByName('part__body__fur__l0') as SkinnedMesh
+    root.updateMatrixWorld(true)
+    const {position,_zone}=mesh.geometry.attributes
+    let lowest=Infinity
+    const point=new Vector3()
+    for(let i=0;i<position.count;i++){
+      if(_zone.getX(i)>=14)continue
+      mesh.getVertexPosition(i,point).applyMatrix4(mesh.matrixWorld)
+      lowest=Math.min(lowest,point.y-origin[1]-.25)
+    }
+    const at=(name:string)=>root.worldToLocal(root.getObjectByName(name)!.getWorldPosition(new Vector3()))
+    const bends=['lf','rf','lh','rh'].map(key=>{
+      const fore=key[1]==='f',start=at(key+(fore?'arm':'thigh'))
+      const axis=at(key+'foot').sub(start).normalize()
+      const bend=at(key+(fore?'forearm':'shin')).sub(start)
+      return bend.addScaledVector(axis,-axis.dot(bend)).z*(fore?-1:1)
+    })
+    return {lowest,bends}
+  }
+  return {reset,stage,observe,record,dispose,reference,anatomy,
+    save:(id='proof')=>dogs.snapshot(id),
+    restore(save:NonNullable<ReturnType<typeof dogs.snapshot>>){
+      const h=dogs.restore(save,{position:save.rig.position,yaw:save.rig.yaw,platform,accept:()=>fraction})
+      handles.set(save.record.id,h)
+    },
+    setAge:(id:string,months:number)=>dogs.setAge(id,months),describe:(id:string)=>dogs.describe(id),
+    bounds:(id='proof')=>handles.get(id)?.bounds(),
+    resolve:(options:Choices)=>resolve('proof',seed,options),
     force(values:Record<string,number>){Object.assign(draws,values)},
     gate(stage:string,result:string|number){
       if(stage==='accept')fraction=Number(result)
@@ -115,7 +160,7 @@ function lab(ctx:Context){
         if(result==='resume')unlock?.()
       }
     },
-    ready:(id='proof')=>handles.get(id)!.ready,
+    ready:(id='proof')=>(dogs.current(id)??handles.get(id))!.ready,
     advance(seconds:number){
       for(let i=0;i<Math.round(seconds*120);i++){
         time+=1/120
