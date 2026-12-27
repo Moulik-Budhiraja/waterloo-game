@@ -9,7 +9,7 @@ import type {Equipment} from './access.ts'
 export async function assisted(model:Object3D){
   const kit=await new GLTFLoader().loadAsync('/assets/equipment.glb')
   const chair=kit.scene.getObjectByName('Chair')!
-  const person=new Person(model,4),group=new Group()
+  const person=new Person(model,4).identify('grt-assist-fixture','R'),group=new Group()
   group.rotation.y=-Math.PI/2
   group.add(person.group)
   person.group.add(chair)

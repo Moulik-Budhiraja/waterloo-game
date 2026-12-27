@@ -1406,7 +1406,10 @@ async function start(){
       if(current()){
         bridge(city)?.cancel()
         city.notify(words('main.notice.travel-unavailable-try-again'))
+        // The flight borrowed the chase camera. Recompute its ground pose
+        // before presenting the recovery frame, even while the map is paused.
         chase.place(chase.yaw,chase.pitch)
+        update(0,true)
         render()
       }
     }finally{

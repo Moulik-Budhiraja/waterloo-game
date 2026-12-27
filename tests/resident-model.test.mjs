@@ -173,7 +173,7 @@ test('each authored source releases on departure, reconnects on return and exclu
 })
 
 test('audit human constructors and all direct provider notifications',()=>{
-  const files=readdirSync('src',{recursive:true}).filter(f=>f.endsWith('.ts')&&/new Person\(/.test(readFileSync('src/'+f,'utf8')))
+  const files=readdirSync('src',{recursive:true}).map(f=>f.replaceAll('\\','/')).filter(f=>f.endsWith('.ts')&&/new Person\(/.test(readFileSync('src/'+f,'utf8')))
   // Each isolated actor has a fixture identity, never a town record.
   const desk='things/home-electronics/qa'
   const fixture=readFileSync('src/'+desk+'.ts','utf8')
@@ -181,7 +181,14 @@ test('audit human constructors and all direct provider notifications',()=>{
   assert.match(fixture,/new Person\(avatar\.model,2\)\.identify\('electronics-fixture','A'\)/)
   const visitor='things/door-handling/visitors-qa'
   assert.match(readFileSync('src/'+visitor+'.ts','utf8'),/\.identify\('door-fixture',id\)/)
-  assert.deepEqual(files.sort(),['cabins','crowd','eng-ping','fleet-world','home-life','main','neighbours','pet-walk','picnic-view','porter-practice','response-view','shift',visitor,desk,'trail','west-lawn-game','yard-life'].map(f=>f+'.ts').sort())
+  const riders='things/grt-bus-fleet/assisted',melee='things/melee-punching/fixture'
+  for(const [file,identity] of [[riders,".identify('grt-assist-fixture','R')"],[melee,".identify('melee',id)"]]){
+    const source=readFileSync('src/'+file+'.ts','utf8')
+    assert.equal(source.match(/new Person\(/g)?.length,1)
+    assert.ok(source.includes(identity),file)
+    assert.doesNotMatch(source,/\.resident\(/)
+  }
+  assert.deepEqual(files.sort(),['cabins','crowd','eng-ping','fleet-world','home-life','main','neighbours','pet-walk','picnic-view','porter-practice','response-view','shift',visitor,desk,riders,melee,'trail','west-lawn-game','yard-life'].map(f=>f+'.ts').sort())
   const r=reset(),id='p0003',providers=load().filter(i=>i.deps.includes('resident-model'))
   assert.ok(providers.length>=56)
   for(const {id:provider} of providers){

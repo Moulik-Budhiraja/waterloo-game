@@ -7,13 +7,16 @@ import * as T from 'three'
 import type {Graphics} from '../../graphics.ts'
 import {width,height,cells,span,scale,step} from './atlas.ts'
 
-// The terrain shader already occupies all 16 fragment samplers. These three
-// source maps share dimensions, wrapping, filtering, transfer and anisotropy.
-// Keep their original pixels, mip chains and coordinates on separate layers.
+// Buildings, rooms and terrain share a single sampler for equal-size maps.
+// Keep independent texels, coordinates and mip chains. Entries are ordered
+// by array layer, not by the order materials are compiled.
+const layers=[['gravel','streetTex'],['earth','earthTex'],['cement','stoneTex'],
+  ['weave','clothTex'],['counter','tableTex'],['terrazzo','terrazzoTex']] as const
+export const substrateBytes=layers.length*4*(4*512*512-1)/3
 export function substrates(gfx:Graphics){
-  const {gravel,earth,cement}=gfx.textures,images=[gravel.image,earth.image,cement.image]
+  const {gravel}=gfx.textures,images=layers.map(([name])=>gfx.textures[name].image)
   const {width:w,height:h}=images[0]
-  if(images.some(img=>!img||img.width!==w||img.height!==h))throw Error('Mismatched ground layers')
+  if(w!==512||h!==512||images.some(img=>!img||img.width!==w||img.height!==h))throw Error('Mismatched ground layers')
   const canvas=document.createElement('canvas')
   canvas.width=w;canvas.height=h
   const ctx=canvas.getContext('2d',{willReadFrequently:true})!
@@ -132,13 +135,16 @@ export function bindMaterial(m:T.Material,values:Uniforms,qa:boolean,air?:Graphi
     if(!rail&&!s.fragmentShader.includes('#include <lights_fragment_begin>'))return
     if(air)Object.assign(s.uniforms,{skyTex:air.reflectionMap,airBasis:air.airBasis,physicalSky:air.physicalSky,airFold:air.airFold})
     Object.assign(s.uniforms,values)
-    if(ground||tracked.get(m)?.kind==='rooms'){
-      s.fragmentShader=`uniform highp sampler2DArray ambientSoil;
-        vec4 ambientAggregate(vec2 p){return texture(ambientSoil,vec3(p,0.));}
-        vec4 ambientCement(vec2 p){return texture(ambientSoil,vec3(p,2.));}
-        vec4 ambientEarth(vec2 p){return texture(ambientSoil,vec3(p,1.));}
-      `+s.fragmentShader.replaceAll('texture2D(streetTex,','ambientAggregate(').replaceAll('texture2D(earthTex,','ambientEarth(')
-        .replaceAll('texture2D(stoneTex,','ambientCement(')
+    const kind=tracked.get(m)?.kind
+    if(ground||kind==='rooms'||kind==='built'){
+      let header='uniform highp sampler2DArray ambientSoil;\n'
+      for(const [i,[,sampler]] of layers.entries()){
+        const call='texture2D('+sampler+','
+        if(!s.fragmentShader.includes(call))continue
+        header+=`vec4 ambientLayer${i}(vec2 p){return texture(ambientSoil,vec3(p,${i}.));}\n`
+        s.fragmentShader=s.fragmentShader.replaceAll(call,`ambientLayer${i}(`)
+      }
+      s.fragmentShader=header+s.fragmentShader
     }
     const inject=radiance(s.fragmentShader)
     s.fragmentShader=receivers(s.fragmentShader,m).replace(/void main\s*\(\s*\)\s*\{/,token=>inject+'\n'+token)
@@ -176,7 +182,7 @@ export function bindMaterial(m:T.Material,values:Uniforms,qa:boolean,air?:Graphi
       }
       #include <opaque_fragment>`)
   }
-  const cache=()=>(key===T.Material.prototype.customProgramCacheKey?original:key.call(m))+'-ambient-v2-'+(tracked.get(m)?.kind??roles.get(m)??m.type)+(qa?'-qa':'')
+  const cache=()=>(key===T.Material.prototype.customProgramCacheKey?original:key.call(m))+'-ambient-v3-'+(tracked.get(m)?.kind??roles.get(m)??m.type)+(qa?'-qa':'')
   m.customProgramCacheKey=cache;m.onBeforeCompile=wrapped;m.needsUpdate=true
   return ()=>{
     if(m.onBeforeCompile===wrapped)m.onBeforeCompile=compile

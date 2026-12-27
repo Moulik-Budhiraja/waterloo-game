@@ -85,7 +85,11 @@ export function descriptor(load:()=>Promise<Stage[]>,publish?:(ctx:Context,api:V
       let durability=initial.status
       ctx.onCleanup(saved.watch(seller,s=>{durability=s.status}))
       const current=releases.get(Math.max(...releases.keys()))
-      const prior=accepts(ctx.saved)?ctx.saved:undefined
+      let prior=accepts(ctx.saved)?ctx.saved:undefined
+      // Release 3 only changed the rebuilt cycles mesh digest and provenance.
+      // Migrate this exact pair of verified catalogues, not arbitrary stale saves.
+      if(prior?.release===3&&prior.digest==='fa1e618fff02be72b4bf5480ab90d1d8e317e02b6ff0d5043bb2f74905e90f59'&&
+        releases.get(3)?.pointer.digest==='2bbf98a5c7e2a85124810562da460f297634574e26be49adc36179239fcb3d2f')prior=releases.get(3)!.pointer
       const match=prior?releases.get(prior.release):current
       const reason=!current?'degraded':prior?match?.pointer.digest===prior.digest?'':'missing-release':
         initial.status==='empty'?'':initial.status

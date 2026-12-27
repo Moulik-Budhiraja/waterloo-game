@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Vector3,PerspectiveCamera,BufferGeometry,Float32BufferAttribute} from 'three'
+import {Vector3,PerspectiveCamera,BufferGeometry,Float32BufferAttribute,Mesh} from 'three'
 import {Detail,aperture} from './index.ts'
-import {compatible,range,runs} from './ground.ts'
+import {compatible,range,runs,eyePlanes,tile} from './ground.ts'
 
 test('opening uses closest point inside a pane, even with distant corners',()=>{
   const service=new Detail(),camera=new PerspectiveCamera()
@@ -37,6 +37,26 @@ test('only trim whole clipped runs and reverse on a turn',()=>{
   assert.deepEqual(range(blocks,camera),{start:0,count:768})
   camera.rotation.y=Math.PI;camera.updateMatrixWorld()
   assert.deepEqual(range(blocks,camera),{start:768,count:3})
+})
+test('shared eye planes clip distant tiles only during the eye pass',()=>{
+  const camera=new PerspectiveCamera(60,1,.1,100)
+  camera.position.x=1024;camera.updateMatrixWorld()
+  const planes=eyePlanes(camera)
+  for(const z of [5,25,75]){
+    const g=new BufferGeometry(),mesh=new Mesh(g),before=mesh.onBeforeRender
+    g.setAttribute('position',new Float32BufferAttribute([1023,0,-z,1025,0,-z,1024,1,-z,1023,0,z,1025,0,z,1024,1,z],3))
+    g.setIndex([...Array(256).fill([0,1,2]).flat(),3,4,5])
+    const binding=tile(mesh,camera)
+    assert.deepEqual(binding.update(planes),{start:0,count:768})
+    binding.selected.enabled=true
+    mesh.onBeforeRender(null,null,camera)
+    assert.equal(g.drawRange.count,768)
+    mesh.onAfterRender()
+    mesh.onBeforeRender(null,null,new PerspectiveCamera())
+    assert.equal(g.drawRange.count,Infinity)
+    binding.dispose()
+    assert.equal(mesh.onBeforeRender,before)
+  }
 })
 test('different subdivision counts share a facet, a raised extra knot does not',()=>{
   const base=[[0,1,0,0,1,0,0,1],[0,2,2,0,1,0,0,.5]]
