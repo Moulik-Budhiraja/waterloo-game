@@ -46,9 +46,10 @@ export function signalHead(physics:object,x:number,y:number,z:number,phase:numbe
   }
 }
 export function signalOn({phase,code}:Signal,time:number,slots:Float32Array){
-  const t=((time+phase)%66+66)%66
   const override=code>=4?slots[Math.floor(code/4)-1]:-1
-  return code%4===(override>=0?override:t<27.5?0:t<31?1:2)
+  if(override>=0)return code%4===override
+  const t=((time+phase)%66+66)%66
+  return code%4===(t<27.5?0:t<31?1:2)
 }
 type Wall={building:number,level:number,room:boolean,glazing:boolean}
 // Opening one room changes which exterior windows are lit, but need not

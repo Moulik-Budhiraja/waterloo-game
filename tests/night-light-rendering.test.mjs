@@ -324,7 +324,10 @@ test('room fixtures, a sign, rotated bay and junction lenses retain actual local
   for(const [sec,value] of [[0,0],[27.5,1],[31,2],[66,0],[-1,2]]){
     const test=[0,1,2].map(code=>signalOn({phase:0,code},sec,[]))
     assert.deepEqual(test,[0,1,2].map(i=>i===value))
-    assert(signalOn({phase:0,code:5},sec,[1]))
+    for(const slot of [-1,0,1,2,NaN]){
+      const lit=[4,5,6].map(code=>signalOn({phase:0,code},sec,new Float32Array([slot])))
+      assert.deepEqual(lit,slot>=0?[0,1,2].map(i=>i===slot):test)
+    }
   }
   mesh.geometry.dispose();mesh.material.dispose()
 })
