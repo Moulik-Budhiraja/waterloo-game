@@ -2,7 +2,7 @@ import {streetCurbs} from '../../streets.ts'
 import {bounds,Grid,inRing,nearLine,random,winding,type Pt,type Ring} from '../../geo.ts'
 import type {Campus} from '../../data.ts'
 import type {Surfaces} from '../ground-surfaces/index.ts'
-import {hash} from '../material-library/catalog.ts'
+import {appendHash,hash} from '../material-library/catalog.ts'
 
 export const owner='weeds-and-volunteer-plants'
 export const names=['dandelion','plantain','crabgrass','thistle','chicory'] as const
@@ -43,17 +43,24 @@ export function fit(site:Site,query:Query){
 export type Trial=Site & {tuple?:(string|number)[],path?:Ring,reason?:string,interval?:number,normal?:Pt,run?:string,fitHit?:Hit}
 function draw(tuple:(string|number)[],purpose:string){return random(hash(...tuple,purpose))()}
 const keyOf=(p:Ring)=>p.map(([x,z])=>Math.round(x*1000)+','+Math.round(z*1000)).join(';')
-function identity(seed:number,key:string,j:number,side=0,city='Waterloo'){return [owner,seed,city,'ground',key,side,j]}
+function prefixOf(seed:number,key:string,side=0,city='Waterloo'){return [owner,seed,city,'ground',key,side]}
+function intervalDraw(prefix:number,j:number,purpose:string){
+ return random(appendHash(appendHash(prefix,j),purpose))()
+}
 export function ringTrials(line:Ring,seed=17,side=0,city='Waterloo',half=.05,source=keyOf(line),crackWidth?:number,center=false,deferID=false){
  const trials:Trial[]=[],offset=side?side*(half+.30):crackWidth!==undefined?0:.412
+ // A curb can have hundreds of vertices. Read the shared coordinates
+ // once, then append the interval and purpose for each seeded draw.
+ const base=prefixOf(seed,source,side,city),prefix=center?0:hash(...base)
  let distance=0,j=0
  const length=line.slice(1).reduce((s,[x,z],i)=>s+Math.hypot(x-line[i][0],z-line[i][1]),0)
  const short=crackWidth!==undefined&&length>=.08&&length<1
  for(let i=1;i<line.length;i++){
   const [x,z]=line[i-1],dx=line[i][0]-x,dz=line[i][1]-z,len=Math.hypot(dx,dz)
   while(len&&j<(short?1:Math.floor(length))){
-   const tuple=identity(seed,source,j,side,city),s=(short?length/2:j+.3+.4*(center?.5:draw(tuple,'along')))-distance
+   const s=(short?length/2:j+.3+.4*(center?.5:intervalDraw(prefix,j,'along')))-distance
    if(s>=len)break
+   const tuple=[...base,j]
    trials.push({tuple,id:deferID?'':JSON.stringify(tuple),interval:j++,habitat:side?'fence':crackWidth!==undefined?'crack':'curb',
     width:crackWidth,length,normal:[-dz/len,dx/len],municipality:city,
     x:x+(s*dx-offset*dz)/len,z:z+(s*dz+offset*dx)/len})
@@ -68,7 +75,7 @@ export function lotTrials(lot:Parcel,seed=17,center=false){
  if(!lot.vacant)return rows
  const [a,b,c,d]=bounds(lot.p)
  for(let j=Math.floor(b);j<d;j++)for(let i=Math.floor(a);i<c;i++){
-  const tuple=[...identity(seed,lot.id,i,0,lot.municipality),j]
+  const tuple=[...prefixOf(seed,lot.id,0,lot.municipality),i,j]
   const x=i+.25+.5*(center?.5:draw(tuple,'east')),z=j+.25+.5*(center?.5:draw(tuple,'south'))
   if(inRing(x,z,lot.p)&&!lot.holes?.some(h=>inRing(x,z,h)))
    rows.push({tuple,id:JSON.stringify(tuple),x,z,habitat:'lot',municipality:lot.municipality,regime:lot.regime??'neglected'})
@@ -113,22 +120,26 @@ export function survey(data:Campus,seed=17){
   const touches=(box:number[])=>boxes.some(([x,z])=>box[0]<=x+257&&box[2]>=x-1&&box[1]<=z+257&&box[3]>=z-1)
   const wanted=new Set(keys)
   const rows:Trial[]=[]
-  for(const {line,run,side,box} of sources)if(touches(box)){
-   for(const t of ringTrials(line,seed,side,'Waterloo',.05,keyOf(line),undefined,false,compact))if(wanted.has(page(t.x,t.z))){
-    t.run=run;t.regime='tended';t.date=data.date
-    rows.push(t)
-   }
-  }
-  for(const a of lots)for(const t of lotTrials({...a,id:keyOf(a.p),vacant:true,municipality:'Waterloo'},seed))
-   if(wanted.has(page(t.x,t.z)))rows.push(t)
   // Spacing compares against the original fitting list, not survivors.
   // Empty neighbours can veto a root, but never affect a third proposal.
   // Keep exactly that one-hop halo. Cracks have priority over all line
   // trials and are handled below. The survey reader retains every trial.
-  if(compact){
-   const halo=new Grid<Trial>(1)
-   for(const t of rows)if(t.run==='317'||occupied(t.habitat!,t.regime!,draw(t.tuple!,'occupancy')))
-    halo.add(t,t.x,t.z,.5)
+  const halo=compact?new Grid<Trial>(1):undefined
+  for(const {line,run,side,box} of sources)if(touches(box)){
+   const key=keyOf(line),prefix=halo?hash(...prefixOf(seed,key,side)):0
+   for(const t of ringTrials(line,seed,side,'Waterloo',.05,key,undefined,false,compact))if(wanted.has(page(t.x,t.z))){
+    t.run=run;t.regime='tended';t.date=data.date
+    rows.push(t)
+    if(halo&&(run==='317'||occupied(t.habitat!,t.regime,intervalDraw(prefix,t.interval!,'occupancy'))))
+     halo.add(t,t.x,t.z,.5)
+   }
+  }
+  for(const a of lots)for(const t of lotTrials({...a,id:keyOf(a.p),vacant:true,municipality:'Waterloo'},seed)){
+   if(!wanted.has(page(t.x,t.z)))continue
+   rows.push(t)
+   if(halo&&occupied(t.habitat!,t.regime!,draw(t.tuple!,'occupancy')))halo.add(t,t.x,t.z,.5)
+  }
+  if(halo){
    let n=0
    for(const t of rows)if(halo.at(t.x,t.z)?.some(p=>Math.hypot(p.x-t.x,p.z-t.z)<.50)){
     t.id=JSON.stringify(t.tuple);rows[n++]=t
@@ -166,7 +177,7 @@ export function survey(data:Campus,seed=17){
      const j=Math.floor(span/8),local=s-span%8
      span+=step
      if(span<8*(j+1))continue
-     const tuple=identity(seed,key+'@'+Math.round(run*1000),j)
+     const tuple=[...prefixOf(seed,key+'@'+Math.round(run*1000)),j]
      if(draw(tuple,'crack')>=.2)continue
      const start=offset+local+4
      // Recover the tangent at the interval centre, even around a corner.
