@@ -157,7 +157,7 @@ export class Crowd {
     const kind=r.usualAction??r.action,id=r.id
     if(kind==='counter')return 5+id%2
     if(r.terrace!==undefined||kind==='seated'||kind==='study'||kind==='dining')return [1,3,4,1,3][id%5]
-    if(r.route&&id<8)return [1,3,2,0,2,3,1,4][id]
+    if((r.route||this.guidance.has(id))&&id>=0&&id<8)return [1,3,2,0,2,3,1,4][id]
     return (id*7+Math.floor(id/3))%5
   }
   appearance(role:number,id:number){
