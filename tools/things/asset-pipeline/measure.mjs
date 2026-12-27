@@ -179,12 +179,16 @@ export async function measure(recipe,dir,name,level){
     }
   }
   const names=new Set()
+  const bound=new Set(g.skins?.flatMap(s=>s.joints.map(i=>g.nodes[i].name)))
   for(const n of g.nodes){
-    check(!names.has(n.name)&&!n.matrix&&(!n.scale||n.scale.every(x=>x===1)),'node',n.name,'unique unit transform')
+    // Blender 5.3 decomposes angled bone rest matrices to float TRS. The
+    // shoulder can land at 0.99999595. Keep rigid nodes strictly unit scale.
+    const tolerance=bound.has(n.name)?5e-6:0
+    const unit=!n.scale||(Array.isArray(n.scale)&&n.scale.length===3&&n.scale.every(x=>Number.isFinite(x)&&Math.abs(x-1)<=tolerance))
+    check(!names.has(n.name)&&!n.matrix&&unit,'node',n.name,'unique unit transform')
     if(/^(part|batch)__/.test(n.name))check(!n.rotation&&!n.translation,'rigid origin',n.name,'identity')
     names.add(n.name)
   }
-  const bound=new Set(g.skins?.flatMap(s=>s.joints.map(i=>g.nodes[i].name)))
   for(const {id} of recipe.joints)check(bound.has('joint__'+id),'joint','joint__'+id,'bound to a skin')
   for(const skin of g.skins??[]){
     check(g.accessors[skin.inverseBindMatrices]?.count===skin.joints.length,'inverse binds',skin.inverseBindMatrices,skin.joints.length)
