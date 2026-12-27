@@ -1,17 +1,17 @@
-# Walking parties, milestone 1
+# Walking parties, milestones 1 and 2
 
 Use Node 24, Chrome, FFmpeg with libmp3lame and ffprobe. From the project root, choose a fresh directory outside the checkout.
 
 ```sh
-node --test tests/group-walking-and-formations.test.mjs
-node tools/things/group-walking-and-formations/check.mjs --through 1 --out ../walk-proof
+node --test tests/group-walking-and-formations.test.mjs tools/things/group-walking-and-formations/contact.test.mjs
+node tools/things/group-walking-and-formations/check.mjs --through 2 --out ../walk-proof
 ```
 
-The default runs all four acceptance checks. To fit a short render window, select one or more batches with GROUP_CASES=path,file,split,street,live. The street batch exercises the forced grants under legacySignals. The live batch uses the ordinary junction controller. The checks reset actors between cases and start a fresh game when changing sites or signal modes. Inspect the paired chase and wide JPEGs as well as the event, motion, camera and audio JSON. A partial batch alone cannot establish a pass.
+Use --through 1 for the first four checks. Value 2 adds checks 5 through 7. To fit a short render window, select one or more batches with GROUP_CASES=path,file,split,street,live,hands,carry,tour. The street batch exercises the forced grants under legacySignals. The live batch uses the ordinary junction controller. The checks reset actors between cases and start a fresh game when changing sites or signal modes. Inspect the paired chase and wide JPEGs as well as the event, motion, camera and audio JSON. A partial batch alone cannot establish a pass.
 
 The replay bundles the running source and regenerates streaming and navigation pages in the output directory. Shared assets are read directly from public. GROUP_VIEW_ROOT may point at an existing view for missing packed resources. Report the revision of any fallback used. This replay does not verify a release build.
 
-The private voice fixture uses the voice pipeline's original formant renderer, timing, decoder and audio service. The two classroom scores are synthetic rehearsals for timing and mouth binding only. Keep the output out of public. The shipping bank has no reviewed performance of these lines. In play an absent or declined recording leaves the walk quiet.
+The private voice fixture uses the voice pipeline's original formant renderer, timing, decoder and audio service. The classroom and tour scores are synthetic rehearsals for timing and mouth binding only. Keep the output out of public. The shipping bank has no reviewed performance of these lines. In play an absent or declined recording leaves the walk quiet.
 
 ## Trip providers
 
@@ -21,4 +21,16 @@ Request a shared ground leg with an owner key, a new serial and a Manifest. Use 
 
 Wait for the receipt's ready promise. Read the current revision before amending a hold or talk preference. Use reserve to supply temporary centred openings by station range, and an empty list to release them. Listen for entered, cleared, together, arrived and ended. Cancellation during occupancy stays pending until the rear edge clears. A released ambient walk can return directly to its original line across a clear short lateral gap. A trip leaving that corridor needs an owner for its onward journey.
 
-Demand scheduling, persistent and offscreen party restoration, hand contacts, carrying and guide choreography belong to subsequent milestones.
+## Contact and guides
+
+Declare independent hands and carry consent on each Member. Keep the caregiver immediately before the child, with dependentOn set to the caregiver ID. A walking escort that requires contact can set escort. Start an eligible pickup facing each other at 0.60 m spacing on the same clear surface. Supply the original town identity and parent edge. For the age-four fallback, await fitChild(city,id) after the town owner assigns a free alias and before first selection, then retain the returned outfit remover for the identity's lifetime. A dedicated body provider can instead load childModel(signal) and create one body with its original palette. Rebuild the fallback with Blender from the root.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 --python tools/things/group-walking-and-formations/child.py
+```
+
+The manifest contact field requests hands or carry at departure. Otherwise the service draws independently for eligible pairs. For later resident decisions call contact(id,action) once per decision with hands, carry, lower or cancel. Amend consent through amend. Read contacts, transfer and carriedBy for the confirmed state. A passenger keeps their identity and has no independent slot. The movement owner can receive both pose samples and velocities via balanceLost. An owner of a non-walker must provide continued support. The ground transfer handles a walking child. A blocked landing retains the current support.
+
+For an ordered tour use topic tour, a booking key and the resident guide first as leader. Start in file with the first visitor 1.20 m behind, then 1.00 m pitch. The service loads the walk library and uses back-cycle only during clear reverse travel. A replacement event asks the booking owner for a new authorised guide. The player never receives a forced turn or job credit.
+
+Demand scheduling and persistent or offscreen restoration belong to milestone 3.
