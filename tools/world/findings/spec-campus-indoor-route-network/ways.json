@@ -1,0 +1,31 @@
+{
+  "credit": "© OpenStreetMap contributors",
+  "licence": "https://www.openstreetmap.org/copyright",
+  "database": "ODbL 1.0",
+  "observed": "2026-12-27",
+  "sources": {
+    "arts": "https://api.openstreetmap.org/api/0.6/map.json?bbox=-80.5439,43.4678,-80.5403,43.4702",
+    "math": "https://api.openstreetmap.org/api/0.6/map.json?bbox=-80.5446,43.47145,-80.5422,43.47255"
+  },
+  "projection": "tools/elevation.mjs point(lon,lat), metres east and south rounded to centimetres. Lengths follow the rounded polyline. These are observations, not game openings.",
+  "ways": [
+    {"area":"arts","id":383913809,"version":4,"timestamp":"2026-07-07T23:11:36Z","tags":{"highway":"corridor","indoor":"yes"},"points":[[-46.8,133.71],[-40.27,130.68],[-37.86,135.58]],"metres":12.659},
+    {"area":"arts","id":187712346,"version":7,"timestamp":"2026-07-07T23:11:36Z","tags":{"highway":"corridor","indoor":"yes","layer":"-1"},"points":[[-31.78,148.23],[-37.86,135.58]],"metres":14.035},
+    {"area":"arts","id":49785860,"version":12,"timestamp":"2026-07-07T23:11:36Z","tags":{"highway":"corridor","indoor":"yes","layer":"-1"},"points":[[-24.68,162.7],[-31.78,148.23]],"metres":16.118},
+    {"area":"arts","id":1216582208,"version":1,"timestamp":"2023-10-18T16:04:30Z","tags":{"highway":"footway","indoor":"yes"},"points":[[-23.44,165.4],[-24.68,162.7]],"metres":2.971},
+    {"area":"arts","id":49785862,"version":11,"timestamp":"2026-07-07T23:11:36Z","tags":{"highway":"corridor","indoor":"yes","layer":"-1"},"points":[[-31.78,148.23],[-4.06,134.94]],"metres":30.741},
+    {"area":"arts","id":368682713,"version":3,"timestamp":"2026-07-07T23:11:36Z","tags":{"highway":"corridor","indoor":"yes"},"points":[[5.26,130.44],[-4.06,134.94]],"metres":10.35},
+    {"area":"arts","id":368682714,"version":3,"timestamp":"2026-07-07T23:11:36Z","tags":{"highway":"corridor","indoor":"yes","layer":"-1"},"points":[[5.26,130.44],[6.92,133.83],[17.81,155.19],[39.73,145.14]],"metres":51.865},
+    {"area":"arts","id":187712344,"version":8,"timestamp":"2026-07-07T23:11:36Z","tags":{"highway":"corridor","indoor":"yes","layer":"-1"},"points":[[62.03,135.08],[59.18,136.37],[39.73,145.14],[38.19,142.03]],"metres":27.935},
+    {"area":"arts","id":368682710,"version":5,"timestamp":"2026-07-07T23:11:36Z","tags":{"highway":"corridor","indoor":"yes","layer":"-1"},"points":[[77.89,128.8],[62.03,135.08]],"metres":17.058},
+    {"area":"arts","id":139814054,"version":7,"timestamp":"2026-07-07T23:11:36Z","tags":{"highway":"corridor","indoor":"yes","layer":"-1"},"points":[[118.62,108.68],[77.89,128.8]],"metres":45.428},
+    {"area":"arts","id":187709344,"version":6,"timestamp":"2026-07-07T23:11:36Z","tags":{"highway":"corridor","indoor":"yes","level":"1"},"points":[[118.62,108.68],[123.22,106.49],[127.4,104.43],[146.22,95.17]],"metres":30.73},
+    {"area":"arts","id":368776167,"version":4,"timestamp":"2026-07-07T23:11:36Z","tags":{"highway":"corridor","indoor":"yes"},"points":[[-9.94,189.31],[-12.62,184.11],[-11.01,183.35],[-20.73,164.02],[-23.44,165.4],[-43.7,175.69]],"metres":55.031},
+    {"area":"arts","id":383816286,"version":3,"timestamp":"2020-08-06T20:07:20Z","tags":{"highway":"footway","indoor":"yes"},"points":[[-9.94,189.31],[-7.35,194.45]],"metres":5.756},
+    {"area":"arts","id":49785864,"version":7,"timestamp":"2020-08-06T20:07:20Z","tags":{"bicycle":"no","highway":"footway","indoor":"yes","layer":"-1","name":"EV1 to HH Walkway","tunnel":"yes"},"points":[[-7.35,194.45],[-2.21,204.74]],"metres":11.502},
+    {"area":"arts","id":383816289,"version":3,"timestamp":"2020-08-06T20:07:20Z","tags":{"bicycle":"no","highway":"steps","indoor":"yes","layer":"-1","name":"EV1 to HH Walkway","tunnel":"yes"},"points":[[-2.21,204.74],[-1.05,207.36]],"metres":2.865},
+    {"area":"math","id":186942854,"version":2,"timestamp":"2019-05-25T04:35:07Z","tags":{"highway":"footway","indoor":"yes","level":"1"},"points":[[-120.03,-227.3],[-122.62,-226.01]],"metres":2.893},
+    {"area":"math","id":186942891,"version":2,"timestamp":"2019-05-25T04:35:07Z","tags":{"highway":"steps","indoor":"yes"},"points":[[-118.9,-227.86],[-120.03,-227.3]],"metres":1.261},
+    {"area":"math","id":183247348,"version":5,"timestamp":"2020-07-23T00:02:04Z","tags":{"highway":"footway","indoor":"yes","layer":"-4","tunnel":"yes"},"points":[[-118.9,-227.86],[-107.4,-233.62]],"metres":12.862}
+  ]
+}
