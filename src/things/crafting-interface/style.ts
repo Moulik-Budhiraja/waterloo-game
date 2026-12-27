@@ -28,6 +28,11 @@ export const style=`
 .workbench .ui-list [data-control=search]{border:1px solid #72928c;user-select:text}
 .workbench .ui-list [data-control=search]::placeholder{color:#d5e1df}
 .workbench>.workbench-detail{display:none}
+.workbench .ui-list aside{width:min(160px,100%);aspect-ratio:1;justify-self:center;border-radius:8px;background:#172222;box-shadow:inset 0 0 0 1px #476361}
+.workbench aside canvas{width:100%;height:100%;transform:scaleY(-1)}
+.workbench .workbench-sides{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.workbench .workbench-sides button{padding:4px;font-size:calc(14px * var(--ui-text,1))}
+@media(max-width:203px){.workbench .workbench-sides{grid-template-columns:1fr}}
 @media(min-width:820px){
  .ui-menu.workbench.pair{width:796px;grid-template-columns:306px 44px 390px;column-gap:8px;background:none;padding-right:0}
  .workbench.pair::before{content:"";position:absolute;inset:0 auto 0 0;width:390px;border-radius:14px;background:#172222f5;z-index:-1}

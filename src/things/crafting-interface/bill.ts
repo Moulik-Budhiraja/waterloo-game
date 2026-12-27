@@ -3,6 +3,7 @@ import type {Materials} from '../crafting-materials/index.ts'
 import {sourceTitle} from '../crafting-materials/rows.ts'
 import {phrase} from '../localized-text-system/screen.ts'
 import type {Item} from '../ui-framework/index.ts'
+import type {Printer} from './printer.ts'
 import type {Presentation} from './index.ts'
 
 export type Words=(en:string,fr:string)=>string
@@ -26,7 +27,7 @@ function limits(slot:Slot){
 }
 
 export function bill(c:Crafting,materials:Materials,station:string,p:Preview,pins:Record<string,string>,
-  expanded:string,t:Words,adapters:Presentation[]){
+  expanded:string,t:Words,adapters:Presentation[],printer?:Printer){
   const actor='player',items:Item[]=[],actions=new Map<string,()=>void>()
   const product=c.result(p.product)!,route=product.routes.find(r=>r.id===JSON.parse(p.route)[1])!
   const stock=c.eligible(actor,station)??[],available=c.availability(actor,station)!
@@ -47,7 +48,9 @@ export function bill(c:Crafting,materials:Materials,station:string,p:Preview,pin
   const managed=p.units.length>0&&p.units.every(u=>rows.get(u.id)?.unit.def.condition?.startsWith('materials '))
   const matching=supplied.status==='complete'&&JSON.stringify(supplied.plan.work)===JSON.stringify(p.plan)?supplied.plan:undefined
   const lost=Object.entries(pins).some(([slot,id])=>!p.units.some(u=>u.slot===slot&&u.id===id))
-  const problem=lost?t('Pinned part unavailable','Pièce épinglée indisponible'):
+  const printing=c.station(station)?.family==='3d-printer'
+  const quote=printing?printer?.quote(actor,station,p.route):undefined
+  const problem=printing&&!quote?t('Print quote unavailable','Tarif indisponible'):lost?t('Pinned part unavailable','Pièce épinglée indisponible'):
     !available.power&&p.missing.length?reason('power',t):p.reason?reason(p.reason,t):
     managed&&!matching?t('Material terms unavailable','Conditions indisponibles'):undefined
   const loss=p.units.find(u=>u.slot===route.loss),mass=loss&&rows.get(loss.id)?.unit.gross
@@ -94,6 +97,7 @@ export function bill(c:Crafting,materials:Materials,station:string,p:Preview,pin
   text('output',product.name+' · '+product.def.mass+' g · '+product.def.size.join(' × ')+' mm\n'+
     (product.output==='bay'?t('Vehicle bay','Baie'):t('Output shelf','Tablette de sortie'))+' · '+
     (p.machine?t('Setup ','Préparation ')+seconds(.6)+' + '+seconds(p.seconds-.6):p.strokes+' × '+seconds(.6))+
-    '\n'+(details??(owned?t('Own stock','Stock personnel'):t('Third-party stock','Stock de tiers')))+(available.deposit!==undefined?' · '+t('Refundable deposit ','Dépôt remboursable ')+money(available.deposit):''))
-  return {items,actions,problem,matching,signature:JSON.stringify([p,available,pins,matching,items,stock.map(({unit:v,right})=>[v.id,v.revision,right])])}
+    '\n'+(details??(owned?t('Own stock','Stock personnel'):t('Third-party stock','Stock de tiers')))+
+    (quote?' · '+money(quote.cents):'')+(available.deposit!==undefined?' · '+t('Refundable deposit ','Dépôt remboursable ')+money(available.deposit):''))
+  return {items,actions,problem,matching,colour:quote?.colour,signature:JSON.stringify([p,quote,available,pins,matching,items,stock.map(({unit:v,right})=>[v.id,v.revision,right])])}
 }

@@ -4,6 +4,9 @@ import type {Materials} from '../crafting-materials/index.ts'
 import type {Ui,Item} from '../ui-framework/index.ts'
 import {catalogue,publications,type Change,type Snapshot} from './index.ts'
 import {bill,reason,type Words} from './bill.ts'
+import {graphics} from '../material-library/bridge.ts'
+import {inspection} from './preview.ts'
+import {machine,type Printer} from './printer.ts'
 import {style} from './style.ts'
 
 const owner='crafting-interface',actor='player',menu='designs'
@@ -12,6 +15,8 @@ function setup(ctx:Context){
   const materials=ctx.get<Materials>('crafting-materials')
   const {signal,onCleanup}=ctx
   const t:Words=(en,fr)=>document.documentElement.lang==='fr-CA'?fr:en
+  const printer=ctx.get<Printer>('3d-printing')
+  const running=(id:string)=>machine(c,printer,id,t)
   const title=()=>t('Workbench','Établi')
   let session=0,revision=0,point:Inspection|undefined,panel:HTMLElement|undefined
   let selected='',method='',expanded='',query='',message='',signature='',confirmed=false,painting=false
@@ -19,9 +24,15 @@ function setup(ctx:Context){
   const pins=new Map<string,Record<string,string>>()
   // A method keeps its control even when a stock change moves it up or down.
   const methodId=(route:string)=>'method-'+encodeURIComponent(route)
-  const read=():Snapshot=>Object.freeze({session,revision,station:point?.station??jobStation,focus:point?ui.read().focus:'',
-    status:point?confirmed?'selected':'inspecting':working?'attended':'closed',row:selected||undefined,phase:phase||undefined})
+  const read=():Snapshot=>{
+    const print=!working&&c.machines(point?.station).find(m=>m.actor===actor&&c.station(m.station)?.family==='3d-printer')
+    return Object.freeze({session,revision,station:point?.station??jobStation??(print?print.station:undefined),focus:point?ui.read().focus:'',
+      status:print?'running':point?confirmed?'selected':'inspecting':working?'attended':'closed',
+      row:selected||undefined,phase:print?print.status:phase||undefined})
+  }
   const events=publications(read)
+  const preview=inspection(graphics.get(ctx.gfx)?.renderer,t,()=>paint('selection'),()=>events.emit('previewReady'))
+  onCleanup(preview.reset)
   onCleanup(events.dispose)
   const css=document.createElement('style')
   css.textContent=style
@@ -30,6 +41,7 @@ function setup(ctx:Context){
   const focus=(id:string)=>[...panel?.querySelectorAll<HTMLElement>('[data-control]')??[]].find(n=>n.dataset.control===id)?.focus()
   function leave(){
     if(!point)return
+    preview.reset()
     point=panel=undefined
     selected=method=expanded=query=message=signature=''
     pins.clear();confirmed=false
@@ -44,14 +56,14 @@ function setup(ctx:Context){
   }
   function snapshot(){
     const station=point!.station
-    const rows=catalogue(c,station,query,t('Unidentified design','Modèle non identifié'),pins)
+    const rows=catalogue(c,station,query,t('Unidentified design','Modèle non identifié'),pins,preview.handles())
     const row=rows.find(r=>r.key===selected)??rows[0]
     choose(row?.key??'')
     const current=row?.methods.find(p=>p.route===method)??row?.methods[0]
     if(current?.route!==method){confirmed=false;method=current?.route??'';expanded=''}
     const exact=pins.get(method)??{}
     if(method)pins.set(method,exact)
-    const detail=current&&bill(c,materials,station,current,exact,expanded,t,events.adapters())
+    const detail=current&&bill(c,materials,station,current,exact,expanded,t,events.adapters(),printer)
     const serial=c.nextStart(actor)
     const pair=!!row&&innerWidth>=820&&Math.min(innerWidth-24,ui.tokens().safe?.width??innerWidth)>=796
     const key=JSON.stringify([serial,rows,detail?.signature,document.documentElement.lang,pair])
@@ -79,9 +91,29 @@ function setup(ctx:Context){
   function paint(change:Change,move?:string){
     if(!point||painting||signal.aborted)return
     if(!point.valid()){close();return}
+    const print=running(point.station)
+    if(print){
+      if(change==='changed'&&signature===print.signature){
+        const n=panel?.querySelector<HTMLElement>('[data-control=remaining]')
+        if(n&&n.textContent!==print.detail){n.textContent=print.detail;n.setAttribute('aria-label',print.detail)}
+        return
+      }
+      preview.reset();selected=method='';confirmed=false;signature=print.signature
+      const at=point
+      const shown=ui.present(owner,menu,{revision:++revision,title:title(),items:[
+        {id:'state',type:'heading',label:print.status},
+        {id:'remaining',type:'text',label:print.detail},
+        {id:'cancel-job',label:t('Cancel job','Annuler le travail'),command:()=>{
+          if(point!==at||!at.valid()||running(at.station)?.signature!==print.signature){close();return}
+          close();c.cancel(print.job.id)
+        }}],localize:()=>root=>{panel=root;root.classList.add('workbench')}})
+      if(shown)events.emit(change);else leave()
+      return
+    }
+    const priorMethod=method
     const {rows,row,current,detail,key,pair}=snapshot()
     if(change==='changed'&&signature===key)return
-    if(change==='changed')message=reason('stale',t)
+    if(change==='changed')message=priorMethod&&current?reason('stale',t):''
     signature=key
     const items:Item[]=[{id:'search',type:'field',label:t('Search designs','Rechercher un modèle'),value:query,
       command:e=>{query=String(e.value??'');message='';paint('selection','search')}}]
@@ -100,6 +132,8 @@ function setup(ctx:Context){
     if(pair&&detail)items.push(...detail.items.filter(summary))
     const split=items.length
     if(row)items.push({id:'result',type:'heading',label:row.name})
+    const model=current&&events.adapters().map(a=>a.model?.(current.product,current.route)).find(Boolean)
+    items.push(...preview.show(row?.section==='Seen'?row.outline:model??current?.product,detail?.colour))
     if(message&&row)items.push({id:'notice',type:'text',label:message})
     if(current&&detail){
       for(const p of row.methods){
@@ -127,6 +161,8 @@ function setup(ctx:Context){
     }
     painting=true
     try{
+      const sides=panel?.querySelector('.workbench-sides')
+      if(sides)sides.replaceWith(...sides.children)
       const prior=panel?.querySelector<HTMLElement>('.workbench-detail')
       const grid=panel?.querySelector<HTMLElement>('.ui-list')
       const top=grid?.scrollTop??0,right=prior?.scrollTop??0
@@ -134,6 +170,7 @@ function setup(ctx:Context){
       // Ui diffs its flat list by control id. Return both panes to that list before diffing.
       if(prior&&grid){grid.append(...prior.children);prior.remove()}
       const shown=ui.present(owner,menu,{revision:++revision,title:title(),items,selected:row&&rowId(row.key),
+        preview:row&&preview.preview(row.name),
         localize:()=>root=>{
           panel=root
           root.classList.add('workbench');root.classList.toggle('pair',pair)
@@ -145,6 +182,15 @@ function setup(ctx:Context){
             aside.className='ui-list workbench-detail'
             aside.append(...[...list.children].slice(split))
             root.append(aside);aside.scrollTop=right
+          }
+          const mount=root.querySelector('aside')
+          if(mount)root.querySelector('[data-control=result]')?.after(mount)
+          const previous=root.querySelector('[data-control=previous]')
+          if(previous){
+            const group=document.createElement('div')
+            group.className='workbench-sides'
+            previous.before(group)
+            for(const id of ['previous','play','next'])group.append(root.querySelector('[data-control='+id+']')!)
           }
           list.scrollTop=top
           for(const n of root.querySelectorAll('.chosen'))n.classList.remove('chosen')
@@ -162,12 +208,24 @@ function setup(ctx:Context){
       events.emit(change)
     }finally{painting=false}
   }
-  function update(){
+  function update({dt=0}={}){
     if(point)try{paint('changed')}catch{close();events.emit('refused')}
-    if(!working)return
+    if(point)preview.tick(dt)
+    if(!working){
+      // When there is no offer, the printer itself already announces progress.
+      const offer=ctx.controls.arbitration?.service.current().interact
+      const id=offer?.key.startsWith('crafting-system/')&&offer.verb==='inspect'&&decodeURIComponent(offer.key.split('/')[1])
+      const print=!point&&id&&running(id)
+      if(print){
+        const value=print.status+' · '+print.detail
+        if(value!==progress)ui.present(owner,'job',{title:value,revision:++revision,progress:print.job.progress})
+        progress=value
+      }else if(progress){ui.dismiss(owner,'job');progress=''}
+      return
+    }
     const job=c.job(working)
     if(!job)return
-    const value=verb+(phase==='recover'?t(' · Recovery',' · Retour'):'')+' · '+job.remaining.toLocaleString(t('en-CA','fr-CA'),{minimumFractionDigits:1,maximumFractionDigits:1})+' s'
+    const value=verb+(phase==='recover'&&c.machines(jobStation).some(j=>j.id===working)?t(' · Filament deposited',' · Filament déposé'):phase==='recover'?t(' · Recovery',' · Retour'):'')+' · '+job.remaining.toLocaleString(t('en-CA','fr-CA'),{minimumFractionDigits:1,maximumFractionDigits:1})+' s'
     if(progress===value)return
     progress=value
     ui.present(owner,'job',{title:value,revision:++revision,progress:job.progress})
@@ -187,12 +245,13 @@ function setup(ctx:Context){
         ui.dismiss(owner,'job')
       }
       events.emit('changed')
-    }
+    }else if(['running','paused','resumed','clearance','cancel','result'].includes(e.type)&&e.station&&
+      c.station(e.station)?.family==='3d-printer')events.emit('changed')
   }))
   // Ui also offers numeric shortcuts by calling button.click(). An irreversible
   // operation accepts only the native click from pointer, keyboard or accessibility.
   window.addEventListener('click',e=>{
-    if(!point||!(e.target instanceof HTMLElement)||!panel?.contains(e.target)||e.target.dataset.control!=='start')return
+    if(!point||!(e.target instanceof HTMLElement)||!panel?.contains(e.target)||!['start','cancel-job'].includes(e.target.dataset.control??''))return
     if(!e.isTrusted||e.button!==0||!e.detail&&(e.altKey||e.metaKey||e.ctrlKey||e.shiftKey)){
       e.preventDefault();e.stopImmediatePropagation()
     }
@@ -217,9 +276,9 @@ function setup(ctx:Context){
   },change:update}))
   onCleanup(close)
   if(['localhost','127.0.0.1'].includes(location.hostname)&&location.search.includes('qa')){
-    Object.assign(window,{workbenchQA:{service:events.service,update}})
+    Object.assign(window,{workbenchQA:{service:events.service,update,...preview.qa}})
     onCleanup(()=>Reflect.deleteProperty(window,'workbenchQA'))
   }
   return {service:events.service,update}
 }
-export default {id:'crafting-interface',requires:['crafting-system','crafting-materials','ui-framework'],setup} satisfies Thing
+export default {id:'crafting-interface',requires:['crafting-system','crafting-materials','ui-framework','3d-printing'],setup} satisfies Thing
