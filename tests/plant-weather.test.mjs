@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {outlook,waterlooSun} from '../src/weather.ts'
+import {createClock} from '../src/things/game-clock/index.ts'
+import {createEnvironment} from '../src/things/environment-state/service.ts'
+import {ground} from '../src/things/environment-state/local.ts'
+import {install} from '../src/things/surface-weather-layer/service.ts'
+
+const films=({wetness,snowDepthM,ice,frost})=>({wetness,snowDepthM,ice,frost})
+function scene(t){
+  const clock=createClock(Date.UTC(2026,9,6,17)),abort=new AbortController()
+  let exposure='open',lights=0,winds=0,shadows=0
+  const env=createEnvironment(clock,()=>outlook(waterlooSun(clock.now().instant),null,'Rain'),undefined,{
+    site:()=>({exposure}),shadow(){shadows++;return false}
+  })
+  const root={x:-1.01,y:.13,z:2.75,owner:'ground-surfaces',level:'ground',part:'lawn',run:'grass',
+    code:1,triangle:'a/3',normal:{x:.1,y:1,z:-.3}}
+  const key=ground(root.x,root.z)
+  const index={groundAt:()=>root,groundChanged:()=>()=>{}}
+  const layer=install(env,index,()=>[],abort.signal,()=>clock.now().instant,async()=>{})
+  env.register('wind','wind-field',()=>{winds++;return {wind:[2,1]}})
+  env.register('lamps','light',()=>{lights++;return {light:.57}})
+  env.replacePins('season',{celsius:12})
+  t.after(()=>{abort.abort();layer.stop();env.stop();clock.stop()})
+  const {sample,coating}=layer.service
+  function compare(p=root){
+    const a=films(coating(p)),b=films(sample(p))
+    assert.deepEqual(a,b)
+    return a
+  }
+  return {env,clock,layer,root,key,abort,compare,cover:v=>{exposure=v},cost:()=>({lights,winds,shadows})}
+}
+
+test('plants keep live shelter and every ground specialist without a separate lighting and wind pass',t=>{
+  const {env,layer,root,key,compare,cover,cost}=scene(t)
+  const {coating,contribute}=layer.service
+  const reads=[]
+  contribute('glaze','ice',hit=>{
+    reads.push(hit)
+    assert.throws(()=>env.at(root))
+    return hit.A*.4
+  },{fullField:true})
+  contribute('water','wetness',hit=>hit.wetness*.7)
+  contribute('frost','frost',hit=>hit.normal[1]*.4,{fullField:true})
+  contribute('snow','snowDepthM',hit=>hit.B*.06,{fullField:true})
+  const before=cost()
+  assert.ok(coating(root).wetness>0)
+  assert.deepEqual(cost(),before)
+  assert.equal(reads.length,1)
+  assert.ok(Object.isFrozen(reads[0].rest))
+  assert.deepEqual(layer.contacts.get(key),{wetness:reads[0].wetness*.7})
+  for(const exposure of ['covered','inside','open','unknown']){
+    cover(exposure)
+    const prior=reads.length
+    compare()
+    assert.equal(reads.length,prior+2)
+    assert.equal(reads[prior].exposure,exposure)
+    assert.deepEqual(reads[prior],reads[prior+1])
+  }
+  assert.equal(cost().lights-before.lights,4)
+  assert.equal(cost().winds-before.winds,4)
+  assert.equal(cost().shadows-before.shadows,1)
+  compare({...root,enclosure:{exposure:'covered'}})
+  env.supply(key,{exposure:'inside'})
+  assert.equal(compare().ice,0)
+  assert.equal(reads.at(-1).exposure,'inside')
+  assert.equal(layer.failures.size,0)
+})
+
+test('frost, edits, explicit zero, holds and weather changes retain the full ground reading',t=>{
+  const {env,layer,clock,root,key,abort,compare,cost}=scene(t)
+  const {correct,coating}=layer.service
+  const dawn={celsius:-2,humidityPct:95,cloud:0,precipitation:'none',sun:[1,0,0]}
+  env.replacePins('season',dawn)
+  const before=cost().winds
+  assert.ok(compare().frost>0)
+  assert.equal(cost().winds-before,2)
+  env.replacePins('season',{celsius:9})
+  coating(root)
+  correct([{surface:key,values:{wetness:.45,ice:.7,snowDepthM:.02}}])
+  assert.deepEqual(compare(),{wetness:.45,ice:.7,snowDepthM:.02,frost:0})
+  env.replacePins('local',{local:[{surface:key,values:{wetness:0,ice:0}}]})
+  assert.equal(compare().wetness,0)
+  assert.equal(compare().ice,0)
+  env.clearPins('local')
+  correct([{surface:key,values:null}])
+  env.replacePins('local',{local:[{surface:key,values:dawn}]})
+  assert.ok(compare().frost>0)
+  env.clearPins('local')
+  env.replacePins('season',{celsius:8,wetness:0,snowDepthM:.04,ice:.85})
+  assert.deepEqual(compare(),{wetness:0,ice:.85,snowDepthM:.04,frost:0})
+  env.capture({ice:.01,wetness:.25});env.refresh()
+  assert.equal(compare().ice,.01)
+  assert.equal(compare().wetness,.25)
+  env.release()
+  assert.equal(compare().ice,.85)
+  for(const celsius of [-7,0,12])for(const precipitation of ['none','rain','snow','freezingRain']){
+    env.replacePins('season',{celsius,precipitation,humidityPct:78})
+    clock.step(.5);env.refresh()
+    compare()
+    compare({...root,normal:[.5,.5,-.5]})
+    compare({...root,level:'deck-2',part:'wood'})
+  }
+  assert.throws(()=>coating({...root,normal:[0,0,0]}))
+  abort.abort()
+  assert.throws(()=>coating(root),{name:'AbortError'})
+})

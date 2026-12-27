@@ -217,6 +217,21 @@ export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Con
     for(const entry of active)if(entry.global.ice!==undefined||entry.local.get(surface)?.ice!==undefined)return true
     return deposits.some(r=>r.surface===surface&&r.values.ice!==undefined)
   }
+  // A ground film can use the published weather and the live roof test
+  // without requesting lamp brightness, shadow rays or wind. Defer to at()
+  // for captures and any edits that can change the local result.
+  function readGround<T>(arg:Point,read:(s:Environment,exposure:Environment['exposure'])=>T){
+    check()
+    const {surface}=arg
+    if(!surface||held!==undefined||active.some(l=>l.local.has(surface))||
+      deposits.some(r=>r.surface===surface)||state.origins.wetness==='pin'||
+      state.origins.ice==='pin'||state.origins.snowDepthM==='pin')return
+    const p=point(arg)
+    const site=sites.get(surface)??options.site?.(p,state)
+    reading=true
+    try{return read(state,p.enclosure?.exposure??site?.exposure??'unknown')}
+    finally{reading=false}
+  }
   function at(arg:Point):Environment{
     check()
     const p=point(arg),site:Site=(p.surface&&sites.get(p.surface)||options.site?.(p,state))??{exposure:'unknown'}
@@ -329,7 +344,7 @@ export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Con
   }
   if(w){requireValid(!w.environment);w.environment=project}
   try{refresh()}catch(e){if(w)w.environment=undefined;throw e}
-  return {current,at,skyAt,hasIceOverride,supply,probe,register,invalidate,change,save,refresh,subscribe,replacePins,clearPins:(owner:string)=>replacePins(owner,null),stop,
+  return {current,at,skyAt,hasIceOverride,readGround,supply,probe,register,invalidate,change,save,refresh,subscribe,replacePins,clearPins:(owner:string)=>replacePins(owner,null),stop,
     trace(){check();return freeze({current:state,input,simulated:!!presentation,held:held!==undefined,pins:merged(),local:describe(active),failures:[...failures],consumers:[...consumers.values()]})},
     capture(global:unknown,local:unknown=[]){
       check()

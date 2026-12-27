@@ -35,17 +35,17 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:(p:Point)=>It
   const report=(key:string)=>{
     if(!failures.has(key)){failures.add(key);console.warn(id,key)}
   }
-  function model(p:Hit,s:Environment,film:Film){
+  function model(p:Hit,s:Environment,film:Film,exposure=s.exposure){
     observed=true
     const {x,y,z}=p,level=p.level??'ground'
-    const face=index.groundAt(x,z,level)
+    const face=p.normal&&p.part&&p.owner&&p.code!==undefined&&p.run&&p.triangle?null:index.groundAt(x,z,level)
     const source=p.object?surfaceAt({object:p.object,face:p.face,groundClass:p.code}):null
     const normal=unit(p.normal??face?.normal)
     const rest:Vector=p.rest?[...p.rest]:[x,y,z]
     requireValid(rest.length===3&&rest.every(Number.isFinite))
     const code=p.code??face?.code??0
     const tree=transmission(p,crowns(p),p.tree,row=>report('Invalid crown '+row))
-    const E=s.exposure==='unknown'?1:s.exposure==='inside'||s.exposure==='covered'?0:tree
+    const E=exposure==='unknown'?1:exposure==='inside'||exposure==='covered'?0:tree
     const up=normal[1],A=catchment(E,up),B=E*slope(up)
     const seed=p.seed??(level==='ground'?17:hash(p.owner??source?.owner??level,p.part??source?.part??p.surface??level,p.family??source?.family??''))
     const T=retention(distance(rest[0],rest[2],seed))
@@ -57,7 +57,7 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:(p:Point)=>It
     return freeze({key,revision,instant:film.instant,inferred,seed,A,B,rest,world:[x,y,z],normal,level,class:code,
       owner:p.owner??source?.owner??face?.owner??id,part:p.part??source?.part??face?.part??key,triangle:p.triangle??face?.triangle??null,
       run:p.run??face?.run??null,family:p.family??source?.family??(level.startsWith('deck-')?'wood':families[code]??null),
-      exposure:s.exposure,E,throughfall:tree,crownSource:'inferred',drainage:[normal[0]/downhill,normal[2]/downhill],
+      exposure,E,throughfall:tree,crownSource:'inferred',drainage:[normal[0]/downhill,normal[2]/downhill],
       ...deposits,frost,celsius:s.celsius,dryingSeconds:deposits.wetness*T,T,
       activeOwner:id,provenance:{wetness:'estimate',snowDepthM:snow.rows.at(-1)!.measured?city.origins.snowDepthM:'estimate',ice:'estimate',frost:'estimate'}})
   }
@@ -175,6 +175,22 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:(p:Point)=>It
   })
   const service={
     sample,
+    // Rooted plants need only the four deposits. A cold, humid dawn can
+    // depend on local sun and wind, so keep the full query in that case.
+    coating(p:Hit){
+      check()
+      if(p.level!=='ground'||!p.normal||!p.part||p.object||p.surface||p.rest||
+        city.celsius<=0&&city.humidityPct>80&&city.cloud<1)return sample(p)
+      const surface=ground(p.x,p.z)
+      return env.readGround({...p,surface},(s,exposure)=>{
+        if(s!==city)return
+        const hit=model({...p,surface},s,active,exposure)
+        const {values}=replacements(hit)
+        if(exposure!=='unknown')known.add(surface)
+        return {wetness:values.wetness??hit.wetness,snowDepthM:values.snowDepthM??hit.snowDepthM,
+          ice:values.ice??hit.ice,frost:values.frost??hit.frost}
+      })??sample(p)
+    },
     // Only a previously sampled, stationary patch can skip the full
     // environment query. The open horizontal surface bounds all winter ice.
     // The owner still has to check its own local ice before using this.
