@@ -92,7 +92,7 @@ export function fit(root:Object3D,kit:Kit){
     position.needsUpdate=normal.needsUpdate=true
   }
   const rest=new Matrix4()
-  let lastReading='',lastPose='',lastMarks=''
+  let lastReading='',lastPose='',lastMarks='',hadIron=true
   function display(text:string){
     if(lastReading===text)return
     lastReading=text
@@ -116,36 +116,51 @@ export function fit(root:Object3D,kit:Kit){
     head.rotation.x=p.tilt
     head.position.set(p.x,p.y+gap,p.z).sub(axis.clone().applyQuaternion(head.quaternion))
     head.updateMatrix()
-    const key=head.matrix.elements.join()+head.visible
+    const wired=head.visible&&head.geometry===ironHead
+    const key=head.matrix.elements.join()+wired
     if(key!==lastPose){
       lastPose=key
-      move('relief',head.visible?head.matrix:undefined)
+      move('relief',wired?head.matrix:undefined)
       const end=new V(0,1.217,0).applyMatrix4(head.matrix)
-      cable(end).forEach((m,i)=>move('cord'+i,head.visible?m:undefined))
+      cable(end).forEach((m,i)=>move('cord'+i,wired?m:undefined))
     }
     return head.visible?tip().distanceTo(root.localToWorld(new V(p.x,.926,p.z))):Infinity
   }
   function draw(job:Status|undefined,gap:number,count:number,failed:boolean,sample:string,probe:number,lead:boolean,light:boolean,pack:boolean,card:boolean,
-    work:{method:string,output:string,servo:boolean,stock:string[],linked:boolean,bundles:number}){
+    work:{spare?:V,iron:boolean,meter:boolean,method:string,output:string,size?:readonly number[],servo:boolean,stock:string[],linked:boolean,bundles:number}){
     const wire=work.method.startsWith('wire'),program=work.method.startsWith('program')||['geared','servo'].includes(work.method)
     const total=job?Math.round(job.total/.6):0,clip=program&&job&&count>=total-1
     const dry=!!job&&job.elapsed>=.35-1e-9&&!job.result&&['geared','servo'].includes(work.method)
     const shown=dry?beacon:work.output
-    head.geometry=job&&wire&&job.elapsed>=(total-2)*.6-1e-9?probeHead:ironHead
+    const probing=job&&wire&&(!work.iron||job.elapsed>=(total-2)*.6-1e-9)
+    head.geometry=probing?probeHead:ironHead
+    if(!work.iron)head.visible=!!probing
+    else if(!hadIron)head.visible=true
+    hadIron=work.iron
     pose(job,gap);display(sample+(work.linked?' link':''))
     if(!light)product.visible=false
     if(!card&&!job&&!failed)stock.visible=false
-    const key=[count,failed,probe,lead,pack,shown,dry,clip,wire,work.servo,work.bundles,work.stock.join()].join()
+    const key=[work.spare?.toArray().join(),work.meter,work.iron,!!probing,count,failed,probe,lead,pack,shown,work.size?.join(),dry,clip,wire,work.servo,work.bundles,work.stock.join()].join()
     if(lastMarks===key)return
     lastMarks=key
-    move('probe',new Matrix4().makeTranslation(0,.03*(1-probe),0))
+    for(const name of groups.keys())if(/^(meter|d\ds\d|decimal|volts|ohms|receive)$/.test(name))move(name,work.meter?rest:undefined)
+    move('probe',work.meter&&!probing?new Matrix4().makeTranslation(0,.03*(1-probe),0):undefined)
     move('terminals',lead?rest:undefined)
-    move('pack',pack&&!dry?rest:undefined)
+    // A loose fifth pack stays where the owner put it. The other pack
+    // remains inside the tray while its mat space is in use.
+    const spare=work.spare
+    move('pack',spare?new Matrix4().makeTranslation(spare.x-.172,0,spare.z-.14):pack&&!dry?rest:undefined)
     for(const [name,kind] of [['board','controller-board'],['radio','radio-module'],['strip','led-strip']])
       move(name,work.stock.includes(kind)?rest:undefined)
     const placement=new Matrix4().makeTranslation(dry?.195:0,dry?.912:.385,dry?.155:.235)
-    for(const name of groups.keys())if(framePart(name)||name==='extension'||name==='robot')
-      move(name,partUsed(name,shown,work.servo)?placement:undefined)
+    for(const name of groups.keys())if(framePart(name)||name==='extension'||name==='robot'){
+      let transform=placement
+      if(name==='sleeve'&&work.size){
+        const [width,depth,height]=[...work.size].sort((a,b)=>b-a)
+        transform=placement.clone().scale(new V(width/200,height/100,depth/150))
+      }
+      move(name,partUsed(name,shown,work.servo)?transform:undefined)
+    }
     move('keyclip',clip?rest:undefined)
     move('stud',clip?new Matrix4().makeTranslation(0,count===total?-.003:0,0):undefined)
     for(let i=0;i<4;i++)move('boot'+i,wire&&job?new Matrix4().makeTranslation(0,i<count?0:.005,0):undefined)

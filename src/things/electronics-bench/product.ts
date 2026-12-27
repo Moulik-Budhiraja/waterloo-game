@@ -2,9 +2,13 @@ import {BufferAttribute,BufferGeometry,Color,Mesh,MeshStandardMaterial,Vector3 a
 import {beacon,cord,robot,digits,indicator,type Pulse} from './beacon.ts'
 import type {Kit} from './fit.ts'
 
-const names=['frame','needle','rim','trigger','linked','offline','motor','servo']
+export const truck='remote-toy-truck'
+const names=['truck','sleeve','frame','needle','rim','trigger','linked','offline','motor','servo']
 export function framePart(name:string){return names.includes(name)||/^n\ds\d$/.test(name)}
 export function partUsed(name:string,kind:string,servo:boolean){
+  if(kind===truck)return name==='truck'
+  if(name==='truck')return false
+  if(name==='sleeve')return !!kind&&![robot,cord,beacon,'bike-tail-light'].includes(kind)
   if(kind===robot)return name==='robot'
   if(kind===cord)return name==='extension'
   if(kind!==beacon||!framePart(name)||name==='linked'||name==='offline'||name.startsWith('n')&&name!=='needle')return false
@@ -16,7 +20,7 @@ export function assembly(kit:Kit){
   const xyz:number[]=[],rgb:number[]=[],normals:number[]=[],faces:number[]=[]
   const ranges=new Map<string,{start:number,mesh:Mesh}>()
   for(const [name,mesh] of kit.meshes){
-    if(!framePart(name)&&name!=='extension'&&name!=='robot')continue
+    if(name==='sleeve'||!framePart(name)&&name!=='extension'&&name!=='robot')continue
     const start=xyz.length/3,{position:p,color:c,normal:n}=mesh.geometry.attributes
     ranges.set(name,{start,mesh})
     for(let i=0;i<p.count;i++){

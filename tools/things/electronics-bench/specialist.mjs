@@ -99,13 +99,23 @@ export async function specialist({page,mode,check,advance,record,press,made,capt
     check(lost?.lost===p.units[0]&&result['robot-loss-finish'].stock.length===3,'only board lost')
     await begin('damaged',program,30,'broken')
   }
-  if(mode===4){
+  if(mode===4||mode===6){
+    if(mode===6){
+      result.sites=await page.evaluate(()=>{
+        const e=electronicsQA.service,cities=['Waterloo','Kitchener']
+        trial.receipts=[]
+        for(const name of ['crafted-toys','prototype-gadgets'])e.connect(name,p=>trial.receipts.push({name,...p}))
+        return {initial:cities.flatMap(city=>e.audit(city)),all:cities.flatMap(city=>e.audit(city,true))}
+      })
+      check(result.sites.initial.length===9&&result.sites.all.length===26,'seat reconciliation')
+    }
     const geared=['range-beacon','geared'],servo=['range-beacon','servo']
     for(const [name,bill,mm,pane,lateral,leave] of [
       ['geared',geared,500],['servo',servo,500],['green',geared,501],['limit',geared,2000],
       ['open',geared,2001],['pane',geared,500,300],['near',geared,500,0,8],['far',geared,500,0,8.001],
       ['departure',geared,500,0,1,true]
     ]){
+      if(mode===6&&name!=='geared')break
       const views=name==='geared'
       const p=await begin(name,bill,40,'',views)
       if(p.status!=='ready')break
@@ -191,6 +201,11 @@ export async function specialist({page,mode,check,advance,record,press,made,capt
       const rest=await record(name+'-rest')
       check(!rest.pulse&&rest.held?.uses===29&&rest.trace.filter(e=>e.type==='activated').length===1,name+' wear')
       await page.evaluate(()=>trial.remove())
+    }
+    if(mode===6){
+      const packets=result.packets=await page.evaluate(()=>trial.receipts)
+      check(packets.length===2&&packets[0].serial===packets[1].serial&&packets.every(p=>p.quality===.3&&p.reading===500&&p.sources.length===7),'single publication')
+      save();return
     }
     const p=await begin('strip-loss',geared,39)
     const lost=await end('strip-loss',19100,0,60)

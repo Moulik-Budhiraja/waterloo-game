@@ -1,11 +1,13 @@
 // Adapted from the makerspace-equipment E5 survey. Run from the game root with a directory outside source for evidence.
+import {trials} from './catalogue.mjs'
+import {compare,stress} from './detail.mjs'
 import {specialist} from './specialist.mjs'
 import {stop} from 'esbuild'
 import {createInventory} from '../../../src/things/inventory-and-ownership/index.ts'
 import {createCrafting} from '../../../src/things/crafting-system/index.ts'
 import {withGame} from '../../world/findings/eit-exit-frame-height/view.mjs'
 import {copyFileSync} from 'node:fs'
-import {spawn} from 'node:child_process'
+import {spawn,execFileSync} from 'node:child_process'
 import {once} from 'node:events'
 import {mkdirSync,writeFileSync} from 'node:fs'
 import {resolve} from 'node:path'
@@ -13,10 +15,14 @@ import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 import {engWorld,engYaw} from '../../../src/eng-plan.ts'
 const arg=k=>process.argv[process.argv.indexOf(k)+1],mode=Number(arg('--case'))
-if(![1,2,3,4,5].includes(mode)||!arg('--out')?.startsWith('/'))throw Error('Pass a new evidence directory outside source')
+if(![1,2,3,4,5,6,7,8].includes(mode)||!arg('--out')?.startsWith('/'))throw Error('Pass a new evidence directory outside source')
 const out=resolve(arg('--out'))
 if(out===process.cwd()||out.startsWith(process.cwd()+'/'))throw Error('Use an output directory outside source')
 mkdirSync(out)
+if(mode===6||mode===7){
+  const report=execFileSync(process.execPath,['--test','src/things/electronics-bench/city.test.mjs'],{encoding:'utf8'})
+  writeFileSync(resolve(out,'seats.log'),report)
+}
 const player=engWorld(-20.759,52.5)
 await withGame(out,async root=>{
  await stop()
@@ -33,7 +39,7 @@ await withGame(out,async root=>{
   browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--enable-gpu','--js-flags=--expose-gc']})
   const page=await browser.newPage({viewport:{width:800,height:450},deviceScaleFactor:1,timezoneId:'America/Toronto',locale:'en-CA'})
   page.on('pageerror',e=>console.error(e.message))
-  page.on('console',m=>{if(['error','warning'].includes(m.type()))console.error(m.text().slice(0,1300))})
+  page.on('console',m=>{if(['error','warning'].includes(m.type())&&!m.text().startsWith('ambient-light-and-occlusion binding'))console.error(m.text().slice(0,1300))})
   const date=new Date('2026-10-06T16:00:00Z')
   await page.clock.setFixedTime(date)
   await page.route('**/conditions',r=>r.fulfill({json:{clock:+date,report:null,stale:false}}))
@@ -145,8 +151,11 @@ await withGame(out,async root=>{
     function capture(label,close=false){
       bench.draw();e.draw()
       const images={},costs={},saved=cam.clone()
-      for(const view of ['C','W',...close?['close']:[],...label==='work500'?['side']:[]]){
+      for(const view of ['C','W',...label==='station-start'?['H']:[],...close?['close']:[],...label==='work500'?['side']:[]]){
         cam.copy(normal)
+        if(view==='H'){
+          cam.position.set(153.855208,102.045,-323.965468);cam.lookAt(153.855208,7.045,-324.965468);cam.fov=55
+        }
         if(view==='W'){
           cam.position.set(147.248451,10.045,-327.347583);cam.lookAt(153.855208,7.045,-324.965468);cam.fov=74
         }
@@ -215,10 +224,104 @@ await withGame(out,async root=>{
   const made=r=>r.events.find(e=>e.type==='result')?.result
   const errors=[]
   const check=(value,msg)=>{if(!value){console.error('FAIL',msg);errors.push(msg)}}
-  if(mode>=3)for(const current of process.argv.includes('--combined')?[4,5,3]:[mode]){
+  if(mode>=3&&mode<=6)for(const current of process.argv.includes('--combined')?[4,5,3]:[mode]){
     console.log('CASE',current)
     try{await specialist({page,mode:current,check,advance,record,press,made,capture,result,save})}
     catch(error){console.error(error);errors.push(String(error))}
+  }
+  if(mode===7||mode===6&&process.argv.includes('--routes')){
+    result.catalogue=trials();save()
+    await page.evaluate(()=>{
+      trial.reset();trial.b.equip(1)
+      sedraQA.c.select('player',trial.id,JSON.stringify(['extension-cord','wire-2']))
+      for(let i=0;i<3;i++)trial.seed('wire-bundle')
+    })
+    await press();await advance(2400)
+    const wiring=await record('wire-sound')
+    check(wiring.cues.length===4&&made(wiring)?.waste===20,'one cue per wire stroke')
+    const route=JSON.stringify(['remote-toy-truck','program'])
+    const missing=await page.evaluate(route=>{
+      trial.reset()
+      const {c,qa}=sedraQA,{b,id}=trial
+      b.equip(3);qa.test.force(99);c.select('player',id,route)
+      for(const kind of ['controller-board','small-motor','small-motor','battery-pack'])trial.seed(kind)
+      return c.preview('player',id,route)
+    },route)
+    check(!missing.plan&&missing.shortages.length===1,'fifth part')
+    await press();check(!(await record('short')).action,'no work')
+    const pack=await page.evaluate(()=>{
+      trial.restart()
+      const {base,rig,aim}=trial.b
+      return trial.seed('battery-pack',undefined,{...base.place,support:'mat',xyz:rig.root.localToWorld(aim.clone().set(.25,.912,-.025)).toArray(),
+        q:rig.root.getWorldQuaternion(rig.root.quaternion.clone()).toArray()})
+    })
+    await capture('truck-start',true)
+    await press();await advance(500);await capture('truck-contact',true)
+    await advance(missing.seconds*1000);await capture('truck-finish',true)
+    const truck=made(await record('truck'))
+    check(truck?.used.length===5&&truck.used.includes(pack),'truck assembly')
+    await advance(missing.seconds*1000+500);await press()
+    await page.evaluate(()=>{
+      trial.effects=[]
+      trial.release=sedraQA.c.registerVessel({id:'road',use:'steer-remotely',on:sedraQA.c.result('remote-toy-truck').effect.on,
+        read:()=>({open:true,point:sedraQA.bench.point}),mix:w=>trial.effects.push(w)})
+    })
+    await advance(missing.seconds*1000+1000);await press(false,'primary')
+    const driven=await record('drive')
+    check(await page.evaluate(()=>{trial.release();return trial.effects.length===1})&&driven.held?.uses===truck?.quality-1,'steering')
+    await work(99);await page.evaluate(()=>trial.b.equip(1))
+    await press(false,'interact',true);await advance(2900);await press();await advance(3400)
+    await press(false,'primary');await advance(3550)
+    const light=await record('pulse')
+    check(light.held?.uses===44&&light.beam,'light use')
+  }
+  if(mode===8||mode===6&&process.argv.includes('--detail')){
+    await work(99)
+    await page.evaluate(()=>trial.b.equip(1))
+    result.ordinary=await page.evaluate(()=>!!trial.present().interact?.key.startsWith('crafting-system/'))
+    await page.evaluate(async()=>{
+      const {bench,loadLevel}=sedraQA
+      const bare=await loadLevel(bench.manifest,bench.variant,0,new AbortController().signal)
+      bare.scene.position.copy(bench.scene.position);bare.scene.quaternion.copy(bench.scene.quaternion)
+      bare.parts.get('product').visible=false
+      bare.parts.get('control').position.x=-.37
+      bare.parts.get('head').position.set(.39,-.04,0)
+      bench.scene.parent.add(bare.scene);bench.scene.visible=false
+      trial.bare=bare;trial.fitted=bench.scene;bench.scene=bare.scene
+    })
+    async function sample(label){
+      const row=result[label]=await page.evaluate(compare,label)
+      save()
+      console.log(label,JSON.stringify(row.rows.slice(0,3)))
+      check(row.bytes===4194300&&row.loader===0,label+' allocation')
+      for(const r of row.rows){
+        check(!r.pair.max&&!r.pair.mask&&r.auto===0,label+' '+r.view+' full fallback')
+        check(r.calls<=8&&r.triangles<=8000,label+' cost')
+        if(r.view==='H')check(!r.visible.count,label+' roof')
+      }
+    }
+    await sample('base')
+    await page.evaluate(()=>{
+      trial.bare.release();sedraQA.bench.scene=trial.fitted;trial.fitted.visible=true
+      trial.b.equip(3);trial.present()
+    })
+    await sample('ready');await capture('station-start',true)
+    await press(false,'interact',true);await advance(500)
+    await sample('contact');await capture('work500',true)
+    const fitted=await record('grip')
+    check(fitted.handGap<=.005&&Math.abs(fitted.contact[1]-.926)<1e-6,'working grip and actual tip')
+    await advance(2400)
+    await sample('delivery');await capture('station-finish',true)
+    check(result.ordinary&&made(await record('done'))?.outcome==='made','ordinary input')
+    result.stress=[]
+    for(const shadows of [false,true]){
+      const rows=await page.evaluate(stress,shadows)
+      result.stress.push(...rows);save();console.log('stress',rows)
+      for(const r of rows){
+        const factor=shadows?2:1
+        check(r.calls>0&&r.calls<=factor*(r.kind==='station'?208:104)&&r.triangles<=factor*(r.kind==='station'?208000:52000)&&r.bytes===4194300,r.kind+' stress')
+      }
+    }
   }
   if(mode===2||process.argv.includes('--both')){
     for(const [label,kind,condition,gap,expected] of [

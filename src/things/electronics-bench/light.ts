@@ -4,7 +4,7 @@ import type {Context} from '../feature-modules/index.ts'
 import type {Inventory} from '../inventory-and-ownership/index.ts'
 import type {PhysicsService} from '../physics-and-ragdoll/service.ts'
 import {clear} from '../interaction-arbitration/geometry.ts'
-import {assembly} from './product.ts'
+import {assembly,truck} from './product.ts'
 import {beacon,robot,cord,distance,type Pulse} from './beacon.ts'
 import type {Crafting} from '../crafting-system/index.ts'
 import type {Kit} from './fit.ts'
@@ -25,7 +25,7 @@ export function carry(ctx:Context,inv:Inventory,kit:Kit,c:Crafting){
   function draw(id:string,on:boolean,press:number,raise:number,pulse?:Pulse,time=0){
     restore?.();restore=undefined
     const body=ctx.avatar.body,unit=inv.get(id)
-    group.visible=!!body&&!body.released&&!!unit?.grip&&unit.holder==='player'&&['bike-tail-light',beacon,robot,cord].includes(unit.def.kind)
+    group.visible=!!body&&!body.released&&!!unit?.grip&&unit.holder==='player'&&['bike-tail-light',beacon,robot,cord,truck].includes(unit.def.kind)
     patch.visible=false
     if(!group.visible||!body||!unit)return
     const side='actor' in unit.place&&unit.place.slot==='left'?'L':'R'
