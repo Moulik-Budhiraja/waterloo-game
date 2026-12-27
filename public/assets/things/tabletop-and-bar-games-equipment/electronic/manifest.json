@@ -1,0 +1,445 @@
+{
+  "version": 1,
+  "item": "tabletop-and-bar-games-equipment",
+  "model": "electronic",
+  "reference": "campus-bench",
+  "origin": "floor",
+  "seed": 37,
+  "budget": "prop",
+  "inputs": [
+    {
+      "path": "tools/things/tabletop-and-bar-games-equipment/bar.py",
+      "sha256": "7fa698b029445d9c9d9d26aae12c86783bff95bcf2173a66318d866c295b0988"
+    }
+  ],
+  "sources": [
+    {
+      "date": "2026-12-26",
+      "url": "https://www.royalcanadianbanquet.com/sports-activities",
+      "dimensions": [
+        0.6,
+        2.1,
+        0.5
+      ]
+    }
+  ],
+  "variants": [
+    {
+      "id": "plain",
+      "tint": {},
+      "outputs": [
+        "plain-l0.glb",
+        "plain-l1.glb",
+        "plain-l2.glb"
+      ]
+    }
+  ],
+  "levels": [
+    {
+      "bounds": [
+        0.6,
+        2.1,
+        0.5
+      ],
+      "maxInstances": 8,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        0.6,
+        2.1,
+        0.5
+      ],
+      "maxInstances": 8,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        0.6,
+        2.1,
+        0.5
+      ],
+      "maxInstances": 8,
+      "eligible": false
+    }
+  ],
+  "parts": [
+    {
+      "id": "cabinet",
+      "parent": null,
+      "slots": [
+        "cabinet"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 65.848,
+      "anchor": "breakaway",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "cabinet",
+          "center": [
+            0.0,
+            1.05,
+            -0.1935
+          ],
+          "size": [
+            0.6,
+            2.1,
+            0.307
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "type": "box"
+        }
+      ],
+      "intact": "cabinet",
+      "replacement": null
+    },
+    {
+      "id": "rack",
+      "parent": null,
+      "slots": [
+        "rack"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0.755,
+      "anchor": "breakaway",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "rack",
+          "center": [
+            0.0,
+            1.28,
+            0.0565
+          ],
+          "size": [
+            0.23,
+            0.1,
+            0.193
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "type": "box"
+        }
+      ],
+      "intact": "rack",
+      "replacement": null
+    },
+    {
+      "id": "face",
+      "parent": null,
+      "slots": [
+        "face"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 1.378,
+      "anchor": "breakaway",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "face",
+          "center": [
+            0.0,
+            1.73,
+            -0.02
+          ],
+          "size": [
+            0.45,
+            0.45,
+            0.04
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "type": "box"
+        }
+      ],
+      "intact": "face",
+      "replacement": null
+    },
+    {
+      "id": "wires",
+      "parent": null,
+      "slots": [
+        "wires"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0.019,
+      "anchor": "breakaway",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "wires",
+          "center": [
+            0.0,
+            1.73,
+            0.0005
+          ],
+          "size": [
+            0.341,
+            0.341,
+            0.001
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "type": "box"
+        }
+      ],
+      "intact": "wires",
+      "replacement": null
+    }
+  ],
+  "slots": [
+    {
+      "id": "cabinet"
+    },
+    {
+      "id": "rack"
+    },
+    {
+      "id": "face"
+    },
+    {
+      "id": "wires"
+    }
+  ],
+  "sockets": [
+    {
+      "id": "bearing",
+      "center": [
+        0.0,
+        0.0,
+        -0.1935
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "part": "face"
+    },
+    {
+      "id": "clear",
+      "center": [
+        0.0,
+        1.2,
+        1.62
+      ],
+      "size": [
+        1.2,
+        2.4,
+        3.24
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "part": "face"
+    },
+    {
+      "id": "hand",
+      "center": [
+        0.0,
+        1.29,
+        0.06
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "part": "face"
+    },
+    {
+      "id": "stance",
+      "center": [
+        0.0,
+        0.0,
+        2.44
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "part": "face"
+    },
+    {
+      "id": "facing",
+      "center": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "part": "face"
+    },
+    {
+      "id": "exit",
+      "center": [
+        0.0,
+        1.0,
+        2.89
+      ],
+      "size": [
+        0.6,
+        2.0,
+        0.6
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "part": "face"
+    }
+  ],
+  "clips": [],
+  "joints": [],
+  "files": {
+    "plain-l0.glb": {
+      "sha256": "909ea43c4b152121d0feb4b9787c76977d8a630e9ac0ee21885f9a013676b4da",
+      "bytes": 204944,
+      "textureBytes": 0,
+      "parts": {
+        "cabinet": {
+          "triangles": 252,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "rack": {
+          "triangles": 96,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "face": {
+          "triangles": 1102,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "wires": {
+          "triangles": 600,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        }
+      }
+    },
+    "plain-l1.glb": {
+      "sha256": "3328dd091c0f7acf74ad7eb970b79136fafc5dfee4a9a1b910dd5ec8d2554989",
+      "bytes": 1996,
+      "textureBytes": 0,
+      "parts": {
+        "cabinet": {
+          "triangles": 0,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "rack": {
+          "triangles": 0,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "face": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "wires": {
+          "triangles": 0,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        }
+      }
+    },
+    "plain-l2.glb": {
+      "sha256": "999ba7b920686b9a4e9c1d729a90111855df39175b7ceac7d5408745a2e14994",
+      "bytes": 2000,
+      "textureBytes": 0,
+      "parts": {
+        "cabinet": {
+          "triangles": 0,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "rack": {
+          "triangles": 0,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "face": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "wires": {
+          "triangles": 0,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        }
+      }
+    }
+  }
+}

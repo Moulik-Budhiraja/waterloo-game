@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import {load} from '../../world/wishlist.mjs'
 const consumers=load().filter(i=>i.deps.includes('tabletop-and-bar-games-equipment')).map(i=>i.id).sort()
 const n=Number(process.argv[3]),out=resolve(process.argv[5])
-assert(process.argv[2]==='--case'&&[0,1,2].includes(n)&&process.argv[4]==='--out')
+assert(process.argv[2]==='--case'&&[0,1,2,3,4,34].includes(n)&&process.argv[4]==='--out')
 assert(out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
 mkdirSync(out)
 const url='http://127.0.0.1:58916/?qa'
@@ -19,7 +19,7 @@ const {outputFiles}=await build({
   define:{__WIND_HEIGHTS__:JSON.stringify(blocks.map(b=>b.ref||b.shop||b.visit||b.h>=12?null:[b.id,b.base,b.h,...b.holes??[]]))},
   write:false,outdir:out,plugins:[catalogPlugin(),{name:'equipment',setup(b){
    b.onLoad({filter:/\/src\/main\.ts$/},({path})=>({loader:'ts',contents:readFileSync(path,'utf8')+
-    "\nimport {library} from './things/tabletop-and-bar-games-equipment/render.ts';import {trials} from '../tools/things/tabletop-and-bar-games-equipment/trials.mjs';window.equipmentCase={library,trials}"}))
+    "\nimport {library} from './things/tabletop-and-bar-games-equipment/render.ts';import {trials} from '../tools/things/tabletop-and-bar-games-equipment/trials.mjs';import {barArt} from './things/tabletop-and-bar-games-equipment/bar-art.ts';import {barTrials} from '../tools/things/tabletop-and-bar-games-equipment/bar-trials.mjs';window.equipmentCase={library,trials,barArt,barTrials}"}))
   }}],preserveSymlinks:true,bundle:true,minify:true,
   external:['/assets/*'],target:['es2022','safari16'],format:'esm'
 })
@@ -79,7 +79,7 @@ try{
       if(name.endsWith('wide')){cam.position.set(-31,11,89);cam.lookAt(-22,5,83)}
       if(target){
        const [x,y,z]=target
-       cam.position.set(x,y+.6,z+.4);cam.lookAt(x,y,z)
+       cam.position.set(x,y+(name.endsWith("front")?.04:.6),z+(name.endsWith("front")?.64:.4));cam.lookAt(x,y,z)
       }
       render();views[name]={eye:cam.position.toArray(),...info()}
       images[name]=renderer.domElement.toDataURL('image/jpeg',.96);cam.copy(normal)
@@ -90,7 +90,37 @@ try{
      const art=await equipmentCase.library(renderer,new AbortController().signal)
      try{
       scene.add(art.root);art.root.position.set(-22,5.07,79)
-      for(const id of n?[n]:[1,2]){
+      for(const id of n===34?[3,4]:n?[n]:[1,2,3,4]){
+       if(id>=3){
+        const a=equipmentCase.barTrials(id,30),b=equipmentCase.barTrials(id,60)
+        if(JSON.stringify(a)!==JSON.stringify(b))throw Error('bar cadence')
+        results.push(a)
+        for(const kind of new Set(a.result.map(r=>r.state.kind))){
+         const bar=await equipmentCase.barArt(renderer,kind,new AbortController().signal)
+         try{
+          const lane=id===4,z=lane?79:77.5+(kind==='bristle'?.04:.347)
+          scene.add(bar.root);bar.root.position.set(-22,4.31,z)
+          art.root.clear();art.root.position.set(-22,4.31,79)
+          if(!lane){
+           art.part('block',0,0,-1530,1400,2500,60,0x8c7964)
+           art.part('block',0,2,(z-79)*1000+(kind==='bristle'?2370:2440),1200,3,18,0xe8ce87)
+          }
+          for(const {label,state} of a.result.filter(r=>r.state.kind===kind)){
+           bar.draw(state)
+           const [x,y,d]=state.pieces[0].pos
+           const target=lane?[-22+x,4.31+y,79+d]:[-22,6.04,z]
+           shot(label+'-close',target)
+           if(label==='gutter'){
+            cam.copy(normal);cam.position.set(-22,5.8,79.28);cam.lookAt(...target)
+            render();images['gutter-overhead']=renderer.domElement.toDataURL('image/jpeg',.96);cam.copy(normal)
+           }
+           shot(label+'-wide');shot(label+'-chase')
+           if(!lane)shot(label+'-front',target)
+          }
+         }finally{bar.release()}
+        }
+        continue
+       }
        const a=equipmentCase.trials(id,30),b=equipmentCase.trials(id,60)
        if(JSON.stringify(a.result)!==JSON.stringify(b.result)||a.events.map(e=>e.phase).join()!==b.events.map(e=>e.phase).join())throw Error('cadence')
        results.push(a)
