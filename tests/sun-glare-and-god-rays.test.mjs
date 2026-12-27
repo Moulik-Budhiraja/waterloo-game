@@ -22,6 +22,50 @@ test('the solar passes share a live aperture without cloning render targets',asy
   assert.equal(warn.mock.callCount(),0)
 })
 
+test('only a complete cloud blanket removes the solar replay and the lens still sees direct light',async t=>{
+  const {pipeline}=await import('../src/things/sun-glare-and-god-rays/gpu.ts')
+  const calls=[],bindings=surfaces()
+  let target=null
+  const renderer={capabilities:{maxTextures:16,maxVertexTextures:16},
+    getContext:()=>({checkFramebufferStatus:()=>1,FRAMEBUFFER_COMPLETE:1,getProgramParameter:()=>true}),
+    getRenderTarget:()=>target,setRenderTarget:value=>{target=value},
+    properties:{get:()=>({currentProgram:{program:{}}})},compile(){},readRenderTargetPixels(){},
+    render(){calls.push(target?.texture.name)}}
+  const camera=new PerspectiveCamera(),lens={camera,pass:{},grade:{vertexShader:''}}
+  const uniforms={cloudiness:{value:1},replaceClouds:{value:0},airM:{value:1}}
+  const source={uniforms,glass:[],snow:false,sun:[0,.2,1],T:[1,1,1],strength:0}
+  const p=pipeline({renderer,lens},()=>source,{},bindings,{})
+  t.after(p.dispose)
+  const view={view:new Matrix4(),projection:camera.projectionMatrix,depth:{image:{width:40,height:40}},
+    scene:{},gpu:{texture:{}},sun:source.sun,add(draw){target={texture:{name:'lens'}};draw()}}
+  function draw(){
+    calls.length=0
+    p.draw(view)
+    assert.equal(target,null)
+    return calls.slice()
+  }
+  assert.deepEqual(draw(),[])
+  uniforms.cloudiness.value=.999
+  assert.deepEqual(draw(),['Solar aperture'])
+  uniforms.cloudiness.value=1
+  uniforms.replaceClouds.value=1
+  assert.deepEqual(draw(),['Solar aperture'])
+  uniforms.replaceClouds.value=0
+  source.snow=true
+  assert.deepEqual(draw(),[])
+  p.inspect(true)
+  assert.equal(draw()[0],'Solar aperture')
+  assert.equal(p.traces.length,1)
+  p.inspect(false)
+  const owner=new AbortController()
+  bindings.bindSurface('test',new MeshLambertMaterial(),()=>({}),owner.signal)
+  assert.deepEqual(draw(),['Solar aperture'])
+  owner.abort()
+  assert.deepEqual(draw(),[])
+  source.sun[2]=-1
+  assert.deepEqual(draw(),['Solar aperture','lens'])
+})
+
 test('every contributing glare sample lies inside the tile search, including shifted and partial tiles',()=>{
   for(const [width,height,fx,fy,cx,cy] of [[844,390,312,312,422,195],[1280,720,540,520,640,360],
     [967,543,330,400,-35,644],[1179,2556,2160,1880,684,1182],[528,510,124,218,582,170]]){

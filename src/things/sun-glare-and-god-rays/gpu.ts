@@ -118,8 +118,13 @@ export function pipeline(host:Host,source:()=>Source,stage:SurfaceStage,bindings
     const active=o.scale.some(v=>v>0)
     const test=fixture?.column
     const surface=fixture?.surface,blend=fixture?.blend
-    const shafts=!blend&&!surface&&(!!test||(!fixture?.plane&&o.a>0&&o.b<120&&uniforms.airM?.value>0))
-    const reflect=!!surface||!blend&&(!test&&!fixture?.plane&&o.a>0)
+    // A full cloud blanket makes weather() exactly zero. Both light
+    // shafts and the bounced light are multiplied by it, unlike the lens.
+    // Keep the diagnostic and authored surface reads even when dark.
+    const blocked=!inspect&&!bindings.size&&!test&&!surface&&!fixture?.fail&&
+      uniforms.cloudiness?.value===1&&uniforms.replaceClouds?.value===0
+    const shafts=!blocked&&!blend&&!surface&&(!!test||(!fixture?.plane&&o.a>0&&o.b<120&&uniforms.airM?.value>0))
+    const reflect=!!surface||!blocked&&!blend&&(!test&&!fixture?.plane&&o.a>0)
     if(!active&&!inspect&&!shafts&&!reflect&&!blend)return
     if(raw&&(raw.width!==width||raw.height!==height))retire()
     const p=view.projection.elements
