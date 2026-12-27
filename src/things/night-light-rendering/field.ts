@@ -666,12 +666,6 @@ vec4 nightLens(vec3 p,int tag,float radius){
   }
   return face*nightEnabled;
 }
-float nightWindow(vec3 p,float occupied){
-  // Distant pages retain their seeded aperture mask until transport is resident.
-  if(any(lessThan(p.xz,nightArea.xy))||any(greaterThan(p.xz,nightArea.zw)))return nightGate*occupied;
-  return occupied>0.?nightLens(p,2,3.5).a:0.;
-}
-vec3 nightFace(vec3 p){return nightLens(p,0,1.).rgb;}
 #ifdef WET_STREET
 float wetLamp(int k,bool moving,vec3 p,vec3 delta,vec4 meta,out vec4 energy,out vec3 weights,out float gain);
 vec3 wetReflected(vec4 energy,vec3 weights,float gain);

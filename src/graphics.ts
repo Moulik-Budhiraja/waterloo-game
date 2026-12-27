@@ -107,7 +107,30 @@ ${sampleSky}
 ${daylight}
 #ifndef NIGHT_LIGHTS
 ${pools}
-float nightWindow(vec3 p,float occupied){return twilight*occupied;}
+vec4 surfaceLens(vec3 p,float m){return vec4(0.);}
+float nightWindow(vec4 lens,float occupied){return twilight*occupied;}
+#else
+// Choose the emitter before the material branches. Some drivers inline
+// both light-grid walks into each window, sign and lamp finish otherwise.
+vec4 surfaceLens(vec3 p,float m){
+  int tag;
+  float radius;
+  if(m==3.||m==12.||m==47.||(m>=29.&&m<=32.)||(m>=90.&&m<=98.)||(m>=158.&&m<=161.)){
+    // A negative alpha marks distant windows outside the resident pages.
+    if(any(lessThan(p.xz,nightArea.xy))||any(greaterThan(p.xz,nightArea.zw)))return vec4(0.,0.,0.,-1.);
+    tag=2;radius=3.5;
+  }else if(m==8.){tag=1;radius=3.5;}
+  else if(m==175.||m==177.||m==145.){tag=0;radius=1.;}
+  else if(m==167.||m==169.){tag=7;radius=5.;}
+  else if(m==178.||m==23.){tag=7;radius=2.;}
+  else if(m==144.){tag=3;radius=.18;}
+  else return vec4(0.);
+  return nightLens(p,tag,radius);
+}
+float nightWindow(vec4 lens,float occupied){
+  if(lens.a<0.)return nightGate*occupied;
+  return occupied>0.?lens.a:0.;
+}
 #endif
 float noise21(vec2 p) {
   vec3 p3=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
@@ -150,7 +173,8 @@ vec3 reflected=reflect(-viewDir,n);
 vec3 tint=diffuseColor.rgb;
 `
 const barkFinish='diffuseColor.rgb*=barkAt(p*vec2(.77,.42)).rgb*4.4;'
-const surface=surfaceSetup+`if(m==1.) {
+const surface=surfaceSetup+`vec4 faceLamp=surfaceLens(vPoint,m);
+if(m==1.) {
   diffuseColor.rgb*=texture2D(brickTex,p*.26).rgb*1.90;
 } else if(m==2.) {
   diffuseColor.rgb*=texture2D(stoneTex,p*.4).rgb*1.76;
@@ -200,7 +224,7 @@ const surface=surfaceSetup+`if(m==1.) {
   float litStrip=1.-smoothstep(.8,.98,unit.y);
   vec3 warm=mix(vec3(1.,.594,.254),vec3(.84,.872,.831),smoothstep(.41,.87,pane));
   #ifdef NIGHT_LIGHTS
-  float glow=nightWindow(vPoint,step(.52,litBay)*(.31+.42*litBay))*(1.-.72*blind)*(.43+.57*litStrip);
+  float glow=nightWindow(faceLamp,step(.52,litBay)*(.31+.42*litBay))*(1.-.72*blind)*(.43+.57*litStrip);
   #else
   float glow=twilight*step(.52,litBay)*(.31+.42*litBay)*(1.-.72*blind)*(.43+.57*litStrip);
   #endif
@@ -229,7 +253,7 @@ const surface=surfaceSetup+`if(m==1.) {
   }
 } else if(m==8.) {
   #ifdef NIGHT_LIGHTS
-  totalEmissiveRadiance+=nightLens(vPoint,1,3.5).rgb*1.12;
+  totalEmissiveRadiance+=faceLamp.rgb*1.12;
   #else
   totalEmissiveRadiance+=tint*1.12;
   #endif
@@ -281,7 +305,7 @@ const surface=surfaceSetup+`if(m==1.) {
 } else if(m==175.) {
   // Lamp lens. Grey acrylic by day, lit only with the street lights.
   #ifdef NIGHT_LIGHTS
-  vec3 lamp=nightFace(vPoint);
+  vec3 lamp=faceLamp.rgb;
   totalEmissiveRadiance+=tint*lamp*1.16+reflection(reflected)*(.05+.21*fresnel)*(1.-clamp(max(lamp.r,max(lamp.g,lamp.b)),0.,1.));
   #else
   totalEmissiveRadiance+=tint*vec3(1.,.83,.56)*(1.16*twilight)+reflection(reflected)*(.05+.21*fresnel)*(1.-twilight);
@@ -290,7 +314,7 @@ const surface=surfaceSetup+`if(m==1.) {
 } else if(m==177.) {
   // White reflector directly beside that lens.
   #ifdef NIGHT_LIGHTS
-  totalEmissiveRadiance+=tint*nightFace(vPoint)*.79;
+  totalEmissiveRadiance+=tint*faceLamp.rgb*.79;
   #else
   totalEmissiveRadiance+=tint*vec3(1.,.82,.57)*(.79*twilight);
   #endif
@@ -308,14 +332,14 @@ const surface=surfaceSetup+`if(m==1.) {
 } else if(m==178.) {
   // Moulding washed by its own small lamp, with the strength in p.x.
   #ifdef NIGHT_LIGHTS
-  totalEmissiveRadiance+=nightLens(vPoint,7,2.).rgb*p.x;
+  totalEmissiveRadiance+=faceLamp.rgb*p.x;
   #else
   totalEmissiveRadiance+=vec3(.79,.87,.9)*p.x;
   #endif
 } else if(m==169.) {
   diffuseColor.rgb=texture2D(labelsTex,p).rgb;
   #ifdef NIGHT_LIGHTS
-  totalEmissiveRadiance+=diffuseColor.rgb*.42*nightLens(vPoint,7,5.).a;
+  totalEmissiveRadiance+=diffuseColor.rgb*.42*faceLamp.a;
   #else
   totalEmissiveRadiance+=diffuseColor.rgb*.42;
   #endif
@@ -336,7 +360,7 @@ const surface=surfaceSetup+`if(m==1.) {
   vec3 letters=vec3(.457,.008,.017);
   diffuseColor.rgb=mix(plaster,letters,redInk);
   #ifdef NIGHT_LIGHTS
-  totalEmissiveRadiance+=letters*redInk*.916*nightLens(vPoint,7,5.).a;
+  totalEmissiveRadiance+=letters*redInk*.916*faceLamp.a;
   #else
   totalEmissiveRadiance+=letters*redInk*(.067+.849*twilight);
   #endif
@@ -444,7 +468,7 @@ const surface=surfaceSetup+`if(m==1.) {
   float text=step(.27,fract(u.y*22.))*step(.24,noise21(floor(u*vec2(72.,22.))))*step(.26,u.x)*step(u.x,.91);
   vec3 screen=mix(tint.rgb,vec3(.024,.053,.086),step(.21,u.x));
   #ifdef NIGHT_LIGHTS
-  totalEmissiveRadiance+=(screen+text*vec3(.24,.46,.41))*nightLens(vPoint,7,2.).a;
+  totalEmissiveRadiance+=(screen+text*vec3(.24,.46,.41))*faceLamp.a;
   #else
   totalEmissiveRadiance+=screen+text*vec3(.24,.46,.41);
   #endif
@@ -496,7 +520,7 @@ const surface=surfaceSetup+`if(m==1.) {
   diffuseColor.rgb=mix(tint*tri*.872,glass,window);
   float ceilingLight=step(.89,fract(grid.x))*step(.90,fract(grid.y+grid.x*.084))*step(.31,key);
   totalEmissiveRadiance+=sky*mix(.098+.116*fresnel,.252+.31*fresnel,window)*vec3(.912,1.,1.04);
-  totalEmissiveRadiance+=ceilingLight*nightWindow(vPoint,1.)*vec3(.26,.236,.17)*(.167+.9*window);
+  totalEmissiveRadiance+=ceilingLight*nightWindow(faceLamp,1.)*vec3(.26,.236,.17)*(.167+.9*window);
   totalEmissiveRadiance+=mix(vec3(.096,.107,.114)*tri,vec3(.061,.094,.112),window);
   if(m==32.){
     float aa=clamp(fwidth(y)*.43,.014,.23);
@@ -511,7 +535,7 @@ const surface=surfaceSetup+`if(m==1.) {
     float bay=noise21(vec2(floor(grid.x*.5),floor(y*.5)));
     float second=step(.5,mod(floor(y),2.));
     float occupied=smoothstep(.255,.58,bay+.193*key);
-    float office=nightWindow(vPoint,.058+.14*bay+occupied*.677);
+    float office=nightWindow(faceLamp,.058+.14*bay+occupied*.677);
     float lightBand=.065+.101*second+(.094+.578*second)*step(.496,pane.y);
     float columns=1.-smoothstep(.007,.029,min(fract(grid.x),1.-fract(grid.x)));
     float lamp=1.-smoothstep(.022,.051,abs(pane.y-.765));
@@ -549,7 +573,7 @@ const surface=surfaceSetup+`if(m==1.) {
   vec3 block=vec3(.019,.044,.066)*(.77+.36*key)+vec3(.171,.195,.191)*ledge;
   float stripe=fract((p.y+.737)/4.884);
   float pane=step(.286,stripe)*step(stripe,.987);
-  float light=nightWindow(vPoint,step(.66,key))*pane;
+  float light=nightWindow(faceLamp,step(.66,key))*pane;
   float bars=1.-smoothstep(.012,.019+.25*fwidth(p.x),abs(fract(p.x)-.5)-.479);
   vec3 mirror=mix(sky*vec3(.112,.359,.488),block+lit*vec3(.23,.17,.127),tower);
   diffuseColor.rgb=tint*(.128+.174*key)*bars;
@@ -565,7 +589,7 @@ const surface=surfaceSetup+`if(m==1.) {
   float slat=1.-smoothstep(.019,.044,abs(fract(p.y/4.308)-.083));
   float edge=1.-smoothstep(.002,.023,min(1.-pane,pane));
   vec3 insideLight=vec3(.78,.713,.513)*(.044+.441*slat+.172*step(.837,bay));
-  float glow=nightWindow(vPoint,smoothstep(.368,.534,k));
+  float glow=nightWindow(faceLamp,smoothstep(.368,.534,k));
   diffuseColor.rgb=tint*(.197+.218*k)*(.88-.67*edge);
   totalEmissiveRadiance=sky*mix(vec3(.051,.129,.184),vec3(.345,.581,.626),atrium)*(.878+.212*k+.611*fresnel);
   totalEmissiveRadiance+=insideLight*glow*(1.-edge)*mix(.48,.724,atrium);
@@ -583,7 +607,7 @@ const surface=surfaceSetup+`if(m==1.) {
     vec3 room=vec3(.211,.388,.548)*(.78+topLight*.44+.325*k);
     room+=vec3(.774,.689,.481)*(.542*bridge+1.042*topLight+.18*slat);
     room*=1.-max(spine*.388,rail*.382);
-    totalEmissiveRadiance+=nightWindow(vPoint,1.)*(1.-edge*.653)*room;
+    totalEmissiveRadiance+=nightWindow(faceLamp,1.)*(1.-edge*.653)*room;
   }
 } else if(m==158.){
   // Through the E5 west curtain wall, the edge-lit ceiling passes in
@@ -606,7 +630,7 @@ const surface=surfaceSetup+`if(m==1.) {
   float glass=1.-soffit;
   vec3 ground=vec3(.03,.053,.071)+ceiling*vec3(.273,.234,.145);
   vec3 wall=mix(ground,vec3(.651,.102,.042),red)*(.78+.34*key)*(1.-.731*joint);
-  vec3 room=wall*(.081+nightWindow(vPoint,1.)*.992)+vec3(.068,.776,1.)*light*(.12+nightWindow(vPoint,1.)*.878)*step(.043,az);
+  vec3 room=wall*(.081+nightWindow(faceLamp,1.)*.992)+vec3(.068,.776,1.)*light*(.12+nightWindow(faceLamp,1.)*.878)*step(.043,az);
   vec3 sky=reflection(reflected+vec3((key-.5)*.012,.005,0.));
   diffuseColor.rgb=tint*mix(.524,.103,glass);
   totalEmissiveRadiance=sky*vec3(.117,.159,.218)*(.967+.146*key+1.21*fresnel)+room*glass;
@@ -851,7 +875,7 @@ const surface=surfaceSetup+`if(m==1.) {
   float glint=pow(max(0.,dot(reflected,toSun)),320.)*(1.-twilight);
   float ceiling=smoothstep(.79,.967,fract(vPoint.y*.812));
   vec3 interior=vec3(.8,.845,.76)*(.084+.05*ceiling)*(1.-fresnel);
-  totalEmissiveRadiance+=sky*vec3(.17,.231,.29)*(.7+.81*fresnel)+glint*.823+interior*nightWindow(vPoint,1.);
+  totalEmissiveRadiance+=sky*vec3(.17,.231,.29)*(.7+.81*fresnel)+glint*.823+interior*nightWindow(faceLamp,1.);
 } else if(m==46.) {
   float gravel=texture2D(streetTex,vPoint.xz*.633).g;
   diffuseColor.rgb*=(.131+gravel*4.1)*(.755+.625*texture2D(stoneTex,vPoint.xz*.117).r);
@@ -865,7 +889,7 @@ const surface=surfaceSetup+`if(m==1.) {
     if(bound>=0.) lamp=bound;
   }
   #ifdef NIGHT_LIGHTS
-  float lit=nightLens(vPoint,3,.18).a;
+  float lit=faceLamp.a;
   #else
   float lit=1.-step(.4,abs(lamp-mod(code,4.)));
   #endif
@@ -880,7 +904,7 @@ const surface=surfaceSetup+`if(m==1.) {
   #ifdef NIGHT_LIGHTS
   vec3 head=nightLens(vPoint,4,.95).rgb;
   vec3 marker=nightLens(vPoint,5,.95).rgb;
-  totalEmissiveRadiance+=max(max(head,marker),nightFace(vPoint))*2.53;
+  totalEmissiveRadiance+=max(max(head,marker),faceLamp.rgb)*2.53;
   #else
   totalEmissiveRadiance+=tint*mix(early,1.84+running*.69,on);
   #endif
