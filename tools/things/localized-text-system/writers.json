@@ -125,7 +125,14 @@
     "src/things/reputation-and-gossip/news.ts | notify | to",
     "src/things/reputation-and-gossip/thing.ts | record | sequence",
     "src/things/reputation-and-gossip/thing.ts | record | {owner:'response',receipt:String(sequence),episode:'response/'+sequence,act:'shove', at:news.now(),public:true,reshare:false,groups:[],recording:false,subject:'player'}",
-    "src/west-lawn-game.ts | show | item.side<0?8:ball?i-1:i"
+    "src/west-lawn-game.ts | show | item.side<0?8:ball?i-1:i",
+    "src/things/crafting-interface/thing.ts | textContent | style",
+    "src/things/crafting-interface/thing.ts | present | owner",
+    "src/things/crafting-interface/thing.ts | present | owner",
+    "src/things/crafting-interface/thing.ts | show | row?.section==='Seen'?row.outline:model??(current&&modelKey(current.product,current.route))",
+    "src/things/crafting-interface/thing.ts | present | owner",
+    "src/things/crafting-interface/thing.ts | present | owner",
+    "src/things/crafting-interface/thing.ts | present | owner"
   ],
   "descriptor-relay": [
     "src/things/smoking-and-vaping/perform.ts | bindLines | original(line)",
@@ -337,7 +344,28 @@
     "src/west-mudies.ts | counter | prompt",
     "src/west-office-screen.ts | fillText | clock",
     "src/west-office-screen.ts | fillText | skyLabel(skyText)",
-    "src/west-tv.ts | fillText | text"
+    "src/west-tv.ts | fillText | text",
+    "src/things/crafting-interface/bill.ts | label | t('Automatic','Automatique')",
+    "src/things/crafting-interface/preview.ts | textContent | label",
+    "src/things/crafting-interface/preview.ts | aria-label | label",
+    "src/things/crafting-interface/preview.ts | label | t('Preview unavailable','Aperçu indisponible')",
+    "src/things/crafting-interface/preview.ts | label | t('Retry','Réessayer')",
+    "src/things/crafting-interface/preview.ts | aria-label | label",
+    "src/things/crafting-interface/thing.ts | textContent | print.detail",
+    "src/things/crafting-interface/thing.ts | aria-label | print.detail",
+    "src/things/crafting-interface/thing.ts | label | print.status",
+    "src/things/crafting-interface/thing.ts | label | print.detail",
+    "src/things/crafting-interface/thing.ts | label | t('Cancel job','Annuler le travail')",
+    "src/things/crafting-interface/thing.ts | label | t('Search designs','Rechercher un modèle')",
+    "src/things/crafting-interface/thing.ts | label | section==='Seen'?t('Seen','Déjà vu'):section==='Ready'?t('Ready','Prêt'):t('Missing','Manquant')",
+    "src/things/crafting-interface/thing.ts | label | r.name+(r.methods.length?'\\n'+r.ready+' / '+r.methods.length+t(' ready',r.ready===1?' prêt':' prêts'):'')",
+    "src/things/crafting-interface/thing.ts | label | t('No designs here','Aucun modèle ici')",
+    "src/things/crafting-interface/thing.ts | label | row.name",
+    "src/things/crafting-interface/thing.ts | label | message",
+    "src/things/crafting-interface/thing.ts | label | (confirmed&&p.route===method?'✓ ':'')+p.method+'\\n'+reason(p.reason,t)",
+    "src/things/crafting-interface/thing.ts | label | confirmed||detail.problem?current.verb:current.verb+' · '+hint",
+    "src/things/crafting-interface/thing.ts | label | t('Back to designs','Retour aux modèles')",
+    "src/things/crafting-interface/thing.ts | placeholder | t('Search','Recherche')"
   ],
   "decorative-svg": [
     "src/conditions.ts | innerHTML | symbol(sky)",
@@ -375,7 +403,8 @@
     "src/things/reputation-and-gossip/thing.ts | body | current.map(i=>i.text)",
     "src/things/ui-framework/panels.ts | textContent | image.alt",
     "src/things/ui-framework/panels.ts | title | image.title",
-    "src/things/ui-framework/panels.ts | title | item.disabled??''"
+    "src/things/ui-framework/panels.ts | title | item.disabled??''",
+    "src/things/crafting-interface/bill.ts | label | (pinned?'✓ ':'')+describe(x)+'\\n'+v.def.size.join(' × ')+' mm · '+condition+' · '+v.owner"
   ],
   "scene-lettering": [
     "tools/things/tabletop-and-bar-games-equipment/print.mjs | generator | c.fillText(text,x,y)",

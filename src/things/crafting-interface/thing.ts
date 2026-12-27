@@ -1,3 +1,5 @@
+import {verbs} from './french.ts'
+import {tracks} from './tracks.ts'
 import type {Context,Thing} from '../feature-modules/index.ts'
 import type {Inspection,Workstations} from '../crafting-system/thing.ts'
 import type {Materials} from '../crafting-materials/index.ts'
@@ -5,8 +7,10 @@ import type {Ui,Item} from '../ui-framework/index.ts'
 import {catalogue,publications,type Change,type Snapshot,type Subpage} from './index.ts'
 import {bill,reason,type Words} from './bill.ts'
 import {graphics} from '../material-library/bridge.ts'
+import {modelKey} from './model.ts'
 import {inspection} from './preview.ts'
 import {machine,type Printer} from './printer.ts'
+import {selectors} from './selector.ts'
 import {style} from './style.ts'
 
 const owner='crafting-interface',actor='player',menu='designs'
@@ -19,19 +23,22 @@ function setup(ctx:Context){
   const running=(id:string)=>machine(c,printer,id,t)
   const title=()=>t('Workbench','Établi')
   let session=0,revision=0,point:Inspection|undefined,panel:HTMLElement|undefined
-  let selected='',method='',expanded='',query='',message='',signature='',confirmed=false,painting=false
+  let selected='',method='',expanded='',query='',message='',signature='',review='',confirmed=false,painting=false
+  let opener:(()=>void)|undefined
   let working='',jobStation:string|undefined,verb='',phase='',sequence=0,progress=''
   let subpage:Subpage|undefined
   const pins=new Map<string,Record<string,string>>()
   // A method keeps its control even when a stock change moves it up or down.
   const methodId=(route:string)=>'method-'+encodeURIComponent(route)
   const read=():Snapshot=>{
-    const print=!working&&c.machines(point?.station).find(m=>m.actor===actor&&c.station(m.station)?.family==='3d-printer')
+    const print=!working&&c.machines(point?.station).find(m=>m.actor===actor&&!!c.station(m.station))
     return Object.freeze({session,revision,station:point?.station??jobStation??(print?print.station:undefined),focus:point?ui.read().focus:'',
       status:print?'running':point?confirmed?'selected':'inspecting':working?'attended':'closed',
       row:selected||undefined,phase:print?print.status:phase||undefined})
   }
   const events=publications(read)
+  const work=tracks(c,ctx.scene,events.adapters,ctx)
+  onCleanup(work.dispose)
   const preview=inspection(graphics.get(ctx.gfx)?.renderer,t,()=>paint('selection'),()=>events.emit('previewReady'))
   onCleanup(preview.reset)
   onCleanup(events.dispose)
@@ -44,7 +51,7 @@ function setup(ctx:Context){
     if(!point)return
     subpage?.leave();subpage=undefined
     preview.reset()
-    point=panel=undefined
+    point=panel=opener=undefined
     selected=method=expanded=query=message=signature=''
     pins.clear();confirmed=false
     events.emit('closed')
@@ -52,9 +59,12 @@ function setup(ctx:Context){
   function close(){ui.dismiss(owner,menu);leave()}
   onCleanup(ui.register(owner,{id:menu,title:title(),kind:'menu',slot:'menu',capture:'blocking',close:leave,
     keys(e){
-      if(!subpage||e.code!=='Escape')return false
+      if(e.code!=='Escape'||!subpage&&!opener)return false
       e.preventDefault();e.stopImmediatePropagation()
-      if(!e.repeat)back()
+      if(!e.repeat){
+        if(subpage)back()
+        else if(opener){const restore=opener;close();restore()}
+      }
       return true
     }}))
   onCleanup(ui.register(owner,{id:'job',title:title(),kind:'hud',slot:'action',capture:'passive'}))
@@ -81,7 +91,7 @@ function setup(ctx:Context){
   }
   function snapshot(){
     const station=point!.station
-    const rows=catalogue(c,station,query,t('Unidentified design','Modèle non identifié'),pins,preview.handles())
+    const rows=catalogue(c,station,query,t('Unidentified design','Modèle non identifié'),pins,preview.handles(),document.documentElement.lang==='fr-CA')
     const row=rows.find(r=>r.key===selected)??rows[0]
     choose(row?.key??'')
     const current=row?.methods.find(p=>p.route===method)??row?.methods[0]
@@ -90,7 +100,10 @@ function setup(ctx:Context){
     if(method)pins.set(method,exact)
     const detail=current&&bill(c,materials,station,current,exact,expanded,t,events.adapters(),printer)
     const serial=c.nextStart(actor)
-    const pair=!!row&&innerWidth>=820&&Math.min(innerWidth-24,ui.tokens().safe?.width??innerWidth)>=796
+    // Touch HUD reservations are hidden behind a blocking dialog. Use
+    // the same actual insets as its CSS for the two-column breakpoint.
+    const room=getComputedStyle(document.documentElement).getPropertyValue('--workbench-space')
+    const pair=!!row&&innerWidth>=820&&(parseFloat(room)||ui.tokens().safe?.width||innerWidth-24)>=796
     const key=JSON.stringify([serial,rows,detail?.signature,document.documentElement.lang,pair])
     return {rows,row,current,detail,key,serial,pair}
   }
@@ -136,9 +149,11 @@ function setup(ctx:Context){
       return
     }
     const priorMethod=method
-    const {rows,row,current,detail,key,pair}=snapshot()
+    const {rows,row,current,detail,key,pair,serial}=snapshot()
     if(change==='changed'&&signature===key)return
-    if(change==='changed')message=priorMethod&&current?reason('stale',t):''
+    const nextReview=JSON.stringify([serial,detail?.review])
+    if(change==='changed'&&nextReview!==review)message=priorMethod&&current?reason('stale',t):''
+    review=nextReview
     signature=key
     const items:Item[]=[{id:'search',type:'field',label:t('Search designs','Rechercher un modèle'),value:query,
       command:e=>{query=String(e.value??'');message='';paint('selection','search')}}]
@@ -150,7 +165,7 @@ function setup(ctx:Context){
         section=r.section
         items.push({id:'section-'+section,type:'heading',label:section==='Seen'?t('Seen','Déjà vu'):section==='Ready'?t('Ready','Prêt'):t('Missing','Manquant')})
       }
-      items.push({id:rowId(r.key),label:r.name+(r.methods.length?'\n'+r.ready+' / '+r.methods.length+t(' ready',' prêts'):''),
+      items.push({id:rowId(r.key),label:r.name+(r.methods.length?'\n'+r.ready+' / '+r.methods.length+t(' ready',r.ready===1?' prêt':' prêts'):''),
         command:()=>{choose(r.key);paint('selection',r.methods.length?methodId(r.methods.find(p=>p.route===method)?.route??r.methods[0].route):rowId(r.key))}})
     }
     if(!rows.length)items.push({id:'empty',type:'text',label:t('No designs here','Aucun modèle ici')})
@@ -159,7 +174,7 @@ function setup(ctx:Context){
     const split=items.length
     if(row)items.push({id:'result',type:'heading',label:row.name})
     const model=current&&events.adapters().map(a=>a.model?.(current.product,current.route)).find(Boolean)
-    items.push(...preview.show(row?.section==='Seen'?row.outline:model??current?.product,detail?.colour))
+    items.push(...preview.show(row?.section==='Seen'?row.outline:model??(current&&modelKey(current.product,current.route)),detail?.colour))
     if(message&&row)items.push({id:'notice',type:'text',label:message})
     if(current&&detail){
       for(const p of row.methods){
@@ -183,7 +198,10 @@ function setup(ctx:Context){
       items.push({id:'start',label:confirmed||detail.problem?current.verb:current.verb+' · '+hint,
         disabled:!confirmed?hint:detail.problem,command:activate})
       items.push({id:'back',label:t('Back to designs','Retour aux modèles'),feedback:'back',
-        command:()=>{confirmed=false;expanded='';paint('selection',rowId(row.key))}})
+        command:()=>{
+          if(opener){const back=opener;close();back();return}
+          confirmed=false;expanded='';paint('selection',rowId(row.key))
+        }})
     }
     painting=true
     try{
@@ -202,7 +220,7 @@ function setup(ctx:Context){
           root.classList.add('workbench');root.classList.toggle('pair',pair)
           const list=root.querySelector<HTMLElement>('div.ui-list')!
           const input=list.querySelector('input')!
-          input.placeholder=items[0].label
+          input.placeholder=t('Search','Recherche')
           if(pair&&!root.querySelector('.workbench-detail')){
             const aside=document.createElement('div')
             aside.className='ui-list workbench-detail'
@@ -235,6 +253,7 @@ function setup(ctx:Context){
     }finally{painting=false}
   }
   function update({dt=0}={}){
+    work.draw()
     if(point)try{paint('changed')}catch{close();events.emit('refused')}
     if(point)preview.tick(dt)
     if(!working){
@@ -251,7 +270,7 @@ function setup(ctx:Context){
     }
     const job=c.job(working)
     if(!job)return
-    const value=verb+(phase==='recover'&&c.machines(jobStation).some(j=>j.id===working)?t(' · Filament deposited',' · Filament déposé'):phase==='recover'?t(' · Recovery',' · Retour'):'')+' · '+job.remaining.toLocaleString(t('en-CA','fr-CA'),{minimumFractionDigits:1,maximumFractionDigits:1})+' s'
+    const value=verb+(phase==='recover'&&jobStation&&c.station(jobStation)?.family==='3d-printer'&&c.machines(jobStation).some(j=>j.id===working)?t(' · Filament deposited',' · Filament déposé'):phase==='recover'?t(' · Recovery',' · Retour'):'')+' · '+job.remaining.toLocaleString(t('en-CA','fr-CA'),{minimumFractionDigits:1,maximumFractionDigits:1})+' s'
     if(progress===value)return
     progress=value
     ui.present(owner,'job',{title:value,revision:++revision,progress:job.progress})
@@ -263,6 +282,7 @@ function setup(ctx:Context){
       working=e.job;phase=e.type;jobStation=e.station
       const [id,key]=JSON.parse(e.route)
       verb=c.requirement(actor,e.route)?.known==='known'?c.result(id)?.routes.find(r=>r.id===key)?.verb??title():t('Trial','Essai')
+      verb=t(verb,verbs[verb]??verb)
       events.emit('started')
     }else if(e.job===working){
       phase=e.type
@@ -271,8 +291,7 @@ function setup(ctx:Context){
         ui.dismiss(owner,'job')
       }
       events.emit('changed')
-    }else if(['running','paused','resumed','clearance','cancel','result'].includes(e.type)&&e.station&&
-      c.station(e.station)?.family==='3d-printer')events.emit('changed')
+    }else if(['running','paused','resumed','clearance','cancel','result'].includes(e.type)&&e.station&&c.station(e.station))events.emit('changed')
   }))
   // Ui also offers numeric shortcuts by calling button.click(). An irreversible
   // operation accepts only the native click from pointer, keyboard or accessibility.
@@ -293,16 +312,36 @@ function setup(ctx:Context){
   window.addEventListener('blur',close,{signal})
   window.addEventListener('pagehide',close,{signal})
   document.addEventListener('visibilitychange',()=>{if(document.hidden)close()},{signal})
-  onCleanup(c.bindWorkbench({inspect:title,open(at){
+  function open(at:Inspection){
     if(point||signal.aborted)return
     point=at;session++
     const preferred=c.selection(actor,at.station)
     if(preferred){selected=JSON.parse(preferred)[0];method=preferred}
     try{paint('opened')}catch{close();events.emit('refused')}
-  },change:update}))
+  }
+  onCleanup(c.bindWorkbench({inspect:title,open,change:update}))
+  selectors.set(c,(station,handle,back)=>{
+    const s=c.station(station)
+    if(!s||signal.aborted||point)return false
+    function valid(){
+      if(signal.aborted||c.station(station)!==s)return false
+      const {x,y,z}=ctx.player
+      const live=ctx.controls.arbitration?.service.resolve({...handle.view,feet:{x,y,z}}).interact
+      const a=c.availability(actor,station)
+      return !!(a?.open&&a.permitted&&live?.key===handle.winner.key&&live.owner===handle.winner.owner)
+    }
+    queueMicrotask(()=>{
+      if(point||!valid())return
+      opener=back
+      open({station,valid,confirm:(plan,serial)=>valid()&&plan.station===station&&plan.actor===actor&&serial===c.nextStart(actor)?
+        c.start(plan,serial):{status:'refused',reason:'stale'}})
+    })
+    return true
+  })
+  onCleanup(()=>selectors.delete(c))
   onCleanup(close)
   if(['localhost','127.0.0.1'].includes(location.hostname)&&location.search.includes('qa')){
-    Object.assign(window,{workbenchQA:{service:events.service,update,...preview.qa}})
+    Object.assign(window,{workbenchQA:{service:events.service,update,track:work.draw,tools:async()=>{await work.ready()},audit:()=>({tracks:work.count(),preview:preview.qa.seekPreview(0)}),...preview.qa}})
     onCleanup(()=>Reflect.deleteProperty(window,'workbenchQA'))
   }
   return {service:events.service,update}

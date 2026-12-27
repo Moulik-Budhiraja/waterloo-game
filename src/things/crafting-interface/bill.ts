@@ -1,3 +1,5 @@
+import {finishColour} from './finish.ts'
+import {stockNames,leads,terms} from './french.ts'
 import type {Crafting,Eligible,Preview,Slot} from '../crafting-system/index.ts'
 import type {Materials} from '../crafting-materials/index.ts'
 import {sourceTitle} from '../crafting-materials/rows.ts'
@@ -19,10 +21,11 @@ export function reason(code:string|undefined,t:Words){
   return code?reasons[code]??code.replaceAll('-',' '):t('Ready','Prêt')
 }
 
-function limits(slot:Slot){
+function limits(slot:Slot,t:Words){
   return Object.entries(slot.require).map(([k,v])=>{
-    const name=k.replaceAll('_',' ')
-    return typeof v==='object'?[v.min!==undefined?name+' ≥ '+v.min:'',v.max!==undefined?name+' ≤ '+v.max:''].filter(Boolean).join(', '):name+' '+v
+    const name=t(k.replaceAll('_',' '),terms[k]??k)
+    const value=String(v)
+    return typeof v==='object'?[v.min!==undefined?name+' ≥ '+v.min:'',v.max!==undefined?name+' ≤ '+v.max:''].filter(Boolean).join(', '):name+' '+t(value,(k==='form'?stockNames[value]:terms[value])??value)
   }).join(' · ')
 }
 
@@ -31,12 +34,16 @@ export function bill(c:Crafting,materials:Materials,station:string,p:Preview,pin
   const actor='player',items:Item[]=[],actions=new Map<string,()=>void>()
   const product=c.result(p.product)!,route=product.routes.find(r=>r.id===JSON.parse(p.route)[1])!
   const stock=c.eligible(actor,station)??[],available=c.availability(actor,station)!
+  const term=(id:string)=>t(id.replaceAll('-',' '),terms[id]??id.replaceAll('-',' '))
   const locale=t('en-CA','fr-CA'),seconds=(n:number)=>n.toLocaleString(locale,{minimumFractionDigits:1,maximumFractionDigits:1})+' s'
   const money=(cents:number)=>(cents/100).toLocaleString(locale,{style:'currency',currency:'CAD',currencyDisplay:'code'})
   const practice=c.practice(actor,route.discipline)
   const rows=new Map(stock.map(s=>[s.unit.id,s]))
   const place=({unit:v}:Eligible)=>v.holder?t('Carried','Sur soi'):'parent' in v.place?t('Station','Poste'):t('Nearby','À proximité')
-  const name=({unit:v}:Eligible)=>c.material(v.def.kind)?.name??v.def.kind
+  const name=({unit:v}:Eligible)=>{
+    const en=c.material(v.def.kind)?.name??v.def.kind
+    return t(en,stockNames[v.def.kind]??en)
+  }
   const describe=(unit:Eligible)=>{
     const {unit:v,right}=unit
     const peers=stock.filter(x=>place(x)===place(unit)&&x.unit.def.kind===v.def.kind).map(x=>x.unit.id).sort()
@@ -56,20 +63,21 @@ export function bill(c:Crafting,materials:Materials,station:string,p:Preview,pin
   const loss=p.units.find(u=>u.slot===route.loss),mass=loss&&rows.get(loss.id)?.unit.gross
   const text=(id:string,label:string)=>items.push({id,label,type:'text'})
   if(p.plan&&!problem){
-    text('estimate',seconds(p.seconds)+'   ·   '+p.grade+' '+p.quality+'/100   ·   '+p.waste+' g '+t('waste','de déchets')+
-      '\n'+p.failure+'% '+t('failure','d’échec')+'   ·   '+t('Lose ','Perte de ')+p.loss+(mass?' ('+mass+' g)':''))
+    text('estimate',seconds(p.seconds)+'   ·   '+term(p.grade)+' '+p.quality+'/100   ·   '+p.waste+' g '+t('waste','de déchets')+
+      '\n'+p.failure+'% '+t('failure','d’échec')+'   ·   '+t('Lose ','Perte de ')+t(p.loss,stockNames[route.loss.replace(/-\d+$/,'')]??p.loss)+(mass?' ('+mass+' g)':''))
   }else text('estimate',problem??reason('stock',t))
   for(const [i,slot] of route.slots.entries()){
     const match=p.units.find(u=>u.slot===slot.id),unit=match&&rows.get(match.id)
     const options=supplied.status==='incomplete'?supplied.missing.find(m=>m.slot===slot.id)?.options:undefined
     const hint=adapters.map(a=>a.source?.(p.route,slot.id)).find(s=>s!==undefined)??
-      (options?.length?[...new Set(options.flatMap(o=>o.sources))].map(id=>phrase(sourceTitle(id))).join(' / '):slot.source)
+      (options?.length?[...new Set(options.flatMap(o=>o.sources))].map(id=>phrase(sourceTitle(id))).join(' / '):t(slot.source,leads[slot.source]??slot.source))
     const open=slot.id===expanded
-    const head=unit?describe(unit):slot.name+' · '+t('Missing 1','Manque 1')+'\n'+(hint||t('Source unknown','Source inconnue'))
+    const part=t(slot.name,stockNames[String(slot.require.form)]??stockNames[slot.id.replace(/-\d+$/,'')]??slot.name)
+    const head=unit?describe(unit):part+' · '+t('Missing 1','Manque 1')+'\n'+(hint||t('Source unknown','Source inconnue'))
     const label=(open?'− ':'+ ')+head+(pins[slot.id]?'  ◆ '+t('Pinned','Épinglé'):'')
     items.push({id:'slot-'+i,label})
     if(!open)continue
-    text('limits-'+i,slot.name+' · '+(unit?'1/1':'0/1')+' · '+(slot.retain?t('Retained','Conservé'):t('Consumed','Consommé'))+'\n'+limits(slot))
+    text('limits-'+i,part+' · '+(unit?'1/1':'0/1')+' · '+(slot.retain?t('Retained','Conservé'):t('Consumed','Consommé'))+'\n'+limits(slot,t))
     const auto='auto-'+i
     items.push({id:auto,label:t('Automatic','Automatique'),type:'toggle',value:!pins[slot.id]})
     actions.set(auto,()=>{delete pins[slot.id]})
@@ -88,16 +96,19 @@ export function bill(c:Crafting,materials:Materials,station:string,p:Preview,pin
   }
   const tools=route.needs.map(n=>{
     const level=Math.max(0,...available.tools.filter(v=>v.capability===n.capability).map(v=>v.level))
-    return n.capability+' '+level+' / '+n.level+' '+t('required','requis')+(n.covers?' · '+n.covers:'')
+    return term(n.capability)+' '+level+' / '+n.level+' '+t('required','requis')+(n.covers?' · '+t(n.covers,stockNames[n.covers.replace(/-\d+$/,'')]??term(n.covers)):'')
   })
-  const title=c.station(station)!.family.replaceAll('-',' ')
+  const title=term(c.station(station)!.family)
   const owned=p.units.every(u=>rows.get(u.id)?.unit.owner===actor)
   text('tools',title+' · '+tools.join(', ')+'\n'+t('Skill ','Niveau ')+p.skill+'/10 · '+t('Practice ','Pratique ')+p.points+'/100 · '+
     (practice.toNext?'+'+practice.toNext+' '+t('to next','avant le suivant'):t('Maximum','Maximum')))
-  text('output',product.name+' · '+product.def.mass+' g · '+product.def.size.join(' × ')+' mm\n'+
+  text('output',p.name+' · '+product.def.mass+' g · '+product.def.size.join(' × ')+' mm\n'+
     (product.output==='bay'?t('Vehicle bay','Baie'):t('Output shelf','Tablette de sortie'))+' · '+
     (p.machine?t('Setup ','Préparation ')+seconds(.6)+' + '+seconds(p.seconds-.6):p.strokes+' × '+seconds(.6))+
     '\n'+(details??(owned?t('Own stock','Stock personnel'):t('Third-party stock','Stock de tiers')))+
     (quote?' · '+money(quote.cents):'')+(available.deposit!==undefined?' · '+t('Refundable deposit ','Dépôt remboursable ')+money(available.deposit):''))
-  return {items,actions,problem,matching,colour:quote?.colour,signature:JSON.stringify([p,quote,available,pins,matching,items,stock.map(({unit:v,right})=>[v.id,v.revision,right])])}
+  const first=rows.get(p.units[0]?.id)?.unit.def.kind
+  const colour=quote?.colour??finishColour(p.product,route,first?c.material(first):undefined)
+  const review=JSON.stringify([{...p,name:undefined,method:undefined,verb:undefined},quote,available,pins,matching,stock.map(({unit:v,right})=>[v.id,v.revision,right])])
+  return {items,actions,problem,matching,colour,review,signature:JSON.stringify([review,items])}
 }

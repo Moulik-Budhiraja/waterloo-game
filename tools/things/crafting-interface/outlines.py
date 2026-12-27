@@ -13,6 +13,7 @@ for key, path, names in [
     ('01', 'electronics-bench/instruments', ['case', 'light', 'switchcap']),
     ('02', '3d-printing/filament', ['clip']),
     ('03', 'makerspace-equipment/bench/sedra-l0', ['part__spoon__workshop__l0']),
+    ('04', 'electronics-bench/instruments', ['frame', 'rim', 'needle', 'trigger', 'motor']),
 ]:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=str(root / (path + '.glb')))

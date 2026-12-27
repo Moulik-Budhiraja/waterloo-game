@@ -1,3 +1,4 @@
+import {coverage} from './coverage.mjs'
 import assert from 'node:assert/strict'
 import {once} from 'node:events'
 import {spawn,execFileSync} from 'node:child_process'
@@ -15,7 +16,7 @@ export async function replay(page,out,only='123'){
   const write=(name,value)=>writeFileSync(resolve(out,name+'.json'),JSON.stringify(value,null,2)+'\n')
   const call=(name,...args)=>page.evaluate(([name,args])=>workbenchQA[name](...args),[name,args])
   page.setDefaultTimeout(4000)
-  if(!/[1234s]/.test(only))return print(page,out,only)
+  if(!/[1234s7890]/.test(only))return print(page,out,only)
   const first=await page.evaluate(install,{player:engWorld(-20.759,52.5),yaw:engYaw})
   write('setup',first);console.log('Setup',first)
   let variant=0
@@ -216,6 +217,7 @@ export async function replay(page,out,only='123'){
     assert.equal((await record('collected')).held.filter(kind=>kind==='bike-tail-light').length,1)
     await images('collected')
   })
+  if(/[7890]/.test(only))await coverage(page,out,only,{call,images,reset,key,button})
   if(only.includes('4'))await inspect(page,out,{call,images,reset,key,button})
   if(only.includes('4')||only.includes('s'))await spoon(page,{call,images})
   if(/[56cp]/.test(only)){
@@ -227,11 +229,11 @@ export async function replay(page,out,only='123'){
 }
 
 async function main(){
-  assert(['1','2'].includes(process.argv[2]))
+  assert(['1','2','3'].includes(process.argv[2]))
   const out=resolve(process.argv[3])
   assert(!out.startsWith(process.cwd()+sep)&&out!==process.cwd())
   mkdirSync(out,{recursive:true})
-  const checks=execFileSync(process.execPath,['--test','src/things/crafting-interface/workbench.test.mjs'])
+  const checks=execFileSync(process.execPath,['--test','src/things/crafting-interface/workbench.test.mjs',...(process.argv[2]==='3'?['src/things/crafting-interface/coverage.test.mjs']:[])])
   writeFileSync(resolve(out,'detached.txt'),checks)
   await withViewBuild(out,async root=>{
     const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
@@ -239,14 +241,18 @@ async function main(){
     try{
       const [line]=await once(server.stdout,'data')
       browser=await chromium.launch({channel:'chrome',args:['--mute-audio']})
-      const page=await browser.newPage({viewport:{width:960,height:540},hasTouch:false,deviceScaleFactor:1,locale:'en-CA',timezoneId:'America/Toronto'})
-      const date=new Date('2026-10-06T16:00:00Z')
-      await page.clock.setFixedTime(date)
-      await page.route('**/conditions',r=>r.fulfill({json:{clock:+date,report:null,stale:false}}))
-      await page.addInitScript(()=>{let s=37;Math.random=()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296)})
-      await page.goto(line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa#platform5')
-      await page.waitForFunction(()=>window.walk?.things.ready&&document.body.classList.contains('ready')&&+getComputedStyle(document.querySelector('#loading')).opacity===0)
-      await replay(page,out,process.argv[4]??(process.argv[2]==='2'?'123456':'123'))
+      const groups=process.argv[4]?[process.argv[4]]:process.argv[2]==='3'?['123','4056','9087']:process.argv[2]==='2'?['123','456']:['123']
+      for(const group of groups){
+        const page=await browser.newPage({viewport:{width:960,height:540},hasTouch:false,deviceScaleFactor:1,locale:'en-CA',timezoneId:'America/Toronto'})
+        const date=new Date('2026-10-06T16:00:00Z')
+        await page.clock.setFixedTime(date)
+        await page.route('**/conditions',r=>r.fulfill({json:{clock:+date,report:null,stale:false}}))
+        await page.addInitScript(()=>{let s=37;Math.random=()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296)})
+        await page.goto(line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa#platform5')
+        await page.waitForFunction(()=>window.walk?.things.ready&&document.body.classList.contains('ready')&&+getComputedStyle(document.querySelector('#loading')).opacity===0)
+        await replay(page,out,group)
+        await page.close()
+      }
     }finally{await browser?.close();server.kill()}
   })
 }
