@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {registerHooks} from 'node:module'
-import {contextDisposals,packedUniforms,restoreDisposals} from '../tools/three-disposals.mjs'
+import {contextDisposals,fixturePrograms,packedUniforms,restoreDisposals} from '../tools/three-disposals.mjs'
 import {build} from 'esbuild'
 
 const entry=import.meta.resolve('three')
@@ -137,8 +137,45 @@ test('resource callbacks follow two restorations and dispose only the live uploa
 })
 
 test('adapter rejects an unexpected dependency change',()=>{
+  assert.throws(()=>fixturePrograms(source.replace('materialProperties.instancing = parameters.instancing;', '')),/fixture adapter/)
   assert.throws(()=>restoreDisposals(source.replace('function WebGLGeometries(', 'function Renamed(')),/disposal adapter/)
   assert.throws(()=>packedUniforms(source.replace('gl.bufferData( gl.UNIFORM_BUFFER, size','gl.bufferData( gl.UNIFORM_BUFFER, bytes')),/block adapter/)
+})
+
+test('one material can switch programs across instanced batches and after context restoration',()=>{
+  const d=device(),r=d.renderer,camera=new T.PerspectiveCamera(),scene=new T.Scene()
+  const g=new T.BoxGeometry(),m=new T.MeshLambertMaterial(),batch=new T.InstancedMesh(g,m,1)
+  const wall=new T.Mesh(g,m)
+  batch.frustumCulled=wall.frustumCulled=false
+  camera.position.z=5
+  const compiled=[]
+  m.fixturesOnly=o=>o.userData.small
+  m.onBeforeCompile=s=>compiled.push(s.fixturesOnly)
+  const draw=o=>{
+    scene.clear().add(o)
+    r.render(scene,camera)
+    return r.properties.get(m).currentProgram
+  }
+  for(let round=0;round<2;round++){
+    if(round){d.lose();d.restore()}
+    compiled.length=0
+    scene.clear().add(batch)
+    batch.userData.small=true
+    r.compile(scene,camera)
+    const small=draw(batch)
+    batch.userData.small=false
+    const full=draw(batch)
+    assert.notEqual(full,small)
+    batch.userData.small=true
+    assert.equal(draw(batch),small)
+    wall.userData.small=true
+    const plain=draw(wall)
+    assert.notEqual(plain,full)
+    assert.notEqual(plain,small)
+    assert.equal(draw(batch),small)
+    assert.deepEqual(compiled,[true,false,false])
+  }
+  batch.dispose();m.dispose();g.dispose();r.dispose()
 })
 
 test('built-in tile materials share one packed upload until the graphics context changes',()=>{

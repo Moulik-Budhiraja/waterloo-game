@@ -18,6 +18,27 @@ export function packedUniforms(source){
   return source
 }
 
+// One wall material serves both static geometry and many instanced batches.
+// Select the smaller program during precompilation as well as drawing. The
+// same material can switch between layouts without a material version bump.
+export function fixturePrograms(source){
+  function replace(fragment,replacement){
+    if(source.split(fragment).length!==2)throw Error('Check the Three.js fixture adapter at '+fragment)
+    source=source.replace(fragment,replacement)
+  }
+  replace('const programCacheKey = programCache.getProgramCacheKey( parameters );',`
+    parameters.fixturesOnly = parameters.instancing && material.fixturesOnly?.(object) === true;
+    const programCacheKey = programCache.getProgramCacheKey( parameters ) + ( parameters.fixturesOnly ? ',fixtures' : '' );`)
+  replace('materialProperties.instancing = parameters.instancing;',
+    '$& materialProperties.fixturesOnly = parameters.fixturesOnly;')
+  replace('} else if ( object.isInstancedMesh && materialProperties.instancing === false ) {',`
+    } else if ( object.isInstancedMesh && material.fixturesOnly &&
+        material.fixturesOnly(object) !== materialProperties.fixturesOnly ) {
+      needsProgramChange = true;
+    $&`)
+  return source
+}
+
 // Three r180 replaces its WebGL managers on context restoration, but the
 // resource listeners otherwise keep the retired managers and GL handles.
 // Bind the listener once per renderer and route only to the live manager.
@@ -124,7 +145,7 @@ export function contextDisposals(){
     build.onLoad({filter:/three\/build\/three\.module\.js$/},({path})=>{
       const {version}=JSON.parse(readFileSync(resolve(path,'../../package.json'),'utf8'))
       if(version!=='0.180.0')throw Error('Check the Three.js disposal adapter for '+version)
-      return {contents:packedUniforms(restoreDisposals(readFileSync(path,'utf8'))),loader:'js'}
+      return {contents:fixturePrograms(packedUniforms(restoreDisposals(readFileSync(path,'utf8')))),loader:'js'}
     })
   }}
 }

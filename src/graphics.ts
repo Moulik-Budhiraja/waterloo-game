@@ -1,5 +1,6 @@
 import {pavingMasks} from './paving-rings.ts'
 import {wetReceiver} from './things/wet-reflections-at-night/stage.ts'
+import {fixturesOnly} from './fixture-surfaces.ts'
 import {surfaceLayers} from './surface-layers.ts'
 import {loadSheet} from './texture-blocks.ts'
 import {rigidSurface} from './things/level-of-detail/clip.ts'
@@ -173,75 +174,11 @@ vec3 reflected=reflect(-viewDir,n);
 vec3 tint=diffuseColor.rgb;
 `
 const barkFinish='diffuseColor.rgb*=barkAt(p*vec2(.77,.42)).rgb*4.4;'
-const surface=surfaceSetup+`vec4 faceLamp=surfaceLens(vPoint,m);
-if(m==1.) {
-  diffuseColor.rgb*=texture2D(brickTex,p*.26).rgb*1.90;
-} else if(m==2.) {
-  diffuseColor.rgb*=texture2D(stoneTex,p*.4).rgb*1.76;
-  diffuseColor.rgb*=.93+.16*texture2D(streetTex,p*.081).g;
-} else if(m==73.) {
-  // Cast walls show the horizontal shutter joints and a regular set
-  // of recessed tie holes, even on the inclined stair stringers.
-  vec2 wall=vec2(p.x,vPoint.y);
-  vec2 st=wall/vec2(.61,.407);
-  vec2 delta=(fract(st)-.5)*vec2(.61,.407);
-  vec2 aa=max(.0012*vec2(1.),.7*fwidth(wall));
-  float joint=1.-smoothstep(.0024-aa.y,.003+aa.y,.2035-abs(delta.y));
-  float pit=length(delta);
-  float catchLight=smoothstep(.012-aa.x,.018+aa.x,pit);
-  float relief=.693+.535*texture2D(stoneTex,wall*.335).r;
-  float pattern=noise21(vec2(floor(st.x*.25),floor(st.y)));
-  diffuseColor.rgb*=relief*(.951+.098*pattern);
-  diffuseColor.rgb*=1.-.59*joint*(1.-smoothstep(.002,.031,aa.y));
-  diffuseColor.rgb*=1.-(.805-.16*step(.0,delta.y))*(1.-catchLight)*(1.-smoothstep(.008,.047,aa.x));
-} else if(m==74.) {
-  vec2 grit=p*125.;
-  float chip=noise21(floor(grit));
-  float fade=smoothstep(.18,1.56,max(fwidth(grit.x),fwidth(grit.y)));
-  float aggregate=texture2D(stoneTex,p*1.62).r;
-  diffuseColor.rgb*=(.541+.853*aggregate)*mix(.432+1.137*chip,1.,fade);
-  totalEmissiveRadiance+=vec3(.048,.041,.033)*fresnel;
-} else if(m==3.||m==12.) {
-  float pane=noise21(floor(p*vec2(.62,.275)));
-  vec2 unit=fract(p*vec2(.62,.275));
-  float trim=smoothstep(.002,.021,min(min(1.-unit.x,unit.x),min(1.-unit.y,unit.y)));
-  vec3 sky=reflection(reflected+vec3((pane-.5)*.023,.012*sin(p.x*1.7),0.));
-  vec3 frame=vec3(.033,.051,.061);
-  vec3 glass=sky*(.29+.4*fresnel)*vec3(.73,.91,1.);
-  float shade=(.68+.32*pane)*(.86+.14*unit.y);
-  float blind=step(.74,pane)*step(.6,unit.y);
-  vec3 room=mix(tint*(.43+.31*pane),vec3(.43,.397,.32)*(.58+.42*step(.42,fract(50.*unit.y))),blind);
-  float led=step(.95,pane)*step(.982,fract(unit.y*3.+viewDir.y))*.34;
-  if(m==12.) {
-    float paneW=abs(unit.x-.5);
-    float bar=smoothstep(.265,.3,abs(unit.y-.5));
-    float reveal=mix(1.-bar,0.,step(.47,paneW));
-    glass=mix(tint*.84,glass+room*.49,reveal);
-    trim=1.; room=mix(tint,room,reveal);
-  }
-  float corner=dot(vPoint.xz,vec2(n.z,-n.x))-p.x;
-  float litBay=noise21(floor(p*vec2(.31,.275))+floor(vec2(.35*corner,.53*(vPoint.y-p.y))+.197));
-  float litStrip=1.-smoothstep(.8,.98,unit.y);
-  vec3 warm=mix(vec3(1.,.594,.254),vec3(.84,.872,.831),smoothstep(.41,.87,pane));
-  #ifdef NIGHT_LIGHTS
-  float glow=nightWindow(faceLamp,step(.52,litBay)*(.31+.42*litBay))*(1.-.72*blind)*(.43+.57*litStrip);
-  #else
-  float glow=twilight*step(.52,litBay)*(.31+.42*litBay)*(1.-.72*blind)*(.43+.57*litStrip);
-  #endif
-  glass+=warm*glow*trim*(.48+.52*unit.y);
-  diffuseColor.rgb=room*shade*.55;
-  totalEmissiveRadiance+=mix(frame,glass*shade+vec3(led,led*.88,led*.67),trim);
-} else if(m==4.||m==16.) {
-  diffuseColor.rgb*=texture2D(streetTex,p*(m==9.?.95:.19)).rgb*3.1;
-
-} else if(m==5.) {
-  ${barkFinish}
-} else if(m==6.){
-  vec2 s=fract(p*1.64);
-  float dark=smoothstep(.0,.019,min(min(s.x,s.y),min(1.-s.x,1.-s.y)));
-  diffuseColor.rgb*=terrazzoAt(p*.59).rgb*2.32*(.80+.20*dark)*(.92+.12*noise21(floor(p*1.64)));
-  totalEmissiveRadiance+=.039*tint+.031*fresnel;
-} else if(m==7.){
+const faceSetup=surfaceSetup+`vec4 faceLamp=surfaceLens(vPoint,m);
+`
+// Keep the same finishes in both programs. Furniture and railings don't
+// need the dozens of building facades compiled for each instance layout.
+const fixtureFinishes=`if(m==7.){
   float grain=counterAt(p.yx*vec2(.97,.43)).g;
   diffuseColor.rgb*=.33+1.61*grain;
 } else if(m==9.||m==22.) {
@@ -318,7 +255,80 @@ if(m==1.) {
   #else
   totalEmissiveRadiance+=tint*vec3(1.,.82,.57)*(.79*twilight);
   #endif
-} else if(m==179.) {
+}`
+const tileFinish=`if(m==20.) {
+  diffuseColor.rgb*=.68+.78*terrazzoAt(p*.41).rgb;
+}`
+const edgeStone=`if(m==2.) {
+  diffuseColor.rgb*=texture2D(stoneTex,p*.4).rgb*1.76;
+  diffuseColor.rgb*=.93+.16*texture2D(streetTex,p*.081).g;
+}`
+const fixtureShader=faceSetup+edgeStone+' else '+fixtureFinishes+' else '+tileFinish+'\n'
+const surface=faceSetup+`if(m==1.) {
+  diffuseColor.rgb*=texture2D(brickTex,p*.26).rgb*1.90;
+} else ${edgeStone} else if(m==73.) {
+  // Cast walls show the horizontal shutter joints and a regular set
+  // of recessed tie holes, even on the inclined stair stringers.
+  vec2 wall=vec2(p.x,vPoint.y);
+  vec2 st=wall/vec2(.61,.407);
+  vec2 delta=(fract(st)-.5)*vec2(.61,.407);
+  vec2 aa=max(.0012*vec2(1.),.7*fwidth(wall));
+  float joint=1.-smoothstep(.0024-aa.y,.003+aa.y,.2035-abs(delta.y));
+  float pit=length(delta);
+  float catchLight=smoothstep(.012-aa.x,.018+aa.x,pit);
+  float relief=.693+.535*texture2D(stoneTex,wall*.335).r;
+  float pattern=noise21(vec2(floor(st.x*.25),floor(st.y)));
+  diffuseColor.rgb*=relief*(.951+.098*pattern);
+  diffuseColor.rgb*=1.-.59*joint*(1.-smoothstep(.002,.031,aa.y));
+  diffuseColor.rgb*=1.-(.805-.16*step(.0,delta.y))*(1.-catchLight)*(1.-smoothstep(.008,.047,aa.x));
+} else if(m==74.) {
+  vec2 grit=p*125.;
+  float chip=noise21(floor(grit));
+  float fade=smoothstep(.18,1.56,max(fwidth(grit.x),fwidth(grit.y)));
+  float aggregate=texture2D(stoneTex,p*1.62).r;
+  diffuseColor.rgb*=(.541+.853*aggregate)*mix(.432+1.137*chip,1.,fade);
+  totalEmissiveRadiance+=vec3(.048,.041,.033)*fresnel;
+} else if(m==3.||m==12.) {
+  float pane=noise21(floor(p*vec2(.62,.275)));
+  vec2 unit=fract(p*vec2(.62,.275));
+  float trim=smoothstep(.002,.021,min(min(1.-unit.x,unit.x),min(1.-unit.y,unit.y)));
+  vec3 sky=reflection(reflected+vec3((pane-.5)*.023,.012*sin(p.x*1.7),0.));
+  vec3 frame=vec3(.033,.051,.061);
+  vec3 glass=sky*(.29+.4*fresnel)*vec3(.73,.91,1.);
+  float shade=(.68+.32*pane)*(.86+.14*unit.y);
+  float blind=step(.74,pane)*step(.6,unit.y);
+  vec3 room=mix(tint*(.43+.31*pane),vec3(.43,.397,.32)*(.58+.42*step(.42,fract(50.*unit.y))),blind);
+  float led=step(.95,pane)*step(.982,fract(unit.y*3.+viewDir.y))*.34;
+  if(m==12.) {
+    float paneW=abs(unit.x-.5);
+    float bar=smoothstep(.265,.3,abs(unit.y-.5));
+    float reveal=mix(1.-bar,0.,step(.47,paneW));
+    glass=mix(tint*.84,glass+room*.49,reveal);
+    trim=1.; room=mix(tint,room,reveal);
+  }
+  float corner=dot(vPoint.xz,vec2(n.z,-n.x))-p.x;
+  float litBay=noise21(floor(p*vec2(.31,.275))+floor(vec2(.35*corner,.53*(vPoint.y-p.y))+.197));
+  float litStrip=1.-smoothstep(.8,.98,unit.y);
+  vec3 warm=mix(vec3(1.,.594,.254),vec3(.84,.872,.831),smoothstep(.41,.87,pane));
+  #ifdef NIGHT_LIGHTS
+  float glow=nightWindow(faceLamp,step(.52,litBay)*(.31+.42*litBay))*(1.-.72*blind)*(.43+.57*litStrip);
+  #else
+  float glow=twilight*step(.52,litBay)*(.31+.42*litBay)*(1.-.72*blind)*(.43+.57*litStrip);
+  #endif
+  glass+=warm*glow*trim*(.48+.52*unit.y);
+  diffuseColor.rgb=room*shade*.55;
+  totalEmissiveRadiance+=mix(frame,glass*shade+vec3(led,led*.88,led*.67),trim);
+} else if(m==4.||m==16.) {
+  diffuseColor.rgb*=texture2D(streetTex,p*(m==9.?.95:.19)).rgb*3.1;
+
+} else if(m==5.) {
+  ${barkFinish}
+} else if(m==6.){
+  vec2 s=fract(p*1.64);
+  float dark=smoothstep(.0,.019,min(min(s.x,s.y),min(1.-s.x,1.-s.y)));
+  diffuseColor.rgb*=terrazzoAt(p*.59).rgb*2.32*(.80+.20*dark)*(.92+.12*noise21(floor(p*1.64)));
+  totalEmissiveRadiance+=.039*tint+.031*fresnel;
+} else ${fixtureFinishes} else if(m==179.) {
   // Granite powder coat. Soft gray flecks of two to five millimetres,
   // turned off the lattice and faded before they reach one pixel.
   for(int i=0;i<2;i++){
@@ -461,9 +471,7 @@ if(m==1.) {
   float edge=min(min(unit.x,1.-unit.x),min(unit.y,1.-unit.y));
   diffuseColor.rgb*=.5+.52*smoothstep(.0,.012,edge);
   diffuseColor.rgb*=terrazzoAt(p*.37).rgb*.72+.69;
-} else if(m==20.) {
-  diffuseColor.rgb*=.68+.78*terrazzoAt(p*.41).rgb;
-} else if(m==23.) {
+} else ${tileFinish} else if(m==23.) {
   vec2 u=fract(p);
   float text=step(.27,fract(u.y*22.))*step(.24,noise21(floor(u*vec2(72.,22.))))*step(.26,u.x)*step(u.x,.91);
   vec3 screen=mix(tint.rgb,vec3(.024,.053,.086),step(.21,u.x));
@@ -1288,7 +1296,7 @@ export class Graphics {
     for(const name of ['weave','counter','terrazzo','bark','asphalt','pavers','walk'])delete t[name]
     this.textures.commons=commonsTexture()
     this.air.reflectionMap.value=this.textures.sky
-    this.walls=this.material()
+    this.walls=Object.assign(this.material(),{fixturesOnly})
     this.sky=firmament(this.air,this.textures.sky,this.time)
   }
   material(finish?:T.Texture|'bark',interior?:ReturnType<LightPool['acquire']>){
@@ -1321,8 +1329,9 @@ export class Graphics {
           float elevation=max(0.,vPoint.y-min(cameraPosition.y,8.));
           vFogDepth*=.445+.555/(1.+.068*elevation);
         #endif`)
+      const exterior='fixturesOnly' in s&&s.fixturesOnly?fixtureShader:faces
       s.fragmentShader=maskHeader+shared+(interior?roomInputs:precipitation)+'\n'+(control?surveys.header+pavingMaps+mallShader:'')+s.fragmentShader
-        .replace('#include <color_fragment>','#include <color_fragment>\n'+maskFragment+(control?ground:interior?surface:faces+raisedPaving))
+        .replace('#include <color_fragment>','#include <color_fragment>\n'+maskFragment+(control?ground:interior?surface:exterior+raisedPaving))
         .replace('#include <opaque_fragment>',(interior?roomShade:control?'':`
           if(twilight>.001){
             #ifndef NIGHT_LIGHTS
