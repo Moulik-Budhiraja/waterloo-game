@@ -26,6 +26,13 @@ export function fixturePrograms(source){
     if(source.split(fragment).length!==2)throw Error('Check the Three.js fixture adapter at '+fragment)
     source=source.replace(fragment,replacement)
   }
+  // Render lists and lights are ready here. Three replaces programCache
+  // after context loss, which also resets this one-time warmup.
+  replace('if ( opaqueObjects.length > 0 ) renderObjects( opaqueObjects, scene, camera );',`
+    if ( !programCache.cityLinked && scene.linkCity && !_clippingEnabled ) {
+      programCache.cityLinked = scene.linkCity( _this, camera, opaqueObjects, getProgram );
+    }
+    $&`)
   replace('const programCacheKey = programCache.getProgramCacheKey( parameters );',`
     parameters.fixturesOnly = parameters.instancing && material.fixturesOnly?.(object) === true;
     parameters.roomFinishes = material.roomFinishes?.(object) === true;

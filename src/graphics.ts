@@ -1370,6 +1370,7 @@ export class Graphics {
     this.surfaceStage?.track(m,interior?'rooms':!!control)
     if(this.air)receiver(this.air,m,'surface')
     if(control)wetReceiver(this,m)
+    Object.assign(m,{cityFinish:control?'terrain':interior?'inside':finish==='bark'?'bark':'walls'})
     rigidSurface(m)
     if(finish==='bark'){
       const key=m.customProgramCacheKey

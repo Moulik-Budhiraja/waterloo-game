@@ -14,16 +14,19 @@ const hook=registerHooks({load(url,context,next){
   return next(url,context)
 }})
 const T=await import(entry).finally(()=>hook.deregister())
+const {surfaces}=await import('../src/things/sky-and-atmosphere/surface.ts')
+const {aerosol,unit}=await import('../src/things/sky-and-atmosphere/optics.ts')
+const {diffuseTable}=await import('../src/things/sky-and-atmosphere/diffuse.ts')
 
 // Let the installed renderer create, share and free the actual resources.
 // The GL double treats every deletion against the wrong context as an error.
-function device(){
+function device(parallel=false,events=[]){
   const canvas=Object.assign(new EventTarget(),{width:10,height:10,style:{}})
   let epoch=0,lost=false,token=0
   const deletes=[],blocks=[]
   const gl=new Proxy({
     bufferData(target,data){if(target===gl.UNIFORM_BUFFER)blocks.push(data)},
-    canvas,getExtension:name=>name==='EXT_color_buffer_float'?{}:null,isContextLost:()=>lost,getContextAttributes:()=>({alpha:true}),
+    canvas,getExtension:name=>name==='EXT_color_buffer_float'||parallel&&name==='KHR_parallel_shader_compile'?{}:null,isContextLost:()=>lost,getContextAttributes:()=>({alpha:true}),
     getParameter(k){
       if(k===gl.VERSION)return 'WebGL 2.0'
       if(k===gl.VIEWPORT||k===gl.SCISSOR_BOX)return [0,0,10,10]
@@ -32,7 +35,7 @@ function device(){
     },
     getShaderPrecisionFormat:()=>({precision:23}),
     getProgramParameter(p,k){return k===gl.LINK_STATUS},
-    getShaderParameter(){return true},getShaderInfoLog:()=>'',getProgramInfoLog:()=>'',
+    getShaderParameter(){return true},getShaderInfoLog:()=>'',getProgramInfoLog(){events.push('q');return ''},linkProgram(){events.push('l')},
     getUniformLocation:()=>null,getAttribLocation:()=>-1,getUniformBlockIndex:()=>0,
     getActiveUniforms:()=>[],getActiveUniformBlockParameter:()=>[],
   },{get(obj,k){
@@ -377,4 +380,61 @@ test('environment map conversions have one listener per manager after recovery',
   physical.dispose()
   a.dispose()
   r.dispose()
+})
+
+test('city finishes link together before the first uniform query, once per graphics context',()=>{
+  for(const parallel of [true,false]){
+    const events=[],d=device(parallel,events),r=d.renderer
+    const g=new T.BoxGeometry(),scene=new T.Scene(),camera=new T.PerspectiveCamera()
+    camera.position.z=5
+    const sky=new T.Mesh(),column=surfaces(r,scene,sky,{})
+    const m=aerosol(30000)
+    column.bind({m,sun:unit([.05,.8,.6]),cloud:0,table:diffuseTable(m)},camera.position)
+    const list=[]
+    for(let i=0;i<8;i++){
+      const m=new T.MeshLambertMaterial(),obj=new T.Mesh(g,m)
+      m.cityFinish='city'+(i===4?2:i)
+      m.customProgramCacheKey=()=>m.cityFinish
+      if(i===1){
+        m.fixturesOnly=object=>!!object.isInstancedMesh
+        const item=new T.InstancedMesh(g,m,1)
+        scene.add(item)
+        list.push(item)
+      }
+      if(i===5)obj.layers.set(1)
+      if(i===6)obj.visible=false
+      if(i===7)obj.position.x=200
+      scene.add(obj)
+      list.push(obj)
+    }
+    if(parallel){
+      // An exception during prelink must leave the owner's hooks usable.
+      const o=list[0],m=o.material,key=m.customProgramCacheKey,compile=m.onBeforeCompile
+      const visible=[{object:o,material:m}]
+      assert.equal(scene.linkCity({},camera,visible,()=>assert.fail()),false)
+      assert.throws(()=>scene.linkCity(r,camera,visible,()=>{throw Error('link failed')}),/link failed/)
+      assert.equal(m.customProgramCacheKey,key)
+      assert.equal(m.onBeforeCompile,compile)
+    }
+    const draws=[]
+    for(const mesh of list)mesh.onBeforeRender=()=>draws.push(mesh)
+    for(let epoch=0;epoch<2;epoch++){
+      if(epoch){d.lose();d.restore()}
+      events.length=draws.length=0
+      r.render(scene,camera)
+      const pattern=parallel?'lllllqqqqq':'lqlqlqlqlq'
+      assert.equal(events.join(''),pattern)
+      assert.equal(r.info.programs.length,5)
+      for(const program of r.info.programs)assert.ok(program.cacheKey.endsWith('-view-column-v3-lit-0'))
+      assert.equal(draws.length,6)
+      events.length=0
+      r.render(scene,camera)
+      assert.deepEqual(events,[])
+      assert.equal(draws.length,12)
+    }
+    column.stop()
+    assert.equal(scene.linkCity,undefined)
+    for(const mesh of list){mesh.dispose?.();mesh.material.dispose()}
+    g.dispose();r.dispose()
+  }
 })
