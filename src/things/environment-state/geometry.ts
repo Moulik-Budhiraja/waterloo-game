@@ -245,6 +245,11 @@ function index(mesh:Mesh,bounds:Box3):Hit{
         }
         const u=bx-ax,v=bz-az,w=cx-ax,t=cz-az,det=u*t-v*w
         const dx=x-ax,dz=z-az
+        // The first weight can exceed 1 by at most the two edge tolerances.
+        // Skip division only for a clear miss. Bound rounding by both
+        // products because subtracting nearly equal terms can lose precision.
+        const a1=dx*t,a2=dz*w,area=Math.abs(det)
+        if(Math.abs(a1-a2)>area+(1+Math.abs(a1)+Math.abs(a2)+area)*1e-7)continue
         const r=dx*(t/det)+dz*(-w/det)
         if(r< -1e-8||r-1e-8>1.00000001)continue
         const s=dx*(-v/det)+dz*(u/det)
@@ -479,9 +484,15 @@ export function roofs(groups:Set<Object3D>,ignore?:Object3D){
     spareBounds=undefined;spareMatrix=undefined
   }}
 }
+function roomSite(p:Point,r:Room,withSurface:boolean){
+  const {x,y,z}=p,building=r.l.b.id,level=r.level
+  const i=Math.floor(2*p.x),j=Math.floor(2*p.z)
+  if(!withSurface)return
+  const surface='room/'+building+'/'+level+'/'+i+'/'+j
+  return {x,y,z,surface,enclosure:{exposure:'inside' as const}}
+}
 export function roomPoint(p:Point,r?:Room):Point{
-  if(!r)return {x:p.x,y:p.y,z:p.z}
-  return {x:p.x,y:p.y,z:p.z,surface:'room/'+r.l.b.id+'/'+r.level+'/'+Math.floor(2*p.x)+'/'+Math.floor(2*p.z),enclosure:{exposure:'inside'}}
+  return r?roomSite(p,r,true)!:{x:p.x,y:p.y,z:p.z}
 }
 const atlases=new WeakMap<object,ImageData>()
 function atlas(ctx:Context,r:Room,p:Point){
@@ -508,11 +519,29 @@ export function geometry(ctx:Context,w:World){
     at:{value:(x:number,z:number)=>ctx.ground.known(x,z)?ctx.ground.at(x,z):-Infinity}
   })}})
   const hits=(a:Point,b:Point)=>liveScene(loaded,ctx.clock.current()).hits(a,b)
+  function indoor(r:Room,p:Point):Site|undefined{
+    if(p.y<r.y-.05||p.y>=r.y+r.h)return
+    if(!r.inside(...r.toRoom([p.x,p.z]))){
+      // Read live coordinates and room fields in order, but skip building
+      // a surface string when a ground key can never match it.
+      const id=p.surface
+      const key=roomSite(p,r,typeof id==='string'&&id.startsWith('room/'))?.surface
+      if(!key||id!==key)return
+    }
+    return {exposure:'inside',surface:roomPoint(p,r).surface,light:atlas(ctx,r,p)}
+  }
   function site(p:Point):Site{
-    for(const base of ctx.rooms.live.values())for(const r of base.layers??[base]){
-      if(p.y<r.y-.05||p.y>=r.y+r.h)continue
-      if(!r.inside(...r.toRoom([p.x,p.z]))&&p.surface!==roomPoint(p,r).surface)continue
-      return {exposure:'inside',surface:roomPoint(p,r).surface,light:atlas(ctx,r,p)}
+    for(const base of ctx.rooms.live.values()){
+      const layers=base.layers
+      if(layers){
+        for(const r of layers){
+          const result=indoor(r,p)
+          if(result)return result
+        }
+      }else{
+        const result=indoor(base,p)
+        if(result)return result
+      }
     }
     const {x,y,z}=p
     // During travel the old terrain can still be on screen after its
