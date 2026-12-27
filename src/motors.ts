@@ -158,7 +158,23 @@ export function chassisShade(n:number){
   mesh.renderOrder=1;mesh.frustumCulled=false
   return mesh
 }
+// Distant cars use RGB. Drop the redundant fourth channel on opaque
+// traffic, fleet and visitor models so they all use the same paint program.
+function opaquePaint(g:T.BufferGeometry){
+  const c=g.attributes.color
+  if(!(c instanceof T.BufferAttribute)||c.itemSize!==4||!c.normalized||
+     !(c.array instanceof Uint16Array)||g.morphAttributes.color)return
+  const rgba=c.array
+  for(let i=3;i<rgba.length;i+=4)if(rgba[i]!==65535)return
+  const rgb=new Uint16Array(c.count*3)
+  for(let i=0,j=0;i<rgba.length;i+=4){
+    rgb[j++]=rgba[i];rgb[j++]=rgba[i+1];rgb[j++]=rgba[i+2]
+  }
+  g.setAttribute('color',new T.BufferAttribute(rgb,3,true))
+}
+
 export function rolling(g:T.BufferGeometry,k:number,moving:boolean,n:number){
+  opaquePaint(g)
   const vertices=g.getAttribute('position'),type=g.getAttribute('_surface')
   const radius=[.337,.375,.323,.349][k],axle=[1.408,1.447,1.284,1.404][k]
   const coords=new T.BufferAttribute(new Float32Array(vertices.count*2),2)

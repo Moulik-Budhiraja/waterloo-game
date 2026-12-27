@@ -1,9 +1,42 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
-import {Motors} from '../src/motors.ts'
+import {readFile} from 'node:fs/promises'
+import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
+import {Motors,rolling} from '../src/motors.ts'
 import {project} from '../src/things/vehicle-framework/projection.ts'
 import {context} from './instance-bindings.mjs'
+
+test('traffic, fleet and visitor cars use the distant paint format without rounding their colours',async()=>{
+  const names=['sedan','utility','hatch','sport','fleet','visitor-sedan','visitor-utility','visitor-hatch']
+  const models=[]
+  for(const [k,name] of names.entries()){
+    const bytes=await readFile(new URL('../public/assets/'+name+'.glb',import.meta.url))
+    const gltf=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'')
+    const g=gltf.scene.getObjectByName(name).geometry,source=g.attributes.color
+    const type=k<4?k:k===4?0:k-5
+    rolling(g,type,k<4,1)
+    const near=g.attributes.color
+    assert.equal(near.itemSize,3,name)
+    assert.equal(near.normalized,true)
+    assert.equal(near.count,source.count)
+    for(let j=0;j<source.count;j++){
+      assert.equal(source.getW(j),1)
+      assert.equal(near.getX(j),source.getX(j))
+      assert.equal(near.getY(j),source.getY(j))
+      assert.equal(near.getZ(j),source.getZ(j))
+    }
+    const translucent=source.clone()
+    translucent.array[7]=49152
+    g.setAttribute('color',translucent)
+    rolling(g,type,k<4,1)
+    assert.equal(g.attributes.color,translucent)
+    g.setAttribute('color',near)
+    if(k<4)models.push(g)
+  }
+  const cars=new Motors([],models,true)
+  for(const m of cars.bins)assert.equal(m.geometry.attributes.color.itemSize,3)
+})
 
 function car(x){
   return {x,y:0,z:0,body:0,coat:0x123456,wheel:x*.1,priority:0,blinker:1,brake:.4,
