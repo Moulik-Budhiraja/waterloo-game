@@ -7,7 +7,7 @@ import {chromium} from 'playwright-core'
 import {withViewBuild} from '../../build.mjs'
 const arg=k=>process.argv[process.argv.indexOf('--'+k)+1]
 const out=resolve(arg('out')),which=Number(arg('case'))
-assert([1,2,3].includes(which)&&!out.startsWith(process.cwd()+'/'))
+assert([1,2,3,4,5,6].includes(which)&&!out.startsWith(process.cwd()+'/'))
 mkdirSync(out,{recursive:true})
 const sequence=['ready','begin','fit','contact','commit','attach','finish','release','settled']
 const times=[0,.1,.68,.68,.68,.68,1.22,2.10,2.44]
@@ -50,6 +50,98 @@ async function run(root){
  walk.update(0,true)
  })
  const qa=(n,...a)=>page.evaluate(([n,...a])=>sledQA[n](...a),[n,...a])
+ if(which>=4){
+   const wall=which===6?mode:undefined,grade=mode.startsWith('grade')?.1:0
+   const packed=mode==='passes'?undefined:mode.endsWith('fresh')?0:1
+   const prepare=()=>qa('prepare',{form,strip:true,grade,packed,wall})
+   const record=async(tag,close=false)=>{
+     const r=await qa('result')
+     writeFileSync(resolve(out,name+'-'+tag+'.json'),JSON.stringify(r))
+     for(const v of close?['C','W','close']:['C','W']){
+       const images=await page.evaluate(v=>{
+         const canvas=document.querySelector('#scene'),tmp=document.createElement('canvas')
+         tmp.width=canvas.width;tmp.height=canvas.height
+         const g=tmp.getContext('2d',{willReadFrequently:true})
+         function draw(hide){sledQA.capture(v,hide);g.drawImage(canvas,0,0);return g.getImageData(0,0,tmp.width,tmp.height)}
+         const base=draw(true),frame=draw(false),full=tmp.toDataURL()
+         for(let i=0;i<frame.data.length;i+=4){
+           if([0,1,2].every(j=>base.data[i+j]===frame.data[i+j]))frame.data.fill(0,i,i+3)
+         }
+         g.putImageData(frame,0,0)
+         return [full,tmp.toDataURL()]
+       },v)
+       images.forEach((data,i)=>writeFileSync(resolve(out,name+'-'+tag+'-'+v+(i?'-mask':'')+'.png'),Buffer.from(data.split(',')[1],'base64')))
+     }
+     console.log(name,tag,r.position,r.body.velocity,r.friction,r.frame?.gain,r.wall?.position)
+     return r
+   }
+   await prepare();await record('start')
+   // The first tenth is a hold before releasing the prepared body.
+   await page.evaluate(()=>{for(let i=0;i<12;i++)walk.update(1/120)})
+   if(which===4){
+     await qa('launch');await record('launch')
+     await qa('solve',1)
+     const r=await record('end',true),mu=r.friction
+     const i=['saucer','toboggan','carpet','wood'].indexOf(form)
+     assert(Math.abs(mu-[[.18,.15,.2,.24],[.065,.055,.08,.045]][packed][i])<1e-8)
+     assert(Math.abs(171.3-r.position[2]-4+4.905*mu)<.05&&Math.abs(Math.hypot(...r.body.velocity)-4+9.81*mu)<.05)
+   }
+   if(grade){
+     await record('release')
+     await qa('solve',1)
+     const r=await record('end')
+     assert(Math.abs(r.position[2]-166.3-packed*.22)<(packed?.05:.02))
+     if(packed){
+       await qa('removeSupport');await record('removed')
+       await qa('solve',.42)
+       const a=await record('fall')
+       assert(a.body.velocity[1]<-3&&!a.frame.support&&!a.frame.gain&&!a.frame.strength)
+     }
+   }
+   if(mode==='passes'){
+     for(const [i,expected] of [0,.5,1].entries()){
+       if(i)await prepare()
+       await qa('launch');await qa('solve',1/120)
+       assert.equal((await record('entry'+i)).packed,expected)
+       await qa('solve',119/120);await record('exit'+i)
+     }
+     for(const [tag,opt,mu] of [
+       ['other',{level:'upper'},.15],['retained',{snowDepthM:.069},.055],
+       ['reset',{snowDepthM:.070},.15],['dry',{cover:.49},Math.sqrt(.6*.35)],
+       ['half',{cover:.5},.15],['ice',{ice:.5},Math.sqrt(.6*.35)]]){
+       await prepare();await qa('snow',opt);await qa('solve',1/120)
+       assert(Math.abs((await record(tag)).friction-mu)<1e-8)
+     }
+   }
+   if(wall){
+     assert((await qa('load',['rear','front'])).ok)
+     assert.equal((await record('loaded')).body.mass,71.9)
+     await qa('solve',.1)
+     for(const a of ['third','rear']){
+       assert(!(await qa('load',[a])).ok)
+       assert.equal((await record(a)).riders.filter(Boolean).length,2)
+     }
+     await qa('solve',.1);await qa('launch');await record('launch')
+     await qa('solve',1)
+     const r=await record('impact')
+     const hits=r.reports.filter(e=>e.kind==='impact'&&[e.data.a.id,e.data.b.id].includes('barrier')&&[e.data.a.id,e.data.b.id].includes(r.handle.id))
+     assert(hits.length)
+     const hit=hits[0].data
+     console.log('impulse',JSON.stringify(hits))
+     assert(hit.impulse>0)
+     for(const {data} of hits)assert(data.reaction[0].every((x,i)=>x===-data.reaction[1][i]))
+     if(wall==='fixed'){
+       assert.equal(hits.length,1)
+       assert.equal(r.wall.position[2],168.665)
+       assert(r.position[2]-.585>168.615)
+     }else assert(r.wall.position[2]<168.665&&r.body.velocity[2]>-4)
+     assert(await qa('detach'));assert(!(await qa('load',['next'])).ok)
+     const a=await record('lost'),lost=a.reports.filter(e=>e.kind==='supportLost')
+     assert.equal(lost.length,1);assert.equal(lost[0].data.release.length,2)
+     assert.equal(a.availableSeats,0);assert(!a.riders.some(Boolean))
+   }
+   return
+ }
  if(which!==3)await qa('prepare',{form,glass:mode==='glass',late:mode==='late'})
  const advance=t=>page.evaluate(t=>{
  while(t-walk.p.elapsed>1e-9){
@@ -160,7 +252,7 @@ async function run(root){
  else await page.keyboard.down('w')
  if(mode==='hold'){await advance(1.4);await page.keyboard.up('e')}
  const walking=await advance(1.9)
- assert(walking.feet[2]<172.3&&walking.held?.hands===2)
+ assert(walking.feet[2]<172.3&&walking.held?.hands===2&&!walking.unit.body)
  assert.equal(walking.fits.length,2)
  assert(walking.fits.every(f=>f.status==='fit'&&f.position<=.02),JSON.stringify(walking.fits))
  if(touch)await page.evaluate(()=>walk.controls.stickY=0)
@@ -174,11 +266,11 @@ async function run(root){
  writeFileSync(resolve(out,name+'.json'),JSON.stringify(end))
  await shot('end')
  verify(end)
- assert(!end.held&&end.unit.grip===0&&end.unit.revision===2)
+ assert(!end.held&&end.unit.grip===0&&end.unit.revision===2&&end.unit.body?.mode==='awake')
  }finally{await page.close()}
  }
  const forms=['saucer','toboggan','carpet','wood']
- const variants=which===1?forms.flatMap(f=>['tap','touch','hold'].map(m=>[f,m])):which===2?['glass','move','miss','reload','late'].map(m=>['saucer',m]):[['carpet','detail']]
+ const variants=which===4?forms.flatMap(f=>['fresh','packed'].map(m=>[f,m])):which===5?['grade-fresh','grade-packed','passes'].map(m=>['toboggan',m]):which===6?['fixed','free'].map(m=>['toboggan',m]):which===1?forms.flatMap(f=>['tap','touch','hold'].map(m=>[f,m])):which===2?['glass','move','miss','reload','late'].map(m=>['saucer',m]):[['carpet','detail']]
  for(const [f,m] of variants)if(m!==process.env.SKIP&&(!process.env.MODE||process.env.MODE===m)&&(!process.env.FORM||process.env.FORM===f))await trial(f,m)
  }finally{await browser?.close();server.kill()}
 }

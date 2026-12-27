@@ -101,7 +101,7 @@ async function decode(form:Form,seed:number,id:string,materials:Materials,signal
       info.curve(t)
       curlers.forEach(f=>f(t))
     }
-    return {root,info,tint,dispose,curl,level,eligible:asset.levels[1].eligible}
+    return {root,info,tint,dispose,hide(part:string){const node=loaded.parts.get(part);if(node)node.visible=false},curl,level,eligible:asset.levels[1].eligible}
   }catch(error){dispose();throw error}
 }
 
@@ -118,6 +118,7 @@ export async function model(form:Form,seed:number,id:string,materials:Materials,
   let current=full
   root.add(full.root)
   return {root,info:full.info,get level(){return current.level},
+    hide(part:string){full.hide(part);low?.hide(part)},
     detail(pixels:number){
       const next=low&&pixels<80?low:full
       if(current!==next){root.remove(current.root);root.add(next.root);current=next}
