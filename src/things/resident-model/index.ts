@@ -49,6 +49,20 @@ function freeze<T>(x:T):T{
   return x
 }
 const copy=<T>(x:T)=>freeze(structuredClone(x))
+// A population source can include extra fields. Freezing a Map or Date
+// does not make its contents immutable, so keep copying those profiles.
+function plainTree(value:object){
+  const seen=new Set([value])
+  for(const item of seen){
+    const proto=Object.getPrototypeOf(item)
+    if(proto!==Object.prototype&&proto!==Array.prototype)return false
+    for(const field of Object.values(item))if(field&&typeof field==='object'){
+      if(seen.has(field))return false
+      seen.add(field)
+    }
+  }
+  return true
+}
 const order=(a:{id:string},b:{id:string})=>a.id<b.id?-1:a.id>b.id?1:0
 export function seed(id:string){
   let n=2166136261
@@ -166,7 +180,8 @@ export const accepts=jsonGuard((raw:unknown):raw is Data=>{
 
 export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=()=>{},books?:Save){
   check(natural(origin))
-  const people=new Map<string,ReturnType<typeof profile>>(),families=new Map<string,Family>()
+  type Profile=ReturnType<typeof profile>
+  const people=new Map<string,Profile>(),families=new Map<string,Family>()
   const items=new Map<string,Item>(),ties=new Map<string,Edge>(),aliases=new Map<number|string,string>()
   const signatures=new Map<string,string>(),bindings=new Map<string,{body:object,role:string}>(),bodies=new Map<object,string>()
   const listeners=new Set<(event:Omit<Event,'initiator'>)=>void>()
@@ -390,6 +405,11 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
     }
     state.cursor=Math.max(origin,state.cursor)
   }
+  // Commits replace the whole delta. A new population page can replace
+  // its profile independently, even at the same revision.
+  // Direct restores can share a fact with another mutable save table.
+  // Keep reading those graphs live, even after unrelated commits.
+  const views=saved&&!plainTree(state)?undefined:new WeakMap<Delta,{base:Profile,view:Profile}>()
   function get(id:string){
     let p=people.get(id)
     if(!p){
@@ -402,7 +422,14 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
     const d=Object.hasOwn(state.rows,id)?state.rows[id]:undefined
     const conditions=activeOwners.get('damage-model')?.conditions?.(id)
     if(!d&&!conditions)return p
-    return copy({...p,revision:d?.revision??0,death:d?.death,conditions:conditions??d?.conditions??[],assignments:d?.assignments??[],values:d?.values??{}})
+    // A live projection can change on any call, including within a minute.
+    if(views&&d&&conditions===undefined){
+      const cached=views.get(d)
+      if(cached?.base===p)return cached.view
+    }
+    const view=copy({...p,revision:d?.revision??0,death:d?.death,conditions:conditions??d?.conditions??[],assignments:d?.assignments??[],values:d?.values??{}})
+    if(views&&d&&conditions===undefined&&plainTree(view))views.set(d,{base:p,view})
+    return view
   }
   function household(id:string){
     if(!families.has(id)&&ranges.size&&id.startsWith('["home-role",')){
@@ -599,8 +626,12 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
       .sort((a,b)=>Number(b.primary)-Number(a.primary)||order({id:key(a.provider,a.key)},{id:key(b.provider,b.key)}))[0]
     const last=state.rows[id]?.history.at(-1)
     const activity=last&&(last.end===null||last.end>state.cursor)?last:undefined
-    return copy({absent:!!state.absent?.includes(id),present:bindings.has(id),role:bindings.get(id)?.role,activity,duty:active?.duty??p.duty,
-      destination:activity?.place??active?.place??p.workplace,reason:activity?.reason,obstacle:activity?.obstacle})
+    const status={absent:!!state.absent?.includes(id),present:bindings.has(id),role:bindings.get(id)?.role,activity,duty:active?.duty??p.duty,
+      destination:activity?.place??active?.place??p.workplace,reason:activity?.reason,obstacle:activity?.obstacle}
+    // When the result holds only scalars it is already detached.
+    if(activity||typeof status.duty!=='string'||status.destination!=null&&typeof status.destination!=='string')return copy(status)
+    Object.freeze(status)
+    return status
   }
   type Filter=string|{group?:string,object?:string,place?:number|string}
   function subscribe(filter:Filter|undefined,fn:(e:Omit<Event,'initiator'>)=>void){

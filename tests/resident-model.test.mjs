@@ -304,3 +304,115 @@ test('after a reload somebody with a record does not keep the rest of their fami
   const other=page();other.households[0].id='elsewhere';for(const p of other.people)p.household='elsewhere';for(const v of other.fleet)v.household='elsewhere'
   assert.throws(()=>again.register('family/elsewhere',1,other),/Duplicate/)
 })
+
+test('immutable resident views follow both accepted edits and replacement population pages',()=>{
+  const r=createResidents(10),id='reader'
+  const batch=name=>({people:[{...town.people[2],id,name,household:'lodge'}],
+    households:[{id:'lodge',members:[id],vehicles:[],incomeBand:1}],fleet:[],edges:[]})
+  r.register('page',1,batch('Alice'))
+  const old=r.get(id),seen=[]
+  r.subscribe(id,()=>seen.push(r.get(id)))
+  const value={days:[1,2]},key=JSON.stringify(['fact','calendar','days'])
+  const fact={kind:'fact',provider:'calendar',id,key:'days',version:1,value}
+  assert.equal(r.commit('calendar',1,{[id]:0},[fact]).status,'committed')
+  value.days.push(3)
+  const saved=r.get(id)
+  assert.equal(saved.revision,1)
+  assert.equal(saved,seen[0])
+  assert.equal(saved,r.get(id))
+  assert.throws(()=>saved.values[key].value.days.push(4),TypeError)
+  assert.deepEqual(saved.values[key].value.days,[1,2])
+  assert.equal(old.revision,0)
+  assert.equal(r.commit('calendar',2,{[id]:0},[fact]).status,'stale')
+  assert.equal(r.commit('calendar',2,{[id]:1},[{...fact,version:0}]).status,'invalid')
+  assert.equal(r.get(id),saved)
+  r.register('page',2,batch('Bea'))
+  const changed=r.get(id)
+  assert.equal(changed.name,'Bea')
+  assert.equal(saved.name,'Alice')
+  assert.deepEqual(changed.values,saved.values)
+  assert.equal(r.commit('calendar',2,{[id]:1},[fact]).status,'committed')
+  assert.equal(seen[1].revision,2)
+  assert.deepEqual(seen[1].values[key].value.days,[1,2,3])
+  assert.deepEqual(saved.values[key].value.days,[1,2])
+  r.stop()
+})
+
+test('live conditions can change or disappear without a revision or clock tick',()=>{
+  const r=createResidents(10),id=r.role('work',1)
+  const local={kind:'condition',id,key:'past',end:16}
+  assert.equal(r.commit('damage-model',1,{[id]:0},[local]).status,'committed')
+  const own=r.get(id),rows=[{key:'now',start:10,end:null}]
+  let projected,calls=0
+  const release=r.attach('damage-model',1,'durable',{conditions(){calls++;return projected}})
+  assert.deepEqual(r.get(id),own)
+  projected=rows
+  const before=r.get(id)
+  rows[0].end=11
+  assert.equal(before.conditions[0].end,null)
+  assert.equal(r.get(id).conditions[0].end,11)
+  projected=[]
+  assert.deepEqual(r.get(id).conditions,[])
+  projected=undefined
+  assert.deepEqual(r.get(id),own)
+  projected=rows
+  release()
+  assert.deepEqual(r.get(id),own)
+  assert.equal(calls,5)
+  r.stop()
+})
+
+test('current duty, activity and presence stay live between edits',()=>{
+  const r=createResidents(10),id=r.role('work',1)
+  const shift={provider:'calendar',key:'day',start:11,end:14,primary:true,duty:'cook',place:'kitchen'}
+  const activity={decision:'wait',reason:'bus',place:'stop',goal:'work',obstacle:'',start:10,end:12}
+  const changes=[{kind:'assignment',id,value:shift},{kind:'activity',id,value:activity}]
+  assert.equal(r.commit('calendar',1,{[id]:0},changes).status,'committed')
+  const p=r.get(id),initial=r.current(id)
+  assert.equal(initial.duty,p.duty)
+  assert.ok(Object.isFrozen(initial.activity))
+  assert.equal(initial.destination,'stop')
+  const release=r.bind(id,'driver',{})
+  r.advanceTo(11)
+  assert.equal(r.current(id).duty,'cook')
+  assert.equal(r.current(id).role,'driver')
+  release()
+  r.advanceTo(12)
+  const changed=r.current(id)
+  assert.equal(changed.present,false)
+  assert.equal(changed.destination,'kitchen')
+  assert.equal(changed.activity,undefined)
+  assert.ok(Object.isFrozen(changed))
+  r.advanceTo(14)
+  assert.equal(r.current(id).duty,p.duty)
+  assert.equal(r.commit('calendar',2,{[id]:1},[{kind:'death',id}]).status,'committed')
+  assert.equal(r.get(id).death,14)
+  assert.equal(p.death,undefined)
+  assert.deepEqual(createResidents(14,undefined,r.save()).get(id),r.get(id))
+  r.stop()
+})
+
+test('mutable internals in optional profile fields still get independent copies',()=>{
+  const id='visitor',r=createResidents(10)
+  const person={...town.people[2],id,household:'lodge',extra:{notes:new Map([['visit',1]])}}
+  r.register('page',1,{people:[person],households:[{id:'lodge',members:[id],vehicles:[],incomeBand:1}],fleet:[],edges:[]})
+  assert.equal(r.commit('walk',1,{[id]:0},[{kind:'skill',id,key:'pace',value:3}]).status,'committed')
+  r.get(id).extra.notes.set('visit',2)
+  assert.equal(r.get(id).extra.notes.get('visit'),1)
+  r.stop()
+})
+
+test('in-memory saves can share a fact with a table that another resident changes',()=>{
+  const first=createResidents(10),id=first.role('work',1)
+  const fact={kind:'fact',provider:'calendar',id,key:'visits',version:1,value:{}}
+  assert.equal(first.commit('calendar',1,{[id]:0},[fact]).status,'committed')
+  const saved=first.save(),key=JSON.stringify(['fact','calendar','visits'])
+  saved.rows[id].values[key].value=saved.marks
+  const r=createResidents(10,undefined,saved),other=r.role('work',2)
+  const before=r.get(id)
+  assert.equal(r.commit('calendar',2,{[other]:0},[{...fact,id:other}]).status,'committed')
+  assert.equal(before.values[key].value.calendar,1)
+  assert.equal(r.get(id).values[key].value.calendar,2)
+  r.stop()
+  first.stop()
+})
