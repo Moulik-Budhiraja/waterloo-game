@@ -28,9 +28,18 @@ float swRetention(vec2 p,bool regular){
   if(regular)return 120.+480.*max(0.,1.-length(mod(p+1.,2.)-1.));
   ivec2 cell=ivec2(floor(.5*p));
   float best=1.;
-  for(int i=-1;i<=1;i++){
+  ivec2 first=ivec2(-1),last=ivec2(1);
+  // A centre lies between .6 and 1.4 on each axis of its two-metre
+  // cell. Only distances below one metre affect the result. Leave
+  // .1 m for rounding and keep the full search at large coordinates.
+  if(all(lessThan(abs(p),vec2(65536.)))){
+    vec2 local=p-2.*vec2(cell);
+    first=-ivec2(lessThan(local,vec2(.5)));
+    last=ivec2(greaterThan(local,vec2(1.5)));
+  }
+  for(int i=first.x;i<=last.x;i++){
     uint column=mlIndex(swSeed,cell.x+i);
-    for(int j=-1;j<=1;j++){
+    for(int j=first.y;j<=last.y;j++){
       uint h=mlByte(mlIndex(column,cell.y+j),0u);
       vec2 centre=2.*vec2(cell+ivec2(i,j))+.6+(.8/4294967296.)*vec2(mlByte(h,120u),mlByte(h,122u));
       vec2 d=p-centre;
@@ -181,14 +190,20 @@ float swExposure(vec3 p,vec2 self){
 // faces use their own exterior exposure, never terrain's persisted key.
 vec4 swLayer(vec3 p,float up,vec2 rest,float level,vec2 self){
   vec2 offset=p.xz-swPatch.xy;
-  if(level==0.&&swPatch.z>0.&&max(abs(offset.x),abs(offset.y))<=swPatch.z)
-    return vec4(swIntegrate(swTest,offset+swOrigin.xy,swPatch.w,swOrigin.z>0.),0.,0.,0.);
-  if(swNeeded==0.&&swCount==0&&swFilmActive==0.)return vec4(0.);
-  float E=level>0.?0.:level== -2.?1.:swExposure(p,self);
-  float A=E*clamp(.25+.75*up,0.,1.);
-  float B=E*clamp((up-.2)/.6,0.,1.);
-  vec2 solid=swSolids(A,B);
-  vec4 deposits=vec4(swIntegrate(swStart,rest,A,false),solid.y,A*swWinter.w,solid.x);
+  bool samplePatch=level==0.&&swPatch.z>0.&&max(abs(offset.x),abs(offset.y))<=swPatch.z;
+  if(!samplePatch&&swNeeded==0.&&swCount==0&&swFilmActive==0.)return vec4(0.);
+  float A=swPatch.w;
+  vec2 solid=vec2(0.);
+  if(!samplePatch){
+    float E=level>0.?0.:level== -2.?1.:swExposure(p,self);
+    A=E*clamp(.25+.75*up,0.,1.);
+    float B=E*clamp((up-.2)/.6,0.,1.);
+    solid=swSolids(A,B);
+  }
+  // Keep one copy of the history loop and its drying calculation.
+  float water=swIntegrate(samplePatch?swTest:swStart,samplePatch?offset+swOrigin.xy:rest,A,samplePatch&&swOrigin.z>0.);
+  if(samplePatch)return vec4(water,0.,0.,0.);
+  vec4 deposits=vec4(water,solid.y,A*swWinter.w,solid.x);
   if(swFilmActive>0.&&up>0.&&(level==0.||level== -3.||level== -4.)){
     int k=level== -4.?4:0;
     vec3 sun=vec3(swThin[6],swThin[7],swThin[8]);
