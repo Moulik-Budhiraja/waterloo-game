@@ -194,6 +194,11 @@ export class Atlas {
     }
    }
   }
+  // A cell with a second edge can have room for a dozen more. Release
+  // that slack before several adjacent pages share a load checkpoint.
+  edges.cells.forEach((list,key,cells)=>{
+   if(list.length>1)cells.set(key,list.slice())
+  })
   this.cuts=edges
   queueMicrotask(()=>{this.cuts=undefined})
   return edges

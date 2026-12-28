@@ -40,9 +40,9 @@ export class Fragments {
   return this.points[this.vertices++]??=[0,0,0,0,0,0,0,0]
  }
  private polygon(){
-  const poly=this.shapes[this.used++]??=[]
-  poly.length=0
-  return poly
+  // Overwrite the existing vertices before trimming the unused tail.
+  // Clearing an array first can release its storage on every cut.
+  return this.shapes[this.used++]??=[]
  }
  begin(g:BufferGeometry,i:number){
   this.vertices=this.used=0
@@ -54,8 +54,9 @@ export class Fragments {
    q[0]=p.getX(j);q[1]=p.getY(j);q[2]=p.getZ(j)
    q[3]=n.getX(j);q[4]=n.getY(j);q[5]=n.getZ(j)
    q[6]=t.getX(j);q[7]=t.getY(j)
-   poly.push(q)
+   poly[k-i]=q
   }
+  poly.length=3
  }
  split(edges?:readonly Edge[]){
   if(!edges)return
@@ -66,19 +67,21 @@ export class Fragments {
     const poly=this.polygons[k]
     if(!intersects(poly,a,b))continue
     const left=this.polygon(),right=this.polygon()
+    let l=0,r=0
     for(let i=0;i<poly.length;i++){
      const p=poly[i],q=poly[(i+1)%poly.length]
      const u=dx*(p[2]-a[1])-dz*(p[0]-a[0]),v=dx*(q[2]-a[1])-dz*(q[0]-a[0])
-     if(u<=epsilon)left.push(p)
-     if(u>=-epsilon)right.push(p)
+     if(u<=epsilon)left[l++]=p
+     if(u>=-epsilon)right[r++]=p
      if(u>epsilon&&v< -epsilon||v>epsilon&&u< -epsilon){
       // Use the original interpolation order on heights, normals and UVs.
       const point=this.vertex()
       for(let n=0;n<8;n++)point[n]=p[n]+(q[n]-p[n])*u/(u-v)
-      left.push(point);right.push(point)
+      left[l++]=point;right[r++]=point
      }
     }
-    if(left.length<3||right.length<3){this.used-=2;continue}
+    left.length=l;right.length=r
+    if(l<3||r<3){this.used-=2;continue}
     const child=this.count++
     this.parent[child]=k
     this.whole[child]=poly

@@ -1,5 +1,5 @@
 /// <reference lib="es2024.arraybuffer" />
-import type {Columns} from './columns.ts'
+import type {Columns,TriangleList} from './columns.ts'
 import type {Faces} from './faces.ts'
 
 // A taper can cross an adjoining mitre, even within one polyline. Subtract
@@ -43,7 +43,8 @@ function subtract(subject:V[],mask:V[],tie:boolean){
  }
  return pieces
 }
-export function expose(faces:Faces,first:number,ix:number[],data:Columns,code:number[],sides:Set<number>){
+export function expose(faces:Faces,first:number,data:Columns,sides:Set<number>){
+ const ix=data.triangles.view()
  const {pos,nor,uv}=data
  const hidden=new Map<number,Set<number>>()
  const vertex=(i:number)=>[pos[i*3],pos[i*3+1],pos[i*3+2],nor[i*3],nor[i*3+1],nor[i*3+2],uv[i*2],uv[i*2+1]]
@@ -89,18 +90,18 @@ export function expose(faces:Faces,first:number,ix:number[],data:Columns,code:nu
   if(polys.length!==1||polys[0]!==original)edits.set(id,polys)
  }
  if(!edits.size)return
- const result:number[]=[],start=new Int32Array(ix.length/3+1)
+ const result=data.clipped,start=new Int32Array(ix.length/3+1)
  const walls:number[]=[]
  for(let id=0;id<ix.length/3;id++){
   start[id]=result.length/3
   if(sides.has(id))walls.push(start[id])
   const polys=edits.get(id)
   if(!polys){result.push(ix[3*id],ix[3*id+1],ix[3*id+2]);continue}
-  const material=code[ix[3*id]]
+  const material=data.codes[ix[3*id]]
   for(const poly of polys){
-   const offset=code.length
+   const offset=data.count
    for(const p of poly){
-    data.put(code.length,p[0],p[1],p[2],p[3],p[4],p[5],p[6],p[7]);code.push(material)
+    data.add(p[0],p[1],p[2],p[3],p[4],p[5],p[6],p[7],material)
    }
    for(let i=2;i<poly.length;i++){
     const f=Math.fround,a=poly[0],b=poly[i-1],c=poly[i]
@@ -114,14 +115,14 @@ export function expose(faces:Faces,first:number,ix:number[],data:Columns,code:nu
  start.buffer.transfer?.(0)
  sides.clear()
  for(const id of walls)sides.add(id)
- ix.length=0
- for(const id of result)ix.push(id)
+ data.triangles.swap(result)
 }
 
 // At upload a narrow triangle can fold entirely into an adjacent triangle
 // across a T junction. Check all three vertices against the same convex
 // neighbour and plane. A narrow exposed wedge must survive this pass.
-export function removeBuried(faces:Faces,ix:number[],pos:ArrayLike<number>,sides:Set<number>){
+export function removeBuried(faces:Faces,out:TriangleList,pos:ArrayLike<number>,sides:Set<number>){
+ const ix=out.view()
  const f=Math.fround
  const removed=new Set<number>()
  const inside=(a:number,b:number,c:number,v:number,area:number)=>{
@@ -131,13 +132,15 @@ export function removeBuried(faces:Faces,ix:number[],pos:ArrayLike<number>,sides
   const t=1-u-w
   return Math.min(u,w,t)>=-1e-9&&u*f(pos[a+1])+w*f(pos[b+1])+t*f(pos[c+1])>=f(pos[v+1])-.000002
  }
- for(const ids of faces.buckets.values())for(const id of ids){
+ for(const ids of faces.buckets.values())for(let j=0;j<ids.length;j++){
+  const id=ids[j]
   if(ids.length<2||removed.has(id))continue
   const a=3*ix[3*id],b=3*ix[3*id+1],c=3*ix[3*id+2]
   const x=f(pos[a]),z=f(pos[a+2]),dx=f(pos[b])-x,dz=f(pos[b+2])-z,ex=f(pos[c])-x,ez=f(pos[c+2])-z
   const area=dx*ez-ex*dz
   if(Math.abs(area)>Math.max(Math.abs(dx),Math.abs(dz),Math.abs(ex),Math.abs(ez))*.0005)continue
-  for(const other of ids){
+  for(let i=0;i<ids.length;i++){
+   const other=ids[i]
    if(id===other||removed.has(other))continue
    const p=3*ix[3*other],q=3*ix[3*other+1],r=3*ix[3*other+2]
    const u=f(pos[p]),v=f(pos[p+2])
@@ -158,7 +161,7 @@ export function removeBuried(faces:Faces,ix:number[],pos:ArrayLike<number>,sides
    n++
   }
  }
- ix.length=n*3
+ out.length=n*3
  start[start.length-1]=n
  faces.remap(start)
  const walls=Array.from(sides)

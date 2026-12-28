@@ -16,7 +16,7 @@ import type {Terrain} from '../../terrain.ts'
 import {Fragments} from './fragments.ts'
 import {Faces} from './faces.ts'
 import {tileAt} from './tiles.ts'
-import {writeGround} from './vertices.ts'
+import {writeTile} from './vertices.ts'
 import type {WorldStreaming} from '../world-streaming/index.ts'
 import {Atlas,streamPlans} from './atlas.ts'
 import {Corridor,type Part} from './ring.ts'
@@ -264,7 +264,7 @@ export class Surfaces{
   const stone=ring?.sections(this.base!,x,z,this.overrides,this.original)
   g.userData.profiles=stone?.profiles
   const {position:p,normal:n,uv:t}=g.attributes,indices=g.index!.array
-  const data=columns(p.array,n.array,t.array),codes=Array(p.count).fill(0),out:number[]=[]
+  const data=columns(p.array,n.array,t.array),out=data.triangles
   const fragments=new Fragments()
   const {polygons,regions}=fragments
   function projected(a:V,b:V,c:V){
@@ -279,26 +279,30 @@ export class Surfaces{
   }
   const assigned=new Map<number,number>()
   function use(i:number,code:number){
-   if(!codes[i]||codes[i]===code){codes[i]=code;return i}
+   if(!data.codes[i]||data.codes[i]===code){data.codes[i]=code;return i}
    const k=i*16+code
    let id=assigned.get(k)
    if(id!==undefined)return id
-   id=codes.length
-   data.put(id,p.getX(i),p.getY(i),p.getZ(i),n.getX(i),n.getY(i),n.getZ(i),t.getX(i),t.getY(i))
-   codes.push(code);assigned.set(k,id)
+   id=data.count
+   data.add(p.getX(i),p.getY(i),p.getZ(i),n.getX(i),n.getY(i),n.getZ(i),t.getX(i),t.getY(i),code)
+   assigned.set(k,id)
    return id
+  }
+  const resolve=(x:number,z:number,c:Cell|undefined,road:boolean)=>page?.resolve(x,z)??(c&&winner(c,x,z))??(road?ring?.resolve(x,z):undefined)??(this.ring?groundPart(x,z):undefined)
+  function covered(x:number,z:number){
+   const spans=stone?.spans.at(x,z)
+   if(spans)for(let i=0;i<spans.length;i++)if(inRing(x,z,spans[i].part.ring))return true
+   return false
   }
   for(let i=0;i<indices.length;i+=3){
    const a=indices[i],b=indices[i+1],d=indices[i+2]
    if(this.original){out.push(a,b,d);continue}
    const u=(p.getX(a)+p.getX(b)+p.getX(d))/3,v=(p.getZ(a)+p.getZ(b)+p.getZ(d))/3
-   const c=page?undefined:cell(u,v),road=!page&&ring?.band.at(u,v)
+   const c=page?undefined:cell(u,v),road=!page&&!!ring?.band.at(u,v)
    const edges=page?.edges.at(u,v)??c?.edges,walk=road?ring?.edges.at(u,v):undefined,curb=stone?.cuts.at(u,v)
-   const resolve=(x:number,z:number)=>page?.resolve(x,z)??(c&&winner(c,x,z))??(road?ring?.resolve(x,z):undefined)??(this.ring?groundPart(x,z):undefined)
-   const covered=(x:number,z:number)=>stone?.spans.at(x,z)?.some(s=>inRing(x,z,s.part.ring))
    if(!edges?.length&&!walk?.length&&!curb?.length){
     if(covered(u,v))continue
-    const part=resolve(u,v)
+    const part=resolve(u,v,c,road)
     if(!part){out.push(a,b,d);continue}
     if(part.code===8)continue
     if((p.getX(b)-p.getX(a))*(p.getZ(d)-p.getZ(a))!==(p.getX(d)-p.getX(a))*(p.getZ(b)-p.getZ(a)))
@@ -315,16 +319,17 @@ export class Surfaces{
     let cx=0,cz=0
     for(let j=0;j<poly.length;j++){cx+=poly[j][0];cz+=poly[j][2]}
     cx/=poly.length;cz/=poly.length
-    regions[k]=covered(cx,cz)?null:resolve(cx,cz)
+    regions[k]=covered(cx,cz)?null:resolve(cx,cz,c,road)
    }
    fragments.dissolve()
    for(let k=0;k<fragments.count;k++){
     const poly=polygons[k],part=regions[k]
     if(part===null)continue
     if(part?.code===8)continue
-    const start=codes.length
-    for(const q of poly){
-     data.put(codes.length,q[0],q[1],q[2],q[3],q[4],q[5],q[6],q[7]);codes.push(part?.code??0)
+    const start=data.count
+    for(let j=0;j<poly.length;j++){
+     const q=poly[j]
+     data.add(q[0],q[1],q[2],q[3],q[4],q[5],q[6],q[7],part?.code??0)
     }
     for(let j=2;j<poly.length;j++){
      const a=poly[0],b=poly[j-1],c=poly[j]
@@ -339,8 +344,7 @@ export class Surfaces{
   const sides=g.userData.sides=new Set<number>()
   const normal=new T.Vector3(),edge=new T.Vector3()
   const corner=(p:V)=>{
-   data.put(codes.length,p[0],p[1],p[2],normal.x,normal.y,normal.z,(p[0]-x)/256,1-(p[2]-z)/256)
-   out.push(codes.length);codes.push(3)
+   data.add(p[0],p[1],p[2],normal.x,normal.y,normal.z,(p[0]-x)/256,1-(p[2]-z)/256,3)
   }
   const triangle=(a:V,b:V,d:V,part:Part,side:boolean)=>{
    const area=projected(a,b,d)
@@ -348,8 +352,9 @@ export class Surfaces{
    if(area>0){const last=d;d=a;a=last}
    normal.set(b[0]-a[0],b[1]-a[1],b[2]-a[2])
    normal.cross(edge.set(d[0]-a[0],d[1]-a[1],d[2]-a[2])).normalize()
-   const id=out.length/3
+   const id=out.length/3,start=data.count
    corner(a);corner(b);corner(d)
+   out.push(start,start+1,start+2)
    if(side){sides.add(id);return}
    if(this.original)return
    const right=Math.floor(Math.max(a[0],b[0],d[0])/2),bottom=Math.floor(Math.max(a[2],b[2],d[2])/2)
@@ -401,16 +406,15 @@ export class Surfaces{
   }
   g.userData.curb=(out.length-before)/3
   if(!this.original&&stone?.all.length){
-   expose(faces,before/3,out,data,codes,sides)
+   expose(faces,before/3,data,sides)
    g.userData.sideStart=0
   }
   if(page&&!this.original)removeBuried(faces,out,data.pos,sides)
-  if(page?.splits&&!this.original)joinBorders(page.splits,x,z,faces,out,data,codes)
-  const n3=codes.length*3
-  writeGround(g,x,z,out,data.pos.subarray(0,n3),data.nor.subarray(0,n3),data.uv.subarray(0,codes.length*2),codes,true)
-  data.release()
+  if(page?.splits&&!this.original)joinBorders(page.splits,x,z,faces,data)
+  writeTile(g,x,z,data)
   faces.seal()
   g.userData.extra=(out.length-indices.length)/3-(stone?.all.filter(({a})=>a[0][0]>=x&&a[0][0]<x+256&&a[0][2]>=z&&a[0][2]<z+256).length??0)*10
+  data.release()
   this.tiles.set(tile,faces)
   faces.retireWithGeometry(this.tiles,tile)
   return g

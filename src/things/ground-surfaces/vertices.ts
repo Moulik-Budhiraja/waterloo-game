@@ -1,5 +1,6 @@
 /// <reference lib="es2024.arraybuffer" />
-import {BufferAttribute,Float32BufferAttribute,Uint8BufferAttribute,type BufferGeometry} from 'three'
+import {BufferAttribute,Float32BufferAttribute,Uint8BufferAttribute,Uint16BufferAttribute,Uint32BufferAttribute,type BufferGeometry} from 'three'
+import type {Columns} from './columns.ts'
 import {batchAttribute} from '../../mesh-attributes.ts'
 
 // The ready tiles in a load finish in sibling promise callbacks. Let them
@@ -21,7 +22,7 @@ function bits(column:Float32Array){return new Int32Array(column.buffer,column.by
 
 // Clipping and excavation discard entire triangles. Three still uses all
 // positions for its box and sphere, so retain their extrema even in holes.
-function referenced(positions:Float32Array,indices:number[],mark:Uint32Array){
+function referenced(positions:Float32Array,indices:number[]|Uint32Array,mark:Uint32Array){
  for(let i=0;i<indices.length;i++){
   const id=indices[i]
   if(!Number.isInteger(id)||id<0||id>=mark.length)throw Error('Invalid ground vertex')
@@ -75,14 +76,32 @@ function encode(values:Float32Array,words:Int32Array,width:2|3,keep:Uint32Array)
  return true
 }
 
+// Interpolation is over. This private workspace can now hold the rounded
+// columns and the remap table until Three has copied every output. Only
+// the first conversion overlaps its input, so shrink it front to back.
+export function writeTile(g:BufferGeometry,x:number,z:number,data:Columns){
+ const n=data.count,n3=n*3
+ const positions=new Float32Array(data.pos.buffer,0,n3)
+ for(let i=0;i<n3;i++)positions[i]=data.pos[i]
+ pack(g,x,z,data.triangles.view(),positions,data.nor.subarray(0,n3),data.uv.subarray(0,n*2),
+   data.codes.subarray(0,n),true,data.pos.buffer)
+}
+
+export function writeGround(g:BufferGeometry,x:number,z:number,indices:number[],pos:ArrayLike<number>,nor:ArrayLike<number>,uv:ArrayLike<number>,codes:number[],compact=false){
+ pack(g,x,z,indices,pos,nor,uv,codes,compact)
+}
+
 // Clipping emits a separate vertex per fragment. Share only bit-identical
 // uploads, preserving the index order used by contacts, sides and draw runs.
-export function writeGround(g:BufferGeometry,x:number,z:number,indices:number[],pos:ArrayLike<number>,nor:ArrayLike<number>,uv:ArrayLike<number>,codes:number[],compact=false){
+function pack(g:BufferGeometry,x:number,z:number,indices:number[]|Uint32Array,pos:ArrayLike<number>,nor:ArrayLike<number>,uv:ArrayLike<number>,codes:number[]|Float64Array,compact:boolean,workspace?:ArrayBuffer){
  let size=1
  // Leave at least one fifth of the slots open even if every vertex is unique.
  while(size<1.25*codes.length)size*=2
  const rows=Math.floor(pos.length/3)
- const buffer=borrow(4*(pos.length+nor.length+uv.length+rows+size))
+ // At most 2.5 hash slots per row. The packed data needs fewer than
+ // 12 float words per vertex, clear of the codes at 16 words or more.
+ const bytes=4*(pos.length+nor.length+uv.length+rows+size)
+ const buffer=workspace?.byteLength?workspace:borrow(bytes)
  let offset=0
  function column(values:ArrayLike<number>){
   const a=new Float32Array(buffer,offset,values.length)
@@ -129,9 +148,17 @@ export function writeGround(g:BufferGeometry,x:number,z:number,indices:number[],
   t[v]=t[u];t[v+1]=t[u+1];codes[count]=codes[i]
   remap[i]=count++
  }
- for(let i=0;i<indices.length;i++)indices[i]=remap[indices[i]]
- codes.length=count
- g.setIndex(indices)
+ let wide=false
+ for(let i=0;i<indices.length;i++){
+  indices[i]=remap[indices[i]]
+  if(indices[i]>=65535)wide=true
+ }
+ if(Array.isArray(codes))codes.length=count
+ else codes=codes.subarray(0,count)
+ // Three reserves 0xffff for primitive restart. Match its normal array
+ // path, including unused extrema which may raise the vertex count.
+ if(Array.isArray(indices))g.setIndex(indices)
+ else g.setIndex(wide?new Uint32BufferAttribute(indices,1):new Uint16BufferAttribute(indices,1))
  g.setAttribute('position',new Float32BufferAttribute(positions.subarray(0,count*3),3))
  g.setAttribute('normal',shortNormal?new BufferAttribute(new Int16Array(n.subarray(0,count*3)),3,true):
   batchAttribute(normals.subarray(0,count*3),3))
@@ -142,5 +169,5 @@ export function writeGround(g:BufferGeometry,x:number,z:number,indices:number[],
  else edges.delete(g)
  // All four attributes own their storage. Keep this buffer checked out
  // until every copy finishes, even if setting an attribute builds another tile.
- spare=buffer
+ if(buffer!==workspace)spare=buffer
 }

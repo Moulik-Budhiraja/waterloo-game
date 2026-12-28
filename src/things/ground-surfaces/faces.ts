@@ -157,13 +157,18 @@ export class Faces {
  remap(start:Int32Array){
   if(this.cells)throw Error('Cannot remap a published tile')
   const next:Part[]=[]
-  for(const [k,ids] of this.rows){
-   const list:number[]=[]
-   for(const id of ids)for(let i=start[id];i<start[id+1];i++){
-    list.push(i);next[i]=this.parts[id]
+  this.rows.forEach((ids,k)=>{
+   // A replacement row is usually just two triangles. Allocate the
+   // exact run length instead of growing a new array in every cell.
+   let length=0,at=0
+   for(let j=0;j<ids.length;j++)length+=start[ids[j]+1]-start[ids[j]]
+   const list=new Array<number>(length)
+   for(let j=0;j<ids.length;j++){
+    const id=ids[j]
+    for(let i=start[id];i<start[id+1];i++){list[at++]=i;next[i]=this.parts[id]}
    }
    this.rows.set(k,list)
-  }
+  })
   this.parts=next
  }
  seal(){
