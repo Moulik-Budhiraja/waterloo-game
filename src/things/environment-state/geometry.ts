@@ -549,7 +549,7 @@ export function geometry(ctx:Context,w:World){
     at:{value:(x:number,z:number)=>ctx.ground.known(x,z)?ctx.ground.at(x,z):-Infinity}
   })}})
   const hits=(a:Point,b:Point)=>liveScene(loaded,ctx.clock.current()).hits(a,b)
-  function indoor(r:Room,p:Point):Site|undefined{
+  function indoor(r:Room,p:Point,shelterOnly:boolean):Site|undefined{
     if(p.y<r.y-.05||p.y>=r.y+r.h)return
     if(!r.inside(...r.toRoom([p.x,p.z]))){
       // Read live coordinates and room fields in order, but skip building
@@ -558,18 +558,19 @@ export function geometry(ctx:Context,w:World){
       const key=roomSite(p,r,typeof id==='string'&&id.startsWith('room/'))?.surface
       if(!key||id!==key)return
     }
+    if(shelterOnly)return {exposure:'inside'}
     return {exposure:'inside',surface:roomPoint(p,r).surface,light:atlas(ctx,r,p)}
   }
-  function site(p:Point):Site{
+  function locate(p:Point,shelterOnly:boolean):Site{
     for(const base of ctx.rooms.live.values()){
       const layers=base.layers
       if(layers){
         for(const r of layers){
-          const result=indoor(r,p)
+          const result=indoor(r,p,shelterOnly)
           if(result)return result
         }
       }else{
-        const result=indoor(base,p)
+        const result=indoor(base,p,shelterOnly)
         if(result)return result
       }
     }
@@ -579,6 +580,9 @@ export function geometry(ctx:Context,w:World){
     if(!w.terrain.tiles.has(Math.floor(x/256)+'_'+Math.floor(z/256))||!ctx.ground.known(x,z))
       return {exposure:'unknown'}
     const cover=roof.sample(p)
+    // Drops and roots already carry a surface. The live shelter test is
+    // identical, but needs neither the ground label nor the lamp field.
+    if(shelterOnly)return cover
     const height=ctx.ground.at(x,z)
     return {...cover,surface:Math.abs(y-height)<=.65?ground(x,z):undefined,
       light:ctx.gfx.air.illumination(x,z)*ctx.gfx.air.twilight.value}
@@ -588,5 +592,6 @@ export function geometry(ctx:Context,w:World){
     return up>0&&y>=ctx.ground.at(x,z)-.1&&
       hits({...p,y:y+.12},{x:x+east*40,y:y+.12+up*40,z:z+south*40}).some(h=>h.kind!=='clear'&&h.kind!=='open')
   }
-  return {site,shadow,hits,version:roof.sync,evict:roof.evict,stop:roof.stop}
+  return {site:(p:Point)=>locate(p,false),shelter:(p:Point)=>locate(p,true),
+    shadow,hits,version:roof.sync,evict:roof.evict,stop:roof.stop}
 }

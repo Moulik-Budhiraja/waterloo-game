@@ -147,6 +147,44 @@ test('height tolerance, continuity, glass, transform and unload',()=>{
   root.remove(panel);roof.sync();assert.equal(roof.sample(p).exposure,'open')
   roof.stop()
 })
+test('ground weather follows rooms, roofs and live tiles without tracing light or sampling elevation',()=>{
+  const root=new Group(),panel=new Mesh(new PlaneGeometry(4,4),new MeshBasicMaterial({transparent:true}))
+  panel.position.set(4,2,4);panel.rotation.x=-Math.PI/2
+  const calls=[],tiles=new Set(['0_0']),rooms=new Map()
+  let known=true
+  const ctx={rooms:{live:rooms},ground:{known:()=>known,at(){calls.push('elevation');return 0}},
+    gfx:{air:{twilight:{value:.5},illumination(){calls.push('light');return .4}},
+      lights:{maps:{get(){throw Error('unexpected lightmap read')}}}}}
+  const geo=geometry(ctx,{groups:new Set([root]),terrain:{tiles}}),p={x:4,y:0,z:4,surface:'ground/8/8'}
+  const env=createEnvironment(clock,()=>outlook(sun,null,'Rain'),undefined,geo)
+  const read=(arg=p)=>env.readGround(arg,(_s,exposure)=>exposure)
+  assert.equal(read(),'open')
+  root.add(panel);env.refresh()
+  assert.equal(read(),'covered')
+  assert.equal(read({...p,y:1.65}),'open')
+  assert.equal(read({...p,enclosure:{exposure:'inside'}}),'inside')
+  panel.position.x=8;env.refresh()
+  assert.equal(read(),'open')
+  assert.equal(read({...p,x:8}),'covered')
+  known=false
+  assert.equal(read(),'unknown')
+  known=true;tiles.clear()
+  assert.equal(read(),'unknown')
+  const r={y:0,h:3,level:2,l:{b:{id:'a'}},toRoom:point=>point,inside:()=>true}
+  rooms.set(1,{layers:[{...r,y:10},r]})
+  assert.equal(read(),'inside')
+  r.inside=()=>false
+  assert.equal(read(),'unknown')
+  assert.equal(read({...p,surface:'room/a/2/8/8'}),'inside')
+  rooms.clear()
+  env.supply(p.surface,{exposure:'covered'})
+  assert.equal(read(),'covered')
+  env.supply(p.surface);tiles.add('0_0')
+  assert.deepEqual(calls,[])
+  assert.deepEqual(geo.site(p),{exposure:'open',clearSky:true,surface:p.surface,light:.2})
+  assert.deepEqual(calls,['elevation','light'])
+  env.stop();geo.stop()
+})
 test('land that is not loaded casts no shadow until it arrives',()=>{
   const queries=new ArrayBuffer(8+Math.ceil(1825**2/32)*8+16),view=new DataView(queries)
   // One square, at x 800 and z 800, has its corners in the start file.

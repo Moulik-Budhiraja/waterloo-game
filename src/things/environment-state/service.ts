@@ -1,7 +1,7 @@
 import {accepts,compare,merge,point,receipt,slots,validId,type Row,type Correction,type Point,type Site,type Slot,type Reader,type Kind} from './local.ts'
 import {light,type Scene} from '../perception/senses.ts'
 type Options={hits?:Scene['hits'],saved?:unknown,checkpoint?:()=>void,site?:(p:Point,s:Environment)=>Site,
-  shadow?:(p:Point,sun:Environment['sun'])=>boolean,version?:()=>number}
+  shelter?:(p:Point)=>Site,shadow?:(p:Point,sun:Environment['sun'])=>boolean,version?:()=>number}
 type Layer={global:Pins,local:Map<string,Pins>}
 import {outlook,waterlooSun,type Conditions,type Presentation,type Report,type Waterloo} from '../../weather.ts'
 import type {GameClock} from '../game-clock/index.ts'
@@ -262,7 +262,7 @@ export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Con
         if(result!==undefined)return result
       }finally{reading=false}
     }
-    const site=sites.get(surface)??options.site?.(p,state)
+    const site=sites.get(surface)??options.shelter?.(p)??options.site?.(p,state)
     reading=true
     try{return read(state,p.enclosure?.exposure??site?.exposure??'unknown',air)}
     finally{reading=false}
