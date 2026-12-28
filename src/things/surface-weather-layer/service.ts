@@ -235,10 +235,11 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:((p:Point)=>I
     unit(p.normal)
     return {wetness:0,snowDepthM:0,ice:0,frost:0}
   }
-  function emptyFields(p:Hit,rain=false){
+  function emptyFields(p:Hit,rain=false,skip?:string){
     reading=true
     try{
       for(const writer of writers.values()){
+        if(writer.field&&writer.owner===skip)continue
         if(!writer.field||rain&&!writer.bareInRain||writer.bare?.(p.x,p.z,p.part!)!==true)return
       }
     }finally{reading=false}
@@ -246,6 +247,30 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:((p:Point)=>I
   }
   const service={
     sample,
+    // Ice reservoirs need the fraction of water caught by a face. Read
+    // shelter and tree cover again on every visit, including the first.
+    // Keep specialist contacts, corrections and held captures on sample().
+    catchment(owner:string,p:Hit):Pick<Estimate,'A'|'exposure'>|null{
+      check()
+      if(p.level!=='ground'||!p.normal||!p.part||!p.owner||!p.run||!p.triangle||p.code===undefined||
+        p.surface!==undefined||p.object||p.rest||paths.size)return sample(p)
+      const surface=ground(p.x,p.z)
+      if(contacts.has(surface))return sample(p)
+      const peak=snow.sample(1,1)
+      // When rebuilding the ice field, its own wetness and glaze do
+      // not change the catchment. Other contributors still see contacts.
+      const skip=writers.get('ice')?.owner===owner?owner:undefined
+      if(peak.snowDepthM||peak.ice)return sample(p)
+      const hit={...p,surface}
+      return env.readGround(hit,(s,exposure)=>{
+        if(s!==city||!emptyFields(hit,true,skip))return
+        const up=unit(hit.normal)[1]
+        observed=true
+        const {E}=exposureAt(hit,exposure)
+        if(exposure!=='unknown')known.add(surface)
+        return {A:catchment(E,up),exposure}
+      })??sample(p)
+    },
     // Rain contacts need shelter and snow. Preserve the live specialists
     // and their contact records, without tracing lamps or sunlight.
     impact(p:Hit){

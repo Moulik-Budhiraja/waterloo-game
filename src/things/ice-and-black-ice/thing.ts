@@ -29,7 +29,7 @@ function install(ctx:Context){
   const env=ctx.get<EnvironmentState>('environment-state'),clock=ctx.get<GameClock>('game-clock')
   const weather=ctx.get<SurfaceWeather>('surface-weather-layer'),ground=ctx.get<Surfaces>('ground-surfaces')
   const thermal=ctx.get<{film:typeof film}>('temperature-and-comfort')
-  const map=field(ctx.gfx.surfaceStage),surface=receivers(ground,weather)
+  const map=field(ctx.gfx.surfaceStage),surface=receivers(ground,weather,id)
   const road=cooling(ctx,ground),response=responses()
   let shade:boolean|undefined
   let air=env.current(),start=valid(ctx.saved)?ctx.saved as State:empty(air.instant),state=start
@@ -192,7 +192,7 @@ function install(ctx:Context){
     for(const [k,c] of Object.entries(next.cells)){
       const hit=ground.groundAt(c.x,c.z,c.level)
       if(hit&&hit.part!==c.part){next.drain+=(c.I+c.L)*c.area;delete next.cells[k]}
-      else if(hit)c.A=weather.sample(hit)?.A??0
+      else if(hit)c.A=weather.catchment(id,hit)?.A??0
     }
     // Keep measured depressions at the original approaches. Ordinary
     // surrounding paving now shares the city film instead of a fixed box.
