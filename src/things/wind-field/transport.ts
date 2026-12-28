@@ -20,10 +20,14 @@ export type RainSink={seeds:Float32Array,create:(secondary:boolean)=>Observer,re
 export const rainSinks=new WeakMap<Graphics,RainSink>()
 
 export function falling(seeds:ArrayLike<number>,observer?:Observer){
+  return particles(seeds,observer,true)
+}
+
+function particles(seeds:ArrayLike<number>,observer:Observer|undefined,canSnow:boolean){
   const n=seeds.length/4,offset=new Float64Array(2*n),data=new Float32Array(4*n)
   const bands=new Uint8Array(11*11)
   // Factor the fixed seed phases out of the per-step trigonometry.
-  const wave=new Float64Array(seeds.length)
+  const wave=new Float64Array(canSnow?seeds.length:0)
   for(let i=0;i<wave.length;i+=4){
     wave[i]=.57*Math.sin(seeds[i+3]*100);wave[i+1]=.57*Math.cos(seeds[i+3]*100)
     wave[i+2]=.57*Math.cos(seeds[i+1]*50);wave[i+3]=.57*Math.sin(seeds[i+1]*50)
@@ -54,7 +58,8 @@ export function falling(seeds:ArrayLike<number>,observer?:Observer){
     const rate=snow?.415:.234
     const loX=next.x-21.5,loY=next.y-8,loZ=next.z-21.5
     const k=dt*.5
-    const a=Math.cos(time*1.38),b=Math.sin(time*1.38),c=Math.cos(time*.97),d=Math.sin(time*.97)
+    const a=snow?Math.cos(time*1.38):0,b=snow?Math.sin(time*1.38):0
+    const c=snow?Math.cos(time*.97):0,d=snow?Math.sin(time*.97):0
     const changing=previous&&(previous.frame.east!==frame.east||previous.frame.south!==frame.south)
     if(frame.still||changing)region=undefined
     else if(!region?.contains(next.x,next.z)||previous?.frame.walls!==frame.walls)
@@ -196,9 +201,15 @@ export function transport(gfx:Graphics,drops:Emitter,plume:Emitter){
       flow.needsUpdate=true
       shown=state
     }
+    function start(other:boolean){
+      // Entering snow unbinds the rain sink and clears both trajectories
+      // and their history before advancing. A liquid-only view, including
+      // each new camera position in flight, never samples the snow waves.
+      return sink?particles(sink.seeds,sink.create(other),false):falling(seeds)
+    }
     function step(next:Step){
       if(drops.visible){
-        primary??=falling(sink?.seeds??seeds,sink?.create(false))
+        primary??=start(false)
         primary.advance(next)
         if(typeof window!=='undefined'&&'__take' in window)history.push(next)
       }else{
@@ -245,7 +256,7 @@ export function transport(gfx:Graphics,drops:Emitter,plume:Emitter){
           // A flight can move the eye without advancing simulation time.
           if(!secondary||!other.equals(cam.position)){
             other.copy(cam.position)
-            secondary=falling(sink!.seeds,sink!.create(true))
+            secondary=start(true)
             secondary.advance({...last,x:other.x,y:other.y,z:other.z})
           }
           secondary.observer?.view(cam)
@@ -259,7 +270,7 @@ export function transport(gfx:Graphics,drops:Emitter,plume:Emitter){
         // A second fixed camera replays the same accepted intervals into
         // private offsets. Redraws at either pose do not consume a step.
         if(!secondary||!other.equals(cam.position)){
-          secondary=falling(sink?.seeds??seeds,sink?.create(true));cursor=0
+          secondary=start(true);cursor=0
           other.copy(cam.position)
         }
         const changed=cursor<history.length

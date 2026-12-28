@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {load} from '../tools/world/wishlist.mjs'
 import {walls} from '../src/things/wind-field/walls.ts'
-import {falling,vapour,lag} from '../src/things/wind-field/transport.ts'
+import {falling,vapour,lag,rainSinks,transport} from '../src/things/wind-field/transport.ts'
 import {random,winding} from '../src/geo.ts'
 import {lake,spray} from '../src/things/wind-field/water.ts'
 import {Woods} from '../src/trees.ts'
@@ -775,4 +775,53 @@ test('Lake drift integrates changes and mist nozzles transform the world flow ba
   }finally{motion.release()}
   assert.equal(surface.material.uniforms.clock,clock)
   assert(!geometry.hasAttribute('waterFlow')&&!points.hasAttribute('localJet'))
+})
+
+test('a rain camera skips snow phases and changing weather starts the full snow trajectory',t=>{
+  const seeds=Float32Array.from({length:160},(_,i)=>((i*631)%997)/997)
+  const emitter=()=>{
+    const g=new T.InstancedBufferGeometry()
+    g.setAttribute('seeds',new T.InstancedBufferAttribute(seeds,4))
+    return new T.Mesh(g,new T.ShaderMaterial({uniforms:{time:{value:0},strength:{value:0},snowpack:{value:0}}}))
+  }
+  const gfx={time:{value:0}},drops=emitter(),plume=emitter(),cam=new T.PerspectiveCamera()
+  plume.visible=false
+  const frame={instant:0,revision:1,steady:true,m:6,headroom:0,east:.6,south:.8,
+    gain:(x,y,z)=>1+.01*(x+y+z),at(){return this}}
+  const samples=[]
+  rainSinks.set(gfx,{seeds,restore(){},create(other){return {
+    step(next,offset,data){samples.push({other,next,data:data.slice()})},view(){}
+  }}})
+  transport(gfx,drops,plume)
+  const field=bind(gfx,{current:()=>frame},()=>1,cam)
+  t.after(()=>{field.release();rainSinks.delete(gfx)})
+  const sin=t.mock.method(Math,'sin'),cos=t.mock.method(Math,'cos')
+  field.update(0)
+  for(const x of [25,50,75]){
+    cam.position.x=x
+    field.view(cam)
+  }
+  assert.equal(sin.mock.callCount()+cos.mock.callCount(),0)
+  sin.mock.restore();cos.mock.restore()
+  assert.deepEqual(samples.map(s=>s.other),[false,true,true,true])
+  for(const {next,data} of samples){
+    const reference=falling(seeds)
+    reference.advance(next)
+    assert.deepEqual(data,reference.data)
+  }
+  drops.material.uniforms.snowpack.value=1
+  cam.position.x=0
+  const snow=falling(seeds)
+  for(const time of [1/60,2/60,3/60]){
+    field.update(time)
+    snow.advance({x:0,y:0,z:0,time,snow:true,frame})
+    assert.deepEqual(drops.geometry.attributes.fallingWind.array,snow.data)
+  }
+  assert.equal(samples.length,4)
+  drops.material.uniforms.snowpack.value=0
+  field.update(4/60)
+  assert.equal(samples.length,5)
+  const rain=falling(seeds)
+  rain.advance(samples.at(-1).next)
+  assert.deepEqual(samples.at(-1).data,rain.data)
 })
