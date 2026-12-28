@@ -41,6 +41,7 @@ test('a late shelter refresh keeps the published texture aligned and retries a f
   assert.throws(()=>roof.update(renderer,eye),/Interrupted/)
   assert.deepEqual(air.roofCentre.value.toArray(),[165,-371])
   assert.equal(renderer.shadowMap.enabled,true)
+  assert.equal(scene.matrixWorldAutoUpdate,true)
   fail=false
   again=true
   roof.update(renderer,eye)
@@ -68,7 +69,7 @@ test('city surface changes redraw only the affected shelter projection',()=>{
     getClearColor:c=>c,getClearAlpha:()=>1,setClearColor(){},clear(){},
     render(o,c){
       if(o!==scene)return
-      o.updateMatrixWorld()
+      if(o.matrixWorldAutoUpdate)o.updateMatrixWorld()
       c.updateMatrixWorld()
       draws++
     }
@@ -123,6 +124,52 @@ test('city surface changes redraw only the affected shelter projection',()=>{
   draw(true)
   draw(true,true)
   draw(false)
+})
+
+test('a shelter check shares its roof poses with the draw and leaves unrelated trees alone',()=>{
+  const scene=new Scene(),eye=new PerspectiveCamera(),group=new Group(),other=new Group(),pane=panel(3)
+  group.add(pane);scene.add(other,group)
+  const roof=new Shelter(new Air(),scene,[group],false)
+  let outside=0,updates=0,draws=0
+  for(const node of [other,group]){
+    const before=node.updateMatrixWorld
+    node.updateMatrixWorld=function(force){
+      if(this===other)outside++
+      else updates++
+      before.call(this,force)
+    }
+  }
+  const renderer={
+    shadowMap:{enabled:true},getRenderTarget:()=>null,setRenderTarget(){},
+    getClearColor:c=>c,getClearAlpha:()=>1,setClearColor(){},clear(){},
+    render(o,c){
+      if(o!==scene)return
+      if(o.matrixWorldAutoUpdate)o.updateMatrixWorld()
+      c.updateMatrixWorld()
+      assert.equal(pane.matrixWorld.elements[13],scene.position.y+group.position.y+pane.position.y)
+      draws++
+    }
+  }
+  function check(expected){
+    roof.invalidate(true)
+    roof.update(renderer,eye)
+    assert.equal(scene.matrixWorldAutoUpdate,true)
+    assert.deepEqual([draws,updates,outside],expected)
+  }
+  check([1,1,0])
+  other.position.x=1
+  check([1,2,0])
+  scene.position.y=4
+  check([2,3,0])
+  group.position.y=6
+  check([3,4,0])
+  scene.updateMatrixWorld=function(force){Scene.prototype.updateMatrixWorld.call(this,force)}
+  check([3,5,1])
+  scene.matrixWorldAutoUpdate=false
+  roof.invalidate(true)
+  roof.update(renderer,eye)
+  assert.equal(scene.matrixWorldAutoUpdate,false)
+  assert.deepEqual([draws,updates,outside],[3,5,1])
 })
 
 test('vertical rain coverage matches exact ray hits at facets, seams, slopes and clearance limits',()=>{

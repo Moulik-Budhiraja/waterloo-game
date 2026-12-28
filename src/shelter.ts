@@ -162,9 +162,17 @@ export class Shelter {
     const X=Math.round(x),Z=Math.round(z)
     const old=renderer.getRenderTarget(),scene=this.scene
     const compare=!force&&!this.dirty&&X===this.centre.value.x&&Z===this.centre.value.y
+    // Only shelter roots participate in this pass. Compute their poses
+    // once for the comparison and the draw. Let Three manage custom scenes.
+    const prepare=scene.matrixWorldAutoUpdate&&scene.matrixAutoUpdate&&
+      scene.updateMatrixWorld===T.Object3D.prototype.updateMatrixWorld&&
+      scene.updateWorldMatrix===T.Object3D.prototype.updateWorldMatrix
+    if(prepare){
+      scene.updateWorldMatrix(false,false)
+      for(const root of scene.children)if(this.groups.has(root))root.updateMatrixWorld(true)
+    }
     if(compare){
-      // Match the matrix update Three would do before culling the scene.
-      if(scene.matrixWorldAutoUpdate)scene.updateMatrixWorld()
+      if(!prepare&&scene.matrixWorldAutoUpdate)scene.updateMatrixWorld()
       if(this.unchanged(scene,this.groups,this.camera)){
         this.check=false
         return
@@ -185,7 +193,8 @@ export class Shelter {
       renderer.setClearColor(0,1)
       renderer.setRenderTarget(this.surface)
       renderer.clear()
-      renderer.render(scene,this.camera)
+      if(prepare)scene.matrixWorldAutoUpdate=false
+      try{renderer.render(scene,this.camera)}finally{if(prepare)scene.matrixWorldAutoUpdate=true}
       if(!compare)this.unchanged(scene,this.groups,this.camera)
       renderer.setRenderTarget(this.target)
       renderer.render(this.filter,this.screen)
