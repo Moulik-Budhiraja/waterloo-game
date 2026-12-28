@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {DoubleSide,MeshLambertMaterial} from 'three'
+import {Air} from '../src/horizon.ts'
+import {WorldFinishes} from '../src/things/material-library/world.ts'
+import {DoubleSide,MeshLambertMaterial,ShaderLib} from 'three'
 import {aperture} from '../src/aperture.ts'
 import {Architecture} from '../src/buildings.ts'
 import {Envelope,exterior,windows} from '../src/things/audio-system/panes.ts'
@@ -119,4 +121,36 @@ test('a doorway leaves the rest of its window, in pieces that keep the number it
   const count=panes.length,last=glass.indices.length
   aperture(glass,last,{x:3,z:0,y:0,yaw:0,w:1})
   assert.equal(panes.length,count)
+})
+
+test('shop and display glass share the pane program and keep separate weather and lettering',()=>{
+  const finishes=new WorldFinishes(),air=new Air()
+  const arch=new Architecture(plan,{finishes,air,walls:new MeshLambertMaterial(),poster:{sign(){}}})
+  const display=arch.displayGlass,shop=arch.shopGlass.material
+  const compile=m=>{
+    const s={...ShaderLib.phong,uniforms:{}}
+    m.onBeforeCompile(s,{})
+    return s
+  }
+  for(const active of [true,false,true]){
+    finishes.update(active?{pack:{arrays:[null,null]}}:undefined)
+    const a=compile(display),b=compile(shop)
+    assert.equal(display.customProgramCacheKey(),shop.customProgramCacheKey())
+    assert.notEqual(display.customProgramCacheKey(),arch.glazing.customProgramCacheKey())
+    assert.equal(a.vertexShader,b.vertexShader)
+    assert.equal(a.fragmentShader,b.fragmentShader)
+    assert.notEqual(a.uniforms.inkMask,b.uniforms.inkMask)
+    assert.equal(!!a.uniforms.storefrontFilm,active)
+    if(!active)continue
+    const dry=a.uniforms.storefrontFilm,live=b.uniforms.storefrontFilm
+    air.wetness.value=.65
+    arch.coatShopGlass('dry',1)
+    display.onBeforeRender();shop.onBeforeRender()
+    assert.deepEqual(live.value.toArray(),[1,.65,0,0])
+    assert.deepEqual(dry.value.toArray(),[1,0,0,0])
+    arch.coatShopGlass('frost',.3)
+    display.onBeforeRender();shop.onBeforeRender()
+    assert.deepEqual(live.value.toArray(),[.3,0,0,1])
+    assert.deepEqual(dry.value.toArray(),[1,0,0,0])
+  }
 })

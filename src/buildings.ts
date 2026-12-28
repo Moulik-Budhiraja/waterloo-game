@@ -519,9 +519,9 @@ export class Architecture {
     gfx.finishes?.track(this.glazing,'pane')
     gfx.finishes?.track(this.displayGlass,'pane')
     gfx.finishes?.track(this.shopGlass.material,'pane')
+    // Display cases use the same finish as the shopfront, with a dry film.
+    storefront.weather(this.displayGlass)
     this.coatShopGlass=storefront.weather(this.shopGlass.material,gfx.air?.wetness)
-    const program=this.shopGlass.material.customProgramCacheKey.bind(this.shopGlass.material)
-    this.shopGlass.material.customProgramCacheKey=()=>program()+'-storefront'
     gfx.finishes?.track(this.doorGlass,'door')
     if(gfx.air)receiver(gfx.air,this.glazing,'glazing')
   }

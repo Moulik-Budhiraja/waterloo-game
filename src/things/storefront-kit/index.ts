@@ -136,7 +136,8 @@ export function barriers(l:Layout,walls:import('../../physics.ts').Bounds){
 // WorldFinishes compiles a single citySample for glass. Set that sample's
 // inputs after its shader extension is installed, with no overlay draw.
 export function weather(material:T.Material,wetness?:{value:number}){
-  const compile=material.onBeforeCompile
+  const compile=material.onBeforeCompile,program=material.customProgramCacheKey.bind(material)
+  material.customProgramCacheKey=()=>program()+'-storefront'
   const film={value:new T.Vector4(1,0,0,0)}
   let override=false
   material.onBeforeCompile=(s,r)=>{
