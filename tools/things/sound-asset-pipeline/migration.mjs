@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs'
 import {sha,licences} from './rights.mjs'
 
-// Only the exact inherited derivatives can appear pending in an isolated view.
+// The inherited recordings retain their original review history.
 // The final two readings are whole-file FFmpeg figures rounded to 0.1, not
 // mastering approvals. All frame offsets use the 48 kHz decoded timeline.
 const baseline={

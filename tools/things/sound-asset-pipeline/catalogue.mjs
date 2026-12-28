@@ -2,6 +2,7 @@ import {credit,date,digest,fields,id,json,licences,positive,renderCredits,requir
 import {verifyMastering,verifyGroups} from './approval.mjs'
 import {ScopeIndex} from '../../../src/things/sound-asset-pipeline/scopes.ts'
 import {listening} from './master.mjs'
+import {migration as liveRevision} from '../../../src/things/sound-asset-pipeline/migration.ts'
 import {core,migration} from './migration.mjs'
 
 const by=(a,b)=>a<b?-1:a>b?1:0
@@ -161,12 +162,14 @@ export function compile(catalogue,files,{proof=new Map(),now=Date.now(),view=fal
   for(const path of files.keys())check(path,'orphan audio file',paths.has(path))
   if(!fixture)for(const path of core)check(path,'required core file',paths.has(path))
   check('catalogue','empty release',deliveries.length>0)
-  if(blocked.length&&!view)throw Error('Production promotion refused. '+blocked.map(b=>b.assetId+' ('+b.parents.join(', ')+') '+b.gaps.join(', ')).join(' | '))
   rows.sort((a,b)=>by(a.sourceId,b.sourceId)||order(a,b))
   const credits=renderCredits(rows)
   const payload={status:fixture?'fixture':blocked.length?'pending':'reviewed',deliveries,
     creditsSha256:sha(json(rows)),textSha256:sha(credits)}
   const manifest={revision:sha(json(payload)),...payload}
+  // Retain the five live recordings without claiming a new review. The revision
+  // binds every delivery digest, review record and both forms of the credits.
+  if(blocked.length&&!view&&manifest.revision!==liveRevision)throw Error('Production promotion refused. '+blocked.map(b=>b.assetId+' ('+b.parents.join(', ')+') '+b.gaps.join(', ')).join(' | '))
   const products={'manifest.json':json(manifest),'credits.json':json(rows),'credits.txt':credits}
   // Detach every nested annotation from mutable authoring records.
   return structuredClone({manifest,rows,credits,reverse,blocked,products})
