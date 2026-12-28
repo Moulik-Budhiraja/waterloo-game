@@ -367,3 +367,37 @@ test('joint bounds handle moving limbs, blended poses across the view, shadows a
   g.attributes.skinWeight.needsUpdate=true
   assert.equal(outsidePose(mesh,camera),false)
 })
+
+test('the same rig follows late limb, lens, bind and vertex changes between passes',()=>{
+  const material=new MeshBasicMaterial(),geometry=new BufferGeometry()
+  const position=new Float32BufferAttribute([0,0,0, 0,1,0, -5,0,0],3)
+  geometry.setAttribute('position',position)
+  geometry.setAttribute('skinIndex',new Uint16BufferAttribute([0,0,0,0, 1,0,0,0, 2,0,0,0],4))
+  geometry.setAttribute('skinWeight',new Float32BufferAttribute(Array(3).fill([1,0,0,0]).flat(),4))
+  geometry.setIndex([0,1,2])
+  const mesh=new SkinnedMesh(geometry,material)
+  mesh.bind(new Skeleton([new Bone(),new Bone(),new Bone()]),new Matrix4())
+  const eye=new PerspectiveCamera(55,1,.1,200),sun=new OrthographicCamera(70,90,5,-5,.1,200)
+  const {draw}=renderer(),pose=mesh.skeleton.boneMatrices
+  actorSurface(material)
+  for(let i=0;i<3;i++)new Matrix4().makeTranslation(80,0,-10).toArray(pose,i*16)
+  assert.equal(draw(mesh,eye),undefined)
+  assert.ok(draw(mesh,sun,new MeshDepthMaterial()))
+  // A render callback can edit the same bone texture without a new frame.
+  pose[32]=16
+  assert.ok(draw(mesh,eye))
+  pose[32]=1
+  assert.equal(draw(mesh,eye),undefined)
+  eye.matrixWorldInverse.makeTranslation(-80,0,0)
+  assert.ok(draw(mesh,eye))
+  eye.matrixWorldInverse.identity()
+  mesh.bindMatrix.makeTranslation(-80,0,0)
+  assert.ok(draw(mesh,eye))
+  mesh.bindMatrix.identity()
+  assert.equal(draw(mesh,eye),undefined)
+  geometry.morphAttributes.position=[position.clone()]
+  assert.ok(draw(mesh,eye))
+  delete geometry.morphAttributes.position
+  position.setX(2,-80);position.needsUpdate=true
+  assert.ok(draw(mesh,eye))
+})

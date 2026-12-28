@@ -26,8 +26,22 @@ function influence(p:BufferAttribute,i:BufferAttribute,w:BufferAttribute){
   }
   return Array.from(boxes,([bone,box])=>({bone,box:box.expandByScalar(.05)}))
 }
-type Cache={v:number,i:BufferAttribute,w:BufferAttribute,iv:number,wv:number,joints?:Joint[]}
+
+function reach(joints?:Joint[]){
+  let x=0,y=0,z=0,count=0
+  if(joints)for(const {bone,box:{min,max}} of joints){
+    x=Math.max(x,-min.x,max.x)
+    y=Math.max(y,-min.y,max.y)
+    z=Math.max(z,-min.z,max.z)
+    count=Math.max(count,bone+1)
+  }
+  return {x,y,z,count}
+}
+type Reach=ReturnType<typeof reach>
+type Cache={v:number,i:BufferAttribute,w:BufferAttribute,iv:number,wv:number,joints?:Joint[],reach:Reach}
 const cache=new WeakMap<BufferAttribute,Cache>()
+const projection=new Matrix4(),viewMatrix=new Matrix4()
+let haveCamera=false
 const frustum=new Frustum(),matrix=new Matrix4(),boneMatrix=new Matrix4(),toWorld=new Matrix4(),extent=new Box3()
 // For an affine joint, each world bound comes from the box corner
 // selected by the signs of one row. Keep Three's order of operations.
@@ -45,6 +59,51 @@ function jointBounds(box:Box3){
   }
   extent.copy(box).applyMatrix4(matrix)
 }
+function excludingPlanes(mask:number){
+  const {min,max}=extent
+  for(let j=0;j<6;j++){
+    if(!(mask&(1<<j)))continue
+    const {normal:{x,y,z},constant}=frustum.planes[j]
+    const d=x*(x<0?min.x:max.x)+y*(y<0?min.y:max.y)+z*(z<0?min.z:max.z)+constant
+    if(!(d<-.05))mask&=~(1<<j)
+  }
+  return mask
+}
+
+// The largest joint coefficients and translations bound the current
+// pose. A custom bind or a projective joint falls back to exact boxes.
+const identity=new Matrix4()
+function outsideSkeleton(mesh:SkinnedMesh,p:Float32Array,limit:Reach){
+  const e=toWorld.elements
+  if(!(p instanceof Float32Array)||p.length<16*limit.count||limit.count>mesh.skeleton.bones.length||
+    e[3]!==0||e[7]!==0||e[11]!==0||!(e[15]>0)||!Number.isFinite(e[15])||!identity.equals(mesh.bindMatrix))return false
+  let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity,t=0
+  for(let i=0;i<limit.count*16;i+=16){
+    if(p[i+3]!==0||p[i+7]!==0||p[i+11]!==0||p[i+15]!==1)return false
+    t=Math.max(t,Math.abs(p[i]),Math.abs(p[i+1]),Math.abs(p[i+2]),
+      Math.abs(p[i+4]),Math.abs(p[i+5]),Math.abs(p[i+6]),
+      Math.abs(p[i+8]),Math.abs(p[i+9]),Math.abs(p[i+10]))
+    x0=Math.min(x0,p[i+12]);x1=Math.max(x1,p[i+12])
+    y0=Math.min(y0,p[i+13]);y1=Math.max(y1,p[i+13])
+    z0=Math.min(z0,p[i+14]);z1=Math.max(z1,p[i+14])
+  }
+  // The largest absolute joint coefficient bounds every linear term
+  // in a row of toWorld × joint by r. Keep the multiplication and sum
+  // order of the exact corner test, including the homogeneous divide.
+  const {min,max}=extent,w=1/e[15]
+  for(let j=0;j<3;j++){
+    const a=e[j],b=e[j+4],c=e[j+8],d=e[j+12]
+    const r=Math.abs(a)*t+Math.abs(b)*t+Math.abs(c)*t
+    const pad=r*limit.x+r*limit.y+r*limit.z
+    const lo=a*(a<0?x1:x0)+b*(b<0?y1:y0)+c*(c<0?z1:z0)+d
+    const hi=a*(a<0?x0:x1)+b*(b<0?y0:y1)+c*(c<0?z0:z1)+d
+    min.setComponent(j,(-pad+lo)*w)
+    max.setComponent(j,(pad+hi)*w)
+  }
+  if(!Number.isFinite(min.x+min.y+min.z+max.x+max.y+max.z))return false
+  return excludingPlanes(63)!==0
+}
+
 export function outsidePose(mesh:SkinnedMesh,camera:Camera){
   if(Array.isArray(mesh.material)||!people.has(mesh.material)||mesh.geometry.morphAttributes.position)return false
   const {position:p,skinIndex:i,skinWeight:w}=mesh.geometry.attributes
@@ -53,28 +112,32 @@ export function outsidePose(mesh:SkinnedMesh,camera:Camera){
   if(!transforms)return false
   let entry=cache.get(p)
   if(!entry||entry.v!==p.version||entry.i!==i||entry.w!==w||entry.iv!==i.version||entry.wv!==w.version){
-    entry={v:p.version,i,w,iv:i.version,wv:w.version,joints:influence(p,i,w)}
+    const joints=influence(p,i,w)
+    entry={v:p.version,i,w,iv:i.version,wv:w.version,joints,reach:reach(joints)}
     cache.set(p,entry)
   }
   if(!entry.joints?.length)return false
   // Every vertex is a weighted average of its transformed influences.
   // Cull only if one plane excludes all of them, even for blended poses
   // where the contributing bones lie on opposite sides of the view.
-  frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+  if(!haveCamera||!projection.equals(camera.projectionMatrix)||!viewMatrix.equals(camera.matrixWorldInverse)){
+    projection.copy(camera.projectionMatrix);viewMatrix.copy(camera.matrixWorldInverse)
+    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(projection,viewMatrix))
+    haveCamera=true
+  }
   toWorld.multiplyMatrices(mesh.matrixWorld,mesh.bindMatrixInverse)
+  // The first translation only predicts when a whole-pose test may pay
+  // off. Only the current bounds can exclude the actor.
+  const first=entry.joints[0].bone*16+12
+  if(entry.joints.length>1&&!frustum.containsPoint(extent.min.fromArray(transforms,first))&&
+    outsideSkeleton(mesh,transforms,entry.reach))return true
   let mask=63
   for(const {bone,box} of entry.joints){
     if(bone>=mesh.skeleton.bones.length)return false
     boneMatrix.fromArray(transforms,16*bone)
     matrix.multiplyMatrices(toWorld,boneMatrix).multiply(mesh.bindMatrix)
     jointBounds(box)
-    const {min,max}=extent
-    for(let j=0;j<6;j++){
-      if(!(mask&(1<<j)))continue
-      const {normal:{x,y,z},constant}=frustum.planes[j]
-      const d=x*(x<0?min.x:max.x)+y*(y<0?min.y:max.y)+z*(z<0?min.z:max.z)+constant
-      if(!(d<-.05))mask&=~(1<<j)
-    }
+    mask=excludingPlanes(mask)
     if(!mask)return false
   }
   return true
