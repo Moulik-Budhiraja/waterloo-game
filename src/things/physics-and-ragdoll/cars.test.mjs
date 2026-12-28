@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {Matrix4} from 'three'
+import {Euler,Matrix4} from 'three'
 import {Driving} from '../../driving.ts'
 import {Grid} from '../../geo.ts'
 import {Walker,Bounds} from '../../physics.ts'
@@ -359,3 +359,59 @@ test('the same lane command accelerates through every substep at 15, 60 and 120 
   }
 })
 
+
+test('wheel probes and tread observers can retain contacts across axles and steps',()=>{
+  const {s,c,cars,physics,enter,run}=setup()
+  c.y=0;c.matrix.makeTranslation(0,0,c.z)
+  enter()
+  const probes=[],observed=[]
+  let current
+  cars.useWheels((body,sample)=>{
+    const hub=body.p.clone().setY(.34)
+    for(const x of [-1,1]){
+      const hit=sample(hub.setX(x))
+      assert(hit)
+      probes.push([hit,hit.point.toArray(),hit.normal.toArray()])
+    }
+  })
+  physics.ground={
+    treads(_,wheels){current=wheels;return []},
+    rolled(_,wheels){
+      assert.equal(wheels,current)
+      for(const w of wheels)observed.push([w,w.point.toArray(),w.normal.toArray(),w.slip.toArray()])
+    },
+    settle(){},publish(){}
+  }
+  try{
+    run(5,1)
+    assert.equal(probes.length,20)
+    assert.equal(observed.length,40)
+    const all=[...probes,...observed]
+    assert.equal(new Set(all.map(([w])=>w)).size,all.length)
+    assert.equal(new Set(all.map(([w])=>w.point)).size,all.length)
+    assert.equal(new Set(all.map(([w])=>w.normal)).size,all.length)
+    for(const [w,point,normal,slip] of all){
+      assert.deepEqual(w.point.toArray(),point)
+      assert.deepEqual(w.normal.toArray(),normal)
+      if(slip)assert.deepEqual(w.slip.toArray(),slip)
+    }
+  }finally{s.dispose()}
+})
+
+test('solved car heading follows YXZ yaw even when the chassis points vertically',()=>{
+  const {s,c,cars,enter}=setup()
+  let chassis
+  cars.useWheels(b=>{chassis=b})
+  enter()
+  try{
+    cars.prepare(1/120);s.advance(1/120)
+    const expected=new Euler()
+    for(const pitch of [-Math.PI/2,-1.5704,-.3,0,.9,1.5702,Math.PI/2]){
+      for(const roll of [-1.4,.5,2.3]){
+        chassis.q.setFromEuler(new Euler(pitch,1.3,roll,'YXZ'))
+        cars.after()
+        assert.equal(c.a,expected.setFromQuaternion(chassis.q,'YXZ').y)
+      }
+    }
+  }finally{s.dispose()}
+})

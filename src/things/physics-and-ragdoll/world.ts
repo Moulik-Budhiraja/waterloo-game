@@ -1,6 +1,6 @@
 import {Box3,Vector3 as V,Matrix3} from 'three'
 import {CameraMesh} from '../../camera-mesh.ts'
-import {Grid,along,distSq,lerp,local,segments} from '../../geo.ts'
+import {Grid,along,distSq,lerp,local,segments,type Pt} from '../../geo.ts'
 import type {Barrier,Bounds} from '../../physics.ts'
 import type {Room} from '../../room.ts'
 import type {Context} from '../feature-modules/index.ts'
@@ -161,14 +161,19 @@ export function liveWorld(ctx:Pick<Context,'physics'|'ground'|'plan'|'rooms'|'so
     function include(body:Body){
       (result??=new Map()).set(body.handle.id,body)
     }
+    function outsideSpan(a:Pt,b:Pt,base:number,top:number,r:number){
+      return max.y<base||min.y>top||Math.max(a[0],b[0])+r<min.x||Math.min(a[0],b[0])-r>max.x||
+        Math.max(a[1],b[1])+r<min.z||Math.min(a[1],b[1])-r>max.z
+    }
     function span(name:string,line:Span,r:number,level=0,id?:string){
       const {a,b,base,top}=line
-      if(max.y<base||min.y>top||Math.max(a[0],b[0])+r<min.x||Math.min(a[0],b[0])-r>max.x||
-        Math.max(a[1],b[1])+r<min.z||Math.min(a[1],b[1])-r>max.z)return
+      if(outsideSpan(a,b,base,top,r))return
+      includeSpan(name,a,b,base,top,r,level,id,id===undefined?line:undefined)
+    }
+    function includeSpan(name:string,a:Pt,b:Pt,base:number,top:number,r:number,level=0,id?:string,line?:Span){
       // Only grid barriers have stable object identities. A parked car
       // or room can also move an existing line in place.
-      const cacheable=id===undefined&&name!=='glass'
-      const prior=cacheable?barriers.get(line):undefined
+      const prior=line&&barriers.get(line)
       if(prior&&prior.x===a[0]&&prior.z===a[1]&&prior.u===b[0]&&prior.v===b[1]&&prior.r===r&&
         prior.base===base&&prior.top===top&&prior.body.level===level&&prior.body.lobes[0].id===name){
         if(!result?.has(prior.body.handle.id))include(prior.body)
@@ -180,7 +185,7 @@ export function liveWorld(ctx:Pick<Context,'physics'|'ground'|'plan'|'rooms'|'so
       const side=cross(delta(points[2],points[0]),axes[1]).normalize()
       const body=staticBody(id,name,{vertices:points,faces:[axes[1],side],edges:[[0,1],[0,2],[1,3],[2,3]],radius:r,flat:true},level,'wall')
       include(body)
-      if(cacheable){
+      if(line){
         if(built>=512){barriers=new WeakMap();built=0}
         barriers.set(line,{body,x:a[0],z:a[1],u:b[0],v:b[1],r,base,top});built++
       }
@@ -364,7 +369,12 @@ export function liveWorld(ctx:Pick<Context,'physics'|'ground'|'plan'|'rooms'|'so
         if(room)for(const layer of room.layers??[room])roomFaces(layer)
         const item=sound.architecture?.live.get(layout)
         if(!item)continue
-        for(const pane of exterior.get(item.group)??[])span('glass',pane,.005)
+        // Read panes separately from the different barrier shapes so V8
+        // can test their heights without allocating numbers for each window.
+        for(const pane of exterior.get(item.group)??[]){
+          const {a,b,base,top}=pane
+          if(!outsideSpan(a,b,base,top,.005))includeSpan('glass',a,b,base,top,.005)
+        }
         const {panels}=item
         for(let i=0;i<panels.length;i++){
           const panel=panels[i]

@@ -21,19 +21,24 @@ type Row={
   car:Car,b:Body,driver?:Driver,parked:boolean,goal:number,wheels:Wheel[],supplied?:Supplied[],remove:()=>void
 }
 const frame=(c:Car)=>c.build??c.body
-function reference(family:Frame,p:V,q:Quaternion,b:Body){
-  return new V(0,-centre(family),0).sub(b.center).applyQuaternion(q).add(p)
+function reference(family:Frame,p:V,q:Quaternion,b:Body,out=new V()){
+  return out.set(0,-centre(family),0).sub(b.center).applyQuaternion(q).add(p)
 }
+const offset=new V()
 function pose(c:Car,b:Body){
-  const p=reference(frame(c),b.p,b.q,b)
-  c.x=p.x;c.y=p.y;c.z=p.z
-  c.a=new Euler().setFromQuaternion(b.q,'YXZ').y
+  const {x:cx,y:cy,z:cz}=reference(frame(c),b.p,b.q,b,offset)
+  c.x=cx;c.y=cy;c.z=cz
+  // The same YXZ yaw as Euler.setFromQuaternion, including the vertical limit.
+  const {x,y,z,w}=b.q,x2=x+x,y2=y+y,z2=z+z
+  c.a=Math.abs(y*z2-w*x2)<.9999999?Math.atan2(x*z2+w*y2,1-(x*x2+y*y2)):
+    Math.atan2(-(x*z2-w*y2),1-(y*y2+z*z2))
 }
 function project(c:Car,s:Pose,b:Body){
   const q=new Quaternion().fromArray(s.orientation!)
   c.matrix.makeRotationFromQuaternion(q).setPosition(reference(frame(c),new V().fromArray(s.position),q,b))
 }
-function forward(b:Body){return new V(0,0,-1).applyQuaternion(b.q)}
+const direction=new V()
+function forward(b:Body){return direction.set(0,0,-1).applyQuaternion(b.q)}
 // Keys of vehicles somebody built start like this.
 export const made='made/'
 const keyOf=(c:Car)=>c.parking?.key
@@ -48,6 +53,9 @@ export class Cars{
   private space:Space
   private road:Road
   private tyres=new TyreScratch()
+  // Only the built-in suspension copies this record straight away. Its
+  // point and normal always belong to the newly sampled wheel.
+  private contact={point:new V(),normal:new V(),part:'',world:'',compression:0}
   private rows=new Map<Car,Row>()
   private handles=new Map<Handle,Row>()
   private walls=new WeakSet<Barrier>()
@@ -360,7 +368,7 @@ export class Cars{
       }
       const near=neighbours??supports(b)
       b.wheelPlane=undefined
-      row.wheels=suspension(b,frame(car),hub=>this.road.sample(hub,near,car.build?.radius),this.tyres)
+      row.wheels=suspension(b,frame(car),hub=>this.road.sample(hub,near,car.build?.radius,this.contact),this.tyres)
       b.wheelGrounded=row.wheels.some(w=>w.load>0&&!w.support?.mobile&&!w.support?.moving)
       if(b.mode==='sleeping'){
         if(b.wheelGrounded||b.support)continue
