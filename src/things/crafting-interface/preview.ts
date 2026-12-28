@@ -1,4 +1,5 @@
 import type {WebGLRenderer} from 'three'
+import {reduced} from '../../motion.ts'
 import type {Item} from '../ui-framework/index.ts'
 import type {Words} from './bill.ts'
 import {assets,load,release,stage} from './model.ts'
@@ -39,7 +40,7 @@ export function inspection(renderer:WebGLRenderer|undefined,t:Words,refresh:()=>
   function select(next?:string|symbol){
     if(key===next)return
     stop();key=next
-    pose=turn(matchMedia('(prefers-reduced-motion: reduce)').matches)
+    pose=turn(reduced())
     if(next)void begin()
   }
   function tick(dt:number){

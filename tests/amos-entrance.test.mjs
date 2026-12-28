@@ -62,7 +62,7 @@ test('city walk 4232 has one row of full-width concrete panels across the drive'
     const along=(a-x)*u+(b-z)*v,across=(b-z)*u-(a-x)*v
     assert.ok(along>=-.01&&along<=length&&Math.abs(across)<width/2)
   }
-  const material=Graphics.prototype.material.call({textures:{},air:{uniforms:{}}},{})
+  const material=new Graphics().material({})
   const shader={uniforms:{},vertexShader:'',fragmentShader:'#include <color_fragment>'}
   material.onBeforeCompile(shader)
   assert.ok(shader.fragmentShader.includes(amosPanels))

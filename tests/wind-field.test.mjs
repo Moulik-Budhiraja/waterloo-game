@@ -7,6 +7,7 @@ import {falling,vapour,lag} from '../src/things/wind-field/transport.ts'
 import {random,winding} from '../src/geo.ts'
 import {lake,spray} from '../src/things/wind-field/water.ts'
 import {Woods} from '../src/trees.ts'
+import {coat,effects} from '../src/things/fog-and-mist/effects.ts'
 import {skies,Waterloo} from '../src/weather.ts'
 import {createClock} from '../src/things/game-clock/index.ts'
 import {createEnvironment} from '../src/things/environment-state/service.ts'
@@ -246,7 +247,7 @@ test('Mast tangent takes the increasing-azimuth tie and keeps the whole chord cl
 test('Named future subscribers receive the same crest without creating production readers',t=>{
   const b=detached(t),f=b.start({source:'report',base:[10,0],pulse})
   const samples=new Map()
-  assert.equal(new Set([...installed,...absent]).size,17)
+  assert.equal(new Set([...installed,...absent]).size,18)
   const off=absent.map(owner=>f.subscribe(owner,()=>samples.set(owner,f.sample(p))))
   b.stepTo(july+500)
   assert.equal(samples.size,absent.length)
@@ -489,20 +490,21 @@ test('Invalid initial geometry is inferred free air, failed replacements keep th
   assert.equal(b.trace().edits,0)
 })
 
-test('The seventeen owner contracts match the current wishlist exactly, including moving points at the winter crest',t=>{
+test('The eighteen owner contracts match the current wishlist exactly, including moving points at the winter crest',t=>{
   const b=detached(t,january)
   const rows=new Map(),origin={x:-705,z:-654,y:17.165,enclosure:{exposure:'open'}}
   const w=b.start({source:'report',base:[10,0],pulse:{origin:[origin.x,origin.z],startMs:january,amplitude:1}})
   for(const owner of absent)w.subscribe(owner,()=>rows.set(owner,w.sample(origin)))
   b.stepTo(january+500)
-  assert.equal(rows.size,7)
+  assert.equal(rows.size,8)
+  assert(rows.has('trick-throws'))
   for(const [id,s] of rows){
     near(s.wind[0],70/3.6);near(s.wind[1],0)
     if(id==='windstorm-damage')near(s.excess,70/3.6-10)
   }
   assert.deepEqual(w.current().sky,[10,0])
   const owners=load().filter(o=>o.deps.includes('wind-field')).map(o=>o.id)
-  assert.equal(installed.length+absent.length,17)
+  assert.equal(installed.length+absent.length,18)
   assert.deepEqual([...installed,...absent].sort(),owners.sort())
 })
 
@@ -512,7 +514,8 @@ test('A single tree crossing 32 and 86 metres keeps its matrix, wind and matchin
   const woods=new Woods({data:{trees:[[-705,-654,10,0]]},nearEntrance:()=>false,terrain:{at:()=>16}},gfx)
   const camera=new T.PerspectiveCamera(56,16/9)
   const motion=bind(gfx,field,()=>field.current().revision,camera)
-  const seen=[]
+  const seen=[],renderer={}
+  const shaderInput=()=>({uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:''})
   try{
     for(const [d,level] of [[31.99,0],[32.01,1],[85.99,1],[86.01,2],[31.99,0]]){
       camera.position.set(-705,20,-654+d)
@@ -524,15 +527,25 @@ test('A single tree crossing 32 and 86 metres keeps its matrix, wind and matchin
       assert.deepEqual(vector,[5,0])
       seen.push([...crown.instanceMatrix.array.slice(0,16),...vector,a.getZ(0)])
       const shader=material=>{
-        const s={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:''}
-        material.onBeforeCompile(s)
+        const s=shaderInput()
+        material.onBeforeCompile(s,renderer)
         assert(s.vertexShader.includes('transformed.xz+=moveLeaf'))
-        return s.vertexShader
+        return s
       }
       const colour=shader(crown.material)
+      assert.equal(colour.uniforms.fogIce,effects(renderer).ice)
       if(level<2){
-        assert.equal(shader(crown.customDepthMaterial),colour)
-        assert.equal(shader(crown.customDistanceMaterial),colour)
+        const depth=shader(crown.customDepthMaterial),distance=shader(crown.customDistanceMaterial)
+        assert.equal(depth.vertexShader,distance.vertexShader)
+        assert.equal(depth.uniforms.plantTime,colour.uniforms.plantTime)
+        assert.equal(distance.uniforms.plantTime,colour.uniforms.plantTime)
+        // Ice adds a colour varying only. With that same layer applied,
+        // the shadow and colour vertex shaders must still match in full.
+        const ice=shaderInput()
+        coat(ice,renderer)
+        assert.doesNotMatch(ice.vertexShader,/\btransformed\b|\bgl_Position\b/)
+        coat(depth,renderer)
+        assert.equal(depth.vertexShader,colour.vertexShader)
       }
     }
     for(const pose of seen)assert.deepEqual(pose,seen[0])
