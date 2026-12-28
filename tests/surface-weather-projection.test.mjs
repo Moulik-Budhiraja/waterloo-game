@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {Group,Mesh,MeshLambertMaterial,PlaneGeometry,Scene,SkinnedMesh} from 'three'
+import {Group,Mesh,MeshStandardMaterial,ShaderLib,MeshLambertMaterial,PlaneGeometry,Scene,SkinnedMesh} from 'three'
 import {worlds} from '../src/things/environment-state/geometry.ts'
 import {explicit} from '../src/things/material-library/world.ts'
 import {display} from '../src/things/surface-weather-layer/render.ts'
-import {SurfaceStage} from '../src/things/surface-weather-layer/shader.ts'
+import {SurfaceStage,weatherCoordinates} from '../src/things/surface-weather-layer/shader.ts'
 import {travel} from '../src/things/surface-weather-layer/vehicles.ts'
 import {Film} from '../src/things/surface-weather-layer/film.ts'
 import {Winter} from '../src/things/surface-weather-layer/winter.ts'
@@ -44,6 +44,43 @@ test('glass weather uniforms follow parent transforms and revised vertices and i
   root.position.x=100
   assert.deepEqual(planes(),[])
   render.bind(false);surfaceStage.release()
+})
+
+test('generic and metal parts share programs but retain their wet response and coordinate charts',()=>{
+  const stage=new SurfaceStage(),scene=new Scene(),geometry=new PlaneGeometry()
+  const matte=new MeshStandardMaterial({metalness:.15}),metal=new MeshStandardMaterial({metalness:.16})
+  weatherCoordinates.add(metal)
+  scene.add(new Mesh(geometry,matte),new Mesh(geometry,metal))
+  const compile=m=>{
+    const shader={...ShaderLib.standard,uniforms:{}}
+    m.onBeforeCompile(shader,{})
+    return shader
+  }
+  stage.set({report:assert.fail})
+  stage.discover(scene)
+  assert.equal(stage.role(matte),'generic')
+  assert.equal(stage.role(metal),'metal')
+  const a=compile(matte),b=compile(metal)
+  assert.equal(matte.customProgramCacheKey(),metal.customProgramCacheKey())
+  assert.equal(a.vertexShader,b.vertexShader)
+  assert.equal(a.fragmentShader,b.fragmentShader)
+  assert.match(a.fragmentShader,/swColour\(diffuseColor.rgb,swDarkening,swWater\)/)
+  assert.equal(a.uniforms.swDarkening.value,.28)
+  assert.equal(b.uniforms.swDarkening.value,.12)
+  assert.equal(a.uniforms.swMetricUV.value,false)
+  assert.equal(b.uniforms.swMetricUV.value,true)
+  stage.set()
+  const fallback=compile(metal)
+  assert.equal(fallback.fragmentShader,ShaderLib.standard.fragmentShader)
+  assert.equal(fallback.uniforms.swDarkening,b.uniforms.swDarkening)
+  stage.release()
+  // Three can reuse the previous uniform table on re-discovery.
+  metal.metalness=.1
+  stage.set({report:assert.fail})
+  stage.discover(scene)
+  assert.equal(stage.role(metal),'generic')
+  assert.equal(b.uniforms.swDarkening.value,.28)
+  stage.release()
 })
 
 test('discovery follows visible travellers, late materials, explicit binding and disposal',()=>{

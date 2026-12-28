@@ -319,6 +319,8 @@ export const flights=new WeakMap<object,SurfaceStage>()
 export const roles=new WeakMap<Material,Role>()
 // Merged rigid parts can supply their original rest coordinates in metres.
 export const weatherCoordinates=new WeakSet<Material>()
+// Three may keep the last uniform table across fallback and rediscovery.
+const darkening=new WeakMap<Material,{value:number}>()
 const hashFunctions=sampling.slice(sampling.indexOf('uint mlByte'),sampling.indexOf('vec2 mlOffset'))
 const vary='varying vec3 swPoint; varying vec2 swRest; flat varying vec2 swSelf;\n'
 const position=`
@@ -345,15 +347,16 @@ function specialist(s:Program,role:Role,metricUV=false){
     fragment.includes('#include <specularmap_fragment>')?'#include <specularmap_fragment>':'#include <normal_fragment_begin>'
   if(!fragment.includes(anchor)||!fragment.includes('#include <opaque_fragment>')||
     !s.vertexShader.includes('#include <project_vertex>'))throw Error('Missing specialist hook '+role)
+  const rigid=role==='generic'||role==='metal'
   const k=bound?'(mlRecipe.x<4.?.37:mlRecipe.x==4.||mlRecipe.x==5.||mlRecipe.x==8.?.12:.28)':
-    motor?'(typeID==0.?.28:.12)':glass||role==='metal'?'.12':role==='flight'||role==='skyline'?'.37':'.28'
+    motor?'(typeID==0.?.28:.12)':rigid?'swDarkening':glass?'.12':role==='flight'||role==='skyline'?'.37':'.28'
   const library=fragment.includes('uint mlIndex(')
   let vertex=vary+s.vertexShader.replace('#include <project_vertex>',position+`
-    ${role==='generic'||role==='metal'?'if(swMetricUV)swRest=uv;':''}
+    ${rigid?'if(swMetricUV)swRest=uv;':''}
     swPoint=(swTransform*vec4(${plant?'position':'transformed'},1.)).xyz;
     ${role==='leaves'?'swSelf=swTransform[3].xz;':''}
     #include <project_vertex>`)
-  if(role==='generic'||role==='metal'){
+  if(rigid){
     vertex='uniform bool swMetricUV;\n'+vertex
     s.uniforms.swMetricUV={value:metricUV}
   }
@@ -422,7 +425,7 @@ function specialist(s:Program,role:Role,metricUV=false){
     float swShade=${role==='flight'?'max(.30,diffuseColor.a)':'(.94+.06*seam+.09*tone)'};
     outgoingLight=mix(outgoingLight,swShade*outgoingLight/(1.+.55*outgoingLight),swWater.w);
     #include <opaque_fragment>`)
-  s.fragmentShader=carried+grow+vary+'uniform vec3 swLow,swHigh;uniform float swFlash;\n'+
+  s.fragmentShader=(rigid?'uniform float swDarkening;\n':'')+carried+grow+vary+'uniform vec3 swLow,swHigh;uniform float swFlash;\n'+
     (library?'':hashFunctions)+rainHeight+source.replace('void main() {',stage+'\nvoid main() {')
   s.vertexShader=vertex
 }
@@ -532,6 +535,13 @@ export class SurfaceStage{
     const key=m.customProgramCacheKey,compile=m.onBeforeCompile,base=key.call(m)
     const enabled=()=>this.binding&&(role==='bound'?explicit.has(m):(tracked.get(m)?.active()??true)&&!explicit.has(m))
     const level={value:role==='rooms'?1:-1}
+    const family=role==='metal'?'generic':role
+    let wet:{value:number}|undefined
+    if(family==='generic'){
+      wet=darkening.get(m)??{value:0}
+      wet.value=role==='metal'?.12:.28
+      darkening.set(m,wet)
+    }
     const restore=()=>{
       if(m.onBeforeCompile===hook){m.onBeforeCompile=compile;m.customProgramCacheKey=key}
       m.removeEventListener('dispose',restore)
@@ -542,6 +552,7 @@ export class SurfaceStage{
       compile.call(m,shader,renderer)
       const air=this.air
       Object.assign(shader.uniforms,this.uniforms,{swLevel:level})
+      if(wet)shader.uniforms.swDarkening=wet
       if(air)Object.assign(shader.uniforms,{roofs:air.roofs,roofCentre:air.roofCentre,swLow:air.lowSky,swHigh:air.highSky,swFlash:air.flash})
       if(!this.binding||!enabled())return
       try{
@@ -557,7 +568,7 @@ export class SurfaceStage{
     if(role==='bound')this.handles.set(m,{hook,restore})
     else this.members.set(m,{role,level,restore})
     m.addEventListener('dispose',restore)
-    m.customProgramCacheKey=()=>(tracked.has(m)?key.call(m):base)+(enabled()?'-surface-2-local-2-'+role+
+    m.customProgramCacheKey=()=>(tracked.has(m)?key.call(m):base)+(enabled()?'-surface-2-local-2-'+family+
       ((role==='fields'||role==='built')&&this.paving?'-'+this.paving.version:'')+
       (receiver(role)&&this.finish?'-'+this.finish.version:''):'')
     m.onBeforeCompile=hook
