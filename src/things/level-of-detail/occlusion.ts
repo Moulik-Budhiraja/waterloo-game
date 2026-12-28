@@ -167,19 +167,20 @@ export function coverage(renderer:WebGLRenderer,scene:Scene,camera:Camera,mesh:M
 
 // Keep straddling blocks and reject one only if its entire padded box is
 // behind a single wall and inside all four rays through the wall edges.
-export function occlusion(boxes:Float32Array,b:number,mask:number,p:Float64Array){
+export function occlusion(boxes:Float32Array,b:number,mask:number,p:Float64Array,terminal=false){
   const cx=boxes[b]+boxes[b+3],cy=boxes[b+1]+boxes[b+4],cz=boxes[b+2]+boxes[b+5]
   const rx=boxes[b+3]-boxes[b],ry=boxes[b+4]-boxes[b+1],rz=boxes[b+5]-boxes[b+2]
   let next=0
   while(mask){
     const bit=mask&-mask,start=(31-Math.clz32(bit))*20
     mask^=bit
-    let all=true,none=false
-    for(let i=start;i<start+20;i+=4){
+    let all=1,none=false
+    // The side planes usually rule a wall out before its depth plane.
+    for(let i=start+16;i>=start;i-=4){
       const x=p[i],y=p[i+1],z=p[i+2],d=p[i+3]
       const dist=x*cx+y*cy+z*cz+d,half=Math.abs(x)*rx+Math.abs(y)*ry+Math.abs(z)*rz
-      if(!(dist> -half)){none=true;break}
-      if(dist<=half)all=false
+      if(!(dist>(terminal?half:-half))){none=true;break}
+      all&=Number(dist>half)
     }
     if(!none){
       if(all)return -1

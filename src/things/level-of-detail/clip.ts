@@ -44,17 +44,17 @@ function blocks(index:ArrayIndex,position:BufferAttribute){
   function visit(node:number,from:number,to:number,mask:number,cover:number){
     if(from>=high||to<=low)return
     const b=6*node
-    for(let i=0;i<6;i++){
-      if(!(mask&(1<<i)))continue
+    for(let bits=mask;bits;bits&=bits-1){
+      const bit=bits&-bits,i=31-Math.clz32(bit)
       const {normal:{x,y,z},constant}=planes[i]
       if(x*boxes[x>0?b+3:b]+y*boxes[y>0?b+4:b+1]+z*boxes[z>0?b+5:b+2]+constant<0)return
-      if(x*boxes[x>0?b:b+3]+y*boxes[y>0?b+1:b+4]+z*boxes[z>0?b+2:b+5]+constant>=0)mask&=~(1<<i)
+      if(node<leaves&&x*boxes[x>0?b:b+3]+y*boxes[y>0?b+1:b+4]+z*boxes[z>0?b+2:b+5]+constant>=0)mask^=bit
     }
     if(cover){
-      cover=occlusion(boxes,b,cover,planesAt)
+      // At four spans we keep straddling blocks whole. Only a fully
+      // hidden box can change the draw, so stop on the first crossing.
+      cover=occlusion(boxes,b,cover,planesAt,to-from<=span*4)
       if(cover===-1)return
-      // Keep small straddling blocks whole to bound CPU work.
-      if(to-from<=span*4)cover=0
     }
     if((mask||cover)&&node<leaves){
       const mid=(from+to)/2

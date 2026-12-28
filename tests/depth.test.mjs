@@ -249,6 +249,22 @@ test('an opaque depth draw rejects only blocks entirely behind a complete wall',
   assert.deepEqual(draw(),full)
 })
 
+test('repeated wall bounds keep their smaller draws and the exact depth boundary',()=>{
+  // Eight spans straddle the wall. Each pair repeats the same bounds as
+  // its parent, but only the second group of four is fully hidden.
+  const blocks=Array.from({length:16},(_,i)=>[0,i%2?-8.5001:-8.5])
+  const {draw,full,body}=coveredStreet(blocks,256)
+  const keep=full.filter((_,i)=>!(Math.floor(i/768)%2))
+  assert.deepEqual(draw(),keep)
+  assert.deepEqual(draw({complete:false}),full)
+  assert.deepEqual(draw(),keep)
+  // The new tree must stop reusing its old parent when one group moves.
+  const points=body.attributes.position
+  for(let i=0;i<768;i++)points.setZ(i,-8.501)
+  points.needsUpdate=true
+  assert.deepEqual(draw(),keep.slice(768))
+})
+
 test('camera, target and material changes never borrow the player occlusion decision',()=>{
   const {draw,full,trimmed,camera,mesh,scene,material}=coveredStreet()
   assert.deepEqual(draw(),trimmed)
