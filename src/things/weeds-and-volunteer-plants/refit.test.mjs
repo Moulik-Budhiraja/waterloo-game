@@ -3,7 +3,7 @@ import test from 'node:test'
 import {random} from '../../geo.ts'
 import {Atlas} from '../ground-surfaces/atlas.ts'
 import {hash} from '../material-library/catalog.ts'
-import {resolve,survey} from './sites.ts'
+import {occupied,resolve,survey} from './sites.ts'
 
 // A sidewalk with fractional sections, two corners and a page boundary.
 const ring=[[8111.13,8201],[8111.13,8265.44],[8111.13,8265.44],[8184.53,8265.44],
@@ -74,4 +74,63 @@ test('all growth draws retain their full tuple prefix and explicit overrides',()
   assert.deepEqual(resolve([row],soil),resolve([row],soil,{a:draws}))
   assert.equal(resolve([row],soil,{a:{size:0}})[0].size,.85)
  }
+})
+
+test('compact refits retain exactly the active one-hop neighbours across a page seam',()=>{
+ const curbs=Array.from({length:318},()=>[])
+ curbs[317]=[[8170,8201],[8210,8201]]
+ const propose=survey({date:'2026-12-01',blocks:[],props:[],trees:[],streetPlan:{curbs,patches:[]},
+  streets:[{type:'fence',p:[[8170,8201],[8182.75,8201],[8210,8201]]},
+   {type:'fence',p:[[8192,8175],[8192,8220]]}],
+  areas:[{type:'vacant',p:[[8189,8199],[8195,8199],[8195,8205],[8189,8205]]}]})
+ const ground={groundAt:()=>null,supportsAt:()=>[]}
+ for(const active of [keys,keys.slice(1),keys.slice(0,1),keys.toReversed()]){
+  const all=propose(ground,active,false)
+  const anchors=all.filter(r=>r.run==='317'||occupied(r.habitat,r.regime,random(hash(...r.tuple,'occupancy'))()))
+  const expected=all.filter(r=>anchors.some(a=>Math.hypot(a.x-r.x,a.z-r.z)<.5))
+  assert(expected.length>anchors.length&&all.length>expected.length)
+  assert.deepEqual(propose(ground,active,true),expected)
+ }
+})
+
+test('retained pavement reads cell edits, new coordinates, page replacements and missing support',()=>{
+ const p=structuredClone(ring),pages=new Map(keys.map(k=>[k,sheet(k,p)]))
+ const propose=survey({blocks:[],streets:[],props:[],trees:[],areas:[{p,type:'parking'}]})
+ const ground={revision:1,pages,groundAt:()=>({part:'walk',code:3}),supportsAt:()=>[]}
+ const read=()=>{
+  const full=propose(ground,keys)
+  assert.deepEqual(propose(ground,keys,true),full)
+  return full
+ }
+ const first=read()
+ assert(first.length>1)
+ for(const plan of pages.values())plan.parts[0].code=1
+ assert.equal(read().length,0)
+ for(const plan of pages.values())plan.parts[0].code=3
+ assert.deepEqual(read(),first)
+ // A page can replace or empty the cells under a path without changing
+ // the page identity or advancing the ground revision.
+ const buckets=[...pages.values()].flatMap(({regions:{cells}})=>[...cells].map(([k,list])=>({cells,k,list})))
+ for(const {cells,k} of buckets)cells.set(k,[])
+ assert.equal(read().length,0)
+ for(const {cells,k,list} of buckets)cells.set(k,list)
+ assert.deepEqual(read(),first)
+ for(const {list} of buckets)list.length=0
+ assert.equal(read().length,0)
+ for(const k of keys)pages.set(k,sheet(k,p))
+ assert.deepEqual(read(),first)
+ p[0][0]+=4.5
+ assert.notDeepEqual(read(),first)
+ for(const k of keys)pages.set(k,sheet(k,p))
+ assert(read().length>0)
+ ground.groundAt=()=>null
+ assert.equal(read().length,0)
+})
+
+test('successive survey keys reuse only identical fields before the final draw',()=>{
+ const tuples=[['',0],['',1],['x\0é🚆',-0,'\ud800',23],['x\0é🚆',0,'\ud800','\udfff'],
+  ['x\0é🚆',0,'\ud800',0],['x\0é🚆',1,'\ud800',0],['x\0é🚆',1],[],[''],['x',2]]
+ const rows=tuples.map((tuple,i)=>({tuple,x:i,z:0,id:String(i)}))
+ const soil=()=>({part:'turf',code:1,level:'ground',slope:0,y:0})
+ assert.deepEqual(resolve(rows,soil),resolve(rows,soil,{}))
 })

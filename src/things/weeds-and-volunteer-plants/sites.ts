@@ -49,8 +49,8 @@ function prefixOf(seed:number,key:string,side=0,city='Waterloo'){return [owner,s
 function intervalDraw(prefix:number,j:number,purpose:string){
  return random(appendHash(appendHash(prefix,j),purpose))()
 }
-export function ringTrials(line:Ring,seed=17,side=0,city='Waterloo',half=.05,source=keyOf(line),crackWidth?:number,center=false,deferID=false){
- const trials:Trial[]=[],offset=side?side*(half+.30):crackWidth!==undefined?0:.412
+function stations(line:Ring,seed:number,side:number,city='Waterloo',half=.05,source=keyOf(line),crackWidth?:number,center=false){
+ const points:number[]=[],offset=side?side*(half+.30):crackWidth!==undefined?0:.412
  // A curb can have hundreds of vertices. Read the shared coordinates
  // once, then append the interval and purpose for each seeded draw.
  const base=prefixOf(seed,source,side,city),prefix=center?0:hash(...base)
@@ -62,13 +62,26 @@ export function ringTrials(line:Ring,seed=17,side=0,city='Waterloo',half=.05,sou
   while(len&&j<(short?1:Math.floor(length))){
    const s=(short?length/2:j+.3+.4*(center?.5:intervalDraw(prefix,j,'along')))-distance
    if(s>=len)break
-   const tuple=[...base,j]
-   trials.push({tuple,id:deferID?'':JSON.stringify(tuple),interval:j++,habitat:side?'fence':crackWidth!==undefined?'crack':'curb',
-    width:crackWidth,length,normal:[-dz/len,dx/len],municipality:city,
-    x:x+(s*dx-offset*dz)/len,z:z+(s*dz+offset*dx)/len})
+   points.push(x+(s*dx-offset*dz)/len,z+(s*dz+offset*dx)/len,-dz/len,dx/len)
+   j++
   }
   distance+=len
  }
+ const habitat:Habitat=side?'fence':crackWidth!==undefined?'crack':'curb'
+ return {points,base,prefix,habitat,city,length,crackWidth,idPrefix:''}
+}
+function interval(site:ReturnType<typeof stations>,k:number,deferID=false):Trial{
+ const {points,base,habitat,city,length,crackWidth}=site
+ const j=k/4,tuple=[...base,j]
+ // Each interval appends one nonnegative integer to the same JSON array.
+ if(!deferID&&!site.idPrefix)site.idPrefix=JSON.stringify(base).slice(0,-1)+','
+ const id=deferID?'':site.idPrefix+j+']'
+ return {tuple,id,interval:j,habitat,width:crackWidth,length,
+  normal:[points[k+2],points[k+3]],municipality:city,x:points[k],z:points[k+1]}
+}
+export function ringTrials(line:Ring,seed=17,side=0,city='Waterloo',half=.05,source=keyOf(line),crackWidth?:number,center=false,deferID=false){
+ const site=stations(line,seed,side,city,half,source,crackWidth,center),trials:Trial[]=[]
+ for(let k=0;k<site.points.length;k+=4)trials.push(interval(site,k,deferID))
  return trials
 }
 export type Parcel={id:string,municipality:string,p:Ring,holes?:Ring[],vacant:boolean,regime?:Regime}
@@ -143,28 +156,35 @@ export function survey(data:Campus,seed=17){
   // Empty neighbours can veto a root, but never affect a third proposal.
   // Keep exactly that one-hop halo. Cracks have priority over all line
   // trials and are handled below. The survey reader retains every trial.
-  const halo=compact?new Grid<Trial>(1):undefined
+  const halo=compact?new Grid<Pt>(1):undefined
+  const nearby=(x:number,z:number)=>!halo||halo.at(x,z)?.some(p=>Math.hypot(p[0]-x,p[1]-z)<.50)
+  // Most stations have no occupied neighbour. Hold just the position
+  // and normal until we know which ones need a complete survey row.
+  const lines:{site:ReturnType<typeof stations>,run:string}[]=[]
   for(const {line,run,side,box} of sources)if(touches(box)){
-   const key=keyOf(line),prefix=halo?hash(...prefixOf(seed,key,side)):0
-   for(const t of ringTrials(line,seed,side,'Waterloo',.05,key,undefined,false,compact))if(wanted.has(page(t.x,t.z))){
-    t.run=run;t.regime='tended';t.date=data.date
-    rows.push(t)
-    if(halo&&(run==='317'||occupied(t.habitat!,t.regime,intervalDraw(prefix,t.interval!,'occupancy'))))
-     halo.add(t,t.x,t.z,.5)
+   const site=stations(line,seed,side),{points,prefix,habitat}=site
+   lines.push({site,run})
+   if(halo)for(let k=0;k<points.length;k+=4){
+    if(run!=='317'&&!occupied(habitat,'tended',intervalDraw(prefix,k/4,'occupancy')))continue
+    const x=points[k],z=points[k+1]
+    if(wanted.has(page(x,z)))halo.add([x,z],x,z,.5)
    }
   }
+  const parcels:Trial[]=[]
   for(const a of lots)for(const t of lotTrials({...a,id:keyOf(a.p),vacant:true,municipality:'Waterloo'},seed)){
    if(!wanted.has(page(t.x,t.z)))continue
-   rows.push(t)
-   if(halo&&occupied(t.habitat!,t.regime!,draw(t.tuple!,'occupancy')))halo.add(t,t.x,t.z,.5)
+   parcels.push(t)
+   if(halo&&occupied(t.habitat!,t.regime!,draw(t.tuple!,'occupancy')))halo.add([t.x,t.z],t.x,t.z,.5)
   }
-  if(halo){
-   let n=0
-   for(const t of rows)if(halo.at(t.x,t.z)?.some(p=>Math.hypot(p.x-t.x,p.z-t.z)<.50)){
-    t.id=JSON.stringify(t.tuple);rows[n++]=t
+  for(const {site,run} of lines){
+   const p=site.points
+   for(let k=0;k<p.length;k+=4)if(nearby(p[k],p[k+1])&&wanted.has(page(p[k],p[k+1]))){
+    const t=interval(site,k)
+    t.run=run;t.regime='tended';t.date=data.date
+    rows.push(t)
    }
-   rows.length=n
   }
+  for(const t of parcels)if(nearby(t.x,t.z))rows.push(t)
 
   const query:Query=(x,z)=>ground.groundAt(x,z)
 
@@ -251,6 +271,16 @@ export function survey(data:Campus,seed=17){
 export function resolve(rows:Trial[],query:Query,overrides?:Record<string,Draws>){
  const rank=(r:Trial)=>['crack','curb','fence','lot'].indexOf(r.habitat??'curb')
  const seen=new Set<string>(),fits=new Grid<Site>(1)
+ // Neighbouring intervals share the whole source prefix.
+ let fields:(string|number)[]=[],sourceHash=0
+ function tupleHash(tuple:(string|number)[]){
+  const n=tuple.length-1
+  if(n<1||tuple[n]==null)return hash(...tuple)
+  if(fields.length!==n||fields.some((v,i)=>v!==tuple[i])){
+   fields=[...tuple];fields.pop();sourceHash=hash(...fields)
+  }
+  return appendHash(sourceHash,tuple[n])
+ }
  return [...rows].sort((a,b)=>Number(!!a.tuple)-Number(!!b.tuple)||
   rank(a)-rank(b)||(a.id<b.id?-1:a.id>b.id?1:0))
  .filter(row=>!seen.has(row.id)&&seen.add(row.id)).map(row=>{
@@ -262,7 +292,7 @@ export function resolve(rows:Trial[],query:Query,overrides?:Record<string,Draws>
    if(value!=null)return value
    if(!tuple)return ['size','form'].includes(k)?.5:0
    if(overrides||!tuple.length)return draw(tuple,k)
-   return random(appendHash(prefix??=hash(...tuple),k))()
+   return random(appendHash(prefix??=tupleHash(tuple),k))()
   }
   const hit=row.reason??row.fitHit??fit(row,query)
   const reason=typeof hit==='string'?hit:fits.at(x,z)?.some(r=>Math.hypot(r.x-x,r.z-z)<.50)?'spacing':
