@@ -185,3 +185,65 @@ test('allocating storage without uploading pixels preserves any existing reader'
   upload(texture,bytes=>assert.equal(bytes,view))
   texture.dispose()
 })
+
+test('one readback supplies the packed layers without a second pixel copy',t=>{
+  canvas(t)
+  const sheet=createCanvas(1,1),get=sheet.getContext.bind(sheet),readbacks=[]
+  document.createElement=()=>sheet
+  sheet.getContext=(...args)=>{
+    const ctx=get(...args),read=ctx.getImageData.bind(ctx)
+    ctx.getImageData=(...args)=>{
+      const result=read(...args)
+      readbacks.push(result.data)
+      return result
+    }
+    return ctx
+  }
+  const maps=Array.from({length:3},()=>map(createCanvas(17,23)))
+  const texture=surfaceLayers(...maps)
+  assert.equal(readbacks.length,1)
+  const pixels=texture.image.data
+  assert.equal(pixels.buffer,readbacks[0].buffer)
+  assert.equal(pixels.byteLength,3*17*23*4)
+  texture.dispose()
+})
+
+test('tall layer sets still fit a single-image canvas',t=>{
+  canvas(t)
+  const first=createCanvas(1,2101),last=createCanvas(1,2101)
+  const ctx=first.getContext('2d')
+  ctx.fillStyle='red';ctx.fillRect(0,0,1,2101)
+  const texture=surfaceLayers(map(first),map(last))
+  const pixels=texture.image.data
+  assert.deepEqual([...pixels.subarray(4*2101-4,4*2101+4)],[255,0,0,255,0,0,0,0])
+  texture.dispose()
+})
+
+test('a readback sharing other storage is copied before packing and upload',t=>{
+  canvas(t)
+  const length=4*256*256
+  for(const offset of [0,3,4]){
+    const storage=new Uint8ClampedArray(length+8).fill(75)
+    const data=storage.subarray(offset,offset+length)
+    data.fill(0);data[0]=173
+    const sheet=createCanvas(1,1),get=sheet.getContext.bind(sheet)
+    document.createElement=()=>sheet
+    sheet.getContext=(...args)=>{
+      const ctx=get(...args)
+      ctx.getImageData=()=>({data})
+      return ctx
+    }
+    const texture=surfaceLayers(map(createCanvas(256,256)))
+    data[0]=39
+    for(let i=0;i<2;i++)upload(texture,bytes=>{
+      assert.ok(bytes.buffer!==storage.buffer,'unexpected readback alias')
+      assert.equal(bytes.length,length)
+      assert.equal(bytes[0],173)
+      assert.equal(bytes.at(-1),0)
+    })
+    assert.equal(storage.byteLength,length+8)
+    assert.equal(data[0],39)
+    assert.equal(storage.at(-1),75)
+    texture.dispose()
+  }
+})

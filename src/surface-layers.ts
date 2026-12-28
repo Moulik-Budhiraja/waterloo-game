@@ -16,15 +16,35 @@ export function surfaceLayers(first:Texture,...others:Texture[]){
       t.generateMipmaps!==first.generateMipmaps
   }))throw Error('Mismatched surface layers')
   const canvas=document.createElement('canvas')
-  canvas.width=width;canvas.height=height
+  // A single read of the vertical sheet gives DataArrayTexture its final
+  // storage. Keep oversized inputs on the original one-image canvas.
+  const rows=height*layers.length
+  const sheet=rows<=4096&&width*rows<=4*1024*1024
+  canvas.width=width;canvas.height=sheet?rows:height
   const ctx=canvas.getContext('2d',{willReadFrequently:true})!
-  if(first.flipY){ctx.translate(0,height);ctx.scale(1,-1)}
-  ctx.globalCompositeOperation='copy'
-  const pixels=new Uint8Array(4*width*height*layers.length)
+  if(first.flipY){ctx.translate(0,canvas.height);ctx.scale(1,-1)}
+  let pixels=sheet?undefined:new Uint8Array(4*width*rows)
+  if(pixels)ctx.globalCompositeOperation='copy'
   for(const [i,t] of layers.entries()){
-    ctx.drawImage(t.image as HTMLImageElement,0,0)
-    pixels.set(ctx.getImageData(0,0,width,height).data,i*width*height*4)
+    const y=sheet?(first.flipY?rows-(i+1)*height:i*height):0
+    // Match the original canvas clipping if a CSS size differs.
+    const image=t.image as HTMLImageElement
+    const clip=sheet&&image.naturalHeight>height
+    if(clip){
+      ctx.save()
+      ctx.beginPath();ctx.rect(0,y,width,height);ctx.clip()
+    }
+    ctx.drawImage(image,0,y)
+    if(clip)ctx.restore()
+    if(pixels)pixels.set(ctx.getImageData(0,0,width,height).data,i*width*height*4)
   }
+  if(!pixels){
+    const data=ctx.getImageData(0,0,width,rows).data
+    // Packing uses the entire buffer and uploading can detach it.
+    pixels=data.byteOffset===0&&data.byteLength===data.buffer.byteLength?
+      new Uint8Array(data.buffer):new Uint8Array(data)
+  }
+  canvas.width=0
   const texture=new DataArrayTexture(pixels,width,height,layers.length)
   texture.wrapS=first.wrapS;texture.wrapT=first.wrapT
   texture.colorSpace=first.colorSpace
