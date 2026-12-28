@@ -1,4 +1,6 @@
 import {test} from 'node:test'
+import {runInNewContext} from 'node:vm'
+import {prime} from '../../../src/things/capture-harness/browser.mjs'
 import assert from 'node:assert/strict'
 import {validate,select,parse} from './schema.mjs'
 import feature,{registerCapture} from '../../../src/things/capture-harness/thing.ts'
@@ -64,4 +66,23 @@ test('compare serialized snapshots at trace precision and report the first diffe
  assert.equal(difference({x:1},{x:1.000001},'start').field,'start.x')
  assert.deepEqual(difference({close:{rgba:'a'}},{close:{rgba:'b'}},'cameras'),
   {field:'cameras.close.rgba',expected:'a',actual:'b'})
+})
+
+test('capture waits for the lighting worker before recording the next boundary',async()=>{
+ const window={fetch(){},addEventListener(){}}
+ const document={addEventListener(){},fonts:{ready:Promise.resolve()}}
+ runInNewContext('('+prime+')(quad)',{window,document,quad,performance:{},Event:class {},
+   localStorage:{setItem(){}},walk:{terrain:{pending:new Map()}}})
+ await window.__take.drain()
+ const worker=Promise.withResolvers()
+ window.ambientQA={drain:()=>worker.promise}
+ let finished=false
+ const frame=window.__take.drain().then(()=>{finished=true})
+ await new Promise(resolve=>setImmediate(resolve))
+ assert.equal(finished,false)
+ worker.resolve()
+ await frame
+ assert.equal(finished,true)
+ window.ambientQA.drain=async()=>{throw Error('worker failed')}
+ await assert.rejects(window.__take.drain(),/worker failed/)
 })

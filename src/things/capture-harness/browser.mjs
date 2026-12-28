@@ -60,6 +60,7 @@ export function prime(c){
    while(loading||pending.size||walk.terrain.pending.size){
     await Promise.all([loading,...walk.terrain.pending.values(),...Array.from(pending,j=>j.result)])
    }
+   await window.ambientQA?.drain?.()
    if(failed)throw Error('Asset failed: '+failed)
    await document.fonts.ready
   },

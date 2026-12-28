@@ -342,6 +342,11 @@ export default {
         observe:()=>replayState(state()),
         prepare:params=>replayState(adapter.prepare(params))})
       Object.assign(window,{ambientQA:{...service,...adapter,reflectionControls,
+        async drain(){
+          // Wait only in paused evidence captures. The next normal draw
+          // publishes the finished page, just as during play.
+          if(pending&&!fault)await pending.ready
+        },
         inspect(camera:T.PerspectiveCamera,lens:Parameters<Draw>[1],channel:number,contacts=true,disable=0){
           const saved=debug,previous=mode
           try{
