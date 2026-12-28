@@ -1,3 +1,4 @@
+import {doorReplay} from '../level-of-detail/entrances.ts'
 import * as T from 'three'
 import type {Host} from '../exposure-and-tonemapping/binding.ts'
 import type {SurfaceStage} from '../surface-weather-layer/shader.ts'
@@ -99,7 +100,7 @@ export function replay({renderer,lens}:Host,stage:SurfaceStage,bindings:ReturnTy
       renderer.setClearColor(0,0)
       renderer.clear(true,false,false)
       trigger.onBeforeRender=()=>{
-        for(const rows of [list.opaque,list.transmissive,list.transparent]){
+        for(const rows of [bindings.size?list.opaque:doorReplay(scene,camera,list.opaque),list.transmissive,list.transparent]){
           for(const {object,material:m,geometry,group} of rows){
             if(!(object instanceof T.Mesh)||!geometry||object instanceof T.SkinnedMesh)continue
             const role=stage.role(m)

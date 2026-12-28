@@ -204,7 +204,7 @@ const staged={get(this:BufferAttribute){
 // Short rigid meshes still need to pass the wall test. Reject the
 // complete position buffer or keep the original draw, with no index uploads.
 const pieces=new WeakMap<BufferAttribute,{version:number,array:BufferAttribute['array'],bounds:Float32Array,box:Box3}>()
-function hiddenPiece(p:BufferAttribute,c:Coverage|undefined,frustum:Frustum){
+export function hiddenPiece(p:BufferAttribute,c:Coverage|undefined,frustum:Frustum){
   let cached=pieces.get(p)
   if(!cached||cached.version!==p.version||cached.array!==p.array){
     const box=new Box3().setFromBufferAttribute(p).expandByScalar(.5)

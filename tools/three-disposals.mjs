@@ -32,7 +32,8 @@ export function fixturePrograms(source){
     if ( !programCache.cityLinked && scene.linkCity && !_clippingEnabled ) {
       programCache.cityLinked = scene.linkCity( _this, camera, opaqueObjects, getProgram );
     }
-    $&`)
+    const colourRows = scene.doorRows ? scene.doorRows( _this, camera, opaqueObjects, objects.update ) : opaqueObjects;
+    if ( colourRows.length > 0 ) renderObjects( colourRows, scene, camera );`)
   replace('const programCacheKey = programCache.getProgramCacheKey( parameters );',`
     parameters.fixturesOnly = parameters.instancing && material.fixturesOnly?.(object) === true;
     parameters.roomFinishes = material.roomFinishes?.(object) === true;

@@ -1,6 +1,7 @@
 import {observerDraw} from './things/third-person-camera/observer.ts'
 import {reflectionMasks} from './things/ground-surfaces/reflections.ts'
 import {clipSurfaces} from './things/level-of-detail/clip.ts'
+import {doorBanks} from './things/level-of-detail/entrances.ts'
 import {depthBatch} from './things/level-of-detail/depth.ts'
 import {bindInstances} from './things/level-of-detail/instances.ts'
 import {bindFurniture} from './things/level-of-detail/furnishings.ts'
@@ -260,6 +261,7 @@ async function start(){
     {sun,streams:fleetViews(motors,true)},motors.sky)
   bindFurniture(renderer,scene,rooms.group,camera,sun)
   depthBatch(renderer,scene,camera,gfx.walls,[arch.group,site.group])
+  doorBanks(renderer,scene,camera,arch)
   const masks=reflectionMasks(renderer,terrain,motors.sky)
   canvas.addEventListener('webglcontextrestored',()=>{motors.moved=true})
   const silver=silverMirror(plan,camera,mobile,motors.sky.renderTarget.texture,gfx.time,gfx.air)
