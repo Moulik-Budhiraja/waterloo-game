@@ -72,32 +72,36 @@ export function stairProgress(stair:Flight,x:number,z:number){
   const run=len-stair.landing,first=run*(stair.split??.5)
   return (Math.min(pos,first)+Math.max(0,pos-first-stair.landing))/run
 }
-export class Bounds {
-  grid=new Grid<Barrier>(10)
-  private ordinals=new WeakMap<Layout,number>()
+// A detached shape has its own segment order but no spatial index.
+export class Outline {
+  static readonly margin=.65
+  protected grid?:Grid<Barrier>
+  private ordinals?:WeakMap<Layout,number>
   private serial=0
-  line(a:Pt,b:Pt,r:number,base:number,top:number,camera=true,owner?:Layout):Barrier{
+  line(a:Pt,b:Pt,r:number,base:number,top:number,camera=true,owner?:Layout,
+    partition?:Barrier['partition'],ledge?:Ledge):Barrier{
     // Source order per author, independent of cell insertion and page order.
-    const segment=owner?this.ordinals.get(owner)??0:this.serial++
-    if(owner)this.ordinals.set(owner,segment+1)
-    const wall={a,b,r,base,top,camera,owner,segment}
-    this.grid.addBox(wall,bounds([a,b]),r+.65)
+    const segment=owner?this.ordinals?.get(owner)??0:this.serial++
+    if(owner)(this.ordinals??=new WeakMap()).set(owner,segment+1)
+    // Build each wall with its final fields so box faces need no extra property storage.
+    const wall=ledge?{a,b,r,base,top,camera,owner,segment,partition,ledge}
+      :partition?{a,b,r,base,top,camera,owner,segment,partition}
+      :{a,b,r,base,top,camera,owner,segment}
+    this.grid?.addBox(wall,bounds([a,b]),r+Outline.margin)
     return wall
   }
   box(x:number,z:number,w:number,d:number,yaw:number,base:number,height:number,camera=true,owner?:Layout){
-    const p=boxRing(x,z,w,d,yaw)
-    const sides=p.map((a,i)=>this.line(a,p[(i+1)%4],.01,base,base+height,camera,owner))
-    const partition={w,d}
-    for(const side of sides)side.partition=partition
-    if(!owner&&w>=.65&&d>=.65&&height>=.48&&height<=2.4){
-      const ledge={x,z,w,d,a:yaw,top:base+height}
-      for(const side of sides)side.ledge=ledge
-    }
-    return sides
+    const p=boxRing(x,z,w,d,yaw),partition={w,d},top=base+height
+    const ledge=!owner&&w>=.65&&d>=.65&&height>=.48&&height<=2.4?{x,z,w,d,a:yaw,top}:undefined
+    return p.map((a,i)=>this.line(a,p[(i+1)%4],.01,base,top,camera,owner,partition,ledge))
   }
   circle(x:number,z:number,r:number,base:number,height:number,camera=true) {
     return this.line([x,z],[x,z],r,base,base+height,camera)
   }
+}
+export class Bounds extends Outline {
+  static readonly cellSize=10
+  grid=new Grid<Barrier>(Bounds.cellSize)
   // The camera arm passes slender stems. 'stem' tests for those alone.
   blocked(x:number,y:number,z:number,r:number,h:number,camera:boolean|'arm'|'stem'=false,skipTraffic=false,terminal?:Barrier){
     const set=this.grid.at(x,z)

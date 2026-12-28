@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {Group,Matrix4} from 'three'
-import {Grid} from '../src/geo.ts'
+import {bounds,Grid} from '../src/geo.ts'
 import {Bounds} from '../src/physics.ts'
 import {accessMark,paint} from '../src/streets-paint.ts'
 import {WorldStreaming} from '../src/things/world-streaming/index.ts'
@@ -159,4 +159,72 @@ test('a delayed light keeps the active scene intact and both kinds of marking dr
   assert.equal(draws.size,0)
   assert.equal(released,1)
   assert.equal(local.assembly.test,undefined)
+})
+
+test('streamed obstacles preserve segment ownership, signed cell order and original memberships',async t=>{
+  const vehicles=[[-20,-30],[100,100],[.09,-.11],[9.99,9.99]].map(([x,z],body)=>({
+    id:'parked:'+body,row:body,value:{...car.value,x,z,a:.41*body,body,key:'stall/'+body}
+  }))
+  const {move,bind,site,outdoor,freed}=scene(t,{'-2_0':[...vehicles,tree(7,100)],'3_0':[]})
+  const fixed=outdoor.line([98,98],[102,102],.03,-1,2)
+  await move(100).commit()
+  bind()
+  const expected=new Grid(10)
+  const add=w=>expected.addBox(w,bounds([w.a,w.b]),w.r+.65)
+  add(fixed)
+  assert.equal(site.cars.length,4)
+  for(const {parking:{walls}} of site.cars){
+    assert.deepEqual(walls.map(w=>w.segment),[0,1,2,3,4])
+    for(let i=0;i<4;i++){
+      assert.equal(walls[i].b,walls[(i+1)%4].a)
+      assert.equal(walls[i].partition,walls[0].partition)
+      assert.equal(walls[i].ledge,walls[0].ledge)
+    }
+    assert.ok(walls[0].ledge)
+    assert.ok(walls[0].partition)
+    assert.ok(!('ledge' in walls[4])&&!('partition' in walls[4]))
+    walls.forEach(add)
+  }
+  const trunk=outdoor.grid.at(100,100).find(w=>'slender' in w)
+  assert.equal(trunk.segment,0)
+  add(trunk)
+  assert.deepEqual([...outdoor.grid.cells.keys()],[...expected.cells.keys()])
+  for(const [key,walls] of expected.cells){
+    const actual=outdoor.grid.cells.get(key)
+    assert.equal(actual.length,walls.length)
+    walls.forEach((w,i)=>assert.equal(actual[i],w))
+  }
+  // A listener can edit a wall or its array after insertion.
+  trunk.r=0
+  trunk.a[0]=trunk.b[0]=500
+  for(const {parking:{walls}} of site.cars){
+    walls[0].a[0]=500
+    walls.length=0
+  }
+  await move(375).commit()
+  const original=new Grid(10)
+  original.addBox(fixed,bounds([fixed.a,fixed.b]),fixed.r+.65)
+  assert.deepEqual([...outdoor.grid.cells],[...original.cells])
+  assert.deepEqual(freed,[7])
+  assert.equal(outdoor.circle(100,100,.12,-1,2).segment,1)
+})
+
+test('streamed cars sort stably after a driver returns a car out of order',async t=>{
+  const vehicle=(key,row)=>({id:'parked:'+key,row,value:{...car.value,key}})
+  const {move,bind,motors}=scene(t,{
+    '-1_0':[vehicle('a',9),vehicle('b',2),vehicle('c',9),vehicle('d',4)],
+    '3_0':[vehicle('e',4),vehicle('f',1)]
+  })
+  const resident={parking:{key:'existing'}}
+  motors.map.add(resident,100,100)
+  await move(100).commit()
+  bind()
+  const list=motors.map.at(100,100),keys=()=>list.map(c=>c.parking.key)
+  assert.deepEqual(keys(),['b','d','a','c','existing'])
+  const returned=list.shift()
+  motors.map.add(returned,100,100)
+  await move(375).commit()
+  assert.deepEqual(keys(),['f','b','d','e','a','c','existing'])
+  await move(640).commit()
+  assert.deepEqual(keys(),['f','e','existing'])
 })

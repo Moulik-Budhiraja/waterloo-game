@@ -1,5 +1,5 @@
 import {Matrix4} from 'three'
-import {Bounds,type Barrier} from '../../physics.ts'
+import {Bounds,Outline,type Barrier} from '../../physics.ts'
 import type {Car,Mark} from '../../stalls.ts'
 import type {Motors} from '../../motors.ts'
 import type {Traffic} from '../../traffic.ts'
@@ -89,6 +89,39 @@ function publishWalls(target:Bounds,source:Bounds){
 }
 function dropWalls(target:Bounds,refs:ReturnType<typeof publishWalls>){
   if(refs)for(let i=0;i<refs.length;i+=2)remove(target.grid,refs[i] as number,refs[i+1] as Barrier)
+}
+// A trunk and a parked vehicle each have their own segment numbering.
+// Record their original occupied cells, even if a vehicle moves later.
+function publishObstacle(target:Bounds,items:Barrier[]){
+  // Each wall stores the first key and the offsets to the last column and row.
+  const refs=new Array<number|Barrier>(items.length*4)
+  const size=Bounds.cellSize,cells=target.grid.cells
+  let n=0
+  for(const wall of items){
+    const {a,b,r}=wall,pad=r+Bounds.margin
+    const left=Math.floor((Math.min(a[0],b[0])-pad)/size)
+    const right=Math.floor((Math.max(a[0],b[0])+pad)/size)
+    const top=Math.floor((Math.min(a[1],b[1])-pad)/size)
+    const bottom=Math.floor((Math.max(a[1],b[1])+pad)/size)
+    const first=left*16384+top,dx=(right-left)*16384,dz=bottom-top
+    refs[n++]=wall
+    refs[n++]=first
+    refs[n++]=dx
+    refs[n++]=dz
+    for(let i=0;i<=dx;i+=16384)for(let j=0;j<=dz;j++){
+      const key=first+i+j,list=cells.get(key)
+      if(list)list.push(wall)
+      else cells.set(key,[wall])
+    }
+  }
+  return refs
+}
+function dropObstacle(target:Bounds,refs:ReturnType<typeof publishObstacle>){
+  for(let i=0;i<refs.length;i+=4){
+    const wall=refs[i] as Barrier,first=refs[i+1] as number
+    const dx=refs[i+2] as number,dz=refs[i+3] as number
+    for(let x=0;x<=dx;x+=16384)for(let j=0;j<=dz;j++)remove(target.grid,first+x+j,wall)
+  }
 }
 function walls(target:Bounds,source:Bounds){
   const refs=publishWalls(target,source)
@@ -202,28 +235,50 @@ export class LocalScene {
   }
   private tree(tree:Tree,offset:number,row:number){
     const site=this.site!,outdoor=site.physics.outdoor
-    const [x,z,h]=tree,b=new Bounds()
-    if(!cleared(x,z)&&!site.plan.nearEntrance(x,z,.55))b.circle(x,z,trunkRadius(tree),site.plan.terrain.at(x,z)-1,h,true).slender=young(tree)
-    const free=this.woods!.attach(tree,offset,row),refs=publishWalls(outdoor,b)
+    const [x,z,h]=tree
+    const wall=!cleared(x,z)&&!site.plan.nearEntrance(x,z,.55)
+      ?new Outline().circle(x,z,trunkRadius(tree),site.plan.terrain.at(x,z)-1,h,true):undefined
+    if(wall)wall.slender=young(tree)
+    const free=this.woods!.attach(tree,offset,row),refs=wall&&publishObstacle(outdoor,[wall])
     site.plan.data.trees.push(tree)
-    return ()=>{site.plan.data.trees.splice(site.plan.data.trees.indexOf(tree),1);dropWalls(outdoor,refs);free()}
+    return ()=>{
+      site.plan.data.trees.splice(site.plan.data.trees.indexOf(tree),1)
+      if(refs)dropObstacle(outdoor,refs)
+      free()
+    }
+  }
+  private carRank=(c:Car)=>this.carOrder.get(c)??Infinity
+  private placeCar(list:Car[],row:number){
+    // A driver can put an existing car back at the end of a cell.
+    // Check for that case before using the stable insertion fast path.
+    let previous=-Infinity
+    for(let i=0;i<list.length-1;i++){
+      const rank=this.carRank(list[i])
+      if(rank<previous){list.sort(compareBy(this.carRank));return}
+      previous=rank
+    }
+    if(previous>row)placeLast(list,this.carRank)
   }
   private parked(id:string,value:Parked,row:number){
     if(this.moved.has(id))return
     const site=this.site!,outdoor=site.physics.outdoor
     const {x,y,z,a,body,coat,matrix,key}=value
     const half=[.907,.965,.88,.92][body],len=[2.368,2.412,2.145,2.313][body],top=[1.493,1.812,1.603,1.462][body]
-    const b=new Bounds(),sides=b.box(x,z,2*half,2*len,a,y-.19,top+.216)
-    sides.push(b.line(local(x,z,a,0,-len+half),local(x,z,a,0,len-half),half,y-.19,y+top+.026))
+    const b=new Outline(),box=b.box(x,z,2*half,2*len,a,y-.19,top+.216)
+    const centre=b.line(local(x,z,a,0,-len+half),local(x,z,a,0,len-half),half,y-.19,y+top+.026)
+    const sides=[box[0],box[1],box[2],box[3],centre]
     const car:Car={x,y,z,a,body,coat,matrix:new Matrix4().fromArray(matrix),parking:key?{key,half,len,top,walls:sides}:undefined}
     this.carOrder.set(car,row)
-    const map=this.motors!.map
-    const detach=index(map,car,[x,z,x,z],0,c=>this.carOrder.get(c)??Infinity),refs=publishWalls(outdoor,b)
+    const map=this.motors!.map,cell=map.key(x,z)
+    map.add(car,x,z)
+    const list=map.cells.get(cell)!
+    if(list.length>1)this.placeCar(list,row)
+    const refs=publishObstacle(outdoor,sides)
     site.cars.push(car)
     return ()=>{
       site.cars.splice(site.cars.indexOf(car),1)
       if(car.parking&&car.parking.walls!==sides||!map.at(x,z)?.includes(car)){this.moved.add(id);return}
-      removeBinding(detach);dropWalls(outdoor,refs)
+      remove(map,cell,car);dropObstacle(outdoor,refs)
     }
   }
   private attach({id,row,value,offset}:RecordRow){

@@ -233,7 +233,6 @@ export class Woods {
       for(let type=0;type<3;type++)for(let variant=0;variant<2;variant++)tier.push(stand(type,variant,lod))
       this.layers.push(tier)
     }
-    const rows=new WeakMap<Instance,number>()
     const insert=(t:Tree,rnd:()=>number,row:number)=>{
 
       const [x,z,h,type]=t
@@ -250,9 +249,8 @@ export class Woods {
       const item={row,x,z,h,type,sx,sz,near,y:plan.terrain.at(x,z),turn:angle??turn,variant,col}
       this.grid.add(item,x,z)
       if(!streamed)return
-      rows.set(item,row)
       const list=this.grid.at(x,z)!
-      list.sort((a,b)=>rows.get(a)!-rows.get(b)!)
+      if(list.length>1)list.sort((a,b)=>a.row-b.row)
       return ()=>{
         const at=list.indexOf(item)
         if(at<0)return
