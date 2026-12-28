@@ -102,12 +102,38 @@ function routeDisposal(listeners, key, handler) {
   return source
 }
 
+// The first uniform query waits for a link. Queue the visible city
+// programs first so supporting drivers can compile them concurrently.
+// Three replaces programCache on restoration. Do this once per context,
+// after culling and light setup, without changing the draw list.
+export function linkVisible(source){
+  const draw='if ( opaqueObjects.length > 0 ) renderObjects( opaqueObjects, scene, camera );'
+  if(source.split(draw).length!==2)throw Error('Check the Three.js visible program adapter')
+  return source.replace(draw,`
+    if (!programCache.cityLinked && camera.isPerspectiveCamera && !scene.overrideMaterial && !_clippingEnabled) {
+      if (!extensions.has('KHR_parallel_shader_compile')) {
+        programCache.cityLinked = true;
+      } else {
+        const linked = new Set();
+        for (const {material, object} of opaqueObjects) {
+          if (!material.cityFinish || !object.layers.test(camera.layers)) continue;
+          const key = material.cityFinish + (object.isInstancedMesh ? '#' : '');
+          if (linked.has(key)) continue;
+          linked.add(key);
+          getProgram(material, scene, object);
+        }
+        programCache.cityLinked = linked.size > 0;
+      }
+    }
+    $&`)
+}
+
 export function contextDisposals(){
   return {name:'context-disposals',setup(build){
     build.onLoad({filter:/three\/build\/three\.module\.js$/},({path})=>{
       const {version}=JSON.parse(readFileSync(resolve(path,'../../package.json'),'utf8'))
       if(version!=='0.180.0')throw Error('Check the Three.js disposal adapter for '+version)
-      return {contents:restoreDisposals(readFileSync(path,'utf8')),loader:'js'}
+      return {contents:linkVisible(restoreDisposals(readFileSync(path,'utf8'))),loader:'js'}
     })
   }}
 }

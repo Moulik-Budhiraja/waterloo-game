@@ -8,7 +8,9 @@ export async function contact(page){
  v.at=v.at.clone().set(x,z);v.yaw=Math.atan2(-dx*sign,-dz*sign);v.roll=sign*1.73
  c.draw();model.updateMatrixWorld(true)
  const gaps=['Front','Rear'].map(end=>{
- const tire=model.getObjectByName(k+end).children.reduce((a,b)=>a.geometry.attributes.position.count>=b.geometry.attributes.position.count?a:b)
+ // Rims and spokes can have more vertices than the rubber after batching.
+ const wheel=model.getObjectByName(k+end),tire=wheel.getObjectByName(k+end+'Tire')
+ if(!tire?.isMesh||tire.parent!==wheel)throw Error('Missing tire on '+k+end)
  const pos=tire.geometry.attributes.position,p=tire.position.clone()
  let gap=Infinity
  for(let j=0;j<pos.count;j++){

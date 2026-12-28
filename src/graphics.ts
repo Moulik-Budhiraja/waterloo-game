@@ -1153,7 +1153,9 @@ export class Graphics {
     const faces=finish==='bark'?surfaceSetup+barkFinish:finish==='fixtures'?furnitureShader:surface
     const m=new T.MeshLambertMaterial({vertexColors:!control,side:T.FrontSide})
     const t=this.textures
-    m.customProgramCacheKey=()=>control?'fields':typeof finish==='string'?finish:'built'
+    const cityFinish=control?'fields':typeof finish==='string'?finish:'built'
+    Object.assign(m,{cityFinish})
+    m.customProgramCacheKey=()=>cityFinish
     m.onBeforeCompile=s=>{
       const un:Tex={oakTex:t.oak,clothTex:t.weave,tableTex:t.counter,terrazzoTex:t.terrazzo,stoneTex:t.cement,brickTex:t.wall,barkTex:t.bark,streetTex:t.gravel,skyTex:t.sky,labelsTex:t.signs,artTex:t.posters}
       if(control)Object.assign(un,{pavingTex,commonsTex:t.commons,maskTex:control,roadTex:t.asphalt,grassTex:t.lawn,paverTex:t.pavers,walkTex:t.walk,earthTex:t.earth,wearTex:t.wear})

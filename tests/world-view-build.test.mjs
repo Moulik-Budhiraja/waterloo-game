@@ -17,7 +17,7 @@ function fixture(t){
   t.after(()=>{process.chdir(cwd);rmSync(dir,{recursive:true,force:true})})
   symlinkSync(join(cwd,'node_modules'),join(dir,'node_modules'),'junction')
   mkdirSync(join(dir,'tools'))
-  for(const name of ['build','server','conditions'])copyFileSync('tools/'+name+'.mjs',join(dir,'tools',name+'.mjs'))
+  for(const name of ['build','server','conditions','three-disposals'])copyFileSync('tools/'+name+'.mjs',join(dir,'tools',name+'.mjs'))
   process.chdir(dir)
   mkdirSync('public/assets/nested',{recursive:true})
   writeFileSync('public/'+asset,original)

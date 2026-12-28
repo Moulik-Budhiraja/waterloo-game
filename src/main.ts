@@ -123,7 +123,8 @@ async function start(){
   const arch=new Architecture(plan,gfx,mobile),woods=new Woods(plan,gfx)
   phys.shellCast=arch.viewCast.bind(arch)
   const rooms=new Interiors(phys,gfx,mobile)
-  const selfCheck=installSelfCheck(rooms.group,plan.layouts.find(l=>l.b.ref==='LIB')!.b.base+.025)
+  const selfCheck=installSelfCheck(rooms.group,plan.layouts.find(l=>l.b.ref==='LIB')!.b.base+.025,
+    unit=>lens.prepareModel(renderer,scene,camera,unit))
   selfCheck.catch(()=>{})
   const mirror=courtMirror(plan,camera,mobile)
   if(mirror)scene.add(mirror)

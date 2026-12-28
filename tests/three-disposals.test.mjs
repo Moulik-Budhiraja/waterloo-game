@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {registerHooks} from 'node:module'
-import {contextDisposals,restoreDisposals} from '../tools/three-disposals.mjs'
+import {contextDisposals,linkVisible,restoreDisposals} from '../tools/three-disposals.mjs'
 import {build} from 'esbuild'
 
 const entry=import.meta.resolve('three')
@@ -17,12 +17,12 @@ const T=await import(entry).finally(()=>hook.deregister())
 
 // Let the installed renderer create, share and free the actual resources.
 // The GL double treats every deletion against the wrong context as an error.
-function device(){
+function device(parallel=false,events=[]){
   const canvas=Object.assign(new EventTarget(),{width:10,height:10,style:{}})
   let epoch=0,lost=false,token=0
   const deletes=[]
   const gl=new Proxy({
-    canvas,getExtension:name=>name==='EXT_color_buffer_float'?{}:null,isContextLost:()=>lost,getContextAttributes:()=>({alpha:true}),
+    canvas,getExtension:name=>name==='EXT_color_buffer_float'||parallel&&name==='KHR_parallel_shader_compile'?{}:null,isContextLost:()=>lost,getContextAttributes:()=>({alpha:true}),
     getParameter(k){
       if(k===gl.VERSION)return 'WebGL 2.0'
       if(k===gl.VIEWPORT||k===gl.SCISSOR_BOX)return [0,0,10,10]
@@ -31,7 +31,7 @@ function device(){
     },
     getShaderPrecisionFormat:()=>({precision:23}),
     getProgramParameter(p,k){return k===gl.LINK_STATUS},
-    getShaderParameter(){return true},getShaderInfoLog:()=>'',getProgramInfoLog:()=>'',
+    getShaderParameter(){return true},getShaderInfoLog:()=>'',getProgramInfoLog(){events.push('q');return ''},linkProgram(){events.push('l')},
     getUniformLocation:()=>null,getAttribLocation:()=>-1,getUniformBlockIndex:()=>0,
     getActiveUniforms:()=>[],getActiveUniformBlockParameter:()=>[],
   },{get(obj,k){
@@ -278,4 +278,46 @@ test('environment map conversions have one listener per manager after recovery',
   physical.dispose()
   a.dispose()
   r.dispose()
+})
+
+test('only the visible city programs link in advance on supporting drivers, also after restore',()=>{
+  for(const parallel of [true,false]){
+    const events=[],d=device(parallel,events),r=d.renderer
+    const camera=new T.PerspectiveCamera(),scene=new T.Scene(),g=new T.BoxGeometry()
+    camera.position.z=4
+    function finish(cityFinish){
+      const m=new T.MeshLambertMaterial()
+      m.cityFinish=cityFinish
+      m.customProgramCacheKey=()=>cityFinish
+      return m
+    }
+    const built=finish('built'),ground=finish('fields'),hidden=finish('hidden')
+    hidden.onBeforeCompile=()=>assert.fail('invisible program')
+    const one=new T.Mesh(g,built),two=new T.InstancedMesh(g,built,1)
+    const field=new T.Mesh(g,ground),second=new T.Mesh(g,ground)
+    const offscreen=new T.Mesh(g,hidden),otherLayer=new T.Mesh(g,hidden)
+    offscreen.position.x=1e4
+    otherLayer.layers.set(2)
+    scene.add(one,two,field,second,offscreen,otherLayer)
+    const draws=[]
+    for(const mesh of scene.children)mesh.onBeforeRender=()=>draws.push(mesh)
+    for(let epoch=0;epoch<2;epoch++){
+      if(epoch){d.lose();d.restore()}
+      events.length=draws.length=0
+      r.render(new T.Scene(),camera)
+      r.render(scene,camera)
+      assert.equal(events.join(''),parallel?'lllqqq':'lqlqlq')
+      assert.equal(r.info.programs.length,3)
+      assert.deepEqual(draws,[one,two,field,second])
+      events.length=0
+      r.render(scene,camera)
+      assert.deepEqual(events,[])
+      assert.equal(draws.length,8)
+    }
+    two.dispose();g.dispose()
+    for(const m of [built,ground,hidden])m.dispose()
+    r.dispose()
+  }
+  assert.throws(()=>linkVisible(''),/visible program adapter/)
+  assert.throws(()=>linkVisible(source+source),/visible program adapter/)
 })

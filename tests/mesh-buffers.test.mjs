@@ -1,12 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Color,MeshLambertMaterial} from 'three'
-import {Batch} from '../src/mesh.ts'
+import {Batch,GLASS,OFFICE} from '../src/mesh.ts'
+import {BRICK_BAY,HOUSE_BAY,PARKING_BAY} from '../src/city-windows.ts'
 
 function building(color){
   const b=new Batch()
   b.box(.125,-1.25,.75,.42,1,4,color,1,-.7)
-  b.box(9,11,-12,.89,.67,7,color,3,2.46)
+  b.box(9,11,-12,.89,.67,7,color,2,2.46)
   return b
 }
 const paint=new MeshLambertMaterial({vertexColors:true})
@@ -44,4 +45,14 @@ test('overbright, negative and unpainted batches keep their float channels',()=>
   }
   const b=building(0x89678b),plain=b.mesh(new MeshLambertMaterial())
   for(const name of ['color','normal'])assert.ok(plain.geometry.attributes[name].array instanceof Float32Array)
+})
+
+test('distant bricks and lit windows keep the exact wall projection in mixed batches',()=>{
+  for(const kind of [BRICK_BAY,HOUSE_BAY,PARKING_BAY,GLASS,OFFICE]){
+    const b=building(0x575757)
+    b.box(2358,4,-1510,9,8,.5,0xdedede,kind,1.14)
+    const source=b.geometry().attributes,painted=b.mesh(paint).geometry.attributes
+    assert.deepEqual(painted.normal.array,source.normal.array)
+    assert.equal(painted.color.array.byteLength*2,source.color.array.byteLength)
+  }
 })
