@@ -14,6 +14,10 @@ export function grid(b:ArrayBuffer):Grid{
   if(b.byteLength!==133*266+512*256)throw Error('Ground dimensions')
   return {height:new Int16Array(b,0,133*133),cover:new Uint8Array(b,133*266)}
 }
+// The survey runs 912 vertices either side of the origin, with 128
+// intervals per sheet. Reuse names, never the sheets a session may retire.
+const surveyKeys=Array.from({length:16},(_,i)=>Array.from({length:16},(_,j)=>`${i-8}_${j-8}` as AreaKey))
+function sheetKey(i:number,j:number):AreaKey{return surveyKeys[i+8]?.[j+8]??`${i}_${j}`}
 export class LocalGround extends Ground{
   pages=new Map<AreaKey,Grid>()
   queries:DataView
@@ -23,12 +27,13 @@ export class LocalGround extends Ground{
     this.queries=new DataView(queries)
   }
   override known(x:number,z:number){
-    const cell=(v:number)=>Math.floor(clamp(v*.5+this.half,0,this.width-1.000001))
-    const i=cell(x),j=cell(z),ix=Math.floor((i-912)/128),iz=Math.floor((j-912)/128)
-    for(let u=ix-1;u<=ix+1;u++)for(let v=iz-1;v<=iz+1;v++){
-      const dx=i-912-u*128+2,dz=j-912-v*128+2
-      if(dx>=0&&dx<132&&dz>=0&&dz<132&&this.pages.has(`${u}_${v}`))return true
-    }
+    const max=this.width-1.000001
+    const i=Math.floor(clamp(x*.5+this.half,0,max)),j=Math.floor(clamp(z*.5+this.half,0,max))
+    const u=i-912,v=j-912
+    // The two-vertex overlap only reaches another sheet at its edge.
+    for(let a=Math.floor((u-2)/128);a<=Math.floor((u+2)/128);a++)
+      for(let b=Math.floor((v-2)/128);b<=Math.floor((v+2)/128);b++)
+        if(this.pages.has(sheetKey(a,b)))return true
     const p=j*1825+i
     return [p,p+1,p+1825,p+1826].every(k=>!!(this.queries.getUint32(8+(k>>>5)*8,true)&1<<(k&31)))
   }
@@ -80,16 +85,21 @@ export class LocalGround extends Ground{
       const a=this.raster.data,k=(z-this.raster.z)*257+x-this.raster.x
       return this.triangle(s,t,a[k],a[k+1],a[k+257],a[k+258])
     }
-    const page=this.pages.get(`${ix}_${iz}`)
+    const page=this.pages.get(sheetKey(ix,iz))
     if(page){
       const k=(z-iz*128+2)*133+x-ix*128+2,a=page.height
       return this.triangle(s,t,a[k],a[k+1],a[k+133],a[k+134])
     }
-    for(let u=ix-1;u<=ix+1;u++)for(let v=iz-1;v<=iz+1;v++){
-      const a=this.pages.get(`${u}_${v}`)?.height,dx=x-u*128+2,dz=z-v*128+2
-      if(a&&dx>=0&&dx<132&&dz>=0&&dz<132){
-        const k=dz*133+dx
-        return this.triangle(s,t,a[k],a[k+1],a[k+133],a[k+134])
+    // Keep the centre sheet first, then the same signed neighbour order.
+    // An unowned interior cell goes straight to its survey vertices.
+    for(let u=Math.floor((x-2)/128);u<=Math.floor((x+2)/128);u++){
+      for(let v=Math.floor((z-2)/128);v<=Math.floor((z+2)/128);v++){
+        if(u===ix&&v===iz)continue
+        const a=this.pages.get(sheetKey(u,v))?.height
+        if(a){
+          const k=(z-v*128+2)*133+x-u*128+2
+          return this.triangle(s,t,a[k],a[k+1],a[k+133],a[k+134])
+        }
       }
     }
     const p=j*1825+i

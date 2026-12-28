@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {WorldStreaming,header} from '../src/things/world-streaming/index.ts'
-import {Session} from '../src/things/world-streaming/ground.ts'
+import {LocalGround,Session} from '../src/things/world-streaming/ground.ts'
 import {LocalScene} from '../src/things/world-streaming/local.ts'
 import {buildings} from '../src/things/building-classification/index.ts'
 import {cellRows} from '../src/things/placement-data/decode.ts'
@@ -155,4 +155,34 @@ test('a classification cell releases only its own copy after validation, includi
   assert.equal(batch.snapshot()[0],row)
   batch.dispose()
   for(const {bytes} of responses)released(bytes)
+})
+
+test('height queries use only overlapping sheets and see replacements immediately',()=>{
+  const ground=new LocalGround(new ArrayBuffer(8+Math.ceil(1825*1825/32)*8))
+  const tile=n=>({height:new Int16Array(133*133).fill(n*100)})
+  const queried=[]
+  ground.pages=new class extends Map {
+    get(k){queried.push(k);return super.get(k)}
+  }()
+  assert.throws(()=>ground.at(77,-60),/Missing height query/)
+  assert.deepEqual(queried,['0_-1'])
+  for(const [k,n] of [['0_-1',3],['-1_0',2],['-1_-1',1],['0_0',4]])ground.pages.set(k,tile(n))
+  // Prefer the centre, then visit eligible neighbours in signed cell order.
+  for(const [k,n] of [['0_0',4],['-1_-1',1],['-1_0',2],['0_-1',3]]){
+    assert.equal(ground.known(0,0),true)
+    assert.equal(ground.at(0,0),n)
+    ground.pages.delete(k)
+  }
+  assert.equal(ground.known(0,0),false)
+  assert.throws(()=>ground.at(0,0),/Missing height query/)
+  ground.pages.set('-1_-1',tile(7))
+  for(const q of [-260,-258,-256,0,2,3.99]){
+    assert.equal(ground.known(q,q),true)
+    assert.equal(ground.at(q,q),7)
+  }
+  for(const q of [-260.01,4])assert.equal(ground.known(q,q),false)
+  ground.pages=new Map([['-1_-1',tile(9)]])
+  assert.equal(ground.at(0,0),9)
+  ground.pages.clear()
+  assert.equal(ground.known(0,0),false)
 })
