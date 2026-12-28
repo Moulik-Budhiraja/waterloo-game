@@ -317,7 +317,10 @@ export function createRules(options:{now:()=>number,saved?:unknown,
   /** The same time of day a week later. */
   week?:(start:number)=>number}){
   const book=new Map(rulesets.map(r=>[r.id,r])),live=new Map<string,Live>(),waiting=new Map<string,Record_>()
-  const listeners=new Map<string,Set<(e:Notice)=>void>>(),queue:Notice[]=[]
+  type Listener=(e:Notice)=>void
+  type Group={members:Set<Listener>,ordered?:Listener[]}
+  const listeners=new Map<string,Group>(),queue:Notice[]=[]
+  let recipients:Group[]|undefined
   const courts=new Map<string,Book>(),land=createSurfaces(options.surfaces??[])
   const stands=(p:Place)=>!options.surfaces||p.world!=='waterloo'||land.under(p).length>0
   let host:Host|undefined
@@ -342,15 +345,26 @@ export function createRules(options:{now:()=>number,saved?:unknown,
 
   const tell=(m:Live,type:Notice['type'])=>say({type,match:m.def.id,instant:m.state.at,revision:m.revision})
   function say(notice:Notice){
-    queue.push(Object.freeze(notice))
-    if(telling)return
+    let e:Notice|undefined=Object.freeze(notice)
+    if(telling||queue.length){
+      queue.push(e)
+      if(telling)return
+      e=queue.shift()
+    }
     telling=true
     try{
-      while(queue.length){
-        const e=queue.shift()!
-        for(const set of [...listeners.values()])for(const fn of [...set])if(!stopped&&set.has(fn)){
-          try{fn(e)}catch(error){console.error('sports-rules listener',error)}
+      while(e){
+        // Owners are snapshotted per notice. Each owner's listeners are snapshotted when their turn comes.
+        const groups=recipients??=[...listeners.values()]
+        for(let i=0;i<groups.length;i++){
+          const group=groups[i],members=group.members,ordered=group.ordered??=[...members]
+          for(let j=0;j<ordered.length;j++){
+            const fn=ordered[j]
+            if(stopped||!members.has(fn))continue
+            try{fn(e)}catch(error){console.error('sports-rules listener',error)}
+          }
         }
+        e=queue.shift()
       }
     }finally{telling=false}
   }
@@ -627,38 +641,35 @@ export function createRules(options:{now:()=>number,saved?:unknown,
    * scripts that overlap. Observing a covered game never drives its clock. */
   function advanceCompetition(source:Competition,now:number){
     const due=source.due(now)
-    const active=new Set([...live.values()].filter(m=>source.owns(m.def.id)&&m.def.background&&!over(m.state.phase)))
+    // Only a few matches overlap. Scan the array in place instead of creating a Set iterator for every play.
+    const active=[...live.values()].filter(m=>source.owns(m.def.id)&&m.def.background&&!over(m.state.phase))
     let index=0
-    const when=(m:Live)=>{
-      const l=m.list
-      if(!l)return m.state.phase==='planned'||m.state.phase==='gathering'?m.def.start:Infinity
-      const step=l.steps[l.i]
-      return step?l.world+(l.times?.[l.i]??(step.at-l.from)):Infinity
-    }
     while(true){
       const d=due[index]
-      let at=d?.start??Infinity,id=d?.id??'',next:Live|undefined
-      for(const m of active){
-        const t=when(m)
-        if(t<at||t===at&&m.def.id<id){next=m;at=t;id=m.def.id}
+      let at=d?.start??Infinity,id=d?.id??'',selected=-1
+      for(let i=0;i<active.length;i++){
+        const m=active[i],l=m.list
+        let t:number
+        if(l){
+          const step=l.steps[l.i]
+          t=step?l.world+(l.times?.[l.i]??(step.at-l.from)):Infinity
+        }else t=m.state.phase==='planned'||m.state.phase==='gathering'?m.def.start:Infinity
+        if(t<at||t===at&&m.def.id<id){selected=i;at=t;id=m.def.id}
       }
       if(at>now)break
-      if(!next){
+      if(selected<0){
         index++
         if(!live.has(id)&&service.open('sports-rules',source.definition(id)).status==='invalid')throw Error('Invalid competition game '+id)
         const m=live.get(id)
-        if(m&&!over(m.state.phase))active.add(m)
+        if(m&&!over(m.state.phase)&&!active.includes(m))active.push(m)
         continue
       }
-      if(next.list)follow(next,next.list.steps[next.list.i].at,true)
-      else {
-        begin(next)
-        if(!next.list)active.delete(next)
-      }
-      if(over(next.state.phase)){
-        active.delete(next)
-        if(now-at>whole&&!sights.has(id)&&!floors.has(id))live.delete(id)
-      }
+      const next=active[selected],list=next.list
+      if(list)follow(next,list.steps[list.i].at,true)
+      else begin(next)
+      const idle=!list&&!next.list,done=over(next.state.phase)
+      if(idle||done)active.splice(selected,1)
+      if(done&&now-at>whole&&!sights.has(id)&&!floors.has(id))live.delete(id)
     }
     for(const m of active){
       const l=m.list
@@ -1264,9 +1275,16 @@ export function createRules(options:{now:()=>number,saved?:unknown,
     subscribe(owner,fn){
       if(!text(owner)||typeof fn!=='function')throw Error('Invalid sports subscriber')
       if(stopped)return ()=>{}
-      const set=listeners.get(owner)??new Set()
-      listeners.set(owner,set);set.add(fn)
-      return ()=>{set.delete(fn);if(!set.size&&listeners.get(owner)===set)listeners.delete(owner)}
+      let group=listeners.get(owner)
+      if(!group){
+        group={members:new Set()}
+        listeners.set(owner,group);recipients=undefined
+      }
+      group.members.add(fn);group.ordered=undefined
+      return ()=>{
+        group.members.delete(fn);group.ordered=undefined
+        if(!group.members.size&&listeners.get(owner)===group){listeners.delete(owner);recipients=undefined}
+      }
     }
   }
   return {service,
@@ -1415,6 +1433,6 @@ export function createRules(options:{now:()=>number,saved?:unknown,
       if(from)finals=finals.slice(from)
       return {...structuredClone({matches,...extra}),finals:[...finals]}
     },
-    stop(){drivers.clear();stopped=true;listeners.clear();queue.length=0;live.clear();waiting.clear()}
+    stop(){drivers.clear();stopped=true;listeners.clear();recipients=undefined;queue.length=0;live.clear();waiting.clear()}
   }
 }

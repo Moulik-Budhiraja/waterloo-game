@@ -261,3 +261,24 @@ test('whoever is listed for a shot seconds after the player arrives already has 
   }
   assert(shots>=4)
 })
+
+test('overlapping contests follow a changed timeline and break ties by match ID',()=>{
+  let now=start+3
+  const w=createRules({now:()=>now}),seen=[],times={}
+  const games=['b','a','b'].map(id=>({id,start}))
+  w.service.bindCompetition('league',{
+    owns:()=>true,canonical:id=>id,due:()=>games.splice(0),definition:id=>def({id}),
+    recorded:()=>undefined,archive:()=>[],inputs(){},receipt(){},
+    profile:id=>({timeline:(_,steps)=>times[id]=steps.map((_,i)=>i+1)}),
+    reached(id,at){
+      seen.push(id+(at-start))
+      if(id==='a'&&at===start+1)for(let i=0;i<times.b.length;i++)times.b[i]+=2
+    }
+  })
+  w.update(.05)
+  assert.deepEqual(seen,['a0','b0','a1','a2','a3','b3'])
+  now++
+  w.update(.05)
+  assert.deepEqual(seen.slice(6),['a4','b4'])
+  w.stop()
+})
