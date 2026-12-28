@@ -30,9 +30,11 @@ export function bindLawn(gfx:Graphics,mesh:T.InstancedMesh<T.BufferGeometry,T.Me
         time.value=elapsed
         if(!fill(field,field.placement(),flow.array as Float32Array)){revision=next;return}
         const n=mesh.count
-        flow.clearUpdateRanges()
-        if(n)flow.addUpdateRange(0,n*2)
-        flow.needsUpdate=true
+        if(n){
+          flow.clearUpdateRanges()
+          flow.addUpdateRange(0,n*2)
+          flow.needsUpdate=true
+        }
         revision=next
       },
       receipts(){

@@ -121,7 +121,7 @@ function install(ctx:Context){
     render=draw
     generations.set(ctx.gfx,++generation)
     failed=''
-    sink={seeds:seed,restore:draw.restore,create(secondary){
+    sink={seeds:seed,packed:draw.geometry,restore:draw.restore,create(secondary){
       const view=secondary?'secondary':'primary'
       const queue=secondary?new Queue():queues.primary
       queues[view]=queue

@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {load} from '../tools/world/wishlist.mjs'
 import {walls} from '../src/things/wind-field/walls.ts'
 import {falling,vapour,lag,rainSinks,transport} from '../src/things/wind-field/transport.ts'
+import {batch as rainBatch} from '../src/things/rain-rendering/shader.ts'
 import {random,winding} from '../src/geo.ts'
 import {lake,spray} from '../src/things/wind-field/water.ts'
 import {Woods} from '../src/trees.ts'
@@ -360,6 +361,14 @@ test('Rooted grass and crown buffers match fresh batches after gusts, moves, pin
   run.prepare({...config,pulse:{...config.pulse,amplitude:0}});check(700)
   run.prepare(config);check(700)
   for(const ms of [1500,3600,3700])check(ms)
+  const grass=meshes[0].geometry.attributes.lawnFlow,last=grass.version
+  meshes[0].count=0
+  check(3700)
+  assert.equal(grass.version,last)
+  meshes[0].count=2
+  check(3700)
+  assert.equal(grass.version,last+1)
+  assert.deepEqual(grass.updateRanges,[{start:0,count:4}])
   for(const m of meshes)m.count=3 // Existing buffer, newly active root
   check(3700)
   for(const m of meshes){
@@ -824,4 +833,59 @@ test('a rain camera skips snow phases and changing weather starts the full snow 
   const rain=falling(seeds)
   rain.advance(samples.at(-1).next)
   assert.deepEqual(samples.at(-1).data,rain.data)
+})
+
+test('rain leaves wind on the CPU until the original emitter needs it again',t=>{
+  const geometry=new T.InstancedBufferGeometry(),seeds=new Float32Array(160)
+  geometry.setAttribute('seeds',new T.InstancedBufferAttribute(seeds,4))
+  geometry.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,-1,1,0],3))
+  geometry.setIndex([0,1,2])
+  const material=new T.ShaderMaterial({uniforms:{time:{value:0},strength:{value:0},snowpack:{value:0}}})
+  const drops=new T.Mesh(geometry,material),plume=new T.Mesh(geometry.clone(),material.clone())
+  plume.visible=false
+  const gfx={time:{value:0}},cam=new T.PerspectiveCamera()
+  const frame={instant:0,revision:1,still:true,steady:true,m:6,east:.6,south:.8,at(){return this}}
+  transport(gfx,drops,plume)
+  const field=bind(gfx,{current:()=>frame},()=>1,cam),rain=rainBatch(drops)
+  rainSinks.set(gfx,{seeds,packed:rain.geometry,restore:rain.restore,create:()=>({step(){},view(c){rain.display(1,.5,c)}})})
+  t.after(()=>{rain.dispose();field.release();rainSinks.delete(gfx)})
+  field.update(0);field.view(cam)
+  const flow=geometry.attributes.fallingWind,version=flow.version,prior=flow.array.slice()
+  field.update(1/60);field.view(cam)
+  assert.equal(drops.geometry.attributes.fallingWind,flow)
+  assert.notDeepEqual(flow.array,prior)
+  assert.equal(flow.version,version)
+  const {tip,motion}=rain,stamp=tip.version
+  rain.display(0,.5,cam)
+  assert.equal(rain.geometry.instanceCount,0)
+  assert.equal(tip.version,stamp)
+  assert.equal(motion.version,stamp)
+  rain.display(2,.5,cam)
+  for(const attr of [tip,motion]){
+    assert.equal(attr.version,stamp+1)
+    assert.deepEqual(attr.updateRanges,[{start:0,count:8}])
+  }
+  rain.restore()
+  assert.equal(drops.geometry,geometry)
+  assert.equal(flow.version,version+1)
+  rain.restore()
+  assert.equal(flow.version,version+1)
+  field.update(2/60);field.view(cam)
+  assert.equal(drops.geometry,rain.geometry)
+  assert.equal(flow.version,version+2)
+  material.uniforms.snowpack.value=1
+  field.update(3/60);field.view(cam)
+  assert.equal(drops.geometry,geometry)
+  const snow=falling(seeds)
+  snow.advance({x:0,y:0,z:0,time:3/60,snow:true,frame})
+  assert.deepEqual(flow.array,snow.data)
+  assert.equal(flow.version,version+4)
+  // A different rain sink can still read the full wind attribute.
+  material.uniforms.snowpack.value=0
+  const {packed,...regular}=rainSinks.get(gfx)
+  rainSinks.set(gfx,regular)
+  field.update(4/60);field.view(cam)
+  const before=flow.version
+  field.update(5/60);field.view(cam)
+  assert.equal(flow.version,before+1)
 })

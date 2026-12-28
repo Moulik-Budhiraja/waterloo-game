@@ -16,7 +16,12 @@ export type Observer={
   step:(frame:Step,offset:Float64Array,data:Float32Array)=>void
   view:(camera:T.Camera)=>void
 }
-export type RainSink={seeds:Float32Array,create:(secondary:boolean)=>Observer,restore:()=>void}
+export type RainSink={
+  seeds:Float32Array
+  packed?:T.InstancedBufferGeometry
+  create:(secondary:boolean)=>Observer
+  restore:()=>void
+}
 export const rainSinks=new WeakMap<Graphics,RainSink>()
 
 export function falling(seeds:ArrayLike<number>,observer?:Observer){
@@ -198,7 +203,9 @@ export function transport(gfx:Graphics,drops:Emitter,plume:Emitter){
     }
     function display(state:ReturnType<typeof falling>){
       flow.array.set(state.data.subarray(0,flow.array.length))
-      flow.needsUpdate=true
+      // The line renderer reads the full array on the CPU and sends
+      // its own packed motion. Restore uploads when changing back.
+      if(drops.geometry!==sink?.packed)flow.needsUpdate=true
       shown=state
     }
     function start(other:boolean){
