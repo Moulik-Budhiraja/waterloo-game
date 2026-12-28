@@ -557,3 +557,64 @@ test('shared geometry reuses each set of instance attributes and retires it with
     assert.ok([va,vb,wa,wb,...binds].every(v=>v.dead))
   }
 })
+
+test('cycle lamps share the standard program without changing other emissive surfaces',async()=>{
+  const {circuit,releaseCircuit}=await import('../src/things/night-light-rendering/material.ts')
+  const d=device(),renderer=d.renderer,gl=renderer.getContext()
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(),g=new T.PlaneGeometry()
+  const plain=new T.MeshStandardMaterial({emissive:0x224455})
+  const lamp=new T.MeshStandardMaterial({emissive:0x111100,emissiveIntensity:2})
+  const frame=new T.Mesh(g,plain),bike=new T.Mesh(g,lamp)
+  bike.renderOrder=1
+  scene.add(frame,bike)
+  camera.position.z=4
+  const original=lamp.emissive.toArray(),plainRGB=plain.emissive.toArray()
+  const sent=[],sources=[]
+  gl.getProgramParameter=(p,k)=>k===gl.LINK_STATUS?true:k===gl.ACTIVE_UNIFORMS?1:0
+  gl.getActiveUniform=()=>({name:'emissive',type:0x8b51,size:1})
+  gl.getUniformLocation=(p,k)=>k
+  let rgb
+  gl.uniform3f=(name,r,g,b)=>{if(name==='emissive')rgb=[r,g,b].map(Math.fround)}
+  gl.drawElements=()=>sent.push(rgb)
+  gl.shaderSource=(shader,source)=>sources.push(source)
+  function draw(expected){
+    sent.length=0
+    renderer.render(scene,camera)
+    assert.deepEqual(sent,[plainRGB.map(Math.fround),expected.map(Math.fround)])
+    assert.deepEqual(lamp.emissive.toArray(),original)
+    assert.equal(lamp.emissiveIntensity,2)
+    assert.deepEqual(plain.emissive.toArray(),plainRGB)
+    assert.equal(renderer.info.programs.length,1)
+  }
+  const dark=[0,0,0],off=original.map(v=>v*2)
+  const row={tint:[.4769,.093,.6333],effectiveCandela:29,candela:34}
+  const on=row.tint.map(v=>Math.fround(v)*Math.fround(29/34))
+  draw(off)
+  circuit(lamp,'cycle',()=>row)
+  draw(on)
+  row.effectiveCandela=0
+  draw(dark)
+  row.effectiveCandela=29
+  d.lose();d.restore()
+  draw(on)
+  releaseCircuit(lamp)
+  draw(off)
+  circuit(lamp,'cycle',()=>undefined)
+  draw(dark)
+  assert.ok(sources.length>0)
+  assert.equal(sources.some(s=>s.includes('uniform vec4 nightCircuit;')),false)
+  // A map is applied before the circuit override in the shader.
+  // It cannot share the uniform-only path.
+  const map=lamp.emissiveMap=new T.DataTexture(new Uint8Array([255,0,0,255]),1,1)
+  map.needsUpdate=lamp.needsUpdate=true
+  renderer.render(scene,camera)
+  assert.equal(renderer.info.programs.length,2)
+  assert.ok(sources.some(s=>s.includes('uniform vec4 nightCircuit;')))
+  lamp.emissiveMap=null
+  lamp.needsUpdate=true
+  renderer.render(scene,camera)
+  assert.deepEqual(sent.at(-1),dark)
+  lamp.dispose();plain.dispose()
+  assert.equal(renderer.info.programs.length,0)
+  g.dispose();map.dispose();renderer.dispose()
+})

@@ -37,7 +37,18 @@ export function fixturePrograms(source){
   replace('const programCacheKey = programCache.getProgramCacheKey( parameters );',`
     parameters.fixturesOnly = parameters.instancing && material.fixturesOnly?.(object) === true;
     parameters.roomFinishes = material.roomFinishes?.(object) === true;
+    if ( material.cycleEmission && ! parameters.emissiveMap && parameters.shaderID === 'physical' ) {
+      parameters.cycleEmission = true;
+      parameters.customProgramCacheKey = parameters.customProgramCacheKey.replace( '-circuit-cycle', '' );
+    }
     $&`)
+  // Copy the lamp into the renderer's uniform after the standard material
+  // has refreshed it. Each material keeps a separate set of uniforms.
+  replace('materials.refreshMaterialUniforms( m_uniforms, material, _pixelRatio, _height, currentRenderState.state.transmissionRenderTarget[ camera.id ] );',`
+    $&
+    if ( material.cycleEmission && ! material.emissiveMap && m_uniforms.emissive ) {
+      material.cycleEmission( m_uniforms.emissive.value );
+    }`)
   // A transparent pane draws its back then its front. Keep both material
   // entries and owner compilers, but share the executable when the sources
   // and all other features match. The only side-dependent shader operation
