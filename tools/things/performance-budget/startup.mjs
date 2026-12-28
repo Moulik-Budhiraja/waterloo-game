@@ -149,7 +149,8 @@ export function installStartup({owner,control,rows}){
        const applied=run('ambient',[world!==ctx.scene,!!flight])
        check(typeof applied==='boolean','contact flag')
        if(applied)lens.localContacts=true
-       return render()
+       // Keep reflection updates on the same frames as the measured draw.
+       return render(applied)
      }finally{lens.localContacts=previous;busy=false}
    }
    views.set(ctx.city,draw)

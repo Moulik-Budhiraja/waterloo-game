@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Motors} from '../src/motors.ts'
-import {carriedBy,reflectedPeople,reflectedProps} from '../src/vehicle-reflections.ts'
-import {Bone,BoxGeometry,CubeCamera,Group,Mesh,Scene,SkinnedMesh,Vector3,WebGLCoordinateSystem,WebGLCubeRenderTarget} from 'three'
+import {carriedBy,reflectedPeople,reflectedProps,streetReaders} from '../src/vehicle-reflections.ts'
+import {Bone,BoxGeometry,CubeCamera,PerspectiveCamera,Group,Mesh,Scene,SkinnedMesh,Vector3,WebGLCoordinateSystem,WebGLCubeRenderTarget} from 'three'
 
 function street(){
   const scene={},renderer={shadowMap:{autoUpdate:true}}
@@ -482,4 +482,26 @@ test('moving figures and their bikes reuse the solid depth, preserving material 
   assert.deepEqual(records.at(-1),['frame','person','bag','wheel','top','glass'])
   target.dispose()
   assert.equal(retired,2)
+})
+
+test('water and bronze still need the street cube when cars have local lighting',()=>{
+  const camera=new PerspectiveCamera(90,1,.1,40),pivot=new Group()
+  pivot.add(camera)
+  const statue=new Group(),bronze=new Mesh(new BoxGeometry(1,1,1)),lake=new Mesh(new BoxGeometry(2,.01,2))
+  statue.add(bronze)
+  statue.position.set(0,0,9)
+  lake.position.set(0,0,-9)
+  const reads=streetReaders(statue,lake)
+  assert.equal(reads(camera,true),true)
+  assert.equal(reads(camera,false),false)
+  assert.equal(streetReaders(statue)(camera,true),false)
+  pivot.rotation.y=Math.PI
+  assert.equal(reads(camera,false),true)
+  bronze.position.x=10
+  // The centre has left the frame, but the edge can still be visible.
+  assert.equal(reads(camera,false),true)
+  bronze.position.x=12
+  assert.equal(reads(camera,true),false)
+  bronze.frustumCulled=false
+  assert.equal(reads(camera,false),true)
 })

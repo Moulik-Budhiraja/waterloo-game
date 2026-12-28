@@ -319,7 +319,7 @@ export default {
         replay?.end('ambient',applied)
         try{
           if(fault==='draw')throw Error('Interrupted auxiliary view')
-          run()
+          run(applied)
         }catch(e){
           renderer.setRenderTarget(previous)
           throw e

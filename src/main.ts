@@ -177,7 +177,7 @@ import {Motors,motorModels} from './motors.ts'
 import {addPorcellino} from './porcellino.ts'
 import {CampusProps} from './site.ts'
 import {getModels,humans,Person} from './people.ts'
-import {reflectedPeople} from './vehicle-reflections.ts'
+import {reflectedPeople,streetReaders} from './vehicle-reflections.ts'
 import {Terrain} from './terrain.ts'
 import {Interiors} from './interiors.ts'
 import {Architecture} from './buildings.ts'
@@ -374,6 +374,8 @@ async function start(){
     ()=>crowd.selected,city.state,avatar)
   const reflections=reflectedPeople(motors.sky,scene,humans,cycles.root.children,()=>cycles.mounted?avatar:undefined,
     mesh=>prepareReflection(city,mesh,lens))
+  const readsStreet=streetReaders(models.statue,silver)
+  let localStreet=false,deferredStreet=false
   cycles.feedback=(...args)=>hud.feedback?.(...args)
   city.workDay=localDay
   city.setMinute=minute=>waterloo.set({...waterloo.choice,minute})
@@ -1214,29 +1216,53 @@ async function start(){
     const eye=prepareSky(gfx,materialGraphics.get(gfx)?.camera??camera)
     centreShadow(eye)
     gfx.surfaceStage.prepare?.()
-    if(mirror)mirror.visible=false
-    if(atrium)atrium.visible=false
-    transit.group.visible=false
-    if(silver)silver.visible=false
+    const court=!rooms.active&&!!mirror&&camera.position.distanceToSquared(mirror.position)<65**2
+    const hall=!rooms.active&&!!atrium&&camera.position.distanceToSquared(atrium.position)<(mobile?65:138)**2
+    function street(value:boolean){
+      if(mirror)mirror.visible=value&&court
+      if(atrium)atrium.visible=value&&hall
+      transit.group.visible=value
+      if(silver)silver.visible=value&&terrain.group.visible
+    }
+    street(false)
     presentDetail(scene,{arch,woods,terrain,site,grass},renderer)
-    motors.reflect(renderer,scene,gfx.air,draw=>{
-      prepareReflection(city,scene,lens)
-      masks.capture(eye,draw)
-    },reflections)
-    if(silver)silver.visible=terrain.group.visible
-    transit.group.visible=true
-    if(atrium)atrium.visible=!rooms.active&&camera.position.distanceToSquared(atrium.position)<(mobile?65:138)**2
-    if(mirror)mirror.visible=!rooms.active&&camera.position.distanceToSquared(mirror.position)<65**2
+    const defer=localStreet&&!motors.moved&&!rooms.active&&!travelling&&!hall&&!court&&
+      !renderer.xr.isPresenting&&eye===camera&&lens.presentation?.primary!==false&&
+      !readsStreet(eye,terrain.group.visible)
+    if(!defer)captureStreet(eye)
+    street(true)
     // The recorder can reuse the player's camera for a second observer.
     // Tree selection stays cached, but cutouts belong only to this draw.
     const reveal=woods.sitter.value,mask=gfx.followMask.lens.value
     const strength=reveal.w,scale=mask.w
     if(lens.presentation?.primary===false){reveal.w=0;mask.w=0}
     try{
-      const drawView=()=>ambientView(city,scene,lens,eye,()=>drawGround(terrain,eye,()=>lens.draw(renderer,scene,eye),ground.surfaces?.full))
+      const drawView=()=>ambientView(city,scene,lens,eye,local=>{
+        localStreet=!!local
+        if(defer){
+          if(local)deferredStreet=true
+          else{
+            // The binding can fail or be suspended between two draws.
+            motors.moved=true
+            street(false)
+            try{captureStreet(eye)}finally{street(true)}
+          }
+        }
+        drawGround(terrain,eye,()=>lens.draw(renderer,scene,eye),ground.surfaces?.full)
+      })
       if(lens.presentation?.primary===false)observerDraw(avatar,chase,drawView)
       else drawView()
     }finally{reveal.w=strength;mask.w=scale}
+  }
+  function captureStreet(eye:T.PerspectiveCamera){
+    // Rebuild the whole backdrop before a flight or on loss of local
+    // lighting. Otherwise compare sky and poses with the last capture.
+    if(deferredStreet&&(travelling||!localStreet))motors.moved=true
+    motors.reflect(renderer,scene,gfx.air,draw=>{
+      prepareReflection(city,scene,lens)
+      masks.capture(eye,draw)
+    },reflections)
+    deferredStreet=false
   }
   async function go(x:number,z:number,yaw:number,pitch=.18,pin=false,token?:string){
     const a=controls.activity
@@ -1339,6 +1365,8 @@ async function start(){
       const arrive=async()=>{if(a!==controls.activity||token&&a.read().action?.token!==token)return
         arrived=await go(q.x,q.z,q.yaw,q.pitch,i===-1,token)}
       if(document.body.classList.contains('ready')&&!reduced()&&!direct){
+        // The aerial pass draws other camera angles without calling render.
+        if(deferredStreet)render()
         const destination=session.world.prepare(q,'flight')
         const loaded=destination.staged.then(()=>({ok:true as const}),error=>({ok:false as const,error}))
         const start={x:p.x,y:p.y,z:p.z,yaw:chase.yaw}

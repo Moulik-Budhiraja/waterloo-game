@@ -582,3 +582,18 @@ test('the first lighting module starts before draw, including after context rest
   assert.deepEqual(workers.map(w=>w.terminated),[1,1,1])
   assert.equal(qa.observe().failure,'')
 })
+
+test('only a successfully bound view can defer the street cube',async t=>{
+  const {lens,render,qa}=setup(t)
+  const seen=[]
+  const view=()=>render(local=>seen.push(!!local))
+  view()
+  await qa.ready('applied')
+  render(local=>{seen.push(!!local);view()})
+  lens.enabled=false;view();lens.enabled=true
+  qa.prepare({mode:'legacy'});view()
+  qa.prepare({mode:'no-contact'});view()
+  qa.prepare({fault:'provider'});view()
+  qa.prepare({mode:'active'});view()
+  assert.deepEqual(seen,[false,true,false,false,false,true,false,true])
+})

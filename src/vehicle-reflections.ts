@@ -1,6 +1,27 @@
-import {Box2,Box3,SkinnedMesh,Matrix4,Vector3,Vector4,WebGLCubeRenderTarget,type CubeCamera,type Mesh,type Object3D,type PerspectiveCamera,
+import {Box2,Box3,SkinnedMesh,Matrix4,Vector3,Vector4,WebGLCubeRenderTarget,type CubeCamera,Frustum,Mesh,type Object3D,type PerspectiveCamera,
   type Scene,type WebGLRenderer} from 'three'
 import type {Person} from './people.ts'
+
+// When the local lighting field is bound, car paint, glass and train
+// windows use it instead of the cube. The lake still samples the cube,
+// and the bronze keeps Three's diffuse image-based lighting.
+export function streetReaders(statue:Object3D,lake?:Mesh){
+  const prism=new Frustum(),matrix=new Matrix4(),bronze:Mesh[]=[]
+  statue.traverse(o=>{if(o instanceof Mesh)bronze.push(o)})
+  function overlaps(mesh:Mesh){
+    if(!mesh.frustumCulled)return true
+    mesh.updateWorldMatrix(true,false)
+    return prism.intersectsObject(mesh)
+  }
+  return (eye:PerspectiveCamera,water:boolean)=>{
+    eye.updateWorldMatrix(true,false)
+    prism.setFromProjectionMatrix(matrix.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse),
+      eye.coordinateSystem,eye.reversedDepth)
+    if(lake&&water&&overlaps(lake))return true
+    for(const part of bronze)if(overlaps(part))return true
+    return false
+  }
+}
 
 // A clock tick alone rarely changes a texel of the sky. A pedestrian
 // next to a parked car can cross several texels in that same tick.

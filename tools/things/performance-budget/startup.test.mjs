@@ -34,7 +34,7 @@ async function ambientCall(control,rows,mutate){
    const views=new Map(),lens={enabled:true,localContacts:false}
    const notices=[]
    let notify
-   const render=()=>log.push([lens.localContacts,globals.__take.seed,notices.length])
+   const render=local=>log.push([lens.localContacts,globals.__take.seed,notices.length,local])
    function listen(service){
      return service.subscribe(mutate==='subscriber'?'unexpected':'wet-reflections-at-night',revision=>{
        notices.push([revision,Math.random()])
@@ -59,7 +59,7 @@ async function ambientCall(control,rows,mutate){
        lens.localContacts=++n>1
        if(n===2||n>=4)notify?.(n-1)
        tape.end('ambient',lens.localContacts)
-       render()
+       render(lens.localContacts)
        lens.localContacts=false
      }}
      tape.gate('applied')
@@ -86,6 +86,7 @@ test('ambient startup replay omits owner allocations with identical contact gate
  assert.equal(control.allocations,0)
  assert.deepEqual(log.map(row=>row[0]),[false,true,true,true,true])
  assert.deepEqual(log.map(row=>row[2]),[0,1,1,2,2])
+ assert.deepEqual(control.log.map(row=>row[3]),[false,true,true,true,true])
  assert.deepEqual(full.notices.map(row=>row[0]),[1,3])
  assert.deepEqual(control.notices,full.notices)
  assert.deepEqual(control.log,full.log)
