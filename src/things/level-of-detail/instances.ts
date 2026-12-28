@@ -145,7 +145,7 @@ export function shadowInstances(renderer:T.WebGLRenderer,world:T.Scene,light:T.D
 // Three uploads each geometry once before either pass. The sun needs its
 // own rows, since a car behind the player can cast a shadow in front.
 export function bindInstances(renderer:T.WebGLRenderer,world:T.Scene,eye:T.Camera,streams:Stream[],
-  shadows?:{sun:T.DirectionalLight,streams:Stream[]}){
+  shadows?:{sun:T.DirectionalLight,streams:Stream[]},reflections?:T.CubeCamera){
   const views=new WeakMap<T.Object3D,typeof streams[number]['state']>()
   for(const {state} of streams){
     views.set(state.body,state)
@@ -157,7 +157,7 @@ export function bindInstances(renderer:T.WebGLRenderer,world:T.Scene,eye:T.Camer
   const frustum=new T.Frustum(),view=new T.Matrix4(),matrix=new T.Matrix4()
   const prior=world.onBeforeRender,direct=renderer.renderBufferDirect
   const control={enabled:true,streams}
-  let prepared=false,casting:T.Camera|undefined
+  let prepared:T.Camera|undefined,casting:T.Camera|undefined
   function prepare(c:T.Camera,list:Stream[]){
     view.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse)
     for(const entry of list){
@@ -167,7 +167,7 @@ export function bindInstances(renderer:T.WebGLRenderer,world:T.Scene,eye:T.Camer
     }
   }
   if(shadows)additional.set(world,{renderer,draw(source,render){
-    if(!prepared||!control.enabled||world.overrideMaterial||renderer.xr?.isPresenting)return render()
+    if(prepared!==eye||!control.enabled||world.overrideMaterial||renderer.xr?.isPresenting)return render()
     casting=undefined
     source.shadow.updateMatrices(source)
     prepare(source.shadow.camera,shadows.streams)
@@ -177,25 +177,29 @@ export function bindInstances(renderer:T.WebGLRenderer,world:T.Scene,eye:T.Camer
   }})
   world.onBeforeRender=function(r,s,c,g,m,k){
     prior.call(this,r,s,c,g,m,k)
-    if(c!==eye||r!==renderer)return
-    prepared=false;casting=undefined
+    if(r!==renderer)return
+    // A reflection can redraw just a small rectangle on a cube face.
+    // Use the face's current, cropped projection for the entire plant.
+    if(c!==eye&&(!reflections||c.parent!==reflections))return
+    prepared=casting=undefined
+    if(c!==eye&&r.getRenderTarget()!==reflections?.renderTarget)return
     if(!control.enabled||world.overrideMaterial||r.xr?.isPresenting||'isArrayCamera' in c)return
     prepare(c,streams)
-    if(shadows&&sun&&light&&r.shadowMap.enabled&&sun.castShadow&&sun.visible&&
+    if(c===eye&&shadows&&sun&&light&&r.shadowMap.enabled&&sun.castShadow&&sun.visible&&
       (sun.shadow.autoUpdate||sun.shadow.needsUpdate)){
       sun.shadow.updateMatrices(sun)
       prepare(light,shadows.streams)
       casting=light
     }
-    prepared=true
+    prepared=c
   }
   renderer.renderBufferDirect=function(camera,scene,g,material,o,group){
     const mesh=o as T.InstancedMesh
     const shadow=casting===camera&&!scene&&material instanceof T.MeshDepthMaterial&&!mesh.customDepthMaterial
     const s=mesh.isInstancedMesh&&prepared&&control.enabled&&!world.overrideMaterial&&!group&&
-      (shadow?depth.get(o):scene===world&&camera===eye&&material===mesh.material&&views.get(o))
+      (shadow?depth.get(o):scene===world&&camera===prepared&&material===mesh.material&&views.get(o))
     if(!s||s.kept<0||g!==mesh.geometry||s.total!==mesh.count||
-      (shadow&&!matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(o.matrixWorld).equals(s.cached))||
+      (camera!==eye&&!matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(o.matrixWorld).equals(s.cached))||
       (s.kept>0&&s.uploaded!==s.channel.version))return direct.call(renderer,camera,scene,g,material,o,group)
     if(!s.kept)return
     const attributes=g.attributes

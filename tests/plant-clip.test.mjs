@@ -12,7 +12,7 @@ import {context} from './instance-bindings.mjs'
 const bytes=Uint8Array.from(readFileSync('public/assets/grass.glb'))
 const grassModel=(await new GLTFLoader().parseAsync(bytes.buffer,'')).scene.getObjectByName('Grass').geometry
 const all=[0,1,2,3,4,5],front=[1,3,4]
-function fixture(capacity=6){
+function fixture(capacity=6,cube){
   const scene=new T.Scene(),eye=new T.PerspectiveCamera(55,1.5,.05,1200)
   const {wood,leaf}=specimen(0,0,0),radius=spread(0)
   const grass=new T.InstancedMesh(grassModel.clone(),new T.MeshLambertMaterial(),capacity)
@@ -28,13 +28,14 @@ function fixture(capacity=6){
     bark.setMatrixAt(i,m);crown.setMatrixAt(i,m)
     crown.setColorAt(i,new T.Color(.7,.6,i/6))
   }
-  let output
-  const renderer={renderBufferDirect(...args){output(...args)}}
+  let output,target
+  const renderer={getRenderTarget:()=>target,renderBufferDirect(...args){output(...args)}}
   const streams=plantViews({layers:[[{bark,crown,radius}]]},grass)
-  bindInstances(renderer,scene,eye,streams)
-  const prepare=()=>{
-    scene.updateMatrixWorld();eye.updateMatrixWorld()
-    scene.onBeforeRender(renderer,scene,eye,null)
+  bindInstances(renderer,scene,eye,streams,undefined,cube)
+  const prepare=(camera=eye,buffer=null)=>{
+    target=buffer
+    scene.updateMatrixWorld();camera.updateMatrixWorld()
+    scene.onBeforeRender(renderer,scene,camera,buffer)
   }
   function wind(){
     const flow=new T.InstancedBufferAttribute(new Float32Array(capacity*2),2)
@@ -44,11 +45,11 @@ function fixture(capacity=6){
     crown.geometry.setAttribute('plantWind',trees)
     return {flow,trees}
   }
-  function draw(check,camera=eye){
+  function draw(check,camera=eye,expected=meshes.length){
     let count=0
     output=(...a)=>{count++;check(...a)}
     for(const o of meshes)renderer.renderBufferDirect(camera,scene,o.geometry,o.material,o,null)
-    assert.equal(count,meshes.length)
+    assert.equal(count,expected)
   }
   return {meshes,streams,eye,grass,bark,crown,prepare,wind,draw}
 }
@@ -132,4 +133,43 @@ test('a dense lawn or a changed transform uses every original row',()=>{
   grass.setMatrixAt(1,m);grass.instanceMatrix.needsUpdate=true
   prepare();gpu.upload()
   draw((c,s,g,m,o)=>gpu.check(o===grass?all:front)(c,s,g,m,o))
+})
+
+test('each cropped reflection uses its own plant and wind rows without affecting the next eye',()=>{
+  const target=new T.WebGLCubeRenderTarget(256),cube=new T.CubeCamera(1.3,330,target)
+  cube.coordinateSystem=T.WebGLCoordinateSystem
+  cube.updateCoordinateSystem()
+  cube.position.y=1.6
+  cube.updateMatrixWorld()
+  const {meshes,streams,prepare,wind,draw}=fixture(6,cube),gpu=context(meshes)
+  const {flow}=wind()
+  let clipped=0,shown=0
+  function face(cam,zoom=1,dx=0){
+    const original=cam.projectionMatrix.clone()
+    cam.projectionMatrix.premultiply(new T.Matrix4().makeScale(zoom,zoom,1).setPosition(dx,0,0))
+    prepare(cam,target)
+    gpu.upload()
+    const selected=new Map()
+    for(const {state:{body,ids,kept}} of streams){
+      const rows=kept<0?all:[...ids.slice(0,kept)]
+      if(rows.length)selected.set(body,rows)
+      shown+=rows.length
+      for(const i of all)if(!rows.includes(i)){
+        assert.ok(outside(body,i,cam))
+        clipped++
+      }
+    }
+    draw((c,s,g,m,o)=>gpu.check(selected.get(o))(c,s,g,m,o),cam,selected.size)
+    for(const o of meshes)assert.equal(o.count,6)
+    cam.projectionMatrix.copy(original)
+  }
+  for(const c of cube.children){face(c);face(c,4,1);face(c,8,-2)}
+  assert.ok(clipped>230&&shown>20)
+  flow.setXY(1,17,-5);flow.needsUpdate=true
+  face(cube.children[5])
+  prepare(cube.children[5],null);gpu.upload()
+  draw(gpu.check(all),cube.children[5])
+  prepare();gpu.upload()
+  draw(gpu.check(front))
+  draw(gpu.check(all),cube.children[5])
 })

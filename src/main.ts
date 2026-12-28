@@ -257,7 +257,7 @@ async function start(){
   const site=new CampusProps(phys,gfx,models.sign,undefined,!!session.local)
   const motors=new Motors(site.cars,vehicles,mobile,ground)
   bindInstances(renderer,scene,camera,[...fleetViews(motors),...plantViews(woods,grass.mesh)],
-    {sun,streams:fleetViews(motors,true)})
+    {sun,streams:fleetViews(motors,true)},motors.sky)
   bindFurniture(renderer,scene,rooms.group,camera,sun)
   depthBatch(renderer,scene,camera,gfx.walls,[arch.group,site.group])
   const masks=reflectionMasks(renderer,terrain,motors.sky)
