@@ -22,7 +22,7 @@ export const carriedBy=new WeakMap<Object3D,Person>()
 function street(cube:CubeCamera,scene:Scene,roots:Set<Object3D>){
   const target=cube.renderTarget,side=target.width
   const saved=new Uint8Array(6)
-  let backdrop:WebGLCubeRenderTarget|undefined
+  let backdrop:WebGLCubeRenderTarget|undefined,deferred=false
   function release(){
     saved.fill(0)
     backdrop?.dispose()
@@ -55,7 +55,9 @@ function street(cube:CubeCamera,scene:Scene,roots:Set<Object3D>){
   }
   function snapshot(renderer:WebGLRenderer,nearby:boolean){
     saved.fill(0)
-    if(!nearby||!supported(renderer)){
+    const ready=!!supported(renderer)
+    deferred=ready&&!nearby
+    if(!nearby||!ready){
       release()
       return cube.update(renderer,scene)
     }
@@ -120,7 +122,7 @@ function street(cube:CubeCamera,scene:Scene,roots:Set<Object3D>){
     try{renderer.render(scene,camera)}
     finally{scene.background=background;renderer.autoClear=auto;list.sort=sort}
   }
-  return {snapshot,draw}
+  return {snapshot,draw,get deferred(){return deferred}}
 }
 
 // The rider, vehicle and boarding passenger are siblings in the scene.
@@ -185,6 +187,9 @@ export function reflectedPeople(cube:CubeCamera,scene:Scene,actors:Iterable<Weak
       rect.max.x=Math.max(rect.max.x,Math.ceil((u+1)*side/2))
       rect.max.y=Math.max(rect.max.y,Math.ceil((v+1)*side/2))
     }
+  }
+  function foreground(){
+    return last.size>0||props.size>0||rigs.some(rig=>rig.separate&&!rig.bounds.isEmpty())
   }
   function changed(full:boolean){
     ++tick
@@ -291,7 +296,9 @@ export function reflectedPeople(cube:CubeCamera,scene:Scene,actors:Iterable<Weak
       if(!full)mark(saved.bounds)
       last.delete(person)
     }
-    return full?'full':regions.some(box=>!box.isEmpty())
+    // The clock may stay still between the first empty capture and the
+    // first walker. Save the solid street once when there's a foreground.
+    return full||layer.deferred&&foreground()?'full':regions.some(box=>!box.isEmpty())
   }
   // Redraw the old and new footprints with the original scene. This keeps
   // depth, windows, shadows and objects in front of the figure in order.
@@ -342,5 +349,5 @@ export function reflectedPeople(cube:CubeCamera,scene:Scene,actors:Iterable<Weak
   }
   return {changed,
     draw:(renderer:WebGLRenderer)=>views(()=>draw(renderer)),
-    snapshot:(renderer:WebGLRenderer)=>views(()=>layer.snapshot(renderer,last.size>0))}
+    snapshot:(renderer:WebGLRenderer)=>views(()=>layer.snapshot(renderer,foreground()))}
 }

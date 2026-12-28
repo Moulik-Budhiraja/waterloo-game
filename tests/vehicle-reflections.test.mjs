@@ -370,6 +370,29 @@ test('a cycle covers both wheel positions and a boarding guest, including a face
   assert.equal(full(),2)
 })
 
+test('a walker arriving after an empty capture gets a street layer even on a stopped clock',()=>{
+  const {draw,renderer,root,cube,hand,full}=crossing()
+  const list={transmissive:[],opaque:[],sort(){}}
+  let saved=0
+  Object.assign(renderer,{sortObjects:true,renderLists:{get:()=>list},initRenderTarget(){saved++}})
+  root.visible=false
+  assert.equal(draw().length,6)
+  assert.deepEqual(draw(),[])
+  assert.equal(saved,0)
+  root.visible=true
+  assert.equal(draw().length,6)
+  assert.equal(saved,1)
+  hand.position.x+=.3
+  assert.deepEqual(draw(),[5])
+  assert.equal(full(),2)
+  root.visible=false
+  assert.deepEqual(draw(),[5])
+  root.visible=true
+  assert.deepEqual(draw(),[5])
+  assert.equal(saved,1)
+  cube.renderTarget.dispose()
+})
+
 test('moving figures and their bikes reuse the solid depth, preserving material groups and foreground glazing',()=>{
   const bike=new Group(),wheel=new Mesh(new BoxGeometry(.1,.7,.7))
   bike.position.set(0,1,-6)
