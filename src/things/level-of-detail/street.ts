@@ -1,3 +1,4 @@
+import {boundBatch} from '../../mesh.ts'
 import {residents} from './residents.ts'
 import {Box3,Matrix4,Mesh,Vector3,type BufferGeometry,type Object3D} from 'three'
 import type {Architecture} from '../../buildings.ts'
@@ -60,6 +61,9 @@ export class Street{
     return binding.part
   }
   private register(label:string,owner:string,id:string,node:Object3D,x:number,z:number,part:string,roomBounds?:Box3){
+    if(owner==='room'&&node.updateWorldMatrix===Mesh.prototype.updateWorldMatrix)for(const child of node.children){
+      if(child instanceof Mesh&&!('boundingBox' in child)&&child.updateWorldMatrix===Mesh.prototype.updateWorldMatrix)boundBatch(child.geometry)
+    }
     const bounds=roomBounds?.clone()??(owner==='tree'||owner==='person'?new Box3():new Box3().setFromObject(node))
     let draws=0,triangles=0
     if(!roomBounds)node.traverse(o=>{

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Box3,BoxGeometry,BufferGeometry,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,PerspectiveCamera,Vector3} from 'three'
+import {Box3,BoxGeometry,BufferGeometry,Group,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,PerspectiveCamera,Vector3} from 'three'
+import {Batch} from '../src/mesh.ts'
 import {Detail,partKey} from '../src/things/level-of-detail/index.ts'
 import {Street} from '../src/things/level-of-detail/street.ts'
 import {writeGround} from '../src/things/ground-surfaces/vertices.ts'
@@ -133,4 +134,35 @@ test('street bindings follow remapped tree slots, replacement meshes and area cr
   assert.deepEqual([...street.records.keys()],['grass/meadow/body'])
   street.dispose()
   assert.deepEqual(detail.snapshot(),[])
+})
+
+test('room registration sees edited and unindexed shell vertices without a second Three attribute walk',t=>{
+  const detail=new Detail(),eye=view(),group=new Group(),layout={b:{id:8},origin:[3,67]}
+  const rooms={live:new Map([[layout,{group,level:1}]]),detailRooms:new Set([layout])}
+  const street=new Street(detail,{camera:eye.camera,player:{x:3,z:67,elapsed:0},rooms,people:{selected:[]},gfx:{lights:{maps:new Map()}}})
+  const sources={arch:{live:new Map()},site:{cells:new Map()},woods:{layers:[[]]},grass:{mesh:new Mesh(new BoxGeometry())},terrain:{tiles:new Map()}}
+  const batch=new Batch()
+  batch.positions=Array(3*1025).fill(-0)
+  batch.indices=[0,1,2]
+  const g=batch.geometry(),p=g.attributes.position,other=batch.geometry()
+  p.array.set([-.123456789,0,42.17],3*1024)
+  const target=other.attributes.position.clone().setXYZ(2,0,6,0)
+  other.morphAttributes.position=[target]
+  group.position.set(3,1,67);group.rotation.y=.71
+  group.add(new Mesh(g),new Mesh(other))
+  const expected=new Box3().setFromObject(group),local=g.boundingBox
+  g.boundingBox=other.boundingBox=null
+  const scan=t.mock.method(Box3.prototype,'setFromBufferAttribute')
+  street.present(sources,eye)
+  assert.deepEqual(g.boundingBox,local)
+  assert.deepEqual(street.records.get('room/8/1').part.bounds,expected)
+  assert.deepEqual(street.records.get('lighting/8/1').part.bounds,expected)
+  assert(!scan.mock.calls.some(c=>c.arguments[0]===p))
+  assert(scan.mock.calls.some(c=>c.arguments[0]===target))
+  rooms.detailRooms.clear();street.present(sources,eye)
+  p.setXYZ(5,-89,4,13);p.needsUpdate=true;g.boundingBox=null
+  rooms.detailRooms.add(layout);street.present(sources,eye)
+  assert.equal(g.boundingBox.min.x,-89)
+  assert.equal(local.min.x,Math.fround(-.123456789))
+  street.dispose()
 })

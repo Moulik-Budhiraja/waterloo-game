@@ -57,15 +57,35 @@ function radiusSquared(p:T.TypedArray,start:number,end:number,center:T.Vector3){
   }
   return r2
 }
+const step=3*512
+function scanBatchBox(p:T.TypedArray){
+  const n=p.length
+  // Bound each inner loop so V8 can reuse compiled code across blocks
+  // even if collection ran between two large buildings.
+  batchBox.makeEmpty()
+  for(let i=0;i<n;i+=step)expandBatchBox(p,i,Math.min(n,i+step))
+}
+
+// A room can move doors or replace display meshes before first registration.
+// Read current positions, including unindexed vertices, with the sphere loop.
+// Leave other layouts, morph targets and invalid data to Three.
+export function boundBatch(g:T.BufferGeometry){
+  if(g.boundingBox!==null||g.morphAttributes.position||g.computeBoundingBox!==T.BufferGeometry.prototype.computeBoundingBox)return
+  const p=g.attributes.position,plain=T.Float32BufferAttribute.prototype
+  if(!p||Object.getPrototypeOf(p)!==plain||p.itemSize!==3||p.normalized||!Number.isInteger(p.count)||
+    'isGLBufferAttribute' in p||p.getX!==plain.getX||p.getY!==plain.getY||p.getZ!==plain.getZ)return
+  const data=Object.getOwnPropertyDescriptor(p,'array')?.value
+  if(!(data instanceof Float32Array)||data.length!==3*p.count)return
+  scanBatchBox(data)
+  const {min,max}=batchBox
+  if(Number.isFinite(min.x+min.y+min.z+max.x+max.y+max.z))g.boundingBox=batchBox.clone()
+}
+
 function batchRadius(p:T.TypedArray,center:T.Vector3){
   const n=p.length
   if(!n)return 0
   if(n%3)return NaN
-  // Bound each inner loop so V8 can reuse compiled code across blocks
-  // even if collection ran between two large buildings.
-  const step=3*512
-  batchBox.makeEmpty()
-  for(let i=0;i<n;i+=step)expandBatchBox(p,i,Math.min(n,i+step))
+  scanBatchBox(p)
   batchBox.getCenter(center)
   let r2=0
   for(let i=0;i<n;i+=step)r2=Math.max(r2,radiusSquared(p,i,Math.min(n,i+step),center))
