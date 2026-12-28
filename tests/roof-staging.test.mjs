@@ -86,3 +86,72 @@ test('the last drawn face stays addressable on both sides of the 16-bit boundary
  }
  scene.stop()
 })
+
+test('dense rows of small shelters keep live vertices between their original footprints',()=>{
+ const g=new PlaneGeometry(.8,1,6,6).rotateX(-Math.PI/2),side=new MeshBasicMaterial()
+ const m=new InstancedMesh(g,side,8),p=g.attributes.position
+ for(let i=0;i<m.count;i++){
+   m.setMatrixAt(i,new Matrix4().makeTranslation(i<4?.7:3.3,3,2))
+ }
+ const scene=roofs(new Set([m]))
+ const exposure=(x,z=2)=>scene.sample({x,y:.5,z}).exposure
+ scene.sync()
+ assert.equal(exposure(2),'open')
+ assert.equal(exposure(.7),'covered')
+ assert.equal(exposure(3.3),'covered')
+ const positions=p.array.slice()
+ // The original cell still owns the faces even after unannounced edits.
+ for(let i=0;i<p.count;i++)p.setX(i,p.getX(i)+1.3)
+ assert.equal(exposure(2),'covered')
+ assert.equal(exposure(.7),'open')
+ p.array.set(positions)
+ assert.equal(exposure(2),'open')
+ const indices=g.index.array.slice()
+ g.index.array.fill(0)
+ assert.equal(exposure(.7),'open')
+ g.index.array.set(indices)
+ assert.equal(exposure(.7),'covered')
+ scene.stop()
+})
+
+test('dense slanted panels agree with the component reader on both sides of a seam',()=>{
+ function row(plain){
+   const g=new PlaneGeometry(1,1,8,8).rotateX(-Math.PI/2)
+   const m=new InstancedMesh(g,new MeshBasicMaterial(),6)
+   for(let i=0;i<m.count;i++){
+     const t=new Matrix4().makeShear(0,0,0,0,.25,.4).setPosition(-3+i%3,3,-2)
+     m.setMatrixAt(i,t)
+   }
+   if(!plain){
+     const p=g.attributes.position
+     p.getX=p.getX.bind(p)
+   }
+   const scene=roofs(new Set([m]))
+   scene.sync()
+   return scene
+ }
+ const a=row(true),b=row(false),seen=new Set()
+ for(const dz of [-.5,-.25,0,.25,.5])for(const dx of [-.125,0,.125])for(const e of [-.1,-1e-9,0,1e-9,.1]){
+   for(const y of [.3,2.66,3]){
+     const pt={x:-2.5+dx+e,y,z:-2+dz}
+     const actual=a.sample(pt)
+     assert.deepEqual(actual,b.sample(pt))
+     seen.add(actual.exposure)
+   }
+ }
+ assert.deepEqual(seen,new Set(['open','covered']))
+ a.stop();b.stop()
+})
+
+test('a large shelter in a dense row still covers the next grid cell',()=>{
+ const g=new PlaneGeometry(1,1,8,8).rotateX(-Math.PI/2)
+ const m=new InstancedMesh(g,new MeshBasicMaterial(),10)
+ for(let i=0;i<m.count;i++){
+   const t=new Matrix4().makeScale(i===9?6:1,1,1)
+   m.setMatrixAt(i,t.setPosition(4,3,-2))
+ }
+ const scene=roofs(new Set([m]))
+ scene.sync()
+ for(const x of [1.5,4,6.5])assert.equal(scene.sample({x,y:1,z:-2}).exposure,'covered')
+ scene.stop()
+})

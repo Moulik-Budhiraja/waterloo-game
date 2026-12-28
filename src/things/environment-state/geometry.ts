@@ -91,6 +91,7 @@ function index(mesh:Mesh,bounds:Box3):Hit{
   // Use each instance box to bound the height of the cells it touches.
   // Only batches with a snapshot can defer indexing. Build from those
   // original vertices and indices even if the live buffers change.
+  let footprints:Float64Array|undefined
   function coverage(){
     if(!repacked||!(mesh instanceof InstancedMesh)||perInstance<8||repacked.vertices.length>perInstance*9||
       start<0||!Number.isSafeInteger(start)||!repacked.readable()||
@@ -99,6 +100,7 @@ function index(mesh:Mesh,bounds:Box3):Hit{
     if(!Number.isFinite(local.min.x+local.min.y+local.min.z+local.max.x+local.max.y+local.max.z))return
     top.fill(-Infinity)
     const poses:Matrix4[]=[]
+    let boxes=spacing===4&&perInstance>=32?new Float64Array(4*instances):undefined
     for(let n=0;n<instances;n++){
       const pose=new Matrix4()
       mesh.getMatrixAt(n,pose);pose.premultiply(mesh.matrixWorld)
@@ -111,8 +113,21 @@ function index(mesh:Mesh,bounds:Box3):Hit{
       if(!(0<=x0&&x0<=x1&&x1<cols&&0<=z0&&z0<=z1&&z1<rows))return
       if((x1-x0+1)*(z1-z0+1)>4*perInstance)return
       for(let z=z0;z<=z1;z++)for(let k=z*cols+x0;k<=z*cols+x1;k++)top[k]=Math.max(top[k],box.max.y)
+      if(boxes){
+        const {min,max}=box
+        if(!(max.x-min.x<=4&&max.z-min.z<=4))boxes=undefined
+        else{
+          // A tested face shares a four-metre cell with the point, has
+          // edges at most four metres per axis and |det| >= 1e-9. Even
+          // near cancellation the two weights can move the reconstructed
+          // point by less than 1 mm. Leave a full centimetre at the edges.
+          boxes[4*n]=min.x-.01;boxes[4*n+1]=max.x+.01
+          boxes[4*n+2]=min.z-.01;boxes[4*n+3]=max.z+.01
+        }
+      }
       poses.push(pose)
     }
+    footprints=boxes
     transforms.push(...poses)
     return true
   }
@@ -262,8 +277,23 @@ function index(mesh:Mesh,bounds:Box3):Hit{
     // apply the captured poses in the same order as Vector3.applyMatrix4.
     if(ix&&repacked?.readable()){
       const xyz=position.array,order=ix.array
+      // Cell lists keep the original instance order. A dense row of
+      // small fixtures can share a cell without covering the same point.
+      // Use their original boxes only while both live buffers still match.
+      const boxes=footprints&&8*(last-first)>=repacked.vertices.length+repacked.indices.length&&
+        ArrayBuffer.isView(xyz)&&ArrayBuffer.isView(order)&&
+        same(repacked.vertices,xyz)&&same(repacked.indices,order)?footprints:undefined
+      let next=0
       for(let i=first;i<last;i++){
         const id=ids[i],n=Math.floor(id/perInstance),j=start+3*(id-n*perInstance)
+        if(boxes&&id>=next){
+          next=(n+1)*perInstance
+          const k=n*4
+          if(x<boxes[k]||x>boxes[k+1]||z<boxes[k+2]||z>boxes[k+3]){
+            while(i+1<last&&ids[i+1]<next)i++
+            continue
+          }
+        }
         const e=transforms[n].elements,p=3*order[j],q=3*order[j+1],r=3*order[j+2]
         const ax=xyz[p],ay=xyz[p+1],az=xyz[p+2],bx=xyz[q],by=xyz[q+1],bz=xyz[q+2],cx=xyz[r],cy=xyz[r+1],cz=xyz[r+2]
         const aw=1/(e[3]*ax+e[7]*ay+e[11]*az+e[15])
