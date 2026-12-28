@@ -61,7 +61,7 @@ test('moving feet, paws and wheels preserve packed row contents, upload ranges a
 // Exercise the live draw owner and its real discovery, invalidation and
 // cleanup paths. Only the detached worker, canvas and GL driver are stubs.
 function setup(t,physics={}){
-  const restore=[],batches=[],workers=[],scene=new T.Scene(),camera=new T.PerspectiveCamera(),city={}
+  const restore=[],batches=[],workers=[],buffers=[],scene=new T.Scene(),camera=new T.PerspectiveCamera(),city={}
   const globals={window:{__take:{seed:1}},location:{hostname:'localhost',search:'?qa'},
     document:{createElement:()=>({getContext:()=>({drawImage(){},scale(){},translate(){},
       getImageData:()=>({data:new Uint8ClampedArray(4)})})})},
@@ -71,7 +71,9 @@ function setup(t,physics={}){
       postMessage(batch){
         const {centre,objects}=batch
         batches.push(objects)
-        queueMicrotask(()=>this.onmessage({data:{job:batch.job,page:page(centre.x-48,centre.z-48),elapsed:0,stages:{}}}))
+        const next=page(centre.x-48,centre.z-48)
+        buffers.push(next.data)
+        queueMicrotask(()=>this.onmessage({data:{job:batch.job,page:next,elapsed:0,stages:{}}}))
       }
       terminate(){this.terminated++}
     }}
@@ -95,7 +97,7 @@ function setup(t,physics={}){
     onCleanup:free=>restore.push(free)})
   const render=(run=()=>{},world=scene)=>views.get(city)(world,lens,camera,run)
   window.walk={render}
-  return {render,city,scene,ground,player,lens,batches,architecture,qa:window.ambientQA,workers,canvas:renderer.domElement}
+  return {render,city,scene,ground,player,lens,batches,buffers,architecture,qa:window.ambientQA,workers,canvas:renderer.domElement}
 }
 
 test('the first car reflection shares permanent programs without applying the field or taking over weather hooks',async t=>{
@@ -596,4 +598,42 @@ test('only a successfully bound view can defer the street cube',async t=>{
   qa.prepare({fault:'provider'});view()
   qa.prepare({mode:'active'});view()
   assert.deepEqual(seen,[false,true,false,false,false,true,false,true])
+})
+
+test('only a replacement or teardown releases the previous lighting page',async t=>{
+  const {qa,player,canvas,render,buffers}=setup(t)
+  await qa.ready('applied')
+  const n=buffers[0].byteLength
+  assert.ok(n>0)
+  player.x=17
+  render()
+  assert.equal(buffers[0].byteLength,n)
+  await qa.ready('applied')
+  assert.deepEqual(buffers.map(b=>b.byteLength),[0,n])
+  assert.equal(qa.deliverOld(),false)
+  render()
+  assert.deepEqual(buffers.map(b=>b.byteLength),[0,n])
+  canvas.dispatchEvent(new Event('webglcontextlost'))
+  assert.deepEqual(buffers.map(b=>b.byteLength),[0,0])
+  canvas.dispatchEvent(new Event('webglcontextrestored'))
+  await qa.ready('applied')
+  assert.deepEqual(buffers.map(b=>b.byteLength),[0,0,n])
+  qa.stop()
+  assert.equal(buffers[2].byteLength,0)
+})
+
+test('superseding an uncommitted lighting page releases it before the next upload',async t=>{
+  const {player,render,qa,buffers}=setup(t)
+  await qa.ready('applied')
+  const n=buffers[0].byteLength
+  player.x=19
+  render()
+  for(let tries=0;buffers.length<2&&tries<12;tries++)await new Promise(resolve=>setImmediate(resolve))
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.deepEqual(buffers.map(b=>b.byteLength),[n,n])
+  player.x=43
+  render()
+  assert.deepEqual(buffers.map(b=>b.byteLength),[n,0])
+  await qa.ready('applied')
+  assert.deepEqual(buffers.map(b=>b.byteLength),[0,0,n])
 })

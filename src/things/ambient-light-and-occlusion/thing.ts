@@ -1,3 +1,4 @@
+/// <reference lib="es2024.arraybuffer" />
 import {fieldDoors,leaves} from './doors.ts'
 import {geometryKey} from './geometry-key.ts'
 import {referenceCube} from './cube.ts'
@@ -64,11 +65,30 @@ export default {
     let lightRevision=0,finishRevision=0
     ctx.onCleanup(night.subscribe(id,notice=>{lightRevision=notice.revision}))
     ctx.onCleanup(weather.subscribe(id,notice=>{finishRevision=notice.revision}))
+    // The worker transfers one private buffer with each lighting page.
+    // A replacement has already unpacked its seed before we retire the old
+    // texture. Keep it through disposal callbacks and through a failed bake.
+    function retire(data?:Uint16Array){
+      if(data?.byteLength&&data.buffer instanceof ArrayBuffer&&data.byteLength===data.buffer.byteLength)
+        data.buffer.transfer?.(0)
+    }
+    function discard(){
+      if(staged&&staged.page.data!==cache?.data)retire(staged.page.data)
+      staged=undefined
+    }
+    function dropMap(){
+      if(!cache)return
+      const {map,data}=cache
+      map.dispose()
+      if(u.ambientMap.value===map)u.ambientMap.value=null
+      cache=undefined
+      retire(data)
+    }
     function cancel(){
-      pending?.cancel();pending=undefined;staged=undefined;idle.clear()
+      pending?.cancel();pending=undefined;discard();idle.clear()
     }
     function refresh(objects:Mesh[],centre:Point,dynamic:Set<Mesh>){
-      staged=undefined;failure='';cast=undefined
+      discard();failure='';cast=undefined
       const start=now()
       let item:ReturnType<typeof request>
       try{item=pending=request(snapshot(objects,centre,pageRadius,parked,dynamic,rolling,true),centre,fault==='stall',pending,idle,!!cache)}
@@ -80,7 +100,7 @@ export default {
         return true
       }
       item.ready.then(result=>{
-        publish(result)
+        if(!publish(result))retire(result.page.data)
         if(recording&&!delayed&&!closed&&!lost)delayed=()=>publish(result)
       },error=>{
         if(item!==pending)return
@@ -99,7 +119,7 @@ export default {
       transient.length=0;trains.clear()
       moving.clear();rolling.clear()
       geometry.clear();localGeometry.clear();parking.clear();fleetRows=undefined
-      cache?.map.dispose();cache=undefined;contacts=undefined;segments=[];u.probeDoorCount.value=0
+      dropMap();contacts=undefined;segments=[];u.probeDoorCount.value=0
       u.ambientSoil.value?.dispose();u.ambientSoil.value=u.ambientMap.value=null
       for(const free of releases.values())free()
       releases.clear()
@@ -286,7 +306,7 @@ export default {
             const next=texture(staged.page)
             peak=Math.max(peak,bytes()+next.data.byteLength)
             bind(id,next.map,'field')
-            cache?.map.dispose();cache=next
+            dropMap();cache=next
             generation++;cost=staged.elapsed;stages=staged.stages;staged=undefined
           }
           // During a staged jump do not suppress fallback shadows until
