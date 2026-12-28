@@ -140,7 +140,8 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
     const height=field.height
     const old=values.nightData.value
     const retired=packed.buffer
-    if(!mobile||!old||height!==values.motionOffset.value||height+used>old.image.height){
+    const replace=!mobile||!old||height!==values.motionOffset.value||height+used>old.image.height
+    if(replace){
       const rows=Math.min(16384,height+motionRows(used))
       const length=width*rows*4
       const stage=field.data.buffer
@@ -157,7 +158,6 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
       values.motionOffset.value=height
       values.nightData.value=texture({...field,height:rows,data:packed})
       bind(id,values.nightData.value,'pools')
-      old?.dispose()
       if(stage!==retired&&stage!==packed.buffer)stage.transfer?.(0)
     }else if(dynamic){
       packed.set(dynamic.data,field.data.length)
@@ -172,11 +172,12 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
     // views must point to the new page before retiring the previous one.
     // Suspension alone still needs the full page for context restoration.
     if(retired!==packed.buffer&&retired.byteLength)retired.transfer?.(0)
+    return replace?old:undefined
   }
   // The meter replays the clock while simulation and CPU readers stay live.
   // Coalesce changed rows for the restorer without packing or uploading them.
   let pendingStatic:readonly Source[]|undefined,pendingMotion:readonly Source[]|undefined
-  function stageBatch(sources:readonly Source[],mobile:boolean){
+  function stageBatch(sources:readonly Source[],mobile:boolean):()=>void{
     if(control)return ()=>{
       if(mobile)pendingMotion=sources
       else pendingStatic=sources
@@ -207,7 +208,8 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
         v.w=clearRadius(dynamic,v.x,v.y,false)
         v.z=Math.min(v.w,dayRadius)
       }
-      publish(mobile)
+      const retiredPage=publish(mobile)
+      let retiredGeometry:T.BufferGeometry|undefined
       const previous=target.geometry.getAttribute('position')
       if(previous instanceof T.InterleavedBufferAttribute&&previous.data.array.length>=next.glows.length){
         const visible=previous.data.array
@@ -220,7 +222,7 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
           next.glows=new Float32Array(visible.buffer,visible.byteOffset,next.glows.length)
         }
       }else{
-        target.geometry.dispose()
+        retiredGeometry=target.geometry
         const geometry=target.geometry=new T.BufferGeometry()
         const buffer=new T.InterleavedBuffer(next.glows,glowStride)
         geometry.setAttribute('position',new T.InterleavedBufferAttribute(buffer,3,0))
@@ -236,8 +238,15 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
       copies[mobile?1:0].geometry=target.geometry
       target.geometry.setDrawRange(0,next.glows.length/glowStride)
       peak=Math.max(peak,(field?.ids.length??0)+(dynamic?.ids.length??0))
-      version++
       present()
+      // Disposal listeners can publish another pose. Retire each resource
+      // only after its replacement is installed, then restore the outer
+      // page and glow together if a listener replaced them.
+      const before=version
+      retiredGeometry?.dispose()
+      retiredPage?.dispose()
+      if(mobile&&version!==before)return stageBatch(sources,true)()
+      version++
     }
   }
   const stage=(rows:readonly Source[])=>stageBatch(rows,false)

@@ -303,23 +303,43 @@ export function registry(options:Inputs={}){
     for(const key of visible.keys())order[i++]=byKey.get(key)!
     return {order,byKey:keyed?undefined:byKey}
   }
+  // Only a new survey that changes which submitted keys are visible
+  // invalidates the staged draw. Recheck before and after an upload.
+  function reconcile(next:Layout|Maps,list:Source[],uploaded:boolean){
+    const {motion,active}=motionMaps(next,list)
+    for(const key of motion.keys()){
+      const visible=!overrides.has(key)
+      if(active.has(key)===visible)continue
+      const previous=motionMaps().active
+      committing=true
+      try{
+        return stageMotion(motion,previous,overrides,[],[],[])()??previous
+      }catch(error){
+        // The interrupted upload can have overwritten a nested commit.
+        // Roll back to the last published pose, never the rejected one.
+        if(uploaded)options.stageMotion?.(moving)?.()
+        throw error
+      }finally{committing=false}
+    }
+  }
   function stageList(list:Source[],next:Layout|Maps,excluded:Set<string>):()=>Row|undefined{
-    const initial=moving,survey=overrides,commit=options.stageMotion?.(list)
+    const prior=batch,initial=moving,survey=overrides,commit=options.stageMotion?.(list)
     return ()=>{
-      commit?.()
-      if(excluded===survey&&overrides!==survey){
-        // An owner took or released keys while this pose was in flight.
-        // Rebuild from all submitted lights, including the hidden ones.
-        const {motion}=motionMaps(next,list),{active}=motionMaps()
-        committing=true
-        try{return stageMotion(motion,active,overrides,[],[],[])()??active}
-        finally{committing=false}
+      if(excluded===survey&&survey!==overrides){
+        const displaced=reconcile(next,list,false)
+        if(displaced)return displaced
       }
-      // No reader can see a new pose until staging and its commit succeed.
-      // Staging or uploading can publish another complete pose. Keep its
-      // visible keys before the outer transaction replaces them.
-      const displaced=initial===moving?undefined:motionMaps().active
-      batch=next;overrides=excluded
+      const prepared=overrides
+      commit?.()
+      if(excluded===survey&&prepared!==overrides){
+        const displaced=reconcile(next,list,true)
+        if(displaced)return displaced
+      }
+      // A nested pose can change submission order without moving any
+      // lamps. Keep its order for removals before replacing the batch.
+      const displaced=initial===moving&&prior===batch?undefined:motionMaps().active
+      batch=next
+      if(excluded!==survey)overrides=excluded
       if(moving.length!==list.length||list.some((s,i)=>s!==moving[i])){
         moving=list;lastProbe=undefined;view=undefined;snapshot=undefined
       }
@@ -484,7 +504,14 @@ export function registry(options:Inputs={}){
     let displaced:Row|undefined
     committing=true
     try{
-      const update=stageMotion(motion,active,excluded,added,changed,removed)
+      const prior=batch,initial=moving
+      let update=stageMotion(motion,active,excluded,added,changed,removed)
+      if(!added.length&&!changed.length&&!removed.length&&(initial!==moving||prior!==batch)){
+        // Releasing a retired key may have no visible effect until the
+        // staging callback submits a new vehicle that uses it.
+        const current=motionMaps()
+        update=stageMotion(current.motion,current.active,excluded,added,changed,removed)
+      }
       if(added.length||changed.length||removed.length){
         options.stage?.(sorted)?.()
         displaced=update()

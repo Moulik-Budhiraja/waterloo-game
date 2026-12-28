@@ -1,5 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {Scene} from 'three'
+import {Bounds} from '../src/physics.ts'
+import {renderBinding} from '../src/things/night-light-rendering/renderer.ts'
 import {registry} from '../src/things/night-light-rendering/index.ts'
 import {resolve,source} from '../src/things/night-light-rendering/photometry.ts'
 
@@ -434,5 +437,112 @@ test('nested vehicle updates retain the survey notice and report only the displa
     assert.equal(host.face(a.key).owner,'survey')
     assert.equal(host.face(c.key),undefined)
     host.stop()
+  }
+})
+
+test('a nested reorder changes the removal order even when no light moves',()=>{
+  let run
+  const host=registry({stageMotion:()=>()=>{const apply=run;run=undefined;apply?.()}})
+  const a=mobile('bus','a'),b=mobile('bus','b'),events=[]
+  host.motion([a,b]);host.motion([a,b])
+  host.service.subscribe('watch',change=>events.push(change))
+  run=()=>{host.motion([b,a]);host.project({instant:1,twilight:1})}
+  host.motion([])
+  assert.deepEqual(events[0].changed,['bus/b','bus/a'])
+  assert.deepEqual(events[1].removed,events[0].changed)
+  host.stop()
+})
+
+test('releasing a retired key reveals a vehicle submitted during staging',()=>{
+  let run,drawn
+  const host=registry({stageMotion(list){
+    const apply=run;run=undefined;apply?.()
+    return ()=>{drawn=keys(list)}
+  }})
+  const a=mobile('car','a'),b=mobile('car','b'),survey=host.service.register('survey')
+  survey.replace(0,[fixture('desk',0,{key:a.key})])
+  survey.replace(1,[])
+  run=()=>host.motion([a,b])
+  survey.dispose()
+  const visible=[a.key,b.key]
+  assert.deepEqual(drawn,visible)
+  assert.deepEqual(keys(host.service.current().sources),visible)
+  host.service.register('other').replace(0,[])
+  assert.deepEqual(keys(host.service.current().sources),visible)
+  host.stop()
+})
+
+function lighting(){
+  const scene=new Scene(),physics={walls:new Bounds(),headers:new Bounds(),outdoor:new Bounds()}
+  const binding=renderBinding(scene,physics,{initTexture(){},properties:{get:()=>({})}})
+  binding.stage([])()
+  binding.resume()
+  return {binding,batch:scene.children.at(-1)}
+}
+
+test('a failed correction restores the last committed survey and an unrelated survey needs no correction',()=>{
+  for(const step of ['prepare','upload'])for(const reject of ['prepare','upload','unrelated']){
+    const {binding,batch}=lighting()
+    let run,hidden=0,visible=0
+    const first=mobile('bus','head',1),last=mobile('bus','head',7)
+    function apply(){const f=run;run=undefined;f?.()}
+    const host=registry({stage:binding.stage,stageMotion(list){
+      if(list[0]===last)visible++
+      const correction=!list.length&&++hidden===2
+      if(step==='prepare')apply()
+      if(correction&&reject==='prepare')throw Error('correction')
+      const commit=binding.stageMotion(list)
+      return ()=>{
+        if(step==='upload')apply()
+        if(correction&&reject==='upload')throw Error('correction')
+        commit()
+      }
+    }})
+    const owner=host.service.register('survey')
+    host.motion([first]);host.motion([first])
+    run=()=>owner.replace(0,reject==='unrelated'?[]:[fixture('desk',9,{key:first.key})])
+    if(reject==='unrelated'){
+      host.motion([last])
+      assert.equal(visible,1)
+      assert.equal(batch.geometry.getAttribute('position').getX(0),7)
+      assert.equal(host.service.current().sources[0].position.x,7)
+    }else{
+      assert.throws(()=>host.motion([last]),/correction/)
+      assert.equal(batch.geometry.drawRange.count,0)
+      assert.deepEqual(binding.active(),['survey/desk'])
+      assert.equal(host.face(first.key).owner,'survey')
+    }
+    host.stop();binding.suspend()
+  }
+})
+
+test('listeners can submit a different pose while the glow buffer or lighting texture retires',()=>{
+  for(const page of [false,true]){
+    const {binding,batch}=lighting()
+    const host=registry({stage:binding.stage,stageMotion:binding.stageMotion})
+    const first=mobile('car','a',1)
+    host.motion([first])
+    // The moving texture grows in pages of 64 rows of 256 texels.
+    const outer=Array.from({length:page?4100:2},(_,i)=>mobile('car','lamp'+(1000+i),i%64*8,
+      {position:point(i%64*8,3,Math.floor(i/64)*8)}))
+    const retiring=page?binding.values.nightData.value:batch.geometry
+    let calls=0
+    retiring.addEventListener('dispose',()=>{
+      assert.equal(++calls,1)
+      host.motion([mobile('bus','head',30)])
+      assert.deepEqual(binding.active(),['bus/head'])
+    })
+    host.motion(outer)
+    assert.equal(calls,1)
+    assert.deepEqual(keys(host.service.current().sources),keys(outer))
+    assert.deepEqual(binding.active(),outer.map(s=>s.owner+'/'+s.id))
+    assert.equal(batch.geometry.drawRange.count,outer.length)
+    const positions=batch.geometry.getAttribute('position')
+    const atlas=binding.values.nightData.value.image,start=binding.values.motionOffset.value*atlas.width*4
+    for(let i=0;i<outer.length;i++){
+      assert.equal(positions.getX(i),outer[i].position.x)
+      assert.equal(atlas.data[start+16*i],outer[i].position.x)
+    }
+    host.stop();binding.suspend()
   }
 })
