@@ -52,6 +52,8 @@ For a slow reference build, `--timeout-ms 600000` gives the test driver at least
 
 The JSON reports the drawing buffer size, frame intervals in milliseconds, submitted triangles and draw calls. At the Shops, `travel.mapMs` measures time from selecting the destination until the map closes. From the same selection, `travel.fieldMs` measures time to the first upload of lighting for the destination. Either event can come first. The game can keep drawing with the old lighting. The `travel.readyMs` and `travel.cpuMs` readings run through the first game frame with the map closed and the new lighting in use. A trip that never gets its lighting fails the run.
 
+For the whole visit, `tripCpuMs` measures CPU time from selecting the Shops through the last measured frame. It includes travel, warmup and play. The per-frame figure covers play alone. Use the same warmup and frame counts when comparing visits.
+
 Compare runs at the same buffer size. The totals include vehicle reflections. Use `cubeCalls` and `cubeTriangles` to see how much of each total went to the reflection views. CPU milliseconds per frame include Chrome's renderer, browser and other processes. The GPU process figure measures CPU work submitting graphics. Heap readings cover the main page before and after garbage collection. The separate performance budget measures graphics storage and checks recorded play.
 
 For each frame, `bufferBytes` adds the sizes of new WebGL buffer stores (`allocationBytes`) and writes to existing buffers (`updateBytes`) on the scene canvas. This counts repeated writes and allocations that reserve space without copying data. It excludes texture uploads. Read it separately from CPU time, memory in use and physical bus traffic.

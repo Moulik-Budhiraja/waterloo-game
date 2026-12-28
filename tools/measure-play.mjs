@@ -70,6 +70,18 @@ export function cpuCosts(before,after,frames){
   return {total:Object.values(totals).reduce((a,b)=>a+b,0),byProcessType:totals}
 }
 
+// The map trip, warmup and play share endpoints. Check every interval
+// so a browser process that exits during warmup cannot hide its CPU cost.
+export function playCosts(before,after,frames,trip){
+  const cpuMsPerFrame=cpuCosts(before,after,frames)
+  if(!trip)return {cpuMsPerFrame}
+  const {first,arrival,...times}=trip
+  const cpuMs=cpuCosts(first,arrival,1)
+  const warmup=cpuCosts(arrival,before,1)
+  const tripCpuMs=cpuMs.total+warmup.total+cpuMsPerFrame.total*frames
+  return {cpuMsPerFrame,travel:{...times,cpuMs},tripCpuMs}
+}
+
 // Only the game's scene canvas contributes draw counts. Include offscreen
 // renders, shadow maps and all instances. Optionally advance by the same
 // amount of simulated time per game frame on slow and fast builds. Keep
@@ -370,7 +382,7 @@ async function measure(root,{frames,warmup,timeoutMs,phone=false,night=false,sho
       const result=await done.jsonValue()
       if(typeof result==='string')throw Error(result)
       const {after,...times}=result
-      travel={...times,cpuMs:cpuCosts(first,after,1)}
+      travel={...times,first,arrival:after}
     }
     const buffer=()=>page.locator('#scene').evaluate(c=>[c.width,c.height])
     const size=await buffer()
@@ -403,8 +415,8 @@ async function measure(root,{frames,warmup,timeoutMs,phone=false,night=false,sho
     })
     const fields=['interval','calls','triangles','cubeCalls','cubeTriangles','allocationBytes','updateBytes','bufferBytes']
     const summary=Object.fromEntries(fields.map(k=>[k,distribution(rows.map(r=>r[k]))]))
-    return {revision,browser:browser.version(),graphics,viewport,buffer:size,phone,night,shops,rain,seed,route,frames,warmup,simulation,legacy,startupMs,lightingMs,travel,
-      cpuMsPerFrame:cpuCosts(before,after,frames),...summary,heap,retained}
+    return {revision,browser:browser.version(),graphics,viewport,buffer:size,phone,night,shops,rain,seed,route,frames,warmup,simulation,legacy,startupMs,lightingMs,
+      ...playCosts(before,after,frames,travel),...summary,heap,retained}
   }finally{
     try{await browser?.close()}finally{
       if(server.exitCode===null&&server.signalCode===null){
@@ -444,6 +456,7 @@ export async function compare(baseline,candidate,opts,run=measure){
   if(opts.shops){
     summary.travelCpuMs=pair(r=>r.travel.cpuMs.total)
     summary.travelMs=pair(r=>r.travel.readyMs)
+    summary.tripCpuMs=pair(r=>r.tripCpuMs)
   }
   return {summary,runs}
 }

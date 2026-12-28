@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {runInNewContext} from 'node:vm'
-import {compare,cpuCosts,distribution,failedMessage,observe,options} from '../tools/measure-play.mjs'
+import {compare,cpuCosts,distribution,failedMessage,observe,options,playCosts} from '../tools/measure-play.mjs'
 
 test('ordinary play reports frame percentiles and process CPU deltas per frame',()=>{
   const samples=[...Array(19).fill(20),120]
@@ -32,6 +32,20 @@ test('ordinary play reports frame percentiles and process CPU deltas per frame',
   assert.equal(options(['--legacy','--build','archive']).legacy,true)
 })
 
+test('the whole trip includes the flight, warmup and all play frames exactly once',()=>{
+  const renderer=cpuTime=>({id:1,type:'renderer',cpuTime})
+  const gpu=cpuTime=>({id:2,type:'GPU',cpuTime})
+  const trip={first:[renderer(4)],arrival:[renderer(6),gpu(1)],readyMs:950}
+  const before=[renderer(9),gpu(2)],after=[renderer(11),gpu(2.5)]
+  const cost=playCosts(before,after,100,trip)
+  assert.deepEqual(cost.travel,{readyMs:950,cpuMs:{total:3000,byProcessType:{renderer:2000,gpu:1000}}})
+  assert.equal(cost.tripCpuMs,9500)
+  assert.deepEqual(cost.cpuMsPerFrame,cpuCosts(before,after,100))
+  assert.deepEqual(playCosts(before,after,100),{cpuMsPerFrame:cost.cpuMsPerFrame})
+  assert.throws(()=>playCosts([before[0]],after,100,trip),/process changed/)
+  assert.throws(()=>playCosts([renderer(5),gpu(2)],after,100,trip),/process changed/)
+})
+
 test('comparisons reverse the order and report the ratio of means for each resource',async()=>{
   const opts=options(['--baseline','old','--shops','--timeout-ms','300000'])
   assert.equal(opts.baseline,'old')
@@ -45,7 +59,7 @@ test('comparisons reverse the order and report the ratio of means for each resou
     return {revision:root,browser:'chrome',buffer:[1280,720],frames:120,
       cpuMsPerFrame:{total:value},interval:{mean:12},calls:{mean:3},triangles:{mean:500},
       allocationBytes:{mean:5},updateBytes:{mean:value},bufferBytes:{mean:5+value},
-      retained:{usedSize:value,backingStorageSize:12},travel:{cpuMs:{total:2*value},readyMs:9}}
+      retained:{usedSize:value,backingStorageSize:12},tripCpuMs:125*value+1,travel:{cpuMs:{total:2*value},readyMs:9}}
   })
   assert.deepEqual(runs.map(r=>r.revision),['old','new','new','old'])
   assert.deepEqual(summary.cpuMsPerFrame,{before:12,after:3,ratio:4})
@@ -56,6 +70,7 @@ test('comparisons reverse the order and report the ratio of means for each resou
   assert.equal(summary.allocationBytes.ratio,1)
   assert.deepEqual(summary.travelCpuMs,{before:24,after:6,ratio:4})
   assert.equal(summary.travelMs.ratio,1)
+  assert.deepEqual(summary.tripCpuMs,{before:1501,after:376,ratio:1501/376})
 })
 
 test('a changed build, resolution, simulation or process invalidates a comparison',async()=>{
