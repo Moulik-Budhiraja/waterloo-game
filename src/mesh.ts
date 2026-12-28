@@ -33,6 +33,44 @@ function point(x:number,y:number,z:number,out?:V):V{
   out[0]=x;out[1]=y;out[2]=z
   return out
 }
+
+// A new batch has plain Float32 triples and no morph targets. Follow Three's
+// box centre and farthest vertex calculation on the rounded positions.
+const batchBox=new T.Box3()
+function expandBatchBox(p:T.TypedArray,start:number,end:number){
+  const {min,max}=batchBox
+  let x0=min.x,y0=min.y,z0=min.z,x1=max.x,y1=max.y,z1=max.z
+  for(let i=start;i<end;i+=3){
+    const x=p[i],y=p[i+1],z=p[i+2]
+    x0=Math.min(x0,x);y0=Math.min(y0,y);z0=Math.min(z0,z)
+    x1=Math.max(x1,x);y1=Math.max(y1,y);z1=Math.max(z1,z)
+  }
+  min.set(x0,y0,z0);max.set(x1,y1,z1)
+}
+function radiusSquared(p:T.TypedArray,start:number,end:number,center:T.Vector3){
+  const {x:cx,y:cy,z:cz}=center
+  let r2=0
+  for(let i=start;i<end;i+=3){
+    const x=cx-p[i],y=cy-p[i+1],z=cz-p[i+2]
+    r2=Math.max(r2,x*x+y*y+z*z)
+  }
+  return r2
+}
+function batchRadius(p:T.TypedArray,center:T.Vector3){
+  const n=p.length
+  if(!n)return 0
+  if(n%3)return NaN
+  // Bound each inner loop so V8 can reuse compiled code across blocks
+  // even if collection ran between two large buildings.
+  const step=3*512
+  batchBox.makeEmpty()
+  for(let i=0;i<n;i+=step)expandBatchBox(p,i,Math.min(n,i+step))
+  batchBox.getCenter(center)
+  let r2=0
+  for(let i=0;i<n;i+=step)r2=Math.max(r2,radiusSquared(p,i,Math.min(n,i+step),center))
+  return Math.sqrt(r2)
+}
+
 export class Batch {
   declare positions:number[]
   declare normals:number[]
@@ -222,7 +260,8 @@ export class Batch {
   }
   geometry(compact=false){
     const g=new T.BufferGeometry()
-    g.setAttribute('position',new T.Float32BufferAttribute(this.#vertices?.attribute('positions')??this.positions,3))
+    const position=new T.Float32BufferAttribute(this.#vertices?.attribute('positions')??this.positions,3)
+    g.setAttribute('position',position)
     g.setAttribute('normal',batchAttribute(this.#vertices?.attribute('normals')??this.normals,3,compact?'normal':undefined))
     g.setAttribute('color',batchAttribute(this.#vertices?.attribute('colors')??this.colors,3,compact?'color':undefined))
     g.setAttribute('uv',batchAttribute(this.#vertices?.attribute('uvs')??this.uvs,2))
@@ -232,7 +271,10 @@ export class Batch {
     g.setAttribute('surface',surface)
     g.setIndex(this.indices)
     if(this.sockets.length)anchors.set(g,this.sockets)
-    g.computeBoundingSphere()
+    const sphere=g.boundingSphere=new T.Sphere()
+    sphere.radius=batchRadius(position.array,sphere.center)
+    // Keep Three's diagnostics for invalid coordinates.
+    if(!Number.isFinite(sphere.radius))g.computeBoundingSphere()
     return g
   }
   mesh(mat:T.Material,shadow=true){
