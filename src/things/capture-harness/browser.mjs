@@ -12,6 +12,13 @@ export function prime(c){
  // Moving the test cursor for hit testing is not relative look input.
  window.addEventListener('mousemove',e=>e.stopImmediatePropagation(),true)
  localStorage.setItem('waterloo.atmosphere.v1',JSON.stringify({sky:c.sky,minute:+c.when.slice(11,13)*60 + +c.when.slice(14,16)}))
+ // The selected sky controls today's rain. The ground also reads the past
+ // fortnight from the world's forecast, normally seeded outside Math.random.
+ const key='waterloo.thing.1.weather-system'
+ if(localStorage.getItem(key)===null){
+  const seed=c.fixtures?.['weather-system']?.seed??c.seed
+  localStorage.setItem(key,JSON.stringify({version:1,data:{model:1,seed}}))
+ }
  const timers=new Map()
  let next=1
  window.setTimeout=(fn,delay=0,...args)=>{

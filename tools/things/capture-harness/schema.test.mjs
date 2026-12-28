@@ -68,12 +68,32 @@ test('compare serialized snapshots at trace precision and report the first diffe
   {field:'cameras.close.rgba',expected:'a',actual:'b'})
 })
 
+test('the same capture starts with the same rainfall history even before fixtures are prepared',()=>{
+ const key='waterloo.thing.1.weather-system'
+ function weather(seed,fixture,saved){
+  const values=new Map()
+  if(saved)values.set(key,saved)
+  const localStorage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)}
+  const window={fetch(){},addEventListener(){}}
+  runInNewContext('('+prime+')(c)',{window,localStorage,document:{addEventListener(){}},performance:{},Event:class {},
+    c:{...quad,sky:'Rain',seed,fixtures:{'weather-system':fixture}}})
+  assert.equal(window.__take.seed,seed)
+  assert.equal(JSON.parse(values.get('waterloo.atmosphere.v1')).sky,'Rain')
+  return values.get(key)
+ }
+ const arts=weather(138)
+ assert.deepEqual(JSON.parse(arts),{version:1,data:{model:1,seed:138}})
+ assert.equal(weather(138,{}),arts)
+ assert.deepEqual(JSON.parse(weather(138,{seed:0})),{version:1,data:{model:1,seed:0}})
+ assert.equal(weather(0xffffffff,undefined,arts),arts)
+})
+
 test('capture waits for rooms and then the lighting worker before recording the next boundary',async()=>{
  const window={fetch(){},addEventListener(){}}
  const document={addEventListener(){},fonts:{ready:Promise.resolve()}}
  const live=new Map()
  runInNewContext('('+prime+')(quad)',{window,document,quad,performance:{},Event:class {},
-   localStorage:{setItem(){}},walk:{rooms:{live},terrain:{pending:new Map()}}})
+   localStorage:{getItem(){return null},setItem(){}},walk:{rooms:{live},terrain:{pending:new Map()}}})
  await window.__take.drain()
  const room=Promise.withResolvers(),layer=Promise.withResolvers(),worker=Promise.withResolvers()
  live.set('shop',{ready:room.promise})

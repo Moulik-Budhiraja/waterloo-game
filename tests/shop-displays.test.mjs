@@ -66,7 +66,7 @@ test('observer boundaries include all newly opened room layers and later generat
  const win={fetch:()=>{},addEventListener(){}}
  runInNewContext('('+prime+')({seed:7,when:"2026-10-06T16:00:00-04:00"})',{
   window:win,walk:{rooms:{live},terrain:{pending:new Map()}},performance:{},Event:class {},
-  localStorage:{setItem(){}},document:{addEventListener(){},fonts:{ready:Promise.resolve()}}
+  localStorage:{getItem(){return null},setItem(){}},document:{addEventListener(){},fonts:{ready:Promise.resolve()}}
  })
  const base={ready:tasks[0].promise},top={ready:tasks[1].promise}
  base.layers=[base,top]
