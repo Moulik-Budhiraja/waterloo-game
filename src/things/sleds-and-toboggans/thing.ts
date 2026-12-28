@@ -20,6 +20,7 @@ import {obstructed} from '../pick-up-and-hold/carry.ts'
 import {registerCapture} from '../capture-harness/thing.ts'
 import {itemId,freeze,type Inventory} from '../inventory-and-ownership/index.ts'
 import type {Pickup} from '../pick-up-and-hold/index.ts'
+import {fitTrace} from '../pick-up-and-hold/qa.ts'
 import {space} from '../held-props-and-grips/impact.ts'
 import {openMaterials} from '../material-library/index.ts'
 import {forms,issuer,model,finish,type Form} from './model.ts'
@@ -590,7 +591,17 @@ function setup(ctx:Context){
     }
     Object.assign(window,{sledQA:qa})
     ctx.onCleanup(()=>Reflect.deleteProperty(window,'sledQA'))
-    ctx.onCleanup(registerCapture(issuer,qa))
+    ctx.onCleanup(registerCapture(issuer,{
+      async prepare(value){await qa.prepare(value);return {id:first}},
+      ready:qa.ready,target:qa.target,dispose:qa.dispose,
+      observe(){
+        const v=qa.observe(),s=v.unit
+        const unit=s?.body?{...s,body:{...s.body,persistenceOwner:s.body.persistenceOwner??null,support:s.body.support??null},
+          frame:s.frame?{...s.frame,support:s.frame.support??null}:null,
+          seats:s.seats?.map(seat=>({...seat,actor:seat.actor??null}))??[]}:s
+        return {...v,unit,held:v.held??null,winner:v.winner??null,fits:v.fits.map(fitTrace)}
+      }
+    }))
   }
   return {service,save:()=>[...stock.entries()].map(([id,r],i)=>{
     const m=moving.get(id),s=m?.state()
