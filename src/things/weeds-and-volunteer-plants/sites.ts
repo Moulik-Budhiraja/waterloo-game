@@ -1,9 +1,11 @@
+import {Atlas} from '../ground-surfaces/atlas.ts'
 import {streetCurbs} from '../../streets.ts'
 import {bounds,CellSurvey,Grid,inRing,nearLine,random,winding,type Pt,type Ring} from '../../geo.ts'
 import type {Campus} from '../../data.ts'
 import type {Surfaces} from '../ground-surfaces/index.ts'
 import {appendHash,hash} from '../material-library/catalog.ts'
 
+const atlasResolve=Atlas.prototype.resolve
 export const owner='weeds-and-volunteer-plants'
 export const names=['dandelion','plantain','crabgrass','thistle','chicory'] as const
 export type Species=typeof names[number]
@@ -110,6 +112,22 @@ export function survey(data:Campus,seed=17){
   reserved.add((u,v)=>Math.hypot(x-u,z-v)<.6,x,z,.6)
  const obstacles=reserved.finish()
  const blocked=(x:number,z:number)=>obstacles.at(x,z)?.some(test=>test(x,z))
+ // Both coordinates vary monotonically along each straight probe line.
+ // Four endpoints on the same survey page rule out mesh fallbacks.
+ function lastObstruction(pages:Surfaces['pages'],at:(s:number,d:number)=>Pt,start:number,last:number,len:number){
+  if(Object.hasOwn(pages,'get')||Object.getPrototypeOf(pages)!==Map.prototype)return
+  const end=Math.min(last+.5,len),key=page(...at(start,-.045))
+  if(key!==page(...at(start,.045))||key!==page(...at(end,-.045))||key!==page(...at(end,.045)))return
+  const plan=pages.get(key)
+  if(!plan||Object.hasOwn(plan,'resolve')||Object.getPrototypeOf(plan)!==Atlas.prototype||plan.resolve!==atlasResolve)return
+  for(let p=last;p>=start;p-=.5){
+   const mid=p+Math.min(.5,len-p)/2
+   if(plan.resolve(...at(mid,-.045)).code!==1||
+      ![3,4,5].includes(plan.resolve(...at(mid,.045)).code)||blocked(...at(mid,0)))return p
+  }
+  return -1
+ }
+
  // Keep chainage across vertices of each exterior ring. A change of exposed
  // substrate starts a new run. The polygon order is independent of tile cuts.
  const edges=data.areas.filter(a=>a.type==='paved'||a.type==='parking').map(({p})=>{
@@ -169,11 +187,27 @@ export function survey(data:Campus,seed=17){
     const [x,z]=line[i-1],dx=line[i][0]-x,dz=line[i][1]-z,len=Math.hypot(dx,dz)
     if(!len)continue
     const at=(s:number,d:number):Pt=>[x+(dx*s-sign*dz*d)/len,z+(dz*s+sign*dx*d)/len]
+    let checked=-1
     for(let s=0;s<len;s+=.5){
-     const step=Math.min(.5,len-s),mid=s+step/2
-     const a=substrate(...at(mid,-.045)),b=substrate(...at(mid,.045))
-     if(a?.code!==1||!b||![3,4,5].includes(b.code)||blocked(...at(mid,0))){
-      span=0;run=offset+s+step;continue
+     const step=Math.min(.5,len-s)
+     if(compact&&s>checked){
+      // No crack can be drawn before the next 8 m mark. Only the
+      // last obstruction up to that mark matters. Keep accumulating
+      // its clear suffix in the original order, including short ends.
+      const limit=8*(Math.floor(span/8)+1)
+      let last=s,possible=span
+      while(last+.5<len&&(possible+=.5)<limit)last+=.5
+      const reset=lastObstruction(ground.pages,at,s,last,len)
+      if(reset!==undefined){
+       checked=last
+       if(reset>=0){s=reset;span=0;run=offset+s+Math.min(.5,len-s);continue}
+      }
+     }
+     if(s>checked){
+      const mid=s+step/2,a=substrate(...at(mid,-.045)),b=substrate(...at(mid,.045))
+      if(a?.code!==1||!b||![3,4,5].includes(b.code)||blocked(...at(mid,0))){
+       span=0;run=offset+s+step;continue
+      }
      }
      const j=Math.floor(span/8),local=s-span%8
      span+=step
@@ -214,14 +248,22 @@ export function survey(data:Campus,seed=17){
  }
 }
 
-export function resolve(rows:Trial[],query:Query,overrides:Record<string,Draws>={}){
+export function resolve(rows:Trial[],query:Query,overrides?:Record<string,Draws>){
  const rank=(r:Trial)=>['crack','curb','fence','lot'].indexOf(r.habitat??'curb')
  const seen=new Set<string>(),fits=new Grid<Site>(1)
  return [...rows].sort((a,b)=>Number(!!a.tuple)-Number(!!b.tuple)||
   rank(a)-rank(b)||(a.id<b.id?-1:a.id>b.id?1:0))
  .filter(row=>!seen.has(row.id)&&seen.add(row.id)).map(row=>{
   const {id,x,z,tuple,habitat='curb',regime='tended'}=row
-  const u=(k:keyof Draws)=>overrides[id]?.[k]??(tuple?draw(tuple,k):['size','form'].includes(k)?.5:0)
+  // Each seeded choice appends one purpose to the same survey key.
+  let prefix:number|undefined
+  const u=(k:keyof Draws)=>{
+   const value=overrides?.[id]?.[k]
+   if(value!=null)return value
+   if(!tuple)return ['size','form'].includes(k)?.5:0
+   if(overrides||!tuple.length)return draw(tuple,k)
+   return random(appendHash(prefix??=hash(...tuple),k))()
+  }
   const hit=row.reason??row.fitHit??fit(row,query)
   const reason=typeof hit==='string'?hit:fits.at(x,z)?.some(r=>Math.hypot(r.x-x,r.z-z)<.50)?'spacing':
    tuple&&!occupied(habitat,regime,u('occupancy'))?'empty':'occupied'
