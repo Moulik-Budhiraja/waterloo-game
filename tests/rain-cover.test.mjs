@@ -459,3 +459,53 @@ test('a short rain segment can reach a tilted face after its world hit rounds ba
   assert.equal(probe.hit.t,.5)
   assert.equal(grid.first(p,new Vector3(.25,y+unit,.25)),null)
 })
+
+test('falling rain keeps side hits, sloping edges and both tip lengths in dense columns',()=>{
+  const wall=.25+1/128
+  function grid(copies){
+    const geometry=new BufferGeometry(),vertices=[]
+    for(let i=0;i<copies;i++)vertices.push(
+      wall,.25,0, wall,1,0, wall,.25,1,
+      0,.5,0, .5,.75,0, 0,.5,.5,
+      .5,.625,0, 1,.625,0, .5,.625,1,
+      0,5,0, 1,5,0, 0,5,1)
+    geometry.setAttribute('position',new Float32BufferAttribute(vertices,3))
+    const g=new Cover(0,0)
+    g.mesh(new Mesh(geometry))
+    return g
+  }
+  const sparse=grid(1),dense=grid(10),probe={amount:.000005}
+  const project=hit=>hit&&[hit.t,hit.face.a,hit.face.b,hit.face.c]
+  let hits=0,extensions=0
+  for(const x of [.25,wall,.5,.75])for(const distance of [0,.03125,1/32+2**-20,-.03125])
+    for(const dy of [.15,.21875,.27,.55])for(const y of [.53,.625002,.625,.72]){
+      const a=point(x-distance/2,y+dy,.125),tip=point(x+distance/2,y,.125)
+      const end=point(tip.x,y-probe.amount,tip.z)
+      const hit=sparse.first(a,tip),landing=sparse.first(a,end)
+      if(hit)hits++
+      if(!hit&&landing)extensions++
+      assert.deepEqual(project(dense.first(a,tip)),project(hit))
+      assert.equal(dense.blocked(a,tip,0,0,undefined,probe),sparse.blocked(a,tip,0,0))
+      assert.deepEqual(project(dense.landing(a,end,probe)),project(landing))
+    }
+  assert.ok(hits&&extensions)
+})
+
+test('a changed room ceiling invalidates a vertical rain bound even with the same faces',()=>{
+  const geometry=new BufferGeometry(),vertices=[]
+  for(let i=0;i<16;i++)vertices.push(0,.75,0, 1,.75,0, 0,.75,1)
+  vertices.push(.8,2,.8, 1,2,.8, .8,2,1)
+  geometry.setAttribute('position',new Float32BufferAttribute(vertices,3))
+  const g=new Cover(0,0),roots=new Set([new Mesh(geometry)])
+  const a=point(.125,1.125,.125),tip=point(.125,.875,.125)
+  const room={outer:[[0,0],[1,0],[1,1],[0,1]],world:(x,z)=>[x,z],toRoom:p=>p,y:0,h:2**53,inside:()=>false}
+  g.load(roots,null,[])
+  assert.equal(g.blocked(a,tip,0,0),false)
+  // Exaggerate the ceiling so rounding the vertical ray's distance
+  // changes the height recovered from the same triangle.
+  g.load(roots,null,[],[room])
+  assert.equal(g.top(tip.x,tip.z),1)
+  assert.equal(g.blocked(a,tip,0,0),true)
+  g.load(roots,null,[])
+  assert.equal(g.blocked(a,tip,0,0),false)
+})

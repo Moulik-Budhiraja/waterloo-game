@@ -15,32 +15,28 @@ type Cell={mask?:Mask,high:number,roof:number,faces:Face[],trees:Tree[],rooms?:R
 const key=(x:number,z:number)=>Math.floor(x)*100000+Math.floor(z)
 const pitch=96/448
 
-// A dense cell can contain thousands of faces. The first 16 rows of bits
-// index their height intervals. The other 16 cover quarter-metre squares
-// for vertical tests. A set bit always gets the original exact check.
-// Keep only numbers here so a survey can release its meshes and rooms.
-type Mask={bits:Uint32Array,width:number,x:number,z:number,low:number,scale:number}
-const bands=16
+// One row of bits per height band, then one per quarter-metre square
+// for vertical rays and one per square for falling drops. A set bit
+// always gets the original exact check. Keep only numbers so a survey
+// can release its meshes and rooms.
+type Mask={bits:Uint32Array,width:number,x:number,z:number,low:number,scale:number,
+  origin:number,top:Float64Array}
+const bands=16,squares=16
+// The common 60 Hz rain step falls 11/60 to 15/60 m. Include the
+// extended tip and a modest crosswind. All other steps keep the full
+// height-band test, including splash arcs and drops moving sideways.
+const minFall=.15,maxFall=.27,maxDrift=1/32,beyond=1.001
 function band(y:number,low:number,scale:number){
   return Math.max(0,Math.min(bands-1,Math.floor((y-low)*scale)))
 }
-// The edge expressions are monotone in each coordinate. Test the
-// extrema on the whole cell first, then on each quarter-metre square.
-function overlaps(x:number,z:number,size:number,a:Vector3,ux:number,uz:number,vx:number,vz:number,area:number){
-  const l=x-a.x,r=x+size-a.x,n=z-a.z,s=z+size-a.z
-  const maxU=(ux>0?r:l)*ux+(uz>0?s:n)*uz
-  if(maxU<0)return false
-  const maxV=(vx>0?r:l)*vx+(vz>0?s:n)*vz
-  if(maxV<0)return false
-  const minU=(ux>0?l:r)*ux+(uz>0?n:s)*uz
-  const minV=(vx>0?l:r)*vx+(vz>0?n:s)*vz
-  return !(minU+minV>area)
+// Scale before subtracting the cell origin, including just west of zero.
+function square(x:number,z:number,i:number,j:number){
+  return Math.floor(x*4)-i*4+4*(Math.floor(z*4)-j*4)
 }
 function mask(cell:Cell,x:number,z:number){
-  // Below half a word, scan directly. The table costs at most eight
-  // bytes per face reference, including padding in the last word.
-  if(cell.faces.length<16)return
-  if(cell.mask)return cell.mask
+  if(cell.faces.length>=16)return cell.mask??build(cell,x,z)
+}
+function build(cell:Cell,x:number,z:number){
   x=Math.floor(x);z=Math.floor(z)
   // Each square's bounds must be exactly representable.
   if(!Number.isSafeInteger((Math.abs(x)+1)*4)||!Number.isSafeInteger((Math.abs(z)+1)*4))return
@@ -48,22 +44,62 @@ function mask(cell:Cell,x:number,z:number){
   for(const f of cell.faces)low=Math.min(low,f.low)
   const span=cell.roof-low,scale=span>0?bands/span:0
   if(!Number.isFinite(span)||!Number.isFinite(scale))return
-  const width=Math.ceil(cell.faces.length/32),bits=new Uint32Array(width*(bands+16))
+  const width=Math.ceil(cell.faces.length/32),bits=new Uint32Array(width*(bands+2*squares))
+  const origin=cell.high+1,top=new Float64Array(squares).fill(-Infinity)
   for(let i=0;i<cell.faces.length;i++){
     const f=cell.faces[i],word=i>>>5,bit=1<<(i&31)
     const lo=band(f.low,low,scale),hi=band(f.high,low,scale)
     for(let j=lo;j<=hi;j++)bits[j*width+word]|=bit
 
-    const {a,b,c}=f,bx=b.x-a.x,bz=b.z-a.z,cx=c.x-a.x,cz=c.z-a.z
-    const normal=bz*cx-bx*cz
-    if(normal===0)continue
-    const sign=normal<0?1:-1,ux=sign*cz,uz=-sign*cx,vx=-sign*bz,vz=sign*bx
-    const area=Math.abs(normal)
-    if(!overlaps(x,z,1,a,ux,uz,vx,vz,area))continue
-    for(let j=0;j<16;j++)if(overlaps(x+(j%4)/4,z+Math.floor(j/4)/4,.25,a,ux,uz,vx,vz,area))
-      bits[(bands+j)*width+word]|=bit
+    const {a,b,c}=f,bx=b.x-a.x,by=b.y-a.y,bz=b.z-a.z,cx=c.x-a.x,cy=c.y-a.y,cz=c.z-a.z
+    const nx=by*cz-bz*cy,ny=bz*cx-bx*cz,nz=bx*cy-by*cx
+    const sign=ny<0?1:-1,ux=sign*cz,uz=-sign*cx,vx=-sign*bz,vz=sign*bx
+    // Bound the same determinant and edge expressions as scan. For a
+    // face which passes its height test, the start lies between f.low
+    // and f.high + .5. Each product is monotone in either factor when
+    // the other is fixed. Keep the order of operations at the extrema.
+    const lower=f.low-a.y,upper=f.high+.5-a.y
+    const minY=(ny<0?upper:lower)*ny,maxY=(ny<0?lower:upper)*ny
+    const det=maxDrift*Math.abs(nx)+maxFall*Math.abs(ny)+maxDrift*Math.abs(nz),reach=det*beyond
+    const fixed=maxDrift*Math.abs(nx)-minFall*Math.abs(ny)+maxDrift*Math.abs(nz)<0
+    const X=Math.max(Math.abs(x-a.x),Math.abs(x+1-a.x)),Y=Math.max(Math.abs(lower),Math.abs(upper))
+    const Z=Math.max(Math.abs(z-a.z),Math.abs(z+1-a.z))
+    const rx=maxDrift*(Y*Math.abs(cz)+Z*Math.abs(cy)),rz=maxDrift*(X*Math.abs(cy)+Y*Math.abs(cx))
+    const sx=maxDrift*(Z*Math.abs(by)+Y*Math.abs(bz)),sz=maxDrift*(Y*Math.abs(bx)+X*Math.abs(by))
+    for(let u=0;u<4;u++){
+      const px=x+u/4,l=px-a.x,r=px+.25-a.x
+      const minX=(nx<0?r:l)*nx+minY,maxX=(nx<0?l:r)*nx+maxY
+      const uMax=(ux>0?r:l)*ux,uMin=(ux>0?l:r)*ux
+      const vMax=(vx>0?r:l)*vx,vMin=(vx>0?l:r)*vx
+      const start=(sign*nx>0?r:l)*nx+(origin-a.y)*ny
+      for(let v=0;v<4;v++){
+        const j=u+v*4,pz=z+v/4,n=pz-a.z,s=pz+.25-a.z
+        const maxU=uMax+(uz>0?s:n)*uz,minU=uMin+(uz>0?n:s)*uz
+        const maxV=vMax+(vz>0?s:n)*vz,minV=vMin+(vz>0?n:s)*vz
+        if(ny!==0&&!(maxU<0||maxV<0||minU+minV>Math.abs(ny))){
+          bits[(bands+j)*width+word]|=bit
+          // The shortest distance to the plane anywhere in this
+          // square gives an upper bound for the vertical hit height.
+          const distance=-sign*(start+(sign*nz>0?s:n)*nz)
+          top[j]=Math.max(top[j],origin-distance/Math.abs(ny))
+        }
+        // Reject a plane only if no tip can reach it from the square.
+        if(minX+(nz<0?s:n)*nz>reach||maxX+(nz<0?n:s)*nz< -reach)continue
+        // Only test the edges when every direction has the same
+        // determinant sign.
+        // The vertical edge terms are scaled by the fall distance.
+        // Bound the two horizontal terms on either side separately.
+        if(fixed){
+          if(rx+(maxU<0?minFall:maxFall)*maxU+rz<0||sx+(maxV<0?minFall:maxFall)*maxV+sz<0)continue
+          const minR=-rx+(minU>0?minFall:maxFall)*minU-rz
+          const minS=-sx+(minV>0?minFall:maxFall)*minV-sz
+          if(minR+minS>det)continue
+        }
+        bits[(bands+squares+j)*width+word]|=bit
+      }
+    }
   }
-  return cell.mask={x,z,width,bits,low,scale}
+  return cell.mask={low,scale,width,bits,top,origin,x,z}
 }
 
 // Consume each word from its low bit so ties retain survey order.
@@ -74,13 +110,14 @@ function nextFace(i:number,bits:number){
 // Most drop queries are vertical. Project the two edge tests onto XZ
 // before reading heights. Retain the ray's operation order at shared edges
 // and the exact 35 cm clearance boundary, including for sloping roofs.
-function heightAt(cell:Cell,x:number,z:number){
+function heightAt(cell:Cell,x:number,z:number,threshold=-Infinity){
   const origin=cell.high+1
   let y=-Infinity
   const m=mask(cell,x,z)
-  // Scale before subtracting the cell origin, including just west of zero.
-  const row=m&&m.x===Math.floor(x)&&m.z===Math.floor(z)?
-    m.width*(bands+(Math.floor(x*4)-m.x*4)+4*(Math.floor(z*4)-m.z*4)):-1
+  const tile=m&&m.x===Math.floor(x)&&m.z===Math.floor(z)?square(x,z,m.x,m.z):-1
+  // Room and canopy heights can change while the face list stays put.
+  if(m&&tile>=0&&origin===m.origin&&m.top[tile]<threshold)return -Infinity
+  const row=m&&tile>=0?m.width*(bands+tile):-1
   for(let i=0,bits=0;i<cell.faces.length;i++){
     if(m&&row>=0){
       if(!(i&31))bits=m.bits[row+(i>>>5)]
@@ -387,10 +424,15 @@ export class Cover {
     // in its parameter. Check a point just past the tip once per ray.
     // If rounding brings that point back onto either segment, use the
     // original projection for every face, even for very short drops.
-    const beyond=1.001
     const xPast=(ox+dx*beyond-ox)*dx,zPast=(oz+dz*beyond-oz)*dz
     const bounded=(xPast+(oy+dy*beyond-oy)*dy+zPast)/len>1+1e-10&&
       (!extra||(xPast+(oy+other*beyond-oy)*other+zPast)/otherLen>1+1e-10)
+    // The mask assumes the starting height is at most .5 above
+    // each candidate face. Check that bound on both rounded tips.
+    const falling=bounded&&dy<=-minFall&&other>=-maxFall&&oy<=low+.5&&
+      Math.abs(dx)<=maxDrift&&Math.abs(dz)<=maxDrift
+    const x0=Math.floor(ox),z0=Math.floor(oz)
+    const tile=falling?square(ox,oz,x0,z0):-1
     let next=Infinity,second:Face|undefined
     for(let x=Math.floor(Math.min(p.x,q.x));x<=Math.max(p.x,q.x);x++)
       for(let z=Math.floor(Math.min(p.z,q.z));z<=Math.max(p.z,q.z);z++){
@@ -398,13 +440,17 @@ export class Cover {
         if(!cell||cell.roof<low)continue
         const m=mask(cell,x,z)
         if(m&&high<m.low)continue
+        const row=m&&falling&&m.x===x0&&m.z===z0?(bands+squares+tile)*m.width:-1
         const start=m?band(low,m.low,m.scale):0,stop=m?band(high,m.low,m.scale):0
         let hitHere=false,landingHere=false
         // Short drops touch one or two adjacent bands. Scan longer rays
         // in full so the middle of a segment never falls through a gap.
         for(let i=0,bits=0;i<cell.faces.length;i++){
           if(m&&stop<=start+1){
-            if(!(i&31))bits=m.bits[start*m.width+(i>>>5)]|m.bits[stop*m.width+(i>>>5)]
+            if(!(i&31)){
+              bits=m.bits[start*m.width+(i>>>5)]|m.bits[stop*m.width+(i>>>5)]
+              if(row>=0)bits&=m.bits[row+(i>>>5)]
+            }
             if(!bits){i|=31;continue}
             i=nextFace(i,bits)
             bits&=bits-1
@@ -475,7 +521,7 @@ export class Cover {
     const first=this.first
     if(extra&&first===defaultFirst?this.scan(p,q,extra):first.call(this,p,q))return true
     if(!end||end.roof<q.y)return false
-    const h=heightAt(end,q.x,q.z)
+    const h=heightAt(end,q.x,q.z,q.y)
     return h>=q.y&&(h<=q.y+.35||this.quadrant(q.x,q.z,q.y+.35))
   }
 }
