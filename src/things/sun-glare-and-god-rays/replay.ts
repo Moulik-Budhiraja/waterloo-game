@@ -2,7 +2,7 @@ import * as T from 'three'
 import type {Host} from '../exposure-and-tonemapping/binding.ts'
 import type {SurfaceStage} from '../surface-weather-layer/shader.ts'
 import {surfaceAt} from '../material-library/index.ts'
-import {replayDepth} from '../level-of-detail/occlusion.ts'
+import {hiddenSolarPane,replayDepth} from '../level-of-detail/occlusion.ts'
 import {extendSurface,type surfaces} from './surface.ts'
 
 // Lens renders the distant sheet before the street scene. Remember its
@@ -113,6 +113,7 @@ export function replay({renderer,lens}:Host,stage:SurfaceStage,bindings:ReturnTy
             count[kind]=(count[kind]??0)+1
             // Solid walls write distance even when dry. A transparent pane
             // blends with that distance before the shadow lookup.
+            if(pane&&!group&&hiddenSolarPane(renderer,batch,camera,object,geometry,m))continue
             const coated=snow||!!override
             const key=m.customProgramCacheKey()+'-solar-source-'+Number(pane)+'-'+Number(coated)
             let v=variants.get(m)

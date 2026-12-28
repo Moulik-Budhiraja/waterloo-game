@@ -1,5 +1,6 @@
-import {Box3,InstancedMesh,InterleavedBufferAttribute,type BufferGeometry,type Object3D,Frustum,LessEqualDepth,Matrix4,PerspectiveCamera,Plane,Vector3,
-  type Camera,type Material,type Mesh,type Scene,type Texture,type WebGLRenderer} from 'three'
+import {Box3,DepthTexture,Frustum,InstancedMesh,InterleavedBufferAttribute,LessEqualDepth,Matrix4,PerspectiveCamera,
+  Plane,UnsignedIntType,Vector3,Vector4,type BufferGeometry,type Camera,type Material,type Mesh,type Object3D,
+  type Scene,type Texture,type WebGLRenderer} from 'three'
 
 // Leave the sign bit free for the fully hidden result. In a row of
 // shops, the back and side walls can hide an entire floor of displays.
@@ -8,7 +9,7 @@ const identity=new Matrix4()
 export type Coverage={mask:number,planes:Float64Array}
 type Pass={world:Scene,renderer:WebGLRenderer,pose:Matrix4,projection:Matrix4,cover:Coverage}
 const live=new WeakMap<Camera,Pass>()
-type Frame={depth:Texture,pass:Pass}
+type Frame={depth:Texture,pass:Pass,version:number,full:boolean}
 const lastDepth=new WeakMap<Camera,Frame>()
 const replay=new WeakMap<Scene,Frame>()
 
@@ -101,7 +102,7 @@ export function panels(renderer:WebGLRenderer,world:Scene,eye:Camera,p:Float32Ar
   },finish(){
     const active=live.get(eye)
     if(active&&attachment&&renderer.getRenderTarget()?.depthTexture===attachment)
-      lastDepth.set(eye,{depth:attachment,pass:active})
+      lastDepth.set(eye,{depth:attachment,pass:active,version:attachment.version,full:fullViewport(renderer,attachment)})
     live.delete(eye)
     attachment=undefined
   },activate(){
@@ -229,10 +230,12 @@ export function rigidContents(mesh:Mesh){
 }
 
 export function hiddenContents(r:WebGLRenderer,scene:Scene,c:Camera,o:Object3D,g:BufferGeometry,m:Material){
-  const current=contents.get(o)
-  if(!current)return false
   const pass=live.get(c)
-  if(!pass||pass.renderer!==r||pass.world!==scene||(o as Mesh).geometry!==g||(o as Mesh).material!==m||
+  return !!pass&&pass.world===scene&&behind(r,pass,c,o,g,m)
+}
+function behind(r:WebGLRenderer,pass:Pass,c:Camera,o:Object3D,g:BufferGeometry,m:Material){
+  const current=contents.get(o)
+  if(!current||pass.renderer!==r||(o as Mesh).geometry!==g||(o as Mesh).material!==m||
     !m.depthTest||m.depthFunc!==LessEqualDepth||m.polygonOffset||m.stencilWrite||!affine(o.matrixWorld)||
     !pass.pose.equals(c.matrixWorldInverse)||!pass.projection.equals(c.projectionMatrix))return false
   const local=current()
@@ -241,4 +244,73 @@ export function hiddenContents(r:WebGLRenderer,scene:Scene,c:Camera,o:Object3D,g
   worldBox.min.toArray(limits)
   worldBox.max.toArray(limits,3)
   return occlusion(limits,0,pass.cover.mask,pass.cover.planes)===-1
+}
+
+// The solar pass fetches the corresponding eye-depth texel. Both draws
+// need the full viewport and the same pixel grid for this comparison.
+const viewport=new Vector4()
+function fullViewport(r:WebGLRenderer,d:Texture){
+  const t=r.getRenderTarget(),size=d.image as {width:number,height:number}
+  if(!(d instanceof DepthTexture)||d.type!==UnsignedIntType||!t||!r.getCurrentViewport||
+    !size.width||!size.height||t.width!==size.width||t.height!==size.height||t.scissorTest||r.getScissorTest?.())return false
+  r.getCurrentViewport(viewport)
+  return viewport.x===0&&viewport.y===0&&viewport.z===size.width&&viewport.w===size.height
+}
+const a=new Vector3(),b=new Vector3(),d=new Vector3(),normal=new Vector3(),eye=new Vector3()
+
+// Solar discards only beyond terminal + .5*fwidth(z) + 1.2e-7. A pane
+// at a grazing angle may be within the tolerance even behind a wall.
+// Bound the actual slope of each projected triangle in window depth.
+export function hiddenSolarPane(r:WebGLRenderer,scene:Scene,c:Camera,o:Mesh,g:BufferGeometry,m:Material){
+  const frame=replay.get(scene)
+  if(!frame?.full||frame!==lastDepth.get(c)||frame.depth.version!==frame.version||
+    !m.transparent||'isInstancedMesh' in o||
+    (m.precision??r.capabilities?.precision)!=='highp'||'wireframe' in m&&m.wireframe||
+    'displacementMap' in m&&m.displacementMap||
+    !behind(r,frame.pass,c,o,g,m)||r.getRenderTarget()?.samples!==0||!fullViewport(r,frame.depth))return false
+  const {pose,projection,cover}=frame.pass,f=projection.elements
+  const {width,height}=frame.depth.image as {width:number,height:number}
+  const index=g.index,p=g.attributes.position
+  if(!index||index.itemSize!==1||index.normalized||index.count%3||index.count>8192||
+    index.array instanceof Uint8Array&&p.count>=255||!Number.isInteger(g.drawRange.start)||
+    g.drawRange.start%3||g.groups.length)return false
+  // A half-pixel shift along either axis moves the ray at unit depth
+  // by the corresponding inverse focal length. Include every MSAA sample.
+  const view=c.matrixWorld
+  if(!affine(view))return false
+  const product=transform.multiplyMatrices(pose,view).elements
+  for(let i=0;i<16;i++)if(!(Math.abs(product[i]-identity.elements[i])<1e-7))return false
+  a.setFromMatrixColumn(view,0).multiplyScalar(1/(width*f[0]))
+  b.setFromMatrixColumn(view,1).multiplyScalar(1/(height*f[5]))
+  const step=Math.sqrt(a.lengthSq()+b.lengthSq()+2*Math.abs(a.dot(b)))
+  part.copy(worldBox).applyMatrix4(pose)
+  const far=-part.min.z
+  // A two-metre normal gap covers the wall prime's one-pixel polygon
+  // offset (two half-pixel steps). Leave extra margin for rounding.
+  if(!(part.max.z<-.5&&far*Math.max(a.length(),b.length())<.8))return false
+  transform.multiplyMatrices(projection,pose).multiply(o.matrixWorld)
+  let slope=0
+  for(let i=0;i<index.count;i+=3){
+    a.fromBufferAttribute(p,index.getX(i)).applyMatrix4(transform)
+    b.fromBufferAttribute(p,index.getX(i+1)).applyMatrix4(transform).sub(a)
+    d.fromBufferAttribute(p,index.getX(i+2)).applyMatrix4(transform).sub(a)
+    b.x*=width;b.y*=height;d.x*=width;d.y*=height
+    normal.crossVectors(b,d)
+    const area=Math.abs(normal.z)
+    // Keep slivers under 1/8 px. The coordinates above are in half-pixels.
+    const edge=Math.max(Math.hypot(b.x,b.y),Math.hypot(d.x,d.y),Math.hypot(b.x-d.x,b.y-d.y))
+    if(!(area>.25*edge))return false
+    slope=Math.max(slope,(Math.abs(normal.x)+Math.abs(normal.y))/area)
+  }
+  // Window depth is A - B/d. Scaling every point toward the eye by
+  // this factor covers eight times the shader's half-fwidth for edge
+  // rounding, plus a guard for 24-bit depth and polygon offset units.
+  const scale=1/(1+far*(4*slope+4e-6)/(-.5*f[14]))
+  eye.setFromMatrixPosition(view)
+  worldBox.min.lerpVectors(eye,worldBox.min,scale)
+  worldBox.max.lerpVectors(eye,worldBox.max,scale)
+  worldBox.expandByScalar(Math.max(.5,.15+far*step)-.5*scale)
+  worldBox.min.toArray(limits)
+  worldBox.max.toArray(limits,3)
+  return occlusion(limits,0,cover.mask,cover.planes)===-1
 }
