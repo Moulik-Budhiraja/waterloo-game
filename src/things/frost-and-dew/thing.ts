@@ -97,7 +97,7 @@ function install(ctx:Context){
       return grid.sample(visible,{x,y,z},hit.E,hit.normal[1])
   }
   const contribute=()=>layer.contribute(id,'frost',hit=>read(hit)?.frost??null,{
-    fullField:true,bare:(_x,_z,part)=>part!=='windscreen'&&!visible?.rows.length
+    fullField:true,bareInRain:true,bare:(_x,_z,part)=>part!=='windscreen'&&!visible?.rows.length
   })
   let release=contribute()
   ctx.onCleanup(()=>release())

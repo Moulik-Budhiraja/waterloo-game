@@ -116,7 +116,7 @@ function install(ctx:Context){
               if(!c)return null
               const result=fields(c,h.ice,h.wetness)
               return channel==='ice'?result.H:result.wetness
-            },{fullField:true,bare:(x,z,part)=>!enabled||!state.films&&!lookup(x,z,'ground',part)}))
+            },{fullField:true,bareInRain:true,bare:(x,z,part)=>!enabled||!state.films&&!lookup(x,z,'ground',part)}))
           }catch(error){if(channel==='ice')throw error;report('wetness contributor unavailable')}
         }
         map.publish(state)

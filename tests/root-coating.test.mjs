@@ -6,9 +6,9 @@ import {createClock} from '../src/things/game-clock/index.ts'
 import {createEnvironment} from '../src/things/environment-state/service.ts'
 import {ground} from '../src/things/environment-state/local.ts'
 import {install} from '../src/things/surface-weather-layer/service.ts'
-import {distance,retention,transmission} from '../src/things/surface-weather-layer/film.ts'
+import {distance,ellipse,retention,transmission} from '../src/things/surface-weather-layer/film.ts'
 
-function rain(t,nearby){
+function rain(t,nearby,fields={}){
   const clock=createClock(Date.UTC(2026,6,20,16)),abort=new AbortController()
   let roof=false,visits=0
   const env=createEnvironment(clock,()=>outlook(waterlooSun(clock.now().instant),null,'Rain'),undefined,{
@@ -21,7 +21,7 @@ function rain(t,nearby){
   t.after(()=>{abort.abort();layer.stop();env.stop();clock.stop()})
   env.replacePins('summer',{celsius:14})
   const seen=[]
-  layer.service.contribute('snow','snowDepthM',hit=>{seen.push(hit);return null},{fullField:true})
+  layer.service.contribute('snow','snowDepthM',hit=>{seen.push(hit);return null},{fullField:true,...fields})
   return {p,clock,env,service:layer.service,seen,visits:()=>visits,roof:value=>{roof=value}}
 }
 
@@ -90,4 +90,62 @@ test('a motion path introduced after the first coating replaces the live deposit
   assert(service.coating(p).wetness>0)
   service.correct([{surface,values:{wetness:.37}}])
   assert.equal(service.coating(p).wetness,.37)
+})
+
+test('rain on a plant keeps the live canopy, drainage, slope and roof when the fields certify it',t=>{
+  const tree={row:1,x:41.9,z:41.9,y:0,h:4,sx:1,sz:1,type:1,turn:.8}
+  let plain=false
+  const {p,service,roof,seen}=rain(t,()=>[tree],{bare:()=>plain,bareInRain:true})
+  function compare(){
+    plain=false
+    const expected=service.coating(p),count=seen.length
+    plain=true
+    assert.deepEqual(service.coating(p),expected)
+    assert.equal(seen.length,count)
+    return expected.wetness
+  }
+  const shaded=compare()
+  tree.foliage=0
+  assert(compare()>shaded)
+  roof(true)
+  assert.equal(compare(),0)
+  roof(false)
+  for(const [x,y,z,seed] of [[41.9,1,41.9,17],[41.9,.7,41.9,37],[-.02,.8,-.01,13],[5,.4,1,10]]){
+    p.x=x;p.z=z;p.normal.y=y;p.seed=seed
+    assert(compare()>0)
+  }
+  p.normal={x:0,y:0,z:0}
+  assert.throws(()=>service.coating(p),RangeError)
+})
+
+test('a field that only certifies dry ground can still replace rain, and new paths take effect immediately',t=>{
+  const {p,service,seen}=rain(t,()=>[],{bare:()=>true,bareInRain:true})
+  assert(service.coating(p).wetness>0)
+  assert.equal(seen.length,0)
+  const stop=service.contribute('runoff','wetness',h=>h.wetness>0?.08:null,{fullField:true,bare:()=>true})
+  assert.equal(service.coating(p).wetness,.08)
+  assert.equal(seen.length,1)
+  stop()
+  const surface=ground(p.x,p.z)
+  service.move({...p,surface,rest:[p.x,p.y,p.z]},{fracture:true})
+  assert.equal(service.coating(p).wetness,0)
+  assert(seen.length>1)
+})
+
+test('tree cover matches the full projection for rotated crowns, distant probes and invalid radii',()=>{
+  const invalid=[],p={x:0,y:0,z:0},clamp=n=>Math.min(1,Math.max(0,n))
+  for(const turn of [0,.7,Math.PI/2,1e30])for(const rx of [1e-100,.01,2,1e100]){
+    const t={x:1,y:-1,z:-2,h:5,row:4,turn,crown:{rx,rz:1.2,throughfall:.13},foliage:.8}
+    const e=ellipse(t)
+    for(const k of [0,.1,.95,1,1.01,2,1e10]){
+      p.x=t.x+k*rx*Math.cos(turn)
+      p.z=t.z-k*rx*Math.sin(turn)
+      const dx=p.x-e.x,dz=p.z-e.z
+      const q=(e.a*dx+e.b*dz)**2+(e.c*dx+e.d*dz)**2
+      assert.equal(transmission(p,[t],undefined,null,.6),.6*(1-e.loss*clamp(1-q)))
+    }
+    t.crown.rx=NaN
+    assert.equal(transmission(p,[t],undefined,i=>invalid.push(i)),1)
+  }
+  assert.deepEqual(invalid,Array(16).fill(4))
 })

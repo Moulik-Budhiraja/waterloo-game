@@ -73,6 +73,11 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:((p:Point)=>I
     }
     return through
   }
+  function exposureAt(p:Hit,exposure:Environment['exposure']){
+    const tree=throughfall(p)
+    const E=exposure==='unknown'?1:exposure==='inside'||exposure==='covered'?0:tree
+    return {tree,E}
+  }
   function model(p:Hit,s:Environment,film:Film,exposure=s.exposure,air:GroundAir=s,root?:Root){
     observed=true
     const {x,y,z}=p,level=p.level??'ground'
@@ -82,8 +87,7 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:((p:Point)=>I
     const rest:Vector=p.rest?[...p.rest]:[x,y,z]
     requireValid(rest.length===3&&rest.every(Number.isFinite))
     const code=p.code??face?.code??0
-    const tree=throughfall(p)
-    const E=exposure==='unknown'?1:exposure==='inside'||exposure==='covered'?0:tree
+    const {tree,E}=exposureAt(p,exposure)
     const up=normal[1],A=catchment(E,up),B=E*slope(up)
     const seed=p.seed??(level==='ground'?17:hash(p.owner??source?.owner??level,p.part??source?.part??p.surface??level,p.family??source?.family??''))
     const T=drying(rest[0],rest[2],seed,root)
@@ -106,7 +110,9 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:((p:Point)=>I
   }
   type Estimate=ReturnType<typeof model>
   type BareGround=(x:number,z:number,part:string)=>boolean
-  type Contributor={owner:string,field?:boolean,reader:(hit:Estimate)=>number|null,bare?:BareGround}
+  // A bare field can leave a dry surface alone yet still replace rainwater.
+  // Only a contributor which also leaves rain unchanged can opt into both.
+  type Contributor={owner:string,field?:boolean,reader:(hit:Estimate)=>number|null,bare?:BareGround,bareInRain?:boolean}
   const writers=new Map<Channel,Contributor>()
   // Retain the result of real specialist contact reads for the matching
   // terrain or floor cell. Never invoke a JavaScript owner per fragment.
@@ -229,11 +235,11 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:((p:Point)=>I
     unit(p.normal)
     return {wetness:0,snowDepthM:0,ice:0,frost:0}
   }
-  function emptyFields(p:Hit){
+  function emptyFields(p:Hit,rain=false){
     reading=true
     try{
       for(const writer of writers.values()){
-        if(!writer.field||writer.bare?.(p.x,p.z,p.part!)!==true)return
+        if(!writer.field||rain&&!writer.bareInRain||writer.bare?.(p.x,p.z,p.part!)!==true)return
       }
     }finally{reading=false}
     return true
@@ -271,7 +277,22 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:((p:Point)=>I
       const root=rootOf(p),surface=root.key
       return env.readGround({...p,surface},(s,exposure,air)=>{
         if(s!==city)return
-        const hit=model({...p,surface},s,active,exposure,air,root)
+        const at={...p,surface}
+        // Read the live roof and canopy even between consecutive wet frames.
+        // No frozen estimate is needed when nobody will read it.
+        if(at.normal&&at.part&&at.owner&&at.code!==undefined&&at.run&&at.triangle&&
+          at.level==='ground'&&!at.object&&!at.rest&&!paths.size&&!contacts.has(surface)&&dawn(s,air)===0){
+          const peak=snow.sample(1,1)
+          if(peak.snowDepthM===0&&peak.ice===0&&emptyFields(at,true)){
+            observed=true
+            const up=unit(at.normal)[1],{E}=exposureAt(at,exposure)
+            const T=drying(at.x,at.z,at.seed??17,root)
+            const wetness=active.sample(catchment(E,up),T)
+            if(exposure!=='unknown')known.add(surface)
+            return {wetness,snowDepthM:0,ice:0,frost:0}
+          }
+        }
+        const hit=model(at,s,active,exposure,air,root)
         const {values}=replacements(hit)
         if(exposure!=='unknown')known.add(surface)
         return {wetness:values.wetness??hit.wetness,snowDepthM:values.snowDepthM??hit.snowDepthM,
@@ -334,10 +355,10 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:((p:Point)=>I
     },
     // A field may certify that it adds nothing at this ground location
     // for any slope or shelter. Otherwise its reader always runs.
-    contribute(owner:string,channel:Channel,reader:Contributor['reader'],options?:{fullField?:boolean,bare?:BareGround}){
+    contribute(owner:string,channel:Channel,reader:Contributor['reader'],options?:{fullField?:boolean,bare?:BareGround,bareInRain?:boolean}){
       check();requireValid(validId(owner)&&typeof reader==='function'&&!writers.has(channel)&&
         ['wetness','snowDepthM','ice','frost'].includes(channel))
-      const entry={owner,reader,field:options?.fullField,bare:options?.bare}
+      const entry={owner,reader,field:options?.fullField,bare:options?.bare,bareInRain:options?.bareInRain}
       writers.set(channel,entry);clearContacts();env.invalidate(id)
       return ()=>{
         if(writers.get(channel)===entry){check();writers.delete(channel);clearContacts();env.invalidate(id)}
