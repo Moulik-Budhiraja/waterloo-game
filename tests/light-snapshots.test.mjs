@@ -146,6 +146,8 @@ test('moving fixtures keep submission order in notices and stable ties in the dr
   host.motion([light('b','left'),light('a','right')])
   assert.deepEqual(notices.at(-1).changed,['bus/b','bus/a'])
   assert.deepEqual(staged.at(-1),['right','left'])
+  assert.equal(host.face('left').id,'b')
+  assert.equal(host.face('right').id,'a')
   const before=host.service.current()
   refuse=true
   assert.throws(()=>host.motion([light('a','right'),light('b','left')]),/rejected pose/)
@@ -231,5 +233,79 @@ test('new lamps tied with survivors follow submission order even as other keys d
   assert.deepEqual(keys(host.service.current().sources),['b','a','moving/z'])
   host.motion([c,b])
   assert.deepEqual(keys(host.service.current().sources),['b','moving/z'])
+  host.stop()
+})
+
+test('turn signals edit the sorted pose while face lookup and notices keep submission order',()=>{
+  const notices=[],stages=[]
+  let reject=false
+  const host=registry({stageMotion:list=>()=>{
+    if(reject)throw Error('upload failed')
+    stages.push(keys(list))
+  }})
+  host.service.subscribe('order',change=>notices.push(change))
+  const make=(id,x=0)=>mobile('car',id,x)
+  const first=[make('z'),make('a'),make('r'),make('d')]
+  host.motion(first)
+  host.motion(first)
+  const [z,a,r,d]=first
+  const left=make('b'),right=make('m')
+  const next=[z,left,make('a',2),right,d]
+  host.motion(next)
+  const assertNotice=(added,changed,removed)=>{
+    const n=notices.at(-1)
+    assert.deepEqual([n.added,n.changed,n.removed],[added,changed,removed])
+  }
+  assertNotice(['car/b','car/m'],['car/a'],['car/r'])
+  assert.deepEqual(stages.at(-1),['moving/a','moving/b','moving/d','moving/m','moving/z'])
+  assert.equal(host.face(r.key),undefined)
+  assert.equal(host.face(a.key).position.x,2)
+  host.project({instant:1,twilight:.5})
+  assertNotice([],['car/z','car/b','car/a','car/m','car/d'],[])
+  const prior=host.service.current()
+  reject=true
+  assert.throws(()=>host.motion([left,right]),/upload failed/)
+  reject=false
+  assert.throws(()=>host.motion([left,right,right]),RangeError)
+  const g=make('g'),h=mobile('car','h',0,{key:g.key})
+  assert.throws(()=>host.motion([left,g,h,right]),RangeError)
+  assert.equal(host.service.current(),prior)
+  host.motion([left,right])
+  assertNotice([],[],['car/z','car/a','car/d'])
+  assert.equal(host.face(z.key),undefined)
+  const owner=host.service.register('switch')
+  owner.replace(1,[fixture('off',0,{key:right.key,enabled:false})])
+  assert.equal(host.face(right.key).enabled,false)
+  owner.dispose()
+  assert.equal(host.face(right.key).enabled,true)
+  assert.deepEqual(keys(prior.sources),['moving/a','moving/b','moving/d','moving/m','moving/z'])
+  host.stop()
+})
+
+test('an edited pose respects hidden keys and preserves a nested commit on upload failure',()=>{
+  let nested
+  const host=registry({stageMotion:()=>()=>{
+    if(!nested)return
+    const rows=nested
+    nested=undefined
+    host.motion(rows)
+    throw Error('outer upload')
+  }})
+  const a=mobile('car','a'),b=mobile('car','b'),c=mobile('car','c'),d=mobile('car','d')
+  const owner=host.service.register('switch')
+  owner.replace(0,[fixture('off',0,{key:b.key,enabled:false})])
+  host.motion([c,a])
+  host.motion([c,a])
+  host.motion([c,a])
+  host.motion([c,b,a])
+  assert.equal(host.face(b.key).enabled,false)
+  owner.dispose()
+  assert.equal(host.face(b.key).enabled,true)
+  host.motion([c,b,a])
+  host.motion([c,b,a])
+  nested=[c,d,a]
+  assert.throws(()=>host.motion([b,a]),/outer upload/)
+  assert.deepEqual(keys(host.service.current().sources),[a.key,c.key,d.key])
+  assert.equal(host.face(b.key),undefined)
   host.stop()
 })

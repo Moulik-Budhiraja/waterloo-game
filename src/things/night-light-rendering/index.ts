@@ -241,7 +241,10 @@ export function registry(options:Inputs={}){
   }
   // Moving inference has its own small spatial index and GPU batch. Rebuilding
   // the street survey on every wheel turn would dominate the presentation.
-  let motion:Row=new Map(),active:Row=new Map(),movingNear=mobileIndex()
+  type Maps={motion:Row,active:Row}
+  // A layout can replace both maps when all submissions are visible and frozen.
+  type Layout={order:Int32Array,byKey?:Map<string,number>}
+  let batch:Maps|Layout={motion:new Map(),active:new Map()},movingNear=mobileIndex()
   let overrides=new Set<string>(),fixed:Row=new Map()
   // Keep the sorted survivors when a car or indicator enters or leaves.
   // Reordered or equal identities need the original stable submission order.
@@ -258,55 +261,134 @@ export function registry(options:Inputs={}){
     list.length=n
     return list
   }
+  // Live keys usually follow the same order as owner/id. Otherwise retain
+  // the key index built while mapping submission order to draw order.
+  function movingFace(key:string){
+    if('active' in batch)return batch.active.get(key)
+    if(batch.byKey){
+      const i=batch.byKey.get(key)
+      return i===undefined?undefined:moving[i]
+    }
+    if(typeof key!=='string')return
+    let lo=0,hi=moving.length
+    while(lo<hi){
+      const mid=(lo+hi)>>>1,s=moving[mid]
+      if(s.key===key)return s
+      if(s.key<key)lo=mid+1
+      else hi=mid
+    }
+  }
+  // Rebuild the submission-order map only for a full transaction.
+  function motionMaps(){
+    if('active' in batch)return batch
+    const row:Row=new Map()
+    for(const i of batch.order){const s=moving[i];row.set(s.key,s)}
+    return {motion:row,active:row}
+  }
   // After two identical key sequences, remember each submitted row's
   // position in the sorted list. Keep the original key order for notices.
-  let slots:Int32Array|undefined
-  function remap(list:Sources,visible:Row){
+  function remap(list:Sources,visible:Row,active:Row){
     if(visible.size!==active.size)return
     const keys=visible.keys()
     for(const key of active.keys())if(keys.next().value!==key)return
+    let keyed=true
     const byKey=new Map<string,number>(),order=new Int32Array(list.length)
     for(let i=0;i<list.length;i++){
       if(!Object.isFrozen(list[i]))return
-      byKey.set(list[i].key,i)
+      const key=list[i].key
+      if(keyed&&(typeof key!=='string'||i&&list[i-1].key>=key))keyed=false
+      byKey.set(key,i)
     }
     let i=0
     for(const key of visible.keys())order[i++]=byKey.get(key)!
-    return order
+    return {order,byKey:keyed?undefined:byKey}
   }
-  function stageList(list:Source[],next:Row,visible:Row,excluded:Set<string>,order?:Int32Array,pose=false){
+  function stageList(list:Source[],next:Layout|Maps,excluded:Set<string>){
     const commit=options.stageMotion?.(list)
     return ()=>{
       commit?.()
       // No reader can see a new pose until staging and its commit succeed.
-      // A nested publication may have replaced the active map meanwhile.
-      if(pose)for(let i=0;i<list.length;i++){
-        const s=list[i]
-        if(s!==moving[i]||next!==active)next.set(s.key,s)
-      }
-      motion=next;active=visible;overrides=excluded;slots=order
+      batch=next;overrides=excluded
       if(moving.length!==list.length||list.some((s,i)=>s!==moving[i])){
         moving=list;lastProbe=undefined
       }
     }
   }
+  // Indicators can appear between two retained lights. Match the surviving
+  // keys in submission order, then put new keys into the sorted draw order.
+  // Reorders, ties and suppressed keys use the full motion transaction.
+  function editPose(records:Sources,prior:Int32Array,first:number,changed:string[]){
+    // Each old draw slot holds the new submission index + 1, or zero for a removal.
+    const ranks=new Int32Array(prior.length),incoming:number[]=[],added:string[]=[],removed:string[]=[]
+    for(let i=0;i<first;i++)ranks[prior[i]]=i+1
+    let cursor=first
+    for(let i=first;i<records.length;i++){
+      const s=records[i]
+      if(!s.inferred||!Object.isFrozen(s))return false
+      if(cursor===prior.length||s.key!==moving[prior[cursor]].key){
+        if(!movingFace(s.key)){
+          // Large additions are cheaper to sort together than to splice one at a time.
+          if(typeof s.key!=='string'||overrides.has(s.key)||incoming.length>=64)return false
+          added.push(identity(s));incoming.push(i)
+          continue
+        }
+        while(cursor<prior.length&&s.key!==moving[prior[cursor]].key)
+          removed.push(identity(moving[prior[cursor++]]))
+        if(cursor===prior.length)return false
+      }
+      const rank=prior[cursor++],before=moving[rank]
+      if(before!==s){
+        if(before.owner!==s.owner||before.id!==s.id)return false
+        changed.push(identity(s))
+      }
+      ranks[rank]=i+1
+    }
+    while(cursor<prior.length)removed.push(identity(moving[prior[cursor++]]))
+    const sorted:number[]=[]
+    for(let i=0;i<ranks.length;i++)if(ranks[i])sorted.push(ranks[i]-1)
+    for(const i of incoming){
+      let lo=0,hi=sorted.length
+      while(lo<hi){
+        const mid=(lo+hi)>>>1,c=compare(records[i],records[sorted[mid]])
+        if(!c)return false
+        if(c<0)hi=mid
+        else lo=mid+1
+      }
+      // Preserve strict key order too, including between newly added lamps.
+      const key=records[i].key
+      if(lo&&records[sorted[lo-1]].key>=key)return false
+      if(lo<sorted.length&&records[sorted[lo]].key<=key)return false
+      sorted.splice(lo,0,i)
+    }
+    const list=new Array<Source>(records.length),order=new Int32Array(records.length)
+    for(let i=0;i<sorted.length;i++){
+      list[i]=records[sorted[i]]
+      order[sorted[i]]=i
+    }
+    stageList(list,{order},overrides)()
+    publish(added,changed,removed)
+    return true
+  }
   function pose(records:Sources){
-    const order=slots
-    if(!order||records.length!==order.length||records.length!==moving.length||active!==motion)return false
+    if('active' in batch)return false
+    const {order,byKey}=batch
     const list=new Array<Source>(records.length),changed:string[]=[]
     for(let i=0;i<records.length;i++){
       const rank=order[i],s=records[i],prior=moving[rank]
-      if(prior!==s){
-        if(!s.inferred||s.key!==prior.key||s.owner!==prior.owner||s.id!==prior.id||!Object.isFrozen(s))return false
+      if(!prior||prior!==s){
+        if(!s.inferred)return false
+        if(!prior||s.key!==prior.key)return !byKey&&editPose(records,order,i,changed)
+        if(s.owner!==prior.owner||s.id!==prior.id||!Object.isFrozen(s))return false
         changed.push(identity(s))
       }
       list[rank]=s
     }
-    stageList(list,active,active,overrides,order,true)()
+    if(records.length<order.length)return !byKey&&editPose(records,order,records.length,changed)
+    stageList(list,batch,overrides)()
     if(changed.length)publish([],changed,[])
     return true
   }
-  function stageMotion(next:Row,excluded:Set<string>,added:string[],changed:string[],removed:string[]){
+  function stageMotion(next:Row,active:Row,excluded:Set<string>,added:string[],changed:string[],removed:string[]){
     // Only a suppressed moving inference needs a separate visible map.
     let visible=next
     let ordered=excluded===overrides?priorOrder(next):undefined
@@ -328,7 +410,8 @@ export function registry(options:Inputs={}){
       for(let i=1;i<ordered.length;i++)if(!compare(ordered[i-1],ordered[i])){ordered=undefined;break}
     }
     const list=ordered??[...visible.values()].sort(compare)
-    return stageList(list,next,visible,excluded,ordered&&visible===next?remap(list,visible):undefined)
+    const layout=ordered&&visible===next?remap(list,visible,active):undefined
+    return stageList(list,layout??{motion:next,active:visible},excluded)
   }
   function swap(owner:string,next?:Row){
     requireLight(!committing)
@@ -368,8 +451,10 @@ export function registry(options:Inputs={}){
       if(s.gate==='automatic'&&s.effectiveCandela>0)switched.push(key)
     }
     while(i<rows.length)removed.push(identity(rows[i++]))
-    // Hold a separate map across survey callbacks, which may submit poses.
-    const update=stageMotion(new Map(motion),excluded,added,changed,removed)
+    // Keep this batch across survey callbacks. A nested pose replaces the
+    // batch without mutating a map held by an earlier transaction.
+    const {motion,active}=motionMaps()
+    const update=stageMotion(motion,active,excluded,added,changed,removed)
     if(added.length||changed.length||removed.length){
       const commit=options.stage?.(sorted)
       committing=true
@@ -488,7 +573,7 @@ export function registry(options:Inputs={}){
   })
   return {service,
     face(key:string){
-      const light=active.get(key)??fixed.get(key)
+      const light=movingFace(key)??fixed.get(key)
       return light&&local(light)
     },
     motion(records:readonly Source[]){
@@ -500,7 +585,7 @@ export function registry(options:Inputs={}){
         next.set(s.key,s)
       }
       const added:string[]=[],changed:string[]=[],removed:string[]=[]
-      stageMotion(next,overrides,added,changed,removed)()
+      stageMotion(next,motionMaps().active,overrides,added,changed,removed)()
       if(added.length||changed.length||removed.length)publish(added,changed,removed)
     },
     project(sample:{instant:number,twilight:number}){
@@ -512,7 +597,13 @@ export function registry(options:Inputs={}){
       instant=sample.instant
       twilight=sample.twilight
       options.apply?.(twilight)
-      publish([],changed?[...automatic,...[...active.values()].filter(s=>s.gate==='automatic'&&s.effectiveCandela>0).map(identity)]:[],[])
+      const notices=changed?[...automatic]:[]
+      if(changed){
+        const add=(s:Source)=>{if(s.gate==='automatic'&&s.effectiveCandela>0)notices.push(identity(s))}
+        if('order' in batch)for(const i of batch.order)add(moving[i])
+        else batch.active.forEach(add)
+      }
+      publish([],notices,[])
     },
     refresh(){
       check()
@@ -523,8 +614,8 @@ export function registry(options:Inputs={}){
       if(stopped)return
       stopped=true
       rows=[];moving=[];near=undefined;snapshot=undefined;reset();automatic=[]
-      slots=undefined
-      fixed.clear();active.clear();motion.clear();movingNear=mobileIndex();overrides.clear()
+      batch={motion:new Map(),active:new Map()}
+      fixed.clear();movingNear=mobileIndex();overrides.clear()
       owners.clear();suppressed.clear();listeners.clear()
     }
   }
