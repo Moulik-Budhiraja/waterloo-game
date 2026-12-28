@@ -1,5 +1,5 @@
 import {streetCurbs} from '../../streets.ts'
-import {bounds,Grid,inRing,nearLine,random,winding,type Pt,type Ring} from '../../geo.ts'
+import {bounds,CellSurvey,Grid,inRing,nearLine,random,winding,type Pt,type Ring} from '../../geo.ts'
 import type {Campus} from '../../data.ts'
 import type {Surfaces} from '../ground-surfaces/index.ts'
 import {appendHash,hash} from '../material-library/catalog.ts'
@@ -84,7 +84,7 @@ export function lotTrials(lot:Parcel,seed=17,center=false){
 }
 
 export function survey(data:Campus,seed=17){
- const reserved=new Grid<(x:number,z:number)=>boolean>(12)
+ const reserved=new CellSurvey<(x:number,z:number)=>boolean>(12)
  function exclude(p:Ring,r:number,solid:boolean){
   if(p.length<2)return
   const loop=solid?[...p,p[0]]:p
@@ -100,7 +100,6 @@ export function survey(data:Campus,seed=17){
  }
  for(const a of data.areas)if(['pitch','garden','water'].includes(a.type))exclude(a.p,.3,true)
  for(const patch of data.streetPlan?.patches??[])exclude(patch.p,.3,true)
- const blocked=(x:number,z:number)=>reserved.at(x,z)?.some(test=>test(x,z))
  const runs=(data.streetPlan?.curbs??[]).map((line,i)=>({line,run:String(i),side:0}))
  streetCurbs([], (line,_level,run)=>runs.push({line,run,side:0}))
  for(const l of data.streets)if(l.type==='fence')for(const side of [-1,1])runs.push({line:l.p,run:'fence',side})
@@ -109,6 +108,8 @@ export function survey(data:Campus,seed=17){
  for(const [x,z] of data.trees)reserved.add((u,v)=>Math.hypot(x-u,z-v)<.4,x,z,.4)
  for(const [x,z,type] of data.props)if(/drain|gate|ramp|tactile|post/.test(type))
   reserved.add((u,v)=>Math.hypot(x-u,z-v)<.6,x,z,.6)
+ const obstacles=reserved.finish()
+ const blocked=(x:number,z:number)=>obstacles.at(x,z)?.some(test=>test(x,z))
  // Keep chainage across vertices of each exterior ring. A change of exposed
  // substrate starts a new run. The polygon order is independent of tile cuts.
  const edges=data.areas.filter(a=>a.type==='paved'||a.type==='parking').map(({p})=>{

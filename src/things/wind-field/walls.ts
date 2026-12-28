@@ -1,5 +1,5 @@
 import type {Block} from '../../data.ts'
-import {bounds,Grid,inRing,smooth,winding,type Ring,type Rect} from '../../geo.ts'
+import {bounds,CellSurvey,type PointCells,inRing,smooth,winding,type Ring,type Rect} from '../../geo.ts'
 import {requireValid} from '../environment-state/index.ts'
 
 // The streaming plan only keeps fixed landmarks and resident pages. Its
@@ -67,12 +67,13 @@ export type Walls={
   replace:(id:number,outline:Outline|null)=>Walls
 }
 function index(blocks:Map<number,Wall>):Walls{
-  const grid=new Grid<Wall>(16)
+  const plots=new CellSurvey<Wall>(16)
   let top=-Infinity
   for(const block of blocks.values()){
-    grid.addBox(block,block.box,24)
+    plots.addBox(block,block.box,24)
     top=Math.max(top,block.roof)
   }
+  const grid=plots.finish()
   // Reuse compiled segments. Publish the new grid in one swap so a
   // transport step holding the preceding snapshot can still finish.
   function replace(id:number,outline:Outline|null):ReturnType<typeof index>{
@@ -219,7 +220,7 @@ function cornerOf(cells:Wall[],l:number,n:number,r:number,s:number){
 }
 type Part={mightBlock:boolean,wall?:Wall,x:number,z:number,nx:number,nz:number,h:number,c:number,side:number,roof:number,under:number,corner:boolean}
 type Resolve=(x:number,y:number,z:number,east:number,south:number,subset?:Wall[])=>number
-function volume(grid:Grid<Wall>,resolve:Resolve,cx:number,cz:number,east:number,south:number){
+function volume(grid:PointCells<Wall>,resolve:Resolve,cx:number,cz:number,east:number,south:number){
   const size=96,x0=Math.floor(cx)-24,z0=Math.floor(cz)-24,r=Math.SQRT2/4+1e-8
   const starts=new Int32Array(size*size),ends=new Int32Array(size*size),active=new Uint8Array(size*size)
   const primary:(Part|undefined)[]=new Array(size*size),opposite:(Part|undefined)[]=new Array(size*size)
@@ -229,7 +230,7 @@ function volume(grid:Grid<Wall>,resolve:Resolve,cx:number,cz:number,east:number,
   const divisions=8,side=grid.size/divisions,stride=Math.ceil(size*.5/side)+1
   const west=Math.floor(x0/side)*side,north=Math.floor(z0/side)*side
   const clips:(Tile|undefined)[]=[]
-  function prepare(key:number,l:number,n:number,rows:Wall[]){
+  function prepare(key:number,l:number,n:number,rows:readonly Wall[]){
     const cells:Wall[]=[],r=l+side,s=n+side
     let tall=0
     for(const w of rows)if(w.tall)tall++
