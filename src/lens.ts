@@ -135,7 +135,18 @@ export class Lens {
     if(renderer.getContext().isContextLost()||!renderer.extensions.has('KHR_parallel_shader_compile'))return
     const target=renderer.getRenderTarget()
     renderer.setRenderTarget(this.enabled?this.screen:null)
-    try{renderer.compile(model,cam,scene)}finally{renderer.setRenderTarget(target)}
+    try{
+      const materials=renderer.compile(model,cam,scene)
+      // Three waits until the first draw to inspect the linked program.
+      // Let the loader do that after the remaining assets have arrived.
+      return ()=>{
+        if(renderer.getContext().isContextLost())return
+        for(const m of materials){
+          const {currentProgram}=renderer.properties.get(m) as {currentProgram?:{getUniforms():unknown}}
+          currentProgram?.getUniforms()
+        }
+      }
+    }finally{renderer.setRenderTarget(target)}
   }
   async warmLanding(renderer:T.WebGLRenderer,scene:T.Scene,cam:T.PerspectiveCamera,draw:()=>void){
     const target=renderer.getRenderTarget()

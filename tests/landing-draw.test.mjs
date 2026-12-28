@@ -71,3 +71,31 @@ test('prepare just the nearby model using the street lights and correct render t
     assert.equal(renderer.getRenderTarget(),overhead)
   }
 })
+
+test('the loader can finish the queued model before its first visible draw',()=>{
+  const {lens,renderer,scene,camera,overhead,events}=flight()
+  const model=new Scene(),active={},retired={}
+  let lost=false
+  renderer.getContext=()=>({isContextLost:()=>lost})
+  renderer.extensions={has:name=>name==='KHR_parallel_shader_compile'}
+  renderer.compile=(o,c,s)=>{
+    assert.equal(o,model)
+    assert.equal(c,camera)
+    assert.equal(s,scene)
+    assert.equal(renderer.getRenderTarget(),lens.screen)
+    events.push('link')
+    return new Set([active,retired])
+  }
+  const currentProgram={getUniforms(){events.push('inspect')}}
+  renderer.properties={get:m=>m===active?{currentProgram}:{}}
+  const finish=lens.prepareModel(renderer,scene,camera,model)
+  assert.equal(renderer.getRenderTarget(),overhead)
+  assert.deepEqual(events,['link'])
+  finish()
+  assert.deepEqual(events,['link','inspect'])
+  const interrupted=lens.prepareModel(renderer,scene,camera,model)
+  lost=true
+  interrupted()
+  assert.equal(renderer.getRenderTarget(),overhead)
+  assert.deepEqual(events,['link','inspect','link'])
+})
