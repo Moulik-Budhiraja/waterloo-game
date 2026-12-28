@@ -12,12 +12,13 @@ import {isDeepStrictEqual,parseArgs} from 'node:util'
 import {chromium} from 'playwright-core'
 import {withViewBuild} from './build.mjs'
 import {chrome} from './things/capture-harness/chrome.mjs'
+import {macCosts,withMacCounters} from './play-counters.mjs'
 
 export function options(args){
   const {values:v}=parseArgs({args,options:{
     build:{type:'string'},baseline:{type:'string'},'timeout-ms':{type:'string'},
     phone:{type:'boolean'},night:{type:'boolean'},shops:{type:'boolean'},seed:{type:'string',default:'1'},
-    rain:{type:'boolean'},'step-hz':{type:'string'},legacy:{type:'boolean'},
+    rain:{type:'boolean'},'step-hz':{type:'string'},legacy:{type:'boolean'},'mac-counters':{type:'boolean'},
     frames:{type:'string',default:'120'},warmup:{type:'string',default:'36'},route:{type:'string',default:'idle'}
   }})
   if(v.baseline==='')throw Error('Expected a baseline build directory')
@@ -314,7 +315,7 @@ export function observe(config=0){
 
 export const failedMessage=(type,text)=>type==='error'||type==='warning'&&/ambient-light-and-occlusion|No surface progress/i.test(text)
 
-async function measure(root,{frames,warmup,timeoutMs,phone=false,night=false,shops=false,rain=false,stepHz=0,seed,route,legacy=false}){
+async function measure(root,{frames,warmup,timeoutMs,phone=false,night=false,shops=false,rain=false,stepHz=0,seed,route,legacy=false},sampleMac){
   const bundle=readFileSync(join(root,'main.js'))
   if(legacy&&bundle.includes('ambient-light-and-occlusion'))throw Error('Cannot use --legacy with the lighting worker')
   const revision=createHash('sha256').update(bundle).digest('hex')
@@ -339,7 +340,12 @@ async function measure(root,{frames,warmup,timeoutMs,phone=false,night=false,sho
       storageState:{cookies:[],origins:[{origin:new URL(url).origin,localStorage}]}})
     const page=await context.newPage(),browserSession=await browser.newBrowserCDPSession()
     const cdp=await context.newCDPSession(page),errors=[]
-    const processes=async()=>(await browserSession.send('SystemInfo.getProcessInfo')).processInfo
+    const samples=[]
+    const processes=async()=>{
+      const {processInfo}=await browserSession.send('SystemInfo.getProcessInfo')
+      if(sampleMac)samples.push(sampleMac(processInfo))
+      return processInfo
+    }
     page.on('pageerror',e=>errors.push(e.message))
     page.on('console',m=>{if(failedMessage(m.type(),m.text()))errors.push(m.text())})
     page.on('response',r=>{if(!r.ok()&&r.status()>=400)errors.push(r.status()+' '+r.url())})
@@ -400,6 +406,8 @@ async function measure(root,{frames,warmup,timeoutMs,phone=false,night=false,sho
     if(key)await page.keyboard.down(key)
     const {before,rows,after,simulation}=await sample(frames,true)
     if(key)await page.keyboard.up(key)
+    if(sampleMac&&samples.length!==(shops?4:2))throw Error('Missing process sample')
+    const mac=sampleMac?macCosts(samples.at(-2),samples.at(-1),frames):undefined
     const heap=await cdp.send('Runtime.getHeapUsage')
     await cdp.send('HeapProfiler.collectGarbage')
     const retained=await cdp.send('Runtime.getHeapUsage')
@@ -416,7 +424,7 @@ async function measure(root,{frames,warmup,timeoutMs,phone=false,night=false,sho
     const fields=['interval','calls','triangles','cubeCalls','cubeTriangles','allocationBytes','updateBytes','bufferBytes']
     const summary=Object.fromEntries(fields.map(k=>[k,distribution(rows.map(r=>r[k]))]))
     return {revision,browser:browser.version(),graphics,viewport,buffer:size,phone,night,shops,rain,seed,route,frames,warmup,simulation,legacy,startupMs,lightingMs,
-      ...playCosts(before,after,frames,travel),...summary,heap,retained}
+      ...playCosts(before,after,frames,travel),...summary,heap,retained,mac}
   }finally{
     try{await browser?.close()}finally{
       if(server.exitCode===null&&server.signalCode===null){
@@ -458,11 +466,18 @@ export async function compare(baseline,candidate,opts,run=measure){
     summary.travelMs=pair(r=>r.travel.readyMs)
     summary.tripCpuMs=pair(r=>r.tripCpuMs)
   }
+  if(opts['mac-counters']){
+    for(const key of ['instructionsPerFrame','cyclesPerFrame','footprintBytes'])summary[key]=pair(r=>r.mac?.[key])
+  }
   return {summary,runs}
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const opts=options(process.argv.slice(2))
-  const run=root=>opts.baseline?compare(realpathSync(opts.baseline),root,opts):measure(root,opts)
-  const result=opts.build?await run(realpathSync(opts.build)):await withViewBuild(tmpdir(),run)
+  const launch=sampleMac=>{
+    const play=root=>measure(root,opts,sampleMac)
+    const run=root=>opts.baseline?compare(realpathSync(opts.baseline),root,opts,play):play(root)
+    return opts.build?run(realpathSync(opts.build)):withViewBuild(tmpdir(),run)
+  }
+  const result=opts['mac-counters']?await withMacCounters(launch):await launch()
   console.log(JSON.stringify(result))
 }

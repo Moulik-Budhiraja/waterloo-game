@@ -56,6 +56,8 @@ For the whole visit, `tripCpuMs` measures CPU time from selecting the Shops thro
 
 Compare runs at the same buffer size. The totals include vehicle reflections. Use `cubeCalls` and `cubeTriangles` to see how much of each total went to the reflection views. CPU milliseconds per frame include Chrome's renderer, browser and other processes. The GPU process figure measures CPU work submitting graphics. Heap readings cover the main page before and after garbage collection. The separate performance budget measures graphics storage and checks recorded play.
 
+On a Mac with Xcode Command Line Tools, add `--mac-counters` to measure CPU instructions and cycles per frame during play. The command compiles a temporary helper to sample Chrome's processes. It also reports their combined memory footprint in bytes at the end of play, before garbage collection. Instruction counts measure CPU work. Use frame time to judge how smoothly the game runs.
+
 For each frame, `bufferBytes` adds the sizes of new WebGL buffer stores (`allocationBytes`) and writes to existing buffers (`updateBytes`) on the scene canvas. This counts repeated writes and allocations that reserve space without copying data. It excludes texture uploads. Read it separately from CPU time, memory in use and physical bus traffic.
 
 To compare archived versions from before the lighting worker, add `--legacy` and specify both build directories. For example, run `node tools/measure-play.mjs --legacy --baseline /path/to/old --build /path/to/new --route turn --step-hz 30 --warmup 120 --frames 240`. Travel ends at the first game frame after the map closes. The command rejects this option for builds with the lighting worker.

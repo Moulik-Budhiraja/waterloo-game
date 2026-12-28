@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {runInNewContext} from 'node:vm'
 import {compare,cpuCosts,distribution,failedMessage,observe,options,playCosts} from '../tools/measure-play.mjs'
+import {macCosts,parseSample} from '../tools/play-counters.mjs'
 
 test('ordinary play reports frame percentiles and process CPU deltas per frame',()=>{
   const samples=[...Array(19).fill(20),120]
@@ -46,8 +47,25 @@ test('the whole trip includes the flight, warmup and all play frames exactly onc
   assert.throws(()=>playCosts([renderer(5),gpu(2)],after,100,trip),/process changed/)
 })
 
+test('Mac counters measure work since the first frame and footprint at the end',()=>{
+  const renderer={id:7,type:'renderer'},gpu={id:3,type:'GPU'}
+  const row='7 9007199254740992 100 65 400'
+  const before=parseSample([renderer],row+'\n')
+  const after=parseSample([gpu,renderer],'3 1 30 20 200\n7 9007199254740992 170 95 350\n')
+  assert.deepEqual(macCosts(before,after,10),{instructionsPerFrame:10,cyclesPerFrame:5,footprintBytes:550})
+  assert.throws(()=>macCosts(after,before,10),/process changed/)
+  for(const next of [row.replace('992','993'),row.replace('100','99'),row.replace('65','61')])
+    assert.throws(()=>macCosts(before,parseSample([renderer],next),10),/process changed/)
+  assert.throws(()=>macCosts(before,before,10),/unavailable/)
+  assert.throws(()=>macCosts(before,after,0),/Missing/)
+  assert.throws(()=>parseSample([renderer,gpu],row),/Incomplete/)
+  assert.throws(()=>parseSample([renderer,renderer],row+'\n'+row),/Invalid/)
+  for(const invalid of ['','3 1 1 1 1','7 1 -1 1 1',row+' 1',row+'999999999999999'])
+    assert.throws(()=>parseSample([renderer],invalid),/Invalid/)
+})
+
 test('comparisons reverse the order and report the ratio of means for each resource',async()=>{
-  const opts=options(['--baseline','old','--shops','--timeout-ms','300000'])
+  const opts=options(['--baseline','old','--shops','--timeout-ms','300000','--mac-counters'])
   assert.equal(opts.baseline,'old')
   assert.equal(opts.timeoutMs,300000)
   for(const ms of ['0','1.5','NaN','2147483648'])assert.throws(()=>options(['--timeout-ms',ms]))
@@ -58,6 +76,7 @@ test('comparisons reverse the order and report the ratio of means for each resou
     const value=samples.shift()
     return {revision:root,browser:'chrome',buffer:[1280,720],frames:120,
       cpuMsPerFrame:{total:value},interval:{mean:12},calls:{mean:3},triangles:{mean:500},
+      mac:{instructionsPerFrame:value*500,cyclesPerFrame:value*200,footprintBytes:30+value},
       allocationBytes:{mean:5},updateBytes:{mean:value},bufferBytes:{mean:5+value},
       retained:{usedSize:value,backingStorageSize:12},tripCpuMs:125*value+1,travel:{cpuMs:{total:2*value},readyMs:9}}
   })
@@ -71,6 +90,10 @@ test('comparisons reverse the order and report the ratio of means for each resou
   assert.deepEqual(summary.travelCpuMs,{before:24,after:6,ratio:4})
   assert.equal(summary.travelMs.ratio,1)
   assert.deepEqual(summary.tripCpuMs,{before:1501,after:376,ratio:1501/376})
+  assert.deepEqual(summary.instructionsPerFrame,{before:6000,after:1500,ratio:4})
+  assert.deepEqual(summary.cyclesPerFrame,{before:2400,after:600,ratio:4})
+  assert.deepEqual(summary.footprintBytes,{before:42,after:33,ratio:42/33})
+  await assert.rejects(compare('old','new',opts,async()=>({...runs[0],mac:undefined})),/Missing comparison/)
 })
 
 test('a changed build, resolution, simulation or process invalidates a comparison',async()=>{
