@@ -58,14 +58,20 @@ export async function build(host:Host,glass:T.Material,signal:AbortSignal,partie
       const pane=piece.material==='glass',id=section+'/'+pane
       let batch=batches.get(id)
       if(!batch){batch={parent:root,glass:pane,geometries:[]};batches.set(id,batch)}
-      const g:T.BufferGeometry=mesh.geometry.index?mesh.geometry.toNonIndexed():mesh.geometry.clone()
+      // Keep the original shared vertices on opaque hardware. The glass
+      // still has one independent six-vertex span per printed sheet.
+      const g:T.BufferGeometry=pane&&mesh.geometry.index?mesh.geometry.toNonIndexed():mesh.geometry.clone()
+      if(!pane&&!g.index)g.setIndex(Array.from({length:g.attributes.position.count},(_,i)=>i))
       owned.add(g)
       if(moving){
         const sx=piece.hand!,sz=host.inward?-1:1
         g.scale(sx,1,sz)
         g.translate(host.family==='box'?-.5*sx:0,0,0)
-        g.userData.hand=sx
-        if(sx*sz<0)for(const attr of Object.values(g.attributes)){
+        // BufferGeometry.clone shares userData with the source. Opposite
+        // hands built from one part must never share the hinge selector.
+        g.userData={...g.userData,hand:sx}
+        // Reverse winding on the references when a hinge is mirrored.
+        if(sx*sz<0)for(const attr of g.index?[g.index]:Object.values(g.attributes)){
           for(let i=0;i<attr.count;i+=3)for(let k=0;k<attr.itemSize;k++){
             const a=attr.getComponent(i,k)
             attr.setComponent(i,k,attr.getComponent(i+1,k));attr.setComponent(i+1,k,a)
