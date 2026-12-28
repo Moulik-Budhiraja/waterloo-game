@@ -26,6 +26,22 @@ function heights(){
       version:'data' in p?p.data.version:p.version,start:g.drawRange.start,length:g.drawRange.count,
       matrix:mesh.matrixWorld.clone(),poses,instances:poses?.version,count:mesh instanceof T.InstancedMesh?mesh.count:1}
   }
+  // Level of detail can repack the same indices as a shop crosses the
+  // eye's near plane. The height camera still sees the identical roof.
+  // Compare only on a width change and honour edits to either source.
+  function sameOrder(old:ReturnType<typeof snapshot>,index:T.BufferAttribute|null){
+    const a=old.indices,b=index?.array
+    if(old.index===index)return a===b&&old.order===sourceVersion(index)
+    if(!old.index||!index||!a||!b||old.index.array!==a||old.order!==sourceVersion(old.index)||
+      old.index.itemSize!==1||index.itemSize!==1||old.index.normalized||index.normalized||
+      !(a instanceof Uint8Array&&(b instanceof Uint16Array||b instanceof Uint32Array)||
+        b instanceof Uint8Array&&(a instanceof Uint16Array||a instanceof Uint32Array))||
+      a.length!==b.length||a.length!==old.index.count||b.length!==index.count)return false
+    // In a byte index 255 restarts the primitive. In a wider one it is a vertex.
+    for(let i=0;i<a.length;i++)if(a[i]!==b[i]||a[i]===255)return false
+    old.index=index;old.indices=b;old.order=sourceVersion(index)
+    return true
+  }
   const previous=new WeakMap<T.Mesh,ReturnType<typeof snapshot>>()
   let camera:T.OrthographicCamera,count=-1,seen=0,cycle=0,same=false,supported=false
   function visit(o:T.Object3D){
@@ -43,8 +59,8 @@ function heights(){
     if(!m.visible)return
     const old=previous.get(o),rank=seen++
     if(old&&old.cycle===cycle-1&&old.rank===rank&&old.g===g&&old.p===p&&old.points===p.array&&
-      old.version===('data' in p?p.data.version:p.version)&&old.index===g.index&&old.indices===g.index?.array&&
-      old.order===sourceVersion(g.index)&&old.start===g.drawRange.start&&old.length===g.drawRange.count&&
+      old.version===('data' in p?p.data.version:p.version)&&sameOrder(old,g.index)&&
+      old.start===g.drawRange.start&&old.length===g.drawRange.count&&
       old.matrix.equals(o.matrixWorld)&&(!(o instanceof T.InstancedMesh)||
         old.poses===o.instanceMatrix&&old.instances===o.instanceMatrix.version&&old.count===o.count)){
       old.cycle=cycle
