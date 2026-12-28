@@ -182,13 +182,18 @@ test('audit human constructors and all direct provider notifications',()=>{
   const visitor='things/door-handling/visitors-qa'
   assert.match(readFileSync('src/'+visitor+'.ts','utf8'),/\.identify\('door-fixture',id\)/)
   const riders='things/grt-bus-fleet/assisted',melee='things/melee-punching/fixture'
-  for(const [file,identity] of [[riders,".identify('grt-assist-fixture','R')"],[melee,".identify('melee',id)"]]){
+  const speaker='things/recipe-discovery/fixture',meeting='things/recipe-discovery/meetings'
+  for(const [file,identity] of [[riders,".identify('grt-assist-fixture','R')"],[melee,".identify('melee',id)"],
+    [speaker,".identify('study-speaker',id)"]]){
     const source=readFileSync('src/'+file+'.ts','utf8')
     assert.equal(source.match(/new Person\(/g)?.length,1)
     assert.ok(source.includes(identity),file)
     assert.doesNotMatch(source,/\.resident\(/)
   }
-  assert.deepEqual(files.sort(),['cabins','crowd','eng-ping','fleet-world','home-life','main','neighbours','pet-walk','picnic-view','porter-practice','response-view','shift',visitor,desk,riders,melee,'trail','west-lawn-game','yard-life'].map(f=>f+'.ts').sort())
+  const tutor=readFileSync('src/'+meeting+'.ts','utf8')
+  assert.equal(tutor.match(/new Person\(/g)?.length,1)
+  assert.match(tutor,/new Person\(ctx\.avatar\.model,Number\(r\.get\(q\.id\)!\.appearance\.palette\)\)\.resident\(\['town',q\.id\]\)/)
+  assert.deepEqual(files.sort(),['cabins','crowd','eng-ping','fleet-world','home-life','main','neighbours','pet-walk','picnic-view','porter-practice','response-view','shift',visitor,desk,riders,melee,speaker,meeting,'trail','west-lawn-game','yard-life'].map(f=>f+'.ts').sort())
   const r=reset(),id='p0003',providers=load().filter(i=>i.deps.includes('resident-model'))
   assert.ok(providers.length>=56)
   for(const {id:provider} of providers){

@@ -2,6 +2,20 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {turn} from './turn.ts'
 import {machine} from './printer.ts'
+import {inspection} from './preview.ts'
+import {motion,setMotion} from '../../motion.ts'
+
+test('each new workbench model starts with the player’s motion setting',()=>{
+  const previous=motion(),preview=inspection(undefined,en=>en,()=>{},()=>{})
+  try{
+    setMotion('on')
+    preview.show('wooden-spoon')
+    assert.equal(preview.qa.seekPreview().playing,false)
+    setMotion('off')
+    preview.show('cable-clip')
+    assert.equal(preview.qa.seekPreview().playing,true)
+  }finally{preview.reset();setMotion(previous)}
+})
 
 test('Preview clock wraps, reverses immediately, pauses mid step and resumes from the displayed yaw',()=>{
   const pose=turn(false)

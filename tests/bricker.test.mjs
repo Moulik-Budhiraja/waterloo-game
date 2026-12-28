@@ -115,7 +115,7 @@ test('33 Bricker gutter joins the Clayfield curb and slopes down on both sides o
 })
 
 test('the Bricker sidewalk uses full concrete panels even at the centre of the drive',()=>{
-  const material=Graphics.prototype.material.call({textures:{},air:{uniforms:{}}},{})
+  const material=new Graphics().material({})
   const shader={uniforms:{},vertexShader:'',fragmentShader:'#include <color_fragment>'}
   material.onBeforeCompile(shader)
   assert.ok(shader.fragmentShader.includes(brickerPanels))

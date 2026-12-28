@@ -44,7 +44,7 @@ function display(ctx:Context,env:EnvironmentState,run:ReturnType<typeof install>
 // Owners without a production emitter are deliberately separate from the
 // installed readers. Steam and spray are additional transport effects.
 export const absent=['wind-blown-debris','fallen-leaves','windstorm-damage','blowing-snow-and-drifts',
-  'airborne-seeds-and-petals','fire-light-and-smoke','street-litter']
+  'airborne-seeds-and-petals','fire-light-and-smoke','street-litter','trick-throws']
 export const installed=['tree-framework','rain-rendering','snowfall-rendering','clouds','water-surface-weather',
   'foundation-shrubs','naturalized-meadows','wetland-vegetation','flagpoles','lawn-grass-system']
 

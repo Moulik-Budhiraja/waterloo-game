@@ -36,3 +36,10 @@ export function controls(){
   })
   return {edges,revisions,coating}
 }
+
+// Keep measured durations in ambientQA. Replay compares the lighting state
+// produced by the worker, including failures and outstanding work.
+export function replayState<T extends {cost:number,stages:object,started:number}>(state:T){
+  const {cost,stages,started,...value}=state
+  return value
+}
