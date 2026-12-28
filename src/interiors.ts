@@ -151,7 +151,7 @@ export class Interiors {
       if(l.b.id===2100280112){r.repair=this.repair?.();r.fitted=!!this.fitted?.()}
       buildInterior(r)
       const builder=r.m,group=r.render(this.glass)
-      if(l.b.shop&&r.m!==builder)builder.discardVertices()
+      if(r.m!==builder)builder.discardVertices()
       this.group.add(group)
       for(const onRender of this.rendered)onRender(r)
       if(r.repair==='alarm'||r.repair==='fire')kitchenFire(r)

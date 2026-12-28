@@ -185,7 +185,7 @@ export class Room {
   constructor(l:Layout,plan:Plan,gfx:Graphics,floor=entranceLevel(l)) {
     this.l=l;this.plan=plan;this.gfx=gfx;this.level=floor
     const b=l.b,ref=b.ref
-    this.m=new Envelope(this.panes,false,!!b.shop)
+    this.m=new Envelope(this.panes,false,true)
     this.ground=floor===entranceLevel(l)
     this.origin=l.origin
     this.y=stopHeight(l,floor)+b.base+.025

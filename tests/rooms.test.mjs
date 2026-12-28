@@ -83,16 +83,16 @@ test('turning back to a shop can reuse a hidden room briefly without delaying tr
   }
 })
 
-test('shop loading frees temporary columns while preserving meshes, moving parts and retained views',t=>{
+test('shops and campus rooms release temporary columns without losing geometry or retained views',t=>{
   if(!ArrayBuffer.prototype.resize)return t.skip('Resizable buffers unavailable')
-  for(const access of ['scan','view','arrays']){
+  for(const name of ['Lazeez Shawarma','HH'])for(const access of ['scan','view','arrays']){
     let live,copy
     const rooms=new Interiors(phys,{...labels,material:()=>new MeshBasicMaterial(),lights:{acquire({m}){
       copy=m.coordinates(0)
       live=access==='arrays'?{positions:m.positions,normals:m.normals}:m.coordinates(access==='scan'?'scan':undefined)
       return {ready:Promise.resolve(),release(){}}
     }}})
-    const r=rooms.load(where('Lazeez Shawarma'))
+    const r=rooms.load(where(name))
     const {position,normal}=r.body.attributes
     if(access==='scan'){
       assert.equal(live.positions.buffer.byteLength,0)
