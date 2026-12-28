@@ -155,9 +155,12 @@ type Stand={
 }
 type Instance=Readonly<{row:number,sx:number,sz:number,x:number,z:number,y:number,h:number,variant:number,type:number,turn:number,col:T.Color,near?:Stand}>
 function batch(bark:T.InstancedMesh,crown:T.InstancedMesh,capacity:number,radius:number):Stand{
+  // Each row describes one tree. The crown has its own wind and colour,
+  // but always uses the same transform as its trunk.
+  crown.instanceMatrix=bark.instanceMatrix
   crown.setColorAt(0,new T.Color())
   // Three uploads the whole buffer on creation and after context restoration.
-  for(const attr of [bark.instanceMatrix,crown.instanceMatrix,crown.instanceColor!])attr.onUpload(()=>attr.clearUpdateRanges())
+  for(const attr of [bark.instanceMatrix,crown.instanceColor!])attr.onUpload(()=>attr.clearUpdateRanges())
   return {bark,crown,capacity,radius,index:0,slots:[],changed:false}
 }
 function publish(attr:T.BufferAttribute,count:number){
@@ -320,7 +323,7 @@ export class Woods {
       scale.set(e.sx,factor,e.sz)
       mat.compose(pos,q,scale)
       a.bark.setMatrixAt(slot,mat)
-      a.crown.setMatrixAt(slot,mat);a.crown.setColorAt(slot,e.col)
+      a.crown.setColorAt(slot,e.col)
     }
     for(const tier of this.layers)for(const a of tier){
       // A renderer can miss a longer view. Republish newly exposed slots
@@ -328,9 +331,11 @@ export class Woods {
       a.slots.length=a.index
       for(const mesh of [a.bark,a.crown]){
         mesh.count=a.index;mesh.visible=a.index>0
-        if(a.changed)publish(mesh.instanceMatrix,a.index)
       }
-      if(a.changed)publish(a.crown.instanceColor!,a.index)
+      if(a.changed){
+        publish(a.bark.instanceMatrix,a.index)
+        publish(a.crown.instanceColor!,a.index)
+      }
     }
   }
 }

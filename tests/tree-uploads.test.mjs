@@ -4,7 +4,7 @@ import {MeshLambertMaterial,PerspectiveCamera} from 'three'
 import {Woods} from '../src/trees.ts'
 import {context} from './instance-bindings.mjs'
 
-const stride=4*(16+16+3)
+const stride=4*(16+3)
 function forest(){
   const woods=new Woods({nearEntrance:()=>false,terrain:{at:()=>16}},
     {textures:{canopy:null},material:()=>new MeshLambertMaterial()},true)
@@ -14,6 +14,7 @@ function forest(){
   return {woods,camera,update,add}
 }
 function device(stand){
+  assert.equal(stand.bark.instanceMatrix,stand.crown.instanceMatrix)
   const meshes=[stand.bark,stand.crown],gpu=context(meshes)
   return ()=>{
     gpu.writes.length=0
@@ -85,6 +86,7 @@ test('overflow trees retain row and shadow bindings across delayed views and bat
   const main=woods.layers[0].find(s=>s.overflow),extra=main.overflow
   const draw=device(main),tail=device(extra)
   assert.equal(main.index,128)
+  assert.notEqual(main.bark.instanceMatrix,extra.bark.instanceMatrix)
   assert.deepEqual(extra.rows,[128,129,130,131,132,133,134])
   assert.ok(extra.bark.castShadow&&extra.crown.castShadow)
   draw();tail()
