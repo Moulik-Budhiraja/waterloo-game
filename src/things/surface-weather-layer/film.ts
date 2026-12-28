@@ -108,14 +108,16 @@ export type Crown={x:number,y:number,z:number,row:number,sx:number,sz:number,tur
 export function ellipse(t:Crown){
   const width=t.type===2?2:3
   const rx=t.crown?.rx??width*t.sx,rz=t.crown?.rz??width*t.sz
-  if(!(rx>0&&rz>0)||![rx,rz,t.turn,t.h,t.x,t.y,t.z,t.foliage??1,t.crown?.throughfall??.25].every(Number.isFinite))return
+  if(!(rx>0&&rz>0))return
+  const turn=t.turn,h=t.h,x=t.x,y=t.y,z=t.z,foliage=t.foliage??1,through=t.crown?.throughfall??.25
+  if(!Number.isFinite(rx)||!Number.isFinite(rz)||!Number.isFinite(turn)||!Number.isFinite(h)||
+     !Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(z)||!Number.isFinite(foliage)||!Number.isFinite(through))return
   const c=Math.cos(t.turn),s=Math.sin(t.turn)
   return {x:t.x,z:t.z,top:t.y+t.h,a:c/rx,b:-s/rx,c:s/rz,d:c/rz,
     loss:(1-clamp(t.crown?.throughfall??.25))*clamp(t.foliage??1)}
 }
 export type Position={x:number,y:number,z:number}
-export function transmission(p:Position,trees:Iterable<Crown>,self?:number,invalid?:(row:number)=>void){
-  let through=1
+export function transmission(p:Position,trees:Iterable<Crown>,self?:number,invalid?:(row:number)=>void,through=1){
   for(const t of trees){
     if(t.row===self||p.y>=t.y+t.h)continue
     const e=ellipse(t)

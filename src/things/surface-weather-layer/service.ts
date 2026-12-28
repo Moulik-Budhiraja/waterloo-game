@@ -6,7 +6,9 @@ import {Film,catchment,distance,retention,supply,transmission,type Position,type
 import {surfaceAt,hash} from '../material-library/index.ts'
 import {Winter,winter,dawn,slope} from './winter.ts'
 import {Path} from './motion.ts'
+import {Grid} from '../../geo.ts'
 
+const around=Grid.prototype.around
 export const id='surface-weather-layer'
 type Vector=readonly [number,number,number]
 export type Hit=Point & {normal?:Position|Vector,level?:string,part?:string,owner?:string,code?:number,
@@ -22,7 +24,7 @@ function unit(n:Hit['normal']):Vector{
   return [x/l,y/l,z/l]
 }
 
-export function install(env:EnvironmentState,index:Surfaces,crowns:(p:Point)=>Iterable<Crown>,
+export function install(env:EnvironmentState,index:Surfaces,crowns:((p:Point)=>Iterable<Crown>)|{grid:Grid<Crown>},
   signal:AbortSignal,committed:()=>number,materialsReady:()=>Promise<void>){
   let city=env.current(),revision=1
   let history=new Film(city.instant,supply(city)),observed=false
@@ -35,7 +37,43 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:(p:Point)=>It
   const report=(key:string)=>{
     if(!failures.has(key)){failures.add(key);console.warn(id,key)}
   }
-  function model(p:Hit,s:Environment,film:Film,exposure=s.exposure,air:GroundAir=s){
+  // A stationary root has a fixed half-metre key and drainage time.
+  // Do not retain the point or hand any cached objects to contributors.
+  type Root={x:number,z:number,key:string,T?:number,seed?:number}
+  const roots=new WeakMap<Hit,Root>()
+  function rootOf(p:Hit){
+    const x=p.x,z=p.z,last=roots.get(p)
+    if(last&&Object.is(last.x,x)&&Object.is(last.z,z))return last
+    const root:Root={x,z,key:ground(x,z)}
+    if(typeof x==='number'&&typeof z==='number')roots.set(p,root)
+    return root
+  }
+  function drying(x:number,z:number,seed:number,root?:Root){
+    if(!root||x!==root.x||z!==root.z||typeof seed!=='number')return retention(distance(x,z,seed))
+    if(root.seed!==seed||root.T===undefined){
+      root.T=retention(distance(x,z,seed))
+      root.seed=seed
+    }
+    return root.T
+  }
+  const invalidCrown=(row:number)=>report('Invalid crown '+row)
+  function throughfall(p:Hit){
+    if(typeof crowns==='function')return transmission(p,crowns(p),p.tree,invalidCrown)
+    const grid=crowns.grid,nearby=grid.around,x=p.x,z=p.z
+    if(nearby!==around)return transmission(p,Reflect.apply(nearby,grid,[x,z,32])??[],p.tree,invalidCrown)
+    // Visit exactly the live cells of Grid.around in the same order.
+    // Carry the product across cells without regrouping the factors.
+    const self=p.tree,s=grid.size
+    let through=1
+    for(let i=Math.floor((x-32)/s);i<=Math.floor((x+32)/s);i++){
+      for(let j=Math.floor((z-32)/s);j<=Math.floor((z+32)/s);j++){
+        const rows=grid.cells.get(i*16384+j)
+        if(rows)through=transmission(p,rows,self,invalidCrown,through)
+      }
+    }
+    return through
+  }
+  function model(p:Hit,s:Environment,film:Film,exposure=s.exposure,air:GroundAir=s,root?:Root){
     observed=true
     const {x,y,z}=p,level=p.level??'ground'
     const face=p.normal&&p.part&&p.owner&&p.code!==undefined&&p.run&&p.triangle?null:index.groundAt(x,z,level)
@@ -44,20 +82,25 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:(p:Point)=>It
     const rest:Vector=p.rest?[...p.rest]:[x,y,z]
     requireValid(rest.length===3&&rest.every(Number.isFinite))
     const code=p.code??face?.code??0
-    const tree=transmission(p,crowns(p),p.tree,row=>report('Invalid crown '+row))
+    const tree=throughfall(p)
     const E=exposure==='unknown'?1:exposure==='inside'||exposure==='covered'?0:tree
     const up=normal[1],A=catchment(E,up),B=E*slope(up)
     const seed=p.seed??(level==='ground'?17:hash(p.owner??source?.owner??level,p.part??source?.part??p.surface??level,p.family??source?.family??''))
-    const T=retention(distance(rest[0],rest[2],seed))
+    const T=drying(rest[0],rest[2],seed,root)
     const downhill=Math.hypot(normal[0],normal[2])||1
     const key=p.surface??s.surface??(level==='ground'?ground(x,z):level+'/'+(p.part??face?.part))
-    const deposits=paths.get(pathKey(key,rest))?.read(film,snow,T,{A,B,up})??
+    const path=paths.size||typeof key!=='string'?paths.get(pathKey(key,rest)):undefined
+    const deposits=path?.read(film,snow,T,{A,B,up})??
       {wetness:film.sample(A,T),...snow.sample(A,B)}
     const frost=A*dawn(s,air)
-    return freeze({key,revision,instant:film.instant,inferred,seed,A,B,rest,world:[x,y,z],normal,level,class:code,
+    // These numeric arrays belong only to the new estimate.
+    const world=[x,y,z],drainage=[normal[0]/downhill,normal[2]/downhill]
+    Object.freeze(rest);Object.freeze(normal);Object.freeze(drainage)
+    if(typeof x==='number'&&typeof y==='number'&&typeof z==='number')Object.freeze(world)
+    return freeze({key,revision,instant:film.instant,inferred,seed,A,B,rest,world,normal,level,class:code,
       owner:p.owner??source?.owner??face?.owner??id,part:p.part??source?.part??face?.part??key,triangle:p.triangle??face?.triangle??null,
       run:p.run??face?.run??null,family:p.family??source?.family??(level.startsWith('deck-')?'wood':families[code]??null),
-      exposure,E,throughfall:tree,crownSource:'inferred',drainage:[normal[0]/downhill,normal[2]/downhill],
+      exposure,E,throughfall:tree,crownSource:'inferred',drainage,
       ...deposits,frost,celsius:s.celsius,dryingSeconds:deposits.wetness*T,T,
       activeOwner:id,provenance:{wetness:'estimate',snowDepthM:snow.rows.at(-1)!.measured?city.origins.snowDepthM:'estimate',ice:'estimate',frost:'estimate'}})
   }
@@ -225,10 +268,10 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:(p:Point)=>It
     coating(p:Hit){
       check()
       if(p.level!=='ground'||!p.normal||!p.part||p.object||p.surface||p.rest)return sample(p)
-      const surface=ground(p.x,p.z)
+      const root=rootOf(p),surface=root.key
       return env.readGround({...p,surface},(s,exposure,air)=>{
         if(s!==city)return
-        const hit=model({...p,surface},s,active,exposure,air)
+        const hit=model({...p,surface},s,active,exposure,air,root)
         const {values}=replacements(hit)
         if(exposure!=='unknown')known.add(surface)
         return {wetness:values.wetness??hit.wetness,snowDepthM:values.snowDepthM??hit.snowDepthM,
