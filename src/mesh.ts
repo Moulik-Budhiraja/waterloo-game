@@ -5,6 +5,7 @@ import {VertexBuffer} from './mesh-vertices.ts'
 import * as T from 'three'
 import type {Pt,Ring} from './geo.ts'
 import {local} from './geo.ts'
+import {BRICK_BAY,PARKING_BAY} from './city-windows.ts'
 
 export type V=[number,number,number]
 export const STONE=2,BRICK=1,GLASS=3,ROOF=4,BARK=5,TILE=6,WOOD=7,LIGHT=8,CARPET=9,WATER=10,PAINT=11,OFFICE=12,SLATS=13,STEEL=14,POSTER=15,SOIL=16,BOARD=17,STACK=18,PANEL=19,PLASTER=20,MARKET=21,UPHOLSTERY=22,TERMINAL=23,BRUSHED=180,ZINC=191
@@ -69,6 +70,12 @@ function batchRadius(p:T.TypedArray,center:T.Vector3){
   let r2=0
   for(let i=0;i<n;i+=step)r2=Math.max(r2,radiusSquared(p,i,Math.min(n,i+step),center))
   return Math.sqrt(r2)
+}
+
+// These surfaces project world coordinates onto the wall. Rounding a normal
+// can shift the bricks or light a different window far from the map origin.
+function projectsWithNormal(kind:number){
+  return kind===GLASS||kind===OFFICE||kind>=BRICK_BAY&&kind<=PARKING_BAY
 }
 
 export class Batch {
@@ -262,7 +269,7 @@ export class Batch {
     const g=new T.BufferGeometry()
     const position=new T.Float32BufferAttribute(this.#vertices?.attribute('positions')??this.positions,3)
     g.setAttribute('position',position)
-    g.setAttribute('normal',batchAttribute(this.#vertices?.attribute('normals')??this.normals,3,compact?'normal':undefined))
+    g.setAttribute('normal',batchAttribute(this.#vertices?.attribute('normals')??this.normals,3,compact&&!this.kinds.some(projectsWithNormal)?'normal':undefined))
     g.setAttribute('color',batchAttribute(this.#vertices?.attribute('colors')??this.colors,3,compact?'color':undefined))
     g.setAttribute('uv',batchAttribute(this.#vertices?.attribute('uvs')??this.uvs,2))
     const surface=this.spans?new T.Uint16BufferAttribute(this.kinds,1):new T.Uint8BufferAttribute(this.kinds,1)

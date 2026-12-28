@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {WebGLAttributes} from 'three/src/renderers/webgl/WebGLAttributes.js'
 import {WebGLGeometries} from 'three/src/renderers/webgl/WebGLGeometries.js'
-import {Batch} from '../src/mesh.ts'
+import {Batch,GLASS,OFFICE,STEEL} from '../src/mesh.ts'
+import {BRICK_BAY,HOUSE_BAY,PARKING_BAY} from '../src/city-windows.ts'
 import {batchAttribute,readBatchAttribute} from '../src/mesh-attributes.ts'
 import {CameraMesh} from '../src/camera-mesh.ts'
 import {stationProps} from '../src/shops-station.ts'
@@ -205,8 +206,31 @@ test('writes, partial GPU updates, clone, copy and serialization work after comp
   assert.deepEqual(structuredClone(packed()),structuredClone(plain))
 })
 
+function opaqueStation(){
+  const b=station()
+  b.kinds=b.kinds.map(k=>k===GLASS||k===OFFICE||k===PARKING_BAY?STEEL:k)
+  return b
+}
+
+test('projected brickwork and window lighting keep the exact normal across uploads',()=>{
+  for(const kind of [BRICK_BAY,HOUSE_BAY,PARKING_BAY,GLASS,OFFICE]){
+    const b=opaqueStation()
+    b.box(2358,4,-1510,9,8,.5,0xdedede,kind,1.14)
+    const mesh=b.mesh(new T.MeshLambertMaterial({vertexColors:true}))
+    for(let i=0;i<2;i++){
+      const r=renderer()
+      r.draw(mesh)
+      assert.deepEqual(r.uploads[1],new Float32Array(b.normals))
+      assert(r.uploads[2] instanceof Uint16Array)
+      mesh.geometry.dispose()
+      assert.equal(r.live.size,0)
+    }
+    mesh.material.dispose()
+  }
+})
+
 test('vertex-coloured Shops batches retain precise lighting and picking across short uploads',()=>{
-  const b=station(),mesh=b.mesh(new T.MeshLambertMaterial({vertexColors:true})),g=mesh.geometry
+  const b=opaqueStation(),mesh=b.mesh(new T.MeshLambertMaterial({vertexColors:true})),g=mesh.geometry
   const {position,normal,color,uv}=g.attributes
   const ray=new T.Raycaster(new T.Vector3(0,12,11),new T.Vector3(0,-1,0))
   const inspect=()=>({
@@ -243,7 +267,7 @@ test('vertex-coloured Shops batches retain precise lighting and picking across s
 })
 
 test('short attributes keep raw aliases, partial edits and copies in the same units',()=>{
-  const b=station(),mesh=b.mesh(new T.MeshLambertMaterial({vertexColors:true}))
+  const b=opaqueStation(),mesh=b.mesh(new T.MeshLambertMaterial({vertexColors:true}))
   const {normal,color}=mesh.geometry.attributes,r=renderer()
   const alias=normal.array
   alias[1]=-314
