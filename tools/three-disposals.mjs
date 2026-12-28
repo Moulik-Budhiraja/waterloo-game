@@ -37,6 +37,42 @@ export function fixturePrograms(source){
     parameters.fixturesOnly = parameters.instancing && material.fixturesOnly?.(object) === true;
     parameters.roomFinishes = material.roomFinishes?.(object) === true;
     $&`)
+  // A transparent pane draws its back then its front. Keep both material
+  // entries and owner compilers, but share the executable when the sources
+  // and all other features match. The only side-dependent shader operation
+  // for these stock normals is a sign change before interpolation.
+  replace('program = programCache.acquireProgram( parameters, programCacheKey );',`
+    if ( material.transparent && ! material.forceSinglePass && ! parameters.doubleSided &&
+         ( parameters.shaderID === 'phong' || parameters.shaderID === 'physical' || parameters.shaderID === 'lambert' ) &&
+         parameters.flipSided === ( material.side === BackSide ) && ! parameters.normalMapObjectSpace &&
+         parameters.index0AttributeName === undefined && ! parameters.glslVersion &&
+         ! ( 'cityBackFace' in parameters.uniforms ) &&
+         ! ( parameters.defines && ( 'USE_NORMALMAP_OBJECTSPACE' in parameters.defines ||
+           'FLIP_SIDED' in parameters.defines || 'cityBackFace' in parameters.defines ) ) &&
+         parameters.vertexShader.includes( '#include <defaultnormal_vertex>' ) &&
+         ! /FLIP_SIDED|cityBackFace/.test( parameters.vertexShader ) &&
+         ! /FLIP_SIDED|cityBackFace|USE_NORMALMAP_OBJECTSPACE/.test( parameters.fragmentShader ) ) {
+      const shared = { ...parameters, flipSided: false };
+      const normal = ShaderChunk.defaultnormal_vertex.replace( /#ifdef FLIP_SIDED([\\s\\S]*?)#endif/g, 'if ( cityBackFace ) { $1 }' );
+      shared.vertexShader = 'uniform bool cityBackFace;\\n' + shared.vertexShader.replace( '#include <defaultnormal_vertex>', normal );
+      const key = 'shared-panes,' + programCache.getProgramCacheKey( shared );
+      program = programCache.acquireProgram( shared, key );
+      program.paneSources ??= { vertex: shared.vertexShader, fragment: shared.fragmentShader };
+    } else {
+      $&
+    }`)
+  replace('if ( preexistingProgram.cacheKey === cacheKey ) {',`
+    const panes = preexistingProgram.paneSources;
+    if ( preexistingProgram.cacheKey === cacheKey && ( ! panes ||
+         ( panes.vertex === parameters.vertexShader && panes.fragment === parameters.fragmentShader ) ) ) {`)
+  // Switching sides must still refresh lights, material uniforms and
+  // textures, even though the program handle now stays the same.
+  replace('if ( state.useProgram( program.program ) ) {',`
+    if ( state.useProgram( program.program ) || ( program.paneSources && program.paneSide !== material.side ) ) {
+      if ( program.paneSources ) {
+        program.paneSide = material.side;
+        p_uniforms.setValue( _gl, 'cityBackFace', material.side === BackSide );
+      }`)
   // The atmosphere pass checks the material suffix to decide when to
   // invalidate a program. Keep the renderer's variant before that suffix.
   replace('array.push( parameters.customProgramCacheKey );',`

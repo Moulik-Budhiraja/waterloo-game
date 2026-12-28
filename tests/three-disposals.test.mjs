@@ -146,6 +146,69 @@ test('adapter rejects an unexpected dependency change',()=>{
   assert.throws(()=>packedUniforms(source.replace('gl.bufferData( gl.UNIFORM_BUFFER, size','gl.bufferData( gl.UNIFORM_BUFFER, bytes')),/block adapter/)
 })
 
+test('transparent panes share one link while keeping side order, uniforms and ownership',()=>{
+  const events=[],d=device(false,events),r=d.renderer,gl=r.getContext()
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(),g=new T.PlaneGeometry()
+  const m=new T.MeshPhongMaterial({transparent:true,side:T.DoubleSide,opacity:.4})
+  const mesh=new T.Mesh(g,m),sides=[],sources=[],draws=[]
+  scene.add(mesh);camera.position.z=4
+  let flip,alpha
+  gl.getProgramParameter=(p,k)=>k===gl.LINK_STATUS?true:k===gl.ACTIVE_UNIFORMS?2:0
+  gl.getActiveUniform=(p,i)=>i?{name:'opacity',type:0x1406,size:1}:{name:'cityBackFace',type:0x8b56,size:1}
+  gl.getUniformLocation=(p,k)=>k
+  gl.uniform1i=(k,v)=>{if(k==='cityBackFace')flip=v}
+  gl.uniform1f=(k,v)=>{if(k==='opacity')alpha=v}
+  gl.shaderSource=(shader,src)=>sources.push(src)
+  gl.drawElements=()=>{
+    draws.push([m.side,flip,alpha])
+    if(m.side===T.BackSide)m.opacity=.6
+  }
+  m.onBeforeCompile=p=>sides.push(p.flipSided)
+  for(let round=0;round<2;round++){
+    if(round){d.lose();d.restore()}
+    events.length=sources.length=draws.length=sides.length=0
+    const version=m.version
+    for(let i=0;i<2;i++){m.opacity=.4;r.render(scene,camera)}
+    assert.deepEqual(sides,[true,false])
+    assert.deepEqual(draws,[[T.BackSide,true,.4],[T.FrontSide,false,.6],[T.BackSide,true,.4],[T.FrontSide,false,.6]])
+    assert.equal(m.side,T.DoubleSide)
+    assert.equal(m.version,version+4)
+    assert.equal(events.filter(e=>e==='l').length,1)
+    assert.equal(r.properties.get(m).programs.size,2)
+    assert.equal(r.info.programs.length,1)
+    assert.equal(r.info.programs[0].usedTimes,2)
+    assert.match(sources[0],/if \( cityBackFace \) \{\s*transformedNormal = - transformedNormal;/)
+    assert.match(sources[0],/if \( cityBackFace \) \{\s*transformedTangent = - transformedTangent;/)
+  }
+  m.dispose()
+  assert.equal(r.info.programs.length,0)
+  assert.equal(d.deletes.filter(k=>k==='Program').length,1)
+  g.dispose();r.dispose()
+})
+
+test('panes with different compiler outputs or object-space normal maps stay separate',()=>{
+  const d=device(),r=d.renderer,scene=new T.Scene(),camera=new T.PerspectiveCamera(),g=new T.PlaneGeometry()
+  camera.position.z=4
+  const texture=new T.Texture()
+  for(const configure of [
+    m=>m.onBeforeCompile=p=>{p.vertexShader='// '+m.side+'\n'+p.vertexShader},
+    m=>m.onBeforeCompile=p=>{p.fragmentShader='// '+m.side+'\n'+p.fragmentShader},
+    m=>m.onBeforeCompile=p=>{p.fragmentShader='#ifdef FLIP_SIDED\n#define OWNER_FLIP\n#endif\n'+p.fragmentShader},
+    m=>m.onBeforeCompile=p=>{p.flipSided=!p.flipSided},
+    m=>m.onBeforeCompile=p=>{p.uniforms.cityBackFace={value:false}},
+    m=>{m.normalMap=texture;m.normalMapType=T.ObjectSpaceNormalMap}
+  ]){
+    const m=new T.MeshStandardMaterial({transparent:true,side:T.DoubleSide})
+    configure(m)
+    scene.clear().add(new T.Mesh(g,m))
+    r.render(scene,camera)
+    assert.equal(r.info.programs.length,2)
+    m.dispose()
+    assert.equal(r.info.programs.length,0)
+  }
+  texture.dispose();g.dispose();r.dispose()
+})
+
 test('one material can switch programs across instanced batches and after context restoration',()=>{
   const d=device(),r=d.renderer,camera=new T.PerspectiveCamera(),scene=new T.Scene()
   const g=new T.BoxGeometry(),m=new T.MeshLambertMaterial(),batch=new T.InstancedMesh(g,m,1)
