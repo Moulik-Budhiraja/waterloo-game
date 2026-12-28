@@ -340,6 +340,79 @@ test('overlapping views share blocks, append only the new row and recover skippe
   }
 })
 
+test('large resident draws can keep a few clipped blocks but never lose a new block or extend a draw range',()=>{
+  const span=64*3,total=160
+  for(const Index of [Uint16BufferAttribute,Uint32BufferAttribute]){
+    const g=new BufferGeometry(),material=new MeshBasicMaterial(),depth=new MeshDepthMaterial()
+    const mesh=new Mesh(g,material),vertices=[],indices=[]
+    rigidSurface(material)
+    // Most blocks are in the centre. Five disappear on a narrow turn.
+    // The first five on the right enter at the same time on a wider turn.
+    for(let i=0;i<total;i++){
+      const x=i===64?160:i>=150?40:i%30===1?-10:i%30===2?20:i%10===3?100:0
+      for(let j=0;j<span;j++){
+        indices.push(indices.length)
+        vertices.push(x+(j%3===1?.4:0),j%3===2?.3:0,0)
+      }
+    }
+    g.setAttribute('position',new Float32BufferAttribute(vertices,3))
+    g.setIndex(new Index(indices,1))
+    const source=g.index.array,camera=new OrthographicCamera(-15,5,5,-5,.1,20)
+    camera.position.z=5;camera.updateMatrixWorld()
+    let resident,writes=0
+    const gl={createBuffer:()=>({}),bindBuffer(){},
+      bufferData(_,array){resident=array.slice();writes++},
+      bufferSubData(_,offset,array,start=0,count=array.length-start){
+        resident.set(array.subarray(start,start+count),offset/array.BYTES_PER_ELEMENT)
+        writes++
+      }}
+    let gpu=WebGLAttributes(gl)
+    const renderer={renderBufferDirect(c,s,geometry){
+      const {start,count}=geometry.drawRange
+      gpu.update(geometry.index,0x8893)
+      return resident.slice(start,start+count)
+    }}
+    clipSurfaces(renderer)
+    function draw(left,right,shader=material,start=0,end=source.length){
+      camera.left=left;camera.right=right;camera.updateProjectionMatrix()
+      g.setDrawRange(start,end-start)
+      const got=renderer.renderBufferDirect(camera,null,g,shader,mesh,null)
+      assert.strictEqual(g.index.array,source)
+      assert.deepEqual(g.drawRange,{start,count:end-start})
+      let required=0,at=0
+      for(let i=start;i<end;i++){
+        const x=vertices[3*i]
+        if(x<left||x>right)continue
+        while(at<got.length&&got[at]<i)at++
+        assert.equal(got[at++],i)
+        required++
+      }
+      assert(got.length<=required+Math.floor(required/12))
+      assert(got[0]>=start&&got.at(-1)<end)
+      assert(got.every((v,i)=>!i||v>got[i-1]&&(!(i%3)||v===got[i-1]+1)))
+      return got
+    }
+    const full=draw(-15,5)
+    const first=writes
+    assert.deepEqual(draw(-5,5),full)
+    assert.equal(writes,first)
+    // A different set of the same size cannot reuse the missing blocks.
+    const east=draw(-5,25)
+    assert.notDeepEqual(east,full)
+    assert(writes>first)
+    draw(-5,45,depth)
+    draw(-5,5,material,3,149*span-6)
+    gpu=WebGLAttributes(gl)
+    draw(-5,5,material,6,143*span-3)
+    draw(-15,45)
+    // A single internal gap can stay inside a contiguous draw.
+    const last=110*span+6
+    assert.deepEqual(draw(-15,105,depth,3,last),source.slice(3,last))
+    assert.deepEqual(draw(-15,105,depth,6,last-3),source.slice(6,last-3))
+    assert.equal(sourceVersion(g.index),0)
+  }
+})
+
 test('joint bounds handle moving limbs, blended poses across the view, shadows and invalid weights',()=>{
   const g=new BufferGeometry(),material=new MeshBasicMaterial(),bones=[new Bone(),new Bone()]
   g.setAttribute('position',new Float32BufferAttribute([0,0,0,1,0,0,0,1,0],3))

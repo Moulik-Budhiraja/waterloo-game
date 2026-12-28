@@ -77,12 +77,36 @@ function blocks(index:ArrayIndex,position:BufferAttribute){
     visit(1,0,leaves*span,63,cover?.mask??0)
     const previous=view.ranges
     if(previous.length===selected.length&&previous.every((v,i)=>v===selected[i]))return
+    let count=0
+    for(let i=0;i<selected.length;i+=2)count+=selected[i+1]-selected[i]
+    // Allow a few out-of-view triangles to keep a large buffer in place.
+    // Never extend the original draw range or drop a selected triangle.
+    if(count>=16384){
+      const extra=Math.floor(count/12)
+      if(view.resident&&view.count>=count&&view.count<=count+extra&&previous[0]>=start&&
+        previous[previous.length-1]<=end&&contains(previous,selected))return
+      const last=selected[selected.length-1]
+      if(selected.length>2&&last-selected[0]<=count+extra){
+        count=last-selected[0]
+        selected.length=2
+        selected[1]=last
+        if(previous.length===2&&previous[0]===selected[0]&&previous[1]===last)return
+      }
+    }
     view.ranges=selected
     selected=previous
     view.resident=false
-    view.count=0
-    for(let j=0;j<view.ranges.length;j+=2)view.count+=view.ranges[j+1]-view.ranges[j]
+    view.count=count
   }
+}
+
+function contains(previous:number[],next:number[]){
+  let j=0
+  for(let i=0;i<next.length;i+=2){
+    while(j<previous.length&&previous[j+1]<=next[i])j+=2
+    if(j===previous.length||previous[j]>next[i]||previous[j+1]<next[i+1])return false
+  }
+  return true
 }
 
 function view(){
