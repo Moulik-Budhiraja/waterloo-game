@@ -8,6 +8,7 @@ import type {Ground} from './height.ts'
 import type {Campus} from './data.ts'
 import {Graphics,URL_BASE} from './graphics.ts'
 import {Surfaces} from './things/ground-surfaces/index.ts'
+import {surveyLand} from './things/ground-surfaces/masks.ts'
 
 const compileSurvey=Surfaces.prototype.compile
 function discard(a:T.TypedArray){
@@ -137,6 +138,7 @@ export class Terrain {
       if(this.pending.get(key)!==promise){texture.dispose();return}
       texture.anisotropy=4
       const mesh=new T.Mesh(this.ground.surfaces?.take(key)??this.shape(i*256,j*256),this.gfx.material(texture))
+      surveyLand(mesh)
       terrainSeams(mesh.material)
       mesh.receiveShadow=true;mesh.renderOrder=-2
       this.group.add(mesh)

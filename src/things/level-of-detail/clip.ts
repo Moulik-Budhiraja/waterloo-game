@@ -1,3 +1,4 @@
+import {armLand} from '../ground-surfaces/masks.ts'
 import {facets,facetVersion} from './facets.ts'
 import {coverage,hiddenContents,occlusion,type Coverage} from './occlusion.ts'
 import {Box3,BufferAttribute,DynamicDrawUsage,Frustum,Matrix4,MeshDepthMaterial,SkinnedMesh,StaticDrawUsage,
@@ -281,10 +282,12 @@ export function clipSurfaces(renderer:WebGLRenderer,lens?:{readonly localContact
     }
     const partial=index.updateRanges.length>0&&index.onUploadCallback===BufferAttribute.prototype.onUploadCallback
     g.setDrawRange(current.start,current.count)
+    let mask:ReturnType<typeof armLand>
     try{
       // Three reads this hint when it creates or restores the GL buffer.
       // The clipped index stream changes as the camera turns.
       if(usage===StaticDrawUsage)index.setUsage(DynamicDrawUsage)
+      mask=armLand(mesh,material,g,s,span,renderer.properties??renderer)
       const result=draw.call(renderer,camera,scene,g,material,o,group)
       if(s.staged&&(!partial||index.updateRanges.length)){
         retainViews(s)
@@ -302,6 +305,7 @@ export function clipSurfaces(renderer:WebGLRenderer,lens?:{readonly localContact
       s.reset=true
       throw error
     }finally{
+      if(mask)mask.sample=undefined
       if(usage===StaticDrawUsage)index.setUsage(usage)
       if(s.packed){
         Object.defineProperty(index,'array',s.descriptor)

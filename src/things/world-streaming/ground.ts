@@ -1,3 +1,4 @@
+import {identifyLand} from '../ground-surfaces/masks.ts'
 import type {Campus,Block,Tree} from '../../data.ts'
 import {LocalScene} from './local.ts'
 import {validReceipt} from '../../custody.ts'
@@ -119,7 +120,8 @@ export class Session{
   private images=new AbortController()
   private warm=new Map<AreaKey,Texture>()
   private async image(world:WorldStreaming,page:Page,signal:AbortSignal){
-    const bytes=await world.payload(page.land,signal)
+    const land={...page.land}
+    const bytes=await world.payload(land,signal)
     const blob=new Blob([bytes],{type:'image/png'})
     bytes.transfer?.(0)
     return world.decode(signal,async()=>{
@@ -129,6 +131,7 @@ export class Session{
         signal.throwIfAborted()
         const texture=new Texture(img)
         texture.needsUpdate=true
+        identifyLand(texture,land.digest)
         return texture
       }finally{URL.revokeObjectURL(url)}
     })

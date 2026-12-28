@@ -96,6 +96,10 @@ async function build(out,view=false,verifyCopy){
   // Supply only the missing wall metadata for the map sheets already
   // loaded on startup. Keep streaming and placement page versions intact.
   const define={}
+  if(existsSync('src/things/ground-surfaces/masks.ts')){
+    const {clearLand}=await import('./land-masks.mjs')
+    define.__CLEAR_LAND__=JSON.stringify(clearLand(out+'/assets/land'))
+  }
   if(existsSync(out+'/assets/astc/manifest.json')){
     const {inventory}=await import('./texture-blocks.mjs')
     define.__TEXTURE_BLOCKS__=JSON.stringify(inventory(out+'/assets'))

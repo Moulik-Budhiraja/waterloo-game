@@ -1,3 +1,4 @@
+import {fieldMask} from './things/ground-surfaces/masks.ts'
 import {pavingMasks} from './paving-rings.ts'
 import {wetReceiver} from './things/wet-reflections-at-night/stage.ts'
 import {fixturesOnly,roomFinishes} from './fixture-surfaces.ts'
@@ -1328,7 +1329,7 @@ export class Graphics {
     const m=new T.MeshLambertMaterial({vertexColors:!control,side:T.FrontSide})
     if(control)Object.assign(m,{uniformsGroups:[this.paving]})
     if(interior)Object.assign(m,{roomFinishes})
-    const mask=control&&{value:control}
+    const mask=control&&fieldMask(m,control)
     const t=this.textures
     m.customProgramCacheKey=()=>control?'fields':interior?'rooms':'built'
     m.onBeforeCompile=s=>{
