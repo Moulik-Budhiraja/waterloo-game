@@ -509,3 +509,78 @@ test('a changed room ceiling invalidates a vertical rain bound even with the sam
   g.load(roots,null,[])
   assert.equal(g.blocked(a,tip,0,0),false)
 })
+
+test('rain hits and held column lists keep the same public faces through mesh edits',()=>{
+  const g=new BufferGeometry()
+  g.setAttribute('position',new Float32BufferAttribute([0,2,0, 2,2,0, 0,2,2, 2,2,2],3))
+  g.setIndex([0,1,2,2,1,3])
+  const slab=new Mesh(g),roots=new Set([slab])
+  slab.name='walk'
+  const map=new Cover(0,0).load(roots,null,[])
+  const p=point(.25,4,.25),q=point(.25,0,.25)
+  const hit=map.first(p,q)
+  const column=map.cells.get(0),list=column.faces
+  assert.equal(hit.face,list[0])
+  assert.equal(hit.face,map.cells.get(100001).faces[0])
+  assert.equal(hit.face.id,'walk/0/0')
+  assert.equal(hit.face.owner,slab.id)
+  assert.deepEqual({...column}.faces,list)
+  assert.equal(new Set(list.flatMap(f=>[f.a,f.b,f.c])).size,6)
+  assert.deepEqual(list[0].b,list[1].b)
+  list[0].b.y++
+  assert.equal(list[1].b.y,2)
+  assert.ok(map.first(p,q).t<hit.t)
+  list[0].b.y--
+
+  const other=panel(1)
+  roots.add(other)
+  map.load(roots,null,[])
+  assert.equal(column.faces,list)
+  assert.equal(list[0],hit.face)
+  assert.ok(list.find(f=>f.owner===other.id).a instanceof Vector3)
+  slab.position.y=1
+  slab.name='raised'
+  map.load(roots,null,[])
+  const raised=map.first(p,q)
+  assert.equal(raised.face.id,'raised/0/0')
+  assert.equal(raised.t,.25)
+  assert.equal(list.find(f=>f.owner===slab.id),raised.face)
+  assert.ok(!list.includes(hit.face))
+  assert.deepEqual(hit.face.b.toArray(),[2,2,0])
+  roots.delete(slab)
+  map.load(roots,null,[])
+  assert.ok(list.every(f=>f.owner===other.id))
+})
+
+test('dense rain surveys preserve exact transformed coordinates until the next revision',()=>{
+  const vertices=[],n=220
+  for(let i=0;i<n;i++){
+    const h=i/1024
+    vertices.push(0,h,0, 1,h,0, 0,h,1)
+  }
+  const g=new BufferGeometry(),position=new Float32BufferAttribute(vertices,3)
+  g.setAttribute('position',position)
+  const m=new Mesh(g),offset=2+2**-32
+  m.position.y=offset
+  const roots=new Set([m]),grid=new Cover(0,0).load(roots,null,[])
+  const top=offset+(n-1)/1024,p=point(.125,3,.125),q=point(.125,1,.125)
+  position.array.fill(0)
+  m.position.y=4
+  assert.equal(grid.top(p.x,p.z),top)
+  const hit=grid.first(p,q)
+  assert.equal(hit.t,(3-top)/2)
+  const list=grid.cells.get(0).faces
+  assert.equal(hit.face,list[n-1])
+  for(let i=0;i<n;i++){
+    const f=list[i],h=offset+i/1024
+    assert.equal(f.id,m.id+'/0/'+i)
+    assert.deepEqual(f.a.toArray(),[0,h,0])
+    assert.deepEqual(f.b.toArray(),[1,h,0])
+    assert.deepEqual(f.c.toArray(),[0,h,1])
+  }
+  position.needsUpdate=true
+  g.computeBoundingBox()
+  grid.load(roots,null,[])
+  assert.equal(grid.first(p,q),null)
+  assert.equal(hit.face.a.y,top)
+})
