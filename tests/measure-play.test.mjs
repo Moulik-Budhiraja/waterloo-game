@@ -28,6 +28,8 @@ test('ordinary play reports frame percentiles and process CPU deltas per frame',
   for(const seed of ['-1','2.5','NaN','4294967296'])assert.throws(()=>options(['--seed',seed]))
   assert.equal(options(['--phone','--night','--route','walk','--frames','60']).frames,60)
   assert.equal(options(['--phone','--shops','--night']).shops,true)
+  assert.throws(()=>options(['--legacy']),/Specify a build/)
+  assert.equal(options(['--legacy','--build','archive']).legacy,true)
 })
 
 test('comparisons reverse the order and report the ratio of means for each resource',async()=>{
@@ -42,12 +44,16 @@ test('comparisons reverse the order and report the ratio of means for each resou
     const value=samples.shift()
     return {revision:root,browser:'chrome',buffer:[1280,720],frames:120,
       cpuMsPerFrame:{total:value},interval:{mean:12},calls:{mean:3},triangles:{mean:500},
+      allocationBytes:{mean:5},updateBytes:{mean:value},bufferBytes:{mean:5+value},
       retained:{usedSize:value,backingStorageSize:12},travel:{cpuMs:{total:2*value},readyMs:9}}
   })
   assert.deepEqual(runs.map(r=>r.revision),['old','new','new','old'])
   assert.deepEqual(summary.cpuMsPerFrame,{before:12,after:3,ratio:4})
   assert.deepEqual(summary.retainedPageBytes,{before:24,after:15,ratio:1.6})
   assert.equal(summary.frameMs.ratio,1)
+  assert.deepEqual(summary.bufferBytes,{before:17,after:8,ratio:17/8})
+  assert.equal(summary.updateBytes.ratio,4)
+  assert.equal(summary.allocationBytes.ratio,1)
   assert.deepEqual(summary.travelCpuMs,{before:24,after:6,ratio:4})
   assert.equal(summary.travelMs.ratio,1)
 })
@@ -55,7 +61,7 @@ test('comparisons reverse the order and report the ratio of means for each resou
 test('a changed build, resolution, simulation or process invalidates a comparison',async()=>{
   for(const [key,value] of Object.entries({
     revision:'later',browser:'another',graphics:{renderer:'other'},buffer:[960,540],simulation:{stepHz:60},
-    cpuMsPerFrame:{total:NaN}
+    cpuMsPerFrame:{total:NaN},legacy:true
   })){
     let i=0
     const run=async root=>({revision:root,browser:'chrome',graphics:{renderer:'one'},buffer:[1280,720],
@@ -93,6 +99,8 @@ for(const hz of [0,30])test('play counts uploaded fields and real frame time wit
     framebufferRenderbuffer(){}
     drawArrays=submit
     drawElementsInstanced=submit
+    bufferData(){}
+    bufferSubData(){}
     texSubImage2D(){}
     texImage2D(){}
     getExtension(){return ext}
@@ -154,8 +162,16 @@ for(const hz of [0,30])test('play counts uploaded fields and real frame time wit
     frames.push(time)
     clock.push(date.now())
     other.drawArrays(4,0,45)
+    other.bufferData(0,4096,0)
     if(visible){
       const otherTarget={}
+      gl.bufferData(0,1024,0)
+      gl.bufferData(0,new Uint8Array(16).subarray(3,8),0)
+      gl.bufferData(0,new Float32Array(8),0,2,3)
+      gl.bufferSubData(0,48,new Uint16Array(10),2,0)
+      gl.bufferSubData(0,0,new DataView(new ArrayBuffer(50),1,23))
+      gl.bufferSubData(0,0,new Float32Array(8),3,2)
+      gl.bufferSubData(0,0,new ArrayBuffer(32))
       gl.drawArrays(4,0,9)
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,face)
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER,otherTarget)
@@ -196,7 +212,10 @@ for(const hz of [0,30])test('play counts uploaded fields and real frame time wit
   assert.equal(draws,15)
   assert.equal(before,5)
   assert.equal(after-before,10)
-  assert.deepEqual(Array.from(rows,r=>({...r})),Array(2).fill({calls:6,triangles:40,interval:15,cubeCalls:3,cubeTriangles:26}))
+  assert.deepEqual(Array.from(rows,r=>({...r})),Array(2).fill({calls:6,triangles:40,interval:15,cubeCalls:3,cubeTriangles:26,
+    allocationBytes:1041,updateBytes:79,bufferBytes:1120}))
+  assert.throws(()=>gl.bufferSubData(0,0,new Float32Array(8),6,3),/buffer range/)
+  assert.throws(()=>gl.bufferData(0,-1,0),/buffer size/)
   // Cover a field uploaded during descent and a late upload after landing.
   // Even a field already present in the viewport must not count as new.
   for(const early of [true,false]){
@@ -239,4 +258,52 @@ for(const hz of [0,30])test('play counts uploaded fields and real frame time wit
   gl.drawElementsInstanced(gl.TRIANGLE_STRIP,7,0,0,1)
   advance()
   await assert.rejects(unsupported,/indexed strip or fan/)
+})
+
+test('a build predating the lighting worker still needs a rendered frame after the map closes',async()=>{
+  let frame,key,change,t=0
+  const overlay={hidden:false}
+  class MutationObserver{
+    constructor(fn){change=fn}
+    observe(){}
+    disconnect(){}
+  }
+  class WebGL2RenderingContext {
+    TRIANGLES=4
+    drawArrays(){}
+    getExtension(){return null}
+  }
+  class HTMLCanvasElement {
+    id='scene'
+    getContext(){return new WebGL2RenderingContext()}
+  }
+  const window={
+    requestAnimationFrame:fn=>{frame=fn},addEventListener:(type,fn)=>{key=fn},
+    readProcesses:()=>Promise.resolve([])
+  }
+  runInNewContext('('+observe+')({legacy:true})',{window,document:{hidden:false,getElementById:()=>overlay},
+    performance:{now:()=>t},HTMLCanvasElement,WebGL2RenderingContext,MutationObserver})
+  const gl=new HTMLCanvasElement().getContext()
+  function game(){
+    if(t!==2)gl.drawArrays(4,0,3)
+    window.requestAnimationFrame(game)
+  }
+  window.requestAnimationFrame(game)
+  window.beginShops()
+  key({code:'Digit2'})
+  frame(++t)
+  overlay.hidden=true
+  change()
+  frame(++t)
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(window.measuredTrip,undefined)
+  frame(++t)
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(window.measuredTrip.mapMs,1)
+  assert.equal(window.measuredTrip.readyMs,3)
+  assert.equal(window.measuredTrip.fieldMs,undefined)
+  const play=window.measurePlay(1)
+  frame(++t)
+  frame(++t)
+  assert.equal((await play).rows[0].triangles,1)
 })

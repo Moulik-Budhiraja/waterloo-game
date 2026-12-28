@@ -54,6 +54,10 @@ The JSON reports the drawing buffer size, frame intervals in milliseconds, submi
 
 Compare runs at the same buffer size. The totals include vehicle reflections. Use `cubeCalls` and `cubeTriangles` to see how much of each total went to the reflection views. CPU milliseconds per frame include Chrome's renderer, browser and other processes. The GPU process figure measures CPU work submitting graphics. Heap readings cover the main page before and after garbage collection. The separate performance budget measures graphics storage and checks recorded play.
 
+For each frame, `bufferBytes` adds the sizes of new WebGL buffer stores (`allocationBytes`) and writes to existing buffers (`updateBytes`) on the scene canvas. This counts repeated writes and allocations that reserve space without copying data. It excludes texture uploads. Read it separately from CPU time, memory in use and physical bus traffic.
+
+To compare archived versions from before the lighting worker, add `--legacy` and specify both build directories. For example, run `node tools/measure-play.mjs --legacy --baseline /path/to/old --build /path/to/new --route turn --step-hz 30 --warmup 120 --frames 240`. Travel ends at the first game frame after the map closes. The command rejects this option for builds with the lighting worker.
+
 ## Reconstruction
 
 [Sources and methods](REFERENCES.md) covers the aerial photography, laser measurements, floor plans, camera matching and sound credits. The survey tools take their original reference files as inputs. The game uses the resulting meshes, maps and fitted measurements. Details and access routes are still being checked against real places.

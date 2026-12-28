@@ -17,10 +17,11 @@ export function options(args){
   const {values:v}=parseArgs({args,options:{
     build:{type:'string'},baseline:{type:'string'},'timeout-ms':{type:'string'},
     phone:{type:'boolean'},night:{type:'boolean'},shops:{type:'boolean'},seed:{type:'string',default:'1'},
-    rain:{type:'boolean'},'step-hz':{type:'string'},
+    rain:{type:'boolean'},'step-hz':{type:'string'},legacy:{type:'boolean'},
     frames:{type:'string',default:'120'},warmup:{type:'string',default:'36'},route:{type:'string',default:'idle'}
   }})
   if(v.baseline==='')throw Error('Expected a baseline build directory')
+  if(v.legacy&&!v.build)throw Error('Specify a build without the lighting worker for --legacy')
   if(v['timeout-ms']!==undefined){
     const ms=v['timeout-ms']
     if(!/^\d+$/.test(ms)||+ms<1||+ms>2147483647)throw Error('Expected a positive timeout in milliseconds')
@@ -73,19 +74,20 @@ export function cpuCosts(before,after,frames){
 // renders, shadow maps and all instances. Optionally advance by the same
 // amount of simulated time per game frame on slow and fast builds. Keep
 // performance.now(), process CPU times and browser pacing in real time.
-export function observe(stepHz=0){
+export function observe(config=0){
+  const {stepHz=0,legacy=false}=typeof config==='number'?{stepHz:config}:config
   let primary,origin,start,stamp,step=0,elapsed=0
   const clock=Date.now
   if(stepHz)Date.now=()=>start===undefined?clock():Math.floor(start+elapsed)
   const proto=HTMLCanvasElement.prototype,get=proto.getContext
-  let installed=false,calls=0,triangles=0,cubeCalls=0,cubeTriangles=0
+  let installed=false,calls=0,triangles=0,cubeCalls=0,cubeTriangles=0,allocationBytes=0,updateBytes=0
   let trip,overlay,unsupported=false
   const atShops=({x,z})=>x<=268.4&&x+96>268.4&&z<=-239.2&&z+96> -239.2
   // A completed worker can still be superseded before its page is used.
   // Match the transferred buffer to the actual WebGL upload on the scene.
   const pages=new WeakMap()
   window.appliedFields=0
-  window.Worker=class extends Worker {
+  if(!legacy)window.Worker=class extends Worker {
     constructor(url,options){
       super(url,options)
       if(new URL(url,location.href).pathname==='/assets/things/ambient-light-and-occlusion/worker.js'){
@@ -100,7 +102,29 @@ export function observe(stepHz=0){
     const gl=get.apply(this,args)
     if(installed||this.id!=='scene'||!(gl instanceof WebGL2RenderingContext))return gl
     installed=true
-    for(const key of ['texImage2D','texSubImage2D']){
+    // Source offsets and lengths count elements, unlike the destination
+    // byte offset. A zero length selects the rest of the source view.
+    const bytes=(data,start=0,length=0)=>{
+      if(typeof data==='number'){
+        if(!Number.isSafeInteger(data)||data<0)throw Error('Invalid buffer size')
+        return data
+      }
+      const width=data.BYTES_PER_ELEMENT??1
+      const remaining=data.byteLength-start*width
+      const n=length?length*width:remaining
+      if(!Number.isSafeInteger(start)||!Number.isSafeInteger(length)||start<0||n<0||n>remaining)throw Error('Invalid buffer range')
+      return n
+    }
+    const allocate=gl.bufferData,update=gl.bufferSubData
+    gl.bufferData=function(target,source,usage,start,length){
+      allocationBytes+=bytes(source,start,length)
+      return allocate.apply(this,arguments)
+    }
+    gl.bufferSubData=function(target,offset,source,start,length){
+      updateBytes+=bytes(source,start,length)
+      return update.apply(this,arguments)
+    }
+    if(!legacy)for(const key of ['texImage2D','texSubImage2D']){
       const upload=gl[key]
       gl[key]=function(...args){
         const result=upload.apply(this,args)
@@ -180,7 +204,7 @@ export function observe(stepHz=0){
   window.requestAnimationFrame=function(fn){
     const run=time=>{
       running=fn
-      calls=triangles=cubeCalls=cubeTriangles=0
+      allocationBytes=updateBytes=calls=triangles=cubeCalls=cubeTriangles=0
       if(stepHz&&primary===fn){
         elapsed=++step*1000/stepHz
         time=origin+elapsed
@@ -216,7 +240,8 @@ export function observe(stepHz=0){
     overlay=document.getElementById('overlay')
     if(overlay.hidden)throw Error('Expected an open map')
     observeFrame=()=>{
-      if(!triangles||trip?.mapMs==null||trip.fieldMs==null||!atShops(window.fieldOrigin))return
+      if(!triangles||trip?.mapMs==null)return
+      if(!legacy&&(trip.fieldMs==null||!atShops(window.fieldOrigin)))return
       const {mapMs,fieldMs,start}=trip,readyMs=performance.now()-start
       overlay=trip=observeFrame=undefined
       return window.readProcesses().then(after=>{window.measuredTrip={mapMs,fieldMs,readyMs,after}},
@@ -225,7 +250,7 @@ export function observe(stepHz=0){
   }
   window.measurePlay=async(frames,record=false)=>{
     if(!installed||window.walk||document.hidden)throw Error('Expected a visible game on its regular clock')
-    if(!window.appliedFields)throw Error('No lighting field uploaded')
+    if(!legacy&&!window.appliedFields)throw Error('No lighting field uploaded')
     if(observeFrame)throw Error('Already measuring a game')
     const rows=[]
     let loop,last,before,firstStep
@@ -260,7 +285,8 @@ export function observe(stepHz=0){
           })
           return
         }
-        rows.push({interval:now-last,calls,triangles,cubeCalls,cubeTriangles})
+        rows.push({interval:now-last,calls,triangles,cubeCalls,cubeTriangles,
+          allocationBytes,updateBytes,bufferBytes:allocationBytes+updateBytes})
         last=now
         if(rows.length===frames){
           observeFrame=undefined
@@ -276,8 +302,10 @@ export function observe(stepHz=0){
 
 export const failedMessage=(type,text)=>type==='error'||type==='warning'&&/ambient-light-and-occlusion|No surface progress/i.test(text)
 
-async function measure(root,{frames,warmup,timeoutMs,phone=false,night=false,shops=false,rain=false,stepHz=0,seed,route}){
-  const revision=createHash('sha256').update(readFileSync(join(root,'main.js'))).digest('hex')
+async function measure(root,{frames,warmup,timeoutMs,phone=false,night=false,shops=false,rain=false,stepHz=0,seed,route,legacy=false}){
+  const bundle=readFileSync(join(root,'main.js'))
+  if(legacy&&bundle.includes('ambient-light-and-occlusion'))throw Error('Cannot use --legacy with the lighting worker')
+  const revision=createHash('sha256').update(bundle).digest('hex')
   const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{
     env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
   let browser
@@ -311,7 +339,7 @@ async function measure(root,{frames,warmup,timeoutMs,phone=false,night=false,sho
       return r.fulfill({json:{clock,stale:false,report:{source:'CYKF',time:clock,...weather,direction:230}}})
     })
     await page.exposeFunction('readProcesses',processes)
-    await page.addInitScript(observe,stepHz)
+    await page.addInitScript(observe,{stepHz,legacy})
     const start=performance.now()
     // Very slow reference builds can spend minutes compiling the first
     // scene. Only relax the test driver's wait, never the game's timers.
@@ -323,9 +351,9 @@ async function measure(root,{frames,warmup,timeoutMs,phone=false,night=false,sho
       return document.body.classList.contains('ready')
     },undefined,{timeout:wait(120000)})
     const startupMs=performance.now()-start
-    await page.waitForFunction(()=>window.appliedFields>0,undefined,{timeout:wait(60000)})
+    if(!legacy)await page.waitForFunction(()=>window.appliedFields>0,undefined,{timeout:wait(60000)})
       .catch(()=>{throw Error(errors.join('\n')||'No lighting field reached the scene')})
-    const lightingMs=performance.now()-start
+    const lightingMs=legacy?undefined:performance.now()-start
     let travel
     if(shops){
       await page.click('#map')
@@ -338,7 +366,7 @@ async function measure(root,{frames,warmup,timeoutMs,phone=false,night=false,sho
       // uploaded. Wait for the 96 m field covering the Shops landing.
       // Older builds can spend over a minute restarting this bake.
       const done=await page.waitForFunction(()=>window.measuredTrip||window.tripError,undefined,{timeout:wait(180000)})
-        .catch(()=>{throw Error(errors.join('\n')||'No lighting field at Shops')})
+        .catch(()=>{throw Error(errors.join('\n')||(legacy?'No game frame at Shops':'No lighting field at Shops'))})
       const result=await done.jsonValue()
       if(typeof result==='string')throw Error(result)
       const {after,...times}=result
@@ -373,9 +401,9 @@ async function measure(root,{frames,warmup,timeoutMs,phone=false,night=false,sho
       return {renderer:gl.getParameter(debug?.UNMASKED_RENDERER_WEBGL??gl.RENDERER),
         astc:gl.getSupportedExtensions()?.includes('WEBGL_compressed_texture_astc')??false}
     })
-    const fields=['interval','calls','triangles','cubeCalls','cubeTriangles']
+    const fields=['interval','calls','triangles','cubeCalls','cubeTriangles','allocationBytes','updateBytes','bufferBytes']
     const summary=Object.fromEntries(fields.map(k=>[k,distribution(rows.map(r=>r[k]))]))
-    return {revision,browser:browser.version(),graphics,viewport,buffer:size,phone,night,shops,rain,seed,route,frames,warmup,simulation,startupMs,lightingMs,travel,
+    return {revision,browser:browser.version(),graphics,viewport,buffer:size,phone,night,shops,rain,seed,route,frames,warmup,simulation,legacy,startupMs,lightingMs,travel,
       cpuMsPerFrame:cpuCosts(before,after,frames),...summary,heap,retained}
   }finally{
     try{await browser?.close()}finally{
@@ -394,7 +422,7 @@ export async function compare(baseline,candidate,opts,run=measure){
   for(const root of [baseline,candidate,candidate,baseline]){
     const result=await run(root,opts)
     if(runs.length){
-      for(const key of ['browser','graphics','viewport','buffer','phone','night','shops','rain','seed','route','frames','warmup','simulation'])
+      for(const key of ['browser','graphics','viewport','buffer','phone','night','shops','rain','seed','route','frames','warmup','simulation','legacy'])
         if(!isDeepStrictEqual(result[key],runs[0][key]))throw Error('Changed '+key+' during comparison')
     }
     runs.push(result)
@@ -410,6 +438,7 @@ export async function compare(baseline,candidate,opts,run=measure){
   const summary={
     cpuMsPerFrame:pair(r=>r.cpuMsPerFrame.total),frameMs:pair(r=>r.interval.mean),
     calls:pair(r=>r.calls.mean),triangles:pair(r=>r.triangles.mean),
+    allocationBytes:pair(r=>r.allocationBytes.mean),updateBytes:pair(r=>r.updateBytes.mean),bufferBytes:pair(r=>r.bufferBytes.mean),
     retainedPageBytes:pair(r=>r.retained.usedSize+r.retained.backingStorageSize)
   }
   if(opts.shops){
