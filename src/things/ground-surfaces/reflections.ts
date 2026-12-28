@@ -15,6 +15,52 @@ function ordinary(t:T.Texture){
   t.magFilter===T.LinearFilter&&t.wrapS===T.ClampToEdgeWrapping&&t.wrapT===T.ClampToEdgeWrapping
 }
 
+// A tile's geometry also owns contacts and streaming lifetimes. Never
+// dispatch its dispose event for an upload. Three installs one cleanup
+// listener per WebGLGeometries instance. Identify it on a private, empty
+// mesh during the existing probe and require that exact listener on a
+// tile before freeing this renderer's VAOs, attributes and index.
+function uploads(){
+ type Release=Parameters<T.BufferGeometry['addEventListener']>[1]
+ let checked=false,release:Release|undefined
+ function identify(copy:T.Mesh){
+  if(checked)return
+  checked=true
+  const g=new T.BufferGeometry(),marker=new T.Mesh(g,new T.MeshBasicMaterial({visible:false}))
+  const add=g.addEventListener.bind(g)
+  let registrations=0
+  g.addEventListener=(type,listener)=>{
+   add(type,listener)
+   if(type==='dispose')release=++registrations===1?listener as Release:undefined
+  }
+  marker.frustumCulled=false
+  marker.layers.enableAll()
+  copy.add(marker)
+  return ()=>{
+   copy.remove(marker)
+   g.dispose()
+   marker.material.dispose()
+  }
+ }
+ function drop(mesh:T.Mesh){
+  const g=mesh.geometry
+  if(!release||!g.hasEventListener('dispose',release)||!mesh.parent||g.userData.extra==null||!g.index)return
+  // writeGround gives each tile four private attributes and an index.
+  // Do not invalidate another mesh's bindings if a variant shares them.
+  const fields=Object.values(g.attributes)
+  if(fields.length!==4||!g.attributes.surface||!g.attributes.normal||fields.some(a=>!(a instanceof T.BufferAttribute)))return
+  const own=new Set<unknown>([g.index,...fields])
+  let shared=false
+  mesh.parent.traverse(other=>{
+   if(shared||other===mesh||!('geometry' in other)||!(other.geometry instanceof T.BufferGeometry))return
+   const h=other.geometry
+   shared=own.has(h.index)||Object.values(h.attributes).some(a=>own.has(a))
+  })
+  if(!shared)release.call(g,{type:'dispose',target:g})
+ }
+ return {identify,drop,reset(){checked=false;release=undefined}}
+}
+
 // The vehicle camera sees terrain behind the player. Keep levels 2 through 10
 // only when the same UVs, derivatives and filtering gave exactly the same
 // samples on all six faces. Every other camera still uses the original image.
@@ -44,7 +90,8 @@ export function reflectionMasks(renderer:T.WebGLRenderer,terrain:{tiles:Readonly
  const properties=(o:T.Texture|T.Material)=>renderer.properties.get(o) as Properties
  const uploaded=(t:T.Texture)=>renderer.properties.has(t)&&!!properties(t).__webglTexture
  const views=cube.children.map(c=>({camera:c as T.Camera,view:new T.Matrix4(),projection:new T.Matrix4(),layers:0}))
- const candidates=new Set<Saved>()
+ const candidates=new Set<Saved>(),buffers=uploads()
+ const pending=views.map(()=>new T.Frustum())
  const frustum=new T.Frustum(),matrix=new T.Matrix4(),box=new T.Box3()
  let tried=new WeakSet<T.Texture>(),disposed=false
 
@@ -99,9 +146,10 @@ export function reflectionMasks(renderer:T.WebGLRenderer,terrain:{tiles:Readonly
    copy.matrixWorldNeedsUpdate=true
    copy.layers.mask=mesh.layers.mask
    const calls=renderer.info.render.calls
+   const detach=buffers.identify(copy)
    gl.beginQuery(gl.ANY_SAMPLES_PASSED,query)
    try{for(const {camera} of views)renderer.render(copy,camera)}
-   finally{gl.endQuery(gl.ANY_SAMPLES_PASSED)}
+   finally{gl.endQuery(gl.ANY_SAMPLES_PASSED);detach?.()}
    const program=properties(test).currentProgram
    if(gl.isContextLost()||renderer.info.render.calls<=calls||!program||program.diagnostics?.runnable===false)return
 
@@ -132,6 +180,7 @@ export function reflectionMasks(renderer:T.WebGLRenderer,terrain:{tiles:Readonly
    }
    // The faces using this mask and the comparison have the full image.
    // Three can upload it again immediately if any subsequent view needs it.
+   buffers.drop(mesh)
    texture.dispose()
    candidates.add(entry)
    texture.addEventListener('dispose',entry.release)
@@ -170,13 +219,18 @@ export function reflectionMasks(renderer:T.WebGLRenderer,terrain:{tiles:Readonly
    v.layers=v.camera.layers.mask
   }
  }
- function collect(eye:T.PerspectiveCamera,remaining?:T.Frustum){
+ function collect(eye:T.PerspectiveCamera,first=views.length){
+  for(let i=first;i<views.length;i++){
+   const {camera}=views[i]
+   pending[i].setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),
+    T.WebGLCoordinateSystem,camera.reversedDepth)
+  }
   eye.updateMatrixWorld()
   frustum.setFromProjectionMatrix(matrix.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse))
-  for(const tile of terrain.tiles.values()){
+  next:for(const tile of terrain.tiles.values()){
    const {texture,mesh}=tile
    if(tried.has(texture)||!ordinary(texture)||!uploaded(texture))continue
-   if(remaining?.intersectsObject(mesh))continue
+   for(let i=first;i<pending.length;i++)if(pending[i].intersectsObject(mesh))continue next
    const uniform=properties(mesh.material).uniforms?.maskTex
    if(uniform?.value!==texture)continue
    const g=mesh.geometry
@@ -203,22 +257,21 @@ export function reflectionMasks(renderer:T.WebGLRenderer,terrain:{tiles:Readonly
    if(moved())reset()
   }
   // CubeCamera binds each face after the preceding render has returned.
-  // Before the last one uploads new tiles, retire the masks outside its
-  // frustum. Use Three's object test, including the full bounding sphere.
+  // After both X faces and before the final face, retire only tiles
+  // outside every remaining view using Three's full sphere test.
   const bind=renderer.setRenderTarget
   let early=false
   const between:typeof bind=function(next,face,level){
-   if(next===target&&face===5&&!level&&renderer.setRenderTarget===between&&renderer.getRenderTarget()===target&&
-     renderer.getActiveCubeFace()===4&&!renderer.getActiveMipmapLevel()&&
+   if(next===target&&(face===2||face===5)&&!level&&renderer.setRenderTarget===between&&renderer.getRenderTarget()===target&&
+     renderer.getActiveCubeFace()===face-1&&!renderer.getActiveMipmapLevel()&&
      !disposed&&!gl.isContextLost()&&cube.coordinateSystem===renderer.coordinateSystem&&
      !gl.getQuery(gl.ANY_SAMPLES_PASSED,gl.CURRENT_QUERY)){
     renderer.setRenderTarget=bind
+    if(early&&moved())reset()
     early=true
     remember()
-    const last=views[5].camera
-    const remaining=new T.Frustum().setFromProjectionMatrix(
-     matrix.multiplyMatrices(last.projectionMatrix,last.matrixWorldInverse),T.WebGLCoordinateSystem,last.reversedDepth)
-    collect(eye,remaining)
+    collect(eye,face)
+    if(face===2&&renderer.setRenderTarget===bind)renderer.setRenderTarget=between
    }
    bind.call(renderer,next,face,level)
   }
@@ -248,6 +301,7 @@ export function reflectionMasks(renderer:T.WebGLRenderer,terrain:{tiles:Readonly
   // this context. Their source images stay with the terrain tiles.
   for(const {texture} of terrain.tiles.values())if(ordinary(texture)&&uploaded(texture))texture.dispose()
   tried=new WeakSet()
+  buffers.reset()
   test.dispose()
   probe.dispose()
  }
@@ -256,6 +310,7 @@ export function reflectionMasks(renderer:T.WebGLRenderer,terrain:{tiles:Readonly
   disposed=true
   renderer.domElement.removeEventListener('webglcontextlost',lost)
   target.removeEventListener('dispose',dispose)
+  buffers.reset()
   reset()
   test.dispose()
   probe.dispose()

@@ -2,6 +2,12 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
 import {WebGLProperties} from 'three/src/renderers/webgl/WebGLProperties.js'
+import {WebGLAttributes} from 'three/src/renderers/webgl/WebGLAttributes.js'
+import {WebGLGeometries} from 'three/src/renderers/webgl/WebGLGeometries.js'
+import {WebGLObjects} from 'three/src/renderers/webgl/WebGLObjects.js'
+import {WebGLBindingStates} from 'three/src/renderers/webgl/WebGLBindingStates.js'
+import {clipSurfaces,rigidSurface,sourceVersion} from '../src/things/level-of-detail/clip.ts'
+import {Faces} from '../src/things/ground-surfaces/faces.ts'
 import {Graphics} from '../src/graphics.ts'
 import {Motors} from '../src/motors.ts'
 import {reflectionMasks} from '../src/things/ground-surfaces/reflections.ts'
@@ -311,4 +317,189 @@ test('discard an early comparison if the last view moves or the draw fails',()=>
   assert(f.released.includes(f.uploaded[1]))
   f.masks.dispose()
  }
+})
+
+test('a finished side tile can retire before the vertical faces, and a later projection change invalidates it',()=>{
+ for(const change of [false,true]){
+  const f=faces(),render=f.renderer.render
+  f.sky.rotation.y=Math.PI/2
+  f.renderer.render=function(mesh,camera){
+   if(mesh===f.tile.mesh&&camera===f.sky.children[3]&&change)f.sky.children[4].projectionMatrix.elements[0]*=.9
+   render.call(this,mesh,camera)
+  }
+  f.render()
+  assert.deepEqual(f.events,['draw0','draw1','probe0','probe1','probe2','probe3','probe4','probe5','drop','draw2','draw3','draw4','draw5'])
+  assert.equal(f.queries.size,change?0:1)
+  assert.equal(f.uniform.value,f.image)
+  assert.equal(f.renderer.setRenderTarget,f.bind)
+  f.masks.dispose()
+ }
+})
+
+// Use Three's own upload, binding and disposal managers. Only the GL
+// calls are recorded so the test can inspect VAO bindings and GPU bytes.
+function storage(){
+ const info={memory:{geometries:0},render:{frame:0}},buffers=new Set(),vaos=new Set()
+ let bound,vao,creates=0
+ const gl={
+  ARRAY_BUFFER:1,ELEMENT_ARRAY_BUFFER:2,FLOAT:3,UNSIGNED_SHORT:4,UNSIGNED_BYTE:5,INT:6,UNSIGNED_INT:7,
+  getParameter:()=>16,
+  createBuffer(){const b={};buffers.add(b);creates++;return b},
+  deleteBuffer(b){assert(buffers.delete(b))},
+  bindBuffer(t,b){assert(buffers.has(b));bound=b;if(t===2)vao.index=b},
+  bufferData(t,a){bound.data=a.slice()},
+  bufferSubData(t,offset,a,start=0,count=a.length-start){bound.data.set(a.subarray(start,start+count),offset/a.BYTES_PER_ELEMENT)},
+  createVertexArray(){const a={slots:[]};vaos.add(a);return a},
+  bindVertexArray(a){vao=a},
+  deleteVertexArray(a){assert(vaos.delete(a))},
+  enableVertexAttribArray(){},vertexAttribPointer(i){vao.slots[i]=bound}
+ }
+ const attributes=WebGLAttributes(gl),bindings=WebGLBindingStates(gl,attributes)
+ const objects=WebGLObjects(gl,WebGLGeometries(gl,attributes,info,bindings),attributes,info)
+ const renderer={renderBufferDirect(camera,scene,g,m,mesh){
+  const names=Object.keys(g.attributes)
+  const program={id:m.id,getAttributes:()=>Object.fromEntries(names.map((name,location)=>[name,{location,locationSize:1}]))}
+  bindings.setup(mesh,m,program,g,g.index)
+  assert(vaos.has(vao)&&buffers.has(vao.index))
+  for(const [i,name] of names.entries()){
+   assert(buffers.has(vao.slots[i]))
+   assert.deepEqual(vao.slots[i].data,g.attributes[name].array)
+  }
+  const {start,count}=g.drawRange
+  return vao.index.data.slice(start,start+count)
+ }}
+ clipSurfaces(renderer)
+ return {sizes:()=>[info.memory.geometries,buffers.size,vaos.size],created:()=>creates,
+  draw(mesh,camera,m=mesh.material){
+   mesh.updateMatrixWorld()
+   camera.updateMatrixWorld()
+   const view=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+   let visible=false
+   mesh.traverse(o=>{
+    if(o instanceof T.Mesh&&(!o.frustumCulled||view.intersectsObject(o))){
+     objects.update(o)
+     if(o===mesh)visible=true
+    }
+   })
+   info.render.frame++
+   if(visible&&m)return renderer.renderBufferDirect(camera,null,mesh.geometry,m,mesh,null)
+  }}
+}
+
+function terrainStorage(){
+ const f=faces(),{mesh}=f.tile,g=mesh.geometry
+ g.copy(new T.PlaneGeometry(256,256,64,64).rotateX(-Math.PI/2).translate(0,-1,384))
+ g.setAttribute('surface',new T.Uint8BufferAttribute(new Uint8Array(g.attributes.position.count),1))
+ g.userData.extra=1
+ rigidSurface(mesh.material)
+ new T.Group().add(mesh)
+ const render=f.renderer.render
+ let gpu=storage()
+ f.renderer.render=function(object,camera){
+  gpu.draw(object,camera)
+  return render.call(this,object,camera)
+ }
+ return {...f,gpu,g,mesh,replace(){return gpu=storage()}}
+}
+
+test('the probe releases only its own terrain upload and all its VAOs, preserving contacts and packed draws',()=>{
+ const f=terrainStorage(),{mesh,g,gpu}=f,other=storage()
+ const contacts=new Faces(g),live=new Map([['key',contacts]]),staged=new Map(live)
+ contacts.retireWithGeometry(live,'key')
+ contacts.retireWithGeometry(staged,'key')
+ let retired=0
+ g.addEventListener('dispose',()=>retired++)
+ const raw=g.index.array,original=raw.slice(),revision=sourceVersion(g.index)
+ const view=x=>{
+  const c=new T.OrthographicCamera(-8,8,80,-80,.1,200)
+  c.up.set(0,0,-1)
+  c.position.set(x,70,384)
+  c.lookAt(x,-1,384)
+  return c
+ }
+ const left=view(-75),right=view(75),depth=new T.MeshDepthMaterial()
+ const a=other.draw(mesh,left),b=gpu.draw(mesh,right,depth)
+ assert(a.length&&b.length&&b.length<raw.length)
+ assert.notDeepEqual(a,b)
+ assert.deepEqual(gpu.draw(mesh,left),a)
+ assert(g.index.version>0)
+ f.render()
+ assert.deepEqual(gpu.sizes(),[0,0,0])
+ assert.deepEqual(other.sizes(),[1,5,1])
+ assert.equal(retired,0)
+ for(const map of [live,staged])assert.equal(map.get('key'),contacts)
+ // The cropped actor pass may visit a terrain mesh in projectObject
+ // and then remove it from the opaque list before binding the index.
+ g.attributes.surface.setX(0,3)
+ g.attributes.surface.needsUpdate=true
+ gpu.draw(mesh,left,null)
+ assert.deepEqual(gpu.sizes(),[1,4,0])
+ assert.deepEqual(gpu.draw(mesh,right,depth),b)
+ assert.deepEqual(gpu.draw(mesh,left),a)
+ assert.deepEqual(other.draw(mesh,left),a)
+ f.render()
+ assert.equal(f.drawn.at(-1),f.uploaded[1])
+ const allocated=gpu.created()
+ for(let i=0;i<12;i++){
+  f.render()
+  assert.deepEqual(gpu.draw(mesh,right,depth),b)
+  assert.deepEqual(gpu.draw(mesh,left),a)
+  assert.deepEqual(gpu.sizes(),[1,5,2])
+  assert.equal(gpu.created(),allocated)
+ }
+ assert.equal(g.index.array,raw)
+ assert.deepEqual(raw,original)
+ assert.equal(sourceVersion(g.index),revision)
+ assert.equal(retired,0)
+ g.dispose()
+ assert.equal(retired,1)
+ assert.deepEqual(gpu.sizes(),[0,0,0])
+ assert.deepEqual(other.sizes(),[0,0,0])
+ assert.equal(staged.size+live.size,0)
+ f.masks.dispose()
+})
+
+test('an attribute or index shared with another terrain mesh keeps its bindings',()=>{
+ for(const name of ['index','position','uv','surface','normal']){
+  const f=terrainStorage(),h=new T.BufferGeometry()
+  if(name==='index')h.setIndex(f.g.index)
+  else h.setAttribute(name,f.g.attributes[name])
+  const alias=new T.Mesh(h,f.mesh.material)
+  f.mesh.parent.add(name==='uv'?new T.Group().add(alias):alias)
+  f.render()
+  assert.deepEqual(f.gpu.sizes(),[1,5,2])
+  f.g.dispose()
+  assert.deepEqual(f.gpu.sizes(),[0,0,0])
+  f.masks.dispose()
+ }
+})
+
+test('a restored context can retire the new upload without invoking a stale renderer or user callback',()=>{
+ const f=terrainStorage(),{g}=f
+ let disposed=0
+ g.addEventListener('dispose',()=>disposed++)
+ const old=[]
+ let gpu=f.gpu
+ for(let i=0;i<4;i++){
+  f.render()
+  assert.deepEqual(gpu.sizes(),[0,0,0])
+  f.render()
+  assert.deepEqual(gpu.sizes(),[1,5,1])
+  f.gl.lost=true
+  f.renderer.domElement.dispatchEvent(new Event('webglcontextlost'))
+  f.queries.clear()
+  f.renderer.properties.dispose()
+  old.push(gpu)
+  gpu=f.replace()
+  f.gl.lost=false
+  f.renderer.domElement.dispatchEvent(new Event('webglcontextrestored'))
+ }
+ f.render()
+ assert.deepEqual(gpu.sizes(),[0,0,0])
+ assert.equal(disposed,0)
+ for(const state of old)assert.deepEqual(state.sizes(),[1,5,1])
+ g.dispose()
+ for(const state of old)assert.deepEqual(state.sizes(),[0,0,0])
+ assert.equal(disposed,1)
+ f.masks.dispose()
 })
