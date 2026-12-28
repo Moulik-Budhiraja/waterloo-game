@@ -1,3 +1,6 @@
+import {WebGLTextures} from 'three/src/renderers/webgl/WebGLTextures.js'
+import {WebGLProperties} from 'three/src/renderers/webgl/WebGLProperties.js'
+import {WebGLUtils} from 'three/src/renderers/webgl/WebGLUtils.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {createCanvas,loadImage} from '@napi-rs/canvas'
@@ -89,4 +92,96 @@ test('terrain and wall variants use one sampler per set of compatible surfaces',
     release()
     material.dispose()
   }
+})
+
+// A fresh set of Three's texture properties models a restored WebGL context.
+function upload(texture,inspect){
+  const gl={TEXTURE_2D_ARRAY:35866,RGBA:6408,UNSIGNED_BYTE:5121,SRGB8_ALPHA8:35907,
+    createTexture:()=>({}),deleteTexture(){},pixelStorei(){},texParameteri(){},generateMipmap(){}}
+  const ext={has:()=>false}
+  const state={bindTexture(){},activeTexture(){},texStorage3D(){},
+    texSubImage3D(...args){inspect(args.at(-1))}}
+  const info={memory:{textures:0}}
+  const textures=new WebGLTextures(gl,ext,state,WebGLProperties(),{maxTextureSize:4096},WebGLUtils(gl,ext),info)
+  textures.setTexture2DArray(texture,0)
+  assert.equal(info.memory.textures,1)
+}
+
+test('full uploads and context restores keep exact RGBA layers without the source canvases',t=>{
+  canvas(t)
+  const source=createCanvas(256,256),ctx=source.getContext('2d')
+  const samples=ctx.createImageData(256,256)
+  for(let i=0;i<65536;i++){
+    const value=i%2048
+    samples.data.set([value&255,value>>8,42,255],i*4)
+  }
+  ctx.putImageData(samples,0,0)
+  const other=createCanvas(256,256)
+  const first=map(source),second=map(other)
+  first.flipY=second.flipY=false
+  const texture=surfaceLayers(first,second)
+  source.width=other.width=1
+  let calls=0
+  for(let i=0;i<3;i++)upload(texture,bytes=>{
+    calls++
+    assert.equal(bytes.byteLength,samples.data.byteLength*2)
+    assert.deepEqual(bytes.subarray(0,samples.data.length),new Uint8Array(samples.data.buffer))
+    assert.ok(bytes.subarray(samples.data.length).every(b=>b===0))
+  })
+  assert.equal(calls,3)
+  texture.dispose()
+})
+
+test('a pre-upload reader, edit or replacement keeps its original upload identity',t=>{
+  canvas(t)
+  const texture=surfaceLayers(map(createCanvas(256,256)))
+  const view=texture.image.data
+  view[1]=55
+  upload(texture,bytes=>assert.equal(bytes,view))
+  assert.equal(texture.image.data,view)
+  assert.equal(view[1],55)
+  texture.dispose()
+  const changed=surfaceLayers(map(createCanvas(256,256)))
+  upload(changed,()=>{})
+  const replacement=new Uint8Array(256*256*4).fill(30)
+  changed.image.data=replacement
+  changed.needsUpdate=true
+  upload(changed,bytes=>assert.equal(bytes,replacement))
+  assert.equal(changed.image.data,replacement)
+  changed.dispose()
+})
+
+test('high-colour images and custom upload callbacks keep ordinary writable pixel arrays',t=>{
+  canvas(t)
+  const image=createCanvas(256,256),ctx=image.getContext('2d')
+  const changed=surfaceLayers(map(image))
+  let uploaded
+  changed.onUpdate=t=>{uploaded=t.image.data}
+  upload(changed,()=>{})
+  assert.equal(changed.image.data,uploaded)
+  changed.dispose()
+  const many=ctx.createImageData(256,256)
+  for(let i=0;i<65536;i++)many.data.set([i&255,i>>8,0,255],i*4)
+  ctx.putImageData(many,0,0)
+  const texture=surfaceLayers(map(image))
+  assert.equal(texture.onUpdate,null)
+  const data=texture.image.data
+  upload(texture,bytes=>assert.equal(bytes,data))
+  assert.equal(texture.image.data,data)
+  texture.dispose()
+})
+
+test('allocating storage without uploading pixels preserves any existing reader',t=>{
+  canvas(t)
+  const texture=surfaceLayers(map(createCanvas(256,256)))
+  const view=texture.image.data
+  view[1]=41
+  texture.source.dataReady=false
+  upload(texture,()=>assert.fail('unexpected pixel upload'))
+  assert.equal(view[1],41)
+  assert.equal(texture.image.data,view)
+  texture.source.dataReady=true
+  texture.needsUpdate=true
+  upload(texture,bytes=>assert.equal(bytes,view))
+  texture.dispose()
 })
