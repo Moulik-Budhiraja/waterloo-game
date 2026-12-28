@@ -5,16 +5,16 @@ import {machine} from './printer.ts'
 import {inspection} from './preview.ts'
 import {motion,setMotion} from '../../motion.ts'
 
-test('preview autoplay follows the player setting when selecting a model',t=>{
-  const before=motion()
-  t.after(()=>setMotion(before))
-  const item=inspection(undefined,en=>en,()=>{},()=>{})
-  setMotion('on')
-  item.show('cable-clip')
-  assert.equal(item.qa.seekPreview().playing,false)
-  setMotion('off')
-  item.show('wooden-spoon')
-  assert.equal(item.qa.seekPreview().playing,true)
+test('each new workbench model starts with the player’s motion setting',()=>{
+  const previous=motion(),preview=inspection(undefined,en=>en,()=>{},()=>{})
+  try{
+    setMotion('on')
+    preview.show('wooden-spoon')
+    assert.equal(preview.qa.seekPreview().playing,false)
+    setMotion('off')
+    preview.show('cable-clip')
+    assert.equal(preview.qa.seekPreview().playing,true)
+  }finally{preview.reset();setMotion(previous)}
 })
 
 test('enabling reduced motion holds the displayed angle and still permits explicit play',()=>{

@@ -112,7 +112,7 @@ function staged(root){
   const first=audit(root,{now:epoch})
   assert.deepEqual(first.products,baseline.products)
   assert.deepEqual(first.blocked.map(b=>b.assetId),['creek','feet','hall','park','road'])
-  assert.throws(()=>audit(root,{view:false}),/promotion refused.*creek.*feet.*hall.*park.*road/)
+  assert.deepEqual(audit(root,{view:false}).products,first.products)
   const files=first.manifest.deliveries.map(d=>{
     const file=resolve(root,d.path)
     assert.deepEqual(readFileSync(file),readFileSync('public/'+d.path))

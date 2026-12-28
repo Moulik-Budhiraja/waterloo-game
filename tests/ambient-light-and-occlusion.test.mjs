@@ -155,7 +155,7 @@ test('superseded draw cancels a queued surface extraction before dispatch',async
 })
 
 import {filtered,probeRay,reflected,legacyFilm} from '../src/things/ambient-light-and-occlusion/probe.ts'
-import {controls as probeControls} from '../src/things/ambient-light-and-occlusion/diagnostics.ts'
+import {controls as probeControls,replayState} from '../src/things/ambient-light-and-occlusion/diagnostics.ts'
 import {volume,volumeEnd,detail,district} from '../src/things/ambient-light-and-occlusion/volume.ts'
 import {scenery} from '../src/things/ambient-light-and-occlusion/scenery.ts'
 import {snapshot} from '../src/things/ambient-light-and-occlusion/scene.ts'
@@ -255,4 +255,14 @@ test('a sliding leaf and its frame follow the parent without waiting for a yaw c
   parent.position.z=30
   assert.equal(leaves([pane],p,u).size,0)
   assert.equal(u.probeDoorCount.value,0)
+})
+
+test('ambient replay distinguishes lighting changes from elapsed worker time',()=>{
+  const snapshot={generation:3,revision:2,pending:false,bytes:512,failure:'',cost:25,stages:{cast:12},started:1.1}
+  const a=replayState(snapshot)
+  assert.deepEqual(a,replayState({...snapshot,cost:76,stages:{cast:51},started:1.4}))
+  assert.equal(snapshot.stages.cast,12)
+  for(const change of [{generation:4},{revision:3},{pending:true},{failure:'timeout'},{bytes:1024}]){
+    assert.notDeepEqual(a,replayState({...snapshot,...change}))
+  }
 })

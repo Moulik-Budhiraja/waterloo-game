@@ -1,4 +1,6 @@
 import {test} from 'node:test'
+import {runInNewContext} from 'node:vm'
+import {prime} from '../../../src/things/capture-harness/browser.mjs'
 import assert from 'node:assert/strict'
 import {validate,select,parse} from './schema.mjs'
 import feature,{registerCapture} from '../../../src/things/capture-harness/thing.ts'
@@ -64,4 +66,33 @@ test('compare serialized snapshots at trace precision and report the first diffe
  assert.equal(difference({x:1},{x:1.000001},'start').field,'start.x')
  assert.deepEqual(difference({close:{rgba:'a'}},{close:{rgba:'b'}},'cameras'),
   {field:'cameras.close.rgba',expected:'a',actual:'b'})
+})
+
+test('capture waits for rooms and then the lighting worker before recording the next boundary',async()=>{
+ const window={fetch(){},addEventListener(){}}
+ const document={addEventListener(){},fonts:{ready:Promise.resolve()}}
+ const live=new Map()
+ runInNewContext('('+prime+')(quad)',{window,document,quad,performance:{},Event:class {},
+   localStorage:{setItem(){}},walk:{rooms:{live},terrain:{pending:new Map()}}})
+ await window.__take.drain()
+ const room=Promise.withResolvers(),layer=Promise.withResolvers(),worker=Promise.withResolvers()
+ live.set('shop',{ready:room.promise})
+ live.set('floor',{layers:[{ready:layer.promise}]})
+ let started=false,finished=false
+ window.ambientQA={drain(){started=true;return worker.promise}}
+ const frame=window.__take.drain().then(()=>{finished=true})
+ await new Promise(resolve=>setImmediate(resolve))
+ assert.equal(started,false)
+ room.resolve()
+ await new Promise(resolve=>setImmediate(resolve))
+ assert.equal(started,false)
+ layer.resolve()
+ await new Promise(resolve=>setImmediate(resolve))
+ assert.equal(started,true)
+ assert.equal(finished,false)
+ worker.resolve()
+ await frame
+ assert.equal(finished,true)
+ window.ambientQA.drain=async()=>{throw Error('worker failed')}
+ await assert.rejects(window.__take.drain(),/worker failed/)
 })

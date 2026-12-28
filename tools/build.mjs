@@ -73,13 +73,13 @@ async function build(out,view=false,verifyCopy){
   // The standalone view fixture copies only this bundler and a minimal shell.
   if(existsSync('src/things')||existsSync('package.json'))
     (await import('./things/localized-text-system/inventory.mjs')).report()
-  mkdirSync(out+'/assets',{recursive:true})
-  copyFileSync('node_modules/three/examples/fonts/LICENSE',out+'/assets/helvetiker-license.txt')
   if(!view){
-    verifyCopy=await checkCampus(out)
-    cpSync('public',out,{recursive:true,force:true})
+    verifyCopy=await checkCampus(join(out,'..'))
+    copyPublic(out,process.platform==='darwin'?clonePublic:null)
   }
   verifyCopy?.(out)
+  mkdirSync(out+'/assets',{recursive:true})
+  copyFileSync('node_modules/three/examples/fonts/LICENSE',out+'/assets/helvetiker-license.txt')
   copyFileSync('REFERENCES.md',out+'/assets/sources.txt')
   copyFileSync('node_modules/three/LICENSE',out+'/assets/three-license.txt')
   for (const [face,wt] of [['inter',600],['inter',700],['barlow-condensed',700]]){

@@ -1,7 +1,7 @@
 import {fieldDoors,leaves} from './doors.ts'
 import {geometryKey} from './geometry-key.ts'
 import {referenceCube} from './cube.ts'
-import {controls as reflectionControls} from './diagnostics.ts'
+import {controls as reflectionControls,replayState} from './diagnostics.ts'
 import type {Atmosphere} from '../sky-and-atmosphere/service.ts'
 import type {install,Hit} from '../surface-weather-layer/service.ts'
 import type {NightLights} from '../night-light-rendering/index.ts'
@@ -475,14 +475,9 @@ export default {
         observe:state,
         dispose(){restoreDetail?.();restoreDetail=undefined;delayed=undefined;mode='active';debug=0;fault='';inputs={};fixture=null;Reflect.deleteProperty(window,'ambientQA')}
       }
-      // The replay trace is deterministic. Real worker and submission times
-      // stay available through ambientQA for the separate timing passes.
-      function observation(){
-        const {cost,stages,started,...value}=state()
-        return value
-      }
-      const unregister=registerCapture(id,{...adapter,observe:observation,
-        prepare(params){adapter.prepare(params);return observation()}})
+      const unregister=registerCapture(id,{...adapter,
+        observe:()=>replayState(state()),
+        prepare:params=>replayState(adapter.prepare(params))})
       Object.assign(window,{ambientQA:{...service,...adapter,reflectionControls,
         async drain(){
           // Wait only in paused evidence captures. The next normal draw

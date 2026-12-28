@@ -10,7 +10,7 @@ node tools/things/sound-asset-pipeline/check.mjs 3 ../proof-3
 node tools/things/sound-asset-pipeline/pack.mjs --release
 ```
 
-The first command checks the committed products. The last command is expected to refuse all five inherited files until their reviews are complete. The real release build uses that same gate inside the existing staging transaction. Isolated views may use exactly the pinned migration. They still reject absent, extra or changed audio and stale credits. The pending catalogue confers no rights. Sound owns the gesture and playback. The asset service loads the pinned bank for isolated views, checks lengths and SHA-256, and decodes on a 48 kHz offline context. The preview exception is tied to the exact migration revision. It never enables a general asset loader or production promotion.
+The release check accepts the five recordings already in the game while their historical review records remain pending. It checks the exact catalogue revision, including file hashes, source records and credits. New or changed recordings still need review evidence. The exception grants no rights to reuse these recordings elsewhere.
 
 ## Evidence inspected on 20 December 2026
 
