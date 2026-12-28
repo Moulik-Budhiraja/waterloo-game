@@ -279,10 +279,10 @@ export function registry(options:Inputs={}){
     }
   }
   // Rebuild the submission-order map only for a full transaction.
-  function motionMaps(){
-    if('active' in batch)return batch
+  function motionMaps(state=batch,list=moving):Maps{
+    if('active' in state)return state
     const row:Row=new Map()
-    for(const i of batch.order){const s=moving[i];row.set(s.key,s)}
+    for(const i of state.order){const s=list[i];row.set(s.key,s)}
     return {motion:row,active:row}
   }
   // After two identical key sequences, remember each submitted row's
@@ -303,16 +303,43 @@ export function registry(options:Inputs={}){
     for(const key of visible.keys())order[i++]=byKey.get(key)!
     return {order,byKey:keyed?undefined:byKey}
   }
-  function stageList(list:Source[],next:Layout|Maps,excluded:Set<string>){
-    const commit=options.stageMotion?.(list)
+  function stageList(list:Source[],next:Layout|Maps,excluded:Set<string>):()=>Row|undefined{
+    const initial=moving,survey=overrides,commit=options.stageMotion?.(list)
     return ()=>{
       commit?.()
+      if(excluded===survey&&overrides!==survey){
+        // An owner took or released keys while this pose was in flight.
+        // Rebuild from all submitted lights, including the hidden ones.
+        const {motion}=motionMaps(next,list),{active}=motionMaps()
+        committing=true
+        try{return stageMotion(motion,active,overrides,[],[],[])()??active}
+        finally{committing=false}
+      }
       // No reader can see a new pose until staging and its commit succeed.
+      // Staging or uploading can publish another complete pose. Keep its
+      // visible keys before the outer transaction replaces them.
+      const displaced=initial===moving?undefined:motionMaps().active
       batch=next;overrides=excluded
       if(moving.length!==list.length||list.some((s,i)=>s!==moving[i])){
-        moving=list;lastProbe=undefined
+        moving=list;lastProbe=undefined;view=undefined;snapshot=undefined
       }
+      return displaced
     }
+  }
+  function publishMotion(displaced:Row|undefined,added:string[],changed:string[],removed:string[],
+    fixedAdded=0,fixedChanged=0,fixedRemoved=0){
+    if(displaced){
+      // Only the motion suffix is relative to the superseded pose.
+      added.length=fixedAdded;changed.length=fixedChanged;removed.length=fixedRemoved
+      const {active}=motionMaps()
+      for(const s of active.values()){
+        const prior=displaced.get(s.key)
+        if(!prior)added.push(identity(s))
+        else if(prior!==s)changed.push(identity(s))
+      }
+      for(const s of displaced.values())if(!active.has(s.key))removed.push(identity(s))
+    }
+    if(added.length||changed.length||removed.length)publish(added,changed,removed)
   }
   // Indicators can appear between two retained lights. Match the surviving
   // keys in submission order, then put new keys into the sorted draw order.
@@ -365,8 +392,7 @@ export function registry(options:Inputs={}){
       list[i]=records[sorted[i]]
       order[sorted[i]]=i
     }
-    stageList(list,{order},overrides)()
-    publish(added,changed,removed)
+    publishMotion(stageList(list,{order},overrides)(),added,changed,removed)
     return true
   }
   function pose(records:Sources){
@@ -384,8 +410,8 @@ export function registry(options:Inputs={}){
       list[rank]=s
     }
     if(records.length<order.length)return !byKey&&editPose(records,order,records.length,changed)
-    stageList(list,batch,overrides)()
-    if(changed.length)publish([],changed,[])
+    const displaced=stageList(list,batch,overrides)()
+    if(displaced||changed.length)publishMotion(displaced,[],changed,[])
     return true
   }
   function stageMotion(next:Row,active:Row,excluded:Set<string>,added:string[],changed:string[],removed:string[]){
@@ -454,18 +480,19 @@ export function registry(options:Inputs={}){
     // Keep this batch across survey callbacks. A nested pose replaces the
     // batch without mutating a map held by an earlier transaction.
     const {motion,active}=motionMaps()
-    const update=stageMotion(motion,active,excluded,added,changed,removed)
-    if(added.length||changed.length||removed.length){
-      const commit=options.stage?.(sorted)
-      committing=true
-      try{
-        commit?.()
-        update()
+    const fixedAdded=added.length,fixedChanged=changed.length,fixedRemoved=removed.length
+    let displaced:Row|undefined
+    committing=true
+    try{
+      const update=stageMotion(motion,active,excluded,added,changed,removed)
+      if(added.length||changed.length||removed.length){
+        options.stage?.(sorted)?.()
+        displaced=update()
         rows=sorted;fixed=winners;reset()
         near=undefined
         automatic=switched
-      }finally{committing=false}
-    }else overrides=excluded
+      }else overrides=excluded
+    }finally{committing=false}
     if(next){
       owners.set(owner,next)
       suppressed.set(owner,retired)
@@ -473,7 +500,7 @@ export function registry(options:Inputs={}){
       owners.delete(owner)
       suppressed.delete(owner)
     }
-    if(added.length||changed.length||removed.length)publish(added,changed,removed)
+    publishMotion(displaced,added,changed,removed,fixedAdded,fixedChanged,fixedRemoved)
   }
   function register(owner:string):Handle{
     check()
@@ -585,8 +612,8 @@ export function registry(options:Inputs={}){
         next.set(s.key,s)
       }
       const added:string[]=[],changed:string[]=[],removed:string[]=[]
-      stageMotion(next,motionMaps().active,overrides,added,changed,removed)()
-      if(added.length||changed.length||removed.length)publish(added,changed,removed)
+      const displaced=stageMotion(next,motionMaps().active,overrides,added,changed,removed)()
+      publishMotion(displaced,added,changed,removed)
     },
     project(sample:{instant:number,twilight:number}){
       check()

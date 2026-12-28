@@ -309,3 +309,130 @@ test('an edited pose respects hidden keys and preserves a nested commit on uploa
   assert.equal(host.face(b.key),undefined)
   host.stop()
 })
+
+test('a nested motion notice cannot leave an older pose in a subscriber snapshot',()=>{
+  for(const during of ['stage','commit'])for(const repeat of [1,3]){
+    let nested
+    function replace(){
+      if(!nested)return
+      const pose=nested
+      nested=undefined
+      host.motion(pose)
+    }
+    const host=registry({stageMotion(){
+      if(during==='stage')replace()
+      return ()=>{if(during==='commit')replace()}
+    }})
+    const {service}=host,first=mobile('bus','head',1,{gate:'owner'}),other=mobile('bus','head',40,{gate:'owner'})
+    for(let i=0;i<repeat;i++)host.motion([first])
+    const before=service.current(),events=[]
+    service.subscribe('watch',change=>{
+      events.push({change,snapshot:service.current(),visible:keys(service.query(area,'waterloo'))})
+    })
+    nested=[other]
+    host.motion([first])
+    assert.equal(host.face(first.key),first)
+    assert.equal(service.current().sources[0],first)
+    assert.deepEqual(keys(service.query(area,'waterloo')),[first.key])
+    assert.equal(events.length,2)
+    assert.equal(events[0].snapshot.sources[0],other)
+    assert.deepEqual(events[0].visible,[])
+    assert.deepEqual(events[1].change,{revision:before.revision+2,added:[],changed:['bus/head'],removed:[]})
+    assert.equal(events[1].snapshot,service.current())
+    assert.deepEqual(events[1].visible,[first.key])
+    host.motion([first])
+    assert.equal(events.length,2)
+    host.stop()
+  }
+})
+
+test('insertions and removals compare to the last committed pose, including nested turn signals',()=>{
+  const a=mobile('car','a'),b=mobile('car','b'),c=mobile('car','c'),d=mobile('car','d')
+  for(const during of ['stage','commit'])for(const same of [true,false]){
+    let run
+    function apply(){const action=run;run=undefined;action?.()}
+    const host=registry({stageMotion(){
+      if(during==='stage')apply()
+      return ()=>{if(during==='commit')apply()}
+    }})
+    const events=[],{service}=host
+    service.subscribe('test',change=>events.push({change,snapshot:service.current()}))
+    for(const insert of [true,false]){
+      const before=insert?[c,a]:[c,b,a],after=insert?[c,b,a]:[c,a]
+      host.motion(before)
+      host.motion(before)
+      events.length=0
+      run=()=>host.motion(same?after:[c,d])
+      host.motion(after)
+      assert.equal(events.length,same?1:2)
+      const {snapshot,change}=events.at(-1)
+      assert.equal(snapshot,service.current())
+      assert.deepEqual(keys(snapshot.sources),after.map(s=>s.key).sort())
+      assert.deepEqual(change.changed,[])
+      assert.deepEqual(change.added,same?(insert?['car/b']:[]):(insert?['car/b','car/a']:['car/a']))
+      assert.deepEqual(change.removed,same?(insert?[]:['car/b']):['car/d'])
+      assert.equal(host.face(d.key),undefined)
+    }
+    host.stop()
+  }
+})
+
+test('a survey published during a pose can hide or release a moving light',()=>{
+  for(const during of ['stage','commit'])for(const repeat of [1,3]){
+    let run,drawn
+    function apply(){const action=run;run=undefined;action?.()}
+    const host=registry({stageMotion(list){
+      if(during==='stage')apply()
+      return ()=>{if(during==='commit')apply();drawn=keys(list)}
+    }})
+    const first=mobile('bus','head',0,{gate:'owner'}),last=mobile('bus','head',7,{gate:'owner'})
+    const {service}=host,owner=service.register('survey'),events=[]
+    for(let i=0;i<repeat;i++)host.motion([first])
+    service.subscribe('test',change=>events.push({change,snapshot:service.current()}))
+    run=()=>owner.replace(0,[fixture('desk',9,{key:first.key,gate:'owner'})])
+    host.motion([last])
+    assert.equal(host.face(first.key).owner,'survey')
+    assert.deepEqual(drawn,[])
+    assert.deepEqual(service.current().sources.map(s=>s.owner),['survey'])
+    assert.deepEqual(keys(service.query(area,'waterloo')),[first.key])
+    assert.equal(events.length,1)
+    assert.deepEqual(events[0].change.removed,['bus/head'])
+    run=()=>owner.dispose()
+    host.motion([first])
+    assert.equal(host.face(first.key),first)
+    assert.deepEqual(drawn,[first.key])
+    assert.equal(events.length,3)
+    assert.equal(events[1].snapshot.sources[0],last)
+    assert.equal(events[2].snapshot.sources[0],first)
+    assert.deepEqual(events[2].change.changed,['bus/head'])
+    host.stop()
+  }
+})
+
+test('nested vehicle updates retain the survey notice and report only the displaced moving keys',()=>{
+  for(const step of ['prepare','upload','motion']){
+    let run
+    function apply(name){if(step===name){const action=run;run=undefined;action?.()}}
+    const host=registry({
+      stage(){apply('prepare');return ()=>apply('upload')},
+      stageMotion(){return ()=>apply('motion')}
+    })
+    const a=mobile('bus','a'),b=mobile('bus','b'),c=mobile('bus','c')
+    const {service}=host,survey=service.register('survey'),events=[]
+    survey.replace(0,[fixture('old'),fixture('lane')])
+    host.motion([b,a]);host.motion([b,a])
+    service.subscribe('watch',change=>events.push({change,snapshot:service.current()}))
+    run=()=>host.motion([c,a])
+    survey.replace(1,[fixture('lane',1),fixture('new',0,{key:a.key})])
+    assert.equal(events.length,2)
+    const {added,changed,removed}=events[1].change
+    assert.deepEqual(added,['survey/new','bus/b'])
+    assert.deepEqual(changed,['survey/lane'])
+    assert.deepEqual(removed,['survey/old','bus/c','bus/a'])
+    assert.deepEqual(keys(events[0].snapshot.sources),[a.key,c.key,'lane','old'])
+    assert.deepEqual(keys(service.current().sources),[b.key,'lane',a.key])
+    assert.equal(host.face(a.key).owner,'survey')
+    assert.equal(host.face(c.key),undefined)
+    host.stop()
+  }
+})
