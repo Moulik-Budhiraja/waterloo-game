@@ -32,8 +32,8 @@ function fixture(capacity=6,cube){
   const renderer={getRenderTarget:()=>target,renderBufferDirect(...args){output(...args)}}
   const streams=plantViews({layers:[[{bark,crown,radius}]]},grass)
   bindInstances(renderer,scene,eye,streams,undefined,cube)
-  const prepare=(camera=eye,buffer=null)=>{
-    target=buffer
+  const prepare=(camera=eye,buffer=null,clear=true)=>{
+    target=buffer;renderer.autoClear=clear
     scene.updateMatrixWorld();camera.updateMatrixWorld()
     scene.onBeforeRender(renderer,scene,camera,buffer)
   }
@@ -167,6 +167,18 @@ test('each cropped reflection uses its own plant and wind rows without affecting
   assert.ok(clipped>230&&shown>20)
   flow.setXY(1,17,-5);flow.needsUpdate=true
   face(cube.children[5])
+  // Keep the same camera and crop. The previous rows must never leak
+  // into a partial refresh that reuses the stationary street.
+  let visits=0
+  for(const s of streams){
+    const prior=s.prepare
+    s.prepare=(...args)=>{visits++;prior(...args)}
+  }
+  prepare(cube.children[5],target,false);gpu.upload()
+  draw(gpu.check(all),cube.children[5])
+  assert.equal(visits,0)
+  face(cube.children[5])
+  assert.equal(visits,streams.length)
   prepare(cube.children[5],null);gpu.upload()
   draw(gpu.check(all),cube.children[5])
   prepare();gpu.upload()

@@ -182,7 +182,9 @@ export function bindInstances(renderer:T.WebGLRenderer,world:T.Scene,eye:T.Camer
     // Use the face's current, cropped projection for the entire plant.
     if(c!==eye&&(!reflections||c.parent!==reflections))return
     prepared=casting=undefined
-    if(c!==eye&&r.getRenderTarget()!==reflections?.renderTarget)return
+    // When we restore a face instead of clearing it, the draw list
+    // drops the opaque plants. Avoid rebuilding and uploading their rows.
+    if(c!==eye&&(!r.autoClear||r.getRenderTarget()!==reflections?.renderTarget))return
     if(!control.enabled||world.overrideMaterial||r.xr?.isPresenting||'isArrayCamera' in c)return
     prepare(c,streams)
     if(c===eye&&shadows&&sun&&light&&r.shadowMap.enabled&&sun.castShadow&&sun.visible&&
