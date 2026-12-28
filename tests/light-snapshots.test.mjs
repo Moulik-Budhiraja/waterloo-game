@@ -516,6 +516,57 @@ test('a failed correction restores the last committed survey and an unrelated su
   }
 })
 
+test('a vehicle submitted while restoring a survey survives the failed update',()=>{
+  for(const during of ['prepare','commit']){
+    const {binding,batch}=lighting()
+    const a=mobile('car','a',1),b=mobile('car','b',32)
+    let run,empty=0
+    const host=registry({stage:binding.stage,stageMotion(list){
+      const attempt=list.length?0:++empty
+      if(attempt===3&&during==='prepare')host.motion([b])
+      const upload=binding.stageMotion(list)
+      return ()=>{
+        const apply=run;run=undefined;apply?.()
+        if(attempt===2)throw Error('rejected correction')
+        if(attempt===3&&during==='commit')host.motion([b])
+        upload()
+      }
+    }})
+    const owner=host.service.register('survey')
+    host.motion([a])
+    run=()=>owner.replace(0,[fixture('desk',9,{key:a.key})])
+    assert.throws(()=>host.motion([mobile('car','a',7)]),/rejected correction/)
+    assert.deepEqual(keys(host.service.current().sources),[b.key,a.key])
+    assert.deepEqual(binding.active(),['survey/desk','car/b'])
+    assert.equal(batch.geometry.getAttribute('position').getX(0),32)
+    assert.equal(batch.geometry.drawRange.count,1)
+    host.stop();binding.suspend()
+  }
+})
+
+test('a rejected vehicle upload rolls back the fixed page and permits the same revision again',()=>{
+  const {binding,batch}=lighting()
+  let refuse=false
+  const host=registry({stage:binding.stage,stageMotion(list){
+    const upload=binding.stageMotion(list)
+    return ()=>{if(refuse)throw Error('refused');upload()}
+  }})
+  const owner=host.service.register('survey'),a=mobile('car','a',1)
+  owner.replace(0,[fixture('lamp')])
+  host.motion([a])
+  const before=host.service.current(),replace=()=>owner.replace(1,[fixture('desk',7,{key:a.key})])
+  refuse=true
+  assert.throws(replace,/refused/)
+  assert.equal(host.service.current(),before)
+  assert.deepEqual(binding.active(),['survey/lamp','car/a'])
+  assert.equal(batch.geometry.drawRange.count,1)
+  refuse=false
+  replace()
+  assert.deepEqual(binding.active(),['survey/desk'])
+  assert.equal(batch.geometry.drawRange.count,0)
+  host.stop();binding.suspend()
+})
+
 test('listeners can submit a different pose while the glow buffer or lighting texture retires',()=>{
   for(const page of [false,true]){
     const {binding,batch}=lighting()

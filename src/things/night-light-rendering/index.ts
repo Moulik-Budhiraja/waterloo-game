@@ -303,6 +303,18 @@ export function registry(options:Inputs={}){
     for(const key of visible.keys())order[i++]=byKey.get(key)!
     return {order,byKey:keyed?undefined:byKey}
   }
+  // During recovery the last published pose wins. A submission made by
+  // preparation already reached the screen. One made during the write
+  // may have been overwritten, so present its current list again.
+  function restoreMotion(){
+    let pose:Sources
+    do{
+      pose=moving
+      const upload=options.stageMotion?.(pose)
+      if(pose!==moving)return
+      upload?.()
+    }while(pose!==moving)
+  }
   // Only a new survey that changes which submitted keys are visible
   // invalidates the staged draw. Recheck before and after an upload.
   function reconcile(next:Layout|Maps,list:Source[],uploaded:boolean){
@@ -317,7 +329,7 @@ export function registry(options:Inputs={}){
       }catch(error){
         // The interrupted upload can have overwritten a nested commit.
         // Roll back to the last published pose, never the rejected one.
-        if(uploaded)options.stageMotion?.(moving)?.()
+        if(uploaded)restoreMotion()
         throw error
       }finally{committing=false}
     }
@@ -513,8 +525,16 @@ export function registry(options:Inputs={}){
         update=stageMotion(current.motion,current.active,excluded,added,changed,removed)
       }
       if(added.length||changed.length||removed.length){
-        options.stage?.(sorted)?.()
-        displaced=update()
+        const commit=options.stage?.(sorted)
+        commit?.()
+        try{
+          displaced=update()
+        }catch(error){
+          // The moving upload failed after the fixed page was installed.
+          // Mount the still-published survey before returning the error.
+          if(commit)options.stage?.(rows)?.()
+          throw error
+        }
         rows=sorted;fixed=winners;reset()
         near=undefined
         automatic=switched
