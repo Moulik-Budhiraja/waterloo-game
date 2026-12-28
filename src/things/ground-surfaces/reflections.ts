@@ -130,7 +130,7 @@ export function reflectionMasks(renderer:T.WebGLRenderer,terrain:{tiles:Readonly
      small.dispose()
     }
    }
-   // The first capture and comparison have already submitted the full image.
+   // The faces using this mask and the comparison have the full image.
    // Three can upload it again immediately if any subsequent view needs it.
    texture.dispose()
    candidates.add(entry)
@@ -158,41 +158,25 @@ export function reflectionMasks(renderer:T.WebGLRenderer,terrain:{tiles:Readonly
  function reset(){
   for(const entry of candidates)entry.release()
  }
- function capture(eye:T.PerspectiveCamera,draw:()=>void){
-  if(disposed||!gl.createQuery||gl.isContextLost()||renderer.xr.enabled||renderer.info.autoReset||
-    renderer.getRenderTarget()||target!==cube.renderTarget||target.width!==side||target.height!==side||
-    target.samples||target.scissorTest||!target.viewport.equals(probe.viewport)||cube.activeMipmapLevel||
-    cube.parent||cube.children.length!==6||views.some(({camera},i)=>cube.children[i]!==camera)||
-    gl.getQuery(gl.ANY_SAMPLES_PASSED,gl.CURRENT_QUERY)){
-   reset()
-   return draw()
-  }
-  if(candidates.size){
-   cube.updateMatrixWorld()
-   if(cube.coordinateSystem!==renderer.coordinateSystem||
-    views.some(({camera,view,projection,layers})=>!view.equals(camera.matrixWorldInverse)||
-    !projection.equals(camera.projectionMatrix)||camera.layers.mask!==layers))reset()
-  }
-  try{
-   for(const entry of candidates){
-    if(!matches(entry)){entry.release();continue}
-    entry.uniform.value=entry.small
-   }
-   draw()
-  }finally{
-   for(const {uniform,original} of candidates)uniform.value=original
-  }
-  if(disposed||gl.isContextLost())return
+ function moved(){
+  return cube.coordinateSystem!==renderer.coordinateSystem||
+   views.some(({camera,view,projection,layers},i)=>cube.children[i]!==camera||
+    !view.equals(camera.matrixWorldInverse)||!projection.equals(camera.projectionMatrix)||camera.layers.mask!==layers)
+ }
+ function remember(){
   for(const v of views){
    v.view.copy(v.camera.matrixWorldInverse)
    v.projection.copy(v.camera.projectionMatrix)
    v.layers=v.camera.layers.mask
   }
+ }
+ function collect(eye:T.PerspectiveCamera,remaining?:T.Frustum){
   eye.updateMatrixWorld()
   frustum.setFromProjectionMatrix(matrix.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse))
   for(const tile of terrain.tiles.values()){
    const {texture,mesh}=tile
    if(tried.has(texture)||!ordinary(texture)||!uploaded(texture))continue
+   if(remaining?.intersectsObject(mesh))continue
    const uniform=properties(mesh.material).uniforms?.maskTex
    if(uniform?.value!==texture)continue
    const g=mesh.geometry
@@ -204,6 +188,58 @@ export function reflectionMasks(renderer:T.WebGLRenderer,terrain:{tiles:Readonly
    tried.add(texture)
    compare(tile,uniform)
   }
+ }
+ function capture(eye:T.PerspectiveCamera,draw:()=>void){
+  if(disposed||!gl.createQuery||gl.isContextLost()||renderer.xr.enabled||renderer.info.autoReset||
+    renderer.getRenderTarget()||target!==cube.renderTarget||target.width!==side||target.height!==side||
+    target.samples||target.scissorTest||!target.viewport.equals(probe.viewport)||cube.activeMipmapLevel||
+    cube.parent||cube.children.length!==6||views.some(({camera},i)=>cube.children[i]!==camera)||
+    gl.getQuery(gl.ANY_SAMPLES_PASSED,gl.CURRENT_QUERY)){
+   reset()
+   return draw()
+  }
+  if(candidates.size){
+   cube.updateMatrixWorld()
+   if(moved())reset()
+  }
+  // CubeCamera binds each face after the preceding render has returned.
+  // Before the last one uploads new tiles, retire the masks outside its
+  // frustum. Use Three's object test, including the full bounding sphere.
+  const bind=renderer.setRenderTarget
+  let early=false
+  const between:typeof bind=function(next,face,level){
+   if(next===target&&face===5&&!level&&renderer.setRenderTarget===between&&renderer.getRenderTarget()===target&&
+     renderer.getActiveCubeFace()===4&&!renderer.getActiveMipmapLevel()&&
+     !disposed&&!gl.isContextLost()&&cube.coordinateSystem===renderer.coordinateSystem&&
+     !gl.getQuery(gl.ANY_SAMPLES_PASSED,gl.CURRENT_QUERY)){
+    renderer.setRenderTarget=bind
+    early=true
+    remember()
+    const last=views[5].camera
+    const remaining=new T.Frustum().setFromProjectionMatrix(
+     matrix.multiplyMatrices(last.projectionMatrix,last.matrixWorldInverse),T.WebGLCoordinateSystem,last.reversedDepth)
+    collect(eye,remaining)
+   }
+   bind.call(renderer,next,face,level)
+  }
+  try{
+   for(const entry of candidates){
+    if(!matches(entry)){entry.release();continue}
+    entry.uniform.value=entry.small
+   }
+   if(Object.getOwnPropertyDescriptor(renderer,'setRenderTarget')?.writable)renderer.setRenderTarget=between
+   draw()
+  }catch(error){
+   if(early)reset()
+   throw error
+  }finally{
+   if(renderer.setRenderTarget===between)renderer.setRenderTarget=bind
+   for(const {uniform,original} of candidates)uniform.value=original
+  }
+  if(disposed||gl.isContextLost())return
+  if(early&&moved())reset()
+  remember()
+  collect(eye)
  }
  function lost(){
   reset()

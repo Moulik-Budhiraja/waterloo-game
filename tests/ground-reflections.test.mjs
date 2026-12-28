@@ -239,3 +239,76 @@ test('eviction during a capture restores the material before releasing its textu
  assert(f.released.includes(f.uploaded[1]))
  f.masks.dispose()
 })
+
+// Track the same target transitions as a complete CubeCamera update. A
+// target without an active-face report takes the ordinary end-of-cube path.
+function faces(){
+ const f=setup(),{sky,renderer,tile,image}=f
+ const set=renderer.setRenderTarget,draw=renderer.render
+ const events=[]
+ let active=0
+ renderer.getActiveCubeFace=()=>active
+ renderer.setRenderTarget=function(target,face=0){active=face;set.call(this,target)}
+ const bind=renderer.setRenderTarget
+ renderer.render=function(mesh,camera){
+  const i=sky.children.indexOf(camera)
+  if(mesh===tile.mesh){
+   assert.equal(this.getRenderTarget(),sky.renderTarget)
+   assert.equal(active,i)
+   events.push('draw'+i)
+   if(i===5)f.last?.()
+   const frustum=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+   if(!frustum.intersectsObject(mesh))return
+  }else events.push('probe'+i)
+  return draw.call(this,mesh,camera)
+ }
+ image.addEventListener('dispose',()=>events.push('drop'))
+ return {...f,events,bind,setLast(fn){f.last=fn}}
+}
+
+test('only finished masks retire before the last face, after comparing all six',()=>{
+ const f=faces()
+ f.render()
+ assert.deepEqual(f.events,['draw0','draw1','draw2','draw3','draw4',
+  'probe0','probe1','probe2','probe3','probe4','probe5','drop','draw5'])
+ assert.equal(f.uniform.value,f.image)
+ assert.equal(f.queries.size,1)
+ assert.equal(f.renderer.setRenderTarget,f.bind)
+ assert.equal(f.renderer.getRenderTarget(),null)
+ f.render()
+ assert.equal(f.drawn.at(-1),f.uploaded[1])
+ assert.equal(f.uploaded.length,2)
+ assert.equal(f.queries.size,0)
+ f.masks.dispose()
+})
+
+test('a resident mask needed by the last face stays full through that draw',()=>{
+ const f=faces()
+ f.sky.rotation.y=Math.PI
+ f.renderer.initTexture(f.image)
+ f.renderer.properties.get(f.tile.mesh.material).uniforms={maskTex:f.uniform}
+ f.render()
+ assert.deepEqual(f.events,['draw0','draw1','draw2','draw3','draw4','draw5',
+  'probe0','probe1','probe2','probe3','probe4','probe5','drop'])
+ assert.equal(f.uploaded.length,2)
+ assert.equal(f.drawn.at(-1),f.image)
+ f.masks.dispose()
+})
+
+test('discard an early comparison if the last view moves or the draw fails',()=>{
+ for(const broken of [true,false]){
+  const f=faces()
+  f.setLast(()=>{
+   assert.equal(f.queries.size,1)
+   if(broken)throw Error('last face failed')
+   f.sky.children[5].projectionMatrix.elements[0]*=.8
+  })
+  if(broken)assert.throws(f.render,/last face failed/)
+  else f.render()
+  assert.equal(f.renderer.setRenderTarget,f.bind)
+  assert.equal(f.queries.size,0)
+  assert.equal(f.uniform.value,f.image)
+  assert(f.released.includes(f.uploaded[1]))
+  f.masks.dispose()
+ }
+})
