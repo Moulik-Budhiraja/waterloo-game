@@ -153,6 +153,10 @@ async function start(){
   const homeLife=new HomeLife(scene,phys,models.street,rooms)
   crowd.air=gfx.air
   scene.add(transit.group,crowd.group,motors.group,gfx.sky,rooms.group,terrain.group,arch.group,woods.group,site.group,avatar.group)
+  // These two park shaders first enter view during a turn from the
+  // plaza. Queue them while the remaining campus models are loading.
+  const park=[silver,site.group.getObjectByName('Cricket bail')].map(model=>
+    model&&lens.prepareModel(renderer,scene,camera,model))
   let paused=false,travelling=false,freeze=false,dirty=true,lastDraw=0,steps=0
   let nextWorld=0,lastYaw=Infinity,lastLook=0
   const sound=new Sound(el<HTMLButtonElement>('audio'),data)
@@ -660,6 +664,7 @@ async function start(){
   const [,modelsAt,lampsAt]=await Promise.all([initial,installTerminalModels(scene,site.stopFaces),installLamps(scene,gfx.walls,site.lamps),installNotices(scene,rooms.group),installDoorControl(rooms.group),site.parking.load(),site.furniture.load().then(model=>site.southTables.adopt(model)),site.waste.load(),site.edgeStones.load(),site.patioPosts.load(),site.couttsSteps.load(),site.artsSteps.load(),site.surrounds.load(),site.cage.load()])
   terminalModels=(x,z)=>{modelsAt(x,z);lampsAt(x,z)}
   await selfCheck
+  for(const finish of park)finish?.()
   status.textContent='Opening campus'
   if(!run)response.restore()
   if(detained()&&!run){
