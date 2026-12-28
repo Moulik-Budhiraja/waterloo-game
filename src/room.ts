@@ -1,3 +1,4 @@
+import {registerFixtures} from './fixture-instances.ts'
 import {clinicPublic,clinicInside,clinicCeiling} from './eye-clinic-plan.ts'
 import {optometry,optWalkPlate,optSection} from './optometry-plan.ts'
 import {environment,envWalkPlate,envSection} from './environment-plan.ts'
@@ -278,8 +279,10 @@ export class Room {
     group.position.set(this.origin[0],this.y,this.origin[1]);group.rotation.y=this.yaw
     const light=this.gfx.lights.acquire(this)
     const material=this.gfx.material(undefined,light)
+    const fixtures=this.items.entries.size?this.gfx.material('fixtures',light):undefined
+    if(fixtures)registerFixtures(material,fixtures)
     this.ready=light.ready
-    this.release=()=>{material.dispose();light.release()}
+    this.release=()=>{material.dispose();fixtures?.dispose();light.release()}
     if(m.indices.length){
       const mesh=m.mesh(material,true)
       this.body=mesh.geometry;group.add(mesh)

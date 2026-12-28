@@ -1,3 +1,4 @@
+import {bindInstances,carViews,trafficView} from './motor-views.ts'
 import {practiceTable} from './porter-practice.ts'
 import {dressStudent} from './eng-hoodie.ts'
 import {tryFrames} from './optical-frames.ts'
@@ -64,7 +65,7 @@ import {getModels,Person} from './people.ts'
 import {Terrain} from './terrain.ts'
 import {Interiors} from './interiors.ts'
 import {Architecture} from './buildings.ts'
-import {Woods} from './trees.ts'
+import {Woods,treeView} from './trees.ts'
 import type {Campus} from './data.ts'
 import {PetWalk} from './pet-walk.ts'
 import {clamp,wrap} from './geo.ts'
@@ -271,6 +272,8 @@ async function start(){
   traffic.obstacles=drive.obstacles
   const cabins=new Cabins(models.street,models.student)
   scene.add(cabins.group)
+  bindInstances(renderer,scene,camera,carViews(motors),{sun,streams:carViews(motors,true)})
+  const drawStreet=treeView(woods,trafficView(motors,()=>lens.draw(renderer,scene,camera)))
   const stopped=()=>!onDuty&&!cycles.mounted&&city.canDrive()&&cabins.nearby(traffic,p,phys)
   drive.impact=(r,vx,vz)=>city.collision(r,vx,vz)
   function carAtDoor(){return !cabins.returning&&city.canDrive()?drive.nearby(p):undefined}
@@ -560,7 +563,7 @@ async function start(){
     transit.group.visible=true
     if(atrium)atrium.visible=!rooms.active&&camera.position.distanceToSquared(atrium.position)<(mobile?65:138)**2
     if(mirror)mirror.visible=!rooms.active&&camera.position.distanceToSquared(mirror.position)<65**2
-    lens.draw(renderer,scene,camera)
+    drawStreet()
   }
   async function go(x:number,z:number,yaw:number,pitch=.18,pin=false){
     if(pin){
@@ -622,7 +625,7 @@ async function start(){
             }
             setRadius(radius)
             sun.shadow.normalBias=bias*Math.sqrt(radius/extent)
-            try{lens.draw(renderer,scene,camera)}
+            try{drawStreet()}
             finally{setRadius(extent);sun.shadow.normalBias=bias}
           },
           async()=>{
@@ -633,10 +636,7 @@ async function start(){
             // Keep the overhead frame on screen while the ground view warms.
             if(arrived){
               update(0,true)
-              const target=renderer.getRenderTarget()
-              renderer.setRenderTarget(lens.screen)
-              try{renderer.render(scene,camera)}finally{renderer.setRenderTarget(target)}
-              await renderer.compileAsync(scene,camera)
+              await lens.warmLanding(renderer,scene,camera,()=>renderer.render(scene,camera))
             }
           })
       }else await arrive()

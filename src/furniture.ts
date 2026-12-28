@@ -1,3 +1,4 @@
+import {fixtureInstances} from './fixture-instances.ts'
 import {wrightSwivel,wrightChair} from './eng-wright-desk.ts'
 import {optShell,optTheatreSeat,optSwivel} from "./optometry-seats.ts"
 import {biologySeat,biologyTask,biologyCushion} from './biology-seats.ts'
@@ -323,7 +324,7 @@ export class Furnishings {
         if(!builders[name])throw Error('Unknown prop '+name)
         builders[name](b);shape=b.geometry();shapes.set(name,shape)
       }
-      const mesh=new T.InstancedMesh(shape,mat,instances.length)
+      const mesh=fixtureInstances(shape,mat,instances.length)
       mesh.userData.shared=true;mesh.name=name
       mesh.castShadow=true;mesh.receiveShadow=true
       instances.forEach((m,i)=>mesh.setMatrixAt(i,m))

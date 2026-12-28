@@ -1,3 +1,4 @@
+import {fixtureInstances} from './fixture-instances.ts'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -255,7 +256,7 @@ export class CycleParking {
     const still=new T.Matrix4()
     const add=(name:string,parts:string[],relative=still)=>{
       const geometry=bake(parts.map(get),relative)
-      const mesh=new T.InstancedMesh(geometry,this.material,1)
+      const mesh=fixtureInstances(geometry,this.material,1)
       mesh.name='Cycle '+name;mesh.count=0;mesh.visible=false
       mesh.castShadow=mesh.receiveShadow=true
       this.pools.set(name,{mesh,count:0});this.group.add(mesh)
@@ -281,7 +282,7 @@ export class CycleParking {
   private put(name:string,matrix:T.Matrix4,colour?:T.Color){
     const pool=this.pools.get(name)!
     if(pool.count>=pool.mesh.instanceMatrix.count){
-      const old=pool.mesh,next=new T.InstancedMesh(old.geometry,old.material,old.instanceMatrix.count*2+2)
+      const old=pool.mesh,next=fixtureInstances(old.geometry,old.material,old.instanceMatrix.count*2+2)
       next.name=old.name;next.castShadow=next.receiveShadow=true
       next.instanceMatrix.array.set(old.instanceMatrix.array)
       if(old.instanceColor){

@@ -1,3 +1,5 @@
+import {pavingMasks} from './paving-rings.ts'
+import {registerFixtures} from './fixture-instances.ts'
 import {graduateMask} from './graduate-steps.ts'
 import {amosMask,amosPanels} from './amos-entrance.ts'
 import {roslinMask} from './roslin-corner.ts'
@@ -12,7 +14,7 @@ import {pathPaving,mallShader} from './two-row-path.ts'
 import {courtMask,courtPaving,courtConcrete} from './tatham-court.ts'
 import {landing as lazaridisWalk,verge as lazaridisVerge} from './lazaridis-walk.ts'
 import {brickerDrive} from './bricker.ts'
-import {lotMask,lotStuds,ringMask} from './tatham-lot.ts'
+import {lotMask,lotStuds} from './tatham-lot.ts'
 import {driveMask} from './tatham-drive.ts'
 import {Air,daylight,pools,firmament} from './horizon.ts'
 import {cityWindows} from './city-windows.ts'
@@ -110,7 +112,9 @@ vec3 reflection(vec3 dir) {
   vec3 col=mix(horizon(dir),photo,cloud*(1.-twilight)*.67);
   return mix(vec3(.067,.102,.095)*(1.-twilight*.89),col,smoothstep(-.09,.19,dir.y));
 }`
-const surface=`
+// A face has one flat finish code. Short independent groups keep the
+// driver from compiling a single deeply nested chain for every room.
+const surfaceSetup=`
 vec2 p=vMeter;
 float m=vSurface;
 vec3 viewDir=normalize(cameraPosition-vPoint);
@@ -118,12 +122,16 @@ vec3 n=normalize(vObjectNormal);
 float fresnel=pow(1.-abs(dot(viewDir,n)),3.);
 vec3 reflected=reflect(-viewDir,n);
 vec3 tint=diffuseColor.rgb;
-if(m==1.) {
+`
+const barkFinish='diffuseColor.rgb*=texture2D(barkTex,p*vec2(.77,.42)).rgb*4.4;'
+const brickPanels=`if(m==1.) {
   diffuseColor.rgb*=texture2D(brickTex,p*.26).rgb*1.90;
-} else if(m==2.) {
+}`
+const stonePanels=`if(m==2.) {
   diffuseColor.rgb*=texture2D(stoneTex,p*.4).rgb*1.76;
   diffuseColor.rgb*=.93+.16*texture2D(streetTex,p*.081).g;
-} else if(m==73.) {
+}`
+const wallPanels=`if(m==73.) {
   // Cast walls show the horizontal shutter joints and a regular set
   // of recessed tie holes, even on the inclined stair stringers.
   vec2 wall=vec2(p.x,vPoint.y);
@@ -173,10 +181,10 @@ if(m==1.) {
   totalEmissiveRadiance+=mix(frame,glass*shade+vec3(led,led*.88,led*.67),trim);
 } else if(m==4.||m==16.) {
   diffuseColor.rgb*=texture2D(streetTex,p*(m==9.?.95:.19)).rgb*3.1;
-  
 } else if(m==5.) {
-  diffuseColor.rgb*=texture2D(barkTex,p*vec2(.77,.42)).rgb*4.4;
-} else if(m==6.){
+  ${barkFinish}
+}`
+const upholstery=`if(m==6.){
   vec2 s=fract(p*1.64);
   float dark=smoothstep(.0,.019,min(min(s.x,s.y),min(1.-s.x,1.-s.y)));
   diffuseColor.rgb*=texture2D(terrazzoTex,p*.59).rgb*2.32*(.80+.20*dark)*(.92+.12*noise21(floor(p*1.64)));
@@ -213,7 +221,8 @@ if(m==1.) {
   float coat=smoothstep(.25,.75,bloom)*.5+smoothstep(.1,.42,grain)*.32+run*.3;
   diffuseColor.rgb*=.6+.62*coat;
   totalEmissiveRadiance+=reflection(reflected)*(.045+.07*coat+fresnel*.2);
-} else if(m==13.) {
+}`
+const displaySigns=`if(m==13.) {
   diffuseColor.rgb*=.58+.42*smoothstep(0.,.12,fract(p.y*6.));
 } else if(m==15.) {
   diffuseColor.rgb=texture2D(labelsTex,p).rgb;
@@ -243,7 +252,8 @@ if(m==1.) {
 } else if(m==169.) {
   diffuseColor.rgb=texture2D(labelsTex,p).rgb;
   totalEmissiveRadiance+=diffuseColor.rgb*.42;
-} else if(m==172.) {
+}`
+const wallSigns=`if(m==172.) {
   // Use the light strokes in the civic atlas as a cutout on pale fascias.
   if(texture2D(labelsTex,p).r<.35)discard;
 } else if(m==170.) {
@@ -260,10 +270,12 @@ if(m==1.) {
   vec3 letters=vec3(.457,.008,.017);
   diffuseColor.rgb=mix(plaster,letters,redInk);
   totalEmissiveRadiance+=letters*redInk*(.067+.849*twilight);
-} else if(m==17.) {
+}`
+const timber=`if(m==17.) {
   diffuseColor.rgb*=texture2D(oakTex,p*vec2(.284,.46)).rgb*1.93;
   totalEmissiveRadiance+=fresnel*.066*tint;
-} else if(m==78.) {
+}`
+const tileWork=`if(m==78.) {
   // Narrow wood-look planks laid along the room, four widths to a set, with
   // thin pale joints. Widen the joint to a pixel and fade it with distance.
   float set=floor(p.x/.52),u=p.x-set*.52;
@@ -308,7 +320,8 @@ if(m==1.) {
   float bed=1.-smoothstep(.013,.096,p.y);
   diffuseColor.rgb*=.737+.61*grain;
   totalEmissiveRadiance+=vec3(.033,.034,.038)*(chalk+.412*bed+.36*fresnel);
-} else if(m==18.||m==21.) {
+}`
+const cabinets=`if(m==18.||m==21.) {
   // A procedural bookcase or market shelf, with separate bindings and labels.
   bool books=m==18.;
   vec2 cell=p*vec2(books?24.:11.,books?3.33:3.91);
@@ -365,7 +378,8 @@ if(m==1.) {
   vec3 screen=mix(tint.rgb,vec3(.024,.053,.086),step(.21,u.x));
   totalEmissiveRadiance+=screen+text*vec3(.24,.46,.41);
   diffuseColor.rgb=screen;
-} else if(m==24.) {
+}`
+const countertops=`if(m==24.) {
   vec4 art=texture2D(artTex,p);
   if(art.a<.42)discard;
   diffuseColor.rgb=art.rgb;
@@ -393,7 +407,8 @@ if(m==1.) {
   float groove=.46+.54*smoothstep(.0,.11,uv.y);
   float notch=.5+.5*smoothstep(.0,.023,uv.x);
   diffuseColor.rgb*=bright*groove*notch*(.37+2.77*texture2D(streetTex,p*1.03).r);
-} else if(m>=29.&&m<=32.) {
+}`
+const windowRows=`if(m>=29.&&m<=32.) {
   vec2 pane=fract(p);
   float u=abs(pane.x-.5);
   float mask=smoothstep(.486,.513,pane.y+u);
@@ -527,7 +542,8 @@ if(m==1.) {
   diffuseColor.rgb=tint*mix(.524,.103,glass);
   totalEmissiveRadiance=sky*vec3(.117,.159,.218)*(.967+.146*key+1.21*fresnel)+room*glass;
   totalEmissiveRadiance+=soffit*vec3(.036,.065,.093)*(.73+.26*key);
-} else if(m==33.||m==34.){
+}`
+const floorPatterns=`if(m==33.||m==34.){
   vec2 tiling=p*(m==34.?vec2(29.26,29.26):vec2(3.215,6.42));
   if(m==33.)tiling.x+=.5*mod(floor(tiling.y),2.);
   vec2 unit=fract(tiling);
@@ -595,7 +611,8 @@ if(m==1.) {
   }
   diffuseColor.rgb*=vec3(.831,.858,.862)+.283*cloudy+.276*roughness+.039*cuts;
   totalEmissiveRadiance+=vec3(.074,.082,.094)*fresnel;
-} else if(m==57.) {
+}`
+const wallTile=`if(m==57.) {
   // Looped yarn pattern in the SLC hall and multipurpose room.
   vec2 q=p*2.556;
   float grain=texture2D(clothTex,p*1.61).g;
@@ -675,7 +692,8 @@ if(m==1.) {
   float inset=1.-smoothstep(.15-f,.15+f,length(st-vec2(.014,-.024)));
   diffuseColor.rgb*=1.-.41*inner-.41*inset+.326*lip*st.y*4.;
   totalEmissiveRadiance+=.017*fresnel;
-} else if(m==63.) {
+}`
+const stoneWork=`if(m==63.) {
   float rib=p.y*17.244;
   float fluting=.081*sin(rib*6.2832)+.06*cos(rib*12.566);
   float hairline=smoothstep(.974,.994,fract(p.x/1.946));
@@ -739,7 +757,8 @@ if(m==1.) {
   vec3 sky=reflection(reflected);
   diffuseColor.rgb*=stripe*(1.-step(.975,panel.x)*.26);
   totalEmissiveRadiance+=tint*.238+sky*(.087+.12*fresnel);
-} else if(m==50.||m==51.||m==52.) {
+}`
+const paving=`if(m==50.||m==51.||m==52.) {
   vec2 turf=vPoint.xz;
   vec3 paint=tint;
   if(m>50.){
@@ -785,7 +804,8 @@ if(m==1.) {
   float on=smoothstep(.12,.65,twilight);
   float early=running*(.42+wetness*.21);
   totalEmissiveRadiance+=tint*mix(early,1.84+running*.69,on);
-} else if(m==44.) {
+}`
+const platforms=`if(m==44.) {
   vec2 road=vPoint.xz;
   float grain=texture2D(streetTex,road*1.032).r;
   float wear=texture2D(stoneTex,road*.273).g;
@@ -832,18 +852,25 @@ if(m==1.) {
   float grout=smoothstep(.459,.503,max(abs(fract(tile)-.5).x,abs(fract(tile)-.5).y));
   diffuseColor.rgb*=contrast*texture2D(terrazzoTex,p*.64).rgb*2.39*(.976+.095*noise21(cell))*(1.-.126*grout);
   totalEmissiveRadiance+=vec3(.032+.033*fresnel);
-} else if(m>=90.&&m<=98.) {
+}`
+const skyline=`if(m>=90.&&m<=98.) {
 ${cityWindows}
-} else if(m==40.) {
+}`
+const porcelain=`if(m==40.) {
   vec2 tile=p*6.181;
   vec2 unit=abs(fract(tile)-.5);
   float grout=smoothstep(.447,.496,max(unit.x,unit.y));
   float accent=smoothstep(.802,.854,unit.x+unit.y);
   diffuseColor.rgb*=(1.-max(.413*grout,.916*accent))*(.81+texture2D(stoneTex,p*1.79).r*.33);
-}
-`
+}`
+
+// Fixtures use the original finishes without the window and floor patterns.
+function finishes(...parts:string[]){return surfaceSetup+parts.join('\n')+'\n'}
+const furnitureShader=finishes(stonePanels,upholstery,displaySigns,timber,cabinets)
+const surface=finishes(brickPanels,stonePanels,wallPanels,upholstery,displaySigns,wallSigns,timber,tileWork,cabinets,
+  countertops,windowRows,floorPatterns,wallTile,stoneWork,paving,platforms,skyline,porcelain)
 // The terrain and raised paving share sky exposure, puddles and street
-// light streaks. Room materials do not include this shader or its sampler.
+// light streaks. Inside a building, use its own lighting atlas instead.
 const precipitation=rainHeight+`
 float coverWeight(vec3 point) {
   return 1.-smoothstep(36.,47.,max(abs(point.x-roofCentre.x),abs(point.z-roofCentre.y)));
@@ -893,6 +920,37 @@ if(max(wetness,snowpack)>.001&&n.y>.62){
   }
 }
 `
+const surveys=pavingMasks(pavingArea=>{
+  const vergeArea=pavingArea('p.x>1020.&&p.x<1041.&&p.y> -636.&&p.y< -615.')
+  const brickerArea=pavingArea('p.x>1243.&&p.x<1254.&&p.y> -263.&&p.y< -252.')
+  return `${courtMask(pavingArea)}
+${lotMask(pavingArea)}
+${driveMask(pavingArea)}
+${dietzMask(pavingArea)}
+${pommelMask(pavingArea)}
+${amosMask(pavingArea)}
+${roslinMask(pavingArea)}
+${princessMask}
+float lazaridis=0.;
+if(${vergeArea.test}){
+  vec2 lot=p;
+  float soft=max(.012,(fwidth(p.x)+fwidth(p.y))*.5),verge=0.;
+  ${vergeArea.paint(lazaridisVerge,'verge')}
+  ${vergeArea.paint(lazaridisWalk,'lazaridis')}
+  float keep=1.-max(verge,lazaridis);
+  r*=keep;g*=keep;b=b*keep+lazaridis;
+}
+float driveway=0.;
+if(${brickerArea.test}){
+  vec2 lot=p;
+  float soft=.045;
+  ${brickerArea.paint(brickerDrive,'driveway')}
+  r*=1.-driveway;g*=1.-driveway;b=mix(b,1.,driveway);
+}
+`
+})
+const pavingTex=new T.DataTexture(surveys.data,surveys.data.length/4,1,T.RGBAFormat,T.FloatType)
+pavingTex.needsUpdate=true
 const ground=`
 vec2 p=vPoint.xz;
 vec4 groundMask=texture2D(maskTex,(vMeter*1536.+2.)/1540.);
@@ -974,30 +1032,7 @@ if(abs(apron.x)<31.95&&apron.y>-.1&&apron.y<(abs(apron.x)<3.?5.9:2.32)){
 }
 ${rackPaving}
 ${patioPaving}
-${courtMask}
-${lotMask}
-${driveMask}
-${dietzMask}
-${pommelMask}
-${amosMask}
-${roslinMask}
-${princessMask}
-float lazaridis=0.;
-if(p.x>1020.&&p.x<1041.&&p.y> -636.&&p.y< -615.){
-  vec2 lot=p;
-  float soft=max(.012,(fwidth(p.x)+fwidth(p.y))*.5),verge=0.;
-  ${ringMask(lazaridisVerge,'verge')}
-  ${ringMask(lazaridisWalk,'lazaridis')}
-  float keep=1.-max(verge,lazaridis);
-  r*=keep;g*=keep;b=b*keep+lazaridis;
-}
-float driveway=0.;
-if(p.x>1243.&&p.x<1254.&&p.y> -263.&&p.y< -252.){
-  vec2 lot=p;
-  float soft=.045;
-  ${ringMask(brickerDrive,'driveway')}
-  r*=1.-driveway;g*=1.-driveway;b=mix(b,1.,driveway);
-}
+${surveys.body}
 vec2 axis=mat2(.605,-.796,.796,.605)*p;
 vec2 grassP=p*.247;
 vec3 lawn=texture2D(grassTex,grassP).rgb;
@@ -1075,6 +1110,19 @@ vec3 coat=mix(value*(1.-.37*baseWet),vec3(.89,.92,.96),snowpack*exposure*min(1.,
 diffuseColor.rgb=coat*(.88+.19*mottling);
 totalEmissiveRadiance+=(diffuseColor.rgb+.049)*lightPool*1.17*poolsTint;
 `
+// A room can come into view halfway through a step. Its walls and chairs
+// reuse the programs already linked for the street. Keep separate uniforms
+// for each room so doors can reveal more than one light atlas at a time.
+const outside={lightAtlas:{value:null},roomBasis:{value:new T.Vector4()},
+  roomExtents:{value:new T.Vector4()},roomSize:{value:new T.Vector4()}}
+const roomFlag='uniform bool roomLit;\n'
+const streetLights=`
+if(twilight>.001){
+  float outdoorLight=poolAt(vPoint);
+  outgoingLight+=diffuseColor.rgb*outdoorLight*vec3(.758,.507,.308)*(.67+.33*n.y);
+  if(m==15.)outgoingLight+=diffuseColor.rgb*twilight*.425;
+}`
+const roomLights='if(roomLit){'+roomShade+'}else '+streetLights
 type Tex=Record<string,T.Texture>
 export class Graphics {
   textures:Tex={}
@@ -1097,36 +1145,38 @@ export class Graphics {
     })])
     this.textures.commons=commonsTexture()
     this.walls=this.material()
+    registerFixtures(this.walls,this.material('fixtures'))
     this.sky=firmament(this.air,this.textures.sky,this.time)
   }
-  material(control?:T.Texture,interior?:ReturnType<LightPool['acquire']>){
+  material(finish?:T.Texture|'bark'|'fixtures',interior?:ReturnType<LightPool['acquire']>){
+    const control=typeof finish==='string'?undefined:finish
+    const faces=finish==='bark'?surfaceSetup+barkFinish:finish==='fixtures'?furnitureShader:surface
     const m=new T.MeshLambertMaterial({vertexColors:!control,side:T.FrontSide})
     const t=this.textures
-    m.customProgramCacheKey=()=>control?'fields':interior?'rooms':'built'
+    m.customProgramCacheKey=()=>control?'fields':typeof finish==='string'?finish:'built'
     m.onBeforeCompile=s=>{
       const un:Tex={oakTex:t.oak,clothTex:t.weave,tableTex:t.counter,terrazzoTex:t.terrazzo,stoneTex:t.cement,brickTex:t.wall,barkTex:t.bark,streetTex:t.gravel,skyTex:t.sky,labelsTex:t.signs,artTex:t.posters}
-      if(control)Object.assign(un,{commonsTex:t.commons,maskTex:control,roadTex:t.asphalt,grassTex:t.lawn,paverTex:t.pavers,walkTex:t.walk,earthTex:t.earth,wearTex:t.wear})
+      if(control)Object.assign(un,{pavingTex,commonsTex:t.commons,maskTex:control,roadTex:t.asphalt,grassTex:t.lawn,paverTex:t.pavers,walkTex:t.walk,earthTex:t.earth,wearTex:t.wear})
       for(const [k,v] of Object.entries(un))s.uniforms[k]={value:v}
-      if(interior)Object.assign(s.uniforms,interior.uniforms)
+      const building=!control&&finish!=='bark'
+      if(building){
+        Object.assign(s.uniforms,interior?.uniforms??outside)
+        s.uniforms.roomLit={value:!!interior}
+      }
       s.uniforms.time=this.time;s.uniforms.inside=this.inside
       Object.assign(s.uniforms,this.air.uniforms)
-      s.vertexShader=vertexHeader+s.vertexShader.replace('#include <project_vertex>',vertexMain+'\n#include <project_vertex>')
+      s.vertexShader=(building?roomFlag:'')+vertexHeader+s.vertexShader.replace('#include <project_vertex>',vertexMain+'\n#include <project_vertex>')
       // Preserve the low haze along streets while letting the upper storeys
       // of Waterloo's skyline drop out much more gradually with distance.
-      if(!interior&&!control)s.vertexShader=s.vertexShader.replace('#include <fog_vertex>',`
+      if(!control)s.vertexShader=s.vertexShader.replace('#include <fog_vertex>',`
         #include <fog_vertex>
         #ifdef USE_FOG
           float elevation=max(0.,vPoint.y-min(cameraPosition.y,8.));
-          vFogDepth*=.445+.555/(1.+.068*elevation);
+          ${building?'if(!roomLit)':''}vFogDepth*=.445+.555/(1.+.068*elevation);
         #endif`)
-      s.fragmentShader=shared+(interior?roomInputs:precipitation)+'\n'+(control?'uniform sampler2D commonsTex,maskTex,roadTex,grassTex,paverTex,walkTex,earthTex,wearTex;\n'+mallShader:'')+s.fragmentShader
-        .replace('#include <color_fragment>','#include <color_fragment>\n'+(control?ground:interior?surface:surface+raisedPaving))
-        .replace('#include <opaque_fragment>',(interior?roomShade:control?'':`
-          if(twilight>.001){
-            float outdoorLight=poolAt(vPoint);
-            outgoingLight+=diffuseColor.rgb*outdoorLight*vec3(.758,.507,.308)*(.67+.33*n.y);
-            if(m==15.)outgoingLight+=diffuseColor.rgb*twilight*.425;
-          }`)+'\n#include <opaque_fragment>')
+      s.fragmentShader=shared+precipitation+'\n'+(building?roomFlag+roomInputs+'\n':'')+(control?surveys.header+'uniform sampler2D commonsTex,maskTex,roadTex,grassTex,paverTex,walkTex,earthTex,wearTex;\n'+mallShader:'')+s.fragmentShader
+        .replace('#include <color_fragment>','#include <color_fragment>\n'+(control?ground:faces+(building?'if(!roomLit)':'')+raisedPaving))
+        .replace('#include <opaque_fragment>',(control?'':building?roomLights:streetLights)+'\n#include <opaque_fragment>')
     }
     m.shadowSide=control?T.FrontSide:T.DoubleSide
     return m

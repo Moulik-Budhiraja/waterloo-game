@@ -1,4 +1,6 @@
+import {fixtureInstances} from './fixture-instances.ts'
 import * as T from 'three'
+import {publishInstances} from './instance-updates.ts'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {PAINT,PLASTER,STEEL} from './mesh.ts'
 import type {CampusProps} from './site.ts'
@@ -78,32 +80,52 @@ const near=38,far=236
 export async function installLamps(scene:T.Scene,material:T.Material,lamps:Lamp[]){
   const asset=await new GLTFLoader().loadAsync('/assets/campus-lamp.glb')
   const sets=(Object.keys(fixtures) as LampKind[]).flatMap(kind=>{
-    const group=lamps.filter(q=>q.kind===kind)
+    const group:{q:Lamp,index:number}[]=[]
+    lamps.forEach((q,index)=>{if(q.kind===kind)group.push({q,index})})
     if(!group.length)return []
-    return [false,true].map(distant=>{
+    const views=[false,true].map(distant=>{
       const model=asset.scene.getObjectByName(kind+(distant?'_far':''))
       if(!model)throw Error('Missing campus lamp '+kind)
-      const mesh=new T.InstancedMesh(lampGeometry(model),material,group.length)
+      const mesh=fixtureInstances(lampGeometry(model),material,group.length)
       mesh.name='Campus lamp '+kind+(distant?' far':'')
       mesh.castShadow=mesh.receiveShadow=true
       mesh.visible=false
       scene.add(mesh)
-      return {mesh,distant,group}
+      return {mesh,count:0,changed:false}
     })
+    return [{views,group}]
   })
   const place=new T.Matrix4()
-  // Lamps dropped from the list stop drawing on the next update.
   return (x:number,z:number)=>{
-    for(const {mesh,distant,group} of sets){
-      let n=0
-      for(const q of group){
+    for(const {group,views} of sets){
+      for(const view of views){view.count=0;view.changed=false}
+      for(const {q,index} of group){
         const d=Math.hypot(q.x-x,q.z-z)
-        if(d>=far||(d>=near)!==distant||!lamps.includes(q))continue
-        mesh.setMatrixAt(n++,place.makeRotationY(q.yaw).setPosition(q.x,q.y,q.z))
+        if(d>=far)continue
+        // Preserve installation order when a lamp is removed or moved.
+        if(lamps[index]!==q&&!lamps.includes(q))continue
+        const view=views[d>=near?1:0],row=view.count++
+        const {mesh}=view
+        place.makeRotationY(q.yaw).setPosition(q.x,q.y,q.z)
+        if(!view.changed){
+          const a=mesh.instanceMatrix.array
+          for(let k=0;k<16;k++)if(!Object.is(a[16*row+k],Math.fround(place.elements[k]))){
+            view.changed=true
+            break
+          }
+        }
+        if(view.changed)mesh.setMatrixAt(row,place)
       }
-      mesh.count=n
-      mesh.visible=n>0
-      if(n){mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere()}
+      for(const {mesh,count,changed} of views){
+        // Re-publish a growing prefix even after a shorter pass has
+        // consumed its own pending range.
+        if(count&&(changed||count>mesh.count||!mesh.visible)){
+          publishInstances(mesh.instanceMatrix,count)
+        }
+        mesh.count=count
+        mesh.visible=count>0
+        if(count)mesh.computeBoundingSphere()
+      }
     }
   }
 }

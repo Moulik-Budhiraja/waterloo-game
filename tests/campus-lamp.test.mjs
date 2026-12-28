@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {Box3,Group,MeshBasicMaterial,Scene} from 'three'
+import {Box3,Group,Matrix4,MeshBasicMaterial,Scene} from 'three'
 import {createCanvas,loadImage} from '@napi-rs/canvas'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {installLamps,lampGeometry,surveyed} from '../src/campus-lamps.ts'
@@ -309,4 +309,47 @@ test('instances switch detail once and drop a removed lamp',async t=>{
   lamps.splice(lamps.findIndex(q=>Math.hypot(q.x-quad[0][0],q.z-quad[0][1])<.1),1)
   update(...quad[0])
   assert.equal(count(),before-1)
+})
+
+test('lamps keep their occupied rows through motion, removal and missed uploads',async t=>{
+  t.mock.method(GLTFLoader.prototype,'loadAsync',async()=>asset)
+  const scene=new Scene()
+  const initial=[0,12,38,70,120,236,300].map(x=>({kind:'Single',x,y:1,z:0,yaw:x/10}))
+  const lamps=initial.slice(),update=await installLamps(scene,new MeshBasicMaterial(),lamps)
+  const [close,distant]=scene.children
+  const check=x=>{
+    update(x,0)
+    for(const mesh of [close,distant]){
+      const rows=initial.filter(q=>lamps.includes(q)&&Math.abs(q.x-x)<236&&(Math.abs(q.x-x)>=38)===(mesh===distant))
+      assert.equal(mesh.count,rows.length)
+      assert.equal(mesh.visible,!!rows.length)
+      const expected=new Float32Array(rows.flatMap(q=>new Matrix4().makeRotationY(q.yaw).setPosition(q.x,q.y,q.z).elements))
+      assert.deepEqual(mesh.instanceMatrix.array.subarray(0,expected.length),expected)
+    }
+  }
+  check(0)
+  const a=close.instanceMatrix,b=distant.instanceMatrix
+  assert.deepEqual(a.updateRanges,[{start:0,count:32}])
+  assert.deepEqual(b.updateRanges,[{start:0,count:48}])
+  const version=()=>[a.version,b.version]
+  const same=version()
+  a.clearUpdateRanges()
+  check(-.25)
+  lamps.reverse()
+  check(0)
+  assert.deepEqual(version(),same)
+  initial[1].yaw+=.1
+  check(0)
+  assert.deepEqual(version(),[same[0]+1,same[1]])
+  lamps.splice(lamps.indexOf(initial[2]),1)
+  check(0)
+  assert.deepEqual(b.updateRanges,[{start:0,count:48}])
+  b.clearUpdateRanges()
+  check(900)
+  lamps.push(initial[2])
+  check(0)
+  assert.deepEqual(b.updateRanges,[{start:0,count:48}])
+  check(38)
+  check(300)
+  check(0)
 })

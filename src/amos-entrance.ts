@@ -1,5 +1,5 @@
 import {inRing,type Ring} from './geo.ts'
-import {ringMask} from './tatham-lot.ts'
+import type {PavingArea} from './paving-rings.ts'
 
 // Southwest parking entrance on Amos. Spring 2026 city aerial, layer 44.
 // Fit the measured mouth to the existing curb and keep its change of bearing.
@@ -19,15 +19,18 @@ export function amosApron(x:number,z:number){
   return x> -745&&x< -736&&z>1005&&z<1014&&inRing(x,z,apron)
 }
 
-export const amosMask=`
+export function amosMask(pavingArea:PavingArea){
+  const area=pavingArea('p.x> -745.&&p.x< -736.&&p.y>1005.&&p.y<1014.')
+  return `
 float amos=0.;
-if(p.x> -745.&&p.x< -736.&&p.y>1005.&&p.y<1014.){
+if(${area.test}){
   vec2 lot=p;
   float soft=max(.008,(fwidth(p.x)+fwidth(p.y))*.5);
-  ${ringMask(apron,'amos')}
+  ${area.paint(apron,'amos')}
   r*=1.-amos;g*=1.-amos;b=mix(b,1.,amos);
 }
 `
+}
 
 // City sidewalk 4232 projected onto the existing two-metre walk. The mapped
 // path ends 0.87 m before the survey. Infer square panels from its width.

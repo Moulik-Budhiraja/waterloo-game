@@ -1,3 +1,4 @@
+import {fixtureInstances} from './fixture-instances.ts'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -219,7 +220,7 @@ export class ArtsFurniture{
   private pool(name:string,geometry:T.BufferGeometry){
     this.parts.set(name,geometry)
     const most=Math.max(1,this.items.filter(f=>name.startsWith(f.model+'Timber')||name.startsWith(f.model+'Frame'+f.finish)).length)
-    const mesh=new T.InstancedMesh(geometry,this.material,name==='Pads'?this.items.length*4:most)
+    const mesh=fixtureInstances(geometry,this.material,name==='Pads'?this.items.length*4:most)
     mesh.name='Arts '+name;mesh.count=0;mesh.visible=false
     mesh.castShadow=name!=='Pads';mesh.receiveShadow=true
     this.pools.set(name,{mesh,count:0});this.group.add(mesh)

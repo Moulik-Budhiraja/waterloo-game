@@ -1,4 +1,4 @@
-import {CENTER,RADIUS,edgeRadius,insideWorld,PARK_REACH,clamp,midpoint,type Pt,type Ring} from './geo.ts'
+import {distSq,CENTER,RADIUS,edgeRadius,insideWorld,PARK_REACH,clamp,midpoint,type Pt,type Ring} from './geo.ts'
 import {mapAreas,type Campus} from './data.ts'
 import type {Room} from './room.ts'
 import {onStair,stairLength,type Walker} from './physics.ts'
@@ -26,6 +26,7 @@ for(let i=0;i<512;){
   i+=(i>=18&&i<25)||(i>=491&&i<496) ? .125 : 1
 }
 const ink='#1c2928',yellow='#ffcf36'
+const innerRadius=Math.sqrt(Math.min(...outline.map((point,i)=>distSq(0,0,point,outline[(i+1)%outline.length]))))
 export function line(g:CanvasRenderingContext2D,p:Ring,closed=false) {
   g.beginPath();g.moveTo(p[0][0],p[0][1])
   for(let i=1;i<p.length;i++)g.lineTo(p[i][0],p[i][1])
@@ -215,7 +216,12 @@ export class Hud {
     // Crop the source before rotating so a moving map is a small canvas blit.
     const u=p.x-CENTER[0],v=p.z-CENTER[1],f=this.atlas.width/atlasWidth
     g.drawImage(this.atlas,(u+atlasWidth/2-156)*f,(v+atlasWidth/2-156)*f,312*f,312*f,u-156,v-156,312,312)
-    g.strokeStyle=yellow;g.lineWidth=1.6;line(g,outline,true);g.stroke()
+    // The rotated square, including the longest miter and the antialiased
+    // edge, can lie entirely inside the nearest boundary segment.
+    const reach=208*Math.SQRT1_2+.8*Math.max(1,g.miterLimit)+2/s
+    if(this.mini.height!==w||s<=0||!(Math.hypot(u,v)+reach<innerRadius)){
+      g.strokeStyle=yellow;g.lineWidth=1.6;line(g,outline,true);g.stroke()
+    }
     g.fillStyle='white';g.textAlign='center';g.textBaseline='middle';g.font='700 13px Inter,sans-serif';g.strokeStyle=ink;g.lineWidth=3
     for(const {p:pt,text} of this.labels){
       const d=Math.hypot(pt[0]-p.x,pt[1]-p.z)
