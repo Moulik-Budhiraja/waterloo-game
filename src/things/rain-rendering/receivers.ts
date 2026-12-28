@@ -12,8 +12,10 @@ type Land={
   clear?:(grid:Cover,a:Vector3,b:Vector3,extension:number)=>boolean
 }
 // Custom landing callbacks retain their original three arguments.
-const builtIn=new WeakSet<Land>()
-export function acceptsProbe(land:Land){return builtIn.has(land)}
+type Test=(grid:Cover,ax:number,ay:number,az:number,bx:number,by:number,bz:number,extension:number)=>boolean
+const columns=new WeakMap<Land,{clear:NonNullable<Land['clear']>,open:Test}>()
+export const clearColumn=(land:Land)=>columns.get(land)
+export function acceptsProbe(land:Land){return columns.has(land)}
 export function receivers(ctx:Context,ground:Surfaces,surface:SurfaceWeather,water:ReturnType<typeof registry>):Land{
   const materials=createResolver({index:ground,data:()=>ctx.plan.data,surface:(x,z)=>ctx.ground.surface(x,z)})
   // Only a real intersection needs to retain a page and revision.
@@ -71,15 +73,18 @@ export function receivers(ctx:Context,ground:Surfaces,surface:SurfaceWeather,wat
   // endpoint. A room can move above the cached column height. Recheck
   // its current ceiling before clearing a drop without testing the floor plan.
   function clear(grid:Cover,a:Vector3,b:Vector3,extension:number){
+    return open(grid,a.x,a.y,a.z,b.x,b.y,b.z,extension)
+  }
+  function open(grid:Cover,ax:number,ay:number,az:number,bx:number,by:number,bz:number,extension:number){
     if(water.readers.size||grid.blocked!==defaultBlocked||grid.above!==defaultAbove)return false
-    const x=Math.floor(b.x),z=Math.floor(b.z)
-    if(x!==Math.floor(a.x)||z!==Math.floor(a.z))return false
+    const x=Math.floor(bx),z=Math.floor(bz)
+    if(x!==Math.floor(ax)||z!==Math.floor(az))return false
     const cell=grid.cells.at(x,z)
-    if(!((cell?.high??-Infinity)<Math.min(a.y,b.y-extension)))return false
+    if(!((cell?.high??-Infinity)<Math.min(ay,by-extension)))return false
     const rooms=cell?.rooms
-    if(rooms)for(let i=0;i<rooms.length;i++)if(b.y<rooms[i].y+rooms[i].h)return false
+    if(rooms)for(let i=0;i<rooms.length;i++)if(by<rooms[i].y+rooms[i].h)return false
     return true
   }
-  builtIn.add(land)
+  columns.set(land,{clear,open})
   return Object.assign(land,{clear})
 }

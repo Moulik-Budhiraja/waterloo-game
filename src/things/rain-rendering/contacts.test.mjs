@@ -296,3 +296,50 @@ test('custom cover and landing callbacks keep their arguments, receiver and orde
     assert.deepEqual(calls,[['clear',4],...expected,['land',3]])
   }
 })
+
+test('an open column stops taking the shortcut as soon as a reader replaces its test',()=>{
+  const {g,water,land}=rig(),seed=seeds(),queue=new Queue()
+  for(let k=0;k<seed.length;k+=4)seed.set([0,3/23,0,.5],k)
+  let reads=0,probes=0
+  water.register('pool',()=>{
+    reads++
+    land.clear=function(grid,a,b,gap){
+      if(!probes){
+        assert.equal(this,land)
+        assert.equal(grid,g)
+        assert.equal(arguments.length,4)
+        near(a.y,3);near(b.y,2.87);near(gap,.000005)
+      }
+      probes++
+      return true
+    }
+    return null
+  })
+  const state=lines(seed,()=>g,{},()=>profile('rain',4,1),()=>false,{queue,land,id:'flight'})
+  const offset=new Float64Array(seed.length/2),data=new Float32Array(seed.length)
+  for(const time of [0,.01])state.observer.step({time,x:0,y:0,z:0},offset,data)
+  assert.equal(reads,1)
+  assert.equal(probes,seed.length/4-1)
+  assert.equal(state.trace().masked,0)
+})
+
+test('a spent drop follows its seed and velocity until it wraps into a new life',()=>{
+  const {g,land}=rig(),seed=seeds()
+  seed.set([0,1.3/23,0,.5])
+  const state=lines(seed,()=>g,{},()=>profile('rain',4,1),()=>true,{queue:new Queue(),land,id:'flight'})
+  const step=(time,x,u,v)=>{
+    state.observer.step({time,x:0,y:0,z:0},new Float64Array([x,0]),new Float32Array([0,0,u,v]))
+    return state.trace().slot
+  }
+  step(0,0,0,0)
+  assert.equal(step(.11,0,0,0).dead,true)
+  const spent=step(.60,.75,2,3)
+  assert.equal(spent.dead,true)
+  near(spent.tip[0],.75);near(spent.tip[1],-6.5)
+  assert.deepEqual(spent.velocity,[2,-13,3])
+  const active=step(.73,1,1,0)
+  assert.equal(active.life,1)
+  assert.equal(active.dead,false)
+  near(active.tip[1],14.81)
+  assert.deepEqual(active.velocity,[1,-13,0])
+})

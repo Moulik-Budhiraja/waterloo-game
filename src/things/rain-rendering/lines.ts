@@ -2,7 +2,7 @@ import {Frustum,Matrix4,Vector3} from 'three'
 import type {Observer,Step} from '../wind-field/transport.ts'
 import {defaultBlocked,type Cover,type LandingProbe} from './cover.ts'
 import type {batch} from './shader.ts'
-import {acceptsProbe,type receivers} from './receivers.ts'
+import {acceptsProbe,clearColumn,type receivers} from './receivers.ts'
 import {Queue,type Contact} from './contacts.ts'
 import {count,length} from './profile.ts'
 
@@ -29,23 +29,34 @@ export function lines(seed:Float32Array,cover:(x:number,z:number)=>Cover,render:
       eye.set(x,y,z)
       hits.length=0
       masked=0
+      const column=contacts&&clearColumn(contacts.land)
       for(let i=0;i<n;i++){
         const k=i*4,j=i*2,h=i*3,fall=11+seed[k+3]*4
-        b.set(x-21.5+wrap(seed[k]*43+offset[j]-x+21.5,43),
-          y-8+wrap(seed[k+1]*23-time*fall-y+8,23),
-          z-21.5+wrap(seed[k+2]*43+offset[j+1]-z+21.5,43))
-        a.fromArray(points,h)
-        const vertical=b.y-a.y>11.5
-        const restart=!last||vertical||Math.abs(b.y-a.y)>11.5||Math.abs(b.x-a.x)>21.5||Math.abs(b.z-a.z)>21.5
+        const bx=x-21.5+wrap(seed[k]*43+offset[j]-x+21.5,43),
+          by=y-8+wrap(seed[k+1]*23-time*fall-y+8,23),
+          bz=z-21.5+wrap(seed[k+2]*43+offset[j+1]-z+21.5,43)
+        const ax=points[h],ay=points[h+1],az=points[h+2]
+        const dy=by-ay
+        const restart=!last||Math.abs(dy)>11.5||Math.abs(bx-ax)>21.5||Math.abs(bz-az)>21.5
+        const contact=!restart&&dt>0&&!dead[i]?contacts:undefined
+        // A spent drop still travels and can wrap. Only fill the probe
+        // vectors when a cover or landing callback can observe them.
+        const test=contact&&column&&contact.land.clear===column.clear?column.open:undefined
+        if(!restart&&dead[i]||test?.(grid,ax,ay,az,bx,by,bz,extension)){
+          masked+=dead[i]
+          points[h]=bx;points[h+1]=by;points[h+2]=bz
+          vel[j]=data[k+2];vel[j+1]=data[k+3]
+          continue
+        }
+        b.set(bx,by,bz)
         if(restart){
-          if(last){wraps++;if(vertical&&dt>0&&a.y-dt*fall<last.y-8)life[i]++}
+          if(last){wraps++;if(dy>11.5&&dt>0&&ay-dt*fall<last.y-8)life[i]++}
           a.copy(b)
           dead[i]=0
-        }
-        const contact=!dead[i]&&!restart&&dt>0?contacts:undefined
-        const clear=contact?.land.clear?.(grid,a,b,extension)
+        }else a.set(ax,ay,az)
+        const clear=!test&&contact?.land.clear?.(grid,a,b,extension)
         const together=contact&&!clear&&grid.blocked===defaultBlocked
-        let blocked=!dead[i]&&!clear&&(together?
+        let blocked=!clear&&(together?
           grid.blocked(a,b,i,life[i],undefined,extra):grid.blocked(a,b,i,life[i]))
         if(contact&&!clear){
           end.copy(b)
