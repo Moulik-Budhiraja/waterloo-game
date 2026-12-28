@@ -54,6 +54,58 @@ test('a scripted game records new participants even when the same lineup is edit
   w.engine.stop()
 })
 
+test('a forecast preserves every pitch, play, substitution, clock and draw of the dice',()=>{
+  const baseball=byId('baseball-varsity'),fixed={...baseball,id:'cbl-varsity',innings:{count:9,runner:false}}
+  for(const r of [baseball,fixed,byId('slo-pitch'),byId('softball-varsity'),byId('cricket'),byId('basketball-varsity')]){
+    const side=k=>({active:Array.from({length:r.players[1]},(_,i)=>k+i),bench:[k+'-reserve']})
+    const from=gather(r,initial({a:side('a'),b:side('b')},r),0,0)
+    const shifts={since:{a:12500,b:4000},on:{a1:97}}
+    const rate=p=>p.endsWith('reserve')?p[0]==='a'?1:99:p[0]==='a'?63:50
+    const compare=(seed,state=from,options={})=>{
+      function play(forecast){
+        const steps=[],rolls=[],next=random(seed),rng=()=>{const v=next();rolls.push(v);return v}
+        const end=playOn(r,state,shifts,{rng,until:Infinity,rate,home:'a',steps,forecast,...options})
+        return {end,steps,rolls}
+      }
+      const expected=play(false)
+      assert.deepEqual(play(true),expected,r.id+' '+seed)
+      assert.deepEqual(shifts,{since:{a:12500,b:4000},on:{a1:97}})
+      return expected
+    }
+    // A home win, an away win, extra innings and mercy rules all occur among these scripts.
+    for(const seed of [0,1,3,9,10,15,28])compare(seed)
+    const {steps}=compare(2)
+    const stopped=steps.find(x=>x.state.phase==='dead'&&x.state.begun)
+    if(stopped)compare(3,stopped.state)
+    compare(3,from,{until:500000})
+    compare(3,from,{before:'a-reserve'})
+    if(r===baseball){
+      compare(3,{...from,extra:{...from.extra,bases:[]}})
+      compare(3,{...from,line:{a:from.line.a,b:from.line.a}})
+    }
+  }
+})
+
+test('a match validates both rosters together and owns its copy of the sides and place',()=>{
+  const w=createRules({now:()=>start})
+  const open=d=>w.service.open('t',d).status
+  for(const bad of [d=>d.sides.a.players.push(d.sides.a.players[0]),d=>d.sides.a.players.push(d.sides.b.players[0]),
+    d=>d.sides.b.players.push(' '),d=>d.sides.a.players=guests('team',52)]){
+    const d=def()
+    bad(d)
+    assert.equal(open(d),'invalid')
+  }
+  const d=structuredClone(def())
+  assert.equal(open(d),'committed')
+  d.place.x++;d.sides.a.name='Changed';d.sides.b.players[0]='replacement'
+  assert.equal(open(def()),'duplicate')
+  const snap=w.service.match(d.id).snapshot()
+  assert.equal(snap.place.x,place.x)
+  assert.equal(snap.names.a,def().sides.a.name)
+  assert.equal(snap.line.b.active[0],def().sides.b.players[0])
+  w.stop()
+})
+
 test('possessions fill a period exactly and stay between 9.34 and 24 seconds',()=>{
   for(let i=0;i<300;i++){
     const all=divide(600000,random(i))

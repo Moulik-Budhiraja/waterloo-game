@@ -1,5 +1,6 @@
 import {cross,gather,initial,names,next,other,over,pass,reduce,type Data,type Kind,type Side,type State} from './families.ts'
-import {estimate,script,type Quick} from './scripts.ts'
+import {validExtra} from './play.ts'
+import {estimate,script,unclockedInnings,type Quick} from './scripts.ts'
 import {allowed,changed,exchange,following,longest,turns,type Fit,type Shifts} from './bench.ts'
 import type {Ruleset} from './rulesets.ts'
 
@@ -28,6 +29,8 @@ export type Played={state:State,shifts:Shifts,events:number,stopped:boolean}
 export type Model=Readonly<{rng:()=>number,until:number
   /** What each person adds to their side, from 0 to 100. */
   rate:(person:string)=>number
+  /** A forecast has precomputed ratings and the model alone controls the lineup and dice. */
+  forecast?:boolean
   fit?:Fit
   /** Stop a minute before this person's next turn, or when the period or the break ends if that is sooner. */
   before?:string
@@ -55,7 +58,8 @@ export function divide(ms:number,rng:()=>number){
 }
 /** Play a game nobody is watching, from any moment on. The same dice give the same game. */
 export function playOn(r:Ruleset,from:State,shifts:Shifts,m:Model):Played{
-  const {rng,until}=m,fit=m.fit??(()=>true),mine=structuredClone(shifts) as Shifts
+  const {rng,until}=m,fit=m.fit??(()=>true)
+  const mine=m.forecast?{since:{...shifts.since},on:{...shifts.on}}:structuredClone(shifts)
   const side=m.before===undefined?undefined:names.find(k=>from.line[k].bench.includes(m.before!))
   const goal=goals[r.sport],drives=attacks[r.sport],home=m.home?advantage[r.sport]??0:0
   /** Whoever scores or takes a throw is dated by the clock, so a stopped one needs its pauses planned. */
@@ -76,7 +80,7 @@ export function playOn(r:Ruleset,from:State,shifts:Shifts,m:Model):Played{
         const turn=Math.round(s.at+turns.shift-turns.early-mine.since[side])
         if(turn<=end){end=Math.max(s.at,turn);stopped=true}
       }
-      if(playing)for(const k of names)mine.since[k]+=end-s.at
+      if(playing){mine.since.a+=end-s.at;mine.since.b+=end-s.at}
       s=pass(r,s,end)
       if(stopped||n!==end||stay&&n===to)continue
       s=cross(r,s);keep()
@@ -98,9 +102,24 @@ export function playOn(r:Ruleset,from:State,shifts:Shifts,m:Model):Played{
     }
   }
   const rate=(k:Side)=>{const {active}=s.line[k];return active.reduce((n,p)=>n+m.rate(p),0)/(active.length||1)}
+  let lastLine:State['line']|undefined,rateA=0,rateB=0
   /** How much better one side is than the other, from -1 to 1. */
-  const edge=(k:Side)=>Math.max(-1,Math.min(1,(rate(k)-rate(other(k)))/100+(m.home===k?home:-home)))
+  const edge=(k:Side)=>{
+    if(m.forecast&&lastLine!==s.line){rateA=rate('a');rateB=rate('b');lastLine=s.line}
+    const spread=m.forecast?(k==='a'?rateA-rateB:rateB-rateA):rate(k)-rate(other(k))
+    return Math.max(-1,Math.min(1,spread/100+(m.home===k?home:-home)))
+  }
   if(r.family!=='possession'){
+    const {a,b}=s.line
+    if(m.forecast&&r.family==='innings'&&!r.overs&&!r.offside&&until===Infinity&&!side&&
+      s.phase==='dead'&&s.clock===null&&s.shot===null&&s.closing===null&&s.extra?.kind==='innings'&&validExtra(s.extra)&&
+      !s.out.length&&a.active.length&&b.active.length&&!a.active.some(id=>b.active.includes(id))){
+      unclockedInnings(r,s,rng,edge,(after,kind,actor)=>{
+        mine.since.a+=after.at-s.at;mine.since.b+=after.at-s.at
+        s=after;keep({kind,actor})
+      })
+      return {state:s,shifts:mine,events,stopped}
+    }
     script(r,{state:()=>s,rng,done,go,change,edge,rate:m.rate,event})
     return {state:s,shifts:mine,events,stopped}
   }

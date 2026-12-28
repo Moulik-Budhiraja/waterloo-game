@@ -580,7 +580,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,
       for(let i=0;i<players.length;i++)known.set(players[i],rates[k][i])
     }
     playOn(m.rules,m.state,newShifts(),{rng:random(profile?.seed??seed('sports-rules/'+m.def.id+(from?'/'+from:''))),until:Infinity,home:place(m),steps,
-      rate:p=>known.get(p)??50,fit:p=>!m.state.out.includes(p)})
+      forecast:true,rate:p=>known.get(p)??50,fit:p=>!m.state.out.includes(p)})
     source?.inputs(m.def.id,rates,m.state,world)
     m.list={from,world,rates,base:m.state,steps,times:profile?.timeline?.(m.state,steps),i:0}
     Object.assign(m,{batch:[],contacts:[],whistle:null,quarrels:[],replay:null,base:m.state})
