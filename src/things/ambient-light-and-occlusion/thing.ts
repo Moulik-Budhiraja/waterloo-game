@@ -1,6 +1,6 @@
 import {leaves} from './doors.ts'
 import {referenceCube} from './cube.ts'
-import {controls as reflectionControls} from './diagnostics.ts'
+import {controls as reflectionControls,replayState} from './diagnostics.ts'
 import type {Atmosphere} from '../sky-and-atmosphere/service.ts'
 import type {install,Hit} from '../surface-weather-layer/service.ts'
 import type {NightLights} from '../night-light-rendering/index.ts'
@@ -338,7 +338,9 @@ export default {
         observe:state,
         dispose(){restoreDetail?.();restoreDetail=undefined;delayed=undefined;mode='active';debug=0;fault='';inputs={};fixture=null;Reflect.deleteProperty(window,'ambientQA')}
       }
-      const unregister=registerCapture(id,adapter)
+      const unregister=registerCapture(id,{...adapter,
+        observe:()=>replayState(state()),
+        prepare:params=>replayState(adapter.prepare(params))})
       Object.assign(window,{ambientQA:{...service,...adapter,reflectionControls,
         inspect(camera:T.PerspectiveCamera,lens:Parameters<Draw>[1],channel:number,contacts=true,disable=0){
           const saved=debug,previous=mode
