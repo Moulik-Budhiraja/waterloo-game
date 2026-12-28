@@ -78,12 +78,13 @@ export function unpack(b,legacy=false,recipe){
     }
   }
   const declared=new Set(recipe?.joints.map(j=>j.id))
+  // The companion uses the same unprefixed joint IDs as the original animal rig.
+  const animalRig=recipe?.item==='animal-rigs-and-locomotion'||recipe?.item==='dog-breeds'&&recipe.model==='companion'
   for(const skin of g.skins??[]){
     check(skin.joints.length&&new Set(skin.joints).size===skin.joints.length,'skin joints',skin.joints,'unique')
     for(const j of skin.joints){
       const name=g.nodes[j]?.name
-      // The original animal rig binds its manifest IDs without a prefix.
-      const id=name?.startsWith('joint__')?name.slice(7):recipe?.item==='animal-rigs-and-locomotion'?name:null
+      const id=name?.startsWith('joint__')?name.slice(7):animalRig?name:null
       check(g.nodes[j]&&(legacy||id&&(!recipe||declared.has(id))),'unbound bone',name??j,'declared joint')
     }
     if(skin.inverseBindMatrices!==undefined){

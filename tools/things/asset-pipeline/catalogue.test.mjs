@@ -15,10 +15,29 @@ test('root cycles and court models include every reachable node once',()=>{
 })
 
 test('shared item exporters retain their declared authoring script and level',()=>{
-  for(const [path,script] of [['teaching-lab-kit/sink','lab.py'],['tabletop-and-bar-games-equipment/dart','bar.py'],['sleds-and-toboggans/wood','build.py']]){
+  for(const [path,script] of [['teaching-lab-kit/sink','lab.py'],['tabletop-and-bar-games-equipment/dart','bar.py'],['sleds-and-toboggans/wood','build.py'],['dog-breeds/companion','build.py']]){
     const group=inventory.files.filter(f=>f.model===path)
     assert.deepEqual(group.map(f=>f.level),[0,1,2])
     for(const f of group)assert.equal(f.script,join('tools/things',path.split('/')[0],script))
+  }
+})
+
+test('workshop models keep their own exporter even when an item has several',()=>{
+  const files=new Map(inventory.files.map(f=>[f.path,f]))
+  for(const [item,name,script] of [
+    ['crafting-interface','bcbc10d9bd49','solids.py'],
+    ['crafting-interface','01','outlines.py'],
+    ['crafting-interface','implements','tools.py'],
+    ['makerspace-equipment','bench/sedra-l0','bench.py'],
+    ['makerspace-equipment','grey/grey-l2','machines.py'],
+    ['laser-cutting-and-cnc','cph/cph-l1','inserts.py'],
+    ['laser-cutting-and-cnc','compact/compact-l0','routers.py'],
+    ['laser-cutting-and-cnc','chip','routers.py'],
+    ['laser-cutting-and-cnc','acrylic','acrylic.py']
+  ]){
+    const file=files.get('assets/things/'+item+'/'+name+'.glb')
+    assert.equal(file.kind,'item')
+    assert.equal(file.script,join('tools/things',item,script))
   }
 })
 
@@ -42,7 +61,14 @@ import {readFileSync,writeFileSync,mkdtempSync,mkdirSync,cpSync,rmSync} from 'no
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {compatible} from './compatibility/install.mjs'
-import {sha} from './measure.mjs'
+import {sha,unpack} from './measure.mjs'
+test('the companion still requires every unprefixed bone to be declared',()=>{
+  const dir='public/assets/things/dog-breeds/companion/'
+  const asset=JSON.parse(readFileSync(dir+'manifest.json'))
+  const bytes=readFileSync(dir+'companion-l0.glb')
+  assert.throws(()=>unpack(bytes,false,{...asset,joints:asset.joints.filter(j=>j.id!=='root')}),/unbound bone.*root/)
+  assert.throws(()=>unpack(bytes,false,{...asset,model:'other'}),/unbound bone.*root/)
+})
 test('installed hulls and byte-sharing levels remain tied to their validated source',()=>{
   const rows=JSON.parse(readFileSync('public/assets/things/asset-pipeline/compatibility.json')).files
   const builds={}
