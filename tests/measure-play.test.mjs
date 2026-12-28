@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {runInNewContext} from 'node:vm'
-import {cpuCosts,distribution,failedMessage,observe,options} from '../tools/measure-play.mjs'
+import {compare,cpuCosts,distribution,failedMessage,observe,options} from '../tools/measure-play.mjs'
 
 test('ordinary play reports frame percentiles and process CPU deltas per frame',()=>{
   const samples=[...Array(19).fill(20),120]
@@ -28,6 +28,41 @@ test('ordinary play reports frame percentiles and process CPU deltas per frame',
   for(const seed of ['-1','2.5','NaN','4294967296'])assert.throws(()=>options(['--seed',seed]))
   assert.equal(options(['--phone','--night','--route','walk','--frames','60']).frames,60)
   assert.equal(options(['--phone','--shops','--night']).shops,true)
+})
+
+test('comparisons reverse the order and report the ratio of means for each resource',async()=>{
+  const opts=options(['--baseline','old','--shops','--timeout-ms','300000'])
+  assert.equal(opts.baseline,'old')
+  assert.equal(opts.timeoutMs,300000)
+  for(const ms of ['0','1.5','NaN','2147483648'])assert.throws(()=>options(['--timeout-ms',ms]))
+  assert.throws(()=>options(['--baseline','']))
+  const samples=[8,2,4,16]
+  const {summary,runs}=await compare('old','new',opts,async(root,args)=>{
+    assert.equal(args,opts)
+    const value=samples.shift()
+    return {revision:root,browser:'chrome',buffer:[1280,720],frames:120,
+      cpuMsPerFrame:{total:value},interval:{mean:12},calls:{mean:3},triangles:{mean:500},
+      retained:{usedSize:value,backingStorageSize:12},travel:{cpuMs:{total:2*value},readyMs:9}}
+  })
+  assert.deepEqual(runs.map(r=>r.revision),['old','new','new','old'])
+  assert.deepEqual(summary.cpuMsPerFrame,{before:12,after:3,ratio:4})
+  assert.deepEqual(summary.retainedPageBytes,{before:24,after:15,ratio:1.6})
+  assert.equal(summary.frameMs.ratio,1)
+  assert.deepEqual(summary.travelCpuMs,{before:24,after:6,ratio:4})
+  assert.equal(summary.travelMs.ratio,1)
+})
+
+test('a changed build, resolution, simulation or process invalidates a comparison',async()=>{
+  for(const [key,value] of Object.entries({
+    revision:'later',browser:'another',graphics:{renderer:'other'},buffer:[960,540],simulation:{stepHz:60},
+    cpuMsPerFrame:{total:NaN}
+  })){
+    let i=0
+    const run=async root=>({revision:root,browser:'chrome',graphics:{renderer:'one'},buffer:[1280,720],
+      simulation:{stepHz:30},cpuMsPerFrame:{total:1},...(++i===3?{[key]:value}:{})})
+    await assert.rejects(compare('old','new',{},run),
+      /Changed .* during comparison|Build changed during comparison|Missing comparison measurement/)
+  }
 })
 
 test('a stalled field fails the ordinary play measurement',()=>{

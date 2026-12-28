@@ -8,17 +8,25 @@ import {createHash} from 'node:crypto'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {pathToFileURL} from 'node:url'
-import {parseArgs} from 'node:util'
+import {isDeepStrictEqual,parseArgs} from 'node:util'
 import {chromium} from 'playwright-core'
 import {withViewBuild} from './build.mjs'
 import {chrome} from './things/capture-harness/chrome.mjs'
 
 export function options(args){
   const {values:v}=parseArgs({args,options:{
-    build:{type:'string'},phone:{type:'boolean'},night:{type:'boolean'},shops:{type:'boolean'},seed:{type:'string',default:'1'},
+    build:{type:'string'},baseline:{type:'string'},'timeout-ms':{type:'string'},
+    phone:{type:'boolean'},night:{type:'boolean'},shops:{type:'boolean'},seed:{type:'string',default:'1'},
     rain:{type:'boolean'},'step-hz':{type:'string'},
     frames:{type:'string',default:'120'},warmup:{type:'string',default:'36'},route:{type:'string',default:'idle'}
   }})
+  if(v.baseline==='')throw Error('Expected a baseline build directory')
+  if(v['timeout-ms']!==undefined){
+    const ms=v['timeout-ms']
+    if(!/^\d+$/.test(ms)||+ms<1||+ms>2147483647)throw Error('Expected a positive timeout in milliseconds')
+    v.timeoutMs=+ms
+    delete v['timeout-ms']
+  }
   if(!['idle','turn','walk'].includes(v.route))throw Error('Choose idle, walk or turn')
   if(!/^\d+$/.test(v.seed)||+v.seed>0xffffffff)throw Error('Expected an unsigned 32-bit weather seed')
   v.seed=+v.seed
@@ -268,7 +276,7 @@ export function observe(stepHz=0){
 
 export const failedMessage=(type,text)=>type==='error'||type==='warning'&&/ambient-light-and-occlusion|No surface progress/i.test(text)
 
-async function measure(root,{frames,warmup,phone=false,night=false,shops=false,rain=false,stepHz=0,seed,route}){
+async function measure(root,{frames,warmup,timeoutMs,phone=false,night=false,shops=false,rain=false,stepHz=0,seed,route}){
   const revision=createHash('sha256').update(readFileSync(join(root,'main.js'))).digest('hex')
   const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{
     env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
@@ -305,13 +313,17 @@ async function measure(root,{frames,warmup,phone=false,night=false,shops=false,r
     await page.exposeFunction('readProcesses',processes)
     await page.addInitScript(observe,stepHz)
     const start=performance.now()
-    await page.goto(url,{timeout:120000})
+    // Very slow reference builds can spend minutes compiling the first
+    // scene. Only relax the test driver's wait, never the game's timers.
+    const wait=ms=>Math.max(ms,timeoutMs??0)
+    if(timeoutMs)page.setDefaultTimeout(wait(30000))
+    await page.goto(url,{timeout:wait(120000)})
     await page.waitForFunction(()=>{
       if(!document.querySelector('#retry').hidden)throw Error(document.querySelector('#status').innerText)
       return document.body.classList.contains('ready')
-    },undefined,{timeout:120000})
+    },undefined,{timeout:wait(120000)})
     const startupMs=performance.now()-start
-    await page.waitForFunction(()=>window.appliedFields>0,undefined,{timeout:60000})
+    await page.waitForFunction(()=>window.appliedFields>0,undefined,{timeout:wait(60000)})
       .catch(()=>{throw Error(errors.join('\n')||'No lighting field reached the scene')})
     const lightingMs=performance.now()-start
     let travel
@@ -321,11 +333,11 @@ async function measure(root,{frames,warmup,phone=false,night=false,shops=false,r
       await page.evaluate(()=>window.beginShops())
       const first=await processes()
       await page.keyboard.press('Digit2')
-      await page.waitForSelector('#overlay',{state:'hidden',timeout:90000})
+      await page.waitForSelector('#overlay',{state:'hidden',timeout:wait(90000)})
       // The old field remains available until the new page is actually
       // uploaded. Wait for the 96 m field covering the Shops landing.
       // Older builds can spend over a minute restarting this bake.
-      const done=await page.waitForFunction(()=>window.measuredTrip||window.tripError,undefined,{timeout:180000})
+      const done=await page.waitForFunction(()=>window.measuredTrip||window.tripError,undefined,{timeout:wait(180000)})
         .catch(()=>{throw Error(errors.join('\n')||'No lighting field at Shops')})
       const result=await done.jsonValue()
       if(typeof result==='string')throw Error(result)
@@ -334,14 +346,14 @@ async function measure(root,{frames,warmup,phone=false,night=false,shops=false,r
     }
     const buffer=()=>page.locator('#scene').evaluate(c=>[c.width,c.height])
     const size=await buffer()
-    const sample=(n,record=false)=>page.evaluate(async({n,record})=>{
+    const sample=(n,record=false)=>page.evaluate(async({n,record,limit})=>{
       let timer
       const timeout=new Promise((_,reject)=>{
-        timer=setTimeout(()=>reject(Error('Game stopped drawing')),Math.max(60000,n*1000))
+        timer=setTimeout(()=>reject(Error('Game stopped drawing')),limit)
       })
       try{return await Promise.race([window.measurePlay(n,record),timeout])}
       finally{clearTimeout(timer)}
-    },{n,record})
+    },{n,record,limit:wait(Math.max(60000,n*1000))})
     await sample(warmup)
     if(!feeds||errors.length)throw Error(errors.join('\n')||'No weather input received')
     const key=route==='turn'?'ArrowLeft':route==='walk'?'w':null
@@ -375,8 +387,40 @@ async function measure(root,{frames,warmup,phone=false,night=false,shops=false,r
     }
   }
 }
+// Compare equal numbers of frames in fresh browsers, reversing the run
+// order once. Keep all four readings so a slow run remains visible.
+export async function compare(baseline,candidate,opts,run=measure){
+  const runs=[]
+  for(const root of [baseline,candidate,candidate,baseline]){
+    const result=await run(root,opts)
+    if(runs.length){
+      for(const key of ['browser','graphics','viewport','buffer','phone','night','shops','rain','seed','route','frames','warmup','simulation'])
+        if(!isDeepStrictEqual(result[key],runs[0][key]))throw Error('Changed '+key+' during comparison')
+    }
+    runs.push(result)
+  }
+  if(runs[0].revision!==runs[3].revision||runs[1].revision!==runs[2].revision)
+    throw Error('Build changed during comparison')
+  function pair(read){
+    const [a,b,c,d]=runs.map(read)
+    if(![a,b,c,d].every(n=>Number.isFinite(n)&&n>=0))throw Error('Missing comparison measurement')
+    const before=(a+d)/2,after=(b+c)/2
+    return {before,after,ratio:after?before/after:null}
+  }
+  const summary={
+    cpuMsPerFrame:pair(r=>r.cpuMsPerFrame.total),frameMs:pair(r=>r.interval.mean),
+    calls:pair(r=>r.calls.mean),triangles:pair(r=>r.triangles.mean),
+    retainedPageBytes:pair(r=>r.retained.usedSize+r.retained.backingStorageSize)
+  }
+  if(opts.shops){
+    summary.travelCpuMs=pair(r=>r.travel.cpuMs.total)
+    summary.travelMs=pair(r=>r.travel.readyMs)
+  }
+  return {summary,runs}
+}
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const opts=options(process.argv.slice(2))
-  const result=opts.build?await measure(realpathSync(opts.build),opts):await withViewBuild(tmpdir(),root=>measure(root,opts))
+  const run=root=>opts.baseline?compare(realpathSync(opts.baseline),root,opts):measure(root,opts)
+  const result=opts.build?await run(realpathSync(opts.build)):await withViewBuild(tmpdir(),run)
   console.log(JSON.stringify(result))
 }
