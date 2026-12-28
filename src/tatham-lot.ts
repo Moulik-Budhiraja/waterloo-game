@@ -1,3 +1,4 @@
+import type {PavingArea} from './paving-rings.ts'
 import {inRing,local,type Pt,type Ring} from './geo.ts'
 import {STEEL,type Batch,type V} from './mesh.ts'
 import {accessMark,paint} from './streets-paint.ts'
@@ -104,31 +105,16 @@ function signPost(m:Batch,access:boolean){
 }
 
 const f=(n:number)=>n.toFixed(4),c=Math.cos(lotYaw),s=Math.sin(lotYaw)
-// Coverage of one polygon, in lot axes. Boxed rings are skipped when far away.
-const span=(points:Ring)=>{
-  const u=points.map(p=>p[0]),v=points.map(p=>p[1])
-  return `if(lot.x>${f(Math.min(...u))}-soft&&lot.x<${f(Math.max(...u))}+soft&&lot.y>${f(Math.min(...v))}-soft&&lot.y<${f(Math.max(...v))}+soft)`
-}
-export const ringMask=(points:Ring,name:string,boxed=false)=>`
-  ${boxed?span(points):''}{
-    vec2 ring[${points.length}]=vec2[${points.length}](${points.map(p=>`vec2(${f(p[0])},${f(p[1])})`).join(',')});
-    float reach=1e6,side=1.;
-    for(int i=0,j=${points.length-1};i<${points.length};j=i,i++){
-      vec2 e=ring[j]-ring[i],w=lot-ring[i],q=w-e*clamp(dot(w,e)/dot(e,e),0.,1.);
-      reach=min(reach,dot(q,q));
-      bvec3 c=bvec3(lot.y>=ring[i].y,lot.y<ring[j].y,e.x*w.y>e.y*w.x);
-      if(all(c)||all(not(c)))side=-side;
-    }
-    ${name}=max(${name},smoothstep(-soft,soft,-side*sqrt(reach)));
-  }`
 export const toLot=`mat2(${f(c)},${f(s)},${f(-s)},${f(c)})*(p-vec2(${f(origin[0])},${f(origin[1])}))`
 // Runs after the court mask, which ends on the same paver edge.
-export const lotMask=`
-if(p.x>82.&&p.x<119.&&p.y>118.&&p.y<172.){
+export function lotMask(pavingArea:PavingArea){
+  const area=pavingArea('p.x>82.&&p.x<119.&&p.y>118.&&p.y<172.',toLot)
+  return `
+if(${area.test}){
   vec2 lot=${toLot};
   if(lot.x>-2.8&&lot.x<26.5&&lot.y>-.4&&lot.y<43.2){
   float soft=max(.008,(fwidth(p.x)+fwidth(p.y))*.5);
-  float road=0.,path=0.,bed=0.,turf=0.;${ringMask(asphalt,'road')}${ringMask(westWalk,'path')}${ringMask(southWalk,'path')}${beds.map(r=>ringMask(r,'bed')).join('')}${turfBeds.map(r=>ringMask(r,'turf')).join('')}
+  float road=0.,path=0.,bed=0.,turf=0.;${area.paint(asphalt,'road')}${area.paint(westWalk,'path')}${area.paint(southWalk,'path')}${beds.map(r=>area.paint(r,'bed')).join('')}${turfBeds.map(r=>area.paint(r,'turf')).join('')}
   turf*=(1.-r)*(1.-g)*(1.-b);
   r=mix(r,1.,turf);b=mix(b,1.,turf);
   path*=1.-road;bed*=(1.-road)*(1.-path);
@@ -137,5 +123,6 @@ if(p.x>82.&&p.x<119.&&p.y>118.&&p.y<172.){
   }
 }
 `
+}
 // Turn the studs of the plates to their own edges.
 export const lotStuds=`if(vPoint.x>84.&&vPoint.x<106.&&vPoint.z>126.&&vPoint.z<158.)p=${toLot};`

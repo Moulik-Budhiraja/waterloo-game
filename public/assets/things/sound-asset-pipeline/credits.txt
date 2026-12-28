@@ -1,0 +1,49 @@
+WalksForGames
+Fantozzi
+https://freesound.org/people/Fantozzi/packs/10338/
+CC0 1.0 Universal https://creativecommons.org/publicdomain/zero/1.0/
+Previous changes — Handmade steps. Pack notes describe compression and limiting. Exact takes unverified.
+Project changes — Edited and equalized into twelve half-second slots, stone then sand.
+fs-10338 → feet r1 (assets/sound/feet.mp3)
+
+River, stream, creek, sound of waves, moving water
+kentspublicdomain
+https://freesound.org/people/kentspublicdomain/sounds/325182/
+CC0 1.0 Universal https://creativecommons.org/publicdomain/zero/1.0/
+Previous changes — Slight gain adjustment in Adobe Audition. Recorded in Sweden.
+Project changes — Edited and equalized into a looping bed.
+fs-325182 → creek r1 (assets/sound/creek.mp3)
+
+Birds in park - city BG
+mycompasstv
+https://freesound.org/people/mycompasstv/sounds/474290/
+CC0 1.0 Universal https://creativecommons.org/publicdomain/zero/1.0/
+Optional courtesy request from the uploader to subscribe at https://www.youtube.com/user/mycompasstv
+Previous changes — No prior edit described. Toronto city park.
+Project changes — Edited and equalized into a looping bed.
+fs-474290 → park r1 (assets/sound/park.mp3)
+
+130903 Traffic, overpass bridge, constant cars passing, Don Valley Parkway, Toronto
+TRP
+https://freesound.org/people/TRP/sounds/715692/
+CC0 1.0 Universal https://creativecommons.org/publicdomain/zero/1.0/
+Previous changes — No prior edit described. Toronto, Don Valley Parkway.
+Project changes — Edited and equalized into a looping bed.
+fs-715692 → road r1 (assets/sound/road.mp3)
+
+Busy cafeteria environment in university - Ambient
+lastraindrop
+https://freesound.org/people/lastraindrop/sounds/717748/
+CC0 1.0 Universal https://creativecommons.org/publicdomain/zero/1.0/
+Previous changes — University canteen with voices. Uploader reports no post-processing.
+Project changes — Edited and equalized into a looping bed.
+fs-717748 → hall r1 (assets/sound/hall.mp3)
+
+Fantozzi's Footsteps (Grass/Sand & Stone)
+Fantozzi
+qubodup
+https://opengameart.org/content/fantozzis-footsteps-grasssand-stone
+CC0 1.0 Universal https://creativecommons.org/publicdomain/zero/1.0/
+Previous changes — qubodup supplied twelve isolated steps as FLAC and Vorbis. Sand doubles as grass.
+Project changes — Edited and equalized into twelve half-second slots, stone then sand.
+oga-fantozzi-footsteps → feet r1 (assets/sound/feet.mp3)

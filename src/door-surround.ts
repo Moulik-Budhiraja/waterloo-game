@@ -1,3 +1,4 @@
+import {fixtureInstances} from './fixture-instances.ts'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {lampGeometry} from './campus-lamps.ts'
@@ -40,7 +41,7 @@ export class DoorSurrounds{
     for(const name of ['Surround','Surround_far']){
       const model=scene.getObjectByName(name)
       if(!model)throw Error('Missing '+name+' in '+surroundAsset)
-      const mesh=new T.InstancedMesh(lampGeometry(model),this.material,surrounds.length)
+      const mesh=fixtureInstances(lampGeometry(model),this.material,surrounds.length)
       mesh.name=name.replace('_',' ');mesh.count=0;mesh.visible=false
       mesh.castShadow=mesh.receiveShadow=true
       this.pools.push(mesh);this.group.add(mesh)

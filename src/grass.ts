@@ -1,3 +1,4 @@
+import {publishInstances} from './instance-updates.ts'
 import {alApron} from './arts-plan.ts'
 import {amosApron} from './amos-entrance.ts'
 import {roslinSurface} from './roslin-corner.ts'
@@ -88,7 +89,7 @@ export async function meadow(phys:Physics,gfx:Graphics,mobile:boolean){
       matrix.makeRotationY(rand()*Math.PI*2).scale(scale.set(1.2,h,1.2))
       mesh.setMatrixAt(mesh.count++,matrix.setPosition(px,phys.plan.terrain.at(px,pz),pz))
     }
-    mesh.instanceMatrix.needsUpdate=true
+    publishInstances(mesh.instanceMatrix,mesh.count)
   }
   return {mesh,update}
 }

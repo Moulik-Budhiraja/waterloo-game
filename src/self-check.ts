@@ -8,18 +8,19 @@ import {porterDesk,porterOrigin,porterYaw} from './porter-plan.ts'
 // Sources and inferred details are in REFERENCES.md.
 const joint=10*Math.PI/24
 export const selfCheck={...porterDesk(joint,.125),y:1.154,yaw:joint}
+type Prepare=(unit:T.Group)=>void
 const installed=new WeakMap<T.Object3D,Promise<void>>()
 
-export function installSelfCheck(rooms:T.Object3D,floor:number){
+export function installSelfCheck(rooms:T.Object3D,floor:number,prepare?:Prepare){
   let pending=installed.get(rooms)
   if(!pending){
-    pending=install(rooms,floor)
+    pending=install(rooms,floor,prepare)
     installed.set(rooms,pending)
     pending.catch(()=>installed.delete(rooms))
   }
   return pending
 }
-async function install(rooms:T.Object3D,floor:number){
+async function install(rooms:T.Object3D,floor:number,prepare?:Prepare){
   const {scene}=await new GLTFLoader().loadAsync('/assets/self-check.glb')
   scene.name='Porter self-check'
   scene.traverse(o=>{
@@ -36,6 +37,10 @@ async function install(rooms:T.Object3D,floor:number){
     unit.position.set(selfCheck.x,selfCheck.y,selfCheck.z)
     unit.rotation.y=selfCheck.yaw
     room.add(unit)
+    // The lobby loads before it comes into view. Every later copy shares
+    // the same materials, including the double-sided display.
+    prepare?.(unit)
+    prepare=undefined
   }
   const refresh=()=>rooms.children.forEach(attach)
   refresh()

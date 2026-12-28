@@ -3,6 +3,7 @@ import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type {Walker,Physics,Input} from './physics.ts'
 import type {Chase} from './camera.ts'
 import type {Life} from './life.ts'
+import {batchCycleTrim} from './cycle-trim.ts'
 import {paths} from './cycle-paths.ts'
 
 // Tangent fillets in metres. Preserve the pump stop as a separate leg.
@@ -86,6 +87,7 @@ export class Cycles {
  panel=document.createElement('button')
  extra=document.createElement('button')
  constructor(public root:T.Group,public p:Walker,public phys:Physics,public chase:Chase,public life:Life,public enabled:()=>boolean,public people:()=>{x:number,y:number,z:number}[],public city:CityState,public actor:import('./people.ts').Person){
+  batchCycleTrim(root)
   actor.bones.Head.add(root.getObjectByName('PlayerHelmet')!)
   this.key=root.getObjectByName('IgnitionKey')!
   const d=city.data as CityState['data']&{cycles?:Journey},saved=d.cycles,r=this.resident

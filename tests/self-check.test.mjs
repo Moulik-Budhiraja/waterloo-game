@@ -60,7 +60,9 @@ test('Only the entry floor of Porter gets one unit, whatever else listens for ro
     if(e.child.userData.notice)e.child.add(new T.Object3D())
   }
   rooms.addEventListener('childadded',other)
-  await Promise.all([installSelfCheck(rooms,floorY),installSelfCheck(rooms,floorY)])
+  const prepared=[]
+  await Promise.all([installSelfCheck(rooms,floorY,unit=>prepared.push(unit)),installSelfCheck(rooms,floorY)])
+  assert.deepEqual(prepared,[])
   const later=[]
   rooms.addEventListener('childadded',e=>later.push(e.child))
   const main=room(floorY),third=room(floorY+4.374),slc=room(floorY,.2,[100,-100])
@@ -80,6 +82,8 @@ test('Only the entry floor of Porter gets one unit, whatever else listens for ro
   await Promise.resolve()
   const second=again.getObjectByName('Porter self-check')
   assert.ok(second&&second!==unit)
+  assert.deepEqual(prepared,[unit])
+  assert.equal(second.getObjectByName('Pad').material,unit.getObjectByName('Pad').material)
   second.traverse(o=>{if(o.isMesh)assert.ok(o.userData.shared)})
 })
 

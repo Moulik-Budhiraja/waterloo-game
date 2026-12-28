@@ -1,0 +1,236 @@
+{
+  "revision": "352b79ff00633cb6fae2f0b86e4904005a3e479110b1e156d42dbc2de12b0847",
+  "status": "pending",
+  "deliveries": [
+    {
+      "assetId": "creek",
+      "revision": 1,
+      "path": "assets/sound/creek.mp3",
+      "owner": "audio-system",
+      "category": "ambience",
+      "bus": "ambience",
+      "kind": "bed",
+      "conditions": [
+        "all"
+      ],
+      "areas": [
+        "core"
+      ],
+      "set": "creek",
+      "take": "loop",
+      "caption": "excluded: continuous ambience",
+      "channels": 1,
+      "rate": 32000,
+      "bytes": 168812,
+      "digest": "eb128819067572fd7e97c8efd9a17390035d0bdfcd7a3b20737b885ca031f583",
+      "decoded": 1008000,
+      "trimmed": 1008000,
+      "trim": [
+        0,
+        1008000
+      ],
+      "chunk": [
+        0,
+        1008000
+      ],
+      "loop": [
+        0,
+        1008000
+      ],
+      "lufs": -20.8,
+      "dbtp": -6.7,
+      "analysis": "FFmpeg 9.0.2 ebur128, 48000 Hz, whole file, rounded 0.1",
+      "status": "pending",
+      "aliases": [],
+      "sources": [
+        "fs-325182"
+      ],
+      "expires": null,
+      "review": "b1ab5df2ffdd610ed0baf804d9707b99cabce23853f9a4c69359f613c8bc8cd8"
+    },
+    {
+      "assetId": "feet",
+      "revision": 1,
+      "path": "assets/sound/feet.mp3",
+      "owner": "audio-system",
+      "category": "effects",
+      "bus": "effects",
+      "kind": "point",
+      "conditions": [
+        "all"
+      ],
+      "areas": [
+        "core"
+      ],
+      "set": "hard/soft",
+      "take": "Stone and Sand L1–3, R1–3",
+      "caption": "excluded: regular player footstep",
+      "channels": 1,
+      "rate": 32000,
+      "bytes": 85220,
+      "digest": "e89e1d139f65ef32e8d88693b755a9b624336f713cd83a882f3742ef3d777b4d",
+      "decoded": 288000,
+      "trimmed": 288000,
+      "trim": [
+        0,
+        288000
+      ],
+      "chunk": [
+        0,
+        288000
+      ],
+      "loop": null,
+      "lufs": -21.5,
+      "dbtp": 0.1,
+      "analysis": "FFmpeg 9.0.2 ebur128, 48000 Hz, whole file, rounded 0.1",
+      "status": "pending",
+      "aliases": [],
+      "sources": [
+        "fs-10338",
+        "oga-fantozzi-footsteps"
+      ],
+      "expires": null,
+      "review": "1c3a8f78cd801d02afbbea8dce9e649c215847c4edb6e4797c070a6b0b076ba8"
+    },
+    {
+      "assetId": "hall",
+      "revision": 1,
+      "path": "assets/sound/hall.mp3",
+      "owner": "audio-system",
+      "category": "ambience",
+      "bus": "ambience",
+      "kind": "bed",
+      "conditions": [
+        "all"
+      ],
+      "areas": [
+        "core"
+      ],
+      "set": "hall",
+      "take": "loop",
+      "caption": "excluded: continuous ambience",
+      "channels": 1,
+      "rate": 32000,
+      "bytes": 280844,
+      "digest": "17679e89997fa199e1300e29a80b22f55a95c734400c22b733626962bf0254f1",
+      "decoded": 1680000,
+      "trimmed": 1680000,
+      "trim": [
+        0,
+        1680000
+      ],
+      "chunk": [
+        0,
+        1680000
+      ],
+      "loop": [
+        0,
+        1680000
+      ],
+      "lufs": -21.1,
+      "dbtp": -3.4,
+      "analysis": "FFmpeg 9.0.2 ebur128, 48000 Hz, whole file, rounded 0.1",
+      "status": "pending",
+      "aliases": [],
+      "sources": [
+        "fs-717748"
+      ],
+      "expires": null,
+      "review": "2ae0cc3028b8565aa07e99ab08fd9fc2960f571532a747f3fa34d337e8d6633a"
+    },
+    {
+      "assetId": "park",
+      "revision": 1,
+      "path": "assets/sound/park.mp3",
+      "owner": "audio-system",
+      "category": "ambience",
+      "bus": "ambience",
+      "kind": "bed",
+      "conditions": [
+        "all"
+      ],
+      "areas": [
+        "core"
+      ],
+      "set": "park",
+      "take": "loop",
+      "caption": "excluded: continuous ambience",
+      "channels": 2,
+      "rate": 32000,
+      "bytes": 617444,
+      "digest": "166399a29565505fd3a404ee389f95e3378eae66c5af311b8e77828b4a09af58",
+      "decoded": 2112000,
+      "trimmed": 2112000,
+      "trim": [
+        0,
+        2112000
+      ],
+      "chunk": [
+        0,
+        2112000
+      ],
+      "loop": [
+        0,
+        2112000
+      ],
+      "lufs": -20.7,
+      "dbtp": -3.5,
+      "analysis": "FFmpeg 9.0.2 ebur128, 48000 Hz, whole file, rounded 0.1",
+      "status": "pending",
+      "aliases": [],
+      "sources": [
+        "fs-474290"
+      ],
+      "expires": null,
+      "review": "63e8328a61c3bfc4179fe4d7a2d215af69d63635a5bf8e0bb3c464b8089f1ac7"
+    },
+    {
+      "assetId": "road",
+      "revision": 1,
+      "path": "assets/sound/road.mp3",
+      "owner": "audio-system",
+      "category": "ambience",
+      "bus": "ambience",
+      "kind": "bed",
+      "conditions": [
+        "all"
+      ],
+      "areas": [
+        "core"
+      ],
+      "set": "road",
+      "take": "loop",
+      "caption": "excluded: continuous ambience",
+      "channels": 1,
+      "rate": 32000,
+      "bytes": 232748,
+      "digest": "b3ee6d00b0b7560e0d2158a862bf4b8417f98164932ee21bba65827411e2b06b",
+      "decoded": 1392000,
+      "trimmed": 1392000,
+      "trim": [
+        0,
+        1392000
+      ],
+      "chunk": [
+        0,
+        1392000
+      ],
+      "loop": [
+        0,
+        1392000
+      ],
+      "lufs": -21.7,
+      "dbtp": -5.3,
+      "analysis": "FFmpeg 9.0.2 ebur128, 48000 Hz, whole file, rounded 0.1",
+      "status": "pending",
+      "aliases": [],
+      "sources": [
+        "fs-715692"
+      ],
+      "expires": null,
+      "review": "64a579768c490731195d411b8bf36a92ec194c34c5fe962636ed13649459bb39"
+    }
+  ],
+  "creditsSha256": "0dbb6fc6e4cb2ea52d5e994d9d20a37c20a6041e35d2275cc3b7145e75faecd7",
+  "textSha256": "e5e3ea9700d3e4a941b42ebab62a2dc3a683705f2e0c359a5008844e10182c7a"
+}

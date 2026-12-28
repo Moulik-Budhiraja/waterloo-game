@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type {Pt,Ring} from './geo.ts'
 import {local} from './geo.ts'
+import {BRICK_BAY,PARKING_BAY} from './city-windows.ts'
 
 export type V=[number,number,number]
 export const STONE=2,BRICK=1,GLASS=3,ROOF=4,BARK=5,TILE=6,WOOD=7,LIGHT=8,CARPET=9,WATER=10,PAINT=11,OFFICE=12,SLATS=13,STEEL=14,POSTER=15,SOIL=16,BOARD=17,STACK=18,PANEL=19,PLASTER=20,MARKET=21,UPHOLSTERY=22,TERMINAL=23,ZINC=191
@@ -23,6 +24,25 @@ function faceNormal(a:V,b:V,c:V) {
   return tmp2.fromArray(b).sub(tmp1).cross(tmp3.fromArray(c).sub(tmp1)).normalize().toArray() as V
 }
 function length(a:V,b:V){return Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])}
+
+// These surfaces project world coordinates onto the wall. Rounding a normal
+// can shift the bricks or light a different window far from the map origin.
+function projectsWithNormal(kind:number){
+  return kind===GLASS||kind===OFFICE||kind>=BRICK_BAY&&kind<=PARKING_BAY
+}
+
+// WebGL expands normalized components before interpolation. Keep HDR
+// colours and any other values outside the encoding range as floats.
+function triples(values:number[],signed:boolean){
+  const min=signed?-1:0
+  for(let i=0;i<values.length;i++){
+    if(!(values[i]>=min&&values[i]<=1))return new T.Float32BufferAttribute(values,3)
+  }
+  const data=signed?new Int16Array(values.length):new Uint16Array(values.length)
+  const scale=signed?32767:65535
+  for(let i=0;i<values.length;i++)data[i]=Math.round(values[i]*scale)
+  return new T.BufferAttribute(data,3,true)
+}
 export class Batch {
   positions:number[]=[]
   normals:number[]=[]
@@ -131,11 +151,11 @@ export class Batch {
     }
     for(const [a,b,c] of faces)this.indices.push(start+a,start+(flip?b:c),start+(flip?c:b))
   }
-  geometry(){
+  geometry(compact=false){
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(this.positions,3))
-    g.setAttribute('normal',new T.Float32BufferAttribute(this.normals,3))
-    g.setAttribute('color',new T.Float32BufferAttribute(this.colors,3))
+    g.setAttribute('normal',compact&&!this.kinds.some(projectsWithNormal)?triples(this.normals,true):new T.Float32BufferAttribute(this.normals,3))
+    g.setAttribute('color',compact?triples(this.colors,false):new T.Float32BufferAttribute(this.colors,3))
     g.setAttribute('uv',new T.Float32BufferAttribute(this.uvs,2))
     g.setAttribute('surface',new T.Uint8BufferAttribute(this.kinds,1))
     g.setIndex(this.indices)
@@ -143,7 +163,7 @@ export class Batch {
     return g
   }
   mesh(mat:T.Material,shadow=true){
-    const obj=new T.Mesh(this.geometry(),mat)
+    const obj=new T.Mesh(this.geometry(mat?.vertexColors),mat)
     obj.castShadow=shadow;obj.receiveShadow=true
     return obj
   }

@@ -1,3 +1,4 @@
+import {publishInstances} from './instance-updates.ts'
 import * as T from 'three'
 import {cleared} from './edge-stones.ts'
 import {Batch,BARK,tint} from './mesh.ts'
@@ -131,8 +132,8 @@ const sightline=(wood:boolean)=>`
       if(open>fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))))discard;
     }
   }`
-type Stand={bark:T.InstancedMesh,crown:T.InstancedMesh,capacity:number,index:number}
-type Instance={sx:number,sz:number,x:number,z:number,y:number,h:number,variant:number,type:number,turn:number,col:T.Color,near?:Stand}
+type Stand={bark:T.InstancedMesh,crown:T.InstancedMesh,capacity:number,index:number,slots:(Instance|undefined)[],visible:Set<Instance>,spans:number[]}
+type Instance=Readonly<{sx:number,sz:number,x:number,z:number,y:number,h:number,variant:number,type:number,turn:number,col:T.Color,near?:Stand}>
 const mat=new T.Matrix4(),q=new T.Quaternion(),pos=new T.Vector3(),scale=new T.Vector3()
 export class Woods {
   group=new T.Group()
@@ -167,8 +168,8 @@ export class Woods {
         outgoingLight=mix(outgoingLight,vec3(.549,.615,.675)*(1.-nightLeaf*.832),frost*.442);
         #include <opaque_fragment>`)
     }
-    const wood=gfx.material(),shade=wood.onBeforeCompile
-    wood.customProgramCacheKey=()=>'bark'
+    // Stems, roots and branches all use the same bark finish.
+    const wood=gfx.material('bark'),shade=wood.onBeforeCompile
     wood.onBeforeCompile=(s,r)=>{
       shade.call(wood,s,r)
       s.uniforms.sitter=this.sitter
@@ -182,6 +183,9 @@ export class Woods {
       const capacity=hazel?1:lod===0?128:lod===1?250:1296
       const bark=new T.InstancedMesh(tree.wood,wood,capacity)
       const crown=new T.InstancedMesh(tree.leaf,leaves,capacity)
+      // Wood and foliage always use the same pose. Three can bind the
+      // same matrix buffer for both while colours stay with the leaves.
+      crown.instanceMatrix=bark.instanceMatrix
       for(const mesh of [bark,crown]){
         mesh.frustumCulled=false;mesh.castShadow=lod<2;mesh.receiveShadow=true
         mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
@@ -189,7 +193,10 @@ export class Woods {
       }
       crown.setColorAt(0,new T.Color())
       this.group.add(bark,crown)
-      return {bark,crown,capacity,index:0}
+      for(const attr of [bark.instanceMatrix,crown.instanceColor!]){
+        attr.onUpload(()=>attr.clearUpdateRanges())
+      }
+      return {bark,crown,capacity,index:0,slots:[],visible:new Set<Instance>(),spans:[]}
     }
     for(let lod=0;lod<3;lod++){
       const tier:Stand[]=[]
@@ -222,27 +229,85 @@ export class Woods {
     const forward=new T.Vector3()
     camera.getWorldDirection(forward)
     const look=Math.atan2(forward.x,forward.z), angle=Math.min(1.58,Math.atan(Math.tan(camera.fov*pi/360)*camera.aspect)+.24)
-    for(const t of this.layers)for(const a of t)a.index=0
+    for(const t of this.layers)for(const a of t){a.visible.clear()}
     for(const e of this.grid.around(x,z,450)){
       const dx=e.x-x,dz=e.z-z,d=dx*dx+dz*dz
       if(d>440**2)continue
       if(d>52**2&&Math.cos(Math.atan2(dx,dz)-look)<Math.cos(angle))continue
       const lod=d<32**2?0:d<86**2?1:2
       const a=lod===0&&e.near?e.near:this.layers[lod][2*e.type+e.variant]
-      if(a.index>=a.capacity)continue
-      const factor=e.h*.1
-      pos.set(e.x,e.y-.065,e.z);q.setFromAxisAngle(up,e.turn)
-      scale.set(e.sx,factor,e.sz)
-      mat.compose(pos,q,scale)
-      a.bark.setMatrixAt(a.index,mat)
-      a.crown.setMatrixAt(a.index,mat);a.crown.setColorAt(a.index,e.col);a.index++
+      if(a.visible.size<a.capacity)a.visible.add(e)
     }
     for(const tier of this.layers)for(const a of tier){
+      // The two opaque meshes draw the same set of trees. Keep a surviving
+      // tree in its old row so losing one branch of the view doesn't move
+      // every tree farther along the list.
+      const {slots,visible,spans}=a
+      a.index=slots.length=visible.size
+      spans.length=0
+      for(let i=0;i<a.index;i++){
+        const tree=slots[i]
+        if(tree&&!visible.delete(tree))slots[i]=undefined
+      }
+      let slot=0
+      for(const e of visible){
+        while(slots[slot])slot++
+        slots[slot]=e
+        const end=spans.length-1
+        // One slightly longer upload costs less than a call for each row.
+        if(end<0||slot>spans[end]+4&&end<15)spans.push(slot,slot+1)
+        else spans[end]=slot+1
+        pos.set(e.x,e.y-.065,e.z);q.setFromAxisAngle(up,e.turn)
+        scale.set(e.sx,e.h*.1,e.sz)
+        mat.compose(pos,q,scale)
+        a.bark.setMatrixAt(slot,mat)
+        a.crown.setColorAt(slot,e.col)
+      }
       for(const mesh of [a.bark,a.crown]){
         mesh.count=a.index;mesh.visible=a.index>0
-        mesh.instanceMatrix.needsUpdate=true
       }
-      if(a.crown.instanceColor)a.crown.instanceColor.needsUpdate=true
+      if(spans.length){
+        publishInstances(a.bark.instanceMatrix,a.index)
+        publishInstances(a.crown.instanceColor!,a.index)
+      }
+    }
+  }
+}
+
+// Keep the full prefix for another renderer or a skipped frame. The view
+// that consumed the previous version needs just the rows that changed.
+export function treeView(woods:Woods,draw:()=>void){
+  const seen=new WeakMap<T.InstancedBufferAttribute,number>()
+  const pending:T.InstancedBufferAttribute[]=[],counts:number[]=[]
+  function stage(attr:T.InstancedBufferAttribute,batch:Stand){
+    const span=attr.updateRanges[0]
+    if(!span||span.start!==0||attr.updateRanges.length!==1)return
+    counts[pending.length]=span.count
+    const {spans}=batch
+    if(spans.length&&seen.get(attr)===attr.version-1){
+      span.start=spans[0]*attr.itemSize
+      span.count=(spans[1]-spans[0])*attr.itemSize
+      for(let i=2;i<spans.length;i+=2)attr.addUpdateRange(spans[i]*attr.itemSize,(spans[i+1]-spans[i])*attr.itemSize)
+    }
+    pending.push(attr)
+  }
+  return ()=>{
+    for(const layer of woods.layers)for(const b of layer){
+      if(!b.index)continue
+      stage(b.bark.instanceMatrix,b)
+      stage(b.crown.instanceColor!,b)
+    }
+    try{draw()}finally{
+      for(let i=0;i<pending.length;i++){
+        const attr=pending[i]
+        if(!attr.updateRanges.length)seen.set(attr,attr.version)
+        else{
+          attr.updateRanges.length=1
+          const span=attr.updateRanges[0]
+          span.start=0;span.count=counts[i]
+        }
+      }
+      pending.length=0
     }
   }
 }

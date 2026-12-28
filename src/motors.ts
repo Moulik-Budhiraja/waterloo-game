@@ -1,3 +1,4 @@
+import {publishInstances} from './instance-updates.ts'
 import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type {Driver} from './traffic.ts'
@@ -217,13 +218,13 @@ export class Motors {
     this.shadows=this.shade.count
     for(const [i,v] of this.state.entries()){
       for(let j=0;j<this.parked[i];j++)v.setXYZW(j,1,0,0,0)
-      v.needsUpdate=true
+      publishInstances(v,this.parked[i])
     }
     for(const m of [...this.bins,this.shade]){
       m.visible=m.count>0
       if(!m.visible)continue
-      m.instanceMatrix.needsUpdate=true
-      if(m.instanceColor)m.instanceColor.needsUpdate=true
+      publishInstances(m.instanceMatrix,m.count)
+      if(m.instanceColor)publishInstances(m.instanceColor,m.count)
     }
     this.group.visible=many.length>0
     if(many.length&&(this.moved||Math.hypot(x-this.anchor.x,z-this.anchor.z)>(this.near?39:125))) {
@@ -254,15 +255,16 @@ export class Motors {
     for(const [i,g] of this.panes.entries())g.count=this.bins[i].count
     beams?.finish()
     this.shade.visible=!!this.shade.count
-    if(this.shade.count>this.shadows)this.shade.instanceMatrix.needsUpdate=true
+    if(this.shade.count>this.shadows)publishInstances(this.shade.instanceMatrix,this.shade.count)
     let active=false
     for(let i=0;i<8;i++){
       const b=this.bins[i]
       b.visible=b.count>0
       if(b.count<=this.parked[i])continue
       active=true
-      b.instanceMatrix.needsUpdate=this.state[i].needsUpdate=true
-      if(b.instanceColor)b.instanceColor.needsUpdate=true
+      publishInstances(b.instanceMatrix,b.count)
+      publishInstances(this.state[i],b.count)
+      if(b.instanceColor)publishInstances(b.instanceColor,b.count)
     }
     if(active&&(!this.group.visible&&this.moved||Math.hypot(x-this.anchor.x,z-this.anchor.z)>74)){
       const d=cars[0]

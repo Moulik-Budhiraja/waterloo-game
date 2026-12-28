@@ -1,3 +1,4 @@
+import {fixtureInstances} from './fixture-instances.ts'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {STONE} from './mesh.ts'
@@ -116,7 +117,7 @@ export class EdgeStones{
       g.setIndex(source.index!.clone())
       g.setAttribute('color',new T.BufferAttribute(new Float32Array(n*3).fill(1),3))
       g.setAttribute('surface',new T.BufferAttribute(new Uint8Array(n).fill(STONE),1))
-      const mesh=new T.InstancedMesh(g,this.material,this.items.length)
+      const mesh=fixtureInstances(g,this.material,this.items.length)
       mesh.name='Edge stone '+k+far;mesh.count=0;mesh.visible=false
       mesh.castShadow=mesh.receiveShadow=true
       this.pools.push(mesh);this.group.add(mesh)

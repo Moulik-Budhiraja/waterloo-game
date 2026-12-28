@@ -129,6 +129,22 @@ export class Lens {
     u.radius.value.set(1/this.occlusion.width,1/this.occlusion.height)
     u.zBuffer.value=this.screen.depthTexture
   }
+  // Queue only this model. Its lighting and output colour space must
+  // match the next street draw, even when called during a flight.
+  prepareModel(renderer:T.WebGLRenderer,scene:T.Scene,cam:T.PerspectiveCamera,model:T.Object3D){
+    if(renderer.getContext().isContextLost()||!renderer.extensions.has('KHR_parallel_shader_compile'))return
+    const target=renderer.getRenderTarget()
+    renderer.setRenderTarget(this.enabled?this.screen:null)
+    try{renderer.compile(model,cam,scene)}finally{renderer.setRenderTarget(target)}
+  }
+  async warmLanding(renderer:T.WebGLRenderer,scene:T.Scene,cam:T.PerspectiveCamera,draw:()=>void){
+    const target=renderer.getRenderTarget()
+    renderer.setRenderTarget(this.screen)
+    try{draw()}finally{renderer.setRenderTarget(target)}
+    // The zoom uses the same screen as the landing draw. Compiling again
+    // for the canvas also visits hidden meshes and selects other shaders.
+    if(!this.enabled)await renderer.compileAsync(scene,cam)
+  }
   draw(renderer:T.WebGLRenderer,scene:T.Scene,cam:T.PerspectiveCamera){
     renderer.info.reset()
     if(!this.enabled){renderer.render(scene,cam);return}

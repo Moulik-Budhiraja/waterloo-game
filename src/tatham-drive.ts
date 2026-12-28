@@ -1,7 +1,8 @@
+import type {PavingArea} from './paving-rings.ts'
 import {inRing,type Pt,type Ring} from './geo.ts'
 import {paint,white} from './streets-paint.ts'
 import type {CampusProps} from './site.ts'
-import {lotAt,lotUv,ringMask,toLot} from './tatham-lot.ts'
+import {lotAt,lotUv,toLot} from './tatham-lot.ts'
 import {eastReturn,forkAsphalt,forkPaving,forkSurvey,loopSurvey,loopWalk,northReturn,southReturn,yardEdge} from './tatham-fork.ts'
 
 // The drive south of the Tatham Centre lot, its west walk, the bend that joins
@@ -126,11 +127,13 @@ export function tathamDrive(site:CampusProps,curb:(site:CampusProps,line:Ring,le
   })
 }
 
-const each=(rings:Ring[],name:string)=>rings.map(r=>ringMask(r,name,true)).join('')
 const f=(n:number)=>n.toFixed(4)
 // Runs after the lot mask, which ends where this begins.
-export const driveMask=`
-if(p.x>${f(box[0])}&&p.x<${f(box[2])}&&p.y>${f(box[1])}&&p.y<${f(box[3])}){
+export function driveMask(pavingArea:PavingArea){
+  const area=pavingArea(`p.x>${f(box[0])}&&p.x<${f(box[2])}&&p.y>${f(box[1])}&&p.y<${f(box[3])}`,toLot)
+  const each=(rings:Ring[],name:string)=>rings.map(r=>area.paint(r,name,true)).join('')
+  return `
+if(${area.test}){
   vec2 lot=${toLot};
   float soft=max(.008,(fwidth(p.x)+fwidth(p.y))*.5),zone=0.;${each(surveyed,'zone')}
   if(zone>.001){
@@ -140,3 +143,4 @@ if(p.x>${f(box[0])}&&p.x<${f(box[2])}&&p.y>${f(box[1])}&&p.y<${f(box[3])}){
   }
 }
 `
+}
