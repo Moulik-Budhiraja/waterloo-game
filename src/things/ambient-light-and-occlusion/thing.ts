@@ -410,7 +410,8 @@ export default {
       if(busy||closed||lost||fault||mode==='control'||mode==='legacy'||!lens.enabled)return
       try{
         substratesReady()
-        world.traverseVisible(permanent)
+        if(world instanceof T.SkinnedMesh)permanent(world)
+        else world.traverseVisible(permanent)
       }catch(e){
         if(failure!==String(e))console.warn(id,'binding',e)
         failure=String(e)

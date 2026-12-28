@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Motors} from '../src/motors.ts'
 import {carriedBy,reflectedPeople,reflectedProps} from '../src/vehicle-reflections.ts'
-import {Bone,BoxGeometry,CubeCamera,Group,Mesh,Scene,Vector3,WebGLCoordinateSystem,WebGLCubeRenderTarget} from 'three'
+import {Bone,BoxGeometry,CubeCamera,Group,Mesh,Scene,SkinnedMesh,Vector3,WebGLCoordinateSystem,WebGLCubeRenderTarget} from 'three'
 
 function street(){
   const scene={},renderer={shadowMap:{autoUpdate:true}}
@@ -79,8 +79,8 @@ test('a failed reflection restores the scene and retries the next draw',()=>{
   assert.equal(draw(1162),2)
 })
 
-function crossing(side=256,vehicles=[],riding=false){
-  const scene=new Scene(),root=new Group(),group=new Group(),model=new Group(),head=new Bone(),hand=new Bone()
+function crossing(side=256,vehicles=[],riding=false,prepare){
+  const scene=new Scene(),root=new Group(),group=new Group(),model=prepare?new SkinnedMesh():new Group(),head=new Bone(),hand=new Bone()
   root.add(group);group.add(model);model.add(head,hand);scene.add(root)
   head.position.y=1.8;hand.position.set(.35,1,0)
   group.position.set(0,0,-6)
@@ -88,7 +88,7 @@ function crossing(side=256,vehicles=[],riding=false){
   const cube=new CubeCamera(1.3,330,new WebGLCubeRenderTarget(side))
   cube.position.y=1.5
   for(const vehicle of vehicles)scene.add(vehicle)
-  const people=reflectedPeople(cube,scene,new Set([new WeakRef(person)]),vehicles,()=>riding?person:undefined)
+  const people=reflectedPeople(cube,scene,new Set([new WeakRef(person)]),vehicles,()=>riding?person:undefined,prepare)
   const motors=Object.assign(Object.create(Motors.prototype),{group:new Group(),sky:cube,moved:true})
   const before={},target=cube.renderTarget
   let out=before,face=4,level=2,passes=[],foreign=0
@@ -397,7 +397,8 @@ test('moving figures and their bikes reuse the solid depth, preserving material 
   const bike=new Group(),wheel=new Mesh(new BoxGeometry(.1,.7,.7))
   bike.position.set(0,1,-6)
   bike.add(wheel)
-  const {draw,renderer,cube,scene,model,hand,group}=crossing(256,[bike])
+  const prepared=[]
+  const {draw,renderer,cube,scene,model,hand,group}=crossing(256,[bike],false,mesh=>prepared.push(mesh))
   const bag=new Mesh(new BoxGeometry(.4,.3,.2))
   reflectedProps.add(bag);scene.add(bag);bag.position.set(.6,1,-6)
   const wall=new Group(),pane=new Group(),finish={},other={},frame={},top={},target=cube.renderTarget
@@ -416,7 +417,7 @@ test('moving figures and their bikes reuse the solid depth, preserving material 
   let retired=0
   Object.assign(renderer,{
     autoClear:true,sortObjects:true,getContext:()=>gl,renderLists:{get:()=>list},
-    properties:{get:t=>frames.get(t)},initRenderTarget(t){
+    properties:{get:t=>frames.get(t),has:t=>frames.has(t)},initRenderTarget(t){
       if(frames.has(t))return
       frames.set(t,{__webglFramebuffer:Array.from({length:6},(_,i)=>({owner:t,i}))})
       t.addEventListener('dispose',()=>{frames.delete(t);retired++})
@@ -426,7 +427,7 @@ test('moving figures and their bikes reuse the solid depth, preserving material 
       const face=this.getActiveCubeFace()
       const active=frames.get(target).__webglFramebuffer[face]
       if(!target.scissorTest)bindings[1]=bindings[2]=active
-      list.opaque=[item(wall,finish,frame),item(model,other),item(bag,other),item(wheel,other),item(wall,finish,top)]
+      list.opaque=[item(wall,finish,frame),item(model,model.material),item(bag,other),item(wheel,other),item(wall,finish,top)]
       list.sort()
       for(const {object,material,group} of [...list.opaque,item(pane,other)]){
         if(this.stop&&group===frame)throw Error('interrupted street')
@@ -445,11 +446,15 @@ test('moving figures and their bikes reuse the solid depth, preserving material 
   draw()
   assert.equal(records.length,6)
   for(const row of records)assert.deepEqual(row,['frame','wheel','top','save','person','bag','glass'])
+  assert.deepEqual(prepared,[])
   hand.position.z+=.2
   draw()
+  assert.deepEqual(prepared,[model])
+  frames.set(model.material,{})
   assert.deepEqual(records.at(-1),['load','person','bag','glass'])
   bag.position.x=-.1
   draw()
+  assert.deepEqual(prepared,[model])
   assert.deepEqual(records.at(-1),['load','person','bag','glass'])
   bike.position.x=group.position.x=.03
   assert.equal(draw().length,6)

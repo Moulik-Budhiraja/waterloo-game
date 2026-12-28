@@ -146,6 +146,26 @@ test('the first car reflection shares permanent programs without applying the fi
   assert.equal(qa.observe().bindings,0)
 })
 
+test('a new pedestrian in a cropped mirror uses the street program with the ambient field off',t=>{
+  const {city,scene,lens,render,qa}=setup(t)
+  const m=new T.MeshStandardMaterial(),person=new T.SkinnedMesh(new T.PlaneGeometry(),m)
+  const hidden=new T.MeshStandardMaterial(),other=new T.MeshStandardMaterial()
+  person.add(new T.Mesh(person.geometry,hidden))
+  scene.add(person,new T.Mesh(person.geometry,other))
+  lens.enabled=false;prepareReflection(city,person,lens);lens.enabled=true
+  assert.equal(qa.observe().bindings,0)
+  prepareReflection(city,person,lens)
+  assert.equal(qa.observe().bindings,1)
+  const key=m.customProgramCacheKey(),version=m.version
+  const shader={...T.ShaderLib.standard,uniforms:{}}
+  m.onBeforeCompile(shader,{})
+  assert.equal(shader.uniforms.ambientMode.value,0)
+  render(()=>{
+    assert.equal(m.customProgramCacheKey(),key)
+    assert.equal(m.version,version)
+  })
+})
+
 test('rooms streamed after the first reflection keep one program when the street camera sees them',async t=>{
   const {city,scene,lens,qa,render}=setup(t)
   const room=new T.Group(),floor=new T.MeshLambertMaterial(),chair=new T.MeshPhongMaterial()

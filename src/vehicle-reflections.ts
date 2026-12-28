@@ -1,4 +1,4 @@
-import {Box2,Box3,Matrix4,Vector3,Vector4,WebGLCubeRenderTarget,type CubeCamera,type Mesh,type Object3D,type PerspectiveCamera,
+import {Box2,Box3,SkinnedMesh,Matrix4,Vector3,Vector4,WebGLCubeRenderTarget,type CubeCamera,type Mesh,type Object3D,type PerspectiveCamera,
   type Scene,type WebGLRenderer} from 'three'
 import type {Person} from './people.ts'
 
@@ -19,7 +19,7 @@ export const carriedBy=new WeakMap<Object3D,Person>()
 // people. The next small update can reuse those pixels, then redraw people
 // and all translucent surfaces in their normal order. A window in front of
 // the player must still tint the reflection.
-function street(cube:CubeCamera,scene:Scene,roots:Set<Object3D>){
+function street(cube:CubeCamera,scene:Scene,roots:Set<Object3D>,prepare?:(mesh:SkinnedMesh)=>void){
   const target=cube.renderTarget,side=target.width
   const saved=new Uint8Array(6)
   let backdrop:WebGLCubeRenderTarget|undefined,deferred=false
@@ -113,7 +113,13 @@ function street(cube:CubeCamera,scene:Scene,roots:Set<Object3D>){
     const list=renderer.renderLists.get(scene,0),sort=list.sort
     list.sort=function(a,b){
       let n=0
-      for(const item of this.opaque)if(actor(item.object))this.opaque[n++]=item
+      for(const item of this.opaque)if(actor(item.object)){
+        // New arrivals can reach a cropped mirror before the main view.
+        // Use the same dormant lighting hook as a complete cube capture.
+        if(prepare&&item.object instanceof SkinnedMesh&&item.object.material===item.material&&
+          !renderer.properties.has(item.material))prepare(item.object)
+        this.opaque[n++]=item
+      }
       this.opaque.length=n
       sort.call(this,a,b)
     }
@@ -150,12 +156,12 @@ function rig(root:Object3D){
 }
 
 export function reflectedPeople(cube:CubeCamera,scene:Scene,actors:Iterable<WeakRef<Person>>,vehicles:readonly Object3D[]=[],
-  mounted?:()=>Person|undefined){
+  mounted?:()=>Person|undefined,prepare?:(mesh:SkinnedMesh)=>void){
   const last=new Map<Person,Pose>(),next=pose(),local=new Box3()
   const props=new Map<Object3D,{bounds:Box3,matrix:Matrix4,seen:number}>()
   const carriers=new Set<Person>()
   const rigs=vehicles.map(rig),centre=new Vector3()
-  const roots=new Set<Object3D>(),layer=street(cube,scene,roots)
+  const roots=new Set<Object3D>(),layer=street(cube,scene,roots,prepare)
   const regions=Array.from({length:6},()=>new Box2()),cameras=cube.children as PerspectiveCamera[]
   const target=cube.renderTarget,side=target.width
   const projection=new Matrix4(),inverse=new Matrix4(),crop=new Matrix4()
