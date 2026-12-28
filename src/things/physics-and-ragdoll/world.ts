@@ -55,7 +55,7 @@ function staticBody(id:string,part:string,g:Geometry,level:number,material:Named
 // A road cell can have hundreds of cut faces. Keep the exact published
 // coordinates together and construct bodies only for survivors. Append
 // a box per eight consecutive faces in dense cells, in publication order.
-const batchSize=8
+const batchSize=8,cellLimit=512,faceLimit=4096
 type Points=Float32Array|Float64Array
 type Cell={ids:ArrayLike<number>,points:Points,low:number,high:number}
 type SheetCache={tile:string,serial:number,cells:Map<number,Cell>,size:number,recent:Map<number,Body>}
@@ -280,7 +280,12 @@ export function liveWorld(ctx:Pick<Context,'physics'|'ground'|'plan'|'rooms'|'so
           let cell=cache.cells.get(key)
           if(!cell){
             cell=readCell(sheet,key)
-            if(cache.size>=4096||cache.cells.size>=512){cache.cells.clear();cache.size=0}
+            // Free an eighth of the budget in insertion order. A full
+            // flush discards the roads the rest of the fleet just read.
+            if(cache.size>=faceLimit||cache.cells.size>=cellLimit)for(const [old,row] of cache.cells){
+              cache.cells.delete(old);cache.size-=row.ids.length
+              if(cache.size<=faceLimit*7/8&&cache.cells.size<=cellLimit*7/8)break
+            }
             cache.cells.set(key,cell);cache.size+=cell.ids.length
           }
           const {ids,points}=cell
@@ -301,7 +306,8 @@ export function liveWorld(ctx:Pick<Context,'physics'|'ground'|'plan'|'rooms'|'so
             triangle(name,part.id,vertices,on(cache.serial+'/'+name,vertices,[1,2,7].includes(part.code)?'turf':part.code===5?'road':'hard',{part:part.id,code:part.code}))
             const body=result?.get(name)
             if(body){
-              if(cache.recent.size>=128)cache.recent.clear()
+              // Keep the other 127 recently built faces, even mid-sweep.
+              if(cache.recent.size>=128)cache.recent.delete(cache.recent.keys().next().value!)
               cache.recent.set(id,body)
             }
           }

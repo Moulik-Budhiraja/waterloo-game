@@ -179,6 +179,44 @@ test('a cold road query reads indexed terrain in cell order and retains precise 
   assert.deepEqual(ids(world(region,planes)),ids(first))
 })
 
+test('recent roads stay warm across both the cell and triangle limits',()=>{
+  for(const count of [1,16]){
+    const ctx=scene(),faces=[],rows=[]
+    for(let i=0;i<25;i++)for(let j=0;j<25;j++){
+      const ids=[]
+      for(let k=0;k<count;k++){
+        const face=triangle(-k)
+        for(const v of face.v){v[0]+=2*i;v[2]+=2*j}
+        ids.push(faces.length);faces.push(face)
+      }
+      rows.push([i+256*j,ids])
+    }
+    const tile=sheet(faces,rows),query=liveWorld(ctx)
+    ctx.ground.surfaces.tiles.set('0_0',tile)
+    const above=(x,u,v)=>query(bounds([x,.01,.1],[u,2,v]))
+    assert.deepEqual(above(.1,49.9,49.9),[])
+    assert.equal(tile.reads,625*count)
+    assert.deepEqual(above(38.1,49.9,49.9),[])
+    assert.equal(tile.reads,625*count)
+    assert.deepEqual(above(.1,1.9,1.9),[])
+    assert.equal(tile.reads,626*count)
+  }
+})
+
+test('one more terrain contact keeps the other recent faces warm',()=>{
+  const ctx=scene(),faces=Array.from({length:129},(_,i)=>triangle(i))
+  const tile=sheet(faces,[[0,faces.map((_,i)=>i)]])
+  ctx.ground.surfaces.tiles.set('0_0',tile)
+  const query=liveWorld(ctx),read=y=>ids(query(bounds([.1,y-.1,.1],[1.9,y+.1,1.9])))
+  const hits=query(bounds([.1,-.1,.1],[1.9,128.1,1.9]))
+  assert.deepEqual(ids(hits),faces.map((_,i)=>'terrain/0_0/'+i))
+  const reads=tile.reads
+  assert.deepEqual(read(127),['terrain/0_0/127'])
+  assert.equal(tile.reads,reads)
+  assert.deepEqual(read(0),['terrain/0_0/0'])
+  assert.equal(tile.reads,reads+1)
+})
+
 test('stream replacements, floor overlays, masks and materials take effect on warm cells',()=>{
   const ctx=scene(),{surfaces}=ctx.ground,registered=[]
   const link=ctx.physics.ground={version:1,material:({code})=>({name:'ground-'+code+'-'+link.version})}
