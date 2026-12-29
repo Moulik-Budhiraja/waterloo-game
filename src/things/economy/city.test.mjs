@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {CityState,prices,key} from '../../city-state.ts'
 import {connect,account,accepts} from './thing.ts'
 import {recover} from './city.ts'
-import {createInventory} from '../inventory-and-ownership/index.ts'
+import {createInventory,itemId} from '../inventory-and-ownership/index.ts'
 import {bindCity} from '../inventory-and-ownership/city.ts'
 import {arrange,settle} from '../../device-market.ts'
 import {fares,start,validate} from '../../duty.ts'
@@ -89,6 +89,29 @@ test('session-only sale cannot leak through old city saves',()=>{
   options.denied=false
   city.save()
   assert.equal(world(db).city.data.cash,42)
+})
+test('the last pack slot buys one car-share key and full-pack access reuses it',()=>{
+  const {city,inv}=world(),pack=itemId('city-property','pack')
+  const member='lot/4',other='lot/5'
+  inv.register('supplies',1,{units:Array.from({length:11},(_,i)=>({
+    key:String(i),owner:'player',place:{parent:pack,slot:'main'},def:{kind:'notebook',mass:100,size:[150,100,10]}
+  }))})
+  assert.equal(inv.get(pack).loads.main.slots,1)
+  assert.ok(city.access(member,true,[]))
+  assert.equal(city.data.cash,33)
+  assert.deepEqual(city.data.keys,[member])
+  assert.equal(inv.get(pack).loads.main.slots,0)
+  const [card]=inv.keysFor(member)
+  assert.deepEqual(card.place,{parent:pack,slot:'main'})
+  assert.ok(inv.access('player',card.id,member,'drive',{minute:10}).physical)
+
+  assert.equal(city.access(other,true,[]),false)
+  assert.equal(city.data.cash,33)
+  assert.deepEqual(inv.keysFor(other),[])
+  assert.ok(city.access(member,true,[]))
+  assert.equal(city.data.cash,33)
+  assert.deepEqual(city.data.keys,[member])
+  assert.deepEqual(inv.keysFor(member).map(k=>k.id),[card.id])
 })
 test('restitution oldest first, no repeated membership, stale offer or rider charge',()=>{
   const {city,db,s}=world()
