@@ -423,10 +423,58 @@ test('an obsolete bay cannot displace a valid shifted counter',async t=>{
   assert.equal(warn.mock.callCount(),1)
 })
 
-test('an incompatible saved part is set aside once without masking live definition errors',t=>{
+test('restored vehicle and prop definitions stay strict for direct, offscreen and mixed registration',()=>{
+  const [panel,bumper]=vehicle('parked/1')
+  const seat={key:'props:seat',profile:'wood',kind:'furniture',owner:'props',source:'seat/1'}
+  for(const a of [panel,seat,{...seat,owner:'room',key:'room:43250627/1/bay/144'}]){
+    const m=new DamageModel()
+    m.registerPart(a)
+    m.contact(a.key,'player','fist')
+    const saved=m.save(),changed={...a,profile:a.profile==='wood'?'metal':'wood'}
+    const away={key:a.key,offscreen:true},other={key:bumper.key,offscreen:true}
+    for(const register of [
+      model=>model.registerPart(changed),
+      model=>model.registerManifest([changed,bumper],[away,other]),
+      model=>model.registerManifest([changed,bumper],[away,{key:bumper.key,binding:{}}])
+    ]){
+      const model=new DamageModel(saved)
+      assert.throws(()=>register(model),/Invalid or ambiguous part/)
+      assert.deepEqual(model.manifest(),[])
+      assert.deepEqual(model.save(),saved)
+      model.registerPart(a)
+      assert.equal(model.readPart(a.key).cp,a===panel?90:80)
+    }
+  }
+})
+
+test('a failed manifest cannot set aside a basement record or start projecting earlier bindings',t=>{
   const warn=t.mock.method(console,'warn',()=>{})
-  const a={key:'props:seat',profile:'wood',kind:'furniture',owner:'props',source:'seat/1'}
-  const b={...a,key:'props:desk'}
+  const saved=basementSave([144,'wood'])
+  const a={...saved.parts[0],profile:'metal'},[b,c]=vehicle('parked/1')
+  let projections=0
+  const handle={},placed={key:a.key,binding:{handle,part:'panel',project(){projections++}}}
+  for(const [inventory,placements] of [
+    [[saved.parts[0],b],[placed,{key:b.key,binding:{handle}}]],
+    [[a,b],[placed,{key:b.key,binding:{handle}}]],
+    [[a,b],[placed,{key:b.key,binding:{handle,part:'panel'}}]],
+    [[a,b,{...c,owner:''}],[placed,{key:b.key,offscreen:true},{key:c.key,binding:{}}]]
+  ]){
+    const model=new DamageModel(saved)
+    assert.throws(()=>model.registerManifest(inventory,placements))
+    assert.deepEqual(model.save(),saved)
+    assert.deepEqual(model.manifest(),[])
+    assert.equal(model.surface(handle,'panel',[0,0,0]),undefined)
+    model.registerPart(saved.parts[0])
+    assert.equal(model.readPart(a.key).cp,80)
+  }
+  assert.equal(warn.mock.callCount(),0)
+  assert.equal(projections,0)
+})
+
+test('an incompatible saved SLC basement part is set aside once without masking live definition errors',t=>{
+  const warn=t.mock.method(console,'warn',()=>{})
+  const a={key:bay(144),profile:'wood',kind:'furniture',owner:'room',source:'legacy/1'}
+  const b={...a,key:bay(148)}
   const m=new DamageModel()
   for(const def of [a,b]){
     m.registerPart(def)

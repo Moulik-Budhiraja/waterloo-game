@@ -5,7 +5,7 @@ import type {Handle} from '../physics-and-ragdoll/service.ts'
 
 import {damagePart,glass,matchesPart,partChange,partRegistration,partView,pristine,repairPart,validPart,validWork,
   type Part,type PartChange,type PartRegistration,type Repair,type Stage} from './parts.ts'
-import {basementMoves,type interior} from './catalogue.ts'
+import {basement,basementMoves,type interior} from './catalogue.ts'
 import {Exposures,validExposure,type Exposure} from './exposure.ts'
 
 type Operation=BodyOperation|Repair
@@ -128,7 +128,7 @@ export class DamageModel{
   private minute=0
   private remainder=0
   private parts=new Map<string,Part>()
-  private restored=new WeakSet<Part>()
+  private restoredBays=new WeakSet<Part>()
   private unmatched:Part[]=[]
   private slcBays?:2
   private declarations=new Map<string,PartRegistration>()
@@ -166,7 +166,10 @@ export class DamageModel{
       for(const h of s.history??[])this.history.set(h.id,h)
       this.unmatched=s.unmatched??[]
       this.slcBays=s.slcBays
-      for(const p of s.parts??[]){this.parts.set(p.key,p);this.restored.add(p)}
+      for(const p of s.parts??[]){
+        this.parts.set(p.key,p)
+        if(p.owner==='room'&&p.key.startsWith(basement+'/bay/'))this.restoredBays.add(p)
+      }
       this.exposures=new Exposures(s.exposures)
       for(const b of s.bodies){
         if(b.key===player&&b.state!=='standing'&&!this.wake){
@@ -270,12 +273,18 @@ export class DamageModel{
     if(rows.size!==placements.length||keys.some(k=>!rows.has(k))||
       placements.some(p=>p.offscreen===true?p.binding!==undefined:!p.binding))
       throw Error('Incomplete or ambiguous damage manifest')
-    const off:(()=>void)[]=[]
-    const release=()=>{while(off.length)off.pop()!()}
-    try{
-      for(const r of inventory)off.push(this.registerPart(r,rows.get(r.key)!.binding))
-      return release
-    }catch(error){release();throw error}
+    // No projection or saved-part reconciliation until the entire manifest
+    // has valid definitions and distinct, available solver handles.
+    const claimed=new Map<Handle,Set<string>>()
+    const prepared=inventory.map((r,i)=>{
+      const def=this.definition(r)
+      if(def.key!==keys[i])throw Error('Incomplete or ambiguous damage manifest')
+      const binding=rows.get(def.key)!.binding
+      this.checkBinding(binding,claimed)
+      return {def,binding}
+    })
+    const off=prepared.map(({def,binding})=>this.attachPart(def,binding))
+    return ()=>{while(off.length)off.pop()!()}
   }
   // Parked vehicles declare every panel together, without solver handles.
   // Validate the entire inventory before publishing it and release it as
@@ -318,12 +327,12 @@ export class DamageModel{
   private definition(r:PartRegistration){
     const def=partRegistration(r),old=this.parts.get(def.key)
     if(this.delivering||this.hasBody(def.key)||this.declarations.has(def.key)||
-      old&&!this.restored.has(old)&&!matchesPart(old,def))throw Error('Invalid or ambiguous part '+def.key)
+      old&&!(def.owner==='room'&&this.restoredBays.has(old))&&!matchesPart(old,def))throw Error('Invalid or ambiguous part '+def.key)
     return def
   }
   private publishPart(def:PartRegistration){
     const old=this.parts.get(def.key)
-    if(old&&this.restored.delete(old)&&!matchesPart(old,def)){
+    if(old&&this.restoredBays.delete(old)&&!matchesPart(old,def)){
       this.parts.delete(def.key)
       this.setAside(old)
     }
@@ -332,12 +341,25 @@ export class DamageModel{
   registerPart(r:PartRegistration,binding?:PartBinding){
     this.guard()
     const def=this.definition(r)
+    this.checkBinding(binding)
+    return this.attachPart(def,binding)
+  }
+  private checkBinding(binding?:PartBinding,claimed?:Map<Handle,Set<string>>){
     const {handle,part}=binding??{}
     if(binding&&((handle!==undefined||part!==undefined)&&(!handle||!key(part!))||
       [binding.clear,binding.project,binding.local].some(fn=>fn!==undefined&&typeof fn!=='function')))
       throw Error('Invalid part binding')
-    if(handle){
-      if(!part||this.shapes.get(handle)?.has(part))throw Error('Ambiguous part handle')
+    if(!handle||!part)return
+    if(this.shapes.get(handle)?.has(part)||claimed?.get(handle)?.has(part))throw Error('Ambiguous part handle')
+    if(claimed){
+      const set=claimed.get(handle)??new Set<string>()
+      set.add(part)
+      claimed.set(handle,set)
+    }
+  }
+  private attachPart(def:PartRegistration,binding?:PartBinding){
+    const {handle,part}=binding??{}
+    if(handle&&part){
       const row=this.shapes.get(handle)??new Map<string,string>()
       row.set(part,def.key)
       this.shapes.set(handle,row)
