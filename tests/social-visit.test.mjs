@@ -57,10 +57,12 @@ function world(t,setting='stationary'){
   nav.service.on('requested',()=>requests.push(instant))
   nav.service.on('arrived',()=>arrivals.push(instant))
   const body=()=>people.selected.find(row=>row.id===id)
-  const ctx={get:()=>nav.service,signal:session.signal,onCleanup:fn=>cleanup.push(fn),people,rooms,physics,player}
+  const life={visible:yes}
+  const ctx={get:()=>nav.service,signal:session.signal,onCleanup:fn=>cleanup.push(fn),people,rooms,physics,player,city:{life}}
+  let access
   function open(saved){
-    const access=travel(ctx,residents,(a,s,instant,standing)=>{
-      const b=a==='player'?player:body()??standing
+    access=travel(ctx,residents,(a,s,instant,standing)=>{
+      const b=a==='player'?player:people.selected.find(r=>residents.resolve('city',r.id)===a)??standing
       if(b)return {point:{...offer.point,key:rooms.active?'room/1':'outside',x:b.x,y:b.y,z:b.z},connected:true}
     })
     return messaging(clock,residents,social,phone,access,saved)
@@ -105,6 +107,7 @@ function world(t,setting='stationary'){
     find()
   }
   return {people,requests,arrivals,book,invite,step,seat,advance,rooms,player,body,reload,fixed,find,
+    command,residents,life,get access(){return access},get messages(){return messages},
     cancel:()=>nav.service.cancel(handle),save:()=>messages.save(),nav:nav.service,physics}
 }
 
@@ -597,7 +600,10 @@ for(const gated of [false,true])for(const leave of [false,true])
 test('a failed outbound detour still retries the booking after the cooldown',async t=>{
   const w=street(t)
   await w.book()
-  await w.step(8)
+  // Wait until the guest is approaching the wall. Choosing a spot closer
+  // to home changes the scheduled departure by a few ticks.
+  for(let i=0;i<16&&w.body().x<12.5;i++)await w.step()
+  assert.ok(w.body().x>=12.5&&w.body().x<13)
   const wall=w.block(14)
   await w.step(4)
   assert.equal(w.nav.stats().events.invalidated,1)
@@ -643,3 +649,80 @@ for(const leg of ['return','outbound','other guide'])
       assert.equal(w.people.guidance.size,0)
     }
   })
+
+const second='p0004'
+function team(t){
+  const w=world(t)
+  Object.assign(w.residents,{participant:yes,known:name=>({name}),resolve:(_,n)=>n===id?guest:n===id+1?second:undefined})
+  w.people.pool.push({id:id+1,person:{group:{},resident:noop}})
+  w.people.seats.add({...w.fixed,id:id+1,x:42},42,20,84)
+  w.find()
+  return w
+}
+function assertSpaced(w,count){
+  const spots=w.people.selected.map(({x,y,z})=>({x,y,z}))
+  assert.equal(spots.length,count)
+  for(const [i,b] of spots.entries()){
+    assert.ok(Math.hypot(b.x-26,b.z-20)<=3)
+    for(const q of [w.player,...spots.slice(0,i)])assert.ok(Math.hypot(b.x-q.x,b.z-q.z)>=.8)
+  }
+  return spots
+}
+
+test('a single visitor picks a clear spot in sight of the meeting point and off the player',async t=>{
+  const w=world(t)
+  w.life.visible=(p,phys,x,y,z)=>p.z>=20&&z>=20
+  w.physics.blocked=(x,y,z)=>z>20.4
+  await w.book()
+  await w.step(70)
+  assertSpaced(w,1)
+  assert.equal(w.body().z,20)
+  assert.equal(w.seat().status,'kept')
+})
+
+test('a team visit keeps separate standing positions across reload and returns each guest home',async t=>{
+  const w=team(t)
+  const to=JSON.stringify(['team','athletics','t'])
+  const batch={owner:'athletics',kind:'team',key:'t',revision:1,label:'Team',
+    members:['player',guest,second].map(id=>({id,read:true,post:true,enrolled:true}))}
+  const result=w.messages.roster({producer:'athletics',serial:1,expected:0,event:'team',instant:start-1800000,batch})
+  assert.equal(result.status,'committed')
+  w.command('send',{to,offer})
+  await flush()
+  await w.advance(start-1800000+1518)
+  await w.advance(departure)
+  await w.step(65)
+  const spots=assertSpaced(w,2)
+  await w.advance(start+17*60000)
+  w.reload(true)
+  await w.step(5)
+  assert.deepEqual(assertSpaced(w,2),spots)
+  assert.equal(w.requests.length,2)
+  await w.advance(end)
+  assert.deepEqual(w.save().plans[0].seats.map(v=>v.status),['completed','completed'])
+  await w.step(65)
+  assert.deepEqual(w.people.selected.map(b=>b.x).sort((a,b)=>a-b),[10,42])
+  assert.equal(w.people.guidance.size,0)
+})
+
+test('two independent plans departing together reserve different spots before either guide arrives',async t=>{
+  const w=team(t)
+  for(const [i,actor] of [guest,second].entries()){
+    w.access.depart(i+1,{actor,route:'navigation',departure},{...offer,kind:'social',reference:'plan'+i})
+  }
+  await flush()
+  await w.step(65)
+  assert.equal(w.arrivals.length,2)
+  assertSpaced(w,2)
+})
+
+test('a venue too tight for a separate spot still allows the booked visit',async t=>{
+  const w=world(t)
+  w.life.visible=(p,phys,x,y,z)=>p.x===x&&p.z===z
+  await w.book()
+  await w.step(70)
+  assert.equal(w.body().x,26)
+  assert.equal(w.body().z,20)
+  await w.advance(end)
+  assert.equal(w.seat().status,'completed')
+})

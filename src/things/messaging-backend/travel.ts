@@ -1,3 +1,4 @@
+import {pitch} from '../group-walking-and-formations/formation.ts'
 import type {Guidance} from '../../crowd.ts'
 import type {Context} from '../feature-modules/index.ts'
 import type {Residents} from '../resident-model/index.ts'
@@ -37,10 +38,32 @@ export function travel(ctx:Context,r:Residents,locate:(actor:string,s:Terms,t:nu
     if(!b||b.route||b.seat||poses.has(b.id)||ctx.rooms.active||busy(b.id))return
     return b
   }
+  function standingPoint(id:number,center:Visit['home']&{support:string}){
+    if(!ctx.player||!ctx.physics)return center
+    const step=pitch(.3,.3),profile={mode:'walk'} as const
+    // Account for simultaneous departures, including trips from other plans
+    // whose guides have not yet been installed.
+    const taken=[ctx.player,...ctx.people.selected.filter(b=>b.id!==id),...poses.values(),
+      ...Array.from(active.values(),a=>a.handle.request.goal)]
+    const onNetwork=!('reason' in nav.project(center,profile))
+    for(const radius of [step,2*step])for(const [dx,dz] of [[0,-1],[0,1],[-1,0],[1,0],[-1,-1],[1,1],[-1,1],[1,-1]]){
+      const x=center.x+radius*dx,z=center.z+radius*dz,y=ctx.physics.plan.floor(x,z)
+      if(Math.abs(y-center.y)>1||taken.some(p=>Math.abs((p.y??y)-y)<=1&&Math.hypot(p.x-x,p.z-z)<step))continue
+      if(!nav.clear([center.x,center.z],[x,z],profile))continue
+      if(ctx.city&&!ctx.city.life.visible({x,y,z},ctx.physics,center.x,center.y,center.z))continue
+      const goal={x,y,z,support:'ground'}
+      if(onNetwork){
+        const projection=nav.project(goal,profile)
+        if('reason' in projection||projection.edge.gate)continue
+      }
+      return goal
+    }
+    return center
+  }
   function request(actor:string,s:Terms):Request|undefined{
     const b=available(actor),p=s.point
     if(!b||'offsite' in p||p.key!=='outside')return
-    return {actor,trip:key(actor,s),start:{x:b.x,y:b.y,z:b.z,support:'ground'},goal:{x:p.x,y:p.y,z:p.z,support:'ground'},
+    return {actor,trip:key(actor,s),start:{x:b.x,y:b.y,z:b.z,support:'ground'},goal:standingPoint(b.id,{x:p.x,y:p.y,z:p.z,support:'ground'}),
       departure:nav.elapsed,profile:{mode:'walk'}}
   }
   function prepare(actor:string,s:Terms,t:number,refresh=false){
