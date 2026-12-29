@@ -96,10 +96,11 @@ function routePanel(site:CampusProps,m:Batch,index:number){
   site.gfx.poster.sign(m,'Waterloo',.846,1.874,.092,.604,.122,0,paper,green)
   site.gfx.poster.sign(m,'Trails',.772,1.556,.092,.274,.112,0,paper,green)
   const scale=1.771/span
-  function route([x,z]:Pt,[X,Z]:Pt,r:number,c:number,k:number){
-    const u=(x-cx)*scale,v=(cz-z)*scale,a=(X-cx)*scale,b=(cz-Z)*scale
+  function route(from:Pt,to:Pt,r:number,c:number,k:number){
+    const u=(from[0]-cx)*scale,v=(cz-from[1])*scale,a=(to[0]-cx)*scale,b=(cz-to[1])*scale
     let left=0,right=1
-    for(const [start,end,half] of [[u,a,.877],[v,b,.579]]){
+    for(let axis=0;axis<2;axis++){
+      const start=axis?v:u,end=axis?b:a,half=axis?.579:.877
       if(Math.min(start,end)>half||Math.max(start,end)<-half)return
       const delta=end-start
       if(Math.abs(delta)<.000001)continue
@@ -113,14 +114,19 @@ function routePanel(site:CampusProps,m:Batch,index:number){
     const p=(t:number,s:number):V=>[-.286+u+t*(a-u)-s*dv,1.182+v+t*(b-v)+s*du,.078+k*.001]
     m.quad(p(left,-1),p(right,-1),p(right,1),p(left,1),c)
   }
+  const near=(p:Pt)=>Math.abs(p[0]-cx)<span*.571&&Math.abs(p[1]-cz)<span*.411
   for(const street of site.plan.data.streets){
-    if(street.sky||!street.p.some(([x,z])=>Math.abs(x-cx)<span*.571&&Math.abs(z-cz)<span*.411))continue
+    if(street.sky||!street.p.some(near))continue
     const [r,c,k]=street.type==='rail'?[.0067,0x383b44,5]:street.type==='bike'?[.0084,0x257047,7]:
       street.type==='foot'?[.0027,0x719073,3]:street.type==='stream'?[.012,0x5584b2,1]:[.0043,0xbfa388,2]
-    for(const [a,b] of segments(street.p))route(a,b,r,c,k)
+    // The maps need endpoints only. Even on the closest panel the
+    // printed length cutoff above already excludes segments under 2 cm.
+    const points=street.p
+    for(let j=1;j<points.length;j++)route(points[j-1],points[j],r,c,k)
   }
   for(const area of site.plan.data.areas)if(area.name==='Silver Lake'){
-    for(const [a,b] of segments(area.p,true))route(a,b,.011,0x348ab5,6)
+    const points=area.p
+    for(let j=0;j<points.length;j++)route(points[j],points[(j+1)%points.length],.011,0x348ab5,6)
   }
   for(const [i,[col,text]] of ([[green,'Trail'],[0x348ab5,'Water'],[0x383b44,'Rail']] as const).entries()){
     const y=1.412-i*.123

@@ -89,6 +89,35 @@ test('each of the twelve picnic places can be reached and left from the paved en
   }
 })
 
+test('trail maps clip paths and the lake shoreline to each of the four frames',()=>{
+  const [x,z]=pavilion(0,0)
+  const cell=site.cells.get(Math.floor(x/56)*256+Math.floor(z/56))
+  const mesh=new Batch(),boards=new Map()
+  const quad=mesh.quad.bind(mesh)
+  const layers=new Map([[0x383b44,5],[0x257047,7],[0x719073,3],[0x5584b2,1],[0xbfa388,2],[0x348ab5,6]])
+  mesh.quad=(a,b,c,d,color,...args)=>{
+    const layer=layers.get(color)
+    if(layer&&[a,b,c,d].every(v=>v[2]===.078+layer*.001)){
+      const key=mesh.world(0,0,0).join(',')
+      if(!boards.has(key))boards.set(key,{colors:new Set(),ends:0})
+      const board=boards.get(key)
+      board.colors.add(color)
+      for(const [p,q] of [[a,d],[b,c]]){
+        const u=Math.abs((p[0]+q[0])*.5+.286),v=Math.abs((p[1]+q[1])*.5-1.182)
+        assert(u<=.877000001&&v<=.579000001)
+        if(Math.abs(u-.877)<1e-9||Math.abs(v-.579)<1e-9)board.ends++
+      }
+    }
+    quad(a,b,c,d,color,...args)
+  }
+  for(const draw of cell.work)draw(mesh)
+  assert.equal(boards.size,4)
+  for(const {colors,ends} of boards.values()){
+    assert(colors.has(0x719073)&&colors.has(0x257047)&&colors.has(0x348ab5))
+    assert(ends>0)
+  }
+})
+
 test('all four maps issue the lake guide to a walker from the Laurel Trail',()=>{
   const locations=approaches(pavilion(0,0),[0,35],3.132)
   assert.equal(locations.size,4)
