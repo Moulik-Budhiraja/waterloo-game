@@ -697,3 +697,45 @@ test('malformed city history cannot interrupt either startup or invent a cash pa
   assert.equal(groceryDebits({historyText:[row],history:{0:row.line}}),0)
   assert.equal(groceryDebits({historyText:[row]}),0)
 })
+
+test('stale care retries rebuild the ledger once per stored text and local sequence',t=>{
+  const {load,block,storage}=game(t)
+  const stale=load()
+  stale.miss()
+  const buyer=load()
+  block(k=>k===care)
+  buyer.act('groceries')
+  block()
+  // Each reconstructed ledger replays its rows through post. Count
+  // distinct instances so this assertion is independent of machine speed.
+  const rebuilt=new Set(),post=Ledger.prototype.post
+  t.mock.method(Ledger.prototype,'post',function(...args){
+    rebuilt.add(this)
+    return post.apply(this,args)
+  })
+  finishFern(stale)
+  stale.step(0)
+  stale.act('talk')
+  for(let n=0;n<6;n++)stale.step(1.1)
+  assert.equal(rebuilt.size,1)
+  assert.ok(stale.city.otherTabPaidGroceries())
+
+  const raw=storage.get(wallet)
+  storage.set(wallet,raw+' ')
+  assert.ok(stale.city.otherTabPaidGroceries())
+  assert.equal(rebuilt.size,2)
+  stale.city.data.paymentSequence=1
+  assert.ok(stale.city.otherTabPaidGroceries())
+  assert.equal(rebuilt.size,3)
+  stale.city.data.paymentSequence=buyer.city.data.paymentSequence
+  assert.equal(stale.city.otherTabPaidGroceries(),false)
+  delete stale.city.data.paymentSequence
+  assert.ok(stale.city.otherTabPaidGroceries())
+  assert.equal(rebuilt.size,4)
+  storage.set(wallet,raw)
+  refundGroceries(buyer.service,650)
+  assert.equal(stale.city.otherTabPaidGroceries(),false)
+  const count=rebuilt.size
+  assert.equal(stale.city.otherTabPaidGroceries(),false)
+  assert.equal(rebuilt.size,count)
+})

@@ -19,8 +19,20 @@ export function recover(store:Pick<Storage,'getItem'>,raw:string|null){
 
 // Look beyond this tab's ledger when retiring a promise. A legacy transfer
 // can lack a work ID and outlive the city's ten most recent history entries.
-export function paidSince(store:Pick<Storage,'getItem'>,party:string,sequence:number){
-  const value=store.getItem('waterloo.thing.1.economy')
+export function paymentCheck(party:string){
+  // A stale tab can retry the same care save every second. Re-read storage
+  // each time, but replay a given ledger only once per local sequence.
+  let last:{value:string|null,sequence:number,paid:boolean}|undefined
+  return (store:Pick<Storage,'getItem'>,sequence:number)=>{
+    const value=store.getItem('waterloo.thing.1.economy')
+    if(last&&last.sequence===sequence&&last.value===value)return last.paid
+    last=undefined
+    const paid=paidSince(value,party,sequence)
+    last={value,sequence,paid}
+    return paid
+  }
+}
+function paidSince(value:string|null,party:string,sequence:number){
   if(!value)return false
   const record=JSON.parse(value)
   if(record.version!==1||!(record.data?.legacy?.sequence>sequence))return false

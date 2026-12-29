@@ -1,6 +1,6 @@
 import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
 import {alias,cents,label,original,remember,type History,verbatim} from './things/localized-text-system/city.ts'
-import {recover,paidSince} from './things/economy/city.ts'
+import {recover,paymentCheck} from './things/economy/city.ts'
 import {groceryDebits} from './care.ts'
 import {box,issue,steward,type Stock} from './supply.ts'
 import {account,message,type Account} from './device-market.ts'
@@ -40,6 +40,7 @@ export class CityState {
   custody=new Custody(this)
   data:Save={cash:45,jobs:0,history:[],people:{},keys:[],taken:[],reports:0,owed:0}
   private store?:Pick<Storage,'getItem'|'setItem'>
+  private grocerPaidSince=paymentCheck('grocer')
   private lastCity?:{text:string|null,sequence?:number}
   constructor(store?:Pick<Storage,'getItem'|'setItem'>){
     try{
@@ -103,7 +104,7 @@ export class CityState {
   // grocery purchase needs the saved promise and its cash receipt kept intact.
   otherTabPaidGroceries(){
     if(!this.store)return false
-    if(this.money)return paidSince(this.store,'grocer',this.data.paymentSequence??0)
+    if(this.money)return this.grocerPaidSince(this.store,this.data.paymentSequence??0)
     const raw=this.store.getItem(key)
     if(!raw||raw===this.lastCity?.text)return false
     const saved:Save=JSON.parse(raw)
