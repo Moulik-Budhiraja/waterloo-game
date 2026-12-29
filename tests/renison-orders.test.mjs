@@ -334,3 +334,65 @@ for(const blocked of ['pack','grip'])test('phone Unpack rechecks the '+blocked+'
   outstanding(w,id)
   outstanding(w.reload(),id)
 })
+
+async function returnEmptyDish(w){
+  assert.equal(w.life.returns.item,'renison-empty')
+  const exchange=await station(w.life.returns)
+  assert.ok(exchange.start(17,720))
+  exchange.tick(3.1)
+  for(const back of [w,w.reload()]){
+    assert.equal(back.life.returns.item,'renison-token')
+    assert.equal(back.s.get(token).holder,'player')
+    assert.equal(back.s.get(dish).place.anchor,'dish-return')
+    assert.equal(back.s.get(dish).def.condition,'renison-empty')
+  }
+}
+
+for(const packFirst of [false,true])test(`eat a dropped meal ${packFirst?'after':'before'} reclaiming the pack across a reload`,async()=>{
+  let w=lunch()
+  assert.ok(w.buy())
+  const id=w.state.data.property.food,pose=new Matrix4().makeTranslation(0,1,0)
+  assert.ok(w.grips.hit('player','strike',{time:1,minute:720,city:'Waterloo',room:'exterior',level:0,
+    worn:{unit:pack,pose},lifting:{unit:id,pose,variant:'life'}}).ok)
+  for(let i=1;i<=90;i++)w.grips.fall(.02,1+.02*i,720,{height:()=>0,blocked:()=>false})
+  w=w.reload()
+  outstanding(w,id,34,true)
+  assert.equal(w.s.get(pack).holder,null)
+  if(packFirst){
+    wear(w.s,true)
+    w=w.reload()
+    assert.equal(w.life.returns.item,'meal')
+    assert.equal((await station(w.life.returns)).start(17,720),false)
+  }
+  assert.ok(w.orders.restore(id,w.s.get(id).revision))
+  finish(w)
+  if(!packFirst){
+    assert.equal(w.life.returns.item,'none')
+    w=w.reload()
+    assert.equal(w.s.get(pack).holder,null)
+    wear(w.s,true)
+  }
+  await returnEmptyDish(w)
+})
+
+for(const stolen of [false,true])test(`a ${stolen?'stolen':'paid'} meal eaten after two reviews returns an empty dish`,async()=>{
+  let w=lunch()
+  if(stolen)w.action('phone.home.take')()
+  else assert.ok(w.buy())
+  wear(w.s,false)
+  for(let i=0;i<2;i++){
+    w.state.custody.start({index:10,pose:{x:0,z:0},officer:{x:1,z:1},trail:[],bag:false})
+    w=w.reload()
+    w.state.custody.advance(21)
+    assert.ok(w.state.save())
+    w=w.reload()
+    assert.equal(w.state.data.item.stolen,stolen)
+    assert.equal(w.s.get(pack).holder,null)
+  }
+  w.action('inventory.food.unpack')()
+  assert.equal(w.life.product,'meal')
+  finish(w)
+  assert.equal(w.life.returns.item,'none')
+  wear(w.s,true)
+  await returnEmptyDish(w)
+})
