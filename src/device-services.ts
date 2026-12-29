@@ -1,6 +1,6 @@
 import {cents,choice,label,verbatim} from './things/localized-text-system/city.ts'
 import {phrase,fixed} from './things/localized-text-system/screen.ts'
-import {ref} from './things/localized-text-system/index.ts'
+import {ref,resolve} from './things/localized-text-system/index.ts'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {Vector3,type Object3D} from 'three'
 import type {Person} from './people.ts'
@@ -106,7 +106,9 @@ export class Devices {
     choices.push(choice(label('phone.home.back'),()=>c.phone()))
     if(this.conversations)choices.push(choice(fixed('device-services.button.conversations'),this.conversations.open))
     if(this.client==='Phone')c.dating?.inbox(choices)
-    c.show(label('device-services.page.messages'),m?.field??m?.text??label('device-services.inbox.empty'),choices)
+    // Older receipts can outlive their message key or argument schema.
+    const body=m?.field&&!resolve(m.field,'en-CA').fallback?m.field:m?.text
+    c.show(label('device-services.page.messages'),body??label('device-services.inbox.empty'),choices)
   }
   nearby(){
     if(!this.city.remote())return
