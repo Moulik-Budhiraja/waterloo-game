@@ -171,7 +171,8 @@ export class PetWalk{
   // A reload may have the debit but not the care write. Recovery only
   // delivers an existing purchase and never initiates a payment.
   return command(s,'groceries',s.revision,{
-   cents:Math.round(city.data.cash*100),charged:id=>paidGroceries(city,s,id),pay:()=>false
+   cents:Math.round(city.data.cash*100),paymentAttempt:city.money?.paymentAttempt,
+   charged:id=>paidGroceries(city,s,id),pay:()=>false
   })
  }
  save(){
@@ -232,6 +233,7 @@ export class PetWalk{
     let attempted=false
     if(!command(s,id,rev,{
      cents:Math.round(city.data.cash*100),
+     paymentAttempt:city.money?.paymentAttempt,
      charged:receipt=>paidGroceries(city,s,receipt),
      pay:(cost,receipt)=>{
       attempted=true

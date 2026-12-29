@@ -75,6 +75,17 @@ export function adapter(city:CityState,read:()=>Ledger,commit:(fn:(draft:Draft)=
   }
   const api={
     flush,charged,
+    // Follow replacements in journal order. A fully refunded transfer still
+    // owns its work ID, so retrying the same purchase needs a fresh one.
+    paymentAttempt(event:string){
+      const ledger=read()
+      let work=event
+      for(const {request,sequence,entries} of ledger.bySequence.values()){
+        if(request.kind==='transfer'&&request.input.work===work&&request.input.producer==='city'&&
+           ledger.refunded.get(sequence)===Math.abs(entries[0].delta))work=event+'/retry/'+sequence
+      }
+      return work
+    },
     post(reason:string,cents:number,party='city-services',event?:string,opening?:number){
       if(!cents)return true
       if(event&&charged(event))return false
