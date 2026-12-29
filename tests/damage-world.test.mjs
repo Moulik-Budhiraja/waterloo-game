@@ -462,6 +462,23 @@ test('a pending fire survives an early checkpoint but expires on the first uncon
   f.save()
 })
 
+test('removing an owner also cancels its unconfirmed fire progress before the first tick',()=>{
+  const saved=basementSave([91,'drywall'],[92,'drywall'])
+  saved.exposures=[{target:bay(91),cause:'fire',sources:[['crew',10]],remainder:999},
+    {target:bay(92),cause:'fire',sources:[['crew',10],['other',10]],remainder:999}]
+  const m=new DamageModel(saved)
+  const unbind=m.bindOwner('crew')
+  unbind()
+  assert.deepEqual(m.save().exposures,[{...saved.exposures[1],sources:[['other',10]]}])
+  m.bindOwner('crew')
+  m.bindOwner('other')
+  m.expose(bay(91),'fire','crew',10)
+  m.expose(bay(92),'fire','other',10)
+  m.advance(.001)
+  assert.equal(m.readPart(bay(91)).cp,60)
+  assert.equal(m.readPart(bay(92)).cp,40)
+})
+
 test('retrying original operations reports moved SLC targets without repeating the damage',async()=>{
   const saved=basementSave([144,'drywall'],[145,'wood'])
   const m=new DamageModel(saved)

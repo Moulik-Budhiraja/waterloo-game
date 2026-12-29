@@ -40,7 +40,10 @@ export class Exposures{
     if(old&&!dose)old.sources=old.sources.filter(([s])=>s!==source)
   }
   remove(source:string){
-    for(const e of this.active.values())this.confirm(e.target,e.cause,source,0)
+    for(const rows of [this.active,this.pending])for(const [id,e] of rows){
+      e.sources=e.sources.filter(([s])=>s!==source)
+      if(!e.sources.length)rows.delete(id)
+    }
   }
   tick(ms:number,apply:(target:string,cause:Hazard,actor:string,dose:number,ago:number)=>void){
     this.pending.clear()
