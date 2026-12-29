@@ -183,6 +183,10 @@ export class Journal {
  private update(unit:Food,v:View,extra:Partial<RecordChange>={}):Change{
   return {kind:'update',id:unit.id,def:definition({version:1,unit,...extra},v.def.kind,v.def.use,v.def.refill)}
  }
+ private aside(recipient:string,held:readonly View[]):Place{
+  const bag=held.find(x=>x.owner===recipient&&x.def.kind==='satchel'&&x.grip&&!x.sealedBy)
+  return bag?{parent:bag.id,slot:'main'}:{actor:recipient,slot:'left'}
+ }
  private handoff(u:Food,v:View,n:number,recipient:string,extra:Partial<RecordChange>={}):Change[]{
   const held=this.env.inventory.held(recipient)
   const empty=held.find(x=>x.owner===recipient&&'actor' in x.place&&x.place.slot==='right'&&this.units.get(x.id)?.outcome==='shell')
@@ -190,8 +194,7 @@ export class Journal {
   if(empty){
    // Free the receiving hand in the same transaction. A full bag or an
    // occupied second hand must still be able to refuse the whole exchange.
-   const bag=held.find(x=>x.owner===recipient&&x.def.kind==='satchel'&&x.grip&&!x.sealedBy)
-   changes.push({kind:'stow',id:empty.id,place:bag?{parent:bag.id,slot:'main'}:{actor:recipient,slot:'left'}})
+   changes.push({kind:'stow',id:empty.id,place:this.aside(recipient,held)})
   }
   changes.push(this.update({...u,recipient:n},v,extra),{kind:'give',id:u.id,recipient,place:right(recipient)})
   return changes
@@ -239,6 +242,16 @@ export class Journal {
  eat(id:string,dt:number,running:boolean){
   const t=this.timers.get(id),v=this.env.inventory.get(id)
   if(t===undefined||!v?.grip||!v.holder||!running||!Number.isFinite(dt)||dt<=0)return
+  const u=this.readUnit(id)
+  if(!u||!edible(u)){
+   // A meal may have expired while its recipient was away or fleeing.
+   // Keep the same remainder and stop the meal only if it can be put away.
+   if(u&&u.recipient!==undefined&&v.owner===v.holder){
+    const {recipient,...rest}=u,place=this.aside(v.holder,this.env.inventory.held(v.holder))
+    this.write([{...this.update(rest,v),place}],v.holder)
+   }
+   return
+  }
   if(t>dt+1e-9){this.timers.set(id,t-dt);return}
   if(!this.bite(id,v.revision,v.holder))return
   const next=this.timers.get(id)

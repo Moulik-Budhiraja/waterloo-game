@@ -22,7 +22,7 @@ function setup(t,saved){
    'interaction-arbitration':{register:()=>()=>{}}})[k]}
  const live=install(ctx,new FoodItems(()=>assert.fail('no renderer needed')))
  const save=()=>structuredClone({city:value,inventory:inventory.save(),food:live.save()})
- return {state,inventory,life,player,live,save}
+ return {state,inventory,life,player,live,save,meals:ctx.city.meals}
 }
 
 function lunch(t,bag){
@@ -73,4 +73,33 @@ test('a full satchel preserves the empty, the player’s meal and the unpaid job
  assert.equal(b.inventory.get(b.empty).place.slot,'right')
  assert.equal(b.state.data.property.food,b.meal)
  assert.equal(b.state.data.jobs,0)
+})
+
+for(const bag of [true,false])test('a customer '+(bag?'with':'without')+' a satchel can put aside leftovers that expired during an interruption',t=>{
+ const a=setup(t)
+ if(bag)satchels(a.inventory,{},()=>780,()=>recipient).issue(customer.id)
+ assert(a.state.purchase('coffee',false,true))
+ a.live.project()
+ const cup=a.state.data.property.food
+ a.life.started=0
+ a.player.elapsed=1.5
+ assert(a.state.food.gesture().commit())
+ assert(a.state.share(customer.id,a.state.data.item))
+ assert.equal(a.state.food.meal(customer.id,1,false).left,2)
+ assert(a.live.journal.expose(cup,[{until:30*60000,celsius:21}]))
+ const b=setup(t,a.save())
+ assert(b.meals.has(customer.id))
+ assert.equal(b.state.food.meal(customer.id,3,false).left,2,'paused while fleeing')
+ assert.equal(b.state.food.meal(customer.id,3,true).left,0,'end the pose when back')
+ assert.equal(b.live.journal.remaining(cup),undefined)
+ const c=setup(t,b.save())
+ assert.equal(c.meals.has(customer.id),false)
+ assert.equal(c.live.journal.save().doses.length,1)
+ assert.equal(c.live.journal.readUnit(cup).left,2)
+ assert.equal(c.inventory.get(cup).holder,recipient)
+ assert.equal(c.inventory.get(cup).place.slot,bag?'main':'left')
+ assert(c.state.order(customer))
+ assert(c.state.purchase('meal',false,true))
+ assert(c.state.handoff(customer.id))
+ assert.equal(c.state.data.jobs,1)
 })
