@@ -1,8 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdtempSync,readFileSync,rmSync} from 'node:fs'
+import {cpSync,mkdtempSync,readFileSync,rmSync} from 'node:fs'
 import {join} from 'node:path'
 import {pack} from '../tools/things/world-streaming/pack.mjs'
+import {base,packPages} from '../tools/things/building-classification/pages.mjs'
+import {buildings} from '../src/things/building-classification/index.ts'
 import {LocalGround,grid} from '../src/things/world-streaming/ground.ts'
 import {select,key,WorldStreaming} from '../src/things/world-streaming/index.ts'
 import {Terrain} from '../src/terrain.ts'
@@ -72,6 +74,26 @@ test('all packed cells, cover nibbles, grade cuts and normals match the original
     for(const attr of ['position','normal'])assert(Buffer.from(left.attributes[attr].array.buffer).equals(Buffer.from(right.attributes[attr].array.buffer)),attr+' '+k)
     left.dispose();right.dispose()
   }
+})
+test('a new world version can load the same surveyed footprints without changing their revision',async t=>{
+  const root=mkdtempSync('../footprints-'),out=join(root,'public')
+  t.after(()=>rmSync(root,{recursive:true,force:true}))
+  cpSync(base,join(root,base),{recursive:true})
+  const page=()=>JSON.parse(readFileSync(join(root,base,'pages/0_0.json'))).payload
+  const before=page(),version=before.version==='a'.repeat(64)?'b'.repeat(64):'a'.repeat(64)
+  const world=new WorldStreaming(version),ctrl=new AbortController()
+  t.after(()=>{ctrl.abort();world.stop()})
+  const {provider}=buildings(world,ctrl.signal)
+  t.mock.method(globalThis,'fetch',async url=>new Response(readFileSync(join(out,url))))
+  const stage=key=>provider.stage({key,version},ctrl.signal,{onCleanup(){}})
+  await assert.rejects(stage('0_0'),/Page mismatch/)
+  packPages(out,version,['0_0','999_999'])
+  assert.deepEqual(page(),{...before,version})
+  const quad=await stage('0_0'),empty=await stage('999_999')
+  try{
+    assert(quad.snapshot().some(row=>row.attributes.legacy===43250626))
+    assert.deepEqual(empty.snapshot(),[])
+  }finally{quad.dispose();empty.dispose()}
 })
 test('late providers stage before transfer and abort on disposal',async t=>{
   t.mock.method(globalThis,'fetch',async url=>{

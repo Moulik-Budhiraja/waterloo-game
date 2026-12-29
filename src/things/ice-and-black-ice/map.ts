@@ -6,15 +6,14 @@ import {index,unit,type State} from './water.ts'
 // Small fields retain the original layout. Larger fields put the sorted
 // page directory in the last row of the same texture.
 // RGBA8 linear data, no mipmaps. Keep the texture alive between revisions.
-
 export function field(stage:SurfaceStage){
   const u=stage.uniforms
   let side=264
-  const strikes={value:null as DataTexture|null},broken={value:0}
+  const broken={value:0}
   let release:(()=>void)|undefined
   let texture:DataTexture|undefined
   function publish(s:State){
-    release??=paving(stage,strikes,broken)
+    release??=paving(stage,broken)
     const pages=new Map<string,[number,number,string]>()
     const active=Object.values(s.cells).filter(c=>c.I||c.L||c.T)
     for(const c of active){
@@ -25,7 +24,6 @@ export function field(stage:SurfaceStage){
     if(pages.size>225)throw RangeError('Surface field page overflow')
     if(pages.size>16&&side===264){
       texture?.dispose();texture=undefined
-      strikes.value?.dispose();strikes.value=null
       side=1024
     }
     u.swThin.value.fill(0)
@@ -35,17 +33,20 @@ export function field(stage:SurfaceStage){
     }
     u.swFilmActive.value=Number(!!s.films)
     broken.value=+active.some(c=>c.crack)
-    if(broken.value&&!strikes.value)strikes.value=new DataTexture(new Uint8Array(side*side*4),side,side)
-    const rays=strikes.value?.image.data
-    rays?.fill(0)
     if(!pages.size){u.swCount.value=0;return}
-    if(!texture){
-      texture=new DataTexture(new Uint8Array(side*side*4),side,side)
+    // A second sampler would put the terrain over WebGL's 16-unit limit.
+    // Grow once at the first crack and read the extra rows with texelFetch.
+    const pageBytes=side*side*4
+    if(!texture||broken.value&&texture.image.height===side){
+      texture?.dispose()
+      const layers=broken.value?2:1
+      texture=new DataTexture(new Uint8Array(layers*pageBytes),side,side*layers)
       texture.minFilter=texture.magFilter=LinearFilter
       texture.generateMipmaps=false
     }
     const data=texture.image.data
     data.fill(0)
+    const rays=broken.value?data.subarray(pageBytes):null
     let n=0
     for(const [i,j,level] of directory){
       const across=Math.floor(side/66),x=n%across*66,y=Math.floor(n/across)*66
@@ -80,15 +81,14 @@ export function field(stage:SurfaceStage){
       }
       n++
     }
-    if(strikes.value)strikes.value.needsUpdate=true
     texture.needsUpdate=true
     u.swLocal.value=texture
     u.swCount.value=n
   }
-  return {publish,bytes:()=>(+!!texture+ +!!strikes.value)*side*side*4,stop(){
+  return {publish,bytes:()=>texture?.image.data.byteLength??0,stop(){
     u.swCount.value=0;u.swLocal.value=null;u.swFilmActive.value=0;side=264
     release?.();release=undefined
-    broken.value=0;strikes.value?.dispose();strikes.value=null
+    broken.value=0
     texture?.dispose();texture=undefined
   }}
 }
