@@ -70,7 +70,6 @@ import {clockQA,bridge,links} from './things/game-clock/thing.ts'
 import {probes as resultsProbes} from './things/simulated-local-sports-results/qa.ts'
 import {mantleTests} from './things/ledge-grab-and-mantle/thing.ts'
 import {jumpTests} from './things/jump-and-landing/thing.ts'
-import {staminaTests} from './things/sprint-and-stamina/thing.ts'
 import {gaitTests} from './things/locomotion-gaits/thing.ts'
 import {rideTests} from './things/moving-platform-riding/thing.ts'
 import {controllers,controllerTests} from './things/player-controller/thing.ts'
@@ -197,14 +196,15 @@ async function start(){
   scene.background=new T.Color(0xc0d5e3)
   scene.fog=new T.FogExp2(0xb4cbde,.002865)
   const canvas=el<HTMLCanvasElement>('scene')
-  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',alpha:false})
+  const detailed=new URLSearchParams(location.search).get('quality')==='high'
+  const renderer=new T.WebGLRenderer({canvas,antialias:detailed,powerPreference:'high-performance',alpha:false})
   const mobile=matchMedia('(pointer:coarse)').matches
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFSoftShadowMap
   const sun=new T.DirectionalLight(0xffefdb,3.36)
   sun.castShadow=true
   const extent=mobile?28:42
-  sun.shadow.mapSize.setScalar(mobile?1536:3072)
+  sun.shadow.mapSize.setScalar(detailed?(mobile?1536:3072):(mobile?1024:1280))
   Object.assign(sun.shadow.camera,{left:-extent,right:extent,top:extent,bottom:-extent,near:.5,far:245})
   sun.shadow.camera.updateProjectionMatrix()
   // Offset by the shadow filter footprint so sloped pavement does not
@@ -229,7 +229,7 @@ async function start(){
   sessions.set(plan,session)
   const p=new Walker(),phys=new Physics(plan,!!session.local),chase=new Chase(),avatar=new Person(models.student)
   const camera=chase.camera
-  const lens=new Lens(renderer,mobile,gfx.inside)
+  const lens=new Lens(renderer,mobile,gfx.inside,detailed)
   const terrain=new Terrain(data,ground,gfx)
   session.bind(terrain)
   session.onError=terrain.onError=fail
@@ -713,7 +713,8 @@ async function start(){
     lift.sync(w?.label,adjacent,w&&[w.key,w.owner,w.generation,w.revision,w.activity].join(':'),'E',w?.text)
   }
   let resolution=1,direct=false
-  const baseRatio=()=>Math.min(Math.sqrt((mobile?1400000:3350000)/(innerWidth*innerHeight)),devicePixelRatio,mobile?1.6:1.5)
+  const pixels=detailed?(mobile?1400000:3350000):(mobile?350000:525000)
+  const baseRatio=()=>Math.min(Math.sqrt(pixels/(innerWidth*innerHeight)),devicePixelRatio,mobile?1.6:1.5)
   const scaleLimit=()=>renderer.capabilities.maxTextureSize/(Math.max(innerWidth,innerHeight)*baseRatio())
   function resize() {
     if(!innerWidth||!innerHeight){lens.size.set(0,0);return}
@@ -1479,7 +1480,6 @@ async function start(){
     checkoutCase,
     get mantleTest(){return mantleTests.get(p)},
     get jumpTest(){return jumpTests.get(p)},
-    get staminaTest(){return staminaTests.get(p)},
     get gaitTest(){return gaitTests.get(p)},
     get rideTest(){return rideTests.get(p)},
     get controllerTest(){return controllerTests.get(p)},

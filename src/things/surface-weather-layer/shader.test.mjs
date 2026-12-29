@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {ShaderLib} from 'three'
+import {MeshLambertMaterial,ShaderLib} from 'three'
 import {Graphics} from '../../graphics.ts'
 import {Film} from './film.ts'
 import {pack} from './render.ts'
@@ -35,4 +35,25 @@ test('late and existing materials keep a live uniform table through fallback and
   assert.equal(original.uniforms.swStart.value[0],1)
   assert.equal(compile(late).uniforms.swStart,original.uniforms.swStart)
   early.dispose();late.dispose()
+})
+
+test('vehicle coatings still define the wet reflection after ambient lighting replaces the lookup',()=>{
+  for(const lookup of ['textureCube(street,dir).rgb','ambientMode>0?probe: textureCube(street,dir).rgb']){
+    const gfx=new Graphics(),m=new MeshLambertMaterial()
+    m.onBeforeCompile=s=>{
+      s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+        vec3 reflection=${lookup};
+        outgoingLight+=reflection*(.056+fr*.62+.11*coating)+glint;
+        #include <opaque_fragment>`)
+    }
+    gfx.surfaceStage.set({report:assert.fail})
+    gfx.surfaceStage.track(m,'motor')
+    const shader={...ShaderLib.lambert,uniforms:{}}
+    m.onBeforeCompile(shader)
+    const source=shader.fragmentShader
+    assert.ok(source.includes('vec3 reflection='+lookup))
+    assert.match(source,/float wetLobe=swReflect\(swWater\);[\s\S]*float dielectric=[\s\S]*reflection,wetLobe\)\*dielectric/)
+    assert.equal(source.match(/float wetLobe=/g).length,1)
+    m.dispose()
+  }
 })

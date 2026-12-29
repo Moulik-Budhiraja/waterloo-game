@@ -124,9 +124,11 @@ export class Session{
   mapBlocks?:Block[]
   fixed=new Map<number,number>()
   async chart(bytes:ArrayBuffer){
-    const data=JSON.parse(new TextDecoder().decode(bytes))
-    const rows:Record<string,unknown[]>={blocks:[],streets:[],areas:[],parking:[]}
-    await Promise.all(sheets(-2048,-2048,2048,2048).map(async k=>{
+    const {mapView,...data}=JSON.parse(new TextDecoder().decode(bytes))
+    const rows:Record<string,unknown[]>=mapView?.rows??{blocks:[],streets:[],areas:[],parking:[]}
+    if(mapView){
+      for(const [id,i] of mapView.fixed)this.fixed.set(id,i)
+    }else await Promise.all(sheets(-2048,-2048,2048,2048).map(async k=>{
       for(const [layer,i,v,fixed] of await this.world.vectors(k,'map',this.images.signal)){
         rows[layer][i]=v
         if(fixed)this.fixed.set(v.id,i)

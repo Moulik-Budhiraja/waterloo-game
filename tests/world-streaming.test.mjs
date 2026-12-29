@@ -5,7 +5,8 @@ import {join} from 'node:path'
 import {pack} from '../tools/things/world-streaming/pack.mjs'
 import {base,packPages} from '../tools/things/building-classification/pages.mjs'
 import {buildings} from '../src/things/building-classification/index.ts'
-import {LocalGround,grid} from '../src/things/world-streaming/ground.ts'
+import {LocalGround,Session,grid} from '../src/things/world-streaming/ground.ts'
+import {LocalScene} from '../src/things/world-streaming/local.ts'
 import {select,key,WorldStreaming} from '../src/things/world-streaming/index.ts'
 import {Terrain} from '../src/terrain.ts'
 import {Ground} from '../src/height.ts'
@@ -38,12 +39,33 @@ test('transaction rollback and observer order',async t=>{
   assert.deepEqual(events,['failed']);assert.equal(w.current(),first);assert.equal(live.size,25)
   w.stop();w.stop();assert.equal(live.size,0)
 })
-test('all packed cells, cover nibbles, grade cuts and normals match the original survey',t=>{
+test('all packed cells, cover nibbles, grade cuts and normals match the original survey',async t=>{
   const root=mkdtempSync('../areas-')
   t.after(()=>rmSync(root,{recursive:true,force:true}))
   const result=pack(root)
   const file=n=>readFileSync(join(root,'assets/things/world-streaming',n))
   const bytes=b=>b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)
+  await t.test('the startup chart matches all 64 map sheets without fetching them',async t=>{
+    const h=JSON.parse(file('start.json'))
+    const create=()=>new Session(h.version,bytes(file(h.queries.url)),new LocalScene(JSON.parse(file(h.cast.url))))
+    const packed=create(),legacy=create(),requests=[]
+    t.after(()=>{packed.stop();legacy.stop()})
+    t.mock.method(globalThis,'fetch',async url=>{
+      requests.push(url)
+      return new Response(file(url.split('/').pop()))
+    })
+    const chart=await packed.world.payload(h.chart,new AbortController().signal)
+    const {mapView,...old}=JSON.parse(new TextDecoder().decode(chart))
+    assert.ok(mapView)
+    await packed.chart(chart)
+    assert.equal(requests.length,1)
+    await legacy.chart(bytes(Buffer.from(JSON.stringify(old))))
+    assert.equal(requests.length,129)
+    assert.deepEqual(packed.campus,legacy.campus)
+    assert.deepEqual(packed.mapBlocks,legacy.mapBlocks)
+    assert.deepEqual(packed.fixed,legacy.fixed)
+    assert.equal(packed.local.fixed,packed.fixed)
+  })
   const raw=n=>readFileSync('public/assets/'+n)
   const c=JSON.parse(raw('campus.json'))
   c.assembly=JSON.parse(raw('assembly.json'))
