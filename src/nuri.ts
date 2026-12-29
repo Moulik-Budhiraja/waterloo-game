@@ -333,7 +333,14 @@ function hotPot(r:Room){
   },1.436)
   point.repeat=true
   const [u,v]=r.world(x-.112,z)
-  point.inspect={x:u,z:v,y:r.y+h+.118,yaw:r.yaw+half,pitch:1.034,width:.874,height:.546,seconds:5}
+  point.inspect={
+    x:u,z:v,y:r.y+h+.118,yaw:r.yaw+half,pitch:1.034,width:.874,height:.546,seconds:5,
+    // Frame the bowl and lid together, but reach for the moving knob above the stew.
+    get aim(){
+      const [x,z]=r.world(lid.position.x,lid.position.z)
+      return {x,y:r.y+lid.position.y+.11,z}
+    }
+  }
   r.activity.animate(dt=>{
     if(t===0&&!open)return
     t=Math.min(1,Math.max(0,t+dt*(open?1.78:-1.78)))

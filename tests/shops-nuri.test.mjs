@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Vector3} from 'three'
+import {Matrix4,Vector3} from 'three'
+import {project} from '../src/things/interaction-arbitration/index.ts'
+import {choices} from '../src/things/interaction-arbitration/live.ts'
+import {clear} from '../src/things/interaction-arbitration/geometry.ts'
 import {Walker} from '../src/physics.ts'
 import {Chase} from '../src/camera.ts'
 import {Life} from '../src/life.ts'
@@ -40,7 +43,8 @@ test('both aisles at Nuri connect through the service area, with every chair and
 })
 
 test('Nuri menu and stew inspect on desktop and portrait, leaving the opposite chairs selectable',()=>{
-  for(const aspect of [1060/648,392/843]){
+  for(const [width,height] of [[1060,648],[392,843]]){
+    const aspect=width/height
     const r=interior(where(NURI),1),world=Object.create(phys),rooms=new SimulatedRooms(world,labels)
     rooms.live.set(r.l,r)
     rooms.enter(r)
@@ -48,10 +52,10 @@ test('Nuri menu and stew inspect on desktop and portrait, leaving the opposite c
     const crowd={selected:r.patrons.map(s=>({x:s.p[0],z:s.p[1],y:s.base}))}
     cam.camera.aspect=aspect
     cam.camera.updateProjectionMatrix()
-    const place=(u,v,angle)=>{
+    const place=(u,v,angle,pitch=.105)=>{
       const [x,z]=r.world(u,v)
       p.teleport(x,world.height(x,z),z,angle)
-      cam.place(angle,.105);cam.tick(0,p,world,true)
+      cam.place(angle,pitch);cam.tick(0,p,world,true)
     }
     const advance=(n=47)=>{
       for(let i=0;i<n;i++){
@@ -62,9 +66,21 @@ test('Nuri menu and stew inspect on desktop and portrait, leaving the opposite c
     }
     const offer=()=>life.offer(p,cam,rooms,site,crowd)
     const act=()=>life.act(p,cam,rooms,site,crowd,{})
+    // Life.offer handles ranking. Exercise the live lens and shoulder casts as well.
+    const visible=()=>{
+      const choice=choices()(offer(),false,()=>{},false,false)
+      const camera=cam.camera
+      const view={feet:p,lens:camera.position,yaw:cam.yaw,fov:camera.fov,width,height,
+        matrix:new Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).elements,
+        device:'keyboard',clear:(a,b,end)=>clear(world,a,b,end)}
+      assert.ok(project(view,choice),choice.label)
+      return choice.space.aim
+    }
     const toward=r.yaw-Math.PI/2
-    place(1.016,3.524,toward)
+    // Look up at the hanging menu, clear of the drink order below it.
+    place(1.016,3.524,toward-.61,-.3)
     assert.equal(offer().label,'Read the Nuri menu')
+    visible()
     const item=offer().point.inspect
     act();advance()
     assert.equal(cam.detail.blend,1)
@@ -75,17 +91,26 @@ test('Nuri menu and stew inspect on desktop and portrait, leaving the opposite c
     }
     act();advance(105)
     assert.equal(cam.detail.blend,0)
-    place(.982,2.176,toward+Math.PI)
+    place(.982,2.176,toward+Math.PI,.7)
     assert.equal(offer().label,'Sit down')
     place(.632,-.966,toward+Math.PI)
     assert.equal(offer().label,'Uncover the stew')
     const lid=r.group.getObjectByName('Nuri stone pot')
     const closed=lid.position.clone()
+    lid.geometry.computeBoundingBox()
+    const checkKnob=()=>{
+      const {x,y,z}=visible(),[u,v]=r.toRoom([x,z])
+      assert.ok(Math.hypot(u-lid.position.x,v-lid.position.z)<.001)
+      const above=y-(r.y+lid.position.y+lid.geometry.boundingBox.max.y)
+      assert.ok(above>=0&&above<.01)
+    }
+    checkKnob()
     act();advance()
     assert.equal(cam.detail.blend,1)
     assert.ok(cam.camera.getWorldDirection(new Vector3()).y<-.8)
     assert.ok(closed.distanceTo(lid.position)>.32)
     assert.equal(offer().label,'Cover the stew')
+    checkKnob()
     act();advance()
     assert.ok(closed.distanceTo(lid.position)<.005)
     cam.rotate(17,0);advance()
