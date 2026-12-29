@@ -30,6 +30,7 @@ function round(path:number[][],r:number){
 }
 const routes=[round(paths[0].concat(paths[1].slice(1)),1.8),round(paths[2],2.8),round(paths[3],2.8)]
 const bay=(i:number)=>routes[i][0]
+const emergencyFuel={litres:.1,amount:16}
 import type {CityState} from './city-state.ts'
 type Journey={delivered?:number,inventory:Cycles['resident']['inventory'],licensed:boolean,lease:boolean,elapsed:number,debt:number,
   fuel:number,charge:number,leg:number,guest:number,met:boolean,hasHelmet:boolean}
@@ -170,7 +171,7 @@ export class Cycles {
   const control=secondary?'cycleExtra':'cycle'
   if(this.note&&this.note!==previous){
    const key=this.note.key
-   if(key==='cycle.status.accept'||key==='cycle.status.need'||key==='cycle.status.returned'||key==='cycle.status.returned-short')
+   if(key==='cycle.status.accept'||key==='cycle.status.need'||key==='cycle.status.returned'||key==='cycle.status.returned-short'||key==='cycle.status.fuel-added')
     this.feedback?.('cycles',control,'select')
    else if(key!=='cycle.status.off'&&key!=='cycle.status.recovered')this.feedback?.('cycles',control,'error')
   }else if(!leased&&this.resident.lease)this.feedback?.('cycles',control,'select')
@@ -250,6 +251,10 @@ export class Cycles {
     r.debt=remaining
     this.available=true;r.lease=this.helmet=false
     this.note=remaining?ref('cycle.status.returned-short',{paid:due-remaining,debt:remaining}):ref('cycle.status.returned',{amount:due})
+   }else if(this.canRetryFuel()){
+    if(r.cents<emergencyFuel.amount)this.note=ref('cycle.status.fuel-short',{amount:emergencyFuel.amount})
+    else if(!this.addEmergencyFuel())this.note=fixed('cycle.status.fuel-refused')
+    else this.note=ref('cycle.status.fuel-added',emergencyFuel)
    }else if(this.leg===2){
     if(!this.atPump()){this.note=fixed('cycle.status.pump');return}
     if(!this.nozzle){this.delivered=0;this.nozzle=1}
@@ -323,11 +328,21 @@ export class Cycles {
   else delete d.cycles
   return false
  }
+ private canRetryFuel(){
+  const r=this.resident
+  return this.leg===1&&this.fuel<=0&&r.title&&r.licensed&&r.inventory.keys
+ }
+ private addEmergencyFuel(){
+  const {amount,litres}=emergencyFuel
+  if(!this.payFuel(amount,litres,this.delivered))return false
+  this.fuel=litres
+  return true
+ }
  private returnMotorcycle(){
   const v=this.vehicles[1]
   v.at.copy(bay(1));this.face(v,1,0);this.distance=this.segment=this.offset=this.speed=this.steering=this.lateral=0;this.offered=false
   this.leg=1
-  if(this.fuel<=0&&this.resident.cents>=16&&this.payFuel(16,.1,this.delivered))this.fuel=.1
+  if(this.fuel<=0&&this.resident.cents>=emergencyFuel.amount)this.addEmergencyFuel()
  }
  // Travel has validated its own landing. Do not place the rider beside the vehicle.
  releaseForTravel(){
@@ -732,7 +747,8 @@ export class Cycles {
    this.passenger&&!this.speed&&(!this.distance||this.arrived)?fixed('cycle.action.unload'):
    i&&!this.distance&&this.guest===1&&this.leg===1?fixed(!this.met?'cycle.action.talk':this.hasHelmet?'cycle.action.invite':
     this.offered?'cycle.action.give':'cycle.action.offer'):!i||this.arrived?undefined:fixed('cycle.action.hold'):
-   need?i?fixed('cycle.action.decline'):undefined:!i?this.vehicles[0].at.distanceTo(bay(0))<=.25?fixed('cycle.action.return'):undefined:this.leg===2?
+   need?i?fixed('cycle.action.decline'):undefined:!i?this.vehicles[0].at.distanceTo(bay(0))<=.25?fixed('cycle.action.return'):undefined:
+   this.canRetryFuel()?ref('cycle.action.emergency-fuel',emergencyFuel):this.leg===2?
     [fixed('cycle.action.take'),fixed('cycle.action.insert'),ref('cycle.action.pump',{amount:160}),fixed('cycle.action.stop'),fixed('cycle.action.replace')][this.nozzle]:undefined
   this.hold=other?.key==='cycle.action.hold'
   const id=JSON.stringify([revision(),innerWidth,innerHeight,this.note,label,other,r.cents,i?this.fuel.toFixed(2):Math.floor(this.charge)])

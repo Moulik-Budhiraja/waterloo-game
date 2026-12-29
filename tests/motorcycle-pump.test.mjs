@@ -106,6 +106,46 @@ test('emergency fuel requires sixteen cents and still works without a wallet',()
   assert.deepEqual([standalone.mounted,standalone.fuel,standalone.resident.cents],[false,.1,0])
 })
 
+test('after empty recovery only an explicit plaza retry buys emergency fuel once',()=>{
+  const c=emptyBike(15),feedback=[]
+  Object.assign(c.resident,{title:true,licensed:true})
+  c.resident.inventory.helmet=true
+  c.bike={};c.life={};c.feedback=(...args)=>feedback.push(args)
+  c.recover()
+  c.act(true)
+  assert.match(c.message,/Not enough cash.*\$0\.16/)
+  assert.equal(c.posts.length,0)
+  c.resident.cents=100
+  c.act(false)
+  assert.equal(c.posts.length,0)
+  assert.equal(c.mounted,false)
+  c.city.refuse=true
+  c.act(true)
+  assert.equal(c.message,'Fuel payment failed. Try again.')
+  assert.equal(c.fuel,0)
+  assert.equal(c.resident.cents,100)
+  c.city.refuse=false
+  c.act(true)
+  assert.deepEqual(feedback.at(-1),['cycles','cycleExtra','select'])
+  assert.equal(c.posts.at(-1).journey.fuel,.1)
+  assert.equal(c.city.data.cycles.fuel,.1)
+  c.act(true)
+  assert.equal(c.posts.length,2)
+  assert.equal(c.resident.cents,84)
+  assert.equal(c.fuel,.1)
+  c.act(false)
+  assert.equal(c.helmet,true)
+})
+
+test('empty motorcycle at leg 2 still uses the ordinary pump',()=>{
+  const c=emptyBike(100)
+  c.mounted=false;c.active=-1;c.bike={};c.life={}
+  Object.assign(c.resident,{title:true,licensed:true})
+  c.act(true)
+  assert.equal(c.nozzle,1)
+  assert.equal(c.posts.length,0)
+})
+
 test('standalone pump respects tank capacity and two-litre delivery limit',()=>{
   const c=pump()
   delete c.city.money
