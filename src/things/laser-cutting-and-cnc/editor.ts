@@ -61,6 +61,7 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
   const dismiss=()=>ui.dismiss(owner,page)
   const end=(e:PointerEvent)=>{if(pointer===e.pointerId){pointer=undefined;e.stopImmediatePropagation();e.preventDefault()}}
   for(const type of ['pointercancel','pointerup'] as const)window.addEventListener(type,end,{capture:true,signal:ctx.signal})
+  for(const type of ['blur','pagehide'])window.addEventListener(type,()=>{pointer=undefined},{signal:ctx.signal})
   ctx.onCleanup(()=>{sheet.remove();active?.dispose()})
   ctx.onCleanup(ui.register(owner,{id:page,kind:'menu',slot:'menu',title:title(),capture:'blocking',
     close(){station='';team='';destination='';active?.dispose();active=undefined;root=undefined},
