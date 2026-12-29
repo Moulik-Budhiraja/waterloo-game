@@ -133,7 +133,8 @@ export function install(ctx:Context,s:Inventory,r:Residents){
   ctx.onCleanup(()=>{delete life.shirt.changed;delete life.returns.changed})
   api.city(city.state.data)
   life.hasCourseCopy=api.hasCourseCopy
-  ctx.onCleanup(()=>{delete life.hasCourseCopy})
+  life.borrowCourseCopy=api.borrowCourseCopy
+  ctx.onCleanup(()=>{delete life.hasCourseCopy;delete life.borrowCourseCopy})
   const settle=city.state.property!.settle
   city.state.fleetTransfer=(next,apply)=>api.fleet(next,settle,apply)
   city.state.cycleTransfer=apply=>api.motorcycle(settle,apply)

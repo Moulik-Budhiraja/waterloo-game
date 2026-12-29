@@ -275,6 +275,7 @@ export const messages=[
   message("city.counter.buy-a-snack","City counter",{},"Buy a snack",null),
   message("city.prompt.sit-down","City prompt",{},"Sit down",null),
   food('inventory.food.name','',''),
+  message('learning.notice.course-copy-space','Course loan',{},'Make room in your bag for the course book and try again.','Faites de la place dans votre sac pour le manuel, puis réessayez.'),
   message('inventory.food.container-space','Final serving',{},'Make room in your bag for the empty container.','Faites de la place dans votre sac pour le contenant vide.'),
   food('inventory.food.bought','Bought ','Achat · '),
   food('inventory.food.took','Took ','Pris · '),

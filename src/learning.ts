@@ -109,6 +109,7 @@ export class Learning{
       if(loan?(!this.hasCopy(s)||l.reading&&l.reading.id!==5):s.owner==='player')return
       if(this.busy())return c.notify(words('learning.notice.finish-your-other-activity-first'))
       advance(s,this.time())
+      if(!s.owner&&l.borrowCourseCopy?.()===false)return c.notify(words('learning.notice.course-copy-space'))
       const note=circulationResult(s)
       if(loan)l.reading=undefined
       else if(s.owner==='player')this.equip()

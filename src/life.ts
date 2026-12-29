@@ -68,6 +68,7 @@ export class Life{
     this.folding=undefined
   }
   hasCourseCopy?:()=>boolean
+  borrowCourseCopy?:()=>boolean
   course?:(q:ActionPoint)=>Offer|false|undefined
   checkIn?:(q:import('./actions.ts').ActionPoint)=>boolean
   vehicle?:{read:()=>import("./fleet.ts").State}

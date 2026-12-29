@@ -159,14 +159,22 @@ export function adapters(s:Inventory,minute:()=>number,resolve=(ns:string,n:stri
     project(changes,'motorcycle-key',player,{...profiles.key,credentials:[{lock,version:1,uses:['drive']}]},carry(player,'pocket1'))
     return settle('campus',changes,'plaza',{seller:'plaza',buyer:player,currency:'CAD',cents:550000},apply)
   }
+  const campus=provider(s,'campus',minute)
+  function courseCopy(changes:Change[],borrower?:string){
+    campus.project(changes,'Davis','library',{...profiles.books,hands:1,socket:'loan'},borrower?carry(borrower,'loan'):off('Davis'))
+  }
+  function borrowCourseCopy(){
+    const changes:Change[]=[]
+    courseCopy(changes,player)
+    return campus.commit(changes,'plaza')&&hasCourseCopy()
+  }
   function hasCourseCopy(){
     const copy=s.get(itemId('campus','Davis',1))
     return copy?.holder===player&&!copy.sealedBy
   }
   function city(d:City&{cycles?:{inventory:{helmet:boolean,spare:boolean,bagKg:number}}}){
-    const {project,commit,id}=provider(s,'campus',minute),changes:Change[]=[]
-    const borrower=d.learning?.owner
-    project(changes,'Davis','library',{...profiles.books,hands:1,socket:'loan'},borrower?carry(borrower,'loan'):off('Davis'))
+    const {project,commit,id}=campus,changes:Change[]=[]
+    courseCopy(changes,d.learning?.owner)
     const pass=d.transitPass
     if(pass)project(changes,'pass',pass.owner,{...profiles.card,credentials:[{lock:'ion',version:1,uses:['ride'],revoked:!pass.valid}]},{actor:pass.owner,slot:'pocket2'})
     const duty=d.keys.includes('cab key')
@@ -248,5 +256,5 @@ export function adapters(s:Inventory,minute:()=>number,resolve=(ns:string,n:stri
       }else if(packed(s.get(id('token'))?.path??[]))a.item=now?'renison-token':'none'
     })
   }
-  return {books,response,care,picnic,city,hasCourseCopy,fleet,motorcycle,laundry,restoreLaundry,meal,changeMeal,restoreMeal,watchMealPack}
+  return {books,response,care,picnic,city,hasCourseCopy,borrowCourseCopy,fleet,motorcycle,laundry,restoreLaundry,meal,changeMeal,restoreMeal,watchMealPack}
 }
