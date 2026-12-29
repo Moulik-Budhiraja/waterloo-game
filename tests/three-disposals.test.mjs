@@ -247,6 +247,43 @@ test('one material can switch programs across instanced batches and after contex
   batch.dispose();m.dispose();g.dispose();r.dispose()
 })
 
+test('an explicitly bound weather material leaves the texture-free program after context recovery',async t=>{
+  const {bind,openMaterials}=await import('../src/things/material-library/index.ts')
+  const {SurfaceStage}=await import('../src/things/surface-weather-layer/shader.ts')
+  const d=device(),r=d.renderer,scene=new T.Scene(),camera=new T.PerspectiveCamera()
+  const stage=new SurfaceStage(),m=new T.MeshStandardMaterial(),cup=new T.Mesh(new T.CylinderGeometry(),m)
+  t.mock.method(globalThis,'fetch',async path=>new Response(readFileSync(new URL('../public'+path,import.meta.url))))
+  r.initTexture=()=>{}
+  r.getContext().shaderSource=(shader,src)=>{shader.samplesBase=src.includes('textureGrad(mlBase,')}
+  const materials=openMaterials(r,{first:4,decoded:true})
+  t.after(()=>{stage.release();materials.release();cup.geometry.dispose();m.dispose();r.dispose()})
+  assert.equal((await materials.ready).event,'materialsReady')
+  bind(cup,{owner:'coffee-1',part:'cup',family:'plastics'},materials)
+  scene.add(cup)
+  stage.set({report:assert.fail})
+  stage.discover(scene)
+  assert.equal(stage.role(m),'bound')
+  function compile(){
+    r.compile(scene,camera)
+    const {currentProgram,uniforms}=r.properties.get(m)
+    return {program:currentProgram,base:uniforms.mlBase?.value,detail:uniforms.mlDetail?.value}
+  }
+  const initial=compile()
+  assert.equal(initial.base,materials.pack.arrays[0])
+  d.lose();d.restore()
+  assert.equal(materials.pack,undefined)
+  const waiting=compile()
+  assert.equal(waiting.program.fragmentShader.samplesBase,false)
+  assert.equal(waiting.base,undefined)
+  assert.equal((await materials.ready).event,'materialsReady')
+  const ready=compile()
+  assert.notEqual(ready.program,waiting.program)
+  assert.equal(ready.program.fragmentShader.samplesBase,true)
+  assert.notEqual(ready.base,initial.base)
+  assert.equal(ready.base,materials.pack.arrays[0])
+  assert.equal(ready.detail,materials.pack.arrays[1])
+})
+
 test('the room material rechecks its finish layout on plain and instanced draws',()=>{
   const d=device(),r=d.renderer,camera=new T.PerspectiveCamera(),scene=new T.Scene()
   const g=new T.BoxGeometry(),m=new T.MeshLambertMaterial(),batch=new T.InstancedMesh(g,m,1)
