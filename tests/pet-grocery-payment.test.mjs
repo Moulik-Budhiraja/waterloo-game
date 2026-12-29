@@ -1,10 +1,28 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {createCanvas} from '@napi-rs/canvas'
+import {Group} from 'three'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {household,command,advance} from '../src/care.ts'
 import {PetWalk} from '../src/pet-walk.ts'
 import {CityState} from '../src/city-state.ts'
 import {adapter,batch} from '../src/things/economy/city.ts'
 import {account,capital,cash,Ledger} from '../src/things/economy/ledger.ts'
+
+const bytes=Uint8Array.from(readFileSync(new URL('../public/assets/scholar.glb',import.meta.url)))
+const {scene:model}=await new GLTFLoader().parseAsync(bytes.buffer,'')
+function createWalk(city){
+  const crowd={group:new Group(),models:[,,model],dogs:{routes:new Map(),available:()=>true}}
+  const previous=globalThis.document
+  globalThis.document={createElement:()=>createCanvas(96,96)}
+  try{
+    return Object.assign(new PetWalk(crowd,{}),{city,visible:()=>true,permitted:()=>true})
+  }finally{
+    if(previous===undefined)delete globalThis.document
+    else globalThis.document=previous
+  }
+}
 
 function missedWalk(cents){
   const s=household(),attempts=[],notices=[]
@@ -24,10 +42,7 @@ function missedWalk(cents){
       return true
     }
   }
-  const walk=Object.assign(Object.create(PetWalk.prototype),{
-    s,city,crowd:{dogs:{available:()=>true}},visible:()=>true,permitted:()=>true,save(){},
-    notify:text=>notices.push(text.key)
-  })
+  const walk=Object.assign(createWalk(city),{s,save(){},notify:text=>notices.push(text.key)})
   const offer=walk.offer({})
   assert.equal(offer.pet,'groceries')
   return {s,city,attempts,offer,notices}
@@ -101,11 +116,8 @@ for(const [wallet,cents] of [[true,4500],[true,650],[false,4500]])test(
           return true
         },()=>true,false)
       }
-      const s=Object.assign(household(),JSON.parse(store.getItem(care)))
-      const walk=Object.assign(Object.create(PetWalk.prototype),{
-        s,city,crowd:{dogs:{available:()=>true}},visible:()=>true,permitted:()=>true
-      })
-      return {walk,city,s,ledger}
+      const walk=createWalk(city)
+      return {walk,city,s:walk.s,ledger}
     }
     const first=load()
     first.walk.offer({}).perform()
