@@ -25,8 +25,9 @@ export function projectsPhone(ctx:Context,c:Crafting,runtime:ReturnType<typeof c
       const options=hits.slice(start,start+8).map(p=>choice(projectTitle(p,french()),()=>plan(p,()=>results(query,start))))
       if(start)options.push(choice(label('recipe-discovery.phone.previous'),()=>results(query,start-8)))
       if(start+8<hits.length)options.push(choice(label('recipe-discovery.phone.more'),()=>results(query,start+8)))
-      city.show(label('recipe-discovery.phone.site'),hits.length?ref('recipe-discovery.phone.query',{query:literal(query)}):
-        label('recipe-discovery.phone.empty'),[...options,back(()=>home(query))],'project-results')
+      const body=!hits.length?label('recipe-discovery.phone.empty'):
+        query?ref('recipe-discovery.phone.query',{query:literal(query)}):[]
+      city.show(label('recipe-discovery.phone.site'),body,[...options,back(()=>home(query))],'project-results')
     }
     const submit=()=>{if(panel.contains(input))results(input.value.trim())}
     function showDirectory(load=true){

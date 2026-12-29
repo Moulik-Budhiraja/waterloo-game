@@ -13,6 +13,7 @@ import {issueCode} from './messages.ts'
 import {clear} from '../interaction-arbitration/geometry.ts'
 import type {venues} from './venues.ts'
 import {grid} from './grid.ts'
+import {bedLabel} from './view.ts'
 import {design,key,layout,product,square,stations,options,triangle,panel,jig,router,result,preset,vent,compatible,rpc,long,woodshop,type Design,type Loop,type Stock} from './stencil.ts'
 import type {Library} from './library.ts'
 import {route} from './path.ts'
@@ -61,6 +62,7 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
   const dismiss=()=>ui.dismiss(owner,page)
   const end=(e:PointerEvent)=>{if(pointer===e.pointerId){pointer=undefined;e.stopImmediatePropagation();e.preventDefault()}}
   for(const type of ['pointercancel','pointerup'] as const)window.addEventListener(type,end,{capture:true,signal:ctx.signal})
+  for(const type of ['blur','pagehide'])window.addEventListener(type,()=>{pointer=undefined},{signal:ctx.signal})
   ctx.onCleanup(()=>{sheet.remove();active?.dispose()})
   ctx.onCleanup(ui.register(owner,{id:page,kind:'menu',slot:'menu',title:title(),capture:'blocking',
     close(){station='';team='';destination='';active?.dispose();active=undefined;root=undefined},
@@ -97,7 +99,7 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
       pointer=e.pointerId
       return true
     }
-    const pad=grid(()=>{slot=undefined;refresh()},begin)
+    const pad=grid(()=>{slot=undefined;refresh()},begin,()=>replace)
     node.append(left,side);left.append(header,pad.pane,bar);side.append(detail)
     function button(parent:HTMLElement,name:string,label:string,action:()=>void,opening?:Loop,large=false){
       const b=document.createElement('button')
@@ -140,9 +142,12 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
     function accept(start:boolean){
       const expected=preview.plan
       if(!expected)return
-      if(s&&!book.select(actor,id,s,pad.opening,slot?.slot)){note.textContent=word('stale');return}
-      const now=craft.preview(actor,id,bill)
-      if(JSON.stringify(now.plan)!==JSON.stringify(expected)){refresh();note.textContent=word(now.reason??'stale');return}
+      // Preview the draft without changing the pinned drawing until the terms match.
+      refresh()
+      if(JSON.stringify(preview.plan)!==JSON.stringify(expected)){note.textContent=word(preview.reason??'stale');return}
+      if(s&&(slot?.slot&&book.slot(actor,slot.slot)?.revision!==slot.revision||!book.select(actor,id,s,pad.opening,slot?.slot))){
+        note.textContent=word('stale');return
+      }
       craft.select(actor,id,bill)
       dismiss()
       if(start)craft.start(expected,craft.nextStart(actor))
@@ -163,7 +168,10 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
       note.textContent=reason?word(reason):slot?phrase(ref('laser-cutting-and-cnc.menu.revision',{slot:slot.slot!,revision:slot.revision!})):''
       pin.disabled=run.disabled=!!reason||!p.plan||replace
       save.disabled=!s||s.id===jig||!!issue||replace;undo.disabled=!s||!pad.opening.length||replace;blank.disabled=!s||s.id===jig||replace
-      for(const [row,b] of materialButtons)b.setAttribute('aria-pressed',String(row===s))
+      for(const [row,b] of materialButtons){
+        b.disabled=replace
+        b.setAttribute('aria-pressed',String(row===s))
+      }
       const stock=s??(bill===route?options[1]:undefined)
       const size=(width:number,depth:number,thickness:number,mass:number)=>
         phrase(ref('laser-cutting-and-cnc.menu.stock',{width,depth,thickness,mass}))
@@ -171,7 +179,7 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
         s?s.id===panel||s.id===jig||s.id==='birch-route'?material(s.id):
           phrase(ref('laser-cutting-and-cnc.menu.stencil',{material:s.id})):p.name,
         stock&&size(stock.size[0],stock.size[1],stock.size[2],stock.mass),
-        phrase(ref('laser-cutting-and-cnc.preview.bed',{width:bed[0],depth:bed[1]})),
+        bedLabel(bed),
         phrase(ref('laser-cutting-and-cnc.menu.tray',{width:feed[0],depth:feed[1],height:feed[2]})),
         stock&&(s?.id===panel?size(500,300,12,700):s?.id===jig?size(200,150,6,120):s?size(160,100,4,10):size(150,110,20,90)),
         stock&&phrase(ref(s?.id===panel&&!pad.opening.length?'laser-cutting-and-cnc.menu.twice':
@@ -191,7 +199,7 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
       side.replaceChildren(detail)
       if(replace){
         side.prepend(copy('laser-cutting-and-cnc.menu.replace'))
-        button(side,'cancel',copy('laser-cutting-and-cnc.menu.cancel'),()=>{replace=false;list()})
+        button(side,'cancel',copy('laser-cutting-and-cnc.menu.cancel'),()=>{replace=false;refresh();list()})
         refresh()
       }
       const pick=(p:Loop,d?:Design,kind:string=product)=>{
@@ -221,7 +229,9 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
         slot=undefined;bill=r.route;s=undefined;load([]);refresh()
       })
     }
-    load(s?book.current(actor,id,s).opening:[],s)
+    const current=s&&book.current(actor,id,s)
+    if(current?.slot)slot=current
+    load(current?.opening??[],s)
     refresh();list()
     if(presentPage({title:title(),revision:++revision,preview(mount){
       if(!mount.contains(node)){mount.replaceChildren(node);(s&&materialButtons.get(s)||run).focus({preventScroll:true})}

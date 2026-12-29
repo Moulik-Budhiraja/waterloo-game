@@ -1,0 +1,135 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {CityState} from '../src/city-state.ts'
+import {bindCity} from '../src/things/inventory-and-ownership/city.ts'
+import {createInventory} from '../src/things/inventory-and-ownership/index.ts'
+import {satchels} from '../src/things/inventory-and-ownership/live.ts'
+import {FoodItems} from '../src/things/food-and-drink-items/index.ts'
+import {install} from '../src/things/food-and-drink-items/live.ts'
+
+const customer={id:7,x:45,z:43,place:'Arts Quad'},recipient='resident/7'
+function setup(t,saved){
+ let value=saved?.city
+ const state=new CityState({getItem:()=>value,setItem:(_,v)=>value=v})
+ const inventory=createInventory(saved?.inventory)
+ const binding=bindCity(state,inventory,()=>780,()=>recipient)
+ binding.handling.fit=()=>true
+ const life={hands:{}},player={grounded:true,elapsed:0}
+ const ctx={city:{state,life,drive:{},meals:new Map()},player,avatar:{body:{}},rooms:{},controls:{},
+  physics:{blocked:()=>false},saved:saved?.food,checkpoint(){},onCleanup:fn=>t.after(fn),
+  get:k=>({'inventory-and-ownership':inventory,'game-clock':{now:()=>({instant:0})},
+   'resident-model':{resolve:()=>recipient},'save-state':{snapshot:()=>({status:'durable'})},
+   'interaction-arbitration':{register:()=>()=>{}}})[k]}
+ const live=install(ctx,new FoodItems(()=>assert.fail('no renderer needed')))
+ const save=()=>structuredClone({city:value,inventory:inventory.save(),food:live.save()})
+ return {state,inventory,life,player,live,save,meals:ctx.city.meals,rooms:ctx.rooms}
+}
+
+function lunch(t,bag){
+ const a=setup(t),{state,inventory,life,player,live}=a
+ if(bag)satchels(inventory,{},()=>780,()=>recipient).issue(customer.id)
+ assert(state.purchase('drink',false,true))
+ live.project()
+ const bottle=state.data.property.food
+ life.started=0
+ player.elapsed=1.5
+ assert(state.food.gesture().commit())
+ assert(state.share(customer.id,state.data.item))
+ assert.equal(state.remember(customer.id).lunchReceived,undefined)
+ assert.equal(state.food.meal(customer.id,3,true).left,1)
+ assert.equal(state.food.meal(customer.id,3,true).left,0)
+ const empty=live.journal.readUnit(bottle).successor
+ const b=setup(t,a.save())
+ assert(b.state.order(customer))
+ assert(b.state.purchase('meal',false,true))
+ const meal=b.state.data.property.food
+ return {...b,empty,meal}
+}
+
+for(const bag of [true,false])test('a customer '+(bag?'with':'without')+' a satchel can receive lunch after finishing leftovers',t=>{
+ const b=lunch(t,bag),{meal,empty}=b
+ assert(b.state.handoff(customer.id))
+ assert.equal(b.state.handoff(customer.id),false)
+ const c=setup(t,b.save())
+ assert.equal(c.state.data.jobs,1)
+ assert.equal(c.state.data.cash,51)
+ assert.equal(c.inventory.get(meal).holder,recipient)
+ assert.equal(c.inventory.get(meal).place.slot,'right')
+ assert.equal(c.inventory.get(empty).holder,recipient)
+ assert.equal(c.inventory.get(empty).gross,30)
+ assert.equal(c.inventory.get(empty).place.slot,bag?'main':'left')
+ assert.equal(c.live.journal.save().doses.length,3)
+})
+
+test('a full satchel preserves the empty, the player’s meal and the unpaid job',t=>{
+ const b=lunch(t,true)
+ const bag=b.inventory.held(recipient).find(x=>x.def.kind==='satchel')
+ b.inventory.register('notebooks',1,{units:Array.from({length:8},(_,i)=>({
+  key:String(i),owner:recipient,place:{parent:bag.id,slot:'main'},def:{kind:'notebook',mass:100,size:[150,100,10]}
+ }))})
+ const before=b.save()
+ assert.equal(b.state.handoff(customer.id),false)
+ assert.deepEqual(b.save(),before)
+ assert.equal(b.inventory.get(b.empty).place.slot,'right')
+ assert.equal(b.state.data.property.food,b.meal)
+ assert.equal(b.state.data.jobs,0)
+})
+
+for(const bag of [true,false])test('a customer '+(bag?'with':'without')+' a satchel can put aside leftovers that expired during an interruption',t=>{
+ const a=setup(t)
+ if(bag)satchels(a.inventory,{},()=>780,()=>recipient).issue(customer.id)
+ assert(a.state.purchase('coffee',false,true))
+ a.live.project()
+ const cup=a.state.data.property.food
+ a.life.started=0
+ a.player.elapsed=1.5
+ assert(a.state.food.gesture().commit())
+ assert(a.state.share(customer.id,a.state.data.item))
+ assert.equal(a.state.food.meal(customer.id,1,false).left,2)
+ assert(a.live.journal.expose(cup,[{until:30*60000,celsius:21}]))
+ const b=setup(t,a.save())
+ assert(b.meals.has(customer.id))
+ assert.equal(b.state.food.meal(customer.id,3,false).left,2,'paused while fleeing')
+ assert.equal(b.state.food.meal(customer.id,3,true).left,0,'end the pose when back')
+ assert.equal(b.live.journal.remaining(cup),undefined)
+ const c=setup(t,b.save())
+ assert.equal(c.meals.has(customer.id),false)
+ assert.equal(c.live.journal.save().doses.length,1)
+ assert.equal(c.live.journal.readUnit(cup).left,2)
+ assert.equal(c.inventory.get(cup).holder,recipient)
+ assert.equal(c.inventory.get(cup).place.slot,bag?'main':'left')
+ assert(c.state.order(customer))
+ assert(c.state.purchase('meal',false,true))
+ assert(c.state.handoff(customer.id))
+ assert.equal(c.state.data.jobs,1)
+})
+
+test('a customer can move their dirty plate to their free hand for another delivery',t=>{
+ const a=setup(t)
+ a.rooms.active={l:{b:{id:2100250005}},level:1}
+ assert(a.state.purchase('meal',false,true,{x:425.371,y:0,z:-355.605}))
+ a.live.project()
+ const plate=a.state.data.property.food
+ assert.equal(a.live.journal.readUnit(plate).key,'plate-1')
+ a.life.started=0
+ a.player.elapsed=1.5
+ assert(a.state.food.gesture().commit())
+ assert(a.state.share(customer.id,a.state.data.item))
+ for(let i=2;i>=0;i--)assert.equal(a.state.food.meal(customer.id,3,true).left,i)
+ const b=setup(t,a.save())
+ assert.equal(b.live.journal.readUnit(plate).outcome,'dirty')
+ assert.equal(b.inventory.get(plate).grip,2)
+ assert(b.state.order(customer))
+ assert(b.state.purchase('meal',false,true))
+ const serving=b.state.data.property.food
+ assert(b.state.handoff(customer.id))
+ assert.equal(b.inventory.get(plate).holder,recipient)
+ assert.equal(b.inventory.get(plate).place.slot,'left')
+ const c=setup(t,b.save())
+ assert.equal(c.live.journal.readUnit(plate).recipient,undefined)
+ assert.equal(c.inventory.get(plate).gross,420)
+ assert.equal(c.inventory.get(plate).grip,1)
+ assert.equal(c.live.journal.readUnit(plate).outcome,'dirty')
+ assert.equal(b.inventory.get(serving).place.slot,'right')
+ assert.equal(b.state.data.jobs,1)
+})

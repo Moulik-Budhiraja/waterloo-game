@@ -7,6 +7,11 @@ import type {Crafting,Preview} from '../crafting-system/index.ts'
 import {route} from './path.ts'
 import {stations,product,options,router,panel as panelKind,jig,bores,key as stockKey,type Loop} from './stencil.ts'
 
+export function bedLabel([width,depth,height]:readonly number[]){
+  return height===undefined?phrase(ref('laser-cutting-and-cnc.preview.bed',{width,depth})):
+    phrase(ref('laser-cutting-and-cnc.preview.bed-height',{width,depth,height}))
+}
+
 type PreviewCut=(actor:string,id:string,slot?:number,material?:string)=>{
   preview:Preview,stock?:string,owner?:string,drawing:{width:number,depth:number,opening:Loop},bed:readonly number[]
 }|undefined
@@ -90,7 +95,7 @@ export function inspector(ctx:Context,resolver:InteractionArbitration,read:Previ
         phrase(ref('laser-cutting-and-cnc.preview.finish',{seconds:p.seconds,material})),
       phrase(ref(p.stolen.length?'laser-cutting-and-cnc.preview.disputed':'laser-cutting-and-cnc.preview.owner',
         {stock:literal(row.stock??''),owner:literal(row.owner??'')})),
-      phrase(ref('laser-cutting-and-cnc.preview.bed',{width:bed[0],depth:bed[1]})),
+      bedLabel(bed),
       phrase(ref(picked?'laser-cutting-and-cnc.preview.inside':'laser-cutting-and-cnc.preview.pass',{width,depth,kerf:router(id)?10:.2})),
       phrase(ref('laser-cutting-and-cnc.preview.waste',{part:mass-p.waste,waste:p.waste})),
       phrase(ref('laser-cutting-and-cnc.preview.risk',{risk:p.failure,mass})),

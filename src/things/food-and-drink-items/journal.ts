@@ -143,7 +143,7 @@ export class Journal {
  }
  view(observer:string,id:string){
   const i=this.env.inventory,v=i.view(observer,id),u=this.readUnit(id)
-  if(v&&u)return freeze({...v,...snapshot(u),revision:i.get(id)!.revision,actions:v.actions.filter(a=>a!=='use'||edible(u))})
+  if(v&&u)return freeze({...snapshot(u),...v,revision:i.get(id)!.revision,actions:v.actions.filter(a=>a!=='use'||edible(u))})
  }
  dose(id:string,index:number){return this.disputed?undefined:this.doses.get(key(id,index))}
  active(){return this.disputed?[]:[...this.units.values()].filter(u=>!u.successor&&this.env.inventory.get(u.id)).sort((a,b)=>a.id<b.id?-1:1)}
@@ -183,12 +183,38 @@ export class Journal {
  private update(unit:Food,v:View,extra:Partial<RecordChange>={}):Change{
   return {kind:'update',id:unit.id,def:definition({version:1,unit,...extra},v.def.kind,v.def.use,v.def.refill)}
  }
+ private aside(recipient:string,held:readonly View[]):Place{
+  const bag=held.find(x=>x.owner===recipient&&x.def.kind==='satchel'&&x.grip&&!x.sealedBy)
+  return bag?{parent:bag.id,slot:'main'}:{actor:recipient,slot:'left'}
+ }
+ private handoff(u:Food,v:View,n:number,recipient:string,extra:Partial<RecordChange>={}):Change[]{
+  const held=this.env.inventory.held(recipient)
+  const empty=held.find(x=>{
+   const outcome=this.units.get(x.id)?.outcome
+   return x.owner===recipient&&'actor' in x.place&&x.place.slot==='right'&&(outcome==='shell'||outcome==='dirty')
+  })
+  const changes:Change[]=[]
+  if(empty){
+   // Free the receiving hand in the same transaction. A full bag or an
+   // occupied second hand must still be able to refuse the whole exchange.
+   const dish=this.units.get(empty.id)!,place=this.aside(recipient,held)
+   if(dish.outcome==='dirty'){
+    // The fork hand is no longer in use. Carry the empty dish at the
+    // side without binding its model to the next meal's eating pose.
+    const {recipient:former,...rest}=dish
+    const change=this.update(rest,empty)
+    changes.push({...change,place,def:{...change.def!,hands:1}})
+   }else changes.push({kind:'stow',id:empty.id,place})
+  }
+  changes.push(this.update({...u,recipient:n},v,extra),{kind:'give',id:u.id,recipient,place:right(recipient)})
+  return changes
+ }
  give(n:number,recipient:string,commit:Apply){
   const {book,inventory}=this.env,id=book.food
   if(!id)return false
   const u=this.readUnit(id),v=inventory.get(id)
   if(!u||!v?.grip||v.holder!==player||!edible(u)||u.recipient!==undefined)return false
-  return this.write([this.update({...u,recipient:n},v),{kind:'give',id,recipient,place:right(recipient)}],player,()=>{
+  return this.write(this.handoff(u,v,n,recipient),player,()=>{
    delete book.food
    if(commit())return true
    book.food=id;return false
@@ -209,7 +235,7 @@ export class Journal {
   delete shell.loss
   delete shell.recipient
   return [{kind:'retire',id:u.id,cause:encode({version:1,unit:end,...extra}),successors:[id]},
-   {kind:'issue',id,owner:v.owner,place,def:definition({version:1,unit:shell},'empty-'+r.form)}]
+   {kind:'issue',id,owner:v.owner,place,...(v.thefts?.length?{claims:v.thefts}:{}),def:definition({version:1,unit:shell},'empty-'+r.form)}]
  }
  bite(id:string,revision:number,actor:string,commit=this.env.save){
   const u=this.readUnit(id),v=this.env.inventory.get(id)
@@ -226,6 +252,16 @@ export class Journal {
  eat(id:string,dt:number,running:boolean){
   const t=this.timers.get(id),v=this.env.inventory.get(id)
   if(t===undefined||!v?.grip||!v.holder||!running||!Number.isFinite(dt)||dt<=0)return
+  const u=this.readUnit(id)
+  if(!u||!edible(u)){
+   // A meal may have expired while its recipient was away or fleeing.
+   // Keep the same remainder and stop the meal only if it can be put away.
+   if(u&&u.recipient!==undefined&&v.owner===v.holder){
+    const {recipient,...rest}=u,place=this.aside(v.holder,this.env.inventory.held(v.holder))
+    this.write([{...this.update(rest,v),place}],v.holder)
+   }
+   return
+  }
   if(t>dt+1e-9){this.timers.set(id,t-dt);return}
   if(!this.bite(id,v.revision,v.holder))return
   const next=this.timers.get(id)
@@ -377,7 +413,7 @@ export class Journal {
   if(verb==='pass'){
    check(e.consent&&e.level&&e.elapsed!>=1.55&&e.gap!>=0&&e.gap!<.055&&e.distance!>=0&&e.distance!<=1.13&&
     q.recipient&&Number.isSafeInteger(q.resident)&&q.resident!>=0,'contact')
-   return [this.update({...u,recipient:q.resident!},v,extra),{kind:'give',id,recipient:q.recipient,place:right(q.recipient)}]
+   return this.handoff(u,v,q.resident!,q.recipient,extra)
   }
   if(verb==='open'){
    check(!u.opened&&u.left===u.count)

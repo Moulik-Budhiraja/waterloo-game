@@ -145,10 +145,9 @@ export function install(ctx:Context,service:FoodItems){
   meal(n,dt,running){
    const id=received.get(n)
    if(!id)return
-   const before=journal.readUnit(id)
-   if(before&&edible(before))journal.eat(id,dt,running)
+   journal.eat(id,dt,running)
    const after=journal.readUnit(id)
-   if(!after?.left){received.delete(n);return {left:0,time:0,lines:0}}
+   if(!after?.left||after.recipient!==n){received.delete(n);return {left:0,time:0,lines:0}}
    return {left:after.left,time:edible(after)?interval(n)-(journal.remaining(id)??0):2,lines:after.lines}
   },
   stamp(){

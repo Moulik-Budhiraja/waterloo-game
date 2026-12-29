@@ -94,7 +94,7 @@ export const rulesets:readonly Ruleset[]=freeze([
     shootout:3,changes:'fly',fouls:minors}),
   possession('ball-hockey','ball-hockey',4,3,{periods:halves(20,3),overtime:{ms:2*min,once:true},shootout:3,changes:'fly',fouls:minors}),
   possession('broomball','broomball',6,4,{periods:halves(20),shootout:3,changes:'fly',fouls:minors}),
-  possession('flag-football','football',5,4,{scoring:[6,1,2],periods:halves(20),downs:{count:4,yards:25,snapMs:20000}}),
+  possession('flag-football','football',5,4,{scoring:[6,2],converts:[1,2],periods:halves(20),downs:{count:4,yards:25,snapMs:20000}}),
   // The Canadian amateur rule book has twelve a side and gives no smallest number, so ten is chosen.
   possession('football-varsity','football',12,10,{scoring:[6,3,2,1],converts:[1,2],periods:quarters(15),downs:{count:3,yards:10}}),
   possession('ultimate','ultimate',6,4,{periods:halves(18,5),stallMs:10000,changes:'point'}),

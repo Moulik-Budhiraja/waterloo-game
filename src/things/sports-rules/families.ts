@@ -50,6 +50,8 @@ export type State=Readonly<{
   begun:boolean
   score:Pair<number>,ball:Side|null,ready:number,stopped:number|null
   flight:Side|null,closing:number|null
+  /** A touchdown or try gives this side one conversion before the next restart. */
+  conversion?:Side
   /** `act` marks a foul on a shot, which one basket turns into a single throw. */
   throws:Readonly<{side:Side,left:number,act?:boolean}>|null
   team:Pair<number>,fouls:Readonly<Record<string,number>>,out:readonly string[],line:Pair<Line>
@@ -112,17 +114,32 @@ export function next(r:Ruleset,s:State){
   }
   return at
 }
-export function settle(s:State,phase:Phase,winner:State['winner']):State{
-  return {...s,phase,winner,flight:null,closing:null,throws:null,resume:null,limit:null}
+function clearConversion(s:State):State{
+  if(!s.conversion)return s
+  const {conversion,...rest}=s
+  return rest
 }
+export function settle(s:State,phase:Phase,winner:State['winner']):State{
+  return {...clearConversion(s),phase,winner,flight:null,closing:null,throws:null,resume:null,limit:null}
+}
+/** The overtime skater count excludes the goalie. */
+export const sideSize=(r:Ruleset,s:State)=>s.overtime&&r.overtime?.skaters!==undefined?r.overtime.skaters+1:r.players[1]
 function startPeriod(r:Ruleset,s:State,ms:number|null):State{
+  if(s.overtime&&r.overtime?.skaters!==undefined){
+    const full=sideSize(r,s),line={...s.line}
+    for(const k of names){
+      const all=[...line[k].active,...line[k].bench]
+      line[k]={active:all.slice(0,full),bench:all.slice(full)}
+    }
+    s={...s,line}
+  }
   return {...s,phase:'dead',period:s.period+1,clock:ms,shot:null,begun:false,ready:s.at,stopped:null,ball:null,closing:null,flight:null,
     // Fouls in overtime still count towards the last period.
     team:s.overtime?s.team:{a:0,b:0}}
 }
 function endPeriod(r:Ruleset,s:State):State{
   if(r.family!=='possession')return timeUp(r,s)
-  s={...s,closing:null,flight:null,shot:null,throws:null}
+  s={...clearConversion(s),closing:null,flight:null,shot:null,throws:null}
   const p=r.periods!
   if(s.period<p.count){
     const rest=p.breaks?.[s.period-1]??0
@@ -153,15 +170,7 @@ export function cross(r:Ruleset,s:State):State{
     return {...s,phase:'dead',stopped:s.at,ready:s.at+waits.restart,ball,shot:null}
   }
   if(s.clock===0){
-    if(s.phase==='break'&&s.overtime&&r.overtime?.rest){
-      const full=r.overtime.skaters===undefined?r.players[1]:r.overtime.skaters+1
-      const line={...s.line}
-      for(const k of names){
-        const all=[...line[k].active,...line[k].bench]
-        line[k]={active:all.slice(0,full),bench:all.slice(full)}
-      }
-      return startPeriod(r,{...s,line},r.overtime.ms??null)
-    }
+    if(s.phase==='break'&&s.overtime&&r.overtime?.rest)return startPeriod(r,s,r.overtime.ms??null)
     if(s.phase==='break')return r.family==='possession'?startPeriod(r,s,r.periods!.ms):nextPart(r,s)
     if(s.flight)return {...s,phase:'dead',stopped:s.at,closing:s.at+waits.flight}
     return endPeriod(r,s)
@@ -252,7 +261,7 @@ function happens(r:Ruleset,s:State,e:PlayEvent):State|Refusal{
   switch(e.kind){
     case 'restart':
       if(s.phase!=='dead'||s.throws||s.closing!==null||s.at<s.ready||s.ball&&s.ball!==side)return refused
-      return {...s,phase:'live',begun:true,stopped:null,ball:side,shot:r.shotMs===undefined?null:s.shot??r.shotMs}
+      return {...clearConversion(s),phase:'live',begun:true,stopped:null,ball:side,shot:r.shotMs===undefined?null:s.shot??r.shotMs}
     case 'touch':case 'caught':case 'pass':{
       if(s.closing!==null)return s.flight?endPeriod(r,s):'late'
       if(!playing)return refused
@@ -265,12 +274,13 @@ function happens(r:Ruleset,s:State,e:PlayEvent):State|Refusal{
       return playing?{...s,flight:side,ball:side}:refused
     case 'score':{
       if(data.free)return s.throws?.side===side&&s.phase==='dead'?finish(r,thrown(s,side,1)):refused
-      if(data.convert)return r.converts?.includes(data.points??0)&&s.phase==='dead'&&s.begun&&!s.throws&&s.closing===null&&s.ball===other(side)?
-        finish(r,{...s,score:{...s.score,[side]:s.score[side]+data.points!}}):refused
+      if(data.convert)return r.converts?.includes(data.points??0)&&s.phase==='dead'&&s.conversion===side&&!s.throws&&s.closing===null&&s.ball===other(side)?
+        finish(r,{...clearConversion(s),score:{...s.score,[side]:s.score[side]+data.points!}}):refused
       const points=data.points??r.scoring[0]
       if(!r.scoring.includes(points))return 'invalid'
       if(s.phase!=='live'&&s.flight!==side&&!(playing&&s.ball===side))return refused
-      const scored={...s,score:{...s.score,[side]:s.score[side]+points},flight:null}
+      const scored={...clearConversion(s),score:{...s.score,[side]:s.score[side]+points},flight:null,
+        ...(r.converts&&points===Math.max(...r.scoring)?{conversion:side}:{})}
       if(s.closing!==null){
         const done=decided(r,scored)
         return done?settle(scored,'final',done):endPeriod(r,scored)

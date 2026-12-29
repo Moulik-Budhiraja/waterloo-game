@@ -40,6 +40,10 @@ export function bindOrders(ctx:Context,inventory:Inventory,service:Grips,sweep:S
   }
   if(binding)binding.handling.fit=item=>!!avatar.body&&!city.out&&!city.drive.car&&
     !inventory.held('player').some(u=>u.grip)&&service.canIssue(request('counter',0),item.type)
+  if(binding)binding.handling.returned=item=>{
+    life.product=item.type;life.portions=item.left;life.hotLines=0
+    city.activity?.sync('life',{hands:{kind:'food',id:item.type,owner:'life',hands:1}})
+  }
   const held=()=>{
     const id=current(),u=id&&inventory.get(id)
     if(u&&hand(u,'player')==='R'&&u.def.use==='life'&&!service.flight(u.id))return u
@@ -102,7 +106,7 @@ export function bindOrders(ctx:Context,inventory:Inventory,service:Grips,sweep:S
     return true
   }
   ctx.onCleanup(()=>{
-    if(binding)delete binding.handling.fit
+    if(binding){delete binding.handling.fit;delete binding.handling.returned}
     delete hands.prepareGrip;delete hands.projectGrip;delete service.issuer
   })
   return {dropped,held,profiles,
