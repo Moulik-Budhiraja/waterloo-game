@@ -130,7 +130,10 @@ export function install(ctx:Context,s:Inventory,r:Residents){
   life.shirt.changed=()=>api.laundry(life.shirt)
   life.returns.changed=()=>api.changeMeal(life.returns)
   const {handling,settle}=city.state.property!
-  handling.exchange=(def,place)=>api.canTakeMeal(life.returns,def,place)
+  handling.exchange={
+    fits:(def,place)=>api.canTakeMeal(life.returns,def,place),
+    collect(){life.returns.item='meal';life.returns.changed?.()}
+  }
   ctx.onCleanup(api.watchMealPack(life.returns,()=>city.state.data))
   ctx.onCleanup(()=>{delete life.shirt.changed;delete life.returns.changed;delete handling.exchange})
   api.city(city.state.data)

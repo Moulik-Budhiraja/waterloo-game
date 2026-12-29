@@ -166,7 +166,7 @@ function lunch(mass){
     return binding.order(item,price,apply,false,collect)
   }}
   const buy=()=>life.receiveProduct({renisonLunch:true,product:'meal'},{elapsed:1},{})
-  return {s,life,data:state.data,buy,reload:()=>world(s.save(),JSON.parse(saved??'{}'))}
+  return {s,life,state,data:state.data,buy,reload:()=>world(s.save(),JSON.parse(saved??'{}'))}
 }
 
 test('Renison refuses the meal before charging when the vessel would overload the pack',()=>{
@@ -217,4 +217,37 @@ test('the held serving and vessel must fit the total carried weight together',()
   assert.equal(data.cash,45)
   assert.equal(s.get(token).holder,'player')
   assert.equal(s.get(vessel(0)),undefined)
+})
+
+test('phone Take exchanges the Renison token before the packed order is unpacked or reloaded',()=>{
+  const {s,life,state,data,reload}=lunch(1000)
+  // The phone uses a packed, stolen order and never calls Life.receiveProduct.
+  assert.ok(state.purchase('meal',true,false,{renisonLunch:true,product:'meal'}))
+  assert.equal(data.cash,45)
+  assert.equal(data.item.exchange,true)
+  assert.equal(s.get(data.property.food).place.parent,pack)
+  assert.equal(life.returns.item,'meal')
+  assert.equal(s.get(token).holder,null)
+  assert.equal(s.get(vessel(0)).holder,'player')
+  assert.ok(state.property.equip(true))
+  const back=reload()
+  assert.equal(back.account.item,'meal')
+  assert.equal(back.s.get(token).holder,null)
+  assert.deepEqual(back.s.byProvider('renison').filter(v=>v.holder==='player').map(v=>v.id),[vessel(0)])
+})
+
+test('a refused Renison charge leaves the token ready to exchange on retry',()=>{
+  const {s,life,state,buy,data}=lunch(1000)
+  state.money={post:()=>false,flush:()=>true}
+  assert.equal(buy(),false)
+  assert.equal(data.item,undefined)
+  assert.equal(data.property.food,undefined)
+  assert.equal(life.returns.item,'renison-token')
+  assert.equal(s.get(token).holder,'player')
+  assert.equal(s.get(vessel(0)),undefined)
+  delete state.money
+  assert.equal(buy(),true)
+  assert.equal(data.cash,34)
+  assert.equal(s.get(token).holder,null)
+  assert.equal(s.get(vessel(0)).holder,'player')
 })
