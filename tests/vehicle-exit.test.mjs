@@ -5,37 +5,48 @@ import {Cabins} from '../src/cabins.ts'
 import {Controls} from '../src/input.ts'
 import {Driving} from '../src/driving.ts'
 import {Grid} from '../src/geo.ts'
-import {Bounds,Walker} from '../src/physics.ts'
+import {Bounds,Physics,Walker} from '../src/physics.ts'
+import {widths,lengths,roofs} from '../src/road-contact.ts'
+import {liveWorld} from '../src/things/physics-and-ragdoll/world.ts'
+import {bindings} from '../src/things/vehicle-framework/bindings.ts'
+import {providers} from '../src/things/vehicle-framework/providers.ts'
+import {register,examples} from '../src/things/vehicle-enter-and-exit/fittings.ts'
 import {DamageModel} from '../src/things/damage-model/model.ts'
 import {PhysicsService} from '../src/things/physics-and-ragdoll/service.ts'
 import {createActivity} from '../src/things/player-activity-state/index.ts'
 import {PlayerController} from '../src/things/player-controller/controller.ts'
 import {Entry} from '../src/things/vehicle-enter-and-exit/entry.ts'
 import {createVehicles,placements} from '../src/things/vehicle-framework/index.ts'
+import {parking} from '../src/things/vehicle-framework/parking.ts'
 import {roadRow} from '../src/things/vehicle-framework/models.ts'
 import {roadTransfers} from '../src/things/vehicle-framework/occupancy.ts'
 
-function vehicle(seated=true,device){
-  const player=new Walker(),bodies=new PhysicsService()
-  const physics={plan:{terrain:{},floor:()=>0},bodies,height:()=>0,roof:()=>Infinity,
+function vehicle(seated=true,device,body=1,live=false){
+  const player=new Walker()
+  const physics={plan:{terrain:{},floor:()=>0,blocks:new Grid(16)},height:()=>0,roof:()=>Infinity,
     swimmable:()=>false,wet:()=>false,blocked:()=>false,outdoor:new Bounds(),walls:new Bounds()}
+  if(live)Object.assign(physics,{move:Physics.prototype.move,blocked:Physics.prototype.blocked,
+    vehicles:new Bounds(),coach:new Bounds(),parcels:new Bounds(),furniture:new Bounds()})
+  const world=live?liveWorld({physics,plan:physics.plan,rooms:{live:new Map()},ground:{finished:()=>0},sound:{}}):undefined
+  const bodies=physics.bodies=new PhysicsService(world)
   new PlayerController(player,physics,bodies,()=>{})
   const damage=new DamageModel(),activity=createActivity()
   damage.bindOwner('vehicle-framework')
   activity.register('transport',{enter:0,exit:0,control:0})
-  const service=createVehicles(damage),placement=placements[1]
-  service.define(roadRow(1))
-  const car={body:1,coat:0,x:0,y:0,z:0,a:0,matrix:new Matrix4(),
-    parking:{key:placement.alias,half:.965,len:2.412,top:1.812,walls:[]}}
+  const service=createVehicles(damage),placement=live?parking.find(p=>p.alias&&p.body===body):placements[1]
+  service.define(roadRow(body))
+  const car={body,coat:0,x:0,y:0,z:0,a:0,matrix:new Matrix4(),
+    parking:{key:placement.alias,half:widths[body],len:lengths[body],top:roofs[body],walls:[]}}
   const {id}=service.attach(placement,'road',car)
   const drive=new Driving(new Grid(52),physics),cam={distance:4,place(){}}
   const transfers=roadTransfers(service,activity,()=>id)
-  drive.store(car)
-  player.teleport(-1.61,0,.16,0)
-  if(seated)assert(transfers.transfer(car,false,-1,()=>drive.enter(car,player,cam)))
   const city={p:player,drive,cam,transfers,activity,state:{data:{}},motors:{split:()=>()=>{},update(){}},
     crowd:{selected:[],encounters:{active:new Map()}},notify(){},clear(){},
     leave:(travel,side,v)=>transfers.transfer(car,true,side,()=>drive.park(player,cam,travel,side,v))}
+  if(live)bodies.connectCars({city,player,physics,plan:physics.plan,ground:physics.plan.terrain,checkpoint(){}})
+  drive.store(car)
+  player.teleport(-1.61,0,.16,0)
+  if(seated)assert(transfers.transfer(car,false,-1,()=>drive.enter(car,player,cam)))
   const services={'vehicle-framework':service,'player-activity-state':activity}
   const controls=Object.assign(device??Object.create(Controls.prototype),{activity,input:{},keys:new Set(),stickX:0,stickY:0})
   const entry=new Entry({city,physics,player,controls,get:key=>services[key],sound:{},avatar:{group:{scale:{setScalar(){}}}}})
@@ -45,7 +56,22 @@ function vehicle(seated=true,device){
     assert(b.ok)
     return b.remove
   }
-  return {player,city,controls,drive,entry,car,service,block,cabins:new Cabins([],{})}
+  function frame(fps){
+    const n=Math.ceil(72/fps)
+    for(let k=0;k<n;k++)entry.step(1/fps/n)
+    // As in main, the previous frame's door stays in the grid until the
+    // next transport update, including during the first standing query.
+    physics.vehicles.grid.cells.clear()
+    entry.presentExit()
+    bodies.cars.prepare(1/fps)
+    bodies.advance(1/fps)
+    bodies.cars.finish(1/fps)
+  }
+  function play(fps){
+    for(let i=0;i<fps*3&&entry.active;i++)frame(fps)
+    assert(!entry.active)
+  }
+  return {player,city,controls,drive,entry,car,service,block,cabins:new Cabins([],{}),physics,frame,play}
 }
 
 for(const passage of [true,false])for(const wide of [true,false])
@@ -233,3 +259,26 @@ test('a solver body occupying the chosen stance before payment cancels entry',()
   assert.equal(service.occupant('player'),null)
   assert.deepEqual(service.manifest(choice.id).held,[])
 })
+
+for(const fps of [30,60,120])for(const sign of [-1,1])for(const body of [0,1,2,3,'fitted'])
+  test('live door clears the '+(sign<0?'driver':'passenger')+' on model '+body+' at '+fps+' fps',()=>{
+    const {player,entry,drive,car,service,cabins,play}=vehicle(false,undefined,body==='fitted'?1:body,true)
+    if(body==='fitted'){
+      Object.assign(service,bindings(service,providers(undefined,drive),()=>true))
+      entry.fixture=register(service,car,examples.family)
+    }
+    player.teleport(sign*1.61,0,.16,0)
+    let paid=0
+    const choice=entry.preview(car)
+    assert(choice)
+    entry.start(choice,()=>{paid++;return true})
+    play(fps)
+    assert.equal(paid,1)
+    assert.equal(service.occupant('player')?.passage,sign<0?'front-left':'front-right')
+    assert(entry.beginExit(car,cabins,'keyboard'))
+    play(fps)
+    assert.equal(service.occupant('player'),null)
+    assert.equal(drive.car??entry.passengerCar,undefined)
+    assert.deepEqual(service.manifest(choice.id).held,[])
+    assert.equal(player.x,sign*1.61)
+  })
