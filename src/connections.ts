@@ -468,7 +468,7 @@ export class Connections {
       else if(this.allows('pickup','life',1))choices.push(choice(ref('inventory.food.unpack',{product:d.item.type}),()=>{this.equip();this.close()},{physical:true}))
     }
     const currentOrder=shop&&box(shop)?counterOffer(this.stock()):undefined
-    if(shop&&!d.item)choices.push(choice(label('phone.home.take'),()=>{
+    if(shop&&!d.item&&this.allows('pickup','life',1))choices.push(choice(label('phone.home.take'),()=>{
       const issue=this.atTill()&&serviceNotice(d.employment,this.clock())
       if(issue)this.notify(issue)
       else if(currentOrder&&!currentOrder(this.stock()))this.notify(label('connections.notice.order-changed-check-the-counter-again'))

@@ -11,7 +11,7 @@ const hooks=registerHooks({load(url,context,nextLoad){
 }})
 const {Connections}=await import('../src/connections.ts').finally(()=>hooks.deregister())
 
-test('phone Drop satchel preserves a blocked carry and releases it on clear ground',()=>{
+for(const packed of [false,true])test(`phone ${packed?'Unpack':'Take'} becomes available only after a successful satchel drop`,()=>{
   const activity=createActivity(),encounters=new Encounters(),id=42
   registerOwners(activity)
   encounters.carrying=id
@@ -22,8 +22,8 @@ test('phone Drop satchel preserves a blocked carry and releases it on clear grou
   const phys={plan:{floor:()=>0},blocked:()=>blocked,wet:()=>false}
   const city=Object.assign(Object.create(Connections.prototype),{
     activity,crowd:{encounters,phys},p:{x:0,y:0,z:0,heading:0,elapsed:10},satchels:{},
-    life:{},state:{data:{item:{type:'drink',left:3,stolen:false}},save(){saves++;return true}},drive:{nearby:()=>undefined},
-    enabled:()=>true,counter:()=>undefined,devices:{client:'Phone',access:()=>false,options(){}},
+    life:{},state:{data:packed?{item:{type:'drink',left:3,stolen:false}}:{},save(){saves++;return true}},drive:{nearby:()=>undefined},
+    enabled:()=>true,counter:()=> 'drink',devices:{client:'Phone',access:()=>false,options(){}},
     // Replace only the panel presentation, retaining the real choice and activity gates.
     panel:{hidden:true},home(_summary,choices){
       this.panel.hidden=false
@@ -35,6 +35,7 @@ test('phone Drop satchel preserves a blocked carry and releases it on clear grou
   city.phone()
   assert.equal(activity.read().focus.owner,'phone')
   assert.equal(city.allows('drop','bag'),false)
+  assert.equal(action('phone.home.take'),undefined)
   assert.equal(action('inventory.food.unpack'),undefined)
   assert.equal(action('inventory.food.throw'),undefined)
   action('phone.home.satchel')()
@@ -46,6 +47,7 @@ test('phone Drop satchel preserves a blocked carry and releases it on clear grou
 
   blocked=false
   city.phone()
+  assert.equal(action('phone.home.take'),undefined)
   action('phone.home.satchel')()
   assert.equal(city.open,false)
   assert.equal(encounters.carrying,undefined)
@@ -55,6 +57,11 @@ test('phone Drop satchel preserves a blocked carry and releases it on clear grou
 
   city.phone()
   assert.equal(action('inventory.food.throw'),undefined)
+  if(!packed){
+    assert.equal(typeof action('phone.home.take'),'function')
+    return
+  }
+  assert.equal(action('phone.home.take'),undefined)
   action('inventory.food.unpack')()
   assert.equal(city.open,false)
   assert.equal(city.life.product,'drink')
