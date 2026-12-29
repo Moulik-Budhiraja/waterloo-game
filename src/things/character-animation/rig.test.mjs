@@ -175,3 +175,35 @@ test('dropped socket, invalid sample and stale target end ownership immediately'
   applyLayers(h,.2)
   assert(!owns(h,'ArmR'));near(h.bones.ArmR.quaternion.angleTo(q),0)
 })
+
+test('the two ankles keep distinct support normals and contacts through a turn and hip refit',async()=>{
+  const {Person}=await import('../../people.ts')
+  const {createCanvas}=await import('@napi-rs/canvas')
+  const original=globalThis.document
+  globalThis.document={createElement:()=>createCanvas(96,96)}
+  try{
+    const actor=new Person(await student())
+    actor.body=await actor.bindings.bindBody('walker',1,actor.model,37,new AbortController().signal)
+    const normal={L:new Vector3(.12,1,.07).normalize(),R:new Vector3(-.04,1,-.08).normalize()}
+    const deck=new Matrix4()
+    actor.feet.support={probe:(x,z,side)=>({part:side,level:'platform',frame:deck,revision:1,
+      height:side==='L'?5.04:5,normal:normal[side]})}
+    const frame={x:17,y:5,z:66,heading:2.45,moving:0,running:0,grounded:true,elapsed:0,phase:0,land:0,vy:0}
+    actor.pose(frame,()=>5)
+    const initial=structuredClone(actor.feet.locks)
+    assert.deepEqual(Object.keys(initial),['L','R'])
+    for(const turn of [.03,-.13,.2,0]){
+      frame.elapsed+=.08;frame.heading=2.45+turn
+      deck.makeTranslation(turn*.2,0,0)
+      actor.pose(frame,()=>5)
+      actor.bones.Hips.position.y-=.04
+      actor.feet.refit(actor)
+      for(const side of ['L','R']){
+        const q=actor.bones['Foot'+side].getWorldQuaternion(new Quaternion())
+        near(new Vector3(0,1,0).applyQuaternion(q).distanceTo(normal[side]),0)
+      }
+      assert.deepEqual(structuredClone(actor.feet.locks),initial)
+      assert.deepEqual(actor.feet.events,[])
+    }
+  }finally{globalThis.document=original}
+})
