@@ -62,7 +62,7 @@ function destination(){
 export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drives:Drive[],phys:Physics,p:Walker,traffic:Traffic,transit:Transit,crowd:Crowd,s:State,city:import("./city-state.ts").CityState,enabled:()=>boolean,reportControl?:import('./things/ui-framework/index.ts').Ui['feedback']){
   fares.set(s,(r,id,cost)=>city.money?.fare(r,id,cost)??true)
   const clockBinding={sample:(_seconds:number)=>{}}
-  const save=()=>{clockBinding.sample(s.seconds);city.save()}
+  const save=()=>{clockBinding.sample(s.seconds);return city.save()}
   const route=itinerary(drives),coach=new T.Group(),trip=parked.find(t=>t.stop===1078)!
   const loader=new GLTFLoader()
   const [body,kit]=await Promise.all(['grt','equipment'].map(n=>loader.loadAsync('/assets/'+n+'.glb')))
@@ -143,7 +143,15 @@ export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drive
   function command(k:string){
     if(!enabled()||k==='l'&&!canLeave(s))return
     if(k==='v'){view=(view+1)%3;reportControl?.('duty','view','select')}
-    else if(k==='l'){save();reportControl?.('duty','leave','back');const url=new URL(location.href);url.searchParams.delete('shift');url.hash='platform5';location.assign(url);return}
+    else if(k==='l'){
+      if(!save()){
+        message=fixed('bus.status.leave-save-failed')
+        ui();return
+      }
+      reportControl?.('duty','leave','back')
+      const url=new URL(location.href)
+      url.searchParams.delete('shift');url.hash='platform5';location.assign(url);return
+    }
     else {
       const driver=s.owner==='driver'
       message=actText(s,k)
@@ -162,7 +170,8 @@ export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drive
       lastInfo=now
       const line=phrase(closed?ref('bus.panel.complete',{amount:s.receipts[duty],time:literal(time),count}):
         ref('bus.panel.current',{stop:literal(names[stop]),time:literal(time),count}))
-      const note=paying?feedback({receipt:r}):wait?copy('bus.status.yield'):closed||s.driving?
+      const note='key' in message&&message.key==='bus.status.leave-save-failed'?feedback(message):
+        paying?feedback({receipt:r}):wait?copy('bus.status.yield'):closed||s.driving?
         phrase(ref('bus.status.plan',{name:literal(imani.name),plan:literal(imani.plan)})):feedback(message)
       info.style.whiteSpace='pre-line';info.textContent=line+'\n'+note
     }

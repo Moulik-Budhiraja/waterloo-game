@@ -1516,6 +1516,7 @@ export const messages=[
   message('bus.status.transfer','Bus feedback',{},'Transfer accepted','Correspondance acceptée'),
   message('bus.status.pass','Bus feedback',{},'Pass accepted','Laissez-passer accepté'),
   message('bus.status.start','Bus feedback',{},'201 transfer · Imani due 08:02:15','Correspondance 201 · Imani prévue à 08:02:15'),
+  message('bus.status.leave-save-failed','Bus feedback',{},'Could not save your shift. Select Leave again to retry.','Impossible de sauvegarder votre service. Sélectionnez de nouveau « Quitter » pour réessayer.'),
   message('bus.status.yield','Bus feedback',{},'Yielding at crossing or in traffic','Arrêt au passage ou dans la circulation'),
   message('bus.action.reader','Bus control',{},'Check reader','Vérifier le lecteur'),
   message('bus.action.open','Bus control',{},'Open doors','Ouvrir les portes'),
