@@ -17,7 +17,7 @@ import {counterRight,character,fall,gap,inReach,carries,type ThrownContact} from
 import type {Aim} from './life.ts'
 import {Vector3,type Scene,Mesh} from 'three'
 import {CityState,unopenedOrder,trafficKey,prices,foods,firstName,type Contact} from './city-state.ts'
-import {Driving} from './driving.ts'
+import {Driving,type LandingCheck} from './driving.ts'
 import {reach,Gestures} from './gestures.ts'
 import {portions,type Life} from './life.ts'
 import {local,wrap,smooth} from './geo.ts'
@@ -1093,9 +1093,9 @@ export class Connections {
     this.show(names[c.body],
       label('connections.dialogue.join-car-share-for-this-vehicle-or-take-it'),[choice(label('connections.choice.get-keys-12'),()=>start(true)),choice(label('connections.choice.steal-car'),()=>start(false),{},true)])
   }
-  leave(travel=false,side?:number,reserved?:number){
+  leave(travel=false,side?:number,reserved?:number,clear?:LandingCheck){
     if(!travel&&this.activity&&!this.activity.can('exit',{owner:'transport',speed:this.drive.speed}).allowed)return
-    const car=this.drive.car,park=()=>this.drive.park(this.p,this.cam,travel,side,reserved)
+    const car=this.drive.car,park=()=>this.drive.park(this.p,this.cam,travel,side,reserved,clear)
     if(!(car&&this.transfers?this.transfers.transfer(car,true,side??-1,park,travel):park())){this.notify(label('connections.notice.stop-where-there-is-room-by-a-door'));return}
     if(!travel&&!this.transfers)this.activity?.sync('transport',{support:null})
     this.motors.update(this.p.x,this.p.z)

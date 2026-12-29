@@ -11,6 +11,8 @@ import type {Walker,Physics,Input} from './physics.ts'
 import type {Chase} from './camera.ts'
 import type {RoadCar} from './motors.ts'
 
+export type LandingCheck=(x:number,y:number,z:number)=>boolean
+
 export class Driving {
   road?:ReturnType<Sample>
   car?:Car
@@ -107,13 +109,13 @@ export class Driving {
       }
     }
   }
-  park(p:Walker,cam:Chase,travel=false,side?:number,reserved?:number){
+  park(p:Walker,cam:Chase,travel=false,side?:number,reserved?:number,clear?:LandingCheck){
     const c=this.car
     if(!c)return true
     if(!travel&&this.brakeBeforeExit)return false
     const exit=this.landing(side,c,0,false,p.standY,reserved)
     const floor=exit&&(p.standY?p.standY(exit.x,exit.y,exit.z):exit.y)
-    if(exit&&floor!==undefined)p.teleport(exit.x,floor,exit.z,c.a)
+    if(exit&&floor!==undefined&&clear?.(exit.x,floor,exit.z)!==false)p.teleport(exit.x,floor,exit.z,c.a)
     else if(!travel)return false
     this.store(c)
     this.road=undefined;this.car=this.moving=undefined;this.speed=0;cam.distance=this.zoom

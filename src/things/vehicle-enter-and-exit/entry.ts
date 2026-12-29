@@ -48,7 +48,9 @@ export class Entry{
     if(this.leaf)this.leaf.breached=true
     this.leaf=undefined
   }
+  private doorFrame=0
   presentExit(){
+    this.doorFrame++
     const e=this.door
     if(!e||!this.exit&&!e.fit||e.fraction<=0)return
     const {car:c,sign}=e,{physics}=this.ctx,a=1.14*e.fraction
@@ -345,6 +347,7 @@ export class Entry{
     return {car,move,id,key,sign,grip,fit,rear,slide,unsupported:!!fit&&!supported(fit),localGrip:socket.local,seat:seat.local,landing,generation:unit.generation,locked:this.locked||rear&&(!!unit.condition?.rear||!!(this.rearLocks&(sign<0?1:2))),revision:unit.revision}
   }
   private moving(){
+    if(this.ctx.controls.suspended)return false
     const {keys,stickX,stickY,padDeflection}=this.ctx.controls
     return ['KeyW','KeyA','KeyS','KeyD'].some(k=>keys.has(k))||Math.abs(stickX)>.2||Math.abs(stickY)>.2||padDeflection>.2
   }
@@ -355,16 +358,30 @@ export class Entry{
     const token=this.activity.begin('enter',{owner:'transport',target:key})
     if(!token)return
     const driver=!q.rear&&sign<0,role=driver?'driver':'passenger'
-    const valid=()=>{
+    let checked:{frame:number,tick?:number,x:number,y:number,z:number,a:number,px:number,py:number,pz:number}|undefined
+    const valid=(final=false)=>{
       const unit=this.service.read(this.host(id))
       if(!unit?.leases.length||unit.generation!==q.generation||city.out||city.state.data.custody||this.pane)return false
       if(this.attempt?.track.committed)return true
-      return this.activity.read().action?.token===token&&(this.locked||q.rear&&(!!unit.condition?.rear||!!(this.rearLocks&(sign<0?1:2))))===locked&&
-        (physics.bodies?.cars?.speed(car)??0)<=.550000001&&city.drive.operable?.(car)!==false&&
-        clearSweep(physics,car,sign,q.landing.v,q.rear,q.slide)&&
-        !!city.drive.landing(sign,car,q.rear?.86:0,q.slide,p.standY,q.landing.v)&&city.drive.nearby(p,car)===car
+      if(this.activity.read().action?.token!==token||(this.locked||q.rear&&(!!unit.condition?.rear||!!(this.rearLocks&(sign<0?1:2))))!==locked||
+        (physics.bodies?.cars?.speed(car)??0)>.550000001||city.drive.operable?.(car)===false)return false
+      // Movement can run multiple substeps before the transient grid is
+      // rebuilt. Never reuse that clearance for the actual transfer.
+      const {x,y,z,a}=car,tick=physics.bodies?.tick,frame=this.doorFrame
+      if(!final&&frame&&checked?.frame===frame&&tick===checked.tick&&
+        x===checked.x&&y===checked.y&&z===checked.z&&a===checked.a&&
+        p.x===checked.px&&p.y===checked.py&&p.z===checked.pz)return true
+      const landing=city.drive.landing(sign,car,q.rear?.86:0,q.slide,p.standY,q.landing.v)
+      if(!landing)return false
+      // A parked car can be pushed away from the original approach target.
+      if(this.attempt?.stance!==undefined&&Math.hypot(p.x-landing.x,p.z-landing.z)>.04+1e-9)return false
+      if(!clearSweep(physics,car,sign,q.landing.v,q.rear,q.slide)||city.drive.nearby(p,car)!==car)return false
+      if(this.attempt?.stance!==undefined)checked={frame,tick,x,y,z,a,px:p.x,py:p.y,pz:p.z}
+      return true
     }
     const effect=(commit:()=>boolean)=>{
+      // Even within the stance tolerance the planted feet can be blocked.
+      if(!p.grounded||physics.wet(p.x,p.z)||p.standY?.(p.x,p.y,p.z)===undefined)return false
       const finish=driver&&id!==this.fixture?.id?this.service.prepare(id,car,false):undefined
       if(driver&&id!==this.fixture?.id&&!finish)return false
       let ok=false
@@ -395,8 +412,8 @@ export class Entry{
     // Walking and jumping are disabled during the approach. Route a tap to
     // cancellation immediately, even if the finger lifts between frames.
     const unbind=controls.vertical?undefined:controls.bindVertical?.({
-      id:token,variant:'jump',enabled:()=>!track.committed&&!track.done&&this.activity.read().action?.token===token,
-      input:e=>{if(e.phase==='down'&&this.attempt?.track===track&&!track.committed)this.cancel()}
+      id:token,variant:'jump',enabled:()=>this.attempt?.track===track&&this.canCancelFromJump(),
+      input:e=>{if(e.phase==='down'&&this.attempt?.track===track)this.cancelFromJump()}
     })
     const release=()=>{unbind?.();unsplit()}
     city.motors.update(p.x,p.z)
@@ -425,6 +442,16 @@ export class Entry{
     const a=this.attempt
     return actor==='player'&&a?Object.freeze({...a.choice.move,token:a.token,time:a.track.time,stance:a.stance,
       fraction:a.track.fraction,committed:a.track.committed,generation:a.choice.generation}):this.service.occupant(actor)
+  }
+  private canCancelFromJump(){
+    const a=this.attempt??this.exit,{controls}=this.ctx
+    return !!a&&!controls.suspended&&!controls.blocked&&this.activity.read().action?.token===a.token&&
+      !this.attempt?.track.committed&&!this.attempt?.track.done
+  }
+  cancelFromJump(){
+    if(!this.canCancelFromJump())return false
+    this.cancel()
+    return true
   }
   cancel(immediate=false){
     if(this.exit){
@@ -468,7 +495,7 @@ export class Entry{
     this.releaseLeaf()
     const {choice:q,track}=a,{landing:l,car}=q
     if(!this.moving())a.neutral=true
-    if(!track.committed&&(a.neutral&&this.moving()||controls.input.jumpHeld||city.open))this.cancel()
+    if(!track.committed&&(a.neutral&&this.moving()||controls.input.jumpHeld&&this.canCancelFromJump()||city.open))this.cancel()
     if(track.done)return true
     a.age+=dt
     if(a.stance===undefined){

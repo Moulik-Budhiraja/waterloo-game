@@ -33,6 +33,7 @@ export class Controls {
   capture?:ReturnType<typeof import('./things/player-activity-state/fixtures.ts').fixtures>['api']
   synthetic=false
   onClear?:()=>void
+  cancelPassage?:()=>boolean
   permits(intent:'move'|'run'|'jump'|'look'|'interact'){return !!this.activity&&route(this.activity,intent)}
   keys=new Set<string>()
   input:Input={right:0,forward:0,run:false,jump:false}
@@ -279,6 +280,7 @@ export class Controls {
       if(['Space','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.code))e.preventDefault()
       if(!e.repeat&&/^Key[WASD]$/.test(e.code)&&!free)lock()
       if(e.repeat)return
+      if(e.code==='Space'&&this.cancelPassage?.())return
       if(cam.follow&&['KeyX','BracketLeft','BracketRight'].includes(e.code)){
         if(!e.shiftKey&&!e.defaultPrevented&&active()&&!this.keys.has(e.code)){
           this.keys.add(e.code)

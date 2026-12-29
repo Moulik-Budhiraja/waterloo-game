@@ -221,11 +221,10 @@ export class Cabins {
       }else{
         this.latch?.(c,exit.sign)
         this.exiting=undefined
-        // The sweep has finished. Only the actual landing must still be
-        // free of pedestrians. Driving.park rechecks the solid geometry.
-        const occupied=[...city.crowd?.encounters.active.values()??[]].some(f=>
-          Math.abs(f.y-exit.y)<1.6&&Math.hypot(f.x-exit.x,f.z-exit.z)<.33+.29)
-        if(!occupied)city.leave(false,exit.sign,exit.v)
+        // A bump can move the reserved spot. Check the exact coordinates
+        // that park will use after the door sweep is complete.
+        city.leave(false,exit.sign,exit.v,(x,y,z)=>![...city.crowd?.encounters.active.values()??[]].some(f=>
+          Math.abs(f.y-y)<1.6&&Math.hypot(f.x-x,f.z-z)<.33+.29))
         if(city.drive.car){city.transfers?.cancel();p.teleport(c.x,c.y,c.z,c.a)}
       }
       return
