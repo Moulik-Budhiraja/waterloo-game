@@ -159,6 +159,10 @@ export function adapters(s:Inventory,minute:()=>number,resolve=(ns:string,n:stri
     project(changes,'motorcycle-key',player,{...profiles.key,credentials:[{lock,version:1,uses:['drive']}]},carry(player,'pocket1'))
     return settle('campus',changes,'plaza',{seller:'plaza',buyer:player,currency:'CAD',cents:550000},apply)
   }
+  function hasCourseCopy(){
+    const copy=s.get(itemId('campus','Davis',1))
+    return copy?.holder===player&&!copy.sealedBy
+  }
   function city(d:City&{cycles?:{inventory:{helmet:boolean,spare:boolean,bagKg:number}}}){
     const {project,commit,id}=provider(s,'campus',minute),changes:Change[]=[]
     const borrower=d.learning?.owner
@@ -244,5 +248,5 @@ export function adapters(s:Inventory,minute:()=>number,resolve=(ns:string,n:stri
       }else if(packed(s.get(id('token'))?.path??[]))a.item=now?'renison-token':'none'
     })
   }
-  return {books,response,care,picnic,city,fleet,motorcycle,laundry,restoreLaundry,meal,changeMeal,restoreMeal,watchMealPack}
+  return {books,response,care,picnic,city,hasCourseCopy,fleet,motorcycle,laundry,restoreLaundry,meal,changeMeal,restoreMeal,watchMealPack}
 }

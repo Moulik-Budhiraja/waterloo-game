@@ -67,7 +67,8 @@ export class Life{
     this.folding?.advance?.(0,false)
     this.folding=undefined
   }
-  course?:(q:ActionPoint)=>Offer|undefined
+  hasCourseCopy?:()=>boolean
+  course?:(q:ActionPoint)=>Offer|false|undefined
   checkIn?:(q:import('./actions.ts').ActionPoint)=>boolean
   vehicle?:{read:()=>import("./fleet.ts").State}
   commute?:import('./ion.ts').Shift
@@ -324,7 +325,11 @@ export class Life{
         if(!service){
           const counter=q.product&&this.counterLabel?.(q)
           if(counter)record=typeof counter==='string'?{label:counter,order:q.till!=='biryani'}:counter
-          if(q.book!==undefined)record=this.course?.(q)??record
+          if(q.book!==undefined){
+            const course=this.course?.(q)
+            if(course===false)continue // An unavailable loan must not become a generic book.
+            record=course??record
+          }
           if(q.lawn)record={label:q.lawn.target(cam.yaw,cam.pitch)}
         }
         result.push({...record,point:q,scope})

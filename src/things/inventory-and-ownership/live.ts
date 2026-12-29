@@ -132,6 +132,8 @@ export function install(ctx:Context,s:Inventory,r:Residents){
   ctx.onCleanup(api.watchMealPack(life.returns,()=>city.state.data))
   ctx.onCleanup(()=>{delete life.shirt.changed;delete life.returns.changed})
   api.city(city.state.data)
+  life.hasCourseCopy=api.hasCourseCopy
+  ctx.onCleanup(()=>{delete life.hasCourseCopy})
   const settle=city.state.property!.settle
   city.state.fleetTransfer=(next,apply)=>api.fleet(next,settle,apply)
   city.state.cycleTransfer=apply=>api.motorcycle(settle,apply)
