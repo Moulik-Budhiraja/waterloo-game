@@ -267,7 +267,7 @@ export function register(d:State,r:Residents,social:Relationships,clock:GameCloc
     const trip=p.trips.find(t=>t.actor===actor),s=p.terms,a=s.point
     // Closing one seat must not send a visitor home through the next
     // attendance check when both bookings share a place and a boundary.
-    if(status==='completed'&&trip?.visit&&access.transfer&&!('offsite' in a))for(const next of active){
+    if(status==='completed'&&d.cursor>=s.end&&trip?.visit&&access.transfer&&!('offsite' in a))for(const next of active){
       const t=next.terms,b=t.point
       if(t.start!==s.end||t.owner!==own||t.kind!=='social'||'offsite' in b||
         b.key!==a.key||b.level!==a.level||b.x!==a.x||b.y!==a.y||b.z!==a.z||

@@ -1055,3 +1055,23 @@ test('a pedestrian knocked down on a crossing still blocks traffic outside crowd
   await w.step()
   assertCrossing(w,false)
 })
+
+test('completing a visit early saves without transferring the guest into a future visit',async t=>{
+  const w=await followOn(t)
+  const before=w.save(),producer='messaging-backend'
+  assert.ok(before.cursor<end)
+  const result=w.messages.attendance({producer,serial:w.messages.serial(producer)+1,expected:w.messages.revision(),
+    event:'early-completion',kind:'complete',plan:before.plans[0].id,guest,evidence:'visit',instant:before.cursor})
+  assert.equal(result.status,'committed')
+  assert.deepEqual(statuses(w),['completed','booked'])
+  const saved=w.save(),next=saved.plans[1].trips.find(trip=>trip.actor===guest)
+  assert.ok(accepts(saved))
+  assert.equal(next.departed,undefined)
+  assert.equal(next.visit,undefined)
+  w.reload(true)
+  await w.step(65)
+  assert.equal(w.body().x,10)
+  await w.advance(end-12000)
+  await w.step(60)
+  assert.deepEqual(statuses(w),['completed','kept'])
+})
