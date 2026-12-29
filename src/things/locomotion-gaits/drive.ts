@@ -1,7 +1,9 @@
 import type {Input} from '../../physics.ts'
 
 export const speeds=[1.4,3,5.8,7]
-const rim=[0,.25,.5,.91,1]
+const sprintRim=.91,tolerance=4*Number.EPSILON
+const rim=[0,.25,.5,sprintRim,1]
+export function analogSprint(magnitude:number){return magnitude-sprintRim>tolerance}
 export function pad(x:number,y:number):[number,number]{
   const r=Math.hypot(x,y)
   if(!Number.isFinite(r)||r<=.1)return [0,0]
@@ -11,7 +13,6 @@ export function pad(x:number,y:number):[number,number]{
 function analogSpeed(m:number){
   // Pad rescaling and hypot can land a few ulps either side of a rim.
   // Return the authored speed directly: even endpoint interpolation can round down.
-  const tolerance=4*Number.EPSILON
   const j=rim.findIndex(n=>m-n<=tolerance)
   if(rim[j]-m<=tolerance)return speeds[j-1]??0
   const a=speeds[j-2]??0

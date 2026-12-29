@@ -1,4 +1,5 @@
 import {route} from './things/player-activity-state/live.ts'
+import {analogSprint} from './things/locomotion-gaits/drive.ts'
 import {el} from './hud.ts'
 import type {Chase} from './camera.ts'
 import type {Winner,Slot} from './things/interaction-arbitration/index.ts'
@@ -453,7 +454,7 @@ export class Controls {
       this.input.bicycle={pedal:Math.max(down('KeyW'),this.stickY),brake:Math.max(down('KeyS'),-this.stickY),
         steer:Math.max(down('KeyD'),this.stickX)-Math.max(down('KeyA'),-this.stickX)}
     }else this.input.bicycle=undefined
-    this.input.run=this.input.explicit||Math.hypot(sx,sy)>.91
+    this.input.run=this.input.explicit||analogSprint(Math.hypot(sx,sy))
     if(!this.permits('move'))this.input.forward=this.input.right=0
     if(this.suspended)this.input.forward=this.input.right=0
     if(!this.input.runAllowed){
