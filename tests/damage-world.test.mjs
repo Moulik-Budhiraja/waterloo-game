@@ -304,6 +304,37 @@ async function basement(saved){
   }}
 }
 
+test('version 1 upgrades before a visit and an older game cannot overwrite the migrated basement',async t=>{
+  const {createStore}=await import('../src/things/save-state/store.ts')
+  const {default:damage}=await import('../src/things/damage-model/thing.ts')
+  const data=basementSave([145,'wood'])
+  let raw=JSON.stringify({version:1,data})
+  const open=owner=>createStore([owner],()=>({getItem:()=>raw,setItem:(_,v)=>{raw=v}}))
+  const store=open(damage),id=damage.id
+  const upgraded=store.read(id)
+  assert.equal(store.status(id),'upgraded')
+  assert.equal(upgraded.version,2)
+  assert.deepEqual(upgraded.data,data)
+  store.write(id,{version:damage.version,data:new DamageModel(upgraded.data).save()})
+  const checkpoint=open(damage).read(id)
+  assert.equal(checkpoint.version,2)
+  assert.deepEqual(checkpoint.data,data)
+  const f=await basement(checkpoint.data)
+  assert.equal(f.read(144).cp,80)
+  store.write(id,{version:damage.version,data:f.save()})
+  const migrated=raw
+  assert.equal(JSON.parse(raw).data.slcBays,2)
+  t.mock.method(console,'warn',()=>{})
+  const old=open({id,version:1,accepts})
+  assert.equal(old.read(id),undefined)
+  assert.equal(old.status(id),'newer')
+  const empty=await basement()
+  assert.equal(empty.read(144).cp,100)
+  old.write(id,{version:1,data:empty.save()})
+  assert.equal(raw,migrated)
+  assert.equal(old.status(id),'newer')
+})
+
 test('SLC keeps the original Bike Centre and pharmacy bays and gives the lowered landing its own key',async()=>{
   const saved=basementSave([91,'drywall'],[144,'wood'])
   const {at,save}=await basement(saved)

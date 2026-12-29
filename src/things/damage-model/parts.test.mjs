@@ -236,7 +236,7 @@ test('a failed save stays pending, retries exactly once, then protects a concurr
     getItem:k=>disk.get(k)??null,setItem(k,v){if(denied)throw Error('Quota');disk.set(k,v)}
   }))
   const store=adapter()
-  const checkpoint=()=>store.write(id,{version:1,data:m.save()})
+  const checkpoint=()=>store.write(id,{version:damage.version,data:m.save()})
   const m=new DamageModel(store.read(id)?.data,checkpoint)
   store.write('control',{version:1,data:41})
   m.registerPart(def('desk','wood'))
@@ -254,10 +254,10 @@ test('a failed save stays pending, retries exactly once, then protects a concurr
   m.contact('desk','player','fist')
   assert.equal(store.status(id),'conflict')
   assert.equal(disk.get(key),external)
-  for(const raw of ['{',JSON.stringify({version:2,data:m.save()}),JSON.stringify({version:1,data:{parts:[]}})]){
+  for(const raw of ['{',JSON.stringify({version:damage.version+1,data:m.save()}),JSON.stringify({version:1,data:{parts:[]}})]){
     const next=adapter()
     disk.set(key,raw);assert.equal(next.read(id),undefined)
-    next.write(id,{version:1,data:m.save()})
+    next.write(id,{version:damage.version,data:m.save()})
     assert.equal(disk.get(key),raw)
     assert.equal(next.read('control').data,41)
   }
