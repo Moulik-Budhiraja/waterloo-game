@@ -376,6 +376,38 @@ test('park and exit uses a free door and moves continuously across the sill',asy
   }
 })
 
+for(const kind of ['encounter','selected','blocked'])test(`legacy exit rechecks the displaced landing: ${kind}`,async()=>{
+  const {Cabins}=await import('../src/cabins.ts')
+  const {drive,p,c,cam}=driveTest(),cabins=new Cabins([],{})
+  const person={x:-1.61,y:0,z:.90,action:'walk',actor:{person:{group:{visible:true}}}}
+  const crowd=kind==='encounter'?{encounters:{active:new Map([[1,person]])}}:{selected:kind==='selected'?[person]:[]}
+  let cancelled=0,leaves=0
+  const city={drive,p,crowd,transfers:{exit:()=>true,cancel:()=>cancelled++},
+    leave(travel,side){leaves++;return drive.park(p,cam,travel,side)}}
+  const finish=()=>{p.elapsed+=1.31;cabins.step({},p,city)}
+  cabins.exit(city)
+  assert.equal(cabins.exiting.sign,-1)
+  assert.equal(cabins.exiting.v,.16)
+  c.z+=.437
+  if(kind==='blocked')drive.phys.blocked=x=>x<0
+  finish()
+  assert.equal(leaves,0)
+  assert.equal(cancelled,1)
+  assert.equal(cabins.exiting,undefined)
+  assert.equal(drive.car,c)
+  assert.deepEqual([p.x,p.y,p.z],[c.x,c.y,c.z])
+
+  person.z+=2
+  drive.phys.blocked=()=>false
+  cabins.exit(city)
+  assert.equal(cabins.exiting.sign,-1)
+  finish()
+  assert.equal(leaves,1)
+  assert.equal(cancelled,1)
+  assert.equal(drive.car,undefined)
+  assert.deepEqual([p.x,p.z],[-1.61,c.z+.16])
+})
+
 test('the right turn from Phillip follows the curve past a parked SUV but stops for an occupied receiving lane',()=>{
   for(const blocked of [false,true]){
     const traffic=new Traffic(phys),p=new Walker(),lane=traffic.lanes[17],west=traffic.lanes[9]

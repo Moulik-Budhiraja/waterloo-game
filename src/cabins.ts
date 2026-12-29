@@ -34,7 +34,7 @@ export class Cabins {
   clearExit(city:Connections,car:Car,exit:{sign:number,v:number}){
     // Include people on foot in the sweep and sill check, even when
     // their traffic driver has already been removed from the queue.
-    for(const f of city.crowd?.encounters.active.values()??[]){
+    for(const f of city.crowd?.encounters?.active?.values()??[]){
       const [u,v]=local(0,0,-car.a,f.x-car.x,f.z-car.z)
       if(Math.abs(f.y-car.y)<1.6&&u*exit.sign>0&&u*exit.sign<2.28&&v> -1.47&&v<exit.v+.69)return false
     }
@@ -223,9 +223,14 @@ export class Cabins {
         this.exiting=undefined
         // The sweep has finished. Only the actual landing must still be
         // free of pedestrians. Driving.park rechecks the solid geometry.
-        const occupied=[...city.crowd?.encounters.active.values()??[]].some(f=>
-          Math.abs(f.y-exit.y)<1.6&&Math.hypot(f.x-exit.x,f.z-exit.z)<.33+.29)
-        if(!occupied)city.leave(false,exit.sign)
+        const landing=city.drive.landing(exit.sign)
+        if(landing){
+          const near=({x,y,z}:{x:number,y:number,z:number})=>
+            Math.abs(y-landing.y)<1.6&&Math.hypot(x-landing.x,z-landing.z)<.33+.29
+          const occupied=city.crowd?.selected?.some(r=>!r.seat&&r.action!=='seated'&&r.actor?.person?.group?.visible&&near(r))||
+            [...city.crowd?.encounters?.active?.values()??[]].some(near)
+          if(!occupied)city.leave(false,exit.sign)
+        }
         if(city.drive.car){city.transfers?.cancel();p.teleport(c.x,c.y,c.z,c.a)}
       }
       return
