@@ -895,6 +895,10 @@ async function start(){
         renderer.compile(site.group,camera,scene)
         renderer.compile(transit.group,camera,scene)
         if(!document.body.classList.contains('ready')){
+          // Turning in the courtyard can show one pane inside the other
+          // before either has faced the player. Link both shaders on arrival.
+          if(mirror)renderer.compile(mirror,camera,scene)
+          if(atrium)renderer.compile(atrium,camera,scene)
           // The first moving door swaps a solid panel for a glazed leaf.
           const pane=new T.PlaneGeometry()
           try{renderer.compile(new T.Mesh(pane,arch.doorGlass),camera,scene)}
