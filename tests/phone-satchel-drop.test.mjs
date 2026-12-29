@@ -17,24 +17,27 @@ test('phone Drop satchel preserves a blocked carry and releases it on clear grou
   encounters.carrying=id
   const hands={owner:'bag',kind:'satchel',id:String(id),hands:1}
   activity.sync('bag',{hands})
-  let blocked=true,saves=0,drop
+  let blocked=true,saves=0,menu
+  const action=key=>menu.find(c=>c.field?.key===key)?.[1]
   const phys={plan:{floor:()=>0},blocked:()=>blocked,wet:()=>false}
   const city=Object.assign(Object.create(Connections.prototype),{
     activity,crowd:{encounters,phys},p:{x:0,y:0,z:0,heading:0,elapsed:10},satchels:{},
-    state:{data:{},save(){saves++;return true}},drive:{nearby:()=>undefined},
+    life:{},state:{data:{item:{type:'drink',left:3,stolen:false}},save(){saves++;return true}},drive:{nearby:()=>undefined},
     enabled:()=>true,counter:()=>undefined,devices:{client:'Phone',access:()=>false,options(){}},
     // Replace only the panel presentation, retaining the real choice and activity gates.
     panel:{hidden:true},home(_summary,choices){
       this.panel.hidden=false
       activity.sync('phone',{focus:{owner:'phone',page:'phone-home'}})
-      drop=choices.find(c=>c.field?.key==='phone.home.satchel')[1]
+      menu=choices
     },
     close(){this.panel.hidden=true;activity.sync('phone',{focus:null})}
   })
   city.phone()
   assert.equal(activity.read().focus.owner,'phone')
   assert.equal(city.allows('drop','bag'),false)
-  drop()
+  assert.equal(action('inventory.food.unpack'),undefined)
+  assert.equal(action('inventory.food.throw'),undefined)
+  action('phone.home.satchel')()
   assert.equal(city.open,false)
   assert.equal(encounters.carrying,id)
   assert.equal(encounters.bags.size,0)
@@ -43,10 +46,21 @@ test('phone Drop satchel preserves a blocked carry and releases it on clear grou
 
   blocked=false
   city.phone()
-  drop()
+  action('phone.home.satchel')()
   assert.equal(city.open,false)
   assert.equal(encounters.carrying,undefined)
   assert.deepEqual([...encounters.bags.keys()],[id])
   assert.equal(activity.read().hands,undefined)
   assert.equal(saves,1)
+
+  city.phone()
+  assert.equal(action('inventory.food.throw'),undefined)
+  action('inventory.food.unpack')()
+  assert.equal(city.open,false)
+  assert.equal(city.life.product,'drink')
+  assert.equal(city.life.portions,3)
+  assert.equal(activity.read().hands.kind,'food')
+  city.phone()
+  assert.equal(action('inventory.food.unpack'),undefined)
+  assert.equal(typeof action('inventory.food.throw'),'function')
 })
