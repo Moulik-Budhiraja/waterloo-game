@@ -860,3 +860,218 @@ test('removing a visiting guest releases their spot at the end and never restore
     assert.equal(w.body().x,10)
   }
 })
+
+const walk=(actor,x,goal)=>({actor,trip:'walk',start:{x,z:20,support:'ground'},
+  goal:{x:goal,z:20,support:'ground'},profile:{mode:'walk'},departure:0})
+
+for(const mode of ['same actor','new actor','arrived'])test('the same body can finish crossing under a new guide · '+mode,async t=>{
+  const w=street(t,[10,13,22,26])
+  const first=w.nav.plan(walk(guest,10,mode==='arrived'?22.1:26))
+  await first.result
+  w.nav.guide(id,first,0,true)
+  await w.step(mode==='arrived'?42:23)
+  assertCrossing(w,true)
+  const next=w.nav.plan(walk(mode==='same actor'?guest:second,w.body().x,mode==='arrived'?10:26))
+  await next.result
+  w.nav.guide(id,next,0)
+  await w.step(4)
+  assertCrossing(w,true)
+  assert.equal(w.nav.stats().events.entered,1)
+  await w.step(64)
+  assert.equal(first.status,mode==='arrived'?'arrived':'cancelled')
+  assert.equal(next.status,'arrived')
+  assert.equal(w.nav.stats().handles,0)
+  assert.equal(w.nav.stats().events.cleared,1)
+  assertCrossing(w,false)
+})
+
+test('a visit beside the end of a crossing leaves the gate and vehicle lane clear throughout',async t=>{
+  const w=street(t,[10,13,22,26])
+  w.player.x=23.1
+  await w.book({...offer,point:{...offer.point,x:23.1}})
+  await w.step(65)
+  assert.equal(w.seat().status,'kept')
+  assert.ok(w.body().x>22.3)
+  assertCrossing(w,false)
+  await w.advance(end)
+  await w.step(90)
+  assert.equal(w.seat().status,'completed')
+  assert.equal(w.body().x,10)
+  assertCrossing(w,false)
+  assert.equal(w.nav.stats().events.cleared,2)
+})
+
+for(const moved of [false,true])test('quote a reachable standing point beside a disconnected path, player moved '+moved,async t=>{
+  const w=street(t,[10,26])
+  w.nav.registerNetwork('island',{revision:1,edges:[{id:'island',kind:'path',support:'ground',
+    row:4,start:0,end:2,a:[25,19],b:[27,19],width:2}]})
+  const quote=w.nav.quote,goals=[]
+  w.nav.quote=async req=>{
+    const plan=await quote(req)
+    if(plan)goals.push(req.goal)
+    return plan
+  }
+  if(moved)w.player.z=19.6
+  await w.invite()
+  assert.equal(w.seat().status,'booked')
+  w.player.z=20
+  await w.advance(departure)
+  await w.step(70)
+  assert.equal(w.seat().status,'kept')
+  assert.equal(w.requests.length,1)
+  assert.equal(goals.length,2)
+  assert.deepEqual(goals[1],goals[0])
+  assertSpaced(w,1)
+  await w.advance(end)
+  assert.equal(w.seat().status,'completed')
+})
+
+function sidewalk(t,crossing=false){
+  const w=street(t,[10,15,22,26])
+  const points=[[10,20],[10,16],[26,16],...crossing?[[26,18.9]]:[],[26,20]]
+  w.nav.registerNetwork('sidewalk',{revision:1,edges:points.slice(1).map((b,i)=>({
+    id:'sidewalk/'+i,start:0,end:Math.hypot(points[i][0]-b[0],points[i][1]-b[1]),row:30+i,
+    width:2,kind:crossing&&i===2?'crossing':'path',gate:crossing&&i===2?'cross:2':undefined,
+    surface:'concrete',support:'ground',a:points[i],b
+  }))})
+  return w
+}
+
+for(const leg of ['outbound','return','other guide'])
+  test('persistent traffic uses the open sidewalk on the '+leg,async t=>{
+    const w=sidewalk(t)
+    let handle
+    if(leg==='other guide'){
+      handle=w.nav.plan(walk(second,10,26))
+      await handle.result
+      w.nav.guide(id,handle,0)
+    }else await w.book()
+    if(leg==='return'){
+      await w.step(60)
+      await w.advance(end)
+    }
+    w.block(leg==='return'?23:12).traffic=true
+    await w.step(15)
+    const before=w.searches()
+    assert.equal(w.body().z,20)
+    assert.equal(w.people.guidance.get(id).moving,0)
+    let used=false
+    for(let i=0;i<130;i++){
+      await w.step()
+      if(w.body().z===16)used=true
+    }
+    assert.ok(used)
+    assert.equal(w.searches()-before,1)
+    if(handle)assert.equal(handle.status,'arrived')
+    else if(leg==='outbound')assert.equal(w.seat().status,'kept')
+    else assert.equal(w.body().x,10)
+  })
+
+test('a failed traffic detour preserves the route and limits new searches to once per five seconds',async t=>{
+  const w=street(t)
+  await w.book()
+  const vehicle=w.block(12)
+  vehicle.traffic=true
+  await w.step(15)
+  const before=w.searches(),x=w.body().x
+  await w.step(110)
+  assert.equal(w.body().x,x)
+  assert.ok(w.searches()>before&&w.searches()-before<=6)
+  assert.equal(w.nav.stats().events.invalidated??0,0)
+  vehicle.breached=true
+  await w.step(70)
+  assert.equal(w.seat().status,'kept')
+})
+
+test('an in-flight detour cannot redirect a guide once traffic has moved on',async t=>{
+  const w=sidewalk(t)
+  const h=w.nav.plan(walk(guest,10,26))
+  await h.result
+  const g=w.nav.guide(id,h,0)
+  const original=h.route,quote=w.nav.quote,release=Promise.withResolvers()
+  let pending=false
+  w.nav.quote=async req=>{
+    const result=await quote(req)
+    pending=true
+    await release.promise
+    return result
+  }
+  const vehicle=w.block(12)
+  vehicle.traffic=true
+  await w.step(30)
+  assert.ok(pending)
+  vehicle.breached=true
+  await w.step(3)
+  assert.ok(g.x>11)
+  release.resolve()
+  await w.step(3)
+  assert.equal(h.route,original)
+  await w.step(55)
+  assert.equal(h.status,'arrived')
+})
+
+test('a traffic detour must also leave the guest clear of its final crossing',async t=>{
+  const w=sidewalk(t,true)
+  await w.book()
+  const vehicle=w.block(12)
+  vehicle.traffic=true
+  await w.step(130)
+  assert.equal(w.body().z,20)
+  assert.ok(w.body().x<12)
+  assert.equal(w.nav.stats().reservations,0)
+  vehicle.breached=true
+  await w.step(70)
+  assert.equal(w.seat().status,'kept')
+  assert.equal(w.nav.stats().reservations,0)
+})
+
+test('a pedestrian knocked down on a crossing still blocks traffic outside crowd selection',async t=>{
+  const w=street(t,[10,13,22,26])
+  await w.book()
+  await w.step(19)
+  const encounters=w.people.encounters
+  const fallen=encounters.vehicleHit(w.body(),w.player.elapsed,3.3,0)
+  w.physics.plan.at=()=>undefined
+  async function step(n){
+    for(let i=0;i<n;i++){
+      encounters.step(.25,w.player,w.physics,yes,noop)
+      await w.step()
+    }
+  }
+  await step(5)
+  assertCrossing(w,true)
+  w.player.x=104
+  await step(3)
+  assert.equal(w.body(),undefined)
+  assert.equal(encounters.active.get(id)?.mode,'down')
+  assertCrossing(w,true)
+  w.player.x=26
+  await step(2)
+  assert.equal(w.body().id,id)
+  assertCrossing(w,true)
+  w.player.x=104
+  await step(2)
+  fallen.z+=2
+  await w.step()
+  assertCrossing(w,false)
+})
+
+test('completing a visit early saves without transferring the guest into a future visit',async t=>{
+  const w=await followOn(t)
+  const before=w.save(),producer='messaging-backend'
+  assert.ok(before.cursor<end)
+  const result=w.messages.attendance({producer,serial:w.messages.serial(producer)+1,expected:w.messages.revision(),
+    event:'early-completion',kind:'complete',plan:before.plans[0].id,guest,evidence:'visit',instant:before.cursor})
+  assert.equal(result.status,'committed')
+  assert.deepEqual(statuses(w),['completed','booked'])
+  const saved=w.save(),next=saved.plans[1].trips.find(trip=>trip.actor===guest)
+  assert.ok(accepts(saved))
+  assert.equal(next.departed,undefined)
+  assert.equal(next.visit,undefined)
+  w.reload(true)
+  await w.step(65)
+  assert.equal(w.body().x,10)
+  await w.advance(end-12000)
+  await w.step(60)
+  assert.deepEqual(statuses(w),['completed','kept'])
+})

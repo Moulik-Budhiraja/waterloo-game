@@ -38,16 +38,22 @@ export function travel(ctx:Context,r:Residents,locate:(actor:string,s:Terms,t:nu
     if(!b||b.route||b.seat||poses.has(b.id)||ctx.rooms.active||busy(b.id))return
     return b
   }
-  function standingPoint(id:number,center:Visit['home']&{support:string}){
-    if(!ctx.player||!ctx.physics)return center
+  function* standingPoints(id:number,center:Visit['home']&{support:string},preferred?:Request['goal']){
+    if(!ctx.player||!ctx.physics||preferred&&preferred.x===center.x&&preferred.z===center.z){
+      yield center
+      return
+    }
     const step=pitch(.3,.3),profile={mode:'walk'} as const
     // Account for simultaneous departures, including trips from other plans
     // whose guides have not yet been installed.
     const taken=[ctx.player,...ctx.people.selected.filter(b=>b.id!==id),...poses.values(),
       ...Array.from(active.values(),a=>a.handle.request.goal)]
     const onNetwork=!('reason' in nav.project(center,profile))
-    for(const radius of [step,2*step])for(const [dx,dz] of [[0,-1],[0,1],[-1,0],[1,0],[-1,-1],[1,1],[-1,1],[1,-1]]){
-      const x=center.x+radius*dx,z=center.z+radius*dz,y=ctx.physics.plan.floor(x,z)
+    const offsets=[[0,-1],[0,1],[-1,0],[1,0],[-1,-1],[1,1],[-1,1],[1,-1]]
+    const spots=[step,2*step].flatMap(r=>offsets.map(([dx,dz])=>({x:center.x+r*dx,z:center.z+r*dz})))
+    if(preferred)spots.unshift(preferred)
+    for(const {x,z} of spots){
+      const y=ctx.physics.plan.floor(x,z)
       if(Math.abs(y-center.y)>1||taken.some(p=>Math.abs((p.y??y)-y)<=1&&Math.hypot(p.x-x,p.z-z)<step))continue
       if(!nav.clear([center.x,center.z],[x,z],profile))continue
       if(ctx.city&&!ctx.city.life.visible({x,y,z},ctx.physics,center.x,center.y,center.z))continue
@@ -56,33 +62,45 @@ export function travel(ctx:Context,r:Residents,locate:(actor:string,s:Terms,t:nu
         const projection=nav.project(goal,profile)
         if('reason' in projection||projection.edge.gate)continue
       }
-      return goal
+      yield goal
     }
-    return center
+    yield center
   }
-  function request(actor:string,s:Terms):Request|undefined{
+  function request(actor:string,s:Terms,preferred?:Request['goal']){
     const b=available(actor),p=s.point
     if(!b||'offsite' in p||p.key!=='outside')return
-    return {actor,trip:key(actor,s),start:{x:b.x,y:b.y,z:b.z,support:'ground'},goal:standingPoint(b.id,{x:p.x,y:p.y,z:p.z,support:'ground'}),
+    const goal={x:p.x,y:p.y,z:p.z,support:'ground'}
+    const req:Request={actor,trip:key(actor,s),standing:true,start:{x:b.x,y:b.y,z:b.z,support:'ground'},goal,
       departure:nav.elapsed,profile:{mode:'walk'}}
+    return {b,req,spots:standingPoints(b.id,goal,preferred)}
   }
   function prepare(actor:string,s:Terms,t:number,refresh=false){
     if(actor==='player'||s.kind!=='social'||t>=s.cutoff||ctx.signal.aborted)return
     const k=key(actor,s),prior=quotes.get(k)
     if(active.has(k)||visits.has(k)||prior?.pending||prior&&(refresh?t<prior.retryAt:!prior.failed))return
     if(arrived(s.point,position(actor,s,t)))return
-    const req=request(actor,s)
-    if(!req)return
+    const journey=request(actor,s)
+    if(!journey)return
+    const {req,spots}=journey
     // Replanning can run every frame. Retry at most once per five game seconds.
     const entry:Estimate={request:req,pending:true,retryAt:t+5000}
     quotes.set(req.trip,entry)
-    void nav.quote(req,ctx.signal).then(plan=>{
-      if(!ctx.signal.aborted&&plan&&!plan.unknownWait&&!plan.more)entry.duration=Math.ceil(plan.seconds*1000)
-      entry.pending=false
-    },()=>{
-      // Only mutate this request, never a replacement installed after release.
-      entry.pending=false;entry.failed=true
-    })
+    // Only reserve a point once navigation can actually reach it. Try
+    // the original meeting point last if there is no separate safe spot.
+    void estimate()
+    async function estimate(){
+      try{
+        for(const goal of spots){
+          entry.request.goal=goal
+          const plan=await nav.quote(entry.request,ctx.signal)
+          if(ctx.signal.aborted||quotes.get(k)!==entry)return
+          if(!plan||plan.unknownWait||plan.more)continue
+          entry.duration=Math.ceil(plan.seconds*1000)
+          break
+        }
+      }catch{entry.failed=true}
+      finally{entry.pending=false}
+    }
   }
   function quote(actor:string,s:Terms,t:number):Journey|undefined{
     const journey=r.fact(actor,'daily-routine-planner','journey/'+s.point.key) as
@@ -127,8 +145,12 @@ export function travel(ctx:Context,r:Residents,locate:(actor:string,s:Terms,t:nu
     if(b)Object.assign(b,{x,y,z,a})
   }
   function depart(id:number,trip:{actor:string,route:string,departure:number},s:Terms){
-    const a=trip.actor,b=body(a),req=request(a,s)
-    if(!b||!req||a==='player'||trip.route!=='navigation'||active.has(req.trip))return
+    const a=trip.actor,k=key(a,s)
+    if(a==='player'||trip.route!=='navigation'||active.has(k))return
+    const journey=request(a,s,quotes.get(k)?.request.goal)
+    if(!journey)return
+    const {b,req,spots}=journey
+    req.goal=spots.next().value??req.goal
     const h=nav.plan(req,ctx.signal),attempt:Attempt={handle:h,state:'planning',id:b.id,home:{x:b.x,y:b.y,z:b.z}}
     active.set(req.trip,attempt)
     const cancel=()=>{
