@@ -74,7 +74,9 @@ export function shootout(r:Room,x:number,z:number,line:number,onGoal:(side:numbe
     const [X,Z]=r.world(u,v),heading=a+r.yaw
     const group=new T.Group()
     group.position.set(u,0,v);group.rotation.y=a
-    const puck=new T.Mesh(new T.CylinderGeometry(radius,radius,.0254,14),new T.MeshStandardMaterial({color:0x111516,roughness:.673}))
+    const material=new T.MeshStandardMaterial({color:0x111516,roughness:.673})
+    r.cleanup.push(()=>material.dispose())
+    const puck=new T.Mesh(new T.CylinderGeometry(radius,radius,.0254,14),material)
     puck.name=side>0?'Home puck':'Visitors puck'
     puck.position.set(bladeX,floor,centre)
     puck.castShadow=true;group.add(puck)

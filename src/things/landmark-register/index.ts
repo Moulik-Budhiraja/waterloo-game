@@ -83,7 +83,11 @@ export async function load(signal:AbortSignal){
 }
 
 export function createLandmarks(placement:PlacementService,catalogue:Catalogue,count:number,signal:AbortSignal){
-  const {revision,digest,records}=freeze(structuredClone(catalogue))
+  return buildLandmarks(placement,structuredClone(catalogue),count,signal)
+}
+
+function buildLandmarks(placement:PlacementService,catalogue:Catalogue,count:number,signal:AbortSignal){
+  const {revision,digest,records}=freeze(catalogue)
   const {ids,parts,terms,words}=index(records,count)
   const sorted=[...ids.keys()].sort().map(id=>ids.get(id)!)
   const check=()=>signal.throwIfAborted()
@@ -135,9 +139,21 @@ export function createLandmarks(placement:PlacementService,catalogue:Catalogue,c
   })
 }
 export function connect(placement:PlacementService,data:Catalogue,count:number,signal:AbortSignal,deps:Dependencies){
-  const spatial=createLandmarks(placement,data,count,signal)
-  const records=data.records.map(p=>spatial.get(p.id)!)
-  const {save,api}=operations(records,data.revision,()=>signal.throwIfAborted(),deps)
+  return connectOwned(placement,structuredClone(data),count,signal,deps)
+}
+
+export async function loadAndConnect(placement:PlacementService,signal:AbortSignal,deps:Dependencies){
+  const {data,count}=await load(signal)
+  signal.throwIfAborted()
+  deps.cleanup(placement.register(owner,'sites'))
+  return connectOwned(placement,data,count,signal,deps)
+}
+
+// Only the private fetch or a defensive copy can be frozen and shared by both indexes.
+function connectOwned(placement:PlacementService,data:Catalogue,count:number,signal:AbortSignal,deps:Dependencies){
+  signal.throwIfAborted()
+  const spatial=buildLandmarks(placement,data,count,signal)
+  const {save,api}=operations(data.records,data.revision,()=>signal.throwIfAborted(),deps)
   return {save,service:Object.freeze({...spatial,...api})}
 }
 export type Landmarks=ReturnType<typeof connect>['service']

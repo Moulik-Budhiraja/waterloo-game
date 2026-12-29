@@ -210,6 +210,7 @@ import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import fittings from '../src/things/feature-modules/thing.ts'
 import {installNotices} from '../src/campus-notices.ts'
+import {installDoorControl} from '../src/things/feature-modules/domtar/index.ts'
 import {porterOrigin,porterYaw} from '../src/porter-plan.ts'
 import {unionOrigin,unionGrade,gridAngle} from '../src/union-plan.ts'
 
@@ -242,6 +243,47 @@ function assetFixture(url,missing){
   for(const name of names)if(name!==missing)scene.add(Object.assign(new T.Mesh(geometry,material),{name}))
   return {scene,disposed}
 }
+
+test('door fittings batch new rooms, wait for sibling mounts and retry only on return',async t=>{
+  const rooms=new T.Group(),cleanup=[]
+  const old=new T.Group(),first=new T.Group(),second=new T.Group(),removed=new T.Group()
+  rooms.add(old)
+  rooms.addEventListener('childadded',({child})=>{if(child===first)rooms.remove(old)})
+  t.mock.method(GLTFLoader.prototype,'loadAsync',async()=>assetFixture('door'))
+  await installDoorControl(rooms,{signal:new AbortController().signal,onCleanup:fn=>cleanup.push(fn)})
+  const queued=t.mock.method(globalThis,'queueMicrotask')
+  const other=Array.from({length:8},()=>new T.Group())
+  const probes=other.map(room=>t.mock.method(room,'getObjectByName'))
+  const attempts=()=>probes.reduce((n,p)=>n+p.mock.callCount(),0)
+  rooms.add(...other)
+  await Promise.resolve()
+  assert.equal(attempts(),8)
+  assert.equal(queued.mock.callCount(),1)
+
+  // A listener registered after the installer supplies the mount during the same dispatch.
+  rooms.addEventListener('childadded',({child})=>{
+    if(child.children.length)return
+    const mount=Object.assign(new T.Group(),{name:'EIT door control'})
+    mount.add(Object.assign(new T.Group(),{name:'EIT door control face'}))
+    child.add(mount)
+  })
+  const count=room=>room.getObjectsByProperty('name','ControlFace').length
+  rooms.add(first,second,removed)
+  rooms.remove(removed)
+  await Promise.resolve()
+  assert.deepEqual([first,second,removed].map(count),[1,1,0])
+  assert.equal(attempts(),8)
+  rooms.remove(first)
+  assert.equal(count(first),0)
+  rooms.add(first,removed)
+  await Promise.resolve()
+  assert.deepEqual([first,second,removed].map(count),[1,1,1])
+  assert.equal(attempts(),8)
+  rooms.add(new T.Group())
+  cleanup[0]()
+  await Promise.resolve()
+  assert.equal(count(rooms),0)
+})
 
 test('room replacement, interrupted loads and late failures leave the current generation alone',async t=>{
   const {host,group,add,listeners}=roomsFixture()
