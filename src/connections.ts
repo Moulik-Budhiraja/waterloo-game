@@ -462,7 +462,7 @@ export class Connections {
     ]
     const messages=this.groupMessages?.()
     if(messages)choices.push(choice(label('phone.home.groups'),messages))
-    if(this.crowd.encounters.carrying!==undefined&&!c)choices.push(choice(label('phone.home.satchel'),()=>{this.drop();this.close()},{physical:true}))
+    if(this.crowd.encounters.carrying!==undefined&&!c)choices.push(choice(label('phone.home.satchel'),()=>{this.close();this.drop()},{physical:true}))
     if(d.item&&!c&&!this.life.motion&&!this.life.reading&&!this.life.seat){
       if(!this.life.product)choices.push(choice(ref('inventory.food.unpack',{product:d.item.type}),()=>{this.equip();this.close()},{physical:true}))
       else choices.push(choice(ref('inventory.food.throw',{product:d.item.type}),()=>{this.close();this.throwItem()},{physical:true}))
