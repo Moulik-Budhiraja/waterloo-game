@@ -56,6 +56,52 @@ test('paid work requires a present customer, free hands and sign-in after interr
  assert.equal(saved.data.employment.receipts.length,5)
  assert.ok(!shiftPage(saved,c).choices.has('Work until 22:00'))
 })
+test('an attended 18:01 break runs a full half hour and only the remaining minutes are paid',()=>{
+ const {city,c,s,run}=setup()
+ run('Offer to cover','Accept shift','Sign in','Ask for order','Ring up order','Work until 18:00')
+ c.minute=1081
+ const page=shiftPage(city,c)
+ assert.deepEqual([...page.choices.keys()],['Take meal break'])
+ run('Take meal break')
+ assert.equal(s().minute,1111)
+ assert.equal(city.data.cash,171)
+ c.customer=9000000021
+ run('Resume shift','Ask for order','Ring up order','Work until 22:00')
+ assert.equal(s().phase,'finished')
+ assert.equal(s().paid,449)
+ assert.equal(s().reliable,0)
+ assert.equal(city.data.cash,233.70)
+ assert.deepEqual(s().receipts.slice(3).map(r=>r.minutes),[240,209])
+})
+for(const served of [false,true])test(`overdue relief retires the first ${served?'sale':'ticket'} before the next customer`,()=>{
+ const {city,c,s,run}=setup()
+ run('Offer to cover','Accept shift','Sign in','Ask for order')
+ if(served)run('Ring up order')
+ c.minute=1081
+ run('Take meal break','Resume shift')
+ assert.equal(s().ticket,undefined)
+ assert.equal(s().served,false)
+ assert.deepEqual([...shiftPage(city,c).choices.keys()],['Ask for order'])
+ assert.equal(city.data.cash,99)
+})
+test('late relief and closing cannot overrun the shift or issue unworked wages',()=>{
+ for(const [minute,actions] of [[1290,[]],[1291,[]],[1320,['Take meal break']],[1320,['Take meal break','Resume shift','Ask for order','Ring up order']]]){
+  const {city,c,s,run}=setup()
+  run('Offer to cover','Accept shift','Sign in','Ask for order','Ring up order','Work until 18:00',...actions)
+  c.minute=minute
+  if(minute===1290)run('Take meal break')
+  const page=shiftPage(city,c)
+  assert.equal(s().minute,minute===1290?1320:minute)
+  assert.equal(s().phase,'finished')
+  assert.ok(page.choices.has('Check tomorrow’s roster'))
+  assert.equal(s().ticket,undefined)
+  assert.equal(s().served,false)
+  assert.equal(s().reliable,0)
+  assert.equal(s().paid,240)
+  assert.equal(s().receipts.length,4)
+  assert.equal(city.data.cash,171)
+ }
+})
 test('decline, scheduled relief, missing reserve and closing edges',()=>{
  const {s,run}=setup()
  run('Decline')

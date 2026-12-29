@@ -58,10 +58,27 @@ function miss(s:Roster,people:Workplace['people']){
     reply(s,fixed('shifts.response.dismissed'))
   }else reply(s,fixed('shifts.response.one-missed-shift'),true)
 }
+const closing=1320,breakMinutes=30
+export function mealDue(s:Roster){return s.phase==='working'&&!s.meal&&s.minute>=1080}
+function endUnfinished(s:Roster){
+  s.phase='finished'
+  s.ticket=undefined
+  s.served=false
+  reply(s,fixed('shifts.screen.shift-ended'))
+}
 export function syncShift(city:CityState,c:Workplace){
   const s=city.data.employment
   if(!s)return
   const minute=Math.floor(c.minute)
+  // A full unpaid break must fit before closing. Expiry isn't a paid completion.
+  const now=Math.max(s.minute,minute)
+  if(c.day===s.day&&(s.phase==='working'||s.phase==='meal')&&
+    (now>=closing||s.phase==='working'&&!s.meal&&now+breakMinutes>closing)){
+    s.minute=now
+    endUnfinished(s)
+    city.save()
+    return
+  }
   if(s.phase==='working'&&(!c.here||c.busy)){
     s.ticket=undefined
     s.phase='booked'
@@ -205,15 +222,21 @@ export function shiftPage(city:CityState,c:Workplace){
       break
     case 'working':
       screen.push(ref('shifts.screen.pickup-open-count-minutes-worked',{count:s.paid}))
-      if(s.minute===1080)atTill(fixed('shifts.button.take-meal-break'),
-        ()=>{s.phase='meal';advance(1110);reply(s,fixed('shifts.response.the-lead-covered-your-30-minute-unpaid-break'))})
+      if(mealDue(s))atTill(fixed('shifts.button.take-meal-break'),()=>{
+        s.ticket=undefined
+        s.served=false
+        advance(s.minute+breakMinutes)
+        if(s.minute===closing){endUnfinished(s);return}
+        s.phase='meal'
+        reply(s,fixed('shifts.response.the-lead-covered-your-30-minute-unpaid-break'))
+      })
       else if(s.served)atTill(s.meal?fixed('shifts.button.work-until-22-00'):fixed('shifts.button.work-until-18-00'),()=>{
-        const end=s.meal?1320:1080
+        const end=s.meal?closing:1080
         if(s.minute>=end)return
         pay(fixed('shifts.wage.biryani-till'),end,s.rate,(next,minutes)=>{
           next.served=false
           next.paid+=minutes
-          if(end===1320){
+          if(end===closing){
             next.phase='finished'
             next.misses=0
             if(!next.late&&next.meal&&next.paid===450)next.reliable++

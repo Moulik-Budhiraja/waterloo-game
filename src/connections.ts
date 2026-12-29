@@ -7,7 +7,7 @@ import {action as promptText,caption} from './things/localized-text-system/contr
 import {allowed} from './things/player-activity-state/live.ts'
 import {box,load,shortage,cargo,kitchenLines,nextStop,stockOffer,counterOffer,transfer,steward,pickupSpot,customer} from './supply.ts'
 import {collisionAid} from './recovery.ts'
-import {serviceNotice,shiftPage,syncShift,type Workplace} from './shifts.ts'
+import {mealDue,serviceNotice,shiftPage,syncShift,type Workplace} from './shifts.ts'
 import {Devices} from './device-services.ts'
 import {handset,paintApps,refreshClock,type HandsetRenderer} from './handset.ts'
 import {touches} from './contact.ts'
@@ -133,7 +133,7 @@ export class Connections {
     life.talk=r=>this.talk(r)
     crowd.pickup=()=>{
       const s=this.state.data.employment
-      if(s?.phase==='working'&&!s.served&&s.minute!==1080)return s.meal?9000000021:9000000018
+      if(s?.phase==='working'&&!s.served&&!mealDue(s))return s.meal?9000000021:9000000018
     }
     crowd.cashier=()=>{
       const s=this.state.data.employment,m=this.clock()
@@ -580,8 +580,8 @@ export class Connections {
   }
   private tillLabel(){
     const s=this.state.data.employment
-    if(s?.phase==='working')return promptText(s.served?'interaction.till.resume':
-      s.minute===1080?'interaction.till.relief':
+    if(s?.phase==='working')return promptText(mealDue(s)?'interaction.till.relief':
+      s.served?'interaction.till.resume':
       s.ticket?'interaction.till.ring':'interaction.till.next')
     if(this.onShift())return promptText('interaction.till.check')
     const issue=serviceNotice(s,this.clock())
@@ -593,10 +593,12 @@ export class Connections {
     const choices:Choice[]=[]
     for(const [label,field] of page.fields)choices.push(choice(field,()=>{
       const current=shiftPage(this.state,this.workplace())
+      const run=current.choices.get(label)
+      if(!run){this.shifts();return}
       const d=this.state.data,s=d.employment!,before=s.day*1440+s.minute
       const undo={employment:structuredClone(s),cash:d.cash,history:d.history.slice(),historyText:d.historyText?.slice()}
       s.reply='';delete s.replyFields
-      current.choices.get(label)?.()
+      run()
       if(s.day*1440+s.minute!==before){
         if(this.waitUntil){
           if(!this.waitUntil(s.day*1440+s.minute,'shift'))Object.assign(d,undo)
