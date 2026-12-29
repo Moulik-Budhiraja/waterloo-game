@@ -83,7 +83,7 @@ function game(t,economy=true){
     }
     return {walk,city,act,step,miss,check,service}
   }
-  return {load,denied,block(fn=()=>false){refuse=fn;calls.clear()}}
+  return {storage,load,denied,block(fn=()=>false){refuse=fn;calls.clear()}}
 }
 
 test('a denied city cash write cannot grant groceries or leave a debit for the next save',t=>{
@@ -415,3 +415,100 @@ for(const economy of [true,false])for(const saved of ['accepted','promised'])tes
     retry.check(2)
     load().check(2)
   })
+
+test('a failed coffee save in this tab can be followed by a cash grocery purchase',t=>{
+  const {load,block,storage}=game(t,false)
+  const w=load(),notices=[]
+  w.walk.notify=field=>notices.push(field.key)
+  assert.ok(w.city.save())
+  w.miss()
+  block(k=>k===cityKey)
+  assert.ok(w.city.purchase('coffee'))
+  assert.equal(w.city.data.cash,42)
+  assert.equal(JSON.parse(storage.get(cityKey)).cash,45)
+  block()
+  w.act('groceries')
+  w.step(500)
+  w.act('water')
+  const back=load()
+  assert.equal(back.city.data.cash,35.5)
+  assert.equal(back.walk.s.money.player,3550)
+  assert.equal(back.walk.s.inventory.groceries,1)
+  assert.equal(back.walk.s.phase,'watered')
+  assert.deepEqual(notices,[])
+})
+
+test('a local unsaved expense does not block recovery of a previous cash payment',t=>{
+  const {load,block}=game(t,false)
+  const first=load()
+  first.miss()
+  block(k=>k===care)
+  previousPurchase(first)
+  const w=load()
+  block(k=>k===cityKey)
+  assert.ok(w.city.purchase('coffee'))
+  block()
+  assert.ok(w.walk.restoreGroceries())
+  assert.equal(w.walk.s.inventory.groceries,1)
+  assert.equal(w.city.data.cash,35.5)
+  assert.ok(w.city.save())
+  w.walk.save()
+  const back=load()
+  assert.equal(back.walk.restoreGroceries(),false)
+  assert.equal(back.walk.s.inventory.groceries,1)
+  assert.equal(back.city.data.cash,35.5)
+})
+
+test('a city save without cash protects the unreadable wallet and allows watering',t=>{
+  const {load,storage}=game(t,false)
+  const first=load()
+  assert.ok(first.city.save())
+  first.miss()
+  const city=JSON.parse(storage.get(cityKey))
+  delete city.cash
+  storage.set(cityKey,JSON.stringify(city))
+  const w=load(),notices=[]
+  w.walk.notify=field=>notices.push(field.key)
+  assert.ok(w.city.invalidWallet)
+  w.act('groceries')
+  assert.equal(w.walk.s.inventory.groceries,0)
+  w.step(500)
+  w.act('water')
+  assert.equal(w.walk.s.phase,'watered')
+  assert.equal(load().walk.s.pets[0].water,true)
+  assert.equal(storage.get(cityKey),JSON.stringify(city))
+  assert.deepEqual(notices,['pet-walk.notice.grocery-payment-failed'])
+})
+
+test('a different tab spending cash blocks payment but does not block ordinary care',t=>{
+  const {load}=game(t,false)
+  const w=load(),notices=[]
+  w.walk.notify=field=>notices.push(field.key)
+  assert.ok(w.city.save())
+  w.miss()
+  assert.ok(load().city.purchase('coffee'))
+  w.act('groceries')
+  assert.equal(w.walk.s.inventory.groceries,0)
+  assert.deepEqual(notices,['pet-walk.notice.save-conflict'])
+  w.step(500)
+  w.act('water')
+  assert.equal(w.walk.s.phase,'watered')
+  assert.equal(load().city.data.cash,42)
+})
+
+for(const access of ['read-only','unreadable'])test(`${access} storage still allows care without a grocery debit`,t=>{
+  const {load,block,storage}=game(t,false)
+  if(access==='unreadable')localStorage.getItem=()=>{throw Error('Storage unavailable')}
+  else block(()=>true)
+  const w=load(),notices=[]
+  w.walk.notify=field=>notices.push(field.key)
+  w.miss()
+  w.act('groceries')
+  assert.equal(w.city.data.cash,45)
+  assert.equal(w.walk.s.inventory.groceries,0)
+  finishFern(w)
+  assert.equal(w.walk.s.index,1)
+  assert.ok(notices.includes('pet-walk.notice.save-failed'))
+  assert.equal(storage.has(care),false)
+  assert.equal(storage.has(cityKey),false)
+})

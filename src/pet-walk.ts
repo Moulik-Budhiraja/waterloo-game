@@ -140,9 +140,14 @@ export class PetWalk{
   const key=conflict?'pet-walk.notice.save-conflict':'pet-walk.notice.save-failed'
   if(this.warning!==key&&this.notify){this.warning=key;this.notify(words(key))}
  }
- private current(){
-  if(this.progress&&!this.progress.current()){this.warn();return false}
-  if(needsGroceries(this.s)){
+ private current(action:'care'|'groceries'|'save'){
+  if(this.progress&&!this.progress.current()){
+   this.warn()
+   // Private browsing may deny reads entirely. Continue the story in
+   // memory, but never pay, write, or override a known conflict.
+   return action==='care'&&!this.progress.conflict
+  }
+  if(action==='groceries'){
    try{
     if(this.city?.groceryPaymentCurrent?.()===false){this.warn(true);return false}
    }catch{this.warn(false);return false}
@@ -163,10 +168,11 @@ export class PetWalk{
   return progress.save(s)
  }
  private checkedWalk?:number
- restoreGroceries(){
+ restoreGroceries(){return this.recoverGroceries()===true}
+ private recoverGroceries(){
   const {s,city}=this
   if(!city||!needsGroceries(s)||this.checkedWalk===s.index)return false
-  if(!this.current())return false
+  if(!this.current('groceries'))return 'blocked'
   this.checkedWalk=s.index
   // A reload may have the debit but not the care write. Recovery only
   // delivers an existing purchase and never initiates a payment.
@@ -181,9 +187,10 @@ export class PetWalk{
   if(this.progress.raw===null&&s.phase==='idle'&&!s.revision)return
   // Back off after a failed attempt too. A changed revision still saves immediately.
   this.lastSave=s.time
-  if(!this.current())return
+  if(!this.current('save'))return
   if(this.city?.money&&!this.city.money.flush()){this.warn();return}
-  this.restoreGroceries()
+  // Keep the recoverable walk intact when a different tab paid.
+  if(this.recoverGroceries()==='blocked')return
   this.property?.()
   if(this.progress.save(s))this.warning=undefined
   else this.warn()
@@ -220,7 +227,7 @@ export class PetWalk{
   if(!option||option.pet==='call')return option
   // Check the slot at activation, since another tab can save while a
   // prompt is on screen. Include timers and positions, not just revision.
-  return {...option,perform:()=>{if(this.current())option.perform()}}
+  return {...option,perform:()=>{if(this.current(option.pet==='groceries'?'groceries':'care'))option.perform()}}
  }
  private choiceAt(p:Walker){
   if(!this.permitted()||!this.available())return
