@@ -64,7 +64,7 @@ function setup(t,physics={}){
   const restore=[],batches=[],workers=[],buffers=[],scene=new T.Scene(),camera=new T.PerspectiveCamera(),city={}
   const globals={window:{__take:{seed:1}},location:{hostname:'localhost',search:'?qa'},
     document:{createElement:()=>({getContext:()=>({drawImage(){},scale(){},translate(){},
-      getImageData:()=>({data:new Uint8ClampedArray(4)})})})},
+      getImageData:(x,y,w,h)=>({data:new Uint8ClampedArray(4*w*h)})})})},
     Worker:class {
       constructor(){workers.push(this)}
       terminated=0
@@ -85,7 +85,7 @@ function setup(t,physics={}){
   t.after(()=>{for(const free of restore.reverse())free()})
   const light={skyRGB:[1,1,1],groundRGB:[.5,.5,.5],horizonRGB:[1,1,1],zenithRGB:[1,1,1],
     flash:0,twilight:0,snowDepthM:0,activeDirection:[0,1,0],D:true,sunRGB:[1,1,1],revision:1}
-  const image=new T.Texture({width:1,height:1}),gfx={textures:{gravel:image,earth:image,cement:image}}
+  const image=new T.Texture({width:512,height:512}),gfx={textures:{gravel:image,earth:image,cement:image}}
   const target={},renderer={domElement:new EventTarget(),info:{programs:[]},properties:{get:()=>({})},
     getRenderTarget:()=>target,setRenderTarget:t=>assert.equal(t,target),getContext:()=>({isContextLost:()=>false})}
   graphics.set(gfx,{renderer,camera})
