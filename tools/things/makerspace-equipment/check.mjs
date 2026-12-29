@@ -1,4 +1,7 @@
 // Run from the game root with a directory outside source for evidence.
+import {compare,projected} from './detail.mjs'
+import {operate} from './operation.mjs'
+import {groups} from './groups.mjs'
 import {withGame} from '../../world/findings/eit-exit-frame-height/view.mjs'
 import {copyFileSync} from 'node:fs'
 import {spawn} from 'node:child_process'
@@ -10,15 +13,23 @@ import assert from 'node:assert/strict'
 import {engWorld,engYaw} from '../../../src/eng-plan.ts'
 const out=resolve(process.argv[process.argv.indexOf('--out')+1])
 mkdirSync(out,{recursive:true})
-const trial=Number(process.argv[process.argv.indexOf('--case')+1]),south=trial===3
+const requested=Number(process.argv[process.argv.indexOf('--case')+1]),south=requested===3
+let trial=requested
 const player=engWorld(-20.759,south?60.6:52.5)
-assert.ok([1,2,3,4,5].includes(trial))
+assert.ok([1,2,3,4,5,6,7,8,9,10].includes(trial))
 const machines=[
   ['printer','cable-clip','print','print-filament','printing',10],
   ['laser','dough-scraper','laser','acrylic-sheet','digital',610],
   ['router','drill-template','route','plywood-sheet','digital',2380]
 ]
-const runs=trial===4?machines.flatMap(m=>['success','fail','edge',...(m[0]==='printer'?['away']:[])].map(mode=>[m,mode])):
+const hands=[
+ ['solder','bike-tail-light','solder','led-strip','electronics',160,'battery-pack'],
+ ['sewing','napkin-ring','sew','leather-offcut','textiles',180],
+ ['wall','gear-reducer','wrench','steel-sheet','metal',920,'bearing-set']
+]
+const bills=[...machines,...hands.slice(0,2),['bench','wooden-spoon','blank','hardwood-blank','wood',140],hands[2]]
+const runs=trial=>trial===6?hands.flatMap(b=>['success','fail','edge'].map(mode=>[b,mode])):
+  trial===10?bills.map(b=>[b,'use']):trial===4?machines.flatMap(m=>['success','fail','edge',...(m[0]==='printer'?['away']:[])].map(mode=>[m,mode])):
   trial===5?['power','reload','remove'].map(mode=>[machines[0],mode]):[[[],null]]
 
 await withGame(out,async root=>{
@@ -32,10 +43,15 @@ await withGame(out,async root=>{
  try{
   const [line]=await once(server.stdout,'data')
   browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--enable-gpu','--use-angle=metal']})
-  const directory=out
+  const failures=[]
+  const suite=process.argv.includes("--suite")?[7,8,9]:process.argv.includes("--recheck")?[6,7]:[requested]
+  for(trial of suite){
+  const directory=suite.length>1?resolve(out,String(trial)):out
+  try{
   for(const touch of process.argv.includes('--both')?[false,true]:[process.argv.includes('--touch')]){
-  for(const [bill,mode] of runs){
+  for(const [bill,mode] of runs(trial)){
   const [kind,product,method,material,skill,waste]=bill
+  if(process.argv.includes('--recheck')&&trial===6&&mode!=='success')continue
   if(process.env.ONLY&&!process.env.ONLY.split(',').includes(kind+'-'+mode))continue
   const target=resolve(directory,touch?'touch':'',mode?kind+'-'+mode:'')
   console.log('Trial',kind,mode,touch)
@@ -69,7 +85,7 @@ await withGame(out,async root=>{
 
    const state=window.sedraQA
    if(!state)throw Error('Missing bench service')
-   const id=south?await state.settle():await state.mount(true,bill[0])
+   const id=south?await state.settle():await state.mount(true,bill[0]==='bench'?undefined:bill[0])
    if(!id)throw Error('No bench')
    const {bench,c,qa,service,inv}=state
    const events=[]
@@ -77,7 +93,9 @@ await withGame(out,async root=>{
    const route=JSON.stringify(bill.length?bill.slice(1,3):['wooden-spoon','blank'])
    c.select('player',id,route)
    if(!loaded)qa.test.seed('player',bill[4]??'wood',0)
-   qa.test.force(mode==='fail'?19:mode==='edge'?20:99)
+   const risk=bill[0]==='wall'?30:['solder','sewing','bench'].includes(bill[0])?10:20
+   qa.test.force(mode==='fail'?risk-1:mode==='edge'?risk:99)
+   if(!loaded&&bill[6])c.supply('player','extra',bill[6],'player',{parent:bench.unit,slot:'input'},'fixture')
    const supply=loaded?{}:c.supply('player','trial',bill[3]??'hardwood-blank','player',{parent:bench.unit,slot:'input'},'fixture')
    service.access(!south)
    const present=()=>{bench.draw();controls.arbitration.present(yaw,true);return controls.arbitration.service.current().interact?.id}
@@ -94,12 +112,14 @@ await withGame(out,async root=>{
    sedraQA.bench.draw()
    const c=chase.camera,normal=c.clone(),images={},stats={}
    const target=room.world(-20.759,51),eye=room.world(-26,56)
-   for(const view of ['normal','wide',...(['contact','bowl','half','delivered','paused','clearance'].includes(label)?['detail']:[])]){
+   const geometricDetail=label=>['contact','bowl','half','delivered','paused','clearance'].includes(label)||label.endsWith('-contact')
+   for(const view of ['normal','wide',...(geometricDetail(label)?['detail']:[])]){
     c.copy(normal)
     if(view==='wide'){
      c.position.set(eye[0],room.y+4,eye[1]);c.lookAt(target[0],room.y+1,target[1]);c.fov=74;c.updateProjectionMatrix()
     }
     if(view==='detail'){
+     kind=label.endsWith('-contact')?label.slice(0,-8):kind
      const sign=south?-1:1,at=room.world(-20.759,south?61.8:51.3),from=room.world(-20.759+sign*1.24,(south?61.8:51.3)+sign*1.64)
      c.position.set(from[0],room.y+(kind?2.02:1.49),from[1]);c.lookAt(at[0],room.y+(kind?.93:.8),at[1]);c.fov=kind==='router'?66:kind==='printer'?49:47;c.updateProjectionMatrix()
     }
@@ -145,6 +165,141 @@ await withGame(out,async root=>{
   await page.keyboard.press("Shift")
   await step(0)
   await capture('before')
+  if(trial===9){
+    const sizes=await page.evaluate(projected)
+    writeFileSync(resolve(target,'qualification.json'),JSON.stringify(sizes,null,2))
+    assert.equal(sizes.length,48)
+    assert.ok(sizes.every(row=>row.coverage>0&&row.level===0))
+    const rows=[]
+    for(const [index,b] of bills.entries()){
+      if(process.env.FAMILY&&b[0]!==process.env.FAMILY)continue
+      await page.evaluate(operate,{bill:b,index,mode:'detail'})
+      const log=async state=>{
+        const r=await page.evaluate(compare,{state,kind:b[0]})
+        rows.push(...r)
+        console.log('Delta',b[0],state,r.map(v=>[v.view,v.calls,v.triangles,v.mask.count,v.pair.max]))
+        writeFileSync(resolve(target,'pairs.json'),JSON.stringify(rows,null,2))
+      }
+      await log('intact')
+      await page.evaluate(()=>{sedraQA.repair=sedraQA.chip();sedraQA.step(0)})
+      await log('damaged')
+      await page.evaluate(()=>{const s=sedraQA;s.repair();s.step(100);s.start();s.step(50)})
+      await log('contact')
+      await capture(b[0]+'-contact')
+      const half=index<3?1530:index===6?480:120
+      await page.evaluate(n=>{sedraQA.step(n)},half-50)
+      await log('half')
+      await page.evaluate(n=>{sedraQA.step(n)},half)
+      await log('tray')
+      await page.evaluate(()=>{
+        const s=sedraQA,id=s.c.waiting('player',s.id)?.id
+        if(!id||s.c.collect('player',s.id,id).status!=='committed')throw Error('missing delivery')
+        s.step(0);s.stop()
+        const q={producer:'maker-detail',serial:s.inv.serial('maker-detail'),minute:720,actor:'player',expected:{},changes:[{id,kind:'move',place:{anchor:'away',offsite:true}}]}
+        const r=s.inv.commit({...q,expected:s.inv.preview(q).expected})
+        if(r.status!=='committed')throw Error('free hands '+r.reason)
+      })
+      await log('collected')
+    }
+    assert.ok(rows.every(r=>r.calls<=8&&r.triangles<=8000&&r.pair.max<=2&&(r.view==='H'?r.mask.count===0:r.mask.count>0)))
+    await page.close();continue
+  }
+  if(trial===7){
+    const signals=new Set()
+    for(const [index,b] of bills.entries()){
+      const trace=await page.evaluate(operate,{bill:b,index,mode:'sound'})
+      writeFileSync(resolve(target,b[0]+'-audio.json'),JSON.stringify(trace,null,2))
+      assert.ok(trace.samples.some(r=>r.peak===1))
+      signals.add(JSON.stringify(trace.samples[0].attack))
+      await capture(b[0])
+    }
+    assert.equal(signals.size,7)
+    await page.evaluate(operate,{bill:bills[1],index:1,mode:'destroy'})
+    await page.evaluate(operate,{bill:bills[3],index:3,mode:'silent'})
+    await page.evaluate(async()=>{
+      const s=sedraQA
+      const fetch=window.fetch
+      let unblock,received
+      const started=new Promise(r=>received=r)
+      const delay=new Promise(r=>unblock=r)
+      window.fetch=async(url,opts)=>{
+        if(!String(url).endsWith('/sewing-l0.glb'))return fetch(url,opts)
+        const response=await fetch(url)
+        received();await delay;return response
+      }
+      const pending=s.mount(true,'sewing')
+      await started
+      const id=await s.mount(true,'wall')
+      window.fetch=fetch;unblock();await pending
+      if(s.bench.id!==id||s.c.near(walk.p).filter(v=>v.id.includes('sedra-fixture')).length!==1)throw Error('stale completion')
+    })
+    await page.close();continue
+  }
+  if(trial===8){
+    await page.evaluate(async()=>sedraQA.mount(false))
+    await capture('south')
+    await key(true);await step(8);await key(false)
+    const result=await page.evaluate(groups)
+    writeFileSync(resolve(target,'groups.json'),JSON.stringify(result,null,2))
+    console.log(result.counts,result.variants)
+    for(const [kind] of bills){
+      await page.evaluate(k=>sedraQA.mount(true,k==='bench'?undefined:k),kind)
+      await capture(kind)
+    }
+    await page.close();continue
+  }
+  if(trial===6||trial===10){
+    const automatic=machines.some(b=>b[0]===kind),wall=kind==='wall'
+    const risk=automatic?20:wall?30:10,quality=50-risk/2,ticks=automatic?3060:wall?960:240
+    assert.deepEqual(await page.evaluate(()=>{const p=sedraQA.preview();return [p.failure,p.quality,p.waste]}),[risk,quality,waste])
+    if(wall&&mode==='success'){
+      await page.evaluate(()=>{const s=sedraQA,[x,z]=s.room.world(-20.759,51.35-.2+.275/Math.sqrt(2))
+        s.blocker=s.room.barriers.box(x,z,.02,.02,0,s.room.y+.875+.275/Math.sqrt(2),.02)
+        s.present()})
+      await key(true);await step(8);await key(false)
+      assert.equal(await page.evaluate(()=>sedraQA.events.some(e=>e.type==='started')),false)
+      await page.evaluate(()=>{const s=sedraQA
+        for(const cell of s.room.barriers.grid.cells.values())for(const w of s.blocker){const i=cell.indexOf(w);if(i>=0)cell.splice(i,1)}
+        s.present()})
+    }
+    await key(true);await step(8);await key(false);await step(42)
+    await capture('contact')
+    await step(ticks/2-50);await capture('half')
+    await step(ticks/2)
+    const state=await report('result')
+    const result=state.events.find(e=>e.type==='result')?.result
+    assert.ok(result)
+    assert.equal(state.events.filter(e=>e.type==='stroke').length,automatic?1:wall?16:4)
+    assert.equal(state.cues.filter(e=>e==='start').length,automatic?1:wall?16:4)
+    assert.equal(result.outcome,mode==='fail'?'failed':'made')
+    await capture('delivered')
+    if(mode==='fail'){
+      assert.equal(result.waste,wall?120:kind==='solder'?60:200)
+      assert.deepEqual(state.stock,wall?['steel-sheet']:kind==='solder'?['battery-pack']:[])
+    }else{
+      assert.equal(result.quality,quality);assert.equal(result.waste,waste)
+      assert.deepEqual(state.stock,[product])
+      await step(50);await key(true);await step(8);await key(false);await step(12)
+      const item=result.item
+      assert.deepEqual(await page.evaluate(item=>{const {inv,c,id,bench}=sedraQA;return [inv.get(item)?.holder,c.collect('player',id,item).status,inv.contents(bench.unit).length]},item),['player','refused',0])
+      await capture('after')
+      if(trial===10){
+        const expected=await page.evaluate(product=>{
+          const s=sedraQA,p=s.c.result(product)
+          s.effects=[]
+          s.c.registerVessel({id:'target',use:p.use,on:p.effect.on,read:()=>({open:true,point:s.bench.point}),mix:e=>s.effects.push(e.effect)})
+          return p.effect
+        },product)
+        await step(30)
+        await page.mouse.move(640,360);await page.mouse.down();await step(8);await page.mouse.up()
+        assert.deepEqual(await page.evaluate(()=>sedraQA.effects),[expected])
+        reload=true;await page.reload({timeout:90000});await boot()
+        assert.deepEqual(await page.evaluate(item=>{const s=sedraQA;return [s.inv.get(item)?.holder,s.c.product(item)?.uses]},item),['player',quality-1])
+        await capture('restored')
+      }
+    }
+    await page.close();continue
+  }
   if(mode){
     const state=()=>page.evaluate(()=>{
       const {bench,c,inv,qa,events,id,cues}=sedraQA
@@ -340,6 +495,13 @@ await withGame(out,async root=>{
   await page.close()
   }
   }
+  }catch(error){
+    console.error(error)
+    failures.push(error)
+    for(const p of browser.contexts())await p.close()
+  }
+  }
+  if(failures.length)throw failures[0]
  }finally{
   try{await browser?.close()}finally{if(server.exitCode===null&&server.signalCode===null){const end=once(server,'exit');server.kill();await end}}
  }

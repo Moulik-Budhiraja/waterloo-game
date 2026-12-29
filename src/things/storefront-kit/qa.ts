@@ -19,8 +19,8 @@ export function controls(ctx:Context,l:Layout,views:ReturnType<typeof import('./
   function inspect(){
     const d=panel(),obj=d.parts![0]
     return {key,parts:[...fixed,...moving].map(p=>p.id),mounts,base:l.b.base,width:e.length,u:e.door!.t-e.length/2,
-      q:d.open,yaw:obj.rotation.y-d.yaw,banks:banks().length,leaf:+obj.visible+Number(model().bank?.visible),
-      room:ctx.rooms.live.get(l)?.group.visible,hinge:obj.position.toArray(),matrix:obj.matrixWorld.toArray()}
+      q:d.open,yaw:obj.rotation.y-d.yaw,banks:banks().length,leaf:+obj.visible+Number(model().bank?.visible??false),
+      room:ctx.rooms.live.get(l)?.group.visible??null,hinge:obj.position.toArray(),matrix:obj.matrixWorld.toArray()}
   }
   function snapDoor(q:number){
     if(!(q>=0&&q<=1)||banks().length!==1)throw Error('Invalid door pin or missing provider')
@@ -219,7 +219,8 @@ export function controls(ctx:Context,l:Layout,views:ReturnType<typeof import('./
   return {aim,grip,interaction:()=>interaction.splice(0),rejections:()=>rejected.slice(),hostFixture:assemble,visit,condition,restore,advance,restart:pending.start,fault:pending.stop,
     coating:arch().coatShopGlass,renderFixture,
     prepare:()=>({key}),ready,target:():[number,number,number]=>[e.x,l.b.base+1.45,e.z],
-    observe:inspect,dispose:()=>{restore();if(model()?.panels[0]?.parts)reset()},reset,install:ready,inspect,contact,snapDoor,swap,
+    observe:()=>model()?.panels[0]?.parts?.[0]?inspect():{key,loaded:false},
+    dispose:()=>{restore();if(model()?.panels[0]?.parts)reset()},reset,install:ready,inspect,contact,snapDoor,swap,
     isolate:contribution,contribution,pin:snapDoor,pose:()=>ctx.camera.clone(),
     stress:()=>stress(graphics.get(ctx.gfx)!.renderer,arch().displayGlass,ctx.signal),
     census,consumer,overlap:views.stats,forceLevel:views.force,refresh:views.sync,

@@ -2,6 +2,10 @@ import {existsSync,readdirSync,readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {readAsset} from '../../../src/things/asset-pipeline/index.ts'
 import {recipes,loose} from './rebuild.mjs'
+import {solids} from '../../../src/things/crafting-interface/solids.ts'
+import {inserts} from '../../../src/things/laser-cutting-and-cnc/exports.ts'
+import {routers} from '../../../src/things/laser-cutting-and-cnc/routerAssets.ts'
+import {exportsByKind} from '../../../src/things/makerspace-equipment/exports.ts'
 
 export const things='assets/things/'
 const folders=p=>existsSync(p)?readdirSync(p,{withFileTypes:true}).filter(d=>d.isDirectory()).map(d=>d.name).sort():[]
@@ -20,7 +24,7 @@ function familyScript(item,model,inputs){
   if(names.length===1)return names[0]
   switch(item){
     case 'animal-rigs-and-locomotion':case 'bar-counters-and-taps':
-    case 'checkout-counters-and-tills':case 'toys-and-kids-items':return 'build.py'
+    case 'checkout-counters-and-tills':case 'dog-breeds':case 'toys-and-kids-items':return 'build.py'
     case 'home-electronics':return ['tube','compact','full','standing'].includes(model)?'sets.py':'devices.py'
     case 'storefront-kit':return model==='lester'?'lester.py':'families.py'
   }
@@ -50,13 +54,25 @@ export function published(root='public',tools='tools/things'){
 export function itemExports(tools='tools/things'){
   const groups=JSON.parse(readFileSync(new URL('./item-exports.json',import.meta.url)))
   const entries=[]
-  for(const [source,variants] of Object.entries(groups)){
+  function register(source,paths){
     const script=join(tools,source),base=things+source.split('/')[0]+'/'
     if(!existsSync(script))throw Error('Missing item exporter '+script)
+    for(const path of paths)entries.push([base+path,script,'item'])
+  }
+  // These exporters already write the runtime inventory alongside the models.
+  register('crafting-interface/solids.py',Object.values(solids).map(id=>id+'.glb'))
+  for(const [source,models] of [
+    ['makerspace-equipment/machines.py',exportsByKind],
+    ['laser-cutting-and-cnc/inserts.py',inserts],
+    ['laser-cutting-and-cnc/routers.py',routers]
+  ])register(source,Object.entries(models).flatMap(([name,files])=>Object.keys(files).map(file=>name+'/'+file)))
+  for(const [source,variants] of Object.entries(groups)){
+    const paths=[]
     for(const [variant,names] of Object.entries(variants))for(const name of names.split(' ')){
-      if(variant==='single')entries.push([base+name+'.glb',script,'item'])
-      else for(const level of [0,1,2])entries.push([base+name+'/'+variant+'-l'+level+'.glb',script,'item'])
+      if(variant==='single')paths.push(name+'.glb')
+      else for(const level of [0,1,2])paths.push(name+'/'+variant+'-l'+level+'.glb')
     }
+    register(source,paths)
   }
   return entries
 }

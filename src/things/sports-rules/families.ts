@@ -131,7 +131,11 @@ function endPeriod(r:Ruleset,s:State):State{
   const win=leader(s)
   if(win)return settle(s,'final',win)
   if(r.draw)return settle(s,'final','draw')
-  if(r.overtime&&!(s.overtime&&r.overtime.once))return startPeriod(r,{...s,overtime:{...s.score}},r.overtime.ms??null)
+  if(r.overtime&&!(s.overtime&&r.overtime.once)){
+    const extra={...s,overtime:{...s.score}}
+    if(r.overtime.rest)return {...extra,phase:'break',clock:r.overtime.rest,begun:false,stopped:null}
+    return startPeriod(r,extra,r.overtime.ms??null)
+  }
   if(r.shootout)return {...s,phase:'dead',clock:null,begun:false,ready:s.at,stopped:null,ball:'a',
     shootout:pair(()=>({taken:0,made:0}))}
   return settle(s,'final','draw')
@@ -149,6 +153,15 @@ export function cross(r:Ruleset,s:State):State{
     return {...s,phase:'dead',stopped:s.at,ready:s.at+waits.restart,ball,shot:null}
   }
   if(s.clock===0){
+    if(s.phase==='break'&&s.overtime&&r.overtime?.rest){
+      const full=r.overtime.skaters===undefined?r.players[1]:r.overtime.skaters+1
+      const line={...s.line}
+      for(const k of names){
+        const all=[...line[k].active,...line[k].bench]
+        line[k]={active:all.slice(0,full),bench:all.slice(full)}
+      }
+      return startPeriod(r,{...s,line},r.overtime.ms??null)
+    }
     if(s.phase==='break')return r.family==='possession'?startPeriod(r,s,r.periods!.ms):nextPart(r,s)
     if(s.flight)return {...s,phase:'dead',stopped:s.at,closing:s.at+waits.flight}
     return endPeriod(r,s)
@@ -218,7 +231,7 @@ export function reduce(r:Ruleset,s:State,e:PlayEvent):State|Refusal{
 }
 function happens(r:Ruleset,s:State,e:PlayEvent):State|Refusal{
   const {data={}}=e,refused=closed(s)?'late' as const:'invalid' as const
-  const side=sideOf(s,e.actor)
+  const side=sideOf(s,e.actor)??(s.shootout&&r.shootoutGoal?names.find(k=>s.line[k].bench.includes(e.actor)):undefined)
   if(over(s.phase))return 'late'
   if(e.kind==='ready')return s.phase==='dead'&&!s.throws&&s.closing===null&&s.ready>s.at?{...s,ready:s.at}:refused
   if(!side||s.out.includes(e.actor))return refused
@@ -233,6 +246,7 @@ function happens(r:Ruleset,s:State,e:PlayEvent):State|Refusal{
     const win=sudden?a.taken===b.taken&&a.made!==b.made?a.made>b.made?'a':'b':null:
       a.made>b.made+left('b')?'a':b.made>a.made+left('a')?'b':null
     const after:State={...s,shootout,ball:other(side)}
+    if(win&&r.shootoutGoal)return settle({...after,score:{...after.score,[win]:after.score[win]+1}},'final',win)
     return win?settle(after,'final',win):after
   }
   switch(e.kind){

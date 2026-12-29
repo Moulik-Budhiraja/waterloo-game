@@ -31,7 +31,7 @@ function ride(r:Resident){
   const [x,z]=local(q.x,q.z,q.a,u,v)
   r.x=x;r.z=z;r.y=q.y+deck+u*q.grade+(driver?.495:.044);r.a=q.a+heading
 }
-export type Guidance={inLift?:boolean,x:number,y:number,z:number,a:number,phase:number,moving:number,running?:number
+export type Guidance={inLift?:boolean,carried?:boolean,x:number,y:number,z:number,a:number,phase:number,moving:number,running?:number
   /** What the guide has them doing, when it is not a walk. They still move with a walking figure's legs. */
   action?:string
   /** Poses the arms after the walk has posed the body. */
@@ -150,19 +150,20 @@ export class Crowd {
     }
   }
   /** Bodies that wear something for their work, by number. */
-  readonly uniforms=new Map<number,{role:number,palette:number}>()
+  readonly uniforms=new Map<number,{role:number,palette:number,fitted?:boolean}>()
   outfit(r:Resident){
     const uniform=this.uniforms.get(r.id)
     if(uniform)return uniform.role
     const kind=r.usualAction??r.action,id=r.id
     if(kind==='counter')return 5+id%2
     if(r.terrace!==undefined||kind==='seated'||kind==='study'||kind==='dining')return [1,3,4,1,3][id%5]
-    if(r.route&&id<8)return [1,3,2,0,2,3,1,4][id]
+    if((r.route||this.guidance.has(id))&&id>=0&&id<8)return [1,3,2,0,2,3,1,4][id]
     return (id*7+Math.floor(id/3))%5
   }
   appearance(role:number,id:number){
     const rng=random(65376+role*723+id*131)
     const own=Math.floor(rng()*20),palette=this.uniforms.get(id)?.palette??own
+    if(this.uniforms.get(id)?.fitted)return {palette,scale:1,width:1}
     const scale=(role===1||role===2||role===6?.866:.913)+rng()*.115
     return {palette,scale,width:1+(rng()-.51)*.12}
   }
@@ -384,7 +385,7 @@ export class Crowd {
       if((m||s.action==='talk')&&paused)s.a=Math.atan2(dx,dz)
       const running=(this.flee.get(s.id)??0)>p.elapsed
       const q={x:s.x,y:s.y,z:s.z,heading:s.a,elapsed,phase,moving:paused?0:m?.moving||0,land:0,vy:0,grounded:true,running:+running}
-      if(guided){q.phase=guided.phase;q.moving=guided.moving;q.running=guided.running??0}
+      if(guided){q.grounded=!guided.carried;q.phase=guided.phase;q.moving=guided.moving;q.running=guided.running??0}
       if(s.evacuating){q.phase=elapsed*6;q.moving=1}
       if(f){q.phase=f.phase;q.moving=f.speed;q.running=+(f.mode==='run'||f.mode==='fight')}
       npc.pose(q,m?(x,z)=>plan.floor(x,z):()=>s.y,!!this.detailAt?.(s.x,s.z)||d<19,f||guided?'walk':s.action,!f&&s.terrace!==undefined)
@@ -409,7 +410,7 @@ export class Crowd {
       if(walking)this.footing?.pose(s,npc)
       if(m&&d<42)this.dogs.show(this.phys,npc,m,hour,p.elapsed,occupied,this.mobile,
         f?.dog&&character(s.id).protective&&f.mode!=='return'?p:undefined)
-      npc.footShade.visible=d<52&&!s.seat&&f?.mode!=='down'
+      npc.footShade.visible=!guided?.carried&&d<52&&!s.seat&&f?.mode!=='down'
     }
   }
 }

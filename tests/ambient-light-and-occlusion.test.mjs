@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {directions,diffuse,integrate,contact} from '../src/things/ambient-light-and-occlusion/index.ts'
 import {hierarchy} from '../src/things/ambient-light-and-occlusion/trace.ts'
-import {bindMaterial,uniforms,substrateBytes} from '../src/things/ambient-light-and-occlusion/shader.ts'
+import {bindMaterial,uniforms,substrateBytes,substrates} from '../src/things/ambient-light-and-occlusion/shader.ts'
 import {Graphics} from '../src/graphics.ts'
 import {WorldFinishes} from '../src/things/material-library/world.ts'
 import {separation,moving} from '../src/things/ambient-light-and-occlusion/motion.ts'
@@ -74,8 +74,10 @@ test('pose bins forget the previous feet on the next draw',()=>{
   map.dispose()
 })
 test('exteriors, interiors and ground share substrate layers and retain the two-page memory budget',()=>{
-  assert.equal(substrateBytes,8388600)
+  assert.equal(substrateBytes,4194300)
   assert(2*width*height*8+substrateBytes<=32000000)
+  const large=new T.Texture({width:1024,height:1024})
+  assert.throws(()=>substrates({textures:{gravel:large,earth:large,cement:large}}),/Mismatched ground layers/)
   for(const active of [false,true])for(const kind of ['built','rooms','fields']){
     const finishes=new WorldFinishes(),gfx={textures:{},air:{uniforms:{}},followMask:{},finishes}
     const m=Graphics.prototype.material.call(gfx,kind==='fields'?{}:undefined,kind==='rooms'?{uniforms:{}}:undefined)
@@ -87,6 +89,10 @@ test('exteriors, interiors and ground share substrate layers and retain the two-
     }
     const original=compile(),release=bindMaterial(m,uniforms(),false),packed=compile()
     assert.match(packed,/uniform highp sampler2DArray ambientSoil;/)
+    // The other three surfaces share the finish array with bark, even
+    // without ambient light. Never duplicate those layers in ambientSoil.
+    for(let i=0;i<4;i++)assert(packed.includes(`texture(finishMaps,vec3(p,${i}.))`))
+    assert(!packed.includes('texture(ambientSoil,vec3(p,3.))'))
     const names=['streetTex','earthTex','stoneTex','clothTex','tableTex','terrazzoTex']
     for(const [i,name] of names.entries()){
       const call=`texture2D(${name},`
@@ -151,7 +157,7 @@ test('superseded draw cancels a queued surface extraction before dispatch',async
 })
 
 import {filtered,probeRay,reflected,legacyFilm} from '../src/things/ambient-light-and-occlusion/probe.ts'
-import {controls as probeControls} from '../src/things/ambient-light-and-occlusion/diagnostics.ts'
+import {controls as probeControls,replayState} from '../src/things/ambient-light-and-occlusion/diagnostics.ts'
 import {volume,volumeEnd,detail,district} from '../src/things/ambient-light-and-occlusion/volume.ts'
 import {scenery} from '../src/things/ambient-light-and-occlusion/scenery.ts'
 import {snapshot} from '../src/things/ambient-light-and-occlusion/scene.ts'
@@ -251,4 +257,14 @@ test('a sliding leaf and its frame follow the parent without waiting for a yaw c
   parent.position.z=30
   assert.equal(leaves([pane],p,u).size,0)
   assert.equal(u.probeDoorCount.value,0)
+})
+
+test('ambient replay distinguishes lighting changes from elapsed worker time',()=>{
+  const snapshot={generation:3,revision:2,pending:false,bytes:512,failure:'',cost:25,stages:{cast:12},started:1.1}
+  const a=replayState(snapshot)
+  assert.deepEqual(a,replayState({...snapshot,cost:76,stages:{cast:51},started:1.4}))
+  assert.equal(snapshot.stages.cast,12)
+  for(const change of [{generation:4},{revision:3},{pending:true},{failure:'timeout'},{bytes:1024}]){
+    assert.notDeepEqual(a,replayState({...snapshot,...change}))
+  }
 })

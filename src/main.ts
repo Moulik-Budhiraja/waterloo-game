@@ -1,3 +1,4 @@
+import {classifiedsQA} from './things/classifieds-and-marketplace/registry.ts'
 import {labs as timetableLabs} from './things/grt-network-and-timetables/thing.ts'
 import {labs as grtLabs} from './things/grt-bus-fleet/thing.ts'
 import {checkoutCase} from './things/checkout-counters-and-tills/view.ts'
@@ -36,6 +37,7 @@ import {copy,english,fixed,phrase} from './things/localized-text-system/screen.t
 import {presentDetail} from './things/level-of-detail/thing.ts'
 import {beforeServicePhysics} from './things/offscreen-city-simulation/thing.ts'
 import {cityServicesQA} from './things/offscreen-city-simulation/qa.ts'
+import {groupQA} from './things/group-walking-and-formations/thing.ts'
 import {navigationQA,navigationTraffic} from './things/navigation/thing.ts'
 import {worlds,roomPoint} from './things/environment-state/geometry.ts'
 import {environmentQA,readers} from "./things/environment-state/thing.ts"
@@ -65,6 +67,7 @@ import {ephemerisQA} from './things/sun-moon-ephemeris/thing.ts'
 import {createView,views} from './things/sun-moon-ephemeris/live.ts'
 import {timetableQA} from './things/uw-course-timetable/qa.ts'
 import {clockQA,bridge,links} from './things/game-clock/thing.ts'
+import {probes as resultsProbes} from './things/simulated-local-sports-results/qa.ts'
 import {mantleTests} from './things/ledge-grab-and-mantle/thing.ts'
 import {jumpTests} from './things/jump-and-landing/thing.ts'
 import {staminaTests} from './things/sprint-and-stamina/thing.ts'
@@ -409,7 +412,7 @@ async function start(){
       bag!==undefined?{owner:'bag',id:String(bag),kind:'satchel',hands:1}:
       life.product?{owner:'life',id:life.product,kind:'food',hands:life.hands.plate?2:1}:
       life.reading?{owner:'life',id:String(life.reading.id),kind:'reading',hands:1}:
-      account.picnic?.bag?{owner:'picnic',id:'picnic',kind:'picnic',hands:1}:undefined)
+      account.picnic?.bag?{owner:'picnic',id:'picnic',kind:'picnic',hands:1}:city.referenceHands?.())
     reconcile(a,support,support?.seat??life.bench?.key??(chair?[chair.x,chair.y,chair.z].join('/'):undefined),hands,{
       duty:!!run,shift:day.owner==='driver',receipt:!!account.custody,down:city.out,injured:city.out,
       moving:!!(city.passage?.passengerSpeed||drive.speed||cycles.speed||train?.state.speed||fleet.moving||run),household:homes.busy||homes.carrying,
@@ -778,7 +781,7 @@ async function start(){
   const events:unknown[]=[]
   let current=waterloo.value
   hud.lift=lift
-  lift.filter=e=>{if(!controls.filter)return false;controls.filter(e);return true}
+  lift.filter=e=>{if(city.classifieds?.key(e))return true;if(!controls.filter)return false;controls.filter(e);return true}
   if(run)run.clock.sample=seconds=>bridge(city)?.api.sampleDuty(seconds)
   navigationTraffic.set(crowd,traffic)
   residentWorlds.set(crowd,{traffic,care:pets.s})
@@ -1501,6 +1504,11 @@ async function start(){
     },
     get animals(){return behaviourLabs.get(city)?.api},
     get perception(){return perceptionWorlds.get(city)},
+    get datingQA(){
+      const qa=city.dating?.qa
+      const resident=residentQA(city,camera,render,()=>{freeze=true},async()=>{host.stop();await host.start()})
+      return qa&&{...qa,pin:resident?.pin,renderPair:resident?.renderPair,reload:()=>location.reload()}
+    },
     get messagingQA(){
       const qa=city.devices.conversations?.qa
       const resident=residentQA(city,camera,render,()=>{freeze=true},async()=>{host.stop();await host.start()})
@@ -1552,8 +1560,10 @@ async function start(){
     get pickupQA(){return pickupQA.get(city)},
     get gripQA(){return gripQA(city,render)},
     get meleeQA(){return city.melee?.qa},
+    get classifiedsQA(){return classifiedsQA.get(city)},
     get inventoryQA(){return inventoryQA(city,render)},
     get clockQA(){return clockQA(city)},
+    get resultsQA(){return resultsProbes.get(city)},
     get timetableQA(){return timetableQA(city,camera,render)},
     get ephemerisQA(){return ephemerisQA(city)},
     get reachQA(){return reachLabs.get(p)},
@@ -1567,6 +1577,7 @@ async function start(){
     get settingsQA(){return settingsQA(city)},
     audioQA:audioQA(sound,p,()=>rooms.active,()=>chase.yaw,go,update,render,v=>audioFixture=v,async()=>{sound.enable(false);host.stop();await host.start()}),
     get cityServices(){return cityServicesQA.get(city)},
+    get groupQA(){return groupQA.get(crowd)},
     get navigation(){return navigationQA.get(crowd)},
     get junctionQA(){return junction(city)?.qa},
     streaming:areaControls(session),

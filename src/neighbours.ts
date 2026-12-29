@@ -108,6 +108,7 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
     const choices:import('./things/localized-text-system/city.ts').Choice[]=thanks?[option(words('neighbours.choice.goodbye'),()=>city.close()) ]:
       [choice(fixed('neighbours.button.how-s-it-going'),ask),option(words('neighbours.choice.goodbye'),()=>city.close())]
     city.numbers?.topic('p0003',choices,valid)
+    city.dating?.topic('p0003',choices,eligible)
     city.show(words('neighbours.page.nora'),
       thanks?words('neighbours.dialogue.thanks-for-getting-those-books-to-ivo'):
       felt??words('neighbours.dialogue.hi-nice-to-see-you'),choices)

@@ -15,9 +15,7 @@ export {programme,type StreamEnd} from './programme.ts'
 import {Variations,sprite,type Takes} from './variations.ts'
 export type {Takes,Take,Occurrence} from './variations.ts'
 
-// Exact pending catalogue allowed by the isolated-view migration gate only.
-// This exception cannot grant a lease or change verifyRights or production pack.
-const migration='352b79ff00633cb6fae2f0b86e4904005a3e479110b1e156d42dbc2de12b0847'
+import {migration} from './migration.ts'
 type Immutable<T>={readonly [K in keyof T]:Immutable<T[K]>}
 export type Credit=Immutable<typeof rows[number]>
 export type Delivery=Immutable<Omit<typeof manifest.deliveries[number],'expires'|'loop'|'aliases'> & {

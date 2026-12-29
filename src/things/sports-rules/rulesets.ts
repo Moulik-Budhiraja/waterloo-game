@@ -40,8 +40,8 @@ export type Ruleset=Readonly<{
   /** Turns of each person, and whether the lower total wins. */
   turns?:number,low?:boolean
   /** The winner of a tie: another period, first to a number of points, a shootout or nobody. */
-  overtime?:Readonly<{ms?:number,target?:number,skaters?:number,once?:boolean}>
-  shootout?:number
+  overtime?:Readonly<{ms?:number,target?:number,skaters?:number,once?:boolean,rest?:number}>
+  shootout?:number,shootoutGoal?:boolean
   draw?:boolean
   fouls?:Readonly<{
     /** Shooting fouls give free throws worth the attempt. */

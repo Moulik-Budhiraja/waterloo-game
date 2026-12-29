@@ -136,7 +136,7 @@ export default {
       const contact=()=>literal(name??copy('messaging-backend.contacts.former'))
       const lines=s.history(a,group?to:pair(a,to),before)
       const buttons:Button[]=[]
-      const send=(intent:'location'|'collection')=>{act(to,'send',{intent});thread(to)}
+      const send=(intent:'preference'|'location'|'collection')=>{act(to,'send',{intent});thread(to)}
       if(entry||group?.post){
         if(collection(to,a,clock.now().instant))buttons.push(option(words('messaging-backend.choice.where-should-i-pick-up-the-books'),()=>send('collection')))
         const q=[...lines].reverse().find(l=>s.choices(a,l.id).length)
@@ -170,17 +170,20 @@ export default {
             sendChange('Withdraw from plan','withdraw')
           }
         }
+        if(group?.kind==='match')buttons.push(option(ref('messaging-backend.message.body',{body:literal('Ask about favourite activities')}),()=>send('preference')))
         if(entry)buttons.push(option(words('messaging-backend.choice.where-are-you'),()=>send('location')))
         buttons.push(option(words('city.dialog.text'),()=>compose(to)))
         const offer=meeting()
-        if(offer&&!lines.some(l=>l.plan?.hold||l.plan?.seats.some(v=>v.status==='booked')))
+        if(group?.kind!=='match'&&offer&&!lines.some(l=>l.plan?.hold||l.plan?.seats.some(v=>v.status==='booked')))
           planButton(group?'Invite group here in 30 min':'Invite here in 30 min',{offer})
       }
       for(const l of lines)if(l.status==='queued')buttons.push(option(ref('messaging-backend.thread.cancel',{body:literal(l.body)}),()=>{act(to,'cancel',{message:l.id});thread(to)}))
       if(lines.length===50)buttons.push(option(words('messaging-backend.choice.older'),()=>thread(to,lines[0].id)))
       if(before)buttons.push(option(words('messaging-backend.choice.newest'),()=>thread(to)))
       if(group)buttons.push(option(ref('messaging-backend.message.body',{body:literal('Leave '+group.name)}),()=>{
-        act(to,'leave',{});open()
+        if(group.kind==='match')s.unmatch(a,to)
+        else act(to,'leave',{})
+        open()
       }))
       buttons.push(option(words('phone.home.back'),open))
       const text=lines.map(l=>{
@@ -254,7 +257,7 @@ export default {
         }
       },release:()=>release()
     }:undefined
-    const app={open,unread:()=>active()?s.unread(a):0,qa}
+    const app={open,thread,unread:()=>active()?s.unread(a):0,qa}
     devices.conversations=app
     ctx.onCleanup(()=>{
       if(devices.conversations===app)devices.conversations=undefined

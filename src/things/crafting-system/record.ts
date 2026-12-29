@@ -15,7 +15,7 @@ export type Evidence=Attempt&{
   phase:'terminal',outcome:'made'|'failed',before:number,points:number,grade:string,
   used:string[],waste:number,item?:string,lost?:string,operation?:string,
   // Parts still whole inside the result, and theft cases that came with the stock.
-  kept?:string[],claims?:string[]
+  kept?:string[],claims?:string[],drawing?:string
 }
 // Everything a machine needs to finish by itself after the worker leaves.
 export type Deposit=Attempt&{phase:'setup',plan:Plan,tools:string[],run:number,failure:number,store:{unit:string,slot:string},compartment?:string}
@@ -46,6 +46,7 @@ function checkCause(e:Cause){
     check(integer(e.run,1)<=86400&&integer(e.failure)<=100&&valid(store.unit)&&valid(store.slot)&&(e.compartment===undefined||valid(e.compartment)))
     return
   }
+  check(e.drawing===undefined||valid(e.drawing))
   check(e.phase==='terminal'&&valid(e.grade));integer(e.before);integer(e.waste)
   check(e.before<=100&&e.points===award(e.before,e.outcome==='made')&&texts(e.used))
   check((e.kept===undefined||texts(e.kept))&&(e.claims===undefined||texts(e.claims)))

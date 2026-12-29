@@ -113,6 +113,20 @@ test('sparse records span 73 distinct pages and separate stacked levels without 
     assert.equal(data[base]*256+data[base+1]-32768,i-36-Number(i>36))
     assert.equal(data[4*((Math.floor(i/15)*66+1)*1024+i%15*66+1)+1],255)
   }
+  const edge=Object.values(s.cells).find(c=>c.x===-36*16+.125)
+  edge.pool='puddle'
+  edge.crack={x:edge.x,z:edge.z,yaw:Math.PI}
+  map.publish(s)
+  const image=stage.uniforms.swLocal.value.image
+  assert.equal(image.height,2048)
+  assert.equal(map.bytes(),2*data.length)
+  assert.deepEqual(image.data.subarray(0,data.length),data)
+  const strike=data.length+4*(1024+1)
+  assert.deepEqual([...image.data.subarray(strike,strike+4)],[128,128,128,255])
+  delete edge.crack
+  map.publish(s)
+  assert.equal(image.data.subarray(data.length).some(Boolean),false)
+  assert.deepEqual(image.data.subarray(0,data.length),data)
   map.stop();assert.equal(map.bytes(),0)
 })
 

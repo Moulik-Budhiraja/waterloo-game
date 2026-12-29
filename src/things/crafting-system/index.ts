@@ -21,7 +21,7 @@ export type Actor={read:()=>Body|undefined,hold?:(plan:Plan)=>Hold|undefined,fee
 export type Known='hidden'|'seen'|'known'
 // Who has learned what. A token lets one attempt run at something not yet known.
 export type Knowledge={read:(actor:string,product:string)=>Known,allow?:(actor:string,token:string,route:string)=>boolean,spend?:(actor:string,token:string)=>void}
-export type Silhouette=Readonly<{status:'seen',silhouette:string,product?:undefined,route?:undefined,plan?:undefined,reason?:undefined}>
+export type Silhouette=Readonly<{status:'seen',silhouette:string,outline?:symbol,product?:undefined,route?:undefined,plan?:undefined,reason?:undefined}>
 type Unit=Plan['units'][number]
 // One accessible piece of stock. It is taken when this actor stole it and forbidden when they have no right to use it.
 export type Eligible=Readonly<{unit:View,right:'own'|'taken'|'none'}>
@@ -183,12 +183,40 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
     if(v.owner===actor||v.grants?.some(g=>g.actor===actor&&g.uses.includes('convert')&&(g.end===undefined||minute()<g.end)))return 0
     if(v.thefts?.length&&inventory.history(v.id).some(e=>e.actor===actor&&e.terms.changes.some(c=>c.kind==='take'&&v.thefts!.includes(c.case!))))return 1
   }
+  // External hand work uses the same stance, equipment guard and stock paths.
+  const studies=new Map<string,{actor:string,unit:string,tool:string}>()
+  function samples(actor:string,station:string){
+    live()
+    const s=stations.get(station)?.value
+    if(!s||stance(actor,s))return []
+    return [...new Set([...inventory.held(actor),...inventory.contents(s.input.unit),...inventory.at(s.place.anchor)])]
+      .filter(v=>products.has(v.def.kind)&&access(actor,s,v)!==undefined&&mayConvert(v,actor)===0)
+  }
+  function reserveStudy(actor:string,station:string,unit:string,capability:string){
+    live()
+    const s=stations.get(station)?.value,v=samples(actor,station).find(u=>u.id===unit)
+    if(!s||!v||delivering||studies.has(station)||[...studies.values()].some(h=>h.actor===actor||h.unit===unit)||
+      [...jobs.values()].some(j=>j.plan.actor===actor||j.plan.station===station||units(j.plan).includes(unit))||
+      state.machines.some(m=>m.deposit.station===station||units(m.deposit.plan).includes(unit)))return
+    const tool=s.tools.find(t=>t.capability===capability&&t.level>=1&&!lent(s,t.id)&&(!t.powered||sampled(s,actor)?.power))
+    if(!tool)return
+    const guard=s.guard?.(actor,key('study',unit,v.revision))
+    if(typeof guard==='string')return
+    const lease={actor,unit,tool:tool.id}
+    studies.set(station,lease)
+    function valid(){
+      return studies.get(station)===lease&&stations.get(station)?.value===s&&
+        samples(actor,station).some(u=>u.id===unit&&u.revision===v!.revision)
+    }
+    return {valid,contact:()=>valid()&&(!guard||guard.contact()),
+      release(){if(studies.get(station)===lease){studies.delete(station);guard?.release()}}}
+  }
   function stock(actor:string,s:Station,all=false){
     const rank=['common','uncommon','rare'],busy=new Set([...[...jobs.values()].filter(j=>j.status==='working').map(j=>j.plan),...state.machines.map(m=>m.deposit.plan)].flatMap(units))
     const rows:{v:View,m:Material,order:(number|string)[],right?:0|1}[]=[]
     for(const v of new Set([...inventory.held(actor),...inventory.contents(s.input.unit),...inventory.at(s.place.anchor)])){
       const m=materials.get(v.def.kind)?.value
-      if(!m||busy.has(v.id)||!all&&steward?.refuse?.(v))continue
+      if(!m||busy.has(v.id)||[...studies.values()].some(h=>h.unit===v.id)||!all&&steward?.refuse?.(v))continue
       const where=access(actor,s,v)
       if(where===undefined)continue
       const right=mayConvert(v,actor)
@@ -259,7 +287,8 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
   // One tool shared by two benches serves one of them at a time.
   function lent(s:Station,id:string){
     if(!s.tools.find(t=>t.id===id)?.exclusive)return false
-    return [...jobs.values()].some(j=>j.plan.station!==s.id&&j.tools.includes(id))||state.machines.some(m=>m.deposit.station!==s.id&&m.deposit.tools.includes(id))
+    return [...studies].some(([station,h])=>station!==s.id&&h.tool===id)||
+      [...jobs.values()].some(j=>j.plan.station!==s.id&&j.tools.includes(id))||state.machines.some(m=>m.deposit.station!==s.id&&m.deposit.tools.includes(id))
   }
   function preview(actor:string,station:string,route:string,pins:Record<string,string>={},token?:string,shared?:ReturnType<typeof stock>):Preview{
     live();visits++
@@ -296,6 +325,7 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
     const running=here.length+loaded.filter(m=>!here.some(j=>j.id===m.id)).length
     const deposit=s.rental&&!rentals?.held(actor,station)?s.rental.cents:undefined
     const reason=stance(actor,s)??(!now?'unavailable':!now.open?'closed':!now.permitted?'permission':deposit!==undefined?'rental':!r.families.includes(s.family)?'station':
+      studies.has(station)||[...studies.values()].some(h=>h.actor===actor)||
       [...jobs.values()].some(j=>j.plan.actor===actor)||state.machines.some(m=>m.deposit.actor===actor&&m.deposit.discipline===r.discipline)||running>=s.slots||tools.some(t=>reserved.has(t.id)||lent(s,t.id))?'busy':
       !allowed(p,chosen.map(u=>byId.get(u.id)!.m))?'prohibited':missing.length?'tools':shortages.length?options(false).some((list,i)=>!picked[i]&&list.length)?'authority':'stock':
       hands?'hands':mass<p.def.mass?'mass':!r.machine||Number.isInteger(run)&&run>=1&&run<=86400?room(s,p,actor):'run')
@@ -304,8 +334,10 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
       ...(deposit===undefined?{}:{deposit}),points:row.points,skill,failure,
       quality:q,grade:grade(q),waste:Math.max(0,mass-p.def.mass),loss:r.slots.find(x=>x.id===r.loss)!.name}
     if(reason)return freeze({status:'blocked' as const,reason,...base})
-    const plan:Plan={actor,station,product:p.id,route,beneficiary:actor,units:chosen,versions:[entry.version,recipe.version],...(token?{experiment:token}:{}),
-      terms:JSON.stringify([base.tools,failure,q,row.next,run,stolen])}
+    const process=s.process?.({actor,station,product:p.id,route,units:chosen.map(u=>u.id)})
+    if(process&&'reason' in process)return freeze({status:'blocked' as const,reason:process.reason,...base})
+    const plan:Plan={actor,station,product:p.id,route,beneficiary:process?.beneficiary??actor,units:chosen,versions:[entry.version,recipe.version],...(token?{experiment:token}:{}),
+      terms:JSON.stringify([base.tools,failure,q,row.next,run,stolen,...(process?[process.drawing]:[])])}
     return freeze({status:'ready' as const,...base,plan})
   }
   const byName=(a:{id:string},b:{id:string})=>a.id<b.id?-1:1
@@ -323,17 +355,21 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
     for(const byte of new TextEncoder().encode(key(state.seed,product)))n=(Math.imul(n,31)+byte)>>>0
     return 'shape-'+n.toString(16)
   }
-  function list(actor:string,station:string):readonly (Preview|Silhouette)[]{
+  function list(actor:string,station:string,outlines?:ReadonlyMap<string,symbol>):readonly (Preview|Silhouette)[]{
     live()
     const s=stations.get(station)?.value
     if(!s)return []
-    const rows=stock(actor,s),seen=new Set<string>()
+    const rows=stock(actor,s),seen=new Set<string>(),shapes=new Set<string>()
     return freeze(routes(station).flatMap((r):(Preview|Silhouette)[]=>{
       const id=JSON.parse(r)[0] as string,state=known(actor,id)
       if(state==='known')return [preview(actor,station,r,{},undefined,rows)]
       if(state==='hidden'||seen.has(id))return []
       seen.add(id)
-      return [{status:'seen',silhouette:silhouette(id)}]
+      const base=silhouette(id),outline=outlines?.get(id)
+      let shape=base
+      while(shapes.has(shape))shape+='-'
+      shapes.add(shape)
+      return [{status:'seen',silhouette:shape,...(outline?{outline}:{})}]
     }))
   }
   // The first route that can start, without working out the ones after it. Reading
@@ -428,6 +464,17 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
     flush()
   }
 
+  function drawing(plan:Plan):string|undefined{
+    try{return JSON.parse(plan.terms)[6]}catch{return ''}
+  }
+  function inspect(s:Station,plan:Plan,loaded=false){
+    const pinned=drawing(plan)
+    if(pinned===undefined)return
+    const {actor,station,product,route}=plan
+    const result=s.process?.({actor,station,product,route,units:units(plan),pinned,loaded})
+    if(result&&'reason' in result)return result.reason
+    if(!result||result.drawing!==pinned||(result.beneficiary??actor)!==plan.beneficiary)return 'inspection'
+  }
   // Everything that must still hold just before each stroke.
   function fault(j:Job,stroke:number){
     const {plan,station}=j,s=station.value
@@ -445,6 +492,7 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
       if(!v||v.revision!==u.revision||mayConvert(v,plan.actor)===undefined||access(plan.actor,s,v)===undefined)return 'stock'
     }
     if(!open(s.output.unit))return 'output'
+    return inspect(s,plan)
   }
   type Attempt={id:string,start:number,plan:Plan,station:Entry<Station>,recipe:Entry<Product>,route:Route,compartment?:string}
   function batch(j:Attempt,success:boolean,q:number){
@@ -460,6 +508,7 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
       before:row.points,points:award(row.points,success),station:plan.station,product:p.id,route:plan.route,quality:success?q:0,grade:success?grade(q):'failed',
       used:success?units(plan):[lost.id],waste:success?mass-p.def.mass:inventory.get(lost.id)!.gross,
       ...(success&&kept.length?{kept:kept.map(u=>u.id)}:{}),...(claims?{claims}:{}),...(success?{item}:{lost:lost.id,operation:route.verb})}
+    if(success&&drawing(plan)!==undefined)e.drawing=drawing(plan)
     const cause=JSON.stringify(e),spare=p.output==='bay'?[]:compartments(s,j.id)
     const place=p.output==='bay'?s.bay&&floor(s,s.bay):spare.length?store(s,spare.find(c=>c===j.compartment)??spare[0]):undefined
     if(success&&!place)return {evidence:e,reason:'output'}
@@ -511,6 +560,21 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
   function stage(e:Evidence,p:Product,s:Station){
     return e.item&&p.output==='bay'?s.bay&&placement?.stage(e.item,p,s.bay,e.quality):nothing
   }
+  // Only a synchronous, single transfer counts. An owner cannot save the
+  // callback for a later frame or manufacture a receipt by returning true.
+  function settleStation(s:Station,actor:string,receipt:{item:string}|{drawing:string},transfer:()=>boolean){
+    if(!s.settle)return transfer()
+    let committed=false,open=true
+    try{
+      s.settle(actor,receipt,()=>{
+        if(!open)return false
+        open=false
+        return committed=transfer()
+      })
+    }catch(error){console.warn('Station settlement',error)}
+    finally{open=false}
+    return committed
+  }
   function strike(j:Job){
     const {plan,route,station}=j,last=j.markers[j.next+1].kind==='end'
     const gap=sampled(station.value,plan.actor,j.markers[j.next].index)?.tip??0
@@ -533,7 +597,8 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
       if(!q){interrupt(j,reason??'deposit');return}
       if(j.hold.contact&&!j.hold.contact()){interrupt(j,'contact');return}
       note(j,'contact',{index})
-      const effect=()=>dispatch(q,e)
+      const pinned=drawing(plan)
+      const effect=()=>pinned===undefined?dispatch(q,e):settleStation(station.value,plan.actor,{drawing:pinned},()=>dispatch(q,e))
       if(!(j.hold.commit?j.hold.commit(effect):effect())){interrupt(j,'commit');return}
       j.status='recovering';j.loaded=true
       note(j,'commit');j.hold.recover?.();note(j,'recover')
@@ -576,6 +641,8 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
     if(phase==='clearance')return
     const s=entry.value,now=sampled(s,d.actor),route=find(d.route).route
     if(!now)return 'station'
+    const reason=inspect(s,d.plan,true)
+    if(reason)return reason
     if(now.run===false)return 'permission'
     const tools=s.tools.filter(t=>d.tools.includes(t.id))
     if(tools.some(t=>t.powered)&&!now.power)return 'power'
@@ -751,7 +818,7 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
     return freeze([...products.values()].map(e=>e.value).sort(byName).flatMap(p=>[...p.routes].sort(byName).filter(r=>test(p,r)).map(r=>key(p.id,r.id))))
   }
   const service=Object.freeze({
-    registerMaterials,registerRecipes,
+    registerMaterials,registerRecipes,samples,reserveStudy,
     registerStations,
     registerVessel:(v:Vessel)=>put(vessels,v.id,v),registerActor:(id:string,a:Actor)=>put(actors,id,a),
     // One bench at a time, for an owner whose equipment comes and goes.
@@ -816,6 +883,7 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
       return ()=>{listeners.delete(sub)}
     },
     start,nextStart,
+    selection:(actor:string,station:string)=>selected.get(key(actor,station)),
     select(actor:string,station:string,route?:string){
       live()
       if(route===undefined)selected.delete(key(actor,station))
@@ -839,7 +907,7 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
     },
     // Loaded machines here, or everywhere.
     machines:(station?:string)=>{live();return freeze(state.machines.filter(m=>station===undefined||m.deposit.station===station)
-      .map(m=>({...status(m),station:m.deposit.station,product:m.deposit.product})))},
+      .map(m=>({...status(m),station:m.deposit.station,product:m.deposit.product,...(drawing(m.deposit.plan)===undefined?{}:{drawing:drawing(m.deposit.plan)})})))},
     // The machine itself is gone for good. Whatever it held can be picked up again.
     destroyed(station:string){
       live()
@@ -891,7 +959,7 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
       if(!s)return
       const now=sampled(s,actor),used=new Set([...[...jobs.values()].filter(j=>j.plan.station===station).map(j=>j.id),...state.machines.filter(m=>m.deposit.station===station).map(m=>m.id)]).size
       return freeze({place:{...s.place},open:!!now?.open,power:!!now?.power,permitted:!!now?.permitted,collect:!!now&&(now.collect??(now.open&&now.permitted)),
-        free:Math.max(0,s.slots-used),tools:s.tools.map(t=>({capability:t.capability,level:!now?.permitted||t.powered&&!now.power?0:t.level})),
+        free:studies.has(station)?0:Math.max(0,s.slots-used),tools:s.tools.map(t=>({capability:t.capability,level:!now?.permitted||t.powered&&!now.power?0:t.level})),
         ...(s.rental?{deposit:rentals?.held(actor,station)?0:s.rental.cents}:{})})
     },
     near:(p:Point)=>index.near(p),
@@ -905,7 +973,11 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
     },
     collect(actor:string,station:string,id:string){
       live()
-      return waiting(actor,station)?.id===id?transact(actor,holding(id)):{status:'refused',reason:'reach'} as const
+      if(waiting(actor,station)?.id!==id)return {status:'refused',reason:'reach'} as const
+      const s=stations.get(station)!.value
+      if(!s.settle)return transact(actor,holding(id))
+      const committed=settleStation(s,actor,{item:id},()=>waiting(actor,station)?.id===id&&transact(actor,holding(id)).status==='committed')
+      return committed?{status:'committed'} as const:{status:'refused',reason:'settlement'} as const
     },
     give(actor:string,id:string,recipient:string,place:Place){
       live()

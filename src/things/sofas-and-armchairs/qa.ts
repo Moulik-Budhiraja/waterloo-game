@@ -102,8 +102,11 @@ export function laboratory(ctx:Context,service:Seating,registration:(enabled:boo
    return [key,center]
   }))}))
   const measurements=actor?{feet:actor.position.toArray(),heading:actor.rotation.y,
-   hand:actor.getObjectByName('HandR')?.getWorldPosition(new T.Vector3()).toArray()}:undefined
-  return {frame,input,level,measurements,motion:binding?.motion.snapshot(),history:binding?.history(),requests:binding?.requests(),state:binding?.read(),fit,contacts}
+   hand:actor.getObjectByName('HandR')?.getWorldPosition(new T.Vector3()).toArray()??null}:null
+  const motion=binding?.motion.snapshot(),state=binding?.read()
+  return {frame,input,level,measurements,fit,contacts,history:binding?.history()??null,requests:binding?.requests()??null,
+   motion:motion?{...motion,actors:motion.actors.map(a=>({...a,next:a.next??null}))}:null,
+   state:state?{...state,condition:state.condition.map(c=>({...c,cause:c.cause??null}))}:null}
  }
  function reset(){
   generation++

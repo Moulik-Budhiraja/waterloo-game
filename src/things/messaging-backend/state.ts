@@ -4,7 +4,7 @@ import {channelKey,distinct,natural,text,validChannel,type Channel} from './chan
 import {due,factKey,validFact,type Opening} from './topics.ts'
 import {purposes,type Cursors,type Purpose} from './voice.ts'
 
-export const intents=['note','location','collection','answer','decline','clarify',...purposes] as const
+export const intents=['note','preference','location','collection','answer','decline','clarify',...purposes] as const
 export type Intent=typeof intents[number]
 export type Leg={to:string,interval?:number,delivered?:number,read?:number,seen?:number,
   closed?:'failed'|'cancelled',finished?:boolean,credited?:boolean}
@@ -14,7 +14,7 @@ export type Receipt={event:string,producer:string,serial:number,key:string,revis
 export type Turn={actor:string,message:number,due:number,opening?:number,start?:number,stage?:'reserved'|'typing'|'ready'}
 export type State={cursor:number,revision:number,lines:Line[],drafts:{actor:string,to:string,body:string}[],receipts:Receipt[],
   turns:Turn[],plans:Plan[],effects:Effect[],groups:Channel[],topics:Opening[],voices:Cursors}
-export const question=(l:Line)=>!!l.offer||l.action?.decision==='cancel'||['location','collection','attendance','chore','shift','invite','handoff','offer'].includes(l.intent)
+export const question=(l:Line)=>!!l.offer||l.action?.decision==='cancel'||['preference','location','collection','attendance','chore','shift','invite','handoff','offer'].includes(l.intent)
 export const legs=(l:Line)=>l.legs??[l]
 const byEndpoint=new WeakMap<Line,Map<string,Leg>>()
 export function recipient(l:Line,a:string){
@@ -71,7 +71,9 @@ export function accepts(raw:unknown):raw is State{
           !natural(l.words.variant)||l.words.variant>3||!text(l.language))return false
       }
       const g=channels.get(l.to)
-      if(g&&!l.legs)return false
+      if(g&&!l.legs||l.intent==='preference'&&g?.kind!=='match')return false
+      if(g?.kind==='match'&&(l.legs?.length!==1||!g.members.some(m=>m.id===l.from&&m.interval===l.interval)||
+        !g.members.some(m=>m.id===l.legs![0].to&&m.interval===l.legs![0].interval)))return false
       if(l.legs!==undefined&&(!g||!natural(l.interval!)||!l.interval||l.interval>g.sequence||
         !Array.isArray(l.legs)||!l.legs.length||!distinct(l.legs.map(x=>x.to))||l.delivered!==undefined||l.read!==undefined||
         l.closed!==undefined&&(l.sent!==undefined||!['failed','cancelled'].includes(l.closed))))return false

@@ -40,7 +40,7 @@ export type Table=Readonly<{state():State,rng:()=>number,done():boolean
 export function script(r:Ruleset,t:Table){
   const {rng}=t,pick=<T>(all:readonly T[])=>all[Math.floor(rng()*all.length)]
   /** Who scored in this half inning is settled when it begins. */
-  let half='',plan:(0|1)[]=[],pause=0
+  let half='',plan:(0|1)[]=[],pause=0,halfEnd=0
   for(let i=0;i<20000&&!t.done();i++){
     const s=t.state(),x=s.extra!,on=(k:Side)=>s.line[k].active
     if(s.phase==='break'){
@@ -94,14 +94,19 @@ export function script(r:Ruleset,t:Table){
         }
         const key=s.period+k,[mean,minutes]=runs[r.sport]??[5,8]
         if(half!==key){
-          half=key
-          const n=times(mean/r.innings!.count*Math.exp(.9*t.edge(k))+(s.period>r.innings!.count?.5:0),rng)
+          half=key;halfEnd+=60000*minutes
+          const n=times(mean/r.innings!.count*Math.exp(.9*t.edge(k))+(s.period>r.innings!.count&&r.innings!.runner!==false?.5:0),rng)
           // Two outs come anywhere among the runs, and the third one last.
           plan=[...Array<1>(n).fill(1),0,0];for(let i=plan.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[plan[i],plan[j]]=[plan[j],plan[i]]}
           plan.push(0)
         }
-        const each=60000*minutes/(plan.length+1)
-        t.go(s.at+each*.3);pause=each*.7
+        if(r.innings!.runner===false){
+          const each=Math.max(1,(halfEnd-s.at)/plan.length)
+          t.go(s.at+each);pause=0
+        }else{
+          const each=60000*minutes/(plan.length+1)
+          t.go(s.at+each*.3);pause=each*.7
+        }
         if(!t.event(plan.shift()?'run':'out',pick(on(k))))return
         break
       }
