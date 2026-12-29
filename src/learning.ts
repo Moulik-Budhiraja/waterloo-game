@@ -1,5 +1,5 @@
-import {type Reference,ref} from './things/localized-text-system/index.ts'
-import {type Choice,label as words,choice as option,verbatim} from './things/localized-text-system/city.ts'
+import {type Reference,literal,ref} from './things/localized-text-system/index.ts'
+import {type Choice,label as words,choice as option} from './things/localized-text-system/city.ts'
 import {english,fixed} from './things/localized-text-system/screen.ts'
 import type {Connections} from './connections.ts'
 import type {Interiors} from './interiors.ts'
@@ -52,10 +52,11 @@ function circulationResult(s:Term){
   }
   s.owner='player';s.due=s.now+day
   delete s.pickup
-  return ref('learning.feedback.borrowed-due-tomorrow-at-time',{time:verbatim(clock(s.now))})
+  return ref('learning.feedback.borrowed-due-tomorrow-at-time',{time:literal(clock(s.now))})
 }
 function clock(t:number){return english(ref('localized-text-system.value.clock',{value:t%day}))}
-function stamp(t:number){return new Date(t*60000).toISOString().slice(5,10)+' '+clock(t)}
+function when(t:number){return {date:literal(new Date(t*60000).toISOString().slice(0,10)),time:t%day}}
+function stamp(t:number){return ref('learning.study.time',when(t))}
 export function lecture(s:Term,room:string){return english(lectureResult(s,room))}
 function lectureResult(s:Term,room:string){
   if(s.attended)return fixed('learning.feedback.attendance-already-recorded')
@@ -155,19 +156,17 @@ export class Learning{
       waits.add(to)
       add(label,()=>{
         if(to>s.now){
-          if(c.waitUntil)c.waitUntil(to,'course')
-          else {advance(s,to);c.setMinute(to%day)}
+          if(!c.waitUntil){advance(s,to);c.setMinute(to%day)}
+          else if(!c.waitUntil(to,'course'))return this.page(ref('learning.study.wait-incomplete',when(to)))
         }
         this.page()
       })
     }
     const room=()=>this.rooms.active?.l.b.id===43250630&&l.seat?this.rooms.active.at(l.seat.point.x,l.seat.point.z):undefined
-    const status=s.owner==='player'?ref('learning.study.in-bag-value-time-value2',
-      {
-        value:verbatim(s.now>s.due!?'Overdue ':'Due '),time:verbatim(stamp(s.due!)),
-        value2:verbatim(s.request?' · Isabel waiting':'')}):
-      s.owner===isabel?ref('learning.study.isabel-due-time-value',{time:verbatim(stamp(s.due!)),value:verbatim(s.request?' · Hold queued':'')}):
-      s.pickup?ref('learning.study.collect-by-time',{time:verbatim(stamp(s.pickup))}):
+    const status=s.owner==='player'?ref('learning.study.loan',{...when(s.due!),
+      state:s.now>s.due!?(s.request?'overdueWaiting':'overdue'):(s.request?'dueWaiting':'due')}):
+      s.owner===isabel?ref('learning.study.isabel',{...when(s.due!),hold:s.request?'queued':'none'}):
+      s.pickup?ref('learning.study.collect-by-time',when(s.pickup)):
       fixed('learning.study.available-davis-library-stacks')
     let next=fixed('learning.study.mc-2054-10-00-to-11-20-sit-down-to-check-in')
     if(s.request==='player')wait(fixed('learning.button.wait-for-return'),s.due!)
@@ -204,15 +203,15 @@ export class Learning{
       add(fixed('learning.button.it-doubles'),()=>{s.passed=true;this.page(fixed('learning.result.elective-passed'))})
     }else if(!s.applied){
       next=fixed('learning.study.all-credits-earned')
-      add(fixed('learning.button.apply-to-graduate'),()=>{s.applied=s.now-minute+day+600;this.page()})
-    }else if(!s.award)next=ref('learning.study.decision-due-time',{time:verbatim(stamp(s.applied))})
+      add(fixed('learning.button.apply-to-graduate'),()=>{s.applied=(Math.floor(s.now/day)+1)*day+600;this.page()})
+    }else if(!s.award)next=ref('learning.study.decision-due-time',when(s.applied))
     else if(lost)next=fixed('learning.study.graduated-return-lost-copy-for-documents')
     else{
       next=fixed('learning.study.referral')
       add(fixed('learning.button.open-referral'),()=>documentsHeld(s)?this.page():c.shifts())
     }
     if(s.owner==='player'&&!l.reading)add(fixed('learning.button.take-out-book'),()=>{this.equip();c.close()})
-    if(s.owner==='player'&&s.now>s.due!&&!lost&&s.award)wait(ref('learning.button.wait-until-time-documents-held',{time:verbatim(stamp(s.due!+30*day))}),s.due!+30*day)
+    if(s.owner==='player'&&s.now>s.due!&&!lost&&s.award)wait(ref('learning.button.wait-until-time-documents-held',when(s.due!+30*day)),s.due!+30*day)
     if(minute<720&&!s.asked)wait(fixed('learning.button.wait-until-noon'),s.now-minute+720)
     wait(fixed('learning.button.wait-to-tomorrow-10-00'),s.now-minute+day+600)
     c.show(words('learning.page.paths-and-numbers'),[note,stamp(s.now),next,status],choices)

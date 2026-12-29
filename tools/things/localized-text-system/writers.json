@@ -427,7 +427,6 @@
     "src/device-services.ts | show | firstName(r.id)",
     "src/device-services.ts | show | firstName(r.id)",
     "src/device-services.ts | show | firstName(seller.id)",
-    "src/device-services.ts | show | item.name",
     "src/hud.ts | textContent | String(digit)",
     "src/hud.ts | textContent | String(digit)",
     "src/hud.ts | textContent | name",

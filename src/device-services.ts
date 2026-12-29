@@ -1,6 +1,6 @@
-import {choice,label,verbatim} from './things/localized-text-system/city.ts'
-import {english,fixed} from './things/localized-text-system/screen.ts'
-import {ref} from './things/localized-text-system/index.ts'
+import {cents,choice,label,verbatim} from './things/localized-text-system/city.ts'
+import {phrase,fixed} from './things/localized-text-system/screen.ts'
+import {ref,resolve} from './things/localized-text-system/index.ts'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {Vector3,type Object3D} from 'three'
 import type {Person} from './people.ts'
@@ -106,7 +106,9 @@ export class Devices {
     choices.push(choice(label('phone.home.back'),()=>c.phone()))
     if(this.conversations)choices.push(choice(fixed('device-services.button.conversations'),this.conversations.open))
     if(this.client==='Phone')c.dating?.inbox(choices)
-    c.show(label('device-services.page.messages'),m?.field??m?.text??label('device-services.inbox.empty'),choices)
+    // Older receipts can outlive their message key or argument schema.
+    const body=m?.field&&!resolve(m.field,'en-CA').fallback?m.field:m?.text
+    c.show(label('device-services.page.messages'),body??label('device-services.inbox.empty'),choices)
   }
   nearby(){
     if(!this.city.remote())return
@@ -125,8 +127,8 @@ export class Devices {
     for(const key of models){
       const item=equipment[key],s=c.stops[item.stop],sale=a.offers[key]
       if(!s||sale?.buyer!==undefined||(seller!==undefined?s.id!==seller:(key==='fold')!==laptop))continue
-      choices.push(choice(ref('device-services.button.item-amount',{item:verbatim(item.name),amount:Math.round((item.price)*100)}),()=>{
-        const short=item.price-c.state.data.cash
+      choices.push(choice(ref('device-services.button.item-amount',{model:key,amount:cents(item.price)}),()=>{
+        const amount=cents(item.price),short=amount-cents(c.state.data.cash)
         const actions:Choice[]=[choice(sale?fixed('device-services.button.cancel-meeting'):
           ref('device-services.button.message-name',{name:verbatim(firstName(s.id))}),
           ()=>{
@@ -136,12 +138,10 @@ export class Devices {
             label('device-services.dialogue.seller-unavailable'),[choice(label('phone.home.back'),()=>c.listings())]);return}
           this.search(laptop,seller)
         }),choice(label('phone.home.jobs'),()=>c.jobs()),choice(label('phone.home.back'),()=>c.listings())]
-        c.show(item.name,
-          ref('device-services.line.name-place-direction-details-amount-value',
-          {
-            name:verbatim(firstName(s.id)),place:verbatim(s.place),direction:verbatim(c.bearing(s)),details:verbatim(item.details),
-            amount:Math.round((item.price)*100),
-            value:verbatim(short>0?' · $'+short+' short':'')}),actions)
+        c.show(ref('device-services.page.model',{model:key}),[
+          ref('device-services.line.listing',{model:key,name:verbatim(firstName(s.id)),place:verbatim(s.place),direction:verbatim(c.bearing(s))}),
+          short>0?ref('device-services.line.short',{amount,short}):ref('device-services.line.price',{amount})
+        ],actions)
       }))
     }
     const count=choices.length
@@ -158,28 +158,26 @@ export class Devices {
     if((a.left||a.revoked)&&!r.route&&Math.abs(r.y-6.788)<.1&&distance(r,{x:-2.441,z:37.668})<.15){
       choices.push(choice(label('device-services.choice.ask-about-access'),()=>{
         if(!c.near(r)||c.crowd.hold!==r.id)return c.close()
-        if(!openDesk(this.day(),c.clock()))return c.talk(r,english(fixed('device-services.reply.help-desk-hours')))
+        if(!openDesk(this.day(),c.clock()))return c.talk(r,phrase(fixed('device-services.reply.help-desk-hours')))
         a.revoked=true;a.authorization=a.phone;c.state.record(label('device-services.history.ist-computer-access'))
-        c.talk(r,english(fixed('device-services.reply.signed-out')))
+        c.talk(r,phrase(fixed('device-services.reply.signed-out')))
       }))
     }
     for(const key of models){
       const sale=a.offers[key],item=equipment[key]
       if(!sale||sale.buyer!==undefined||sale.seller.id!==r.id)continue
-      choices.push(choice(ref('device-services.button.inspect-item',{item:verbatim(item.name)}),()=>{
+      choices.push(choice(ref('device-services.button.inspect-item',{model:key}),()=>{
         const valid=()=>c.facing(r)&&c.crowd.hold===r.id&&a.offers[key]===sale&&sale.buyer===undefined
         if(!valid())return c.close()
         this.inspecting={id:r.id,key}
         c.show(firstName(r.id),
-          ref('device-services.line.seller-terms',
-          {
-            amount:Math.round((item.price)*100),item:verbatim(item.name),details:verbatim(item.details)}),[
+          ref('device-services.line.seller-terms',{model:key,amount:cents(item.price)}),[
           choice(ref('device-services.button.offer-amount',{amount:Math.round((item.price)*100)}),()=>{
             if(!valid())return c.close()
             if(c.state.data.cash<item.price)return c.talk(r,
-              english(ref('device-services.reply.you-re-amount-short-i-can-wait',{amount:Math.round(((item.price-c.state.data.cash))*100)})))
-            if(a.left||a.revoked)return c.talk(r,english(fixed('device-services.reply.bring-your-signed-in-phone-for-pairing')))
-            if(distance(c.p,r)>1.12)return c.talk(r,english(fixed('device-services.reply.step-closer-so-i-can-pass-it-over')))
+              phrase(ref('device-services.reply.you-re-amount-short-i-can-wait',{amount:Math.round(((item.price-c.state.data.cash))*100)})))
+            if(a.left||a.revoked)return c.talk(r,phrase(fixed('device-services.reply.bring-your-signed-in-phone-for-pairing')))
+            if(distance(c.p,r)>1.12)return c.talk(r,phrase(fixed('device-services.reply.step-closer-so-i-can-pass-it-over')))
             c.show(firstName(r.id),
               label('device-services.dialogue.that-works-ready-to-pay'),[choice(ref('device-services.button.pay-amount',{amount:Math.round((item.price)*100)}),
               ()=>{
