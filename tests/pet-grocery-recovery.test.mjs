@@ -264,14 +264,16 @@ for(const economy of [true,false])test(`refusal on walk two retains the first re
   load().check(2)
 })
 
-for(const mode of ['ledger','ledger without city mirror','city cash'])test(`a tab open before a lost care write cannot pay again (${mode})`,t=>{
-  const {load,block}=game(t,mode!=='city cash')
+for(const mode of ['ledger','ledger without city mirror','city cash','untagged ledger','untagged city cash'])
+test(`a tab open before a lost care write cannot pay again (${mode})`,t=>{
+  const {load,block}=game(t,!mode.endsWith('city cash'))
   const buyer=load()
   buyer.miss()
   const other=load(),offer=other.walk.offer({}),notices=[]
   other.walk.notify=text=>notices.push(text.key)
   block(k=>k===care||mode==='ledger without city mirror'&&k===cityKey)
-  buyer.act('groceries')
+  if(mode.startsWith('untagged'))previousPurchase(buyer)
+  else buyer.act('groceries')
   block()
   offer.perform()
   let checks=0

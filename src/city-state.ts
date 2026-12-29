@@ -90,6 +90,8 @@ export class CityState {
     const text=this.money?recover(this.store,raw):raw
     if(!text)return true
     const saved:Save=JSON.parse(text)
+    // Older cash-only purchases have neither a sequence nor a receipt.
+    if(!this.money&&saved.cash!==this.data.cash)return false
     if((saved.paymentSequence??0)>(this.data.paymentSequence??0))return false
     return !saved.groceryReceipt||saved.groceryReceipt===this.data.groceryReceipt||
       !!this.money?.charged(saved.groceryReceipt)
