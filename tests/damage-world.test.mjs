@@ -367,6 +367,10 @@ test('a break on the far end of old bay 26 follows the landing and keeps its wor
   const world=(w,[x,y,z])=>[w.a[0]+x,w.base+y,w.a[1]+z]
   const hit=world(f.wall(26),point),moved=world(f.wall('ring-landing'),f.read('ring-landing').last.point)
   for(const [i,v] of hit.entries())assert.ok(Math.abs(v-moved[i])<1e-8)
+  const receipt=f.model.applyBatch(JSON.parse(m.save().receipts[0].terms))
+  assert.equal(receipt.changes[0].target,bay('ring-landing'))
+  assert.deepEqual(receipt.changes[0].after.last.point,f.read('ring-landing').last.point)
+  assert.deepEqual(receipt.results[0].contact.point,f.read('ring-landing').last.point)
   const data=f.save(),again=await basement(data)
   assert.ok(again.wall('ring-landing').breached)
   assert.deepEqual(again.save(),data)
@@ -430,6 +434,37 @@ test('a pending fire survives an early checkpoint but expires on the first uncon
   f.model.advance(.001)
   assert.equal(f.read(143).cp,60)
   f.save()
+})
+
+test('retrying original operations reports moved SLC targets without repeating the damage',async()=>{
+  const saved=basementSave([144,'drywall'],[145,'wood'])
+  const m=new DamageModel(saved)
+  m.bindOwner('crew')
+  const actions=saved.parts.map((p,i)=>({producer:'crew',actor:'player',serial:i+1,incident:'old',
+    event:'hit/'+i,cause:'fist',target:p.key,revision:p.revision,point:[0,1,0],normal:[1,0,0],zone:'torso',time:0}))
+  assert.equal(m.applyBatch(actions).status,'accepted')
+  const before=m.save(),cursor=before.receipts.find(c=>c.producer==='crew')
+  let original
+  const f=await basement(before,model=>{original=model.applyBatch(actions)})
+  assert.deepEqual(original.changes.map(c=>c.target),[bay(144),bay(145)])
+  const receipt=f.model.applyBatch(actions)
+  assert.equal(receipt.status,'accepted')
+  for(const [i,target] of [bay(143),bay(144)].entries()){
+    const c=receipt.changes[i],r=receipt.results[i]
+    assert.equal(c.target,target)
+    assert.equal(c.before.key,target)
+    assert.equal(c.after.key,target)
+    assert.equal(r.target,target)
+    assert.equal(r.contact.target,target)
+    assert.deepEqual(f.model.readPart(target),c.after)
+  }
+  assert.equal(f.read(143).cp,20)
+  assert.equal(f.read(144).cp,60)
+  const data=f.save()
+  assert.equal(data.receipts.find(c=>c.producer==='crew').terms,cursor.terms)
+  const again=await basement(data)
+  assert.deepEqual(again.model.applyBatch(actions),receipt)
+  assert.deepEqual(again.save(),data)
 })
 
 test('mixed SLC saves keep ambiguous local hits on the original bay and isolate a second claim',async t=>{

@@ -47,6 +47,32 @@ function validOperation(q:Operation){
     ('event' in q?!('receipt' in q)&&severity(q)!==undefined:q.cause==='repair'?validWork(q):treatments.includes(q.cause)&&key(q.receipt)&&
       (q.cause==='rest'?count(q.minutes!,limit):q.minutes===undefined))
 }
+function movePart(part:Part,to:BayMove){
+  part.key=to.key
+  if(part.last&&to.local)part.last={...part.last,point:to.local(part.last.point)}
+}
+function moveReceipt(cursor:Cursor,targets:ReadonlyMap<string,BayMove|undefined>){
+  if(!cursor.receipt.changes.some(c=>targets.get(c.target)))return
+  // A retry may already have frozen this snapshot. Keep the original terms
+  // for duplicate detection, changing only the returned identities and offsets.
+  const receipt=structuredClone(cursor.receipt)
+  for(const c of receipt.changes){
+    const to=targets.get(c.target)
+    if(!to||!('crossed' in c))continue
+    c.target=to.key
+    movePart(c.before,to)
+    movePart(c.after,to)
+  }
+  // Preserve the historical batch if a retired part also claimed a destination.
+  if(!unique(receipt.changes.map(c=>c.target)))return
+  for(const r of receipt.results){
+    const to=targets.get(r.target)
+    if(!to)continue
+    r.target=r.contact.target=to.key
+    if(to.local&&'point' in r.contact)r.contact.point=to.local(r.contact.point)
+  }
+  cursor.receipt=receipt
+}
 function validCursor({producer,serial,terms:signature,receipt:r}:Cursor){
   if(!count(serial)||!serial||!key(signature)||r.status!=='accepted')return false
   const batch:Operation[]=JSON.parse(signature)
@@ -324,11 +350,11 @@ export class DamageModel{
         continue
       }
       targets.set(part.key,to)
-      part.key=to.key
-      if(part.last&&to.local)part.last={...part.last,point:to.local(part.last.point)}
+      movePart(part,to)
       this.parts.set(to.key,part)
     }
     this.exposures.retarget(targets)
+    if(targets.size)for(const cursor of this.cursors.values())moveReceipt(cursor,targets)
     this.slcBays=2
   }
   private definition(r:PartRegistration){
