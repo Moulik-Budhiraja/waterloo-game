@@ -566,6 +566,31 @@ test('a failed manifest cannot set aside a basement record or start projecting e
   assert.equal(projections,0)
 })
 
+test('a manifest that fails during attachment releases its parts and handles before a retry',()=>{
+  const [a,b,c]=vehicle('parked/1'),handle={},m=new DamageModel(),failure=Error('binding unavailable')
+  for(const def of [a,c]){
+    const off=m.registerPart(def)
+    m.contact(def.key,'player','fist')
+    off()
+  }
+  let attaching=false
+  const placements=[
+    {key:a.key,binding:{handle,part:'panel',project(){attaching=true}}},
+    {key:b.key,offscreen:true},
+    {key:c.key,binding:{handle,part:'glass',get project(){if(attaching)throw failure}}}
+  ]
+  const register=()=>m.registerManifest([a,b,c],placements)
+  assert.throws(register,e=>e===failure)
+  assert.deepEqual(m.manifest(),[])
+  for(const part of ['panel','glass'])assert.equal(m.surface(handle,part,[0,0,0]),undefined)
+  placements[2].binding={handle,part:'glass'}
+  const release=register()
+  assert.equal(m.surface(handle,'panel',[0,0,0]).key,a.key)
+  assert.equal(m.surface(handle,'glass',[0,0,0]).key,c.key)
+  release()
+  assert.deepEqual(m.manifest(),[])
+})
+
 test('an incompatible saved SLC basement part is set aside once without masking live definition errors',t=>{
   const warn=t.mock.method(console,'warn',()=>{})
   const a={key:bay(144),profile:'wood',kind:'furniture',owner:'room',source:'legacy/1'}

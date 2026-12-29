@@ -309,8 +309,15 @@ export class DamageModel{
       this.checkBinding(binding,claimed)
       return {def,binding}
     })
-    const off=prepared.map(({def,binding})=>this.attachPart(def,binding))
-    return ()=>{while(off.length)off.pop()!()}
+    const off:(()=>void)[]=[]
+    const release=()=>{while(off.length)off.pop()!()}
+    try{
+      for(const {def,binding} of prepared)this.attachPart(def,binding,off)
+      return release
+    }catch(error){
+      release()
+      throw error
+    }
   }
   // Parked vehicles declare every panel together, without solver handles.
   // Validate the entire inventory before publishing it and release it as
@@ -397,7 +404,7 @@ export class DamageModel{
       claimed.set(handle,set)
     }
   }
-  private attachPart(def:PartRegistration,binding?:PartBinding){
+  private attachPart(def:PartRegistration,binding?:PartBinding,off?:(()=>void)[]){
     const {handle,part}=binding??{}
     if(handle&&part){
       const row=this.shapes.get(handle)??new Map<string,string>()
@@ -405,8 +412,7 @@ export class DamageModel{
       this.shapes.set(handle,row)
     }
     this.publishPart(def)
-    if(binding){this.geometry.set(def.key,binding);if(this.parts.has(def.key)||!def.initial)this.project(def.key)}
-    return ()=>{
+    const release=()=>{
       if(this.declarations.get(def.key)!==def)return
       this.declarations.delete(def.key);this.retryProjection.delete(def.key);this.geometry.delete(def.key)
       if(handle){
@@ -415,6 +421,10 @@ export class DamageModel{
         if(!row?.size)this.shapes.delete(handle)
       }
     }
+    // A binding can fail during projection, after its shape is already live.
+    off?.push(release)
+    if(binding){this.geometry.set(def.key,binding);if(this.parts.has(def.key)||!def.initial)this.project(def.key)}
+    return release
   }
   private part(id:string){
     const r=this.declarations.get(id)
