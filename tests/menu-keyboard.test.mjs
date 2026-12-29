@@ -5,7 +5,8 @@ import ui from '../src/things/ui-framework/thing.ts'
 function menu(t){
   class Element extends EventTarget{
     classes=new Set()
-    classList={add:k=>this.classes.add(k),remove:k=>this.classes.delete(k),contains:k=>this.classes.has(k)}
+    children=[]
+    classList={toggle(){},add:k=>this.classes.add(k),remove:k=>this.classes.delete(k),contains:k=>this.classes.has(k)}
     dataset={};style={};hidden=true;tabIndex=0
     setAttribute(){}
     append(){}
@@ -34,15 +35,16 @@ function menu(t){
   const ctrl=new AbortController()
   t.after(()=>{ctrl.abort();for(const name of Object.keys(globals))delete globalThis[name]})
   let key
-  const controls={installFilter(fn){key=fn}}
+  const controls={clear(){},installFilter(fn){key=fn}}
   const hud={lift:{dialog:get('lift'),stops:get('stops'),prompt:get('act')},chart:get('chart'),full}
-  ui.setup({hud,controls,signal:ctrl.signal,onCleanup(){},city:{panel:get('phonePanel')}})
+  const city={panel:get('phonePanel')}
+  ui.setup({hud,controls,signal:ctrl.signal,onCleanup(){},city})
   overlay.hidden=false
   overlay.contains=n=>[resume,full].includes(n)
   overlay.querySelectorAll=()=>[resume,full]
   resume.focus()
-  function press(code){
-    const e=Object.assign(new Event('keydown',{cancelable:true}),{code})
+  function press(code,keyValue,repeat=false){
+    const e=Object.assign(new Event('keydown',{cancelable:true}),{code,key:keyValue,repeat})
     Object.defineProperty(e,'target',{value:document.activeElement})
     key(e)
     return e
@@ -53,7 +55,7 @@ function menu(t){
     window.dispatchEvent(e)
     return e
   }
-  return {resume,full,press,release,hud}
+  return {resume,full,press,release,hud,overlay,city,get}
 }
 
 test('releasing Space over the map canvas clears the button held before Tab',t=>{
@@ -69,4 +71,52 @@ test('releasing Space over the map canvas clears the button held before Tab',t=>
   assert.equal(release('Space').defaultPrevented,true)
   press('Space')
   assert.equal(release('Space').defaultPrevented,false)
+})
+
+test('keypad Enter activates map and lift buttons once and places a pin at the cursor',t=>{
+  const {full,press,hud,overlay,resume}=menu(t)
+  assert.equal(press('NumpadEnter','Enter').defaultPrevented,false)
+  assert.equal(press('NumpadEnter','Enter',true).defaultPrevented,true)
+  full.focus()
+  full.getBoundingClientRect=()=>({x:10,y:20,width:300,height:300})
+  const pins=[]
+  hud.dropPin=(x,y)=>pins.push([x,y])
+  press('NumpadEnter','Enter')
+  press('NumpadEnter','Enter',true)
+  assert.deepEqual(pins,[[160,170]])
+  overlay.hidden=true;hud.lift.visible=true;resume.focus()
+  assert.equal(press('NumpadEnter','Enter').defaultPrevented,false)
+  assert.equal(press('NumpadEnter','Enter',true).defaultPrevented,true)
+})
+
+test('keypad numbers use map and floor shortcuts only when producing digits',t=>{
+  const {press,hud,overlay}=menu(t)
+  const chosen=[]
+  overlay.querySelector=selector=>({click:()=>chosen.push(selector)})
+  press('Numpad1','End')
+  press('Numpad1','1')
+  press('Numpad0','0')
+  press('Numpad0','0',true)
+  assert.deepEqual(chosen,['nav [data-place="0"]','nav [data-place="9"]'])
+  overlay.hidden=true;hud.lift.visible=true
+  hud.lift.stops.querySelectorAll=()=>[{dataset:{stop:'10'},click:()=>chosen.push(10)}]
+  press('Numpad0','Insert')
+  press('Numpad0','0')
+  assert.deepEqual(chosen.slice(2),[10])
+})
+
+test('phone shortcuts accept keypad digits without repeating a selection',t=>{
+  const {overlay,city,press}=menu(t)
+  overlay.hidden=true
+  const selections=[]
+  const choices=[1,2].map(i=>Object.assign(new HTMLButtonElement(),{click:()=>selections.push(i)}))
+  city.panel.querySelectorAll=()=>choices
+  city.surface('Phone')
+  choices[0].focus()
+  assert.equal(press('NumpadEnter','Enter').defaultPrevented,false)
+  press('Numpad2','ArrowDown')
+  press('Numpad2','2')
+  press('Numpad2','2',true)
+  press('Digit1','1')
+  assert.deepEqual(selections,[2,1])
 })

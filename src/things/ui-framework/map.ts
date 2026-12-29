@@ -64,9 +64,9 @@ export function bindMap({hud,signal,onCleanup}:Context,node:(id:string)=>HTMLEle
     return ()=>{if(child===own){child=undefined;invalidate()}}
   }
   function goBack(){if(child)child.close();else resume.click()}
-  function keyboard(e:KeyboardEvent){
+  function keyboard(e:KeyboardEvent,code=e.code){
     e.stopImmediatePropagation()
-    const code=e.code,target=document.activeElement
+    const target=document.activeElement
     if(pending){e.preventDefault();return}
     if(code==='Tab'){
       e.preventDefault()
