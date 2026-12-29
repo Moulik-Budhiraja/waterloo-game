@@ -6,7 +6,7 @@ import {Group} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {CityState,key as cityKey} from '../src/city-state.ts'
 import {PetWalk} from '../src/pet-walk.ts'
-import {command} from '../src/care.ts'
+import {command,groceryDebits} from '../src/care.ts'
 import {label} from '../src/things/localized-text-system/city.ts'
 import {account,connect,descriptor,Ledger} from '../src/things/economy/thing.ts'
 import {accepts,createInventory} from '../src/things/inventory-and-ownership/index.ts'
@@ -17,7 +17,7 @@ const bytes=Uint8Array.from(readFileSync(new URL('../public/assets/scholar.glb',
 const {scene:model}=await new GLTFLoader().parseAsync(bytes.buffer,'')
 const care='oak.care.1',wallet='waterloo.thing.1.economy',inventory='inventory-and-ownership'
 const grocer=account('grocer','cash','purse')
-function game(t,economy=true){
+function game(t,withLedger=true){
   const storage=new Map(),denied=[],calls=new Map()
   let refuse=()=>false
   const backend={getItem:k=>storage.get(k)??null,setItem(k,v){
@@ -31,7 +31,7 @@ function game(t,economy=true){
     Object.defineProperty(globalThis,name,{configurable:true,value})
     t.after(()=>{if(original)Object.defineProperty(globalThis,name,original);else delete globalThis[name]})
   }
-  function load(){
+  function load(economy=withLedger){
     const city=new CityState(),ctrl=new AbortController()
     const db=createStore([{id:'economy',...descriptor},{id:inventory,version:1,accepts}])
     const store=db.connect(ctrl.signal)
@@ -44,12 +44,13 @@ function game(t,economy=true){
     const api=adapters(inv,()=>720)
     walk.property=()=>api.care(walk.s)
     assert.ok(walk.property())
-    let service
+    let service,saveWallet
     if(economy){
       const e=connect({saved:db.read('economy')?.data,city:{state:city,life:{pets:walk}},signal:ctrl.signal,
         get:id=>id==='save-state'?store:inv,onCleanup(){},
-        checkpoint(){db.write('economy',{version:1,data:e.save()})}
+        checkpoint(){saveWallet()}
       },{city:true,seed:[],instant:10,authorize:()=>true})
+      saveWallet=()=>db.write('economy',{version:1,data:e.save()})
       service=e.service
     }
     const p={heading:0,x:0,y:0,z:0}
@@ -81,7 +82,7 @@ function game(t,economy=true){
         assert.equal([...ledger.bySequence.values()].filter(r=>r.entries.some(e=>e.id===grocer&&e.delta===650)).length,count)
       }else assert.equal(storage.has(wallet),false)
     }
-    return {walk,city,act,step,miss,check,service}
+    return {walk,city,act,step,miss,check,service,close(){walk.save();saveWallet?.()}}
   }
   return {storage,load,denied,block(fn=()=>false){refuse=fn;calls.clear()}}
 }
@@ -674,5 +675,121 @@ for(const economy of [true,false])test(`a blocked startup recovery cannot be ski
     assert.equal(back.walk.s.inventory.groceries,1)
     assert.equal(back.walk.s.repair,true)
     assert.equal(back.walk.s.repairFor,0)
+  }
+})
+
+test('malformed city history cannot interrupt either startup or invent a cash payment',t=>{
+  const {load,storage}=game(t,false)
+  const first=load()
+  first.miss()
+  assert.ok(first.city.save())
+  const data=JSON.parse(storage.get(cityKey))
+  data.historyText={}
+  storage.set(cityKey,JSON.stringify(data))
+  for(let i=0;i<2;i++){
+    const back=load()
+    assert.equal(back.walk.restoreGroceries(),false)
+    back.step(.25)
+    assert.equal(back.walk.offer({})?.pet,'groceries')
+    assert.equal(back.walk.s.inventory.groceries,0)
+    assert.equal(back.city.data.cash,45)
+  }
+  const row={field:label('pet-walk.history.groceries-for-mina'),line:'Groceries',cents:-650}
+  assert.equal(groceryDebits({historyText:[row],history:{0:row.line}}),0)
+  assert.equal(groceryDebits({historyText:[row]}),0)
+})
+
+test('stale care retries rebuild the ledger once per stored text and local sequence',t=>{
+  const {load,block,storage}=game(t)
+  const stale=load()
+  stale.miss()
+  const buyer=load()
+  block(k=>k===care)
+  buyer.act('groceries')
+  block()
+  // Each reconstructed ledger replays its rows through post. Count
+  // distinct instances so this assertion is independent of machine speed.
+  const rebuilt=new Set(),post=Ledger.prototype.post
+  t.mock.method(Ledger.prototype,'post',function(...args){
+    rebuilt.add(this)
+    return post.apply(this,args)
+  })
+  finishFern(stale)
+  stale.step(0)
+  stale.act('talk')
+  for(let n=0;n<6;n++)stale.step(1.1)
+  assert.equal(rebuilt.size,1)
+  assert.ok(stale.city.otherTabPaidGroceries())
+
+  const raw=storage.get(wallet)
+  storage.set(wallet,raw+' ')
+  assert.ok(stale.city.otherTabPaidGroceries())
+  assert.equal(rebuilt.size,2)
+  stale.city.data.paymentSequence=1
+  assert.ok(stale.city.otherTabPaidGroceries())
+  assert.equal(rebuilt.size,3)
+  stale.city.data.paymentSequence=buyer.city.data.paymentSequence
+  assert.equal(stale.city.otherTabPaidGroceries(),false)
+  delete stale.city.data.paymentSequence
+  assert.ok(stale.city.otherTabPaidGroceries())
+  assert.equal(rebuilt.size,4)
+  storage.set(wallet,raw)
+  refundGroceries(buyer.service,650)
+  assert.equal(stale.city.otherTabPaidGroceries(),false)
+  const count=rebuilt.size
+  assert.equal(stale.city.otherTabPaidGroceries(),false)
+  assert.equal(rebuilt.size,count)
+})
+
+for(const first of ['buyer','original'])test(`a denied ledger debit cannot escape on pagehide after Next (${first} closes first)`,t=>{
+  const {load,block,denied}=game(t)
+  const original=load()
+  original.miss()
+  const buyer=load()
+  block(k=>k===wallet)
+  buyer.act('groceries')
+  assert.ok(denied.includes(wallet))
+  block()
+  finishFern(original)
+  for(const tab of first==='buyer'?[buyer,original]:[original,buyer])tab.close()
+  for(let n=0;n<2;n++){
+    const back=load()
+    back.step(.25)
+    back.check(0)
+    assert.equal(back.walk.s.index,1)
+    assert.equal(back.city.data.groceryReceipt,undefined)
+  }
+  buyer.check(0)
+  assert.equal(buyer.city.data.groceryReceipt,undefined)
+})
+
+for(const recovery of ['startup','prompt'])test(`coffee cannot hide an untagged cash payment after ledger upgrade (${recovery})`,t=>{
+  const {load,block,storage}=game(t,false)
+  const old=load()
+  old.miss()
+  block(k=>k===care)
+  previousPurchase(old)
+  assert.equal(old.city.data.cash,38.5)
+  assert.equal(old.city.data.groceryReceipt,undefined)
+  assert.equal(storage.has(wallet),false)
+  const upgraded=load(true)
+  if(recovery==='startup')upgraded.step(.25)
+  else upgraded.act('groceries')
+  assert.equal(upgraded.walk.s.inventory.groceries,1)
+  assert.ok(upgraded.city.purchase('coffee'))
+  assert.equal(upgraded.city.data.cash,35.5)
+  assert.equal(JSON.parse(storage.get(care)).inventory.groceries,0)
+  block()
+  for(let n=0;n<2;n++){
+    const back=load(true)
+    back.step(.25)
+    if(back.walk.offer({})?.pet==='groceries')back.act('groceries')
+    assert.equal(back.city.data.cash,35.5)
+    assert.equal(back.walk.s.inventory.groceries,1)
+    assert.equal(back.walk.s.money.grocer,650)
+    assert.equal(back.walk.s.repair,true)
+    assert.equal(back.walk.s.repairFor,0)
+    assert.equal(back.city.data.groceryReceipt,upgraded.walk.s.money.groceryReceipt)
+    assert.equal(groceryDebits(back.city.data),1)
   }
 })

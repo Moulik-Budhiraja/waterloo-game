@@ -93,6 +93,11 @@ function paidGroceries(city:import('./city-state.ts').CityState,s:State,receipt=
   return city.legacyCashPayment('grocer',english(words(groceryHistory)),groceryCost,s.money.grocer)
  return groceryDebits(d)>s.inventory.groceries
 }
+// The first ledger transaction imports the old cash balance without its
+// transfers. Carry the verified purchase into that transaction's city mirror.
+function keepCashReceipt(city:import('./city-state.ts').CityState,s:State){
+ if(city.data.paymentSequence===undefined)city.data.groceryReceipt??=s.money.groceryReceipt
+}
 export class PetWalk{
  private progress=localProgress(key,readCare)
  s=this.progress.loaded??household()
@@ -191,10 +196,12 @@ export class PetWalk{
   const receipt=groceryReceipt(s,city.money?.paymentAttempt),paid=paidGroceries(city,s,receipt)
   if(paid&&!this.current('groceries'))return 'blocked'
   this.checkedWalk=s.index
-  return paid&&command(s,'groceries',s.revision,{
+  const delivered=paid&&command(s,'groceries',s.revision,{
    cents:Math.round(city.data.cash*100),paymentAttempt:()=>receipt,
    charged:id=>id===receipt,pay:()=>false
   })
+  if(delivered)keepCashReceipt(city,s)
+  return delivered
  }
  save(){
   const s=this.s
@@ -270,6 +277,7 @@ export class PetWalk{
      else this.notify?.(words('pet-walk.notice.grocery-cash-short'))
      return
     }
+    keepCashReceipt(city,s)
    }else{
     if(city)s.money.player=Math.round(city.data.cash*100)
     if(!command(s,id,rev))return

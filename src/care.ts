@@ -17,8 +17,9 @@ export const groceryHistory='pet-walk.history.groceries-for-mina'
 // Cash-only purchases used to have no receipt. Match the typed debit
 // against its original history line, even after another tab has saved.
 export function groceryDebits(d:import('./things/localized-text-system/city.ts').History){
- return d.historyText?.filter((row,i)=>row?.field?.key===groceryHistory&&
-  row.cents===-groceryCost&&row.line===d.history[i]).length??0
+ if(!Array.isArray(d.historyText)||!Array.isArray(d.history))return 0
+ return d.historyText.filter((row,i)=>row?.field?.key===groceryHistory&&
+  row.cents===-groceryCost&&row.line===d.history[i]).length
 }
 export function groceryReceipt(s:State,paymentAttempt?:(id:string)=>string){
  const purchase='oak/groceries/'+s.index+'/'+s.started
