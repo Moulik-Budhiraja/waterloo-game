@@ -1,6 +1,8 @@
 import type {Barrier,Bounds} from '../../physics.ts'
 import type {Room} from '../../room.ts'
-import type {PartRegistration as Def,Profile} from './parts.ts'
+import {distSq} from '../../geo.ts'
+import type {Vec} from './body.ts'
+import {matchesPart,type Part,type PartRegistration as Def,type Profile} from './parts.ts'
 import type {Pane} from '../audio-system/panes.ts'
 
 export const source='legacy/1'
@@ -35,6 +37,46 @@ export function interior(r:Room){
     groups.set(group,{def,walls:[w]})
   }
   return [...groups.values()]
+}
+export const basement='room:43250627/0'
+type Bay=ReturnType<typeof interior>[number]
+export type BayMove={key:string,local?:(point:Vec)=>Vec}
+function fits({walls}:Bay,[dx,,dz]:Vec){
+  // wallBinding stores offsets from the first face, still in world axes.
+  const [x,z]=walls[0].a
+  return walls.some(w=>distSq(x+dx,z+dz,w.a,w.b)<=(w.r+.1)**2)
+}
+// Both layouts saved legacy/1. From Dec 26 the extra span took 27 and
+// shifted all later ordinals by one, including all four faces of each box.
+// A save can contain both layouts, so use evidence from each part alone.
+export function basementMoves(rows:Bay[],parts:Iterable<Part>){
+  const prefix=basement+'/bay/',original=new Map<string,Bay>(),recent=new Map<string,Bay>()
+  for(const row of rows){
+    if(!row.def.key.startsWith(prefix))continue
+    original.set(row.def.key,row)
+    const segment=row.walls[0].segment
+    if(segment==='ring-landing')recent.set(prefix+27,row)
+    else if(typeof segment==='number'&&segment>=27)recent.set(prefix+(segment+1),row)
+  }
+  const moves=new Map<Part,BayMove|undefined>()
+  const landing=original.get(prefix+'ring-landing')
+  for(const p of parts){
+    if(!p.key.startsWith(prefix))continue
+    const a=original.get(p.key),b=recent.get(p.key)
+    const stable=a&&matchesPart(p,a.def),shifted=b&&matchesPart(p,{...b.def,key:p.key})
+    // The original 26 started at the same point but continued across the
+    // landing. Test that world hit against both spans, then rebase its offset.
+    if(stable&&a.walls[0].segment===26&&landing&&p.last&&!fits(a,p.last.point)){
+      const from=a.walls[0],to=landing.walls[0]
+      const local=([x,y,z]:Vec):Vec=>[from.a[0]+x-to.a[0],from.base+y-to.base,from.a[1]+z-to.a[1]]
+      if(fits(landing,local(p.last.point)))moves.set(p,{key:landing.def.key,local})
+    }
+    // Parallel walls can have identical local hits. Keep the original
+    // number unless only the shifted definition or span can explain it.
+    if(shifted&&(!stable||p.last&&fits(b,p.last.point)&&!fits(a,p.last.point)))moves.set(p,{key:b.def.key})
+    else if(!stable)moves.set(p,undefined)
+  }
+  return moves
 }
 export const vehicleProfiles={
   panel:'metal',bumper:'metal',windscreen:'laminated',left:'tempered',right:'tempered',engine:'steel'

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {Grid} from '../src/geo.ts'
 import {Bounds} from '../src/physics.ts'
 import {exterior} from '../src/things/audio-system/panes.ts'
-import {carPart,faceId,vehicle} from '../src/things/damage-model/catalogue.ts'
+import {carPart,faceId,interior as roomParts,vehicle} from '../src/things/damage-model/catalogue.ts'
 import {DamageModel,accepts} from '../src/things/damage-model/model.ts'
 import {bindMaterials} from '../src/things/damage-model/world.ts'
 
@@ -268,4 +268,330 @@ test('offscreen inventories validate atomically, release once and leave independ
   assert.deepEqual(m.readPart(key),dent)
   again()
   assert.equal(m.manifest().length,0)
+})
+
+const bay=n=>'room:43250627/0/bay/'+n
+// Both versions wrote legacy/1, with hit points relative to the first face.
+// Build records independently of the current room's choice of keys.
+function basementSave(...hits){
+  const m=new DamageModel()
+  for(const [n,profile,point=[0,1,0]] of hits){
+    const key=bay(n)
+    m.registerPart({key,owner:'room',profile,kind:profile==='wood'?'furniture':'wall',source:'legacy/1',removable:true})
+    m.contact(key,'player','fist',{point})
+  }
+  return JSON.parse(JSON.stringify(m.save()))
+}
+async function basement(saved,beforeVisit){
+  const {where,interior}=await import('./world.mjs')
+  const r=interior(where('SLC'),0),f=fixture(saved)
+  beforeVisit?.(f.model)
+  f.rooms.live.set(r.l,r)
+  f.start()
+  const parts=roomParts(r)
+  const at=(x,z)=>{
+    const match=parts.find(({walls:[w]})=>{
+      const [a,b]=r.toRoom(w.a)
+      return Math.hypot(a-x,b-z)<.001
+    })
+    assert.ok(match,'Missing wall at '+[x,z])
+    return f.model.readPart(match.def.key)
+  }
+  return {at,model:f.model,read:n=>f.model.readPart(bay(n)),wall:n=>parts.find(p=>p.def.key===bay(n)).walls[0],save(){
+    const data=f.model.save()
+    assert.ok(accepts(data))
+    f.stop()
+    return JSON.parse(JSON.stringify(data))
+  }}
+}
+
+test('version 1 upgrades before a visit and an older game cannot overwrite the migrated basement',async t=>{
+  const {createStore}=await import('../src/things/save-state/store.ts')
+  const {default:damage}=await import('../src/things/damage-model/thing.ts')
+  const data=basementSave([145,'wood'])
+  let raw=JSON.stringify({version:1,data})
+  const open=owner=>createStore([owner],()=>({getItem:()=>raw,setItem:(_,v)=>{raw=v}}))
+  const store=open(damage),id=damage.id
+  const upgraded=store.read(id)
+  assert.equal(store.status(id),'upgraded')
+  assert.equal(upgraded.version,2)
+  assert.deepEqual(upgraded.data,data)
+  store.write(id,{version:damage.version,data:new DamageModel(upgraded.data).save()})
+  const checkpoint=open(damage).read(id)
+  assert.equal(checkpoint.version,2)
+  assert.deepEqual(checkpoint.data,data)
+  const f=await basement(checkpoint.data)
+  assert.equal(f.read(144).cp,80)
+  store.write(id,{version:damage.version,data:f.save()})
+  const migrated=raw
+  assert.equal(JSON.parse(raw).data.slcBays,2)
+  t.mock.method(console,'warn',()=>{})
+  const old=open({id,version:1,accepts})
+  assert.equal(old.read(id),undefined)
+  assert.equal(old.status(id),'newer')
+  const empty=await basement()
+  assert.equal(empty.read(144).cp,100)
+  old.write(id,{version:1,data:empty.save()})
+  assert.equal(raw,migrated)
+  assert.equal(old.status(id),'newer')
+})
+
+test('SLC keeps the original Bike Centre and pharmacy bays and gives the lowered landing its own key',async()=>{
+  const saved=basementSave([91,'drywall'],[144,'wood'])
+  const {at,save}=await basement(saved)
+  const bike=at(-77.666,-15.31),counter=at(-39.264,6.041)
+  assert.equal(bike.key,bay(91))
+  assert.equal(bike.cp,60)
+  assert.equal(counter.key,bay(144))
+  assert.equal(counter.cp,80)
+  assert.equal(at(-85.114,-8.828).key,bay(26))
+  assert.equal(at(-85.2735,-2.673).key,bay('ring-landing'))
+  assert.equal(at(-85.291,-2).key,bay(27))
+  assert.equal(at(-56.865,-24.134).key,bay(406))
+  const again=await basement(save())
+  assert.equal(again.read(91).cp,60)
+  assert.equal(again.read(144).cp,80)
+  again.save()
+})
+
+test('a break on the far end of old bay 26 follows the landing and keeps its world hit point',async()=>{
+  // Local contact from a punch before the landing was split from bay 26.
+  const point=[6.125546589752332,1.6,1.9261890293462045]
+  const m=new DamageModel(basementSave([26,'drywall',point]))
+  for(let i=0;i<2;i++)m.contact(bay(26),'player','fist',{point})
+  const f=await basement(m.save())
+  assert.equal(f.read(26).cp,100)
+  assert.equal(f.read('ring-landing').cp,0)
+  assert.ok(f.wall('ring-landing').breached)
+  assert.ok(!f.wall(26).breached)
+  const world=(w,[x,y,z])=>[w.a[0]+x,w.base+y,w.a[1]+z]
+  const hit=world(f.wall(26),point),moved=world(f.wall('ring-landing'),f.read('ring-landing').last.point)
+  for(const [i,v] of hit.entries())assert.ok(Math.abs(v-moved[i])<1e-8)
+  const receipt=f.model.applyBatch(JSON.parse(m.save().receipts[0].terms))
+  assert.equal(receipt.changes[0].target,bay('ring-landing'))
+  assert.deepEqual(receipt.changes[0].after.last.point,f.read('ring-landing').last.point)
+  assert.deepEqual(receipt.results[0].contact.point,f.read('ring-landing').last.point)
+  const data=f.save(),again=await basement(data)
+  assert.ok(again.wall('ring-landing').breached)
+  assert.deepEqual(again.save(),data)
+  for(const p of [[1,1,.33],[5.85,1,1.92]]){
+    const near=await basement(basementSave([26,'drywall',p]))
+    assert.equal(near.read(26).cp,60)
+    assert.equal(near.read('ring-landing').cp,100)
+    near.save()
+  }
+})
+
+test('SLC identifies shifted records by material, missing ordinal or an exclusive local hit',async()=>{
+  // 91 was the long wall during the shift. Its midpoint is beyond the short original 91.
+  const saved=basementSave([27,'drywall',[.5,1,.164]],[91,'drywall',[-5.16,1,-1.546]],
+    [144,'drywall'],[145,'wood'],[407,'wood'])
+  const before=structuredClone(saved)
+  const checkpoint=new DamageModel(saved).save()
+  assert.deepEqual(checkpoint,saved)
+  const first=await basement(checkpoint)
+  assert.deepEqual(saved,before)
+  assert.equal(first.at(-85.2735,-2.673).cp,60)
+  assert.equal(first.at(-77.666,-2.987).cp,60)
+  assert.equal(first.at(-77.666,-15.31).cp,100)
+  assert.equal(first.at(-30.802,-2.9475).cp,60)
+  assert.equal(first.at(-39.264,6.041).cp,80)
+  assert.equal(first.read(406).cp,80)
+  const migrated=first.save()
+  assert.deepEqual(migrated.parts.map(p=>p.key).sort(),['ring-landing',90,143,144,406].map(bay).sort())
+  const again=await basement(migrated)
+  assert.deepEqual(again.save(),migrated)
+})
+
+for(const early of [false,true])test('fire progress follows adjacent SLC parts when confirmed '+(early?'before':'after')+' the visit',async()=>{
+  const saved=basementSave([144,'drywall'],[145,'wood'])
+  saved.exposures=[{target:bay(144),cause:'fire',sources:[['crew',10]],remainder:999},
+    {target:bay(145),cause:'fire',sources:[['crew',10]],remainder:320}]
+  const confirm=(m,start)=>{for(const n of [start,start+1])m.expose(bay(n),'fire','crew',10)}
+  const f=await basement(saved,m=>{if(early)confirm(m,144)})
+  if(!early)confirm(f.model,143)
+  const timers=new Map(f.model.save().exposures.map(e=>[e.target,e.remainder]))
+  assert.deepEqual(timers,new Map([[bay(143),999],[bay(144),320]]))
+  f.model.advance(.001)
+  assert.equal(f.read(143).cp,40)
+  assert.equal(f.read(144).cp,80)
+  const again=await basement(f.save())
+  confirm(again.model,143)
+  again.model.advance(.679)
+  assert.equal(again.read(143).cp,40)
+  assert.equal(again.read(144).cp,60)
+  again.save()
+})
+
+test('a pending fire survives an early checkpoint but expires on the first unconfirmed tick',async()=>{
+  const saved=basementSave([144,'drywall'])
+  saved.exposures=[{target:bay(144),cause:'fire',sources:[['crew',10]],remainder:999}]
+  const f=await basement(new DamageModel(saved).save())
+  assert.deepEqual(f.model.save().exposures,[{...saved.exposures[0],target:bay(143)}])
+  f.model.advance(.001)
+  assert.deepEqual(f.model.save().exposures,[])
+  f.model.expose(bay(143),'fire','crew',10)
+  f.model.advance(.001)
+  assert.equal(f.read(143).cp,60)
+  f.save()
+})
+
+test('retrying original operations reports moved SLC targets without repeating the damage',async()=>{
+  const saved=basementSave([144,'drywall'],[145,'wood'])
+  const m=new DamageModel(saved)
+  m.bindOwner('crew')
+  const actions=saved.parts.map((p,i)=>({producer:'crew',actor:'player',serial:i+1,incident:'old',
+    event:'hit/'+i,cause:'fist',target:p.key,revision:p.revision,point:[0,1,0],normal:[1,0,0],zone:'torso',time:0}))
+  assert.equal(m.applyBatch(actions).status,'accepted')
+  const before=m.save(),cursor=before.receipts.find(c=>c.producer==='crew')
+  let original
+  const f=await basement(before,model=>{original=model.applyBatch(actions)})
+  assert.deepEqual(original.changes.map(c=>c.target),[bay(144),bay(145)])
+  const receipt=f.model.applyBatch(actions)
+  assert.equal(receipt.status,'accepted')
+  for(const [i,target] of [bay(143),bay(144)].entries()){
+    const c=receipt.changes[i],r=receipt.results[i]
+    assert.equal(c.target,target)
+    assert.equal(c.before.key,target)
+    assert.equal(c.after.key,target)
+    assert.equal(r.target,target)
+    assert.equal(r.contact.target,target)
+    assert.deepEqual(f.model.readPart(target),c.after)
+  }
+  assert.equal(f.read(143).cp,20)
+  assert.equal(f.read(144).cp,60)
+  const data=f.save()
+  assert.equal(data.receipts.find(c=>c.producer==='crew').terms,cursor.terms)
+  const again=await basement(data)
+  assert.deepEqual(again.model.applyBatch(actions),receipt)
+  assert.deepEqual(again.save(),data)
+})
+
+test('mixed SLC saves keep ambiguous local hits on the original bay and isolate a second claim',async t=>{
+  const warn=t.mock.method(console,'warn',()=>{})
+  const saved=basementSave([91,'drywall'],[144,'wood'],[145,'wood'],[149,'wood'])
+  const f=await basement(saved)
+  assert.equal(f.read(91).cp,60)
+  assert.equal(f.read(90).cp,100)
+  assert.equal(f.read(144).cp,80)
+  assert.equal(f.read(148).cp,80)
+  assert.ok(warn.mock.calls.some(c=>c.arguments.includes(bay(145))))
+  const data=f.save()
+  assert.deepEqual(data.unmatched,[saved.parts[2]])
+  const again=await basement(data)
+  assert.deepEqual(again.save(),data)
+})
+
+test('an obsolete bay cannot displace a valid shifted counter',async t=>{
+  const warn=t.mock.method(console,'warn',()=>{})
+  const saved=basementSave([144,'wood'],[145,'wood'])
+  saved.parts[0].source='retired/1'
+  const f=await basement(saved)
+  assert.equal(f.read(144).cp,80)
+  assert.deepEqual(f.save().unmatched,[saved.parts[0]])
+  assert.equal(warn.mock.callCount(),1)
+})
+
+test('restored vehicle and prop definitions stay strict for direct, offscreen and mixed registration',()=>{
+  const [panel,bumper]=vehicle('parked/1')
+  const seat={key:'props:seat',profile:'wood',kind:'furniture',owner:'props',source:'seat/1'}
+  for(const a of [panel,seat,{...seat,owner:'room',key:'room:43250627/1/bay/144'}]){
+    const m=new DamageModel()
+    m.registerPart(a)
+    m.contact(a.key,'player','fist')
+    const saved=m.save(),changed={...a,profile:a.profile==='wood'?'metal':'wood'}
+    const away={key:a.key,offscreen:true},other={key:bumper.key,offscreen:true}
+    for(const register of [
+      model=>model.registerPart(changed),
+      model=>model.registerManifest([changed,bumper],[away,other]),
+      model=>model.registerManifest([changed,bumper],[away,{key:bumper.key,binding:{}}])
+    ]){
+      const model=new DamageModel(saved)
+      assert.throws(()=>register(model),/Invalid or ambiguous part/)
+      assert.deepEqual(model.manifest(),[])
+      assert.deepEqual(model.save(),saved)
+      model.registerPart(a)
+      assert.equal(model.readPart(a.key).cp,a===panel?90:80)
+    }
+  }
+})
+
+test('a failed manifest cannot set aside a basement record or start projecting earlier bindings',t=>{
+  const warn=t.mock.method(console,'warn',()=>{})
+  const saved=basementSave([144,'wood'])
+  const a={...saved.parts[0],profile:'metal'},[b,c]=vehicle('parked/1')
+  let projections=0
+  const handle={},placed={key:a.key,binding:{handle,part:'panel',project(){projections++}}}
+  for(const [inventory,placements] of [
+    [[saved.parts[0],b],[placed,{key:b.key,binding:{handle}}]],
+    [[a,b],[placed,{key:b.key,binding:{handle}}]],
+    [[a,b],[placed,{key:b.key,binding:{handle,part:'panel'}}]],
+    [[a,b,{...c,owner:''}],[placed,{key:b.key,offscreen:true},{key:c.key,binding:{}}]]
+  ]){
+    const model=new DamageModel(saved)
+    assert.throws(()=>model.registerManifest(inventory,placements))
+    assert.deepEqual(model.save(),saved)
+    assert.deepEqual(model.manifest(),[])
+    assert.equal(model.surface(handle,'panel',[0,0,0]),undefined)
+    model.registerPart(saved.parts[0])
+    assert.equal(model.readPart(a.key).cp,80)
+  }
+  assert.equal(warn.mock.callCount(),0)
+  assert.equal(projections,0)
+})
+
+test('an incompatible saved SLC basement part is set aside once without masking live definition errors',t=>{
+  const warn=t.mock.method(console,'warn',()=>{})
+  const a={key:bay(144),profile:'wood',kind:'furniture',owner:'room',source:'legacy/1'}
+  const b={...a,key:bay(148)}
+  const m=new DamageModel()
+  for(const def of [a,b]){
+    m.registerPart(def)
+    m.contact(def.key,'player','fist')
+  }
+  m.contact('player','other','fist')
+  const saved=m.save(),loaded=new DamageModel(saved),changed={...a,profile:'metal'}
+  const off=loaded.registerPart(changed)
+  loaded.registerPart(b)
+  assert.equal(warn.mock.callCount(),1)
+  assert.ok(warn.mock.calls[0].arguments.includes(a.key))
+  assert.equal(loaded.readPart(a.key).cp,100)
+  assert.equal(loaded.readPart(b.key).cp,80)
+  assert.equal(loaded.hp,m.hp)
+  assert.throws(()=>loaded.registerPart(changed),/ambiguous/)
+  loaded.contact(a.key,'player','fist')
+  off()
+  assert.throws(()=>loaded.registerPart(a),/ambiguous/)
+  const data=loaded.save()
+  assert.ok(accepts(data))
+  assert.deepEqual(data.unmatched,[saved.parts[0]])
+  const again=new DamageModel(data)
+  again.registerPart(changed)
+  assert.equal(again.readPart(a.key).cp,90)
+  assert.equal(again.readPart(b.key).cp,80)
+  assert.equal(warn.mock.callCount(),1)
+})
+
+test('alternating basement definitions keep only the latest displaced record for the bay',t=>{
+  t.mock.method(console,'warn',()=>{})
+  let data=basementSave([144,'wood'])
+  for(let i=0;i<20;i++){
+    const saved=data.parts[0],model=new DamageModel(data)
+    model.registerPart({...saved,profile:i%2?'wood':'metal'})
+    model.contact(saved.key,'player','fist')
+    data=model.save()
+    assert.deepEqual(data.unmatched,[saved])
+    assert.ok(accepts(data))
+  }
+})
+
+test('older unmatched lists compact by key and keep the 256 most recent records',()=>{
+  const saved=basementSave([144,'wood'])
+  saved.unmatched=Array.from({length:300},(_,i)=>({...saved.parts[0],key:bay(i)}))
+  saved.unmatched.push({...saved.unmatched[299],cp:70})
+  const data=new DamageModel(saved).save()
+  assert.equal(data.unmatched.length,256)
+  assert.deepEqual(data.unmatched,[...saved.unmatched.slice(44,299),saved.unmatched.at(-1)])
+  assert.deepEqual(data.parts,saved.parts)
+  assert.deepEqual(new DamageModel(data).save(),data)
 })
