@@ -2,7 +2,7 @@ import {importSeat} from './things/sitting-leaning-lying-poses/city.ts'
 import {travel} from './things/surface-weather-layer/vehicles.ts'
 import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
 import {copy,fixed,phrase,revision as textRevision} from './things/localized-text-system/screen.ts'
-import {fares} from './duty.ts'
+import {bindFares} from './duty.ts'
 import {wheelchair,pedestrianAhead,passingCoach} from './boarding.ts'
 import type {Crowd} from './crowd.ts'
 import * as T from 'three'
@@ -59,7 +59,7 @@ function destination(){
   return {mat,change}
 }
 export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drives:Drive[],phys:Physics,p:Walker,traffic:Traffic,transit:Transit,crowd:Crowd,s:State,city:import("./city-state.ts").CityState,enabled:()=>boolean,reportControl?:import('./things/ui-framework/index.ts').Ui['feedback']){
-  fares.set(s,(r,id,cost)=>city.money?.fare(r,id,cost)??true)
+  bindFares(s,city)
   const clockBinding={sample:(_seconds:number)=>{}}
   const save=()=>{clockBinding.sample(s.seconds);return city.save()}
   const route=itinerary(drives),coach=new T.Group(),trip=parked.find(t=>t.stop===1078)!

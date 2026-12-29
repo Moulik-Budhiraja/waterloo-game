@@ -196,6 +196,13 @@ export function advance(s:State,dt:number,blocked:boolean){
 }
 
 export const fares=new WeakMap<State,(r:Rider,id:string,cost:number)=>boolean>()
+export function bindFares(s:State,city:Pick<CityState,'money'>){
+  fares.set(s,(r,id,cost)=>{
+    // The ledger can checkpoint a fare before the rider's contact is marked validated.
+    const wallet=city.money
+    return !wallet||wallet.charged(id)||wallet.fare(r,id,cost)
+  })
+}
 export function validate(s:State,r:Rider){return feedback(validateText(s,r),english)}
 function validateText(s:State,r:Rider):Feedback{
   if(!s.reader&&r.media!=='cash')return fixed('bus.status.offline')
