@@ -376,6 +376,29 @@ test('park and exit uses a free door and moves continuously across the sill',asy
   }
 })
 
+for(const both of [false,true])test(`legacy exit ${both?'refuses two occupied landings':'chooses the clear right landing'} with selected residents`,async()=>{
+  const {Cabins}=await import('../src/cabins.ts')
+  const {drive,p,c,cam}=driveTest(),cabins=new Cabins([],{}),reserved=[],messages=[]
+  const selected=(both?[-1,1]:[-1]).map(sign=>({x:sign*1.61,y:0,z:.16,action:'talk',actor:{person:{group:{visible:true}}}}))
+  const city={drive,p,crowd:{selected},notify:m=>messages.push(m),
+    transfers:{exit:(car,sign)=>{reserved.push(sign);return true}},
+    leave:(travel,side)=>drive.park(p,cam,travel,side)}
+  cabins.exit(city)
+  if(both){
+    assert.equal(cabins.exiting,undefined)
+    assert.equal(drive.car,c)
+    assert.deepEqual(reserved,[])
+    assert.equal(messages.length,1)
+    return
+  }
+  assert.deepEqual(reserved,[1])
+  assert.equal(cabins.exiting.sign,1)
+  p.elapsed+=1.31
+  cabins.step({},p,city)
+  assert.equal(drive.car,undefined)
+  assert.deepEqual([p.x,p.z],[1.61,.16])
+})
+
 for(const kind of ['encounter','selected','blocked'])test(`legacy exit rechecks the displaced landing: ${kind}`,async()=>{
   const {Cabins}=await import('../src/cabins.ts')
   const {drive,p,c,cam}=driveTest(),cabins=new Cabins([],{})

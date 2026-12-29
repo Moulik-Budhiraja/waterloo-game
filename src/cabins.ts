@@ -25,11 +25,18 @@ export class Cabins {
   exit(city:Connections){
     if(city.activity&&!city.activity.can('exit',{owner:'transport',speed:city.drive.exitSpeed}).allowed)return
     const car=city.drive.car
-    const landing=car&&[-1,1].map(side=>city.drive.landing(side)).find(exit=>exit&&this.clearExit(city,car,exit))
+    const landing=car&&[-1,1].map(side=>city.drive.landing(side)).find(exit=>
+      exit&&this.clearExit(city,car,exit)&&!this.landingOccupied(city,exit))
     if(!car||!landing){city.notify(words('cabins.notice.stop-where-there-is-room-by-a-door'));return}
     if(city.transfers&&!city.transfers.exit(car,landing.sign))return
     city.drive.speed=0
     this.exiting={car,start:city.p.elapsed,...landing}
+  }
+  private landingOccupied(city:Connections,landing:{x:number,y:number,z:number}){
+    const near=({x,y,z}:{x:number,y:number,z:number})=>
+      Math.abs(y-landing.y)<1.6&&Math.hypot(x-landing.x,z-landing.z)<.33+.29
+    return city.crowd?.selected?.some(r=>!r.seat&&r.action!=='seated'&&r.actor?.person?.group?.visible&&near(r))||
+      [...city.crowd?.encounters?.active?.values()??[]].some(near)
   }
   clearExit(city:Connections,car:Car,exit:{sign:number,v:number}){
     // Include people on foot in the sweep and sill check, even when
@@ -224,13 +231,7 @@ export class Cabins {
         // The sweep has finished. Only the actual landing must still be
         // free of pedestrians. Driving.park rechecks the solid geometry.
         const landing=city.drive.landing(exit.sign)
-        if(landing){
-          const near=({x,y,z}:{x:number,y:number,z:number})=>
-            Math.abs(y-landing.y)<1.6&&Math.hypot(x-landing.x,z-landing.z)<.33+.29
-          const occupied=city.crowd?.selected?.some(r=>!r.seat&&r.action!=='seated'&&r.actor?.person?.group?.visible&&near(r))||
-            [...city.crowd?.encounters?.active?.values()??[]].some(near)
-          if(!occupied)city.leave(false,exit.sign)
-        }
+        if(landing&&!this.landingOccupied(city,landing))city.leave(false,exit.sign)
         if(city.drive.car){city.transfers?.cancel();p.teleport(c.x,c.y,c.z,c.a)}
       }
       return
