@@ -247,6 +247,153 @@ test('one material can switch programs across instanced batches and after contex
   batch.dispose();m.dispose();g.dispose();r.dispose()
 })
 
+async function materialScene(t){
+  const {Graphics}=await import('../src/graphics.ts')
+  const lib=await import('../src/things/material-library/index.ts')
+  const events=[],d=device(false,events),r=d.renderer,scene=new T.Scene(),camera=new T.PerspectiveCamera()
+  const gfx=new Graphics(),stage=gfx.surfaceStage
+  t.mock.method(globalThis,'fetch',async path=>new Response(readFileSync(new URL('../public'+path,import.meta.url))))
+  r.initTexture=()=>{}
+  r.getContext().shaderSource=(shader,src)=>{shader.samplesBase=src.includes('textureGrad(mlBase,')}
+  const materials=lib.openMaterials(r,{first:4,decoded:true})
+  const cleanup=[]
+  t.after(()=>{
+    for(const release of cleanup.reverse())release()
+    stage.release();materials.release();r.dispose()
+  })
+  materials.subscribe(s=>{if(s.event==='materialsReady')gfx.finishes.update(materials)})
+  r.domElement.addEventListener('webglcontextlost',()=>gfx.finishes.update())
+  assert.equal((await materials.ready).event,'materialsReady')
+  stage.set({report:assert.fail,air:gfx.air})
+  return {lib,materials,scene,gfx,r,cleanup,events,
+    reset(){d.lose();d.restore();assert.equal(materials.pack,undefined)},
+    compile(){stage.discover(scene);r.compile(scene,camera)}
+  }
+}
+
+test('sipping coffee during a texture reload keeps the serving, food feature and its dependents live',async t=>{
+  const {lib,materials,scene,gfx,r,cleanup,reset,compile}=await materialScene(t)
+  const {createCanvas,Path2D}=await import('@napi-rs/canvas')
+  globalThis.Path2D=Path2D
+  globalThis.document={createElement(tag){assert.equal(tag,'canvas');return createCanvas(1,1)}}
+  cleanup.push(()=>{delete globalThis.document;delete globalThis.Path2D})
+  const {default:food}=await import('../src/things/food-and-drink-items/thing.ts')
+  const {createHost}=await import('../src/things/feature-modules/index.ts')
+  const {bindCity}=await import('../src/things/inventory-and-ownership/city.ts')
+  const {createInventory}=await import('../src/things/inventory-and-ownership/index.ts')
+  const inventory=createInventory(),data={keys:[],taken:[],cash:45}
+  const state={data,save(){return this.property.save(()=>true)}}
+  bindCity(state,inventory,()=>780,n=>'resident/'+n).handling.fit=()=>true
+  const held=new T.Mesh(),life={returns:{},hands:{held,models:new Map([['coffee',held]])},started:0}
+  scene.add(held)
+  const city={state,life,drive:{},meals:new Map()},player={x:0,y:0,z:0,elapsed:.4,grounded:true}
+  const trace=[],services={
+    'material-library':{open:()=>lib.openMaterials(r)},'inventory-and-ownership':inventory,
+    'game-clock':{now:()=>({instant:1000})},'save-state':{snapshot:()=>({status:'durable'})},
+    'interaction-arbitration':{register:()=>()=>{}},'resident-model':{resolve(){}},'held-props-and-grips':{}
+  }
+  const loaded=Promise.withResolvers()
+  let service,updates=0
+  const observer={id:'watch-coffee',requires:[food.id],setup(ctx){
+    service=ctx.get(food.id)
+    ctx.onCleanup(service.subscribe({},e=>{
+      if(e.event==='ready')loaded.resolve()
+      if(e.event==='retry')loaded.reject(Error(e.reason))
+    }))
+    return {update(){updates++}}
+  }}
+  const host=createHost([...Object.entries(services).map(([id,service])=>({id,setup:()=>({service})})),food,observer],
+    {clock:{current(){}},scene,gfx,player,city,avatar:{},physics:{blocked:()=>false},rooms:{rendered:new Set(),live:new Map()},controls:{}},
+    {read(){},write(){}},e=>trace.push(e))
+  cleanup.push(()=>host.stop())
+  await host.start()
+  const item={type:'coffee',left:3,stolen:false}
+  assert(state.food.order(item,3,()=>{
+    data.item=item;life.product=item.type;life.portions=item.left;data.cash-=3;state.save();return true
+  },true))
+  const tick=()=>host.update({dt:.016,elapsed:player.elapsed,local:{}})
+  tick();await loaded.promise;tick();compile()
+  const id=data.property.food,cup=service.current(id).value.root
+  assert.equal(cup.parent,held)
+  const sip=state.food.gesture()
+  reset()
+  life.motion='eat'
+  tick()
+  assert.deepEqual(trace.filter(e=>e.error),[])
+  assert.equal(updates,3)
+  compile()
+  player.elapsed=1.5
+  assert(sip.commit())
+  tick()
+  assert.equal(item.left,2)
+  assert.equal((await materials.ready).event,'materialsReady')
+  compile()
+  assert.equal(service.current(id).value.root,cup)
+  assert.equal(cup.parent,held)
+  for(const mesh of cup.children){
+    const {uniforms}=r.properties.get(mesh.material)
+    assert.equal(uniforms.mlRecipe.value[3],.12)
+    assert.equal(uniforms.mlBase.value,materials.pack.arrays[0])
+  }
+  reset()
+  life.hands.held=undefined
+  tick()
+  assert.equal(cup.parent,null)
+  assert.equal((await materials.ready).event,'materialsReady')
+  tick()
+  assert.equal(service.current(id),undefined)
+  assert.equal(updates,6)
+  assert.deepEqual(trace.filter(e=>e.error||e.phase==='cleanup'),[])
+})
+
+test('new and existing bindings merge edits across an interrupted reload and forget released edits',async t=>{
+  const {lib,materials,scene,r,cleanup,reset,compile}=await materialScene(t)
+  const descriptor={owner:'room',part:'leg',family:'wood',seed:1}
+  function add(){
+    const mesh=new T.Mesh(new T.BoxGeometry(),new T.MeshStandardMaterial())
+    scene.add(mesh)
+    const binding=lib.bind(mesh,descriptor,materials)
+    cleanup.push(()=>{binding.release();mesh.material.dispose();mesh.geometry.dispose()})
+    return {mesh,binding}
+  }
+  const a=add(),gone=add()
+  compile();reset()
+  const interrupted=materials.ready
+  a.binding.update({seed:2,wear:'worn'})
+  gone.binding.update({opacity:.3})
+  gone.binding.release()
+  assert.throws(()=>gone.binding.update({}),/Released binding/)
+  const b=add()
+  b.binding.update({seed:8})
+  compile()
+  assert.equal(r.properties.get(a.mesh.material).uniforms.mlSeed.value,1)
+  assert.equal(r.properties.get(b.mesh.material).uniforms.mlBase,undefined)
+  reset()
+  a.binding.update({seed:3})
+  compile()
+  const version=a.mesh.material.version
+  a.binding.update({opacity:.6})
+  assert.equal(a.mesh.material.opacity,1)
+  assert.throws(()=>a.binding.update({seed:-1}),/Invalid surface/)
+  const closed=lib.openMaterials(r)
+  closed.release()
+  assert.throws(()=>lib.bind(gone.mesh,descriptor,closed),/Released/)
+  assert.equal((await interrupted).event,'materialsFailed')
+  assert.equal((await materials.ready).event,'materialsReady')
+  assert.ok(a.mesh.material.version>version)
+  compile()
+  for(const [{mesh},seed] of [[a,3],[b,8]]){
+    const {uniforms:u}=r.properties.get(mesh.material)
+    assert.equal(u.mlSeed.value,seed)
+    assert.equal(u.mlBase.value,materials.pack.arrays[0])
+    assert.equal(u.mlDetail.value,materials.pack.arrays[1])
+  }
+  assert.equal(r.properties.get(a.mesh.material).uniforms.mlRecipe.value[3],.36)
+  assert.equal(a.mesh.material.opacity,.6)
+  assert.equal(gone.mesh.material.opacity,1)
+  assert.equal(lib.surfaceAt({object:gone.mesh}).owner,null)
+})
+
 test('an explicitly bound weather material leaves the texture-free program after context recovery',async t=>{
   const {bind,openMaterials}=await import('../src/things/material-library/index.ts')
   const {SurfaceStage}=await import('../src/things/surface-weather-layer/shader.ts')

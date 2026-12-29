@@ -40,9 +40,8 @@ export function resolve(input:Descriptor){
 }
 export function uniforms(input:Descriptor,materials:Materials){
  const {d,r,seed,wear}=resolve(input),pack=materials.pack
- if(!pack)throw Error('Materials unavailable')
  const tint=r.colour.map((v,i)=>(d.tint?.[i]??1)*(d.colour?.[i]??v)/v*(env.season?.[i]??1))
- return {mlBase:{value:pack.arrays[0]},mlDetail:{value:pack.arrays[1]},mlSeed:{value:seed},
+ return {mlBase:{value:pack?.arrays[0]},mlDetail:{value:pack?.arrays[1]},mlSeed:{value:seed},
   mlRecipe:{value:[r.layer,r.side,r.scale,wear==='worn'?.36:wear==='used'?.12:0]},
   mlControls:{value:[r.roughness,(d.roughness??r.roughness)-r.roughness,d.metalness??-1,d.opacity??r.opacity]},
   mlWeather:{value:[env.exposure??1,env.wetness??0,env.snow??0,env.frost??0]},mlMean:{value:r.colour},mlTint:{value:tint},mlMasks:{value:[d.contact??0,d.damage??0,d.printed??0,d.emission??0]},
@@ -83,6 +82,7 @@ export function bind(part:T.Mesh<T.BufferGeometry,T.Material>,descriptor:Descrip
    m.alphaTest=current.cutout??saved.alphaTest
   }
  }
+ const unbind=materials.attach(()=>handle.update({}),()=>handle.release())
  if(separate)part.material=m
  explicit.add(m)
  apply()
@@ -119,6 +119,9 @@ export function bind(part:T.Mesh<T.BufferGeometry,T.Material>,descriptor:Descrip
  const handle={update(patch:Partial<Descriptor>,replace=false){
   if(released)throw Error('Released binding')
   const next=resolve(replace?patch as Descriptor:{...current,...patch}).d
+  // Coalesce edits in the descriptor. The pool replays it once the new
+  // arrays are installed, unless the owner has released this binding.
+  if(!materials.pack){current=next;return}
   const u=uniforms(next,materials)
   for(const k of Object.keys(values) as (keyof typeof values)[])values[k].value=u[k].value
   if(waiting){waiting=false;m.needsUpdate=true}
@@ -129,7 +132,6 @@ export function bind(part:T.Mesh<T.BufferGeometry,T.Material>,descriptor:Descrip
   m.onBeforeCompile=compile;m.customProgramCacheKey=key;m.needsUpdate=true
   if(separate){if(part.material===m)part.material=owner;m.dispose()}
  }}
- const unbind=materials.attach(()=>handle.update({}),handle.release)
  return handle
 }
 export type Frame={position:Pair,u?:Pair,v?:Pair}
@@ -142,6 +144,7 @@ export function metric(frame:Frame){
  return {a,b,projected:!det,point:[a,b].map(([u,v])=>u*frame.position[0]+v*frame.position[1])}
 }
 export function sampleSurface(descriptor:Descriptor,frame:Frame,footprint:[Pair,Pair],renderer:T.WebGLRenderer,materials:Materials,n=1,mode=0){
+ if(!materials.pack)throw Error('Materials unavailable')
  const {seed,r}=resolve(descriptor),basis=metric(frame)
  const target=new T.WebGLRenderTarget(n,n,{type:T.FloatType,depthBuffer:false})
  const shader=new T.ShaderMaterial({uniforms:{...uniforms(descriptor,materials),centre:{value:basis.point},stepX:{value:footprint[0]},stepY:{value:footprint[1]},size:{value:n},channel:{value:mode}},
