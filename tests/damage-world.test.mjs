@@ -403,6 +403,32 @@ test('SLC identifies shifted records by material, missing ordinal or an exclusiv
   assert.deepEqual(again.save(),migrated)
 })
 
+test('a long Bike Centre hit forces the neighbouring short breach onto its only free bay',async()=>{
+  // Midpoint sweeps against the two faces in the shifted layout. Only the
+  // long hit rules out the original number when considered on its own.
+  const short=[-1.2143110981,1.808,-.2866963673],long=[-5.1809795431,1.808,-1.4755708128]
+  const m=new DamageModel(basementSave([92,'drywall',short],[93,'drywall',long]))
+  for(let i=0;i<2;i++)m.contact(bay(92),'player','fist',{point:short})
+  const saved=m.save(),retry=JSON.parse(saved.receipts[0].terms)
+  saved.exposures=[{target:bay(92),cause:'fire',sources:[['crew',10]],remainder:321}]
+  for(const parts of [saved.parts,saved.parts.toReversed()]){
+    const f=await basement({...saved,parts})
+    assert.equal(f.read(91).cp,0)
+    assert.equal(f.read(92).cp,60)
+    assert.equal(f.read(93).cp,100)
+    assert.ok(f.wall(91).breached)
+    assert.ok(!f.wall(92).breached)
+    assert.equal(f.model.applyBatch(retry).results[0].target,bay(91))
+    const data=f.save()
+    assert.equal(data.unmatched,undefined)
+    assert.equal(data.exposures[0].target,bay(91))
+    const again=await basement(data)
+    assert.ok(again.wall(91).breached)
+    assert.ok(!again.wall(92).breached)
+    assert.deepEqual(again.save(),data)
+  }
+})
+
 for(const early of [false,true])test('fire progress follows adjacent SLC parts when confirmed '+(early?'before':'after')+' the visit',async()=>{
   const saved=basementSave([144,'drywall'],[145,'wood'])
   saved.exposures=[{target:bay(144),cause:'fire',sources:[['crew',10]],remainder:999},
@@ -423,6 +449,25 @@ for(const early of [false,true])test('fire progress follows adjacent SLC parts w
   again.save()
 })
 
+test('fire on pristine SLC bays migrates by missing ordinal and neighbouring claims',async()=>{
+  const saved=basementSave()
+  saved.exposures=[145,144,91].map((n,i)=>({target:bay(n),cause:'fire',sources:[['crew',10]],remainder:999-i}))
+  const f=await basement(saved)
+  const data=f.save()
+  assert.deepEqual(data.parts,[])
+  const timers=new Map(data.exposures.map(e=>[e.target,e.remainder]))
+  assert.deepEqual(timers,new Map([[bay(144),999],[bay(143),998],[bay(91),997]]))
+  const again=await basement(data)
+  for(const key of timers.keys())again.model.expose(key,'fire','crew',10)
+  again.model.advance(.001)
+  assert.equal(again.read(144).cp,80)
+  assert.equal(again.read(143).cp,100)
+  again.model.advance(.001)
+  assert.equal(again.read(143).cp,80)
+  assert.equal(again.read(91).cp,100)
+  again.save()
+})
+
 test('a pending fire survives an early checkpoint but expires on the first unconfirmed tick',async()=>{
   const saved=basementSave([144,'drywall'])
   saved.exposures=[{target:bay(144),cause:'fire',sources:[['crew',10]],remainder:999}]
@@ -434,6 +479,23 @@ test('a pending fire survives an early checkpoint but expires on the first uncon
   f.model.advance(.001)
   assert.equal(f.read(143).cp,60)
   f.save()
+})
+
+test('removing an owner also cancels its unconfirmed fire progress before the first tick',()=>{
+  const saved=basementSave([91,'drywall'],[92,'drywall'])
+  saved.exposures=[{target:bay(91),cause:'fire',sources:[['crew',10]],remainder:999},
+    {target:bay(92),cause:'fire',sources:[['crew',10],['other',10]],remainder:999}]
+  const m=new DamageModel(saved)
+  const unbind=m.bindOwner('crew')
+  unbind()
+  assert.deepEqual(m.save().exposures,[{...saved.exposures[1],sources:[['other',10]]}])
+  m.bindOwner('crew')
+  m.bindOwner('other')
+  m.expose(bay(91),'fire','crew',10)
+  m.expose(bay(92),'fire','other',10)
+  m.advance(.001)
+  assert.equal(m.readPart(bay(91)).cp,60)
+  assert.equal(m.readPart(bay(92)).cp,40)
 })
 
 test('retrying original operations reports moved SLC targets without repeating the damage',async()=>{
@@ -538,6 +600,31 @@ test('a failed manifest cannot set aside a basement record or start projecting e
   }
   assert.equal(warn.mock.callCount(),0)
   assert.equal(projections,0)
+})
+
+test('a manifest that fails during attachment releases its parts and handles before a retry',()=>{
+  const [a,b,c]=vehicle('parked/1'),handle={},m=new DamageModel(),failure=Error('binding unavailable')
+  for(const def of [a,c]){
+    const off=m.registerPart(def)
+    m.contact(def.key,'player','fist')
+    off()
+  }
+  let attaching=false
+  const placements=[
+    {key:a.key,binding:{handle,part:'panel',project(){attaching=true}}},
+    {key:b.key,offscreen:true},
+    {key:c.key,binding:{handle,part:'glass',get project(){if(attaching)throw failure}}}
+  ]
+  const register=()=>m.registerManifest([a,b,c],placements)
+  assert.throws(register,e=>e===failure)
+  assert.deepEqual(m.manifest(),[])
+  for(const part of ['panel','glass'])assert.equal(m.surface(handle,part,[0,0,0]),undefined)
+  placements[2].binding={handle,part:'glass'}
+  const release=register()
+  assert.equal(m.surface(handle,'panel',[0,0,0]).key,a.key)
+  assert.equal(m.surface(handle,'glass',[0,0,0]).key,c.key)
+  release()
+  assert.deepEqual(m.manifest(),[])
 })
 
 test('an incompatible saved SLC basement part is set aside once without masking live definition errors',t=>{
