@@ -228,6 +228,7 @@ test('all four Choice sculptures have usable seats facing their openings',()=>{
     assert.equal(solid(x,z),false)
     p.teleport(x,floor(x,z),z,c.yaw)
     cam.place(c.yaw,.126)
+    cam.tick(0,p,phys,true)
     assert.equal(life.offer(p,cam,rooms,site,crowd)?.point,q)
     life.act(p,cam,rooms,site,crowd,{})
     assert.equal(life.seat.point,q)
@@ -316,8 +317,10 @@ test('sports prompts, gestures and the chase camera line up from a walking appro
     life.reset()
     p.teleport(x,phys.height(x,z),z,yaw+Math.PI)
     cam.place(yaw,.128)
+    cam.tick(0,p,phys,true)
     assert.equal(offer()?.point?.motion,undefined)
     cam.place(yaw+Math.PI,.128)
+    cam.tick(0,p,phys,true)
     const wanted=kind==='basketball'?'throw':kind==='football'?'kick':'swing'
     assert.equal(offer()?.point?.motion,wanted)
     life.act(p,cam,rooms,site,crowd,{})
@@ -326,6 +329,7 @@ test('sports prompts, gestures and the chase camera line up from a walking appro
     assert.ok(Math.hypot(p.x-origin[0],p.z-origin[1])<.01)
     for(const ratio of [.53,1.777]){
       cam.camera.aspect=ratio
+      cam.camera.updateProjectionMatrix()
       cam.tick(.08,p,phys,true)
       assert.ok(cam.arm>2.6)
       if(kind!=='baseball')continue
