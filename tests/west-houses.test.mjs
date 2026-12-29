@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {data,plan,site,labels,phys,ground} from './world.mjs'
 import {Batch,GLASS} from '../src/mesh.ts'
 import {Chase} from '../src/camera.ts'
+import {clear} from '../src/things/interaction-arbitration/geometry.ts'
 import {Life} from '../src/life.ts'
 import {Walker} from '../src/physics.ts'
 import {local,segments} from '../src/geo.ts'
@@ -83,12 +84,21 @@ test('the west and north court seat walls and painted lobby chairs have clear st
     .filter(q=>q.seat!==undefined&&Math.hypot(...vLocal(q.x,q.z))<103)
   assert.ok(seats.length>=23)
   const p=new Walker(),cam=new Chase(),life=new Life(),rooms={phys},crowd={selected:[]}
-  for(const q of seats){
-    const [x,z]=local(q.x,q.z,q.seat,0,.978),y=phys.height(x,z)
+  for(const q of seats)for(const distance of [.978,.67]){
+    const [x,z]=local(q.x,q.z,q.seat,0,distance),y=phys.height(x,z)
     assert.ok(!phys.blocked(x,y+.14,z))
     life.reset()
     p.teleport(x,y,z,q.seat)
-    cam.place(q.seat,.134)
+    // Focus on the near seat. The other side of a bend can be in reach too.
+    cam.place(q.seat,1.16)
+    cam.tick(0,p,phys,true)
+    // Close in to clear the painted chairs' high sides. Verify both
+    // sight lines used by the live interaction resolver at this stance.
+    if(distance===.67){
+      const target={x:q.x,y:q.y+.616,z:q.z}
+      assert.ok(clear(phys,cam.camera.position,target))
+      assert.ok(clear(phys,{x,y:y+1.374,z},target))
+    }
     assert.equal(life.offer(p,cam,rooms,site,crowd)?.point,q)
     life.act(p,cam,rooms,site,crowd,{})
     assert.equal(life.seat?.point,q)
