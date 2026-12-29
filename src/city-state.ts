@@ -33,6 +33,7 @@ export const key='waterloo.city.1'
 export class CityState {
   food?:import('./things/food-and-drink-items/journal.ts').CityFood
   money?:import("./things/economy/city.ts").CityMoney
+  legacyCashPayment?:(party:string,reason:string,cost:number,opening:number)=>boolean
   invalidWallet=false
   property?:import("./things/inventory-and-ownership/city.ts").Binding
   custody=new Custody(this)

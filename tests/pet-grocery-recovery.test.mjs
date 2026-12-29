@@ -6,6 +6,8 @@ import {Group} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {CityState,key as cityKey} from '../src/city-state.ts'
 import {PetWalk} from '../src/pet-walk.ts'
+import {command} from '../src/care.ts'
+import {label} from '../src/things/localized-text-system/city.ts'
 import {account,connect,descriptor,Ledger} from '../src/things/economy/thing.ts'
 import {accepts,createInventory} from '../src/things/inventory-and-ownership/index.ts'
 import {adapters} from '../src/things/inventory-and-ownership/providers.ts'
@@ -99,3 +101,59 @@ test('a denied city cash write cannot grant groceries or leave a debit for the n
   load().check(1)
   load().check(1)
 })
+
+// The previous version posted an untagged transfer, then wrote care separately.
+function previousPurchase({walk,city}){
+  const s=walk.s
+  assert.ok(command(s,'groceries',s.revision,{
+    cents:Math.round(city.data.cash*100),
+    pay:cost=>city.record(label('pet-walk.history.groceries-for-mina'),-cost/100,'grocer',undefined,s.money.grocer)
+  }))
+  delete s.money.groceryReceipt
+  walk.save()
+}
+function nextWalk(w){
+  w.step(500)
+  for(const key of ['water','assign','meal'])w.act(key)
+  for(let n=0;n<8&&w.walk.s.phase!=='closed';n++)w.step(500)
+  w.act('next')
+  w.miss()
+  assert.equal(w.walk.s.index,1)
+}
+for(const economy of [true,false]){
+  const mode=economy?'ledger':'city cash'
+  test(`upgrade reuses an untagged ${mode} payment when the old care write failed`,t=>{
+    const {load,block,denied}=game(t,economy)
+    const first=load()
+    first.miss()
+    block(k=>k===care)
+    previousPurchase(first)
+    assert.deepEqual(denied,[care])
+    block()
+    const retry=load()
+    retry.step(.25)
+    if(retry.walk.offer({})?.pet==='groceries')retry.act('groceries')
+    retry.check(1)
+    load().check(1)
+    load().check(1)
+  })
+
+  test(`an old delivered ${mode} payment cannot cover a second missed walk`,t=>{
+    const {load}=game(t,economy)
+    const first=load()
+    first.miss()
+    previousPurchase(first)
+    const back=load()
+    back.check(1)
+    nextWalk(back)
+    const second=load()
+    second.step(.25)
+    second.check(1)
+    second.act('groceries')
+    load().check(2)
+    const done=load()
+    done.check(2)
+    assert.equal(done.walk.s.repairFor,1)
+    assert.equal(done.walk.offer({}),undefined)
+  })
+}

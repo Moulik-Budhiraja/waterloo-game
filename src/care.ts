@@ -12,6 +12,8 @@ export function household(){
 }
 export type State=ReturnType<typeof household>
 export const pet=(s:State)=>s.pets[s.index]
+export const groceryCost=650
+export const needsGroceries=(s:State)=>s.missed&&(!s.repair||s.repairFor!==s.index)
 export const profile=(s:State)=>dogs[s.index]
 export const listed=(s:State)=>s.phase==='held'&&s.time-s.heldAt<432000
 function trust(s:State,a:number,b:number){
@@ -65,8 +67,8 @@ export function command(s:State,key:string,revision:number,wallet?:{cents:number
  }else if(key==='vet'&&s.phase==='held'&&s.identified){
   s.identified=false
   s.phase='transit';s.returnAt=s.time+12;p.handler='Mina';trust(s,6,4)
- }else if(key==='groceries'&&s.missed&&!s.repair){
-  const cents=wallet?.cents??s.money.player,cost=650
+ }else if(key==='groceries'&&needsGroceries(s)){
+  const cents=wallet?.cents??s.money.player,cost=groceryCost
   // The promised walk survives a reload even if automatic care advances the revision.
   const receipt='oak/groceries/'+s.index+'/'+s.started,paid=wallet?.charged?.(receipt)
   if(!paid&&(!(cents>=cost)||wallet&&!wallet.pay(cost,receipt)))return false
