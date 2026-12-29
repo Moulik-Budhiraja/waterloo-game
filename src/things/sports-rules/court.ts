@@ -534,6 +534,7 @@ export function parkGame(ctx:Context,engine:ReturnType<typeof createRules>,resid
       if(call>0)return
       sides=queue.miss(sides)
       say({kind:'missed'})
+      if(!sides){call=0;wait=chat.after;return}
     }
     start(hour*60,court!.field)
     if(sides)wait=chat.ready
@@ -543,7 +544,10 @@ export function parkGame(ctx:Context,engine:ReturnType<typeof createRules>,resid
     const p=ctx.player,{travelling,down}=status(),jumped=!!last&&Math.hypot(p.x-last.x,p.z-last.z)>30
     last={x:p.x,z:p.z}
     if(queue.tick(dt,away(),!!sides&&called())){
-      if(sides&&called()){sides=queue.miss(sides);queue.leave(player)}
+      if(sides&&called()){
+        sides=queue.miss(sides);queue.leave(player)
+        if(!sides){call=0;wait=rest}
+      }
       say({kind:'dropped'})
     }
     if(!playing()){out=0;return}

@@ -100,7 +100,7 @@ export function createQueue(book:Book,skill:(id:string)=>number,able:(id:string)
       return {a,b}
     },
     /** The player was called and did not come: the next person plays, and they go first in the queue. */
-    miss(sides:Sides):Sides{
+    miss(sides:Sides):Sides|null{
       const on=book.groups.flat().filter(able)[0]
       if(on)remove(on)
       const swap=(g:string[])=>g.flatMap(p=>p===me?on?[on]:[]:[p]),out={a:swap(sides.a),b:swap(sides.b)}
@@ -108,6 +108,11 @@ export function createQueue(book:Book,skill:(id:string)=>number,able:(id:string)
       if(!on){
         // Nobody else is waiting, so the sides are made equal again.
         const n=Math.min(out.a.length,out.b.length)
+        if(n<least){
+          put(out.a);put(out.b)
+          changed()
+          return null
+        }
         for(const g of [out.a,out.b])put(g.splice(n))
       }
       changed()
