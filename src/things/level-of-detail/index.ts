@@ -10,11 +10,23 @@ export const partKey=(p:Part)=>JSON.stringify([p.area,p.owner,p.instance,p.part]
 export type Opening={host:string,polygon:Vector3[],floor:number,rooms:string[],transmission:number,open:boolean,contributes?:(view:View)=>boolean,prepare:()=>void}
 type Selection={level:number,reason:string,projection:number,cost:Cost,batch:string,ranges:string[]}
 type Notice={event:string,key:string,generation:number,time:number,previous?:number,current?:number,reason:string,view:string,bytes:number,cost?:Cost}
+type Entry={key:string,p:Part,next?:Selection}
+
+// Published snapshots may be retained by a capture. Reuse an unchanged
+// selection, but never overwrite values a previous frame has exposed.
+function selection(p:Part,winner:Cost & {level:number},projection:number,reason:string,old?:Selection):Selection{
+  const {level,draws,triangles,bytes,missing}=winner
+  const cost=old?.cost
+  const same=cost&&cost.draws===draws&&cost.triangles===triangles&&cost.bytes===bytes&&cost.missing===missing
+  if(old&&same&&old.level===level&&old.reason===reason&&old.projection===projection&&old.batch===p.batch&&old.ranges[0]===p.part)return old
+  return {level,projection,reason,cost:same?cost:{draws,triangles,bytes,missing},batch:p.batch,ranges:[p.part]}
+}
 export class Detail {
   full=false
   resources=new Resources<Resource>()
   generation=0
-  private parts=new Map<string,Part>()
+  private parts=new Map<string,Entry>()
+  private groups?:Entry[][]
   private openings=new Map<string,Opening>()
   private current=new Map<string,Selection>()
   private listeners=new Set<(n:Notice)=>void>()
@@ -32,15 +44,15 @@ export class Detail {
   registerPart(p:Part){
     const k=partKey(p)
     if(this.parts.has(k)||!p.levels.some(o=>o.level===0))throw Error('Duplicate part or missing L0 '+k)
-    this.parts.set(k,p)
+    this.parts.set(k,{key:k,p});this.groups=undefined
     let active=true
     return ()=>{
       if(!active)return
-      active=false;this.invalidate(k);this.parts.delete(k);this.emit('released',k,'removed')
+      active=false;this.invalidate(k);this.parts.delete(k);this.groups=undefined;this.emit('released',k,'removed')
     }
   }
   changePart(k:string,patch:Partial<Omit<Part,'area'|'owner'|'instance'|'part'|'revision'>>){
-    const p=this.parts.get(k)
+    const p=this.parts.get(k)?.p
     if(!p)throw Error('Unknown part '+k)
     this.invalidate(k);Object.assign(p,patch);p.revision++
   }
@@ -64,7 +76,7 @@ export class Detail {
     const cancel=new AbortController(),stop=()=>cancel.abort()
     if(signal.aborted)stop()
     else signal.addEventListener('abort',stop,{once:true})
-    const jobs=Array.from(this.parts,async ([k,p])=>{
+    const jobs=Array.from(this.parts.values(),async ({key:k,p})=>{
       if(!p.prepare)return
       const set=this.pending.get(k)??new Set()
       this.pending.set(k,set);set.add(cancel)
@@ -87,43 +99,53 @@ export class Detail {
     // Terrain can finish loading in any order. Keep traces stable without
     // changing the order used to select or draw the parts.
     const keys:string[]=[]
-    for(const [k,p] of this.parts)if(!area||p.area===area)keys.push(k)
+    for(const {key,p} of this.parts.values())if(!area||p.area===area)keys.push(key)
     return keys.sort().map(k=>[k,this.current.get(k)??null])
   }
   select(view:View,extra:View[]=[],budget:Partial<Cost>={}){
-    const groups=new Map<string,{key:string,p:Part,s:Selection}[]>()
     const passes=[view,...extra].map(v=>({v,clip:new Matrix4().multiplyMatrices(v.camera.projectionMatrix,v.camera.matrixWorldInverse)}))
     const corner=new Vector4(),views:View[]=[]
     const unrestricted=Object.keys(budget).length===0
-    for(const [key,p] of this.parts){
+    for(const entry of this.parts.values()){
+      const {key,p}=entry
+      const old=this.current.get(key)
+      const single=unrestricted&&p.levels.length===1&&p.levels[0].level===0
       let projection=-Infinity
       views.length=0
       for(const {v,clip} of passes)if(p.passes.includes(v.pass)){
-        views.push(v)
+        if(!single)views.push(v)
         projection=Math.max(projection,project(p.bounds,v,clip,corner))
       }
-      // Most street parts have only their source mesh. They still participate
-      // in batch fallback, but there is no alternative to qualify or sort.
-      const {winner,overrun}=unrestricted&&p.levels.length===1&&p.levels[0].level===0
-        ?{winner:p.levels[0],overrun:false}
-        :choose(p.levels.map(o=>({...o,qualified:!this.full&&views.length>0&&views.every(v=>o.proof(v,p))})),
-          projection,view.profile,this.current.get(key)?.level,budget)
-      const {level,draws,triangles,bytes,missing}=winner
-      const group=groups.get(p.batch)??[]
-      group.push({key,p,s:{level,projection,reason:overrun?'budget overrun':this.full?'reference':level?'certified':'full',cost:{draws,triangles,bytes,missing},batch:p.batch,ranges:[p.part]}})
-      groups.set(p.batch,group)
+      // Source-only parts have no alternative to qualify or sort. Their
+      // projection, cost and batch membership can still change on any draw.
+      const choice=single?undefined:choose(
+        p.levels.map(o=>({...o,qualified:!this.full&&views.length>0&&views.every(v=>o.proof(v,p))})),
+        projection,view.profile,old?.level,budget)
+      const winner=choice?.winner??p.levels[0]
+      const reason=choice?.overrun?'budget overrun':this.full?'reference':winner.level?'certified':'full'
+      if(entry.next?.batch!==p.batch)this.groups=undefined
+      entry.next=selection(p,winner,projection,reason,old)
+    }
+    // Preserve registration order for proofs and first-seen batch order for
+    // application. Streamed parts can change batches in place between frames.
+    if(!this.groups){
+      const groups=new Map<string,Entry[]>()
+      for(const entry of this.parts.values()){
+        const batch=entry.next!.batch
+        const group=groups.get(batch)
+        if(group)group.push(entry)
+        else groups.set(batch,[entry])
+      }
+      this.groups=Array.from(groups.values())
     }
     const changed:[string,number|undefined][]=[]
-    for(const group of groups.values()){
-      const mixed=group.some(r=>r.s.level!==group[0].s.level)
-      for(const {key,p,s} of group){
-        if(mixed){
-          const {draws,triangles,bytes,missing}=p.levels.find(l=>!l.level)!
-          Object.assign(s,{level:0,reason:'group fallback',cost:{draws,triangles,bytes,missing}})
-        }
-        const previous=this.current.get(key)?.level
+    for(const group of this.groups){
+      const mixed=group.length>1&&group.some(r=>r.next!.level!==group[0].next!.level)
+      for(const {key,p,next} of group){
+        const old=this.current.get(key)
+        const s=mixed?selection(p,p.levels.find(l=>!l.level)!,next!.projection,'group fallback',old):next!
         p.apply(s.level);this.current.set(key,s)
-        if(previous!==s.level)changed.push([key,previous])
+        if(old?.level!==s.level)changed.push([key,old?.level])
       }
     }
     for(const [k,previous] of changed)this.emit('selected',k,this.current.get(k)!.reason,view.signature,previous)
