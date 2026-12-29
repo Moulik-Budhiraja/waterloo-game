@@ -8,17 +8,18 @@ export function connect(url='https://world.moulik.dev',keyFile){
  const headers={'content-type':'application/json'}
  if(keyFile)headers.authorization='Bearer '+readFileSync(keyFile,'utf8').trim()
  return async (op,payload={})=>{
-  const read=op==='board'
+  const read=op==='board',image=op==='evidence'
+  if(image&&!/^\/demo\/[a-zA-Z0-9_-]{1,80}\/[0-9a-f-]+\.jpg$/.test(payload.path))throw Error('Expected a board demo path')
   const body=read?undefined:JSON.stringify(payload)
   const proof=read||keyFile?{}:sign(op,body)
-  const response=await fetchBoard(origin+(read?'/board.json':'/v1/'+op),{
-   method:read?'GET':'POST',headers:{...headers,...proof},redirect:'error',signal:AbortSignal.timeout(12000),
-   body
+  const response=await fetchBoard(origin+(image?payload.path:read?'/board.json':'/v1/'+op),{
+   method:read||image?'GET':'POST',headers:{...headers,...proof},redirect:'error',signal:AbortSignal.timeout(12000),
+   body:image?undefined:body
   })
   if(!response.ok){
    const message=(await response.json().catch(()=>({}))).error
    throw Object.assign(Error(message||'Board returned HTTP '+response.status),{status:response.status})
   }
-  return response.json()
+  return image?new Uint8Array(await response.arrayBuffer()):response.json()
  }
 }
