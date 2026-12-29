@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {registerHooks} from 'node:module'
+import {Matrix4} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {createCanvas} from '@napi-rs/canvas'
 import {Person} from '../src/people.ts'
@@ -152,4 +153,49 @@ test('a recoverable serving keeps its original dish through return attempts and 
   assert.equal(w.life.product,'meal')
   assert.equal(w.life.returns.dirty,0)
   assert.equal((await station(w.life.returns)).start(17,720),false)
+})
+
+function wear(s,worn){
+  const move=worn?{kind:'move',holder:null,place:{actor:'player',slot:'back'}}:
+    {kind:'drop',holder:'player',place:{anchor:'floor',offsite:true}}
+  const producer='city-property',changes=[{id:pack,...move}]
+  const q={producer,actor:'player',minute:720,serial:s.serial(producer),expected:{},changes}
+  const plan=s.preview(q)
+  assert.equal(plan.status,'valid',plan.reason)
+  assert.equal(s.commit({...q,expected:plan.expected}).status,'committed')
+}
+
+for(const stolen of [false,true])test('a hit drops both pack and '+(stolen?'stolen':'paid')+' serving without emptying the dish',async t=>{
+  let w=lunch()
+  if(stolen)w.action('phone.home.take')()
+  else assert.ok(w.buy())
+  const id=w.state.data.property.food,cash=stolen?45:34
+  assert.equal(w.life.product,'meal')
+  assert.equal(w.state.data.item.stolen,stolen)
+  outstanding(w,id,cash)
+  const empty=t.mock.method(w.binding.handling.exchange,'empty')
+  const pose=new Matrix4().makeTranslation(0,1,0)
+  assert.ok(w.grips.hit('player','strike',{time:1,minute:720,city:'Waterloo',room:'exterior',level:0,
+    worn:{unit:pack,pose},lifting:{unit:id,pose,variant:'life'}}).ok)
+  assert.equal(w.s.get(pack).holder,null)
+  assert.equal(w.s.get(dish).place.parent,pack)
+  assert.equal(w.s.get(dish).holder,null)
+  assert.equal(empty.mock.callCount(),0)
+  outstanding(w,id,cash,true)
+  for(let i=1;i<=90;i++)w.grips.fall(.02,1+.02*i,720,{height:()=>0,blocked:()=>false})
+  assert.equal(w.s.get(pack).place.anchor,key('loose',pack))
+  outstanding(w,id,cash,true)
+  w=w.reload()
+  assert.equal(w.s.get(pack).holder,null)
+  outstanding(w,id,cash,true)
+  wear(w.s,true)
+  assert.equal(w.life.returns.item,'meal')
+  assert.equal((await station(w.life.returns)).start(17,720),false)
+  outstanding(w,id,cash,true)
+  assert.ok(w.orders.restore(id,w.s.get(id).revision))
+  outstanding(w,id,cash)
+  w=w.reload()
+  outstanding(w,id,cash)
+  assert.equal(w.state.data.item.stolen,stolen)
+  assert.equal(w.life.product,'meal')
 })

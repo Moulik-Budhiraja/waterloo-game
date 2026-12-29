@@ -43,7 +43,7 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
   function transact(changes:Change[],apply:()=>boolean,actor=player,sale?:Request['sale'],producer=source){
     const q=preview(changes,actor,sale,producer)
     if(!q)return false
-    const exchange=d.item?.exchange&&handling.exchange
+    const serving=d.item?.exchange&&book.food
     const result=s.settleSale(q,{source,confirm(terms){
       writing=true;durable=false
       book.receipts.push(terms)
@@ -57,9 +57,9 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
       }finally{writing=false}
     }})
     if(retry&&durable){retry=false;unconfirmed.delete(book);s.reconcile(source,book.receipts)}
-    // Giving or throwing the serving leaves the dish with the player. Wait
-    // for confirmation so a refused delivery keeps the meal intact.
-    if(result.status==='committed'&&exchange&&!d.item)exchange.empty()
+    // A hit moves the same serving into looseFood. Emptying its dish here
+    // would invalidate the pack revision captured by the same impact.
+    if(result.status==='committed'&&serving&&!d.item&&!book.looseFood?.[serving])handling.exchange?.empty()
     return result.status==='committed'
   }
   const store=()=>{city.save();return true}
