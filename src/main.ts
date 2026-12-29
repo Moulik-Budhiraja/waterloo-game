@@ -1411,6 +1411,7 @@ async function start(){
               if(arrived){
                 update(0,true)
                 prepareSky(gfx,camera)
+                presentDetail(scene,{arch,woods,terrain,site,grass},renderer)
                 await lens.warmLanding(renderer,scene,camera,()=>
                   ambientView(city,scene,lens,camera,()=>renderer.render(scene,camera),atmosphere.lighting?.flight()))
               }

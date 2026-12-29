@@ -10,13 +10,34 @@ import {resolve,sep} from 'node:path'
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 const [flag,num,output,path]=process.argv.slice(2),n=Number(num)
-assert(flag==='--case'&&[1,2,3,4].includes(n)&&output==='--out'&&path)
+assert(flag==='--case'&&[1,2,3,4,5,6,7].includes(n)&&output==='--out'&&path)
 const out=resolve(path)
 assert(!out.startsWith(realpathSync('.')+sep))
 mkdirSync(out)
 await withViewBuild(out,root=>withStagedViews(root,async()=>{
   for(const phone of [false,true]){
     const device=phone?'phone':'desktop',viewport=phone?[390,844]:[1440,900],dir=out+'/'+device
+    if(n>=5){
+      const {city}=await import('./city.mjs')
+      try{
+        if(n!==7)await city(root,dir,phone,n)
+        else {
+          const pairs=[{},{},{}]
+          for(let i=0;i<3;i++)for(const full of i===1?[false,true]:[true,false]){
+            const mode=full?'full':'auto'
+            pairs[i][mode]=await city(root,dir+'-'+i+'-'+mode,phone,n,full)
+          }
+          const summary=(await import('./measure.mjs')).summarize(pairs)
+          writeFileSync(dir+'.json',JSON.stringify({summary,pairs}))
+          if(!summary.ok)process.exitCode=1
+        }
+      }catch(error){
+        // Preserve the failed gate and still collect the other profile.
+        console.error(device,error)
+        process.exitCode=1
+      }
+      continue
+    }
     mkdirSync(dir)
     const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
     let browser

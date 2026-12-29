@@ -9,7 +9,7 @@ import {studyPose,tabletop} from './study-terrace.ts'
 import {tryFrames} from './optical-frames.ts'
 import {dressStudent} from './eng-hoodie.ts'
 import * as T from 'three'
-import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
+import {loadCold} from './things/level-of-detail/cold.ts'
 import {clone} from 'three/examples/jsm/utils/SkeletonUtils.js'
 import type {Walker,Physics} from './physics.ts'
 import {URL_BASE} from './graphics.ts'
@@ -364,8 +364,7 @@ export class Person {
 }
 function TWO(){return [contact(.265,.465),contact(.265,.465)]}
 export async function getModels(){
-  const loader=new GLTFLoader()
-  const [student,sign,statue,study,watcard,...street]=await Promise.all(['student','wordmark','porcellino','study-props','watcard','pedestrian','reader','scholar','varsity','runner','server','barista'].map(n=>loader.loadAsync(URL_BASE+n+'.glb')))
+  const [student,sign,statue,study,watcard,...street]=await Promise.all(['student','wordmark','porcellino','study-props','watcard','pedestrian','reader','scholar','varsity','runner','server','barista'].map(n=>loadCold(URL_BASE+n+'.glb')))
   props=study.scene
   props.traverse(o=>{if(o instanceof T.Mesh)o.castShadow=o.receiveShadow=true})
   sign.scene.traverse(o=>{if(o instanceof T.Mesh){
