@@ -5,7 +5,7 @@ import {connect,account,accepts} from './thing.ts'
 import {recover} from './city.ts'
 import {createInventory,itemId} from '../inventory-and-ownership/index.ts'
 import {bindCity} from '../inventory-and-ownership/city.ts'
-import {arrange,settle} from '../../device-market.ts'
+import {arrange,purchases,settle} from '../../device-market.ts'
 import {fares,start,validate} from '../../duty.ts'
 import {shiftPage} from '../../shifts.ts'
 import {readFileSync} from 'node:fs'
@@ -157,6 +157,43 @@ test('rental credits available cents and keeps the shortfall separate from city 
   assert.equal(next.data.owed,0)
   assert.equal(next.data.cash,0)
   assert.equal(s.obligations('player')[0].remaining,50)
+})
+test('a refused phone upgrade keeps the original usable and a retry pairs and charges once',()=>{
+  const first=world(),{city,inv,db}=first,original=itemId('city-property','original')
+  const pocket={actor:'player',slot:'pocket2'},paired=[]
+  assert.ok(arrange(city,'basic',contact))
+  const {version}=city.data.devices.offers.basic
+  const buy=c=>settle(c,'basic',version,contact.id,'player')
+  const watch=c=>purchases.set(c,()=>paired.push(c.data.devices.phone))
+  watch(city)
+  const before=structuredClone(city.data.devices),trust=city.remember(contact.id).trust,graph=inv.save()
+  const post=city.money.post
+  city.money.post=()=>{city.money.post=post;return false}
+  assert.equal(buy(city),false)
+  assert.equal(city.data.cash,45)
+  assert.deepEqual(city.data.devices,before)
+  assert.equal(city.remember(contact.id).trust,trust)
+  assert.deepEqual(inv.save(),graph)
+  assert.deepEqual(inv.get(original).place,pocket)
+  assert.ok(city.property.online('phone'))
+  assert.deepEqual(paired,[])
+
+  assert.ok(buy(city))
+  const replacement=city.data.property.units.basic
+  for(const w of [first,world(db)]){
+    const {city:c,inv:i}=w
+    watch(c)
+    assert.equal(buy(c),false)
+    assert.equal(c.data.cash,27)
+    assert.equal(c.data.devices.phone,'basic')
+    assert.equal(c.data.devices.offers.basic.buyer,'player')
+    assert.equal(c.data.devices.inbox.filter(m=>m.field?.key==='device-market.inbox.item-amount-paid-at-place').length,1)
+    assert.deepEqual(i.get(original).place,{parent:itemId('city-property','pack'),slot:'main'})
+    assert.equal(i.get(replacement).owner,'player')
+    assert.deepEqual(i.get(replacement).place,pocket)
+    assert.ok(c.property.online('phone'))
+  }
+  assert.deepEqual(paired,['basic'])
 })
 test('a rival device buyer credits the seller once without using player funds',()=>{
   const {city,db}=world()
