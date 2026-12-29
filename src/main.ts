@@ -1288,6 +1288,12 @@ async function start(){
     const kind=a.read().hands?.kind
     const token=initial?undefined:a.begin('travel',{owner:'map',target:q.x+'/'+q.z,keep:kind==='satchel'||kind==='prop'?'keep':kind==='food'?'stow':undefined})
     if(!initial&&!token)return
+    if(token&&life.product&&city.state.property&&!city.state.property.canStowFood()){
+      a.cancel(token,'refused')
+      if(paused)toggle()
+      city.notify(words('main.notice.stow-food-before-travel'))
+      return
+    }
     journey=token
     const flight=new AbortController()
     const current=()=>a===controls.activity&&journey===token&&(!token||a.read().action?.token===token)

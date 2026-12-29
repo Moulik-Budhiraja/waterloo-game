@@ -990,6 +990,7 @@ export const messages=[
   message("m3-lab.action.try-a-75-chance-of-heads","m3-lab · action",{},"Try a 75% chance of heads",null),
   message("m3-lab.action.try-a-fair-coin","m3-lab · action",{},"Try a fair coin",null),
   message("main.notice.set-the-books-down-before-fast-travel","main · notice",{},"Set the books down before fast travel.","Poser les livres avant le déplacement rapide."),
+  message("main.notice.stow-food-before-travel","main · notice",{},"Make room in your bag or set down your food or drink before travelling.","Avant de partir, faites de la place dans votre sac ou posez votre nourriture ou votre boisson."),
   message("main.notice.travel-unavailable-try-again","main · notice",{},"Travel unavailable. Try again.","Déplacement indisponible. Réessayez."),
   message("math-community.counter.order-a-math-c-d-coffee","math-community · counter",{},"Order a Math C&D coffee",null),
   message("messaging-backend.choice.answer","messaging-backend · choice",{},"Answer","Répondre"),
