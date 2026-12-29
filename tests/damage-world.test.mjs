@@ -296,7 +296,7 @@ async function basement(saved){
     assert.ok(match,'Missing wall at '+[x,z])
     return f.model.readPart(match.def.key)
   }
-  return {at,read:n=>f.model.readPart(bay(n)),save(){
+  return {at,read:n=>f.model.readPart(bay(n)),wall:n=>parts.find(p=>p.def.key===bay(n)).walls[0],save(){
     const data=f.model.save()
     assert.ok(accepts(data))
     f.stop()
@@ -351,6 +351,30 @@ test('SLC keeps the original Bike Centre and pharmacy bays and gives the lowered
   assert.equal(again.read(91).cp,60)
   assert.equal(again.read(144).cp,80)
   again.save()
+})
+
+test('a break on the far end of old bay 26 follows the landing and keeps its world hit point',async()=>{
+  // Local contact from a punch before the landing was split from bay 26.
+  const point=[6.125546589752332,1.6,1.9261890293462045]
+  const m=new DamageModel(basementSave([26,'drywall',point]))
+  for(let i=0;i<2;i++)m.contact(bay(26),'player','fist',{point})
+  const f=await basement(m.save())
+  assert.equal(f.read(26).cp,100)
+  assert.equal(f.read('ring-landing').cp,0)
+  assert.ok(f.wall('ring-landing').breached)
+  assert.ok(!f.wall(26).breached)
+  const world=(w,[x,y,z])=>[w.a[0]+x,w.base+y,w.a[1]+z]
+  const hit=world(f.wall(26),point),moved=world(f.wall('ring-landing'),f.read('ring-landing').last.point)
+  for(const [i,v] of hit.entries())assert.ok(Math.abs(v-moved[i])<1e-8)
+  const data=f.save(),again=await basement(data)
+  assert.ok(again.wall('ring-landing').breached)
+  assert.deepEqual(again.save(),data)
+  for(const p of [[1,1,.33],[5.85,1,1.92]]){
+    const near=await basement(basementSave([26,'drywall',p]))
+    assert.equal(near.read(26).cp,60)
+    assert.equal(near.read('ring-landing').cp,100)
+    near.save()
+  }
 })
 
 test('SLC identifies shifted records by material, missing ordinal or an exclusive local hit',async()=>{

@@ -308,8 +308,10 @@ export class DamageModel{
     // Vacate all moving keys first. Adjacent bays may both need to move.
     for(const part of moves.keys())this.parts.delete(part.key)
     for(const [part,to] of moves){
-      if(!to||this.parts.has(to)||this.hasBody(to))this.setAside(part)
-      else{part.key=to;this.parts.set(to,part)}
+      if(!to||this.parts.has(to.key)||this.hasBody(to.key)){this.setAside(part);continue}
+      part.key=to.key
+      if(part.last&&to.local)part.last={...part.last,point:to.local(part.last.point)}
+      this.parts.set(to.key,part)
     }
     this.slcBays=2
   }

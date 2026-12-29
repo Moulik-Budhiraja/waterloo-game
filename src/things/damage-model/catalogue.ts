@@ -1,6 +1,7 @@
 import type {Barrier,Bounds} from '../../physics.ts'
 import type {Room} from '../../room.ts'
 import {distSq} from '../../geo.ts'
+import type {Vec} from './body.ts'
 import {matchesPart,type Part,type PartRegistration as Def,type Profile} from './parts.ts'
 import type {Pane} from '../audio-system/panes.ts'
 
@@ -39,7 +40,8 @@ export function interior(r:Room){
 }
 export const basement='room:43250627/0'
 type Bay=ReturnType<typeof interior>[number]
-function fits({walls}:Bay,[dx,,dz]:[number,number,number]){
+export type BayMove={key:string,local?:(point:Vec)=>Vec}
+function fits({walls}:Bay,[dx,,dz]:Vec){
   // wallBinding stores offsets from the first face, still in world axes.
   const [x,z]=walls[0].a
   return walls.some(w=>distSq(x+dx,z+dz,w.a,w.b)<=(w.r+.1)**2)
@@ -56,14 +58,22 @@ export function basementMoves(rows:Bay[],parts:Iterable<Part>){
     if(segment==='ring-landing')recent.set(prefix+27,row)
     else if(typeof segment==='number'&&segment>=27)recent.set(prefix+(segment+1),row)
   }
-  const moves=new Map<Part,string|undefined>()
+  const moves=new Map<Part,BayMove|undefined>()
+  const landing=original.get(prefix+'ring-landing')
   for(const p of parts){
     if(!p.key.startsWith(prefix))continue
     const a=original.get(p.key),b=recent.get(p.key)
     const stable=a&&matchesPart(p,a.def),shifted=b&&matchesPart(p,{...b.def,key:p.key})
+    // The original 26 started at the same point but continued across the
+    // landing. Test that world hit against both spans, then rebase its offset.
+    if(stable&&a.walls[0].segment===26&&landing&&p.last&&!fits(a,p.last.point)){
+      const from=a.walls[0],to=landing.walls[0]
+      const local=([x,y,z]:Vec):Vec=>[from.a[0]+x-to.a[0],from.base+y-to.base,from.a[1]+z-to.a[1]]
+      if(fits(landing,local(p.last.point)))moves.set(p,{key:landing.def.key,local})
+    }
     // Parallel walls can have identical local hits. Keep the original
     // number unless only the shifted definition or span can explain it.
-    if(shifted&&(!stable||p.last&&fits(b,p.last.point)&&!fits(a,p.last.point)))moves.set(p,b.def.key)
+    if(shifted&&(!stable||p.last&&fits(b,p.last.point)&&!fits(a,p.last.point)))moves.set(p,{key:b.def.key})
     else if(!stable)moves.set(p,undefined)
   }
   return moves
