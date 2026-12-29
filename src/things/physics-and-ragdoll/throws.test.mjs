@@ -175,6 +175,45 @@ test('release revalidates custody, hand, actor and slot, samples aim late, and n
   const [row]=owner.save().objects
   near(row.velocity[0],-8);near(row.velocity[1],4.14);near(row.velocity[2],0)
 })
+test('a clear cup beyond a thin wall cannot be thrown through it after a blocked sweep',async()=>{
+  const {owner,service,held,unit}=await hand()
+  assert(service.registerBody({owner:'glass',id:'pane',mode:'static',position:[0,1,-.4],
+    parts:[{id:'pane',shape:{kind:'box',half:[1,1,.005]}}]}).ok)
+  owner.prepare(.02)
+  held.position.z=-.5
+  const pose=fit(held)
+  assert.equal(service.overlap(pose.shape,pose).length,0)
+  for(let i=0;i<3;i++){
+    owner.prepare(.02)
+    assert.equal(owner.reserve().release(),false)
+  }
+  assert.equal(unit.holder,'player');assert(held.visible)
+  service.dispose()
+})
+test('a cup brushing a post can be thrown normally after walking clear',async()=>{
+  const {owner,service,ctx,held,unit}=await hand()
+  // Strafe at z=0: the post clears the player's .30 m radius but clips the cup at z=-.32.
+  assert(service.registerBody({owner:'street',id:'post',mode:'static',position:[.7,.75,-.37],
+    parts:[{id:'post',shape:{kind:'box',half:[.04,.75,.04]}}]}).ok)
+  const p=ctx.player
+  function step(x){
+    p.x=ctx.avatar.model.position.x=x
+    p.elapsed+=.02
+    owner.prepare(.02)
+  }
+  for(let i=0;i<=25;i++)step(i*.02)
+  assert.equal(owner.reserve().release(),false)
+  assert.equal(unit.holder,'player');assert(held.visible)
+  for(let i=26;i<=60;i++)step(i*.02)
+  p.vx=0
+  for(let i=0;i<10;i++)step(1.2)
+  const pose=fit(held)
+  assert.equal(service.sweep(pose.shape,{position:[p.x,1,p.z]},pose).length,0)
+  assert(owner.reserve().release())
+  const [row]=owner.save().objects
+  near(row.velocity[0],0);near(row.velocity[1],3);near(row.velocity[2],-9)
+  service.dispose()
+})
 test('committed receipt recovers a missing checkpoint, but an intervening pickup wins',async()=>{
   const {owner,service,unit,start,ctx}=await hand()
   assert(owner.reserve().release())

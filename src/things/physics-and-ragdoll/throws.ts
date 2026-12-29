@@ -217,8 +217,9 @@ export class Throws {
     const sample=this.sample()
     if(sample){
       const pose=fit(sample.held,sample.serving)
-      if(pose&&this.clear(sample.id,pose))
-        this.previous={id:sample.id,pose,time:this.ctx.player.elapsed}
+      // After a blocked sweep, recheck from the player rather than sweeping
+      // or inheriting velocity from a grip left behind the obstruction.
+      this.previous=pose&&this.clear(sample.id,pose)?{id:sample.id,pose,time:this.ctx.player.elapsed}:undefined
     }else{this.previous=undefined;this.token++}
     this.targets.sync(this.service,this.ctx,seconds,this.paths())
   }
