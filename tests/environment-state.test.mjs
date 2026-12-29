@@ -146,6 +146,32 @@ test('height tolerance, continuity, glass, transform and unload',()=>{
   root.remove(panel);roof.sync();assert.equal(roof.sample(p).exposure,'open')
   roof.stop()
 })
+test('overlapping shelter roots can replace one equal-sized group without leaving stale cover',()=>{
+  const root=new Group(),nested=new Group()
+  const groups=new Set([root,nested]),roof=roofs(groups)
+  const spot=x=>roof.sample({x,y:0,z:0}).exposure
+  const panel=x=>{
+    const m=new Mesh(new PlaneGeometry(3,3).rotateX(-Math.PI/2),new MeshBasicMaterial())
+    m.position.set(x,4,0)
+    return m
+  }
+  const west=panel(-8),centre=panel(0),east=panel(8)
+  nested.add(centre);root.add(nested,west)
+  const before=roof.sync()
+  assert.equal(roof.sync(),before)
+  assert.deepEqual([-8,0,8].map(spot),['covered','covered','open'])
+  root.remove(west);root.add(east)
+  assert.equal(roof.sync(),before+2)
+  assert.deepEqual([-8,0,8].map(spot),['open','covered','covered'])
+  groups.delete(root)
+  assert.equal(roof.sync(),before+3)
+  assert.deepEqual([-8,0,8].map(spot),['open','covered','open'])
+  groups.clear()
+  assert.equal(roof.sync(),before+4)
+  assert.equal(spot(0),'open')
+  assert.equal(roof.sync(),before+4)
+  roof.stop()
+})
 test('cover cells handle transformed instances, partial triangle runs and eviction',()=>{
   const root=new Group(),roof=roofs(new Set([root]))
   const panel=new InstancedMesh(new PlaneGeometry(4,4,9,7).rotateX(-Math.PI/2),new MeshBasicMaterial(),2)

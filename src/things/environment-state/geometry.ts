@@ -88,6 +88,9 @@ export function roofs(groups:Set<Object3D>,ignore?:Object3D){
   let revision=0,pass=0
   function sync(){
     pass++
+    // Only sweep for removals when an old mesh went unseen. A child can
+    // also be a root, so count it once even if both traversals visit it.
+    let unseen=meshes.size
     for(const root of groups){
       root.updateWorldMatrix(true,true)
       root.traverse(m=>{
@@ -97,6 +100,7 @@ export function roofs(groups:Set<Object3D>,ignore?:Object3D){
         const geometry=m.geometry.id,position=(m.geometry.attributes.position as BufferAttribute).version
         const index=m.geometry.index?.version,instances=m instanceof InstancedMesh?m.instanceMatrix.version:0
         const count=m instanceof InstancedMesh?m.count:0,old=meshes.get(m)
+        if(old&&old.seen!==pass)unseen--
         const sameGeometry=old&&old.geometry===geometry&&old.position===position&&old.index===index
         const sameShape=sameGeometry&&old.instances===instances&&old.count===count
         if(sameShape&&old.world.equals(m.matrixWorld)){
@@ -112,7 +116,9 @@ export function roofs(groups:Set<Object3D>,ignore?:Object3D){
         revision++
       })
     }
-    for(const [m,p] of meshes)if(p.seen!==pass){meshes.delete(m);revision++}
+    if(unseen)meshes.forEach((p,m)=>{
+      if(p.seen!==pass){meshes.delete(m);revision++}
+    })
     return revision
   }
   function sample({x,y,z}:Point){
@@ -121,13 +127,13 @@ export function roofs(groups:Set<Object3D>,ignore?:Object3D){
     function overlaps({min,max}:Box3){
       return max.y>y+.35&&x+d>=min.x&&x-d<=max.x&&z+d>=min.z&&z-d<=max.z
     }
-    for(const [m,p] of meshes){
-      if(!overlaps(p.bounds))continue
+    meshes.forEach((p,m)=>{
+      if(!overlaps(p.bounds))return
       if(m instanceof InstancedMesh){
         const parts=p.parts??=separate(m)
         for(const q of parts)if(overlaps(q.bounds))nearby.push(q.cells??=index(m,q.world))
       }else nearby.push(p.cells??=index(m,p.world))
-    }
+    })
     function hit(x:number,z:number){
       let glass=false
       for(const cells of nearby){
