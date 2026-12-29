@@ -348,6 +348,7 @@ export class Controls {
       else if(stick===e.pointerId){const {x,y}=tilt(e);this.stickX=x;this.stickY=y}
     }
     s.onpointerdown=e=>{
+      if(e.button!==0)return
       if(taken.has(s)){
         startGrip(s,e,!grips.has(s)&&!paused()&&taken.get(s)!.enabled()?tilt(e):undefined)
         return
@@ -363,6 +364,7 @@ export class Controls {
     }
     const jump=el('jump')
     jump.onpointerdown=e=>{
+      if(e.button!==0)return
       e.preventDefault()
       const binding=this.vertical
       if(paused()||jumping!==-1)return
