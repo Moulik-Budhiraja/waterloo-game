@@ -1,5 +1,5 @@
 import {SkinnedMesh} from 'three'
-import {placeResident,encounterMotion,type Crowd,type Resident} from '../../crowd.ts'
+import {residentMotion,type Crowd,type Resident} from '../../crowd.ts'
 import {reactionPose} from '../../encounters.ts'
 import type {Person} from '../../people.ts'
 import {sample} from '../../paths.ts'
@@ -37,7 +37,7 @@ export function residents(crowd:Crowd,district:(x:number,z:number)=>boolean){
     last=time
     for(const [id,{person,row}] of live){
       const guided=crowd.guidance.get(id),f=crowd.encounters.active.get(id)
-      const source=placeResident(row,guided,f),route=source&&{...source},plan=crowd.phys.plan
+      const source=crowd.placeResident(row,guided,f),route=source&&{...source},plan=crowd.phys.plan
       if(route){
         sample(route,time)
         row.x=route.x;row.z=route.z;row.a=route.a;row.y=plan.floor(row.x,row.z)
@@ -47,7 +47,7 @@ export function residents(crowd:Crowd,district:(x:number,z:number)=>boolean){
       person.ambient.value=id>=200000?1:crowd.air?.person(x,z)??0
       const q={x,y,z,heading:a,phase,elapsed:time+id%71*1.9643,moving:guided?.moving??route?.moving??0,
         land:0,vy:0,grounded:true,running:guided?.running??0}
-      if(f)encounterMotion(q,f)
+      residentMotion(q,row,f)
       person.pose(q,row.route&&!guided?(u,v)=>plan.floor(u,v):()=>y,true,f||guided?'walk':row.action,!f&&row.terrace!==undefined)
       if(f)reactionPose(person,f,time)
       else guided?.gesture?.(person)

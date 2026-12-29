@@ -37,16 +37,9 @@ export type Guidance={inLift?:boolean,carried?:boolean,x:number,y:number,z:numbe
   action?:string
   /** Poses the arms after the walk has posed the body. */
   gesture?:(npc:Person)=>void}
-// A live pose owns the position until it releases the resident. Only return
-// a route when the caller should sample it (in place or on a drawing copy).
-export function placeResident(r:Resident,guided:Guidance|undefined,f:Reaction|undefined){
-  const pose=f??guided
-  if(pose){r.x=pose.x;r.y=pose.y;r.z=pose.z;r.a=pose.a}
-  else if(r.seat)ride(r)
-  else return r.route
-}
-export function encounterMotion(q:Pose,f:Reaction){
-  q.phase=f.phase;q.moving=f.speed;q.running=+(f.mode==='run'||f.mode==='fight')
+export function residentMotion(q:Pose,r:Resident,f:Reaction|undefined){
+  if(f){q.phase=f.phase;q.moving=f.speed;q.running=+(f.mode==='run'||f.mode==='fight')}
+  else if(r.evacuating){q.phase=q.elapsed*6;q.moving=1}
 }
 const guided=(id:number,{x,y,z,a,action='walk'}:Guidance,rank:number):Resident=>({id,x,y,z,a,action,rank})
 export class Crowd {
@@ -322,6 +315,15 @@ export class Crowd {
     if(this.encounters.identity)for(const r of this.selected)this.encounters.restore(r,p.elapsed)
     this.belongings?.(this.selected)
   }
+  // A live pose owns the position until it releases the resident. Only return
+  // a route when the caller should sample it (in place or on a drawing copy).
+  placeResident(r:Resident,guided:Guidance|undefined,f:Reaction|undefined){
+    if(r.evacuating)this.evacuate?.(r,r.id-312941944880)
+    const pose=f??guided
+    if(pose){r.x=pose.x;r.y=pose.y;r.z=pose.z;r.a=pose.a}
+    else if(r.seat)ride(r)
+    else return r.route
+  }
   tick(p:Walker,rooms:Interiors,camera:T.PerspectiveCamera,snap=false,hour=10){
     if(snap||this.indoor!==rooms.active||p.elapsed>=this.next)this.find(p,rooms,hour)
     const c=camera.position
@@ -337,10 +339,9 @@ export class Crowd {
       const npc=s.actor!.person
       if(this.encounters.unavailable?.(s.id)&&!npc.body?.controlled){this.footing?.cancel(s.id);npc.group.visible=false;continue}
       npc.ambient.value=s.id>=200000?1:(this.air?.person(s.x,s.z)??0)
-      if(s.evacuating)this.evacuate?.(s,s.id-312941944880)
       const guided=this.guidance.get(s.id)
       if(guided?.inLift){this.footing?.cancel(s.id);npc.group.visible=false;continue}
-      const f=this.encounters.active.get(s.id),m=placeResident(s,guided,f)
+      const f=this.encounters.active.get(s.id),m=this.placeResident(s,guided,f)
       const walking=m&&!s.seat&&!s.evacuating&&!npc.body?.controlled&&this.hold!==s.id&&(this.flee.get(s.id)??0)<=p.elapsed
       if(!walking)this.footing?.cancel(s.id)
       if(m){
@@ -395,8 +396,7 @@ export class Crowd {
       const running=(this.flee.get(s.id)??0)>p.elapsed
       const q={x:s.x,y:s.y,z:s.z,heading:s.a,elapsed,phase,moving:paused?0:m?.moving||0,land:0,vy:0,grounded:true,running:+running}
       if(guided){q.grounded=!guided.carried;q.phase=guided.phase;q.moving=guided.moving;q.running=guided.running??0}
-      if(s.evacuating){q.phase=elapsed*6;q.moving=1}
-      if(f)encounterMotion(q,f)
+      residentMotion(q,s,f)
       const route=guided?undefined:s.route
       // The route has already sampled the floor under the walker.
       // Encounter heights and individual foot probes still need the terrain.

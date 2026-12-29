@@ -4,20 +4,27 @@ import {Group} from 'three'
 import {Crowd} from '../src/crowd.ts'
 import {local} from '../src/geo.ts'
 import {deck} from '../src/light-rail.ts'
+import {Room} from '../src/room.ts'
+import {buildInterior} from '../src/interiors.ts'
+import {clerk,evacuation,incident,Repairs,shop} from '../src/repairs.ts'
 import {footprint} from '../src/things/level-of-detail/area.ts'
 import {residents} from '../src/things/level-of-detail/residents.ts'
 
-function crowded(transit){
-  const player={x:500,y:0,z:-630,elapsed:1}
-  const plan={data:{areas:[],blocks:[],streets:[]},floor:()=>0}
-  const crowd=new Crowd({plan},[],true,transit,100000)
+function drawing(crowd,player){
   crowd.createBody=()=>({
     group:new Group(),ambient:{},footShade:{},
     bones:Object.fromEntries(['Spine','Chest','Head'].map(k=>[k,{rotation:{x:0,y:0,z:0}}])),
     resident(){return this},outfit(){},
     pose(q,floor,detail,action){this.q={...q,action}}
   })
-  const extras=residents(crowd,footprint(player))
+  return residents(crowd,footprint(player))
+}
+
+function crowded(transit){
+  const player={x:500,y:0,z:-630,elapsed:1}
+  const plan={data:{areas:[],blocks:[],streets:[]},floor:()=>0}
+  const crowd=new Crowd({plan},[],true,transit,100000)
+  const extras=drawing(crowd,player)
   for(let i=0;i<26;i++){
     const x=player.x+i%6,z=player.z+Math.floor(i/6)
     crowd.seats.add({id:120000+i,x,y:0,z,a:0,action:'seated'},x,z,73)
@@ -77,4 +84,34 @@ test('overflow ION riders follow their own car between crowd selections',()=>{
   check(passenger)
   check(driver)
   assert.equal(passenger.x,original)
+})
+
+test('the evacuating Lester clerk keeps walking outside the mobile pool',async()=>{
+  const {plan,phys,labels,venues}=await import('./world.mjs')
+  const x=510.6,z=-598.4,p={x,z,y:plan.floor(x,z),elapsed:44}
+  const crowd=new Crowd(phys,[],true),extras=drawing(crowd,p)
+  // At Now Tea during the dinner shift, Bea takes one of the 26 slots.
+  crowd.reserved=1
+  const rooms={live:new Map(),phys:{plan}}
+  const lester={...incident(),seconds:9.9}
+  const repairs=new Repairs({crowd,p,life:{},state:{data:{lester},save(){}}},rooms)
+  for(const l of venues){
+    if(!l.b.shop||!l.doors.some(d=>Math.hypot(d.x-x,d.z-z)<60))continue
+    const room=new Room(l,plan,labels,1)
+    if(l.b.id===shop)room.repair='fire'
+    buildInterior(room)
+    rooms.live.set(l,room)
+  }
+  crowd.find(p,rooms,19.5)
+  extras.update(p.elapsed)
+  const {person}=extras.live.get(clerk)
+  repairs.tick(.1)
+  extras.update(p.elapsed+.1)
+  const {pos:[u,v],a}=evacuation(0,lester.seconds)
+  const q=person.q
+  assert.deepEqual([q.x,q.y,q.z,q.heading],[u,plan.floor(u,v),v,a])
+  assert.deepEqual([q.action,q.moving,q.phase],['walk',1,q.elapsed*6])
+  repairs.tick(.11)
+  extras.update(p.elapsed+.21)
+  assert.deepEqual([person.q.action,person.q.moving],['talk',0])
 })
