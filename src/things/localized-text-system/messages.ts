@@ -491,11 +491,11 @@ export const messages=[
   message("learning.study.loan","Course copy checked out by the player",
     {date:"literal",time:"phone",state:["due","dueWaiting","overdue","overdueWaiting"]},
     {select:"state",branches:{
-      due:"In bag · Due {date} {time}",dueWaiting:"In bag · Due {date} {time} · Isabel waiting",
-      overdue:"In bag · Overdue {date} {time}",overdueWaiting:"In bag · Overdue {date} {time} · Isabel waiting"}},
+      due:"On loan to you · Due {date} {time}",dueWaiting:"On loan to you · Due {date} {time} · Isabel waiting",
+      overdue:"On loan to you · Overdue {date} {time}",overdueWaiting:"On loan to you · Overdue {date} {time} · Isabel waiting"}},
     {select:"state",branches:{
-      due:"Dans le sac · À rendre le {date} à {time}",dueWaiting:"Dans le sac · À rendre le {date} à {time} · Isabel attend",
-      overdue:"Dans le sac · En retard depuis le {date} à {time}",overdueWaiting:"Dans le sac · En retard depuis le {date} à {time} · Isabel attend"}}),
+      due:"Emprunt en cours · À rendre le {date} à {time}",dueWaiting:"Emprunt en cours · À rendre le {date} à {time} · Isabel attend",
+      overdue:"Emprunt en cours · En retard depuis le {date} à {time}",overdueWaiting:"Emprunt en cours · En retard depuis le {date} à {time} · Isabel attend"}}),
   message("learning.study.isabel","Course copy checked out by Isabel",{date:"literal",time:"phone",hold:["none","queued"]},
     {select:"hold",branches:{none:"Isabel · Due {date} {time}",queued:"Isabel · Due {date} {time} · Hold queued"}},
     {select:"hold",branches:{none:"Isabel · Retour prévu le {date} à {time}",queued:"Isabel · Retour prévu le {date} à {time} · Réservation en attente"}}),
