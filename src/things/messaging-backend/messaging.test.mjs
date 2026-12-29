@@ -242,6 +242,35 @@ test('a directed group reply stays private when '+change,()=>trial(x=>{
   assert.equal(x.s.unread(C),1)
 },{grants:false}))
 
+test('handset keeps the 51st unread peer while public thread pages stay distinct and bounded',()=>trial(x=>{
+  x.access.place=()=>'Waterloo'
+  x.issue('send',{intent:'location'},'committed',A,B)
+  x.advance(1034);x.advance(1768)
+  const [oldest]=x.s.threads(A)
+  assert.equal(oldest.peer,B)
+  assert.equal(oldest.unread,1)
+  const peers=Array.from({length:50},(_,i)=>x.r.role('staff','contact-'+i,'Contact '+i,'shop'))
+  x.phone.sync()
+  x.radio(0)
+  for(const peer of peers){
+    x.exchange('trade',peer,A)
+    x.issue('send',{body:'Hello'},'committed',A,peer)
+  }
+  const page=x.s.threads(A)
+  assert.deepEqual(page.map(l=>l.peer),[...peers].reverse())
+  assert.deepEqual(x.s.threads(A,page.at(-1).id).map(l=>l.id),[oldest.id])
+  assert.deepEqual(x.s.threads(A,oldest.id),[])
+  const rows=x.s.conversationRows(A)
+  assert.deepEqual(rows.map(row=>row.peer),[...peers].reverse().concat(B))
+  assert.deepEqual(rows.at(-1),{peer:B,name:oldest.name,unread:1})
+  assert.equal(rows.reduce((n,row)=>n+row.unread,0),x.s.unread(A))
+  assert.deepEqual(x.s.conversationRows(peers[0]),[]) // Queued outgoing text is invisible to its destination.
+  x.exchange('block',A,B)
+  assert.equal(x.phone.contact(A,B),undefined)
+  assert.equal(x.s.conversationRows(A).at(-1).peer,B)
+  assert.equal(x.s.conversationRows(A).at(-1).unread,1)
+}))
+
 test('Older requires a visible message before the first line of a full page',()=>trial(x=>{
   const thread=pair(A,B)
   x.set({offline:true})

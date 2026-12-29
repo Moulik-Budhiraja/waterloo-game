@@ -107,7 +107,7 @@ export default {
       if(s.openApp(a))return
       const rows=new Map<string,Reference>()
       const contact=(name:string)=>ref('messaging-backend.message.body',{body:literal(name)})
-      for(const l of s.threads(a))rows.set(l.peer,l.unread?
+      for(const l of s.conversationRows(a))rows.set(l.peer,l.unread?
         ref('messaging-backend.contacts.new',{name:literal(l.name),count:l.unread}):contact(l.name))
       for(const g of s.groups(a))if(g.joined&&!rows.has(g.key))rows.set(g.key,contact(g.name))
       for(const p of phone.contacts(a))if(!rows.has(p.id))

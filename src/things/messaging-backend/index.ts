@@ -894,12 +894,20 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
         unread:joined?counts.get(countKey(a,key,m.interval))??0:0}]
     })
   }
-  function threads(a:string,before:number|null=null){
+  function latestThreads(a:string,before:number|null=null){
     const latest=new Map<string,Line>()
     if(auth(a))for(const l of d.lines)if(visible(l,a))latest.set(l.legs||l.from===a?l.to:l.from,l)
-    return [...latest].filter(([,l])=>!before||l.id<before).sort((x,y)=>y[1].id-x[1].id).slice(0,50)
-      .map(([to,l])=>({peer:to,name:channels.get(to)?.label??phone.contact(a,to)?.name??r.known(a,to)?.name??'Former contact',
-        unread:counts.get(countKey(a,to,membership(to,a)?.interval))??0,...project(a,l)}))
+    return [...latest].filter(([,l])=>!before||l.id<before).sort((x,y)=>y[1].id-x[1].id)
+  }
+  function threadRow(a:string,to:string){
+    return {peer:to,name:channels.get(to)?.label??phone.contact(a,to)?.name??r.known(a,to)?.name??'Former contact',
+      unread:counts.get(countKey(a,to,membership(to,a)?.interval))??0}
+  }
+  function conversationRows(a:string){
+    return latestThreads(a).map(([to])=>threadRow(a,to))
+  }
+  function threads(a:string,before:number|null=null){
+    return latestThreads(a,before).slice(0,50).map(([to,l])=>({...threadRow(a,to),...project(a,l)}))
   }
   function stop(){
     if(disposed)return
@@ -1036,7 +1044,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     unmatch(a:string,key:string){
       const g=channels.get(key)
       if(g?.kind==='match'&&a===player&&auth(a)&&membership(key,a))sources.get(g.owner)?.unmatch?.(g.key,a)
-    },occupied:(actor:string)=>d.turns.some(t=>t.actor===actor),threads,groups,history,hasOlder,unread:(a:string)=>auth(a)?totals.get(a)??0:0,
+    },occupied:(actor:string)=>d.turns.some(t=>t.actor===actor),threads,conversationRows,groups,history,hasOlder,unread:(a:string)=>auth(a)?totals.get(a)??0:0,
     choices(a:string,message:number){
       const l=d.lines[message-1],x=l&&recipient(l,a)
       if(l?.action?.decision==='cancel')return []
