@@ -133,3 +133,40 @@ test('a customer can move their dirty plate to their free hand for another deliv
  assert.equal(b.inventory.get(serving).place.slot,'right')
  assert.equal(b.state.data.jobs,1)
 })
+
+for(const legacy of [false,true])test('expired plated leftovers keep three portions but free the fork hand through '+(legacy?'legacy ':'')+'reload',t=>{
+ const a=setup(t)
+ a.rooms.active={l:{b:{id:2100250005}},level:1}
+ assert(a.state.purchase('meal',false,true,{x:425.371,y:0,z:-355.605}))
+ a.live.project()
+ const plate=a.state.data.property.food
+ a.life.started=0
+ a.player.elapsed=1.5
+ assert(a.state.food.gesture().commit())
+ assert(a.state.share(customer.id,a.state.data.item))
+ assert.equal(a.inventory.get(plate).grip,2)
+ assert(a.live.journal.expose(plate,[{until:120*60000,celsius:21}]))
+ assert.equal(a.state.food.meal(customer.id,3,true).left,0)
+ const saved=a.save()
+ if(legacy){
+  // The former carry-at-side receipt retained the two-handed plate definition.
+  const city=JSON.parse(saved.city)
+  city.property.receipts.at(-1).changes[0].def.hands=2
+  saved.inventory.entries.at(-1).request.changes[0].def.hands=2
+  saved.city=JSON.stringify(city)
+ }
+ const b=setup(t,saved)
+ assert.equal(b.inventory.get(plate).place.slot,'left')
+ assert.equal(b.inventory.get(plate).grip,1)
+ assert(b.state.order(customer))
+ assert(b.state.purchase('meal',false,true))
+ assert(b.state.handoff(customer.id))
+ const c=setup(t,b.save())
+ assert.equal(c.live.journal.readUnit(plate).left,3)
+ assert.equal(c.inventory.get(plate).def.portions,3)
+ assert.equal(c.live.journal.save().doses.length,1)
+ assert.equal(c.inventory.get(plate).holder,recipient)
+ assert.equal(c.state.data.jobs,1)
+ assert.equal(c.state.data.cash,42)
+ assert.equal(c.state.handoff(customer.id),false)
+})

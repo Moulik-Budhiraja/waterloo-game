@@ -56,6 +56,7 @@ export function install(ctx:Context,service:FoodItems){
   publish:(u,dose)=>service.publish(u,dose)
  },ctx.saved as Snapshot)
  service.bind(journal)
+ journal.restoreCarry()
  motionOwners.set(city,journal)
  ctx.onCleanup(()=>motionOwners.delete(city))
  bins(ctx,journal)

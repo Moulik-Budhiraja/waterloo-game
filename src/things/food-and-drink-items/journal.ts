@@ -187,6 +187,21 @@ export class Journal {
   const bag=held.find(x=>x.owner===recipient&&x.def.kind==='satchel'&&x.grip&&!x.sealedBy)
   return bag?{parent:bag.id,slot:'main'}:{actor:recipient,slot:'left'}
  }
+ private setAside(u:Food,v:View,place:Place):Change{
+  // No fork is needed after a meal ends, even if some food has spoiled.
+  // Leave the uneaten payload on the dish and detach the eating pose.
+  const {recipient,...rest}=u,change=this.update(rest,v)
+  return {...change,place,def:{...change.def!,hands:1}}
+ }
+ restoreCarry(){
+  // Older receipts moved a spent plate to the left without releasing the fork.
+  for(const u of this.active()){
+   if(!u.left||u.recipient!==undefined||recipe(u.key).form!=='plate'||edible(u))continue
+   const v=this.env.inventory.get(u.id)!
+   if(v.grip===2&&v.owner===v.holder&&v.owner!==player&&'actor' in v.place&&v.place.slot==='left')
+    this.write([this.setAside(u,v,v.place)],v.owner)
+  }
+ }
  private handoff(u:Food,v:View,n:number,recipient:string,extra:Partial<RecordChange>={}):Change[]{
   const held=this.env.inventory.held(recipient)
   const empty=held.find(x=>{
@@ -198,13 +213,7 @@ export class Journal {
    // Free the receiving hand in the same transaction. A full bag or an
    // occupied second hand must still be able to refuse the whole exchange.
    const dish=this.units.get(empty.id)!,place=this.aside(recipient,held)
-   if(dish.outcome==='dirty'){
-    // The fork hand is no longer in use. Carry the empty dish at the
-    // side without binding its model to the next meal's eating pose.
-    const {recipient:former,...rest}=dish
-    const change=this.update(rest,empty)
-    changes.push({...change,place,def:{...change.def!,hands:1}})
-   }else changes.push({kind:'stow',id:empty.id,place})
+   changes.push(dish.outcome==='dirty'?this.setAside(dish,empty,place):{kind:'stow',id:empty.id,place})
   }
   changes.push(this.update({...u,recipient:n},v,extra),{kind:'give',id:u.id,recipient,place:right(recipient)})
   return changes
@@ -257,8 +266,8 @@ export class Journal {
    // A meal may have expired while its recipient was away or fleeing.
    // Keep the same remainder and stop the meal only if it can be put away.
    if(u&&u.recipient!==undefined&&v.owner===v.holder){
-    const {recipient,...rest}=u,place=this.aside(v.holder,this.env.inventory.held(v.holder))
-    this.write([{...this.update(rest,v),place}],v.holder)
+    const place=this.aside(v.holder,this.env.inventory.held(v.holder))
+    this.write([this.setAside(u,v,place)],v.holder)
    }
    return
   }
