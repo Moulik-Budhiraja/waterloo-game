@@ -5,12 +5,27 @@ import {parseArgs} from 'node:util'
 import {cases} from './things/performance-budget/cases.mjs'
 import {withPlayer} from './things/performance-budget/session.mjs'
 
-const {values:{retina,touch,orbit}}=parseArgs({options:{
-  retina:{type:'boolean'},touch:{type:'boolean'},orbit:{type:'boolean'}
+const {values:{retina,touch,orbit,tour}}=parseArgs({options:{
+  retina:{type:'boolean'},touch:{type:'boolean'},orbit:{type:'boolean'},tour:{type:'boolean'}
 }})
 if(retina&&touch)throw Error('Choose one display layout')
+if(orbit&&tour)throw Error('Choose one camera route')
 const [width,height]=retina?[1440,900]:cases[touch?1:0].viewport
 const deviceScaleFactor=retina||touch?2:1
+
+// The longer courtyard run revisits the glass after a full circuit.
+// Keep new cases local to this tool. The release checks use fixed inputs.
+const routes=tour?[
+ {id:'engineering',pose:[161.3,-371.445,-3.427,.024],duration:47000},
+ {id:'courtyard-turn',pose:[159.874266,-376.172448,7.1,.024],turn:true,duration:9000},
+ {id:'student-life',pose:[-240.469,-259.437,1.801,-.074]},
+ {id:'davis',pose:[21.41,-319.976,1.833,-.112]},
+ {id:'terminal',pose:[162.86,-488.18,0,.17]},
+ {id:'creek',pose:[-217,-25.8,-1.76,.31],sky:'Snow'},
+ {id:'perimeter',pose:[1219.8,505.07,1.353,-.167]},
+ {id:'silver-lake',pose:[720.51,448.82,-1.045,.16],sky:'Snow'}
+].map(c=>({...cases[touch?1:0],duration:22000,tour:true,...c})):
+ cases.filter(c=>c.device===(touch?'phone':'desktop'))
 
 async function sample(c){
  const {renderer,waterloo,controls,terrain,lens,p}=walk
@@ -23,8 +38,12 @@ async function sample(c){
  waterloo.set({sky:c.sky})
  walk.clockQA.unpin()
  if(!await walk.go(...c.pose))throw Error('Destination unavailable')
- await terrain.loadStart(c.pose[0],c.pose[1],410)
- await document.fonts.ready
+ // Tours include normal streaming after arrival. Keep the original
+ // sprint's explicit starting conditions for comparisons with past runs.
+ if(!c.tour){
+   await terrain.loadStart(c.pose[0],c.pose[1],410)
+   await document.fonts.ready
+ }
  controls.clear()
  walk.render()
  const key=(state,code)=>window.dispatchEvent(new KeyboardEvent('key'+state,{code}))
@@ -40,17 +59,34 @@ async function sample(c){
    let angle=0,yaw=walk.chase.yaw
    let straighten=false,aligned=c.id!=='budget-shops'
    const sidewalk=.5-Math.PI/2
-   key('down','ArrowLeft')
+   // Change keys only at the boundaries. Driving from animation timestamps
+   // keeps later key changes on schedule after a missed frame.
+   const steps=c.turn?[[0,['ArrowRight']]]:[
+     [0,['ArrowLeft']],[6000,['ShiftLeft','KeyW']],[10000,['ShiftLeft','KeyS']],
+     [14500,['ArrowRight']],[20500,[]]
+   ]
+   let held=[]
+   const drive=elapsed=>{
+     const t=elapsed%30000
+     const keys=steps.findLast(([start])=>start<=t)[1]
+     if(held===keys)return
+     for(const code of held)if(!keys.includes(code))key('up',code)
+     for(const code of keys)if(!held.includes(code))key('down',code)
+     held=keys
+   }
+   if(c.tour)drive(stamp-start)
+   else key('down','ArrowLeft')
    let before=performance.now()
    const origin=before
-   while(before-origin<10000){
+   while(c.tour?stamp-start<c.duration:before-origin<10000){
      const tick=await frame(),now=performance.now()
      if(document.hidden||!document.hasFocus()||gl.isContextLost())throw Error('Interrupted sample')
      rows.push({ms:now-before,interval:tick-stamp,width:lens.screen.width,height:lens.screen.height})
      distance+=Math.hypot(p.x-x,p.z-z)
      x=p.x;z=p.z
      stamp=tick;before=now
-     if(c.orbit){
+     if(c.orbit||c.tour){
+       if(c.tour)drive(stamp-start)
        const d=walk.chase.yaw-yaw
        angle+=Math.abs(Math.atan2(Math.sin(d),Math.cos(d)))
        yaw=walk.chase.yaw
@@ -72,14 +108,14 @@ async function sample(c){
      if(!running&&now-origin>=2000){running=true;key('down','ShiftLeft');key('down','KeyW')}
    }
    const clockMs=clock.now().instant-initial
-   if(!(p.elapsed>elapsed&&clockMs>0&&(c.orbit?angle>=2*Math.PI:distance>1))||gl.getError()!==gl.NO_ERROR)throw Error('No valid moving gameplay sample')
+   if(!(p.elapsed>elapsed&&clockMs>0&&(c.orbit||c.tour?angle>=2*Math.PI:distance>1))||gl.getError()!==gl.NO_ERROR)throw Error('No valid moving gameplay sample')
    return {gpu,rows,distance,angle,clockMs}
  }finally{controls.clear();walk.freeze()}
 }
 
 await withPlayer(tmpdir(),async(browser,url)=>{
  console.log('Live gameplay diagnostic',browser.version(),{width,height,deviceScaleFactor,touch:!!touch})
- for(const c of cases.filter(c=>c.device===(touch?'phone':'desktop'))){
+ for(const c of routes){
    const ctx=await browser.newContext({viewport:{width,height},deviceScaleFactor,isMobile:!!touch,hasTouch:!!touch,timezoneId:'America/Toronto',locale:'en-CA'})
    let timer
    try{
@@ -87,16 +123,17 @@ await withPlayer(tmpdir(),async(browser,url)=>{
      page.on('pageerror',e=>errors.push(e))
      page.on('response',r=>{if(r.status()>=400)errors.push(Error(r.url()))})
      await page.route('**/conditions',r=>r.fulfill({json:{clock:Date.parse(c.when),report:null}}))
-     await page.addInitScript(seed=>{
+     await page.addInitScript(({seed,sky})=>{
+       if(sky)localStorage.setItem('waterloo.atmosphere.v1',JSON.stringify({sky}))
        Math.random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296)
-     },c.seed)
+     },{seed:c.seed,sky:c.tour?c.sky:undefined})
      await page.goto(url,{timeout:90000})
      await page.waitForFunction(()=>{
        if(!document.querySelector('#retry').hidden)throw Error(document.querySelector('#status').textContent)
        return window.walk&&getComputedStyle(document.querySelector('#loading')).opacity==='0'
      },null,{timeout:90000})
      const {gpu,rows,distance,angle,clockMs}=await Promise.race([page.evaluate(sample,{...c,orbit:!!orbit}),new Promise((_,reject)=>{
-       timer=setTimeout(()=>reject(Error('Gameplay sample stalled')),90000)
+       timer=setTimeout(()=>reject(Error('Gameplay sample stalled')),90000+(c.duration??0))
      })])
      if(errors.length)throw errors[0]
      const n=rows.length,ms=rows.map(r=>r.ms).sort((a,b)=>a-b)
@@ -105,9 +142,12 @@ await withPlayer(tmpdir(),async(browser,url)=>{
      const {width:w,height:h}=rows.toSorted((a,b)=>a.width-b.width)[Math.floor(n/2)]
      console.log(c.id,JSON.stringify({gpu,frames:n,fps:+(1000*n/ms.reduce((x,y)=>x+y,0)).toFixed(2),
        medianMs:percentile(.5),p95Ms:percentile(.95),p99Ms:percentile(.99),maxMs:percentile(1),
+       intervalFps:+(1000*n/intervals.reduce((x,y)=>x+y,0)).toFixed(2),
        p95IntervalMs:percentile(.95,intervals),p99IntervalMs:percentile(.99,intervals),
        maxIntervalMs:percentile(1,intervals),intervalsOver25ms:intervals.filter(t=>t>25).length,
-       clockMs,...(orbit?{turns:+(angle/(2*Math.PI)).toFixed(2)}:{distanceM:+distance.toFixed(1)}),medianScene:[w,h]}))
+       missedRefreshes:intervals.reduce((n,t)=>n+Math.max(0,Math.round(t*60/1000)-1),0),
+       clockMs,...(orbit||c.tour?{turns:+(angle/(2*Math.PI)).toFixed(2)}:{}),
+       ...(!orbit?{distanceM:+distance.toFixed(1)}:{}),medianScene:[w,h]}))
    }finally{clearTimeout(timer);await ctx.close()}
  }
 })
