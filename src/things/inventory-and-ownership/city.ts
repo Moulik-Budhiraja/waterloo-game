@@ -33,11 +33,16 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
   const next=(k:string)=>itemId(source,key(k,s.serial(source)),1)
   // The cash owner stores exact accepted terms alongside its balance, even for
   // changes between sales. This makes later receipt revisions replayable.
-  function transact(changes:Change[],apply:()=>boolean,actor=player,sale?:Request['sale'],producer=source){
+  function preview(changes:Change[],actor=player,sale?:Request['sale'],producer=source){
     const q:Request={producer,actor,serial:s.serial(producer),minute:minute(),expected:{},changes,...(sale?{sale}:{})}
     const plan=s.preview(q)
-    if(plan.status!=='valid')return false
+    if(plan.status!=='valid')return
     q.expected=plan.expected
+    return q
+  }
+  function transact(changes:Change[],apply:()=>boolean,actor=player,sale?:Request['sale'],producer=source){
+    const q=preview(changes,actor,sale,producer)
+    if(!q)return false
     const result=s.settleSale(q,{source,confirm(terms){
       writing=true;durable=false
       book.receipts.push(terms)
@@ -77,14 +82,22 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
     if(accepted&&d.supply)city.outcome?.()
     return accepted
   }
-  function equip(held:boolean){
+  function equipChange(held:boolean):Change|boolean{
     const id=book.food
     if(!id||!d.item||d.custody)return false
     const unit=s.get(id)
     if(unit?.holder!==player||unit.sealedBy)return false
     if(!!unit.grip===held)return true
     if(held?handling.fit&&!handling.fit(d.item):!storage())return false
-    return transact([held?{kind:'hold',id}:{kind:'stow',id,place:packed}],store)
+    return held?{kind:'hold',id}:{kind:'stow',id,place:packed}
+  }
+  function canStowFood(){
+    const change=equipChange(false)
+    return typeof change==='boolean'?change:!!preview([change])
+  }
+  function equip(held:boolean){
+    const change=equipChange(held)
+    return typeof change==='boolean'?change:transact([change],store)
   }
   function give(n:number,apply:()=>boolean){
     const id=book.food,recipient=resolve(n)
@@ -159,7 +172,7 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
     if(id)transact([{kind:'retire',id,cause:'spent'}],()=>{delete book.projectile;return store()})
   }
   const binding={
-    order,equip,give,device,drive,impact,handling,storage,
+    order,equip,canStowFood,give,device,drive,impact,handling,storage,
     dropOrder(id:string,place:Extract<Place,{xyz:number[]}>){
       const item=d.item
       if(id!==book.food||!item||!s.get(id)?.grip)return false

@@ -1215,7 +1215,7 @@ async function start(){
     if(city.passage?.active||![x,z,yaw,pitch].every(Number.isFinite))return false
     if(!a||a.read().action?.kind==='travel'&&a.read().action?.token!==token)return false
     const valid=()=>a===controls.activity&&(!token||a.read().action?.token===token)
-    if(life.product&&city.state.property&&!city.state.property.storage())return false
+    if(life.product&&city.state.property&&!city.state.property.canStowFood())return false
     if(pin&&!await session.preview({x,z},()=>landing(phys,x,z)?.offset===0))return false
     if(!valid())return false
     const pet=pets.s.phase==='pending'||pets.s.phase==='finishing'||pets.s.release
@@ -1249,7 +1249,7 @@ async function start(){
     city.passage?.releaseForTravel()
     if(drive.car)city.leave(true)
     release()
-    if(life.product&&city.state.property&&!city.state.property.equip(false))return false
+    if(life.product&&city.state.property&&!city.state.property.equip(false))return restoreOrigin()
     life.reset()
     rooms.reset()
     controls.clear()
