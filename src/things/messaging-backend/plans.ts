@@ -138,6 +138,16 @@ export function register(d:State,r:Residents,social:Relationships,clock:GameCloc
   for(const p of active)if(p.terms.owner!==own)for(const v of p.seats){
     if(v.status==='booked'||v.status==='kept'){v.verify=v.status;v.status='pending'}
   }
+  // Finished invitations are not redelivered, but their navigation estimates
+  // live only in the previous session. Rebuild them once, before replan runs.
+  for(const p of active){
+    const s=p.terms
+    if(s.owner!==own||s.kind!=='social'||Math.max(d.cursor,clock.now().instant)>=s.cutoff)continue
+    for(const trip of p.trips){
+      if(trip.actor===player||trip.departed!==undefined||!['navigation','unconfirmed'].includes(trip.route))continue
+      if(p.seats.some(v=>open(v)&&(trip.actor===p.host||trip.actor===v.guest)))access.prepare?.(trip.actor,s,d.cursor)
+    }
+  }
   const owners=access.owners??new Map<string,Owner>()
   const owner=(s:Terms)=>owners.get(s.owner)
   const seat=(p:Plan,guest:string)=>p.seats.find(v=>v.guest===guest)
