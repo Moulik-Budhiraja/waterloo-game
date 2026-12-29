@@ -30,3 +30,24 @@ for(const interrupted of [false,true])test('timetable explains a '+(interrupted?
   assert.equal(city.lines[0],'')
   assert.equal(attempts,2)
 })
+
+for(const [opened,applied] of [[605,608],[1439,1441]])test('the 10:00 graduation decision uses the actual application date after leaving the phone open at minute '+opened,()=>{
+  const day=Date.UTC(2026,11,31)/86400000
+  let now=day*1440+opened
+  const learning={...enrol(day*1440+600),attended:day*1440+600,studied:true,passed:true,asked:true}
+  const city={state:{data:{learning},save(){}},life:{},otherDuty:()=>false,drive:{},crowd:{encounters:{}},
+    workDay:()=>Math.floor(now/1440),clock:()=>now%1440,
+    waitUntil(to){now=to;return true},
+    show(_,lines,choices){city.lines=lines;city.choices=choices}}
+  const choose=name=>city.choices.find(c=>c[0]===name)[1]()
+  const phone=new Learning(city,{})
+  phone.page()
+  now=day*1440+applied
+  phone.tick()
+  choose('Apply to graduate')
+  const due=(Math.floor(now/1440)+1)*1440+600
+  assert.equal(learning.applied,due)
+  assert.match(resolve(city.lines[2],'en-CA').text,/10:00$/)
+  choose('Wait to tomorrow · 10:00')
+  assert.equal(learning.award,due)
+})

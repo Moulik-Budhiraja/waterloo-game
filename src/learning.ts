@@ -203,7 +203,7 @@ export class Learning{
       add(fixed('learning.button.it-doubles'),()=>{s.passed=true;this.page(fixed('learning.result.elective-passed'))})
     }else if(!s.applied){
       next=fixed('learning.study.all-credits-earned')
-      add(fixed('learning.button.apply-to-graduate'),()=>{s.applied=s.now-minute+day+600;this.page()})
+      add(fixed('learning.button.apply-to-graduate'),()=>{s.applied=(Math.floor(s.now/day)+1)*day+600;this.page()})
     }else if(!s.award)next=ref('learning.study.decision-due-time',when(s.applied))
     else if(lost)next=fixed('learning.study.graduated-return-lost-copy-for-documents')
     else{
