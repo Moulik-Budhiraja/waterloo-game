@@ -1238,7 +1238,7 @@ async function start(){
       return false
     }
     if(validate&&arrival===undefined)return restoreOrigin()
-    if(a!==controls.activity||token&&!a.commit(token,{world:!pin||landing(phys,x,z)?.offset===0}))return false
+    if(a!==controls.activity||token&&!a.commit(token,{world:!pin||landing(phys,x,z)?.offset===0}))return valid()?restoreOrigin():false
     if(cycles.mounted&&!cycles.releaseForTravel())return restoreOrigin()
     if(city.message==='Travel unavailable. Try again.')city.until=0
     if(city.state.data.picnic)city.state.data.picnic.train=-1
