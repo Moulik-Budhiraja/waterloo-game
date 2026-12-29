@@ -199,3 +199,46 @@ for(const stolen of [false,true])test('a hit drops both pack and '+(stolen?'stol
   assert.equal(w.state.data.item.stolen,stolen)
   assert.equal(w.life.product,'meal')
 })
+
+function finish(w){
+  const {life,city,state}=w
+  for(let i=0;i<4;i++){
+    life.motion='eat';life.started=0
+    life.step(.1,city.p,{jump:false,right:0,forward:0},{yaw:0},{},()=>{})
+    if(!life.product)city.remove()
+    else{state.data.item.left=life.portions;assert.ok(state.save())}
+  }
+  assert.equal(life.product,undefined)
+}
+
+for(const dropped of [true,false])test('staffed Renison serves ordinary lunch without exchanging '+(dropped?'a dropped token':'an unreturned dish'),()=>{
+  // The takeout routine requires a token. Get lunch also serves dine-in.
+  let w=lunch()
+  if(dropped)wear(w.s,false)
+  else{
+    assert.ok(w.buy())
+    outstanding(w,w.state.data.property.food)
+    finish(w)
+  }
+  w=w.reload()
+  const before=dropped?45:34,account=dropped?'none':'renison-empty'
+  assert.equal(w.state.data.cash,before)
+  assert.equal(w.life.returns.item,account)
+  assert.equal(w.s.get(token).holder,null)
+  assert.deepEqual(w.s.byProvider('city-property').filter(u=>u.def.kind==='meal'),[])
+  const returns=w.s.byProvider('renison').map(u=>[u.id,u.place,u.def.condition])
+  assert.equal(returns.length,dropped?1:2)
+  assert.equal(w.life.takeawayOpen(),true)
+  assert.ok(w.buy())
+  const id=w.state.data.property.food
+  for(let i=0;i<2;i++){
+    assert.equal(w.state.data.cash,before-11)
+    assert.equal(w.state.data.item.exchange,undefined)
+    assert.equal(w.state.data.property.food,id)
+    assert.equal(w.life.product,'meal')
+    assert.equal(w.life.returns.item,account)
+    assert.deepEqual(w.s.byProvider('city-property').filter(u=>u.def.kind==='meal').map(u=>u.id),[id])
+    assert.deepEqual(w.s.byProvider('renison').map(u=>[u.id,u.place,u.def.condition]),returns)
+    if(!i)w=w.reload()
+  }
+})
