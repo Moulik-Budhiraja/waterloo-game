@@ -2,7 +2,7 @@ import {mapSettings,placeOpener,sections,validId,type Option,type Registry,type 
 import type {Context} from '../feature-modules/index.ts'
 import type {SaveState} from '../save-state/service.ts'
 import {ref,type TextService,type StaticKey} from '../localized-text-system/index.ts'
-import type {Ui} from '../ui-framework/index.ts'
+import {tabIndex,type Ui} from '../ui-framework/index.ts'
 import {make,nodeId,row,type Row} from './rows.ts'
 import {sample} from './sample.ts'
 import {displays,hintSample,worldWindow,type Display} from './display.ts'
@@ -408,7 +408,7 @@ export function screen(ctx:Context,ui:Ui,text:TextService,saves:SaveState,option
       const stops=[...page.querySelectorAll<HTMLElement>('button,input,a[href],[tabindex]')]
         .filter(n=>n.tabIndex>=0&&!n.matches(':disabled')&&n.getClientRects().length)
       const at=stops.indexOf(document.activeElement as HTMLElement)
-      stops[(at+(name==='next'?1:-1)+stops.length)%stops.length]?.focus()
+      stops[tabIndex(at,stops.length,name==='previous')]?.focus()
     }else if(name==='accept'){
       const n=document.activeElement
       if(n instanceof HTMLButtonElement&&page.contains(n))n.click()

@@ -13,7 +13,7 @@ import type {Context,Thing} from '../feature-modules/index.ts'
 import type {SaveState,Snapshot} from '../save-state/service.ts'
 import type {Inventory} from '../inventory-and-ownership/index.ts'
 import {reachable} from '../inventory-and-ownership/rights.ts'
-import {Ledger,Shortfall,accepts,capital,cash,bank,owner,type Authorize,type Data,type Receipt,type Transfer,type Opening,type Refund} from './ledger.ts'
+import {Ledger,Shortfall,accepts,account,capital,cash,bank,owner,type Authorize,type Data,type Receipt,type Transfer,type Opening,type Refund} from './ledger.ts'
 export * from './ledger.ts'
 
 type Policy={city?:boolean,authorize:Authorize,seed:[string,number][],instant:number}
@@ -201,6 +201,20 @@ export function connect(ctx:Context,policy:Policy){
     return run({kind:'business',input:{...envelope,op:{type,value} as Operation}})
   }
   if(policy.city){
+    // Old city transfers predate work IDs. Match the actual debit and the
+    // recipient's opening balance so a delivered payment cannot be reused.
+    city.legacyCashPayment=(party,reason,cost,opening)=>{
+      const purse=account(party,'cash','purse')
+      for(const {request,sequence,entries} of ledger.bySequence.values()){
+        const {input}=request
+        if(request.kind==='transfer'&&input.producer==='city'&&input.actor==='player'&&!input.work&&
+          input.reason===reason&&!ledger.refunded.has(sequence)&&entries.length===2&&
+          entries.some(e=>e.id===cash&&e.delta===-cost)&&
+          entries.some(e=>e.id===purse&&e.before===opening&&e.delta===cost))return true
+      }
+      return false
+    }
+    ctx.onCleanup(()=>{delete city.legacyCashPayment})
     let pendingMirror=false
     const binding=adapter(city,()=>ledger,fn=>{
       live()

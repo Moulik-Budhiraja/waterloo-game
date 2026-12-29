@@ -74,7 +74,7 @@ export function adapter(city:CityState,read:()=>Ledger,commit:(fn:(draft:Draft)=
     return false
   }
   const api={
-    flush,
+    flush,charged,
     post(reason:string,cents:number,party='city-services',event?:string,opening?:number){
       if(!cents)return true
       if(event&&charged(event))return false

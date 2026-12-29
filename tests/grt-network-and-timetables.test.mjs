@@ -161,6 +161,55 @@ test('receiving owner accepts just the next call and updates arrival once',()=>{
   assert.equal(saved.events.filter(e=>e.state==='prediction').length,1)
 })
 
+test('leaving a departed Route 13 by map travel frees the next UW departure without losing the receipt',async()=>{
+  const {createClock}=await import('../src/things/game-clock/index.ts')
+  const {hosts}=await import('../src/things/vehicle-framework/providers.ts')
+  const {terminal}=await import('../src/things/grt-network-and-timetables/terminal.ts')
+  const {Shift}=await import('../src/ion.ts')
+  const {reader13,boardingFloor}=await import('../src/terminal-plan.ts')
+  const date='2026-12-24',midnight=serviceInstant(date,0)
+  const departures=grt.departures('1262',midnight,midnight+86399999).filter(c=>c.route==='13'&&c.date===date)
+  const i=departures.findIndex((c,i)=>c.departure>=midnight+60000&&departures[i+1]?.departure>c.departure+180000)
+  assert.ok(i>=0)
+  const trip=departures[i],clock=createClock(trip.departure-60000),shift=new Shift(),city={},cleanup=[]
+  const [x,z]=reader13(),player={x,y:boardingFloor(x,z),z},rider=shift.resident.id
+  const ctx={city,player,onCleanup:f=>cleanup.push(f),
+    get:id=>id==='navigation'?{registerGate:()=>()=>{}}:{setDestination:()=>true}}
+  const before=globalThis.location
+  globalThis.location={search:''}
+  hosts.set(city,{transit:{shift}})
+  try{
+    const stand=terminal(ctx,clock,()=>grt,false)
+    stand.start()
+    clock.step(20)
+    assert.equal(shift.network.admit,true)
+    shift.platform(player)
+    assert.equal(shift.aboard,Number(trip.trip))
+    clock.step(45)
+    const departed=stand.save()
+    assert.equal(departed.phase,'departed')
+    assert.deepEqual(departed.aboard,[rider])
+    const receipts=[...departed.receipts]
+    assert.equal(receipts.length,1)
+    player.x+=500
+    shift.platform(player)
+    assert.equal(shift.aboard,0)
+    clock.step(1)
+    assert.deepEqual(stand.save().aboard,[])
+    assert.equal(shift.passengers.get(Number(trip.trip)).has(rider),false)
+    assert.deepEqual(stand.save().receipts,receipts)
+    clock.step(120)
+    assert.equal(stand.save().calls[0].run,departures[i+1].run)
+    assert.equal(shift.network.id,Number(departures[i+1].trip))
+  }finally{
+    for(const stop of cleanup.reverse())stop()
+    clock.stop()
+    hosts.delete(city)
+    if(before===undefined)delete globalThis.location
+    else globalThis.location=before
+  }
+})
+
 test('committed game clock controls the UW stand, preview and restart preserve receipts',async()=>{
   const {createClock}=await import('../src/things/game-clock/index.ts')
   const {hosts}=await import('../src/things/vehicle-framework/providers.ts')

@@ -6,6 +6,7 @@ import {order} from './session.ts'
 type Part=Omit<Run,'text'> & {text:string,name?:boolean}
 export type Line={row:Row,index:number,parts:Part[]}
 const graphemes=new Intl.Segmenter(undefined,{granularity:'grapheme'})
+const breakableSpace=/^[^\S\u00a0\u202f]+$/u
 // Segment each run in its own language. Word boundaries from ICU are hints,
 // never permissions to split a joined cluster or strand closing punctuation.
 function split(part:Part,i:number){
@@ -37,9 +38,9 @@ export function wrap(row:Row,width:number,measure:(value:string)=>number){
         if(end>start&&measure(value+next)>width)break
         value+=next
         end++
-        if(clusters[end-1].word||/^[^\S\u00a0\u202f]+$/u.test(next))boundary=end
+        if(clusters[end-1].word||breakableSpace.test(next))boundary=end
       }
-      if(end<clusters.length&&!/\s/u.test(clusters[end].segment)&&boundary>start)end=boundary
+      if(end<clusters.length&&!breakableSpace.test(clusters[end].segment)&&boundary>start)end=boundary
       const runs:Part[]=[]
       let previous=-1
       for(const {segment,i} of clusters.slice(start,end)){
@@ -104,7 +105,7 @@ const interval=1200
 const rank=(r:Row)=>r.entry.direct?0:r.entry.urgent?1:r.entry.channel==='sound'?3:2
 const direct=(a:Row,b:Row)=>rank(a)-rank(b)||order(a,b)
 export function reader(){
-  const spent=new Map<number,number[]>()
+  const spent=new Map<number,number[]>(),cycled=new Set<number>()
   let visible:Line[]=[],last=0,signature='',turn=false
   function account(now:number){
     const delta=Math.max(0,now-last)
@@ -120,15 +121,17 @@ export function reader(){
   function age(line:Line){return spent.get(line.row.entry.token)?.[line.index]??0}
   return {
     account,
-    clear(){spent.clear();visible=[];turn=false},
+    clear(){spent.clear();cycled.clear();visible=[];turn=false},
     remaining(token:number){
+      // Repeating live pages never renews the initial reading hold.
+      if(cycled.has(token))return 0
       // Unshown continuations must still get their first page as recent.
       const amounts=spent.get(token)
       return amounts?Math.max(0,interval-Math.min(...amounts)):interval
     },
     select(rows:Row[],lines:Line[][],capacity:number,shape:string){
       const ids=new Set(rows.map(r=>r.entry.token))
-      for(const id of spent.keys())if(!ids.has(id))spent.delete(id)
+      for(const id of spent.keys())if(!ids.has(id)){spent.delete(id);cycled.delete(id)}
       // Rewrapping may redistribute every word. Only the time shared by
       // all old lines counts towards every new line. Opening a panel must
       // never renew a completed reading interval.
@@ -144,8 +147,11 @@ export function reader(){
       // continuation is still waiting for its first reading interval.
       const cycle=lines.flat().length>capacity&&lines.every(g=>g.every(l=>age(l)>=interval))
       const groups=lines.map(group=>{
-        const amounts=spent.get(group[0].row.entry.token)!
-        if(cycle&&group.length>1&&group[0].row.entry.completed===undefined)amounts.length=0
+        const {token,completed}=group[0].row.entry,amounts=spent.get(token)!
+        if(cycle&&group.length>1&&completed===undefined){
+          cycled.add(token)
+          amounts.length=0
+        }
         amounts.length=group.length
         for(let i=0;i<amounts.length;i++)amounts[i]??=0
         return group.filter(l=>age(l)<interval)

@@ -65,6 +65,11 @@ export type Arrangement={set(safe:Rect,bounds:Readonly<Record<string,Rect>>):voi
 export const tokens=(safe?:Rect)=>({safe,font:'600 16px/22px Inter, sans-serif',heading:'700 20px/25px Inter, sans-serif',
   compact:'600 14px/19px Inter, sans-serif',gold:'#ffcf36',ink:'#192123',panel:'#172222f5',
   spacing:[4,8,12,16],motion:{help:450,button:160,start:350,pickup:240},target:44})
+export function tabIndex(index:number,length:number,reverse:boolean){
+  if(!length)return -1
+  if(index<0)return reverse?length-1:0
+  return (index+(reverse?-1:1)+length)%length
+}
 export function step(index:number,columns:number,code:string,enabled:boolean[]){
   const delta:Record<string,number>={ArrowLeft:-1,ArrowRight:1,ArrowUp:-columns,ArrowDown:columns}
   const d=delta[code]

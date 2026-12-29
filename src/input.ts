@@ -1,4 +1,5 @@
 import {route} from './things/player-activity-state/live.ts'
+import {analogSprint} from './things/locomotion-gaits/drive.ts'
 import {el} from './hud.ts'
 import type {Chase} from './camera.ts'
 import type {Winner,Slot} from './things/interaction-arbitration/index.ts'
@@ -41,6 +42,7 @@ export class Controls {
     const d=Math.max(width*.32,Math.hypot(dx,dy))
     return {x:dx/d,y:-dy/d}
   }
+  private focused=document.hasFocus?.()??true
   pad?:()=>[number,number]
   padDeflection=0
   aimHold?:(held:boolean)=>void
@@ -49,8 +51,10 @@ export class Controls {
   stickX=0;stickY=0
   // A second run source beside Shift and the stick rim. The comfort settings may turn it into a toggle.
   sprint=false;sprintToggle=false
-  // Touch play has no usable surface. Discrete actions still work, movement and looking don't.
+  private sprintPointer=-1
+  // Recovery still offers discrete actions; full suspension hides even Jump.
   suspended=false
+  hudFullySuspended=false
   vertical?:Vertical
   lastInput=-1
   pointerState=()=>"unlocked"
@@ -64,9 +68,9 @@ export class Controls {
     let held:{binding:Vertical,device:string,pointer:string}|undefined
     const taken=new Map<HTMLElement,Grip>(),grips=new Map<HTMLElement,{grip:Grip,id:number,device:string}>()
     const press=(node:HTMLElement,on:boolean)=>{node.classList.toggle('touch-pressed',on)}
-    let runner:HTMLElement|undefined,running=-1
+    let runner:HTMLElement|undefined
     const letGo=(node:HTMLElement|undefined,id:number)=>{if(node&&id!==-1&&node.hasPointerCapture(id))node.releasePointerCapture(id)}
-    let free=false,owned=false,entered=false,mouseHeld=false,focused=true
+    let free=false,owned=false,entered=false,mouseHeld=false
     let pending:{valid:boolean,timer:number}|undefined
     window.addEventListener('pointerdown',e=>{
       suppress=e.pointerType!=='mouse'||paused()||!!this.activity?.read().focus
@@ -77,7 +81,7 @@ export class Controls {
         if(document.pointerLockElement===a)document.exitPointerLock()
       }
     },true)
-    const active=()=>focused&&!paused()&&!document.hidden&&innerWidth>0&&innerHeight>0&&!cam.views.active&&cam.camera.aspect>0&&(!cam.follow||this.permits('look'))
+    const active=()=>this.focused&&!paused()&&!document.hidden&&innerWidth>0&&innerHeight>0&&!cam.views.active&&cam.camera.aspect>0&&(!cam.follow||this.permits('look'))
     this.pointerState=()=>owned?'locked':free?'free':pending?.valid?'pending':'unlocked'
     const cursor=(value:boolean)=>{
       free=value
@@ -138,10 +142,17 @@ export class Controls {
       if(e.button===2)this.aimHold?.(false)
       if(e.button===0&&mouseHeld){mouseHeld=false;this.arbitration?.edge('primary',false,'Mouse0','mouse')}
     })
-    window.addEventListener('focus',()=>{focused=true})
-    window.addEventListener('pageshow',()=>{focused=true})
+    window.addEventListener('focus',()=>{this.focused=true})
+    window.addEventListener('pageshow',()=>{this.focused=document.hasFocus?.()??true})
     for(const event of ['pointercancel','lostpointercapture'] as const)
-      document.addEventListener(event,e=>{if(e.pointerType==='mouse')this.aimHold?.(false)})
+      document.addEventListener(event,e=>{
+        if(e.pointerType!=='mouse')return
+        if(event==='pointercancel'&&mouseHeld){
+          mouseHeld=false
+          this.arbitration?.service.cancelControl('primary','mouse','Mouse0','pointer')
+        }
+        this.aimHold?.(false)
+      })
     document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement)this.aimHold?.(false)})
     window.addEventListener('pagehide',()=>this.clear())
     this.release=()=>{
@@ -151,10 +162,10 @@ export class Controls {
       if(document.pointerLockElement===a)document.exitPointerLock()
       if(pointer!==-1&&a.hasPointerCapture(pointer))a.releasePointerCapture(pointer)
       if(stick!==-1&&s.hasPointerCapture(stick))s.releasePointerCapture(stick)
-      letGo(jump,jumping);letGo(runner,running)
+      letGo(jump,jumping);letGo(runner,this.sprintPointer)
       for(const n of [...grips.keys()])endGrip(n,'cancel')
       dropButtons();tap=undefined
-      jumping=pointer=stick=running=-1
+      jumping=pointer=stick=this.sprintPointer=-1
       dropVertical('cancel')
       thumb.style.transform=''
       for(const n of [s,jump,runner])if(n)press(n,false)
@@ -231,8 +242,8 @@ export class Controls {
       for(const n of [...grips.keys()])if(nodes.includes(n))endGrip(n,'cancel')
     }
     const endSprint=(reset:boolean)=>{
-      const id=running
-      running=-1
+      const id=this.sprintPointer
+      this.sprintPointer=-1
       if(reset||!this.sprintToggle)this.sprint=false
       if(runner){press(runner,false);letGo(runner,id)}
     }
@@ -242,14 +253,14 @@ export class Controls {
       node.onpointerdown=e=>{
         if(startGrip(node,e)||e.button!==0)return
         e.preventDefault()
-        if(paused()||running!==-1||!this.permits('run'))return
-        running=e.pointerId
-        node.setPointerCapture(running)
+        if(paused()||this.sprintPointer!==-1||!this.permits('run'))return
+        this.sprintPointer=e.pointerId
+        node.setPointerCapture(this.sprintPointer)
         this.sprint=this.sprintToggle?!this.sprint:true
         press(node,true)
       }
       node.onpointerup=node.onpointercancel=node.onlostpointercapture=e=>{
-        if(running===e.pointerId)endSprint(e.type!=='pointerup')
+        if(this.sprintPointer===e.pointerId)endSprint(e.type!=='pointerup')
         else if(grips.get(node)?.id===e.pointerId)endGrip(node,e.type==='pointerup'?'up':'cancel')
       }
       // Assistive activation has no hold, so it switches the run on or off.
@@ -275,8 +286,8 @@ export class Controls {
         return
       }
       // Some browsers resume keyboard delivery before dispatching focus.
-      if(!e.repeat&&document.hasFocus())focused=true
-      if(!focused||e.isComposing||e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,[contenteditable]'))return
+      if(!e.repeat&&document.hasFocus())this.focused=true
+      if(!this.focused||e.isComposing||e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,[contenteditable]'))return
       if(['Space','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.code))e.preventDefault()
       if(!e.repeat&&/^Key[WASD]$/.test(e.code)&&!free)lock()
       if(e.repeat)return
@@ -290,7 +301,7 @@ export class Controls {
         return
       }
       if(e.code==='Space'){
-        if(!this.permits('jump'))return
+        if(this.hudFullySuspended||!this.permits('jump'))return
         this.input.jump=this.spaceEdge=true
       }
       if(e.code==='KeyE'&&this.arbitration?.enabled){
@@ -302,8 +313,9 @@ export class Controls {
       this.keys.add(e.code)
       this.lastInput=performance.now()
     })
-    window.addEventListener('keyup',e=>{this.keys.delete(e.code);if(e.code==='KeyE')this.arbitration?.edge('interact',false,'KeyE')})
-    window.addEventListener('blur',()=>{focused=false;this.clear()})
+    // Release gameplay keys before the UI suppresses a keyup on a newly focused button.
+    window.addEventListener('keyup',e=>{this.keys.delete(e.code);if(e.code==='KeyE')this.arbitration?.edge('interact',false,'KeyE')},true)
+    window.addEventListener('blur',()=>{this.focused=false;this.clear()})
     document.addEventListener('visibilitychange',()=>{if(document.hidden)this.clear()})
     a.onpointerdown=e=>{if(pointer!==-1||paused())return
       if(e.pointerType==='mouse'){a.focus();return}
@@ -456,7 +468,8 @@ export class Controls {
     this.input.jumpHeld=this.touchJump||this.keys.has('Space')
     const x=down('KeyD')-down('KeyA'),y=down('KeyW')-down('KeyS')
     const touch=this.touching||this.stickX||this.stickY
-    const [sx,sy]=touch?[this.stickX,this.stickY]:this.pad?.()??[0,0]
+    // Only a focused pad sample may clear the neutral latch set on blur.
+    const [sx,sy]=touch?[this.stickX,this.stickY]:this.focused===false?[0,0]:this.pad?.()??[0,0]
     this.input.right=x+sx
     this.input.forward=y+sy
     // An anchored action can listen for cancellation while walking is disabled.
@@ -465,19 +478,19 @@ export class Controls {
     this.input.explicit=!!down('ShiftLeft','ShiftRight')||this.sprint
     this.input.runAllowed=!this.suspended&&this.permits('run')
     if(this.activity?.read().support?.role==='rider'&&!this.suspended&&this.permits('move')){
-      this.input.bicycle={pedal:Math.max(down('KeyW'),this.stickY),brake:Math.max(down('KeyS'),-this.stickY),
-        steer:Math.max(down('KeyD'),this.stickX)-Math.max(down('KeyA'),-this.stickX)}
+      this.input.bicycle={pedal:Math.max(down('KeyW'),sy),brake:Math.max(down('KeyS'),-sy),
+        steer:Math.max(down('KeyD'),sx)-Math.max(down('KeyA'),-sx)}
     }else this.input.bicycle=undefined
-    this.input.run=this.input.explicit||Math.hypot(sx,sy)>.91
+    this.input.run=this.input.explicit||analogSprint(Math.hypot(sx,sy))
     if(!this.permits('move'))this.input.forward=this.input.right=0
     if(this.suspended)this.input.forward=this.input.right=0
     if(!this.input.runAllowed){
       this.input.run=false
       // A finger still holding the button may resume. A toggle may not.
-      if(this.sprintToggle)this.sprint=false
+      if(this.sprintToggle||this.sprintPointer===-1)this.sprint=false
     }
     this.spaceEdge=false
-    if(!this.permits('jump'))this.input.jump=this.input.jumpHeld=false
+    if(this.hudFullySuspended||!this.permits('jump'))this.input.jump=this.input.jumpHeld=false
     return this.input
   }
 }

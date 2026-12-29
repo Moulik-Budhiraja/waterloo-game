@@ -1,4 +1,6 @@
 import {label as words} from './things/localized-text-system/city.ts'
+import {ref} from './things/localized-text-system/index.ts'
+import {english} from './things/localized-text-system/screen.ts'
 import type {Product} from './actions.ts'
 import type {CityState} from './city-state.ts'
 
@@ -57,6 +59,15 @@ export function load(state:CityState,now:number,unavailable=(id:number)=>false):
   state.save()
   return age>=120?load(state,now,unavailable):s
 }
+export function stockOffer(s:Stock){
+  // The clock can copy a new batch into the same live stock object.
+  const {start,minute}=s
+  return (current:Stock)=>current===s&&current.start===start&&current.minute===minute
+}
+export function counterOffer(s:Stock){
+  const {start,sales}=s
+  return (current:Stock)=>current===s&&current.start===start&&current.sales===sales
+}
 export function cargo(s:Stock){
   const t=s.minute
   if(t>=10&&t<13&&s.reserve)return 'frozen fries'
@@ -72,10 +83,15 @@ export function transfer(state:CityState,s:Stock,parcel:ReturnType<typeof cargo>
   state.record(parcel==='rice'?words('supply.history.rice-received-pot-started'):parcel==='organics'?words('supply.history.organics-collected'):words('supply.history.frozen-fries-donated'))
   return true
 }
-export function kitchen(s:Stock){
+export function kitchenLines(s:Stock){
   const t=s.minute
-  const rice=s.received<0?(t<15?'Rice due in '+(15-t)+' min':t<18?'Rice truck here':'Rice retry in '+(45-t)+' min'):
-    s.ready?(s.rice?'Rice ready · '+s.rice+' half sides':'Rice sold out'):'Cooking rice · '+(8-s.work)+' min left'
-  return rice+'\n'+(s.reserve?'Frozen case · pickup in '+((t<10?10:t<13?t:70)-t)+' min':'Frozen case donated')+
-    '\n'+(s.waste?s.waste+' spoiled sides · hauler in '+((t<30?30:t<33?t:90)-t)+' min':s.collected?s.collected+' spoiled sides collected':s.fries+' half sides of fries left')
+  const rice=s.received<0?(t<15?ref('supply.kitchen.rice-due',{minutes:15-t}):
+    t<18?words('supply.kitchen.rice-here'):ref('supply.kitchen.rice-retry',{minutes:45-t})):
+    s.ready?(s.rice?ref('supply.kitchen.rice-ready',{count:s.rice}):words('supply.kitchen.rice-empty')):
+      ref('supply.kitchen.cooking',{minutes:8-s.work})
+  const frozen=s.reserve?ref('supply.kitchen.pickup',{minutes:(t<10?10:t<13?t:70)-t}):words('supply.kitchen.donated')
+  const sides=s.waste?ref('supply.kitchen.waste',{count:s.waste,minutes:(t<30?30:t<33?t:90)-t}):
+    s.collected?ref('supply.kitchen.collected',{count:s.collected}):ref('supply.kitchen.fries',{count:s.fries})
+  return [rice,frozen,sides]
 }
+export function kitchen(s:Stock){return kitchenLines(s).map(english).join('\n')}

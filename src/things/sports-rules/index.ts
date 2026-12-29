@@ -182,7 +182,8 @@ export type Saved={matches:Record_[],finals:Final[],courts?:Record<string,Book>,
 /** A game the player was in, and on which side. A resident keeps their own. */
 type Own=Readonly<{id:string,side:Side}>
 /** Whoever runs a court with a queue. `next` is the person who goes on when somebody leaves. */
-export type Host={join(match:string,person:string):boolean,leave(match:string,person:string):boolean,next(match:string):string|undefined}
+export type Host={join(match:string,person:string):boolean,leave(match:string,person:string):boolean,next(match:string):string|undefined,
+  saveBook?(court:string):Book|undefined}
 type Live={def:MatchDef,rules:Ruleset,total:number,now:number,revision:number,serials:Record<string,number>
   /** The state before the events of `state.at`, which are sorted again whenever another arrives. */
   base:State,batch:PlayEvent[],state:State,mark:Record_|null,handle:Match
@@ -1422,7 +1423,8 @@ export function createRules(options:{now:()=>number,saved?:unknown,
         m.mark?m.list&&m.people&&Object.keys(m.people.saw).length?{...m.mark,people:m.people}:m.mark:image(m))]
       const encoder=new TextEncoder(),size=(v:unknown)=>encoder.encode(JSON.stringify(v)).length+1
       // Old results go first. The tables have their own receipts.
-      const books=Object.fromEntries([...courts].filter(([,b])=>JSON.stringify(b)!==JSON.stringify(fresh())))
+      const books=Object.fromEntries([...courts].map(([id,b])=>[id,host?.saveBook?.(id)??b] as const)
+        .filter(([,b])=>JSON.stringify(b)!==JSON.stringify(fresh())))
       const extra={...(Object.keys(books).length?{courts:books}:{}),...(leagues.size?{leagues:[...leagues.values()]}:{}),...(seen?{calendar:seen}:{}),...(due.length?{due}:{}),...(mine.length?{mine}:{})}
       let room=bytes-size(matches)-size(extra)-40,from=finals.length
       while(from>0&&finals.length-from<kept){

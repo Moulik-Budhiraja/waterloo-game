@@ -388,7 +388,9 @@ export default {
             const label=fixed(a.deploy&&!a.blocked?'bus.action.stow':'bus.action.deploy')
             if(signal.text!==label)Object.assign(signal,caption(label))
             if(a.deploy&&a.passage&&v<.94&&host.transit.shift?.aboard)eq.operate('stow')
-            if(a.deploy&&!host.transit.shift?.boarding()&&clear&&!a.blocked)eq.operate('stow')
+            const shift=host.transit.shift
+            if(a.deploy&&!shift?.boarding()&&clear&&!a.blocked&&
+              !(shift?.network?.distance===0&&!shift.aboard&&shift.inside(p)))eq.operate('stow')
           }
           if(t===route13){rackControls.tick(c,dt);barrier(c)}
           else c.rack.tick(dt)

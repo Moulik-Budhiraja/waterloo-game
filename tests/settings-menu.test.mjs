@@ -111,6 +111,30 @@ for(const late of [false,true])test('the lease replaces the '+(late?'later':'ear
   leave();assert.equal(entry.parent,undefined)
   const next=bridge.takeHost();next.release()
 })
+test('a fallback removed during the lease stays gone and its replacement can open and back out',()=>{
+  const bridge=mapSettings({}),log=[],own=fallback([]),next=fallback([])
+  const entry=node(),page=node(),calls=[]
+  entry.focus=()=>calls.push('focus')
+  page.hidden=true
+  const leave=bridge.host(fallback(log))
+  const section={entry,page,open(){calls.push('open')},cancel(){calls.push('cancel')},command(){}}
+  bridge.section(section)
+  const lease=bridge.takeHost()
+  lease.host(own)
+  leave()
+  assert.equal(entry.parent,own.controls);assert.equal(page.parent,own.card)
+  lease.release()
+  assert.deepEqual(log,[false])
+  assert.equal(entry.parent,undefined);assert.equal(page.parent,undefined)
+  bridge.host(next)
+  assert.equal(entry.parent,next.controls);assert.equal(page.parent,next.card)
+  entry.onclick()
+  assert.equal(bridge.current(),section);assert(next.controls.hidden);assert(!page.hidden)
+  assert.deepEqual(calls,['open'])
+  assert(bridge.back())
+  assert.equal(bridge.current(),undefined);assert(!next.controls.hidden);assert(page.hidden)
+  assert.deepEqual(calls,['open','cancel','focus'])
+})
 
 import {centre,fitting} from '../src/things/settings-menu/display.ts'
 import {envelope,player,tone} from '../src/things/settings-menu/tone.ts'

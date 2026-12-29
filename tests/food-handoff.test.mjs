@@ -18,7 +18,7 @@ function setup(t,saved){
  const ctx={city:{state,life,drive:{},meals:new Map()},player,avatar:{body:{}},rooms:{},controls:{},
   physics:{blocked:()=>false},saved:saved?.food,checkpoint(){},onCleanup:fn=>t.after(fn),
   get:k=>({'inventory-and-ownership':inventory,'game-clock':{now:()=>({instant:0})},
-   'resident-model':{resolve:()=>recipient},'save-state':{snapshot:()=>({status:'durable'})},
+   'resident-model':{resolve:()=>recipient,minute:()=>780},'save-state':{snapshot:()=>({status:'durable'})},
    'interaction-arbitration':{register:()=>()=>{}}})[k]}
  const live=install(ctx,new FoodItems(()=>assert.fail('no renderer needed')))
  const save=()=>structuredClone({city:value,inventory:inventory.save(),food:live.save()})

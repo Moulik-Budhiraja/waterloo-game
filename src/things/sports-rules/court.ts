@@ -420,7 +420,11 @@ export function parkGame(ctx:Context,engine:ReturnType<typeof createRules>,resid
   const today=()=>Math.floor(now()/86400000)
   const nameOf=(id:string)=>(known?.list?.find(w=>w.id===id)?.name??residents.get(id)?.name??id).split(' ')[0]
   engine.host({join:(id,person)=>id.startsWith(prefix)&&queue.join(person),leave:(id,person)=>id.startsWith(prefix)&&queue.leave(person),
-    next:id=>id.startsWith(prefix)?queue.next():undefined})
+    next:id=>id.startsWith(prefix)?queue.next():undefined,
+    saveBook(id){
+      // Retained and called sides aren't a match yet. Preserve the turn without changing live play.
+      if(id===key&&needsReservation())return {...book,groups:[[player],...book.groups]}
+    }})
   function summon(){
     const day=today(),mine:typeof known=known={day}
     roster(residents,ctx.city.workers,day).then(list=>{mine.list=list},error=>{
@@ -481,11 +485,10 @@ export function parkGame(ctx:Context,engine:ReturnType<typeof createRules>,resid
       }else{
         players=regulars(known?.list??ctx.city.workers,residents,today(),minute,taken)
         if(players.length!==6)return
-        const mine=queue.has(player)
-        book.groups=[];book.streak=null
+        // New arrivals join behind the turn saved when the old court closed.
+        book.groups=queue.has(player)?[[player]]:[];book.streak=null
         const two=company()
         if(two.length)book.groups.push(two)
-        if(mine)book.groups.push([player])
         players=[...players,...bystanders()]
       }
       const team=(k:Side)=>players.filter(p=>p.side===k&&!p.waits).map(p=>p.id)
@@ -501,6 +504,7 @@ export function parkGame(ctx:Context,engine:ReturnType<typeof createRules>,resid
     court=createCourt(ctx,residents,match,players,seed(match.snapshot().id),from,engine,[],()=>{queue.respect(-2);say({kind:'flagrant'})})
   }
   const called=()=>!!sides&&[...sides.a,...sides.b].includes(player)
+  const needsReservation=()=>!queue.has(player)&&(queue.retained(player)||call>0&&called())
   /** The end of a game: the winners stay or not, and the player's respect. */
   function finish(){
     const s=court!.match.snapshot()
@@ -513,13 +517,25 @@ export function parkGame(ctx:Context,engine:ReturnType<typeof createRules>,resid
     queue.finish(teams,winner)
     sides=null;call=0;wait=queue.has(player)||mine===winner&&winner?chat.after:rest
   }
+  function unload(delay:number){
+    // A fresh match won't reuse the winning side. Keep the player's turn and time away.
+    if(needsReservation()){
+      book.groups.unshift([player]);engine.keep()
+    }
+    queue.releaseWinners()
+    court!.stop();court=undefined;wait=delay;sides=null;call=0
+  }
   function between(dt:number,hour:number){
     finish()
     if(!sides&&queue.has(player))wait=Math.min(wait,chat.after)
     wait-=dt
     if(wait>0)return
     const open=hour>=hours[0]&&hour<hours[1]&&dry()
-    if(!open){if(away()>unseen*1.8){court!.stop();court=undefined}wait=rest;return}
+    if(!open){
+      if(away()>unseen*1.8)unload(rest)
+      else wait=rest
+      return
+    }
     if(!sides){
       sides=queue.pick()
       if(!sides){wait=rest;return}
@@ -534,6 +550,7 @@ export function parkGame(ctx:Context,engine:ReturnType<typeof createRules>,resid
       if(call>0)return
       sides=queue.miss(sides)
       say({kind:'missed'})
+      if(!sides){call=0;wait=chat.after;return}
     }
     start(hour*60,court!.field)
     if(sides)wait=chat.ready
@@ -543,7 +560,10 @@ export function parkGame(ctx:Context,engine:ReturnType<typeof createRules>,resid
     const p=ctx.player,{travelling,down}=status(),jumped=!!last&&Math.hypot(p.x-last.x,p.z-last.z)>30
     last={x:p.x,z:p.z}
     if(queue.tick(dt,away(),!!sides&&called())){
-      if(sides&&called()){sides=queue.miss(sides);queue.leave(player)}
+      if(sides&&called()){
+        sides=queue.miss(sides);queue.leave(player)
+        if(!sides){call=0;wait=rest}
+      }
       say({kind:'dropped'})
     }
     if(!playing()){out=0;return}
@@ -589,7 +609,7 @@ export function parkGame(ctx:Context,engine:ReturnType<typeof createRules>,resid
       }
       if(playing()&&court.field.bodies.some(b=>b.self))return ballChoices(ctx,court,facing)
       const e=edge()
-      if(e.out>beside||e.in>beside||called())return []
+      if(e.out>beside||e.in>beside||called()||queue.retained(player))return []
       const dx=place.x-ctx.player.x,dz=place.z-ctx.player.z
       if((dx*facing.x+dz*facing.z)/(Math.hypot(dx,dz)||1)<.2)return []
       return [{verb:queue.has(player)?'quit':'call'}]
@@ -631,7 +651,7 @@ export function parkGame(ctx:Context,engine:ReturnType<typeof createRules>,resid
         }
         safe(court.match,dt)
         court.update(dt)
-        if(d>ends){court.stop();court=undefined;wait=0;sides=null;return}
+        if(d>ends){unload(0);return}
         if(!over(court.state.phase)){fill();return}
         between(dt,hour)
         return

@@ -85,6 +85,7 @@ export function terminal(ctx:Context,clock:GameClock,get:()=>GRT|undefined,manua
     if(!active)display(saved&&saved.at===at?saved:fresh)
     publish()
   }
+  const playerAway=()=>Math.hypot(ctx.player.x-coach.x,ctx.player.z-coach.z)>220
   function sync(b:Block,to:number){
     if(!shift)return
     const a=accessDecks.get(coach)?.read()
@@ -94,7 +95,9 @@ export function terminal(ctx:Context,clock:GameClock,get:()=>GRT|undefined,manua
         b.aboard.push(rider)
         b.receipts.push(JSON.stringify([b.calls[0].run,rider,b.receipts.length+1]))
       }
-    }else if(!shift.aboard&&(b.phase==='opened'||atEnd(b)))b.aboard=b.aboard.filter(id=>id!==rider)
+    }else if(!shift.aboard&&(b.phase==='opened'||atEnd(b)||b.phase==='departed'&&playerAway())){
+      b.aboard=b.aboard.filter(id=>id!==rider)
+    }
     b.capacity=a?.capacity??shift.capacity
     b.blocked=!!(a?.blocked||a?.crossing)
     b.merge=!a||a.ready
@@ -107,8 +110,7 @@ export function terminal(ctx:Context,clock:GameClock,get:()=>GRT|undefined,manua
       snapshot:()=>({block:active}),nextBoundary:()=>null,reduce(){},
       advance(from,to,d){
         const b=d.block
-        if(!b||b.departed!==null&&to-b.departed>120000&&!b.aboard.length&&
-          Math.hypot(ctx.player.x-coach.x,ctx.player.z-coach.z)>220)d.block=prepare(from)
+        if(!b||b.departed!==null&&to-b.departed>120000&&!b.aboard.length&&playerAway())d.block=prepare(from)
         if(d.block)sync(d.block,to)
       },
       validate:d=>!d.block||(!d.block.speed||d.block.phase==='departed'&&!d.block.active),

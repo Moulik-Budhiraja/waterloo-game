@@ -4,7 +4,8 @@ import type {Save as City} from '../../city-state.ts'
 import type {State as Care} from '../../care.ts'
 import type {State as Fleet} from '../../fleet.ts'
 import type {Response} from '../../response.ts'
-import {initial} from '../../fleet.ts'
+import type {Account} from '../../renison-exchange.ts'
+import {initial,purchasePrice} from '../../fleet.ts'
 import {dogs} from '../../care.ts'
 
 const player='player'
@@ -143,11 +144,16 @@ export function adapters(s:Inventory,minute:()=>number,resolve=(ns:string,n:stri
         }
       }
     }
-    if(!sold)return commit(changes)&&apply()
+    if(!sold){
+      // Rekeying and other physical changes must wait for the fleet command too.
+      if(settle&&changes.length)return settle('fleet',changes,player,undefined,apply)
+      return commit(changes)&&apply()
+    }
     const receipt=[...f.receipts].reverse().find(r=>r.command.action===(owner===player?'buy':'sell'))
     if(!receipt)return false
-    const before=f.receipts[f.receipts.indexOf(receipt)-1]?.balance??2500000
-    const sale={seller:old.owner,buyer:owner,cents:Math.abs(receipt.balance-before),currency:'CAD'}
+    // The wallet may change between commands. Resale uses the valuation at transfer.
+    const cents=receipt.command.action==='buy'?purchasePrice:receipt.value
+    const sale={seller:old.owner,buyer:owner,cents,currency:'CAD'}
     if(settle)return settle('fleet',changes,old.owner,sale,apply)
     return commit(changes,old.owner,sale,key(vin,receipt.command.id))
   }
@@ -158,10 +164,26 @@ export function adapters(s:Inventory,minute:()=>number,resolve=(ns:string,n:stri
     project(changes,'motorcycle-key',player,{...profiles.key,credentials:[{lock,version:1,uses:['drive']}]},carry(player,'pocket1'))
     return settle('campus',changes,'plaza',{seller:'plaza',buyer:player,currency:'CAD',cents:550000},apply)
   }
+  const campus=provider(s,'campus',minute)
+  function courseCopy(changes:Change[],borrower?:string){
+    // Reclaiming a pack need not stow a copy borrowed without it.
+    const current=s.get(campus.id('Davis'))?.place
+    const place=borrower===player&&current&&'actor' in current&&current.actor===player&&current.slot==='loan'
+      ?current:borrower?carry(borrower,'loan'):off('Davis')
+    campus.project(changes,'Davis','library',{...profiles.books,hands:1,socket:'loan'},place)
+  }
+  function borrowCourseCopy(){
+    const changes:Change[]=[]
+    courseCopy(changes,player)
+    return campus.commit(changes,'plaza')&&hasCourseCopy()
+  }
+  function hasCourseCopy(){
+    const copy=s.get(itemId('campus','Davis',1))
+    return copy?.holder===player&&!copy.sealedBy
+  }
   function city(d:City&{cycles?:{inventory:{helmet:boolean,spare:boolean,bagKg:number}}}){
-    const {project,commit,id}=provider(s,'campus',minute),changes:Change[]=[]
-    const borrower=d.learning?.owner
-    project(changes,'Davis','library',{...profiles.books,hands:1,socket:'loan'},borrower?carry(borrower,'loan'):off('Davis'))
+    const {project,commit,id}=campus,changes:Change[]=[]
+    courseCopy(changes,d.learning?.owner)
     const pass=d.transitPass
     if(pass)project(changes,'pass',pass.owner,{...profiles.card,credentials:[{lock:'ion',version:1,uses:['ride'],revoked:!pass.valid}]},{actor:pass.owner,slot:'pocket2'})
     const duty=d.keys.includes('cab key')
@@ -178,18 +200,93 @@ export function adapters(s:Inventory,minute:()=>number,resolve=(ns:string,n:stri
     if(bought)project(changes,'motorcycle-key',player,{...profiles.key,credentials:[{lock:'plaza-motorcycle',version:1,uses:['drive']}]},carry(player,'pocket1'))
     return commit(changes,'plaza')&&(!d.supply||stock(d.supply))&&(!d.picnic||picnic(d.picnic))&&fleet(d.fleet??initial())
   }
+  function restoreLaundry(shirt:import('../../fold.ts').Load,duration:number){
+    const saved=s.get(itemId('laundry',shirt.id,1))
+    if(saved?.owner===shirt.owner&&saved.def.kind==='shirt'&&saved.def.condition==='folded'){
+      shirt.state='folded';shirt.seconds=duration
+      return true
+    }
+    return laundry(shirt)
+  }
   function laundry(shirt:{state:string,id:string,owner:string}){
     const {project,commit}=provider(s,'laundry',minute),changes:Change[]=[]
     project(changes,shirt.id,shirt.owner,{...parcel('shirt'),condition:shirt.state},off(shirt.state))
     return commit(changes)
   }
-  function meal(a:{item:string,dirty:number}){
-    const {project,commit,id}=provider(s,'renison',minute),changes:Change[]=[]
+  const renison=provider(s,'renison',minute)
+  const packed=(path:readonly string[])=>path.includes(pack)
+  function mealChanges(a:{item:string,dirty:number}){
+    const {project,id}=renison,changes:Change[]=[]
     const token=a.item==='renison-token',name=key('vessel',a.dirty)
     project(changes,'token',player,profiles.card,token?carry(player,'pocket1'):off('Renison'))
     if(!token&&a.item!=='none')project(changes,name,'Renison',{kind:'vessel',size:[210,150,80],mass:650,condition:a.item,socket:'shoulder'},carry(player,'shoulder'))
     if(a.dirty&&s.get(id(key('vessel',a.dirty-1)))?.holder===player)changes.push({kind:'move',id:id(key('vessel',a.dirty-1)),place:off('dish-return')})
-    return commit(changes)
+    return changes
   }
-  return {books,response,care,picnic,city,fleet,motorcycle,laundry,meal}
+  function meal(a:{item:string,dirty:number}){return renison.commit(mealChanges(a))}
+  function canTakeMeal(a:Account,serving:Definition,place:Place){
+    if(a.item!=='renison-token'||s.get(renison.id('token'))?.holder!==player)return false
+    const changes=mealChanges({item:'meal',dirty:a.dirty})
+    // Preview both loads together. The actual serving is issued by city-property.
+    renison.project(changes,'serving',player,serving,place)
+    return s.preview({producer:'renison',actor:player,minute:minute(),serial:s.serial('renison'),expected:{},changes}).status==='valid'
+  }
+  // A knocked-away serving can be recovered by its inventory id even
+  // while the player's current order is empty or contains another purchase.
+  function looseMeal(d:Pick<City,'property'>){
+    const loose=d.property?.looseFood
+    return !!loose&&Object.entries(loose).some(([id,item])=>{
+      if(!item.exchange||item.type!=='meal'||!item.left)return false
+      const place=s.get(id)?.place
+      return !!place&&'xyz' in place&&place.anchor===key('loose',id)
+    })
+  }
+  function mealCondition(d:Pick<City,'item'|'property'>,condition?:string){
+    const food=d.property?.food&&s.get(d.property.food)
+    const current=d.item?.type==='meal'&&d.item.left>0&&(d.item.exchange||condition==='meal'&&food&&!food.def.condition)
+    return current||looseMeal(d)?'meal':'renison-empty'
+  }
+  function restoreMeal(a:Account,d:Pick<City,'item'|'property'>){
+    const {id}=renison,token=s.get(id('token'))
+    // Each completed handoff parks its numbered vessel at the dish return.
+    let dirty=0,vessel=s.get(id(key('vessel',dirty)))
+    while(vessel&&'anchor' in vessel.place&&vessel.place.anchor==='dish-return'){
+      vessel=s.get(id(key('vessel',++dirty)))
+    }
+    a.dirty=dirty
+    if(vessel){
+      a.item=vessel.holder!==player?'none':mealCondition(d,vessel.def.condition)
+      // Older saves can contain both objects, even in a dropped pack. With
+      // 'none' we park only the duplicate token and leave the vessel in place.
+      const duplicate=token&&(token.holder===player||packed(token.path))
+      if(duplicate||a.item!=='none'&&a.item!==vessel.def.condition)meal(a)
+    }else if(token&&token.holder!==player)a.item='none'
+    else if(d.item?.exchange&&d.item.type==='meal'&&d.item.left>0){a.item='meal';changeMeal(a)}
+    else if(token)a.item='renison-token'
+    else meal(a)
+  }
+  function changeMeal(a:Account){
+    const accepted=meal(a)
+    // A paid serving from an older save may have no room for its vessel.
+    if(!accepted&&a.item==='meal')a.item=s.get(renison.id('token'))?.holder===player?'renison-token':'none'
+    // The final bite can empty a vessel still inside a dropped pack.
+    if(a.item==='renison-empty'&&s.get(renison.id(key('vessel',a.dirty)))?.holder!==player)a.item='none'
+    return accepted
+  }
+  function watchMealPack(a:Account,city:()=>Pick<City,'item'|'property'>){
+    const {id}=renison
+    let held=s.get(pack)?.holder===player
+    return s.subscribe({object:pack},()=>{
+      const now=s.get(pack)?.holder===player
+      if(now===held)return
+      held=now
+      // Dispatch is read-only. Active servings remain under Life's consumption logic.
+      if(a.item==='meal')return
+      const vessel=s.get(id(key('vessel',a.dirty)))
+      if(vessel&&packed(vessel.path)){
+        a.item=!now?'none':mealCondition(city(),vessel.def.condition)
+      }else if(packed(s.get(id('token'))?.path??[]))a.item=now?'renison-token':'none'
+    })
+  }
+  return {books,response,care,picnic,city,hasCourseCopy,borrowCourseCopy,fleet,motorcycle,laundry,restoreLaundry,meal,looseMeal,canTakeMeal,changeMeal,restoreMeal,watchMealPack}
 }

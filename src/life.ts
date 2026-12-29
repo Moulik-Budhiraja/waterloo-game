@@ -67,7 +67,9 @@ export class Life{
     this.folding?.advance?.(0,false)
     this.folding=undefined
   }
-  course?:(q:ActionPoint)=>Offer|undefined
+  hasCourseCopy?:()=>boolean
+  borrowCourseCopy?:()=>boolean
+  course?:(q:ActionPoint)=>Offer|false|undefined
   checkIn?:(q:import('./actions.ts').ActionPoint)=>boolean
   vehicle?:{read:()=>import("./fleet.ts").State}
   commute?:import('./ion.ts').Shift
@@ -84,6 +86,12 @@ export class Life{
   started=0
   product?:ActionPoint['product']
   readonly returns:import('./renison-exchange.ts').Account={item:'renison-token',dirty:0}
+  looseMeal?:()=>boolean
+  emptyMeal(){
+    if(this.returns.item!=='meal'||this.looseMeal?.())return
+    this.returns.item='renison-empty'
+    this.returns.changed?.()
+  }
   takeawayOpen=()=>false
   portions=0
   hotLines=0
@@ -180,7 +188,7 @@ export class Life{
         if(product&&before>0&&this.portions===before-1)this.portionTaken?.(product,receipt)
         if(!this.portions){
           this.product=undefined;this.hotLines=0
-          if(this.returns.item==='meal'){this.returns.item='renison-empty';this.returns.changed?.()}
+          this.emptyMeal()
         }
       }
       this.motion=undefined
@@ -324,7 +332,11 @@ export class Life{
         if(!service){
           const counter=q.product&&this.counterLabel?.(q)
           if(counter)record=typeof counter==='string'?{label:counter,order:q.till!=='biryani'}:counter
-          if(q.book!==undefined)record=this.course?.(q)??record
+          if(q.book!==undefined){
+            const course=this.course?.(q)
+            if(course===false)continue // An unavailable loan must not become a generic book.
+            record=course??record
+          }
           if(q.lawn)record={label:q.lawn.target(cam.yaw,cam.pitch)}
         }
         if(q.volley&&cam.table?.x===q.x&&cam.table.z===q.z)record.rally=q.volley.table

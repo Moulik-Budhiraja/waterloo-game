@@ -113,7 +113,7 @@ import {picnicView} from './picnic-view.ts'
 import {onDuty} from './terminal-plan.ts'
 import {Learning} from './learning.ts'
 import {shift as busShift} from './shift.ts'
-import {start as newDuty,signOn,clock,duty} from './duty.ts'
+import {start as newDuty,saveSignOn,clock,duty} from './duty.ts'
 import {stops} from './fleet.ts'
 import {installFleet} from './fleet-world.ts'
 import {Shift} from './ion.ts'
@@ -183,6 +183,7 @@ import {Architecture} from './buildings.ts'
 import {Woods} from './trees.ts'
 import type {Campus} from './data.ts'
 import {PetWalk} from './pet-walk.ts'
+import {leadBlocksTravel} from './care.ts'
 import {clamp,wrap} from './geo.ts'
 
 async function asset(path:string) {
@@ -432,7 +433,7 @@ async function start(){
       account.picnic?.bag?{owner:'picnic',id:'picnic',kind:'picnic',hands:1}:city.referenceHands?.())
     reconcile(a,support,support?.seat??life.bench?.key??(chair?[chair.x,chair.y,chair.z].join('/'):undefined),hands,{
       duty:!!run,shift:day.owner==='driver',receipt:!!account.custody,down:city.out,injured:city.out,
-      moving:!!(city.passage?.passengerSpeed||drive.speed||cycles.speed||train?.state.speed||fleet.moving||run),household:homes.busy||homes.carrying,
+      moving:!!(city.passage?.passengerSpeed||drive.speed||cycles.speed||cycles.airborne||train?.state.speed||fleet.moving||run),household:homes.busy||homes.carrying,
       working:!!account.work,wanted:response.active?.state==='follow',sliding:!!chair?.slide,equipped:!!life.product
     },detained()?'detained':'free')
     const use=dishDrop.playing?'return':homes.busy?'books':cabins.pulling?'door':
@@ -464,9 +465,10 @@ async function start(){
         paintDesk()
         return
       }
-      signOn(day,account.keys)
-      account.busDuty=day
-      city.state.save()
+      if(!saveSignOn(day,city.state)){
+        city.notify(words('main.notice.bus-duty-save-failed'))
+        return
+      }
       const url=new URL(location.href)
       url.searchParams.set('shift','1')
       location.assign(url)
@@ -603,6 +605,7 @@ async function start(){
     }):[],
     vehicle:()=>{
       if(cycles.enabled()&&cycles.near()===0){
+        if(cycles.airborne)return []
         const riding=cycles.mounted,brake=cycles.speed>.55
         const verb=riding?brake?'brake':'dismount':!cycles.resident.lease?'rent':cycles.helmet?'mount':'helmet'
         const label=verb==='rent'?ref('cycle.action.rent',{amount:100,rate:35}):fixed(verb==='brake'?'cycle.action.brake':verb==='dismount'?'cycle.action.dismount':verb==='mount'?'cycle.action.mount':'cycle.action.helmet')
@@ -1052,7 +1055,7 @@ async function start(){
       if(dishDrop.playing)release()
       dishDrop.root.removeFromParent()
     }
-    if(life.returns.item==='meal'&&!city.state.data.item)life.returns.item='renison-token'
+    if(!city.state.data.item)life.emptyMeal()
     repairs.tick(snap||run?0:dt)
     door?.prepare(snap?0:dt,chase.yaw)
     rooms.animate(snap?0:dt,p)
@@ -1270,7 +1273,7 @@ async function start(){
     if(city.passage?.active||![x,z,yaw,pitch].every(Number.isFinite))return false
     if(!a||a.read().action?.kind==='travel'&&a.read().action?.token!==token)return false
     const valid=()=>a===controls.activity&&(!token||a.read().action?.token===token)
-    if(life.product&&city.state.property&&!city.state.property.storage())return false
+    if(life.product&&city.state.property&&!city.state.property.canStowFood())return false
     if(pin&&!await session.preview({x,z},()=>landing(phys,x,z)?.offset===0))return false
     if(!valid())return false
     const pet=pets.s.phase==='pending'||pets.s.phase==='finishing'||pets.s.release
@@ -1287,23 +1290,24 @@ async function start(){
     const movement=controllers.get(p)
     const validate=(token||!qa)&&movement
     const arrival=validate&&!city.passage?.rejectArrival()?movement.arrivalY(x,z):undefined
-    if(validate&&arrival===undefined){
+    async function restoreOrigin(){
       await session.move(p,'restore')
       if(valid())await terrain.loadStart(p.x,p.z,410)
       return false
     }
-    if(a!==controls.activity||token&&!a.commit(token,{world:!pin||landing(phys,x,z)?.offset===0}))return false
+    if(validate&&arrival===undefined)return restoreOrigin()
+    if(a!==controls.activity||token&&!a.commit(token,{world:!pin||landing(phys,x,z)?.offset===0}))return valid()?restoreOrigin():false
+    if(cycles.mounted&&!cycles.releaseForTravel())return restoreOrigin()
     if(city.message==='Travel unavailable. Try again.')city.until=0
     if(city.state.data.picnic)city.state.data.picnic.train=-1
     if(response.active?.state==='follow')response.change(response.active,'search')
-    if(cycles.mounted)cycles.recover()
     cabins.cancel(city)
     pets.leave()
     city.close()
     city.passage?.releaseForTravel()
     if(drive.car)city.leave(true)
     release()
-    if(life.product&&city.state.property&&!city.state.property.equip(false))return false
+    if(life.product&&city.state.property&&!city.state.property.equip(false))return restoreOrigin()
     life.reset()
     rooms.reset()
     controls.clear()
@@ -1339,9 +1343,20 @@ async function start(){
     const a=controls.activity
     if(!a)return
     const initial=!document.body.classList.contains('ready')
+    if(!initial&&leadBlocksTravel(pets.s)){
+      if(paused)toggle()
+      city.notify(words('main.notice.return-lead-before-travel'))
+      return
+    }
     const kind=a.read().hands?.kind
     const token=initial?undefined:a.begin('travel',{owner:'map',target:q.x+'/'+q.z,keep:kind==='satchel'||kind==='prop'?'keep':kind==='food'?'stow':undefined})
     if(!initial&&!token)return
+    if(token&&life.product&&city.state.property&&!city.state.property.canStowFood()){
+      a.cancel(token,'refused')
+      if(paused)toggle()
+      city.notify(words('main.notice.stow-food-before-travel'))
+      return
+    }
     journey=token
     const flight=new AbortController()
     const current=()=>a===controls.activity&&journey===token&&(!token||a.read().action?.token===token)
@@ -1514,8 +1529,8 @@ async function start(){
       try{await checkoutCase.start(rooms)}catch(error){console.warn('Using authored registers',error)}
     })])
     terminalModels=(x,z)=>{modelsAt(x,z);lampsAt(x,z)}
+    if(pets.restoreGroceries())pets.save()
     bridge(city)?.ready()
-    pets.restoreGroceries()
     status.textContent=copy('shell.boot.opening')
     if(!run)response.restore()
     if(detained()&&!run){

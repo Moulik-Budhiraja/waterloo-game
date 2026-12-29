@@ -33,11 +33,17 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
   const next=(k:string)=>itemId(source,key(k,s.serial(source)),1)
   // The cash owner stores exact accepted terms alongside its balance, even for
   // changes between sales. This makes later receipt revisions replayable.
-  function transact(changes:Change[],apply:()=>boolean,actor=player,sale?:Request['sale'],producer=source){
+  function preview(changes:Change[],actor=player,sale?:Request['sale'],producer=source){
     const q:Request={producer,actor,serial:s.serial(producer),minute:minute(),expected:{},changes,...(sale?{sale}:{})}
     const plan=s.preview(q)
-    if(plan.status!=='valid')return false
+    if(plan.status!=='valid')return
     q.expected=plan.expected
+    return q
+  }
+  function transact(changes:Change[],apply:()=>boolean,actor=player,sale?:Request['sale'],producer=source){
+    const q=preview(changes,actor,sale,producer)
+    if(!q)return false
+    const serving=d.item?.exchange&&book.food
     const result=s.settleSale(q,{source,confirm(terms){
       writing=true;durable=false
       book.receipts.push(terms)
@@ -51,6 +57,9 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
       }finally{writing=false}
     }})
     if(retry&&durable){retry=false;unconfirmed.delete(book);s.reconcile(source,book.receipts)}
+    // A hit moves the same serving into looseFood. Emptying its dish here
+    // would invalidate the pack revision captured by the same impact.
+    if(result.status==='committed'&&serving&&!d.item&&!book.looseFood?.[serving])handling.exchange?.empty()
     return result.status==='committed'
   }
   const store=()=>{city.save();return true}
@@ -60,13 +69,29 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
     const bag=s.get(pack)
     return bag?.holder===player&&!bag.sealedBy&&'actor' in bag.place&&bag.place.slot==='back'
   }
-  const handling:{fit?:(item:Item)=>boolean,returned?:(item:Item)=>void}={}
+  const handling:{
+    fit?:(item:Item)=>boolean
+    returned?:(item:Item)=>void
+    exchange?:{fits:(def:Definition,place:Place)=>boolean,collect:()=>void,empty:()=>void}
+  }={}
+  // Phone Take has two contacts: first the order goes in the pack, then
+  // the player picks it up. A counter purchase can go straight to hand.
+  function canTake(item:Item,def=product(item)){
+    if(!item.stolen||d.item||book.food||d.custody||!storage()||handling.fit&&!handling.fit(item))return false
+    if(item.exchange&&!handling.exchange?.fits(def,packed))return false
+    const id=next('order')
+    return !!preview([{kind:'issue',id,def,owner:shop,place:off(shop)},
+      {kind:'take',id,case:id,location:shop,place:packed}])
+  }
   function order(item:Item,price:number,apply:()=>boolean,legacy=false,collect=false){
     const direct=collect&&!!handling.fit
     if(book.food||(direct?!handling.fit!(item):!storage()))return false
     const place=direct?{actor:player,slot:'right'}:packed
+    const def=product(item)
+    const exchange=item.exchange&&!legacy?handling.exchange:undefined
+    if(item.exchange&&!legacy&&!exchange?.fits(def,place))return false
     const id=next('order'),paid=!legacy&&!item.stolen&&!item.refill
-    const changes:Change[]=[{kind:'issue',id,def:product(item),owner:paid||item.stolen?shop:player,place:paid||item.stolen?off(shop):place}]
+    const changes:Change[]=[{kind:'issue',id,def,owner:paid||item.stolen?shop:player,place:paid||item.stolen?off(shop):place}]
     if(item.stolen)changes.push({kind:'take',id,case:id,location:shop,place})
     if(paid)changes.push({kind:'sell',id,place})
     const accepted=transact(changes,()=>{
@@ -74,17 +99,29 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
       if(apply())return true
       delete book.food;return false
     },paid?shop:player,paid?{seller:shop,buyer:player,currency:'CAD',cents:price*100}:undefined)
+    // Phone Take bypasses Life.receiveProduct. Both paths owe one vessel.
+    if(accepted)exchange?.collect()
     if(accepted&&d.supply)city.outcome?.()
     return accepted
   }
-  function equip(held:boolean){
+  function equipChange(held:boolean):Change|boolean{
     const id=book.food
     if(!id||!d.item||d.custody)return false
     const unit=s.get(id)
-    if(unit?.holder!==player||unit.sealedBy)return false
+    if(!unit||unit.sealedBy)return false
+    const reclaim=held&&'offsite' in unit.place&&unit.place.anchor==='review'
+    if(unit.holder!==player&&!reclaim)return false
     if(!!unit.grip===held)return true
     if(held?handling.fit&&!handling.fit(d.item):!storage())return false
-    return transact([held?{kind:'hold',id}:{kind:'stow',id,place:packed}],store)
+    return held?{kind:'hold',id}:{kind:'stow',id,place:packed}
+  }
+  function canEquip(held:boolean){
+    const change=equipChange(held)
+    return typeof change==='boolean'?change:!!preview([change])
+  }
+  function equip(held:boolean){
+    const change=equipChange(held)
+    return typeof change==='boolean'?change:transact([change],store)
   }
   function give(n:number,apply:()=>boolean){
     const id=book.food,recipient=resolve(n)
@@ -152,12 +189,18 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
       }
     }
     if(!changes.length)return
-    // A counter order can go directly to the hand even with a full or
-    // dropped pack. Its return must not strand it or the phone in review.
+    // Try the pack first. Return a loose order directly to a free hand.
+    // A dish exchange or a busy hand needs Unpack later, without keeping
+    // either the serving or the phone sealed in review.
     const order=changes.find(c=>c.kind==='release'&&c.id===food)
-    const held=order&&(!storage()||s.preview({actor:player,producer:source,serial:s.serial(source),
-      minute:minute(),expected:{},changes}).status!=='valid')
-    if(held)order.place={actor:player,slot:'right'}
+    let held=false
+    if(order&&(!storage()||!preview(changes))){
+      if(d.item&&!d.item.exchange&&handling.fit?.(d.item)){
+        order.place={actor:player,slot:'right'}
+        held=!!preview(changes)
+      }
+      if(!held)order.place=off('review')
+    }
     const ok=transact(changes,()=>{if(!d.item)delete book.food;return store()})
     if(ok&&held&&d.item)handling.returned?.(d.item)
     return ok
@@ -167,7 +210,7 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
     if(id)transact([{kind:'retire',id,cause:'spent'}],()=>{delete book.projectile;return store()})
   }
   const binding={
-    order,equip,give,device,drive,impact,handling,storage,
+    order,canTake,equip,canUnpack:()=>canEquip(true),canStowFood:()=>canEquip(false),give,device,drive,impact,handling,storage,
     dropOrder(id:string,place:Extract<Place,{xyz:number[]}>){
       const item=d.item
       if(id!==book.food||!item||!s.get(id)?.grip)return false

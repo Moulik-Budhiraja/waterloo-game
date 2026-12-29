@@ -3,7 +3,55 @@ import assert from 'node:assert/strict'
 import {phys,site} from './world.mjs'
 import {local} from '../src/geo.ts'
 import {Shift} from '../src/ion.ts'
-import {boardingFloor,layovers,onboardBus,route13 as bus} from '../src/terminal-plan.ts'
+import {accessDecks,boardingFloor,layovers,onboardBus,route13 as bus} from '../src/terminal-plan.ts'
+import {access} from '../src/things/grt-bus-fleet/access.ts'
+
+test('scheduled Route 13 holds the exit for a late crossing without admitting the player',t=>{
+  const shift=new Shift(),equipment=access(1.295),u=bus.doors[0]
+  const previous=accessDecks.get(bus)
+  accessDecks.set(bus,equipment)
+  t.after(()=>{if(previous)accessDecks.set(bus,previous);else accessDecks.delete(bus)})
+  shift.now=29819
+  shift.network={id:4235941,rows:[{id:4235941,time:29820}],distance:0,open:true,admit:true}
+  const rider=shift.resident
+  rider.stage=4
+  const cash=rider.cents
+  const p={}
+  function stand(v){
+    const [x,z]=local(bus.x,bus.z,bus.angle,u,v)
+    Object.assign(p,{x,z,y:boardingFloor(x,z)??bus.y+.16})
+    equipment.boxes.splice(0,equipment.boxes.length,{u,v,h:p.y-bus.y+.88,du:.56,dv:.42,dh:1.76})
+    shift.platform(p)
+    site.route13(shift,p)
+  }
+  stand(2.2)
+  equipment.tick(2)
+  stand(1.45) // In the door sweep, still outside the onboard boundary.
+  assert.equal(shift.inside(p),false)
+  shift.network.open=shift.network.admit=false
+  stand(1.45)
+  assert.ok(equipment.passage())
+  stand(.46)
+  assert.ok(shift.inside(p))
+  equipment.tick(2)
+  stand(.46)
+  assert.ok(equipment.passage())
+  assert.equal(bus.closed,false)
+  assert.equal(equipment.read().ready,false)
+  assert.equal(shift.act(p),false)
+  assert.equal(shift.aboard,0)
+  assert.equal(shift.passengers.size,0)
+  assert.deepEqual([rider.stage,rider.ticket,rider.cents],[4,0,cash])
+
+  stand(1.45)
+  assert.ok(equipment.passage())
+  stand(2.2)
+  equipment.tick(2)
+  stand(2.2)
+  assert.equal(bus.closed,true)
+  assert.equal(equipment.read().ready,true)
+  assert.equal(shift.aboard,0)
+})
 
 test('Route 13 moves its doors, floor, passenger and reader without displacing the 201',()=>{
   const shift=new Shift(),other=layovers[0]

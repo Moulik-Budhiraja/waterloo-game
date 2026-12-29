@@ -66,9 +66,18 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
   const live=()=>signal.throwIfAborted()
   const ready=()=>{live();check(!busy&&!paused,'busy')}
   function publish(next:Map<string,Unit>,fresh:ReturnType<typeof graph>,entry:RecordEntry){
+    // Registration changes container loads without revising the ancestors themselves.
+    let ancestors:Set<string>|undefined
+    if('batch' in entry){
+      ancestors=new Set<string>()
+      for(const row of entry.batch.units){
+        const view=fresh.views.get(itemId(entry.source,row.key))!
+        for(const parent of view.path)ancestors.add(parent)
+      }
+    }
     for(const [id,v] of fresh.views){
       const old=index.views.get(id)
-      if(old&&old.revision===v.revision&&units.get(id)===next.get(id))fresh.views.set(id,old)
+      if(old&&old.revision===v.revision&&units.get(id)===next.get(id)&&!ancestors?.has(id))fresh.views.set(id,old)
     }
     units=next;index=fresh;entries.push(freeze(entry))
   }

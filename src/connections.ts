@@ -5,7 +5,7 @@ import {phrase,english,fixed,revision as textRevision} from './things/localized-
 import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
 import {action as promptText,caption} from './things/localized-text-system/controls.ts'
 import {allowed} from './things/player-activity-state/live.ts'
-import {box,load,shortage,cargo,kitchen,nextStop,transfer,steward,pickupSpot,customer} from './supply.ts'
+import {box,load,shortage,cargo,kitchenLines,nextStop,stockOffer,counterOffer,transfer,steward,pickupSpot,customer} from './supply.ts'
 import {collisionAid} from './recovery.ts'
 import {serviceNotice,shiftPage,syncShift,type Workplace} from './shifts.ts'
 import {Devices} from './device-services.ts'
@@ -362,6 +362,13 @@ export class Connections {
       ref('connections.hint.value-amount-left',{value:verbatim(this.state.data.history[0]),amount:Math.round((this.state.data.cash)*100)}),collect||paid!==before)
     return true
   }
+  private canTake(type:Product,point?:import('./actions.ts').ActionPoint){
+    const {data,food,property}=this.state
+    if(data.custody||data.item||this.drive.car||this.life.product||this.life.motion||this.life.reading||this.life.seat||
+      !this.allows('pickup','life',1)||point&&point.product!==type||box(type)&&shortage(this.stock(),type))return false
+    const item={type,left:portions[type],stolen:true}
+    return food?.canTake(item,prices[type],point)??property?.canTake(item)??true
+  }
   equip(){
     if(this.state.data.custody||!this.allows('pickup','life',1))return
     const item=this.state.data.item
@@ -469,21 +476,46 @@ export class Connections {
     ]
     const messages=this.groupMessages?.()
     if(messages)choices.push(choice(label('phone.home.groups'),messages))
-    if(this.crowd.encounters.carrying!==undefined&&!c)choices.push(choice(label('phone.home.satchel'),()=>{this.drop();this.close()},{physical:true}))
+    if(this.crowd.encounters.carrying!==undefined&&!c)choices.push(choice(label('phone.home.satchel'),()=>{this.close();this.drop()},{physical:true}))
     if(d.item&&!c&&!this.life.motion&&!this.life.reading&&!this.life.seat){
-      if(!this.life.product)choices.push(choice(ref('inventory.food.unpack',{product:d.item.type}),()=>{this.equip();this.close()},{physical:true}))
-      else choices.push(choice(ref('inventory.food.throw',{product:d.item.type}),()=>{this.close();this.throwItem()},{physical:true}))
+      if(this.life.product)choices.push(choice(ref('inventory.food.throw',{product:d.item.type}),()=>{this.close();this.throwItem()},{physical:true}))
+      else if(this.allows('pickup','life',1)&&(!this.state.property||this.state.property.canUnpack())){
+        const item=d.item
+        choices.push(choice(ref('inventory.food.unpack',{product:item.type}),()=>{
+          if(d.item===item&&!this.life.seat)this.equip()
+          this.close()
+        },{physical:true}))
+      }
     }
-    const batch=shop&&box(shop)?this.stock():undefined,revision=batch?.sales
-    if(shop&&!d.item)choices.push(choice(label('phone.home.take'),()=>{
+    const currentOrder=shop&&box(shop)?counterOffer(this.stock()):undefined
+    if(shop&&this.canTake(shop,this.servicePoint?.()))choices.push(choice(label('phone.home.take'),()=>{
       const issue=this.atTill()&&serviceNotice(d.employment,this.clock())
       if(issue)this.notify(issue)
-      else if(batch&&(batch!==this.stock()||revision!==batch.sales))this.notify(label('connections.notice.order-changed-check-the-counter-again'))
-      else if(this.counter()===shop&&this.buy(shop,true,false,this.servicePoint?.()))this.equip()
+      else if(currentOrder&&!currentOrder(this.stock()))this.notify(label('connections.notice.order-changed-check-the-counter-again'))
+      else if(this.counter()===shop){
+        const point=this.servicePoint?.()
+        if(this.canTake(shop,point)&&this.buy(shop,true,false,point))this.equip()
+      }
       this.close()
     },{physical:true},true))
     const car=!c&&this.drive.nearby(this.p)
-    if(car&&!car.build&&!trafficKey(car.parking!.key)&&this.canDrive())choices.push([names[car.body],()=>this.vehicle(car)])
+    if(car&&!car.build&&!trafficKey(car.parking!.key)&&this.canDrive()){
+      const front=()=>{
+        if(!this.passage?.bound(car))return
+        const door=this.passage.preview(car)
+        return door&&!door.unsupported&&!door.locked?door:null
+      }
+      const offered=front()
+      if(offered!==null)choices.push([names[car.body],()=>{
+        const selected=front()
+        if(selected===null||offered&&!selected){
+          this.close()
+          this.notify(label('connections.notice.stop-where-there-is-room-by-a-door'))
+          return
+        }
+        this.vehicle(car,selected)
+      }])
+    }
     const picnic=d.picnic
     if(picnic&&!picnic.checked)choices.push(choice(label('phone.home.art'),()=>{
       const {permit,loose,bag,helper,trip}=picnic,status:Line[]=[]
@@ -661,11 +693,11 @@ export class Connections {
       line=english(speech)
     }
     if(id===steward&&mem.trust>=0){
-      const s=this.stock(),parcel=cargo(s),minute=s.minute
+      const s=this.stock(),parcel=cargo(s),minute=s.minute,current=stockOffer(s)
       const present=()=>{
         const person=this.crowd.selected.find(n=>n.id===id)
         return person&&this.crowd.hold===id&&this.facing(person)&&range(person,pickupSpot)<.5&&
-          range(this.p,person)<=1.1&&mem.trust>=0&&this.stock()===s&&s.minute===minute
+          range(this.p,person)<=1.1&&mem.trust>=0&&current(this.stock())
       }
       const interrupted=()=>{this.close();this.notify(label('connections.notice.handoff-interrupted-talk-to-lin-again'))}
       const request=parcel==='rice'?fixed('connections.speech.i-need-someone-to-check-the-rice-delivery'):
@@ -673,14 +705,23 @@ export class Connections {
         parcel?fixed('connections.speech.frozen-cases'):
         s.rival&&!s.ready?fixed('connections.speech.sold-out'):
         fixed('connections.speech.i-m-watching-the-deliveries-for-lazeez')
-      if(!line){speech=request;line=english(request)+'\n'+kitchen(s)}
-      if(range(this.p,r)>1.1)line+=english(fixed('connections.speech.step-closer-to-check-in'))
+      if(!line){
+        speech=request
+        readout=[request,...kitchenLines(s)]
+        line=readout.map(alias).join('\n')
+      }
+      if(range(this.p,r)>1.1){
+        const closer=english(fixed('connections.speech.step-closer-to-check-in'))
+        if(readout)readout.push(closer.slice(1)) // bindLines supplies the leading newline.
+        line+=closer
+      }
       else if(parcel)choices.push(choice(label('connections.choice.offer-to-help'),()=>{
         if(!present())return interrupted()
         this.show(label('connections.page.lin'),ref('connections.line.thanks-can-you-check-the-parcel-manifest',{parcel:verbatim(parcel)}),[
           choice(label('connections.choice.sign-manifest'),()=>{
             if(!present()||!transfer(this.state,s,parcel))return interrupted()
-            this.talk(r,this.state.data.history[0]+'\n'+kitchen(s))
+            const status=kitchenLines(s)
+            this.talk(r,[this.state.data.history[0],...status.map(english)].join('\n'),[...historyLines(this.state.data,1),...status])
           }),choice(label('connections.choice.decline'),()=>this.close())])
       }))
       const delta=nextStop(s)-minute
@@ -1256,7 +1297,9 @@ export class Connections {
         const offered=life.hands.present(avatar,point,smooth(.36,1.18,t),obj)
         const received=life.hands.present(person,point,smooth(.74,1.44,t))
         if(t>=1.55){
-          if(exchangeContact(t,offered.distanceTo(received))&&(kind==='gift'?state.share(id,item,job):state.handoff(id))){
+          let payoutRefused=false
+          if(exchangeContact(t,offered.distanceTo(received))&&
+            (kind==='gift'?state.share(id,item,job):state.handoff(id,()=>{payoutRefused=true}))){
             const hands=new Gestures()
             const model=life.hands.plate?'half':item.type
             hands.plate=life.hands.plate
@@ -1271,11 +1314,12 @@ export class Connections {
             life.product=undefined
             life.portions=life.hotLines=0
             this.notify(kind==='gift'?ref('connections.hint.name-thanks-that-s-lunch-sorted',{name:verbatim(firstName(id))}):d.history[0])
-          }else this.notify(label('connections.notice.move-closer-and-try-again'))
+          }else if(payoutRefused)this.notify(label('connections.notice.delivery-payment-failed'))
+          else this.notify(label('connections.notice.move-closer-and-try-again'))
           this.close()
         }
       }else if(p.elapsed-start>=1.8){
-        if(state.handoff(id))this.notify(d.history[0])
+        if(state.handoff(id,()=>this.notify(label('connections.notice.delivery-payment-failed'))))this.notify(d.history[0])
         this.close()
       }
     }

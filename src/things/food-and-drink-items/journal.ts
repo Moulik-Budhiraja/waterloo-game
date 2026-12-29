@@ -178,14 +178,21 @@ export class Journal {
   const u=this.legacyUnit(id,item)
   return this.write([this.update(u,v)],player)
  }
+ private orderDefinition(id:string,item:Item,point?:VenuePoint){
+  return definition({version:1,unit:this.legacyUnit(id,item,point)},item.type,'life',item.refill)
+ }
+ canTake(item:Item,price:number,point?:VenuePoint){
+  return !this.busy&&!this.disputed&&price*100===legacy(item.type,point).cents&&
+   this.env.binding.canTake(item,this.orderDefinition(this.next(),item,point))
+ }
  order(item:Item,price:number,commit:Apply,collect:boolean,point?:VenuePoint){
   const {book,binding}=this.env
   if(book.food||this.disputed||price*100!==legacy(item.type,point,!!item.refill).cents)return false
   const direct=collect&&!!binding.handling.fit
   if(direct?!binding.handling.fit!(item):!binding.storage())return false
-  const id=this.next(),u=this.legacyUnit(id,item,point),paid=!item.refill&&!item.stolen
+  const id=this.next(),paid=!item.refill&&!item.stolen
   const place=direct?right(player):packed
-  const changes:Change[]=[{kind:'issue',id,def:definition({version:1,unit:u},item.type,'life',item.refill),
+  const changes:Change[]=[{kind:'issue',id,def:this.orderDefinition(id,item,point),
    owner:item.refill?player:shop,place:item.refill?place:{anchor:shop,offsite:true}}]
   if(item.stolen)changes.push({kind:'take',id,case:id,location:shop,place})
   if(paid)changes.push({kind:'sell',id,place})
@@ -278,6 +285,17 @@ export class Journal {
   delete shell.recipient
   return [{kind:'retire',id:u.id,cause:encode({version:1,unit:end,...extra}),successors:[id]},
    {kind:'issue',id,owner:v.owner,place,...(v.thefts?.length?{claims:v.thefts}:{}),def:definition({version:1,unit:shell},'empty-'+r.form)}]
+ }
+ needsContainerSpace(id:string,revision:number,minute:number){
+  const {inventory,book}=this.env,unit=this.units.get(id),v=inventory.get(id)
+  if(this.busy||this.disputed||book.food!==id||unit?.left!==1||v?.revision!==revision||!v.grip||v.holder!==player||v.sealedBy)return false
+  // Preview without advancing the journal's exposure high-water mark.
+  const u=advance(unit,[{until:Math.max(this.highWater.get(id)??unit.cursor,this.env.now())}])
+  if(!edible(u))return false
+  const {next,dose}=consume(u,player)
+  const changes=this.finish(next,v,'consumed',{dose})
+  const result=inventory.preview({producer:source,serial:this.serial(),actor:player,minute,expected:{},changes})
+  return result.status==='refused'&&result.reason==='capacity'
  }
  bite(id:string,revision:number,actor:string,commit=this.env.save){
   const u=this.readUnit(id),v=this.env.inventory.get(id)
@@ -469,6 +487,7 @@ export class Journal {
 }
 export type CityFood={
  canReceive:(resident:number)=>boolean
+ canTake:(item:Item,price:number,point?:ActionPoint)=>boolean
  order:(item:Item,price:number,commit:Apply,collect:boolean,point?:ActionPoint)=>boolean
  give:(id:number,commit:Apply)=>boolean
  offer:(id:number,item:Item)=>boolean

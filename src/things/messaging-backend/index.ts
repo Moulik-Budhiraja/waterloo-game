@@ -817,8 +817,12 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     },()=>{
       if(op==='read'){expose(l,recipient(l,a)!);return l.id}
       if(op==='cancel'){pending.delete(l);l.closed='cancelled';emit('threadChanged',l,a);return l.id}
-      d.drafts=d.drafts.filter(x=>x.actor!==a||x.to!==b)
-      if(op==='draft'){d.drafts.push({actor:a,to:b,body});return 0}
+      if(op==='draft'){
+        d.drafts=d.drafts.filter(x=>x.actor!==a||x.to!==b)
+        d.drafts.push({actor:a,to:b,body});return 0
+      }
+      if((intent==='note'||intent==='answer')&&body.trim())
+        d.drafts=d.drafts.filter(x=>x.actor!==a||x.to!==b||x.body!==body)
       if(action){
         const purpose={accept:'yes',decline:'no',ask:'attendance',delay:'delay',counter:'counter',
           cancel:'cancel',agreeCancel:'cancel',change:'counter',withdraw:'withdraw'} as const
@@ -857,6 +861,9 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
       language:l.language,delivered,read,thread:threadOf(l),typing,status,
       current:l.topic===undefined?undefined:current(l.topic),
       author:l.from===player?'You':r.known(a,l.from)?.name??(l.legs?'Group member':'Former contact')}
+  }
+  function hasOlder(a:string,thread:string,beforeId:number){
+    return auth(a)&&d.lines.some(l=>l.id<beforeId&&threadOf(l)===thread&&visible(l,a))
   }
   function history(a:string,thread:string,before:number|null=null){
     if(!auth(a))return []
@@ -1014,7 +1021,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     unmatch(a:string,key:string){
       const g=channels.get(key)
       if(g?.kind==='match'&&a===player&&auth(a)&&membership(key,a))sources.get(g.owner)?.unmatch?.(g.key,a)
-    },occupied:(actor:string)=>d.turns.some(t=>t.actor===actor),threads,groups,history,unread:(a:string)=>auth(a)?totals.get(a)??0:0,
+    },occupied:(actor:string)=>d.turns.some(t=>t.actor===actor),threads,groups,history,hasOlder,unread:(a:string)=>auth(a)?totals.get(a)??0:0,
     choices(a:string,message:number){
       const l=d.lines[message-1],x=l&&recipient(l,a)
       if(l?.action?.decision==='cancel')return []

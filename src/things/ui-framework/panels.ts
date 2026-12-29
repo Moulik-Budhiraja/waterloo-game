@@ -1,5 +1,5 @@
 import {copy} from '../localized-text-system/screen.ts'
-import {makeControl,step,type Definition,type Item,type Model,type Provider,type Binding} from './index.ts'
+import {makeControl,step,tabIndex,type Definition,type Item,type Model,type Provider,type Binding} from './index.ts'
 
 export type Entry={owner:string,def:Definition,model?:Model,node?:HTMLElement,pending?:boolean,dispose?:()=>void}
 export function providers(){
@@ -16,12 +16,12 @@ export function providers(){
   }}
 }
 export function navigate(panel:HTMLElement,code:string,reverse=false){
-  const all=[...panel.querySelectorAll<HTMLElement>('button,input,a[href],[tabindex]')]
+  const all=[...panel.querySelectorAll<HTMLElement>('button,input,textarea,a[href],[tabindex]')]
     .filter(n=>n.tabIndex>=0&&n.getClientRects().length&&!n.matches(':disabled'))
   const current=document.activeElement as HTMLElement
   if(code==='Tab'){
     const i=all.indexOf(current)
-    all[i<0?(reverse?all.length-1:0):(i+(reverse?-1:1)+all.length)%all.length]?.focus()
+    all[tabIndex(i,all.length,reverse)]?.focus()
     return
   }
   const choices=[...panel.querySelectorAll<HTMLElement>('div button,div input')].filter(n=>n.getClientRects().length)

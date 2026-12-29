@@ -58,3 +58,27 @@ for(const bag of ['full','dropped','available'])test('review returns the phone a
  assert(c.binding.online('phone'))
  assert(c.binding.equip(true))
 })
+
+test('release unlocks the phone and keeps the drink for Unpack when neither pack nor hand is available',t=>{
+ const a=setup(t),{inventory,state}=a
+ inventory.register('keys',1,{units:Array.from({length:12},(_,i)=>({
+  key:String(i),owner:'player',place:{parent:pack,slot:'main'},def:{kind:'key',mass:20,size:[60,25,5]}
+ }))})
+ assert(state.purchase('drink',false,true))
+ const id=state.data.property.food
+ state.custody.start(scene)
+ const b=setup(t,a.save())
+ b.binding.handling.fit=()=>false
+ b.state.custody.advance(20)
+ assert.equal(b.state.data.custody,undefined)
+ assert(b.state.save())
+ assert(b.binding.online('phone'))
+ assert.equal(b.inventory.get(id).sealedBy,undefined)
+ assert.equal(b.inventory.get(id).place.anchor,'review')
+ assert.equal(b.binding.canUnpack(),false)
+ const c=setup(t,b.save())
+ assert(c.binding.online('phone'))
+ assert(c.binding.canUnpack())
+ assert(c.binding.equip(true))
+ assert.equal(c.inventory.selection('player'),id)
+})

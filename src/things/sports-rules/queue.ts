@@ -41,7 +41,13 @@ export function createQueue(book:Book,skill:(id:string)=>number,able:(id:string)
     }
     return out
   }
-  return {book,rate,
+  const retained=(id:string)=>staying.includes(id)
+  return {book,rate,retained,
+    releaseWinners(){
+      if(!staying.length)return
+      staying=[];book.streak=null
+      changed()
+    },
     has:(id:string)=>book.groups.some(g=>g.includes(id)),
     /** How many people are in front of somebody. */
     ahead(id:string){
@@ -50,7 +56,7 @@ export function createQueue(book:Book,skill:(id:string)=>number,able:(id:string)
     },
     people:()=>book.groups.flat(),
     join(id:string){
-      if(!id||book.groups.some(g=>g.includes(id)))return false
+      if(!id||retained(id)||book.groups.some(g=>g.includes(id)))return false
       put([id]);if(id===me)book.away=0
       changed()
       return true
@@ -99,7 +105,7 @@ export function createQueue(book:Book,skill:(id:string)=>number,able:(id:string)
       return {a,b}
     },
     /** The player was called and did not come: the next person plays, and they go first in the queue. */
-    miss(sides:Sides):Sides{
+    miss(sides:Sides):Sides|null{
       const on=book.groups.flat().filter(able)[0]
       if(on)remove(on)
       const swap=(g:string[])=>g.flatMap(p=>p===me?on?[on]:[]:[p]),out={a:swap(sides.a),b:swap(sides.b)}
@@ -107,6 +113,11 @@ export function createQueue(book:Book,skill:(id:string)=>number,able:(id:string)
       if(!on){
         // Nobody else is waiting, so the sides are made equal again.
         const n=Math.min(out.a.length,out.b.length)
+        if(n<least){
+          put(out.a);put(out.b)
+          changed()
+          return null
+        }
         for(const g of [out.a,out.b])put(g.splice(n))
       }
       changed()

@@ -4,7 +4,7 @@ import {navigate,paint,providers,type Entry} from './panels.ts'
 import {menuKey,validItems,type Item} from './index.ts'
 import {bindMap} from './map.ts'
 import type {Thing} from '../feature-modules/index.ts'
-import {position,overlaps,queue,rise,step,tokens,type Definition,type Model,type Rect,type Ui,type ControlResult} from './index.ts'
+import {position,overlaps,queue,rise,step,tabIndex,tokens,type Definition,type Model,type Rect,type Ui,type ControlResult} from './index.ts'
 
 const rect=(node:Element):Rect=>{
   const {x,y,width,height}=node.getBoundingClientRect()
@@ -532,7 +532,7 @@ export default {
       const previous=focus(),buttons=[...stops.querySelectorAll('button')]
       if(e.code==='Tab'){
         const list=[node('closeLift'),...buttons.filter(b=>!b.disabled)]
-        list[(list.indexOf(focus()!)+(e.shiftKey?-1:1)+list.length)%list.length].focus()
+        list[tabIndex(list.indexOf(focus()!),list.length,e.shiftKey)]?.focus()
       }else if(e.code.startsWith('Arrow')){
         const cols=getComputedStyle(stops).gridTemplateColumns.split(' ').length
         buttons[step(buttons.indexOf(focus() as HTMLButtonElement),cols,e.code,buttons.map(b=>!b.disabled))]?.focus()
