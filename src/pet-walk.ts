@@ -10,7 +10,7 @@ import type {Crowd} from './crowd.ts'
 import type {Walker} from './physics.ts'
 import {Vector3,Quaternion} from 'three'
 import {local,smooth,wrap,type Ring} from './geo.ts'
-import {dogs,fasten,household,advance,command,interrupt,pet,profile,listed,meeting,groceryCost,needsGroceries,type State} from './care.ts'
+import {dogs,fasten,household,advance,command,interrupt,pet,profile,listed,meeting,groceryCost,groceryHistory,groceryDebits,groceryReceipt,needsGroceries,type State} from './care.ts'
 
 // Aim both segments at a common grip. Rotate the bones without scaling
 // either arm, and leave the ordinary gait in control outside the exchange.
@@ -85,17 +85,13 @@ function readCare(value:unknown){
     s.end!==undefined&&(!Array.isArray(s.end)||s.end.length!==3||!s.end.every(Number.isFinite)))return
  return s
 }
-const groceryHistory='pet-walk.history.groceries-for-mina'
-function paidGroceries(city:import('./city-state.ts').CityState,s:State,receipt:string){
+function paidGroceries(city:import('./city-state.ts').CityState,s:State,receipt=groceryReceipt(s,city.money?.paymentAttempt)){
  const d=city.data
  if(city.money?.charged(receipt)||d.groceryReceipt===receipt)return true
  if(d.groceryReceipt||s.money.grocer!==s.inventory.groceries*groceryCost)return false
  if(city.legacyCashPayment&&d.paymentSequence!==undefined)
   return city.legacyCashPayment('grocer',english(words(groceryHistory)),groceryCost,s.money.grocer)
- // Cash-only saves have no ledger. Count only aligned, typed grocery debits.
- const paid=d.historyText?.filter((row,i)=>row?.field?.key===groceryHistory&&
-  row.cents===-groceryCost&&row.line===d.history[i]).length??0
- return paid>s.inventory.groceries
+ return groceryDebits(d)>s.inventory.groceries
 }
 export class PetWalk{
  private progress=localProgress(key,readCare)
@@ -154,31 +150,50 @@ export class PetWalk{
   }
   return true
  }
- private saveMissedWalk(){
-  // A lost care write after payment can only be recovered if a reload
-  // still knows which dog and promise the receipt belongs to.
-  const {s,progress}=this
-  if(progress.raw!==null){
+ private savedMiss(){
+  const raw=this.progress.raw
+  if(raw===null)return
+  try{
+   const saved=readCare(JSON.parse(raw))
+   if(saved&&needsGroceries(saved))return saved
+  }catch{ /* localProgress backs up a damaged slot before replacing it. */ }
+ }
+ private writeCare(reason:'save'|'payment'){
+  const {s,progress,city}=this,saved=this.savedMiss()
+  const same=saved&&saved.index===s.index&&saved.started===s.started&&needsGroceries(s)
+  if(reason==='payment'&&same)return true
+  // A different tab may have paid since the last recovery check. Protect
+  // the durable promise even if we advanced in memory while writes failed.
+  if(saved&&!same&&s.inventory.groceries===saved.inventory.groceries){
    try{
-    const saved=readCare(JSON.parse(progress.raw))
-    if(saved&&saved.index===s.index&&saved.started===s.started&&needsGroceries(saved))return true
-   }catch{ /* localProgress backs up a damaged slot before replacing it. */ }
+    if(city&&(paidGroceries(city,saved)||city.otherTabPaidGroceries?.())){
+     this.warn(true);return false
+    }
+   }catch{this.warn(false);return false}
   }
-  if(this.city?.money&&!this.city.money.flush())return false
-  return progress.save(s)
+  if(reason==='payment'){
+   if(city?.money&&!city.money.flush())return false
+  }else this.property?.()
+  if(!progress.save(s)){
+   if(reason==='save')this.warn()
+   return false
+  }
+  this.warning=undefined
+  return true
  }
  private checkedWalk?:number
  restoreGroceries(){return this.recoverGroceries()===true}
  private recoverGroceries(){
   const {s,city}=this
   if(!city||!needsGroceries(s)||this.checkedWalk===s.index)return false
-  if(!this.current('groceries'))return 'blocked'
+  // Revalidate the wallet only when there is a purchase to deliver.
+  // Unrelated spending in another tab need not interrupt ordinary care.
+  const receipt=groceryReceipt(s,city.money?.paymentAttempt),paid=paidGroceries(city,s,receipt)
+  if(paid&&!this.current('groceries'))return 'blocked'
   this.checkedWalk=s.index
-  // A reload may have the debit but not the care write. Recovery only
-  // delivers an existing purchase and never initiates a payment.
-  return command(s,'groceries',s.revision,{
-   cents:Math.round(city.data.cash*100),paymentAttempt:city.money?.paymentAttempt,
-   charged:id=>paidGroceries(city,s,id),pay:()=>false
+  return paid&&command(s,'groceries',s.revision,{
+   cents:Math.round(city.data.cash*100),paymentAttempt:()=>receipt,
+   charged:id=>id===receipt,pay:()=>false
   })
  }
  save(){
@@ -191,9 +206,7 @@ export class PetWalk{
   if(this.city?.money&&!this.city.money.flush()){this.warn();return}
   // Keep the recoverable walk intact when a different tab paid.
   if(this.recoverGroceries()==='blocked')return
-  this.property?.()
-  if(this.progress.save(s))this.warning=undefined
-  else this.warn()
+  this.writeCare('save')
  }
  leave(){
   if(this.s.phase==='taking'){this.s.phase='waiting';this.s.reach=0;this.s.revision++}
@@ -244,7 +257,7 @@ export class PetWalk{
      charged:receipt=>paidGroceries(city,s,receipt),
      pay:(cost,receipt)=>{
       attempted=true
-      if(!this.saveMissedWalk())return false
+      if(!this.writeCare('payment'))return false
       const previous=city.data.groceryReceipt
       city.data.groceryReceipt=receipt
       if(city.record(words(groceryHistory),-cost/100,'grocer',receipt,s.money.grocer,undefined,true))return true

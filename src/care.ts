@@ -13,6 +13,17 @@ export function household(){
 export type State=ReturnType<typeof household>
 export const pet=(s:State)=>s.pets[s.index]
 export const groceryCost=650
+export const groceryHistory='pet-walk.history.groceries-for-mina'
+// Cash-only purchases used to have no receipt. Match the typed debit
+// against its original history line, even after another tab has saved.
+export function groceryDebits(d:import('./things/localized-text-system/city.ts').History){
+ return d.historyText?.filter((row,i)=>row?.field?.key===groceryHistory&&
+  row.cents===-groceryCost&&row.line===d.history[i]).length??0
+}
+export function groceryReceipt(s:State,paymentAttempt?:(id:string)=>string){
+ const purchase='oak/groceries/'+s.index+'/'+s.started
+ return paymentAttempt?.(purchase)??purchase
+}
 export const needsGroceries=(s:State)=>s.missed&&(!s.repair||s.repairFor!==s.index)
 export const profile=(s:State)=>dogs[s.index]
 export const listed=(s:State)=>s.phase==='held'&&s.time-s.heldAt<432000
@@ -70,8 +81,7 @@ export function command(s:State,key:string,revision:number,wallet?:{cents:number
  }else if(key==='groceries'&&needsGroceries(s)){
   const cents=wallet?.cents??s.money.player,cost=groceryCost
   // The promised walk survives a reload even if automatic care advances the revision.
-  const purchase='oak/groceries/'+s.index+'/'+s.started
-  const receipt=wallet?.paymentAttempt?.(purchase)??purchase,paid=wallet?.charged?.(receipt)
+  const receipt=groceryReceipt(s,wallet?.paymentAttempt),paid=wallet?.charged?.(receipt)
   if(!paid&&(!(cents>=cost)||wallet&&!wallet.pay(cost,receipt)))return false
   s.money.groceryReceipt=receipt
   s.money.player=paid?cents:cents-cost;s.money.grocer+=cost;i.groceries++;s.repair=true;s.repairFor=s.index
