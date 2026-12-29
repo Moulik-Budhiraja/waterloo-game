@@ -38,7 +38,9 @@ const installed=JSON.parse(readFileSync('public/assets/things/asset-pipeline/com
 const directory='public/assets/things/level-of-detail'
 mkdirSync(directory,{recursive:true})
 const releases={}
-for(const name of ['arts-steps','bike-cage','campus-bench','coutts-steps','racks','waste-station']){
+for(const name of ['arts-steps','bike-cage','campus-bench','coutts-steps','racks','waste-station',
+  'sedan','utility','hatch','sport','fleet','visitor-hatch','visitor-utility','visitor-sedan',
+  'Ivo','Maya','Nora','Bea','student','porcellino','pedestrian','reader','scholar','varsity','runner','server','barista']){
   const path='assets/'+name+'.glb',raw=readFileSync('public/'+path)
   const source=installed.find(f=>f.path===path)
   assert(source?.status==='reproduced'&&source.sha256===sha(raw),path+' needs a verified source')

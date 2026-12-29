@@ -25,9 +25,20 @@ export async function setup(phone){
   while(terrain.pending.size)await Promise.all(terrain.pending.values())
   const {blocked,wet,y}=walk.info(),f=site.furniture
   if(blocked||wet||Math.abs(y-5.6905)>.001||!f.pools.has('BackedTimber')||!f.pools.has('BackedFrameyellow'))throw Error('Court setup')
+  // Record the current shoulder camera separately. Recreate the original
+  // centred calibration with the same collision tests and zoom preference.
+  const normal=camera.position.toArray(),follow=chase.follow
+  if(follow){walk.render();window.normalDetailShot=renderer.domElement.toDataURL().split(",")[1]}
+  if(follow){
+    if(!chase.ordinary||!chase.requested||camera.position.distanceTo(chase.requested.eye)>.001)
+      throw Error('Unexpected chase obstruction '+normal)
+    try{chase.follow=undefined;chase.tick(0,p,walk.phys,true)}
+    finally{chase.follow=follow}
+    walk.gfx.sky.position.copy(camera.position)
+  }
   const position=camera.position.toArray()
   if(position.some((x,i)=>Math.abs(x-(phone?[21.085163,9.221839,62.551338]:[20.522507,8.869464,63.23086])[i])>.001))throw Error('Camera '+position)
-  return {position,y,count:f.items.length}
+  return {normal,position,y,count:f.items.length}
 }
 export function pair({id,n,i}){
   const {renderer,chase,gfx,site,p}=walk,c=chase.camera,service=window.courtDetail

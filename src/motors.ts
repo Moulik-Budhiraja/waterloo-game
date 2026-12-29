@@ -2,7 +2,7 @@ import {steering} from './things/vehicle-handling-physics/steering.ts'
 import {mask,intact,parkedLights,filterLights,writeMask,paneCut,bumperCut} from './things/vehicle-framework/projection.ts'
 import * as T from 'three'
 import {instanceRows} from './instance-updates.ts'
-import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
+import {loadCold} from './things/level-of-detail/cold.ts'
 import type {Driver} from './traffic.ts'
 import type {Car} from './stalls.ts'
 import {Batch} from './mesh.ts'
@@ -32,9 +32,8 @@ function sameSky(a:Sky|undefined,b:Sky|undefined){
 }
 
 export async function motorModels(){
-  const loader=new GLTFLoader()
   return Promise.all(['sedan','utility','hatch','sport'].map(async name=>{
-    const asset=await loader.loadAsync(URL_BASE+name+'.glb')
+    const asset=await loadCold(URL_BASE+name+'.glb')
     return (asset.scene.getObjectByName(name) as T.Mesh).geometry as T.BufferGeometry
   }))
 }

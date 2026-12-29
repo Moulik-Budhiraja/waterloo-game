@@ -1,6 +1,8 @@
 import {boundBatch} from '../../mesh.ts'
+import {actorRanges,barkRange} from './moving.ts'
+import {staticRanges} from './static.ts'
 import {residents} from './residents.ts'
-import {Box3,Matrix4,Mesh,Vector3,type BufferGeometry,type Object3D} from 'three'
+import {Box3,type BufferGeometry,Matrix4,Mesh,type InstancedMesh,Vector3,type Object3D} from 'three'
 import type {Architecture} from '../../buildings.ts'
 import type {Woods} from '../../trees.ts'
 import type {CampusProps} from '../../site.ts'
@@ -9,7 +11,7 @@ import type {Context} from '../feature-modules/index.ts'
 import type {Layout} from '../../layout.ts'
 import {engWorld,engSeam} from '../../eng-plan.ts'
 import {key} from '../world-streaming/index.ts'
-import {district} from './area.ts'
+import {footprint} from './area.ts'
 import {compatible,edge,eyePlanes,tile} from './ground.ts'
 import type {Detail,Part} from './index.ts'
 import type {View} from './policy.ts'
@@ -24,6 +26,9 @@ export class Street{
   private frame=0
   private previous:Binding[]=[]
   private cursor=0
+  private batches=new Map<string,NonNullable<ReturnType<typeof staticRanges>>>()
+  private bark=new Map<InstancedMesh,ReturnType<typeof barkRange>>()
+  private bodies=new WeakMap<Object3D,string>()
   private sources?:Sources
   private seam?:{west:BufferGeometry,east:BufferGeometry,a:number[][],b:number[][],valid:boolean}
   force?:string
@@ -32,8 +37,8 @@ export class Street{
   private ctx:Context
   constructor(service:Detail,ctx:Context){
     this.service=service;this.ctx=ctx
-    ctx.people.detailAt=district
-    this.extras=residents(ctx.people)
+    ctx.people.detailAt=footprint(ctx.player)
+    this.extras=residents(ctx.people,ctx.people.detailAt)
   }
   private bind(owner:string,id:string,node:Object3D,x:number,z:number,part='body',roomBounds?:Box3){
     // Most frames visit the same objects in order. Only skip the key lookup
@@ -75,10 +80,27 @@ export class Street{
     const record:Part={owner,area:key(x,z),instance:id,part,variant:'source',revision:0,bounds,
       transform:node.matrixWorld,bindings:node,passes:['eye','shadow','reflection'],batch:label,
       levels:[{level:0,triangles,draws,bytes:0,missing:0,limit:Infinity,proof:()=>true}],apply:()=>{}}
+    if(owner==='building'||owner==='prop'){
+      const binding=staticRanges(node,this.ctx.gfx.walls,this.ctx.camera,record)
+      if(binding)this.batches.set(label,binding)
+    }
+    if(owner==='person'){
+      // A gameplay pool may hand a body directly to another resident.
+      const previous=this.bodies.get(node)
+      if(previous&&previous!==label){
+        this.records.get(previous)?.remove()
+        this.records.delete(previous)
+      }
+      this.bodies.set(node,label)
+      const binding=actorRanges(node,this.ctx.camera,record)
+      if(binding)this.batches.set(label,binding)
+    }
     const off=this.service.registerPart(record)
     const binding:Binding={part:record,node,x,z,frame:this.frame,remove:()=>{
       binding.frame=-1
       off()
+      if(owner==='person')this.bodies.delete(node)
+      this.batches.get(label)?.dispose();this.batches.delete(label)
       if(owner==='ground'){this.tiles.get(id)?.dispose();this.tiles.delete(id)}
     }}
     return binding
@@ -111,6 +133,7 @@ export class Street{
   }
   present(s:Sources,view:View){
     const {arch,woods,site,terrain,grass}=s,{rooms,people,camera}=this.ctx
+    const district=people.detailAt!
     if(!this.sources){
       this.sources=s
       arch.detailAt=woods.detailAt=site.detailAt=district
@@ -145,12 +168,19 @@ export class Street{
       const p=this.bind('person',String(r.id),r.actor.person.group,r.x,r.z)
       p.bounds.min.set(r.x-2,r.y-1,r.z-2);p.bounds.max.set(r.x+2,r.y+3,r.z+2)
     }
+    const planes=eyePlanes(camera)
+    const trunks=new Set<InstancedMesh>()
     for(const [batch,stand] of woods.layers[0].entries())if(stand.index&&stand.rows){
       const transform=new Matrix4()
-      for(let slot=0;slot<stand.index;slot++){
+      trunks.add(stand.bark)
+      const range=this.bark.get(stand.bark)??barkRange(stand.bark,camera)
+      this.bark.set(stand.bark,range)
+      range.allowed.clear()
+      let suffix=true
+      for(let slot=stand.index-1;slot>=0;slot--){
         stand.bark.getMatrixAt(slot,transform)
         const x=transform.elements[12],z=transform.elements[14]
-        if(!district(x,z))continue
+        if(!district(x,z)){suffix=false;continue}
         for(const name of ['bark','crown'] as const){
           const mesh=stand[name],p=this.bind('tree',String(stand.rows[slot]),mesh,x,z,name)
           if(p.revision!==mesh.instanceMatrix.version||p.transform===mesh.matrixWorld){
@@ -164,6 +194,13 @@ export class Street{
             p.levels[0].triangles=(g.index?.count??g.attributes.position.count)/3
             p.levels[0].draws=slot===0?1:0
           }
+          if(name==='bark'){
+            suffix=suffix&&!planes.intersectsBox(p.bounds)
+            const clipped=suffix
+            p.batch='bark/'+stand.rows[slot]
+            p.levels[1]={...p.levels[0],level:1,triangles:0,proof:v=>clipped&&v.pass==='eye'&&v.camera===camera&&['fine','touch'].includes(v.profile)}
+            p.apply=n=>{if(n===1)range.allowed.add(slot)}
+          }
         }
       }
     }
@@ -176,7 +213,8 @@ export class Street{
     }
     // All Terrain tiles use immutable world-space geometry. Clip only whole
     // off-camera runs, never resample a border or change the shadow pass.
-    const planes=eyePlanes(camera)
+    for(const [mesh,b] of this.bark)if(!trunks.has(mesh)){b.dispose();this.bark.delete(mesh)}
+    for(const b of this.batches.values())b.update(planes)
     for(const [id,{mesh}] of terrain.tiles){
       const [x,z]=id.split('_').map(Number)
       const p=this.bind('ground',id,mesh,x*256,z*256)
@@ -200,6 +238,8 @@ export class Street{
       const {arch,woods,site}=this.sources
       arch.detailAt=woods.detailAt=site.detailAt=undefined
     }
+    for(const b of this.bark.values())b.dispose()
+    this.bark.clear()
     this.extras.dispose()
     this.ctx.people.detailAt=undefined
     for(const off of this.panes.values())off()
