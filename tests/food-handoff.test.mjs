@@ -347,3 +347,18 @@ test('a resident returns an empty to put aside an interrupted second drink that 
  assert(c.state.handoff(customer.id))
  assert.equal(c.state.data.jobs,1)
 })
+
+test('the courier menu checks the actual two-handed plate already in the player’s hands',async t=>{
+ const a=setup(t)
+ satchels(a.inventory,{},()=>780,()=>recipient).issue(customer.id)
+ const offer=await deliveryMenu(a.state)
+ assert(offer)
+ a.rooms.active={l:{b:{id:2100250005}},level:1}
+ assert(a.state.purchase('meal',false,true,{x:425.371,y:0,z:-355.605}))
+ const plate=a.state.data.property.food,before=a.save()
+ assert.equal(a.inventory.get(plate).grip,2)
+ assert.equal(await deliveryMenu(a.state),undefined)
+ offer()
+ assert.equal(a.state.data.work,undefined)
+ assert.deepEqual(a.save(),before)
+})

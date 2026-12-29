@@ -233,14 +233,18 @@ export class Journal {
   }
   return changes
  }
- canReceive(recipient:string){
+ canReceive(n:number,recipient:string){
   if(this.disputed)return false
-  const id=this.next(),u=this.legacyUnit(id,{type:'meal',left:legacy('meal').count,stolen:false})
-  const def=definition({version:1,unit:u},'meal','life')
-  const changes=this.clearHands(recipient,def.hands===2)
-  changes.push({kind:'issue',id,owner:recipient,place:right(recipient),def})
-  return this.env.inventory.preview({producer:source,serial:this.serial(),actor:player,
+  const {inventory,book}=this.env
+  const fits=(changes:Change[])=>inventory.preview({producer:source,serial:this.serial(),actor:player,
    minute:0,expected:{},changes}).status==='valid'
+  const v=book.food?inventory.get(book.food):undefined,u=v&&this.units.get(v.id)
+  // A customer who can take a sandwich may not have both hands for a plate.
+  if(v?.grip&&v.holder===player&&v.owner===player&&!v.def.refill&&u&&!u.opened&&edible(u))
+   return fits(this.handoff(u,v,n,recipient))
+  const id=this.next(),unit=this.legacyUnit(id,{type:'meal',left:legacy('meal').count,stolen:false})
+  const def=definition({version:1,unit},'meal','life')
+  return fits([...this.clearHands(recipient,def.hands===2),{kind:'issue',id,owner:recipient,place:right(recipient),def}])
  }
  private handoff(u:Food,v:View,n:number,recipient:string,extra:Partial<RecordChange>={}):Change[]{
   const changes=this.clearHands(recipient,v.def.hands===2)
