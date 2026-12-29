@@ -688,6 +688,7 @@ export class DoorWorld {
     if(!a)return
     if(a.recovery!==undefined){
       if(t+1e-9<a.recovery)return
+      if(this.retreat?.leaf===a.leaf)this.retreat=undefined
       this.attempt=undefined
       if(!a.handle.signal.aborted)a.handle.report('finish')
       this.activity.finish(a.token)
