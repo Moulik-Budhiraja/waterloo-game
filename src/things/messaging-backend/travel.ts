@@ -173,7 +173,7 @@ export function travel(ctx:Context,r:Residents,locate:(actor:string,s:Terms,t:nu
     if(!stay)return
     const {guide:g,visit:{id,home,direct}}=stay
     if(poses.get(id)!==g)return
-    if(ctx.signal.aborted||r.resolve('city',id)!==actor||busy(id)){poses.delete(id);return}
+    if(ctx.signal.aborted||!r.get(actor)||r.current(actor)?.absent||r.resolve('city',id)!==actor||busy(id)){poses.delete(id);return}
     nav.rejoin(id,g,{actor,trip:k+'/return',start:{x:g.x,y:g.y,z:g.z,support:'ground'},
       goal:{...home,support:'ground'},departure:nav.elapsed,profile:{mode:'walk'}},direct,ctx.signal)
   }

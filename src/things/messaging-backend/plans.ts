@@ -141,6 +141,7 @@ export function validOffer(s:Terms,t:number){
 
 export function register(d:State,r:Residents,social:Relationships,clock:GameClock,access:Travel,
   changed:(p:Plan,who:string[],type:string)=>void,ask:(p:Plan,guest:string)=>void){
+  const missing=(actor:string)=>actor!==player&&(!r.get(actor)||r.current(actor)?.absent)
   // A saved pose is optional. Older builds can replan the trip and leave
   // its old pose attached. Discard only that hint on the private state copy.
   for(const {terms:s,trips} of d.plans)for(const trip of trips){
@@ -164,6 +165,7 @@ export function register(d:State,r:Residents,social:Relationships,clock:GameCloc
     if(s.owner!==own||s.kind!=='social')continue
     for(const trip of p.trips){
       if(trip.actor===player||!['navigation','unconfirmed'].includes(trip.route))continue
+      if(missing(trip.actor)){delete trip.visit;continue}
       if(!p.seats.some(v=>open(v)&&!v.interrupted&&(trip.actor===p.host||trip.actor===v.guest)))continue
       if(trip.visit)access.resume?.(trip.actor,s,trip.visit)
       else if(Math.max(d.cursor,clock.now().instant)<s.cutoff)access.prepare?.(trip.actor,s,d.cursor)
@@ -279,6 +281,7 @@ export function register(d:State,r:Residents,social:Relationships,clock:GameCloc
       changed(next,[actor],'planChanged')
       return
     }
+    if(trip?.visit&&missing(actor))delete trip.visit
     access.release?.(actor,s)
   }
   function close(p:Plan,v:Seat,status:Status,actor?:string){
@@ -378,7 +381,12 @@ export function register(d:State,r:Residents,social:Relationships,clock:GameCloc
       if(v.status==='pending')return
     }
     if(!open(v))return
-    if([p.host,v.guest].some(a=>a!==player&&(!r.get(a)||r.current(a)?.absent)))return
+    if(missing(p.host)||missing(v.guest)){
+      // A provider can remove a resident without removing their old bookings.
+      // Ordinary crowd unloading leaves the resident model intact.
+      if(s.kind==='social'&&s.owner===own&&t>=s.end)close(p,v,'cancelled')
+      return
+    }
     if([p.host,v.guest].some(a=>a!==player&&r.get(a)?.death!==undefined)||
       owner(s)?.permit&&!authorized(s,p.host,v.guest)){close(p,v,'cancelled');return}
     if(s.kind!=='social'){
@@ -441,6 +449,7 @@ export function register(d:State,r:Residents,social:Relationships,clock:GameCloc
             delete trip.departed
           }
         }
+        if(navigation&&missing(trip.actor))continue
         replan(p,trip)
         if(trip.departed!==undefined||trip.route==='unconfirmed'||trip.departure>d.cursor)continue
         if(!navigation||trip.route!=='navigation')trip.departed=d.cursor

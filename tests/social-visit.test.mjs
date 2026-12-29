@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {createResidents} from '../src/things/resident-model/index.ts'
 import {createStore} from '../src/things/save-state/store.ts'
 import {Crowd} from '../src/crowd.ts'
 import {Bounds} from '../src/physics.ts'
@@ -827,3 +828,35 @@ for(const path of ['direct','planned','already underway'])
     assert.equal(w.body().x,10)
     assert.equal(w.people.guidance.size,0)
   })
+
+test('removing a visiting guest releases their spot at the end and never restores it on reload',async t=>{
+  for(const reload of [false,true]){
+    const w=world(t),r=createResidents(start/60000-30)
+    const person={id:guest,name:'Nora',age:26,household:'h',role:'tenant',duty:'student',
+      languages:['English'],shift:null,work:'offsite',appearance:{numeric:id}}
+    r.register('provider',1,{people:[person],households:[{id:'h',members:[guest],vehicles:[],incomeBand:1}],fleet:[],edges:[]})
+    r.alias(id,guest)
+    Object.assign(w.residents,r)
+    await w.book()
+    r.advanceTo(start/60000)
+    await w.step(60)
+    assert.equal(w.seat().status,'kept')
+    assert.equal(w.people.guidance.size,1)
+    r.register('provider',2,{people:[],households:[],edges:[],fleet:[],remove:[guest]})
+    if(reload){
+      w.reload(true)
+      await w.step(30)
+      assert.equal(w.save().plans[0].trips[1].visit,undefined)
+      assert.equal(w.people.guidance.size,0)
+    }
+    await w.advance(end+3600000)
+    assert.equal(w.seat().status,'cancelled')
+    assert.equal(w.people.guidance.size,0)
+    assert.equal(w.save().plans[0].trips[1].visit,undefined)
+    w.reload(true)
+    await w.step(60)
+    assert.equal(w.requests.length,1)
+    assert.equal(w.people.guidance.size,0)
+    assert.equal(w.body().x,10)
+  }
+})
