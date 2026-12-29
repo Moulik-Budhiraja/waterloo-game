@@ -73,12 +73,13 @@ export default {
     clearSeams=seams(ground,production)
     tiles=stamp;dirty=false;revision++
    }
-   if(!fixtures){ledger=occupied;return}
+   const sites=fixtures
+   if(!sites){ledger=occupied;return}
    const anchor=query(80.23,-301)
-   const detached=fixtures.some(r=>r.detached)
-   const rows=resolve(retired?[]:fixtures.map(r=>({...r,owner:'fixture'})),detached?(x,z)=>anchor&&({...anchor,x,z,normal:new T.Vector3(0,1,0),slope:0,
-    code:fixtures.some(r=>r.habitat==='crack'||r.concrete&&Math.hypot(r.x-x,r.z-z)<.1)?3:1,part:'fixture'}):query,draws)
-   ledger=[...rows,...occupied.filter(r=>!fixtures!.some(f=>Math.hypot(f.x-r.x,f.z-r.z)<2))]
+   const detached=sites.some(r=>r.detached)
+   const rows=resolve(retired?[]:sites.map(r=>({...r,owner:'fixture'})),detached?(x,z)=>anchor&&({...anchor,x,z,normal:new T.Vector3(0,1,0),slope:0,
+    code:sites.some(r=>r.habitat==='crack'||r.concrete&&Math.hypot(r.x-x,r.z-z)<.1)?3:1,part:'fixture'}):query,draws)
+   ledger=[...rows,...occupied.filter(r=>!sites.some(f=>Math.hypot(f.x-r.x,f.z-r.z)<2))]
   }
   function clear(){
    for(const remove of registrations.values())remove()

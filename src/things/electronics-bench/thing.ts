@@ -10,6 +10,7 @@ import type {Inventory} from '../inventory-and-ownership/index.ts'
 import type {PlayerActivity} from '../player-activity-state/index.ts'
 import {project,type InteractionArbitration,type Handle,type Offer} from '../interaction-arbitration/index.ts'
 import {clear} from '../interaction-arbitration/geometry.ts'
+import {ref,literal} from '../localized-text-system/index.ts'
 import {caption,original} from '../localized-text-system/controls.ts'
 import {load,type Kit} from './fit.ts'
 import {mount,type Bench} from './station.ts'
@@ -171,7 +172,7 @@ function setup(ctx:Context){
       // Never force a substitute when a selected bill becomes unavailable.
       for(const b of stations.values()){
         const selector:Offer={id:b.id,generation:1,verb:'select',slot:'interact',intent:'use',kind:'use',directOnly:true,
-          priority:160,revision:1,label:'Select',context:{owner:id,target:b.id},
+          priority:160,revision:1,...caption(ref('crafting-system.action.select')),context:{owner:id,target:b.id},
           space:{aim:b.panel,base:b.base.base,allowance:.450000001,reach:1.200000001,radius:.065,terminal:b.terminal}}
         if(!project(view,selector)||c.waiting(actor,b.id))continue
         const current=c.offer(actor,b.id)
@@ -187,7 +188,8 @@ function setup(ctx:Context){
         const choice=choices[bound&&wrapped.has(b)?0:(index+1)%choices.length]
         if(choice.status!=='ready')continue
         offers.push({...selector,revision:JSON.stringify(choice.plan),metadata:{route:choice.route},
-          ...caption(original('Select '+choice.name+' · '+choice.method+' · '+choice.seconds+' s · Q'+choice.quality+' · '+choice.failure+'%'))})
+          ...caption(ref('crafting-system.action.select-method',{name:literal(choice.name),method:literal(choice.method),
+            seconds:choice.seconds,quality:choice.quality,risk:choice.failure}))})
       }
       if(free())for(const b of stations.values()){
         const hit=b.inspect(actor)

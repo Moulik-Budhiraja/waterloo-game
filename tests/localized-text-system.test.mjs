@@ -293,3 +293,19 @@ test('every map icon has a localized category while surveyed names stay verbatim
     }finally{off()}
   }
 })
+
+test('printer pickup and electronics selection follow the player locale and preserve bill names',()=>{
+  const pickup=ref('crafting-system.notice.collect-part')
+  const select=ref('crafting-system.action.select')
+  const bill=ref('crafting-system.action.select-method',{
+    name:literal('USB lamp'),method:literal('A & B'),seconds:2.4,quality:50,risk:10
+  })
+  for(const [locale,expected] of [
+    ['en-CA',['Could not collect this part','Select','Select USB lamp · A & B · 2.4 s · Q50 · 10%']],
+    ['fr-CA',['Impossible de récupérer cette pièce','Sélectionner','Sélectionner USB lamp · A & B · 2,4 s · Q50 · 10 %']]
+  ]){
+    const rows=[pickup,select,bill].map(message=>resolve(message,locale))
+    assert(rows.every(row=>row.locale===locale&&row.fallback===undefined))
+    assert.deepEqual(rows.map(row=>row.text),expected)
+  }
+})

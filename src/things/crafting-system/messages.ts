@@ -33,6 +33,12 @@ const offer=(end:string)=>named((a,g)=>`{verb} ${a} {name} ({seconds} s, ${g}, {
 const offerFr=(end:string)=>named((_,g)=>`{verb} : {name} ({seconds} s, finition ${finishes[g]}, risque de {risk} %)`+end)
 
 export const craftingMessages=[
+  message('notice.collect-part','printer pickup failed',{},'Could not collect this part','Impossible de récupérer cette pièce'),
+  message('action.select','electronics selector',{},'Select','Sélectionner'),
+  message('action.select-method','electronics selector with bill',
+    {name:'literal',method:'literal',seconds:'decimal',quality:'count',risk:'count'},
+    'Select {name} · {method} · {seconds} s · Q{quality} · {risk}%',
+    'Sélectionner {name} · {method} · {seconds} s · Q{quality} · {risk} %'),
   message('notice.unsaved','start refused by the save',{},'Your progress cannot be saved, so nothing was started',
     'Votre progression ne peut pas être enregistrée. Rien n’a été commencé.'),
   message('notice.worn','worn tool or utensil',{},'This is worn out and needs a repair','Cet objet est usé et doit être réparé.'),

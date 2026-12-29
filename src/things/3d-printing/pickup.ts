@@ -2,6 +2,7 @@ import type {Context} from '../feature-modules/index.ts'
 import type {Crafting} from '../crafting-system/index.ts'
 import type {Inventory} from '../inventory-and-ownership/index.ts'
 import type {Handle,InteractionArbitration,Offer} from '../interaction-arbitration/index.ts'
+import {ref} from '../localized-text-system/index.ts'
 import {caption,original} from '../localized-text-system/controls.ts'
 import type {PlayerActivity} from '../player-activity-state/index.ts'
 import {supported} from './index.ts'
@@ -102,7 +103,7 @@ export function pickup(ctx:Context,c:Crafting,inv:Inventory){
           try{return c.collect(actor,s.id,s.item).status==='committed'}finally{transferring=''}
         }})
         if(success)s.handle.report('commit')
-        else {s.handle.report('miss');ctx.city.notify('Could not collect this part')}
+        else {s.handle.report('miss');ctx.city.notify(ref('crafting-system.notice.collect-part'))}
       }
       if(stroke===s)activity.recover(s.token)
     }
