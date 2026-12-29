@@ -669,6 +669,45 @@ test('a paused cutting-board preview refreshes once when textures arrive and nev
   }
 })
 
+async function streetScene(t){
+  const view=await materialScene(t),{scene,gfx,cleanup,r}=view
+  const {Batch}=await import('../src/mesh.ts')
+  const batch=new Batch()
+  batch.box(0,0,-5,3,3,.2,0x996655,1)
+  const wall=batch.mesh(gfx.material())
+  scene.add(wall)
+  cleanup.push(()=>{wall.geometry.dispose();wall.material.dispose()})
+  const frames=[]
+  wall.onAfterRender=()=>frames.push(r.properties.get(wall.material).currentProgram.fragmentShader.samplesBase)
+  return {...view,frames}
+}
+
+test('the graphics settings picture replaces a fallback street once unless closed',async t=>{
+  const {scene,gfx,cleanup,r,materials,reset,frames}=await streetScene(t)
+  const {worldWindow}=await import('../src/things/settings-menu/display.ts')
+  const camera=new T.PerspectiveCamera(),copies=[]
+  const bounds=()=>({width:12,height:12,left:0,top:0})
+  globalThis.devicePixelRatio=1
+  globalThis.document={createElement:()=>({style:{},append(){},getBoundingClientRect:bounds,
+    getContext:()=>({drawImage:()=>copies.push(frames.at(-1))})})}
+  cleanup.push(()=>{delete globalThis.document;delete globalThis.devicePixelRatio})
+  const canvas=Object.assign(r.domElement,{clientWidth:10,clientHeight:10})
+  const picture=worldWindow({canvas,render:()=>r.render(scene,camera)},gfx.finishes)
+  cleanup.push(picture.forget)
+  reset()
+  picture.draw()
+  assert.deepEqual(copies,[false])
+  assert.equal((await materials.ready).event,'materialsReady')
+  await Promise.resolve()
+  assert.deepEqual(copies,[false,true])
+  reset()
+  picture.draw()
+  picture.forget()
+  assert.equal((await materials.ready).event,'materialsReady')
+  await Promise.resolve()
+  assert.deepEqual(copies,[false,true,false])
+})
+
 test('rebinding a cached program refreshes its uniforms without linking another program',async t=>{
   const {lib,materials,scene,r,cleanup,events,reset,compile}=await materialScene(t)
   const m=new T.MeshStandardMaterial(),mesh=new T.Mesh(new T.BoxGeometry(),m)
