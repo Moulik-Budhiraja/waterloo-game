@@ -1113,7 +1113,7 @@ async function start(){
       if(budget.sample(delta,moving,timer?.ms,turn>1e-5))sizeTargets()
       update(clamp(delta*.001,.001,.084))
       const shadow=sun.shadow,auto=shadow.autoUpdate
-      const endTiming=timer?.begin(now,budget.level===2||budget.level===1&&!moving)
+      const endTiming=timer?.begin(now,budget.level>=2||budget.level===1&&!moving)
       if(!budget.refreshShadow(now,!!shadow.map))shadow.autoUpdate=false
       try{render(true)}finally{shadow.autoUpdate=auto;endTiming?.()}
     }else budget.reset()

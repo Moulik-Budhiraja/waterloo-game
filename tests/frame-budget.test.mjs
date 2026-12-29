@@ -339,6 +339,61 @@ test('lower resolutions absorb a brief pair of misses but still react to sustain
   }
 })
 
+test('small scene upgrades recover faster only with sustained draw headroom',()=>{
+  for(const level of [3,4,5]){
+    for(const ms of [undefined,0,NaN,Infinity,12,16,9]){
+      const b=new FrameBudget()
+      b.level=level
+      for(let i=0;i<170;i++)b.sample(1000/60,true,ms)
+      assert.equal(b.level,level)
+      for(let i=0;i<72;i++)b.sample(1000/60,true,ms)
+      assert.equal(b.level,ms===9?level-1:level)
+      if(ms!==9){
+        for(let i=0;i<144;i++)b.sample(1000/60,true,ms)
+        assert.equal(b.level,level-1)
+      }
+    }
+  }
+  const b=new FrameBudget()
+  b.level=3
+  for(let i=0;i<420;i++)b.sample(1000/60,true,8,true)
+  assert.equal(b.level,3)
+  for(let i=0;i<60;i++)b.sample(1000/60,true,8)
+  assert.equal(b.level,2)
+})
+
+test('one missed refresh delays low-resolution recovery and regular misses prevent it',()=>{
+  const b=new FrameBudget()
+  b.level=4
+  feed(b,2)
+  const window=missed=>{
+    for(let i=0;i<24;i++)b.sample(i<missed?1000/30:1000/60,true,9)
+  }
+  for(let i=0;i<32;i++){window(0);window(1)}
+  assert.equal(b.level,4)
+  for(let i=0;i<7;i++)window(0)
+  window(1)
+  window(0)
+  assert.equal(b.level,4)
+  window(0)
+  assert.equal(b.level,3)
+})
+
+test('a failed small upgrade keeps the full backoff despite fast draw samples',()=>{
+  const b=new FrameBudget()
+  b.level=5
+  const smooth=n=>{for(let i=0;i<n;i++)b.sample(1000/60,true,6)}
+  smooth(195)
+  assert.equal(b.level,4)
+  smooth(65)
+  feed(b,26,1000/30)
+  assert.equal(b.level,5)
+  smooth(670)
+  assert.equal(b.level,5)
+  smooth(144)
+  assert.equal(b.level,4)
+})
+
 test('high refresh displays respect backoff after a failed quality probe',()=>{
   const b=new FrameBudget()
   feed(b,26,19)

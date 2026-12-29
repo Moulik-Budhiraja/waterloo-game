@@ -18,7 +18,7 @@ export function renderSettings(level:number,width:number,height:number,dpr:numbe
 }
 
 // At vsync the frame interval alone can't tell us how much GPU time is
-// available. Sample before the two costliest upgrades, without waiting.
+// available. Sample occasionally while below full quality, without waiting.
 export function drawTimer(context:WebGLRenderingContext|WebGL2RenderingContext){
   if(!('createQuery' in context))return
   const gl=context,ext=gl.getExtension('EXT_disjoint_timer_query_webgl2')
@@ -119,9 +119,13 @@ export class FrameBudget {
       if(this.probing)this.recovery[this.level]=Math.min(60000,this.recovery[this.level]*2)
       this.probing=false
     }else if(mean<17.05&&(old>0||this.probing)){
-      this.stable+=this.time
-      if(this.probing&&this.stable>=2000){this.recovery[old+1]=6000;this.probing=false}
       const retry=this.recovery[old]
+      // The smaller steps add at most 27% more pixels. Count a smooth
+      // window twice when the draw used less than two thirds of a frame.
+      // Keep the two-second trial and the full wait after a failed upgrade.
+      const spare=old>=3&&mean>=14&&!this.probing&&retry===6000&&gpuMs!==undefined&&gpuMs>0&&gpuMs<1000/90
+      this.stable+=this.time*(spare?2:1)
+      if(this.probing&&this.stable>=2000){this.recovery[old+1]=6000;this.probing=false}
       // Level 2 to 1 can add 60% more pixels and a shadow pass every
       // frame. Reserve a quarter of a frame for that step. Restoring
       // MSAA needs more room, so wait for half a frame and a still view.
@@ -134,6 +138,10 @@ export class FrameBudget {
       if(old>0&&ready&&settled&&this.stable>=(mean<14&&retry===6000?2000:retry)){
         this.level--;this.probing=true;this.stable=0
       }
+    }else if(old>=3&&!this.probing&&this.pressure===1){
+      // A single miss delays recovery. Alternating good and bad windows
+      // cannot accumulate credit, even with spare GPU time.
+      this.stable=Math.max(0,this.stable-2*this.time)
     }else this.stable=0
     this.count=this.time=0
     if(old===this.level)return false
