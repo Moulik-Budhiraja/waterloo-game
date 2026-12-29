@@ -10,7 +10,7 @@ import {Bounds,Physics,Walker} from '../src/physics.ts'
 import {widths,lengths,roofs} from '../src/road-contact.ts'
 import {liveWorld} from '../src/things/physics-and-ragdoll/world.ts'
 import {bindings} from '../src/things/vehicle-framework/bindings.ts'
-import {providers} from '../src/things/vehicle-framework/providers.ts'
+import {hosts,providers} from '../src/things/vehicle-framework/providers.ts'
 import {register,examples} from '../src/things/vehicle-enter-and-exit/fittings.ts'
 import {DamageModel} from '../src/things/damage-model/model.ts'
 import {PhysicsService} from '../src/things/physics-and-ragdoll/service.ts'
@@ -98,6 +98,50 @@ for(const passage of [true,false])for(const wide of [true,false])
     assert.equal(player.x,wide?1.61:-1.61)
     assert.equal(player.z,wide?.16:.47)
   })
+
+for(const passage of [true,false])for(const who of ['station officer','waiting guest'])
+  test((passage?'car share':'cabins')+' keeps control when a '+who+' blocks the last exit',()=>{
+    const {entry,car,service,cabins,city,drive,player,block}=vehicle()
+    const seat=service.occupant('player'),person={x:-1.61,y:0,z:.16}
+    if(who==='station officer')city.crowd.station={residents:[person],officer:person,onFoot:true}
+    else hosts.set(city,{cycles:{waitingGuest:person}})
+    const clear=block(1.61,1)
+    const exit=()=>{
+      if(passage)return entry.beginExit(car,cabins,'keyboard')
+      cabins.exit(city)
+      return !!cabins.exiting
+    }
+    assert.equal(exit(),false)
+    assert.equal(service.occupant('player'),seat)
+    assert.deepEqual(service.manifest(seat.id).held,[])
+    assert.equal(city.activity.can('control',{owner:'transport'}).allowed,true)
+    assert.equal(drive.braking,false)
+    clear()
+    assert.equal(exit(),true)
+    for(let i=0;i<150&&(entry.active||cabins.exiting);i++){
+      if(passage)entry.step(1/60)
+      else{player.elapsed+=1/60;cabins.step({},player,city)}
+    }
+    assert.equal(service.occupant('player'),null)
+    assert.deepEqual([player.x,player.z],[1.61,.16])
+  })
+
+test('a rear passenger checks the actual rear landing for a standing resident',()=>{
+  const {player,entry,drive,car,service,cabins,city,play}=vehicle(false,undefined,1,true)
+  Object.assign(service,bindings(service,providers(undefined,drive),()=>true))
+  entry.fixture=register(service,car,examples.family)
+  player.teleport(-1.61,0,1.02,0)
+  const choice=entry.preview(car,true)
+  assert.ok(choice)
+  entry.start(choice,()=>true)
+  play(60)
+  assert.equal(service.occupant('player')?.passage,'rear-left')
+  city.crowd.selected.push({...choice.landing,action:'walk',actor:{person:{group:{visible:true}}}})
+  assert(entry.beginExit(car,cabins,'keyboard'))
+  play(60)
+  assert.equal(service.occupant('player'),null)
+  assert.deepEqual([player.x,player.z],[1.61,1.02])
+})
 
 test('blocked exits keep the seat and the player can retry after a door clears',()=>{
   const {entry,car,service,block,cabins}=vehicle()

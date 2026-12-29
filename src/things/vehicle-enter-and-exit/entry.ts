@@ -106,7 +106,7 @@ export class Entry{
             const [u,v]=local(0,0,-car.a,f.x-car.x,f.z-car.z)
             return u*sign>.53&&u*sign<2.36&&v> -1.28&&v<l.v+.62
           })&&
-          ![...city.crowd.encounters.active.values()].some(f=>Math.abs(f.y-l.y)<1.6&&Math.hypot(f.x-l.x,f.z-l.z)<.62)
+          !cabins.landingOccupied(city,l)
       }
       const move={id,place,passage,actor:'player',exit:true}
       const held=this.service.reserve(move,valid)

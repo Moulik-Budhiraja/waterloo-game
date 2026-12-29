@@ -296,15 +296,16 @@ export class Cycles {
   }else this.p.teleport(x,this.phys.height(x,z),z,v.yaw)
   this.p.speed=this.speed;this.p.vx=-Math.sin(v.yaw)*this.speed;this.p.vz=-Math.cos(v.yaw)*this.speed
  }
+ get waitingGuest(){return waitingPosition(this.guest)}
  off(forced=false){
   const v=this.vehicles[this.active],station=this.station
   // Recovery can dismount both riders at once. Reserve where the guest will stand.
-  const guest=this.active===1?waitingPosition(this.guest):undefined
+  const guest=this.waitingGuest
   for(const side of [-1,1]){
    const x=v.at.x+side*Math.cos(v.yaw),z=v.at.y-side*Math.sin(v.yaw),y=this.phys.height(x,z)
    if((this.active===0&&this.landingBlocked(side))||Math.abs(y-this.p.y)>.4||this.phys.wet(x,z)||
      this.people().some(a=>Math.abs(a.y-y)<1.79&&Math.hypot(a.x-x,a.z-z)<.66)||
-     (guest&&Math.hypot(guest.x-x,guest.z-z)<.66&&Math.abs(this.phys.height(guest.x,guest.z)-y)<1.79)||
+     (Math.hypot(guest.x-x,guest.z-z)<.66&&Math.abs(this.phys.height(guest.x,guest.z)-y)<1.79)||
      station?.residents.some(r=>(r!==station.officer||station.onFoot)&&Math.hypot(r.x-x,r.z-z)<.66&&
        Math.abs(this.phys.plan.floor(r.x,r.z)-y)<1.79))continue
    let clear=true
@@ -508,7 +509,7 @@ export class Cycles {
   const waiting=this.root.getObjectByName('Waiting')!,model=this.root.getObjectByName('moto')!
   waiting.visible=!this.passenger
   const V=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
-  const {at,x,z}=waitingPosition(this.guest)
+  const {at,x,z}=this.waitingGuest
   const t=this.transition>0?1-this.transition/.85:-this.transition/.85
   const smooth=(n:number)=>T.MathUtils.smoothstep(n,0,1)
   const lift=Math.sin(Math.PI*t),sit=smooth((t-.24)/.76)

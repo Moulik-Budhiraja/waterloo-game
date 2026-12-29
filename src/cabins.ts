@@ -1,4 +1,5 @@
 import {importSeat} from './things/sitting-leaning-lying-poses/city.ts'
+import {hosts} from './things/vehicle-framework/providers.ts'
 import type {Fitting} from './things/vehicle-enter-and-exit/fittings.ts'
 import {mask,paneCut,bumperCut} from './things/vehicle-framework/projection.ts'
 import {label as words} from './things/localized-text-system/city.ts'
@@ -32,7 +33,13 @@ export class Cabins {
     city.drive.speed=0
     this.exiting={car,start:city.p.elapsed,...landing}
   }
-  private landingOccupied(city:Connections,landing:{x:number,y:number,z:number}){
+  landingOccupied(city:Connections,landing:{x:number,y:number,z:number}){
+    // The station cast and the waiting motorcycle guest are drawn outside the crowd.
+    const station=city.crowd?.station,guest=hosts.get(city)?.cycles?.waitingGuest
+    if(guest&&Math.hypot(guest.x-landing.x,guest.z-landing.z)<.62&&
+      Math.abs(city.drive.phys.height(guest.x,guest.z)-landing.y)<1.6)return true
+    if(station?.residents.some(r=>(r!==station.officer||station.onFoot)&&Math.hypot(r.x-landing.x,r.z-landing.z)<.62&&
+      Math.abs(city.drive.phys.plan.floor(r.x,r.z)-landing.y)<1.6))return true
     const near=({x,y,z}:{x:number,y:number,z:number})=>
       Math.abs(y-landing.y)<1.6&&Math.hypot(x-landing.x,z-landing.z)<.33+.29
     return city.crowd?.selected?.some(r=>!r.seat&&r.action!=='seated'&&r.actor?.person?.group?.visible&&near(r))||
