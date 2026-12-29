@@ -41,7 +41,8 @@ export function createQueue(book:Book,skill:(id:string)=>number,able:(id:string)
     }
     return out
   }
-  return {book,rate,
+  const retained=(id:string)=>staying.includes(id)
+  return {book,rate,retained,
     has:(id:string)=>book.groups.some(g=>g.includes(id)),
     /** How many people are in front of somebody. */
     ahead(id:string){
@@ -50,7 +51,7 @@ export function createQueue(book:Book,skill:(id:string)=>number,able:(id:string)
     },
     people:()=>book.groups.flat(),
     join(id:string){
-      if(!id||book.groups.some(g=>g.includes(id)))return false
+      if(!id||retained(id)||book.groups.some(g=>g.includes(id)))return false
       put([id]);if(id===me)book.away=0
       changed()
       return true

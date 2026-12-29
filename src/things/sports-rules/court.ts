@@ -589,7 +589,7 @@ export function parkGame(ctx:Context,engine:ReturnType<typeof createRules>,resid
       }
       if(playing()&&court.field.bodies.some(b=>b.self))return ballChoices(ctx,court,facing)
       const e=edge()
-      if(e.out>beside||e.in>beside||called())return []
+      if(e.out>beside||e.in>beside||called()||queue.retained(player))return []
       const dx=place.x-ctx.player.x,dz=place.z-ctx.player.z
       if((dx*facing.x+dz*facing.z)/(Math.hypot(dx,dz)||1)<.2)return []
       return [{verb:queue.has(player)?'quit':'call'}]
