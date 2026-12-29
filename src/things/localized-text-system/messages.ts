@@ -865,6 +865,7 @@ export const messages=[
   message("connections.dialogue.thanks-let-me-cover-the-receipt-and-your-fe","connections · dialogue",{},"Thanks! Let me cover the receipt and your fee.",null),
   message("connections.history.cancelled-job","connections · history",{},"Cancelled job","Travail annulé"),
   message("connections.notice.car-access-costs-12","connections · notice",{},"Car access costs $12",null),
+  message("connections.notice.delivery-payment-failed","connections · notice",{},"Payment failed. Try the delivery again.","Le paiement a échoué. Réessayez la livraison."),
   message("connections.notice.dropped-satchel","connections · notice",{},"Dropped satchel",null),
   message("connections.notice.face-me-so-we-can-talk","connections · notice",{},"Face me so we can talk.",null),
   message("connections.notice.getting-back-up","connections · notice",{},"Getting back up…",null),

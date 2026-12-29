@@ -1239,7 +1239,9 @@ export class Connections {
         const offered=life.hands.present(avatar,point,smooth(.36,1.18,t),obj)
         const received=life.hands.present(person,point,smooth(.74,1.44,t))
         if(t>=1.55){
-          if(exchangeContact(t,offered.distanceTo(received))&&(kind==='gift'?state.share(id,item,job):state.handoff(id))){
+          let payoutRefused=false
+          if(exchangeContact(t,offered.distanceTo(received))&&
+            (kind==='gift'?state.share(id,item,job):state.handoff(id,()=>{payoutRefused=true}))){
             const hands=new Gestures()
             const model=life.hands.plate?'half':item.type
             hands.plate=life.hands.plate
@@ -1254,11 +1256,12 @@ export class Connections {
             life.product=undefined
             life.portions=life.hotLines=0
             this.notify(kind==='gift'?ref('connections.hint.name-thanks-that-s-lunch-sorted',{name:verbatim(firstName(id))}):d.history[0])
-          }else this.notify(label('connections.notice.move-closer-and-try-again'))
+          }else if(payoutRefused)this.notify(label('connections.notice.delivery-payment-failed'))
+          else this.notify(label('connections.notice.move-closer-and-try-again'))
           this.close()
         }
       }else if(p.elapsed-start>=1.8){
-        if(state.handoff(id))this.notify(d.history[0])
+        if(state.handoff(id,()=>this.notify(label('connections.notice.delivery-payment-failed'))))this.notify(d.history[0])
         this.close()
       }
     }

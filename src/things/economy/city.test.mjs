@@ -57,7 +57,10 @@ for(const kind of ['lunch','message'])test(`refused ${kind} payout leaves delive
   city.residents={ensure(){},flush(){},line:(id,line)=>lines.push([id,line])}
   const post=city.money.post
   city.money.post=()=>{city.money.post=post;return false}
-  assert.equal(city.handoff(contact.id),false)
+  const refusals=[]
+  const refused=()=>refusals.push(structuredClone(d))
+  assert.equal(city.handoff(contact.id,refused),false)
+  assert.deepEqual(refusals,[before])
   assert.equal(d.work,work)
   assert.equal(d.item,item)
   assert.deepEqual(structuredClone(d),before)
@@ -65,11 +68,13 @@ for(const kind of ['lunch','message'])test(`refused ${kind} payout leaves delive
   if(food)assert.equal(inv.get(food).holder,'player')
   assert.deepEqual(lines,[])
 
-  assert.ok(city.handoff(contact.id))
+  assert.ok(city.handoff(contact.id,refused))
+  assert.equal(refusals.length,1)
   assert.deepEqual(lines,[[contact.id,'handoff']])
   if(food)assert.equal(inv.get(food).holder,'citizen/1')
   const next=world(db).city
-  assert.equal(next.handoff(contact.id),false)
+  assert.equal(next.handoff(contact.id,refused),false)
+  assert.equal(refusals.length,1)
   assert.equal(next.data.cash,before.cash+payout)
   assert.equal(next.data.jobs,1)
   assert.equal(next.data.devices.inbox.length,before.devices.inbox.length+1)

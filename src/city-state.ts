@@ -162,7 +162,7 @@ export class CityState {
     if(this.food&&!item.exchange)return this.food.give(id,apply)
     return this.property?this.property.give(id,apply):apply()
   }
-  handoff(id:number){
+  handoff(id:number,onPayoutRefused?:()=>void){
     if(this.data.custody)return false
     const d=this.data,w=d.work
     if(!w)return false
@@ -175,6 +175,7 @@ export class CityState {
       return true
     }
     if(!w.collected||w.customer.id!==id)return false
+    let payoutRefused=false
     const apply=()=>{
       // The economy snapshots the completed delivery during post, before the city save.
       const {item,jobs,devices}=d,hadDevices='devices' in d
@@ -210,10 +211,13 @@ export class CityState {
         else delete sender.relayed
         if(!hadSender)delete d.people[w.from.id]
       }
+      payoutRefused=true
       return false
     }
-    if(w.kind==='lunch'&&this.food&&!d.item?.exchange)return this.food.give(id,apply)
-    return w.kind==='lunch'&&this.property?this.property.give(id,apply):apply()
+    const delivered=w.kind==='lunch'&&this.food&&!d.item?.exchange?this.food.give(id,apply):
+      w.kind==='lunch'&&this.property?this.property.give(id,apply):apply()
+    if(payoutRefused)onPayoutRefused?.()
+    return delivered
   }
   incident(description:string,fine:number,witnesses:number[],victim?:number){
     const d=this.data
