@@ -345,8 +345,8 @@ export class Entry{
     return {car,move,id,key,sign,grip,fit,rear,slide,unsupported:!!fit&&!supported(fit),localGrip:socket.local,seat:seat.local,landing,generation:unit.generation,locked:this.locked||rear&&(!!unit.condition?.rear||!!(this.rearLocks&(sign<0?1:2))),revision:unit.revision}
   }
   private moving(){
-    const {keys,stickX,stickY}=this.ctx.controls
-    return ['KeyW','KeyA','KeyS','KeyD'].some(k=>keys.has(k))||Math.abs(stickX)>.2||Math.abs(stickY)>.2
+    const {keys,stickX,stickY,padDeflection}=this.ctx.controls
+    return ['KeyW','KeyA','KeyS','KeyD'].some(k=>keys.has(k))||Math.abs(stickX)>.2||Math.abs(stickY)>.2||padDeflection>.2
   }
   start(q:Choice,authorize:()=>boolean,seated?:()=>void){
     const {city,player:p,physics,sound}=this.ctx,{car,sign,id,key,locked}=q
