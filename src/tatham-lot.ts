@@ -32,7 +32,10 @@ export function lotGround(x:number,z:number,terrain?:Ground):'asphalt'|'concrete
   if(inRing(u,v,asphalt))return 'asphalt'
   if(inRing(u,v,westWalk)||inRing(u,v,southWalk))return 'concrete'
   if(beds.some(r=>inRing(u,v,r)))return 'bed'
-  if((terrain?.surface(x,z)===1||courtGround(x,z)==='lawn')&&turfBeds.some(r=>inRing(u,v,r)))return 'bed'
+  // The garden loop already marks some of the planting as garden (2).
+  // Keep the whole bed queryable without extending it onto the concrete.
+  const cover=terrain?.surface(x,z)
+  if((cover===1||cover===2||courtGround(x,z)==='lawn')&&turfBeds.some(r=>inRing(u,v,r)))return 'bed'
 }
 
 // Raised kerbs taper to nothing at both ends. The flush runs lie across the
