@@ -8,13 +8,20 @@ export function pad(x:number,y:number):[number,number]{
   const gain=Math.min(1,(r-.1)/.9)/r
   return [x*gain,-y*gain]
 }
+function analogSpeed(m:number){
+  // Pad rescaling and hypot can land a few ulps either side of a rim.
+  // Return the authored speed directly: even endpoint interpolation can round down.
+  const tolerance=4*Number.EPSILON
+  const j=rim.findIndex(n=>m-n<=tolerance)
+  if(rim[j]-m<=tolerance)return speeds[j-1]??0
+  const a=speeds[j-2]??0
+  return a+(speeds[j-1]-a)*(m-rim[j-1])/(rim[j]-rim[j-1])
+}
 export function demand(input:Readonly<Input>){
   const m=Math.min(1,Math.hypot(input.forward,input.right))
-  const j=rim.findIndex(n=>n>=m)
-  const a=speeds[j-2]??0
   const speed=!m?0:input.runAllowed===false?1.4*m:
     input.explicit?7*m:!input.source||input.source==='keyboard'?((input.explicit??input.run)?7:1.4)*m:
-    a+(speeds[j-1]-a)*(m-rim[j-1])/(rim[j]-rim[j-1])
+    analogSpeed(m)
   return {speed,full:speeds.find(s=>s>=speed)??7,sprint:speed>5.8,magnitude:m}
 }
 export function mix(speed:number){
