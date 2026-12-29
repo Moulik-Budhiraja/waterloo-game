@@ -40,6 +40,17 @@ function food<const I extends string>(id:I,en:string,fr:string){
     variants(en,['coffee','drink','tea','meal','snack','pizza slice','burger','rice bowl','ice cream','chicken on rice','chicken on fries','chicken combo']),
     variants(fr,['café','boisson','thé','repas','collation','pointe de pizza','hamburger','bol de riz','crème glacée','poulet sur riz','poulet sur frites','combo de poulet']))
 }
+const planActions=['ask','change','delay','agreeCancel','cancel','withdraw'] as const
+function planChoices(locale:'en-CA'|'fr-CA',suffix=''):Pattern{
+  const labels:Record<typeof planActions[number],string>=locale==='en-CA'?{
+    ask:'Ask if they’re coming',change:'Suggest a new time',delay:'I’m running late',
+    agreeCancel:'Agree to cancel',cancel:'Ask to cancel',withdraw:'Withdraw from plan'
+  }:{
+    ask:'Demander si la personne vient',change:'Proposer une autre heure',delay:'Je suis en retard',
+    agreeCancel:'Accepter l’annulation',cancel:'Demander l’annulation',withdraw:'Se désister'
+  }
+  return {select:'decision',branches:Object.fromEntries(planActions.map(k=>[k,labels[k]+suffix]))}
+}
 function printerQuote(reclaimed:string,inserts:string,none:string):Pattern{
   const price=(feed:string)=>({select:'support',branches:{
     one:feed+' · {price} · 1 support',none:feed+' · {price} · '+none
@@ -573,6 +584,23 @@ export const messages=[
   message("shifts.wage.biryani-till","shifts · wage",{},"Biryani till",null),
   message("device-services.inbox.empty","device-services · inbox",{},"No messages yet","Aucun message"),
   message("messaging-backend.thread.cancel","messaging-backend · thread",{"body":"literal"},"Cancel · {body}","Annuler · {body}"),
+  message('messaging-backend.thread.player','Player message with plan details',{time:'phone',body:'literal'},'{time} You: {body}','{time} Vous : {body}'),
+  message('messaging-backend.thread.delivery','Message delivery after plan details',{status:['failed','cancelled','queued','sent','delivered','read']},
+    {select:'status',branches:{failed:' · failed',cancelled:' · cancelled',queued:' · queued',sent:' · sent',delivered:' · delivered',read:' · read'}},
+    {select:'status',branches:{failed:' · échec',cancelled:' · annulé',queued:' · en attente',sent:' · envoyé',delivered:' · livré',read:' · lu'}}),
+  message('messaging-backend.thread.deadline','Invitation capacity and reply deadline',{places:'count',time:'phone'},
+    ' · {places} places · reply before {time}',' · {places} places · répondre avant {time}'),
+  message('messaging-backend.thread.closed','Invitation closed',{},' · Closed',' · Invitation fermée'),
+  message('messaging-backend.thread.stale','Outdated message',{},' (No longer current)',' (N’est plus à jour)'),
+  message('messaging-backend.thread.guest','Unknown guest',{},'Guest · ','Invité · '),
+  message('messaging-backend.thread.member','Named guest',{name:'literal'},'{name} · ','{name} · '),
+  message('messaging-backend.thread.first','First attendance result',{},' · ',' · '),
+  message('messaging-backend.thread.next','Additional attendance result',{},', ',', '),
+  message('messaging-backend.thread.seat','Attendance result',{status:['pending','booked','kept','missed','withdrawn','cancelled','replaced','completed','changed','filled','expired','declined']},
+    {select:'status',branches:{pending:'pending',booked:'booked',kept:'kept',missed:'missed',withdrawn:'withdrawn',cancelled:'cancelled',
+      replaced:'replaced',completed:'completed',changed:'changed',filled:'filled',expired:'expired',declined:'declined'}},
+    {select:'status',branches:{pending:'en attente',booked:'réservé',kept:'honoré',missed:'manqué',withdrawn:'désistement',cancelled:'annulé',
+      replaced:'remplacé',completed:'terminé',changed:'modifié',filled:'complet',expired:'expiré',declined:'refusé'}}),
   message("messaging-backend.thread.received","messaging-backend · thread",{"time":"phone","name":"literal","body":"literal"},"{time} {name}: {body}","{time} {name} : {body}"),
   message("messaging-backend.thread.typing","messaging-backend · thread",{"name":"literal"},"{name} is typing…","{name} écrit…"),
   message("phone.bill.pay","phone · bill",{"amount":"cents"},"Pay {amount}","Payer {amount}"),
@@ -1041,6 +1069,19 @@ export const messages=[
   message("main.notice.stow-food-before-travel","main · notice",{},"Make room in your bag or set down your food or drink before travelling.","Avant de partir, faites de la place dans votre sac ou posez votre nourriture ou votre boisson."),
   message("main.notice.travel-unavailable-try-again","main · notice",{},"Travel unavailable. Try again.","Déplacement indisponible. Réessayez."),
   message("math-community.counter.order-a-math-c-d-coffee","math-community · counter",{},"Order a Math C&D coffee",null),
+  message('messaging-backend.choice.accept','Accept a plan',{},'Accept invitation','Accepter l’invitation'),
+  message('messaging-backend.choice.accept-conflict','Overlapping plans',{},'Accept · schedule conflict','Accepter · conflit d’horaire'),
+  message('messaging-backend.choice.counter','Reply to an invitation',{},'Suggest a later time','Proposer une heure plus tardive'),
+  message('messaging-backend.choice.invite','Invite a contact',{},'Invite here in 30 min','Inviter ici dans 30 min'),
+  message('messaging-backend.choice.invite-group','Invite a group',{},'Invite group here in 30 min','Inviter le groupe ici dans 30 min'),
+  message('messaging-backend.choice.join','Join a conversation',{name:'literal'},'Join {name}','Rejoindre {name}'),
+  message('messaging-backend.choice.leave','Leave a conversation',{name:'literal'},'Leave {name}','Quitter {name}'),
+  message('messaging-backend.choice.favourites','Conversation starter',{},'Ask about favourite activities','Demander quelles sont ses activités préférées'),
+  message('messaging-backend.choice.plan','Change a plan',{decision:planActions},planChoices('en-CA'),planChoices('fr-CA')),
+  message('messaging-backend.choice.plan-member','Change a group plan',{decision:planActions,name:'literal'},
+    planChoices('en-CA',' · {name}'),planChoices('fr-CA',' · {name}')),
+  message('messaging-backend.choice.plan-unknown','Change a plan with an unknown member',{decision:planActions},
+    planChoices('en-CA',' · Group member'),planChoices('fr-CA',' · Membre du groupe')),
   message("messaging-backend.choice.answer","messaging-backend · choice",{},"Answer","Répondre"),
   message("messaging-backend.choice.ask-for-details","messaging-backend · choice",{},"Ask for details","Demander des précisions"),
   message("messaging-backend.choice.decline","messaging-backend · choice",{},"Decline","Refuser"),

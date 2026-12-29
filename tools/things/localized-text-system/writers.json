@@ -323,7 +323,7 @@
     "src/things/map-icon-set/layer.ts | bindLines | marks.map(({record:{key,name}})=>()=>legend(key,name))",
     "src/things/messaging-backend/thing.ts | bindLines | value",
     "src/things/messaging-backend/thing.ts | body | text",
-    "src/things/messaging-backend/thing.ts | option | caption(label)",
+    "src/things/messaging-backend/thing.ts | option | label",
     "src/things/messaging-backend/thing.ts | option | label",
     "src/things/messaging-backend/thing.ts | show | title",
     "src/things/phone-network-and-numbers/live.ts | bindLines | facts.lines()",

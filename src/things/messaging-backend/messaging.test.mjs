@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {liveSources} from './live.ts'
 import conversations from './thing.ts'
+import {literal,ref,resolve} from '../localized-text-system/index.ts'
 import {links} from '../game-clock/live.ts'
 import {start as homeStart,clock as homeClock,action as homeAction} from '../../household.ts'
 import {CityState} from '../../city-state.ts'
@@ -457,6 +458,13 @@ for(const [question,label,intent] of [['invite','Accept invitation','yes'],['inv
       get:key=>services[key],player:point,rooms:{},people:{selected:[{...point,id:9000000001}],guidance:new Map()}})
     city.devices.conversations.thread(B)
     assert.equal(service.unread(A),1)
+    if(intent==='yes'){
+      const french=buttons.map(button=>resolve(button.field,'fr-CA').text)
+      assert.ok(french.includes('Accepter l’invitation'))
+      assert.ok(french.includes('Proposer une heure plus tardive'))
+      assert.ok(french.includes('Refuser'))
+      assert.ok(french.includes('Demander des précisions'))
+    }
     const reply=buttons.find(([name])=>name===label)?.[1]
     assert.ok(reply)
     reply()
@@ -471,3 +479,33 @@ for(const [question,label,intent] of [['invite','Accept invitation','yes'],['inv
     assert.equal(lines[1].parent,1)
     assert.equal(lines[1].intent,intent)
   }))
+
+test('French plan choices translate the action and preserve the contact or group name',()=>{
+  const check=(field,en,fr)=>{
+    assert.equal(resolve(field,'en-CA').text,en)
+    const result=resolve(field,'fr-CA')
+    assert.equal(result.fallback,undefined)
+    assert.equal(result.text,fr)
+  }
+  check(ref('messaging-backend.choice.accept-conflict'),'Accept · schedule conflict','Accepter · conflit d’horaire')
+  check(ref('messaging-backend.choice.invite'),'Invite here in 30 min','Inviter ici dans 30 min')
+  check(ref('messaging-backend.choice.invite-group'),'Invite group here in 30 min','Inviter le groupe ici dans 30 min')
+  check(ref('messaging-backend.choice.favourites'),'Ask about favourite activities','Demander quelles sont ses activités préférées')
+  check(ref('messaging-backend.thread.deadline',{places:3,time:725}),' · 3 places · reply before 12:05',' · 3 places · répondre avant 12:05')
+  check(ref('messaging-backend.thread.seat',{status:'booked'}),'booked','réservé')
+  const name=literal('Équipe {A}')
+  check(ref('messaging-backend.choice.join',{name}),'Join Équipe {A}','Rejoindre Équipe {A}')
+  check(ref('messaging-backend.choice.leave',{name}),'Leave Équipe {A}','Quitter Équipe {A}')
+  for(const [decision,en,fr] of [
+    ['ask','Ask if they’re coming','Demander si la personne vient'],
+    ['change','Suggest a new time','Proposer une autre heure'],
+    ['delay','I’m running late','Je suis en retard'],
+    ['agreeCancel','Agree to cancel','Accepter l’annulation'],
+    ['cancel','Ask to cancel','Demander l’annulation'],
+    ['withdraw','Withdraw from plan','Se désister']
+  ]){
+    check(ref('messaging-backend.choice.plan',{decision}),en,fr)
+    check(ref('messaging-backend.choice.plan-member',{decision,name}),en+' · Équipe {A}',fr+' · Équipe {A}')
+    check(ref('messaging-backend.choice.plan-unknown',{decision}),en+' · Group member',fr+' · Membre du groupe')
+  }
+})
