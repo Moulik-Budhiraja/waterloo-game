@@ -16,6 +16,7 @@ import {DamageModel} from '../src/things/damage-model/model.ts'
 import {PhysicsService} from '../src/things/physics-and-ragdoll/service.ts'
 import {createActivity} from '../src/things/player-activity-state/index.ts'
 import {PlayerController} from '../src/things/player-controller/controller.ts'
+import passage from '../src/things/vehicle-enter-and-exit/thing.ts'
 import {Entry} from '../src/things/vehicle-enter-and-exit/entry.ts'
 import {createVehicles,placements} from '../src/things/vehicle-framework/index.ts'
 import {parking} from '../src/things/vehicle-framework/parking.ts'
@@ -52,7 +53,9 @@ function vehicle(seated=true,device,body=1,live=false){
   if(seated)assert(transfers.transfer(car,false,-1,()=>drive.enter(car,player,cam)))
   const services={'vehicle-framework':service,'player-activity-state':activity}
   const controls=Object.assign(device??Object.create(Controls.prototype),{activity,input:{},keys:new Set(),stickX:0,stickY:0})
-  const entry=new Entry({city,physics,player,controls,get:key=>services[key],sound:{},avatar:{group:{scale:{setScalar(){}}}}})
+  const ctx={city,physics,player,controls,get:key=>services[key],sound:{},avatar:{group:{scale:{setScalar(){}}}}}
+  services['interaction-arbitration']={register:()=>()=>{}}
+  const entry=live==='input'?passage.setup({...ctx,signal:new AbortController().signal,onCleanup(){}}).service:new Entry(ctx)
   function block(x,half){
     const b=bodies.registerBody({id:'panel'+x,owner:'fixture',mode:'static',position:[x,.9,.16],
       parts:[{id:'panel',shape:{kind:'box',half:[.05,.9,half]}}]})
@@ -207,14 +210,19 @@ for(const late of [false,true])test('a post inside the front door swing blocks '
   assert.deepEqual(service.manifest(choice.id).held,[])
 })
 
-for(const age of [.1,.45,1])test('the touch jump button cancels only unpaid car entry at '+age+' s',t=>{
+function inputDevice(t){
   const node=()=>Object.assign(new EventTarget(),{firstElementChild:{style:{}},classList:{toggle(){}},after(){},
     setPointerCapture(){},hasPointerCapture:()=>false})
   const jump=node()
-  globalThis.document=Object.assign(new EventTarget(),{getElementById:id=>id==='jump'?jump:node(),createElement:node})
+  globalThis.document=Object.assign(new EventTarget(),{getElementById:id=>id==='jump'?jump:node(),createElement:node,hasFocus:()=>true})
   globalThis.window=new EventTarget()
-  t.after(()=>{delete globalThis.document;delete globalThis.window})
-  const device=new Controls({},()=>false,()=>{},()=>{})
+  globalThis.HTMLButtonElement=globalThis.HTMLElement=class{}
+  t.after(()=>{delete globalThis.document;delete globalThis.window;delete globalThis.HTMLButtonElement;delete globalThis.HTMLElement})
+  return {jump,device:new Controls({interrupt(){}},()=>false,()=>{},()=>{})}
+}
+
+for(const age of [.1,.45,1])test('the touch jump button cancels only unpaid car entry at '+age+' s',t=>{
+  const {device,jump}=inputDevice(t)
   const {entry,controls,drive,car,service,city}=vehicle(false,device)
   city.activity.register('walker',{move:0,jump:0,run:0,look:0})
   let paid=0
@@ -357,3 +365,37 @@ for(const fps of [30,60,120])test('traffic car bumped toward a pedestrian during
   assert.equal(drive.car,undefined)
   assert.deepEqual([player.x,player.z],local(car.x,car.z,car.a,-1.61,.16))
 })
+
+for(const mode of ['unpaid','paid','suspended','touch suspended','modified','exit'])
+  test('Space and touch car cancellation respect the current phase and HUD — '+mode,t=>{
+    const {device,jump}=inputDevice(t)
+    const {entry,city,controls,drive,car,service,cabins,frame,play}=vehicle(false,device,1,'input')
+    city.activity.register('walker',{move:0,jump:0,run:0,look:0})
+    let charged=0
+    const events=[],q=entry.preview(car)
+    entry.subscribePassage(e=>events.push(e.event))
+    entry.start(q,()=>{charged++;return true})
+    if(mode==='exit'){
+      play(60)
+      assert(entry.beginExit(car,cabins,'keyboard'))
+    }
+    for(let i=0;i<(mode==='paid'?60:27);i++)frame(60)
+    assert(entry.active)
+    if(mode.includes('suspended')){
+      controls.suspended=true
+      controls.clear()
+    }
+    if(mode==='touch suspended'){
+      const down={pointerType:'touch',pointerId:1,preventDefault(){}}
+      jump.onpointerdown(down)
+      jump.onpointerup({...down,type:'pointerup'})
+    }else window.dispatchEvent(Object.assign(new Event('keydown'),{code:'Space',ctrlKey:mode==='modified'}))
+    controls.tick(1/60,{arrows(){}})
+    play(60)
+    assert.equal(events.at(-1),mode==='unpaid'||mode==='exit'?'cancelled':'finished')
+    assert.equal(charged,mode==='unpaid'?0:1)
+    assert.equal(drive.car,mode==='unpaid'?undefined:car)
+    assert.equal(!!service.occupant('player'),mode!=='unpaid')
+    assert.deepEqual(service.manifest(q.id).held,[])
+    assert(!controls.input.jump)
+  })

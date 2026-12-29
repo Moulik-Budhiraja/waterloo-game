@@ -345,6 +345,7 @@ export class Entry{
     return {car,move,id,key,sign,grip,fit,rear,slide,unsupported:!!fit&&!supported(fit),localGrip:socket.local,seat:seat.local,landing,generation:unit.generation,locked:this.locked||rear&&(!!unit.condition?.rear||!!(this.rearLocks&(sign<0?1:2))),revision:unit.revision}
   }
   private moving(){
+    if(this.ctx.controls.suspended)return false
     const {keys,stickX,stickY,padDeflection}=this.ctx.controls
     return ['KeyW','KeyA','KeyS','KeyD'].some(k=>keys.has(k))||Math.abs(stickX)>.2||Math.abs(stickY)>.2||padDeflection>.2
   }
@@ -401,8 +402,8 @@ export class Entry{
     // Walking and jumping are disabled during the approach. Route a tap to
     // cancellation immediately, even if the finger lifts between frames.
     const unbind=controls.vertical?undefined:controls.bindVertical?.({
-      id:token,variant:'jump',enabled:()=>!track.committed&&!track.done&&this.activity.read().action?.token===token,
-      input:e=>{if(e.phase==='down'&&this.attempt?.track===track&&!track.committed)this.cancel()}
+      id:token,variant:'jump',enabled:()=>this.attempt?.track===track&&this.canCancelFromJump(),
+      input:e=>{if(e.phase==='down'&&this.attempt?.track===track)this.cancelFromJump()}
     })
     const release=()=>{unbind?.();unsplit()}
     city.motors.update(p.x,p.z)
@@ -431,6 +432,16 @@ export class Entry{
     const a=this.attempt
     return actor==='player'&&a?Object.freeze({...a.choice.move,token:a.token,time:a.track.time,stance:a.stance,
       fraction:a.track.fraction,committed:a.track.committed,generation:a.choice.generation}):this.service.occupant(actor)
+  }
+  private canCancelFromJump(){
+    const a=this.attempt??this.exit,{controls}=this.ctx
+    return !!a&&!controls.suspended&&!controls.blocked&&this.activity.read().action?.token===a.token&&
+      !this.attempt?.track.committed&&!this.attempt?.track.done
+  }
+  cancelFromJump(){
+    if(!this.canCancelFromJump())return false
+    this.cancel()
+    return true
   }
   cancel(immediate=false){
     if(this.exit){
@@ -474,7 +485,7 @@ export class Entry{
     this.releaseLeaf()
     const {choice:q,track}=a,{landing:l,car}=q
     if(!this.moving())a.neutral=true
-    if(!track.committed&&(a.neutral&&this.moving()||controls.input.jumpHeld||city.open))this.cancel()
+    if(!track.committed&&(a.neutral&&this.moving()||controls.input.jumpHeld&&this.canCancelFromJump()||city.open))this.cancel()
     if(track.done)return true
     a.age+=dt
     if(a.stance===undefined){

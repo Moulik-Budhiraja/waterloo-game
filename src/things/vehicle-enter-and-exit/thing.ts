@@ -19,7 +19,8 @@ export default {
     window.addEventListener('pagehide',cancel,{signal})
     document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel()},{signal})
     document.getElementById('act')?.addEventListener('pointercancel',cancel,{signal})
-    window.addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&service.active)service.cancel()},{signal})
+    const interrupt=controls.cancelPassage=()=>service.cancelFromJump()
+    ctx.onCleanup(()=>{if(controls.cancelPassage===interrupt)controls.cancelPassage=undefined})
     ctx.onCleanup(()=>{cancel();service.releaseForTravel();service.clearFixture();if(city.passage===service)city.passage=undefined})
     ctx.onCleanup(resolver.register({
       id:ctx.id,
