@@ -157,6 +157,15 @@ export function travel(ctx:Context,r:Residents,locate:(actor:string,s:Terms,t:nu
     if(!handle.abort.signal.aborted)nav.cancel(handle)
     if(handle.status==='arrived'&&guide&&poses.get(id)===guide)poses.delete(id)
   }
+  function transfer(actor:string,from:Terms,to:Terms){
+    const prior=key(actor,from),next=key(actor,to),stay=visits.get(prior)
+    if(!stay||ctx.signal.aborted||active.has(next)||visits.has(next))return false
+    const {id}=stay.visit
+    if(poses.get(id)!==stay.guide||r.resolve('city',id)!==actor||busy(id))return false
+    visits.delete(prior);quotes.delete(prior);quotes.delete(next)
+    visits.set(next,stay)
+    return true
+  }
   function release(actor:string,s:Terms){
     const k=key(actor,s),attempt=active.get(k),stay=visits.get(k)
     if(attempt)stop(attempt)
@@ -173,5 +182,5 @@ export function travel(ctx:Context,r:Residents,locate:(actor:string,s:Terms,t:nu
     for(const {visit:{id},guide} of visits.values())if(poses.get(id)===guide)poses.delete(id)
     active.clear();quotes.clear();visits.clear()
   })
-  return {prepare,quote,position,depart,guidance,resume,release}
+  return {prepare,quote,position,depart,guidance,resume,transfer,release}
 }

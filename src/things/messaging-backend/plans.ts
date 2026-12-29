@@ -42,6 +42,7 @@ export type Travel={
   depart?:Owner['depart']
   guidance?:(actor:string,terms:Terms,t:number)=>'planning'|'guided'|Visit|undefined
   resume?:(actor:string,terms:Terms,visit:Visit)=>void
+  transfer?:(actor:string,from:Terms,to:Terms)=>boolean
   release?:(actor:string,terms:Terms)=>void
   owners?:Map<string,Owner>
 }
@@ -260,11 +261,31 @@ export function register(d:State,r:Residents,social:Relationships,clock:GameCloc
         channel:'direct' as const,event:v.key,objects:[],outcome:v.status,consequential:true}
     ]))
   }
+  function finishTrip(p:Plan,actor:string,status:Status){
+    const trip=p.trips.find(t=>t.actor===actor),s=p.terms,a=s.point
+    // Closing one seat must not send a visitor home through the next
+    // attendance check when both bookings share a place and a boundary.
+    if(status==='completed'&&trip?.visit&&access.transfer&&!('offsite' in a))for(const next of active){
+      const t=next.terms,b=t.point
+      if(t.start!==s.end||t.owner!==own||t.kind!=='social'||'offsite' in b||
+        b.key!==a.key||b.level!==a.level||b.x!==a.x||b.y!==a.y||b.z!==a.z||
+        !next.seats.some(v=>open(v)&&!v.interrupted&&(v.guest===actor||next.host===actor)))continue
+      const onward=next.trips.find(o=>o.actor===actor)
+      if(!onward||onward.visit||!access.transfer(actor,s,t))continue
+      onward.route='navigation'
+      onward.departure=onward.departed=onward.arrival=t.start
+      onward.visit=trip.visit
+      delete trip.visit
+      changed(next,[actor],'planChanged')
+      return
+    }
+    access.release?.(actor,s)
+  }
   function close(p:Plan,v:Seat,status:Status,actor?:string){
     if(!open(v))return
     v.status=status
-    access.release?.(v.guest,p.terms)
-    if(!p.seats.some(held))access.release?.(p.host,p.terms)
+    finishTrip(p,v.guest,status)
+    if(!p.seats.some(held))finishTrip(p,p.host,status)
     if(status==='missed'&&actor){v.absent=actor;consequence(p,v,'miss',actor)}
     if(status==='withdrawn')consequence(p,v,'withdraw',actor)
     if(status==='cancelled'||status==='replaced')consequence(p,v,'cancel')
