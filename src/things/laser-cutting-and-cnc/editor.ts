@@ -225,7 +225,9 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
         slot=undefined;bill=r.route;s=undefined;load([]);refresh()
       })
     }
-    load(s?book.current(actor,id,s).opening:[],s)
+    const current=s&&book.current(actor,id,s)
+    if(current?.slot)slot=current
+    load(current?.opening??[],s)
     refresh();list()
     if(presentPage({title:title(),revision:++revision,preview(mount){
       if(!mount.contains(node)){mount.replaceChildren(node);(s&&materialButtons.get(s)||run).focus({preventScroll:true})}

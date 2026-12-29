@@ -121,3 +121,15 @@ test('a replaced drawing slot must be reviewed even when the new opening looks t
  assert.equal(jobs.length,0)
  assert.deepEqual(book.current('player',rpc,stocks[0]),replacement)
 })
+
+test('reopening the cutter keeps the saved slot and revision on the job',async t=>{
+ const {click,book,jobs,open}=await editor(t)
+ click('triangle')
+ click('save')
+ const saved=book.slot('player',1)
+ click('back')
+ await open()
+ click('run')
+ assert.equal(jobs.length,1)
+ assert.deepEqual(jobs[0].drawing,saved)
+})
