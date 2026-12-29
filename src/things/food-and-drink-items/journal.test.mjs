@@ -48,7 +48,7 @@ function start(saved,omit=false,service){
    city.save();return true
   })
  }
- return {j,q,send,order,bite,issue,events,book,data,inventory,binding,detach,
+ return {j,q,send,order,bite,issue,events,book,data,inventory,binding,detach,city,
   save:()=>structuredClone({food:j.save(),graph:inventory.save(),data,serial,now}),
   allow(value){allowed=value;if(allowed)city.save()},time(t){now=t}}
 }
@@ -282,6 +282,57 @@ test('spoiled ingredient keeps the fresh input, dish slot and serial untouched',
  assert.equal(a.inventory.get(id),undefined)
 })
 
+test('set down a paid drink, discard a packed empty, then recover and finish the same drink',async t=>{
+ const {Group,InstancedMesh,Matrix4}=await import('three')
+ const {tables}=await import('./tables.ts')
+ const {bins}=await import('./bins.ts')
+ const {supports}=await import('./placements.ts')
+ const a=start(),{inventory,j,book,data}=a
+ inventory.register('supplies',1,{units:Array.from({length:11},(_,i)=>({
+  key:String(i),owner:'player',place:pack,def:{kind:'notebook',mass:100,size:[150,100,10]}
+ }))})
+ const first=a.order()
+ assert(a.bite());assert(a.bite());assert(a.bite())
+ const shell=j.readUnit(first).successor
+ assert.deepEqual(inventory.get(shell).place,pack)
+ const id=a.order()
+ assert(a.bite());assert(a.bite())
+ const blocked=()=>j.needsContainerSpace(id,inventory.get(id).revision,780)
+ assert(blocked())
+ const name=recipe(j.readUnit(id).key).name
+ const group=new Group(),bin=new InstancedMesh(undefined,undefined,1)
+ bin.name='bin';bin.setMatrixAt(0,new Matrix4().makeTranslation(-.6,0,0));group.add(bin)
+ const room={group,l:{b:{id:1}},level:0,y:0,yaw:0,world:(x,z)=>[x,z]}
+ supports.set(room,[{at:[.6,.8,0],yaw:0,width:.4,depth:.4}])
+ const providers=new Map(),resolver={register(p){providers.set(p.id,p);return ()=>providers.delete(p.id)}}
+ const life={product:data.item.type,portions:data.item.left,hands:{}}
+ const ctx={city:{state:a.city,life,drive:{}},rooms:{active:room},
+  player:{x:0,y:0,z:0,grounded:true},physics:{walls:{grid:{around:()=>[]}}},controls:{},
+  get:key=>({'inventory-and-ownership':inventory,'interaction-arbitration':resolver})[key],
+  checkpoint(){},onCleanup:fn=>t.after(fn)}
+ tables(ctx,j);bins(ctx,j)
+ function offer(provider,label){
+  const p=providers.get(provider),offers=p.query()
+  assert.equal(offers.length,1)
+  assert.equal(offers[0].label,label)
+  return ()=>assert.equal(p.begin({},offers[0]),true)
+ }
+ // Inspect the destructive offer without activating it.
+ offer('food-bin','Discard '+name)
+ offer('food-table','Set down '+name)()
+ assert.equal(book.food,undefined)
+ offer('food-bin','Discard empty '+name)()
+ assert.equal(j.readUnit(shell).outcome,'discarded')
+ offer('food-table','Pick up '+name)()
+ assert.equal(book.food,id)
+ assert.equal(data.item.left,1)
+ assert.equal(life.portions,1)
+ assert.equal(j.readUnit(id).left,1)
+ assert.equal(blocked(),false)
+ assert(a.bite())
+ assert.equal(j.readUnit(id).outcome,'consumed')
+ assert.deepEqual(inventory.get(j.readUnit(id).successor).place,pack)
+})
 test('a full bin keeps the held order. Acceptance moves the remainder and never creates a free dose',()=>{
  const a=start(),id=a.order('half')
  assert(a.bite())
