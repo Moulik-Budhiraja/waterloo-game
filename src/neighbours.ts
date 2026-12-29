@@ -21,6 +21,9 @@ const compass=['n','ne','e','se','s','sw','w','nw'] as const
 // These fields are used before the first frame, including a carried delivery.
 function readHousehold(value:unknown):Save|undefined{
   const s=value as Save
+  // Ivo starts one waypoint back from his porch. On the return leg his
+  // current target is also recorded as the next delivery waypoint.
+  if(s&&typeof s==='object'&&s.target===undefined)s.target=s.phase==='primary'?s.next:path.length-2
   const point=(p:Point)=>Number.isFinite(p?.x)&&Number.isFinite(p?.z)
   if(!Number.isSafeInteger(s?.date)||!Number.isSafeInteger(s.revision)||!Number.isFinite(s.time)||
     !['planned','offered','agreed','carrying','retry','primary','delivered','thanked'].includes(s.phase)||

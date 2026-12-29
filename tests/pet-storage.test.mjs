@@ -75,3 +75,30 @@ test('closing a stale tab preserves the newer dog walk',t=>{
   walk.save()
   assert.equal(data.get(key),JSON.stringify(newer.s))
 })
+
+test('a Moss conversation without inventory keeps the conversation, trust and revision',t=>{
+  const state=household()
+  state.index=1;state.phase='talk';state.revision=55;state.pets[1].trust=72
+  delete state.inventory
+  const {walk,open,data}=load(t,JSON.stringify(state))
+  assert.equal(walk.s.phase,'talk')
+  assert.deepEqual(walk.s.inventory,household().inventory)
+  walk.save()
+  const restored=open().s
+  assert.equal(restored.revision,55)
+  assert.equal(restored.index,1)
+  assert.equal(restored.pets[1].trust,72)
+  assert.equal(data.has(key+'.invalid'),false)
+})
+
+test('missing care counters get defaults without resetting existing zeroes',t=>{
+  const state=household()
+  state.phase='accepted';state.revision=6;state.inventory.water=0
+  delete state.inventory.spare
+  delete state.money
+  const {walk}=load(t,JSON.stringify(state))
+  assert.equal(walk.s.revision,6)
+  assert.equal(walk.s.inventory.water,0)
+  assert.equal(walk.s.inventory.spare,2)
+  assert.deepEqual(walk.s.money,household().money)
+})

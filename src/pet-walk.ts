@@ -66,8 +66,10 @@ const key='oak.care.1'
 function readCare(value:unknown){
  // The first oak.care.1 records predate the spare lead fitting animation.
  const defaults=household(),raw=value as typeof defaults
- if(!Number.isSafeInteger(raw?.index)||!raw.pets||!raw.people||!raw.inventory||!raw.money)return
+ if(!Number.isSafeInteger(raw?.index)||!raw.pets||!raw.phase)return
  const s={...defaults,...raw}
+ if(!s.inventory||typeof s.inventory!=='object'||Array.isArray(s.inventory))return
+ s.inventory={...defaults.inventory,...s.inventory}
  if(!dogs[s.index]||!Number.isSafeInteger(s.revision)||
     !['taking','finishing','exercise','hungry','idle','talk','accepted','waiting','walking','pending',
       'covered','missing','held','transit','secured','returned','watered','closed'].includes(s.phase)||
@@ -77,8 +79,7 @@ function readCare(value:unknown){
     ![s.time,s.t,s.mina,s.started,s.reach,s.release,s.fit,s.lost,s.calm,s.heldAt,s.returnAt,
       s.people?.Mina?.trust,s.people?.Mina?.study,s.people?.Jules?.shopping,s.people?.Jules?.meal,s.money?.grocer].every(Number.isFinite)||
     !Number.isSafeInteger(s.repairFor)||!dogs[s.repairFor]||
-    !s.inventory||!Object.values(s.inventory).every(n=>Number.isSafeInteger(n)&&n>=0&&n<=dogs.length)||
-    !Object.keys(defaults.inventory).every(k=>Object.hasOwn(s.inventory,k))||
+    !Object.values(s.inventory).every(n=>Number.isSafeInteger(n)&&n>=0&&n<=dogs.length)||
     s.end!==undefined&&(!Array.isArray(s.end)||s.end.length!==3||!s.end.every(Number.isFinite)))return
  return s
 }

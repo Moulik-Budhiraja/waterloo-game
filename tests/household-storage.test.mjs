@@ -240,3 +240,19 @@ for(const patch of [{handler:'p0001'},{inventory:{books:'porch'}},{handler:{id:'
     assert.equal(data.get(key+'.invalid'),raw)
   })
 }
+
+for(const phase of ['agreed','carrying','primary'])test('restore a missing Ivo route target during '+phase,async t=>{
+  const state=phase==='carrying'?carriedBooks():{...start(local),phase}
+  if(phase==='primary'){
+    state.handler=state.inventory.books='p0001'
+    state.next=3
+  }
+  state.revision=33
+  delete state.target
+  const {homes,data}=await load(t,JSON.stringify(state))
+  assert.equal(homes.s.phase,phase)
+  assert.equal(homes.s.revision,33)
+  assert.equal(homes.s.target,phase==='primary'?state.next:5)
+  assert.ok(homes.save())
+  assert.equal(data.has(key+'.invalid'),false)
+})
