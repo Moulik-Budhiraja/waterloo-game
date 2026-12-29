@@ -10,9 +10,14 @@ export function travel(ctx:Context,r:Residents,position:NonNullable<Travel['posi
   const quotes=new Map<string,{request:Request,duration?:number}>(),active=new Map<string,Handle>()
   const key=(a:string,s:Terms)=>JSON.stringify([a,s.reference,s.point,s.start])
   const body=(a:string)=>ctx.people.selected.find(b=>r.resolve('city',b.id)===a)
+  function available(actor:string){
+    const b=body(actor)
+    if(!b||b.route||b.seat||ctx.people.guidance.has(b.id)||ctx.rooms.active)return
+    return b
+  }
   function request(actor:string,s:Terms):Request|undefined{
-    const b=body(actor),p=s.point
-    if(!b||b.route||b.seat||ctx.people.guidance.has(b.id)||ctx.rooms.active||'offsite' in p||p.key!=='outside')return
+    const b=available(actor),p=s.point
+    if(!b||'offsite' in p||p.key!=='outside')return
     return {actor,trip:key(actor,s),start:{x:b.x,y:b.y,z:b.z,support:'ground'},goal:{x:p.x,y:p.y,z:p.z,support:'ground'},
       departure:nav.elapsed,profile:{mode:'walk'}}
   }
@@ -44,8 +49,8 @@ export function travel(ctx:Context,r:Residents,position:NonNullable<Travel['posi
     active.set(req.trip,h)
     void h.result.then(route=>{
       if(ctx.signal.aborted||!route||h.status!=='ready'||!route.sections.length||active.get(req.trip)!==h)return
-      const current=body(a)
-      if(current?.id!==b.id||ctx.people.guidance.has(b.id)||Math.hypot(current.x-h.pose.x,current.z-h.pose.z)>1){
+      const current=available(a)
+      if(current?.id!==b.id||Math.hypot(current.x-h.pose.x,current.z-h.pose.z)>1){
         nav.cancel(h);return
       }
       nav.guide(b.id,h,current.a)
