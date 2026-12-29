@@ -1232,16 +1232,17 @@ async function start(){
     const movement=controllers.get(p)
     const validate=(token||!qa)&&movement
     const arrival=validate&&!city.passage?.rejectArrival()?movement.arrivalY(x,z):undefined
-    if(validate&&arrival===undefined){
+    async function restoreOrigin(){
       await session.move(p,'restore')
       if(valid())await terrain.loadStart(p.x,p.z,410)
       return false
     }
+    if(validate&&arrival===undefined)return restoreOrigin()
     if(a!==controls.activity||token&&!a.commit(token,{world:!pin||landing(phys,x,z)?.offset===0}))return false
+    if(cycles.mounted&&!cycles.releaseForTravel())return restoreOrigin()
     if(city.message==='Travel unavailable. Try again.')city.until=0
     if(city.state.data.picnic)city.state.data.picnic.train=-1
     if(response.active?.state==='follow')response.change(response.active,'search')
-    if(cycles.mounted)cycles.recover()
     cabins.cancel(city)
     pets.leave()
     city.close()

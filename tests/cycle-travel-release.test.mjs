@@ -1,0 +1,70 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {registerHooks} from 'node:module'
+import ts from 'typescript'
+import {Vector2} from 'three'
+import {createActivity} from '../src/things/player-activity-state/index.ts'
+import {registerOwners} from '../src/things/player-activity-state/live.ts'
+import {BicycleService} from '../src/things/bicycle-riding/index.ts'
+
+const source=new URL('../src/cycles.ts',import.meta.url).href
+const hooks=registerHooks({load(url,context,nextLoad){
+  if(url!==source)return nextLoad(url,context)
+  return {format:'module',shortCircuit:true,source:ts.transpileModule(readFileSync(new URL(url),'utf8'),{
+    compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ESNext}
+  }).outputText}
+}})
+const {Cycles}=await import(source).finally(()=>hooks.deregister())
+
+function mounted(active,allowExit=true){
+  const activity=createActivity(),saddle=[]
+  registerOwners(activity)
+  activity.sync('transport',{support:{role:'rider',id:'cycle-'+active}})
+  const p={x:0,y:0,z:0,teleport(x,y,z){Object.assign(this,{x,y,z})}}
+  const cycles=Object.assign(Object.create(Cycles.prototype),{
+    active,mounted:true,helmet:true,speed:0,fuel:1,p,bike:new BicycleService(),
+    vehicles:[0,1].map(()=>({at:new Vector2(),yaw:0})),
+    phys:{height:()=>0,wet:()=>false,blocked:()=>true},people:()=>[],landingBlocked:()=>false,
+    saddle(exit,forced){saddle.push([exit,forced]);return allowExit},save(){},changed(){}
+  })
+  return {cycles,p,saddle,activity}
+}
+
+for(const active of [0,1])test(`map travel releases a stationary ${active?'motorcycle':'bicycle'} rider despite blocked local exits`,()=>{
+  const {cycles,p,saddle,activity}=mounted(active)
+  cycles.off()
+  assert.equal(cycles.message,'Exit blocked')
+  assert(cycles.mounted)
+  assert.deepEqual(saddle,[])
+
+  assert(activity.can('openMenu',{owner:'map'}).allowed)
+  activity.sync('map',{focus:{owner:'map',page:'map'}})
+  const token=activity.begin('travel',{owner:'map',target:'50/60'})
+  assert(token&&activity.commit(token,{world:true}))
+  assert.equal(cycles.releaseForTravel(),true)
+  assert.deepEqual([p.x,p.z],[0,0],'no intermediate local teleport')
+  if(active)assert.deepEqual(cycles.vehicles[1].at.toArray(),[274.527,-255.36])
+  p.teleport(50,0,60)
+  assert.equal(cycles.mounted,false)
+  assert.equal(cycles.active,-1)
+  assert.deepEqual(saddle,active?[]:[[true,true]])
+})
+
+test('a refused forced saddle release stops travel and keeps the rider mounted',()=>{
+  const {cycles,p,saddle}=mounted(0,false)
+  const released=cycles.releaseForTravel()
+  if(released)p.teleport(50,0,60)
+  assert.equal(released,false)
+  assert.deepEqual(saddle,[[true,true]])
+  assert.equal(cycles.active,0)
+  assert(cycles.mounted)
+  assert.deepEqual([p.x,p.z],[0,0])
+})
+
+test('local motorcycle recovery reports a blocked plaza exit',()=>{
+  const {cycles}=mounted(1)
+  cycles.recover()
+  assert(cycles.mounted)
+  assert.equal(cycles.message,'Exit blocked')
+})

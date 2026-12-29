@@ -283,24 +283,44 @@ export class Cycles {
     let clear=true
     for(let n=1;n<=10;n++)if(this.phys.blocked(T.MathUtils.lerp(v.at.x,x,n/10),y+.04,T.MathUtils.lerp(v.at.y,z,n/10),.33,1.79))clear=false
     if(!clear)continue
-    if(!this.saddle(true,forced))return
-    this.rideInput=undefined
-    this.speed=this.distance=this.steering=this.lateral=this.offset=this.segment=0
-    this.bike.cancel();this.bike.offset=this.bike.balance=this.bike.dip=0
-    this.bike.stopping=this.bike.inhibit=false
-    this.bike.steer=this.bike.bar=this.bike.lean=this.bike.rpm=this.bike.foot=0
+    if(!this.releaseSaddle(forced))return
    }else if(this.phys.blocked(x,y+.04,z)||this.phys.wet(x,z))continue
-   this.p.teleport(x,y,z,v.yaw);this.active=-1;this.transition=0;this.offered=this.passenger=this.mounted=this.helmet=false;this.changed();return
+   this.p.teleport(x,y,z,v.yaw);this.dismount();return
   }
   this.note=fixed('cycle.status.blocked')
  }
+ private releaseSaddle(forced:boolean){
+  if(!this.saddle(true,forced))return false
+  this.rideInput=undefined
+  this.speed=this.distance=this.steering=this.lateral=this.offset=this.segment=0
+  this.bike.cancel();this.bike.offset=this.bike.balance=this.bike.dip=0
+  this.bike.stopping=this.bike.inhibit=false
+  this.bike.steer=this.bike.bar=this.bike.lean=this.bike.rpm=this.bike.foot=0
+  return true
+ }
+ private dismount(){
+  this.active=-1;this.transition=0;this.offered=this.passenger=this.mounted=this.helmet=false;this.changed()
+ }
+ private returnMotorcycle(){
+  const v=this.vehicles[1]
+  v.at.copy(bay(1));this.face(v,1,0);this.distance=this.segment=this.offset=this.speed=this.steering=this.lateral=0;this.offered=false
+  this.leg=1;if(this.fuel<=0&&this.resident.cents>=16){this.fuel=.1;this.resident.cents-=16}
+ }
+ // Travel has validated its own landing. Do not place the rider beside the vehicle.
+ releaseForTravel(){
+  if(!this.mounted)return true
+  this.cancel()
+  if(this.active===0){if(!this.releaseSaddle(true))return false}
+  else this.returnMotorcycle()
+  this.dismount();this.save();return true
+ }
  recover(){
   this.cancel()
-  const i=this.active,v=this.vehicles[i]
-  if(!i){this.off(true);this.save();return}
-  v.at.copy(bay(i));this.face(v,i,0);this.distance=this.segment=this.offset=this.speed=this.steering=this.lateral=0;this.offered=false
-  if(i){this.leg=1;if(this.fuel<=0&&this.resident.cents>=16){this.fuel=.1;this.resident.cents-=16}}
-  this.sync();this.off();this.note=fixed('cycle.status.recovered');this.save()
+  if(this.active===0){this.off(true);this.save();return}
+  this.returnMotorcycle()
+  this.sync();this.off()
+  if(!this.mounted)this.note=fixed('cycle.status.recovered')
+  this.save()
  }
  // The former guide path is diagnostic only. No projection feeds steering.
  private locate(){
