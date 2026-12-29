@@ -15,18 +15,28 @@ export function grid(b:ArrayBuffer):Grid{
   if(b.byteLength!==133*266+512*256)throw Error('Ground dimensions')
   return {height:new Int16Array(b,0,133*133),cover:new Uint8Array(b,133*266)}
 }
-// Typed arrays cannot be frozen. LocalGround reads the verified bytes
-// directly. Only callers asking for the arrays get a private writable copy,
-// with height and cover still sharing one buffer within that snapshot.
-const sources=new WeakMap<Grid,Grid>()
-function gridView(data:Grid){
-  let copy:Grid|undefined
-  const read=()=>copy??=grid(data.height.buffer.slice(0))
-  const view=Object.freeze({get height(){return read().height},get cover(){return read().cover}})
-  sources.set(view,data)
-  return view
+// Keep the verified arrays directly on the view. Only this module can
+// unwrap them, and plain, caller-owned grids still work in LocalGround.
+let heights:(page:Grid)=>Grid['height'],covers:(page:Grid)=>Grid['cover']
+class GridView {
+  #height:Grid['height']
+  #cover:Grid['cover']
+  #copy?:Grid
+  // A static block makes the Safari build lower these fields to WeakMaps.
+  static installReaders(){
+    heights=page=>#height in page?page.#height:page.height
+    covers=page=>#cover in page?page.#cover:page.cover
+  }
+  constructor({height,cover}:Grid){
+    this.#height=height;this.#cover=cover
+    Object.freeze(this)
+  }
+  // Both public arrays share a single writable copy per snapshot.
+  get #snapshot(){return this.#copy??=grid(this.#height.buffer.slice(0))}
+  get height(){return this.#snapshot.height}
+  get cover(){return this.#snapshot.cover}
 }
-function source(view:Grid){return sources.get(view)??view}
+GridView.installReaders()
 
 // Verify a private copy of the reference. A provider can hold the directory
 // object across awaits, so check it again at handoff and publication.
@@ -51,9 +61,9 @@ export async function surveyGrid(world:WorldStreaming,page:Page,signal:AbortSign
   if(entry?.world===world&&entry.signal===signal){
     halos.delete(page)
     entry.check()
-    return gridView(entry.data)
+    return new GridView(entry.data)
   }
-  return gridView((await readGrid(world,page,signal)).data)
+  return new GridView((await readGrid(world,page,signal)).data)
 }
 // The survey runs 912 vertices either side of the origin, with 128
 // intervals per sheet. Reuse names, never the sheets a session may retire.
@@ -63,7 +73,7 @@ export class LocalGround extends Ground{
   pages=new Map<AreaKey,Grid>()
   get pageBytes(){
     let bytes=0
-    for(const page of this.pages.values())bytes+=source(page).height.buffer.byteLength
+    for(const page of this.pages.values())bytes+=heights(page).buffer.byteLength
     return bytes
   }
   queries:DataView
@@ -106,7 +116,7 @@ export class LocalGround extends Ground{
   }
   override code(u:number,v:number){
     const tile=this.pages.get(key(u/2-1792,v/2-1792))
-    return tile?source(tile).cover[(v%512)*256+((u%512)>>1)]:this.queries.getUint8(this.coverIndex(v*3584+(u>>1)))
+    return tile?covers(tile)[(v%512)*256+((u%512)>>1)]:this.queries.getUint8(this.coverIndex(v*3584+(u>>1)))
   }
   view?:(k:string)=>Promise<Int16Array>
   private raster?:{x:number,z:number,data:Int16Array}
@@ -133,7 +143,7 @@ export class LocalGround extends Ground{
     }
     const page=this.pages.get(sheetKey(ix,iz))
     if(page){
-      const k=(z-iz*128+2)*133+x-ix*128+2,a=source(page).height
+      const k=(z-iz*128+2)*133+x-ix*128+2,a=heights(page)
       return this.triangle(s,t,a[k],a[k+1],a[k+133],a[k+134])
     }
     // Keep the centre sheet first, then the same signed neighbour order.
@@ -143,7 +153,7 @@ export class LocalGround extends Ground{
         if(u===ix&&v===iz)continue
         const neighbour=this.pages.get(sheetKey(u,v))
         if(neighbour){
-          const k=(z-v*128+2)*133+x-u*128+2,a=source(neighbour).height
+          const k=(z-v*128+2)*133+x-u*128+2,a=heights(neighbour)
           return this.triangle(s,t,a[k],a[k+1],a[k+133],a[k+134])
         }
       }
@@ -291,7 +301,7 @@ export class Session{
   private create(){
     const world=new WorldStreaming(this.version),pages=this.ground.pages
     world.register({id:'ground',layer:'terrain',stage:async(page,signal,local)=>{
-      const halo=await readGrid(world,page,signal),{key,data}=halo,view=gridView(data)
+      const halo=await readGrid(world,page,signal),{key,data}=halo,view=new GridView(data)
       let image=local.visible?await this.image(world,page,signal):undefined
       try{await this.gate?.(key,signal,image);halo.check()}catch(e){image?.dispose();throw e}
       if(local.visible)halos.set(page,halo)
@@ -324,7 +334,7 @@ export class Session{
         if(image){this.warm.set(key,image);image=undefined}
         else this.warm.delete(key)
         previous?.dispose()
-      },snapshot:()=>gridView(data),rollback:drop,dispose:drop}
+      },snapshot:()=>new GridView(data),rollback:drop,dispose:drop}
     }})
     this.local?.register(world)
     return world

@@ -3,6 +3,8 @@ import test from 'node:test'
 import {BufferGeometry,BufferAttribute,MeshLambertMaterial,Texture} from 'three'
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
+import {registerHooks} from 'node:module'
+import {build} from 'esbuild'
 import {streamPlans} from '../src/things/ground-surfaces/atlas.ts'
 import {Terrain} from '../src/terrain.ts'
 import * as streaming from '../src/things/world-streaming/ground.ts'
@@ -317,4 +319,31 @@ test('survey memory accounting reads the verified allocation without copying its
  assert.equal(f.session.ground.at(0,0),0)
  assert.equal(stats().bytes,length)
  f.drop(batch)
+})
+
+test('the browser build reads verified height and cover directly, including across a sheet edge',async t=>{
+ // Some class syntax makes esbuild lower even native private fields to WeakMaps.
+ const path='src/things/world-streaming/ground.ts'
+ const {outputFiles}=await build({entryPoints:[path],target:['es2022','safari16'],format:'esm',write:false,minify:true})
+ const entry=new URL('../'+path+'?browser',import.meta.url).href
+ const hook=registerHooks({load(url,context,next){
+  if(url===entry)return {format:'module',shortCircuit:true,source:outputFiles[0].text}
+  return next(url,context)
+ }})
+ const {LocalGround,surveyGrid}=await import(entry).finally(()=>hook.deregister())
+ const ground=new LocalGround(new ArrayBuffer(8))
+ const world={payload:async()=>new ArrayBuffer(length)}
+ const page=await surveyGrid(world,{key:'0_0',ground:{bytes:length}},new AbortController().signal)
+ ground.pages.set('0_0',page)
+ page.height.fill(200);page.cover.fill(3)
+ const get=WeakMap.prototype.get
+ let lookups=0
+ t.mock.method(WeakMap.prototype,'get',function(key){
+  if(key===page)lookups++
+  return get.call(this,key)
+ })
+ assert.equal(ground.at(0,0),0)
+ assert.equal(ground.at(-1,0),0)
+ assert.equal(ground.code(3584,3584),0)
+ assert.equal(lookups,0)
 })
