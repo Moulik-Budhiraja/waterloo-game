@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {Grid} from '../src/geo.ts'
 import {Bounds} from '../src/physics.ts'
 import {exterior} from '../src/things/audio-system/panes.ts'
-import {carPart,faceId,interior as roomParts,vehicle} from '../src/things/damage-model/catalogue.ts'
+import {basementMoves,carPart,faceId,interior as roomParts,vehicle} from '../src/things/damage-model/catalogue.ts'
 import {DamageModel,accepts} from '../src/things/damage-model/model.ts'
 import {bindMaterials} from '../src/things/damage-model/world.ts'
 
@@ -451,9 +451,62 @@ function* orders(rows){
   if(!rows.length)yield []
   for(const r of rows)for(const rest of orders(rows.filter(p=>p!==r)))yield [r,...rest]
 }
-async function checkConflict(t,hits,loser,from,to){
+// Enumerate every legal placement, including dropping each record. Rank the
+// retained set in damage order, preferring original numbers for the same set.
+function bestAssignment(options,priority){
+  const chosen=[],used=new Set()
+  let best,rank=-1,stayed=-1
+  function visit(i,original){
+    if(i===options.length){
+      const score=priority.reduce((bits,j)=>bits*2+Number(chosen[j]!==undefined),0)
+      if(score>rank||score===rank&&original>stayed){
+        best=chosen.slice()
+        rank=score
+        stayed=original
+      }
+      return
+    }
+    for(const target of [...options[i],undefined]){
+      if(target!==undefined&&used.has(target))continue
+      chosen[i]=target
+      if(target!==undefined)used.add(target)
+      visit(i+1,original+Number(target===i))
+      used.delete(target)
+    }
+  }
+  visit(0,0)
+  return best.map(i=>i===undefined?undefined:bay(90+i))
+}
+
+test('every small run keeps the highest-priority feasible set in every save order',()=>{
+  // Alternating axes make a hit select this bay, the preceding bay, or both.
+  const axis=i=>i%2?[0,1,1]:[1,1,0]
+  const {parts}=contestedBays([[90,3],[91,1,undefined,2],[92,3],[93,3,undefined,1],[94,2],[95,1]])
+  const rows=parts.map((def,i)=>({def,walls:[{segment:90+i,a:[0,0],b:i%2?[0,2]:[2,0],r:.07}]}))
+  for(let n=1;n<=6;n++){
+    const run=parts.slice(0,n),priority=[3,0,2,4,1,5].filter(i=>i<n)
+    const inputs=[...orders(run)].map(ps=>new Map(ps.map(p=>[p.key,p])))
+    // The first claim can only stay. Try all three choices for each neighbour.
+    for(let pattern=0;pattern<3**(n-1);pattern++){
+      const options=run.map((p,i)=>{
+        const mode=i?Math.floor(pattern/3**(i-1))%3:0
+        p.last.point=mode===2?[0,1,0]:axis(i-mode)
+        return mode===2?[i,i-1]:[i-mode]
+      })
+      const expected=bestAssignment(options,priority)
+      for(const input of inputs){
+        const moves=basementMoves(rows,input,[])
+        const actual=run.map(({key})=>moves.has(key)?moves.get(key)?.key:key)
+        assert.deepEqual(actual,expected)
+      }
+    }
+  }
+})
+
+async function checkConflict(t,hits,loser,moved={}){
   const warn=t.mock.method(console,'warn',()=>{}),saved=contestedBays(hits)
   const lost=saved.parts.find(p=>p.key===bay(loser))
+  const targets=new Map(hits.filter(([n])=>n!==loser).map(([n])=>[bay(n),bay(moved[n]??n)]))
   // Vary each collection independently of the other two.
   for(const parts of orders(saved.parts)){
     const byKey=p=>saved.parts.indexOf(p)
@@ -462,7 +515,7 @@ async function checkConflict(t,hits,loser,from,to){
     receipts.push(receipts.shift())
     const f=await basement({...saved,parts,exposures,receipts})
     for(const [n,count] of hits){
-      const target=n===from?to:n
+      const target=moved[n]??n
       if(n===loser)continue
       assert.equal(f.read(target).cp,Math.max(0,100-count*40))
       assert.equal(!!f.wall(target).breached,count===3)
@@ -470,12 +523,12 @@ async function checkConflict(t,hits,loser,from,to){
     const data=f.model.save()
     assert.deepEqual(data.unmatched,[lost])
     assert.deepEqual(new Map(data.exposures.map(e=>[e.target,e.remainder])),
-      new Map(hits.filter(([n])=>n!==loser).map(([n])=>[bay(n===from?to:n),n])))
+      new Map(hits.filter(([n])=>n!==loser).map(([n])=>[bay(moved[n]??n),n])))
     assert.ok(warn.mock.calls.some(c=>c.arguments[0].includes('exposure')&&c.arguments.includes(lost.key)))
     for(const c of receipts){
       f.model.bindOwner(c.producer)
       const batch=JSON.parse(c.terms),key=batch[0].target
-      const expected=key===lost.key?[]:[key===bay(from)?bay(to):key]
+      const expected=key===lost.key?[]:[targets.get(key)]
       const retry=f.model.applyBatch(batch)
       assert.equal(retry.status,'accepted')
       assert.deepEqual(retry.changes.map(c=>c.target),expected)
@@ -491,11 +544,16 @@ async function checkConflict(t,hits,loser,from,to){
 
 test('a blocked Bike Centre shift keeps the existing breach and contests only the destination',async t=>{
   const short=[-1.214311,1.6,-.286696],near=[-1.311179,1.6,-.315729],long=[-5.180980,1.6,-1.475571]
-  await checkConflict(t,[[91,3,short],[92,2,near],[90,1,long],[93,1,long]],93,92,92)
+  await checkConflict(t,[[91,3,short],[92,2,near],[90,1,long],[93,1,long]],93)
+})
+
+test('a blocked Bike Centre run retains all three breaches ahead of the weaker middle claim',async t=>{
+  const short=[-1.214311,1.6,-.286696],long=[-5.180980,1.6,-1.475571]
+  await checkConflict(t,[[90,3,long],[91,1,short],[92,3,short],[93,3,long,1]],91,{92:91,93:92})
 })
 
 test('two definite landing claims keep the breach regardless of save order',async t=>{
-  await checkConflict(t,[[26,1,[6.125547,1.6,1.926189]],[27,3,[.280845,1.6,.007974]]],26,27,'ring-landing')
+  await checkConflict(t,[[26,1,[6.125547,1.6,1.926189]],[27,3,[.280845,1.6,.007974]]],26,{27:'ring-landing'})
 })
 
 // 27 is fixed. Origin hits on following bays can stay or move one bay
@@ -504,7 +562,7 @@ for(const [length,point] of [[1,[3.82,1,1.175]],[3,[3.28,1,1.085]]]){
   test('a blocked run of '+length+' ambiguous bays keeps the more damaged incoming claim',async t=>{
     const end=27+length
     const hits=[[27,1,[.245,1,-.855]],...Array.from({length},(_,i)=>[28+i,1]),[end+1,3,point]]
-    await checkConflict(t,hits,end,end+1,end)
+    await checkConflict(t,hits,end,{[end+1]:end})
   })
 }
 
