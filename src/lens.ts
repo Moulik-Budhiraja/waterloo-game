@@ -108,14 +108,14 @@ export class Lens {
   exposure?:NearLens
   presentation?:Presentation
   mobile:boolean
-  constructor(renderer:T.WebGLRenderer,mobile:boolean,inside:{value:number}){
+  constructor(renderer:T.WebGLRenderer,mobile:boolean,inside:{value:number},multisample=true){
     this.mobile=mobile
     const geo=new T.BufferGeometry()
     geo.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3))
     this.screen=new T.WebGLRenderTarget(1,1,{
       depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType),
       colorSpace:T.SRGBColorSpace,
-      samples:Math.min(mobile?2:4,renderer.capabilities.maxSamples)
+      samples:multisample?Math.min(mobile?2:4,renderer.capabilities.maxSamples):0
     })
     this.screen.depthTexture!.minFilter=this.screen.depthTexture!.magFilter=T.NearestFilter
     const uniforms={
