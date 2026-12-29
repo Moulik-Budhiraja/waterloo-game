@@ -78,7 +78,7 @@ export function travel(ctx:Context,r:Residents,locate:(actor:string,s:Terms,t:nu
   }
   function guidance(actor:string,s:Terms,t:number){
     const k=key(actor,s),attempt=active.get(k)
-    if(!attempt)return
+    if(!attempt)return visits.get(k)?.visit
     if(!attempt.handle.abort.signal.aborted)return attempt.state
     active.delete(k)
     const {handle:h,id,guide}=attempt

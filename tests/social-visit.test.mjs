@@ -362,3 +362,18 @@ test('a blocked return waits for a clear route without snapping back to the old 
   assert.equal(w.requests.length,3)
   assert.equal(w.people.guidance.size,0)
 })
+
+test('a path ending below the venue cannot create a false or unloadable saved arrival',async t=>{
+  const w=world(t)
+  w.player.y=3
+  await w.book({...offer,point:{...offer.point,y:3}})
+  await w.step(100)
+  assert.equal(w.arrivals.length,1)
+  assert.equal(w.seat().status,'booked')
+  assert.ok(accepts(w.save()))
+  await w.advance(start+15*60000)
+  assert.equal(w.requests.length,1)
+  assert.equal(w.seat().status,'missed')
+  await w.step(60)
+  assert.equal(w.people.guidance.size,0)
+})

@@ -78,6 +78,9 @@ export function display(s:Terms,c:GameClock){
 const open=(v:Seat)=>v.status==='booked'||v.status==='kept'
 const held=(v:Seat)=>open(v)||v.status==='pending'
 const own='messaging-backend'
+function atOutdoorVenue(point:Point,{x,y,z}:Visit){
+  return arrived(point,{point:{key:'outside',level:0,x,y,z},connected:true})
+}
 export function validPlans(d:State){
   const ids=new Set<number>(),promises=new Map<string,{host:string,seat:Seat}>()
   if(d.plans!==undefined&&!Array.isArray(d.plans)||d.effects!==undefined&&!Array.isArray(d.effects))return false
@@ -95,7 +98,7 @@ export function validPlans(d:State){
       if(v!==undefined&&(!v||s.owner!==own||s.kind!=='social'||s.point.key!=='outside'||'offsite' in s.point||
         trip.actor===player||trip.route!=='navigation'||trip.departed===undefined||!natural(v.id)||typeof v.direct!=='boolean'||
         ![v.x,v.y,v.z,v.a,v.home?.x,v.home?.y,v.home?.z].every(Number.isFinite)||
-        !arrived(s.point,{point:{...s.point,x:v.x,y:v.y,z:v.z},connected:true})))return false
+        !atOutdoorVenue(s.point,v)))return false
     }
     for(const v of p.seats){
       const reply=d.lines[v.reply-1]
@@ -400,7 +403,9 @@ export function register(d:State,r:Residents,social:Relationships,clock:GameCloc
           if(trip.visit)continue
           const state=navigation(trip.actor,p.terms,d.cursor)
           if(state&&state!=='planning')trip.departed??=d.cursor
-          if(typeof state==='object'){
+          // A path can end at the right coordinates on a different level.
+          // Only persist a pose that could actually put the guest at this venue.
+          if(typeof state==='object'&&atOutdoorVenue(p.terms.point,state)){
             trip.visit=state
             changed(p,[trip.actor],'planChanged')
           }
