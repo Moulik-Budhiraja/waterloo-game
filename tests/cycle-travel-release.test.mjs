@@ -24,7 +24,7 @@ function mounted(active,allowExit=true){
   activity.sync('transport',{support:{role:'rider',id:'cycle-'+active}})
   const p={x:0,y:0,z:0,teleport(x,y,z){Object.assign(this,{x,y,z})}}
   const cycles=Object.assign(Object.create(Cycles.prototype),{
-    active,mounted:true,helmet:true,speed:0,fuel:1,p,bike:new BicycleService(),
+    active,mounted:true,helmet:true,speed:0,fuel:1,guest:1,p,bike:new BicycleService(),
     vehicles:[0,1].map(()=>({at:new Vector2(),yaw:0})),
     phys:{height:()=>0,wet:()=>false,blocked:()=>true},people:()=>[],landingBlocked:()=>false,
     saddle(exit,forced){saddle.push([exit,forced]);return allowExit},save(){},changed(){}
@@ -190,6 +190,39 @@ test('a refused forced saddle release stops travel and keeps the rider mounted',
   assert.equal(cycles.active,0)
   assert(cycles.mounted)
   assert.deepEqual([p.x,p.z],[0,0])
+})
+
+test('motorcycle recovery clears the guest returning to the plaza stand',()=>{
+  const {cycles,p,saddle}=mounted(1)
+  cycles.passenger=true
+  cycles.phys.blocked=()=>false
+  cycles.recover()
+  const {at}=cycles.vehicles[1]
+  assert.deepEqual(at.toArray(),[274.527,-255.36])
+  assert.equal(cycles.mounted,false)
+  assert.equal(cycles.passenger,false)
+  assert.ok(Math.hypot(p.x-275.677,p.z+256.01)>2.3)
+  assert.ok(Math.abs(Math.hypot(p.x-at.x,p.z-at.y)-1)<1e-8)
+  assert.deepEqual(saddle,[])
+})
+
+test('plaza motorcycle stays mounted between guest and pedestrian until the opposite path clears',()=>{
+  const {cycles,p,saddle}=mounted(1)
+  cycles.phys.blocked=()=>false
+  cycles.people=()=>[{x:273.65,y:0,z:-254.88}]
+  cycles.recover()
+  assert.equal(cycles.message,'Exit blocked')
+  assert.equal(cycles.mounted,true)
+  assert.deepEqual([p.x,p.z],[274.527,-255.36])
+  cycles.people=()=>[]
+  cycles.phys.blocked=x=>Math.abs(x-274.09)<.05
+  cycles.off()
+  assert.equal(cycles.mounted,true,'a clear endpoint beyond an obstruction is not enough')
+  cycles.phys.blocked=()=>false
+  cycles.off()
+  assert.equal(cycles.mounted,false)
+  assert.ok(Math.hypot(p.x-273.65,p.z+254.88)<.01)
+  assert.deepEqual(saddle,[])
 })
 
 test('local motorcycle recovery reports a blocked plaza exit',()=>{
