@@ -38,6 +38,7 @@ export class CityState {
   custody=new Custody(this)
   data:Save={cash:45,jobs:0,history:[],people:{},keys:[],taken:[],reports:0,owed:0}
   private store?:Pick<Storage,'getItem'|'setItem'>
+  private lastWrite?:{text:string,sequence:number}
   constructor(store?:Pick<Storage,'getItem'|'setItem'>){
     try{
       this.store=store??globalThis.localStorage
@@ -87,9 +88,13 @@ export class CityState {
       // A cached durable wallet may not have observed another tab's payment yet.
       if(this.money){
         const raw=this.store.getItem(key)
-        if(raw!==null&&(JSON.parse(raw)?.paymentSequence??0)>(this.data.paymentSequence??0))return false
+        const sequence=this.lastWrite&&raw===this.lastWrite.text?this.lastWrite.sequence:
+          raw===null?0:JSON.parse(raw)?.paymentSequence??0
+        if(sequence>(this.data.paymentSequence??0))return false
       }
-      this.store.setItem(key,JSON.stringify(this.data))
+      const text=JSON.stringify(this.data)
+      this.store.setItem(key,text)
+      if(this.money)this.lastWrite={text,sequence:this.data.paymentSequence??0}
       return true
     }catch{return false}
   }

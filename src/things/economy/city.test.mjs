@@ -41,6 +41,15 @@ test('a stale wallet cannot overwrite city progress saved after a newer payment'
   assert.ok(a.record('Funding',100))
   const b=world(db).city
   assert.equal(b.data.cash,145)
+  assert.ok(b.save())
+  assert.ok(b.save())
+  a.data.jobs=1
+  assert.ok(a.save())
+  assert.equal(JSON.parse(db.get(key)).jobs,1)
+  b.data.jobs=2
+  assert.ok(b.save(),'external changes at the same payment sequence still permit saving')
+  assert.equal(JSON.parse(db.get(key)).jobs,2)
+  assert.ok(b.save())
   assert.ok(a.record('Second',20))
   assert.ok(JSON.parse(db.get(key)).paymentSequence>b.data.paymentSequence)
   a.data.keys.push('cab key')
