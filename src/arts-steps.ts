@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {loadCold} from './things/level-of-detail/cold.ts'
 import {STONE,PAINT,PLASTER,type Batch,type V} from './mesh.ts'
 import {clamp,type Pt,type Ring} from './geo.ts'
 import {alLocal,alWorld} from './arts-plan.ts'
@@ -185,7 +185,7 @@ export class ArtsSteps{
     this.material=material
     site.add(-8,105,m=>drawKerbs(m))
   }
-  async load(url='/assets/'+stepsAsset){this.adopt((await new GLTFLoader().loadAsync(url)).scene)}
+  async load(url='/assets/'+stepsAsset){this.adopt((await loadCold(url)).scene)}
   adopt(scene:T.Object3D){
     this.group.clear()
     for(const name of ['Flight','FlightFar']){

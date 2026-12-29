@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import {join} from 'node:path'
+import {basename,join} from 'node:path'
 import {execFile,spawnSync} from 'node:child_process'
 import {promisify} from 'node:util'
 import {fileURLToPath} from 'node:url'
@@ -45,12 +45,13 @@ function snapshotFiles(root,f){
 async function isolation(root){
   const {files,read,write,build}=setup(root)
   const original=read('bins').revision
-  const bytes=snapshotFiles(root,'bins').filter(([p])=>!p.endsWith('/family.json'))
+  const unchanged=()=>snapshotFiles(root,'bins').filter(([p])=>basename(p)!=='family.json')
+  const bytes=unchanged()
   files.bins.family.inputs.reverse()
   write('bins',{family:files.bins.family})
   eq(build('bins').revision,original)
   run('check','probe-a','bins',{root})
-  eq(snapshotFiles(root,'bins').filter(([p])=>!p.endsWith('/family.json')),bytes)
+  eq(unchanged(),bytes)
   const others=()=>['racks','trees'].map(f=>snapshotFiles(root,f))
   const before=others()
   files.bins.family.sources.image.correction={offset:[256,0],reason:'Synthetic survey correction across cell boundary'}

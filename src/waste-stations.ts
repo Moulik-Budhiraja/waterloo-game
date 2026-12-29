@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {fixtureInstances} from './fixture-surfaces.ts'
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {loadCold} from './things/level-of-detail/cold.ts'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {PAINT,STEEL} from './mesh.ts'
 import {local} from './geo.ts'
@@ -117,7 +117,7 @@ export class WasteStations {
     this.set(id,{present:false})
     return copy
   }
-  async load(url='/assets/'+wasteAsset){this.adopt((await new GLTFLoader().loadAsync(url)).scene)}
+  async load(url='/assets/'+wasteAsset){this.adopt((await loadCold(url)).scene)}
   adopt(scene:T.Object3D){
     scene.updateMatrixWorld(true)
     const get=(name:string)=>{

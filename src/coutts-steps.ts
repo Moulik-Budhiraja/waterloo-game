@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {loadCold} from './things/level-of-detail/cold.ts'
 import {PLASTER,SOIL,STEEL} from './mesh.ts'
 import {couttsLocal,couttsWorld,couttsYaw} from './coutts-plan.ts'
 import type {Grade} from './height.ts'
@@ -140,7 +140,7 @@ export class CouttsSteps{
       corners.forEach((c,k)=>this.walls.push(site.physics.outdoor.line(c,corners[(k+1)%4],r,top-guard-3,top)))
     }
   }
-  async load(url='/assets/'+stepsAsset){this.adopt((await new GLTFLoader().loadAsync(url)).scene)}
+  async load(url='/assets/'+stepsAsset){this.adopt((await loadCold(url)).scene)}
   adopt(scene:T.Object3D){
     for(const name of ['Stair','Rail'])for(const distant of [false,true]){
       const model=scene.getObjectByName(name+(distant?'_far':''))
