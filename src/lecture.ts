@@ -87,7 +87,7 @@ export function present(g:CanvasRenderingContext2D,n:number,time:number){
 }
 
 type Display=[x:number,z:number,yaw:number,y?:number]
-export function presentation(r:Room,x:number,z:number,a:number,w:number,y:number,h:number,control?:Pt,height=0,mirror?:Pt,satellites:Display[]=[],options?:{retract?:boolean}){
+export function presentation(r:Room,x:number,z:number,a:number,w:number,y:number,h:number,control?:Pt,height=0,mirror?:Pt,satellites:Display[]=[],options?:{retract?:boolean,output?:{available:boolean,sync?:()=>void}}){
   const displays:Display[]=[[x,z,a],...satellites]
   if(mirror)displays.push([mirror[0],mirror[1],a])
   for(const [x,z,a,elevation=y] of displays)r.screens.push({x,z,y:elevation,a,w,h})
@@ -97,7 +97,10 @@ export function presentation(r:Room,x:number,z:number,a:number,w:number,y:number
   let slide=-1,start=0,stamp=-1
   const surfaces:T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>[]=[]
   let ctx:CanvasRenderingContext2D|undefined,move:ReturnType<typeof roller>|undefined
+  const output=options?.output
+  if(output)output.sync=()=>{for(const surface of surfaces)surface.visible=output.available&&slide!==-1}
   const action=r.activity.interact(u,r.y+height,v,words('lecture.action.start-presentation'),note=>{
+    if(output&&!output.available)return
     slide=(slide+2)%4-1
     relabel(action,slide===-1?words('lecture.action.start-presentation'):slide===2?words('lecture.action.end-presentation'):words('lecture.action.next-slide'))
     note(slide===-1?392:659,.032,.21,0)
