@@ -107,10 +107,22 @@ test('interrupted contact, restored ticket, no second print and missed call',()=
  assert.equal(h.current.ticket,undefined)
  assert.equal(h.current.slot,undefined)
 })
+test('a completed ride home stays used after reload when the clock refuses the wait',async()=>{
+ const {c,h,act,store}=fixture()
+ h.start('Fall')
+ h.ride=async()=>true
+ c.waitUntil=()=>false
+ act('Ask for a ride to MKV · 15 min')
+ await new Promise(setImmediate)
+ assert.equal(c.clock(),840)
+ assert.equal(h.current.home,true)
+ assert.equal(new CityState(store).data.health.home,true)
+})
 test('failed lift home keeps the origin, clock, ownership, cash and inventory. Setback resets walking',async()=>{
  const {c,h,act}=fixture(),d=c.state.data
  d.keys.push('bike');d.item={type:'coffee',left:3,stolen:false}
- h.start('Fall');await act('Ask for a ride to MKV · 15 min')
+ h.start('Fall');act('Ask for a ride to MKV · 15 min')
+ await new Promise(setImmediate)
  assert.equal(c.clock(),840);assert.equal(c.p.x,0);assert.equal(h.current.home,undefined)
  assert.equal(d.cash,45);assert.equal(d.item.left,3);assert.deepEqual(d.keys,['bike'])
  for(let i=0;i<3;i++)act('Rest 10 min')
