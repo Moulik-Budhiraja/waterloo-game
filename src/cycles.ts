@@ -534,6 +534,20 @@ export class Cycles {
   return this.enabled()&&!this.life.motion&&!this.life.seat&&!this.phys.riding&&this.near()===1&&
    this.resident.cents>=550000&&!this.resident.title&&Math.hypot(this.p.x-q.x,this.p.z-q.z)<.79
  }
+ private buyMotorcycle(){
+  const {city,resident:r}=this,keys=city.data.keys
+  const apply=()=>{
+   // The wallet mirrors the city keys alongside the pending inventory sale.
+   keys.push('plaza-motorcycle')
+   if(city.money){
+    if(!city.money.post('Motorcycle',-550000,'plaza')){keys.pop();return false}
+   }else r.cents-=550000
+   this.boughtAt=this.p.elapsed;r.title=r.inventory.keys=true
+   this.save()
+   return true
+  }
+  return city.cycleTransfer?city.cycleTransfer(apply):apply()
+ }
  // Solve a two-link limb in world coordinates using the student's own bone lengths.
  reach(side:string,arm:boolean,target:T.Vector3,pole:T.Vector3,actor=this.actor){
   const b=actor.bones,a=b[(arm?'Arm':'Thigh')+side],m=b[(arm?'Fore':'Shin')+side],end=b[(arm?'Hand':'Foot')+side]
@@ -569,11 +583,7 @@ export class Cycles {
    const palm=hand.localToWorld(new T.Vector3(0,-.09,0))
    if(!r.title&&t===1){
     if(this.canTakeKey()&&palm.distanceTo(q)<.045){
-     const apply=()=>{
-      this.boughtAt=this.p.elapsed;r.cents-=550000;r.title=r.inventory.keys=true;this.city.data.keys.push('plaza-motorcycle');this.save()
-      return true
-     }
-     if(!(this.city.cycleTransfer?this.city.cycleTransfer(apply):apply()))this.note=fixed('cycle.status.transfer')
+     if(!this.buyMotorcycle())this.note=fixed('cycle.status.transfer')
     }else this.note=fixed('cycle.status.closer')
     this.buying=0
    }
