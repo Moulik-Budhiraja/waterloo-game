@@ -377,7 +377,7 @@ export class Entry{
         x===checked.x&&y===checked.y&&z===checked.z&&a===checked.a&&
         p.x===checked.px&&p.y===checked.py&&p.z===checked.pz)return true
       const landing=city.drive.landing(sign,car,q.rear?.86:0,q.slide,p.standY,q.landing.v)
-      if(!landing)return false
+      if(!landing||!sameLanding(q.landing,landing))return false
       // A parked car can be pushed away from the original approach target.
       if(this.attempt?.stance!==undefined&&Math.hypot(p.x-landing.x,p.z-landing.z)>.04+1e-9)return false
       if(!clearSweep(physics,car,sign,q.landing.v,q.rear,q.slide)||city.drive.nearby(p,car)!==car)return false

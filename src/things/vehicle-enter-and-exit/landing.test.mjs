@@ -22,8 +22,8 @@ function fixture(){
   entry.preview=()=>({car,id,key:car.parking.key,move,sign:1,rear:false,slide:false,locked:false,
     generation:1,revision:1,landing:drive.landing(1,car)})
   const choice=entry.preview()
-  function displace(){
-    car.z=-.437
+  function displace(by=.437){
+    car.z=-by
     assert.equal(entry.preview().landing.v,choice.landing.v)
     assert.equal(drive.nearby(player,car),car)
   }
@@ -69,6 +69,19 @@ test('a displacement after stance releases the seat before contact and withdraws
   entry.step(.1)
   assert.equal(held(),0)
   assert.ok(entry.readPassage('player').time<.3)
+  entry.step(.3)
+  released()
+})
+
+test('a bump beyond settling withdraws even while the player is still within reach',()=>{
+  const {entry,choice,player,displace,released,held}=fixture()
+  player.z=choice.landing.z
+  entry.start(choice,assert.fail)
+  entry.step(.3)
+  assert.equal(held(),1)
+  displace(.033)
+  entry.step(.1)
+  assert.equal(held(),0)
   entry.step(.3)
   released()
 })
