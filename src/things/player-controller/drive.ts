@@ -59,6 +59,10 @@ export function segment(v:Vector,want:Vector,full:number,outgoing:number,time:nu
 export function hitTime(start:Vector,end:Vector,n:Vector,fraction:number){
   const a=dot(start,n),b=dot(end,n)
   const root=Math.sqrt(Math.max(0,a*a+(b*b-a*a)*fraction))
-  const denom=a+(a>0?root:-root)
-  return Math.abs(denom)<1e-12?fraction:clamp((a+b)*fraction/denom,0,1)
+  const net=a+b,atHit=net>0?root:-root
+  // If moving away first, use the return crossing even at zero gap.
+  // The direct root avoids cancellation here; otherwise rationalize it.
+  const returning=a*net<0
+  const denom=returning?b-a:a+atHit
+  return Math.abs(denom)<1e-12?fraction:clamp((returning?atHit-a:net*fraction)/denom,0,1)
 }
