@@ -5,7 +5,7 @@ import {phrase,english,fixed,revision as textRevision} from './things/localized-
 import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
 import {action as promptText,caption} from './things/localized-text-system/controls.ts'
 import {allowed} from './things/player-activity-state/live.ts'
-import {box,load,shortage,cargo,kitchenLines,nextStop,stockOffer,transfer,steward,pickupSpot,customer} from './supply.ts'
+import {box,load,shortage,cargo,kitchenLines,nextStop,stockOffer,counterOffer,transfer,steward,pickupSpot,customer} from './supply.ts'
 import {collisionAid} from './recovery.ts'
 import {serviceNotice,shiftPage,syncShift,type Workplace} from './shifts.ts'
 import {Devices} from './device-services.ts'
@@ -467,11 +467,11 @@ export class Connections {
       if(!this.life.product)choices.push(choice(ref('inventory.food.unpack',{product:d.item.type}),()=>{this.equip();this.close()},{physical:true}))
       else choices.push(choice(ref('inventory.food.throw',{product:d.item.type}),()=>{this.close();this.throwItem()},{physical:true}))
     }
-    const batch=shop&&box(shop)?this.stock():undefined,revision=batch?.sales
+    const currentOrder=shop&&box(shop)?counterOffer(this.stock()):undefined
     if(shop&&!d.item)choices.push(choice(label('phone.home.take'),()=>{
       const issue=this.atTill()&&serviceNotice(d.employment,this.clock())
       if(issue)this.notify(issue)
-      else if(batch&&(batch!==this.stock()||revision!==batch.sales))this.notify(label('connections.notice.order-changed-check-the-counter-again'))
+      else if(currentOrder&&!currentOrder(this.stock()))this.notify(label('connections.notice.order-changed-check-the-counter-again'))
       else if(this.counter()===shop&&this.buy(shop,true,false,this.servicePoint?.()))this.equip()
       this.close()
     },{physical:true},true))

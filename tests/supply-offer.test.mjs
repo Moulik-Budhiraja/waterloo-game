@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {cargo,load,stockOffer,transfer} from '../src/supply.ts'
+import {cargo,counterOffer,issue,load,stockOffer,transfer} from '../src/supply.ts'
 
 test('Lin’s offer expires when the clock reuses live stock at the same pickup minute',()=>{
   const lin={trust:0},history=[]
@@ -31,4 +31,27 @@ test('Lin’s offer expires when the clock reuses live stock at the same pickup 
   assert.equal(lin.trust,1)
   assert.equal(history.length,1)
   assert.equal(fresh(load(city,851)),false)
+})
+
+test('phone Take tracks the batch and sales, not the minute',()=>{
+  const city={data:{people:{}},save(){},remember:()=>({})}
+  load(city,720)
+  const live=load(city,839),original=counterOffer(live)
+  assert.deepEqual([live.minute,live.sales],[119,1])
+  assert.ok(original(live))
+  assert.equal(original({...live}),false)
+
+  const draft={...city,data:structuredClone(city.data)}
+  Object.assign(live,load(draft,841))
+  assert.deepEqual([live.start,live.minute,live.sales],[840,1,1])
+  const take=current=>current(city.data.supply)&&issue(live,'sticks')
+  assert.equal(take(original),false)
+  assert.deepEqual([live.chicken,live.fries,live.sales],[3,4,1])
+
+  const fresh=counterOffer(live)
+  assert.ok(fresh(load(city,842)))
+  assert.ok(take(fresh))
+  assert.deepEqual([live.chicken,live.fries,live.sales],[2,2,2])
+  assert.equal(take(fresh),false)
+  assert.deepEqual([live.chicken,live.fries,live.sales],[2,2,2])
 })

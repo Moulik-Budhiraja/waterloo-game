@@ -64,6 +64,10 @@ export function stockOffer(s:Stock){
   const {start,minute}=s
   return (current:Stock)=>current===s&&current.start===start&&current.minute===minute
 }
+export function counterOffer(s:Stock){
+  const {start,sales}=s
+  return (current:Stock)=>current===s&&current.start===start&&current.sales===sales
+}
 export function cargo(s:Stock){
   const t=s.minute
   if(t>=10&&t<13&&s.reserve)return 'frozen fries'
