@@ -115,7 +115,7 @@ function view(){
 type View=ReturnType<typeof view>
 type Stream={
   array:ArrayIndex,position:BufferAttribute,version:number,source:number,upload:number,
-  select:ReturnType<typeof blocks>,eye:View,shadow:View,packed:boolean,slots:ArrayIndex,
+  select:ReturnType<typeof blocks>,eye:View,shadow:View,packed:boolean,slots:ArrayIndex,locations:ArrayIndex,
   reset:boolean,owner:object,stage?:ReturnType<typeof staging>,staged?:ArrayIndex,descriptor:PropertyDescriptor
 }
 const streams=new WeakMap<BufferAttribute,Stream>()
@@ -134,10 +134,12 @@ function writeBlockOrder(order:ArrayIndex,ranges:number[],at:number){
 }
 
 // Each destination slot holds a source block, including the two partly
-// visible ends. Slide the selection to reuse the longest prefix and suffix
-// already on the GPU. Only the gap between them needs a new upload.
+// visible ends. Slide the selection to reuse blocks at either edge.
+// On a large tile a turn can change both edges while leaving a long
+// run in the middle untouched.
 function packing(){
   let order=new Uint32Array(0)
+  const probes=new Int32Array(7)
   return (s:Stream,index:BufferAttribute,current:View)=>{
     const {ranges}=current,other=current===s.eye?s.shadow:s.eye
     if(!s.packed&&ranges.length===2){
@@ -157,11 +159,32 @@ function packing(){
     const after=right-left<=last
     const forward=before===after?current===s.eye:before
     let first=forward?0:last,lo=0,hi=width,keep=!other.resident
-    // Source blocks are unique within each selection. A matching run
-    // cannot overlap another match for the same prefix or suffix.
-    for(let i=0;i<=last;i++){
-      const start=forward?i:last-i
-      if(keep&&slots[start]!==order[0]&&slots[start+width-1]!==order[width-1])continue
+    // Charge 48 blocks (18 or 36 KiB) for an extra bufferSubData call.
+    // Only consider splitting when there is room for three such runs.
+    const penalty=48,middle=width>>1,quarter=width>>2
+    const split=!s.reset&&width>=3*penalty
+    let cost=width,from=0,to=0
+    // Try to line up either edge with a copy already on the GPU. For
+    // long spans, also try the three interior quarter points. Displaced
+    // and duplicate copies can leave stale offsets. Check the slots
+    // themselves before reusing any indices.
+    const at=s.locations
+    probes[0]=at[order[0]]
+    probes[1]=at[order[width-1]]-(width-1)
+    let n=2
+    if(split){
+      probes[n++]=at[order[middle]]-middle
+      probes[n++]=at[order[quarter]]-quarter
+      probes[n++]=at[order[width-quarter]]-(width-quarter)
+    }
+    if(other.resident){
+      probes[n++]=first
+      probes[n++]=last-first
+    }
+    trial:for(let i=0;i<n;i++){
+      const start=probes[i]
+      if(start<0||start>last)continue
+      for(let j=0;j<i;j++)if(probes[j]===start)continue trial
       let safe=true
       if(other.resident){
         const end=Math.min(right,start+width)
@@ -173,17 +196,35 @@ function packing(){
       let a=0,b=width
       while(a<b&&slots[start+a]===order[a])a++
       while(b>a&&slots[start+b-1]===order[b-1])b--
-      if(safe&&!keep||b-a<hi-lo){
+      let midLo=0,midHi=0,saved=0
+      if(split&&b-a>penalty)for(let j=0;j<3;j++){
+        const anchor=j===0?middle:j===1?quarter:width-quarter
+        if(anchor<=a||anchor>=b||anchor>=midLo&&anchor<midHi||slots[start+anchor]!==order[anchor])continue
+        let l=anchor,r=l+1
+        while(l>a&&slots[start+l-1]===order[l-1])l--
+        while(r<b&&slots[start+r]===order[r])r++
+        if(r-l>saved+penalty){midLo=l;midHi=r;saved=r-l-penalty}
+      }
+      if(safe&&!keep||b-a-saved<cost){
+        cost=b-a-saved;from=midLo;to=midHi
         lo=a;hi=b;first=start;keep=safe
         if(lo===hi)break
       }
     }
     if(!keep)other.resident=false
     if(lo<hi){
-      for(let i=lo;i<hi;i++)slots[first+i]=order[i]
+      for(let i=lo;i<hi;i++){
+        const key=order[i]
+        slots[first+i]=key
+        s.locations[key]=first+i
+      }
       s.packed=true
-      const begin=(first+lo)*span
       index.clearUpdateRanges()
+      if(to>from){
+        index.addUpdateRange((first+lo)*span,(from-lo)*span)
+        lo=to
+      }
+      const begin=(first+lo)*span
       if(!s.reset)index.addUpdateRange(begin,Math.min(index.count,(first+hi)*span)-begin)
       index.needsUpdate=true
       s.upload=index.version
@@ -291,7 +332,7 @@ export function clipSurfaces(renderer:WebGLRenderer,lens?:{readonly localContact
       const slots=n<65536?new Uint16Array(n):new Uint32Array(n)
       for(let i=0;i<n;i++)slots[i]=i
       s={array:index.array,position,version:position.version,source,upload:index.version,
-        select:blocks(index.array,position),eye:view(),shadow:view(),packed:false,owner,slots,reset,descriptor}
+        select:blocks(index.array,position),eye:view(),shadow:view(),packed:false,owner,slots,locations:slots.slice(),reset,descriptor}
       streams.set(index,s)
     }
     matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(o.matrixWorld)

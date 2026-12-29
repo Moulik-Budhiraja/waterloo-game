@@ -474,3 +474,64 @@ test('the same rig follows late limb, lens, bind and vertex changes between pass
   position.setX(2,-80);position.needsUpdate=true
   assert.ok(draw(mesh,eye))
 })
+
+test('a turn can change both edges of a terrain buffer without uploading the centre again',()=>{
+  const span=64*3,total=320*span
+  for(const Index of [Uint16BufferAttribute,Uint32BufferAttribute]){
+    const g=new BufferGeometry(),m=new MeshBasicMaterial(),mesh=new Mesh(g,m)
+    rigidSurface(m)
+    const positions=new Float32Array(3*total)
+    for(let i=0;i<total;i++){
+      const block=Math.floor(i/span)
+      const x=block<50?-4:block<100?4:block<250?0:block<285?-4:4
+      positions[3*i]=x+(i%3===1?.25:0)
+      positions[3*i+1]=i%3===2?.25:0
+    }
+    g.setAttribute('position',new Float32BufferAttribute(positions,3))
+    g.setIndex(new Index(Uint16Array.from({length:total},(_,i)=>i),1))
+    const original=g.index.array,eye=new OrthographicCamera(-7,1,2,-2,.1,10)
+    eye.position.z=5;eye.updateMatrixWorld()
+    let resident,interrupt=false
+    const updates=[]
+    const gl={createBuffer:()=>({}),bindBuffer(){},
+      bufferData(_,array){resident=array.slice()},
+      bufferSubData(_,offset,array,start=0,count=array.length){
+        if(interrupt&&count===35*span)throw Error('second range interrupted')
+        resident.set(array.subarray(start,start+count),offset/array.BYTES_PER_ELEMENT)
+        updates.push(count)
+      }}
+    let gpu=WebGLAttributes(gl)
+    const renderer={renderBufferDirect(c,s,geo){
+      gpu.update(geo.index,0x8893)
+      const {start,count}=geo.drawRange
+      return resident.slice(start,start+count)
+    }}
+    clipSurfaces(renderer)
+    function turn(right){
+      eye.left=right?-1:-7;eye.right=right?7:1;eye.updateProjectionMatrix()
+      const got=renderer.renderBufferDirect(eye,null,g,m,mesh,null)
+      assert.deepEqual(got,original.filter(i=>positions[3*i]>=eye.left&&positions[3*i]<=eye.right))
+      assert.strictEqual(g.index.array,original)
+      assert.equal(sourceVersion(g.index),0)
+    }
+    turn(false)
+    turn(true)
+    turn(true)
+    assert.deepEqual(updates,[50*span,35*span])
+    gpu=WebGLAttributes(gl)
+    turn(false)
+    turn(true)
+    assert.deepEqual(updates,[50*span,35*span,50*span,35*span])
+
+    // The first edge reached the GPU. The second one did not. Both
+    // the interrupted view and a later turn must still draw in order.
+    interrupt=true
+    assert.throws(()=>turn(false),/second range interrupted/)
+    assert.strictEqual(g.index.array,original)
+    interrupt=false
+    turn(false)
+    assert.equal(updates.at(-1),total)
+    turn(true)
+    assert.deepEqual(updates.slice(-2),[50*span,35*span])
+  }
+})
