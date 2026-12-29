@@ -28,6 +28,30 @@ async function setup(){
   const [buf]=await Promise.race([once(server.stdout,'data'),once(server,'exit').then(()=>{throw Error('Could not start the test server')})])
   return buf.toString().match(/http:.+\//)[0]+'?qa'
 }
+// Check the linked terrain variants even on GPUs that allow more than the
+// WebGL 2 minimum. Shader declarations alone include unused material maps.
+async function checkTerrainSamplers(page){
+  const variants=await page.evaluate(()=>{
+    const {renderer}=walk,gl=renderer.getContext()
+    const types=new Set([gl.SAMPLER_2D,gl.SAMPLER_3D,gl.SAMPLER_CUBE,gl.SAMPLER_2D_ARRAY,
+      gl.SAMPLER_2D_SHADOW,gl.SAMPLER_CUBE_SHADOW,gl.SAMPLER_2D_ARRAY_SHADOW,
+      gl.INT_SAMPLER_2D,gl.INT_SAMPLER_3D,gl.INT_SAMPLER_CUBE,gl.INT_SAMPLER_2D_ARRAY,
+      gl.UNSIGNED_INT_SAMPLER_2D,gl.UNSIGNED_INT_SAMPLER_3D,gl.UNSIGNED_INT_SAMPLER_CUBE,gl.UNSIGNED_INT_SAMPLER_2D_ARRAY])
+    const variants=[]
+    for(const {program} of renderer.info.programs){
+      if(!gl.getUniformLocation(program,'maskTex'))continue
+      const maps=[],n=gl.getProgramParameter(program,gl.ACTIVE_UNIFORMS)
+      for(let i=0;i<n;i++){
+        const {type,name,size}=gl.getActiveUniform(program,i)
+        if(types.has(type))maps.push(...Array(size).fill(name))
+      }
+      variants.push(maps)
+    }
+    return variants
+  })
+  assert.ok(variants.length,'No linked terrain shader at Arts Quad')
+  for(const maps of variants)assert.ok(maps.length<=16,'Terrain exceeds 16 texture units: '+maps.join(', '))
+}
 function instrument(page){
   page.on('pageerror',err=>failed.push(String(err)))
   page.on('response',r=>{if(r.status()>=400)failed.push(r.status()+' '+r.url())})
@@ -1112,6 +1136,7 @@ try{
   const url=testLive||await setup()
   browser=await chromium.launch({headless:true,channel:'chrome',args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist','--mute-audio']})
   const p=await open(url,1440,900)
+  if(!testLive)await checkTerrainSamplers(p)
   await forecast(p,false,screens,!!testLive)
   if(!testLive){await desktop(p);await lectureHall(p);await library(p);await tableTennis(p);await tableTennis(p,false,true)}
   else{

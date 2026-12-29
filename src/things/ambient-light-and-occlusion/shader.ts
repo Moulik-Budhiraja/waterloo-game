@@ -14,6 +14,9 @@ const layers=[['gravel','streetTex'],['earth','earthTex'],['cement','stoneTex']]
 export const substrateBytes=layers.length*4*(4*512*512-1)/3
 export function substrates(gfx:Graphics){
   const [first,...rest]=layers.map(([name])=>gfx.textures[name])
+  // The memory budget above assumes a 512-square mip chain per layer.
+  const image=first.image as HTMLImageElement
+  if(image?.width!==512||image.height!==512)throw Error('Mismatched ground layers')
   return surfaceLayers(first,...rest)
 }
 

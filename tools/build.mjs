@@ -113,7 +113,16 @@ async function build(out,view=false,verifyCopy){
   const worker='src/things/ambient-light-and-occlusion/worker.ts'
   if(existsSync(worker))entryPoints['assets/things/ambient-light-and-occlusion/worker']=worker
   await esbuild.build({plugins,define,preserveSymlinks,absWorkingDir:process.cwd(),entryPoints,bundle:true,external:['/assets/*'],minify:true,target:['es2022','safari16'],format:'esm',outdir:out,logLevel:'info',legalComments:'linked',sourcemap:false})
-  if(existsSync('tools/things/world-streaming/pack.mjs'))(await import('./things/world-streaming/pack.mjs')).pack(out)
+  if(existsSync('tools/things/world-streaming/pack.mjs')){
+    const {version}=(await import('./things/world-streaming/pack.mjs')).pack(out)
+    // Population and ground changes also change the world version. Bind the
+    // staged footprint pages to this build before compressing their JSON.
+    if(existsSync('src/things/building-classification/thing.ts')){
+      const {tiles}=JSON.parse(readFileSync(join(out,'assets/campus.json'),'utf8'))
+      const {packPages}=await import('./things/building-classification/pages.mjs')
+      packPages(out,version,tiles)
+    }
+  }
   if(existsSync("tools/things/navigation/pack.mjs"))(await import("./things/navigation/pack.mjs")).pack(out)
   const stamp=createHash('sha256').update(readFileSync(out+'/main.js')).update(readFileSync(out+'/main.css')).digest('hex').slice(0,12)
   writeFileSync(out+'/index.html',readFileSync('index.html','utf8').replaceAll('__BUILD__',stamp))
