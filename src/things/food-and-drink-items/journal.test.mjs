@@ -357,3 +357,21 @@ test('a filtered subscriber gets all three doses, one empty event and no second 
  off();off();service.dispose()
  assert.equal(service.dose(id,1),undefined)
 })
+
+for(const end of ['consumed','thrown'])test('a stolen drink stays marked stolen on inspection after it is '+end,()=>{
+ const a=start(),id=a.order('drink',undefined,true)
+ assert.equal(a.j.view('player',id).stolen,true)
+ if(end==='consumed'){
+  for(let i=0;i<3;i++)assert(a.bite())
+ }else{
+  assert(a.binding.launch())
+  assert(a.j.impact(id,{city:'Waterloo',room:'exterior',level:0,xyz:[1,0,1],q:[0,0,0,1],anchor:'lane'}))
+ }
+ const shell=a.j.readUnit(id).successor
+ for(const world of [a,start(a.save())]){
+  assert.equal(world.j.view('player',shell).stolen,true)
+  assert.equal(world.inventory.view('food-counter',shell).stolen,true)
+  assert.deepEqual(world.inventory.get(shell).thefts,[id])
+  assert.equal(world.inventory.get(shell).owner,'food-counter')
+ }
+})

@@ -143,7 +143,7 @@ export class Journal {
  }
  view(observer:string,id:string){
   const i=this.env.inventory,v=i.view(observer,id),u=this.readUnit(id)
-  if(v&&u)return freeze({...v,...snapshot(u),revision:i.get(id)!.revision,actions:v.actions.filter(a=>a!=='use'||edible(u))})
+  if(v&&u)return freeze({...snapshot(u),...v,revision:i.get(id)!.revision,actions:v.actions.filter(a=>a!=='use'||edible(u))})
  }
  dose(id:string,index:number){return this.disputed?undefined:this.doses.get(key(id,index))}
  active(){return this.disputed?[]:[...this.units.values()].filter(u=>!u.successor&&this.env.inventory.get(u.id)).sort((a,b)=>a.id<b.id?-1:1)}
@@ -222,7 +222,7 @@ export class Journal {
   delete shell.loss
   delete shell.recipient
   return [{kind:'retire',id:u.id,cause:encode({version:1,unit:end,...extra}),successors:[id]},
-   {kind:'issue',id,owner:v.owner,place,def:definition({version:1,unit:shell},'empty-'+r.form)}]
+   {kind:'issue',id,owner:v.owner,place,...(v.thefts?.length?{claims:v.thefts}:{}),def:definition({version:1,unit:shell},'empty-'+r.form)}]
  }
  bite(id:string,revision:number,actor:string,commit=this.env.save){
   const u=this.readUnit(id),v=this.env.inventory.get(id)
