@@ -1,3 +1,4 @@
+import {surfaceLayers} from '../../surface-layers.ts'
 import {leafUniforms} from './doors.ts'
 import {radiance} from './radiance.ts'
 import {receivers} from './receivers.ts'
@@ -7,32 +8,16 @@ import * as T from 'three'
 import type {Graphics} from '../../graphics.ts'
 import {width,height,cells,span,scale,step} from './atlas.ts'
 
-// Buildings, rooms and terrain share a single sampler for equal-size maps.
-// Keep independent texels, coordinates and mip chains. Entries are ordered
-// by array layer, not by the order materials are compiled.
-const layers=[['gravel','streetTex'],['earth','earthTex'],['cement','stoneTex'],
-  ['weave','clothTex'],['counter','tableTex'],['terrazzo','terrazzoTex']] as const
+// The finish array already supplies cloth, countertops and terrazzo to
+// every material. Only these three maps need layers for ambient light.
+const layers=[['gravel','streetTex'],['earth','earthTex'],['cement','stoneTex']] as const
 export const substrateBytes=layers.length*4*(4*512*512-1)/3
 export function substrates(gfx:Graphics){
-  const {gravel}=gfx.textures,images=layers.map(([name])=>gfx.textures[name].image)
-  const {width:w,height:h}=images[0]
-  if(w!==512||h!==512||images.some(img=>!img||img.width!==w||img.height!==h))throw Error('Mismatched ground layers')
-  const canvas=document.createElement('canvas')
-  canvas.width=w;canvas.height=h
-  const ctx=canvas.getContext('2d',{willReadFrequently:true})!
-  ctx.translate(0,h);ctx.scale(1,-1)
-  const pixels=new Uint8Array(4*images.length*w*h)
-  for(const [i,img] of images.entries()){
-    ctx.drawImage(img,0,0)
-    pixels.set(ctx.getImageData(0,0,w,h).data,i*w*h*4)
-  }
-  const texture=new T.DataArrayTexture(pixels,w,h,images.length)
-  texture.wrapS=texture.wrapT=T.RepeatWrapping
-  texture.colorSpace=gravel.colorSpace
-  texture.generateMipmaps=true
-  texture.minFilter=gravel.minFilter;texture.magFilter=gravel.magFilter
-  texture.anisotropy=gravel.anisotropy;texture.needsUpdate=true
-  return texture
+  const [first,...rest]=layers.map(([name])=>gfx.textures[name])
+  // The memory budget above assumes a 512-square mip chain per layer.
+  const image=first.image as HTMLImageElement
+  if(image?.width!==512||image.height!==512)throw Error('Mismatched ground layers')
+  return surfaceLayers(first,...rest)
 }
 
 export const response=`

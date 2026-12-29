@@ -2,9 +2,13 @@ import fs from 'node:fs'
 import {join} from 'node:path'
 import assert from 'node:assert/strict'
 import {hash,json} from '../placement-data/records.mjs'
-export const base='public/assets/things/building-classification/placements/footprints'
+const directory='assets/things/building-classification/placements/footprints'
+export const base='public/'+directory
 export function pages(root,version,keys,check=false){
- const dir=join(root,base),manifest=JSON.parse(fs.readFileSync(join(dir,'manifest.json')))
+ return packPages(join(root,'public'),version,keys,check)
+}
+export function packPages(out,version,keys,check=false){
+ const dir=join(out,directory),manifest=JSON.parse(fs.readFileSync(join(dir,'manifest.json')))
  assert(/^[a-f0-9]{64}$/.test(version))
  const refs=new Map(manifest.cells.map(c=>[c.x+'_'+c.z,c]))
  const path=join(dir,'pages')

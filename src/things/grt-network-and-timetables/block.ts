@@ -11,7 +11,10 @@ export type Block={
   opening:number,closing:number,quote:number|null,progress:number
 }
 function emit(b:Block,state:string,id?:string,reason?:string,c=b.calls[b.index]){
-  b.events.push({at:b.at,state,call:c.call,run:c.run,vehicle:b.vehicle,generation:b.generation,id,reason})
+  const event:Event={at:b.at,state,call:c.call,run:c.run,vehicle:b.vehicle,generation:b.generation}
+  if(id!==undefined)event.id=id
+  if(reason!==undefined)event.reason=reason
+  b.events.push(event)
 }
 export function stage(calls:Call[],vehicle:string,at:number,previous?:Call,work=0,capacity=40,aboard:string[]=[]){
   const first=calls[0]
@@ -42,7 +45,11 @@ export function queue(b:Block,r:Rider){
   if(!r.id||!Number.isSafeInteger(r.ready)||r.ready<b.at||b.aboard.includes(r.id)!==!!r.exit||
     b.active?.id===r.id||b.queue.some(q=>q.id===r.id)||b.events.some(e=>e.id===r.id&&e.state==='missed'))return false
   if(!b.admitting){miss(b,r,'closed');return false}
-  b.queue.push({...r})
+  // Queue entries become part of the save, including the rider mid-crossing.
+  const rider:Rider={id:r.id,ready:r.ready}
+  for(const k of ['exit','assisted','ramp','valid'] as const)if(r[k]!==undefined)rider[k]=r[k]
+  for(const k of ['support','to'] as const)if(r[k]!==undefined)rider[k]=r[k]
+  b.queue.push(rider)
   b.queue.sort((a,c)=>Number(!!c.exit)-Number(!!a.exit)||a.ready-c.ready||a.id.localeCompare(c.id))
   emit(b,'queued',r.id)
   return true

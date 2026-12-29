@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {directions,diffuse,integrate,contact} from '../src/things/ambient-light-and-occlusion/index.ts'
 import {hierarchy} from '../src/things/ambient-light-and-occlusion/trace.ts'
-import {bindMaterial,uniforms,substrateBytes} from '../src/things/ambient-light-and-occlusion/shader.ts'
+import {bindMaterial,uniforms,substrateBytes,substrates} from '../src/things/ambient-light-and-occlusion/shader.ts'
 import {Graphics} from '../src/graphics.ts'
 import {WorldFinishes} from '../src/things/material-library/world.ts'
 import {separation,moving} from '../src/things/ambient-light-and-occlusion/motion.ts'
@@ -74,8 +74,10 @@ test('pose bins forget the previous feet on the next draw',()=>{
   map.dispose()
 })
 test('exteriors, interiors and ground share substrate layers and retain the two-page memory budget',()=>{
-  assert.equal(substrateBytes,8388600)
+  assert.equal(substrateBytes,4194300)
   assert(2*width*height*8+substrateBytes<=32000000)
+  const large=new T.Texture({width:1024,height:1024})
+  assert.throws(()=>substrates({textures:{gravel:large,earth:large,cement:large}}),/Mismatched ground layers/)
   for(const active of [false,true])for(const kind of ['built','rooms','fields']){
     const finishes=new WorldFinishes(),gfx={textures:{},air:{uniforms:{}},followMask:{},finishes}
     const m=Graphics.prototype.material.call(gfx,kind==='fields'?{}:undefined,kind==='rooms'?{uniforms:{}}:undefined)
@@ -87,6 +89,10 @@ test('exteriors, interiors and ground share substrate layers and retain the two-
     }
     const original=compile(),release=bindMaterial(m,uniforms(),false),packed=compile()
     assert.match(packed,/uniform highp sampler2DArray ambientSoil;/)
+    // The other three surfaces share the finish array with bark, even
+    // without ambient light. Never duplicate those layers in ambientSoil.
+    for(let i=0;i<4;i++)assert(packed.includes(`texture(finishMaps,vec3(p,${i}.))`))
+    assert(!packed.includes('texture(ambientSoil,vec3(p,3.))'))
     const names=['streetTex','earthTex','stoneTex','clothTex','tableTex','terrazzoTex']
     for(const [i,name] of names.entries()){
       const call=`texture2D(${name},`
