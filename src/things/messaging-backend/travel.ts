@@ -45,7 +45,7 @@ export function travel(ctx:Context,r:Residents,position:NonNullable<Travel['posi
       {route:string,departure:number,arrival:number,destination:string}|undefined
     if(journey?.destination===s.point.key&&journey.departure>=t&&journey.arrival>=journey.departure)
       return {route:journey.route,duration:journey.arrival-journey.departure,freeAt:journey.departure}
-    const entry=quotes.get(key(actor,s)),b=body(actor)
+    const entry=quotes.get(key(actor,s)),b=available(actor)
     if(!b||entry?.duration===undefined)return
     const start=entry.request.start
     if(Math.hypot(b.x-start.x,b.z-start.z)>1)return
