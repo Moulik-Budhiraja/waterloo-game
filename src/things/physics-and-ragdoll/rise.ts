@@ -10,7 +10,7 @@ export function ease(t:number){const u=clamp(t,0,1);return u*u*(3-2*u)}
 const standing=1.74,low=.58,r=.29
 const filter={sensors:false,actors:false}
 export type Floor={p:V,support:Handle,velocity:V,normal:V}
-export type Site=Floor&{heading:number,feet:[number,number]}
+export type Site=Floor&{heading:number,feet:[number,number],palms?:[number,number]}
 export function ground(service:PhysicsService,p:V,above=.32,below=.35):Floor|undefined{
   const hit=service.ray([p.x,p.y+above,p.z],[p.x,p.y-below,p.z],filter)[0]
   if(!hit||hit.normal[1]<.65)return
@@ -55,6 +55,17 @@ export function findSite(s:PhysicsService,ctx:Context,origin:V,heading:number,se
 // The arms and crown can extend well past the eventual capsule. Check
 // the route between marked poses, on the same floor as the feet.
 export function riseClear(s:PhysicsService,site:Site,track:ReturnType<typeof riseTrack>,rig:Anatomy,expand=false){
+  // The brace lands well ahead of the shoes. Probe each palm at its own
+  // socket before checking the motion, since a step can split either pair.
+  const plant=track(site,expand?.18:.4,expand)
+  const offset=(side:string)=>{
+    const [bone,x,y,z]=rig.h.description.sockets['palm'+side]
+    const at=new V(x,y,z).applyMatrix4(plant[bone])
+    const floor=ground(s,new V(at.x,site.p.y,at.z),.17,.17)
+    const height=floor?floor.p.y-site.p.y:0
+    return Math.abs(height)<1e-8?0:height
+  }
+  site.palms=[offset('L'),offset('R')]
   let previous=track(site,0,expand)
   const centre=(pose:Pose,name:string)=>{
     const origin=point(pose[name])
@@ -148,14 +159,21 @@ function squat(h:Binding,start:Skeleton,site:Site,u:number){
 }
 // Fit the brace in chest space using animation's measured two-link reach.
 // The contact writer cannot run a competing gait or grip on a physical rig.
-function palms(h:Binding,l:Skeleton,weight:number){
+function palms(h:Binding,l:Skeleton,site:Site,weight:number){
   const local=worldPose(h,{...l,Actor:{p:new V(),q:yaw(0),s:new V(1,1,1)}})
   const inverse=local.Chest.clone().invert(),parent=l.Spine.q.clone().invert().multiply(l.Hips.q.clone().invert())
   for(const side of ['L','R']){
     const sign=side==='L'?-1:1,arm=l['Arm'+side],fore=l['Fore'+side],hand=l['Hand'+side]
-    const target=new V(sign*.245,.032,-.92).applyMatrix4(inverse).sub(arm.p)
+    const height=(site.palms?.[side==='L'?0:1]??0)/l.Actor.s.y
+    const target=new V(sign*.245,.032+height,-.92).applyMatrix4(inverse).sub(arm.p)
     const a=fore.p.length(),b=hand.p.length()
-    const {distance:d}=reach(a,b,target.length(),h.description.limits.elbow)
+    const distance=target.length(),{distance:d}=reach(a,b,distance,h.description.limits.elbow)
+    if(height<0&&distance>d){
+      // A lower step can put the wrist just beyond reach. Draw it toward
+      // the shoulder along that step instead of lifting it off the floor.
+      const up=new V(0,1,0).applyQuaternion(parent).normalize(),vertical=target.dot(up)
+      target.projectOnPlane(up).setLength(Math.sqrt(Math.max(0,d*d-vertical*vertical))).addScaledVector(up,vertical)
+    }
     const axis=target.normalize(),pole=new V(.38*sign,0,1).applyQuaternion(parent).projectOnPlane(axis).normalize()
     const x=(a*a+d*d-b*b)/(2*d)
     const elbow=axis.clone().multiplyScalar(x).addScaledVector(pole,Math.sqrt(Math.max(0,a*a-x*x)))
@@ -196,7 +214,8 @@ function aboveFloor(world:Pose,site:Site){
   let bottom=Infinity
   for(const [n,y,z] of [['Head',.30,0],['HandL',-.18,0],['HandR',-.18,0],
     ['FootL',-.094,-.2],['FootR',-.094,-.2],['FootL',-.094,.074],['FootR',-.094,.074]] as const)
-    bottom=Math.min(bottom,new V(0,y,z).applyMatrix4(world[n]).y)
+    bottom=Math.min(bottom,new V(0,y,z).applyMatrix4(world[n]).y-
+      (n==='Head'?0:(n.startsWith('Hand')?site.palms:site.feet)?.[n.endsWith('L')?0:1]??0))
   if(bottom<site.p.y)for(const m of Object.values(world))m.elements[13]+=site.p.y-bottom
   return world
 }
@@ -228,14 +247,14 @@ export function riseTrack(h:Binding,pose:Pose,side:'up'|'down',direction:number)
     if(expanding){
       // Gather the legs before extending. Direct interpolation from
       // prone drives a straight shin through the support at mid-rise.
-      if(time<.31)palms(h,stand,1-ease((time-.18)/.13))
+      if(time<.31)palms(h,stand,site,1-ease((time-.18)/.13))
       const l=time<.18?blend(start,stand,time/.18):stand
       l.Actor.p.copy(site.p)
       const world=worldPose(h,l)
       return time<.18?aboveFloor(world,site):world
     }
     if(time>=.4){
-      if(time<.57)palms(h,stand,1-ease((time-.4)/.17))
+      if(time<.57)palms(h,stand,site,1-ease((time-.4)/.17))
       return worldPose(h,stand)
     }
     const brace=neutral(h,start.Actor,site)
@@ -261,7 +280,7 @@ export function riseTrack(h:Binding,pose:Pose,side:'up'|'down',direction:number)
       turn.Actor.p.add(new V(direction*.12,0,0).applyQuaternion(turn.Actor.q))
       l=time<.1?blend(start,turn,time/.1):blend(turn,brace,(time-.1)/.1)
     }
-    if(time>.18)palms(h,l,ease((time-.18)/.15))
+    if(time>.18)palms(h,l,site,ease((time-.18)/.15))
     const world=worldPose(h,l)
     return aboveFloor(world,site)
   }

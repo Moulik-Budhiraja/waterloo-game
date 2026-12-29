@@ -108,14 +108,14 @@ export class Lens {
   exposure?:NearLens
   presentation?:Presentation
   mobile:boolean
-  constructor(renderer:T.WebGLRenderer,mobile:boolean,inside:{value:number},multisample=true){
+  constructor(renderer:T.WebGLRenderer,mobile:boolean,inside:{value:number}){
     this.mobile=mobile
     const geo=new T.BufferGeometry()
     geo.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3))
     this.screen=new T.WebGLRenderTarget(1,1,{
       depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType),
       colorSpace:T.SRGBColorSpace,
-      samples:multisample?Math.min(mobile?2:4,renderer.capabilities.maxSamples):0
+      samples:Math.min(mobile?2:4,renderer.capabilities.maxSamples)
     })
     this.screen.depthTexture!.minFilter=this.screen.depthTexture!.magFilter=T.NearestFilter
     const uniforms={
@@ -142,6 +142,15 @@ export class Lens {
     u.radius.value.set(1/this.occlusion.width,1/this.occlusion.height)
     u.baseImage.value=this.screen.texture
     u.zBuffer.value=this.screen.depthTexture
+  }
+  async warmLanding(renderer:T.WebGLRenderer,scene:T.Scene,cam:T.PerspectiveCamera,draw:()=>void){
+    const target=renderer.getRenderTarget()
+    renderer.setRenderTarget(this.screen)
+    try{draw()}finally{renderer.setRenderTarget(target)}
+    // The draw linked the visible materials with their ambient lighting.
+    // Compiling after those bindings are gone visits even hidden buildings
+    // and selects canvas variants. Only a direct canvas view uses them.
+    if(!this.enabled)await renderer.compileAsync(scene,cam)
   }
   draw(renderer:T.WebGLRenderer,scene:T.Scene,cam:T.PerspectiveCamera,output:T.WebGLRenderTarget|null=null){
     if(!this.size.x||!this.size.y)return

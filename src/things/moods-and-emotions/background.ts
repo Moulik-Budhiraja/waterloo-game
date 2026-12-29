@@ -94,9 +94,8 @@ export function period(c:Calendar,instant:number){
 }
 export type Exams={state:'none'|'revision'|'exams'|'eve'|'after',stress:number,ended?:number}
 export function exams(c:Calendar,id:string,instant:number,sittings?:(id:string,from:number,until:number)=>readonly Sitting[]|undefined,
-  p=period(c,instant)):Exams{
+  p=period(c,instant),at=(date:string,minute:number)=>c.resolve(date,minute)[0]):Exams{
   if(!p)return {state:'none',stress:0}
-  const at=(date:string,minute:number)=>c.resolve(date,minute)[0]
   const own=(days:readonly string[])=>[...sittings?.(id,at(days[0],0),at(days.at(-1)!,1439))??[]].sort((a,b)=>a.end-b.end)
   // The night before an exam can fall before the first exam day.
   const known=[...p.days?own(p.days):[],...p.next&&p.until===1?own(p.next):[]]

@@ -12,6 +12,7 @@ import {inspection} from './preview.ts'
 import {machine,type Printer} from './printer.ts'
 import {selectors} from './selector.ts'
 import {style} from './style.ts'
+import {copy} from '../localized-text-system/screen.ts'
 
 const owner='crafting-interface',actor='player',menu='designs'
 function setup(ctx:Context){
@@ -21,7 +22,7 @@ function setup(ctx:Context){
   const t:Words=(en,fr)=>document.documentElement.lang==='fr-CA'?fr:en
   const printer=ctx.get<Printer>('3d-printing')
   const running=(id:string)=>machine(c,printer,id,t)
-  const title=()=>t('Workbench','Établi')
+  const title=()=>copy('crafting-interface.menu.title')
   let session=0,revision=0,point:Inspection|undefined,panel:HTMLElement|undefined
   let selected='',method='',expanded='',query='',message='',signature='',review='',confirmed=false,painting=false
   let opener:(()=>void)|undefined
@@ -91,7 +92,7 @@ function setup(ctx:Context){
   }
   function snapshot(){
     const station=point!.station
-    const rows=catalogue(c,station,query,t('Unidentified design','Modèle non identifié'),pins,preview.handles(),document.documentElement.lang==='fr-CA')
+    const rows=catalogue(c,station,query,copy('crafting-interface.menu.unidentified'),pins,preview.handles(),document.documentElement.lang==='fr-CA')
     const row=rows.find(r=>r.key===selected)??rows[0]
     choose(row?.key??'')
     const current=row?.methods.find(p=>p.route===method)??row?.methods[0]
@@ -141,7 +142,7 @@ function setup(ctx:Context){
       const shown=ui.present(owner,menu,{revision:++revision,title:title(),items:[
         {id:'state',type:'heading',label:print.status},
         {id:'remaining',type:'text',label:print.detail},
-        {id:'cancel-job',label:t('Cancel job','Annuler le travail'),command:()=>{
+        {id:'cancel-job',label:copy('crafting-interface.job.cancel'),command:()=>{
           if(point!==at||!at.valid()||running(at.station)?.signature!==print.signature){close();return}
           close();c.cancel(print.job.id)
         }}],localize:()=>root=>{panel=root;root.classList.add('workbench')}})
@@ -155,7 +156,7 @@ function setup(ctx:Context){
     if(change==='changed'&&nextReview!==review)message=priorMethod&&current?reason('stale',t):''
     review=nextReview
     signature=key
-    const items:Item[]=[{id:'search',type:'field',label:t('Search designs','Rechercher un modèle'),value:query,
+    const items:Item[]=[{id:'search',type:'field',label:copy('crafting-interface.menu.search'),value:query,
       command:e=>{query=String(e.value??'');message='';paint('selection','search')}}]
     for(const adapter of events.adapters())if(adapter.inspect)items.push(...adapter.inspect(current?.product,enter))
     let section=''
@@ -163,12 +164,12 @@ function setup(ctx:Context){
     for(const r of rows){
       if(section!==r.section){
         section=r.section
-        items.push({id:'section-'+section,type:'heading',label:section==='Seen'?t('Seen','Déjà vu'):section==='Ready'?t('Ready','Prêt'):t('Missing','Manquant')})
+        items.push({id:'section-'+section,type:'heading',label:section==='Seen'?copy('crafting-interface.menu.seen'):section==='Ready'?copy('crafting-interface.menu.ready'):copy('crafting-interface.menu.missing')})
       }
-      items.push({id:rowId(r.key),label:r.name+(r.methods.length?'\n'+r.ready+' / '+r.methods.length+t(' ready',r.ready===1?' prêt':' prêts'):''),
+      items.push({id:rowId(r.key),label:r.name+(r.methods.length?'\n'+r.ready+' / '+r.methods.length+copy(r.ready===1?'crafting-interface.menu.single':'crafting-interface.menu.count'):''),
         command:()=>{choose(r.key);paint('selection',r.methods.length?methodId(r.methods.find(p=>p.route===method)?.route??r.methods[0].route):rowId(r.key))}})
     }
-    if(!rows.length)items.push({id:'empty',type:'text',label:t('No designs here','Aucun modèle ici')})
+    if(!rows.length)items.push({id:'empty',type:'text',label:copy('crafting-interface.menu.empty')})
     const summary=(item:Item)=>item.id==='tools'||item.id==='output'
     if(pair&&detail)items.push(...detail.items.filter(summary))
     const split=items.length
@@ -194,10 +195,10 @@ function setup(ctx:Context){
         }
         items.push(item)
       }
-      const hint=t('Choose a method','Choisissez une méthode')
+      const hint=copy('crafting-interface.menu.method')
       items.push({id:'start',label:confirmed||detail.problem?current.verb:current.verb+' · '+hint,
         disabled:!confirmed?hint:detail.problem,command:activate})
-      items.push({id:'back',label:t('Back to designs','Retour aux modèles'),feedback:'back',
+      items.push({id:'back',label:copy('crafting-interface.menu.back'),feedback:'back',
         command:()=>{
           if(opener){const back=opener;close();back();return}
           confirmed=false;expanded='';paint('selection',rowId(row.key))
@@ -220,7 +221,7 @@ function setup(ctx:Context){
           root.classList.add('workbench');root.classList.toggle('pair',pair)
           const list=root.querySelector<HTMLElement>('div.ui-list')!
           const input=list.querySelector('input')!
-          input.placeholder=t('Search','Recherche')
+          input.placeholder=copy('crafting-interface.menu.placeholder')
           if(pair&&!root.querySelector('.workbench-detail')){
             const aside=document.createElement('div')
             aside.className='ui-list workbench-detail'
@@ -270,7 +271,7 @@ function setup(ctx:Context){
     }
     const job=c.job(working)
     if(!job)return
-    const value=verb+(phase==='recover'&&jobStation&&c.station(jobStation)?.family==='3d-printer'&&c.machines(jobStation).some(j=>j.id===working)?t(' · Filament deposited',' · Filament déposé'):phase==='recover'?t(' · Recovery',' · Retour'):'')+' · '+job.remaining.toLocaleString(t('en-CA','fr-CA'),{minimumFractionDigits:1,maximumFractionDigits:1})+' s'
+    const value=verb+(phase==='recover'&&jobStation&&c.station(jobStation)?.family==='3d-printer'&&c.machines(jobStation).some(j=>j.id===working)?copy('crafting-interface.job.deposited'):phase==='recover'?copy('crafting-interface.job.recovery'):'')+' · '+job.remaining.toLocaleString(t('en-CA','fr-CA'),{minimumFractionDigits:1,maximumFractionDigits:1})+' s'
     if(progress===value)return
     progress=value
     ui.present(owner,'job',{title:value,revision:++revision,progress:job.progress})
@@ -281,7 +282,7 @@ function setup(ctx:Context){
     if(e.type==='started'&&e.route){
       working=e.job;phase=e.type;jobStation=e.station
       const [id,key]=JSON.parse(e.route)
-      verb=c.requirement(actor,e.route)?.known==='known'?c.result(id)?.routes.find(r=>r.id===key)?.verb??title():t('Trial','Essai')
+      verb=c.requirement(actor,e.route)?.known==='known'?c.result(id)?.routes.find(r=>r.id===key)?.verb??title():copy('crafting-interface.job.trial')
       verb=t(verb,verbs[verb]??verb)
       events.emit('started')
     }else if(e.job===working){

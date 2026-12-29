@@ -8,7 +8,7 @@ import {Approach} from './fleet-contact.ts'
 import {Person} from './people.ts'
 import {suspension} from './fleet-grade.ts'
 import * as T from 'three'
-import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
+import {loadCold} from './things/level-of-detail/cold.ts'
 import {local} from './geo.ts'
 import {actions,applyFleet,initial,settle,stops,value,type Stop,type State} from './fleet.ts'
 import type {CampusProps} from './site.ts'
@@ -17,9 +17,8 @@ import type {Walker} from './physics.ts'
 import {rolling,chassisShade} from './motors.ts'
 import {key,CityState} from './city-state.ts'
 export async function installFleet(site:CampusProps,motors:Motors,p:Walker,sellerModel:T.Group,wallet:CityState,watching:(x:number,y:number,z:number)=>boolean,minute:()=>number,camera:import('./camera.ts').Chase,avatar:Person,activity?:()=>import('./things/player-activity-state/index.ts').PlayerActivity|undefined){
-  const loader=new GLTFLoader()
   const names=['sedan','utility','hatch']
-  const [asset,{scene:packet},...visitors]=await Promise.all(['fleet','fleet-exchange',...names.map(n=>'visitor-'+n)].map(n=>loader.loadAsync('/assets/'+n+'.glb')))
+  const [asset,{scene:packet},...visitors]=await Promise.all(['fleet','fleet-exchange',...names.map(n=>'visitor-'+n)].map(n=>loadCold('/assets/'+n+'.glb')))
   const geometry=(asset.scene.getObjectByName('fleet') as T.Mesh).geometry
   const park=suspension(geometry,site.plan.terrain)
   rolling(geometry,0,false,1)

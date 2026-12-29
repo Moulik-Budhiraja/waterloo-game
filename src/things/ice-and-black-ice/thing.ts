@@ -21,16 +21,15 @@ const local=new WeakMap<object,ReturnType<typeof install>['qa']>()
 export const iceQA=(city:object)=>local.get(city)
 type Notice=({type:'changed'}|Event)&{id:string,revision:number,instant:number}
 type Reader=(request:Readonly<{instant:number,bounds:readonly number[]}>)=>readonly Row[]
-type FootingWeather=SurfaceWeather & {coating?(hit:Hit):{ice:number,snowDepthM:number}|null}
 type Force=Partial<Row>&{reserve?:number,roofC?:number,connected?:boolean,air?:Partial<Environment>,bare?:boolean,
   catchment?:number,roofA?:number,pin?:number|null}
 const E={x:165.0124,z:-371.311}
 
 function install(ctx:Context){
   const env=ctx.get<EnvironmentState>('environment-state'),clock=ctx.get<GameClock>('game-clock')
-  const weather=ctx.get<FootingWeather>('surface-weather-layer'),ground=ctx.get<Surfaces>('ground-surfaces')
+  const weather=ctx.get<SurfaceWeather>('surface-weather-layer'),ground=ctx.get<Surfaces>('ground-surfaces')
   const thermal=ctx.get<{film:typeof film}>('temperature-and-comfort')
-  const map=field(ctx.gfx.surfaceStage),surface=receivers(ground,weather)
+  const map=field(ctx.gfx.surfaceStage),surface=receivers(ground,weather,id)
   const road=cooling(ctx,ground),response=responses()
   let shade:boolean|undefined
   let air=env.current(),start=valid(ctx.saved)?ctx.saved as State:empty(air.instant),state=start
@@ -56,6 +55,10 @@ function install(ctx:Context){
     boundary:(x,z)=>{
       const k=key(x,z,ground.deck?.(x,z)?.level),c=state.cells[k]
       return c?k+'/'+c.I+'/'+c.T+'/'+c.L:state.films?k:String(air.ice)
+    },
+    iceFree(hit){
+      return !fixture&&!state.films?.some(f=>f.I)&&!lookup(hit.x,hit.z,hit.level,hit.part)?.I&&
+        weather.baseIceFree(id,hit)
     },
     sample(hit){
       // A foot needs the deposits at the exact contact, without a lighting pass.
@@ -117,7 +120,7 @@ function install(ctx:Context){
               if(!c)return null
               const result=fields(c,h.ice,h.wetness)
               return channel==='ice'?result.H:result.wetness
-            },{fullField:true}))
+            },{fullField:true,bareInRain:true,bare:(x,z,part)=>!enabled||!state.films&&!lookup(x,z,'ground',part)}))
           }catch(error){if(channel==='ice')throw error;report('wetness contributor unavailable')}
         }
         map.publish(state)
@@ -193,7 +196,7 @@ function install(ctx:Context){
     for(const [k,c] of Object.entries(next.cells)){
       const hit=ground.groundAt(c.x,c.z,c.level)
       if(hit&&hit.part!==c.part){next.drain+=(c.I+c.L)*c.area;delete next.cells[k]}
-      else if(hit)c.A=weather.sample(hit)?.A??0
+      else if(hit)c.A=weather.catchment(id,hit)?.A??0
     }
     // Keep measured depressions at the original approaches. Ordinary
     // surrounding paving now shares the city film instead of a fixed box.

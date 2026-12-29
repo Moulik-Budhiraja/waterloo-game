@@ -1,6 +1,6 @@
 import {Vector3 as V} from 'three'
 import {axes,check,clamp,cross,delta,vec} from './shapes.ts'
-import {angular,Body,dt,type State} from './body.ts'
+import {angular,Body,dt,spinFromMomentum,type State} from './body.ts'
 import {at,manifold,type Pair} from './collision.ts'
 
 export type Material={friction:number,restitution:number}
@@ -25,19 +25,59 @@ export function transfer(a:Body,b:Body,pointA:V,pointB:V,j:V){
   a.apply(j.clone().negate(),pointA)
 }
 export type Cache={normal:V,impulse:number,friction:V}
-export function constraints(pair:Pair,s:ReturnType<typeof at>,m:Material){
-  const {a,b,key}=pair,{n}=s
-  return manifold(pair,s).map(({point,id})=>{
-    const va=a.pointVelocity(point),vb=b.pointVelocity(point)
-    const relative=delta(va,vb),speed=relative.dot(n),closing=Math.max(0,speed)
-    const slip=relative.addScaledVector(n,-speed).length()
-    const K=k(a,point,n)+k(b,point,n)
+export type Contact={pair:Pair,point:V,n:V,armA:V,armB:V,imA:number,imB:number,
+  closing:number,K:number,rebound:number,key:string,mu:number,friction:V,impulse:number,warm:number,
+  incoming?:{va:V,vb:V,warmFriction:V,slip:number,energy:number}}
+export function constraints(pair:Pair,s:ReturnType<typeof at>,m:Material,report=true,rows:Contact[]=[],slots:Contact[]=[]){
+  const {a,b,witness}=pair,{n}=s
+  const keys=witness&&(witness.keys??=new Map())
+  const points=manifold(pair,s)
+  for(let i=0;i<points.length;i++){
+    const {point,id}=points[i]
+    const row=slots[rows.length]
+    const armA=(row?.armA??new V()).subVectors(point,a.p),armB=(row?.armB??new V()).subVectors(point,b.p)
+    const u=a.w,v=b.w
+    const ax=u.y*armA.z-u.z*armA.y+a.v.x,ay=u.z*armA.x-u.x*armA.z+a.v.y,az=u.x*armA.y-u.y*armA.x+a.v.z
+    const bx=v.y*armB.z-v.z*armB.y+b.v.x,by=v.z*armB.x-v.x*armB.z+b.v.y,bz=v.x*armB.y-v.y*armB.x+b.v.z
+    const x=ax-bx,y=ay-by,z=az-bz
+    const speed=x*n.x+y*n.y+z*n.z,closing=Math.max(0,speed)
+    const K=tangentK(a,armA,n,a.im)+tangentK(b,armB,n,b.im)
     const rebound=closing>=.5?closing*m.restitution:0
-    return {pair,point,n,va,vb,closing,slip,K,rebound,key:key+'/'+id,mu:m.friction,
-      friction:new V(),warmFriction:new V(),impulse:0,warm:0,energy:K?closing*closing/(2*K):0}
-  })
+    let key=keys?.get(id)
+    if(key===undefined){
+      key=pair.key+'/'+id
+      // Reuse common feature keys without retaining a hull's entire
+      // edge cross-product as it tumbles against another hull.
+      if(keys&&keys.size<32)keys.set(id,key)
+    }
+    // Ongoing supports still solve all twelve sweeps. Only a potential
+    // impact needs its original velocities after other rows have run.
+    const incoming=report?{va:new V(ax,ay,az),vb:new V(bx,by,bz),warmFriction:new V(),
+      slip:rel.set(x,y,z).addScaledVector(n,-speed).length(),energy:K?closing*closing/(2*K):0}:undefined
+    // The warm-start cache retains the normal and friction after the
+    // row is recycled. Give each new solve its own friction vector.
+    if(row){
+      row.pair=pair;row.point=point;row.n=n;row.imA=a.im;row.imB=b.im
+      row.closing=closing;row.K=K;row.rebound=rebound;row.key=key;row.mu=m.friction
+      row.friction=new V();row.impulse=row.warm=0;row.incoming=incoming
+      rows.push(row)
+    }else{
+      const fresh={pair,point,n,armA,armB,imA:a.im,imB:b.im,closing,K,rebound,key,mu:m.friction,
+        friction:new V(),impulse:0,warm:0,incoming}
+      slots[rows.length]=fresh
+      rows.push(fresh)
+    }
+  }
+  return rows
 }
-export type Contact=ReturnType<typeof constraints>[number]
+// A later contact can release the whole skeleton, changing other rows'
+// moment arms and inverse masses. From here through all twelve sweeps
+// only velocities and momentum change.
+export function prepareContact(c:Contact){
+  const {a,b}=c.pair
+  c.armA.subVectors(c.point,a.p);c.armB.subVectors(c.point,b.p)
+  c.imA=a.im;c.imB=b.im
+}
 // The resultant of a symmetric, closing face contact passes through both
 // centres. Start the iterations at that exact solution. A corner, a rotating
 // face or tangential approach still needs the general point solve.
@@ -45,7 +85,7 @@ export function centredFace(cs:Contact[]){
   if(cs.length!==4||cs.some(c=>c.pair!==cs[0].pair))return
   const {pair:{a,b},closing,n,rebound}=cs[0]
   if(!closing||a.group!=='car'||b.group!=='car'||a.w.lengthSq()+b.w.lengthSq()>1e-16||
-    cs.some(c=>c.slip>1e-8||Math.abs(c.closing-closing)>1e-8))return
+    cs.some(c=>c.incoming!.slip>1e-8||Math.abs(c.closing-closing)>1e-8))return
   const centre=new V()
   for(const c of cs)centre.addScaledVector(c.point,.25)
   for(const body of [a,b])if(delta(centre,body.p).projectOnPlane(n).lengthSq()>1e-16)return
@@ -57,49 +97,89 @@ export function warmStart(c:Contact,cache?:Cache){
   if(!cache||cache.normal.dot(c.n)<.99||c.closing>=.5||!c.K)return
   c.impulse=c.warm=cache.impulse
   c.friction.copy(cache.friction).projectOnPlane(c.n)
-  c.warmFriction.copy(c.friction)
-  transfer(c.pair.a,c.pair.b,c.point,c.point,c.friction.clone().addScaledVector(c.n,c.impulse))
+  c.incoming?.warmFriction.copy(c.friction)
+  const {a,b}=c.pair,j=work.copy(c.friction).addScaledVector(c.n,c.impulse)
+  if(c.imB){b.v.addScaledVector(j,c.imB);b.twist(rel.crossVectors(c.armB,j))}
+  if(c.imA){a.v.addScaledVector(j,-c.imA);a.twist(rel.crossVectors(j,c.armA))}
 }
 // Contact rows are solved serially. Reuse scratch vectors in the twelve
 // sweeps without retaining mutable references in the cache or event.
-const rel=new V(),va=new V(),vb=new V(),armA=new V(),armB=new V(),work=new V(),opposite=new V()
-function relative(a:Body,b:Body){
-  va.crossVectors(a.w,armA).add(a.v)
-  vb.crossVectors(b.w,armB).add(b.v)
-  return rel.subVectors(va,vb)
+const rel=new V(),work=new V()
+function tangentK(b:Body,arm:V,n:V,im:number){
+  if(!im)return 0
+  const x=arm.y*n.z-arm.z*n.y,y=arm.z*n.x-arm.x*n.z,z=arm.x*n.y-arm.y*n.x
+  const e=b.inverse.elements
+  return im+(x*(e[0]*x+e[3]*y+e[6]*z)+y*(e[1]*x+e[4]*y+e[7]*z)+z*(e[2]*x+e[5]*y+e[8]*z))
 }
-function push(a:Body,b:Body,v:V){
-  if(b.im){
-    b.v.addScaledVector(v,b.im)
-    b.twist(opposite.crossVectors(armB,v))
+export function solve(c:Contact){if(c.K)solveRows([c],0)}
+// Consecutive contacts often share the first body. Keep its velocity
+// and momentum in locals until another body takes its place. Apply each
+// impulse to the other side immediately and flush both before any joint.
+export function solveRows(rows:Contact[],first:number,count=1){
+  if(!rows.length)return
+  let a=rows[first&1?rows.length-1:0].pair.a,e=a.inverse.elements
+  let {x:vx,y:vy,z:vz}=a.v,{x:wx,y:wy,z:wz}=a.w,{x:mx,y:my,z:mz}=a.momentum
+  for(let i=first;i<first+count;i++)for(let j=0;j<rows.length;j++){
+    const c=rows[i&1?rows.length-1-j:j]
+    if(!c.K)continue
+    if(a!==c.pair.a){
+      a.v.set(vx,vy,vz);a.momentum.set(mx,my,mz);a.w.set(wx,wy,wz)
+      a=c.pair.a;e=a.inverse.elements
+      vx=a.v.x;vy=a.v.y;vz=a.v.z
+      wx=a.w.x;wy=a.w.y;wz=a.w.z
+      mx=a.momentum.x;my=a.momentum.y;mz=a.momentum.z
+    }
+    const b=c.pair.b,{n,armA:r,armB:s,friction:f}=c
+    const dynamic=b.mode!=='static'
+    // The friction pass sees the velocity after the normal impulse.
+    for(let pass=0;pass<2;pass++){
+      if(pass&&!c.mu)break
+      let x=wy*r.z-wz*r.y+vx,y=wz*r.x-wx*r.z+vy,z=wx*r.y-wy*r.x+vz
+      if(dynamic){
+        x-=b.w.y*s.z-b.w.z*s.y+b.v.x
+        y-=b.w.z*s.x-b.w.x*s.z+b.v.y
+        z-=b.w.x*s.y-b.w.y*s.x+b.v.z
+      }
+      let dx:number,dy:number,dz:number
+      if(!pass){
+        const speed=x*n.x+y*n.y+z*n.z
+        const next=Math.max(0,c.impulse+(speed+c.rebound)/c.K)
+        const previous=c.impulse
+        c.impulse=next
+        if(next===previous)continue
+        const scale=next-previous
+        dx=n.x*scale;dy=n.y*scale;dz=n.z*scale
+      }else{
+        const d=(n.x*x+n.y*y+n.z*z)/n.lengthSq()
+        x-=n.x*d;y-=n.y*d;z-=n.z*d
+        const length=Math.sqrt(x*x+y*y+z*z)
+        if(length<1e-12)break
+        const scale=1/length
+        x*=scale;y*=scale;z*=scale
+        const ax=r.y*z-r.z*y,ay=r.z*x-r.x*z,az=r.x*y-r.y*x
+        let K=c.imA?c.imA+(ax*(e[0]*ax+e[3]*ay+e[6]*az)+ay*(e[1]*ax+e[4]*ay+e[7]*az)+az*(e[2]*ax+e[5]*ay+e[8]*az)):0
+        if(c.imB)K+=tangentK(b,s,rel.set(x,y,z),c.imB)
+        const change=length/K
+        x=f.x+x*change;y=f.y+y*change;z=f.z+z*change
+        // Preserve the separate normalization and Coulomb clamp.
+        const size=Math.sqrt(x*x+y*y+z*z),unit=1/(size||1),force=Math.max(0,Math.min(c.mu*c.impulse,size))
+        x=x*unit*force;y=y*unit*force;z=z*unit*force
+        dx=x-f.x;dy=y-f.y;dz=z-f.z;f.set(x,y,z)
+      }
+      if(c.imB){
+        const {v,momentum:m}=b
+        v.x+=dx*c.imB;v.y+=dy*c.imB;v.z+=dz*c.imB
+        m.x+=s.y*dz-s.z*dy;m.y+=s.z*dx-s.x*dz;m.z+=s.x*dy-s.y*dx
+        spinFromMomentum(b)
+      }
+      if(c.imA){
+        vx-=dx*c.imA;vy-=dy*c.imA;vz-=dz*c.imA
+        mx+=dy*r.z-dz*r.y;my+=dz*r.x-dx*r.z;mz+=dx*r.y-dy*r.x
+        wx=e[0]*mx+e[3]*my+e[6]*mz;wy=e[1]*mx+e[4]*my+e[7]*mz;wz=e[2]*mx+e[5]*my+e[8]*mz
+      }
+    }
   }
-  if(a.im){
-    a.v.addScaledVector(v,-a.im)
-    a.twist(opposite.crossVectors(v,armA))
-  }
-}
-function tangentK(b:Body,arm:V,n:V){
-  if(!b.im)return 0
-  work.crossVectors(arm,n)
-  return b.im+work.dot(opposite.copy(work).applyMatrix3(b.inverse))
-}
-export function solve(c:Contact){
-  if(!c.K)return
-  const {a,b}=c.pair,{point,n}=c
-  armA.subVectors(point,a.p);armB.subVectors(point,b.p)
-  const speed=relative(a,b).dot(n)
-  const next=Math.max(0,c.impulse+(speed+c.rebound)/c.K)
-  if(next!==c.impulse)push(a,b,work.copy(n).multiplyScalar(next-c.impulse))
-  c.impulse=next
-  if(!c.mu)return
-  const slip=relative(a,b).projectOnPlane(n),length=slip.length()
-  if(length<1e-12)return
-  slip.divideScalar(length)
-  const K=tangentK(a,armA,slip)+tangentK(b,armB,slip)
-  const tangent=work.copy(c.friction).addScaledVector(slip,length/K)
-  tangent.clampLength(0,c.mu*next)
-  push(a,b,rel.subVectors(tangent,c.friction))
-  c.friction.copy(tangent)
+  a.v.set(vx,vy,vz);a.momentum.set(mx,my,mz);a.w.set(wx,wy,wz)
 }
 export function separate(p:Pair,initial=false){
   const {a,b,witness:w}=p
@@ -109,7 +189,7 @@ export function separate(p:Pair,initial=false){
     const {n,gap}=w.result
     if(gap+work.subVectors(b.p,w.pb).dot(n)-work.subVectors(a.p,w.pa).dot(n)>=-.001)return
   }
-  const {gap,n}=at(p),sum=a.im+b.im
+  const {gap,n}=at(p,0,!initial),sum=a.im+b.im
   if(!sum||gap>=0)return
   const distance=initial?-gap:Math.min(.005,Math.max(0,-gap-.001)*.25)
   a.p.addScaledVector(n,-distance*a.im/sum)

@@ -1,7 +1,8 @@
 import type {WebGLRenderer} from 'three'
 import {reduced} from '../../motion.ts'
 import type {Item} from '../ui-framework/index.ts'
-import type {Words} from './bill.ts'
+import type {StaticKey} from '../localized-text-system/index.ts'
+import {wordsFor,type Words} from './bill.ts'
 import {assets,load,release,stage} from './model.ts'
 import {turn} from './turn.ts'
 
@@ -45,6 +46,10 @@ export function inspection(renderer:WebGLRenderer|undefined,t:Words,refresh:()=>
   }
   function tick(dt:number){
     if(!mount?.isConnected||document.hidden||!(dt>0))return
+    if(pose.motion(reduced()))syncLabel()
+    // A still preview keeps its canvas. Only loading and rotation need a
+    // visibility check, which can force layout after the HUD changes.
+    if(!active&&(!display||typeof key!=='string'||!pose.playing()))return
     const rect=mount.getBoundingClientRect(),pane=mount.parentElement!.getBoundingClientRect()
     if(!rect.width||rect.top>=pane.bottom||rect.bottom<=pane.top)return
     if(active){
@@ -56,24 +61,26 @@ export function inspection(renderer:WebGLRenderer|undefined,t:Words,refresh:()=>
       try{display.draw(pose.angle(),finish)}catch{fail()}
     }
   }
-  function playLabel(){return pose.playing()?t('Pause','Pause'):t('Play','Lecture')}
+  const words=(key:StaticKey)=>wordsFor(t)(key)
+  function playLabel(){return pose.playing()?words('crafting-interface.preview.pause'):words('crafting-interface.preview.play')}
   function syncLabel(){
     const button=mount?.parentElement?.querySelector<HTMLButtonElement>('[data-control=play]')
     const label=playLabel()
     if(button&&button.textContent!==label){button.textContent=label;button.setAttribute('aria-label',label)}
   }
   function controls():Item[]{
-    if(failed)return [{id:'error',type:'text',label:t('Preview unavailable','Aperçu indisponible')},
-      {id:'retry',label:t('Retry','Réessayer'),command:()=>{void begin();refresh()}}]
+    if(failed)return [{id:'error',type:'text',label:words('crafting-interface.preview.unavailable')},
+      {id:'retry',label:words('crafting-interface.preview.retry'),command:()=>{void begin();refresh()}}]
     if(typeof key!=='string')return []
     const side=(id:string,label:string,dir:-1|0|1):Item=>({id,label,command:()=>{
-      pose.command(dir)
+      const stopped=pose.motion(reduced())
+      if(!stopped||dir)pose.command(dir)
       try{display?.draw(pose.angle(),finish)}catch{fail();return}
       syncLabel()
     }})
-    return [side('previous',t('Previous side','Côté précédent'),-1),
+    return [side('previous',words('crafting-interface.preview.previous'),-1),
       side('play',playLabel(),0),
-      side('next',t('Next side','Côté suivant'),1)]
+      side('next',words('crafting-interface.preview.next'),1)]
   }
   return {
     reset(){select();library=assets();mount=undefined},
@@ -84,11 +91,11 @@ export function inspection(renderer:WebGLRenderer|undefined,t:Words,refresh:()=>
       try{display?.draw(pose.angle(),finish)}catch{stop();failed=true}
       return key?controls():[]
     },
-    preview(label:string){
+    preview(productName:string){
       if(!key||failed)return
       return (node:HTMLElement)=>{
         mount=node
-        node.setAttribute('role','img');node.setAttribute('aria-label',label)
+        node.setAttribute('role','img');node.setAttribute('aria-label',productName)
         if(display)node.replaceChildren(display.canvas)
         return ()=>{if(mount===node)mount=undefined}
       }

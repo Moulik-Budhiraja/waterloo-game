@@ -52,9 +52,9 @@ export function avDesk(r:Room,x:number,z:number,a:number,w:number,y=0,light=true
 
 // The projection roll fits above a writing surface. The screen sits
 // ahead of the marker trough, so slides never clip through that surface.
-export function roll(r:Room,name:string,x:number,z:number,a:number,w:number,h:number,y:number,ceiling:number,control:Pt,base=0,idle=chalk,twin=false,retract=false){
+export function roll(r:Room,name:string,x:number,z:number,a:number,w:number,h:number,y:number,ceiling:number,control:Pt,base=0,idle=chalk,twin=false,retract=false,output?:{available:boolean,sync?:()=>void}){
   const {m}=r
-  presentation(r,x,z,a,w,y,h,control,base,undefined,[],{retract})
+  presentation(r,x,z,a,w,y,h,control,base,undefined,[],{retract,output})
   r.screens[r.screens.length-1].owner=name
   r.block(x,z,w+.224,.144,a,y+h/2+.176)
   m.frame(x,0,z,a,()=>{

@@ -238,7 +238,7 @@ export function fixture(ctx:Context,service:ExteriorDoors){
   }
   function inspect(){
     const {bank,model,sound}=current()
-    const vehicle=service.solver.states().find(s=>s.owner==='home-test'&&s.id==='car')
+    const vehicle=service.solver.states('home-test').find(s=>s.id==='car')
     const winner=controls.arbitration?.service.current().interact
     const [u,v]=local(0,0,-bank.frame.yaw,p.x-bank.frame.x,p.z-bank.frame.z)
     const op=bank.operator,legacy=bank.assembly.cut.legacy
@@ -248,7 +248,7 @@ export function fixture(ctx:Context,service:ExteriorDoors){
         children:shop.parts![0].children.length,yaw:shop.parts![0].rotation.y-shop.yaw,q:shop.open,prints:+!!shop.notice},
       owner:handling.read(bank.named('main')!.m.key)?.owner??null,parts:bank.parts(bank.named('main')!.m.key),
       audio:sound.stats(),frame:bank.frame,feet:[p.x,p.y,p.z],u,v,grounded:p.grounded,offer:winner?.key??null,control:winner?.label??null,
-      bodies:service.solver.states().filter(s=>s.owner===id).length,draws:model.draws,
+      bodies:service.solver.states(id).length,draws:model.draws,
       triangles:bank.leaves.reduce((n,p)=>n+p.m.triangles,0),events:bank.operator?events.slice(-24):events.slice(),
       hp:bank.damage?.materials.model.hp,
       leaves:Object.fromEntries(bank.leaves.map(({m,q,revision,locked,target,blocked,hold,breached,jammed,detached,mass})=>[m.name,
@@ -477,7 +477,7 @@ export function fixture(ctx:Context,service:ExteriorDoors){
         grid:!!physics.homeDoors?.blocked(x,frame.y+.14,z,.29,1.56)}
     },
     shell:()=>current().model.parent.children.filter(o=>o.name.startsWith(id+'/')),
-    registrations:()=>({bodies:service.solver.states().filter(s=>s.owner===id).length,banks:service.live().length,
+    registrations:()=>({bodies:service.solver.states(id).length,banks:service.live().length,
       providers:controls.arbitration?.service.registered??0,kit:kitRegistrations,applied:kitRows.size})
   }
   win.exteriorDoorsQA=api

@@ -8,6 +8,7 @@ export async function population({ctx,renderer}:Environment){
   const scene=new Scene(),free:(()=>void)[]=[],levels=[]
   const before=renderer.getRenderTarget(),auto=renderer.info.autoReset
   const target=new WebGLRenderTarget(256,160)
+  const submitted=new Set<string>()
   let calls=0,triangles=0,bytes=0,count=0
   try{
     for(const [model,copies] of [['plate',[8,24,96]],['panel',[2,6,16]]] as const){
@@ -27,6 +28,9 @@ export async function population({ctx,renderer}:Environment){
           const mesh=new InstancedMesh(o.geometry,o.material,n)
           free.push(()=>mesh.dispose())
           mesh.frustumCulled=false
+          mesh.onAfterRender=()=>{
+            for(let k=0;k<mesh.count;k++)submitted.add(model+'/'+i+'/'+k)
+          }
           for(let k=0;k<n;k++){
             const m=new Matrix4().makeTranslation((k%16-8)*.31,(Math.floor(k/16)-4)*.17,-4-i)
             mesh.setMatrixAt(k,m.premultiply(ctx.camera.matrixWorld).multiply(o.matrixWorld))
@@ -42,7 +46,7 @@ export async function population({ctx,renderer}:Environment){
     renderer.setRenderTarget(target)
     renderer.render(scene,ctx.camera)
     const info=renderer.info.render
-    return {count,calls,triangles,bytes,levels,actual:{calls:info.calls,triangles:info.triangles}}
+    return {ids:[...submitted],count,calls,triangles,bytes,levels,actual:{calls:info.calls,triangles:info.triangles}}
   }finally{
     renderer.setRenderTarget(before)
     renderer.info.autoReset=auto

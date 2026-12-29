@@ -14,7 +14,7 @@ export class CitySkyline {
   private mesh?:T.Mesh
   private source=new Uint32Array()
   constructor(plan:Plan,gfx:Graphics,group:T.Group){
-    const m=new Batch()
+    const m=new Batch(true)
     for(const l of plan.layouts){
       const {b}=l
       if(b.ref==='CSB'){
@@ -31,6 +31,7 @@ export class CitySkyline {
     }
     if(!m.indices.length)return
     this.mesh=m.mesh(gfx.walls,false)
+    m.discardVertices()
     const g=this.mesh.geometry
     this.source=new Uint32Array(m.indices)
     g.index!.setUsage(T.DynamicDrawUsage)

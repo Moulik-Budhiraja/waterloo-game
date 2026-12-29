@@ -1,7 +1,8 @@
 import {steering} from './things/vehicle-handling-physics/steering.ts'
 import {mask,intact,parkedLights,filterLights,writeMask,paneCut,bumperCut} from './things/vehicle-framework/projection.ts'
 import * as T from 'three'
-import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
+import {instanceRows} from './instance-updates.ts'
+import {loadCold} from './things/level-of-detail/cold.ts'
 import type {Driver} from './traffic.ts'
 import type {Car} from './stalls.ts'
 import {Batch} from './mesh.ts'
@@ -10,11 +11,29 @@ import {URL_BASE} from './graphics.ts'
 import {fleets} from './things/surface-weather-layer/vehicles.ts'
 import type {Ground} from './height.ts'
 import {Beams} from './streets-beams.ts'
+import type {Air} from './horizon.ts'
+import type {reflectedPeople} from './vehicle-reflections.ts'
+
+type Sky=NonNullable<Air['vehicleSky']>
+function drift(a:readonly number[],b:readonly number[]){
+  return (a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2
+}
+
+// Compare with the last completed cube, never with the preceding frame.
+// At 256 pixels per face a second of ordinary sky motion shifts a highlight
+// by less than 0.02 pixels. Weather fronts interpolate every tick. Limit
+// drift in cloud cover and relative visibility against the captured sky,
+// with no tolerance on a paused clock, flash or provider change.
+function sameSky(a:Sky|undefined,b:Sky|undefined){
+  return a&&b&&a.state===b.state&&b.instant>=a.instant&&b.instant-a.instant<1000&&
+    (a.cloud===b.cloud&&a.visibility===b.visibility||b.instant>a.instant&&
+      Math.abs(a.cloud-b.cloud)<.0002&&Math.abs(a.visibility-b.visibility)<.00025*Math.min(a.visibility,b.visibility))&&
+    drift(a.sun,b.sun)<1e-8&&drift(a.moon,b.moon)<1e-8&&Math.abs(a.phase-b.phase)<1e-5
+}
 
 export async function motorModels(){
-  const loader=new GLTFLoader()
   return Promise.all(['sedan','utility','hatch','sport'].map(async name=>{
-    const asset=await loader.loadAsync(URL_BASE+name+'.glb')
+    const asset=await loadCold(URL_BASE+name+'.glb')
     return (asset.scene.getObjectByName(name) as T.Mesh).geometry as T.BufferGeometry
   }))
 }
@@ -100,9 +119,11 @@ function clearCoat(reflection:T.Texture,night:{value:number},rain:{value:number}
               // Night tails and brake lights occupy the red lenses. The
               // white front strips switch from DRL to a brighter low beam.
               #ifdef NIGHT_LIGHTS
-              vec3 front=nightLens(wp,4,.85).rgb*smoothstep(.18,.56,diffuseColor.b)*2.88;
-              vec3 back=nightLens(wp,5,.85).rgb*3.137;
-              outgoingLight+=enabled*mix(front,back,lamps.y)+3.38*lamps.w*nightLens(wp,6,.85).rgb;
+              vec3 head,tail;
+              vec3 indicator=nightLenses(wp,6,.85,.85,head,tail).rgb;
+              vec3 front=head*smoothstep(.18,.56,diffuseColor.b)*2.88;
+              vec3 back=tail*3.137;
+              outgoingLight+=enabled*mix(front,back,lamps.y)+3.38*lamps.w*indicator;
               #else
               float low=max(overrideLow,max(smoothstep(.03,.67,night),smoothstep(.13,.73,coating)));
               float white=smoothstep(.18,.56,diffuseColor.b);
@@ -136,7 +157,23 @@ export function chassisShade(n:number){
   mesh.renderOrder=1;mesh.frustumCulled=false
   return mesh
 }
+// Distant cars use RGB. Drop the redundant fourth channel on opaque
+// traffic, fleet and visitor models so they all use the same paint program.
+function opaquePaint(g:T.BufferGeometry){
+  const c=g.attributes.color
+  if(!(c instanceof T.BufferAttribute)||c.itemSize!==4||!c.normalized||
+     !(c.array instanceof Uint16Array)||g.morphAttributes.color)return
+  const rgba=c.array
+  for(let i=3;i<rgba.length;i+=4)if(rgba[i]!==65535)return
+  const rgb=new Uint16Array(c.count*3)
+  for(let i=0,j=0;i<rgba.length;i+=4){
+    rgb[j++]=rgba[i];rgb[j++]=rgba[i+1];rgb[j++]=rgba[i+2]
+  }
+  g.setAttribute('color',new T.BufferAttribute(rgb,3,true))
+}
+
 export function rolling(g:T.BufferGeometry,k:number,moving:boolean,n:number){
+  opaquePaint(g)
   const vertices=g.getAttribute('position'),type=g.getAttribute('_surface')
   const radius=[.337,.375,.323,.349][k],axle=[1.408,1.447,1.284,1.404][k]
   const coords=new T.BufferAttribute(new Float32Array(vertices.count*2),2)
@@ -161,6 +198,26 @@ export function rolling(g:T.BufferGeometry,k:number,moving:boolean,n:number){
   g.setAttribute('_travel',new T.InstancedBufferAttribute(new Float32Array(n*4),4).setUsage(T.DynamicDrawUsage))
   return values
 }
+
+function publish(m:T.InstancedMesh){
+  const {instanceMatrix,instanceColor,count}=m
+  instanceMatrix.needsUpdate=true
+  instanceRows(instanceMatrix,count)
+  if(instanceColor){
+    instanceColor.needsUpdate=true
+    instanceRows(instanceColor,count)
+  }
+  // Contact shadows only carry transforms. Glass shares the body's
+  // matrix and condition, so it needs no separate upload.
+  const a=m.geometry.attributes
+  if(a._cruise){
+    instanceRows(a._cruise,count)
+    instanceRows(a._condition,count)
+    instanceRows(a._steer,count)
+    instanceRows(a._travel,count)
+  }
+}
+
 export type RoadCar=Pick<Driver,'build'|'suspension'|'matrix'|'body'|'coat'|'x'|'y'|'z'|'rx'|'rz'|'half'|'forward'|'gap'|'brake'|'wheel'|'priority'|'blinker'>
 export class Motors {
   group=new T.Group()
@@ -302,9 +359,7 @@ export class Motors {
     }
     for(const m of [...this.bins,this.shade]){
       m.visible=m.count>0
-      if(!m.visible)continue
-      m.instanceMatrix.needsUpdate=true
-      if(m.instanceColor)m.instanceColor.needsUpdate=true
+      if(m.visible)publish(m)
     }
     this.group.visible=many.length>0
     if(many.length&&(this.moved||Math.hypot(x-this.anchor.x,z-this.anchor.z)>(this.near?39:125))) {
@@ -315,7 +370,7 @@ export class Motors {
     }
   }
   drive(cars:RoadCar[],x:number,z:number,time:number,population:RoadCar[]=cars){
-    // Rows below parked[i] are uploaded only on a spatial refresh.
+    // Rows below parked[i] are written only on a spatial refresh.
     this.shade.count=this.shadows
     const beams=this.beams
     beams?.begin(this.night.value,this.rain.value)
@@ -354,15 +409,15 @@ export class Motors {
     for(const [i,g] of this.panes.entries())g.count=this.bins[i].count
     beams?.finish()
     this.shade.visible=!!this.shade.count
-    if(this.shade.count>this.shadows)this.shade.instanceMatrix.needsUpdate=true
+    if(this.shade.count>this.shadows)publish(this.shade)
     let active=false
     for(let i=0;i<8;i++){
       const b=this.bins[i]
       b.visible=b.count>0
       if(b.count<=this.parked[i])continue
       active=true
-      b.instanceMatrix.needsUpdate=this.state[i].needsUpdate=true
-      if(b.instanceColor)b.instanceColor.needsUpdate=true
+      this.state[i].needsUpdate=true
+      publish(b)
     }
     if(active&&(!this.group.visible&&this.moved||Math.hypot(x-this.anchor.x,z-this.anchor.z)>74)){
       const d=cars[0]
@@ -371,21 +426,31 @@ export class Motors {
     this.group.visible=active||this.parked.some(n=>n>0)
   }
   private reflected=''
-  reflect(renderer:T.WebGLRenderer,scene:T.Scene,air?:import('./horizon.ts').Air){
+  private skyAtCapture?:Sky
+  reflect(renderer:T.WebGLRenderer,scene:T.Scene,air?:Air,capture?:(draw:()=>void)=>void,people?:ReturnType<typeof reflectedPeople>){
     const skyKey=air?.reflectionKey??''
-    if(!this.moved&&this.reflected===skyKey)return
+    const sky=air?.vehicleSky
     if(!this.group.visible&&!skyKey)return
+    const scheduled=this.moved||this.reflected!==skyKey&&!sameSky(this.skyAtCapture,sky)
+    const dirty=people?.changed(scheduled)
+    const full=scheduled||dirty==='full'
+    if(!full&&!dirty)return
     const visible=this.group.visible
     this.group.visible=false
     const auto=renderer.shadowMap.autoUpdate
     renderer.shadowMap.autoUpdate=false
-    const render=()=>this.sky.update(renderer,scene)
+    const update=()=>people?people.snapshot(renderer):this.sky.update(renderer,scene)
+    const render=!full?()=>people!.draw(renderer):capture?()=>capture(update):update
+    this.moved=true
     try{
       if(air?.reflectionPass)air.reflectionPass(this.sky.position,render)
       else render()
     }
     finally{renderer.shadowMap.autoUpdate=auto;this.group.visible=visible}
-    this.reflected=skyKey
+    if(full){
+      this.reflected=skyKey
+      this.skyAtCapture=sky
+    }
     this.moved=false
   }
 }

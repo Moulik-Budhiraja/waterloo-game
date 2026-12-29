@@ -85,7 +85,11 @@ export function shell(layout:Layout,model:Model,d:Panel){
     leaves:[],layout,model,panel:d,edge:outlet?.edge??layout.doors[index]?.edge,
     gate:index>=0?'door:'+building+':'+index:undefined,mask:i=>entry+'/'+i,
     pane:i=>d.parts?.[i].children[1],draw(l,i){
-      const obj=d.parts![i],[px,pz]=l.point(l.width/2)
+      // Use Architecture.moveDoor's closed centre directly. Going via the
+      // hinge rounds twice and can invalidate a whole static lighting page.
+      const obj=d.parts![i]
+      const [px,pz]=l.q!==0?l.point(l.width/2):d.single?[x,z]:
+        local(...d.center,yaw,(i?1:-1)*(width-l.width)*.5,slide?.024:.012)
       obj.rotation.y=l.yaw();obj.position.set(px,y,pz)
       d.open=Math.max(...m.leaves.map(q=>q.q))
     }}

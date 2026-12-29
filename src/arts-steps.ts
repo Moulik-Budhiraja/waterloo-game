@@ -22,12 +22,21 @@ const lift=riser*3
 export const north=98.6,south=-22.1,kerb={w:.42,proud:.012} as const
 const ease=(t:number)=>{t=clamp(t,0,1);return t*t*(3-2*t)}
 
+// The grade probes each segment at every grid sample and again on
+// either side of it for the normal. Keep the same rounded hypot squared.
+// Recheck the vector each time because the survey points are mutable.
+const lengths:{u:number,v:number,squared:number}[]=[]
 // Distance uphill of a flight's centre line.
 export function across(x:number,z:number){
   let best=Infinity,out=0
   for(let i=1;i<bend.length;i++){
-    const [a,b]=bend[i-1],[c,d]=bend[i],u=c-a,v=d-b,l=Math.hypot(u,v)
-    let t=((x-a)*u+(z-b)*v)/(l*l)
+    const a=bend[i-1][0],b=bend[i-1][1],u=bend[i][0]-a,v=bend[i][1]-b
+    let segment=lengths[i]
+    if(!segment||segment.u!==u||segment.v!==v){
+      const l=Math.hypot(u,v)
+      segment=lengths[i]={u,v,squared:l*l}
+    }
+    let t=((x-a)*u+(z-b)*v)/segment.squared
     t=clamp(t,i===1?-Infinity:0,i===bend.length-1?Infinity:1)
     const e=x-a-u*t,f=z-b-v*t,q=e*e+f*f
     if(q<best){best=q;out=Math.sqrt(q)*Math.sign(e*v-f*u)}

@@ -49,9 +49,21 @@ function daily(midnight:number,override:number|null){
   return {low:anchor(false),high:anchor(true)}
 }
 
-export function anchors(standardDate:string,draw:number|null=null){
+// Phenology revisits the first fortnight of March and September on each
+// environment publication. Keep two years of validated station days.
+type StationDay=ReturnType<typeof daily>
+const recent=new Map<string,{draw:number|null,value:StationDay}>()
+export function anchors(standardDate:string,draw:number|null=null):StationDay{
   checkDraw(draw)
-  return freeze(daily(key(standardDate)*day,draw))
+  const entry=recent.get(standardDate)
+  if(entry&&Object.is(entry.draw,draw)){
+    const {low,high}=entry.value
+    return Object.freeze({low:Object.freeze({...low}),high:Object.freeze({...high})})
+  }
+  const value=freeze(daily(key(standardDate)*day,draw))
+  if(!entry&&recent.size>=56)recent.clear()
+  recent.set(standardDate,{draw,value})
+  return value
 }
 
 // Use a fixed UTC−5 station calendar even at Toronto's spring gap and fall

@@ -6,12 +6,19 @@ import {bind,openMaterials} from '../material-library/index.ts'
 import {type Definition,type Room,fit} from '../furniture-asset-contract/index.ts'
 import {pose,set,layout,selectLevel,errorRGB,type Piece} from './layout.ts'
 import {models,item} from './catalogue.ts'
+import {clone} from 'three/addons/utils/SkeletonUtils.js'
+import {trial,type Setup} from './trial.ts'
+import {socket} from './input.ts'
+import {animate} from './display.ts'
+import {Bindings} from '../character-animation/rig.ts'
+import {fitContact} from '../character-animation/hands.ts'
 
 type Walk={scene:T.Scene,renderer:T.WebGLRenderer,p:T.Vector3,chase:{camera:T.PerspectiveCamera,yaw:number}}
 const walk=()=> (window as unknown as {walk:Walk}).walk
 const families:Record<string,string>={cover:'fabric',resin:'plastics',wood:'wood',rubber:'plastics',steel:'metals',paint:'metals',cloth:'fabric',thread:'fabric',weave:'plastics'}
-type State={stored?:boolean,open?:number,removed?:string[],sun?:number}
-export function inspection(load:()=>Promise<Definition[]>,signal:AbortSignal){
+type State={stored?:boolean,open?:number,removed?:string[],sun?:number,action?:ReturnType<ReturnType<typeof trial>['read']>}
+export function inspection(load:()=>Promise<Definition[]>,signal:AbortSignal,avatar?:{group:T.Object3D}){
+ let current:ReturnType<typeof trial>|undefined,options:Setup|undefined
  const scene=new T.Scene(),group=new T.Group()
  const floor=new T.Mesh(new T.PlaneGeometry(40,40),new T.MeshStandardMaterial({color:0xbcb6ab,roughness:.86}))
  floor.rotation.x=-Math.PI/2;floor.receiveShadow=true
@@ -20,7 +27,7 @@ export function inspection(load:()=>Promise<Definition[]>,signal:AbortSignal){
  const releases:(()=>void)[]=[]
  let pieces:Piece[]=[],obstacles:Room['obstacles']=[]
  function clear(){while(releases.length)releases.pop()!();group.clear()}
- function dispose(){clear();materials?.release();materials=undefined;scene.clear();floor.geometry.dispose();floor.material.dispose()}
+ function dispose(){current?.dispose();current=undefined;clear();materials?.release();materials=undefined;scene.clear();floor.geometry.dispose();floor.material.dispose()}
  async function reset(){
    clear();obstacles=[];pieces=[]
    const w=walk(),{x,y,z}=w.p
@@ -65,10 +72,11 @@ export function inspection(load:()=>Promise<Definition[]>,signal:AbortSignal){
          if(o instanceof T.Mesh&&o.material.name==='cloth')o.material.color.set(asset.variants[finish].tint.cloth)
        })
      }
+     if(state.action)(await animate(model,asset,releases))(state.action)
      for(const [key,obj] of model.parts){
        if(state.removed?.includes(key)||state.stored&&(key.startsWith('pad-')||key.startsWith('pillow-')||key.startsWith('rib-')))obj.visible=false
        if(state.stored&&key==='runner')obj.position.y-=.22
-       if(state.open&&['lid','handle','disc'].includes(key)){
+       if(!state.action&&state.open&&['lid','handle','disc'].includes(key)){
          const pivot=new T.Vector3(...asset.parts.find(p=>p.id==='lid')!.pivot)
          obj.rotation.x=-Math.PI/2*state.open
          obj.position.copy(pivot).sub(pivot.clone().applyQuaternion(obj.quaternion))
@@ -100,11 +108,12 @@ export function inspection(load:()=>Promise<Definition[]>,signal:AbortSignal){
          geo.setAttribute('color',new T.BufferAttribute(mask,3));m.vertexColors=true;m.color.set(0xffffff)
        }
        batch.add(mesh)
+       if(!families[k]){releases.push(()=>{geo.dispose();m.dispose()});continue}
        const binding=bind(mesh,{owner:id,part:k,family:families[k],wear:'clean',metalness:k==='steel'?1:0,
          roughness:k==='paint'?.48:m.roughness,colour:[m.color.r,m.color.g,m.color.b]},materials!)
        releases.push(()=>{binding.release();geo.dispose();m.dispose()})
      }
-     if(!state.stored&&!state.removed&&tris!==costFor(asset,data.variant,level,{instance:id},1).triangles)throw Error('Triangle mismatch '+name)
+     if(!state.action&&!state.stored&&!state.removed&&tris!==costFor(asset,data.variant,level,{instance:id},1).triangles)throw Error('Triangle mismatch '+name)
    }
    return root.data.slots.length
  }
@@ -117,8 +126,8 @@ export function inspection(load:()=>Promise<Definition[]>,signal:AbortSignal){
      if(w.p.x>0){c.position.set(284,13,-277);c.lookAt(278,8.35,-276)}
      else {c.position.set(-334.939809,10.148810,223.953189);c.lookAt(-341.939809,5.74881,226.953189)}
    }else if(view==='close'||view==='under'){
-     const radius=Math.max(...pieces[0].definition.data.size)/1000
-     target.y+=h*.5
+     const radius=Math.max(current?1.58:0,Math.max(...pieces[0].definition.data.size)/1000)
+     target.y+=current?Math.max(.74,h*.5):h*.5
      c.position.copy(target).add(new T.Vector3(.75,view==='under'?-.81:.56,1.16).multiplyScalar(radius).applyQuaternion(group.quaternion))
      c.lookAt(target)
    }else if(view!=='follow'){
@@ -166,6 +175,55 @@ export function inspection(load:()=>Promise<Definition[]>,signal:AbortSignal){
    }
    return models
  }
- return {reset,stage,inspect,verify,compare,dispose,record:(v:string)=>captureFrame(v).jpg,
+ function actor(name:string,setup:Setup){
+   current?.dispose();options=setup
+   const def=definitions.find(d=>d.asset.model===name+'-0'&&d.data.variant==='finish-0')!
+   current=trial(def,setup);return current.read()
+ }
+ async function frame(){
+   const t=current!,s=t.read(),k=options!.point,name=t.site.definition.asset.model.split('-')[0]
+   await stage(name,0,0,0,false,{open:s.fraction,action:s})
+   const {stance,aim}=socket(t.site,k,s.fraction),w=walk(),side=k==='handle',turned=k==='seat-3'
+   group.rotation.y=w.chase.yaw-(side||turned?Math.PI/2:0)
+   group.position.copy(w.p).sub(stance.clone().applyQuaternion(group.quaternion))
+   if(avatar){
+     const person=clone(avatar.group),bones:Record<string,T.Bone>={}
+     person.visible=true;person.traverse(o=>{if(o instanceof T.Bone)bones[o.name]=o})
+     const j=s.jobs[0],weight=j?.weight??0
+     person.position.copy(stance).lerp(new T.Vector3(aim.x,0,aim.z),weight)
+     person.rotation.set(0,(side||turned?Math.PI/2:0)+weight*Math.PI,0)
+     if(bones.Hips){
+       const h=aim.y-(name==='wicker'?.015*weight:0)
+       bones.Hips.position.y+=(h+.098-bones.Hips.position.y)*weight
+       for(const dir of ['L','R']){
+         bones['Thigh'+dir].rotation.x=1.48*weight;bones['Shin'+dir].rotation.x=-1.53*weight
+         bones['Arm'+dir].rotation.x=.47*weight
+         bones['Fore'+dir].rotation.x=.76*weight
+       }
+       if(j&&!k.startsWith('seat')){
+         const reach=Math.max(0,Math.min(1,(s.now-400)/150))
+         const rig=new Bindings(),body=rig.attach(j.actor,1,person,12345)
+         const cooking=k.startsWith('cook-')
+         bones.Spine.rotation.x=cooking?-.48:-.18
+         for(const side of (cooking?['R','L']:['R']) as ('R'|'L')[]){
+           const p=aim.clone()
+           if(cooking){p.z+=.22;p.x+=side==='R'?-.06:.06;p.y+=.025}
+           const origin=bones['Arm'+side].getWorldPosition(new T.Vector3())
+           const q=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,-1,0),p.clone().sub(origin).normalize())
+           fitContact(body,{side,socket:'grip',level:'0',object:s.id,part:k,revision:1,
+             frame:new T.Matrix4().makeRotationFromQuaternion(q).setPosition(p),sweep:()=>undefined},reach)
+         }
+         rig.releaseBody(body)
+       }
+     }
+     group.add(person)
+   }
+   return {follow:captureFrame('follow').jpg,wide:captureFrame('wide').jpg,close:captureFrame('close').jpg}
+ }
+ return {reset,stage,inspect,verify,compare,dispose,actor,frame,aim:()=>current!.aim(),key:(...args:Parameters<ReturnType<typeof trial>['key']>)=>current!.key(...args),
+   advanceTo(ms:number,before?:string){current!.advanceTo(ms,before?()=>current!.force(before):undefined);return current!.read()},force:(kind:string)=>current!.force(kind),
+   joint:()=>current!.unit.joint(),replay:(serial:string)=>current!.unit.burner.exchange(options!.point,current!.actor,serial,1),
+   block:(kind:string,on:boolean)=>current!.obstacle(kind,on),supply:(d:Parameters<ReturnType<typeof trial>['unit']['burner']['supply']>[0])=>current!.unit.burner.supply(d),
+   record:(v:string)=>captureFrame(v).jpg,
    obstacle(next:Room['obstacles']){obstacles=next;return inspect()}}
 }

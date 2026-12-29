@@ -1,4 +1,4 @@
-import {freeze,requireValid,type EnvironmentState,type Environment} from '../environment-state/index.ts'
+import {freeze,requireValid,type EnvironmentState,type Environment,type GroundAir} from '../environment-state/index.ts'
 import {ground,point,validId,type Point,type Correction} from '../environment-state/local.ts'
 import type {Surfaces} from '../ground-surfaces/index.ts'
 import {Film,catchment,distance,retention,supply,transmission,type Position,type Crown} from './film.ts'
@@ -6,7 +6,9 @@ import {Film,catchment,distance,retention,supply,transmission,type Position,type
 import {surfaceAt,hash} from '../material-library/index.ts'
 import {Winter,winter,dawn,slope} from './winter.ts'
 import {Path} from './motion.ts'
+import {Grid} from '../../geo.ts'
 
+const around=Grid.prototype.around
 export const id='surface-weather-layer'
 type Vector=readonly [number,number,number]
 export type Hit=Point & {normal?:Position|Vector,level?:string,part?:string,owner?:string,code?:number,
@@ -22,7 +24,7 @@ function unit(n:Hit['normal']):Vector{
   return [x/l,y/l,z/l]
 }
 
-export function install(env:EnvironmentState,index:Surfaces,crowns:(p:Point)=>Iterable<Crown>,
+export function install(env:EnvironmentState,index:Surfaces,crowns:((p:Point)=>Iterable<Crown>)|{grid:Grid<Crown>},
   signal:AbortSignal,committed:()=>number,materialsReady:()=>Promise<void>){
   let city=env.current(),revision=1
   let history=new Film(city.instant,supply(city)),observed=false
@@ -35,34 +37,82 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:(p:Point)=>It
   const report=(key:string)=>{
     if(!failures.has(key)){failures.add(key);console.warn(id,key)}
   }
-  function model(p:Hit,s:Environment,film:Film){
+  // A stationary root has a fixed half-metre key and drainage time.
+  // Do not retain the point or hand any cached objects to contributors.
+  type Root={x:number,z:number,key:string,T?:number,seed?:number}
+  const roots=new WeakMap<Hit,Root>()
+  function rootOf(p:Hit){
+    const x=p.x,z=p.z,last=roots.get(p)
+    if(last&&Object.is(last.x,x)&&Object.is(last.z,z))return last
+    const root:Root={x,z,key:ground(x,z)}
+    if(typeof x==='number'&&typeof z==='number')roots.set(p,root)
+    return root
+  }
+  function drying(x:number,z:number,seed:number,root?:Root){
+    if(!root||x!==root.x||z!==root.z||typeof seed!=='number')return retention(distance(x,z,seed))
+    if(root.seed!==seed||root.T===undefined){
+      root.T=retention(distance(x,z,seed))
+      root.seed=seed
+    }
+    return root.T
+  }
+  const invalidCrown=(row:number)=>report('Invalid crown '+row)
+  function throughfall(p:Hit){
+    if(typeof crowns==='function')return transmission(p,crowns(p),p.tree,invalidCrown)
+    const grid=crowns.grid,nearby=grid.around,x=p.x,z=p.z
+    if(nearby!==around)return transmission(p,Reflect.apply(nearby,grid,[x,z,32])??[],p.tree,invalidCrown)
+    // Visit exactly the live cells of Grid.around in the same order.
+    // Carry the product across cells without regrouping the factors.
+    const self=p.tree,s=grid.size
+    let through=1
+    for(let i=Math.floor((x-32)/s);i<=Math.floor((x+32)/s);i++){
+      for(let j=Math.floor((z-32)/s);j<=Math.floor((z+32)/s);j++){
+        const rows=grid.cells.get(i*16384+j)
+        if(rows)through=transmission(p,rows,self,invalidCrown,through)
+      }
+    }
+    return through
+  }
+  function exposureAt(p:Hit,exposure:Environment['exposure']){
+    const tree=throughfall(p)
+    const E=exposure==='unknown'?1:exposure==='inside'||exposure==='covered'?0:tree
+    return {tree,E}
+  }
+  function model(p:Hit,s:Environment,film:Film,exposure=s.exposure,air:GroundAir=s,root?:Root){
     observed=true
     const {x,y,z}=p,level=p.level??'ground'
-    const face=index.groundAt(x,z,level)
+    const face=p.normal&&p.part&&p.owner&&p.code!==undefined&&p.run&&p.triangle?null:index.groundAt(x,z,level)
     const source=p.object?surfaceAt({object:p.object,face:p.face,groundClass:p.code}):null
     const normal=unit(p.normal??face?.normal)
     const rest:Vector=p.rest?[...p.rest]:[x,y,z]
     requireValid(rest.length===3&&rest.every(Number.isFinite))
     const code=p.code??face?.code??0
-    const tree=transmission(p,crowns(p),p.tree,row=>report('Invalid crown '+row))
-    const E=s.exposure==='unknown'?1:s.exposure==='inside'||s.exposure==='covered'?0:tree
+    const {tree,E}=exposureAt(p,exposure)
     const up=normal[1],A=catchment(E,up),B=E*slope(up)
     const seed=p.seed??(level==='ground'?17:hash(p.owner??source?.owner??level,p.part??source?.part??p.surface??level,p.family??source?.family??''))
-    const T=retention(distance(rest[0],rest[2],seed))
+    const T=drying(rest[0],rest[2],seed,root)
     const downhill=Math.hypot(normal[0],normal[2])||1
     const key=p.surface??s.surface??(level==='ground'?ground(x,z):level+'/'+(p.part??face?.part))
-    const deposits=paths.get(pathKey(key,rest))?.read(film,snow,T,{A,B,up})??
+    const path=paths.size||typeof key!=='string'?paths.get(pathKey(key,rest)):undefined
+    const deposits=path?.read(film,snow,T,{A,B,up})??
       {wetness:film.sample(A,T),...snow.sample(A,B)}
-    const frost=A*dawn(s)
-    return freeze({key,revision,instant:film.instant,inferred,seed,A,B,rest,world:[x,y,z],normal,level,class:code,
+    const frost=A*dawn(s,air)
+    // These numeric arrays belong only to the new estimate.
+    const world=[x,y,z],drainage=[normal[0]/downhill,normal[2]/downhill]
+    Object.freeze(rest);Object.freeze(normal);Object.freeze(drainage)
+    if(typeof x==='number'&&typeof y==='number'&&typeof z==='number')Object.freeze(world)
+    return freeze({key,revision,instant:film.instant,inferred,seed,A,B,rest,world,normal,level,class:code,
       owner:p.owner??source?.owner??face?.owner??id,part:p.part??source?.part??face?.part??key,triangle:p.triangle??face?.triangle??null,
       run:p.run??face?.run??null,family:p.family??source?.family??(level.startsWith('deck-')?'wood':families[code]??null),
-      exposure:s.exposure,E,throughfall:tree,crownSource:'inferred',drainage:[normal[0]/downhill,normal[2]/downhill],
+      exposure,E,throughfall:tree,crownSource:'inferred',drainage,
       ...deposits,frost,celsius:s.celsius,dryingSeconds:deposits.wetness*T,T,
       activeOwner:id,provenance:{wetness:'estimate',snowDepthM:snow.rows.at(-1)!.measured?city.origins.snowDepthM:'estimate',ice:'estimate',frost:'estimate'}})
   }
   type Estimate=ReturnType<typeof model>
-  type Contributor={owner:string,field?:boolean,reader:(hit:Estimate)=>number|null}
+  type BareGround=(x:number,z:number,part:string)=>boolean
+  // A bare field can leave a dry surface alone yet still replace rainwater.
+  // Only a contributor which also leaves rain unchanged can opt into both.
+  type Contributor={owner:string,field?:boolean,reader:(hit:Estimate)=>number|null,bare?:BareGround,bareInRain?:boolean}
   const writers=new Map<Channel,Contributor>()
   // Retain the result of real specialist contact reads for the matching
   // terrain or floor cell. Never invoke a JavaScript owner per fragment.
@@ -173,8 +223,120 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:(p:Point)=>It
     const {wetness,snowDepthM,ice}=result.hit
     return {wetness,snowDepthM,ice,...values}
   })
+  // The open horizontal face bounds all static deposits. A clear forecast
+  // alone is insufficient: a puddle can outlast the rain by ten minutes.
+  function bareGround(p:Hit,surface:string,air:GroundAir){
+    if(!known.has(surface)||paths.size||contacts.has(surface)||dawn(city,air)!==0)return
+    const last=active.rows.length-1
+    if(active.rows[last].supply!==0||active.start()!==last)return
+    const peak=snow.sample(1,1)
+    if(peak.ice!==0||peak.snowDepthM!==0)return
+    if(!emptyFields(p))return
+    unit(p.normal)
+    return {wetness:0,snowDepthM:0,ice:0,frost:0}
+  }
+  function emptyFields(p:Hit,rain=false,skip?:string){
+    reading=true
+    try{
+      for(const writer of writers.values()){
+        if(writer.field&&writer.owner===skip)continue
+        if(!writer.field||rain&&!writer.bareInRain||writer.bare?.(p.x,p.z,p.part!)!==true)return
+      }
+    }finally{reading=false}
+    return true
+  }
   const service={
     sample,
+    // Ice reservoirs need the fraction of water caught by a face. Read
+    // shelter and tree cover again on every visit, including the first.
+    // Keep specialist contacts, corrections and held captures on sample().
+    catchment(owner:string,p:Hit):Pick<Estimate,'A'|'exposure'>|null{
+      check()
+      if(p.level!=='ground'||!p.normal||!p.part||!p.owner||!p.run||!p.triangle||p.code===undefined||
+        p.surface!==undefined||p.object||p.rest||paths.size)return sample(p)
+      const surface=ground(p.x,p.z)
+      if(contacts.has(surface))return sample(p)
+      const peak=snow.sample(1,1)
+      // When rebuilding the ice field, its own wetness and glaze do
+      // not change the catchment. Other contributors still see contacts.
+      const skip=writers.get('ice')?.owner===owner?owner:undefined
+      if(peak.snowDepthM||peak.ice)return sample(p)
+      const hit={...p,surface}
+      return env.readGround(hit,(s,exposure)=>{
+        if(s!==city||!emptyFields(hit,true,skip))return
+        const up=unit(hit.normal)[1]
+        observed=true
+        const {E}=exposureAt(hit,exposure)
+        if(exposure!=='unknown')known.add(surface)
+        return {A:catchment(E,up),exposure}
+      })??sample(p)
+    },
+    // Rain contacts need shelter and snow. Preserve the live specialists
+    // and their contact records, without tracing lamps or sunlight.
+    impact(p:Hit){
+      check()
+      if(!p.level||!p.part||!p.normal||p.surface||p.rest||p.object)return sample(p)
+      const surface=p.level==='ground'?ground(p.x,p.z):p.level+'/'+p.part
+      return env.readGround({...p,surface},(s,exposure,air)=>{
+        if(s!==city)return
+        // A wet face may still be free of snow. Only the open horizontal
+        // maximum is needed when every field certifies this patch.
+        if(p.level==='ground'&&!paths.size&&!contacts.has(surface)&&
+          snow.sample(1,1).snowDepthM===0&&emptyFields(p)){
+          unit(p.normal)
+          observed=true
+          if(exposure!=='unknown')known.add(surface)
+          return {exposure,snowDepthM:0}
+        }
+        const hit=model({...p,surface},s,active,exposure,air)
+        const {values}=replacements(hit)
+        if(exposure!=='unknown')known.add(surface)
+        return {exposure,snowDepthM:values.snowDepthM??hit.snowDepthM}
+      },undefined,city.celsius<=0&&city.humidityPct>80&&city.cloud<1)??sample(p)
+    },
+    // Rooted plants need only the four deposits. Frost depends on the
+    // local sun and wind even if the city centre has no frost.
+    coating(p:Hit){
+      check()
+      if(p.level!=='ground'||!p.normal||!p.part||p.object||p.surface||p.rest)return sample(p)
+      const root=rootOf(p),surface=root.key
+      return env.readGround({...p,surface},(s,exposure,air)=>{
+        if(s!==city)return
+        const at={...p,surface}
+        // Read the live roof and canopy even between consecutive wet frames.
+        // No frozen estimate is needed when nobody will read it.
+        if(at.normal&&at.part&&at.owner&&at.code!==undefined&&at.run&&at.triangle&&
+          at.level==='ground'&&!at.object&&!at.rest&&!paths.size&&!contacts.has(surface)&&dawn(s,air)===0){
+          const peak=snow.sample(1,1)
+          if(peak.snowDepthM===0&&peak.ice===0&&emptyFields(at,true)){
+            observed=true
+            const up=unit(at.normal)[1],{E}=exposureAt(at,exposure)
+            const T=drying(at.x,at.z,at.seed??17,root)
+            const wetness=active.sample(catchment(E,up),T)
+            if(exposure!=='unknown')known.add(surface)
+            return {wetness,snowDepthM:0,ice:0,frost:0}
+          }
+        }
+        const hit=model(at,s,active,exposure,air,root)
+        const {values}=replacements(hit)
+        if(exposure!=='unknown')known.add(surface)
+        return {wetness:values.wetness??hit.wetness,snowDepthM:values.snowDepthM??hit.snowDepthM,
+          ice:values.ice??hit.ice,frost:values.frost??hit.frost}
+      },(s,air)=>s===city?bareGround(p,surface,air):undefined,
+      city.celsius<=0&&city.humidityPct>80&&city.cloud<1)??sample(p)
+    },
+    // Only a previously sampled, stationary patch can skip the full
+    // environment query. The open horizontal surface bounds all winter ice.
+    // The owner still has to check its own local ice before using this.
+    baseIceFree(owner:string,p:Hit){
+      check()
+      if(p.level!=='ground'||p.object||p.surface||p.rest||writers.get('ice')?.owner!==owner)return false
+      const surface=ground(p.x,p.z)
+      if(!known.has(surface)||contacts.has(surface)||snow.sample(1,1).ice||env.hasIceOverride(surface))return false
+      if(paths.size&&paths.has(pathKey(surface,[p.x,p.y,p.z])))return false
+      for(const writer of writers.values())if(!writer.field)return false
+      return true
+    },
     // Called by a transform owner after motion, never by an observer.
     move(p:Hit,options:{parent?:string,fracture?:boolean}={}){
       check()
@@ -216,10 +378,12 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:(p:Point)=>It
       listeners.set(owner,fn)
       return ()=>{if(listeners.get(owner)===fn)listeners.delete(owner)}
     },
-    contribute(owner:string,channel:Channel,reader:Contributor['reader'],options?:{fullField?:boolean}){
+    // A field may certify that it adds nothing at this ground location
+    // for any slope or shelter. Otherwise its reader always runs.
+    contribute(owner:string,channel:Channel,reader:Contributor['reader'],options?:{fullField?:boolean,bare?:BareGround,bareInRain?:boolean}){
       check();requireValid(validId(owner)&&typeof reader==='function'&&!writers.has(channel)&&
         ['wetness','snowDepthM','ice','frost'].includes(channel))
-      const entry={owner,reader,field:options?.fullField}
+      const entry={owner,reader,field:options?.fullField,bare:options?.bare,bareInRain:options?.bareInRain}
       writers.set(channel,entry);clearContacts();env.invalidate(id)
       return ()=>{
         if(writers.get(channel)===entry){check();writers.delete(channel);clearContacts();env.invalidate(id)}

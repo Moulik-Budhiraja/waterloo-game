@@ -7,7 +7,7 @@ export type Surface={height:number,part:string,revision:number,level:string,fram
 export type Probe=(x:number,z:number,side:Side)=>Surface|undefined
 export type Support={probe:Probe,swing?:Partial<Record<Side,number>>,direction?:V,entry?:number}
 type Lock={point:V,part:string,revision:number,level:string,time:number,pivot:number,heading:V}
-const identity=new Matrix4()
+const identity=new Matrix4(),axes=new Matrix4(),ankle=new Quaternion()
 const up=new V(0,1,0),across=new V(1,0,0)
 const world=(b:Bone)=>b.getWorldPosition(new V())
 const rotation=(b:Bone)=>b.getWorldQuaternion(new Quaternion())
@@ -126,7 +126,6 @@ export class Feet {
       const travel=planted?stride-phase*span:lerp(stride-stance*span,stride,smooth(0,1,u))
       const basis=plan?.yaw===undefined?group.quaternion:new Quaternion().setFromAxisAngle(up,plan.yaw)
       const side=new V(sign*(plan?.106:.109),0,plan?0:.008).multiplyScalar(scale).applyQuaternion(basis)
-      const center=root.clone().add(side).addScaledVector(direction,plan?.travel??travel*p.moving*scale*entry)
       const roll=plan?.roll??entry*p.moving*(planted?.175*(1-smooth(0,.22,u))-.43*smooth(.74,1,u):-.43-.24*Math.sin(u*Math.PI)+.605*smooth(.49,.95,u))
       const pitch=new Quaternion().setFromAxisAngle(across,roll)
       const lift=plan?.lift??(planted?0:entry*Math.sin(u*Math.PI)*(.13+.32*p.running))
@@ -135,15 +134,12 @@ export class Feet {
       let lock=this.locks[s]
       if(!planted){release(s,'swing');lock=undefined}
       const heading=lock?.heading??new V(0,0,-1).applyQuaternion(basis)
-      const frame=(normal:V)=>{
-        const z=heading.clone().negate().projectOnPlane(normal).normalize()
-        return new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(new V().crossVectors(normal,z),normal,z)).multiply(pitch)
-      }
-      let q:Quaternion
-      const anchor=center.clone().add(new V(0,0,sole[pivot]*scale).applyQuaternion(basis))
-      let hit=lock&&!this.support?undefined:probe(anchor.x,anchor.z,s)
-      if(lock&&!this.support){anchor.copy(lock.point);hit=probe(anchor.x,anchor.z,s)}
-      else if(lock&&hit){
+      const pinned=this.support?undefined:lock
+      const anchor=pinned?pinned.point.clone():root.clone().add(side)
+        .addScaledVector(direction,plan?.travel??travel*p.moving*scale*entry)
+        .add(new V(0,0,sole[pivot]*scale).applyQuaternion(basis))
+      let hit=probe(anchor.x,anchor.z,s)
+      if(lock&&!pinned&&hit){
         anchor.copy(lock.point).applyMatrix4(hit.frame)
         hit=probe(anchor.x,anchor.z,s)
       }
@@ -171,16 +167,18 @@ export class Feet {
         normal=new V(h.height-(dx??h.height),.01,h.height-(dz??h.height)).normalize()
         if(!this.support)this.planes[s]={point:anchor.clone(),normal}
       }
-      q=frame(normal)
+      const z=heading.clone().negate().projectOnPlane(normal).normalize()
+      axes.makeBasis(new V().crossVectors(normal,z),normal,z)
+      const q=new Quaternion().setFromRotationMatrix(axes).multiply(pitch)
       if(lock&&lock.pivot!==pivot){
-        anchor.add(local[pivot].clone().sub(local[lock.pivot]).applyQuaternion(frame(normal).multiply(pitch.clone().invert())))
+        anchor.add(local[pivot].clone().sub(local[lock.pivot]).applyQuaternion(q.clone().multiply(pitch.clone().invert())))
         lock.pivot=pivot;lock.point.copy(anchor).applyMatrix4(h.frame.clone().invert())
       }
       const target=anchor.clone().sub(local[pivot].clone().applyQuaternion(q))
       let clearance=0
       for(const offset of local){
         if(offset===local[pivot]&&swing===undefined)continue
-        const point=offset.clone().applyQuaternion(q).add(target),height=sample(point.x,point.z)
+        const point=offset.applyQuaternion(q).add(target),height=sample(point.x,point.z)
         if(height!==undefined&&Number.isFinite(height)){
           clearance=Math.max(clearance,height-point.y)
           if(!this.support&&!onPlane(anchor,normal,point.setY(height)))this.planes[s]=undefined
@@ -199,7 +197,7 @@ export class Feet {
       if(planted)this.planted[s]={target,q}
       return {thigh,shin,foot,target,q,correction,j}
     })
-    const drop=Math.max(-.13,Math.min(0,...plans.map(v=>v?.correction??0)))
+    const drop=Math.max(-.13,Math.min(0,plans[0]?.correction??0,plans[1]?.correction??0))
     b.Hips.position.y+=drop/scale
     for(const plan of plans)if(plan){
       const {thigh,shin,foot,target,q,j}=plan
@@ -215,7 +213,9 @@ export class Feet {
       thigh.quaternion.setFromUnitVectors(shin.position.clone().normalize(),knee.clone().normalize())
       const inv=thigh.quaternion.clone().invert()
       shin.quaternion.setFromUnitVectors(foot.position.clone().normalize(),axis.multiplyScalar(d).sub(knee).normalize().applyQuaternion(inv))
-      foot.quaternion.copy(shin.quaternion).invert().multiply(inv).multiply(hipQ).multiply(inverse).multiply(q)
+      // The joint updates its Euler angles on every write. Compose off the rig.
+      ankle.copy(shin.quaternion).invert().multiply(inv).multiply(hipQ).multiply(inverse).multiply(q)
+      foot.quaternion.copy(ankle)
       actor.shadow[j].position.set(point.x,point.y-.075,point.z-.034)
     }
 

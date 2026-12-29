@@ -11,6 +11,8 @@ export function anchors(all,source=json(new URL('anchors.json',import.meta.url))
     const r=source.cases[c.id]
     if(r?.id!==c.id||!Array.isArray(r.checkpoints)||!Array.isArray(r.owners)||
       r.input!==inputDigest(c)||r.config!==c.fixtures[adapter].config||r.caseDigest!==sha(JSON.stringify(c))||
+      (c.id==='mc-chair'||c.id==='mc-occupied')&&!r.replayVerified||
+      c.id==='mc-occupied'&&!(r.review?.summary?.facts?.chairs?.length>1)||
       typeof r.replayVerified!=='boolean'||r.replayVerified&&(!r.review?.build||!r.review?.assets||
         !r.review?.summary?.stops?.length||!r.review?.summary?.intervals?.length||!r.review?.initial))
       throw Error('Missing or incompatible reviewed baseline: '+c.id)
@@ -45,6 +47,7 @@ export function auditAnchor(old,summary,initial){
   }
   if(old.replayVerified){
     const {summary:prior,initial:start}=old.review
+    if(old.id==='mc-occupied')check(0,'chair inventory',JSON.stringify(prior.facts.chairs),JSON.stringify(summary.facts.chairs))
     for(const axis of ['x','y','z'])check(0,'initial '+axis,start[axis],initial[axis],'m',.001)
     check(0,'level',start.level,initial.level)
     for(const key of ['speed','descent','floor','seconds']){

@@ -1,10 +1,11 @@
+import {reflectedProps} from './vehicle-reflections.ts'
 import {choice,label as words,choice as option,verbatim} from './things/localized-text-system/city.ts'
 import {fixed,english} from './things/localized-text-system/screen.ts'
 import {ref,type Reference} from './things/localized-text-system/index.ts'
 import {liftReady} from './household.ts'
 import type {Connections} from './connections.ts'
 import * as T from 'three'
-import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
+import {loadCold} from './things/level-of-detail/cold.ts'
 import {Person} from './people.ts'
 import {Bounds,type Walker,type Physics} from './physics.ts'
 import type {Chase} from './camera.ts'
@@ -17,11 +18,10 @@ const nora=path[0],porch=path[6]
 const waypoints=['start','sidewalk','bend','north','driveway','walk','landing'] as const
 const compass=['n','ne','e','se','s','sw','w','nw'] as const
 export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,avatar:Person,traffic:Traffic,local:Local,chase:Chase,city:Connections,castData?:Town){
-  const loader=new GLTFLoader()
   const town:Town=castData??await (await fetch('/assets/population.json')).json()
   city.workers=town.people
   const cast=town.people.slice(0,4)
-  const models=await Promise.all([...cast.map(r=>r.name),'Books'].map(id=>loader.loadAsync('/assets/'+id+'.glb')))
+  const models=await Promise.all([...cast.map(r=>r.name),'Books'].map(id=>loadCold('/assets/'+id+'.glb')))
   const actors=cast.map((r,i)=>{
     const a=new Person(models[i].scene).owner('town',r.id)
     a.npc=true
@@ -33,6 +33,7 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
   books.traverse(o=>{if(o instanceof T.Mesh)o.material=new T.MeshStandardMaterial({vertexColors:true,roughness:.95})
     o.castShadow=o.receiveShadow=true})
   scene.add(books)
+  reflectedProps.add(books)
   let saved:string|null=null
   try{saved=localStorage.getItem(key)}catch{ /* save() exposes the retry prompt */ }
   const s:Save=saved?JSON.parse(saved):start(local,castData?undefined:town)

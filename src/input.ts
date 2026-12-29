@@ -68,9 +68,17 @@ export class Controls {
     const press=(node:HTMLElement,on:boolean)=>{node.classList.toggle('touch-pressed',on)}
     let runner:HTMLElement|undefined
     const letGo=(node:HTMLElement|undefined,id:number)=>{if(node&&id!==-1&&node.hasPointerCapture(id))node.releasePointerCapture(id)}
-    window.addEventListener('pointerdown',e=>{suppress=e.pointerType!=='mouse'||paused()||!!this.activity?.read().focus},true)
     let free=false,owned=false,entered=false,mouseHeld=false
     let pending:{valid:boolean,timer:number}|undefined
+    window.addEventListener('pointerdown',e=>{
+      suppress=e.pointerType!=='mouse'||paused()||!!this.activity?.read().focus
+      // A keyboard walk can lock the mouse on a touchscreen. Chrome
+      // then reports the locked cursor position even on a button release.
+      if(e.pointerType==='touch'||e.pointerType==='pen'){
+        if(pending)pending.valid=false
+        if(document.pointerLockElement===a)document.exitPointerLock()
+      }
+    },true)
     const active=()=>this.focused&&!paused()&&!document.hidden&&innerWidth>0&&innerHeight>0&&!cam.views.active&&cam.camera.aspect>0&&(!cam.follow||this.permits('look'))
     this.pointerState=()=>owned?'locked':free?'free':pending?.valid?'pending':'unlocked'
     const cursor=(value:boolean)=>{

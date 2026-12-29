@@ -2,10 +2,37 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import {resolve,ringTrials,fit,page,typeAt,names} from './sites.ts'
+import {survey,resolve,ringTrials,fit,page,typeAt,names} from './sites.ts'
+import {random} from '../../geo.ts'
+import {hash} from '../material-library/catalog.ts'
 import {bend,heights} from './season.ts'
 import {generations} from './loader.ts'
 
+test('curb and fence draws keep their full site identity across short segments',()=>{
+ const street='é\0🚆',source='0,0;100,0;1000,0;76000,0',line=[[0,0],[.1,0],[1,0],[76,0]]
+ for(const side of [-1,0,1]){
+  const rows=ringTrials(line,19,side,street,.05,source)
+  assert.equal(rows.length,76)
+  for(const [j,t] of rows.entries()){
+   const tuple=['weeds-and-volunteer-plants',19,street,'ground',source,side,j]
+   assert.deepEqual(t.tuple,tuple)
+   assert.equal(t.id,JSON.stringify(tuple))
+   const at=j+.3+.4*random(hash(...tuple,'along'))()
+   assert.ok(Math.abs(t.x-at)<1e-12)
+  }
+ }
+})
+test('compact planting preserves occupied fence and lot roots and spacing',()=>{
+ const hit={part:'lawn',code:1,level:'ground',slope:0,y:0}
+ const ground={groundAt:()=>hit,supportsAt:()=>[hit]}
+ const make=survey({date:'2026-01-01',trees:[],props:[],blocks:[],
+  streets:[{type:'fence',p:[[8193,8201],[8207,8201],[8420,8201]]}],
+  areas:[{type:'vacant',p:[[8194,8194],[8220,8194],[8220,8201],[8194,8201]]}]},23)
+ const roots=compact=>resolve(make(ground,['32_32'],compact),ground.groundAt).filter(r=>r.reason==='occupied')
+ const all=roots(false)
+ assert.ok(all.some(r=>r.habitat==='fence')&&all.some(r=>r.habitat==='lot'))
+ assert.deepEqual(roots(true),all)
+})
 test('chainage, page and deterministic density boundaries',()=>{
  const line=[[0,0],[.4,0],[1.999,0]]
  const run=ringTrials(line)

@@ -1,7 +1,7 @@
-import {Vector3 as V} from 'three'
+import {Box3,Vector3 as V} from 'three'
 import {Falls} from './falls.ts'
 import {Cars} from './cars.ts'
-import {Body,dt,freeze,idOf,keyOrder,type Handle,type Definition,type State} from './body.ts'
+import {Body,dt,freeze,idOf,keyOrder,spinFromMomentum,type Handle,type Definition,type State} from './body.ts'
 import {at,pair,sensor} from './collision.ts'
 import {joint,valid,separate,type JointDef,type Material,type Surface} from './impulses.ts'
 import {check,compound,rotation,vec,type Pose,type Part,type Shape,type Vec} from './shapes.ts'
@@ -19,7 +19,9 @@ export type {Hit,Filter} from './space.ts'
 
 type Result<T>={ok:true}&T|{ok:false,reason:string}
 type Listener=(e:Event)=>void
+type Motion=Pick<State,'mode'|'mass'|'level'|'velocity'|'revision'>
 type Step=(states:readonly State[],tick:number)=>void
+type Tick=(states:undefined,tick:number)=>void
 type Launch=Pose & {transaction:string,velocity:Vec,spin:Vec}
 function attempt<T extends object>(fn:()=>T):Result<T>{
   try{return {ok:true,...fn()}}catch(e){return {ok:false,reason:e instanceof Error?e.message:String(e)}}
@@ -62,11 +64,12 @@ export class PhysicsService {
   private space:Space
   private solver:Solver
   private listeners=new Map<string,Set<Listener>>()
-  private before=new Set<Step>()
+  private before=new Set<Step|{tick:Tick}>()
   private results=new Set<(tick:number)=>void>()
   private overrides=new Map<string,{a:string,b:string,value:Surface}>()
   private queue:(()=>void)[]=[]
   private publishing=false
+  private motions?:Map<Body,Motion>
   private stopped=false
   private lifetime=new AbortController()
   private pending=new Set<string>()
@@ -77,7 +80,11 @@ export class PhysicsService {
   private masks=new Set<string>()
   private separating=new Map<Body,{shape:Shape,until:number}>()
   constructor(world:World=()=>[]){
-    this.space=new Space((box,planes,moving)=>world(box,planes,moving).filter(b=>!this.masks.has(b.handle.id)))
+    this.space=new Space((box,planes,moving)=>{
+      const bodies=world(box,planes,moving)
+      return this.masks.size?bodies.filter(b=>!this.masks.has(b.handle.id)):bodies
+    })
+    this.space.world.borrowsBounds=world.borrowsBounds
     this.solver=new Solver(this.space)
     this.solver.observed=kind=>!!(this.listeners.get('*')?.size||this.listeners.get(kind)?.size)
   }
@@ -86,24 +93,30 @@ export class PhysicsService {
   get remaining(){return this.remainder}
   get time(){return this.tick*dt+this.remainder}
   private body(h:Handle){
-    const b=this.space.bodies.get(idOf(h))
-    check(b&&b.handle===h,'stale handle')
+    const b=this.space.bodies.registered(h)
+    check(b,'stale handle')
     return b
   }
+  private dispatchTo(kind:string,e:Event){
+    const listeners=this.listeners.get(kind)
+    if(listeners)for(const fn of listeners){
+      try{fn(e)}catch(error){console.error('physics listener',error)}
+    }
+  }
   private publish(){
-    if(this.publishing)return
+    if(this.publishing||!this.solver.events.length)return
     this.publishing=true
+    this.motions=new Map()
     try{
       for(const e of this.solver.events.splice(0)){
         if(e.kind==='removed'){
           const release=this.borrowed.get(e.a)
           this.borrowed.delete(e.a);if(release)returnResource(release)
         }
-        for(const kind of [e.kind,'*'])for(const fn of this.listeners.get(kind)??[]){
-          try{fn(e)}catch(error){console.error('physics listener',error)}
-        }
+        this.dispatchTo(e.kind,e)
+        this.dispatchTo('*',e)
       }
-    }finally{this.publishing=false}
+    }finally{this.motions=undefined;this.publishing=false}
   }
   private write(action:()=>void){
     return attempt(()=>{
@@ -167,16 +180,48 @@ export class PhysicsService {
     })
   }
   read(h:Handle){
-    const b=this.space.bodies.get(idOf(h))
-    return b?.handle===h?b.snapshot():this.falls?.read(h)??null
+    return this.space.bodies.registered(h)?.snapshot()??this.falls?.read(h)??null
+  }
+  // Roll and slide listeners often read the same motion several times.
+  // Writes queue until after publication, so a single frozen value lasts
+  // for the batch. A new tick or a replacement handle gets a fresh read.
+  motion(h:Handle):Motion|null{
+    const b=this.space.bodies.registered(h)
+    if(!b){
+      const state=this.falls?.read(h)
+      if(!state)return null
+      const {mode,mass,level,revision,velocity}=state
+      return Object.freeze({mode,mass,level,revision,velocity})
+    }
+    const previous=this.motions?.get(b)
+    if(previous)return previous
+    const velocity=b.v.toArray()
+    Object.freeze(velocity)
+    const result=Object.freeze({mode:b.mode,mass:b.mass,level:b.level,revision:b.revision,velocity})
+    this.motions?.set(b,result)
+    return result
   }
   location(h:Handle){
-    const b=this.space.bodies.get(idOf(h))
-    if(b?.handle!==h||!this.regions)return
+    const b=this.space.bodies.registered(h)
+    if(!b||!this.regions)return
     return {suspended:b.suspended,room:b.room?.id,level:b.level}
   }
   support(h:Handle){return this.read(h)?.support??null}
-  states(){return Object.freeze([...this.space.bodies.values()].sort(keyOrder).map(b=>b.snapshot()))}
+  someBody(test:(owner:string,mode:State['mode'])=>boolean){
+    for(const b of this.space.bodies.values())if(test(b.handle.owner,b.mode))return true
+    return false
+  }
+  states(owner?:string|readonly string[]){
+    const bodies=this.space.bodies
+    if(owner===undefined)return Object.freeze(bodies.ordered().map(b=>b.snapshot()))
+    // Select before sorting so a short-lived body from another owner
+    // doesn't force an ordered copy of the whole registry.
+    const selected:Body[]=[]
+    for(const b of bodies.values())if(typeof owner==='string'?owner===b.handle.owner:owner.includes(b.handle.owner))
+      selected.push(b)
+    if(selected.length>1)selected.sort(keyOrder)
+    return Object.freeze(selected.map(b=>b.snapshot()))
+  }
   private change(h:Handle,action:(b:Body)=>void){
     return this.write(()=>action(this.body(h)))
   }
@@ -188,15 +233,21 @@ export class PhysicsService {
       this.validate(test)
       this.solver.retire(b,false)
       Object.assign(b,geometry,{revision,p:test.p,support:undefined})
-      b.inertia();b.w.copy(b.momentum).applyMatrix3(b.inverse);b.seed()
+      b.inertia();spinFromMomentum(b);b.seed()
       this.solver.wake(b)
     })
   }
-  replaceWorld(id:string){
+  replaceWorld(id:string,extent?:Box3){
     check(!this.stopped&&!this.masks.has(id),'already replaced')
+    const bounds=extent?.clone()
+    const changed=()=>{
+      // A cached chassis corridor can still contain the old world face.
+      this.space.road.clear()
+      this.refresh(bounds,id)
+    }
     this.masks.add(id)
-    this.refresh()
-    return ()=>{if(this.masks.delete(id))this.refresh()}
+    changed()
+    return ()=>{if(this.masks.delete(id))changed()}
   }
   wake(h:Handle){return this.change(h,b=>this.solver.wake(b))}
   setMassProperties(h:Handle,properties:NonNullable<Definition['massProperties']>,mass?:number){
@@ -300,9 +351,15 @@ export class PhysicsService {
     })
   }
 
-  private refresh(){
+  private refresh(bounds?:Box3,face?:string){
     this.solver.cache.clear()
-    for(const b of this.space.bodies.values())if(b.mode==='sleeping')this.solver.wake(b)
+    const box=bounds&&new Box3()
+    for(const b of this.space.bodies.values())if(b.mode==='sleeping'){
+      // Wake the complete connected island if any lobe can reach the
+      // changed face. An existing support can also have moved away.
+      if(!bounds||b.support?.body.id===face||b.lobes.some(l=>bounds.intersectsBox(b.swept(l,0,box))))
+        this.solver.wake(b)
+    }
   }
   material(name:string,material:Material){
     return attempt(()=>{
@@ -367,10 +424,15 @@ export class PhysicsService {
     this.listeners.set(kind,set);set.add(fn)
     return ()=>{set.delete(fn)}
   }
-  beforeStep(fn:Step){
+  // Clock-only subscribers participate in the same ordered pass, including
+  // deferred writes, without requesting a snapshot of every body.
+  beforeStep(fn:Step):()=>void
+  beforeStep(fn:Tick,mode:'tick'):()=>void
+  beforeStep(fn:Step|Tick,mode?:'tick'){
     check(!this.stopped,'stopped')
-    this.before.add(fn)
-    return ()=>{this.before.delete(fn)}
+    const call=mode==='tick'?{tick:fn as Tick}:fn as Step
+    this.before.add(call)
+    return ()=>{this.before.delete(call)}
   }
   // A prepared step may suspend. Only a completed solve can commit its
   // staged character motion, after physical takeovers and before observers.
@@ -412,7 +474,10 @@ export class PhysicsService {
                   this.solver.surfaces.set(key,m);this.refresh()
                 }
               }
-              for(const call of this.before)call(states??=this.states(),this.tick+1)
+              for(const call of this.before){
+                if(typeof call==='function')call(states??=this.states(),this.tick+1)
+                else call.tick(undefined,this.tick+1)
+              }
             }
             finally{this.publishing=false}
             commanded||=this.queue.length>0

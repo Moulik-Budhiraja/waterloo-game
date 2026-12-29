@@ -1,4 +1,5 @@
-import {names,other,type Data,type Kind,type Side,type State} from './families.ts'
+import {atBat,pitch} from './play.ts'
+import {names,other,over,type Data,type Kind,type Side,type State} from './families.ts'
 import type {Ruleset} from './rulesets.ts'
 
 /** What the serving side has on top of its strength. Nothing in the sports that are not here. */
@@ -36,12 +37,53 @@ export type Table=Readonly<{state():State,rng:()=>number,done():boolean
   change():void
   /** How much better one side is, from -1 to 1, and what one person adds to it, from 0 to 100. */
   edge(k:Side):number,rate(person:string):number}>
+const scriptLimit=20000
+// Draw a half inning when the first pitch is thrown. Both an interrupted script and a whole game
+// take their next play from the same sequence, including the pause that follows it.
+function batting(r:Ruleset,edge:(k:Side)=>number,rng:()=>number){
+  const [mean,minutes]=runs[r.sport]??[5,8],ms=60000*minutes,{count,runner}=r.innings!
+  let side:Side|null=null,period=0,halfEnd=0,plan:number[]=[],i=0
+  return (s:State)=>{
+    const k=s.ball!
+    if(side!==k||period!==s.period){
+      side=k;period=s.period;halfEnd+=ms;i=0
+      const n=times(mean/count*Math.exp(.9*edge(k))+(period>count&&runner!==false?.5:0),rng)
+      // Two outs come anywhere among the runs, and the third one last.
+      plan=Array<number>(n+3).fill(0).fill(1,0,n)
+      for(let j=n+1;j>0;j--){
+        const a=Math.floor(rng()*(j+1)),v=plan[j]
+        plan[j]=plan[a];plan[a]=v
+      }
+    }
+    const left=plan.length-i,points=plan[i++]
+    if(runner===false)return {points,at:s.at+Math.max(1,(halfEnd-s.at)/left),pause:0}
+    const each=ms/(left+1)
+    return {points,at:s.at+each*.3,pause:each*.7}
+  }
+}
+/** With no clock, substitution or player due, only the pitch and the ensuing play can change anything. */
+export function unclockedInnings(r:Ruleset,s:State,rng:()=>number,edge:(k:Side)=>number,keep:(s:State,kind:'restart'|'run'|'out',actor:string)=>void){
+  const next=batting(r,edge,rng)
+  let pause=0
+  // Two steps each time, against the same limit as an interrupted script.
+  for(let i=0;i<scriptLimit&&!over(s.phase);i+=2){
+    const x=s.extra!
+    if(x.kind!=='innings')throw Error('Expected an inning')
+    // The opening pitcher is chosen before the batting side is set, just as in an interrupted script.
+    const k=s.ball??names[Math.floor(rng()*names.length)]
+    const live=pitch(s,x,Math.round(Math.max(s.ready,s.at+pause)))
+    keep(live,'restart',s.line[other(k)].active[0])
+    const play=next(live),all=live.line[live.ball!].active,actor=all[Math.floor(rng()*all.length)]
+    pause=play.pause
+    s=atBat(r,live,live.extra,Math.round(play.at),play.points)
+    keep(s,play.points?'run':'out',actor)
+  }
+}
 /** Play any family without possession to its end. */
 export function script(r:Ruleset,t:Table){
   const {rng}=t,pick=<T>(all:readonly T[])=>all[Math.floor(rng()*all.length)]
-  /** Who scored in this half inning is settled when it begins. */
-  let half='',plan:(0|1)[]=[],pause=0,halfEnd=0
-  for(let i=0;i<20000&&!t.done();i++){
+  let nextBat:ReturnType<typeof batting>|undefined,pause=0
+  for(let i=0;i<scriptLimit&&!t.done();i++){
     const s=t.state(),x=s.extra!,on=(k:Side)=>s.line[k].active
     if(s.phase==='break'){
       if(x.kind==='bout'&&x.marks.length<s.period){t.go(s.at+5000);marks(t);continue}
@@ -92,22 +134,10 @@ export function script(r:Ruleset,t:Table){
           if(!(n<0?t.event('wicket',pick(on(k))):n?t.event('run',pick(on(k)),{points:n}):t.event('down',pick(on(k)))))return
           break
         }
-        const key=s.period+k,[mean,minutes]=runs[r.sport]??[5,8]
-        if(half!==key){
-          half=key;halfEnd+=60000*minutes
-          const n=times(mean/r.innings!.count*Math.exp(.9*t.edge(k))+(s.period>r.innings!.count&&r.innings!.runner!==false?.5:0),rng)
-          // Two outs come anywhere among the runs, and the third one last.
-          plan=[...Array<1>(n).fill(1),0,0];for(let i=plan.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[plan[i],plan[j]]=[plan[j],plan[i]]}
-          plan.push(0)
-        }
-        if(r.innings!.runner===false){
-          const each=Math.max(1,(halfEnd-s.at)/plan.length)
-          t.go(s.at+each);pause=0
-        }else{
-          const each=60000*minutes/(plan.length+1)
-          t.go(s.at+each*.3);pause=each*.7
-        }
-        if(!t.event(plan.shift()?'run':'out',pick(on(k))))return
+        nextBat??=batting(r,k=>t.edge(k),rng)
+        const play=nextBat(s)
+        t.go(play.at);pause=play.pause
+        if(!t.event(play.points?'run':'out',pick(on(k))))return
         break
       }
       case 'ends':{

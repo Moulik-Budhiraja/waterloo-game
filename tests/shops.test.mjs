@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Architecture} from '../src/buildings.ts'
-import {MeshLambertMaterial} from 'three'
+import {DoubleSide,MeshLambertMaterial,PlaneGeometry} from 'three'
 import {CENTER,RADIUS,local,inRing,segments,distSq} from '../src/geo.ts'
 import {Physics,Walker} from '../src/physics.ts'
 import {Chase} from '../src/camera.ts'
@@ -208,6 +208,24 @@ test('plaza · carry a meal out to the walk and reach the outdoor dining areas',
   assert.equal(life.seat,undefined)
   assert.equal(life.portions,previous)
   assert.ok(!world.blocked(p.x,p.y+.11,p.z))
+})
+
+test('hinged and telescoping doors draw one flat pane per leaf from either side',()=>{
+  const a=new Architecture(plan,{walls:new MeshLambertMaterial(),poster:{sign(){}}})
+  for(const [type,n] of [[{single:true},1],[{},2],[{telescoping:true},4]]){
+    const parts=a.closedLeaves({center:[0,0],y:0,yaw:0,width:n===1?1:2.6,height:2.74,open:0,...type})
+    assert.equal(parts.length,n)
+    for(const leaf of parts){
+      const panes=leaf.children.filter(m=>m.material===a.doorGlass)
+      assert.equal(panes.length,1)
+      const [{geometry,material}]=panes
+      assert.ok(geometry instanceof PlaneGeometry)
+      assert.equal(geometry.index.count,6)
+      assert.equal(material.side,DoubleSide)
+      assert.ok(material.transparent&&material.forceSinglePass&&!material.depthWrite)
+      for(const m of leaf.children)m.geometry.dispose()
+    }
+  }
 })
 
 test('shops · every pane is in its own storefront, including distant views',()=>{

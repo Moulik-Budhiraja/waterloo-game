@@ -50,7 +50,7 @@ export const outlets=villas.flatMap((t,row)=>t.bays.flatMap((b,bay)=>[-1,1].map(
   const [x,z]=t.point(b.x-side*(b.w+.057),-b.depth-.054)
   return {x,y:t.base+.057,z,id:['villa',t.id,row,bay,side].join('/'),angle:-t.yaw}
 })))
-export function receivers(ground:Surfaces,weather:SurfaceWeather){
+export function receivers(ground:Surfaces,weather:SurfaceWeather,owner:string){
   function site(x:number,z:number,outlet=false,level="ground"):Site|null{
     if(inside(x,z))return null
     const i=centre(index(x)),j=centre(index(z))
@@ -59,7 +59,7 @@ export function receivers(ground:Surfaces,weather:SurfaceWeather){
     if(!face||!hard.has(face.code)&&!(outlet&&face.code===1))return null
     const mid=ground.groundAt(i,j,level)
     const hit=mid&&mid.part===face.part&&!inside(i,j)?mid:face
-    const sample=weather.sample(hit)
+    const sample=weather.catchment(owner,hit)
     if(!sample||sample.exposure==='inside')return null
     const heights:number[]=[]
     for(const [dx,dz] of offsets){

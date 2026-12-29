@@ -64,14 +64,18 @@ test('a missing minute rolls forward and a fold uses its first occurrence',()=>{
   assert.equal(anniversary(Date.UTC(2027,9,7,5,30),1).due,Date.UTC(2027,10,7,5,30))
 })
 test('failed city write, retry and migration preserve the partial receipt',()=>{
-  let denied=false,text=''
-  const storage={getItem:()=>text,setItem:(_,v)=>{if(denied)throw Error('denied');text=v}}
+  let denied=false,text=null,failures=0
+  const storage={getItem:()=>text,setItem:(_,v)=>{
+    if(denied){failures++;throw Error('denied')}
+    text=v
+  }}
   const city=new CityState(storage),start=Date.UTC(2026,8,17,21,3),clock=createClock(start)
   const p=carrier(clock,cityAccount(city,start),()=>{})
   p.power('pack',true)
   clock.skip({owner:'test',id:'first',untilMs:p.plan().due,reason:'renew'})
   denied=true
   assert.equal(p.pay('partial',1,3499),'paid')
+  assert(failures>0)
   assert.equal(new CityState(storage).data.cash,45)
   assert.equal(city.data.cash,10.01)
   denied=false;city.save()

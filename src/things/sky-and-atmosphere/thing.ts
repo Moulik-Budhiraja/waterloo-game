@@ -33,8 +33,9 @@ export function prepareSky(gfx:object,camera:PerspectiveCamera,flight=false){
 export default {
   id:'sky-and-atmosphere',requires:['environment-state','sun-moon-ephemeris','material-library'],
   setup(ctx){
-    const bridge=graphics.get(ctx.gfx),weather=views.get(ctx.city)?.weather
-    if(!bridge||!weather)return {}
+    const bridge=graphics.get(ctx.gfx),view=views.get(ctx.city)
+    if(!bridge||!view)return {}
+    const {weather}=view
     const {renderer}=bridge
     if(bindings.has(ctx.gfx))throw Error('Duplicate atmosphere')
     const environment=ctx.get<EnvironmentState>('environment-state')
@@ -53,13 +54,16 @@ export default {
       observer:c=>c===ctx.camera?ctx.player:c.position})
     ctx.onCleanup(world.stop)
     ctx.onCleanup(()=>contribute())
-    ctx.onCleanup(gpu.life.subscribe(s=>{if(s.mode==='original'){column.bind();contribute()}}))
+    ctx.onCleanup(gpu.life.subscribe(s=>{
+      view.setSkyGeneration(s.generation)
+      if(s.mode==='original'){column.bind();contribute()}
+    }))
     const qa=clock?controls(ctx,renderer,weather,environment,world,gpu,clock,column):undefined
     const aerial=flightPass(ctx.gfx,column.worlds)
     const {air}=ctx.gfx,prior=air.reflectionPass
     let current:ReturnType<typeof world.service.frame>|undefined
     let anchor:Point=ctx.player
-    function notify(frame:Frame|undefined,p:Point){
+    function bindMoonFrame(frame:Frame|undefined,p:Point){
       bindings.get(ctx.gfx)?.hook?.(frame,p,world.providers.has('clouds'))
     }
     const cube:NonNullable<typeof prior>=(position,draw)=>{
@@ -71,11 +75,11 @@ export default {
       const origin={x:position.x,y:position.y,z:position.z}
       try{
         const borrowed=bindings.get(ctx.gfx)?.hook?world.service.frame({position:origin},origin):{...frame,origin}
-        notify(gpu.bind(world,borrowed)?borrowed:undefined,origin)
+        bindMoonFrame(gpu.bind(world,borrowed)?borrowed:undefined,origin)
         column.bind(world.profile(borrowed),origin,world.providers.bank)
         draw()
       }finally{
-        notify(gpu.bind(world,frame)?frame:undefined,anchor)
+        bindMoonFrame(gpu.bind(world,frame)?frame:undefined,anchor)
         column.bind(model,frame.origin,world.providers.bank)
       }
     }
@@ -84,10 +88,11 @@ export default {
     bindings.set(ctx.gfx,{qa,draw(c,flight){
       anchor=flight||c!==ctx.camera?c.position:ctx.player
       const frame=world.service.frame(c,anchor)
+      view.sync(frame.instant,frame.revision)
       ctx.gfx.sky.position.copy(c.position)
       const active=gpu.bind(world,frame)
       current=active?frame:undefined
-      notify(current,anchor)
+      bindMoonFrame(current,anchor)
       this.flight=active?aerial:undefined
       column.bind(active?world.profile(frame):undefined,frame.origin,world.providers.bank)
       contribute(active?frame:undefined)

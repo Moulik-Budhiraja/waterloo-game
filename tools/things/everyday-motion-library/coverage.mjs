@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
-import {inventory} from '../character-animation/inventory.mjs'
+import {skinInventory} from '../character-animation/inventory.mjs'
 import {read,sha} from './manifest.mjs'
 import {validateFamily} from '../../../src/things/everyday-motion-library/index.ts'
 
@@ -44,21 +44,29 @@ export function coverage(families){
     if(index||recipe.family||!recipe.tracks)return true
     const source='tools/things/'+asset.item+'/'+asset.model+'/recipe.json'
     assert.deepEqual(recipe,read(source))
-    assert.deepEqual(asset.clips.map(c=>c.id),recipe.tracks.flatMap(([name])=>['cycle','start','stop'].map(mode=>name+'-'+mode)))
+    const clips=recipe.tracks.flatMap(([name])=>['cycle','start','stop'].map(mode=>name+'-'+mode))
+    // The gait builder adds directional and stair cycles after the four strides.
+    if(asset.item==='locomotion-gaits'&&asset.model==='forward'){
+      for(const name of ['right','back','left','turn-r','turn-l','pivot-r','pivot-l','up','bound','down'])clips.push(name+'-cycle')
+    }
+    assert.deepEqual(asset.clips.map(c=>c.id),clips)
     for(const [name,file] of Object.entries(asset.files)){
       const data=fs.readFileSync(path.replace(/manifest.json$/,name))
       assert.equal(sha(data),file.sha256)
+      const gltf=JSON.parse(data.subarray(20,20+data.readUInt32LE(12)))
+      assert.deepEqual(gltf.animations.map(a=>a.name),clips)
     }
     bases.push({path,source,clips:asset.clips.map(c=>c.id)})
     return false
   })
   assert.deepEqual(paths,recipes.map(r=>'public/assets/things/'+r.owner+'/'+r.family+'/manifest.json').sort())
-  const assets=paths.map(read),keys=reconcile(recipes,assets)
-  const skins=inventory().map(f=>f.path)
-  assert.deepEqual(skins,files('public','.glb').filter(p=>{
+  const {adults,child,animals}=skinInventory()
+  const skins=adults.map(f=>f.path)
+  assert.deepEqual([...skins,child.path,...animals].sort(),files('public','.glb').filter(p=>{
     const b=fs.readFileSync('public/'+p)
     return JSON.parse(b.subarray(20,20+b.readUInt32LE(12))).skins?.length
   }))
+  const assets=paths.map(read),keys=reconcile(recipes,assets)
   const required=new Set(skins.map(path=>path.split('/').at(-1).slice(0,-4)))
   const costs=[]
   for(const asset of assets){

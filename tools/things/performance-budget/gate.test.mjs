@@ -28,11 +28,11 @@ test('new owner limits, batch and combined calls',()=>{
 test('paired controls preserve workload and exclusive floor',()=>{
  for(const [ms,want] of [[18,.5],[17,.5],[15,2]]){
    const pairs=['full','control','full'].map(order=>({order,exclusive:[.5],
-     full:{intervals:[17],heap:20,graphics:10,calls:1,triangles:8,parity:'same'},
-     control:{intervals:[ms],heap:22,parity:'same'}}))
-   assert.equal(contribution(pairs).percentileMs,want)
-   pairs[0].control.parity='different'
-   assert.throws(()=>contribution(pairs))
+     full:{intervals:[17],heap:20,graphics:10,calls:1,triangles:8,parity:[0,1],storage:12,draws:[[1,8],[1,8]],spans:[0,.5]},
+     control:{intervals:[ms],heap:22,parity:[0,1],storage:2,draws:[[0,0],[0,0]],spans:[0,0]}}))
+   assert.equal(contribution('lamp',pairs).percentileMs,want)
+   pairs[0].control.parity[1]='different'
+   assert.throws(()=>contribution('lamp',pairs))
  }
 })
 test('stale completion ignored and corrupt response rejected',()=>{
@@ -130,4 +130,32 @@ test('only provisional scene time is advisory, measured budgets still block',asy
  const rows=[{owner:'scene',unit:'ms'},{owner:'scene',unit:'bytes'},{owner:'a',unit:'ms'}]
  assert.deepEqual(blockingFailures(rows,true),rows.slice(1))
  assert.deepEqual(blockingFailures(rows,false),rows)
+})
+
+test('raw paired draws, exclusive spans and storage must agree with every summary',()=>{
+ const arm=()=>({parity:[[0],[1],[2]],intervals:[16,16],draws:[[10,70],[20,15],[10,15]],spans:[0,0,0],heap:20,storage:100})
+ const pairs=['full','control','full'].map(order=>({order,exclusive:[0,99],
+   full:{...arm(),draws:[[1010,70],[21,2000015],[10,15]],spans:[200,-0,99],calls:1000,triangles:2000000,
+     storage:125,graphics:25},control:arm()}))
+ const expected={percentileMs:99,calls:1000,triangles:2000000,bytes:25}
+ assert.deepEqual(contribution('lamp',pairs),expected)
+ assert.deepEqual(contribution('lamp',JSON.parse(JSON.stringify(pairs))),expected)
+ const stripped=structuredClone(pairs)
+ for(const {full,control} of stripped)for(const side of [full,control]){
+   side.parity='same'
+   delete side.draws
+   delete side.spans
+   delete side.storage
+ }
+ assert.throws(()=>contribution('lamp',stripped))
+ for(const mutate of [
+   p=>p.full.calls=0,p=>p.full.triangles=0,p=>p.full.graphics=0,p=>p.exclusive[1]=0,
+   p=>p.full.spans.pop(),p=>p.control.spans.pop(),p=>p.control.draws.pop(),p=>p.control.draws[1][0]=22,
+   p=>p.full.draws[0][0]=1010.1,p=>p.full.draws[1][1]=NaN,p=>p.full.spans[0]=-1,
+   p=>{delete p.full.draws;delete p.control.draws},p=>{delete p.full.spans;delete p.control.spans}
+ ]){
+   const bad=structuredClone(pairs)
+   mutate(bad[1])
+   assert.throws(()=>contribution('lamp',bad))
+ }
 })

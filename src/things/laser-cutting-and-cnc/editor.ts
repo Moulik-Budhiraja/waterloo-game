@@ -6,7 +6,10 @@ import type {Ui} from '../ui-framework/index.ts'
 import type {Inventory} from '../inventory-and-ownership/index.ts'
 import type {InteractionArbitration,Handle} from '../interaction-arbitration/index.ts'
 import type {Crafting,Preview} from '../crafting-system/index.ts'
-import {original,caption} from '../localized-text-system/controls.ts'
+import {action} from '../localized-text-system/controls.ts'
+import {literal,ref} from '../localized-text-system/index.ts'
+import {copy,phrase} from '../localized-text-system/screen.ts'
+import {issueCode} from './messages.ts'
 import {clear} from '../interaction-arbitration/geometry.ts'
 import type {venues} from './venues.ts'
 import {grid} from './grid.ts'
@@ -32,25 +35,6 @@ body:has(.cut-editor) [data-cut-preview]{display:none}
 .cut-editor [role=status]{color:#ffcf87;margin-left:auto}
 @media(max-width:767px){.cut-editor{grid-template-columns:minmax(0,1fr)}.cut-editor .cut-inspector{max-height:none}}
 `
-const words:Record<string,[string,string]>={
-  'birch-route':['Birch stencil','Pochoir en bouleau'],[jig]:['Drill template','Gabarit'],[panel]:['Panel','Panneau'],
-  offset:['Bit does not fit','Fraise trop large'],
-  birch:['Birch','Bouleau'],card:['Card','Carton'],acrylic:['Acrylic','Acrylique'],
-  limit:['Eight corners maximum','Huit sommets maximum'],open:['Join the first point','Rejoindre le premier point'],
-  border:['Leave 20 mm at edges','Laisser 20 mm au bord'],short:['Edge under 20 mm','Segment de moins de 20 mm'],
-  duplicate:['Duplicate corner','Sommet répété'],cross:['Edges cross','Segments croisés'],
-  convex:['Keep corners convex','Garder les angles convexes'],angle:['Use 45–135° corners','Angles de 45 à 135°'],
-  bed:['Sheet too large · Try CPH','Feuille trop grande · Essayer CPH'],stock:['Missing sheet','Feuille manquante'],
-  tools:['Check tool size or power','Vérifier outil ou alimentation'],permission:['Access required','Accès requis'],
-  hands:['Free your hands','Libérer les mains'],authority:['Check owner','Vérifier le propriétaire'],
-  material:['Material not approved','Matériau non approuvé'],power:['Restore power','Rétablir le courant'],
-  floor:['Wrong floor','Mauvais étage'],reach:['Move closer','Approchez-vous'],blocked:['Blocked','Accès bloqué'],
-  actor:['Hands busy','Mains occupées'],mass:['Insufficient stock','Matière insuffisante'],
-  sweep:['Obstructed path','Trajectoire bloquée'],guard:['Close lid','Fermer le capot'],
-  extraction:['Extraction stopped','Aspiration arrêtée'],output:['Clear the shelf','Libérer la tablette'],
-  busy:['Machine busy','Machine occupée'],closed:['Check access','Vérifier l’accès'],save:['Save failed','Échec de sauvegarde'],
-  stale:['Review new terms','Vérifier les changements'],invalid:['Check drawing','Vérifier le dessin']
-}
 function thumbnail(loop:Loop,large=false){
   const scale=large?.096:.3
   const c=document.createElement('canvas')
@@ -64,11 +48,13 @@ function thumbnail(loop:Loop,large=false){
 export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafting,equipment:Equipment,book:Library,inventory:Inventory,venue:ReturnType<typeof venues>){
   const ui=ctx.get<Ui>('ui-framework'),owner=ctx.id,page='drawings',actor='player'
   const presentPage=ui.present.bind(ui,owner,page)
-  const msg=(en:string,fr:string)=>document.documentElement.lang==='fr-CA'?fr:en
-  const word=(k:string)=>msg(...(words[k]??words.invalid))
-  const title=()=>msg('Cut drawings','Dessins de découpe')
+  const word=(reason:string)=>phrase(ref('laser-cutting-and-cnc.menu.issue',{reason:issueCode(reason)}))
+  const material=(id:Stock['id'])=>id===panel?copy('laser-cutting-and-cnc.menu.panel'):
+    id===jig?copy('laser-cutting-and-cnc.menu.jig'):id==='birch-route'?copy('laser-cutting-and-cnc.menu.birch-route'):
+    phrase(ref('laser-cutting-and-cnc.menu.material',{material:id}))
+  const title=()=>copy('laser-cutting-and-cnc.menu.title')
   const sheet=document.createElement('style')
-  sheet.append(style);document.head.append(sheet)
+  sheet.textContent=style;document.head.append(sheet)
   let revision=0,station='',active:ReturnType<typeof grid>|undefined,root:HTMLElement|undefined
   let team='',destination=''
   let pointer:number|undefined
@@ -103,8 +89,7 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
     const node=document.createElement('div'),left=document.createElement('div'),header=document.createElement('div')
     const side=document.createElement('div'),bar=document.createElement('div'),detail=document.createElement('output')
     const note=document.createElement('span'),zoom=document.createElement('span')
-    const fmt=(n:number)=>n.toLocaleString(msg('en-CA','fr-CA'))
-    const showZoom=(value:number)=>zoom.replaceChildren(fmt(value),'×')
+    const showZoom=(value:number)=>{zoom.textContent=phrase(ref('laser-cutting-and-cnc.menu.scale',{zoom:value}))}
     node.className='cut-editor';header.className=bar.className='cut-tools';side.className='cut-inspector'
     note.setAttribute('role','status')
     function begin(e:PointerEvent){
@@ -116,7 +101,7 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
     node.append(left,side);left.append(header,pad.pane,bar);side.append(detail)
     function button(parent:HTMLElement,name:string,label:string,action:()=>void,opening?:Loop,large=false){
       const b=document.createElement('button')
-      b.type='button';b.dataset.cut=name;b.append(label)
+      b.type='button';b.dataset.cut=name;b.textContent=label;b.setAttribute('aria-label',label)
       if(opening)b.prepend(thumbnail(opening,large))
       b.onpointerdown=e=>{
         e.preventDefault()
@@ -139,32 +124,32 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
       s=stock;bill=key(stock);refresh()
     }
     for(const stock of options)if(rows.some(p=>p.route===key(stock)))
-      materialButtons.set(stock,button(header,stock.id,word(stock.id),()=>choose(stock)))
+      materialButtons.set(stock,button(header,stock.id,material(stock.id),()=>choose(stock)))
     header.append(note)
-    const undo=button(bar,'undo',msg('Undo','Annuler'),()=>pad.undo())
-    const blank=button(bar,'new',msg('New','Nouveau'),()=>{slot=undefined;load([],s);refresh();pad.canvas.focus()})
+    const undo=button(bar,'undo',copy('laser-cutting-and-cnc.menu.undo'),()=>pad.undo())
+    const blank=button(bar,'new',copy('laser-cutting-and-cnc.menu.new'),()=>{slot=undefined;load([],s);refresh();pad.canvas.focus()})
     function store(n?:number){
       if(!s||pad.issue)return
       if(n===undefined&&book.drawings(actor).length===32){replace=true;list();return}
       const result=book.saveDrawing(actor,id,s,pad.opening,n)
-      if(!result){note.replaceChildren(word('save'));return}
+      if(!result){note.textContent=word('save');return}
       slot=result;replace=false;refresh();list()
     }
-    const save=button(bar,'save',msg('Save','Garder'),()=>store())
+    const save=button(bar,'save',copy('laser-cutting-and-cnc.menu.save'),()=>store())
     let preview:Preview
     function accept(start:boolean){
       const expected=preview.plan
       if(!expected)return
-      if(s&&!book.select(actor,id,s,pad.opening,slot?.slot)){note.replaceChildren(word('stale'));return}
+      if(s&&!book.select(actor,id,s,pad.opening,slot?.slot)){note.textContent=word('stale');return}
       const now=craft.preview(actor,id,bill)
-      if(JSON.stringify(now.plan)!==JSON.stringify(expected)){refresh();note.replaceChildren(word(now.reason??'stale'));return}
+      if(JSON.stringify(now.plan)!==JSON.stringify(expected)){refresh();note.textContent=word(now.reason??'stale');return}
       craft.select(actor,id,bill)
       dismiss()
       if(start)craft.start(expected,craft.nextStart(actor))
     }
-    const pin=button(bar,'pin',msg('Pin','Fixer'),()=>accept(false))
-    const run=button(bar,'run',msg('Run','Lancer'),()=>accept(true))
-    button(bar,'back',msg('Back','Retour'),dismiss)
+    const pin=button(bar,'pin',copy('laser-cutting-and-cnc.menu.pin'),()=>accept(false))
+    const run=button(bar,'run',copy('laser-cutting-and-cnc.menu.run'),()=>accept(true))
+    button(bar,'back',copy('laser-cutting-and-cnc.menu.back'),dismiss)
     button(bar,'out','−',()=>showZoom(pad.scale(-1)))
     showZoom(1);bar.append(zoom)
     button(bar,'in','+',()=>showZoom(pad.scale(1)))
@@ -175,32 +160,38 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
       const p=preview,unit=p.units[0]?.id
       const oversize=s&&(s.size[0]>bed[0]||s.size[1]>bed[1]||s.size[0]>feed[0]||s.size[1]>feed[1])
       const reason=issue??(oversize?'bed':p.reason)
-      note.replaceChildren(reason?word(reason):slot?'№ '+slot.slot+' · v'+slot.revision:'')
+      note.textContent=reason?word(reason):slot?phrase(ref('laser-cutting-and-cnc.menu.revision',{slot:slot.slot!,revision:slot.revision!})):''
       pin.disabled=run.disabled=!!reason||!p.plan||replace
       save.disabled=!s||s.id===jig||!!issue||replace;undo.disabled=!s||!pad.opening.length||replace;blank.disabled=!s||s.id===jig||replace
       for(const [row,b] of materialButtons)b.setAttribute('aria-pressed',String(row===s))
-      const size=(dims:readonly number[])=>dims.map(fmt).join(' × ')+' mm'
       const stock=s??(bill===route?options[1]:undefined)
-      detail.replaceChildren([
-        s?cnc?word(s.id):msg('Layout stencil','Pochoir')+' · '+word(s.id):p.name,
-        stock&&size(stock.size)+' · '+stock.mass+' g',
-        msg('Bed ','Lit ')+size(bed),msg('Tray ','Bac ')+size(feed),
-        stock&&(s?.id===panel?'500 × 300 × 12 mm · 700 g':s?.id===jig?'200 × 150 × 6 mm · 120 g':s?'160 × 100 × 4 mm · 10 g':'150 × 110 × 20 mm · 90 g'),
-        stock&&msg('Kerf ','Trait ')+fmt(cnc?10:.2)+' mm · '+(s?.id===panel&&!pad.opening.length?msg('Two passes','Deux passes'):s?msg('Inside first','Intérieur en premier'):msg('One pass','Un tour')),
-        s&&(cnc?msg('Rounded corners · pale plies','Angles arrondis · plis clairs'):[msg('Toasted rim','Bord bruni'),msg('Polished rim','Bord poli'),msg('Dark flutes','Cannelures foncées')][options.indexOf(s)]),
-        ...p.units.map(u=>msg('Sheet ID ','ID feuille ')+u.id+' · '+inventory.get(u.id)?.owner),
-        p.stolen.length?msg('Disputed','Contesté'):'',
+      const size=(width:number,depth:number,thickness:number,mass:number)=>
+        phrase(ref('laser-cutting-and-cnc.menu.stock',{width,depth,thickness,mass}))
+      detail.textContent=[
+        s?s.id===panel||s.id===jig||s.id==='birch-route'?material(s.id):
+          phrase(ref('laser-cutting-and-cnc.menu.stencil',{material:s.id})):p.name,
+        stock&&size(stock.size[0],stock.size[1],stock.size[2],stock.mass),
+        phrase(ref('laser-cutting-and-cnc.preview.bed',{width:bed[0],depth:bed[1]})),
+        phrase(ref('laser-cutting-and-cnc.menu.tray',{width:feed[0],depth:feed[1],height:feed[2]})),
+        stock&&(s?.id===panel?size(500,300,12,700):s?.id===jig?size(200,150,6,120):s?size(160,100,4,10):size(150,110,20,90)),
+        stock&&phrase(ref(s?.id===panel&&!pad.opening.length?'laser-cutting-and-cnc.menu.twice':
+          s?'laser-cutting-and-cnc.menu.inside':'laser-cutting-and-cnc.menu.pass',{kerf:cnc?10:.2})),
+        s&&(s.id===panel||s.id===jig||s.id==='birch-route'?copy('laser-cutting-and-cnc.menu.plies'):
+          phrase(ref('laser-cutting-and-cnc.menu.finish',{material:s.id}))),
+        ...p.units.map(u=>phrase(ref('laser-cutting-and-cnc.menu.sheet',{stock:literal(u.id),owner:literal(inventory.get(u.id)?.owner??'')}))),
+        p.stolen.length?copy('laser-cutting-and-cnc.menu.disputed'):'',
         !unit&&p.shortages.map(v=>v.name+' · '+v.source).join('\n'),
-        fmt(p.seconds)+' s · '+fmt(p.waste)+' g '+msg('waste','de déchets'),
-        msg('Risk ','Risque ')+p.failure+' % · '+msg('loss ','perte ')+(stock?stock.mass+' g':p.loss),
-        msg('Quality ','Qualité ')+p.quality+' · '+msg('practice ','pratique ')+p.points
-      ].filter(Boolean).join('\n'))
+        phrase(ref('laser-cutting-and-cnc.menu.duration',{seconds:p.seconds,waste:p.waste})),
+        stock?phrase(ref('laser-cutting-and-cnc.menu.risk',{risk:p.failure,mass:stock.mass})):
+          phrase(ref('laser-cutting-and-cnc.menu.loss',{risk:p.failure,loss:literal(p.loss,'en-CA')})),
+        phrase(ref('laser-cutting-and-cnc.menu.quality',{quality:p.quality,points:p.points}))
+      ].filter(Boolean).join('\n')
     }
     function list(){
       side.replaceChildren(detail)
       if(replace){
-        side.prepend(msg('Replace a drawing','Remplacer un dessin'))
-        button(side,'cancel',msg('Cancel','Annuler'),()=>{replace=false;list()})
+        side.prepend(copy('laser-cutting-and-cnc.menu.replace'))
+        button(side,'cancel',copy('laser-cutting-and-cnc.menu.cancel'),()=>{replace=false;list()})
         refresh()
       }
       const pick=(p:Loop,d?:Design,kind:string=product)=>{
@@ -211,21 +202,22 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
         if(!materialButtons.has(material))return
         choose(material);load(p,material);slot=d;refresh();side.scrollTop=0
       }
-      for(const d of book.drawings(actor))button(side,'slot-'+d.slot,'№ '+d.slot+' · '+(d.product===panel?word(panel):msg('Stencil','Pochoir'))+' · v'+d.revision,
+      for(const d of book.drawings(actor))button(side,'slot-'+d.slot,phrase(ref(
+        d.product===panel?'laser-cutting-and-cnc.menu.panel-slot':'laser-cutting-and-cnc.menu.slot',{slot:d.slot!,revision:d.revision!})),
         ()=>replace?store(d.slot):pick(d.opening,d),d.opening,d.product===panel)
       if(replace)return
-      if(selectors.has(craft))button(side,'designs',msg('All designs','Tous les modèles'),()=>{
+      if(selectors.has(craft))button(side,'designs',copy('laser-cutting-and-cnc.menu.designs'),()=>{
         if(selectors.get(craft)?.(id,handle,()=>openMachine(id,handle)))dismiss()
       })
       if(materialButtons.has(options[4])){
-        button(side,'vent',msg('Vented panel','Panneau ventilé'),()=>pick(vent,undefined,panel),vent,true)
-        button(side,'solid',msg('Solid panel','Panneau plein'),()=>pick([],undefined,panel),[],true)
+        button(side,'vent',copy('laser-cutting-and-cnc.menu.vent'),()=>pick(vent,undefined,panel),vent,true)
+        button(side,'solid',copy('laser-cutting-and-cnc.menu.solid'),()=>pick([],undefined,panel),[],true)
       }
       if([...materialButtons.keys()].some(t=>result(t)===product)){
-        button(side,'square',msg('Square','Carré'),()=>pick(square),square)
-        button(side,'triangle','Triangle',()=>pick(triangle),triangle)
+        button(side,'square',copy('laser-cutting-and-cnc.menu.square'),()=>pick(square),square)
+        button(side,'triangle',copy('laser-cutting-and-cnc.menu.triangle'),()=>pick(triangle),triangle)
       }
-      for(const r of rows)if(!options.some(t=>key(t)===r.route))button(side,r.route===route?'scraper':r.route,r.route===route?msg('Dough scraper','Coupe-pâte'):r.name+' · '+r.method,()=>{
+      for(const r of rows)if(!options.some(t=>key(t)===r.route))button(side,r.route===route?'scraper':r.route,r.route===route?copy('laser-cutting-and-cnc.menu.scraper'):r.name+' · '+r.method,()=>{
         slot=undefined;bill=r.route;s=undefined;load([]);refresh()
       })
     }
@@ -259,7 +251,7 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
     })
     function button(parent:HTMLElement,title:string,fn:()=>void){
       const b=document.createElement('button')
-      b.type='button';b.append(title)
+      b.type='button';b.textContent=title;b.setAttribute('aria-label',title)
       b.onpointerdown=e=>{
         if(!e.isPrimary||pointer!==undefined||e.button!==0)return
         pointer=e.pointerId;e.preventDefault();fn()
@@ -274,38 +266,39 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
     function save(n?:number){
       if(!nearby(bay,destination)||pad.issue)return
       const d=venue.service.saveTeamDrawing(actor,bay,destination,stock.id,pad.opening,n)
-      if(!d){note.replaceChildren(msg('Choose a slot to replace','Choisir un dessin à remplacer'));return}
+      if(!d){note.replaceChildren(copy('laser-cutting-and-cnc.menu.choose-slot'));return}
       select(stock,d.opening,d.slot)
     }
     const optionsFor=()=>options.filter(s=>compatible(destination,s)&&s.id!==jig&&s.id!=='card')
     function refresh(){
       header.replaceChildren();side.replaceChildren(note)
       for(const id of destinations){
-        const b=button(header,id===woodshop?'E5 CNC':id===rpc?'RPC 1':'RPC 2',()=>{
+        const b=button(header,copy(id===woodshop?'laser-cutting-and-cnc.team.woodshop':
+          id===rpc?'laser-cutting-and-cnc.team.rpc':'laser-cutting-and-cnc.team.long'),()=>{
           if(!nearby(bay,id))return
           destination=id;select(optionsFor()[0])
         })
         b.disabled=!nearby(bay,id);b.setAttribute('aria-pressed',String(id===destination))
       }
-      for(const s of optionsFor())button(header,word(s.id),()=>select(s)).setAttribute('aria-pressed',String(s===stock))
-      note.replaceChildren(bay+' · '+destination+'\n'+(pad.issue?word(pad.issue):slot?'№ '+slot:word(stock.id)))
+      for(const s of optionsFor())button(header,material(s.id),()=>select(s)).setAttribute('aria-pressed',String(s===stock))
+      note.replaceChildren(bay+' · '+destination+'\n'+(pad.issue?word(pad.issue):slot?'№ '+slot:material(stock.id)))
       saveButton.disabled=!!pad.issue;send.disabled=!slot||!!pad.issue
       const drawings=venue.service.teamDrawings(actor,bay,destination)
       for(const d of drawings){
         const s=optionsFor().find(s=>result(s)===d.product&&d.material===s.material)
-        if(s)button(side,'№ '+d.slot+' · '+word(s.id),()=>select(s,d.opening,d.slot)).prepend(thumbnail(d.opening,s.id===panel))
-        if(drawings.length===32)button(side,msg('Replace ','Remplacer ')+d.slot,()=>save(d.slot)).disabled=!!pad.issue
+        if(s)button(side,'№ '+d.slot+' · '+material(s.id),()=>select(s,d.opening,d.slot)).prepend(thumbnail(d.opening,s.id===panel))
+        if(drawings.length===32)button(side,phrase(ref('laser-cutting-and-cnc.team.replace',{slot:d.slot!})),()=>save(d.slot)).disabled=!!pad.issue
       }
     }
-    button(bar,msg('Undo','Annuler'),()=>pad.undo())
-    button(bar,msg('New','Nouveau'),()=>select(stock,[]))
-    const saveButton=button(bar,msg('Save','Garder'),()=>save())
-    const send=button(bar,msg('Request','Demander'),()=>{
+    button(bar,copy('laser-cutting-and-cnc.menu.undo'),()=>pad.undo())
+    button(bar,copy('laser-cutting-and-cnc.menu.new'),()=>select(stock,[]))
+    const saveButton=button(bar,copy('laser-cutting-and-cnc.menu.save'),()=>save())
+    const send=button(bar,copy('laser-cutting-and-cnc.menu.request'),()=>{
       if(!slot||!nearby(bay,destination))return
       const response=venue.service.reserveDrawing(actor,bay,slot,destination)
-      note.replaceChildren(response?msg('Requested · ','Demande · ')+destination:word('permission'))
+      note.replaceChildren(response?phrase(ref('laser-cutting-and-cnc.team.requested',{destination:literal(destination)})):word('permission'))
     })
-    button(bar,msg('Back','Retour'),dismiss)
+    button(bar,copy('laser-cutting-and-cnc.menu.back'),dismiss)
     button(bar,'−',()=>pad.scale(-1));button(bar,'+',()=>pad.scale(1))
     node.append(left,side);left.append(header,pad.pane,bar)
     select(stock)
@@ -321,7 +314,7 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
         const d=destinations.map(id=>nearby(bay,id)).find(Boolean)
         if(!d)return []
         return [{id:bay,generation:1,verb:'drawings',revision:1,slot:'interact' as const,intent:'use' as const,kind:'use',
-          priority:161,context:{owner:'crafting',target:bay},...caption(original(title())),
+          priority:161,context:{owner:'crafting',target:bay},...action('laser-cutting-and-cnc.menu.title'),
           space:{base:d.base,aim:d.aim,reach:1.2,allowance:.45,radius:.12}}]
       })
     },
@@ -334,7 +327,7 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
       const item=inventory.get(id)
       if(!item?.grip||item.holder!==view.actor||item.def.kind!==panel)return []
       return [{id,generation:1,verb:'shelter',revision:item.revision,slot:'primary',intent:'use',kind:'use',
-        item:view.item,self:id,priority:160,context:{owner:'crafting',target:id},...caption(original(msg('Shelter','Abriter')))}]
+        item:view.item,self:id,priority:160,context:{owner:'crafting',target:id},...action('laser-cutting-and-cnc.menu.shelter')}]
     },
     begin(handle,offer){
       if(inventory.selection(handle.view.actor)!==offer.id)return false
@@ -352,7 +345,7 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
         const pinned=craft.selection(actor,s.id)
         const [x,z]=local(s.point.x,s.point.z,machine.yaw,pinned?-.1:0,0)
         return [{id:s.id,generation:1,slot:'interact' as const,intent:'use' as const,context:{owner:'crafting',target:s.id},
-          priority:pinned?160:161,verb:'drawings',kind:'use',revision:pinned??'list',...caption(original(title())),
+          priority:pinned?160:161,verb:'drawings',kind:'use',revision:pinned??'list',...action('laser-cutting-and-cnc.menu.title'),
           space:{base:s.base,aim:{...s.point,x,z},reach:1.2+1e-9,allowance:.45+1e-9,radius:.12}}]
       })
     },
