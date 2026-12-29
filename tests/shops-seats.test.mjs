@@ -4,6 +4,7 @@ import {venues,interior,site,phys,labels} from './world.mjs'
 import {SimulatedRooms} from './routes.mjs'
 import {actions,rowRoutes,standingY} from './activity.mjs'
 import {Life} from '../src/life.ts'
+import {intersects} from '../src/things/interaction-arbitration/geometry.ts'
 import {Walker} from '../src/physics.ts'
 import {Chase} from '../src/camera.ts'
 import {Interiors} from '../src/interiors.ts'
@@ -17,7 +18,7 @@ const still={forward:0,right:0,run:false,jump:false}
 test('every shop floor has working orders and every unoccupied chair can be entered and left',t=>{
   const p=new Walker(),cam=new Chase(),life=new Life(),rooms=new Interiors(phys,labels)
   const prior=phys.furniture,height=phys.walkY,bad=[]
-  let seats=0,classes=0,via=0,orders=0,floors=0,sauce=0,total=0
+  let seats=0,classes=0,via=0,orders=0,floors=0,sauce=0,total=0,blocked=0
   try{
     for(const l of venues)if(l.b.shop)for(const n of storeys(l)){
       const r=interior(l,n),points=actions(r)
@@ -39,7 +40,23 @@ test('every shop floor has working orders and every unoccupied chair can be ente
           if(life.offer(p,cam,rooms,site,crowd)?.point===first)return [x,y,z]
         }
       }
-      for(const q of routes){
+      // rowRoutes returns a shortest approach, now direct for every seat.
+      // Also reach each neighbour from the original aisle via its linked seat.
+      const linked=[],byPoint=new Map(routes.map(q=>[q.point,q]))
+      const shoulder=({x,y,z})=>({x,y:y+1.374,z})
+      for(const q of routes)for(const next of [q.point.left,q.point.right])if(next){
+        const a=shoulder(q.point),b=shoulder(next)
+        const walls=r.barriers.grid.around(a.x,a.z,1.2)
+        if([...walls].some(w=>w.camera&&intersects(a,b,w))){
+          // A floor-to-ceiling post splits one pair at Nuri.
+          assert.equal(l.b.shop,'Nuri Village')
+          q.obstructed=next
+        }else{
+          assert.ok(byPoint.has(next))
+          linked.push({...byPoint.get(next),via:[...q.via,q.point],positions:q.positions,extra:true})
+        }
+      }
+      for(const q of [...routes,...linked]){
         const {point,centre}=q
         if(point.seat===undefined&&!point.product&&!point.hotSauce)continue
         life.reset()
@@ -61,28 +78,41 @@ test('every shop floor has working orders and every unoccupied chair can be ente
           assert.equal(life.motion,'collect',name)
           orders++
         }else{
-          const path=[...q.via,point]
-          for(const seat of path.slice(1)){
+          const shift=seat=>{
             const side=life.seat?.point.left===seat?-1:1
             life.step(1/75,p,{...still,right:side},cam,phys)
             for(let i=0;i<25;i++)life.step(1/75,p,still,cam,phys)
+          }
+          const path=[...q.via,point]
+          for(const seat of path.slice(1)){
+            shift(seat)
             assert.ok(life.seat?.point===seat,name)
+            assert.ok(Math.hypot(p.x-seat.x,p.y-seat.y,p.z-seat.z)<.003,name)
+          }
+          if(!q.extra&&q.obstructed){
+            assert.ok(life.seat?.point===point,name)
+            shift(q.obstructed)
+            blocked++
           }
           assert.ok(life.seat?.point===point,name)
           assert.ok(Math.hypot(p.x-point.x,p.y-point.y,p.z-point.z)<.003,name)
           act()
           assert.ok(!life.seat&&Math.hypot(at[0]-p.x,at[1]-p.y,at[2]-p.z)<.003,name)
-          if(l.b.shop==='Michaels')classes++
-          seats++
+          if(!q.extra){
+            if(l.b.shop==='Michaels')classes++
+            seats++
+          }
           if(q.via.length)via++
         }
       }
     }
   }finally{phys.furniture=prior;phys.walkY=height}
-  t.diagnostic([floors+' floors',total+' seats',seats+' available',via+' via row',orders+' orders',sauce+' sauce'].join(', '))
+  t.diagnostic([floors+' floors',total+' seats',seats+' available',via+' via row',blocked+' blocked by post',orders+' orders',sauce+' sauce'].join(', '))
   assert.deepEqual(bad,[])
   // The art store has a workshop table instead of generated restaurant rows.
   assert.equal(classes,12)
+  assert.equal(blocked,2)
+  assert.ok(via>=1230)
   assert.ok(floors>=124&&orders>=203&&seats-classes>=2467&&via>0&&sauce===1)
 })
 
