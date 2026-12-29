@@ -165,10 +165,40 @@ export function fiveRoof(m:Batch,l:Layout){
     for(let j=0;j<=8;j++)m.box(0,4.647+j*2.183,.061,w,.063,.086,metal)
   })
 }
+// A plane's reflection uses the main view with its local X axis flipped.
+// Bound the whole pane, including clamped edge texels when it leaves the
+// screen. Its cached projection can also appear inside another reflection.
+function reflectionRect(plane:Reflector,camera:T.Camera){
+  const target=plane.getRenderTarget()
+  const corners=plane.geometry.attributes.position
+  const view=new T.Matrix4(),p=new T.Vector3()
+  return ()=>{
+    const {width,height}=target
+    let l=1,r=0,b=1,t=0
+    view.multiplyMatrices(camera.matrixWorldInverse,plane.matrixWorld)
+    for(let i=0;i<corners.count;i++){
+      p.fromBufferAttribute(corners,i).applyMatrix4(view)
+      // When the pane straddles the eye, the corners alone cannot bound it.
+      if(p.z>=-.001){target.scissorTest=false;return}
+      p.x=-p.x
+      p.applyMatrix4(camera.projectionMatrix)
+      const x=.5+.5*p.x,y=.5+.5*p.y
+      l=Math.min(l,x);r=Math.max(r,x)
+      b=Math.min(b,y);t=Math.max(t,y)
+    }
+    // Leave a filter margin and round out to whole blocks, so a narrow
+    // border never changes the alignment of the rasterized fragments.
+    const left=Math.max(0,Math.floor((l*width-2)/16)*16),bottom=Math.max(0,Math.floor((b*height-2)/16)*16)
+    const right=Math.min(width,Math.ceil((r*width+2)/16)*16),top=Math.min(height,Math.ceil((t*height+2)/16)*16)
+    target.scissor.set(left,bottom,right-left,top-bottom)
+    target.scissorTest=right-left<width||top-bottom<height
+  }
+}
+
 // The projected image and its texture matrix form a pair. Reuse both between
 // refreshes and stagger the two panes so they don't redraw the city together.
 function glazing(plane:Reflector,main:T.Camera,budget:FrameBudget|undefined,slot:number){
-  const draw=plane.onBeforeRender.bind(plane)
+  const draw=plane.onBeforeRender.bind(plane),clip=reflectionRect(plane,main)
   const eye=new T.Vector3(),aim=new T.Quaternion()
   let last=-Infinity
   plane.onBeforeRender=(renderer,scene,camera,geometry,material,group)=>{
@@ -179,6 +209,7 @@ function glazing(plane:Reflector,main:T.Camera,budget:FrameBudget|undefined,slot
       const period=moving?(budget.level<3?2:4):8
       if(distance<.75**2&&turn<.003&&budget.frame-last<period&&budget.frame%period!==slot)return
     }
+    clip()
     // The outer render has already updated this scene's world matrices.
     const auto=scene.matrixWorldAutoUpdate
     scene.matrixWorldAutoUpdate=false

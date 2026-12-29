@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BoxGeometry,BufferGeometry,Color,Group,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,MeshLambertMaterial,OrthographicCamera,PerspectiveCamera,Scene,SphereGeometry,Texture,Vector3,WebGLCoordinateSystem} from 'three'
+import {courtMirror} from '../src/eng-court.ts'
 import {Architecture} from '../src/buildings.ts'
 import {drawTimer,FrameBudget,renderSettings} from '../src/frame-budget.ts'
 import {grassPatch} from '../src/grass.ts'
@@ -426,6 +427,52 @@ test('draw timing is optional, never waits and leaves other GPU queries alone',(
   assert.equal(timer.begin(2000,true),undefined)
   assert.equal(read,1)
   assert.equal(released,4)
+})
+
+test('courtyard mirror covers the projected glass and its clamped filter samples at any angle',()=>{
+  const eye=new PerspectiveCamera(67,1.6,.07,700),scene=new Scene()
+  const plane=courtMirror({layouts:[{b:{ref:'E5',base:3},edges:[null,{b:[0,0],yaw:0}]}]},eye,false)
+  plane.updateMatrixWorld(true)
+  const buffer=plane.getRenderTarget(),tex=plane.material.uniforms.textureMatrix.value
+  let current=null,draws=0
+  const renderer={getRenderTarget:()=>current,setRenderTarget:t=>{current=t},xr:{enabled:false},
+    shadowMap:{autoUpdate:true},state:{buffers:{depth:{setMask(){}}}},autoClear:true,
+    render(){
+      assert.equal(current,buffer)
+      draws++
+      if(!buffer.scissorTest)return
+      const {scissor:rect,width,height}=buffer
+      assert.equal(rect.x%2,0)
+      assert.equal(rect.y%2,0)
+      const pos=plane.geometry.attributes.position
+      const clamp=(a,w)=>Math.max(0,Math.min(w-1,Math.floor(a)))
+      for(let i=0;i<pos.count;i++){
+        const uv=new Vector3().fromBufferAttribute(pos,i).applyMatrix4(tex)
+        for(const offset of [-.5,.5]){
+          const x=clamp(uv.x*width+offset,width),y=clamp(uv.y*height+offset,height)
+          assert(x>=rect.x&&x<rect.x+rect.z)
+          assert(y>=rect.y&&y<rect.y+rect.w)
+        }
+      }
+    }}
+  function draw(x,z,look){
+    eye.position.copy(plane.position).add(new Vector3(x,1,z))
+    eye.lookAt(plane.position.clone().add(new Vector3(look,0,0)))
+    eye.updateMatrixWorld(true)
+    plane.onBeforeRender(renderer,scene,eye,plane.geometry,plane.material,null)
+    assert.equal(scene.matrixWorldAutoUpdate,true)
+    assert.equal(current,null)
+  }
+  draw(0,42,0)
+  assert(buffer.scissorTest&&buffer.scissor.z<buffer.width/2&&buffer.scissor.w<buffer.height/2)
+  draw(3,12,-13)
+  assert.equal(buffer.scissorTest,true)
+  draw(-4,10,14)
+  assert.equal(buffer.scissorTest,true)
+  draw(4,.1,0)
+  assert.equal(buffer.scissorTest,false)
+  assert.equal(draws,4)
+  plane.dispose();plane.geometry.dispose()
 })
 
 test('street reflections refresh one face per frame and restore previous render state',()=>{
