@@ -17,6 +17,11 @@ export async function forecast(page,touch,capture,live=false){
       const errors=[]
       for(const q of [':is(#weather,#overlay) #resume','#returnMap','#dawn','#dusk','#source','#timeOfDay','#autoClock','#autoWeather','#skies button']){
         for(const n of document.querySelectorAll(q)){
+          // Manual weather has no live report to attribute.
+          if(q==='#source'&&window.walk?.waterloo.value.reported===false){
+            if(!n.hidden)errors.push('Unexpected live attribution')
+            continue
+          }
           const b=n.getBoundingClientRect(),at=document.elementFromPoint(b.x+b.width*.5,b.y+b.height*.5)
           if(b.top<0||b.bottom>innerHeight||b.left<0||b.right>innerWidth||!b.width||!n.contains(at))errors.push(q+' at '+Math.round(b.x)+','+Math.round(b.y))
         }

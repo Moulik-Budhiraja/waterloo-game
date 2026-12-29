@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {Reflector} from 'three/examples/jsm/objects/Reflector.js'
+import type {FrameBudget} from './frame-budget.ts'
 import {Batch,LIGHT,STEEL,STONE,PLASTER,GLASS,PAINT,SLATS,WOOD,type V} from './mesh.ts'
 import type {Graphics,Signs} from './graphics.ts'
 import type {Layout,Edge,Plan} from './layout.ts'
@@ -164,22 +165,42 @@ export function fiveRoof(m:Batch,l:Layout){
     for(let j=0;j<=8;j++)m.box(0,4.647+j*2.183,.061,w,.063,.086,metal)
   })
 }
-export function courtMirror(plan:Plan,main:T.Camera,mobile:boolean) {
+// The projected image and its texture matrix form a pair. Reuse both between
+// refreshes and stagger the two panes so they don't redraw the city together.
+function glazing(plane:Reflector,main:T.Camera,budget:FrameBudget|undefined,slot:number){
+  const draw=plane.onBeforeRender.bind(plane)
+  const eye=new T.Vector3(),aim=new T.Quaternion()
+  let last=-Infinity
+  plane.onBeforeRender=(renderer,scene,camera,geometry,material,group)=>{
+    if(camera!==main)return
+    if(budget?.level&&!plane.forceUpdate){
+      const distance=eye.distanceToSquared(main.position),turn=1-Math.abs(aim.dot(main.quaternion))
+      const moving=distance>.0001||turn>1e-6
+      const period=moving?(budget.level<3?2:4):8
+      if(distance<.75**2&&turn<.003&&budget.frame-last<period&&budget.frame%period!==slot)return
+    }
+    // The outer render has already updated this scene's world matrices.
+    const auto=scene.matrixWorldAutoUpdate
+    scene.matrixWorldAutoUpdate=false
+    try{draw(renderer,scene,camera,geometry,material,group)}
+    finally{scene.matrixWorldAutoUpdate=auto}
+    eye.copy(main.position);aim.copy(main.quaternion)
+    last=budget?.frame??0
+  }
+  return plane
+}
+export function courtMirror(plan:Plan,main:T.Camera,mobile:boolean,budget?:FrameBudget) {
   const e5=plan.layouts.find(l=>l.b.ref==='E5')
   if(!e5)return
   const e=e5.edges[1],[x,z]=local(...e.b,e.yaw,-11.494,.149)
   const plane=new Reflector(new T.PlaneGeometry(16.597,5.059),{clipBias:.001,textureWidth:mobile?384:896,textureHeight:mobile?256:640,color:0x646963,multisample:0})
   plane.position.set(x,e5.b.base-1.869,z);plane.rotation.y=e.yaw
-  const draw=plane.onBeforeRender.bind(plane)
-  plane.onBeforeRender=(renderer,scene,camera,geometry,material,group)=>{
-    if(camera===main)draw(renderer,scene,camera,geometry,material,group)
-  }
-  return plane
+  return glazing(plane,main,budget,0)
 }
 
 // The recessed atrium reflects the rail corridor and the far edge of campus.
 // A single surface spans the glazing, behind all the individual caps and fins.
-export function atriumMirror(plan:Plan,main:T.Camera,mobile:boolean,gfx:Graphics){
+export function atriumMirror(plan:Plan,main:T.Camera,mobile:boolean,gfx:Graphics,budget?:FrameBudget){
   const l=plan.engineering
   if(!l)return
   const {front,start,bottom,top}=courtGlass
@@ -196,11 +217,7 @@ export function atriumMirror(plan:Plan,main:T.Camera,mobile:boolean,gfx:Graphics
   mat.fragmentShader='uniform float late;\n'+mat.fragmentShader.replace(
     'gl_FragColor = vec4( blendOverlay( base.rgb, color ), 1.0 );',
     'gl_FragColor = vec4(base.rgb * vec3(.397,.635,.685), .744-.534*late);')
-  const draw=plane.onBeforeRender.bind(plane)
-  plane.onBeforeRender=(renderer,scene,camera,geometry,material,group)=>{
-    if(camera===main)draw(renderer,scene,camera,geometry,material,group)
-  }
-  return plane
+  return glazing(plane,main,budget,1)
 }
 
 // The six glazed bays end with an open bay on the line to the lobby.

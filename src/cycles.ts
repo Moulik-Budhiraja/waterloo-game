@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
+import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type {Walker,Physics,Input} from './physics.ts'
 import type {Chase} from './camera.ts'
 import type {Life} from './life.ts'
@@ -536,8 +537,33 @@ export class Cycles {
   this.extra.hidden=!other;this.extra.style.display=other?"block":"none";this.extra.textContent=other.startsWith('Hold')?other:'F · '+other
  }
 }
+// Spokes and frame tubes move rigidly with their own parent. Bake their
+// local transforms once, keeping wheels, pedals, stands and lamps independent.
+function batchCycleTrim(root:T.Object3D){
+ for(const vehicle of ['bike','moto'])for(const suffix of ['','Front','Rear']){
+  const parent=root.getObjectByName(vehicle+suffix)!
+  const batches=new Map<T.Material,T.Mesh[]>()
+  for(const part of parent.children){
+   if(!(part instanceof T.Mesh)||part.children.length||!/^(Cylinder|Sphere)\d*$/.test(part.name))continue
+   if(Array.isArray(part.material)||part.material.transparent)continue
+   const list=batches.get(part.material)??[]
+   list.push(part);batches.set(part.material,list)
+  }
+  for(const [material,parts] of batches){
+   if(parts.length<2)continue
+   const geometry=mergeGeometries(parts.map(part=>{
+    part.updateMatrix()
+    return part.geometry.clone().applyMatrix4(part.matrix)
+   }))
+   if(!geometry)continue
+   parent.remove(...parts)
+   parent.add(new T.Mesh(geometry,material))
+  }
+ }
+}
 export async function installCycles(scene:T.Scene,...args:ConstructorParameters<typeof Cycles> extends [T.Group,...infer A]?A:never){
  const {scene:root}=await new GLTFLoader().loadAsync('/cycles.glb')
+ batchCycleTrim(root)
  root.traverse(node=>{
   if(node instanceof T.Mesh)node.castShadow=node.receiveShadow=true
  })

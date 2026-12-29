@@ -70,3 +70,30 @@ test('posted service may outlast the common route without admitting a visitor',t
  assert.equal(v.reason,'route closed')
  assert.deepEqual(reader.approaches(place.id,'restaurant',closing),[])
 })
+
+test('a shared mall closing notifies a tenant even when its own schedule stays open',t=>{
+ const closing=Date.parse('2026-09-13T17:00:00-04:00')
+ const world=isolated({},{...config,clock:closing-20})
+ t.after(world.stop)
+ const {reader,time}=world
+ const place=reader.children('conestoga-mall').find(p=>p.name==='Manchu Wok')
+ const notices=[]
+ reader.subscribe(place.id,b=>notices.push(b))
+ time.step(.019)
+ assert.equal(notices.length,0)
+ const before=reader.availability(place.id,'restaurant')
+ assert.equal(before.open,true)
+ time.step(.001)
+ const after=reader.availability(place.id,'restaurant')
+ assert.equal(after.reason,'route closed')
+ assert.equal(after.posted,true)
+ assert.equal(notices.length,1)
+ const [notice]=notices
+ assert.deepEqual(notice.ids,[place.id])
+ const restaurant=rows=>rows.find(r=>r.service==='restaurant')
+ assert.deepEqual(restaurant(notice.old),before)
+ assert.deepEqual(restaurant(notice.current),after)
+ assert.deepEqual(restaurant(notice.crossed),{...after,instant:closing})
+ time.step(.017)
+ assert.equal(notices.length,1)
+})

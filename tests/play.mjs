@@ -107,7 +107,7 @@ async function lunchMemory(p,type,gift=false){
     const w=walk,bowl=type==='bowl'
     const r=w.rooms.load(w.plan.layouts.find(l=>bowl?l.b.id===39606053:l.b.ref==='HLTH'),1)
     const [x,z]=bowl?r.world(8.663,8.195):r.world(27.26,45.566)
-    const yaw=bowl?-.0564:r.yaw
+    const yaw=bowl?-.0564:r.yaw+.778
     await w.go(...(bowl?r.world(7.92,9):r.world(30.4,51.7)),yaw,.14)
     await r.ready
     w.p.teleport(x,r.y,z,yaw)
@@ -215,8 +215,8 @@ async function cityLife(p){
     await w.go(...r.world(30.4,51.7),r.yaw+3.67,.14)
     await w.rooms.active.ready
     const [x,z]=r.world(27.26,45.566)
-    w.p.teleport(x,r.y,z,r.yaw)
-    w.chase.place(r.yaw,.162)
+    w.p.teleport(x,r.y,z,r.yaw+.778)
+    w.chase.place(r.yaw+.778,.162)
     w.update(0,true);w.render()
   })
   await p.keyboard.press('e')
@@ -451,11 +451,13 @@ async function desktop(p){
   await p.click('#map')
   const map=await p.locator('#full').boundingBox()
   await p.mouse.click(map.x+5,map.y+5)
+  await p.waitForSelector('#clearPin')
   assert.ok(!await p.isVisible('#depart'))
   await p.click('#clearPin')
   assert.ok(await p.isVisible('#conditions'))
   await p.mouse.click(map.x+map.width*.73,map.y+map.height*.63)
-  assert.ok(await p.isVisible('#pin'))
+  // Pin placement awaits the destination terrain, even on a local server.
+  await p.waitForSelector('#pin')
   await screens(p,'travel-pin')
   // Hold a remote tile past the normal top pause. No descent or opaque
   // cover is allowed until the destination is ready.
@@ -494,6 +496,7 @@ async function desktop(p){
     })
   }),'Silver Lake hidden under park lawn')
   await p.mouse.click(1054,533)
+  await p.waitForSelector('#depart')
   assert.match(await p.textContent('#pinMeta'),/10 m from pin/)
   const pin=await p.locator('#pin').boundingBox(),seven=await p.locator('#chart [data-place="6"]').boundingBox()
   assert.ok(pin.y>seven.y+seven.height)
@@ -605,6 +608,11 @@ async function desktop(p){
   await p.keyboard.press('Escape')
   await p.waitForSelector('#lift',{state:'hidden'})
   for(const stop of [1,2,3,6,7,8,9,10,2]){
+    // Exiting faces the stacks. Turn back to the call button and let the
+    // frozen game re-evaluate the interaction after the menu closes.
+    await p.evaluate(()=>walk.chase.place(walk.rooms.active.lift.angle,.18))
+    await advance(p,1)
+    assert.match(await p.textContent('#act'),/Elevator/)
     await p.click('#act')
     if(stop===10)await p.keyboard.press('0')
     else await p.locator('[data-stop="'+stop+'"]').click()
@@ -617,8 +625,14 @@ async function desktop(p){
   }
   console.log('All Dana Porter elevator stops passed')
   await p.evaluate(async()=>{
+    // Live trains follow the service clock, including overnight closures.
+    // Board with the doors open just before the 08:00 departure.
+    walk.clockQA.unpin()
+    const clock=walk.clockQA.live(),now=clock.now()
+    const untilMs=clock.nextOccurrence(now.date,7*60+59,now.instant)+50000
+    const skip=clock.skip({owner:'verify',id:'morning-service',reason:'ride',untilMs})
+    if(skip.status!=='complete')throw Error('Could not reach morning service')
     const t=walk.transit.trains[0]
-    t.time=t.schedule.runs[0].end+13.81
     walk.update(0,true)
     const q=t.poses[3]
     await walk.go(q.x-2.039*Math.sin(q.a),q.z-2.039*Math.cos(q.a),q.a-Math.PI,.113)
@@ -635,16 +649,20 @@ async function desktop(p){
     walk.render()
   })
   await screens(p,'carriage')
-  for(let run=0;run<6;run++){
-    const check=await p.evaluate(()=>{
-      for(let i=0;i<271;i++){
+  for(let run=0;run<18;run++){
+    const arrived=await p.evaluate(async()=>{
+      const train=walk.transit.trains[0]
+      for(let i=0;i<240;i++){
+        const elapsed=walk.p.elapsed
         walk.update(1/24)
-        if(!walk.phys.riding)return false
+        if(walk.p.elapsed===elapsed)await walk.streaming.drain()
+        if(!walk.phys.riding)throw Error('Ride interrupted')
+        if(train.state.at===1&&train.state.open===1)return true
       }
       walk.render()
-      return true
+      return false
     })
-    assert.ok(check,'Ride interrupted')
+    if(arrived)break
   }
   await p.evaluate(async()=>{
     const t=walk.transit.trains[0]
@@ -653,13 +671,15 @@ async function desktop(p){
     walk.update(0,true);walk.render()
   })
   assert.equal(await p.evaluate(()=>walk.transit.trains[0].state.at),1)
+  assert.equal(await p.evaluate(()=>walk.transit.trains[0].state.open),1)
+  assert.match(await p.evaluate(()=>walk.transit.title()),/Laurier/i)
   await screens(p,'arrival')
   await p.keyboard.down('w')
   await advance(p,68)
   await p.keyboard.up('w')
   await advance(p,24)
   assert.equal(await p.evaluate(()=>walk.phys.riding),false)
-  assert.match(await p.locator('h1').textContent(),/Laurier/i)
+  assert.match(await p.locator('h1').textContent(),/Conestoga · 6119/)
   assert.ok(!(await p.evaluate(()=>walk.info())).blocked)
   console.log('Boarding, travel on the ION and exit at Laurier passed')
   await p.evaluate(()=>document.exitPointerLock())
@@ -667,9 +687,13 @@ async function desktop(p){
   await p.click('#audio')
   await p.evaluate(async()=>{
     const w=walk,l=w.plan.layouts.find(l=>l.b.ref==='HLTH')
+    // Laurier is outside the streaming range of the Health floor plan.
+    await w.go(...l.origin,l.yaw)
     const room=w.rooms.load(l,1)
     const [x,z]=room.world(30.4,51.7)
-    await w.go(x,z,room.yaw+3.67,.14)
+    // Aim at the keyboard, clear of the adjacent dining seats.
+    const piano=room.activity.points.at(x,z).find(q=>q.motion==='piano')
+    await w.go(x,z,Math.atan2(x-piano.x,z-piano.z),.14)
     await w.rooms.active.ready
     w.chase.distance=3.33
     w.update(0,true);w.render()
@@ -686,8 +710,9 @@ async function desktop(p){
   assert.equal((await advance(p,22)).blocked,false)
   await p.evaluate(async()=>{
     const w=walk,r=w.rooms.active
-    w.p.teleport(r.world(27.26,45.566)[0],r.y,r.world(27.26,45.566)[1],r.yaw)
-    w.chase.place(r.yaw,.162)
+    const [x,z]=r.world(27.26,45.566)
+    w.p.teleport(x,r.y,z,r.yaw+.778)
+    w.chase.place(r.yaw+.778,.162)
     w.update(0,true);w.render()
   })
   assert.match(await p.locator('#act').textContent(),/coffee/i)
@@ -699,7 +724,7 @@ async function desktop(p){
   await advance(p,45)
   assert.equal(await p.evaluate(()=>walk.life.motion),'eat')
   await screens(p,'coffee')
-  await p.evaluate(async()=>{walk.chase.distance=4.85;await walk.go(720.51,448.82,2.093,.12)})
+  await p.evaluate(async()=>{walk.chase.distance=4.85;await walk.go(720.51,448.82,-1.045,.16)})
   assert.match(await p.locator('#act').textContent(),/free throw/i)
   assert.ok(!await p.evaluate(()=>walk.life.product||walk.life.seat))
   await p.keyboard.press('e')
@@ -710,10 +735,20 @@ async function desktop(p){
 }
 async function tableTennis(p,touch=false,room=false){
   const press=()=>touch?p.tap('#act'):p.keyboard.press('e')
+  const watchReturn=async frames=>{
+    if(touch)return advance(p,frames)
+    // The desktop swing camera looks along the sidelines. Turn back to
+    // the table before the return, keeping the same total flight time.
+    await advance(p,frames-4)
+    await p.evaluate(()=>walk.chase.place(walk.p.heading,.24))
+    return advance(p,4)
+  }
   if(touch)await p.setViewportSize({width:390,height:844})
   await p.evaluate(async({room,touch})=>{
     const w=walk
     w.freeze()
+    // Restore the normal follow distance after the close-up lecture view.
+    w.chase.distance=4.85
     let a=w.site,r
     if(room){
       const l=w.plan.layouts.find(l=>l.b.ref==='MKV')
@@ -740,12 +775,12 @@ async function tableTennis(p,touch=false,room=false){
     return centre.distanceTo(pos)
   })
   assert.ok(impact<.092,'Missed paddle by '+impact)
-  await advance(p,64)
+  await watchReturn(64)
   assert.match(await p.locator('#act').textContent(),/Return ball/i)
   await screens(p,touch?'phone-rally':room?'indoor-rally':'rally')
-  await press();await advance(p,89)
+  await press();await watchReturn(89)
   assert.match(await p.locator('#act').textContent(),/Return.*1/i)
-  await press();await advance(p,91)
+  await press();await watchReturn(91)
   assert.match(await p.locator('#act').textContent(),/Return.*2/i)
   await advance(p,80)
   assert.match(await p.locator('#act').textContent(),/Serve.*2/i)
@@ -916,7 +951,7 @@ async function mobile(p){
   await screens(p,'phone-map')
   const r=await p.locator('#full').boundingBox()
   await p.touchscreen.tap(r.x+r.width*.31,r.y+r.height*.38)
-  assert.ok(await p.isVisible('#depart'))
+  await p.waitForSelector('#depart')
   await screens(p,'phone-pin')
   await p.tap('#clearPin')
   assert.ok(!await p.isVisible('#pin'))
@@ -928,7 +963,7 @@ async function mobile(p){
     // A small chart puts the SLC shortcut over the usual campus test point.
     if(map.width<230)await p.touchscreen.tap(map.x+map.width*.24,map.y+map.height*.56)
     else await p.touchscreen.tap(map.x+map.width*.31,map.y+map.height*.38)
-    assert.ok(await p.isVisible('#depart'))
+    await p.waitForSelector('#depart')
     await checkTravelLayout(p)
     await p.touchscreen.tap(map.x+5,map.y+5)
     assert.ok(!await p.isVisible('#depart'))

@@ -3,11 +3,77 @@ import assert from 'node:assert/strict'
 import {mkdtempSync,readFileSync,rmSync} from 'node:fs'
 import {join} from 'node:path'
 import {pack} from '../tools/things/world-streaming/pack.mjs'
-import {LocalGround,grid} from '../src/things/world-streaming/ground.ts'
+import {LocalGround,Session,grid} from '../src/things/world-streaming/ground.ts'
 import {select,key,WorldStreaming} from '../src/things/world-streaming/index.ts'
 import {Terrain} from '../src/terrain.ts'
 import {Ground} from '../src/height.ts'
 import {Plan} from '../src/layout.ts'
+import {afterRow} from '../src/geo.ts'
+
+test('terrain bitmaps have one vertical flip and are released on retirement or cancellation',async t=>{
+  const saveBitmap=globalThis.createImageBitmap,saveImage=globalThis.Image
+  t.after(()=>{
+    if(saveBitmap)globalThis.createImageBitmap=saveBitmap
+    else delete globalThis.createImageBitmap
+    if(saveImage)globalThis.Image=saveImage
+    else delete globalThis.Image
+  })
+  const session=Object.create(Session.prototype)
+  const world={payload:async()=>new ArrayBuffer(4),decode:(_signal,run)=>run()}
+  let closed=0
+  const bitmap={close:()=>closed++}
+  const decode=async(blob,options)=>{
+    assert.equal(blob.type,'image/png')
+    assert.deepEqual(options,{imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'})
+    return bitmap
+  }
+  globalThis.createImageBitmap=decode
+  const first=await session.image(world,{},new AbortController().signal)
+  assert.equal(first.image,bitmap)
+  assert.equal(first.flipY,false)
+  assert.equal(closed,0)
+  first.dispose()
+  assert.equal(closed,1)
+  const stop=new AbortController()
+  globalThis.createImageBitmap=async(...args)=>{stop.abort();return decode(...args)}
+  await assert.rejects(session.image(world,{},stop.signal),{name:'AbortError'})
+  assert.equal(closed,2)
+  globalThis.createImageBitmap=async()=>{throw Error('unsupported')}
+  globalThis.Image=class{async decode(){this.loaded=true}}
+  const fallback=await session.image(world,{},new AbortController().signal)
+  assert(fallback.image.loaded)
+  assert.equal(fallback.flipY,true)
+  fallback.dispose()
+})
+
+test('overlapping pages insert after ties in source order, including after retirement',()=>{
+  const actual=[],expected=[]
+  for(const [i,row] of [7,3,1,7,2,2,0,5,2,1,9,8,0].entries()){
+    if(i===6){actual.splice(2,2);expected.splice(2,2)}
+    const item={row,i}
+    actual.splice(afterRow(actual,row,q=>q.row),0,item)
+    expected.push(item)
+    expected.sort((a,b)=>a.row-b.row)
+    assert.deepEqual(actual,expected)
+  }
+})
+
+test('snapshot IDs reflect the committed pages even when first read after disposal',async t=>{
+  t.mock.method(globalThis,'fetch',async url=>{
+    const key=url.split('/').pop().split('.')[0]
+    return Response.json({schema:1,key,version:'v',covered:true,ground:{bytes:4},bounds:[0,0,256,256]})
+  })
+  const world=new WorldStreaming('v')
+  world.register({id:'people',layer:'people',stage:({key})=>{
+    const ids=['shared','people:'+key,'shared']
+    return {publish(){},rollback(){},dispose(){ids.length=0},snapshot:()=>ids}
+  }})
+  const snapshot=await world.prepare({x:60,z:60},'start').commit()
+  world.stop()
+  assert.deepEqual(snapshot.ids,['shared',...snapshot.keys.flatMap(k=>['people:'+k,'ground:'+k])].sort())
+  assert(Object.isFrozen(snapshot.ids))
+  assert.equal(snapshot.ids,snapshot.ids)
+})
 
 test('signed cells, prefetch limits and strict visibility',()=>{
   assert.deepEqual([-256.001,-256,-.001,0,255.999,256].map(x=>key(x,0)),['-2_0','-1_0','-1_0','0_0','0_0','1_0'])

@@ -64,6 +64,7 @@ export class Street{
     const polygon=[point(22.368,0),point(engSeam,0),point(engSeam,2.703),point(22.368,2.703)]
     this.entrance=polygon
     const box=new Box3().setFromPoints(polygon)
+    const release=rooms.retainOpening(l,1)
     const off=this.service.registerOpening({host:l.b.id+'/west',floor:1,rooms:[l.b.id+'/1'],polygon,open:false,transmission:1,
       contributes:({camera})=>new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)).intersectsBox(box),
       prepare:()=>{
@@ -71,7 +72,7 @@ export class Street{
         rooms.detailRooms.add(l)
         rooms.load(l,1).setVisible(true)
       }})
-    this.panes.set(l,()=>{rooms.detailRooms.delete(l);off()})
+    this.panes.set(l,()=>{rooms.detailRooms.delete(l);release();off()})
   }
   edges(corrupt=false){
     const s=this.seam
@@ -89,7 +90,11 @@ export class Street{
     }
     this.seen.clear()
     for(const [l,off] of this.panes){
-      if(!arch.live.has(l)){off();this.panes.delete(l)}
+      if(!arch.live.has(l)){
+        off();this.panes.delete(l)
+        const room=rooms.live.get(l)
+        if(room&&room!==rooms.active&&room!==rooms.active?.joined)rooms.unload(room)
+      }
       rooms.detailRooms.delete(l)
     }
     for(const [l,m] of arch.live)if(district(...l.origin)||l.b.ref==='PSE'){

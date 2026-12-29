@@ -69,6 +69,7 @@ import {Chase} from './camera.ts'
 import {Sound} from './sound.ts'
 import {audioQA} from './things/audio-system/qa.ts'
 import {Lens} from './lens.ts'
+import {drawTimer,FrameBudget,renderSettings} from './frame-budget.ts'
 import {LiftPanel} from './lift.ts'
 import {Controls} from './input.ts'
 import {landing} from './travel.ts'
@@ -112,19 +113,17 @@ async function start(){
   scene.background=new T.Color(0xc0d5e3)
   scene.fog=new T.FogExp2(0xb4cbde,.002865)
   const canvas=el<HTMLCanvasElement>('scene')
-  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',alpha:false})
+  // Lens owns scene antialiasing. The canvas only receives a fullscreen pass.
+  const renderer=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',alpha:false})
   const mobile=matchMedia('(pointer:coarse)').matches
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFSoftShadowMap
   const sun=new T.DirectionalLight(0xffefdb,3.36)
   sun.castShadow=true
   const extent=mobile?28:42
-  sun.shadow.mapSize.setScalar(mobile?1536:3072)
   Object.assign(sun.shadow.camera,{left:-extent,right:extent,top:extent,bottom:-extent,near:.5,far:245})
   sun.shadow.camera.updateProjectionMatrix()
-  // Offset by the shadow filter footprint so sloped pavement does not
-  // self-shadow in repeating bands at grazing angles.
-  sun.shadow.bias=-.00017;sun.shadow.normalBias=3.7*extent/sun.shadow.mapSize.x
+  sun.shadow.bias=-.00017
   const dome=new T.HemisphereLight(0xbedaff,0xf1d9cf,1.52)
   scene.add(dome,sun,sun.target)
   const gfx=new Graphics()
@@ -153,9 +152,10 @@ async function start(){
   const arch=new Architecture(plan,gfx,mobile),woods=new Woods(plan,gfx,!!session.local)
   phys.shellCast=arch.viewCast.bind(arch)
   const rooms=new Interiors(phys,gfx,mobile)
-  const mirror=courtMirror(plan,camera,mobile)
+  const budget=new FrameBudget(innerWidth,innerHeight,devicePixelRatio,mobile)
+  const mirror=courtMirror(plan,camera,mobile,budget)
   if(mirror)scene.add(mirror)
-  const atrium=atriumMirror(plan,camera,mobile,gfx)
+  const atrium=atriumMirror(plan,camera,mobile,gfx,budget)
   if(atrium)scene.add(atrium)
   practicePartner(models.street[3])
   lawnPartner(models.street[4])
@@ -520,13 +520,24 @@ async function start(){
     const adjacent=chair&&life.reading?.opened===undefined?[chair.left?'A':'',chair.right?'D':''].filter(Boolean).join(' '):''
     lift.sync(w?.label,adjacent,w&&[w.key,w.owner,w.generation,w.revision,w.activity].join(':'))
   }
-  let resolution=1
+  function sizeTargets(){
+    const {output,scale,samples,shadow}=renderSettings(budget.level,innerWidth,innerHeight,devicePixelRatio,mobile)
+    if(canvas.width!==Math.floor(innerWidth*output)||canvas.height!==Math.floor(innerHeight*output)||renderer.getPixelRatio()!==output)
+      renderer.setDrawingBufferSize(innerWidth,innerHeight,output)
+    lens.resize(renderer,scale,samples)
+    const light=sun.shadow
+    if(light.mapSize.x!==shadow){
+      light.map?.dispose()
+      light.map=null
+      light.mapSize.setScalar(shadow)
+      // Keep the slope bias in step with the shadow filter footprint.
+      light.normalBias=3.7*extent/shadow
+    }
+  }
   function resize() {
+    budget.reset()
     camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
-    const maxPixels=mobile?1400000:3350000
-    renderer.setPixelRatio(Math.min(Math.sqrt(maxPixels/(innerWidth*innerHeight)),devicePixelRatio,mobile?1.6:1.5)*resolution)
-    renderer.setSize(innerWidth,innerHeight,false)
-    lens.resize(renderer)
+    sizeTargets()
     if(paused)hud.map(p)
     dirty=true
   }
@@ -561,7 +572,7 @@ async function start(){
   function refresh(force=false) {
     arch.update(p.x,p.z,force)
     terrain.update(p.x,p.z)
-    grass.update(p.x,p.z)
+    grass.update(p.x,p.z,false,!force)
     site.update(p.x,p.z)
     terminalModels?.(p.x,p.z)
     motors.update(p.x,p.z)
@@ -611,6 +622,7 @@ async function start(){
   let audioFixture=false
   function update(dt:number,snap=false) {
     if(!snap&&dt>0&&!session.supported(p,Math.min(30,6+Math.max(45,p.speed)*dutyDelta(dt))))return
+    if(snap)budget.reset()
     if(sound.service&&(snap||dt>0))sound.service.batching=true
     if(run){dt=dutyDelta(dt);p.elapsed+=dt}
     bridge(city)?.begin(dt,snap)
@@ -683,6 +695,7 @@ async function start(){
       site.route13?.(shift,p,life.seat)
     }
     if(p.elapsed>=nextWorld||snap)refresh(snap)
+    else grass.advance()
     const local=waterloo.value
     pets.westOpen=site.westOpen=local.minute>=Math.max(360,local.sunrise)&&local.minute<Math.min(1380,local.sunset)
     sun.target.position.set(Math.round(p.x),Math.round(p.y),Math.round(p.z))
@@ -816,18 +829,24 @@ async function start(){
     }
     dirty=false
   }
-  function render(){
+  function render(progressive=false){
+    budget.frame++
     if(mirror)mirror.visible=false
     if(atrium)atrium.visible=false
     transit.group.visible=false
     if(silver)silver.visible=false
     presentDetail(scene,{arch,woods,terrain,site,grass},renderer)
-    motors.reflect(renderer,scene)
+    motors.reflect(renderer,scene,progressive)
     if(silver)silver.visible=terrain.group.visible
     transit.group.visible=true
     if(atrium)atrium.visible=!rooms.active&&camera.position.distanceToSquared(atrium.position)<(mobile?65:138)**2
     if(mirror)mirror.visible=!rooms.active&&camera.position.distanceToSquared(mirror.position)<65**2
     lens.draw(renderer,scene,materialGraphics.get(gfx)?.camera??camera)
+  }
+  function prepareUniforms(){
+    // Three defers link checks and uniform discovery until the first draw.
+    // Finish those queries on arrival, before a turn can block on the GPU.
+    for(const program of renderer.info.programs??[])program.getUniforms()
   }
   async function go(x:number,z:number,yaw:number,pitch=.18,pin=false,token?:string){
     const a=controls.activity
@@ -864,7 +883,26 @@ async function start(){
     chase.place(yaw,pitch)
     steps=0;document.body.classList.remove('walking')
     update(0,true)
-    if(!document.body.classList.contains('flying'))render()
+    if(!document.body.classList.contains('flying')){
+      render()
+      // A turn can reveal rooms, transit and distant park objects together.
+      // Compile their materials against the same target used in play.
+      const previous=renderer.getRenderTarget()
+      renderer.setRenderTarget(lens.screen)
+      try{
+        renderer.compile(rooms.group,camera,scene)
+        if(silver)renderer.compile(silver,camera,scene)
+        renderer.compile(site.group,camera,scene)
+        renderer.compile(transit.group,camera,scene)
+        if(!document.body.classList.contains('ready')){
+          // The first moving door swaps a solid panel for a glazed leaf.
+          const pane=new T.PlaneGeometry()
+          try{renderer.compile(new T.Mesh(pane,arch.doorGlass),camera,scene)}
+          finally{pane.dispose()}
+        }
+        prepareUniforms()
+      }finally{renderer.setRenderTarget(previous)}
+    }
     return true
   }
 
@@ -938,8 +976,13 @@ async function start(){
                 update(0,true)
                 const target=renderer.getRenderTarget()
                 renderer.setRenderTarget(lens.screen)
-                try{renderer.render(scene,camera)}finally{renderer.setRenderTarget(target)}
-                await renderer.compileAsync(scene,camera)
+                let ready:Promise<T.Object3D>
+                try{
+                  renderer.render(scene,camera)
+                  ready=renderer.compileAsync(scene,camera)
+                }finally{renderer.setRenderTarget(target)}
+                await ready
+                prepareUniforms()
               }
             },radius=>{
               site.railFlight={from:[start.x,start.z],to:[q.x,q.z],radius}
@@ -1011,6 +1054,7 @@ async function start(){
   }
   let last=performance.now(),avg=16.7
   if(qa)Object.assign(window,{walk:{
+    get quality(){return budget.level},
     get characterCourt(){return courts.get(avatar)},
     get ui(){return hud.ui},
     get gossipQA(){
@@ -1052,14 +1096,23 @@ async function start(){
     step:(dt:number)=>{update(dt);render()},
     info:()=>({x:p.x,y:p.y,z:p.z,arm:chase.arm,yaw:chase.yaw,pitch:chase.pitch,inside:phys.current?.b.name,blocked:phys.blocked(p.x,p.y+.2,p.z),wet:phys.wet(p.x,p.z),ms:Math.round(avg),...renderer.info.render,...renderer.info.memory})
   }})
+  const timer=drawTimer(renderer.getContext())
+  const previousEye=new T.Vector3(),previousLook=new T.Quaternion()
   function frame(now:number){
     const delta=now-last;last=now
     if(!document.hidden)waterloo.tick()
     if(!paused&&!travelling&&!lift.visible&&!freeze&&!document.hidden){
       if(delta>1&&delta<300)avg+=.05*(delta-avg)
+      const turn=1-Math.abs(camera.quaternion.dot(previousLook))
+      const moving=camera.position.distanceToSquared(previousEye)>.0001||turn>1e-6
+      previousEye.copy(camera.position);previousLook.copy(camera.quaternion)
+      if(budget.sample(delta,moving,timer?.ms,turn>1e-5))sizeTargets()
       update(clamp(delta*.001,.001,.084))
-      render()
-    }
+      const shadow=sun.shadow,auto=shadow.autoUpdate
+      const endTiming=timer?.begin(now,budget.level===2||budget.level===1&&!moving)
+      if(!budget.refreshShadow(now,!!shadow.map))shadow.autoUpdate=false
+      try{render(true)}finally{shadow.autoUpdate=auto;endTiming?.()}
+    }else budget.reset()
     requestAnimationFrame(frame)
   }
   document.body.classList.add('ready')

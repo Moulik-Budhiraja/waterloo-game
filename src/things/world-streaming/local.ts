@@ -6,7 +6,7 @@ import type {Traffic} from '../../traffic.ts'
 import {accessMark,paint} from '../../streets-paint.ts'
 import {cleared} from '../../edge-stones.ts'
 import {trunkRadius,young} from '../../canopy.ts'
-import {local} from '../../geo.ts'
+import {afterRow,bounds,Grid,local,type Rect} from '../../geo.ts'
 import type {Layout} from '../../layout.ts'
 import {railPage} from './rail.ts'
 import type {CampusProps} from '../../site.ts'
@@ -16,21 +16,29 @@ import type {Block,Tree,Assembly} from '../../data.ts'
 import type {Crowd,Resident} from '../../crowd.ts'
 import type {Woods} from '../../trees.ts'
 import type {Stroll} from '../../paths.ts'
-import {bounds,Grid,type Rect} from '../../geo.ts'
 import type {WorldStreaming} from './index.ts'
 
 type Walk={path:Stroll,dog?:{chance:number,scale:number,lead:number}}
 type RecordRow={id:string,row:number,value:{id:number,file:string}|Tree|Walk|Resident|Assembly|Mark|{id:number}|Parked,offset?:number}
 type Parked=Omit<Car,'matrix'|'parking'>&{matrix:number[],key?:string}
 type Member={refs:number,row:RecordRow,release?:()=>void}
-function index<T>(grid:Grid<T>,item:T,box:Rect,pad:number,order:(t:T)=>number){
-  grid.addBox(item,box,pad)
+function index<T>(grid:Grid<T>,item:T,box:Rect,pad:number,order:(t:T)=>number,sorted=false){
   const keys:number[]=[]
   for(let i=Math.floor((box[0]-pad)/grid.size);i<=Math.floor((box[2]+pad)/grid.size);i++)
     for(let j=Math.floor((box[1]-pad)/grid.size);j<=Math.floor((box[3]+pad)/grid.size);j++){
       const k=i*16384+j
       keys.push(k)
-      grid.cells.get(k)!.sort((a,b)=>order(a)-order(b))
+      const list=grid.cells.get(k)
+      if(!list)grid.cells.set(k,[item])
+      else if(sorted){
+        const at=afterRow(list,order(item),order)
+        if(at===list.length)list.push(item)
+        else list.splice(at,0,item)
+      }else{
+        // Temporary placement queries and moved cars can change the order.
+        list.push(item)
+        list.sort((a,b)=>order(a)-order(b))
+      }
     }
   return ()=>{
     for(const k of keys){
@@ -147,7 +155,7 @@ export class LocalScene {
     if(id.startsWith('roadSegment:')){
       const {lane,i}=value as unknown as {lane:number,i:number}
       const road=this.traffic!.lanes[lane]
-      return index(this.traffic!.routes,{lane:road,i},bounds(road.line.p.slice(i,i+2)),1.45,q=>q.lane.index*1000000+q.i)
+      return index(this.traffic!.routes,{lane:road,i},bounds(road.line.p.slice(i,i+2)),1.45,q=>q.lane.index*1000000+q.i,true)
     }
     if(id.startsWith('blocks:')){
       const block=value as Block,plan=site.plan
@@ -158,8 +166,7 @@ export class LocalScene {
       if(!fixed){
         this.blockOrder.set(l,row)
         release.push(index(plan.blocks,l,bounds(block.p),1,q=>this.blockOrder.get(q)!))
-        const i=plan.layouts.findIndex(q=>this.blockOrder.get(q)!>row)
-        const at=i<0?plan.layouts.length:i
+        const at=afterRow(plan.layouts,row,q=>this.blockOrder.get(q)!)
         plan.layouts.splice(at,0,l)
         plan.data.blocks.splice(at,0,block)
         release.push(()=>{
@@ -227,9 +234,8 @@ export class LocalScene {
     path.absent=snapshot?.absent
     this.order.set(path,row)
     const order=(p:Stroll)=>this.order.get(p)!
-    c.walks.paths.push(path)
-    c.walks.paths.sort((a,b)=>order(a)-order(b))
-    const drop=index(c.walks.grid,path,bounds(path.path),112,order)
+    c.walks.paths.splice(afterRow(c.walks.paths,row,order),0,path)
+    const drop=index(c.walks.grid,path,bounds(path.path),112,order,true)
     if(dog)c.dogs.routes.set(path,dog)
     return ()=>{
       if(path.time!==initial)this.delays.set(path.tag,path.time)

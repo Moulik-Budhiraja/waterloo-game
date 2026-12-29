@@ -20,7 +20,7 @@ import {backInterior} from './shops-back.ts'
 import {currentTenant} from './shops-plan.ts'
 import {streetInterior} from './city-retail-rooms.ts'
 
-const shops:Record<number,(r:Room)=>void>={
+const shops:Record<number,(r:Room)=>void|Generator<void>>={
   [craftsId]:craftsStore,
   [SUBWAY]:subway,[CHUNG]:chungchun,[39606020]:dental,[39606023]:chongqing,
   [SHINWA]:shinwa,[39606021]:homeGarden,[39606018]:dessert,[INDIAN]:indian,[FARAH]:farah,[PHARM]:pharmacy,[CLINIC]:clinic,
@@ -29,10 +29,12 @@ const shops:Record<number,(r:Room)=>void>={
   [PHO]:pho,[BANH]:saigon,[39606059]:williams,[39606054]:seoul,[39606057]:rani,
   [39606056]:potato,[39606058]:lazeez
 }
-export function shopInterior(r:Room){
+export function* shopInterior(r:Room){
   const custom=shops[r.l.b.id],tenant=currentTenant(r.l.b)
-  if(custom)custom(r)
-  else if(tenant?.style==='street')streetInterior(r,tenant)
+  if(custom){
+    const steps=custom(r)
+    if(steps)yield* steps
+  }else if(tenant?.style==='street')streetInterior(r,tenant)
   else if(tenant?.style==='market'||tenant?.style==='station')westInterior(r,tenant)
   else if(tenant?.style==='plaza')backInterior(r,tenant)
   else if(!tenant||!eastInterior(r,tenant)){r.shell();shopFloor(r)}

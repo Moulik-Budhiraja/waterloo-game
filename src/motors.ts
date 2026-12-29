@@ -2,7 +2,7 @@ import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type {Driver} from './traffic.ts'
 import type {Car} from './stalls.ts'
-import {Batch} from './mesh.ts'
+import {Batch,clipInstances} from './mesh.ts'
 import {Grid} from './geo.ts'
 import {URL_BASE} from './graphics.ts'
 import type {Ground} from './height.ts'
@@ -142,6 +142,8 @@ export class Motors {
   shade=chassisShade(640)
   anchor=new T.Vector3()
   moved=true
+  private immediate=true
+  private face=-1
   near=0
   private night={value:0}
   private rain={value:0}
@@ -160,7 +162,7 @@ export class Motors {
     // Reuse the cube map between significant changes when stationary.
     if(Math.abs(night-this.lastSky.x)>.094||Math.abs(rain-this.lastSky.y)>.266){
       this.lastSky.set(night,rain)
-      this.moved=true
+      this.immediate=this.moved=true
     }
   }
   constructor(cars:Car[],models:T.BufferGeometry[],mobile:boolean,ground?:Ground){
@@ -193,6 +195,8 @@ export class Motors {
       }
       this.state.push(rolling(batch.geometry,i%4,i<4,batch.instanceMatrix.count))
       batch.frustumCulled=false
+      // A spinning wheel can move a vertex by at most two tyre radii.
+      clipInstances(batch,i<4?.8:0)
       batch.castShadow=i<4;batch.receiveShadow=true
       batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
       this.group.add(batch);this.bins.push(batch)
@@ -283,13 +287,37 @@ export class Motors {
     }
     this.group.visible=active||this.parked.some(n=>n>0)
   }
-  reflect(renderer:T.WebGLRenderer,scene:T.Scene){
-    if(!this.group.visible||!this.moved)return
+  reflect(renderer:T.WebGLRenderer,scene:T.Scene,progressive=false){
+    if(!this.group.visible||!this.moved&&this.face<0)return
     this.group.visible=false
-    const auto=renderer.shadowMap.autoUpdate
+    const auto=renderer.shadowMap.autoUpdate,matrices=scene.matrixWorldAutoUpdate
     renderer.shadowMap.autoUpdate=false
-    try{this.sky.update(renderer,scene)}
-    finally{renderer.shadowMap.autoUpdate=auto;this.group.visible=true}
+    try{
+      const cube=this.sky,target=cube.renderTarget
+      if(!progressive||this.immediate||cube.coordinateSystem!==renderer.coordinateSystem||renderer.xr.enabled||target.texture.generateMipmaps){
+        // Initialize all six sides together on arrival or a weather change.
+        if(matrices)scene.updateMatrixWorld()
+        scene.matrixWorldAutoUpdate=false
+        cube.update(renderer,scene)
+        this.immediate=false
+        this.face=-1
+      }else{
+        // Moving to the next street used to draw the entire world seven
+        // times in a single frame. Refresh one side of the existing map
+        // per frame, retaining the previous reflection on the other five.
+        if(this.moved){this.face=0;cube.updateMatrixWorld()}
+        const previous=renderer.getRenderTarget(),side=renderer.getActiveCubeFace(),level=renderer.getActiveMipmapLevel()
+        try{
+          renderer.setRenderTarget(target,this.face)
+          renderer.render(scene,cube.children[this.face] as T.Camera)
+        }finally{renderer.setRenderTarget(previous,side,level)}
+        if(++this.face===6){this.face=-1;target.texture.needsPMREMUpdate=true}
+      }
+    }finally{
+      scene.matrixWorldAutoUpdate=matrices
+      renderer.shadowMap.autoUpdate=auto
+      this.group.visible=true
+    }
     this.moved=false
   }
 }

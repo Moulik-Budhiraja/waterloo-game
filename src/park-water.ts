@@ -181,7 +181,11 @@ export function silverMirror(plan:Plan,main:T.Camera,mobile:boolean,sky:T.Textur
       if(blend<.005&&!data.enabled){uniforms.planar.value=0;return}
       const moved=origin.distanceToSquared(main.position)>1e-9||1-Math.abs(aim.dot(main.quaternion))>1e-9
       if(moved||now-data.last>=66){
-        draw(renderer,scene,camera,buffer,mat,group)
+        // The main view already updated the world matrices for this frame.
+        const auto=scene.matrixWorldAutoUpdate
+        scene.matrixWorldAutoUpdate=false
+        try{draw(renderer,scene,camera,buffer,mat,group)}
+        finally{scene.matrixWorldAutoUpdate=auto}
         origin.copy(main.position)
         aim.copy(main.quaternion)
         data.last=now

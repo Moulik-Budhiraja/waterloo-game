@@ -3,13 +3,34 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {Quaternion,Vector3} from 'three'
-import {Bindings,cardinal,Gait,inspect,movement,readPose,readSocket,retarget,sampleBody} from './rig.ts'
+import {Bindings,cardinal,Gait,inspect,movement,readPose,readSocket,recordBody,retarget,sampleBody} from './rig.ts'
 import {reach} from './feet.ts'
 const near=(a,b)=>assert(Math.abs(a-b)<1e-8,a+' != '+b)
 async function student(){
   const bytes=await readFile('public/assets/student.glb')
   return (await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'')).scene
 }
+test('live pose history reuses only retired internal matrices',async()=>{
+  const model=await student(),pool=new Bindings(),h=pool.attach('walker',1,model,17)
+  const first=sampleBody(h,0)
+  recordBody(h,1)
+  const scratch=h.history[1].pose.Root
+  for(let i=2;i<=5;i++){
+    model.position.x=i
+    recordBody(h,i)
+  }
+  assert.equal(h.history[1].pose.Root,scratch)
+  near(first.Root.elements[12],0)
+  near(readPose(h,4.5).Root.elements[12],4.5)
+  const frozen=sampleBody(h,5)
+  model.position.x=6
+  recordBody(h,5)
+  near(frozen.Root.elements[12],5)
+  near(readPose(h,5).Root.elements[12],6)
+  recordBody(h,0)
+  assert.equal(h.history.length,1)
+  pool.releaseBody(h)
+})
 test('distance clock respects owner phase and complementary cardinal tracks',()=>{
   const gait=new Gait()
   assert.equal(gait.advance(0,1).phase,0)

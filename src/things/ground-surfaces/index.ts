@@ -135,7 +135,7 @@ export class Surfaces{
   if(this.ring?.band.at(x,z)){
    if(this.ring.edges.at(x,z)?.some(([a,b])=>distSq(x,z,a,b)<=.152**2))return false
    for(const [a,b] of [[0,0],[.152,0],[-.152,0],[0,.152],[0,-.152]])
-    if(this.groundAt(x+a,z+b)?.part.startsWith('curb-'))return false
+    if(this.faceAt(x+a,z+b)?.face.part.id.startsWith('curb-'))return false
   }
   if(!cell(x,z))return true
   const r=.152
@@ -148,34 +148,40 @@ export class Surfaces{
  }
  owner(x:number,z:number){
   const c=cell(x,z)
-  return this.groundAt(x,z)?.part??(c&&winner(c,x,z)?.id)
+  return this.faceAt(x,z)?.face.part.id??(c&&winner(c,x,z)?.id)
  }
  surface(x:number,z:number){
   if(this.original)return
   const c=cell(x,z)
-  if(this.ring?.band.at(x,z))return this.groundAt(x,z)?.code??this.ring.resolve(x,z)?.code
+  if(this.ring?.band.at(x,z))return this.faceAt(x,z)?.face.part.code??this.ring.resolve(x,z)?.code
   return c&&winner(c,x,z)?.code
  }
- groundAt(x:number,z:number,level='ground'){
-  if(level!=='ground'||this.original||(!cell(x,z)&&!this.ring?.band.at(x,z)))return null
+ // Feet, curbs and grass need the same winning triangle as a full contact.
+ // Only contact readers need the normal, copied vertices and path metadata.
+ private faceAt(x:number,z:number){
+  if(this.original||(!cell(x,z)&&!this.ring?.band.at(x,z)))return
   const tile=Math.floor(x/256)+'_'+Math.floor(z/256)
-  let best:undefined|{hit:ReturnType<typeof describe>,rank:number}
-  const revision=this.revision
-  function describe(part:Part,id:number,y:number,normal:T.Vector3,vertices:number[][]){
-   return {x,y,z,normal,revision,slope:Math.acos(Math.min(1,normal.y))*180/Math.PI,code:part.code,part:part.id,owner:"ground-surfaces",level,triangle:tile+"/"+id,vertices,...pathAt(x,z,4)}
-  }
-  for(const {v:[a,b,c],part,id} of this.tiles.get(tile)?.get(key(x,z))??[]){
+  let best:Face|undefined,bestRank=-Infinity,y=0
+  for(const face of this.tiles.get(tile)?.get(key(x,z))??[]){
+   const {v:[a,b,c],part}=face
    const area=cross(a,b,c[0],c[2]),u=cross(b,c,x,z)/area,v=cross(c,a,x,z)/area,w=1-u-v
    if(Math.min(u,v,w)<-1e-7)continue
    const rank=part.id.startsWith('curb-')?1e6:parts.indexOf(part)
-   if(rank===1e6&&best?.rank===rank&&u*a[1]+v*b[1]+w*c[1]>best.hit.y)best=undefined
-   if(best&&best.rank>=rank)continue
-   const normal=new T.Vector3().fromArray(b).sub(new T.Vector3().fromArray(a)).cross(new T.Vector3().fromArray(c).sub(new T.Vector3().fromArray(a))).normalize()
-   const y=u*a[1]+v*b[1]+w*c[1]
-   best={rank,hit:describe(part,id,y,normal,[a,b,c].map(p=>p.slice(0,3)))}
+   const height=u*a[1]+v*b[1]+w*c[1]
+   if(bestRank>=rank&&!(rank===1e6&&height>y))continue
+   best=face;bestRank=rank;y=height
    if(part.id==='two-row')break
   }
-  return best?.hit??null
+  if(best)return {face:best,tile,y}
+ }
+ heightAt(x:number,z:number){return this.faceAt(x,z)?.y}
+ groundAt(x:number,z:number,level='ground'){
+  const hit=level==='ground'&&this.faceAt(x,z)
+  if(!hit)return null
+  const {face:{v:[a,b,c],part,id},tile,y}=hit
+  const normal=new T.Vector3().fromArray(b).sub(new T.Vector3().fromArray(a)).cross(new T.Vector3().fromArray(c).sub(new T.Vector3().fromArray(a))).normalize()
+  return {x,y,z,normal,revision:this.revision,slope:Math.acos(Math.min(1,normal.y))*180/Math.PI,code:part.code,part:part.id,
+   owner:"ground-surfaces",level,triangle:tile+"/"+id,vertices:[a,b,c].map(p=>p.slice(0,3)),...pathAt(x,z,4)}
  }
  supportsAt(x:number,z:number){
   const hit=this.groundAt(x,z)
@@ -219,16 +225,19 @@ export class Surfaces{
   if(previous?.part!==current?.part||previous?.code!==current?.code||previous?.level!==current?.level)
    for(const fn of this.listeners)fn({previous,current,body,tick})
  }
- compile(g:T.BufferGeometry,x:number,z:number){
+ *compile(g:T.BufferGeometry,x:number,z:number){
   const tile=x/256+'_'+z/256,faces=new Map<number,Face[]>()
   const ring=this.ring?.tiles.has(tile)?this.ring:undefined
   if(!ring&&(this.original||z!==0||(x!==0&&x!==-256)))return g
-  const stone=ring?.sections(this.base!,x,z,this.overrides,this.original)
+  const stone=ring?yield* ring.sections(this.base!,x,z,this.overrides,this.original):undefined
   g.userData.profiles=stone?.profiles
   const {position:p,normal:n,uv:t}=g.attributes,indices=g.index!.array
-  const pos=Array.from(p.array),nor=Array.from(n.array),tex=Array.from(t.array),codes=Array(p.count).fill(0),out:number[]=[]
+  // Only accumulate new vertices. Copy the tile's typed buffers straight
+  // into the final attributes instead of expanding them to JS arrays first.
+  const pos:number[]=[],nor:number[]=[],tex:number[]=[],codes=Array(p.count).fill(0),out:number[]=[]
   const vertex=(i:number)=>[p.getX(i),p.getY(i),p.getZ(i),n.getX(i),n.getY(i),n.getZ(i),t.getX(i),t.getY(i)]
   for(let i=0;i<indices.length;i+=3){
+   if(i%768===0)yield
    const a=indices[i],b=indices[i+1],d=indices[i+2]
    const u=(p.getX(a)+p.getX(b)+p.getX(d))/3,v=(p.getZ(a)+p.getZ(b)+p.getZ(d))/3,c=cell(u,v)
    const road=!this.original&&ring?.band.at(u,v)
@@ -310,7 +319,9 @@ export class Surfaces{
     prev=q
    }
   }
+  let section=0
   for(const {a,b,part} of stone?.all??[]){
+   if(section++%32===0)yield
    for(let i=0;i<5;i++){
     if(i===4&&!this.original)boundary(a[5],b[5],b[4],part,false)
     else emit([a[i+1],b[i+1],b[i]],part)
@@ -321,10 +332,16 @@ export class Surfaces{
    emit([a[0],b[0],toe(b[0])],part,true);boundary(b[0],a[0],a[0],part,true)
   }
   g.userData.curb=(out.length-before)/3
+  yield
+  const append=(base:ArrayLike<number>,extra:number[],size:number)=>{
+   const data=new Float32Array(base.length+extra.length)
+   data.set(base);data.set(extra,base.length)
+   return new T.BufferAttribute(data,size)
+  }
   g.setIndex(out)
-  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
-  g.setAttribute('normal',new T.Float32BufferAttribute(nor,3))
-  g.setAttribute('uv',new T.Float32BufferAttribute(tex,2))
+  g.setAttribute('position',append(p.array,pos,3))
+  g.setAttribute('normal',append(n.array,nor,3))
+  g.setAttribute('uv',append(t.array,tex,2))
   g.setAttribute('surface',new T.Uint8BufferAttribute(codes,1))
   g.userData.extra=(out.length-indices.length)/3-(stone?.all.filter(({a})=>a[0][0]>=x&&a[0][0]<x+256&&a[0][2]>=z&&a[0][2]<z+256).length??0)*10
   this.tiles.set(tile,faces)

@@ -57,7 +57,7 @@ import {sciencesSkin} from './eng-sciences-shell.ts'
 import {scienceSkin} from './science-shell.ts'
 import {scienceSection} from './science-plan.ts'
 import {eastSection,museum,earthChem,physics} from './eng-east-plan.ts'
-import {engineeringTwoSkin} from './eng-two-shell.ts'
+import {engineeringTwoSteps} from './eng-two-shell.ts'
 import {engineeringSouthSkin} from './eng-south-shell.ts'
 import {engineeringThreeSkin} from './eng-three-shell.ts'
 import {cimSkin} from './eng-cim-shell.ts'
@@ -85,7 +85,7 @@ import {shopNotices,northFacade,northReturn} from './storefront.ts'
 import {AUNTY,SHAW,ROOSTER} from './shops-east-plan.ts'
 import {currentTenant} from './shops-plan.ts'
 import {surveyedFront} from './shops-front.ts'
-import {Batch, BRICK, CARPET, GLASS, LIGHT, OFFICE, PLASTER, ROOF, SLATS, STEEL, STONE, TILE, WOOD, clearGroup, tint} from './mesh.ts'
+import {Batch, BRICK, CARPET, GLASS, LIGHT, OFFICE, PLASTER, ROOF, SLATS, STEEL, STONE, TILE, WOOD, buildNow, buildSlice, clearGroup, tint} from './mesh.ts'
 import {clamp, local, midpoint, random, segments, type Pt,type Ring} from './geo.ts'
 import {Plan,strips,exteriorRange,type Edge,type Layout,type Entrance} from './layout.ts'
 import type {Block} from './data.ts'
@@ -418,13 +418,38 @@ type Panel={telescoping?:boolean,graduate?:boolean,sliding?:boolean,arts?:boolea
   leftSwingWidth?:number,rightHinge?:boolean,notice?:(m:Batch,signs:Signs,scale?:number)=>void,parts?:T.Group[]}
 export type Model={group:T.Group,panels:Panel[],near:boolean,bank?:T.Group,recess?:T.Mesh}
 import {Envelope,exterior,type Pane} from './things/audio-system/panes.ts'
+function* eastModel(l:Layout,near:boolean,{plan,gfx,glazing}:Architecture):Generator<void,Model>{
+  const group=new T.Group(),panels:Panel[]=[],panes:Pane[]=[]
+  exterior.set(group,panes)
+  const b=l.b,m=new Envelope(panes),windows=new Envelope(panes,true)
+  const compose=eastSection(b)===museum?museumSkin:eastSection(b)===physics?physicsSkin:sciencesSkin
+  if(scienceSection(b))scienceSkin(m,windows,l,plan,near,gfx.poster)
+  else if(b.ref==='E3')engineeringThreeSkin(m,windows,l,plan,near)
+  else if(b.ref==='CIM')cimSkin(m,windows,l,near)
+  else if(b.ref==='E2')yield* engineeringTwoSteps(m,windows,l,plan,near)
+  else if(b.ref==='CPH'||b.ref==='DWE')engineeringSouthSkin(m,windows,l,plan,near)
+  else compose(m,windows,l,plan,near)
+  for(const e of l.edges)if(e.door)m.frame(e.x,b.base+(e.door.rise||0),e.z,e.yaw,()=>portal(m,gfx.poster,l,e,e.door!,panels))
+  for(const d of l.outlets||[]){
+    if(d.label==='ROOF GARDEN')continue
+    const e=l.edges[d.edge]
+    m.frame(e.x,d.y,e.z,e.yaw,()=>portal(m,gfx.poster,l,e,d,panels))
+  }
+  group.add(m.mesh(gfx.walls))
+  if(windows.indices.length)group.add(windows.mesh(glazing,false))
+  return {group,panels,near}
+}
+
 export class Architecture {
   plan:Plan;gfx:Graphics
   skyline:CitySkyline
   group=new T.Group()
   live=new Map<Layout,Model>()
+  private prepared=new Map<Layout,Model>()
+  private staging?:{l:Layout,steps:Generator<void,Model>}
   glazing=new T.MeshPhongMaterial({color:0x7395a1,transparent:true,opacity:.23,shininess:95,specular:0xc1d3d4,side:T.DoubleSide,depthWrite:false})
-  doorGlass=new T.MeshPhongMaterial({color:0x658b99,transparent:true,opacity:.34,side:T.DoubleSide,depthWrite:false})
+  // Door panes are single sheets. Both faces can be drawn in the same pass.
+  doorGlass=new T.MeshPhongMaterial({color:0x658b99,transparent:true,opacity:.34,side:T.DoubleSide,depthWrite:false,forceSinglePass:true})
   constructor(plan:Plan,gfx:Graphics,mobile=false){
     this.plan=plan;this.gfx=gfx
     this.skyline=new CitySkyline(plan,gfx,this.group)
@@ -507,6 +532,11 @@ export class Architecture {
     return t
   }
   make(l:Layout,near:boolean):Model{
+    if(eastSection(l.b)){
+      const job=near&&this.staging?.l===l?this.staging:undefined
+      if(job)this.staging=undefined
+      return buildNow(job?.steps??eastModel(l,near,this))
+    }
     const group=new T.Group(),panels:Panel[]=[]
     if(terminal(l.b.id)||isCage(l.b))return {group,panels,near}
     const panes:Pane[]=[]
@@ -521,24 +551,6 @@ export class Architecture {
     if(b.ref==='M4'){
       mathematics4(m,near)
       group.add(m.mesh(this.gfx.walls))
-      return {group,panels,near}
-    }
-    if(eastSection(b)){
-      const compose=eastSection(b)===museum?museumSkin:eastSection(b)===physics?physicsSkin:sciencesSkin
-      if(scienceSection(b))scienceSkin(m,windows,l,this.plan,near,this.gfx.poster)
-      else if(b.ref==='E3')engineeringThreeSkin(m,windows,l,this.plan,near)
-      else if(b.ref==='CIM')cimSkin(m,windows,l,near)
-      else if(b.ref==='E2')engineeringTwoSkin(m,windows,l,this.plan,near)
-      else if(b.ref==='CPH'||b.ref==='DWE')engineeringSouthSkin(m,windows,l,this.plan,near)
-      else compose(m,windows,l,this.plan,near)
-      for(const e of l.edges)if(e.door)m.frame(e.x,b.base+(e.door.rise||0),e.z,e.yaw,()=>portal(m,this.gfx.poster,l,e,e.door!,panels))
-      for(const d of l.outlets||[]){
-        if(d.label==='ROOF GARDEN')continue
-        const e=l.edges[d.edge]
-        m.frame(e.x,d.y,e.z,e.yaw,()=>portal(m,this.gfx.poster,l,e,d,panels))
-      }
-      group.add(m.mesh(this.gfx.walls))
-      if(windows.indices.length)group.add(windows.mesh(this.glazing,false))
       return {group,panels,near}
     }
     if(engineeringMapped(l)||sixMapped(l)||b.ref==='ECH'||b.ref==='EC5'){
@@ -836,25 +848,55 @@ export class Architecture {
   update(x:number,z:number,force=false) {
     const candidates=Array.from(new Set((this.plan.sceneBlocks??this.plan.blocks).around(x,z,490)))
     const queue:[Layout,number,boolean][]=[]
+    const ahead:[Layout,number][]=[]
+    let prepare:Layout|undefined
     for(const l of candidates){
       const r=exteriorRange(l,x,z)
       const obj=this.live.get(l)
       if(r>440)continue
       const near=!!this.detailAt?.(...l.origin)||r<(obj?.near?137:114)
       if(!obj||near!==obj.near)queue.push([l,r,near])
+      if(!near&&r<137){
+        if(force&&l.b.ref)ahead.push([l,r])
+        if(!force&&l.b.ref==='E2'&&eastSection(l.b)&&!this.prepared.has(l))prepare=l
+      }
     }
     queue.sort((a,b)=>a[1]-b[1])
     const now=performance.now()
     for(const [l,r,near] of queue){
       const old=this.live.get(l)
       if(old)clearGroup(old.group)
-      const obj=this.make(l,near)
+      const ready=near&&this.prepared.get(l)
+      if(ready)this.prepared.delete(l)
+      const obj=ready||this.make(l,near)
       this.live.set(l,obj);this.group.add(obj.group)
       if(!force&&r>30&&performance.now()-now>3)break
     }
     for(const [l,a] of this.live){
       if(exteriorRange(l,x,z)>485){
         clearGroup(a.group);this.live.delete(l)
+      }
+    }
+    // Complex facades can take most of a frame to assemble. On arrival
+    // prepare up to three in the existing 114–137 m transition band. They
+    // stay off the scene and out of collision, audio and GPU passes until
+    // the normal distance test selects them.
+    const keep=force?new Set(ahead.sort((a,b)=>a[1]-b[1]).slice(0,3).map(([l])=>l)):undefined
+    for(const [l,a] of this.prepared){
+      if(keep?keep.has(l):exteriorRange(l,x,z)<137)continue
+      clearGroup(a.group);this.prepared.delete(l)
+    }
+    if(keep)for(const l of keep)if(!this.prepared.has(l))this.prepared.set(l,this.make(l,true))
+    // Assemble the long E2 window bands inside the same transition zone.
+    // Moving away drops only unrendered batches. Approaching the near limit
+    // or arriving directly finishes the remaining work synchronously in make.
+    if(this.staging?.l!==prepare)this.staging=undefined
+    if(prepare&&performance.now()-now<3){
+      const job=this.staging??={l:prepare,steps:eastModel(prepare,true,this)}
+      const next=buildSlice(job.steps,now+3)
+      if(next.done){
+        this.prepared.set(prepare,next.value)
+        this.staging=undefined
       }
     }
     this.skyline.update(x,z,this.live)

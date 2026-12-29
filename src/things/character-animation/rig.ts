@@ -69,7 +69,7 @@ export type Pose=Record<string,Matrix4>
 export type Body=ReturnType<typeof inspect>&{
   id:string,generation:number,seed:number,model:Object3D,release:()=>void,
   sequence?:number,root?:Object3D,unlock?:()=>void,controlled?:boolean,restore?:()=>void,dropPhysics?:()=>void,
-  cleanup?:()=>void,breath?:number,idleTime?:number,listeners:Set<(e:Marker)=>void>,history:{time:number,pose:Pose,breath:number}[],released:boolean
+  cleanup?:()=>void,breath?:number,idleTime?:number,listeners:Set<(e:Marker)=>void>,history:{time:number,pose:Pose,breath:number,reusable?:boolean}[],released:boolean
 }
 export type Marker={token?:string,cycle?:number,actor:string,generation:number,time:number,sequence:number,side:Side,type:string,landing:boolean,part:string,cause:string,position:number[]}
 type Decoded={model:Object3D,release:()=>void}
@@ -120,14 +120,25 @@ export function subscribeBody(h:Body,listener:(event:Marker)=>void){
   h.listeners.add(listener);return ()=>h.listeners.delete(listener)
 }
 export function sampleBody(h:Body,time:number){
+  return storePose(h,time,false)
+}
+// Public samples can outlive the two-frame history. Only recycle matrices
+// from the internal end-of-tick writes, which never hand out their pose.
+export function recordBody(h:Body,time:number){
+  storePose(h,time,true)
+}
+function storePose(h:Body,time:number,reusable:boolean){
   if(h.released||!Number.isFinite(time))throw Error('invalid sample')
   h.model.updateWorldMatrix(true,true)
-  const pose=Object.fromEntries(Object.entries(h.bones).map(([name,b])=>[name,b.matrixWorld.clone()]))
-  pose.Actor=(h.root??h.model).matrixWorld.clone()
   const last=h.history.at(-1)
   if(last&&time<last.time)h.history.length=0
-  if(last?.time===time)h.history.pop()
-  h.history.push({time,pose,breath:h.breath??0});if(h.history.length>2)h.history.shift()
+  const old=last?.time===time?h.history.pop():h.history.length===2?h.history.shift():undefined
+  const pose:Pose=reusable&&old?.reusable?old.pose:{}
+  for(const name in h.bones)(pose[name]??=new Matrix4()).copy(h.bones[name].matrixWorld)
+  const root=h.root??h.model
+  pose.Actor??=new Matrix4()
+  pose.Actor.copy(root.matrixWorld)
+  h.history.push({time,pose,breath:h.breath??0,reusable})
   return pose
 }
 export function readPose(h:Body,time:number){

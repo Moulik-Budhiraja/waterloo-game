@@ -246,7 +246,7 @@ export function clinic(r:Room){
 }
 
 // 170 University, units 4, 5 and 6A. The internal aisle spacing is approximate.
-export function farah(r:Room){
+export function* farah(r:Room){
   const {m}=r,{front,left,right,w,span,z}=shopShell(r,3.202,-7.297,0xc3b9ad,TILE,0xf0ece1,0xedece1)
   const wine=0x9b3033
   gridLights(r,0,z,w-.344,span,5,6,0xf6fbff,1)
@@ -255,16 +255,20 @@ export function farah(r:Room){
     for(let s of [-1,1])m.box(x,2.564+s*.168,z,.113,.028,span,wine)
   }
   m.box(0,2.557,-7.131,w,.241,.049,wine)
+  yield
   shelving(r,.041,-6.718,0,w-.441,2.313,6,'cold',false,0x4b4b4b)
   shelving(r,left+.529,-2.82,half,6.98,2.309,6,'cold',false,0x474849)
+  yield
   shelving(r,left+.421,1.719,half,2.081,2.132,6,'grocery',false,grey)
   shelving(r,right-.431,-1.39,-half,9.773,2.122,6,'grocery',false,grey)
   shelving(r,right-.463,4.934,-half,2.64,2.152,7,'snacks',false,grey)
   for(let j=0;j<4;j++){
+    yield
     const u=-3.765+2.392*j,v=j<2?-.339:.256
     shelving(r,u,v,j%2?half:-half,7.393,1.759,5,(['grocery','snacks','grocery','snacks'] as const)[j],true,0xc4c2b5)
     shelving(r,u,v+4.01,0,.904,1.743,6,j%2?'grocery':'snacks',false,0xc5c2ad)
   }
+  yield
   for(const [i,t] of ['COLD DRINKS','DAIRY','FROZEN'].entries())r.label(t,-3.871+i*3.88,2.567,-7.094,2.394,.201,0,wine,white)
   for(let x of [-4.696,.08,4.541])vent(m,x,5.484,r.h)
   r.patron('browse',.018,.037,half)

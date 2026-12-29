@@ -10,16 +10,32 @@ export function freeze<T>(value:T):T{
   }
   return value
 }
-export const iso=(key:number)=>new Date(key*day).toISOString().slice(0,10)
+const dates=new Map<number,string>()
+export function iso(key:number){
+  const saved=dates.get(key)
+  if(saved!==undefined)return saved
+  const date=new Date(key*day).toISOString().slice(0,10)
+  if(dates.size>=32)dates.clear()
+  dates.set(key,date)
+  return date
+}
 export function key(date:string){
   const n=Date.parse(date+'T00:00:00Z')/day
   if(typeof date!=='string'||!Number.isInteger(n)||date<'2000-01-01'||date>'9999-12-31'||iso(n)!==date)throw RangeError('Invalid date '+date)
   return n
 }
 const zone=new Intl.DateTimeFormat('en',{timeZone:'America/Toronto',timeZoneName:'longOffset'})
+// A clock tick asks every timetable about the same two exact instants.
+// Reuse only exact matches so both sides of a DST transition stay distinct.
+const offsets=new Map<number,number>()
 export function offset(t:number){
+  const saved=offsets.get(t)
+  if(saved!==undefined)return saved
   const name=zone.formatToParts(t).find(p=>p.type==='timeZoneName')!.value
-  return Number(name.slice(3,6))*60
+  const east=Number(name.slice(3,6))*60
+  if(offsets.size>=64)offsets.clear()
+  offsets.set(t,east)
+  return east
 }
 export function resolve(date:string,minute:number,second=0,millisecond=0,east?:number){
   const base=key(date)*day
@@ -31,15 +47,27 @@ export function resolve(date:string,minute:number,second=0,millisecond=0,east?:n
   if(!match.length)throw RangeError('Offset mismatch')
   return match
 }
+// Store the resolved clock labels used by nearby service days, not any
+// schedule or holiday decisions. Keep long skips and previews bounded.
+const labels=new Map<string,Map<number,number>>()
 export function boundary(date:string,minute:number){
+  let minutes=labels.get(date)
+  const saved=minutes?.get(minute)
+  if(saved!==undefined)return saved
   const matches=resolve(date,minute)
   // Toronto's missing hour ends at 03:00.
-  return matches[0]??resolve(date,180)[0]
+  const instant=matches[0]??resolve(date,180)[0]
+  if(!minutes){
+    if(labels.size>=16)labels.delete(labels.keys().next().value!)
+    labels.set(date,minutes=new Map())
+  }
+  minutes.set(minute,instant)
+  return instant
 }
 export function serviceInstant(date:string,seconds:number){
   return integer(boundary(date,720)+(integer(seconds,0,Number.MAX_SAFE_INTEGER)-43200)*1000)
 }
-const weekday=(k:number)=>(k+4)%7
+export const weekday=(k:number)=>(k+4)%7
 const monday=(k:number)=>k+(8-weekday(k))%7
 function easter(y:number){
   const f=Math.floor,a=y%19,b=f(y/100),c=y%100

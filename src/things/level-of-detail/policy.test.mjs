@@ -37,6 +37,23 @@ test('shared decode, retention, active deadline and cancellation',async()=>{
 
 import {Detail,partKey} from './index.ts'
 import {Matrix4} from 'three'
+test('detail snapshots are independent of terrain load order',()=>{
+  const view={camera:new PerspectiveCamera(90,1,.1,100),width:100,height:100,pass:'eye',profile:'fine',signature:'test'}
+  const snapshot=(tiles)=>{
+    const service=new Detail()
+    for(const [area,instance] of tiles)service.registerPart({
+      area,owner:'ground',instance,part:'tile',batch:instance,passes:['eye'],apply(){},
+      bounds:new Box3(new Vector3(-1,-1,-10),new Vector3(1,1,-8)),
+      levels:[{level:0,draws:1,triangles:2,bytes:0,missing:0,proof:()=>true}]})
+    service.select(view)
+    return [service.snapshot(),service.snapshot('2_-1')]
+  }
+  const tiles=[['2_-1','b'],['2_-2','c'],['2_-1','a']]
+  const [all,local]=snapshot(tiles)
+  assert.deepEqual(snapshot(tiles.toReversed()),[all,local])
+  assert.equal(all.length,3)
+  assert.deepEqual(local.map(([key,s])=>[JSON.parse(key)[2],s.level]),[['a',0],['b',0]])
+})
 test('one batch decision across passes, revisions, cleanup and reference',async()=>{
   const service=new Detail(),camera=new PerspectiveCamera(90,1,.1,100)
   const v={camera,width:100,height:100,pass:'eye',profile:'fine',signature:'test'}
@@ -53,6 +70,9 @@ test('one batch decision across passes, revisions, cleanup and reference',async(
   const off=service.registerPart(other)
   service.select(v)
   assert.deepEqual(selected,[0,0])
+  assert.equal(service.selection(partKey(other)).projection,project(bounds,v))
+  service.select(v,[{...v,pass:'mirror'}],{draws:0})
+  assert.equal(service.selection(partKey(other)).reason,'budget overrun')
   off();off()
   service.select(v)
   assert.equal(service.selection(partKey(p)).level,1)

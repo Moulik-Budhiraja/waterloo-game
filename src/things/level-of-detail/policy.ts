@@ -6,11 +6,10 @@ export type Option=Cost & {level:number,limit:number,qualified:boolean}
 export function pixels(x:number,y:number,width:number,height:number){
   return Math.ceil(Math.max(x*width,y*height)/2)
 }
-export function project(box:Box3,v:View){
+export function project(box:Box3,v:View,clip?:Matrix4,p=new Vector4()){
   if(!box||box.isEmpty()||!(v.width>0&&v.height>0))return Infinity
-  const m=new Matrix4().multiplyMatrices(v.camera.projectionMatrix,v.camera.matrixWorldInverse)
+  const m=clip??new Matrix4().multiplyMatrices(v.camera.projectionMatrix,v.camera.matrixWorldInverse)
   let left=Infinity,right=-Infinity,top=-Infinity,bottom=Infinity
-  const p=new Vector4()
   for(let i=0;i<8;i++){
     p.set((i&1?box.max:box.min).x,(i&2?box.max:box.min).y,(i&4?box.max:box.min).z,1).applyMatrix4(m)
     if(!(p.w>0&&p.z> -p.w)||!Number.isFinite(p.w+p.x+p.y+p.z))return Infinity

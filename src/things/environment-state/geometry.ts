@@ -10,82 +10,124 @@ export type World={terrain:Terrain,groups:Set<Object3D>,grass:Object3D}
 export const worlds=new WeakMap<object,World>()
 const cell=(n:number)=>Math.floor(n/4)
 const key=(x:number,z:number)=>x*100000+z
-type Patch={bounds:Box3,cells?:Map<number,number[]>,stamp:string}
-function stamp(m:Mesh){
-  return [m.geometry.id,(m.geometry.attributes.position as BufferAttribute)?.version,m.geometry.index?.version,
-    m instanceof InstancedMesh?m.instanceMatrix.version:0,m instanceof InstancedMesh?m.count:0,...m.matrixWorld.elements].join(',')
-}
-// Compact world-space triangles per horizontal cell. Build a mesh's cells only
-// on its first contact, so distant terrain never needs a second full copy.
+type Patch={bounds:Box3,cells?:ReturnType<typeof index>,geometry:number,position:number,index?:number,
+  instances:number,count:number,world:Matrix4,seen:number}
+// Neighbouring triangles tend to come from the same strip of street or
+// building. Index the bounds of small runs first. Only expand exact height
+// tests for cells actually visited, instead of copying the whole terrain.
+const identity=new Matrix4()
 function index(m:Mesh){
-  const cells=new Map<number,number[]>(),g=m.geometry,pos=g.attributes.position
+  const cells=new Map<number,number[]>()
+  const g=m.geometry,pos=g.attributes.position,indices=g.index
   const a=new Vector3(),b=new Vector3(),c=new Vector3(),matrix=new Matrix4()
   const glass=+(Array.isArray(m.material)?m.material.every(v=>v.transparent):m.material.transparent)
-  const end=Math.min(g.index?.count??pos.count,g.drawRange.start+g.drawRange.count)
-  function vertex(v:Vector3,i:number){v.fromBufferAttribute(pos,g.index?g.index.getX(i):i).applyMatrix4(matrix)}
-  for(let n=0;n<(m instanceof InstancedMesh?m.count:1);n++){
-    if(m instanceof InstancedMesh){m.getMatrixAt(n,matrix);matrix.premultiply(m.matrixWorld)}
+  const end=Math.min(indices?.count??pos.count,g.drawRange.start+g.drawRange.count)
+  const instances=m instanceof InstancedMesh?m:null
+  const transform=!!instances||!m.matrixWorld.equals(identity)
+  let current=-1
+  function select(n:number){
+    if(n===current)return
+    current=n
+    if(instances){instances.getMatrixAt(n,matrix);matrix.premultiply(m.matrixWorld)}
     else matrix.copy(m.matrixWorld)
-    for(let i=g.drawRange.start;i+2<end;i+=3){
-      vertex(a,i);vertex(b,i+1);vertex(c,i+2)
-      const u=b.x-a.x,v=b.z-a.z,w=c.x-a.x,t=c.z-a.z,det=u*t-v*w
-      if(Math.abs(det)<1e-9)continue
-      const X=cell(Math.max(a.x,b.x,c.x)),Z=cell(Math.max(a.z,b.z,c.z))
-      for(let x=cell(Math.min(a.x,b.x,c.x));x<=X;x++)for(let z=cell(Math.min(a.z,b.z,c.z));z<=Z;z++){
-        const k=key(x,z)
-        let list=cells.get(k)
-        if(!list)cells.set(k,list=[])
-        list.push(a.x,a.z,a.y,t/det,-w/det,-v/det,u/det,b.y-a.y,c.y-a.y,glass)
+  }
+  function vertex(v:Vector3,i:number){
+    v.fromBufferAttribute(pos,indices?indices.getX(i):i)
+    if(transform)v.applyMatrix4(matrix)
+  }
+  const stride=32*3,start=g.drawRange.start,runs=Math.max(0,Math.ceil((end-start)/stride))
+  const bounds=new Int32Array(4*runs*(instances?.count??1))
+  let block=0
+  for(let n=0;n<(instances?.count??1);n++){
+    select(n)
+    for(let i=start;i<end;i+=stride){
+      let x=Infinity,z=Infinity,X=-Infinity,Z=-Infinity
+      const stop=Math.min(end,i+stride)
+      for(let j=i;j<stop;j++){
+        const id=indices?indices.getX(j):j
+        if(transform)a.fromBufferAttribute(pos,id).applyMatrix4(matrix)
+        const u=transform?a.x:pos.getX(id),v=transform?a.z:pos.getZ(id)
+        x=Math.min(x,u);z=Math.min(z,v);X=Math.max(X,u);Z=Math.max(Z,v)
       }
+      bounds[block++]=cell(x);bounds[block++]=cell(z)
+      bounds[block++]=cell(X);bounds[block++]=cell(Z)
     }
   }
-  return cells
+  return {get(x:number,z:number){
+    const k=key(x,z),saved=cells.get(k)
+    if(saved)return saved
+    const row:number[]=[]
+    for(let j=0;j<bounds.length;j+=4){
+      if(x<bounds[j]||z<bounds[j+1]||x>bounds[j+2]||z>bounds[j+3])continue
+      select(Math.floor(j/(4*runs)))
+      const first=start+(j/4%runs)*stride,stop=Math.min(first+stride,end)
+      for(let i=first;i+2<stop;i+=3){
+        vertex(a,i);vertex(b,i+1);vertex(c,i+2)
+        if(x<cell(Math.min(a.x,b.x,c.x))||x>cell(Math.max(a.x,b.x,c.x))||
+           z<cell(Math.min(a.z,b.z,c.z))||z>cell(Math.max(a.z,b.z,c.z)))continue
+        const u=b.x-a.x,v=b.z-a.z,w=c.x-a.x,t=c.z-a.z,det=u*t-v*w
+        if(Math.abs(det)<1e-9)continue
+        row.push(a.x,a.z,a.y,t/det,-w/det,-v/det,u/det,b.y-a.y,c.y-a.y,glass)
+      }
+    }
+    cells.set(k,row)
+    return row
+  }}
 }
 export function roofs(groups:Set<Object3D>,ignore?:Object3D){
   const meshes=new Map<Mesh,Patch>()
-  let revision=0
+  let revision=0,pass=0
   function sync(){
-    const seen=new Set<Mesh>()
+    pass++
     for(const root of groups){
       root.updateWorldMatrix(true,true)
       root.traverse(m=>{
         if(m===ignore||!(m instanceof Mesh)||!m.geometry.attributes.position)return
-        seen.add(m)
-        const id=stamp(m)
-        if(meshes.get(m)?.stamp===id)return
+        // Compare numeric versions in place. Most meshes do not move, and
+        // serializing every world matrix here generates garbage each tick.
+        const geometry=m.geometry.id,position=(m.geometry.attributes.position as BufferAttribute).version
+        const index=m.geometry.index?.version,instances=m instanceof InstancedMesh?m.instanceMatrix.version:0
+        const count=m instanceof InstancedMesh?m.count:0,old=meshes.get(m)
+        const sameShape=old&&old.geometry===geometry&&old.position===position&&old.index===index&&
+          old.instances===instances&&old.count===count
+        if(sameShape&&old.world.equals(m.matrixWorld)){
+          old.seen=pass
+          return
+        }
         const source=m instanceof InstancedMesh?m:m.geometry
-        source.computeBoundingBox()
-        meshes.set(m,{bounds:source.boundingBox!.clone().applyMatrix4(m.matrixWorld),stamp:id})
+        if(!sameShape||!source.boundingBox)source.computeBoundingBox()
+        meshes.set(m,{bounds:source.boundingBox!.clone().applyMatrix4(m.matrixWorld),
+          geometry,position,index,instances,count,world:m.matrixWorld.clone(),seen:pass})
         revision++
       })
     }
-    for(const m of meshes.keys())if(!seen.has(m)){meshes.delete(m);revision++}
+    for(const [m,p] of meshes)if(p.seen!==pass){meshes.delete(m);revision++}
     return revision
   }
   function sample({x,y,z}:Point){
     const d=96/448
-    const nearby:Map<number,number[]>[]=[]
+    const nearby:ReturnType<typeof index>[]=[]
     for(const [m,p] of meshes){
       const {min,max}=p.bounds
       if(max.y<=y+.35||x+d<min.x||x-d>max.x||z+d<min.z||z-d>max.z)continue
       nearby.push(p.cells??=index(m))
     }
     function hit(x:number,z:number){
-      let top=-Infinity,opaque=false
+      let glass=false
       for(const cells of nearby){
-        const row=cells.get(key(cell(x),cell(z)))
-        if(!row)continue
+        const row=cells.get(cell(x),cell(z))
         for(let i=0;i<row.length;i+=10){
           const dx=x-row[i],dz=z-row[i+1]
           const u=dx*row[i+3]+dz*row[i+4],v=dx*row[i+5]+dz*row[i+6]
           if(u< -1e-8||v< -1e-8||u+v>1.00000001)continue
           const h=row[i+2]+u*row[i+7]+v*row[i+8]
           if(h<=y+.35)continue
-          top=Math.max(top,h)
-          if(!row[i+9])opaque=true
+          // Any solid cover blocks the sky, even below a glass layer.
+          if(!row[i+9])return 2
+          glass=true
         }
       }
-      return top===-Infinity?0:opaque?2:1
+      return glass?1:0
     }
     const centre=hit(x,z)
     if(centre)for(const a of [-d,d])for(const b of [-d,d]){

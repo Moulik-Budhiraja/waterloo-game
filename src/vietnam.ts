@@ -290,13 +290,14 @@ function shade(m:Batch,x:number,z:number,h:number,y=2.078) {
     }
   }
 }
-function flowers(m:Batch,x:number,z:number) {
+function* flowers(m:Batch,x:number,z:number) {
   const rng=random(698)
   m.post(x,0,z,.78,.376,0x523934,12,.429,WOOD)
   m.post(x,.781,z,.031,.399,0x312320,12)
   m.tube([x,.52,z],[x+.107,1.314,z+.089],.072,.055,wood,10,WOOD)
   m.tube([x+.106,1.308,z+.088],[x-.043,2.438,z+.119],.055,.027,wood,9,WOOD)
   for(let i=0;i<27;i++){
+    if(i%3===0)yield
     const a=i*2.399,b=.215+.796*Math.sqrt(rng())
     const pt:V=[x+b*Math.cos(a),2.111+(1-b)*.863+rng()*.32,z+b*Math.sin(a)]
     const u:V=[x+b*.574*Math.cos(a+.18),1.993+rng()*.289,z+b*.615*Math.sin(a+.18)]
@@ -358,7 +359,7 @@ function shopShell(r:Room,h:number,wall:number,floor:number,panels=false) {
   m.box(x,2.726,z-.113,.482,.219,.26,0x322e28)
   r.label('EXIT',x,2.733,z-.251,.459,.2,pi,0x8b2122,0xffeddb)
 }
-export function pho(r:Room) {
+export function* pho(r:Room) {
   const {m}=r,h=3.31
   shopShell(r,h,0x514034,0x785942)
   const back=-1.628
@@ -386,6 +387,7 @@ export function pho(r:Room) {
   for(let j=0;j<30;j++)m.post(-11.784+j*.108,.089,1.926,3.18,.034,0x88502a,6,.034,WOOD)
   // Window booths. The left bank follows the angled west glazing.
   for(let j=0;j<5;j++){
+    yield
     const x=-3.377+2.097*j
     dining(r,x,8.462,half,'pho',4,[6,0,5,9,0][j],2)
     for(const s of [-1,1])banquette(r,x+s*.674,8.462,1.606,-half*s,0x915536,0x4a3125)
@@ -394,12 +396,14 @@ export function pho(r:Room) {
   }
   const angle=-.695
   for(let i=0;i<3;i++){
+    yield
     const [x,z]=local(-7.059,5.967,angle,(i-1)*2.171,0)
     dining(r,x,z,angle+half,'pho',4,i===0?0:6)
     shade(m,x,z,h)
   }
   // Centre booths are joined by a low divider and a pink blossom tree.
   for(let j=0;j<4;j++) {
+    yield
     const x=-3.873+j*2.603
     dining(r,x,4.736,0,'pho',6,[0,37,0,16][j],2)
     for(const s of [-1,1]){
@@ -409,12 +413,14 @@ export function pho(r:Room) {
     cruet(m,x+.523,4.675)
     if(j!==1)shade(m,x,4.721,h,2.197)
   }
-  flowers(m,.053,4.693)
+  yield* flowers(m,.053,4.693)
   r.block(.053,4.693,.679,.685,0,2.739)
   for(const x of [-6.066,-4.012,-1.948,.106,2.241,4.305,6.369]){
+    yield
     dining(r,x,.419,half,'pho',4,Math.floor((x+7)*3)%3===0?6:0)
     shade(m,x,.476,h-.426,2.027)
   }
+  yield
   for(let j=0;j<2;j++)dining(r,10.667,2.207+j*2.353,0,'pho',4,j===1?6:0)
   service(r,10.497,6.689,2.096,0,0x3a2e29,0x482928)
   r.prop('register',10.847,6.716,.148,.991,.885)

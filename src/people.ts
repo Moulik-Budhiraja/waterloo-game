@@ -155,7 +155,14 @@ export class Person {
     person.traverse(o=>{
       if(o instanceof T.Bone)this.bones[o.name]=o
       if(!(o instanceof T.Mesh))return
-      o.frustumCulled=false;o.castShadow=true;o.receiveShadow=true
+      // The bind pose alone does not enclose a stride, reach or fall. Give
+      // each pedestrian a conservative rig-local bound so the eye and light
+      // can reject it independently without re-skinning vertices on the CPU.
+      if(this.npc&&o instanceof T.SkinnedMesh){
+        o.boundingSphere=new T.Sphere(new T.Vector3(0,.9,0),3)
+        o.frustumCulled=true
+      }else o.frustumCulled=false
+      o.castShadow=true;o.receiveShadow=true
       o.material=this.material
       if(palette>=0){
         const geo=o.geometry=o.geometry.clone()

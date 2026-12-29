@@ -1,4 +1,4 @@
-import {Box3,Matrix4,Vector3,Triangle} from 'three'
+import {Box3,Matrix4,Vector3,Vector4,Triangle} from 'three'
 import {choose,project,type View,type Option,type Cost} from './policy.ts'
 import {Resources,type Resource} from './resources.ts'
 
@@ -83,14 +83,31 @@ export class Detail {
     return {ready:Promise.all(jobs).then(()=>cancel.signal.throwIfAborted()).catch(e=>{release();throw e}),release}
   }
   selection(k:string){return this.current.get(k)}
-  snapshot(area?:string){return Array.from(this.parts).filter(([,p])=>!area||p.area===area).map(([k])=>[k,this.current.get(k)??null])}
+  snapshot(area?:string){
+    // Terrain can finish loading in any order. Keep traces stable without
+    // changing the order used to select or draw the parts.
+    const keys:string[]=[]
+    for(const [k,p] of this.parts)if(!area||p.area===area)keys.push(k)
+    return keys.sort().map(k=>[k,this.current.get(k)??null])
+  }
   select(view:View,extra:View[]=[],budget:Partial<Cost>={}){
     const groups=new Map<string,{key:string,p:Part,s:Selection}[]>()
+    const passes=[view,...extra].map(v=>({v,clip:new Matrix4().multiplyMatrices(v.camera.projectionMatrix,v.camera.matrixWorldInverse)}))
+    const corner=new Vector4(),views:View[]=[]
+    const unrestricted=Object.keys(budget).length===0
     for(const [key,p] of this.parts){
-      const views=[view,...extra].filter(v=>p.passes.includes(v.pass))
-      const projection=Math.max(...views.map(v=>project(p.bounds,v)))
-      const options=p.levels.map(o=>({...o,qualified:!this.full&&views.length>0&&views.every(v=>o.proof(v,p))}))
-      const {winner,overrun}=choose(options,projection,view.profile,this.current.get(key)?.level,budget)
+      let projection=-Infinity
+      views.length=0
+      for(const {v,clip} of passes)if(p.passes.includes(v.pass)){
+        views.push(v)
+        projection=Math.max(projection,project(p.bounds,v,clip,corner))
+      }
+      // Most street parts have only their source mesh. They still participate
+      // in batch fallback, but there is no alternative to qualify or sort.
+      const {winner,overrun}=unrestricted&&p.levels.length===1&&p.levels[0].level===0
+        ?{winner:p.levels[0],overrun:false}
+        :choose(p.levels.map(o=>({...o,qualified:!this.full&&views.length>0&&views.every(v=>o.proof(v,p))})),
+          projection,view.profile,this.current.get(key)?.level,budget)
       const {level,draws,triangles,bytes,missing}=winner
       const group=groups.get(p.batch)??[]
       group.push({key,p,s:{level,projection,reason:overrun?'budget overrun':this.full?'reference':level?'certified':'full',cost:{draws,triangles,bytes,missing},batch:p.batch,ranges:[p.part]}})

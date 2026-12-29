@@ -351,7 +351,7 @@ export class Physics {
     const floor=this.interiorHeight?.(x,z)??this.upper??this.carFloor?.(x,z)??(this.current?undefined:hallTread(x,z))
     if(floor!==undefined)return floor
     let y=this.plan.floor(x,z)
-    const faces=this.current||this.plan.terrain.surfaces?.groundAt(x,z)?undefined:this.curbs.at(x,z)
+    const faces=this.current||this.plan.terrain.surfaces?.heightAt(x,z)!==undefined?undefined:this.curbs.at(x,z)
     if(faces)for(const face of faces)y=Math.max(y,face(x,z))
     return parkFloor(x,z,y+this.elevation,this.walkY)
   }

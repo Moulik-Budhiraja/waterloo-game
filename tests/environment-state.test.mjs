@@ -126,7 +126,7 @@ test('fold, observer ordering, queued edits, lower pin recovery and frozen feed'
 import {sandbox} from '../src/things/environment-state/sandbox.ts'
 import {ground,accepts} from '../src/things/environment-state/local.ts'
 import {roofs} from '../src/things/environment-state/geometry.ts'
-import {Mesh,MeshBasicMaterial,PlaneGeometry,Group} from 'three'
+import {Mesh,MeshBasicMaterial,PlaneGeometry,Group,InstancedMesh,Matrix4} from 'three'
 import {Driving} from '../src/driving.ts'
 import {YardLife,yards,choreTime} from '../src/yard-life.ts'
 import {Sound} from '../src/sound.ts'
@@ -144,6 +144,31 @@ test('height tolerance, continuity, glass, transform and unload',()=>{
   panel.scale.x=.03;roof.sync();assert.equal(roof.sample(p).exposure,'open')
   panel.scale.x=1;panel.rotation.x=0;roof.sync();assert.equal(roof.sample(p).exposure,'open')
   root.remove(panel);roof.sync();assert.equal(roof.sample(p).exposure,'open')
+  roof.stop()
+})
+test('cover cells handle transformed instances, partial triangle runs and eviction',()=>{
+  const root=new Group(),roof=roofs(new Set([root]))
+  const panel=new InstancedMesh(new PlaneGeometry(4,4,9,7).rotateX(-Math.PI/2),new MeshBasicMaterial(),2)
+  root.position.set(-12,3,0)
+  root.add(panel)
+  panel.setMatrixAt(0,new Matrix4().makeTranslation(-8,0,-4))
+  panel.setMatrixAt(1,new Matrix4().makeTranslation(12,0,4))
+  const version=roof.sync()
+  assert.equal(roof.sync(),version)
+  const sample=(x,z)=>roof.sample({x,y:1,z}).exposure
+  assert.equal(sample(-20,-4),'covered')
+  assert.equal(sample(0,4),'covered')
+  assert.equal(sample(-10,0),'open')
+  roof.evict()
+  assert.equal(sample(-20,-4),'covered')
+  panel.setMatrixAt(1,new Matrix4().makeTranslation(20,0,8))
+  panel.instanceMatrix.needsUpdate=true
+  assert(roof.sync()>version)
+  assert.equal(sample(0,4),'open')
+  assert.equal(sample(8,8),'covered')
+  panel.count=1
+  roof.sync()
+  assert.equal(sample(8,8),'open')
   roof.stop()
 })
 test('lasting changes are atomic, validated and independent of pins and loaded layers',()=>{

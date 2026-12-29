@@ -86,7 +86,7 @@ export class Corridor{
   if(list)for(let i=list.length-1;i>=0;i--)if(inRing(x,z,list[i].ring))return list[i]
  }
  // A section is sampled only when its tile and bordering grade samples exist.
- sections(g:Ground,x:number,z:number,overrides:Map<string,number>,original:boolean){
+ *sections(g:Ground,x:number,z:number,overrides:Map<string,number>,original:boolean){
   const spans=new Grid<Section>(2),cuts=new Grid<Edge>(2),all:Section[]=[]
   const close=(p:V[])=>{
    const a=p[4],b=p[5]
@@ -102,6 +102,7 @@ export class Corridor{
   for(const [line,id] of this.runs){
    const [u,v,U,W]=bounds(line)
    if(U<x-1||W<z-1||u>x+257||v>z+257)continue
+   yield
    curbSections(g,line,1,(cx,cz,build)=>{
     if(cx<x-10||cx>x+266||cz<z-10||cz>z+266)return
     let previous:V[]|undefined

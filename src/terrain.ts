@@ -1,3 +1,4 @@
+import {buildNow} from './mesh.ts'
 import {pits,excavate} from './excavation.ts'
 import {qLocal} from './quantum-plan.ts'
 import {unionLocal} from './union-plan.ts'
@@ -22,16 +23,22 @@ export class Terrain {
     this.ground=ground;this.gfx=gfx;this.all=new Set(data.tiles)
   }
   shape(x:number,z:number,surfaces=this.ground.surfaces){
+    return buildNow(Terrain.build(this.ground,x,z,surfaces))
+  }
+  // Travel, edits and streaming use precisely the same triangulation. A
+  // distant tile can pause between strips without exposing a partial mesh.
+  private static *build(ground:Ground,x:number,z:number,surfaces=ground.surfaces):Generator<void,T.BufferGeometry>{
     const w=128,s=w+1
     const g=new T.BufferGeometry()
     const positions=new Float32Array(s*s*3),uv=new Float32Array(s*s*2),n=new Float32Array(s*s*3)
     const index:number[]=[],split:[number,number,number][]=[]
-    const {ground}=this,cell=(u:number,v:number)=>ground.fine?.[Math.round(v*.5+ground.half)*ground.width+Math.round(u*.5+ground.half)]||1
+    const cell=(u:number,v:number)=>ground.fine?.[Math.round(v*.5+ground.half)*ground.width+Math.round(u*.5+ground.half)]||1
     for(let j=0;j<=w;j++)for(let i=0;i<=w;i++){
+      if(!i&&j%4===0)yield
       const k=j*s+i,px=x+i*2,pz=z+j*2
-      positions.set([px,this.ground.at(px,pz),pz],k*3)
-      n.set([ground.raw(px-2,pz)-ground.raw(px+2,pz),4,ground.raw(px,pz-2)-ground.raw(px,pz+2)],k*3)
-      uv.set([i/w,1-j/w],k*2)
+      positions[3*k]=px;positions[3*k+1]=ground.at(px,pz);positions[3*k+2]=pz
+      n[3*k]=ground.raw(px-2,pz)-ground.raw(px+2,pz);n[3*k+1]=4;n[3*k+2]=ground.raw(px,pz-2)-ground.raw(px,pz+2)
+      uv[2*k]=i/w;uv[2*k+1]=1-j/w
       if(j<w&&i<w){
         // Keep the earth out of the two open stairs and the marketplace light well.
         if(px>-326&&px< -210&&pz>-255&&pz< -131){
@@ -50,7 +57,9 @@ export class Terrain {
       ?excavate(positions,n,uv,index,2):[positions,n,uv]
     if(split.length){
       const pos:number[]=[],nor:number[]=[],tex:number[]=[],first=coords.length/3
+      let batch=0
       for(const [i,j,k] of split){
+        if(batch++%8===0)yield
         const px=x+i*2,pz=z+j*2,c=cell(px,pz),start=first+pos.length/3,q=c+1
         // Along an edge shared with a coarser cell, keep to that cell's facets.
         const edge=(a:number,b:number,near:number,along:boolean)=>{
@@ -81,21 +90,61 @@ export class Terrain {
     g.setAttribute('uv',new T.BufferAttribute(map,2))
     g.setAttribute('normal',new T.BufferAttribute(normals,3));g.normalizeNormals()
     g.setAttribute('surface',new T.Uint8BufferAttribute(new Uint8Array(coords.length/3),1))
-    return surfaces?.compile(g,x,z)??g
+    if(surfaces)return yield* surfaces.compile(g,x,z)
+    return g
   }
-  load(i:number,j:number){
+  private urgent=new Set<string>()
+  private nextFrame?:Promise<void>
+  private until=0
+  // Share one slice among all tiles that finish downloading together.
+  private slice(){
+    return this.nextFrame??=new Promise<void>(resolve=>requestAnimationFrame(()=>{
+      this.nextFrame=undefined
+      this.until=performance.now()+1.5
+      resolve()
+    }))
+  }
+  load(i:number,j:number,stream=false){
     const key=i+'_'+j
     if(this.tiles.has(key)||!this.all.has(key))return Promise.resolve()
     const req=this.pending.get(key)
-    if(req)return req
-    const promise=(this.image?this.image(key):this.gfx.loader.loadAsync(URL_BASE+'land/'+key+'.png')).then(texture=>{
-      if(this.pending.get(key)!==promise){texture.dispose();return}
+    if(req){
+      if(!stream)this.urgent.add(key)
+      return req
+    }
+    const promise=(this.image?this.image(key):this.gfx.loader.loadAsync(URL_BASE+'land/'+key+'.png')).then(async texture=>{
+      const current=()=>this.pending.get(key)===promise&&this.all.has(key)
+      if(!current()){texture.dispose();return}
+      const x=i*256,z=j*256
+      let geometry:T.BufferGeometry
+      if(!stream||typeof requestAnimationFrame==='undefined')geometry=this.shape(x,z)
+      else{
+        let surface=this.ground.surfaces
+        let steps=Terrain.build(this.ground,x,z),revision=surface?.revision,original=surface?.original
+        for(;;){
+          if(!this.urgent.has(key)&&performance.now()>this.until){
+            await this.slice()
+            if(!current()){texture.dispose();return}
+            if(surface!==this.ground.surfaces||revision!==surface?.revision||original!==surface?.original){
+              surface=this.ground.surfaces
+              steps=Terrain.build(this.ground,x,z);revision=surface?.revision;original=surface?.original
+            }
+          }
+          const part=steps.next()
+          if(part.done){geometry=part.value;break}
+        }
+      }
       texture.anisotropy=4
-      const mesh=new T.Mesh(this.shape(i*256,j*256),this.gfx.material(texture))
-      mesh.receiveShadow=true;mesh.renderOrder=-2
+      const mesh=new T.Mesh(geometry,this.gfx.material(texture))
+      // Shade the surveyed pavement after opaque objects have filled depth.
+      // Strict depth keeps the original winner for coplanar painted details.
+      mesh.receiveShadow=true;mesh.renderOrder=2
+      mesh.material.depthFunc=T.LessDepth
       this.group.add(mesh)
       this.tiles.set(key,{key,mesh,texture,used:this.gen})
-    }).finally(()=>{if(this.pending.get(key)===promise)this.pending.delete(key)})
+    }).finally(()=>{
+      if(this.pending.get(key)===promise){this.pending.delete(key);this.urgent.delete(key)}
+    })
     this.pending.set(key,promise)
     return promise
   }
@@ -115,6 +164,7 @@ export class Terrain {
   }
   clear(){
     this.pending.clear()
+    this.urgent.clear()
     for(const t of this.tiles.values())this.drop(t)
   }
   private drop(t:Tile){
@@ -126,7 +176,7 @@ export class Terrain {
     for(const [i,j] of this.near(x,z)){
       const t=this.tiles.get(i+'_'+j)
       if(t)t.used=this.gen
-      else if(!this.pending.has(i+'_'+j))void this.load(i,j).catch(e=>{
+      else if(!this.pending.has(i+'_'+j))void this.load(i,j,true).catch(e=>{
         if(e.name!=='AbortError')(this.onError??console.error)(e)
       })
     }

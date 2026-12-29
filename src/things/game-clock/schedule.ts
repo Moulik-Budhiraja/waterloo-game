@@ -1,4 +1,4 @@
-import {boundary,day,freeze,integer,iso,key,max,min,offset,serviceInstant,type calendarBook} from './calendar.ts'
+import {boundary,day,freeze,integer,iso,key,max,min,offset,serviceInstant,weekday,type calendarBook} from './calendar.ts'
 
 export type Kind='end'|'cancel'|'start'|'departure'|'deadline'|'appointment'|'interrupt'
 export type Entry={id:string,payload?:unknown,reason?:string}&(
@@ -25,6 +25,7 @@ export function validateEvent(e:Event){
   name(e.id)
   if(!Object.hasOwn(phases,e.kind))throw TypeError('Invalid kind')
 }
+const noEvents=freeze([] as Event[])
 export function schedule(book:ReturnType<typeof calendarBook>,owner:string,id:string,input:Rules){
   const {predicate,...plain}=input
   const rules=freeze(structuredClone(plain))
@@ -32,7 +33,7 @@ export function schedule(book:ReturnType<typeof calendarBook>,owner:string,id:st
   const {mask,weekly=[],holiday,once=[]}=rules
   if(last<first||rules.zone!==undefined&&rules.zone!=='America/Toronto'||
     mask&&(mask.length!==7||Array.from(mask).some(x=>typeof x!=='boolean')))throw RangeError('Invalid schedule')
-  let reach=2
+  let reach=2,cadence=60000
   function validate(entries:Entry[],absolute=false){
     const seen=new Set<string>()
     for(const e of entries){
@@ -41,7 +42,10 @@ export function schedule(book:ReturnType<typeof calendarBook>,owner:string,id:st
       seen.add(e.id)
       if('start'in e)integer(e.end,integer(e.start,0,1439)+1,2880)
       else if('minute'in e)integer(e.minute,0,1439)
-      else if('seconds'in e)reach=Math.max(reach,Math.ceil(integer(e.seconds,0,Math.floor((max-min)/1000)+86400)/86400)+1)
+      else if('seconds'in e){
+        cadence=1000
+        reach=Math.max(reach,Math.ceil(integer(e.seconds,0,Math.floor((max-min)/1000)+86400)/86400)+1)
+      }
       else{
         integer(e.instant)
         if(e.kind!==undefined&&!Object.hasOwn(phases,e.kind))throw TypeError('Invalid kind')
@@ -67,9 +71,8 @@ export function schedule(book:ReturnType<typeof calendarBook>,owner:string,id:st
     remove.set(k,ids)
   }
   function entries(k:number){
-    const r=book.record(k,rules.calendarId)
-    const variant=holiday&&r.holidays.length?holiday:undefined
-    const base=replace.get(k)??variant??((!mask||mask[r.dayOfWeek])&&(!predicate||predicate(r))?weekly:[])
+    const variant=holiday&&book.record(k,rules.calendarId).holidays.length?holiday:undefined
+    const base=replace.get(k)??variant??((!mask||mask[weekday(k)])&&(!predicate||predicate(book.record(k,rules.calendarId)))?weekly:[])
     const list=[...base.filter(e=>!remove.get(k)?.includes(e.id)),...add.get(k)??[]]
     if(new Set(list.map(e=>e.id)).size!==list.length)throw TypeError('Conflicting addition')
     return list
@@ -114,6 +117,13 @@ export function schedule(book:ReturnType<typeof calendarBook>,owner:string,id:st
     return [...result,...merged.filter(w=>w.start<=through&&w.end>from)].sort(order)
   }
   function between(from:number,through:number){
+    // Civil windows and appointments fall on whole minutes, departures on
+    // whole seconds. No recurring boundary can occur inside one such unit.
+    // Absolute entries may fall on any millisecond, including between ticks.
+    if(!fixed.length&&Math.floor(from/cadence)===Math.floor(through/cadence)){
+      integer(from);integer(through,from,max)
+      return noEvents
+    }
     return freeze(range(from,through).flatMap(e=>{
       const list=e.instant>from?[e]:[]
       if(e.kind==='start'&&e.end>from&&e.end<=through)list.push(freeze({...e,instant:e.end,kind:'end' as const}))

@@ -23,6 +23,20 @@ function faceNormal(a:V,b:V,c:V) {
   return tmp2.fromArray(b).sub(tmp1).cross(tmp3.fromArray(c).sub(tmp1)).normalize().toArray() as V
 }
 function length(a:V,b:V){return Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])}
+// The same construction steps run to completion for an arrival, a
+// survey, or a player who reaches a partially prepared building.
+export function buildNow<T>(steps:Generator<void,T>){
+  let step=steps.next()
+  while(!step.done)step=steps.next()
+  return step.value
+}
+
+export function buildSlice<T>(steps:Generator<void,T>,until:number){
+  let step=steps.next()
+  while(!step.done&&performance.now()<until)step=steps.next()
+  return step
+}
+
 export class Batch {
   positions:number[]=[]
   normals:number[]=[]
@@ -59,11 +73,23 @@ export class Batch {
     this.kinds.push(style)
   }
   quad(a:V,b:V,c:V,d:V,col:Color,kind=0,uv?:Uv,normal?:V,ao=1,topAO=1) {
-    const i=this.kinds.length
-    const n=normal||faceNormal(a,b,d)
-    const [u,v,r,s]=uv||[0,0,length(a,b),length(a,d)]
-    this.add(a,n,col,kind,u,v,ao);this.add(b,n,col,kind,r,v,ao)
-    this.add(c,n,col,kind,r,s,topAO);this.add(d,n,col,kind,u,s,topAO)
+    // A flat face shares one transformed normal and two shades. Append
+    // each attribute once and keep the original vertex and winding order.
+    const {ox,oy,oz,co,si}=this,i=this.kinds.length
+    const n=normal??faceNormal(a,b,d),nx=n[0]*co+n[2]*si,ny=n[1],nz=n[2]*co-n[0]*si
+    const color=getColor(col)
+    const r=color.r*ao,g=color.g*ao,blue=color.b*ao
+    const rt=color.r*topAO,gt=color.g*topAO,bt=color.b*topAO
+    this.positions.push(
+      ox+a[0]*co+a[2]*si,oy+a[1],oz+a[2]*co-a[0]*si,
+      ox+b[0]*co+b[2]*si,oy+b[1],oz+b[2]*co-b[0]*si,
+      ox+c[0]*co+c[2]*si,oy+c[1],oz+c[2]*co-c[0]*si,
+      ox+d[0]*co+d[2]*si,oy+d[1],oz+d[2]*co-d[0]*si)
+    this.normals.push(nx,ny,nz,nx,ny,nz,nx,ny,nz,nx,ny,nz)
+    this.colors.push(r,g,blue,r,g,blue,rt,gt,bt,rt,gt,bt)
+    const u=uv?uv[0]:0,v=uv?uv[1]:0,U=uv?uv[2]:length(a,b),V=uv?uv[3]:length(a,d)
+    this.uvs.push(u,v,U,v,U,V,u,V)
+    this.kinds.push(kind,kind,kind,kind)
     this.indices.push(i,i+1,i+2,i,i+2,i+3)
   }
   tri(a:V,b:V,c:V,col:Color,kind=0) {
@@ -87,7 +113,7 @@ export class Batch {
     const u=Math.cos(yaw)*w*.5,v=-Math.sin(yaw)*w*.5,s=Math.sin(yaw)*d*.5,t=Math.cos(yaw)*d*.5
     const b=y-h*.5,f=y+h*.5
     const p:V[]=[[x-u+s,b,z-v+t],[x+u+s,b,z+v+t],[x+u-s,b,z+v-t],[x-u-s,b,z-v-t]]
-    const q=p.map(a=>[a[0],f,a[2]] as V)
+    const q:V[]=[[p[0][0],f,p[0][2]],[p[1][0],f,p[1][2]],[p[2][0],f,p[2][2]],[p[3][0],f,p[3][2]]]
     for(let j=0;j<4;j++){
       const k=(j+1)%4
       this.quad(p[j],p[k],q[k],q[j],col,kind,[0,0,j%2?d:w,h],undefined,ao)
@@ -147,6 +173,32 @@ export class Batch {
     obj.castShadow=shadow;obj.receiveShadow=true
     return obj
   }
+}
+// An instance buffer can draw a shorter prefix without moving any attributes.
+// Walk backwards only as far as the last possible contributor to THIS camera.
+// Keep the full batch for the next pass, physics and scene queries.
+const clip=new T.Frustum(),transform=new T.Matrix4(),bound=new T.Sphere()
+export function clipInstances(mesh:T.InstancedMesh,padding=0){
+  const g=mesh.geometry,vertices=g.index?.count??g.attributes.position.count
+  if(vertices*mesh.instanceMatrix.count<3000)return
+  let count=0
+  function begin(camera:T.Camera){
+    count=mesh.count
+    if(vertices*count<3000)return
+    if(!g.boundingSphere)g.computeBoundingSphere()
+    transform.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(mesh.matrixWorld)
+    clip.setFromProjectionMatrix(transform,camera.coordinateSystem,camera.reversedDepth)
+    while(mesh.count){
+      mesh.getMatrixAt(mesh.count-1,transform)
+      bound.copy(g.boundingSphere!)
+      bound.radius+=padding+.01
+      if(clip.intersectsSphere(bound.applyMatrix4(transform)))break
+      mesh.count--
+    }
+  }
+  mesh.onBeforeRender=(_r,_s,camera)=>begin(camera)
+  mesh.onBeforeShadow=(_r,_o,_eye,light)=>begin(light)
+  mesh.onAfterRender=mesh.onAfterShadow=()=>{mesh.count=count}
 }
 export function clearGroup(g:T.Object3D){
   g.traverse(o=>{

@@ -101,6 +101,18 @@ export function sampleLine(p:Ring,metres:number):Pt{
   }
   return p[p.length-1]
 }
+// The chart and each streamed page use source order. Find the first item
+// after a row, including any ties, without sorting the whole list again.
+export function afterRow<T>(items:T[],row:number,order:(item:T)=>number){
+  let lo=0,hi=items.length
+  if(!hi||order(items[hi-1])<=row)return hi
+  while(lo<hi){
+    const mid=(lo+hi)>>>1
+    if(order(items[mid])>row)hi=mid
+    else lo=mid+1
+  }
+  return lo
+}
 export class Grid<T>{
   cells=new Map<number,T[]>()
   constructor(publicSize=20){this.size=publicSize}

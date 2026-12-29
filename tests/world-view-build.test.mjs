@@ -17,7 +17,7 @@ function fixture(t){
   t.after(()=>{process.chdir(cwd);rmSync(dir,{recursive:true,force:true})})
   symlinkSync(join(cwd,'node_modules'),join(dir,'node_modules'),'junction')
   mkdirSync(join(dir,'tools'))
-  for(const name of ['build','server','conditions'])copyFileSync('tools/'+name+'.mjs',join(dir,'tools',name+'.mjs'))
+  for(const name of ['build','server','conditions','play'])copyFileSync('tools/'+name+'.mjs',join(dir,'tools',name+'.mjs'))
   process.chdir(dir)
   mkdirSync('public/assets/nested',{recursive:true})
   writeFileSync('public/'+asset,original)
@@ -29,6 +29,42 @@ function fixture(t){
   writeFileSync('REFERENCES.md','test')
   return dir
 }
+
+test('the performance checker can import the staged build helpers and reject promotion',t=>{
+  const dir=fixture(t)
+  writeFileSync('package.json','{}')
+  mkdirSync('tools/things/performance-budget',{recursive:true})
+  writeFileSync('tools/things/performance-budget/certify.mjs',`
+    import {withStagedViews} from '../../build.mjs'
+    export const checkBuild=root=>withStagedViews(root,()=>1)
+  `)
+  assert.throws(()=>execFileSync(process.execPath,['tools/build.mjs'],{stdio:'pipe'}),{status:1})
+  assert.equal(existsSync('dist'),false)
+  assert.deepEqual(readdirSync(dir).filter(f=>f.startsWith('dist.stage-')),[])
+})
+
+test('local play serves the current sources on loopback and cleans up without touching dist',async t=>{
+  const dir=fixture(t)
+  mkdirSync('dist')
+  writeFileSync('dist/index.html','previous release')
+  const game=spawn(process.execPath,['tools/play.mjs'],{
+    env:{...process.env,TMPDIR:dir,TEMP:dir,TMP:dir,HOST:'192.0.2.1',PORT:'0'},stdio:['ignore','pipe','pipe']
+  })
+  const exit=once(game,'exit')
+  try{
+    const [line]=await Promise.race([once(game.stdout,'data',{signal:AbortSignal.timeout(15000)}),
+      exit.then(()=>{throw Error('Local game exited before serving')})])
+    const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]
+    const response=await fetch(url)
+    assert.match(await response.text(),/^test [a-f0-9]{12}$/)
+    assert.equal(readdirSync(dir).filter(f=>f.startsWith('.view-')).length,1)
+  }finally{
+    game.kill()
+    await exit
+  }
+  assert.equal(readFileSync('dist/index.html','utf8'),'previous release')
+  assert.deepEqual(readdirSync(dir).filter(f=>f.startsWith('.view-')),[])
+})
 
 async function checkServer(root,expected,deleted=false){
   const args=root?['--view-root',root]:[]

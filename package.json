@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node tools/server.mjs",
+    "play": "node tools/play.mjs",
     "predeploy": "npm run check && npm test && npm run build && npm run verify",
     "deploy": "node tools/publish.mjs",
     "build": "node tools/build.mjs",
@@ -13,6 +14,7 @@
     "map": "node tools/map.mjs",
     "models": "blender --background --factory-startup --python-exit-code 1 --python tools/models.py",
     "verify": "node tests/play.mjs",
+    "fps": "node tools/frame-pacing.mjs",
     "survey": "node tools/survey/build.mjs",
     "lights": "node tools/lightmaps.mjs",
     "signs": "node tools/signage.mjs",

@@ -11,6 +11,21 @@ export type Provider={id:string,layer:string,stage(page:Page,signal:AbortSignal,
 type EventName='request'|'progress'|'staged'|'entering'|'ready'|'leaving'|'removed'|'cancelled'|'failed'
 type Notice={event:EventName,generation:number,reason:Reason,key:string,provider:string,completed:number,total:number,error?:string}
 type Entry={page:Page,batches:Map<string,Batch>}
+// Capture membership at commit. Only diagnostics need the combined,
+// sorted list. Keep copies of the IDs so reading an old snapshot never
+// touches a retired provider or keeps its geometry alive.
+function snapshot(state:Omit<Snapshot,'ids'>,groups:string[][]):Snapshot{
+  let ids:readonly string[]|undefined
+  return Object.freeze({...state,get ids(){
+    if(!ids){
+      const unique=new Set<string>()
+      for(const list of groups)for(const id of list)unique.add(id)
+      ids=Object.freeze([...unique].sort())
+      groups.length=0
+    }
+    return ids
+  }})
+}
 const abort=()=>new DOMException('Area cancelled','AbortError')
 const root='/assets/things/world-streaming/'
 function index(n:number){
@@ -247,12 +262,12 @@ export class WorldStreaming{
       const ks=Object.freeze([...next.keys()])
       const boxes=[...next.values()].map(e=>e.page.bounds)
       const bounds=Object.freeze([0,1,2,3].map(i=>(i<2?Math.min:Math.max)(...boxes.map(b=>b[i]))))
-      const ids=new Set(ks.map(k=>'ground:'+k))
+      const groups=[ks.map(k=>'ground:'+k)]
       for(const entry of next.values())for(const name of ['shells','props','rooms','people']){
         const list=entry.batches.get(name)?.snapshot()
-        if(Array.isArray(list))for(const id of list)ids.add(id)
+        if(Array.isArray(list))groups.push(list.slice())
       }
-      this.state=Object.freeze({generation,keys:ks,version:this.version,bounds,level,time:this.time,ids:Object.freeze([...ids].sort())})
+      this.state=snapshot({generation,keys:ks,version:this.version,bounds,level,time:this.time},groups)
       for(const k of ks)if(fresh.has(k))emit('entering',k)
       emit('ready');ready.resolve(this.state)
       for(const e of outgoing){dispose(e);emit('removed',e.page.key)}

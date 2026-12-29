@@ -225,10 +225,13 @@ export class Hud {
     this.mapEvent?.('close')
     el('scene').focus({preventScroll:true})
   }
+  private miniX=Infinity
+  private miniZ=Infinity
   draw(p:Walker,yaw:number,title:string,room?:Room,onBridge=false){
-    this.cam=yaw
     if(this.title!==title){this.name.textContent=title;this.title=title
       el('place').classList.toggle('campus-title',title==='University of Waterloo')}
+    if(!room&&this.miniX===p.x&&this.miniZ===p.z&&this.cam===yaw)return
+    this.miniX=room?Infinity:p.x;this.miniZ=p.z;this.cam=yaw
     el('boundary').hidden=insideWorld(p.x,p.z,4)
     const g=this.mini.getContext('2d')!,w=this.mini.width,s=w/208
     g.save()
@@ -241,7 +244,10 @@ export class Hud {
     // Crop the source before rotating so a moving map is a small canvas blit.
     const u=p.x-CENTER[0],v=p.z-CENTER[1],f=this.atlas.width/atlasWidth
     g.drawImage(this.atlas,(u+atlasWidth/2-156)*f,(v+atlasWidth/2-156)*f,312*f,312*f,u-156,v-156,312,312)
-    g.strokeStyle=yellow;g.lineWidth=1.6;line(g,outline,true);g.stroke()
+    // The rotated square reaches 147.1 m into the map at its corners.
+    if(u*u+v*v>(RADIUS-150)**2){
+      g.strokeStyle=yellow;g.lineWidth=1.6;line(g,outline,true);g.stroke()
+    }
     g.fillStyle='white';g.textAlign='center';g.textBaseline='middle';g.font='700 13px Inter,sans-serif';g.strokeStyle=ink;g.lineWidth=3
     for(const {p:pt,text} of this.labels){
       const d=Math.hypot(pt[0]-p.x,pt[1]-p.z)

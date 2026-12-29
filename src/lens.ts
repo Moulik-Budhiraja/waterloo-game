@@ -50,7 +50,31 @@ void main(){
 const finish=common+`
 uniform sampler2D baseImage,contactImage;
 uniform vec2 radius;
-uniform float occlusion,grade;
+uniform float occlusion,grade,edgeFilter;
+// On a single-sample target, smooth high-contrast silhouettes along their
+// tangent. Work in the existing resolve pass, before the colour grade.
+vec3 resolveEdge(vec3 centre){
+  vec2 d=texel*.5;
+  vec3 a=texture2D(baseImage,st-d).rgb;
+  vec3 b=texture2D(baseImage,st+vec2(d.x,-d.y)).rgb;
+  vec3 c=texture2D(baseImage,st+vec2(-d.x,d.y)).rgb;
+  vec3 e=texture2D(baseImage,st+d).rgb;
+  vec3 luma=vec3(.299,.587,.114);
+  vec4 l=vec4(dot(a,luma),dot(b,luma),dot(c,luma),dot(e,luma));
+  float lo=min(min(l.x,l.y),min(l.z,l.w)),hi=max(max(l.x,l.y),max(l.z,l.w));
+  // Reuse the four taps to restore texture contrast lost in upsampling.
+  // Limit the boost in shadows and leave strong silhouettes to the filter.
+  vec3 detail=centre-.25*(a+b+c+e),limit=.16*centre;
+  vec3 sharp=centre+clamp(detail*edgeFilter,-limit,limit);
+  float contrast=(hi-lo)/max(.075,hi);
+  if(contrast<.14)return sharp;
+  vec2 dir=vec2(l.z+l.w-l.x-l.y,l.x+l.z-l.y-l.w);
+  dir=clamp(dir/(min(abs(dir.x),abs(dir.y))+.03125*dot(l,vec4(1.))+.003),-4.,4.)*texel;
+  vec3 inner=.5*(texture2D(baseImage,st-dir/6.).rgb+texture2D(baseImage,st+dir/6.).rgb);
+  vec3 outer=.5*inner+.25*(texture2D(baseImage,st-dir*.5).rgb+texture2D(baseImage,st+dir*.5).rgb);
+  float v=dot(outer,luma);
+  return mix(sharp,v<lo||v>hi?inner:outer,.8*smoothstep(.14,.5,contrast));
+}
 vec3 finishLight(vec3 c,float sky){
   float l=dot(c,vec3(.2126,.7152,.0722));
   vec3 gray=vec3(l);
@@ -68,6 +92,7 @@ vec3 finishLight(vec3 c,float sky){
 }
 void main(){
   vec3 c=texture2D(baseImage,st).rgb;
+  if(edgeFilter>0.)c=resolveEdge(c);
   float z=depthZ(st);
   float sky=smoothstep(225.,770.,z);
   if(z<80.){
@@ -111,7 +136,7 @@ export class Lens {
       baseImage:{value:this.screen.texture},zBuffer:{value:this.screen.depthTexture},
       contactImage:{value:this.occlusion.texture},clipPlane:{value:new T.Vector2()},
       texel:{value:new T.Vector2()},extent:{value:new T.Vector2()},radius:{value:new T.Vector2()},
-      indoor:inside,occlusion:{value:.91},grade:{value:1}
+      indoor:inside,occlusion:{value:.91},grade:{value:1},edgeFilter:{value:0}
     }
     const make=(fragmentShader:string)=>new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,depthTest:false,depthWrite:false,toneMapped:false})
     this.obscurance=make(gather)
@@ -119,12 +144,20 @@ export class Lens {
     this.pass=new T.Mesh(geo,this.grade);this.pass.frustumCulled=false
     renderer.info.autoReset=false
   }
-  resize(renderer:T.WebGLRenderer){
+  resize(renderer:T.WebGLRenderer,scale=1,samples=this.screen.samples){
     const s=renderer.getDrawingBufferSize(this.size)
+    s.multiplyScalar(scale).floor()
+    s.set(Math.max(s.x,1),Math.max(s.y,1))
+    const next=Math.min(samples,renderer.capabilities.maxSamples)
+    if(this.screen.samples!==next){
+      this.screen.dispose()
+      this.screen.samples=next
+    }
     const ratio=this.mobile?.406:.542
     this.screen.setSize(s.x,s.y)
     this.occlusion.setSize(Math.max(1,Math.ceil(s.x*ratio)),Math.max(1,Math.ceil(s.y*ratio)))
     const u=this.grade.uniforms
+    u.edgeFilter.value=next?0:Math.min(.8,.2+2.4*(1-scale))
     u.texel.value.set(1/s.x,1/s.y)
     u.radius.value.set(1/this.occlusion.width,1/this.occlusion.height)
     u.zBuffer.value=this.screen.depthTexture
