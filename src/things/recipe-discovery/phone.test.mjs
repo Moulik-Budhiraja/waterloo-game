@@ -7,9 +7,9 @@ import {projectsPhone} from './phone.ts'
 for(const lang of ['en-CA','fr-CA'])test('Projects omits blank search text and keeps the designs in '+lang,t=>{
  const prior=Object.getOwnPropertyDescriptor(globalThis,'document')
  t.after(()=>{if(prior)Object.defineProperty(globalThis,'document',prior);else delete globalThis.document})
- globalThis.document={documentElement:{lang},createElement:()=>({style:{},setAttribute(){},focus(){}})}
+ globalThis.document={documentElement:{lang},createElement:tag=>tag==='form'?{append(n){this.input=n}}:{style:{},setAttribute(){},focus(){}}}
  let input,lines,actions
- const panel={dataset:{},contains:n=>n===input,querySelector:()=>({append:n=>input=n})}
+ const panel={dataset:{},contains:n=>n===input,querySelector:()=>({append:form=>input=form.input})}
  const city={panel,open:true,devices:{client:'Phone',access:()=>false},remote:()=>true,
   show(_,body,choices,page){
    panel.dataset.page=page

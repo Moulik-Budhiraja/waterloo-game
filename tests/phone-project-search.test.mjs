@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {projectsPhone} from '../src/things/recipe-discovery/phone.ts'
+import {resolve} from '../src/things/localized-text-system/index.ts'
 import {products} from '../src/things/crafting-system/catalogue.ts'
 
 test('Projects submits the current search once by native Enter or button and ignores detached forms',t=>{
@@ -20,7 +21,7 @@ test('Projects submits the current search once by native Enter or button and ign
       form=undefined;choices=options;panel.dataset.page=page
       if(page==='project-results'){
         results++
-        assert.equal(text,'spoon')
+        assert.equal(resolve(text,'en-CA').text,'spoon')
         assert.deepEqual(options.map(o=>o[0]),['wooden spoon','Back'])
       }
     }}
