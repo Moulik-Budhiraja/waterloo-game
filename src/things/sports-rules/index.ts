@@ -2,7 +2,7 @@ import {readonlyGuard,reusableRow} from '../feature-modules/storage.ts'
 import {freeze,exact} from '../localized-text-system/catalogue.ts'
 import {rulesets,valid,dated,type Ruleset} from './rulesets.ts'
 import {initial,advance,next,reduce,order,over,pass,pastHalf,gather,suspend,resume,reopened,without,shorten,names,phases,kinds,grades,
-  other,replay,forfeit,sideSize,
+  other,replay,forfeit,sideSize,overtimeLine,
   type State,type Grade,type Side,type Pair,type Line,type PlayEvent,type Phase} from './families.ts'
 import {fresh,validBook,type Book} from './queue.ts'
 import {validExtra} from './play.ts'
@@ -1062,12 +1062,13 @@ export function createRules(options:{now:()=>number,saved?:unknown,
     return m
   }
   function restore(r:Record_,rules:Ruleset){
+    const state=overtimeLine(rules,structuredClone(r.state),true)
     if(r.list){
-      const m=add(freeze(structuredClone(r.def)),rules,freeze(structuredClone(r.state)),{...r.serials},r.revision+1,r.temper&&structuredClone(r.temper),r.cards&&structuredClone(r.cards),r.people?structuredClone(r.people):null)
+      const m=add(freeze(structuredClone(r.def)),rules,freeze(state),{...r.serials},r.revision+1,r.temper&&structuredClone(r.temper),r.cards&&structuredClone(r.cards),r.people?structuredClone(r.people):null)
       foresee(m,r.list.world,structuredClone(r.list.rates))
       return
     }
-    const m=add(freeze(structuredClone(r.def)),rules,reopened(structuredClone(r.state)),{...r.serials},r.revision+1,r.temper&&structuredClone(r.temper),r.cards&&structuredClone(r.cards),r.people?structuredClone(r.people):null)
+    const m=add(freeze(structuredClone(r.def)),rules,reopened(state),{...r.serials},r.revision+1,r.temper&&structuredClone(r.temper),r.cards&&structuredClone(r.cards),r.people?structuredClone(r.people):null)
     m.mark=image(m)
   }
   /** Rows of other items arrive while features start. What is still unknown at the first update never will. */

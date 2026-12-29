@@ -406,3 +406,38 @@ test('a full bin stops offering Discard while the next bin can take the held dri
  assert.equal(inventory.at(anchors[1])[0].id,id)
  assert.equal(data.item,undefined)
 })
+
+for(const end of ['consumed','thrown'])test('legacy '+end+' drink recovers its claim once and honors a later lawful return',()=>{
+ const a=start(),id=a.order('drink',undefined,true)
+ if(end==='consumed'){
+  for(let i=0;i<3;i++)assert(a.bite())
+ }else{
+  assert(a.binding.launch())
+  assert(a.j.impact(id,{city:'Waterloo',room:'exterior',level:0,xyz:[1,0,1],q:[0,0,0,1],anchor:'lane'}))
+ }
+ const shell=a.j.readUnit(id).successor,saved=a.save()
+ // Old receipts linked the successor, but recorded the claim only on the food.
+ for(const request of [saved.graph.entries.at(-1).request,saved.data.property.receipts.at(-1)]){
+  const issue=request.changes.find(c=>c.kind==='issue'&&c.id===shell)
+  delete issue.claims
+ }
+ for(const tail of [false,true]){
+  const input=structuredClone(saved)
+  if(tail)input.graph.entries.pop()
+  const b=start(input)
+  assert.equal(b.j.view('player',shell).stolen,true)
+  assert.deepEqual(b.inventory.get(shell).thefts,[id])
+  assert.deepEqual(b.inventory.save(),saved.graph)
+  const q={producer:'city-property',actor:'food-counter',serial:b.inventory.serial('city-property'),
+   minute:790,expected:{},changes:[{id:shell,kind:'recover',case:id,place:{actor:'food-counter',slot:'right'}}]}
+  const plan=b.inventory.preview(q)
+  assert.equal(plan.status,'valid')
+  assert.equal(b.inventory.commit({...q,expected:plan.expected}).status,'committed')
+  const c=start(b.save())
+  assert.equal(c.j.view('food-counter',shell).stolen,false)
+  assert.equal(c.inventory.get(shell).holder,'food-counter')
+  assert.equal(c.inventory.history(shell).length,2)
+  assert.equal(c.data.cash,45)
+  assert.deepEqual(c.j.save().doses,saved.food.doses)
+ }
+})

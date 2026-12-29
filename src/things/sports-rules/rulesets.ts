@@ -90,7 +90,7 @@ export const rulesets:readonly Ruleset[]=freeze([
   possession('hockey-league','hockey',6,6,{periods:halves(22,undefined,{ms:2*min,margin:1}),shootout:3,changes:'fly',
     fouls:{minorMs:3*min,majorMs:6*min,minors:3}}),
   // A Varsity Blues report has overtime and then a shootout. Seven minutes, three skaters and three shots are chosen.
-  possession('hockey-varsity','hockey',6,4,{periods:{count:3,ms:20*min,clock:'stopped'},overtime:{ms:7*min,skaters:3,once:true},
+  possession('hockey-varsity','hockey',6,4,{periods:{count:3,ms:20*min,clock:'stopped'},overtime:{ms:7*min,skaters:3,target:1,once:true},
     shootout:3,changes:'fly',fouls:minors}),
   possession('ball-hockey','ball-hockey',4,3,{periods:halves(20,3),overtime:{ms:2*min,once:true},shootout:3,changes:'fly',fouls:minors}),
   possession('broomball','broomball',6,4,{periods:halves(20),shootout:3,changes:'fly',fouls:minors}),

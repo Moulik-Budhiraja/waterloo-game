@@ -97,3 +97,27 @@ test('rejected shrinking store preserves both the enclosing path and the source 
   assert(s.register('fixture',3,batch))
   assert.deepEqual(s.get(itemId('fixture','card')).path,[id])
 })
+
+test('recovering a container clears only its case on enclosed property of the same owner',()=>{
+  const s=createInventory(),child=k=>itemId('fixture',k),inBag={parent:id,slot:'main'}
+  const wallet=child('wallet'),card=child('card'),other=child('other'),removed=child('removed')
+  const own=(key,place,owner='resident',def=profiles.card)=>({key,place,owner,def})
+  s.register('fixture',1,{units:[
+    own('bag',floor,'resident',profiles.satchel),own('wallet',inBag,'resident',profiles.wallet),
+    own('card',{parent:wallet,slot:'insert'}),own('other',inBag,'someone-else'),own('removed',inBag)
+  ]})
+  function act(change){assert.equal(s.commit(plan(s,[change])).status,'committed')}
+  act({id:card,kind:'take',case:'prior',location:'counter',place:{actor:'player',slot:'right'}})
+  act({id:card,kind:'stow',place:{parent:wallet,slot:'insert'}})
+  act({id,kind:'take',case:'bag',location:'counter',place:{actor:'player',slot:'left'}})
+  act({id:removed,kind:'move',place:{actor:'player',slot:'right'}})
+  act({id,kind:'recover',case:'bag',place:{actor:'resident',slot:'left'}})
+  for(const i of [s,createInventory(s.save())]){
+    assert.equal(i.view('resident',wallet).stolen,false)
+    assert.deepEqual(i.get(card).thefts,['prior'])
+    assert.deepEqual(i.get(other).thefts,['bag'])
+    assert.deepEqual(i.get(removed).thefts,['bag'])
+    assert.equal(i.get(removed).holder,'player')
+    assert.deepEqual(i.history(card).filter(e=>e.victims[card]).map(e=>e.victims[card]),['resident','resident'])
+  }
+})

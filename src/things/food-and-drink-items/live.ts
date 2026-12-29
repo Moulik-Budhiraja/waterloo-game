@@ -56,6 +56,7 @@ export function install(ctx:Context,service:FoodItems){
   publish:(u,dose)=>service.publish(u,dose)
  },ctx.saved as Snapshot)
  service.bind(journal)
+ journal.restoreCarry()
  motionOwners.set(city,journal)
  ctx.onCleanup(()=>motionOwners.delete(city))
  bins(ctx,journal)
@@ -129,6 +130,7 @@ export function install(ctx:Context,service:FoodItems){
    if(ok&&d.supply)state.outcome?.()
    return ok
   },
+  canReceive:n=>!city.meals.has(n)&&journal.canReceive(n,residents.resolve('city',n)??key('city',n)),
   offer(n,item){
    const id=current(),u=id&&journal.readUnit(id)
    return !!u&&edible(u)&&!item.stolen&&!item.refill&&item.left===u.left&&!city.meals.has(n)
