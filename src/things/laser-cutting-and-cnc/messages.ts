@@ -108,6 +108,8 @@ export const laserMessages=[
   message('preview.owner','Sheet and owner IDs',unit,'{stock} · {owner}','{stock} · {owner}'),
   message('preview.disputed','Disputed sheet and owner IDs',unit,'{stock} · {owner} · disputed','{stock} · {owner} · contesté'),
   message('preview.bed','Bed size',dimensions,'Bed {width} × {depth} mm','Lit {width} × {depth} mm'),
+  message('preview.bed-height','Bed size with working height',{...dimensions,height:'decimal'},
+    'Bed {width} × {depth} × {height} mm','Lit {width} × {depth} × {height} mm'),
   message('preview.pass','Scraper cut dimensions and kerf',{...dimensions,kerf:'decimal'},
     '1 pass · {width} × {depth} mm · kerf {kerf} mm','1 tour · {width} × {depth} mm · trait {kerf} mm'),
   message('preview.inside','Stencil cut dimensions and kerf',{...dimensions,kerf:'decimal'},

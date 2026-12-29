@@ -13,6 +13,7 @@ import {issueCode} from './messages.ts'
 import {clear} from '../interaction-arbitration/geometry.ts'
 import type {venues} from './venues.ts'
 import {grid} from './grid.ts'
+import {bedLabel} from './view.ts'
 import {design,key,layout,product,square,stations,options,triangle,panel,jig,router,result,preset,vent,compatible,rpc,long,woodshop,type Design,type Loop,type Stock} from './stencil.ts'
 import type {Library} from './library.ts'
 import {route} from './path.ts'
@@ -175,7 +176,7 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
         s?s.id===panel||s.id===jig||s.id==='birch-route'?material(s.id):
           phrase(ref('laser-cutting-and-cnc.menu.stencil',{material:s.id})):p.name,
         stock&&size(stock.size[0],stock.size[1],stock.size[2],stock.mass),
-        phrase(ref('laser-cutting-and-cnc.preview.bed',{width:bed[0],depth:bed[1]})),
+        bedLabel(bed),
         phrase(ref('laser-cutting-and-cnc.menu.tray',{width:feed[0],depth:feed[1],height:feed[2]})),
         stock&&(s?.id===panel?size(500,300,12,700):s?.id===jig?size(200,150,6,120):s?size(160,100,4,10):size(150,110,20,90)),
         stock&&phrase(ref(s?.id===panel&&!pad.opening.length?'laser-cutting-and-cnc.menu.twice':
