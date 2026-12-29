@@ -11,8 +11,8 @@ const hooks=registerHooks({resolve(specifier,context,next){
 }})
 const {Controls}=await import(inputURL).finally(()=>hooks.deregister())
 
-for(const rider of [false,true])test(`only full HUD suspension blocks Space for ${rider?'bicycle hops':'walking jumps'}`,t=>{
-  const browser={window:new EventTarget(),HTMLElement:class {},HTMLButtonElement:class {},
+function setup(t,window=new EventTarget()){
+  const browser={window,HTMLElement:class {},HTMLButtonElement:class {},
     document:Object.assign(new EventTarget(),{hasFocus:()=>true,createElement:()=>({
       addEventListener(){},after(){},classList:{toggle(){}},firstElementChild:{style:{}}
     })})}
@@ -22,6 +22,46 @@ for(const rider of [false,true])test(`only full HUD suspension blocks Space for 
   const controls=new Controls(cam,()=>controls.blocked||!controls.permits('look'),()=>{},()=>{})
   const activity=controls.activity=createActivity()
   registerOwners(activity)
+  return {cam,controls,activity}
+}
+
+test('Space released on the interaction prompt ends a gameplay hold before UI suppression',t=>{
+  // Node EventTarget has no ancestor phases. Dispatch window keyup listeners
+  // in capture then bubble order, keeping registration order within each phase.
+  const capture=[],bubble=[]
+  class KeyboardWindow extends EventTarget{
+    addEventListener(type,listener,options){
+      if(type!=='keyup')return super.addEventListener(type,listener,options)
+      const phase=options===true||options?.capture?capture:bubble
+      phase.push(listener)
+    }
+  }
+  const {cam,controls}=setup(t,new KeyboardWindow())
+  const prompt=new HTMLButtonElement()
+  window.addEventListener('keyup',e=>{
+    if(e.target===prompt&&e.code==='Space'){e.preventDefault();e.stopImmediatePropagation()}
+  },{capture:true})
+  const press=()=>window.dispatchEvent(Object.assign(new Event('keydown',{cancelable:true}),{code:'Space'}))
+  press()
+  const input=controls.tick(1/60,cam)
+  assert.equal(input.jumpHeld,true)
+  input.jump=false // gameplay consumed the initial edge
+  let stopped=false
+  const release=Object.assign(new Event('keyup',{cancelable:true}),{code:'Space',stopImmediatePropagation(){stopped=true}})
+  Object.defineProperty(release,'target',{value:prompt})
+  for(const listener of [...capture,...bubble]){
+    listener(release)
+    if(stopped)break
+  }
+  assert.ok(stopped&&release.defaultPrevented)
+  assert.equal(controls.tick(1/60,cam).jumpHeld,false)
+  press()
+  const fresh=controls.tick(1/60,cam)
+  assert.ok(fresh.jump&&fresh.jumpHeld)
+})
+
+for(const rider of [false,true])test(`only full HUD suspension blocks Space for ${rider?'bicycle hops':'walking jumps'}`,t=>{
+  const {cam,controls,activity}=setup(t)
   if(rider)activity.sync('transport',{support:{role:'rider',id:'cycle-0'}})
   function mode(value){
     controls.suspended=value!=='play'

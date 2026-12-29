@@ -302,7 +302,8 @@ export class Controls {
       this.keys.add(e.code)
       this.lastInput=performance.now()
     })
-    window.addEventListener('keyup',e=>{this.keys.delete(e.code);if(e.code==='KeyE')this.arbitration?.edge('interact',false,'KeyE')})
+    // Release gameplay keys before the UI suppresses a keyup on a newly focused button.
+    window.addEventListener('keyup',e=>{this.keys.delete(e.code);if(e.code==='KeyE')this.arbitration?.edge('interact',false,'KeyE')},true)
     window.addEventListener('blur',()=>{this.focused=false;this.clear()})
     document.addEventListener('visibilitychange',()=>{if(document.hidden)this.clear()})
     a.onpointerdown=e=>{if(pointer!==-1||paused())return
