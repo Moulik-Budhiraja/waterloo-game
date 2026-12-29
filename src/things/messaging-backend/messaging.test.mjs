@@ -242,6 +242,18 @@ test('a directed group reply stays private when '+change,()=>trial(x=>{
   assert.equal(x.s.unread(C),1)
 },{grants:false}))
 
+test('Where are you? preserves a private draft until the player sends the typed note',()=>trial(x=>{
+  const body='I left my notebook in the library.'
+  x.issue('draft',{body},'committed',A,B)
+  assert.equal(x.s.draftText(A,B),body)
+  x.issue('send',{intent:'location'},'committed',A,B)
+  assert.equal(x.s.draftText(A,B),body)
+  x.issue('send',{intent:'note',body:'See you soon.'},'committed',A,B)
+  assert.equal(x.s.draftText(A,B),body)
+  x.issue('send',{intent:'note',body},'committed',A,B)
+  assert.equal(x.s.draftText(A,B),undefined)
+}))
+
 test('private location permission and the place are rechecked after moving during a turn',()=>trial(x=>{
   let location='Waterloo'
   x.access.place=()=>location

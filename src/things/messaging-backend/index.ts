@@ -817,8 +817,12 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     },()=>{
       if(op==='read'){expose(l,recipient(l,a)!);return l.id}
       if(op==='cancel'){pending.delete(l);l.closed='cancelled';emit('threadChanged',l,a);return l.id}
-      d.drafts=d.drafts.filter(x=>x.actor!==a||x.to!==b)
-      if(op==='draft'){d.drafts.push({actor:a,to:b,body});return 0}
+      if(op==='draft'){
+        d.drafts=d.drafts.filter(x=>x.actor!==a||x.to!==b)
+        d.drafts.push({actor:a,to:b,body});return 0
+      }
+      if((intent==='note'||intent==='answer')&&body.trim())
+        d.drafts=d.drafts.filter(x=>x.actor!==a||x.to!==b||x.body!==body)
       if(action){
         const purpose={accept:'yes',decline:'no',ask:'attendance',delay:'delay',counter:'counter',
           cancel:'cancel',agreeCancel:'cancel',change:'counter',withdraw:'withdraw'} as const
