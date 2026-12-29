@@ -60,46 +60,52 @@ async function shop(width,extra=()=>{},x=width<1.5?width/2-.35:0,height=2.3,hand
   return {...f,p,pose,leaves,reach,tap,walls}
 }
 
+async function storefrontPull(blocked,run){
+  const width=1.09
+  const f=await shop(width,walls=>{
+    if(blocked)walls.line([-.51,.65],[-.39,.65],.02,.1,.8)
+  },width/2-.125-.19,2.284,true)
+  const {world,item,panel,layout,solver,ctx,p}=f
+  item.near=true
+  const [cut]=storefrontCuts(layout,item,panel,{source:'test',confidence:'fixture',floor:'ground',ready:true,route:'door'})
+  const key=cut.legacy.key,bank=new Mechanism(fit(cut,new Map()),1)
+  const lease=world.bind('shop',1,[{exterior:bank,key}])
+  await lease.ready
+  const bodies=new Bodies(bank,solver,false)
+  const get=ctx.get
+  ctx.get=id=>id==='door-handling'?world:get(id)
+  Object.assign(ctx.physics,{walls:f.walls,move:(x,z,y,dx,dz)=>[x+dx,z+dz],roof:()=>9})
+  const events=[],input=contacts(ctx,()=>[{bank,bodies}],()=>{})
+  world.resolver.subscribe(e=>{if(e.key.startsWith('exterior-door-family/')&&e.event!=='selection')events.push(e.event)})
+  const stop=solver.beforeStep((_,tick)=>bodies.step(tick))
+  const leaf=bank.named('main')
+  bank.changed=()=>cut.legacy.setFraction(leaf.q)
+  bank.occupants=()=>[{id:'player',x:p.x,y:p.y,z:p.z,r:.30,h:1.74}]
+  try{
+    p.z=.436;f.pose()
+    const grip=bank.read(key).sockets.find(s=>s.id==='grip-out')
+    const camera=new PerspectiveCamera(60,1,.01,10)
+    ctx.camera=camera
+    camera.position.set(p.x,1.5,2.1)
+    camera.lookAt(...grip.center);camera.updateMatrixWorld()
+    const resolver=world.resolver
+    const {interact}=resolver.present({feet:p,lens:camera.position,layer:'exterior',yaw:0,
+      ray:camera.getWorldDirection(new Vector3()),matrix:new Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).toArray(),
+      fov:camera.fov,width:800,height:800,clear:(a,b)=>clear(ctx.physics,a,b)})
+    assert.equal(interact?.label,'Pull')
+    for(const down of [true,false])resolver.input({slot:'interact',control:'e',device:'keyboard',down})
+    run({p,ctx,bank,leaf,events,width,panel,step:seconds=>{
+      p.elapsed+=seconds
+      solver.advance(seconds);f.pose();input.step(seconds)
+      assert(bank.aperture(key,bank.occupants()[0]),'Swing crossed the player')
+    }})
+  }finally{input.dispose();stop();lease.release();bodies.dispose();bank.dispose();f.close()}
+}
+
 test('the shop pull clears the student and jambs after handoff but stops at a wall in the swing',async()=>{
   for(const blocked of [false,true]){
-    const width=1.09
-    const f=await shop(width,walls=>{
-      if(blocked)walls.line([-.51,.65],[-.39,.65],.02,.1,.8)
-    },width/2-.125-.19,2.284,true)
-    const {world,item,panel,layout,solver,ctx,p}=f
-    item.near=true
-    const [cut]=storefrontCuts(layout,item,panel,{source:'test',confidence:'fixture',floor:'ground',ready:true,route:'door'})
-    const key=cut.legacy.key,bank=new Mechanism(fit(cut,new Map()),1)
-    const lease=world.bind('shop',1,[{exterior:bank,key}])
-    await lease.ready
-    const bodies=new Bodies(bank,solver,false)
-    const get=ctx.get
-    ctx.get=id=>id==='door-handling'?world:get(id)
-    Object.assign(ctx.physics,{walls:f.walls,move:(x,z,y,dx,dz)=>[x+dx,z+dz],roof:()=>9})
-    const events=[],input=contacts(ctx,()=>[{bank,bodies}],()=>{})
-    world.resolver.subscribe(e=>{if(e.key.startsWith('exterior-door-family/')&&e.event!=='selection')events.push(e.event)})
-    const stop=solver.beforeStep((_,tick)=>bodies.step(tick))
-    const leaf=bank.named('main')
-    bank.changed=()=>cut.legacy.setFraction(leaf.q)
-    bank.occupants=()=>[{id:'player',x:p.x,y:p.y,z:p.z,r:.30,h:1.74}]
-    try{
-      p.z=.436;f.pose()
-      const grip=bank.read(key).sockets.find(s=>s.id==='grip-out')
-      const camera=new PerspectiveCamera(60,1,.01,10)
-      ctx.camera=camera
-      camera.position.set(p.x,1.5,2.1)
-      camera.lookAt(...grip.center);camera.updateMatrixWorld()
-      const resolver=world.resolver
-      const {interact}=resolver.present({feet:p,lens:camera.position,layer:'exterior',yaw:0,
-        ray:camera.getWorldDirection(new Vector3()),matrix:new Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).toArray(),
-        fov:camera.fov,width:800,height:800,clear:(a,b)=>clear(ctx.physics,a,b)})
-      assert.equal(interact?.label,'Pull')
-      for(const down of [true,false])resolver.input({slot:'interact',control:'e',device:'keyboard',down})
-      for(let i=0;i<60;i++){
-        p.elapsed+=1/60
-        solver.advance(1/60);f.pose();input.step(1/60)
-        assert(bank.aperture(key,bank.occupants()[0]),'Swing crossed the player')
-      }
+    await storefrontPull(blocked,({step,events,leaf,panel,p,width})=>{
+      for(let i=0;i<60;i++)step(1/60)
       assert.deepEqual(events,['begin','contact','commit','finish'])
       if(blocked){
         assert.match(leaf.blocked,/^walls\//)
@@ -108,9 +114,27 @@ test('the shop pull clears the student and jambs after handoff but stops at a wa
         assert.equal(panel.open,1)
         assert(Math.abs(p.x)<width/2-.395)
       }
-    }finally{input.dispose();stop();lease.release();bodies.dispose();bank.dispose();f.close()}
+    })
   }
 })
+
+for(const fps of [30,60,120])for(const cause of ['sidestep','lost footing'])
+  test('a furnished shop pull stops backing up after '+cause+' at '+fps+' fps',async()=>{
+    await storefrontPull(false,({step,ctx,p,leaf})=>{
+      for(let i=0;i<Math.round(.35*fps);i++)step(1/fps)
+      assert(leaf.q>0)
+      if(cause==='sidestep'){
+        ctx.controls.input.right=1
+        p.x+=.03
+      }else p.grounded=false
+      step(1/fps)
+      ctx.controls.input.right=0
+      p.grounded=true
+      const stopped=[p.x,p.z]
+      for(let i=0;i<fps/2;i++)step(1/fps)
+      assert.deepEqual([p.x,p.z],stopped)
+    })
+  })
 
 test('a narrow shop door offers its pull beside the wall, a wall across the handle still blocks it',async()=>{
   for(const width of [.94,1.09]){

@@ -176,12 +176,13 @@ export function contacts(ctx:Context,live:()=>Live[],note:Note){
     activity.recover(a.token)
   }
   function step(seconds:number){
-    // As with an ordinary pull, finish stepping clear even if the hand
-    // has already let go. Voluntary movement takes priority in assist().
+    // The hand can let go before the step finishes. Once the player takes
+    // over or leaves the ground, discard the old target permanently.
     if(retreat){
-      const {a,to}=retreat
+      const {a,to}=retreat,{input}=ctx.controls
       const left=a.start+.78-(ctx.player.elapsed-seconds)
-      if(left<1e-9||!a.bank.bound||ctx.avatar.body!==a.layer.body||a.layer.body.controlled||a.p.target!==1)stopRetreat()
+      if(left<1e-9||input.forward||input.right||!ctx.player.grounded||!a.bank.bound||
+        ctx.avatar.body!==a.layer.body||a.layer.body.controlled||a.p.target!==1)stopRetreat()
       else assist(ctx,a.leaf,a.choice,Math.min(seconds,left),true,to)
     }
     const a=attempt
