@@ -262,7 +262,7 @@ async function start(){
   depthBatch(renderer,scene,camera,gfx.walls,[arch.group,site.group])
   doorBanks(renderer,scene,camera,arch)
   const masks=reflectionMasks(renderer,terrain,motors.sky)
-  canvas.addEventListener('webglcontextrestored',()=>{motors.moved=true})
+  canvas.addEventListener('webglcontextrestored',motors.invalidateReflection)
   const silver=silverMirror(plan,camera,mobile,motors.sky.renderTarget.texture,gfx.time,gfx.air)
   if(silver){scene.add(silver);lake(gfx,silver)}
   addPorcellino(site,models.statue,motors.sky.renderTarget.texture)
@@ -1265,7 +1265,7 @@ async function start(){
     motors.reflect(renderer,scene,gfx.air,draw=>{
       prepareReflection(city,scene,lens)
       masks.capture(eye,draw,!(travelling&&deferredStreet))
-    },reflections)
+    },reflections,gfx.finishes)
     deferredStreet=false
   }
   async function go(x:number,z:number,yaw:number,pitch=.18,pin=false,token?:string){

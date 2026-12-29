@@ -708,6 +708,24 @@ test('the graphics settings picture replaces a fallback street once unless close
   assert.deepEqual(copies,[false,true,false])
 })
 
+test('a stationary reflection cube replaces the fallback street once with the clock paused',async t=>{
+  const {scene,gfx,cleanup,r,materials,reset,frames}=await streetScene(t)
+  const {Motors,motorModels}=await import('../src/motors.ts')
+  const {reflectedPeople}=await import('../src/vehicle-reflections.ts')
+  const motors=new Motors([],await motorModels(),true)
+  cleanup.push(()=>motors.sky.renderTarget.dispose())
+  const people=reflectedPeople(motors.sky,scene,[])
+  const capture=t.mock.method(motors.sky,'update')
+  const reflect=()=>motors.reflect(r,scene,gfx.air,undefined,people,gfx.finishes)
+  reset()
+  reflect()
+  assert.deepEqual(frames,[false])
+  assert.equal((await materials.ready).event,'materialsReady')
+  for(let i=0;i<300;i++)reflect()
+  assert.deepEqual(frames,[false,true])
+  assert.equal(capture.mock.callCount(),2)
+})
+
 test('rebinding a cached program refreshes its uniforms without linking another program',async t=>{
   const {lib,materials,scene,r,cleanup,events,reset,compile}=await materialScene(t)
   const m=new T.MeshStandardMaterial(),mesh=new T.Mesh(new T.BoxGeometry(),m)
