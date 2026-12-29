@@ -254,7 +254,10 @@ async function materialScene(t){
   const gfx=new Graphics(),stage=gfx.surfaceStage
   t.mock.method(globalThis,'fetch',async path=>new Response(readFileSync(new URL('../public'+path,import.meta.url))))
   r.initTexture=()=>{}
-  r.getContext().shaderSource=(shader,src)=>{shader.samplesBase=src.includes('textureGrad(mlBase,')}
+  r.getContext().shaderSource=(shader,src)=>{
+    shader.samplesBase=src.includes('textureGrad(mlBase,')
+    shader.source=src
+  }
   const materials=lib.openMaterials(r,{first:4,decoded:true})
   const cleanup=[]
   t.after(()=>{
@@ -524,6 +527,62 @@ test('wrapped assets switch programs only for texture loss and recovery, twice',
     arriving.dispose()
     assert.deepEqual(keys(),original)
   }
+})
+
+test('sign faces can still compile and change wear before the replacement textures arrive',async t=>{
+  const {lib,materials,scene,r,cleanup,reset,compile}=await materialScene(t)
+  const {loadLevel}=await import('../src/things/asset-pipeline/index.ts')
+  const {manifest,readCatalogue,describeFace}=await import('../src/things/sign-face-generator/catalogue.ts')
+  const {condition}=await import('../src/things/sign-face-generator/condition.ts')
+  const {finish}=await import('../src/things/sign-face-generator/finish.ts')
+  const signal=new AbortController().signal
+  const stock=readCatalogue(await (await fetch('/assets/things/sign-face-generator/catalogue.json')).json())
+  const face=describeFace(stock,'king',1)
+  const asset=await loadLevel(await manifest(face,signal),face.entry.id,0,signal)
+  cleanup.push(asset.release,lib.registerFinish('sign-sheet','plastics',{roughness:.33}))
+  const panel=asset.parts.get('panel'),surface=wear=>condition(face,'king',{wear})
+  const skin=finish(panel,face,'king','outdoor',surface('clean'),lib,materials,false,()=>({revision:0,spots:[]}),()=>({}),()=>({}))
+  cleanup.push(skin.release)
+  scene.add(asset.scene)
+  compile();reset()
+  skin.update(surface('worn'))
+  compile()
+  const props=r.properties.get(panel.material)
+  assert.equal(props.currentProgram.fragmentShader.samplesBase,false)
+  assert.ok(props.uniforms.sfMarks)
+  assert.equal((await materials.ready).event,'materialsReady')
+  compile()
+  assert.equal(props.uniforms.mlBase.value,materials.pack.arrays[0])
+  assert.equal(props.uniforms.mlRecipe.value[3],.36)
+  assert.equal(props.uniforms.coreRecipe.value[3],.36)
+})
+
+test('individual and merged interior finishes retain their procedural patterns during recovery',async t=>{
+  const {materials,scene,r,cleanup,reset,compile}=await materialScene(t)
+  const {readAsset,loadLevel}=await import('../src/things/asset-pipeline/index.ts')
+  const {planShell,fixture}=await import('../src/things/interior-shell-kit/plan.ts')
+  const {fit}=await import('../src/things/interior-shell-kit/fit.ts')
+  const {adopt}=await import('../src/things/interior-shell-kit/changes.ts')
+  const {batch,acquire}=await import('../src/things/interior-shell-kit/finishes.ts')
+  const bill=planShell(fixture()),state=adopt(bill)
+  const manifest=await (await fetch('/assets/things/interior-shell-kit/'+bill.stock+'/manifest.json')).json()
+  const rings=await loadLevel(readAsset(manifest),'cut',0,new AbortController().signal)
+  cleanup.push(rings.release,acquire())
+  const parts=fit(bill,rings.parts)
+  for(const merged of [false,true])batch(bill,parts,materials,scene,cleanup,state,merged)
+  const meshes=scene.children
+  assert.ok(meshes.some(m=>m.name==='hardwood'))
+  compile()
+  assert.ok(meshes.some(m=>r.properties.get(m.material).uniforms.shellTable))
+  reset();compile()
+  for(const mesh of meshes){
+    const shader=r.properties.get(mesh.material).currentProgram.fragmentShader
+    assert.equal(shader.samplesBase,false)
+    if(shader.source.includes('mlNoise('))assert.ok(shader.source.includes('float mlNoise('),mesh.name)
+  }
+  assert.equal((await materials.ready).event,'materialsReady')
+  compile()
+  for(const mesh of meshes)assert.equal(r.properties.get(mesh.material).uniforms.mlBase.value,materials.pack.arrays[0])
 })
 
 test('rebinding a cached program refreshes its uniforms without linking another program',async t=>{
