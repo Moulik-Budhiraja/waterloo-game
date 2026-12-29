@@ -3,12 +3,12 @@ import assert from 'node:assert/strict'
 import {execFileSync,spawnSync} from 'node:child_process'
 import {existsSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
-import {join} from 'node:path'
+import {dirname,join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 
 const child=fileURLToPath(new URL('../tools/world/findings/deployment-retry-window/poll.mjs',import.meta.url))
 const failure='release-failure.json'
-function setup(t,mode='proposed'){
+function setup(t,mode='proposed',input){
  const cwd=mkdtempSync(join(tmpdir(),'release fixture '))
  t.after(()=>rmSync(cwd,{recursive:true,force:true}))
  const file=name=>join(cwd,name)
@@ -26,6 +26,12 @@ function setup(t,mode='proposed'){
  }
  const old=commit('src/game','old')
  const docs=commit('README.md','docs')
+ // An isolated build input changes while the staged game file stays at 'old'.
+ let budget
+ if(input){
+  mkdirSync(dirname(file('repo/'+input)),{recursive:true})
+  budget=commit(input,'budget')
+ }
  const a=commit('src/game','a')
  const b=commit('src/game','b')
  write('served-revision',old+'\n')
@@ -62,8 +68,16 @@ echo "$version" >> ../deploys
   assert.deepEqual(readdirSync(cwd).filter(f=>f.startsWith('build-')),[])
   return result.stderr
  }
- return {a,b,old,docs,file,read,write,poll}
+ return {a,b,old,docs,budget,file,read,write,poll}
 }
+
+for(const mode of ['current','proposed'])test(mode+' release notices each performance check input on its own',t=>{
+ for(const input of ['tools/things/performance-budget/meter.mjs','tools/things/capture-harness/run.mjs','design/specs/performance-budget.md']){
+  const {poll,docs,budget}=setup(t,mode,input)
+  poll(0,docs,'skip')
+  poll(1,budget,'fail')
+ }
+})
 
 for(const mode of ['current','proposed'])test(mode+' release on identical three-minute polls across restarts',t=>{
  const {poll,read,a}=setup(t,mode)
