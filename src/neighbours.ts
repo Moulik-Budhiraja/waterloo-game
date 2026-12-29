@@ -1,6 +1,6 @@
 import {localProgress} from './local-progress.ts'
 import {reflectedProps} from './vehicle-reflections.ts'
-import {choice,label as words,choice as option,verbatim} from './things/localized-text-system/city.ts'
+import {choice,label as words,choice as option} from './things/localized-text-system/city.ts'
 import {fixed,english} from './things/localized-text-system/screen.ts'
 import {ref,type Reference} from './things/localized-text-system/index.ts'
 import {liftReady} from './household.ts'
@@ -92,7 +92,11 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
       if(action(s,yes?'accept':'decline',revision,phone)){
         save()
         city.close()
-        city.notify(yes?ref('neighbours.hint.books-ready',{value:verbatim(city.numbers?.finish(phone)??'')}):
+        // The phone callback confirms the exchange once and returns its English
+        // projection. Keep the outcome in the notice so it can change languages.
+        const reply=yes&&city.numbers?.finish(phone)?.trim()
+        city.notify(yes?ref('neighbours.hint.books-ready',{contact:!reply?'none':
+          reply===english(fixed('phone.contacts.exchanged'))?'exchanged':'declined'}):
           words('neighbours.notice.nora-that-s-okay-ivo-can-come-after-work'))
       }
     }
@@ -114,8 +118,9 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
           option(words('neighbours.choice.yes'),()=>{if(valid()){guard.resident?.('confirm');city.close()}}),option(words('neighbours.choice.i-can-t-make-it'),()=>answer(false))])
         city.voice?.turn(actors[2],fixed('neighbours.speech.confirm'),eligible)
       }else{
-        const {text,speech}=mood(s.phase==='planned'?(held(s)?words('neighbours.speech.work'):words('neighbours.speech.later')):
-          s.phase==='retry'?words('neighbours.speech.walk'):s.phase==='primary'?words('neighbours.speech.pickup'):words('neighbours.speech.porch'))
+        const line=s.phase==='planned'?(held(s)?words('neighbours.speech.work'):words('neighbours.speech.later')):
+          s.phase==='retry'?words('neighbours.speech.walk'):s.phase==='primary'?words('neighbours.speech.pickup'):words('neighbours.speech.porch')
+        const {text,speech}=mood(line.key==='neighbours.speech.later'?words('neighbours.dialogue.later'):line,line)
         city.show(words('neighbours.page.nora'),text,[option(words('neighbours.choice.goodbye'),()=>city.close())])
         city.voice?.turn(actors[2],speech,eligible)
       }

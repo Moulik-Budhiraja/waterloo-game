@@ -157,3 +157,49 @@ test('French and English prompts give the afternoon reservation and evening shif
   assert.match(resolve(shift,'fr-CA').text,/21\s+h/)
   assert.match(resolve(shift,'en-CA').text,/9 PM/)
 })
+
+for(const [answer,suffix] of [['We traded numbers.','Nous avons échangé nos numéros.'],['No numbers exchanged.','Aucun numéro échangé.'],['','']]){
+  test('Nora’s dialogue, captions and delivery confirmation stay in French: '+(answer||'without phone'),async t=>{
+    const {city,homes}=await load(t,JSON.stringify({...start(local),phase:'offered'}))
+    const fr=field=>{
+      const result=resolve(field,'fr-CA')
+      assert.equal(result.fallback,undefined,field.key)
+      return result.text
+    }
+    let page,spoken,notice,confirmed=0
+    city.allows=()=>true
+    city.show=(title,text,choices)=>{page={title,text,choices}}
+    city.voice={turn:(_,field)=>spoken=field}
+    city.notify=field=>notice=field
+    city.close=()=>{}
+    if(answer)city.numbers={
+      topic(){},offer:()=>()=>({origin:'books'}),
+      finish:()=>{confirmed++;return ' '+answer}
+    }
+    assert.ok(homes.act())
+    assert.equal(fr(page.title),'Nora')
+    assert.equal(fr(page.text),fr(spoken))
+    assert.equal(fr(page.choices[0].field),'Comment ça va?')
+    page.choices[0][1]()
+    assert.equal(fr(page.text),fr(spoken))
+    assert.match(fr(spoken),/livres/)
+    assert.match(fr(page.choices[0].field),/boîte/)
+    page.choices[0][1]()
+    assert.equal(confirmed,Number(!!answer))
+    assert.equal(homes.s.phase,'agreed')
+    assert.equal(fr(notice),'Nora · Merci! La boîte est à côté de la porte.'+(suffix?' '+suffix:''))
+    assert.equal(resolve(notice,'en-CA').text,'Nora · Thank you! The box is beside the door.'+(answer?' '+answer:''))
+  })
+}
+
+test('Nora’s pre-pickup dialogue is translated independently of the original recording',async t=>{
+  const {city,homes}=await load(t,null)
+  let page,spoken
+  city.allows=()=>true
+  city.show=(_,text,choices)=>{page={text,choices}}
+  city.voice={turn:(_,field)=>spoken=field}
+  assert.ok(homes.act())
+  page.choices[0][1]()
+  assert.equal(spoken.key,'neighbours.speech.later')
+  assert.equal(resolve(page.text,'fr-CA').text,'J’attends Ivo un peu plus tard.')
+})
