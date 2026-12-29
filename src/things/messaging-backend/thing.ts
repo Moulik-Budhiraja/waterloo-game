@@ -157,8 +157,26 @@ export default {
           planButton(copy('messaging-backend.choice.decline'),{parent:q.id,decision:'decline'})
           planButton(copy('messaging-backend.choice.ask-for-details'),{parent:q.id,intent:'clarify'})
         }else if(q){
-          const reply=(intent:'decline'|'clarify')=>{act(to,'respond',{intent,parent:q.id});thread(to)}
-          buttons.push(option(words('messaging-backend.choice.answer'),()=>compose(to,q.id)),option(words('messaging-backend.choice.decline'),()=>reply('decline')),option(words('messaging-backend.choice.ask-for-details'),()=>reply('clarify')))
+          let notice:HTMLElement|undefined
+          const reveal=(reason:'unread'|'failed')=>{
+            const span=spans[lines.indexOf(q)]
+            if(!notice){
+              notice=document.createElement('span')
+              notice.setAttribute('role','status')
+              span.after('\n',notice)
+            }
+            if(reason==='unread')bindLines(notice,words('messaging-backend.notice.read-before-reply'))
+            else bindLines(notice,words('messaging-backend.notice.could-not-send-this-message'))
+            span.scrollIntoView({block:'center'})
+            expose()
+          }
+          const reply=(intent:'answer'|'decline'|'clarify')=>{
+            if(q.read===undefined)return reveal('unread')
+            if(intent==='answer')return compose(to,q.id)
+            if(act(to,'respond',{intent,parent:q.id})?.status==='committed')thread(to)
+            else reveal('failed')
+          }
+          buttons.push(option(words('messaging-backend.choice.answer'),()=>reply('answer')),option(words('messaging-backend.choice.decline'),()=>reply('decline')),option(words('messaging-backend.choice.ask-for-details'),()=>reply('clarify')))
         }
         for(const l of lines){
           const p=l.plan

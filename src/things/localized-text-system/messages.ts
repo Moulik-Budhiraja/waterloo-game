@@ -1004,6 +1004,7 @@ export const messages=[
   message("messaging-backend.dialogue.no-texts-yet","messaging-backend · dialogue",{},"No texts yet","Aucun texto"),
   message("messaging-backend.dialogue.trade-numbers-to-start-a-conversation","messaging-backend · dialogue",{},"Trade numbers to start a conversation.","Échangez vos numéros pour entamer une conversation."),
   message("messaging-backend.notice.conversations-unavailable","messaging-backend · notice",{},"Conversations unavailable","Conversations indisponibles"),
+  message("messaging-backend.notice.read-before-reply","messaging-backend · notice",{},"Read this question, then choose your response again.","Lisez cette question, puis sélectionnez à nouveau votre réponse."),
   message("messaging-backend.notice.could-not-send-this-message","messaging-backend · notice",{},"Could not send this message.","Impossible d’envoyer ce message."),
   message("messaging-backend.page.conversations","messaging-backend · page",{},"Conversations","Conversations"),
   message("messaging-backend.page.write-a-message","messaging-backend · page",{},"Write a message","Écrire un message"),
