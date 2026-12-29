@@ -99,6 +99,23 @@ test('acceptance 10: the same side sits down after three wins only when two grou
     }
   }
 })
+test('unloading after a win releases the old side and preserves one player turn',async()=>{
+  const w=await world(),queue=w.park.queue
+  w.go(0,8.5);w.step(1);assert(w.park.act({verb:'call'}));w.win('b');w.step(3.2)
+  w.go(3,0);w.step(1);const winners=w.win('a').line.a.active;w.step(.25)
+  assert(queue.retained('player'))
+  w.go(0,180);w.step(1)
+  assert.equal(w.park.court,undefined)
+  assert(winners.every(id=>!queue.retained(id)))
+  assert.equal(queue.ahead('player'),0)
+  w.go(0,95);w.step(2);w.go(0,8.5);w.step(1)
+  assert(!w.park.playing())
+  assert.equal(queue.people().filter(id=>id==='player').length,1)
+  assert.deepEqual(w.choices(),[{verb:'quit'}])
+  assert(w.park.act({verb:'quit'}))
+  assert.deepEqual(w.choices(),[{verb:'call'}])
+  assert(w.park.act({verb:'call'}))
+})
 test('unloading during a pickup call keeps one place and counts time already away',async()=>{
   const w=await world()
   w.go(0,8.5);w.step(1);assert(w.park.act({verb:'call'}));w.win('b');w.step(3.2)

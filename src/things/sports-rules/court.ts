@@ -519,8 +519,11 @@ export function parkGame(ctx:Context,engine:ReturnType<typeof createRules>,resid
     sides=null;call=0;wait=queue.has(player)||mine===winner&&winner?chat.after:rest
   }
   function unload(delay:number){
-    // Unloading ends the call, not the player's turn or their time away.
-    if(needsReservation()){book.groups.unshift([player]);engine.keep()}
+    // A fresh match won't reuse the winning side. Keep the player's turn and time away.
+    if(needsReservation()||queue.retained(player)&&!queue.has(player)){
+      book.groups.unshift([player]);engine.keep()
+    }
+    queue.releaseWinners()
     court!.stop();court=undefined;wait=delay;sides=null;call=0
   }
   function between(dt:number,hour:number){

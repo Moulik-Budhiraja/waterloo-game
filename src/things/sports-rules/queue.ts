@@ -43,6 +43,11 @@ export function createQueue(book:Book,skill:(id:string)=>number,able:(id:string)
   }
   const retained=(id:string)=>staying.includes(id)
   return {book,rate,retained,
+    releaseWinners(){
+      if(!staying.length)return
+      staying=[];book.streak=null
+      changed()
+    },
     has:(id:string)=>book.groups.some(g=>g.includes(id)),
     /** How many people are in front of somebody. */
     ahead(id:string){
