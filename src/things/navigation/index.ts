@@ -23,7 +23,7 @@ type GateHooks={
 type Phase='call'|'board'|'destination'|'exit'
 export type Progress=Pose&{tick:number,generation:number,revision:number,time:number}
 export type Handle={request:Request,generation:number,revision:number,status:string,result:Promise<Itinerary|undefined>,
- route?:Itinerary,index:number,pose:Pose,metres:number,tick:number,landingReady?:Edge,replacement?:Request,phase?:Phase,cancelAfterExit?:boolean,replan?:string,waiting?:string,occupied?:string,exit?:Point,abort:AbortController,detach?:()=>void}
+ resident?:number,route?:Itinerary,index:number,pose:Pose,metres:number,tick:number,landingReady?:Edge,replacement?:Request,phase?:Phase,cancelAfterExit?:boolean,replan?:string,waiting?:string,occupied?:string,exit?:Point,abort:AbortController,detach?:()=>void}
 type Event={event:string,trip:string,actor:string,generation:number,revision:number,tick:number,edge?:string,support:string,distance:number,reason?:string}
 type Batch={revision:number,edges:Edge[]}
 type Patch=Pick<Edge,'id'|'closed'|'limit'>
@@ -328,6 +328,24 @@ export class Navigation{
   return true
  }
  obstructed(h:Handle){if(h.status==='ready')this.invalidate(h,'blocked movement')}
+ // A cancelled guide no longer advances, but the crowd may still have
+ // its resident on the crossing. Only the body owner can confirm clearance.
+ reconcileWalks(locate:(id:number)=>Pick<Pose,'x'|'z'>|undefined){
+  for(const [gate,h] of this.occupied){
+   if(h.resident===undefined||!h.abort.signal.aborted||h.phase||h.request.profile.mode!=='walk')continue
+   const body=locate(h.resident),radius=h.request.profile.radius??.3
+   if(body&&h.route?.sections.some(e=>{
+    if(e.gate!==gate)return false
+    // An encounter can move sideways within the crossing, off its centre line.
+    const dx=e.b[0]-e.a[0],dz=e.b[1]-e.a[1],length=Math.hypot(dx,dz)
+    const x=body.x-e.a[0],z=body.z-e.a[1]
+    if(!length)return Math.hypot(x,z)<=radius
+    const along=(x*dx+z*dz)/length,side=Math.abs(x*dz-z*dx)/length
+    return along>=-radius&&along<=length+radius&&side<=e.width/2+radius
+   }))continue
+   this.release(h)
+  }
+ }
  // Cars keep the earlier of their own stop line and the occupied sweep.
  holdingLimit(d:Driver){
   let limit=Infinity
@@ -487,6 +505,7 @@ export class Navigation{
   for(const d of this.drivers.keys())this.traffic?.guidance.delete(d)
   this.drivers.clear();this.bans.clear()
   for(const h of this.actors.values())this.cancel(h)
+  this.reconcileWalks(()=>undefined)
   for(const remove of this.cleanup.splice(0).reverse())remove()
   this.occupied.clear();this.listeners.clear();this.owners.clear();this.changes.clear();this.gates.clear();this.pages.clear();this.ports.clear();this.costs.clear()
  }

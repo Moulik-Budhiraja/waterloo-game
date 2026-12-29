@@ -251,7 +251,7 @@ export class Crowd {
       }
       for(const [id,g] of this.guidance)if(d(g.x,g.z)<range)found.push(guided(id,g,d(g.x,g.z)-9))
       const {x,z}=pickupSpot
-      if(d(x,z)<range)found.push({id:steward,x,z,y:this.phys.plan.floor(x,z),a:-2.64,action:'talk',rank:d(x,z)-9})
+      if(!this.guidance.has(steward)&&d(x,z)<range)found.push({id:steward,x,z,y:this.phys.plan.floor(x,z),a:-2.64,action:'talk',rank:d(x,z)-9})
       for(const r of this.riders){
         if(!r.seat!.train.near)continue
         ride(r)
@@ -259,6 +259,7 @@ export class Crowd {
         if(r.rank<36)found.push(r)
       }
       for(const r of this.seats.at(p.x,p.z)||[]){
+        if(this.guidance.has(r.id))continue
         if(r.terrace!==undefined){
           const activity=terraceActivity(r.terrace,hour)
           if(!activity)continue

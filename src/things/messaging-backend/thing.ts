@@ -47,7 +47,7 @@ export default {
     const live=liveSources(city,link.homes.s,r,phone,clock)
     // A position is evidence only while the actor is bound to this body.
     // Off-screen itineraries and remote arrivals require an owner receipt.
-    function position(actor:string,s:Terms,instant:number){
+    function position(actor:string,s:Terms,instant:number,standing?:{x:number,y:number,z:number}){
       const t=s.point
       const record=actor!==a&&r.fact(actor,'daily-routine-planner','arrival/'+t.key) as {start:number,end:number,receipt:string}|undefined
       if(record&&record.start<=instant&&instant<record.end&&record.receipt)
@@ -55,9 +55,9 @@ export default {
       if('offsite' in t)return
       const person=link.homes.actors.find(body=>r.forBody(body)===actor)
       const nearby=ctx.people.selected.find(row=>r.resolve('city',row.id)===actor)
-      const pos=actor===a?ctx.player:person?.group.visible?person.group.position:nearby
+      const pos=actor===a?ctx.player:person?.group.visible?person.group.position:nearby??standing
       if(!pos)return
-      const room=person?undefined:ctx.rooms.active
+      const room=person||standing?undefined:ctx.rooms.active
       const {x,y,z}=pos,point:Point={x,y,z,key:room?'room/'+room.l.b.id:'outside',level:room?.level??0}
       return {point,connected:Math.hypot(x-t.x,z-t.z)<=3&&city.life.visible(point,ctx.physics,t.x,t.y,t.z)}
     }
