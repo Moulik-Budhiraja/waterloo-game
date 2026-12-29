@@ -17,7 +17,7 @@ const bytes=Uint8Array.from(readFileSync(new URL('../public/assets/scholar.glb',
 const {scene:model}=await new GLTFLoader().parseAsync(bytes.buffer,'')
 const care='oak.care.1',wallet='waterloo.thing.1.economy',inventory='inventory-and-ownership'
 const grocer=account('grocer','cash','purse')
-function game(t,economy=true){
+function game(t,withLedger=true){
   const storage=new Map(),denied=[],calls=new Map()
   let refuse=()=>false
   const backend={getItem:k=>storage.get(k)??null,setItem(k,v){
@@ -31,7 +31,7 @@ function game(t,economy=true){
     Object.defineProperty(globalThis,name,{configurable:true,value})
     t.after(()=>{if(original)Object.defineProperty(globalThis,name,original);else delete globalThis[name]})
   }
-  function load(){
+  function load(economy=withLedger){
     const city=new CityState(),ctrl=new AbortController()
     const db=createStore([{id:'economy',...descriptor},{id:inventory,version:1,accepts}])
     const store=db.connect(ctrl.signal)
@@ -761,4 +761,35 @@ for(const first of ['buyer','original'])test(`a denied ledger debit cannot escap
   }
   buyer.check(0)
   assert.equal(buyer.city.data.groceryReceipt,undefined)
+})
+
+for(const recovery of ['startup','prompt'])test(`coffee cannot hide an untagged cash payment after ledger upgrade (${recovery})`,t=>{
+  const {load,block,storage}=game(t,false)
+  const old=load()
+  old.miss()
+  block(k=>k===care)
+  previousPurchase(old)
+  assert.equal(old.city.data.cash,38.5)
+  assert.equal(old.city.data.groceryReceipt,undefined)
+  assert.equal(storage.has(wallet),false)
+  const upgraded=load(true)
+  if(recovery==='startup')upgraded.step(.25)
+  else upgraded.act('groceries')
+  assert.equal(upgraded.walk.s.inventory.groceries,1)
+  assert.ok(upgraded.city.purchase('coffee'))
+  assert.equal(upgraded.city.data.cash,35.5)
+  assert.equal(JSON.parse(storage.get(care)).inventory.groceries,0)
+  block()
+  for(let n=0;n<2;n++){
+    const back=load(true)
+    back.step(.25)
+    if(back.walk.offer({})?.pet==='groceries')back.act('groceries')
+    assert.equal(back.city.data.cash,35.5)
+    assert.equal(back.walk.s.inventory.groceries,1)
+    assert.equal(back.walk.s.money.grocer,650)
+    assert.equal(back.walk.s.repair,true)
+    assert.equal(back.walk.s.repairFor,0)
+    assert.equal(back.city.data.groceryReceipt,upgraded.walk.s.money.groceryReceipt)
+    assert.equal(groceryDebits(back.city.data),1)
+  }
 })
