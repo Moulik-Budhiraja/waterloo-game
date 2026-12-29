@@ -118,7 +118,8 @@ test('the moving slide follows both bends, keeps a clear camera and dismounts fa
   world.outdoor=phys.outdoor
   rooms.enter(r)
   p.teleport(point.x,point.y,point.z,r.yaw)
-  cam.place(r.yaw,.36)
+  // At the lip the boom retracts to head height. Look down at the entry.
+  cam.place(r.yaw,1.2)
   cam.tick(0,p,world,true)
   life.act(p,cam,rooms,site,{selected:[]},{})
   assert.equal(life.seat?.point,point)
