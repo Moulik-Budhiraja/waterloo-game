@@ -560,7 +560,7 @@ export class Walker {
       travelled+=Math.hypot(x-this.x,z-this.z)
       this.x=x;this.y=y;this.z=z
     }
-    this.speed+=travelled/dt*(1-Math.exp(-dt*20))
+    this.speed+=(travelled/dt-this.speed)*(1-Math.exp(-dt*20))
     this.moving=smooth(.04,1.28,this.speed)
     const backward=dx*Math.sin(this.heading)+dz*Math.cos(this.heading)>0
     this.phase+=(backward?-1:1)*Math.PI*2*travelled/1.62
