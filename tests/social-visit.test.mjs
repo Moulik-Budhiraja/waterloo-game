@@ -884,3 +884,44 @@ for(const mode of ['same actor','new actor','arrived'])test('the same body can f
   assert.equal(w.nav.stats().events.cleared,1)
   assertCrossing(w,false)
 })
+
+test('a visit beside the end of a crossing leaves the gate and vehicle lane clear throughout',async t=>{
+  const w=street(t,[10,13,22,26])
+  w.player.x=23.1
+  await w.book({...offer,point:{...offer.point,x:23.1}})
+  await w.step(65)
+  assert.equal(w.seat().status,'kept')
+  assert.ok(w.body().x>22.3)
+  assertCrossing(w,false)
+  await w.advance(end)
+  await w.step(90)
+  assert.equal(w.seat().status,'completed')
+  assert.equal(w.body().x,10)
+  assertCrossing(w,false)
+  assert.equal(w.nav.stats().events.cleared,2)
+})
+
+for(const moved of [false,true])test('quote a reachable standing point beside a disconnected path, player moved '+moved,async t=>{
+  const w=street(t,[10,26])
+  w.nav.registerNetwork('island',{revision:1,edges:[{id:'island',kind:'path',support:'ground',
+    row:4,start:0,end:2,a:[25,19],b:[27,19],width:2}]})
+  const quote=w.nav.quote,goals=[]
+  w.nav.quote=async req=>{
+    const plan=await quote(req)
+    if(plan)goals.push(req.goal)
+    return plan
+  }
+  if(moved)w.player.z=19.6
+  await w.invite()
+  assert.equal(w.seat().status,'booked')
+  w.player.z=20
+  await w.advance(departure)
+  await w.step(70)
+  assert.equal(w.seat().status,'kept')
+  assert.equal(w.requests.length,1)
+  assert.equal(goals.length,2)
+  assert.deepEqual(goals[1],goals[0])
+  assertSpaced(w,1)
+  await w.advance(end)
+  assert.equal(w.seat().status,'completed')
+})
