@@ -226,10 +226,14 @@ export class Traffic{
       d.blinker=Math.abs(angle)>.14?-Math.sign(angle):0
       if(Math.abs(angle)>.32)d.desired=Math.min(d.desired,Math.sqrt(21+5.555*Math.max(0,turn.at-s-2)))
     }
-    for(const [i,[stop,group,offset]] of l.line.stops.entries()){
-      const box=l.entries[i]??Infinity
+    // Every driver checks its lane on each simulation step. Avoid an
+    // iterator and a fresh index/value pair for every stop along the route.
+    const stops=l.line.stops
+    for(let i=0;i<stops.length;i++){
+      const stop=stops[i][0]
       const gap=stop-s-d.half-.59
       if(gap>57||gap<-.59||i===d.lastStop||turn&&turn.at<stop-.081)continue
+      const group=stops[i][1],offset=stops[i][2],box=l.entries[i]??Infinity
       if(group===-2){
         if(!rail.closed(offset))continue
       }else if(group===-1){
