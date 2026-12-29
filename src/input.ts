@@ -41,6 +41,7 @@ export class Controls {
     const d=Math.max(width*.32,Math.hypot(dx,dy))
     return {x:dx/d,y:-dy/d}
   }
+  private focused=true
   pad?:()=>[number,number]
   aimHold?:(held:boolean)=>void
   padReset?:()=>void
@@ -68,9 +69,9 @@ export class Controls {
     let runner:HTMLElement|undefined
     const letGo=(node:HTMLElement|undefined,id:number)=>{if(node&&id!==-1&&node.hasPointerCapture(id))node.releasePointerCapture(id)}
     window.addEventListener('pointerdown',e=>{suppress=e.pointerType!=='mouse'||paused()||!!this.activity?.read().focus},true)
-    let free=false,owned=false,entered=false,mouseHeld=false,focused=true
+    let free=false,owned=false,entered=false,mouseHeld=false
     let pending:{valid:boolean,timer:number}|undefined
-    const active=()=>focused&&!paused()&&!document.hidden&&innerWidth>0&&innerHeight>0&&!cam.views.active&&cam.camera.aspect>0&&(!cam.follow||this.permits('look'))
+    const active=()=>this.focused&&!paused()&&!document.hidden&&innerWidth>0&&innerHeight>0&&!cam.views.active&&cam.camera.aspect>0&&(!cam.follow||this.permits('look'))
     this.pointerState=()=>owned?'locked':free?'free':pending?.valid?'pending':'unlocked'
     const cursor=(value:boolean)=>{
       free=value
@@ -131,8 +132,8 @@ export class Controls {
       if(e.button===2)this.aimHold?.(false)
       if(e.button===0&&mouseHeld){mouseHeld=false;this.arbitration?.edge('primary',false,'Mouse0','mouse')}
     })
-    window.addEventListener('focus',()=>{focused=true})
-    window.addEventListener('pageshow',()=>{focused=true})
+    window.addEventListener('focus',()=>{this.focused=true})
+    window.addEventListener('pageshow',()=>{this.focused=true})
     for(const event of ['pointercancel','lostpointercapture'] as const)
       document.addEventListener(event,e=>{
         if(e.pointerType!=='mouse')return
@@ -275,8 +276,8 @@ export class Controls {
         return
       }
       // Some browsers resume keyboard delivery before dispatching focus.
-      if(!e.repeat&&document.hasFocus())focused=true
-      if(!focused||e.isComposing||e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,[contenteditable]'))return
+      if(!e.repeat&&document.hasFocus())this.focused=true
+      if(!this.focused||e.isComposing||e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,[contenteditable]'))return
       if(['Space','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.code))e.preventDefault()
       if(!e.repeat&&/^Key[WASD]$/.test(e.code)&&!free)lock()
       if(e.repeat)return
@@ -302,7 +303,7 @@ export class Controls {
       this.lastInput=performance.now()
     })
     window.addEventListener('keyup',e=>{this.keys.delete(e.code);if(e.code==='KeyE')this.arbitration?.edge('interact',false,'KeyE')})
-    window.addEventListener('blur',()=>{focused=false;this.clear()})
+    window.addEventListener('blur',()=>{this.focused=false;this.clear()})
     document.addEventListener('visibilitychange',()=>{if(document.hidden)this.clear()})
     a.onpointerdown=e=>{if(pointer!==-1||paused())return
       if(e.pointerType==='mouse'){a.focus();return}
@@ -453,7 +454,8 @@ export class Controls {
     this.input.jumpHeld=this.touchJump||this.keys.has('Space')
     const x=down('KeyD')-down('KeyA'),y=down('KeyW')-down('KeyS')
     const touch=this.touching||this.stickX||this.stickY
-    const [sx,sy]=touch?[this.stickX,this.stickY]:this.pad?.()??[0,0]
+    // Only a focused pad sample may clear the neutral latch set on blur.
+    const [sx,sy]=touch?[this.stickX,this.stickY]:this.focused===false?[0,0]:this.pad?.()??[0,0]
     this.input.right=x+sx
     this.input.forward=y+sy
     this.input.source=x||y?'keyboard':touch?'touch':'pad'
