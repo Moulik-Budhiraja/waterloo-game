@@ -1085,7 +1085,7 @@ test('completing a visit early saves without transferring the guest into a futur
   assert.deepEqual(statuses(w),['completed','kept'])
 })
 
-test('Arts Quad retries skip unattached spots and resume when the reachable spot opens',async t=>{
+async function campusVisit(t,x,z){
   const {phys,data}=await import('./world.mjs')
   const {partition}=await import('../tools/things/navigation/pack.mjs')
   const {crossings}=await import('../src/things/junction-control-and-signal-timing/plan.ts')
@@ -1094,10 +1094,28 @@ test('Arts Quad retries skip unattached spots and resume when the reachable spot
   const w=countSearches(t,world(t,'stationary',{phys,crowd,id:100065}))
   const edges=partition(data.streets,data.streetPlan.signals,crossings).get('0_0')
   w.nav.registerNetwork('campus',{revision:1,edges})
-  const point={...offer.point,x:31,z:31,y:phys.plan.floor(31,31)}
+  const point={...offer.point,x,z,y:phys.plan.floor(x,z)}
   Object.assign(w.player,point)
   w.find()
   assert.deepEqual([w.body().x,w.body().z],[26.35,57.98])
+  return {w,point}
+}
+
+test('a campus guest can reach a standing point via a neighbouring path when the nearest attachment is obstructed',async t=>{
+  const {w,point}=await campusVisit(t,12.2,43.7)
+  const goal={x:12.2,z:42.7,support:'ground'}
+  assert.equal(w.nav.project(goal,{mode:'walk'}).reason,'no clear attachment')
+  await w.invite({...offer,point})
+  assert.equal(w.seat().status,'booked')
+  await w.advance(w.save().plans[0].trips.find(trip=>trip.actor===guest).departure)
+  await w.step(320)
+  assert.equal(w.seat().status,'kept')
+  assert.equal(w.arrivals.length,1)
+  assert.deepEqual([w.body().x,w.body().z],[goal.x,goal.z])
+})
+
+test('Arts Quad retries skip unattached spots and resume when the reachable spot opens',async t=>{
+  const {w,point}=await campusVisit(t,31,31)
   assert.equal(w.nav.project({...point,support:'ground'},{mode:'walk'}).reason,'no clear attachment')
   await w.invite({...offer,point})
   assert.equal(w.seat().status,'booked')
