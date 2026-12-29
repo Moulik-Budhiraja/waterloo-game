@@ -422,7 +422,7 @@ export function parkGame(ctx:Context,engine:ReturnType<typeof createRules>,resid
   engine.host({join:(id,person)=>id.startsWith(prefix)&&queue.join(person),leave:(id,person)=>id.startsWith(prefix)&&queue.leave(person),
     next:id=>id.startsWith(prefix)?queue.next():undefined,
     saveBook(id){
-      // The called sides aren't a match yet. Keep the player's turn only in the save.
+      // Retained and called sides aren't a match yet. Preserve the turn without changing live play.
       if(id===key&&needsReservation())return {...book,groups:[[player],...book.groups]}
     }})
   function summon(){
@@ -505,7 +505,7 @@ export function parkGame(ctx:Context,engine:ReturnType<typeof createRules>,resid
     court=createCourt(ctx,residents,match,players,seed(match.snapshot().id),from,engine,[],()=>{queue.respect(-2);say({kind:'flagrant'})})
   }
   const called=()=>!!sides&&[...sides.a,...sides.b].includes(player)
-  const needsReservation=()=>call>0&&called()&&!queue.has(player)
+  const needsReservation=()=>!queue.has(player)&&(queue.retained(player)||call>0&&called())
   /** The end of a game: the winners stay or not, and the player's respect. */
   function finish(){
     const s=court!.match.snapshot()
@@ -520,7 +520,7 @@ export function parkGame(ctx:Context,engine:ReturnType<typeof createRules>,resid
   }
   function unload(delay:number){
     // A fresh match won't reuse the winning side. Keep the player's turn and time away.
-    if(needsReservation()||queue.retained(player)&&!queue.has(player)){
+    if(needsReservation()){
       book.groups.unshift([player]);engine.keep()
     }
     queue.releaseWinners()

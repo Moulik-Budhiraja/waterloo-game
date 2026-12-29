@@ -99,6 +99,19 @@ test('acceptance 10: the same side sits down after three wins only when two grou
     }
   }
 })
+test('saving after a win keeps the live side together and restores one player turn',async()=>{
+  const w=await world(),queue=w.park.queue
+  w.go(0,8.5);w.step(1);assert(w.park.act({verb:'call'}));w.win('b');w.step(3.2)
+  w.go(3,0);w.step(1);const winners=w.win('a').line.a.active;w.step(.25)
+  assert(queue.retained('player'))
+  const before=structuredClone(queue.book)
+  const saved=JSON.parse(JSON.stringify(w.engine.save()))
+  assert.deepEqual(queue.book,before)
+  assert(winners.every(id=>queue.retained(id)))
+  assert(!queue.has('player'))
+  const again=await world(saved)
+  assert.equal(again.park.queue.people().filter(id=>id==='player').length,1)
+})
 test('unloading after a win releases the old side and preserves one player turn',async()=>{
   const w=await world(),queue=w.park.queue
   w.go(0,8.5);w.step(1);assert(w.park.act({verb:'call'}));w.win('b');w.step(3.2)
