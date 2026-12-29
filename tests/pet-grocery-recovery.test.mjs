@@ -114,11 +114,14 @@ function previousPurchase({walk,city}){
   delete s.money.groceryReceipt
   walk.save()
 }
-function nextWalk(w){
+function finishFern(w){
   w.step(500)
   for(const key of ['water','assign','meal'])w.act(key)
   for(let n=0;n<8&&w.walk.s.phase!=='closed';n++)w.step(500)
   w.act('next')
+}
+function nextWalk(w){
+  finishFern(w)
   w.miss()
   assert.equal(w.walk.s.index,1)
 }
@@ -382,3 +385,31 @@ for(const tagged of [true,false])test(`refund cancels recovery and permits one n
   assert.equal(paid.walk.offer({}),undefined)
   assert.equal(load().walk.s.inventory.groceries,1)
 })
+
+for(const economy of [true,false])for(const saved of ['accepted','promised'])test(
+  `Moss cannot be charged when writes stop after ${saved} (${economy?'ledger':'cash'})`,t=>{
+    const {load,block}=game(t,economy)
+    const w=load()
+    w.miss()
+    w.act('groceries')
+    finishFern(w)
+    w.step(0)
+    w.act('talk')
+    w.act('offer')
+    if(saved==='accepted')block(k=>k===care)
+    w.act('promise')
+    if(saved==='promised')block(k=>k===care)
+    w.step(60);w.step(1)
+    w.act('groceries')
+    w.check(1)
+    assert.equal(w.walk.offer({}).pet,'groceries')
+    block()
+    const retry=load()
+    retry.step(.25)
+    if(saved==='accepted')retry.act('promise')
+    assert.equal(retry.walk.s.started,w.walk.s.started+(saved==='accepted'?.25:0))
+    retry.step(60);retry.step(1)
+    retry.act('groceries')
+    retry.check(2)
+    load().check(2)
+  })
