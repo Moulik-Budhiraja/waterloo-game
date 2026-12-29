@@ -11,7 +11,7 @@ const offer={activity:'a visit',place:'park',point:{key:'outside',level:0,x:26,y
 
 // Use the navigation driver and the crowd's actual selection pass. The route
 // worker only needs to supply a clear stretch of pavement on this flat map.
-function world(t){
+function world(t,setting='stationary'){
   let instant=start-1800000,tick=0
   const clock={now:()=>({instant}),at:t=>({minuteOfDay:Math.floor(t/60000)%1440}),subscribe,participate:subscribe}
   const person={revision:1,languages:['English'],personality:{interest:.5},values:{},conditions:[],assignments:[]}
@@ -26,7 +26,15 @@ function world(t){
   const people=new Crowd(physics,[],false,undefined,100000)
   people.pool.push({id,person:{group:{},resident:noop}})
   const fixed={id,x:10,y:0,z:20,a:0,action:'talk',rank:0}
-  people.seats.add(fixed,10,20,84)
+  if(setting==='indoors'){
+    const l={b:{id:1}},room={l,y:0,level:0,patrons:[{p:[26,20],base:0,type:'talk',a:0,pickup:true}]}
+    rooms.active=room
+    rooms.live.set(l,room)
+    people.pickup=()=>id
+  }else if(setting==='walking'){
+    const route={tag:id,path:[[10,20],[10,36]],times:[0,16],points:2,span:16,speed:1,time:0,priority:0}
+    people.walks.grid.add(route,10,20,84)
+  }else people.seats.add(fixed,10,20,84)
   const find=()=>people.find(player,rooms)
   find()
   const pages={key:()=>1,current:()=>({keys:[1]}),on:subscribe,register(x){
@@ -37,6 +45,9 @@ function world(t){
   globalThis.location={hostname:'test'}
   const nav=navigation.setup({get:()=>pages,signal:session.signal,physics,people,rooms,onCleanup:noop,clock:{current:()=>({})}})
   delete globalThis.location
+  let handle
+  const plan=nav.service.plan.bind(nav.service)
+  nav.service.plan=(...args)=>handle=plan(...args)
   nav.service.quote=async req=>({seconds:12,unknownWait:false,more:false,
     sections:[{kind:'path',id:'sole',support:'ground',a:[req.start.x,req.start.z],b:[req.goal.x,req.goal.z],width:2,y0:0,y1:0}]})
   nav.service.on('requested',()=>requests.push(instant))
@@ -44,8 +55,8 @@ function world(t){
   const body=()=>people.selected.find(row=>row.id===id)
   const ctx={get:()=>nav.service,signal:session.signal,onCleanup:fn=>cleanup.push(fn),people,rooms,physics,player}
   function open(saved){
-    const access=travel(ctx,residents,a=>{
-      const b=a==='player'?player:body()
+    const access=travel(ctx,residents,(a,s,instant,standing)=>{
+      const b=a==='player'?player:body()??standing
       if(b)return {point:{...offer.point,key:rooms.active?'room/1':'outside',x:b.x,y:b.y,z:b.z},connected:true}
     })
     return messaging(clock,residents,social,phone,access,saved)
@@ -62,11 +73,14 @@ function world(t){
   async function advance(to){
     instant=to;messages.refresh();await flush();messages.refresh();await flush()
   }
-  async function book(invitation=offer){
+  async function invite(invitation=offer){
     command('send',{offer:invitation})
     await flush()
     await advance(instant+1518)
     command('read',{message:messages.save().lines.length})
+  }
+  async function book(invitation=offer){
+    await invite(invitation)
     assert.equal(seat().status,'booked')
     await advance(invitation.start-12000)
   }
@@ -77,16 +91,18 @@ function world(t){
       find();messages.refresh();await flush()
     }
   }
-  function reload(){
+  function reload(cold=false){
     const saved=JSON.parse(JSON.stringify(messages.save()))
     assert.ok(accepts(saved))
     close()
     nav.update({elapsed:player.elapsed,tick:++tick,dt:0})
-    find()
+    if(cold)people.selected=[]
+    else find()
     messages=open(saved)
     find()
   }
-  return {people,requests,arrivals,book,step,seat,advance,rooms,player,body,reload,fixed,find}
+  return {people,requests,arrivals,book,invite,step,seat,advance,rooms,player,body,reload,fixed,find,
+    cancel:()=>nav.service.cancel(handle),save:()=>messages.save(),nav:nav.service,physics}
 }
 
 for(const cause of ['encounter','fleeing'])test('social travel waits out '+cause+' and backs off after cancellation',async t=>{
@@ -207,4 +223,122 @@ test('two visits in a row each get one walk to the meeting and release their gue
     assert.equal(w.people.guidance.size,0)
   }
   assert.equal(w.requests.length,2)
+})
+
+test('a visit survives a reload before the crowd has selected its first bodies',async t=>{
+  const w=world(t)
+  await w.book()
+  await w.step(60)
+  w.reload(true)
+  await w.step(5)
+  await w.advance(end)
+  assert.equal(w.seat().status,'completed')
+  assert.equal(w.requests.length,1)
+})
+
+test('a moved resident walks from the refreshed position and returns there',async t=>{
+  const w=world(t)
+  await w.invite()
+  w.fixed.x=14
+  w.find()
+  await w.advance(departure-60000)
+  await w.advance(departure)
+  await w.step(60)
+  assert.equal(w.body().x,26)
+  await w.advance(end)
+  assert.equal(w.seat().status,'completed')
+  await w.step(60)
+  assert.equal(w.body().x,14)
+  assert.equal(w.requests.length,1)
+  assert.equal(w.people.guidance.size,0)
+})
+
+test('a resident following a live stroll keeps that route instead of accepting an incompatible walk',async t=>{
+  const w=world(t,'walking')
+  await w.invite()
+  assert.equal(w.seat().status,'declined')
+  await w.step(4)
+  assert.equal(w.body().z,21)
+  assert.equal(w.requests.length,0)
+})
+
+test('a resident already inside the meeting room completes the visit without outdoor navigation',async t=>{
+  const w=world(t,'indoors')
+  await w.book({...offer,point:{...offer.point,key:'room/1'}})
+  await w.advance(start)
+  assert.equal(w.seat().status,'kept')
+  w.reload()
+  await w.advance(end)
+  assert.equal(w.seat().status,'completed')
+  assert.equal(w.requests.length,0)
+})
+
+for(const interruption of ['room','vehicle','custody','map travel','time skip','reload'])
+  test('a cancelled social walk resumes after '+interruption+' before the cutoff',async t=>{
+    const w=world(t)
+    await w.book()
+    await w.step(10)
+    if(interruption==='reload')w.reload()
+    else{
+      w.cancel()
+      if(interruption==='room')w.rooms.active={ground:false}
+      if(interruption==='vehicle')w.fixed.seat={}
+      if(interruption==='custody')w.people.encounters.unavailable=n=>n===id
+      if(interruption==='map travel')w.player.x=700
+      if(interruption==='time skip')await w.advance(start+30000)
+      else{
+        await w.step(28)
+        assert.equal(w.requests.length,1)
+      }
+      delete w.rooms.active
+      delete w.fixed.seat
+      delete w.people.encounters.unavailable
+      w.player.x=26
+    }
+    await w.step(100)
+    assert.equal(w.requests.length,2)
+    assert.equal(w.arrivals.length,1)
+    assert.equal(w.seat().status,'kept')
+    await w.advance(end)
+    assert.equal(w.seat().status,'completed')
+  })
+
+test('skipping past the cutoff never substitutes elapsed time for actual arrival',async t=>{
+  const w=world(t)
+  await w.book()
+  await w.step(10)
+  await w.advance(start+20*60000)
+  await w.step(5)
+  assert.equal(w.arrivals.length,0)
+  assert.equal(w.seat().status,'missed')
+  assert.equal(w.people.guidance.size,0)
+})
+
+test('a corrupt or misplaced saved arrival is rejected',async t=>{
+  const w=world(t)
+  await w.book()
+  await w.step(60)
+  assert.ok(accepts(w.save()))
+  for(const patch of [{x:10},{home:null},{id:-1},{a:Infinity},{direct:'yes'}]){
+    const saved=w.save()
+    Object.assign(saved.plans[0].trips.find(trip=>trip.actor===guest).visit,patch)
+    assert.equal(accepts(saved),false)
+  }
+})
+
+test('a restored visit cannot claim an unavailable resident or somebody else’s guidance',async t=>{
+  for(const replacement of [true,false]){
+    const w=world(t)
+    await w.book()
+    await w.step(60)
+    const other={x:10,y:0,z:20,a:0,moving:0,phase:0}
+    if(replacement)w.people.guidance.set(id,other)
+    else w.people.encounters.unavailable=n=>n===id
+    w.reload(true)
+    await w.step(5)
+    assert.equal(w.people.guidance.get(id),replacement?other:undefined)
+    assert.equal(w.requests.length,1)
+    await w.advance(end)
+    assert.equal(w.seat().status,'cancelled')
+  }
 })

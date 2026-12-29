@@ -380,6 +380,7 @@ export function register(d:State,r:Residents,social:Relationships,clock:GameCloc
         v.interrupted=true
         access.release?.(v.guest,s)
         if(!p.seats.some(other=>open(other)&&!other.interrupted))access.release?.(p.host,s)
+        if(t<s.end)tell(p,v,'attendanceChanged')
       }
       if(t>=s.end)close(p,v,v.interrupted?'cancelled':'completed')
     }

@@ -2,11 +2,11 @@ import type {Guidance} from '../../crowd.ts'
 import type {Context} from '../feature-modules/index.ts'
 import type {Residents} from '../resident-model/index.ts'
 import type {Handle,Navigation,Request} from '../navigation/index.ts'
-import {arrived,type Journey,type Terms,type Travel,type Visit} from './plans.ts'
+import {arrived,type Journey,type Position,type Terms,type Visit} from './plans.ts'
 
 // Navigation owns collision, reroutes and body motion. Never guide the player,
 // commandeer an existing route, or infer an arrival from elapsed travel time.
-export function travel(ctx:Context,r:Residents,position:NonNullable<Travel['position']>){
+export function travel(ctx:Context,r:Residents,locate:(actor:string,s:Terms,t:number,standing?:Guidance)=>Position|undefined){
   const nav=ctx.get<Navigation&{
     guide:(id:number,h:Handle,heading:number,stay:boolean)=>Guidance
     rejoin:(id:number,g:Guidance,request:Request,direct:boolean,signal:AbortSignal)=>void
@@ -20,7 +20,17 @@ export function travel(ctx:Context,r:Residents,position:NonNullable<Travel['posi
   const body=(a:string)=>ctx.people.selected.find(b=>r.resolve('city',b.id)===a)
   function busy(id:number){
     const flee=ctx.people.flee?.get(id)
-    return ctx.people.encounters?.active.has(id)||flee!==undefined&&flee>nav.elapsed
+    return ctx.people.encounters?.active.has(id)||ctx.people.encounters?.unavailable?.(id)||flee!==undefined&&flee>nav.elapsed
+  }
+  function position(actor:string,s:Terms,t:number){
+    // A restored guide may be bound before the crowd's first selection pass.
+    // Still let the venue check connectivity and prefer a live body.
+    const stay=visits.size?visits.get(key(actor,s)):undefined
+    if(stay){
+      const {visit:{id},guide}=stay
+      if(poses.get(id)===guide&&r.resolve('city',id)===actor&&!busy(id))return locate(actor,s,t,guide)
+    }
+    return locate(actor,s,t)
   }
   function available(actor:string){
     const b=body(actor)
