@@ -85,7 +85,11 @@ export function travel(ctx:Context,r:Residents,locate:(actor:string,s:Terms,t:nu
     if(h.status!=='arrived'){retry(k,t);return}
     if(!guide||poses.get(id)!==guide)return
     const {x,y,z,a}=guide
-    const direct=h.route?.sections.every(e=>!e.gate&&!e.oneWay&&!e.room&&e.support==='ground')??false
+    // Only retrace a single unobstructed segment. A detour or crossing
+    // must be planned in the return direction with the current gate rules.
+    const edge=h.route?.sections[0]
+    const direct=!!edge&&h.route!.sections.length===1&&h.revision===1&&
+      !edge.gate&&!edge.oneWay&&!edge.room&&edge.support==='ground'
     const visit={id,x,y,z,a,home:attempt.home,direct}
     visits.set(k,{guide,visit})
     return visit

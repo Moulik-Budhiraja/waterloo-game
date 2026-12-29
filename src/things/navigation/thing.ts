@@ -24,7 +24,7 @@ function controller(ctx:Context,nav:Navigation){
  }
  // A stationary resident's ordinary position belongs to the crowd again
  // once they have walked back to it. Keep the same pose until then.
- const returning=new Map<number,{g:Guidance,request:Request,signal:AbortSignal,direct:boolean,handle?:Handle}>()
+ const returning=new Map<number,{g:Guidance,request:Request,signal:AbortSignal,direct:boolean,handle?:Handle,retryAt?:number}>()
  function rejoin(id:number,g:Guidance,request:Request,direct:boolean,signal:AbortSignal){
   if(ctx.people.guidance.get(id)!==g)return
   active.delete(id)
@@ -43,7 +43,7 @@ function controller(ctx:Context,nav:Navigation){
    if(signal.aborted||ctx.people.guidance.get(id)!==g||ctx.people.encounters.active.has(id)||(ctx.people.flee.get(id)??0)>time){
     finishReturn(id);continue
    }
-   if(walk.handle||dt<=0)continue
+   if(walk.handle||dt<=0||time<(walk.retryAt??0))continue
    const a=point(g),b=point(request.goal),d=distance(a,b)
    if(d<1e-6){finishReturn(id);continue}
    const stride=Math.min(d,1.33*dt),to=mix(a,b,stride/d)
@@ -60,7 +60,14 @@ function controller(ctx:Context,nav:Navigation){
    const h=walk.handle=nav.plan({...request,start:{x:g.x,y:g.y,z:g.z,support:'ground'},departure:time},signal)
    void h.result.then(route=>{
     if(returning.get(id)!==walk)return
-    if(ctx.people.guidance.get(id)!==g||!route||h.status!=='ready'){finishReturn(id);return}
+    if(signal.aborted||ctx.people.guidance.get(id)!==g){finishReturn(id);return}
+    if(!route||h.status!=='ready'){
+     // Hand an unseen resident back to the crowd. In view, wait for the
+     // obstruction to clear without jumping or polling the planner every frame.
+     if(!ctx.people.selected.some(b=>b.id===id)){finishReturn(id);return}
+     walk.handle=undefined;walk.retryAt=nav.elapsed+5
+     return
+    }
     returning.delete(id)
     guide(id,h,g.a)
    })

@@ -342,3 +342,23 @@ test('a restored visit cannot claim an unavailable resident or somebody else’s
     assert.equal(w.seat().status,'cancelled')
   }
 })
+
+test('a blocked return waits for a clear route without snapping back to the old spot',async t=>{
+  const w=world(t)
+  await w.book()
+  await w.step(60)
+  const quote=w.nav.quote
+  w.physics.blocked=()=>true
+  w.nav.quote=async()=>undefined
+  await w.advance(end)
+  await w.step(10)
+  assert.equal(w.seat().status,'completed')
+  assert.equal(w.body().x,26)
+  assert.equal(w.requests.length,2)
+  w.physics.blocked=()=>false
+  w.nav.quote=quote
+  await w.step(80)
+  assert.equal(w.body().x,10)
+  assert.equal(w.requests.length,3)
+  assert.equal(w.people.guidance.size,0)
+})
