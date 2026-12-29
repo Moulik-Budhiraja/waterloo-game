@@ -111,6 +111,7 @@ test('saving after a win keeps the live side together and restores one player tu
   assert(!queue.has('player'))
   const again=await world(saved)
   assert.equal(again.park.queue.people().filter(id=>id==='player').length,1)
+  assert.equal(again.park.queue.ahead('player'),0)
 })
 test('unloading after a win releases the old side and preserves one player turn',async()=>{
   const w=await world(),queue=w.park.queue
@@ -124,6 +125,7 @@ test('unloading after a win releases the old side and preserves one player turn'
   w.go(0,95);w.step(2);w.go(0,8.5);w.step(1)
   assert(!w.park.playing())
   assert.equal(queue.people().filter(id=>id==='player').length,1)
+  assert.equal(queue.ahead('player'),0)
   assert.deepEqual(w.choices(),[{verb:'quit'}])
   assert(w.park.act({verb:'quit'}))
   assert.deepEqual(w.choices(),[{verb:'call'}])
@@ -142,6 +144,7 @@ test('unloading during a pickup call keeps one place and counts time already awa
   w.go(0,95);w.step(2)
   assert(w.park.court)
   assert.equal(queue.people().filter(id=>id==='player').length,1)
+  assert.equal(queue.ahead('player'),0)
   assert(Math.abs(queue.book.away-13)<.01)
 })
 test('closing time clears the pickup call but keeps the player queued through reopening',async()=>{
@@ -156,6 +159,7 @@ test('closing time clears the pickup call but keeps the player queued through re
   w.step(2);assert.equal(w.park.court,undefined)
   w.step(98);assert(w.park.court)
   assert.equal(w.park.queue.people().filter(id=>id==='player').length,1)
+  assert.equal(w.park.queue.ahead('player'),0)
 })
 test('saving during a pickup call preserves one place without changing the live queue',async()=>{
   const w=await world()
@@ -170,6 +174,7 @@ test('saving during a pickup call preserves one place without changing the live 
   assert.deepEqual(groups,[['player'],...before.groups])
   const again=await world(saved)
   assert.equal(again.park.queue.people().filter(id=>id==='player').length,1)
+  assert.equal(again.park.queue.ahead('player'),0)
 })
 test('a reload keeps the queue, and stopping leaves nothing behind',async()=>{
   const w=await world()
