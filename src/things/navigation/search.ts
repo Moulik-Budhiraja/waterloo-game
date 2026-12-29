@@ -11,8 +11,15 @@ export type Window={start:number,duration:number,period:number,unknownWait:boole
 export type Windows=Record<string,Window>
 export function windowWait(w:Window,arrival:number){
  const start=Math.max(arrival,w.notBefore??arrival),t=start-w.start
- const phase=t-Math.floor(t/w.period)*w.period
- return start-arrival+(phase>=w.duration?w.period-phase:0)
+ if(w.duration>=w.period)return start-arrival
+ const cycle=Math.floor(t/w.period)
+ const close=w.start+cycle*w.period+w.duration,next=w.start+(cycle+1)*w.period
+ // Compare absolute boundaries: subtracting the origin can round a cutoff
+ // back into the open interval, or put an opening in the previous cycle.
+ // Allow for rounded time inputs, the cycle product and both additions.
+ // Include the product's scale even when an earlier cycle cancels the origin.
+ const roundoff=4*Number.EPSILON*Math.max(Math.abs(start),Math.abs(w.start),Math.abs(cycle*w.period))
+ return close-start>roundoff||next-start<=roundoff?start-arrival:next-arrival
 }
 export function gateCost(e:Edge,previous:string|undefined,arrival:number,overrides:string[],windows:Windows){
  let wait=Math.max(0,(e.opens??arrival)-arrival)
