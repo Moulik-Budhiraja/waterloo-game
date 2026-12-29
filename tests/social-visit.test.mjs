@@ -4,6 +4,7 @@ import {createResidents} from '../src/things/resident-model/index.ts'
 import {createStore} from '../src/things/save-state/store.ts'
 import {Crowd} from '../src/crowd.ts'
 import {Bounds} from '../src/physics.ts'
+import {Traffic} from '../src/traffic.ts'
 import {Navigation} from '../src/things/navigation/index.ts'
 import {search} from '../src/things/navigation/search.ts'
 import navigation from '../src/things/navigation/thing.ts'
@@ -558,15 +559,17 @@ function countSearches(t,w){
 }
 function street(t,points=[10,18,26]){
   const w=countSearches(t,world(t)),walls=new Bounds()
+  w.physics.vehicles=walls
   w.physics.blocked=walls.blocked.bind(walls)
   const gated=points.length===4
   w.nav.registerNetwork('walk',{revision:1,edges:points.slice(1).map((x,i)=>({
     id:'edge/'+i,start:0,end:x-points[i],row:i,width:2,kind:'path',surface:'concrete',
     support:'ground',a:[points[i],20],b:[x,20],gate:gated&&i===1?gate:undefined
   }))})
-  if(gated)w.nav.registerGate('junction',gate,()=>({walk:true,conflict:false,exit:true}),
+  const grant={walk:true,conflict:false,exit:true}
+  if(gated)w.nav.registerGate('junction',gate,()=>grant,
     {forecast:()=>({duration:30,start:0,period:30,unknownWait:false})})
-  return {...w,block:x=>walls.line([x,18],[x,22],.4,0,2)}
+  return {...w,grant,block:x=>walls.line([x,18],[x,22],.4,0,2)}
 }
 
 for(const gated of [false,true])for(const leave of [false,true])
@@ -1132,3 +1135,72 @@ test('only a local standing point can be rejected before asking the worker for a
   await w.nav.quote({...walk(guest,10,300),standing:true})
   assert.equal(w.searches(),1)
 })
+
+function stoppedSedan(w){
+  const traffic=new Traffic(w.physics)
+  traffic.playerCar={x:18,y:0,z:20,a:0,body:0}
+  traffic.refreshVehicles(w.player)
+  assert.equal(w.nav.clear([15,20],[22,20],{mode:'walk'}),false)
+  assert.equal(w.nav.clear([15,20],[22,20],{mode:'walk'},false),true)
+  return ()=>w.physics.vehicles.grid.cells.clear()
+}
+
+for(const leg of ['outbound','return'])for(const scenario of ['bypass','brief stop','no bypass','red signal','occupied','already crossing'])
+  test('a stopped sedan on the crossing · '+leg+' · '+scenario,async t=>{
+    const w=scenario==='no bypass'?street(t,[10,15,22,26]):sidewalk(t)
+    const outbound=leg==='outbound',stop=outbound?15:22
+    await w.book()
+    if(!outbound){
+      await w.step(60)
+      await w.advance(end)
+    }
+    if(scenario==='red signal')w.grant.walk=false
+    if(scenario==='occupied'){
+      const other=id+1
+      w.people.pool.push({id:other,person:{group:{},resident:noop}})
+      const h=w.nav.plan(walk(second,stop,outbound?26:10))
+      await h.result
+      const g=w.nav.guide(other,h,0)
+      await w.step(3)
+      assert.equal(h.occupied,gate)
+      w.people.encounters.active.set(other,{id:other,x:g.x,y:0,z:20})
+    }
+    const crossing=scenario==='already crossing'
+    if(crossing){
+      for(let i=0;i<24&&w.nav.available(gate);i++)await w.step()
+      assertCrossing(w,true)
+    }
+    const clear=stoppedSedan(w)
+    if(!crossing){
+      for(let i=0;i<24&&w.body().x!==stop;i++)await w.step()
+      assert.equal(w.body().x,stop)
+    }
+    const before=w.searches()
+    await w.step(18)
+    const x=w.body().x
+    if(crossing)assert.ok(outbound?x>stop&&x<17:x<stop&&x>19)
+    else assert.equal(x,stop)
+    assertCrossing(w,crossing||scenario==='occupied')
+    assert.equal(w.searches(),before)
+    if(scenario==='bypass'){
+      await w.step(28)
+      assert.equal(w.searches()-before,1)
+      assert.ok(w.body().z<20)
+      assertCrossing(w,false)
+    }else{
+      if(scenario!=='brief stop'){
+        await w.step(80)
+        assert.equal(w.body().x,x)
+        assert.equal(w.searches()-before,scenario==='no bypass'?4:0)
+        assertCrossing(w,crossing||scenario==='occupied')
+      }
+      w.grant.walk=true
+      w.people.encounters.active.clear()
+      clear()
+    }
+    await w.step(110)
+    assertCrossing(w,false)
+    assert.equal(w.nav.stats().handles,0)
+    if(outbound)assert.equal(w.seat().status,'kept')
+    else assert.equal(w.body().x,10)
+  })

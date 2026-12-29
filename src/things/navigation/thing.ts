@@ -3,7 +3,7 @@ import type {WorldStreaming} from '../world-streaming/index.ts'
 import type {Crowd,Guidance} from '../../crowd.ts'
 import {Navigation,type Handle,type Request,type Gate} from './index.ts'
 import {Bounds} from '../../physics.ts'
-import {distance,mix,point,fits} from './search.ts'
+import {distance,mix,point,fits,type Edge,type Point} from './search.ts'
 
 import type {Traffic} from '../../traffic.ts'
 export const navigationTraffic=new WeakMap<Crowd,Traffic>()
@@ -47,6 +47,12 @@ function controller(ctx:Context,nav:Navigation){
   if(ctx.people.guidance.get(id)===walk.g)ctx.people.guidance.delete(id)
  }
  const resident=(id:number)=>ctx.people.selected.find(r=>r.id===id)
+ function waitForTraffic(walk:Walk,edge:Edge,a:Point,b:Point,time:number){
+  walk.searchAt??=time+5
+  if(walk.searching||time<walk.searchAt)return
+  walk.searching=true;walk.searchAt=time+5
+  void nav.detour(walk.handle,edge,mix(a,b,.5)).finally(()=>{walk.searching=false})
+ }
  function step(dt:number,time:number,tick:number){
   for(const [id,walk] of returning){
    const {g,request,signal}=walk
@@ -98,7 +104,7 @@ function controller(ctx:Context,nav:Navigation){
    if(home&&ctx.people.hold===id&&!h.phase)continue
    let remaining=dt,part=0
    while(remaining>1e-10){
-    const {edge,lift}=nav.next(h,h.pose,time)
+    const {edge,lift,traffic}=nav.next(h,h.pose,time)
     if(lift){
      const phase=h.phase==='call'?'board':h.phase==='board'?'destination':h.phase==='destination'?'exit':'call'
      const q={time,tick,generation:h.generation,revision:h.revision}
@@ -109,18 +115,16 @@ function controller(ctx:Context,nav:Navigation){
      })
      break
     }
-    if(!edge)break
+    if(!edge){
+     if(traffic)waitForTraffic(walk,traffic,traffic.a,traffic.b,time)
+     else walk.searchAt=undefined
+     break
+    }
     const a=point(h.pose),d=distance(a,edge.b),speed=Math.min(h.request.profile.pace??1.33,edge.limit??Infinity)
     const length=Math.min(d,speed*remaining),b=length===d?edge.b:mix(a,edge.b,length/d)
     if(!nav.clearSection(edge,a,b,h.request.profile)){
      if(!nav.clearSection(edge,a,b,h.request.profile,false))nav.obstructed(h)
-     else{
-      walk.searchAt??=time+5
-      if(!walk.searching&&time>=walk.searchAt){
-       walk.searching=true;walk.searchAt=time+5
-       void nav.detour(h,edge,mix(a,b,.5)).finally(()=>{walk.searching=false})
-      }
-     }
+     else waitForTraffic(walk,edge,a,b,time)
      break
     }
     walk.searchAt=undefined

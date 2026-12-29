@@ -340,7 +340,7 @@ export class Navigation{
  }
  obstructed(h:Handle){if(h.status==='ready')this.invalidate(h,'blocked movement')}
  async detour(h:Handle,edge:Edge,at:Point){
-  if(h.occupied||h.status!=='ready'||h.phase)return
+  if(h.occupied||edge.gate&&!this.available(edge.gate)||h.status!=='ready'||h.phase)return
   const {pose,route,abort}=h
   const profile={...h.request.profile,avoid:{edge:edge.id,at}}
   // Keep the accepted route live while looking for another way. An empty
@@ -405,8 +405,16 @@ export class Navigation{
    if(grant?.denied||grant?.available===false||grant?.access&&!p.grants?.includes(grant.access)){this.invalidate(h,"denied");return {action:"replan"}}
    if(e.kind==="lift"&&h.phase&&(grant?.full||grant?.ready===false))return {action:"wait"}
    const green=!e.signal||trafficLight(time,...e.signal)==='green'
-   if(!this.available(e.gate)||!(grant?grant.walk&&!grant.conflict&&grant.exit:green)||
-    !h.route!.sections.slice(h.index).filter(s=>s.gate===e.gate).every(s=>this.clearSection(s,s.a,s.b,p)))return {action:'wait'}
+   if(!this.available(e.gate)||!(grant?grant.walk&&!grant.conflict&&grant.exit:green))return {action:'wait'}
+   const crossing=h.route!.sections.slice(h.index).filter(s=>s.gate===e.gate)
+   const blocked=crossing.find(s=>!this.clearSection(s,s.a,s.b,p))
+   if(blocked){
+    // Report the obstructed section without granting entry, even when
+    // the vehicle is beyond the first segment of the crossing.
+    if(p.mode==='walk'&&!blocked.room&&crossing.every(s=>this.clearSection(s,s.a,s.b,p,false)))
+     return {action:'wait',traffic:blocked}
+    return {action:'wait'}
+   }
   }
   if(e.kind==='lift')return {action:'transfer',lift:e}
   return {action:'follow',target:e.b,edge:e}
