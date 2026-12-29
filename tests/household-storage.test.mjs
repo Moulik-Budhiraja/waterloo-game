@@ -26,7 +26,7 @@ async function load(t,raw,denied=false){
   Object.defineProperty(globalThis,'localStorage',{configurable:true,value:store})
   globalThis.window=window
   const town={people:Array.from({length:4},(_,i)=>({id:'p000'+(i+1),name:'Cast'+i})),households:[{id:'h0001',incomeBand:1}]}
-  const homes=await neighbours(new Scene(),{},{elapsed:1},{},{},{},local,{},{state:{data:{cash:12}}},town)
+  const homes=await neighbours(new Scene(),{},{elapsed:1},{},{},{},local,{},{state:{data:{cash:12}},allows:()=>false},town)
   return {homes,data,hide:()=>window.dispatchEvent(new Event('pagehide'))}
 }
 
@@ -89,4 +89,44 @@ test('a failed backup preserves the damaged original until a retry can save both
   assert.equal(homes.save(),true)
   assert.equal(data.get(key+'.invalid'),'{')
   assert.equal(JSON.parse(data.get(key)).revision,1)
+})
+
+test('a conflicting tab can dismiss the save warning and resume play without overwriting progress',async t=>{
+  const {homes,data}=await load(t,JSON.stringify(start(local)))
+  const newer=JSON.stringify({...start(local),phase:'delivered',revision:11})
+  data.set(key,newer)
+  assert.equal(homes.save(),false)
+  assert.match(homes.offer()[1],/another tab/)
+  assert.equal(homes.act(),true)
+  assert.equal(homes.offer(),undefined)
+  assert.equal(homes.save(),false)
+  assert.equal(homes.offer(),undefined)
+  assert.equal(data.get(key),newer)
+})
+
+test('unavailable storage does not trap every interaction behind an endless retry',async t=>{
+  const {homes,data}=await load(t,null)
+  const write=localStorage.setItem
+  localStorage.setItem=()=>{throw Error('quota')}
+  assert.equal(homes.save(),false)
+  assert.equal(homes.offer()[1],'Retry saving the book pickup')
+  assert.equal(homes.act(),true)
+  assert.match(homes.offer()[1],/Continue without saving/)
+  assert.equal(homes.act(),true)
+  assert.equal(homes.offer(),undefined)
+  assert.equal(data.size,0)
+  localStorage.setItem=write
+  assert.equal(homes.save(),true)
+  assert.equal(JSON.parse(data.get(key)).phase,'planned')
+})
+
+test('an ordinary retry still saves after storage comes back',async t=>{
+  const {homes,data}=await load(t,null)
+  const write=localStorage.setItem
+  localStorage.setItem=()=>{throw Error('quota')}
+  assert.equal(homes.save(),false)
+  localStorage.setItem=write
+  assert.equal(homes.act(),true)
+  assert.equal(homes.offer(),undefined)
+  assert.equal(JSON.parse(data.get(key)).phase,'planned')
 })

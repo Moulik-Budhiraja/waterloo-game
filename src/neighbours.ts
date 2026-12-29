@@ -56,13 +56,17 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
   const floor=(x:number,z:number)=>phys.height(x,z)
 
   let last=-1,lastSaved=-1,failed=false,preview=false,visible=0
+  let retried=false,dismissed=false
   const guard:{projectGrip?:(holder:Person)=>boolean,property?:()=>boolean,canSave:()=>boolean,resident?:(line?:string)=>Save['phase'],mood?:(actor:Person,moving:number)=>void}={canSave:()=>true}
   function save(){
     if(guard.property&&!guard.property())return false
     guard.resident?.()
     if(!guard.canSave())return false
-    if(!progress.save(s)){failed=true;return false}
-    last=s.revision;lastSaved=p.elapsed;failed=false;return true
+    const ok=progress.save(s)
+    if(ok)retried=dismissed=false
+    failed=!ok&&!dismissed
+    if(!failed){last=s.revision;lastSaved=p.elapsed}
+    return ok
   }
   window.addEventListener('pagehide',save)
   function near(q:Point,r:number){
@@ -148,7 +152,8 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
     return item&&[item[0],english(item[1])]
   }
   function offerText():[string,Reference]|undefined{
-    if(failed)return ['save',fixed('interaction.house.save')]
+    if(failed)return ['save',fixed(progress.conflict&&progress.loaded?'interaction.house.conflict':
+      progress.conflict||retried?'interaction.house.unsaved':'interaction.house.save')]
     if(preview||!free()||motion)return
     const phase=guard.resident?.()??s.phase
     if(phase==='agreed'&&s.ground&&reachable(s.ground))return ['pickup',fixed('interaction.house.pick')]
@@ -172,7 +177,12 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
     if(!o)return false
     const k=o[0]
     if(k==='hello')greet()
-    if(k==='save')save()
+    if(k==='save'){
+      // Keep checking on later checkpoints in case storage becomes available.
+      if(progress.conflict||retried){dismissed=true;failed=false}
+      else retried=true
+      save()
+    }
     if(k==='pickup'||k==='return'||k==='drop'){
       const point=k==='pickup'?s.ground:landing(k==='drop'?porch:nora)
       if(point){

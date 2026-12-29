@@ -7,9 +7,11 @@ export function localProgress<T>(key:string,read:(value:unknown)=>T|undefined){
     if(saved!==null)loaded=read(JSON.parse(saved))
   }catch{ /* An unread slot can only be written once confirmed empty. */ }
   let damaged=loaded===undefined&&saved!==null
-  return {loaded,save(state:T){
+  let conflict=false
+  return {loaded,get conflict(){return conflict},save(state:T){
     try{
-      if(localStorage.getItem(key)!==saved)return false
+      conflict=localStorage.getItem(key)!==saved
+      if(conflict)return false
       if(damaged&&saved!==null)localStorage.setItem(key+'.invalid',saved)
       const raw=JSON.stringify(state)
       localStorage.setItem(key,raw)
