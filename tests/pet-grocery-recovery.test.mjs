@@ -64,10 +64,10 @@ function game(t,economy=true){
       assert.equal(walk.s.phase,'covered')
       assert.ok(walk.s.missed)
     }
-    function check(count){
+    function check(count,historyCount=count){
       const {s}=walk
       assert.equal(city.data.cash,45-count*6.5)
-      assert.equal(city.data.historyText?.filter(row=>row?.field.key==='pet-walk.history.groceries-for-mina').length??0,count)
+      assert.equal(city.data.historyText?.filter(row=>row?.field.key==='pet-walk.history.groceries-for-mina').length??0,historyCount)
       assert.equal(s.money.player,4500-count*650)
       assert.equal(s.money.grocer,count*650)
       assert.equal(s.inventory.groceries,count)
@@ -219,5 +219,47 @@ test('two consecutive missed walks recover different payments without a retry',t
   back.check(2)
   assert.equal(back.walk.s.repairFor,1)
   load().check(2)
+  load().check(2)
+})
+
+test('startup matches the old transfer after its city history line has rolled off',t=>{
+  const {load,block}=game(t)
+  const first=load()
+  first.miss()
+  block(k=>k===care)
+  previousPurchase(first)
+  block()
+  for(let n=0;n<10;n++)first.city.record('Other activity '+n)
+  const back=load()
+  assert.ok(back.city.data.history.every(line=>line.startsWith('Other activity')))
+  assert.ok(back.walk.restoreGroceries())
+  back.walk.save()
+  assert.equal(back.walk.restoreGroceries(),false)
+  const done=load()
+  assert.equal(done.walk.restoreGroceries(),false)
+  done.check(1,0)
+  assert.ok(done.city.data.history.every(line=>line.startsWith('Other activity')))
+})
+
+for(const economy of [true,false])test(`refusal on walk two retains the first receipt (${economy?'wallet':'cash'})`,t=>{
+  const {load,block}=game(t,economy)
+  const w=load()
+  w.miss()
+  w.act('groceries')
+  const receipt=w.city.data.groceryReceipt
+  nextWalk(w)
+  const post=w.city.money?.post
+  if(economy)w.city.money.post=()=>false
+  else block(k=>k===cityKey)
+  w.act('groceries')
+  assert.equal(w.city.data.groceryReceipt,receipt)
+  w.check(1)
+  assert.equal(w.walk.s.repairFor,0)
+  if(economy)w.city.money.post=post
+  block()
+  assert.ok(w.city.save())
+  const back=load()
+  back.check(1)
+  back.act('groceries')
   load().check(2)
 })
