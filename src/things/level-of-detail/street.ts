@@ -15,11 +15,11 @@ import type {View} from './policy.ts'
 
 export type Sources={arch:Architecture,woods:Woods,site:CampusProps,terrain:Terrain,grass:{mesh:Mesh}}
 export class Street{
-  records=new Map<string,{part:Part,node:Object3D,remove:()=>void}>()
+  records=new Map<string,{part:Part,node:Object3D,seen:number,remove:()=>void}>()
   entrance?:Vector3[]
   private panes=new Map<Layout,()=>void>()
   private tiles=new Map<string,ReturnType<typeof tile>>()
-  private seen=new Set<string>()
+  private frame=0
   private sources?:Sources
   private seam?:{west:Mesh,east:Mesh,a:number[][],b:number[][],valid:boolean}
   force?:string
@@ -33,9 +33,11 @@ export class Street{
   }
   private bind(owner:string,id:string,node:Object3D,x:number,z:number,part='body'){
     const label=owner+'/'+id+'/'+part
-    this.seen.add(label)
     const old=this.records.get(label)
-    if(old?.node===node&&old.part.area===key(x,z))return old.part
+    if(old?.node===node&&old.part.area===key(x,z)){
+      old.seen=this.frame
+      return old.part
+    }
     old?.remove()
     const bounds=owner==='tree'||owner==='person'?new Box3():new Box3().setFromObject(node)
     let draws=0,triangles=0
@@ -49,7 +51,7 @@ export class Street{
       transform:node.matrixWorld,bindings:node,passes:['eye','shadow','reflection'],batch:label,
       levels:[{level:0,triangles,draws,bytes:0,missing:0,limit:Infinity,proof:()=>true}],apply:()=>{}}
     const off=this.service.registerPart(record)
-    this.records.set(label,{part:record,node,remove:()=>{
+    this.records.set(label,{part:record,node,seen:this.frame,remove:()=>{
       off()
       if(owner==='ground'){this.tiles.get(id)?.dispose();this.tiles.delete(id)}
     }})
@@ -88,7 +90,9 @@ export class Street{
       this.sources=s
       arch.detailAt=woods.detailAt=site.detailAt=district
     }
-    this.seen.clear()
+    // Mark the existing records in place. These maps cover the streamed
+    // area, so avoid building a set and allocating entry pairs every draw.
+    this.frame++
     for(const [l,off] of this.panes){
       if(!arch.live.has(l)){
         off();this.panes.delete(l)
@@ -97,18 +101,24 @@ export class Street{
       }
       rooms.detailRooms.delete(l)
     }
-    for(const [l,m] of arch.live)if(district(...l.origin)||l.b.ref==='PSE'){
-      this.bind('building',String(l.b.id),m.group,...l.origin)
+    arch.live.forEach((m,l)=>{
+      const x=l.origin[0],z=l.origin[1]
+      if(!district(x,z)&&l.b.ref!=='PSE')return
+      this.bind('building',String(l.b.id),m.group,x,z)
       if(l.b.ref==='PSE'&&!this.panes.has(l))this.opening(l)
-    }
+    })
     this.service.visibleRooms(view)
-    for(const [l,r] of rooms.live)if(rooms.detailRooms.has(l)){
-      this.bind('room',String(l.b.id),r.group,...l.origin,String(r.level))
-      const light=this.bind('lighting',String(l.b.id),r.group,...l.origin,String(r.level))
+    rooms.live.forEach((r,l)=>{
+      if(!rooms.detailRooms.has(l))return
+      const x=l.origin[0],z=l.origin[1]
+      this.bind('room',String(l.b.id),r.group,x,z,String(r.level))
+      const light=this.bind('lighting',String(l.b.id),r.group,x,z,String(r.level))
       light.bindings=this.ctx.gfx.lights.maps.get(l.b.id+'_'+r.level)
       light.levels[0].draws=light.levels[0].triangles=0
-    }
-    for(const [id,c] of site.cells)if(c.obj&&district(c.x,c.z))this.bind('prop',String(id),c.obj,c.x,c.z)
+    })
+    site.cells.forEach((c,id)=>{
+      if(c.obj&&district(c.x,c.z))this.bind('prop',String(id),c.obj,c.x,c.z)
+    })
     this.extras.update(this.ctx.player.elapsed)
     for(const [id,{person,row}] of this.extras.live){
       const p=this.bind('person',String(id),person.group,row.x,row.z)
@@ -161,7 +171,9 @@ export class Street{
       const span=t.update()
       p.levels[1].triangles=span?span.count/3:p.levels[0].triangles
     }
-    for(const [id,r] of this.records)if(!this.seen.has(id)){r.remove();this.records.delete(id)}
+    this.records.forEach((r,id)=>{
+      if(r.seen!==this.frame){r.remove();this.records.delete(id)}
+    })
   }
   dispose(){
     if(this.sources){
