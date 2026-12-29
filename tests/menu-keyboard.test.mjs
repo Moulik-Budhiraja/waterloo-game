@@ -120,3 +120,36 @@ test('phone shortcuts accept keypad digits without repeating a selection',t=>{
   press('Digit1','1')
   assert.deepEqual(selections,[2,1])
 })
+
+test('dismissing a lift on touch without a click cannot suppress later mouse drags',t=>{
+  const {hud,overlay,full}=menu(t)
+  overlay.hidden=true
+  const lift=hud.lift
+  lift.close=()=>{lift.visible=false;lift.changed('close')}
+  function pointer(type,id,pointerType){
+    const event=Object.assign(new Event(type,{cancelable:true}),{pointerId:id,pointerType})
+    Object.defineProperty(event,'target',{value:full})
+    window.dispatchEvent(event)
+    return event
+  }
+  let moves=0
+  window.addEventListener('mousemove',()=>moves++)
+  const drag=()=>window.dispatchEvent(Object.assign(new Event('mousemove'),{buttons:1}))
+  lift.visible=true
+  pointer('pointerdown',7,'touch')
+  assert.equal(lift.visible,false)
+  assert.equal(pointer('pointerup',7,'touch').defaultPrevented,true)
+  // A touch gesture can end without producing any compatibility click.
+  pointer('pointerdown',1,'mouse')
+  drag()
+  assert.equal(moves,1)
+  pointer('pointerup',1,'mouse')
+  lift.visible=true
+  pointer('pointerdown',1,'mouse')
+  drag()
+  assert.equal(moves,1)
+  pointer('pointerup',1,'mouse')
+  pointer('pointerdown',1,'mouse')
+  drag()
+  assert.equal(moves,2)
+})

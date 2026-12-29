@@ -116,11 +116,13 @@ export default {
     }
     const presses=new Map<number,{button:HTMLElement,revision:number,released:boolean}>()
     const dismissed=new Set<number>()
+    let dismissingMouse:number|undefined
     let space:HTMLButtonElement|undefined
     const cancelSpace=()=>{space?.classList.remove('ui-held');space=undefined}
     const clear=()=>{
       controls.arbitration?.cancel('ui')
       cancelSpace()
+      dismissingMouse=undefined
       presses.clear()
       controls.clear()
     }
@@ -565,8 +567,10 @@ export default {
       log(e)
       if(device!==e.pointerType){device=e.pointerType;emit('device')}
       dismissed.delete(e.pointerId)
+      if(e.pointerType==='mouse')dismissingMouse=undefined
       presses.delete(e.pointerId)
       if(lift.visible&&!dialog.contains(e.target as Node)){
+        if(e.pointerType==='mouse')dismissingMouse=e.pointerId
         eat(e);dismissed.add(e.pointerId);dismissLift();return
       }
       const button=target(e)
@@ -575,13 +579,17 @@ export default {
     },opts)
     window.addEventListener('pointerup',e=>{
       log(e)
+      if(dismissingMouse===e.pointerId)dismissingMouse=undefined
       if(dismissed.has(e.pointerId)){eat(e);return}
       const press=presses.get(e.pointerId)
       if(!press)return
       press.released=press.button.contains(document.elementFromPoint(e.clientX,e.clientY))
     },opts)
     for(const type of ['pointercancel','lostpointercapture'] as const)window.addEventListener(type,e=>{
-      if(type==='pointercancel')dismissed.delete(e.pointerId)
+      if(type==='pointercancel'){
+        dismissed.delete(e.pointerId)
+        if(dismissingMouse===e.pointerId)dismissingMouse=undefined
+      }
       const p=presses.get(e.pointerId)
       if(p&&(type==='pointercancel'||!p.released)){presses.delete(e.pointerId);emit('cancel')}
     },opts)
@@ -613,7 +621,8 @@ export default {
     window.addEventListener('scroll',e=>{if(panel?.contains(e.target as Node))presses.clear()},opts)
     dialog.addEventListener('scroll',()=>presses.clear(),{signal})
     window.addEventListener('mousemove',e=>{
-      if(dismissed.size&&e.buttons)e.stopImmediatePropagation()
+      // The click guard can outlive a touch that produced no click.
+      if(dismissingMouse!==undefined&&e.buttons)e.stopImmediatePropagation()
     },opts)
     window.addEventListener('blur',clear,{signal})
     window.addEventListener('pagehide',clear,{signal})
