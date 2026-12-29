@@ -52,10 +52,13 @@ function movePart(part:Part,to:BayMove){
   if(part.last&&to.local)part.last={...part.last,point:to.local(part.last.point)}
 }
 function moveReceipt(cursor:Cursor,targets:ReadonlyMap<string,BayMove|undefined>){
-  if(!cursor.receipt.changes.some(c=>targets.get(c.target)))return
-  // A retry may already have frozen this snapshot. Keep the original terms
-  // for duplicate detection, changing only the returned identities and offsets.
+  if(!cursor.receipt.changes.some(c=>targets.has(c.target)))return
+  // Keep the original terms and serial for duplicate detection, even for a
+  // batch whose only change was set aside. Never report it on a reused key.
   const receipt=structuredClone(cursor.receipt)
+  const retained=({target}:{target:string})=>!targets.has(target)||targets.get(target)!==undefined
+  receipt.changes=receipt.changes.filter(retained)
+  receipt.results=receipt.results.filter(retained)
   for(const c of receipt.changes){
     const to=targets.get(c.target)
     if(!to||!('crossed' in c))continue
@@ -352,7 +355,8 @@ export class DamageModel{
   restoreBasement(rows:ReturnType<typeof interior>){
     this.guard()
     if(this.slcBays)return
-    const targets=basementMoves(rows,this.parts,this.exposures.save())
+    const exposures=this.exposures.save()
+    const targets=basementMoves(rows,this.parts,exposures)
     // Vacate all moving keys first. Adjacent bays may both need to move.
     const moving=new Map<string,Part>()
     for(const key of targets.keys()){
@@ -369,6 +373,10 @@ export class DamageModel{
         this.parts.set(to.key,part)
       }
     }
+    // A losing timer belongs to the displaced record. Combining fractions
+    // could double-count the same fire or transfer it to a different wall.
+    for(const e of exposures)if(targets.has(e.target)&&!targets.get(e.target))
+      console.warn('Discarded exposure for unmatched saved damage part',e.target,e.cause,e.remainder)
     this.exposures.retarget(targets)
     if(targets.size)for(const cursor of this.cursors.values())moveReceipt(cursor,targets)
     this.slcBays=2

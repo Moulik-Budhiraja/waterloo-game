@@ -429,6 +429,127 @@ test('a long Bike Centre hit forces the neighbouring short breach onto its only 
   }
 })
 
+// Give each bay its own producer, pending fire timer and retry cursor.
+function contestedBays(hits){
+  const m=new DamageModel()
+  for(const [n,count,point=[0,1,0],time=0] of hits){
+    const target=bay(n),producer='hit/'+n
+    m.registerPart({key:target,owner:'room',profile:'drywall',kind:'wall',source:'legacy/1',removable:true})
+    m.bindOwner(producer)
+    for(let serial=1;serial<=count;serial++){
+      const event=producer+'/'+serial
+      const r=m.applyBatch([{target,producer,serial,event,actor:'player',incident:event,revision:serial-1,
+        cause:'fist',point,normal:[1,0,0],zone:'rightArm',time}])
+      assert.equal(r.status,'accepted')
+    }
+  }
+  const data=m.save()
+  data.exposures=hits.map(([n])=>({target:bay(n),cause:'fire',remainder:n,sources:[['hit/'+n,10]]}))
+  return data
+}
+function* orders(rows){
+  if(!rows.length)yield []
+  for(const r of rows)for(const rest of orders(rows.filter(p=>p!==r)))yield [r,...rest]
+}
+async function checkConflict(t,hits,loser,from,to){
+  const warn=t.mock.method(console,'warn',()=>{}),saved=contestedBays(hits)
+  const lost=saved.parts.find(p=>p.key===bay(loser))
+  // Vary each collection independently of the other two.
+  for(const parts of orders(saved.parts)){
+    const byKey=p=>saved.parts.indexOf(p)
+    const exposures=parts.map(p=>saved.exposures[byKey(p)]).reverse()
+    const receipts=parts.map(p=>saved.receipts[byKey(p)])
+    receipts.push(receipts.shift())
+    const f=await basement({...saved,parts,exposures,receipts})
+    for(const [n,count] of hits){
+      const target=n===from?to:n
+      if(n===loser)continue
+      assert.equal(f.read(target).cp,Math.max(0,100-count*40))
+      assert.equal(!!f.wall(target).breached,count===3)
+    }
+    const data=f.model.save()
+    assert.deepEqual(data.unmatched,[lost])
+    assert.deepEqual(new Map(data.exposures.map(e=>[e.target,e.remainder])),
+      new Map(hits.filter(([n])=>n!==loser).map(([n])=>[bay(n===from?to:n),n])))
+    assert.ok(warn.mock.calls.some(c=>c.arguments[0].includes('exposure')&&c.arguments.includes(lost.key)))
+    for(const c of receipts){
+      f.model.bindOwner(c.producer)
+      const batch=JSON.parse(c.terms),key=batch[0].target
+      const expected=key===lost.key?[]:[key===bay(from)?bay(to):key]
+      const retry=f.model.applyBatch(batch)
+      assert.equal(retry.status,'accepted')
+      assert.deepEqual(retry.changes.map(c=>c.target),expected)
+      assert.deepEqual(retry.results.map(r=>r.contact.target),expected)
+      assert.equal(f.model.next(c.producer),c.serial+1)
+    }
+    assert.deepEqual(f.save(),data)
+    const again=await basement(data)
+    assert.deepEqual(again.save(),data)
+    warn.mock.resetCalls()
+  }
+}
+
+test('a blocked Bike Centre shift keeps the existing breach and contests only the destination',async t=>{
+  const short=[-1.214311,1.6,-.286696],near=[-1.311179,1.6,-.315729],long=[-5.180980,1.6,-1.475571]
+  await checkConflict(t,[[91,3,short],[92,2,near],[90,1,long],[93,1,long]],93,92,92)
+})
+
+test('two definite landing claims keep the breach regardless of save order',async t=>{
+  await checkConflict(t,[[26,1,[6.125547,1.6,1.926189]],[27,3,[.280845,1.6,.007974]]],26,27,'ring-landing')
+})
+
+// 27 is fixed. Origin hits on following bays can stay or move one bay
+// earlier, but the final midpoint hit fits only the preceding wall.
+for(const [length,point] of [[1,[3.82,1,1.175]],[3,[3.28,1,1.085]]]){
+  test('a blocked run of '+length+' ambiguous bays keeps the more damaged incoming claim',async t=>{
+    const end=27+length
+    const hits=[[27,1,[.245,1,-.855]],...Array.from({length},(_,i)=>[28+i,1]),[end+1,3,point]]
+    await checkConflict(t,hits,end,end+1,end)
+  })
+}
+
+test('an adjacent free run can use a bay vacated by a blocked claim',async t=>{
+  t.mock.method(console,'warn',()=>{})
+  const saved=contestedBays([[27,1,[.245,1,-.855]],[28,3],[29,1,[3.82,1,1.175]],[30,3],[31,2,[3.28,1,1.085]]])
+  for(const parts of [saved.parts,saved.parts.toReversed()]){
+    const f=await basement({...saved,parts})
+    assert.deepEqual([27,28,29,30,31].map(n=>f.read(n).cp),[60,0,0,20,100])
+    assert.deepEqual(f.save().unmatched,[saved.parts[2]])
+  }
+})
+
+test('equal damage on the landing prefers the latest contact and then the lower source key',async t=>{
+  t.mock.method(console,'warn',()=>{})
+  for(const [time,winner] of [[3,27],[2,26],[1,26]]){
+    const saved=contestedBays([[26,1,[6.125547,1.6,1.926189],2],[27,1,[.280845,1.6,.007974],time]])
+    for(const parts of [saved.parts,saved.parts.toReversed()]){
+      const f=await basement({...saved,parts})
+      assert.equal(f.read('ring-landing').last.event,'hit/'+winner+'/1')
+      const data=f.save()
+      assert.equal(data.unmatched[0].key,bay(winner===26?27:26))
+      assert.deepEqual(data.exposures.map(e=>e.remainder),[winner])
+    }
+  }
+})
+
+test('a retry with both claims keeps the winning change and never repeats the losing hit',async t=>{
+  t.mock.method(console,'warn',()=>{})
+  const m=new DamageModel(basementSave([144,'wood'],[145,'wood']))
+  m.bindOwner('crew')
+  const batch=[144,145,145].map((n,i)=>({producer:'crew',actor:'player',serial:i+1,incident:'old',
+    event:'hit/'+i,cause:'fist',target:bay(n),revision:1,point:[0,1,0],normal:[1,0,0],zone:'torso',time:0}))
+  assert.equal(m.applyBatch(batch).status,'accepted')
+  const f=await basement(m.save(),model=>model.applyBatch(batch))
+  const receipt=f.model.applyBatch(batch)
+  assert.deepEqual(receipt.changes.map(c=>c.target),[bay(144)])
+  assert.deepEqual(receipt.results.map(r=>r.event),['hit/1','hit/2'])
+  assert.deepEqual(receipt.changes[0].after,f.read(144))
+  assert.equal(f.read(144).cp,40)
+  const data=f.save(),again=await basement(data)
+  assert.deepEqual(again.model.applyBatch(batch),receipt)
+  assert.deepEqual(again.save(),data)
+})
+
 for(const early of [false,true])test('fire progress follows adjacent SLC parts when confirmed '+(early?'before':'after')+' the visit',async()=>{
   const saved=basementSave([144,'drywall'],[145,'wood'])
   saved.exposures=[{target:bay(144),cause:'fire',sources:[['crew',10]],remainder:999},

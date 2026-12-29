@@ -63,10 +63,15 @@ export function basementMoves(rows:Bay[],parts:ReadonlyMap<string,Part>,exposure
   // Such targets have an ordinal but no material or contact to disambiguate it.
   const keys=new Set(parts.keys())
   for(const e of exposures)keys.add(e.target)
+  // Resolve competing claims in damage order, then by newest contact and
+  // source key. A timer without a part describes a pristine bay.
+  const claims=[...keys].filter(k=>k.startsWith(prefix)).sort((a,b)=>{
+    const x=parts.get(a),y=parts.get(b)
+    return (x?.cp??100)-(y?.cp??100)||(y?.last?.time??-1)-(x?.last?.time??-1)||(a<b?-1:a>b?1:0)
+  })
   const moves=new Map<string,BayMove|undefined>(),alternatives=new Map<string,BayMove>()
   const landing=original.get(prefix+'ring-landing')
-  for(const key of keys){
-    if(!key.startsWith(prefix))continue
+  for(const key of claims){
     const p=parts.get(key),a=original.get(key),b=recent.get(key)
     const stable=a&&(!p||matchesPart(p,a.def)),shifted=b&&(!p||matchesPart(p,{...b.def,key}))
     // The original 26 started at the same point but continued across the
@@ -84,13 +89,28 @@ export function basementMoves(rows:Bay[],parts:ReadonlyMap<string,Part>,exposure
       else if(here===there)alternatives.set(key,{key:b.def.key})
     }
   }
-  // Each alternative is exactly one bay earlier (or the named landing).
-  // A forced move into an ambiguous bay forces its occupant to move too.
-  // Map iterators visit appended moves, so this propagates down the full run.
-  for(const to of moves.values()){
-    if(!to)continue
-    const next=alternatives.get(to.key)
-    if(next)moves.set(to.key,next)
+  // An alternative always points one bay earlier (or to the landing).
+  // Displace a whole run only if it ends in a vacancy. Otherwise the
+  // incoming claim competes with the first occupant and nobody else moves.
+  const forced=new Set<string>()
+  for(const to of moves.values())if(to)forced.add(to.key)
+  for(const start of forced){
+    const run=[]
+    let end=start
+    while(alternatives.has(end)){
+      const to=alternatives.get(end)!
+      run.push({key:end,to})
+      end=to.key
+    }
+    if(forced.has(end)||keys.has(end)&&!moves.has(end))continue
+    for(const {key,to} of run)moves.set(key,to)
+  }
+  const taken=new Set<string>()
+  for(const key of claims){
+    const target=moves.has(key)?moves.get(key)?.key:key
+    if(!target)continue
+    if(taken.has(target))moves.set(key,undefined)
+    else taken.add(target)
   }
   return moves
 }
