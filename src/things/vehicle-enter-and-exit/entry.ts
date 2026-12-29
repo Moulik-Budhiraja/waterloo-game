@@ -23,6 +23,10 @@ import type {TextService} from '../localized-text-system/index.ts'
 import {clear} from '../interaction-arbitration/geometry.ts'
 
 type Choice=NonNullable<ReturnType<Entry['preview']>>
+// v selects a slot on the car, not a world position. Allow 2 cm of chassis settling.
+function sameLanding(a:Choice['landing'],b:Choice['landing']|undefined){
+  return !!b&&a.v===b.v&&Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)<=.02
+}
 type Track=NonNullable<ReturnType<typeof sequence>>
 type Attempt={choice:Choice,track:Track,token:string,authorize:()=>boolean,release:()=>void,age:number,stance?:number,neutral:boolean}
 export class Entry{
@@ -355,6 +359,7 @@ export class Entry{
     const {city,player:p,physics,sound}=this.ctx,{car,sign,id,key,locked}=q
     const fresh=this.preview(car,q.rear)
     if(!fresh||fresh.unsupported||fresh.sign!==sign||fresh.id!==id||fresh.generation!==q.generation||fresh.locked!==locked||fresh.revision!==q.revision)return
+    if(!sameLanding(q.landing,fresh.landing))return
     const token=this.activity.begin('enter',{owner:'transport',target:key})
     if(!token)return
     const driver=!q.rear&&sign<0,role=driver?'driver':'passenger'
@@ -501,6 +506,7 @@ export class Entry{
     if(a.stance===undefined){
       const dx=l.x-p.x,dz=l.z-p.z,d=Math.hypot(dx,dz)
       if(d>.005){
+        if(!sameLanding(l,city.drive.landing(q.sign,car,q.rear?.86:0,q.slide,p.standY,l.v))){this.cancel(true);return true}
         const k=Math.min(1,Math.min(1.93,a.age*12)*dt/d)
         p.assistedStep(physics,dx*k,dz*k,dt,(x,_,z)=>!physics.wet(x,z))
         if(a.age>2.5||this.activity.read().action?.token!==a.token)this.cancel(true)
