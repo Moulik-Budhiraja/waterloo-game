@@ -1567,6 +1567,8 @@ export const messages=[
   message('cycle.status.accept','Cycle feedback',{},'Maya: Yes, please. May I have the helmet?','Maya : Oui, s’il te plaît. Je peux avoir le casque?'),
   message('cycle.status.first','Cycle feedback',{},'Let Maya off first','Laissez d’abord descendre Maya'),
   message('cycle.status.rental','Cycle feedback',{},'Rental unavailable','Location indisponible'),
+  message('cycle.status.rental-debt','Rental refused',{debt:'cents'},'Rental unavailable: {debt} outstanding','Location indisponible : solde dû de {debt}'),
+  message('cycle.status.returned-short','Rental returned with a balance',{paid:'cents',debt:'cents'},'Returned: paid {paid}, {debt} outstanding','Retour : montant payé {paid}, solde dû {debt}'),
   message('cycle.status.declined','Cycle feedback',{},'Sale declined','Vente refusée'),
   message('cycle.status.grip','Cycle feedback',{},'Move beside the right grip','Placez-vous à côté de la poignée droite'),
   message('cycle.status.payment','Cycle feedback',{},'Return payment unavailable','Paiement du retour indisponible'),

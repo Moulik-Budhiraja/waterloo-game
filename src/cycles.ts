@@ -166,7 +166,7 @@ export class Cycles {
   const control=secondary?'cycleExtra':'cycle'
   if(this.note&&this.note!==previous){
    const key=this.note.key
-   if(key==='cycle.status.accept'||key==='cycle.status.need'||key==='cycle.status.returned')
+   if(key==='cycle.status.accept'||key==='cycle.status.need'||key==='cycle.status.returned'||key==='cycle.status.returned-short')
     this.feedback?.('cycles',control,'select')
    else if(key!=='cycle.status.off'&&key!=='cycle.status.recovered')this.feedback?.('cycles',control,'error')
   }else if(!leased&&this.resident.lease)this.feedback?.('cycles',control,'select')
@@ -219,7 +219,8 @@ export class Cycles {
   }
   if(!i&&!r.lease){
    if(secondary)return
-   if(!this.available||r.cents<100||r.debt||this.people().some(a=>Math.abs(a.y-this.p.y)<1.7&&Math.hypot(a.x-v.at.x,a.z-v.at.y)<.75)){this.note=fixed('cycle.status.rental');return}
+   if(r.debt){this.note=ref('cycle.status.rental-debt',{debt:r.debt});return}
+   if(!this.available||r.cents<100||this.people().some(a=>Math.abs(a.y-this.p.y)<1.7&&Math.hypot(a.x-v.at.x,a.z-v.at.y)<.75)){this.note=fixed('cycle.status.rental');return}
    this.available=false;r.lease=true;r.started=this.p.elapsed;return
   }
   if(i&&!r.title){
@@ -237,7 +238,7 @@ export class Cycles {
     }else r.cents=Math.max(0,r.cents-due)
     r.debt=remaining
     this.available=true;r.lease=this.helmet=false
-    this.note=ref('cycle.status.returned',{amount:due})
+    this.note=remaining?ref('cycle.status.returned-short',{paid:due-remaining,debt:remaining}):ref('cycle.status.returned',{amount:due})
    }else if(this.leg===2){
     if(!this.atPump()){this.note=fixed('cycle.status.pump');return}
     if(!this.nozzle){this.delivered=0;this.nozzle=1}
