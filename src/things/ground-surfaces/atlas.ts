@@ -2,7 +2,7 @@ import type {Splits} from './borders.ts'
 import {Grid,type Pt,type Ring,type Rect} from '../../geo.ts'
 import type {Part} from './ring.ts'
 import type {Surfaces} from './index.ts'
-import {grid,type LocalGround} from '../world-streaming/ground.ts'
+import {surveyGrid,type LocalGround} from '../world-streaming/ground.ts'
 import type {WorldStreaming} from '../world-streaming/index.ts'
 
 export const turf:Part={ring:[],code:1,id:'lawn'}
@@ -240,12 +240,10 @@ export async function streamPlans(world:WorldStreaming,index:Surfaces,date:strin
     plan=await loadPlan(manifest,key,signal)
     signal.throwIfAborted()
     if(local.visible&&index.terrain){
-     // Unpublished providers cannot see each other's pending snapshots.
-     // Read the same authenticated halo without touching live grade data.
-     const payload=await world.payload(page.ground,signal)
+     const data=await surveyGrid(world,page,signal)
      signal.throwIfAborted()
      const base=Object.create(index.base!) as LocalGround
-     base.pages=new Map([[key,grid(payload)]])
+     base.pages=new Map([[key,data]])
      build=index.stageTile(key,plan,base)
     }
    }catch(e){reject(e);throw e}
