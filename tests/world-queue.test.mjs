@@ -96,6 +96,86 @@ test('community claims cannot change the queue, read private reviews or approve 
  assert.equal(child.inputs[0].result,'Approved')
  assert.equal((await call('submit',job))[0],409)
 })
+async function boardAccess(t){
+ const state=fresh(),key=await digest('test'),a=identity(t),b=identity(t)
+ const client=file=>async(op,payload={},status=200)=>{
+  const body=JSON.stringify(payload)
+  const auth=file?sign(op,body,file):{authorization:'Bearer test'}
+  const req=new Request('https://test/v1/'+op,{method:'POST',headers:{'content-type':'application/json',...auth},body})
+  const response=await api(req,key,fn=>fn(state))
+  const result=await response.json()
+  assert.equal(response.status,status,op+' '+JSON.stringify(result))
+  return result
+ }
+ const host=client(),keys=[{id:11,key:a.key},{id:12,key:b.key}]
+ await host('roster',{keys})
+ return {state,host,keys,client,writer:client(a.file),other:client(b.file)}
+}
+test('a GitHub maintainer can retry blocked host work and review submissions while claiming as a contributor',async t=>{
+ const {state,host,writer,other}=await boardAccess(t)
+ const id='build-retry',retry={id,stage:'Pending',summary:'Test with the merged fix'}
+ add(state,task(id,[],{pool:'host'}))
+ const [job]=take(state)
+ await host('submit',{...job,stage:'Blocked',summary:'Missing ground'})
+ await writer('review',retry,403)
+ await host('grant',{id:11})
+ assert.deepEqual(await writer('access'),{id:11,role:'maintainer',keys:1})
+ await other('review',{...retry,actor:11,admin:true,role:'maintainer'},403)
+ assert.equal((await writer('inspect',{id})).summary,'Missing ground')
+ assert.equal((await writer('review',retry)).stage,'Pending')
+ await writer('add',{tasks:[task('public',[],{pool:'community'})]})
+ const [claim]=await writer('claim',{worker:'guest'})
+ assert.equal(claim.id,'public')
+ await writer('release',claim)
+ const [submission]=await other('claim',{worker:'other'})
+ await other('submit',{...submission,stage:'Done',summary:'Checked'})
+ assert.equal((await writer('inspect',submission)).summary,'Checked')
+ assert.equal((await writer('review',{id:'public',stage:'Done',summary:'Verified'})).stage,'Done')
+ for(const op of ['roster','grant','revoke','bootstrap','upstream','checkpoint']){
+  await writer(op,{id:12,keys:[],head:'a'.repeat(40)},403)
+ }
+ assert.deepEqual(await other('access',{id:11}),{id:12,role:'contributor',keys:1})
+})
+test('board access follows a current GitHub account across key rotation and can be revoked independently',async t=>{
+ const {state,host,keys,client,writer,other}=await boardAccess(t)
+ const id=11,replacement=identity(t),next=client(replacement.file)
+ await host('grant',{id:99},409)
+ await host('grant',{id:'11'},400)
+ await host('grant',{id})
+ assert.deepEqual(await host('access',{id}),{id,role:'maintainer',keys:1})
+ await host('roster',{keys:[keys[1],{id,key:replacement.key}]})
+ await writer('access',{},403)
+ assert.equal((await next('access')).role,'maintainer')
+ await host('revoke',{id})
+ assert.equal((await next('access')).role,'contributor')
+ await next('add',{tasks:[task('denied')]},403)
+ await host('grant',{id})
+ state.roster.until=0
+ await host('grant',{id:12},409)
+ assert.deepEqual(await host('access',{id}),{id,role:'inactive',keys:0})
+ await next('add',{tasks:[task('stale')]},403)
+ await other('access',{},403)
+ assert.deepEqual(state.tasks,[])
+})
+test('only current maintainers can fetch unpublished review photos by signed path',async t=>{
+ const {state,host,keys}=await boardAccess(t)
+ const member=identity(t),key=await digest('test')
+ await host('roster',{keys:[...keys,{id:11,key:member.key}]})
+ const path='/demo/library/a1.jpg',other='/demo/library/b2.jpg'
+ const photos={get:id=>({version:id==='library'?'a1':'b2',bytes:new Uint8Array([42]),public:false})}
+ const proof=()=>sign('evidence',JSON.stringify({path}),member.file)
+ const get=(url,headers)=>api(new Request('https://test'+url,{headers}),key,fn=>fn(state),photos)
+ assert.equal((await get(path)).status,403)
+ assert.equal((await get(path,proof())).status,403)
+ await host('grant',{id:11})
+ const signed=proof()
+ assert.equal((await get(other,signed)).status,403)
+ assert.equal((await get(path,signed)).headers.get('content-type'),'image/jpeg')
+ assert.equal((await get(path,signed)).status,409)
+ await host('revoke',{id:11})
+ assert.equal((await get(path,proof())).status,403)
+ assert.equal((await get(other,{authorization:'Bearer test'})).status,200)
+})
 test('T3 offers fill free slots, respect pools, and only unlock a completed join',()=>{
  const s=fresh(),n=limit+2,a=i=>'a'+i
  add(s,task('join',[a(0),a(n-1)]),...Array.from({length:n},(_,i)=>task(a(i))),task('community',[],{pool:'community'}),task('host',[],{pool:'host',model:'opus',role:'plan'}))

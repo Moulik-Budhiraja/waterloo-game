@@ -48,7 +48,11 @@ Tasks created before the wishlist keep their old behaviour: failed host checks p
 
 ## Maintain the queue
 
-The maintainer sets `WORLD_KEY_FILE` to the path of the board key. Pipe a JSON array into `npm run -s world -- add`. Tasks can refer to later entries in that batch. A duplicate ID, unknown prerequisite or cycle rejects the entire batch.
+Run `npm run -s world -- access` to check your board role with your GitHub SSH key. A board maintainer can manage tasks and review submissions. To retry a blocked task, pipe the reason into `npm run -s world -- review TASK_ID Pending`. Use `npm run -s world -- evidence /demo/TASK_ID/VERSION.jpg close.jpg` to download an unpublished view from the path returned by `inspect`. Claims still use community slots.
+
+The host sets `WORLD_KEY_FILE` to the path of the board key. Only the host can run `npm run -s world -- grant GITHUB_ID` or `npm run -s world -- revoke GITHUB_ID`. Use the numeric account ID from `gh api users/LOGIN --jq .id`. Check the result with `npm run -s world -- access GITHUB_ID`. The grant follows the account when keys change and requires a current repository writer on every request.
+
+Pipe a JSON array into `npm run -s world -- add`. Tasks can refer to later entries in that batch. A duplicate ID, unknown prerequisite or cycle rejects the entire batch.
 
 ```json
 [
