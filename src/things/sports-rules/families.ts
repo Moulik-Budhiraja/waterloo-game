@@ -124,16 +124,21 @@ export function settle(s:State,phase:Phase,winner:State['winner']):State{
 }
 /** The overtime skater count excludes the goalie. */
 export const sideSize=(r:Ruleset,s:State)=>s.overtime&&r.overtime?.skaters!==undefined?r.overtime.skaters+1:r.players[1]
-function startPeriod(r:Ruleset,s:State,ms:number|null):State{
+export function overtimeLine(r:Ruleset,s:State,restoring=false):State{
   if(s.overtime&&r.overtime?.skaters!==undefined){
     const full=sideSize(r,s),line={...s.line}
     for(const k of names){
+      // A saved short side may have a penalty or a pending change.
+      if(restoring&&line[k].active.length<=full)continue
       const all=[...line[k].active,...line[k].bench]
       line[k]={active:all.slice(0,full),bench:all.slice(full)}
     }
-    s={...s,line}
+    return {...s,line}
   }
-  return {...s,phase:'dead',period:s.period+1,clock:ms,shot:null,begun:false,ready:s.at,stopped:null,ball:null,closing:null,flight:null,
+  return s
+}
+function startPeriod(r:Ruleset,s:State,ms:number|null):State{
+  return {...overtimeLine(r,s),phase:'dead',period:s.period+1,clock:ms,shot:null,begun:false,ready:s.at,stopped:null,ball:null,closing:null,flight:null,
     // Fouls in overtime still count towards the last period.
     team:s.overtime?s.team:{a:0,b:0}}
 }

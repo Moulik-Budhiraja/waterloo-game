@@ -425,3 +425,16 @@ test('a saved flag football conversion survives once, and a restart gives it up'
   assert.equal(w.feed('out','a1'),'committed')
   assert.equal(w.feed('score','a1',{points:2,convert:true}),'invalid')
 })
+
+test('restoring six-a-side varsity overtime benches the extra skaters without replaying regulation',()=>{
+  const saved=world('hockey-varsity',7).engine.save(),row=saved.matches[0]
+  row.state={...row.state,phase:'dead',period:4,clock:287310,score:{a:4,b:4},overtime:{a:4,b:4}}
+  const w=world('hockey-varsity',7,{saved})
+  for(const k of ['a','b'])assert.deepEqual(w.s().line[k],{active:team(k,4),bench:[k+'5',k+'6',k+'7']})
+  assert.deepEqual([w.s().clock,w.s().period,w.s().score],[287310,4,{a:4,b:4}])
+  const again=w.engine.save()
+  assert.deepEqual(again.matches[0].def.sides,row.def.sides)
+  assert.deepEqual(world('hockey-varsity',7,{saved:again}).s().line,w.s().line)
+  assert.equal(w.feed('restart','a1'),'committed')
+  assert.equal(w.feed('score','a6',{points:1}),'invalid')
+})
