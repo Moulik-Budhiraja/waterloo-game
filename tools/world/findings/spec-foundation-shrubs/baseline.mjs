@@ -26,10 +26,6 @@ for(const [east,north,picks] of [[538085,4813795,[[195,200],[216,205]]],[540970,
   }
 }
 for(const p of [[1064,-655],[1069,-655],[532.07,822.81]])console.log('raw',p,ground.surface(...p),ground.at(...p))
-// Count all half-metre base cells touching the interior of the one-metre QA square.
-const square=[]
-for(const x of [1063.75,1064.25])for(const z of [-655.25,-654.75])square.push([x,z,ground.surface(x,z)])
-console.log('Hazel base cells',square)
 if(!process.argv[2])process.exit(0)
 const out=resolve(process.argv[2])
 assert.equal(dirname(out),dirname(process.cwd()))
