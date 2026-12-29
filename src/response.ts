@@ -251,7 +251,19 @@ export class Response {
     }else if(act==='offer'){
       c.offered=true
     }else if(act==='pay'){
+      const balance=c.owner.cash,pending=this.wallet?.data.pendingReturn
+      const other=pending?.other
+      // Stage the queued owner's receipt with the debit, preserving omitted fields on refusal.
+      if(pending&&other?.index===c.index)pending.other={...other}
       c.owner.cash+=500;c.paid=true
+      this.updatePending(c,true)
+      if(this.wallet){
+        if(!this.wallet.record(words('response.history.bag-strap-repair'),-5,c.owner.id,undefined,balance)){
+          c.owner.cash=balance;c.paid=false
+          if(pending&&other?.index===c.index)pending.other=other
+          return
+        }
+      }else this.player.cash-=500
     }else if(act==='help'){
       if(!c.helped)c.owner.trust++
       this.syncResidents?.()
@@ -259,11 +271,7 @@ export class Response {
     }else {
       this.change(c,'closed')
     }
-    this.updatePending(c,act==='pay')
-    if(act==='pay'){
-      if(this.wallet)this.wallet.record(words('response.history.bag-strap-repair'),-5,c.owner.id,undefined,c.owner.cash-500)
-      else this.player.cash-=500
-    }
+    if(act!=='pay')this.updatePending(c)
     p.heading=heading(p,c.owner)
     return act
   }
