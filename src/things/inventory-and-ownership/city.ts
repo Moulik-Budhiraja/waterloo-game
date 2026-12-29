@@ -60,7 +60,7 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
     const bag=s.get(pack)
     return bag?.holder===player&&!bag.sealedBy&&'actor' in bag.place&&bag.place.slot==='back'
   }
-  const handling:{fit?:(item:Item)=>boolean}={}
+  const handling:{fit?:(item:Item)=>boolean,returned?:(item:Item)=>void}={}
   function order(item:Item,price:number,apply:()=>boolean,legacy=false,collect=false){
     const direct=collect&&!!handling.fit
     if(book.food||(direct?!handling.fit!(item):!storage()))return false
@@ -152,7 +152,15 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
       }
     }
     if(!changes.length)return
-    return transact(changes,()=>{if(!d.item)delete book.food;return store()})
+    // A counter order can go directly to the hand even with a full or
+    // dropped pack. Its return must not strand it or the phone in review.
+    const order=changes.find(c=>c.kind==='release'&&c.id===food)
+    const held=order&&(!storage()||s.preview({actor:player,producer:source,serial:s.serial(source),
+      minute:minute(),expected:{},changes}).status!=='valid')
+    if(held)order.place={actor:player,slot:'right'}
+    const ok=transact(changes,()=>{if(!d.item)delete book.food;return store()})
+    if(ok&&held&&d.item)handling.returned?.(d.item)
+    return ok
   }
   function impact(){
     const id=book.projectile
