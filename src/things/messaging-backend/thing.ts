@@ -123,14 +123,24 @@ export default {
       const input=document.createElement('textarea')
       bindLines(input,words('city.dialog.message'),'aria-label')
       input.value=s.draftText(a,to)??''
-      input.oninput=()=>{if(input.isConnected)act(to,'draft',{body:input.value})}
+      const notice=document.createElement('span')
+      notice.setAttribute('role','status')
+      notice.hidden=true
+      input.oninput=()=>{
+        notice.hidden=true
+        if(input.isConnected)act(to,'draft',{body:input.value})
+      }
       show(words('messaging-backend.page.write-a-message'),'',[option(words('city.dialog.send'),()=>{
         if(!input.value.trim())return
         const result=act(to,parent?'respond':'send',{body:input.value,intent:parent?'answer':'note',...(parent?{parent}:{})})
         if(result?.status==='committed')thread(to)
-        else city.notify(words('messaging-backend.notice.could-not-send-this-message'))
+        else{
+          notice.hidden=false
+          bindLines(notice,words('messaging-backend.notice.could-not-send-this-message'))
+          notice.scrollIntoView({block:'nearest'})
+        }
       }),option(words('phone.home.back'),()=>thread(to))])
-      foreground?.append(input);input.focus()
+      foreground?.append(input,notice);input.focus()
     }
     function thread(to:string,before:number|null=null){
       if(!active()){city.close();return}
