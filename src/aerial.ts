@@ -18,6 +18,7 @@ import {lerp,random,smooth,midpoint,inRing,local} from './geo.ts'
 // The aerial pass has a separate draw budget. Only the two ends of a trip
 // need full terrain tiles, interiors, characters and street furniture.
 type FlightData=Campus&{roofOffsets?:number[],treeRows?:number[],draws?:number,treeCount?:number}
+export const detailFlights=new WeakMap<T.Camera,(mix:number,ground:()=>void,restore:()=>void)=>void>()
 export class Aerial {
   private moving?:{count:number,load:(i:number)=>Promise<Aerial>}
   static async stream(camera:T.PerspectiveCamera,from:{x:number,z:number},to:Destination,interior:boolean,
@@ -323,6 +324,10 @@ export class Aerial {
       previousMix=mix
       composite(mix)
       captureFlight?.(mix,()=>composite(mix),active.scene)
+      // Only the loopback detail adapter installs this observer. Replay the
+      // live ground pass at this exact flight pose, without the painted sheet.
+      const inspect=detailFlights.get(camera)
+      if(inspect)inspect(mix,()=>composite(0),()=>composite(mix))
     }
     const vertical=async(up:boolean,x:number,z:number,yaw:number)=>{
       const position=camera.position.clone(),rotation=camera.quaternion.clone()

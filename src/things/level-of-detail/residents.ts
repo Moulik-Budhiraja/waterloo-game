@@ -2,11 +2,10 @@ import {SkinnedMesh} from 'three'
 import type {Crowd,Resident} from '../../crowd.ts'
 import type {Person} from '../../people.ts'
 import {sample} from '../../paths.ts'
-import {district} from './area.ts'
 
 // These render bindings never enter the simulation pool, seating logic or
 // encounter list. Sample a copy of each route so looking cannot advance it.
-export function residents(crowd:Crowd){
+export function residents(crowd:Crowd,district:(x:number,z:number)=>boolean){
   const live=new Map<number,{person:Person,row:Resident,role:number}>()
   const release=(person:Person)=>{
     person.group.removeFromParent()

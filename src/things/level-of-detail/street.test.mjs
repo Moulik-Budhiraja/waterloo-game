@@ -65,3 +65,37 @@ test('different subdivision counts share a facet, a raised extra knot does not',
   dense[1][1]+=.001
   assert(!compatible(base,dense))
 })
+
+import {footprint} from './area.ts'
+test('full-detail footprint follows an arrival without retaining the old area',()=>{
+  const player={x:1219.8,z:505.07},inside=footprint(player)
+  assert(inside(player.x+76,player.z))
+  assert(!inside(player.x+76.01,player.z))
+  player.x=-1200
+  assert(!inside(1219.8,505.07))
+  assert(inside(-1200,505.07))
+  assert(inside(18,67)&&inside(165,-352))
+})
+
+import {staticRanges} from './static.ts'
+test('wall clipping leaves shadow geometry intact and revokes on transform or vertex change',()=>{
+  const camera=new PerspectiveCamera(60,1,.1,100),g=new BufferGeometry(),mesh=new Mesh(g)
+  g.setAttribute('position',new Float32BufferAttribute([-1,0,-5,1,0,-5,0,1,-5,-1,0,5,1,0,5,0,1,5],3))
+  g.setIndex([...Array(256).fill([0,1,2]).flat(),3,4,5])
+  const part={levels:[{level:0,triangles:257}]},original=mesh.onBeforeRender
+  const b=staticRanges(mesh,mesh.material,camera,part)
+  b.update(eyePlanes(camera))
+  assert.equal(part.levels[1].triangles,256)
+  part.apply(1)
+  mesh.onBeforeRender(null,null,camera)
+  assert.equal(g.drawRange.count,768)
+  mesh.onAfterRender()
+  mesh.onBeforeRender(null,null,new PerspectiveCamera())
+  assert.equal(g.drawRange.count,Infinity)
+  mesh.position.x=2;b.update(eyePlanes(camera))
+  assert.equal(part.levels[1].triangles,257)
+  mesh.position.x=0;g.attributes.position.needsUpdate=true;b.update(eyePlanes(camera))
+  assert.equal(part.levels[1].triangles,257)
+  b.dispose()
+  assert.equal(mesh.onBeforeRender,original)
+})

@@ -1354,6 +1354,7 @@ async function start(){
                 update(0,true)
                 const target=renderer.getRenderTarget()
                 prepareSky(gfx,camera)
+                presentDetail(scene,{arch,woods,terrain,site,grass},renderer)
                 renderer.setRenderTarget(lens.screen)
                 try{ambientView(city,scene,lens,camera,()=>renderer.render(scene,camera),atmosphere.lighting?.flight())}finally{renderer.setRenderTarget(target)}
                 await renderer.compileAsync(scene,camera)
