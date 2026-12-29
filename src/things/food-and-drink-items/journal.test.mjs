@@ -375,3 +375,34 @@ for(const end of ['consumed','thrown'])test('a stolen drink stays marked stolen 
   assert.equal(world.inventory.get(shell).owner,'food-counter')
  }
 })
+
+test('a full bin stops offering Discard while the next bin can take the held drink',async t=>{
+ const {Group,InstancedMesh,Matrix4}=await import('three')
+ const {bins}=await import('./bins.ts')
+ const {inventory,j,order,data}=start()
+ const group=new Group(),mesh=new InstancedMesh(undefined,undefined,2)
+ mesh.name='bin'
+ for(let n=0;n<2;n++)mesh.setMatrixAt(n,new Matrix4().makeTranslation(.45+n*.45,0,0))
+ group.add(mesh)
+ const life={hands:{}},room={group,l:{b:{id:1}},level:0,y:0}
+ let provider
+ const resolver={register(p){provider=p;return ()=>{provider=undefined}}}
+ bins({city:{state:{data,save(){}},drive:{},life},player:{x:0,y:0,z:0,grounded:true},rooms:{active:room},
+  get:k=>k==='inventory-and-ownership'?inventory:resolver,controls:{},onCleanup:fn=>t.after(fn)},j)
+ const anchors=[0,1].map(n=>JSON.stringify(['food-bin',1,0,n]))
+ for(let i=0;i<12;i++){
+  assert(order())
+  life.product='drink'
+  const [first]=provider.query()
+  assert.equal(first.id,anchors[0])
+  assert(provider.begin({},first))
+ }
+ const id=order()
+ life.product='drink'
+ const offers=provider.query()
+ assert.deepEqual(offers.map(o=>o.id),[anchors[1]])
+ assert(provider.begin({},offers[0]))
+ assert.equal(inventory.at(anchors[0]).length,12)
+ assert.equal(inventory.at(anchors[1])[0].id,id)
+ assert.equal(data.item,undefined)
+})
