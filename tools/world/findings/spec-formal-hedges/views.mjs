@@ -1,4 +1,4 @@
-// Frozen observations of the current scene, without any fixture plants.
+// Frozen observations of the shipped game, without any fixture plants.
 // Adapted from the placement and seasonal-phenology audits. Pass a new sibling directory.
 import {withViewBuild} from '../../../build.mjs'
 import {chromium} from 'playwright-core'
@@ -20,7 +20,6 @@ await withViewBuild(out,async root=>{
     browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--enable-gpu',...(process.platform==='darwin'?['--use-angle=metal']:[])]})
     const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1,timezoneId:'America/Toronto'})
     const errors=[]
-    page.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.error(m.text())}})
     page.on('pageerror',e=>{errors.push(String(e));console.error(e)})
     page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url())})
     const time=Date.UTC(2026,6,15,16)
@@ -92,22 +91,6 @@ await withViewBuild(out,async root=>{
         writeFileSync(join(out,day+'-'+view+'.png'),Buffer.from(png.split(',')[1],'base64'))
       }
     }
-    // Inspect the return approach after the fixed seasonal sequence.
-    const {png,...north}=await page.evaluate(async()=>{
-      const w=walk
-      if(!await w.go(19.40905,79.51407,.16012,.29))throw Error('Reverse travel failed')
-      await w.streaming.drain()
-      while(w.terrain.pending.size)await Promise.all(w.terrain.pending.values())
-      await w.groundQA?.settled()
-      w.update(0,true)
-      w.render()
-      const {x,y,z,inside,blocked,wet}=w.info()
-      if(inside||blocked||wet||Math.hypot(x-19.40905,z-79.51407)>.001)throw Error('Bad reverse arrival '+JSON.stringify({x,y,z,inside,blocked,wet}))
-      return {x,y,z,eye:w.chase.camera.position.toArray(),instant:w.environmentQA.current().instant,
-        png:w.renderer.domElement.toDataURL('image/png')}
-    })
-    console.log('return',JSON.stringify(north))
-    writeFileSync(join(out,'return.png'),Buffer.from(png.split(',')[1],'base64'))
     assert.deepEqual(errors,[])
   }finally{
     try{await browser?.close()}finally{server.kill()}

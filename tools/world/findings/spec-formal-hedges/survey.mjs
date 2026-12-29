@@ -1,6 +1,6 @@
 // Run in a fresh Node process. Observe the actual site filters before counting lines.
 import {CampusProps} from '../../../../src/site.ts'
-import {local,segments,nearLine} from '../../../../src/geo.ts'
+import {local,segments} from '../../../../src/geo.ts'
 import {porterPoint} from '../../../../src/porter-plan.ts'
 import {pride,hedge,courtTrees,beds} from '../../../../src/arts-quad.ts'
 import {load} from '../../wishlist.mjs'
@@ -29,7 +29,7 @@ for(const {p,w} of runs){
 }
 console.log('total m',length.toFixed(4),'offered spans',seen.length,'accepted',accepted.length,
   'accepted m',accepted.reduce((n,s)=>n+s.len,0).toFixed(4),'rejected midpoints',
-  seen.filter(s=>!accepted.includes(s)).map(({x,z})=>[x,z,plan.nearEntrance(x,z,2)?"entrance":plan.roads.at(x,z)?.some(a=>nearLine(x,z,a.p,a.w*.5+1))?"road":"other"]))
+  seen.filter(s=>!accepted.includes(s)).map(s=>[s.x,s.z]))
 const at=(u,v)=>porterPoint(...local(...pride.p,pride.a,u,v))
 const point=(u,v)=>at(u,v).map(x=>Number(x.toFixed(2)))
 let plants=0,lines=0
@@ -42,5 +42,3 @@ for(const v of [-3,0,5,10,15]){
   console.log('u = -4.5, v =',v,point(hedge.u,v),'blocked',phys.blocked(x,plan.terrain.at(x,z),z))
 }
 console.log('readers',load().filter(i=>i.deps.includes('formal-hedges')).map(i=>i.id))
-console.log('north m',Math.hypot(3.7,.25).toFixed(4))
-for(const s of seen)console.log('span',s.x,s.z,s.len,accepted.includes(s))
