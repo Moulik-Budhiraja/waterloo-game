@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {venues,interior,site,phys,labels} from './world.mjs'
+import {SimulatedRooms} from './routes.mjs'
 import {actions,rowRoutes,standingY} from './activity.mjs'
 import {Life} from '../src/life.ts'
 import {Walker} from '../src/physics.ts'
@@ -88,16 +89,20 @@ test('every shop floor has working orders and every unoccupied chair can be ente
 // At a checkout the character can reach down to collect a bag, but a
 // counter behind the player should not pre-empt a chair across the aisle.
 test('face the counter to order, with the till reachable right up close',()=>{
-  const p=new Walker(),cam=new Chase(),rooms=new Interiors(phys,labels),life=new Life()
+  const p=new Walker(),cam=new Chase(),world=Object.create(phys),rooms=new SimulatedRooms(world,labels),life=new Life()
   const r=interior(venues.find(l=>l.b.id===39606058))
-  rooms.active=r
+  rooms.live.set(r.l,r)
+  rooms.enter(r)
   const crowd={selected:[]}
   r.counter('Pick up lunch',0,7.592,'meal')
   const q=actions(r).find(q=>q.label==='Pick up lunch')
   const yaw=r.yaw
   const offer=(v,a)=>{
     const [u,w]=r.world(0,7.592+v)
-    p.teleport(u,standingY(r,0,7.592+v),w,a);cam.place(a,.14)
+    p.teleport(u,standingY(r,0,7.592+v),w,a)
+    // Look down at the test till. The restaurant's own tills are also in range.
+    cam.place(a,v===0?.83:.3)
+    cam.tick(0,p,world,true)
     return life.offer(p,cam,rooms,site,crowd)?.point
   }
   assert.ok(offer(0,yaw)===q)
