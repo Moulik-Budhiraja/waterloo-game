@@ -189,12 +189,22 @@ export class Journal {
  }
  private handoff(u:Food,v:View,n:number,recipient:string,extra:Partial<RecordChange>={}):Change[]{
   const held=this.env.inventory.held(recipient)
-  const empty=held.find(x=>x.owner===recipient&&'actor' in x.place&&x.place.slot==='right'&&this.units.get(x.id)?.outcome==='shell')
+  const empty=held.find(x=>{
+   const outcome=this.units.get(x.id)?.outcome
+   return x.owner===recipient&&'actor' in x.place&&x.place.slot==='right'&&(outcome==='shell'||outcome==='dirty')
+  })
   const changes:Change[]=[]
   if(empty){
    // Free the receiving hand in the same transaction. A full bag or an
    // occupied second hand must still be able to refuse the whole exchange.
-   changes.push({kind:'stow',id:empty.id,place:this.aside(recipient,held)})
+   const dish=this.units.get(empty.id)!,place=this.aside(recipient,held)
+   if(dish.outcome==='dirty'){
+    // The fork hand is no longer in use. Carry the empty dish at the
+    // side without binding its model to the next meal's eating pose.
+    const {recipient:former,...rest}=dish
+    const change=this.update(rest,empty)
+    changes.push({...change,place,def:{...change.def!,hands:1}})
+   }else changes.push({kind:'stow',id:empty.id,place})
   }
   changes.push(this.update({...u,recipient:n},v,extra),{kind:'give',id:u.id,recipient,place:right(recipient)})
   return changes

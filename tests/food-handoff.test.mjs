@@ -22,7 +22,7 @@ function setup(t,saved){
    'interaction-arbitration':{register:()=>()=>{}}})[k]}
  const live=install(ctx,new FoodItems(()=>assert.fail('no renderer needed')))
  const save=()=>structuredClone({city:value,inventory:inventory.save(),food:live.save()})
- return {state,inventory,life,player,live,save,meals:ctx.city.meals}
+ return {state,inventory,life,player,live,save,meals:ctx.city.meals,rooms:ctx.rooms}
 }
 
 function lunch(t,bag){
@@ -102,4 +102,34 @@ for(const bag of [true,false])test('a customer '+(bag?'with':'without')+' a satc
  assert(c.state.purchase('meal',false,true))
  assert(c.state.handoff(customer.id))
  assert.equal(c.state.data.jobs,1)
+})
+
+test('a customer can move their dirty plate to their free hand for another delivery',t=>{
+ const a=setup(t)
+ a.rooms.active={l:{b:{id:2100250005}},level:1}
+ assert(a.state.purchase('meal',false,true,{x:425.371,y:0,z:-355.605}))
+ a.live.project()
+ const plate=a.state.data.property.food
+ assert.equal(a.live.journal.readUnit(plate).key,'plate-1')
+ a.life.started=0
+ a.player.elapsed=1.5
+ assert(a.state.food.gesture().commit())
+ assert(a.state.share(customer.id,a.state.data.item))
+ for(let i=2;i>=0;i--)assert.equal(a.state.food.meal(customer.id,3,true).left,i)
+ const b=setup(t,a.save())
+ assert.equal(b.live.journal.readUnit(plate).outcome,'dirty')
+ assert.equal(b.inventory.get(plate).grip,2)
+ assert(b.state.order(customer))
+ assert(b.state.purchase('meal',false,true))
+ const serving=b.state.data.property.food
+ assert(b.state.handoff(customer.id))
+ assert.equal(b.inventory.get(plate).holder,recipient)
+ assert.equal(b.inventory.get(plate).place.slot,'left')
+ const c=setup(t,b.save())
+ assert.equal(c.live.journal.readUnit(plate).recipient,undefined)
+ assert.equal(c.inventory.get(plate).gross,420)
+ assert.equal(c.inventory.get(plate).grip,1)
+ assert.equal(c.live.journal.readUnit(plate).outcome,'dirty')
+ assert.equal(b.inventory.get(serving).place.slot,'right')
+ assert.equal(b.state.data.jobs,1)
 })
