@@ -41,7 +41,7 @@ export class Controls {
     const d=Math.max(width*.32,Math.hypot(dx,dy))
     return {x:dx/d,y:-dy/d}
   }
-  private focused=true
+  private focused=document.hasFocus?.()??true
   pad?:()=>[number,number]
   aimHold?:(held:boolean)=>void
   padReset?:()=>void
@@ -133,7 +133,7 @@ export class Controls {
       if(e.button===0&&mouseHeld){mouseHeld=false;this.arbitration?.edge('primary',false,'Mouse0','mouse')}
     })
     window.addEventListener('focus',()=>{this.focused=true})
-    window.addEventListener('pageshow',()=>{this.focused=true})
+    window.addEventListener('pageshow',()=>{this.focused=document.hasFocus?.()??true})
     for(const event of ['pointercancel','lostpointercapture'] as const)
       document.addEventListener(event,e=>{
         if(e.pointerType!=='mouse')return

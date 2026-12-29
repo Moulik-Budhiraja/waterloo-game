@@ -12,10 +12,10 @@ const hooks=registerHooks({resolve(specifier,context,next){
 }})
 const {Controls}=await import(inputURL).finally(()=>hooks.deregister())
 
-for(const refocus of [false,true])test(`neutral then forward ${refocus?'after refocus resumes walking':'while blurred keeps the player still'}`,t=>{
-  let focused=true,neutral=false,axis=-1
+function fixture(t,hasFocus){
+  let neutral=false
   const node=()=>Object.assign(new EventTarget(),{after(){},firstElementChild:{style:{}},classList:{toggle(){}}})
-  const browser={window:new EventTarget(),document:Object.assign(new EventTarget(),{hidden:false,hasFocus:()=>focused,createElement:node})}
+  const browser={window:new EventTarget(),document:Object.assign(new EventTarget(),{hidden:false,hasFocus,createElement:node})}
   Object.assign(globalThis,browser)
   t.after(()=>{for(const key of Object.keys(browser))delete globalThis[key]})
   const cam={arrows(){},interrupt(){}}
@@ -24,12 +24,35 @@ for(const refocus of [false,true])test(`neutral then forward ${refocus?'after re
   registerOwners(controls.activity)
   // Mirror the gait binding for a connected standard pad that keeps reporting axes.
   controls.padReset=()=>{neutral=true}
-  controls.pad=()=>{
-    const v=pad(0,axis)
-    if(!v[0]&&!v[1])neutral=false
-    return neutral?[0,0]:v
+  return axis=>{
+    controls.pad=()=>{
+      const v=pad(0,axis)
+      if(!v[0]&&!v[1])neutral=false
+      return neutral?[0,0]:v
+    }
+    return controls.tick(1/60,cam).forward
   }
-  const forward=()=>controls.tick(1/60,cam).forward
+}
+
+for(const restored of [false,true])test(`visible unfocused ${restored?'pageshow':'startup'} ignores the pad without a blur event`,t=>{
+  let focused=restored
+  const sample=fixture(t,()=>focused)
+  if(restored){
+    window.dispatchEvent(new Event('pagehide'))
+    focused=false
+    window.dispatchEvent(new Event('pageshow'))
+  }
+  assert.equal(sample(0),0)
+  assert.equal(sample(-1),0)
+  focused=true
+  window.dispatchEvent(new Event('focus'))
+  assert.equal(sample(0),0)
+  assert.equal(sample(-1),1)
+})
+
+for(const refocus of [false,true])test(`neutral then forward ${refocus?'after refocus resumes walking':'while blurred keeps the player still'}`,t=>{
+  let focused=true,axis=-1
+  const sample=fixture(t,()=>focused),forward=()=>sample(axis)
   assert.equal(forward(),1)
   focused=false
   window.dispatchEvent(new Event('blur'))
