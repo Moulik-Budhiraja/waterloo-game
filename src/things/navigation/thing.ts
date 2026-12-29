@@ -19,6 +19,7 @@ function controller(ctx:Context,nav:Navigation){
   if(!h.route||h.status!=='ready')throw Error('No accepted itinerary')
   const {x,z}=h.pose
   const g:Guidance={x,z,y:nav.height(h.route.sections[0],point(h.pose)),a:heading,phase:0,moving:0}
+  h.resident=id
   active.set(id,{handle:h,pose:g,stay});ctx.people.guidance.set(id,g)
   return g
  }
@@ -37,7 +38,10 @@ function controller(ctx:Context,nav:Navigation){
   if(walk.handle)nav.cancel(walk.handle)
   if(ctx.people.guidance.get(id)===walk.g)ctx.people.guidance.delete(id)
  }
+ const resident=(id:number)=>ctx.people.selected.find(r=>r.id===id)
  function step(dt:number,time:number,tick:number){
+  // The previous crowd pass reflects encounters, replaced poses and unloads.
+  nav.reconcileWalks(resident)
   for(const [id,walk] of returning){
    const {g,request,signal}=walk
    if(signal.aborted||ctx.people.guidance.get(id)!==g||ctx.people.encounters.active.has(id)||(ctx.people.flee.get(id)??0)>time){

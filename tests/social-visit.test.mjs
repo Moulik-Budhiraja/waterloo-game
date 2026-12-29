@@ -377,3 +377,104 @@ test('a path ending below the venue cannot create a false or unloadable saved ar
   await w.step(60)
   assert.equal(w.people.guidance.size,0)
 })
+
+const gate='cross:1'
+const car={x:18,z:10,half:2,s:0,lane:{at:s=>[18,10+s]}}
+function crossing(t){
+  const w=world(t)
+  w.nav.quote=async req=>{
+    const points=[req.start.x,...req.start.x<18?[13,22]:[22,13],req.goal.x]
+    return {seconds:12,unknownWait:false,more:false,sections:points.slice(1).map((x,i)=>({
+      id:'way'+i,kind:i===1?'crossing':'path',gate:i===1?gate:undefined,
+      support:'ground',a:[points[i],20],b:[x,20],width:2,y0:0,y1:0
+    }))}
+  }
+  return w
+}
+function assertCrossing(w,occupied){
+  assert.equal(w.nav.available(gate),!occupied)
+  assert.equal(w.nav.stats().reservations,Number(occupied))
+  assert.equal(Number.isFinite(w.nav.holdingLimit(car)),occupied)
+}
+
+for(const direction of ['outbound','return'])test('an interrupted '+direction+' crossing blocks cars only until the crowd takes the guest clear',async t=>{
+  const w=crossing(t)
+  await w.book()
+  if(direction==='return'){
+    await w.step(57)
+    await w.advance(end)
+  }
+  await w.step(19)
+  assertCrossing(w,true)
+  w.people.encounters.active.set(id,{id,x:w.body().x,y:0,z:20})
+  await w.step(30)
+  assert.equal(w.nav.stats().handles,0)
+  assertCrossing(w,true)
+  w.people.encounters.active.clear()
+  await w.step(3)
+  assertCrossing(w,false)
+  await w.step(125)
+  assertCrossing(w,false)
+  if(direction==='outbound'){
+    assert.equal(w.body().x,26)
+    assert.equal(w.seat().status,'kept')
+    await w.advance(end)
+  }else{
+    assert.equal(w.body().x,10)
+    assert.equal(w.seat().status,'completed')
+  }
+})
+
+test('a second guided resident waits until the first has physically left the crossing',async t=>{
+  const w=crossing(t)
+  await w.book()
+  await w.step(19)
+  const fight={id,x:w.body().x,y:0,z:20}
+  w.people.encounters.active.set(id,fight)
+  const other=id+1
+  w.people.pool.push({id:other,person:{group:{},resident:noop}})
+  const h=w.nav.plan({actor:'other',trip:'another walk',profile:{mode:'walk'},departure:w.nav.elapsed,
+    start:{x:10,z:20,support:'ground'},goal:{x:26,z:20,support:'ground'}})
+  await h.result
+  const pose=w.nav.guide(other,h,0)
+  await w.step(50)
+  assert.equal(pose.x,13)
+  assertCrossing(w,true)
+  fight.z+=.7 // Still within the two-metre-wide crossing.
+  await w.step(4)
+  assert.equal(pose.x,13)
+  assertCrossing(w,true)
+  fight.z+=2
+  await w.step(4)
+  assert.ok(pose.x>13)
+  assert.equal(h.occupied,gate)
+  await w.step(48)
+  assert.equal(h.status,'arrived')
+  assert.equal(w.nav.stats().events.cleared,2)
+  assertCrossing(w,false)
+})
+
+for(const reason of ['flee','off screen','room','reload','replacement','cleanup'])
+  test('cancelled crossing clears after '+reason,async t=>{
+    const w=crossing(t)
+    await w.book()
+    await w.step(19)
+    assertCrossing(w,true)
+    if(reason==='flee')w.people.flee.set(id,w.player.elapsed+20)
+    else if(reason==='reload')w.reload()
+    else if(reason==='cleanup')w.nav.stop()
+    else if(reason==='replacement'){
+      const pose={x:w.body().x,y:0,z:20,a:0,moving:0,phase:0}
+      w.people.guidance.set(id,pose)
+      await w.step(3)
+      assertCrossing(w,true)
+      pose.x=10
+    }else{
+      w.cancel()
+      if(reason==='room')w.rooms.active={ground:false}
+      else w.player.x=700
+    }
+    await w.step(3)
+    assertCrossing(w,false)
+    assert.equal(w.nav.stats().events.cleared,1)
+  })
