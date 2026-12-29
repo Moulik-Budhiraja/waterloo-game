@@ -32,7 +32,11 @@ export function terminal(ctx:Context,clock:GameClock,get:()=>GRT|undefined,manua
   function display(b:Block|undefined){
     active=b
     if(!shift)return
-    if(!b){shift.network=undefined;return}
+    if(!b){
+      // A live stand with no departures must not fall back to the exercise timetable.
+      shift.network={id:0,rows:[],distance:0,open:false,admit:false}
+      return
+    }
     const c=b.calls[b.index],id=Number(c.trip)
     const open=b.phase==='opened'
     shift.network={id,rows,distance:b.distance,open:open||b.phase==='opening',
