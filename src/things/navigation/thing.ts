@@ -10,7 +10,8 @@ export const navigationTraffic=new WeakMap<Crowd,Traffic>()
 export const navigationQA=new WeakMap<Crowd,ReturnType<typeof controls>>()
 function controller(ctx:Context,nav:Navigation){
  type ReturnWalk={g:Guidance,request:Request,signal:AbortSignal,direct:boolean,handle?:Handle,retryAt?:number}
- const active=new Map<number,{handle:Handle,pose:Guidance,stay:boolean,home?:ReturnWalk}>()
+ type Walk={handle:Handle,pose:Guidance,stay:boolean,home?:ReturnWalk,searchAt?:number,searching?:boolean}
+ const active=new Map<number,Walk>()
  function release(id:number){
   const walk=active.get(id)
   if(walk&&ctx.people.guidance.get(id)===walk.pose)ctx.people.guidance.delete(id)
@@ -79,7 +80,8 @@ function controller(ctx:Context,nav:Navigation){
     guide(id,h,g.a,false,walk)
    })
   }
-  for(const [id,{handle:h,pose:g,stay,home}] of active){
+  for(const [id,walk] of active){
+   const {handle:h,pose:g,stay,home}=walk
    if(ctx.people.guidance.get(id)!==g){nav.cancel(h);active.delete(id);continue}
    // A waiting owner takes over the final pose only on successful arrival.
    if(stay&&h.status==='arrived'){active.delete(id);continue}
@@ -111,11 +113,17 @@ function controller(ctx:Context,nav:Navigation){
     const a=point(h.pose),d=distance(a,edge.b),speed=Math.min(h.request.profile.pace??1.33,edge.limit??Infinity)
     const length=Math.min(d,speed*remaining),b=length===d?edge.b:mix(a,edge.b,length/d)
     if(!nav.clearSection(edge,a,b,h.request.profile)){
-     // Route searches ignore traffic. Wait on the current path for a car,
-     // but still replan immediately if the path itself has become blocked.
      if(!nav.clearSection(edge,a,b,h.request.profile,false))nav.obstructed(h)
+     else{
+      walk.searchAt??=time+5
+      if(!walk.searching&&time>=walk.searchAt){
+       walk.searching=true;walk.searchAt=time+5
+       void nav.detour(h,edge,mix(a,b,.5)).finally(()=>{walk.searching=false})
+      }
+     }
      break
     }
+    walk.searchAt=undefined
     const [x,z]=edge.room?b:ctx.physics.move(a[0],a[1],g.y,b[0]-a[0],b[1]-a[1])
     if(Math.hypot(x-b[0],z-b[1])>1e-7){nav.obstructed(h);break}
     if(!nav.advance(h,{x,z,support:edge.support,tick:tick+part++/10000,generation:h.generation,revision:h.revision,time}))break

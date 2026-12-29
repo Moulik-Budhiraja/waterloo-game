@@ -925,3 +925,102 @@ for(const moved of [false,true])test('quote a reachable standing point beside a 
   await w.advance(end)
   assert.equal(w.seat().status,'completed')
 })
+
+function sidewalk(t,crossing=false){
+  const w=street(t,[10,15,22,26])
+  const points=[[10,20],[10,16],[26,16],...crossing?[[26,18.9]]:[],[26,20]]
+  w.nav.registerNetwork('sidewalk',{revision:1,edges:points.slice(1).map((b,i)=>({
+    id:'sidewalk/'+i,start:0,end:Math.hypot(points[i][0]-b[0],points[i][1]-b[1]),row:30+i,
+    width:2,kind:crossing&&i===2?'crossing':'path',gate:crossing&&i===2?'cross:2':undefined,
+    surface:'concrete',support:'ground',a:points[i],b
+  }))})
+  return w
+}
+
+for(const leg of ['outbound','return','other guide'])
+  test('persistent traffic uses the open sidewalk on the '+leg,async t=>{
+    const w=sidewalk(t)
+    let handle
+    if(leg==='other guide'){
+      handle=w.nav.plan(walk(second,10,26))
+      await handle.result
+      w.nav.guide(id,handle,0)
+    }else await w.book()
+    if(leg==='return'){
+      await w.step(60)
+      await w.advance(end)
+    }
+    w.block(leg==='return'?23:12).traffic=true
+    await w.step(15)
+    const before=w.searches()
+    assert.equal(w.body().z,20)
+    assert.equal(w.people.guidance.get(id).moving,0)
+    let used=false
+    for(let i=0;i<130;i++){
+      await w.step()
+      if(w.body().z===16)used=true
+    }
+    assert.ok(used)
+    assert.equal(w.searches()-before,1)
+    if(handle)assert.equal(handle.status,'arrived')
+    else if(leg==='outbound')assert.equal(w.seat().status,'kept')
+    else assert.equal(w.body().x,10)
+  })
+
+test('a failed traffic detour preserves the route and limits new searches to once per five seconds',async t=>{
+  const w=street(t)
+  await w.book()
+  const vehicle=w.block(12)
+  vehicle.traffic=true
+  await w.step(15)
+  const before=w.searches(),x=w.body().x
+  await w.step(110)
+  assert.equal(w.body().x,x)
+  assert.ok(w.searches()>before&&w.searches()-before<=6)
+  assert.equal(w.nav.stats().events.invalidated??0,0)
+  vehicle.breached=true
+  await w.step(70)
+  assert.equal(w.seat().status,'kept')
+})
+
+test('an in-flight detour cannot redirect a guide once traffic has moved on',async t=>{
+  const w=sidewalk(t)
+  const h=w.nav.plan(walk(guest,10,26))
+  await h.result
+  const g=w.nav.guide(id,h,0)
+  const original=h.route,quote=w.nav.quote,release=Promise.withResolvers()
+  let pending=false
+  w.nav.quote=async req=>{
+    const result=await quote(req)
+    pending=true
+    await release.promise
+    return result
+  }
+  const vehicle=w.block(12)
+  vehicle.traffic=true
+  await w.step(30)
+  assert.ok(pending)
+  vehicle.breached=true
+  await w.step(3)
+  assert.ok(g.x>11)
+  release.resolve()
+  await w.step(3)
+  assert.equal(h.route,original)
+  await w.step(55)
+  assert.equal(h.status,'arrived')
+})
+
+test('a traffic detour must also leave the guest clear of its final crossing',async t=>{
+  const w=sidewalk(t,true)
+  await w.book()
+  const vehicle=w.block(12)
+  vehicle.traffic=true
+  await w.step(130)
+  assert.equal(w.body().z,20)
+  assert.ok(w.body().x<12)
+  assert.equal(w.nav.stats().reservations,0)
+  vehicle.breached=true
+  await w.step(70)
+  assert.equal(w.seat().status,'kept')
+  assert.equal(w.nav.stats().reservations,0)
+})

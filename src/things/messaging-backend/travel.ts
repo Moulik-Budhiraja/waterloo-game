@@ -1,18 +1,9 @@
-import {distSq} from '../../geo.ts'
 import {pitch} from '../group-walking-and-formations/formation.ts'
 import type {Guidance} from '../../crowd.ts'
 import type {Context} from '../feature-modules/index.ts'
 import type {Residents} from '../resident-model/index.ts'
-import type {Handle,Itinerary,Navigation,Request} from '../navigation/index.ts'
+import type {Handle,Navigation,Request} from '../navigation/index.ts'
 import {arrived,type Journey,type Position,type Terms,type Visit} from './plans.ts'
-
-// The nearest path can be an ordinary sidewalk only a few centimetres
-// beyond a crossing. Check the approach the walker will actually use.
-function clearArrival(route:Itinerary,req:Request){
-  const at=route.sections?.at(-1)?.b
-  return !at||route.sections.every(e=>!e.gate||e.kind==='door'||e.kind==='lift'||
-    distSq(...at,e.a,e.b)>(req.profile.radius??.3)**2)
-}
 
 // Navigation owns collision, reroutes and body motion. Never guide the player,
 // commandeer an existing route, or infer an arrival from elapsed travel time.
@@ -79,7 +70,7 @@ export function travel(ctx:Context,r:Residents,locate:(actor:string,s:Terms,t:nu
     const b=available(actor),p=s.point
     if(!b||'offsite' in p||p.key!=='outside')return
     const goal={x:p.x,y:p.y,z:p.z,support:'ground'}
-    const req:Request={actor,trip:key(actor,s),start:{x:b.x,y:b.y,z:b.z,support:'ground'},goal,
+    const req:Request={actor,trip:key(actor,s),standing:true,start:{x:b.x,y:b.y,z:b.z,support:'ground'},goal,
       departure:nav.elapsed,profile:{mode:'walk'}}
     return {b,req,spots:standingPoints(b.id,goal,preferred)}
   }
@@ -103,7 +94,7 @@ export function travel(ctx:Context,r:Residents,locate:(actor:string,s:Terms,t:nu
           entry.request.goal=goal
           const plan=await nav.quote(entry.request,ctx.signal)
           if(ctx.signal.aborted||quotes.get(k)!==entry)return
-          if(!plan||plan.unknownWait||plan.more||!clearArrival(plan,entry.request))continue
+          if(!plan||plan.unknownWait||plan.more)continue
           entry.duration=Math.ceil(plan.seconds*1000)
           break
         }
@@ -175,7 +166,7 @@ export function travel(ctx:Context,r:Residents,locate:(actor:string,s:Terms,t:nu
     }
     void h.result.then(route=>{
       if(active.get(req.trip)!==attempt)return
-      if(!route||h.status!=='ready'||!route.sections.length||!clearArrival(route,req))return failed()
+      if(!route||h.status!=='ready'||!route.sections.length)return failed()
       if(ctx.signal.aborted||h.abort.signal.aborted)return cancel()
       const current=available(a)
       if(current?.id!==b.id||Math.hypot(current.x-h.pose.x,current.z-h.pose.z)>1)return cancel()

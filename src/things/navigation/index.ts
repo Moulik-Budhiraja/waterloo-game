@@ -224,6 +224,8 @@ export class Navigation{
     }
     edges.push(...extra)
    }
+   const avoid=request.profile.avoid
+   if(avoid&&!remote&&!edges.some(e=>e.id!==avoid.edge&&e.support===request.start.support))return
    const revision=this.gateRevision
    const gates=[...this.gates.keys()],windows:Windows={}
    for(const [id,{hooks}] of this.gates)if(hooks.forecast)windows[id]=hooks.forecast(this.elapsed)
@@ -253,6 +255,12 @@ export class Navigation{
     if(signal.aborted||this.stopped)return
     if(revision!==this.gateRevision)return this.quote(request,signal)
     if(!route)return
+    // A sidewalk can start just centimetres past a crossing. A guest
+    // who stays at the destination must clear the actual approach,
+    // including after a detour or a network change.
+    const at=request.standing&&!route.more&&route.sections.at(-1)?.b
+    if(at&&route.sections.some(e=>e.gate&&e.kind!=='door'&&e.kind!=='lift'&&
+     distSq(...at,e.a,e.b)<=(request.profile.radius??.3)**2))return
     if(remote)return freeze(route)
     const bad=route.sections.find(e=>!this.clearSection(e,e.a,e.b,request.profile,false))
     if(!bad){
@@ -328,6 +336,20 @@ export class Navigation{
   return true
  }
  obstructed(h:Handle){if(h.status==='ready')this.invalidate(h,'blocked movement')}
+ async detour(h:Handle,edge:Edge,at:Point){
+  if(h.occupied||h.status!=='ready'||h.phase)return
+  const {pose,route,abort}=h
+  const profile={...h.request.profile,avoid:{edge:edge.id,at}}
+  // Keep the accepted route live while looking for another way. An empty
+  // search, cancellation or a car driving away must not strand the walker.
+  const departure=this.elapsed
+  const alternative=await this.quote({...h.request,start:pose,departure,profile},abort.signal).catch(()=>undefined)
+  if(!alternative?.sections.length||abort.signal.aborted||h.pose!==pose||h.route!==route||h.occupied)return
+  if(!alternative.sections.every(s=>this.clearSection(s,s.a,s.b,profile)))return
+  h.request.start=pose;h.request.departure=departure
+  h.route=alternative;h.result=Promise.resolve(alternative);h.index=0;h.revision++;h.waiting=undefined
+  this.emit(h,'ready','traffic detour')
+ }
  // A cancelled guide no longer advances, but the crowd may still have
  // its resident on the crossing. Only the body owner can confirm clearance.
  reconcileWalks(locate:(id:number)=>Pick<Pose,'x'|'z'>|undefined){
