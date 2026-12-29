@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {liveSources} from './live.ts'
+import conversations from './thing.ts'
+import {links} from '../game-clock/live.ts'
 import {start as homeStart,clock as homeClock,action as homeAction} from '../../household.ts'
 import {CityState} from '../../city-state.ts'
 import {roster,shiftPage} from '../../shifts.ts'
@@ -415,3 +417,57 @@ test('recover only validated seats, participants and outcomes from the appointme
   delete saved.plans[0].terms.deadline
   assert.equal(accepts(saved),false)
 }))
+
+for(const [question,label,intent] of [['invite','Accept invitation','yes'],['invite','Decline','no'],['invite','Ask for details','clarify'],
+  ['invite','Suggest a later time','counter'],['location','Decline','decline']])
+  test('unread '+question+' scrolls into view before '+label,t=>trials(7,game,async(_,setup)=>{
+    const x=setup(),cleanup=[],notices=[],scrolls=[]
+    t.after(()=>{for(const off of cleanup.reverse())off();x.close()})
+    const point={key:'outside',x:10,y:0,z:12,level:0}
+    const offer={...practice,point,alternatives:[U+90*60000]}
+    if(question==='location')x.issue('send',{intent:question},'committed',B,A)
+    else assert.equal(x.s.publish({source:'club',key:'practice',kind:'social',audience:[A],speaker:B,requested:true,offer,
+      evidence:'agreed topic',revision:1,observed:U,until:offer.start,slots:[{...offer,end:offer.start+30*60000,liked:true,route:true}]}).status,'committed')
+    x.advance(3604)
+    const saved=x.s.save()
+    assert.equal(saved.lines[0].intent,question)
+    x.s.stop()
+
+    // Exercise the real thread buttons. Only scrolling brings the line into the viewport.
+    let buttons,notice
+    const browser={HTMLButtonElement:class {},ResizeObserver:class {observe(){} disconnect(){}},
+      document:{visibilityState:'visible',createTextNode:text=>({textContent:text}),createElement:()=>({
+        dataset:{},querySelector(){},setAttribute(){},after(_,node){notice=node},
+        replaceChildren(...nodes){this.textContent=nodes.map(n=>n.textContent).join('')},
+        getBoundingClientRect(){return this.visible?{top:10,bottom:30}:{top:-30,bottom:-10}},
+        scrollIntoView(options){scrolls.push(options.block);this.visible=true}
+      })}}
+    Object.assign(globalThis,browser)
+    t.after(()=>{for(const key of Object.keys(browser))delete globalThis[key]})
+    const body={isConnected:true,append(){},closest:()=>null}
+    const city={open:true,close(){},devices:{a:{},client:'Phone'},state:{data:{}},notify:n=>notices.push(n),
+      panel:{querySelector:()=>body,getBoundingClientRect:()=>({top:0,bottom:100})},show(_title,_text,choices){buttons=choices}}
+    links.set(city,{homes:{s:{},actors:[]}})
+    x.r.alias(9000000001,B)
+    const services={'game-clock':x.clock,'resident-model':x.r,'phone-network-and-numbers':x.phone,relationships:x.social,
+      'save-state':{snapshot:()=>({status:'durable'}),watch:()=>()=>{}},'reputation-and-gossip':{news:{channel:()=>()=>{}}},
+      'personality-traits':{interest:()=>.5},'moods-and-emotions':{readMood:()=>({stressed:0})}}
+    city.life={visible:()=>true}
+    const {service}=await conversations.setup({city,saved,signal:new AbortController().signal,onCleanup:fn=>cleanup.push(fn),
+      get:key=>services[key],player:point,rooms:{},people:{selected:[{...point,id:9000000001}],guidance:new Map()}})
+    city.devices.conversations.thread(B)
+    assert.equal(service.unread(A),1)
+    const reply=buttons.find(([name])=>name===label)?.[1]
+    assert.ok(reply)
+    reply()
+    assert.deepEqual(scrolls,['center'])
+    assert.match(notice.textContent,/Read this question/)
+    assert.equal(service.unread(A),0)
+    assert.equal(service.save().lines.length,1)
+    reply()
+    assert.deepEqual(notices,[])
+    const lines=service.save().lines
+    assert.equal(lines.length,2)
+    assert.equal(lines[1].parent,1)
+    assert.equal(lines[1].intent,intent)
+  }))
