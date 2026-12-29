@@ -150,11 +150,10 @@ export function batch(b:Bill,pieces:Part[],materials:Materials,group:T.Group,cle
   const descriptor:Descriptor={owner:b.owner,part:k,family:'shell-'+k,colour:[material.color.r,material.color.g,material.color.b],run,seed:hash(run,b.p.seed),wear:b.p.wearByRun?.[face]??b.p.wear,
    frame:{origin:[0,0,0],u:[1,0,0],v:vertical?[0,1,0]:[0,0,1]}}
   records.set(key,{mesh,descriptor})
-  if(!materials.pack)continue
   material.color.setRGB(mean[0],mean[1],mean[2])
   const handle=bind(mesh,descriptor,materials)
   cleanup.push(handle.release)
-  const compile=material.onBeforeCompile
+  const compile=material.onBeforeCompile,cache=material.customProgramCacheKey
   const grip=parts.find(p=>p.grip)?.grip
   const contactGL=grip?'1.-step(120.,length(shellGrip))':link?'0.':wall?'1.-step(150.,'+(b.p.height*1000).toFixed(4)+'-p.y)':trim?'1.-step(50.,min(shellEdge.x,shellEdge.y))':ceiling?
    '1.-step(60.,min(abs(mod(p.x+304.8,609.6)-304.8),abs(mod(p.y+grid*.5,grid)-grid*.5)))':
@@ -178,9 +177,9 @@ export function batch(b:Bill,pieces:Part[],materials:Materials,group:T.Group,cle
    // existing sky/ground dome along the reflected view for shaded hardware.
    if(k==='metal')shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',metalBounce)
   }
-  material.customProgramCacheKey=()=> 'shell-'+k+contactGL+damaged
+  material.customProgramCacheKey=()=>cache.call(material)+'-shell-'+k+contactGL+damaged
  }
- if(merged&&materials.pack)combine(records,group,materials,cleanup)
+ if(merged)combine(records,group,materials,cleanup)
  return records
 }
 
@@ -208,10 +207,11 @@ function combine(records:Records,group:T.Group,materials:Materials,cleanup:(()=>
   for(const r of list.slice(1))group.remove(r.mesh)
   const kinds=list.map(r=>r.mesh.name),contacts=list.map(r=>r.mesh.userData.contact)
   const damaged=list.some(r=>r.mesh.userData.damaged)
-  const material=mesh.material as T.MeshStandardMaterial,compile=material.onBeforeCompile
+  const material=mesh.material as T.MeshStandardMaterial,compile=material.onBeforeCompile,cache=material.customProgramCacheKey
   mesh.geometry=geometry
   mesh.userData.ids=list.flatMap(r=>r.mesh.userData.ids)
-  material.customProgramCacheKey=()=>JSON.stringify(['shell-ranges',kinds,contacts,damaged])
+  const suffix=JSON.stringify(['shell-ranges',kinds,contacts,damaged])
+  material.customProgramCacheKey=()=>cache.call(material)+suffix
   material.onBeforeCompile=(shader,renderer)=>{
    compile.call(material,shader,renderer)
    const values=list.map(r=>uniforms(r.descriptor,materials))

@@ -247,6 +247,426 @@ test('one material can switch programs across instanced batches and after contex
   batch.dispose();m.dispose();g.dispose();r.dispose()
 })
 
+async function materialScene(t){
+  const {Graphics}=await import('../src/graphics.ts')
+  const lib=await import('../src/things/material-library/index.ts')
+  const events=[],d=device(false,events),r=d.renderer,scene=new T.Scene(),camera=new T.PerspectiveCamera()
+  const gfx=new Graphics(),stage=gfx.surfaceStage
+  t.mock.method(globalThis,'fetch',async path=>new Response(readFileSync(new URL('../public'+path,import.meta.url))))
+  r.initTexture=()=>{}
+  r.getContext().shaderSource=(shader,src)=>{
+    shader.samplesBase=src.includes('textureGrad(mlBase,')
+    shader.source=src
+  }
+  const materials=lib.openMaterials(r,{first:4,decoded:true})
+  const cleanup=[]
+  t.after(()=>{
+    for(const release of cleanup.reverse())release()
+    stage.release();materials.release();r.dispose()
+  })
+  materials.subscribe(s=>{if(s.event==='materialsReady')gfx.finishes.update(materials)})
+  r.domElement.addEventListener('webglcontextlost',()=>gfx.finishes.update())
+  assert.equal((await materials.ready).event,'materialsReady')
+  stage.set({report:assert.fail,air:gfx.air})
+  return {lib,materials,scene,gfx,r,cleanup,events,
+    reset(){d.lose();d.restore();assert.equal(materials.pack,undefined)},
+    compile(){stage.discover(scene);r.compile(scene,camera)}
+  }
+}
+
+test('sipping coffee during a texture reload keeps the serving, food feature and its dependents live',async t=>{
+  const {lib,materials,scene,gfx,r,cleanup,reset,compile}=await materialScene(t)
+  const {createCanvas,Path2D}=await import('@napi-rs/canvas')
+  globalThis.Path2D=Path2D
+  globalThis.document={createElement(tag){assert.equal(tag,'canvas');return createCanvas(1,1)}}
+  cleanup.push(()=>{delete globalThis.document;delete globalThis.Path2D})
+  const {default:food}=await import('../src/things/food-and-drink-items/thing.ts')
+  const {createHost}=await import('../src/things/feature-modules/index.ts')
+  const {bindCity}=await import('../src/things/inventory-and-ownership/city.ts')
+  const {createInventory}=await import('../src/things/inventory-and-ownership/index.ts')
+  const inventory=createInventory(),data={keys:[],taken:[],cash:45}
+  const state={data,save(){return this.property.save(()=>true)}}
+  bindCity(state,inventory,()=>780,n=>'resident/'+n).handling.fit=()=>true
+  const held=new T.Mesh(),life={returns:{},hands:{held,models:new Map([['coffee',held]])},started:0}
+  scene.add(held)
+  const city={state,life,drive:{},meals:new Map()},player={x:0,y:0,z:0,elapsed:.4,grounded:true}
+  const trace=[],services={
+    'material-library':{open:()=>lib.openMaterials(r)},'inventory-and-ownership':inventory,
+    'game-clock':{now:()=>({instant:1000})},'save-state':{snapshot:()=>({status:'durable'})},
+    'interaction-arbitration':{register:()=>()=>{}},'resident-model':{resolve(){}},'held-props-and-grips':{}
+  }
+  const loaded=Promise.withResolvers()
+  let service,updates=0
+  const observer={id:'watch-coffee',requires:[food.id],setup(ctx){
+    service=ctx.get(food.id)
+    ctx.onCleanup(service.subscribe({},e=>{
+      if(e.event==='ready')loaded.resolve()
+      if(e.event==='retry')loaded.reject(Error(e.reason))
+    }))
+    return {update(){updates++}}
+  }}
+  const host=createHost([...Object.entries(services).map(([id,service])=>({id,setup:()=>({service})})),food,observer],
+    {clock:{current(){}},scene,gfx,player,city,avatar:{},physics:{blocked:()=>false},rooms:{rendered:new Set(),live:new Map()},controls:{}},
+    {read(){},write(){}},e=>trace.push(e))
+  cleanup.push(()=>host.stop())
+  await host.start()
+  const item={type:'coffee',left:3,stolen:false}
+  assert(state.food.order(item,3,()=>{
+    data.item=item;life.product=item.type;life.portions=item.left;data.cash-=3;state.save();return true
+  },true))
+  const tick=()=>host.update({dt:.016,elapsed:player.elapsed,local:{}})
+  tick();await loaded.promise;tick();compile()
+  const id=data.property.food,cup=service.current(id).value.root
+  assert.equal(cup.parent,held)
+  const sip=state.food.gesture()
+  reset()
+  life.motion='eat'
+  tick()
+  assert.deepEqual(trace.filter(e=>e.error),[])
+  assert.equal(updates,3)
+  compile()
+  player.elapsed=1.5
+  assert(sip.commit())
+  tick()
+  assert.equal(item.left,2)
+  assert.equal((await materials.ready).event,'materialsReady')
+  compile()
+  assert.equal(service.current(id).value.root,cup)
+  assert.equal(cup.parent,held)
+  for(const mesh of cup.children){
+    const {uniforms}=r.properties.get(mesh.material)
+    assert.equal(uniforms.mlRecipe.value[3],.12)
+    assert.equal(uniforms.mlBase.value,materials.pack.arrays[0])
+  }
+  reset()
+  life.hands.held=undefined
+  tick()
+  assert.equal(cup.parent,null)
+  assert.equal((await materials.ready).event,'materialsReady')
+  tick()
+  assert.equal(service.current(id),undefined)
+  assert.equal(updates,6)
+  assert.deepEqual(trace.filter(e=>e.error||e.phase==='cleanup'),[])
+})
+
+test('new and existing bindings merge edits across an interrupted reload and forget released edits',async t=>{
+  const {lib,materials,scene,r,cleanup,reset,compile}=await materialScene(t)
+  const descriptor={owner:'room',part:'leg',family:'wood',seed:1}
+  function add(){
+    const mesh=new T.Mesh(new T.BoxGeometry(),new T.MeshStandardMaterial())
+    scene.add(mesh)
+    const binding=lib.bind(mesh,descriptor,materials)
+    cleanup.push(()=>{binding.release();mesh.material.dispose();mesh.geometry.dispose()})
+    return {mesh,binding}
+  }
+  const a=add(),gone=add()
+  compile();reset()
+  const interrupted=materials.ready
+  a.binding.update({seed:2,wear:'worn'})
+  gone.binding.update({opacity:.3})
+  gone.binding.release()
+  assert.throws(()=>gone.binding.update({}),/Released binding/)
+  const b=add()
+  b.binding.update({seed:8})
+  compile()
+  assert.equal(r.properties.get(a.mesh.material).uniforms.mlSeed.value,1)
+  assert.equal(r.properties.get(b.mesh.material).uniforms.mlBase,undefined)
+  reset()
+  a.binding.update({seed:3})
+  compile()
+  const version=a.mesh.material.version
+  a.binding.update({opacity:.6})
+  assert.equal(a.mesh.material.opacity,1)
+  assert.throws(()=>a.binding.update({seed:-1}),/Invalid surface/)
+  const closed=lib.openMaterials(r)
+  closed.release()
+  assert.throws(()=>lib.bind(gone.mesh,descriptor,closed),/Released/)
+  assert.equal((await interrupted).event,'materialsFailed')
+  assert.equal((await materials.ready).event,'materialsReady')
+  assert.ok(a.mesh.material.version>version)
+  compile()
+  for(const [{mesh},seed] of [[a,3],[b,8]]){
+    const {uniforms:u}=r.properties.get(mesh.material)
+    assert.equal(u.mlSeed.value,seed)
+    assert.equal(u.mlBase.value,materials.pack.arrays[0])
+    assert.equal(u.mlDetail.value,materials.pack.arrays[1])
+  }
+  assert.equal(r.properties.get(a.mesh.material).uniforms.mlRecipe.value[3],.36)
+  assert.equal(a.mesh.material.opacity,.6)
+  assert.equal(gone.mesh.material.opacity,1)
+  assert.equal(lib.surfaceAt({object:gone.mesh}).owner,null)
+})
+
+test('wrapped assets switch programs only for texture loss and recovery, twice',async t=>{
+  const {lib,materials,scene,gfx,r,cleanup,events,reset,compile}=await materialScene(t)
+  const {readAsset,loadLevel}=await import('../src/things/asset-pipeline/index.ts')
+  const api=await import('../src/things/furniture-asset-contract/index.ts')
+  const signal=new AbortController().signal,open=()=>lib.openMaterials(r)
+  const library={...lib,open}
+  async function level(asset,variant){
+    const loaded=await loadLevel(asset,variant,0,signal)
+    cleanup.push(loaded.release)
+    return loaded
+  }
+  async function manifest(name){
+    return readAsset(await (await fetch('/assets/things/'+name+'/manifest.json')).json())
+  }
+  const objects=new Map()
+  function add(name,mesh){
+    let root=mesh
+    while(root.parent)root=root.parent
+    scene.add(root)
+    objects.set(name,mesh.material)
+  }
+
+  const {stock}=await import('../src/things/soft-furnishings/catalogue.ts')
+  const {decorate}=await import('../src/things/soft-furnishings/weave.ts')
+  const def=stock(api,'rug-1168'),rug=await level(def.asset,'stock')
+  const cloth=rug.parts.get('cloth'),weave=decorate(cloth,materials,'rug',0,def.data.size,20,[0,0],'used')
+  cleanup.push(weave.release)
+  add('rug',cloth)
+
+  const {accepted}=await import('../src/things/toys-and-kids-items/index.ts')
+  const {finish}=await import('../src/things/toys-and-kids-items/render.ts')
+  const block=accepted(await manifest('toys-and-kids-items/block-0'))
+  const toy=finish(await level(block.asset,'base'),block,materials,0)
+  cleanup.push(toy.release)
+  add('block',toy.group.children[0])
+
+  const {prepare,graphics}=await import('../src/things/exterior-door-family/graphics.ts')
+  const {select,fit}=await import('../src/things/exterior-door-family/fit.ts')
+  const {Mechanism}=await import('../src/things/exterior-door-family/mechanism.ts')
+  const cut={city:'Waterloo',building:'1',unit:'1',level:0,opening:'front',frame:{x:0,y:0,z:0,yaw:0},
+    route:'street',floor:'floor',source:'local',confidence:'high',ready:true,width:.9204,height:2.044,
+    trim:.08,recess:.12,role:'front',stock:'wood',storm:false}
+  const kit=await prepare({get:()=>library},select(cut),signal,false)
+  const bank=new Mechanism(fit(cut,kit.catalogue),1),door=graphics(bank,kit)
+  cleanup.push(kit.release,()=>bank.dispose(),door.dispose)
+  scene.add(door.parent)
+  assert.equal(door.parent.children.length,4)
+  for(const mesh of door.parent.children)objects.set(mesh.name,mesh.material)
+
+  const {assemble}=await import('../src/things/tables-and-chairs-home/render.ts')
+  const {layout}=await import('../src/things/tables-and-chairs-home/layout.ts')
+  const table=await assemble(layout({single:'wood-1200'}),{},api,library,signal)
+  cleanup.push(table.dispose)
+  add('table',table.root.children[0])
+
+  const {windows}=await import('../src/things/soft-furnishings/window-view.ts')
+  const {room}=await import('../tools/things/furniture-asset-contract/fixture.mjs')
+  const ceiling=room(),coverings=windows(api,open,signal)
+  cleanup.push(coverings.clear)
+  ceiling.required=[];ceiling.support.id='ceiling';ceiling.support.gap=()=>0
+  for(const kind of ['lined','lace']){
+    const view=await coverings.mount({id:kind,kind,room:ceiling,width:1200,height:1200,approved:()=>true},scene,0)
+    objects.set(kind,view.field.material)
+    objects.set(kind+' rail',view.rail.material)
+  }
+  const {defineFrame}=await import('../src/things/sofas-and-armchairs/index.ts')
+  const {upholster}=await import('../src/things/sofas-and-armchairs/fabric.ts')
+  const sofa=upholster(await level(defineFrame(api,'compact').asset,'home'),materials,{recipe:0,colour:0,wear:0})
+  cleanup.push(sofa.release)
+  add('sofa',sofa.mesh)
+
+  const {load,batch}=await import('../src/things/weeds-and-volunteer-plants/art.ts')
+  const art=await load(signal),key='dandelion-0'
+  const plant=batch(key,art.parts.get(key),1,materials,library,()=>false,{value:false})
+  cleanup.push(art.release,plant.dispose)
+  add(key,plant.mesh)
+
+  const {atlas,imprint}=await import('../src/things/room-plates/print.ts')
+  const {table:inkTable,printFace}=await import('../src/things/room-plates/ink.ts')
+  const text=await atlas(signal),ink=text.compose('DC','1925'),data=inkTable([{ink,icon:0}])
+  cleanup.push(()=>{data.texture.dispose();text.texture.dispose()})
+  for(const model of ['plate','strip']){
+    const asset=await level(await manifest('room-plates/'+model),'printed')
+    let insert
+    asset.scene.traverse(o=>{if(o.material?.name==='insert')insert=o})
+    cleanup.push(lib.bind(insert,{owner:model,part:'insert',family:'plastics'},materials).release)
+    if(model==='plate')imprint(insert.material,text.texture,ink)
+    else printFace(insert.material,model,text.texture,data,[])
+    add(model,insert)
+  }
+
+  const keys=()=>Array.from(objects.values(),m=>m.customProgramCacheKey())
+  function check(ready){
+    compile()
+    for(const [name,m] of objects){
+      assert.equal(gfx.surfaceStage.role(m),'bound',name)
+      const {currentProgram:p,uniforms:u}=r.properties.get(m)
+      assert.equal(p.fragmentShader.samplesBase,ready,name)
+      if(name==='block'){
+        const source=p.fragmentShader.source
+        // The weather pass reads the per-block recipe and seed after the
+        // toy compiler has replaced their original uniform declarations.
+        assert.ok(source.includes('#define mlSeed ((uint(kSeed.x)<<16u)|uint(kSeed.y))'))
+        assert.ok(source.includes('#define mlRecipe kRecipe'))
+        assert.ok(source.includes('swSeed=mlSeed;'))
+      }
+      assert.equal(u.mlBase?.value,materials.pack?.arrays[0],name)
+      assert.equal(u.mlDetail?.value,materials.pack?.arrays[1],name)
+    }
+  }
+  check(true)
+  const original=keys()
+  for(let cycle=0;cycle<2;cycle++){
+    const links=events.filter(e=>e==='l').length
+    for(let i=0;i<5;i++){
+      weave.set(i)
+      sofa.update({recipe:i,colour:i,wear:i})
+      gfx.surfaceStage.uniforms.swNeeded.value=i%2
+      check(true)
+      assert.deepEqual(keys(),original)
+    }
+    assert.equal(events.filter(e=>e==='l').length,links)
+    reset()
+    const arriving=graphics(bank,kit)
+    scene.add(arriving.parent)
+    cleanup.push(arriving.dispose)
+    check(false)
+    const wood=arriving.parent.getObjectByName('exterior-door-family/wood').material
+    assert.equal(gfx.surfaceStage.role(wood),'bound')
+    const waiting=keys()
+    assert.equal((await materials.ready).event,'materialsReady')
+    assert.deepEqual([...objects.keys()].filter((_,i)=>waiting[i]===original[i]),[])
+    check(true)
+    assert.equal(r.properties.get(wood).uniforms.mlBase.value,materials.pack.arrays[0])
+    assert.equal(wood.customProgramCacheKey(),objects.get('exterior-door-family/wood').customProgramCacheKey())
+    arriving.dispose()
+    assert.deepEqual(keys(),original)
+  }
+})
+
+test('sign faces can still compile and change wear before the replacement textures arrive',async t=>{
+  const {lib,materials,scene,r,cleanup,reset,compile}=await materialScene(t)
+  const {loadLevel}=await import('../src/things/asset-pipeline/index.ts')
+  const {manifest,readCatalogue,describeFace}=await import('../src/things/sign-face-generator/catalogue.ts')
+  const {condition}=await import('../src/things/sign-face-generator/condition.ts')
+  const {finish}=await import('../src/things/sign-face-generator/finish.ts')
+  const signal=new AbortController().signal
+  const stock=readCatalogue(await (await fetch('/assets/things/sign-face-generator/catalogue.json')).json())
+  const face=describeFace(stock,'king',1)
+  const asset=await loadLevel(await manifest(face,signal),face.entry.id,0,signal)
+  cleanup.push(asset.release,lib.registerFinish('sign-sheet','plastics',{roughness:.33}))
+  const panel=asset.parts.get('panel'),surface=wear=>condition(face,'king',{wear})
+  const skin=finish(panel,face,'king','outdoor',surface('clean'),lib,materials,false,()=>({revision:0,spots:[]}),()=>({}),()=>({}))
+  cleanup.push(skin.release)
+  scene.add(asset.scene)
+  compile();reset()
+  skin.update(surface('worn'))
+  compile()
+  const props=r.properties.get(panel.material)
+  assert.equal(props.currentProgram.fragmentShader.samplesBase,false)
+  assert.ok(props.uniforms.sfMarks)
+  assert.equal((await materials.ready).event,'materialsReady')
+  compile()
+  assert.equal(props.uniforms.mlBase.value,materials.pack.arrays[0])
+  assert.equal(props.uniforms.mlRecipe.value[3],.36)
+  assert.equal(props.uniforms.coreRecipe.value[3],.36)
+})
+
+test('individual and merged interior finishes retain their procedural patterns during recovery',async t=>{
+  const {materials,scene,r,cleanup,reset,compile}=await materialScene(t)
+  const {readAsset,loadLevel}=await import('../src/things/asset-pipeline/index.ts')
+  const {planShell,fixture}=await import('../src/things/interior-shell-kit/plan.ts')
+  const {fit}=await import('../src/things/interior-shell-kit/fit.ts')
+  const {adopt}=await import('../src/things/interior-shell-kit/changes.ts')
+  const {batch,acquire}=await import('../src/things/interior-shell-kit/finishes.ts')
+  const bill=planShell(fixture()),state=adopt(bill)
+  const manifest=await (await fetch('/assets/things/interior-shell-kit/'+bill.stock+'/manifest.json')).json()
+  const rings=await loadLevel(readAsset(manifest),'cut',0,new AbortController().signal)
+  cleanup.push(rings.release,acquire())
+  const parts=fit(bill,rings.parts)
+  for(const merged of [false,true])batch(bill,parts,materials,scene,cleanup,state,merged)
+  const meshes=scene.children
+  assert.ok(meshes.some(m=>m.name==='hardwood'))
+  compile()
+  assert.ok(meshes.some(m=>r.properties.get(m.material).uniforms.shellTable))
+  reset()
+  const existing=meshes.length
+  batch(bill,parts,materials,scene,cleanup,state,true)
+  compile()
+  assert.ok(meshes.slice(existing).some(m=>r.properties.get(m.material).uniforms.shellTable))
+  for(const mesh of meshes){
+    const shader=r.properties.get(mesh.material).currentProgram.fragmentShader
+    assert.equal(shader.samplesBase,false)
+    if(shader.source.includes('mlNoise('))assert.ok(shader.source.includes('float mlNoise('),mesh.name)
+  }
+  assert.equal((await materials.ready).event,'materialsReady')
+  compile()
+  for(const mesh of meshes)assert.equal(r.properties.get(mesh.material).uniforms.mlBase.value,materials.pack.arrays[0])
+})
+
+test('a workbench preview opened mid-reload can change its finish and pick up the new arrays',async t=>{
+  const {lib,materials,r,cleanup,reset}=await materialScene(t)
+  const {createCanvas}=await import('@napi-rs/canvas')
+  const {assets,load,stage}=await import('../src/things/crafting-interface/model.ts')
+  const part=await load(assets().get('cutting-board'),new AbortController().signal)
+  const board=part.model.getObjectByName('p0')
+  globalThis.document={createElement:()=>Object.assign(createCanvas(1,1),{remove(){}})}
+  cleanup.push(()=>{delete globalThis.document})
+  reset()
+  const display=stage(r,part)
+  cleanup.push(display.dispose)
+  assert.equal(lib.surfaceAt({object:board}).family,'wood')
+  display.draw(0,0xadb9bd)
+  assert.equal(r.properties.get(board.material).uniforms.mlBase,undefined)
+  assert.equal((await materials.ready).event,'materialsReady')
+  display.draw(0,0xadb9bd)
+  assert.equal(lib.surfaceAt({object:board}).family,'metals')
+  assert.equal(r.properties.get(board.material).uniforms.mlBase.value,materials.pack.arrays[0])
+  display.draw(0,0xadb9bd)
+  assert.equal(display.stats().frames,2)
+})
+
+test('rebinding a cached program refreshes its uniforms without linking another program',async t=>{
+  const {lib,materials,scene,r,cleanup,events,reset,compile}=await materialScene(t)
+  const m=new T.MeshStandardMaterial(),mesh=new T.Mesh(new T.BoxGeometry(),m)
+  scene.add(mesh)
+  cleanup.push(()=>{m.dispose();mesh.geometry.dispose()})
+  function bind(seed){
+    const binding=lib.bind(mesh,{owner:'case',part:'top',family:'wood',seed},materials)
+    cleanup.push(binding.release)
+    return binding
+  }
+  function check(seed){
+    compile()
+    const {currentProgram:p,uniforms:u}=r.properties.get(m)
+    assert.equal(u.mlSeed?.value,seed)
+    assert.equal(u.mlBase?.value,materials.pack?.arrays[0])
+    assert.equal(u.mlDetail?.value,materials.pack?.arrays[1])
+    assert.equal(p.fragmentShader.samplesBase,!!materials.pack)
+    return p
+  }
+  compile()
+  let h=bind(10)
+  const initial=check(10)
+  h.update({seed:11});check(11)
+  h.release();compile()
+  mesh.scale.setScalar(2)
+  h=bind(20)
+  assert.equal(check(20),initial)
+  assert.equal(r.properties.get(m).uniforms.mlScale.value.x,2)
+  h.update({seed:21});check(21)
+  reset()
+  const fallback=check(21)
+  h.release();h=bind(22)
+  assert.equal(check(22),fallback)
+  const version=m.version
+  assert.equal((await materials.ready).event,'materialsReady')
+  assert.ok(m.version>version)
+  const restored=check(22)
+  h.release();compile()
+  assert.equal(r.properties.get(m).uniforms.mlSeed,undefined)
+  const links=events.filter(e=>e==='l').length
+  for(let seed=30;seed<50;seed++){
+    h=bind(seed)
+    assert.equal(check(seed),restored)
+    h.release()
+  }
+  assert.equal(events.filter(e=>e==='l').length,links)
+})
+
 test('an explicitly bound weather material leaves the texture-free program after context recovery',async t=>{
   const {bind,openMaterials}=await import('../src/things/material-library/index.ts')
   const {SurfaceStage}=await import('../src/things/surface-weather-layer/shader.ts')

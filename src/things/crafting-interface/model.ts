@@ -93,7 +93,7 @@ export function stage(renderer:WebGLRenderer,{model,size,mask}:Awaited<ReturnTyp
   const stock=model.getObjectByName('p0') as Mesh|undefined
   const surfaces=!mask&&shared&&stock?openMaterials(renderer):undefined
   let finishBinding:ReturnType<typeof bind>|undefined
-  if(surfaces?.pack)for(const part of model.children){
+  if(surfaces)for(const part of model.children){
     if(!(part instanceof Mesh)||!['p0','p1','p2','p5'].includes(part.name))continue
     try{
       const binding=bind(part,{owner:'crafting-interface',part:part.name,wear:'clean',
@@ -108,9 +108,10 @@ export function stage(renderer:WebGLRenderer,{model,size,mask}:Awaited<ReturnTyp
   const bytes=new Uint8Array(image.data.buffer)
   const target=new WebGLRenderTarget(side,side,{colorSpace:SRGBColorSpace,generateMipmaps:false})
   const clip=model.getObjectByName('clip') as Mesh|undefined
-  let last=-1,finish:number|undefined,frames=0,calls=0,triangles=0
+  let last=-1,finish:number|undefined,textured=false,frames=0,calls=0,triangles=0
   function draw(angle:number,colour?:number){
-    if(last===angle&&finish===colour)return
+    const ready=!!surfaces?.pack
+    if(last===angle&&finish===colour&&textured===ready)return
     if(clip?.material instanceof MeshStandardMaterial)clip.material.color.setHex(colour??0x929aa1)
     if(!mask&&stock?.material instanceof MeshStandardMaterial){
       stock.material.color.setHex(colour??0xb47747)
@@ -135,7 +136,7 @@ export function stage(renderer:WebGLRenderer,{model,size,mask}:Awaited<ReturnTyp
       calls=info.render.calls;triangles=info.render.triangles
       renderer.readRenderTargetPixels(target,0,0,side,side,bytes)
       context.putImageData(image,0,0)
-      last=angle;frames++
+      last=angle;textured=ready;frames++
     }finally{
       renderer.setRenderTarget(old)
       renderer.setClearColor(clear,alpha)
