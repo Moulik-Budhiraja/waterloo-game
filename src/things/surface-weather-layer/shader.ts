@@ -28,9 +28,18 @@ float swRetention(vec2 p,bool regular){
   if(regular)return 120.+480.*max(0.,1.-length(mod(p+1.,2.)-1.));
   ivec2 cell=ivec2(floor(.5*p));
   float best=1.;
-  for(int i=-1;i<=1;i++){
+  ivec2 first=ivec2(-1),last=ivec2(1);
+  // A centre lies between .6 and 1.4 on each axis of its two-metre
+  // cell. Only distances below one metre affect the result. Leave
+  // .1 m for rounding and keep the full search at large coordinates.
+  if(all(lessThan(abs(p),vec2(65536.)))){
+    vec2 local=p-2.*vec2(cell);
+    first=-ivec2(lessThan(local,vec2(.5)));
+    last=ivec2(greaterThan(local,vec2(1.5)));
+  }
+  for(int i=first.x;i<=last.x;i++){
     uint column=mlIndex(swSeed,cell.x+i);
-    for(int j=-1;j<=1;j++){
+    for(int j=first.y;j<=last.y;j++){
       uint h=mlByte(mlIndex(column,cell.y+j),0u);
       vec2 centre=2.*vec2(cell+ivec2(i,j))+.6+(.8/4294967296.)*vec2(mlByte(h,120u),mlByte(h,122u));
       vec2 d=p-centre;
@@ -164,7 +173,6 @@ vec3 swLocalAt(vec2 p,float y){
   if(swPage(page,y,origin)){
     // The raised plaza slab sits 0.131 m above its indexed support.
     // Exclude unrelated paving on higher floors and roofs.
-
     vec2 uv=q-page*64.;
     vec2 a=floor(uv+.5);
     vec2 edge=clamp((uv-a)/width,-.5,.5);
@@ -182,14 +190,20 @@ float swExposure(vec3 p,vec2 self){
 // faces use their own exterior exposure, never terrain's persisted key.
 vec4 swLayer(vec3 p,float up,vec2 rest,float level,vec2 self){
   vec2 offset=p.xz-swPatch.xy;
-  if(level==0.&&swPatch.z>0.&&max(abs(offset.x),abs(offset.y))<=swPatch.z)
-    return vec4(swIntegrate(swTest,offset+swOrigin.xy,swPatch.w,swOrigin.z>0.),0.,0.,0.);
-  if(swNeeded==0.&&swCount==0&&swFilmActive==0.)return vec4(0.);
-  float E=level>0.?0.:level== -2.?1.:swExposure(p,self);
-  float A=E*clamp(.25+.75*up,0.,1.);
-  float B=E*clamp((up-.2)/.6,0.,1.);
-  vec2 solid=swSolids(A,B);
-  vec4 deposits=vec4(swIntegrate(swStart,rest,A,false),solid.y,A*swWinter.w,solid.x);
+  bool samplePatch=level==0.&&swPatch.z>0.&&max(abs(offset.x),abs(offset.y))<=swPatch.z;
+  if(!samplePatch&&swNeeded==0.&&swCount==0&&swFilmActive==0.)return vec4(0.);
+  float A=swPatch.w;
+  vec2 solid=vec2(0.);
+  if(!samplePatch){
+    float E=level>0.?0.:level== -2.?1.:swExposure(p,self);
+    A=E*clamp(.25+.75*up,0.,1.);
+    float B=E*clamp((up-.2)/.6,0.,1.);
+    solid=swSolids(A,B);
+  }
+  // Keep one copy of the history loop and its drying calculation.
+  float water=swIntegrate(samplePatch?swTest:swStart,samplePatch?offset+swOrigin.xy:rest,A,samplePatch&&swOrigin.z>0.);
+  if(samplePatch)return vec4(water,0.,0.,0.);
+  vec4 deposits=vec4(water,solid.y,A*swWinter.w,solid.x);
   if(swFilmActive>0.&&up>0.&&(level==0.||level== -3.||level== -4.)){
     int k=level== -4.?4:0;
     vec3 sun=vec3(swThin[6],swThin[7],swThin[8]);
@@ -303,6 +317,10 @@ type Program=Parameters<Material['onBeforeCompile']>[0]
 type Role='fields'|'built'|'rooms'|'leaves'|'plant'|'grass'|'motor'|'window'|'rail'|'pane'|'door'|'fabric'|'generic'|'metal'|'flight'|'skyline'|'wood'|'bound'|'ignore'
 export const flights=new WeakMap<object,SurfaceStage>()
 export const roles=new WeakMap<Material,Role>()
+// Merged rigid parts can supply their original rest coordinates in metres.
+export const weatherCoordinates=new WeakSet<Material>()
+// Three may keep the last uniform table across fallback and rediscovery.
+const darkening=new WeakMap<Material,{value:number}>()
 const hashFunctions=sampling.slice(sampling.indexOf('uint mlByte'),sampling.indexOf('vec2 mlOffset'))
 const vary='varying vec3 swPoint; varying vec2 swRest; flat varying vec2 swSelf;\n'
 const position=`
@@ -316,7 +334,7 @@ const position=`
 
 // Chained after the original compiler so alpha masks, skinned vertices,
 // lamp controls, rolling axles and any owner's lighting remain available.
-function specialist(s:Program,role:Role){
+function specialist(s:Program,role:Role,metricUV=false){
   const plant=['leaves','plant','grass'].includes(role)
   const glass=['pane','door','rail','window'].includes(role)
   const motor=role==='motor',rail=role==='rail',ride=motor||role==='window'
@@ -329,13 +347,19 @@ function specialist(s:Program,role:Role){
     fragment.includes('#include <specularmap_fragment>')?'#include <specularmap_fragment>':'#include <normal_fragment_begin>'
   if(!fragment.includes(anchor)||!fragment.includes('#include <opaque_fragment>')||
     !s.vertexShader.includes('#include <project_vertex>'))throw Error('Missing specialist hook '+role)
+  const rigid=role==='generic'||role==='metal'
   const k=bound?'(mlRecipe.x<4.?.37:mlRecipe.x==4.||mlRecipe.x==5.||mlRecipe.x==8.?.12:.28)':
-    motor?'(typeID==0.?.28:.12)':glass||role==='metal'?'.12':role==='flight'||role==='skyline'?'.37':'.28'
+    motor?'(typeID==0.?.28:.12)':rigid?'swDarkening':glass?'.12':role==='flight'||role==='skyline'?'.37':'.28'
   const library=fragment.includes('uint mlIndex(')
   let vertex=vary+s.vertexShader.replace('#include <project_vertex>',position+`
+    ${rigid?'if(swMetricUV)swRest=uv;':''}
     swPoint=(swTransform*vec4(${plant?'position':'transformed'},1.)).xyz;
     ${role==='leaves'?'swSelf=swTransform[3].xz;':''}
     #include <project_vertex>`)
+  if(rigid){
+    vertex='uniform bool swMetricUV;\n'+vertex
+    s.uniforms.swMetricUV={value:metricUV}
+  }
   const values=`
     float swUp=${role==='grass'?'1.':plant?'clamp(normalize(swGrowth).y,-1.,1.)':
       'swSlope(swPoint,cross(dFdx(swPoint),dFdy(swPoint))*(gl_FrontFacing?1.:-1.))'};
@@ -398,7 +422,7 @@ function specialist(s:Program,role:Role){
     float swShade=${role==='flight'?'max(.30,diffuseColor.a)':'(.94+.06*seam+.09*tone)'};
     outgoingLight=mix(outgoingLight,swShade*outgoingLight/(1.+.55*outgoingLight),swWater.w);
     #include <opaque_fragment>`)
-  s.fragmentShader=carried+grow+vary+'uniform vec3 swLow,swHigh;uniform float swFlash;\n'+
+  s.fragmentShader=(rigid?'uniform float swDarkening;\n':'')+carried+grow+vary+'uniform vec3 swLow,swHigh;uniform float swFlash;\n'+
     (library?'':hashFunctions)+rainHeight+source.replace('void main() {',stage+'\nvoid main() {')
   s.vertexShader=vertex
 }
@@ -469,34 +493,37 @@ export class SurfaceStage{
   discover(root:Object3D,grass?:Object3D,canopy?:Texture){
     this.moving.clear()
     for(const [m,h] of this.handles)if(!explicit.has(m)||m.onBeforeCompile!==h.hook)h.restore()
+    const add=(node:Mesh,m:Material)=>{
+      if(explicit.has(m)){
+        // Terrain's explicit binding is the material calibration override.
+        if(!this.handles.has(m)&&tracked.get(m)?.kind!=='fields')this.track(m,'bound')
+        return
+      }
+      if(this.members.has(m))return
+      const role=roles.get(m)??tracked.get(m)?.kind
+      if(role==='ignore')return
+      if(role){this.track(m,role);return}
+      if(!(m instanceof MeshLambertMaterial||m instanceof MeshPhongMaterial||m instanceof MeshStandardMaterial))return
+      if(node===grass)this.track(m,'grass')
+      else if(canopy&&m.map===canopy)this.track(m,'plant')
+      else if(node.geometry.hasAttribute('_cruise'))this.track(m,'motor')
+      else if(node.geometry.hasAttribute('swRide'))this.track(m,'window')
+      else if(m.transparent&&m.opacity<.7)this.track(m,'pane')
+      else if('isSkinnedMesh' in node)this.track(m,'fabric')
+      else this.track(m,m instanceof MeshStandardMaterial&&m.metalness>.15?'metal':'generic')
+    }
     root.traverseVisible(node=>{
-      if(travellers.has(node))this.moving.add(node)
+      const moving=travellers.has(node)
+      if(moving)this.moving.add(node)
       if(!(node instanceof Mesh))return
-      if('isSkinnedMesh' in node){
-        if(!travellers.has(node))travel(node,0,1.6,0)
+      if(!moving&&'isSkinnedMesh' in node){
+        travel(node,0,1.6,0)
         this.moving.add(node)
       }
-      const add=(m:Material)=>{
-        if(explicit.has(m)){
-          // Terrain's explicit binding is the material calibration override.
-          if(!this.handles.has(m)&&tracked.get(m)?.kind!=='fields')this.track(m,'bound')
-          return
-        }
-        if(this.members.has(m))return
-        const role=roles.get(m)??tracked.get(m)?.kind
-        if(role==='ignore')return
-        if(role){this.track(m,role);return}
-        if(!(m instanceof MeshLambertMaterial||m instanceof MeshPhongMaterial||m instanceof MeshStandardMaterial))return
-        if(node===grass)this.track(m,'grass')
-        else if(canopy&&m.map===canopy)this.track(m,'plant')
-        else if(node.geometry.hasAttribute('_cruise'))this.track(m,'motor')
-        else if(node.geometry.hasAttribute('swRide'))this.track(m,'window')
-        else if(m.transparent&&m.opacity<.7)this.track(m,'pane')
-        else if('isSkinnedMesh' in node)this.track(m,'fabric')
-        else this.track(m,m instanceof MeshStandardMaterial&&m.metalness>.15?'metal':'generic')
-      }
-      if(Array.isArray(node.material))node.material.forEach(add)
-      else add(node.material)
+      const material=node.material
+      if(Array.isArray(material)){
+        for(let i=0,n=material.length;i<n;i++)if(i in material)add(node,material[i])
+      }else add(node,material)
     })
   }
   track(m:Material,kind:Role|boolean){
@@ -505,6 +532,13 @@ export class SurfaceStage{
     const key=m.customProgramCacheKey,compile=m.onBeforeCompile,base=key.call(m)
     const enabled=()=>this.binding&&(role==='bound'?explicit.has(m):(tracked.get(m)?.active()??true)&&!explicit.has(m))
     const level={value:role==='rooms'?1:-1}
+    const family=role==='metal'?'generic':role
+    let wet:{value:number}|undefined
+    if(family==='generic'){
+      wet=darkening.get(m)??{value:0}
+      wet.value=role==='metal'?.12:.28
+      darkening.set(m,wet)
+    }
     const restore=()=>{
       if(m.onBeforeCompile===hook){m.onBeforeCompile=compile;m.customProgramCacheKey=key}
       m.removeEventListener('dispose',restore)
@@ -515,6 +549,7 @@ export class SurfaceStage{
       compile.call(m,shader,renderer)
       const air=this.air
       Object.assign(shader.uniforms,this.uniforms,{swLevel:level})
+      if(wet)shader.uniforms.swDarkening=wet
       if(air)Object.assign(shader.uniforms,{roofs:air.roofs,roofCentre:air.roofCentre,swLow:air.lowSky,swHigh:air.highSky,swFlash:air.flash})
       if(!this.binding||!enabled())return
       try{
@@ -522,7 +557,7 @@ export class SurfaceStage{
           shader.fragmentShader=extend(shader.fragmentShader,role==='fields',role==='rooms')
           if(role!=='fields')shader.vertexShader=motionVertex+shader.vertexShader.replace(
             '#include <project_vertex>','swCargo=swCarried();\n#include <project_vertex>')
-        }else specialist(shader,role)
+        }else specialist(shader,role,weatherCoordinates.has(m))
         if(role==='fields'||role==='built')this.paving?.compile(shader,role)
         if(receiver(role))this.finish?.compile(shader,role)
       }catch(e){this.binding.report(role+' '+String(e))}
@@ -530,7 +565,7 @@ export class SurfaceStage{
     if(role==='bound')this.handles.set(m,{hook,restore})
     else this.members.set(m,{role,level,restore})
     m.addEventListener('dispose',restore)
-    m.customProgramCacheKey=()=>(tracked.has(m)?key.call(m):base)+(enabled()?'-surface-2-local-2-'+role+
+    m.customProgramCacheKey=()=>(tracked.has(m)?key.call(m):base)+(enabled()?'-surface-2-local-2-'+family+
       ((role==='fields'||role==='built')&&this.paving?'-'+this.paving.version:'')+
       (receiver(role)&&this.finish?'-'+this.finish.version:''):'')
     m.onBeforeCompile=hook

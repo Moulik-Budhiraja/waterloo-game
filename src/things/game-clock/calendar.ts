@@ -31,15 +31,27 @@ export function resolve(date:string,minute:number,second=0,millisecond=0,east?:n
   if(!match.length)throw RangeError('Offset mismatch')
   return match
 }
+// Service windows share Toronto labels. Cache the resolved instant,
+// never the caller's mutable list of fold candidates.
+const boundaries=new Map<string,Map<number,number>>()
 export function boundary(date:string,minute:number){
+  let times=boundaries.get(date)
+  const prior=times?.get(minute)
+  if(prior!==undefined)return prior
   const matches=resolve(date,minute)
   // Toronto's missing hour ends at 03:00.
-  return matches[0]??resolve(date,180)[0]
+  const instant=matches[0]??resolve(date,180)[0]
+  if(!times){
+    if(boundaries.size===8)boundaries.delete(boundaries.keys().next().value!)
+    boundaries.set(date,times=new Map())
+  }
+  times.set(minute,instant)
+  return instant
 }
 export function serviceInstant(date:string,seconds:number){
   return integer(boundary(date,720)+(integer(seconds,0,Number.MAX_SAFE_INTEGER)-43200)*1000)
 }
-const weekday=(k:number)=>(k+4)%7
+export const weekday=(k:number)=>(k+4)%7
 const monday=(k:number)=>k+(8-weekday(k))%7
 function easter(y:number){
   const f=Math.floor,a=y%19,b=f(y/100),c=y%100

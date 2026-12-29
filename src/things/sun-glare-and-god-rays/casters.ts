@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {shadowInstances} from '../level-of-detail/instances.ts'
 import type {Host} from '../exposure-and-tonemapping/binding.ts'
 
 // Use the walking map only when its actual frustum contains the whole
@@ -57,7 +58,7 @@ export function casters({renderer,scene,atmosphere}:Host,mesh:T.Mesh){
           }
         })
         shadow.enabled=shadow.needsUpdate=true
-        shadow.render([spare],world,meshCamera)
+        shadowInstances(renderer,world,spare,()=>shadow.render([spare],world,meshCamera))
       }finally{
         for(const o of borrowed)o.castShadow=false
         shadow.enabled=enabled;shadow.needsUpdate=needsUpdate

@@ -92,7 +92,7 @@ export function fixture(w:DoorWorld){
     return {generation:w.generation,leaves:w.leaves.length}
   }
   function counters(){
-    return {leaves:w.slide?4:w.leaves.length,bodies:solver.states().filter(s=>s.owner===owner).length,
+    return {leaves:w.slide?4:w.leaves.length,bodies:solver.states(owner).length,
       providers:resolver.registered,grants:w.desk?.pads.reduce((n,p)=>n+p.grants.size,0)??0,saves:log.filter(e=>(e as {event:string}).event==='saved').length}
   }
   function pose(){
@@ -113,7 +113,7 @@ export function fixture(w:DoorWorld){
       offer:offer?.key,offered:offer?.label,action:w.activity.read().action,serial:a?.handle.serial,
       choice:a?.choice,weight:a?.layer.weight,fit:fit?.status,position:fit?.position,angle:fit?.angle,
       socket:hand?.position?.toArray(),target:fit?.target.toArray(),leaves:w.audit('Waterloo'),owners:counters(),
-      bodies:solver.states().filter(s=>s.owner===owner||s.owner==='door-fixture').map(s=>[s.id,s.position,s.orientation]),
+      bodies:solver.states([owner,'door-fixture']).map(s=>[s.id,s.position,s.orientation]),
       occupants:w.occupants,tick:solver.tick}))
   }
   function dispose(){

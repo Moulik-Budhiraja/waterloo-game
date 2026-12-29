@@ -56,22 +56,35 @@ export function spring(mass:number,compression:number,speed:number){
   return clamp(rate*clamp(compression,0,2*droop)+1.4*Math.sqrt(rate*mass/4)*speed,0,4*weight)
 }
 
+// The built-in road query consumes the hub immediately. Contacts, slip
+// and forces each keep their own vectors for the solver and tread owners.
+export class TyreScratch{
+  hub=new V()
+  right=new V()
+  forward=new V()
+  along=new V()
+  motion=new V()
+}
+
 // Order matches the four instance attributes, from front left to rear right.
 // Sweep from full bump to full droop. Only supported wheels can drive or steer.
-export function suspension(b:Body,family:Frame,sweep:Sweep){
+export function suspension(b:Body,family:Frame,sweep:Sweep,scratch?:TyreScratch){
   const wheels:Wheel[]=[]
   const f=typeof family==='number'?{track:widths[family]-.16,axle,radius}:family
-  if(new V(0,1,0).applyQuaternion(b.q).y<=0)return wheels
+  if((scratch?.hub??new V()).set(0,1,0).applyQuaternion(b.q).y<=0)return wheels
   for(let index=0;index<4;index++){
-    const hub=new V((index%2?1:-1)*f.track,f.radius-centre(family),index<2?-f.axle:f.axle)
+    const hub=(scratch?.hub??new V()).set((index%2?1:-1)*f.track,f.radius-centre(family),index<2?-f.axle:f.axle)
       .sub(b.center).applyQuaternion(b.q).add(b.p)
     const hit=sweep(hub)
     if(!hit||hit.compression<0||hit.normal.y<=0)continue
     const {point,normal,support}=hit
     const slip=b.pointVelocity(point)
-    if(support)slip.sub(support.pointVelocity(point))
+    if(support)slip.sub(support.pointVelocity(point,scratch?.motion))
     const load=spring(b.mass,hit.compression,-slip.dot(normal))
-    wheels.push({...hit,compression:Math.min(2*droop,hit.compression),load,slip,index,revision:support?.revision})
+    const compression=Math.min(2*droop,hit.compression)
+    if(scratch&&hit.world&&!support){
+      wheels.push({point,normal,part:hit.part,world:hit.world,compression,load,slip,index,revision:undefined})
+    }else wheels.push({...hit,compression,load,slip,index,revision:support?.revision})
   }
   return wheels
 }
@@ -87,13 +100,13 @@ export function wheelSupport(w:Wheel):Support{
 
 // Force couples at the two axles track the requested yaw rate. Opposing
 // lateral forces use the same friction budget as braking and acceleration.
-export function tyreForces(b:Body,wheels:Wheel[],request:Request,apply:Apply,treads?:readonly Tread[]){
+export function tyreForces(b:Body,wheels:Wheel[],request:Request,apply:Apply,treads?:readonly Tread[],scratch=new TyreScratch()){
   const count=wheels.length
   if(!count)return
-  const right=new V(1,0,0).applyQuaternion(b.q)
-  const forward=new V(0,0,-1).applyQuaternion(b.q)
+  const right=scratch.right.set(1,0,0).applyQuaternion(b.q)
+  const forward=scratch.forward.set(0,0,-1).applyQuaternion(b.q)
   const yaw=clamp((request.yaw-b.w.y)/dt,-12,12)*b.mass*b.tensor.elements[4]/axle
-  const lateral=b.v.dot(right),speed=b.v.dot(forward),along=new V()
+  const lateral=b.v.dot(right),speed=b.v.dot(forward),along=scratch.along
   const drive=b.mass*request.acceleration
   // Anything beyond what would stop the car in this step pushes it along.
   const driving=request.acceleration*speed>0||Math.abs(request.acceleration)>Math.abs(speed)/dt+1e-6
@@ -107,7 +120,7 @@ export function tyreForces(b:Body,wheels:Wheel[],request:Request,apply:Apply,tre
         if(support?.im)support.apply(j.negate(),point)
       }
     }
-    const side=lateral-(support?.pointVelocity(point).dot(right)??0)
+    const side=lateral-(support?.pointVelocity(point,scratch.motion).dot(right)??0)
     const corner=-b.mass*(side/dt+speed*request.yaw)
     const turn=w.index<2?-yaw:yaw
     const tyre=forward.clone().multiplyScalar(drive/count)
@@ -124,7 +137,7 @@ export function tyreForces(b:Body,wheels:Wheel[],request:Request,apply:Apply,tre
     w.driving=driving
     // A sliding tyre has already spent its friction on the slide.
     if(tread?.drag&&asked<limit){
-      const rolling=speed-(support?.pointVelocity(point).dot(forward)??0)
+      const rolling=speed-(support?.pointVelocity(point,scratch.motion).dot(forward)??0)
       tyre.addScaledVector(along.copy(forward).projectOnPlane(normal),-tread.drag*load*clamp(rolling/.5,-1,1))
     }
     tyre.clampLength(0,limit)

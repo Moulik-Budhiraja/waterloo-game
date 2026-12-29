@@ -1,4 +1,4 @@
-import {boundary,day,freeze,integer,iso,key,max,min,offset,serviceInstant,type calendarBook} from './calendar.ts'
+import {boundary,day,freeze,integer,iso,key,max,min,offset,serviceInstant,weekday,type calendarBook} from './calendar.ts'
 
 export type Kind='end'|'cancel'|'start'|'departure'|'deadline'|'appointment'|'interrupt'
 export type Entry={id:string,payload?:unknown,reason?:string}&(
@@ -12,11 +12,32 @@ export type Rules={
 export type Event={owner:string,id:string,kind:Kind,instant:number,start:number,end:number,
   serviceDate:string,source:string,payload?:unknown,reason?:string}
 export const phases={end:0,cancel:0,start:1,appointment:1,departure:2,deadline:2,interrupt:3}
+const noEvents=freeze<Event[]>([])
 export function name(s:string){
   if(typeof s!=='string'||!/^[A-Za-z0-9_.:-]+$/.test(s))throw TypeError('Invalid ID')
   return s
 }
-export const localKey=(t:number)=>Math.floor((t+offset(integer(t))*60000)/day)
+// Several schedules often ask for the same instant in one tick.
+let lastInstant=-1,lastDate=0
+export function localKey(t:number){
+  integer(t)
+  if(t!==lastInstant){
+    lastDate=Math.floor((t+offset(t)*60000)/day)
+    lastInstant=t
+  }
+  return lastDate
+}
+const finalDay=localKey(max)
+
+// All schedules see the same minute boundary in a given simulation tick.
+let recentTick=-1,recentMinute=0
+function localMinute(t:number){
+  if(t!==recentTick){
+    recentMinute=(Math.floor(t/60000)+offset(t))%1440
+    recentTick=t
+  }
+  return recentMinute
+}
 const cmp=(a:string,b:string)=>a<b?-1:a>b?1:0
 export const order=(a:Event,b:Event)=>a.instant-b.instant||phases[a.kind]-phases[b.kind]||
   cmp(a.owner,b.owner)||cmp(a.id,b.id)||cmp(a.serviceDate,b.serviceDate)||cmp(a.kind,b.kind)
@@ -25,23 +46,37 @@ export function validateEvent(e:Event){
   name(e.id)
   if(!Object.hasOwn(phases,e.kind))throw TypeError('Invalid kind')
 }
-export function schedule(book:ReturnType<typeof calendarBook>,owner:string,id:string,input:Rules){
+export function schedule(book:ReturnType<typeof calendarBook>,owner:string,id:string,input:Rules,{cacheHours=false}={}){
   const {predicate,...plain}=input
   const rules=freeze(structuredClone(plain))
   const first=key(rules.first??'2000-01-01'),last=key(rules.last??'9999-12-31')
   const {mask,weekly=[],holiday,once=[]}=rules
   if(last<first||rules.zone!==undefined&&rules.zone!=='America/Toronto'||
     mask&&(mask.length!==7||Array.from(mask).some(x=>typeof x!=='boolean')))throw RangeError('Invalid schedule')
-  let reach=2
+  const minutes=new Set<number>()
+  let reach=2,step=60000
+  function mark(minute:number){
+    minutes.add(minute)
+    // The first legal minute after the spring gap receives all missing times.
+    if(minute>=120&&minute<180)minutes.add(180)
+  }
   function validate(entries:Entry[],absolute=false){
     const seen=new Set<string>()
     for(const e of entries){
       if(seen.has(name(e.id))||absolute!==('instant'in e)||
         ['start','minute','seconds','instant'].filter(k=>k in e).length!==1)throw TypeError('Conflicting entry')
       seen.add(e.id)
-      if('start'in e)integer(e.end,integer(e.start,0,1439)+1,2880)
-      else if('minute'in e)integer(e.minute,0,1439)
-      else if('seconds'in e)reach=Math.max(reach,Math.ceil(integer(e.seconds,0,Math.floor((max-min)/1000)+86400)/86400)+1)
+      // A frozen payload can still contain mutable dates or maps.
+      // Keep their merge decisions live, along with exact event times.
+      if(!('start'in e)||e.payload!=null)cacheHours=false
+      if('start'in e){
+        integer(e.end,integer(e.start,0,1439)+1,2880)
+        mark(e.start);mark(e.end%1440)
+      }else if('minute'in e)mark(integer(e.minute,0,1439))
+      else if('seconds'in e){
+        step=1000
+        reach=Math.max(reach,Math.ceil(integer(e.seconds,0,Math.floor((max-min)/1000)+86400)/86400)+1)
+      }
       else{
         integer(e.instant)
         if(e.kind!==undefined&&!Object.hasOwn(phases,e.kind))throw TypeError('Invalid kind')
@@ -66,10 +101,16 @@ export function schedule(book:ReturnType<typeof calendarBook>,owner:string,id:st
     if(remove.has(k)||new Set(ids.map(name)).size!==ids.length)throw TypeError('Duplicate removal')
     remove.set(k,ids)
   }
-  function entries(k:number){
+  function baseEntries(k:number){
+    // A regular week without holiday rules only needs the weekday.
+    if(cacheHours&&!predicate&&!holiday&&!book.additions.size)
+      return replace.get(k)??(!mask||mask[weekday(k)]?weekly:[])
     const r=book.record(k,rules.calendarId)
     const variant=holiday&&r.holidays.length?holiday:undefined
-    const base=replace.get(k)??variant??((!mask||mask[r.dayOfWeek])&&(!predicate||predicate(r))?weekly:[])
+    return replace.get(k)??variant??((!mask||mask[r.dayOfWeek])&&(!predicate||predicate(r))?weekly:[])
+  }
+  function entries(k:number){
+    const base=baseEntries(k)
     const list=[...base.filter(e=>!remove.get(k)?.includes(e.id)),...add.get(k)??[]]
     if(new Set(list.map(e=>e.id)).size!==list.length)throw TypeError('Conflicting addition')
     return list
@@ -80,25 +121,39 @@ export function schedule(book:ReturnType<typeof calendarBook>,owner:string,id:st
       payload:e.payload??null,...(e.reason?{reason:e.reason}:{})})
   }
   const fixed=once.flatMap(e=>'instant'in e?[event(e,iso(localKey(e.instant)),e.instant,e.instant,e.kind??'deadline')]:[]).sort(order)
+  // Toronto offsets are whole minutes. Even at a clock change, a recurring
+  // window or appointment falls on a minute, and service times on a second.
+  // Absolute events can land on any millisecond. Keep predicates live.
+  const aligned=!fixed.length&&!predicate
+
+  // For a clock-owned schedule of plain opening hours, queries within
+  // one Toronto day merge exactly the same service dates. Only the
+  // clipping interval changes, including across a repeated hour.
+  let recent=-1,windowsAtDate:Event[]=[]
   function range(from:number,through:number){
     integer(from);integer(through,from,max)
     const result=fixed.filter(e=>e.instant>=from&&e.instant<=through)
     if(!weekly.length&&!holiday?.length&&!replace.size&&!add.size)return result
+    const endDate=localKey(through),startDate=localKey(from)
+    const reusable=cacheHours&&aligned&&!book.additions.size&&startDate===endDate
+    if(reusable&&startDate===recent)
+      return windowsAtDate.filter(w=>w.start<=through&&w.end>from).map(w=>freeze({...w}))
     const windows:Event[]=[]
-    const hi=Math.min(last,localKey(through)+1)
-    for(let k=Math.max(first,localKey(from)-reach);k<=hi;k++){
+    const hi=Math.min(last,endDate+1)
+    for(let k=Math.max(first,startDate-reach);k<=hi;k++){
       const date=iso(k)
+      let noon:number|undefined
       for(const e of entries(k)){
         if('instant'in e)continue
         if('seconds'in e){
-          const t=boundary(date,720)+(e.seconds-43200)*1000
+          const t=(noon??=boundary(date,720))+(e.seconds-43200)*1000
           if(t>=from&&t<=through)result.push(event(e,date,serviceInstant(date,e.seconds),t,'departure'))
         }else if('minute'in e){
           const t=boundary(date,e.minute)
           if(t>=from&&t<=through)result.push(event(e,date,t,t,'appointment'))
         }else{
           const start=boundary(date,e.start),endKey=k+Math.floor(e.end/1440)
-          if(endKey>localKey(max))continue
+          if(endKey>finalDay)continue
           const end=boundary(iso(endKey),e.end%1440)
           if(end>start)windows.push(event(e,date,start,end,'start'))
         }
@@ -111,9 +166,16 @@ export function schedule(book:ReturnType<typeof calendarBook>,owner:string,id:st
         merged[i!]=freeze({...prior,end:Math.max(prior.end,w.end)})
       else {byResult.set(result,merged.length);merged.push(w)}
     }
+    // Bound retained events even for a densely packed timetable.
+    if(reusable&&merged.length<=16){recent=startDate;windowsAtDate=merged}
     return [...result,...merged.filter(w=>w.start<=through&&w.end>from)].sort(order)
   }
   function between(from:number,through:number){
+    if(aligned&&!book.additions.size&&through-from<=step){
+      integer(from);integer(through,from,max)
+      if(Math.floor(from/step)===Math.floor(through/step))return noEvents
+      if(step===60000&&!minutes.has(localMinute(through)))return noEvents
+    }
     return freeze(range(from,through).flatMap(e=>{
       const list=e.instant>from?[e]:[]
       if(e.kind==='start'&&e.end>from&&e.end<=through)list.push(freeze({...e,instant:e.end,kind:'end' as const}))
@@ -128,7 +190,7 @@ export function schedule(book:ReturnType<typeof calendarBook>,owner:string,id:st
     if(!replace.size&&!add.size&&!holiday?.length&&mask&&!mask.some(Boolean))return fixedNext??null
     if(!predicate&&!replace.size&&!add.size&&!remove.size&&!holiday&&(!mask||mask.every(Boolean))&&
       weekly.length===1&&'start' in weekly[0]&&weekly[0].start===0&&weekly[0].end===1440){
-      const start=boundary(iso(first),0),end=boundary(iso(Math.min(last+1,localKey(max))),0)
+      const start=boundary(iso(first),0),end=boundary(iso(Math.min(last+1,finalDay)),0)
       const t=after<start?start:end
       if(t<=after||fixedNext&&fixedNext.instant<t)return fixedNext??null
       return between(t-1,t)[0]??fixedNext??null
@@ -143,5 +205,6 @@ export function schedule(book:ReturnType<typeof calendarBook>,owner:string,id:st
     }
     return fixedNext??null
   }
-  return {between,next,active:(t:number)=>freeze(range(t,t).filter(w=>w.start<=t&&t<w.end)),once}
+  return {between,next,active:(t:number)=>freeze(range(t,t).filter(w=>w.start<=t&&t<w.end)),once,
+    resolution:aligned?step:1}
 }

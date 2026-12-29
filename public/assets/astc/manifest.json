@@ -1,0 +1,23 @@
+{
+  "signs": {
+    "block": 5,
+    "width": 4096,
+    "height": 4096,
+    "source": "31ba18fa4769705d31776b7628d328769a0c9011ea9118156774e9d5779aac39",
+    "digest": "7486daae3e5a427c56196684fa2aeef58fdc89a01a1cb65a51529434b318e5f7"
+  },
+  "posters": {
+    "block": 6,
+    "width": 4096,
+    "height": 4096,
+    "source": "c770da2c861a3caaf343b78ee98c25236064b880c827c610c9e5e5543200e6d6",
+    "digest": "ed43abf6a4a308e9aec309e9e6baff84e817d4c4938015167f6622dcb81df27d"
+  },
+  "sky": {
+    "block": 8,
+    "width": 4096,
+    "height": 2048,
+    "source": "d1c2f973150f6d0c9117fda83c2d5433dd0c597d3ac73519f9d7c4ec024878f9",
+    "digest": "a90818b2adb5b4589e940062368855f81eedcbdd427f5caf9274f382cd7b3b02"
+  }
+}

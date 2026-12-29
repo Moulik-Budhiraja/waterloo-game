@@ -105,24 +105,38 @@ export class Film {
 
 export type Crown={x:number,y:number,z:number,row:number,sx:number,sz:number,turn:number,type:number,h:number,
   foliage?:number,crown?:{rx:number,rz:number,throughfall?:number}}
-export function ellipse(t:Crown){
+// The longest semiaxis bounds a rotated crown on both axes. Only
+// shortcut ordinary map coordinates, with room for rounding. Tiny
+// radii and extreme coordinates retain the full projection.
+function footprint(t:Crown,p?:Position){
   const width=t.type===2?2:3
   const rx=t.crown?.rx??width*t.sx,rz=t.crown?.rz??width*t.sz
-  if(!(rx>0&&rz>0)||![rx,rz,t.turn,t.h,t.x,t.y,t.z,t.foliage??1,t.crown?.throughfall??.25].every(Number.isFinite))return
-  const c=Math.cos(t.turn),s=Math.sin(t.turn)
-  return {x:t.x,z:t.z,top:t.y+t.h,a:c/rx,b:-s/rx,c:s/rz,d:c/rz,
-    loss:(1-clamp(t.crown?.throughfall??.25))*clamp(t.foliage??1)}
+  if(!(rx>0&&rz>0))return
+  const turn=t.turn,h=t.h,x=t.x,y=t.y,z=t.z,foliage=t.foliage??1,through=t.crown?.throughfall??.25
+  if(!Number.isFinite(rx)||!Number.isFinite(rz)||!Number.isFinite(turn)||!Number.isFinite(h)||
+     !Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(z)||!Number.isFinite(foliage)||!Number.isFinite(through))return
+  const dx=p?p.x-x:0,dz=p?p.z-z:0
+  if(p&&Math.abs(turn)<1e4&&rx>1e-8&&rz>1e-8&&Math.max(rx,rz)<1e8){
+    const gap=Math.max(Math.abs(dx),Math.abs(dz))
+    if(gap<1e9&&gap>1.01*Math.max(rx,rz))return 1
+  }
+  const cos=Math.cos(turn),sin=Math.sin(turn)
+  const a=cos/rx,b=-sin/rx,c=sin/rz,d=cos/rz,loss=(1-clamp(through))*clamp(foliage)
+  if(!p)return {x,z,top:y+h,a,b,c,d,loss}
+  const q=(a*dx+b*dz)**2+(c*dx+d*dz)**2
+  return 1-loss*clamp(1-q)
+}
+export function ellipse(t:Crown){
+  const shape=footprint(t)
+  if(typeof shape!=='number')return shape
 }
 export type Position={x:number,y:number,z:number}
-export function transmission(p:Position,trees:Iterable<Crown>,self?:number,invalid?:(row:number)=>void){
-  let through=1
+export function transmission(p:Position,trees:Iterable<Crown>,self?:number,invalid?:(row:number)=>void,through=1){
   for(const t of trees){
     if(t.row===self||p.y>=t.y+t.h)continue
-    const e=ellipse(t)
-    if(!e){invalid?.(t.row);continue}
-    const x=p.x-e.x,z=p.z-e.z
-    const q=(e.a*x+e.b*z)**2+(e.c*x+e.d*z)**2
-    through*=1-e.loss*clamp(1-q)
+    const gain=footprint(t,p)
+    if(typeof gain!=='number'){invalid?.(t.row);continue}
+    through*=gain
   }
   return through
 }

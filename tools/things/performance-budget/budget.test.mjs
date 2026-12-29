@@ -1,11 +1,31 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {runInNewContext} from 'node:vm'
 import {Storage,bytes,triangles} from './account.mjs'
 import {fixtures,summary} from './report.mjs'
-import {heapBytes,percentile,comparePixels} from './passes.mjs'
+import {frames,heapBytes,percentile,comparePixels} from './passes.mjs'
 import {cases} from './cases.mjs'
 
 test('acceptance fixtures',fixtures)
+test('the two injected draws are compared after the first exposure reading',async()=>{
+ const take={seed:4},render={calls:0,triangles:0}
+ let first=true,extra=0
+ const walk={info:()=>({ms:16}),chase:{yaw:0},renderer:{info:{render}},render(){
+   assert.equal(take.seed++,4)
+   render.calls=10+Number(first)+extra
+   render.triangles=80+Number(first)+8*extra
+   first=false
+ }}
+ const meter={begin(){},inject(){extra=2},finish:()=>({...render})}
+ const page={evaluate:(fn,args)=>runInNewContext('('+fn+')(args)',{
+   args,window:{budgetMeter:meter},walk,__take:take,sampleBoundary:async()=>{}
+ })}
+ const [before,after]=await frames({page,c:cases[0]},'fixture')
+ assert.equal(before.raw.calls,10)
+ assert.equal(after.raw.calls-before.raw.calls,2)
+ assert.equal(after.raw.triangles-before.raw.triangles,16)
+ assert.equal(take.seed,4)
+})
 test('triangle modes, primitive restart and overflow',()=>{
  for(const mode of [4,5,6]){
    for(const n of [0,2,3])assert.equal(triangles(mode,n),Number(n===3))

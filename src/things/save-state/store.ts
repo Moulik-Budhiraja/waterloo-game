@@ -1,18 +1,31 @@
 import {channel,service} from './service.ts'
 import type {Thing} from '../feature-modules/index.ts'
-import {validate} from '../feature-modules/storage.ts'
+import {acceptsCheckpoint,checkpointWriter,validate} from '../feature-modules/storage.ts'
 
 export type Row={version:number,data:unknown}
 type Status='empty'|'durable'|'upgraded'|'pending'|'unavailable'|'conflict'|'corrupt'|'unsupported'|'migration-failed'|'newer'
 export type Entry={
   status:Status,raw?:string|null,record?:Row,dirty?:boolean,protected?:boolean,original?:number
+  // The host supplied an exclusive, validated structured clone.
+  owned?:boolean
 }
 type Backend=Pick<Storage,'getItem'|'setItem'>
 const key=(id:string)=>'waterloo.thing.1.'+id
 const valid=(v:number)=>Number.isSafeInteger(v)&&v>0
 
-function envelope(row:Row){
-  validate(row)
+function envelope(row:Row,owned=false){
+  // The detached host path checks data while copying it for the guard.
+  // Both paths still require exactly the same envelope and version.
+  if(!owned)validate(row)
+  else{
+    if(!row||typeof row!=='object'||Reflect.ownKeys(row).length!==2)return false
+    const proto=Object.getPrototypeOf(row)
+    if(proto!==Object.prototype&&proto!==null)return false
+    for(const key of ['version','data']){
+      const d=Object.getOwnPropertyDescriptor(row,key)
+      if(!d?.enumerable||!('value' in d))return false
+    }
+  }
   return !!row&&typeof row==='object'&&!Array.isArray(row)&&Object.keys(row).length===2&&
     Object.hasOwn(row,'data')&&Object.hasOwn(row,'version')&&valid(row.version)
 }
@@ -96,14 +109,16 @@ export function createStore(entries:readonly Thing[],backend:()=>Backend=()=>loc
       return structuredClone(entry.record)
     },
     status(id:string){return cache.get(id)?.status},
-    write(id:string,row:Row){
+    write:checkpointWriter((id,row,owned)=>{
       const owner=owners.get(id)
       if(!owner)return
       let encoded:string,record:Row
       try{
-        if(!envelope(row)||row.version!==owner.version||owner.accepts?.(structuredClone(row.data))!==true)
-          throw Error()
-        record={version:row.version,data:structuredClone(row.data)}
+        if(!envelope(row,owned))throw Error()
+        if(owned){
+          if(!acceptsCheckpoint(owner,row))throw Error()
+        }else if(row.version!==owner.version||owner.accepts?.(structuredClone(row.data))!==true)throw Error()
+        record=owned?row:{version:row.version,data:structuredClone(row.data)}
         encoded=JSON.stringify(record)
       }catch{
         console.warn(id,'write','invalid payload',owner.version)
@@ -112,7 +127,7 @@ export function createStore(entries:readonly Thing[],backend:()=>Backend=()=>loc
       const prior=cache.get(id)??load(id,owner)
       if(prior.protected){cache.set(id,prior);return}
       // Publish session progress even when storage is denied or another tab won.
-      const next:Entry={...prior,record,dirty:true}
+      const next:Entry={...prior,record,dirty:true,owned}
       try{
         if(next.status==='conflict')return
         let storage,raw
@@ -128,6 +143,6 @@ export function createStore(entries:readonly Thing[],backend:()=>Backend=()=>loc
         }catch{next.status='pending';return}
         Object.assign(next,{status:'durable',raw:encoded,original:record.version,dirty:false})
       }finally{publish(id,next)}
-    }
+    },true)
   }
 }

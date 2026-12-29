@@ -1,7 +1,9 @@
+import {doorReplay} from '../level-of-detail/entrances.ts'
 import * as T from 'three'
 import type {Host} from '../exposure-and-tonemapping/binding.ts'
 import type {SurfaceStage} from '../surface-weather-layer/shader.ts'
 import {surfaceAt} from '../material-library/index.ts'
+import {hiddenSolarPane,replayDepth} from '../level-of-detail/occlusion.ts'
 import {extendSurface,type surfaces} from './surface.ts'
 
 // Lens renders the distant sheet before the street scene. Remember its
@@ -35,9 +37,18 @@ export function replay({renderer,lens}:Host,stage:SurfaceStage,bindings:ReturnTy
   const idle=trigger.onBeforeRender
   batch.add(trigger)
   const solarDepth={value:null as T.Texture|null},solarLight={value:new T.Vector3()}
-  const variants=new Map<T.Material,ReturnType<typeof make>>()
+  type Variant=ReturnType<typeof make>
+  const variants=new Map<T.Material,Variant>()
+  // Three refreshes both sides of transparent glass every frame. Only
+  // reuse the pure GLSL rewrite, after the owner's hook has run again.
+  const sources=new WeakMap<T.Material,{pane:boolean,coated:boolean,aerial:boolean,vertex:string,fragment:string,
+    solarVertex:string,solarFragment:string}>()
   function make(m:T.Material,pane:boolean,key:string,coated:boolean){
     const copy=m.clone(),version=m.version,compile=m.onBeforeCompile
+    // The replay uses the same mesh and surface attribute as the colour
+    // draw. Three's material clone omits the two per-mesh selectors.
+    if('fixturesOnly' in m)Object.assign(copy,{fixturesOnly:m.fixturesOnly})
+    if('roomFinishes' in m)Object.assign(copy,{roomFinishes:m.roomFinishes})
     const solarOverride={value:new T.Vector4()},solarNormal={value:new T.Vector3()}
     copy.customProgramCacheKey=()=>key
     copy.depthTest=copy.depthWrite=false
@@ -47,11 +58,24 @@ export function replay({renderer,lens}:Host,stage:SurfaceStage,bindings:ReturnTy
     copy.onBeforeCompile=(shader,r)=>{
       compile.call(m,shader,r)
       Object.assign(shader.uniforms,{solarDepth,solarLight,solarOverride,solarNormal})
-      extendSurface(shader,pane,coated,stage.role(m)==='skyline')
+      const aerial=stage.role(m)==='skyline'
+      if(!m.transparent||m.side!==T.DoubleSide||m.forceSinglePass)return extendSurface(shader,pane,coated,aerial)
+      const last=sources.get(m),vertex=shader.vertexShader,fragment=shader.fragmentShader
+      if(last&&last.pane===pane&&last.coated===coated&&last.aerial===aerial&&
+        last.vertex===vertex&&last.fragment===fragment){
+        shader.vertexShader=last.solarVertex
+        shader.fragmentShader=last.solarFragment
+        return
+      }
+      extendSurface(shader,pane,coated,aerial)
+      sources.set(m,{pane,coated,aerial,vertex,fragment,solarVertex:shader.vertexShader,solarFragment:shader.fragmentShader})
     }
+    let disposed=false
     function release(){
+      if(disposed)return
+      disposed=true
       m.removeEventListener('dispose',release)
-      variants.delete(m)
+      if(variants.get(m)?.copy===copy){variants.delete(m);sources.delete(m)}
       copy.dispose()
     }
     m.addEventListener('dispose',release)
@@ -61,6 +85,7 @@ export function replay({renderer,lens}:Host,stage:SurfaceStage,bindings:ReturnTy
     glass:T.Material[],snow:boolean,target:T.WebGLRenderTarget){
     const list=renderer.renderLists.get(scene,0)
     const count:Record<string,number>={}
+    const retired:Variant[]=[]
     const {enabled,autoUpdate,needsUpdate}=renderer.shadowMap
     const auto=renderer.autoClear,colour=renderer.getClearColor(new T.Color()),alpha=renderer.getClearAlpha()
     const before=renderer.getRenderTarget()
@@ -75,7 +100,7 @@ export function replay({renderer,lens}:Host,stage:SurfaceStage,bindings:ReturnTy
       renderer.setClearColor(0,0)
       renderer.clear(true,false,false)
       trigger.onBeforeRender=()=>{
-        for(const rows of [list.opaque,list.transmissive,list.transparent]){
+        for(const rows of [bindings.size?list.opaque:doorReplay(scene,camera,list.opaque),list.transmissive,list.transparent]){
           for(const {object,material:m,geometry,group} of rows){
             if(!(object instanceof T.Mesh)||!geometry||object instanceof T.SkinnedMesh)continue
             const role=stage.role(m)
@@ -87,11 +112,18 @@ export function replay({renderer,lens}:Host,stage:SurfaceStage,bindings:ReturnTy
               m instanceof T.MeshStandardMaterial||m instanceof T.MeshBasicMaterial))continue
             const kind=override?'authored':pane?'glass':role??'unknown'
             count[kind]=(count[kind]??0)+1
+            // Solid walls write distance even when dry. A transparent pane
+            // blends with that distance before the shadow lookup.
+            if(pane&&!group&&hiddenSolarPane(renderer,batch,camera,object,geometry,m))continue
             const coated=snow||!!override
             const key=m.customProgramCacheKey()+'-solar-source-'+Number(pane)+'-'+Number(coated)
             let v=variants.get(m)
             if(!v||v.version!==m.version||v.key!==key||v.compile!==m.onBeforeCompile){
-              v?.release()
+              // Three advances a transparent material's version twice when
+              // drawing its two sides. Refresh the copy, but let replacement
+              // draws acquire all shared programs before releasing the last
+              // reference to any of them.
+              if(v)retired.push(v)
               v=make(m,pane,key,coated)
               variants.set(m,v)
             }
@@ -105,7 +137,7 @@ export function replay({renderer,lens}:Host,stage:SurfaceStage,bindings:ReturnTy
           }
         }
       }
-      renderer.render(batch,camera)
+      replayDepth(renderer,scene,camera,depth,batch,()=>renderer.render(batch,camera))
       return count
     }finally{
       trigger.onBeforeRender=idle
@@ -115,6 +147,7 @@ export function replay({renderer,lens}:Host,stage:SurfaceStage,bindings:ReturnTy
       Object.assign(renderer.shadowMap,{enabled,autoUpdate,needsUpdate})
       renderer.setClearColor(colour,alpha)
       renderer.setRenderTarget(before)
+      for(const v of retired)v.release()
     }
   }
   return {draw,dispose(){for(const v of variants.values())v.release();empty.dispose()}}

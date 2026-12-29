@@ -97,7 +97,8 @@ type State={entries:Map<string,Entry>,revision:number,step:boolean,changedAt:num
   day?:Day,exam?:Exams['state'],unsaved?:boolean,lead?:Lead&{second:number,revision:number,generation:number}}
 type Note={kind:'event'|'leader'|'write'|'diagnostic',instant:number,[field:string]:unknown}
 const nobody:Lead=Object.freeze({strength:0})
-const none=()=>Object.fromEntries(feelings.map(n=>[n,0])) as Strengths
+const neutral=Object.fromEntries(feelings.map(n=>[n,0])) as Strengths
+const none=()=>({...neutral})
 
 export function moods(r:Pick<Residents,'get'|'facts'|'commit'|'serial'|'subscribe'|'current'>,src:Sources,saved?:unknown,checkpoint=()=>{}){
   let warmDays=readWarmDays(saved),stopped=false,active=true,generation=0,second=NaN,scheduled=false,failing=false
@@ -157,12 +158,20 @@ export function moods(r:Pick<Residents,'get'|'facts'|'commit'|'serial'|'subscrib
   const body=motion(lead,seed)
 
   // The exam period and the time of day are the same for everybody.
-  let shared:{key:number,minute:number,date:string,period:ReturnType<typeof period>}|undefined
+  let shared:{key:number,minute:number,date:string,period:ReturnType<typeof period>,
+    resolve:(date:string,minute:number)=>number}|undefined
   function clock(instant:number){
     const key=Math.floor(instant/60000)
     if(shared?.key!==key){
       const at=src.calendar.at(instant)
-      shared={key,minute:at.minuteOfDay,date:at.date,period:period(src.calendar,instant)}
+      // Every student uses the same Toronto time for a given exam boundary.
+      const times=new Map<string,number>()
+      const resolve=(date:string,minute:number)=>{
+        const slot=date+'/'+minute
+        if(!times.has(slot))times.set(slot,src.calendar.resolve(date,minute)[0])
+        return times.get(slot)!
+      }
+      shared={key,minute:at.minuteOfDay,date:at.date,period:period(src.calendar,instant),resolve}
     }
     return shared!
   }
@@ -174,9 +183,10 @@ export function moods(r:Pick<Residents,'get'|'facts'|'commit'|'serial'|'subscrib
     const p=person(id),c=clock(instant)
     const blank:Day={key,alive:false,factor:0,exam:{state:'none',stress:0},happy:0,fresh:false,bored:0}
     if(!p||p.death!==undefined)return s.day=blank
-    const duty=r.current(id)?.duty??p.duty
+    // Without an assignment the current duty is already on the resident.
+    const duty=p.assignments.length?r.current(id)?.duty??p.duty:p.duty
     const exam=on('calendar')&&student(p,duty)?
-      exams(src.calendar,id,minute*60000,on('timetable')?src.sittings:undefined,c.period):blank.exam
+      exams(src.calendar,id,minute*60000,on('timetable')?src.sittings:undefined,c.period,c.resolve):blank.exam
     // Only the present sky is known.
     const w=here&&on('weather')?src.weather():undefined
     const pleasure=w?pleasant(w.apparent,w.sky,w.precipitation):0,news=pleasure?novelty(c.date,warmDays):0
@@ -214,7 +224,7 @@ export function moods(r:Pick<Residents,'get'|'facts'|'commit'|'serial'|'subscrib
   /** Settles who leads now and tells listeners. `step` marks a jump, not a fade. */
   function settle(id:string,s:State,step:boolean,raised?:readonly Feeling[]){
     const instant=src.now(),values=strengths(id,s,instant),before=s.leading
-    const top=leader(values)
+    const top=raised?leader(values):undefined
     s.leading=top&&raised?.includes(top)?top:leader(values,before)
     const changed=s.leading!==before
     if(!step&&!changed)return

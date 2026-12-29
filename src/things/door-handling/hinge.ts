@@ -1,4 +1,4 @@
-import {Matrix4,Quaternion,Vector3 as V} from 'three'
+import {Box3,Matrix4,Quaternion,Vector3 as V} from 'three'
 import {clamp,distSq,local,type Pt} from '../../geo.ts'
 import {domtarDoors,landing,timing} from '../../eng-earth-door.ts'
 import type {Room} from '../../room.ts'
@@ -11,6 +11,13 @@ export const owner='door-handling',limit=1.5,width=domtarDoors.leaf,bar=width-.0
 export type Motion='seated'|'held'|'stroke'|'coast'|'brake'|'waiting'|'return'|'blocked'|'motor'|'stopped'
 export type Volume={x:number,y:number,z:number,r:number,h:number,id:string,eligible?:boolean}
 export type Site={x:number,y:number,z:number,yaw:number}
+// A jamb is at most half the opening from its centre. A swinging leaf
+// can project its full width beyond the jamb. Include the track offsets
+// and thickness of the sliding and telescoping panels at every height.
+export function doorwayBounds({x,z}:Pick<Site,'x'|'z'>,span:number){
+  const r=1.5*span+.25
+  return new Box3(new V(x-r,-Infinity,z-r),new V(x+r,Infinity,z+r))
+}
 export function site(room:Room):Site{
   const [x,z]=room.world(domtarDoors.x,domtarDoors.z)
   return {x,y:room.y+landing,z,yaw:room.yaw}

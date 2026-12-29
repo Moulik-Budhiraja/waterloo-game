@@ -339,3 +339,30 @@ test('the score line names the period in both languages',()=>{
   assert.equal(part(w.service.rules('basketball-varsity'),{...w.s(),period:3}),'quarter3')
   assert(formats('fr-CA'))
 })
+
+test('sports notices keep delivery order when listeners change during a callback',()=>{
+  const {service,def,engine}=world(),seen=[]
+  const record=name=>e=>seen.push(e.match+'/'+name)
+  const second=record('second'),later=record('later')
+  service.subscribe('first',e=>{
+    seen.push(e.match+'/first')
+    if(e.match!=='outer')return
+    remove()
+    service.subscribe('first',record('next'))
+    service.subscribe('other',later)
+    service.subscribe('other',later)
+    replace()
+    service.subscribe('last',record('replacement'))
+    service.open('test',{...def,id:'nested'})
+  })
+  const remove=service.subscribe('first',record('removed'))
+  service.subscribe('first',second)
+  service.subscribe('other',record('other'))
+  const replace=service.subscribe('last',record('old'))
+  assert.equal(service.open('test',{...def,id:'outer'}).status,'committed')
+  assert.deepEqual(seen,[
+    'outer/first','outer/second','outer/other','outer/later',
+    'nested/first','nested/second','nested/next','nested/other','nested/later','nested/replacement'
+  ])
+  engine.stop()
+})

@@ -59,7 +59,11 @@ test('worker archive refresh shares changed assets and survives interrupted publ
  }
  const clean=head=>{
   const path=mkdtempSync(join(root,'clean-'))
-  execFileSync('tar',['-xf','-','-C',path],{input:repo.git(['archive',head])})
+  // BSD tar may close stdin after the end marker while Node is still
+  // writing Git's zero padding. Compare against the same complete bytes.
+  const reference=join(root,'reference.tar')
+  repo.git(['archive','--output='+reference,head])
+  execFileSync('tar',['-xf',reference,'-C',path])
   return snapshot(path)
  }
  const check=(path,expected)=>{
@@ -120,7 +124,25 @@ test('worker archive refresh shares changed assets and survives interrupted publ
  rmSync(file('nested'),{recursive:true})
  chmodSync(file('run'),0o755)
  const b=commit(),second=clean(b)
- const copies=Array.from({length:9},()=>copy(b,second))
+ const run=cp.execFileSync,copies=[]
+ let binary
+ try{
+  cp.execFileSync=(cmd,args,options)=>{
+   if(cmd==='git'&&args[0]==='apply'){
+    assert.equal(options.input,undefined)
+    binary=args.at(-1)
+    assert.ok(lstatSync(binary).size>512*1024)
+   }
+   return run(cmd,args,options)
+  }
+  syncBuiltinESMExports()
+  copies.push(copy(b,second))
+ }finally{
+  cp.execFileSync=run
+  syncBuiltinESMExports()
+ }
+ assert.ok(binary&&!existsSync(binary))
+ while(copies.length<9)copies.push(copy(b,second))
  const seed=join(cache,'files')
  const verifySeed=(head,expected)=>{
   assert.equal(readFileSync(join(cache,'base'),'utf8'),head)

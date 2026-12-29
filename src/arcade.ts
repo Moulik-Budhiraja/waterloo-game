@@ -12,6 +12,8 @@ import {shopProps} from './shops-front.ts'
 import {local,type Pt} from './geo.ts'
 
 const dark=0x201f21,warm=0xffe4af,red=0xb72624,black=0x131517,white=0xf9f3ec,metal=0xa09d9a
+// Allow the whole 75 mm frame and projecting pull to clear the divider.
+const clinicDivider=-.387
 const colours:Record<number,[string,number,number,number,number?]>={
   [SWEET]:['Sweet Dreams',0xd3c1a1,0x241e1e,1.149,.858],
   [CLINIC]:['Walk-In Clinic',0xefebe4,0x163157,.927,.574],
@@ -153,7 +155,7 @@ export function arcadeProps(phys:Physics,l:Layout,site?:CampusProps) {
     phys.outdoor.box(...p,.756,2.111,e.yaw,base-.12,2.917,true)
   }
   if(id===CLINIC){
-    phys.outdoor.box(...local(e.x,e.z,e.yaw,-.327,1.078),.266,2.161,e.yaw,base-.122,2.89,true)
+    phys.outdoor.box(...local(e.x,e.z,e.yaw,clinicDivider,1.078),.266,2.161,e.yaw,base-.122,2.89,true)
     phys.outdoor.box(...local(e.x,e.z,e.yaw,4.159,.395),.97,.536,e.yaw,base-.103,.675,false)
   }
   if(id===SWEET){
@@ -215,7 +217,7 @@ export function arcadeFacade(m:Batch,windows:Batch,l:Layout,e:Edge,signs:Signs){
     for(const v of [-.376,.376])m.box(left+v,2.144,deep+.049,.044,4.31,.127,0xc9b899)
   }
   if(id===CLINIC){
-    m.box(-.327,1.378,deep/2,.258,2.763,deep+.028,0xc9b399,PLASTER)
+    m.box(clinicDivider,1.378,deep/2,.258,2.763,deep+.028,0xc9b399,PLASTER)
   }
   if(id===ALLEY){
     m.tube([w/2-.085,3.347,deep+.499],[w/2+.086,3.347,deep+.499],.458,.459,black,36)

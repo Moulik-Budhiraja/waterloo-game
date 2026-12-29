@@ -1,3 +1,4 @@
+import {reflectedProps} from './vehicle-reflections.ts'
 import {choice,label as words,choice as option,verbatim} from './things/localized-text-system/city.ts'
 import {fixed,english} from './things/localized-text-system/screen.ts'
 import {ref,type Reference} from './things/localized-text-system/index.ts'
@@ -33,6 +34,7 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
   books.traverse(o=>{if(o instanceof T.Mesh)o.material=new T.MeshStandardMaterial({vertexColors:true,roughness:.95})
     o.castShadow=o.receiveShadow=true})
   scene.add(books)
+  reflectedProps.add(books)
   let saved:string|null=null
   try{saved=localStorage.getItem(key)}catch{ /* save() exposes the retry prompt */ }
   const s:Save=saved?JSON.parse(saved):start(local,castData?undefined:town)

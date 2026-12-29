@@ -11,7 +11,7 @@ import type {PhysicsService} from './service.ts'
 import type {Space} from './space.ts'
 import type {Parked} from './product.ts'
 import {clamp,vec,type Vec,type Pose} from './shapes.ts'
-import {centre,chassis,masses,radius,suspension,tyreForces,wheelSet,wheelSupport,type Frame,type Supplied,type WheelInput,type Wheel,type Request} from './wheels.ts'
+import {TyreScratch,centre,chassis,masses,radius,suspension,tyreForces,wheelSet,wheelSupport,type Frame,type Supplied,type WheelInput,type Wheel,type Request} from './wheels.ts'
 import {nearbySupports,Road} from './road.ts'
 import {progress,steer} from './lane.ts'
 
@@ -21,19 +21,24 @@ type Row={
   car:Car,b:Body,driver?:Driver,parked:boolean,goal:number,wheels:Wheel[],supplied?:Supplied[],remove:()=>void
 }
 const frame=(c:Car)=>c.build??c.body
-function reference(family:Frame,p:V,q:Quaternion,b:Body){
-  return new V(0,-centre(family),0).sub(b.center).applyQuaternion(q).add(p)
+function reference(family:Frame,p:V,q:Quaternion,b:Body,out=new V()){
+  return out.set(0,-centre(family),0).sub(b.center).applyQuaternion(q).add(p)
 }
+const offset=new V()
 function pose(c:Car,b:Body){
-  const p=reference(frame(c),b.p,b.q,b)
-  c.x=p.x;c.y=p.y;c.z=p.z
-  c.a=new Euler().setFromQuaternion(b.q,'YXZ').y
+  const {x:cx,y:cy,z:cz}=reference(frame(c),b.p,b.q,b,offset)
+  c.x=cx;c.y=cy;c.z=cz
+  // The same YXZ yaw as Euler.setFromQuaternion, including the vertical limit.
+  const {x,y,z,w}=b.q,x2=x+x,y2=y+y,z2=z+z
+  c.a=Math.abs(y*z2-w*x2)<.9999999?Math.atan2(x*z2+w*y2,1-(x*x2+y*y2)):
+    Math.atan2(-(x*z2-w*y2),1-(y*y2+z*z2))
 }
 function project(c:Car,s:Pose,b:Body){
   const q=new Quaternion().fromArray(s.orientation!)
   c.matrix.makeRotationFromQuaternion(q).setPosition(reference(frame(c),new V().fromArray(s.position),q,b))
 }
-function forward(b:Body){return new V(0,0,-1).applyQuaternion(b.q)}
+const direction=new V()
+function forward(b:Body){return direction.set(0,0,-1).applyQuaternion(b.q)}
 // Keys of vehicles somebody built start like this.
 export const made='made/'
 const keyOf=(c:Car)=>c.parking?.key
@@ -47,6 +52,10 @@ export class Cars{
   private service:PhysicsService
   private space:Space
   private road:Road
+  private tyres=new TyreScratch()
+  // Only the built-in suspension copies this record straight away. Its
+  // point and normal always belong to the newly sampled wheel.
+  private contact={point:new V(),normal:new V(),part:'',world:'',compression:0}
   private rows=new Map<Car,Row>()
   private handles=new Map<Handle,Row>()
   private walls=new WeakSet<Barrier>()
@@ -68,6 +77,12 @@ export class Cars{
   }
   fixture(){this.trial=true}
   owns(car:Car){return this.rows.has(car)}
+  // An unattended chassis can still be rolling or settling on its springs.
+  // Motors uses the matrix as the shared identity of body and glass.
+  movingParked(out:Set<Car['matrix']>){
+    for(const {car,b,parked} of this.rows.values())
+      if(parked&&b.moving&&!b.suspended)out.add(car.matrix)
+  }
   handle(car:Car){return this.rows.get(car)?.b.handle}
   wheels(car:Car){
     return freeze((this.rows.get(car)?.wheels??[]).map(w=>({
@@ -299,9 +314,9 @@ export class Cars{
     for(const row of this.rows.values()){
       const {b,car}=row
       if(b.suspended)continue
-      let supplied=row.supplied,request:Request|undefined
+      let supplied=row.supplied,request:Request|undefined,neighbours:Body[]|undefined
       if(!supplied&&this.model&&b.mode==='awake'){
-        const near=supports(b)
+        const {x,y,z}=b.p,near=supports(b)
         request=this.request(row)
         try{
           const result=this.model(b,(hub,r)=>this.road.sample(hub,near,r??car.build?.radius),{...request},car)
@@ -312,6 +327,9 @@ export class Cars{
             if(torque.lengthSq())b.loads.push({v:torque,steps:1})
           }
         }catch{ /* Reject the whole step before applying any model load. */ }
+        // A model can decline the car or move its centre while fitting it.
+        // Both suspension paths use the same support snapshot at a given point.
+        if(x===b.p.x&&y===b.p.y&&z===b.p.z)neighbours=near
       }
       if(supplied){
         row.supplied=undefined
@@ -348,15 +366,15 @@ export class Cars{
         if(!throttle&&!changed&&row.wheels.length)continue
         if(throttle||changed)solver.wake(b)
       }
-      const near=supports(b)
+      const near=neighbours??supports(b)
       b.wheelPlane=undefined
-      row.wheels=suspension(b,frame(car),hub=>this.road.sample(hub,near,car.build?.radius))
+      row.wheels=suspension(b,frame(car),hub=>this.road.sample(hub,near,car.build?.radius,this.contact),this.tyres)
       b.wheelGrounded=row.wheels.some(w=>w.load>0&&!w.support?.mobile&&!w.support?.moving)
       if(b.mode==='sleeping'){
         if(b.wheelGrounded||b.support)continue
         solver.wake(b)
       }
-      tyreForces(b,row.wheels,request??this.request(row),apply,ground?.treads(b.handle,row.wheels))
+      tyreForces(b,row.wheels,request??this.request(row),apply,ground?.treads(b.handle,row.wheels),this.tyres)
       ground?.rolled(b.handle,row.wheels)
     }
   }
@@ -393,9 +411,19 @@ export class Cars{
       if(b.suspended)continue
       if(parked){
         const point=reference(frame(car),b.p,b.q,b)
-        if(Math.hypot(point.x-car.x,point.y-car.y,point.z-car.z)<1e-7&&b.mode==='sleeping')continue
-        if(!drive.unstore(car))continue
-        pose(car,b);drive.store(car)
+        if(Math.hypot(point.x-car.x,point.y-car.y,point.z-car.z)<1e-7&&b.mode==='sleeping'){
+          // The parking survey sinks tyres 12 mm until we know the actual
+          // wheel contacts. On ordinary grades, show the same stance as an
+          // awake chassis without moving its walls or saving a new pose.
+          if(car.suspension||car.build||car.matrix.elements[13]!==car.y-.012||
+            (car.x-p.x)**2+(car.z-p.z)**2>=43**2||
+            car.matrix.elements[5]<.99||row.wheels.length!==4||
+            row.wheels.some(w=>!w.world||Math.abs(w.compression-.2)>.025))continue
+          this.dirty=true
+        }else{
+          if(!drive.unstore(car))continue
+          pose(car,b);drive.store(car)
+        }
       }
       project(car,b.interpolate(this.service.remaining),b)
       const travel=car.suspension??=[0,0,0,0]

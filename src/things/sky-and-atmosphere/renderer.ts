@@ -67,6 +67,7 @@ export function rendererSky(renderer:T.WebGLRenderer,gfx:Graphics,scene:T.Scene,
   const bytes=()=>8*(size*size+height*(columns*allocated+width*Number(!!layerMap)))
   function legacyView(){
     air.reflectionKey=''
+    air.vehicleSky=undefined
     sky.material=legacy
     if(fog)fog.color.copy(backup.fog)
     air.toSun.value.copy(backup.sun);air.toMoon.value.copy(backup.moon)
@@ -75,12 +76,18 @@ export function rendererSky(renderer:T.WebGLRenderer,gfx:Graphics,scene:T.Scene,
     air.reflectionMap.value=photo;air.physicalSky.value=0
     uniforms.airTable.value=null
   }
+  let complete:T.WebGLRenderTarget|undefined
   function renderTo(output:T.WebGLRenderTarget,object:T.Mesh){
     const saved=renderer.getRenderTarget(),face=renderer.getActiveCubeFace(),mip=renderer.getActiveMipmapLevel()
     try{
       renderer.setRenderTarget(output)
-      const gl=renderer.getContext()
-      if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Sky target incomplete')
+      // The table's attachments stay fixed between allocations. Querying GL
+      // on every change of the sun would wait for the preceding frame.
+      if(complete!==output){
+        const gl=renderer.getContext()
+        if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Sky target incomplete')
+        if(object===mesh)complete=output
+      }
       renderer.render(object,camera)
     }finally{renderer.setRenderTarget(saved,face,mip)}
   }
@@ -88,6 +95,9 @@ export function rendererSky(renderer:T.WebGLRenderer,gfx:Graphics,scene:T.Scene,
     key=''
     if(!renderer.extensions.has('EXT_color_buffer_float')&&!renderer.extensions.has('EXT_color_buffer_half_float'))return null
     const output=target(columns,height)
+    // Three also disposes the backing framebuffer on setSize. Context loss
+    // retires the target through the same recovery path.
+    output.addEventListener('dispose',()=>{if(complete===output)complete=undefined})
     let live=true
     allocated++;peak=Math.max(peak,bytes())
     function dispose(){
@@ -160,6 +170,11 @@ export function rendererSky(renderer:T.WebGLRenderer,gfx:Graphics,scene:T.Scene,
     bank.bind(world.providers.bank,model,origin)
     air.reflectionKey=[frame.generation,...sun,...frame.moonDirection,frame.moonPhase,frame.cloud,
       model.m,world.providers.version,air.flash.value].join('/')
+    air.vehicleSky={
+      state:[frame.generation,world.providers.version,air.flash.value].join('/'),
+      instant:frame.instant,sun,moon:frame.moonDirection,phase:frame.moonPhase,
+      cloud:frame.cloud,visibility:frame.visibilityM
+    }
     uniforms.replaceClouds.value=Number(world.providers.has('clouds'))
     const output=life.resource?.output
     let map:T.Texture|undefined

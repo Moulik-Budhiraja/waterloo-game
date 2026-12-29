@@ -65,18 +65,23 @@ export function batch(drops:Atmosphere['drops']){
   let before=drops.onBeforeRender
   function restore(){
     if(drops.geometry!==geometry)return
+    // The original shader consumes the full wind field again, even on
+    // a redraw before the next simulation update.
+    const flow=old.getAttribute('fallingWind')
+    if(flow)flow.needsUpdate=true
     drops.geometry=old
     drops.material=original
     drops.onBeforeRender=before
   }
-  return {tip,motion,restore,
+  return {tip,motion,restore,geometry,
     display(n:number,D:number,cam:T.Camera){
       density.value=D
       nearPlane.value=(cam as T.PerspectiveCamera).near
       geometry.instanceCount=n
-      for(const attr of [tip,motion]){
+      // An empty update range would send the entire backing array.
+      if(n)for(const attr of [tip,motion]){
         attr.clearUpdateRanges()
-        if(n)attr.addUpdateRange(0,n*4)
+        attr.addUpdateRange(0,n*4)
         attr.needsUpdate=true
       }
       // Snow can finish staging after this batch. Borrow its current hook

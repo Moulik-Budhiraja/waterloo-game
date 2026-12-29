@@ -16,6 +16,7 @@ type Strike={actor:string,step:number,foot:Foot,point:Point,yaw:number,speed:num
 type Hit=NonNullable<ReturnType<Surfaces['groundAt']>>
 type World={
   request:import('./roads.ts').Response
+  iceFree?:(p:Hit)=>boolean
   sample:(p:Hit)=>{H:number,snowDepthM:number,treatment:number}|null
   revision:()=>number
   breakAt:(p:Hit,yaw:number)=>boolean
@@ -55,7 +56,7 @@ export function motion(ctx:Context,ground:Surfaces,world:World){
     const known=cache.get(id)
     if(known!==undefined)return known
     const h=hit(point)
-    const value=h?world.sample(h)?.H??0:0
+    const value=h&&!world.iceFree?.(h)?world.sample(h)?.H??0:0
     if(h)cache.set(id,value)
     return value
   }

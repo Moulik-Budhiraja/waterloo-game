@@ -90,7 +90,7 @@ function training(activity:Activity,group:Group,x:number,y:number,z:number,a:num
     const text=()=>playing?s===side&&game.playable?(game.hits?ref('interaction.sport.return',{count:game.hits}):fixed('interaction.sport.back')):undefined:
       game.best?ref('interaction.sport.best',{count:game.best}):serve
     q.volley={
-      text,hint:()=>{const field=text();return field&&english(field)},
+      table:{x:X,y:Y+1.075,z:Z},text,hint:()=>{const field=text();return field&&english(field)},
       offset:()=>playing?game.remaining-contact:0
     }
   }

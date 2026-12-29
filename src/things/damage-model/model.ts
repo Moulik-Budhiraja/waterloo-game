@@ -253,8 +253,12 @@ export class DamageModel{
   // Match by authored key, even when a stream page arrives out of order.
   registerManifest(inventory:PartRegistration[],placements:Placement[]){
     this.guard()
-    const keys=inventory.map(r=>r.key),rows=new Map(placements.map(p=>[p.key,p]))
-    if(!unique(keys)||rows.size!==placements.length||keys.length!==rows.size||keys.some(k=>!rows.has(k))||
+    const keys=inventory.map(r=>r.key)
+    if(!unique(keys)||keys.length!==placements.length)throw Error('Incomplete or ambiguous damage manifest')
+    if(keys.every((k,i)=>placements[i]?.offscreen===true&&placements[i].binding===undefined&&placements[i].key===k))
+      return this.offscreen(inventory,keys)
+    const rows=new Map(placements.map(p=>[p.key,p]))
+    if(rows.size!==placements.length||keys.some(k=>!rows.has(k))||
       placements.some(p=>p.offscreen===true?p.binding!==undefined:!p.binding))
       throw Error('Incomplete or ambiguous damage manifest')
     const off:(()=>void)[]=[]
@@ -264,11 +268,33 @@ export class DamageModel{
       return release
     }catch(error){release();throw error}
   }
-  registerPart(r:PartRegistration,binding?:PartBinding){
-    this.guard()
+  // Parked vehicles declare every panel together, without solver handles.
+  // Validate the entire inventory before publishing it and release it as
+  // one unit so each panel only needs its declaration.
+  private offscreen(inventory:PartRegistration[],keys:string[]){
+    const definitions=new Array<PartRegistration>(keys.length)
+    for(let i=0;i<keys.length;i++){
+      const def=this.definition(inventory[i])
+      if(def.key!==keys[i])throw Error('Incomplete or ambiguous damage manifest')
+      definitions[i]=def
+    }
+    for(const def of definitions)this.declarations.set(def.key,def)
+    return ()=>{
+      while(definitions.length){
+        const def=definitions.pop()!
+        if(this.declarations.get(def.key)===def)this.declarations.delete(def.key)
+      }
+    }
+  }
+  private definition(r:PartRegistration){
     const def=partRegistration(r),old=this.parts.get(def.key)
     if(this.delivering||this.hasBody(def.key)||this.declarations.has(def.key)||
       old&&terms(partRegistration(old))!==terms(def))throw Error('Invalid or ambiguous part '+def.key)
+    return def
+  }
+  registerPart(r:PartRegistration,binding?:PartBinding){
+    this.guard()
+    const def=this.definition(r)
     const {handle,part}=binding??{}
     if(binding&&((handle!==undefined||part!==undefined)&&(!handle||!key(part!))||
       [binding.clear,binding.project,binding.local].some(fn=>fn!==undefined&&typeof fn!=='function')))
@@ -280,7 +306,7 @@ export class DamageModel{
       this.shapes.set(handle,row)
     }
     this.declarations.set(def.key,def)
-    if(binding){this.geometry.set(def.key,binding);if(old||!def.initial)this.project(def.key)}
+    if(binding){this.geometry.set(def.key,binding);if(this.parts.has(def.key)||!def.initial)this.project(def.key)}
     return ()=>{
       if(this.declarations.get(def.key)!==def)return
       this.declarations.delete(def.key);this.retryProjection.delete(def.key);this.geometry.delete(def.key)
@@ -297,8 +323,12 @@ export class DamageModel{
   }
   readPart(id:string){
     this.guard()
-    const p=this.part(id)
-    return p&&freeze(structuredClone(partView(p)))
+    const changed=this.parts.get(id)
+    if(changed)return freeze(structuredClone(partView(changed)))
+    // An undamaged part is built fresh from scalar fields. Its empty loss
+    // record already belongs to this read, so no second copy is needed.
+    const def=this.declarations.get(id)
+    return def&&freeze(partView(pristine(def)))
   }
   manifest(){
     this.guard()

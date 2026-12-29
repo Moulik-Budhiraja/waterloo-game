@@ -1,4 +1,4 @@
-import {Box3,Frustum,Matrix4,Mesh,Uint8BufferAttribute,Vector3,type BufferGeometry} from 'three'
+import {Box3,Mesh,Uint8BufferAttribute,Vector3,type BufferGeometry} from 'three'
 import type {Layout} from '../../layout.ts'
 import type {Context} from '../feature-modules/index.ts'
 import type {Detail} from '../level-of-detail/index.ts'
@@ -41,15 +41,29 @@ export function stream(ctx:Context,detail:Detail,rows:Span[]){
   }
   const held=new Set<Layout>()
   const live=new Map<Layout,{group:object,geometry?:BufferGeometry,release:()=>void,pack:ReturnType<typeof packing>}>()
-  let override:number|undefined
+  let override:number|undefined,replayed:number|'auto'|undefined
   function force(level?:number){
     if(level!==undefined&&level!==0&&level!==1)throw Error('Unknown storefront level')
     override=level
     for(const r of live.values())r.pack?.apply(level??1)
   }
   ctx.onCleanup(registerCost(owner,{cases:['C','W','H'],peak:160,resources:['display-index'],batches:['glazing'],
-    active:()=>[...live.keys()].map(l=>String(l.b.id)),control(){const prev=override;force(0);return ()=>force(prev)},
-    replay(_,value){if(value!==0&&value!==1)throw Error('Invalid level');force(value)}}))
+    active:()=>[...live.keys()].map(l=>String(l.b.id)),
+    control(){
+      const prev=override
+      replayed=prev??'auto'
+      force(0)
+      return ()=>{replayed=undefined;force(prev)}
+    },
+    sampleOutput:()=>replayed??override??'auto',
+    replay(_,value){
+      // Automatic presentation uses the original index in the control.
+      // An explicit fixture selection still takes effect at its own tick.
+      if(value!=='auto'&&value!==0&&value!==1)throw Error('Invalid level')
+      replayed=value
+      const level=value==='auto'?0:value
+      if(level!==override)force(level)
+    }}))
   function releaseRooms(){
     for(const l of held)rooms.detailRooms.delete(l)
     held.clear()
@@ -80,7 +94,7 @@ export function stream(ctx:Context,detail:Detail,rows:Span[]){
       for(const row of byId.get(l.b.id)??[])for(const p of surfaces(row,exterior.get(m.group)??[])){
         const polygon=p.polygon.map(v=>new Vector3(...v)),box=new Box3().setFromPoints(polygon)
         stops.push(detail.registerOpening({host:p.id,polygon,floor:1,rooms:[row.room!],open:false,transmission:.82,
-          contributes:({camera})=>new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)).intersectsBox(box),
+          bounds:box,
           prepare(){
             if(rooms.active||rooms.phys.passage||rooms.detailRooms.has(l)||!m.near&&!rooms.live.has(l))return
             const current=rooms.live.get(l)

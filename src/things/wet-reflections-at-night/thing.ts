@@ -34,9 +34,9 @@ export default {
     ctx.onCleanup(ambient.subscribe(id,value=>{environment=value;generation++}))
     function status(viewId:string){
       if(!views.has(viewId))return null
-      const {revision,instant,twilight,sources}=lights.current()
+      const {revision,instant,twilight,sources}=lights.streetLamps()
       return Object.freeze({generation,revision,instant,twilight,film,environment,geometry:ctx.ground.surfaces?.revision??0,
-        bound:state.bound.size,sources:sources.filter(lamp).length,
+        bound:state.bound.size,sources,
         missing:state.materials.size-state.bound.size,
         failure:!state.live||renderer?.getContext().isContextLost()?'renderer unavailable':null})
     }

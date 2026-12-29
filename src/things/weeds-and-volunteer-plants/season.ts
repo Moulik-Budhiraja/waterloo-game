@@ -23,7 +23,7 @@ export function state(calendar:Phenology,when:Snapshot,layer:SurfaceWeather,wind
   const {S}=calendar.ground(key,when,{liquidMm:r.liquidMm,irrigationMm:r.irrigationMm,inundated:r.inundated})
   const {recovery,brown,ceiling,collapse}=care?.at(r.owner,r.id,when.instant)??{recovery:1,brown:0,ceiling:Infinity,collapse:false}
   const width=r.size*plant.cover*recovery,scale=width*(1-.25*S),uncut=heights[j]*scale,height=Math.min(uncut,ceiling)
-  const coating=layer.sample(hit),snow=r.snowDepthM??coating?.snowDepthM??0
+  const coating=layer.coating?layer.coating(hit):layer.sample(hit),snow=r.snowDepthM??coating?.snowDepthM??0
   const vector=r.tuple?[vectors[i*2],vectors[i*2+1]]:wind.sample({x:r.x,y:hit.y+.1,z:r.z}).wind
   const release=recovery===1&&!collapse?plant.release:0
   const head=collapse||height<uncut||!height?'closed':r.heads<release?'seed':plant.flower>0&&j===2?'fan':

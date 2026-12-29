@@ -3,7 +3,7 @@ import {describe} from '../material-library/catalog.ts'
 import {codes} from '../material-library/world.ts'
 import type {Packet} from './scene.ts'
 import type {Cast,RayHit} from './probe.ts'
-import {maskAt} from './triangles.ts'
+import {colourOffset,maskAt} from './triangles.ts'
 
 // Index short runs of the original index buffers on demand. A point
 // query retains neither a second triangle soup nor any GPU objects.
@@ -98,8 +98,9 @@ export function scenery(packets:Packet[]):Cast{
           if(normal.dot(dir)>0)normal.negate()
           const code=surface?surface.data[i*surface.stride+surface.offset]:0
           const m=codes[code]==='metals'?1:packet.metal
+          const start=col?colourOffset(col,i):0
           const channel=(c:number)=>Math.min(1,tint[c]*(1-m)*(packet.ground?paving[c]:
-            col?col.data[i*col.stride+col.offset+c]*col.scale:1))
+            col?col.data[start+c]*col.scale:1))
           limit=distance
           hit={distance,part,normal,transmission,code,colour:[channel(0),channel(1),channel(2)]}
         }

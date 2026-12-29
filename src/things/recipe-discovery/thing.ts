@@ -40,7 +40,7 @@ function setup(ctx:Context){
   const d=runtime.service
   ctx.onCleanup(runtime.dispose)
   ctx.onCleanup(store.watch(owner,s=>{if(!detached&&s.status==='durable')runtime.settle()}))
-  ctx.onCleanup(store.watch('resident-model',s=>{if(!detached&&s.status==='durable')runtime.settle()}))
+  ctx.onCleanup(store.watch('resident-model',s=>{if(!detached&&s.status==='durable')runtime.settle()},'status'))
   live.attach(runtime)
   menu=page(ctx,c,d,runtime.school!,live.art)
   function advance(dt=0){live.checkLoan();runtime.school!.advance(dt);runtime.library.advance(dt);menu.update(dt)}

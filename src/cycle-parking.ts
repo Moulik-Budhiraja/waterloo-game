@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {fixtureInstances} from './fixture-surfaces.ts'
 import {loadCold} from './things/level-of-detail/cold.ts'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {isCage} from './bike-cage.ts'
@@ -255,7 +256,7 @@ export class CycleParking {
     const still=new T.Matrix4()
     const add=(name:string,parts:string[],relative=still)=>{
       const geometry=bake(parts.map(get),relative)
-      const mesh=new T.InstancedMesh(geometry,this.material,1)
+      const mesh=fixtureInstances(geometry,this.material,1)
       mesh.name='Cycle '+name;mesh.count=0;mesh.visible=false
       mesh.castShadow=mesh.receiveShadow=true
       this.pools.set(name,{mesh,count:0});this.group.add(mesh)
@@ -290,7 +291,10 @@ export class CycleParking {
       this.group.remove(old);old.dispose();this.group.add(next);pool.mesh=next
     }
     pool.mesh.setMatrixAt(pool.count,matrix)
-    if(colour)pool.mesh.setColorAt(pool.count,colour)
+    if(colour){
+      pool.mesh.setColorAt(pool.count,colour)
+      pool.mesh.instanceColor!.needsUpdate=true
+    }
     pool.count++
   }
   update(x:number,z:number){
@@ -321,7 +325,6 @@ export class CycleParking {
       mesh.count=count;mesh.visible=count>0
       if(!count)continue
       mesh.instanceMatrix.needsUpdate=true
-      if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
       mesh.computeBoundingSphere()
     }
   }

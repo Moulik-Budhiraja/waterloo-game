@@ -3,6 +3,9 @@ import assert from 'node:assert/strict'
 import {createInventory,itemId,bin,key} from '../inventory-and-ownership/index.ts'
 import {createCrafting} from '../crafting-system/index.ts'
 import {createDiscovery,accepts} from './index.ts'
+import {page} from './menu.ts'
+import {outcome} from '../crafting-system/thing.ts'
+import {literal,ref,resolve} from '../localized-text-system/index.ts'
 
 const actor='player',lamp='bike-tail-light',light='reading-light',clip='cable-clip',id='E5'
 const place={anchor:id,room:id,city:'waterloo',level:1},eye={x:0,y:1.6,z:0},minute=()=>29855040
@@ -39,6 +42,87 @@ function fixture(printer=false,saved={},options={}){
   const save=()=>({inv:inv.save(),run:run.save(),d:d.save()})
   return {inv,c,d,s,events,run,body,sample,quote,stock,supply,advance,save,move}
 }
+
+test('the discovery menu relabels a real quote without revealing or committing the design',()=>{
+  const w=fixture(),ids=w.stock(),signal=new AbortController(),cleanup=[]
+  const before=Object.getOwnPropertyDescriptor(globalThis,'document')
+  const root={lang:'en-CA'}
+  Object.defineProperty(globalThis,'document',{configurable:true,value:{documentElement:root,
+    createElement:()=>({remove(){}}),head:{append(){}}}})
+  let presentation,model,opened
+  const bench={registerPresentation(owner,revision,adapter){presentation=adapter;return ()=>{}}}
+  const ctx={get:()=>bench,onCleanup:fn=>cleanup.push(fn),signal:signal.signal}
+  const host={present(next){model=next;return true},back(){opened.leave()},dismiss(){opened.leave()}}
+  const item=id=>model.items.find(i=>i.id===id)
+  try{
+    const menu=page(ctx,w.c,w.s)
+    const [entry]=presentation.inspect(undefined,subpage=>{
+      opened=subpage
+      opened.open({station:id,valid:()=>true},host)
+    })
+    assert.equal(entry.label,'Try parts')
+    entry.command()
+    assert.equal(item('attempt').disabled,'Choose the pieces to risk.')
+    item('part-0').command();item('part-1').command()
+    const en=item('terms').label
+    assert.match(en,/output tray · [0-9.]+ s · \$0\.00/)
+    assert.match(en,/Quality 45\/100 · 160 g waste/)
+    assert.match(en,/10% failure · Lose /)
+    const selection=model.items.filter(i=>i.value).map(i=>i.label)
+    assert.equal(selection.length,2)
+    root.lang='fr-CA';menu.update()
+    assert.equal(model.title,'Essayer des pièces')
+    assert.equal(item('attempt').label,'Essayer')
+    assert.equal(item('attempt').disabled,'')
+    const fr=item('terms').label
+    assert.match(fr,/bac de sortie · [0-9,]+ s · 0,00 \$/)
+    assert.match(fr,/Qualité 45\/100 · 160 g de déchets/)
+    assert.match(fr,/10 % d’échec · Perte de /)
+    assert.deepEqual(model.items.filter(i=>i.value).map(i=>i.label),selection)
+    assert.doesNotMatch(en+fr,/bike-tail-light|bike tail light|experiment|crafting-system/i)
+    root.lang='en-CA';menu.update()
+    assert.equal(item('terms').label,en)
+    assert.equal(w.s.read(actor,lamp),'hidden')
+    assert.ok(ids.every(id=>w.inv.get(id)))
+  }finally{
+    signal.abort()
+    for(const fn of cleanup.reverse())fn()
+    w.d.dispose();w.run.dispose()
+    if(before)Object.defineProperty(globalThis,'document',before)
+    else delete globalThis.document
+  }
+})
+
+test('learning stays attached to a successful outcome across languages and practice levels',()=>{
+  const evidence={actor,product:lamp,route:key(lamp,'solder'),outcome:'made',discipline:'electronics',grade:'standard',quality:45,
+    operation:'solder',waste:160}
+  for(const toNext of [13,0]){
+    const craft={practice:()=>({points:23,level:4,toNext}),result:()=>({name:'Light {1}',routes:[]})}
+    const normal=outcome(craft,evidence),learned=outcome(craft,evidence,true)
+    const failure=outcome(craft,{...evidence,outcome:'failed'},true)
+    for(const [lang,suffix] of [['en-CA',' · Design learned'],['fr-CA',' · Modèle appris']]){
+      const base=resolve(normal,lang).text,notice=resolve(learned,lang)
+      assert.equal(notice.fallback,undefined)
+      assert.equal(notice.text,base+suffix)
+      assert.ok(notice.runs.some(run=>run.text==='Light {1}'&&run.lang==='en-CA'))
+      assert.ok(!resolve(failure,lang).text.includes(suffix))
+    }
+  }
+})
+
+test('undiscovered jobs relabel without showing the name of the finished product',()=>{
+  const name=literal('Trial','en-CA')
+  for(const [anonymous,named] of [
+    [ref('crafting-system.notice.trial-running',{seconds:15}),ref('crafting-system.notice.running',{seconds:15,name})],
+    [ref('crafting-system.notice.trial-held'),ref('crafting-system.notice.held',{name})],
+    [ref('crafting-system.notice.trial-full'),ref('crafting-system.notice.full',{name})],
+    [ref('crafting-system.notice.trial-stopped'),ref('crafting-system.notice.stopped',{name})]
+  ]){
+    assert.equal(resolve(anonymous,'en-CA').text,resolve(named,'en-CA').text)
+    assert.equal(resolve(anonymous,'fr-CA').text,resolve(named,'fr-CA').text.replace('Trial','Essai'))
+    assert.ok(!Object.hasOwn(anonymous.args,'name'))
+  }
+})
 
 test('1 · centre, distance, transmission, visibility and revision qualify once, with no preview authority',()=>{
   const w=fixture(),{c,s,events}=w

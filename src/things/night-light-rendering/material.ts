@@ -5,7 +5,7 @@ import {shader} from './field.ts'
 export type Uniforms=ReturnType<typeof uniforms>
 export function uniforms(){
   return {
-    nightArea:{value:new T.Vector4()},nightSheet:{value:0},
+    nightClear:{value:new T.Vector4(0,0,0,0)},nightArea:{value:new T.Vector4()},nightSheet:{value:0},
     motionOffset:{value:0},motionGrid:{value:new T.Vector4()},
     motionHeaders:{value:0},motionCell:{value:1},
     nightData:{value:null as T.DataTexture|null},nightGrid:{value:new T.Vector4()},
@@ -86,14 +86,26 @@ export function circuit(m:T.Material,kind:'neon'|'stage'|'cycle',read:Read){
   const compile=m.onBeforeCompile,key=m.customProgramCacheKey()
   m.customProgramCacheKey=()=>key+'-circuit-'+kind
   const colour=new T.Vector4()
+  function level(){
+    if(!slot.read)return colour.set(0,0,0,-1)
+    const lamp=slot.read()
+    if(!lamp?.effectiveCandela)return colour.set(0,0,0,0)
+    return colour.set(...lamp.tint,lamp.effectiveCandela/lamp.candela)
+  }
+  // An untextured lamp already has an emissive RGB uniform. Round
+  // both inputs as for a vec4 upload, then do the shader's multiply.
+  if(kind==='cycle'&&m.constructor===T.MeshStandardMaterial)Object.assign(m,{
+    cycleEmission(rgb:T.Color){
+      const {x,y,z,w}=level()
+      if(w<0)return
+      const gain=Math.fround(w)
+      rgb.setRGB(Math.fround(x)*gain,Math.fround(y)*gain,Math.fround(z)*gain)
+    }
+  })
   m.onBeforeCompile=(s,r)=>{
     compile.call(m,s,r)
-    s.uniforms.nightCircuit={get value(){
-      if(!slot.read)return colour.set(0,0,0,-1)
-      const lamp=slot.read()
-      if(!lamp?.effectiveCandela)return colour.set(0,0,0,0)
-      return colour.set(...lamp.tint,lamp.effectiveCandela/lamp.candela)
-    }}
+    if(kind==='cycle'&&'cycleEmission' in s&&s.cycleEmission)return
+    s.uniforms.nightCircuit={get value(){return level()}}
     const code=kind==='cycle'?'totalEmissiveRadiance=nightCircuit.rgb*nightCircuit.a;':
       kind==='stage'?'outgoingLight=nightCircuit.rgb;diffuseColor.a=.039*nightCircuit.a;':
       'outgoingLight=nightCircuit.rgb*nightCircuit.a;'

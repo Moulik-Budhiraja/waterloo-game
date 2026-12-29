@@ -1,5 +1,10 @@
-import {surfaceLayers} from './surface-layers.ts'
+import {fieldMask} from './things/ground-surfaces/masks.ts'
+import {pavingMasks} from './paving-rings.ts'
 import {wetReceiver} from './things/wet-reflections-at-night/stage.ts'
+import {fixturesOnly,roomFinishes} from './fixture-surfaces.ts'
+import {surfaceLayers} from './surface-layers.ts'
+import {loadSheet} from './texture-blocks.ts'
+import {rigidSurface} from './things/level-of-detail/clip.ts'
 import {Mask,maskHeader,maskFragment} from './things/camera-collision-indoors/mask.ts'
 import {sampleSky} from './things/sky-and-atmosphere/shader.ts'
 import {tileKey} from './things/campus-building-registry/presentation.ts'
@@ -20,7 +25,7 @@ import {pathPaving,mallShader} from './two-row-path.ts'
 import {courtMask,courtPaving,courtConcrete} from './tatham-court.ts'
 import {landing as lazaridisWalk,verge as lazaridisVerge} from './lazaridis-walk.ts'
 import {brickerDrive,brickerPanels} from './bricker.ts'
-import {lotMask,lotStuds,ringMask} from './tatham-lot.ts'
+import {lotMask,lotStuds} from './tatham-lot.ts'
 import {driveMask} from './tatham-drive.ts'
 import {receiver} from './things/night-light-rendering/material.ts'
 import {Air,daylight,pools,firmament} from './horizon.ts'
@@ -104,7 +109,33 @@ ${sampleSky}
 ${daylight}
 #ifndef NIGHT_LIGHTS
 ${pools}
-float nightWindow(vec3 p,float occupied){return twilight*occupied;}
+vec4 surfaceLens(vec3 p,float m){return vec4(0.);}
+float nightWindow(vec4 lens,float occupied){return twilight*occupied;}
+#else
+// Choose the emitter before the material branches. Some drivers inline
+// both light-grid walks into each window, sign and lamp finish otherwise.
+vec4 surfaceLens(vec3 p,float m){
+  int tag;
+  float radius;
+  if(m==3.||m==12.||m==47.||(m>=29.&&m<=32.)||(m>=90.&&m<=98.)||(m>=158.&&m<=161.)){
+    // A negative alpha marks distant windows outside the resident pages.
+    if(any(lessThan(p.xz,nightArea.xy))||any(greaterThan(p.xz,nightArea.zw)))return vec4(0.,0.,0.,-1.);
+    tag=2;radius=3.5;
+  }else if(m==8.){tag=1;radius=3.5;}
+  else if(m==175.||m==177.||m==145.){tag=0;radius=1.;}
+  else if(m==167.||m==169.){tag=7;radius=5.;}
+  else if(m==178.||m==23.){tag=7;radius=2.;}
+  else if(m==144.){tag=3;radius=.18;}
+  else return vec4(0.);
+  vec3 head,marker;
+  vec4 lamp=nightLenses(p,tag,radius,m==145.?.95:0.,head,marker);
+  if(m==145.)lamp.rgb=max(max(head,marker),lamp.rgb);
+  return lamp;
+}
+float nightWindow(vec4 lens,float occupied){
+  if(lens.a<0.)return nightGate*occupied;
+  return occupied>0.?lens.a:0.;
+}
 #endif
 float noise21(vec2 p) {
   vec3 p3=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
@@ -137,7 +168,7 @@ vec3 reflection(vec3 dir) {
   vec3 col=mix(horizon(dir),photo,cloud*(1.-twilight)*.67);
   return mix(vec3(.067,.102,.095)*(1.-twilight*.89),col,smoothstep(-.09,.19,dir.y));
 }`
-const surface=`
+const surfaceSetup=`
 vec2 p=vMeter;
 float m=vSurface;
 vec3 viewDir=normalize(cameraPosition-vPoint);
@@ -145,74 +176,13 @@ vec3 n=normalize(vObjectNormal);
 float fresnel=pow(1.-abs(dot(viewDir,n)),3.);
 vec3 reflected=reflect(-viewDir,n);
 vec3 tint=diffuseColor.rgb;
-if(m==1.) {
-  diffuseColor.rgb*=texture2D(brickTex,p*.26).rgb*1.90;
-} else if(m==2.) {
-  diffuseColor.rgb*=texture2D(stoneTex,p*.4).rgb*1.76;
-  diffuseColor.rgb*=.93+.16*texture2D(streetTex,p*.081).g;
-} else if(m==73.) {
-  // Cast walls show the horizontal shutter joints and a regular set
-  // of recessed tie holes, even on the inclined stair stringers.
-  vec2 wall=vec2(p.x,vPoint.y);
-  vec2 st=wall/vec2(.61,.407);
-  vec2 delta=(fract(st)-.5)*vec2(.61,.407);
-  vec2 aa=max(.0012*vec2(1.),.7*fwidth(wall));
-  float joint=1.-smoothstep(.0024-aa.y,.003+aa.y,.2035-abs(delta.y));
-  float pit=length(delta);
-  float catchLight=smoothstep(.012-aa.x,.018+aa.x,pit);
-  float relief=.693+.535*texture2D(stoneTex,wall*.335).r;
-  float pattern=noise21(vec2(floor(st.x*.25),floor(st.y)));
-  diffuseColor.rgb*=relief*(.951+.098*pattern);
-  diffuseColor.rgb*=1.-.59*joint*(1.-smoothstep(.002,.031,aa.y));
-  diffuseColor.rgb*=1.-(.805-.16*step(.0,delta.y))*(1.-catchLight)*(1.-smoothstep(.008,.047,aa.x));
-} else if(m==74.) {
-  vec2 grit=p*125.;
-  float chip=noise21(floor(grit));
-  float fade=smoothstep(.18,1.56,max(fwidth(grit.x),fwidth(grit.y)));
-  float aggregate=texture2D(stoneTex,p*1.62).r;
-  diffuseColor.rgb*=(.541+.853*aggregate)*mix(.432+1.137*chip,1.,fade);
-  totalEmissiveRadiance+=vec3(.048,.041,.033)*fresnel;
-} else if(m==3.||m==12.) {
-  float pane=noise21(floor(p*vec2(.62,.275)));
-  vec2 unit=fract(p*vec2(.62,.275));
-  float trim=smoothstep(.002,.021,min(min(1.-unit.x,unit.x),min(1.-unit.y,unit.y)));
-  vec3 sky=reflection(reflected+vec3((pane-.5)*.023,.012*sin(p.x*1.7),0.));
-  vec3 frame=vec3(.033,.051,.061);
-  vec3 glass=sky*(.29+.4*fresnel)*vec3(.73,.91,1.);
-  float shade=(.68+.32*pane)*(.86+.14*unit.y);
-  float blind=step(.74,pane)*step(.6,unit.y);
-  vec3 room=mix(tint*(.43+.31*pane),vec3(.43,.397,.32)*(.58+.42*step(.42,fract(50.*unit.y))),blind);
-  float led=step(.95,pane)*step(.982,fract(unit.y*3.+viewDir.y))*.34;
-  if(m==12.) {
-    float paneW=abs(unit.x-.5);
-    float bar=smoothstep(.265,.3,abs(unit.y-.5));
-    float reveal=mix(1.-bar,0.,step(.47,paneW));
-    glass=mix(tint*.84,glass+room*.49,reveal);
-    trim=1.; room=mix(tint,room,reveal);
-  }
-  float corner=dot(vPoint.xz,vec2(n.z,-n.x))-p.x;
-  float litBay=noise21(floor(p*vec2(.31,.275))+floor(vec2(.35*corner,.53*(vPoint.y-p.y))+.197));
-  float litStrip=1.-smoothstep(.8,.98,unit.y);
-  vec3 warm=mix(vec3(1.,.594,.254),vec3(.84,.872,.831),smoothstep(.41,.87,pane));
-  #ifdef NIGHT_LIGHTS
-  float glow=nightWindow(vPoint,step(.52,litBay)*(.31+.42*litBay))*(1.-.72*blind)*(.43+.57*litStrip);
-  #else
-  float glow=twilight*step(.52,litBay)*(.31+.42*litBay)*(1.-.72*blind)*(.43+.57*litStrip);
-  #endif
-  glass+=warm*glow*trim*(.48+.52*unit.y);
-  diffuseColor.rgb=room*shade*.55;
-  totalEmissiveRadiance+=mix(frame,glass*shade+vec3(led,led*.88,led*.67),trim);
-} else if(m==4.||m==16.) {
-  diffuseColor.rgb*=texture2D(streetTex,p*(m==9.?.95:.19)).rgb*3.1;
-
-} else if(m==5.) {
-  diffuseColor.rgb*=barkAt(p*vec2(.77,.42)).rgb*4.4;
-} else if(m==6.){
-  vec2 s=fract(p*1.64);
-  float dark=smoothstep(.0,.019,min(min(s.x,s.y),min(1.-s.x,1.-s.y)));
-  diffuseColor.rgb*=terrazzoAt(p*.59).rgb*2.32*(.80+.20*dark)*(.92+.12*noise21(floor(p*1.64)));
-  totalEmissiveRadiance+=.039*tint+.031*fresnel;
-} else if(m==7.){
+`
+const barkFinish='diffuseColor.rgb*=barkAt(p*vec2(.77,.42)).rgb*4.4;'
+const faceSetup=surfaceSetup+`vec4 faceLamp=surfaceLens(vPoint,m);
+`
+// Keep the same finishes in both programs. Furniture and railings don't
+// need the dozens of building facades compiled for each instance layout.
+const fixtureFinishes=`if(m==7.){
   float grain=counterAt(p.yx*vec2(.97,.43)).g;
   diffuseColor.rgb*=.33+1.61*grain;
 } else if(m==9.||m==22.) {
@@ -224,7 +194,7 @@ if(m==1.) {
   }
 } else if(m==8.) {
   #ifdef NIGHT_LIGHTS
-  totalEmissiveRadiance+=nightLens(vPoint,1,3.5).rgb*1.12;
+  totalEmissiveRadiance+=faceLamp.rgb*1.12;
   #else
   totalEmissiveRadiance+=tint*1.12;
   #endif
@@ -276,7 +246,7 @@ if(m==1.) {
 } else if(m==175.) {
   // Lamp lens. Grey acrylic by day, lit only with the street lights.
   #ifdef NIGHT_LIGHTS
-  vec3 lamp=nightFace(vPoint);
+  vec3 lamp=faceLamp.rgb;
   totalEmissiveRadiance+=tint*lamp*1.16+reflection(reflected)*(.05+.21*fresnel)*(1.-clamp(max(lamp.r,max(lamp.g,lamp.b)),0.,1.));
   #else
   totalEmissiveRadiance+=tint*vec3(1.,.83,.56)*(1.16*twilight)+reflection(reflected)*(.05+.21*fresnel)*(1.-twilight);
@@ -285,11 +255,84 @@ if(m==1.) {
 } else if(m==177.) {
   // White reflector directly beside that lens.
   #ifdef NIGHT_LIGHTS
-  totalEmissiveRadiance+=tint*nightFace(vPoint)*.79;
+  totalEmissiveRadiance+=tint*faceLamp.rgb*.79;
   #else
   totalEmissiveRadiance+=tint*vec3(1.,.82,.57)*(.79*twilight);
   #endif
-} else if(m==179.) {
+}`
+const tileFinish=`if(m==20.) {
+  diffuseColor.rgb*=.68+.78*terrazzoAt(p*.41).rgb;
+}`
+const edgeStone=`if(m==2.) {
+  diffuseColor.rgb*=texture2D(stoneTex,p*.4).rgb*1.76;
+  diffuseColor.rgb*=.93+.16*texture2D(streetTex,p*.081).g;
+}`
+const wallPanels=`if(m==1.) {
+  diffuseColor.rgb*=texture2D(brickTex,p*.26).rgb*1.90;
+} else ${edgeStone} else if(m==73.) {
+  // Cast walls show the horizontal shutter joints and a regular set
+  // of recessed tie holes, even on the inclined stair stringers.
+  vec2 wall=vec2(p.x,vPoint.y);
+  vec2 st=wall/vec2(.61,.407);
+  vec2 delta=(fract(st)-.5)*vec2(.61,.407);
+  vec2 aa=max(.0012*vec2(1.),.7*fwidth(wall));
+  float joint=1.-smoothstep(.0024-aa.y,.003+aa.y,.2035-abs(delta.y));
+  float pit=length(delta);
+  float catchLight=smoothstep(.012-aa.x,.018+aa.x,pit);
+  float relief=.693+.535*texture2D(stoneTex,wall*.335).r;
+  float pattern=noise21(vec2(floor(st.x*.25),floor(st.y)));
+  diffuseColor.rgb*=relief*(.951+.098*pattern);
+  diffuseColor.rgb*=1.-.59*joint*(1.-smoothstep(.002,.031,aa.y));
+  diffuseColor.rgb*=1.-(.805-.16*step(.0,delta.y))*(1.-catchLight)*(1.-smoothstep(.008,.047,aa.x));
+} else if(m==74.) {
+  vec2 grit=p*125.;
+  float chip=noise21(floor(grit));
+  float fade=smoothstep(.18,1.56,max(fwidth(grit.x),fwidth(grit.y)));
+  float aggregate=texture2D(stoneTex,p*1.62).r;
+  diffuseColor.rgb*=(.541+.853*aggregate)*mix(.432+1.137*chip,1.,fade);
+  totalEmissiveRadiance+=vec3(.048,.041,.033)*fresnel;
+} else if(m==3.||m==12.) {
+  float pane=noise21(floor(p*vec2(.62,.275)));
+  vec2 unit=fract(p*vec2(.62,.275));
+  float trim=smoothstep(.002,.021,min(min(1.-unit.x,unit.x),min(1.-unit.y,unit.y)));
+  vec3 sky=reflection(reflected+vec3((pane-.5)*.023,.012*sin(p.x*1.7),0.));
+  vec3 frame=vec3(.033,.051,.061);
+  vec3 glass=sky*(.29+.4*fresnel)*vec3(.73,.91,1.);
+  float shade=(.68+.32*pane)*(.86+.14*unit.y);
+  float blind=step(.74,pane)*step(.6,unit.y);
+  vec3 room=mix(tint*(.43+.31*pane),vec3(.43,.397,.32)*(.58+.42*step(.42,fract(50.*unit.y))),blind);
+  float led=step(.95,pane)*step(.982,fract(unit.y*3.+viewDir.y))*.34;
+  if(m==12.) {
+    float paneW=abs(unit.x-.5);
+    float bar=smoothstep(.265,.3,abs(unit.y-.5));
+    float reveal=mix(1.-bar,0.,step(.47,paneW));
+    glass=mix(tint*.84,glass+room*.49,reveal);
+    trim=1.; room=mix(tint,room,reveal);
+  }
+  float corner=dot(vPoint.xz,vec2(n.z,-n.x))-p.x;
+  float litBay=noise21(floor(p*vec2(.31,.275))+floor(vec2(.35*corner,.53*(vPoint.y-p.y))+.197));
+  float litStrip=1.-smoothstep(.8,.98,unit.y);
+  vec3 warm=mix(vec3(1.,.594,.254),vec3(.84,.872,.831),smoothstep(.41,.87,pane));
+  #ifdef NIGHT_LIGHTS
+  float glow=nightWindow(faceLamp,step(.52,litBay)*(.31+.42*litBay))*(1.-.72*blind)*(.43+.57*litStrip);
+  #else
+  float glow=twilight*step(.52,litBay)*(.31+.42*litBay)*(1.-.72*blind)*(.43+.57*litStrip);
+  #endif
+  glass+=warm*glow*trim*(.48+.52*unit.y);
+  diffuseColor.rgb=room*shade*.55;
+  totalEmissiveRadiance+=mix(frame,glass*shade+vec3(led,led*.88,led*.67),trim);
+} else if(m==4.||m==16.) {
+  diffuseColor.rgb*=texture2D(streetTex,p*(m==9.?.95:.19)).rgb*3.1;
+
+} else if(m==5.) {
+  ${barkFinish}
+} else if(m==6.){
+  vec2 s=fract(p*1.64);
+  float dark=smoothstep(.0,.019,min(min(s.x,s.y),min(1.-s.x,1.-s.y)));
+  diffuseColor.rgb*=terrazzoAt(p*.59).rgb*2.32*(.80+.20*dark)*(.92+.12*noise21(floor(p*1.64)));
+  totalEmissiveRadiance+=.039*tint+.031*fresnel;
+}`
+const metalCladding=`if(m==179.) {
   // Granite powder coat. Soft gray flecks of two to five millimetres,
   // turned off the lattice and faded before they reach one pixel.
   for(int i=0;i<2;i++){
@@ -303,14 +346,15 @@ if(m==1.) {
 } else if(m==178.) {
   // Moulding washed by its own small lamp, with the strength in p.x.
   #ifdef NIGHT_LIGHTS
-  totalEmissiveRadiance+=nightLens(vPoint,7,2.).rgb*p.x;
+  totalEmissiveRadiance+=faceLamp.rgb*p.x;
   #else
   totalEmissiveRadiance+=vec3(.79,.87,.9)*p.x;
   #endif
-} else if(m==169.) {
+}`
+const signFaces=`if(m==169.) {
   diffuseColor.rgb=texture2D(labelsTex,p).rgb;
   #ifdef NIGHT_LIGHTS
-  totalEmissiveRadiance+=diffuseColor.rgb*.42*nightLens(vPoint,7,5.).a;
+  totalEmissiveRadiance+=diffuseColor.rgb*.42*faceLamp.a;
   #else
   totalEmissiveRadiance+=diffuseColor.rgb*.42;
   #endif
@@ -331,14 +375,16 @@ if(m==1.) {
   vec3 letters=vec3(.457,.008,.017);
   diffuseColor.rgb=mix(plaster,letters,redInk);
   #ifdef NIGHT_LIGHTS
-  totalEmissiveRadiance+=letters*redInk*.916*nightLens(vPoint,7,5.).a;
+  totalEmissiveRadiance+=letters*redInk*.916*faceLamp.a;
   #else
   totalEmissiveRadiance+=letters*redInk*(.067+.849*twilight);
   #endif
-} else if(m==17.) {
+}`
+const oakFinish=`if(m==17.) {
   diffuseColor.rgb*=texture2D(oakTex,p*vec2(.284,.46)).rgb*1.93;
   totalEmissiveRadiance+=fresnel*.066*tint;
-} else if(m==78.) {
+}`
+const woodFloor=`if(m==78.) {
   // Narrow wood-look planks laid along the room, four widths to a set, with
   // thin pale joints. Widen the joint to a pixel and fade it with distance.
   float set=floor(p.x/.52),u=p.x-set*.52;
@@ -383,7 +429,8 @@ if(m==1.) {
   float bed=1.-smoothstep(.013,.096,p.y);
   diffuseColor.rgb*=.737+.61*grain;
   totalEmissiveRadiance+=vec3(.033,.034,.038)*(chalk+.412*bed+.36*fresnel);
-} else if(m==18.||m==21.) {
+}`
+const stockShelves=`if(m==18.||m==21.) {
   // A procedural bookcase or market shelf, with separate bindings and labels.
   bool books=m==18.;
   vec2 cell=p*vec2(books?24.:11.,books?3.33:3.91);
@@ -427,24 +474,25 @@ if(m==1.) {
   paint*=smoothstep(0.,.08,st.x)*(1.-smoothstep(.93,1.,st.x))*(.53+tone);
   float emptySpace=step(.75+.23*tone,st.y);
   diffuseColor.rgb=mix(paint,vec3(.02,.014,.012),emptySpace)*(.64+st.y*.44);
-} else if(m==19.) {
+}`
+const wallTile=`if(m==19.) {
   vec2 unit=fract(p*vec2(.828,1.655));
   float edge=min(min(unit.x,1.-unit.x),min(unit.y,1.-unit.y));
   diffuseColor.rgb*=.5+.52*smoothstep(.0,.012,edge);
   diffuseColor.rgb*=terrazzoAt(p*.37).rgb*.72+.69;
-} else if(m==20.) {
-  diffuseColor.rgb*=.68+.78*terrazzoAt(p*.41).rgb;
-} else if(m==23.) {
+}`
+const printedPage=`if(m==23.) {
   vec2 u=fract(p);
   float text=step(.27,fract(u.y*22.))*step(.24,noise21(floor(u*vec2(72.,22.))))*step(.26,u.x)*step(u.x,.91);
   vec3 screen=mix(tint.rgb,vec3(.024,.053,.086),step(.21,u.x));
   #ifdef NIGHT_LIGHTS
-  totalEmissiveRadiance+=(screen+text*vec3(.24,.46,.41))*nightLens(vPoint,7,2.).a;
+  totalEmissiveRadiance+=(screen+text*vec3(.24,.46,.41))*faceLamp.a;
   #else
   totalEmissiveRadiance+=screen+text*vec3(.24,.46,.41);
   #endif
   diffuseColor.rgb=screen;
-} else if(m==24.) {
+}`
+const posters=`if(m==24.) {
   vec4 art=texture2D(artTex,p);
   if(art.a<.42)discard;
   diffuseColor.rgb=art.rgb;
@@ -472,7 +520,8 @@ if(m==1.) {
   float groove=.46+.54*smoothstep(.0,.11,uv.y);
   float notch=.5+.5*smoothstep(.0,.023,uv.x);
   diffuseColor.rgb*=bright*groove*notch*(.37+2.77*texture2D(streetTex,p*1.03).r);
-} else if(m>=29.&&m<=32.) {
+}`
+const facades=`if(m>=29.&&m<=32.) {
   vec2 pane=fract(p);
   float u=abs(pane.x-.5);
   float mask=smoothstep(.486,.513,pane.y+u);
@@ -491,7 +540,7 @@ if(m==1.) {
   diffuseColor.rgb=mix(tint*tri*.872,glass,window);
   float ceilingLight=step(.89,fract(grid.x))*step(.90,fract(grid.y+grid.x*.084))*step(.31,key);
   totalEmissiveRadiance+=sky*mix(.098+.116*fresnel,.252+.31*fresnel,window)*vec3(.912,1.,1.04);
-  totalEmissiveRadiance+=ceilingLight*nightWindow(vPoint,1.)*vec3(.26,.236,.17)*(.167+.9*window);
+  totalEmissiveRadiance+=ceilingLight*nightWindow(faceLamp,1.)*vec3(.26,.236,.17)*(.167+.9*window);
   totalEmissiveRadiance+=mix(vec3(.096,.107,.114)*tri,vec3(.061,.094,.112),window);
   if(m==32.){
     float aa=clamp(fwidth(y)*.43,.014,.23);
@@ -506,7 +555,7 @@ if(m==1.) {
     float bay=noise21(vec2(floor(grid.x*.5),floor(y*.5)));
     float second=step(.5,mod(floor(y),2.));
     float occupied=smoothstep(.255,.58,bay+.193*key);
-    float office=nightWindow(vPoint,.058+.14*bay+occupied*.677);
+    float office=nightWindow(faceLamp,.058+.14*bay+occupied*.677);
     float lightBand=.065+.101*second+(.094+.578*second)*step(.496,pane.y);
     float columns=1.-smoothstep(.007,.029,min(fract(grid.x),1.-fract(grid.x)));
     float lamp=1.-smoothstep(.022,.051,abs(pane.y-.765));
@@ -544,7 +593,7 @@ if(m==1.) {
   vec3 block=vec3(.019,.044,.066)*(.77+.36*key)+vec3(.171,.195,.191)*ledge;
   float stripe=fract((p.y+.737)/4.884);
   float pane=step(.286,stripe)*step(stripe,.987);
-  float light=nightWindow(vPoint,step(.66,key))*pane;
+  float light=nightWindow(faceLamp,step(.66,key))*pane;
   float bars=1.-smoothstep(.012,.019+.25*fwidth(p.x),abs(fract(p.x)-.5)-.479);
   vec3 mirror=mix(sky*vec3(.112,.359,.488),block+lit*vec3(.23,.17,.127),tower);
   diffuseColor.rgb=tint*(.128+.174*key)*bars;
@@ -560,7 +609,7 @@ if(m==1.) {
   float slat=1.-smoothstep(.019,.044,abs(fract(p.y/4.308)-.083));
   float edge=1.-smoothstep(.002,.023,min(1.-pane,pane));
   vec3 insideLight=vec3(.78,.713,.513)*(.044+.441*slat+.172*step(.837,bay));
-  float glow=nightWindow(vPoint,smoothstep(.368,.534,k));
+  float glow=nightWindow(faceLamp,smoothstep(.368,.534,k));
   diffuseColor.rgb=tint*(.197+.218*k)*(.88-.67*edge);
   totalEmissiveRadiance=sky*mix(vec3(.051,.129,.184),vec3(.345,.581,.626),atrium)*(.878+.212*k+.611*fresnel);
   totalEmissiveRadiance+=insideLight*glow*(1.-edge)*mix(.48,.724,atrium);
@@ -578,7 +627,7 @@ if(m==1.) {
     vec3 room=vec3(.211,.388,.548)*(.78+topLight*.44+.325*k);
     room+=vec3(.774,.689,.481)*(.542*bridge+1.042*topLight+.18*slat);
     room*=1.-max(spine*.388,rail*.382);
-    totalEmissiveRadiance+=nightWindow(vPoint,1.)*(1.-edge*.653)*room;
+    totalEmissiveRadiance+=nightWindow(faceLamp,1.)*(1.-edge*.653)*room;
   }
 } else if(m==158.){
   // Through the E5 west curtain wall, the edge-lit ceiling passes in
@@ -601,12 +650,13 @@ if(m==1.) {
   float glass=1.-soffit;
   vec3 ground=vec3(.03,.053,.071)+ceiling*vec3(.273,.234,.145);
   vec3 wall=mix(ground,vec3(.651,.102,.042),red)*(.78+.34*key)*(1.-.731*joint);
-  vec3 room=wall*(.081+nightWindow(vPoint,1.)*.992)+vec3(.068,.776,1.)*light*(.12+nightWindow(vPoint,1.)*.878)*step(.043,az);
+  vec3 room=wall*(.081+nightWindow(faceLamp,1.)*.992)+vec3(.068,.776,1.)*light*(.12+nightWindow(faceLamp,1.)*.878)*step(.043,az);
   vec3 sky=reflection(reflected+vec3((key-.5)*.012,.005,0.));
   diffuseColor.rgb=tint*mix(.524,.103,glass);
   totalEmissiveRadiance=sky*vec3(.117,.159,.218)*(.967+.146*key+1.21*fresnel)+room*glass;
   totalEmissiveRadiance+=soffit*vec3(.036,.065,.093)*(.73+.26*key);
-} else if(m==33.||m==34.){
+}`
+const floorPatterns=`if(m==33.||m==34.){
   vec2 tiling=p*(m==34.?vec2(29.26,29.26):vec2(3.215,6.42));
   if(m==33.)tiling.x+=.5*mod(floor(tiling.y),2.);
   vec2 unit=fract(tiling);
@@ -846,11 +896,12 @@ if(m==1.) {
   float glint=pow(max(0.,dot(reflected,toSun)),320.)*(1.-twilight);
   float ceiling=smoothstep(.79,.967,fract(vPoint.y*.812));
   vec3 interior=vec3(.8,.845,.76)*(.084+.05*ceiling)*(1.-fresnel);
-  totalEmissiveRadiance+=sky*vec3(.17,.231,.29)*(.7+.81*fresnel)+glint*.823+interior*nightWindow(vPoint,1.);
+  totalEmissiveRadiance+=sky*vec3(.17,.231,.29)*(.7+.81*fresnel)+glint*.823+interior*nightWindow(faceLamp,1.);
 } else if(m==46.) {
   float gravel=texture2D(streetTex,vPoint.xz*.633).g;
   diffuseColor.rgb*=(.131+gravel*4.1)*(.755+.625*texture2D(stoneTex,vPoint.xz*.117).r);
-} else if(m==144.) {
+}`
+const signals=`if(m==144.) {
   // Cached heads keep their legacy phase and a dedicated optional face slot.
   float tick=mod(time+p.x,66.);
   float lamp=tick<27.5?0.:tick<31.?1.:2.;
@@ -860,7 +911,7 @@ if(m==1.) {
     if(bound>=0.) lamp=bound;
   }
   #ifdef NIGHT_LIGHTS
-  float lit=nightLens(vPoint,3,.18).a;
+  float lit=faceLamp.a;
   #else
   float lit=1.-step(.4,abs(lamp-mod(code,4.)));
   #endif
@@ -873,13 +924,12 @@ if(m==1.) {
   float on=smoothstep(.12,.65,twilight);
   float early=running*(.42+wetness*.21);
   #ifdef NIGHT_LIGHTS
-  vec3 head=nightLens(vPoint,4,.95).rgb;
-  vec3 marker=nightLens(vPoint,5,.95).rgb;
-  totalEmissiveRadiance+=max(max(head,marker),nightFace(vPoint))*2.53;
+  totalEmissiveRadiance+=faceLamp.rgb*2.53;
   #else
   totalEmissiveRadiance+=tint*mix(early,1.84+running*.69,on);
   #endif
-} else if(m==44.) {
+}`
+const pavedSurfaces=`if(m==44.) {
   vec2 road=vPoint.xz;
   float grain=texture2D(streetTex,road*1.032).r;
   float wear=texture2D(stoneTex,road*.273).g;
@@ -926,16 +976,27 @@ if(m==1.) {
   float grout=smoothstep(.459,.503,max(abs(fract(tile)-.5).x,abs(fract(tile)-.5).y));
   diffuseColor.rgb*=contrast*terrazzoAt(p*.64).rgb*2.39*(.976+.095*noise21(cell))*(1.-.126*grout);
   totalEmissiveRadiance+=vec3(.032+.033*fresnel);
-} else if(m>=90.&&m<=98.) {
+}`
+const highWindows=`if(m>=90.&&m<=98.) {
 ${cityWindows}
-} else if(m==40.) {
+}`
+const porcelain=`if(m==40.) {
   vec2 tile=p*6.181;
   vec2 unit=abs(fract(tile)-.5);
   float grout=smoothstep(.447,.496,max(unit.x,unit.y));
   float accent=smoothstep(.802,.854,unit.x+unit.y);
   diffuseColor.rgb*=(1.-max(.413*grout,.916*accent))*(.81+texture2D(stoneTex,p*1.79).r*.33);
-}
-`
+}`
+
+// Each flat surface code selects at most one of these groups. Independent
+// tests bound the shader compiler's branch depth on large city meshes.
+function finishes(...parts:string[]){return faceSetup+parts.join('\n')+'\n'}
+const fixtureShader=faceSetup+edgeStone+' else '+fixtureFinishes+' else '+tileFinish+'\n'
+const furnitureShader=finishes(edgeStone,fixtureFinishes,oakFinish,stockShelves,tileFinish,printedPage)
+const roomShader=finishes(wallPanels,fixtureFinishes,signFaces,oakFinish,woodFloor,stockShelves,wallTile,tileFinish,
+  printedPage,posters,floorPatterns,pavedSurfaces,porcelain)
+const surface=finishes(wallPanels,fixtureFinishes,metalCladding,signFaces,oakFinish,woodFloor,stockShelves,wallTile,tileFinish,
+  printedPage,posters,facades,floorPatterns,signals,pavedSurfaces,highWindows,porcelain)
 // The terrain and raised paving share sky exposure, puddles and street
 // light streaks. Room materials do not include this shader or its sampler.
 const precipitation=rainHeight+`
@@ -999,6 +1060,55 @@ vec4 asphaltAt(vec2 p){return texture(pavingMaps,vec3(p,0.));}
 vec4 paversAt(vec2 p){return texture(pavingMaps,vec3(p,1.));}
 vec4 walkAt(vec2 p){return texture(pavingMaps,vec3(p,2.));}
 `
+const surveys=pavingMasks(pavingArea=>{
+  const vergeArea=pavingArea('p.x>1020.&&p.x<1041.&&p.y> -641.&&p.y< -615.')
+  const clayfieldArea=pavingArea('p.x>1211.&&p.x<1274.&&p.y> -248.&&p.y< -164.')
+  const curbArea=pavingArea('(p.x>390.&&p.x<408.&&p.y> -325.&&p.y< -311.)||(p.x>192.&&p.x<209.&&p.y> -817.&&p.y< -800.)')
+  const brickerArea=pavingArea('p.x>1243.&&p.x<1254.&&p.y> -263.&&p.y< -252.')
+  return `${courtMask(pavingArea)}
+${lotMask(pavingArea)}
+${driveMask(pavingArea)}
+${dietzMask(pavingArea)}
+${pommelMask(pavingArea)}
+${larchMask(pavingArea)}
+${oldPostMask(pavingArea)}
+${amosMask(pavingArea)}
+${roslinMask(pavingArea)}
+${princessMask}
+float lazaridis=0.;
+if(${vergeArea.test}){
+  vec2 lot=p;
+  float soft=max(.012,(fwidth(p.x)+fwidth(p.y))*.5),verge=0.;
+  ${vergeArea.paint(lazaridisVerge,'verge')}
+  ${vergeArea.paint(lazaridisWalk,'lazaridis')}
+  float keep=1.-max(verge,lazaridis);
+  r*=keep;g*=keep;b=b*keep+lazaridis;
+}
+if(${clayfieldArea.test}){
+  vec2 lot=p;
+  float soft=.04,landing=0.,asphalt=0.;
+  ${clayfield.map(c=>clayfieldArea.paint(c.road,'asphalt')+c.walks.map(w=>clayfieldArea.paint(w,'landing')).join('')).join('')}
+  float keep=1.-max(landing,asphalt);
+  r=r*keep+asphalt*(1.-landing);g*=keep;b=b*keep+landing;
+}
+// Continue the same road texture over the two lowered driveway aprons.
+// The curb endpoints fix the opening, the uphill flares are inferred.
+if(${curbArea.test}){
+  vec2 lot=p;
+  float soft=.045,apron=0.;
+  ${curbArea.paint([[404.53,-322.49],[406.87,-318.15],[397,-313.4],[392,-316.5],[392,-322.5],[400,-322.5]],'apron')}
+  ${curbArea.paint([[206.95,-805.71],[198.4,-801.61],[193.6,-811.5],[202.3,-815.5]],'apron')}
+  r=mix(r,1.,apron);g*=1.-apron;b*=1.-apron;
+}
+float driveway=0.;
+if(${brickerArea.test}){
+  vec2 lot=p;
+  float soft=.045;
+  ${brickerArea.paint(brickerDrive,'driveway')}
+  r*=1.-driveway;g*=1.-driveway;b=mix(b,1.,driveway);
+}
+`
+})
 const ground=`
 vec2 p=vPoint.xz;
 vec4 groundMask=texture2D(maskTex,(vMeter*1536.+2.)/1540.);
@@ -1080,49 +1190,7 @@ if(abs(apron.x)<31.95&&apron.y>-.1&&apron.y<(abs(apron.x)<3.?5.9:2.32)){
 }
 ${rackPaving}
 ${patioPaving}
-${courtMask}
-${lotMask}
-${driveMask}
-${dietzMask}
-${pommelMask}
-${larchMask}
-${oldPostMask}
-${amosMask}
-${roslinMask}
-${princessMask}
-float lazaridis=0.;
-if(p.x>1020.&&p.x<1041.&&p.y> -641.&&p.y< -615.){
-  vec2 lot=p;
-  float soft=max(.012,(fwidth(p.x)+fwidth(p.y))*.5),verge=0.;
-  ${ringMask(lazaridisVerge,'verge')}
-  ${ringMask(lazaridisWalk,'lazaridis')}
-  float keep=1.-max(verge,lazaridis);
-  r*=keep;g*=keep;b=b*keep+lazaridis;
-}
-if(p.x>1211.&&p.x<1274.&&p.y> -248.&&p.y< -164.){
-  vec2 lot=p;
-  float soft=.04,landing=0.,asphalt=0.;
-  ${clayfield.map(c=>ringMask(c.road,'asphalt')+c.walks.map(w=>ringMask(w,'landing')).join('')).join('')}
-  float keep=1.-max(landing,asphalt);
-  r=r*keep+asphalt*(1.-landing);g*=keep;b=b*keep+landing;
-}
-// Continue the same road texture over the two lowered driveway aprons.
-// The curb endpoints fix the opening, the uphill flares are inferred.
-if((p.x>390.&&p.x<408.&&p.y> -325.&&p.y< -311.)||
-   (p.x>192.&&p.x<209.&&p.y> -817.&&p.y< -800.)){
-  vec2 lot=p;
-  float soft=.045,apron=0.;
-  ${ringMask([[404.53,-322.49],[406.87,-318.15],[397,-313.4],[392,-316.5],[392,-322.5],[400,-322.5]],'apron')}
-  ${ringMask([[206.95,-805.71],[198.4,-801.61],[193.6,-811.5],[202.3,-815.5]],'apron')}
-  r=mix(r,1.,apron);g*=1.-apron;b*=1.-apron;
-}
-float driveway=0.;
-if(p.x>1243.&&p.x<1254.&&p.y> -263.&&p.y< -252.){
-  vec2 lot=p;
-  float soft=.045;
-  ${ringMask(brickerDrive,'driveway')}
-  r*=1.-driveway;g*=1.-driveway;b=mix(b,1.,driveway);
-}
+${surveys.body}
 vec2 axis=mat2(.605,-.796,.796,.605)*p;
 vec2 grassP=p*.247;
 vec3 lawn=texture2D(grassTex,grassP).rgb;
@@ -1222,6 +1290,7 @@ type Tex=Record<string,T.Texture>
 import {SurfaceStage} from './things/surface-weather-layer/shader.ts'
 import {WorldFinishes} from './things/material-library/world.ts'
 export class Graphics {
+  private paving=Object.assign(new T.UniformsGroup().setName('Paving'),{packedData:surveys.data})
   followMask=new Mask()
   finishes=new WorldFinishes()
   surfaceStage=new SurfaceStage()
@@ -1235,10 +1304,10 @@ export class Graphics {
   poster=new Signs()
   sky!:T.Mesh
   loader=new T.TextureLoader()
-  async load(){
+  async load(renderer?:T.WebGLRenderer){
     const names=['cement','wall','bark','gravel','sky','lawn','asphalt','walk','pavers','earth','canopy','oak','weave','counter','terrazzo','signs','wear','posters']
     await Promise.all([this.poster.load(),...names.map(async(name)=>{
-      const t=await this.loader.loadAsync(URL_BASE+name+'.webp')
+      const t=await loadSheet(name,URL_BASE,renderer)??await this.loader.loadAsync(URL_BASE+name+'.webp')
       t.colorSpace=T.SRGBColorSpace
       t.wrapS=t.wrapT=T.RepeatWrapping
       t.anisotropy=['pavers','walk','asphalt'].includes(name)?8:4
@@ -1251,17 +1320,23 @@ export class Graphics {
     for(const name of ['weave','counter','terrazzo','bark','asphalt','pavers','walk'])delete t[name]
     this.textures.commons=commonsTexture()
     this.air.reflectionMap.value=this.textures.sky
-    this.walls=this.material()
+    this.walls=Object.assign(this.material(),{fixturesOnly})
     this.sky=firmament(this.air,this.textures.sky,this.time)
   }
-  material(control?:T.Texture,interior?:ReturnType<LightPool['acquire']>){
+  material(finish?:T.Texture|'bark',interior?:ReturnType<LightPool['acquire']>){
+    const control=finish==='bark'?undefined:finish
+    const faces=finish==='bark'?surfaceSetup+barkFinish:surface
     const m=new T.MeshLambertMaterial({vertexColors:!control,side:T.FrontSide})
+    if(control)Object.assign(m,{uniformsGroups:[this.paving]})
+    if(interior)Object.assign(m,{roomFinishes})
+    const mask=control&&fieldMask(m,control)
     const t=this.textures
     m.customProgramCacheKey=()=>control?'fields':interior?'rooms':'built'
     m.onBeforeCompile=s=>{
       const un:Tex={oakTex:t.oak,finishMaps:t.finishMaps,stoneTex:t.cement,brickTex:t.wall,streetTex:t.gravel,skyTex:t.sky,labelsTex:t.signs,artTex:t.posters}
-      if(control)Object.assign(un,{commonsTex:t.commons,maskTex:control,pavingMaps:t.pavingMaps,grassTex:t.lawn,earthTex:t.earth,wearTex:t.wear})
+      if(control)Object.assign(un,{commonsTex:t.commons,pavingMaps:t.pavingMaps,grassTex:t.lawn,earthTex:t.earth,wearTex:t.wear})
       for(const [k,v] of Object.entries(un))s.uniforms[k]={value:v}
+      if(mask)s.uniforms.maskTex=mask
       s.uniforms.followLens=this.followMask.lens
       s.uniforms.followHead=this.followMask.subject
       s.uniforms.followPrevious=this.followMask.previous
@@ -1279,8 +1354,10 @@ export class Graphics {
           float elevation=max(0.,vPoint.y-min(cameraPosition.y,8.));
           vFogDepth*=.445+.555/(1.+.068*elevation);
         #endif`)
-      s.fragmentShader=maskHeader+shared+(interior?roomInputs:precipitation)+'\n'+(control?pavingMaps+mallShader:'')+s.fragmentShader
-        .replace('#include <color_fragment>','#include <color_fragment>\n'+maskFragment+(control?ground:interior?surface:surface+raisedPaving))
+      const exterior='fixturesOnly' in s&&s.fixturesOnly?fixtureShader:faces
+      const room='roomFinishes' in s&&s.roomFinishes?('instancing' in s&&s.instancing?furnitureShader:roomShader):surface
+      s.fragmentShader=maskHeader+shared+(interior?roomInputs:precipitation)+'\n'+(control?surveys.header+pavingMaps+mallShader:'')+s.fragmentShader
+        .replace('#include <color_fragment>','#include <color_fragment>\n'+maskFragment+(control?ground:interior?room:exterior+raisedPaving))
         .replace('#include <opaque_fragment>',(interior?roomShade:control?'':`
           if(twilight>.001){
             #ifndef NIGHT_LIGHTS
@@ -1294,6 +1371,12 @@ export class Graphics {
     this.surfaceStage?.track(m,interior?'rooms':!!control)
     if(this.air)receiver(this.air,m,'surface')
     if(control)wetReceiver(this,m)
+    Object.assign(m,{cityFinish:control?'terrain':interior?'inside':finish==='bark'?'bark':'walls'})
+    rigidSurface(m)
+    if(finish==='bark'){
+      const key=m.customProgramCacheKey
+      m.customProgramCacheKey=()=>'bark-'+key()
+    }
     m.shadowSide=control?T.FrontSide:T.DoubleSide
     return m
   }
