@@ -5,6 +5,8 @@ import {connect,account,accepts} from './thing.ts'
 import {recover} from './city.ts'
 import {createInventory,itemId} from '../inventory-and-ownership/index.ts'
 import {bindCity} from '../inventory-and-ownership/city.ts'
+import {adapters} from '../inventory-and-ownership/providers.ts'
+import {applyFleet,initial,settle as settleFleet} from '../../fleet.ts'
 import {arrange,purchases,settle} from '../../device-market.ts'
 import {fares,start,validate} from '../../duty.ts'
 import {shiftPage} from '../../shifts.ts'
@@ -12,7 +14,7 @@ import {readFileSync} from 'node:fs'
 const money='waterloo.thing.1.economy'
 const contact={id:1,x:1,z:2,place:'Quad'}
 function world(db=new Map(),options={}){
-  const ctrl=new AbortController(),cleanup=[],inv=createInventory(),listeners=[]
+  const ctrl=new AbortController(),cleanup=[],inv=createInventory(options.inventory),listeners=[]
   const storage={getItem:k=>db.get(k)??null,setItem(k,v){if(options.cityDenied)throw Error('quota');db.set(k,v)}}
   const raw=recover(storage,storage.getItem(key))
   const city=new CityState({...storage,getItem:()=>raw})
@@ -193,6 +195,49 @@ test('rental credits available cents and keeps the shortfall separate from city 
   assert.equal(next.data.owed,0)
   assert.equal(next.data.cash,0)
   assert.equal(s.obligations('player')[0].remaining,50)
+})
+test('refused Civic recovery leaves the reported loss intact; retry replays the rekey without a sale',()=>{
+  const {city,inv,db}=world(),api=adapters(inv,()=>10),d=city.data
+  city.outcome=()=>api.city(d)
+  assert.ok(city.record('Savings',24955))
+  const run=action=>{
+    const before=structuredClone(d.fleet??initial())
+    before.cash.resident=Math.round(d.cash*100)
+    const next=settleFleet(before,{action,id:'test/'+before.revision,revision:before.revision,minute:10,epoch:before.epoch})
+    return api.fleet(next,city.property.settle,()=>applyFleet(city,before,next)&&city.record(action))
+  }
+  for(const action of ['talk','offer','inspect','buy','register','drive','fuel','park','leaveKey','loss','report'])
+    assert.ok(run(action),action)
+  const lost=d.fleet,car=itemId('fleet',lost.vin,1),graph=inv.save(),prior=structuredClone(d),stored=new Map(db)
+  assert.equal(lost.epoch,2)
+  assert.equal(inv.get(car).place.anchor,'missing')
+  const post=city.money.fleet
+  city.money.fleet=()=>false
+  assert.equal(run('recover'),false)
+  assert.equal(d.fleet,lost)
+  assert.deepEqual(d,prior)
+  assert.deepEqual(inv.save(),graph)
+  assert.deepEqual(db,stored)
+  assert.ok(api.city(d))
+  city.money.fleet=post
+  assert.ok(run('recover'))
+  assert.equal(d.property.receipts.length,prior.property.receipts.length+1)
+  const terms=d.property.receipts.at(-1)
+  assert.equal(terms.producer,'fleet')
+  assert.equal(terms.actor,'player')
+  assert.equal(terms.sale,undefined)
+  assert.equal(d.cash,prior.cash)
+  for(const snapshot of [graph,inv.save()]){
+    const restored=world(new Map(db),{inventory:JSON.parse(JSON.stringify(snapshot))})
+    const {city:c,inv:i}=restored
+    assert.equal(c.data.fleet.epoch,3)
+    assert.equal(c.data.fleet.incident.open,false)
+    assert.equal(i.get(car).def.condition,'3')
+    assert.equal(i.get(car).place.anchor,lost.location)
+    assert.equal(i.keysFor(lost.vin).filter(v=>v.holder==='player').length,2)
+    assert.ok(c.property.canDrive(lost.vin))
+    assert.ok(adapters(i,()=>10).city(c.data))
+  }
 })
 test('a refused phone upgrade keeps the original usable and a retry pairs and charges once',()=>{
   const first=world(),{city,inv,db}=first,original=itemId('city-property','original')

@@ -144,7 +144,11 @@ export function adapters(s:Inventory,minute:()=>number,resolve=(ns:string,n:stri
         }
       }
     }
-    if(!sold)return commit(changes)&&apply()
+    if(!sold){
+      // Rekeying and other physical changes must wait for the fleet command too.
+      if(settle&&changes.length)return settle('fleet',changes,player,undefined,apply)
+      return commit(changes)&&apply()
+    }
     const receipt=[...f.receipts].reverse().find(r=>r.command.action===(owner===player?'buy':'sell'))
     if(!receipt)return false
     // The wallet may change between commands. Resale uses the valuation at transfer.
