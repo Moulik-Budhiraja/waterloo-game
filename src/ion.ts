@@ -26,10 +26,16 @@ export class Shift {
       seconds=previousSeconds
     }
     const rollover=this.serviceDay!==day
-    if(rollover&&this.serviceDay!==undefined&&!this.network){
-      this.passengers.clear();this.full.clear();this.cancelled.clear();this.delays.clear()
-      this.previousBus=this.declinedUntil=this.resident.ready=0
-      this.holding='';this.emergency=false
+    if(rollover&&this.serviceDay!==undefined){
+      // Rider deadlines use the same service-day seconds as now, even with live buses.
+      const elapsed=this.serviceDay===day-1?previousSeconds-seconds:Infinity
+      this.resident.ready=Math.max(0,this.resident.ready-elapsed)
+      this.declinedUntil=Math.max(0,this.declinedUntil-elapsed)
+      if(!this.network){
+        this.passengers.clear();this.full.clear();this.cancelled.clear();this.delays.clear()
+        this.previousBus=0
+        this.holding='';this.emergency=false
+      }
     }
     this.now=seconds
     this.serviceDay=day
