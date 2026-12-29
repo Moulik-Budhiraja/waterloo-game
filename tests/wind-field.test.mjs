@@ -586,6 +586,25 @@ test('wind at concave corners, courtyards and bin boundaries keeps the first edg
   }
 })
 
+test('Mixed wind squares keep the right roof at a sloping courtyard, a recess and a half-open boundary',()=>{
+  for(const origin of [-125,-72,-1,0,24,171]){
+    const p=(a,b)=>[origin+a,origin+b]
+    const row={id:1,base:-1,h:19,p:[p(-15,-16),p(16,-16),p(16,16),p(4,16),p(4,0),p(-15,0)],
+      holes:[[p(-12,-14),p(-2,-12),p(-2,-4),p(-12,-4)]]}
+    const index=walls([row,{id:2,base:0,h:5,lifted:2,p:[p(-10,2),p(-4,2),p(-4,8),p(-10,8)]}])
+    for(const [u,v] of [[1,0],[0,-1],[-.6,.8]]){
+      const field=index.volume(origin,origin,u,v)
+      for(const [i,j] of [[-8,-14],[-12,-8],[-4,-4],[2,0],[4,0],[-8,2],[6,8],[16,14]]){
+        for(const a of [-1e-14,0,1e-11,.5,1.99999999999999])for(const b of [-1e-14,0,1,1.75,2]){
+          const [x,z]=p(i+a,j+b)
+          for(const y of [1,3,6,17.5])
+            assert.equal(field.gain(x,y,z),index.gain(x,y,z,u,v))
+        }
+      }
+    }
+  }
+})
+
 test('Quiet gust bounds never drop a front crossing the box, including negative cycles and forced pulses',t=>{
   const b=detached(t,january),field=b.start(crosswind),rnd=random(227)
   let quiet=0,active=0
@@ -644,6 +663,21 @@ test('A fixed corner keeps its first normal at zero distance and its roof and un
       }
     }
   }
+})
+
+test('A drop wrapping onto the far gust tile keeps the wind at its own position',t=>{
+  const b=sandbox(january,[{id:1,p:rect(40,-4,42,4),h:14,base:0}])
+  t.after(b.dispose)
+  const wind=b.start({base:[5,0],source:'report',pulse:{origin:[44,0],startMs:january,amplitude:1}})
+  const frame=wind.current().at(january+500)
+  // The point is just west of x=1. Adding 43 metres rounds it to 44,
+  // exactly on the east edge of the retained volume at x=20.
+  const rain=falling([(1-Number.EPSILON)/43,.25,0,.5])
+  for(const x of [20,22.5])rain.advance({frame,x,y:3,z:0,snow:false,time:0})
+  const {point,velocity}=rain.receipt(0)
+  assert.equal(point.x,44)
+  assert.equal(frame.gust(point.x,point.z),1)
+  assert.equal(velocity[0],Math.fround(.234*frame.speed(point.x,point.y,point.z)))
 })
 
 test('Falling rain and snow match per-centre resolution through camera moves, roof edits and wind shifts',t=>{

@@ -17,7 +17,7 @@ export function mapWalls(plan:object,rows:Building[]){
   }))
 }
 type Edge={x:number,z:number,u:number,v:number,dx:number,dz:number,inv:number,nx:number,nz:number}
-type Wall={convex:boolean,box:Rect,rings:Ring[],edges:Edge[],roof:number,under:number,tall:boolean,inferred:boolean}
+type Wall={outside?:boolean,convex:boolean,box:Rect,rings:Ring[],edges:Edge[],roof:number,under:number,tall:boolean,inferred:boolean}
 export type Exposure={shelter:number,channel:number,inferred:boolean}
 
 function compile(row:Outline,inferred:boolean):Wall{
@@ -104,7 +104,7 @@ function index(blocks:Map<number,Wall>):Walls{
         best=d;nx=u;nz=v
       }
       if(best>=576)continue
-      if(best>0&&x>box[0]&&x<box[2]&&z>box[1]&&z<box[3]&&inRing(x,z,w.rings[0])){
+      if(best>0&&x>box[0]&&x<box[2]&&z>box[1]&&z<box[3]&&!w.outside&&inRing(x,z,w.rings[0])){
         let hole=false
         for(let j=1;j<w.rings.length;j++)if(inRing(x,z,w.rings[j])){hole=true;break}
         if(!hole)continue
@@ -152,6 +152,31 @@ function feature(w:Wall,x:number,z:number,r:number){
   }
   return inside?-1:-2
 }
+// True or false only when the crossing test used by inRing is
+// constant throughout this half-open two-metre square. The interpolation
+// is monotone along each edge, including rounded endpoint evaluations.
+function ringAcross(ring:Ring,l:number,n:number,r:number,s:number){
+  let inside=false
+  for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+    const a=ring[i],b=ring[j],start=Math.min(a[1],b[1]),end=Math.max(a[1],b[1])
+    if(start===end||start>=s||end<=n)continue
+    const dx=b[0]-a[0],dz=b[1]-a[1]
+    const x=dx*(Math.max(start,n)-a[1])/dz+a[0],u=dx*(Math.min(end,s)-a[1])/dz+a[0]
+    if(x<=l&&u<=l)continue
+    if(!(x>=r&&u>=r&&start<=n&&end>=s))return
+    inside=!inside
+  }
+  return inside
+}
+function footprint(w:Wall,l:number,n:number,r:number,s:number){
+  const outer=ringAcross(w.rings[0],l,n,r,s)
+  if(!outer)return outer
+  for(let i=1;i<w.rings.length;i++){
+    const hole=ringAcross(w.rings[i],l,n,r,s)
+    if(hole!==false)return hole===true?false:undefined
+  }
+  return true
+}
 function projection(e:Edge,x:number,z:number,X:number,Z:number){
   return -((e.dx>0?X:x)*e.dx+(e.dz>0?Z:z)*e.dz)*e.inv
 }
@@ -192,6 +217,13 @@ function shortlist(w:Wall,l:number,n:number,side:number,east:number,south:number
   // Keep even a non-blocking winner if it could mask another edge.
   limit=Math.max(limit,1e-20)
   if(effect>limit)return
+  if(l<box[2]&&r>box[0]&&n<box[3]&&s>box[1]){
+    const inside=footprint(w,l,n,r,s)
+    // Near the perimeter the first edge normal takes precedence over
+    // the footprint. Keep every possible hit below the squared cutoff.
+    if(inside&&l>box[0]&&r<=box[2]&&n>box[1]&&s<=box[3]&&lower.every(d=>d>=1e-20))return
+    if(inside===false)w={...w,outside:true}
+  }
   const edges=w.edges.filter((_,i)=>lower[i]<=limit)
   return edges.length===w.edges.length?w:{...w,edges}
 }
@@ -229,6 +261,13 @@ function volume(grid:PointCells<Wall>,resolve:Resolve,cx:number,cz:number,east:n
   // candidate list and keep their original roof and activity flags.
   const divisions=8,side=grid.size/divisions,stride=Math.ceil(size*.5/side)+1
   const west=Math.floor(x0/side)*side,north=Math.floor(z0/side)*side
+  // At an integer origin outside (-96, 0), subtracting it from
+  // a point within this 48 m volume is exact. On the positive side
+  // the result fits the point's precision. On the negative side the
+  // two magnitudes differ by at most a factor of two. Near zero the
+  // rounded half-metre cell can spill across a square boundary.
+  const aligned=(v:number)=>Number.isSafeInteger(v)&&Math.abs(v)<2**48&&(v>=0||v<=-96)
+  const exact=aligned(x0)&&aligned(z0)
   const clips:(Tile|undefined)[]=[]
   function prepare(key:number,l:number,n:number,rows:readonly Wall[]){
     const cells:Wall[]=[],r=l+side,s=n+side
@@ -316,8 +355,15 @@ function volume(grid:PointCells<Wall>,resolve:Resolve,cx:number,cz:number,east:n
     // An active cell can shelter. A channel additionally needs two sides.
     active[k]=ends[k]===starts[k]?0:left&&right?2:1
     // Even an ambiguous cell is free above the highest candidate roof.
-    if(mixed)for(const wall of rows!)roof[k]=Math.max(roof[k],wall.roof)
-    else for(let n=starts[k];n<parts.length;n++)roof[k]=Math.max(roof[k],parts[n].roof)
+    if(mixed){
+      const tile=clips[-ends[k]]
+      // The shortlisted roofs are sufficient only when every point
+      // in this cell is guaranteed to use that same list.
+      if(tile&&exact){
+        if(tile.point)roof[k]=tile.point.roof
+        else if(tile.cells)for(const wall of tile.cells)roof[k]=Math.max(roof[k],wall.roof)
+      }else for(const wall of rows!)roof[k]=Math.max(roof[k],wall.roof)
+    }else for(let n=starts[k];n<parts.length;n++)roof[k]=Math.max(roof[k],parts[n].roof)
     // A full-alignment face dominates every more distant corner until
     // its roof fade starts. Check the *whole* cell and exclude channels.
     if(!mixed&&(!left||!right))for(let n=starts[k];n<parts.length;n++){
@@ -434,5 +480,8 @@ function volume(grid:PointCells<Wall>,resolve:Resolve,cx:number,cz:number,east:n
     return (1-.7*shelter)*(1+.25*Math.min(left,right))
   }
   return {gain,active,roof,size,x0,z0,obstructed,empty:!active.some(Boolean),
-    contains:(x:number,z:number)=>x>=x0+21.5&&x<=x0+26.5&&z>=z0+21.5&&z<=z0+26.5}
+    // A wrapped position can round onto either edge of the 43 m box.
+    // Leave room on both sides so the last column never aliases the
+    // first column of the next row in the shelter and gust tables.
+    contains:(x:number,z:number)=>x>x0+21.5+1e-8&&x<x0+26.5-1e-8&&z>z0+21.5+1e-8&&z<z0+26.5-1e-8}
 }
