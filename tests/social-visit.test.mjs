@@ -801,3 +801,29 @@ test('a second visit cancelled in advance does not hold the guest at the venue',
   assert.equal(w.body().x,10)
   assert.equal(w.people.guidance.size,0)
 })
+
+for(const path of ['direct','planned','already underway'])
+  test('a conversation holds the return until the panel closes ('+path+')',async t=>{
+    const w=path==='direct'?world(t):street(t)
+    await w.book()
+    await w.step(65)
+    if(path==='already underway'){
+      await w.advance(end)
+      await w.step(6)
+    }
+    const {x,y,z}=w.body(),requests=w.requests.length
+    Object.assign(w.player,{x:x+.8,y,z})
+    w.people.hold=id
+    if(path!=='already underway')await w.advance(end)
+    await w.step(220)
+    assert.equal(w.seat().status,'completed')
+    assert.deepEqual([w.body().x,w.body().z],[x,z])
+    assert.equal(w.people.guidance.get(id).moving,0)
+    assert.equal(w.requests.length,requests)
+    w.people.hold=undefined
+    await w.step(3)
+    assert.ok(w.body().x<x)
+    await w.step(65)
+    assert.equal(w.body().x,10)
+    assert.equal(w.people.guidance.size,0)
+  })

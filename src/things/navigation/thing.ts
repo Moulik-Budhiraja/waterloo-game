@@ -50,6 +50,7 @@ function controller(ctx:Context,nav:Navigation){
    if(signal.aborted||!resident(id)||ctx.people.guidance.get(id)!==g||ctx.people.encounters.active.has(id)||(ctx.people.flee.get(id)??0)>time){
     finishReturn(id);continue
    }
+   if(ctx.people.hold===id){g.moving=0;continue}
    if(walk.handle||dt<=0||time<(walk.retryAt??0))continue
    const a=point(g),b=point(request.goal),d=distance(a,b)
    if(d<1e-6){finishReturn(id);continue}
@@ -90,6 +91,7 @@ function controller(ctx:Context,nav:Navigation){
     }else release(id)
     continue
    }
+   if(home&&ctx.people.hold===id&&!h.phase)continue
    let remaining=dt,part=0
    while(remaining>1e-10){
     const {edge,lift}=nav.next(h,h.pose,time)
