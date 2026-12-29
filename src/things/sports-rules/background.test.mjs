@@ -282,3 +282,22 @@ test('overlapping contests follow a changed timeline and break ties by match ID'
   assert.deepEqual(seen.slice(6),['a4','b4'])
   w.stop()
 })
+
+test('the flag football schedule counts the conversion on each simulated touchdown',()=>{
+  const w=unseen({def:{id:'flag-at-warrior-field',rules:'flag-football'}})
+  w.to(0)
+  const script=w.engine.script(w.id)
+  let touchdowns=0
+  for(let i=0;script.at(i);i++){
+    const step=script.at(i)
+    if(step.event?.kind!=='score'||step.event.data.points!==6)continue
+    touchdowns++
+    const next=script.at(i+1)
+    assert.equal(next.event.actor,step.event.actor)
+    assert.deepEqual(next.event.data,{convert:true,points:1})
+  }
+  assert(touchdowns>0)
+  const final=w.to(3*3600000)
+  assert.equal(final.phase,'final')
+  assert.equal(final.score.a+final.score.b,7*touchdowns)
+})

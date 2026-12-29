@@ -264,7 +264,8 @@ function validState(s:unknown){
   if(!object(s))return false
   const pair=(v:unknown,fn:(x:unknown)=>boolean)=>object(v)&&exact(v,names)&&names.every(k=>fn(v[k]))
   const maybe=(v:unknown,fn:(x:unknown)=>boolean)=>v===null||fn(v),side=(v:unknown)=>v==='a'||v==='b'
-  return exact(s,[...Object.keys(initial({a:{active:[],bench:[]},b:{active:[],bench:[]}})),...optional(s,'extra','flagged')])&&
+  return exact(s,[...Object.keys(initial({a:{active:[],bench:[]},b:{active:[],bench:[]}})),...optional(s,'extra','flagged','conversion')])&&
+    (s.conversion===undefined||side(s.conversion))&&
     (s.extra===undefined||validExtra(s.extra))&&(s.flagged===undefined||people(s.flagged))&&phases.includes(s.phase as Phase)&&!over(s.phase as Phase)&&
     count(s.at)&&count(s.period)&&s.period>0&&maybe(s.clock,count)&&maybe(s.shot,count)&&typeof s.begun==='boolean'&&pair(s.score,count)&&
     maybe(s.ball,side)&&count(s.ready)&&maybe(s.stopped,count)&&maybe(s.flight,side)&&maybe(s.closing,count)&&
