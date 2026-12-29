@@ -99,6 +99,20 @@ test('acceptance 10: the same side sits down after three wins only when two grou
     }
   }
 })
+test('saving during a pickup call preserves one place without changing the live queue',async()=>{
+  const w=await world()
+  w.go(0,8.5);w.step(1);assert(w.park.act({verb:'call'}));w.win('b');w.step(3.2)
+  assert(w.park.call>0)
+  assert([...w.park.sides.a,...w.park.sides.b].includes('player'))
+  const before=structuredClone(w.park.queue.book)
+  assert(!w.park.queue.has('player'))
+  const saved=JSON.parse(JSON.stringify(w.engine.save()))
+  assert.deepEqual(w.park.queue.book,before)
+  const groups=saved.courts['park-court'].groups
+  assert.deepEqual(groups,[['player'],...before.groups])
+  const again=await world(saved)
+  assert.equal(again.park.queue.people().filter(id=>id==='player').length,1)
+})
 test('a reload keeps the queue, and stopping leaves nothing behind',async()=>{
   const w=await world()
   w.go(0,8.5);w.step(1);w.park.act({verb:'call'});w.park.queue.respect(2);w.step(1)

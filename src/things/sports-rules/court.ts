@@ -420,7 +420,11 @@ export function parkGame(ctx:Context,engine:ReturnType<typeof createRules>,resid
   const today=()=>Math.floor(now()/86400000)
   const nameOf=(id:string)=>(known?.list?.find(w=>w.id===id)?.name??residents.get(id)?.name??id).split(' ')[0]
   engine.host({join:(id,person)=>id.startsWith(prefix)&&queue.join(person),leave:(id,person)=>id.startsWith(prefix)&&queue.leave(person),
-    next:id=>id.startsWith(prefix)?queue.next():undefined})
+    next:id=>id.startsWith(prefix)?queue.next():undefined,
+    saveBook(id){
+      // The called sides aren't a match yet. Keep the player's turn only in the save.
+      if(id===key&&call>0&&called()&&!queue.has(player))return {...book,groups:[[player],...book.groups]}
+    }})
   function summon(){
     const day=today(),mine:typeof known=known={day}
     roster(residents,ctx.city.workers,day).then(list=>{mine.list=list},error=>{
