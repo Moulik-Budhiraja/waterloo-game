@@ -543,3 +543,136 @@ for(const tagged of [true,false])test(`partial refund leaves one recoverable ${t
   assert.equal(second.city.data.cash,33)
   assert.equal(second.service.balance(grocer),1200)
 })
+
+for(const economy of [true,false])for(const close of ['before','after'])
+for(const through of ['water','assign','meal','next'])test(
+  `Fern's groceries survive ${through} in another tab (buyer closes ${close}, ${economy?'ledger':'cash'})`,t=>{
+    const {load,block,denied,storage}=game(t,economy)
+    const original=load()
+    original.miss()
+    const missed=storage.get(care)
+    const buyer=load()
+    block(k=>k===care)
+    buyer.act('groceries')
+    buyer.check(1)
+    assert.deepEqual(denied,[care])
+    assert.equal(storage.get(care),missed)
+    // pagehide retries the care save. The buyer can close while storage
+    // is still failing, or after the original tab has tried to move on.
+    if(close==='before')buyer.walk.save()
+    block()
+    if(through==='next')finishFern(original)
+    else{
+      original.step(500)
+      for(const key of ['water','assign','meal']){
+        original.act(key)
+        if(key===through)break
+      }
+    }
+    if(close==='after')buyer.walk.save()
+    original.walk.save()
+    const restored=load()
+    restored.step(.25)
+    restored.check(1)
+    assert.equal(restored.walk.s.repairFor,0)
+    assert.equal(restored.walk.s.people.Jules.shopping,-1)
+    const again=load()
+    again.step(.25)
+    again.check(1)
+    assert.equal(again.walk.s.repairFor,0)
+  })
+
+for(const economy of [true,false])for(const resume of ['next','promise','groceries'])test(
+  `retrying care writes at ${resume} preserves Fern's paid promise (${economy?'ledger':'cash'})`,t=>{
+    const {load,block,storage}=game(t,economy)
+    const w=load()
+    w.miss()
+    const buyer=load()
+    block(k=>k===care)
+    buyer.act('groceries')
+    buyer.walk.save()
+    if(resume==='next')block()
+    finishFern(w)
+    w.step(0)
+    w.act('talk')
+    w.act('offer')
+    if(resume==='promise')block()
+    w.act('promise')
+    w.step(60);w.step(1)
+    if(resume==='groceries')block()
+    w.act('groceries')
+    w.walk.leave()
+    w.walk.save()
+    const saved=JSON.parse(storage.get(care))
+    assert.equal(saved.index,0)
+    assert.equal(saved.missed,true)
+    const retry=load()
+    retry.step(.25)
+    retry.check(1)
+    assert.equal(retry.walk.s.repairFor,0)
+    load().check(1)
+  })
+
+for(const economy of [true,false])test(`other shopping does not prevent the next promise (${economy?'ledger':'cash'})`,t=>{
+  const {load}=game(t,economy)
+  const w=load()
+  w.miss()
+  const other=load()
+  assert.ok(other.city.purchase('coffee'))
+  nextWalk(w)
+  const back=load()
+  assert.equal(back.city.data.cash,42)
+  assert.equal(back.walk.s.index,1)
+  assert.equal(back.walk.s.started,w.walk.s.started)
+  assert.ok(back.walk.s.missed)
+  assert.equal(back.walk.s.inventory.groceries,0)
+  assert.equal(back.walk.s.repair,false)
+})
+
+for(const mode of ['cash','untagged cash','ledger without city mirror','untagged ledger without history'])test(
+  `saving stale city and care data preserves the purchase (${mode})`,t=>{
+    const {load,block}=game(t,mode.includes('ledger'))
+    const w=load()
+    w.miss()
+    const buyer=load()
+    block(k=>k===care||mode==='ledger without city mirror'&&k===cityKey)
+    if(mode.startsWith('untagged'))previousPurchase(buyer)
+    else buyer.act('groceries')
+    if(mode.endsWith('without history')){
+      for(let n=0;n<10;n++)buyer.city.record('Other activity '+n)
+    }
+    buyer.walk.save()
+    block()
+    w.city.save()
+    finishFern(w)
+    w.walk.save()
+    for(let i=0;i<2;i++){
+      const back=load()
+      back.step(.25)
+      back.check(1,mode.endsWith('without history')?0:1)
+      assert.equal(back.walk.s.repairFor,0)
+    }
+  })
+
+for(const economy of [true,false])test(`a blocked startup recovery cannot be skipped by advancing care (${economy?'ledger':'cash'})`,t=>{
+  const {load,block}=game(t,economy)
+  const buyer=load()
+  buyer.miss()
+  block(k=>k===care)
+  buyer.act('groceries')
+  block()
+  const w=load()
+  // The payment was visible on load, but the city changed before recovery.
+  assert.ok(load().city.purchase('coffee'))
+  assert.equal(w.walk.restoreGroceries(),false)
+  finishFern(w)
+  w.walk.save()
+  for(let n=0;n<2;n++){
+    const back=load()
+    back.step(.25)
+    assert.equal(back.city.data.cash,35.5)
+    assert.equal(back.walk.s.inventory.groceries,1)
+    assert.equal(back.walk.s.repair,true)
+    assert.equal(back.walk.s.repairFor,0)
+  }
+})

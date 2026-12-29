@@ -1,6 +1,7 @@
 import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
 import {alias,cents,label,original,remember,type History,verbatim} from './things/localized-text-system/city.ts'
-import {recover} from './things/economy/city.ts'
+import {recover,paidSince} from './things/economy/city.ts'
+import {groceryDebits} from './care.ts'
 import {box,issue,steward,type Stock} from './supply.ts'
 import {account,message,type Account} from './device-market.ts'
 import {Custody,validReceipt,type Receipt} from './custody.ts'
@@ -98,6 +99,17 @@ export class CityState {
     return !saved.groceryReceipt||saved.groceryReceipt===this.data.groceryReceipt||
       !!this.money?.charged(saved.groceryReceipt)
   }
+  // A stale tab may keep playing after unrelated spending. Only a new
+  // grocery purchase needs the saved promise and its cash receipt kept intact.
+  otherTabPaidGroceries(){
+    if(!this.store)return false
+    if(this.money)return paidSince(this.store,'grocer',this.data.paymentSequence??0)
+    const raw=this.store.getItem(key)
+    if(!raw||raw===this.lastCity?.text)return false
+    const saved:Save=JSON.parse(raw)
+    if(saved.groceryReceipt)return saved.groceryReceipt!==this.data.groceryReceipt
+    return groceryDebits(saved)>groceryDebits(this.data)
+  }
   private persist(){
     this.residents?.flush()
     if(this.invalidWallet||!this.canSave()||!this.store||this.money&&!this.money.flush())return false
@@ -108,7 +120,7 @@ export class CityState {
         const sequence=this.lastCity?.sequence!==undefined&&raw===this.lastCity.text?this.lastCity.sequence:
           raw===null?0:JSON.parse(raw)?.paymentSequence??0
         if(sequence>(this.data.paymentSequence??0))return false
-      }
+      }else if(this.otherTabPaidGroceries())return false
       const text=JSON.stringify(this.data)
       this.store.setItem(key,text)
       this.lastCity={text,sequence:this.data.paymentSequence??0}

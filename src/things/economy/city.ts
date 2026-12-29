@@ -17,6 +17,22 @@ export function recover(store:Pick<Storage,'getItem'>,raw:string|null){
   return raw
 }
 
+// Look beyond this tab's ledger when retiring a promise. A legacy transfer
+// can lack a work ID and outlive the city's ten most recent history entries.
+export function paidSince(store:Pick<Storage,'getItem'>,party:string,sequence:number){
+  const value=store.getItem('waterloo.thing.1.economy')
+  if(!value)return false
+  const record=JSON.parse(value)
+  if(record.version!==1||!(record.data?.legacy?.sequence>sequence))return false
+  const ledger=new Ledger(record.data),purse=account(party,'cash','purse')
+  for(const row of ledger.bySequence.values()){
+    const {request,entries}=row
+    if(row.sequence<=sequence||request.kind!=='transfer'||request.input.producer!=='city')continue
+    if(entries.some(e=>e.id===purse&&e.delta>(ledger.refunded.get(row.sequence)??0)))return true
+  }
+  return false
+}
+
 const court=account('city','till','restitution')
 const external=(who:string)=>account(who,'clearing','external')
 const number=(l:Ledger,id:string)=>l.positions.get(id)!.cents
