@@ -48,6 +48,7 @@ export class Controls {
   stickX=0;stickY=0
   // A second run source beside Shift and the stick rim. The comfort settings may turn it into a toggle.
   sprint=false;sprintToggle=false
+  private sprintPointer=-1
   // Recovery still offers discrete actions; full suspension hides even Jump.
   suspended=false
   hudFullySuspended=false
@@ -64,7 +65,7 @@ export class Controls {
     let held:{binding:Vertical,device:string,pointer:string}|undefined
     const taken=new Map<HTMLElement,Grip>(),grips=new Map<HTMLElement,{grip:Grip,id:number,device:string}>()
     const press=(node:HTMLElement,on:boolean)=>{node.classList.toggle('touch-pressed',on)}
-    let runner:HTMLElement|undefined,running=-1
+    let runner:HTMLElement|undefined
     const letGo=(node:HTMLElement|undefined,id:number)=>{if(node&&id!==-1&&node.hasPointerCapture(id))node.releasePointerCapture(id)}
     window.addEventListener('pointerdown',e=>{suppress=e.pointerType!=='mouse'||paused()||!!this.activity?.read().focus},true)
     let free=false,owned=false,entered=false,mouseHeld=false,focused=true
@@ -150,10 +151,10 @@ export class Controls {
       if(document.pointerLockElement===a)document.exitPointerLock()
       if(pointer!==-1&&a.hasPointerCapture(pointer))a.releasePointerCapture(pointer)
       if(stick!==-1&&s.hasPointerCapture(stick))s.releasePointerCapture(stick)
-      letGo(jump,jumping);letGo(runner,running)
+      letGo(jump,jumping);letGo(runner,this.sprintPointer)
       for(const n of [...grips.keys()])endGrip(n,'cancel')
       dropButtons();tap=undefined
-      jumping=pointer=stick=running=-1
+      jumping=pointer=stick=this.sprintPointer=-1
       dropVertical('cancel')
       thumb.style.transform=''
       for(const n of [s,jump,runner])if(n)press(n,false)
@@ -230,8 +231,8 @@ export class Controls {
       for(const n of [...grips.keys()])if(nodes.includes(n))endGrip(n,'cancel')
     }
     const endSprint=(reset:boolean)=>{
-      const id=running
-      running=-1
+      const id=this.sprintPointer
+      this.sprintPointer=-1
       if(reset||!this.sprintToggle)this.sprint=false
       if(runner){press(runner,false);letGo(runner,id)}
     }
@@ -241,14 +242,14 @@ export class Controls {
       node.onpointerdown=e=>{
         if(startGrip(node,e)||e.button!==0)return
         e.preventDefault()
-        if(paused()||running!==-1||!this.permits('run'))return
-        running=e.pointerId
-        node.setPointerCapture(running)
+        if(paused()||this.sprintPointer!==-1||!this.permits('run'))return
+        this.sprintPointer=e.pointerId
+        node.setPointerCapture(this.sprintPointer)
         this.sprint=this.sprintToggle?!this.sprint:true
         press(node,true)
       }
       node.onpointerup=node.onpointercancel=node.onlostpointercapture=e=>{
-        if(running===e.pointerId)endSprint(e.type!=='pointerup')
+        if(this.sprintPointer===e.pointerId)endSprint(e.type!=='pointerup')
         else if(grips.get(node)?.id===e.pointerId)endGrip(node,e.type==='pointerup'?'up':'cancel')
       }
       // Assistive activation has no hold, so it switches the run on or off.
@@ -468,7 +469,7 @@ export class Controls {
     if(!this.input.runAllowed){
       this.input.run=false
       // A finger still holding the button may resume. A toggle may not.
-      if(this.sprintToggle)this.sprint=false
+      if(this.sprintToggle||this.sprintPointer===-1)this.sprint=false
     }
     this.spaceEdge=false
     if(this.hudFullySuspended||!this.permits('jump'))this.input.jump=this.input.jumpHeld=false
