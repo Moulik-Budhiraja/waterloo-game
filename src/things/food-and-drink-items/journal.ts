@@ -41,6 +41,7 @@ export class Journal {
  private through=0
  private highWater=new Map<string,number>()
  private disputed=false
+ private packRevision?:number
  constructor(env:Env,saved?:Snapshot){
   this.env=env
   // The city receipts and Inventory have already reconciled. A snapshot is
@@ -131,7 +132,21 @@ export class Journal {
    return true
   }finally{this.busy=false}
  }
+ private stowDish(){
+  const {inventory,binding}=this.env,revision=inventory.get(packed.parent)?.revision
+  // Recovering the pack or freeing space in it changes its revision. Retry
+  // outside Inventory dispatch, leaving the dish in hand if it still won't fit.
+  if(revision===this.packRevision)return
+  this.packRevision=revision
+  if(!binding.storage())return
+  for(const v of inventory.held(player)){
+   const u=this.units.get(v.id)
+   if(v.grip&&!v.sealedBy&&u?.outcome==='dirty')
+    this.write([{...this.update(u,v),place:packed}],player)
+  }
+ }
  observe(instant=this.env.now()){
+  this.stowDish()
   if(Number.isSafeInteger(instant))for(const [id,t] of this.highWater)if(t<instant)this.highWater.set(id,instant)
  }
  readUnit(id:string,now=this.env.now()){
@@ -194,6 +209,7 @@ export class Journal {
   return {...change,place,def:{...change.def!,hands:1}}
  }
  restoreCarry(){
+  this.stowDish()
   // Older receipts moved a spent plate to the left without releasing the fork.
   for(const u of this.active()){
    if(!u.left||u.recipient!==undefined||recipe(u.key).form!=='plate'||edible(u))continue

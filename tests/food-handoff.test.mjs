@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {CityState} from '../src/city-state.ts'
 import {bindCity} from '../src/things/inventory-and-ownership/city.ts'
-import {createInventory} from '../src/things/inventory-and-ownership/index.ts'
+import {createInventory,itemId,key} from '../src/things/inventory-and-ownership/index.ts'
 import {satchels} from '../src/things/inventory-and-ownership/live.ts'
 import {FoodItems} from '../src/things/food-and-drink-items/index.ts'
 import {install} from '../src/things/food-and-drink-items/live.ts'
@@ -169,4 +169,59 @@ for(const legacy of [false,true])test('expired plated leftovers keep three porti
  assert.equal(c.state.data.jobs,1)
  assert.equal(c.state.data.cash,42)
  assert.equal(c.state.handoff(customer.id),false)
+})
+
+const pack=itemId('city-property','pack')
+function move(inventory,change){
+ const request={producer:'loose-prop',actor:'player',serial:inventory.serial('loose-prop'),
+  minute:780,changes:[change],expected:{}}
+ const plan=inventory.preview(request)
+ assert.equal(plan.status,'valid')
+ assert.equal(inventory.commit({...request,expected:plan.expected}).status,'committed')
+}
+function mealWithoutPack(t,full){
+ const a=setup(t)
+ if(full)a.inventory.register('notebooks',1,{units:Array.from({length:12},(_,n)=>({
+  key:String(n),owner:'player',def:{kind:'notebook',size:[75,60,5],mass:40},place:{parent:pack,slot:'main'}
+ }))})
+ move(a.inventory,{id:pack,kind:'drop',holder:'player',place:{anchor:key('loose',pack),
+  city:'Waterloo',room:'exterior',level:0,xyz:[4,.107,5],q:[0,0,0,1]}})
+ a.rooms.active={l:{b:{id:2100250005}},level:1}
+ assert(a.state.purchase('meal',false,true,{x:425.371,y:0,z:-355.605}))
+ const plate=a.state.data.property.food
+ a.live.project()
+ a.life.started=0
+ a.player.elapsed=1.5
+ for(let i=0;i<4;i++)assert(a.state.food.gesture().commit())
+ assert.equal(a.live.journal.readUnit(plate).outcome,'dirty')
+ assert.equal(a.inventory.get(plate).holder,'player')
+ move(a.inventory,{id:pack,kind:'move',holder:null,place:{actor:'player',slot:'back'}})
+ return {...a,plate}
+}
+for(const restart of [false,true])test('the recovered pack accepts the same dirty plate '+(restart?'on reload':'in play'),t=>{
+ const a=mealWithoutPack(t,false)
+ const b=restart?setup(t,a.save()):a
+ b.live.journal.observe()
+ const dish=b.inventory.get(a.plate)
+ assert.deepEqual(dish.place,{parent:pack,slot:'main'})
+ assert.equal(dish.gross,420)
+ assert.equal(b.inventory.held('player').some(v=>v.grip),false)
+ const c=setup(t,b.save())
+ assert.equal(c.live.journal.save().doses.length,4)
+ assert.equal(c.inventory.get(a.plate).revision,dish.revision)
+ assert.equal(c.state.data.cash,34)
+ assert(c.state.purchase('drink',false,true))
+})
+test('a full recovered pack leaves the dish intact and stows it once space opens',t=>{
+ const a=mealWithoutPack(t,true),b=setup(t,a.save())
+ assert.equal(b.inventory.get(a.plate).place.slot,'right')
+ assert.equal(b.inventory.get(pack).loads.main.count,12)
+ move(b.inventory,{id:itemId('notebooks','0'),kind:'move',holder:'player',place:{actor:'player',slot:'pocket1'}})
+ b.live.journal.observe()
+ assert.equal(b.inventory.get(a.plate).place.parent,pack)
+ const c=setup(t,b.save())
+ assert.equal(c.live.journal.save().doses.length,4)
+ assert.equal(c.inventory.get(pack).loads.main.count,12)
+ assert.equal(c.inventory.get(a.plate).gross,420)
+ assert(c.state.purchase('drink',false,true))
 })
