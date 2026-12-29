@@ -119,3 +119,34 @@ test('joins, text normalization, protected snapshots, stale revisions and cleanu
   cleanup.reverse().forEach(fn=>fn())
   assert.throws(()=>s.get(main))
 })
+
+test('startup indexes the fetched catalogue in place but callers keep independent writable copies',async t=>{
+  const {isolated}=await import('./world.mjs')
+  const clock=Date.UTC(2026,11,19,17),storage={getItem:()=>null,setItem(){}}
+  const controller=new AbortController(),signal=controller.signal,cleanup=[]
+  const placement=createService({signal})
+  const deps={'placement-data':placement,'game-clock':createClock(clock),
+    'save-state':createStore([thing],()=>storage).connect(signal),'resident-model':createResidents(0)}
+  t.after(()=>{controller.abort();cleanup.reverse().forEach(fn=>fn())})
+  t.mock.method(globalThis,'fetch',async url=>new Response(fs.readFileSync(new URL('../../../public'+url,import.meta.url))))
+  const parse=t.mock.method(Response.prototype,'json'),clone=t.mock.method(globalThis,'structuredClone')
+  const {service}=await thing.setup({id:thing.id,signal,get:id=>deps[id],onCleanup:fn=>cleanup.push(fn)})
+  const fetched=await parse.mock.calls[0].result
+  assert.equal(clone.mock.calls.filter(c=>c.arguments[0]===fetched).length,0)
+  assert.ok(service.get(main)===fetched.records.find(p=>p.id===main))
+  assert.throws(()=>service.get(main).address.number='0',TypeError)
+
+  const {data,count}=await load(signal)
+  const spatial=createLandmarks(placement,data,count,signal)
+  const world=isolated({},{clock,storage,catalogue:data,batch:{people:[],households:[],fleet:[],edges:[]}})
+  t.after(world.stop)
+  const input=data.records.find(p=>p.id===main)
+  input.address.number='0'
+  input.services.length=0
+  data.records.length=0
+  for(const reader of [spatial,world.reader]){
+    assert.equal(reader.get(main).address.number,'35')
+    assert.throws(()=>reader.get(main).services.pop(),TypeError)
+  }
+  assert.equal(world.reader.availability(main,'library').open,true)
+})
