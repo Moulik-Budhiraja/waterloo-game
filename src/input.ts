@@ -45,6 +45,7 @@ export class Controls {
   pad?:()=>[number,number]
   aimHold?:(held:boolean)=>void
   padReset?:()=>void
+  padMoving=false
   touching=false
   stickX=0;stickY=0
   // A second run source beside Shift and the stick rim. The comfort settings may turn it into a toggle.
@@ -357,7 +358,7 @@ export class Controls {
         return
       }
       if(stick!==-1||paused())return
-      this.touching=true;stick=e.pointerId;s.setPointerCapture(stick);press(s,true);move(e)
+      this.padMoving=false;this.touching=true;stick=e.pointerId;s.setPointerCapture(stick);press(s,true);move(e)
     }
     const endStick=()=>{this.touching=false;stick=-1;this.stickX=this.stickY=0;thumb.style.transform='';press(s,false)}
     s.onpointermove=move
@@ -447,7 +448,7 @@ export class Controls {
   readonly bindGrip:(node:HTMLElement,grip:Grip)=>()=>void
   private touchJump=false
   private spaceEdge=false
-  clear(){this.touching=false;this.padReset?.();this.onClear?.();this.input.jumpHeld=false;this.touchJump=this.spaceEdge=this.sprint=false;this.release();this.keys.clear();this.stickX=this.stickY=0;this.input.jump=this.input.run=this.input.explicit=false;this.input.right=this.input.forward=0}
+  clear(){this.touching=this.padMoving=false;this.padReset?.();this.onClear?.();this.input.jumpHeld=false;this.touchJump=this.spaceEdge=this.sprint=false;this.release();this.keys.clear();this.stickX=this.stickY=0;this.input.jump=this.input.run=this.input.explicit=false;this.input.right=this.input.forward=0}
   tick(dt:number,cam:Chase){
     const down=(...k:string[])=>k.some(key=>this.keys.has(key))?1:0
     const look=!cam.follow||!cam.views.active&&cam.camera.aspect>0&&this.permits('look')
@@ -457,6 +458,8 @@ export class Controls {
     const touch=this.touching||this.stickX||this.stickY
     // Only a focused pad sample may clear the neutral latch set on blur.
     const [sx,sy]=touch?[this.stickX,this.stickY]:this.focused===false?[0,0]:this.pad?.()??[0,0]
+    // An anchored vehicle entry can be cancelled even though walking is suppressed.
+    this.padMoving=!touch&&(Math.abs(sx)>.2||Math.abs(sy)>.2)
     this.input.right=x+sx
     this.input.forward=y+sy
     this.input.source=x||y?'keyboard':touch?'touch':'pad'

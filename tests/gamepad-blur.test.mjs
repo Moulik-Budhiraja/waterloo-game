@@ -25,11 +25,38 @@ function fixture(t,hasFocus){
   controls.activity=createActivity(()=>controls.clear())
   registerOwners(controls.activity)
   controls.padReset=reader.reset
-  return axis=>{
-    controls.pad=()=>reader.sample([device(0,'A',0,axis)])
+  function sample(axis,x=0){
+    controls.pad=()=>reader.sample([device(0,'A',x,axis)])
     return controls.tick(1/60,cam).forward
   }
+  return {controls,sample}
 }
+
+test('anchored vehicle entry sees fresh pad movement without permitting walking',t=>{
+  const {controls,sample}=fixture(t,()=>true)
+  controls.clear()
+  assert.ok(controls.activity.begin('enter',{owner:'transport',target:'lot/4'}))
+  assert.equal(sample(-1),0)
+  assert.equal(controls.padMoving,false,'held through reset')
+  sample(0)
+  sample(.21,.21)
+  assert.equal(controls.padMoving,false,'threshold applies to each normalized axis')
+  assert.equal(sample(-1),0)
+  assert.equal(controls.padMoving,true)
+  sample(0,-1)
+  assert.equal(controls.input.right,0)
+  assert.equal(controls.padMoving,true)
+  controls.touching=true
+  sample(-1)
+  assert.equal(controls.padMoving,false,'touch owns the movement sample')
+  controls.touching=false
+  sample(1)
+  assert.equal(controls.padMoving,true)
+  window.dispatchEvent(new Event('blur'))
+  assert.equal(controls.padMoving,false)
+  sample(-1)
+  assert.equal(controls.padMoving,false)
+})
 
 test('first connection and fresh snapshots of a held controller keep moving',()=>{
   const {sample}=padReader()
@@ -57,7 +84,7 @@ for(const gap of [false,true])test(gap?'same pad reconnecting after loss needs n
 
 for(const restored of [false,true])test(`visible unfocused ${restored?'pageshow':'startup'} ignores the pad without a blur event`,t=>{
   let focused=restored
-  const sample=fixture(t,()=>focused)
+  const {sample}=fixture(t,()=>focused)
   if(restored){
     window.dispatchEvent(new Event('pagehide'))
     focused=false
@@ -73,7 +100,7 @@ for(const restored of [false,true])test(`visible unfocused ${restored?'pageshow'
 
 for(const refocus of [false,true])test(`neutral then forward ${refocus?'after refocus resumes walking':'while blurred keeps the player still'}`,t=>{
   let focused=true,axis=-1
-  const sample=fixture(t,()=>focused),forward=()=>sample(axis)
+  const {sample}=fixture(t,()=>focused),forward=()=>sample(axis)
   assert.equal(forward(),1)
   focused=false
   window.dispatchEvent(new Event('blur'))
