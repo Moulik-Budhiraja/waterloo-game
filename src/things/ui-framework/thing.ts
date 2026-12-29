@@ -1,7 +1,7 @@
 import {settingsCommand} from '../../map-settings.ts'
 import {copy} from '../localized-text-system/screen.ts'
 import {navigate,paint,providers,type Entry} from './panels.ts'
-import {validItems,type Item} from './index.ts'
+import {menuKey,validItems,type Item} from './index.ts'
 import {bindMap} from './map.ts'
 import type {Thing} from '../feature-modules/index.ts'
 import {position,overlaps,queue,rise,step,tokens,type Definition,type Model,type Rect,type Ui,type ControlResult} from './index.ts'
@@ -496,8 +496,7 @@ export default {
         space=e.target
         space.classList.add('ui-held')
       }
-      // With Num Lock off the same physical keypad keys mean End, Insert, etc.
-      const code=e.code==='NumpadEnter'?'Enter':/^Numpad\d$/.test(e.code)&&e.key===e.code[6]?'Digit'+e.key:e.code
+      const code=menuKey(e)
       if(campus.active()){if(code==='Tab'||code.startsWith('Arrow'))navigation(()=>campus.keyboard(e,code));else campus.keyboard(e,code);return}
       if(panel){
         if(modal?.def.keys?.(e))return

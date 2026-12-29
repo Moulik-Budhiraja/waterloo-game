@@ -165,3 +165,34 @@ test('Backspace cannot change the drawing while choosing which slot to replace',
  click('run')
  assert.deepEqual(jobs[0].drawing.opening,triangle)
 })
+
+test('keypad shortcuts cannot clear the draft or start an unselected laser job',async t=>{
+ const {keys,find,click,jobs}=await editor(t)
+ click('triangle')
+ // With one available stock, New and Run are the third and sixth buttons.
+ // A key left unhandled here invokes that numbered button in the menu.
+ for(const code of ['Numpad3','Numpad6','Digit3','Digit6']){
+  const e=Object.assign(new Event('keydown',{cancelable:true}),{code,key:code.at(-1)})
+  assert.equal(keys(e),true,code)
+  assert(e.defaultPrevented)
+ }
+ assert.equal(jobs.length,0)
+ assert.equal(find('run').disabled,false)
+ click('run')
+ assert.deepEqual(jobs[0].drawing.opening,triangle)
+})
+
+test('keypad Enter adds one point at the laser cursor and ignores repeats',async t=>{
+ const {keys,find,click}=await editor(t)
+ const old=globalThis.requestAnimationFrame
+ globalThis.requestAnimationFrame=()=>1
+ t.after(()=>{if(old)globalThis.requestAnimationFrame=old;else delete globalThis.requestAnimationFrame})
+ click('new')
+ const press=repeat=>keys({code:'NumpadEnter',key:'Enter',repeat,preventDefault(){},stopImmediatePropagation(){}})
+ assert(find('undo').disabled)
+ assert(press(false))
+ assert(press(true))
+ assert.equal(find('undo').disabled,false)
+ click('undo')
+ assert(find('undo').disabled)
+})

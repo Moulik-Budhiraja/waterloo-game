@@ -2,7 +2,7 @@ import {selectors} from '../crafting-interface/selector.ts'
 import {local} from '../../geo.ts'
 import type {Context} from '../feature-modules/index.ts'
 import type {Equipment} from '../makerspace-equipment/thing.ts'
-import type {Ui} from '../ui-framework/index.ts'
+import {menuKey,type Ui} from '../ui-framework/index.ts'
 import type {Inventory} from '../inventory-and-ownership/index.ts'
 import type {InteractionArbitration,Handle} from '../interaction-arbitration/index.ts'
 import type {Crafting,Preview} from '../crafting-system/index.ts'
@@ -68,7 +68,9 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
     close(){station='';team='';destination='';active?.dispose();active=undefined;root=undefined},
     keys(e){
       if(!active||!root)return false
-      const {code}=e
+      const code=menuKey(e)
+      // These are unnumbered tools. A menu shortcut could select New or Run.
+      if(/^Digit[1-9]$/.test(code)){e.stopImmediatePropagation();e.preventDefault();return true}
       if(['KeyW','KeyA','KeyS','KeyD','Space'].includes(code)){if(!e.repeat)dismiss();return true}
       if(!(code==='Backspace'||code==='Enter'||code.startsWith('Arrow')))return false
       e.stopImmediatePropagation();e.preventDefault()
