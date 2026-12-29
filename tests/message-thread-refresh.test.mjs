@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {threadView} from '../src/things/messaging-backend/thread-view.ts'
+import {conversationView,threadView} from '../src/things/messaging-backend/thread-view.ts'
 
 function setup(t){
   const previous=Object.getOwnPropertyDescriptor(globalThis,'document')
@@ -23,8 +23,43 @@ function setup(t){
     const view=threadView(panel,viewport,keys,rows.map(([id])=>({id})),spans)
     return {view,viewport,buttons,spans}
   }
-  return {doc,page,panel}
+  function list(rows,top=0){
+    const keys=rows.map(([key])=>key)
+    const {viewport,buttons,spans}=page(rows,keys,top)
+    buttons.forEach((button,i)=>Object.assign(button,spans[i],{textContent:rows[i][2]}))
+    return {view:conversationView(panel,viewport,keys),viewport,buttons}
+  }
+  return {doc,page,panel,list}
 }
+
+test('Conversations keeps the visible focused peer through reordering and unread label changes, even from the bottom',t=>{
+  const {doc,list}=setup(t)
+  const old=list([['thread/a',480,'Alex'],['thread/b',540,'Alex']],500)
+  doc.activeElement=old.buttons[1]
+  const position=old.view.capture()
+  const next=list([['thread/b',100,'Alex · 1 new'],['thread/a',480,'Alex']])
+  next.view.restore(position)
+  assert.equal(doc.activeElement,next.buttons[0])
+  assert.equal(next.viewport.scrollTop,60)
+  assert.equal(next.buttons[0].getBoundingClientRect().top,old.buttons[1].getBoundingClientRect().top)
+})
+
+test('Conversations anchors a surviving visible row without transferring Join focus to a thread or overriding new focus',t=>{
+  const {doc,panel,list}=setup(t)
+  const old=list([['join/g',100,'Join group'],['thread/a',160,'Alex'],['back',220,'Back']],130)
+  doc.activeElement=old.buttons[0]
+  const position=old.view.capture()
+  const next=list([['thread/g',100,'Group'],['thread/a',240,'Alex'],['back',300,'Back']])
+  next.view.restore(position)
+  assert.equal(next.viewport.scrollTop,210)
+  assert.equal(doc.activeElement,panel)
+  doc.activeElement=next.buttons[1]
+  const again=next.view.capture()
+  const later=list([['thread/a',180,'Alex'],['back',240,'Back']])
+  doc.activeElement=later.buttons[1]
+  later.view.restore(again)
+  assert.equal(doc.activeElement,later.buttons[1])
+})
 
 test('dirty refresh keeps a surviving visible message at its offset and follows the same control, not its index',t=>{
   const {doc,page}=setup(t)

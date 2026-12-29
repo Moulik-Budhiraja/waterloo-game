@@ -1,5 +1,5 @@
 import {travel} from './travel.ts'
-import {threadView,type ReadingPosition} from './thread-view.ts'
+import {conversationView,threadView,type ListPosition,type ReadingPosition} from './thread-view.ts'
 import {arrived,type Point,type Terms,type Decision} from './plans.ts'
 import {liveSources} from './live.ts'
 import {bindNews,type News} from './gossip.ts'
@@ -89,14 +89,20 @@ export default {
       if(exposing!==undefined&&n.type==='read'&&n.message===exposing)return
       dirty=true
     }))
-    function show(title:Line,text:Line,buttons:Button[],redraw?:()=>void){
+    function show(title:Line,text:Line,buttons:Button[]){
       stopWatching?.()
       if(!active()){city.close();return}
       city.show(title,text,buttons)
       foreground=panel.querySelector('p')??undefined
-      refresh=redraw;dirty=false
+      refresh=undefined;dirty=false
     }
-    function open(){
+    function canRefresh(){
+      // show() focuses the phone. Defer while another surface owns focus.
+      const focused=document.activeElement
+      return !focused||focused===document.body||panel.contains(focused)
+    }
+    function open(){list()}
+    function list(position?:ListPosition){
       if(!active()){city.notify(words('messaging-backend.notice.conversations-unavailable'));return}
       if(s.openApp(a))return
       const rows=new Map<string,Reference>()
@@ -106,13 +112,19 @@ export default {
       for(const g of s.groups(a))if(g.joined&&!rows.has(g.key))rows.set(g.key,contact(g.name))
       for(const p of phone.contacts(a))if(!rows.has(p.id))
         rows.set(p.id,p.name?contact(p.name):words('messaging-backend.contacts.unnamed'))
-      const buttons:Button[]=[...rows].map(([to,name])=>option(name,()=>thread(to)))
-      for(const g of s.groups(a))if(!g.joined)buttons.push(option(ref('messaging-backend.message.body',{body:literal('Join '+g.name)}),()=>{
+      const buttons:Button[]=[],keys:string[]=[]
+      function add(key:string,button:Button){keys.push(key);buttons.push(button)}
+      for(const [to,name] of rows)add('thread/'+to,option(name,()=>thread(to)))
+      for(const g of s.groups(a))if(!g.joined)add('join/'+g.key,option(ref('messaging-backend.message.body',{body:literal('Join '+g.name)}),()=>{
         if(act(g.key,'join',{})?.status==='committed')thread(g.key)
         else open()
       }))
-      buttons.push(option(words('phone.home.back'),()=>devices.inbox()))
-      show(words('messaging-backend.page.conversations'),rows.size?words('messaging-backend.dialogue.choose-a-contact'):words('messaging-backend.dialogue.trade-numbers-to-start-a-conversation'),buttons,open)
+      add('back',option(words('phone.home.back'),()=>devices.inbox()))
+      show(words('messaging-backend.page.conversations'),rows.size?words('messaging-backend.dialogue.choose-a-contact'):words('messaging-backend.dialogue.trade-numbers-to-start-a-conversation'),buttons)
+      if(!foreground?.isConnected)return
+      const view=conversationView(panel,foreground.closest<HTMLElement>('.ui-pages')??panel,keys)
+      if(position)view.restore(position)
+      refresh=()=>{if(canRefresh())list(view.capture())}
     }
     function act(to:string,op:Parameters<typeof s.command>[0]|'join'|'leave',fields:Partial<Command>){
       if(!active()||!city.open||!foreground?.isConnected)return
@@ -270,12 +282,7 @@ export default {
         }
       }
       const view=threadView(panel,viewport,keys,lines,spans)
-      refresh=()=>{
-        // show() focuses the phone. Defer while another surface owns focus.
-        const focused=document.activeElement
-        if(focused&&focused!==document.body&&!panel.contains(focused))return
-        thread(to,before,view.capture())
-      }
+      refresh=()=>{if(canRefresh())thread(to,before,view.capture())}
       if(position)view.restore(position)
       else if(spans.length&&spans.at(-1)!.getBoundingClientRect().bottom>viewport.getBoundingClientRect().bottom)
         viewport.scrollTop=viewport.scrollHeight
