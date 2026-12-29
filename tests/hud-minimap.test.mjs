@@ -1,26 +1,28 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {CENTER} from '../src/geo.ts'
-import {Hud} from '../src/hud.ts'
+import {Hud,places} from '../src/hud.ts'
+import {chart,radar} from '../src/things/map-icon-set/views.ts'
 import {resolve} from '../src/things/localized-text-system/index.ts'
 import {mount} from '../src/things/localized-text-system/screen.ts'
 
-function fixture(t){
+function fixture(t,mobile=false,streets=[]){
   const state={revision:0,text:1,locale:'en-CA'}
   t.after(mount({read:()=>state,resolve:r=>resolve(r,state.locale,state.revision)}))
   const fonts={status:'loaded',ready:Promise.resolve()}
-  const calls={images:[],strokes:[],text:[],poses:[]}
+  const calls={images:[],strokes:[],text:[],poses:[],scales:[],lines:[],travel:[]}
   const noop=()=>{}
   let segments=0
-  const g={miterLimit:10,save:noop,restore:noop,translate:noop,rotate:noop,scale:noop,
-    fill:noop,arc:noop,moveTo:noop,closePath:noop,fillRect:noop,strokeText:noop,
-    beginPath(){segments=0},lineTo(){segments++},stroke(){calls.strokes.push(segments)},
+  const g={miterLimit:10,save:noop,restore:noop,translate:noop,rotate:noop,scale(...args){calls.scales.push(args)},
+    fill:noop,arc:noop,moveTo(...p){calls.lines.push(p)},closePath:noop,fillRect:noop,strokeText:noop,
+    beginPath(){segments=0},lineTo(...p){segments++;calls.lines.push(p)},stroke(){calls.strokes.push(segments)},
     drawImage(...args){calls.images.push(args)},fillText(text){calls.text.push(text)},
     measureText(text){return {width:text.length*6}}}
   const canvas=()=>Object.assign(new EventTarget(),{getContext:()=>g,width:384,height:384})
   const element=()=>({hidden:true,dataset:{},style:{},classList:{toggle:noop},
     setAttribute:noop,removeAttribute:noop,append(...nodes){this.lastChild=nodes.at(-1)}})
-  const nodes={mini:canvas(),full:canvas()}
+  const buttons=[]
+  const nodes={mini:canvas(),full:canvas(),chart:{...element(),append:b=>buttons.push(b),querySelectorAll:()=>buttons}}
   let resets=[]
   const oldDocument=globalThis.document,oldObserver=globalThis.MutationObserver
   t.after(()=>{
@@ -33,14 +35,14 @@ function fixture(t){
     observe(){}
     takeRecords(){const observed=resets;resets=[];return observed}
   }
-  globalThis.document={fonts,documentElement:{lang:state.locale},
+  globalThis.document={fonts,documentElement:{lang:state.locale},body:{classList:{add:noop}},querySelectorAll:()=>[],
     querySelector:key=>nodes[key]??=element(),getElementById:key=>nodes[key]??=element(),
     createTextNode:element,createElement:tag=>tag==='canvas'?canvas():element()}
-  const hud=new Hud({blocks:[],streets:[],areas:[]},noop,noop)
+  const hud=new Hud({blocks:[],streets,areas:[]},(...args)=>calls.travel.push(args),noop,undefined,undefined,mobile)
   const p={x:57.8,z:58.1}
   const draw=(yaw=1.438,room,bridge=false)=>hud.draw(p,yaw,'Arts Quad',room,bridge)
   hud.bindMapDraw(()=>calls.poses.push(hud.mapPose))
-  return {hud,p,state,draw,calls,fonts,reset:()=>resets.push({attributeName:'width'})}
+  return {hud,p,state,draw,calls,fonts,buttons,nodes,reset:()=>resets.push({attributeName:'width'})}
 }
 
 test('a stationary outdoor map keeps publishing fresh poses and repaints after every visible change',t=>{
@@ -180,4 +182,64 @@ test('indoor labels select the nearest ground exit and lift across joined floors
   draw(0,room)
   assert.deepEqual(calls.text.slice(-3),['EXIT','↕','N'])
   assert.deepEqual(translations.slice(-3,-1),[[p.x+10,p.z],[p.x,p.z+10]])
+})
+
+test('phone and desktop atlases keep the same streets, route projections, map scales and pin targets',async t=>{
+  const route=[[57.8,58.1],[80,30],[93,4]]
+  const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,a+' vs '+b)
+  const globals={innerWidth:1000,innerHeight:900,devicePixelRatio:3}
+  for(const key of Object.keys(globals)){
+    const old=Object.getOwnPropertyDescriptor(globalThis,key)
+    t.after(()=>{if(old)Object.defineProperty(globalThis,key,old);else delete globalThis[key]})
+  }
+  Object.assign(globalThis,globals)
+  let desktop
+  for(const mobile of [false,true])await t.test(mobile?'phone':'desktop',async t=>{
+    const {hud,draw,calls,p,nodes,buttons}=fixture(t,mobile,[{p:route,type:'road',w:7}])
+    const side=mobile?2048:4096
+    assert.deepEqual([hud.atlas.width,hud.atlas.height],[side,side])
+    assert.deepEqual(calls.lines,route)
+    const [f]=calls.scales[0]
+    const frame=[side/f,hud.mapProjection]
+    draw(Math.PI/4)
+    const [,x,y,w,h,...destination]=calls.images[0]
+    near((x+w/2-side/2)/f,p.x-CENTER[0]);near((y+h/2-side/2)/f,p.z-CENTER[1])
+    near(w/f,312);near(h/f,312)
+    const mini=radar(hud,hud.mapPose,160)
+    frame.push(destination,route.map(pt=>mini.project(...pt)))
+    assert.equal(hud.mapProjection.radarWidth,208)
+    for(const size of [320,720]){
+      const rect={left:30,top:40,width:size,height:size}
+      hud.chart.clientWidth=size
+      hud.full.style={}
+      hud.full.getBoundingClientRect=hud.chart.getBoundingClientRect=()=>rect
+      for(const b of buttons){
+        b.offsetWidth=22
+        b.getBoundingClientRect=()=>({left:rect.left+size*parseFloat(b.style.left)/100-11,
+          top:rect.top+size*parseFloat(b.style.top)/100-11,width:22,height:22})
+      }
+      hud.map(p)
+      assert.equal(hud.full.width,2*size)
+      assert.equal(nodes.scale.textContent,size<530?'500 m':'200 m')
+      assert.equal(hud.mapProjection.width,2949)
+      const view=chart(hud,hud.mapPose,rect)
+      frame.push(calls.images.at(-1).slice(1),buttons.map(b=>[b.style.left,b.style.top]),route.map(pt=>view.project(...pt)))
+      buttons[3].onclick()
+      assert.deepEqual(calls.travel.at(-1),[3])
+      const point=view.project(places[8].x,places[8].z)
+      nodes.pin.offsetWidth=20
+      nodes.pin.style.removeProperty=nodes.pin.style.setProperty=()=>{}
+      hud.mark=(x,z)=>({x,z,offset:0,label:'Lake'})
+      await hud.dropPin(rect.left+point.x,rect.top+point.y)
+      near(parseFloat(nodes.pin.style.left)*size/100,point.x)
+      near(parseFloat(nodes.pin.style.top)*size/100,point.y)
+      nodes.depart.onclick()
+      const [index,target]=calls.travel.at(-1)
+      assert.equal(index,-1)
+      near(target.x,places[8].x);near(target.z,places[8].z)
+      hud.clearPin()
+    }
+    if(mobile)assert.deepEqual(frame,desktop)
+    else desktop=frame
+  })
 })

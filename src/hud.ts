@@ -235,11 +235,11 @@ export class Hud {
     }
     if(!sameLabels(labels,this.labels))this.labels=labels
   }
-  constructor(data:Campus,teleport:(i:number,destination?:Destination)=>void,show:()=>void,permitted=()=>true,mapBlocks=data.blocks) {
+  constructor(data:Campus,teleport:(i:number,destination?:Destination)=>void,show:()=>void,permitted=()=>true,mapBlocks=data.blocks,mobile=false) {
     this.permitted=permitted
     this.teleport=teleport
     this.data=data
-    this.atlas.width=this.atlas.height=4096
+    this.atlas.width=this.atlas.height=mobile?2048:4096
     drawMap(this.atlas,{...data,blocks:mapBlocks})
     // Assigning the same backing dimensions also clears a canvas.
     const reset=()=>{this.radarFrame=undefined}

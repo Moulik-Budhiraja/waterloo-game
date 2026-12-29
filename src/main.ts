@@ -291,7 +291,7 @@ async function start(){
   const sound=new Sound(el<HTMLButtonElement>('audio'),data)
   sound.architecture=arch
   const trail=new TrailHost(scene,crowd,phys,sound)
-  const hud=new Hud(data,travel,toggle,()=>!!controls.activity?.can('menuChoice',{owner:'map'}).allowed,session.mapBlocks)
+  const hud=new Hud(data,travel,toggle,()=>!!controls.activity?.can('menuChoice',{owner:'map'}).allowed,session.mapBlocks,mobile)
   if(session.mapBlocks)mapWalls(plan,session.mapBlocks)
   session.mapBlocks=undefined
   const skyView=createView(waterloo,p,(c,observer)=>atmosphere.set(c,p.elapsed,observer))
