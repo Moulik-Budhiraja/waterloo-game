@@ -90,3 +90,14 @@ test('terrain and wall variants use one sampler per set of compatible surfaces',
     material.dispose()
   }
 })
+
+test('terrain polygon coordinates use constant storage for dynamic indexing',()=>{
+  const gfx=new Graphics()
+  const material=gfx.material(new Texture())
+  const shader={...ShaderLib.lambert,uniforms:{}}
+  material.onBeforeCompile(shader)
+  const rings=shader.fragmentShader.split('\n').filter(line=>/\bvec2 ring\[/.test(line))
+  assert.ok(rings.length>1,'Expected court and lot polygons')
+  for(const line of rings)assert.match(line,/^\s*const vec2 ring\[/)
+  material.dispose()
+})
