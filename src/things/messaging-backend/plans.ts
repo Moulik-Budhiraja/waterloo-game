@@ -36,7 +36,7 @@ export type Travel={
   quote?:(actor:string,terms:Terms,instant:number)=>Journey|undefined
   position?:(actor:string,terms:Terms,instant:number)=>Position|undefined
   boundaries?:(terms:Terms)=>number[]
-  prepare?:(actor:string,terms:Terms,t:number)=>void
+  prepare?:(actor:string,terms:Terms,t:number,refresh?:boolean)=>void
   depart?:Owner['depart']
   release?:(actor:string,terms:Terms)=>void
   owners?:Map<string,Owner>
@@ -255,6 +255,8 @@ export function register(d:State,r:Residents,social:Relationships,clock:GameCloc
     const s=p.terms,t=d.cursor
     if(trip.actor===player||s.kind!=='social'||t>=s.cutoff||trip.departed!==undefined)return
     const q=quote(trip.actor,s)
+    if(!q&&s.owner===own&&(trip.route==='navigation'||trip.route==='unconfirmed')&&
+      p.seats.some(v=>open(v)&&(trip.actor===p.host||trip.actor===v.guest)))access.prepare?.(trip.actor,s,t,true)
     const departure=q?Math.max(t,s.start-q.duration,q.freeAt??0):s.start
     if(trip.route===(q?.route??'unconfirmed')&&departure===trip.departure)return
     trip.route=q?.route??'unconfirmed'

@@ -7,7 +7,7 @@ const noop=()=>{},subscribe=()=>noop,yes=()=>true
 const guest='p0003',start=Date.UTC(2026,8,17,16,30),departure=start-12000
 const offer={activity:'a visit',place:'park',point:{key:'outside',level:0,x:26,y:0,z:20},start}
 
-for(const reload of [false,true])test(`booked resident departs ${reload?'after reloading before departure':'without reloading'}`,async()=>{
+for(const scenario of ['without reloading','after reload','after moving before departure','after a rejected refresh while walking'])test(`booked resident departs ${scenario}`,async()=>{
   let instant=start-1800000
   const clock={now:()=>({instant}),at:t=>({minuteOfDay:Math.floor(t/60000)%1440}),subscribe,participate:subscribe}
   const resident={id:7,x:10,y:0,z:20,a:0}
@@ -18,9 +18,14 @@ for(const reload of [false,true])test(`booked resident departs ${reload?'after r
     can:()=> 'ok',admit:()=>({}),complete:yes,release:noop}
   const guided=[],quotes=[]
   const route={seconds:12,unknownWait:false,more:false,sections:[{}]}
-  const nav={elapsed:0,async quote(req){quotes.push(req.actor);return route},
+  const walking=scenario==='after a rejected refresh while walking'
+  const nav={elapsed:0,async quote(req){
+    quotes.push([req.actor,req.start.x])
+    if(walking&&quotes.length===2)throw Error('temporary navigation failure')
+    return route
+  },
     plan(req){return {status:'ready',pose:req.start,route,result:Promise.resolve(route),abort:new AbortController()}},
-    guide(id){guided.push(id)},cancel:noop}
+    guide(id){guided.push([id,instant])},cancel:noop}
   function open(saved){
     const ctx={get:()=>nav,signal:new AbortController().signal,onCleanup:fn=>cleanup.push(fn),people:{selected:[resident],guidance:new Map()},rooms:{}}
     return messaging(clock,residents,social,phone,travel(ctx,residents,a=>a==='player'?{point:offer.point,connected:true}:undefined),saved)
@@ -41,7 +46,21 @@ for(const reload of [false,true])test(`booked resident departs ${reload?'after r
   const trip=state=>state.plans[0].trips.find(t=>t.actor===guest)
   assert.equal(trip(saved).route,'navigation')
   assert.equal(trip(saved).departure,departure)
-  if(reload){
+  if(scenario==='after moving before departure'||walking){
+    instant+=60000
+    resident.x+=3
+    messages.refresh()
+    if(walking){
+      for(let i=1;i<=100;i++){
+        await Promise.resolve()
+        instant+=20
+        resident.x=13+i/50
+        messages.refresh()
+      }
+      assert.deepEqual(quotes,[[guest,10],[guest,13]])
+    }
+  }
+  if(scenario==='after reload'){
     messages.stop();cleanup.splice(0).forEach(fn=>fn())
     messages=open(saved)
   }
@@ -53,6 +72,9 @@ for(const reload of [false,true])test(`booked resident departs ${reload?'after r
   await Promise.resolve()
   messages.refresh()
   await Promise.resolve()
-  assert.deepEqual(quotes,reload?[guest,guest]:[guest])
-  assert.deepEqual(guided,[resident.id],JSON.stringify({quotes,trip:trip(messages.save())}))
+  assert.deepEqual(guided,[[resident.id,departure]],JSON.stringify({quotes,trip:trip(messages.save())}))
+  const expected=[[guest,10]]
+  if(walking)expected.push([guest,13])
+  if(scenario!=='without reloading')expected.push([guest,resident.x])
+  assert.deepEqual(quotes,expected)
 })

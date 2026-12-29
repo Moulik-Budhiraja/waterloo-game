@@ -7,7 +7,8 @@ import {arrived,type Journey,type Terms,type Travel} from './plans.ts'
 // commandeer an existing route, or infer an arrival from elapsed travel time.
 export function travel(ctx:Context,r:Residents,position:NonNullable<Travel['position']>){
   const nav=ctx.get<Navigation&{guide:(id:number,h:Handle,heading:number)=>void}>('navigation')
-  const quotes=new Map<string,{request:Request,duration?:number}>(),active=new Map<string,Handle>()
+  type Estimate={request:Request,duration?:number,pending:boolean,retryAt:number,failed?:boolean}
+  const quotes=new Map<string,Estimate>(),active=new Map<string,Handle>()
   const key=(a:string,s:Terms)=>JSON.stringify([a,s.reference,s.point,s.start])
   const body=(a:string)=>ctx.people.selected.find(b=>r.resolve('city',b.id)===a)
   function available(actor:string){
@@ -21,15 +22,23 @@ export function travel(ctx:Context,r:Residents,position:NonNullable<Travel['posi
     return {actor,trip:key(actor,s),start:{x:b.x,y:b.y,z:b.z,support:'ground'},goal:{x:p.x,y:p.y,z:p.z,support:'ground'},
       departure:nav.elapsed,profile:{mode:'walk'}}
   }
-  function prepare(actor:string,s:Terms,t:number){
-    if(actor==='player'||s.kind!=='social'||arrived(s.point,position(actor,s,t)))return
+  function prepare(actor:string,s:Terms,t:number,refresh=false){
+    if(actor==='player'||s.kind!=='social'||t>=s.cutoff||ctx.signal.aborted)return
+    const k=key(actor,s),prior=quotes.get(k)
+    if(active.has(k)||prior?.pending||prior&&(refresh?t<prior.retryAt:!prior.failed))return
+    if(arrived(s.point,position(actor,s,t)))return
     const req=request(actor,s)
-    if(!req||quotes.has(req.trip))return
-    const entry:{request:Request,duration?:number}={request:req}
+    if(!req)return
+    // Replanning can run every frame. Retry at most once per five game seconds.
+    const entry:Estimate={request:req,pending:true,retryAt:t+5000}
     quotes.set(req.trip,entry)
     void nav.quote(req,ctx.signal).then(plan=>{
       if(!ctx.signal.aborted&&plan&&!plan.unknownWait&&!plan.more)entry.duration=Math.ceil(plan.seconds*1000)
-    }).catch(()=>{if(quotes.get(req.trip)===entry)quotes.delete(req.trip)})
+      entry.pending=false
+    },()=>{
+      // Only mutate this request, never a replacement installed after release.
+      entry.pending=false;entry.failed=true
+    })
   }
   function quote(actor:string,s:Terms,t:number):Journey|undefined{
     const journey=r.fact(actor,'daily-routine-planner','journey/'+s.point.key) as
