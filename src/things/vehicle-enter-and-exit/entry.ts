@@ -48,7 +48,9 @@ export class Entry{
     if(this.leaf)this.leaf.breached=true
     this.leaf=undefined
   }
+  private doorFrame=0
   presentExit(){
+    this.doorFrame++
     const e=this.door
     if(!e||!this.exit&&!e.fit||e.fraction<=0)return
     const {car:c,sign}=e,{physics}=this.ctx,a=1.14*e.fraction
@@ -356,18 +358,26 @@ export class Entry{
     const token=this.activity.begin('enter',{owner:'transport',target:key})
     if(!token)return
     const driver=!q.rear&&sign<0,role=driver?'driver':'passenger'
-    const valid=()=>{
+    let checked:{frame:number,tick?:number,x:number,y:number,z:number,a:number,px:number,py:number,pz:number}|undefined
+    const valid=(final=false)=>{
       const unit=this.service.read(this.host(id))
       if(!unit?.leases.length||unit.generation!==q.generation||city.out||city.state.data.custody||this.pane)return false
       if(this.attempt?.track.committed)return true
+      if(this.activity.read().action?.token!==token||(this.locked||q.rear&&(!!unit.condition?.rear||!!(this.rearLocks&(sign<0?1:2))))!==locked||
+        (physics.bodies?.cars?.speed(car)??0)>.550000001||city.drive.operable?.(car)===false)return false
+      // Movement can run multiple substeps before the transient grid is
+      // rebuilt. Never reuse that clearance for the actual transfer.
+      const {x,y,z,a}=car,tick=physics.bodies?.tick,frame=this.doorFrame
+      if(!final&&frame&&checked?.frame===frame&&tick===checked.tick&&
+        x===checked.x&&y===checked.y&&z===checked.z&&a===checked.a&&
+        p.x===checked.px&&p.y===checked.py&&p.z===checked.pz)return true
       const landing=city.drive.landing(sign,car,q.rear?.86:0,q.slide,p.standY,q.landing.v)
       if(!landing)return false
       // A parked car can be pushed away from the original approach target.
       if(this.attempt?.stance!==undefined&&Math.hypot(p.x-landing.x,p.z-landing.z)>.04+1e-9)return false
-      return this.activity.read().action?.token===token&&(this.locked||q.rear&&(!!unit.condition?.rear||!!(this.rearLocks&(sign<0?1:2))))===locked&&
-        (physics.bodies?.cars?.speed(car)??0)<=.550000001&&city.drive.operable?.(car)!==false&&
-        clearSweep(physics,car,sign,q.landing.v,q.rear,q.slide)&&
-        city.drive.nearby(p,car)===car
+      if(!clearSweep(physics,car,sign,q.landing.v,q.rear,q.slide)||city.drive.nearby(p,car)!==car)return false
+      if(this.attempt?.stance!==undefined)checked={frame,tick,x,y,z,a,px:p.x,py:p.y,pz:p.z}
+      return true
     }
     const effect=(commit:()=>boolean)=>{
       // Even within the stance tolerance the planted feet can be blocked.

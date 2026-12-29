@@ -399,3 +399,31 @@ for(const mode of ['unpaid','paid','suspended','touch suspended','modified','exi
     assert.deepEqual(service.manifest(q.id).held,[])
     assert(!controls.input.jump)
   })
+
+test('an unobstructed car approach checks the stationary door once per frame, then rechecks before payment',()=>{
+  const {entry,car,physics,play}=vehicle(false,undefined,1,true)
+  let calls=0,paid=0
+  const blocked=physics.blocked.bind(physics)
+  physics.blocked=(...args)=>{calls++;return blocked(...args)}
+  entry.start(entry.preview(car),()=>{paid++;return true})
+  calls=0
+  play(60)
+  assert.equal(paid,1)
+  // 54 frames to seat contact plus a fresh payment check. Allow 25
+  // barrier probes each, including the landing and vehicle proximity.
+  assert(calls<=55*25,'too many clear-path probes: '+calls)
+})
+
+test('a post appearing between substeps must block payment even before the next physics frame',()=>{
+  const {entry,car,physics,service,frame}=vehicle(false,undefined,1,true)
+  let paid=0
+  const q=entry.preview(car)
+  entry.start(q,()=>{paid++;return true})
+  for(let i=0;i<53;i++)frame(60)
+  entry.step(1/120)
+  physics.vehicles.circle(-1.93,-.61,.025,0,1.5)
+  entry.step(1/120)
+  assert.equal(paid,0)
+  assert.equal(service.occupant('player'),null)
+  assert.deepEqual(service.manifest(q.id).held,[])
+})
