@@ -51,6 +51,35 @@ for(const active of [0,1])test(`map travel releases a stationary ${active?'motor
   assert.deepEqual(saddle,active?[]:[[true,true]])
 })
 
+test('manual bicycle dismount checks both paths and retries on the second side without ending the lease',()=>{
+  const {cycles,p,saddle}=mounted(0)
+  const input={bicycle:{pedal:0,brake:1,steer:0}},landings=[]
+  cycles.resident={lease:true}
+  cycles.rideInput=input
+  const teleport=p.teleport.bind(p)
+  p.teleport=(x,y,z)=>{landings.push([x,y,z]);teleport(x,y,z)}
+  // Both endpoints at x = ±1 are clear; only the intervening paths are blocked.
+  let secondBlocked=true
+  cycles.phys.blocked=x=>Math.abs(Math.abs(x)-.5)<.15&&(x<0||secondBlocked)
+  cycles.off()
+  assert.equal(cycles.message,'Exit blocked')
+  assert.equal(cycles.mounted,true)
+  assert.equal(cycles.active,0)
+  assert.equal(cycles.resident.lease,true)
+  assert.equal(cycles.rideInput,input)
+  assert.deepEqual(saddle,[])
+  assert.deepEqual(landings,[])
+
+  secondBlocked=false
+  cycles.off()
+  assert.deepEqual(landings,[[1,0,0]])
+  assert.deepEqual(saddle,[[true,false]])
+  assert.equal(cycles.mounted,false)
+  assert.equal(cycles.active,-1)
+  assert.equal(cycles.rideInput,undefined)
+  assert.equal(cycles.resident.lease,true)
+})
+
 test('a refused forced saddle release stops travel and keeps the rider mounted',()=>{
   const {cycles,p,saddle}=mounted(0,false)
   const released=cycles.releaseForTravel()

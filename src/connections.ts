@@ -471,11 +471,11 @@ export class Connections {
     if(messages)choices.push(choice(label('phone.home.groups'),messages))
     if(this.crowd.encounters.carrying!==undefined&&!c)choices.push(choice(label('phone.home.satchel'),()=>{this.close();this.drop()},{physical:true}))
     if(d.item&&!c&&!this.life.motion&&!this.life.reading&&!this.life.seat){
-      if(!this.life.product)choices.push(choice(ref('inventory.food.unpack',{product:d.item.type}),()=>{this.equip();this.close()},{physical:true}))
-      else choices.push(choice(ref('inventory.food.throw',{product:d.item.type}),()=>{this.close();this.throwItem()},{physical:true}))
+      if(this.life.product)choices.push(choice(ref('inventory.food.throw',{product:d.item.type}),()=>{this.close();this.throwItem()},{physical:true}))
+      else if(this.allows('pickup','life',1))choices.push(choice(ref('inventory.food.unpack',{product:d.item.type}),()=>{this.equip();this.close()},{physical:true}))
     }
     const currentOrder=shop&&box(shop)?counterOffer(this.stock()):undefined
-    if(shop&&!d.item)choices.push(choice(label('phone.home.take'),()=>{
+    if(shop&&!d.item&&this.allows('pickup','life',1))choices.push(choice(label('phone.home.take'),()=>{
       const issue=this.atTill()&&serviceNotice(d.employment,this.clock())
       if(issue)this.notify(issue)
       else if(currentOrder&&!currentOrder(this.stock()))this.notify(label('connections.notice.order-changed-check-the-counter-again'))
@@ -483,7 +483,23 @@ export class Connections {
       this.close()
     },{physical:true},true))
     const car=!c&&this.drive.nearby(this.p)
-    if(car&&!car.build&&!trafficKey(car.parking!.key)&&this.canDrive())choices.push([names[car.body],()=>this.vehicle(car)])
+    if(car&&!car.build&&!trafficKey(car.parking!.key)&&this.canDrive()){
+      const front=()=>{
+        if(!this.passage?.bound(car))return
+        const door=this.passage.preview(car)
+        return door&&!door.unsupported&&!door.locked?door:null
+      }
+      const offered=front()
+      if(offered!==null)choices.push([names[car.body],()=>{
+        const selected=front()
+        if(selected===null||offered&&!selected){
+          this.close()
+          this.notify(label('connections.notice.stop-where-there-is-room-by-a-door'))
+          return
+        }
+        this.vehicle(car,selected)
+      }])
+    }
     const picnic=d.picnic
     if(picnic&&!picnic.checked)choices.push(choice(label('phone.home.art'),()=>{
       const {permit,loose,bag,helper,trip}=picnic,status:Line[]=[]
