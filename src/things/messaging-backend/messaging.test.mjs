@@ -261,6 +261,43 @@ test('Older requires a visible message before the first line of a full page',()=
   assert.equal(x.s.hasOlder(B,thread,before),false)
 }))
 
+test('local composer edits checkpoint only the current draft without advancing producer receipts',()=>trial(x=>{
+  const stamped=x.issue('draft',{body:'old draft'},'committed',A,B)
+  const before=x.s.save(),body='  First line\n'+'é'.repeat(500)+'\nLast line  '
+  const edit=(body,overrides={})=>x.s.editDraft({actor:A,to:B,body,expected:x.s.revision(),instant:x.clock.now().instant,...overrides}).status
+  for(let i=1;i<=body.length;i++)assert.equal(edit(body.slice(0,i)),'committed')
+  const saved=x.s.save()
+  assert.equal(saved.revision,before.revision+body.length)
+  assert.deepEqual(saved.receipts,before.receipts)
+  assert.deepEqual(saved.drafts,[{actor:A,to:B,body}])
+  assert.ok(accepts(JSON.parse(JSON.stringify(saved))))
+  x.reload()
+  assert.equal(x.s.draftText(A,B),body)
+  assert.equal(x.s.command('draft',stamped).status,'duplicate')
+  assert.equal(x.s.draftText(A,B),body)
+  assert.equal(edit(''),'committed')
+  x.reload()
+  assert.equal(x.s.draftText(A,B),'')
+  assert.deepEqual(x.s.save().receipts,before.receipts)
+  assert.equal(edit(body),'committed')
+  const sent=x.issue('send',{intent:'note',body},'committed',A,B)
+  assert.equal(x.s.draftText(A,B),undefined)
+  assert.equal(x.s.save().receipts.length,before.receipts.length+1)
+  x.reload()
+  assert.equal(x.s.send(sent).status,'duplicate')
+  assert.equal(x.s.draftText(A,B),undefined)
+}))
+
+test('local composer rejects unavailable destinations, other actors and stale edits without mutation',()=>trial(x=>{
+  const edit={actor:A,to:B,body:'private',expected:x.s.revision(),instant:x.clock.now().instant}
+  assert.equal(x.s.editDraft(edit).status,'committed')
+  const before=x.s.save(),current={...edit,body:'',expected:before.revision}
+  assert.equal(x.s.editDraft({...current,to:'unknown-contact'}).status,'unavailable')
+  assert.equal(x.s.editDraft({...current,actor:B,to:A}).status,'unavailable')
+  assert.equal(x.s.editDraft({...current,expected:edit.expected}).status,'stale')
+  assert.deepEqual(x.s.save(),before)
+}))
+
 test('Where are you? preserves a private draft until the player sends the typed note',()=>trial(x=>{
   const body='I left my notebook in the library.'
   x.issue('draft',{body},'committed',A,B)

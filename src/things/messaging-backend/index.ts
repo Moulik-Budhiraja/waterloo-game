@@ -741,6 +741,24 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
   function attendance(c:Stamp&Attendance){
     return transact('attendance',c,()=>agenda.attend(c,c.producer)?undefined:'invalid',()=>{agenda.settle(c);return c.plan})
   }
+  function replaceDraft(actor:string,to:string,body:string){
+    d.drafts=d.drafts.filter(x=>x.actor!==actor||x.to!==to)
+    d.drafts.push({actor,to,body})
+  }
+  // Local composer edits are snapshots, not replayable producer events.
+  function editDraft({actor,to,body,expected,instant}:{actor:string,to:string,body:string,expected:number,instant:number}):Result{
+    if(disposed)return {status:'disposed'}
+    if(busy||actor!==player||!auth(actor)||now()<d.cursor)return {status:'unavailable'}
+    if(!text(to)||to===actor||typeof body!=='string'||!natural(instant)||!natural(d.revision+1))return {status:'invalid'}
+    if(expected!==d.revision||instant!==now())return {status:'stale'}
+    if(!audience(to,actor).length)return {status:'unavailable'}
+    return mutate(()=>{
+      d.cursor=instant
+      replaceDraft(actor,to,body)
+      changed=true;schedule()
+      return {status:'committed'}
+    })
+  }
   function command(op:'draft'|'send'|'cancel'|'read'|'respond',c:Command):Result{
     if(disposed)return {status:'disposed'}
     if(!c||!['send','draft','cancel','read','respond'].includes(op))return {status:'invalid'}
@@ -817,10 +835,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     },()=>{
       if(op==='read'){expose(l,recipient(l,a)!);return l.id}
       if(op==='cancel'){pending.delete(l);l.closed='cancelled';emit('threadChanged',l,a);return l.id}
-      if(op==='draft'){
-        d.drafts=d.drafts.filter(x=>x.actor!==a||x.to!==b)
-        d.drafts.push({actor:a,to:b,body});return 0
-      }
+      if(op==='draft'){replaceDraft(a,b,body);return 0}
       if((intent==='note'||intent==='answer')&&body.trim())
         d.drafts=d.drafts.filter(x=>x.actor!==a||x.to!==b||x.body!==body)
       if(action){
@@ -1047,7 +1062,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
       return !!(auth(a)&&l?.attachment&&visible(l,a)&&apps.waypoint(a,l.attachment))
     },
     plan,attendance,roster,join:(c:Command)=>enrol(c,true),leave:(c:Command)=>enrol(c,false),topic,publish,attach,
-    command,draft:(c:Command)=>command('draft',c),send:(c:Command)=>command('send',c),read:(c:Command)=>command('read',c),
+    command,editDraft,draft:(c:Command)=>command('draft',c),send:(c:Command)=>command('send',c),read:(c:Command)=>command('read',c),
     cancel:(c:Command)=>command('cancel',c),respond:(c:Command)=>command('respond',c),
     subscribe(a:string,fn:(n:Notice)=>void){
       if(!auth(a))return ()=>{}

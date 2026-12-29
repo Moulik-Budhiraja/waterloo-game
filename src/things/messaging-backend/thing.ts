@@ -115,6 +115,7 @@ export default {
     }
     function act(to:string,op:Parameters<typeof s.command>[0]|'join'|'leave',fields:Partial<Command>){
       if(!active()||!city.open||!foreground?.isConnected)return
+      if(op==='draft')return s.editDraft({actor:a,to,body:fields.body??'',expected:s.revision(),instant:clock.now().instant})
       const serial=s.serial(producer)+1
       const c={actor:a,to,producer,event:producer+serial,serial,expected:s.revision(),instant:clock.now().instant,...fields}
       return op==='join'||op==='leave'?s[op](c):s.command(op,c)
