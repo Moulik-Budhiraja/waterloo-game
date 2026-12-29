@@ -1,6 +1,5 @@
 import {importSeat} from './things/sitting-leaning-lying-poses/city.ts'
 import {travel} from './things/surface-weather-layer/vehicles.ts'
-import {label as words} from './things/localized-text-system/city.ts'
 import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
 import {copy,fixed,phrase,revision as textRevision} from './things/localized-text-system/screen.ts'
 import {fares} from './duty.ts'
@@ -153,9 +152,7 @@ export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drive
       url.searchParams.delete('shift');url.hash='platform5';location.assign(url);return
     }
     else {
-      const driver=s.owner==='driver'
-      message=actText(s,k)
-      if(driver&&s.owner==='relief')city.record(words('shift.history.route-30-wages'),s.receipts[duty]/100,'GRT',duty)
+      message=actText(s,k,city)
       save()
     }
     ui()

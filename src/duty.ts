@@ -1,5 +1,7 @@
 import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
 import {fixed,english,phrase} from './things/localized-text-system/screen.ts'
+import {label as words} from './things/localized-text-system/city.ts'
+import type {CityState} from './city-state.ts'
 export const stops=['1264','1123','2515','2516','2530','2518','2519','1078']
 export const names=['Waterloo · Platform 5','Davis Centre','South Campus Hall','Environment 3','Quantum Nano Centre','University Club','Matthews Hall','Waterloo · Platform 6']
 export const due=[120,180,300,420,480,540,600,720]
@@ -101,7 +103,7 @@ function finishText(s:State){
   return ref('bus.status.plan',{name:literal(r.name),plan:literal(r.plan)})
 }
 export function act(s:State,key:string){return feedback(actText(s,key),english)}
-export function actText(s:State,key:string):Feedback{
+export function actText(s:State,key:string,city?:Pick<CityState,'record'|'money'>):Feedback{
   if(s.owner!=='driver'||!s.inventory.includes('cab key'))return fixed('bus.status.closed')
   if(s.crossing){
     const c=s.crossing,r=s.residents[c.index]
@@ -162,10 +164,19 @@ export function actText(s:State,key:string):Feedback{
     if(s.doors||s.ramp||s.obstructed||off)return fixed('bus.status.doors')
     if(s.stop===7){
       if(aboard(s).length||!s.relief)return fixed('bus.status.relief')
-      s.seconds=Math.max(840,s.seconds)
+      const {seconds,trip,owner}=s,prior=s.receipts[duty],slot=s.inventory.indexOf('cab key')
+      // Stage the completed handover before posting: the wallet mirrors city state.
+      s.seconds=Math.max(840,seconds)
       const pay=Math.round(840*3368/3600)
-      s.receipts[duty]=pay;s.inventory.splice(s.inventory.indexOf('cab key'),1)
+      s.receipts[duty]=pay;s.inventory.splice(slot,1)
       s.owner='relief';s.trip='4221743'
+      if(city&&!city.record(words('shift.history.route-30-wages'),pay/100,'GRT',duty)&&!city.money?.charged(duty)){
+        s.owner=owner;s.trip=trip;s.seconds=seconds
+        if(prior===undefined)delete s.receipts[duty]
+        else s.receipts[duty]=prior
+        s.inventory.splice(slot,0,'cab key')
+        return fixed('bus.status.wage-refused')
+      }
       return ref('bus.status.pay',{amount:pay})
     }
     if(queue(s).some(r=>spaces(s)>=(r.aid?4:1)&&(!r.aid||aboard(s).filter(q=>q.aid).length<2)))return fixed('bus.status.waiting')
