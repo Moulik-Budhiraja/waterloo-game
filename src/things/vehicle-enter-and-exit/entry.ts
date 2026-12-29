@@ -86,11 +86,11 @@ export class Entry{
       const across=sign!==near,passage=(rear?'rear-':'front-')+(sign<0?'left':'right')
       const free=()=>!across||!this.service.manifest(id).occupants.some(o=>o.passage===passage)
       const slide=!!(rear&&fit?.slide&&sign<0)
-      const landing=city.drive.landing(sign,car,rear?.86:0,slide)
+      const landing=city.drive.landing(sign,car,rear?.86:0,slide,p.standY)
       const grip=this.socket(car,handle,'handle-'+passage),root=this.socket(car,handle,'actor-'+seat.passage)
       if(!landing||!grip||!root)continue
       const valid=()=>{
-        const l=city.drive.landing(sign,car,rear?.86:0,slide),u=this.service.read(this.host(id))
+        const l=city.drive.landing(sign,car,rear?.86:0,slide,p.standY),u=this.service.read(this.host(id))
         return !!u?.leases.length&&u.generation===generation&&this.service.occupant('player')===seat&&
           !city.out&&!city.open&&!city.state.data.custody&&free()&&
           (driver?city.drive.exitSpeed:physics.bodies?.cars?.speed(car)??0)<=.550000001&&
@@ -161,8 +161,8 @@ export class Entry{
       if(e.locked)city.notify(ref('interaction.action.original',{action:literal(this.words('Door locked','Portière verrouillée'))}))
       return this.finishExit(false)
     }
-    const l=city.drive.landing(sign,car,e.rear?.86:0,e.slide),floor=l&&p.standY?.(l.x,l.y,l.z)
-    if(!l||floor===undefined||!e.valid()){this.cancel();return}
+    const l=city.drive.landing(sign,car,e.rear?.86:0,e.slide,p.standY)
+    if(!l||!p.standY||!e.valid()){this.cancel();return}
     const finish=driver&&id!==this.fixture?.id?this.service.prepare(id,car,true):undefined
     if(driver&&id!==this.fixture?.id&&!finish){this.cancel();return}
     let ok=false
@@ -171,7 +171,7 @@ export class Entry{
         if(driver)return city.drive.park(p,cam,false,sign)
         this.restoreCamera?.();this.restoreCamera=undefined
         this.passenger=undefined
-        p.teleport(l.x,floor,l.z,car.a)
+        p.teleport(l.x,l.y,l.z,car.a)
         cam.distance=this.zoom
         return true
       })})

@@ -1,0 +1,84 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {Matrix4} from 'three'
+import {Cabins} from '../src/cabins.ts'
+import {Driving} from '../src/driving.ts'
+import {Grid} from '../src/geo.ts'
+import {Bounds,Walker} from '../src/physics.ts'
+import {DamageModel} from '../src/things/damage-model/model.ts'
+import {PhysicsService} from '../src/things/physics-and-ragdoll/service.ts'
+import {createActivity} from '../src/things/player-activity-state/index.ts'
+import {PlayerController} from '../src/things/player-controller/controller.ts'
+import {Entry} from '../src/things/vehicle-enter-and-exit/entry.ts'
+import {createVehicles,placements} from '../src/things/vehicle-framework/index.ts'
+import {roadRow} from '../src/things/vehicle-framework/models.ts'
+import {roadTransfers} from '../src/things/vehicle-framework/occupancy.ts'
+
+function seated(){
+  const player=new Walker(),bodies=new PhysicsService()
+  const physics={plan:{terrain:{},floor:()=>0},bodies,height:()=>0,roof:()=>Infinity,
+    swimmable:()=>false,wet:()=>false,blocked:()=>false,outdoor:new Bounds()}
+  new PlayerController(player,physics,bodies,()=>{})
+  const damage=new DamageModel(),activity=createActivity()
+  damage.bindOwner('vehicle-framework')
+  activity.register('transport',{enter:0,exit:0,control:0})
+  const service=createVehicles(damage),placement=placements[1]
+  service.define(roadRow(1))
+  const car={body:1,coat:0,x:0,y:0,z:0,a:0,matrix:new Matrix4(),
+    parking:{key:placement.alias,half:.965,len:2.412,top:1.812,walls:[]}}
+  const {id}=service.attach(placement,'road',car)
+  const drive=new Driving(new Grid(52),physics),cam={distance:4,place(){}}
+  const transfers=roadTransfers(service,activity,()=>id)
+  drive.store(car)
+  player.teleport(-1.61,0,.16,0)
+  assert(transfers.transfer(car,false,-1,()=>drive.enter(car,player,cam)))
+  const city={p:player,drive,cam,transfers,activity,state:{data:{}},motors:{split:()=>()=>{},update(){}},
+    crowd:{selected:[],encounters:{active:new Map()}},notify(){},clear(){},
+    leave:(travel,side)=>transfers.transfer(car,true,side,()=>drive.park(player,cam,travel,side))}
+  const services={'vehicle-framework':service,'player-activity-state':activity}
+  const entry=new Entry({city,physics,player,get:key=>services[key],sound:{},avatar:{group:{scale:{setScalar(){}}}}})
+  function block(x,half){
+    const b=bodies.registerBody({id:'panel'+x,owner:'fixture',mode:'static',position:[x,.9,.16],
+      parts:[{id:'panel',shape:{kind:'box',half:[.05,.9,half]}}]})
+    assert(b.ok)
+    return b.remove
+  }
+  return {player,city,drive,entry,car,service,block,cabins:new Cabins([],{})}
+}
+
+for(const passage of [true,false])for(const wide of [true,false])
+  test((passage?'car share':'cabins')+' exit uses '+(wide?'the far door':'a later spot at the same door')+' when the controller rejects the first spot',()=>{
+    const {player,city,drive,entry,car,service,block,cabins}=seated()
+    // A solver body can block the capsule without appearing in the legacy wall grid.
+    block(-1.61,wide?1:.01)
+    assert.equal(player.standY(-1.61,0,.16),undefined)
+    if(passage){
+      assert(entry.beginExit(car,cabins,'keyboard'))
+      for(let i=0;i<240&&entry.active;i++)entry.step(1/60)
+    }else{
+      cabins.exit(city)
+      for(let i=0;i<120&&cabins.exiting;i++){player.elapsed+=1/60;cabins.step({},player,city)}
+    }
+    assert.equal(drive.car,undefined)
+    assert.equal(service.occupant('player'),null)
+    assert.equal(player.x,wide?1.61:-1.61)
+    assert.equal(player.z,wide?.16:.47)
+  })
+
+test('blocked exits keep the seat and the player can retry after a door clears',()=>{
+  const {entry,car,service,block,cabins}=seated()
+  const seat=service.occupant('player')
+  const clear=block(-1.61,1)
+  block(1.61,1)
+  assert.equal(entry.beginExit(car,cabins,'keyboard'),false)
+  assert.equal(service.occupant('player'),seat)
+  assert.deepEqual(service.manifest(seat.id).held,[])
+  clear()
+  assert(entry.beginExit(car,cabins,'keyboard'))
+  entry.step(.4)
+  block(-1.61,1)
+  for(let i=0;i<180&&entry.active;i++)entry.step(1/60)
+  assert.equal(entry.active,false)
+  assert.equal(service.occupant('player'),seat)
+  assert.deepEqual(service.manifest(seat.id).held,[])
+})

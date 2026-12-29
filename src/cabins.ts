@@ -25,7 +25,7 @@ export class Cabins {
   exit(city:Connections){
     if(city.activity&&!city.activity.can('exit',{owner:'transport',speed:city.drive.exitSpeed}).allowed)return
     const car=city.drive.car
-    const landing=car&&[-1,1].map(side=>city.drive.landing(side)).find(exit=>exit&&this.clearExit(city,car,exit))
+    const landing=car&&[-1,1].map(side=>city.drive.landing(side,car,0,false,city.p.standY)).find(exit=>exit&&this.clearExit(city,car,exit))
     if(!car||!landing){city.notify(words('cabins.notice.stop-where-there-is-room-by-a-door'));return}
     if(city.transfers&&!city.transfers.exit(car,landing.sign))return
     city.drive.speed=0
