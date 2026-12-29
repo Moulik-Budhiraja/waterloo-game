@@ -99,16 +99,24 @@ export class CityState {
       return true
     }catch{return false}
   }
-  record(field:string|Reference,amount=0,party?:string,event?:string,opening?:number,afterPost?:()=>void,requireCashSave=false){
+  record(field:string|Reference,amount=0,party?:string,event?:string,opening?:number,afterPost?:()=>void,separateSave=false){
     const d=this.data,message=alias(field)
-    // A reward stored separately needs a durable debit even without the ledger.
-    const prior=requireCashSave&&!this.money?{cash:d.cash,history:d.history.slice(),historyText:d.historyText}:undefined
-    if(this.money){if(amount&&!this.money.post(message,Math.round(amount*100),party,event,opening))return false}
-    else d.cash=Number.isInteger(amount)?d.cash+amount:(Math.round(d.cash*100)+Math.round(amount*100))/100
     const line=message+(amount?'  '+(amount>0?'+':'−')+'$'+Math.abs(amount):'')
-    remember(d,line,typeof field==='string'?original(field):field,cents(amount))
+    const add=()=>remember(d,line,typeof field==='string'?original(field):field,cents(amount))
+    // When the reward saves separately the first wallet checkpoint must
+    // already include its history. Without a ledger the city owns the debit.
+    const prior=separateSave?{history:d.history,historyText:d.historyText}:undefined
+    if(prior){d.history=d.history.slice();add()}
+    const balance=d.cash
+    if(this.money){
+      if(amount&&!this.money.post(message,Math.round(amount*100),party,event,opening)){
+        if(prior)Object.assign(d,prior)
+        return false
+      }
+    }else d.cash=Number.isInteger(amount)?balance+amount:(Math.round(balance*100)+Math.round(amount*100))/100
+    if(!prior)add()
     afterPost?.()
-    if(!this.save()&&prior){Object.assign(d,prior);return false}
+    if(!this.save()&&prior&&!this.money){Object.assign(d,prior);d.cash=balance;return false}
     return true
   }
   remember(id:number){

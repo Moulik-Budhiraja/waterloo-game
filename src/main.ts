@@ -1530,6 +1530,7 @@ async function start(){
       try{await checkoutCase.prepare()}catch(error){console.warn('Using authored registers',error)}
     })])
     terminalModels=(x,z)=>{modelsAt(x,z);lampsAt(x,z)}
+    if(pets.restoreGroceries())pets.save()
     bridge(city)?.ready()
     status.textContent=copy('shell.boot.opening')
     if(!run)response.restore()

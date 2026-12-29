@@ -157,3 +157,67 @@ for(const economy of [true,false]){
     assert.equal(done.walk.offer({}),undefined)
   })
 }
+
+for(const [name,economy,refuse] of [
+  ['care',true,k=>k===care],
+  ['city',true,k=>k===cityKey],
+  ['care and city',true,k=>k===care||k===cityKey],
+  ['first ledger checkpoint',true,(k,n)=>k===wallet&&n===1],
+  ['all later ledger checkpoints',true,(k,n)=>k===wallet&&n>=2],
+  ['cash-only care',false,k=>k===care]
+])test(`restore delivers once before Mina finishes after losing ${name}`,t=>{
+  const {load,block,denied}=game(t,economy)
+  const first=load()
+  first.miss()
+  // Keep the final city mirror distinct from the initial wallet checkpoint.
+  first.city.residents={flush(){first.city.data.residentSerial=1}}
+  block(refuse)
+  first.act('groceries')
+  assert.ok(denied.length)
+  // Lose another care save during recovery. No retry input on either reload.
+  block(k=>k===care)
+  const retry=load()
+  retry.step(.25)
+  retry.check(1)
+  block()
+  const slow=load()
+  for(let i=0;i<1200&&slow.walk.s.phase!=='returned';i++)slow.step(.25)
+  assert.equal(slow.walk.offer({}).pet,'water')
+  slow.check(1)
+  load().check(1)
+  load().check(1)
+})
+
+test('no durable ledger debit means no durable care or inventory reward until a paid retry',t=>{
+  const {load,block,denied}=game(t)
+  const first=load()
+  first.miss()
+  block(k=>k===wallet)
+  first.act('groceries')
+  first.walk.save()
+  assert.ok(denied.length)
+  block()
+  const back=load()
+  back.step(.25)
+  back.check(0)
+  back.act('groceries')
+  load().check(1)
+  load().check(1)
+})
+
+test('two consecutive missed walks recover different payments without a retry',t=>{
+  const {load,block}=game(t)
+  const first=load()
+  first.miss()
+  first.act('groceries')
+  nextWalk(first)
+  block(k=>k===care)
+  first.act('groceries')
+  block()
+  const back=load()
+  back.step(.25)
+  back.check(2)
+  assert.equal(back.walk.s.repairFor,1)
+  load().check(2)
+  load().check(2)
+})

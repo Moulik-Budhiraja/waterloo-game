@@ -112,8 +112,20 @@ export class PetWalk{
   }
  }
  property?:()=>boolean
+ private checkedWalk?:number
+ restoreGroceries(){
+  const {s,city}=this
+  if(!city||!needsGroceries(s)||this.checkedWalk===s.index)return false
+  this.checkedWalk=s.index
+  // A reload may have the debit but not the care write. Recovery only
+  // delivers an existing purchase and never initiates a payment.
+  return command(s,'groceries',s.revision,{
+   cents:Math.round(city.data.cash*100),charged:id=>paidGroceries(city,s,id),pay:()=>false
+  })
+ }
  save(){
   if(this.city?.money&&!this.city.money.flush())return
+  this.restoreGroceries()
   this.property?.()
   try{localStorage.setItem(key,JSON.stringify(this.s));this.lastSave=this.s.time}catch{}
  }
@@ -234,6 +246,7 @@ export class PetWalk{
   return ref(phase[s.phase],trust)
  }
  step(dt:number,p:Walker,forward:number,minute:number){
+  if(this.restoreGroceries())this.save()
   this.headingBefore=p.heading
   this.open=minute>=360&&minute<1380
   const s=this.s,phys=this.crowd.phys,rev=s.revision
