@@ -154,19 +154,13 @@ export default {
       if(entry||group?.post){
         if(collection(to,a,clock.now().instant))buttons.push(option(words('messaging-backend.choice.where-should-i-pick-up-the-books'),()=>send('collection')))
         const q=[...lines].reverse().find(l=>s.choices(a,l.id).length)
-        const planButton=(caption:string,fields:Partial<Command>)=>buttons.push(
-          option(ref('messaging-backend.message.body',{body:literal(caption)}),()=>{
-            const result=act(to,fields.parent?'respond':'send',fields)
-            if(result?.status!=='committed')city.notify(words('messaging-backend.notice.could-not-send-this-message'))
+        const caption=(body:string)=>ref('messaging-backend.message.body',{body:literal(body)})
+        const planButton=(label:string,fields:Partial<Command>)=>buttons.push(
+          option(caption(label),()=>{
+            if(act(to,'send',fields)?.status!=='committed')city.notify(words('messaging-backend.notice.could-not-send-this-message'))
             thread(to)
           }))
-        if(q?.plan){
-          const actions=s.choices(a,q.id)
-          planButton(q.plan.conflict?'Accept · schedule conflict':'Accept invitation',{parent:q.id,decision:'accept'})
-          if(actions.includes('counter'))planButton('Suggest a later time',{parent:q.id,decision:'counter'})
-          planButton(copy('messaging-backend.choice.decline'),{parent:q.id,decision:'decline'})
-          planButton(copy('messaging-backend.choice.ask-for-details'),{parent:q.id,intent:'clarify'})
-        }else if(q){
+        if(q){
           let notice:HTMLElement|undefined
           const reveal=(reason:'unread'|'failed')=>{
             const span=spans[lines.indexOf(q)]
@@ -180,13 +174,21 @@ export default {
             span.scrollIntoView({block:'center'})
             expose()
           }
-          const reply=(intent:'answer'|'decline'|'clarify')=>{
+          const reply=(label:Reference,fields:Pick<Command,'intent'|'decision'>)=>buttons.push(option(label,()=>{
             if(q.read===undefined)return reveal('unread')
-            if(intent==='answer')return compose(to,q.id)
-            if(act(to,'respond',{intent,parent:q.id})?.status==='committed')thread(to)
+            if(fields.intent==='answer')return compose(to,q.id)
+            if(act(to,'respond',{...fields,parent:q.id})?.status==='committed')thread(to)
             else reveal('failed')
+          }))
+          if(q.plan){
+            reply(caption(q.plan.conflict?'Accept · schedule conflict':'Accept invitation'),{decision:'accept'})
+            if(s.choices(a,q.id).includes('counter'))reply(caption('Suggest a later time'),{decision:'counter'})
+            reply(words('messaging-backend.choice.decline'),{decision:'decline'})
+          }else{
+            reply(words('messaging-backend.choice.answer'),{intent:'answer'})
+            reply(words('messaging-backend.choice.decline'),{intent:'decline'})
           }
-          buttons.push(option(words('messaging-backend.choice.answer'),()=>reply('answer')),option(words('messaging-backend.choice.decline'),()=>reply('decline')),option(words('messaging-backend.choice.ask-for-details'),()=>reply('clarify')))
+          reply(words('messaging-backend.choice.ask-for-details'),{intent:'clarify'})
         }
         for(const l of lines){
           const p=l.plan

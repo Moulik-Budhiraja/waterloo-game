@@ -38,6 +38,7 @@ export type Travel={
   boundaries?:(terms:Terms)=>number[]
   prepare?:(actor:string,terms:Terms,t:number,refresh?:boolean)=>void
   depart?:Owner['depart']
+  guidance?:(actor:string,terms:Terms)=>'planning'|'guided'|undefined
   release?:(actor:string,terms:Terms)=>void
   owners?:Map<string,Owner>
 }
@@ -138,13 +139,13 @@ export function register(d:State,r:Residents,social:Relationships,clock:GameCloc
   for(const p of active)if(p.terms.owner!==own)for(const v of p.seats){
     if(v.status==='booked'||v.status==='kept'){v.verify=v.status;v.status='pending'}
   }
-  // Finished invitations are not redelivered, but their navigation estimates
-  // live only in the previous session. Rebuild them once, before replan runs.
+  // Finished invitations are not redelivered. Both estimates and guidance
+  // need to be rebuilt from the resident's current position after a reload.
   for(const p of active){
     const s=p.terms
     if(s.owner!==own||s.kind!=='social'||Math.max(d.cursor,clock.now().instant)>=s.cutoff)continue
     for(const trip of p.trips){
-      if(trip.actor===player||trip.departed!==undefined||!['navigation','unconfirmed'].includes(trip.route))continue
+      if(trip.actor===player||!['navigation','unconfirmed'].includes(trip.route))continue
       if(p.seats.some(v=>open(v)&&(trip.actor===p.host||trip.actor===v.guest)))access.prepare?.(trip.actor,s,d.cursor)
     }
   }
@@ -376,9 +377,21 @@ export function register(d:State,r:Residents,social:Relationships,clock:GameCloc
       }
       for(const v of p.seats)check(p,v)
       for(const trip of p.trips){
+        if(!p.seats.some(v=>open(v)&&(trip.actor===p.host||v.guest===trip.actor)))continue
+        const navigation=trip.actor!==player&&p.terms.owner===own&&p.terms.kind==='social'&&access.guidance
+        if(navigation&&trip.route==='navigation'){
+          const state=navigation(trip.actor,p.terms)
+          if(state==='guided')trip.departed??=d.cursor
+          if(state||d.cursor>=p.terms.cutoff)continue
+          // An interrupted walk can lose its handle in-session or on reload.
+          if(trip.departed!==undefined){
+            if(arrived(p.terms.point,position(trip.actor,p.terms,d.cursor)))continue
+            delete trip.departed
+          }
+        }
         replan(p,trip)
-        if(trip.departed!==undefined||trip.route==='unconfirmed'||trip.departure>d.cursor||!p.seats.some(v=>open(v)&&(trip.actor===p.host||v.guest===trip.actor)))continue
-        trip.departed=d.cursor
+        if(trip.departed!==undefined||trip.route==='unconfirmed'||trip.departure>d.cursor)continue
+        if(!navigation||trip.route!=='navigation')trip.departed=d.cursor
         if(trip.actor!==player)(owner(p.terms)?.depart??access.depart)?.(p.id,structuredClone(trip),structuredClone(p.terms))
       }
       if(!p.hold&&!p.seats.some(held))active.delete(p)
