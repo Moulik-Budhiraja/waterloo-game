@@ -321,3 +321,29 @@ test('returning the stolen satchel also returns the empty inside to its owner',t
  assert.equal(d.state.data.cash,51)
  assert.equal(d.state.data.jobs,1)
 })
+
+test('a resident returns an empty to put aside an interrupted second drink that expired',async t=>{
+ const first=setup(t),empty=finishDrink(first),a=setup(t,first.save())
+ assert(a.state.purchase('coffee',false,true))
+ a.live.project()
+ const cup=a.state.data.property.food
+ a.life.started=0
+ a.player.elapsed=1.5
+ assert(a.state.food.gesture().commit())
+ assert(a.state.share(customer.id,a.state.data.item))
+ assert(a.live.journal.expose(cup,[{until:30*60000,celsius:21}]))
+ const b=setup(t,a.save())
+ assert.equal(b.state.food.meal(customer.id,3,true).left,0)
+ const c=setup(t,b.save())
+ assert.equal(c.inventory.get(cup).place.slot,'left')
+ assert.equal(c.live.journal.readUnit(cup).left,2)
+ assert.equal(c.inventory.get(empty).place.anchor,key('food-returns',recipient))
+ assert.equal(c.inventory.get(empty).gross,30)
+ assert.equal(c.live.journal.save().doses.length,4)
+ const deliver=await deliveryMenu(c.state)
+ assert(deliver)
+ deliver()
+ assert(c.state.purchase('meal',false,true))
+ assert(c.state.handoff(customer.id))
+ assert.equal(c.state.data.jobs,1)
+})

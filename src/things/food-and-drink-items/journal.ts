@@ -296,7 +296,8 @@ export class Journal {
    // Keep the same remainder and stop the meal only if it can be put away.
    if(u&&u.recipient!==undefined&&v.owner===v.holder){
     const place=this.aside(v.holder,this.env.inventory.held(v.holder))
-    this.write([this.setAside(u,v,place)],v.holder)
+    const changes='actor' in place?this.clearHands(v.holder,true):[]
+    this.write([...changes,this.setAside(u,v,place)],v.holder)
    }
    return
   }
