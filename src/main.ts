@@ -172,6 +172,7 @@ import {Architecture} from './buildings.ts'
 import {Woods} from './trees.ts'
 import type {Campus} from './data.ts'
 import {PetWalk} from './pet-walk.ts'
+import {leadBlocksTravel} from './care.ts'
 import {clamp,wrap} from './geo.ts'
 
 async function asset(path:string) {
@@ -1285,6 +1286,11 @@ async function start(){
     const a=controls.activity
     if(!a)return
     const initial=!document.body.classList.contains('ready')
+    if(!initial&&leadBlocksTravel(pets.s)){
+      if(paused)toggle()
+      city.notify(words('main.notice.return-lead-before-travel'))
+      return
+    }
     const kind=a.read().hands?.kind
     const token=initial?undefined:a.begin('travel',{owner:'map',target:q.x+'/'+q.z,keep:kind==='satchel'||kind==='prop'?'keep':kind==='food'?'stow':undefined})
     if(!initial&&!token)return

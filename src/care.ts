@@ -26,6 +26,9 @@ function cover(s:State){
  s.end=undefined;s.phase='covered';pet(s).handler='Mina'
  agenda(s,s.started+1500,s.started+1560,s.started+2100)
 }
+export function leadBlocksTravel(s:State){
+ return s.release>0||s.phase==='taking'||s.phase==='walking'||s.phase==='pending'||s.phase==='finishing'
+}
 export function interrupt(s:State){
  if(s.phase==='missing'){
   s.calm=0

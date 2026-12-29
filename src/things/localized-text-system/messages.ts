@@ -989,6 +989,7 @@ export const messages=[
   message("m3-lab.action.try-a-25-chance-of-heads","m3-lab · action",{},"Try a 25% chance of heads",null),
   message("m3-lab.action.try-a-75-chance-of-heads","m3-lab · action",{},"Try a 75% chance of heads",null),
   message("m3-lab.action.try-a-fair-coin","m3-lab · action",{},"Try a fair coin",null),
+  message("main.notice.return-lead-before-travel","main · notice",{},"Wait until Mina has the leash back before travelling.","Attendez que Mina ait repris la laisse avant de partir."),
   message("main.notice.set-the-books-down-before-fast-travel","main · notice",{},"Set the books down before fast travel.","Poser les livres avant le déplacement rapide."),
   message("main.notice.stow-food-before-travel","main · notice",{},"Make room in your bag or set down your food or drink before travelling.","Avant de partir, faites de la place dans votre sac ou posez votre nourriture ou votre boisson."),
   message("main.notice.travel-unavailable-try-again","main · notice",{},"Travel unavailable. Try again.","Déplacement indisponible. Réessayez."),
