@@ -6,7 +6,7 @@ import {Group} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {CityState,key as cityKey} from '../src/city-state.ts'
 import {PetWalk} from '../src/pet-walk.ts'
-import {command} from '../src/care.ts'
+import {command,groceryDebits} from '../src/care.ts'
 import {label} from '../src/things/localized-text-system/city.ts'
 import {account,connect,descriptor,Ledger} from '../src/things/economy/thing.ts'
 import {accepts,createInventory} from '../src/things/inventory-and-ownership/index.ts'
@@ -675,4 +675,25 @@ for(const economy of [true,false])test(`a blocked startup recovery cannot be ski
     assert.equal(back.walk.s.repair,true)
     assert.equal(back.walk.s.repairFor,0)
   }
+})
+
+test('malformed city history cannot interrupt either startup or invent a cash payment',t=>{
+  const {load,storage}=game(t,false)
+  const first=load()
+  first.miss()
+  assert.ok(first.city.save())
+  const data=JSON.parse(storage.get(cityKey))
+  data.historyText={}
+  storage.set(cityKey,JSON.stringify(data))
+  for(let i=0;i<2;i++){
+    const back=load()
+    assert.equal(back.walk.restoreGroceries(),false)
+    back.step(.25)
+    assert.equal(back.walk.offer({})?.pet,'groceries')
+    assert.equal(back.walk.s.inventory.groceries,0)
+    assert.equal(back.city.data.cash,45)
+  }
+  const row={field:label('pet-walk.history.groceries-for-mina'),line:'Groceries',cents:-650}
+  assert.equal(groceryDebits({historyText:[row],history:{0:row.line}}),0)
+  assert.equal(groceryDebits({historyText:[row]}),0)
 })
