@@ -217,3 +217,24 @@ test('the clearance test keeps the solid leaf, corners and rails included, off t
   }
   f.close()
 })
+
+test('taking a sidestep during a tapped pull gives the player back control of their feet',async()=>{
+  const f=await shop(1.14)
+  try{
+    const [leaf]=f.leaves,input=f.ctx.controls.input
+    let stopped
+    f.tap(leaf,38,i=>{
+      if(i===20){
+        assert(leaf.q>0)
+        input.right=1
+      }
+      if(i===21){
+        f.p.x+=.03
+        input.right=0
+        stopped=[f.p.x,f.p.z]
+      }
+      if(i>21)assert.deepEqual([f.p.x,f.p.z],stopped,'letting go must not start backing up again')
+    })
+    assert(leaf.distance({id:'player',x:f.p.x,y:0,z:f.p.z,r:.30,h:1.74})>=-.001)
+  }finally{f.close()}
+})

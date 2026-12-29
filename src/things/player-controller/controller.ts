@@ -352,16 +352,20 @@ export class PlayerController {
     landing.hard=false
     owner.commit?.(answer)
   }
+  // A correction can cross a platform seam after the ordinary stride.
+  // Keep the support velocity and local point at the final planted feet.
+  private updateAnchor(p:Walker,floor:Candidate['floor'],ground:Candidate['ground'],deck:Moving['floor']){
+    this.anchor=deck&&floor?.body===deck.handle?anchor(deck,p,ground?.sole):undefined
+    if(!this.anchor&&floor&&p.grounded)this.anchor=attached(this.service,floor.body,p)
+    this.presentedDeck=this.anchor?.body===deck?.handle?deck:undefined
+  }
   private commit(q:Candidate,step:number){
     const p=this.p,phys=this.phys
     const before=this.listeners.size?this.last??this.readMotion():undefined
     const start=feet(p),phase=p.phase
     if(!this.valid(q,step))return
     this.faulted=false
-    const deck=this.moving?.floor
-    this.anchor=deck&&q.floor?.body===deck.handle?anchor(deck,q.p,q.ground?.sole):undefined
-    if(!this.anchor&&q.floor&&q.p.grounded)this.anchor=attached(this.service,q.floor.body,q.p)
-    this.presentedDeck=this.anchor?.body===deck?.handle?deck:undefined
+    this.updateAnchor(q.p,q.floor,q.ground,this.moving?.floor)
     this.previous=start
     this.path=q.contacts
     this.outgoing=q.outgoing
@@ -404,7 +408,10 @@ export class PlayerController {
         if(Math.abs(next.y-end[1])>stepLimit||steep(next)||
             !inspect(phys,this.service,[p.x,next.y,p.z],this.shape,p.grounded).clear){
           ;[p.x,p.y,p.z]=end
-        }else if(p.grounded){p.y=next.y;q.ground=next;q.floor=next.hit}
+        }else if(p.grounded){
+          p.y=next.y;q.ground=next;q.floor=next.hit
+          this.updateAnchor(p,q.floor,q.ground,this.moving?.floor)
+        }
         if(q.request&&q.distance){
           const dx=end[0]-start[0],dz=end[2]-start[2]
           const kept=Math.max(0,Math.min(1,((p.x-start[0])*dx+(p.z-start[2])*dz)/(dx*dx+dz*dz||1)))
@@ -738,7 +745,9 @@ export class PlayerController {
       }
       ;[p.x,p.y,p.z]=to
       this.phys.walkY=p.y
-      this.ground=check.support!;this.support=check.support!.hit;this.remember()
+      this.ground=check.support!;this.support=check.support!.hit
+      this.updateAnchor(p,this.support,this.ground,this.presentedDeck)
+      this.remember()
       this.before=undefined
       return accepted
     })

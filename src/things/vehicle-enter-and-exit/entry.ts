@@ -86,15 +86,15 @@ export class Entry{
       const across=sign!==near,passage=(rear?'rear-':'front-')+(sign<0?'left':'right')
       const free=()=>!across||!this.service.manifest(id).occupants.some(o=>o.passage===passage)
       const slide=!!(rear&&fit?.slide&&sign<0)
-      const landing=city.drive.landing(sign,car,rear?.86:0,slide)
+      const landing=city.drive.landing(sign,car,rear?.86:0,slide,p.standY)
       const grip=this.socket(car,handle,'handle-'+passage),root=this.socket(car,handle,'actor-'+seat.passage)
       if(!landing||!grip||!root)continue
       const valid=()=>{
-        const l=city.drive.landing(sign,car,rear?.86:0,slide),u=this.service.read(this.host(id))
+        const l=city.drive.landing(sign,car,rear?.86:0,slide,p.standY,landing.v),u=this.service.read(this.host(id))
         return !!u?.leases.length&&u.generation===generation&&this.service.occupant('player')===seat&&
           !city.out&&!city.open&&!city.state.data.custody&&free()&&
           (driver?city.drive.exitSpeed:physics.bodies?.cars?.speed(car)??0)<=.550000001&&
-          !!l&&l.v===landing.v&&cabins.clearExit(city,car,l)&&clearSweep(physics,car,sign,l.v,rear,slide)&&
+          !!l&&cabins.clearExit(city,car,l)&&clearSweep(physics,car,sign,l.v,rear,slide)&&
           !city.crowd.selected.some(f=>{
             if(f.seat||!f.actor?.person.group.visible||Math.abs(f.y-l.y)>=1.6)return false
             const [u,v]=local(0,0,-car.a,f.x-car.x,f.z-car.z)
@@ -161,17 +161,17 @@ export class Entry{
       if(e.locked)city.notify(ref('interaction.action.original',{action:literal(this.words('Door locked','Portière verrouillée'))}))
       return this.finishExit(false)
     }
-    const l=city.drive.landing(sign,car,e.rear?.86:0,e.slide),floor=l&&p.standY?.(l.x,l.y,l.z)
-    if(!l||floor===undefined||!e.valid()){this.cancel();return}
+    const l=city.drive.landing(sign,car,e.rear?.86:0,e.slide,p.standY,e.landing.v)
+    if(!l||!p.standY||!e.valid()){this.cancel();return}
     const finish=driver&&id!==this.fixture?.id?this.service.prepare(id,car,true):undefined
     if(driver&&id!==this.fixture?.id&&!finish){this.cancel();return}
     let ok=false
     try{
       ok=!!this.activity.commit(token,{finish:true,support:null,seat:null,effect:()=>this.service.commit(e.held,()=>{
-        if(driver)return city.drive.park(p,cam,false,sign)
+        if(driver)return city.drive.park(p,cam,false,sign,l.v)
         this.restoreCamera?.();this.restoreCamera=undefined
         this.passenger=undefined
-        p.teleport(l.x,floor,l.z,car.a)
+        p.teleport(l.x,l.y,l.z,car.a)
         cam.distance=this.zoom
         return true
       })})
@@ -329,8 +329,8 @@ export class Entry{
     const place=(fixture?.layout??binding?.layout??row).places.find(s=>s.passage===passage),door=row.passages.find(d=>d.key===passage.replace('rear-','front-'))
     if(!place||!door)return
     const slide=!!(rear&&sign<0&&fit?.slide)
-    const landing=city.drive.landing(sign,car,rear?.86:0,slide)
-    if(!landing||rear&&!clearSweep(physics,car,sign,landing.v,rear,slide))return
+    const landing=city.drive.landing(sign,car,rear?.86:0,slide,p.standY)
+    if(!landing||!clearSweep(physics,car,sign,landing.v,rear,slide))return
     const socket=this.socket(car,handle,'handle-'+passage),seat=this.socket(car,handle,'actor-'+passage)
     if(!socket||!seat)return
     const [x,y,z]=socket.world,grip={x,y,z}
@@ -345,8 +345,8 @@ export class Entry{
     return {car,move,id,key,sign,grip,fit,rear,slide,unsupported:!!fit&&!supported(fit),localGrip:socket.local,seat:seat.local,landing,generation:unit.generation,locked:this.locked||rear&&(!!unit.condition?.rear||!!(this.rearLocks&(sign<0?1:2))),revision:unit.revision}
   }
   private moving(){
-    const {keys,stickX,stickY}=this.ctx.controls
-    return ['KeyW','KeyA','KeyS','KeyD'].some(k=>keys.has(k))||Math.abs(stickX)>.2||Math.abs(stickY)>.2
+    const {keys,stickX,stickY,padDeflection}=this.ctx.controls
+    return ['KeyW','KeyA','KeyS','KeyD'].some(k=>keys.has(k))||Math.abs(stickX)>.2||Math.abs(stickY)>.2||padDeflection>.2
   }
   start(q:Choice,authorize:()=>boolean,seated?:()=>void){
     const {city,player:p,physics,sound}=this.ctx,{car,sign,id,key,locked}=q
@@ -361,8 +361,8 @@ export class Entry{
       if(this.attempt?.track.committed)return true
       return this.activity.read().action?.token===token&&(this.locked||q.rear&&(!!unit.condition?.rear||!!(this.rearLocks&(sign<0?1:2))))===locked&&
         (physics.bodies?.cars?.speed(car)??0)<=.550000001&&city.drive.operable?.(car)!==false&&
-        (!q.rear||clearSweep(physics,car,sign,q.landing.v,true,q.slide))&&
-        city.drive.landing(sign,car,q.rear?.86:0,q.slide)?.v===q.landing.v&&city.drive.nearby(p,car)===car
+        clearSweep(physics,car,sign,q.landing.v,q.rear,q.slide)&&
+        !!city.drive.landing(sign,car,q.rear?.86:0,q.slide,p.standY,q.landing.v)&&city.drive.nearby(p,car)===car
     }
     const effect=(commit:()=>boolean)=>{
       const finish=driver&&id!==this.fixture?.id?this.service.prepare(id,car,false):undefined
@@ -391,7 +391,14 @@ export class Entry{
     }
     const track=sequence(this.service,q.move,locked,valid,effect,emit,q.fit?.treads.length)
     if(!track){this.activity.cancel(token,'blocked');return}
-    const release=city.motors.split(car)
+    const unsplit=city.motors.split(car),{controls}=this.ctx
+    // Walking and jumping are disabled during the approach. Route a tap to
+    // cancellation immediately, even if the finger lifts between frames.
+    const unbind=controls.vertical?undefined:controls.bindVertical?.({
+      id:token,variant:'jump',enabled:()=>!track.committed&&!track.done&&this.activity.read().action?.token===token,
+      input:e=>{if(e.phase==='down'&&this.attempt?.track===track&&!track.committed)this.cancel()}
+    })
+    const release=()=>{unbind?.();unsplit()}
     city.motors.update(p.x,p.z)
     this.attempt={choice:q,track,token,release,age:0,neutral:!this.moving(),authorize:()=>{
       this.zoom=city.cam.distance

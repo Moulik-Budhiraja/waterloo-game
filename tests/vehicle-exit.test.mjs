@@ -1,0 +1,235 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {Matrix4} from 'three'
+import {Cabins} from '../src/cabins.ts'
+import {Controls} from '../src/input.ts'
+import {Driving} from '../src/driving.ts'
+import {Grid} from '../src/geo.ts'
+import {Bounds,Walker} from '../src/physics.ts'
+import {DamageModel} from '../src/things/damage-model/model.ts'
+import {PhysicsService} from '../src/things/physics-and-ragdoll/service.ts'
+import {createActivity} from '../src/things/player-activity-state/index.ts'
+import {PlayerController} from '../src/things/player-controller/controller.ts'
+import {Entry} from '../src/things/vehicle-enter-and-exit/entry.ts'
+import {createVehicles,placements} from '../src/things/vehicle-framework/index.ts'
+import {roadRow} from '../src/things/vehicle-framework/models.ts'
+import {roadTransfers} from '../src/things/vehicle-framework/occupancy.ts'
+
+function vehicle(seated=true,device){
+  const player=new Walker(),bodies=new PhysicsService()
+  const physics={plan:{terrain:{},floor:()=>0},bodies,height:()=>0,roof:()=>Infinity,
+    swimmable:()=>false,wet:()=>false,blocked:()=>false,outdoor:new Bounds(),walls:new Bounds()}
+  new PlayerController(player,physics,bodies,()=>{})
+  const damage=new DamageModel(),activity=createActivity()
+  damage.bindOwner('vehicle-framework')
+  activity.register('transport',{enter:0,exit:0,control:0})
+  const service=createVehicles(damage),placement=placements[1]
+  service.define(roadRow(1))
+  const car={body:1,coat:0,x:0,y:0,z:0,a:0,matrix:new Matrix4(),
+    parking:{key:placement.alias,half:.965,len:2.412,top:1.812,walls:[]}}
+  const {id}=service.attach(placement,'road',car)
+  const drive=new Driving(new Grid(52),physics),cam={distance:4,place(){}}
+  const transfers=roadTransfers(service,activity,()=>id)
+  drive.store(car)
+  player.teleport(-1.61,0,.16,0)
+  if(seated)assert(transfers.transfer(car,false,-1,()=>drive.enter(car,player,cam)))
+  const city={p:player,drive,cam,transfers,activity,state:{data:{}},motors:{split:()=>()=>{},update(){}},
+    crowd:{selected:[],encounters:{active:new Map()}},notify(){},clear(){},
+    leave:(travel,side,v)=>transfers.transfer(car,true,side,()=>drive.park(player,cam,travel,side,v))}
+  const services={'vehicle-framework':service,'player-activity-state':activity}
+  const controls=Object.assign(device??Object.create(Controls.prototype),{activity,input:{},keys:new Set(),stickX:0,stickY:0})
+  const entry=new Entry({city,physics,player,controls,get:key=>services[key],sound:{},avatar:{group:{scale:{setScalar(){}}}}})
+  function block(x,half){
+    const b=bodies.registerBody({id:'panel'+x,owner:'fixture',mode:'static',position:[x,.9,.16],
+      parts:[{id:'panel',shape:{kind:'box',half:[.05,.9,half]}}]})
+    assert(b.ok)
+    return b.remove
+  }
+  return {player,city,controls,drive,entry,car,service,block,cabins:new Cabins([],{})}
+}
+
+for(const passage of [true,false])for(const wide of [true,false])
+  test((passage?'car share':'cabins')+' exit uses '+(wide?'the far door':'a later spot at the same door')+' when the controller rejects the first spot',()=>{
+    const {player,city,drive,entry,car,service,block,cabins}=vehicle()
+    // A solver body can block the capsule without appearing in the legacy wall grid.
+    block(-1.61,wide?1:.01)
+    assert.equal(player.standY(-1.61,0,.16),undefined)
+    if(passage){
+      assert(entry.beginExit(car,cabins,'keyboard'))
+      for(let i=0;i<240&&entry.active;i++)entry.step(1/60)
+    }else{
+      cabins.exit(city)
+      for(let i=0;i<120&&cabins.exiting;i++){player.elapsed+=1/60;cabins.step({},player,city)}
+    }
+    assert.equal(drive.car,undefined)
+    assert.equal(service.occupant('player'),null)
+    assert.equal(player.x,wide?1.61:-1.61)
+    assert.equal(player.z,wide?.16:.47)
+  })
+
+test('blocked exits keep the seat and the player can retry after a door clears',()=>{
+  const {entry,car,service,block,cabins}=vehicle()
+  const seat=service.occupant('player')
+  const clear=block(-1.61,1)
+  block(1.61,1)
+  assert.equal(entry.beginExit(car,cabins,'keyboard'),false)
+  assert.equal(service.occupant('player'),seat)
+  assert.deepEqual(service.manifest(seat.id).held,[])
+  clear()
+  assert(entry.beginExit(car,cabins,'keyboard'))
+  entry.step(.4)
+  block(-1.61,1)
+  for(let i=0;i<180&&entry.active;i++)entry.step(1/60)
+  assert.equal(entry.active,false)
+  assert.equal(service.occupant('player'),seat)
+  assert.deepEqual(service.manifest(seat.id).held,[])
+})
+
+for(const axis of [0,1])test('fresh gamepad movement on axis '+axis+' cancels entry before paying for the car',()=>{
+  const {controls,entry,car,service,drive}=vehicle(false)
+  let calls=0
+  function sample(value){
+    controls.pad=()=>axis?[0,value]:[value,0]
+    controls.tick(1/60,{arrows(){}})
+  }
+  sample(.7)
+  const choice=entry.preview(car)
+  assert(choice)
+  entry.start(choice,()=>{calls++;return true})
+  assert(entry.active)
+  for(const value of [.7,.7,0,.2]){
+    sample(value)
+    entry.step(.1)
+    assert(entry.active,'ignore held movement until neutral and allow the threshold')
+  }
+  sample(-.21)
+  assert.equal(controls.input.forward,0)
+  assert.equal(controls.input.right,0)
+  for(let i=0;i<100&&entry.active;i++)entry.step(1/60)
+  assert.equal(calls,0)
+  assert.equal(entry.active,false)
+  assert.equal(drive.car,undefined)
+  assert.equal(service.occupant('player'),null)
+  assert.deepEqual(service.manifest(choice.id).held,[])
+})
+
+for(const passage of [true,false])test((passage?'car share':'cabins')+' keeps the chosen foothold if a nearer one clears mid-exit',()=>{
+  const {player,city,drive,entry,car,service,block,cabins}=vehicle()
+  const clear=block(-1.61,.01)
+  if(passage){
+    assert(entry.beginExit(car,cabins,'keyboard'))
+    entry.step(.45)
+    clear()
+    for(let i=0;i<120&&entry.active;i++)entry.step(1/60)
+  }else{
+    cabins.exit(city)
+    player.elapsed+=1
+    cabins.step({},player,city)
+    assert.equal(player.z,.47)
+    clear()
+    player.elapsed+=.35
+    cabins.step({},player,city)
+  }
+  assert.equal(drive.car,undefined)
+  assert.equal(service.occupant('player'),null)
+  assert.equal(player.z,.47)
+})
+
+test('a late obstacle cannot redirect a cabin exit onto a pedestrian at another foothold',()=>{
+  const {player,city,drive,car,service,block,cabins}=vehicle()
+  const seat=service.occupant('player')
+  cabins.exit(city)
+  assert.equal(cabins.exiting.v,.16)
+  player.elapsed+=1
+  cabins.step({},player,city)
+  block(-1.61,.01)
+  // Outside the reserved landing, inside the radius of the next unreserved one.
+  city.crowd.encounters.active.set(7,{x:-1.61,y:0,z:.97})
+  player.elapsed+=.35
+  cabins.step({},player,city)
+  assert.equal(drive.car,car)
+  assert.equal(service.occupant('player'),seat)
+  assert.deepEqual(service.manifest(seat.id).held,[])
+  assert.deepEqual([player.x,player.z],[car.x,car.z])
+})
+
+for(const late of [false,true])test('a post inside the front door swing blocks '+(late?'payment if it arrives mid-entry':'the entry offer'),()=>{
+  const {entry,drive,car,service}=vehicle(false)
+  const {outdoor}=drive.phys
+  drive.phys.blocked=outdoor.blocked.bind(outdoor)
+  const post=()=>outdoor.circle(-1.93,-.61,.025,0,1.5)
+  const choice=entry.preview(car)
+  assert(choice,'the parked car must not block its own door')
+  if(!late){
+    post()
+    assert(drive.landing(-1,car),'the post is between the three coarse door probes')
+    assert.equal(entry.preview(car),undefined)
+    return
+  }
+  let paid=0
+  entry.start(choice,()=>{paid++;return true})
+  entry.step(.25)
+  assert(entry.active)
+  post()
+  for(let i=0;i<120&&entry.active;i++)entry.step(1/60)
+  assert.equal(paid,0)
+  assert.equal(drive.car,undefined)
+  assert.equal(service.occupant('player'),null)
+  assert.deepEqual(service.manifest(choice.id).held,[])
+})
+
+for(const age of [.1,.45,1])test('the touch jump button cancels only unpaid car entry at '+age+' s',t=>{
+  const node=()=>Object.assign(new EventTarget(),{firstElementChild:{style:{}},classList:{toggle(){}},after(){},
+    setPointerCapture(){},hasPointerCapture:()=>false})
+  const jump=node()
+  globalThis.document=Object.assign(new EventTarget(),{getElementById:id=>id==='jump'?jump:node(),createElement:node})
+  globalThis.window=new EventTarget()
+  t.after(()=>{delete globalThis.document;delete globalThis.window})
+  const device=new Controls({},()=>false,()=>{},()=>{})
+  const {entry,controls,drive,car,service,city}=vehicle(false,device)
+  city.activity.register('walker',{move:0,jump:0,run:0,look:0})
+  let paid=0
+  const choice=entry.preview(car)
+  entry.start(choice,()=>{paid++;return true})
+  entry.step(age)
+  assert(entry.active)
+  const down={pointerType:'touch',pointerId:3,preventDefault(){}}
+  jump.onpointerdown(down)
+  jump.onpointerup({...down,type:'pointerup'})
+  controls.tick(1/60,{arrows(){}})
+  for(let i=0;i<140&&entry.active;i++)entry.step(1/60)
+  assert.equal(paid,age<.9?0:1)
+  assert.equal(drive.car,age<.9?undefined:car)
+  assert.equal(entry.active,false)
+  assert.equal(controls.vertical,undefined)
+  assert(!controls.input.jump,'the cancel tap cannot launch the walker')
+  assert.deepEqual(service.manifest(choice.id).held,[])
+})
+
+test('car entry uses the clear foothold where the player stands and keeps it when the first one clears',()=>{
+  const {entry,drive,car,player,block}=vehicle(false)
+  player.teleport(-1.61,0,.47,0)
+  const clear=block(-1.61,.01)
+  assert.equal(player.standY(-1.61,0,.16),undefined)
+  const choice=entry.preview(car)
+  assert.equal(choice?.landing.v,.47)
+  entry.start(choice,()=>true)
+  entry.step(.25)
+  clear()
+  for(let i=0;i<100&&entry.active;i++)entry.step(1/60)
+  assert.equal(drive.car,car)
+})
+
+test('a solver body occupying the chosen stance before payment cancels entry',()=>{
+  const {entry,drive,car,service,block}=vehicle(false)
+  let paid=0
+  const choice=entry.preview(car)
+  entry.start(choice,()=>{paid++;return true})
+  entry.step(.31)
+  block(-1.61,.01)
+  for(let i=0;i<100&&entry.active;i++)entry.step(1/60)
+  assert.equal(paid,0)
+  assert.equal(drive.car,undefined)
+  assert.equal(service.occupant('player'),null)
+  assert.deepEqual(service.manifest(choice.id).held,[])
+})

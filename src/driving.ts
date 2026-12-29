@@ -85,7 +85,7 @@ export class Driving {
     this.phys.bodies?.cars?.enter(c)
     return true
   }
-  landing(side?:number,c=this.car,offset=0,slide=false){
+  landing(side?:number,c=this.car,offset=0,slide=false,standY?:Walker['standY'],reserved?:number){
     if(!c)return
     const {x,y,z,a}=c
     for(const sign of side?[side]:[-1,1]){
@@ -96,17 +96,22 @@ export class Driving {
         return this.phys.blocked(px,y+.22,pz,.22,1.27)
       }))continue
       for(const v of [.16,.47,.78]){
+        // Once the door and footpath are reserved, only that landing was checked for people.
+        if(reserved!==undefined&&v!==reserved)continue
         const [px,pz]=local(x,z,a,sign*1.61,v+offset),h=this.phys.height(px,pz)
         if(Math.abs(h-y)>.4+1e-9||this.phys.blocked(px,h+.13,pz,.33,1.79)||this.phys.wet(px,pz))continue
-        return {x:px,z:pz,y:h,sign,v}
+        // The wall grid can miss a solver body or a floor the walker cannot use.
+        // Try the other footholds before giving up on this door.
+        const floor=standY?standY(px,h,pz):h
+        if(floor!==undefined)return {x:px,z:pz,y:floor,sign,v}
       }
     }
   }
-  park(p:Walker,cam:Chase,travel=false,side?:number){
+  park(p:Walker,cam:Chase,travel=false,side?:number,reserved?:number){
     const c=this.car
     if(!c)return true
     if(!travel&&this.brakeBeforeExit)return false
-    const exit=this.landing(side)
+    const exit=this.landing(side,c,0,false,p.standY,reserved)
     const floor=exit&&(p.standY?p.standY(exit.x,exit.y,exit.z):exit.y)
     if(exit&&floor!==undefined)p.teleport(exit.x,floor,exit.z,c.a)
     else if(!travel)return false

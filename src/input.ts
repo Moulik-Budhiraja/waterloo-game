@@ -41,6 +41,7 @@ export class Controls {
     return {x:dx/d,y:-dy/d}
   }
   pad?:()=>[number,number]
+  padDeflection=0
   aimHold?:(held:boolean)=>void
   padReset?:()=>void
   touching=false
@@ -443,7 +444,7 @@ export class Controls {
   readonly bindGrip:(node:HTMLElement,grip:Grip)=>()=>void
   private touchJump=false
   private spaceEdge=false
-  clear(){this.touching=false;this.padReset?.();this.onClear?.();this.input.jumpHeld=false;this.touchJump=this.spaceEdge=this.sprint=false;this.release();this.keys.clear();this.stickX=this.stickY=0;this.input.jump=this.input.run=this.input.explicit=false;this.input.right=this.input.forward=0}
+  clear(){this.touching=false;this.padDeflection=0;this.padReset?.();this.onClear?.();this.input.jumpHeld=false;this.touchJump=this.spaceEdge=this.sprint=false;this.release();this.keys.clear();this.stickX=this.stickY=0;this.input.jump=this.input.run=this.input.explicit=false;this.input.right=this.input.forward=0}
   tick(dt:number,cam:Chase){
     const down=(...k:string[])=>k.some(key=>this.keys.has(key))?1:0
     const look=!cam.follow||!cam.views.active&&cam.camera.aspect>0&&this.permits('look')
@@ -454,6 +455,8 @@ export class Controls {
     const [sx,sy]=touch?[this.stickX,this.stickY]:this.pad?.()??[0,0]
     this.input.right=x+sx
     this.input.forward=y+sy
+    // An anchored action can listen for cancellation while walking is disabled.
+    this.padDeflection=touch||this.suspended?0:Math.max(Math.abs(sx),Math.abs(sy))
     this.input.source=x||y?'keyboard':touch?'touch':'pad'
     this.input.explicit=!!down('ShiftLeft','ShiftRight')||this.sprint
     this.input.runAllowed=!this.suspended&&this.permits('run')
