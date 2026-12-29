@@ -43,8 +43,11 @@ export function projectsPhone(ctx:Context,c:Crafting,runtime:ReturnType<typeof c
       choice(label('recipe-discovery.phone.tutors'),showDirectory),...subjects.map(s=>choice(subjectField(s),()=>results(s))),back(()=>city.phone())]
     city.show(label('recipe-discovery.phone.site'),label('recipe-discovery.phone.home'),options,'project-search')
     if(panel.dataset.page!=='project-search')return
-    panel.querySelector('p')?.append(input)
-    input.onkeydown=e=>{if(e.key==='Enter'&&!e.repeat){e.preventDefault();submit()}}
+    // The phone captures gameplay keydowns, but leaves native search submission intact.
+    const form=document.createElement('form')
+    form.onsubmit=e=>{e.preventDefault();submit()}
+    form.append(input)
+    panel.querySelector('p')?.append(form)
     input.focus()
   }
   function plan(p:Product,previous:()=>void){

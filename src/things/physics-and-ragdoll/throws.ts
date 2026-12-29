@@ -20,6 +20,8 @@ const place=(r:ThrowRecord)=>({anchor:anchor(r),room:r.room,city:r.city,level:r.
   xyz:r.position,q:r.orientation,solver:structuredClone(r)})
 const definition=(r:ThrowRecord,mesh:Mesh):Definition=>({
   owner,id:r.id,level:r.level,mode:r.mode,group:'thrown',material:'paper',mass:products[r.product],
+  // The launch or restored storey can unload before Regions first samples the body.
+  initialRoom:/^\["building",(-?\d+)\]$/.exec(r.room)?.[1],
   position:r.position,orientation:r.orientation,velocity:r.velocity,spin:r.spin,
   parts:[{id:r.product,shape:r.shape}],instigator:'player',persistenceOwner:'inventory-and-ownership',
   writePose:pose=>project(mesh,r.center,pose)

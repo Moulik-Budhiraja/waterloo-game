@@ -487,6 +487,8 @@ export default {
     const campus=bindMap(ctx,node,invalidate,emit)
     function keyboard(e:KeyboardEvent){
       log(e)
+      if(!e.isComposing&&e.repeat&&e.key==='Enter'&&phone.dataset.page==='project-search'&&
+        e.target instanceof HTMLInputElement&&phone.contains(e.target))e.preventDefault()
       if(e.isComposing||e.metaKey||e.altKey||e.ctrlKey||
         !campus.active()&&e.code!=='Escape'&&e.code!=='Tab'&&e.target instanceof HTMLElement&&e.target.closest('input,textarea,[contenteditable=true]')){
         e.stopImmediatePropagation();return
