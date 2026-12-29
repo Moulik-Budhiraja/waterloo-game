@@ -29,7 +29,7 @@ export function travel(ctx:Context,r:Residents,position:NonNullable<Travel['posi
     quotes.set(req.trip,entry)
     void nav.quote(req,ctx.signal).then(plan=>{
       if(!ctx.signal.aborted&&plan&&!plan.unknownWait&&!plan.more)entry.duration=Math.ceil(plan.seconds*1000)
-    }).catch(()=>quotes.delete(req.trip))
+    }).catch(()=>{if(quotes.get(req.trip)===entry)quotes.delete(req.trip)})
   }
   function quote(actor:string,s:Terms,t:number):Journey|undefined{
     const journey=r.fact(actor,'daily-routine-planner','journey/'+s.point.key) as
