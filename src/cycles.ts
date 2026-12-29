@@ -164,7 +164,7 @@ export class Cycles {
  }
  feedback?:import('./things/ui-framework/index.ts').Ui['feedback']
  act(secondary=false){
-  if(!this.enabled()||this.near()<0)return
+  if(this.airborne||!this.enabled()||this.near()<0)return
   this.messageBay=this.near()
   const previous=this.note,leased=this.resident.lease
   this.perform(secondary)
@@ -346,9 +346,12 @@ export class Cycles {
   this.leg=1
   if(this.fuel<=0&&this.resident.cents>=emergencyFuel.amount)this.addEmergencyFuel()
  }
+ // A collision can stop horizontal movement before the bicycle lands.
+ get airborne(){return this.active===0&&this.bike.air}
  // Travel has validated its own landing. Do not place the rider beside the vehicle.
  releaseForTravel(){
   if(!this.mounted)return true
+  if(this.airborne)return false
   this.cancel()
   if(this.active===0){if(!this.releaseSaddle(true))return false}
   else this.returnMotorcycle()
@@ -756,16 +759,20 @@ export class Cycles {
    this.canRetryFuel()?ref('cycle.action.emergency-fuel',emergencyFuel):this.leg===2?
     [fixed('cycle.action.take'),fixed('cycle.action.insert'),ref('cycle.action.pump',{amount:160}),fixed('cycle.action.stop'),fixed('cycle.action.replace')][this.nozzle]:undefined
   this.hold=other?.key==='cycle.action.hold'
-  const id=JSON.stringify([revision(),innerWidth,innerHeight,this.note,label,other,r.cents,i?this.fuel.toFixed(2):Math.floor(this.charge)])
+  const airborne=this.airborne
+  const id=JSON.stringify([revision(),innerWidth,innerHeight,airborne,this.note,label,other,r.cents,i?this.fuel.toFixed(2):Math.floor(this.charge)])
   if(id===this.lastPanel)return
   this.lastPanel=id
+  this.panel.disabled=airborne
   this.extra.hidden=!other;this.extra.style.display=other?'block':'none'
   this.panel.style.maxWidth=innerWidth<760?'90vw':'48vw'
   const belowTitle=(document.getElementById('place')?.getBoundingClientRect().bottom??0)+12
   this.panel.style.top=innerWidth<760?'min(230px, 29vh)':Math.max(86,belowTitle)+'px'
   this.panel.style.whiteSpace='pre-wrap'
   const values={action:literal(phrase(label)),amount:r.cents}
-  const control=phrase(i?ref('cycle.panel.motor',{...values,fuel:this.fuel}):ref('cycle.panel.bike',{...values,charge:Math.floor(this.charge)/100}))
+  const charge=Math.floor(this.charge)/100
+  const control=phrase(airborne?ref('cycle.panel.airborne',{amount:r.cents,charge}):
+   i?ref('cycle.panel.motor',{...values,fuel:this.fuel}):ref('cycle.panel.bike',{...values,charge}))
   this.panel.textContent=this.note?phrase(ref('cycle.panel.status',{note:literal(phrase(this.note)),control:literal(control)})):control
   this.extra.style.top=(this.panel.offsetTop+this.panel.offsetHeight+8)+'px'
   this.extra.textContent=!other?'':this.hold?phrase(other):phrase(ref('cycle.panel.secondary',{action:literal(phrase(other))}))
