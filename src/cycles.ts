@@ -78,10 +78,14 @@ export class Cycles {
  hose=new T.Mesh(new T.BufferGeometry(),new T.MeshStandardMaterial({color:0x171b22}))
  end=new T.Vector3()
  saveTime=0
- save(){
-  const r=this.resident,d=this.city.data as CityState['data']&{cycles?:Journey}
-  d.cycles={delivered:this.delivered,inventory:r.inventory,licensed:r.licensed,lease:r.lease,elapsed:this.p.elapsed-r.started,debt:r.debt,
+ private journey():Journey{
+  const r=this.resident
+  return {delivered:this.delivered,inventory:r.inventory,licensed:r.licensed,lease:r.lease,elapsed:this.p.elapsed-r.started,debt:r.debt,
    fuel:this.fuel,charge:this.charge,leg:this.leg,guest:this.guest,met:this.met,hasHelmet:this.hasHelmet}
+ }
+ save(){
+  const d=this.city.data as CityState['data']&{cycles?:Journey}
+  d.cycles=this.journey()
   this.city.save();this.checkpoint()
  }
 
@@ -234,7 +238,14 @@ export class Cycles {
     const due=100+35*Math.ceil((this.p.elapsed-r.started)/60)
     const remaining=Math.max(0,due-r.cents)
     if(this.city.money){
-     if(!this.city.money.rental(due)){this.note=fixed('cycle.status.payment');return}
+     // The wallet checkpoints city data before act() saves the live journey.
+     const d=this.city.data as CityState['data']&{cycles?:Journey},previous=d.cycles,hadJourney='cycles' in d
+     d.cycles={...this.journey(),lease:false,debt:remaining}
+     if(!this.city.money.rental(due)){
+      if(hadJourney)d.cycles=previous
+      else delete d.cycles
+      this.note=fixed('cycle.status.payment');return
+     }
     }else r.cents=Math.max(0,r.cents-due)
     r.debt=remaining
     this.available=true;r.lease=this.helmet=false
