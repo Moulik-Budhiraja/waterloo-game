@@ -251,7 +251,8 @@ test('The low end of 1501 connects to both the vestibule and the elevated rear d
   assert.deepEqual(deckSteps(r,{area:[.25,304.998,19.216,315.304],step:.093}).hits,[])
   const {p,cam,scene,world}=walk([...front,...D([3.633,310.209],[3.646,312.696])])
   assert.ok(Math.abs(p.y-r.y+.524)<.015)
-  cam.place(-Math.PI/2+r.yaw,.153)
+  // From the low end the player is less than 30 cm from the control.
+  cam.place(-Math.PI/2+r.yaw,1.02)
   cam.tick(0,p,world,true)
   const life=new Life(),crowd={selected:[]}
   const point=life.offer(p,cam,scene,site,crowd)?.point
