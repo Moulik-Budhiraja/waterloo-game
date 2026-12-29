@@ -170,6 +170,25 @@ test('the hand stays on the pull through the first frames of a swing at 20 to 12
     f.close()
   }
 })
+test('a blocked shop pull stops assisting as soon as early recovery finishes',async t=>{
+  const f=await shop(.94),{p}=f,[leaf]=f.leaves
+  t.after(()=>f.close())
+  const [x,z]=leaf.point(.55,0,.22),start=p.elapsed
+  f.world.occupants.push({id:'stop',x,z,y:0,r:.065,h:.45})
+  let released
+  f.tap(leaf,46,()=>{
+    if(!released&&f.events.some(e=>e.event==='recovered')){
+      assert.ok(f.events.some(e=>e.event==='blocked'&&e.subject==='stop'))
+      assert.ok(p.elapsed-start<.70,'recovered before the normal retreat deadline')
+      // The player turns away after the door releases movement ownership.
+      p.heading+=.5
+      released=[p.x,p.z,p.heading]
+    }
+  })
+  assert.ok(released)
+  assert.deepEqual([p.x,p.z,p.heading],released)
+})
+
 test('one tap swings a single of any width clear of the student and leaves them facing the way in',async()=>{
   // Start on either side of the handle, which sits 0.125 m in from the edge.
   for(const width of [.94,1.06,1.14,1.28,1.45])for(const beside of [-.225,.1]){

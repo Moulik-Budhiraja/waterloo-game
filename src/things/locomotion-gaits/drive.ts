@@ -10,6 +10,29 @@ export function pad(x:number,y:number):[number,number]{
   const gain=Math.min(1,(r-.1)/.9)/r
   return [x*gain,-y*gain]
 }
+export function padReader(){
+  let selected:{index:number,id:string}|undefined,neutral=false
+  function reset(requireNeutral=true){selected=undefined;neutral=requireNeutral}
+  function sample(devices:readonly (Gamepad|null)[],override?:readonly number[]):[number,number]{
+    let axes=override
+    if(!axes){
+      const device=devices.find(g=>g?.connected&&g.mapping==='standard')
+      if(!device){
+        // Absence is not a centered stick, even if the same slot reconnects.
+        if(selected)reset()
+        return [0,0]
+      }
+      const {index,id}=device
+      if(selected&&(selected.index!==index||selected.id!==id))neutral=true
+      selected={index,id}
+      axes=device.axes
+    }
+    const v=pad(axes[0],axes[1])
+    if(!v[0]&&!v[1])neutral=false
+    return neutral?[0,0]:v
+  }
+  return {sample,reset}
+}
 function analogSpeed(m:number){
   // Pad rescaling and hypot can land a few ulps either side of a rim.
   // Return the authored speed directly: even endpoint interpolation can round down.

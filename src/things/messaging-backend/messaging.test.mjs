@@ -245,6 +245,35 @@ test('a directed group reply stays private when '+change,()=>trial(x=>{
   assert.equal(x.s.unread(C),1)
 },{grants:false}))
 
+test('handset keeps the 51st unread peer while public thread pages stay distinct and bounded',()=>trial(x=>{
+  x.access.place=()=>'Waterloo'
+  x.issue('send',{intent:'location'},'committed',A,B)
+  x.advance(1034);x.advance(1768)
+  const [oldest]=x.s.threads(A)
+  assert.equal(oldest.peer,B)
+  assert.equal(oldest.unread,1)
+  const peers=Array.from({length:50},(_,i)=>x.r.role('staff','contact-'+i,'Contact '+i,'shop'))
+  x.phone.sync()
+  x.radio(0)
+  for(const peer of peers){
+    x.exchange('trade',peer,A)
+    x.issue('send',{body:'Hello'},'committed',A,peer)
+  }
+  const page=x.s.threads(A)
+  assert.deepEqual(page.map(l=>l.peer),[...peers].reverse())
+  assert.deepEqual(x.s.threads(A,page.at(-1).id).map(l=>l.id),[oldest.id])
+  assert.deepEqual(x.s.threads(A,oldest.id),[])
+  const rows=x.s.conversationRows(A)
+  assert.deepEqual(rows.map(row=>row.peer),[...peers].reverse().concat(B))
+  assert.deepEqual(rows.at(-1),{peer:B,name:oldest.name,unread:1})
+  assert.equal(rows.reduce((n,row)=>n+row.unread,0),x.s.unread(A))
+  assert.deepEqual(x.s.conversationRows(peers[0]),[]) // Queued outgoing text is invisible to its destination.
+  x.exchange('block',A,B)
+  assert.equal(x.phone.contact(A,B),undefined)
+  assert.equal(x.s.conversationRows(A).at(-1).peer,B)
+  assert.equal(x.s.conversationRows(A).at(-1).unread,1)
+}))
+
 test('Older requires a visible message before the first line of a full page',()=>trial(x=>{
   const thread=pair(A,B)
   x.set({offline:true})
@@ -262,6 +291,43 @@ test('Older requires a visible message before the first line of a full page',()=
   // B is offline, so the earlier note is still undelivered and invisible to B.
   assert.deepEqual(x.s.history(B,thread,before),[])
   assert.equal(x.s.hasOlder(B,thread,before),false)
+}))
+
+test('local composer edits checkpoint only the current draft without advancing producer receipts',()=>trial(x=>{
+  const stamped=x.issue('draft',{body:'old draft'},'committed',A,B)
+  const before=x.s.save(),body='  First line\n'+'é'.repeat(500)+'\nLast line  '
+  const edit=(body,overrides={})=>x.s.editDraft({actor:A,to:B,body,expected:x.s.revision(),instant:x.clock.now().instant,...overrides}).status
+  for(let i=1;i<=body.length;i++)assert.equal(edit(body.slice(0,i)),'committed')
+  const saved=x.s.save()
+  assert.equal(saved.revision,before.revision+body.length)
+  assert.deepEqual(saved.receipts,before.receipts)
+  assert.deepEqual(saved.drafts,[{actor:A,to:B,body}])
+  assert.ok(accepts(JSON.parse(JSON.stringify(saved))))
+  x.reload()
+  assert.equal(x.s.draftText(A,B),body)
+  assert.equal(x.s.command('draft',stamped).status,'duplicate')
+  assert.equal(x.s.draftText(A,B),body)
+  assert.equal(edit(''),'committed')
+  x.reload()
+  assert.equal(x.s.draftText(A,B),'')
+  assert.deepEqual(x.s.save().receipts,before.receipts)
+  assert.equal(edit(body),'committed')
+  const sent=x.issue('send',{intent:'note',body},'committed',A,B)
+  assert.equal(x.s.draftText(A,B),undefined)
+  assert.equal(x.s.save().receipts.length,before.receipts.length+1)
+  x.reload()
+  assert.equal(x.s.send(sent).status,'duplicate')
+  assert.equal(x.s.draftText(A,B),undefined)
+}))
+
+test('local composer rejects unavailable destinations, other actors and stale edits without mutation',()=>trial(x=>{
+  const edit={actor:A,to:B,body:'private',expected:x.s.revision(),instant:x.clock.now().instant}
+  assert.equal(x.s.editDraft(edit).status,'committed')
+  const before=x.s.save(),current={...edit,body:'',expected:before.revision}
+  assert.equal(x.s.editDraft({...current,to:'unknown-contact'}).status,'unavailable')
+  assert.equal(x.s.editDraft({...current,actor:B,to:A}).status,'unavailable')
+  assert.equal(x.s.editDraft({...current,expected:edit.expected}).status,'stale')
+  assert.deepEqual(x.s.save(),before)
 }))
 
 test('Where are you? preserves a private draft until the player sends the typed note',()=>trial(x=>{
@@ -447,7 +513,7 @@ for(const [question,label,intent] of [['invite','Accept invitation','yes'],['inv
     t.after(()=>{for(const key of Object.keys(browser))delete globalThis[key]})
     const body={isConnected:true,append(){},closest:()=>null}
     const city={open:true,close(){},devices:{a:{},client:'Phone'},state:{data:{}},notify:n=>notices.push(n),
-      panel:{querySelector:()=>body,getBoundingClientRect:()=>({top:0,bottom:100})},show(_title,_text,choices){buttons=choices}}
+      panel:{querySelector:()=>body,querySelectorAll:()=>[],getBoundingClientRect:()=>({top:0,bottom:100})},show(_title,_text,choices){buttons=choices}}
     links.set(city,{homes:{s:{},actors:[]}})
     x.r.alias(9000000001,B)
     const services={'game-clock':x.clock,'resident-model':x.r,'phone-network-and-numbers':x.phone,relationships:x.social,

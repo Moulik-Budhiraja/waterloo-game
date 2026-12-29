@@ -1,4 +1,5 @@
 import {travel} from './travel.ts'
+import {conversationView,threadView,type ListPosition,type ReadingPosition} from './thread-view.ts'
 import {arrived,type Point,type Terms,type Decision} from './plans.ts'
 import {liveSources} from './live.ts'
 import {bindNews,type News} from './gossip.ts'
@@ -88,38 +89,51 @@ export default {
       if(exposing!==undefined&&n.type==='read'&&n.message===exposing)return
       dirty=true
     }))
-    function show(title:Line,text:Line,buttons:Button[],redraw?:()=>void){
+    function show(title:Line,text:Line,buttons:Button[]){
       stopWatching?.()
       if(!active()){city.close();return}
       city.show(title,text,buttons)
       foreground=panel.querySelector('p')??undefined
-      refresh=redraw;dirty=false
+      refresh=undefined;dirty=false
     }
-    function open(){
+    function canRefresh(){
+      // show() focuses the phone. Defer while another surface owns focus.
+      const focused=document.activeElement
+      return !focused||focused===document.body||panel.contains(focused)
+    }
+    function open(){list()}
+    function list(position?:ListPosition){
       if(!active()){city.notify(words('messaging-backend.notice.conversations-unavailable'));return}
       if(s.openApp(a))return
       const rows=new Map<string,Reference>()
       const contact=(name:string)=>ref('messaging-backend.message.body',{body:literal(name)})
-      for(const l of s.threads(a))rows.set(l.peer,l.unread?
+      for(const l of s.conversationRows(a))rows.set(l.peer,l.unread?
         ref('messaging-backend.contacts.new',{name:literal(l.name),count:l.unread}):contact(l.name))
       for(const g of s.groups(a))if(g.joined&&!rows.has(g.key))rows.set(g.key,contact(g.name))
       for(const p of phone.contacts(a))if(!rows.has(p.id))
         rows.set(p.id,p.name?contact(p.name):words('messaging-backend.contacts.unnamed'))
-      const buttons:Button[]=[...rows].map(([to,name])=>option(name,()=>thread(to)))
-      for(const g of s.groups(a))if(!g.joined)buttons.push(option(ref('messaging-backend.choice.join',{name:literal(g.name)}),()=>{
+      const buttons:Button[]=[],keys:string[]=[]
+      function add(key:string,button:Button){keys.push(key);buttons.push(button)}
+      for(const [to,name] of rows)add('thread/'+to,option(name,()=>thread(to)))
+      for(const g of s.groups(a))if(!g.joined)add('join/'+g.key,option(ref('messaging-backend.choice.join',{name:literal(g.name)}),()=>{
         if(act(g.key,'join',{})?.status==='committed')thread(g.key)
         else open()
       }))
-      buttons.push(option(words('phone.home.back'),()=>devices.inbox()))
-      show(words('messaging-backend.page.conversations'),rows.size?words('messaging-backend.dialogue.choose-a-contact'):words('messaging-backend.dialogue.trade-numbers-to-start-a-conversation'),buttons,open)
+      add('back',option(words('phone.home.back'),()=>devices.inbox()))
+      show(words('messaging-backend.page.conversations'),rows.size?words('messaging-backend.dialogue.choose-a-contact'):words('messaging-backend.dialogue.trade-numbers-to-start-a-conversation'),buttons)
+      if(!foreground?.isConnected)return
+      const view=conversationView(panel,foreground.closest<HTMLElement>('.ui-pages')??panel,keys)
+      if(position)view.restore(position)
+      refresh=()=>{if(canRefresh())list(view.capture())}
     }
     function act(to:string,op:Parameters<typeof s.command>[0]|'join'|'leave',fields:Partial<Command>){
       if(!active()||!city.open||!foreground?.isConnected)return
+      if(op==='draft')return s.editDraft({actor:a,to,body:fields.body??'',expected:s.revision(),instant:clock.now().instant})
       const serial=s.serial(producer)+1
       const c={actor:a,to,producer,event:producer+serial,serial,expected:s.revision(),instant:clock.now().instant,...fields}
       return op==='join'||op==='leave'?s[op](c):s.command(op,c)
     }
-    function compose(to:string,parent?:number){
+    function compose(to:string,before:number|null,parent?:number){
       const input=document.createElement('textarea')
       bindLines(input,words('city.dialog.message'),'aria-label')
       input.value=s.draftText(a,to)??''
@@ -139,22 +153,24 @@ export default {
           bindLines(notice,words('messaging-backend.notice.could-not-send-this-message'))
           notice.scrollIntoView({block:'nearest'})
         }
-      }),option(words('phone.home.back'),()=>thread(to))])
+      }),option(words('phone.home.back'),()=>thread(to,before))])
       foreground?.append(input,notice);input.focus()
     }
-    function thread(to:string,before:number|null=null){
+    function thread(to:string,before:number|null=null,position?:ReadingPosition){
       if(!active()){city.close();return}
       const group=s.groups(a).find(g=>g.key===to&&g.joined)
       const entry=group?undefined:phone.contact(a,to),name=group?.name??entry?.name??r.known(a,to)?.name
       const contact=()=>literal(name??copy('messaging-backend.contacts.former'))
       const conversationKey=group?to:pair(a,to)
       const lines=s.history(a,conversationKey,before)
-      const buttons:Button[]=[]
+      const buttons:Button[]=[],keys:string[]=[]
+      function add(key:string,button:Button){keys.push(key);buttons.push(button)}
       const send=(intent:'preference'|'location'|'collection')=>{act(to,'send',{intent});thread(to)}
       if(entry||group?.post){
-        if(collection(to,a,clock.now().instant))buttons.push(option(words('messaging-backend.choice.where-should-i-pick-up-the-books'),()=>send('collection')))
+        if(collection(to,a,clock.now().instant))add('collection',option(words('messaging-backend.choice.where-should-i-pick-up-the-books'),()=>send('collection')))
         const q=[...lines].reverse().find(l=>s.choices(a,l.id).length)
-        const planButton=(label:Reference,fields:Partial<Command>)=>buttons.push(
+        const planButton=(label:Reference,fields:Partial<Command>)=>add(
+          JSON.stringify(['plan',fields.plan,fields.guest,fields.decision]),
           option(label,()=>{
             if(act(to,'send',fields)?.status!=='committed')city.notify(words('messaging-backend.notice.could-not-send-this-message'))
             thread(to)
@@ -173,9 +189,9 @@ export default {
             span.scrollIntoView({block:'center'})
             expose()
           }
-          const reply=(label:Reference,fields:Pick<Command,'intent'|'decision'>)=>buttons.push(option(label,()=>{
+          const reply=(label:Reference,fields:Pick<Command,'intent'|'decision'>)=>add((fields.decision??fields.intent)+'/'+q.id,option(label,()=>{
             if(q.read===undefined)return reveal('unread')
-            if(fields.intent==='answer')return compose(to,q.id)
+            if(fields.intent==='answer')return compose(to,before,q.id)
             if(act(to,'respond',{...fields,parent:q.id})?.status==='committed')thread(to)
             else reveal('failed')
           }))
@@ -208,22 +224,22 @@ export default {
             sendChange('withdraw')
           }
         }
-        if(group?.kind==='match')buttons.push(option(words('messaging-backend.choice.favourites'),()=>send('preference')))
-        if(entry)buttons.push(option(words('messaging-backend.choice.where-are-you'),()=>send('location')))
-        buttons.push(option(words('city.dialog.text'),()=>compose(to)))
+        if(group?.kind==='match')add('preference',option(words('messaging-backend.choice.favourites'),()=>send('preference')))
+        if(entry)add('location',option(words('messaging-backend.choice.where-are-you'),()=>send('location')))
+        add('text',option(words('city.dialog.text'),()=>compose(to,before)))
         const offer=meeting()
         if(group?.kind!=='match'&&offer&&!lines.some(l=>l.plan?.hold||l.plan?.seats.some(v=>v.status==='booked')))
           planButton(words(group?'messaging-backend.choice.invite-group':'messaging-backend.choice.invite'),{offer})
       }
-      for(const l of lines)if(l.status==='queued')buttons.push(option(ref('messaging-backend.thread.cancel',{body:literal(l.body)}),()=>{act(to,'cancel',{message:l.id});thread(to)}))
-      if(lines.length===50&&s.hasOlder(a,conversationKey,lines[0].id))buttons.push(option(words('messaging-backend.choice.older'),()=>thread(to,lines[0].id)))
-      if(before)buttons.push(option(words('messaging-backend.choice.newest'),()=>thread(to)))
-      if(group)buttons.push(option(ref('messaging-backend.choice.leave',{name:literal(group.name)}),()=>{
+      for(const l of lines)if(l.status==='queued')add('cancel/'+l.id,option(ref('messaging-backend.thread.cancel',{body:literal(l.body)}),()=>{act(to,'cancel',{message:l.id});thread(to)}))
+      if(lines.length===50&&s.hasOlder(a,conversationKey,lines[0].id))add('older',option(words('messaging-backend.choice.older'),()=>thread(to,lines[0].id)))
+      if(before)add('newest',option(words('messaging-backend.choice.newest'),()=>thread(to)))
+      if(group)add('leave',option(ref('messaging-backend.choice.leave',{name:literal(group.name)}),()=>{
         if(group.kind==='match')s.unmatch(a,to)
         else act(to,'leave',{})
         open()
       }))
-      buttons.push(option(words('phone.home.back'),open))
+      add('back',option(words('phone.home.back'),open))
       const text=lines.map(l=>{
         const time=clock.at(l.created).minuteOfDay,p=l.plan,body=literal(l.body)
         if(l.from===a&&!p&&l.current!==false)return ref('messaging-backend.thread.outgoing',{time,body,status:l.status})
@@ -246,9 +262,9 @@ export default {
         if(l.from===a)parts.push(ref('messaging-backend.thread.delivery',{status:l.status}))
         return parts
       })
-      show(name??words('messaging-backend.contacts.former'),lines.length?'':words('messaging-backend.dialogue.no-texts-yet'),buttons,()=>thread(to,before))
+      show(name??words('messaging-backend.contacts.former'),lines.length?'':words('messaging-backend.dialogue.no-texts-yet'),buttons)
       const body=foreground
-      if(!body?.isConnected||!lines.length)return
+      if(!body?.isConnected)return
       const viewport=body.closest<HTMLElement>('.ui-pages')??panel
       const spans=text.map((value,i)=>{
         const span=document.createElement('span')
@@ -276,6 +292,12 @@ export default {
           }
         }
       }
+      const view=threadView(panel,viewport,keys,lines,spans)
+      refresh=()=>{if(canRefresh())thread(to,before,view.capture())}
+      if(position)view.restore(position)
+      else if(spans.length&&spans.at(-1)!.getBoundingClientRect().bottom>viewport.getBoundingClientRect().bottom)
+        viewport.scrollTop=viewport.scrollHeight
+      if(!lines.length)return
       if(viewport!==panel)viewport.onscroll=expose
       const observer=new ResizeObserver(()=>{
         if(foreground!==body)return
@@ -288,8 +310,6 @@ export default {
         stopWatching=undefined
       }
       observer.observe(viewport)
-      if(spans.at(-1)!.getBoundingClientRect().bottom>viewport.getBoundingClientRect().bottom)
-        viewport.scrollTop=viewport.scrollHeight
       expose()
     }
     let release=()=>{}
