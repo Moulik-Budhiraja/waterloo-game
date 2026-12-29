@@ -1,7 +1,7 @@
 import {boards} from './things/sit-anywhere/bench.ts'
 import {edited} from './things/traversal-markup/bridge.ts'
 import * as T from 'three'
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {loadCold} from './things/level-of-detail/cold.ts'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {PAINT,STEEL,WOOD,PLASTER} from './mesh.ts'
 import {local,type Pt} from './geo.ts'
@@ -219,7 +219,7 @@ export class ArtsFurniture{
     return copy
   }
   async load(url='/assets/'+asset){
-    const {scene}=await new GLTFLoader().loadAsync(url)
+    const {scene}=await loadCold(url)
     this.adopt(scene)
     return scene
   }
