@@ -21,14 +21,29 @@ const compass=['n','ne','e','se','s','sw','w','nw'] as const
 // These fields are used before the first frame, including a carried delivery.
 function readHousehold(value:unknown):Save|undefined{
   const s=value as Save
+  // Ivo starts one waypoint back from his porch. On the return leg his
+  // current target is also recorded as the next delivery waypoint.
+  if(s&&typeof s==='object'&&s.target===undefined)s.target=s.phase==='primary'?s.next:path.length-2
   const point=(p:Point)=>Number.isFinite(p?.x)&&Number.isFinite(p?.z)
   if(!Number.isSafeInteger(s?.date)||!Number.isSafeInteger(s.revision)||!Number.isFinite(s.time)||
     !['planned','offered','agreed','carrying','retry','primary','delivered','thanked'].includes(s.phase)||
     !s.money||typeof s.money!=='object'||Array.isArray(s.money)||typeof s.owner?.books!=='string'||
-    !['p0003','p0001','player','porch'].includes(s.inventory?.books)||
     !point(s.position)||!point(s.ivo)||s.ground!=null&&!point(s.ground)||
     !Number.isInteger(s.next)||s.next<0||s.next>path.length||
     !Number.isInteger(s.target)||s.target<0||s.target>=path.length)return
+  // A carried box has exactly one possible handler. For a completed
+  // delivery the receipt identifies who put it on the porch.
+  const finished=s.phase==='delivered'||s.phase==='thanked'
+  const holder=finished?'porch':s.phase==='carrying'?'player':s.phase==='primary'?'p0001':'p0003'
+  if(s.inventory?.books!==holder)return
+  if(finished){
+    if(!s.receipt||!['player','p0001'].includes(s.receipt.helper)||!Number.isFinite(s.receipt.when)||
+      s.phase==='thanked'&&s.receipt.helper!=='player')return
+  }else if(s.receipt!=null)return
+  const handler=finished?s.receipt!.helper:s.phase==='carrying'?'player':
+    s.phase==='primary'||s.phase==='retry'?'p0001':''
+  if(s.handler===undefined)s.handler=handler
+  if(s.handler!==handler)return
   return s
 }
 
@@ -387,7 +402,7 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
     }
   }
   return {
-      guard,
+      guard,ownsSave:progress.current,get savedHome(){return progress.raw},
       loseGrip(x:number,z:number,yaw:number){
         if(s.phase!=='carrying')return
         motion=undefined;s.phase='agreed';s.inventory.books='p0003';s.handler=''

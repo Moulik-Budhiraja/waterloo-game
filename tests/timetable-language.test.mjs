@@ -6,9 +6,9 @@ import {messages} from '../src/things/localized-text-system/messages.ts'
 import {renderCatalogue} from '../tools/things/localized-text-system/branches.mjs'
 
 const morning=Date.UTC(2026,11,31,10,5)/60000
-function timetable(learning){
+function timetable(learning,life={}){
   const workers=['p0161','p0269'].map(id=>({id,duty:'student'}))
-  const city={state:{data:{learning},save(){}},workers,life:{},workDay:()=>Math.floor(morning/1440),clock:()=>605,
+  const city={state:{data:{learning},save(){}},workers,life,workDay:()=>Math.floor(morning/1440),clock:()=>605,
     show(title,lines,choices){city.page={title,lines,choices}}}
   new Learning(city,{}).page()
   return city
@@ -38,17 +38,30 @@ test('Davis due dates and holds change language without reopening the timetable'
   const term=enrol(morning)
   circulate(term)
   const status=()=>timetable(term).page.lines.at(-1)
-  assert.equal(read(status()),'Dans le sac · À rendre le 2027-01-01 à 10:05')
+  assert.equal(read(status()),'Emprunt en cours · À rendre le 2027-01-01 à 10:05')
   advance(term,morning+1441)
   const overdue=status()
-  assert.equal(read(overdue),'Dans le sac · En retard depuis le 2027-01-01 à 10:05 · Isabel attend')
-  assert.equal(read(overdue,'en-CA'),'In bag · Overdue 2027-01-01 10:05 · Isabel waiting')
+  assert.equal(read(overdue),'Emprunt en cours · En retard depuis le 2027-01-01 à 10:05 · Isabel attend')
+  assert.equal(read(overdue,'en-CA'),'On loan to you · Overdue 2027-01-01 10:05 · Isabel waiting')
   circulate(term)
   assert.equal(read(status()),'Isabel · Retour prévu le 2027-01-02 à 10:06')
   circulate(term)
   assert.match(read(status()),/Réservation en attente/)
   advance(term,term.due)
   assert.equal(read(status()),'À retirer au plus tard le 2027-01-09 à 10:06')
+})
+
+test('dropping the pack does not change the loan or claim the book is in the bag',()=>{
+  const term=enrol(morning)
+  circulate(term)
+  const life={hasCourseCopy:()=>false}
+  const status=()=>timetable(term,life).page.lines.at(-1)
+  assert.equal(read(status(),'en-CA'),'On loan to you · Due 2027-01-01 10:05')
+  advance(term,morning+120)
+  assert.equal(read(status(),'en-CA'),'On loan to you · Due 2027-01-01 10:05 · Isabel waiting')
+  assert.equal(read(status()),'Emprunt en cours · À rendre le 2027-01-01 à 10:05 · Isabel attend')
+  advance(term,term.due+1)
+  assert.equal(read(status()),'Emprunt en cours · En retard depuis le 2027-01-01 à 10:05 · Isabel attend')
 })
 
 test('the course, study call, quiz and assigned reading have no English fallback',()=>{

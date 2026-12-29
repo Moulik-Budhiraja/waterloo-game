@@ -17,7 +17,7 @@ export interface Participant<T>{
   commit(draft:T):void
   restore(snapshot:T):void
 }
-export type Journal={id:number,city:Partial<import('../../city-state.ts').Save>,home:import('../../household.ts').Save}
+export type Journal={id:number,priorHome?:string|null,city:Partial<import('../../city-state.ts').Save>,home:import('../../household.ts').Save}
 type Saved={dutyStart?:number,journal?:Journal,cursor:number,residual:number,revision:number,selection:'live'|'manual',version:string,
   pending:Event[],receipts:[string,string,Receipt][],retired:[string,number][],transaction:number,once:[string,Rules['once']][]}
 export function accepts(value:unknown){
@@ -29,6 +29,7 @@ export function accepts(value:unknown){
     if(s.journal){
       const j=s.journal
       integer(j.id,1,s.transaction)
+      if(j.priorHome!=null&&typeof j.priorHome!=='string')return false
       if(j.city.clockTransaction!==j.id||j.home.clockTransaction!==j.id||
         !Number.isSafeInteger(j.home.date)||!Number.isFinite(j.home.time)||!Array.isArray(j.city.history)||
         !Number.isFinite(j.city.cash)||!j.city.people)return false

@@ -1,5 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {registerHooks} from 'node:module'
+import {CityState} from '../src/city-state.ts'
+import {bindLines,refreshPage} from '../src/things/localized-text-system/city.ts'
 import {Devices} from '../src/device-services.ts'
 import {resolve} from '../src/things/localized-text-system/index.ts'
 
@@ -95,4 +98,46 @@ test('a seller explains shortfalls and phone pairing requirements in French',t=>
   devices.a.revoked=false
   offer()
   assert.match(city.reply,/Approche-toi/)
+})
+
+test('open IST and seller replies change language and screen reader pronunciation with the panel',async t=>{
+  const hook=registerHooks({load(url,context,next){
+    if(url.endsWith('.css'))return {format:'module',source:'',shortCircuit:true}
+    return next(url,context)
+  }})
+  const {Connections}=await import('../src/connections.ts').finally(()=>hook.deregister())
+  globalThis.HTMLButtonElement=class{}
+  globalThis.document={documentElement:{lang:'fr-CA'},createTextNode:textContent=>({textContent}),createElement:()=>({})}
+  t.after(()=>{delete globalThis.document;delete globalThis.HTMLButtonElement})
+  const body={dataset:{},querySelector(){},replaceChildren(...parts){this.text=parts.map(p=>p.textContent).join('')}}
+  const panel={hidden:false,dataset:{},querySelectorAll:()=>[body],querySelector(){}}
+  const staff={id:100065,x:-2.441,z:37.668,y:6.788}
+  const city=Object.assign(Object.create(Connections.prototype),{
+    state:new CityState({getItem:()=>null,setItem(){}}),panel,p:{...staff},near:()=>true,facing:()=>true,
+    clock:()=>480,crowd:{hold:staff.id,selected:[staff],encounters:{active:new Map()}},drive:{},life:{},
+    show(title,lines,choices){this.choices=choices;bindLines(body,lines)}
+  })
+  const devices=city.devices=Object.assign(Object.create(Devices.prototype),{city,day:()=>1})
+  devices.a.revoked=true
+  const choices=[]
+  devices.conversation(staff,choices)
+  choices[0][1]()
+  assert.match(body.text,/Horaire du comptoir IST/)
+  assert.equal(body.lang,'fr-CA')
+  document.documentElement.lang='en-CA'
+  refreshPage(panel)
+  assert.match(body.text,/IST hours · Weekdays 9:00/)
+  assert.equal(body.lang,'en-CA')
+  devices.a.revoked=false
+  devices.a.offers.basic={seller:staff,amount:18,version:1}
+  const offers=[]
+  devices.conversation(staff,offers)
+  offers[0][1]()
+  city.state.data.cash=17.99
+  city.choices[0][1]()
+  assert.match(body.text,/You’re \$0\.01 short/)
+  document.documentElement.lang='fr-CA'
+  refreshPage(panel)
+  assert.equal(body.lang,'fr-CA')
+  assert.match(body.text,/Il te manque 0,01\s+\$/)
 })

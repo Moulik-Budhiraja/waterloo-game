@@ -66,8 +66,12 @@ const key='oak.care.1'
 function readCare(value:unknown){
  // The first oak.care.1 records predate the spare lead fitting animation.
  const defaults=household(),raw=value as typeof defaults
- if(!Number.isSafeInteger(raw?.index)||!raw.pets||!raw.people||!raw.inventory||!raw.money)return
+ if(!Number.isSafeInteger(raw?.index)||!raw.pets||!raw.phase)return
  const s={...defaults,...raw}
+ if(!s.money||typeof s.money!=='object'||Array.isArray(s.money))return
+ s.money={...defaults.money,...s.money}
+ if(!s.inventory||typeof s.inventory!=='object'||Array.isArray(s.inventory))return
+ s.inventory={...defaults.inventory,...s.inventory}
  if(!dogs[s.index]||!Number.isSafeInteger(s.revision)||
     !['taking','finishing','exercise','hungry','idle','talk','accepted','waiting','walking','pending',
       'covered','missing','held','transit','secured','returned','watered','closed'].includes(s.phase)||
@@ -77,8 +81,7 @@ function readCare(value:unknown){
     ![s.time,s.t,s.mina,s.started,s.reach,s.release,s.fit,s.lost,s.calm,s.heldAt,s.returnAt,
       s.people?.Mina?.trust,s.people?.Mina?.study,s.people?.Jules?.shopping,s.people?.Jules?.meal,s.money?.grocer].every(Number.isFinite)||
     !Number.isSafeInteger(s.repairFor)||!dogs[s.repairFor]||
-    !s.inventory||!Object.values(s.inventory).every(n=>Number.isSafeInteger(n)&&n>=0&&n<=dogs.length)||
-    !Object.keys(defaults.inventory).every(k=>Object.hasOwn(s.inventory,k))||
+    !Object.values(s.inventory).every(n=>Number.isSafeInteger(n)&&n>=0&&n<=dogs.length)||
     s.end!==undefined&&(!Array.isArray(s.end)||s.end.length!==3||!s.end.every(Number.isFinite)))return
  return s
 }
@@ -91,6 +94,7 @@ export class PetWalk{
  slots:ReturnType<typeof dogSlot>[]=[]
  contact=false
  city?:import('./city-state.ts').CityState
+ notify?:(text:Reference)=>void
  headingBefore=0
  open=false
  lastSave=0
@@ -119,10 +123,45 @@ export class PetWalk{
   }
  }
  property?:()=>boolean
+ private warning?:string
+ private warn(){
+  const key=this.progress.conflict?'pet-walk.notice.save-conflict':'pet-walk.notice.save-failed'
+  if(this.warning!==key&&this.notify){this.warning=key;this.notify(words(key))}
+ }
+ private current(){
+  if(!this.progress||this.progress.current())return true
+  this.warn()
+  return false
+ }
  save(){
-  if(this.city?.money&&!this.city.money.flush())return
+  const s=this.s
+  this.progress??=localProgress(key,readCare)
+  if(this.progress.raw===null&&s.phase==='idle'&&!s.revision)return
+  // Back off after a failed attempt too. A changed revision still saves immediately.
+  this.lastSave=s.time
+  if(!this.current())return
+  if(this.city?.money&&!this.city.money.flush()){this.warn();return}
   this.property?.()
-  if(this.progress.save(this.s))this.lastSave=this.s.time
+  if(this.progress.save(s))this.warning=undefined
+  else this.warn()
+ }
+ restoreGroceries(){
+  const s=this.s,city=this.city
+  if(!city||!s.missed||s.repair||s.inventory.groceries)return
+  // The wallet can checkpoint before care. Match the original promise even
+  // when the automatic walk has finished and the grocery offer has gone.
+  const receipt='oak/groceries/'+s.index+'/'+s.started
+  const money=city.money
+  const paid='groceryReceipt' in city.data&&city.data.groceryReceipt===receipt||
+   money&&'charged' in money&&typeof money.charged==='function'&&money.charged(receipt)
+  if(!paid||!this.current())return
+  // Replay just the local care command with the pre-payment balance. The
+  // wallet already contains the debit and must never receive another post.
+  s.money.player=Math.round(city.data.cash*100)+650
+  if(command(s,'groceries',s.revision)){
+   Object.assign(s.money,{groceryReceipt:receipt})
+   this.save()
+  }
  }
  leave(){
   if(this.s.phase==='taking'){this.s.phase='waiting';this.s.reach=0;this.s.revision++}
@@ -152,6 +191,13 @@ export class PetWalk{
  permitted=()=>true
  private available(){return this.crowd.dogs?.available?.(profile(this.s).name)!==false}
  offer(p:Walker){
+  const option=this.choiceAt(p)
+  if(!option||option.pet==='call')return option
+  // Check the slot at activation, since another tab can save while a
+  // prompt is on screen. Include timers and positions, not just revision.
+  return {...option,perform:()=>{if(this.current())option.perform()}}
+ }
+ private choiceAt(p:Walker){
   if(!this.permitted()||!this.available())return
   const s=this.s,d=profile(s),home=this.visible(p,0),at=this.visible(p,s.t,true),rev=s.revision
   const choice=(id:string,text:Reference)=>({text,label:english(text),pet:id,revision:rev,perform:()=>{if(!this.permitted()||!this.available())return;if(this.city)s.money.player=Math.round(this.city.data.cash*100)
