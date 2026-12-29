@@ -43,10 +43,13 @@ export function intersects(p:Point,q:Point,w:Barrier){
     const t=((a-x)*(d-b)-(b-z)*(c-a))/det,s=((a-x)*(v-z)-(b-z)*(u-x))/det
     if(t>=0&&t<=1&&s>=0&&s<=1)return true
   }
+  // Allow for subtraction and projection roundoff at the segment coordinates.
+  const scale=Math.max(Math.abs(x),Math.abs(z),Math.abs(u),Math.abs(v),Math.abs(a),Math.abs(b),Math.abs(c),Math.abs(d))
+  const radiusSq=(w.r+4*Number.EPSILON*scale)**2
   function close(px:number,pz:number,x:number,z:number,u:number,v:number){
     const dx=u-x,dz=v-z
     const t=Math.max(0,Math.min(1,((px-x)*dx+(pz-z)*dz)/(dx*dx+dz*dz||1)))
-    return (px-x-t*dx)**2+(pz-z-t*dz)**2<=w.r*w.r
+    return (px-x-t*dx)**2+(pz-z-t*dz)**2<=radiusSq
   }
   return close(x,z,a,b,c,d)||close(u,v,a,b,c,d)||close(a,b,x,z,u,v)||close(c,d,x,z,u,v)
 }
