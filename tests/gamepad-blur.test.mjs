@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
 import {createActivity} from '../src/things/player-activity-state/index.ts'
 import {registerOwners} from '../src/things/player-activity-state/live.ts'
-import {pad} from '../src/things/locomotion-gaits/drive.ts'
+import {padReader} from '../src/things/locomotion-gaits/drive.ts'
 
 const inputURL=new URL('../src/input.ts',import.meta.url).href
 const hooks=registerHooks({resolve(specifier,context,next){
@@ -12,8 +12,10 @@ const hooks=registerHooks({resolve(specifier,context,next){
 }})
 const {Controls}=await import(inputURL).finally(()=>hooks.deregister())
 
+const device=(index,id,x,y)=>({index,id,connected:true,mapping:'standard',axes:[x,y]})
+
 function fixture(t,hasFocus){
-  let neutral=false
+  const reader=padReader()
   const node=()=>Object.assign(new EventTarget(),{after(){},firstElementChild:{style:{}},classList:{toggle(){}}})
   const browser={window:new EventTarget(),document:Object.assign(new EventTarget(),{hidden:false,hasFocus,createElement:node})}
   Object.assign(globalThis,browser)
@@ -22,17 +24,36 @@ function fixture(t,hasFocus){
   const controls=new Controls(cam,()=>controls.blocked||!controls.permits('look'),()=>{},()=>{})
   controls.activity=createActivity(()=>controls.clear())
   registerOwners(controls.activity)
-  // Mirror the gait binding for a connected standard pad that keeps reporting axes.
-  controls.padReset=()=>{neutral=true}
+  controls.padReset=reader.reset
   return axis=>{
-    controls.pad=()=>{
-      const v=pad(0,axis)
-      if(!v[0]&&!v[1])neutral=false
-      return neutral?[0,0]:v
-    }
+    controls.pad=()=>reader.sample([device(0,'A',0,axis)])
     return controls.tick(1/60,cam).forward
   }
 }
+
+test('first connection and fresh snapshots of a held controller keep moving',()=>{
+  const {sample}=padReader()
+  assert.deepEqual(sample([null]),[0,0])
+  for(let i=0;i<3;i++)assert.deepEqual(sample([device(0,'A',0,-1),device(1,'B',1,0)]),[0,1])
+})
+
+test('a deflected second pad taking over must center even when both ids match',()=>{
+  const {sample}=padReader(),a=device(0,'same',0,-1),b=device(1,'same',0,1)
+  assert.deepEqual(sample([a,b]),[0,1])
+  assert.deepEqual(sample([{...a,connected:false},b]),[0,0])
+  assert.deepEqual(sample([null,b]),[0,0])
+  assert.deepEqual(sample([null,device(1,'same',.05,0)]),[0,0])
+  assert.deepEqual(sample([null,b]),[0,-1])
+})
+
+for(const gap of [false,true])test(gap?'same pad reconnecting after loss needs neutral':'different id replacing a pad in the same slot needs neutral',()=>{
+  const {sample}=padReader(),id=gap?'A':'B',held=device(0,id,0,-1)
+  assert.deepEqual(sample([device(0,'A',0,-1)]),[0,1])
+  if(gap)assert.deepEqual(sample([null]),[0,0])
+  assert.deepEqual(sample([held]),[0,0])
+  assert.deepEqual(sample([device(0,id,0,0)]),[0,0])
+  assert.deepEqual(sample([held]),[0,1])
+})
 
 for(const restored of [false,true])test(`visible unfocused ${restored?'pageshow':'startup'} ignores the pad without a blur event`,t=>{
   let focused=restored

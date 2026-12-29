@@ -4,7 +4,7 @@ import type {Walker,Input} from '../../physics.ts'
 import {loadLevel,readAsset} from '../asset-pipeline/index.ts'
 import type {PlayerController,MotionEvent} from '../player-controller/controller.ts'
 import {library} from './clips.ts'
-import {demand,pad} from './drive.ts'
+import {demand,padReader} from './drive.ts'
 import {bearing,smooth,span,turn,weights} from './steering.ts'
 import {wrap} from '../../geo.ts'
 import type {TouchLayout} from '../touch-hud-layout/thing.ts'
@@ -124,15 +124,10 @@ function binding(ctx:Context,controller:PlayerController,clips:ReturnType<typeof
     readers.set(id,reader)
     return ()=>{if(readers.get(id)===reader)readers.delete(id)}
   }
-  let neutral=false,hardware:[number,number]|undefined
-  controls.padReset=()=>{held=false;aimOwner=undefined;release=0;neutral=true;hardware=undefined}
-  controls.pad=()=>{
-    const device=hardware?undefined:Array.from(navigator.getGamepads?.()??[]).find(g=>g?.connected&&g.mapping==='standard')
-    const axes=hardware??device?.axes
-    const v=axes?pad(axes[0],axes[1]):[0,0] as [number,number]
-    if(axes&&!v[0]&&!v[1])neutral=false
-    return neutral?[0,0]:v
-  }
+  const gamepad=padReader()
+  let hardware:[number,number]|undefined
+  controls.padReset=()=>{held=false;aimOwner=undefined;release=0;gamepad.reset();hardware=undefined}
+  controls.pad=()=>gamepad.sample(hardware?[]:navigator.getGamepads?.()??[],hardware)
   let steps=new Steps(clips),generation=controller.generation,enabled=true,active=true
   const install=()=>controller.bindGaits('locomotion-gaits',{walk:1.4,run:5.8,walkSpan:1.54,runSpan:4.06,
     target,stride:(v,m,h)=>preview?2*preview.going*(double?2:1):span(v,weights(m.x,m.z,h)[0],clips.profile(v).span)})
@@ -235,7 +230,7 @@ function binding(ctx:Context,controller:PlayerController,clips:ReturnType<typeof
   })
   const reset=()=>{
     preview=committed=undefined;pending=double=false
-    controls.clear();neutral=false;markers.length=trace.length=0;last=undefined
+    controls.clear();gamepad.reset(false);markers.length=trace.length=0;last=undefined
     steps=new Steps(clips);generation=controller.generation;active=true
     avatar.feet.reset();avatar.pose(p,()=>p.y)
   }
