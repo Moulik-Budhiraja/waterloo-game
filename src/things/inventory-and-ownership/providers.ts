@@ -179,6 +179,14 @@ export function adapters(s:Inventory,minute:()=>number,resolve=(ns:string,n:stri
     if(bought)project(changes,'motorcycle-key',player,{...profiles.key,credentials:[{lock:'plaza-motorcycle',version:1,uses:['drive']}]},carry(player,'pocket1'))
     return commit(changes,'plaza')&&(!d.supply||stock(d.supply))&&(!d.picnic||picnic(d.picnic))&&fleet(d.fleet??initial())
   }
+  function restoreLaundry(shirt:import('../../fold.ts').Load,duration:number){
+    const saved=s.get(itemId('laundry',shirt.id,1))
+    if(saved?.owner===shirt.owner&&saved.def.kind==='shirt'&&saved.def.condition==='folded'){
+      shirt.state='folded';shirt.seconds=duration
+      return true
+    }
+    return laundry(shirt)
+  }
   function laundry(shirt:{state:string,id:string,owner:string}){
     const {project,commit}=provider(s,'laundry',minute),changes:Change[]=[]
     project(changes,shirt.id,shirt.owner,{...parcel('shirt'),condition:shirt.state},off(shirt.state))
@@ -212,5 +220,5 @@ export function adapters(s:Inventory,minute:()=>number,resolve=(ns:string,n:stri
     else if(token)a.item='renison-token'
     else meal(a)
   }
-  return {books,response,care,picnic,city,fleet,motorcycle,laundry,meal,restoreMeal}
+  return {books,response,care,picnic,city,fleet,motorcycle,laundry,restoreLaundry,meal,restoreMeal}
 }
