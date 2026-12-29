@@ -21,14 +21,45 @@ import {createReach} from '../src/things/reach-and-press/service.ts'
 const bytes=readFileSync('public/assets/student.glb')
 const {scene}=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'')
 
-for(const [ref,panel,indices,u,v] of [
-  ['EIT','front pair',[0,1],-.45,.205],
-  ['PHY','single button',[0],-.19,.42]
-])test(`${ref} 3 Museum lift: ${panel} reachable within the lift guard before and after alignment`,t=>{
+// Test the actual enabled buttons. A visible panel outside the lift guard
+// cannot open the picker, even if the arm alone can reach it.
+for(const [ref,level,name,indices,u=-.19,v=.42] of [
+  ['EIT',3,'Museum',[0,1],-.45,.205],
+  ['PHY',3,'Museum',[0]],
+  ['EIT',1,'Museum',[0,1],-.45,.205],
+  ['EIT',2,'Museum',[2,3]],
+  ['PHY',1,'Museum',[0]],
+  ['LIB',2,'Dana Porter',[0,1,2,3]],
+  ['MC',5,'North A',[0,1]],
+  ['RCH',3,'Coutts',[0]],
+  ['B1',2,'Biology 1',[0,1]],
+  ['C2',2,'Chemistry 2',[0,1]],
+  ['AL',1,'Arts',[0]],
+  ['E2',0,'Coutts passage',[0]],
+  ['E2',1,'Coutts passage',[0]],
+  ['E3',2,'E5 bridge',[1],-.45,.205],
+  ['PHY',4,'Physics',[0]],
+  ['EV1',2,'Environment 1',[0,1]],
+  ['DWE',2,'West',[0,1]],
+  ['QNC',0,'Nanotechnology',[1]],
+  ['STC',-1,'STC south',[1]],
+  ['STC',0,'STC north',[0,1]],
+  ['STC',1,'STC south',[0,1]],
+  ['STC',2,'STC north',[0,1]],
+  ['WPAV',1,'Community Pavilion',[1]],
+  ['REN',1,'English Language Institute',[0,1]],
+  ['DC',2,'Concourse',[0,1]],
+  ['CIM',2,'CIM',[0,1]]
+])test(`${ref} ${level} ${name} lift buttons ${indices} stay within reach through alignment`,t=>{
   const physics=new Physics(plan),rooms=new SimulatedRooms(physics,labels),p=new Walker()
-  const room=rooms.load(where(ref),3),lift=room.elevators.find(l=>l.peer),points=calls.get(lift)
+  const room=rooms.load(where(ref),level)
+  const lift=room.elevators.find(l=>l.name===name&&(ref!=='AL'||calls.get(l).length===1))
+  const points=calls.get(lift)
   rooms.enter(room)
-  assert.equal(points.length,ref==='EIT'?4:1)
+  if(name==='Museum'){
+    assert.ok(lift.peer)
+    assert.equal(points.length,ref==='EIT'?4:1)
+  }
   const solver=physics.bodies=new PhysicsService(liveWorld({physics,plan,rooms,ground:{},sound:{}}))
   const controller=new PlayerController(p,physics,solver,()=>{})
   controllers.set(p,controller)
@@ -42,7 +73,7 @@ for(const [ref,panel,indices,u,v] of [
     const guard=()=>rooms.active===part.room&&rooms.liftAt(p,lift)===lift
     reach.registerPart(key,{...part,guard})
     // Approach from the open side of the jamb, in the button's own frame.
-    const [x,z]=local(center.x,center.z,yaw,u,v),y=p.standY(x,room.y,z)
+    const [x,z]=local(center.x,center.z,yaw,u,v),y=p.standY(x,points[i].y,z)
     assert.notEqual(y,undefined,`button ${i}: blocked approach`)
     p.teleport(x,y,z,yaw)
     assert.ok(guard(),`button ${i}: outside lift guard`)

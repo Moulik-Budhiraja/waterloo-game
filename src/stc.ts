@@ -48,11 +48,12 @@ export function stcRoom(r:Room){
   stcHalls(r)
   if(n===-1){elements(r);lowerFoyer(r)}
   if(n===0)lowerGallery(r)
-  if(n<=1)r.elevator(-161.537,116.643,pi,false,[-1,0,1,2,3,4,5],'STC north',n===-1?.534:1.097)
-  else r.elevator(-161.537,120.493,0,false,[-1,0,1,2,3,4,5],'STC north',.536)
+  if(n<=1)r.elevator(-161.537,116.643,pi,false,[-1,0,1,2,3,4,5],'STC north',n===-1?.534:1.097,0,n===0?{depth:.28}:undefined)
+  else r.elevator(-161.537,120.493,0,false,[-1,0,1,2,3,4,5],'STC north',.536,0,n===2?{depth:.28}:undefined)
   // The south car opens onto the lower foyer to the west and the east
   // corridor upstairs. Its north wall backs onto the basement steps.
-  if(n<3&&n!==0)r.elevator(n<0?-159.946:-156.289,158.038,n<0?-half:half,false,[-1,1,2],'STC south',1.013)
+  if(n<3&&n!==0)r.elevator(n<0?-159.946:-156.289,158.038,n<0?-half:half,false,[-1,1,2],'STC south',1.013,0,
+    n<0?{x:-1.043}:{depth:.28})
   workAreas(r,(id,x,z)=>n<=0||n<3&&mainTheatre(x,z))
   lightGrid(r,4.836,3.144,1.965,(x,z)=>stcStairAt(n,x,z)||n<1&&z>116.48||n===0||
     n<=2&&mainTheatre(x,z)||n===1&&(z<116.44||x> -153.484&&z<155.141))

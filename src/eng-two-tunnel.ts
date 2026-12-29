@@ -15,7 +15,8 @@ function accessLift(r:Room){
   const p=r.world(...local(x,z,yaw,0,.703))
   const e={x:p[0],z:p[1],angle:r.yaw+yaw,stops:[0,1],name:'Coutts passage',home:1}
   r.elevators.push(e)
-  callButtons(r,e,x,z,yaw,.771,.087,[1.131],.052,.037)
+  // A low panel lets the player bend to press it under the street slab.
+  callButtons(r,e,x,z,yaw,.73,.165,[1.06],.052,.037)
   r.lift??=e
   m.frame(x,0,z,yaw,()=>{
     m.box(0,1.145,0,1.277,2.275,.113,ink)
@@ -26,8 +27,8 @@ function accessLift(r:Room){
     m.box(0,2.228,.097,1.246,.122,.091,0x6b7273,STEEL)
     m.box(0,2.368,.082,.633,.189,.079,green)
     r.label('LIFT 2',0,2.368,.124,.516,.134,0,green,ivory)
-    m.box(.771,1.118,.027,.113,.253,.117,ink)
-    m.face(.771,1.131,.087,.052,.037,0xffd989,LIGHT)
+    m.box(.73,1.047,.073,.113,.253,.18,ink)
+    m.face(.73,1.06,.165,.052,.037,0xffd989,LIGHT)
   })
   const h=n?r.h:2.687
   if(n){

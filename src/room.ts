@@ -466,7 +466,8 @@ export class Room {
     })
   }
   // A lift at a stable point on each floor keeps the exit legible on return.
-  elevator(x:number,z:number,a=0,twin=false,stops=storeys(this.l),name="",approach=1.41,offset=0){
+  elevator(x:number,z:number,a=0,twin=false,stops=storeys(this.l),name="",approach=1.41,offset=0,
+    panel:{x?:number,depth?:number}={}){
     const {m,h}=this,n=twin?2:1,w=twin?5.6:2.72
     const p=local(x,z,a,offset,approach)
     const world=this.world(...p)
@@ -479,7 +480,10 @@ export class Room {
       m.box(0,h/2,-1.12,w,h,2.23,0xb7a68c,STONE)
       for(let i=0;i<n;i++){
         const u=(i-.5*(n-1))*w/n+offset
-        const factor=offset?.673:1,button=u+(offset>0?-1:1)*1.043*factor
+        // Both cars share one approach. Fit the panels on the inner jambs,
+        // ahead of the steel trim or the surrounding hall partition.
+        const factor=offset?.673:1,depth=panel.depth??.17
+        const button=u+(panel.x??(i||offset>0?-1:1)*1.043*factor)
         m.box(u,1.18,.025,1.783*factor,2.36,.137,ink)
         for(const dir of [-1,1]){
           m.box(u+dir*.393*factor,1.15,.103,.776*factor,2.298,.039,0xa4a9ac,STEEL)
@@ -489,10 +493,10 @@ export class Room {
         // The stone face is at -.005. Run the back into it so the sign is fixed.
         m.box(u,2.585,.0545,.53,.224,.139,ink)
         this.label(this.l.b.ref==='STC'&&this.level<1?this.level<0?'B':'MB':String(this.level).padStart(2,'0'),u,2.58,.136,.311,.209,0,0x091711,0xffbb52)
-        callButtons(this,elevator,x,z,a,button,.067,[1.089,1.186],.062,.06)
-        m.box(button,1.141,.028,.163,.46,.065,ink)
-        m.face(button,1.186,.067,.062,.06,0xedbc41,LIGHT)
-        m.face(button,1.089,.067,.062,.06,ivory,LIGHT)
+        callButtons(this,elevator,x,z,a,button,depth,[1.089,1.186],.062,.06)
+        m.box(button,1.141,depth/2-.006,.163,.46,depth,ink)
+        m.face(button,1.186,depth,.062,.06,0xedbc41,LIGHT)
+        m.face(button,1.089,depth,.062,.06,ivory,LIGHT)
       }
       m.box(0,2.926,.14,w,.39,.33,ink)
       this.label('ELEVATORS',0,2.936,.315,2.164,.342,0,ink,0xffdf78)

@@ -142,7 +142,7 @@ function section(r:Room,cp:boolean,annex:boolean,height:number,down:Ring[],up:Ri
   }
   if(cp)r.elevator(150.105,235.15,0,false,[1,2,3,4],'Pollock',.911)
   else{
-    r.elevator(41.871,317.046,pi,false,[1,2,3],'West',.716)
+    r.elevator(41.871,317.046,pi,false,[1,2,3],'West',.716,0,{depth:.28})
     if(n===1)r.elevator(103.491,326.581,half,false,[1,3],'East',.886)
   }
 }
