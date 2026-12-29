@@ -161,7 +161,11 @@ export function adapters(s:Inventory,minute:()=>number,resolve=(ns:string,n:stri
   }
   const campus=provider(s,'campus',minute)
   function courseCopy(changes:Change[],borrower?:string){
-    campus.project(changes,'Davis','library',{...profiles.books,hands:1,socket:'loan'},borrower?carry(borrower,'loan'):off('Davis'))
+    // Reclaiming a pack need not stow a copy borrowed without it.
+    const current=s.get(campus.id('Davis'))?.place
+    const place=borrower===player&&current&&'actor' in current&&current.actor===player&&current.slot==='loan'
+      ?current:borrower?carry(borrower,'loan'):off('Davis')
+    campus.project(changes,'Davis','library',{...profiles.books,hands:1,socket:'loan'},place)
   }
   function borrowCourseCopy(){
     const changes:Change[]=[]

@@ -5,10 +5,10 @@ import {createInventory,itemId,profiles} from '../src/things/inventory-and-owner
 import {adapters} from '../src/things/inventory-and-ownership/providers.ts'
 
 const pack=itemId('city-property','pack'),copy=itemId('campus','Davis',1),shelf={book:5}
-function world(borrow=true){
-  const inv=createInventory(),api=adapters(inv,()=>630)
-  inv.register('city-property',1,{units:[{key:'pack',owner:'player',def:profiles.pack,place:{actor:'player',slot:'back'}}]})
-  const term={...enrol(630),attended:620},data={learning:term,keys:[]}
+function world(borrow=true,saved){
+  const inv=createInventory(saved?.inventory),api=adapters(inv,()=>630)
+  if(!saved)inv.register('city-property',1,{units:[{key:'pack',owner:'player',def:profiles.pack,place:{actor:'player',slot:'back'}}]})
+  const term=saved?.term??{...enrol(630),attended:620},data={learning:term,keys:[]}
   const history=[],notices=[]
   const save=()=>{assert.ok(api.city(data));return true}
   save()
@@ -34,12 +34,35 @@ function world(borrow=true){
   return {life,term,learning,city,inv,wear,history,notices,choice:key=>choices.find(c=>c.field.key===key)?.[1]}
 }
 
+function fill(inv){
+  inv.register('contents',1,{units:Array.from({length:12},(_,i)=>({key:String(i),owner:'player',
+    def:profiles.card,place:{parent:pack,slot:'main'}}))})
+}
+
+test('reclaiming a full pack after reload leaves a directly borrowed Davis copy in its loan socket',()=>{
+  const w=world(false)
+  fill(w.inv);w.wear(false)
+  w.life.course(shelf).perform()
+  const loan={actor:'player',slot:'loan'}
+  assert.deepEqual(w.inv.get(copy).place,loan)
+  const back=world(false,JSON.parse(JSON.stringify({inventory:w.inv.save(),term:w.term})))
+  back.wear(true)
+  for(let i=0;i<2;i++){
+    assert.equal(back.city.state.save(),true)
+    assert.deepEqual(back.inv.get(copy).place,loan)
+    assert.equal(back.term.owner,'player')
+  }
+  back.life.course(shelf).perform()
+  assert.equal(back.term.owner,undefined)
+  assert.equal(back.term.due,undefined)
+  assert.equal(back.inv.get(copy).place.anchor,'Davis')
+})
+
 for(const collect of [false,true])test(`full pack refuses Davis ${collect?'hold collection':'borrowing'} until space is available`,()=>{
   const {life,term,city,inv,history,notices}=world(false)
   if(collect){term.asked=true;term.pickup=term.now+1440}
   const before={...term}
-  inv.register('contents',1,{units:Array.from({length:12},(_,i)=>({key:String(i),owner:'player',
-    def:profiles.card,place:{parent:pack,slot:'main'}}))})
+  fill(inv)
   life.course(shelf).perform()
   assert.deepEqual(term,before)
   assert.equal(life.reading,undefined)
