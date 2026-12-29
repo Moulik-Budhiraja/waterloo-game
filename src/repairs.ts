@@ -149,12 +149,12 @@ export class Repairs {
     if(this.inside){
       if(j.phase==='helper'){
         if(this.inReach())
-          return [fixed('interaction.repairs.measure'),fixed('interaction.repairs.table'),fixed('interaction.repairs.chairs')][j.step]
+          return [fixed('interaction.repairs.measure'),fixed('interaction.repairs.table'),fixed('interaction.repairs.chairs'),fixed('interaction.repairs.retry-pay')][j.step]
         return fixed('interaction.repairs.face')
       }
       return j.phase==='fire'?fixed('interaction.repairs.fire'):fixed('interaction.repairs.exit')
     }
-    if((j.phase==='offer'||j.phase==='helper')&&this.talk())return fixed('interaction.repairs.talk')
+    if((j.phase==='offer'||j.phase==='helper')&&this.talk())return j.step===3?fixed('interaction.repairs.retry-pay'):fixed('interaction.repairs.talk')
     if(this.distance(door)<2.4&&this.locked){
       if(j.phase==='offer')return fixed('interaction.repairs.closed')
       if(j.phase==='fire')return fixed('interaction.repairs.alarm')
@@ -164,6 +164,11 @@ export class Repairs {
   act(){
     const j=this.job,label=this.prompt(),c=this.city
     if(!j||!label)return false
+    if(j.phase==='helper'&&j.step===3){
+      if(this.inside?this.inReach():this.talk())this.finish()
+      else c.notify(label)
+      return true
+    }
     if((j.phase==='offer'||j.phase==='helper')&&this.talk()){
       c.state.remember(clerk).met=true
       c.state.save()
@@ -198,7 +203,7 @@ export class Repairs {
   }
   assign(helper:boolean){
     const j=this.job!
-    if(j.phase!=='offer'&&(helper||j.phase!=='helper'))return
+    if(j.phase!=='offer'&&(helper||j.phase!=='helper'||j.step===3))return
     j.kit=helper?'helper':'contractor'
     this.transition(j.kit,helper?fixed('repairs.status.reserved'):fixed('repairs.status.booked'))
   }
@@ -206,13 +211,26 @@ export class Repairs {
     const j=this.job!,c=this.city
     if(j.phase!=='contractor'&&(j.phase!=='helper'||j.step!==3))return
     if(j.kit!==j.phase||j.budget!==30)return
+    // The wallet checkpoints the completed job during record. A refused wage
+    // leaves step 3 intact so claiming it again never repeats the final work.
+    const d=c.state.data,prior={...j},jobs=d.jobs,trust=d.people[clerk]?.trust
     j.paid=j.kit==='helper'
     j.kit='installed';j.budget=0
-    if(j.paid){c.state.data.jobs++;c.state.remember(clerk).trust++}
+    if(j.paid){d.jobs++;c.state.remember(clerk).trust++}
     j.phase='inspection';j.seconds=0
-    c.state.record(j.paid?words('repairs.history.lester-table-repair'):words('repairs.history.lester-contractor-completed-repairs'),j.paid?30:0,"Lester")
+    const entry=j.paid?words('repairs.history.lester-table-repair'):words('repairs.history.lester-contractor-completed-repairs')
+    if(!c.state.record(entry,j.paid?30:0,'Lester')&&j.paid){
+      Object.assign(j,prior)
+      d.jobs=jobs
+      if(trust!==undefined)d.people[clerk].trust=trust
+      else delete d.people[clerk]
+      c.state.save()
+      c.notify(words('repairs.notice.pay-refused'))
+      return
+    }
     this.refresh()
-    if(this.distance(door)<22)c.notify(j.paid?words('repairs.notice.paid-30-step-outside-for-inspection'):words('repairs.notice.inspection-underway'))
+    if(this.distance(door)<22)c.notify(!j.paid?words('repairs.notice.inspection-underway'):
+      this.inside?words('repairs.notice.paid-30-step-outside-for-inspection'):words('repairs.notice.paid-inspection'))
   }
 }
 export function barricade(r:Room){

@@ -4,7 +4,8 @@ import {plan,labels,where} from './world.mjs'
 import {Room} from '../src/room.ts'
 import {buildInterior} from '../src/interiors.ts'
 import {actions} from './activity.mjs'
-import {evacuation,shop,Repairs,incident} from '../src/repairs.ts'
+import {evacuation,shop,clerk,Repairs,incident} from '../src/repairs.ts'
+import {english} from '../src/things/localized-text-system/screen.ts'
 import {CityState} from '../src/city-state.ts'
 
 function room(phase,fitted=false){
@@ -60,6 +61,58 @@ test('a saved job pays at most once, including contractor fallback',()=>{
     assert.ok(city.state.purchase('bowl'))
     assert.equal(new CityState(store).data.cash,helper?63:33)
   }
+})
+
+for(const retry of ['table','clerk'])test(`refused Lester wage survives reload and can be claimed once at the ${retry}`,()=>{
+  let saved=null,checkpoint
+  const store={getItem:()=>saved,setItem:(_,text)=>{saved=text}}
+  const state=new CityState(store),r=room('helper',true),rooms={active:r,live:new Map(),phys:{}}
+  const p={x:501.3462,y:r.y,z:-634.7029,grounded:true},notices=[],elapsed=[],posts=[]
+  const city={state,p,cam:{yaw:-1.077},life:{visible:()=>true},drive:{},otherDuty:()=>false,
+    crowd:{selected:[],encounters:{active:new Map()}},near:()=>true,notify:q=>notices.push(typeof q==='string'?q:english(q)),
+    elapse:(minutes,reason)=>{elapsed.push([minutes,reason]);return true}}
+  const wallet={flush:()=>true,post(reason,cents,party){
+    posts.push([cents,party])
+    if(posts.length===1)return false
+    city.state.data.cash+=cents/100
+    checkpoint=structuredClone(city.state.data)
+    return true
+  }}
+  state.money=wallet
+  const job=state.data.lester={...incident(),phase:'helper',kit:'helper',step:2}
+  const memory=state.remember(clerk)
+  memory.trust=2
+  const repairs=new Repairs(city,rooms)
+  assert.equal(repairs.act(),true)
+  assert.equal(state.data.lester,job)
+  assert.deepEqual(job,{...incident(),phase:'helper',kit:'helper',step:3})
+  assert.equal(state.data.people[clerk],memory)
+  assert.deepEqual([state.data.cash,state.data.jobs,memory.trust],[45,0,2])
+  assert.deepEqual(posts,[[3000,'Lester']])
+  assert.equal(notices.length,1)
+  assert.match(notices[0],/Payment failed/)
+  assert.equal(state.data.history.length,0)
+  city.state=new CityState(store)
+  city.state.money=wallet
+  assert.deepEqual(repairs.job,job)
+  repairs.assign(false)
+  assert.equal(repairs.job.kit,'helper')
+  assert.equal(repairs.prompt(),'Retry $30 payment')
+  if(retry==='clerk'){
+    rooms.active=undefined
+    city.crowd.selected=[{id:clerk,x:p.x,z:p.z-1}]
+    city.cam.yaw=0
+    assert.equal(repairs.prompt(),'Retry $30 payment')
+  }
+  assert.equal(repairs.act(),true)
+  repairs.act();repairs.finish()
+  assert.deepEqual(elapsed,[[20,'repair']])
+  assert.deepEqual(posts,[[3000,'Lester'],[3000,'Lester']])
+  for(const d of [checkpoint,city.state.data,new CityState(store).data]){
+    assert.deepEqual([d.cash,d.jobs,d.people[clerk].trust],[75,1,3])
+    assert.deepEqual(d.lester,{...incident(),phase:'inspection',step:3,kit:'installed',budget:0,paid:true})
+  }
+  assert.equal(city.state.data.history.length,1)
 })
 
 test('an empty kit slot and no conflicting job are required, and the door lets people out',()=>{
