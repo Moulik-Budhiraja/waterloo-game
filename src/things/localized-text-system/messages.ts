@@ -31,6 +31,22 @@ function directions(places:string[],points:string[],unit:string):Pattern{
   }]))}
 }
 
+const deviceModels=['fold','basic','compact','large'] as const
+function deviceText(en:string,fr:string):[Pattern,Pattern]{
+  function variants(text:string,names:string[],details:string[]):Pattern{
+    return {select:'model',branches:Object.fromEntries(deviceModels.map((key,i)=>{
+      const item=text.startsWith('{item}')?names[i][0].toUpperCase()+names[i].slice(1):names[i]
+      return [key,text.replace('{item}',item).replace('{details}',details[i])]
+    }))}
+  }
+  return [
+    variants(en,['EliteBook laptop','64 GB phone','128 GB phone','512 GB phone'],
+      ['256 GB · 16 GB RAM · 70% battery health · charger included','Seller says mint','Seller says mint','Cracked back']),
+    variants(fr,['portable EliteBook','téléphone de 64 Go','téléphone de 128 Go','téléphone de 512 Go'],
+      ['256 Go · 16 Go de mémoire vive · État de la batterie à 70 % · chargeur inclus','Comme neuf selon le vendeur','Comme neuf selon le vendeur','Dos fissuré'])
+  ]
+}
+
 const products=['coffee','drink','tea','meal','snack','pizza','burger','bowl','cone','rocks','sticks','half'] as const
 function food<const I extends string>(id:I,en:string,fr:string){
   function variants(prefix:string,names:string[]):Pattern{
@@ -403,24 +419,30 @@ export const messages=[
   message("device-market.inbox.item-amount-meet-at-place","device-market · inbox",{"item":"literal","amount":"price","place":"literal"},"{item} · {amount} · Meet at {place}",null),
   message("device-market.inbox.item-amount-paid-at-place","device-market · inbox",{"item":"literal","amount":"price","place":"literal"},"{item} · {amount} paid at {place}",null),
   message("device-market.inbox.item-sold-to-another-buyer","device-market · inbox",{"item":"literal"},"{item} sold to another buyer.",null),
-  message("device-services.button.cancel-meeting","device-services · button",{},"Cancel meeting",null),
+  message("device-services.button.cancel-meeting","device-services · button",{},"Cancel meeting","Annuler le rendez-vous"),
   message("device-services.button.conversations","device-services · button",{},"Conversations",null),
-  message("device-services.button.inspect-item","device-services · button",{"item":"literal"},"Inspect {item}",null),
-  message("device-services.button.item-amount","device-services · button",{"item":"literal","amount":"price"},"{item} · {amount}",null),
-  message("device-services.button.message-name","device-services · button",{"name":"literal"},"Message {name}",null),
-  message("device-services.button.offer-amount","device-services · button",{"amount":"price"},"Offer {amount}",null),
-  message("device-services.button.pay-amount","device-services · button",{"amount":"price"},"Pay {amount}",null),
-  message("device-services.button.place-direction","device-services · button",{"place":"literal","direction":"literal"},"{place} · {direction}",null),
+  message("device-services.button.inspect-item","Inspect a device",{model:deviceModels},...deviceText("Inspect {item}","Examiner le {item}")),
+  message("device-services.page.model","Device listing title",{model:deviceModels},...deviceText("{item}","{item}")),
+  message("device-services.button.item-amount","Device listing",{model:deviceModels,amount:'price'},...deviceText("{item} · {amount}","{item} · {amount}")),
+  message("device-services.button.message-name","device-services · button",{"name":"literal"},"Message {name}","Écrire à {name}"),
+  message("device-services.button.offer-amount","device-services · button",{"amount":"price"},"Offer {amount}","Offrir {amount}"),
+  message("device-services.button.pay-amount","device-services · button",{"amount":"price"},"Pay {amount}","Payer {amount}"),
+  message("device-services.button.place-direction","device-services · button",{"place":"literal","direction":"literal"},"{place} · {direction}","{place} · {direction}"),
   message("device-services.button.rest","device-services · button",{},"Rest",null),
   message("device-services.hint.name-paired","device-services · hint",{"name":"literal"},"{name} paired",null),
-  message("device-services.hint.sold-to-name","device-services · hint",{"name":"literal"},"Sold to {name}",null),
+  message("device-services.hint.sold-to-name","device-services · hint",{"name":"literal"},"Sold to {name}","Vendu à {name}"),
   message("device-services.inbox.cancelled-item","device-services · inbox",{"item":"literal"},"Cancelled · {item}",null),
   message("device-services.inbox.phone-access-revoked","device-services · inbox",{},"Phone access revoked",null),
   message("device-services.inbox.phone-paired","device-services · inbox",{},"Phone paired",null),
-  message("device-services.line.seller-terms","device-services · line · seller terms",{"amount":"price","item":"literal","details":"literal"},"I need {amount} for the {item}. {details}. Another buyer may take it if you pass.",null),
-  message("device-services.line.name-is-interested","device-services · line",{"name":"literal"},"{name} is interested",null),
-  message("device-services.line.name-place-direction-details-amount-value","device-services · line",{"name":"literal","place":"literal","direction":"literal","details":"literal","amount":"price","value":"literal"},"{name} · {place} · {direction}\n{details}\n{amount}{value}",null),
-  message("device-services.line.sold-to-name","device-services · line",{"name":"literal"},"Sold to {name}",null),
+  message("device-services.line.seller-terms","Device seller terms",{amount:'price',model:deviceModels},...deviceText(
+    "I need {amount} for the {item}. {details}. Another buyer may take it if you pass.",
+    "Je demande {amount} pour le {item}. {details}. Si tu refuses, quelqu’un d’autre pourrait l’acheter.")),
+  message("device-services.line.name-is-interested","device-services · line",{"name":"literal"},"{name} is interested","{name} veut l’acheter"),
+  message("device-services.line.listing","Device seller and condition",{model:deviceModels,name:'literal',place:'literal',direction:'literal'},
+    ...deviceText("{name} · {place} · {direction}\n{details}","{name} · {place} · {direction}\n{details}")),
+  message("device-services.line.short","Device price and money still needed",{amount:'price',short:'price'},"{amount} · {short} short","{amount} · Il manque {short}"),
+  message("device-services.line.price","Device price",{amount:'price'},"{amount}","{amount}"),
+  message("device-services.line.sold-to-name","device-services · line",{"name":"literal"},"Sold to {name}","Vendu à {name}"),
   message("device-services.reply.bring-your-signed-in-phone-for-pairing","device-services · reply",{},"Bring your signed-in phone for pairing.",null),
   message("device-services.reply.signed-out","device-services · reply · signed out",{},"I signed your phone out. Use the middle computer west of the lobby to pair it again.",null),
   message("device-services.reply.help-desk-hours","device-services · reply · help desk hours",{},"IST hours · Weekdays 9:00, weekends 12:30. We close at 20:30.",null),
@@ -951,35 +973,35 @@ export const messages=[
   message("custody.history.no-courier-stamp-review-extended-5s","custody · history",{},"No courier stamp · Review extended 5s",null),
   message("custody.history.property-stored-for-review","custody · history",{},"Property stored for review","Biens conservés pendant l’examen"),
   message("device-services.choice.ask-about-access","device-services · choice",{},"Ask about access","Demander un accès"),
-  message("device-services.choice.cancel-meeting","device-services · choice",{},"Cancel meeting",null),
+  message("device-services.choice.cancel-meeting","device-services · choice",{},"Cancel meeting","Annuler le rendez-vous"),
   message("device-services.choice.check-phone","device-services · choice",{},"Check phone",null),
   message("device-services.choice.leave","device-services · choice",{},"Leave","Partir"),
   message("device-services.choice.newer","device-services · choice",{},"Newer","Plus récents"),
   message("device-services.choice.older","device-services · choice",{},"Older","Plus anciens"),
   message("device-services.choice.pair-phone","device-services · choice",{},"Pair phone",null),
-  message("device-services.choice.pass","device-services · choice",{},"Pass",null),
+  message("device-services.choice.pass","device-services · choice",{},"Pass","Décliner"),
   message("device-services.choice.pick-up-phone","device-services · choice",{},"Pick up phone",null),
   message("device-services.choice.sign-out-phone","device-services · choice",{},"Sign out phone",null),
   message("device-services.choice.use-computer","device-services · choice",{},"Use computer",null),
-  message("device-services.dialogue.checking-payment","device-services · dialogue",{},"Checking payment…",null),
-  message("device-services.dialogue.meet-in-person-no-deposit","device-services · dialogue",{},"Meet in person · No deposit",null),
-  message("device-services.dialogue.nearest-first","device-services · dialogue",{},"Nearest first",null),
-  message("device-services.dialogue.no-listings-nearby","device-services · dialogue",{},"No listings nearby",null),
+  message("device-services.dialogue.checking-payment","device-services · dialogue",{},"Checking payment…","Vérification du paiement…"),
+  message("device-services.dialogue.meet-in-person-no-deposit","device-services · dialogue",{},"Meet in person · No deposit","En personne · Aucun dépôt"),
+  message("device-services.dialogue.nearest-first","device-services · dialogue",{},"Nearest first","Du plus proche au plus éloigné"),
+  message("device-services.dialogue.no-listings-nearby","device-services · dialogue",{},"No listings nearby","Aucune annonce à proximité"),
   message("device-services.dialogue.phone-left-at-dana-porter-middle-workstatio","device-services · dialogue",{},"Phone left at Dana Porter · Middle workstation west of the lobby",null),
   message("device-services.dialogue.phone-signed-out-use-your-laptop-or-ask-at","device-services · dialogue",{},"Phone signed out · Use your laptop or ask at Dana Porter IST",null),
-  message("device-services.dialogue.seller-unavailable","device-services · dialogue",{},"Seller unavailable",null),
-  message("device-services.dialogue.that-works-ready-to-pay","device-services · dialogue",{},"That works. Ready to pay?",null),
+  message("device-services.dialogue.seller-unavailable","device-services · dialogue",{},"Seller unavailable","Vendeur indisponible"),
+  message("device-services.dialogue.that-works-ready-to-pay","device-services · dialogue",{},"That works. Ready to pay?","Ça marche. Tu veux payer maintenant ?"),
   message("device-services.history.ist-computer-access","device-services · history",{},"IST · Computer access",null),
   message("device-services.history.left-phone-at-dana-porter","device-services · history",{},"Left phone at Dana Porter","Téléphone laissé à Dana Porter"),
   message("device-services.history.picked-up-phone","device-services · history",{},"Picked up phone","Téléphone récupéré"),
-  message("device-services.notice.sale-unavailable","device-services · notice",{},"Sale unavailable",null),
-  message("device-services.notice.step-closer-for-the-handoff","device-services · notice",{},"Step closer for the handoff.",null),
+  message("device-services.notice.sale-unavailable","device-services · notice",{},"Sale unavailable","Vente indisponible"),
+  message("device-services.notice.step-closer-for-the-handoff","device-services · notice",{},"Step closer for the handoff.","Approche-toi pour la remise."),
   message("device-services.page.devices","device-services · page",{},"Devices","Appareils"),
   message("device-services.page.messages","device-services · page",{},"Messages","Messages"),
-  message("device-services.page.no-reply","device-services · page",{},"No reply",null),
-  message("device-services.page.search-by-location","device-services · page",{},"Search by location",null),
-  message("device-services.page.used-laptops","device-services · page",{},"Used laptops",null),
-  message("device-services.page.used-phones","device-services · page",{},"Used phones",null),
+  message("device-services.page.no-reply","device-services · page",{},"No reply","Aucune réponse"),
+  message("device-services.page.search-by-location","device-services · page",{},"Search by location","Rechercher par lieu"),
+  message("device-services.page.used-laptops","device-services · page",{},"Used laptops","Portables d’occasion"),
+  message("device-services.page.used-phones","device-services · page",{},"Used phones","Téléphones d’occasion"),
   message("ec-three-library.action.read-the-library-notice","ec-three-library · action",{},"Read the library notice",null),
   message("eng-bell.action.try-the-payphone","eng-bell · action",{},"Try the payphone",null),
   message("eng-earth-cases.action.illuminate-minerals","eng-earth-cases · action",{},"Illuminate minerals",null),

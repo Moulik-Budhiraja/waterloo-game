@@ -1,4 +1,4 @@
-import {choice,label,verbatim} from './things/localized-text-system/city.ts'
+import {cents,choice,label,verbatim} from './things/localized-text-system/city.ts'
 import {english,fixed} from './things/localized-text-system/screen.ts'
 import {ref} from './things/localized-text-system/index.ts'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -125,8 +125,8 @@ export class Devices {
     for(const key of models){
       const item=equipment[key],s=c.stops[item.stop],sale=a.offers[key]
       if(!s||sale?.buyer!==undefined||(seller!==undefined?s.id!==seller:(key==='fold')!==laptop))continue
-      choices.push(choice(ref('device-services.button.item-amount',{item:verbatim(item.name),amount:Math.round((item.price)*100)}),()=>{
-        const short=item.price-c.state.data.cash
+      choices.push(choice(ref('device-services.button.item-amount',{model:key,amount:cents(item.price)}),()=>{
+        const amount=cents(item.price),short=amount-cents(c.state.data.cash)
         const actions:Choice[]=[choice(sale?fixed('device-services.button.cancel-meeting'):
           ref('device-services.button.message-name',{name:verbatim(firstName(s.id))}),
           ()=>{
@@ -136,12 +136,10 @@ export class Devices {
             label('device-services.dialogue.seller-unavailable'),[choice(label('phone.home.back'),()=>c.listings())]);return}
           this.search(laptop,seller)
         }),choice(label('phone.home.jobs'),()=>c.jobs()),choice(label('phone.home.back'),()=>c.listings())]
-        c.show(item.name,
-          ref('device-services.line.name-place-direction-details-amount-value',
-          {
-            name:verbatim(firstName(s.id)),place:verbatim(s.place),direction:verbatim(c.bearing(s)),details:verbatim(item.details),
-            amount:Math.round((item.price)*100),
-            value:verbatim(short>0?' · $'+short+' short':'')}),actions)
+        c.show(ref('device-services.page.model',{model:key}),[
+          ref('device-services.line.listing',{model:key,name:verbatim(firstName(s.id)),place:verbatim(s.place),direction:verbatim(c.bearing(s))}),
+          short>0?ref('device-services.line.short',{amount,short}):ref('device-services.line.price',{amount})
+        ],actions)
       }))
     }
     const count=choices.length
@@ -166,14 +164,12 @@ export class Devices {
     for(const key of models){
       const sale=a.offers[key],item=equipment[key]
       if(!sale||sale.buyer!==undefined||sale.seller.id!==r.id)continue
-      choices.push(choice(ref('device-services.button.inspect-item',{item:verbatim(item.name)}),()=>{
+      choices.push(choice(ref('device-services.button.inspect-item',{model:key}),()=>{
         const valid=()=>c.facing(r)&&c.crowd.hold===r.id&&a.offers[key]===sale&&sale.buyer===undefined
         if(!valid())return c.close()
         this.inspecting={id:r.id,key}
         c.show(firstName(r.id),
-          ref('device-services.line.seller-terms',
-          {
-            amount:Math.round((item.price)*100),item:verbatim(item.name),details:verbatim(item.details)}),[
+          ref('device-services.line.seller-terms',{model:key,amount:cents(item.price)}),[
           choice(ref('device-services.button.offer-amount',{amount:Math.round((item.price)*100)}),()=>{
             if(!valid())return c.close()
             if(c.state.data.cash<item.price)return c.talk(r,
