@@ -1,3 +1,4 @@
+import {localProgress} from './local-progress.ts'
 import {reflectedProps} from './vehicle-reflections.ts'
 import {choice,label as words,choice as option,verbatim} from './things/localized-text-system/city.ts'
 import {fixed,english} from './things/localized-text-system/screen.ts'
@@ -18,19 +19,17 @@ const nora=path[0],porch=path[6]
 const waypoints=['start','sidewalk','bend','north','driveway','walk','landing'] as const
 const compass=['n','ne','e','se','s','sw','w','nw'] as const
 // These fields are used before the first frame, including a carried delivery.
-function readHousehold(raw:string):Save|undefined{
-  try{
-    const s:Save=JSON.parse(raw)
-    const point=(p:Point)=>Number.isFinite(p?.x)&&Number.isFinite(p?.z)
-    if(!Number.isSafeInteger(s?.date)||!Number.isSafeInteger(s.revision)||!Number.isFinite(s.time)||
-      !['planned','offered','agreed','carrying','retry','primary','delivered','thanked'].includes(s.phase)||
-      !s.money||typeof s.money!=='object'||Array.isArray(s.money)||typeof s.owner?.books!=='string'||
-      !['p0003','p0001','player','porch'].includes(s.inventory?.books)||
-      !point(s.position)||!point(s.ivo)||s.ground!=null&&!point(s.ground)||
-      !Number.isInteger(s.next)||s.next<0||s.next>path.length||
-      !Number.isInteger(s.target)||s.target<0||s.target>=path.length)return
-    return s
-  }catch{return}
+function readHousehold(value:unknown):Save|undefined{
+  const s=value as Save
+  const point=(p:Point)=>Number.isFinite(p?.x)&&Number.isFinite(p?.z)
+  if(!Number.isSafeInteger(s?.date)||!Number.isSafeInteger(s.revision)||!Number.isFinite(s.time)||
+    !['planned','offered','agreed','carrying','retry','primary','delivered','thanked'].includes(s.phase)||
+    !s.money||typeof s.money!=='object'||Array.isArray(s.money)||typeof s.owner?.books!=='string'||
+    !['p0003','p0001','player','porch'].includes(s.inventory?.books)||
+    !point(s.position)||!point(s.ivo)||s.ground!=null&&!point(s.ground)||
+    !Number.isInteger(s.next)||s.next<0||s.next>path.length||
+    !Number.isInteger(s.target)||s.target<0||s.target>=path.length)return
+  return s
 }
 
 export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,avatar:Person,traffic:Traffic,local:Local,chase:Chase,city:Connections,castData?:Town){
@@ -50,11 +49,8 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
     o.castShadow=o.receiveShadow=true})
   scene.add(books)
   reflectedProps.add(books)
-  let saved:string|null=null
-  try{saved=localStorage.getItem(key)}catch{ /* save() exposes the retry prompt */ }
-  const loaded=saved===null?undefined:readHousehold(saved)
-  const s:Save=loaded??start(local,castData?undefined:town)
-  let damaged=!loaded&&saved!==null
+  const progress=localProgress(key,readHousehold)
+  const s:Save=progress.loaded??start(local,castData?undefined:town)
   if(castData)balances(s,town.households)
   Object.defineProperty(s.money,'player',{enumerable:true,get:()=>city.state.data.cash*100})
   const floor=(x:number,z:number)=>phys.height(x,z)
@@ -65,16 +61,8 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
     if(guard.property&&!guard.property())return false
     guard.resident?.()
     if(!guard.canSave())return false
-    try{
-      // A denied read only allows a first save into an empty slot. A stale tab
-      // must not roll back a delivery when its pagehide handler runs.
-      if(localStorage.getItem(key)!==saved){failed=true;return false}
-      if(damaged&&saved!==null)localStorage.setItem(key+'.invalid',saved)
-      const raw=JSON.stringify(s)
-      localStorage.setItem(key,raw)
-      saved=raw;damaged=false
-      last=s.revision;lastSaved=p.elapsed;failed=false;return true
-    }catch{failed=true;return false}
+    if(!progress.save(s)){failed=true;return false}
+    last=s.revision;lastSaved=p.elapsed;failed=false;return true
   }
   window.addEventListener('pagehide',save)
   function near(q:Point,r:number){

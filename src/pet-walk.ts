@@ -1,3 +1,4 @@
+import {localProgress} from './local-progress.ts'
 import {label as words} from './things/localized-text-system/city.ts'
 import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
 import {fixed,english} from './things/localized-text-system/screen.ts'
@@ -62,8 +63,28 @@ export function courtWalk():Stroll{
 }
 
 const key='oak.care.1'
+function readCare(value:unknown){
+ // The first oak.care.1 records predate the spare lead fitting animation.
+ const defaults=household(),raw=value as typeof defaults
+ if(!Number.isSafeInteger(raw?.index)||!raw.pets||!raw.people||!raw.inventory||!raw.money)return
+ const s={...defaults,...raw}
+ if(!dogs[s.index]||!Number.isSafeInteger(s.revision)||
+    !['taking','finishing','exercise','hungry','idle','talk','accepted','waiting','walking','pending',
+      'covered','missing','held','transit','secured','returned','watered','closed'].includes(s.phase)||
+    !Array.isArray(s.pets)||s.pets.length!==dogs.length||
+    !s.pets.every(p=>typeof p?.handler==='string'&&typeof p.owner==='string'&&Number.isFinite(p.trust)&&
+      Number.isFinite(p.left)&&['due','Jules'].includes(p.meal))||
+    ![s.time,s.t,s.mina,s.started,s.reach,s.release,s.fit,s.lost,s.calm,s.heldAt,s.returnAt,
+      s.people?.Mina?.trust,s.people?.Mina?.study,s.people?.Jules?.shopping,s.people?.Jules?.meal,s.money?.grocer].every(Number.isFinite)||
+    !Number.isSafeInteger(s.repairFor)||!dogs[s.repairFor]||
+    !s.inventory||!Object.values(s.inventory).every(n=>Number.isSafeInteger(n)&&n>=0&&n<=dogs.length)||
+    !Object.keys(defaults.inventory).every(k=>Object.hasOwn(s.inventory,k))||
+    s.end!==undefined&&(!Array.isArray(s.end)||s.end.length!==3||!s.end.every(Number.isFinite)))return
+ return s
+}
 export class PetWalk{
- s=household()
+ private progress=localProgress(key,readCare)
+ s=this.progress.loaded??household()
  route=courtWalk()
  owner:Person
  loading=new Set<number>()
@@ -85,7 +106,6 @@ export class PetWalk{
   this.owner=new Person(crowd.models[2],12).resident(['care','Mina','Mina','student'])
   crowd.group.add(this.owner.group)
   this.owner.group.visible=false
-  try{const raw=localStorage.getItem(key);if(raw)Object.assign(this.s,JSON.parse(raw))}catch{}
   interrupt(this.s)
   // A crowd route can still coincide with this walk on other maps.
   const {path,span}=this.route
@@ -102,7 +122,7 @@ export class PetWalk{
  save(){
   if(this.city?.money&&!this.city.money.flush())return
   this.property?.()
-  try{localStorage.setItem(key,JSON.stringify(this.s));this.lastSave=this.s.time}catch{}
+  if(this.progress.save(this.s))this.lastSave=this.s.time
  }
  leave(){
   if(this.s.phase==='taking'){this.s.phase='waiting';this.s.reach=0;this.s.revision++}
