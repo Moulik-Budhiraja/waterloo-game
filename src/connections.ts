@@ -32,6 +32,7 @@ import type {Motors} from './motors.ts'
 type Resident=Crowd['selected'][number]
 type Point={x:number,z:number}
 const range=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z)
+const atPickup=(person:Point)=>range(person,pickupSpot)<.5
 const names=['Sedan','SUV','Hatchback','Sports car']
 
 import {exchangeContact} from './city-state.ts'
@@ -697,11 +698,11 @@ export class Connections {
       speech=fixed('connections.speech.i-got-the-last-rice-box-from-that-pot')
       line=english(speech)
     }
-    if(id===steward&&mem.trust>=0){
+    if(id===steward&&mem.trust>=0&&atPickup(r)){
       const s=this.stock(),parcel=cargo(s),minute=s.minute,current=stockOffer(s)
       const present=()=>{
         const person=this.crowd.selected.find(n=>n.id===id)
-        return person&&this.crowd.hold===id&&this.facing(person)&&range(person,pickupSpot)<.5&&
+        return person&&this.crowd.hold===id&&this.facing(person)&&atPickup(person)&&
           range(this.p,person)<=1.1&&mem.trust>=0&&current(this.stock())
       }
       const interrupted=()=>{this.close();this.notify(label('connections.notice.handoff-interrupted-talk-to-lin-again'))}
