@@ -120,7 +120,7 @@ export default {
       const c={actor:a,to,producer,event:producer+serial,serial,expected:s.revision(),instant:clock.now().instant,...fields}
       return op==='join'||op==='leave'?s[op](c):s.command(op,c)
     }
-    function compose(to:string,parent?:number){
+    function compose(to:string,before:number|null,parent?:number){
       const input=document.createElement('textarea')
       bindLines(input,words('city.dialog.message'),'aria-label')
       input.value=s.draftText(a,to)??''
@@ -140,7 +140,7 @@ export default {
           bindLines(notice,words('messaging-backend.notice.could-not-send-this-message'))
           notice.scrollIntoView({block:'nearest'})
         }
-      }),option(words('phone.home.back'),()=>thread(to))])
+      }),option(words('phone.home.back'),()=>thread(to,before))])
       foreground?.append(input,notice);input.focus()
     }
     function thread(to:string,before:number|null=null){
@@ -183,7 +183,7 @@ export default {
           }
           const reply=(intent:'answer'|'decline'|'clarify')=>{
             if(q.read===undefined)return reveal('unread')
-            if(intent==='answer')return compose(to,q.id)
+            if(intent==='answer')return compose(to,before,q.id)
             if(act(to,'respond',{intent,parent:q.id})?.status==='committed')thread(to)
             else reveal('failed')
           }
@@ -205,7 +205,7 @@ export default {
         }
         if(group?.kind==='match')buttons.push(option(ref('messaging-backend.message.body',{body:literal('Ask about favourite activities')}),()=>send('preference')))
         if(entry)buttons.push(option(words('messaging-backend.choice.where-are-you'),()=>send('location')))
-        buttons.push(option(words('city.dialog.text'),()=>compose(to)))
+        buttons.push(option(words('city.dialog.text'),()=>compose(to,before)))
         const offer=meeting()
         if(group?.kind!=='match'&&offer&&!lines.some(l=>l.plan?.hold||l.plan?.seats.some(v=>v.status==='booked')))
           planButton(group?'Invite group here in 30 min':'Invite here in 30 min',{offer})
