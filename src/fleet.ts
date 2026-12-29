@@ -52,7 +52,8 @@ export function applyFleet(wallet:Pick<import('./city-state.ts').CityState,'data
   }
   return true
 }
-export const value=(s:State)=>1800000-s.wear-s.damage
+export const purchasePrice=1800000
+export const value=(s:State)=>purchasePrice-s.wear-s.damage
 function check(ok:unknown,why:string):asserts ok{if(!ok)throw Error(why)}
 function safeSale(state:State,c:Command){
   return state.stage===6&&c.action==='packet'&&state.owner==='resident'
@@ -123,7 +124,7 @@ export function settle(old:State,c:Command){
     check(!s.lien&&s.documents&&!s.incident?.open,'Title on hold')
     check(s.owner===(s.stage<2?'seller':'resident'),'Check seller')
   }
-  if(a==='buy')transfer('resident',1800000)
+  if(a==='buy')transfer('resident',purchasePrice)
   if(a==='register'){
     check(s.owner==='resident'&&s.documents,'Check papers')
     pay('resident',240500+5900);s.plate=s.owner;record()

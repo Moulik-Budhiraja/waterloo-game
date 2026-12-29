@@ -5,7 +5,7 @@ import type {State as Care} from '../../care.ts'
 import type {State as Fleet} from '../../fleet.ts'
 import type {Response} from '../../response.ts'
 import type {Account} from '../../renison-exchange.ts'
-import {initial} from '../../fleet.ts'
+import {initial,purchasePrice} from '../../fleet.ts'
 import {dogs} from '../../care.ts'
 
 const player='player'
@@ -147,8 +147,9 @@ export function adapters(s:Inventory,minute:()=>number,resolve=(ns:string,n:stri
     if(!sold)return commit(changes)&&apply()
     const receipt=[...f.receipts].reverse().find(r=>r.command.action===(owner===player?'buy':'sell'))
     if(!receipt)return false
-    const before=f.receipts[f.receipts.indexOf(receipt)-1]?.balance??2500000
-    const sale={seller:old.owner,buyer:owner,cents:Math.abs(receipt.balance-before),currency:'CAD'}
+    // The wallet may change between commands. Resale uses the valuation at transfer.
+    const cents=receipt.command.action==='buy'?purchasePrice:receipt.value
+    const sale={seller:old.owner,buyer:owner,cents,currency:'CAD'}
     if(settle)return settle('fleet',changes,old.owner,sale,apply)
     return commit(changes,old.owner,sale,key(vin,receipt.command.id))
   }
