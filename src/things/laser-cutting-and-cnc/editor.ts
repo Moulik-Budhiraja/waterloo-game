@@ -141,9 +141,12 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
     function accept(start:boolean){
       const expected=preview.plan
       if(!expected)return
-      if(s&&!book.select(actor,id,s,pad.opening,slot?.slot)){note.textContent=word('stale');return}
-      const now=craft.preview(actor,id,bill)
-      if(JSON.stringify(now.plan)!==JSON.stringify(expected)){refresh();note.textContent=word(now.reason??'stale');return}
+      // Preview the draft without changing the pinned drawing until the terms match.
+      refresh()
+      if(JSON.stringify(preview.plan)!==JSON.stringify(expected)){note.textContent=word(preview.reason??'stale');return}
+      if(s&&(slot?.slot&&book.slot(actor,slot.slot)?.revision!==slot.revision||!book.select(actor,id,s,pad.opening,slot?.slot))){
+        note.textContent=word('stale');return
+      }
       craft.select(actor,id,bill)
       dismiss()
       if(start)craft.start(expected,craft.nextStart(actor))

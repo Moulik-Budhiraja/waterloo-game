@@ -36,7 +36,11 @@ async function editor(t,count=0){
  }
  const ctx={id:owner,signal:controller.signal,checkpoint(){},onCleanup:fn=>cleanup.push(fn),get:k=>k==='ui-framework'?ui:undefined}
  const preview={route:key(stocks[0]),plan:{},units:[],shortages:[],stolen:[],seconds:30,waste:390,failure:20,quality:40,points:1}
- const craft={registerResults:()=>()=>{},list:()=>[preview],selection:()=>undefined,preview:()=>preview}
+ let sheet=1
+ const jobs=[]
+ const craft={registerResults:()=>()=>{},list:()=>[preview],selection:()=>preview.route,select:()=>true,
+  preview:()=>({...preview,plan:{sheet,drawing:book.current('player',rpc,stocks[0])}}),
+  nextStart:()=>jobs.length+1,start:plan=>jobs.push(plan)}
  const book=library(ctx,craft,{},()=>{},()=>{})
  for(let i=1;i<=count;i++)assert.equal(book.saveDrawing('player',rpc,stocks[0],square).slot,i)
  const resolver={register(p){providers.set(p.id,p);return ()=>providers.delete(p.id)}}
@@ -52,7 +56,7 @@ async function editor(t,count=0){
   assert(button&&!button.disabled,id)
   button.onclick({detail:0})
  }
- return {find,click,open,book}
+ return {find,click,open,book,jobs,changeStock:()=>sheet++}
 }
 
 test('cancelling replacement at 32 drawings restores the draft and the machine controls',async t=>{
@@ -85,4 +89,35 @@ test('switching windows during a press does not lock out the next drawing gestur
  assert(release.defaultPrevented)
  down('save',4)
  assert.equal(book.drawings('player').length,2)
+})
+
+test('a stale Run followed by Back leaves the previous drawing selected',async t=>{
+ const {click,book,jobs,changeStock}=await editor(t,1)
+ const pinned=book.current('player',rpc,stocks[0])
+ click('triangle')
+ changeStock()
+ click('run')
+ assert.equal(jobs.length,0)
+ click('back')
+ assert.deepEqual(book.current('player',rpc,stocks[0]),pinned)
+})
+
+test('a fresh Run after reviewing changed stock starts only the revised job',async t=>{
+ const {click,jobs,changeStock}=await editor(t,1)
+ click('triangle')
+ changeStock()
+ click('run')
+ click('run')
+ assert.equal(jobs.length,1)
+ assert.equal(jobs[0].sheet,2)
+ assert.deepEqual(jobs[0].drawing.opening,triangle)
+})
+
+test('a replaced drawing slot must be reviewed even when the new opening looks the same',async t=>{
+ const {click,book,jobs}=await editor(t,1)
+ click('slot-1')
+ const replacement=book.saveDrawing('player',rpc,stocks[0],square,1)
+ click('run')
+ assert.equal(jobs.length,0)
+ assert.deepEqual(book.current('player',rpc,stocks[0]),replacement)
 })
