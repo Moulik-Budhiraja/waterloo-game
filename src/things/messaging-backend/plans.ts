@@ -38,7 +38,7 @@ export type Travel={
   boundaries?:(terms:Terms)=>number[]
   prepare?:(actor:string,terms:Terms,t:number,refresh?:boolean)=>void
   depart?:Owner['depart']
-  guidance?:(actor:string,terms:Terms)=>'planning'|'guided'|undefined
+  guidance?:(actor:string,terms:Terms,t:number)=>'planning'|'guided'|undefined
   release?:(actor:string,terms:Terms)=>void
   owners?:Map<string,Owner>
 }
@@ -380,7 +380,7 @@ export function register(d:State,r:Residents,social:Relationships,clock:GameCloc
         if(!p.seats.some(v=>open(v)&&(trip.actor===p.host||v.guest===trip.actor)))continue
         const navigation=trip.actor!==player&&p.terms.owner===own&&p.terms.kind==='social'&&access.guidance
         if(navigation&&trip.route==='navigation'){
-          const state=navigation(trip.actor,p.terms)
+          const state=navigation(trip.actor,p.terms,d.cursor)
           if(state==='guided')trip.departed??=d.cursor
           if(state||d.cursor>=p.terms.cutoff)continue
           // An interrupted walk can lose its handle in-session or on reload.

@@ -15,6 +15,8 @@ export function travel(ctx:Context,r:Residents,position:NonNullable<Travel['posi
   function available(actor:string){
     const b=body(actor)
     if(!b||b.route||b.seat||ctx.people.guidance.has(b.id)||ctx.rooms.active)return
+    const flee=ctx.people.flee?.get(b.id)
+    if(ctx.people.encounters?.active.has(b.id)||flee!==undefined&&flee>nav.elapsed)return
     return b
   }
   function request(actor:string,s:Terms):Request|undefined{
@@ -52,11 +54,16 @@ export function travel(ctx:Context,r:Residents,position:NonNullable<Travel['posi
     if(Math.hypot(b.x-start.x,b.z-start.z)>1)return
     return {route:'navigation',duration:entry.duration}
   }
-  function guidance(actor:string,s:Terms){
+  function retry(k:string,t:number){
+    const entry=quotes.get(k)
+    if(entry){delete entry.duration;entry.retryAt=t+5000}
+  }
+  function guidance(actor:string,s:Terms,t:number){
     const k=key(actor,s),attempt=active.get(k)
     if(!attempt)return
     if(!attempt.handle.abort.signal.aborted)return attempt.state
     active.delete(k)
+    if(attempt.handle.status!=='arrived')retry(k,t)
   }
   function depart(id:number,trip:{actor:string,route:string,departure:number},s:Terms){
     const a=trip.actor,b=body(a),req=request(a,s)
@@ -71,8 +78,7 @@ export function travel(ctx:Context,r:Residents,position:NonNullable<Travel['posi
     const failed=()=>{
       if(active.get(req.trip)!==attempt)return
       // A failed plan invalidates its estimate. Keep the refresh cooldown.
-      const entry=quotes.get(req.trip)
-      if(entry){delete entry.duration;entry.retryAt=trip.departure+5000}
+      retry(req.trip,trip.departure)
       cancel()
     }
     void h.result.then(route=>{
