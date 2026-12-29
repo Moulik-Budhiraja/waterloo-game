@@ -290,7 +290,9 @@ function movingCoach(site:CampusProps,t:Trip){
       const a=equipment.read()
       if(equipment.site.automatic)equipment.site.manualRear=!network&&moving&&distance>=23&&!!shift.aboard
       shift.capacity=a.capacity
-      if(equipment.site.automatic&&shut&&a.open&&!a.deploy)equipment.operate('close')
+      // Admission can end while the doorway is occupied. Keep an exit, not a ride.
+      if(equipment.site.automatic&&shut&&a.open&&!a.deploy&&
+        !(network?.distance===0&&!shift.aboard&&shift.inside(p)))equipment.operate('close')
       // A clock jump can request motion, but never complete a stroke.
       if(moving&&distance<23&&!a.ready)seconds=10*Math.acos(1-2*distance/23)/Math.PI
       else if(equipment.site.automatic&&!shut&&!a.open&&!a.blocked)equipment.operate('open')
