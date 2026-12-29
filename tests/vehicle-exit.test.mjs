@@ -15,7 +15,7 @@ import {createVehicles,placements} from '../src/things/vehicle-framework/index.t
 import {roadRow} from '../src/things/vehicle-framework/models.ts'
 import {roadTransfers} from '../src/things/vehicle-framework/occupancy.ts'
 
-function vehicle(seated=true){
+function vehicle(seated=true,device){
   const player=new Walker(),bodies=new PhysicsService()
   const physics={plan:{terrain:{},floor:()=>0},bodies,height:()=>0,roof:()=>Infinity,
     swimmable:()=>false,wet:()=>false,blocked:()=>false,outdoor:new Bounds(),walls:new Bounds()}
@@ -37,7 +37,7 @@ function vehicle(seated=true){
     crowd:{selected:[],encounters:{active:new Map()}},notify(){},clear(){},
     leave:(travel,side,v)=>transfers.transfer(car,true,side,()=>drive.park(player,cam,travel,side,v))}
   const services={'vehicle-framework':service,'player-activity-state':activity}
-  const controls=Object.assign(Object.create(Controls.prototype),{activity,input:{},keys:new Set(),stickX:0,stickY:0})
+  const controls=Object.assign(device??Object.create(Controls.prototype),{activity,input:{},keys:new Set(),stickX:0,stickY:0})
   const entry=new Entry({city,physics,player,controls,get:key=>services[key],sound:{},avatar:{group:{scale:{setScalar(){}}}}})
   function block(x,half){
     const b=bodies.registerBody({id:'panel'+x,owner:'fixture',mode:'static',position:[x,.9,.16],
@@ -175,5 +175,33 @@ for(const late of [false,true])test('a post inside the front door swing blocks '
   assert.equal(paid,0)
   assert.equal(drive.car,undefined)
   assert.equal(service.occupant('player'),null)
+  assert.deepEqual(service.manifest(choice.id).held,[])
+})
+
+for(const age of [.1,.45,1])test('the touch jump button cancels only unpaid car entry at '+age+' s',t=>{
+  const node=()=>Object.assign(new EventTarget(),{firstElementChild:{style:{}},classList:{toggle(){}},after(){},
+    setPointerCapture(){},hasPointerCapture:()=>false})
+  const jump=node()
+  globalThis.document=Object.assign(new EventTarget(),{getElementById:id=>id==='jump'?jump:node(),createElement:node})
+  globalThis.window=new EventTarget()
+  t.after(()=>{delete globalThis.document;delete globalThis.window})
+  const device=new Controls({},()=>false,()=>{},()=>{})
+  const {entry,controls,drive,car,service,city}=vehicle(false,device)
+  city.activity.register('walker',{move:0,jump:0,run:0,look:0})
+  let paid=0
+  const choice=entry.preview(car)
+  entry.start(choice,()=>{paid++;return true})
+  entry.step(age)
+  assert(entry.active)
+  const down={pointerType:'touch',pointerId:3,preventDefault(){}}
+  jump.onpointerdown(down)
+  jump.onpointerup({...down,type:'pointerup'})
+  controls.tick(1/60,{arrows(){}})
+  for(let i=0;i<140&&entry.active;i++)entry.step(1/60)
+  assert.equal(paid,age<.9?0:1)
+  assert.equal(drive.car,age<.9?undefined:car)
+  assert.equal(entry.active,false)
+  assert.equal(controls.vertical,undefined)
+  assert(!controls.input.jump,'the cancel tap cannot launch the walker')
   assert.deepEqual(service.manifest(choice.id).held,[])
 })

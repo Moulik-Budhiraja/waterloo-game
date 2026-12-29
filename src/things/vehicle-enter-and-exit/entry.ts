@@ -391,7 +391,14 @@ export class Entry{
     }
     const track=sequence(this.service,q.move,locked,valid,effect,emit,q.fit?.treads.length)
     if(!track){this.activity.cancel(token,'blocked');return}
-    const release=city.motors.split(car)
+    const unsplit=city.motors.split(car),{controls}=this.ctx
+    // Walking and jumping are disabled during the approach. Route a tap to
+    // cancellation immediately, even if the finger lifts between frames.
+    const unbind=controls.vertical?undefined:controls.bindVertical?.({
+      id:token,variant:'jump',enabled:()=>!track.committed&&!track.done&&this.activity.read().action?.token===token,
+      input:e=>{if(e.phase==='down'&&this.attempt?.track===track&&!track.committed)this.cancel()}
+    })
+    const release=()=>{unbind?.();unsplit()}
     city.motors.update(p.x,p.z)
     this.attempt={choice:q,track,token,release,age:0,neutral:!this.moving(),authorize:()=>{
       this.zoom=city.cam.distance
