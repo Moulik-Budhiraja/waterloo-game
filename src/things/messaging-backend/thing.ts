@@ -82,13 +82,14 @@ export default {
     ctx.onCleanup(gossip.off)
     const trace:unknown[]=[]
     let foreground:HTMLElement|undefined,refresh:(()=>void)|undefined,dirty=false
-    let exposing:number|undefined
+    let exposing:number|undefined,stopWatching:(()=>void)|undefined
     ctx.onCleanup(s.subscribe(a,n=>{
       if(link.qa)trace.push(n)
       if(exposing!==undefined&&n.type==='read'&&n.message===exposing)return
       dirty=true
     }))
     function show(title:Line,text:Line,buttons:Button[],redraw?:()=>void){
+      stopWatching?.()
       if(!active()){city.close();return}
       city.show(title,text,buttons)
       foreground=panel.querySelector('p')??undefined
@@ -221,7 +222,7 @@ export default {
         body.append('\n',typing)
       }
       function expose(){
-        if(!active()||!city.open||!body?.isConnected||document.visibilityState!=='visible')return
+        if(foreground!==body||!active()||!city.open||!body?.isConnected||document.visibilityState!=='visible')return
         const bounds=viewport.getBoundingClientRect()
         for(const [i,l] of lines.entries()){
           if(l.from===a||l.read!==undefined)continue
@@ -235,6 +236,17 @@ export default {
         }
       }
       if(viewport!==panel)viewport.onscroll=expose
+      const observer=new ResizeObserver(()=>{
+        if(foreground!==body)return
+        if(!body.isConnected||!city.open)stopWatching?.()
+        else expose()
+      })
+      stopWatching=()=>{
+        observer.disconnect()
+        if(viewport.onscroll===expose)viewport.onscroll=null
+        stopWatching=undefined
+      }
+      observer.observe(viewport)
       if(spans.at(-1)!.getBoundingClientRect().bottom>viewport.getBoundingClientRect().bottom)
         viewport.scrollTop=viewport.scrollHeight
       expose()
@@ -267,14 +279,15 @@ export default {
     const app={open,thread,unread:()=>active()?s.unread(a):0,qa}
     devices.conversations=app
     ctx.onCleanup(()=>{
+      stopWatching?.()
       if(devices.conversations===app)devices.conversations=undefined
       if(foreground?.isConnected&&city.open)city.close()
     })
     return {service:s,save:s.save,teardown:s.stop,update(){
       sources.update()
       s.update()
-      if(!foreground?.isConnected||!city.open)return
-      if(!active())city.close()
+      if(!foreground?.isConnected||!city.open){stopWatching?.();return}
+      if(!active()){stopWatching?.();city.close()}
       else if(dirty)refresh?.()
     }}
   }
