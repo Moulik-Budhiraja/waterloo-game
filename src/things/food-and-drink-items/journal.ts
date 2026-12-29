@@ -183,12 +183,25 @@ export class Journal {
  private update(unit:Food,v:View,extra:Partial<RecordChange>={}):Change{
   return {kind:'update',id:unit.id,def:definition({version:1,unit,...extra},v.def.kind,v.def.use,v.def.refill)}
  }
+ private handoff(u:Food,v:View,n:number,recipient:string,extra:Partial<RecordChange>={}):Change[]{
+  const held=this.env.inventory.held(recipient)
+  const empty=held.find(x=>x.owner===recipient&&'actor' in x.place&&x.place.slot==='right'&&this.units.get(x.id)?.outcome==='shell')
+  const changes:Change[]=[]
+  if(empty){
+   // Free the receiving hand in the same transaction. A full bag or an
+   // occupied second hand must still be able to refuse the whole exchange.
+   const bag=held.find(x=>x.owner===recipient&&x.def.kind==='satchel'&&x.grip&&!x.sealedBy)
+   changes.push({kind:'stow',id:empty.id,place:bag?{parent:bag.id,slot:'main'}:{actor:recipient,slot:'left'}})
+  }
+  changes.push(this.update({...u,recipient:n},v,extra),{kind:'give',id:u.id,recipient,place:right(recipient)})
+  return changes
+ }
  give(n:number,recipient:string,commit:Apply){
   const {book,inventory}=this.env,id=book.food
   if(!id)return false
   const u=this.readUnit(id),v=inventory.get(id)
   if(!u||!v?.grip||v.holder!==player||!edible(u)||u.recipient!==undefined)return false
-  return this.write([this.update({...u,recipient:n},v),{kind:'give',id,recipient,place:right(recipient)}],player,()=>{
+  return this.write(this.handoff(u,v,n,recipient),player,()=>{
    delete book.food
    if(commit())return true
    book.food=id;return false
@@ -377,7 +390,7 @@ export class Journal {
   if(verb==='pass'){
    check(e.consent&&e.level&&e.elapsed!>=1.55&&e.gap!>=0&&e.gap!<.055&&e.distance!>=0&&e.distance!<=1.13&&
     q.recipient&&Number.isSafeInteger(q.resident)&&q.resident!>=0,'contact')
-   return [this.update({...u,recipient:q.resident!},v,extra),{kind:'give',id,recipient:q.recipient,place:right(q.recipient)}]
+   return this.handoff(u,v,q.resident!,q.recipient,extra)
   }
   if(verb==='open'){
    check(!u.opened&&u.left===u.count)
