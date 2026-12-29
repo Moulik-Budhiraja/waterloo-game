@@ -16,7 +16,7 @@ const models={
 const previous=new Map()
 for(const pass of ['first','second']){
   const dir=join(root,pass)
-  const blender=spawnSync('blender',['-b','--factory-startup','--python-exit-code','1','-P',
+  const blender=spawnSync('blender',['-b','-t','2','--factory-startup','--python-exit-code','1','-P',
     'tools/things/art-reference-set/studies.py','--',dir],{encoding:'utf8'})
   if(blender.error)throw blender.error
   assert.equal(blender.status,0,blender.stdout+blender.stderr)

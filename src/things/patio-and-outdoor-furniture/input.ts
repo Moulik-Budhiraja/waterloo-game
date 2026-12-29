@@ -1,3 +1,4 @@
+import {action as caption} from '../localized-text-system/controls.ts'
 import {Vector3,Quaternion} from 'three'
 import type {InteractionArbitration,Offer,Handle} from '../interaction-arbitration/index.ts'
 import type {PlayerActivity} from '../player-activity-state/index.ts'
@@ -48,7 +49,7 @@ export function connect(unit:Unit,site:Site,resolver:InteractionArbitration,acti
  const remove=resolver.register({id:item+'/'+unit.id,
    query(v){
      const s=unit.state(),own=s.jobs.find(j=>j.actor===actor)
-     if(own)return own.rest?[{id:own.point,verb:'stand',label:'Stand up',slot:'interact',kind:'stand',priority:240,
+     if(own)return own.rest?[{id:own.point,verb:'stand',...caption('interaction.action.stand'),slot:'interact',kind:'stand',priority:240,
        intent:'stand',context:{owner:'life'},generation:1,revision:site.placement.revision,continuation:true,self:actor} as Offer]:[]
      const offers:Offer[]=[]
      const keys=[...s.available,...s.portions.filter(k=>unit.burner.accessible(k,actor,s.fraction))]

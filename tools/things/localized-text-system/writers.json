@@ -510,7 +510,8 @@
     "src/things/sign-face-generator/qa.ts | show | true",
     "src/things/recipe-discovery/fixture.ts | show | r.get(id)!.name",
     "src/things/recipe-discovery/live.ts | show | on",
-    "src/things/recipe-discovery/thing.ts | show | show"
+    "src/things/recipe-discovery/thing.ts | show | show",
+    "src/things/patio-and-outdoor-furniture/trial.ts | present | {serial:s.now+1,time:s.now,actor:'player',item:'empty',revision:1,feet,lens:camera.position,ray:camera.getWorldDirection(new Vector3()), matrix:new Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).toArray(),yaw:Math.atan2(axis.x,axis.z),fov:55,width:1060,height:648, device:touch?'finger':'keyboard',clear:()=>!glass}"
   ],
   "offline-review": [
     "tools/streets-survey.mjs | generator | g.fillStyle='#fff';g.fillText(j,12,top+body/2+j*scale+4);g.fillText(j,c.width-12,top+body/2+j*scale+4)",
