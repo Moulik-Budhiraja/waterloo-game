@@ -48,8 +48,8 @@ function fits({walls}:Bay,[dx,,dz]:Vec){
 }
 // Both layouts saved legacy/1. From Dec 26 the extra span took 27 and
 // shifted all later ordinals by one, including all four faces of each box.
-// A save can contain both layouts. Resolve definite hits first, then follow
-// any chain of forced shifts before falling back to the original numbers.
+// A save can contain both layouts. Each hit can use only bays consistent
+// with its saved definition and local point, preferring the original number.
 export function basementMoves(rows:Bay[],parts:ReadonlyMap<string,Part>,exposures:{target:string}[]){
   const prefix=basement+'/bay/',original=new Map<string,Bay>(),recent=new Map<string,Bay>()
   for(const row of rows){
@@ -69,9 +69,8 @@ export function basementMoves(rows:Bay[],parts:ReadonlyMap<string,Part>,exposure
     const x=parts.get(a),y=parts.get(b)
     return (x?.cp??100)-(y?.cp??100)||(y?.last?.time??-1)-(x?.last?.time??-1)||(a<b?-1:a>b?1:0)
   })
-  const moves=new Map<string,BayMove|undefined>(),alternatives=new Map<string,BayMove>()
   const landing=original.get(prefix+'ring-landing')
-  for(const key of claims){
+  function options(key:string):BayMove[]{
     const p=parts.get(key),a=original.get(key),b=recent.get(key)
     const stable=a&&(!p||matchesPart(p,a.def)),shifted=b&&(!p||matchesPart(p,{...b.def,key}))
     // The original 26 started at the same point but continued across the
@@ -79,39 +78,34 @@ export function basementMoves(rows:Bay[],parts:ReadonlyMap<string,Part>,exposure
     if(stable&&a.walls[0].segment===26&&landing&&p?.last&&!fits(a,p.last.point)){
       const from=a.walls[0],to=landing.walls[0]
       const local=([x,y,z]:Vec):Vec=>[from.a[0]+x-to.a[0],from.base+y-to.base,from.a[1]+z-to.a[1]]
-      if(fits(landing,local(p.last.point)))moves.set(key,{key:landing.def.key,local})
+      if(fits(landing,local(p.last.point)))return [{key:landing.def.key,local}]
     }
-    if(!stable){
-      moves.set(key,shifted?{key:b.def.key}:undefined)
-    }else if(shifted){
-      const here=p?.last&&fits(a,p.last.point),there=p?.last&&fits(b,p.last.point)
-      if(there&&!here)moves.set(key,{key:b.def.key})
-      else if(here===there)alternatives.set(key,{key:b.def.key})
+    if(!stable)return shifted?[{key:b.def.key}]:[]
+    if(!shifted)return [{key}]
+    const here=p?.last&&fits(a,p.last.point),there=p?.last&&fits(b,p.last.point)
+    if(here===there)return [{key},{key:b.def.key}]
+    return here?[{key}]:[{key:b.def.key}]
+  }
+
+  // Invariant: the highest-priority feasible set occupies distinct allowed
+  // bays. Search for an augmenting path before rejecting a claim. Reassign
+  // earlier claims only on success, so none can be lost to a weaker hit.
+  type Claim={key:string,bays:BayMove[]}
+  const occupants=new Map<string,Claim>(),moves=new Map<string,BayMove|undefined>()
+  function place(claim:Claim,seen:Set<string>):boolean{
+    for(const to of claim.bays){
+      if(seen.has(to.key))continue
+      seen.add(to.key)
+      const prior=occupants.get(to.key)
+      if(prior&&!place(prior,seen))continue
+      occupants.set(to.key,claim)
+      if(to.key===claim.key)moves.delete(claim.key)
+      else moves.set(claim.key,to)
+      return true
     }
+    return false
   }
-  // An alternative always points one bay earlier (or to the landing).
-  // Displace a whole run only if it ends in a vacancy. Otherwise the
-  // incoming claim competes with the first occupant and nobody else moves.
-  const forced=new Set<string>()
-  for(const to of moves.values())if(to)forced.add(to.key)
-  for(const start of forced){
-    const run=[]
-    let end=start
-    while(alternatives.has(end)){
-      const to=alternatives.get(end)!
-      run.push({key:end,to})
-      end=to.key
-    }
-    if(forced.has(end)||keys.has(end)&&!moves.has(end))continue
-    for(const {key,to} of run)moves.set(key,to)
-  }
-  const taken=new Set<string>()
-  for(const key of claims){
-    const target=moves.has(key)?moves.get(key)?.key:key
-    if(!target)continue
-    if(taken.has(target))moves.set(key,undefined)
-    else taken.add(target)
-  }
+  for(const key of claims)if(!place({key,bays:options(key)},new Set()))moves.set(key,undefined)
   return moves
 }
 export const vehicleProfiles={
