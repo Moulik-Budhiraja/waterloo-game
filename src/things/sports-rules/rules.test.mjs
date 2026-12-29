@@ -366,3 +366,26 @@ test('sports notices keep delivery order when listeners change during a callback
   ])
   engine.stop()
 })
+
+test('varsity hockey keeps three skaters and a goalie through overtime joins, shifts and reload',()=>{
+  const w=world('hockey-varsity',7)
+  for(let period=1;period<=3;period++){
+    assert.equal(w.s().period,period)
+    assert.equal(w.s().line.a.active.length,6)
+    assert.equal(w.feed('restart','a1'),'committed')
+    w.run(1200020)
+  }
+  assert.equal(w.s().period,4)
+  assert.equal(w.s().clock,420000)
+  for(const k of ['a','b'])assert.deepEqual(w.s().line[k],{active:team(k,4),bench:[k+'5',k+'6',k+'7']})
+  assert.equal(w.match.join('player','a'),'committed')
+  assert(w.s().line.a.bench.includes('player'))
+  const v=world('hockey-varsity',7,{saved:w.engine.save()})
+  v.engine.officials('m',()=>[],{here:()=>true,energy:()=>1,beside:()=>true})
+  assert.equal(v.feed('restart','a1'),'committed')
+  v.run(200)
+  assert.equal(v.match.substitute('a1','player'),'committed')
+  v.run(200)
+  assert(v.s().line.a.active.includes('player'))
+  for(const k of ['a','b'])assert.equal(v.s().line[k].active.length,4)
+})

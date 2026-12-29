@@ -2,7 +2,7 @@ import {readonlyGuard,reusableRow} from '../feature-modules/storage.ts'
 import {freeze,exact} from '../localized-text-system/catalogue.ts'
 import {rulesets,valid,dated,type Ruleset} from './rulesets.ts'
 import {initial,advance,next,reduce,order,over,pass,pastHalf,gather,suspend,resume,reopened,without,shorten,names,phases,kinds,grades,
-  other,replay,forfeit,
+  other,replay,forfeit,sideSize,
   type State,type Grade,type Side,type Pair,type Line,type PlayEvent,type Phase} from './families.ts'
 import {fresh,validBook,type Book} from './queue.ts'
 import {validExtra} from './play.ts'
@@ -934,7 +934,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,
     return change(m,s=>{
       if(s.out.includes(person))return 'invalid'
       const size=(k:Side)=>s.line[k].active.length+s.line[k].bench.length
-      const side=want??(size('b')<size('a')?'b':'a'),line=s.line[side],full=m.rules.players[1]
+      const side=want??(size('b')<size('a')?'b':'a'),line=s.line[side],full=sideSize(m.rules,s)
       // A short side fills up at once unless the ball is in play. Only an organised side has a bench.
       const straight=line.active.length<full&&s.phase!=='live'
       if(!straight&&!m.rules.organised)return 'invalid'
@@ -995,7 +995,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,
         const off=line.active.some(p=>m.asks.has(p))?undefined:longest(line,m.shifts,k,ready)
         if(off)m.asks.add(off)
         // A side that is short takes back whoever can play as soon as it may.
-        const extra=line.active.length<r.players[1]?following(line,ready):undefined
+        const extra=line.active.length<sideSize(r,m.state)?following(line,ready):undefined
         if(extra&&may(m,extra)&&change(m,s=>({...s,line:{...s.line,[k]:{active:[...s.line[k].active,extra],bench:s.line[k].bench.filter(p=>p!==extra)}}}))==='committed')
           changed(m.shifts,k,extra,m.now)
       }

@@ -115,7 +115,17 @@ export function next(r:Ruleset,s:State){
 export function settle(s:State,phase:Phase,winner:State['winner']):State{
   return {...s,phase,winner,flight:null,closing:null,throws:null,resume:null,limit:null}
 }
+/** The overtime skater count excludes the goalie. */
+export const sideSize=(r:Ruleset,s:State)=>s.overtime&&r.overtime?.skaters!==undefined?r.overtime.skaters+1:r.players[1]
 function startPeriod(r:Ruleset,s:State,ms:number|null):State{
+  if(s.overtime&&r.overtime?.skaters!==undefined){
+    const full=sideSize(r,s),line={...s.line}
+    for(const k of names){
+      const all=[...line[k].active,...line[k].bench]
+      line[k]={active:all.slice(0,full),bench:all.slice(full)}
+    }
+    s={...s,line}
+  }
   return {...s,phase:'dead',period:s.period+1,clock:ms,shot:null,begun:false,ready:s.at,stopped:null,ball:null,closing:null,flight:null,
     // Fouls in overtime still count towards the last period.
     team:s.overtime?s.team:{a:0,b:0}}
@@ -153,15 +163,7 @@ export function cross(r:Ruleset,s:State):State{
     return {...s,phase:'dead',stopped:s.at,ready:s.at+waits.restart,ball,shot:null}
   }
   if(s.clock===0){
-    if(s.phase==='break'&&s.overtime&&r.overtime?.rest){
-      const full=r.overtime.skaters===undefined?r.players[1]:r.overtime.skaters+1
-      const line={...s.line}
-      for(const k of names){
-        const all=[...line[k].active,...line[k].bench]
-        line[k]={active:all.slice(0,full),bench:all.slice(full)}
-      }
-      return startPeriod(r,{...s,line},r.overtime.ms??null)
-    }
+    if(s.phase==='break'&&s.overtime&&r.overtime?.rest)return startPeriod(r,s,r.overtime.ms??null)
     if(s.phase==='break')return r.family==='possession'?startPeriod(r,s,r.periods!.ms):nextPart(r,s)
     if(s.flight)return {...s,phase:'dead',stopped:s.at,closing:s.at+waits.flight}
     return endPeriod(r,s)
