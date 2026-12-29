@@ -134,7 +134,7 @@ test('production control transactions fit the student rig and separate input fro
   const work=operations(ctx,api,activity,{register:()=>()=>{}})
   const trace=[]
   work.subscribe(e=>trace.push(e))
-  const step=ms=>{work.tick(ms/1000);work.player.step(ms/1000,{jump:false,right:0,forward:0})}
+  const step=(ms,forward=0)=>{work.tick(ms/1000);work.player.step(ms/1000,{jump:false,right:0,forward})}
   for(const kind of ['fridge','drawer','cupboard','cooler','switch','stove','tv']){
     room.barriers=new Bounds()
     const s={...fixture('control-'+kind,kind),room}
@@ -291,6 +291,27 @@ test('production control transactions fit the student rig and separate input fro
   assert(work.player.begin(sink,'use'))
   step(500);assert(sink.state.on)
   assert(work.player.close());step(300)
+  assert(!sink.state.on&&!work.player.busy())
+
+  // Walking away on the second pass must cancel before that pass cleans.
+  trace.length=0
+  work.dirty('player',15)
+  assert(work.player.begin(sink,'use'))
+  step(2449)
+  assert.equal(work.dirt('player'),14)
+  step(1,1)
+  assert.equal(work.dirt('player'),14)
+  assert(!work.player.busy()&&!work.busy.has(sink))
+  step(5000)
+  assert.equal(work.dirt('player'),14)
+  assert.equal(trace.filter(e=>e.event==='cleaned').length,1)
+  assert(sink.state.on)
+  assert(work.player.begin(sink,'use'))
+  step(600)
+  assert(!sink.state.on)
+  assert(work.player.begin(sink,'use'))
+  step(2750)
+  assert.equal(work.dirt('player'),12)
   assert(!sink.state.on&&!work.player.busy())
 
 })
