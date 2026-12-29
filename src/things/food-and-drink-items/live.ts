@@ -1,3 +1,4 @@
+import type {ActionPoint,Product} from '../../actions.ts'
 import {sources} from './coverage.ts'
 import {tables} from './tables.ts'
 import {Mesh,Vector3} from 'three'
@@ -115,16 +116,23 @@ export function install(ctx:Context,service:FoodItems){
   confirmed=data
   return data
  }
+ const exchange=(q?:ActionPoint)=>q?.renisonLunch&&life.takeawayOpen()&&life.returns.item==='renison-token'
+ const venue=(product:Product,q?:ActionPoint)=>q?{id:rooms.active?.l.b.id??0,level:rooms.active?.level??0,
+  product,xyz:[q.x,q.y,q.z]}:undefined
  const food:CityFood={
+  canTake(item,price,q){
+   if(exchange(q))return binding.canTake({...item,exchange:true})
+   const point=venue(item.type,q)
+   return !(point&&service.counters.bound(point))&&journal.canTake(item,price,point)
+  },
   order(item,price,apply,collect,q){
    // Renison's vessel still includes the entire payload in its 650 g
    // definition. Leave this exchange with its original issuer.
-   if(q?.renisonLunch&&life.takeawayOpen()&&life.returns.item==='renison-token'){
+   if(exchange(q)){
     item.exchange=true
     return binding.order(item,price,apply,false,collect)
    }
-   const room=rooms.active
-   const point=q?{id:room?.l.b.id??0,level:room?.level??0,product:item.type,xyz:[q.x,q.y,q.z]}:undefined
+   const point=venue(item.type,q)
    if(point&&service.counters.bound(point))return false
    const ok=journal.order(item,price,apply,collect,point)
    if(ok&&d.supply)state.outcome?.()

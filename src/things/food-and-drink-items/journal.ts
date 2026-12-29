@@ -163,14 +163,21 @@ export class Journal {
   const u=this.legacyUnit(id,item)
   return this.write([this.update(u,v)],player)
  }
+ private orderDefinition(id:string,item:Item,point?:VenuePoint){
+  return definition({version:1,unit:this.legacyUnit(id,item,point)},item.type,'life',item.refill)
+ }
+ canTake(item:Item,price:number,point?:VenuePoint){
+  return !this.busy&&!this.disputed&&price*100===legacy(item.type,point).cents&&
+   this.env.binding.canTake(item,this.orderDefinition(this.next(),item,point))
+ }
  order(item:Item,price:number,commit:Apply,collect:boolean,point?:VenuePoint){
   const {book,binding}=this.env
   if(book.food||this.disputed||price*100!==legacy(item.type,point,!!item.refill).cents)return false
   const direct=collect&&!!binding.handling.fit
   if(direct?!binding.handling.fit!(item):!binding.storage())return false
-  const id=this.next(),u=this.legacyUnit(id,item,point),paid=!item.refill&&!item.stolen
+  const id=this.next(),paid=!item.refill&&!item.stolen
   const place=direct?right(player):packed
-  const changes:Change[]=[{kind:'issue',id,def:definition({version:1,unit:u},item.type,'life',item.refill),
+  const changes:Change[]=[{kind:'issue',id,def:this.orderDefinition(id,item,point),
    owner:item.refill?player:shop,place:item.refill?place:{anchor:shop,offsite:true}}]
   if(item.stolen)changes.push({kind:'take',id,case:id,location:shop,place})
   if(paid)changes.push({kind:'sell',id,place})
@@ -400,6 +407,7 @@ export class Journal {
  }
 }
 export type CityFood={
+ canTake:(item:Item,price:number,point?:ActionPoint)=>boolean
  order:(item:Item,price:number,commit:Apply,collect:boolean,point?:ActionPoint)=>boolean
  give:(id:number,commit:Apply)=>boolean
  offer:(id:number,item:Item)=>boolean

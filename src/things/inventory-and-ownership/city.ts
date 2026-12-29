@@ -73,6 +73,15 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
     fit?:(item:Item)=>boolean
     exchange?:{fits:(def:Definition,place:Place)=>boolean,collect:()=>void,empty:()=>void}
   }={}
+  // Phone Take has two contacts: first the order goes in the pack, then
+  // the player picks it up. A counter purchase can go straight to hand.
+  function canTake(item:Item,def=product(item)){
+    if(!item.stolen||d.item||book.food||d.custody||!storage()||handling.fit&&!handling.fit(item))return false
+    if(item.exchange&&!handling.exchange?.fits(def,packed))return false
+    const id=next('order')
+    return !!preview([{kind:'issue',id,def,owner:shop,place:off(shop)},
+      {kind:'take',id,case:id,location:shop,place:packed}])
+  }
   function order(item:Item,price:number,apply:()=>boolean,legacy=false,collect=false){
     const direct=collect&&!!handling.fit
     if(book.food||(direct?!handling.fit!(item):!storage()))return false
@@ -105,8 +114,8 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
     if(held?handling.fit&&!handling.fit(d.item):!storage())return false
     return held?{kind:'hold',id}:{kind:'stow',id,place:packed}
   }
-  function canStowFood(){
-    const change=equipChange(false)
+  function canEquip(held:boolean){
+    const change=equipChange(held)
     return typeof change==='boolean'?change:!!preview([change])
   }
   function equip(held:boolean){
@@ -192,7 +201,7 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
     if(id)transact([{kind:'retire',id,cause:'spent'}],()=>{delete book.projectile;return store()})
   }
   const binding={
-    order,equip,canStowFood,give,device,drive,impact,handling,storage,
+    order,canTake,equip,canUnpack:()=>canEquip(true),canStowFood:()=>canEquip(false),give,device,drive,impact,handling,storage,
     dropOrder(id:string,place:Extract<Place,{xyz:number[]}>){
       const item=d.item
       if(id!==book.food||!item||!s.get(id)?.grip)return false

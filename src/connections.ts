@@ -362,6 +362,13 @@ export class Connections {
       ref('connections.hint.value-amount-left',{value:verbatim(this.state.data.history[0]),amount:Math.round((this.state.data.cash)*100)}),collect||paid!==before)
     return true
   }
+  private canTake(type:Product,point?:import('./actions.ts').ActionPoint){
+    const {data,food,property}=this.state
+    if(data.custody||data.item||this.drive.car||this.life.product||this.life.motion||this.life.reading||this.life.seat||
+      !this.allows('pickup','life',1)||point&&point.product!==type||box(type)&&shortage(this.stock(),type))return false
+    const item={type,left:portions[type],stolen:true}
+    return food?.canTake(item,prices[type],point)??property?.canTake(item)??true
+  }
   equip(){
     if(this.state.data.custody||!this.allows('pickup','life',1))return
     const item=this.state.data.item
@@ -472,14 +479,23 @@ export class Connections {
     if(this.crowd.encounters.carrying!==undefined&&!c)choices.push(choice(label('phone.home.satchel'),()=>{this.close();this.drop()},{physical:true}))
     if(d.item&&!c&&!this.life.motion&&!this.life.reading&&!this.life.seat){
       if(this.life.product)choices.push(choice(ref('inventory.food.throw',{product:d.item.type}),()=>{this.close();this.throwItem()},{physical:true}))
-      else if(this.allows('pickup','life',1))choices.push(choice(ref('inventory.food.unpack',{product:d.item.type}),()=>{this.equip();this.close()},{physical:true}))
+      else if(this.allows('pickup','life',1)&&(!this.state.property||this.state.property.canUnpack())){
+        const item=d.item
+        choices.push(choice(ref('inventory.food.unpack',{product:item.type}),()=>{
+          if(d.item===item&&!this.life.seat)this.equip()
+          this.close()
+        },{physical:true}))
+      }
     }
     const currentOrder=shop&&box(shop)?counterOffer(this.stock()):undefined
-    if(shop&&!d.item&&this.allows('pickup','life',1))choices.push(choice(label('phone.home.take'),()=>{
+    if(shop&&this.canTake(shop,this.servicePoint?.()))choices.push(choice(label('phone.home.take'),()=>{
       const issue=this.atTill()&&serviceNotice(d.employment,this.clock())
       if(issue)this.notify(issue)
       else if(currentOrder&&!currentOrder(this.stock()))this.notify(label('connections.notice.order-changed-check-the-counter-again'))
-      else if(this.counter()===shop&&this.buy(shop,true,false,this.servicePoint?.()))this.equip()
+      else if(this.counter()===shop){
+        const point=this.servicePoint?.()
+        if(this.canTake(shop,point)&&this.buy(shop,true,false,point))this.equip()
+      }
       this.close()
     },{physical:true},true))
     const car=!c&&this.drive.nearby(this.p)

@@ -242,3 +242,95 @@ for(const dropped of [true,false])test('staffed Renison serves ordinary lunch wi
     if(!i)w=w.reload()
   }
 })
+
+function noOrder({s,state}){
+  assert.equal(state.data.cash,45)
+  assert.equal(state.data.item,undefined)
+  assert.equal(state.data.property.food,undefined)
+  assert.equal(state.data.incidents?.length??0,0)
+  assert.deepEqual(s.byProvider('city-property').filter(u=>u.def.kind==='meal'),[])
+  assert.deepEqual(s.byProvider('renison').map(u=>u.id),[token])
+}
+
+test('phone Take previews the packed serving and returnable dish without issuing either',()=>{
+  const heavy=lunch(8701)
+  const before=heavy.s.save()
+  assert.equal(heavy.action('phone.home.take'),undefined)
+  assert.deepEqual(heavy.s.save(),before)
+  noOrder(heavy)
+  noOrder(heavy.reload())
+  const w=lunch(8700)
+  const take=w.action('phone.home.take')
+  noOrder(w)
+  take()
+  const id=w.state.data.property.food
+  outstanding(w,id,45)
+  assert.equal(w.life.product,'meal')
+  assert.equal(w.state.data.incidents.length,1)
+  outstanding(w.reload(),id,45)
+})
+
+test('phone Take uses the ordinary food recipe and its true packed weight outside takeout hours',()=>{
+  const sample=lunch()
+  sample.life.takeawayOpen=()=>false
+  sample.action('phone.home.take')()
+  const mass=sample.s.get(sample.state.data.property.food).def.mass
+  const spare=lunch().s.get(pack).loads.main.remaining
+  for(const extra of [0,1]){
+    const w=lunch(spare-mass+extra)
+    w.life.takeawayOpen=()=>false
+    const take=w.action('phone.home.take')
+    noOrder(w)
+    if(extra){assert.equal(take,undefined);continue}
+    take()
+    assert.equal(w.life.product,'meal')
+    assert.equal(w.state.data.item.exchange,undefined)
+    assert.equal(w.state.data.cash,45)
+    assert.equal(w.s.get(token).holder,'player')
+    assert.equal(w.s.get(dish),undefined)
+    const back=w.reload()
+    assert.equal(back.state.data.cash,45)
+    assert.equal(back.state.data.property.food,w.state.data.property.food)
+    assert.equal(back.s.get(token).holder,'player')
+    assert.equal(back.s.get(dish),undefined)
+  }
+})
+
+for(const blocked of ['pack','grip'])test('phone Take rechecks the '+blocked+' before recording a theft',()=>{
+  const w=lunch(),take=w.action('phone.home.take')
+  assert.equal(typeof take,'function')
+  if(blocked==='pack')wear(w.s,false)
+  else w.binding.handling.fit=()=>false
+  take()
+  noOrder(w)
+  assert.equal(w.action('phone.home.take'),undefined)
+  noOrder(w.reload())
+})
+
+for(const blocked of ['pack','grip'])test('phone Unpack rechecks the '+blocked+' and returns after recovery',()=>{
+  let w=lunch()
+  assert.ok(w.buy())
+  const id=w.state.data.property.food
+  assert.ok(w.binding.equip(false))
+  w=w.reload()
+  outstanding(w,id)
+  const unpack=w.action('inventory.food.unpack'),fit=w.binding.handling.fit
+  assert.equal(typeof unpack,'function')
+  if(blocked==='pack')wear(w.s,false)
+  else w.binding.handling.fit=()=>false
+  unpack()
+  assert.equal(w.life.product,undefined)
+  assert.equal(w.s.get(id).place.parent,pack)
+  outstanding(w,id)
+  assert.equal(w.action('inventory.food.unpack'),undefined)
+  if(blocked==='pack'){
+    w=w.reload()
+    outstanding(w,id)
+    assert.equal(w.action('inventory.food.unpack'),undefined)
+    wear(w.s,true)
+  }else w.binding.handling.fit=fit
+  w.action('inventory.food.unpack')()
+  assert.equal(w.life.product,'meal')
+  outstanding(w,id)
+  outstanding(w.reload(),id)
+})
