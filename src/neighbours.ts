@@ -17,6 +17,22 @@ const key='waterloo.households.v1'
 const nora=path[0],porch=path[6]
 const waypoints=['start','sidewalk','bend','north','driveway','walk','landing'] as const
 const compass=['n','ne','e','se','s','sw','w','nw'] as const
+// These fields are used before the first frame, including a carried delivery.
+function readHousehold(raw:string):Save|undefined{
+  try{
+    const s:Save=JSON.parse(raw)
+    const point=(p:Point)=>Number.isFinite(p?.x)&&Number.isFinite(p?.z)
+    if(!Number.isSafeInteger(s?.date)||!Number.isSafeInteger(s.revision)||!Number.isFinite(s.time)||
+      !['planned','offered','agreed','carrying','retry','primary','delivered','thanked'].includes(s.phase)||
+      !s.money||typeof s.money!=='object'||Array.isArray(s.money)||typeof s.owner?.books!=='string'||
+      !['p0003','p0001','player','porch'].includes(s.inventory?.books)||
+      !point(s.position)||!point(s.ivo)||s.ground!=null&&!point(s.ground)||
+      !Number.isInteger(s.next)||s.next<0||s.next>path.length||
+      !Number.isInteger(s.target)||s.target<0||s.target>=path.length)return
+    return s
+  }catch{return}
+}
+
 export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,avatar:Person,traffic:Traffic,local:Local,chase:Chase,city:Connections,castData?:Town){
   const town:Town=castData??await (await fetch('/assets/population.json')).json()
   city.workers=town.people
@@ -36,7 +52,9 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
   reflectedProps.add(books)
   let saved:string|null=null
   try{saved=localStorage.getItem(key)}catch{ /* save() exposes the retry prompt */ }
-  const s:Save=saved?JSON.parse(saved):start(local,castData?undefined:town)
+  const loaded=saved===null?undefined:readHousehold(saved)
+  const s:Save=loaded??start(local,castData?undefined:town)
+  let damaged=!loaded&&saved!==null
   if(castData)balances(s,town.households)
   Object.defineProperty(s.money,'player',{enumerable:true,get:()=>city.state.data.cash*100})
   const floor=(x:number,z:number)=>phys.height(x,z)
@@ -47,8 +65,16 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
     if(guard.property&&!guard.property())return false
     guard.resident?.()
     if(!guard.canSave())return false
-    try{localStorage.setItem(key,JSON.stringify(s));last=s.revision;lastSaved=p.elapsed;failed=false;return true}
-    catch{failed=true;return false}
+    try{
+      // A denied read only allows a first save into an empty slot. A stale tab
+      // must not roll back a delivery when its pagehide handler runs.
+      if(localStorage.getItem(key)!==saved){failed=true;return false}
+      if(damaged&&saved!==null)localStorage.setItem(key+'.invalid',saved)
+      const raw=JSON.stringify(s)
+      localStorage.setItem(key,raw)
+      saved=raw;damaged=false
+      last=s.revision;lastSaved=p.elapsed;failed=false;return true
+    }catch{failed=true;return false}
   }
   window.addEventListener('pagehide',save)
   function near(q:Point,r:number){

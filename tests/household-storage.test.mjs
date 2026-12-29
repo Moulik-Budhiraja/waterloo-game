@@ -1,0 +1,92 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {registerHooks} from 'node:module'
+import {Scene} from 'three'
+import {start} from '../src/household.ts'
+
+// Exercise the actual startup and pagehide handlers without loading city models.
+const hook=registerHooks({load(url,context,next){
+  if(url.endsWith('/level-of-detail/cold.ts'))return {shortCircuit:true,format:'module',
+    source:"import {Group} from 'three'; export const loadCold=async()=>({scene:new Group()})"}
+  if(url.endsWith('/src/people.ts'))return {shortCircuit:true,format:'module',
+    source:"import {Group} from 'three'; export class Person{group=new Group();owner(){return this}}"}
+  return next(url,context)
+}})
+const {neighbours}=await import('../src/neighbours.ts').finally(()=>hook.deregister())
+const key='waterloo.households.v1',local={year:2026,month:12,day:29,minute:600,dayOfWeek:2}
+async function load(t,raw,denied=false){
+  const data=new Map(raw===null?[]:[[key,raw]])
+  const previous=['window','localStorage'].map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)])
+  t.after(()=>{for(const [k,d] of previous)if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k]})
+  const window=new EventTarget()
+  const store={getItem(k){
+    if(denied){denied=false;throw Error('storage temporarily denied')}
+    return data.get(k)??null
+  },setItem(k,v){data.set(k,v)}}
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:store})
+  globalThis.window=window
+  const town={people:Array.from({length:4},(_,i)=>({id:'p000'+(i+1),name:'Cast'+i})),households:[{id:'h0001',incomeBand:1}]}
+  const homes=await neighbours(new Scene(),{},{elapsed:1},{},{},{},local,{},{state:{data:{cash:12}}},town)
+  return {homes,data,hide:()=>window.dispatchEvent(new Event('pagehide'))}
+}
+
+test('a denied first read cannot replace existing household progress on pagehide',async t=>{
+  const raw=JSON.stringify({...start(local),revision:8,phase:'delivered'})
+  const {data,hide,homes}=await load(t,raw,true)
+  hide()
+  assert.equal(data.get(key),raw)
+  assert.equal(homes.save(),false)
+  assert.equal(homes.offer()[0],'save')
+})
+
+test('a denied first read can still save once storage confirms an empty slot',async t=>{
+  const {data,homes}=await load(t,null,true)
+  assert.equal(homes.save(),true)
+  assert.equal(JSON.parse(data.get(key)).phase,'planned')
+})
+
+for(const raw of ['{','null','{"phase":"carrying","money":{}}'])test('a damaged household record does not block startup: '+raw,async t=>{
+  const {data,homes}=await load(t,raw)
+  assert.equal(homes.s.phase,'planned')
+  assert.equal(homes.s.money.h0001,5000)
+  assert.equal(homes.save(),true)
+  assert.equal(JSON.parse(data.get(key)).phase,'planned')
+  assert.equal(data.get(key+'.invalid'),raw)
+})
+
+test('an intact household record restores progress, explicit zero balances and the current wallet',async t=>{
+  const state=start(local)
+  state.phase='agreed';state.revision=5;state.money.h0001=0
+  const {homes,data,hide}=await load(t,JSON.stringify(state))
+  assert.equal(homes.s.phase,'agreed')
+  assert.equal(homes.s.money.h0001,0)
+  hide()
+  const saved=JSON.parse(data.get(key))
+  assert.equal(saved.revision,5)
+  assert.equal(saved.money.player,1200)
+  assert.equal(data.size,1)
+})
+
+test('a stale pagehide cannot rewind a household save made in another tab',async t=>{
+  const {homes,data,hide}=await load(t,JSON.stringify(start(local)))
+  assert.equal(homes.save(),true)
+  const latest=JSON.stringify({...homes.s,phase:'agreed',revision:2})
+  data.set(key,latest)
+  hide()
+  assert.equal(data.get(key),latest)
+  assert.equal(homes.save(),false)
+})
+
+test('a failed backup preserves the damaged original until a retry can save both',async t=>{
+  const {homes,data}=await load(t,'{')
+  const write=localStorage.setItem
+  localStorage.setItem=(k,v)=>{if(k===key+'.invalid')throw Error('quota');write(k,v)}
+  assert.equal(homes.save(),false)
+  assert.equal(data.get(key),'{')
+  localStorage.setItem=write
+  assert.equal(homes.save(),true)
+  homes.s.revision++
+  assert.equal(homes.save(),true)
+  assert.equal(data.get(key+'.invalid'),'{')
+  assert.equal(JSON.parse(data.get(key)).revision,1)
+})
