@@ -10,7 +10,7 @@ import {suspension} from './fleet-grade.ts'
 import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {local} from './geo.ts'
-import {actions,initial,settle,stops,value,type Stop,type State} from './fleet.ts'
+import {actions,applyFleet,initial,settle,stops,value,type Stop,type State} from './fleet.ts'
 import type {CampusProps} from './site.ts'
 import type {Motors} from './motors.ts'
 import type {Walker} from './physics.ts'
@@ -223,13 +223,7 @@ export async function installFleet(site:CampusProps,motors:Motors,p:Walker,selle
             stop:dest,
             id:crypto.randomUUID?.()??Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'),revision,action,minute:minute(),epoch:latest.epoch})
         const apply=()=>{
-          const data=wallet.data
-          if(wallet.money&&!wallet.money.fleet(latest,next))return false
-          data.fleet=next
-          if(!wallet.money)data.cash=next.cash.resident/100
-          const prior=data.keys.indexOf(next.vin)
-          if(prior>=0)data.keys.splice(prior,1)
-          if(next.owner==='resident'&&next.keys.resident)data.keys.push(next.vin)
+          if(!applyFleet(wallet,latest,next))return false
           wallet.record(ref('fleet-world.event.civic-action',{action:verbatim(action)}))
           return true
         }

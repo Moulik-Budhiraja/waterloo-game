@@ -35,6 +35,23 @@ export function initial(){
   }
 }
 export type State=ReturnType<typeof initial>
+export function applyFleet(wallet:Pick<import('./city-state.ts').CityState,'data'|'money'>,before:State,next:State){
+  const {data,money}=wallet,{keys}=data,previous=data.fleet,hadFleet='fleet' in data
+  const prior=keys.indexOf(next.vin),holds=next.owner==='resident'&&next.keys.resident>0
+  // The first wallet checkpoint must include the transfer and its matching VIN key.
+  data.fleet=next
+  if(prior>=0)keys.splice(prior,1)
+  if(holds)keys.push(next.vin)
+  if(!money)data.cash=next.cash.resident/100
+  else if(!money.fleet(before,next)){
+    if(hadFleet)data.fleet=previous
+    else delete data.fleet
+    if(holds)keys.pop()
+    if(prior>=0)keys.splice(prior,0,next.vin)
+    return false
+  }
+  return true
+}
 export const value=(s:State)=>1800000-s.wear-s.damage
 function check(ok:unknown,why:string):asserts ok{if(!ok)throw Error(why)}
 function safeSale(state:State,c:Command){
