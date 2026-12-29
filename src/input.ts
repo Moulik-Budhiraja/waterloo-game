@@ -133,7 +133,14 @@ export class Controls {
     window.addEventListener('focus',()=>{focused=true})
     window.addEventListener('pageshow',()=>{focused=true})
     for(const event of ['pointercancel','lostpointercapture'] as const)
-      document.addEventListener(event,e=>{if(e.pointerType==='mouse')this.aimHold?.(false)})
+      document.addEventListener(event,e=>{
+        if(e.pointerType!=='mouse')return
+        if(event==='pointercancel'&&mouseHeld){
+          mouseHeld=false
+          this.arbitration?.service.cancelControl('primary','mouse','Mouse0','pointer')
+        }
+        this.aimHold?.(false)
+      })
     document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement)this.aimHold?.(false)})
     window.addEventListener('pagehide',()=>this.clear())
     this.release=()=>{
