@@ -152,3 +152,28 @@ test('a late obstacle cannot redirect a cabin exit onto a pedestrian at another 
   assert.deepEqual(service.manifest(seat.id).held,[])
   assert.deepEqual([player.x,player.z],[car.x,car.z])
 })
+
+for(const late of [false,true])test('a post inside the front door swing blocks '+(late?'payment if it arrives mid-entry':'the entry offer'),()=>{
+  const {entry,drive,car,service}=vehicle(false)
+  const {outdoor}=drive.phys
+  drive.phys.blocked=outdoor.blocked.bind(outdoor)
+  const post=()=>outdoor.circle(-1.93,-.61,.025,0,1.5)
+  const choice=entry.preview(car)
+  assert(choice,'the parked car must not block its own door')
+  if(!late){
+    post()
+    assert(drive.landing(-1,car),'the post is between the three coarse door probes')
+    assert.equal(entry.preview(car),undefined)
+    return
+  }
+  let paid=0
+  entry.start(choice,()=>{paid++;return true})
+  entry.step(.25)
+  assert(entry.active)
+  post()
+  for(let i=0;i<120&&entry.active;i++)entry.step(1/60)
+  assert.equal(paid,0)
+  assert.equal(drive.car,undefined)
+  assert.equal(service.occupant('player'),null)
+  assert.deepEqual(service.manifest(choice.id).held,[])
+})

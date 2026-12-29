@@ -330,7 +330,7 @@ export class Entry{
     if(!place||!door)return
     const slide=!!(rear&&sign<0&&fit?.slide)
     const landing=city.drive.landing(sign,car,rear?.86:0,slide)
-    if(!landing||rear&&!clearSweep(physics,car,sign,landing.v,rear,slide))return
+    if(!landing||!clearSweep(physics,car,sign,landing.v,rear,slide))return
     const socket=this.socket(car,handle,'handle-'+passage),seat=this.socket(car,handle,'actor-'+passage)
     if(!socket||!seat)return
     const [x,y,z]=socket.world,grip={x,y,z}
@@ -361,7 +361,7 @@ export class Entry{
       if(this.attempt?.track.committed)return true
       return this.activity.read().action?.token===token&&(this.locked||q.rear&&(!!unit.condition?.rear||!!(this.rearLocks&(sign<0?1:2))))===locked&&
         (physics.bodies?.cars?.speed(car)??0)<=.550000001&&city.drive.operable?.(car)!==false&&
-        (!q.rear||clearSweep(physics,car,sign,q.landing.v,true,q.slide))&&
+        clearSweep(physics,car,sign,q.landing.v,q.rear,q.slide)&&
         city.drive.landing(sign,car,q.rear?.86:0,q.slide)?.v===q.landing.v&&city.drive.nearby(p,car)===car
     }
     const effect=(commit:()=>boolean)=>{
