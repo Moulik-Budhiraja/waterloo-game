@@ -99,7 +99,7 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
       pointer=e.pointerId
       return true
     }
-    const pad=grid(()=>{slot=undefined;refresh()},begin)
+    const pad=grid(()=>{slot=undefined;refresh()},begin,()=>replace)
     node.append(left,side);left.append(header,pad.pane,bar);side.append(detail)
     function button(parent:HTMLElement,name:string,label:string,action:()=>void,opening?:Loop,large=false){
       const b=document.createElement('button')
@@ -168,7 +168,10 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
       note.textContent=reason?word(reason):slot?phrase(ref('laser-cutting-and-cnc.menu.revision',{slot:slot.slot!,revision:slot.revision!})):''
       pin.disabled=run.disabled=!!reason||!p.plan||replace
       save.disabled=!s||s.id===jig||!!issue||replace;undo.disabled=!s||!pad.opening.length||replace;blank.disabled=!s||s.id===jig||replace
-      for(const [row,b] of materialButtons)b.setAttribute('aria-pressed',String(row===s))
+      for(const [row,b] of materialButtons){
+        b.disabled=replace
+        b.setAttribute('aria-pressed',String(row===s))
+      }
       const stock=s??(bill===route?options[1]:undefined)
       const size=(width:number,depth:number,thickness:number,mass:number)=>
         phrase(ref('laser-cutting-and-cnc.menu.stock',{width,depth,thickness,mass}))

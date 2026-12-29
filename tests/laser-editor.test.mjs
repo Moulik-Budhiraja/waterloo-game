@@ -58,7 +58,7 @@ async function editor(t,count=0,id=rpc,lang='en-CA'){
   assert(button&&!button.disabled,id)
   button.onclick({detail:0})
  }
- return {find,click,open,book,jobs,mount,preview,changeStock:()=>sheet++}
+ return {find,click,open,book,jobs,mount,preview,keys:page.keys,changeStock:()=>sheet++}
 }
 
 test('cancelling replacement at 32 drawings restores the draft and the machine controls',async t=>{
@@ -151,4 +151,17 @@ for(const [lang,id,expected] of [
  view.update()
  const bill=document.body.children[0].children[3]
  assert.deepEqual([detail.textContent.split('\n')[2],bill.children[2].textContent],[expected,expected])
+})
+
+test('Backspace cannot change the drawing while choosing which slot to replace',async t=>{
+ const {click,keys,find,jobs}=await editor(t,32)
+ click('triangle')
+ click('save')
+ assert(find('undo').disabled)
+ assert(find('birch').disabled)
+ keys({code:'Backspace',preventDefault(){},stopImmediatePropagation(){}})
+ click('cancel')
+ assert.equal(find('run').disabled,false)
+ click('run')
+ assert.deepEqual(jobs[0].drawing.opening,triangle)
 })
