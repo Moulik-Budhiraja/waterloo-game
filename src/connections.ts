@@ -476,7 +476,23 @@ export class Connections {
       this.close()
     },{physical:true},true))
     const car=!c&&this.drive.nearby(this.p)
-    if(car&&!car.build&&!trafficKey(car.parking!.key)&&this.canDrive())choices.push([names[car.body],()=>this.vehicle(car)])
+    if(car&&!car.build&&!trafficKey(car.parking!.key)&&this.canDrive()){
+      const front=()=>{
+        if(!this.passage?.bound(car))return
+        const door=this.passage.preview(car)
+        return door&&!door.unsupported&&!door.locked?door:null
+      }
+      const offered=front()
+      if(offered!==null)choices.push([names[car.body],()=>{
+        const selected=front()
+        if(selected===null||offered&&!selected){
+          this.close()
+          this.notify(label('connections.notice.stop-where-there-is-room-by-a-door'))
+          return
+        }
+        this.vehicle(car,selected)
+      }])
+    }
     const picnic=d.picnic
     if(picnic&&!picnic.checked)choices.push(choice(label('phone.home.art'),()=>{
       const {permit,loose,bag,helper,trip}=picnic,status:Line[]=[]
