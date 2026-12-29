@@ -10,7 +10,7 @@ function world(saved,data={}){
   if(!saved)s.register('city-property',1,{units:[{key:'pack',owner:'player',def:profiles.pack,place:{actor:'player',slot:'back'}}]})
   const account={item:'renison-token',dirty:0}
   api.restoreMeal(account,data)
-  return {s,account,change(item){account.item=item;assert.ok(api.meal(account))},
+  return {s,account,stop:api.watchMealPack(account,()=>data),change(item){account.item=item;assert.ok(api.changeMeal(account))},
     reload:data=>world(JSON.parse(JSON.stringify(s.save())),data)}
 }
 
@@ -51,16 +51,78 @@ test('Renison reload reconciles a token previously restored alongside an unretur
   assert.deepEqual(returned.s.byProvider('renison').filter(v=>v.holder==='player').map(v=>v.id),[token])
 })
 
+function wear(s,worn){
+  const change=worn?{kind:'move',holder:null,place:{actor:'player',slot:'back'}}:
+    {kind:'drop',holder:'player',place:{anchor:'floor',offsite:true}}
+  const q={producer:'city-property',actor:'player',minute:720,serial:s.serial('city-property'),expected:{},
+    changes:[{id:pack,...change}]}
+  const plan=s.preview(q)
+  assert.equal(plan.status,'valid',plan.reason)
+  assert.equal(s.commit({...q,expected:plan.expected}).status,'committed')
+}
+
+for(const item of ['renison-token','renison-empty'])test(`pack possession controls ${item} before and after reload`,()=>{
+  const w=world()
+  if(item==='renison-empty'){
+    w.change('meal')
+    wear(w.s,false);assert.equal(w.account.item,'meal')
+    wear(w.s,true);assert.equal(w.account.item,'meal')
+    w.change(item)
+  }
+  const id=item==='renison-empty'?vessel(0):token
+  wear(w.s,false)
+  assert.equal(w.s.get(id).holder,null)
+  assert.equal(w.account.item,'none')
+  const back=w.reload()
+  assert.equal(back.account.item,'none')
+  const before=back.s.audit().sequence
+  wear(back.s,true)
+  assert.equal(back.s.get(id).holder,'player')
+  assert.deepEqual(back.account,{item,dirty:0})
+  assert.equal(back.s.audit().sequence,before+1)
+  back.stop()
+  wear(back.s,false)
+  assert.equal(back.account.item,item)
+})
+
+test('finishing a meal with the pack dropped leaves the empty inaccessible until pickup',()=>{
+  const w=world()
+  w.change('meal');wear(w.s,false)
+  assert.equal(w.account.item,'meal')
+  w.change('renison-empty')
+  const empty=w.s.get(vessel(0))
+  assert.equal(empty.def.condition,'renison-empty')
+  assert.equal(empty.place.parent,pack)
+  assert.equal(empty.holder,null)
+  assert.equal(w.account.item,'none')
+  wear(w.s,true)
+  assert.equal(w.s.get(vessel(0)).holder,'player')
+  assert.deepEqual(w.account,{item:'renison-empty',dirty:0})
+})
+
+test('reclaiming a dropped meal after reload uses the remaining city serving at pickup',()=>{
+  const w=world()
+  w.change('meal');wear(w.s,false)
+  for(const spent of [false,true]){
+    const data={item:{type:'meal',left:2,exchange:true}}
+    const back=w.reload(data)
+    assert.equal(back.account.item,'none')
+    if(spent)delete data.item
+    const before=back.s.audit().sequence
+    wear(back.s,true)
+    assert.equal(back.s.audit().sequence,before+1)
+    assert.equal(back.s.get(vessel(0)).holder,'player')
+    assert.equal(back.s.get(vessel(0)).def.condition,'meal')
+    assert.deepEqual(back.account,{item:spent?'renison-empty':'meal',dirty:0})
+  }
+})
+
 test('Renison reload does not revive spent food or take a vessel from a dropped pack',()=>{
   const w=world()
   w.change('meal')
   const empty=w.reload()
   assert.equal(empty.account.item,'renison-empty')
-  const q={producer:'city-property',actor:'player',minute:720,serial:empty.s.serial('city-property'),expected:{},
-    changes:[{kind:'drop',id:pack,place:{anchor:'floor',offsite:true}}]}
-  const plan=empty.s.preview(q)
-  assert.equal(plan.status,'valid')
-  assert.equal(empty.s.commit({...q,expected:plan.expected}).status,'committed')
+  wear(empty.s,false)
   const back=empty.reload()
   assert.equal(back.account.item,'none')
   assert.equal(back.s.get(vessel(0)).holder,null)

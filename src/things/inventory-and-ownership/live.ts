@@ -128,7 +128,8 @@ export function install(ctx:Context,s:Inventory,r:Residents){
   }
   api.restoreLaundry(life.shirt,foldDuration);api.restoreMeal(life.returns,city.state.data)
   life.shirt.changed=()=>api.laundry(life.shirt)
-  life.returns.changed=()=>api.meal(life.returns)
+  life.returns.changed=()=>api.changeMeal(life.returns)
+  ctx.onCleanup(api.watchMealPack(life.returns,()=>city.state.data))
   ctx.onCleanup(()=>{delete life.shirt.changed;delete life.returns.changed})
   api.city(city.state.data)
   const settle=city.state.property!.settle

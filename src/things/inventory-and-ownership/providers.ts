@@ -200,6 +200,10 @@ export function adapters(s:Inventory,minute:()=>number,resolve=(ns:string,n:stri
     if(a.dirty&&s.get(id(key('vessel',a.dirty-1)))?.holder===player)changes.push({kind:'move',id:id(key('vessel',a.dirty-1)),place:off('dish-return')})
     return commit(changes)
   }
+  function liveMeal(d:Pick<City,'item'|'property'>){
+    const food=d.property?.food&&s.get(d.property.food)
+    return d.item?.type==='meal'&&d.item.left>0&&(d.item.exchange||food&&!food.def.condition)
+  }
   function restoreMeal(a:Account,d:Pick<City,'item'|'property'>){
     const {id}=provider(s,'renison',minute),token=s.get(id('token'))
     // Each completed handoff parks its numbered vessel at the dish return.
@@ -210,9 +214,7 @@ export function adapters(s:Inventory,minute:()=>number,resolve=(ns:string,n:stri
     a.dirty=dirty
     if(vessel){
       if(vessel.holder!==player){a.item='none';return}
-      const food=d.property?.food&&s.get(d.property.food)
-      const live=d.item?.type==='meal'&&d.item.left>0&&(d.item.exchange||food&&!food.def.condition)
-      a.item=vessel.def.condition==='meal'&&live?'meal':'renison-empty'
+      a.item=vessel.def.condition==='meal'&&liveMeal(d)?'meal':'renison-empty'
       // Older startups could put the token back alongside the unreturned vessel.
       if(token?.holder===player||a.item!==vessel.def.condition)meal(a)
     }else if(token&&token.holder!==player)a.item='none'
@@ -220,5 +222,27 @@ export function adapters(s:Inventory,minute:()=>number,resolve=(ns:string,n:stri
     else if(token)a.item='renison-token'
     else meal(a)
   }
-  return {books,response,care,picnic,city,fleet,motorcycle,laundry,restoreLaundry,meal,restoreMeal}
+  function changeMeal(a:Account){
+    const accepted=meal(a)
+    // The final bite can empty a vessel still inside a dropped pack.
+    if(a.item==='renison-empty'&&s.get(itemId('renison',key('vessel',a.dirty),1))?.holder!==player)a.item='none'
+    return accepted
+  }
+  function watchMealPack(a:Account,city:()=>Pick<City,'item'|'property'>){
+    const packed=(path:readonly string[])=>path.includes(pack)
+    const {id}=provider(s,'renison',minute)
+    let held=s.get(pack)?.holder===player
+    return s.subscribe({object:pack},()=>{
+      const now=s.get(pack)?.holder===player
+      if(now===held)return
+      held=now
+      // Dispatch is read-only. Active servings remain under Life's consumption logic.
+      if(a.item==='meal')return
+      const vessel=s.get(id(key('vessel',a.dirty)))
+      if(vessel&&packed(vessel.path)){
+        a.item=!now?'none':vessel.def.condition==='meal'&&liveMeal(city())?'meal':'renison-empty'
+      }else if(packed(s.get(id('token'))?.path??[]))a.item=now?'renison-token':'none'
+    })
+  }
+  return {books,response,care,picnic,city,fleet,motorcycle,laundry,restoreLaundry,meal,changeMeal,restoreMeal,watchMealPack}
 }
