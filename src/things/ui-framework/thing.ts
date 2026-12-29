@@ -602,10 +602,11 @@ export default {
     window.addEventListener('focusin',e=>{if(panel?.contains(e.target as Node)||dialog.contains(e.target as Node)||e.target instanceof Element&&campus.owns(e.target))emit('focus')},opts)
     window.addEventListener('keyup',e=>{
       log(e)
-      if(e.code==='Space'&&e.target instanceof HTMLButtonElement&&(dialog.contains(e.target)||owned(e.target)||e.target===prompt||campus.owns(e.target))){
-        if(e.target!==space)eat(e)
-        cancelSpace()
-      }
+      if(e.code!=='Space')return
+      if(e.target!==space&&e.target instanceof HTMLButtonElement&&
+        (dialog.contains(e.target)||owned(e.target)||e.target===prompt||campus.owns(e.target)))eat(e)
+      // Tab may have moved focus to a canvas, link or field during the press.
+      cancelSpace()
     },opts)
     window.addEventListener('scroll',e=>{if(panel?.contains(e.target as Node))presses.clear()},opts)
     dialog.addEventListener('scroll',()=>presses.clear(),{signal})
