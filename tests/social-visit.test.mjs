@@ -4,6 +4,7 @@ import {createResidents} from '../src/things/resident-model/index.ts'
 import {createStore} from '../src/things/save-state/store.ts'
 import {Crowd} from '../src/crowd.ts'
 import {Bounds} from '../src/physics.ts'
+import {Traffic} from '../src/traffic.ts'
 import {Navigation} from '../src/things/navigation/index.ts'
 import {search} from '../src/things/navigation/search.ts'
 import navigation from '../src/things/navigation/thing.ts'
@@ -16,20 +17,21 @@ const offer={activity:'a visit',place:'park',point:{key:'outside',level:0,x:26,y
 
 // Use the navigation driver and the crowd's actual selection pass. The route
 // worker only needs to supply a clear stretch of pavement on this flat map.
-function world(t,setting='stationary'){
+function world(t,setting='stationary',campus){
+  const resident=campus?.id??id
   let instant=start-1800000,tick=0
   const clock={now:()=>({instant}),at:t=>({minuteOfDay:Math.floor(t/60000)%1440}),subscribe,participate:subscribe}
   const person={revision:1,languages:['English'],personality:{interest:.5},values:{},conditions:[],assignments:[]}
-  const residents={resolve:(_,n)=>n===id?guest:undefined,get:()=>person,current:()=>({}),fact:noop,subscribe,serial:()=>0,
+  const residents={resolve:(_,n)=>n===resident?guest:undefined,get:()=>person,current:()=>({}),fact:noop,subscribe,serial:()=>0,
     minute:()=>Math.floor(instant/60000),commit:noop}
   const social={read:()=>({trust:2,liking:4}),apply:noop}
   const phone={self:yes,contact:yes,available:yes,busy:()=>false,subscribe,watch:subscribe,status:()=>({id:'phone',allowed:['sms']}),
     can:()=> 'ok',admit:()=>({}),complete:yes,release:noop}
-  const physics={plan:{floor:()=>0,data:{areas:[],blocks:[],streets:[]}},height:()=>0,blocked:()=>false,wet:()=>false,
+  const physics=campus?.phys??{plan:{floor:()=>0,data:{areas:[],blocks:[],streets:[]}},height:()=>0,blocked:()=>false,wet:()=>false,
     roof:()=>100,move:(x,z,y,dx,dz)=>[x+dx,z+dz]}
   const rooms={live:new Map()},player={...offer.point,elapsed:0}
-  const people=new Crowd(physics,[],false,undefined,100000)
-  people.pool.push({id,person:{group:{},resident:noop}})
+  const people=campus?.crowd??new Crowd(physics,[],false,undefined,100000)
+  if(!campus)people.pool.push({id,person:{group:{},resident:noop}})
   const fixed={id,x:10,y:0,z:20,a:0,action:'talk',rank:0}
   if(setting==='indoors'){
     const l={b:{id:1}},room={l,y:0,level:0,patrons:[{p:[26,20],base:0,type:'talk',a:0,pickup:true}]}
@@ -39,7 +41,7 @@ function world(t,setting='stationary'){
   }else if(setting==='walking'){
     const route={tag:id,path:[[10,20],[10,36]],times:[0,16],points:2,span:16,speed:1,time:0,priority:0}
     people.walks.grid.add(route,10,20,84)
-  }else people.seats.add(fixed,10,20,84)
+  }else if(!campus)people.seats.add(fixed,10,20,84)
   const find=()=>people.find(player,rooms)
   find()
   const pages={key:()=>1,current:()=>({keys:[1]}),on:subscribe,register(x){
@@ -57,7 +59,7 @@ function world(t,setting='stationary'){
     sections:[{kind:'path',id:'sole',support:'ground',a:[req.start.x,req.start.z],b:[req.goal.x,req.goal.z],width:2,y0:0,y1:0}]})
   nav.service.on('requested',()=>requests.push(instant))
   nav.service.on('arrived',()=>arrivals.push(instant))
-  const body=()=>people.selected.find(row=>row.id===id)
+  const body=()=>people.selected.find(row=>row.id===resident)
   const life={visible:yes}
   const ctx={get:()=>nav.service,signal:session.signal,onCleanup:fn=>cleanup.push(fn),people,rooms,physics,player,city:{life}}
   let access
@@ -107,7 +109,7 @@ function world(t,setting='stationary'){
     messages=open(saved)
     find()
   }
-  return {people,requests,arrivals,book,invite,step,seat,advance,rooms,player,body,reload,fixed,find,
+  return {people,pages,requests,arrivals,book,invite,step,seat,advance,rooms,player,body,reload,fixed,find,
     command,residents,life,get access(){return access},get messages(){return messages},
     cancel:()=>nav.service.cancel(handle),save:()=>messages.save(),nav:nav.service,physics}
 }
@@ -539,8 +541,8 @@ for(const reason of ['flee','off screen','room','reload','replacement','cleanup'
 
 // Keep the real navigation quote, edge search and live collision checks.
 // The worker runs locally so we can count searches without a browser.
-function street(t,points=[10,18,26]){
-  const w=world(t),walls=new Bounds(),worker=globalThis.Worker
+function countSearches(t,w){
+  const worker=globalThis.Worker
   let count=0
   globalThis.Worker=class{
     postMessage({edges,request,gates,windows}){
@@ -552,15 +554,22 @@ function street(t,points=[10,18,26]){
   }
   t.after(()=>{if(worker)globalThis.Worker=worker;else delete globalThis.Worker})
   w.nav.quote=Navigation.prototype.quote.bind(w.nav)
+  w.searches=()=>count
+  return w
+}
+function street(t,points=[10,18,26]){
+  const w=countSearches(t,world(t)),walls=new Bounds()
+  w.physics.vehicles=walls
   w.physics.blocked=walls.blocked.bind(walls)
   const gated=points.length===4
   w.nav.registerNetwork('walk',{revision:1,edges:points.slice(1).map((x,i)=>({
     id:'edge/'+i,start:0,end:x-points[i],row:i,width:2,kind:'path',surface:'concrete',
     support:'ground',a:[points[i],20],b:[x,20],gate:gated&&i===1?gate:undefined
   }))})
-  if(gated)w.nav.registerGate('junction',gate,()=>({walk:true,conflict:false,exit:true}),
+  const grant={walk:true,conflict:false,exit:true}
+  if(gated)w.nav.registerGate('junction',gate,()=>grant,
     {forecast:()=>({duration:30,start:0,period:30,unknownWait:false})})
-  return {...w,searches:()=>count,block:x=>walls.line([x,18],[x,22],.4,0,2)}
+  return {...w,grant,block:x=>walls.line([x,18],[x,22],.4,0,2)}
 }
 
 for(const gated of [false,true])for(const leave of [false,true])
@@ -1075,3 +1084,123 @@ test('completing a visit early saves without transferring the guest into a futur
   await w.step(60)
   assert.deepEqual(statuses(w),['completed','kept'])
 })
+
+test('Arts Quad retries skip unattached spots and resume when the reachable spot opens',async t=>{
+  const {phys,data}=await import('./world.mjs')
+  const {partition}=await import('../tools/things/navigation/pack.mjs')
+  const {crossings}=await import('../src/things/junction-control-and-signal-timing/plan.ts')
+  const crowd=new Crowd(phys,[])
+  crowd.actor=r=>{r.actor={id:r.id,person:{group:{},resident:noop}}}
+  const w=countSearches(t,world(t,'stationary',{phys,crowd,id:100065}))
+  const edges=partition(data.streets,data.streetPlan.signals,crossings).get('0_0')
+  w.nav.registerNetwork('campus',{revision:1,edges})
+  const point={...offer.point,x:31,z:31,y:phys.plan.floor(31,31)}
+  Object.assign(w.player,point)
+  w.find()
+  assert.deepEqual([w.body().x,w.body().z],[26.35,57.98])
+  assert.equal(w.nav.project({...point,support:'ground'},{mode:'walk'}).reason,'no clear attachment')
+  await w.invite({...offer,point})
+  assert.equal(w.seat().status,'booked')
+  const initial=w.searches()
+  Object.assign(w.player,{x:32.4,z:29.6})
+  w.find()
+  await w.advance(w.save().plans[0].trips.find(trip=>trip.actor===guest).departure)
+  for(let i=0;i<13;i++){
+    await w.step(20)
+    assert.equal(w.searches(),initial)
+  }
+  // The initial quote, refreshed quote and two walks each need a second
+  // search to exclude an obstructed segment of the campus path.
+  assert.ok(initial<=2)
+  assert.equal(w.seat().status,'booked')
+  Object.assign(w.player,point)
+  await w.step(19)
+  assert.equal(w.searches(),initial)
+  await w.step(300)
+  assert.equal(w.seat().status,'kept')
+  assert.deepEqual([w.body().x,w.body().z],[33,29])
+  assert.ok(w.searches()-initial<=4)
+  await w.advance(end)
+  await w.step(300)
+  assert.equal(w.seat().status,'completed')
+  assert.deepEqual([w.body().x,w.body().z],[26.35,57.98])
+  assert.ok(w.searches()<=8)
+})
+
+test('only a local standing point can be rejected before asking the worker for an attachment',async t=>{
+  const w=street(t)
+  w.pages.key=x=>x>=256?2:1
+  await w.nav.quote({...walk(guest,10,80),standing:true})
+  assert.equal(w.searches(),0)
+  await w.nav.quote({...walk(guest,10,300),standing:true})
+  assert.equal(w.searches(),1)
+})
+
+function stoppedSedan(w){
+  const traffic=new Traffic(w.physics)
+  traffic.playerCar={x:18,y:0,z:20,a:0,body:0}
+  traffic.refreshVehicles(w.player)
+  assert.equal(w.nav.clear([15,20],[22,20],{mode:'walk'}),false)
+  assert.equal(w.nav.clear([15,20],[22,20],{mode:'walk'},false),true)
+  return ()=>w.physics.vehicles.grid.cells.clear()
+}
+
+for(const leg of ['outbound','return'])for(const scenario of ['bypass','brief stop','no bypass','red signal','occupied','already crossing'])
+  test('a stopped sedan on the crossing · '+leg+' · '+scenario,async t=>{
+    const w=scenario==='no bypass'?street(t,[10,15,22,26]):sidewalk(t)
+    const outbound=leg==='outbound',stop=outbound?15:22
+    await w.book()
+    if(!outbound){
+      await w.step(60)
+      await w.advance(end)
+    }
+    if(scenario==='red signal')w.grant.walk=false
+    if(scenario==='occupied'){
+      const other=id+1
+      w.people.pool.push({id:other,person:{group:{},resident:noop}})
+      const h=w.nav.plan(walk(second,stop,outbound?26:10))
+      await h.result
+      const g=w.nav.guide(other,h,0)
+      await w.step(3)
+      assert.equal(h.occupied,gate)
+      w.people.encounters.active.set(other,{id:other,x:g.x,y:0,z:20})
+    }
+    const crossing=scenario==='already crossing'
+    if(crossing){
+      for(let i=0;i<24&&w.nav.available(gate);i++)await w.step()
+      assertCrossing(w,true)
+    }
+    const clear=stoppedSedan(w)
+    if(!crossing){
+      for(let i=0;i<24&&w.body().x!==stop;i++)await w.step()
+      assert.equal(w.body().x,stop)
+    }
+    const before=w.searches()
+    await w.step(18)
+    const x=w.body().x
+    if(crossing)assert.ok(outbound?x>stop&&x<17:x<stop&&x>19)
+    else assert.equal(x,stop)
+    assertCrossing(w,crossing||scenario==='occupied')
+    assert.equal(w.searches(),before)
+    if(scenario==='bypass'){
+      await w.step(28)
+      assert.equal(w.searches()-before,1)
+      assert.ok(w.body().z<20)
+      assertCrossing(w,false)
+    }else{
+      if(scenario!=='brief stop'){
+        await w.step(80)
+        assert.equal(w.body().x,x)
+        assert.equal(w.searches()-before,scenario==='no bypass'?4:0)
+        assertCrossing(w,crossing||scenario==='occupied')
+      }
+      w.grant.walk=true
+      w.people.encounters.active.clear()
+      clear()
+    }
+    await w.step(110)
+    assertCrossing(w,false)
+    assert.equal(w.nav.stats().handles,0)
+    if(outbound)assert.equal(w.seat().status,'kept')
+    else assert.equal(w.body().x,10)
+  })
