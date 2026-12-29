@@ -98,14 +98,16 @@ export class CityState {
       return true
     }catch{return false}
   }
-  record(field:string|Reference,amount=0,party?:string,event?:string,opening?:number,afterPost?:()=>void){
+  record(field:string|Reference,amount=0,party?:string,event?:string,opening?:number,afterPost?:()=>void,requireCashSave=false){
     const d=this.data,message=alias(field)
+    // A reward stored separately needs a durable debit even without the ledger.
+    const prior=requireCashSave&&!this.money?{cash:d.cash,history:d.history.slice(),historyText:d.historyText}:undefined
     if(this.money){if(amount&&!this.money.post(message,Math.round(amount*100),party,event,opening))return false}
     else d.cash=Number.isInteger(amount)?d.cash+amount:(Math.round(d.cash*100)+Math.round(amount*100))/100
     const line=message+(amount?'  '+(amount>0?'+':'−')+'$'+Math.abs(amount):'')
     remember(d,line,typeof field==='string'?original(field):field,cents(amount))
     afterPost?.()
-    this.save()
+    if(!this.save()&&prior){Object.assign(d,prior);return false}
     return true
   }
   remember(id:number){

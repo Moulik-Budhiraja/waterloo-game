@@ -146,8 +146,12 @@ export class PetWalk{
      charged:receipt=>city.money?.charged(receipt)||city.data.groceryReceipt===receipt,
      pay:(cost,receipt)=>{
       attempted=true
-      return city.record(words('pet-walk.history.groceries-for-mina'),-cost/100,'grocer',receipt,s.money.grocer,
-       ()=>{city.data.groceryReceipt=receipt})
+      const previous=city.data.groceryReceipt
+      city.data.groceryReceipt=receipt
+      if(city.record(words('pet-walk.history.groceries-for-mina'),-cost/100,'grocer',receipt,s.money.grocer,undefined,true))return true
+      if(previous===undefined)delete city.data.groceryReceipt
+      else city.data.groceryReceipt=previous
+      return false
      }
     })){
      if(attempted)this.notify?.(words('pet-walk.notice.grocery-payment-failed'))
