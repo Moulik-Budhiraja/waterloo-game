@@ -423,7 +423,7 @@ export function parkGame(ctx:Context,engine:ReturnType<typeof createRules>,resid
     next:id=>id.startsWith(prefix)?queue.next():undefined,
     saveBook(id){
       // The called sides aren't a match yet. Keep the player's turn only in the save.
-      if(id===key&&call>0&&called()&&!queue.has(player))return {...book,groups:[[player],...book.groups]}
+      if(id===key&&needsReservation())return {...book,groups:[[player],...book.groups]}
     }})
   function summon(){
     const day=today(),mine:typeof known=known={day}
@@ -505,6 +505,7 @@ export function parkGame(ctx:Context,engine:ReturnType<typeof createRules>,resid
     court=createCourt(ctx,residents,match,players,seed(match.snapshot().id),from,engine,[],()=>{queue.respect(-2);say({kind:'flagrant'})})
   }
   const called=()=>!!sides&&[...sides.a,...sides.b].includes(player)
+  const needsReservation=()=>call>0&&called()&&!queue.has(player)
   /** The end of a game: the winners stay or not, and the player's respect. */
   function finish(){
     const s=court!.match.snapshot()
@@ -517,13 +518,22 @@ export function parkGame(ctx:Context,engine:ReturnType<typeof createRules>,resid
     queue.finish(teams,winner)
     sides=null;call=0;wait=queue.has(player)||mine===winner&&winner?chat.after:rest
   }
+  function unload(delay:number){
+    // Unloading ends the call, not the player's turn or their time away.
+    if(needsReservation()){book.groups.unshift([player]);engine.keep()}
+    court!.stop();court=undefined;wait=delay;sides=null;call=0
+  }
   function between(dt:number,hour:number){
     finish()
     if(!sides&&queue.has(player))wait=Math.min(wait,chat.after)
     wait-=dt
     if(wait>0)return
     const open=hour>=hours[0]&&hour<hours[1]&&dry()
-    if(!open){if(away()>unseen*1.8){court!.stop();court=undefined}wait=rest;return}
+    if(!open){
+      if(away()>unseen*1.8)unload(rest)
+      else wait=rest
+      return
+    }
     if(!sides){
       sides=queue.pick()
       if(!sides){wait=rest;return}
@@ -639,7 +649,7 @@ export function parkGame(ctx:Context,engine:ReturnType<typeof createRules>,resid
         }
         safe(court.match,dt)
         court.update(dt)
-        if(d>ends){court.stop();court=undefined;wait=0;sides=null;return}
+        if(d>ends){unload(0);return}
         if(!over(court.state.phase)){fill();return}
         between(dt,hour)
         return

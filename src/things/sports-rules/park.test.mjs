@@ -99,6 +99,34 @@ test('acceptance 10: the same side sits down after three wins only when two grou
     }
   }
 })
+test('unloading during a pickup call keeps one place and counts time already away',async()=>{
+  const w=await world()
+  w.go(0,8.5);w.step(1);assert(w.park.act({verb:'call'}));w.win('b');w.step(3.2)
+  assert(w.park.call>0)
+  w.go(0,95);w.step(10)
+  const queue=w.park.queue
+  assert(queue.book.away>9)
+  w.go(0,180);w.step(1)
+  assert.equal(w.park.court,undefined)
+  assert.equal(queue.ahead('player'),0)
+  w.go(0,95);w.step(2)
+  assert(w.park.court)
+  assert.equal(queue.people().filter(id=>id==='player').length,1)
+  assert(Math.abs(queue.book.away-13)<.01)
+})
+test('closing time clears the pickup call but keeps the player queued through reopening',async()=>{
+  const w=await world()
+  w.go(0,8.5);w.step(1);assert(w.park.act({verb:'call'}));w.win('b');w.step(3.2)
+  assert(w.park.call>0)
+  w.go(0,120);w.park.update(.05,21)
+  assert.equal(w.park.court,undefined)
+  assert.equal(w.park.call,0)
+  assert.equal(w.park.sides,null)
+  assert.equal(w.park.queue.ahead('player'),0)
+  w.step(2);assert.equal(w.park.court,undefined)
+  w.step(98);assert(w.park.court)
+  assert.equal(w.park.queue.people().filter(id=>id==='player').length,1)
+})
 test('saving during a pickup call preserves one place without changing the live queue',async()=>{
   const w=await world()
   w.go(0,8.5);w.step(1);assert(w.park.act({verb:'call'}));w.win('b');w.step(3.2)
