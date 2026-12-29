@@ -16,8 +16,10 @@ const contact={id:1,x:1,z:2,place:'Quad'}
 function world(db=new Map(),options={}){
   const ctrl=new AbortController(),cleanup=[],inv=createInventory(options.inventory),listeners=[]
   const storage={getItem:k=>db.get(k)??null,setItem(k,v){if(options.cityDenied)throw Error('quota');db.set(k,v)}}
-  const raw=recover(storage,storage.getItem(key))
-  const city=new CityState({...storage,getItem:()=>raw})
+  // Recovery is a startup read only. Subsequent saves see other tabs' writes.
+  let opening=true
+  const city=new CityState({...storage,getItem:k=>opening?recover(storage,storage.getItem(k)):storage.getItem(k)})
+  opening=false
   bindCity(city,inv,()=>10,n=>'citizen/'+n)
   const record=JSON.parse(db.get(money)??'null')
   let snap={status:record?'durable':'empty',record}
@@ -34,6 +36,23 @@ function world(db=new Map(),options={}){
     },onCleanup:f=>cleanup.push(f)},{city:true,seed:[],authorize:()=>true,instant:Date.UTC(2026,11,19,17)})
   return {city,db,inv,s:instance.service,stop(){ctrl.abort();cleanup.reverse().forEach(f=>f())}}
 }
+test('a stale wallet cannot overwrite city progress saved after a newer payment',()=>{
+  const {city:a,db}=world()
+  assert.ok(a.record('Funding',100))
+  const b=world(db).city
+  assert.equal(b.data.cash,145)
+  assert.ok(a.record('Second',20))
+  assert.ok(JSON.parse(db.get(key)).paymentSequence>b.data.paymentSequence)
+  a.data.keys.push('cab key')
+  assert.ok(a.save())
+  const latest=db.get(key)
+  assert.ok(JSON.parse(latest).keys.includes('cab key'))
+  assert.equal(b.save(),false)
+  assert.equal(db.get(key),latest)
+  const next=world(db).city
+  assert.equal(next.data.cash,165)
+  assert.ok(next.data.keys.includes('cab key'))
+})
 test('adopt, recover between ledger and city writes, preserve completed handoff and identity',()=>{
   for(const product of Object.keys(prices)){
     const {city,db}=world(new Map(),{cityDenied:true})

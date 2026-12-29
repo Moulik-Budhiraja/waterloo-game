@@ -83,7 +83,15 @@ export class CityState {
   private persist(){
     this.residents?.flush()
     if(this.invalidWallet||!this.canSave()||!this.store||this.money&&!this.money.flush())return false
-    try{this.store.setItem(key,JSON.stringify(this.data));return true}catch{return false}
+    try{
+      // A cached durable wallet may not have observed another tab's payment yet.
+      if(this.money){
+        const raw=this.store.getItem(key)
+        if(raw!==null&&(JSON.parse(raw)?.paymentSequence??0)>(this.data.paymentSequence??0))return false
+      }
+      this.store.setItem(key,JSON.stringify(this.data))
+      return true
+    }catch{return false}
   }
   record(field:string|Reference,amount=0,party?:string,event?:string,opening?:number,afterPost?:()=>void){
     const d=this.data,message=alias(field)
