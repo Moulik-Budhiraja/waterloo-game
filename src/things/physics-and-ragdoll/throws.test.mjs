@@ -143,8 +143,9 @@ async function hand(){
     },
     active(){return [{id,flight}]}
   })
-  function start(saved){
+  function start(saved,regions){
     const s=new PhysicsService()
+    if(regions)s.regions=regions
     s.throws=new Throws(ctx,s,saved)
     return s
   }
@@ -192,6 +193,30 @@ test('committed receipt recovers a missing checkpoint, but an intervening pickup
   assert.equal(ctx.scene.getObjectByName('Thrown coffee'),undefined)
   s.dispose()
   assert.equal(start(saved).states().length,0)
+})
+test('a throw survives another save while its floor is unloaded and restores once',async()=>{
+  const {owner,service,start}=await hand()
+  assert(owner.reserve().release())
+  const saved=JSON.parse(JSON.stringify(owner.save()))
+  service.dispose()
+  let loaded=false
+  const regions={canRestore:()=>loaded}
+  const waiting=start(saved,regions)
+  waiting.throws.reconcile()
+  assert.equal(waiting.states().length,0)
+  const again=JSON.parse(JSON.stringify(waiting.throws.save()))
+  assert.deepEqual(again,saved)
+  waiting.dispose()
+  const restored=start(again,regions)
+  assert.equal(restored.states().length,0)
+  loaded=true
+  restored.throws.reconcile()
+  const mesh=restored.throws.mesh(saved.objects[0].id)
+  assert(mesh)
+  restored.throws.reconcile()
+  assert.equal(restored.states().length,1)
+  assert.equal(restored.throws.mesh(saved.objects[0].id),mesh)
+  restored.dispose()
 })
 test('reloading a consumed hit still collides with a new target without repeating damage',async()=>{
   const {owner,service,ctx,start}=await hand()
