@@ -78,6 +78,13 @@ export class District {
     }
     if(m&&m.leaves.some(l=>w.providers.read(l.key)))return true
     if(m&&near(m,p)){
+      // The evacuation override drove the panels directly. Give the closer
+      // their actual angles once, so repeated lock updates cannot delay it.
+      if(m.live&&m.mode==='manual'&&m.forced===true&&forced!==true){
+        for(const leaf of m.leaves)leaf.rest()
+        const first=m.leaves[0]
+        this.active.get(m)?.sound.travel(false,m.at,(e,d)=>w.emit(e,first,d))
+      }
       m.forced=forced
       if(!m.live)this.enter(m)
       if(m.live)return true

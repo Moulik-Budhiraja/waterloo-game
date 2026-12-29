@@ -223,3 +223,26 @@ test('returning to an open sliding entrance restarts its full wait before closin
     assert(Math.abs(f.panel.open-.5)<1e-8)
   }finally{f.close()}
 })
+
+test('the repair shop closer takes over after evacuation, including an interrupted opening',()=>{
+  for(const ticks of [120,420]){
+    const f=fixture({single:true,width:1.09})
+    try{
+      const override=value=>assert(f.ctx.sound.architecture.operate(f.layout,f.item,f.panel,value))
+      override(true)
+      f.run(ticks)
+      const [leaf]=f.world.audit('Waterloo')
+      assert(leaf.q>0)
+      if(ticks<360)assert(leaf.q<1)
+      else assert.equal(leaf.q,1)
+      override(false)
+      assert(f.world.read(leaf.key).pendingLock)
+      f.run(60)
+      assert.equal(f.panel.open,leaf.q,'hand off without snapping the panel closed')
+      assert.deepEqual(f.events.filter(e=>e.event==='sound').map(e=>e.sound),['belt-start','belt-stop'])
+      for(let i=0;i<8;i++){override(false);f.run(60)}
+      assert.equal(f.panel.open,0)
+      assert(f.world.read(leaf.key).locked)
+    }finally{f.close()}
+  }
+})
