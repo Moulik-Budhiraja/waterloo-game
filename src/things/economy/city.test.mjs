@@ -113,6 +113,42 @@ test('the last pack slot buys one car-share key and full-pack access reuses it',
   assert.deepEqual(city.data.keys,[member])
   assert.deepEqual(inv.keysFor(member).map(k=>k.id),[card.id])
 })
+for(const fine of [10,50])test(`first restitution checkpoint restores reports for a $${fine} fine`,()=>{
+  const {city,db}=world()
+  city.incident('Test',fine,[1])
+  const repay=city.money.repay
+  let checkpoint
+  city.money.repay=()=>{
+    const accepted=repay()
+    if(accepted)checkpoint=new Map(db)
+    return accepted
+  }
+  city.repay()
+  assert.ok(checkpoint)
+  const next=world(checkpoint).city
+  assert.equal(next.data.cash,Math.max(0,45-fine))
+  assert.equal(next.data.owed,Math.max(0,fine-45))
+  assert.equal(next.data.reports,fine>45?1:0)
+  if(fine===10)assert.ok(next.access('cab',true,[]))
+})
+
+test('refused full restitution preserves reports and permits a paid retry',()=>{
+  const {city,db}=world()
+  city.incident('a',10,[1]);city.incident('b',5,[2])
+  const repay=city.money.repay,before=new Map(db)
+  city.money.repay=()=>false
+  city.repay()
+  assert.equal(city.data.reports,2)
+  assert.equal(city.data.owed,15)
+  assert.equal(city.data.cash,45)
+  assert.deepEqual(db,before)
+  city.money.repay=repay
+  city.repay()
+  assert.equal(city.data.reports,0)
+  assert.equal(city.data.owed,0)
+  assert.equal(city.data.cash,30)
+})
+
 test('restitution oldest first, no repeated membership, stale offer or rider charge',()=>{
   const {city,db,s}=world()
   city.incident('a',30,[5]);city.incident('b',20,[2])

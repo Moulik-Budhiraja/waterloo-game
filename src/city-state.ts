@@ -241,9 +241,15 @@ export class CityState {
   repay(){
     const d=this.data,paid=Math.min(d.cash,d.owed)
     if(!paid)return
-    if(this.money){if(!this.money.repay())return}
-    else d.owed-=paid
-    if(!d.owed)d.reports=0
+    if(this.money){
+      // The wallet checkpoints the city before repay returns.
+      const reports=d.reports
+      if(paid===d.owed)d.reports=0
+      if(!this.money.repay()){d.reports=reports;return}
+    }else{
+      d.owed-=paid
+      if(!d.owed)d.reports=0
+    }
     if(this.money){remember(d,'Restitution  −$'+paid,label('wallet.history.return'),-cents(paid));this.save()}
     else this.record(label('wallet.history.return'),-paid)
   }
