@@ -7,6 +7,7 @@ import {Vector2} from 'three'
 import {createActivity} from '../src/things/player-activity-state/index.ts'
 import {registerOwners} from '../src/things/player-activity-state/live.ts'
 import {BicycleService} from '../src/things/bicycle-riding/index.ts'
+import {solve} from '../src/things/bicycle-riding/road.ts'
 
 const source=new URL('../src/cycles.ts',import.meta.url).href
 const hooks=registerHooks({load(url,context,nextLoad){
@@ -76,6 +77,48 @@ test('manual bicycle dismount checks both paths and retries on the second side w
   assert.deepEqual(saddle,[[true,false]])
   assert.equal(cycles.mounted,false)
   assert.equal(cycles.active,-1)
+  assert.equal(cycles.rideInput,undefined)
+  assert.equal(cycles.resident.lease,true)
+})
+
+test('a collision stops the bicycle mid-hop but map travel must wait for landing',()=>{
+  const {cycles,p,saddle,activity}=mounted(0)
+  const input={bicycle:{pedal:0,brake:0,steer:0}}
+  Object.assign(cycles,{speed:2,distance:0,charge:100,rideInput:input,resident:{lease:true}})
+  const {bike,phys}=cycles
+  bike.patches=['asphalt','asphalt']
+  const tick=()=>solve(cycles,input.bicycle,[],()=>assert.fail('unexpected crash'))
+  const canTravel=()=>{
+    activity.sync('world',{status:{moving:!!(cycles.speed||cycles.airborne)}})
+    return activity.can('travel',{owner:'map'}).allowed
+  }
+  phys.blocked=()=>false
+  tick() // Establish wheel contact before requesting the hop.
+  bike.hop(cycles.speed)
+  for(let i=0;i<28;i++)tick()
+  phys.blocked=()=>true
+  tick()
+  cycles.sync()
+  assert.equal(cycles.speed,0)
+  assert.ok(bike.air&&bike.height>0)
+  const pose=[p.x,p.y,p.z,bike.height,bike.vertical]
+  assert.equal(canTravel(),false)
+  assert.equal(cycles.releaseForTravel(),false)
+  assert.deepEqual(saddle,[])
+  assert.equal(cycles.mounted,true)
+  assert.equal(cycles.active,0)
+  assert.equal(cycles.rideInput,input)
+  assert.equal(cycles.resident.lease,true)
+  assert.equal(bike.air,true)
+  assert.deepEqual([p.x,p.y,p.z,bike.height,bike.vertical],pose)
+
+  for(let i=0;i<120&&bike.air;i++)tick()
+  cycles.sync()
+  assert.equal(bike.air,false)
+  assert.equal(canTravel(),true)
+  assert.equal(cycles.releaseForTravel(),true)
+  assert.deepEqual(saddle,[[true,true]])
+  assert.equal(cycles.mounted,false)
   assert.equal(cycles.rideInput,undefined)
   assert.equal(cycles.resident.lease,true)
 })

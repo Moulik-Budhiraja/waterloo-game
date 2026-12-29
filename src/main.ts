@@ -417,7 +417,7 @@ async function start(){
       account.picnic?.bag?{owner:'picnic',id:'picnic',kind:'picnic',hands:1}:city.referenceHands?.())
     reconcile(a,support,support?.seat??life.bench?.key??(chair?[chair.x,chair.y,chair.z].join('/'):undefined),hands,{
       duty:!!run,shift:day.owner==='driver',receipt:!!account.custody,down:city.out,injured:city.out,
-      moving:!!(city.passage?.passengerSpeed||drive.speed||cycles.speed||train?.state.speed||fleet.moving||run),household:homes.busy||homes.carrying,
+      moving:!!(city.passage?.passengerSpeed||drive.speed||cycles.speed||cycles.airborne||train?.state.speed||fleet.moving||run),household:homes.busy||homes.carrying,
       working:!!account.work,wanted:response.active?.state==='follow',sliding:!!chair?.slide,equipped:!!life.product
     },detained()?'detained':'free')
     const use=dishDrop.playing?'return':homes.busy?'books':cabins.pulling?'door':

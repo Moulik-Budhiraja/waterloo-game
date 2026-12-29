@@ -344,9 +344,12 @@ export class Cycles {
   this.leg=1
   if(this.fuel<=0&&this.resident.cents>=emergencyFuel.amount)this.addEmergencyFuel()
  }
+ // A collision can stop horizontal movement before the bicycle lands.
+ get airborne(){return this.active===0&&this.bike.air}
  // Travel has validated its own landing. Do not place the rider beside the vehicle.
  releaseForTravel(){
   if(!this.mounted)return true
+  if(this.airborne)return false
   this.cancel()
   if(this.active===0){if(!this.releaseSaddle(true))return false}
   else this.returnMotorcycle()
