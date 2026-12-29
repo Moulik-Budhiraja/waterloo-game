@@ -10,10 +10,50 @@ import type {Plan} from '../../layout.ts'
 import {Texture} from 'three'
 import type {Terrain} from '../../terrain.ts'
 
-type Grid={height:Int16Array,cover:Uint8Array}
+type Grid={height:Int16Array<ArrayBuffer>,cover:Uint8Array<ArrayBuffer>}
 export function grid(b:ArrayBuffer):Grid{
   if(b.byteLength!==133*266+512*256)throw Error('Ground dimensions')
   return {height:new Int16Array(b,0,133*133),cover:new Uint8Array(b,133*266)}
+}
+// Typed arrays cannot be frozen. LocalGround reads the verified bytes
+// directly. Only callers asking for the arrays get a private writable copy,
+// with height and cover still sharing one buffer within that snapshot.
+const sources=new WeakMap<Grid,Grid>()
+function gridView(data:Grid){
+  let copy:Grid|undefined
+  const read=()=>copy??=grid(data.height.buffer.slice(0))
+  const view=Object.freeze({get height(){return read().height},get cover(){return read().cover}})
+  sources.set(view,data)
+  return view
+}
+function source(view:Grid){return sources.get(view)??view}
+
+// Verify a private copy of the reference. A provider can hold the directory
+// object across awaits, so check it again at handoff and publication.
+async function readGrid(world:WorldStreaming,page:Page,signal:AbortSignal){
+  const {key,version}=page,ref={...page.ground}
+  const check=()=>{
+    signal.throwIfAborted()
+    const current=page.ground
+    if(key!==page.key||version!==page.version||ref.digest!==current.digest||
+      ref.url!==current.url||ref.bytes!==current.bytes)throw Error('Stale ground '+key)
+  }
+  const data=grid(await world.payload(ref,signal))
+  check()
+  return {world,signal,key,data,check}
+}
+// Providers stage in order. Only the survey for this page and staging
+// generation can consume the private read, once, before publication.
+const halos=new WeakMap<Page,Awaited<ReturnType<typeof readGrid>>>()
+export async function surveyGrid(world:WorldStreaming,page:Page,signal:AbortSignal){
+  signal.throwIfAborted()
+  const entry=halos.get(page)
+  if(entry?.world===world&&entry.signal===signal){
+    halos.delete(page)
+    entry.check()
+    return gridView(entry.data)
+  }
+  return gridView((await readGrid(world,page,signal)).data)
 }
 // The survey runs 912 vertices either side of the origin, with 128
 // intervals per sheet. Reuse names, never the sheets a session may retire.
@@ -21,6 +61,11 @@ const surveyKeys=Array.from({length:16},(_,i)=>Array.from({length:16},(_,j)=>`${
 function sheetKey(i:number,j:number):AreaKey{return surveyKeys[i+8]?.[j+8]??`${i}_${j}`}
 export class LocalGround extends Ground{
   pages=new Map<AreaKey,Grid>()
+  get pageBytes(){
+    let bytes=0
+    for(const page of this.pages.values())bytes+=source(page).height.buffer.byteLength
+    return bytes
+  }
   queries:DataView
   constructor(queries:ArrayBuffer){
     super(new ArrayBuffer(2))
@@ -61,7 +106,7 @@ export class LocalGround extends Ground{
   }
   override code(u:number,v:number){
     const tile=this.pages.get(key(u/2-1792,v/2-1792))
-    return tile?tile.cover[(v%512)*256+((u%512)>>1)]:this.queries.getUint8(this.coverIndex(v*3584+(u>>1)))
+    return tile?source(tile).cover[(v%512)*256+((u%512)>>1)]:this.queries.getUint8(this.coverIndex(v*3584+(u>>1)))
   }
   view?:(k:string)=>Promise<Int16Array>
   private raster?:{x:number,z:number,data:Int16Array}
@@ -88,7 +133,7 @@ export class LocalGround extends Ground{
     }
     const page=this.pages.get(sheetKey(ix,iz))
     if(page){
-      const k=(z-iz*128+2)*133+x-ix*128+2,a=page.height
+      const k=(z-iz*128+2)*133+x-ix*128+2,a=source(page).height
       return this.triangle(s,t,a[k],a[k+1],a[k+133],a[k+134])
     }
     // Keep the centre sheet first, then the same signed neighbour order.
@@ -96,9 +141,9 @@ export class LocalGround extends Ground{
     for(let u=Math.floor((x-2)/128);u<=Math.floor((x+2)/128);u++){
       for(let v=Math.floor((z-2)/128);v<=Math.floor((z+2)/128);v++){
         if(u===ix&&v===iz)continue
-        const a=this.pages.get(sheetKey(u,v))?.height
-        if(a){
-          const k=(z-v*128+2)*133+x-u*128+2
+        const neighbour=this.pages.get(sheetKey(u,v))
+        if(neighbour){
+          const k=(z-v*128+2)*133+x-u*128+2,a=source(neighbour).height
           return this.triangle(s,t,a[k],a[k+1],a[k+133],a[k+134])
         }
       }
@@ -200,7 +245,13 @@ export class Session{
   }
   bind(terrain:Terrain){
     const refresh=()=>{terrain.all=new Set(this.world.current()!.keys)}
-    refresh();this.world.on('ready',refresh)
+    refresh()
+    this.world.on('ready',()=>{
+      refresh()
+      // Invalidate even a claim whose image has resolved but whose mesh
+      // has yet to attach. A return to the same key must start a new load.
+      for(const key of terrain.pending.keys())if(!terrain.all.has(key))terrain.pending.delete(key)
+    })
     terrain.image=async k=>{
       const page=this.world.page(k as AreaKey)
       if(!page)throw Error('Uncommitted terrain '+k)
@@ -240,23 +291,40 @@ export class Session{
   private create(){
     const world=new WorldStreaming(this.version),pages=this.ground.pages
     world.register({id:'ground',layer:'terrain',stage:async(page,signal,local)=>{
-      const data=grid(await world.payload(page.ground,signal))
-      const image=local.visible?await this.image(world,page,signal):undefined
-      try{await this.gate?.(page.key,signal,image)}catch(e){image?.dispose();throw e}
-      let attached=false
+      const halo=await readGrid(world,page,signal),{key,data}=halo,view=gridView(data)
+      let image=local.visible?await this.image(world,page,signal):undefined
+      try{await this.gate?.(key,signal,image);halo.check()}catch(e){image?.dispose();throw e}
+      if(local.visible)halos.set(page,halo)
+      let pending=true
+      const finish=()=>{
+        pending=false
+        if(halos.get(page)===halo)halos.delete(page)
+      }
+      // Publication moves ownership to warm. A terrain load consumes that
+      // entry, so a live page must never retain the renderer's texture.
       const drop=()=>{
-        if(pages.get(page.key)===data)pages.delete(page.key)
-        if(image&&(!attached||this.warm.get(page.key)===image)){
-          if(attached)this.warm.delete(page.key)
-          image.dispose()
+        finish()
+        if(pages.get(key)===view){
+          pages.delete(key)
+          const unclaimed=this.warm.get(key)
+          this.warm.delete(key)
+          unclaimed?.dispose()
         }
+        const staged=image
+        image=undefined
+        staged?.dispose()
       }
       return {publish:()=>{
+        if(!pending)throw Error('Stale ground '+key)
+        halo.check()
         if(this.local?.fault==='terrain')throw Error('Injected terrain fault')
-        pages.set(page.key,data)
-        if(image)this.warm.set(page.key,image)
-        attached=true
-      },snapshot:()=>data,rollback:()=>pages.delete(page.key),dispose:drop}
+        finish()
+        const previous=this.warm.get(key)
+        pages.set(key,view)
+        if(image){this.warm.set(key,image);image=undefined}
+        else this.warm.delete(key)
+        previous?.dispose()
+      },snapshot:()=>gridView(data),rollback:drop,dispose:drop}
     }})
     this.local?.register(world)
     return world

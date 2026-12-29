@@ -68,6 +68,6 @@ export function controls(s:Session){
       await Promise.all(s.terrain?.pending.values()??[])
       while(s.world.stats().jobs)await new Promise(r=>setTimeout(r,0))
     },
-    stats:()=>({...s.world.stats(),attempts,disposed,keys:s.world.current()?.keys,bytes:[...s.ground.pages.values()].reduce((a,p)=>a+p.height.buffer.byteLength,0)})
+    stats:()=>({...s.world.stats(),attempts,disposed,keys:s.world.current()?.keys,bytes:s.ground.pageBytes})
   }
 }
