@@ -47,6 +47,34 @@ test('adopt, recover between ledger and city writes, preserve completed handoff 
     assert.equal(last.data.jobs,1)
   }
 })
+for(const kind of ['lunch','message'])test(`refused ${kind} payout leaves delivery available for one paid retry`,()=>{
+  const {city,db,inv}=world(),d=city.data,lines=[]
+  const sender=kind==='message'?{...contact,id:2,x:86}:undefined
+  assert.ok(city.order(contact,sender))
+  assert.ok(sender?city.handoff(sender.id):city.purchase('meal'))
+  const {work,item}=d,food=d.property.food,before=structuredClone(d),graph=inv.save()
+  const payout=work.fee+(item?prices[item.type]:0)
+  city.residents={ensure(){},flush(){},line:(id,line)=>lines.push([id,line])}
+  const post=city.money.post
+  city.money.post=()=>{city.money.post=post;return false}
+  assert.equal(city.handoff(contact.id),false)
+  assert.equal(d.work,work)
+  assert.equal(d.item,item)
+  assert.deepEqual(structuredClone(d),before)
+  assert.deepEqual(inv.save(),graph)
+  if(food)assert.equal(inv.get(food).holder,'player')
+  assert.deepEqual(lines,[])
+
+  assert.ok(city.handoff(contact.id))
+  assert.deepEqual(lines,[[contact.id,'handoff']])
+  if(food)assert.equal(inv.get(food).holder,'citizen/1')
+  const next=world(db).city
+  assert.equal(next.handoff(contact.id),false)
+  assert.equal(next.data.cash,before.cash+payout)
+  assert.equal(next.data.jobs,1)
+  assert.equal(next.data.devices.inbox.length,before.devices.inbox.length+1)
+  assert.equal(next.data.devices.inbox[0].field.key,'city-state.inbox.name-paid-amount')
+})
 test('session-only sale cannot leak through old city saves',()=>{
   const options={denied:true},{city,db}=world(new Map(),options)
   assert.ok(city.purchase('coffee'))

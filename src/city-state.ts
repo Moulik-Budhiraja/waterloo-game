@@ -85,12 +85,13 @@ export class CityState {
     if(this.invalidWallet||!this.canSave()||!this.store||this.money&&!this.money.flush())return false
     try{this.store.setItem(key,JSON.stringify(this.data));return true}catch{return false}
   }
-  record(field:string|Reference,amount=0,party?:string,event?:string,opening?:number){
+  record(field:string|Reference,amount=0,party?:string,event?:string,opening?:number,afterPost?:()=>void){
     const d=this.data,message=alias(field)
     if(this.money){if(amount&&!this.money.post(message,Math.round(amount*100),party,event,opening))return false}
     else d.cash=Number.isInteger(amount)?d.cash+amount:(Math.round(d.cash*100)+Math.round(amount*100))/100
     const line=message+(amount?'  '+(amount>0?'+':'−')+'$'+Math.abs(amount):'')
     remember(d,line,typeof field==='string'?original(field):field,cents(amount))
+    afterPost?.()
     this.save()
     return true
   }
@@ -164,7 +165,9 @@ export class CityState {
   handoff(id:number){
     if(this.data.custody)return false
     const d=this.data,w=d.work
-    if(!w||this.remember(id).trust<0)return false
+    if(!w)return false
+    const hadCustomer=id in d.people,customer=this.remember(id)
+    if(customer.trust<0)return false
     if(!w.collected&&w.from?.id===id){
       w.collected=true
       w.stamp=true
@@ -173,22 +176,41 @@ export class CityState {
     }
     if(!w.collected||w.customer.id!==id)return false
     const apply=()=>{
+      // The economy snapshots the completed delivery during post, before the city save.
+      const {item,jobs,devices}=d,hadDevices='devices' in d
+      const prior={...customer},hadSender=w.from&&w.from.id in d.people
+      const sender=w.from&&this.remember(w.from.id),previous=sender&&{...sender}
       let pay=w.fee
       if(w.kind==='lunch'){
-        const item=d.item
-        if(this.remember(id).lunchReceived||!unopenedOrder(item))return false
-        this.remember(id).lunchReceived=item.type
+        if(customer.lunchReceived||!unopenedOrder(item))return false
+        customer.lunchReceived=item.type
         pay+=prices[item.type]
         delete d.item
       }
-      if(w.from)this.remember(w.from.id).relayed=true
+      if(sender)sender.relayed=true
       delete d.work
       d.jobs++
-      this.remember(id).trust++
-      this.residents?.line(id,"handoff")
-      message(account(this),ref('city-state.inbox.name-paid-amount',{name:verbatim(firstName(id)),amount:Math.round((pay)*100)}))
-      this.record(ref('wallet.history.paid',{name:literal(firstName(id))}),pay,'customer/'+id,w.serial?'order/'+w.serial:undefined)
-      return true
+      customer.trust++
+      const phone=account(this)
+      message(phone,ref('city-state.inbox.name-paid-amount',{name:verbatim(firstName(id)),amount:Math.round((pay)*100)}))
+      if(this.record(ref('wallet.history.paid',{name:literal(firstName(id))}),pay,'customer/'+id,w.serial?'order/'+w.serial:undefined,
+        undefined,()=>this.residents?.line(id,"handoff")))return true
+
+      phone.inbox.shift()
+      if(hadDevices)d.devices=devices
+      else delete d.devices
+      d.work=w;d.jobs=jobs
+      if(w.kind==='lunch')d.item=item
+      customer.trust=prior.trust
+      if('lunchReceived' in prior)customer.lunchReceived=prior.lunchReceived
+      else delete customer.lunchReceived
+      if(!hadCustomer)delete d.people[id]
+      if(w.from&&sender&&previous){
+        if('relayed' in previous)sender.relayed=previous.relayed
+        else delete sender.relayed
+        if(!hadSender)delete d.people[w.from.id]
+      }
+      return false
     }
     if(w.kind==='lunch'&&this.food&&!d.item?.exchange)return this.food.give(id,apply)
     return w.kind==='lunch'&&this.property?this.property.give(id,apply):apply()
