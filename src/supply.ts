@@ -59,6 +59,11 @@ export function load(state:CityState,now:number,unavailable=(id:number)=>false):
   state.save()
   return age>=120?load(state,now,unavailable):s
 }
+export function stockOffer(s:Stock){
+  // The clock can copy a new batch into the same live stock object.
+  const {start,minute}=s
+  return (current:Stock)=>current===s&&current.start===start&&current.minute===minute
+}
 export function cargo(s:Stock){
   const t=s.minute
   if(t>=10&&t<13&&s.reserve)return 'frozen fries'

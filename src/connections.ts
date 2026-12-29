@@ -5,7 +5,7 @@ import {phrase,english,fixed,revision as textRevision} from './things/localized-
 import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
 import {action as promptText,caption} from './things/localized-text-system/controls.ts'
 import {allowed} from './things/player-activity-state/live.ts'
-import {box,load,shortage,cargo,kitchenLines,nextStop,transfer,steward,pickupSpot,customer} from './supply.ts'
+import {box,load,shortage,cargo,kitchenLines,nextStop,stockOffer,transfer,steward,pickupSpot,customer} from './supply.ts'
 import {collisionAid} from './recovery.ts'
 import {serviceNotice,shiftPage,syncShift,type Workplace} from './shifts.ts'
 import {Devices} from './device-services.ts'
@@ -653,11 +653,11 @@ export class Connections {
       line=english(speech)
     }
     if(id===steward&&mem.trust>=0){
-      const s=this.stock(),parcel=cargo(s),minute=s.minute
+      const s=this.stock(),parcel=cargo(s),minute=s.minute,current=stockOffer(s)
       const present=()=>{
         const person=this.crowd.selected.find(n=>n.id===id)
         return person&&this.crowd.hold===id&&this.facing(person)&&range(person,pickupSpot)<.5&&
-          range(this.p,person)<=1.1&&mem.trust>=0&&this.stock()===s&&s.minute===minute
+          range(this.p,person)<=1.1&&mem.trust>=0&&current(this.stock())
       }
       const interrupted=()=>{this.close();this.notify(label('connections.notice.handoff-interrupted-talk-to-lin-again'))}
       const request=parcel==='rice'?fixed('connections.speech.i-need-someone-to-check-the-rice-delivery'):
