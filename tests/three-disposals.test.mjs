@@ -247,7 +247,7 @@ test('one material can switch programs across instanced batches and after contex
   batch.dispose();m.dispose();g.dispose();r.dispose()
 })
 
-async function materialScene(t){
+async function materialScene(t,options={}){
   const {Graphics}=await import('../src/graphics.ts')
   const lib=await import('../src/things/material-library/index.ts')
   const events=[],d=device(false,events),r=d.renderer,scene=new T.Scene(),camera=new T.PerspectiveCamera()
@@ -258,7 +258,7 @@ async function materialScene(t){
     shader.samplesBase=src.includes('textureGrad(mlBase,')
     shader.source=src
   }
-  const materials=lib.openMaterials(r,{first:4,decoded:true})
+  const materials=lib.openMaterials(r,{first:4,decoded:true,...options})
   const cleanup=[]
   t.after(()=>{
     for(const release of cleanup.reverse())release()
@@ -617,6 +617,113 @@ test('a workbench preview opened mid-reload can change its finish and pick up th
   assert.equal(r.properties.get(board.material).uniforms.mlBase.value,materials.pack.arrays[0])
   display.draw(0,0xadb9bd)
   assert.equal(display.stats().frames,2)
+})
+
+test('a paused cutting-board preview refreshes once when textures arrive and never after dismissal',async t=>{
+  let gate
+  const {materials,r,cleanup,reset}=await materialScene(t,{afterColour:async()=>gate?.promise})
+  const {createCanvas}=await import('@napi-rs/canvas')
+  const {inspection}=await import('../src/things/crafting-interface/preview.ts')
+  const {motion,setMotion}=await import('../src/motion.ts')
+  const previous=motion(),{owners,listeners}=materials.stats()
+  const render=t.mock.method(r,'render')
+  let canvas,layouts=0,loaded
+  const bounds=()=>{layouts++;return {width:320,top:0,bottom:320}}
+  const mount={isConnected:true,setAttribute(){},replaceChildren(node){canvas=node},getBoundingClientRect:bounds,
+    parentElement:{getBoundingClientRect:bounds,querySelector:()=>null}}
+  globalThis.document={createElement:()=>Object.assign(createCanvas(1,1),{remove(){canvas=undefined}})}
+  setMotion('on')
+  const preview=inspection(r,en=>en,()=>loaded.reject(Error('Preview failed')),()=>loaded.resolve())
+  cleanup.push(()=>{gate?.resolve();preview.reset();setMotion(previous);delete globalThis.document})
+  for(const dismiss of [false,true]){
+    gate=Promise.withResolvers()
+    loaded=Promise.withResolvers()
+    reset()
+    preview.show('cutting-board')
+    preview.preview('Cutting board')(mount)
+    await loaded.promise
+    const board=render.mock.calls.at(-1).arguments[0].getObjectByName('p0')
+    assert.ok(canvas)
+    assert.equal(r.properties.get(board.material).uniforms.mlBase,undefined)
+    assert.equal(preview.qa.seekPreview().playing,false)
+    assert.equal(preview.qa.seekPreview().frames,1)
+    const draws=render.mock.callCount()
+    if(dismiss)preview.reset()
+    gate.resolve()
+    assert.equal((await materials.ready).event,'materialsReady')
+    preview.tick(1/60)
+    if(!dismiss){
+      assert.equal(preview.qa.seekPreview().frames,2)
+      assert.equal(preview.qa.seekPreview().angle,0)
+      assert.equal(r.properties.get(board.material).uniforms.mlBase.value,materials.pack.arrays[0])
+    }
+    const checks=layouts
+    for(let i=0;i<300;i++)preview.tick(1/60)
+    assert.equal(render.mock.callCount(),draws+Number(!dismiss))
+    assert.equal(layouts,checks)
+    preview.reset()
+    assert.equal(canvas,undefined)
+    assert.equal(materials.stats().owners,owners)
+    assert.equal(materials.stats().listeners,listeners)
+    assert.equal(r.properties.has(board.material),false)
+  }
+})
+
+async function streetScene(t){
+  const view=await materialScene(t),{scene,gfx,cleanup,r}=view
+  const {Batch}=await import('../src/mesh.ts')
+  const batch=new Batch()
+  batch.box(0,0,-5,3,3,.2,0x996655,1)
+  const wall=batch.mesh(gfx.material())
+  scene.add(wall)
+  cleanup.push(()=>{wall.geometry.dispose();wall.material.dispose()})
+  const frames=[]
+  wall.onAfterRender=()=>frames.push(r.properties.get(wall.material).currentProgram.fragmentShader.samplesBase)
+  return {...view,frames}
+}
+
+test('the graphics settings picture replaces a fallback street once unless closed',async t=>{
+  const {scene,gfx,cleanup,r,materials,reset,frames}=await streetScene(t)
+  const {worldWindow}=await import('../src/things/settings-menu/display.ts')
+  const camera=new T.PerspectiveCamera(),copies=[]
+  const bounds=()=>({width:12,height:12,left:0,top:0})
+  globalThis.devicePixelRatio=1
+  globalThis.document={createElement:()=>({style:{},append(){},getBoundingClientRect:bounds,
+    getContext:()=>({drawImage:()=>copies.push(frames.at(-1))})})}
+  cleanup.push(()=>{delete globalThis.document;delete globalThis.devicePixelRatio})
+  const canvas=Object.assign(r.domElement,{clientWidth:10,clientHeight:10})
+  const picture=worldWindow({canvas,render:()=>r.render(scene,camera)},gfx.finishes)
+  cleanup.push(picture.forget)
+  reset()
+  picture.draw()
+  assert.deepEqual(copies,[false])
+  assert.equal((await materials.ready).event,'materialsReady')
+  await Promise.resolve()
+  assert.deepEqual(copies,[false,true])
+  reset()
+  picture.draw()
+  picture.forget()
+  assert.equal((await materials.ready).event,'materialsReady')
+  await Promise.resolve()
+  assert.deepEqual(copies,[false,true,false])
+})
+
+test('a stationary reflection cube replaces the fallback street once with the clock paused',async t=>{
+  const {scene,gfx,cleanup,r,materials,reset,frames}=await streetScene(t)
+  const {Motors,motorModels}=await import('../src/motors.ts')
+  const {reflectedPeople}=await import('../src/vehicle-reflections.ts')
+  const motors=new Motors([],await motorModels(),true)
+  cleanup.push(()=>motors.sky.renderTarget.dispose())
+  const people=reflectedPeople(motors.sky,scene,[])
+  const capture=t.mock.method(motors.sky,'update')
+  const reflect=()=>motors.reflect(r,scene,gfx.air,undefined,people,gfx.finishes)
+  reset()
+  reflect()
+  assert.deepEqual(frames,[false])
+  assert.equal((await materials.ready).event,'materialsReady')
+  for(let i=0;i<300;i++)reflect()
+  assert.deepEqual(frames,[false,true])
+  assert.equal(capture.mock.callCount(),2)
 })
 
 test('rebinding a cached program refreshes its uniforms without linking another program',async t=>{

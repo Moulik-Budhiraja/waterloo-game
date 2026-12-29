@@ -144,6 +144,7 @@ export function stage(renderer:WebGLRenderer,{model,size,mask}:Awaited<ReturnTyp
       Object.assign(info.render,counts)
     }
   }
-  return {draw,canvas,stats:()=>({frames,calls,triangles,size:size.toArray()}),
+  return {draw,canvas,needsRefresh:()=>!textured&&!!surfaces?.pack,
+    stats:()=>({frames,calls,triangles,size:size.toArray()}),
     dispose(){canvas.remove();target.dispose();surfaces?.release();release(model)}}
 }
