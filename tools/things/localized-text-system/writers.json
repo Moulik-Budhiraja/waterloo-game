@@ -176,6 +176,7 @@
     "src/things/laser-cutting-and-cnc/editor.ts | textContent | word('save')",
     "src/things/laser-cutting-and-cnc/editor.ts | textContent | word('stale')",
     "src/things/laser-cutting-and-cnc/editor.ts | textContent | word(preview.reason??'stale')",
+    "src/things/laser-cutting-and-cnc/editor.ts | textContent | word(refusal??'stale')",
     "src/things/laser-cutting-and-cnc/view.ts | textContent | line",
     "src/things/smoking-and-vaping/perform.ts | bindLines | original(line)",
     "src/things/audio-mix-and-priorities/menu.ts | aria-valuetext | row.display",
