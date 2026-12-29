@@ -310,9 +310,9 @@ export class Room {
     this.m=new Batch();this.glass=new Batch();this.items=new Furnishings()
     return group
   }
-  wall(a:Pt,b:Pt,r=.08,height=this.h,camera=true) {
+  wall(a:Pt,b:Pt,r=.08,height=this.h,camera=true,name?:string) {
     const c=this.world(...a),d=this.world(...b)
-    this.barriers.line(c,d,r,this.y-.3,this.y+height,camera,this.l)
+    this.barriers.line(c,d,r,this.y-.3,this.y+height,camera,this.l,undefined,undefined,name)
     this.marks.push([...c,...d,height])
   }
   block(x:number,z:number,w:number,d:number,a=0,h=1.06,camera=h>1.17){

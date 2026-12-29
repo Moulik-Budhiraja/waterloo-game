@@ -228,7 +228,9 @@ function floors(r:Room,pac:boolean) {
         const [x,z]=local(...a,yaw,(u+v)/2,0),w=v-u
         m.box(x,h*.5,z,w+.05,h,.132,wall,PLASTER,yaw)
         m.box(x,.088,z,w+.054,.172,.178,0x404243,STEEL,yaw)
-        r.wall(local(...a,yaw,u,0),local(...a,yaw,v,0),.08,h)
+        // Only the rear cut adds a span. The far end is below segments()'s 2 cm cutoff.
+        const name=a===cut?.frontage[0]?'ring-landing':undefined
+        r.wall(local(...a,yaw,u,0),local(...a,yaw,v,0),.08,h,true,name)
       }
       if(!door)continue
       const [x,z]=local(...a,yaw,door.t,0)

@@ -3,8 +3,9 @@ import {causes,count,elapse,fresh,impactDose,key,nonnegative,player,severity,sta
 
 import type {Handle} from '../physics-and-ragdoll/service.ts'
 
-import {damagePart,glass,partChange,partRegistration,partView,pristine,repairPart,validPart,validWork,
+import {damagePart,glass,matchesPart,partChange,partRegistration,partView,pristine,repairPart,validPart,validWork,
   type Part,type PartChange,type PartRegistration,type Repair,type Stage} from './parts.ts'
+import {basementMoves,type interior} from './catalogue.ts'
 import {Exposures,validExposure,type Exposure} from './exposure.ts'
 
 type Operation=BodyOperation|Repair
@@ -23,7 +24,8 @@ type Result=Receipt|{status:'rejected',reason:string}
 type Cursor={producer:string,serial:number,terms:string,receipt:Receipt}
 export type Interval={key:string,start:number,end:number|null}
 export type History={id:string,sequence:number,conditions:Interval[]}
-export type Saved={spawn?:number,parts?:Part[],exposures?:Exposure[],history?:History[],ms:number,fraction:number,minute:number,remainder:number,adopted:boolean,bodies:Body[],
+export type Saved={spawn?:number,parts?:Part[],unmatched?:Part[],slcBays?:2,exposures?:Exposure[],history?:History[],
+  ms:number,fraction:number,minute:number,remainder:number,adopted:boolean,bodies:Body[],
   receipts:Cursor[],completed:string[],wake:string|null}
 const unique=(rows:string[])=>rows.every(key)&&new Set(rows).size===rows.length
 const limit=Number.MAX_SAFE_INTEGER-30000
@@ -67,6 +69,7 @@ export function accepts(value:unknown):value is Saved{
       h.conditions.every(c=>key(c.key)&&count(c.start)&&(c.end===null||count(c.end)&&c.end>=c.start))))&&
       count(s.ms,limit)&&nonnegative(s.fraction)&&s.fraction<1&&count(s.minute,limit)&&count(s.remainder,59999)&&
       typeof s.adopted==='boolean'&&unique(s.completed)&&unique([...s.bodies,...s.parts??[]].map(b=>b.key))&&s.bodies.every(validBody)&&
+      (s.slcBays===undefined||s.slcBays===2)&&(s.unmatched===undefined||s.unmatched.every(validPart))&&
       (s.parts??[]).every(validPart)&&unique((s.exposures??[]).map(e=>e.target+'/'+e.cause))&&(s.exposures??[]).every(validExposure)&&
       (s.wake===null||key(s.wake)&&s.bodies.some(b=>b.key===player&&b.state==='unconscious'))&&
       unique(s.receipts.map(r=>r.producer))&&s.receipts.every(validCursor)
@@ -125,6 +128,9 @@ export class DamageModel{
   private minute=0
   private remainder=0
   private parts=new Map<string,Part>()
+  private restored=new WeakSet<Part>()
+  private unmatched:Part[]=[]
+  private slcBays?:2
   private declarations=new Map<string,PartRegistration>()
   private exposures=new Exposures()
   private bodies=new Map<string,Body>()
@@ -158,7 +164,9 @@ export class DamageModel{
       this.cursors=new Map(s.receipts.map(r=>[r.producer,r]))
       this.completed=new Set(s.completed)
       for(const h of s.history??[])this.history.set(h.id,h)
-      for(const p of s.parts??[])this.parts.set(p.key,p)
+      this.unmatched=s.unmatched??[]
+      this.slcBays=s.slcBays
+      for(const p of s.parts??[]){this.parts.set(p.key,p);this.restored.add(p)}
       this.exposures=new Exposures(s.exposures)
       for(const b of s.bodies){
         if(b.key===player&&b.state!=='standing'&&!this.wake){
@@ -186,6 +194,7 @@ export class DamageModel{
     this.guard()
     return structuredClone({spawn:this.spawn,ms:this.ms,fraction:this.fraction,minute:this.minute,remainder:this.remainder,
       parts:[...this.parts.values()],exposures:this.exposures.save(),
+      ...(this.unmatched.length?{unmatched:this.unmatched}:{}),...(this.slcBays?{slcBays:this.slcBays}:{}),
       adopted:this.adopted,history:[...this.history.values()],bodies:[...this.bodies.values()],receipts:[...this.cursors.values()],
       completed:[...this.completed],wake:this.wake})
   }
@@ -193,7 +202,7 @@ export class DamageModel{
     this.stopped=true;this.listeners.clear();this.bindings.clear();this.owners.clear()
     this.bodies.clear();this.cursors.clear();this.completed.clear()
     this.geometry.clear();this.shapes.clear();this.retryProjection.clear();this.locate=this.refreshMaterials=undefined
-    this.parts.clear();this.declarations.clear();this.exposures=new Exposures()
+    this.parts.clear();this.unmatched=[];this.declarations.clear();this.exposures=new Exposures()
     this.history.clear();this.handles.clear();this.active.clear();this.fallen.clear()
   }
   importConditions(h:History){
@@ -278,7 +287,7 @@ export class DamageModel{
       if(def.key!==keys[i])throw Error('Incomplete or ambiguous damage manifest')
       definitions[i]=def
     }
-    for(const def of definitions)this.declarations.set(def.key,def)
+    for(const def of definitions)this.publishPart(def)
     return ()=>{
       while(definitions.length){
         const def=definitions.pop()!
@@ -286,11 +295,37 @@ export class DamageModel{
       }
     }
   }
+  private setAside(p:Part){
+    console.warn('Unmatched saved damage part',p.key)
+    this.unmatched.push(p)
+  }
+  // Only mark the migration complete once the actual basement is available.
+  // Checkpoints before the first visit must still carry the original records.
+  restoreBasement(rows:ReturnType<typeof interior>){
+    this.guard()
+    if(this.slcBays)return
+    const moves=basementMoves(rows,this.parts.values())
+    // Vacate all moving keys first. Adjacent bays may both need to move.
+    for(const part of moves.keys())this.parts.delete(part.key)
+    for(const [part,to] of moves){
+      if(!to||this.parts.has(to)||this.hasBody(to))this.setAside(part)
+      else{part.key=to;this.parts.set(to,part)}
+    }
+    this.slcBays=2
+  }
   private definition(r:PartRegistration){
     const def=partRegistration(r),old=this.parts.get(def.key)
     if(this.delivering||this.hasBody(def.key)||this.declarations.has(def.key)||
-      old&&terms(partRegistration(old))!==terms(def))throw Error('Invalid or ambiguous part '+def.key)
+      old&&!this.restored.has(old)&&!matchesPart(old,def))throw Error('Invalid or ambiguous part '+def.key)
     return def
+  }
+  private publishPart(def:PartRegistration){
+    const old=this.parts.get(def.key)
+    if(old&&this.restored.delete(old)&&!matchesPart(old,def)){
+      this.parts.delete(def.key)
+      this.setAside(old)
+    }
+    this.declarations.set(def.key,def)
   }
   registerPart(r:PartRegistration,binding?:PartBinding){
     this.guard()
@@ -305,7 +340,7 @@ export class DamageModel{
       row.set(part,def.key)
       this.shapes.set(handle,row)
     }
-    this.declarations.set(def.key,def)
+    this.publishPart(def)
     if(binding){this.geometry.set(def.key,binding);if(this.parts.has(def.key)||!def.initial)this.project(def.key)}
     return ()=>{
       if(this.declarations.get(def.key)!==def)return
