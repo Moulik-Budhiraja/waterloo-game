@@ -150,7 +150,6 @@ export function batch(b:Bill,pieces:Part[],materials:Materials,group:T.Group,cle
   const descriptor:Descriptor={owner:b.owner,part:k,family:'shell-'+k,colour:[material.color.r,material.color.g,material.color.b],run,seed:hash(run,b.p.seed),wear:b.p.wearByRun?.[face]??b.p.wear,
    frame:{origin:[0,0,0],u:[1,0,0],v:vertical?[0,1,0]:[0,0,1]}}
   records.set(key,{mesh,descriptor})
-  if(!materials.pack)continue
   material.color.setRGB(mean[0],mean[1],mean[2])
   const handle=bind(mesh,descriptor,materials)
   cleanup.push(handle.release)
@@ -180,7 +179,7 @@ export function batch(b:Bill,pieces:Part[],materials:Materials,group:T.Group,cle
   }
   material.customProgramCacheKey=()=>cache.call(material)+'-shell-'+k+contactGL+damaged
  }
- if(merged&&materials.pack)combine(records,group,materials,cleanup)
+ if(merged)combine(records,group,materials,cleanup)
  return records
 }
 

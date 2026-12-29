@@ -582,7 +582,11 @@ test('individual and merged interior finishes retain their procedural patterns d
   assert.ok(meshes.some(m=>m.name==='hardwood'))
   compile()
   assert.ok(meshes.some(m=>r.properties.get(m.material).uniforms.shellTable))
-  reset();compile()
+  reset()
+  const existing=meshes.length
+  batch(bill,parts,materials,scene,cleanup,state,true)
+  compile()
+  assert.ok(meshes.slice(existing).some(m=>r.properties.get(m.material).uniforms.shellTable))
   for(const mesh of meshes){
     const shader=r.properties.get(mesh.material).currentProgram.fragmentShader
     assert.equal(shader.samplesBase,false)
@@ -591,6 +595,28 @@ test('individual and merged interior finishes retain their procedural patterns d
   assert.equal((await materials.ready).event,'materialsReady')
   compile()
   for(const mesh of meshes)assert.equal(r.properties.get(mesh.material).uniforms.mlBase.value,materials.pack.arrays[0])
+})
+
+test('a workbench preview opened mid-reload can change its finish and pick up the new arrays',async t=>{
+  const {lib,materials,r,cleanup,reset}=await materialScene(t)
+  const {createCanvas}=await import('@napi-rs/canvas')
+  const {assets,load,stage}=await import('../src/things/crafting-interface/model.ts')
+  const part=await load(assets().get('cutting-board'),new AbortController().signal)
+  const board=part.model.getObjectByName('p0')
+  globalThis.document={createElement:()=>Object.assign(createCanvas(1,1),{remove(){}})}
+  cleanup.push(()=>{delete globalThis.document})
+  reset()
+  const display=stage(r,part)
+  cleanup.push(display.dispose)
+  assert.equal(lib.surfaceAt({object:board}).family,'wood')
+  display.draw(0,0xadb9bd)
+  assert.equal(r.properties.get(board.material).uniforms.mlBase,undefined)
+  assert.equal((await materials.ready).event,'materialsReady')
+  display.draw(0,0xadb9bd)
+  assert.equal(lib.surfaceAt({object:board}).family,'metals')
+  assert.equal(r.properties.get(board.material).uniforms.mlBase.value,materials.pack.arrays[0])
+  display.draw(0,0xadb9bd)
+  assert.equal(display.stats().frames,2)
 })
 
 test('rebinding a cached program refreshes its uniforms without linking another program',async t=>{
