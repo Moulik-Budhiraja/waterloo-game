@@ -8,7 +8,8 @@ import {arrived,type Journey,type Terms,type Travel} from './plans.ts'
 export function travel(ctx:Context,r:Residents,position:NonNullable<Travel['position']>){
   const nav=ctx.get<Navigation&{guide:(id:number,h:Handle,heading:number)=>void}>('navigation')
   type Estimate={request:Request,duration?:number,pending:boolean,retryAt:number,failed?:boolean}
-  const quotes=new Map<string,Estimate>(),active=new Map<string,Handle>()
+  type Attempt={handle:Handle,state:'planning'|'guided'}
+  const quotes=new Map<string,Estimate>(),active=new Map<string,Attempt>()
   const key=(a:string,s:Terms)=>JSON.stringify([a,s.reference,s.point,s.start])
   const body=(a:string)=>ctx.people.selected.find(b=>r.resolve('city',b.id)===a)
   function available(actor:string){
@@ -51,28 +52,47 @@ export function travel(ctx:Context,r:Residents,position:NonNullable<Travel['posi
     if(Math.hypot(b.x-start.x,b.z-start.z)>1)return
     return {route:'navigation',duration:entry.duration}
   }
-  function depart(id:number,trip:{actor:string,route:string},s:Terms){
+  function guidance(actor:string,s:Terms){
+    const k=key(actor,s),attempt=active.get(k)
+    if(!attempt)return
+    if(!attempt.handle.abort.signal.aborted)return attempt.state
+    active.delete(k)
+  }
+  function depart(id:number,trip:{actor:string,route:string,departure:number},s:Terms){
     const a=trip.actor,b=body(a),req=request(a,s)
     if(!b||!req||a==='player'||trip.route!=='navigation'||active.has(req.trip))return
-    const h=nav.plan(req,ctx.signal)
-    active.set(req.trip,h)
+    const h=nav.plan(req,ctx.signal),attempt:Attempt={handle:h,state:'planning'}
+    active.set(req.trip,attempt)
+    const cancel=()=>{
+      if(active.get(req.trip)!==attempt)return
+      active.delete(req.trip)
+      if(!h.abort.signal.aborted)nav.cancel(h)
+    }
+    const failed=()=>{
+      if(active.get(req.trip)!==attempt)return
+      // A failed plan invalidates its estimate. Keep the refresh cooldown.
+      const entry=quotes.get(req.trip)
+      if(entry){delete entry.duration;entry.retryAt=trip.departure+5000}
+      cancel()
+    }
     void h.result.then(route=>{
-      if(ctx.signal.aborted||!route||h.status!=='ready'||!route.sections.length||active.get(req.trip)!==h)return
+      if(active.get(req.trip)!==attempt)return
+      if(!route||h.status!=='ready'||!route.sections.length)return failed()
+      if(ctx.signal.aborted||h.abort.signal.aborted)return cancel()
       const current=available(a)
-      if(current?.id!==b.id||Math.hypot(current.x-h.pose.x,current.z-h.pose.z)>1){
-        nav.cancel(h);return
-      }
+      if(current?.id!==b.id||Math.hypot(current.x-h.pose.x,current.z-h.pose.z)>1)return cancel()
       nav.guide(b.id,h,current.a)
-    })
+      attempt.state='guided'
+    },failed)
   }
   function release(actor:string,s:Terms){
-    const k=key(actor,s),h=active.get(k)
+    const k=key(actor,s),h=active.get(k)?.handle
     if(h&&!h.abort.signal.aborted)nav.cancel(h)
     active.delete(k);quotes.delete(k)
   }
   ctx.onCleanup(()=>{
-    for(const h of active.values())if(!h.abort.signal.aborted)nav.cancel(h)
+    for(const {handle} of active.values())if(!handle.abort.signal.aborted)nav.cancel(handle)
     active.clear();quotes.clear()
   })
-  return {prepare,quote,position,depart,release}
+  return {prepare,quote,position,depart,guidance,release}
 }
