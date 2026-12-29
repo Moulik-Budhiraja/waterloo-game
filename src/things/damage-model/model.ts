@@ -5,7 +5,7 @@ import type {Handle} from '../physics-and-ragdoll/service.ts'
 
 import {damagePart,glass,matchesPart,partChange,partRegistration,partView,pristine,repairPart,validPart,validWork,
   type Part,type PartChange,type PartRegistration,type Repair,type Stage} from './parts.ts'
-import {basement,basementMoves,type interior} from './catalogue.ts'
+import {basement,basementMoves,type BayMove,type interior} from './catalogue.ts'
 import {Exposures,validExposure,type Exposure} from './exposure.ts'
 
 type Operation=BodyOperation|Repair
@@ -316,12 +316,19 @@ export class DamageModel{
     const moves=basementMoves(rows,this.parts.values())
     // Vacate all moving keys first. Adjacent bays may both need to move.
     for(const part of moves.keys())this.parts.delete(part.key)
+    const targets=new Map<string,BayMove|undefined>()
     for(const [part,to] of moves){
-      if(!to||this.parts.has(to.key)||this.hasBody(to.key)){this.setAside(part);continue}
+      if(!to||this.parts.has(to.key)||this.hasBody(to.key)){
+        targets.set(part.key,undefined)
+        this.setAside(part)
+        continue
+      }
+      targets.set(part.key,to)
       part.key=to.key
       if(part.last&&to.local)part.last={...part.last,point:to.local(part.last.point)}
       this.parts.set(to.key,part)
     }
+    this.exposures.retarget(targets)
     this.slcBays=2
   }
   private definition(r:PartRegistration){
@@ -334,6 +341,7 @@ export class DamageModel{
     const old=this.parts.get(def.key)
     if(old&&this.restoredBays.delete(old)&&!matchesPart(old,def)){
       this.parts.delete(def.key)
+      this.exposures.retarget(new Map([[def.key,undefined]]))
       this.setAside(old)
     }
     this.declarations.set(def.key,def)

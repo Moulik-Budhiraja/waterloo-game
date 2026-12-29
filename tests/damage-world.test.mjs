@@ -282,9 +282,10 @@ function basementSave(...hits){
   }
   return JSON.parse(JSON.stringify(m.save()))
 }
-async function basement(saved){
+async function basement(saved,beforeVisit){
   const {where,interior}=await import('./world.mjs')
   const r=interior(where('SLC'),0),f=fixture(saved)
+  beforeVisit?.(f.model)
   f.rooms.live.set(r.l,r)
   f.start()
   const parts=roomParts(r)
@@ -296,7 +297,7 @@ async function basement(saved){
     assert.ok(match,'Missing wall at '+[x,z])
     return f.model.readPart(match.def.key)
   }
-  return {at,read:n=>f.model.readPart(bay(n)),wall:n=>parts.find(p=>p.def.key===bay(n)).walls[0],save(){
+  return {at,model:f.model,read:n=>f.model.readPart(bay(n)),wall:n=>parts.find(p=>p.def.key===bay(n)).walls[0],save(){
     const data=f.model.save()
     assert.ok(accepts(data))
     f.stop()
@@ -396,6 +397,39 @@ test('SLC identifies shifted records by material, missing ordinal or an exclusiv
   assert.deepEqual(migrated.parts.map(p=>p.key).sort(),['ring-landing',90,143,144,406].map(bay).sort())
   const again=await basement(migrated)
   assert.deepEqual(again.save(),migrated)
+})
+
+for(const early of [false,true])test('fire progress follows adjacent SLC parts when confirmed '+(early?'before':'after')+' the visit',async()=>{
+  const saved=basementSave([144,'drywall'],[145,'wood'])
+  saved.exposures=[{target:bay(144),cause:'fire',sources:[['crew',10]],remainder:999},
+    {target:bay(145),cause:'fire',sources:[['crew',10]],remainder:320}]
+  const confirm=(m,start)=>{for(const n of [start,start+1])m.expose(bay(n),'fire','crew',10)}
+  const f=await basement(saved,m=>{if(early)confirm(m,144)})
+  if(!early)confirm(f.model,143)
+  const timers=new Map(f.model.save().exposures.map(e=>[e.target,e.remainder]))
+  assert.deepEqual(timers,new Map([[bay(143),999],[bay(144),320]]))
+  f.model.advance(.001)
+  assert.equal(f.read(143).cp,40)
+  assert.equal(f.read(144).cp,80)
+  const again=await basement(f.save())
+  confirm(again.model,143)
+  again.model.advance(.679)
+  assert.equal(again.read(143).cp,40)
+  assert.equal(again.read(144).cp,60)
+  again.save()
+})
+
+test('a pending fire survives an early checkpoint but expires on the first unconfirmed tick',async()=>{
+  const saved=basementSave([144,'drywall'])
+  saved.exposures=[{target:bay(144),cause:'fire',sources:[['crew',10]],remainder:999}]
+  const f=await basement(new DamageModel(saved).save())
+  assert.deepEqual(f.model.save().exposures,[{...saved.exposures[0],target:bay(143)}])
+  f.model.advance(.001)
+  assert.deepEqual(f.model.save().exposures,[])
+  f.model.expose(bay(143),'fire','crew',10)
+  f.model.advance(.001)
+  assert.equal(f.read(143).cp,60)
+  f.save()
 })
 
 test('mixed SLC saves keep ambiguous local hits on the original bay and isolate a second claim',async t=>{
