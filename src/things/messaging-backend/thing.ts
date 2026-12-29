@@ -1,4 +1,5 @@
 import {travel} from './travel.ts'
+import {threadView,type ReadingPosition} from './thread-view.ts'
 import {arrived,type Point,type Terms,type Decision} from './plans.ts'
 import {liveSources} from './live.ts'
 import {bindNews,type News} from './gossip.ts'
@@ -143,19 +144,21 @@ export default {
       }),option(words('phone.home.back'),()=>thread(to,before))])
       foreground?.append(input,notice);input.focus()
     }
-    function thread(to:string,before:number|null=null){
+    function thread(to:string,before:number|null=null,position?:ReadingPosition){
       if(!active()){city.close();return}
       const group=s.groups(a).find(g=>g.key===to&&g.joined)
       const entry=group?undefined:phone.contact(a,to),name=group?.name??entry?.name??r.known(a,to)?.name
       const contact=()=>literal(name??copy('messaging-backend.contacts.former'))
       const conversationKey=group?to:pair(a,to)
       const lines=s.history(a,conversationKey,before)
-      const buttons:Button[]=[]
+      const buttons:Button[]=[],keys:string[]=[]
+      function add(key:string,button:Button){keys.push(key);buttons.push(button)}
       const send=(intent:'preference'|'location'|'collection')=>{act(to,'send',{intent});thread(to)}
       if(entry||group?.post){
-        if(collection(to,a,clock.now().instant))buttons.push(option(words('messaging-backend.choice.where-should-i-pick-up-the-books'),()=>send('collection')))
+        if(collection(to,a,clock.now().instant))add('collection',option(words('messaging-backend.choice.where-should-i-pick-up-the-books'),()=>send('collection')))
         const q=[...lines].reverse().find(l=>s.choices(a,l.id).length)
-        const planButton=(caption:string,fields:Partial<Command>)=>buttons.push(
+        const planButton=(caption:string,fields:Partial<Command>)=>add(
+          JSON.stringify(['plan',fields.parent,fields.plan,fields.guest,fields.decision,fields.intent]),
           option(ref('messaging-backend.message.body',{body:literal(caption)}),()=>{
             const result=act(to,fields.parent?'respond':'send',fields)
             if(result?.status!=='committed')city.notify(words('messaging-backend.notice.could-not-send-this-message'))
@@ -187,7 +190,9 @@ export default {
             if(act(to,'respond',{intent,parent:q.id})?.status==='committed')thread(to)
             else reveal('failed')
           }
-          buttons.push(option(words('messaging-backend.choice.answer'),()=>reply('answer')),option(words('messaging-backend.choice.decline'),()=>reply('decline')),option(words('messaging-backend.choice.ask-for-details'),()=>reply('clarify')))
+          add('answer/'+q.id,option(words('messaging-backend.choice.answer'),()=>reply('answer')))
+          add('decline/'+q.id,option(words('messaging-backend.choice.decline'),()=>reply('decline')))
+          add('clarify/'+q.id,option(words('messaging-backend.choice.ask-for-details'),()=>reply('clarify')))
         }
         for(const l of lines){
           const p=l.plan
@@ -203,22 +208,22 @@ export default {
             sendChange('Withdraw from plan','withdraw')
           }
         }
-        if(group?.kind==='match')buttons.push(option(ref('messaging-backend.message.body',{body:literal('Ask about favourite activities')}),()=>send('preference')))
-        if(entry)buttons.push(option(words('messaging-backend.choice.where-are-you'),()=>send('location')))
-        buttons.push(option(words('city.dialog.text'),()=>compose(to,before)))
+        if(group?.kind==='match')add('preference',option(ref('messaging-backend.message.body',{body:literal('Ask about favourite activities')}),()=>send('preference')))
+        if(entry)add('location',option(words('messaging-backend.choice.where-are-you'),()=>send('location')))
+        add('text',option(words('city.dialog.text'),()=>compose(to,before)))
         const offer=meeting()
         if(group?.kind!=='match'&&offer&&!lines.some(l=>l.plan?.hold||l.plan?.seats.some(v=>v.status==='booked')))
           planButton(group?'Invite group here in 30 min':'Invite here in 30 min',{offer})
       }
-      for(const l of lines)if(l.status==='queued')buttons.push(option(ref('messaging-backend.thread.cancel',{body:literal(l.body)}),()=>{act(to,'cancel',{message:l.id});thread(to)}))
-      if(lines.length===50&&s.hasOlder(a,conversationKey,lines[0].id))buttons.push(option(words('messaging-backend.choice.older'),()=>thread(to,lines[0].id)))
-      if(before)buttons.push(option(words('messaging-backend.choice.newest'),()=>thread(to)))
-      if(group)buttons.push(option(ref('messaging-backend.message.body',{body:literal('Leave '+group.name)}),()=>{
+      for(const l of lines)if(l.status==='queued')add('cancel/'+l.id,option(ref('messaging-backend.thread.cancel',{body:literal(l.body)}),()=>{act(to,'cancel',{message:l.id});thread(to)}))
+      if(lines.length===50&&s.hasOlder(a,conversationKey,lines[0].id))add('older',option(words('messaging-backend.choice.older'),()=>thread(to,lines[0].id)))
+      if(before)add('newest',option(words('messaging-backend.choice.newest'),()=>thread(to)))
+      if(group)add('leave',option(ref('messaging-backend.message.body',{body:literal('Leave '+group.name)}),()=>{
         if(group.kind==='match')s.unmatch(a,to)
         else act(to,'leave',{})
         open()
       }))
-      buttons.push(option(words('phone.home.back'),open))
+      add('back',option(words('phone.home.back'),open))
       const text=lines.map(l=>{
         const m=clock.at(l.created).minuteOfDay
         const p=l.plan
@@ -234,9 +239,9 @@ export default {
         return l.from===a?ref('messaging-backend.thread.outgoing',{time:m,body,status:l.status}):
           ()=>ref('messaging-backend.thread.received',{time:m,name:group?literal(l.author):contact(),body})
       })
-      show(name??words('messaging-backend.contacts.former'),lines.length?'':words('messaging-backend.dialogue.no-texts-yet'),buttons,()=>thread(to,before))
+      show(name??words('messaging-backend.contacts.former'),lines.length?'':words('messaging-backend.dialogue.no-texts-yet'),buttons)
       const body=foreground
-      if(!body?.isConnected||!lines.length)return
+      if(!body?.isConnected)return
       const viewport=body.closest<HTMLElement>('.ui-pages')??panel
       const spans=text.map((value,i)=>{
         const span=document.createElement('span')
@@ -264,6 +269,17 @@ export default {
           }
         }
       }
+      const view=threadView(panel,viewport,keys,lines,spans)
+      refresh=()=>{
+        // show() focuses the phone. Defer while another surface owns focus.
+        const focused=document.activeElement
+        if(focused&&focused!==document.body&&!panel.contains(focused))return
+        thread(to,before,view.capture())
+      }
+      if(position)view.restore(position)
+      else if(spans.length&&spans.at(-1)!.getBoundingClientRect().bottom>viewport.getBoundingClientRect().bottom)
+        viewport.scrollTop=viewport.scrollHeight
+      if(!lines.length)return
       if(viewport!==panel)viewport.onscroll=expose
       const observer=new ResizeObserver(()=>{
         if(foreground!==body)return
@@ -276,8 +292,6 @@ export default {
         stopWatching=undefined
       }
       observer.observe(viewport)
-      if(spans.at(-1)!.getBoundingClientRect().bottom>viewport.getBoundingClientRect().bottom)
-        viewport.scrollTop=viewport.scrollHeight
       expose()
     }
     let release=()=>{}
