@@ -58,7 +58,36 @@ test('chart moves in CSS pixels and preserves fractions across resize and hidden
 })
 
 import {validItems} from '../src/things/ui-framework/index.ts'
-import {providers} from '../src/things/ui-framework/panels.ts'
+import {navigate,providers} from '../src/things/ui-framework/panels.ts'
+
+test('phone composer can Tab and Shift+Tab back into the draft',t=>{
+  const previous=Object.getOwnPropertyDescriptor(globalThis,'document')
+  const doc={activeElement:null}
+  Object.defineProperty(globalThis,'document',{value:doc,configurable:true})
+  t.after(()=>{
+    if(previous)Object.defineProperty(globalThis,'document',previous)
+    else delete globalThis.document
+  })
+  function control(tag,name){
+    // Native tab stops, with no explicit tabindex attribute.
+    return {name,tabIndex:0,getClientRects:()=>[{}],focus(){doc.activeElement=this},
+      matches:selector=>selector.split(',').some(part=>part.trim()===tag)}
+  }
+  const draft=control('textarea','draft')
+  const controls=[control('button','close'),draft,control('button','send'),control('button','back')]
+  const panel={querySelectorAll:selector=>controls.filter(n=>n.matches(selector))}
+  function cycle(reverse){
+    draft.focus()
+    return controls.map(()=>{
+      navigate(panel,'Tab',reverse)
+      return doc.activeElement.name
+    })
+  }
+  assert.deepEqual([cycle(false),cycle(true)],[
+    ['send','back','close','draft'],
+    ['close','back','send','draft']
+  ])
+})
 test('reject duplicate stable ids and invalid ranges before mounting',()=>{
   const range={type:'range',id:'time',label:'Time',min:0,max:1439,value:720,step:1}
   assert(validItems([range]))
