@@ -3,6 +3,11 @@ import assert from 'node:assert/strict'
 import {createInventory,itemId,key,profiles} from '../src/things/inventory-and-ownership/index.ts'
 import {adapters} from '../src/things/inventory-and-ownership/providers.ts'
 
+import {Life} from '../src/life.ts'
+import {CityState} from '../src/city-state.ts'
+import {bindCity} from '../src/things/inventory-and-ownership/city.ts'
+import {install} from '../src/things/inventory-and-ownership/live.ts'
+
 const pack=itemId('city-property','pack'),token=itemId('renison','token',1)
 const vessel=n=>itemId('renison',key('vessel',n),1)
 function world(saved,data={}){
@@ -128,4 +133,88 @@ test('Renison reload does not revive spent food or take a vessel from a dropped 
   assert.equal(back.s.get(vessel(0)).holder,null)
   assert.equal(back.s.get(vessel(0)).place.parent,pack)
   assert.equal(back.s.get(token).holder,null)
+})
+
+test('a legacy duplicate in a dropped pack is gone when the pack is reclaimed',()=>{
+  const w=world()
+  w.change('meal');w.change('renison-empty');w.change('renison-token')
+  wear(w.s,false)
+  const back=w.reload()
+  assert.equal(back.account.item,'none')
+  assert.equal(back.s.get(vessel(0)).place.parent,pack)
+  wear(back.s,true)
+  assert.deepEqual(back.account,{item:'renison-empty',dirty:0})
+  assert.deepEqual(back.s.byProvider('renison').filter(v=>v.holder==='player').map(v=>v.id),[vessel(0)])
+  back.account.dirty++;back.change('renison-token')
+  assert.equal(back.s.get(token).holder,'player')
+  assert.equal(back.s.get(vessel(0)).place.anchor,'dish-return')
+})
+
+function lunch(mass){
+  const life=new Life(),s=createInventory()
+  let saved
+  const state=new CityState({getItem:()=>saved,setItem:(_,text)=>saved=text})
+  const binding=bindCity(state,s,()=>720,String)
+  binding.handling.fit=()=>true
+  install({city:{life,state},people:{selected:[],encounters:{}},onCleanup(){}},s,{minute:()=>720,resolve:()=>undefined})
+  s.register('supplies',1,{units:[{key:'load',owner:'player',place:{parent:pack,slot:'main'},
+    def:{kind:'books',mass,size:[200,100,75]}}]})
+  life.takeawayOpen=()=>true
+  life.charge=(type,q)=>state.purchase(type,false,true,q)
+  state.food={order(item,price,apply,collect){
+    item.exchange=true
+    return binding.order(item,price,apply,false,collect)
+  }}
+  const buy=()=>life.receiveProduct({renisonLunch:true,product:'meal'},{elapsed:1},{})
+  return {s,life,data:state.data,buy,reload:()=>world(s.save(),JSON.parse(saved??'{}'))}
+}
+
+test('Renison refuses the meal before charging when the vessel would overload the pack',()=>{
+  const {s,life,data,buy,reload}=lunch(9500)
+  const before=s.save()
+  assert.equal(buy(),false)
+  assert.equal(data.cash,45)
+  assert.equal(data.item,undefined)
+  assert.equal(data.property.food,undefined)
+  assert.equal(life.product,undefined)
+  assert.equal(life.returns.item,'renison-token')
+  assert.deepEqual(s.save(),before)
+  const back=reload()
+  assert.equal(back.account.item,'renison-token')
+  assert.equal(back.s.get(token).holder,'player')
+  assert.equal(back.s.get(vessel(0)),undefined)
+})
+
+test('the token frees enough space for an exact-fit vessel and the meal survives reload',()=>{
+  const {s,life,data,buy,reload}=lunch(9350)
+  assert.equal(buy(),true)
+  assert.equal(data.cash,34)
+  assert.equal(life.returns.item,'meal')
+  assert.equal(s.get(pack).loads.main.remaining,0)
+  const back=reload()
+  assert.equal(back.account.item,'meal')
+  assert.equal(back.s.get(token).holder,null)
+  assert.equal(back.s.get(vessel(0)).holder,'player')
+  back.change('renison-empty')
+  assert.equal(back.account.item,'renison-empty')
+})
+
+test('a previously paid meal that still cannot fit leaves the actual token usable on reload',()=>{
+  const {s}=lunch(9500)
+  const back=world(s.save(),{item:{type:'meal',left:2,exchange:true}})
+  assert.equal(back.account.item,'renison-token')
+  assert.equal(back.s.get(token).holder,'player')
+  assert.equal(back.s.get(vessel(0)),undefined)
+})
+
+test('the held serving and vessel must fit the total carried weight together',()=>{
+  const {s,data,buy}=lunch(9000)
+  s.register('gear',1,{units:[{key:'tool',owner:'player',place:{actor:'player',slot:'belt'},
+    def:{kind:'tool',mass:4200,socket:'belt',size:[200,100,75]}}]})
+  assert.ok(s.load('player').gross+650<=20000)
+  assert.ok(s.load('player').gross+650+650-5>20000)
+  assert.equal(buy(),false)
+  assert.equal(data.cash,45)
+  assert.equal(s.get(token).holder,'player')
+  assert.equal(s.get(vessel(0)),undefined)
 })

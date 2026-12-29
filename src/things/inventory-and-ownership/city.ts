@@ -65,13 +65,15 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
     const bag=s.get(pack)
     return bag?.holder===player&&!bag.sealedBy&&'actor' in bag.place&&bag.place.slot==='back'
   }
-  const handling:{fit?:(item:Item)=>boolean}={}
+  const handling:{fit?:(item:Item)=>boolean,exchange?:(def:Definition,place:Place)=>boolean}={}
   function order(item:Item,price:number,apply:()=>boolean,legacy=false,collect=false){
     const direct=collect&&!!handling.fit
     if(book.food||(direct?!handling.fit!(item):!storage()))return false
     const place=direct?{actor:player,slot:'right'}:packed
+    const def=product(item)
+    if(item.exchange&&!legacy&&!handling.exchange?.(def,place))return false
     const id=next('order'),paid=!legacy&&!item.stolen&&!item.refill
-    const changes:Change[]=[{kind:'issue',id,def:product(item),owner:paid||item.stolen?shop:player,place:paid||item.stolen?off(shop):place}]
+    const changes:Change[]=[{kind:'issue',id,def,owner:paid||item.stolen?shop:player,place:paid||item.stolen?off(shop):place}]
     if(item.stolen)changes.push({kind:'take',id,case:id,location:shop,place})
     if(paid)changes.push({kind:'sell',id,place})
     const accepted=transact(changes,()=>{

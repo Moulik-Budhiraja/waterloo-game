@@ -143,9 +143,11 @@ export class PetWalk{
     let attempted=false
     if(!command(s,id,rev,{
      cents:Math.round(city.data.cash*100),
-     pay:cost=>{
+     charged:receipt=>city.money?.charged(receipt)||city.data.groceryReceipt===receipt,
+     pay:(cost,receipt)=>{
       attempted=true
-      return city.record(words('pet-walk.history.groceries-for-mina'),-cost/100,'grocer',undefined,s.money.grocer)
+      return city.record(words('pet-walk.history.groceries-for-mina'),-cost/100,'grocer',receipt,s.money.grocer,
+       ()=>{city.data.groceryReceipt=receipt})
      }
     })){
      if(attempted)this.notify?.(words('pet-walk.notice.grocery-payment-failed'))

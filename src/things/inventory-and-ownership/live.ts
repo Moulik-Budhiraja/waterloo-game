@@ -129,13 +129,14 @@ export function install(ctx:Context,s:Inventory,r:Residents){
   api.restoreLaundry(life.shirt,foldDuration);api.restoreMeal(life.returns,city.state.data)
   life.shirt.changed=()=>api.laundry(life.shirt)
   life.returns.changed=()=>api.changeMeal(life.returns)
+  const {handling,settle}=city.state.property!
+  handling.exchange=(def,place)=>api.canTakeMeal(life.returns,def,place)
   ctx.onCleanup(api.watchMealPack(life.returns,()=>city.state.data))
-  ctx.onCleanup(()=>{delete life.shirt.changed;delete life.returns.changed})
+  ctx.onCleanup(()=>{delete life.shirt.changed;delete life.returns.changed;delete handling.exchange})
   api.city(city.state.data)
   life.hasCourseCopy=api.hasCourseCopy
   life.borrowCourseCopy=api.borrowCourseCopy
   ctx.onCleanup(()=>{delete life.hasCourseCopy;delete life.borrowCourseCopy})
-  const settle=city.state.property!.settle
   city.state.fleetTransfer=(next,apply)=>api.fleet(next,settle,apply)
   city.state.cycleTransfer=apply=>api.motorcycle(settle,apply)
   ctx.onCleanup(()=>{delete city.state.fleetTransfer;delete city.state.cycleTransfer})
