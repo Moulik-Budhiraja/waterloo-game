@@ -730,7 +730,7 @@ async function desktop(p){
   await p.evaluate(async()=>{await Promise.all(Array.from(walk.rooms.live.values(),r=>r.ready));walk.render()})
   assert.equal(await p.evaluate(()=>walk.phys.passage?.line.name),'E6 Bridge')
   await screens(p,'skyway')
-  // After the stair sprint, stamina can run out halfway across.
+  // Follow the passage until the player has crossed into E6.
   for(let n=0;n<50&&await p.evaluate(()=>!!walk.phys.passage);n++)await advance(p,10)
   await p.keyboard.up('w')
   await p.keyboard.up('Shift')

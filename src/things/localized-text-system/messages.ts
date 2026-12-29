@@ -1,5 +1,4 @@
 import {laserMessages} from '../laser-cutting-and-cnc/messages.ts'
-import {trainingMessages} from '../sprint-and-stamina/messages.ts'
 import {bodyMessages} from '../hud-core-readouts/messages.ts'
 import {touchMessages} from '../touch-hud-layout/messages.ts'
 import {settingsMessages} from '../settings-menu/messages.ts'
@@ -53,7 +52,6 @@ function printerQuote(reclaimed:string,inserts:string,none:string):Pattern{
 }
 export const messages=[
   ...bodyMessages,
-  ...trainingMessages,
   ...touchMessages,
   ...settingsMessages,
   ...craftingMessages,

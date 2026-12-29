@@ -369,6 +369,7 @@ function specialist(s:Program,role:Role,metricUV=false){
     ${role==='flight'?'if(diffuseColor.g>diffuseColor.r*1.9&&diffuseColor.b>diffuseColor.g)swRaw=vec4(0.);':''}
     ${motor?'float swLamp=diffuseColor.b;':''}
     vec4 swWater=swWeights(swRaw.x,swRaw.y,swRaw.z,swRaw.w,swGrain);
+    ${motor?'float wetLobe=swReflect(swWater); float dielectric=1.-swWater.w;':''}
     diffuseColor.rgb=swColour(diffuseColor.rgb,${k},swWater);
   `
   const carried=ride?'flat varying vec3 swDeposit;\n':mobile?'flat varying vec3 swCargo;\n':''
@@ -392,11 +393,7 @@ function specialist(s:Program,role:Role,metricUV=false){
   }
   if(motor)source=source.replace('smoothstep(.18,.56,diffuseColor.b)','smoothstep(.18,.56,swLamp)')
     .replace('+.11*coating','').replace('1.-coating*.82','1.-swWater.x*.82')
-    .replace('vec3 reflection=textureCube(street,dir).rgb;',`
-      vec3 reflection=textureCube(street,dir).rgb;
-      float wetLobe=swReflect(swWater);
-      float dielectric=1.-swWater.w;
-    `).replace('reflection*(.056+fr*.62)+glint','mix(reflection*(.056+fr*.62),reflection,wetLobe)*dielectric+dielectric*glint')
+    .replace('reflection*(.056+fr*.62)+glint','mix(reflection*(.056+fr*.62),reflection,wetLobe)*dielectric+dielectric*glint')
     .replace('outgoingLight=outgoingLight*.38+reflection*vec3(.224,.289,.375)*(.625+fr*1.17)+glint;',
       'outgoingLight=outgoingLight*mix(.38,1.,swWater.w)+dielectric*(mix(reflection*vec3(.224,.289,.375)*(.625+fr*1.17),reflection,wetLobe)+glint);')
     .replace('outgoingLight=outgoingLight*.25+reflection*.84+2.*glint;', 'outgoingLight=outgoingLight*mix(.25,1.,swWater.w)+dielectric*(mix(reflection*.84,reflection,wetLobe)+2.*glint);')

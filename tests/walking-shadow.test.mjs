@@ -10,6 +10,8 @@ test('one phone map keeps every walking texel and covers the chase camera’s so
   const {centreShadow}=walkingShadow(sun,true)
   const {camera:light,mapSize}=sun.shadow,pitch=56/1536
   assert(mapSize.x*mapSize.y<=1536**2+1016**2)
+  assert.equal(mapSize.x,mapSize.y)
+  assert(Math.abs(sun.shadow.normalBias-3.7*pitch/2)<1e-12)
   const target=sun.target.position.set(1159.3,3.1,-992.9)
   parent.position.copy(target)
   parent.rotation.y=.37

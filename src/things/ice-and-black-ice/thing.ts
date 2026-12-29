@@ -60,7 +60,11 @@ function install(ctx:Context){
       return !fixture&&!state.films?.some(f=>f.I)&&!lookup(hit.x,hit.z,hit.level,hit.part)?.I&&
         weather.baseIceFree(id,hit)
     },
-    sample(hit){const h=weather.sample(hit);return h?{H:h.ice,snowDepthM:h.snowDepthM,treatment:lookup(hit.x,hit.z,hit.level,hit.part)?.T??0}:null},
+    sample(hit){
+      // A foot needs the deposits at the exact contact, without a lighting pass.
+      const h=weather.coating?weather.coating(hit):weather.sample(hit)
+      return h?{H:h.ice,snowDepthM:h.snowDepthM,treatment:lookup(hit.x,hit.z,hit.level,hit.part)?.T??0}:null
+    },
     breakAt(hit,yaw){
       const c=lookup(hit.x,hit.z,hit.level,hit.part)
       if(!c?.pool||c.crack||c.I<.25)return false

@@ -19,7 +19,8 @@ function street(t){
   const index={groundAt(x,z,level='ground'){return {x,y:5,z,normal:[0,1,0],level,code:4,part:'walk'}},
     groundChanged:()=>()=>{},groundReady:async()=>{},supportsAt:()=>[]}
   const layer=install(env,index,()=>[],weather.signal,()=>clock.now().instant,async()=>{})
-  const samples=t.mock.method(layer.service,'sample')
+  const samples=t.mock.method(layer.service,'coating')
+  const full=t.mock.method(layer.service,'sample')
   const deps={'game-clock':clock,'environment-state':env,'ground-surfaces':index,
     'surface-weather-layer':layer.service,'temperature-and-comfort':{film}}
   const prior=globalThis.location
@@ -35,8 +36,9 @@ function street(t){
     get:id=>deps[id],onCleanup:f=>cleanup.push(f),checkpoint(){}})
   // Placing the actor clears its motion cache, as after a transfer.
   const probe=()=>{
-    const before=samples.mock.callCount()
+    const before=samples.mock.callCount(),lit=full.mock.callCount()
     qa.placeActor('player')
+    assert.equal(full.mock.callCount(),lit,'a foot does not need the full lighting query')
     return samples.mock.callCount()-before
   }
   return {qa,service,probe,player,env,clock,instant,layer,surface,samples}
@@ -51,13 +53,16 @@ test('a known bare path skips repeat weather queries but still samples every pla
   assert.equal(samples.mock.callCount(),count+1)
   env.replacePins('patch',{local:[{surface,values:{ice:1}}]})
   assert.equal(probe(),1)
+  assert.equal(samples.mock.calls.at(-1).result.ice,1)
   env.clearPins('patch')
   assert.equal(probe(),0)
   layer.service.correct([{surface,values:{ice:.8}}])
   assert.equal(probe(),1)
+  assert.equal(samples.mock.calls.at(-1).result.ice,.8)
   layer.service.correct([{surface,values:null}])
   const remove=layer.service.contribute('snow','snowDepthM',()=>.01)
   assert.equal(probe(),1)
+  assert.equal(samples.mock.calls.at(-1).result.snowDepthM,.01)
   remove()
   assert.equal(probe(),0)
 })

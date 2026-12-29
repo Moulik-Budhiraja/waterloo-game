@@ -164,6 +164,32 @@ test('adjacent cells can break independently but glaze, black ice and treated po
   assert.equal(service.sample(other).crack.x,other.x)
 })
 
+test('resident and player foot strikes use one deposit read and retain local treatment',t=>{
+  const {qa,service,layer}=scene(t)
+  qa.reset('E','Clear')
+  qa.force({T:.25})
+  const strikes=[],points=[]
+  for(const [owner,domain] of [['weather-reactions','resident'],['ice-and-snow-footing','player']]){
+    service.claimResponse(owner,domain,({H,snowDepthM,treatment})=>strikes.push([domain,H,snowDepthM,treatment]))
+  }
+  const rows=['1','player'].map(actor=>({actor,foot:'left',point:hit,step:1,speed:1,yaw:0}))
+  const weather=layer.service
+  const read=({x,y,z,part})=>{
+    points.push({x,y,z,part})
+    return {ice:.4,snowDepthM:.03}
+  }
+  weather.coating=read
+  weather.sample=()=>assert.fail('unexpected full environment read')
+  qa.strike(rows)
+  assert.deepEqual(points,rows.map(()=>({...hit,part:'walk'})))
+  const expected=[['resident',.4,.03,.25],['player',.4,.03,.25]]
+  assert.deepEqual(strikes,expected)
+  delete weather.coating
+  weather.sample=read
+  qa.strike(rows.map(row=>({...row,step:2})))
+  assert.deepEqual(strikes,[...expected,...expected])
+})
+
 test('specialist readers share one committed strike, can decline and leave without a stale pose',t=>{
   const {qa,service}=scene(t)
   qa.reset('E','Clear')

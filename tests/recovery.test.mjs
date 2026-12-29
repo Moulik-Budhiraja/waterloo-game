@@ -31,7 +31,7 @@ test('ordinary jump and a hard drop have different consequences at three frame r
  }
 })
 test('full walking and sprint speed and jumping straight after an injury',()=>{
- for(const cause of ['Fall','Slip','Exhaustion'])for(const run of [false,true]){
+ for(const cause of ['Fall','Slip'])for(const run of [false,true]){
   const {c,h}=fixture(),p=c.p,x=-315.72619,z=-50.42456
   const tick=(forward,jump=false)=>{
    const {x,z}=p
@@ -64,17 +64,22 @@ test('running and walking both count toward the 10 m of light activity',()=>{
   assert.ok(h.current.walk>=10)
  }
 })
-test('only distance at speed builds fatigue, and a break prevents exhaustion',()=>{
+test('sustained sprinting never starts recovery or warns the player',()=>{
  const {c,h}=fixture(),p=c.p
- function advance(seconds,speed){
-  for(let i=0;i<seconds*10;i++){
-   p.elapsed+=.1
-   h.step(.1,p.x-.1*speed,p.z)
-  }
+ c.notify=()=>assert.fail('Unexpected fatigue warning')
+ for(let i=0;i<120*180;i++){
+  p.elapsed+=1/120
+  h.step(1/120,p.x-7/120,p.z)
  }
- advance(65,4);advance(33,0);assert.equal(h.effort,0)
- advance(91,4);assert.equal(h.current.cause,'Exhaustion')
- advance(46,0);assert.equal(h.current,undefined);assert.equal(p.pace,Infinity)
+ assert.equal(h.current,undefined)
+ assert.equal(p.pace,Infinity)
+})
+test('old exhaustion episodes are retired on load',()=>{
+ const {c}=fixture()
+ c.state.data.health={cause:'Exhaustion',latest:thu*1440,walk:0,rest:0}
+ const h=new Recovery(c,()=>false,async()=>false)
+ assert.equal(h.current,undefined)
+ assert.equal(c.p.pace,Infinity)
 })
 test('appointment calendar respects phone pause, weekends, closures and shortened dates',()=>{
  assert.equal(nextSlot(thu,840),thu*1440+860)
