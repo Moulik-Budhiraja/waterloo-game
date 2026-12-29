@@ -218,19 +218,32 @@ export class Journal {
     this.write([this.setAside(u,v,v.place)],v.owner)
   }
  }
- private handoff(u:Food,v:View,n:number,recipient:string,extra:Partial<RecordChange>={}):Change[]{
-  const held=this.env.inventory.held(recipient)
-  const empty=held.find(x=>{
-   const outcome=this.units.get(x.id)?.outcome
-   return x.owner===recipient&&'actor' in x.place&&x.place.slot==='right'&&(outcome==='shell'||outcome==='dirty')
-  })
+ private clearHands(recipient:string,both:boolean){
+  const held=this.env.inventory.held(recipient),aside=this.aside(recipient,held)
+  const leftFree=!held.some(v=>'actor' in v.place&&v.place.slot==='left')
   const changes:Change[]=[]
-  if(empty){
-   // Free the receiving hand in the same transaction. A full bag or an
-   // occupied second hand must still be able to refuse the whole exchange.
-   const dish=this.units.get(empty.id)!,place=this.aside(recipient,held)
-   changes.push(dish.outcome==='dirty'?this.setAside(dish,empty,place):{kind:'stow',id:empty.id,place})
+  for(const v of held){
+   if(v.owner!==recipient||!v.grip||v.sealedBy||!('actor' in v.place)||!both&&v.place.slot!=='right')continue
+   const u=this.units.get(v.id)
+   if(u?.outcome!=='shell'&&u?.outcome!=='dirty')continue
+   // With no bag or free side hand the resident returns the empty. Keep
+   // its identity and title, and only move it if the whole exchange fits.
+   const place:Place='parent' in aside||!both&&leftFree?aside:{anchor:key('food-returns',recipient),offsite:true}
+   changes.push(u.outcome==='dirty'?this.setAside(u,v,place):{kind:'stow',id:v.id,place})
   }
+  return changes
+ }
+ canReceive(recipient:string){
+  if(this.disputed)return false
+  const id=this.next(),u=this.legacyUnit(id,{type:'meal',left:legacy('meal').count,stolen:false})
+  const def=definition({version:1,unit:u},'meal','life')
+  const changes=this.clearHands(recipient,def.hands===2)
+  changes.push({kind:'issue',id,owner:recipient,place:right(recipient),def})
+  return this.env.inventory.preview({producer:source,serial:this.serial(),actor:player,
+   minute:0,expected:{},changes}).status==='valid'
+ }
+ private handoff(u:Food,v:View,n:number,recipient:string,extra:Partial<RecordChange>={}):Change[]{
+  const changes=this.clearHands(recipient,v.def.hands===2)
   changes.push(this.update({...u,recipient:n},v,extra),{kind:'give',id:u.id,recipient,place:right(recipient)})
   return changes
  }
@@ -450,6 +463,7 @@ export class Journal {
  }
 }
 export type CityFood={
+ canReceive:(resident:number)=>boolean
  order:(item:Item,price:number,commit:Apply,collect:boolean,point?:ActionPoint)=>boolean
  give:(id:number,commit:Apply)=>boolean
  offer:(id:number,item:Item)=>boolean

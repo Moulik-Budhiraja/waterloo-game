@@ -225,3 +225,76 @@ test('a full recovered pack leaves the dish intact and stows it once space opens
  assert.equal(c.inventory.get(a.plate).gross,420)
  assert(c.state.purchase('drink',false,true))
 })
+
+async function deliveryMenu(state){
+ const {registerHooks}=await import('node:module')
+ const hook=registerHooks({load(url,context,next){
+  return url.endsWith('.css')?{shortCircuit:true,source:'',format:'module'}:next(url,context)
+ }})
+ try{
+  const {Connections}=await import('../src/connections.ts')
+  let delivery
+  const phone={state,destination:()=>customer.place,stops:[customer],remote:()=>true,show(h,l,choices){
+   delivery=choices.find(c=>c[0]==='Food delivery')?.[1]
+  },jobs:Connections.prototype.jobs}
+  phone.jobs()
+  return delivery
+ }finally{hook.deregister()}
+}
+function finishDrink(a){
+ assert(a.state.purchase('drink',false,true))
+ a.live.project()
+ const bottle=a.state.data.property.food
+ a.life.started=0
+ a.player.elapsed=1.5
+ assert(a.state.food.gesture().commit())
+ assert(a.state.share(customer.id,a.state.data.item))
+ assert.equal(a.state.food.meal(customer.id,3,true).left,1)
+ assert.equal(a.state.food.meal(customer.id,3,true).left,0)
+ return a.live.journal.readUnit(bottle).successor
+}
+for(const plate of [false,true])test('two finished drinks leave room for a paid '+(plate?'plated ':'')+'delivery after reload',async t=>{
+ const first=setup(t),one=finishDrink(first)
+ const second=setup(t,first.save()),two=finishDrink(second)
+ const a=setup(t,second.save())
+ assert.equal(a.inventory.get(one).place.slot,'left')
+ assert.equal(a.inventory.get(two).place.slot,'right')
+ const before=a.save(),deliver=await deliveryMenu(a.state)
+ assert.deepEqual(a.save(),before)
+ assert(deliver)
+ deliver()
+ if(plate)a.rooms.active={l:{b:{id:2100250005}},level:1}
+ assert(a.state.purchase('meal',false,true,plate?{x:425.371,y:0,z:-355.605}:undefined))
+ const meal=a.state.data.property.food
+ assert(a.state.handoff(customer.id))
+ const b=setup(t,a.save())
+ assert.equal(b.state.handoff(customer.id),false)
+ assert.equal(b.state.data.jobs,1)
+ assert.equal(b.state.data.cash,49)
+ assert.equal(b.inventory.get(meal).grip,plate?2:1)
+ assert.equal(b.inventory.get(meal).holder,recipient)
+ assert.equal(b.live.journal.save().doses.length,6)
+ const returns=b.inventory.at(key('food-returns',recipient)).map(v=>v.id)
+ assert.deepEqual(returns.sort(),(plate?[one,two]:[two]).sort())
+ for(const id of [one,two]){
+  assert.equal(b.inventory.get(id).owner,recipient)
+  assert.equal(b.inventory.get(id).gross,30)
+  assert.equal(b.live.journal.active().filter(u=>u.id===id).length,1)
+ }
+})
+test('a delivery offer is withheld or withdrawn when the recipient cannot free a hand',async t=>{
+ const a=setup(t)
+ satchels(a.inventory,{},()=>780,()=>recipient).issue(customer.id)
+ finishDrink(a)
+ const b=setup(t,a.save()),bag=b.inventory.held(recipient).find(x=>x.def.kind==='satchel')
+ const stale=await deliveryMenu(b.state)
+ assert(stale)
+ b.inventory.register('notebooks',1,{units:Array.from({length:8},(_,i)=>({
+  key:String(i),owner:recipient,place:{parent:bag.id,slot:'main'},def:{kind:'notebook',mass:100,size:[150,100,10]}
+ }))})
+ const before=b.save()
+ assert.equal(await deliveryMenu(b.state),undefined)
+ stale()
+ assert.equal(b.state.data.work,undefined)
+ assert.deepEqual(b.save(),before)
+})

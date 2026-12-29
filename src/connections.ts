@@ -614,9 +614,10 @@ export class Connections {
     const contacts=this.stops.filter(r=>(d.people[r.id]?.trust??0)>=0)
     const choices:Choice[]=[]
     const a=contacts[d.jobs%contacts.length],b=contacts[(d.jobs+1)%contacts.length]
-    const hungry=contacts.filter(c=>!d.people[c.id]?.lunchReceived)
+    const available=(c:Contact)=>!d.people[c.id]?.lunchReceived&&(this.state.food?.canReceive(c.id)??true)
+    const hungry=contacts.filter(available)
     const customer=hungry[d.jobs%hungry.length]
-    if(customer&&!d.reports)choices.push(choice(label('connections.choice.food-delivery'),()=>{if(!this.remote())return;this.state.order(customer);this.jobs()}))
+    if(customer&&!d.reports)choices.push(choice(label('connections.choice.food-delivery'),()=>{if(!this.remote())return;if(available(customer))this.state.order(customer);this.jobs()}))
     if(contacts.length>1)choices.push(choice(label('connections.choice.carry-a-message'),()=>{if(!this.remote())return;this.state.order(b,a);this.jobs()}))
     choices.push(choice(label('connections.choice.shifts'),()=>this.shifts()),choice(label('phone.home.back'),()=>this.phone()))
     this.show(ref('connections.heading.courier-count-completed',{count:d.jobs}),[
