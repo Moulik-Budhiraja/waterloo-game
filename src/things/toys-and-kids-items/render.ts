@@ -57,7 +57,12 @@ export function finish(level:Awaited<ReturnType<KidsItems['load']>>,def:Definiti
    material.customProgramCacheKey=()=>cache.call(material)+'-kids-planes'
    material.onBeforeCompile=(shader,renderer)=>{
     compile.call(material,shader,renderer)
-    shader.fragmentShader=varyings+shader.fragmentShader.replace('uniform highp uint mlSeed;','').replace('uniform vec4 mlRecipe,mlControls,','uniform vec4 ').replace('uniform vec3 mlMean,','uniform vec3 ').replaceAll('mlSeed','((uint(kSeed.x)<<16u)|uint(kSeed.y))').replaceAll('mlRecipe','kRecipe').replaceAll('mlControls','kControls').replaceAll('mlMean','kMean')
+    // The weather pass appends more reads after this hook runs. Alias the
+    // library names so those reads also use the correct part of the batch.
+    shader.fragmentShader=varyings+shader.fragmentShader
+     .replace('uniform highp uint mlSeed;','#define mlSeed ((uint(kSeed.x)<<16u)|uint(kSeed.y))')
+     .replace('uniform vec4 mlRecipe,mlControls,','#define mlRecipe kRecipe\n#define mlControls kControls\nuniform vec4 ')
+     .replace('uniform vec3 mlMean,','#define mlMean kMean\nuniform vec3 ')
     shader.vertexShader=attributes+varyings+'attribute vec3 kidsRest,kidsAxis;\n'+shader.vertexShader.replace('vec3 rest=position*',assign+'vec3 rest=kidsRest*').replace('vec2 coord=vec2(dot(rest,mlU),dot(rest,mlV));',`
      vec3 axisWeight=abs(kidsAxis);
      vec2 coord=axisWeight.y>=max(axisWeight.x,axisWeight.z)?rest.xz:

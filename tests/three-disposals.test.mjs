@@ -495,6 +495,14 @@ test('wrapped assets switch programs only for texture loss and recovery, twice',
       assert.equal(gfx.surfaceStage.role(m),'bound',name)
       const {currentProgram:p,uniforms:u}=r.properties.get(m)
       assert.equal(p.fragmentShader.samplesBase,ready,name)
+      if(name==='block'){
+        const source=p.fragmentShader.source
+        // The weather pass reads the per-block recipe and seed after the
+        // toy compiler has replaced their original uniform declarations.
+        assert.ok(source.includes('#define mlSeed ((uint(kSeed.x)<<16u)|uint(kSeed.y))'))
+        assert.ok(source.includes('#define mlRecipe kRecipe'))
+        assert.ok(source.includes('swSeed=mlSeed;'))
+      }
       assert.equal(u.mlBase?.value,materials.pack?.arrays[0],name)
       assert.equal(u.mlDetail?.value,materials.pack?.arrays[1],name)
     }
