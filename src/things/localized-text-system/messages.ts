@@ -1413,6 +1413,8 @@ export const messages=[
   message("subtitles-and-captions.sound.bark","Audible dog",{},"[Dog barking]","[Aboiement]","sound"),
   message("subtitles-and-captions.speech.named","Only a disclosed speaker",{"name":"literal","line":"literal"},"{name}: {line}","{name} : {line}","speech"),
   message("subtitles-and-captions.speech.original","Verbatim source utterance",{"line":"literal"},"{line}","{line}","speech"),
+  message('pet-walk.notice.save-conflict','Dog walking status',{},'The dog walk changed in another tab. Reload to continue.','La promenade a changé dans un autre onglet. Rechargez la page pour continuer.'),
+  message('pet-walk.notice.save-failed','Dog walking status',{},'Couldn’t save the dog walk. Keep this tab open and check browser storage.','Impossible de sauvegarder la promenade. Gardez cet onglet ouvert et vérifiez le stockage du navigateur.'),
   message('pet.hud.study','Dog walking status',{name:'literal'},'Mina: I have to study. {name} needs a walk.','Mina : Je dois étudier. Il faut promener {name}.'),
   message('pet.hud.start','Dog walking status',{},'Mina: Yes, please. Can you start in a minute?','Mina : Oui, merci. Tu peux commencer dans une minute?'),
   message('pet.hud.wait','Dog walking status',{name:'literal',seconds:'count'},'Holding {name} · Mina {seconds} s away','Avec {name} · Mina arrive dans {seconds} s'),
