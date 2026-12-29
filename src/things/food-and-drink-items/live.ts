@@ -12,6 +12,7 @@ import {Journal,interval,type CityFood} from './journal.ts'
 import {condition,edible,recipe,type Motion,type Snapshot} from './state.ts'
 import type {FoodItems} from './index.ts'
 import {bins} from './bins.ts'
+import {fixed} from '../localized-text-system/screen.ts'
 
 // Let an external motion owner use the same atomic city receipts and spent
 // packaging as the legacy projectile, without borrowing its one flight slot.
@@ -178,6 +179,10 @@ export function install(ctx:Context,service:FoodItems){
     return !failed
    }
    if(!valid())return
+   if(left===1&&journal.needsContainerSpace(id,v.revision,residents.minute())){
+    city.notify(fixed('inventory.food.container-space'))
+    return
+   }
    return {valid,commit(){
     if(!valid()||p.elapsed-life.started<=1.48)return false
     return journal.bite(id,v.revision,'player',()=>{

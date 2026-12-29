@@ -52,6 +52,25 @@ function start(saved,omit=false,service){
   save:()=>structuredClone({food:j.save(),graph:inventory.save(),data,serial,now}),
   allow(value){allowed=value;if(allowed)city.save()},time(t){now=t}}
 }
+for(const count of [11,12])test(`final sip previews empty container space with ${12-count} pack slots free`,()=>{
+ const a=start()
+ a.inventory.register('supplies',1,{units:Array.from({length:count},(_,i)=>({
+  key:String(i),owner:'player',place:pack,def:{kind:'notebook',mass:100,size:[150,100,10]}
+ }))})
+ const id=a.order()
+ for(const left of [3,2,1]){
+  assert.equal(a.data.item.left,left)
+  const {revision}=a.inventory.get(id),blocked=left===1&&count===12
+  const before=a.save(),events=a.events.length
+  assert.equal(a.j.needsContainerSpace(id,revision,780),blocked)
+  assert.equal(a.j.needsContainerSpace(id,revision-1,780),false)
+  assert.deepEqual(a.save(),before)
+  assert.equal(a.events.length,events)
+  assert.equal(a.bite(),!blocked)
+  if(blocked)assert.deepEqual(a.save(),before)
+ }
+ assert.equal(a.j.save().doses.length,count===12?2:3)
+})
 test('3. one paid receipt, stow, restart without the cache, three unique doses and one linked shell',()=>{
  const a=start(),id=a.order()
  assert.equal(a.inventory.get(id).gross,530)
