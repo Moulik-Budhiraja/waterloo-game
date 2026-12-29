@@ -1155,6 +1155,9 @@ try{
     await screens(p,'tailnet-quad')
     console.log('Tailnet loader, movement and travel passed')
   }
+  // The remaining visits each start in a fresh browser context. Release
+  // the desktop world and its GPU resources before opening the next one.
+  await p.close()
   if(!testLive){
     for(const gift of [true,false])for(const type of ['bowl','coffee']){
       const customer=await open(url,1200,750)
@@ -1201,7 +1204,6 @@ try{
       try{await contact(side,advance,screens,interrupt)}finally{await side.close()}
     }
   }
-  await p.close()
   const phone=await open(url,390,844,true)
   await forecast(phone,true,screens,!!testLive)
   await phone.tap('#phone')
