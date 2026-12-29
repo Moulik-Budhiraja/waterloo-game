@@ -418,6 +418,19 @@ export class SurfaceStage{
   private members=new Map<Material,{role:Role,level:{value:number},restore:()=>void}>()
   private handles=new Map<Material,{hook:Material['onBeforeCompile'],restore:()=>void}>()
   private binding?:Binding
+  private depth?:{revision:number,carrying:boolean,compile:(shader:Program)=>void}
+  get depthRevision(){return this.depth?.revision??0}
+  get hasDepth(){return !!this.depth?.carrying}
+  bindDepth(field:NonNullable<SurfaceStage['depth']>){
+    if(this.depth)throw Error('Depth field already bound')
+    const refresh=()=>{
+      for(const m of this.members.keys())m.needsUpdate=true
+      for(const m of this.handles.keys())m.needsUpdate=true
+    }
+    this.depth=field
+    refresh()
+    return ()=>{if(this.depth===field){this.depth=undefined;refresh()}}
+  }
   private paving?:{version:string,compile:(s:Program,role:'fields'|'built')=>void}
   pavingFinish(finish:NonNullable<SurfaceStage['paving']>){
     if(this.paving)throw Error('Paving finish already bound')
@@ -528,12 +541,13 @@ export class SurfaceStage{
         }else specialist(shader,role)
         if(role==='fields'||role==='built')this.paving?.compile(shader,role)
         if(receiver(role))this.finish?.compile(shader,role)
+        this.depth?.compile(shader)
       }catch(e){this.binding.report(role+' '+String(e))}
     }
     if(role==='bound')this.handles.set(m,{hook,restore})
     else this.members.set(m,{role,level,restore})
     m.addEventListener('dispose',restore)
-    m.customProgramCacheKey=()=>(tracked.has(m)?key.call(m):base)+(enabled()?'-surface-2-local-2-'+role+
+    m.customProgramCacheKey=()=>(tracked.has(m)?key.call(m):base)+(enabled()?'-surface-2-local-2-'+role+(this.depth?'-depth':'')+
       ((role==='fields'||role==='built')&&this.paving?'-'+this.paving.version:'')+
       (receiver(role)&&this.finish?'-'+this.finish.version:''):'')
     m.onBeforeCompile=hook
