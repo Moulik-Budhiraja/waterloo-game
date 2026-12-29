@@ -103,7 +103,7 @@ import {picnicView} from './picnic-view.ts'
 import {onDuty} from './terminal-plan.ts'
 import {Learning} from './learning.ts'
 import {shift as busShift} from './shift.ts'
-import {start as newDuty,signOn,clock,duty} from './duty.ts'
+import {start as newDuty,saveSignOn,clock,duty} from './duty.ts'
 import {stops} from './fleet.ts'
 import {installFleet} from './fleet-world.ts'
 import {Shift} from './ion.ts'
@@ -449,9 +449,10 @@ async function start(){
         paintDesk()
         return
       }
-      signOn(day,account.keys)
-      account.busDuty=day
-      city.state.save()
+      if(!saveSignOn(day,city.state)){
+        city.notify(words('main.notice.bus-duty-save-failed'))
+        return
+      }
       const url=new URL(location.href)
       url.searchParams.set('shift','1')
       location.assign(url)

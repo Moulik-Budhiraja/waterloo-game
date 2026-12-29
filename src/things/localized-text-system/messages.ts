@@ -1531,6 +1531,7 @@ export const messages=[
   message('bus.action.depart','Bus control',{},'Depart','Partir'),
   message('bus.action.view','Bus control',{},'View','Vue'),
   message('bus.action.leave','Bus control',{},'Leave','Quitter'),
+  message('main.notice.bus-duty-save-failed','Bus duty',{},'Could not save your shift. Check for space in your bag and try again.','Impossible de sauvegarder votre service. Vérifiez la place dans votre sac et réessayez.'),
   message('bus.desk.ask','Ask the dispatcher',{},'J  Ask about work','J  Se renseigner sur le travail'),
   message('bus.desk.relief','Shift complete',{amount:'cents',plan:'literal'},'Route 30 · Relief · {amount} · Imani · {plan}','Ligne 30 · Relève · {amount} · Imani · {plan}'),
   message('bus.desk.resume','Resume shift',{time:'literal'},'J  Resume · Route 30 · {time}','J  Reprendre · Ligne 30 · {time}'),

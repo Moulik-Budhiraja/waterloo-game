@@ -38,6 +38,24 @@ export function signOn(s:State,keys:string[]){
   if(!keys.includes('cab key'))keys.push('cab key')
   s.inventory=keys
 }
+export function saveSignOn(s:State,city:{data:{keys:string[],busDuty?:State},save:()=>boolean,outcome?:()=>boolean}){
+  const {data}=city,{keys}=data
+  if(s.owner==='driver')return city.save()
+  if(s.owner!=='depot')return false
+  const inventory=s.inventory,previous=data.busDuty,hadDuty='busDuty' in data,count=keys.length
+  signOn(s,keys)
+  data.busDuty=s
+  if(city.save())return true
+  s.owner='depot';s.inventory=inventory
+  if(hadDuty)data.busDuty=previous
+  else delete data.busDuty
+  if(keys[count]==='cab key'){
+    keys.splice(count,1)
+    // The provider may have issued the key before city persistence failed.
+    city.outcome?.()
+  }
+  return false
+}
 export const canLeave=(s:State)=>!s.driving&&!s.rolling&&!s.progress&&!s.crossing&&!s.ramp&&!s.obstructed&&!s.doors
 export const readerProgress=(r:Rider)=>r.aid?6.1/14:3.30/9
 // The existing API returns the English diagnostic. The panel retains the
