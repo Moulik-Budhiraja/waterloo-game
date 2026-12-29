@@ -190,6 +190,27 @@ test('simultaneous exchange speakers sort only on first admission, not returns o
   f.at(300);f.cue('0','update',{gain:.5});f.cue('!')
   assert.deepEqual(names(),[['0','Speaker 3'],['a','Speaker 1'],['z','Speaker 2'],['!','Speaker 4']])
 })
+test('a silent programme handoff retains only its own exchange number until speech or disposal',()=>{
+  for(const mode of ['return','dispose','unrelated','unheard','empty']){
+    const f=fixture(),old=f.attach('resident','z',{exchange:'walk'})
+    f.cue('a');f.cue('z')
+    f.at(100);f.cue('a','end');f.cue('z','end')
+    let seconds=0
+    const next=f.attach('resident','next',{exchange:mode==='unrelated'?'bus':'walk',programme:()=>seconds,
+      segments:mode==='empty'?[]:[{id:'reply',onset:.1,end:1,textKey:arrival}]})
+    f.at(200);f.cue('next','start',{speaker:mode==='unheard'?'secret-new':'secret-z'})
+    old.dispose()
+    assert.equal(f.read().active.length,0)
+    if(mode==='dispose')next.dispose()
+    if(mode==='dispose'||mode==='unheard'||mode==='empty'){
+      f.cue('b');f.cue('c')
+      assert.deepEqual(f.read().active.map(e=>e.name),['Speaker 1','Speaker 2'])
+    }else{
+      f.at(300);seconds=.1;f.state.tick()
+      assert.deepEqual(f.read().active.map(e=>e.name),[mode==='return'?'Speaker 2':'Speaker'])
+    }
+  }
+})
 test('same-language wording and bad parameters keep a useful original, even on resolver failure',()=>{
   const f=fixture()
   f.attach('resident','bad',{fields:{extra:'x'},name:()=>{throw Error('private')},original:'It’s here!',language:'en'})

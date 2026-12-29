@@ -342,8 +342,16 @@ export function session(text:TextService,saved:unknown,now:()=>number,checkpoint
             // Reusable keys keep their watermark until a new lease is attached.
             if(owner==='legacy')high.delete(id)
             reservations.delete(info)
-            for(const actor of actors)forget(actor)
-            forget(pair(owner,key))
+            for(const actor of actors){
+              // The next mixer start can precede its first spoken phrase. Pass the
+              // existing reservation to that lease without admitting a voice yet.
+              const next=numbers.has(actor)&&[...programmes.values()].find(p=>
+                p.info.exchange===info.exchange&&p.seconds!==undefined&&p.seconds>=0&&
+                p.info.segments?.[0]&&p.seconds<p.info.segments[0].onset&&pair(p.cue.owner,p.cue.speaker||p.cue.key)===actor)
+              if(next)reservations.get(next.info)!.add(actor)
+              else forget(actor)
+            }
+            if(!actors.has(id))forget(id)
           })
         }
       }
