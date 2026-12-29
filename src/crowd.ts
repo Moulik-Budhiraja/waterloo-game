@@ -27,9 +27,10 @@ type Rider={train:Lrv,part:number,u:number,v:number,heading:number,driver:boolea
 export type Resident={usualAction?:string,evacuating?:boolean,terrace?:number,seat?:Rider,id:number,x:number,z:number,y:number,a:number,action:string,route?:Stroll,rank:number,actor?:Actor}
 function ride(r:Resident){
   const {train,part,u,v,heading,driver}=r.seat!
-  const q=train.poses[part]
-  const [x,z]=local(q.x,q.z,q.a,u,v)
-  r.x=x;r.z=z;r.y=q.y+deck+u*q.grade+(driver?.495:.044);r.a=q.a+heading
+  // Apply the car's local transform directly, without a temporary point per seat.
+  const q=train.poses[part],c=Math.cos(q.a),s=Math.sin(q.a)
+  r.x=q.x+c*u+s*v;r.z=q.z-s*u+c*v
+  r.y=q.y+deck+u*q.grade+(driver?.495:.044);r.a=q.a+heading
 }
 export type Guidance={inLift?:boolean,carried?:boolean,x:number,y:number,z:number,a:number,phase:number,moving:number,running?:number
   /** What the guide has them doing, when it is not a walk. They still move with a walking figure's legs. */
@@ -40,8 +41,9 @@ export type Guidance={inLift?:boolean,carried?:boolean,x:number,y:number,z:numbe
 // a route when the caller should sample it (in place or on a drawing copy).
 export function placeResident(r:Resident,guided:Guidance|undefined,f:Reaction|undefined){
   const pose=f??guided
-  if(!pose)return r.route
-  r.x=pose.x;r.y=pose.y;r.z=pose.z;r.a=pose.a
+  if(pose){r.x=pose.x;r.y=pose.y;r.z=pose.z;r.a=pose.a}
+  else if(r.seat)ride(r)
+  else return r.route
 }
 export function encounterMotion(q:Pose,f:Reaction){
   q.phase=f.phase;q.moving=f.speed;q.running=+(f.mode==='run'||f.mode==='fight')
@@ -336,7 +338,6 @@ export class Crowd {
       if(this.encounters.unavailable?.(s.id)&&!npc.body?.controlled){this.footing?.cancel(s.id);npc.group.visible=false;continue}
       npc.ambient.value=s.id>=200000?1:(this.air?.person(s.x,s.z)??0)
       if(s.evacuating)this.evacuate?.(s,s.id-312941944880)
-      if(s.seat)ride(s)
       const guided=this.guidance.get(s.id)
       if(guided?.inLift){this.footing?.cancel(s.id);npc.group.visible=false;continue}
       const f=this.encounters.active.get(s.id),m=placeResident(s,guided,f)

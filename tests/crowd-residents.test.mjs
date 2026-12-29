@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Group} from 'three'
 import {Crowd} from '../src/crowd.ts'
+import {local} from '../src/geo.ts'
+import {deck} from '../src/light-rail.ts'
 import {footprint} from '../src/things/level-of-detail/area.ts'
 import {residents} from '../src/things/level-of-detail/residents.ts'
 
@@ -50,4 +52,29 @@ test('an encounter takes precedence over the paused route outside the actor pool
   extras.update(1.2)
   assert.deepEqual([person.q.x,person.q.y,person.q.z,person.q.running],[510,0,-629.8,0])
   assert.deepEqual(route,paused)
+})
+
+test('overflow ION riders follow their own car between crowd selections',()=>{
+  const poses=Array.from({length:5},(_,i)=>({x:520+i*5,y:1,z:-630,a:0,grade:0}))
+  const train={dir:1,near:true,poses}
+  const {crowd,player,extras,select}=crowded({trains:[train]})
+  select()
+  const passenger=crowd.riders[1],driver=crowd.riders[0]
+  const original=passenger.x
+  function check(r){
+    const {part,u,v,heading,driver}=r.seat,p=train.poses[part]
+    const [x,z]=local(p.x,p.z,p.a,u,v)
+    const {q}=extras.live.get(r.id).person
+    assert.deepEqual([q.x,q.y,q.z,q.heading,q.action],[x,p.y+deck+u*p.grade+(driver?.495:.044),z,p.a+heading,'seated'])
+  }
+  check(passenger)
+  train.poses=poses.map(p=>({...p,x:p.x+1.2}))
+  extras.update(player.elapsed+.2)
+  check(passenger)
+  train.poses[0]={x:521.25,y:1.1,z:-629.98,a:.04,grade:.02}
+  train.poses[4]={x:541.26,y:1.2,z:-630.01,a:-.02,grade:-.01}
+  extras.update(player.elapsed+.21)
+  check(passenger)
+  check(driver)
+  assert.equal(passenger.x,original)
 })
