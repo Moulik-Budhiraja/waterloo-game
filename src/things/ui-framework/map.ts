@@ -94,7 +94,7 @@ export function bindMap({hud,signal,onCleanup}:Context,node:(id:string)=>HTMLEle
       overlay.querySelector<HTMLButtonElement>('nav [data-place="'+((Number(code[5])+9)%10)+'"]')?.click()
     }else if(target===full&&!editing()){
       const r=full.getBoundingClientRect()
-      if(!r.width)return
+      if(!r.width||!r.height)return
       if(accept){
         emit('commit')
         void hud.dropPin(r.x+r.width*point[0],r.y+r.height*point[1])
@@ -120,6 +120,12 @@ export function bindMap({hud,signal,onCleanup}:Context,node:(id:string)=>HTMLEle
   })
   overlay.setAttribute('aria-modal','true')
   full.tabIndex=0
+  // Follow delivered clicks, not cancelled presses. HUD owns the pin request.
+  full.addEventListener('click',e=>{
+    const r=full.getBoundingClientRect()
+    if(!r.width||!r.height)return
+    point=[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]
+  },{capture:true,signal})
   chart.append(ring)
   full.addEventListener('blur',()=>ring.hidden=true,{signal})
   full.addEventListener('focus',()=>{if(full.matches(':focus-visible'))cursor()},{signal})
