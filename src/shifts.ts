@@ -123,12 +123,16 @@ export function shiftPage(city:CityState,c:Workplace){
   function pay(field:Reference,end:number,rate:number){
     const task=english(field)
     const minutes=end-s.minute,cents=minutes*rate
-    if(city.money&&!city.money.post(task,cents,'Aunty’s Kitchen','roster/'+s.day+'/'+s.receipts.length))return
+    if(city.money&&!city.money.post(task,cents,'Aunty’s Kitchen','roster/'+s.day+'/'+s.receipts.length)){
+      reply(s,fixed('shifts.response.wages-refused'))
+      return false
+    }
     s.receipts.push({day:s.day,task,minutes,cents})
     advance(end)
     if(!city.money)d.cash=Math.round((d.cash*100+cents))/100
     remember(d,task+'  +$'+(cents/100).toFixed(2),field,cents,true)
     reply(s,ref('shifts.response.task-earned-amount',{task:verbatim(task),amount:cents}))
+    return true
   }
   const atTill=(label:Reference,run:()=>void)=>add(label,()=>{
     if(c.busy||d.work||d.item||d.custody){reply(s,fixed('shifts.response.finish-other-duties-and-free-your-hands-first'));return}
@@ -161,7 +165,7 @@ export function shiftPage(city:CityState,c:Workplace){
       if(s.minute<660)add(fixed('shifts.button.wait-until-11-00'),()=>advance(660))
       else if(s.minute+(3-s.modules)*60>840)add(fixed('shifts.button.wait-for-next-class'),()=>nextDay())
       else atTill(fixed('shifts.button.attend-lesson'),()=>{
-        pay(lessons[s.modules++],s.minute+60,30)
+        if(!pay(lessons[s.modules++],s.minute+60,30)){s.modules--;return}
         if(s.modules===3)vacancy()
       })
       break
@@ -199,9 +203,12 @@ export function shiftPage(city:CityState,c:Workplace){
       else if(s.served)atTill(s.meal?fixed('shifts.button.work-until-22-00'):fixed('shifts.button.work-until-18-00'),()=>{
         const end=s.meal?1320:1080
         if(s.minute>=end)return
+        const paid=s.paid
         s.served=false
         s.paid+=end-s.minute
-        pay(fixed('shifts.wage.biryani-till'),end,s.rate)
+        if(!pay(fixed('shifts.wage.biryani-till'),end,s.rate)){
+          s.served=true;s.paid=paid;return
+        }
         if(end===1320){
           s.phase='finished'
           s.misses=0
