@@ -134,7 +134,8 @@ export default {
       const group=s.groups(a).find(g=>g.key===to&&g.joined)
       const entry=group?undefined:phone.contact(a,to),name=group?.name??entry?.name??r.known(a,to)?.name
       const contact=()=>literal(name??copy('messaging-backend.contacts.former'))
-      const lines=s.history(a,group?to:pair(a,to),before)
+      const conversationKey=group?to:pair(a,to)
+      const lines=s.history(a,conversationKey,before)
       const buttons:Button[]=[]
       const send=(intent:'preference'|'location'|'collection')=>{act(to,'send',{intent});thread(to)}
       if(entry||group?.post){
@@ -178,7 +179,7 @@ export default {
           planButton(group?'Invite group here in 30 min':'Invite here in 30 min',{offer})
       }
       for(const l of lines)if(l.status==='queued')buttons.push(option(ref('messaging-backend.thread.cancel',{body:literal(l.body)}),()=>{act(to,'cancel',{message:l.id});thread(to)}))
-      if(lines.length===50)buttons.push(option(words('messaging-backend.choice.older'),()=>thread(to,lines[0].id)))
+      if(lines.length===50&&s.hasOlder(a,conversationKey,lines[0].id))buttons.push(option(words('messaging-backend.choice.older'),()=>thread(to,lines[0].id)))
       if(before)buttons.push(option(words('messaging-backend.choice.newest'),()=>thread(to)))
       if(group)buttons.push(option(ref('messaging-backend.message.body',{body:literal('Leave '+group.name)}),()=>{
         if(group.kind==='match')s.unmatch(a,to)

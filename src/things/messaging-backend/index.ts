@@ -862,6 +862,9 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
       current:l.topic===undefined?undefined:current(l.topic),
       author:l.from===player?'You':r.known(a,l.from)?.name??(l.legs?'Group member':'Former contact')}
   }
+  function hasOlder(a:string,thread:string,beforeId:number){
+    return auth(a)&&d.lines.some(l=>l.id<beforeId&&threadOf(l)===thread&&visible(l,a))
+  }
   function history(a:string,thread:string,before:number|null=null){
     if(!auth(a))return []
     return d.lines.filter(l=>threadOf(l)===thread&&visible(l,a)&&(!before||l.id<before)).slice(-50).map(l=>project(a,l))
@@ -1018,7 +1021,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     unmatch(a:string,key:string){
       const g=channels.get(key)
       if(g?.kind==='match'&&a===player&&auth(a)&&membership(key,a))sources.get(g.owner)?.unmatch?.(g.key,a)
-    },occupied:(actor:string)=>d.turns.some(t=>t.actor===actor),threads,groups,history,unread:(a:string)=>auth(a)?totals.get(a)??0:0,
+    },occupied:(actor:string)=>d.turns.some(t=>t.actor===actor),threads,groups,history,hasOlder,unread:(a:string)=>auth(a)?totals.get(a)??0:0,
     choices(a:string,message:number){
       const l=d.lines[message-1],x=l&&recipient(l,a)
       if(l?.action?.decision==='cancel')return []

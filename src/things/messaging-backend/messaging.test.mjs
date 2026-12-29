@@ -5,7 +5,7 @@ import {liveSources} from './live.ts'
 import {start as homeStart,clock as homeClock,action as homeAction} from '../../household.ts'
 import {CityState} from '../../city-state.ts'
 import {roster,shiftPage} from '../../shifts.ts'
-import {messaging,accepts} from './index.ts'
+import {messaging,accepts,pair} from './index.ts'
 import {fixture} from '../phone-network-and-numbers/fixture.ts'
 import {network} from '../phone-network-and-numbers/network.ts'
 import {routing} from '../phone-network-and-numbers/routing.ts'
@@ -241,6 +241,25 @@ test('a directed group reply stays private when '+change,()=>trial(x=>{
   }
   assert.equal(x.s.unread(C),1)
 },{grants:false}))
+
+test('Older requires a visible message before the first line of a full page',()=>trial(x=>{
+  const thread=pair(A,B)
+  x.set({offline:true})
+  for(let n=1;n<=50;n++)x.issue('send',{body:`Note ${n}`},'committed',A,B)
+  const page=x.s.history(A,thread)
+  assert.equal(page.length,50)
+  assert.deepEqual(x.s.history(A,thread,page[0].id),[])
+  assert.equal(x.s.hasOlder(A,thread,page[0].id),false)
+  x.issue('send',{body:'Note 51'},'committed',A,B)
+  const newest=x.s.history(A,thread)
+  assert.equal(newest.length,50)
+  const before=newest[0].id
+  assert.deepEqual(x.s.history(A,thread,before).map(l=>l.id),[page[0].id])
+  assert.equal(x.s.hasOlder(A,thread,before),true)
+  // B is offline, so the earlier note is still undelivered and invisible to B.
+  assert.deepEqual(x.s.history(B,thread,before),[])
+  assert.equal(x.s.hasOlder(B,thread,before),false)
+}))
 
 test('Where are you? preserves a private draft until the player sends the typed note',()=>trial(x=>{
   const body='I left my notebook in the library.'
