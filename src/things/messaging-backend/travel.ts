@@ -1,22 +1,30 @@
+import type {Guidance} from '../../crowd.ts'
 import type {Context} from '../feature-modules/index.ts'
 import type {Residents} from '../resident-model/index.ts'
 import type {Handle,Navigation,Request} from '../navigation/index.ts'
-import {arrived,type Journey,type Terms,type Travel} from './plans.ts'
+import {arrived,type Journey,type Terms,type Travel,type Visit} from './plans.ts'
 
 // Navigation owns collision, reroutes and body motion. Never guide the player,
 // commandeer an existing route, or infer an arrival from elapsed travel time.
 export function travel(ctx:Context,r:Residents,position:NonNullable<Travel['position']>){
-  const nav=ctx.get<Navigation&{guide:(id:number,h:Handle,heading:number)=>void}>('navigation')
+  const nav=ctx.get<Navigation&{
+    guide:(id:number,h:Handle,heading:number,stay:boolean)=>Guidance
+    rejoin:(id:number,g:Guidance,request:Request,direct:boolean,signal:AbortSignal)=>void
+  }>('navigation')
   type Estimate={request:Request,duration?:number,pending:boolean,retryAt:number,failed?:boolean}
-  type Attempt={handle:Handle,state:'planning'|'guided'}
+  type Attempt={handle:Handle,state:'planning'|'guided',id:number,home:Visit['home'],guide?:Guidance}
   const quotes=new Map<string,Estimate>(),active=new Map<string,Attempt>()
+  const visits=new Map<string,{guide:Guidance,visit:Visit}>()
+  const {guidance:poses}=ctx.people
   const key=(a:string,s:Terms)=>JSON.stringify([a,s.reference,s.point,s.start])
   const body=(a:string)=>ctx.people.selected.find(b=>r.resolve('city',b.id)===a)
+  function busy(id:number){
+    const flee=ctx.people.flee?.get(id)
+    return ctx.people.encounters?.active.has(id)||flee!==undefined&&flee>nav.elapsed
+  }
   function available(actor:string){
     const b=body(actor)
-    if(!b||b.route||b.seat||ctx.people.guidance.has(b.id)||ctx.rooms.active)return
-    const flee=ctx.people.flee?.get(b.id)
-    if(ctx.people.encounters?.active.has(b.id)||flee!==undefined&&flee>nav.elapsed)return
+    if(!b||b.route||b.seat||poses.has(b.id)||ctx.rooms.active||busy(b.id))return
     return b
   }
   function request(actor:string,s:Terms):Request|undefined{
@@ -28,7 +36,7 @@ export function travel(ctx:Context,r:Residents,position:NonNullable<Travel['posi
   function prepare(actor:string,s:Terms,t:number,refresh=false){
     if(actor==='player'||s.kind!=='social'||t>=s.cutoff||ctx.signal.aborted)return
     const k=key(actor,s),prior=quotes.get(k)
-    if(active.has(k)||prior?.pending||prior&&(refresh?t<prior.retryAt:!prior.failed))return
+    if(active.has(k)||visits.has(k)||prior?.pending||prior&&(refresh?t<prior.retryAt:!prior.failed))return
     if(arrived(s.point,position(actor,s,t)))return
     const req=request(actor,s)
     if(!req)return
@@ -63,12 +71,28 @@ export function travel(ctx:Context,r:Residents,position:NonNullable<Travel['posi
     if(!attempt)return
     if(!attempt.handle.abort.signal.aborted)return attempt.state
     active.delete(k)
-    if(attempt.handle.status!=='arrived')retry(k,t)
+    const {handle:h,id,guide}=attempt
+    if(h.status!=='arrived'){retry(k,t);return}
+    if(!guide||poses.get(id)!==guide)return
+    const {x,y,z,a}=guide
+    const direct=h.route?.sections.every(e=>!e.gate&&!e.oneWay&&!e.room&&e.support==='ground')??false
+    const visit={id,x,y,z,a,home:attempt.home,direct}
+    visits.set(k,{guide,visit})
+    return visit
+  }
+  function resume(actor:string,s:Terms,visit:Visit){
+    const {id,x,y,z,a}=visit,b=body(actor)
+    if(ctx.signal.aborted||r.resolve('city',id)!==actor||poses.has(id)||busy(id)||b&&(b.id!==id||b.seat||b.route))return
+    const guide={x,y,z,a,phase:0,moving:0}
+    visits.set(key(actor,s),{guide,visit})
+    poses.set(id,guide)
+    // Attendance is checked during installation, before the next crowd tick.
+    if(b)Object.assign(b,{x,y,z,a})
   }
   function depart(id:number,trip:{actor:string,route:string,departure:number},s:Terms){
     const a=trip.actor,b=body(a),req=request(a,s)
     if(!b||!req||a==='player'||trip.route!=='navigation'||active.has(req.trip))return
-    const h=nav.plan(req,ctx.signal),attempt:Attempt={handle:h,state:'planning'}
+    const h=nav.plan(req,ctx.signal),attempt:Attempt={handle:h,state:'planning',id:b.id,home:{x:b.x,y:b.y,z:b.z}}
     active.set(req.trip,attempt)
     const cancel=()=>{
       if(active.get(req.trip)!==attempt)return
@@ -87,18 +111,30 @@ export function travel(ctx:Context,r:Residents,position:NonNullable<Travel['posi
       if(ctx.signal.aborted||h.abort.signal.aborted)return cancel()
       const current=available(a)
       if(current?.id!==b.id||Math.hypot(current.x-h.pose.x,current.z-h.pose.z)>1)return cancel()
-      nav.guide(b.id,h,current.a)
+      attempt.guide=nav.guide(b.id,h,current.a,true)
       attempt.state='guided'
     },failed)
   }
+  function stop(attempt:Attempt){
+    const {id,handle,guide}=attempt
+    if(!handle.abort.signal.aborted)nav.cancel(handle)
+    if(handle.status==='arrived'&&guide&&poses.get(id)===guide)poses.delete(id)
+  }
   function release(actor:string,s:Terms){
-    const k=key(actor,s),h=active.get(k)?.handle
-    if(h&&!h.abort.signal.aborted)nav.cancel(h)
-    active.delete(k);quotes.delete(k)
+    const k=key(actor,s),attempt=active.get(k),stay=visits.get(k)
+    if(attempt)stop(attempt)
+    active.delete(k);quotes.delete(k);visits.delete(k)
+    if(!stay)return
+    const {guide:g,visit:{id,home,direct}}=stay
+    if(poses.get(id)!==g)return
+    if(ctx.signal.aborted||r.resolve('city',id)!==actor||busy(id)){poses.delete(id);return}
+    nav.rejoin(id,g,{actor,trip:k+'/return',start:{x:g.x,y:g.y,z:g.z,support:'ground'},
+      goal:{...home,support:'ground'},departure:nav.elapsed,profile:{mode:'walk'}},direct,ctx.signal)
   }
   ctx.onCleanup(()=>{
-    for(const {handle} of active.values())if(!handle.abort.signal.aborted)nav.cancel(handle)
-    active.clear();quotes.clear()
+    for(const attempt of active.values())stop(attempt)
+    for(const {visit:{id},guide} of visits.values())if(poses.get(id)===guide)poses.delete(id)
+    active.clear();quotes.clear();visits.clear()
   })
-  return {prepare,quote,position,depart,guidance,release}
+  return {prepare,quote,position,depart,guidance,resume,release}
 }

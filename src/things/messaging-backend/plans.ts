@@ -17,7 +17,9 @@ export type Action={id:number,guest:string,decision:Decision}
 type Status='pending'|'booked'|'kept'|'missed'|'withdrawn'|'cancelled'|'replaced'|'completed'|'changed'|'filled'|'expired'|'declined'
 type Seat={guest:string,key:string,at:number,reply:number,status:Status,receipt?:string,asked?:number,cancelBy?:string,
   absent?:string,met?:number,waiting?:string,interrupted?:boolean,verify?:'kept'|'booked'}
-type Trip={actor:string,route:string,departure:number,arrival:number,departed?:number,present?:boolean}
+type Place={x:number,y:number,z:number}
+export type Visit=Place&{id:number,a:number,home:Place,direct:boolean}
+type Trip={actor:string,route:string,departure:number,arrival:number,departed?:number,present?:boolean,visit?:Visit}
 export type Plan={id:number,host:string,terms:Terms,seats:Seat[],trips:Trip[],hold:boolean,prior?:Action}
 export type Journey={route:string,duration:number,freeAt?:number}
 export type Request={key:string,host:string,guest:string,terms:Terms,instant:number,prior?:string}
@@ -38,7 +40,8 @@ export type Travel={
   boundaries?:(terms:Terms)=>number[]
   prepare?:(actor:string,terms:Terms,t:number,refresh?:boolean)=>void
   depart?:Owner['depart']
-  guidance?:(actor:string,terms:Terms,t:number)=>'planning'|'guided'|undefined
+  guidance?:(actor:string,terms:Terms,t:number)=>'planning'|'guided'|Visit|undefined
+  resume?:(actor:string,terms:Terms,visit:Visit)=>void
   release?:(actor:string,terms:Terms)=>void
   owners?:Map<string,Owner>
 }
@@ -84,9 +87,16 @@ export function validPlans(d:State){
       JSON.stringify(s)!==JSON.stringify(l.offer)||!distinct(p.trips.map(t=>t.actor))||!distinct(p.seats.map(v=>v.guest)))return false
     ids.add(p.id)
     const guests=new Set(p.seats.map(v=>v.guest))
-    for(const trip of p.trips)if(!text(trip.route)||!natural(trip.departure)||!natural(trip.arrival)||trip.arrival<trip.departure||
-      trip.actor!==p.host&&!guests.has(trip.actor)||trip.departed!==undefined&&
-      (!natural(trip.departed)||trip.departed<trip.departure||trip.departed>d.cursor))return false
+    for(const trip of p.trips){
+      if(!text(trip.route)||!natural(trip.departure)||!natural(trip.arrival)||trip.arrival<trip.departure||
+        trip.actor!==p.host&&!guests.has(trip.actor)||trip.departed!==undefined&&
+        (!natural(trip.departed)||trip.departed<trip.departure||trip.departed>d.cursor))return false
+      const v=trip.visit
+      if(v!==undefined&&(!v||s.owner!==own||s.kind!=='social'||s.point.key!=='outside'||'offsite' in s.point||
+        trip.actor===player||trip.route!=='navigation'||trip.departed===undefined||!natural(v.id)||typeof v.direct!=='boolean'||
+        ![v.x,v.y,v.z,v.a,v.home?.x,v.home?.y,v.home?.z].every(Number.isFinite)||
+        !arrived(s.point,{point:{...s.point,x:v.x,y:v.y,z:v.z},connected:true})))return false
+    }
     for(const v of p.seats){
       const reply=d.lines[v.reply-1]
       const leg=reply?.legs?reply.legs.find(x=>x.to===p.host):reply
@@ -143,10 +153,12 @@ export function register(d:State,r:Residents,social:Relationships,clock:GameCloc
   // need to be rebuilt from the resident's current position after a reload.
   for(const p of active){
     const s=p.terms
-    if(s.owner!==own||s.kind!=='social'||Math.max(d.cursor,clock.now().instant)>=s.cutoff)continue
+    if(s.owner!==own||s.kind!=='social')continue
     for(const trip of p.trips){
       if(trip.actor===player||!['navigation','unconfirmed'].includes(trip.route))continue
-      if(p.seats.some(v=>open(v)&&(trip.actor===p.host||trip.actor===v.guest)))access.prepare?.(trip.actor,s,d.cursor)
+      if(!p.seats.some(v=>open(v)&&!v.interrupted&&(trip.actor===p.host||trip.actor===v.guest)))continue
+      if(trip.visit)access.resume?.(trip.actor,s,trip.visit)
+      else if(Math.max(d.cursor,clock.now().instant)<s.cutoff)access.prepare?.(trip.actor,s,d.cursor)
     }
   }
   const owners=access.owners??new Map<string,Owner>()
@@ -364,7 +376,11 @@ export function register(d:State,r:Residents,social:Relationships,clock:GameCloc
       }
     }
     if(v.status==='kept'&&s.owner===own){
-      if(!host||!guest)v.interrupted=true
+      if((!host||!guest)&&!v.interrupted){
+        v.interrupted=true
+        access.release?.(v.guest,s)
+        if(!p.seats.some(other=>open(other)&&!other.interrupted))access.release?.(p.host,s)
+      }
       if(t>=s.end)close(p,v,v.interrupted?'cancelled':'completed')
     }
   }
@@ -377,11 +393,16 @@ export function register(d:State,r:Residents,social:Relationships,clock:GameCloc
       }
       for(const v of p.seats)check(p,v)
       for(const trip of p.trips){
-        if(!p.seats.some(v=>open(v)&&(trip.actor===p.host||v.guest===trip.actor)))continue
+        if(!p.seats.some(v=>open(v)&&!v.interrupted&&(trip.actor===p.host||v.guest===trip.actor)))continue
         const navigation=trip.actor!==player&&p.terms.owner===own&&p.terms.kind==='social'&&access.guidance
         if(navigation&&trip.route==='navigation'){
+          if(trip.visit)continue
           const state=navigation(trip.actor,p.terms,d.cursor)
-          if(state==='guided')trip.departed??=d.cursor
+          if(state&&state!=='planning')trip.departed??=d.cursor
+          if(typeof state==='object'){
+            trip.visit=state
+            changed(p,[trip.actor],'planChanged')
+          }
           if(state||d.cursor>=p.terms.cutoff)continue
           // An interrupted walk can lose its handle in-session or on reload.
           if(trip.departed!==undefined){

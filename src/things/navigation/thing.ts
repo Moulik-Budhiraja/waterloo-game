@@ -9,18 +9,66 @@ import type {Traffic} from '../../traffic.ts'
 export const navigationTraffic=new WeakMap<Crowd,Traffic>()
 export const navigationQA=new WeakMap<Crowd,ReturnType<typeof controls>>()
 function controller(ctx:Context,nav:Navigation){
- const active=new Map<number,Handle>()
- function release(id:number){active.delete(id);ctx.people.guidance.delete(id)}
- function guide(id:number,h:Handle,heading:number){
+ const active=new Map<number,{handle:Handle,pose:Guidance,stay:boolean}>()
+ function release(id:number){
+  const walk=active.get(id)
+  if(walk&&ctx.people.guidance.get(id)===walk.pose)ctx.people.guidance.delete(id)
+  active.delete(id)
+ }
+ function guide(id:number,h:Handle,heading:number,stay=false){
   if(!h.route||h.status!=='ready')throw Error('No accepted itinerary')
   const {x,z}=h.pose
   const g:Guidance={x,z,y:nav.height(h.route.sections[0],point(h.pose)),a:heading,phase:0,moving:0}
-  active.set(id,h);ctx.people.guidance.set(id,g)
+  active.set(id,{handle:h,pose:g,stay});ctx.people.guidance.set(id,g)
   return g
  }
+ // A stationary resident's ordinary position belongs to the crowd again
+ // once they have walked back to it. Keep the same pose until then.
+ const returning=new Map<number,{g:Guidance,request:Request,signal:AbortSignal,direct:boolean,handle?:Handle}>()
+ function rejoin(id:number,g:Guidance,request:Request,direct:boolean,signal:AbortSignal){
+  if(ctx.people.guidance.get(id)!==g)return
+  active.delete(id)
+  returning.set(id,{g,request,signal,direct:direct&&nav.clear(point(g),point(request.goal),request.profile)})
+ }
+ function finishReturn(id:number){
+  const walk=returning.get(id)
+  if(!walk)return
+  returning.delete(id)
+  if(walk.handle)nav.cancel(walk.handle)
+  if(ctx.people.guidance.get(id)===walk.g)ctx.people.guidance.delete(id)
+ }
  function step(dt:number,time:number,tick:number){
-  for(const [id,h] of active){
-   const g=ctx.people.guidance.get(id)!
+  for(const [id,walk] of returning){
+   const {g,request,signal}=walk
+   if(signal.aborted||ctx.people.guidance.get(id)!==g||ctx.people.encounters.active.has(id)||(ctx.people.flee.get(id)??0)>time){
+    finishReturn(id);continue
+   }
+   if(walk.handle||dt<=0)continue
+   const a=point(g),b=point(request.goal),d=distance(a,b)
+   if(d<1e-6){finishReturn(id);continue}
+   const stride=Math.min(d,1.33*dt),to=mix(a,b,stride/d)
+   if(walk.direct&&nav.clear(a,to,request.profile)){
+    const [x,z]=ctx.physics.move(g.x,g.z,g.y,to[0]-g.x,to[1]-g.z)
+    if(Math.hypot(x-to[0],z-to[1])<1e-7){
+     g.a=Math.atan2(g.x-x,g.z-z);g.x=x;g.z=z;g.y=ctx.physics.plan.floor(x,z)
+     g.phase+=stride*2*Math.PI/1.62;g.moving=1
+     continue
+    }
+   }
+   // A crossing, one-way leg or new obstruction needs a fresh itinerary.
+   g.moving=0
+   const h=walk.handle=nav.plan({...request,start:{x:g.x,y:g.y,z:g.z,support:'ground'},departure:time},signal)
+   void h.result.then(route=>{
+    if(returning.get(id)!==walk)return
+    if(ctx.people.guidance.get(id)!==g||!route||h.status!=='ready'){finishReturn(id);return}
+    returning.delete(id)
+    guide(id,h,g.a)
+   })
+  }
+  for(const [id,{handle:h,pose:g,stay}] of active){
+   if(ctx.people.guidance.get(id)!==g){nav.cancel(h);active.delete(id);continue}
+   // A waiting owner takes over the final pose only on successful arrival.
+   if(stay&&h.status==='arrived'){active.delete(id);continue}
    g.moving=0
    if(ctx.people.encounters.active.has(id)||(ctx.people.flee.get(id)??0)>time)nav.cancel(h)
    if(h.abort.signal.aborted){release(id);continue}
@@ -50,7 +98,7 @@ function controller(ctx:Context,nav:Navigation){
    }
   }
  }
- return {guide,step,release,stop(){for(const id of active.keys())release(id)}}
+ return {guide,rejoin,step,release,stop(){for(const id of active.keys())release(id);for(const id of returning.keys())finishReturn(id)}}
 }
 function controls(ctx:Context,nav:Navigation,driver:ReturnType<typeof controller>){
  const events:unknown[]=[],progress:unknown[]=[]
@@ -123,7 +171,7 @@ export default {
  setup(ctx){
   const world=ctx.get<WorldStreaming>('world-streaming')
   const nav=new Navigation(world,ctx.physics,ctx.rooms,navigationTraffic.get(ctx.people)),driver=controller(ctx,nav)
-  const service=Object.assign(nav,{guide:driver.guide})
+  const service=Object.assign(nav,{guide:driver.guide,rejoin:driver.rejoin})
   if(['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa'))navigationQA.set(ctx.people,controls(ctx,nav,driver))
   const traffic=navigationTraffic.get(ctx.people)
   if(traffic)traffic.pedestrianLimit=d=>nav.holdingLimit(d)

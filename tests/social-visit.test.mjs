@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Crowd} from '../src/crowd.ts'
 import navigation from '../src/things/navigation/thing.ts'
-import {messaging} from '../src/things/messaging-backend/index.ts'
+import {accepts,messaging} from '../src/things/messaging-backend/index.ts'
 import {travel} from '../src/things/messaging-backend/travel.ts'
 
 const noop=()=>{},subscribe=()=>noop,yes=()=>true,flush=()=>new Promise(resolve=>setImmediate(resolve))
@@ -77,7 +77,16 @@ function world(t){
       find();messages.refresh();await flush()
     }
   }
-  return {people,requests,arrivals,book,step,seat,advance,rooms,player,body}
+  function reload(){
+    const saved=JSON.parse(JSON.stringify(messages.save()))
+    assert.ok(accepts(saved))
+    close()
+    nav.update({elapsed:player.elapsed,tick:++tick,dt:0})
+    find()
+    messages=open(saved)
+    find()
+  }
+  return {people,requests,arrivals,book,step,seat,advance,rooms,player,body,reload,fixed,find}
 }
 
 for(const cause of ['encounter','fleeing'])test('social travel waits out '+cause+' and backs off after cancellation',async t=>{
@@ -108,4 +117,94 @@ for(const cause of ['encounter','fleeing'])test('no new social quote or plan whi
   const terms={...offer,kind:'social',cutoff:start+60000}
   adapter.prepare(guest,terms,departure)
   adapter.depart(1,{actor:guest,route:'navigation',departure},terms)
+})
+
+const end=start+1800000
+test('a resident walks to one visit once, stays for 30 minutes and walks back without jumping',async t=>{
+  const w=world(t)
+  await w.book()
+  await w.step(7248)
+  assert.equal(w.requests.length,1)
+  assert.equal(w.arrivals.length,1)
+  assert.equal(w.seat().status,'completed')
+  let x=w.body().x
+  assert.equal(x,26)
+  for(let i=0;i<60;i++){
+    await w.step()
+    assert.equal(w.people.selected.length,1)
+    const next=w.body().x
+    assert.ok(Math.abs(next-x)<.35,`jump from ${x} to ${next}`)
+    x=next
+  }
+  assert.equal(x,10)
+  assert.equal(w.body().action,'talk')
+  assert.equal(w.people.guidance.size,0)
+})
+
+test('a guided walk never also selects the stationary copy',async t=>{
+  const w=world(t)
+  await w.book()
+  await w.step(2)
+  assert.equal(w.people.selected.length,1)
+  assert.ok(w.body().x>10)
+})
+
+test('a resident who arrives first waits for a late player without repeating the walk',async t=>{
+  const w=world(t)
+  await w.book()
+  w.player.x=70
+  await w.step(65)
+  assert.equal(w.seat().status,'booked')
+  assert.equal(w.body().x,26)
+  w.player.x=26
+  await w.advance(start+10*60000)
+  assert.equal(w.seat().status,'kept')
+  await w.advance(end)
+  assert.equal(w.seat().status,'completed')
+  assert.equal(w.requests.length,1)
+})
+
+test('leaving an ongoing visit cancels it even if the player returns, with no new outbound trip',async t=>{
+  const w=world(t)
+  await w.book()
+  await w.step(49)
+  assert.equal(w.seat().status,'kept')
+  w.player.x=55
+  await w.step()
+  assert.ok(w.seat().interrupted)
+  w.player.x=26
+  await w.step(120)
+  assert.equal(w.requests.length,1)
+  await w.advance(end)
+  assert.equal(w.seat().status,'cancelled')
+})
+
+for(const minutes of [3,20])test('reloading '+minutes+' minutes into a visit restores the resident at the venue',async t=>{
+  const w=world(t)
+  await w.book()
+  await w.step(60)
+  await w.advance(start+minutes*60000)
+  w.reload()
+  assert.equal(w.body().x,26)
+  await w.step(10)
+  assert.equal(w.requests.length,1)
+  await w.advance(end)
+  assert.equal(w.seat().status,'completed')
+  await w.step(60)
+  assert.equal(w.body().x,10)
+  assert.equal(w.people.guidance.size,0)
+})
+
+test('two visits in a row each get one walk to the meeting and release their guest',async t=>{
+  const w=world(t)
+  for(const at of [start,start+3600000]){
+    await w.book({...offer,start:at})
+    await w.step(70)
+    assert.equal(w.body().x,26)
+    await w.advance(at+1800000)
+    assert.equal(w.seat().status,'completed')
+    await w.step(60)
+    assert.equal(w.people.guidance.size,0)
+  }
+  assert.equal(w.requests.length,2)
 })
