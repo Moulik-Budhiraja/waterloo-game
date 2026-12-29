@@ -298,3 +298,26 @@ test('a delivery offer is withheld or withdrawn when the recipient cannot free a
  assert.equal(b.state.data.work,undefined)
  assert.deepEqual(b.save(),before)
 })
+
+test('returning the stolen satchel also returns the empty inside to its owner',t=>{
+ const b=lunch(t,true)
+ assert(b.state.handoff(customer.id))
+ const bag=b.inventory.held(recipient).find(v=>v.def.kind==='satchel')
+ const e={},point={id:customer.id,x:10,y:0,z:12,angle:0}
+ satchels(b.inventory,e,()=>790,()=>recipient,()=>({city:'Waterloo',room:'exterior',level:0}),()=>true)
+ assert(e.property('drop',point))
+ assert(e.property('pickup',point))
+ assert.equal(b.live.journal.view('player',b.empty).stolen,true)
+ const c=setup(t,b.save()),after={}
+ satchels(c.inventory,after,()=>791,()=>recipient,()=>({city:'Waterloo',room:'exterior',level:0}),()=>true)
+ assert.equal(after.carrying,customer.id)
+ assert(after.property('return',point))
+ const d=setup(t,c.save())
+ assert.equal(d.inventory.get(b.empty).place.parent,bag.id)
+ assert.equal(d.inventory.get(b.empty).holder,recipient)
+ assert.equal(d.live.journal.view(recipient,b.empty).stolen,false)
+ assert.equal(d.inventory.get(b.empty).gross,30)
+ assert.equal(d.inventory.history(b.empty).filter(e=>e.victims[b.empty]===recipient).length,1)
+ assert.equal(d.state.data.cash,51)
+ assert.equal(d.state.data.jobs,1)
+})

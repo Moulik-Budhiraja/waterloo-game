@@ -43,6 +43,15 @@ export function reachable(v:View,actor:string,get:(id:string)=>View|undefined,in
       return u&&!u.sealedBy&&u.def.closure!=='sealed'&&u.def.closure!=='locked'
     })
 }
+function* subtree(next:Map<string,Unit>,id:string){
+  const stack=[id],seen=new Set<string>()
+  while(stack.length){
+    const k=stack.pop()!
+    check(!seen.has(k));seen.add(k)
+    yield next.get(k)!
+    for(const row of next.values())if('parent' in row.place&&row.place.parent===k)stack.push(row.id)
+  }
+}
 // The source provider supplies the completed contact, consent or case disposition.
 // Work on the proposed graph so removing a child before selling its bag is legal.
 export function transfer(next:Map<string,Unit>,c:Change,q:Request,minute:number,epochs:Map<string,number>,
@@ -90,15 +99,12 @@ export function transfer(next:Map<string,Unit>,c:Change,q:Request,minute:number,
     }
     case 'take':{
       check(!u.def.fixed&&place&&caseId&&valid(caseId)&&c.location&&valid(c.location))
-      const stack=[id],seen=new Set<string>()
-      while(stack.length){
-        const k=stack.pop()!,unit=next.get(k)!
-        check(!seen.has(k)&&!unit.sealedBy);seen.add(k)
+      for(const unit of subtree(next,id)){
+        check(!unit.sealedBy)
         if(unit.owner!==actor){
-          victims[k]=unit.owner
-          next.set(k,{...unit,thefts:[...unit.thefts??[],caseId]})
+          victims[unit.id]=unit.owner
+          next.set(unit.id,{...unit,thefts:[...unit.thefts??[],caseId]})
         }
-        for(const row of next.values())if('parent' in row.place&&row.place.parent===k)stack.push(row.id)
       }
       next.set(id,{...next.get(id)!,place});break
     }
@@ -114,6 +120,12 @@ export function transfer(next:Map<string,Unit>,c:Change,q:Request,minute:number,
       const {sealedBy,...rest}=u
       if('actor' in place&&place.actor===u.owner){
         delete rest.loss;rest.thefts=[]
+        // Only property still inside goes back with the bag. An earlier
+        // claim or another owner's property needs its own recovery.
+        if(kind==='recover'&&u.thefts?.includes(caseId))for(const child of subtree(next,id)){
+          if(child.id!==id&&child.owner===u.owner&&child.thefts?.includes(caseId))
+            next.set(child.id,{...child,thefts:child.thefts.filter(n=>n!==caseId)})
+        }
       }else check(kind==='release','owner')
       next.set(id,{...rest,place});break
     }
