@@ -50,7 +50,7 @@ function fits({walls}:Bay,[dx,,dz]:Vec){
 // shifted all later ordinals by one, including all four faces of each box.
 // A save can contain both layouts. Resolve definite hits first, then follow
 // any chain of forced shifts before falling back to the original numbers.
-export function basementMoves(rows:Bay[],parts:Iterable<Part>){
+export function basementMoves(rows:Bay[],parts:ReadonlyMap<string,Part>,exposures:{target:string}[]){
   const prefix=basement+'/bay/',original=new Map<string,Bay>(),recent=new Map<string,Bay>()
   for(const row of rows){
     if(!row.def.key.startsWith(prefix))continue
@@ -59,34 +59,38 @@ export function basementMoves(rows:Bay[],parts:Iterable<Part>){
     if(segment==='ring-landing')recent.set(prefix+27,row)
     else if(typeof segment==='number'&&segment>=27)recent.set(prefix+(segment+1),row)
   }
-  const moves=new Map<Part,BayMove|undefined>()
-  const alternatives=new Map<string,{part:Part,to:BayMove}>()
+  // A fire can have partial progress before it has caused any damage.
+  // Such targets have an ordinal but no material or contact to disambiguate it.
+  const keys=new Set(parts.keys())
+  for(const e of exposures)keys.add(e.target)
+  const moves=new Map<string,BayMove|undefined>(),alternatives=new Map<string,BayMove>()
   const landing=original.get(prefix+'ring-landing')
-  for(const p of parts){
-    if(!p.key.startsWith(prefix))continue
-    const a=original.get(p.key),b=recent.get(p.key)
-    const stable=a&&matchesPart(p,a.def),shifted=b&&matchesPart(p,{...b.def,key:p.key})
+  for(const key of keys){
+    if(!key.startsWith(prefix))continue
+    const p=parts.get(key),a=original.get(key),b=recent.get(key)
+    const stable=a&&(!p||matchesPart(p,a.def)),shifted=b&&(!p||matchesPart(p,{...b.def,key}))
     // The original 26 started at the same point but continued across the
     // landing. Test that world hit against both spans, then rebase its offset.
-    if(stable&&a.walls[0].segment===26&&landing&&p.last&&!fits(a,p.last.point)){
+    if(stable&&a.walls[0].segment===26&&landing&&p?.last&&!fits(a,p.last.point)){
       const from=a.walls[0],to=landing.walls[0]
       const local=([x,y,z]:Vec):Vec=>[from.a[0]+x-to.a[0],from.base+y-to.base,from.a[1]+z-to.a[1]]
-      if(fits(landing,local(p.last.point)))moves.set(p,{key:landing.def.key,local})
+      if(fits(landing,local(p.last.point)))moves.set(key,{key:landing.def.key,local})
     }
     if(!stable){
-      moves.set(p,shifted?{key:b.def.key}:undefined)
+      moves.set(key,shifted?{key:b.def.key}:undefined)
     }else if(shifted){
-      const here=p.last&&fits(a,p.last.point),there=p.last&&fits(b,p.last.point)
-      if(there&&!here)moves.set(p,{key:b.def.key})
-      else if(here===there)alternatives.set(p.key,{part:p,to:{key:b.def.key}})
+      const here=p?.last&&fits(a,p.last.point),there=p?.last&&fits(b,p.last.point)
+      if(there&&!here)moves.set(key,{key:b.def.key})
+      else if(here===there)alternatives.set(key,{key:b.def.key})
     }
   }
   // Each alternative is exactly one bay earlier (or the named landing).
   // A forced move into an ambiguous bay forces its occupant to move too.
   // Map iterators visit appended moves, so this propagates down the full run.
   for(const to of moves.values()){
-    const next=to&&alternatives.get(to.key)
-    if(next)moves.set(next.part,next.to)
+    if(!to)continue
+    const next=alternatives.get(to.key)
+    if(next)moves.set(to.key,next)
   }
   return moves
 }

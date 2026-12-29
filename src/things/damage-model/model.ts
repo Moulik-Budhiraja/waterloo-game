@@ -352,19 +352,22 @@ export class DamageModel{
   restoreBasement(rows:ReturnType<typeof interior>){
     this.guard()
     if(this.slcBays)return
-    const moves=basementMoves(rows,this.parts.values())
+    const targets=basementMoves(rows,this.parts,this.exposures.save())
     // Vacate all moving keys first. Adjacent bays may both need to move.
-    for(const part of moves.keys())this.parts.delete(part.key)
-    const targets=new Map<string,BayMove|undefined>()
-    for(const [part,to] of moves){
+    const moving=new Map<string,Part>()
+    for(const key of targets.keys()){
+      const part=this.parts.get(key)
+      if(part){moving.set(key,part);this.parts.delete(key)}
+    }
+    for(const [key,to] of targets){
+      const part=moving.get(key)
       if(!to||this.parts.has(to.key)||this.hasBody(to.key)){
-        targets.set(part.key,undefined)
-        this.setAside(part)
-        continue
+        targets.set(key,undefined)
+        if(part)this.setAside(part)
+      }else if(part){
+        movePart(part,to)
+        this.parts.set(to.key,part)
       }
-      targets.set(part.key,to)
-      movePart(part,to)
-      this.parts.set(to.key,part)
     }
     this.exposures.retarget(targets)
     if(targets.size)for(const cursor of this.cursors.values())moveReceipt(cursor,targets)

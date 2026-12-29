@@ -449,6 +449,25 @@ for(const early of [false,true])test('fire progress follows adjacent SLC parts w
   again.save()
 })
 
+test('fire on pristine SLC bays migrates by missing ordinal and neighbouring claims',async()=>{
+  const saved=basementSave()
+  saved.exposures=[145,144,91].map((n,i)=>({target:bay(n),cause:'fire',sources:[['crew',10]],remainder:999-i}))
+  const f=await basement(saved)
+  const data=f.save()
+  assert.deepEqual(data.parts,[])
+  const timers=new Map(data.exposures.map(e=>[e.target,e.remainder]))
+  assert.deepEqual(timers,new Map([[bay(144),999],[bay(143),998],[bay(91),997]]))
+  const again=await basement(data)
+  for(const key of timers.keys())again.model.expose(key,'fire','crew',10)
+  again.model.advance(.001)
+  assert.equal(again.read(144).cp,80)
+  assert.equal(again.read(143).cp,100)
+  again.model.advance(.001)
+  assert.equal(again.read(143).cp,80)
+  assert.equal(again.read(91).cp,100)
+  again.save()
+})
+
 test('a pending fire survives an early checkpoint but expires on the first unconfirmed tick',async()=>{
   const saved=basementSave([144,'drywall'])
   saved.exposures=[{target:bay(144),cause:'fire',sources:[['crew',10]],remainder:999}]
