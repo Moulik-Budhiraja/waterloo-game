@@ -145,12 +145,22 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
       // Preview the draft without changing the pinned drawing until the terms match.
       refresh()
       if(JSON.stringify(preview.plan)!==JSON.stringify(expected)){note.textContent=word(preview.reason??'stale');return}
-      if(s&&(slot?.slot&&book.slot(actor,slot.slot)?.revision!==slot.revision||!book.select(actor,id,s,pad.opening,slot?.slot))){
-        note.textContent=word('stale');return
+      if(slot?.slot&&book.slot(actor,slot.slot)?.revision!==slot.revision){note.textContent=word('stale');return}
+      let refusal:string|undefined
+      const commit=()=>{
+        // Release menu focus before the station requests the player's hands.
+        dismiss()
+        if(start){
+          const result=craft.start(expected,craft.nextStart(actor))
+          if(result.status==='refused'){refusal=result.reason??'stale';return false}
+        }
+        return true
       }
-      craft.select(actor,id,bill)
-      dismiss()
-      if(start)craft.start(expected,craft.nextStart(actor))
+      if(s?book.select(actor,id,s,pad.opening,slot?.slot,commit):commit())craft.select(actor,id,bill)
+      else{
+        if(refusal&&!ctx.signal.aborted){refresh();show()}
+        note.textContent=word(refusal??'stale')
+      }
     }
     const pin=button(bar,'pin',copy('laser-cutting-and-cnc.menu.pin'),()=>accept(false))
     const run=button(bar,'run',copy('laser-cutting-and-cnc.menu.run'),()=>accept(true))
@@ -233,10 +243,13 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
     if(current?.slot)slot=current
     load(current?.opening??[],s)
     refresh();list()
-    if(presentPage({title:title(),revision:++revision,preview(mount){
-      if(!mount.contains(node)){mount.replaceChildren(node);(s&&materialButtons.get(s)||run).focus({preventScroll:true})}
-    }})){station=id;active=pad;root=node}
-    else pad.dispose()
+    function show(){
+      if(presentPage({title:title(),revision:++revision,preview(mount){
+        if(!mount.contains(node)){mount.replaceChildren(node);(s&&materialButtons.get(s)||run).focus({preventScroll:true})}
+      }})){station=id;active=pad;root=node}
+      else pad.dispose()
+    }
+    show()
   }
   // The venue supplies only a work surface and its session proof. A desk
   // can submit drawings, never a Crafting offer or a remote machine job.

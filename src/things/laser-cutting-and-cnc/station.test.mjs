@@ -443,3 +443,66 @@ test('Supervised room unload, rebind and collection keep the same panel and oper
     release()
   }finally{globalThis.fetch=previous}
 })
+
+import {chooser} from './editor.ts'
+import {owner as cutter} from './library.ts'
+
+async function machineEditor(t,lang){
+  const old={window:globalThis.window,document:globalThis.document,location:globalThis.location,cancelAnimationFrame:globalThis.cancelAnimationFrame}
+  globalThis.window=Object.assign(new EventTarget(),{sedraQA:{}})
+  globalThis.location={hostname:'localhost',search:''}
+  const machine=await visit(t)
+  const {book}=window.cutQA
+  const element=()=>({children:[],dataset:{},style:{},append(...ns){this.children.push(...ns)},
+    prepend(...ns){this.children.unshift(...ns)},replaceChildren(...ns){this.children=ns},contains(n){return this.children.includes(n)},
+    getContext:()=>new Proxy({},{get:()=>()=>{}}),focus(){document.activeElement=this},scrollTo(){},setAttribute(){},remove(){}})
+  globalThis.document={documentElement:{lang},head:element(),createElement:element}
+  globalThis.cancelAnimationFrame=()=>{}
+  const controller=new AbortController(),cleanup=[],providers=new Map(),mount=element()
+  t.after(()=>{controller.abort();while(cleanup.length)cleanup.pop()()})
+  t.after(()=>{for(const [k,v] of Object.entries(old))if(v===undefined)delete globalThis[k];else globalThis[k]=v})
+  let page,visible=false
+  const ui={register(_,entry){page=entry;return ()=>{}},present(_,id,model){model.preview(mount);visible=true;return true},
+    dismiss(){visible=false;page.close()}}
+  const ctx={id:cutter,signal:controller.signal,onCleanup:fn=>cleanup.push(fn),get:k=>k==='ui-framework'?ui:undefined}
+  const resolver={register(p){providers.set(p.id,p);return ()=>providers.delete(p.id)}}
+  chooser(ctx,resolver,machine.c,machine.api,book,machine.inventory,{})
+  const open=async()=>{assert(providers.get(cutter).begin({},{id:rpc}));await Promise.resolve();assert(visible)}
+  const find=(id,node=mount)=>node.dataset?.cut===id?node:node.children?.map(n=>find(id,n)).find(Boolean)
+  const click=id=>{const b=find(id);assert(visible&&b&&!b.disabled,id);b.onclick({detail:0})}
+  const note=()=>visible&&mount.children[0].children[0].children[0].children.at(-1).textContent
+  await open()
+  return {...machine,open,book,click,note,find}
+}
+
+for(const lang of ['en-CA','fr-CA'])test('a save refusal keeps the pinned drawing, route and draft for retry in '+lang,async t=>{
+  const {open,c,book,state,click,note,inventory}=await machineEditor(t,lang)
+  click('acrylic');click('triangle');click('save');click('pin')
+  const before=book.current('player',rpc,stocks[1]),route=c.selection('player',rpc),stock=inventory.save()
+  assert.equal(before.slot,1)
+  assert.deepEqual(before.opening,triangle)
+  await open()
+  click('square')
+  state.durable=false
+  click('run')
+  assert.equal(c.nextStart('player'),1)
+  assert.deepEqual(book.current('player',rpc,stocks[1]),before)
+  assert.equal(c.selection('player',rpc),route)
+  assert.deepEqual(inventory.save(),stock)
+  assert.equal(note(),lang==='fr-CA'?'Échec de sauvegarde':'Save failed')
+  state.durable=true
+  click('run')
+  assert.equal(c.job(JSON.stringify(['player',1])).status,'working')
+  assert.deepEqual(book.current('player',rpc,stocks[1]).opening,square)
+})
+
+test('a refused Run cannot pin a route that was never selected',async t=>{
+  const {c,book,state,click}=await machineEditor(t,'en-CA')
+  const before=book.current('player',rpc,stocks[1])
+  assert.equal(c.selection('player',rpc),undefined)
+  click('acrylic');click('triangle')
+  state.durable=false
+  click('run')
+  assert.equal(c.selection('player',rpc),undefined)
+  assert.deepEqual(book.current('player',rpc,stocks[1]),before)
+})
