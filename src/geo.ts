@@ -128,3 +128,73 @@ export class Grid<T>{
     }
   }
 }
+
+export type PointCells<T>={readonly size:number,at:(x:number,z:number)=>readonly T[]|undefined}
+type Span<T>={value:T,left:number,top:number,right:number,bottom:number}
+
+// A read-only survey can share identical lists across neighbouring cells.
+// Moving obstacles and callers that edit individual lists still use Grid.
+export class CellSurvey<T>{
+  private spans:Span<T>[]=[]
+  private size:number
+  constructor(size:number){this.size=size}
+  addBox(value:T,[x,z,u,v]:Rect,pad=0){
+    const s=this.size,left=Math.floor((x-pad)/s),right=Math.floor((u+pad)/s)
+    const top=Math.floor((z-pad)/s),bottom=Math.floor((v+pad)/s)
+    if(left<=right&&top<=bottom)this.spans.push({value,left,top,right,bottom})
+  }
+  add(value:T,x:number,z:number,pad=0){this.addBox(value,[x,z,x,z],pad)}
+  finish():PointCells<T>{
+    const spans=this.spans,size=this.size
+    this.spans=[]
+    let west=Infinity,north=Infinity,east=-Infinity,south=-Infinity,count=0
+    for(const r of spans){
+      west=Math.min(west,r.left);north=Math.min(north,r.top)
+      east=Math.max(east,r.right);south=Math.max(south,r.bottom)
+      count+=(r.right-r.left+1)*(r.bottom-r.top+1)
+    }
+    const stride=south-north+1,cells=(east-west+1)*stride
+    // A remote edit can lie far outside the dense campus survey.
+    if(!count||cells>262144||cells>8*count||count>4194304||north< -8192||south>=8192||
+       !Number.isSafeInteger(west*16384-8192)||!Number.isSafeInteger(east*16384+8192)){
+      const grid=new Grid<T>(1)
+      for(const r of spans)grid.addBox(r.value,[r.left,r.top,r.right,r.bottom])
+      return {size,at:(x,z)=>grid.at(x/size,z/size)}
+    }
+    const offsets=new Uint32Array(cells+1)
+    for(const r of spans)for(let i=r.left;i<=r.right;i++){
+      let slot=(i-west)*stride+r.top-north
+      for(let j=r.top;j<=r.bottom;j++)offsets[slot++]++
+    }
+    // Fill backwards from the end of each list to keep the original order.
+    let end=0
+    for(let k=0;k<=cells;k++)offsets[k]=end+=offsets[k]
+    const items=new Array<T>(count)
+    for(let k=spans.length-1;k>=0;k--){
+      const r=spans[k]
+      for(let i=r.left;i<=r.right;i++){
+        let slot=(i-west)*stride+r.top-north
+        for(let j=r.top;j<=r.bottom;j++)items[--offsets[slot++]]=r.value
+      }
+    }
+    const lists=new Array<T[]|undefined>(cells)
+    let last:T[]|undefined
+    for(let i=0;i<cells;i++){
+      const start=offsets[i],n=offsets[i+1]-start
+      if(!n)continue
+      let j=0
+      if(last?.length===n)while(j<n&&Object.is(last[j],items[start+j]))j++
+      if(j<n)last=items.slice(start,start+n)
+      lists[i]=last
+    }
+    return {size,at(x,z){
+      let i=Math.floor(x/size),j=Math.floor(z/size)
+      if(j< -8192||j>=8192){
+        // Match Grid.key even when a remote query aliases a local cell.
+        const key=i*16384+j
+        i=Math.round(key/16384);j=key-i*16384
+      }
+      if(i>=west&&i<=east&&j>=north&&j<=south)return lists[(i-west)*stride+j-north]
+    }}
+  }
+}

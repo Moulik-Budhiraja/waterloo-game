@@ -214,7 +214,9 @@ nav button{display:flex;align-items:center;height:min(5.6vh,48px);font:600 clamp
   .paused #place,.paused #resume{top:max(10px,env(safe-area-inset-top))}
   #overlay:not(.editing){padding-top:max(7.5vh,calc(40px + env(safe-area-inset-top)));gap:5px}
   /* Reserve five destination rows, title, pin actions and attribution. */
-  #chart{width:min(83vw,47vh,calc(75.5vh - 166px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))}
+  #chart{width:min(83vw,47vh,calc(75.5vh - var(--travel-space,166px) - env(safe-area-inset-top) - env(safe-area-inset-bottom)))}
+  /* The pin hint occupies a second line below Fast travel at this width. */
+  @media(max-width:380px){.ui-ready #chart{--travel-space:180px}}
   #travel nav button{font-size:12px;height:4.9vh}
   #conditions{margin-top:4px;padding-top:3px}
 }

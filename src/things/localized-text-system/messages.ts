@@ -1,6 +1,9 @@
+import {laserMessages} from '../laser-cutting-and-cnc/messages.ts'
 import {bodyMessages} from '../hud-core-readouts/messages.ts'
 import {touchMessages} from '../touch-hud-layout/messages.ts'
 import {settingsMessages} from '../settings-menu/messages.ts'
+import {recipeMessages} from '../recipe-discovery/messages.ts'
+import {workbenchMessages} from '../crafting-interface/messages.ts'
 import {craftingMessages} from '../crafting-system/messages.ts'
 import {materialMessages} from '../crafting-materials/messages.ts'
 import {sportsMessages} from '../sports-rules/messages.ts'
@@ -37,15 +40,57 @@ function food<const I extends string>(id:I,en:string,fr:string){
     variants(en,['coffee','drink','tea','meal','snack','pizza slice','burger','rice bowl','ice cream','chicken on rice','chicken on fries','chicken combo']),
     variants(fr,['café','boisson','thé','repas','collation','pointe de pizza','hamburger','bol de riz','crème glacée','poulet sur riz','poulet sur frites','combo de poulet']))
 }
+function printerQuote(reclaimed:string,inserts:string,none:string):Pattern{
+  const price=(feed:string)=>({select:'support',branches:{
+    one:feed+' · {price} · 1 support',none:feed+' · {price} · '+none
+  }})
+  function batch(material:string){
+    const feed='{name} · {grams} g '+material
+    return {select:'inserts',branches:{with:price(feed+inserts),without:price(feed)}}
+  }
+  return {select:'polymer',branches:{pla:batch('PLA'),petg:batch('PETG'),reclaimed:batch(reclaimed)}}
+}
 export const messages=[
   ...bodyMessages,
   ...touchMessages,
   ...settingsMessages,
   ...craftingMessages,
+  ...workbenchMessages,
+  ...recipeMessages,
   ...materialMessages,
   ...traitMessages,
   ...moodMessages,
   ...sportsMessages,
+  message('crafting-system.printer.quote','Printer material, inserts, cost and supports',
+    {name:'literal',grams:'count',price:'cents',polymer:['pla','petg','reclaimed'],inserts:['with','without'],support:['one','none']},
+    printerQuote('reclaimed',' + 20 g inserts','no supports'),printerQuote('recyclé',' + inserts 20 g','sans support')),
+  message('crafting-system.printer.shortage','Needed material',{name:'literal'},'{name}','{name}'),
+  message('crafting-system.printer.available','Suggested printer',{number:'count'},'Free printer #{number}','Imprimante libre #{number}'),
+  message('crafting-system.printer.refused','Printer payment failed',{},'Payment refused','Paiement refusé'),
+  message('crafting-system.printer.join','Join printer queue',{},'Join queue','Rejoindre la file'),
+  message('crafting-system.printer.withdraw','Leave printer queue',{number:'literal'},'Withdraw ticket #{number}','Quitter la file #{number}'),
+  message('crafting-system.printer.called','Printer queue call',{number:'literal',pool:['self','staff'],station:'count',seconds:'count'},
+    {select:'pool',branches:{self:'#{number} · self-service · #{station} · {seconds} s',staff:'#{number} · staff · #{station} · {seconds} s'}},
+    {select:'pool',branches:{self:'#{number} · libre-service · #{station} · {seconds} s',staff:'#{number} · personnel · #{station} · {seconds} s'}}),
+  message('crafting-system.printer.waiting','Printer queue position',{number:'literal',pool:['self','staff'],ahead:'count'},
+    {select:'pool',branches:{self:'#{number} · self-service · {ahead} ahead',staff:'#{number} · staff · {ahead} ahead'}},
+    {select:'pool',branches:{self:'#{number} · libre-service · {ahead} devant',staff:'#{number} · personnel · {ahead} devant'}}),
+  message('crafting-system.printer.progress','Remaining filament, seconds and completed layers',
+    {name:'literal',grams:'count',batch:'count',seconds:'fixed1',layers:'count',total:'count'},
+    '{name} · estimated left {grams} g / {batch} g · {seconds} s · {layers}/{total}',
+    '{name} · reste estimé {grams} g / {batch} g · {seconds} s · {layers}/{total}'),
+  message('crafting-system.printer.trial','Printer progress before discovering the design',
+    {grams:'count',batch:'count',seconds:'fixed1',layers:'count',total:'count'},
+    'Trial · estimated left {grams} g / {batch} g · {seconds} s · {layers}/{total}',
+    'Essai · reste estimé {grams} g / {batch} g · {seconds} s · {layers}/{total}'),
+  message('crafting-system.printer.detach','Remove a print support',{},'Snap off support','Détacher le support'),
+  message('crafting-system.printer.missed','Pickup missed',{},'Could not collect this part','Impossible de récupérer cette pièce'),
+  message('electronics-bench.action.select','Cycle between available assembly plans',{},'Select','Sélectionner'),
+  message('electronics-bench.action.plan','Choose the next assembly plan',
+    {name:'literal',method:'literal',seconds:'decimal',quality:'count',risk:'count'},
+    'Select {name} · {method} · {seconds} s · Q{quality} · {risk}%',
+    'Sélectionner {name} · {method} · {seconds} s · Q{quality} · {risk} %'),
+  ...laserMessages,
   message('jump-and-landing.notice.injury','Fall injury and remaining health',{leg:['leftLeg','rightLeg'],loss:'count',hp:'count'},
     {select:'leg',branches:{leftLeg:'Left leg · −{loss} HP · {hp} HP left',rightLeg:'Right leg · −{loss} HP · {hp} HP left'}},
     {select:'leg',branches:{leftLeg:'Jambe gauche · −{loss} PV · {hp} PV restants',rightLeg:'Jambe droite · −{loss} PV · {hp} PV restants'}}),

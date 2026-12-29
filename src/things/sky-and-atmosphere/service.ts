@@ -8,7 +8,7 @@ import {display,groundReturn,ray,transport,type Model,type Ray} from './transpor
 import {layers,type Base,type Reader} from './layers.ts'
 
 type Camera={position:Point}
-type Options={environment:Pick<EnvironmentState,'current'|'at'|'subscribe'>,ephemeris:Pick<Ephemeris,'at'>,
+type Options={environment:Pick<EnvironmentState,'current'|'at'|'subscribe'>&Partial<Pick<EnvironmentState,'atmosphereAt'>>,ephemeris:Pick<Ephemeris,'at'>,
   status:()=>Status,instant:()=>number,observer:(camera:Camera)=>Point}
 const cross=(a:RGB,b:RGB):RGB=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
 export function atmosphere({environment,ephemeris,status,instant,observer}:Options){
@@ -25,7 +25,8 @@ export function atmosphere({environment,ephemeris,status,instant,observer}:Optio
     guard()
     const generation=status().generation
     try{
-      const t=instant(),orbit=ephemeris.at(where,t),local=environment.at(where)
+      const t=instant(),orbit=ephemeris.at(where,t)
+      const local=environment.atmosphereAt?.(where)??environment.at(where)
       const {sun,moonDirection,moonPhase,altitude}=t===local.instant?local:orbit
       const {revision,visibilityM,cloud}=local
       if(![visibilityM,cloud,moonPhase,altitude].every(Number.isFinite))throw RangeError('Invalid sky inputs')

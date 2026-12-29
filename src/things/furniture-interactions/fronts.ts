@@ -49,7 +49,7 @@ export function grip(s:Station,f=s.state.fraction){
 export function moving(r:Room,b:Batch,draw:()=>void){
   const start=b.kinds.length
   draw()
-  const pos=b.positions.slice(3*start),norm=b.normals.slice(3*start),glass=b===r.glass
+  const {positions:pos,normals:norm}=b.coordinates(start),glass=b===r.glass
   return (pivot:Pt,a:number)=>{
     const geom=glass?r.glazing:r.body
     if(!geom)return

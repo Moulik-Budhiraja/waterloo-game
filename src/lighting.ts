@@ -67,7 +67,7 @@ if(m==180.){
   lit+=(.03+.2*streak)*vec3(1.,.955,.875)*pool;
 }
 #ifdef NIGHT_LIGHTS
-if(m==8.)lit+=nightLens(vPoint,1,3.5).rgb*.92;
+if(m==8.)lit+=faceLamp.rgb*.92;
 #else
 if(m==8.)lit+=diffuseColor.rgb*.92;
 #endif

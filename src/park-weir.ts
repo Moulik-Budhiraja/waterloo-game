@@ -288,10 +288,11 @@ function falling(site:CampusProps){
 export function spillway(site:CampusProps){
   if(!site.plan.data.areas.some(q=>q.name===weirName))return
   for(const [a,b] of segments(crest))site.physics.outdoor.line(a,b,.081,tailLevel-.42,silverLevel+.148)
-  const m=new Batch()
+  const m=new Batch(true)
   armour(m)
   bank(site,m)
   const bed=m.mesh(site.gfx.walls)
+  m.discardVertices()
   bed.name='Mill dam'
   site.group.add(bed)
   site.add(1286,491,m=>riparian(site,m))

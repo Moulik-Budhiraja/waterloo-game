@@ -1,3 +1,4 @@
+import {rigidContents,roomShell} from './things/level-of-detail/occlusion.ts'
 import {support} from './things/restaurant-seating/groups.ts'
 import {callButtons} from './things/reach-and-press/surfaces.ts'
 import {buildings} from './things/night-light-rendering/anchors.ts'
@@ -56,7 +57,7 @@ export class Room {
   repair?:import('./repairs.ts').Phase|'alarm'
   fitted=false
   panes:Drawn[]=[]
-  m:Batch=new Envelope(this.panes)
+  m:Batch
   glass:Batch=new Envelope(this.panes,true)
   items=new Furnishings()
   group=new T.Group()
@@ -184,6 +185,7 @@ export class Room {
   constructor(l:Layout,plan:Plan,gfx:Graphics,floor=entranceLevel(l)) {
     this.l=l;this.plan=plan;this.gfx=gfx;this.level=floor
     const b=l.b,ref=b.ref
+    this.m=new Envelope(this.panes,false,true)
     this.ground=floor===entranceLevel(l)
     this.origin=l.origin
     this.y=stopHeight(l,floor)+b.base+.025
@@ -296,10 +298,12 @@ export class Room {
     separateSigns(this,material)
     if(m.indices.length){
       const mesh=m.mesh(material,true)
+      roomShell(mesh)
       this.body=mesh.geometry;group.add(mesh)
     }
     if(this.glass.indices.length){
       const windows=this.glass.mesh(glass,false)
+      rigidContents(windows)
       this.glazing=windows.geometry;group.add(windows)
     }
     this.items.populate(group,material)

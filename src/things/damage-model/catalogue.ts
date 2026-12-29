@@ -4,7 +4,7 @@ import type {PartRegistration as Def,Profile} from './parts.ts'
 import type {Pane} from '../audio-system/panes.ts'
 
 export const source='legacy/1'
-export const faceId=(name:string,{a,b,base,top}:Pane,r:number)=>name+'/'+[...a,...b,r,base,top].join('/')
+export const faceId=(name:string,{a,b,base,top}:Pane,r:number)=>[name,a[0],a[1],b[0],b[1],r,base,top].join('/')
 export function lines(bounds:Bounds){
   const set=new Set<Barrier>()
   for(const row of bounds.grid.cells.values())for(const w of row)set.add(w)

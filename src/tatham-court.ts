@@ -1,3 +1,4 @@
+import type {PavingArea} from './paving-rings.ts'
 import {inRing,type Pt} from './geo.ts'
 import {pathPoint} from './two-row-path.ts'
 
@@ -50,20 +51,14 @@ export const benches=[
 
 const f=(n:number)=>n.toFixed(4),v2=(p:Pt)=>`vec2(${f(p[0])},${f(p[1])})`
 // Runs after the land map. It leaves courtPart 1 on pavers and 2 on concrete.
-export const courtMask=`
+export function courtMask(pavingArea:PavingArea){
+  const area=pavingArea('p.x>72.&&p.x<104.5&&p.y>113.&&p.y<132.')
+  return `
 float courtPavers=0.,courtStrip=0.;
 vec2 courtUv=vec2(0.),courtNorth=vec2(0.);
-if(p.x>72.&&p.x<104.5&&p.y>113.&&p.y<132.){
-  const vec2 ring[${court.length}]=vec2[${court.length}](${court.map(v2).join(',')});
-  float reach=1e6,side=1.;
-  for(int i=0,j=${court.length-1};i<${court.length};j=i,i++){
-    vec2 e=ring[j]-ring[i],w=p-ring[i],q=w-e*clamp(dot(w,e)/dot(e,e),0.,1.);
-    reach=min(reach,dot(q,q));
-    bvec3 c=bvec3(p.y>=ring[i].y,p.y<ring[j].y,e.x*w.y>e.y*w.x);
-    if(all(c)||all(not(c)))side=-side;
-  }
+if(${area.test}){
   float soft=max(.008,(fwidth(p.x)+fwidth(p.y))*.5);
-  float cover=smoothstep(-soft,soft,-side*sqrt(reach));
+  float cover=smoothstep(-soft,soft,${area.distance(court)});
   vec2 o=p-${v2(corner)};
   courtUv=vec2(dot(o,${v2(east)}),dot(o,${v2(eastIn)}));
   courtNorth=vec2(dot(o,${v2(north)}),dot(o,${v2(northIn)}));
@@ -81,6 +76,7 @@ if(p.x>72.&&p.x<104.5&&p.y>113.&&p.y<132.){
   r*=1.-cover;g=mix(g,paverPart,cover);b=mix(b,(1.-paverPart)*(1.-lawnPart),cover);
 }
 `
+}
 export const courtPaving=`
 if(courtPavers>.001){
   // Six inch courses along the east arm, three squares and a half unit at a

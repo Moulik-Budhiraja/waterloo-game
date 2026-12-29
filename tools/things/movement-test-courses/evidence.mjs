@@ -8,15 +8,13 @@ import {adapter,sha} from './cases.mjs'
 const lighting='ambient-light-and-occlusion'
 export const json=path=>JSON.parse(readFileSync(path,'utf8'))
 
-// Keep the unmodified harness report, including every differing row. The
-// ambient adapter currently emits host performance.now() and worker durations
-// inside observations. Separate only these wall-clock readings, never stage
-// readiness, generation, failures, state, transforms or a single pixel.
-function normalized(row){
+// Current captures report wall time outside deterministic observations.
+// Older traces include all three readings. Reject a partial legacy record.
+export function normalized(row){
   const ambient=row.observations[lighting]
-  if(!ambient)return row
+  if(!ambient||!['started','cost','stages'].some(key=>Object.hasOwn(ambient,key)))return row
   const {started,cost,stages,...state}=ambient
-  if(!Number.isFinite(started)||!Number.isFinite(cost)||!stages||
+  if(!Number.isFinite(started)||!Number.isFinite(cost)||!stages||typeof stages!=='object'||Array.isArray(stages)||
     !Object.values(stages).every(Number.isFinite))throw Error('Invalid lighting timing data')
   row.observations[lighting]=state
   return row
@@ -75,5 +73,5 @@ export function match(discovery,record,replay,comparison){
     record.digests.length===replay.digests.length
   return {ok,discoveryDifference:motion,replayMotionDifference:replayMotion,normalizedDifference:normalized,start:start??null,
     rawExit:comparison.exact?0:2,raw:comparison,
-    hostTimings:lighting+'.{started,cost,stages} remain in raw traces'}
+    hostTimings:lighting+'.{started,cost,stages} excluded only when present in legacy traces'}
 }

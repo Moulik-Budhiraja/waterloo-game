@@ -1,3 +1,4 @@
+import {displayBatch} from '../level-of-detail/furnishings.ts'
 import {BufferAttribute,BufferGeometry,Group,InstancedMesh,Matrix4,Mesh} from 'three'
 import type {Context} from '../feature-modules/index.ts'
 import type {Room} from '../../room.ts'
@@ -6,6 +7,7 @@ import {Generation} from './generation.ts'
 import {illustrations,type Display} from './placements.ts'
 import {recipe} from './state.ts'
 import {serving,type Serving} from './model.ts'
+import {displayModels} from './display-models.ts'
 
 export function detail(pixels:number,qualified:readonly number[]=[]){
  if(!Number.isFinite(pixels)||pixels<0)throw Error('extent')
@@ -26,6 +28,7 @@ export function instances(model:Group,poses:Matrix4[]){
   mesh.castShadow=o.castShadow;mesh.receiveShadow=o.receiveShadow
   poses.forEach((m,i)=>mesh.setMatrixAt(i,m))
   mesh.computeBoundingSphere()
+  displayBatch(mesh)
   group.add(mesh);meshes.push(mesh)
  }
  return {group,release(){
@@ -71,6 +74,7 @@ function assemble(room:Room,rows:Display[],models:Map<string,Serving>,placements
 }
 
 export function displays(ctx:Context,materials:Materials){
+ const acquire=displayModels((key,signal)=>serving(recipe(key),materials,signal))
  const loaded=new Map<Room,{slot:Generation<ReturnType<typeof assemble>>,pending:Promise<unknown>,remove:()=>void}>()
  let time=0,paused=false
  function add(room:Room,rows:Display[],placements=rows){
@@ -88,15 +92,12 @@ export function displays(ctx:Context,materials:Materials){
   })
   slot.advance(time)
   const pending=slot.start('room/'+room.l.b.id+'/'+room.level,1,async signal=>{
-   const models=new Map<string,Serving>()
+   const lease=await acquire(new Set(rows.map(r=>r.key)),signal)
    try{
-    for(const key of new Set(rows.map(r=>r.key))){
-     models.set(key,await serving(recipe(key),materials,signal))
-     signal.throwIfAborted()
-    }
-    const display=assemble(room,rows,models,placements)
-    return {...display,release(){display.release();for(const m of models.values())m.release()}}
-   }catch(e){for(const m of models.values())m.release();throw e}
+    signal.throwIfAborted()
+    const display=assemble(room,rows,lease.models,placements)
+    return {...display,release(){display.release();lease.release()}}
+   }catch(e){lease.release();throw e}
   }).then(()=>{
    const display=slot.current?.value
    display?.install()

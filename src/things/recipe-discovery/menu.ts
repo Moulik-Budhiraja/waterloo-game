@@ -1,5 +1,4 @@
 import {inspection as specimenPreview} from '../crafting-interface/preview.ts'
-import {original} from '../localized-text-system/city.ts'
 import {graphics} from '../material-library/bridge.ts'
 import type {Context} from '../feature-modules/index.ts'
 import type {Item} from '../ui-framework/index.ts'
@@ -8,30 +7,35 @@ import type {Crafting} from '../crafting-system/index.ts'
 import type {RecipeDiscovery,Inspection,Quote} from './index.ts'
 import type {presenter} from './presenter.ts'
 import type {lessons} from './lessons.ts'
-import {article,title} from './projects.ts'
+import {article,projectName,title} from './projects.ts'
 import {stock} from './trials.ts'
+import {ref,literal} from '../localized-text-system/index.ts'
+import {copy,phrase} from '../localized-text-system/screen.ts'
 import type {Words} from '../crafting-interface/bill.ts'
 
 const actor='player',owner='recipe-discovery'
-export const words:Words=(en,fr)=>document.documentElement.lang==='fr-CA'?fr:en
-
-function summary(terms:Extract<Quote,{status:'ready'}>['terms'],t:Words){
+export const french=()=>document.documentElement.lang==='fr-CA'
+export const words:Words=(en,fr)=>french()?fr:en
+type Terms=Extract<Quote,{status:'ready'}>['terms']
+const identity=(p:Terms['parts'][number])=>({name:literal(p.name,'en-CA'),number:p.number})
+function summary(terms:Terms){
   const {operation,tools,parts,seconds,skill,failure,loss,quality,waste,destination,cents}=terms
-  const price=(cents/100).toLocaleString(t('en-CA','fr-CA'),{style:'currency',currency:'CAD'})
-  const name=(p:typeof parts[number])=>p.name+' '+p.number
-  const where=destination==='tray'?t('output tray','bac de sortie'):t('bay','aire de montage')
   const part=parts[loss]
-  return [parts.map(name).join(' + '),operation+' · '+tools.join(' + ')+' · '+where+' · '+seconds+' s · '+price,
-    t('Skill ','Niveau ')+skill+' · '+t('Quality ','Qualité ')+quality+'/100 · '+waste+t(' g waste',' g de déchets'),
-    failure+t('% failure · Lose ',' % d’échec · Perte de ')+name(part)+' ('+part.grams+' g)',
-    parts.some(p=>p.taken)?t('Stolen parts · The owner keeps their claim','Pièces volées · Droits du propriétaire maintenus'):''].filter(Boolean).join('\n')
+  return [
+    parts.map(p=>phrase(ref('recipe-discovery.part.name',identity(p)))).join(' + '),
+    phrase(ref('recipe-discovery.quote.operation',{operation:literal(operation,'en-CA'),
+      tools:literal(tools.join(' + '),'en-CA'),destination,seconds,price:cents})),
+    phrase(ref('recipe-discovery.quote.skill',{skill,quality,waste})),
+    phrase(ref('recipe-discovery.quote.risk',{failure,...identity(part),grams:part.grams})),
+    parts.some(p=>p.taken)?copy('recipe-discovery.quote.stolen'):''
+  ].filter(Boolean).join('\n')
 }
 
 export function page(ctx:Context,c:Crafting,d:RecipeDiscovery,school:ReturnType<typeof lessons>,art:ReturnType<typeof presenter>){
-  const workbench=ctx.get<Workbench>('crafting-interface'),t=words
+  const workbench=ctx.get<Workbench>('crafting-interface')
   // Workbench resets its row preview on entry. Release this lease before
   // returning so only one 320 px target can be alive.
-  const model=specimenPreview(graphics.get(ctx.gfx)?.renderer,t,paint,()=>{})
+  const model=specimenPreview(graphics.get(ctx.gfx)?.renderer,words,paint,()=>{})
   ctx.onCleanup(model.reset)
   let at:Inspection|undefined,host:Parameters<Subpage['open']>[1]|undefined
   let panel:HTMLElement|undefined
@@ -65,60 +69,65 @@ export function page(ctx:Context,c:Crafting,d:RecipeDiscovery,school:ReturnType<
     if(!at||offer?.status!=='ready')return
     const answer=d.attempt(offer.id)
     if(answer.status==='refused'&&at){
-      message=t('Terms changed. Review the parts.','Conditions modifiées. Vérifiez les pièces.')
+      message=copy('recipe-discovery.menu.stale')
       paint()
     }
   }
   function parts(items:Item[],station:string){
     const rows=stock(c,actor,station)
-    const locations={bench:t('Bench','Établi'),carried:t('Carried','Sur soi'),nearby:t('Nearby','À proximité')}
+    const locations={bench:copy('recipe-discovery.part.bench'),carried:copy('recipe-discovery.part.carried'),nearby:copy('recipe-discovery.part.nearby')}
     for(const [i,{id,part:p}] of rows.entries()){
       const index=selected.indexOf(id)
-      items.push({id:'part-'+i,label:(index<0?'':(index+1)+' · ')+p.name+' '+p.number,type:'toggle',value:index>=0,
-        detail:'· '+[locations[p.source],p.condition,p.grams+' g',p.taken?t('Stolen','Volé'):''].filter(Boolean).join(' · '),
-        disabled:index<0&&selected.length>=32?t('32 parts maximum','32 pièces maximum'):undefined,
+      items.push({id:'part-'+i,label:index<0?phrase(ref('recipe-discovery.part.name',identity(p))):
+        phrase(ref('recipe-discovery.part.selected',{position:index+1,...identity(p)})),type:'toggle',value:index>=0,
+        detail:'· '+[locations[p.source],p.condition==='intact'?copy('crafting-interface.bill.intact'):p.condition,
+          phrase(ref('recipe-discovery.part.mass',{grams:p.grams})),p.taken?copy('recipe-discovery.part.stolen'):''].filter(Boolean).join(' · '),
+        disabled:index<0&&selected.length>=32?copy('recipe-discovery.menu.limit'):undefined,
         command:()=>{if(index<0)selected.push(id);else selected.splice(index,1);message='';paint()}})
     }
-    if(selected.some(id=>!rows.some(r=>r.id===id)))items.push({id:'reset',label:t('Unavailable part · Clear selection','Pièce indisponible · Effacer'),command:()=>{selected=[];paint()}})
+    if(selected.some(id=>!rows.some(r=>r.id===id)))items.push({id:'reset',label:copy('recipe-discovery.menu.reset'),command:()=>{selected=[];paint()}})
     offer=d.quote(actor,station,selected)
-    const reason=offer.status==='ready'?'':!rows.length?t('No accessible parts','Aucune pièce accessible'):
-      !selected.length?t('Choose the pieces to risk.','Choisissez les pièces à risquer.'):
-      offer.reason==='deposit'?t('Deposit required','Dépôt requis'):offer.reason==='busy'?t('Station in use','Poste occupé'):
-      t('This combination won’t work here.','Cette combinaison ne fonctionne pas ici.')
-    items.push({id:'terms',type:'text',label:offer.status==='ready'?summary(offer.terms,t):reason},
-      {id:'attempt',label:t('Try','Essayer'),disabled:reason,command:submit})
+    const reason=offer.status==='ready'?'':!rows.length?copy('recipe-discovery.reason.empty'):
+      !selected.length?copy('recipe-discovery.reason.choose'):
+      offer.reason==='deposit'?copy('recipe-discovery.reason.deposit'):offer.reason==='busy'?copy('recipe-discovery.reason.busy'):
+      copy('recipe-discovery.reason.combination')
+    items.push({id:'terms',type:'text',label:offer.status==='ready'?summary(offer.terms):reason},
+      {id:'attempt',label:copy('recipe-discovery.menu.try'),disabled:reason,command:submit})
   }
   function samples(items:Item[],station:string){
     const rows=school.samples(station)
     if(rows.length&&!art.ready()){
-      items.push({id:'load-study',label:loading?t('Loading tools…','Chargement des outils…'):t('Retry','Réessayer'),
-        disabled:loading?t('Loading','Chargement'):undefined,command:load})
+      items.push({id:'load-study',label:loading?copy('recipe-discovery.study.loading-tools'):copy('recipe-discovery.study.retry'),
+        disabled:loading?copy('recipe-discovery.study.loading'):undefined,command:load})
       return
     }
     for(const [i,v] of rows.entries()){
-      items.push({id:'sample-'+i,label:title(c.result(v.def.kind)!,t('en','fr')==='fr')+' '+(i+1),
-        detail:(v.holder?t('Carried','Sur soi'):t('Bench','Établi'))+' · '+v.gross+' g',
+      const product=c.result(v.def.kind)!
+      const name=phrase(ref('recipe-discovery.study.sample',{name:projectName(product,french()),number:i+1}))
+      items.push({id:'sample-'+i,label:name,
+        detail:copy(v.holder?'recipe-discovery.part.carried':'recipe-discovery.part.bench')+
+          ' · '+phrase(ref('recipe-discovery.part.mass',{grams:v.gross})),
         command:()=>{
-          specimen=title(c.result(v.def.kind)!,t('en','fr')==='fr')+' '+(i+1)
+          specimen=name
           const offer=d.study(actor,station,v.id)
           chosen=offer.status==='ready'?offer:undefined
-          message=chosen?'':t('Bring the intact sample into view.','Gardez le objet intact en vue.')
+          message=chosen?'':copy('recipe-discovery.study.sight')
           paint()
         }})
     }
-    if(!rows.length)items.push({id:'none',type:'text',label:t('No accessible intact sample. Keep both hands free.','Aucun objet intact accessible. Libérez les deux mains.')})
+    if(!rows.length)items.push({id:'none',type:'text',label:copy('recipe-discovery.study.empty')})
     if(!chosen)model.reset()
     if(chosen){
       const current=chosen
-      items.push({id:'terms',type:'text',label:specimen+' · '+t('Insulated probe · Power isolated · 2.40 s\nThe sample will be destroyed. All '+current.grams+' g become waste. No parts returned.',
-        'Sonde isolée · Hors tension · 2,40 s\nL’objet sera détruit. '+current.grams+' g de déchets. Aucune pièce récupérée.')},
-        {id:'study',label:t('Take apart this sample','Démonter cet objet'),command:()=>{
+      items.push({id:'terms',type:'text',label:phrase(ref('recipe-discovery.study.terms',
+        {specimen:literal(specimen),seconds:2.4,grams:current.grams}))},
+        {id:'study',label:copy('recipe-discovery.study.confirm'),command:()=>{
           if(current!==chosen||!at?.valid())return
           submitting=true
           try{close()}finally{submitting=false}
           if(current.begin().status!=='started'){
             current.withdraw()
-            ctx.city.notify(original(t('The sample or bench is no longer available.','L’objet ou le poste n’est plus disponible.')))
+            ctx.city.notify(ref('recipe-discovery.study.unavailable'))
           }
         }})
       items.push(...model.show(current.product))
@@ -127,10 +136,12 @@ export function page(ctx:Context,c:Crafting,d:RecipeDiscovery,school:ReturnType<
   function journal(items:Item[]){
     const entries=d.journal(actor)
     for(const [i,e] of entries.entries()){
-      const taught=e.transcript!==c.result(e.product)!.name
-      items.push({id:'note-'+i,type:'text',label:title(c.result(e.product)!,t('en','fr')==='fr')+(taught?'\n'+article(c.result(e.product)!,t('en','fr')==='fr').join('\n'):'')})
+      const product=c.result(e.product)!,fr=french()
+      const name=title(product,fr)
+      const lines=e.transcript!==product.name?article(product,fr):[]
+      items.push({id:'note-'+i,type:'text',label:[name,...lines].join('\n')})
     }
-    if(!entries.length)items.push({id:'none',type:'text',label:t('No designs learned yet.','Aucun modèle appris.')})
+    if(!entries.length)items.push({id:'none',type:'text',label:copy('recipe-discovery.journal.empty')})
   }
   function stamp(station:string){
     return JSON.stringify([document.documentElement.lang,c.nextStart(actor),c.availability(actor,station),
@@ -143,10 +154,10 @@ export function page(ctx:Context,c:Crafting,d:RecipeDiscovery,school:ReturnType<
     if(mode==='samples')samples(items,station)
     else if(mode==='journal')journal(items)
     else parts(items,station)
-    items.push({id:'back',label:t('Back to designs','Retour aux modèles'),feedback:'back',command:previous})
+    items.push({id:'back',label:copy('recipe-discovery.menu.back'),feedback:'back',command:previous})
     signature=stamp(station)
     if(!host?.present({items,text:message,preview:chosen?model.preview(specimen):undefined,
-      title:mode==='samples'?t('Take apart','Démonter'):mode==='journal'?t('Design journal','Carnet de modèles'):t('Try parts','Essayer des pièces'),
+      title:mode==='samples'?copy('recipe-discovery.menu.samples'):mode==='journal'?copy('recipe-discovery.menu.journal'):copy('recipe-discovery.menu.title'),
       localize:()=>root=>{
         panel=root;root.classList.add('discovery-menu')
         root.querySelector('[data-control="terms"]')?.setAttribute('role','status')
@@ -172,9 +183,9 @@ export function page(ctx:Context,c:Crafting,d:RecipeDiscovery,school:ReturnType<
   },leave}
   const remove=workbench.registerPresentation(owner,1,{inspect(_product,enter){
     const open=(tab:typeof mode)=>()=>{mode=tab;enter(subpage)}
-    return [{id:'parts',label:t('Try parts','Essayer des pièces'),command:open('parts')},
-      {id:'samples',label:t('Take apart','Démonter'),command:open('samples')},
-      {id:'journal',label:t('Design journal','Carnet de modèles'),command:open('journal')}]
+    return [{id:'parts',label:copy('recipe-discovery.menu.title'),command:open('parts')},
+      {id:'samples',label:copy('recipe-discovery.menu.samples'),command:open('samples')},
+      {id:'journal',label:copy('recipe-discovery.menu.journal'),command:open('journal')}]
   }})
   ctx.onCleanup(remove)
   function update(dt=0){

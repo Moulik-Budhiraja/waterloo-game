@@ -119,16 +119,52 @@ export function subscribeBody(h:Body,listener:(event:Marker)=>void){
   if(h.released)throw Error('released')
   h.listeners.add(listener);return ()=>h.listeners.delete(listener)
 }
-export function sampleBody(h:Body,time:number){
+function updatePose(h:Body,time:number,includeRoot:boolean){
   if(h.released||!Number.isFinite(time))throw Error('invalid sample')
-  h.model.updateWorldMatrix(true,true)
-  const pose=Object.fromEntries(Object.entries(h.bones).map(([name,b])=>[name,b.matrixWorld.clone()]))
-  pose.Actor=(h.root??h.model).matrixWorld.clone()
+  // A physics commit moves the actor and any props outside the skinned model.
+  const root=includeRoot?h.root:undefined
+  root?.updateWorldMatrix(true,true)
+  if(!root||root!==h.model&&root!==h.model.parent)h.model.updateWorldMatrix(true,true)
+}
+function remember(h:Body,sample:Body['history'][number]){
+  const {time}=sample
   const last=h.history.at(-1)
   if(last&&time<last.time)h.history.length=0
   if(last?.time===time)h.history.pop()
-  h.history.push({time,pose,breath:h.breath??0});if(h.history.length>2)h.history.shift()
+  h.history.push(sample);if(h.history.length>2)h.history.shift()
+}
+export function sampleBody(h:Body,time:number,includeRoot=false){
+  updatePose(h,time,includeRoot)
+  const pose:Pose={}
+  for(const name in h.bones)pose[name]=new Matrix4().copy(h.bones[name].matrixWorld)
+  pose.Actor=new Matrix4().copy((h.root??h.model).matrixWorld)
+  remember(h,{time,pose,breath:h.breath??0})
   return pose
+}
+// Most solved samples expire from the two-frame history before a reader
+// asks for matrices. Save the values once and build an independent, mutable
+// pose on first read, even if a listener keeps the sample past its expiry.
+export function recordPhysics(h:Body,time:number,names:readonly string[]){
+  updatePose(h,time,true)
+  const rows=new Array<number>(names.length*16)
+  for(let i=0;i<names.length;i++){
+    const node=i?h.bones[names[i]]:h.root??h.model
+    const src=node.matrixWorld.elements
+    for(let j=0;j<16;j++)rows[i*16+j]=src[j]
+  }
+  let cached:Pose
+  remember(h,{time,
+    get pose(){
+      if(cached)return cached
+      cached={}
+      for(let i=1;i<names.length;i++)cached[names[i]]=new Matrix4().fromArray(rows,i*16)
+      cached.Actor=new Matrix4().fromArray(rows)
+      return cached
+    },
+    set pose(value:Pose){cached=value},
+    breath:h.breath??0
+  })
+  return rows
 }
 export function readPose(h:Body,time:number){
   const [a,b=a]=h.history

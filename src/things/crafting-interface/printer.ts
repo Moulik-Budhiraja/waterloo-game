@@ -1,5 +1,5 @@
 import type {Crafting} from '../crafting-system/index.ts'
-import type {Words} from './bill.ts'
+import {wordsFor,type Words} from './bill.ts'
 
 export type Printer={
   quote:(actor:string,station:string,route:string)=>{revision:number,cents:number,colour?:number}|undefined
@@ -11,11 +11,13 @@ export function machine(c:Crafting,printer:Printer,station:string,t:Words){
   const job=c.machines(station).find(m=>m.actor==='player')
   if(!job)return
   const printing=family==='3d-printer'
-  const status=job.status==='clearance'?t('Clear the output shelf','Libérez la tablette'):
-    job.status==='paused'?job.reason==='power'?t('Power off','Hors tension'):t('Paused','En pause'):
-    job.status==='setup'?t('Stock deposited','Matière déposée'):printing?t('Printing','Impression'):t('In progress','En cours')
+  const words=wordsFor(t)
+  const status=job.status==='clearance'?words('crafting-interface.reason.output'):
+    job.status==='paused'?job.reason==='power'?words('crafting-interface.reason.power'):words('crafting-interface.printer.paused'):
+    job.status==='setup'?words('crafting-interface.printer.deposited'):
+    printing?words('crafting-interface.printer.active'):words('crafting-interface.printer.progress')
   const part=printing?printer.read(station,'player'):undefined
   const time=job.remaining.toLocaleString(t('en-CA','fr-CA'),{minimumFractionDigits:1,maximumFractionDigits:1})
-  const detail=time+' s'+(part?' · '+part.grams+' g · '+part.complete+'/'+part.total+t(' layers',' couches'):'')
+  const detail=time+' s'+(part?' · '+part.grams+' g · '+part.complete+'/'+part.total+words('crafting-interface.printer.layers'):'')
   return {job,status,detail,signature:JSON.stringify([job.id,job.status,job.reason])}
 }

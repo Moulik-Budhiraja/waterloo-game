@@ -63,7 +63,7 @@ export class Aerial {
     this.paint=async()=>{}
   }
   constructor(data:FlightData,ground:Ground,mobile:boolean,aligned=false,lit=false){
-    const rnd=random(312),blocks=new Batch()
+    const rnd=random(312),blocks=new Batch(true)
     const shadow:{x:number,z:number,r:number}[]=[]
     const stage=flights.get(ground)
     const map=new T.CanvasTexture(document.createElement('canvas'))
@@ -254,6 +254,7 @@ export class Aerial {
     this.scene.background=new T.Color(0x8c997e)
     const land=new T.Mesh(geo,new T.MeshLambertMaterial({map}))
     const skyline=blocks.mesh(surfaced(false),false)
+    blocks.discardVertices()
     this.scene.add(land,trees,skyline,this.sky,this.sun)
     // Share the live coating uniforms, including during a cached flight.
     if(stage)this.prepareSurface=()=>stage.prepare?.()

@@ -3,7 +3,8 @@ import type {Crafting} from '../crafting-system/index.ts'
 import type {Inventory} from '../inventory-and-ownership/index.ts'
 import type {SaveState} from '../save-state/service.ts'
 import type {InteractionArbitration,Offer} from '../interaction-arbitration/index.ts'
-import {caption,original} from '../localized-text-system/controls.ts'
+import {caption} from '../localized-text-system/controls.ts'
+import {literal,ref} from '../localized-text-system/index.ts'
 import {catalogue,placement} from '../makerspace-equipment/sites.ts'
 import {lineDesk,type LineEvent,type Pool,type RecordBook} from './line.ts'
 import {orient} from './index.ts'
@@ -195,13 +196,13 @@ export function venue(ctx:Context,c:Crafting,inv:Inventory,bills:Map<string,Bill
       const t=decode(c.product(receipt.item)?.history?.drawing)
       if(t?.cents){
         const paid=!disabled&&!!owners.get(site)?.settle?.('rpc/'+receipt.item,actor,t.cents,transfer)
-        if(!paid&&actor==='player')ctx.city.notify(fr()?'Paiement refusé':'Payment refused')
+        if(!paid&&actor==='player')ctx.city.notify(ref('crafting-system.printer.refused'))
         return paid
       }
     }
     return transfer()
   }
-  const actor='player',fr=()=>typeof document!=='undefined'&&document.documentElement.lang==='fr-CA'
+  const actor='player'
   ctx.onCleanup(ctx.get<InteractionArbitration>('interaction-arbitration').register({id:'printer-line',
     query(view){
       const offers:Offer[]=[]
@@ -214,10 +215,10 @@ export function venue(ctx:Context,c:Crafting,inv:Inventory,bills:Map<string,Bill
         const selected=held?.route??c.selection(actor,s.id)
         const route=selected??c.list(actor,s.id).flatMap(p=>p.status==='seen'?[]:[p.route]).find(r=>canJoin(actor,s.id,r))
         if(!route||!held&&!canJoin(actor,s.id,route))continue
-        const label=held?(fr()?'Quitter la file':'Withdraw ticket')+' #'+held.number:fr()?'Rejoindre la file':'Join queue'
+        const label=held?ref('crafting-system.printer.withdraw',{number:literal(String(held.number))}):ref('crafting-system.printer.join')
         offers.push({id:s.id,generation:1,slot:'interact',verb:held?'withdraw':'join',intent:'use',kind:'use',
           revision:JSON.stringify([held?.number,route,terms(actor,s.id,route)]),metadata:{route,ticket:held?.number??0},
-          priority:160,context:{owner:'3d-printing',target:s.id},...caption(original(label)),
+          priority:160,context:{owner:'3d-printing',target:s.id},...caption(label),
           space:{base:s.base,aim:s.point,reach:1.2+1e-9,allowance:.45+1e-9,radius:.12}})
       }
       return offers
@@ -234,10 +235,13 @@ export function venue(ctx:Context,c:Crafting,inv:Inventory,bills:Map<string,Bill
     if(held.called&&held.called!==selected)c.select(actor,held.called,held.route)
     selected=held.called??''
     const ticket=desk.line('rpc',held.pool,actor)!.ticket!
-    const text='#'+ticket.number+' · '+(held.pool==='self'?(fr()?'libre-service':'self-service'):(fr()?'personnel':'staff'))+' · '+
-      (ticket.station?'#'+placement(ticket.station)!.ordinal+' · '+ticket.seconds+' s':ticket.ahead+(fr()?' devant':' ahead'))
-    if(last!==text)ctx.city.notify(text)
-    last=text
+    const tag=[ticket.number,held.pool,ticket.station,ticket.station?ticket.seconds:ticket.ahead].join('/')
+    if(last===tag)return
+    const number=literal(String(ticket.number))
+    ctx.city.notify(ticket.station?
+      ref('crafting-system.printer.called',{number,pool:held.pool,station:placement(ticket.station)!.ordinal,seconds:ticket.seconds}):
+      ref('crafting-system.printer.waiting',{number,pool:held.pool,ahead:ticket.ahead}))
+    last=tag
   }
   return {bindVenue,request,withdraw,line,process,terms,settle,change,reconcile,notify,save:desk.save,free:desk.free,
     ticket:(actor:string)=>starting(actor)?undefined:desk.holder(actor)?.number}

@@ -226,7 +226,7 @@ export class Swing {
       const area=silhouette(lobes,v.clone().normalize().applyQuaternion(rotation(b.orientation).invert()))
       const drag=Math.min(60*b.mass,.6*area*speed*(1-unit(e.submerged??0)))
       physics.forceAt(handle,b.position,v.multiplyScalar(-drag).toArray())
-    })
+    },'tick')
     return {handle,transaction,clear:()=>{off();this.dispose()}}
   }
   dispose(){

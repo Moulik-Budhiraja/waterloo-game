@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Vector3,PerspectiveCamera,BufferGeometry,Float32BufferAttribute,Mesh} from 'three'
+import {Box3,Vector3,PerspectiveCamera,BufferGeometry,Float32BufferAttribute,Uint16BufferAttribute,Uint32BufferAttribute,Mesh} from 'three'
 import {Detail,aperture} from './index.ts'
 import {compatible,range,runs,eyePlanes,tile} from './ground.ts'
 
@@ -37,6 +37,44 @@ test('only trim whole clipped runs and reverse on a turn',()=>{
   assert.deepEqual(range(blocks,camera),{start:0,count:768})
   camera.rotation.y=Math.PI;camera.updateMatrixWorld()
   assert.deepEqual(range(blocks,camera),{start:768,count:3})
+})
+test('packed terrain bounds follow every index and respect custom attribute readers',t=>{
+  const check=g=>{
+    const p=g.attributes.position,index=g.index,expected=[]
+    for(let start=0;start<index.count;start+=768){
+      const box=new Box3(),end=Math.min(start+768,index.count)
+      for(let i=start;i<end;i++)box.expandByPoint(new Vector3().fromBufferAttribute(p,index.getX(i)))
+      expected.push({start,end,box:box.expandByScalar(.5)})
+    }
+    assert.deepEqual(runs(g),expected)
+  }
+  for(const Index of [Uint16BufferAttribute,Uint32BufferAttribute]){
+    const n=Index===Uint32BufferAttribute?66001:41
+    const g=new BufferGeometry(),p=new Float32BufferAttribute(Array.from({length:n*3},(_,i)=>Math.sin(i)*1200),3)
+    const index=new Index([...Array.from({length:1536},(_,i)=>i%40),n-1,1,n-1],1)
+    g.setAttribute('position',p);g.setIndex(index)
+    p.setXYZ(n-1,1624.019,-23.98,742.123)
+    check(g)
+    const read=t.mock.method(Vector3.prototype,'fromBufferAttribute')
+    runs(g)
+    assert.equal(read.mock.callCount(),0)
+    read.mock.restore()
+    const xyz=p.array
+    p.getX=i=>xyz[3*i]+10000
+    check(g)
+    delete p.getX
+    index.getX=i=>i%4
+    check(g)
+    delete index.getX
+    const source=index.array
+    let accesses=0
+    Object.defineProperty(index,'array',{get(){accesses++;return source}})
+    check(g)
+    assert.equal(accesses,2*index.count)
+  }
+  const g=new BufferGeometry()
+  g.setAttribute('position',new Uint16BufferAttribute([0,65535,10,22,111,0],3,true))
+  g.setIndex([1,0,1]);check(g)
 })
 test('shared eye planes clip distant tiles only during the eye pass',()=>{
   const camera=new PerspectiveCamera(60,1,.1,100)

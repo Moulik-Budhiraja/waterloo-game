@@ -2,14 +2,110 @@ import {servedComponents} from '../tools/survey/egress.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {plan,phys,where,venues,interior,navigation} from './world.mjs'
+import {MeshBasicMaterial} from 'three'
+import {plan,phys,where,venues,interior,navigation,labels} from './world.mjs'
 import {walk} from './routes.mjs'
 import {Room,storeys} from '../src/room.ts'
-import {buildInterior} from '../src/interiors.ts'
+import {buildInterior,Interiors} from '../src/interiors.ts'
 import {Chase} from '../src/camera.ts'
 import {Walker,Physics} from '../src/physics.ts'
 import {local} from '../src/geo.ts'
 import {northRow,westRow,EAST_FRONT} from '../src/plaza.ts'
+
+test('turning back to a shop can reuse a hidden room briefly without delaying travel or a floor change',()=>{
+  for(const mobile of [false,true]){
+    const fixture=(n=1)=>{
+      const plan={paths:[],at:()=>undefined,blocks:{around:()=>[]}}
+      const rooms=new Interiors({plan},{},mobile),list=[]
+      rooms.unload=r=>{rooms.live.delete(r.l);r.released=true}
+      for(let i=0;i<n;i++){
+        const l={b:{id:800000+i,shop:'Shop'},doors:[{x:100,z:0}]}
+        const r={l,ground:true,level:1,setVisible(value){this.visible=value}}
+        rooms.live.set(l,r)
+        rooms.detailRooms.add(l)
+        list.push(r)
+      }
+      const scan=(elapsed,x=0,snap=false)=>rooms.scan({x,y:0,z:0,elapsed},snap)
+      return {rooms,list,scan}
+    }
+    const {rooms,list,scan}=fixture(16)
+    list[1].l.b={id:382735686,ref:'PSE'}
+    list[1].layers=[list[1]]
+    scan(1)
+    assert.ok(list.every(r=>r.visible))
+    rooms.detailRooms.clear()
+    scan(1.2)
+    assert.equal(rooms.live.size,14)
+    assert.equal(rooms.live.get(list[1].l),list[1])
+    assert.ok([...rooms.live.values()].every(r=>!r.visible))
+    const first=list[0]
+    assert.equal(rooms.load(first.l,1),first)
+    rooms.detailRooms.add(first.l)
+    scan(3.5)
+    assert.equal(first.visible,true)
+    rooms.detailRooms.clear()
+    scan(4.3)
+    assert.deepEqual([...rooms.live.values()],[first])
+    assert.equal(first.visible,false)
+    scan(6.9)
+    assert.equal(rooms.live.size,0)
+    for(const action of ['turn','leave','travel','timeout','other floor','joined']){
+      const {rooms,list:[r],scan}=fixture()
+      r.l.b={id:382735686,ref:'PSE'}
+      r.l.doors[0].x=373.2
+      r.layers=[r]
+      if(action==='other floor')r.level=2
+      scan(1)
+      rooms.detailRooms.clear()
+      if(action==='joined')r.joined={l:{}}
+      scan(action==='timeout'?4.26:3.7,action==='leave'?4:0,action==='travel')
+      if(action==='turn'){
+        assert.equal(r.visible,false)
+        assert.equal(rooms.load(r.l,1),r)
+        rooms.detailRooms.add(r.l)
+        scan(4)
+        assert.equal(r.visible,true)
+      }else assert.equal(r.released,true,action)
+    }
+    for(const action of ['walk','travel','snap while visible','upper floor','connected floors','joined','ordinary building','distant']){
+      const {rooms,list:[r],scan}=fixture()
+      if(action==='upper floor')r.ground=false
+      if(action==='connected floors')r.layers=[r]
+      if(action==='ordinary building')delete r.l.b.shop
+      if(action==='distant')r.l.doors[0].x=150
+      scan(1)
+      if(action==='snap while visible')scan(1.01,0,true)
+      if(action==='joined')r.joined={l:{}}
+      rooms.detailRooms.clear()
+      scan(1.2,action==='walk'?4:0,action==='travel')
+      assert.equal(r.released,true,action)
+    }
+  }
+})
+
+test('shops and campus rooms release temporary columns without losing geometry or retained views',t=>{
+  if(!ArrayBuffer.prototype.resize)return t.skip('Resizable buffers unavailable')
+  for(const name of ['Lazeez Shawarma','HH'])for(const access of ['scan','view','arrays']){
+    let live,copy
+    const rooms=new Interiors(phys,{...labels,material:()=>new MeshBasicMaterial(),lights:{acquire({m}){
+      copy=m.coordinates(0)
+      live=access==='arrays'?{positions:m.positions,normals:m.normals}:m.coordinates(access==='scan'?'scan':undefined)
+      return {ready:Promise.resolve(),release(){}}
+    }}})
+    const r=rooms.load(where(name))
+    const {position,normal}=r.body.attributes
+    if(access==='scan'){
+      assert.equal(live.positions.buffer.byteLength,0)
+      assert.equal(live.normals.buffer.byteLength,0)
+    }
+    assert.ok(copy.positions.length>6144)
+    assert.deepEqual(position.array,new Float32Array(copy.positions))
+    assert.deepEqual(normal.array,new Float32Array(copy.normals))
+    rooms.unload(r)
+    rooms.glass.dispose()
+    if(access!=='scan')for(const key of ['positions','normals'])assert.deepEqual(Array.from(live[key]),Array.from(copy[key]))
+  }
+})
 
 // Some vestibules turn before the end of the 2.2 m clearance probe.
 // Trace each branch in coordinates relative to the sill. Require both

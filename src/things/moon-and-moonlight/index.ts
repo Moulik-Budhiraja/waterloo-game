@@ -1,6 +1,7 @@
 import {freeze,integer} from '../game-clock/calendar.ts'
 import {clamp,dot,point,rgb,unit,type Point,type RGB} from '../sky-and-atmosphere/optics.ts'
-import type {LightingSample,MoonReader} from '../time-of-day-lighting/index.ts'
+import type {LightingSample,MoonReader,TimeOfDayLighting} from '../time-of-day-lighting/index.ts'
+import type {Frame} from '../sky-and-atmosphere/service.ts'
 import type {Ephemeris} from '../sun-moon-ephemeris/index.ts'
 
 type Input=Pick<LightingSample,'point'|'instant'|'sun'|'moonDirection'|'moonPhase'|'cloud'|'environmentRevision'|'skyGeneration'>
@@ -58,6 +59,19 @@ export function reader(orbit:Pick<Ephemeris,'at'>):MoonReader{
     const power=beam(input.illuminated,r,input.moonDirection[1],input.cloud)
     return rgb(i=>power*tint[i])
   }
+}
+// Flight lighting is applied to the scene without replacing the player's
+// publication. Match the disc to that beam before borrowing another view.
+export function viewLight(lighting:TimeOfDayLighting,flight:LightingSample|undefined,
+  frame:Pick<Frame,'instant'|'revision'|'generation'>,p:Point,instant:number){
+  const applied=flight??lighting.current()
+  if(frame.instant!==instant||frame.revision!==applied.environmentRevision)throw Error('Stale lunar frame')
+  if(applied.providers.lunar==='invalid')return
+  const here=applied.point
+  const light=p.x===here.x&&p.y===here.y&&p.z===here.z?applied:lighting.at(p)
+  if(light.instant!==frame.instant||light.environmentRevision!==frame.revision||light.skyGeneration!==frame.generation)
+    throw Error('Stale lunar lighting')
+  return light
 }
 export function publication(orbit:Pick<Ephemeris,'at'>,s:LightingSample,replacement:boolean){
   if(s.providers.lunar==='invalid')throw RangeError('Invalid lunar provider')

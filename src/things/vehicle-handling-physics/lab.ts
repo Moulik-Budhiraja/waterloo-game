@@ -83,7 +83,7 @@ export function install(ctx:Context,fixture:Group){
     service.beforeStep(()=>{
       const t=lab.tick*dt-epoch
       for(const e of entries.values())if(current(e.controls,t)!==current(e.controls,t-dt))service.wake(e.handle)
-    })
+    },'tick')
     service.afterStep(tick=>{
       if(!entries.size&&!coach)return
       if(coach){

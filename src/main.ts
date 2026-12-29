@@ -1,3 +1,14 @@
+import {observerDraw} from './things/third-person-camera/observer.ts'
+import {reflectionMasks} from './things/ground-surfaces/reflections.ts'
+import {clipSurfaces} from './things/level-of-detail/clip.ts'
+import {doorBanks} from './things/level-of-detail/entrances.ts'
+import {depthBatch} from './things/level-of-detail/depth.ts'
+import {bindInstances} from './things/level-of-detail/instances.ts'
+import {bindFurniture} from './things/level-of-detail/furnishings.ts'
+import {fleetViews} from './things/level-of-detail/fleet.ts'
+import {plantViews} from './things/level-of-detail/plants.ts'
+import {shareSceneUniforms} from './scene-uniforms.ts'
+import {walkingShadow} from './walking-shadow.ts'
 import {classifiedsQA} from './things/classifieds-and-marketplace/registry.ts'
 import {labs as timetableLabs} from './things/grt-network-and-timetables/thing.ts'
 import {labs as grtLabs} from './things/grt-bus-fleet/thing.ts'
@@ -19,7 +30,7 @@ import {hosts as vehicleHosts} from './things/vehicle-framework/providers.ts'
 import {catalogueLabs} from './things/vehicle-catalogue/lab.ts'
 import {vehicleAudioLabs} from './things/vehicle-audio/lab.ts'
 import {vehicleLabs} from './things/vehicle-framework/lab.ts'
-import {ambientView} from './things/ambient-light-and-occlusion/view.ts'
+import {ambientView,prepareReflection} from './things/ambient-light-and-occlusion/view.ts'
 import {drawNight} from './things/night-light-rendering/view.ts'
 import {presentations} from './things/night-light-rendering/live.ts'
 import {probes as plateProbes} from './things/room-plates/qa.ts'
@@ -165,7 +176,8 @@ import {Crowd} from './crowd.ts'
 import {Motors,motorModels} from './motors.ts'
 import {addPorcellino} from './porcellino.ts'
 import {CampusProps} from './site.ts'
-import {getModels,Person} from './people.ts'
+import {getModels,humans,Person} from './people.ts'
+import {reflectedPeople,streetReaders} from './vehicle-reflections.ts'
 import {Terrain} from './terrain.ts'
 import {Interiors} from './interiors.ts'
 import {Architecture} from './buildings.ts'
@@ -196,20 +208,14 @@ async function start(){
   scene.background=new T.Color(0xc0d5e3)
   scene.fog=new T.FogExp2(0xb4cbde,.002865)
   const canvas=el<HTMLCanvasElement>('scene')
-  const detailed=new URLSearchParams(location.search).get('quality')==='high'
-  const renderer=new T.WebGLRenderer({canvas,antialias:detailed,powerPreference:'high-performance',alpha:false})
+  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',alpha:false})
+  shareSceneUniforms(renderer)
   const mobile=matchMedia('(pointer:coarse)').matches
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFSoftShadowMap
   const sun=new T.DirectionalLight(0xffefdb,3.36)
   sun.castShadow=true
-  const extent=mobile?28:42
-  sun.shadow.mapSize.setScalar(detailed?(mobile?1536:3072):(mobile?1024:1280))
-  Object.assign(sun.shadow.camera,{left:-extent,right:extent,top:extent,bottom:-extent,near:.5,far:245})
-  sun.shadow.camera.updateProjectionMatrix()
-  // Offset by the shadow filter footprint so sloped pavement does not
-  // self-shadow in repeating bands at grazing angles.
-  sun.shadow.bias=-.00017;sun.shadow.normalBias=3.7*extent/sun.shadow.mapSize.x
+  const {extent,centreShadow}=walkingShadow(sun,mobile)
   const dome=new T.HemisphereLight(0xbedaff,0xf1d9cf,1.52)
   scene.add(dome,sun,sun.target)
   const gfx=new Graphics()
@@ -217,7 +223,7 @@ async function start(){
   const origin=startTarget(places[0],onDuty)
   const [session,models,vehicles,returnAsset]=await Promise.all([
     bootstrap(origin),
-    getModels(),motorModels(),new GLTFLoader().loadAsync(URL_BASE+'exchange.glb'),gfx.load(),loadFountain(),loadLounge(),document.fonts.load('700 44px "Barlow Condensed"'),document.fonts.load('700 15px Inter')
+    getModels(),motorModels(),new GLTFLoader().loadAsync(URL_BASE+'exchange.glb'),gfx.load(renderer),loadFountain(),loadLounge(),document.fonts.load('700 44px "Barlow Condensed"'),document.fonts.load('700 15px Inter')
   ])
   status.textContent=copy('shell.boot.trees')
   const data:Campus=session.campus
@@ -229,7 +235,8 @@ async function start(){
   sessions.set(plan,session)
   const p=new Walker(),phys=new Physics(plan,!!session.local),chase=new Chase(),avatar=new Person(models.student)
   const camera=chase.camera
-  const lens=new Lens(renderer,mobile,gfx.inside,detailed)
+  const lens=new Lens(renderer,mobile,gfx.inside)
+  clipSurfaces(renderer,lens)
   const terrain=new Terrain(data,ground,gfx)
   session.bind(terrain)
   session.onError=terrain.onError=fail
@@ -249,6 +256,13 @@ async function start(){
   lawnPartner(models.street[4])
   const site=new CampusProps(phys,gfx,models.sign,undefined,!!session.local)
   const motors=new Motors(site.cars,vehicles,mobile,ground)
+  bindInstances(renderer,scene,camera,[...fleetViews(motors),...plantViews(woods,grass.mesh)],
+    {sun,streams:fleetViews(motors,true)},motors.sky)
+  bindFurniture(renderer,scene,rooms.group,camera,sun)
+  depthBatch(renderer,scene,camera,gfx.walls,[arch.group,site.group])
+  doorBanks(renderer,scene,camera,arch)
+  const masks=reflectionMasks(renderer,terrain,motors.sky)
+  canvas.addEventListener('webglcontextrestored',()=>{motors.moved=true})
   const silver=silverMirror(plan,camera,mobile,motors.sky.renderTarget.texture,gfx.time,gfx.air)
   if(silver){scene.add(silver);lake(gfx,silver)}
   addPorcellino(site,models.statue,motors.sky.renderTarget.texture)
@@ -280,8 +294,7 @@ async function start(){
   const hud=new Hud(data,travel,toggle,()=>!!controls.activity?.can('menuChoice',{owner:'map'}).allowed,session.mapBlocks)
   if(session.mapBlocks)mapWalls(plan,session.mapBlocks)
   session.mapBlocks=undefined
-  let flightEye:T.Vector3|undefined
-  const skyView=createView(waterloo,p,c=>atmosphere.set(c,p.elapsed,flightEye??p))
+  const skyView=createView(waterloo,p,(c,observer)=>atmosphere.set(c,p.elapsed,observer))
   const closeWeather=conditionsPanel(waterloo,()=>{
     hud.map(p)
     hud.mapEvent?.(el('weather').hidden?'back':'weather')
@@ -360,6 +373,10 @@ async function start(){
   const cycles:Awaited<ReturnType<typeof installCycles>>=await installCycles(scene,p,phys,chase,life,
     ()=>!!controls.activity?.can(cycles?.mounted?'control':'enter',{owner:'transport'}).allowed&&!city.out&&!onDuty&&!drive.car&&!travelling,
     ()=>crowd.selected,city.state,avatar)
+  const reflections=reflectedPeople(motors.sky,scene,humans,cycles.root.children,()=>cycles.mounted?avatar:undefined,
+    mesh=>prepareReflection(city,mesh,lens))
+  const readsStreet=streetReaders(models.statue,silver)
+  let localStreet=false,deferredStreet=false
   cycles.feedback=(...args)=>hud.feedback?.(...args)
   city.workDay=localDay
   city.setMinute=minute=>waterloo.set({...waterloo.choice,minute})
@@ -713,8 +730,7 @@ async function start(){
     lift.sync(w?.label,adjacent,w&&[w.key,w.owner,w.generation,w.revision,w.activity].join(':'),'E',w?.text)
   }
   let resolution=1,direct=false
-  const pixels=detailed?(mobile?1400000:3350000):(mobile?350000:525000)
-  const baseRatio=()=>Math.min(Math.sqrt(pixels/(innerWidth*innerHeight)),devicePixelRatio,mobile?1.6:1.5)
+  const baseRatio=()=>Math.min(Math.sqrt((mobile?1400000:3350000)/(innerWidth*innerHeight)),devicePixelRatio,mobile?1.6:1.5)
   const scaleLimit=()=>renderer.capabilities.maxTextureSize/(Math.max(innerWidth,innerHeight)*baseRatio())
   function resize() {
     if(!innerWidth||!innerHeight){lens.size.set(0,0);return}
@@ -1072,7 +1088,7 @@ async function start(){
     const immediateView=!ridingBike&&!controller?.pending&&(!solving||!drive.car)
     // A level placement can move the feet a whole storey before the rig.
     // Resolve a standing snap after posing, once, against the new head.
-    const placedView=immediateView&&snap&&!life.seat&&!passing&&!!chase.safety.resolver
+    const placedView=immediateView&&snap&&!life.seat&&life.reading?.opened===undefined&&!passing&&!!chase.safety.resolver
     if(immediateView&&!placedView)chase.tick(dt,p,phys,snap,!!life.seat,passing)
     avatar.ambient.value=gfx.inside.value+(1-gfx.inside.value)*gfx.air.person(p.x,p.z)
     cycles.resetPose()
@@ -1080,7 +1096,8 @@ async function start(){
     // Ordinary gait instead consumes this frame's solved motion below.
     // Satchel contact and reversal need the posed wrist before a buffered
     // punch. Reposing after the solver also erases the free-arm carry.
-    const poseAfterSolve=controller?.pending&&!door?.reaching&&!transfer&&crowd.encounters.carrying===undefined
+    // Present and withdraw the order after gait, so both wrists stay in contact.
+    const poseAfterSolve=controller?.pending&&!door?.reaching&&!transfer&&!city.presentingOrder&&crowd.encounters.carrying===undefined
     if(!poseAfterSolve)life.pose(p,avatar,phys,chase)
     if(placedView)chase.tick(dt,p,phys,true,false)
     fleet.handoff()
@@ -1108,7 +1125,10 @@ async function start(){
     if(transfer&&!city.out)avatar.feet.refit(avatar)
     recovery.restore(rooms.active?.activity)
     if(fleet.moving||cabins.pulling?.phase==='enter')avatar.group.visible=false
-    if(!ridingBike)cycles.draw()
+    // Register parked cycles for collision before the walk. Pose
+    // the hand and check the menu after the controller places the player.
+    const cyclesAfterStep=!!controller?.pending&&!ridingBike
+    if(!ridingBike)cycles.draw(cyclesAfterStep)
     pets.open=local.minute>=360&&local.minute<1380
     pets.draw(p)
     if(snap||Math.abs(lastYaw-chase.yaw)>.08||p.elapsed>lastLook+.23||dirty){
@@ -1151,13 +1171,18 @@ async function start(){
       recovery.step(dt,oldX,oldZ)
       sound.tick(p,ground,rooms.active,chase.yaw,snap,sample)
       const pose=controller.presentation()
+      // An open book eases the lens from the chase view to the pages.
+      // Resolve that starting view before posing the reader.
+      const reading=life.reading?.opened!==undefined
+      if(reading)chase.tick(dt,pose,phys,false,!!life.seat,passing)
       if(poseAfterSolve&&!phys.bodies?.falls?.player){
         if(pose!==p)pose.land=Math.max(pose.land,city.boundMelee?.plant()??0)
         life.pose(pose,avatar,phys,chase)
       }
-      chase.tick(dt,pose,phys,false,!!life.seat,passing)
+      if(!reading)chase.tick(dt,pose,phys,false,!!life.seat,passing)
       gfx.sky.position.copy(camera.position)
     }
+    if(cyclesAfterStep)cycles.present()
     if(solving){
       presentCars()
       cabins.update(traffic,p,city,avatar,mobile)
@@ -1190,25 +1215,55 @@ async function start(){
   }
   function render(){
     const eye=prepareSky(gfx,materialGraphics.get(gfx)?.camera??camera)
+    centreShadow(eye)
     gfx.surfaceStage.prepare?.()
-    if(mirror)mirror.visible=false
-    if(atrium)atrium.visible=false
-    transit.group.visible=false
-    if(silver)silver.visible=false
+    const court=!rooms.active&&!!mirror&&camera.position.distanceToSquared(mirror.position)<65**2
+    const hall=!rooms.active&&!!atrium&&camera.position.distanceToSquared(atrium.position)<(mobile?65:138)**2
+    function street(value:boolean){
+      if(mirror)mirror.visible=value&&court
+      if(atrium)atrium.visible=value&&hall
+      transit.group.visible=value
+      if(silver)silver.visible=value&&terrain.group.visible
+    }
+    street(false)
     presentDetail(scene,{arch,woods,terrain,site,grass},renderer)
-    motors.reflect(renderer,scene,gfx.air)
-    if(silver)silver.visible=terrain.group.visible
-    transit.group.visible=true
-    if(atrium)atrium.visible=!rooms.active&&camera.position.distanceToSquared(atrium.position)<(mobile?65:138)**2
-    if(mirror)mirror.visible=!rooms.active&&camera.position.distanceToSquared(mirror.position)<65**2
+    const defer=localStreet&&!motors.moved&&!rooms.active&&!travelling&&!hall&&!court&&
+      !renderer.xr.isPresenting&&eye===camera&&lens.presentation?.primary!==false&&
+      !readsStreet(eye,terrain.group.visible)
+    if(!defer)captureStreet(eye)
+    street(true)
     // The recorder can reuse the player's camera for a second observer.
     // Tree selection stays cached, but cutouts belong only to this draw.
     const reveal=woods.sitter.value,mask=gfx.followMask.lens.value
     const strength=reveal.w,scale=mask.w
     if(lens.presentation?.primary===false){reveal.w=0;mask.w=0}
     try{
-      ambientView(city,scene,lens,eye,()=>drawGround(terrain,eye,()=>lens.draw(renderer,scene,eye),ground.surfaces?.full))
+      const drawView=()=>ambientView(city,scene,lens,eye,local=>{
+        localStreet=!!local
+        if(defer){
+          if(local)deferredStreet=true
+          else{
+            // The binding can fail or be suspended between two draws.
+            motors.moved=true
+            street(false)
+            try{captureStreet(eye)}finally{street(true)}
+          }
+        }
+        drawGround(terrain,eye,()=>lens.draw(renderer,scene,eye),ground.surfaces?.full)
+      })
+      if(lens.presentation?.primary===false)observerDraw(avatar,chase,drawView)
+      else drawView()
     }finally{reveal.w=strength;mask.w=scale}
+  }
+  function captureStreet(eye:T.PerspectiveCamera){
+    // Rebuild the whole backdrop before a flight or on loss of local
+    // lighting. Otherwise compare sky and poses with the last capture.
+    if(deferredStreet&&(travelling||!localStreet))motors.moved=true
+    motors.reflect(renderer,scene,gfx.air,draw=>{
+      prepareReflection(city,scene,lens)
+      masks.capture(eye,draw,!(travelling&&deferredStreet))
+    },reflections)
+    deferredStreet=false
   }
   async function go(x:number,z:number,yaw:number,pitch=.18,pin=false,token?:string){
     const a=controls.activity
@@ -1311,14 +1366,17 @@ async function start(){
       const arrive=async()=>{if(a!==controls.activity||token&&a.read().action?.token!==token)return
         arrived=await go(q.x,q.z,q.yaw,q.pitch,i===-1,token)}
       if(document.body.classList.contains('ready')&&!reduced()&&!direct){
+        // The aerial pass draws other camera angles without calling render.
+        if(deferredStreet)render()
         const destination=session.world.prepare(q,'flight')
         const loaded=destination.staged.then(()=>({ok:true as const}),error=>({ok:false as const,error}))
         const start={x:p.x,y:p.y,z:p.z,yaw:chase.yaw}
-        let aerial:Aerial|undefined
+        let aerial:Aerial|undefined,releaseImages:(()=>void)|undefined
         let exposure:ReturnType<NonNullable<Lens['exposure']>['travel']>
         try{
           aerial=await Aerial.stream(camera,start,q,!!rooms.active,ground,mobile,session.aerial.bind(session),!!atmosphere.lighting)
           flight.signal.throwIfAborted()
+          releaseImages=session.prepareLanding(q,flight.signal)
           exposure=lens.enabled?lens.exposure?.travel(camera,flight.signal):undefined
           await aerial.fly(renderer,camera,start,q,gfx.air.twilight.value,!!rooms.active,
             ()=>{
@@ -1352,20 +1410,17 @@ async function start(){
               // Keep the overhead frame on screen while the ground view warms.
               if(arrived){
                 update(0,true)
-                const target=renderer.getRenderTarget()
                 prepareSky(gfx,camera)
                 presentDetail(scene,{arch,woods,terrain,site,grass},renderer)
-                renderer.setRenderTarget(lens.screen)
-                try{ambientView(city,scene,lens,camera,()=>renderer.render(scene,camera),atmosphere.lighting?.flight())}finally{renderer.setRenderTarget(target)}
-                await renderer.compileAsync(scene,camera)
+                await lens.warmLanding(renderer,scene,camera,()=>
+                  ambientView(city,scene,lens,camera,()=>renderer.render(scene,camera),atmosphere.lighting?.flight()))
               }
             },radius=>{
               site.railFlight={from:[start.x,start.z],to:[q.x,q.z],radius}
               site.updateCells(start.x,start.z)
             },light=>{
               if(!current())return
-              flightEye=camera.position
-              try{skyView.draw(flightEye)}finally{flightEye=undefined}
+              skyView.draw(camera.position)
               prepareSky(gfx,camera,true)
               if(!atmosphere.lighting?.flight())light.position.copy(sun.position).sub(sun.target.position)
               if(aerialSky(gfx))document.body.style.setProperty('--haze',gfx.air.lowSky.value.getStyle())
@@ -1385,6 +1440,7 @@ async function start(){
               return !!draw
             },flight.signal,skyQA(gfx)?.record.flight,exposure)
         }finally{
+          releaseImages?.()
           exposure?.finish(arrived)
           destination.cancel();aerial?.dispose();if(current()||!journey)skyView.draw()
         }

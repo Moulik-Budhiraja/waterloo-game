@@ -6,6 +6,18 @@ import {controllerTests} from '../../../src/things/player-controller/thing.ts'
 import {adapter,catalog,schedule} from './cases.mjs'
 import {compare,diagnose,readCourseFailure} from './compare.mjs'
 import {auditPath} from './path.mjs'
+import {normalized} from './evidence.mjs'
+
+test('lighting keeps all captured state and accepts only complete legacy wall times',()=>{
+  const lighting='ambient-light-and-occlusion'
+  const sample=extra=>({observations:{[lighting]:{pending:false,generation:2,failure:'',...extra}}})
+  const timers={started:0,cost:5,stages:{near:4,far:5}}
+  assert.deepEqual(normalized(sample()),sample())
+  assert.deepEqual(normalized(sample(timers)),sample())
+  assert.deepEqual(normalized(sample({...timers,pending:true})),sample({pending:true}))
+  for(const broken of [{started:0},{...timers,cost:null},{...timers,stages:[]},{...timers,stages:{near:NaN}}])
+    assert.throws(()=>normalized(sample(broken)),/timing/)
+})
 
 test('the four versioned control streams cannot silently lose a direction or a condition',()=>{
   const [up,down,clear,rain]=catalog()
@@ -99,7 +111,8 @@ test('cancel at rest, reject stale clock, then deliver the previous callback dur
     canStand:()=>({clear:true}),onMotion:fn=>{listeners.add(fn);return ()=>listeners.delete(fn)}
   }
   const player={x:origin[0],y:origin[1],z:origin[2],heading:c.pose[2]}
-  const lab={active:true,controller:motion,shoes:()=>[],reset:async()=>origin,clear(){}}
+  const profiles=[]
+  const lab={active:true,controller:motion,legacyGaits:on=>profiles.push(on),shoes:()=>[],reset:async()=>origin,clear(){}}
   controllerTests.set(player,lab)
   const ctx={id:adapter,signal:controller.signal,onCleanup:f=>clean.push(f),get:()=>motion,
     controls:{keys,clear:()=>keys.clear(),activity:{read:()=>({body:'idle',restraint:'free'})}},
@@ -136,6 +149,7 @@ test('cancel at rest, reject stale clock, then deliver the previous callback dur
     keys.add('KeyW')
     api.dispose();api.dispose()
     assert.equal(keys.size+listeners.size,0)
+    assert.deepEqual(profiles,[true,false,true,false])
   }finally{
     for(const fn of clean.reverse())fn()
     controllerTests.delete(player)

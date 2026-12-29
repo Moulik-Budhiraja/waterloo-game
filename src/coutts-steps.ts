@@ -30,7 +30,7 @@ type Knot=readonly [number,number]
 const follow=(line:readonly Knot[],u:number)=>{
   let i=1
   while(i<line.length-1&&u>line[i][0])i++
-  const [a,h]=line[i-1],[b,k]=line[i],t=Math.max(0,Math.min(1,(u-a)/(b-a)))
+  const a=line[i-1][0],h=line[i-1][1],b=line[i][0],k=line[i][1],t=Math.max(0,Math.min(1,(u-a)/(b-a)))
   return h+(k-h)*t
 }
 export const landings=flights.reduce<number[]>((h,[,,n])=>[...h,h.at(-1)!-riser*n],[high])

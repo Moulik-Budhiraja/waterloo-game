@@ -4,6 +4,7 @@ import {Air} from '../src/horizon.ts'
 import {registry} from '../src/things/night-light-rendering/index.ts'
 import {attenuation,colour,legacyPower,overhead,source,transmit,resolve} from '../src/things/night-light-rendering/photometry.ts'
 import {pack,page} from '../src/things/night-light-rendering/field.ts'
+import {lamp} from '../src/things/wet-reflections-at-night/kernel.ts'
 import {MeshStandardMaterial} from 'three'
 import {bindMaterials,receiver,uniforms} from '../src/things/night-light-rendering/material.ts'
 
@@ -58,6 +59,32 @@ test('transaction rejects malformed, duplicate, nonfinite and stale records befo
   assert(Object.isFrozen(before.sources[0].position)&&Object.isFrozen(before.sources[0].tint))
   owner.patch(2,[],['missing'])
   assert.equal(service.current(),before)
+})
+test('point probes use the last committed survey across replacements, cell edges and rejected stages',()=>{
+  let reject=false
+  const {service}=registry({stage:()=>()=>{
+    if(reject){
+      assert.ok(service.at(p).lux>0)
+      throw Error('reject')
+    }
+  }})
+  const owner=service.register('street')
+  const lamp=(id,x,z,rangeM=16)=>({...point,id,key:id,rangeM,position:{x,y:4,z}})
+  owner.replace(1,[lamp('a',64,48)])
+  owner.replace(2,[lamp('b',-64,-48)])
+  owner.replace(3,[lamp('c',0,0),lamp('edge',-16.5,16.5),lamp('far',1e11,1e11),lamp('wide',16,16,300)])
+  const samples=[p,{x:-16,y:0,z:15.9},{x:-16.1,y:0,z:16},{x:1e11,y:0,z:1e11}]
+  const compare=()=>{
+    for(const q of samples)assert.deepEqual(service.at(q),resolve(service.current().sources,q))
+  }
+  compare()
+  reject=true
+  assert.throws(()=>owner.replace(4,[]),/reject/)
+  compare()
+  reject=false
+  owner.replace(4,[])
+  compare()
+  near(service.at(p).lux,0)
 })
 test('clock changes, observer order, override disposal, restart and failed staging',()=>{
   const order=[]
@@ -213,6 +240,41 @@ test('road, rail and weather use the active route pose without a near mesh or ra
   beams.mesh.geometry.dispose();beams.mesh.material.dispose()
 })
 
+test('the street lamp count follows fixture edits, moving owners, overrides and twilight',()=>{
+  const host=registry(),{service}=host
+  const check=n=>{
+    const {revision,instant,twilight,sources}=service.current()
+    const summary=service.streetLamps()
+    assert(Object.isFrozen(summary))
+    assert.deepEqual(summary,{revision,instant,twilight,sources:sources.filter(lamp).length})
+    assert.equal(summary.sources,n)
+    return summary
+  }
+  const street={...point,face:'lamp'}
+  const moving=(id,face)=>source('motion',{...point,id,key:id,face,inferred:true},1)
+  const owner=service.register('lamps')
+  check(0)
+  owner.replace(0,[street])
+  const saved=check(1)
+  host.motion([moving('a','lamp'),moving('b','head')])
+  check(2)
+  host.project({instant:1234,twilight:.25})
+  check(2)
+  host.motion([moving('a','head'),moving('b','head')])
+  check(1)
+  host.motion([moving('a','lamp'),moving('b','lamp')])
+  check(3)
+  owner.patch(1,[{...point,id:'override',key:'b'}],[])
+  check(2)
+  owner.dispose()
+  check(2)
+  host.motion([])
+  check(0)
+  assert.equal(saved.sources,1)
+  host.stop()
+  assert.throws(()=>service.streetLamps())
+})
+
 test('motion index and GPU stage retire both previous footprints, explicit suppression survives repair and disposal',()=>{
   let submitted=[]
   const host=registry({stageMotion:s=>()=>{submitted=s}})
@@ -262,7 +324,10 @@ test('room fixtures, a sign, rotated bay and junction lenses retain actual local
   for(const [sec,value] of [[0,0],[27.5,1],[31,2],[66,0],[-1,2]]){
     const test=[0,1,2].map(code=>signalOn({phase:0,code},sec,[]))
     assert.deepEqual(test,[0,1,2].map(i=>i===value))
-    assert(signalOn({phase:0,code:5},sec,[1]))
+    for(const slot of [-1,0,1,2,NaN]){
+      const lit=[4,5,6].map(code=>signalOn({phase:0,code},sec,new Float32Array([slot])))
+      assert.deepEqual(lit,slot>=0?[0,1,2].map(i=>i===slot):test)
+    }
   }
   mesh.geometry.dispose();mesh.material.dispose()
 })
@@ -338,8 +403,50 @@ import {Scene} from 'three'
 import {Bounds} from '../src/physics.ts'
 import {lightPages} from '../src/things/night-light-rendering/pages.ts'
 import {renderBinding} from '../src/things/night-light-rendering/renderer.ts'
-import {Neighbourhoods,glowStride} from '../src/things/night-light-rendering/field.ts'
+import {MotionBuffers,Neighbourhoods,glowStride} from '../src/things/night-light-rendering/field.ts'
 import {consumers} from '../tools/things/night-light-rendering/city.mjs'
+
+test('consecutive surveys verify ordered wall memberships and reread shape, glass and group changes',()=>{
+  const walls=new Bounds(),headers=new Bounds(),outdoor=new Bounds()
+  const physics={walls,headers,outdoor}
+  const a=walls.line([-4,2],[4,2],.1,0,7,true,{b:{id:8}})
+  const b=walls.line([-4,3],[4,3],.08,0,6)
+  const lamp=source('test',point,1),current=new Optics(),panes=new Map()
+  const compare=()=>{
+    const run=optics=>{
+      optics.reset(panes,[])
+      return pack([lamp],physics,undefined,optics)
+    }
+    const reused=run(current)
+    assert.deepEqual(reused,run(new Optics()))
+    return reused
+  }
+  assert.equal(compare().links,2)
+  assert.equal(compare().links,2)
+  panes.set(8,[{a:[-1,2],b:[1,2],base:1,top:3}])
+  const glass=compare()
+  panes.get(8)[0].top=4
+  assert.notDeepEqual(compare().data,glass.data)
+  a.base=20
+  assert.equal(compare().links,1)
+  a.base=0
+  for(const row of walls.grid.cells.values())row.reverse()
+  assert.equal(compare().links,2)
+  walls.grid.cells.clear()
+  walls.grid.cells.set(0,[a,b,b])
+  assert.equal(compare().links,2)
+  walls.grid.cells.set(0,[a,b])
+  headers.grid.cells.set(0,[b])
+  assert.equal(compare().links,3)
+  const c={...b,base:40}
+  headers.grid.cells.get(0)[0]=c
+  assert.equal(compare().links,2)
+  headers.grid.size=5
+  headers.grid.cells.set(0,[a])
+  assert.equal(compare().links,3)
+  walls.grid.cells.clear()
+  assert.equal(compare().links,1)
+})
 
 test('tickets keep the last published footprints across a seam and revoke abandoned generations',()=>{
   let provider,removed=0
@@ -396,6 +503,125 @@ test('a failed flight view leaves the street attached, releases the borrowed nod
   assert.equal(street.children.length,0)
   binding.resume()
   assert.equal(binding.stats().points,1)
+  binding.suspend()
+})
+
+test('only committed lamp ranges can exclude a surface from the daylight and traffic searches',()=>{
+  const physics={walls:new Bounds(),headers:new Bounds(),outdoor:new Bounds()}
+  const focus={x:10,z:-2},binding=renderBinding(new Scene(),physics,{initTexture(){},properties:{get:()=>({})}},focus)
+  const clear=binding.values.nightClear.value
+  const light=(x,fields={})=>source('town',{...point,id:String(x),gate:'owner',position:{x,y:4,z:-2},...fields},1)
+  const within=(q,d)=>assert(q<d*d&&q>(d-.1)**2)
+  binding.stage([light(10,{gate:'automatic'}),light(42,{face:'lamp'}),light(12,{enabled:false})])()
+  binding.stageMotion([light(50)])()
+  assert.deepEqual([clear.x,clear.y],[10,-2])
+  within(clear.z,8) // wet pavement can reflect a head beyond its nominal range
+  within(clear.w,24)
+  const near=binding.stageMotion([light(14)]),far=binding.stageMotion([light(81)])
+  within(clear.w,24)
+  far()
+  within(clear.z,8)
+  within(clear.w,55)
+  near()
+  assert.equal(clear.z,0)
+  assert.equal(clear.w,0)
+  focus.x=42
+  binding.stageMotion([light(81)])()
+  assert.equal(clear.x,10)
+  within(clear.w,55)
+  binding.stage([light(47)])()
+  assert.equal(clear.x,42)
+  assert.equal(clear.z,0)
+  within(clear.w,23)
+  binding.resume()
+  const restore=binding.control()
+  binding.stageMotion([light(42,{gate:'automatic'})])()
+  within(clear.w,23)
+  restore()
+  assert.equal(clear.w,0)
+  binding.suspend()
+})
+
+test('replacing a light page retains the moving tail and the last complete restoration copy',()=>{
+  const physics={walls:new Bounds(),headers:new Bounds(),outdoor:new Bounds()}
+  const binding=renderBinding(new Scene(),physics,{initTexture(){}})
+  const fixed=source('street',point,1)
+  const moving=source('car',{...point,position:{x:33,y:2,z:40}},1)
+  const page=()=>binding.values.nightData.value.image.data
+  binding.stage([fixed])()
+  binding.stageMotion([moving])()
+  const prior=page(),expected=prior.slice()
+  for(let i=0;i<3;i++){
+    const commit=binding.stage([fixed])
+    assert.deepEqual(page(),expected)
+    commit()
+    assert.deepEqual(page(),expected)
+  }
+  if(ArrayBuffer.prototype.transfer)assert.equal(prior.byteLength,0)
+  binding.resume()
+  binding.suspend()
+  binding.resume()
+  assert.deepEqual(page(),expected)
+  binding.suspend()
+})
+
+test('only released halo storage can back a later pose, including after shrinking to zero',()=>{
+  const scratch=new MotionBuffers()
+  const rows=Array.from({length:5},(_,i)=>source('car',{...point,id:String(i),position:{x:i,y:3,z:4}},1))
+  const stage=list=>pack(list,undefined,[],undefined,undefined,scratch)
+  const initial=stage(rows)
+  scratch.spareGlows=initial.glows
+  const hidden=stage([])
+  assert.equal(hidden.glows.buffer,initial.glows.buffer)
+  assert.equal(hidden.glows.length,0)
+  scratch.spareGlows=hidden.glows
+  const pending=stage(rows.slice(2))
+  assert.equal(pending.glows.buffer,initial.glows.buffer)
+  assert.equal(pending.glows.length,3*glowStride)
+  const next=stage(rows.slice(0,2))
+  assert.notEqual(next.glows.buffer,pending.glows.buffer)
+  assert.deepEqual(pending.glows,pack(rows.slice(2)).glows)
+  scratch.spareGlows=next.glows
+  assert.deepEqual(stage(rows).glows,pack(rows).glows)
+})
+
+test('staged moving lenses keep the displayed pose and never dirty their zero fog weights',()=>{
+  const street=new Scene(),physics={walls:new Bounds(),headers:new Bounds(),outdoor:new Bounds()}
+  const binding=renderBinding(street,physics,{initTexture(){},properties:{get:()=>({})}})
+  binding.stage([])()
+  binding.resume()
+  const lenses=xs=>xs.map(x=>source('car',{...point,id:String(x),position:{x,y:3,z:4}},1))
+  const stage=xs=>binding.stageMotion(lenses(xs))
+  const batch=street.children.at(-1)
+  function read(xs){
+    const g=batch.geometry,values=g.getAttribute('position').data.array
+    assert.equal(g.drawRange.count,xs.length)
+    assert.deepEqual(values.subarray(0,xs.length*glowStride),pack(lenses(xs)).glows)
+    const fog=g.getAttribute('fogHalo')
+    assert.ok(fog.array.every(v=>v===0))
+    return fog
+  }
+  stage([1,2,3])()
+  const fog=read([1,2,3]),version=fog.version
+  stage([4,5])()
+  const first=stage([6]),second=stage([7,8,9])
+  read([4,5])
+  second()
+  read([7,8,9])
+  first()
+  read([6])
+  assert.equal(fog.version,version)
+  stage([])()
+  assert.equal(read([]),fog)
+  stage([10,11,12,13])()
+  assert.notEqual(read([10,11,12,13]),fog)
+  const restore=binding.control()
+  stage([14,15])()
+  read([10,11,12,13])
+  restore()
+  binding.suspend()
+  binding.resume()
+  read([14,15])
   binding.suspend()
 })
 
@@ -479,4 +705,49 @@ test('a long facade keeps the original opening extents on both sides of a row bo
     assert(indices.some(j=>data[j]===Math.fround(aperture.left)&&data[j+1]===aperture.right&&
       data[j+2]===1&&data[j+3]===3))
   }
+})
+
+test('unchanged signal runs rebind wall links, moving cells and offsets after a source edit',()=>{
+  const physics={walls:new Bounds(),headers:new Bounds(),outdoor:new Bounds()}
+  const wall=physics.walls.line([-2,1],[2,1],.1,0,7)
+  const optics=new Optics(),cache=new Neighbourhoods(),buffers=new MotionBuffers()
+  const make=(i,options={})=>source('motion',{...point,id:'s'+i,key:'s'+i,face:'signal',
+    position:{x:i%8,y:3,z:0},rangeM:4,enabled:i%3===0,...options},1)
+  const lights=Array.from({length:72},(_,i)=>make(i))
+  const panel=source('room',{...point,kind:'rectangle',axis:down,up:{x:1,y:0,z:0},width:4,height:2},1)
+  const check=(prefix=[],extra=[])=>{
+    const rows=[...prefix,...lights,...extra]
+    const field=pack(rows,physics,[],optics,cache,buffers)
+    const fresh=pack(rows,physics,[],optics,new Neighbourhoods())
+    assert.equal(field.links,fresh.links)
+    assert.ok(Buffer.from(field.data.buffer).equals(Buffer.from(fresh.data.buffer)))
+    assert.deepEqual(field,fresh)
+    return field
+  }
+  const original=check([panel]),run=buffers.signals
+  assert.ok(run)
+  const before=original.data.slice()
+  assert.ok(check().links>0)
+  wall.base=12
+  assert.equal(check().links,0)
+  wall.base=0
+  const far=make(300,{position:{x:-5000,y:4,z:-800}})
+  check([far,panel],[make(303)])
+  assert.equal(buffers.signals,run)
+  lights[33]=make(33,{enabled:false})
+  lights[34]=make(34,{enabled:true,dimmer:.5,gate:'automatic'})
+  check([panel])
+  assert.notEqual(buffers.signals,run)
+  check([panel])
+  assert.deepEqual(original.data,before)
+  const begin=cache.begin.bind(cache)
+  cache.begin=()=>{begin();lights[21]=make(21,{dimmer:.5})}
+  check()
+  assert.equal(buffers.signals,undefined)
+  delete cache.begin
+  lights[12]={...lights[12]}
+  check()
+  assert.equal(buffers.signals,undefined)
+  lights[12].dimmer=0
+  check()
 })

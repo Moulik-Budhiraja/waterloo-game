@@ -4,7 +4,7 @@ import {createCrafting} from '../crafting-system/index.ts'
 import {createInventory,itemId,key} from '../inventory-and-ownership/index.ts'
 import {bin} from '../inventory-and-ownership/graph.ts'
 import {catalogue,publications} from './index.ts'
-import {bill} from './bill.ts'
+import {bill,reason} from './bill.ts'
 import {createMaterials} from '../crafting-materials/index.ts'
 
 const actor='player',id='work',unit=itemId(id,id),place={anchor:id,city:'waterloo',room:'E5',level:1}
@@ -33,7 +33,7 @@ function setup({x=1.5,y=.75,level=1,glass,owner=actor}={}){
   const pins=new Map()
   const list=(filter='')=>catalogue(c,id,filter,'Unidentified design',pins)
   const preview=()=>list()[0].methods.find(p=>p.route===route)
-  const show=()=>bill(c,materials.service,id,preview(),pins.get(route)??{},'led-strip',words,[])
+  const show=(language=words)=>bill(c,materials.service,id,preview(),pins.get(route)??{},'led-strip',language,[])
   return {c,inventory,state,run,list,preview,show,pins,led,battery}
 }
 for(const [options,expected] of [
@@ -49,6 +49,26 @@ for(const [options,expected] of [
     assert.match(text,/Carried/)
     if(expected){assert.match(text,/broken monitor/i);assert.doesNotMatch(text,/45\/100|160 g waste/)}
     else{assert.match(text,/Nearby/);assert.match(text,/45\/100/);assert.match(text,/160 g waste/)}
+  }finally{run.dispose()}
+})
+
+test('French workbench labels preserve the same bill, stock controls and selected parts',()=>{
+  const {show,preview,run}=setup(),fr=(_,french)=>french
+  try{
+    const original=preview().plan,en=show(),translated=show(fr)
+    const text=translated.items.map(i=>i.label).join('\n')
+    assert.match(text,/Sur soi/)
+    assert.match(text,/À proximité/)
+    assert.match(text,/160 g de déchets/)
+    assert.match(text,/Automatique/)
+    assert.match(text,/Tablette de sortie/)
+    assert.equal(reason('stale',fr),'Vérifiez les changements.')
+    assert.equal(reason(undefined,fr),'Prêt')
+    assert.equal(reason('provider-status',fr),'provider status')
+    assert.deepEqual(translated.items.map(i=>i.id),en.items.map(i=>i.id))
+    assert.deepEqual([...translated.actions.keys()],[...en.actions.keys()])
+    assert.deepEqual(preview().plan,original)
+    assert.equal(show().signature,en.signature)
   }finally{run.dispose()}
 })
 

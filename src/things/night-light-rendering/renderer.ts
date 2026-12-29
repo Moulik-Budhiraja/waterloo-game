@@ -1,9 +1,11 @@
+import {uploadRows} from '../../texture-rows.ts'
 import * as T from 'three'
 import {halos,headsFor} from '../fog-and-mist/halos.ts'
 import type {Physics} from '../../physics.ts'
 import {bind,scope} from '../performance-budget/index.ts'
 import {Optics,type Obstacle} from './occlusion.ts'
-import {Neighbourhoods,pack,width,glowStride,type Field} from './field.ts'
+import {coarse,MotionBuffers,motionRows,Neighbourhoods,pack,width,glowStride,type Field} from './field.ts'
+import type {Focus} from './cells.ts'
 import {uniforms} from './material.ts'
 import {requireLight,type Source} from './photometry.ts'
 
@@ -95,9 +97,30 @@ function glow(values:ReturnType<typeof uniforms>){
   return points
 }
 
-export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRenderer){
-  const optics=new Optics(),neighbours=new Neighbourhoods()
+// Use the same packed origins, power and squared ranges as the shader.
+// A dark lens can still be nearest for a sign or a brake light. Only
+// skip surface illumination, leaving lens selection and blockers intact.
+function clearRadius(field:Field|undefined,x:number,z:number,day:boolean){
+  let radius=512
+  if(!field)return radius*radius
+  const {samples,data}=field
+  for(let i=0;i<16*samples;i+=16){
+    const power=data[i+7]
+    if(power===0||day&&power>0)continue
+    const a=data[i]-x,b=data[i+2]-z
+    const range=Math.sqrt(data[i+3])
+    const r=data[i+13]<0?Math.max(24,range):range
+    // Leave room for arithmetic on both sides of the range test.
+    radius=Math.min(radius,Math.sqrt(a*a+b*b)-r-.025-r*.00001)
+    if(!(radius>0))return 0
+  }
+  return radius*radius
+}
+
+export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRenderer,focus?:Focus){
+  const optics=new Optics(),neighbours=new Neighbourhoods(),buffers=new MotionBuffers()
   const values=uniforms(),points=glow(values),moving=glow(values)
+  let dayRadius=0
   let dynamic:Field|undefined,obstacles:readonly Obstacle[]=[]
   let field:Field|undefined,version=0,peak=0,control=false,active=false
   function present(){
@@ -108,43 +131,62 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
   }
   // The built-material shader already uses all 16 fragment samplers on
   // WebGL 2. Append the moving page and upload only that sub-rectangle.
-  const dest=new T.Vector2(),upload=new T.DataTexture(null,1,1,T.RGBAFormat,T.FloatType)
-  let packed=new Float32Array(0)
+  let packed:Float32Array<ArrayBuffer>=new Float32Array(0)
   function publish(mobile:boolean){
     if(!field)return
-    const height=field.height,used=dynamic?.height??0
+    if(dynamic&&field.baseHeight+dynamic.height>16384)coarse(dynamic)
+    const used=dynamic?.height??0
+    if(field.height+used>16384)coarse(field)
+    const height=field.height
     const old=values.nightData.value
-    if(!mobile||!old||height+used>old.image.height){
-      const rows=height+Math.min(16384-height,Math.ceil(used/64)*64)
-      packed=new Float32Array(width*rows*4)
-      packed.set(field.data)
+    const retired=packed.buffer
+    const replace=!mobile||!old||height!==values.motionOffset.value||height+used>old.image.height
+    if(replace){
+      const rows=Math.min(16384,height+motionRows(used))
+      const length=width*rows*4
+      const stage=field.data.buffer
+      if(!field.data.byteOffset&&field.data.buffer.byteLength===length*4){
+        packed=new Float32Array(field.data.buffer)
+      }else{
+        packed=new Float32Array(length)
+        packed.set(field.data)
+      }
       if(dynamic)packed.set(dynamic.data,field.data.length)
       // Keep a single CPU backing store for the immutable page and the
       // restoration copy. A moving upload never overwrites its prefix.
       field.data=packed.subarray(0,field.data.length)
       values.motionOffset.value=height
       values.nightData.value=texture({...field,height:rows,data:packed})
-      old?.dispose()
+      bind(id,values.nightData.value,'pools')
+      if(stage!==retired&&stage!==packed.buffer)stage.transfer?.(0)
     }else if(dynamic){
       packed.set(dynamic.data,field.data.length)
-      if(active&&!control){
-        upload.image={data:dynamic.data,width,height:used}
-        renderer.copyTextureToTexture(upload,old,null,dest.set(0,height))
-      }else old.needsUpdate=true
+      if(active&&!control)uploadRows(renderer,old,height,height+used)
+      else old.needsUpdate=true
     }
+    if(dynamic){
+      if(mobile&&!dynamic.data.byteOffset&&dynamic.data.buffer!==packed.buffer)buffers.spare=dynamic.data
+      dynamic.data=packed.subarray(field.data.length,field.data.length+dynamic.data.length)
+    }
+    // A region change can publish several pages before the next GC. Both
+    // views must point to the new page before retiring the previous one.
+    // Suspension alone still needs the full page for context restoration.
+    if(retired!==packed.buffer&&retired.byteLength)retired.transfer?.(0)
+    return replace?old:undefined
   }
   // The meter replays the clock while simulation and CPU readers stay live.
   // Coalesce changed rows for the restorer without packing or uploading them.
   let pendingStatic:readonly Source[]|undefined,pendingMotion:readonly Source[]|undefined
-  function stageBatch(sources:readonly Source[],mobile:boolean){
+  function stageBatch(sources:readonly Source[],mobile:boolean):()=>void{
     if(control)return ()=>{
       if(mobile)pendingMotion=sources
       else pendingStatic=sources
     }
     if(!mobile)neighbours.clear()
-    const next=scope(id,'index',()=>pack(sources,physics,mobile?obstacles:undefined,optics,mobile?neighbours:undefined))
+    const next=scope(id,'index',()=>mobile?pack(sources,physics,obstacles,optics,neighbours,buffers):
+      pack(sources,physics,undefined,optics,undefined,undefined,focus,dynamic?.height))
     const target=mobile?moving:points
-    requireLight(next.height+((mobile?field:dynamic)?.height??0)<=16384)
+    requireLight(next.baseHeight+((mobile?field:dynamic)?.baseHeight??0)<=16384)
     return ()=>{
       if(mobile){
         values.motionGrid.value.fromArray(next.grid)
@@ -157,27 +199,54 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
         values.nightHeaders.value=next.headers
         field=next
       }
-      publish(mobile)
+      if(focus){
+        const v=values.nightClear.value
+        if(!mobile){
+          v.x=Math.fround(focus.x);v.y=Math.fround(focus.z)
+          dayRadius=clearRadius(field,v.x,v.y,true)
+        }
+        v.w=clearRadius(dynamic,v.x,v.y,false)
+        v.z=Math.min(v.w,dayRadius)
+      }
+      const retiredPage=publish(mobile)
+      let retiredGeometry:T.BufferGeometry|undefined
       const previous=target.geometry.getAttribute('position')
       if(previous instanceof T.InterleavedBufferAttribute&&previous.data.array.length>=next.glows.length){
-        previous.data.array.set(next.glows)
+        const visible=previous.data.array
+        visible.set(next.glows)
         previous.data.needsUpdate=true
+        // Point the committed field at the geometry before recycling the
+        // staging array. A later pose must not change a pending commit.
+        if(mobile&&visible instanceof Float32Array&&visible.buffer instanceof ArrayBuffer&&visible.buffer!==next.glows.buffer){
+          buffers.spareGlows=next.glows
+          next.glows=new Float32Array(visible.buffer,visible.byteOffset,next.glows.length)
+        }
       }else{
-        target.geometry.dispose()
+        retiredGeometry=target.geometry
         const geometry=target.geometry=new T.BufferGeometry()
         const buffer=new T.InterleavedBuffer(next.glows,glowStride)
         geometry.setAttribute('position',new T.InterleavedBufferAttribute(buffer,3,0))
         geometry.setAttribute('tint',new T.InterleavedBufferAttribute(buffer,3,3))
         geometry.setAttribute('controls',new T.InterleavedBufferAttribute(buffer,2,6))
         geometry.setAttribute('aperture',new T.InterleavedBufferAttribute(buffer,4,8))
+        bind(id,geometry,'glows')
         geometry.boundingSphere=new T.Sphere(new T.Vector3(),Infinity)
       }
-      headsFor(target.geometry,sources,mobile)
+      // Only fixed street lamps can have a fog skirt. The moving attribute
+      // stays zero for the lifetime of its geometry.
+      if(!mobile||!target.geometry.getAttribute('fogHalo'))headsFor(target.geometry,sources,mobile)
       copies[mobile?1:0].geometry=target.geometry
       target.geometry.setDrawRange(0,next.glows.length/glowStride)
       peak=Math.max(peak,(field?.ids.length??0)+(dynamic?.ids.length??0))
-      version++
       present()
+      // Disposal listeners can publish another pose. Retire each resource
+      // only after its replacement is installed, then restore the outer
+      // page and glow together if a listener replaced them.
+      const before=version
+      retiredGeometry?.dispose()
+      retiredPage?.dispose()
+      if(mobile&&version!==before)return stageBatch(sources,true)()
+      version++
     }
   }
   const stage=(rows:readonly Source[])=>stageBatch(rows,false)
@@ -248,7 +317,6 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
       batch.geometry.dispose()
       batch.material.dispose()
     }
-    upload.dispose()
     values.nightData.value?.dispose()
   }
   return {optics,view,stage,stageMotion,obstacles:(list:readonly Obstacle[])=>{obstacles=list},values,apply,resume,suspend,resources,
@@ -273,6 +341,12 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
       // A shrinking glow batch retains the old interleaved allocation.
       // Avoid counting it twice when it is still the field's own array.
       const allocated=new Set<ArrayBufferView>([packed])
+      if(buffers.spare)allocated.add(buffers.spare)
+      if(buffers.spareGlows)allocated.add(buffers.spareGlows)
+      if(buffers.signals){
+        const {data,glows,boxes}=buffers.signals
+        allocated.add(data);allocated.add(glows);allocated.add(boxes)
+      }
       let bytes=packed.byteLength
       for(const batch of [points,moving]){
         const attribute=batch.geometry.getAttribute('position')
@@ -282,7 +356,6 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
         }
       }
       for(const f of [field,dynamic])if(f){allocated.add(f.glows);allocated.add(f.data)}
-      if(upload.image.data)allocated.add(upload.image.data)
       const cpuCopy=[...new Set([...allocated].map(a=>a.buffer))].reduce((sum,a)=>sum+a.byteLength,0)
       return {version,bindings:+active,samples:(field?.samples??0)+(dynamic?.samples??0),
         barriers:(field?.barriers??0)+(dynamic?.barriers??0),links:(field?.links??0)+(dynamic?.links??0),

@@ -1,0 +1,271 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {Grid} from '../src/geo.ts'
+import {Bounds} from '../src/physics.ts'
+import {exterior} from '../src/things/audio-system/panes.ts'
+import {carPart,faceId,vehicle} from '../src/things/damage-model/catalogue.ts'
+import {DamageModel,accepts} from '../src/things/damage-model/model.ts'
+import {bindMaterials} from '../src/things/damage-model/world.ts'
+
+function fixture(saved){
+  const model=new DamageModel(saved)
+  model.bindOwner('crew')
+  const physics={walls:new Bounds(),headers:new Bounds(),outdoor:new Bounds()}
+  const rooms={live:new Map(),rendered:new Set()},arch={live:new Map()}
+  const drive={map:new Grid(52)},life={stood:0,stand(){this.stood++;this.seat=undefined}}
+  const calls=[],hidden=new Set(),ready=new Set(),cleanup=[]
+  let generation=1
+  const stream={current:()=>({generation}),on(event,fn){
+    assert.equal(event,'ready')
+    ready.add(fn)
+    return ()=>ready.delete(fn)
+  }}
+  const solver={
+    overlap:()=>[],
+    replaceWorld(id){
+      calls.push(['hide',id])
+      if(this.fail===id){delete this.fail;throw Error('Retry mask')}
+      assert.ok(!hidden.has(id))
+      hidden.add(id)
+      return ()=>{assert.ok(hidden.delete(id));calls.push(['show',id])}
+    }
+  }
+  const ctx={physics,rooms,sound:{architecture:arch},city:{drive,life,workers:[]},
+    player:{x:-100,y:0,z:-100},people:{selected:[]},get:id=>id==='world-streaming'?stream:{},
+    onCleanup:fn=>cleanup.push(fn)}
+  const surface=(id,p=[0,0,0])=>model.surface({owner:'world',id},'panel',p)
+  function hit(id){
+    for(let i=0;i<2&&model.readPart(id).cp;i++)model.contact(id,'worker','tool',{dose:200})
+    assert.equal(model.readPart(id).cp,0)
+  }
+  function repair(target){
+    const job='fix/'+model.next('crew')
+    function step(phase){
+      const serial=model.next('crew'),p=model.readPart(target)
+      return model.applyBatch([{producer:'crew',actor:'worker',serial,incident:job,target,revision:p.revision,
+        authorizedBy:p.owner,receipt:'done/'+serial,cause:'repair',phase,job,
+        ...phase==='finished'?{amount:100,replacement:true,clear:true}:{}}])
+    }
+    for(const phase of ['booked','working'])assert.equal(step(phase).status,'accepted')
+    return ()=>step('finished')
+  }
+  return {model,ctx,physics,rooms,arch,drive,life,solver,calls,hidden,hit,repair,surface,
+    start(){return bindMaterials(ctx,model,solver)},
+    async move(){generation++;for(const listener of ready)listener();await Promise.resolve()},
+    stop(){
+      for(const fn of cleanup)fn()
+      assert.equal(ready.size,0)
+      assert.equal(hidden.size,0)
+      assert.equal(model.manifest().length,0)
+      assert.equal(life.usable,undefined)
+      assert.equal(drive.operable,undefined)
+      assert.equal(model.locate,undefined)
+    }}
+}
+
+test('streamed walls restore damage on the replacement barrier and reject occupied repairs',async()=>{
+  const f=fixture(),owner={b:{id:27}}
+  const add=x=>f.physics.walls.line([x,2],[x+1,2],.125,0,2,true,owner)
+  const first=add(-0)
+  f.start()
+  const id=faceId('walls',first,first.r),surface=f.surface(id)
+  assert.equal(id,'walls/0/2/1/2/0.125/0/2')
+  assert.equal(surface.key,'shell:27/0/walls/0')
+  assert.equal(f.surface(id),surface)
+  f.hit(surface.key)
+  assert.equal(first.breached,true)
+  assert.equal(f.surface(id),undefined)
+  f.physics.walls=new Bounds()
+  const second=add(7),next=faceId('walls',second,second.r)
+  await f.move()
+  assert.equal(first.breached,false)
+  assert.equal(second.breached,true)
+  assert.deepEqual([...f.hidden],[next])
+  const finish=f.repair(surface.key)
+  f.ctx.people.selected.push({x:7.5,y:.3,z:2})
+  assert.equal(finish().reason,'occupied')
+  f.ctx.people.selected.length=0
+  f.solver.overlap=()=>[{}]
+  assert.equal(finish().reason,'occupied')
+  f.solver.overlap=()=>[]
+  assert.equal(finish().status,'accepted')
+  assert.equal(second.breached,false)
+  assert.equal(f.surface(id),undefined)
+  assert.deepEqual(surface.local([8,1,4]),[8,1,2])
+  assert.deepEqual(f.surface(next).local([8,1,4]),[1,1,2])
+  assert.ok(accepts(f.model.save()))
+  f.stop()
+})
+
+test('overlapping timber, support and placement share a seat and mask without losing layer order',()=>{
+  const f=fixture(),points=new Grid(10),seat={x:.5,y:.4,z:0,seat:0}
+  points.add(seat,seat.x,seat.z)
+  const wall=f.physics.outdoor.line([0,0],[1,0],.08,0,1)
+  wall.placement='props:bench'
+  const item={id:'a',model:'bench',barriers:[wall,wall],timber:true,present:true}
+  f.physics.streetActivity={points,furniture:{items:[item],set(id,values){
+    assert.equal(id,item.id)
+    Object.assign(item,values)
+  }},southTables:{items:[]}}
+  const sync=f.start(),face=faceId('outdoor',wall,wall.r)
+  const top='props:furniture/a/bench/timber',frame='props:furniture/a/bench/frame'
+  assert.equal(f.surface(face).key,top)
+  f.life.seat={point:seat}
+  f.hit(top)
+  assert.equal(item.timber,false)
+  assert.equal(f.hidden.size,0)
+  assert.equal(f.life.usable(seat),false)
+  assert.equal(f.life.stood,1)
+  assert.equal(f.surface(face).key,frame)
+  f.hit(frame)
+  assert.equal(item.present,false)
+  assert.equal(f.surface(face).key,wall.placement)
+  f.hit(wall.placement)
+  assert.equal(f.surface(face),undefined)
+  assert.deepEqual(f.calls,[['hide',face]])
+  f.life.seat={point:seat}
+  sync()
+  assert.equal(f.life.stood,2)
+  assert.equal(f.repair(frame)().status,'accepted')
+  assert.equal(item.present,true)
+  assert.equal(f.hidden.has(face),true)
+  assert.equal(f.life.usable(seat),false)
+  assert.equal(f.repair(wall.placement)().status,'accepted')
+  assert.deepEqual(f.calls,[['hide',face],['show',face]])
+  assert.equal(f.life.usable(seat),false)
+  assert.equal(f.repair(top)().status,'accepted')
+  assert.equal(f.surface(face).key,top)
+  assert.equal(item.timber,true)
+  assert.equal(f.life.usable(seat),true)
+  f.stop()
+})
+
+test('a split window retries only the missing face and projects its saved state on each new skin',t=>{
+  const warn=t.mock.method(console,'warn',()=>{})
+  const layout={b:{id:113}},key='shell:113/0/pane/7'
+  function mount(f,x){
+    const group={},panes=[0,2].map(dx=>({a:[x+dx,0],b:[x+dx+1,0],base:1,top:3,of:7}))
+    exterior.set(group,panes)
+    f.arch.live.set(layout,{group})
+    return panes.map(p=>faceId('glass',p,.005))
+  }
+  const f=fixture(),ids=mount(f,3),events=[]
+  f.model.subscribe(batch=>events.push(...batch))
+  const sync=f.start()
+  assert.equal(f.surface(ids[0]),f.surface(ids[1]))
+  f.solver.fail=ids[1]
+  f.hit(key)
+  assert.equal(warn.mock.callCount(),1)
+  assert.deepEqual([...f.hidden],[ids[0]])
+  f.model.advance(1/60)
+  f.model.advance(1/60)
+  assert.deepEqual([...f.hidden],ids)
+  assert.deepEqual(f.calls.map(([,id])=>id),[...ids,ids[1]])
+  assert.equal(events.filter(e=>e.kind==='partChanged').length,1)
+  const next=mount(f,8)
+  sync()
+  assert.deepEqual([...f.hidden],next)
+  f.arch.live.clear()
+  sync()
+  assert.equal(f.hidden.size,0)
+  assert.equal(f.model.manifest().length,0)
+  const saved=f.model.save()
+  assert.ok(accepts(saved))
+  f.stop()
+  const restored=fixture(saved),again=mount(restored,18)
+  restored.start()
+  assert.deepEqual([...restored.hidden],again)
+  assert.equal(restored.repair(key)().status,'accepted')
+  assert.deepEqual(restored.surface(again[1]).local([20,1,0]),[2,0,0])
+  restored.stop()
+})
+
+test('room glazing and independent seat damage survive unload without stale cleanup removing new bindings',()=>{
+  const f=fixture(),points=new Grid(10),seat={seat:0,x:1,y:2,z:3}
+  points.add(seat,seat.x,seat.z)
+  const r={l:{b:{id:72}},level:2,cleanup:[],barriers:new Bounds(),activity:{points},y:5,
+    world:(x,z)=>[x+10,z+30],panes:[{a:[0,0],b:[1,0],base:0,top:2,of:12}],
+    glazing:{index:{array:[0,1,2]},attributes:{position:{array:[0,0,0,1,0,0,0,1,0]}}}}
+  r.body={index:{array:[0,1,2,3,4,5]},attributes:{position:{array:[
+    0,1,0,1,0,0,1,1,0, 0,1,1,1,0,1,1,1,1
+  ]}}}
+  f.start()
+  const [render]=f.rooms.rendered,face='room/72/2/glassLens/0'
+  render(r)
+  const old=r.cleanup[0],surface=f.surface(face)
+  assert.deepEqual(surface.local([10,5,30]),[0,0,0])
+  assert.equal(f.surface('room/72/2/lens/0'),surface)
+  assert.equal(f.surface('room/72/2/lens/3'),undefined)
+  f.hit(surface.key)
+  f.hit('room:72/2/seat/0')
+  assert.equal(f.life.usable(seat),false)
+  old()
+  assert.equal(f.life.usable(seat),true)
+  render(r)
+  old()
+  assert.equal(f.life.usable(seat),false)
+  assert.deepEqual([...f.hidden],[face,'room/72/2/lens/0'])
+  assert.equal(f.rooms.rendered.size,1)
+  f.stop()
+  assert.equal(f.rooms.rendered.size,0)
+})
+
+test('parked cars keep engine and panel damage separately while drivers leave and return',async()=>{
+  const f=fixture(),w=f.physics.outdoor.line([1,2],[3,2],.01,0,2)
+  const car={x:2,y:0,z:2,a:0,parking:{key:'lot/1',top:2,walls:[w]}}
+  const side=carPart('lot/1','left'),engine=carPart('lot/1','engine')
+  const add=()=>f.drive.map.add(car,car.x,car.z)
+  add()
+  f.start()
+  const id=faceId('outdoor',w,w.r)
+  assert.equal(f.surface(id,[1.5,1.6,2]).key,side)
+  f.hit(side)
+  assert.equal(f.drive.operable(car),true)
+  f.hit(engine)
+  assert.equal(f.drive.operable(car),false)
+  f.drive.car=car
+  f.drive.map.cells.clear()
+  await f.move()
+  assert.equal(f.model.manifest().length,6)
+  assert.equal(f.surface(id),undefined)
+  f.drive.car=undefined
+  await f.move()
+  assert.equal(f.model.manifest().length,0)
+  assert.equal(f.model.readPart(side).cp,0)
+  add()
+  await f.move()
+  assert.equal(f.model.manifest().length,6)
+  assert.equal(f.drive.operable(car),false)
+  assert.equal(f.model.readPart(carPart('lot/1','right')).cp,100)
+  f.stop()
+})
+
+test('offscreen inventories validate atomically, release once and leave independent frozen snapshots',()=>{
+  const m=new DamageModel(),parts=vehicle('a')
+  const places=parts.map(({key})=>({key,offscreen:true}))
+  const invalid=parts.slice()
+  invalid[5]={...invalid[5],initial:101}
+  assert.throws(()=>m.registerManifest(invalid,places))
+  assert.throws(()=>m.registerManifest(parts,new Array(parts.length)))
+  assert.deepEqual(m.manifest(),[])
+  const off=m.registerManifest(parts,places),key=parts[0].key
+  const first=m.readPart(key),second=m.readPart(key)
+  assert.notEqual(first,second)
+  assert.notEqual(first.losses,second.losses)
+  assert.ok(Object.isFrozen(first)&&Object.isFrozen(first.losses))
+  m.contact(key,'operator','tool',{dose:60})
+  const dent=m.readPart(key)
+  assert.equal(first.cp,100)
+  assert.equal(dent.cp,70)
+  assert.equal(dent.losses.tool,30)
+  assert.ok(Object.isFrozen(dent)&&Object.isFrozen(dent.last.point))
+  assert.deepEqual(first.losses,{})
+  off()
+  assert.equal(m.readPart(parts[1].key),undefined)
+  const again=m.registerManifest(parts,places.toReversed())
+  off()
+  assert.equal(m.manifest().length,6)
+  assert.deepEqual(m.readPart(key),dent)
+  again()
+  assert.equal(m.manifest().length,0)
+})

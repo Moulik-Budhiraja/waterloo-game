@@ -88,6 +88,15 @@ test('9–11 · warm shop removal, repair, overlap, budget control and teardown'
     const mesh=m.group.children.find(o=>o.material===arch.displayGlass)
     const original=mesh.geometry
     assert.equal(session.owner(original,'display-index'),owner)
+    const mode=budget.recordOutputs(0)[owner]
+    assert.equal(mode,'auto')
+    const automatic=budget.control(owner,[mode])
+    automatic.advance(0);assert.equal(original.index.array.BYTES_PER_ELEMENT,2)
+    assert.equal(budget.recordOutputs(0)[owner],mode)
+    automatic.finish();assert.equal(original.index.array.BYTES_PER_ELEMENT,1)
+    binding.force(0);assert.equal(budget.recordOutputs(1)[owner],0)
+    binding.force(1);assert.equal(budget.recordOutputs(2)[owner],1)
+    binding.force()
     const take=budget.control(owner,[0,1])
     take.advance(0);assert.equal(original.index.array.BYTES_PER_ELEMENT,2)
     take.advance(1);assert.equal(original.index.array.BYTES_PER_ELEMENT,1);take.finish()

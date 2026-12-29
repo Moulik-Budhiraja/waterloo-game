@@ -1,4 +1,4 @@
-import {Grid,bounds,clamp,smooth,type Pt} from '../../geo.ts'
+import {Grid,CellSurvey,bounds,clamp,smooth,type Pt} from '../../geo.ts'
 import {lake,vertical,k,uniform} from './field.ts'
 import {heights,grass} from './terrain.ts'
 import {river,survey} from './survey.ts'
@@ -12,16 +12,17 @@ const pages=new Grid<ReturnType<typeof index>>(256)
 function index(shape:Shape){
   const {kind,rings}=shape,line=kind==='stream'||kind==='creek'
   const width=line?(shape.width??8)/2:0,F=line?64:kind==='river'?160:['grass','pitch'].includes(kind)?32:48
-  const edges=new Grid<Edge>(64),bands=new Map<number,Edge[]>()
+  const segments=new CellSurvey<Edge>(64),bands=new Map<number,Edge[]>()
   for(const ring of rings)for(let i=line?1:0;i<ring.length;i++){
     const a=ring[(i+ring.length-1)%ring.length],b=ring[i],edge:Edge=[a,b]
     const box=bounds(edge)
-    edges.addBox(edge,box,width+F)
+    segments.addBox(edge,box,width+F)
     if(!line)for(let j=Math.floor(box[1]/64);j<=Math.floor(box[3]/64);j++){
       if(!bands.has(j))bands.set(j,[])
       bands.get(j)!.push(edge)
     }
   }
+  const edges=segments.finish()
   function nearest(x:number,z:number){
     let inside=false
     for(const [[a,b],[c,d]] of bands.get(Math.floor(z/64))??[])

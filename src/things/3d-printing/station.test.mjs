@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {createActivity} from '../player-activity-state/index.ts'
 import {products,materials} from '../crafting-system/catalogue.ts'
+import {resolve} from '../localized-text-system/index.ts'
 import {supported} from './index.ts'
 import {Group} from 'three'
 import equipment from '../makerspace-equipment/thing.ts'
@@ -164,7 +165,7 @@ test('late replacement is disposed after double stop without removing its succes
   assert.equal(s.trace.filter(e=>e.type==='result').length,1)
 })
 
-function load(s,product,method='print',roll=20){
+function load(s,product,method='print',roll=20,beforeStart){
   const r=products.find(p=>p.id===product).routes.find(r=>r.id===method)
   for(const [i,slot] of r.slots.entries()){
     const m=materials.find(m=>m.properties.form===slot.require.form&&m.properties.material===slot.require.material)
@@ -179,10 +180,37 @@ function load(s,product,method='print',roll=20){
     assert.equal(preview.status,'blocked')
     return
   }
+  beforeStart?.()
   s.run.test.force(roll)
   assert.equal(s.c.start(preview.plan,s.c.nextStart(actor)).status,'started')
   return preview
 }
+
+test('printer quotes and progress distinguish material, inserts, supports and layer totals',async t=>{
+  for(const [product,method,en,fr,grams,layers] of [
+    ['funnel','print','60 g PETG · $0.00 · no supports','60 g PETG · 0,00 $ · sans support',60,600],
+    ['camera-mount','print','250 g PLA + 20 g inserts · $0.00 · 1 support','250 g PLA + inserts 20 g · 0,00 $ · 1 support',250,250],
+    ['knob','print-2','250 g reclaimed + 20 g inserts · $0.00 · no supports','250 g recyclé + inserts 20 g · 0,00 $ · sans support',250,150]
+  ]){
+    const s=await station(t),notices=[],name=s.c.result(product).name
+    s.ctx.city.notify=field=>notices.push(field)
+    Object.assign(s.ctx.physics,{current:s.room.l,viewCast:()=>1})
+    const plan=load(s,product,method,99,()=>{
+      s.ctx.controls.arbitration={service:{current:()=>({interact:{key:'crafting-system/'+id+'/work'}})}}
+      s.tick(0);s.tick(0)
+      delete s.ctx.controls.arbitration
+    })
+    assert.equal(notices.length,1)
+    assert.equal(resolve(notices[0],'en-CA').text,name+' · '+en)
+    assert.equal(resolve(notices[0],'fr-CA').text,name+' · '+fr)
+    s.advance(plan.seconds/2+.3)
+    s.tick(0);s.tick(0)
+    assert.equal(notices.length,2)
+    const seconds=s.read().remaining.toFixed(1)
+    assert.equal(resolve(notices[1],'en-CA').text,name+' · estimated left '+grams/2+' g / '+grams+' g · '+seconds+' s · '+layers/2+'/'+layers)
+    assert.equal(resolve(notices[1],'fr-CA').text,name+' · reste estimé '+grams/2+' g / '+grams+' g · '+seconds.replace('.',',')+' s · '+layers/2+'/'+layers)
+  }
+})
 
 test('all level-one bills, on fresh equipment with real deposits and one pickup each',async t=>{
   let collected=0,excluded=0

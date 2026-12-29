@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {load} from '../tools/world/wishlist.mjs'
 import {walls} from '../src/things/wind-field/walls.ts'
-import {falling,vapour,lag} from '../src/things/wind-field/transport.ts'
+import {falling,vapour,lag,rainSinks,transport} from '../src/things/wind-field/transport.ts'
+import {batch as rainBatch} from '../src/things/rain-rendering/shader.ts'
 import {random,winding} from '../src/geo.ts'
 import {lake,spray} from '../src/things/wind-field/water.ts'
 import {Woods} from '../src/trees.ts'
@@ -11,6 +12,7 @@ import {coat,effects} from '../src/things/fog-and-mist/effects.ts'
 import {skies,Waterloo} from '../src/weather.ts'
 import {createClock} from '../src/things/game-clock/index.ts'
 import {createEnvironment} from '../src/things/environment-state/service.ts'
+import {ground} from '../src/things/environment-state/local.ts'
 import {install as weather} from '../src/things/weather-system/world.ts'
 import {install as comfort} from '../src/things/temperature-and-comfort/index.ts'
 import {envelope,schedule} from '../src/things/wind-field/field.ts'
@@ -21,6 +23,7 @@ import wind,{absent,installed} from '../src/things/wind-field/thing.ts'
 import {createHost} from '../src/things/feature-modules/index.ts'
 import {graphics} from '../src/things/material-library/bridge.ts'
 import {bindLawn} from '../src/things/wind-field/lawn.ts'
+import {plants} from '../src/things/wind-field/foliage.ts'
 import {advanceWind,bind,viewWind} from '../src/things/wind-field/motion.ts'
 import * as T from 'three'
 
@@ -314,6 +317,93 @@ const channel={source:'report',base:[4.4,8.98],pulse:{...steady,startMs:january}
 const crosswind={...channel,base:[5,0]}
 const rect=(x0,z0,x1,z1)=>[[x0,z0],[x1,z0],[x1,z1],[x0,z1]]
 
+test('Rooted grass and crown buffers match fresh batches after gusts, moves, pins, and wall edits',t=>{
+  const block={id:1,p:rect(-20,-12,0,12),base:0,h:8}
+  const clock=createClock(january),weather=new Waterloo(true),gfx={time:{value:0}}
+  let now=january
+  weather.projection=()=>now
+  const env=createEnvironment(clock,()=>weather.value,weather,{site:p=>({surface:ground(p.x,p.z),exposure:'open'})})
+  const config={source:'report',base:[5,0],pulse:{origin:[0,0],startMs:january,amplitude:1}}
+  const run=install(clock,env,[block]),field=run.service
+  run.prepare(config)
+  const meshes=[false,true].map(tree=>{
+    const m=new T.InstancedMesh(new T.BufferGeometry(),new T.MeshLambertMaterial(),3)
+    m.geometry.setAttribute('position',new T.Float32BufferAttribute([0,1,0],3))
+    for(const [i,x] of [2,9,24].entries())m.setMatrixAt(i,new T.Matrix4().makeTranslation(x,1,0))
+    m.count=2
+    if(tree)plants(gfx,m.material,'tree-framework',[[{crown:m,radius:2}]])
+    else bindLawn(gfx,m,()=>{})
+    return m
+  })
+  const motion=bind(gfx,field,()=>field.current().revision)
+  t.after(()=>{motion.release();run.stop();env.stop();clock.stop()})
+  function check(ms){
+    now=january+ms
+    env.refresh()
+    motion.update(ms/1000)
+    for(const [tree,m] of meshes.entries()){
+      const attr=m.geometry.attributes[tree?'plantWind':'lawnFlow'],a=m.instanceMatrix.array
+      const points=[],actual=[]
+      for(let i=0;i<m.count;i++){
+        points.push(a[16*i+12],Math.fround(a[16*i+13]+tree*5*a[16*i+5]),a[16*i+14])
+        actual.push(attr.getX(i),attr.getY(i))
+      }
+      assert.deepEqual(actual,[...field.batch(points,new Float32Array(actual.length))])
+    }
+  }
+  for(const ms of [0,100,700])check(ms)
+  const version=meshes[0].geometry.attributes.lawnFlow.version,revision=field.current().revision
+  env.invalidate('wind-field')
+  check(700)
+  assert(field.current().revision>revision)
+  assert.equal(meshes[0].geometry.attributes.lawnFlow.version,version)
+  assert(motion.receipts().every(r=>r.revision===field.current().revision))
+  run.prepare({...config,pulse:{...config.pulse,amplitude:0}});check(700)
+  run.prepare(config);check(700)
+  for(const ms of [1500,3600,3700])check(ms)
+  const grass=meshes[0].geometry.attributes.lawnFlow,last=grass.version
+  meshes[0].count=0
+  check(3700)
+  assert.equal(grass.version,last)
+  meshes[0].count=2
+  check(3700)
+  assert.equal(grass.version,last+1)
+  assert.deepEqual(grass.updateRanges,[{start:0,count:4}])
+  for(const m of meshes)m.count=3 // Existing buffer, newly active root
+  check(3700)
+  for(const m of meshes){
+    m.setMatrixAt(1,new T.Matrix4().makeScale(1,1.37,1).setPosition(5,1,0))
+    m.instanceMatrix.needsUpdate=true
+  }
+  check(3700)
+  env.replacePins('test',{local:[{surface:ground(2,0),values:{wind:[0,7]}}]})
+  check(3700)
+  assert.equal(meshes[0].geometry.attributes.lawnFlow.getY(0),7)
+  env.clearPins('test')
+  check(3700)
+  field.replaceBlock(1,1,null);check(3700)
+  field.replaceBlock(1,2,block);check(3700)
+  for(const base of [[8,0],[0,-8],[0,0],[15,20]]){
+    run.prepare({...config,base})
+    check(3700)
+  }
+  env.replacePins('test',{wind:[3,4]});check(3700)
+  env.clearPins('test')
+  run.prepare({...config,base:[15,20]})
+  check(250)
+  const receipts=motion.receipts()
+  const lawn=meshes[0],flow=lawn.geometry.attributes.lawnFlow,saved=flow.array.slice()
+  lawn.instanceMatrix.array[12]=4
+  lawn.instanceMatrix.array[28]=NaN
+  lawn.instanceMatrix.needsUpdate=true
+  assert.throws(()=>motion.update(.25),RangeError)
+  assert.deepEqual(flow.array,saved)
+  assert.deepEqual(motion.receipts(),receipts)
+  lawn.instanceMatrix.array[28]=5
+  lawn.instanceMatrix.needsUpdate=true
+  check(250)
+})
+
 test('Tower passage, glass deck, exposed roof, crosswind, destruction and revision-ordered repair',t=>{
   const b=sandbox(january,plan.blocks)
   t.after(b.dispose)
@@ -468,7 +558,7 @@ test('Steam integrates lag increments, resets on birth and follows changing wind
 
 test('Particle acceleration resolves the exact nearest feature, including ambiguous and non-convex cells',()=>{
   const index=walls(plan.blocks),rnd=random(17)
-  for(const [x,z] of [[381,-975],[-705,-654],[-296,-16],[88,542],[1121,286],[835,494]]){
+  for(const [x,z] of [[381,-975],[-705,-654],[-296,-16],[88,542],[1121,286],[835,494],[245,-242],[46,44]]){
     for(const angle of [0,Math.atan2(8.98,4.4),-1.322,Math.PI/2,Math.PI]){
       const u=Math.cos(angle),v=Math.sin(angle),region=index.volume(x,z,u,v)
       for(let i=0;i<10000;i++){
@@ -476,6 +566,141 @@ test('Particle acceleration resolves the exact nearest feature, including ambigu
         near(region.gain(a,y,b),index.gain(a,y,b,u,v),1e-8)
       }
     }
+  }
+})
+
+test('wind at concave corners, courtyards and bin boundaries keeps the first edge even after an edit',()=>{
+  const row={id:1,base:-1,h:21,p:[[-16,-16],[2,-16],[2,-8],[10,-8],[10,0],[2,0],[2,0],[-16,0]],
+    holes:[[[-12,-14],[-4,-14],[-4,-4],[-12,-4]]]}
+  const map=walls([row,{id:2,base:0,h:30,lifted:3,p:[[-16,1],[-4,1],[-4,8],[-9,8],[-9,16],[-16,16]]}])
+  const changed=map.replace(1,{...row,removed:[[0,2],[1,1]]})
+  for(const [u,v] of [[1,0],[0,-1],[-.5,Math.sqrt(.75)],[-1,0]]){
+    const first=map.volume(0,0,u,v),next=changed.volume(0,0,u,v)
+    for(const a of [-16,-12,-9,-8,-4,0,2,10,16])for(const b of [-16,-14,-8,-4,0,1,8,16]){
+      for(const offset of [0,1e-11,-1e-11,1e-7,-1e-7,.875])for(const y of [0,3.1,12,19.875,24]){
+        const x=a+offset,z=b-offset
+        assert.equal(first.gain(x,y,z),map.gain(x,y,z,u,v))
+        assert.equal(next.gain(x,y,z),changed.gain(x,y,z,u,v))
+      }
+    }
+  }
+})
+
+test('Mixed wind squares keep the right roof at a sloping courtyard, a recess and a half-open boundary',()=>{
+  for(const origin of [-125,-72,-1,0,24,171]){
+    const p=(a,b)=>[origin+a,origin+b]
+    const row={id:1,base:-1,h:19,p:[p(-15,-16),p(16,-16),p(16,16),p(4,16),p(4,0),p(-15,0)],
+      holes:[[p(-12,-14),p(-2,-12),p(-2,-4),p(-12,-4)]]}
+    const index=walls([row,{id:2,base:0,h:5,lifted:2,p:[p(-10,2),p(-4,2),p(-4,8),p(-10,8)]}])
+    for(const [u,v] of [[1,0],[0,-1],[-.6,.8]]){
+      const field=index.volume(origin,origin,u,v)
+      for(const [i,j] of [[-8,-14],[-12,-8],[-4,-4],[2,0],[4,0],[-8,2],[6,8],[16,14]]){
+        for(const a of [-1e-14,0,1e-11,.5,1.99999999999999])for(const b of [-1e-14,0,1,1.75,2]){
+          const [x,z]=p(i+a,j+b)
+          for(const y of [1,3,6,17.5])
+            assert.equal(field.gain(x,y,z),index.gain(x,y,z,u,v))
+        }
+      }
+    }
+  }
+})
+
+test('Quiet gust bounds never drop a front crossing the box, including negative cycles and forced pulses',t=>{
+  const b=detached(t,january),field=b.start(crosswind),rnd=random(227)
+  let quiet=0,active=0
+  for(const base of [[10,0],[-3,4],[.5,-9],[-2,-7]])for(const forced of [false,true]){
+    const pulse={origin:[0,0],startMs:january,amplitude:1}
+    b.prepare({source:'report',base,...forced?{pulse}:{}})
+    const f=field.current()
+    for(let i=0;i<128;i++){
+      const frame=f.at((forced?january:0)+Math.round((rnd()-.5)*30000))
+      const x=rnd()*200-100,z=rnd()*200-100,size=44*rnd()
+      const clear=frame.quiet(x,z,x+size,z+size)
+      if(clear)quiet++
+      for(const dx of [0,.25,.5,.75,1])for(const dz of [0,.25,.5,.75,1]){
+        const sample=frame.gust(x+size*dx,z+size*dz)
+        if(clear)assert.equal(sample,0)
+        if(sample)active++
+      }
+    }
+  }
+  assert(quiet>0&&active>0)
+  b.prepare({...crosswind,pulse:{origin:[0,0],startMs:january,amplitude:1}})
+  const f=field.current()
+  assert(f.quiet(0,0,4,4))
+  assert(!f.at(january+1).quiet(0,0,4,4))
+  assert(!f.at(january+2599).quiet(0,0,4,4))
+  assert(f.at(january+2601).quiet(0,0,4,4))
+})
+
+test('A gust box can prime one cycle while the two wind sectors sample different cycles',t=>{
+  const c=Math.cos(Math.PI/8),s=Math.sin(Math.PI/8)
+  const position=(u,v)=>[-10*u,10*(u*c-v)/s]
+  const crest=n=>12*n+1.5+6*random((n>>>0)^17)()
+  for(const [date,month] of [[january,1],[july,7]]){
+    const frame=detached(t,date).start({base:[5,1],source:'report'}).current().at(0)
+    const direct=schedule({instant:0,month},frame.east,frame.south)
+    for(const n of [-1,16,0,-17]){
+      const [x,z]=position(crest(n),crest(n))
+      assert.equal(frame.quiet(x-1,z-1,x+1,z+1),false)
+      const samples=[crest(n),12*n-2,12*n+13,crest(n-1),crest(n+1),crest(n+16)]
+      for(const u of samples)for(const v of samples){
+        const point=position(u,v)
+        assert.equal(frame.gust(...point),direct(...point))
+      }
+    }
+  }
+})
+
+test('A fixed corner keeps its first normal at zero distance and its roof and underpass fades',()=>{
+  for(const gap of [0,5e-11,1.1e-10]){
+    const x=2+gap,z=4+gap
+    const index=walls([{id:1,base:0,h:14,lifted:2,p:[[x,z],[12,z],[12,11],[8,11],[8,8],[x,8]]}])
+    for(const [u,v] of [[-1,0],[0,-1],[-.8,-.6]]){
+      const region=index.volume(x,z,u,v)
+      for(const a of [x,2,2-1e-11,-.5,-8])for(const b of [z,4,4-1e-11,1,-12]){
+        for(const y of [2,3,4,10,13,14])assert.equal(region.gain(a,y,b),index.gain(a,y,b,u,v))
+      }
+    }
+  }
+})
+
+test('A drop wrapping onto the far gust tile keeps the wind at its own position',t=>{
+  const b=sandbox(january,[{id:1,p:rect(40,-4,42,4),h:14,base:0}])
+  t.after(b.dispose)
+  const wind=b.start({base:[5,0],source:'report',pulse:{origin:[44,0],startMs:january,amplitude:1}})
+  const frame=wind.current().at(january+500)
+  // The point is just west of x=1. Adding 43 metres rounds it to 44,
+  // exactly on the east edge of the retained volume at x=20.
+  const rain=falling([(1-Number.EPSILON)/43,.25,0,.5])
+  for(const x of [20,22.5])rain.advance({frame,x,y:3,z:0,snow:false,time:0})
+  const {point,velocity}=rain.receipt(0)
+  assert.equal(point.x,44)
+  assert.equal(frame.gust(point.x,point.z),1)
+  assert.equal(velocity[0],Math.fround(.234*frame.speed(point.x,point.y,point.z)))
+})
+
+test('Falling rain and snow match per-centre resolution through camera moves, roof edits and wind shifts',t=>{
+  const b=sandbox(january,plan.blocks)
+  t.after(b.dispose)
+  const field=b.start({base:[4.8,-1.1],source:'manual'}),rnd=random(41210071)
+  const seeds=Float32Array.from({length:1024*4},()=>rnd())
+  for(const snow of [false,true]){
+    const rain=falling(seeds),direct=falling(seeds)
+    for(let i=0;i<=36;i++){
+      if(i===8)b.replaceBlock(-10,snow?3:1,{base:0,h:20,p:rect(239,-252,242,-231)})
+      if(i===16)b.replaceBlock(-10,snow?4:2,null)
+      if(i===24)b.prepare({...crosswind,pulse:{origin:[246,-242],startMs:january+400,amplitude:1}})
+      if(i===32)b.prepare(crosswind)
+      const frame=field.current().at(january+Math.round(i*1000/60))
+      const step={frame,snow,time:i/60,x:i>=32?-705:245+.19*i,y:10,z:i>=32?-654:-242}
+      rain.advance(step)
+      // No regional index or quiet shortcut. Resolve the full campus
+      // geometry and each gust at the predictor and corrected positions.
+      direct.advance({...step,frame:{...field.current().at(frame.instant),walls:undefined,quiet:()=>false}})
+      assert.deepEqual(rain.data,direct.data)
+    }
+    b.prepare({base:[4.8,-1.1],source:'manual'})
   }
 })
 
@@ -593,4 +818,108 @@ test('Lake drift integrates changes and mist nozzles transform the world flow ba
   }finally{motion.release()}
   assert.equal(surface.material.uniforms.clock,clock)
   assert(!geometry.hasAttribute('waterFlow')&&!points.hasAttribute('localJet'))
+})
+
+test('a rain camera skips snow phases and changing weather starts the full snow trajectory',t=>{
+  const seeds=Float32Array.from({length:160},(_,i)=>((i*631)%997)/997)
+  const emitter=()=>{
+    const g=new T.InstancedBufferGeometry()
+    g.setAttribute('seeds',new T.InstancedBufferAttribute(seeds,4))
+    return new T.Mesh(g,new T.ShaderMaterial({uniforms:{time:{value:0},strength:{value:0},snowpack:{value:0}}}))
+  }
+  const gfx={time:{value:0}},drops=emitter(),plume=emitter(),cam=new T.PerspectiveCamera()
+  plume.visible=false
+  const frame={instant:0,revision:1,steady:true,m:6,headroom:0,east:.6,south:.8,
+    gain:(x,y,z)=>1+.01*(x+y+z),at(){return this}}
+  const samples=[]
+  rainSinks.set(gfx,{seeds,restore(){},create(other){return {
+    step(next,offset,data){samples.push({other,next,data:data.slice()})},view(){}
+  }}})
+  transport(gfx,drops,plume)
+  const field=bind(gfx,{current:()=>frame},()=>1,cam)
+  t.after(()=>{field.release();rainSinks.delete(gfx)})
+  const sin=t.mock.method(Math,'sin'),cos=t.mock.method(Math,'cos')
+  field.update(0)
+  for(const x of [25,50,75]){
+    cam.position.x=x
+    field.view(cam)
+  }
+  assert.equal(sin.mock.callCount()+cos.mock.callCount(),0)
+  sin.mock.restore();cos.mock.restore()
+  assert.deepEqual(samples.map(s=>s.other),[false,true,true,true])
+  for(const {next,data} of samples){
+    const reference=falling(seeds)
+    reference.advance(next)
+    assert.deepEqual(data,reference.data)
+  }
+  drops.material.uniforms.snowpack.value=1
+  cam.position.x=0
+  const snow=falling(seeds)
+  for(const time of [1/60,2/60,3/60]){
+    field.update(time)
+    snow.advance({x:0,y:0,z:0,time,snow:true,frame})
+    assert.deepEqual(drops.geometry.attributes.fallingWind.array,snow.data)
+  }
+  assert.equal(samples.length,4)
+  drops.material.uniforms.snowpack.value=0
+  field.update(4/60)
+  assert.equal(samples.length,5)
+  const rain=falling(seeds)
+  rain.advance(samples.at(-1).next)
+  assert.deepEqual(samples.at(-1).data,rain.data)
+})
+
+test('rain leaves wind on the CPU until the original emitter needs it again',t=>{
+  const geometry=new T.InstancedBufferGeometry(),seeds=new Float32Array(160)
+  geometry.setAttribute('seeds',new T.InstancedBufferAttribute(seeds,4))
+  geometry.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,-1,1,0],3))
+  geometry.setIndex([0,1,2])
+  const material=new T.ShaderMaterial({uniforms:{time:{value:0},strength:{value:0},snowpack:{value:0}}})
+  const drops=new T.Mesh(geometry,material),plume=new T.Mesh(geometry.clone(),material.clone())
+  plume.visible=false
+  const gfx={time:{value:0}},cam=new T.PerspectiveCamera()
+  const frame={instant:0,revision:1,still:true,steady:true,m:6,east:.6,south:.8,at(){return this}}
+  transport(gfx,drops,plume)
+  const field=bind(gfx,{current:()=>frame},()=>1,cam),rain=rainBatch(drops)
+  rainSinks.set(gfx,{seeds,packed:rain.geometry,restore:rain.restore,create:()=>({step(){},view(c){rain.display(1,.5,c)}})})
+  t.after(()=>{rain.dispose();field.release();rainSinks.delete(gfx)})
+  field.update(0);field.view(cam)
+  const flow=geometry.attributes.fallingWind,version=flow.version,prior=flow.array.slice()
+  field.update(1/60);field.view(cam)
+  assert.equal(drops.geometry.attributes.fallingWind,flow)
+  assert.notDeepEqual(flow.array,prior)
+  assert.equal(flow.version,version)
+  const {tip,motion}=rain,stamp=tip.version
+  rain.display(0,.5,cam)
+  assert.equal(rain.geometry.instanceCount,0)
+  assert.equal(tip.version,stamp)
+  assert.equal(motion.version,stamp)
+  rain.display(2,.5,cam)
+  for(const attr of [tip,motion]){
+    assert.equal(attr.version,stamp+1)
+    assert.deepEqual(attr.updateRanges,[{start:0,count:8}])
+  }
+  rain.restore()
+  assert.equal(drops.geometry,geometry)
+  assert.equal(flow.version,version+1)
+  rain.restore()
+  assert.equal(flow.version,version+1)
+  field.update(2/60);field.view(cam)
+  assert.equal(drops.geometry,rain.geometry)
+  assert.equal(flow.version,version+2)
+  material.uniforms.snowpack.value=1
+  field.update(3/60);field.view(cam)
+  assert.equal(drops.geometry,geometry)
+  const snow=falling(seeds)
+  snow.advance({x:0,y:0,z:0,time:3/60,snow:true,frame})
+  assert.deepEqual(flow.array,snow.data)
+  assert.equal(flow.version,version+4)
+  // A different rain sink can still read the full wind attribute.
+  material.uniforms.snowpack.value=0
+  const {packed,...regular}=rainSinks.get(gfx)
+  rainSinks.set(gfx,regular)
+  field.update(4/60);field.view(cam)
+  const before=flow.version
+  field.update(5/60);field.view(cam)
+  assert.equal(flow.version,before+1)
 })

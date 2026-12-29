@@ -163,17 +163,19 @@ export function boardwalk(site:CampusProps){
   // The long sight line across Silver Lake exceeds the ordinary street
   // furniture stream radius. Keep each section independently cullable.
   for(const q of lakeCrossings){
-    const m=new Batch()
+    const m=new Batch(true)
     if(q===lakeCrossings[7])overlook(m)
     else gangway(site,m,q)
     const obj=m.mesh(site.gfx.walls)
+    m.discardVertices()
     obj.name='Silver Lake '+q.kind
     site.group.add(obj)
   }
   for(const [index,p] of [lookout,millPier].entries()){
-    const m=new Batch()
+    const m=new Batch(true)
     platform(m,site,p,index===1?millDeck:silverDeck,index===1)
     const obj=m.mesh(site.gfx.walls)
+    m.discardVertices()
     obj.name='Lake lookout '+Math.round(midpoint(p)[0])
     site.group.add(obj)
   }

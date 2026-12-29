@@ -16,36 +16,75 @@ export type Observer={
   step:(frame:Step,offset:Float64Array,data:Float32Array)=>void
   view:(camera:T.Camera)=>void
 }
-export type RainSink={seeds:Float32Array,create:(secondary:boolean)=>Observer,restore:()=>void}
+export type RainSink={
+  seeds:Float32Array
+  packed?:T.InstancedBufferGeometry
+  create:(secondary:boolean)=>Observer
+  restore:()=>void
+}
 export const rainSinks=new WeakMap<Graphics,RainSink>()
 
 export function falling(seeds:ArrayLike<number>,observer?:Observer){
+  return particles(seeds,observer,true)
+}
+
+function particles(seeds:ArrayLike<number>,observer:Observer|undefined,canSnow:boolean){
   const n=seeds.length/4,offset=new Float64Array(2*n),data=new Float32Array(4*n)
+  const bands=new Uint8Array(12*12)
   // Factor the fixed seed phases out of the per-step trigonometry.
-  const wave=new Float64Array(seeds.length)
+  const wave=new Float64Array(canSnow?seeds.length:0)
   for(let i=0;i<wave.length;i+=4){
     wave[i]=.57*Math.sin(seeds[i+3]*100);wave[i+1]=.57*Math.cos(seeds[i+3]*100)
     wave[i+2]=.57*Math.cos(seeds[i+1]*50);wave[i+3]=.57*Math.sin(seeds[i+1]*50)
   }
   let previous:Step|undefined,maxStep=0,steps=0
   let region:ReturnType<NonNullable<Frame['walls']>['volume']>|undefined
+  function move(i:number,ox:number,oz:number,d2:number){
+    data[i]=ox>=-21.5&&ox<21.5?ox:wrap(ox,-21.5,43)
+    data[i+1]=oz>=-21.5&&oz<21.5?oz:wrap(oz,-21.5,43)
+    // Avoid boxing an unchanged maximum for every drop. Let Math.max propagate NaN.
+    if(!(d2<=maxStep))maxStep=Math.max(maxStep,d2)
+  }
+  // An empty volume between fronts, or a pin, has the same velocity at
+  // every height. Preserve the previous velocity on entry to the volume.
+  function uniform(dt:number,east:number,south:number,correctX:number,correctZ:number){
+    const k=dt*.5
+    for(let i=0,j=0;i<data.length;i+=4,j+=2){
+      const u=data[i+2],v=data[i+3]
+      const dx=k*(u+east),dz=k*(v+south)
+      const ox=offset[j]+=dx,oz=offset[j+1]+=dz
+      move(i,ox,oz,dx*dx+dz*dz)
+      if(!dt){data[i+2]=east;data[i+3]=south}
+      else if(u!==east||v!==south){data[i+2]=correctX;data[i+3]=correctZ}
+    }
+  }
   function advance(next:Step){
     const {time,frame,snow}=next,dt=previous?time-previous.time:0
     const rate=snow?.415:.234
     const loX=next.x-21.5,loY=next.y-8,loZ=next.z-21.5
     const k=dt*.5
-    const a=Math.cos(time*1.38),b=Math.sin(time*1.38),c=Math.cos(time*.97),d=Math.sin(time*.97)
+    const a=snow?Math.cos(time*1.38):0,b=snow?Math.sin(time*1.38):0
+    const c=snow?Math.cos(time*.97):0,d=snow?Math.sin(time*.97):0
     const changing=previous&&(previous.frame.east!==frame.east||previous.frame.south!==frame.south)
     if(frame.still||changing)region=undefined
     else if(!region?.contains(next.x,next.z)||previous?.frame.walls!==frame.walls)
       region=frame.walls?.volume(next.x,next.z,frame.east,frame.south)
     const local=region?.gain??frame.gain
-    const {m,steady,headroom,gust,east:ux,south:uz}=frame
-    const freeX=Math.fround(ux*rate*m),freeZ=Math.fround(uz*rate*m)
-    const map=steady?region:undefined
-    const speedAt=(x:number,y:number,z:number)=>
-      rate*Math.min(25,(steady?m:m+headroom*gust(x,z))*local(x,y,z))
-    for(let i=0,j=0;i<seeds.length;i+=4,j+=2){
+    const {m,headroom,gust,east:ux,south:uz}=frame
+    // The gust test and the roof share an origin. Eight half-metre
+    // cells fit one gust tile. A front can reach either corrected point.
+    const map=region
+    const x0=map?.x0??next.x-24,z0=map?.z0??next.z-24
+    const steady=frame.steady||frame.quiet(next.x-22,next.z-22,next.x+22,next.z+22)
+    if(!steady)for(let j=0;j<12;j++)for(let i=0;i<12;i++){
+      const x=x0+4*i,z=z0+4*j
+      bands[j*12+i]=+frame.quiet(x-1e-8,z-1e-8,x+4+1e-8,z+4+1e-8)
+    }
+    // Keep the original predictor's multiplication order before rounding.
+    const freeX=Math.fround(map&&frame.steady?ux*rate*m:ux*(rate*m))
+    const freeZ=Math.fround(map&&frame.steady?uz*rate*m:uz*(rate*m))
+    if(frame.still||steady&&map?.empty)uniform(dt,freeX,freeZ,ux*(rate*m),uz*(rate*m))
+    else for(let i=0,j=0;i<seeds.length;i+=4,j+=2){
       const id=seeds[i+3],fall=snow?-.64-id*1.03:-11-id*4
       const x=seeds[i]*43+offset[j]+(snow?wave[i]*a+wave[i+1]*b:0)
       const z=seeds[i+2]*43+offset[j+1]+(snow?wave[i+2]*c-wave[i+3]*d:0)
@@ -53,21 +92,31 @@ export function falling(seeds:ArrayLike<number>,observer?:Observer){
       const u=data[i+2],v=data[i+3]
       const px=wrap(x+u*dt,loX,43),pz=wrap(z+v*dt,loZ,43)
       let east=freeX,south=freeZ
-      const cell=map?Math.floor((px-map.x0)*2)+map.size*Math.floor((pz-map.z0)*2):0
-      if(!map||map.active[cell]){
-        const y=wrap(seeds[i+1]*23+time*fall,loY,23)
-        const speed=map?rate*Math.min(25,m*map.obstructed(cell,px,y,pz)):speedAt(px,y,pz)
+      const col=Math.floor((px-x0)*2),row=Math.floor((pz-z0)*2)
+      const cell=map?col+map.size*row:0
+      const front=!steady&&!bands[(col>>3)+12*(row>>3)]
+      const sample=!steady||!map||map.active[cell]
+      let y=0
+      if(sample){
+        y=wrap(seeds[i+1]*23+time*fall,loY,23)
+        const gain=map?y<map.roof[cell]?map.obstructed(cell,px,y,pz):1:local(px,y,pz)
+        const speed=rate*Math.min(25,(front?m+headroom*gust(px,pz):m)*gain)
         east=Math.fround(ux*speed);south=Math.fround(uz*speed)
       }
       const dx=k*(u+east),dz=k*(v+south)
       const ox=offset[j]+=dx,oz=offset[j+1]+=dz
-      data[i]=ox>=-21.5&&ox<21.5?ox:wrap(ox,-21.5,43)
-      data[i+1]=oz>=-21.5&&oz<21.5?oz:wrap(oz,-21.5,43)
-      maxStep=Math.max(maxStep,dx*dx+dz*dz)
+      move(i,ox,oz,dx*dx+dz*dz)
       if(!dt){data[i+2]=east;data[i+3]=south;continue}
       if(u===east&&v===south)continue
-      const y=wrap(seeds[i+1]*23+time*fall,loY,23)
-      const speed=speedAt(wrap(x+dx,loX,43),y,wrap(z+dz,loZ,43))
+      if(!sample)y=wrap(seeds[i+1]*23+time*fall,loY,23)
+      const qx=wrap(x+dx,loX,43),qz=wrap(z+dz,loZ,43)
+      // A gust can cross into a different half-metre cell. Check
+      // its roof before handing the corrected point to the wall query.
+      const ix=Math.floor((qx-x0)*2),iz=Math.floor((qz-z0)*2)
+      const wind=steady||bands[(ix>>3)+12*(iz>>3)]?m:m+headroom*gust(qx,qz)
+      const nextCell=map?ix+map.size*iz:0
+      const gain=map?y<map.roof[nextCell]?map.obstructed(nextCell,qx,y,qz):1:local(qx,y,qz)
+      const speed=rate*Math.min(25,wind*gain)
       data[i+2]=ux*speed;data[i+3]=uz*speed
     }
     observer?.step(next,offset,data)
@@ -160,12 +209,20 @@ export function transport(gfx:Graphics,drops:Emitter,plume:Emitter){
     }
     function display(state:ReturnType<typeof falling>){
       flow.array.set(state.data.subarray(0,flow.array.length))
-      flow.needsUpdate=true
+      // The line renderer reads the full array on the CPU and sends
+      // its own packed motion. Restore uploads when changing back.
+      if(drops.geometry!==sink?.packed)flow.needsUpdate=true
       shown=state
+    }
+    function start(other:boolean){
+      // Entering snow unbinds the rain sink and clears both trajectories
+      // and their history before advancing. A liquid-only view, including
+      // each new camera position in flight, never samples the snow waves.
+      return sink?particles(sink.seeds,sink.create(other),false):falling(seeds)
     }
     function step(next:Step){
       if(drops.visible){
-        primary??=falling(sink?.seeds??seeds,sink?.create(false))
+        primary??=start(false)
         primary.advance(next)
         if(typeof window!=='undefined'&&'__take' in window)history.push(next)
       }else{
@@ -212,7 +269,7 @@ export function transport(gfx:Graphics,drops:Emitter,plume:Emitter){
           // A flight can move the eye without advancing simulation time.
           if(!secondary||!other.equals(cam.position)){
             other.copy(cam.position)
-            secondary=falling(sink!.seeds,sink!.create(true))
+            secondary=start(true)
             secondary.advance({...last,x:other.x,y:other.y,z:other.z})
           }
           secondary.observer?.view(cam)
@@ -226,7 +283,7 @@ export function transport(gfx:Graphics,drops:Emitter,plume:Emitter){
         // A second fixed camera replays the same accepted intervals into
         // private offsets. Redraws at either pose do not consume a step.
         if(!secondary||!other.equals(cam.position)){
-          secondary=falling(sink?.seeds??seeds,sink?.create(true));cursor=0
+          secondary=start(true);cursor=0
           other.copy(cam.position)
         }
         const changed=cursor<history.length

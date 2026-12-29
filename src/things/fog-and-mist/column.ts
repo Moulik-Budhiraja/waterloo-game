@@ -1,4 +1,5 @@
 import type {field} from './basins.ts'
+import {beginFogGrid} from '../../scene-uniforms.ts'
 import {lake} from './field.ts'
 import {diffuse} from '../sky-and-atmosphere/diffuse.ts'
 import {sunlight,type Point} from '../sky-and-atmosphere/optics.ts'
@@ -30,6 +31,7 @@ export function bankInputs(){
   const uniforms={bankEye:{value:origin},bankSource:{value:source},bankStrength:{value:0},
     bankGrid:{value:new Uint32Array(768)},bankOffset:{value:new Float32Array(2)},
     bankMix:{value:new Float32Array(2)}}
+  beginFogGrid(uniforms.bankGrid.value)
   let last:Bank|undefined,key=''
   function bind(bank?:Bank,model?:Model,p?:Point){
     uniforms.bankStrength.value=bank?.strength??0
@@ -37,6 +39,7 @@ export function bankInputs(){
     const x=Math.floor(p.x/16)*16-240,z=Math.floor(p.z/16)*16-176
     const id=x+'/'+z+'/'+bank.version
     if(last!==bank||key!==id){
+      beginFogGrid(uniforms.bankGrid.value)
       if(bank.sample)windowGrid(bank.sample,x,z,uniforms.bankGrid.value)
       else uniforms.bankGrid.value.set(bank.grid)
       uniforms.bankOffset.value.set([x,z])

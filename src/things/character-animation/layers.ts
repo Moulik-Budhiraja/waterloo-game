@@ -161,7 +161,7 @@ export function contacted(h:Body|undefined,side:Side){
 }
 export function applyLayers(h:Body,time:number){
   const s=states.get(h)
-  if(!s||h.controlled)return
+  if(!s||h.controlled||!s.active.size&&!s.fades.length)return
   const taken=new Set<string>()
   for(const l of [...s.active].sort(compare)){
     if(l.ended||time<l.start)continue

@@ -73,7 +73,7 @@ export default {
     const store=ctx.get<SaveState>('save-state'),skill=(person:string,key:SkillKey)=>skillOf(residents,person,key)
     const calendar=createCalendar({skill,fit:p=>(residents.get(p) as {death?:unknown}|undefined)?.death===undefined})
     const engine=createRules({now:()=>clock.now().instant,saved:ctx.saved,skill,calendar,pool:campusPlayers,surfaces:grounds,
-      checkpoint(){ctx.checkpoint();return store.snapshot('sports-rules').status==='durable'},
+      checkpoint(){ctx.checkpoint();return store.snapshot('sports-rules','status').status==='durable'},
       week:start=>{const d=clock.at(start);return clock.nextOccurrence(new Date((d.dayKey+7)*86400000).toISOString().slice(0,10),d.minuteOfDay,start)??start+7*86400000},
       person:id=>({resolve:traits.temper(id)??character(numberOf(id)).resolve,age:residents.get(id)?.age??20})})
     const traits=ctx.get<Personalities>('personality-traits')

@@ -462,12 +462,16 @@ export class AudioService {
     const id=JSON.stringify([owner,key])
     if(this.closed||this.surfaces.has(id))throw Error('Duplicate surface')
     const item={shape,material};this.surfaces.set(id,item)
-    const sync=()=>{this.geometry.rebuild(this.surfaces.values());this.refresh()}
-    sync()
+    let detach=this.geometry.insert(item)
+    this.refresh()
     return {update:(shape:Shape,material:Material)=>{
-        if(this.surfaces.get(id)===item){Object.assign(item,{shape,material});sync()}
+        if(this.surfaces.get(id)!==item)return
+        detach()
+        Object.assign(item,{shape,material})
+        detach=this.geometry.insert(item)
+        this.refresh()
       },
-      remove:()=>{if(this.surfaces.get(id)===item){this.surfaces.delete(id);sync()}}}
+      remove:()=>{if(this.surfaces.get(id)===item){this.surfaces.delete(id);detach();this.refresh()}}}
   }
   profile(owner:string,key:string,contains:(p:Point)=>boolean,response:Response){
     const id=JSON.stringify([owner,key]),{delay,decay,wet,priority=0}=response

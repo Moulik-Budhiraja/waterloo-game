@@ -94,15 +94,75 @@ vec3 incident(vec3 p){
   return H*(.4*max(t.r,max(t.g,t.b))+.6*t)*localPass(p);
 }
 `
+
+export const tileSize=8
+// Bound the angular tent on both axes. For p=(pixel-centre)/focal,
+// a=1+dot(p,p), b=sqrt(a-p.x²) >= 1. The farthest contributing tap is
+// at most fx*a*tan(radius)/(b-|p.x|*tan(radius)). Round the tangent
+// up, allow another pixel and include the entire last tile. Fall back
+// to the dense filter for projections outside this numerical range.
+export function tileReach(pixels:number,focal:number,centre:number,
+    across:number,crossFocal:number,crossCentre:number){
+  const x=Math.max(Math.abs(centre),Math.abs(pixels-centre))/focal
+  const y=Math.max(Math.abs(crossCentre),Math.abs(across-crossCentre))/crossFocal
+  if(!(x>=0&&y>=0&&x<20&&y<20&&focal>0&&focal<1e7&&crossFocal>0&&crossFocal<1e7))return -1
+  return Math.ceil((1+focal*.0262*(1+x*x+y*y)/(1-.0262*x))/tileSize)
+}
+
+// Mark a tile only from the actual lit source. No brightness threshold.
+export const occupancy=`
+uniform highp sampler2D reflection;
+void main(){
+  ivec2 start=ivec2(gl_FragCoord.xy)*${tileSize};
+  ivec2 end=min(start+${tileSize},textureSize(reflection,0));
+  for(int y=start.y;y<end.y;y++){
+    for(int x=start.x;x<end.x;x++){
+      if(any(notEqual(texelFetch(reflection,ivec2(x,y),0).rgb,vec3(0.)))){
+        gl_FragColor=vec4(1.);
+        return;
+      }
+    }
+  }
+  gl_FragColor=vec4(0.);
+}
+`
+
+// Horizontal filtering marks an entire tile's rows as possible sources.
+// Vertical filtering only needs the alpha of one such row per tile.
+const bounds=`
+uniform highp sampler2D occupied;
+uniform ivec2 reach;
+bool litRow(ivec2 at){
+  if(reach.x<0)return true;
+  ivec2 cell=at/${tileSize};
+  int last=min(cell.x+reach.x,textureSize(occupied,0).x-1);
+  for(int x=max(0,cell.x-reach.x);x<=last;x++){
+    if(texelFetch(occupied,ivec2(x,cell.y),0).r>0.)return true;
+  }
+  return false;
+}
+bool litColumn(sampler2D image,ivec2 at){
+  if(reach.y<0)return true;
+  int y=at.y/${tileSize};
+  int last=min(y+reach.y,(textureSize(image,0).y-1)/${tileSize});
+  for(int row=max(0,y-reach.y);row<=last;row++){
+    if(texelFetch(image,ivec2(at.x,${tileSize}*row),0).a>0.)return true;
+  }
+  return false;
+}
+`
 const optics=`
 uniform highp sampler2D reflection,blurred;
 uniform vec2 focal,centre;
 uniform bool reflecting;
+${bounds}
 ${tent}
 `
 export const horizontal=optics+`
 void main(){
-  gl_FragColor=vec4(spread(reflection,ivec2(gl_FragCoord.xy),ivec2(1,0),focal,centre),1.);
+  ivec2 at=ivec2(gl_FragCoord.xy);
+  if(!litRow(at)){gl_FragColor=vec4(0.);return;}
+  gl_FragColor=vec4(spread(reflection,at,ivec2(1,0),focal,centre),1.);
 }`
 export const illuminate=common+`
 ${reflectance}
@@ -152,7 +212,7 @@ void main(){
   vec3 reflected=vec3(0.);
   if(!diagnostic&&reflecting){
     ivec2 at=ivec2(gl_FragCoord.xy);
-    reflected=.5*(texelFetch(reflection,at,0).rgb+spread(blurred,at,ivec2(0,1),focal,centre));
+    if(litColumn(blurred,at))reflected=.5*(texelFetch(reflection,at,0).rgb+spread(blurred,at,ivec2(0,1),focal,centre));
   }
   if(!diagnostic&&cosine<=.5){
     gl_FragColor=vec4(reflected*columnGain,0.);
