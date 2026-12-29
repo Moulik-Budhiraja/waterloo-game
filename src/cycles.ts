@@ -312,10 +312,22 @@ export class Cycles {
  private dismount(){
   this.active=-1;this.transition=0;this.offered=this.passenger=this.mounted=this.helmet=false;this.changed()
  }
+ private payFuel(due:number,fuel:number,delivered:number){
+  if(!due)return true
+  if(!this.city.money){this.resident.cents-=due;return true}
+  // The wallet checkpoints the city before the next cycle save.
+  const d=this.city.data as CityState['data']&{cycles?:Journey},previous=d.cycles,hadJourney='cycles' in d
+  d.cycles={...this.journey(),fuel,delivered}
+  if(this.city.money.post('Fuel',-due,'plaza'))return true
+  if(hadJourney)d.cycles=previous
+  else delete d.cycles
+  return false
+ }
  private returnMotorcycle(){
   const v=this.vehicles[1]
   v.at.copy(bay(1));this.face(v,1,0);this.distance=this.segment=this.offset=this.speed=this.steering=this.lateral=0;this.offered=false
-  this.leg=1;if(this.fuel<=0&&this.resident.cents>=16){this.fuel=.1;this.resident.cents-=16}
+  this.leg=1
+  if(this.fuel<=0&&this.resident.cents>=16&&this.payFuel(16,.1,this.delivered))this.fuel=.1
  }
  // Travel has validated its own landing. Do not place the rider beside the vehicle.
  releaseForTravel(){
@@ -378,17 +390,10 @@ export class Cycles {
    const amount=Math.min(dt*500,2000-prev,(11.2-this.fuel)*1000,Math.floor((r.cents+cost(prev))/.16)-prev)
    if(amount>0){
     const delivered=prev+amount,fuel=this.fuel+amount/1000,due=cost(delivered)-cost(prev)
-    if(due&&this.city.money){
-     // The wallet checkpoints the city before the next periodic cycle save.
-     const d=this.city.data as CityState['data']&{cycles?:Journey},previous=d.cycles,hadJourney='cycles' in d
-     d.cycles={...this.journey(),fuel,delivered}
-     if(!this.city.money.post('Fuel',-due,'plaza')){
-      if(hadJourney)d.cycles=previous
-      else delete d.cycles
-      this.nozzle=4;this.note=fixed('cycle.status.fuel-payment')
-      return false
-     }
-    }else if(due)r.cents-=due
+    if(!this.payFuel(due,fuel,delivered)){
+     this.nozzle=4;this.note=fixed('cycle.status.fuel-payment')
+     return false
+    }
     this.delivered=delivered;this.fuel=fuel
    }
    if(amount<=0||this.delivered>=2000)this.nozzle=4

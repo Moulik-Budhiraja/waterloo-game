@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {registerHooks} from 'node:module'
 import ts from 'typescript'
+import {Vector2} from 'three'
 
 const source=new URL('../src/cycles.ts',import.meta.url).href
 const hooks=registerHooks({load(url,context,nextLoad){
@@ -64,6 +65,45 @@ test('fractional charges round cumulatively and stop at available cash',()=>{
   assert.equal(c.resident.cents,0)
   c.step(.01,{})
   assert.equal(c.nozzle,4)
+})
+
+function emptyBike(cents=16){
+  const c=pump(cents)
+  c.city.save=()=>true
+  c.p.teleport=()=>{}
+  return Object.assign(c,{active:1,mounted:true,helmet:true,fuel:0,leg:2,nozzle:0,delivered:150,
+    vehicles:[null,{at:new Vector2(),yaw:0}],phys:{height:()=>0,blocked:()=>false,wet:()=>false},
+    changed(){},checkpoint(){}})
+}
+
+for(const travel of [false,true])for(const refuse of [false,true])
+  test(`${travel?'travel release':'local recovery'} with emergency fuel payment ${refuse?'refused':'accepted'}`,()=>{
+    const c=emptyBike()
+    c.city.refuse=refuse
+    if(travel)assert.equal(c.releaseForTravel(),true)
+    else c.recover()
+    assert.equal(c.mounted,false)
+    assert.equal(c.active,-1)
+    assert.equal(c.leg,1)
+    assert.equal(c.posts.length,1)
+    const [{reason,delta,party,journey}]=c.posts
+    assert.deepEqual([reason,delta,party],['Fuel',-16,'plaza'])
+    assert.deepEqual([journey.fuel,journey.leg,journey.delivered],[.1,1,150])
+    assert.equal(c.resident.cents,refuse?16:0)
+    assert.equal(c.fuel,refuse?0:.1)
+    assert.equal(c.city.data.cycles.fuel,c.fuel)
+    assert.equal(c.city.data.cycles.leg,1)
+  })
+
+test('emergency fuel requires sixteen cents and still works without a wallet',()=>{
+  const short=emptyBike(15)
+  short.recover()
+  assert.equal(short.posts.length,0)
+  assert.deepEqual([short.mounted,short.fuel,short.resident.cents],[false,0,15])
+  const standalone=emptyBike()
+  delete standalone.city.money
+  standalone.recover()
+  assert.deepEqual([standalone.mounted,standalone.fuel,standalone.resident.cents],[false,.1,0])
 })
 
 test('standalone pump respects tank capacity and two-litre delivery limit',()=>{
