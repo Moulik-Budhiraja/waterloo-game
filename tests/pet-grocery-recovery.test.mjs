@@ -44,11 +44,13 @@ function game(t,economy=true){
     const api=adapters(inv,()=>720)
     walk.property=()=>api.care(walk.s)
     assert.ok(walk.property())
+    let service
     if(economy){
       const e=connect({saved:db.read('economy')?.data,city:{state:city,life:{pets:walk}},signal:ctrl.signal,
         get:id=>id==='save-state'?store:inv,onCleanup(){},
         checkpoint(){db.write('economy',{version:1,data:e.save()})}
       },{city:true,seed:[],instant:10,authorize:()=>true})
+      service=e.service
     }
     const p={heading:0,x:0,y:0,z:0}
     const step=dt=>walk.step(dt,p,0,720)
@@ -79,7 +81,7 @@ function game(t,economy=true){
         assert.equal([...ledger.bySequence.values()].filter(r=>r.entries.some(e=>e.id===grocer&&e.delta===650)).length,count)
       }else assert.equal(storage.has(wallet),false)
     }
-    return {walk,city,act,step,miss,check}
+    return {walk,city,act,step,miss,check,service}
   }
   return {load,denied,block(fn=()=>false){refuse=fn;calls.clear()}}
 }
@@ -112,11 +114,14 @@ function previousPurchase({walk,city}){
   delete s.money.groceryReceipt
   walk.save()
 }
-function nextWalk(w){
+function finishFern(w){
   w.step(500)
   for(const key of ['water','assign','meal'])w.act(key)
   for(let n=0;n<8&&w.walk.s.phase!=='closed';n++)w.step(500)
   w.act('next')
+}
+function nextWalk(w){
+  finishFern(w)
   w.miss()
   assert.equal(w.walk.s.index,1)
 }
@@ -309,3 +314,104 @@ for(const legacy of [false,true])test(`a stale tab cannot replay a recovered ${l
   assert.deepEqual(notices,['pet-walk.notice.save-conflict'])
   load().check(1)
 })
+
+for(const economy of [true,false])test(`a second unsaved promise cannot be charged (${economy?'ledger':'city cash'})`,t=>{
+  const {load,block}=game(t,economy)
+  const w=load()
+  w.miss()
+  block(k=>k===care)
+  w.act('groceries')
+  w.check(1)
+  nextWalk(w)
+  const notices=[]
+  w.walk.notify=text=>notices.push(text.key)
+  w.act('groceries')
+  w.check(1)
+  assert.equal(w.walk.s.repairFor,0)
+  assert.deepEqual(notices,['pet-walk.notice.grocery-payment-failed'])
+  block()
+  const back=load()
+  back.step(.25)
+  back.check(1)
+  assert.equal(back.walk.offer({}),undefined)
+  back.step(3.25)
+  nextWalk(back)
+  assert.notEqual(w.walk.s.started,back.walk.s.started)
+  back.act('groceries')
+  back.check(2)
+  load().check(2)
+})
+
+test('an unsaved first miss can be saved and paid on retry without another walk',t=>{
+  const {load,block}=game(t)
+  const w=load()
+  block(k=>k===care)
+  w.miss()
+  w.act('groceries')
+  w.check(0)
+  block()
+  w.act('groceries')
+  w.check(1)
+  load().check(1)
+})
+
+for(const tagged of [true,false])test(`refund cancels recovery and permits one new ${tagged?'tagged':'legacy'} grocery purchase`,t=>{
+  const {load,block}=game(t)
+  const w=load()
+  w.miss()
+  block(k=>k===care)
+  if(tagged)w.act('groceries')
+  else previousPurchase(w)
+  block()
+  const {service}=w,sale=service.statement(grocer)[0]
+  const expected=['player','grocer'].flatMap(owner=>service.wallet(owner)
+    .filter(u=>sale.entries.some(e=>e.id===u.id)).map(u=>[u.id,u.revision]))
+  const result=service.refund({producer:'grocer-refund',serial:1,actor:'grocer',reason:'returned',
+    place:'Waterloo',instant:12,original:sale.sequence,cents:650,expected})
+  assert.equal(result.status,'committed')
+  const back=load()
+  back.step(.25)
+  assert.equal(back.city.data.cash,45)
+  assert.equal(back.service.balance(grocer),0)
+  assert.equal(back.walk.s.inventory.groceries,0)
+  assert.equal(back.walk.s.money.grocer,0)
+  block(k=>k===care)
+  back.act('groceries')
+  block()
+  const paid=load()
+  paid.step(.25)
+  assert.equal(paid.city.data.cash,38.5)
+  assert.equal(paid.service.balance(grocer),650)
+  assert.equal(paid.walk.s.inventory.groceries,1)
+  assert.equal(paid.walk.s.money.grocer,650)
+  assert.equal(paid.walk.offer({}),undefined)
+  assert.equal(load().walk.s.inventory.groceries,1)
+})
+
+for(const economy of [true,false])for(const saved of ['accepted','promised'])test(
+  `Moss cannot be charged when writes stop after ${saved} (${economy?'ledger':'cash'})`,t=>{
+    const {load,block}=game(t,economy)
+    const w=load()
+    w.miss()
+    w.act('groceries')
+    finishFern(w)
+    w.step(0)
+    w.act('talk')
+    w.act('offer')
+    if(saved==='accepted')block(k=>k===care)
+    w.act('promise')
+    if(saved==='promised')block(k=>k===care)
+    w.step(60);w.step(1)
+    w.act('groceries')
+    w.check(1)
+    assert.equal(w.walk.offer({}).pet,'groceries')
+    block()
+    const retry=load()
+    retry.step(.25)
+    if(saved==='accepted')retry.act('promise')
+    assert.equal(retry.walk.s.started,w.walk.s.started+(saved==='accepted'?.25:0))
+    retry.step(60);retry.step(1)
+    retry.act('groceries')
+    retry.check(2)
+    load().check(2)
+  })

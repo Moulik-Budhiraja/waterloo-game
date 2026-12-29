@@ -220,7 +220,12 @@ export function adapters(s:Inventory,minute:()=>number,resolve=(ns:string,n:stri
     const token=a.item==='renison-token',name=key('vessel',a.dirty)
     project(changes,'token',player,profiles.card,token?carry(player,'pocket1'):off('Renison'))
     if(!token&&a.item!=='none')project(changes,name,'Renison',{kind:'vessel',size:[210,150,80],mass:650,condition:a.item,socket:'shoulder'},carry(player,'shoulder'))
-    if(a.dirty&&s.get(id(key('vessel',a.dirty-1)))?.holder===player)changes.push({kind:'move',id:id(key('vessel',a.dirty-1)),place:off('dish-return')})
+    if(a.dirty){
+      // If the last bite preceded pack recovery, only the account could
+      // reflect it at pickup. Return the empty dish in the token exchange.
+      const prior=key('vessel',a.dirty-1),vessel=s.get(id(prior))
+      if(vessel?.holder===player)project(changes,prior,vessel.owner,{...vessel.def,condition:'renison-empty'},off('dish-return'))
+    }
     return changes
   }
   function meal(a:{item:string,dirty:number}){return renison.commit(mealChanges(a))}

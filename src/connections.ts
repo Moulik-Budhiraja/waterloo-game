@@ -5,7 +5,7 @@ import {phrase,english,fixed,revision as textRevision} from './things/localized-
 import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
 import {action as promptText,caption} from './things/localized-text-system/controls.ts'
 import {allowed} from './things/player-activity-state/live.ts'
-import {box,load,shortage,cargo,kitchenLines,nextStop,stockOffer,counterOffer,transfer,steward,pickupSpot,customer} from './supply.ts'
+import {box,load,previewStock,type Stock,shortage,cargo,kitchenLines,nextStop,stockOffer,counterOffer,transfer,steward,pickupSpot,customer} from './supply.ts'
 import {collisionAid} from './recovery.ts'
 import {serviceNotice,shiftPage,syncShift,type Workplace} from './shifts.ts'
 import {Devices} from './device-services.ts'
@@ -32,6 +32,7 @@ import type {Motors} from './motors.ts'
 type Resident=Crowd['selected'][number]
 type Point={x:number,z:number}
 const range=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z)
+const atPickup=(person:Point)=>range(person,pickupSpot)<.5
 const names=['Sedan','SUV','Hatchback','Sports car']
 
 import {exchangeContact} from './city-state.ts'
@@ -331,8 +332,8 @@ export class Connections {
     return this.crowd.selected.filter(r=>r.id!==exclude&&this.crowd.encounters.active.get(r.id)?.mode!=='down'&&this.near(r,13)).map(r=>r.id)
   }
   stockStamp?:()=>number
-  stock(){
-    return load(this.state,this.stockStamp?.()??this.workDay()*1440+Math.floor(this.clock()),id=>
+  stock(read=load){
+    return read(this.state,this.stockStamp?.()??this.workDay()*1440+Math.floor(this.clock()),id=>
       this.crowd.encounters.active.has(id)||(this.crowd.flee.get(id)??0)>this.p.elapsed)
   }
   buy(type:Product,steal=false,collect=false,point?:import('./actions.ts').ActionPoint){
@@ -362,10 +363,14 @@ export class Connections {
       ref('connections.hint.value-amount-left',{value:verbatim(this.state.data.history[0]),amount:Math.round((this.state.data.cash)*100)}),collect||paid!==before)
     return true
   }
-  private canTake(type:Product,point?:import('./actions.ts').ActionPoint){
+  private takeNotice(){
+    return this.atTill?.()&&serviceNotice(this.state.data.employment,this.clock())
+  }
+  private canTake(type:Product,point?:import('./actions.ts').ActionPoint,stock?:Stock){
     const {data,food,property}=this.state
     if(data.custody||data.item||this.drive.car||this.life.product||this.life.motion||this.life.reading||this.life.seat||
-      !this.allows('pickup','life',1)||point&&point.product!==type||box(type)&&shortage(this.stock(),type))return false
+      !this.allows('pickup','life',1)||point&&point.product!==type||this.takeNotice()||
+      box(type)&&shortage(stock??this.stock(previewStock),type))return false
     const item={type,left:portions[type],stolen:true}
     return food?.canTake(item,prices[type],point)??property?.canTake(item)??true
   }
@@ -487,9 +492,10 @@ export class Connections {
         },{physical:true}))
       }
     }
-    const currentOrder=shop&&box(shop)?counterOffer(this.stock()):undefined
-    if(shop&&this.canTake(shop,this.servicePoint?.()))choices.push(choice(label('phone.home.take'),()=>{
-      const issue=this.atTill()&&serviceNotice(d.employment,this.clock())
+    const stock=shop&&box(shop)?this.stock(previewStock):undefined
+    const currentOrder=stock?counterOffer(stock,d.supply??null):undefined
+    if(shop&&this.canTake(shop,this.servicePoint?.(),stock))choices.push(choice(label('phone.home.take'),()=>{
+      const issue=this.takeNotice()
       if(issue)this.notify(issue)
       else if(currentOrder&&!currentOrder(this.stock()))this.notify(label('connections.notice.order-changed-check-the-counter-again'))
       else if(this.counter()===shop){
@@ -692,11 +698,11 @@ export class Connections {
       speech=fixed('connections.speech.i-got-the-last-rice-box-from-that-pot')
       line=english(speech)
     }
-    if(id===steward&&mem.trust>=0){
+    if(id===steward&&mem.trust>=0&&atPickup(r)){
       const s=this.stock(),parcel=cargo(s),minute=s.minute,current=stockOffer(s)
       const present=()=>{
         const person=this.crowd.selected.find(n=>n.id===id)
-        return person&&this.crowd.hold===id&&this.facing(person)&&range(person,pickupSpot)<.5&&
+        return person&&this.crowd.hold===id&&this.facing(person)&&atPickup(person)&&
           range(this.p,person)<=1.1&&mem.trust>=0&&current(this.stock())
       }
       const interrupted=()=>{this.close();this.notify(label('connections.notice.handoff-interrupted-talk-to-lin-again'))}

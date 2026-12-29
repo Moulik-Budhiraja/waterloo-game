@@ -38,7 +38,7 @@ export function interrupt(s:State){
  }
  if(s.phase==='walking'){s.phase='pending';s.interrupted=true;s.revision++}
 }
-export function command(s:State,key:string,revision:number,wallet?:{cents:number,charged?:(id:string)=>boolean,pay:(cost:number,id:string)=>boolean}){
+export function command(s:State,key:string,revision:number,wallet?:{cents:number,paymentAttempt?:(id:string)=>string,charged?:(id:string)=>boolean,pay:(cost:number,id:string)=>boolean}){
  if(revision!==s.revision)return false
  const p=pet(s),i=s.inventory
  if(key==='talk'&&s.phase==='idle'){
@@ -70,7 +70,8 @@ export function command(s:State,key:string,revision:number,wallet?:{cents:number
  }else if(key==='groceries'&&needsGroceries(s)){
   const cents=wallet?.cents??s.money.player,cost=groceryCost
   // The promised walk survives a reload even if automatic care advances the revision.
-  const receipt='oak/groceries/'+s.index+'/'+s.started,paid=wallet?.charged?.(receipt)
+  const purchase='oak/groceries/'+s.index+'/'+s.started
+  const receipt=wallet?.paymentAttempt?.(purchase)??purchase,paid=wallet?.charged?.(receipt)
   if(!paid&&(!(cents>=cost)||wallet&&!wallet.pay(cost,receipt)))return false
   s.money.groceryReceipt=receipt
   s.money.player=paid?cents:cents-cost;s.money.grocer+=cost;i.groceries++;s.repair=true;s.repairFor=s.index

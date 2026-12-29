@@ -149,6 +149,19 @@ export class PetWalk{
   }
   return true
  }
+ private saveMissedWalk(){
+  // A lost care write after payment can only be recovered if a reload
+  // still knows which dog and promise the receipt belongs to.
+  const {s,progress}=this
+  if(progress.raw!==null){
+   try{
+    const saved=readCare(JSON.parse(progress.raw))
+    if(saved&&saved.index===s.index&&saved.started===s.started&&needsGroceries(saved))return true
+   }catch{ /* localProgress backs up a damaged slot before replacing it. */ }
+  }
+  if(this.city?.money&&!this.city.money.flush())return false
+  return progress.save(s)
+ }
  private checkedWalk?:number
  restoreGroceries(){
   const {s,city}=this
@@ -158,7 +171,8 @@ export class PetWalk{
   // A reload may have the debit but not the care write. Recovery only
   // delivers an existing purchase and never initiates a payment.
   return command(s,'groceries',s.revision,{
-   cents:Math.round(city.data.cash*100),charged:id=>paidGroceries(city,s,id),pay:()=>false
+   cents:Math.round(city.data.cash*100),paymentAttempt:city.money?.paymentAttempt,
+   charged:id=>paidGroceries(city,s,id),pay:()=>false
   })
  }
  save(){
@@ -219,9 +233,11 @@ export class PetWalk{
     let attempted=false
     if(!command(s,id,rev,{
      cents:Math.round(city.data.cash*100),
+     paymentAttempt:city.money?.paymentAttempt,
      charged:receipt=>paidGroceries(city,s,receipt),
      pay:(cost,receipt)=>{
       attempted=true
+      if(!this.saveMissedWalk())return false
       const previous=city.data.groceryReceipt
       city.data.groceryReceipt=receipt
       if(city.record(words(groceryHistory),-cost/100,'grocer',receipt,s.money.grocer,undefined,true))return true
