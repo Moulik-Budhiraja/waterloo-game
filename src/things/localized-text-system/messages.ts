@@ -1636,6 +1636,7 @@ export const messages=[
   message('cycle.action.rent','Rental rate',{amount:'price',rate:'count'},'Rent {amount} + {rate}¢/min','Louer {amount} + {rate} ¢/min'),
   message('cycle.action.pump','Price per litre',{amount:'cents'},'Pump · {amount}/L','Faire le plein · {amount}/L'),
   message('cycle.panel.secondary','Secondary action',{action:'literal'},'F · {action}','F · {action}'),
+  message('cycle.panel.airborne','Rental status in flight',{amount:'cents',charge:'percent'},'Airborne   {amount}   {charge}','En l’air   {amount}   {charge}'),
   message('cycle.panel.bike','Rental control',{action:'literal',amount:'cents',charge:'percent'},'R · {action}   {amount}   {charge}','R · {action}   {amount}   {charge}'),
   message('cycle.panel.motor','Motorcycle control',{action:'literal',amount:'cents',fuel:'fixed2'},'R · {action}   {amount}   {fuel} L','R · {action}   {amount}   {fuel} L'),
   message('cycle.panel.status','Feedback and action',{note:'literal',control:'literal'},'{note}   {control}','{note}   {control}'),

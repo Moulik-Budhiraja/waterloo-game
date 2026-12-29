@@ -81,6 +81,44 @@ test('manual bicycle dismount checks both paths and retries on the second side w
   assert.equal(cycles.resident.lease,true)
 })
 
+test('airborne bicycle shows status only and ignores actions until landing',t=>{
+  for(const [key,value] of Object.entries({innerWidth:900,innerHeight:700,document:{getElementById:()=>null}})){
+    const previous=Object.getOwnPropertyDescriptor(globalThis,key)
+    Object.defineProperty(globalThis,key,{configurable:true,value})
+    t.after(()=>{if(previous)Object.defineProperty(globalThis,key,previous);else delete globalThis[key]})
+  }
+  const {cycles,saddle}=mounted(0)
+  const panel={hidden:false,style:{},offsetTop:0,offsetHeight:40}
+  let saves=0,changes=0
+  Object.assign(cycles,{panel,extra:{style:{}},messageBay:0,speed:2,charge:75,
+    resident:{lease:true,cents:4500},enabled:()=>true,life:{},save(){saves++},changed(){changes++}})
+  cycles.refreshText()
+  assert.match(panel.textContent,/R · Brake/)
+  cycles.bike.air=true
+  for(const speed of [2,0]){
+    cycles.speed=speed
+    cycles.refreshText()
+    assert.equal(panel.disabled,true)
+    assert.equal(panel.hidden,false)
+    assert.match(panel.textContent,/Airborne.*45.*75%/)
+    assert.doesNotMatch(panel.textContent,/R ·|Brake|Dismount/)
+    cycles.act()
+    cycles.act(true)
+    assert.equal(cycles.bike.stopping,false)
+    assert.deepEqual([changes,saves],[0,0])
+    assert.deepEqual(saddle,[])
+  }
+  cycles.bike.land(0)
+  cycles.refreshText()
+  assert.equal(panel.disabled,false)
+  assert.match(panel.textContent,/R · Dismount/)
+  cycles.phys.blocked=()=>false
+  cycles.act()
+  assert.deepEqual(saddle,[[true,false]])
+  assert.equal(cycles.mounted,false)
+  assert.equal(saves,1)
+})
+
 test('a collision stops the bicycle mid-hop but map travel must wait for landing',()=>{
   const {cycles,p,saddle,activity}=mounted(0)
   const input={bicycle:{pedal:0,brake:0,steer:0}}
