@@ -40,6 +40,30 @@ test('batched quads match individually transformed vertices, UVs, lighting and w
   for(const key of ['positions','normals','colors','uvs','kinds','indices'])assert.deepEqual(batch[key],reference[key])
 })
 
+test('captured faces keep their coordinates and UVs across nested and consecutive boxes',()=>{
+  const batch=new Batch(),faces=[],snapshots=[]
+  const quad=batch.quad.bind(batch)
+  const inner=new Batch()
+  batch.quad=(...args)=>{
+    faces.push(args)
+    snapshots.push(structuredClone(args))
+    inner.box(1,3,2,3,4,7,0xdecade,1,.2)
+    quad(...args)
+  }
+  batch.frame(3,1,0,-.7,()=>{
+    batch.box(2,.5,-2,8,3,5,0x88aabb,1,1.1)
+    batch.box(-4,.8,5,1,.1,2,0xaabb66,6,-.1)
+  })
+  assert.equal(faces.length,12)
+  assert.deepEqual(faces,snapshots)
+  const direct=new Batch()
+  direct.frame(3,1,0,-.7,()=>{
+    direct.box(2,.5,-2,8,3,5,0x88aabb,1,1.1)
+    direct.box(-4,.8,5,1,.1,2,0xaabb66,6,-.1)
+  })
+  for(const key of ['positions','normals','colors','uvs','kinds','indices'])assert.deepEqual(direct[key],batch[key])
+})
+
 test('staged atriums publish complete stacks, release abandoned floors and finish on demand',t=>{
   // Control the per-frame construction budget even on a busy test runner.
   let now=0,cost=5

@@ -18,9 +18,10 @@ function getColor(v:Color) {
   return c
 }
 const tmp1=new T.Vector3(),tmp2=new T.Vector3(),tmp3=new T.Vector3()
-function faceNormal(a:V,b:V,c:V) {
+const normalOfQuad:V=[0,0,0]
+function faceNormal(a:V,b:V,c:V,out?:V) {
   tmp1.fromArray(a)
-  return tmp2.fromArray(b).sub(tmp1).cross(tmp3.fromArray(c).sub(tmp1)).normalize().toArray() as V
+  return tmp2.fromArray(b).sub(tmp1).cross(tmp3.fromArray(c).sub(tmp1)).normalize().toArray(out) as V
 }
 function length(a:V,b:V){return Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])}
 // The same construction steps run to completion for an arrival, a
@@ -37,6 +38,17 @@ export function buildSlice<T>(steps:Generator<void,T>,until:number){
   return step
 }
 
+// Batch.quad consumes all its inputs synchronously. Preserve fresh
+// argument arrays when a custom quad collector can retain the faces.
+function boxScratch(){
+  const row=()=>Array.from({length:4},():V=>[0,0,0])
+  return {low:row(),high:row(),
+    widthUV:[0,0,0,0] as Uv,depthUV:[0,0,0,0] as Uv,cap:[0,0,0,0] as Uv,up:[0,1,0] as V,down:[0,-1,0] as V}
+}
+const boxWork=boxScratch()
+function corner(bottom:V,top:V,x:number,z:number,b:number,t:number){
+  bottom[0]=top[0]=x;bottom[1]=b;top[1]=t;bottom[2]=top[2]=z
+}
 export class Batch {
   positions:number[]=[]
   normals:number[]=[]
@@ -76,7 +88,7 @@ export class Batch {
     // A flat face shares one transformed normal and two shades. Append
     // each attribute once and keep the original vertex and winding order.
     const {ox,oy,oz,co,si}=this,i=this.kinds.length
-    const n=normal??faceNormal(a,b,d),nx=n[0]*co+n[2]*si,ny=n[1],nz=n[2]*co-n[0]*si
+    const n=normal??faceNormal(a,b,d,normalOfQuad),nx=n[0]*co+n[2]*si,ny=n[1],nz=n[2]*co-n[0]*si
     const color=getColor(col)
     const r=color.r*ao,g=color.g*ao,blue=color.b*ao
     const rt=color.r*topAO,gt=color.g*topAO,bt=color.b*topAO
@@ -112,14 +124,18 @@ export class Batch {
     if(kind===LIGHT)this.emitters.push([...this.world(x,y,z),Math.abs(this.co)*w+Math.abs(this.si)*d,Math.abs(this.co)*d+Math.abs(this.si)*w])
     const u=Math.cos(yaw)*w*.5,v=-Math.sin(yaw)*w*.5,s=Math.sin(yaw)*d*.5,t=Math.cos(yaw)*d*.5
     const b=y-h*.5,f=y+h*.5
-    const p:V[]=[[x-u+s,b,z-v+t],[x+u+s,b,z+v+t],[x+u-s,b,z+v-t],[x-u-s,b,z-v-t]]
-    const q:V[]=[[p[0][0],f,p[0][2]],[p[1][0],f,p[1][2]],[p[2][0],f,p[2][2]],[p[3][0],f,p[3][2]]]
+    const {low:p,high:q,widthUV,depthUV,cap,up,down}=this.quad===appendFace?boxWork:boxScratch()
+    corner(p[0],q[0],x-u+s,z-v+t,b,f)
+    corner(p[1],q[1],x+u+s,z+v+t,b,f)
+    corner(p[2],q[2],x+u-s,z+v-t,b,f)
+    corner(p[3],q[3],x-u-s,z-v-t,b,f)
+    widthUV[2]=cap[2]=w;widthUV[3]=depthUV[3]=h;depthUV[2]=cap[3]=d
     for(let j=0;j<4;j++){
       const k=(j+1)%4
-      this.quad(p[j],p[k],q[k],q[j],col,kind,[0,0,j%2?d:w,h],undefined,ao)
+      this.quad(p[j],p[k],q[k],q[j],col,kind,j%2?depthUV:widthUV,undefined,ao)
     }
-    this.quad(q[0],q[1],q[2],q[3],col,kind,[0,0,w,d],[0,1,0])
-    this.quad(p[3],p[2],p[1],p[0],col,kind,[0,0,w,d],[0,-1,0],ao,ao)
+    this.quad(q[0],q[1],q[2],q[3],col,kind,cap,up)
+    this.quad(p[3],p[2],p[1],p[0],col,kind,cap,down,ao,ao)
   }
   tube(a:V,b:V,r:number,end:number,col:Color,n=7,kind=0,caps=true){
     const axis=new T.Vector3().fromArray(b).sub(new T.Vector3().fromArray(a))
@@ -174,6 +190,8 @@ export class Batch {
     return obj
   }
 }
+const appendFace=Batch.prototype.quad
+
 // An instance buffer can draw a shorter prefix without moving any attributes.
 // Walk backwards only as far as the last possible contributor to THIS camera.
 // Keep the full batch for the next pass, physics and scene queries.
