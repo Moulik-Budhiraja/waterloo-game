@@ -89,7 +89,8 @@ async function build(out,view=false,verifyCopy){
   const entryPoints={main:'src/main.ts'}
   const worker='src/things/ambient-light-and-occlusion/worker.ts'
   if(existsSync(worker))entryPoints['assets/things/ambient-light-and-occlusion/worker']=worker
-  await esbuild.build({plugins,define,preserveSymlinks,absWorkingDir:process.cwd(),entryPoints,bundle:true,external:['/assets/*'],minify:true,target:['es2022','safari16'],format:'esm',outdir:out,logLevel:'info',legalComments:'linked',sourcemap:false})
+  const inject=existsSync('tools/browser-assets.mjs')?['./tools/browser-assets.mjs']:[]
+  await esbuild.build({plugins,inject,define,preserveSymlinks,absWorkingDir:process.cwd(),entryPoints,bundle:true,external:['/assets/*'],minify:true,target:['es2022','safari16'],format:'esm',outdir:out,logLevel:'info',legalComments:'linked',sourcemap:false})
   if(existsSync('tools/things/world-streaming/pack.mjs')){
     const {version}=(await import('./things/world-streaming/pack.mjs')).pack(out)
     // Population and ground changes also change the world version. Bind the

@@ -5,7 +5,7 @@ import type {Connections} from './connections.ts'
 import type {ActionPoint,Activity} from './actions.ts'
 import {firstName} from './city-state.ts'
 
-type Cause='Fall'|'Slip'|'Exhaustion'|'Injury'
+type Cause='Fall'|'Slip'|'Injury'
 export type Episode={
   cause:Cause,rest:number,walk:number,lightAt?:number,latest:number,
   slot?:number,ticket?:number,seen?:boolean,home?:boolean,helper?:number
@@ -31,7 +31,6 @@ export class Recovery{
   city:Connections
   snowy:()=>boolean
   ride:()=>Promise<boolean>
-  effort=0
   private turns:{at:number,a:number}[]=[]
   private pressed=0
   private nearby?:number
@@ -55,7 +54,7 @@ export class Recovery{
     city.life.checkIn=q=>this.press(q)
     const saved=this.current
     if(saved){
-      if(!['Fall','Slip','Exhaustion','Injury'].includes(saved.cause)||!Number.isSafeInteger(saved.latest)||
+      if(!['Fall','Slip','Injury'].includes(saved.cause)||!Number.isSafeInteger(saved.latest)||
         ![0,10,20,30].includes(saved.rest)||!Number.isFinite(saved.walk)||saved.walk<0||
         (saved.rest===30)!==Number.isSafeInteger(saved.lightAt))delete city.state.data.health
       else{
@@ -66,7 +65,6 @@ export class Recovery{
         }
       }
     }
-    if(this.current?.cause==='Exhaustion')this.effort=90
     this.limit()
   }
   get current(){return this.city.state.data.health}
@@ -77,7 +75,6 @@ export class Recovery{
     if(cause==='Slip')c.damage?.contact('player','snow','slip',{zone:'leftLeg',point:[p.x,p.y,p.z],normal:[0,1,0]})
     if(d.health?.slot!==undefined&&!d.health.seen)return
     this.restored=undefined
-    this.effort=cause==='Exhaustion'?90:0
     this.turns=[]
     d.health={cause,rest:0,walk:0,latest:Math.max(this.now,d.health?.latest??0)}
     this.limit()
@@ -119,14 +116,7 @@ export class Recovery{
       h.walk+=distance
       if(h.walk>=10){c.state.save();c.notify(words('recovery.notice.short-walk-complete-phone-recovery'))}
     }
-    if(h&&h.cause!=='Exhaustion'||c.life.motion||c.life.seat)return
-    const before=this.effort
-    this.effort=Math.max(0,Math.min(90,before+dt*(running?1:-2)))
-    if(before<60&&this.effort>=60)c.notify(words('recovery.notice.getting-tired-slow-down-to-catch-your-breat'))
-    if(h){
-      if(!this.effort)this.finish()
-      return
-    }
+    if(h||c.life.motion||c.life.seat)return
     if(!running||!this.snowy())this.turns=[]
     if(running&&this.snowy()&&Math.hypot(p.x+315.72619,p.z+50.42456)<1.2){
       this.turns=this.turns.filter(t=>p.elapsed-t.at<=.4)
@@ -136,11 +126,10 @@ export class Recovery{
       }
       this.turns.push({at:p.elapsed,a})
     }
-    if(this.effort>=90)this.start('Exhaustion')
   }
   finish(){
     delete this.city.state.data.health
-    this.effort=0;this.turns=[];this.limit()
+    this.turns=[];this.limit()
     this.city.state.record(ref('city.dialog.original',{value:verbatim('Care complete')}))
     this.city.close();this.city.notify(ref('city.dialog.original',{value:verbatim('Care complete')}))
   }
@@ -251,8 +240,7 @@ export class Recovery{
     if(h.slot&&!h.seen)add(fixed('recovery.button.cancel-appointment'),()=>{
       delete h.slot;delete h.ticket;c.state.save();c.close()
     })
-    if(h.cause==='Exhaustion')lines.push(ref('recovery.line.walk-or-pause-for-count-seconds',{count:Math.ceil(this.effort/2)}))
-    else if(h.lightAt===undefined)lines.push(ref('city.dialog.original',{value:verbatim((30-h.rest)+' min of optional rest left')}))
+    if(h.lightAt===undefined)lines.push(ref('city.dialog.original',{value:verbatim((30-h.rest)+' min of optional rest left')}))
     else{
       lines.push(ref('recovery.line.light-activity-value-10-m-value1-min-left',
         {
@@ -265,7 +253,6 @@ export class Recovery{
       if(m+rest<1440)add(ref('recovery.button.rest-count-min',{count:rest}),()=>{
         if(!advance(rest)){c.close();return}
         c.damage?.complete('rest','rest/'+now,rest)
-        if(h.cause==='Exhaustion'){this.finish();return}
         if(h.lightAt===undefined&&(h.rest+=rest)>=30)h.lightAt=this.now
         this.limit();c.state.save();c.close()
         c.notify(h.lightAt===undefined?ref('recovery.hint.rested-value-min-left',{value:verbatim(30-h.rest)}):
