@@ -1,3 +1,4 @@
+import {tag,legacy} from './things/computer-lab-kit/plan.ts'
 import {avDesk,roll,wallClock} from './eng-instruction.ts'
 import {teachingDoor} from './eng-wright-teach.ts'
 import {flight} from './stairs.ts'
@@ -45,7 +46,7 @@ function booth(r:Room){
 function furniture(r:Room,name:string,row:number,z:number,n:number){
   const {m}=r,x=xAt(row),y=tierY(row),w=seatPitch*n
   const laptop=n===10&&row<4
-  const desk=x+.302
+  const end=tag(r),desk=x+.302
   m.box(desk,y+.708,z,.622,.049,w,rosewood,WOOD)
   m.box(desk,y+.739,z,.625,.031,w-.006,0xd2b895,PAINT)
   m.box(desk+.251,y+.549,z,.041,.282,w-.032,0x6d6b66,STEEL)
@@ -54,6 +55,7 @@ function furniture(r:Room,name:string,row:number,z:number,n:number){
     m.box(desk,y+.354,Z,.228,.71,.061,0x393d42,STEEL)
     m.box(desk,y+.029,Z,.566,.058,.108,0x343336,STEEL)
   }
+  end()
   r.block(x,z,1.199,w-.038,0,y+.929,false)
   r.row(()=>{
     for(let j=0;j<n;j++){
@@ -62,11 +64,14 @@ function furniture(r:Room,name:string,row:number,z:number,n:number){
       if((j*17+row*11+n)%13===2)r.patron('study',x-.285,Z,half,y)
       else r.seat(x-.285,Z,half,y)
       if(laptop){
+        const finish=tag(r)
         m.box(desk+.203,y+.762,Z,.119,.019,.272,ink,STEEL)
         for(const s of [-1,1])m.box(desk+.21,y+.774,Z+s*.067,.058,.011,.057,silver,PAINT)
+        finish()
         if((row+j)%4===1)r.prop('laptop',desk-.055,Z,half,y+.756,.903)
       }else{
         r.prop('display',desk+.112,Z,-half,y+.746,.807)
+        legacy.get(r)!.displays.push(r.items.entries.get('display')!.at(-1)!)
         r.sight.box(...r.world(desk+.109,Z),.061,.481,r.yaw,r.y+y+.83,.306,true,r.l)
       }
     }
@@ -131,7 +136,9 @@ export function pollockLab(r:Room){
     m.box(135.091,.91,z,.158,.047,2.723,silver,STEEL)
     m.box(134.804,4.296,z,.426,.858,.557,ink,STEEL)
   }
-  roll(r,name,134.901,centre,-half,6.928,3.756,3.708,6.653,[134.447,240.53],0,undefined,true)
+  const end=tag(r),screen=legacy.get(r)!
+  roll(r,name,134.901,centre,-half,6.928,3.756,3.708,6.653,[134.447,240.53],0,undefined,true,false,screen)
+  end()
   avDesk(r,133.684,240.574,-half,1.95,0,false)
   wallClock(r,135.041,250.918,-half,2.969)
   r.label('MULTIMEDIA LAB',135.136,5.998,centre,3.165,.31,-half,0x433e3b,ivory)

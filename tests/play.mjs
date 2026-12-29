@@ -30,15 +30,28 @@ async function setup(){
 }
 // Check the linked terrain variants even on GPUs that allow more than the
 // WebGL 2 minimum. Shader declarations alone include unused material maps.
-async function checkTerrainSamplers(page){
-  const variants=await page.evaluate(()=>{
-    const {renderer}=walk,gl=renderer.getContext()
+async function checkTerrainSamplers(page,mobile=false){
+  const variants=await page.evaluate(mobile=>{
+    const {renderer,lens,sun}=walk,gl=renderer.getContext()
+    // Check the default view before opening the settings or changing the camera.
+    const ratio=Math.min(Math.sqrt((mobile?1400000:3350000)/(innerWidth*innerHeight)),
+      devicePixelRatio,mobile?1.6:1.5)
+    if(gl.drawingBufferWidth!==Math.floor(innerWidth*ratio)||gl.drawingBufferHeight!==Math.floor(innerHeight*ratio))
+      throw Error('Unexpected default drawing resolution '+gl.drawingBufferWidth+'x'+gl.drawingBufferHeight)
+    if(lens.screen.samples!==Math.min(mobile?2:4,renderer.capabilities.maxSamples))
+      throw Error('Unexpected scene multisampling')
+    const {left,right}=sun.shadow.camera
+    if(Math.abs((right-left)/sun.shadow.mapSize.x-(mobile?56/1536:84/3072))>1e-10)
+      throw Error('Unexpected walking shadow resolution')
     const types=new Set([gl.SAMPLER_2D,gl.SAMPLER_3D,gl.SAMPLER_CUBE,gl.SAMPLER_2D_ARRAY,
       gl.SAMPLER_2D_SHADOW,gl.SAMPLER_CUBE_SHADOW,gl.SAMPLER_2D_ARRAY_SHADOW,
       gl.INT_SAMPLER_2D,gl.INT_SAMPLER_3D,gl.INT_SAMPLER_CUBE,gl.INT_SAMPLER_2D_ARRAY,
       gl.UNSIGNED_INT_SAMPLER_2D,gl.UNSIGNED_INT_SAMPLER_3D,gl.UNSIGNED_INT_SAMPLER_CUBE,gl.UNSIGNED_INT_SAMPLER_2D_ARRAY])
     const variants=[]
     for(const {program} of renderer.info.programs){
+      // A failed variant has no queryable uniforms, even if its siblings linked.
+      if(!gl.getProgramParameter(program,gl.LINK_STATUS))
+        throw Error('Shader failed to link at Arts Quad: '+gl.getProgramInfoLog(program))
       if(!gl.getUniformLocation(program,'maskTex'))continue
       const maps=[],n=gl.getProgramParameter(program,gl.ACTIVE_UNIFORMS)
       for(let i=0;i<n;i++){
@@ -48,7 +61,7 @@ async function checkTerrainSamplers(page){
       variants.push(maps)
     }
     return variants
-  })
+  },mobile)
   assert.ok(variants.length,'No linked terrain shader at Arts Quad')
   for(const maps of variants)assert.ok(maps.length<=16,'Terrain exceeds 16 texture units: '+maps.join(', '))
 }
@@ -1205,6 +1218,7 @@ try{
     }
   }
   const phone=await open(url,390,844,true)
+  if(!testLive)await checkTerrainSamplers(phone,true)
   await forecast(phone,true,screens,!!testLive)
   await phone.tap('#phone')
   await phone.getByRole('button',{name:'Find work'}).tap()
