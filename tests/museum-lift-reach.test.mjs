@@ -21,12 +21,13 @@ import {createReach} from '../src/things/reach-and-press/service.ts'
 const bytes=readFileSync('public/assets/student.glb')
 const {scene}=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'')
 
-for(const [ref,panel,indices,u,v] of [
-  ['EIT','front pair',[0,1],-.45,.205],
-  ['PHY','single button',[0],-.19,.42]
-])test(`${ref} 3 Museum lift: ${panel} reachable within the lift guard before and after alignment`,t=>{
+for(const [ref,level,name,panel,indices,u,v] of [
+  ['EIT',3,'Museum','front pair',[0,1],-.45,.205],
+  ['PHY',3,'Museum','single button',[0],-.19,.42],
+  ['E2',1,'Coutts passage','upper button',[0],-.60,.26]
+])test(`${ref} ${level} ${name} lift: ${panel} reachable within the lift guard before and after alignment`,t=>{
   const physics=new Physics(plan),rooms=new SimulatedRooms(physics,labels),p=new Walker()
-  const room=rooms.load(where(ref),3),lift=room.elevators.find(l=>l.peer),points=calls.get(lift)
+  const room=rooms.load(where(ref),level),lift=room.elevators.find(l=>l.name===name),points=calls.get(lift)
   rooms.enter(room)
   assert.equal(points.length,ref==='EIT'?4:1)
   const solver=physics.bodies=new PhysicsService(liveWorld({physics,plan,rooms,ground:{},sound:{}}))

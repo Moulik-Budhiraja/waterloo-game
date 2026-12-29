@@ -1,6 +1,7 @@
-import {callButtons} from './things/reach-and-press/surfaces.ts'
+import {callButtons,calls} from './things/reach-and-press/surfaces.ts'
+import {parts} from './things/reach-and-press/fit.ts'
 import type {Room} from './room.ts'
-import {local,clamp,type Pt} from './geo.ts'
+import {local,clamp,distSq,type Pt} from './geo.ts'
 import {ink,pi,ivory,silver} from './furniture.ts'
 import {LIGHT,STEEL,TILE,PLASTER,PAINT,type V} from './mesh.ts'
 import {flight} from './stairs.ts'
@@ -15,7 +16,6 @@ function accessLift(r:Room){
   const p=r.world(...local(x,z,yaw,0,.703))
   const e={x:p[0],z:p[1],angle:r.yaw+yaw,stops:[0,1],name:'Coutts passage',home:1}
   r.elevators.push(e)
-  callButtons(r,e,x,z,yaw,.771,.087,[1.131],.052,.037)
   r.lift??=e
   m.frame(x,0,z,yaw,()=>{
     m.box(0,1.145,0,1.277,2.275,.113,ink)
@@ -39,6 +39,14 @@ function accessLift(r:Room){
   }
   m.box(9.827,h/2,220.132,.101,h,2.371,cream,PLASTER)
   r.block(x,220.132,1.797,2.33,0,h)
+  callButtons(r,e,x,z,yaw,.771,.087,[1.131],.052,.037)
+  if(n===1){
+    // The upper pad projects 56 mm from its jamb, just beyond automatic detection.
+    const button=parts.get(calls.get(e)![0])!
+    const [u,v]=r.world(x-.771,220.132-2.33/2)
+    const jamb=r.barriers.grid.at(u,v)?.find(w=>w.partition?.w===1.797&&w.partition.d===2.33&&distSq(u,v,w.a,w.b)<1e-12)
+    if(jamb)button.terminal=jamb
+  }
   r.zone('Coutts passage',x,n?217.76:222.946,1.757,2.241)
 }
 
