@@ -5,7 +5,7 @@ import {phrase,english,fixed,revision as textRevision} from './things/localized-
 import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
 import {action as promptText,caption} from './things/localized-text-system/controls.ts'
 import {allowed} from './things/player-activity-state/live.ts'
-import {box,load,shortage,cargo,kitchen,nextStop,transfer,steward,pickupSpot,customer} from './supply.ts'
+import {box,load,shortage,cargo,kitchenLines,nextStop,transfer,steward,pickupSpot,customer} from './supply.ts'
 import {collisionAid} from './recovery.ts'
 import {serviceNotice,shiftPage,syncShift,type Workplace} from './shifts.ts'
 import {Devices} from './device-services.ts'
@@ -627,7 +627,8 @@ export class Connections {
       !this.crowd.encounters.active.has(r.id)&&!this.out&&!this.drive.car&&!this.life.seat&&
       (this.crowd.flee.get(r.id)??0)<=this.p.elapsed
   }
-  talk(who:Resident,line?:string){
+  talk(who:Resident,memoryLine?:string,readout?:Line[]){
+    let line:string|Line[]|undefined=memoryLine
     if(this.state.data.custody)return
     const r=this.crowd.selected.find(r=>r.id===who.id)
     if(!r||this.crowd.encounters.active.has(r.id)||!this.near(r)||this.drive.car||this.life.seat){this.close();return}
@@ -664,14 +665,23 @@ export class Connections {
         parcel?fixed('connections.speech.frozen-cases'):
         s.rival&&!s.ready?fixed('connections.speech.sold-out'):
         fixed('connections.speech.i-m-watching-the-deliveries-for-lazeez')
-      if(!line){speech=request;line=english(request)+'\n'+kitchen(s)}
-      if(range(this.p,r)>1.1)line+=english(fixed('connections.speech.step-closer-to-check-in'))
+      if(!line){
+        speech=request
+        readout=[request,...kitchenLines(s)]
+        line=readout.map(alias).join('\n')
+      }
+      if(range(this.p,r)>1.1){
+        const closer=english(fixed('connections.speech.step-closer-to-check-in'))
+        if(readout)readout.push(closer.slice(1)) // bindLines supplies the leading newline.
+        line+=closer
+      }
       else if(parcel)choices.push(choice(label('connections.choice.offer-to-help'),()=>{
         if(!present())return interrupted()
         this.show(label('connections.page.lin'),ref('connections.line.thanks-can-you-check-the-parcel-manifest',{parcel:verbatim(parcel)}),[
           choice(label('connections.choice.sign-manifest'),()=>{
             if(!present()||!transfer(this.state,s,parcel))return interrupted()
-            this.talk(r,this.state.data.history[0]+'\n'+kitchen(s))
+            const status=kitchenLines(s)
+            this.talk(r,[this.state.data.history[0],...status.map(english)].join('\n'),[...historyLines(this.state.data,1),...status])
           }),choice(label('connections.choice.decline'),()=>this.close())])
       }))
       const delta=nextStop(s)-minute
@@ -750,6 +760,7 @@ export class Connections {
     if(!line)this.numbers?.topic(id,choices,()=>this.speaking(r))
     if(!line)this.dating?.topic(id,choices,()=>this.speaking(r))
     if(!line)this.makerTopic?.(r,choices,()=>this.speaking(r),opening)
+    if(readout)line=readout
     this.show(ref('connections.heading.resident',{name:literal(firstName(id)),
       trust:mem.trust<0?'wary':mem.trust?'friendly':'nearby'}),line??reply,choices)
     if(speech&&r.actor)this.voice?.turn(r.actor.person,speech,()=>this.speaking(r))
