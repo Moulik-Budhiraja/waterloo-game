@@ -451,8 +451,8 @@ export class Controls {
     this.input.explicit=!!down('ShiftLeft','ShiftRight')||this.sprint
     this.input.runAllowed=!this.suspended&&this.permits('run')
     if(this.activity?.read().support?.role==='rider'&&!this.suspended&&this.permits('move')){
-      this.input.bicycle={pedal:Math.max(down('KeyW'),this.stickY),brake:Math.max(down('KeyS'),-this.stickY),
-        steer:Math.max(down('KeyD'),this.stickX)-Math.max(down('KeyA'),-this.stickX)}
+      this.input.bicycle={pedal:Math.max(down('KeyW'),sy),brake:Math.max(down('KeyS'),-sy),
+        steer:Math.max(down('KeyD'),sx)-Math.max(down('KeyA'),-sx)}
     }else this.input.bicycle=undefined
     this.input.run=this.input.explicit||analogSprint(Math.hypot(sx,sy))
     if(!this.permits('move'))this.input.forward=this.input.right=0
