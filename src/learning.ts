@@ -156,8 +156,8 @@ export class Learning{
       waits.add(to)
       add(label,()=>{
         if(to>s.now){
-          if(c.waitUntil)c.waitUntil(to,'course')
-          else {advance(s,to);c.setMinute(to%day)}
+          if(!c.waitUntil){advance(s,to);c.setMinute(to%day)}
+          else if(!c.waitUntil(to,'course'))return this.page(ref('learning.study.wait-incomplete',when(to)))
         }
         this.page()
       })

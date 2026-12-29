@@ -462,6 +462,8 @@ export const messages=[
   message("learning.study.decision-due-time","learning · study",{date:"literal",time:"phone"},"Decision due {date} {time}","Décision prévue le {date} à {time}"),
   message("learning.study.referral","learning · study · referral",{},"Graduated · Jin recommends Aunty’s Kitchen at University Shops Plaza.","Diplôme obtenu · Jin recommande Aunty’s Kitchen à University Shops Plaza."),
   message("learning.study.graduated-return-lost-copy-for-documents","learning · study",{},"Graduated · Return lost copy for documents.","Diplôme obtenu · Rendez le livre perdu pour récupérer vos documents."),
+  message("learning.study.wait-incomplete","Timetable wait refused or interrupted",{date:"literal",time:"phone"},
+    "Could not wait until {date} {time}. Try again.","Impossible d’attendre le {date} à {time}. Réessayez."),
   message("learning.study.time","Timetable date and time",{date:"literal",time:"phone"},"{date} {time}","{date} {time}"),
   message("learning.study.loan","Course copy checked out by the player",
     {date:"literal",time:"phone",state:["due","dueWaiting","overdue","overdueWaiting"]},
