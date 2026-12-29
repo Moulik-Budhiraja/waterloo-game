@@ -90,11 +90,11 @@ export class Entry{
       const grip=this.socket(car,handle,'handle-'+passage),root=this.socket(car,handle,'actor-'+seat.passage)
       if(!landing||!grip||!root)continue
       const valid=()=>{
-        const l=city.drive.landing(sign,car,rear?.86:0,slide,p.standY),u=this.service.read(this.host(id))
+        const l=city.drive.landing(sign,car,rear?.86:0,slide,p.standY,landing.v),u=this.service.read(this.host(id))
         return !!u?.leases.length&&u.generation===generation&&this.service.occupant('player')===seat&&
           !city.out&&!city.open&&!city.state.data.custody&&free()&&
           (driver?city.drive.exitSpeed:physics.bodies?.cars?.speed(car)??0)<=.550000001&&
-          !!l&&l.v===landing.v&&cabins.clearExit(city,car,l)&&clearSweep(physics,car,sign,l.v,rear,slide)&&
+          !!l&&cabins.clearExit(city,car,l)&&clearSweep(physics,car,sign,l.v,rear,slide)&&
           !city.crowd.selected.some(f=>{
             if(f.seat||!f.actor?.person.group.visible||Math.abs(f.y-l.y)>=1.6)return false
             const [u,v]=local(0,0,-car.a,f.x-car.x,f.z-car.z)
@@ -161,14 +161,14 @@ export class Entry{
       if(e.locked)city.notify(ref('interaction.action.original',{action:literal(this.words('Door locked','Portière verrouillée'))}))
       return this.finishExit(false)
     }
-    const l=city.drive.landing(sign,car,e.rear?.86:0,e.slide,p.standY)
+    const l=city.drive.landing(sign,car,e.rear?.86:0,e.slide,p.standY,e.landing.v)
     if(!l||!p.standY||!e.valid()){this.cancel();return}
     const finish=driver&&id!==this.fixture?.id?this.service.prepare(id,car,true):undefined
     if(driver&&id!==this.fixture?.id&&!finish){this.cancel();return}
     let ok=false
     try{
       ok=!!this.activity.commit(token,{finish:true,support:null,seat:null,effect:()=>this.service.commit(e.held,()=>{
-        if(driver)return city.drive.park(p,cam,false,sign)
+        if(driver)return city.drive.park(p,cam,false,sign,l.v)
         this.restoreCamera?.();this.restoreCamera=undefined
         this.passenger=undefined
         p.teleport(l.x,l.y,l.z,car.a)

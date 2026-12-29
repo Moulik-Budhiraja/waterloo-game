@@ -1093,9 +1093,9 @@ export class Connections {
     this.show(names[c.body],
       label('connections.dialogue.join-car-share-for-this-vehicle-or-take-it'),[choice(label('connections.choice.get-keys-12'),()=>start(true)),choice(label('connections.choice.steal-car'),()=>start(false),{},true)])
   }
-  leave(travel=false,side?:number){
+  leave(travel=false,side?:number,reserved?:number){
     if(!travel&&this.activity&&!this.activity.can('exit',{owner:'transport',speed:this.drive.speed}).allowed)return
-    const car=this.drive.car,park=()=>this.drive.park(this.p,this.cam,travel,side)
+    const car=this.drive.car,park=()=>this.drive.park(this.p,this.cam,travel,side,reserved)
     if(!(car&&this.transfers?this.transfers.transfer(car,true,side??-1,park,travel):park())){this.notify(label('connections.notice.stop-where-there-is-room-by-a-door'));return}
     if(!travel&&!this.transfers)this.activity?.sync('transport',{support:null})
     this.motors.update(this.p.x,this.p.z)

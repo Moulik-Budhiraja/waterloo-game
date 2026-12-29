@@ -225,7 +225,7 @@ export class Cabins {
         // free of pedestrians. Driving.park rechecks the solid geometry.
         const occupied=[...city.crowd?.encounters.active.values()??[]].some(f=>
           Math.abs(f.y-exit.y)<1.6&&Math.hypot(f.x-exit.x,f.z-exit.z)<.33+.29)
-        if(!occupied)city.leave(false,exit.sign)
+        if(!occupied)city.leave(false,exit.sign,exit.v)
         if(city.drive.car){city.transfers?.cancel();p.teleport(c.x,c.y,c.z,c.a)}
       }
       return

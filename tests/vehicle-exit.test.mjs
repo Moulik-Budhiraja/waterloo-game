@@ -35,7 +35,7 @@ function vehicle(seated=true){
   if(seated)assert(transfers.transfer(car,false,-1,()=>drive.enter(car,player,cam)))
   const city={p:player,drive,cam,transfers,activity,state:{data:{}},motors:{split:()=>()=>{},update(){}},
     crowd:{selected:[],encounters:{active:new Map()}},notify(){},clear(){},
-    leave:(travel,side)=>transfers.transfer(car,true,side,()=>drive.park(player,cam,travel,side))}
+    leave:(travel,side,v)=>transfers.transfer(car,true,side,()=>drive.park(player,cam,travel,side,v))}
   const services={'vehicle-framework':service,'player-activity-state':activity}
   const controls=Object.assign(Object.create(Controls.prototype),{activity,input:{},keys:new Set(),stickX:0,stickY:0})
   const entry=new Entry({city,physics,player,controls,get:key=>services[key],sound:{},avatar:{group:{scale:{setScalar(){}}}}})
@@ -111,4 +111,44 @@ for(const axis of [0,1])test('fresh gamepad movement on axis '+axis+' cancels en
   assert.equal(drive.car,undefined)
   assert.equal(service.occupant('player'),null)
   assert.deepEqual(service.manifest(choice.id).held,[])
+})
+
+for(const passage of [true,false])test((passage?'car share':'cabins')+' keeps the chosen foothold if a nearer one clears mid-exit',()=>{
+  const {player,city,drive,entry,car,service,block,cabins}=vehicle()
+  const clear=block(-1.61,.01)
+  if(passage){
+    assert(entry.beginExit(car,cabins,'keyboard'))
+    entry.step(.45)
+    clear()
+    for(let i=0;i<120&&entry.active;i++)entry.step(1/60)
+  }else{
+    cabins.exit(city)
+    player.elapsed+=1
+    cabins.step({},player,city)
+    assert.equal(player.z,.47)
+    clear()
+    player.elapsed+=.35
+    cabins.step({},player,city)
+  }
+  assert.equal(drive.car,undefined)
+  assert.equal(service.occupant('player'),null)
+  assert.equal(player.z,.47)
+})
+
+test('a late obstacle cannot redirect a cabin exit onto a pedestrian at another foothold',()=>{
+  const {player,city,drive,car,service,block,cabins}=vehicle()
+  const seat=service.occupant('player')
+  cabins.exit(city)
+  assert.equal(cabins.exiting.v,.16)
+  player.elapsed+=1
+  cabins.step({},player,city)
+  block(-1.61,.01)
+  // Outside the reserved landing, inside the radius of the next unreserved one.
+  city.crowd.encounters.active.set(7,{x:-1.61,y:0,z:.97})
+  player.elapsed+=.35
+  cabins.step({},player,city)
+  assert.equal(drive.car,car)
+  assert.equal(service.occupant('player'),seat)
+  assert.deepEqual(service.manifest(seat.id).held,[])
+  assert.deepEqual([player.x,player.z],[car.x,car.z])
 })
