@@ -2,7 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
 import {Scene} from 'three'
-import {start} from '../src/household.ts'
+import {start,clock,held,working} from '../src/household.ts'
+import {readFileSync} from 'node:fs'
+import {resolve} from '../src/things/localized-text-system/index.ts'
 
 // Exercise the actual startup and pagehide handlers without loading city models.
 const hook=registerHooks({load(url,context,next){
@@ -26,8 +28,10 @@ async function load(t,raw,denied=false){
   Object.defineProperty(globalThis,'localStorage',{configurable:true,value:store})
   globalThis.window=window
   const town={people:Array.from({length:4},(_,i)=>({id:'p000'+(i+1),name:'Cast'+i})),households:[{id:'h0001',incomeBand:1}]}
-  const homes=await neighbours(new Scene(),{},{elapsed:1},{},{},{},local,{},{state:{data:{cash:12}},allows:()=>false},town)
-  return {homes,data,hide:()=>window.dispatchEvent(new Event('pagehide'))}
+  const city={state:{data:{cash:12}},allows:()=>false,drive:{},crowd:{encounters:{}}}
+  const p={x:1,y:0,z:0,elapsed:1,grounded:true}
+  const homes=await neighbours(new Scene(),{height:()=>0},p,{visible:()=>true},{},{},local,{},city,town)
+  return {homes,data,city,p,hide:()=>window.dispatchEvent(new Event('pagehide'))}
 }
 
 test('a denied first read cannot replace existing household progress on pagehide',async t=>{
@@ -129,4 +133,27 @@ test('an ordinary retry still saves after storage comes back',async t=>{
   assert.equal(homes.act(),true)
   assert.equal(homes.offer(),undefined)
   assert.equal(JSON.parse(data.get(key)).phase,'planned')
+})
+
+test('French and English prompts give the afternoon reservation and evening shift end',async t=>{
+  const thursday={year:2026,month:9,day:17,minute:1018,dayOfWeek:4}
+  const {homes,city,p}=await load(t,JSON.stringify(start(thursday)))
+  city.allows=()=>true
+  clock(homes.s,thursday)
+  assert.ok(held(homes.s))
+  Object.assign(p,{x:449.003,z:-730.939})
+  const car=homes.offerText()[1]
+  assert.match(resolve(car,'fr-CA').text,/17\s+h\s+02/)
+  assert.match(resolve(car,'en-CA').text,/5:02 PM/)
+  clock(homes.s,{...thursday,minute:1022})
+  assert.equal(held(homes.s),false)
+  const bea=JSON.parse(readFileSync('public/assets/population.json')).people[3]
+  assert.equal(bea.shift[1],21*60)
+  assert.ok(working(homes.s,bea))
+  Object.assign(homes.town.people[3],bea)
+  homes.actors[3].group.position.set(25,0,25)
+  Object.assign(p,{x:24,z:25})
+  const shift=homes.offerText()[1]
+  assert.match(resolve(shift,'fr-CA').text,/21\s+h/)
+  assert.match(resolve(shift,'en-CA').text,/9 PM/)
 })
