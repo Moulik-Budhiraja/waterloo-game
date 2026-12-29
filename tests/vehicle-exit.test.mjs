@@ -5,7 +5,7 @@ import {Cabins} from '../src/cabins.ts'
 import {CityState} from '../src/city-state.ts'
 import {Controls} from '../src/input.ts'
 import {Driving} from '../src/driving.ts'
-import {Grid} from '../src/geo.ts'
+import {Grid,local} from '../src/geo.ts'
 import {Bounds,Physics,Walker} from '../src/physics.ts'
 import {widths,lengths,roofs} from '../src/road-contact.ts'
 import {liveWorld} from '../src/things/physics-and-ragdoll/world.ts'
@@ -40,10 +40,12 @@ function vehicle(seated=true,device,body=1,live=false){
     parking:{key:placement.alias,half:widths[body],len:lengths[body],top:roofs[body],walls:[]}}
   const {id}=service.attach(placement,'road',car)
   const drive=new Driving(new Grid(52),physics),cam={distance:4,place(){}}
-  const transfers=roadTransfers(service,activity,()=>id)
+  const traffic=live==='traffic'
+  if(traffic)car.parking.key='driver/76'
+  const transfers=roadTransfers(service,activity,traffic?providers(undefined,drive,1).identify:()=>id)
   const city={p:player,drive,cam,transfers,activity,state:{data:{}},motors:{split:()=>()=>{},update(){}},
     crowd:{selected:[],encounters:{active:new Map()}},notify(){},clear(){},
-    leave:(travel,side,v)=>transfers.transfer(car,true,side,()=>drive.park(player,cam,travel,side,v))}
+    leave:(travel,side,v,clear)=>transfers.transfer(car,true,side,()=>drive.park(player,cam,travel,side,v,clear))}
   if(live)bodies.connectCars({city,player,physics,plan:physics.plan,ground:physics.plan.terrain,checkpoint(){}})
   drive.store(car)
   player.teleport(-1.61,0,.16,0)
@@ -316,4 +318,42 @@ for(const sign of [-1,1])for(const shift of ['car','walker'])test('no charge aft
   assert.equal(city.state.data.cash,45)
   assert.equal(service.occupant('player'),null)
   assert.deepEqual(service.manifest(q.id).held,[])
+})
+
+for(const fps of [30,60,120])test('traffic car bumped toward a pedestrian during exit keeps the seat until clear at '+fps+' fps',async()=>{
+  const {registerHooks}=await import('node:module')
+  const css=registerHooks({load(url,context,next){
+    return url.endsWith('.css')?{format:'module',source:'',shortCircuit:true}:next(url,context)
+  }})
+  const {Connections}=await import('../src/connections.ts').finally(()=>css.deregister())
+  const {player,city,drive,entry,car,service,physics,cabins}=vehicle(true,undefined,1,'traffic')
+  city.leave=Connections.prototype.leave.bind(city)
+  assert(!entry.bound(car))
+  const {bodies}=physics,seat=service.occupant('player')
+  const people=city.crowd.encounters.active
+  people.set(77,{x:-1.61,y:0,z:.92,mode:'down'})
+  function exit(hit){
+    cabins.exit(city)
+    assert.equal(cabins.exiting.v,.16)
+    for(let i=0;i<2*fps&&cabins.exiting;i++){
+      player.elapsed+=1/fps
+      physics.vehicles.grid.cells.clear()
+      if(hit&&i===Math.round(.1*fps))bump(physics,car,3.25)
+      cabins.step({},player,city)
+      bodies.cars.prepare(1/fps)
+      bodies.advance(1/fps)
+      bodies.cars.finish(1/fps)
+    }
+    assert(!cabins.exiting)
+    assert.deepEqual(service.manifest(seat.id).held,[])
+  }
+  exit(true)
+  assert(Math.abs(.92-(car.z+.16))<.62,'the moving landing reaches the pedestrian')
+  assert.equal(service.occupant('player'),seat)
+  assert.equal(drive.car,car)
+  people.clear()
+  exit(false)
+  assert.equal(service.occupant('player'),null)
+  assert.equal(drive.car,undefined)
+  assert.deepEqual([player.x,player.z],local(car.x,car.z,car.a,-1.61,.16))
 })
