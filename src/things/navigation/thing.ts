@@ -9,23 +9,28 @@ import type {Traffic} from '../../traffic.ts'
 export const navigationTraffic=new WeakMap<Crowd,Traffic>()
 export const navigationQA=new WeakMap<Crowd,ReturnType<typeof controls>>()
 function controller(ctx:Context,nav:Navigation){
- const active=new Map<number,{handle:Handle,pose:Guidance,stay:boolean}>()
+ type ReturnWalk={g:Guidance,request:Request,signal:AbortSignal,direct:boolean,handle?:Handle,retryAt?:number}
+ const active=new Map<number,{handle:Handle,pose:Guidance,stay:boolean,home?:ReturnWalk}>()
  function release(id:number){
   const walk=active.get(id)
   if(walk&&ctx.people.guidance.get(id)===walk.pose)ctx.people.guidance.delete(id)
   active.delete(id)
  }
- function guide(id:number,h:Handle,heading:number,stay=false){
+ function guide(id:number,h:Handle,heading:number,stay=false,home?:ReturnWalk){
   if(!h.route||h.status!=='ready')throw Error('No accepted itinerary')
   const {x,z}=h.pose
-  const g:Guidance={x,z,y:nav.height(h.route.sections[0],point(h.pose)),a:heading,phase:0,moving:0}
+  const g:Guidance=home?.g??{x,z,y:nav.height(h.route.sections[0],point(h.pose)),a:heading,phase:0,moving:0}
   h.resident=id
-  active.set(id,{handle:h,pose:g,stay});ctx.people.guidance.set(id,g)
+  active.set(id,{handle:h,pose:g,stay,home});ctx.people.guidance.set(id,g)
   return g
  }
  // A stationary resident's ordinary position belongs to the crowd again
  // once they have walked back to it. Keep the same pose until then.
- const returning=new Map<number,{g:Guidance,request:Request,signal:AbortSignal,direct:boolean,handle?:Handle,retryAt?:number}>()
+ const returning=new Map<number,ReturnWalk>()
+ function retryReturn(id:number,walk:ReturnWalk){
+  walk.g.moving=0;walk.handle=undefined;walk.retryAt=nav.elapsed+5
+  returning.set(id,walk)
+ }
  function rejoin(id:number,g:Guidance,request:Request,direct:boolean,signal:AbortSignal){
   if(ctx.people.guidance.get(id)!==g)return
   active.delete(id)
@@ -40,11 +45,9 @@ function controller(ctx:Context,nav:Navigation){
  }
  const resident=(id:number)=>ctx.people.selected.find(r=>r.id===id)
  function step(dt:number,time:number,tick:number){
-  // The previous crowd pass reflects encounters, replaced poses and unloads.
-  nav.reconcileWalks(resident)
   for(const [id,walk] of returning){
    const {g,request,signal}=walk
-   if(signal.aborted||ctx.people.guidance.get(id)!==g||ctx.people.encounters.active.has(id)||(ctx.people.flee.get(id)??0)>time){
+   if(signal.aborted||!resident(id)||ctx.people.guidance.get(id)!==g||ctx.people.encounters.active.has(id)||(ctx.people.flee.get(id)??0)>time){
     finishReturn(id);continue
    }
    if(walk.handle||dt<=0||time<(walk.retryAt??0))continue
@@ -66,23 +69,27 @@ function controller(ctx:Context,nav:Navigation){
     if(returning.get(id)!==walk)return
     if(signal.aborted||ctx.people.guidance.get(id)!==g){finishReturn(id);return}
     if(!route||h.status!=='ready'){
-     // Hand an unseen resident back to the crowd. In view, wait for the
-     // obstruction to clear without jumping or polling the planner every frame.
-     if(!ctx.people.selected.some(b=>b.id===id)){finishReturn(id);return}
-     walk.handle=undefined;walk.retryAt=nav.elapsed+5
+     retryReturn(id,walk)
      return
     }
     returning.delete(id)
-    guide(id,h,g.a)
+    guide(id,h,g.a,false,walk)
    })
   }
-  for(const [id,{handle:h,pose:g,stay}] of active){
+  for(const [id,{handle:h,pose:g,stay,home}] of active){
    if(ctx.people.guidance.get(id)!==g){nav.cancel(h);active.delete(id);continue}
    // A waiting owner takes over the final pose only on successful arrival.
    if(stay&&h.status==='arrived'){active.delete(id);continue}
    g.moving=0
-   if(ctx.people.encounters.active.has(id)||(ctx.people.flee.get(id)??0)>time)nav.cancel(h)
-   if(h.abort.signal.aborted){release(id);continue}
+   if(home&&!h.phase&&!resident(id)||ctx.people.encounters.active.has(id)||(ctx.people.flee.get(id)??0)>time)nav.cancel(h)
+   if(h.abort.signal.aborted){
+    // A failed detour ends the itinerary, but the visible return still
+    // owns the resident. Retry from this pose just like a failed first quote.
+    if(home&&(h.status==='unreachable'||h.status==='failed')){
+     active.delete(id);retryReturn(id,home)
+    }else release(id)
+    continue
+   }
    let remaining=dt,part=0
    while(remaining>1e-10){
     const {edge,lift}=nav.next(h,h.pose,time)
@@ -99,7 +106,12 @@ function controller(ctx:Context,nav:Navigation){
     if(!edge)break
     const a=point(h.pose),d=distance(a,edge.b),speed=Math.min(h.request.profile.pace??1.33,edge.limit??Infinity)
     const length=Math.min(d,speed*remaining),b=length===d?edge.b:mix(a,edge.b,length/d)
-    if(!nav.clearSection(edge,a,b,h.request.profile)){nav.obstructed(h);break}
+    if(!nav.clearSection(edge,a,b,h.request.profile)){
+     // Route searches ignore traffic. Wait on the current path for a car,
+     // but still replan immediately if the path itself has become blocked.
+     if(!nav.clearSection(edge,a,b,h.request.profile,false))nav.obstructed(h)
+     break
+    }
     const [x,z]=edge.room?b:ctx.physics.move(a[0],a[1],g.y,b[0]-a[0],b[1]-a[1])
     if(Math.hypot(x-b[0],z-b[1])>1e-7){nav.obstructed(h);break}
     if(!nav.advance(h,{x,z,support:edge.support,tick:tick+part++/10000,generation:h.generation,revision:h.revision,time}))break
@@ -108,6 +120,9 @@ function controller(ctx:Context,nav:Navigation){
     if(h.abort.signal.aborted){g.moving=0;break}
    }
   }
+  // Include guides retired this frame. The crowd pass reflects encounters,
+  // replaced poses and unloads even when the route no longer advances.
+  nav.reconcileWalks(resident)
  }
  return {guide,rejoin,step,release,stop(){for(const id of active.keys())release(id);for(const id of returning.keys())finishReturn(id)}}
 }

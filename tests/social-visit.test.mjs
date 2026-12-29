@@ -2,6 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createStore} from '../src/things/save-state/store.ts'
 import {Crowd} from '../src/crowd.ts'
+import {Bounds} from '../src/physics.ts'
+import {Navigation} from '../src/things/navigation/index.ts'
+import {search} from '../src/things/navigation/search.ts'
 import navigation from '../src/things/navigation/thing.ts'
 import {accepts,messaging} from '../src/things/messaging-backend/index.ts'
 import {travel} from '../src/things/messaging-backend/travel.ts'
@@ -528,4 +531,115 @@ for(const reason of ['flee','off screen','room','reload','replacement','cleanup'
     await w.step(3)
     assertCrossing(w,false)
     assert.equal(w.nav.stats().events.cleared,1)
+  })
+
+// Keep the real navigation quote, edge search and live collision checks.
+// The worker runs locally so we can count searches without a browser.
+function street(t,points=[10,18,26]){
+  const w=world(t),walls=new Bounds(),worker=globalThis.Worker
+  let count=0
+  globalThis.Worker=class{
+    postMessage({edges,request,gates,windows}){
+      count++
+      const route=search(edges,request,gates,windows)
+      this.onmessage({data:{route,peak:1,evictions:0,bends:[]}})
+    }
+    terminate(){}
+  }
+  t.after(()=>{if(worker)globalThis.Worker=worker;else delete globalThis.Worker})
+  w.nav.quote=Navigation.prototype.quote.bind(w.nav)
+  w.physics.blocked=walls.blocked.bind(walls)
+  const gated=points.length===4
+  w.nav.registerNetwork('walk',{revision:1,edges:points.slice(1).map((x,i)=>({
+    id:'edge/'+i,start:0,end:x-points[i],row:i,width:2,kind:'path',surface:'concrete',
+    support:'ground',a:[points[i],20],b:[x,20],gate:gated&&i===1?gate:undefined
+  }))})
+  if(gated)w.nav.registerGate('junction',gate,()=>({walk:true,conflict:false,exit:true}),
+    {forecast:()=>({duration:30,start:0,period:30,unknownWait:false})})
+  return {...w,searches:()=>count,block:x=>walls.line([x,18],[x,22],.4,0,2)}
+}
+
+for(const gated of [false,true])for(const leave of [false,true])
+  test('blocked midway through a '+(gated?'gated ':'')+'return '+(leave?'out of view':'then cleared'),async t=>{
+    const w=street(t,gated?[10,13,22,26]:undefined)
+    await w.book()
+    await w.step(57)
+    await w.advance(end)
+    await w.step(gated?19:9)
+    const wall=w.block(gated?19:22)
+    await w.step(2)
+    const x=w.body().x,searches=w.searches()
+    assert.ok(x>wall.a[0])
+    assert.equal(w.nav.stats().events.invalidated??0,gated?0:1) // A fixed obstruction replans immediately outside a gate.
+    await w.step(16)
+    assert.equal(w.searches(),searches)
+    assert.equal(w.body().x,x)
+    assertCrossing(w,gated)
+    if(leave){
+      w.player.x=700
+      await w.step(2)
+      assert.equal(w.body(),undefined)
+    }else{
+      wall.breached=true
+      for(let i=0,prev=x;i<72;i++){
+        await w.step()
+        assert.ok(Math.abs(w.body().x-prev)<.35)
+        prev=w.body().x
+      }
+      assert.equal(w.body().x,10)
+    }
+    assert.equal(w.seat().status,'completed')
+    assert.equal(w.nav.stats().handles,0)
+    assert.equal(w.people.guidance.size,0)
+    assertCrossing(w,false)
+  })
+
+test('a failed outbound detour still retries the booking after the cooldown',async t=>{
+  const w=street(t)
+  await w.book()
+  await w.step(8)
+  const wall=w.block(14)
+  await w.step(4)
+  assert.equal(w.nav.stats().events.invalidated,1)
+  assert.equal(w.people.guidance.size,0)
+  assert.equal(w.seat().status,'booked')
+  wall.breached=true
+  await w.step(10)
+  assert.equal(w.requests.length,1)
+  await w.step(80)
+  assert.equal(w.requests.length,2)
+  assert.equal(w.seat().status,'kept')
+})
+
+for(const leg of ['return','outbound','other guide'])
+  test('stopped traffic pauses the '+leg+' without repeated route searches',async t=>{
+    const w=street(t,[10,26])
+    let handle
+    if(leg==='other guide'){
+      handle=w.nav.plan({actor:guest,trip:'other',start:{x:10,z:20,support:'ground'},goal:{x:26,z:20,support:'ground'},
+        profile:{mode:'walk'},departure:w.nav.elapsed})
+      await handle.result
+      w.nav.guide(id,handle,0)
+    }else await w.book()
+    if(leg==='return')await w.step(57)
+    const before=w.searches()
+    const vehicle=w.block(leg==='return'?24:12)
+    vehicle.traffic=true
+    if(leg==='return')await w.advance(end)
+    await w.step(9)
+    const x=w.body().x
+    assert.ok(leg==='return'?x>24&&x<26:x<12&&x>10)
+    await w.step(124)
+    assert.equal(w.body().x,x)
+    assert.equal(w.people.guidance.get(id).moving,0)
+    assert.ok(w.searches()-before<=1)
+    assert.equal(w.nav.stats().events.invalidated??0,0)
+    vehicle.breached=true
+    await w.step(64)
+    if(leg==='other guide')assert.equal(handle.status,'arrived')
+    else if(leg==='outbound')assert.equal(w.seat().status,'kept')
+    else{
+      assert.equal(w.body().x,10)
+      assert.equal(w.people.guidance.size,0)
+    }
   })
