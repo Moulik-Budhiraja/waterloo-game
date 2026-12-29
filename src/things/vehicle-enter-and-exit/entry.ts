@@ -329,7 +329,7 @@ export class Entry{
     const place=(fixture?.layout??binding?.layout??row).places.find(s=>s.passage===passage),door=row.passages.find(d=>d.key===passage.replace('rear-','front-'))
     if(!place||!door)return
     const slide=!!(rear&&sign<0&&fit?.slide)
-    const landing=city.drive.landing(sign,car,rear?.86:0,slide)
+    const landing=city.drive.landing(sign,car,rear?.86:0,slide,p.standY)
     if(!landing||!clearSweep(physics,car,sign,landing.v,rear,slide))return
     const socket=this.socket(car,handle,'handle-'+passage),seat=this.socket(car,handle,'actor-'+passage)
     if(!socket||!seat)return
@@ -362,7 +362,7 @@ export class Entry{
       return this.activity.read().action?.token===token&&(this.locked||q.rear&&(!!unit.condition?.rear||!!(this.rearLocks&(sign<0?1:2))))===locked&&
         (physics.bodies?.cars?.speed(car)??0)<=.550000001&&city.drive.operable?.(car)!==false&&
         clearSweep(physics,car,sign,q.landing.v,q.rear,q.slide)&&
-        city.drive.landing(sign,car,q.rear?.86:0,q.slide)?.v===q.landing.v&&city.drive.nearby(p,car)===car
+        !!city.drive.landing(sign,car,q.rear?.86:0,q.slide,p.standY,q.landing.v)&&city.drive.nearby(p,car)===car
     }
     const effect=(commit:()=>boolean)=>{
       const finish=driver&&id!==this.fixture?.id?this.service.prepare(id,car,false):undefined

@@ -205,3 +205,31 @@ for(const age of [.1,.45,1])test('the touch jump button cancels only unpaid car 
   assert(!controls.input.jump,'the cancel tap cannot launch the walker')
   assert.deepEqual(service.manifest(choice.id).held,[])
 })
+
+test('car entry uses the clear foothold where the player stands and keeps it when the first one clears',()=>{
+  const {entry,drive,car,player,block}=vehicle(false)
+  player.teleport(-1.61,0,.47,0)
+  const clear=block(-1.61,.01)
+  assert.equal(player.standY(-1.61,0,.16),undefined)
+  const choice=entry.preview(car)
+  assert.equal(choice?.landing.v,.47)
+  entry.start(choice,()=>true)
+  entry.step(.25)
+  clear()
+  for(let i=0;i<100&&entry.active;i++)entry.step(1/60)
+  assert.equal(drive.car,car)
+})
+
+test('a solver body occupying the chosen stance before payment cancels entry',()=>{
+  const {entry,drive,car,service,block}=vehicle(false)
+  let paid=0
+  const choice=entry.preview(car)
+  entry.start(choice,()=>{paid++;return true})
+  entry.step(.31)
+  block(-1.61,.01)
+  for(let i=0;i<100&&entry.active;i++)entry.step(1/60)
+  assert.equal(paid,0)
+  assert.equal(drive.car,undefined)
+  assert.equal(service.occupant('player'),null)
+  assert.deepEqual(service.manifest(choice.id).held,[])
+})
