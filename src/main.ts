@@ -362,6 +362,7 @@ async function start(){
   const cycles:Awaited<ReturnType<typeof installCycles>>=await installCycles(scene,p,phys,chase,life,
     ()=>!!controls.activity?.can(cycles?.mounted?'control':'enter',{owner:'transport'}).allowed&&!city.out&&!onDuty&&!drive.car&&!travelling,
     ()=>crowd.selected,city.state,avatar)
+  cycles.station=response
   cycles.feedback=(...args)=>hud.feedback?.(...args)
   city.workDay=localDay
   city.setMinute=minute=>waterloo.set({...waterloo.choice,minute})

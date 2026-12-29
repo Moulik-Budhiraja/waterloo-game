@@ -81,6 +81,26 @@ test('manual bicycle dismount checks both paths and retries on the second side w
   assert.equal(cycles.resident.lease,true)
 })
 
+test('bicycle dismount avoids station witness B and counts the officer only on foot',()=>{
+  const {cycles,p,saddle}=mounted(0)
+  const witness={x:53.5021,z:-432.2837},officer={x:witness.x,z:witness.z-2}
+  cycles.station={residents:[witness,officer],officer,onFoot:true}
+  const bike=cycles.vehicles[0]
+  bike.at.set(witness.x,witness.z-1)
+  bike.yaw=Math.PI/2
+  p.teleport(bike.at.x,7,bike.at.y)
+  cycles.phys={height:()=>7,plan:{floor:()=>7},wet:()=>false,blocked:()=>false}
+  cycles.off()
+  assert.equal(cycles.message,'Exit blocked')
+  assert.equal(cycles.mounted,true)
+  assert.deepEqual(saddle,[])
+  cycles.station.onFoot=false
+  cycles.off()
+  assert.deepEqual([p.x,p.y,p.z],[witness.x,7,witness.z-2])
+  assert.deepEqual(saddle,[[true,false]])
+  assert.equal(cycles.mounted,false)
+})
+
 test('airborne bicycle shows status only and ignores actions until landing',t=>{
   for(const [key,value] of Object.entries({innerWidth:900,innerHeight:700,document:{getElementById:()=>null}})){
     const previous=Object.getOwnPropertyDescriptor(globalThis,key)

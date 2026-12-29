@@ -41,6 +41,7 @@ export class Cycles {
  bike=new BicycleService()
  bars!:T.Group
  landingBlocked=(side:number)=>false
+ station?:Pick<import('./response.ts').Response,'residents'|'officer'|'onFoot'>
  bicyclePolicy?:()=>Policy|undefined
  footSide=-1
  private lastYaw=0
@@ -294,8 +295,11 @@ export class Cycles {
   for(const side of [-1,1]){
    const x=v.at.x+side*Math.cos(v.yaw),z=v.at.y-side*Math.sin(v.yaw),y=this.phys.height(x,z)
    if(this.active===0){
+    const station=this.station
     if(this.landingBlocked(side)||Math.abs(y-this.p.y)>.4||this.phys.wet(x,z)||
-      this.people().some(a=>Math.abs(a.y-y)<1.79&&Math.hypot(a.x-x,a.z-z)<.66))continue
+      this.people().some(a=>Math.abs(a.y-y)<1.79&&Math.hypot(a.x-x,a.z-z)<.66)||
+      station?.residents.some(r=>(r!==station.officer||station.onFoot)&&Math.hypot(r.x-x,r.z-z)<.66&&
+        Math.abs(this.phys.plan.floor(r.x,r.z)-y)<1.79))continue
     let clear=true
     for(let n=1;n<=10;n++)if(this.phys.blocked(T.MathUtils.lerp(v.at.x,x,n/10),y+.04,T.MathUtils.lerp(v.at.y,z,n/10),.33,1.79))clear=false
     if(!clear)continue
