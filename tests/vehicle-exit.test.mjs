@@ -193,7 +193,7 @@ for(const age of [.1,.45,1])test('the touch jump button cancels only unpaid car 
   entry.start(choice,()=>{paid++;return true})
   entry.step(age)
   assert(entry.active)
-  const down={pointerType:'touch',pointerId:3,preventDefault(){}}
+  const down={pointerType:'touch',pointerId:3,button:0,preventDefault(){}}
   jump.onpointerdown(down)
   jump.onpointerup({...down,type:'pointerup'})
   controls.tick(1/60,{arrows(){}})
