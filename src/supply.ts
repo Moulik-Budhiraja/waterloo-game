@@ -72,8 +72,11 @@ export function stockOffer(s:Stock){
   return (current:Stock)=>current===s&&current.start===start&&current.minute===minute
 }
 export function counterOffer(s:Stock,source:Stock|null=s){
-  // A preview can project a batch that has not opened yet.
-  const {start,sales}=s,live=source?.start===start?source:undefined
+  const {start,sales}=s
+  // With no kitchen yet, the opening minute is provisional. Take still
+  // checks the current recipe and rejects any intervening sale.
+  if(!source)return (current:Stock)=>current.sales===sales
+  const live=source.start===start?source:undefined
   return (current:Stock)=>(!live||current===live)&&current.start===start&&current.sales===sales
 }
 export function cargo(s:Stock){

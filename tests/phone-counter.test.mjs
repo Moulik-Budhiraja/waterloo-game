@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
 import {CityState} from '../src/city-state.ts'
 import {Encounters} from '../src/encounters.ts'
+import {customer,issue} from '../src/supply.ts'
 
 const hooks=registerHooks({load(url,context,next){
   return url.endsWith('.css')?{format:'module',shortCircuit:true,source:''}:next(url,context)
@@ -88,4 +89,26 @@ test('Take can preview and accept the next batch without changing the last one o
   const {supply,item}=w.state.data
   assert.notEqual(supply,old)
   assert.deepEqual([supply.start,supply.minute,supply.sales,item.type],[840,1,2,'sticks'])
+})
+
+for(const change of ['none','sale','sold out'])test(`Take before Lazeez opens rechecks stock after a delayed opening (${change})`,()=>{
+  const w=counter({product:'sticks',x:3,y:0,z:3})
+  w.city.crowd.encounters.active.set(customer,{})
+  const take=w.take()
+  assert.equal(typeof take,'function')
+  assert.equal(w.state.data.supply,undefined)
+  assert.equal(w.writes(),0)
+  w.time(721)
+  if(change==='sale')assert.ok(issue(w.city.stock(),'rocks'))
+  if(change==='sold out'){
+    w.city.stock()
+    w.time(741)
+  }
+  take()
+  const {item,supply}=w.state.data
+  assert.equal(supply.start,721)
+  assert.equal(supply.sales,change==='sold out'?0:1)
+  assert.equal(item?.type,change==='none'?'sticks':undefined)
+  assert.deepEqual(w.notices,change==='none'?['connections.hint.value-amount-left']:
+    change==='sale'?['connections.notice.order-changed-check-the-counter-again']:[])
 })
