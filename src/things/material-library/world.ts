@@ -4,7 +4,7 @@ import type {Materials} from './resources.ts'
 import {sampling} from './shader.ts'
 
 type Kind='fields'|'rooms'|'built'|'pane'|'door'|'leaves'
-export const tracked=new WeakMap<Material,{kind:Kind,compile:Material['onBeforeCompile'],active:()=>boolean}>()
+export const tracked=new WeakMap<Material|Material[],{kind:Kind,compile:Material['onBeforeCompile'],active:()=>boolean}>()
 export const explicit=new WeakSet<Material>()
 export const codes:Record<number,string>={
  1:'brick',73:'concrete',5:'vegetation',7:'wood',78:'wood',9:'fabric',22:'fabric',
@@ -152,7 +152,7 @@ function special(shader:Parameters<Material['onBeforeCompile']>[0],kind:Kind){
  #include <opaque_fragment>`)
 }
 export class WorldFinishes{
- private members=new Set<Material>()
+ private members=new Map<Material|Material[],Set<Material>>()
  private enabled=false
  get count(){return this.enabled?this.members.size:0}
  private base={value:null as Texture|null}
@@ -172,13 +172,26 @@ export class WorldFinishes{
   const on=!!pack&&!legacy
   if(this.enabled===on)return
   this.enabled=on
-  for(const m of this.members)m.needsUpdate=true
+  for(const passes of this.members.values())for(const m of passes)m.needsUpdate=true
  }
- track(m:Material,kind:Kind){
-  this.members.add(m)
-  m.addEventListener('dispose',()=>this.members.delete(m))
+ // Both sides of a pane share one finish. Refresh the shader on each
+ // pass and keep the binding live until its last pass is disposed.
+ track(binding:Material|[Material,Material],kind:Kind){
+  const passes=new Set(Array.isArray(binding)?binding:[binding])
+  this.members.set(binding,passes)
+  for(const m of passes){
+   m.addEventListener('dispose',()=>{
+    passes.delete(m)
+    if(!passes.size)this.members.delete(binding)
+   })
+   this.prepare(m,kind,binding)
+  }
+ }
+ private prepare(m:Material,kind:Kind,binding:Material|Material[]){
   const compile=m.onBeforeCompile,active=()=>this.enabled&&!explicit.has(m)
-  tracked.set(m,{kind,compile,active})
+  const finish={kind,compile,active}
+  tracked.set(m,finish)
+  if(m!==binding)tracked.set(binding,finish)
   m.customProgramCacheKey=()=>kind+(active()?'-city-v1':'-legacy-v1')
   m.onBeforeCompile=(s,r)=>{
    compile.call(m,s,r)

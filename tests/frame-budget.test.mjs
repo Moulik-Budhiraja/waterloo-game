@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {BoxGeometry,BufferGeometry,Color,Group,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,MeshLambertMaterial,OrthographicCamera,PerspectiveCamera,Scene,SphereGeometry,Texture,Vector3,WebGLCoordinateSystem} from 'three'
+import {BackSide,BoxGeometry,DoubleSide,FrontSide,BufferGeometry,Color,Group,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,MeshLambertMaterial,OrthographicCamera,PerspectiveCamera,Scene,SphereGeometry,Texture,Vector3,WebGLCoordinateSystem} from 'three'
 import {courtMirror} from '../src/eng-court.ts'
+import {WorldFinishes} from '../src/things/material-library/world.ts'
+import {bind,surfaceAt} from '../src/things/material-library/index.ts'
 import {Architecture} from '../src/buildings.ts'
 import {drawTimer,FrameBudget,renderSettings} from '../src/frame-budget.ts'
 import {grassPatch} from '../src/grass.ts'
@@ -186,6 +188,40 @@ test('prepared exteriors stay off scene until needed and retire with distance',(
   assert.equal(arch.group.children.length,4)
 })
 
+test('window passes share a finish through overrides, shader refreshes and disposal',()=>{
+  const finishes=new WorldFinishes()
+  const arch=new Architecture({layouts:[]},{finishes})
+  const [back,front]=arch.glazing
+  const mesh=new Mesh(new BoxGeometry(),arch.glazing)
+  const ref={pack:{arrays:[new Texture(),new Texture()]},attach:()=>()=>{}}
+  const switches=enabled=>{
+    const versions=arch.glazing.map(m=>m.version)
+    finishes.update(enabled?ref:undefined)
+    assert.deepEqual(arch.glazing.map(m=>m.version),versions.map(v=>v+1))
+    assert.equal(surfaceAt({object:mesh}).family,enabled?'glass':null)
+    assert.equal(finishes.count,enabled?2:0)
+    assert.equal(back.customProgramCacheKey(),front.customProgramCacheKey())
+  }
+  switches(true)
+  const override=bind(mesh,{family:'plastics',owner:'shop',part:'front'},ref)
+  assert.equal(surfaceAt({object:mesh}).family,'plastics')
+  assert.equal(mesh.material.side,DoubleSide)
+  assert.ok(mesh.material.transparent)
+  override.release()
+  assert.equal(mesh.material,arch.glazing)
+  assert.equal(surfaceAt({object:mesh}).family,'glass')
+  switches(false)
+  switches(true)
+  back.dispose()
+  assert.equal(finishes.count,2)
+  front.dispose()
+  assert.equal(finishes.count,1)
+  arch.doorGlass.dispose()
+  assert.equal(finishes.count,0)
+  mesh.geometry.dispose()
+  for(const t of ref.pack.arrays)t.dispose()
+})
+
 test('a partial facade can be abandoned or finished on arrival without exposing gaps',async t=>{
   const {where,labels,plan}=await import('./world.mjs')
   const l=where('E2'),[x,z]=l.b.p.concat(l.b.survey).reduce((a,b)=>b[0]>a[0]?b:a)
@@ -207,6 +243,17 @@ test('a partial facade can be abandoned or finished on arrival without exposing 
   assert.equal(arch.staging,undefined)
   assert(near.near)
   assert.deepEqual(arch.group.children,[near.group])
+  const panes=near.group.children.filter(o=>o.material===arch.glazing)
+  assert.ok(panes.length)
+  assert.deepEqual(arch.glazing.map(m=>m.side),[BackSide,FrontSide])
+  for(const material of arch.glazing){
+    assert.ok(material.transparent)
+    assert.equal(material.depthWrite,false)
+    assert.equal(material.opacity,.23)
+  }
+  for(const {geometry} of panes){
+    assert.deepEqual(geometry.groups,[0,1].map(materialIndex=>({start:0,count:geometry.index.count,materialIndex})))
+  }
   const direct=arch.make(l,true)
   assert.equal(near.group.children.length,direct.group.children.length)
   for(const [i,mesh] of near.group.children.entries()){
@@ -216,7 +263,8 @@ test('a partial facade can be abandoned or finished on arrival without exposing 
     ref.dispose()
   }
   arch.update(x+500,z)
-  arch.glazing.dispose();arch.doorGlass.dispose();arch.gfx.walls.dispose()
+  for(const side of arch.glazing)side.dispose()
+  arch.doorGlass.dispose();arch.gfx.walls.dispose()
 })
 
 test('an opening survives a full turn without showing its room or rebuilding it on return',()=>{

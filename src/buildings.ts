@@ -418,6 +418,17 @@ type Panel={telescoping?:boolean,graduate?:boolean,sliding?:boolean,arts?:boolea
   leftSwingWidth?:number,rightHinge?:boolean,notice?:(m:Batch,signs:Signs,scale?:number)=>void,parts?:T.Group[]}
 export type Model={group:T.Group,panels:Panel[],near:boolean,bank?:T.Group,recess?:T.Mesh}
 import {Envelope,exterior,type Pane} from './things/audio-system/panes.ts'
+// Draw the same indices twice in the usual transparent order. Each side
+// keeps its own shader instead of changing one material twice per window.
+function windowMesh(windows:Batch,glazing:Architecture['glazing']){
+  const g=windows.geometry()
+  g.addGroup(0,windows.indices.length,0)
+  g.addGroup(0,windows.indices.length,1)
+  const mesh=new T.Mesh(g,glazing)
+  mesh.receiveShadow=true
+  return mesh
+}
+
 function* eastModel(l:Layout,near:boolean,{plan,gfx,glazing}:Architecture):Generator<void,Model>{
   const group=new T.Group(),panels:Panel[]=[],panes:Pane[]=[]
   exterior.set(group,panes)
@@ -436,7 +447,7 @@ function* eastModel(l:Layout,near:boolean,{plan,gfx,glazing}:Architecture):Gener
     m.frame(e.x,d.y,e.z,e.yaw,()=>portal(m,gfx.poster,l,e,d,panels))
   }
   group.add(m.mesh(gfx.walls))
-  if(windows.indices.length)group.add(windows.mesh(glazing,false))
+  if(windows.indices.length)group.add(windowMesh(windows,glazing))
   return {group,panels,near}
 }
 
@@ -447,13 +458,14 @@ export class Architecture {
   live=new Map<Layout,Model>()
   private prepared=new Map<Layout,Model>()
   private staging?:{l:Layout,steps:Generator<void,Model>}
-  glazing=new T.MeshPhongMaterial({color:0x7395a1,transparent:true,opacity:.23,shininess:95,specular:0xc1d3d4,side:T.DoubleSide,depthWrite:false})
+  glazing:[T.MeshPhongMaterial,T.MeshPhongMaterial]
   // Door panes are single sheets. Both faces can be drawn in the same pass.
   doorGlass=new T.MeshPhongMaterial({color:0x658b99,transparent:true,opacity:.34,side:T.DoubleSide,depthWrite:false,forceSinglePass:true})
   constructor(plan:Plan,gfx:Graphics,mobile=false){
     this.plan=plan;this.gfx=gfx
     this.skyline=new CitySkyline(plan,gfx,this.group)
-    this.glazing.onBeforeCompile=s=>{
+    const front=new T.MeshPhongMaterial({color:0x7395a1,transparent:true,opacity:.23,shininess:95,specular:0xc1d3d4,depthWrite:false})
+    front.onBeforeCompile=s=>{
       s.uniforms.skyTex={value:gfx.textures.sky}
       s.uniforms.night=gfx.air.twilight
       s.uniforms.cloud=gfx.air.cloudiness
@@ -513,6 +525,10 @@ export class Architecture {
           }
           #include <opaque_fragment>`)
     }
+    const back=front.clone()
+    back.side=T.BackSide
+    back.onBeforeCompile=front.onBeforeCompile
+    this.glazing=[back,front]
     gfx.finishes?.track(this.glazing,'pane')
     gfx.finishes?.track(this.doorGlass,'door')
   }
@@ -560,7 +576,7 @@ export class Architecture {
       else engineeringSkin(m,windows,l,near)
       for(const e of l.edges)if(e.door)m.frame(e.x,b.base,e.z,e.yaw,()=>portal(m,this.gfx.poster,l,e,e.door!,panels))
       group.add(m.mesh(this.gfx.walls))
-      if(windows.indices.length)group.add(windows.mesh(this.glazing,false))
+      if(windows.indices.length)group.add(windowMesh(windows,this.glazing))
       return {group,panels,near}
     }
     if(ecThree(b)||clinicPublic(b)||m3Place(b)||optometry(b)||b.ref==='PI'||galleryPublic(b)||wmrcPublic(b)||revPublic(b)||b.id===mkvCentre&&b.visit||westPlace(b.id)||clubPlace(b.id)||b.ref==='FH'||b.ref==='CIF'||slcPublic(b.ref)||dcPlace(b.ref)||b.ref==='MC'||healthPlace(b.ref)||b.ref==='QNC'||b.ref==='AL'||b.ref==='RCH'||b.ref==='LIB'||b.ref==='ML'||b.ref==='PAS'||environment(b)){
@@ -573,19 +589,19 @@ export class Architecture {
         m.frame(e.x,p.y,e.z,e.yaw,()=>portal(m,this.gfx.poster,l,e,p,panels))
       }
       group.add(m.mesh(this.gfx.walls))
-      if(windows.indices.length)group.add(windows.mesh(this.glazing,false))
+      if(windows.indices.length)group.add(windowMesh(windows,this.glazing))
       return {group,panels,near}
     }
     if(b.id===craftsId){
       craftsExterior(m,windows,l,this.gfx,near)
       for(const e of l.edges)if(e.door)m.frame(e.x,b.base,e.z,e.yaw,()=>portal(m,this.gfx.poster,l,e,e.door!,panels))
       group.add(m.mesh(this.gfx.walls))
-      if(windows.indices.length)group.add(windows.mesh(this.glazing,false))
+      if(windows.indices.length)group.add(windowMesh(windows,this.glazing))
       return {group,panels,near}
     }
     if(parkSkin(m,windows,l,this.gfx,near)){
       group.add(m.mesh(this.gfx.walls))
-      if(windows.indices.length)group.add(windows.mesh(this.glazing,false))
+      if(windows.indices.length)group.add(windowMesh(windows,this.glazing))
       return {group,panels,near}
     }
     if(b.city){
@@ -684,7 +700,7 @@ export class Architecture {
       m.face((a[0]+c[0])/2,b.base+b.h/2,(a[1]+c[1])/2,len,b.h,st.wall,OFFICE,yaw+pi)
     }
     group.add(m.mesh(this.gfx.walls))
-    if(windows.indices.length)group.add(windows.mesh(this.glazing,false))
+    if(windows.indices.length)group.add(windowMesh(windows,this.glazing))
     if(!hall)return {group,panels,near}
     const open=new Batch(),shut=new Batch()
     hallBay(open,l,near);hallSide(shut,l,near)
