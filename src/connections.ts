@@ -634,7 +634,8 @@ export class Connections {
       !this.crowd.encounters.active.has(r.id)&&!this.out&&!this.drive.car&&!this.life.seat&&
       (this.crowd.flee.get(r.id)??0)<=this.p.elapsed
   }
-  talk(who:Resident,line?:string){
+  talk(who:Resident,memoryLine?:string,readout?:Line[]){
+    let line:string|Line[]|undefined=memoryLine
     if(this.state.data.custody)return
     const r=this.crowd.selected.find(r=>r.id===who.id)
     if(!r||this.crowd.encounters.active.has(r.id)||!this.near(r)||this.drive.car||this.life.seat){this.close();return}
@@ -759,6 +760,7 @@ export class Connections {
     if(!line)this.numbers?.topic(id,choices,()=>this.speaking(r))
     if(!line)this.dating?.topic(id,choices,()=>this.speaking(r))
     if(!line)this.makerTopic?.(r,choices,()=>this.speaking(r),opening)
+    if(readout)line=readout
     this.show(ref('connections.heading.resident',{name:literal(firstName(id)),
       trust:mem.trust<0?'wary':mem.trust?'friendly':'nearby'}),line??reply,choices)
     if(speech&&r.actor)this.voice?.turn(r.actor.person,speech,()=>this.speaking(r))
