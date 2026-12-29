@@ -70,8 +70,8 @@ test('fractional charges round cumulatively and stop at available cash',()=>{
 function emptyBike(cents=16){
   const c=pump(cents)
   c.city.save=()=>true
-  c.p.teleport=()=>{}
-  return Object.assign(c,{active:1,mounted:true,helmet:true,fuel:0,leg:2,nozzle:0,delivered:150,
+  c.p.teleport=(x,y,z)=>Object.assign(c.p,{x,y,z})
+  return Object.assign(c,{active:1,mounted:true,helmet:true,fuel:0,leg:2,guest:1,people:()=>[],nozzle:0,delivered:150,
     vehicles:[null,{at:new Vector2(),yaw:0}],phys:{height:()=>0,blocked:()=>false,wet:()=>false},
     changed(){},checkpoint(){}})
 }

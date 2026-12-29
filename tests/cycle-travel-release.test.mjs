@@ -24,7 +24,7 @@ function mounted(active,allowExit=true){
   activity.sync('transport',{support:{role:'rider',id:'cycle-'+active}})
   const p={x:0,y:0,z:0,teleport(x,y,z){Object.assign(this,{x,y,z})}}
   const cycles=Object.assign(Object.create(Cycles.prototype),{
-    active,mounted:true,helmet:true,speed:0,fuel:1,p,bike:new BicycleService(),
+    active,mounted:true,helmet:true,speed:0,fuel:1,guest:1,p,bike:new BicycleService(),
     vehicles:[0,1].map(()=>({at:new Vector2(),yaw:0})),
     phys:{height:()=>0,wet:()=>false,blocked:()=>true},people:()=>[],landingBlocked:()=>false,
     saddle(exit,forced){saddle.push([exit,forced]);return allowExit},save(){},changed(){}
@@ -79,6 +79,26 @@ test('manual bicycle dismount checks both paths and retries on the second side w
   assert.equal(cycles.active,-1)
   assert.equal(cycles.rideInput,undefined)
   assert.equal(cycles.resident.lease,true)
+})
+
+test('bicycle dismount avoids station witness B and counts the officer only on foot',()=>{
+  const {cycles,p,saddle}=mounted(0)
+  const witness={x:53.5021,z:-432.2837},officer={x:witness.x,z:witness.z-2}
+  cycles.station={residents:[witness,officer],officer,onFoot:true}
+  const bike=cycles.vehicles[0]
+  bike.at.set(witness.x,witness.z-1)
+  bike.yaw=Math.PI/2
+  p.teleport(bike.at.x,7,bike.at.y)
+  cycles.phys={height:()=>7,plan:{floor:()=>7},wet:()=>false,blocked:()=>false}
+  cycles.off()
+  assert.equal(cycles.message,'Exit blocked')
+  assert.equal(cycles.mounted,true)
+  assert.deepEqual(saddle,[])
+  cycles.station.onFoot=false
+  cycles.off()
+  assert.deepEqual([p.x,p.y,p.z],[witness.x,7,witness.z-2])
+  assert.deepEqual(saddle,[[true,false]])
+  assert.equal(cycles.mounted,false)
 })
 
 test('airborne bicycle shows status only and ignores actions until landing',t=>{
@@ -170,6 +190,39 @@ test('a refused forced saddle release stops travel and keeps the rider mounted',
   assert.equal(cycles.active,0)
   assert(cycles.mounted)
   assert.deepEqual([p.x,p.z],[0,0])
+})
+
+test('motorcycle recovery clears the guest returning to the plaza stand',()=>{
+  const {cycles,p,saddle}=mounted(1)
+  cycles.passenger=true
+  cycles.phys.blocked=()=>false
+  cycles.recover()
+  const {at}=cycles.vehicles[1]
+  assert.deepEqual(at.toArray(),[274.527,-255.36])
+  assert.equal(cycles.mounted,false)
+  assert.equal(cycles.passenger,false)
+  assert.ok(Math.hypot(p.x-275.677,p.z+256.01)>2.3)
+  assert.ok(Math.abs(Math.hypot(p.x-at.x,p.z-at.y)-1)<1e-8)
+  assert.deepEqual(saddle,[])
+})
+
+test('plaza motorcycle stays mounted between guest and pedestrian until the opposite path clears',()=>{
+  const {cycles,p,saddle}=mounted(1)
+  cycles.phys.blocked=()=>false
+  cycles.people=()=>[{x:273.65,y:0,z:-254.88}]
+  cycles.recover()
+  assert.equal(cycles.message,'Exit blocked')
+  assert.equal(cycles.mounted,true)
+  assert.deepEqual([p.x,p.z],[274.527,-255.36])
+  cycles.people=()=>[]
+  cycles.phys.blocked=x=>Math.abs(x-274.09)<.05
+  cycles.off()
+  assert.equal(cycles.mounted,true,'a clear endpoint beyond an obstruction is not enough')
+  cycles.phys.blocked=()=>false
+  cycles.off()
+  assert.equal(cycles.mounted,false)
+  assert.ok(Math.hypot(p.x-273.65,p.z+254.88)<.01)
+  assert.deepEqual(saddle,[])
 })
 
 test('local motorcycle recovery reports a blocked plaza exit',()=>{

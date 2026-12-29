@@ -25,16 +25,23 @@ export class Cabins {
   exit(city:Connections){
     if(city.activity&&!city.activity.can('exit',{owner:'transport',speed:city.drive.exitSpeed}).allowed)return
     const car=city.drive.car
-    const landing=car&&[-1,1].map(side=>city.drive.landing(side,car,0,false,city.p.standY)).find(exit=>exit&&this.clearExit(city,car,exit))
+    const landing=car&&[-1,1].map(side=>city.drive.landing(side,car,0,false,city.p.standY)).find(exit=>
+      exit&&this.clearExit(city,car,exit)&&!this.landingOccupied(city,exit))
     if(!car||!landing){city.notify(words('cabins.notice.stop-where-there-is-room-by-a-door'));return}
     if(city.transfers&&!city.transfers.exit(car,landing.sign))return
     city.drive.speed=0
     this.exiting={car,start:city.p.elapsed,...landing}
   }
+  private landingOccupied(city:Connections,landing:{x:number,y:number,z:number}){
+    const near=({x,y,z}:{x:number,y:number,z:number})=>
+      Math.abs(y-landing.y)<1.6&&Math.hypot(x-landing.x,z-landing.z)<.33+.29
+    return city.crowd?.selected?.some(r=>!r.seat&&r.action!=='seated'&&r.actor?.person?.group?.visible&&near(r))||
+      [...city.crowd?.encounters?.active?.values()??[]].some(near)
+  }
   clearExit(city:Connections,car:Car,exit:{sign:number,v:number}){
     // Include people on foot in the sweep and sill check, even when
     // their traffic driver has already been removed from the queue.
-    for(const f of city.crowd?.encounters.active.values()??[]){
+    for(const f of city.crowd?.encounters?.active?.values()??[]){
       const [u,v]=local(0,0,-car.a,f.x-car.x,f.z-car.z)
       if(Math.abs(f.y-car.y)<1.6&&u*exit.sign>0&&u*exit.sign<2.28&&v> -1.47&&v<exit.v+.69)return false
     }
@@ -221,10 +228,11 @@ export class Cabins {
       }else{
         this.latch?.(c,exit.sign)
         this.exiting=undefined
-        // A bump can move the reserved spot. Check the exact coordinates
-        // that park will use after the door sweep is complete.
-        city.leave(false,exit.sign,exit.v,(x,y,z)=>![...city.crowd?.encounters.active.values()??[]].some(f=>
-          Math.abs(f.y-y)<1.6&&Math.hypot(f.x-x,f.z-z)<.33+.29))
+        // A bump can move the reserved spot. Recheck it before releasing
+        // the seat and at the exact floor that park uses for the transfer.
+        const landing=city.drive.landing(exit.sign,c,0,false,p.standY,exit.v)
+        if(landing&&!this.landingOccupied(city,landing))
+          city.leave(false,exit.sign,exit.v,(x,y,z)=>!this.landingOccupied(city,{x,y,z}))
         if(city.drive.car){city.transfers?.cancel();p.teleport(c.x,c.y,c.z,c.a)}
       }
       return

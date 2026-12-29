@@ -179,6 +179,7 @@ import {getModels,humans,Person} from './people.ts'
 import {reflectedPeople,streetReaders} from './vehicle-reflections.ts'
 import {Terrain} from './terrain.ts'
 import {Interiors} from './interiors.ts'
+import {liftCallAvailable} from './room.ts'
 import {Architecture} from './buildings.ts'
 import {Woods} from './trees.ts'
 import type {Campus} from './data.ts'
@@ -378,6 +379,7 @@ async function start(){
     mesh=>prepareReflection(city,mesh,lens))
   const readsStreet=streetReaders(models.statue,silver)
   let localStreet=false,deferredStreet=false
+  cycles.station=response
   cycles.feedback=(...args)=>hud.feedback?.(...args)
   city.workDay=localDay
   city.setMinute=minute=>waterloo.set({...waterloo.choice,minute})
@@ -646,7 +648,7 @@ async function start(){
         {intent:'openMenu',context:{owner:'lift'},space:space({x:l.x,y:rooms.active!.y,z:l.z},1.82,.79,1.18)})]
       return points.flatMap((point,i)=>{
         const part=reachParts.get(point)
-        if(!part||points.length>1&&!l.stops.some(n=>i%2?n>rooms.active!.level:n<rooms.active!.level))return []
+        if(!part||!liftCallAvailable(rooms.active!,l,i,points.length))return []
         part.guard=()=>!!rooms.liftAt(p,l)&&rooms.active===part.room
         part.panel=open
         const key=id+'/'+i

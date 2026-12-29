@@ -31,6 +31,10 @@ function round(path:number[][],r:number){
 }
 const routes=[round(paths[0].concat(paths[1].slice(1)),1.8),round(paths[2],2.8),round(paths[3],2.8)]
 const bay=(i:number)=>routes[i][0]
+function waitingPosition(guest:number){
+ const at=bay(guest)
+ return {at,x:at.x+(guest===1?1.15:1.35),z:at.y+(guest===1?-.65:.42)}
+}
 const emergencyFuel={litres:.1,amount:16}
 import type {CityState} from './city-state.ts'
 type Journey={delivered?:number,inventory:Cycles['resident']['inventory'],licensed:boolean,lease:boolean,elapsed:number,debt:number,
@@ -42,6 +46,7 @@ export class Cycles {
  bike=new BicycleService()
  bars!:T.Group
  landingBlocked=(side:number)=>false
+ station?:Pick<import('./response.ts').Response,'residents'|'officer'|'onFoot'>
  bicyclePolicy?:()=>Policy|undefined
  footSide=-1
  private lastYaw=0
@@ -292,17 +297,20 @@ export class Cycles {
   this.p.speed=this.speed;this.p.vx=-Math.sin(v.yaw)*this.speed;this.p.vz=-Math.cos(v.yaw)*this.speed
  }
  off(forced=false){
-  const v=this.vehicles[this.active]
+  const v=this.vehicles[this.active],station=this.station
+  // Recovery can dismount both riders at once. Reserve where the guest will stand.
+  const guest=this.active===1?waitingPosition(this.guest):undefined
   for(const side of [-1,1]){
    const x=v.at.x+side*Math.cos(v.yaw),z=v.at.y-side*Math.sin(v.yaw),y=this.phys.height(x,z)
-   if(this.active===0){
-    if(this.landingBlocked(side)||Math.abs(y-this.p.y)>.4||this.phys.wet(x,z)||
-      this.people().some(a=>Math.abs(a.y-y)<1.79&&Math.hypot(a.x-x,a.z-z)<.66))continue
-    let clear=true
-    for(let n=1;n<=10;n++)if(this.phys.blocked(T.MathUtils.lerp(v.at.x,x,n/10),y+.04,T.MathUtils.lerp(v.at.y,z,n/10),.33,1.79))clear=false
-    if(!clear)continue
-    if(!this.releaseSaddle(forced))return
-   }else if(this.phys.blocked(x,y+.04,z)||this.phys.wet(x,z))continue
+   if((this.active===0&&this.landingBlocked(side))||Math.abs(y-this.p.y)>.4||this.phys.wet(x,z)||
+     this.people().some(a=>Math.abs(a.y-y)<1.79&&Math.hypot(a.x-x,a.z-z)<.66)||
+     (guest&&Math.hypot(guest.x-x,guest.z-z)<.66&&Math.abs(this.phys.height(guest.x,guest.z)-y)<1.79)||
+     station?.residents.some(r=>(r!==station.officer||station.onFoot)&&Math.hypot(r.x-x,r.z-z)<.66&&
+       Math.abs(this.phys.plan.floor(r.x,r.z)-y)<1.79))continue
+   let clear=true
+   for(let n=1;n<=10;n++)if(this.phys.blocked(T.MathUtils.lerp(v.at.x,x,n/10),y+.04,T.MathUtils.lerp(v.at.y,z,n/10),.33,1.79))clear=false
+   if(!clear)continue
+   if(this.active===0&&!this.releaseSaddle(forced))return
    this.p.teleport(x,y,z,v.yaw);this.dismount();return
   }
   this.note=fixed('cycle.status.blocked')
@@ -500,7 +508,7 @@ export class Cycles {
   const waiting=this.root.getObjectByName('Waiting')!,model=this.root.getObjectByName('moto')!
   waiting.visible=!this.passenger
   const V=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
-  const at=bay(this.guest),x=at.x+(this.guest===1?1.15:1.35),z=at.y+(this.guest===1?-.65:.42)
+  const {at,x,z}=waitingPosition(this.guest)
   const t=this.transition>0?1-this.transition/.85:-this.transition/.85
   const smooth=(n:number)=>T.MathUtils.smoothstep(n,0,1)
   const lift=Math.sin(Math.PI*t),sit=smooth((t-.24)/.76)

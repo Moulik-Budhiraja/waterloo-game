@@ -32,6 +32,17 @@ export type Elevator={
   // A through-car can open on the other side at a different set of levels.
   peer?:{owner:Layout,stops:number[]}
 }
+export function liftCallAvailable(room:Room,lift:Elevator,index:number,count:number){
+  if(count===1)return true
+  const up=index%2===1
+  if(lift.stops.some(n=>up?n>room.level:n<room.level))return true
+  // The other side of a through-car can use staggered floor numbers.
+  const peer=lift.peer
+  return !!peer&&peer.stops.some(n=>{
+    const y=stopHeight(peer.owner,n)+peer.owner.b.base+.025
+    return up?y>room.y:y<room.y
+  })
+}
 export type Linework=[number,number,number,number,number]
 export type Zone={name:string,p:Pt,w:number,d:number,a:number}
 type Furnished={p:Pt,a:number,w:number,d:number}
