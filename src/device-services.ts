@@ -1,5 +1,5 @@
 import {cents,choice,label,verbatim} from './things/localized-text-system/city.ts'
-import {english,fixed} from './things/localized-text-system/screen.ts'
+import {phrase,fixed} from './things/localized-text-system/screen.ts'
 import {ref} from './things/localized-text-system/index.ts'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {Vector3,type Object3D} from 'three'
@@ -156,9 +156,9 @@ export class Devices {
     if((a.left||a.revoked)&&!r.route&&Math.abs(r.y-6.788)<.1&&distance(r,{x:-2.441,z:37.668})<.15){
       choices.push(choice(label('device-services.choice.ask-about-access'),()=>{
         if(!c.near(r)||c.crowd.hold!==r.id)return c.close()
-        if(!openDesk(this.day(),c.clock()))return c.talk(r,english(fixed('device-services.reply.help-desk-hours')))
+        if(!openDesk(this.day(),c.clock()))return c.talk(r,phrase(fixed('device-services.reply.help-desk-hours')))
         a.revoked=true;a.authorization=a.phone;c.state.record(label('device-services.history.ist-computer-access'))
-        c.talk(r,english(fixed('device-services.reply.signed-out')))
+        c.talk(r,phrase(fixed('device-services.reply.signed-out')))
       }))
     }
     for(const key of models){
@@ -173,9 +173,9 @@ export class Devices {
           choice(ref('device-services.button.offer-amount',{amount:Math.round((item.price)*100)}),()=>{
             if(!valid())return c.close()
             if(c.state.data.cash<item.price)return c.talk(r,
-              english(ref('device-services.reply.you-re-amount-short-i-can-wait',{amount:Math.round(((item.price-c.state.data.cash))*100)})))
-            if(a.left||a.revoked)return c.talk(r,english(fixed('device-services.reply.bring-your-signed-in-phone-for-pairing')))
-            if(distance(c.p,r)>1.12)return c.talk(r,english(fixed('device-services.reply.step-closer-so-i-can-pass-it-over')))
+              phrase(ref('device-services.reply.you-re-amount-short-i-can-wait',{amount:Math.round(((item.price-c.state.data.cash))*100)})))
+            if(a.left||a.revoked)return c.talk(r,phrase(fixed('device-services.reply.bring-your-signed-in-phone-for-pairing')))
+            if(distance(c.p,r)>1.12)return c.talk(r,phrase(fixed('device-services.reply.step-closer-so-i-can-pass-it-over')))
             c.show(firstName(r.id),
               label('device-services.dialogue.that-works-ready-to-pay'),[choice(ref('device-services.button.pay-amount',{amount:Math.round((item.price)*100)}),
               ()=>{
