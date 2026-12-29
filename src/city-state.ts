@@ -39,11 +39,12 @@ export class CityState {
   custody=new Custody(this)
   data:Save={cash:45,jobs:0,history:[],people:{},keys:[],taken:[],reports:0,owed:0}
   private store?:Pick<Storage,'getItem'|'setItem'>
-  private lastWrite?:{text:string,sequence:number}
+  private lastCity?:{text:string|null,sequence?:number}
   constructor(store?:Pick<Storage,'getItem'|'setItem'>){
     try{
       this.store=store??globalThis.localStorage
       const raw=this.store?.getItem(key)
+      this.lastCity={text:raw??null}
       const text=!store&&this.store?recover(this.store,raw??null):raw
       if(text!==null&&text!==undefined){
         this.invalidWallet=true
@@ -86,12 +87,13 @@ export class CityState {
   // Include the wallet mirror in case its city write was lost too.
   groceryPaymentCurrent(){
     if(!this.store)return true
-    const raw=this.store.getItem(key)
-    const text=this.money?recover(this.store,raw):raw
+    const raw=this.store.getItem(key)??null
+    // Cash-only purchases can predate receipts. Compare with the last
+    // read or successful write, since this tab can have unsaved expenses.
+    if(!this.money)return raw===this.lastCity?.text
+    const text=recover(this.store,raw)
     if(!text)return true
     const saved:Save=JSON.parse(text)
-    // Older cash-only purchases have neither a sequence nor a receipt.
-    if(!this.money&&saved.cash!==this.data.cash)return false
     if((saved.paymentSequence??0)>(this.data.paymentSequence??0))return false
     return !saved.groceryReceipt||saved.groceryReceipt===this.data.groceryReceipt||
       !!this.money?.charged(saved.groceryReceipt)
@@ -103,13 +105,13 @@ export class CityState {
       // A cached durable wallet may not have observed another tab's payment yet.
       if(this.money){
         const raw=this.store.getItem(key)
-        const sequence=this.lastWrite&&raw===this.lastWrite.text?this.lastWrite.sequence:
+        const sequence=this.lastCity?.sequence!==undefined&&raw===this.lastCity.text?this.lastCity.sequence:
           raw===null?0:JSON.parse(raw)?.paymentSequence??0
         if(sequence>(this.data.paymentSequence??0))return false
       }
       const text=JSON.stringify(this.data)
       this.store.setItem(key,text)
-      if(this.money)this.lastWrite={text,sequence:this.data.paymentSequence??0}
+      this.lastCity={text,sequence:this.data.paymentSequence??0}
       return true
     }catch{return false}
   }
