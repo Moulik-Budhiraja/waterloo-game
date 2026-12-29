@@ -125,7 +125,7 @@ export function install(ctx:Context,s:Inventory,r:Residents){
     pets.property=()=>api.care(pets.s)
     ctx.onCleanup(()=>{pets.property=undefined})
   }
-  api.laundry(life.shirt);api.meal(life.returns)
+  api.laundry(life.shirt);api.restoreMeal(life.returns,city.state.data)
   life.shirt.changed=()=>api.laundry(life.shirt)
   life.returns.changed=()=>api.meal(life.returns)
   ctx.onCleanup(()=>{delete life.shirt.changed;delete life.returns.changed})

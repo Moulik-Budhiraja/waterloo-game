@@ -4,6 +4,7 @@ import type {Save as City} from '../../city-state.ts'
 import type {State as Care} from '../../care.ts'
 import type {State as Fleet} from '../../fleet.ts'
 import type {Response} from '../../response.ts'
+import type {Account} from '../../renison-exchange.ts'
 import {initial} from '../../fleet.ts'
 import {dogs} from '../../care.ts'
 
@@ -191,5 +192,25 @@ export function adapters(s:Inventory,minute:()=>number,resolve=(ns:string,n:stri
     if(a.dirty&&s.get(id(key('vessel',a.dirty-1)))?.holder===player)changes.push({kind:'move',id:id(key('vessel',a.dirty-1)),place:off('dish-return')})
     return commit(changes)
   }
-  return {books,response,care,picnic,city,fleet,motorcycle,laundry,meal}
+  function restoreMeal(a:Account,d:Pick<City,'item'|'property'>){
+    const {id}=provider(s,'renison',minute),token=s.get(id('token'))
+    // Each completed handoff parks its numbered vessel at the dish return.
+    let dirty=0,vessel=s.get(id(key('vessel',dirty)))
+    while(vessel&&'anchor' in vessel.place&&vessel.place.anchor==='dish-return'){
+      vessel=s.get(id(key('vessel',++dirty)))
+    }
+    a.dirty=dirty
+    if(vessel){
+      if(vessel.holder!==player){a.item='none';return}
+      const food=d.property?.food&&s.get(d.property.food)
+      const live=d.item?.type==='meal'&&d.item.left>0&&(d.item.exchange||food&&!food.def.condition)
+      a.item=vessel.def.condition==='meal'&&live?'meal':'renison-empty'
+      // Older startups could put the token back alongside the unreturned vessel.
+      if(token?.holder===player||a.item!==vessel.def.condition)meal(a)
+    }else if(token&&token.holder!==player)a.item='none'
+    else if(d.item?.exchange&&d.item.type==='meal'&&d.item.left>0){a.item='meal';meal(a)}
+    else if(token)a.item='renison-token'
+    else meal(a)
+  }
+  return {books,response,care,picnic,city,fleet,motorcycle,laundry,meal,restoreMeal}
 }
