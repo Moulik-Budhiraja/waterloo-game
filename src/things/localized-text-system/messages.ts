@@ -1045,6 +1045,8 @@ export const messages=[
   message("park-stadium.action.kick-a-field-goal","park-stadium · action",{},"Kick a field goal",null),
   message("park-tennis.counter.get-a-drink","park-tennis · counter",{},"Get a drink","Prendre une boisson"),
   message("pet-walk.history.groceries-for-mina","pet-walk · history",{},"Groceries for Mina","Épicerie pour Mina"),
+  message("pet-walk.notice.grocery-cash-short","pet-walk · notice",{},"Not enough cash for Mina’s groceries.","Pas assez d’argent comptant pour l’épicerie de Mina."),
+  message("pet-walk.notice.grocery-payment-failed","pet-walk · notice",{},"Payment failed for Mina’s groceries. Try again.","Le paiement de l’épicerie de Mina a échoué. Réessayez."),
   message("phone-network-and-numbers.choice.next","phone-network-and-numbers · choice",{},"Next","Suivant"),
   message("phone-network-and-numbers.choice.previous","phone-network-and-numbers · choice",{},"Previous","Précédent"),
   message("phone-network-and-numbers.choice.trade-numbers","phone-network-and-numbers · choice",{},"Trade numbers","Échanger les numéros"),

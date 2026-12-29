@@ -347,6 +347,7 @@ async function start(){
   city.map=weather=>{toggle();if(weather)el('conditions').click()}
   pets.permitted=()=>!!controls.activity?.can('use',{owner:'pets'}).allowed
   pets.city=city.state
+  pets.notify=text=>city.notify(text)
   const fleet=await installFleet(site,motors,p,models.street[1],city.state,
     (x,y,z)=>Math.hypot(p.x-x,p.z-z)<55&&
       (p.x-x)*Math.sin(chase.yaw)+(p.z-z)*Math.cos(chase.yaw)>.5*Math.hypot(p.x-x,p.z-z)&&

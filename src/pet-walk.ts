@@ -70,6 +70,7 @@ export class PetWalk{
  slots:ReturnType<typeof dogSlot>[]=[]
  contact=false
  city?:import('./city-state.ts').CityState
+ notify?:(text:Reference)=>void
  headingBefore=0
  open=false
  lastSave=0
@@ -138,10 +139,19 @@ export class PetWalk{
    if(!this.permitted()||!this.available())return
    const city=this.city
    if(id==='groceries'){
-    if(!city||!command(s,id,rev,{
+    if(!city||s!==this.s||s.revision!==rev||s.phase!=='covered'||!s.missed||s.repair)return
+    let attempted=false
+    if(!command(s,id,rev,{
      cents:Math.round(city.data.cash*100),
-     pay:cost=>city.record(words('pet-walk.history.groceries-for-mina'),-cost/100,'grocer',undefined,s.money.grocer)
-    }))return
+     pay:cost=>{
+      attempted=true
+      return city.record(words('pet-walk.history.groceries-for-mina'),-cost/100,'grocer',undefined,s.money.grocer)
+     }
+    })){
+     if(attempted)this.notify?.(words('pet-walk.notice.grocery-payment-failed'))
+     else this.notify?.(words('pet-walk.notice.grocery-cash-short'))
+     return
+    }
    }else{
     if(city)s.money.player=Math.round(city.data.cash*100)
     if(!command(s,id,rev))return
