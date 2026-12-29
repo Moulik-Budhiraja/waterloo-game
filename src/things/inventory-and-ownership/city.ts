@@ -98,7 +98,9 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
     const id=book.food
     if(!id||!d.item||d.custody)return false
     const unit=s.get(id)
-    if(unit?.holder!==player||unit.sealedBy)return false
+    if(!unit||unit.sealedBy)return false
+    const reclaim=held&&'offsite' in unit.place&&unit.place.anchor==='review'
+    if(unit.holder!==player&&!reclaim)return false
     if(!!unit.grip===held)return true
     if(held?handling.fit&&!handling.fit(d.item):!storage())return false
     return held?{kind:'hold',id}:{kind:'stow',id,place:packed}
@@ -164,7 +166,13 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
       const place:Place=id===food?packed:a?.left?{anchor:'Porter',room:'LIB',city:'Waterloo',level:2,
         xyz:[a.left.x,a.left.y,a.left.z],q:[0,0,0,1]}:pocket
       if(d.custody&&!unit.sealedBy&&unit.holder===player)changes.push({kind:'seize',id,case:'review',place:off('review')})
-      if(!d.custody&&unit.sealedBy==='review')changes.push({kind:'release',id,case:'review',disposition:'review',place})
+      if(!d.custody&&unit.sealedBy==='review'){
+        const release:Change={kind:'release',id,case:'review',disposition:'review',place}
+        changes.push(release)
+        // A held lunch may never have fitted beside its dish. Release the
+        // seal with the phone and leave that same serving claimable via Unpack.
+        if(id===food&&(!storage()||!preview(changes)))release.place=off('review')
+      }
       if(id===phone&&a&&!d.custody){
         if((!!a.left&&unit.holder===player)||(!a.left&&'anchor' in unit.place&&unit.place.anchor==='Porter'))
           changes.push({kind:'move',id,place})
