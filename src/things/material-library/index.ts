@@ -64,7 +64,7 @@ export function surfaceAt(hit:{object:object,groundClass?:unknown,face?:{a:numbe
 export function bind(part:T.Mesh<T.BufferGeometry,T.Material>,descriptor:Descriptor,materials:Materials){
  const owner=part.material,world=tracked.get(owner),original=owner.customProgramCacheKey()
  const separate=world&&world.kind!=='fields'
- const m=separate?owner.clone():owner
+ const m:T.Material&{finishBinding?:number}=separate?owner.clone():owner
  const compile=separate?world.compile:m.onBeforeCompile,key=m.customProgramCacheKey
  let current=resolve(descriptor).d,values=uniforms(current,materials),released=false,waiting=false
  const terrain=original.startsWith('fields')
@@ -116,6 +116,8 @@ export function bind(part:T.Mesh<T.BufferGeometry,T.Material>,descriptor:Descrip
   }
  }
  m.needsUpdate=true
+ // The renderer can reuse a program across bindings, but not its uniform table.
+ m.finishBinding=m.version
  const handle={update(patch:Partial<Descriptor>,replace=false){
   if(released)throw Error('Released binding')
   const next=resolve(replace?patch as Descriptor:{...current,...patch}).d
@@ -129,6 +131,7 @@ export function bind(part:T.Mesh<T.BufferGeometry,T.Material>,descriptor:Descrip
  },release(){
   if(released)return
   released=true;explicit.delete(m);unbind();active.delete(part);Object.assign(m,saved)
+  delete m.finishBinding
   m.onBeforeCompile=compile;m.customProgramCacheKey=key;m.needsUpdate=true
   if(separate){if(part.material===m)part.material=owner;m.dispose()}
  }}

@@ -526,6 +526,54 @@ test('wrapped assets switch programs only for texture loss and recovery, twice',
   }
 })
 
+test('rebinding a cached program refreshes its uniforms without linking another program',async t=>{
+  const {lib,materials,scene,r,cleanup,events,reset,compile}=await materialScene(t)
+  const m=new T.MeshStandardMaterial(),mesh=new T.Mesh(new T.BoxGeometry(),m)
+  scene.add(mesh)
+  cleanup.push(()=>{m.dispose();mesh.geometry.dispose()})
+  function bind(seed){
+    const binding=lib.bind(mesh,{owner:'case',part:'top',family:'wood',seed},materials)
+    cleanup.push(binding.release)
+    return binding
+  }
+  function check(seed){
+    compile()
+    const {currentProgram:p,uniforms:u}=r.properties.get(m)
+    assert.equal(u.mlSeed?.value,seed)
+    assert.equal(u.mlBase?.value,materials.pack?.arrays[0])
+    assert.equal(u.mlDetail?.value,materials.pack?.arrays[1])
+    assert.equal(p.fragmentShader.samplesBase,!!materials.pack)
+    return p
+  }
+  compile()
+  let h=bind(10)
+  const initial=check(10)
+  h.update({seed:11});check(11)
+  h.release();compile()
+  mesh.scale.setScalar(2)
+  h=bind(20)
+  assert.equal(check(20),initial)
+  assert.equal(r.properties.get(m).uniforms.mlScale.value.x,2)
+  h.update({seed:21});check(21)
+  reset()
+  const fallback=check(21)
+  h.release();h=bind(22)
+  assert.equal(check(22),fallback)
+  const version=m.version
+  assert.equal((await materials.ready).event,'materialsReady')
+  assert.ok(m.version>version)
+  const restored=check(22)
+  h.release();compile()
+  assert.equal(r.properties.get(m).uniforms.mlSeed,undefined)
+  const links=events.filter(e=>e==='l').length
+  for(let seed=30;seed<50;seed++){
+    h=bind(seed)
+    assert.equal(check(seed),restored)
+    h.release()
+  }
+  assert.equal(events.filter(e=>e==='l').length,links)
+})
+
 test('an explicitly bound weather material leaves the texture-free program after context recovery',async t=>{
   const {bind,openMaterials}=await import('../src/things/material-library/index.ts')
   const {SurfaceStage}=await import('../src/things/surface-weather-layer/shader.ts')
