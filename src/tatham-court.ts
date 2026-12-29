@@ -54,7 +54,7 @@ export const courtMask=`
 float courtPavers=0.,courtStrip=0.;
 vec2 courtUv=vec2(0.),courtNorth=vec2(0.);
 if(p.x>72.&&p.x<104.5&&p.y>113.&&p.y<132.){
-  vec2 ring[${court.length}]=vec2[${court.length}](${court.map(v2).join(',')});
+  const vec2 ring[${court.length}]=vec2[${court.length}](${court.map(v2).join(',')});
   float reach=1e6,side=1.;
   for(int i=0,j=${court.length-1};i<${court.length};j=i,i++){
     vec2 e=ring[j]-ring[i],w=p-ring[i],q=w-e*clamp(dot(w,e)/dot(e,e),0.,1.);

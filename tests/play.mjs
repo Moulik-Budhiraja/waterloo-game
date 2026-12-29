@@ -37,6 +37,9 @@ async function checkTerrainSamplers(page){
       gl.UNSIGNED_INT_SAMPLER_2D,gl.UNSIGNED_INT_SAMPLER_3D,gl.UNSIGNED_INT_SAMPLER_CUBE,gl.UNSIGNED_INT_SAMPLER_2D_ARRAY])
     const variants=[]
     for(const {program} of renderer.info.programs){
+      // A failed variant has no queryable uniforms, even if its siblings linked.
+      if(!gl.getProgramParameter(program,gl.LINK_STATUS))
+        throw Error('Shader failed to link at Arts Quad: '+gl.getProgramInfoLog(program))
       if(!gl.getUniformLocation(program,'maskTex'))continue
       const maps=[],n=gl.getProgramParameter(program,gl.ACTIVE_UNIFORMS)
       for(let i=0;i<n;i++){

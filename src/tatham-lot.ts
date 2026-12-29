@@ -115,9 +115,11 @@ const span=(points:Ring)=>{
   const u=points.map(p=>p[0]),v=points.map(p=>p[1])
   return `if(lot.x>${f(Math.min(...u))}-soft&&lot.x<${f(Math.max(...u))}+soft&&lot.y>${f(Math.min(...v))}-soft&&lot.y<${f(Math.max(...v))}+soft)`
 }
+// These coordinates are shader literals. Mutable, dynamically indexed arrays
+// for every lot exhaust fragment temporaries on NVIDIA (C5041).
 export const ringMask=(points:Ring,name:string,boxed=false)=>`
   ${boxed?span(points):''}{
-    vec2 ring[${points.length}]=vec2[${points.length}](${points.map(p=>`vec2(${f(p[0])},${f(p[1])})`).join(',')});
+    const vec2 ring[${points.length}]=vec2[${points.length}](${points.map(p=>`vec2(${f(p[0])},${f(p[1])})`).join(',')});
     float reach=1e6,side=1.;
     for(int i=0,j=${points.length-1};i<${points.length};j=i,i++){
       vec2 e=ring[j]-ring[i],w=lot-ring[i],q=w-e*clamp(dot(w,e)/dot(e,e),0.,1.);
