@@ -4,11 +4,13 @@ import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {Shift} from '../src/ion.ts'
 import {rail} from '../src/ion-day.ts'
-import {reader13,boardingFloor} from '../src/terminal-plan.ts'
+import {local} from '../src/geo.ts'
+import {access} from '../src/things/grt-bus-fleet/access.ts'
+import {reader13,boardingFloor,route13 as coach,accessDecks,fittedCoaches} from '../src/terminal-plan.ts'
 import {createClock} from '../src/things/game-clock/index.ts'
 import {serviceInstant} from '../src/things/game-clock/calendar.ts'
 import {network} from '../src/things/grt-network-and-timetables/index.ts'
-import {terminal} from '../src/things/grt-network-and-timetables/terminal.ts'
+import {terminal,clearance} from '../src/things/grt-network-and-timetables/terminal.ts'
 import {hosts} from '../src/things/vehicle-framework/providers.ts'
 
 const root='public/assets/things/grt-network-and-timetables/'
@@ -79,4 +81,65 @@ test('a late ION rider who missed the last bus can tap EasyGO on the first Route
   assert.equal(shift.aboard,Number(first.trip))
   assert.equal(shift.act(rider),true)
   assert.equal(shift.resident.ticket,Number(first.trip))
+})
+
+test('Route 13 riders can walk onto the UW curb at the end of the live pullout, never at a traffic stop',async t=>{
+  const {phys,site}=await import('./world.mjs')
+  const {clock,shift,stand,player}=atStand(t,'2026-12-29',8*3600+16*60)
+  const eq=access(1.295),end=clearance(0,[])
+  accessDecks.set(coach,eq)
+  fittedCoaches.add(coach)
+  t.after(()=>{
+    accessDecks.delete(coach);fittedCoaches.delete(coach)
+    site.route13(new Shift(),player)
+  })
+  const point=(u,v)=>{
+    const [x,z]=local(coach.x,coach.z,coach.angle,u,v)
+    return {x,z,y:phys.height(x,z)}
+  }
+  function tick(dt){
+    clock.step(dt)
+    shift.now+=dt
+    shift.platform(player)
+    site.route13(shift,player)
+    eq.tick(dt)
+  }
+  const door=coach.doors[0]
+  const blocked=()=>{
+    const {x,z}=point(door,1.274)
+    return phys.blocked(x,coach.y+.42,z,.3,1.54)
+  }
+  site.route13(shift,player)
+  tick(20);tick(2);tick(.05)
+  assert.equal(blocked(),false)
+  Object.assign(player,point(door,.46))
+  tick(.05);tick(.05)
+  assert.equal(shift.aboard,shift.network.id)
+  shift.people=[player,point(coach.w+9,0)]
+  tick(38);tick(2);tick(2)
+  assert.ok(stand.save().speed>0)
+  assert.ok(blocked())
+  tick(20);tick(2)
+  assert.equal(stand.save().speed,0)
+  assert.ok(stand.save().distance<end)
+  assert.ok(blocked())
+  shift.people=[player]
+  tick(20);tick(2);tick(.05)
+  assert.equal(stand.save().speed,0)
+  assert.equal(stand.save().distance,end)
+  assert.equal(shift.boarding(),undefined)
+  assert.equal(blocked(),false,'the stopped coach must let its passenger off')
+  assert.equal(eq.read().rearDoor,0,'rear doors still require the exit strip')
+  for(let v=.46;v<=2.3;v+=.05){
+    const {x,y,z}=point(door,v)
+    assert.ok(!phys.blocked(x,y+.08,z,.30,1.74))
+    assert.ok(Math.abs(y-player.y)<.03)
+    Object.assign(player,{x,y,z})
+    eq.boxes[0]={u:door,v,h:y-coach.y+.88,du:.56,dv:.42,dh:1.76}
+    tick(.05)
+  }
+  tick(.05)
+  assert.equal(shift.aboard,0)
+  assert.deepEqual(stand.save().aboard,[])
+  assert.equal(stand.save().receipts.length,1)
 })
