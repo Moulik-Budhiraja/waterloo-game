@@ -231,14 +231,38 @@ test('a refused phone upgrade keeps the original usable and a retry pairs and ch
   }
   assert.deepEqual(paired,['basic'])
 })
-test('a rival device buyer credits the seller once without using player funds',()=>{
-  const {city,db}=world()
-  arrange(city,'basic',contact)
-  assert.ok(settle(city,'basic',1,1,2))
-  const next=world(db)
-  assert.equal(settle(next.city,'basic',1,1,2),false)
-  assert.equal(next.s.balance(account('seller/1','clearing','external')),1800)
-  assert.equal(next.city.data.cash,45)
+test('a refused rival sale retries once and the first wallet checkpoint includes the sale',()=>{
+  const first=world(),{city,db,inv}=first
+  assert.ok(arrange(city,'basic',contact))
+  const sell=c=>settle(c,'basic',1,1,2)
+  const {offers,inbox}=city.data.devices,offer=offers.basic,meeting=inbox[0]
+  const before=structuredClone(city.data.devices),graph=inv.save(),stored=new Map(db)
+  const rival=city.money.rival
+  city.money.rival=()=>false
+  assert.equal(sell(city),false)
+  assert.deepEqual(city.data.devices,before)
+  assert.equal(offers.basic,offer)
+  assert.equal(inbox[0],meeting)
+  assert.equal(city.data.cash,45)
+  assert.deepEqual(inv.save(),graph)
+  assert.deepEqual(db,stored)
+
+  let checkpoint
+  city.money.rival=(...args)=>{
+    const accepted=rival(...args)
+    if(accepted)checkpoint=new Map(db)
+    return accepted
+  }
+  assert.ok(sell(city))
+  assert.ok(checkpoint)
+  for(const {city:c,s,inv:i} of [first,world(checkpoint),world(db)]){
+    assert.equal(c.data.devices.offers.basic.buyer,2)
+    assert.equal(i.get(c.data.property.units.basic).owner,'citizen/2')
+    assert.equal(sell(c),false)
+    assert.equal(c.data.devices.inbox.filter(m=>m.field?.key==='device-market.inbox.item-sold-to-another-buyer').length,1)
+    assert.equal(s.balance(account('seller/1','clearing','external')),1800)
+    assert.equal(c.data.cash,45)
+  }
 })
 test('malformed and out-of-range city records never become spendable defaults',()=>{
   for(const raw of ['{','null',...['45',1e11].map(cash=>JSON.stringify({cash,history:[],people:{},keys:[],taken:[]}))]){
