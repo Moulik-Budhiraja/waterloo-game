@@ -247,7 +247,7 @@ test('one material can switch programs across instanced batches and after contex
   batch.dispose();m.dispose();g.dispose();r.dispose()
 })
 
-async function materialScene(t){
+async function materialScene(t,options={}){
   const {Graphics}=await import('../src/graphics.ts')
   const lib=await import('../src/things/material-library/index.ts')
   const events=[],d=device(false,events),r=d.renderer,scene=new T.Scene(),camera=new T.PerspectiveCamera()
@@ -258,7 +258,7 @@ async function materialScene(t){
     shader.samplesBase=src.includes('textureGrad(mlBase,')
     shader.source=src
   }
-  const materials=lib.openMaterials(r,{first:4,decoded:true})
+  const materials=lib.openMaterials(r,{first:4,decoded:true,...options})
   const cleanup=[]
   t.after(()=>{
     for(const release of cleanup.reverse())release()
@@ -617,6 +617,56 @@ test('a workbench preview opened mid-reload can change its finish and pick up th
   assert.equal(r.properties.get(board.material).uniforms.mlBase.value,materials.pack.arrays[0])
   display.draw(0,0xadb9bd)
   assert.equal(display.stats().frames,2)
+})
+
+test('a paused cutting-board preview refreshes once when textures arrive and never after dismissal',async t=>{
+  let gate
+  const {materials,r,cleanup,reset}=await materialScene(t,{afterColour:async()=>gate?.promise})
+  const {createCanvas}=await import('@napi-rs/canvas')
+  const {inspection}=await import('../src/things/crafting-interface/preview.ts')
+  const {motion,setMotion}=await import('../src/motion.ts')
+  const previous=motion(),{owners,listeners}=materials.stats()
+  const render=t.mock.method(r,'render')
+  let canvas,layouts=0,loaded
+  const bounds=()=>{layouts++;return {width:320,top:0,bottom:320}}
+  const mount={isConnected:true,setAttribute(){},replaceChildren(node){canvas=node},getBoundingClientRect:bounds,
+    parentElement:{getBoundingClientRect:bounds,querySelector:()=>null}}
+  globalThis.document={createElement:()=>Object.assign(createCanvas(1,1),{remove(){canvas=undefined}})}
+  setMotion('on')
+  const preview=inspection(r,en=>en,()=>loaded.reject(Error('Preview failed')),()=>loaded.resolve())
+  cleanup.push(()=>{gate?.resolve();preview.reset();setMotion(previous);delete globalThis.document})
+  for(const dismiss of [false,true]){
+    gate=Promise.withResolvers()
+    loaded=Promise.withResolvers()
+    reset()
+    preview.show('cutting-board')
+    preview.preview('Cutting board')(mount)
+    await loaded.promise
+    const board=render.mock.calls.at(-1).arguments[0].getObjectByName('p0')
+    assert.ok(canvas)
+    assert.equal(r.properties.get(board.material).uniforms.mlBase,undefined)
+    assert.equal(preview.qa.seekPreview().playing,false)
+    assert.equal(preview.qa.seekPreview().frames,1)
+    const draws=render.mock.callCount()
+    if(dismiss)preview.reset()
+    gate.resolve()
+    assert.equal((await materials.ready).event,'materialsReady')
+    preview.tick(1/60)
+    if(!dismiss){
+      assert.equal(preview.qa.seekPreview().frames,2)
+      assert.equal(preview.qa.seekPreview().angle,0)
+      assert.equal(r.properties.get(board.material).uniforms.mlBase.value,materials.pack.arrays[0])
+    }
+    const checks=layouts
+    for(let i=0;i<300;i++)preview.tick(1/60)
+    assert.equal(render.mock.callCount(),draws+Number(!dismiss))
+    assert.equal(layouts,checks)
+    preview.reset()
+    assert.equal(canvas,undefined)
+    assert.equal(materials.stats().owners,owners)
+    assert.equal(materials.stats().listeners,listeners)
+    assert.equal(r.properties.has(board.material),false)
+  }
 })
 
 test('rebinding a cached program refreshes its uniforms without linking another program',async t=>{

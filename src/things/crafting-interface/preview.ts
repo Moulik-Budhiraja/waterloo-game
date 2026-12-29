@@ -47,9 +47,9 @@ export function inspection(renderer:WebGLRenderer|undefined,t:Words,refresh:()=>
   function tick(dt:number){
     if(!mount?.isConnected||document.hidden||!(dt>0))return
     if(pose.motion(reduced()))syncLabel()
-    // A still preview keeps its canvas. Only loading and rotation need a
-    // visibility check, which can force layout after the HUD changes.
-    if(!active&&(!display||typeof key!=='string'||!pose.playing()))return
+    // Keep a still canvas without forcing layout, except for the first
+    // visible frame after its missing textures arrive.
+    if(!active&&(!display||typeof key!=='string'||!pose.playing()&&!display.needsRefresh()))return
     const rect=mount.getBoundingClientRect(),pane=mount.parentElement!.getBoundingClientRect()
     if(!rect.width||rect.top>=pane.bottom||rect.bottom<=pane.top)return
     if(active){
