@@ -199,9 +199,9 @@ export class Navigation{
   signal=AbortSignal.any([signal,this.lifetime.signal])
   const drive=request.profile.mode==='drive'
   const remote=[request.start,...request.via??[],...request.alternatives??[request.goal]].some(p=>!this.pages.has(this.world.key(p.x,p.z)))
-  // Check each standing point independently, including the meeting
-  // point itself. Only a remote search can attach to an unloaded path.
-  if(request.standing&&!remote&&'reason' in this.project(request.goal,request.profile))return
+  // Only rule out a local standing point when no path is in reach.
+  // If the nearest attachment is obstructed, the search can try another.
+  if(request.standing&&!remote&&request.goal.support==='ground'&&!project(this.edges(),request.goal,request.profile))return
   const filter=(e:Edge)=>!this.bans.get(request.actor)?.has(e.id)&&drive===(e.kind==='turn'||e.kind==='drive')&&(!e.gate||!this.gates.get(e.gate)?.read(request.actor,request.departure,e).denied)&&!this.gates.get(e.id)?.read(request.actor,request.departure,e).denied
   const cacheKey=!remote&&!drive&&!this.gates.size&&!this.owners.size&&!this.bans.size&&!this.changes.size&&request.start.support==='ground'&&request.goal.support==='ground'&&!request.via&&!request.alternatives?JSON.stringify(request):''
   if(cacheKey&&this.recent?.key===cacheKey&&this.recent.route.sections.every(e=>this.clearSection(e,e.a,e.b,request.profile,false)))return this.recent.route
