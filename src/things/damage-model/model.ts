@@ -155,7 +155,7 @@ export class DamageModel{
   private remainder=0
   private parts=new Map<string,Part>()
   private restoredBays=new WeakSet<Part>()
-  private unmatched:Part[]=[]
+  private unmatched=new Map<string,Part>()
   private slcBays?:2
   private declarations=new Map<string,PartRegistration>()
   private exposures=new Exposures()
@@ -190,7 +190,7 @@ export class DamageModel{
       this.cursors=new Map(s.receipts.map(r=>[r.producer,r]))
       this.completed=new Set(s.completed)
       for(const h of s.history??[])this.history.set(h.id,h)
-      this.unmatched=s.unmatched??[]
+      for(const p of s.unmatched??[])this.keepUnmatched(p)
       this.slcBays=s.slcBays
       for(const p of s.parts??[]){
         this.parts.set(p.key,p)
@@ -223,7 +223,7 @@ export class DamageModel{
     this.guard()
     return structuredClone({spawn:this.spawn,ms:this.ms,fraction:this.fraction,minute:this.minute,remainder:this.remainder,
       parts:[...this.parts.values()],exposures:this.exposures.save(),
-      ...(this.unmatched.length?{unmatched:this.unmatched}:{}),...(this.slcBays?{slcBays:this.slcBays}:{}),
+      ...(this.unmatched.size?{unmatched:[...this.unmatched.values()]}:{}),...(this.slcBays?{slcBays:this.slcBays}:{}),
       adopted:this.adopted,history:[...this.history.values()],bodies:[...this.bodies.values()],receipts:[...this.cursors.values()],
       completed:[...this.completed],wake:this.wake})
   }
@@ -231,7 +231,7 @@ export class DamageModel{
     this.stopped=true;this.listeners.clear();this.bindings.clear();this.owners.clear()
     this.bodies.clear();this.cursors.clear();this.completed.clear()
     this.geometry.clear();this.shapes.clear();this.retryProjection.clear();this.locate=this.refreshMaterials=undefined
-    this.parts.clear();this.unmatched=[];this.declarations.clear();this.exposures=new Exposures()
+    this.parts.clear();this.unmatched.clear();this.declarations.clear();this.exposures=new Exposures()
     this.history.clear();this.handles.clear();this.active.clear();this.fallen.clear()
   }
   importConditions(h:History){
@@ -330,9 +330,15 @@ export class DamageModel{
       }
     }
   }
+  private keepUnmatched(p:Part){
+    // Enough for the entire 183-bay basement, even if every definition changes.
+    this.unmatched.delete(p.key)
+    this.unmatched.set(p.key,p)
+    if(this.unmatched.size>256)this.unmatched.delete(this.unmatched.keys().next().value!)
+  }
   private setAside(p:Part){
     console.warn('Unmatched saved damage part',p.key)
-    this.unmatched.push(p)
+    this.keepUnmatched(p)
   }
   // Only mark the migration complete once the actual basement is available.
   // Checkpoints before the first visit must still carry the original records.

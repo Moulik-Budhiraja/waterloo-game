@@ -571,3 +571,27 @@ test('an incompatible saved SLC basement part is set aside once without masking 
   assert.equal(again.readPart(b.key).cp,80)
   assert.equal(warn.mock.callCount(),1)
 })
+
+test('alternating basement definitions keep only the latest displaced record for the bay',t=>{
+  t.mock.method(console,'warn',()=>{})
+  let data=basementSave([144,'wood'])
+  for(let i=0;i<20;i++){
+    const saved=data.parts[0],model=new DamageModel(data)
+    model.registerPart({...saved,profile:i%2?'wood':'metal'})
+    model.contact(saved.key,'player','fist')
+    data=model.save()
+    assert.deepEqual(data.unmatched,[saved])
+    assert.ok(accepts(data))
+  }
+})
+
+test('older unmatched lists compact by key and keep the 256 most recent records',()=>{
+  const saved=basementSave([144,'wood'])
+  saved.unmatched=Array.from({length:300},(_,i)=>({...saved.parts[0],key:bay(i)}))
+  saved.unmatched.push({...saved.unmatched[299],cp:70})
+  const data=new DamageModel(saved).save()
+  assert.equal(data.unmatched.length,256)
+  assert.deepEqual(data.unmatched,[...saved.unmatched.slice(44,299),saved.unmatched.at(-1)])
+  assert.deepEqual(data.parts,saved.parts)
+  assert.deepEqual(new DamageModel(data).save(),data)
+})
