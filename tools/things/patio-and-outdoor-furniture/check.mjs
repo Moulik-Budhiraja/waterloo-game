@@ -11,7 +11,8 @@ const out=resolve(process.argv[3])
 mkdirSync(out)
 assert(!((realpathSync(out)+sep).startsWith(realpathSync('.')+sep)))
 const rows=[],errors=[],actions=[]
-await withViewBuild(out,async root=>{
+if(['actions','3','4','5','6'].includes(process.argv[2]))await (await import('./actions.mjs')).actions(out,process.argv[2])
+else await withViewBuild(out,async root=>{
   const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{
     env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
   let browser
