@@ -1,5 +1,5 @@
 import type {Context} from '../feature-modules/index.ts'
-import {moveCursor,step} from './index.ts'
+import {moveCursor,step,tabIndex} from './index.ts'
 
 export function bindMap({hud,signal,onCleanup}:Context,node:(id:string)=>HTMLElement,
   invalidate:()=>void,emit:(type:string)=>void){
@@ -73,7 +73,7 @@ export function bindMap({hud,signal,onCleanup}:Context,node:(id:string)=>HTMLEle
       const list=Array.from(overlay.querySelectorAll<HTMLElement>('button,input,a[href],[tabindex]'))
         .filter(n=>n.tabIndex>=0&&!n.matches(':disabled')&&!n.closest('[inert]')&&n.getClientRects().length)
       const index=list.findIndex(n=>n===target)
-      list[(index+(e.shiftKey?-1:1)+list.length)%list.length]?.focus()
+      list[tabIndex(index,list.length,e.shiftKey)]?.focus()
       return
     }
     if(code==='Escape'||code==='KeyM'){

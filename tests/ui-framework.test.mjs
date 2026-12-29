@@ -1,6 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {step,rise,queue,overlaps,position} from '../src/things/ui-framework/index.ts'
+import {step,tabIndex,rise,queue,overlaps,position} from '../src/things/ui-framework/index.ts'
+
+test('Tab enters from either end when focus is missing and wraps within the list',()=>{
+  assert.equal(tabIndex(-1,4,false),0)
+  assert.equal(tabIndex(-1,4,true),3)
+  assert.equal(tabIndex(3,4,false),0)
+  assert.equal(tabIndex(0,4,true),3)
+  assert.equal(tabIndex(1,4,false),2)
+  assert.equal(tabIndex(2,4,true),1)
+  assert.equal(tabIndex(-1,0,false),-1)
+  assert.equal(tabIndex(-1,0,true),-1)
+})
 
 test('directional focus stays in its row and skips disabled stops',()=>{
   const stops=[true,true,false,true,true,true,true]
