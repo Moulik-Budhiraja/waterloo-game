@@ -154,7 +154,9 @@ test('The thirteen POETS steps reach both study rooms and the open balcony, incl
     const [a,b,angle]=positions.sort((p,q)=>distance(p)-distance(q))[0]
     const {p,cam,scene,world}=walk([...stairs,...aisle,...to([a,b])])
     assert.ok(Math.abs(p.y-point.y)<.018)
-    cam.place(angle,.157)
+    // When the boom retracts, the seat can fall below the prompt area.
+    // Aim from the standing player's eye to the actual seat.
+    cam.place(angle,Math.atan2(p.y+1.38-point.y-.616,Math.hypot(p.x-point.x,p.z-point.z)))
     cam.tick(0,p,world,true)
     const life=new Life()
     life.act(p,cam,scene,site,{selected:[]},{})
