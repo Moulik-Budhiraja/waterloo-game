@@ -377,8 +377,19 @@ export class Cycles {
    const cost=(ml:number)=>Math.ceil(ml*.16-1e-8)
    const amount=Math.min(dt*500,2000-prev,(11.2-this.fuel)*1000,Math.floor((r.cents+cost(prev))/.16)-prev)
    if(amount>0){
-    this.delivered+=amount;this.fuel+=amount/1000
-    r.cents-=cost(this.delivered)-cost(prev)
+    const delivered=prev+amount,fuel=this.fuel+amount/1000,due=cost(delivered)-cost(prev)
+    if(due&&this.city.money){
+     // The wallet checkpoints the city before the next periodic cycle save.
+     const d=this.city.data as CityState['data']&{cycles?:Journey},previous=d.cycles,hadJourney='cycles' in d
+     d.cycles={...this.journey(),fuel,delivered}
+     if(!this.city.money.post('Fuel',-due,'plaza')){
+      if(hadJourney)d.cycles=previous
+      else delete d.cycles
+      this.nozzle=4;this.note=fixed('cycle.status.fuel-payment')
+      return false
+     }
+    }else if(due)r.cents-=due
+    this.delivered=delivered;this.fuel=fuel
    }
    if(amount<=0||this.delivered>=2000)this.nozzle=4
   }

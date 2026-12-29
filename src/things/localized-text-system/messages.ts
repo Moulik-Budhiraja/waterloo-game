@@ -1583,6 +1583,7 @@ export const messages=[
   message('cycle.status.declined','Cycle feedback',{},'Sale declined','Vente refusée'),
   message('cycle.status.grip','Cycle feedback',{},'Move beside the right grip','Placez-vous à côté de la poignée droite'),
   message('cycle.status.payment','Cycle feedback',{},'Return payment unavailable','Paiement du retour indisponible'),
+  message('cycle.status.fuel-payment','Cycle feedback',{},'Fuel payment failed. Pump stopped.','Le paiement du carburant a échoué. Pompe arrêtée.'),
   message('cycle.status.pump','Cycle feedback',{},'Move closer to pump 2','Approchez-vous de la pompe 2'),
   message('cycle.status.gear','Cycle feedback',{},'Check gear, load and fuel','Vérifiez l’équipement, la charge et le carburant'),
   message('cycle.status.blocked','Cycle feedback',{},'Exit blocked','Sortie bloquée'),
