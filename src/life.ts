@@ -86,8 +86,9 @@ export class Life{
   started=0
   product?:ActionPoint['product']
   readonly returns:import('./renison-exchange.ts').Account={item:'renison-token',dirty:0}
+  looseMeal?:()=>boolean
   emptyMeal(){
-    if(this.returns.item!=='meal')return
+    if(this.returns.item!=='meal'||this.looseMeal?.())return
     this.returns.item='renison-empty'
     this.returns.changed?.()
   }

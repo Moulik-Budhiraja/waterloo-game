@@ -231,9 +231,20 @@ export function adapters(s:Inventory,minute:()=>number,resolve=(ns:string,n:stri
     renison.project(changes,'serving',player,serving,place)
     return s.preview({producer:'renison',actor:player,minute:minute(),serial:s.serial('renison'),expected:{},changes}).status==='valid'
   }
-  function liveMeal(d:Pick<City,'item'|'property'>){
+  // A knocked-away serving can be recovered by its inventory id even
+  // while the player's current order is empty or contains another purchase.
+  function looseMeal(d:Pick<City,'property'>){
+    const loose=d.property?.looseFood
+    return !!loose&&Object.entries(loose).some(([id,item])=>{
+      if(!item.exchange||item.type!=='meal'||!item.left)return false
+      const place=s.get(id)?.place
+      return !!place&&'xyz' in place&&place.anchor===key('loose',id)
+    })
+  }
+  function mealCondition(d:Pick<City,'item'|'property'>,condition?:string){
     const food=d.property?.food&&s.get(d.property.food)
-    return d.item?.type==='meal'&&d.item.left>0&&(d.item.exchange||food&&!food.def.condition)
+    const current=d.item?.type==='meal'&&d.item.left>0&&(d.item.exchange||condition==='meal'&&food&&!food.def.condition)
+    return current||looseMeal(d)?'meal':'renison-empty'
   }
   function restoreMeal(a:Account,d:Pick<City,'item'|'property'>){
     const {id}=renison,token=s.get(id('token'))
@@ -244,7 +255,7 @@ export function adapters(s:Inventory,minute:()=>number,resolve=(ns:string,n:stri
     }
     a.dirty=dirty
     if(vessel){
-      a.item=vessel.holder!==player?'none':vessel.def.condition==='meal'&&liveMeal(d)?'meal':'renison-empty'
+      a.item=vessel.holder!==player?'none':mealCondition(d,vessel.def.condition)
       // Older saves can contain both objects, even in a dropped pack. With
       // 'none' we park only the duplicate token and leave the vessel in place.
       const duplicate=token&&(token.holder===player||packed(token.path))
@@ -273,9 +284,9 @@ export function adapters(s:Inventory,minute:()=>number,resolve=(ns:string,n:stri
       if(a.item==='meal')return
       const vessel=s.get(id(key('vessel',a.dirty)))
       if(vessel&&packed(vessel.path)){
-        a.item=!now?'none':vessel.def.condition==='meal'&&liveMeal(city())?'meal':'renison-empty'
+        a.item=!now?'none':mealCondition(city(),vessel.def.condition)
       }else if(packed(s.get(id('token'))?.path??[]))a.item=now?'renison-token':'none'
     })
   }
-  return {books,response,care,picnic,city,hasCourseCopy,borrowCourseCopy,fleet,motorcycle,laundry,restoreLaundry,meal,canTakeMeal,changeMeal,restoreMeal,watchMealPack}
+  return {books,response,care,picnic,city,hasCourseCopy,borrowCourseCopy,fleet,motorcycle,laundry,restoreLaundry,meal,looseMeal,canTakeMeal,changeMeal,restoreMeal,watchMealPack}
 }

@@ -3,6 +3,9 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {registerHooks} from 'node:module'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {createCanvas} from '@napi-rs/canvas'
+import {Person} from '../src/people.ts'
+import {Exchange} from '../src/renison-exchange.ts'
 import {CityState} from '../src/city-state.ts'
 import {Encounters} from '../src/encounters.ts'
 import {Life} from '../src/life.ts'
@@ -21,9 +24,11 @@ const hooks=registerHooks({load(url,context,next){
 const {Connections}=await import('../src/connections.ts').finally(()=>hooks.deregister())
 const {install:installFood}=await import('../src/things/food-and-drink-items/live.ts')
 const {FoodItems}=await import('../src/things/food-and-drink-items/index.ts')
-const bytes=Uint8Array.from(readFileSync('public/assets/student.glb'))
-const {scene}=await new GLTFLoader().parseAsync(bytes.buffer,'')
-const body=new Bindings().attach('student',1,scene,37)
+async function model(name){
+  const bytes=Uint8Array.from(readFileSync('public/assets/'+name+'.glb'))
+  return (await new GLTFLoader().parseAsync(bytes.buffer,'')).scene
+}
+const body=new Bindings().attach('student',1,await model('student'),37)
 sampleBody(body,0)
 const point={renisonLunch:true,product:'meal',x:-462.775,y:0,z:129.958}
 const pack=itemId('city-property','pack'),token=itemId('renison','token',1),dish=itemId('renison',key('vessel',0),1)
@@ -62,14 +67,23 @@ function lunch(load=0,previous={}){
     reload:()=>lunch(0,JSON.parse(JSON.stringify({city:saved,inventory:s.save(),food:food.save()})))}
 }
 
-function outstanding({s,state},id,cash=34){
+function outstanding({s,state},id,cash=34,loose=false){
   assert.equal(state.data.cash,cash)
   assert.deepEqual(s.byProvider('renison').map(u=>u.id).sort(),[token,dish].sort())
   assert.equal(s.get(token).place.anchor,'Renison')
   assert.equal(s.get(dish).def.condition,'meal')
   assert.deepEqual(s.byProvider('city-property').filter(u=>u.def.kind==='meal').map(u=>u.id),[id])
-  assert.equal(state.data.property.food,id)
-  assert.equal(state.data.item.exchange,true)
+  const {property,item}=state.data
+  if(loose){
+    assert.equal(property.food,undefined)
+    assert.equal(item,undefined)
+    assert.equal(property.looseFood[id].exchange,true)
+    assert.equal(s.get(id).place.anchor,key('loose',id))
+  }else{
+    assert.equal(property.food,id)
+    assert.equal(item.exchange,true)
+    assert.equal(property.looseFood?.[id],undefined)
+  }
 }
 
 for(const load of [8700,9350])test('release and reclaim one lunch after custody with '+load+' g packed',()=>{
@@ -100,4 +114,42 @@ for(const load of [8700,9350])test('release and reclaim one lunch after custody 
   assert.equal(w.state.data.custody,undefined)
   assert.equal(w.life.product,'meal')
   outstanding(w,id)
+})
+
+async function station(account){
+  const [asset,student,server]=await Promise.all(['exchange','pedestrian','server'].map(model))
+  const saved=globalThis.document
+  globalThis.document={createElement:()=>createCanvas(96,96)}
+  try{return new Exchange(asset,new Person(student),new Person(server,3),account)}
+  finally{
+    if(saved===undefined)delete globalThis.document
+    else globalThis.document=saved
+  }
+}
+
+test('a recoverable serving keeps its original dish through return attempts and reloads',async()=>{
+  let w=lunch()
+  assert.ok(w.buy())
+  const id=w.state.data.property.food
+  outstanding(w,id)
+  assert.ok(w.binding.dropOrder(id,{city:'Waterloo',room:'exterior',level:0,anchor:key('loose',id),
+    xyz:[0,0,0],q:[0,0,0,1]}))
+  w.life.emptyMeal() // The frame loop sees no current order while it lies on the ground.
+  outstanding(w,id,34,true)
+  for(let i=0;i<2;i++){
+    w=w.reload()
+    w.life.emptyMeal()
+    assert.equal(w.life.returns.item,'meal')
+    const exchange=await station(w.life.returns)
+    assert.equal(exchange.start(17,720),false)
+    exchange.tick(3.1)
+    outstanding(w,id,34,true)
+  }
+  assert.ok(w.orders.restore(id,w.s.get(id).revision))
+  outstanding(w,id)
+  w=w.reload()
+  outstanding(w,id)
+  assert.equal(w.life.product,'meal')
+  assert.equal(w.life.returns.dirty,0)
+  assert.equal((await station(w.life.returns)).start(17,720),false)
 })
