@@ -191,7 +191,7 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
       side.replaceChildren(detail)
       if(replace){
         side.prepend(copy('laser-cutting-and-cnc.menu.replace'))
-        button(side,'cancel',copy('laser-cutting-and-cnc.menu.cancel'),()=>{replace=false;list()})
+        button(side,'cancel',copy('laser-cutting-and-cnc.menu.cancel'),()=>{replace=false;refresh();list()})
         refresh()
       }
       const pick=(p:Loop,d?:Design,kind:string=product)=>{
