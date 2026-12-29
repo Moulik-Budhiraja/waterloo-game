@@ -25,10 +25,22 @@ function readHousehold(value:unknown):Save|undefined{
   if(!Number.isSafeInteger(s?.date)||!Number.isSafeInteger(s.revision)||!Number.isFinite(s.time)||
     !['planned','offered','agreed','carrying','retry','primary','delivered','thanked'].includes(s.phase)||
     !s.money||typeof s.money!=='object'||Array.isArray(s.money)||typeof s.owner?.books!=='string'||
-    !['p0003','p0001','player','porch'].includes(s.inventory?.books)||
     !point(s.position)||!point(s.ivo)||s.ground!=null&&!point(s.ground)||
     !Number.isInteger(s.next)||s.next<0||s.next>path.length||
     !Number.isInteger(s.target)||s.target<0||s.target>=path.length)return
+  // A carried box has exactly one possible handler. For a completed
+  // delivery the receipt identifies who put it on the porch.
+  const finished=s.phase==='delivered'||s.phase==='thanked'
+  const holder=finished?'porch':s.phase==='carrying'?'player':s.phase==='primary'?'p0001':'p0003'
+  if(s.inventory?.books!==holder)return
+  if(finished){
+    if(!s.receipt||!['player','p0001'].includes(s.receipt.helper)||!Number.isFinite(s.receipt.when)||
+      s.phase==='thanked'&&s.receipt.helper!=='player')return
+  }else if(s.receipt!=null)return
+  const handler=finished?s.receipt!.helper:s.phase==='carrying'?'player':
+    s.phase==='primary'||s.phase==='retry'?'p0001':''
+  if(s.handler===undefined)s.handler=handler
+  if(s.handler!==handler)return
   return s
 }
 

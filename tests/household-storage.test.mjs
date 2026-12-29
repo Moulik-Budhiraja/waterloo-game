@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
 import {Scene} from 'three'
-import {start,clock,held,working} from '../src/household.ts'
+import {start,clock,held,working,action} from '../src/household.ts'
 import {readFileSync} from 'node:fs'
 import {resolve} from '../src/things/localized-text-system/index.ts'
 
@@ -15,6 +15,8 @@ const hook=registerHooks({load(url,context,next){
   return next(url,context)
 }})
 const {neighbours}=await import('../src/neighbours.ts').finally(()=>hook.deregister())
+const {createResidents}=await import('../src/things/resident-model/index.ts')
+const {householdLink}=await import('../src/things/resident-model/live.ts')
 const key='waterloo.households.v1',local={year:2026,month:12,day:29,minute:600,dayOfWeek:2}
 async function load(t,raw,denied=false){
   const data=new Map(raw===null?[]:[[key,raw]])
@@ -203,3 +205,38 @@ test('Nora’s pre-pickup dialogue is translated independently of the original r
   assert.equal(spoken.key,'neighbours.speech.later')
   assert.equal(resolve(page.text,'fr-CA').text,'J’attends Ivo un peu plus tard.')
 })
+
+function carriedBooks(){
+  const now={year:2026,month:12,day:17,minute:1022,dayOfWeek:4}
+  const state=start(now)
+  clock(state,now)
+  assert.ok(action(state,'accept',state.revision))
+  assert.ok(action(state,'pickup',state.revision))
+  state.position.x=454.32
+  return state
+}
+
+test('a missing book handler is reconstructed before residents publish the active delivery',async t=>{
+  const state=carriedBooks()
+  delete state.handler
+  const {homes,data}=await load(t,JSON.stringify(state))
+  const town=JSON.parse(readFileSync('public/assets/population.json'))
+  const residents=createResidents(1023,town,undefined,undefined,homes.s)
+  assert.equal(householdLink(residents,homes.s)(),'carrying')
+  assert.equal(homes.s.handler,'player')
+  assert.equal(homes.s.position.x,454.32)
+  assert.equal(homes.s.revision,state.revision)
+  assert.ok(homes.save())
+  assert.equal(JSON.parse(data.get(key)).handler,'player')
+  assert.ok(!data.has(key+'.invalid'))
+})
+
+for(const patch of [{handler:'p0001'},{inventory:{books:'porch'}},{handler:{id:'player'}},{receipt:{helper:'p0001'}}]){
+  test('a conflicting carrying record is backed up before starting over with '+JSON.stringify(patch),async t=>{
+    const raw=JSON.stringify({...carriedBooks(),...patch})
+    const {homes,data}=await load(t,raw)
+    assert.equal(homes.s.phase,'planned')
+    assert.ok(homes.save())
+    assert.equal(data.get(key+'.invalid'),raw)
+  })
+}
