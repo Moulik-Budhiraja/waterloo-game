@@ -72,7 +72,7 @@ function corridors(r:Room){
   })
   glassPanels(r,{skip,frame:0x838583,edge:.256})
   perimeter(r)
-  r.elevator(-26.889,179.381,-half,false,[1,2,3,4],'Physics',.991,0,n===4?{depth:.55}:undefined)
+  r.elevator(-26.889,179.381,-half,false,[1,2,3,4],'Physics',.991,0,n===4?{depth:.55}:n>1?{x:1}:undefined)
   physicsLanding(r)
   finishPhysics(r)
 }
