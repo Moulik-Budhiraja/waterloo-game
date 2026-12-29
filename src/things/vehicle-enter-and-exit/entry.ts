@@ -359,12 +359,18 @@ export class Entry{
       const unit=this.service.read(this.host(id))
       if(!unit?.leases.length||unit.generation!==q.generation||city.out||city.state.data.custody||this.pane)return false
       if(this.attempt?.track.committed)return true
+      const landing=city.drive.landing(sign,car,q.rear?.86:0,q.slide,p.standY,q.landing.v)
+      if(!landing)return false
+      // A parked car can be pushed away from the original approach target.
+      if(this.attempt?.stance!==undefined&&Math.hypot(p.x-landing.x,p.z-landing.z)>.04+1e-9)return false
       return this.activity.read().action?.token===token&&(this.locked||q.rear&&(!!unit.condition?.rear||!!(this.rearLocks&(sign<0?1:2))))===locked&&
         (physics.bodies?.cars?.speed(car)??0)<=.550000001&&city.drive.operable?.(car)!==false&&
         clearSweep(physics,car,sign,q.landing.v,q.rear,q.slide)&&
-        !!city.drive.landing(sign,car,q.rear?.86:0,q.slide,p.standY,q.landing.v)&&city.drive.nearby(p,car)===car
+        city.drive.nearby(p,car)===car
     }
     const effect=(commit:()=>boolean)=>{
+      // Even within the stance tolerance the planted feet can be blocked.
+      if(!p.grounded||physics.wet(p.x,p.z)||p.standY?.(p.x,p.y,p.z)===undefined)return false
       const finish=driver&&id!==this.fixture?.id?this.service.prepare(id,car,false):undefined
       if(driver&&id!==this.fixture?.id&&!finish)return false
       let ok=false

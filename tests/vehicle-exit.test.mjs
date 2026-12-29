@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Matrix4} from 'three'
 import {Cabins} from '../src/cabins.ts'
+import {CityState} from '../src/city-state.ts'
 import {Controls} from '../src/input.ts'
 import {Driving} from '../src/driving.ts'
 import {Grid} from '../src/geo.ts'
@@ -282,3 +283,37 @@ for(const fps of [30,60,120])for(const sign of [-1,1])for(const body of [0,1,2,3
     assert.deepEqual(service.manifest(choice.id).held,[])
     assert.equal(player.x,sign*1.61)
   })
+
+function bump(physics,car,speed){
+  const bodies=physics.bodies,handle=bodies.cars.handle(car)
+  const {position,mass}=bodies.read(handle)
+  assert(bodies.impulseAt(handle,position,[0,0,mass*speed]).ok)
+}
+
+for(const sign of [-1,1])for(const shift of ['car','walker'])test('no charge after the '+shift+' shifts away from the reserved stance on side '+sign,()=>{
+  const {entry,car,player,city,service,physics,frame,block,play}=vehicle(false,undefined,1,true)
+  city.state=new CityState({getItem:()=>null,setItem(){}})
+  player.teleport(sign*1.61,0,shift==='car'?-1.25:.16,0)
+  const q=entry.preview(car)
+  assert(q)
+  let charges=0
+  entry.start(q,()=>{charges++;return city.state.access(q.key,true,[])})
+  if(shift==='car'){
+    for(let i=0;i<5;i++)frame(60)
+    bump(physics,car,-3.25)
+    for(let i=0;i<58;i++)frame(60)
+    assert(Math.abs(car.z)>.04)
+    physics.outdoor.circle(sign*1.61,.4,.025,0,1.5)
+  }else{
+    for(let i=0;i<50;i++)frame(60)
+    player.x+=sign*.03
+    block(sign*1.96,.01)
+    assert.equal(player.standY(player.x,player.y,player.z),undefined)
+    assert.equal(player.standY(q.landing.x,0,q.landing.z),0)
+  }
+  play(60)
+  assert.equal(charges,0)
+  assert.equal(city.state.data.cash,45)
+  assert.equal(service.occupant('player'),null)
+  assert.deepEqual(service.manifest(q.id).held,[])
+})
