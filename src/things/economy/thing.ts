@@ -203,12 +203,13 @@ export function connect(ctx:Context,policy:Policy){
   if(policy.city){
     // Old city transfers predate work IDs. Match the actual debit and the
     // recipient's opening balance so a delivered payment cannot be reused.
+    // As with tagged transfers, only a full refund cancels the purchase.
     city.legacyCashPayment=(party,reason,cost,opening)=>{
       const purse=account(party,'cash','purse')
       for(const {request,sequence,entries} of ledger.bySequence.values()){
         const {input}=request
         if(request.kind==='transfer'&&input.producer==='city'&&input.actor==='player'&&!input.work&&
-          input.reason===reason&&!ledger.refunded.has(sequence)&&entries.length===2&&
+          input.reason===reason&&(ledger.refunded.get(sequence)??0)<cost&&entries.length===2&&
           entries.some(e=>e.id===cash&&e.delta===-cost)&&
           entries.some(e=>e.id===purse&&e.before===opening&&e.delta===cost))return true
       }
