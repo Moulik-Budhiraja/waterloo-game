@@ -164,6 +164,38 @@ export class Session{
     return {...this.campus,blocks:blocks.filter(Boolean),trees:trees.filter(Boolean),
       roofOffsets:rows(blocks).map(i=>offsets[i]),treeRows:rows(trees)}
   }
+  // Pages inside the old collision margin can be visible at landing.
+  // The streamer only stages new pages. Decode missing images on retained
+  // pages while the camera flies, without publishing their meshes early.
+  private arrivals=new Map<Page,Promise<Texture|undefined>>()
+  prepareLanding({x,z}:Position,signal:AbortSignal){
+    const {terrain,world}=this
+    const flight=AbortSignal.any([signal,this.images.signal])
+    const unused:(()=>void)[]=[]
+    const release=()=>{
+      flight.removeEventListener('abort',release)
+      for(const cancel of unused)cancel()
+      unused.length=0
+    }
+    if(!terrain||flight.aborted)return release
+    flight.addEventListener('abort',release,{once:true})
+    for(const [i,j] of terrain.near(x,z)){
+      const key:AreaKey=`${i}_${j}`,page=world.page(key)
+      if(!page?.land||terrain.tiles.has(key)||terrain.pending.has(key)||this.warm.has(key)||this.arrivals.has(page))continue
+      const request=new AbortController()
+      // A failed preview still goes through normal validation on arrival.
+      const image=this.image(world,page,AbortSignal.any([request.signal,this.images.signal])).catch(()=>undefined)
+      this.arrivals.set(page,image)
+      unused.push(()=>{
+        // A tile already loading at the destination owns its image now.
+        if(this.arrivals.get(page)!==image)return
+        this.arrivals.delete(page)
+        request.abort()
+        void image.then(t=>t?.dispose())
+      })
+    }
+    return release
+  }
   bind(terrain:Terrain){
     const refresh=()=>{terrain.all=new Set(this.world.current()!.keys)}
     refresh();this.world.on('ready',refresh)
@@ -172,7 +204,14 @@ export class Session{
       if(!page)throw Error('Uncommitted terrain '+k)
       const existing=this.warm.get(page.key)
       if(existing){this.warm.delete(page.key);return existing}
-      const image=await this.image(this.world,page,this.images.signal)
+      const staged=this.arrivals.get(page)
+      let image:Texture|undefined
+      if(staged){
+        this.arrivals.delete(page)
+        image=await staged
+        if(!image&&this.world.page(page.key)!==page)throw new DOMException('Retired tile','AbortError')
+      }
+      image??=await this.image(this.world,page,this.images.signal)
       if(this.world.page(page.key)!==page){image.dispose();throw new DOMException('Retired tile','AbortError')}
       return image
     }

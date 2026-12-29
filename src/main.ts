@@ -1262,7 +1262,7 @@ async function start(){
     if(deferredStreet&&(travelling||!localStreet))motors.moved=true
     motors.reflect(renderer,scene,gfx.air,draw=>{
       prepareReflection(city,scene,lens)
-      masks.capture(eye,draw)
+      masks.capture(eye,draw,!(travelling&&deferredStreet))
     },reflections)
     deferredStreet=false
   }
@@ -1372,11 +1372,12 @@ async function start(){
         const destination=session.world.prepare(q,'flight')
         const loaded=destination.staged.then(()=>({ok:true as const}),error=>({ok:false as const,error}))
         const start={x:p.x,y:p.y,z:p.z,yaw:chase.yaw}
-        let aerial:Aerial|undefined
+        let aerial:Aerial|undefined,releaseImages:(()=>void)|undefined
         let exposure:ReturnType<NonNullable<Lens['exposure']>['travel']>
         try{
           aerial=await Aerial.stream(camera,start,q,!!rooms.active,ground,mobile,session.aerial.bind(session),!!atmosphere.lighting)
           flight.signal.throwIfAborted()
+          releaseImages=session.prepareLanding(q,flight.signal)
           exposure=lens.enabled?lens.exposure?.travel(camera,flight.signal):undefined
           await aerial.fly(renderer,camera,start,q,gfx.air.twilight.value,!!rooms.active,
             ()=>{
@@ -1439,6 +1440,7 @@ async function start(){
               return !!draw
             },flight.signal,skyQA(gfx)?.record.flight,exposure)
         }finally{
+          releaseImages?.()
           exposure?.finish(arrived)
           destination.cancel();aerial?.dispose();if(current()||!journey)skyView.draw()
         }

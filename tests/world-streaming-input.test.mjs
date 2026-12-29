@@ -186,3 +186,99 @@ test('height queries use only overlapping sheets and see replacements immediatel
   ground.pages.clear()
   assert.equal(ground.known(0,0),false)
 })
+
+function retainedPage(t,load){
+  const session=new Session('v',new ArrayBuffer(8)),pages=new Map()
+  for(const i of [0,1,2,3])pages.set(i+'_0',{key:i+'_0',land:{}})
+  const terrain={
+    tiles:new Map([['0_0',{}]]),pending:new Map([['1_0',Promise.resolve()]]),
+    near:()=>[[0,0,0],[1,0,0],[2,0,120],[3,0,200],[4,0,390]],clear(){}
+  }
+  session.warm.set('3_0',{})
+  t.mock.method(session.world,'current',()=>({keys:[...pages.keys()]}))
+  t.mock.method(session.world,'page',key=>pages.get(key))
+  const images=t.mock.method(session,'image',load)
+  session.bind(terrain)
+  t.after(()=>session.stop())
+  return {session,pages,terrain,images}
+}
+
+test('a flight decodes only retained pages missing an image and the landing joins that work',async t=>{
+  const waiting=Promise.withResolvers(),image={dispose:()=>assert.fail('image belongs to the landing')}
+  const {session,pages,terrain,images}=retainedPage(t,async()=>waiting.promise)
+  const release=session.prepareLanding({x:600,z:100},new AbortController().signal)
+  assert.equal(images.mock.callCount(),1)
+  assert.equal(images.mock.calls[0].arguments[1],pages.get('2_0'))
+  assert.equal(terrain.tiles.size,1)
+  assert.equal(terrain.pending.size,1)
+  const leave=session.prepareLanding({x:600,z:100},new AbortController().signal)
+  leave()
+  const other=session.warm.get('3_0')
+  assert.equal(await terrain.image('3_0'),other)
+  const taking=terrain.image('2_0')
+  release()
+  assert.equal(images.mock.calls[0].arguments[2].aborted,false)
+  waiting.resolve(image)
+  assert.equal(await taking,image)
+  assert.equal(images.mock.callCount(),1)
+})
+
+test('cancelling a flight retires an unused decode even if the next trip has the same target',async t=>{
+  const wait=Promise.withResolvers(),removed=t.mock.fn(),next={dispose:()=>assert.fail('second trip')}
+  let first=true
+  const {session,terrain,images}=retainedPage(t,async()=>{
+    if(!first)return next
+    first=false
+    return wait.promise
+  })
+  const flight=new AbortController()
+  const release=session.prepareLanding({x:600,z:100},flight.signal)
+  const signal=images.mock.calls[0].arguments[2]
+  assert.equal(signal.aborted,false)
+  flight.abort()
+  assert.equal(signal.aborted,true)
+  release();release()
+  const finish=session.prepareLanding({x:600,z:100},new AbortController().signal)
+  wait.resolve({dispose:removed})
+  await new Promise(r=>setImmediate(r))
+  assert.equal(removed.mock.callCount(),1)
+  assert.equal(await terrain.image('2_0'),next)
+  finish()
+  assert.equal(images.mock.callCount(),2)
+})
+
+test('replacing a page cannot expose an image from the previous revision',async t=>{
+  const released=t.mock.fn(),old={dispose:released},next={dispose:()=>assert.fail('current page')}
+  const {session,terrain,pages}=retainedPage(t,async(_,page)=>page===initial?old:next)
+  const initial=pages.get('2_0')
+  const release=session.prepareLanding({x:600,z:100},new AbortController().signal)
+  pages.set('2_0',{...initial})
+  assert.equal(await terrain.image('2_0'),next)
+  release()
+  await new Promise(r=>setImmediate(r))
+  assert.equal(released.mock.callCount(),1)
+})
+
+test('an unsuccessful speculative load still goes through normal validation on arrival',async t=>{
+  const {session,terrain,images}=retainedPage(t,async()=>{throw Error('missing land')})
+  const leave=session.prepareLanding({x:600,z:100},new AbortController().signal)
+  await assert.rejects(terrain.image('2_0'),/missing land/)
+  leave()
+  assert.equal(images.mock.callCount(),2)
+})
+
+test('a stopped session cancels a flight decode and leaves no image for a restored world',async t=>{
+  const released=t.mock.fn()
+  const {session,images}=retainedPage(t,async()=>({dispose:released}))
+  const ctrl=new AbortController()
+  const leave=session.prepareLanding({x:600,z:100},ctrl.signal)
+  assert.equal(images.mock.callCount(),1)
+  session.stop()
+  await new Promise(r=>setImmediate(r))
+  assert.equal(images.mock.calls[0].arguments[2].aborted,true)
+  assert.equal(released.mock.callCount(),1)
+  assert.equal(session.arrivals.size,0)
+  session.prepareLanding({x:600,z:100},ctrl.signal)()
+  assert.equal(images.mock.callCount(),1)
+  leave()
+})

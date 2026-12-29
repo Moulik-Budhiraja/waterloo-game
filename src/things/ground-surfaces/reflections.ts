@@ -243,7 +243,10 @@ export function reflectionMasks(renderer:T.WebGLRenderer,terrain:{tiles:Readonly
    compare(tile,uniform)
   }
  }
- function capture(eye:T.PerspectiveCamera,draw:()=>void){
+ function capture(eye:T.PerspectiveCamera,draw:()=>void,compact=true){
+  // A flight will see these tiles from above and can then retire the
+  // whole district. Keep the backdrop, but skip any new mip comparisons.
+  if(!compact&&!candidates.size)return draw()
   if(disposed||!gl.createQuery||gl.isContextLost()||renderer.xr.enabled||renderer.info.autoReset||
     renderer.getRenderTarget()||target!==cube.renderTarget||target.width!==side||target.height!==side||
     target.samples||target.scissorTest||!target.viewport.equals(probe.viewport)||cube.activeMipmapLevel||
@@ -280,7 +283,7 @@ export function reflectionMasks(renderer:T.WebGLRenderer,terrain:{tiles:Readonly
     if(!matches(entry)){entry.release();continue}
     entry.uniform.value=entry.small
    }
-   if(Object.getOwnPropertyDescriptor(renderer,'setRenderTarget')?.writable)renderer.setRenderTarget=between
+   if(compact&&Object.getOwnPropertyDescriptor(renderer,'setRenderTarget')?.writable)renderer.setRenderTarget=between
    draw()
   }catch(error){
    if(early)reset()
@@ -289,7 +292,7 @@ export function reflectionMasks(renderer:T.WebGLRenderer,terrain:{tiles:Readonly
    if(renderer.setRenderTarget===between)renderer.setRenderTarget=bind
    for(const {uniform,original} of candidates)uniform.value=original
   }
-  if(disposed||gl.isContextLost())return
+  if(!compact||disposed||gl.isContextLost())return
   if(early&&moved())reset()
   remember()
   collect(eye)
