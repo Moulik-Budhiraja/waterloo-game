@@ -121,8 +121,13 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
       pad.load(p,!!stock,stock?.id,cnc)
       showZoom(1)
     }
+    function loadSelection(stock?:Stock){
+      const current=stock&&book.current(actor,id,stock)
+      slot=current?.slot?current:undefined
+      load(current?.opening??[],stock)
+    }
     function choose(stock:Stock){
-      if(!s||result(s)!==result(stock)){slot=undefined;load(preset(stock),stock)}
+      if(!s||result(s)!==result(stock))loadSelection(stock)
       s=stock;bill=key(stock);refresh()
     }
     for(const stock of options)if(rows.some(p=>p.route===key(stock)))
@@ -135,6 +140,7 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
       if(n===undefined&&book.drawings(actor).length===32){replace=true;list();return}
       const result=book.saveDrawing(actor,id,s,pad.opening,n)
       if(!result){note.textContent=word('save');return}
+      craft.select(actor,id,key(s))
       slot=result;replace=false;refresh();list()
     }
     const save=button(bar,'save',copy('laser-cutting-and-cnc.menu.save'),()=>store())
@@ -239,9 +245,7 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
         slot=undefined;bill=r.route;s=undefined;load([]);refresh()
       })
     }
-    const current=s&&book.current(actor,id,s)
-    if(current?.slot)slot=current
-    load(current?.opening??[],s)
+    loadSelection(s)
     refresh();list()
     function show(){
       if(presentPage({title:title(),revision:++revision,preview(mount){

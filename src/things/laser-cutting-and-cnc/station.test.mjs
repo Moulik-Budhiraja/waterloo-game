@@ -506,3 +506,23 @@ test('a refused Run cannot pin a route that was never selected',async t=>{
   assert.equal(c.selection('player',rpc),undefined)
   assert.deepEqual(book.current('player',rpc,stocks[1]),before)
 })
+
+for(const other of [false,true])test('a saved stencil survives '+(other?'another recipe being selected':'reopening a multi-recipe cutter'),async t=>{
+  const {c,book,click,open,find}=await machineEditor(t,'en-CA')
+  const acrylic=key(stocks[1]),alternative=c.list('player',rpc).find(r=>r.plan&&r.route!==acrylic)
+  assert(alternative)
+  click('acrylic');click('triangle');click('save')
+  const drawing=book.slot('player',1)
+  click('back')
+  if(other)c.select('player',rpc,alternative.route)
+  await open()
+  if(other)click('acrylic')
+  else{
+    assert.equal(c.selection('player',rpc),acrylic)
+    assert.equal(find('save').disabled,false)
+  }
+  click('pin')
+  assert.deepEqual(book.current('player',rpc,stocks[1]),drawing)
+  assert.deepEqual(drawing.opening,triangle)
+  assert.equal(drawing.revision,1)
+})
