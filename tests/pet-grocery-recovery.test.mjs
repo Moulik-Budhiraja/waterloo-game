@@ -1,0 +1,265 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {createCanvas} from '@napi-rs/canvas'
+import {Group} from 'three'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {CityState,key as cityKey} from '../src/city-state.ts'
+import {PetWalk} from '../src/pet-walk.ts'
+import {command} from '../src/care.ts'
+import {label} from '../src/things/localized-text-system/city.ts'
+import {account,connect,descriptor,Ledger} from '../src/things/economy/thing.ts'
+import {accepts,createInventory} from '../src/things/inventory-and-ownership/index.ts'
+import {adapters} from '../src/things/inventory-and-ownership/providers.ts'
+import {createStore} from '../src/things/save-state/store.ts'
+
+const bytes=Uint8Array.from(readFileSync(new URL('../public/assets/scholar.glb',import.meta.url)))
+const {scene:model}=await new GLTFLoader().parseAsync(bytes.buffer,'')
+const care='oak.care.1',wallet='waterloo.thing.1.economy',inventory='inventory-and-ownership'
+const grocer=account('grocer','cash','purse')
+function game(t,economy=true){
+  const storage=new Map(),denied=[],calls=new Map()
+  let refuse=()=>false
+  const backend={getItem:k=>storage.get(k)??null,setItem(k,v){
+    const n=(calls.get(k)??0)+1
+    calls.set(k,n)
+    if(refuse(k,n)){denied.push(k);throw Error('Quota exceeded')}
+    storage.set(k,v)
+  }}
+  for(const [name,value] of Object.entries({localStorage:backend,document:{createElement:()=>createCanvas(96,96)}})){
+    const original=Object.getOwnPropertyDescriptor(globalThis,name)
+    Object.defineProperty(globalThis,name,{configurable:true,value})
+    t.after(()=>{if(original)Object.defineProperty(globalThis,name,original);else delete globalThis[name]})
+  }
+  function load(){
+    const city=new CityState(),ctrl=new AbortController()
+    const db=createStore([{id:'economy',...descriptor},{id:inventory,version:1,accepts}])
+    const store=db.connect(ctrl.signal)
+    const inv=createInventory(db.read(inventory)?.data,()=>db.write(inventory,{version:1,data:inv.save()}))
+    const crowd={selected:[],group:new Group(),models:[,,model],dogs:{routes:new Map()},
+      phys:{plan:{floor:()=>0,at:()=>undefined},wet:()=>false,blocked:()=>false}}
+    const walk=new PetWalk(crowd,{})
+    walk.city=city
+    walk.visible=()=>true
+    const api=adapters(inv,()=>720)
+    walk.property=()=>api.care(walk.s)
+    assert.ok(walk.property())
+    if(economy){
+      const e=connect({saved:db.read('economy')?.data,city:{state:city,life:{pets:walk}},signal:ctrl.signal,
+        get:id=>id==='save-state'?store:inv,onCleanup(){},
+        checkpoint(){db.write('economy',{version:1,data:e.save()})}
+      },{city:true,seed:[],instant:10,authorize:()=>true})
+    }
+    const p={heading:0,x:0,y:0,z:0}
+    const step=dt=>walk.step(dt,p,0,720)
+    const act=key=>{
+      const offer=walk.offer(p)
+      assert.equal(offer?.pet,key)
+      offer.perform()
+    }
+    function miss(){
+      step(0)
+      for(const key of ['talk','offer','promise'])act(key)
+      step(60);step(1)
+      assert.equal(walk.s.phase,'covered')
+      assert.ok(walk.s.missed)
+    }
+    function check(count,historyCount=count){
+      const {s}=walk
+      assert.equal(city.data.cash,45-count*6.5)
+      assert.equal(city.data.historyText?.filter(row=>row?.field.key==='pet-walk.history.groceries-for-mina').length??0,historyCount)
+      assert.equal(s.money.player,4500-count*650)
+      assert.equal(s.money.grocer,count*650)
+      assert.equal(s.inventory.groceries,count)
+      assert.equal(inv.at('oak/groceries').length,count)
+      assert.equal(s.repair,count>0)
+      if(economy){
+        const ledger=new Ledger(JSON.parse(storage.get(wallet)??'{}').data)
+        assert.equal(ledger.positions.get(grocer)?.cents??0,count*650)
+        assert.equal([...ledger.bySequence.values()].filter(r=>r.entries.some(e=>e.id===grocer&&e.delta===650)).length,count)
+      }else assert.equal(storage.has(wallet),false)
+    }
+    return {walk,city,act,step,miss,check}
+  }
+  return {load,denied,block(fn=()=>false){refuse=fn;calls.clear()}}
+}
+
+test('a denied city cash write cannot grant groceries or leave a debit for the next save',t=>{
+  const {load,block,denied}=game(t,false)
+  const first=load()
+  first.miss()
+  block(k=>k===cityKey)
+  first.act('groceries')
+  first.walk.save()
+  block()
+  const retry=load()
+  retry.check(0)
+  first.check(0)
+  assert.equal(first.city.data.groceryReceipt,undefined)
+  assert.deepEqual(denied,[cityKey])
+  retry.act('groceries')
+  load().check(1)
+  load().check(1)
+})
+
+// The previous version posted an untagged transfer, then wrote care separately.
+function previousPurchase({walk,city}){
+  const s=walk.s
+  assert.ok(command(s,'groceries',s.revision,{
+    cents:Math.round(city.data.cash*100),
+    pay:cost=>city.record(label('pet-walk.history.groceries-for-mina'),-cost/100,'grocer',undefined,s.money.grocer)
+  }))
+  delete s.money.groceryReceipt
+  walk.save()
+}
+function nextWalk(w){
+  w.step(500)
+  for(const key of ['water','assign','meal'])w.act(key)
+  for(let n=0;n<8&&w.walk.s.phase!=='closed';n++)w.step(500)
+  w.act('next')
+  w.miss()
+  assert.equal(w.walk.s.index,1)
+}
+for(const economy of [true,false]){
+  const mode=economy?'ledger':'city cash'
+  test(`upgrade reuses an untagged ${mode} payment when the old care write failed`,t=>{
+    const {load,block,denied}=game(t,economy)
+    const first=load()
+    first.miss()
+    block(k=>k===care)
+    previousPurchase(first)
+    assert.deepEqual(denied,[care])
+    block()
+    const retry=load()
+    retry.step(.25)
+    if(retry.walk.offer({})?.pet==='groceries')retry.act('groceries')
+    retry.check(1)
+    load().check(1)
+    load().check(1)
+  })
+
+  test(`an old delivered ${mode} payment cannot cover a second missed walk`,t=>{
+    const {load}=game(t,economy)
+    const first=load()
+    first.miss()
+    previousPurchase(first)
+    const back=load()
+    back.check(1)
+    nextWalk(back)
+    const second=load()
+    second.step(.25)
+    second.check(1)
+    second.act('groceries')
+    load().check(2)
+    const done=load()
+    done.check(2)
+    assert.equal(done.walk.s.repairFor,1)
+    assert.equal(done.walk.offer({}),undefined)
+  })
+}
+
+for(const [name,economy,refuse] of [
+  ['care',true,k=>k===care],
+  ['city',true,k=>k===cityKey],
+  ['care and city',true,k=>k===care||k===cityKey],
+  ['first ledger checkpoint',true,(k,n)=>k===wallet&&n===1],
+  ['all later ledger checkpoints',true,(k,n)=>k===wallet&&n>=2],
+  ['cash-only care',false,k=>k===care]
+])test(`restore delivers once before Mina finishes after losing ${name}`,t=>{
+  const {load,block,denied}=game(t,economy)
+  const first=load()
+  first.miss()
+  // Keep the final city mirror distinct from the initial wallet checkpoint.
+  first.city.residents={flush(){first.city.data.residentSerial=1}}
+  block(refuse)
+  first.act('groceries')
+  assert.ok(denied.length)
+  // Lose another care save during recovery. No retry input on either reload.
+  block(k=>k===care)
+  const retry=load()
+  retry.step(.25)
+  retry.check(1)
+  block()
+  const slow=load()
+  for(let i=0;i<1200&&slow.walk.s.phase!=='returned';i++)slow.step(.25)
+  assert.equal(slow.walk.offer({}).pet,'water')
+  slow.check(1)
+  load().check(1)
+  load().check(1)
+})
+
+test('no durable ledger debit means no durable care or inventory reward until a paid retry',t=>{
+  const {load,block,denied}=game(t)
+  const first=load()
+  first.miss()
+  block(k=>k===wallet)
+  first.act('groceries')
+  first.walk.save()
+  assert.ok(denied.length)
+  block()
+  const back=load()
+  back.step(.25)
+  back.check(0)
+  back.act('groceries')
+  load().check(1)
+  load().check(1)
+})
+
+test('two consecutive missed walks recover different payments without a retry',t=>{
+  const {load,block}=game(t)
+  const first=load()
+  first.miss()
+  first.act('groceries')
+  nextWalk(first)
+  block(k=>k===care)
+  first.act('groceries')
+  block()
+  const back=load()
+  back.step(.25)
+  back.check(2)
+  assert.equal(back.walk.s.repairFor,1)
+  load().check(2)
+  load().check(2)
+})
+
+test('startup matches the old transfer after its city history line has rolled off',t=>{
+  const {load,block}=game(t)
+  const first=load()
+  first.miss()
+  block(k=>k===care)
+  previousPurchase(first)
+  block()
+  for(let n=0;n<10;n++)first.city.record('Other activity '+n)
+  const back=load()
+  assert.ok(back.city.data.history.every(line=>line.startsWith('Other activity')))
+  assert.ok(back.walk.restoreGroceries())
+  back.walk.save()
+  assert.equal(back.walk.restoreGroceries(),false)
+  const done=load()
+  assert.equal(done.walk.restoreGroceries(),false)
+  done.check(1,0)
+  assert.ok(done.city.data.history.every(line=>line.startsWith('Other activity')))
+})
+
+for(const economy of [true,false])test(`refusal on walk two retains the first receipt (${economy?'wallet':'cash'})`,t=>{
+  const {load,block}=game(t,economy)
+  const w=load()
+  w.miss()
+  w.act('groceries')
+  const receipt=w.city.data.groceryReceipt
+  nextWalk(w)
+  const post=w.city.money?.post
+  if(economy)w.city.money.post=()=>false
+  else block(k=>k===cityKey)
+  w.act('groceries')
+  assert.equal(w.city.data.groceryReceipt,receipt)
+  w.check(1)
+  assert.equal(w.walk.s.repairFor,0)
+  if(economy)w.city.money.post=post
+  block()
+  assert.ok(w.city.save())
+  const back=load()
+  back.check(1)
+  back.act('groceries')
+  load().check(2)
+})

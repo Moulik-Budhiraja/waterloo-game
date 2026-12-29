@@ -9,7 +9,7 @@ import type {Crowd} from './crowd.ts'
 import type {Walker} from './physics.ts'
 import {Vector3,Quaternion} from 'three'
 import {local,smooth,wrap,type Ring} from './geo.ts'
-import {dogs,fasten,household,advance,command,interrupt,pet,profile,listed,meeting} from './care.ts'
+import {dogs,fasten,household,advance,command,interrupt,pet,profile,listed,meeting,groceryCost,needsGroceries,type State} from './care.ts'
 
 // Aim both segments at a common grip. Rotate the bones without scaling
 // either arm, and leave the ordinary gait in control outside the exchange.
@@ -62,6 +62,18 @@ export function courtWalk():Stroll{
 }
 
 const key='oak.care.1'
+const groceryHistory='pet-walk.history.groceries-for-mina'
+function paidGroceries(city:import('./city-state.ts').CityState,s:State,receipt:string){
+ const d=city.data
+ if(city.money?.charged(receipt)||d.groceryReceipt===receipt)return true
+ if(d.groceryReceipt||s.money.grocer!==s.inventory.groceries*groceryCost)return false
+ if(city.legacyCashPayment&&d.paymentSequence!==undefined)
+  return city.legacyCashPayment('grocer',english(words(groceryHistory)),groceryCost,s.money.grocer)
+ // Cash-only saves have no ledger. Count only aligned, typed grocery debits.
+ const paid=d.historyText?.filter((row,i)=>row?.field?.key===groceryHistory&&
+  row.cents===-groceryCost&&row.line===d.history[i]).length??0
+ return paid>s.inventory.groceries
+}
 export class PetWalk{
  s=household()
  route=courtWalk()
@@ -100,8 +112,20 @@ export class PetWalk{
   }
  }
  property?:()=>boolean
+ private checkedWalk?:number
+ restoreGroceries(){
+  const {s,city}=this
+  if(!city||!needsGroceries(s)||this.checkedWalk===s.index)return false
+  this.checkedWalk=s.index
+  // A reload may have the debit but not the care write. Recovery only
+  // delivers an existing purchase and never initiates a payment.
+  return command(s,'groceries',s.revision,{
+   cents:Math.round(city.data.cash*100),charged:id=>paidGroceries(city,s,id),pay:()=>false
+  })
+ }
  save(){
   if(this.city?.money&&!this.city.money.flush())return
+  this.restoreGroceries()
   this.property?.()
   try{localStorage.setItem(key,JSON.stringify(this.s));this.lastSave=this.s.time}catch{}
  }
@@ -139,15 +163,19 @@ export class PetWalk{
    if(!this.permitted()||!this.available())return
    const city=this.city
    if(id==='groceries'){
-    if(!city||s!==this.s||s.revision!==rev||s.phase!=='covered'||!s.missed||s.repair)return
+    if(!city||s!==this.s||s.revision!==rev||s.phase!=='covered'||!needsGroceries(s))return
     let attempted=false
     if(!command(s,id,rev,{
      cents:Math.round(city.data.cash*100),
-     charged:receipt=>city.money?.charged(receipt)||city.data.groceryReceipt===receipt,
+     charged:receipt=>paidGroceries(city,s,receipt),
      pay:(cost,receipt)=>{
       attempted=true
-      return city.record(words('pet-walk.history.groceries-for-mina'),-cost/100,'grocer',receipt,s.money.grocer,
-       ()=>{city.data.groceryReceipt=receipt})
+      const previous=city.data.groceryReceipt
+      city.data.groceryReceipt=receipt
+      if(city.record(words(groceryHistory),-cost/100,'grocer',receipt,s.money.grocer,undefined,true))return true
+      if(previous===undefined)delete city.data.groceryReceipt
+      else city.data.groceryReceipt=previous
+      return false
      }
     })){
      if(attempted)this.notify?.(words('pet-walk.notice.grocery-payment-failed'))
@@ -178,7 +206,7 @@ export class PetWalk{
     if(home&&s.time-s.lost>=120)return choice('intake',fixed('interaction.pet.intake'))
     break
    case 'held':if(home)return s.identified?choice('vet',fixed('interaction.pet.vet')):choice('address',listed(s)?fixed('interaction.pet.id'):fixed('interaction.pet.send'));break
-   case 'covered':if(home&&s.missed&&!s.repair)return choice('groceries',ref('interaction.pet.cover',{amount:650}));break
+   case 'covered':if(home&&needsGroceries(s))return choice('groceries',ref('interaction.pet.cover',{amount:groceryCost}));break
    case 'returned':if(home)return choice('water',fixed('interaction.pet.water'));break
    case 'watered':if(home)return choice('assign',ref('interaction.pet.ask',{time:Math.ceil(pet(s).left/60)}));break
    case 'exercise':case 'hungry':if(home&&pet(s).meal==='due')return choice('meal',ref('interaction.pet.feed',{name:literal(d.name)}));break
@@ -209,7 +237,7 @@ export class PetWalk{
     ref('pet.hud.bend',{...trust,distance:Math.round(Math.hypot(p.x-this.at(s.t).x,p.z-this.at(s.t).z))})
   if(s.phase==='walking'&&s.bag)return fixed('pet.hud.clean')
   if(s.phase==='walking')return ref('pet.hud.walk',{name,distance:Math.round(this.at(s.t).phase)})
-  if(s.phase==='covered')return ref(s.repair?'pet.hud.groceries':'pet.hud.studytime',trust)
+  if(s.phase==='covered')return ref(s.repair&&s.repairFor===s.index?'pet.hud.groceries':'pet.hud.studytime',trust)
   if(s.phase==='transit')return ref('pet.hud.return',{...trust,seconds:Math.ceil(s.returnAt-s.time)})
   if(s.phase==='secured')return ref('pet.hud.reunited',trust)
   if(s.phase==='returned'&&s.incident)return fixed('pet.hud.schedule')
@@ -218,6 +246,7 @@ export class PetWalk{
   return ref(phase[s.phase],trust)
  }
  step(dt:number,p:Walker,forward:number,minute:number){
+  if(this.restoreGroceries())this.save()
   this.headingBefore=p.heading
   this.open=minute>=360&&minute<1380
   const s=this.s,phys=this.crowd.phys,rev=s.revision
