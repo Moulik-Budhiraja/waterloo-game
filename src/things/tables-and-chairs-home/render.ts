@@ -75,8 +75,8 @@ export async function assemble(g:Group,r:Request,api:Furniture,lib:Library,signa
     wear:r.wear??'clean',seed:421,frame:lib.plane([0,0,0],[1,0,0],[0,0,1])},materials)
    cleanup.push(()=>{binding.release();geometry.dispose();material.dispose()})
    // All opaque parts share one draw. Supply the library chart and layer per triangle.
-   const compile=material.onBeforeCompile
-   material.customProgramCacheKey=()=>family+'-batch'
+   const compile=material.onBeforeCompile,key=material.customProgramCacheKey
+   material.customProgramCacheKey=()=>key.call(material)+'-'+family+'-batch'
    material.onBeforeCompile=(shader,renderer)=>{
     compile.call(material,shader,renderer)
     shader.vertexShader='attribute vec2 homeUV;attribute vec3 homeRecipe,homeMean;varying vec3 vRecipe,vMean;\n'+shader.vertexShader.replace(

@@ -49,8 +49,8 @@ export function batch(key:string,source:T.BufferGeometry,capacity:number,materia
  const finish=lib.describe('vegetation')
  const binding=lib.bind(mesh,{owner,part:key,family:finish.family,roughness:finish.roughness,metalness:0},materials)
  binding.update({grain:[1,0]})
- const compile=m.onBeforeCompile
- m.customProgramCacheKey=()=>owner
+ const compile=m.onBeforeCompile,cache=m.customProgramCacheKey
+ m.customProgramCacheKey=()=>cache.call(m)+'-'+owner
  m.onBeforeCompile=(s,r)=>{
   compile.call(m,s,r)
   s.uniforms.weedMask=mask

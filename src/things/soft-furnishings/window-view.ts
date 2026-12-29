@@ -17,8 +17,8 @@ function special(mesh:Mesh<Mesh['geometry'],MeshStandardMaterial>,k:Treatment,di
  if(k==='lace')mesh.customDepthMaterial=new MeshDepthMaterial({depthPacking:RGBADepthPacking,side:DoubleSide})
  for(const material of [m,mesh.customDepthMaterial]){
   if(!material)continue
-  const compile=material.onBeforeCompile,key=material.customProgramCacheKey()
-  material.customProgramCacheKey=()=>key+k+diagonal
+  const compile=material.onBeforeCompile,key=material.customProgramCacheKey
+  material.customProgramCacheKey=()=>key.call(material)+k+diagonal
   material.onBeforeCompile=(s,r)=>{
    compile.call(material,s,r)
    const prefix='varying vec2 vCloth;\n'
@@ -107,8 +107,8 @@ export function windows(api:Furniture,open:()=>Materials,signal:AbortSignal,
    }else if(metal||plastic)field.material.color.set(k==='foil'?'#BEC2C6':'#D6D0C2')
    const exposure={value:0},wetness={value:0}
    for(const mesh of [rail,field]){
-    const m=mesh.material,compile=m.onBeforeCompile,key=m.customProgramCacheKey()
-    m.customProgramCacheKey=()=>key+'-sheltered'
+    const m=mesh.material,compile=m.onBeforeCompile,key=m.customProgramCacheKey
+    m.customProgramCacheKey=()=>key.call(m)+'-sheltered'
     m.onBeforeCompile=(s,r)=>{
      compile.call(m,s,r)
      s.uniforms.coverExposure=exposure

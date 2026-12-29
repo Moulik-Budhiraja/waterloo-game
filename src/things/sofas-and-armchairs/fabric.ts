@@ -69,8 +69,8 @@ export function upholster(level:Awaited<ReturnType<typeof loadLevel>>,materials:
  geometry.setAttribute('uncut',rest)
  const uniforms={countMarks:{value:0},discs:{value:Array.from({length:32},()=>new T.Vector4())},tint:{value:new T.Color()},accent:{value:new T.Color()},weave:{value:new T.Vector4()},wearCut:{value:new T.Vector3()}}
  const handle=bind(mesh,{owner:'sofas-and-armchairs',part:'cover',family:'fabric',seed:0,wear:'clean'},materials)
- const before=material.onBeforeCompile
- material.customProgramCacheKey=()=> 'soft-seat-v1'
+ const before=material.onBeforeCompile,key=material.customProgramCacheKey
+ material.customProgramCacheKey=()=>key.call(material)+'-soft-seat-v1'
  material.onBeforeCompile=(shader,r)=>{
   before.call(material,shader,r)
   Object.assign(shader.uniforms,uniforms)

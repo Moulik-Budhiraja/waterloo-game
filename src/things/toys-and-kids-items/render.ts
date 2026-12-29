@@ -53,8 +53,8 @@ export function finish(level:Awaited<ReturnType<KidsItems['load']>>,def:Definiti
    // would collapse the horizontal tray, quilt and shelf-facing hems.
    geo.setAttribute("kidsRest",geo.getAttribute("position"))
    geo.setAttribute("kidsAxis",geo.getAttribute("normal"))
-   const compile=material.onBeforeCompile,cache=material.customProgramCacheKey()
-   material.customProgramCacheKey=()=>cache+'-kids-planes'
+   const compile=material.onBeforeCompile,cache=material.customProgramCacheKey
+   material.customProgramCacheKey=()=>cache.call(material)+'-kids-planes'
    material.onBeforeCompile=(shader,renderer)=>{
     compile.call(material,shader,renderer)
     shader.fragmentShader=varyings+shader.fragmentShader.replace('uniform highp uint mlSeed;','').replace('uniform vec4 mlRecipe,mlControls,','uniform vec4 ').replace('uniform vec3 mlMean,','uniform vec3 ').replaceAll('mlSeed','((uint(kSeed.x)<<16u)|uint(kSeed.y))').replaceAll('mlRecipe','kRecipe').replaceAll('mlControls','kControls').replaceAll('mlMean','kMean')
