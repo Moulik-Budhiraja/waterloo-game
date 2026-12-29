@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {createStore} from '../src/things/save-state/store.ts'
 import {Crowd} from '../src/crowd.ts'
 import navigation from '../src/things/navigation/thing.ts'
 import {accepts,messaging} from '../src/things/messaging-backend/index.ts'
@@ -91,8 +92,7 @@ function world(t,setting='stationary'){
       find();messages.refresh();await flush()
     }
   }
-  function reload(cold=false){
-    const saved=JSON.parse(JSON.stringify(messages.save()))
+  function reload(cold=false,saved=JSON.parse(JSON.stringify(messages.save()))){
     assert.ok(accepts(saved))
     close()
     nav.update({elapsed:player.elapsed,tick:++tick,dt:0})
@@ -314,16 +314,67 @@ test('skipping past the cutoff never substitutes elapsed time for actual arrival
   assert.equal(w.people.guidance.size,0)
 })
 
-test('a corrupt or misplaced saved arrival is rejected',async t=>{
+test('a stale saved arrival is discarded without locking the conversation or placing the guest',async t=>{
   const w=world(t)
   await w.book()
   await w.step(60)
-  assert.ok(accepts(w.save()))
-  for(const patch of [{x:10},{home:null},{id:-1},{a:Infinity},{direct:'yes'}]){
-    const saved=w.save()
-    Object.assign(saved.plans[0].trips.find(trip=>trip.actor===guest).visit,patch)
-    assert.equal(accepts(saved),false)
+  const original=w.save()
+  assert.ok(accepts(original))
+  for(const patch of [{x:10},{y:5},{z:NaN},{home:null},{home:{x:10,y:0,z:Infinity}},
+    {id:-1},{id:id+1},{a:Infinity},{direct:'yes'},null,'invalid']){
+    const saved=structuredClone(original)
+    const trip=saved.plans[0].trips.find(trip=>trip.actor===guest)
+    trip.visit=patch&&typeof patch==='object'?{...trip.visit,...patch}:patch
+    w.reload(false,saved)
+    assert.deepEqual(w.save().lines,original.lines)
+    assert.equal(w.save().plans[0].trips.find(t=>t.actor===guest).visit,undefined)
+    assert.equal(w.body().x,10)
+    assert.equal(w.people.guidance.size,0)
+    assert.ok(Object.hasOwn(trip,'visit')) // Reading does not mutate the caller's save.
   }
+  for(const change of ['route','departed','player']){
+    const saved=structuredClone(original)
+    const [host,trip]=saved.plans[0].trips
+    if(change==='route')trip.route='unconfirmed'
+    if(change==='departed')delete trip.departed
+    if(change==='player'){
+      host.route='navigation'
+      host.visit=trip.visit
+      delete trip.visit
+    }
+    w.reload(false,saved)
+    assert.ok(w.save().plans[0].trips.every(trip=>!Object.hasOwn(trip,'visit')))
+    assert.deepEqual(w.save().lines,original.lines)
+    assert.equal(w.body().x,10)
+  }
+  original.plans[0].trips[1].departed=-1
+  assert.equal(accepts(original),false)
+})
+
+test('a version-one save replanned by an older build keeps all messages and the interruption',async t=>{
+  const w=world(t)
+  await w.book()
+  await w.step(60)
+  const data=JSON.parse(JSON.stringify(w.save()))
+  const plan=data.plans[0],trip=plan.trips.find(t=>t.actor===guest)
+  assert.ok(trip.visit)
+  // The previous scheduler replanned off-screen and left unknown fields intact.
+  trip.route='unconfirmed'
+  trip.departure=trip.arrival=start
+  delete trip.departed
+  plan.seats[0].interrupted=true
+  const row=JSON.stringify({version:1,data})
+  const id='messaging-backend',store=createStore([{id,version:1,scope:'world',accepts}],()=>({getItem:()=>row}))
+  const record=store.read(id)
+  assert.equal(store.status(id),'durable')
+  w.reload(true,record.data)
+  delete trip.visit
+  assert.deepEqual(JSON.parse(JSON.stringify(w.save().plans)),data.plans)
+  assert.deepEqual(JSON.parse(JSON.stringify(w.save().lines)),data.lines)
+  assert.equal(w.people.guidance.size,0)
+  assert.equal(w.body().x,10)
+  await w.advance(end)
+  assert.equal(w.seat().status,'cancelled')
 })
 
 test('a restored visit cannot claim an unavailable resident or somebody else’s guidance',async t=>{

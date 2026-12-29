@@ -94,11 +94,6 @@ export function validPlans(d:State){
       if(!text(trip.route)||!natural(trip.departure)||!natural(trip.arrival)||trip.arrival<trip.departure||
         trip.actor!==p.host&&!guests.has(trip.actor)||trip.departed!==undefined&&
         (!natural(trip.departed)||trip.departed<trip.departure||trip.departed>d.cursor))return false
-      const v=trip.visit
-      if(v!==undefined&&(!v||s.owner!==own||s.kind!=='social'||s.point.key!=='outside'||'offsite' in s.point||
-        trip.actor===player||trip.route!=='navigation'||trip.departed===undefined||!natural(v.id)||typeof v.direct!=='boolean'||
-        ![v.x,v.y,v.z,v.a,v.home?.x,v.home?.y,v.home?.z].every(Number.isFinite)||
-        !atOutdoorVenue(s.point,v)))return false
     }
     for(const v of p.seats){
       const reply=d.lines[v.reply-1]
@@ -145,6 +140,15 @@ export function validOffer(s:Terms,t:number){
 
 export function register(d:State,r:Residents,social:Relationships,clock:GameClock,access:Travel,
   changed:(p:Plan,who:string[],type:string)=>void,ask:(p:Plan,guest:string)=>void){
+  // A saved pose is optional. Older builds can replan the trip and leave
+  // its old pose attached. Discard only that hint on the private state copy.
+  for(const {terms:s,trips} of d.plans)for(const trip of trips){
+    const v=trip.visit
+    if(v!==undefined&&(!v||s.owner!==own||s.kind!=='social'||s.point.key!=='outside'||'offsite' in s.point||
+      trip.actor===player||trip.route!=='navigation'||trip.departed===undefined||!natural(v.id)||typeof v.direct!=='boolean'||
+      ![v.x,v.y,v.z,v.a,v.home?.x,v.home?.y,v.home?.z].every(Number.isFinite)||
+      !atOutdoorVenue(s.point,v)||r.resolve('city',v.id)!==trip.actor))delete trip.visit
+  }
   const plans=new Map(d.plans.map(p=>[p.id,p]))
   const active=new Set(d.plans.filter(p=>p.hold||p.seats.some(held)))
   // A local checkpoint cannot stand in for the external scheduler. Hold
