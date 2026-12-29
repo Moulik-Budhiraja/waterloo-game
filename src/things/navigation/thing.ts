@@ -18,6 +18,8 @@ function controller(ctx:Context,nav:Navigation){
  }
  function guide(id:number,h:Handle,heading:number,stay=false,home?:ReturnWalk){
   if(!h.route||h.status!=='ready')throw Error('No accepted itinerary')
+  const prior=active.get(id)?.handle
+  if(prior&&prior!==h)nav.cancel(prior)
   const {x,z}=h.pose
   const g:Guidance=home?.g??{x,z,y:nav.height(h.route.sections[0],point(h.pose)),a:heading,phase:0,moving:0}
   h.resident=id

@@ -371,7 +371,10 @@ export class Navigation{
   if(pose.support!==e.support||distance(point(pose),point(h.pose))>.001){
    this.invalidate(h,'deviation');return {action:'replan'}
   }
-  if(e.gate&&h.occupied!==e.gate){
+  // A replacement guide continues the same physical crossing. Keep the
+  // original ticket (and its traffic hold) until the body clears it.
+  const continuing=e.gate&&e.kind!=='lift'&&h.resident!==undefined&&this.occupied.get(e.gate)?.resident===h.resident
+  if(e.gate&&h.occupied!==e.gate&&!continuing){
    if(!h.waiting){h.waiting=e.gate;this.emit(h,'waiting')}
    const grant=this.gates.get(e.gate)?.read(h.request.actor,time,e)
    if(grant?.denied||grant?.available===false||grant?.access&&!p.grants?.includes(grant.access)){this.invalidate(h,"denied");return {action:"replan"}}
@@ -402,14 +405,14 @@ export class Navigation{
   const a=point(h.pose),b=point(q),d=distance(a,b)
   if(!Number.isFinite(d)||!d||Math.abs(d+distance(b,e.b)-distance(a,e.b))>1e-6||!this.clearSection(e,a,b,h.request.profile))return false
   h.tick=q.tick;h.pose={x:q.x,z:q.z,y:this.height(e,b),support:distance(b,e.b)<1e-8?e.to??e.support:e.support};h.metres+=d
-  if(e.gate&&!h.occupied){
+  if(e.gate&&!h.occupied&&this.available(e.gate)){
    h.occupied=e.gate;h.waiting=undefined;this.occupied.set(e.gate,h);this.emit(h,'entered')
   }
   if(h.exit&&h.route!.sections.filter(s=>s.gate===h.occupied).every(s=>distSq(...b,s.a,s.b)>(h.request.profile.radius??.3)**2))this.release(h)
   if(distance(b,e.b)<1e-8){
    h.index++
    const next=h.route!.sections[h.index]
-   if(e.gate&&next?.gate!==e.gate){
+   if(e.gate&&h.occupied===e.gate&&next?.gate!==e.gate){
     if(e.kind==='door'&&e.metres>(h.request.profile.radius??.3))this.release(h)
     else h.exit=e.b
    }

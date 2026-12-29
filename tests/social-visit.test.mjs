@@ -860,3 +860,27 @@ test('removing a visiting guest releases their spot at the end and never restore
     assert.equal(w.body().x,10)
   }
 })
+
+const walk=(actor,x,goal)=>({actor,trip:'walk',start:{x,z:20,support:'ground'},
+  goal:{x:goal,z:20,support:'ground'},profile:{mode:'walk'},departure:0})
+
+for(const mode of ['same actor','new actor','arrived'])test('the same body can finish crossing under a new guide · '+mode,async t=>{
+  const w=street(t,[10,13,22,26])
+  const first=w.nav.plan(walk(guest,10,mode==='arrived'?22.1:26))
+  await first.result
+  w.nav.guide(id,first,0,true)
+  await w.step(mode==='arrived'?42:23)
+  assertCrossing(w,true)
+  const next=w.nav.plan(walk(mode==='same actor'?guest:second,w.body().x,mode==='arrived'?10:26))
+  await next.result
+  w.nav.guide(id,next,0)
+  await w.step(4)
+  assertCrossing(w,true)
+  assert.equal(w.nav.stats().events.entered,1)
+  await w.step(64)
+  assert.equal(first.status,mode==='arrived'?'arrived':'cancelled')
+  assert.equal(next.status,'arrived')
+  assert.equal(w.nav.stats().handles,0)
+  assert.equal(w.nav.stats().events.cleared,1)
+  assertCrossing(w,false)
+})
