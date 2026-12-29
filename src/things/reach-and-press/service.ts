@@ -76,7 +76,7 @@ export function createReach(ctx:Context){
       // room mesh above, and refine the last few cm against the skin.
       const hits=solver.sweep({kind:'sphere',radius},{position:from.toArray()},{position:to.toArray()},
         {sensors:false,test:(h,id)=>!(h.id==='player'&&h.owner.startsWith('rig/'))&&
-          !(h.owner==='world'&&h.id===rail)})
+          !(h.owner==='world'&&(h.id===rail||part.ignoreExteriorPlan&&h.id.startsWith('plan/')))})
 
       for(const hit of hits){
         const v=from.clone().lerp(to,hit.fraction).sub(part.center).applyMatrix4(rotation(-part.yaw))

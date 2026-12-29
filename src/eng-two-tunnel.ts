@@ -39,10 +39,12 @@ function accessLift(r:Room){
   }
   m.box(9.827,h/2,220.132,.101,h,2.371,cream,PLASTER)
   r.block(x,220.132,1.797,2.33,0,h)
-  callButtons(r,e,x,z,yaw,.771,.087,[1.131],.052,.037)
+  // Press 12 mm left of centre on the lower pad to clear the tunnel side wall.
+  callButtons(r,e,x,z,yaw,n===0?.759:.771,.087,[1.131],.052,.037)
+  const button=parts.get(calls.get(e)![0])!
+  if(n===0)button.ignoreExteriorPlan=true
   if(n===1){
     // The upper pad projects 56 mm from its jamb, just beyond automatic detection.
-    const button=parts.get(calls.get(e)![0])!
     const [u,v]=r.world(x-.771,220.132-2.33/2)
     const jamb=r.barriers.grid.at(u,v)?.find(w=>w.partition?.w===1.797&&w.partition.d===2.33&&distSq(u,v,w.a,w.b)<1e-12)
     if(jamb)button.terminal=jamb
