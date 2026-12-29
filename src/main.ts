@@ -900,9 +900,9 @@ async function start(){
           if(mirror)renderer.compile(mirror,camera,scene)
           if(atrium)renderer.compile(atrium,camera,scene)
           // The first moving door swaps a solid panel for a glazed leaf.
-          const pane=new T.PlaneGeometry()
-          try{renderer.compile(new T.Mesh(pane,arch.doorGlass),camera,scene)}
-          finally{pane.dispose()}
+          // Compilation only needs a plane's attributes on a plain mesh.
+          // Borrow the resident plane without allocating a throwaway geometry.
+          renderer.compile(new T.Mesh(motors.shade.geometry,arch.doorGlass),camera,scene)
         }
         prepareUniforms()
       }finally{renderer.setRenderTarget(previous)}

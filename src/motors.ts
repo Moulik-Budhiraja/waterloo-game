@@ -174,8 +174,13 @@ export class Motors {
       this.group.add(this.beams.mesh)
     }
     this.group.add(this.shade)
-    const glazing=new T.MeshPhongMaterial({color:0x7190a0,transparent:true,opacity:.245,depthWrite:false,
-      side:T.DoubleSide,envMap:target.texture,reflectivity:.32,combine:T.MixOperation})
+    // Keep the usual back-then-front transparency passes. Giving each side
+    // its own material avoids invalidating the program on every car batch.
+    const front=new T.MeshPhongMaterial({color:0x7190a0,transparent:true,opacity:.245,depthWrite:false,
+      envMap:target.texture,reflectivity:.32,combine:T.MixOperation})
+    const back=front.clone()
+    back.side=T.BackSide
+    const glazing=[back,front]
     for(let i=0;i<8;i++){
       const batch=new T.InstancedMesh(i<4?models[i]:distant(i%4),mat,i<4?136:468)
       if(i<4){
@@ -189,6 +194,8 @@ export class Motors {
         const glass=new T.BufferGeometry()
         for(const name of ['position','normal'])glass.setAttribute(name,g.getAttribute(name))
         glass.setIndex(panes);g.setIndex(opaque)
+        glass.addGroup(0,panes.length,0)
+        glass.addGroup(0,panes.length,1)
         const panel=new T.InstancedMesh(glass,glazing,batch.instanceMatrix.count)
         panel.instanceMatrix=batch.instanceMatrix;panel.frustumCulled=false;panel.count=0
         this.group.add(panel);this.panes.push(panel)
