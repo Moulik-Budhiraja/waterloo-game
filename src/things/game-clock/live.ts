@@ -6,6 +6,8 @@ import type {neighbours} from '../../neighbours.ts'
 import {createClock,type GameClock,type Journal} from './index.ts'
 import {instant,adopt,owners,type StormLookup} from './owners.ts'
 import {start} from '../../household.ts'
+import {needsHouseholdReload} from '../../local-progress.ts'
+import {fixed} from '../localized-text-system/screen.ts'
 import {iso} from './calendar.ts'
 import {roster} from '../../shifts.ts'
 import {load} from '../../supply.ts'
@@ -27,10 +29,21 @@ export function install(ctx:Context,link:Link,seed:number){
   const priorCity=c.state.canSave,priorHome=homes.guard.canSave
   c.state.canSave=homes.guard.canSave=()=>writing||!journal
   ctx.onCleanup(()=>{c.state.canSave=priorCity;homes.guard.canSave=priorHome})
+  function conflict(){
+    journal=undefined
+    needsHouseholdReload.add(c)
+    c.notify(fixed('interaction.house.reload'))
+    return false
+  }
   function flush(){
     if(!journal||writing)return
     const snap=store.snapshot('game-clock')
+    if(snap.status==='conflict')return conflict()
     if(snap.status!=='durable'||(snap.record?.data as Saved)?.journal?.id!==journal.id)return
+    // Validate before replaying either side. A new tab has already loaded the
+    // latest household, so checking its own write permission alone isn't enough.
+    if(h.clockTransaction!==journal.id&&(!homes.ownsSave(journal.priorHome)||
+      journal.priorHome===undefined&&h.revision>journal.home.revision))return conflict()
     writing=true
     try{
       const d=c.state.data,id=journal.id
@@ -44,7 +57,10 @@ export function install(ctx:Context,link:Link,seed:number){
         const previous=h.clockTransaction,{money,...fields}=journal.home
         if(recovering)Object.assign(h,fields)
         h.clockTransaction=id
-        if(!homes.save())h.clockTransaction=previous
+        if(!homes.save()){
+          h.clockTransaction=previous
+          if(!homes.ownsSave(journal.priorHome))return conflict()
+        }
       }
       if(d.clockTransaction===id&&h.clockTransaction===id)journal=undefined
     }finally{writing=false}
@@ -54,11 +70,12 @@ export function install(ctx:Context,link:Link,seed:number){
   recovering=false
   const service=createClock(saved?seed:adopt(seed,c.state.data,h),{saved,checkpoint(record){
     const {learning,employment,supply,picnic,health,cash,history,people,lester}=c.state.data
+    if(!homes.ownsSave())return conflict()
     const id=record.transaction
-    journal=JSON.parse(JSON.stringify({id,city:{clockTransaction:id,learning,employment,supply,picnic,health,cash,history,people,lester},
+    journal=JSON.parse(JSON.stringify({id,priorHome:homes.savedHome,city:{clockTransaction:id,learning,employment,supply,picnic,health,cash,history,people,lester},
       home:{...h,clockTransaction:id}})) as Journal
     ctx.checkpoint()
-    return !journal
+    return !journal&&!needsHouseholdReload.has(c)
   }})
   const normal=()=>service.now().instant
   w.choice={...w.choice,minute:manual?service.now().minuteOfDay:undefined}
@@ -85,6 +102,7 @@ export function install(ctx:Context,link:Link,seed:number){
   }
   function wait(untilMs:number,reason:string){
     if(!allowed()||untilMs<normal()||!Number.isSafeInteger(untilMs)||untilMs>253402318799999)return false
+    if(needsHouseholdReload.has(c)||!homes.ownsSave())return conflict()
     const prior=manual
     manual=reason==='manual'
     const receipt=service.skip({owner:'game',id:String(++sequence),untilMs,reason})
@@ -93,7 +111,7 @@ export function install(ctx:Context,link:Link,seed:number){
     w.set({...w.choice,minute:manual?service.now().minuteOfDay:undefined},false)
     publish(true)
     if(!journal)ctx.checkpoint()
-    return receipt.status==='complete'
+    return receipt.status==='complete'&&!needsHouseholdReload.has(c)
   }
   function sampleDuty(seconds:number){
     if(ctx.signal.aborted)return
@@ -112,6 +130,7 @@ export function install(ctx:Context,link:Link,seed:number){
   }
   function ready(){
     if(ctx.signal.aborted)return
+    if(needsHouseholdReload.has(c))ctx.checkpoint()
     if(!link.duty&&origin!==undefined&&c.state.data.busDuty){
       duty=c.state.data.busDuty.seconds
       setDuty(false)

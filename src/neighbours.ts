@@ -387,7 +387,7 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
     }
   }
   return {
-      guard,
+      guard,ownsSave:progress.current,get savedHome(){return progress.raw},
       loseGrip(x:number,z:number,yaw:number){
         if(s.phase!=='carrying')return
         motion=undefined;s.phase='agreed';s.inventory.books='p0003';s.handler=''

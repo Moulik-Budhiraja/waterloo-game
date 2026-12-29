@@ -1516,6 +1516,7 @@ export const messages=[
   message('interaction.response.explain','response interaction',{},'Explain','S’expliquer'),
   message('interaction.response.account','response interaction',{},'Give account','Témoigner'),
   message('interaction.response.check','response interaction',{},'Check for injuries','Vérifier les blessures'),
+  message('interaction.house.reload','Conflicting household time skip',{},'Book pickup save changed. Reload the game before waiting.','La sauvegarde de la collecte a changé. Rechargez le jeu avant d’attendre.'),
   message('interaction.house.unsaved','Dismiss an unsuccessful book pickup save',{},'Continue without saving this book pickup','Continuer sans enregistrer cette collecte'),
   message('interaction.house.conflict','Conflicting book delivery save',{},'Book pickup saved in another tab · Continue without saving this pickup','Collecte enregistrée dans un autre onglet · Continuer sans enregistrer cette collecte'),
   message('interaction.house.save','house interaction',{},'Retry saving the book pickup','Réessayer d’enregistrer la collecte'),

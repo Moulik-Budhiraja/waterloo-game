@@ -8,10 +8,15 @@ export function localProgress<T>(key:string,read:(value:unknown)=>T|undefined){
   }catch{ /* An unread slot can only be written once confirmed empty. */ }
   let damaged=loaded===undefined&&saved!==null
   let conflict=false
-  return {loaded,get conflict(){return conflict},save(state:T){
+  function current(expected=saved){
     try{
-      conflict=localStorage.getItem(key)!==saved
-      if(conflict)return false
+      conflict=expected!==saved||localStorage.getItem(key)!==saved
+      return !conflict
+    }catch{return false}
+  }
+  return {loaded,current,get raw(){return saved},get conflict(){return conflict},save(state:T){
+    try{
+      if(!current())return false
       if(damaged&&saved!==null)localStorage.setItem(key+'.invalid',saved)
       const raw=JSON.stringify(state)
       localStorage.setItem(key,raw)
@@ -20,3 +25,6 @@ export function localProgress<T>(key:string,read:(value:unknown)=>T|undefined){
     }catch{return false}
   }}
 }
+
+// The phone can cover a HUD notice during a rejected wait.
+export const needsHouseholdReload=new WeakSet<object>()

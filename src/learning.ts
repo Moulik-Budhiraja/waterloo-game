@@ -2,6 +2,7 @@ import {type Reference,literal,ref} from './things/localized-text-system/index.t
 import {type Choice,label as words,choice as option} from './things/localized-text-system/city.ts'
 import {english,fixed} from './things/localized-text-system/screen.ts'
 import type {Connections} from './connections.ts'
+import {needsHouseholdReload} from './local-progress.ts'
 import type {Interiors} from './interiors.ts'
 import type {ActionPoint} from './actions.ts'
 
@@ -157,7 +158,8 @@ export class Learning{
       add(label,()=>{
         if(to>s.now){
           if(!c.waitUntil){advance(s,to);c.setMinute(to%day)}
-          else if(!c.waitUntil(to,'course'))return this.page(ref('learning.study.wait-incomplete',when(to)))
+          else if(!c.waitUntil(to,'course'))return this.page(needsHouseholdReload.has(c)?
+            fixed('interaction.house.reload'):ref('learning.study.wait-incomplete',when(to)))
         }
         this.page()
       })
