@@ -362,10 +362,13 @@ export class Connections {
       ref('connections.hint.value-amount-left',{value:verbatim(this.state.data.history[0]),amount:Math.round((this.state.data.cash)*100)}),collect||paid!==before)
     return true
   }
+  private takeNotice(){
+    return this.atTill?.()&&serviceNotice(this.state.data.employment,this.clock())
+  }
   private canTake(type:Product,point?:import('./actions.ts').ActionPoint){
     const {data,food,property}=this.state
     if(data.custody||data.item||this.drive.car||this.life.product||this.life.motion||this.life.reading||this.life.seat||
-      !this.allows('pickup','life',1)||point&&point.product!==type||box(type)&&shortage(this.stock(),type))return false
+      !this.allows('pickup','life',1)||point&&point.product!==type||this.takeNotice()||box(type)&&shortage(this.stock(),type))return false
     const item={type,left:portions[type],stolen:true}
     return food?.canTake(item,prices[type],point)??property?.canTake(item)??true
   }
@@ -489,7 +492,7 @@ export class Connections {
     }
     const currentOrder=shop&&box(shop)?counterOffer(this.stock()):undefined
     if(shop&&this.canTake(shop,this.servicePoint?.()))choices.push(choice(label('phone.home.take'),()=>{
-      const issue=this.atTill()&&serviceNotice(d.employment,this.clock())
+      const issue=this.takeNotice()
       if(issue)this.notify(issue)
       else if(currentOrder&&!currentOrder(this.stock()))this.notify(label('connections.notice.order-changed-check-the-counter-again'))
       else if(this.counter()===shop){
