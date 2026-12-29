@@ -1024,3 +1024,34 @@ test('a traffic detour must also leave the guest clear of its final crossing',as
   assert.equal(w.seat().status,'kept')
   assert.equal(w.nav.stats().reservations,0)
 })
+
+test('a pedestrian knocked down on a crossing still blocks traffic outside crowd selection',async t=>{
+  const w=street(t,[10,13,22,26])
+  await w.book()
+  await w.step(19)
+  const encounters=w.people.encounters
+  const fallen=encounters.vehicleHit(w.body(),w.player.elapsed,3.3,0)
+  w.physics.plan.at=()=>undefined
+  async function step(n){
+    for(let i=0;i<n;i++){
+      encounters.step(.25,w.player,w.physics,yes,noop)
+      await w.step()
+    }
+  }
+  await step(5)
+  assertCrossing(w,true)
+  w.player.x=104
+  await step(3)
+  assert.equal(w.body(),undefined)
+  assert.equal(encounters.active.get(id)?.mode,'down')
+  assertCrossing(w,true)
+  w.player.x=26
+  await step(2)
+  assert.equal(w.body().id,id)
+  assertCrossing(w,true)
+  w.player.x=104
+  await step(2)
+  fallen.z+=2
+  await w.step()
+  assertCrossing(w,false)
+})

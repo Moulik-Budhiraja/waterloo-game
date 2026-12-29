@@ -132,9 +132,9 @@ function controller(ctx:Context,nav:Navigation){
     if(h.abort.signal.aborted){g.moving=0;break}
    }
   }
-  // Include guides retired this frame. The crowd pass reflects encounters,
-  // replaced poses and unloads even when the route no longer advances.
-  nav.reconcileWalks(resident)
+  // An active encounter still owns the body after it leaves the
+  // crowd's selection radius. Use its position until the encounter ends.
+  nav.reconcileWalks(id=>ctx.people.encounters.active.get(id)??resident(id))
  }
  return {guide,rejoin,step,release,stop(){for(const id of active.keys())release(id);for(const id of returning.keys())finishReturn(id)}}
 }
