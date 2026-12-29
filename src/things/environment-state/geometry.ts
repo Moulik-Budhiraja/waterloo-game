@@ -25,6 +25,11 @@ function ordinary(a:BufferAttribute,width:number,prototype:object){
     Object.getOwnPropertyDescriptor(a,'itemSize')?.value===width&&
     Object.getOwnPropertyDescriptor(a,'normalized')?.value===false
 }
+function readable(p:BufferAttribute,i:BufferAttribute){
+  return ordinary(p,3,Float32BufferAttribute.prototype)&&ordinary(i,1,Uint16BufferAttribute.prototype)&&
+    p.getX===getX&&p.getY===getY&&p.getZ===getZ&&i.getX===getX&&
+    buffer(p) instanceof Float32Array&&buffer(i) instanceof Uint16Array
+}
 // Walking repacks distant bikes, racks and bins even when they stay in
 // place. Keep a bounded copy of small, ordinary batches and compare it
 // at the first query after an upload. The arrays can still change between
@@ -44,10 +49,7 @@ function repack(mesh:Mesh){
   const unchanged=()=>mesh.geometry===g&&g.attributes.position===p&&g.index===i&&g.drawRange.start===start&&g.drawRange.count===count&&
     mesh.instanceMatrix===m&&mesh.count===n&&standard()&&p.array.length===vertices.length&&i.array.length===indices.length&&
     same(world,mesh.matrixWorld.elements)&&same(poses,m.array)&&same(vertices,p.array)&&same(indices,i.array)
-  const readable=()=>ordinary(p,3,Float32BufferAttribute.prototype)&&ordinary(i,1,Uint16BufferAttribute.prototype)&&
-    p.getX===getX&&p.getY===getY&&p.getZ===getZ&&i.getX===getX&&
-    buffer(p) instanceof Float32Array&&buffer(i) instanceof Uint16Array
-  return {vertices,indices,unchanged,readable}
+  return {vertices,indices,unchanged,readable:()=>readable(p,i)}
 }
 function same(snapshot:ArrayLike<number>,current:ArrayLike<number>){
   for(let i=0;i<snapshot.length;i++)if(!Object.is(snapshot[i],current[i]))return false
@@ -275,17 +277,17 @@ function index(mesh:Mesh,bounds:Box3):Hit{
     }
     // In-place edits can replace either reader. For ordinary buffers,
     // apply the captured poses in the same order as Vector3.applyMatrix4.
-    if(ix&&repacked?.readable()){
+    if(ix&&(repacked?repacked.readable():last-first>=96&&position instanceof BufferAttribute&&readable(position,ix))){
       const xyz=position.array,order=ix.array
       // Cell lists keep the original instance order. A dense row of
       // small fixtures can share a cell without covering the same point.
       // Use their original boxes only while both live buffers still match.
-      const boxes=footprints&&8*(last-first)>=repacked.vertices.length+repacked.indices.length&&
+      const boxes=repacked&&footprints&&8*(last-first)>=repacked.vertices.length+repacked.indices.length&&
         ArrayBuffer.isView(xyz)&&ArrayBuffer.isView(order)&&
         same(repacked.vertices,xyz)&&same(repacked.indices,order)?footprints:undefined
       let next=0
       for(let i=first;i<last;i++){
-        const id=ids[i],n=Math.floor(id/perInstance),j=start+3*(id-n*perInstance)
+        const id=ids[i],n=instances===1?0:Math.floor(id/perInstance),j=start+3*(id-n*perInstance)
         if(boxes&&id>=next){
           next=(n+1)*perInstance
           const k=n*4
