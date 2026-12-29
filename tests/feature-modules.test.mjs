@@ -336,3 +336,59 @@ test('scene-only notices release nested observers on reparent and preserve borro
   assert.equal(other._listeners.childadded.length,0)
   assert.deepEqual(model.disposed,[1,1,1])
 })
+
+test('streamed fittings wait for the matching building, retry and attach to the current rooms',async t=>{
+  const scene=new T.Scene(),group=new T.Group(),rendered=new Set(),live=new Map(),requests=[]
+  const rooms={group,rendered,live}
+  const host=createHost([fittings],{...world,scene,rooms,plan:{layouts:[{b:{ref:'LIB',base:6.763}}]}})
+  t.after(()=>host.stop())
+  const held=Promise.withResolvers()
+  let fail=true
+  t.mock.method(GLTFLoader.prototype,'loadAsync',async url=>{
+    requests.push(url)
+    if(url.includes('notices')){
+      if(fail){fail=false;throw Error('transient')}
+      await held.promise
+    }
+    return assetFixture(url)
+  })
+  function open(ref){
+    const room={group:new T.Group(),l:{b:{ref}},ready:Promise.resolve()}
+    if(ref==='SLC'){
+      room.group.position.set(unionOrigin[0],unionGrade+.025,unionOrigin[1])
+      room.group.rotation.y=gridAngle
+    }else if(ref==='EIT'){
+      const mount=Object.assign(new T.Group(),{name:'EIT door control'})
+      mount.add(Object.assign(new T.Group(),{name:'EIT door control face'}))
+      room.group.add(mount)
+    }
+    group.add(room.group)
+    for(const attach of rendered)attach(room)
+    live.set(room.l,room)
+    return room
+  }
+  await host.start()
+  open('AL')
+  assert.deepEqual(requests,['/assets/self-check.glb'])
+  const old=open('SLC')
+  group.remove(old.group);live.delete(old.l)
+  const current=open('SLC')
+  assert.equal(current.group.children.length,0)
+  held.resolve()
+  await current.ready
+  assert.equal(old.group.children.length,0)
+  assert.equal(current.group.children.length,2)
+  assert.equal(requests.filter(s=>s.includes('notices')).length,2)
+  assert.equal(requests.some(s=>s.includes('door-control')),false)
+  const eit=open('EIT')
+  await eit.ready
+  assert.ok(eit.group.getObjectByName('ControlFace'))
+  assert.equal(requests.filter(s=>s.includes('door-control')).length,1)
+  host.stop()
+  assert.equal(current.group.children.length,0)
+  assert.equal(rendered.size,0)
+  await host.start()
+  await Promise.all([current.ready,eit.ready])
+  assert.equal(current.group.children.length,2)
+  assert.ok(eit.group.getObjectByName('ControlFace'))
+})

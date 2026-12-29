@@ -105,7 +105,6 @@ import {groundQA} from './things/ground-surfaces/thing.ts'
 import {practiceTable} from './porter-practice.ts'
 import {dressStudent} from './eng-hoodie.ts'
 import {tryFrames} from './optical-frames.ts'
-import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {Exchange,staffed} from './renison-exchange.ts'
 import {renison} from './west-renison-plan.ts'
 import {worlds as residentWorlds} from './things/resident-model/bodies.ts'
@@ -221,9 +220,9 @@ async function start(){
   const gfx=new Graphics()
   materialGraphics.set(gfx,{renderer})
   const origin=startTarget(places[0],onDuty)
-  const [session,models,vehicles,returnAsset]=await Promise.all([
+  const [session,models,vehicles]=await Promise.all([
     bootstrap(origin),
-    getModels(),motorModels(),new GLTFLoader().loadAsync(URL_BASE+'exchange.glb'),gfx.load(renderer),loadFountain(),loadLounge(),document.fonts.load('700 44px "Barlow Condensed"'),document.fonts.load('700 15px Inter')
+    getModels(),motorModels(),gfx.load(renderer),loadFountain(),loadLounge(),document.fonts.load('700 44px "Barlow Condensed"'),document.fonts.load('700 15px Inter')
   ])
   status.textContent=copy('shell.boot.trees')
   const data:Campus=session.campus
@@ -314,7 +313,7 @@ async function start(){
   })
   const guest=new Person(models.street[0]).owner('player','dish'),server=new Person(models.street[5],3).resident(['dish','server',undefined,'kitchen'])
   guest.ambient.value=server.ambient.value=1
-  const dishDrop=new Exchange(returnAsset.scene,guest,server,life.returns)
+  const dishDrop=Exchange.nearby(rooms,guest,server,life.returns)
   life.takeawayOpen=()=>{
     const t=waterloo.value
     return t.year===2026&&t.month===12&&staffed(t.day,t.minute)
@@ -328,7 +327,7 @@ async function start(){
   }
   function available(){
     const r=rooms.active
-    if(!r||dishDrop.root.parent!==r.group||!p.grounded||!controls.activity?.can('use',{owner:'return',hands:2}).allowed||
+    if(!r||!dishDrop.ready||dishDrop.root.parent!==r.group||!p.grounded||!controls.activity?.can('use',{owner:'return',hands:2}).allowed||
       city.otherDuty()||life.seat||pets.s.phase!=='idle'||life.returns.item!=='renison-empty'||!life.takeawayOpen())return false
     const [x,z]=r.toRoom([p.x,p.z])
     const [u,v]=r.world(-17.45,13.43)
@@ -1511,7 +1510,7 @@ async function start(){
   try{
     const [,modelsAt,lampsAt]=await Promise.all([initial,installTerminalModels(scene,site.stopFaces,site.coachGroup),installLamps(scene,gfx.walls,site.lamps),site.parking.load(),site.furniture.load().then(model=>site.southTables.adopt(model)),site.waste.load(),site.edgeStones.load(),site.patioPosts.load(),site.couttsSteps.load(),site.artsSteps.load(),site.surrounds.load(),site.cage.load(),host.start().then(async()=>{
       if(qa&&new URLSearchParams(location.search).has('legacyCheckouts'))return
-      try{await checkoutCase.prepare()}catch(error){console.warn('Using authored registers',error)}
+      try{await checkoutCase.start(rooms)}catch(error){console.warn('Using authored registers',error)}
     })])
     terminalModels=(x,z)=>{modelsAt(x,z);lampsAt(x,z)}
     bridge(city)?.ready()
