@@ -251,3 +251,26 @@ test('a refused Renison charge leaves the token ready to exchange on retry',()=>
   assert.equal(s.get(token).holder,null)
   assert.equal(s.get(vessel(0)).holder,'player')
 })
+
+for(const end of ['sharing','throwing','delivering'])test(`${end} a Renison meal leaves the same returnable vessel before and after reload`,()=>{
+  const {s,life,state,data,buy,reload}=lunch(1000)
+  const customer={id:42,x:0,z:0,place:'Arts Quad'}
+  if(end==='delivering')assert.ok(state.order(customer))
+  assert.ok(buy())
+  if(end==='sharing')assert.ok(state.share(customer.id,data.item,undefined))
+  if(end==='throwing')assert.ok(state.property.launch())
+  if(end==='delivering'){
+    state.money={post:()=>false,flush:()=>true}
+    assert.equal(state.handoff(customer.id),false)
+    assert.equal(life.returns.item,'meal')
+    assert.equal(s.get(vessel(0)).def.condition,'meal')
+    delete state.money
+    assert.ok(state.handoff(customer.id))
+  }
+  assert.equal(data.item,undefined)
+  const back=reload()
+  assert.equal(back.account.item,'renison-empty')
+  assert.equal(life.returns.item,back.account.item)
+  assert.equal(s.get(token).holder,null)
+  assert.equal(s.get(vessel(0)).def.condition,'renison-empty')
+})

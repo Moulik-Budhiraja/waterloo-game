@@ -1055,7 +1055,7 @@ async function start(){
       if(dishDrop.playing)release()
       dishDrop.root.removeFromParent()
     }
-    if(life.returns.item==='meal'&&!city.state.data.item)life.returns.item='renison-token'
+    if(!city.state.data.item)life.emptyMeal()
     repairs.tick(snap||run?0:dt)
     door?.prepare(snap?0:dt,chase.yaw)
     rooms.animate(snap?0:dt,p)

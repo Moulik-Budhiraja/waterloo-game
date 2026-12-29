@@ -86,6 +86,11 @@ export class Life{
   started=0
   product?:ActionPoint['product']
   readonly returns:import('./renison-exchange.ts').Account={item:'renison-token',dirty:0}
+  emptyMeal(){
+    if(this.returns.item!=='meal')return
+    this.returns.item='renison-empty'
+    this.returns.changed?.()
+  }
   takeawayOpen=()=>false
   portions=0
   hotLines=0
@@ -182,7 +187,7 @@ export class Life{
         if(product&&before>0&&this.portions===before-1)this.portionTaken?.(product,receipt)
         if(!this.portions){
           this.product=undefined;this.hotLines=0
-          if(this.returns.item==='meal'){this.returns.item='renison-empty';this.returns.changed?.()}
+          this.emptyMeal()
         }
       }
       this.motion=undefined
