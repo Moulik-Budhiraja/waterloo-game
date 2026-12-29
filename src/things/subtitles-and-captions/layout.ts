@@ -6,6 +6,7 @@ import {order} from './session.ts'
 type Part=Omit<Run,'text'> & {text:string,name?:boolean}
 export type Line={row:Row,index:number,parts:Part[]}
 const graphemes=new Intl.Segmenter(undefined,{granularity:'grapheme'})
+const breakableSpace=/^[^\S\u00a0\u202f]+$/u
 // Segment each run in its own language. Word boundaries from ICU are hints,
 // never permissions to split a joined cluster or strand closing punctuation.
 function split(part:Part,i:number){
@@ -37,9 +38,9 @@ export function wrap(row:Row,width:number,measure:(value:string)=>number){
         if(end>start&&measure(value+next)>width)break
         value+=next
         end++
-        if(clusters[end-1].word||/^[^\S\u00a0\u202f]+$/u.test(next))boundary=end
+        if(clusters[end-1].word||breakableSpace.test(next))boundary=end
       }
-      if(end<clusters.length&&!/\s/u.test(clusters[end].segment)&&boundary>start)end=boundary
+      if(end<clusters.length&&!breakableSpace.test(clusters[end].segment)&&boundary>start)end=boundary
       const runs:Part[]=[]
       let previous=-1
       for(const {segment,i} of clusters.slice(start,end)){
