@@ -10,6 +10,7 @@ import {applyFleet,initial,settle as settleFleet} from '../../fleet.ts'
 import {arrange,purchases,settle} from '../../device-market.ts'
 import {fares,start,validate} from '../../duty.ts'
 import {shiftPage} from '../../shifts.ts'
+import {load} from '../../supply.ts'
 import {readFileSync} from 'node:fs'
 const money='waterloo.thing.1.economy'
 const contact={id:1,x:1,z:2,place:'Quad'}
@@ -61,6 +62,41 @@ test('a stale wallet cannot overwrite city progress saved after a newer payment'
   const next=world(db).city
   assert.equal(next.data.cash,165)
   assert.ok(next.data.keys.includes('cab key'))
+})
+test('wallet refusal restores the last rice box before a single paid retry and reload',()=>{
+  const first=world(),{city,inv,db}=first,api=adapters(inv,()=>720)
+  city.outcome=()=>api.city(city.data)
+  const stock=load(city,720),before=structuredClone(stock),book=structuredClone(city.data.property)
+  const graph=inv.save(),stored=new Map(db),post=city.money.post
+  let attempted
+  city.money.post=(_reason,cents)=>{
+    attempted=[cents,stock.chicken,stock.rice,stock.sales,city.data.item?.type]
+    return false
+  }
+  assert.equal(city.purchase('rocks'),false)
+  assert.deepEqual(attempted,[-1400,3,0,1,'rocks'])
+  assert.equal(city.data.supply,stock)
+  assert.deepEqual(stock,before)
+  assert.equal(city.data.cash,45)
+  assert.equal(city.data.item,undefined)
+  assert.deepEqual(city.data.property,book)
+  assert.deepEqual(inv.save(),graph)
+  assert.deepEqual(db,stored)
+
+  city.money.post=post
+  assert.ok(city.purchase('rocks'))
+  const food=city.data.property.food
+  for(const {city:c,inv:i} of [first,world(new Map(db),{inventory:JSON.parse(JSON.stringify(inv.save()))})]){
+    const d=c.data
+    assert.deepEqual(d.supply,{...before,chicken:3,rice:0,sales:1})
+    assert.equal(d.cash,31)
+    assert.equal(d.item.type,'rocks')
+    assert.equal(d.property.receipts.length,book.receipts.length+1)
+    assert.equal(d.property.food,food)
+    assert.equal(i.get(food).holder,'player')
+    assert.equal(i.byProvider('kitchen').filter(v=>v.def.kind==='rice').length,0)
+    assert.equal(i.byProvider('kitchen').filter(v=>v.def.kind==='chicken').length,3)
+  }
 })
 test('adopt, recover between ledger and city writes, preserve completed handoff and identity',()=>{
   for(const product of Object.keys(prices)){
