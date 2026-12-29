@@ -48,8 +48,9 @@ export class Controls {
   stickX=0;stickY=0
   // A second run source beside Shift and the stick rim. The comfort settings may turn it into a toggle.
   sprint=false;sprintToggle=false
-  // Touch play has no usable surface. Discrete actions still work, movement and looking don't.
+  // Recovery still offers discrete actions; full suspension hides even Jump.
   suspended=false
+  hudFullySuspended=false
   vertical?:Vertical
   lastInput=-1
   pointerState=()=>"unlocked"
@@ -280,7 +281,7 @@ export class Controls {
         return
       }
       if(e.code==='Space'){
-        if(!this.permits('jump'))return
+        if(this.hudFullySuspended||!this.permits('jump'))return
         this.input.jump=this.spaceEdge=true
       }
       if(e.code==='KeyE'&&this.arbitration?.enabled){
@@ -463,7 +464,7 @@ export class Controls {
       if(this.sprintToggle)this.sprint=false
     }
     this.spaceEdge=false
-    if(!this.permits('jump'))this.input.jump=this.input.jumpHeld=false
+    if(this.hudFullySuspended||!this.permits('jump'))this.input.jump=this.input.jumpHeld=false
     return this.input
   }
 }
