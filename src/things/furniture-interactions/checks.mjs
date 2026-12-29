@@ -155,6 +155,26 @@ test('production control transactions fit the student rig and separate input fro
     if(kind==='stove')assert.equal(work.stock.food(s).def.kind,'meal')
     if(kind==='tv')assert.equal(s.state.channel,1)
     if(kind==='switch')assert(s.state.on)
+    if(kind==='drawer'){
+      assert(work.player.begin(s,'close'))
+      step(650);step(1,1)
+      assert.equal(s.state.fraction,.5)
+      assert(!work.player.busy())
+      const fresh={...room,barriers:new Bounds()},drawer={...fixture(s.key,kind),room:fresh}
+      stations.set(fresh,[drawer])
+      const saved=structuredClone(work.save()),rooms={active:fresh,rendered:new Set()}
+      const restored=operations({...ctx,saved,rooms,city:{life:{permits:()=>true}}},
+        furniture(signal,{inventory,damage:new DamageModel()}),activity,{register:()=>()=>{}})
+      restored.restore(fresh)
+      assert.equal(drawer.state.fraction,.5)
+      const offer=()=>restored.query({feet:player}).find(o=>o.id===drawer.key)
+      const close=offer()
+      assert.equal(close?.verb,'close')
+      assert.equal(close.run(),'pending')
+      restored.tick(1);restored.player.step(1,{jump:false,right:0,forward:0})
+      assert.equal(drawer.state.fraction,0)
+      assert.equal(offer()?.verb,'open')
+    }
     assert(accepts(work.save()))
   }
   // Same actor, same object across distinct stations. No test-only transfer.
@@ -255,7 +275,6 @@ test('production control transactions fit the student rig and separate input fro
   }
   link.dispose()
   const {interior,where}=await import('../../../tests/world.mjs')
-  const {stations}=await import('./fronts.ts')
   const r=interior(where('RSH'),1)
   const sink=stations.get(r).find(s=>s.kind==='sink'&&s.dishes)
   ctx.rooms.active=r
