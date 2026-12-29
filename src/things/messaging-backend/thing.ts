@@ -82,8 +82,10 @@ export default {
     ctx.onCleanup(gossip.off)
     const trace:unknown[]=[]
     let foreground:HTMLElement|undefined,refresh:(()=>void)|undefined,dirty=false
+    let exposing:number|undefined
     ctx.onCleanup(s.subscribe(a,n=>{
       if(link.qa)trace.push(n)
+      if(exposing!==undefined&&n.type==='read'&&n.message===exposing)return
       dirty=true
     }))
     function show(title:Line,text:Line,buttons:Button[],redraw?:()=>void){
@@ -224,14 +226,18 @@ export default {
         for(const [i,l] of lines.entries()){
           if(l.from===a||l.read!==undefined)continue
           const rect=spans[i].getBoundingClientRect()
-          if(rect.bottom>bounds.top&&rect.top<bounds.bottom&&act(to,'read',{message:l.id})?.status==='committed')l.read=clock.now().instant
+          if(rect.bottom>bounds.top&&rect.top<bounds.bottom){
+            exposing=l.id
+            try{
+              if(act(to,'read',{message:l.id})?.status==='committed')l.read=clock.now().instant
+            }finally{exposing=undefined}
+          }
         }
       }
       if(viewport!==panel)viewport.onscroll=expose
       if(spans.at(-1)!.getBoundingClientRect().bottom>viewport.getBoundingClientRect().bottom)
         viewport.scrollTop=viewport.scrollHeight
       expose()
-      dirty=false
     }
     let release=()=>{}
     const qa=link.qa&&['localhost','127.0.0.1'].includes(location.hostname)?{
