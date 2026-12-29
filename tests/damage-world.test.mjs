@@ -403,6 +403,32 @@ test('SLC identifies shifted records by material, missing ordinal or an exclusiv
   assert.deepEqual(again.save(),migrated)
 })
 
+test('a long Bike Centre hit forces the neighbouring short breach onto its only free bay',async()=>{
+  // Midpoint sweeps against the two faces in the shifted layout. Only the
+  // long hit rules out the original number when considered on its own.
+  const short=[-1.2143110981,1.808,-.2866963673],long=[-5.1809795431,1.808,-1.4755708128]
+  const m=new DamageModel(basementSave([92,'drywall',short],[93,'drywall',long]))
+  for(let i=0;i<2;i++)m.contact(bay(92),'player','fist',{point:short})
+  const saved=m.save(),retry=JSON.parse(saved.receipts[0].terms)
+  saved.exposures=[{target:bay(92),cause:'fire',sources:[['crew',10]],remainder:321}]
+  for(const parts of [saved.parts,saved.parts.toReversed()]){
+    const f=await basement({...saved,parts})
+    assert.equal(f.read(91).cp,0)
+    assert.equal(f.read(92).cp,60)
+    assert.equal(f.read(93).cp,100)
+    assert.ok(f.wall(91).breached)
+    assert.ok(!f.wall(92).breached)
+    assert.equal(f.model.applyBatch(retry).results[0].target,bay(91))
+    const data=f.save()
+    assert.equal(data.unmatched,undefined)
+    assert.equal(data.exposures[0].target,bay(91))
+    const again=await basement(data)
+    assert.ok(again.wall(91).breached)
+    assert.ok(!again.wall(92).breached)
+    assert.deepEqual(again.save(),data)
+  }
+})
+
 for(const early of [false,true])test('fire progress follows adjacent SLC parts when confirmed '+(early?'before':'after')+' the visit',async()=>{
   const saved=basementSave([144,'drywall'],[145,'wood'])
   saved.exposures=[{target:bay(144),cause:'fire',sources:[['crew',10]],remainder:999},

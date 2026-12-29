@@ -48,7 +48,8 @@ function fits({walls}:Bay,[dx,,dz]:Vec){
 }
 // Both layouts saved legacy/1. From Dec 26 the extra span took 27 and
 // shifted all later ordinals by one, including all four faces of each box.
-// A save can contain both layouts, so use evidence from each part alone.
+// A save can contain both layouts. Resolve definite hits first, then follow
+// any chain of forced shifts before falling back to the original numbers.
 export function basementMoves(rows:Bay[],parts:Iterable<Part>){
   const prefix=basement+'/bay/',original=new Map<string,Bay>(),recent=new Map<string,Bay>()
   for(const row of rows){
@@ -59,6 +60,7 @@ export function basementMoves(rows:Bay[],parts:Iterable<Part>){
     else if(typeof segment==='number'&&segment>=27)recent.set(prefix+(segment+1),row)
   }
   const moves=new Map<Part,BayMove|undefined>()
+  const alternatives=new Map<string,{part:Part,to:BayMove}>()
   const landing=original.get(prefix+'ring-landing')
   for(const p of parts){
     if(!p.key.startsWith(prefix))continue
@@ -71,10 +73,20 @@ export function basementMoves(rows:Bay[],parts:Iterable<Part>){
       const local=([x,y,z]:Vec):Vec=>[from.a[0]+x-to.a[0],from.base+y-to.base,from.a[1]+z-to.a[1]]
       if(fits(landing,local(p.last.point)))moves.set(p,{key:landing.def.key,local})
     }
-    // Parallel walls can have identical local hits. Keep the original
-    // number unless only the shifted definition or span can explain it.
-    if(shifted&&(!stable||p.last&&fits(b,p.last.point)&&!fits(a,p.last.point)))moves.set(p,{key:b.def.key})
-    else if(!stable)moves.set(p,undefined)
+    if(!stable){
+      moves.set(p,shifted?{key:b.def.key}:undefined)
+    }else if(shifted){
+      const here=p.last&&fits(a,p.last.point),there=p.last&&fits(b,p.last.point)
+      if(there&&!here)moves.set(p,{key:b.def.key})
+      else if(here===there)alternatives.set(p.key,{part:p,to:{key:b.def.key}})
+    }
+  }
+  // Each alternative is exactly one bay earlier (or the named landing).
+  // A forced move into an ambiguous bay forces its occupant to move too.
+  // Map iterators visit appended moves, so this propagates down the full run.
+  for(const to of moves.values()){
+    const next=to&&alternatives.get(to.key)
+    if(next)moves.set(next.part,next.to)
   }
   return moves
 }
