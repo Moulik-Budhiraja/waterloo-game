@@ -25,7 +25,7 @@ export const descriptor={version:1,scope:'world',accepts} as const
 export function connect(ctx:Context,policy:Policy){
   const store=ctx.get<SaveState>('save-state'),inv=ctx.get<Inventory>('inventory-and-ownership')
   const initial=store.snapshot(id)
-  let durability=initial.status,busy=false
+  let durability=initial.status,busy=false,durableWrites=0
   const live=()=>ctx.signal.throwIfAborted()
   let ledger=new Ledger(ctx.saved as Data|undefined)
   const city=ctx.city?.state
@@ -62,6 +62,7 @@ export function connect(ctx:Context,policy:Policy){
   ctx.onCleanup(store.watch(id,s=>{
     const prior=durability
     durability=s.status
+    if(durability==='durable')durableWrites++
     if(!busy&&prior!==durability){
       busy=true
       try{emit()}finally{busy=false}
@@ -217,7 +218,7 @@ export function connect(ctx:Context,policy:Policy){
     }
     ctx.onCleanup(()=>{delete city.legacyCashPayment})
     let pendingMirror=false
-    const binding=adapter(city,()=>ledger,fn=>{
+    const binding=adapter(city,()=>ledger,(fn,separateSave)=>{
       live()
       if(protectedRead||busy||durability==='conflict')return false
       busy=true
@@ -227,10 +228,26 @@ export function connect(ctx:Context,policy:Policy){
         if(!b.rows.length)return true
         const mirror={...city.data,paymentSequence:draft.sequence,cash:draft.positions.get(cash)!.cents/100}
         draft.legacy={sequence:draft.sequence,city:JSON.stringify(mirror)}
+        const previous=ledger
         ledger=draft
+        if(separateSave){
+          // A reward saved separately can disappear before pagehide. Retry a
+          // transient failure now, then discard both the draft and pending save
+          // if the charge could not be committed with its recovery receipt.
+          const before=durableWrites
+          let committed=false
+          try{
+            ctx.checkpoint()
+            if(durability!=='durable')ctx.checkpoint()
+            committed=durability==='durable'&&durableWrites!==before
+            if(!committed)return false
+          }finally{
+            if(!committed){ledger=previous;ctx.checkpoint()}
+          }
+        }
         pendingMirror=true
         city.data.paymentSequence=draft.sequence
-        ctx.checkpoint()
+        if(!separateSave)ctx.checkpoint()
         for(const r of b.rows)emit(r)
         return true
       }catch{return false}finally{busy=false}

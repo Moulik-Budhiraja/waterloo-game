@@ -138,7 +138,7 @@ export class CityState {
     if(prior){d.history=d.history.slice();add()}
     const balance=d.cash
     if(this.money){
-      if(amount&&!this.money.post(message,Math.round(amount*100),party,event,opening)){
+      if(amount&&!this.money.post(message,Math.round(amount*100),party,event,opening,separateSave)){
         if(prior)Object.assign(d,prior)
         return false
       }

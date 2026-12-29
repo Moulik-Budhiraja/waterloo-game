@@ -93,7 +93,7 @@ export function batch(l:Ledger,instant:number){
   }}
 }
 type Draft=ReturnType<typeof batch>
-export function adapter(city:CityState,read:()=>Ledger,commit:(fn:(draft:Draft)=>void)=>boolean,flush:()=>boolean,qa:boolean){
+export function adapter(city:CityState,read:()=>Ledger,commit:(fn:(draft:Draft)=>void,separateSave?:boolean)=>boolean,flush:()=>boolean,qa:boolean){
   const d=city.data
   const available=()=>read().positions.get(cash)?.cents??0
   const owed=()=>debts(read()).reduce((n,b)=>n+b.remaining,0)
@@ -114,7 +114,7 @@ export function adapter(city:CityState,read:()=>Ledger,commit:(fn:(draft:Draft)=
       }
       return work
     },
-    post(reason:string,cents:number,party='city-services',event?:string,opening?:number){
+    post(reason:string,cents:number,party='city-services',event?:string,opening?:number,separateSave=false){
       if(!cents)return true
       if(event&&charged(event))return false
       const terms=d.property?.receipts.at(-1)
@@ -123,7 +123,7 @@ export function adapter(city:CityState,read:()=>Ledger,commit:(fn:(draft:Draft)=
       return commit(b=>{
         b.ensure(other,opening)
         b.transfer(reason,[[cash,cents],[other,-cents]],event,objects)
-      })
+      },separateSave)
     },
     rental:(due:number)=>commit(b=>b.rental(due)),
     rival(buyer:number,seller:number,cents:number,event:string){

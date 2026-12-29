@@ -44,12 +44,13 @@ function game(t,economy=true){
     const api=adapters(inv,()=>720)
     walk.property=()=>api.care(walk.s)
     assert.ok(walk.property())
-    let service
+    let service,saveWallet
     if(economy){
       const e=connect({saved:db.read('economy')?.data,city:{state:city,life:{pets:walk}},signal:ctrl.signal,
         get:id=>id==='save-state'?store:inv,onCleanup(){},
-        checkpoint(){db.write('economy',{version:1,data:e.save()})}
+        checkpoint(){saveWallet()}
       },{city:true,seed:[],instant:10,authorize:()=>true})
+      saveWallet=()=>db.write('economy',{version:1,data:e.save()})
       service=e.service
     }
     const p={heading:0,x:0,y:0,z:0}
@@ -81,7 +82,7 @@ function game(t,economy=true){
         assert.equal([...ledger.bySequence.values()].filter(r=>r.entries.some(e=>e.id===grocer&&e.delta===650)).length,count)
       }else assert.equal(storage.has(wallet),false)
     }
-    return {walk,city,act,step,miss,check,service}
+    return {walk,city,act,step,miss,check,service,close(){walk.save();saveWallet?.()}}
   }
   return {storage,load,denied,block(fn=()=>false){refuse=fn;calls.clear()}}
 }
@@ -738,4 +739,26 @@ test('stale care retries rebuild the ledger once per stored text and local seque
   const count=rebuilt.size
   assert.equal(stale.city.otherTabPaidGroceries(),false)
   assert.equal(rebuilt.size,count)
+})
+
+for(const first of ['buyer','original'])test(`a denied ledger debit cannot escape on pagehide after Next (${first} closes first)`,t=>{
+  const {load,block,denied}=game(t)
+  const original=load()
+  original.miss()
+  const buyer=load()
+  block(k=>k===wallet)
+  buyer.act('groceries')
+  assert.ok(denied.includes(wallet))
+  block()
+  finishFern(original)
+  for(const tab of first==='buyer'?[buyer,original]:[original,buyer])tab.close()
+  for(let n=0;n<2;n++){
+    const back=load()
+    back.step(.25)
+    back.check(0)
+    assert.equal(back.walk.s.index,1)
+    assert.equal(back.city.data.groceryReceipt,undefined)
+  }
+  buyer.check(0)
+  assert.equal(buyer.city.data.groceryReceipt,undefined)
 })
