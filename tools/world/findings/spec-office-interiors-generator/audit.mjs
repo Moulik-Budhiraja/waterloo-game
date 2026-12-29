@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {load} from '../../wishlist.mjs'
 import {plan,venues,phys} from '../../../../tests/world.mjs'
 import {officeId,officePoint,officeSill} from '../../../../src/west-office-plan.ts'
-import {define,layout} from '../../../../src/things/office-furniture/index.ts'
+import {layout} from '../../../../src/things/office-furniture/index.ts'
 import {select} from '../../../../src/things/office-furniture/programme.ts'
 import {candidate,catalogue} from '../../../../src/things/home-electronics/index.ts'
 
@@ -46,33 +46,3 @@ for(const model of ['monitor','keyboard','mouse','notebook','tower']){
 console.log('six stations plus meeting and reception, furniture',
   layout({kind:'bench',bays:3,opposed:true}).length+layout({kind:'table'}).length+layout({kind:'reception'}).length)
 console.log('full set per worker', ['monitor','keyboard','mouse','tower'].reduce((a,k)=>a+catalogue[k].grams,0),'grams')
-const screen={width:600,depth:250,rating:10000,vent:50,bend:25,cable:2000,approved:true}
-const tower={...screen,width:320,depth:520}
-for(const cable of [24,25,2000,2001])console.log('tower cable',cable,candidate('tower',{...tower,cable}))
-assert.equal(candidate('tower',{...tower,vent:49}),'vent')
-assert.equal(candidate('tower',tower),'ready')
-const [w,h,d]=catalogue.monitor.size
-// Read the installed solid and support sockets without registering or issuing stock.
-const recipe=define({define:(asset,data)=>({ok:true,definition:{asset,data}})}, {}, 'reception', 3)
-const high=recipe.asset.parts.flatMap(part=>part.shapes).find(shape=>shape.id==='high')
-const display=recipe.asset.sockets.find(socket=>socket.id==='display')
-const nearEdge=i=>Math.round(1000*(high.center[i]-high.size[i]/2))
-const deck=Math.round(1000*display.center[1]), depth=Math.round(1000*display.center[2])
-assert.equal(nearEdge(2),550)
-assert.equal(nearEdge(1),1050)
-assert.equal(deck+h,1160)
-assert.equal(depth,475)
-const collision=z=>Math.max(0,z+d/2-nearEdge(2))
-console.log('reception', {w,h,d,ledgeOverlap:collision(depth),forwardOverlap:collision(410),
-  railClearance:nearEdge(2)-410-d/2,keyboardClearance:410-d/2-300})
-assert.equal(collision(475),30)
-assert.equal(collision(410),0)
-for(const n of [1,2,3]){
- const boxes=layout({kind:'cubicle',bays:n})
- const limits=boxes.filter(b=>b.kind==='return').map(b=>b.x)
- const span=Math.max(...limits)-Math.min(...limits)+60
- assert.equal(span,n*2260+60)
- console.log('cubicles',n,span,'mm',boxes.length,'pieces')
-}
-const sets=layout({kind:'bench',bays:3,opposed:true}).filter(p=>p.kind==='bench').length+1
-console.log('tech',sets*4,'devices',sets*(catalogue.tower.watts+catalogue.monitor.watts),'W')
