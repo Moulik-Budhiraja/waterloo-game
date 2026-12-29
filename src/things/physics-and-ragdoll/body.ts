@@ -7,7 +7,7 @@ export type MassProperties={centre:Vec,inertia:Vec}
 export type Definition=Pose & {
   owner:string,id:string,parts:Part[],mass?:number,massProperties?:MassProperties,mode?:Mode,level?:number,material?:string,
   velocity?:Vec,spin?:Vec,gravity?:boolean,resistance?:number,group?:string,accepts?:string[],
-  persistenceOwner?:string,instigator?:string,writePose?:(pose:Pose)=>void
+  persistenceOwner?:string,instigator?:string,initialRoom?:string,writePose?:(pose:Pose)=>void
 }
 export type Support={body:Handle,part:string,point:Vec,normal:Vec,velocity:Vec,transform:Pose}
 export type Sample={p:V,q:Q,t:number}
@@ -79,6 +79,7 @@ export class Body {
     this.key=idOf(d)
     this.mode=d.mode??'awake'
     this.level=d.level??0
+    if(d.initialRoom!==undefined)this.room={id:d.initialRoom,level:this.level}
     this.group=d.group??'solid'
     this.accepts=d.accepts&&new Set(d.accepts)
     this.instigator=d.instigator

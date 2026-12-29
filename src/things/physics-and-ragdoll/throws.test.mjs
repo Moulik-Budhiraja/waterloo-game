@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {BoxGeometry,Group,Mesh,Quaternion,Vector3 as V} from 'three'
 import {PhysicsService} from './service.ts'
+import {Regions} from './regions.ts'
 import {accepts,fit,launch,products,project} from './product.ts'
 
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,a+' != '+b)
@@ -233,6 +234,41 @@ test('committed receipt recovers a missing checkpoint, but an intervening pickup
   s.dispose()
   assert.equal(start(saved).states().length,0)
 })
+for(const reload of [false,true])test(`${reload?'restored':'new'} throw keeps its storey when unloaded before the first step`,async()=>{
+  const {owner,service,ctx,start}=await hand()
+  let level=4,inside=true
+  const source={ready:()=>true,room:(id,n)=>id==='202'&&n===level,
+    locate:()=>inside?{id:'202',level}:undefined}
+  ctx.rooms.active={l:{b:{id:202}},level}
+  service.connectRegions(source)
+  assert(owner.reserve().release())
+  const saved=structuredClone(owner.save())
+  if(reload)service.dispose()
+  const s=reload?start(saved,new Regions(source)):service
+  const record=()=>s.throws.save().objects[0]
+  const initial=structuredClone(record().position)
+  const step=()=>{s.throws.prepare(.03);s.advance(.03);s.throws.finish()}
+  level=3
+  ctx.rooms.active=undefined
+  s.throws.finish() // A frame may finish without a solver substep.
+  assert.equal(record().room,'["building",202]')
+  assert.equal(record().level,4)
+  step()
+  assert.deepEqual(s.regions.missing(),['room/202/4'])
+  assert.deepEqual(record().position,initial)
+  assert.equal(s.throws.mesh(record().id).visible,false)
+  level=4
+  step()
+  assert.notDeepEqual(record().position,initial)
+  assert.equal(s.throws.mesh(record().id).visible,true)
+  assert.equal(record().level,4)
+  inside=false
+  step()
+  assert.equal(record().room,'exterior')
+  assert.equal(record().level,0)
+  s.dispose()
+})
+
 test('a throw survives another save while its floor is unloaded and restores once',async()=>{
   const {owner,service,start}=await hand()
   assert(owner.reserve().release())
