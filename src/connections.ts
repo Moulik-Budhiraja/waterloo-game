@@ -5,7 +5,7 @@ import {phrase,english,fixed,revision as textRevision} from './things/localized-
 import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
 import {action as promptText,caption} from './things/localized-text-system/controls.ts'
 import {allowed} from './things/player-activity-state/live.ts'
-import {box,load,shortage,cargo,kitchenLines,nextStop,stockOffer,counterOffer,transfer,steward,pickupSpot,customer} from './supply.ts'
+import {box,load,previewStock,type Stock,shortage,cargo,kitchenLines,nextStop,stockOffer,counterOffer,transfer,steward,pickupSpot,customer} from './supply.ts'
 import {collisionAid} from './recovery.ts'
 import {serviceNotice,shiftPage,syncShift,type Workplace} from './shifts.ts'
 import {Devices} from './device-services.ts'
@@ -331,8 +331,8 @@ export class Connections {
     return this.crowd.selected.filter(r=>r.id!==exclude&&this.crowd.encounters.active.get(r.id)?.mode!=='down'&&this.near(r,13)).map(r=>r.id)
   }
   stockStamp?:()=>number
-  stock(){
-    return load(this.state,this.stockStamp?.()??this.workDay()*1440+Math.floor(this.clock()),id=>
+  stock(read=load){
+    return read(this.state,this.stockStamp?.()??this.workDay()*1440+Math.floor(this.clock()),id=>
       this.crowd.encounters.active.has(id)||(this.crowd.flee.get(id)??0)>this.p.elapsed)
   }
   buy(type:Product,steal=false,collect=false,point?:import('./actions.ts').ActionPoint){
@@ -365,10 +365,11 @@ export class Connections {
   private takeNotice(){
     return this.atTill?.()&&serviceNotice(this.state.data.employment,this.clock())
   }
-  private canTake(type:Product,point?:import('./actions.ts').ActionPoint){
+  private canTake(type:Product,point?:import('./actions.ts').ActionPoint,stock?:Stock){
     const {data,food,property}=this.state
     if(data.custody||data.item||this.drive.car||this.life.product||this.life.motion||this.life.reading||this.life.seat||
-      !this.allows('pickup','life',1)||point&&point.product!==type||this.takeNotice()||box(type)&&shortage(this.stock(),type))return false
+      !this.allows('pickup','life',1)||point&&point.product!==type||this.takeNotice()||
+      box(type)&&shortage(stock??this.stock(previewStock),type))return false
     const item={type,left:portions[type],stolen:true}
     return food?.canTake(item,prices[type],point)??property?.canTake(item)??true
   }
@@ -490,8 +491,9 @@ export class Connections {
         },{physical:true}))
       }
     }
-    const currentOrder=shop&&box(shop)?counterOffer(this.stock()):undefined
-    if(shop&&this.canTake(shop,this.servicePoint?.()))choices.push(choice(label('phone.home.take'),()=>{
+    const stock=shop&&box(shop)?this.stock(previewStock):undefined
+    const currentOrder=stock?counterOffer(stock,d.supply??null):undefined
+    if(shop&&this.canTake(shop,this.servicePoint?.(),stock))choices.push(choice(label('phone.home.take'),()=>{
       const issue=this.takeNotice()
       if(issue)this.notify(issue)
       else if(currentOrder&&!currentOrder(this.stock()))this.notify(label('connections.notice.order-changed-check-the-counter-again'))
