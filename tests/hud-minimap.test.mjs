@@ -107,3 +107,77 @@ test('room, exit and bridge changes still redraw with a fixed camera',t=>{
   assert.deepEqual(calls.poses.map(p=>p.indoors),[false,true,true,true,true,true,false,false])
   assert.equal(calls.images.length,3)
 })
+
+test('stationary indoor radar reuses the picture until a drawing input changes',t=>{
+  const {hud,p,draw,state,calls,fonts,reset}=fixture(t)
+  hud.mini.getContext('2d').strokeRect=()=>{}
+  const floor=()=>({
+    l:{b:{},doors:[{x:p.x+10,z:p.z}]},ground:true,level:1,origin:[p.x,p.z],yaw:0,
+    world(x,z){return [this.origin[0]+x,this.origin[1]+z]},
+    outer:[[-12,-12],[12,-12],[12,12],[-12,12]],holes:[],annexes:[],
+    marks:[[p.x,p.z,p.x+5,p.z,3]],elevators:[{x:p.x-11,z:p.z}],
+    stairs:[{bottom:[p.x,p.z],top:[p.x,p.z+4],width:2}],plan:{paths:[]}
+  })
+  const room=floor(),joined=floor(),stair=room.stairs[0]
+  const end={x:p.x+15,z:p.z,owner:room.l,level:1,label:'LIB'}
+  const path={ends:[end,{...end,x:p.x-15,label:'DC'}],points:[[p.x+15,p.z],[p.x-15,p.z]],width:2}
+  room.plan.paths.push(path)
+  let yaw=1,bridge=false
+  const tick=()=>draw(yaw,room,bridge)
+  const paints=()=>calls.text.filter(s=>s==='N').length
+  for(let i=0;i<30;i++)tick()
+  assert.equal(paints(),1)
+  assert.deepEqual(calls.text,['EXIT','↕','LIB','DC','N'])
+  assert.equal(calls.poses.length,30)
+  assert.ok(calls.poses.every(p=>p.indoors))
+  for(const change of [
+    ()=>p.x+=1e-8,()=>p.z+=1e-8,()=>yaw+=1e-8,
+    ()=>room.outer[1][0]++,()=>room.origin[0]++,()=>room.yaw+=.1,
+    ()=>room.holes.push([[0,0],[0,3],[3,3]]),()=>room.holes[0][0][1]++,
+    ()=>room.annexes.push([[12,0],[16,0],[16,4]]),()=>room.annexes[0][2][1]++,
+    ()=>room.marks[0][4]=2,()=>room.marks[0][2]++,()=>room.l.b.shop=true,
+    ()=>stair.top[0]++,()=>stair.bottom[1]++,()=>stair.width++,
+    ()=>stair.arc={center:[p.x,p.z],radius:2,start:0,sweep:1},
+    ()=>stair.arc.center[0]++,()=>stair.arc.radius++,()=>stair.arc.sweep+=.1,()=>stair.arc.start+=.2,
+    ()=>room.l.doors[0].z++,()=>room.elevators[0].x++,()=>room.ground=false,()=>room.ground=true,
+    ()=>path.width++,()=>path.points[1][1]++,()=>end.label='SLC',()=>end.caption='PSE',
+    ()=>end.x++,()=>end.level++,()=>end.level--,()=>end.owner=joined.l,
+    ()=>room.level++,()=>room.level--,()=>room.joined=joined,()=>joined.marks[0][1]++,
+    ()=>joined.outer[0][0]++,()=>joined.elevators[0].x=p.x,()=>joined.l.doors[0].x=p.x,
+    ()=>room.joined=undefined,()=>bridge=true,()=>end.caption='PAC',()=>bridge=false,
+    ()=>{state.locale='fr-CA';state.revision++},()=>state.text=1.25,
+    ()=>fonts.ready=Promise.resolve(),()=>hud.mapProjection.radarWidth=190,
+    ()=>hud.mini.width=300,()=>hud.mini.height=300,reset,()=>hud.mini.dispatchEvent(new Event('contextrestored'))
+  ]){
+    const before=paints()
+    change();tick();tick()
+    assert.equal(paints(),before+1,String(change))
+  }
+  assert.ok(calls.text.includes('SORTIE'))
+  const before=paints()
+  fonts.status='loading';tick();tick()
+  fonts.status='loaded';tick();tick()
+  assert.equal(paints(),before+3)
+  draw();tick();tick()
+  assert.equal(paints(),before+5)
+})
+
+test('indoor labels select the nearest ground exit and lift across joined floors, keeping the first tie',t=>{
+  const {p,draw,calls}=fixture(t)
+  const floor=dx=>({l:{b:{},doors:[{x:p.x+dx,z:p.z}]},ground:true,level:1,world:(x,z)=>[x,z],
+    outer:[[0,0],[0,1],[1,1]],holes:[],marks:[],stairs:[],elevators:[{x:p.x,z:p.z+dx}],plan:{paths:[]}})
+  const room=floor(10)
+  room.joined=floor(1)
+  draw(0,room)
+  assert.deepEqual(calls.text,['N']) // the nearest markers are under the cursor
+  room.joined.ground=false
+  draw(0,room)
+  assert.deepEqual(calls.text.slice(-2),['EXIT','N'])
+  const translations=[]
+  const g=document.getElementById('mini').getContext('2d')
+  g.translate=(x,z)=>translations.push([x,z])
+  room.joined=floor(-10)
+  draw(0,room)
+  assert.deepEqual(calls.text.slice(-3),['EXIT','↕','N'])
+  assert.deepEqual(translations.slice(-3,-1),[[p.x+10,p.z],[p.x,p.z+10]])
+})

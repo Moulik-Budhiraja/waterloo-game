@@ -5,6 +5,7 @@ import {CENTER,RADIUS,edgeRadius,insideWorld,PARK_REACH,clamp,midpoint,distSq,ty
 import {mapAreas,type Campus} from './data.ts'
 import type {Plan} from './layout.ts'
 import type {Room} from './room.ts'
+import type {Portal} from './links.ts'
 import {onStair,stairLength,type Walker} from './physics.ts'
 export const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
 export type Destination={label:string,text?:Reference,x:number,z:number,yaw:number,pitch:number}
@@ -46,6 +47,69 @@ function sameLabels(a:Label[],b:Label[]){
     if(text!==old.text||p[0]!==old.p[0]||p[1]!==old.p[1])return false
   }
   return true
+}
+type Marker={x:number,z:number}
+function connects(r:Room,e:Portal){
+  return r.l===e.owner&&r.level===e.level||!!r.joined&&r.joined.l===e.owner&&r.joined.level===e.level
+}
+function nearest(floors:Room[],p:Walker,items:(room:Room)=>Marker[]|undefined){
+  let best:Marker|undefined,distance=Infinity
+  for(const floor of floors){
+    const markers=items(floor)
+    if(!markers)continue
+    for(const marker of markers){
+      const d=Math.hypot(marker.x-p.x,marker.z-p.z)
+      if(d<distance){distance=d;best=marker}
+    }
+  }
+  return best
+}
+// Room fitting and passage streaming can edit existing arrays in place.
+// Compare and update one flat snapshot, without rebuilding polygons or labels.
+function sameInterior(previous:unknown[],r:Room,onBridge:boolean){
+  let i=0,same=true
+  function check(value:unknown){
+    if(previous[i]!==value){previous[i]=value;same=false}
+    i++
+  }
+  function ring(points:Ring){
+    check(points.length)
+    for(const p of points){check(p[0]);check(p[1])}
+  }
+  function markers(items:Marker[]){
+    check(items.length)
+    for(const m of items){check(m.x);check(m.z)}
+  }
+  function floor(q:Room){
+    check(q);check(q.l);check(q.level);check(q.world);check(q.origin?.[0]);check(q.origin?.[1]);check(q.yaw)
+    ring(q.outer)
+    check(q.annexes?.length)
+    if(q.annexes)for(const wing of q.annexes)ring(wing)
+    check(q.holes.length)
+    for(const hole of q.holes)ring(hole)
+    check(q.marks.length)
+    for(const m of q.marks){check(m[0]);check(m[1]);check(m[2]);check(m[3]);check(m[4])}
+    check(q.stairs.length)
+    for(const {bottom,top,width,arc} of q.stairs){
+      check(bottom[0]);check(bottom[1]);check(top[0]);check(top[1]);check(width);check(!!arc)
+      if(arc){check(arc.center[0]);check(arc.center[1]);check(arc.radius);check(arc.start);check(arc.sweep)}
+    }
+    if(!onBridge){
+      check(q.ground)
+      if(q.ground)markers(q.l.doors)
+      markers(q.elevators)
+    }
+  }
+  check(onBridge);check(!!r.l.b.shop);check(r.joined)
+  floor(r)
+  if(r.joined)floor(r.joined)
+  for(const path of r.plan.paths){
+    if(!path.ends.some(e=>connects(r,e)))continue
+    check(path.width);ring(path.points)
+    for(const e of path.ends){check(e.owner);check(e.level);check(e.x);check(e.z);check(e.caption??e.label)}
+  }
+  if(i!==previous.length){previous.length=i;same=false}
+  return same
 }
 export function line(g:CanvasRenderingContext2D,p:Ring,closed=false) {
   g.beginPath();g.moveTo(p[0][0],p[0][1])
@@ -106,7 +170,8 @@ export class Hud {
   private titleRevision=-1
   private titleText?:Reference
   private radar?:{p:Walker,room?:Room,onBridge:boolean}
-  private outdoor?:{x:number,z:number,yaw:number,span:number,labels:Label[],version:number,size:number,
+  private interior:unknown[]=[]
+  private radarFrame?:{x:number,z:number,yaw:number,span:number,labels?:Label[],version:number,size:number,lang?:string,
     context:CanvasRenderingContext2D,width:number,height:number,atlas:HTMLCanvasElement,sourceWidth:number,sourceHeight:number,
     fonts?:Promise<FontFaceSet>}
   private canvasChanges?:MutationObserver
@@ -143,7 +208,7 @@ export class Hud {
     if(this.radar){
       this.writeTitle()
       const {p,room,onBridge}=this.radar
-      this.outdoor=undefined
+      this.radarFrame=undefined
       this.drawRadar(p,this.cam,room,onBridge)
     }
     this.lift?.refreshText()
@@ -177,7 +242,7 @@ export class Hud {
     this.atlas.width=this.atlas.height=4096
     drawMap(this.atlas,{...data,blocks:mapBlocks})
     // Assigning the same backing dimensions also clears a canvas.
-    const reset=()=>{this.outdoor=undefined}
+    const reset=()=>{this.radarFrame=undefined}
     if(typeof MutationObserver!=='undefined')this.canvasChanges=new MutationObserver(reset)
     for(const canvas of [this.mini,this.atlas]){
       canvas.addEventListener('contextrestored',reset)
@@ -350,17 +415,17 @@ export class Hud {
   }
   private drawRadar(p:Walker,yaw:number,room:Room|undefined,onBridge:boolean){
     const g=this.mini.getContext('2d')!,w=this.mini.width,span=this.mapProjection.radarWidth,s=w/span
-    const old=this.canvasChanges?.takeRecords().length?undefined:this.outdoor
-    const atlas=this.atlas,version=revision(),size=scale(),fonts=document.fonts?.ready
-    // Rooms and passages can change under a stationary player. Outside, the
-    // atlas is drawn once, but streamed labels and loaded fonts can change.
-    const cacheable=!room&&!onBridge&&document.fonts?.status!=='loading'&&!g.isContextLost?.()
-    const labels=cacheable&&old&&sameLabels(this.labels,old.labels)?old.labels:undefined
-    if(labels&&old&&old.context===g&&old.width===w&&old.height===this.mini.height&&old.span===span&&
+    const old=this.canvasChanges?.takeRecords().length?undefined:this.radarFrame
+    const atlas=this.atlas,version=revision(),size=scale(),fonts=document.fonts?.ready,lang=document.documentElement?.lang
+    const cacheable=(room||!onBridge)&&document.fonts?.status!=='loading'&&!g.isContextLost?.()
+    if(!room)this.interior.length=0
+    const unchanged=cacheable&&room&&sameInterior(this.interior,room,onBridge)
+    const labels=cacheable&&!room&&old?.labels&&sameLabels(this.labels,old.labels)?old.labels:undefined
+    if((unchanged||labels)&&old&&old.context===g&&old.width===w&&old.height===this.mini.height&&old.span===span&&
       old.atlas===atlas&&old.sourceWidth===atlas.width&&old.sourceHeight===atlas.height&&
-      old.version===version&&old.size===size&&old.fonts===fonts&&old.x===p.x&&old.z===p.z&&old.yaw===yaw)
-      return this.publishRadar(p,yaw,false)
-    this.outdoor=undefined
+      old.version===version&&old.size===size&&old.lang===lang&&old.fonts===fonts&&old.x===p.x&&old.z===p.z&&old.yaw===yaw)
+      return this.publishRadar(p,yaw,!!room)
+    this.radarFrame=undefined
     g.save()
     g.fillStyle=ink;g.fillRect(0,0,w,w)
     g.translate(w/2,w/2);g.scale(s,s)
@@ -390,8 +455,8 @@ export class Hud {
     g.rotate(yaw);g.translate(0,-(101-10*scale()));g.rotate(-yaw)
     g.beginPath();g.arc(0,0,9.65*scale(),0,Math.PI*2);g.fillStyle=ink;g.fill();g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.font='700 '+12*scale()+'px Inter,sans-serif';g.fillText(copy('map.radar.north'),0,0)
     g.restore()
-    if(cacheable)this.outdoor={x:p.x,z:p.z,yaw,span,version,size,fonts,context:g,width:w,height:this.mini.height,
-      atlas,sourceWidth:atlas.width,sourceHeight:atlas.height,labels:labels??this.labels.map(({p,text})=>({p:[...p],text}))}
+    if(cacheable)this.radarFrame={x:p.x,z:p.z,yaw,span,version,size,lang,fonts,context:g,width:w,height:this.mini.height,
+      atlas,sourceWidth:atlas.width,sourceHeight:atlas.height,labels:room?undefined:labels??this.labels.map(({p,text})=>({p:[...p],text}))}
     this.publishRadar(p,yaw,!!room||onBridge)
   }
   private publishRadar(p:Walker,yaw:number,indoors:boolean){
@@ -414,8 +479,7 @@ export class Hud {
     }
     // Real corridors continue past the end of the current building outline.
     for(const path of r.plan.paths){
-      const crossing=path.ends.some(e=>floors.some(q=>q.l===e.owner&&e.level===q.level))
-      if(!crossing)continue
+      if(!path.ends.some(e=>connects(r,e)))continue
       line(g,path.points)
       g.lineWidth=path.width+.44;g.lineJoin='round';g.strokeStyle='#bdc8b9';g.stroke()
       g.lineWidth=path.width-.56;g.strokeStyle='#505e58';g.stroke()
@@ -465,19 +529,18 @@ export class Hud {
       g.fillStyle=fg;g.fillText(text,0,0)
       g.restore()
     }
-    const byDistance=(a:{x:number,z:number},b:{x:number,z:number})=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z)
-    const doors=floors.flatMap(q=>q.ground?q.l.doors:[]).sort(byDistance)
-    const lifts=floors.flatMap(q=>q.elevators).sort(byDistance)
     if(!onBridge){
-      if(doors[0])label(copy('map.radar.exit'),doors[0].x,doors[0].z,'#207259','#f3fcf6')
-      if(lifts[0])label('↕',lifts[0].x,lifts[0].z,yellow,ink)
+      const door=nearest(floors,p,q=>q.ground?q.l.doors:undefined)
+      const lift=nearest(floors,p,q=>q.elevators)
+      if(door)label(copy('map.radar.exit'),door.x,door.z,'#207259','#f3fcf6')
+      if(lift)label('↕',lift.x,lift.z,yellow,ink)
     }
     for(const path of r.plan.paths){
-      if(!path.ends.some(e=>floors.some(q=>q.l===e.owner&&e.level===q.level)))continue
+      if(!path.ends.some(e=>connects(r,e)))continue
       for(let i=0;i<2;i++){
         const e=path.ends[i]
         if(onBridge)label(path.ends[1-i].caption??path.ends[1-i].label,e.x,e.z,'#33434a','#fff')
-        else if(floors.some(q=>q.l===e.owner&&e.level===q.level)&&Math.hypot(e.x-p.x,e.z-p.z)<27)
+        else if(connects(r,e)&&Math.hypot(e.x-p.x,e.z-p.z)<27)
           label(e.caption??e.label,e.x,e.z,'#33434a','#fff')
       }
     }
