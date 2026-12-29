@@ -134,11 +134,20 @@ export class PetWalk{
  offer(p:Walker){
   if(!this.permitted()||!this.available())return
   const s=this.s,d=profile(s),home=this.visible(p,0),at=this.visible(p,s.t,true),rev=s.revision
-  const choice=(id:string,text:Reference)=>({text,label:english(text),pet:id,revision:rev,perform:()=>{if(!this.permitted()||!this.available())return;if(this.city)s.money.player=Math.round(this.city.data.cash*100)
-   if(command(s,id,rev)){
-    if(id==='groceries')this.city?.record(words('pet-walk.history.groceries-for-mina'),-6.50,'grocer',undefined,s.money.grocer-650)
-    this.save()
-   }}})
+  const choice=(id:string,text:Reference)=>({text,label:english(text),pet:id,revision:rev,perform:()=>{
+   if(!this.permitted()||!this.available())return
+   const city=this.city
+   if(id==='groceries'){
+    if(!city||!command(s,id,rev,{
+     cents:Math.round(city.data.cash*100),
+     pay:cost=>city.record(words('pet-walk.history.groceries-for-mina'),-cost/100,'grocer',undefined,s.money.grocer)
+    }))return
+   }else{
+    if(city)s.money.player=Math.round(city.data.cash*100)
+    if(!command(s,id,rev))return
+   }
+   this.save()
+  }})
   if(s.release)return
   if(!this.open&&['idle','talk','accepted','waiting'].includes(s.phase))return
   switch(s.phase){

@@ -36,7 +36,7 @@ export function interrupt(s:State){
  }
  if(s.phase==='walking'){s.phase='pending';s.interrupted=true;s.revision++}
 }
-export function command(s:State,key:string,revision:number){
+export function command(s:State,key:string,revision:number,wallet?:{cents:number,pay:(cost:number)=>boolean}){
  if(revision!==s.revision)return false
  const p=pet(s),i=s.inventory
  if(key==='talk'&&s.phase==='idle'){
@@ -65,8 +65,10 @@ export function command(s:State,key:string,revision:number){
  }else if(key==='vet'&&s.phase==='held'&&s.identified){
   s.identified=false
   s.phase='transit';s.returnAt=s.time+12;p.handler='Mina';trust(s,6,4)
- }else if(key==='groceries'&&s.missed&&!s.repair&&s.money.player>=650){
-  s.money.player-=650;s.money.grocer+=650;i.groceries++;s.repair=true;s.repairFor=s.index
+ }else if(key==='groceries'&&s.missed&&!s.repair){
+  const cents=wallet?.cents??s.money.player,cost=650
+  if(!(cents>=cost)||wallet&&!wallet.pay(cost))return false
+  s.money.player=cents-cost;s.money.grocer+=cost;i.groceries++;s.repair=true;s.repairFor=s.index
   s.people.Jules.shopping=-1
  }else if(key==='water'&&s.phase==='returned'&&i.water){
   i.water--;p.water=true;s.phase='watered'
