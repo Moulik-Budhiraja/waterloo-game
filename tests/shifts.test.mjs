@@ -135,6 +135,44 @@ for(const [stage,end] of [['before break',1291],['meal',1320],['served',1320],['
   assert.equal(saved.cash,171)
   assert.ok(shiftPage(city,c).choices.has('Check tomorrow’s roster'))
  })
+function unpaidRelief(){
+ const f=setup(),{city,c,s,run}=f
+ s().misses=1
+ run('Offer to cover','Accept shift','Sign in','Ask for order','Ring up order')
+ assert.equal(city.data.people[c.customer].pickup.day,c.day)
+ c.minute=1079
+ assert.ok(shiftPage(city,c).choices.has('Work until 18:00'))
+ c.minute=1080
+ run('Take meal break')
+ assert.deepEqual([s().phase,s().minute,s().paid,city.data.cash],['meal',1110,0,99])
+ return f
+}
+for(const away of [true,false])test(`unpaid relief while ${away?'away':'busy'} survives reload and permits resuming after a prior miss`,()=>{
+ const {city,c,store}=unpaidRelief()
+ c.here=!away;c.busy=!away;c.minute=1111
+ syncShift(city,c)
+ const restored=new CityState(store),s=restored.data.employment
+ assert.deepEqual([s.phase,s.minute,s.misses,s.paid,s.receipts.length,restored.data.cash],['meal',1111,1,0,3,99])
+ shiftPage(restored,c).choices.get('Resume shift')()
+ assert.equal(s.phase,'meal')
+ c.here=true;c.busy=false;c.customer=9000000021
+ shiftPage(restored,c).choices.get('Resume shift')()
+ assert.deepEqual([s.phase,s.meal,s.misses,s.paid],['working',true,1,0])
+ assert.deepEqual([...shiftPage(restored,c).choices.keys()],['Ask for order'])
+ for(const label of ['Ask for order','Ring up order','Work until 22:00'])shiftPage(restored,c).choices.get(label)()
+ assert.equal(s.phase,'finished')
+ assert.equal(s.paid,209)
+ assert.deepEqual(s.receipts.slice(3).map(r=>r.minutes),[209])
+ assert.equal(restored.data.cash,161.70)
+})
+test('unpaid meal relief ends unfinished the next day without dismissal or wages',()=>{
+ const {city,c,store}=unpaidRelief()
+ c.here=false;c.day++;c.minute=660
+ syncShift(city,c)
+ const restored=new CityState(store),s=restored.data.employment
+ assert.deepEqual([s.phase,s.day,s.minute,s.misses,s.paid,s.receipts.length,restored.data.cash],['finished',c.day,660,1,0,3,99])
+ assert.ok(shiftPage(restored,c).choices.has('Check tomorrow’s roster'))
+})
 test('an attended 18:01 break runs a full half hour and only the remaining minutes are paid',()=>{
  const {city,c,s,run}=setup()
  run('Offer to cover','Accept shift','Sign in','Ask for order','Ring up order','Work until 18:00')

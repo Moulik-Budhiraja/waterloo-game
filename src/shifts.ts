@@ -84,8 +84,8 @@ export function syncShift(city:CityState,c:Workplace){
     return
   }
   // Leaving invalidates a pending ticket, not an already completed sale.
-  // Paid minutes distinguish a returning worker from an initial no-show.
-  if(c.day>s.day&&s.paid>0&&(paidBooking||s.phase==='working'||s.phase==='meal'))endUnfinished(s)
+  // Meal relief follows sign-in even when the first paid block was skipped.
+  if(c.day>s.day&&(s.phase==='meal'||paidBooking||s.phase==='working'&&s.paid>0))endUnfinished(s)
   if(s.phase==='working'&&(!c.here||c.busy)){
     s.ticket=undefined
     s.phase='booked'
@@ -96,7 +96,7 @@ export function syncShift(city:CityState,c:Workplace){
   const deadline=c.day>s.day||minute>=855
   const expiredOffer=deadline&&(s.phase==='vacancy'||s.phase==='offer')
   if(c.day>s.day||minute>s.minute||expiredOffer&&c.day===s.day&&minute===s.minute){
-    if((s.phase==='working'||s.phase==='meal'&&!s.paid)&&(c.day>s.day||!c.here||c.busy)){
+    if(s.phase==='working'&&(c.day>s.day||!c.here||c.busy)){
       s.ticket=undefined
       s.phase='booked'
       reply(s,fixed('shifts.response.attendance-interrupted-check-in-again'))
