@@ -297,7 +297,7 @@ function setup(ctx:Context){
   // Ui also offers numeric shortcuts by calling button.click(). An irreversible
   // operation accepts only the native click from pointer, keyboard or accessibility.
   window.addEventListener('click',e=>{
-    if(!point||!(e.target instanceof HTMLElement)||!panel?.contains(e.target)||!['start','cancel-job','attempt'].includes(e.target.dataset.control??''))return
+    if(!point||!(e.target instanceof HTMLElement)||!panel?.contains(e.target)||!['start','cancel-job','attempt','study'].includes(e.target.dataset.control??''))return
     if(!e.isTrusted||e.button!==0||!e.detail&&(e.altKey||e.metaKey||e.ctrlKey||e.shiftKey)){
       e.preventDefault();e.stopImmediatePropagation()
     }

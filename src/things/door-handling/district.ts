@@ -78,6 +78,13 @@ export class District {
     }
     if(m&&m.leaves.some(l=>w.providers.read(l.key)))return true
     if(m&&near(m,p)){
+      // The evacuation override drove the panels directly. Give the closer
+      // their actual angles once, so repeated lock updates cannot delay it.
+      if(m.live&&m.mode==='manual'&&m.forced===true&&forced!==true){
+        for(const leaf of m.leaves)leaf.rest()
+        const first=m.leaves[0]
+        this.active.get(m)?.sound.travel(false,m.at,(e,d)=>w.emit(e,first,d))
+      }
       m.forced=forced
       if(!m.live)this.enter(m)
       if(m.live)return true
@@ -291,14 +298,18 @@ export class District {
         }
         a.crossing.set(p.id,side)
       }
-      if(!old||!motor.power||m.mode==='manual'||p.eligible===false||motor.motion==='opening'||motor.motion==='waiting')continue
+      if(!old||!motor.power||m.mode==='manual'||p.eligible===false||motor.motion==='opening')continue
       const hit=approach(old,f,m.width)
       if(!hit||(this.decide(l,hit.side,p.id)?.locked??l.locked))continue
       const [x,z]=local(m.at.x,m.at.z,m.at.yaw,hit.u,hit.side*.08)
       if(Math.abs(w.ctx.physics.height(x,z)-m.at.y)>.30)continue
       const y=p.y+1
       if(w.solver.ray([p.x,y,p.z],[x,y,z],{actors:false,sensors:false,test:h=>h.owner!==owner})[0])continue
-      motor.command(false);w.emit('sensor',l,{actor:p.id,...hit})
+      // A restored waiting bank can still be partway open. Only a fully
+      // open bank should renew its hold instead of finishing the stroke.
+      const renew=motor.motion==='waiting'&&l.q===1
+      motor.command(l.q===1)
+      if(!renew)w.emit('sensor',l,{actor:p.id,...hit})
     }
     for(const id of a.crossing.keys())if(!current.has(id))a.crossing.delete(id)
     a.previous=current

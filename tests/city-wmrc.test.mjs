@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {MeshBasicMaterial} from 'three'
+import {Interiors} from '../src/interiors.ts'
 import {walk,floor,SimulatedRooms} from './routes.mjs'
 import {phys,where,plan,labels,site} from './world.mjs'
 import {actions,approaches,look,rowRoutes} from './activity.mjs'
@@ -178,6 +180,23 @@ test('the moving slide follows both bends, keeps a clear camera and dismounts fa
   assert.ok(!world.blocked(p.x,p.y+.12,p.z))
   const [x,z]=r.toRoom([p.x,p.z])
   near(x,93.28,.01);near(z,35.995,.01)
+})
+
+test('each arena unload disposes both private puck materials exactly once',()=>{
+  const rooms=new Interiors(phys,{...labels,material:()=>new MeshBasicMaterial(),
+    lights:{acquire:()=>({ready:Promise.resolve(),release(){}})}})
+  const disposed=[]
+  for(let visit=0;visit<3;visit++){
+    const r=rooms.load(main,1)
+    for(const name of ['Home puck','Visitors puck']){
+      const {material}=r.group.getObjectByName(name)
+      const i=disposed.push(0)-1
+      material.addEventListener('dispose',()=>disposed[i]++)
+    }
+    assert.deepEqual(disposed.slice(-2),[0,0])
+    rooms.unload(r)
+  }
+  assert.deepEqual(disposed,[1,1,1,1,1,1])
 })
 
 test('a straight slapshot scores, posts and misses rebound, and both nets update all four score faces',()=>{

@@ -565,7 +565,7 @@ export class SurfaceStage{
     if(role==='bound')this.handles.set(m,{hook,restore})
     else this.members.set(m,{role,level,restore})
     m.addEventListener('dispose',restore)
-    m.customProgramCacheKey=()=>(tracked.has(m)?key.call(m):base)+(enabled()?'-surface-2-local-2-'+family+
+    m.customProgramCacheKey=()=>(role==='bound'||tracked.has(m)?key.call(m):base)+(enabled()?'-surface-2-local-2-'+family+
       ((role==='fields'||role==='built')&&this.paving?'-'+this.paving.version:'')+
       (receiver(role)&&this.finish?'-'+this.finish.version:''):'')
     m.onBeforeCompile=hook

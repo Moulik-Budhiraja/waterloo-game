@@ -42,6 +42,20 @@ export function fixturePrograms(source){
       parameters.customProgramCacheKey = parameters.customProgramCacheKey.replace( '-circuit-cycle', '' );
     }
     $&`)
+  // r180 keeps one uniform table per material. A new binding can hit a
+  // cached program with the previous binding's uniforms, or none at all.
+  // Rebuild the table and let Three wire the lights without relinking.
+  replace('let program = programs.get( programCacheKey );',`
+    $&
+    if ( materialProperties.finishBinding !== material.finishBinding ) {
+      if ( program !== undefined ) {
+        parameters.uniforms = programCache.getUniforms( material );
+        material.onBeforeCompile( parameters, _this );
+        materialProperties.uniforms = parameters.uniforms;
+        materialProperties.currentProgram = undefined;
+      }
+      materialProperties.finishBinding = material.finishBinding;
+    }`)
   // Copy the lamp into the renderer's uniform after the standard material
   // has refreshed it. Each material keeps a separate set of uniforms.
   replace('materials.refreshMaterialUniforms( m_uniforms, material, _pixelRatio, _height, currentRenderState.state.transmissionRenderTarget[ camera.id ] );',`

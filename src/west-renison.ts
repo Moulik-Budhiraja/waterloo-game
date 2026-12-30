@@ -53,7 +53,7 @@ function stairs(r:Room){
   r.headroom=(x,z)=>above.some(p=>inRing(x,z,p))?r.h+3.19:headroom(x,z)
   r.elevator(-1.936,-17.464,-half,false,renLevels,'Academic Centre')
   if(n<3){
-    r.elevator(-33.145,-43.632,pi,false,[0,1,2],'English Language Institute')
+    r.elevator(-33.145,-43.632,pi,false,[0,1,2],'English Language Institute',1.41,0,{x:1.1})
     r.elevator(-39.864,3.217,pi,false,[0,1,2],'Luxton')
   }
   if(n<2)r.elevator(67.744,-1.203,0,false,[0,1],'East Side')

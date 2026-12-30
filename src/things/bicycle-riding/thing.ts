@@ -1,7 +1,7 @@
 import {BicycleFleet} from './fleet.ts'
 import type {Crowd} from '../../crowd.ts'
 import {recover,frameAt} from './road.ts'
-import {accepts,snapshot,restore} from './save.ts'
+import {accepts,groundedSave,snapshot,restore} from './save.ts'
 import {roll} from '../ground-material-behaviour/rolling.ts'
 import type {Patch} from './contact.ts'
 import type {Thing} from '../feature-modules/index.ts'
@@ -156,7 +156,7 @@ export default {
    new URLSearchParams(location.search).has('without-bicycle'))return {}
   c.groundMaterials=ctx.get('ground-material-behaviour')
   restore(c,ctx.saved)
-  let safe=snapshot(c)
+  const grounded=groundedSave(c)
   c.checkpoint=ctx.checkpoint
   ctx.sound.bicycle=()=>c.active===0?{car:c.p,speed:c.speed,sample:roll(c.bike.wheels,c.speed)}:undefined
   ctx.onCleanup(()=>{c.groundMaterials=undefined;c.checkpoint=()=>{};ctx.sound.bicycle=undefined})
@@ -205,6 +205,7 @@ export default {
    fleet.tick()
    if(c.bike.fallen)recover(c)
    else if(c.active===0&&c.rideInput){
+    grounded.beforeStep()
     const input=c.rideInput
     if(input.bicycle)fleet.player(id,c,input.bicycle,bicycle=>c.ride(1/120,{...input,bicycle}))
     else c.ride(1/120,input)
@@ -225,6 +226,6 @@ export default {
    }))
    ctx.onCleanup(()=>{probes.delete(c);c.people=people;c.landingBlocked=()=>false;c.bike.onSolve=undefined;c.bike.bench=false})
   }
-  return {save(){if(!c.bike.air)safe=snapshot(c);return safe},service:fleet}
+  return {save:grounded.save,service:fleet}
  }
 } satisfies Thing

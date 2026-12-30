@@ -42,9 +42,14 @@ export function settle(city:CityState,key:Model,version:number,id:number,buyer:n
   const apply=()=>{
     const event='device/'+key+'/'+version+'/'+id
     if(buyer!=='player'){
-      if(city.money&&!city.money.rival(buyer,id,sale.amount*100,event))return false
+      // The wallet checkpoints the offer and inbox with the seller's credit.
       sale.buyer=buyer
       message(a,ref('device-market.inbox.item-sold-to-another-buyer',{item:verbatim(item.name)}))
+      if(city.money&&!city.money.rival(buyer,id,sale.amount*100,event)){
+        delete sale.buyer
+        a.inbox.shift()
+        return false
+      }
       city.save()
       return true
     }

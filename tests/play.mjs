@@ -135,7 +135,7 @@ async function approachLift(page){
     const bank=r.level===1?1.617:1.435
     return {ref:r.l.b.ref,arrival:Math.hypot(Math.min(Math.abs(x+4.601),Math.abs(x+3.011)),z-.654),
       aisle:x> -4?r.world(-4.601,.654):null,turn:r.world(-4.601,bank+.547),
-      stand:r.world(-5.078,bank+.547),plate:r.world(-5.578,bank+.357)}
+      stand:r.world(-5.078,bank+.547),plate:r.world(-5.475,bank+.357)}
   })
   assert.equal(route.ref,'LIB')
   assert.ok(route.arrival<.025,'Unexpected elevator arrival '+route.arrival)

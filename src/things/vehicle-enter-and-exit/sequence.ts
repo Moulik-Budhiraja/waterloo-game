@@ -3,7 +3,7 @@ import type {occupancy} from '../vehicle-framework/occupancy.ts'
 type Seats=ReturnType<typeof occupancy>
 type Move=NonNullable<ReturnType<Seats['reserve']>>
 export type Event='reserved'|'tread'|'grip'|'open'|'wide'|'rattle'|'contact'|'inside'|'closed'|'miss'|'cancelled'|'finished'
-export function sequence(seats:Seats,move:Move,locked:boolean,clear:()=>boolean,effect:(commit:()=>boolean)=>boolean,emit:(event:Event,time:number)=>void,steps=0){
+export function sequence(seats:Seats,move:Move,locked:boolean,clear:(final?:boolean)=>boolean,effect:(commit:()=>boolean)=>boolean,emit:(event:Event,time:number)=>void,steps=0){
   const extra=.24*steps
   if(!clear())return
   const held=locked?null:seats.reserve(move,clear)
@@ -32,7 +32,7 @@ export function sequence(seats:Seats,move:Move,locked:boolean,clear:()=>boolean,
         const [at,event]=markers.shift()!
         time=at
         if(event==='contact'){
-          if(!held||!clear()||!effect(()=>seats.commit(held,authorize))){cancel();return}
+          if(!held||!clear(true)||!effect(()=>seats.commit(held,authorize))){cancel();return}
           committed=true
         }
         emit(event,at)

@@ -32,7 +32,7 @@ export function quantum(r:Room){
     }
   })
   if(n<5)r.elevator(-16.812,-25.441,-half,true,[0,1,2,3,4],'IQC',.669)
-  r.elevator(33.953,17.402,pi,false,qStops,'Nanotechnology',.941)
+  r.elevator(33.953,17.402,pi,false,qStops,'Nanotechnology',.941,0,{depth:.56})
   quantumSteps(r)
   if(n<=1)seminar(r)
   if(n===1||n===2)curved(r,n===2)

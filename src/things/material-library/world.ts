@@ -163,6 +163,13 @@ function special(shader:Parameters<Material['onBeforeCompile']>[0],kind:Kind){
 export class WorldFinishes{
  private members=new Set<Pick<Material,'needsUpdate'>>()
  private enabled=false
+ private redraws=new Set<()=>void>()
+ // A saved view taken without textures only needs the next successful load.
+ redrawWhenReady(redraw:()=>void){
+  if(this.enabled)return
+  this.redraws.add(redraw)
+  return ()=>{this.redraws.delete(redraw)}
+ }
  get count(){return this.enabled?this.members.size:0}
  private base={value:null as Texture|null}
  private detail={value:null as Texture|null}
@@ -182,6 +189,10 @@ export class WorldFinishes{
   if(this.enabled===on)return
   this.enabled=on
   for(const m of this.members)m.needsUpdate=true
+  if(on){
+   for(const redraw of this.redraws)redraw()
+   this.redraws.clear()
+  }
  }
  // Both sides of a pane share one finish. Refresh the shader on each
  // pass and keep the binding live until its last pass is disposed.

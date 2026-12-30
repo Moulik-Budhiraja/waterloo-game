@@ -49,7 +49,7 @@ export function decorate(mesh:Mesh,materials:Parameters<typeof bind>[2],id:strin
  m.side=DoubleSide
  mesh.castShadow=mesh.receiveShadow=true
  const binding=bind(mesh as Parameters<typeof bind>[0],{owner:id,part:'cloth',family:'fabric',wear,roughness:.89},materials)
- const compile=m.onBeforeCompile,key=m.customProgramCacheKey()
+ const compile=m.onBeforeCompile,key=m.customProgramCacheKey
  const uniforms={accent:{value:new Color()},design:{value:0},repeatScale:{value:1},phase:{value:new Vector2(...phase)},
   cutSize:{value:new Vector2(size[0],size[2])},hem:{value:hem}}
  function set(index:number){
@@ -61,7 +61,7 @@ export function decorate(mesh:Mesh,materials:Parameters<typeof bind>[2],id:strin
   uniforms.repeatScale.value=p?.scale??1
  }
  set(index)
- m.customProgramCacheKey=()=>key+'-woven'
+ m.customProgramCacheKey=()=>key.call(m)+'-woven'
  m.onBeforeCompile=(shader,renderer)=>{
   compile.call(m,shader,renderer)
   Object.assign(shader.uniforms,uniforms)

@@ -115,7 +115,9 @@ function shafts(r:Room){
       m.box(side*1.273,h*.5,0,.18,h,2.895,0xa4a8a8,STEEL)
       m.box(side*1.148,.867,0,.051,.048,2.127,0x605f5c,STEEL)
       r.block(x+side*1.273,z,.18,2.91,0,h)
-      callButtons(r,origin,x,z+side*1.376,side>0?0:pi,.9,.14,[1.101,1.251],.074,.074)
+      // The rear jamb backs onto the Physics boundary. Put its controls
+      // inside the car, facing the same way as the front hall panel.
+      const button=side<0&&n===1?.8:.9
       m.frame(0,0,side*1.376,side>0?0:pi,()=>{
         m.box(0,(h+2.318)*.5,0,2.612,h-2.318,.208,0xbcb6a6,STONE)
         for(const sign of [-1,1]){
@@ -124,10 +126,12 @@ function shafts(r:Room){
           r.block(x+.996*sign,z+side*1.376,.713,.177,0,h)
         }
         m.box(0,.023,0,1.316,.043,.208,0x70716d,STEEL)
-        m.box(.9,1.178,.103,.193,.418,.047,ink)
-        for(const k of [-1,1])m.box(.9,1.176+k*.075,.131,.074,.074,.018,k===1?0xffda68:ivory,LIGHT)
+        m.box(-side*button,1.178,-side*.103,.193,.418,.047,ink)
+        for(const k of [-1,1])m.box(-side*button,1.176+k*.075,-side*.131,.074,.074,.018,k===1?0xffda68:ivory,LIGHT)
         r.label(String(n),0,2.535,.122,.502,.241,0,ink,0xffce43)
       })
+      // Register after the jamb so the hand sweep can identify its supporting barrier.
+      callButtons(r,origin,x,z+side*1.376,pi,button,.14,[1.101,1.251],.074,.074)
     }
   })
 }

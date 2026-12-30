@@ -379,11 +379,16 @@ export class Falls {
     const {rig}=a,h=rig.h,site=f.site!,low=f.phase==='low'
     const move=low||f.phase==='expand'
     const next=site.p.clone().addScaledVector(site.velocity,dt)
-    if(move)next.addScaledVector(this.motion,dt)
     const approved=(floor:NonNullable<ReturnType<typeof ground>>,folded:boolean)=>a.resident||
       this.service.movement?.approveRise(f.token.id,site.p.toArray(),floor.p.toArray(),floor.normal.toArray(),folded)!==false
-    const candidate=ground(this.service,next)
-    const floor=candidate&&approved(candidate,low)?candidate:undefined
+    const support=(at:V)=>{
+      const candidate=ground(this.service,at)
+      return candidate&&approved(candidate,low)?candidate:undefined
+    }
+    // A rejected stride need not interrupt the rise. Recheck the current
+    // foothold with platform motion alone before declaring support lost.
+    const stepping=move&&this.motion.lengthSq()>0
+    const floor=stepping?support(next.clone().addScaledVector(this.motion,dt))??support(next):support(next)
     if(floor&&(!move||clear(this.service,site.p,floor.p,low?.58:1.74)))Object.assign(site,floor)
     f.elapsed+=dt
     if(low&&!floor&&!ground(this.service,site.p)){

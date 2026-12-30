@@ -77,7 +77,7 @@ function* grille(r:Room){
 }
 
 function bridgeLift(r:Room){
-  r.elevator(107.303,105.784,-half,false,[2,3,4],'E5 bridge',.872)
+  r.elevator(107.303,105.784,-half,false,[2,3,4],'E5 bridge',.872,0,r.level===2?{x:.924,depth:.19}:undefined)
 }
 
 // The fourth plan contains an enclosed stair and lift tower southeast of

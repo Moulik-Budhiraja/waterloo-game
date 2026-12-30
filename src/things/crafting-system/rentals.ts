@@ -49,7 +49,8 @@ export function createRentals(money:Money,instant:()=>number){
       const opened=money.open({producer:key('crafting-escrow',rental.owner),serial:1,actor:'world',reason:'station deposits',place:id,instant:instant(),id:to,cents:0})
       if(opened.status!=='committed')return {status:opened.status}
     }
-    const from=purse(actor,'cash'),into=purse(rental.owner,'escrow')
+    const from=purse(actor,'cash'),accounts=money.wallet(rental.owner)
+    const into=typeof accounts==='string'?undefined:accounts.find(p=>p.id===to)
     if(!from||!into)return {status:'missing'}
     const r=money.transfer({producer:deposits(actor),serial,actor,reason:'station deposit',place:id,instant:instant(),escrow:to,
       legs:[{id:from.id,cents:-cents,revision:from.revision},{id:to,cents,revision:into.revision}]})

@@ -1,6 +1,7 @@
 import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
 import {alias,cents,label,original,remember,type History,verbatim} from './things/localized-text-system/city.ts'
-import {recover} from './things/economy/city.ts'
+import {recover,paymentCheck} from './things/economy/city.ts'
+import {groceryDebits} from './care.ts'
 import {box,issue,steward,type Stock} from './supply.ts'
 import {account,message,type Account} from './device-market.ts'
 import {Custody,validReceipt,type Receipt} from './custody.ts'
@@ -20,7 +21,7 @@ export function unopenedOrder(item?:Item):item is Item{
 }
 export type Memory={riceOrder?:number,pickup?:{day:number,product:string},trust:number,met:boolean,hits:number,relayed?:boolean,lunchReceived?:Product}
 export type IncidentReceipt={participants?:Record<number,string>,id:string,description:string,fine:number,witnesses:number[],victim?:number}
-export type Save=History & {paymentSequence?:number,property?:import("./things/inventory-and-ownership/city.ts").Book,phoneAccount?:import('./things/phone-network-and-numbers/account.ts').Ledger,phoneReceipts?:PhoneReceipt[],incidents?:IncidentReceipt[],residentSerial?:number,clockTransaction?:number,supply?:Stock,learning?:import('./learning.ts').Term,picnic?:import('./picnic.ts').Picnic,lester?:import('./repairs.ts').Incident,health?:import('./recovery.ts').Episode,employment?:import("./shifts.ts").Roster,devices?:Account,custody?:Receipt,pendingReturn?:Receipt,serial?:number,busDuty?:import("./duty.ts").State,fleet?:import("./fleet.ts").State,transitPass?:{owner:string,valid:boolean},cash:number,jobs:number,owed:number,reports:number,people:Record<number,Memory>,work?:Order,item?:Item,keys:string[],taken:string[]}
+export type Save=History & {groceryReceipt?:string,paymentSequence?:number,property?:import("./things/inventory-and-ownership/city.ts").Book,phoneAccount?:import('./things/phone-network-and-numbers/account.ts').Ledger,phoneReceipts?:PhoneReceipt[],incidents?:IncidentReceipt[],residentSerial?:number,clockTransaction?:number,supply?:Stock,learning?:import('./learning.ts').Term,picnic?:import('./picnic.ts').Picnic,lester?:import('./repairs.ts').Incident,health?:import('./recovery.ts').Episode,employment?:import("./shifts.ts").Roster,devices?:Account,custody?:Receipt,pendingReturn?:Receipt,serial?:number,busDuty?:import("./duty.ts").State,fleet?:import("./fleet.ts").State,transitPass?:{owner:string,valid:boolean},cash:number,jobs:number,owed:number,reports:number,people:Record<number,Memory>,work?:Order,item?:Item,keys:string[],taken:string[]}
 export function firstName(id:number){
   if(id===steward)return 'Lin'
   const staff:Record<number,string>={9000000054:'Jas',9000000026:'Lee',9000000001:'Shift lead',9000000018:'Ira',9000000021:'Nell'}
@@ -33,15 +34,19 @@ export const key='waterloo.city.1'
 export class CityState {
   food?:import('./things/food-and-drink-items/journal.ts').CityFood
   money?:import("./things/economy/city.ts").CityMoney
+  legacyCashPayment?:(party:string,reason:string,cost:number,opening:number)=>boolean
   invalidWallet=false
   property?:import("./things/inventory-and-ownership/city.ts").Binding
   custody=new Custody(this)
   data:Save={cash:45,jobs:0,history:[],people:{},keys:[],taken:[],reports:0,owed:0}
   private store?:Pick<Storage,'getItem'|'setItem'>
+  private grocerPaidSince=paymentCheck('grocer')
+  private lastCity?:{text:string|null,sequence?:number}
   constructor(store?:Pick<Storage,'getItem'|'setItem'>){
     try{
       this.store=store??globalThis.localStorage
       const raw=this.store?.getItem(key)
+      this.lastCity={text:raw??null}
       const text=!store&&this.store?recover(this.store,raw??null):raw
       if(text!==null&&text!==undefined){
         this.invalidWallet=true
@@ -80,18 +85,67 @@ export class CityState {
     if(this.property)return this.property.save(()=>this.persist())
     return this.persist()
   }
+  // Care can still be byte-for-byte current after a different tab paid.
+  // Include the wallet mirror in case its city write was lost too.
+  groceryPaymentCurrent(){
+    if(!this.store)return true
+    const raw=this.store.getItem(key)??null
+    // Cash-only purchases can predate receipts. Compare with the last
+    // read or successful write, since this tab can have unsaved expenses.
+    if(!this.money)return raw===this.lastCity?.text
+    const text=recover(this.store,raw)
+    if(!text)return true
+    const saved:Save=JSON.parse(text)
+    if((saved.paymentSequence??0)>(this.data.paymentSequence??0))return false
+    return !saved.groceryReceipt||saved.groceryReceipt===this.data.groceryReceipt||
+      !!this.money?.charged(saved.groceryReceipt)
+  }
+  // A stale tab may keep playing after unrelated spending. Only a new
+  // grocery purchase needs the saved promise and its cash receipt kept intact.
+  otherTabPaidGroceries(){
+    if(!this.store)return false
+    if(this.money)return this.grocerPaidSince(this.store,this.data.paymentSequence??0)
+    const raw=this.store.getItem(key)
+    if(!raw||raw===this.lastCity?.text)return false
+    const saved:Save=JSON.parse(raw)
+    if(saved.groceryReceipt)return saved.groceryReceipt!==this.data.groceryReceipt
+    return groceryDebits(saved)>groceryDebits(this.data)
+  }
   private persist(){
     this.residents?.flush()
     if(this.invalidWallet||!this.canSave()||!this.store||this.money&&!this.money.flush())return false
-    try{this.store.setItem(key,JSON.stringify(this.data));return true}catch{return false}
+    try{
+      // A cached durable wallet may not have observed another tab's payment yet.
+      if(this.money){
+        const raw=this.store.getItem(key)
+        const sequence=this.lastCity?.sequence!==undefined&&raw===this.lastCity.text?this.lastCity.sequence:
+          raw===null?0:JSON.parse(raw)?.paymentSequence??0
+        if(sequence>(this.data.paymentSequence??0))return false
+      }else if(this.otherTabPaidGroceries())return false
+      const text=JSON.stringify(this.data)
+      this.store.setItem(key,text)
+      this.lastCity={text,sequence:this.data.paymentSequence??0}
+      return true
+    }catch{return false}
   }
-  record(field:string|Reference,amount=0,party?:string,event?:string,opening?:number){
+  record(field:string|Reference,amount=0,party?:string,event?:string,opening?:number,afterPost?:()=>void,separateSave=false){
     const d=this.data,message=alias(field)
-    if(this.money){if(amount&&!this.money.post(message,Math.round(amount*100),party,event,opening))return false}
-    else d.cash=Number.isInteger(amount)?d.cash+amount:(Math.round(d.cash*100)+Math.round(amount*100))/100
     const line=message+(amount?'  '+(amount>0?'+':'−')+'$'+Math.abs(amount):'')
-    remember(d,line,typeof field==='string'?original(field):field,cents(amount))
-    this.save()
+    const add=()=>remember(d,line,typeof field==='string'?original(field):field,cents(amount))
+    // When the reward saves separately the first wallet checkpoint must
+    // already include its history. Without a ledger the city owns the debit.
+    const prior=separateSave?{history:d.history,historyText:d.historyText}:undefined
+    if(prior){d.history=d.history.slice();add()}
+    const balance=d.cash
+    if(this.money){
+      if(amount&&!this.money.post(message,Math.round(amount*100),party,event,opening,separateSave)){
+        if(prior)Object.assign(d,prior)
+        return false
+      }
+    }else d.cash=Number.isInteger(amount)?balance+amount:(Math.round(balance*100)+Math.round(amount*100))/100
+    if(!prior)add()
+    afterPost?.()
+    if(!this.save()&&prior&&!this.money){Object.assign(d,prior);d.cash=balance;return false}
     return true
   }
   remember(id:number){
@@ -161,10 +215,12 @@ export class CityState {
     if(this.food&&!item.exchange)return this.food.give(id,apply)
     return this.property?this.property.give(id,apply):apply()
   }
-  handoff(id:number){
+  handoff(id:number,onPayoutRefused?:()=>void){
     if(this.data.custody)return false
     const d=this.data,w=d.work
-    if(!w||this.remember(id).trust<0)return false
+    if(!w)return false
+    const hadCustomer=id in d.people,customer=this.remember(id)
+    if(customer.trust<0)return false
     if(!w.collected&&w.from?.id===id){
       w.collected=true
       w.stamp=true
@@ -172,26 +228,49 @@ export class CityState {
       return true
     }
     if(!w.collected||w.customer.id!==id)return false
+    let payoutRefused=false
     const apply=()=>{
+      // The economy snapshots the completed delivery during post, before the city save.
+      const {item,jobs,devices}=d,hadDevices='devices' in d
+      const prior={...customer},hadSender=w.from&&w.from.id in d.people
+      const sender=w.from&&this.remember(w.from.id),previous=sender&&{...sender}
       let pay=w.fee
       if(w.kind==='lunch'){
-        const item=d.item
-        if(this.remember(id).lunchReceived||!unopenedOrder(item))return false
-        this.remember(id).lunchReceived=item.type
+        if(customer.lunchReceived||!unopenedOrder(item))return false
+        customer.lunchReceived=item.type
         pay+=prices[item.type]
         delete d.item
       }
-      if(w.from)this.remember(w.from.id).relayed=true
+      if(sender)sender.relayed=true
       delete d.work
       d.jobs++
-      this.remember(id).trust++
-      this.residents?.line(id,"handoff")
-      message(account(this),ref('city-state.inbox.name-paid-amount',{name:verbatim(firstName(id)),amount:Math.round((pay)*100)}))
-      this.record(ref('wallet.history.paid',{name:literal(firstName(id))}),pay,'customer/'+id,w.serial?'order/'+w.serial:undefined)
-      return true
+      customer.trust++
+      const phone=account(this)
+      message(phone,ref('city-state.inbox.name-paid-amount',{name:verbatim(firstName(id)),amount:Math.round((pay)*100)}))
+      if(this.record(ref('wallet.history.paid',{name:literal(firstName(id))}),pay,'customer/'+id,w.serial?'order/'+w.serial:undefined,
+        undefined,()=>this.residents?.line(id,"handoff")))return true
+
+      phone.inbox.shift()
+      if(hadDevices)d.devices=devices
+      else delete d.devices
+      d.work=w;d.jobs=jobs
+      if(w.kind==='lunch')d.item=item
+      customer.trust=prior.trust
+      if('lunchReceived' in prior)customer.lunchReceived=prior.lunchReceived
+      else delete customer.lunchReceived
+      if(!hadCustomer)delete d.people[id]
+      if(w.from&&sender&&previous){
+        if('relayed' in previous)sender.relayed=previous.relayed
+        else delete sender.relayed
+        if(!hadSender)delete d.people[w.from.id]
+      }
+      payoutRefused=true
+      return false
     }
-    if(w.kind==='lunch'&&this.food&&!d.item?.exchange)return this.food.give(id,apply)
-    return w.kind==='lunch'&&this.property?this.property.give(id,apply):apply()
+    const delivered=w.kind==='lunch'&&this.food&&!d.item?.exchange?this.food.give(id,apply):
+      w.kind==='lunch'&&this.property?this.property.give(id,apply):apply()
+    if(payoutRefused)onPayoutRefused?.()
+    return delivered
   }
   incident(description:string,fine:number,witnesses:number[],victim?:number){
     const d=this.data
@@ -215,9 +294,15 @@ export class CityState {
   repay(){
     const d=this.data,paid=Math.min(d.cash,d.owed)
     if(!paid)return
-    if(this.money){if(!this.money.repay())return}
-    else d.owed-=paid
-    if(!d.owed)d.reports=0
+    if(this.money){
+      // The wallet checkpoints the city before repay returns.
+      const reports=d.reports
+      if(paid===d.owed)d.reports=0
+      if(!this.money.repay()){d.reports=reports;return}
+    }else{
+      d.owed-=paid
+      if(!d.owed)d.reports=0
+    }
     if(this.money){remember(d,'Restitution  −$'+paid,label('wallet.history.return'),-cents(paid));this.save()}
     else this.record(label('wallet.history.return'),-paid)
   }

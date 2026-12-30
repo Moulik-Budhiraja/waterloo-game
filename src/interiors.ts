@@ -329,7 +329,13 @@ export class Interiors {
     if(!otherSide&&this.active.level===level)return
     const room=this.load('owner' in side?side.owner:this.active.l,level)
     this.enter(room)
-    const dest=room.elevators.find(l=>l.name===from.name)
+    // Distinct banks can share a display name across floors.
+    let dest:typeof room.lift,nearest=Infinity
+    for(const lift of room.elevators){
+      if(lift.name!==from.name)continue
+      const distance=Math.hypot(lift.x-from.x,lift.z-from.z)
+      if(distance<nearest){dest=lift;nearest=distance}
+    }
     if(!dest)throw Error('Missing return elevator')
     const {x,z,angle}=dest
     const [u,v]=local(x,z,angle,0,1.59)

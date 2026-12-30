@@ -99,12 +99,12 @@ export function stage(ctx:Host,open:()=>Promise<ReturnType<typeof HomeStorage>>)
    const h=bind(obj,descriptor,ref)
    // The Blender face chart is already in metres. Preserve each independent
    // board's grain direction within the shared material draw.
-   const compile=m.onBeforeCompile
+   const compile=m.onBeforeCompile,cache=m.customProgramCacheKey
    m.onBeforeCompile=(shader,gl)=>{
     compile.call(m,shader,gl)
     shader.vertexShader=shader.vertexShader.replace(/mlRest=vec3\(dot\(coord,[^;]+;/,'mlRest=vec3(uv,0.);')
    }
-   m.customProgramCacheKey=()=>family+'-metric'
+   m.customProgramCacheKey=()=>cache.call(m)+'-'+family+'-metric'
    const {position,uv}=obj.geometry.attributes,index=obj.geometry.index!
    let error=0
    for(let i=0;i<index.count;i++){

@@ -15,8 +15,11 @@ export class Calls {
   if(!vehicle||!owner||!stops.length||stops.some(p=>!p.support||!point(p).every(Number.isFinite)))throw Error('Invalid calls')
   this.stops=structuredClone(stops)
  }
- current(){return {owner:this.owner,revision:this.revision,vehicle:this.vehicle,index:this.index,boarded:this.boarded,
-  last:this.stops[this.index-1],next:this.stops[this.index],failed:this.failed,done:this.index===this.stops.length}}
+ current(){
+  const last=this.stops[this.index-1],next=this.stops[this.index]
+  return {owner:this.owner,revision:this.revision,vehicle:this.vehicle,index:this.index,boarded:this.boarded,
+   last:last&&{...last},next:next&&{...next},failed:this.failed,done:this.index===this.stops.length}
+ }
  handoff(owner:string,revision:number){
   if(!owner||revision!==this.revision||this.failed)return false
   this.revision++;this.owner=owner;return true

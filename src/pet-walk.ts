@@ -1,3 +1,4 @@
+import {localProgress} from './local-progress.ts'
 import {label as words} from './things/localized-text-system/city.ts'
 import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
 import {fixed,english} from './things/localized-text-system/screen.ts'
@@ -9,7 +10,7 @@ import type {Crowd} from './crowd.ts'
 import type {Walker} from './physics.ts'
 import {Vector3,Quaternion} from 'three'
 import {local,smooth,wrap,type Ring} from './geo.ts'
-import {dogs,fasten,household,advance,command,interrupt,pet,profile,listed,meeting} from './care.ts'
+import {dogs,fasten,household,advance,command,interrupt,pet,profile,listed,meeting,groceryCost,groceryHistory,groceryDebits,groceryReceipt,needsGroceries,type State} from './care.ts'
 
 // Aim both segments at a common grip. Rotate the bones without scaling
 // either arm, and leave the ordinary gait in control outside the exchange.
@@ -62,14 +63,51 @@ export function courtWalk():Stroll{
 }
 
 const key='oak.care.1'
+function readCare(value:unknown){
+ // The first oak.care.1 records predate the spare lead fitting animation.
+ const defaults=household(),raw=value as typeof defaults
+ if(!Number.isSafeInteger(raw?.index)||!raw.pets||!raw.phase)return
+ const s={...defaults,...raw}
+ if(!s.money||typeof s.money!=='object'||Array.isArray(s.money))return
+ s.money={...defaults.money,...s.money}
+ if(!s.inventory||typeof s.inventory!=='object'||Array.isArray(s.inventory))return
+ s.inventory={...defaults.inventory,...s.inventory}
+ if(!dogs[s.index]||!Number.isSafeInteger(s.revision)||
+    !['taking','finishing','exercise','hungry','idle','talk','accepted','waiting','walking','pending',
+      'covered','missing','held','transit','secured','returned','watered','closed'].includes(s.phase)||
+    !Array.isArray(s.pets)||s.pets.length!==dogs.length||
+    !s.pets.every(p=>typeof p?.handler==='string'&&typeof p.owner==='string'&&Number.isFinite(p.trust)&&
+      Number.isFinite(p.left)&&['due','Jules'].includes(p.meal))||
+    ![s.time,s.t,s.mina,s.started,s.reach,s.release,s.fit,s.lost,s.calm,s.heldAt,s.returnAt,
+      s.people?.Mina?.trust,s.people?.Mina?.study,s.people?.Jules?.shopping,s.people?.Jules?.meal,s.money?.grocer].every(Number.isFinite)||
+    !Number.isSafeInteger(s.repairFor)||!dogs[s.repairFor]||
+    !Object.values(s.inventory).every(n=>Number.isSafeInteger(n)&&n>=0&&n<=dogs.length)||
+    s.end!==undefined&&(!Array.isArray(s.end)||s.end.length!==3||!s.end.every(Number.isFinite)))return
+ return s
+}
+function paidGroceries(city:import('./city-state.ts').CityState,s:State,receipt=groceryReceipt(s,city.money?.paymentAttempt)){
+ const d=city.data
+ if(city.money?.charged(receipt)||d.groceryReceipt===receipt)return true
+ if(d.groceryReceipt||s.money.grocer!==s.inventory.groceries*groceryCost)return false
+ if(city.legacyCashPayment&&d.paymentSequence!==undefined)
+  return city.legacyCashPayment('grocer',english(words(groceryHistory)),groceryCost,s.money.grocer)
+ return groceryDebits(d)>s.inventory.groceries
+}
+// The first ledger transaction imports the old cash balance without its
+// transfers. Carry the verified purchase into that transaction's city mirror.
+function keepCashReceipt(city:import('./city-state.ts').CityState,s:State){
+ if(city.data.paymentSequence===undefined)city.data.groceryReceipt??=s.money.groceryReceipt
+}
 export class PetWalk{
- s=household()
+ private progress=localProgress(key,readCare)
+ s=this.progress.loaded??household()
  route=courtWalk()
  owner:Person
  loading=new Set<number>()
  slots:ReturnType<typeof dogSlot>[]=[]
  contact=false
  city?:import('./city-state.ts').CityState
+ notify?:(text:Reference)=>void
  headingBefore=0
  open=false
  lastSave=0
@@ -85,7 +123,6 @@ export class PetWalk{
   this.owner=new Person(crowd.models[2],12).resident(['care','Mina','Mina','student'])
   crowd.group.add(this.owner.group)
   this.owner.group.visible=false
-  try{const raw=localStorage.getItem(key);if(raw)Object.assign(this.s,JSON.parse(raw))}catch{}
   interrupt(this.s)
   // A crowd route can still coincide with this walk on other maps.
   const {path,span}=this.route
@@ -99,10 +136,84 @@ export class PetWalk{
   }
  }
  property?:()=>boolean
+ private warning?:string
+ private warn(conflict=this.progress.conflict){
+  const key=conflict?'pet-walk.notice.save-conflict':'pet-walk.notice.save-failed'
+  if(this.warning!==key&&this.notify){this.warning=key;this.notify(words(key))}
+ }
+ private current(action:'care'|'groceries'|'save'){
+  if(this.progress&&!this.progress.current()){
+   this.warn()
+   // Private browsing may deny reads entirely. Continue the story in
+   // memory, but never pay, write, or override a known conflict.
+   return action==='care'&&!this.progress.conflict
+  }
+  if(action==='groceries'){
+   try{
+    if(this.city?.groceryPaymentCurrent?.()===false){this.warn(true);return false}
+   }catch{this.warn(false);return false}
+  }
+  return true
+ }
+ private savedMiss(){
+  const raw=this.progress.raw
+  if(raw===null)return
+  try{
+   const saved=readCare(JSON.parse(raw))
+   if(saved&&needsGroceries(saved))return saved
+  }catch{ /* localProgress backs up a damaged slot before replacing it. */ }
+ }
+ private writeCare(reason:'save'|'payment'){
+  const {s,progress,city}=this,saved=this.savedMiss()
+  const same=saved&&saved.index===s.index&&saved.started===s.started&&needsGroceries(s)
+  if(reason==='payment'&&same)return true
+  // A different tab may have paid since the last recovery check. Protect
+  // the durable promise even if we advanced in memory while writes failed.
+  if(saved&&!same&&s.inventory.groceries===saved.inventory.groceries){
+   try{
+    if(city&&(paidGroceries(city,saved)||city.otherTabPaidGroceries?.())){
+     this.warn(true);return false
+    }
+   }catch{this.warn(false);return false}
+  }
+  if(reason==='payment'){
+   if(city?.money&&!city.money.flush())return false
+  }else this.property?.()
+  if(!progress.save(s)){
+   if(reason==='save')this.warn()
+   return false
+  }
+  this.warning=undefined
+  return true
+ }
+ private checkedWalk?:number
+ restoreGroceries(){return this.recoverGroceries()===true}
+ private recoverGroceries(){
+  const {s,city}=this
+  if(!city||!needsGroceries(s)||this.checkedWalk===s.index)return false
+  // Revalidate the wallet only when there is a purchase to deliver.
+  // Unrelated spending in another tab need not interrupt ordinary care.
+  const receipt=groceryReceipt(s,city.money?.paymentAttempt),paid=paidGroceries(city,s,receipt)
+  if(paid&&!this.current('groceries'))return 'blocked'
+  this.checkedWalk=s.index
+  const delivered=paid&&command(s,'groceries',s.revision,{
+   cents:Math.round(city.data.cash*100),paymentAttempt:()=>receipt,
+   charged:id=>id===receipt,pay:()=>false
+  })
+  if(delivered)keepCashReceipt(city,s)
+  return delivered
+ }
  save(){
-  if(this.city?.money&&!this.city.money.flush())return
-  this.property?.()
-  try{localStorage.setItem(key,JSON.stringify(this.s));this.lastSave=this.s.time}catch{}
+  const s=this.s
+  this.progress??=localProgress(key,readCare)
+  if(this.progress.raw===null&&s.phase==='idle'&&!s.revision)return
+  // Back off after a failed attempt too. A changed revision still saves immediately.
+  this.lastSave=s.time
+  if(!this.current('save'))return
+  if(this.city?.money&&!this.city.money.flush()){this.warn();return}
+  // Keep the recoverable walk intact when a different tab paid.
+  if(this.recoverGroceries()==='blocked')return
+  this.writeCare('save')
  }
  leave(){
   if(this.s.phase==='taking'){this.s.phase='waiting';this.s.reach=0;this.s.revision++}
@@ -132,13 +243,47 @@ export class PetWalk{
  permitted=()=>true
  private available(){return this.crowd.dogs?.available?.(profile(this.s).name)!==false}
  offer(p:Walker){
+  const option=this.choiceAt(p)
+  if(!option||option.pet==='call')return option
+  // Check the slot at activation, since another tab can save while a
+  // prompt is on screen. Include timers and positions, not just revision.
+  return {...option,perform:()=>{if(this.current(option.pet==='groceries'?'groceries':'care'))option.perform()}}
+ }
+ private choiceAt(p:Walker){
   if(!this.permitted()||!this.available())return
   const s=this.s,d=profile(s),home=this.visible(p,0),at=this.visible(p,s.t,true),rev=s.revision
-  const choice=(id:string,text:Reference)=>({text,label:english(text),pet:id,revision:rev,perform:()=>{if(!this.permitted()||!this.available())return;if(this.city)s.money.player=Math.round(this.city.data.cash*100)
-   if(command(s,id,rev)){
-    if(id==='groceries')this.city?.record(words('pet-walk.history.groceries-for-mina'),-6.50,'grocer',undefined,s.money.grocer-650)
-    this.save()
-   }}})
+  const choice=(id:string,text:Reference)=>({text,label:english(text),pet:id,revision:rev,perform:()=>{
+   if(!this.permitted()||!this.available())return
+   const city=this.city
+   if(id==='groceries'){
+    if(!city||s!==this.s||s.revision!==rev||s.phase!=='covered'||!needsGroceries(s))return
+    let attempted=false
+    if(!command(s,id,rev,{
+     cents:Math.round(city.data.cash*100),
+     paymentAttempt:city.money?.paymentAttempt,
+     charged:receipt=>paidGroceries(city,s,receipt),
+     pay:(cost,receipt)=>{
+      attempted=true
+      if(!this.writeCare('payment'))return false
+      const previous=city.data.groceryReceipt
+      city.data.groceryReceipt=receipt
+      if(city.record(words(groceryHistory),-cost/100,'grocer',receipt,s.money.grocer,undefined,true))return true
+      if(previous===undefined)delete city.data.groceryReceipt
+      else city.data.groceryReceipt=previous
+      return false
+     }
+    })){
+     if(attempted)this.notify?.(words('pet-walk.notice.grocery-payment-failed'))
+     else this.notify?.(words('pet-walk.notice.grocery-cash-short'))
+     return
+    }
+    keepCashReceipt(city,s)
+   }else{
+    if(city)s.money.player=Math.round(city.data.cash*100)
+    if(!command(s,id,rev))return
+   }
+   this.save()
+  }})
   if(s.release)return
   if(!this.open&&['idle','talk','accepted','waiting'].includes(s.phase))return
   switch(s.phase){
@@ -157,7 +302,7 @@ export class PetWalk{
     if(home&&s.time-s.lost>=120)return choice('intake',fixed('interaction.pet.intake'))
     break
    case 'held':if(home)return s.identified?choice('vet',fixed('interaction.pet.vet')):choice('address',listed(s)?fixed('interaction.pet.id'):fixed('interaction.pet.send'));break
-   case 'covered':if(home&&s.missed&&!s.repair)return choice('groceries',ref('interaction.pet.cover',{amount:650}));break
+   case 'covered':if(home&&needsGroceries(s))return choice('groceries',ref('interaction.pet.cover',{amount:groceryCost}));break
    case 'returned':if(home)return choice('water',fixed('interaction.pet.water'));break
    case 'watered':if(home)return choice('assign',ref('interaction.pet.ask',{time:Math.ceil(pet(s).left/60)}));break
    case 'exercise':case 'hungry':if(home&&pet(s).meal==='due')return choice('meal',ref('interaction.pet.feed',{name:literal(d.name)}));break
@@ -188,7 +333,7 @@ export class PetWalk{
     ref('pet.hud.bend',{...trust,distance:Math.round(Math.hypot(p.x-this.at(s.t).x,p.z-this.at(s.t).z))})
   if(s.phase==='walking'&&s.bag)return fixed('pet.hud.clean')
   if(s.phase==='walking')return ref('pet.hud.walk',{name,distance:Math.round(this.at(s.t).phase)})
-  if(s.phase==='covered')return ref(s.repair?'pet.hud.groceries':'pet.hud.studytime',trust)
+  if(s.phase==='covered')return ref(s.repair&&s.repairFor===s.index?'pet.hud.groceries':'pet.hud.studytime',trust)
   if(s.phase==='transit')return ref('pet.hud.return',{...trust,seconds:Math.ceil(s.returnAt-s.time)})
   if(s.phase==='secured')return ref('pet.hud.reunited',trust)
   if(s.phase==='returned'&&s.incident)return fixed('pet.hud.schedule')
@@ -197,6 +342,8 @@ export class PetWalk{
   return ref(phase[s.phase],trust)
  }
  step(dt:number,p:Walker,forward:number,minute:number){
+  // After a storage failure the periodic save owns the retry, not each frame.
+  if(!this.warning&&this.restoreGroceries())this.save()
   this.headingBefore=p.heading
   this.open=minute>=360&&minute<1380
   const s=this.s,phys=this.crowd.phys,rev=s.revision

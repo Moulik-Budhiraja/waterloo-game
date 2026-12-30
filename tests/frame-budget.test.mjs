@@ -809,6 +809,43 @@ test('staged lawn updates never draw partial patches or overwrite a newer arriva
   assert.deepEqual(data(mesh),data(fresh))
 })
 
+test('cancelling a paused terrain survey releases its grid and image exactly once',async t=>{
+  const frames=[],original=globalThis.requestAnimationFrame
+  globalThis.requestAnimationFrame=fn=>frames.push(fn)
+  t.after(()=>{
+    if(original)globalThis.requestAnimationFrame=original
+    else delete globalThis.requestAnimationFrame
+  })
+  let now=1,grids=0,images=0,started=0
+  t.mock.method(performance,'now',()=>now)
+  const ground=new Ground(new Int16Array(257*257).buffer)
+  const index=ground.surfaces=new Surfaces()
+  index.compileSteps=function*(g){
+    started++
+    g.addEventListener('dispose',()=>grids++)
+    now+=2
+    yield
+    assert.fail('a cancelled survey resumed')
+  }
+  const terrain=new Terrain({tiles:['0_0']},ground,{})
+  terrain.image=async()=>{
+    const image=new Texture()
+    image.addEventListener('dispose',()=>images++)
+    return image
+  }
+  const pending=terrain.load(0,0,true)
+  await Promise.resolve()
+  frames.shift()(now)
+  await Promise.resolve()
+  assert.deepEqual([started,grids,images],[1,0,0])
+  terrain.clear()
+  frames.shift()(now)
+  await pending
+  terrain.clear()
+  assert.deepEqual([grids,images],[1,1])
+  assert.equal(terrain.tiles.size+index.tiles.size+terrain.pending.size+frames.length,0)
+})
+
 test('streaming publishes one complete terrain mesh and matching contacts, and abandons retired work',async t=>{
   const frames=[]
   const original=globalThis.requestAnimationFrame

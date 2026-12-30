@@ -1,3 +1,4 @@
+import type {ActionPoint,Product} from '../../actions.ts'
 import {sources} from './coverage.ts'
 import {tables} from './tables.ts'
 import {Mesh,Vector3} from 'three'
@@ -12,6 +13,7 @@ import {Journal,interval,type CityFood} from './journal.ts'
 import {condition,edible,recipe,type Motion,type Snapshot} from './state.ts'
 import type {FoodItems} from './index.ts'
 import {bins} from './bins.ts'
+import {fixed} from '../localized-text-system/screen.ts'
 
 // Let an external motion owner use the same atomic city receipts and spent
 // packaging as the legacy projectile, without borrowing its one flight slot.
@@ -56,6 +58,7 @@ export function install(ctx:Context,service:FoodItems){
   publish:(u,dose)=>service.publish(u,dose)
  },ctx.saved as Snapshot)
  service.bind(journal)
+ journal.restoreCarry()
  motionOwners.set(city,journal)
  ctx.onCleanup(()=>motionOwners.delete(city))
  bins(ctx,journal)
@@ -114,21 +117,29 @@ export function install(ctx:Context,service:FoodItems){
   confirmed=data
   return data
  }
+ const exchange=(q?:ActionPoint)=>q?.renisonLunch&&life.takeawayOpen()&&life.returns.item==='renison-token'
+ const venue=(product:Product,q?:ActionPoint)=>q?{id:rooms.active?.l.b.id??0,level:rooms.active?.level??0,
+  product,xyz:[q.x,q.y,q.z]}:undefined
  const food:CityFood={
+  canTake(item,price,q){
+   if(exchange(q))return binding.canTake({...item,exchange:true})
+   const point=venue(item.type,q)
+   return !(point&&service.counters.bound(point))&&journal.canTake(item,price,point)
+  },
   order(item,price,apply,collect,q){
    // Renison's vessel still includes the entire payload in its 650 g
    // definition. Leave this exchange with its original issuer.
-   if(q?.renisonLunch&&life.takeawayOpen()&&life.returns.item==='renison-token'){
+   if(exchange(q)){
     item.exchange=true
     return binding.order(item,price,apply,false,collect)
    }
-   const room=rooms.active
-   const point=q?{id:room?.l.b.id??0,level:room?.level??0,product:item.type,xyz:[q.x,q.y,q.z]}:undefined
+   const point=venue(item.type,q)
    if(point&&service.counters.bound(point))return false
    const ok=journal.order(item,price,apply,collect,point)
    if(ok&&d.supply)state.outcome?.()
    return ok
   },
+  canReceive:n=>!city.meals.has(n)&&journal.canReceive(n,residents.resolve('city',n)??key('city',n)),
   offer(n,item){
    const id=current(),u=id&&journal.readUnit(id)
    return !!u&&edible(u)&&!item.stolen&&!item.refill&&item.left===u.left&&!city.meals.has(n)
@@ -145,10 +156,9 @@ export function install(ctx:Context,service:FoodItems){
   meal(n,dt,running){
    const id=received.get(n)
    if(!id)return
-   const before=journal.readUnit(id)
-   if(before&&edible(before))journal.eat(id,dt,running)
+   journal.eat(id,dt,running)
    const after=journal.readUnit(id)
-   if(!after?.left){received.delete(n);return {left:0,time:0,lines:0}}
+   if(!after?.left||after.recipient!==n){received.delete(n);return {left:0,time:0,lines:0}}
    return {left:after.left,time:edible(after)?interval(n)-(journal.remaining(id)??0):2,lines:after.lines}
   },
   stamp(){
@@ -178,6 +188,10 @@ export function install(ctx:Context,service:FoodItems){
     return !failed
    }
    if(!valid())return
+   if(left===1&&journal.needsContainerSpace(id,v.revision,residents.minute())){
+    city.notify(fixed('inventory.food.container-space'))
+    return
+   }
    return {valid,commit(){
     if(!valid()||p.elapsed-life.started<=1.48)return false
     return journal.bite(id,v.revision,'player',()=>{
