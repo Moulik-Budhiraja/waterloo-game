@@ -102,7 +102,9 @@ vec4 terrazzoAt(vec2 p){return texture(finishMaps,vec3(p,2.));}
 vec4 barkAt(vec2 p){return texture(finishMaps,vec3(p,3.));}
 uniform sampler2D stoneTex,brickTex,streetTex,skyTex,labelsTex,artTex;
 uniform float time;
+#ifndef NIGHT_LIGHTS
 uniform float junctionLens[198];
+#endif
 uniform float inside;
 #define REFLECT_SKY
 ${sampleSky}
@@ -902,6 +904,11 @@ const floorPatterns=`if(m==33.||m==34.){
   diffuseColor.rgb*=(.131+gravel*4.1)*(.755+.625*texture2D(stoneTex,vPoint.xz*.117).r);
 }`
 const signals=`if(m==144.) {
+  // The lit face already includes the controller's phase. Even an unused
+  // lookup can reserve the entire legacy array at link time on Metal.
+  #ifdef NIGHT_LIGHTS
+  float lit=faceLamp.a;
+  #else
   // Cached heads keep their legacy phase and a dedicated optional face slot.
   float tick=mod(time+p.x,66.);
   float lamp=tick<27.5?0.:tick<31.?1.:2.;
@@ -910,9 +917,6 @@ const signals=`if(m==144.) {
     float bound=junctionLens[int(floor(code*.25))-1];
     if(bound>=0.) lamp=bound;
   }
-  #ifdef NIGHT_LIGHTS
-  float lit=faceLamp.a;
-  #else
   float lit=1.-step(.4,abs(lamp-mod(code,4.)));
   #endif
   diffuseColor.rgb=mix(vec3(.042,.038,.035)+tint*.046,tint,lit);

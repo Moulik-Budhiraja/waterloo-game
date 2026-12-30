@@ -4,6 +4,26 @@ import {ShaderLib} from 'three'
 import {Graphics} from '../src/graphics.ts'
 import {bindMaterials,uniforms} from '../src/things/night-light-rendering/material.ts'
 
+test('lit signal faces leave the legacy phase array out of the indoor fragment uniform budget',()=>{
+  const gfx=new Graphics(),material=gfx.material(undefined,{uniforms:{}})
+  function source(){
+    const shader={...ShaderLib.lambert,uniforms:{}}
+    material.onBeforeCompile(shader)
+    return shader.fragmentShader
+  }
+  const legacy=source()
+  assert.doesNotMatch(legacy,/#define NIGHT_LIGHTS/)
+  assert.match(legacy,/#ifndef NIGHT_LIGHTS\s+uniform float junctionLens\[198\];\s+#endif/)
+  assert.match(legacy,/float bound=junctionLens\[int\(floor\(code\*\.25\)\)-1\];/)
+  bindMaterials(gfx.air,uniforms())
+  const lit=source()
+  assert.match(lit,/#define NIGHT_LIGHTS[\s\S]*#ifndef NIGHT_LIGHTS\s+uniform float junctionLens/)
+  assert.match(lit,/#ifdef NIGHT_LIGHTS\s+float lit=faceLamp.a;\s+#else[^#]*junctionLens\[[^#]*#endif/)
+  assert.equal(lit.match(/junctionLens\[/g)?.length,2)
+  bindMaterials(gfx.air)
+  assert.equal(source(),legacy)
+})
+
 test('every luminous finish shares a lookup with its original emitter and reach',()=>{
   const gfx=new Graphics(),material=gfx.material()
   const compile=()=>{
