@@ -136,12 +136,45 @@ test('a fallback removed during the lease stays gone and its replacement can ope
   assert.deepEqual(calls,['open','cancel','focus'])
 })
 
-import {centre,fitting} from '../src/things/settings-menu/display.ts'
+import {centre,displayOptions,fitting} from '../src/things/settings-menu/display.ts'
 import {envelope,player,tone} from '../src/things/settings-menu/tone.ts'
 import {levels} from '../src/things/audio-mix-and-priorities/menu.ts'
 import {Mix,factsOf} from '../src/things/audio-mix-and-priorities/index.ts'
 import {AudioService} from '../src/things/audio-system/index.ts'
 import {resolver} from '../src/things/localized-text-system/index.ts'
+
+test('fullscreen follows browser entry and Escape, retries refusal and ignores late rejection after leaving',async t=>{
+  const prior=Object.getOwnPropertyDescriptor(globalThis,'document'),undo=[],changes=[]
+  let request,refreshes=0
+  const root={requestFullscreen(){request=Promise.withResolvers();return request.promise}}
+  const doc=Object.assign(new EventTarget(),{documentElement:root,fullscreenEnabled:true,fullscreenElement:null,body:{classList:{toggle(){}}}})
+  globalThis.document=doc
+  t.after(()=>{
+    try{for(const fn of undo.reverse())fn()}
+    finally{if(prior)Object.defineProperty(globalThis,'document',prior);else delete globalThis.document}
+  })
+  const display=displayOptions(fn=>undo.push(fn)),full=display.options.find(o=>o.id==='settings-menu.full-screen')
+  const {source}=full,state=()=>[source.read(),full.note().key,refreshes]
+  display.bind(()=>refreshes++)
+  undo.push(source.subscribe(()=>changes.push(source.read())))
+  assert.equal(source.commit(true),'unchanged')
+  assert.deepEqual(state(),[false,'settings-menu.full.note',0])
+  request.reject(new Error('denied'));await Promise.resolve()
+  assert.deepEqual(state(),[false,'settings-menu.full.refused',1])
+  assert.equal(full.disabled(),undefined)
+  source.commit(true)
+  assert.deepEqual(state(),[false,'settings-menu.full.note',1])
+  request.resolve();await Promise.resolve()
+  assert.equal(source.read(),false);assert.deepEqual(changes,[])
+  doc.fullscreenElement=root;doc.dispatchEvent(new Event('fullscreenchange'))
+  assert.deepEqual(changes,[true])
+  doc.fullscreenElement=null;doc.dispatchEvent(new Event('fullscreenchange'))
+  assert.deepEqual(changes,[true,false])
+  source.commit(true);display.leave()
+  request.reject(new Error('late'));await Promise.resolve()
+  assert.deepEqual(state(),[false,'settings-menu.full.note',1])
+  assert.deepEqual(changes,[true,false])
+})
 
 test('the render scale stops at the device and the window copies the middle',()=>{
   assert.deepEqual([[1,9],[1.25,9],[1.5,9],[1.5,1.5],[1.5,1.49],[1.5,1.2],[1.5,.8]].map(a=>fitting(...a)),[1,1.25,1.5,1.5,1.25,1,1])
