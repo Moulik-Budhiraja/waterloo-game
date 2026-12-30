@@ -1,6 +1,6 @@
 import {validAttachment,type Attachment} from './consumers.ts'
 import {validOffer,validPlans,type Action,type Terms,type Plan,type Effect} from './plans.ts'
-import {channelKey,distinct,natural,text,validChannel,type Channel} from './channels.ts'
+import {channelKey,distinct,member,natural,text,validChannel,type Channel} from './channels.ts'
 import {due,factKey,validFact,type Opening} from './topics.ts'
 import {purposes,type Cursors,type Purpose} from './voice.ts'
 
@@ -12,7 +12,7 @@ export type Line=Leg&{id:number,from:string,body:string,intent:Intent,created:nu
   sent?:number,legs?:Leg[],topic?:number,language?:string,attachment?:Attachment,offer?:Terms,action?:Action,words?:{key:string,variant:number}}
 export type Receipt={event:string,producer:string,serial:number,key:string,revision:number,message:number}
 export type Turn={actor:string,message:number,due:number,opening?:number,start?:number,stage?:'reserved'|'typing'|'ready'}
-export type State={cursor:number,revision:number,lines:Line[],drafts:{actor:string,to:string,body:string}[],receipts:Receipt[],
+export type State={cursor:number,revision:number,lines:Line[],drafts:{actor:string,to:string,body:string,parent?:number}[],receipts:Receipt[],
   turns:Turn[],plans:Plan[],effects:Effect[],groups:Channel[],topics:Opening[],voices:Cursors}
 export const question=(l:Line)=>!!l.offer||l.action?.decision==='cancel'||['preference','location','collection','attendance','chore','shift','invite','handoff','offer'].includes(l.intent)
 export const legs=(l:Line)=>l.legs??[l]
@@ -26,6 +26,20 @@ export function recipient(l:Line,a:string){
     byEndpoint.set(l,index)
   }
   return index.get(a)
+}
+// An Answer belongs to one read question, not to the thread's general Text composer.
+export function draftQuestion(d:State,actor:string,to:string,parent:number,group?:Channel,at=d.cursor){
+  if(!natural(parent)||!parent)return
+  const l=d.lines[parent-1]
+  if(!l||!question(l)||l.offer||l.action?.decision==='cancel'||(l.legs?l.to:l.from)!==to)return
+  const x=recipient(l,actor)
+  if(x?.read===undefined||x.finished)return
+  if(l.legs&&(member(group,actor,at)?.interval!==x.interval||member(group,l.from,at)?.interval!==l.interval))return
+  if(l.topic!==undefined){
+    const o=d.topics[l.topic]
+    if(o.retired||o.fact.resolved||at>=o.fact.until)return
+  }
+  return l
 }
 export const pair=(a:string,b:string)=>JSON.stringify([a,b].sort())
 export const threadOf=(l:Line)=>l.legs?l.to:pair(l.from,l.to)
@@ -96,7 +110,8 @@ export function accepts(raw:unknown):raw is State{
       }else if(['answer','decline','clarify'].includes(l.intent))return false
     }
     for(const v of d.drafts){
-      const k=JSON.stringify([v.actor,v.to])
+      const k=JSON.stringify([v.actor,v.to,v.parent])
+      if(v.parent!==undefined&&!draftQuestion(d,v.actor,v.to,v.parent,channels.get(v.to)))return false
       if(![v.actor,v.to].every(text)||v.actor===v.to||typeof v.body!=='string'||drafts.has(k))return false
       drafts.add(k)
     }

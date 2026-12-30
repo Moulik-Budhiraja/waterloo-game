@@ -5,7 +5,7 @@ import type {Residents} from '../resident-model/index.ts'
 import type {Relationships} from '../relationships/index.ts'
 import type {PhoneNetwork} from '../phone-network-and-numbers/thing.ts'
 import {assigned,channelKey,distinct,member,natural,renew,text,validRoster,type Channel,type Roster} from './channels.ts'
-import {accepts,legs,pair,question,recipient,threadOf,type Intent,type Leg,type Line,type State,type Turn} from './state.ts'
+import {accepts,draftQuestion,legs,pair,question,recipient,threadOf,type Intent,type Leg,type Line,type State,type Turn} from './state.ts'
 import {answer,due,eligible,factKey,invitation,opening,priority,quarter,urgent,validFact,type AnswerFacts,type Topic} from './topics.ts'
 import {admitWords,compose,type Phrase} from './voice.ts'
 export {accepts,pair,channelKey}
@@ -122,7 +122,12 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     busy=true
     try{
       const result=fn()
-      if(changed){d.revision++;changed=false;checkpoint()}
+      if(changed){
+        // A reply, decline, topic expiry or roster change can retire the question.
+        // Temporary service loss alone must not discard an unsent answer.
+        d.drafts=d.drafts.filter(v=>v.parent===undefined||draftQuestion(d,v.actor,v.to,v.parent,channels.get(v.to)))
+        d.revision++;changed=false;checkpoint()
+      }
       for(const n of notices.splice(0)){
         const a=n.actor,l=d.lines[n.message-1]
         if(!auth(a))continue
@@ -741,20 +746,26 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
   function attendance(c:Stamp&Attendance){
     return transact('attendance',c,()=>agenda.attend(c,c.producer)?undefined:'invalid',()=>{agenda.settle(c);return c.plan})
   }
-  function replaceDraft(actor:string,to:string,body:string){
-    d.drafts=d.drafts.filter(x=>x.actor!==actor||x.to!==to)
-    d.drafts.push({actor,to,body})
+  function replaceDraft(actor:string,to:string,body:string,parent?:number){
+    d.drafts=d.drafts.filter(x=>x.actor!==actor||x.to!==to||x.parent!==parent)
+    d.drafts.push(parent===undefined?{actor,to,body}:{actor,to,body,parent})
+  }
+  function draftError(actor:string,to:string,parent:number|undefined,instant:number){
+    const l=parent===undefined?undefined:draftQuestion(d,actor,to,parent,channels.get(to),instant)
+    if(parent!==undefined&&(!l||!visible(l,actor)||l.topic!==undefined&&!current(l.topic)))return 'invalid' as const
+    if(!audience(to,actor,undefined,l).length)return 'unavailable' as const
   }
   // Local composer edits are snapshots, not replayable producer events.
-  function editDraft({actor,to,body,expected,instant}:{actor:string,to:string,body:string,expected:number,instant:number}):Result{
+  function editDraft({actor,to,body,parent,expected,instant}:{actor:string,to:string,body:string,parent?:number,expected:number,instant:number}):Result{
     if(disposed)return {status:'disposed'}
     if(busy||actor!==player||!auth(actor)||now()<d.cursor)return {status:'unavailable'}
     if(!text(to)||to===actor||typeof body!=='string'||!natural(instant)||!natural(d.revision+1))return {status:'invalid'}
     if(expected!==d.revision||instant!==now())return {status:'stale'}
-    if(!audience(to,actor).length)return {status:'unavailable'}
+    const error=draftError(actor,to,parent,instant)
+    if(error)return {status:error}
     return mutate(()=>{
       d.cursor=instant
-      replaceDraft(actor,to,body)
+      replaceDraft(actor,to,body,parent)
       changed=true;schedule()
       return {status:'committed'}
     })
@@ -770,13 +781,17 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     return transact(op,c,()=>{
       if(![a,b].every(text)||a===b||typeof body!=='string'||Object.keys(c).some(k=>!['actor','to','producer','event','serial','expected','instant','intent','body','parent','message','audience','offer','decision','plan','guest','attachment'].includes(k))||
         c.audience!==undefined&&(!group||!distinct(c.audience)||!c.audience.length||!['send','respond'].includes(op))||
-        c.parent!==undefined&&(!natural(c.parent)||op!=='respond')||c.message!==undefined&&(!natural(c.message)||!['read','cancel'].includes(op)))return 'invalid'
+        c.parent!==undefined&&(!natural(c.parent)||op!=='respond'&&op!=='draft')||c.message!==undefined&&(!natural(c.message)||!['read','cancel'].includes(op)))return 'invalid'
       if(c.attachment!==undefined&&(op!=='send'||intent!=='note'||c.offer||c.decision||!c.attachment||
         !apps.permits(a,c.attachment)))return 'invalid'
       if(c.decision!==undefined&&(!text(c.decision)||c.plan!==undefined&&!natural(c.plan)))return 'invalid'
       if(c.offer!==undefined&&op!=='send'||c.decision!==undefined&&!['respond','send'].includes(op)||
         (c.guest!==undefined||c.plan!==undefined)&&!c.decision)return 'invalid'
       if(group?.kind==='match'&&(c.attachment||c.offer&&c.offer.owner!=='dating-and-romance'))return 'invalid'
+      if(op==='draft'&&c.parent!==undefined){
+        if(c.decision||c.offer)return 'invalid'
+        return draftError(a,b,c.parent,c.instant)
+      }
       if(op==='read'){
         const x=l&&recipient(l,a)
         if(!x||x.read!==undefined||!visible(l,a)||(l.legs?l.to:l.from)!==b)return 'invalid'
@@ -835,9 +850,9 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     },()=>{
       if(op==='read'){expose(l,recipient(l,a)!);return l.id}
       if(op==='cancel'){pending.delete(l);l.closed='cancelled';emit('threadChanged',l,a);return l.id}
-      if(op==='draft'){replaceDraft(a,b,body);return 0}
-      if((intent==='note'||intent==='answer')&&body.trim())
-        d.drafts=d.drafts.filter(x=>x.actor!==a||x.to!==b||x.body!==body)
+      if(op==='draft'){replaceDraft(a,b,body,c.parent);return 0}
+      if(intent==='note'&&body.trim())
+        d.drafts=d.drafts.filter(x=>x.actor!==a||x.to!==b||x.parent!==undefined||x.body!==body)
       if(action){
         const purpose={accept:'yes',decline:'no',ask:'attendance',delay:'delay',counter:'counter',
           cancel:'cancel',agreeCancel:'cancel',change:'counter',withdraw:'withdraw'} as const
@@ -1054,7 +1069,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     receipt(a:string,message:number){
       const l=d.lines[message-1]
       return auth(a)&&l&&visible(l,a)?project(a,l):undefined},
-    draftText:(a:string,to:string)=>auth(a)?d.drafts.find(v=>v.actor===a&&v.to===to)?.body:undefined,
+    draftText:(a:string,to:string,parent?:number)=>auth(a)?d.drafts.find(v=>v.actor===a&&v.to===to&&v.parent===parent)?.body:undefined,
     revision:()=>d.revision,serial:(producer:string)=>marks.get(producer)??0,
     connect(name:ConsumerName,a:string,adapter:Consumer){
       if(!auth(a))throw Error('Unavailable account')

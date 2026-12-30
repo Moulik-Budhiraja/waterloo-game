@@ -327,6 +327,82 @@ test('local composer rejects unavailable destinations, other actors and stale ed
   assert.deepEqual(x.s.save(),before)
 }))
 
+function introduction(x){
+  const owner='dating-and-romance',key='pair/1',to=JSON.stringify(['match',owner,key])
+  const attach=()=>x.s.attach(owner,{subscribe:()=>()=>{},current:()=>false,match:name=>name===key,
+    introduction:(name,actor)=>name===key&&actor===B,preference:()=> 'walks'})
+  attach()
+  const members=[A,B].map(id=>({id,enrolled:true,read:true,post:true}))
+  const roster=revision=>x.s.roster({producer:owner,serial:revision,expected:x.s.revision(),instant:x.clock.now().instant,
+    event:owner+'/'+revision,batch:{owner,kind:'match',key,label:'Match',members,revision,closed:revision===2}})
+  assert.equal(roster(1).status,'committed')
+  assert.ok(x.s.introduce(B,to))
+  const edit=(body,parent)=>x.s.editDraft({actor:A,to,parent,body,expected:x.s.revision(),instant:x.clock.now().instant}).status
+  return {to,edit,reload(){x.reload();attach()},close:()=>roster(2)}
+}
+
+for(const first of ['note','answer'])test(`Text and Answer survive reload and identical bodies, sending ${first} first`,()=>trial(x=>{
+  const {to,edit,reload}=introduction(x),body='Long walks.'
+  x.issue('draft',{body:'legacy text'},'committed',A,to)
+  assert.equal(edit('premature',1),'invalid')
+  x.issue('read',{message:1},'committed',A,to)
+  assert.ok(x.s.choices(A,1).includes('answer'))
+  assert.equal(x.s.draftText(A,to,1),undefined)
+  assert.equal(edit(body,1),'committed')
+  reload()
+  assert.equal(x.s.draftText(A,to),'legacy text')
+  assert.equal(x.s.draftText(A,to,1),body)
+  assert.equal(edit(body),'committed')
+  const before=x.s.save()
+  x.issue('respond',{intent:'answer',parent:1,body:''},'invalid',A,to)
+  assert.deepEqual(x.s.save(),before)
+  const note=()=>x.issue('send',{intent:'note',body},'committed',A,to)
+  const answer=()=>x.issue('respond',{intent:'answer',body,parent:1},'committed',A,to)
+  if(first==='note')note();else answer()
+  reload()
+  assert.equal(x.s.draftText(A,to),first==='note'?undefined:body)
+  assert.equal(x.s.draftText(A,to,1),first==='answer'?undefined:body)
+  assert.equal(x.s.choices(A,1).includes('answer'),first==='note')
+  if(first==='note')answer();else note()
+  assert.deepEqual(x.s.save().drafts,[])
+  const sent=x.s.save().lines.slice(1)
+  assert.equal(sent.length,2)
+  assert.equal(sent.find(l=>l.intent==='answer').parent,1)
+  assert.equal(sent.find(l=>l.intent==='note').parent,undefined)
+  assert.equal(edit('already answered',1),'invalid')
+  assert.ok(accepts(x.s.save()))
+}))
+
+test('reject malformed and misdirected answer drafts; unmatching clears both composers',()=>trial(x=>{
+  const {to,edit,close}=introduction(x)
+  x.issue('read',{message:1},'committed',A,to)
+  assert.equal(edit('note'),'committed')
+  assert.equal(edit('reply',1),'committed')
+  const before=x.s.save(),reply=before.drafts.find(v=>v.parent===1)
+  for(const parent of [0,-1,1.5,2,'1',null])assert.equal(edit('wrong',parent),'invalid')
+  for(const patch of [{to:B},{actor:B},{parent:0},{parent:2},{parent:'1'},{}])
+    assert.equal(accepts({...before,drafts:[...before.drafts,{...reply,...patch}]}),false)
+  assert.deepEqual(x.s.save(),before)
+  assert.equal(close().status,'committed')
+  assert.deepEqual(x.s.save().drafts,[])
+}))
+
+test('resolving one question retires only its answer draft and preserves stamped replay',()=>trial(x=>{
+  for(const parent of [1,2]){
+    x.issue('send',{intent:'location'},'committed',A,B)
+    x.issue('read',{message:parent},'committed',B,A)
+    x.issue('draft',{body:'response '+parent,parent},'committed',B,A)
+  }
+  x.issue('draft',{body:'note'},'committed',B,A)
+  const decline=x.issue('respond',{intent:'decline',parent:1},'committed',B,A)
+  x.reload()
+  assert.equal(x.s.respond(decline).status,'duplicate')
+  assert.equal(x.s.draftText(B,A,1),undefined)
+  assert.equal(x.s.draftText(B,A,2),'response 2')
+  assert.equal(x.s.draftText(B,A),'note')
+  assert.ok(accepts(x.s.save()))
+}))
+
 test('Where are you? preserves a private draft until the player sends the typed note',()=>trial(x=>{
   const body='I left my notebook in the library.'
   x.issue('draft',{body},'committed',A,B)

@@ -128,7 +128,7 @@ export default {
     }
     function act(to:string,op:Parameters<typeof s.command>[0]|'join'|'leave',fields:Partial<Command>){
       if(!active()||!city.open||!foreground?.isConnected)return
-      if(op==='draft')return s.editDraft({actor:a,to,body:fields.body??'',expected:s.revision(),instant:clock.now().instant})
+      if(op==='draft')return s.editDraft({actor:a,to,parent:fields.parent,body:fields.body??'',expected:s.revision(),instant:clock.now().instant})
       const serial=s.serial(producer)+1
       const c={actor:a,to,producer,event:producer+serial,serial,expected:s.revision(),instant:clock.now().instant,...fields}
       return op==='join'||op==='leave'?s[op](c):s.command(op,c)
@@ -136,13 +136,13 @@ export default {
     function compose(to:string,before:number|null,parent?:number){
       const input=document.createElement('textarea')
       bindLines(input,words('city.dialog.message'),'aria-label')
-      input.value=s.draftText(a,to)??''
+      input.value=s.draftText(a,to,parent)??''
       const notice=document.createElement('span')
       notice.setAttribute('role','status')
       notice.hidden=true
       input.oninput=()=>{
         notice.hidden=true
-        if(input.isConnected)act(to,'draft',{body:input.value})
+        if(input.isConnected)act(to,'draft',{body:input.value,parent})
       }
       show(words('messaging-backend.page.write-a-message'),'',[option(words('city.dialog.send'),()=>{
         if(!input.value.trim())return
