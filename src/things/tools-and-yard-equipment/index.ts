@@ -104,7 +104,7 @@ export async function prepare(model:string,signal:AbortSignal,materials:ReturnTy
           if(key==='bar')matrix.set(1,0,0,0,0,1+.18*t/.485,0,-.365*.18*t/.485,0,1.066*t/.485,1,-.365*1.066*t/.485,0,0,0,1)
           if(key==='left'||key==='right')matrix.makeTranslation(0,.18*t,1.081*t)
         }
-        if(model==='barrow'&&key!=='wheel')rotate('X',-.322*t,new Vector3(0,.154,-.536))
+        if(model==='barrow'&&key!=='wheel')rotate('X',-Math.PI/4*t,new Vector3(0,.154,-.536))
         node.traverse(o=>{
           if(!(o instanceof Mesh))return
           const g=o.geometry.clone().applyMatrix4(matrix)

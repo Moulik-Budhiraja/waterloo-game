@@ -9,23 +9,24 @@ import {HomeStorage} from '../storage-and-shelving-home/index.ts'
 import {openMaterials} from '../material-library/index.ts'
 import {owner,root,plan,prepare,roomFor,store,rackRoom,type Conditions} from './index.ts'
 
-type Fixture=Conditions&{model:string,storage?:boolean,bench?:boolean,accent?:number,wear?:number}
+import {workingStage,type Trial} from './stage.ts'
+type Fixture=Conditions&Trial&{work?:boolean,bench?:boolean,accent?:number,wear?:number}
 type View={renderer:T.WebGLRenderer,chase:{camera:T.PerspectiveCamera},scene:T.Scene}
 export function preview(ctx:Context){
   const world=()=> (window as unknown as {walk:View}).walk
   let generation=0,controller=new AbortController(),time=0
   let active:ReturnType<typeof stage>|undefined,materials:ReturnType<typeof openMaterials>|undefined
-  let fixtureRoot:T.Group|undefined,bench:T.Group|undefined
+  let fixtureRoot:T.Group|undefined,bench:T.Group|undefined,props:T.Group|undefined
   const storageAssets=new Map<string,Awaited<ReturnType<typeof loadLevel>>>()
   let storage:ReturnType<typeof HomeStorage>|undefined
   const loader=new GLTFLoader()
   function reset(){generation++;controller.abort();active?.release();active=undefined;time=0}
   function dispose(){
     reset()
-    for(const group of [fixtureRoot,bench])group?.traverse(o=>{
+    for(const group of [fixtureRoot,bench,props])group?.traverse(o=>{
       if(o instanceof T.Mesh){o.geometry.dispose();for(const m of [o.material].flat())m.dispose()}
     })
-    fixtureRoot=bench=undefined
+    fixtureRoot=bench=props=undefined
     for(const entry of storageAssets.values())entry.release()
     storageAssets.clear();storage?.dispose();storage=undefined
     materials?.release();materials=undefined
@@ -65,6 +66,7 @@ export function preview(ctx:Context){
     if(options.bench&&bench){const b=bench.clone();b.position.set(-1.7,0,-2);scene.add(b)}
     const pane=group.getObjectByName('pane') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
     pane.material=pane.material.clone();pane.material.transparent=true;pane.material.opacity=.24
+    const trial=options.work?workingStage(ticket,scene,props!.clone(),ctx.avatar,options,damage,handle.keys,handle.id):undefined
     let measured=ticket.measured
     function storageFit(){
       const rack=c.slot??'deep'
@@ -79,7 +81,7 @@ export function preview(ctx:Context){
     }
     function inspect(){
       const fit=plan(d,c)
-      return {time,model:c.model,fit,measured,stored:ticket.measured,cost:ticket.cost,
+      return {trial:trial?.inspect(),time,model:c.model,fit,measured,stored:ticket.measured,cost:ticket.cost,
         mass:d.data.roles.reduce((s,r)=>s+r.grams,0),dry:d.data.dryGrams,hands:d.data.hands,
         storage:c.storage?storageFit():undefined,bindings:api.read(handle.id,'P').ok?1:0,
         collisions:new Set(Object.values(handle.keys)).size,parts:d.asset.parts.length}
@@ -129,7 +131,8 @@ export function preview(ctx:Context){
         return renderer.domElement.toDataURL()
       }finally{renderer.setRenderTarget(old)}
     }
-    return {inspect,force,capture,release(){
+    return {trial,inspect,force,capture,release(){
+      trial?.release()
       for(const material of tubSurfaces)material.dispose()
       handle.release();api.clear();pane.material.dispose();ticket.release()
     }}
@@ -142,6 +145,8 @@ export function preview(ctx:Context){
     materials??=openMaterials(world().renderer)
     await materials.ready;signal.throwIfAborted()
     fixtureRoot??=(await loader.loadAsync(root+'fixture.glb')).scene
+    signal.throwIfAborted()
+    if(options.work)props??=(await loader.loadAsync(root+'work-fixture.glb')).scene
     signal.throwIfAborted()
     if(options.bench)bench??=(await loader.loadAsync('/assets/campus-bench.glb')).scene
     signal.throwIfAborted()
@@ -167,17 +172,20 @@ export function preview(ctx:Context){
       return result
     }catch(e){ticket.release();throw e}
   }
-  return {fixture,reset,dispose,ready:()=>!!active,advanceTo(ms:number){if(ms<time)throw Error('Clock reversed');time=ms;return active!.inspect()},
+  return {fixture,reset,dispose,ready:()=>!!active,advanceTo(ms:number){if(ms<time)throw Error('Clock reversed');time=ms;active?.trial?.advance(ms);return active!.inspect()},
+    input:(ms:number,action:string,value?:number)=>{active!.trial!.input(ms,action,value);time=ms},
+    fault:(ms:number,patch:Trial)=>{active!.trial!.fault(ms,patch);time=ms},checkpoint:(ok:boolean)=>active!.trial!.checkpoint(ok),
+    reload:()=>{active!.trial!.reload();time=0},
     force:(patch:Conditions)=>active!.force(patch),inspect:()=>active!.inspect(),capture:(view:string)=>active!.capture(view)}
 }
 
 export function frameDetail(cam:T.PerspectiveCamera,mesh:T.Mesh,model:string,storage=false){
   const b=new T.Box3().setFromObject(mesh,true),centre=b.getCenter(new T.Vector3())
   const size=b.getSize(new T.Vector3())
-  if(storage)cam.position.copy(centre).add(new T.Vector3(.135,.145,.67))
+  if(storage)cam.position.copy(centre).add(new T.Vector3(.94,.48,.18))
   else {
     const forward=['snow','rider','push','barrow'].includes(model)
-    const direction=forward?new T.Vector3(.94,.53,-.88):new T.Vector3(.65,.5,1)
+    const direction=forward?new T.Vector3(.94,.53,-.88):new T.Vector3(1.25,.45,-.54)
     cam.position.copy(centre).addScaledVector(direction,Math.max(.16,size.length()*.81,size.y*1.16))
   }
   cam.near=.005;cam.lookAt(centre)

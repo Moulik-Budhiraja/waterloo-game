@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 
 import {catalogue} from '../../../src/things/tools-and-yard-equipment/index.ts'
 const number=Number(process.argv[process.argv.indexOf('--case')+1])
-assert.ok([0,1,2].includes(number))
+assert.ok([0,1,2,3,4,5,6,36].includes(number))
 const out=resolve(process.argv[process.argv.indexOf('--out')+1])
 assert(out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
 mkdirSync(out,{recursive:true})
@@ -21,7 +21,7 @@ await withViewBuild(out,async root=>{
   try{
     const [line]=await once(server.stdout,'data')
     const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa'
-    browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',timeout:90000,args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
+    browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',timeout:90000,args:['--mute-audio','--enable-gpu',...(process.platform==='win32'?['--use-angle=swiftshader','--enable-unsafe-swiftshader']:['--use-angle=metal']),'--ignore-gpu-blocklist']})
     const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1,timezoneId:'America/Toronto',locale:'en-CA'})
     page.setDefaultTimeout(360000)
     const errors=[]
@@ -100,7 +100,11 @@ await withViewBuild(out,async root=>{
       return record(label)
     }
     assert.ok(log.player.eye.every((x,i)=>Math.abs(x-[631.26,21.131833,-535.669165][i])<=.001))
-    if(number!==2){
+    if(number>=3){
+      const {cases}=await import('./cases.mjs')
+      await cases(number,qa,record)
+    }
+    if(number===0||number===1){
       for(const model of catalogue){
         await qa('fixture',{model})
         for(const working of [false,true]){
@@ -120,7 +124,7 @@ await withViewBuild(out,async root=>{
       await qa('fixture',{model:'push',bench:true})
       await record('calibration')
     }
-    if(number!==1){
+    if(number===0||number===2){
       await qa('fixture',{model:'drill',storage:true})
       assert.equal((await trial(100,{slot:'wire',rods:2},'wire')).storage.ok,false)
       const deep=(await trial(100,{slot:'deep'},'deep')).storage
