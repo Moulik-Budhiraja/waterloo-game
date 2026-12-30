@@ -20,10 +20,14 @@ export function projectsPhone(ctx:Context,c:Crafting,runtime:ReturnType<typeof c
     function results(query:string,start=0){
       if(!available()||!city.remote())return
       const hits=search(c,query)
-      const options=hits.slice(start,start+8).map(p=>choice(original(title(p,t('en','fr')==='fr')),()=>plan(p,()=>results(query,start))))
+      // Back restores this loaded page; only a new search or page needs fresh data.
+      const restore=()=>{
+        if(available())city.show('projects.walk',hits.length?query:t('No projects found.','Aucun projet.'),[...options,back(()=>home(query))],'project-results')
+      }
+      const options=hits.slice(start,start+8).map(p=>choice(original(title(p,t('en','fr')==='fr')),()=>plan(p,restore)))
       if(start)options.push(choice(original(t('Previous','Précédent')),()=>results(query,start-8)))
       if(start+8<hits.length)options.push(choice(original(t('More','Suite')),()=>results(query,start+8)))
-      city.show('projects.walk',hits.length?query:t('No projects found.','Aucun projet.'),[...options,back(()=>home(query))],'project-results')
+      restore()
     }
     const submit=()=>{if(panel.contains(input))results(input.value.trim())}
     function showDirectory(load=true){

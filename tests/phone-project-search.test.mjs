@@ -52,3 +52,52 @@ test('Projects submits the current search once by native Enter or button and ign
   assert.equal(results,2)
   assert.equal(requests,before+3)
 })
+
+test('Projects Back restores the loaded second page offline but new plans and pages still require data',t=>{
+  const frames=[]
+  for(const [name,value] of Object.entries({
+    document:{documentElement:{lang:'en-CA'},createElement:()=>({style:{},setAttribute(){},focus(){},append(input){this.input=input}})},
+    requestAnimationFrame:fn=>frames.push(fn)
+  })){
+    const prior=Object.getOwnPropertyDescriptor(globalThis,name)
+    Object.defineProperty(globalThis,name,{value,configurable:true})
+    t.after(()=>{if(prior)Object.defineProperty(globalThis,name,prior);else delete globalThis[name]})
+  }
+  let form,button,body,choices,text,requests=0,online=true,opened=0
+  const panel={dataset:{},contains:n=>n===button||n===form?.input||n===body,
+    querySelector:tag=>tag==='button'?button:body}
+  const city={panel,open:true,devices:{client:'Phone',a:{phone:'original'},access:()=>false},
+    remote(){requests++;return online},
+    show(title,lines,options,page){
+      form=undefined;button={};body={append(node){form=node}}
+      text=lines;choices=options;panel.dataset.page=page
+    }}
+  const crafting={requirements:()=>products.map(p=>({product:p.id})),result:id=>products.find(p=>p.id===id),requirement:()=>({revision:1})}
+  const library={browser:()=>false,openPlan(){opened++}}
+  projectsPhone({city,signal:new AbortController().signal,onCleanup(){}},crafting,{library})
+  const home=[]
+  city.projectOptions(home);home[0][1]()
+  const click=name=>choices.find(o=>o[0]===name)[1]()
+  form.input.value='e';click('Search');click('More')
+  const labels=choices.map(o=>o[0])
+  assert.ok(labels.indexOf('Previous')>=2)
+  choices[0][1]();frames.shift()()
+  assert.equal(panel.dataset.page,'project-plan')
+  assert.equal(opened,1)
+  online=false
+  const before=requests
+  click('Back')
+  assert.equal(requests,before)
+  assert.equal(panel.dataset.page,'project-results')
+  assert.equal(text,'e')
+  assert.deepEqual(choices.map(o=>o[0]),labels)
+  choices[1][1]();frames.shift()()
+  assert.equal(requests,before+1)
+  assert.equal(opened,1)
+  assert.equal(panel.dataset.page,'project-results')
+  click('Previous')
+  assert.equal(requests,before+2)
+  assert.deepEqual(choices.map(o=>o[0]),labels)
+  click('Back')
+  assert.equal(form.input.value,'e')
+})
