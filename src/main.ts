@@ -182,6 +182,7 @@ import {Terrain} from './terrain.ts'
 import {Interiors} from './interiors.ts'
 import {Architecture} from './buildings.ts'
 import {Woods} from './trees.ts'
+import {treeQA} from './things/tree-framework/thing.ts'
 import type {Campus} from './data.ts'
 import {PetWalk} from './pet-walk.ts'
 import {clamp,wrap} from './geo.ts'
@@ -1600,6 +1601,7 @@ async function start(){
     get phenologyQA(){return phenologyQA(city)},
     get snowQA(){return snowQA(city)},
     get windQA(){return windQA(city)},
+    get treeQA(){return treeQA.get(plan)},
     get rainQA(){return rainQA(city)},
     get comfortQA(){return comfortQA(city)},
     get relationshipProbe(){

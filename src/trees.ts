@@ -168,7 +168,11 @@ function publish(attr:T.BufferAttribute,count:number){
   attr.needsUpdate=true
 }
 const mat=new T.Matrix4(),q=new T.Quaternion(),pos=new T.Vector3(),scale=new T.Vector3()
+export const woodland=new WeakMap<Plan,Woods>()
 export class Woods {
+  // A registered row owns its replacement until the streaming disposer runs.
+  replacement?:(tree:Instance)=>boolean
+  retired?:(row:number)=>void
   group=new T.Group()
   grid=new Grid<Instance>(42)
   detailAt?:(x:number,z:number)=>boolean
@@ -177,6 +181,7 @@ export class Woods {
   sitter={value:new T.Vector4()}
   attach!:(tree:Tree,offset:number,row:number)=>()=>void
   constructor(plan:Plan,gfx:Graphics,streamed=false){
+    woodland.set(plan,this)
     const tex=gfx.textures.canopy
     this.time=gfx.time
     const leaves=new T.MeshLambertMaterial({map:tex,vertexColors:true,alphaTest:.43,side:T.DoubleSide,alphaToCoverage:true})
@@ -258,6 +263,7 @@ export class Woods {
         const at=list.indexOf(item)
         if(at<0)return
         list.splice(at,1)
+        this.retired?.(row)
         if(!list.length)this.grid.cells.delete(this.grid.key(x,z))
         if(near){
           const tier=this.layers[0],slot=tier.indexOf(near)
@@ -288,6 +294,7 @@ export class Woods {
     const look=Math.atan2(forward.x,forward.z), angle=Math.min(1.58,Math.atan(Math.tan(camera.fov*pi/360)*camera.aspect)+.24)
     for(const t of this.layers)for(const a of t){a.index=0;a.changed=false}
     for(const e of this.grid.around(x,z,450)){
+      if(this.replacement?.(e))continue
       const dx=e.x-x,dz=e.z-z,d=dx*dx+dz*dz
       const bound=this.detailAt?.(e.x,e.z)
       if(!bound&&d>440**2)continue

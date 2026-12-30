@@ -1,0 +1,222 @@
+{
+  "version": 1,
+  "item": "tree-framework",
+  "model": "spreading-b",
+  "reference": "campus-bench",
+  "origin": "grade",
+  "seed": 51071,
+  "budget": "section",
+  "inputs": [
+    {
+      "path": "grow.py",
+      "sha256": "17da8382d7bb3d1391b90f83b5abd213458aab798b0e55d8166bf28e1a975852"
+    }
+  ],
+  "sources": [
+    {
+      "date": "2026-09-16",
+      "url": "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "dimensions": [
+        7.9699530601501465,
+        10.06037849187851,
+        8.122178554534912
+      ]
+    }
+  ],
+  "variants": [
+    {
+      "id": "spreading-b",
+      "tint": {},
+      "outputs": [
+        "spreading-b-l0.glb",
+        "spreading-b-l1.glb",
+        "spreading-b-l2.glb"
+      ]
+    }
+  ],
+  "levels": [
+    {
+      "bounds": [
+        7.9699530601501465,
+        10.06037849187851,
+        8.122178554534912
+      ],
+      "eligible": true,
+      "maxInstances": 16190
+    },
+    {
+      "bounds": [
+        7.162555456161499,
+        10.454719960689545,
+        7.336499929428101
+      ],
+      "eligible": false,
+      "maxInstances": 16190
+    },
+    {
+      "bounds": [
+        7.402400016784668,
+        9.739999771118164,
+        0.07402399927377701
+      ],
+      "eligible": false,
+      "maxInstances": 16190
+    }
+  ],
+  "parts": [
+    {
+      "id": "stem",
+      "parent": null,
+      "slots": [
+        "bark"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "buried",
+      "status": "solid",
+      "reason": "Foliage",
+      "shapes": [
+        {
+          "id": "bole",
+          "type": "capsule",
+          "center": [
+            0,
+            4.87,
+            0
+          ],
+          "radius": 0.14448795180722893,
+          "a": [
+            0,
+            -4.87,
+            0
+          ],
+          "b": [
+            0,
+            4.87,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "stem",
+      "replacement": null
+    },
+    {
+      "id": "sprays",
+      "parent": "stem",
+      "slots": [
+        "blade"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "buried",
+      "status": "decorative",
+      "reason": "Foliage",
+      "shapes": [],
+      "intact": "sprays",
+      "replacement": null
+    }
+  ],
+  "slots": [
+    {
+      "id": "bark"
+    },
+    {
+      "id": "blade"
+    }
+  ],
+  "sockets": [
+    {
+      "id": "leader",
+      "part": "stem",
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "center": [
+        0,
+        9.74,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ],
+  "clips": [],
+  "joints": [
+    {
+      "id": "root"
+    }
+  ],
+  "files": {
+    "spreading-b-l0.glb": {
+      "bytes": 118364,
+      "sha256": "602004b24cebf0f864a5ea6f3d541d03cbf78490fd011af5a9feaaefeac7b30c",
+      "textureBytes": 0,
+      "parts": {
+        "stem": {
+          "triangles": 1032,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "sprays": {
+          "triangles": 1152,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        }
+      }
+    },
+    "spreading-b-l1.glb": {
+      "bytes": 49360,
+      "sha256": "bfa7458f53cfd32b0c53b7302aeee66044965e534eafe387025d40e290778273",
+      "textureBytes": 0,
+      "parts": {
+        "stem": {
+          "triangles": 384,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "sprays": {
+          "triangles": 96,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        }
+      }
+    },
+    "spreading-b-l2.glb": {
+      "bytes": 35448,
+      "sha256": "ca68535c00781d1f20756dd773bc2f15eea19cb1c98c6252b6215e192b3e42e8",
+      "textureBytes": 0,
+      "parts": {
+        "stem": {
+          "triangles": 2,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "sprays": {
+          "triangles": 2,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        }
+      }
+    }
+  }
+}
