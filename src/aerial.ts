@@ -20,9 +20,10 @@ import {lerp,random,smooth,midpoint,inRing,local} from './geo.ts'
 type FlightData=Campus&{roofOffsets?:number[],treeRows?:number[],draws?:number,treeCount?:number}
 export const detailFlights=new WeakMap<T.Camera,(mix:number,ground:()=>void,restore:()=>void)=>void>()
 export class Aerial {
+  private paintOnAscent?:()=>Promise<void>
   private moving?:{count:number,load:(i:number)=>Promise<Aerial>}
   static async stream(camera:T.PerspectiveCamera,from:{x:number,z:number},to:Destination,interior:boolean,
-    ground:Ground,mobile:boolean,read:(x:number,z:number,u:number,v:number)=>Promise<FlightData>,lit=false){
+    ground:Ground,mobile:boolean,read:(x:number,z:number,u:number,v:number)=>Promise<FlightData>,lit=false,prepare?:(sheet:Aerial)=>void){
     const distance=Math.hypot(to.x-from.x,to.z-from.z)
     const count=Math.max(1,Math.ceil(distance/512))
     const height=Math.min(545,370+distance*.16)
@@ -37,7 +38,14 @@ export class Aerial {
       const data=await read(x-span/2,z-span/2,x+span/2,z+span/2)
       const view=new Aerial(data,ground,mobile,true,lit)
       try{
-        if(!near)await view.paint(x,z,span,span)
+        if(!near){
+          // Standalone sheets and the rest of the route are ready on return.
+          if(i===0&&prepare&&!interior)view.paintOnAscent=async()=>{
+            prepare(view)
+            await view.paint(x,z,span,span)
+          }
+          else await view.paint(x,z,span,span)
+        }
         return view
       }catch(e){view.dispose();throw e}
     }
@@ -60,6 +68,7 @@ export class Aerial {
       }
     })
     this.scene.clear()
+    this.paintOnAscent=undefined
     this.paint=async()=>{}
   }
   constructor(data:FlightData,ground:Ground,mobile:boolean,aligned=false,lit=false){
@@ -293,6 +302,7 @@ export class Aerial {
       return moving.load(index+1).then(view=>({view}),error=>({error}))
     }
     let ahead:ReturnType<typeof prepare>
+    let painting:Promise<{error:unknown}|undefined>|undefined
     const renderSheet=(output:T.WebGLRenderTarget|null)=>{
       const saved=renderer.getRenderTarget()
       const restorePlants=borrow(renderer,active.scene)
@@ -334,8 +344,24 @@ export class Aerial {
       const position=camera.position.clone(),rotation=camera.quaternion.clone()
       const overhead=new T.Quaternion().setFromEuler(new T.Euler(-Math.PI/2,yaw,0,'YXZ'))
       const stops=[position,new T.Vector3(x,position.y+17,z),new T.Vector3(x,position.y+72,z),new T.Vector3(x,height,z)]
+      // On low outdoor departures the first two rises show only ground.
+      // Start the sheet during the first hold. Finish before any overlap.
+      const paint=this.paintOnAscent
+      this.paintOnAscent=undefined
+      const defer=paint&&!interior&&flightBlend(stops[2].y,camera.aspect)===0
+      if(up&&!defer){
+        if(paint)await paint()
+        ahead=prepare()
+      }
       const cycle=[0,1,2]
       for(const i of up?cycle:cycle.reverse()){
+        if(painting&&i===2){
+          const result=await painting
+          painting=undefined
+          if(result)throw result.error
+          signal?.throwIfAborted()
+          ahead=prepare()
+        }
         await animate([460,315,365][i],(t,dt)=>{
           seconds+=dt
           signal?.throwIfAborted()
@@ -346,7 +372,11 @@ export class Aerial {
           compose(blend)
           cloud(smooth(112,height,camera.position.y))
         })
-        if(up||i)await hold(i===2?720:640)
+        if(up||i){
+          const pause=hold(i===2?720:640)
+          if(!i&&defer)painting=paint().then(()=>undefined,error=>({error}))
+          await pause
+        }
       }
     }
     const cloud=(density:number)=>{
@@ -361,7 +391,6 @@ export class Aerial {
         // Ground can sit below zero. Cover the rotating view out to its corners.
         prepareNear((height+45)*Math.tan(camera.fov*Math.PI/360)*Math.hypot(1,camera.aspect))
       }
-      ahead=prepare()
       await vertical(true,from.x,from.z,from.yaw)
       await animate(1050+Math.min(1100,distance*.64),async (t,dt)=>{
         seconds+=dt
@@ -411,6 +440,8 @@ export class Aerial {
       document.body.classList.remove('flying')
       document.body.style.removeProperty('--mist')
       document.body.style.removeProperty('--haze')
+      // An interrupted ascent still owns the sheet until its last write.
+      if(painting)await painting
     }
   }
 }

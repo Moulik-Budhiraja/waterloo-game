@@ -71,3 +71,38 @@ test('late bindings run once after owner coverage and before conversion, preserv
   extendColumn(additive,true)
   assert.ok(additive.fragmentShader.includes('#define COLUMN_ADDITIVE'))
 })
+
+test('the overview links the outdoor shader without changing later material compilers or fog',()=>{
+  const scene=new T.Scene(),sheet=new T.Scene(),camera=new T.PerspectiveCamera()
+  const mesh=new T.Mesh(new T.BoxGeometry(),new T.MeshLambertMaterial())
+  const m=mesh.material,owner=m.onBeforeCompile,key=m.customProgramCacheKey
+  const fog=sheet.fog=new T.FogExp2()
+  sheet.add(mesh)
+  let linked,drawn,fail=false
+  const renderer={
+    extensions:{has:name=>name==='KHR_parallel_shader_compile'},properties:{get:()=>({})},
+    compile(s,c){
+      assert.equal(s,sheet);assert.equal(c,camera);assert.equal(s.fog,null)
+      linked=m.customProgramCacheKey()
+      if(fail)throw Error('link interrupted')
+    },
+    renderBufferDirect(){drawn=m.customProgramCacheKey()}
+  }
+  const binding=surfaces(renderer,scene,new T.Mesh(),{})
+  try{
+    binding.linkFlight(sheet,camera)
+    assert.equal(linked,undefined)
+    binding.bind(model(),camera.position)
+    binding.linkFlight(sheet,camera)
+    assert.notEqual(linked,key.call(m))
+    assert.equal(sheet.fog,fog)
+    binding.worlds.add(sheet)
+    renderer.renderBufferDirect(camera,sheet,mesh.geometry,m,mesh,null)
+    assert.equal(linked,drawn)
+    fail=true
+    assert.throws(()=>binding.linkFlight(sheet,camera),/link interrupted/)
+    assert.equal(m.onBeforeCompile,owner)
+    assert.equal(m.customProgramCacheKey,key)
+    assert.equal(sheet.fog,fog)
+  }finally{binding.stop()}
+})

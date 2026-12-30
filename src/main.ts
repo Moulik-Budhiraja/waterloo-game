@@ -38,7 +38,7 @@ import {drawFlight} from './things/time-of-day-lighting/flight.ts'
 import {receiver} from './things/night-light-rendering/material.ts'
 import {lightingScenes} from './things/time-of-day-lighting/thing.ts'
 import {moonQA} from './things/moon-and-moonlight/thing.ts'
-import {aerialSky,prepareSky,skyQA} from './things/sky-and-atmosphere/thing.ts'
+import {aerialSky,linkFlight,prepareSky,skyQA} from './things/sky-and-atmosphere/thing.ts'
 import {fogQA} from './things/fog-and-mist/thing.ts'
 import {junction} from './things/junction-control-and-signal-timing/thing.ts'
 import {label as words} from './things/localized-text-system/city.ts'
@@ -1436,7 +1436,21 @@ async function start(){
         let aerial:Aerial|undefined,releaseImages:(()=>void)|undefined
         let exposure:ReturnType<NonNullable<Lens['exposure']>['travel']>
         try{
-          aerial=await Aerial.stream(camera,start,q,!!rooms.active,ground,mobile,session.aerial.bind(session),!!atmosphere.lighting)
+          aerial=await Aerial.stream(camera,start,q,!!rooms.active,ground,mobile,session.aerial.bind(session),!!atmosphere.lighting,view=>{
+            const sample=atmosphere.lighting?.flight()
+            if(!sample||!exposure||!aerialSky(gfx))return
+            // Link the overview's lit materials during a pause in the climb.
+            // The sky pass replaces fog and uses a linear offscreen target.
+            const {scene}=view,target=renderer.getRenderTarget()
+            try{
+              renderer.setRenderTarget(lens.screen)
+              drawNight(city,scene,sample.twilight,()=>{
+                prepareReflection(city,scene,lens)
+                linkFlight(gfx)?.(scene,camera)
+                prepareUniforms()
+              })
+            }finally{renderer.setRenderTarget(target)}
+          })
           flight.signal.throwIfAborted()
           releaseImages=session.prepareLanding(q,flight.signal)
           exposure=lens.enabled?lens.exposure?.travel(camera,flight.signal):undefined
@@ -1473,6 +1487,9 @@ async function start(){
               if(arrived){
                 update(0,true)
                 prepareSky(gfx,camera)
+                // Discover the new weather receivers before warming the landing.
+                // A bare glass or door program cannot serve its coated draw.
+                gfx.surfaceStage.prepare?.()
                 presentDetail(scene,{arch,woods,terrain,site,grass},renderer)
                 await lens.warmLanding(renderer,scene,camera,()=>
                   ambientView(city,scene,lens,camera,()=>renderer.render(scene,camera),atmosphere.lighting?.flight()))
