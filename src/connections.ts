@@ -347,6 +347,7 @@ export class Connections {
     if(!bought){
       this.notify(this.state.data.item?label('connections.notice.your-bag-is-full-open-your-phone'):
         !steal&&this.state.data.cash<prices[type]?this.lunchBudget(true)??label('connections.notice.short-on-cash-check-phone-jobs'):
+        steal&&!collect&&!this.state.data.custody&&this.state.property?.storage()===false?label('connections.notice.retrieve-backpack-for-take'):
         label('shifts.response.finish-other-duties-and-free-your-hands-first'))
       return false
     }

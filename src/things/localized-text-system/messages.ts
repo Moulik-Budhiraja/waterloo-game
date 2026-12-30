@@ -874,6 +874,7 @@ export const messages=[
   message("connections.dialogue.join-car-share-for-this-vehicle-or-take-it","connections · dialogue",{},"Join car share for this vehicle or take it without permission.",null),
   message("connections.dialogue.thanks-let-me-cover-the-receipt-and-your-fe","connections · dialogue",{},"Thanks! Let me cover the receipt and your fee.",null),
   message("connections.history.cancelled-job","connections · history",{},"Cancelled job","Travail annulé"),
+  message("connections.notice.retrieve-backpack-for-take","connections · notice",{},"Pick up your backpack to take food without paying.","Ramassez votre sac à dos pour prendre de la nourriture sans payer."),
   message("connections.notice.retrieve-backpack-for-keys","connections · notice",{},"Pick up your backpack to use the car keys.","Ramassez votre sac à dos pour utiliser les clés de la voiture."),
   message("connections.notice.car-access-costs-12","connections · notice",{},"Car access costs $12",null),
   message("connections.notice.delivery-payment-failed","connections · notice",{},"Payment failed. Try the delivery again.","Le paiement a échoué. Réessayez la livraison."),
