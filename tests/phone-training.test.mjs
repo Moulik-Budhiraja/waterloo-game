@@ -96,18 +96,42 @@ test('a wait pressed before the next frame must be confirmed against the new min
 })
 
 for(const [phase,action] of [['vacancy','shifts.button.offer-to-cover'],['offer','shifts.button.accept-shift']])
- test(`open ${phase} expires at 14:20 without accepting a shift`,()=>{
-  const f=shiftMenu(3,858,phase)
+ test(`open ${phase} expires at 14:15 without accepting a shift`,()=>{
+  const f=shiftMenu(3,853,phase)
   f.focusLeave()
-  assert.deepEqual(f.tick(859),[2,action,'connections.choice.leave'])
-  assert.equal(f.heading,859)
-  assert.equal(f.tick(860,phase==='offer')[0],3)
-  assert.equal(f.heading,860)
+  assert.deepEqual(f.tick(854),[2,action,'connections.choice.leave'])
+  assert.equal(f.heading,854)
+  assert.equal(f.tick(855,phase==='offer')[0],3)
+  assert.equal(f.heading,855)
+  assert.ok(f.button('shifts.button.wait-until-14-20'))
   assert.equal(f.button(action),undefined)
   assert.equal(f.button('shifts.button.decline'),undefined)
   assert.equal(f.s.phase,'reserve')
   assert.equal(f.s.misses,0)
-  assert.equal(f.tick(860)[0],3)
+  assert.equal(f.tick(855)[0],3)
+})
+
+test('14:14 still allows accepting and signing in before the cutoff',()=>{
+  const f=shiftMenu(3,854,'vacancy')
+  f.button('shifts.button.offer-to-cover').click()
+  f.button('shifts.button.accept-shift').click()
+  f.button(sign).click()
+  f.tick(855)
+  assert.deepEqual([f.s.phase,f.s.late,f.s.misses],['working',true,0])
+  assert.equal(f.s.receipts.length,0)
+})
+
+for(const [phase,action] of [['vacancy','shifts.button.offer-to-cover'],['offer','shifts.button.accept-shift']])
+ test(`stale ${phase} click at 14:15 before the next frame cannot book or cause a miss`,()=>{
+  const f=shiftMenu(3,854,phase)
+  const old=f.button(action)
+  f.setClock(855)
+  old.click()
+  assert.deepEqual([f.heading,f.s.phase,f.s.misses],[855,'reserve',0])
+  assert.equal(f.button(sign),undefined)
+  assert.equal(f.button('shifts.button.accept-shift'),undefined)
+  assert.ok(f.button('shifts.button.wait-until-14-20'))
+  assert.equal(f.state.data.cash,45)
 })
 
 for(const closed of [true,false])test(`booking expiry leaves a ${closed?'closed':'replaced'} page alone`,()=>{

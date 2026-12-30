@@ -85,18 +85,17 @@ export function syncShift(city:CityState,c:Workplace){
     reply(s,fixed('shifts.response.unattended'))
     city.save()
   }
-  if(c.day>s.day||minute>s.minute){
+  // A saved offer can already be past the sign-in cutoff without a new clock tick.
+  const deadline=c.day>s.day||minute>=855
+  const expiredOffer=deadline&&(s.phase==='vacancy'||s.phase==='offer')
+  if(c.day>s.day||minute>s.minute||expiredOffer&&c.day===s.day&&minute===s.minute){
     if((s.phase==='working'||s.phase==='meal')&&(c.day>s.day||!c.here||c.busy)){
       s.ticket=undefined
       s.phase='booked'
       reply(s,fixed('shifts.response.attendance-interrupted-check-in-again'))
     }
-    if(c.day>s.day||minute>=855){
-      if(s.phase==='booked')miss(s,c.people)
-    }
-    if(c.day>s.day||minute>=860){
-      if(s.phase==='vacancy'||s.phase==='offer')fallback(s,c.people)
-    }
+    if(deadline&&s.phase==='booked')miss(s,c.people)
+    if(expiredOffer)fallback(s,c.people)
     if(c.day>s.day){
       s.day=c.day
       s.absent=s.reserve=undefined

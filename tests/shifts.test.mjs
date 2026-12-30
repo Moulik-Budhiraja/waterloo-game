@@ -102,6 +102,27 @@ test('late relief and closing cannot overrun the shift or issue unworked wages',
   assert.equal(city.data.cash,171)
  }
 })
+for(const phase of ['vacancy','offer'])test(`a saved ${phase} from the former grace period expires on same-minute reload`,()=>{
+ const {city,c,s,run,store}=setup()
+ if(phase==='offer')run('Offer to cover')
+ // Earlier versions could save an unaccepted shift through 14:19.
+ c.minute=s().minute=859
+ s().misses=1
+ assert.ok(city.save())
+ const restored=new CityState(store),page=shiftPage(restored,c),job=restored.data.employment
+ assert.equal(job.phase,'reserve')
+ assert.equal(job.misses,1)
+ assert.equal(job.reserve,'p0026')
+ assert.equal(page.choices.has('Accept shift'),false)
+ assert.equal(page.choices.has('Offer to cover'),false)
+ assert.equal(page.choices.has('Sign in'),false)
+ assert.ok(page.choices.has('Wait until 14:20'))
+ assert.match(service(job,859),/14:20/)
+ assert.equal(service(job,860),'')
+ assert.equal(restored.data.cash,99)
+ assert.deepEqual(job.receipts,s().receipts)
+ assert.equal(new CityState(store).data.employment.phase,'reserve')
+})
 test('decline, scheduled relief, missing reserve and closing edges',()=>{
  const {s,run}=setup()
  run('Decline')
