@@ -107,6 +107,10 @@ export function syncShift(city:CityState,c:Workplace){
   }
 }
 const lessons=[fixed('shifts.lesson.kitchen-safety'),fixed('shifts.lesson.allergen-checks'),fixed('shifts.lesson.supervised-handoff')]
+export function trainingWindow(s:Roster){
+  if(s.minute<660)return 'early'
+  return s.minute+(lessons.length-s.modules)*60>840?'late':'attend'
+}
 export function shiftPage(city:CityState,c:Workplace){
   const d=city.data,s=d.employment??=roster(c.day,Math.floor(c.minute))
   syncShift(city,c)
@@ -183,16 +187,18 @@ export function shiftPage(city:CityState,c:Workplace){
       add(fixed('shifts.button.ask-the-cook'),
         ()=>{s.phase='training';reply(s,fixed('shifts.response.hired'))})
       break
-    case 'training':
+    case 'training':{
       screen.push(ref('shifts.screen.value-1-hour-18',{value:literal(english(lessons[s.modules]),'en-CA')}))
-      if(s.minute<660)add(fixed('shifts.button.wait-until-11-00'),()=>advance(660))
-      else if(s.minute+(3-s.modules)*60>840)add(fixed('shifts.button.wait-for-next-class'),()=>nextDay())
+      const window=trainingWindow(s)
+      if(window==='early')add(fixed('shifts.button.wait-until-11-00'),()=>advance(660))
+      else if(window==='late')add(fixed('shifts.button.wait-for-next-class'),()=>nextDay())
       else atTill(fixed('shifts.button.attend-lesson'),()=>{
         pay(lessons[s.modules],s.minute+60,30,next=>{
           if(++next.modules===3)vacancy(next)
         })
       })
       break
+    }
     case 'vacancy':
       screen.push(fixed('shifts.screen.jas-needs-cover-14-00-to-22-00'))
       add(fixed('shifts.button.offer-to-cover'),

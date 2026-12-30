@@ -7,7 +7,7 @@ import {action as promptText,caption} from './things/localized-text-system/contr
 import {allowed} from './things/player-activity-state/live.ts'
 import {box,load,shortage,cargo,kitchenLines,nextStop,stockOffer,counterOffer,transfer,steward,pickupSpot,customer} from './supply.ts'
 import {collisionAid} from './recovery.ts'
-import {mealDue,serviceNotice,shiftPage,syncShift,type Workplace} from './shifts.ts'
+import {mealDue,serviceNotice,shiftPage,syncShift,trainingWindow,type Workplace} from './shifts.ts'
 import {Devices} from './device-services.ts'
 import {handset,paintApps,refreshClock,type HandsetRenderer} from './handset.ts'
 import {touches} from './contact.ts'
@@ -597,6 +597,7 @@ export class Connections {
     const issue=serviceNotice(s,this.clock())
     return issue?caption(issue):(s?.reserve&&this.clock()>=860&&this.clock()<1320?{...promptText('interaction.till.order'),order:true,relief:true}:undefined)
   }
+  private trainingShown?:ReturnType<typeof trainingWindow>
   shifts(){
     if(this.state.data.custody)return
     const page=shiftPage(this.state,this.workplace())
@@ -619,7 +620,9 @@ export class Connections {
       this.shifts()
     }))
     choices.push(choice(label('connections.choice.leave'),()=>this.close()))
-    this.show(page.heading,page.body,choices)
+    const s=this.state.data.employment!
+    this.trainingShown=s.phase==='training'?trainingWindow(s):undefined
+    this.show(page.heading,page.body,choices,this.trainingShown?'shift-training':undefined)
   }
   jobs(){
     if(this.state.data.custody)return
@@ -1159,6 +1162,12 @@ export class Connections {
     if(batch&&(this.stockStamp?.()??this.workDay()*1440+Math.floor(this.clock()))>batch.start+batch.minute)this.stock()
     const s=this.state.data.employment
     if(s&&(s.phase==='working'||Math.floor(this.clock())>s.minute||this.workDay()>s.day))syncShift(this.state,this.workplace())
+    // The clock can sync the roster before this frame. Compare with the choice actually shown.
+    if(s?.phase==='training'&&this.open&&this.panel.dataset.page==='shift-training'&&this.trainingShown!==trainingWindow(s)){
+      const focused=this.panel.querySelector<HTMLButtonElement>('button:focus')
+      this.shifts()
+      if(focused)[...this.panel.querySelectorAll('button')].find(b=>b.dataset.control===focused.dataset.control)?.focus({preventScroll:true})
+    }
     const {crowd,p}=this
     // A blow from anyone ends the conversation. A recovery helper can be held behind another page.
     if(this.open&&crowd.hold!==undefined&&crowd.hold!==this.state.data.health?.helper&&crowd.encounters.active.has(crowd.hold))this.close()
