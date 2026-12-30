@@ -104,16 +104,18 @@ export function display(ctx:Context,env:EnvironmentState,layer:ReturnType<typeof
   function needsShelter(){
     if(!mounted||!enabled)return false
     const top=solid().sample(1,1)
-    return !!(film().sample(1,600)||top.ice||top.snowDepthM||dawn(env.current()))
+    return !!(film().sample(1,600)||top.ice||top.snowDepthM||stage.hasDepth||dawn(env.current()))
   }
-  let lastCommit=-Infinity,carrying=false
+  let lastCommit=-Infinity,carrying=false,depthRevision=0
   function commit(){
     if(!layer.committed())return
     const f=film(),ice=solid()
-    if(lastCommit===f.instant)return
+    if(lastCommit===f.instant&&depthRevision===stage.depthRevision)return
+    if(depthRevision!==stage.depthRevision)inputs=true
+    depthRevision=stage.depthRevision
     lastCommit=f.instant
     const top=ice.sample(1,1)
-    if(!f.sample(1,600)&&!top.ice&&!top.snowDepthM){
+    if(!f.sample(1,600)&&!top.ice&&!top.snowDepthM&&!stage.hasDepth){
       if(carrying){moving.clear();mobility?.clear();carrying=false}
       return
     }
@@ -141,7 +143,7 @@ export function display(ctx:Context,env:EnvironmentState,layer:ReturnType<typeof
       u.swRoofs.value=Math.min(panels.length,panes)
       for(let i=0;i<u.swRoofs.value;i++)u.swPlanes.value.set(panels[i].row,i*12)
     }
-    if(inputs||contactRevision!==layer.contactRevision()){
+    if(inputs||depthRevision!==stage.depthRevision||contactRevision!==layer.contactRevision()){
       inputs=false;contactRevision=layer.contactRevision()
       const overrides=new Map<string,number[]>()
       const trace=env.trace()
@@ -177,7 +179,7 @@ export function display(ctx:Context,env:EnvironmentState,layer:ReturnType<typeof
     u.swTravel.value=Number(layer.committed()&&carrying)
     stride=Math.max(pack(f,u.swHistory.value,u.swStart.value,0,patch?intervals-16:intervals),
       packWinter(solid(),u.swCold.value,u.swWinter.value,dawn(env.current())))
-    u.swNeeded.value=Number(!!(u.swStart.value[0]||u.swStart.value[3]||u.swWinter.value.some(v=>v>0)||
+    u.swNeeded.value=Number(!!(stage.hasDepth||u.swStart.value[0]||u.swStart.value[3]||u.swWinter.value.some(v=>v>0)||
       u.swChanges.value||u.swPin.value>0||u.swFrozenPins.value.some(v=>v>0)))
     if(patch){
       const {x,z,radius,A,offset,regular}=patch
