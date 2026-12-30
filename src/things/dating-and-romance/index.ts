@@ -17,6 +17,15 @@ export function hash(s:string){
   for(const b of encoder.encode(s))n=(Math.imul(31,n)+b)>>>0
   return n
 }
+function defaultActivity(actor:string,varied:boolean){
+  if(actor===player)return activities[0]
+  const n=hash('activity/'+actor)
+  if(!varied)return activities[n%3]
+  // Equal-length resident IDs correlate with the app enrollment hash modulo 3.
+  // Mix across bits before selecting a card activity, without changing enrollment.
+  const mixed=Math.imul(n^(n>>>16),0x45d9f3b)
+  return activities[((mixed^(mixed>>>16))>>>0)%activities.length]
+}
 export type Preferences={open:boolean,enrolled:boolean,activity:string,publish:boolean,prompt:boolean,
   min?:number,max?:number,accept?:string[],exclude?:string[],willing?:boolean,age?:number|null,
   incapable?:boolean,danger?:boolean,conflict?:string[],incomplete?:boolean,unsolicited?:boolean}
@@ -27,10 +36,10 @@ type Action='profile'|'like'|'pass'|'unmatch'|'block'|'reopen'|'question'|'intro
 type Command={actor:string,target:string,op:Action,owner:string,event:string,serial:number,instant:number,
   expected:number,other:number,profile?:Preferences}
 type Receipt={command:Command,revision:number}
-type State={revision:number,profiles:Record<string,Profile>,decisions:Record<string,Decision>,matches:Record<string,Match>,
+type State={revision:number,variedActivities?:true,profiles:Record<string,Profile>,decisions:Record<string,Decision>,matches:Record<string,Match>,
   days:Record<string,string>,cursor:Record<string,string>,blocked:string[],retired:string[],declined:string[],
   gains:Record<string,string>,attempts:string[],receipts:Receipt[]}
-const blank=():State=>({revision:0,profiles:{},decisions:{},matches:{},days:{},cursor:{},blocked:[],retired:[],declined:[],gains:{},attempts:[],receipts:[]})
+const blank=():State=>({revision:0,variedActivities:true,profiles:{},decisions:{},matches:{},days:{},cursor:{},blocked:[],retired:[],declined:[],gains:{},attempts:[],receipts:[]})
 function valid(p:Preferences){
   return p&&[p.open,p.enrolled,p.publish,p.prompt].every(v=>typeof v==='boolean')&&text(p.activity)&&
     [p.min,p.max].every(v=>v===undefined||natural(v))&&(p.min??0)<=(p.max??Infinity)&&
@@ -42,6 +51,7 @@ export function accepts(raw:unknown):raw is State{
   try{
     validate(raw)
     const s=raw as State
+    if(Object.hasOwn(s,'variedActivities')&&s.variedActivities!==true)return false
     if(![s.days,s.cursor,s.gains,s.profiles,s.matches,s.decisions].every(v=>v&&typeof v==='object'&&!Array.isArray(v)))return false
     if(!natural(s.revision)||s.receipts.length!==s.revision)return false
     const seq=new Map<string,number>(),events=new Set<string>()
@@ -90,8 +100,9 @@ export function dating(r:Residents,social:Relationships,msg:Messaging,phone:Phon
     let p=defaults.get(a)
     if(!p){
       const open=a===player||hash('open/'+a)%5!==0
-      p={revision:0,open,enrolled:a!==player&&open&&hash('app/'+a)%3===0,publish:a!==player,
-        activity:activities[a===player?0:hash('activity/'+a)%3],prompt:a!==player}
+      const enrolled=a!==player&&open&&hash('app/'+a)%3===0
+      p={revision:0,open,enrolled,publish:a!==player,
+        activity:defaultActivity(a,enrolled&&s.variedActivities===true),prompt:a!==player}
       defaults.set(a,p)
     }
     return p
