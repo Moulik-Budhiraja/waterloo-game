@@ -439,8 +439,9 @@ export class Interiors {
       const glazed=(l:Layout)=>!!(l.b.ref==='PI'||clinicPublic(l.b)||galleryPublic(l.b)||l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'||l.b.ref==='LIB'||l.b.ref==='ML'||m3Place(l.b)||l.b.ref==='PAS'||environment(l.b))
       const reach=(l:Layout)=>glazed(l)?(this.mobile?60:74):(this.mobile?32:42)
       // A single run along a shopfront can reveal several complete kitchens.
-      // Keep a longer reserve for those small units, less on touch devices.
-      const reserve=(l:Layout)=>!snap&&l.b.shop?(this.mobile?24:40):13
+      // Reserve extra distance only on the local street. A shop seen
+      // through distant glass uses the bounded turn-back cache below.
+      const reserve=(l:Layout)=>!snap&&l.b.shop&&nearby.has(l)?(this.mobile?24:40):13
       const range=(l:Layout)=>{
         const cached=ranges.get(l)
         if(cached!==undefined)return cached
