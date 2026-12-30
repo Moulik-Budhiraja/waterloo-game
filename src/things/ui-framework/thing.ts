@@ -4,7 +4,7 @@ import {navigate,paint,providers,type Entry} from './panels.ts'
 import {validItems,type Item} from './index.ts'
 import {bindMap,invalidatePresses,type Press} from './map.ts'
 import type {Thing} from '../feature-modules/index.ts'
-import {position,overlaps,queue,rise,step,tabIndex,tokens,type Definition,type Model,type Rect,type Ui,type ControlResult} from './index.ts'
+import {nativeActivation,position,overlaps,queue,rise,step,tabIndex,tokens,type Definition,type Model,type Rect,type Ui,type ControlResult} from './index.ts'
 
 const rect=(node:Element):Rect=>{
   const {x,y,width,height}=node.getBoundingClientRect()
@@ -500,7 +500,7 @@ export default {
       if(panel){
         if(modal?.def.keys?.(e))return
         e.stopImmediatePropagation()
-        if(['Space','Enter'].includes(e.code)||e.target instanceof HTMLInputElement&&e.code!=='Escape'&&e.code!=='Tab'){
+        if(nativeActivation(e.code)||e.target instanceof HTMLInputElement&&e.code!=='Escape'&&e.code!=='Tab'){
           if(e.repeat&&e.target instanceof HTMLButtonElement)e.preventDefault()
           return
         }
@@ -521,7 +521,7 @@ export default {
         return
       }
       e.stopImmediatePropagation()
-      if(['Enter','Space'].includes(e.code)){
+      if(nativeActivation(e.code)){
         if(e.repeat)e.preventDefault()
         return
       }
