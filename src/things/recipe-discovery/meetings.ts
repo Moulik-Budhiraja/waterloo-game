@@ -12,7 +12,7 @@ import {words as t} from './menu.ts'
 
 const provider='project-meetings',hello='project-greeting',actor='player'
 type Point={x:number,z:number,place:string}
-type Visit=Point&{id:string,start:number,end:number}
+type Visit=Point&{id:string,start:number,end:number,refresh?:()=>void}
 type Talk=(m:Meeting,who:Person,choices:Choice[],valid:()=>boolean)=>void
 
 // Schedule only a kit and its resident. Class attendance, seat and credit
@@ -74,8 +74,10 @@ export function meetings(ctx:Context,hosts:Hosts,groups:Record<string,string[]>,
     }
     const body:string[]=[],choices:Choice[]=[]
     const here=visit&&r.minute()<visit.end?visit:undefined
-    if(here)body.push(r.get(here.id)!.name+' · '+describe(here,here.start,here.end))
-    else{
+    if(here){
+      here.refresh=refresh
+      body.push(r.get(here.id)!.name+' · '+describe(here,here.start,here.end))
+    }else{
       const point=location(),start=r.minute(),end=start+60
       if(point)body.push(describe(point,start,end))
       for(const [subject,ids] of Object.entries(groups)){
@@ -112,7 +114,7 @@ export function meetings(ctx:Context,hosts:Hosts,groups:Record<string,string[]>,
   function update(){
     if(!visit)return
     const q=visit
-    if(r.minute()>=q.end){release();visit=undefined;return}
+    if(r.minute()>=q.end){release();visit=undefined;q.refresh?.();return}
     if(ctx.rooms.active||distance(q)>400||!free(q)||person&&!person.group.visible){release();return}
     if(person||distance(q)<20||r.current(q.id)?.present||!space(q.x,q.z))return
     person=new Person(ctx.avatar.model,Number(r.get(q.id)!.appearance.palette)).resident(['town',q.id])

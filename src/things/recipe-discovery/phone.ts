@@ -32,12 +32,18 @@ export function projectsPhone(ctx:Context,c:Crafting,runtime:ReturnType<typeof c
     const submit=()=>{if(panel.contains(input))results(input.value.trim())}
     function showDirectory(load=true){
       if(!available()||load&&!city.remote())return
-      const {body,choices,pending}=directory(()=>showDirectory(false),load)
+      const device=city.devices.a.phone
+      function refresh(){
+        if(ctx.signal.aborted||!city.open||city.panel!==panel||panel.dataset.page!=='project-directory'||!node||!panel.contains(node))return
+        // A passive refresh must not open the device recovery page on lost access.
+        const a=city.devices.a
+        if(city.devices.client!=='Phone'||a.phone!==device||a.left||a.revoked||city.state?.property?.online('phone')===false)return
+        showDirectory(false)
+      }
+      const {body,choices,pending}=directory(refresh,load)
       city.show('projects.walk',body,[...choices,back(()=>home(term))],'project-directory')
       const node=panel.querySelector('p')
-      if(pending&&node)void pending.then(()=>{
-        if(!ctx.signal.aborted&&panel.contains(node)&&panel.dataset.page==='project-directory')showDirectory(false)
-      })
+      if(pending&&node)void pending.then(refresh)
     }
     const options=[choice(original(t('Search','Rechercher')),submit),
       choice(original(t('Meet the tutors','Rencontrer les tuteurs')),showDirectory),...subjects.map(s=>choice(original(subjectName(s,t('en','fr')==='fr')),()=>results(s))),back(()=>city.phone())]
