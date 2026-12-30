@@ -285,6 +285,45 @@ test('each playground has a working action and its motion decays to rest',()=>{
   }
 })
 
+test('repeat pushes keep both swing seats continuous through contact in all five bays',()=>{
+  const rooms={phys},crowd={selected:[]},wait={forward:0,right:0,run:false,jump:false}
+  for(const [i,bay] of [swingSet,...eastSwingSets].entries()){
+    const [x,z]=swingContact(bay),q=controls.find(a=>a.motion==='push'&&Math.hypot(a.x-x,a.z-z)<.005)
+    const right=site.group.getObjectByName(i?`East swing ${i}`:'Waterloo Park swing')
+    const left=site.group.getObjectByName(i?`East swing ${i} left`:'Waterloo Park bucket swing')
+    const life=new Life(),cam=new Chase(),p=new Walker(),yaw=q.yaw+Math.PI
+    p.teleport(x,q.y,z,yaw)
+    cam.place(yaw,.133);cam.tick(0,p,phys,true)
+    site.tick(0,p)
+    function push(){
+      assert.equal(life.offer(p,cam,rooms,site,crowd)?.point,q)
+      life.act(p,cam,rooms,site,crowd,{})
+      assert.equal(life.motion,'push')
+    }
+    function frame(){
+      const a=right.rotation.x,b=left.rotation.x
+      life.step(1/60,p,wait,cam,phys);site.tick(1/60,p);cam.tick(1/60,p,phys)
+      assert.ok(Math.abs(right.rotation.x-a)<.024,'seat jumped in bay '+i)
+      assert.ok(Math.abs(left.rotation.x-b)<.001,'adjacent seat restarted in bay '+i)
+      assert.ok(Math.abs(right.rotation.x)<=.654)
+    }
+    push()
+    for(let n=1;n<=156;n++){
+      frame()
+      if(n<=15)assert.ok(Math.abs(right.rotation.x)<.021)
+    }
+    assert.ok(right.rotation.x>.42)
+    push()
+    for(let n=0;n<15;n++)frame()
+    assert.ok(right.rotation.x>.34,'still swinging at repeat contact')
+    let low=0
+    for(let n=0;n<90;n++){frame();low=Math.min(low,right.rotation.x)}
+    assert.ok(low<-.52,'repeat push adds momentum')
+    site.tick(65,p)
+    assert.ok(Math.abs(right.rotation.x)<.02)
+  }
+})
+
 test('ball actions launch toward the correct field, cross the target, and reset',()=>{
   for(const p of plays()){
     const {kind,origin:[x,z],flight,yaw}=p
