@@ -48,7 +48,7 @@ export default {
     const live=liveSources(city,link.homes.s,r,phone,clock)
     // A position is evidence only while the actor is bound to this body.
     // Off-screen itineraries and remote arrivals require an owner receipt.
-    function position(actor:string,s:Terms,instant:number){
+    function position(actor:string,s:Terms,instant:number,standing?:{x:number,y:number,z:number}){
       const t=s.point
       const record=actor!==a&&r.fact(actor,'daily-routine-planner','arrival/'+t.key) as {start:number,end:number,receipt:string}|undefined
       if(record&&record.start<=instant&&instant<record.end&&record.receipt)
@@ -56,9 +56,9 @@ export default {
       if('offsite' in t)return
       const person=link.homes.actors.find(body=>r.forBody(body)===actor)
       const nearby=ctx.people.selected.find(row=>r.resolve('city',row.id)===actor)
-      const pos=actor===a?ctx.player:person?.group.visible?person.group.position:nearby
+      const pos=actor===a?ctx.player:person?.group.visible?person.group.position:nearby??standing
       if(!pos)return
-      const room=person?undefined:ctx.rooms.active
+      const room=person||standing?undefined:ctx.rooms.active
       const {x,y,z}=pos,point:Point={x,y,z,key:room?'room/'+room.l.b.id:'outside',level:room?.level??0}
       return {point,connected:Math.hypot(x-t.x,z-t.z)<=3&&city.life.visible(point,ctx.physics,t.x,t.y,t.z)}
     }
@@ -119,7 +119,7 @@ export default {
       const buttons:Button[]=[],keys:string[]=[]
       function add(key:string,button:Button){keys.push(key);buttons.push(button)}
       for(const [to,name] of rows)add('thread/'+to,option(name,()=>thread(to)))
-      for(const g of s.groups(a))if(!g.joined)add('join/'+g.key,option(ref('messaging-backend.message.body',{body:literal('Join '+g.name)}),()=>{
+      for(const g of s.groups(a))if(!g.joined)add('join/'+g.key,option(ref('messaging-backend.choice.join',{name:literal(g.name)}),()=>{
         if(act(g.key,'join',{})?.status==='committed')thread(g.key)
         else open()
       }))
@@ -185,90 +185,100 @@ export default {
       if(entry||group?.post){
         if(collection(to,a,clock.now().instant))add('collection',option(words('messaging-backend.choice.where-should-i-pick-up-the-books'),()=>send('collection')))
         const q=[...lines].reverse().find(l=>s.choices(a,l.id).length)
-        let notice:HTMLElement|undefined
-        const reveal=(reason:'unread'|'failed')=>{
-          if(!q)return
-          const span=spans[lines.indexOf(q)]
-          if(!notice){
-            notice=document.createElement('span')
-            notice.setAttribute('role','status')
-            span.after('\n',notice)
-          }
-          if(reason==='unread')bindLines(notice,words('messaging-backend.notice.read-before-reply'))
-          else bindLines(notice,words('messaging-backend.notice.could-not-send-this-message'))
-          span.scrollIntoView({block:'center'})
-          expose()
-        }
         const finishPlan=(committed:boolean)=>{
           if(!committed)city.notify(words('messaging-backend.notice.could-not-send-this-message'))
           thread(to)
         }
-        const submitPlan=(op:'respond'|'send',command:Partial<Command>)=>finishPlan(act(to,op,command)?.status==='committed')
-        const planButton=(caption:string,fields:Partial<Command>,click=planAction(fields,q,reveal,submitPlan))=>add(
-          JSON.stringify(['plan',fields.parent,fields.plan,fields.guest,fields.decision,fields.intent]),
-          option(ref('messaging-backend.message.body',{body:literal(caption)}),click))
-        if(q?.plan){
-          const actions=s.choices(a,q.id)
-          planButton(q.plan.conflict?'Accept · schedule conflict':'Accept invitation',{parent:q.id,decision:'accept'})
-          if(actions.includes('counter'))planButton('Suggest a later time',{parent:q.id,decision:'counter'})
-          planButton(copy('messaging-backend.choice.decline'),{parent:q.id,decision:'decline'})
-          planButton(copy('messaging-backend.choice.ask-for-details'),{parent:q.id,intent:'clarify'})
-        }else if(q){
-          const reply=(intent:'answer'|'decline'|'clarify')=>{
-            if(q.read===undefined)return reveal('unread')
-            if(intent==='answer')return compose(to,before,q.id)
-            if(act(to,'respond',{intent,parent:q.id})?.status==='committed')thread(to)
-            else reveal('failed')
+        const submitPlan=(op:'send',command:Partial<Command>)=>finishPlan(act(to,op,command)?.status==='committed')
+        const planButton=(label:Reference,fields:Partial<Command>,click=()=>submitPlan('send',fields))=>add(
+          JSON.stringify(['plan',fields.plan,fields.guest,fields.decision]),option(label,click))
+        if(q){
+          let notice:HTMLElement|undefined
+          const reveal=(reason:'unread'|'failed')=>{
+            const span=spans[lines.indexOf(q)]
+            if(!notice){
+              notice=document.createElement('span')
+              notice.setAttribute('role','status')
+              span.after('\n',notice)
+            }
+            if(reason==='unread')bindLines(notice,words('messaging-backend.notice.read-before-reply'))
+            else bindLines(notice,words('messaging-backend.notice.could-not-send-this-message'))
+            span.scrollIntoView({block:'center'})
+            expose()
           }
-          add('answer/'+q.id,option(words('messaging-backend.choice.answer'),()=>reply('answer')))
-          add('decline/'+q.id,option(words('messaging-backend.choice.decline'),()=>reply('decline')))
-          add('clarify/'+q.id,option(words('messaging-backend.choice.ask-for-details'),()=>reply('clarify')))
+          const reply=(label:Reference,fields:Pick<Command,'intent'|'decision'>)=>add((fields.decision??fields.intent)+'/'+q.id,option(label,
+            planAction({...fields,parent:q.id},q,reveal,(op,command)=>{
+              if(fields.intent==='answer')return compose(to,before,q.id)
+              if(act(to,op,command)?.status==='committed')thread(to)
+              else reveal('failed')
+            })))
+          if(q.plan){
+            reply(words(q.plan.conflict?'messaging-backend.choice.accept-conflict':'messaging-backend.choice.accept'),{decision:'accept'})
+            if(s.choices(a,q.id).includes('counter'))reply(words('messaging-backend.choice.counter'),{decision:'counter'})
+            reply(words('messaging-backend.choice.decline'),{decision:'decline'})
+          }else{
+            reply(words('messaging-backend.choice.answer'),{intent:'answer'})
+            reply(words('messaging-backend.choice.decline'),{intent:'decline'})
+          }
+          reply(words('messaging-backend.choice.ask-for-details'),{intent:'clarify'})
         }
         for(const l of lines){
           const p=l.plan
           if(!p||p.terms.kind!=='social'||clock.now().instant>=p.terms.cutoff)continue
           for(const v of p.seats)if(v.status==='booked'){
-            const suffix=group?' · '+(r.known(a,p.host===a?v.guest:p.host)?.name??'Group member'):''
-            const sendChange=(label:string,decision:Decision)=>planButton(label+suffix,{plan:p.id,guest:v.guest,decision})
-            if(v.ask)sendChange('Ask if they’re coming','ask')
-            if(p.terms.alternatives.length&&!s.hasPendingChange(a,p.id,v.guest))sendChange('Suggest a new time','change')
-            sendChange('I’m running late','delay')
-            if(v.cancelBy&&v.cancelBy!==a)sendChange('Agree to cancel','agreeCancel')
-            else if(!v.cancelBy)sendChange('Ask to cancel','cancel')
-            sendChange('Withdraw from plan','withdraw')
+            const member=group&&r.known(a,p.host===a?v.guest:p.host)?.name
+            const sendChange=(decision:Exclude<Decision,'accept'|'decline'|'counter'>)=>{
+              const label=!group?ref('messaging-backend.choice.plan',{decision}):
+                member===undefined?ref('messaging-backend.choice.plan-unknown',{decision}):
+                ref('messaging-backend.choice.plan-member',{decision,name:literal(member)})
+              planButton(label,{plan:p.id,guest:v.guest,decision})
+            }
+            if(v.ask)sendChange('ask')
+            if(p.terms.alternatives.length&&!s.hasPendingChange(a,p.id,v.guest))sendChange('change')
+            sendChange('delay')
+            if(v.cancelBy&&v.cancelBy!==a)sendChange('agreeCancel')
+            else if(!v.cancelBy)sendChange('cancel')
+            sendChange('withdraw')
           }
         }
-        if(group?.kind==='match')add('preference',option(ref('messaging-backend.message.body',{body:literal('Ask about favourite activities')}),()=>send('preference')))
+        if(group?.kind==='match')add('preference',option(words('messaging-backend.choice.favourites'),()=>send('preference')))
         if(entry)add('location',option(words('messaging-backend.choice.where-are-you'),()=>send('location')))
         add('text',option(words('city.dialog.text'),()=>compose(to,before)))
         if(group?.kind!=='match'&&!s.hasActivePlan(a,conversationKey)){
-          const invite=inviteAction(!!group,meeting,submitPlan,()=>finishPlan(false))
-          if(invite)planButton(invite.caption,{},invite.click)
+          const invite=inviteAction(meeting,submitPlan,()=>finishPlan(false))
+          if(invite)planButton(words(group?'messaging-backend.choice.invite-group':'messaging-backend.choice.invite'),{},invite)
         }
       }
       for(const l of lines)if(l.status==='queued')add('cancel/'+l.id,option(ref('messaging-backend.thread.cancel',{body:literal(l.body)}),()=>{act(to,'cancel',{message:l.id});thread(to)}))
       if(lines.length===50&&s.hasOlder(a,conversationKey,lines[0].id))add('older',option(words('messaging-backend.choice.older'),()=>thread(to,lines[0].id)))
       if(before)add('newest',option(words('messaging-backend.choice.newest'),()=>thread(to)))
-      if(group)add('leave',option(ref('messaging-backend.message.body',{body:literal('Leave '+group.name)}),()=>{
+      if(group)add('leave',option(ref('messaging-backend.choice.leave',{name:literal(group.name)}),()=>{
         if(group.kind==='match')s.unmatch(a,to)
         else act(to,'leave',{})
         open()
       }))
       add('back',option(words('phone.home.back'),open))
       const text=lines.map(l=>{
-        const m=clock.at(l.created).minuteOfDay
-        const p=l.plan
-        let detail=l.body
+        const time=clock.at(l.created).minuteOfDay,p=l.plan,body=literal(l.body)
+        if(l.from===a&&!p&&l.current!==false)return ref('messaging-backend.thread.outgoing',{time,body,status:l.status})
+        // Only the message and names are verbatim. Repaint the plan and
+        // delivery details in place when the player changes language.
+        const parts:Line[]=[l.from===a?ref('messaging-backend.thread.player',{time,body}):
+          ()=>ref('messaging-backend.thread.received',{time,name:group?literal(l.author):contact(),body})]
         if(p){
-          const labels=p.seats.map(v=>(group&&a===p.host?(r.known(a,v.guest)?.name??'Guest')+' · ':'')+v.status)
-          const deadline=clock.at(p.terms.deadline).minuteOfDay
-          const time=String(Math.floor(deadline/60)).padStart(2,'0')+':'+String(deadline%60).padStart(2,'0')
-          detail+=' · '+(labels.length?labels.join(', '):l.current===false||clock.now().instant>=p.terms.deadline?'Closed':
-            p.terms.capacity+' places · reply before '+time)
-        }else if(l.current===false)detail+=' (No longer current)'
-        const body=literal(detail)
-        return l.from===a?ref('messaging-backend.thread.outgoing',{time:m,body,status:l.status}):
-          ()=>ref('messaging-backend.thread.received',{time:m,name:group?literal(l.author):contact(),body})
+          for(const [i,v] of p.seats.entries()){
+            parts.push(words(i?'messaging-backend.thread.next':'messaging-backend.thread.first'))
+            if(group&&a===p.host){
+              const guest=r.known(a,v.guest)?.name
+              parts.push(guest===undefined?words('messaging-backend.thread.guest'):ref('messaging-backend.thread.member',{name:literal(guest)}))
+            }
+            parts.push(ref('messaging-backend.thread.seat',{status:v.status}))
+          }
+          if(!p.seats.length)parts.push(l.current===false||clock.now().instant>=p.terms.deadline?words('messaging-backend.thread.closed'):
+            ref('messaging-backend.thread.deadline',{places:p.terms.capacity,time:clock.at(p.terms.deadline).minuteOfDay}))
+        }else if(l.current===false)parts.push(words('messaging-backend.thread.stale'))
+        if(l.from===a)parts.push(ref('messaging-backend.thread.delivery',{status:l.status}))
+        return parts
       })
       show(s.directLabel(a,to)??name??words('messaging-backend.contacts.former'),lines.length?'':words('messaging-backend.dialogue.no-texts-yet'),buttons)
       const body=foreground
@@ -276,7 +286,7 @@ export default {
       const viewport=body.closest<HTMLElement>('.ui-pages')??panel
       const spans=text.map((value,i)=>{
         const span=document.createElement('span')
-        bindLines(span,value)
+        bindLines(span,value,undefined,'')
         if(i)body.append('\n')
         body.append(span)
         return span

@@ -12,13 +12,16 @@ import type {PlayerActivity} from '../player-activity-state/index.ts'
 import type {Person} from '../../people.ts'
 import type {Resident} from '../../crowd.ts'
 import {clear} from '../interaction-arbitration/geometry.ts'
-import {original,choice,type Choice} from '../localized-text-system/city.ts'
+import {label,choice,type Choice} from '../localized-text-system/city.ts'
+import {action} from '../localized-text-system/controls.ts'
+import {ref} from '../localized-text-system/index.ts'
+import {phrase} from '../localized-text-system/screen.ts'
 import {accepts,visible,type createDiscovery,type Perception} from './index.ts'
 import {within,type Meeting,type Hosts} from './lessons.ts'
-import {lamp,rover,teams,catalogue,joints,article,instructions,publicDesign,title} from './projects.ts'
+import {lamp,rover,teams,catalogue,joints,articleFields,instructionFields,publicDesign,projectName,projectTitle} from './projects.ts'
 import {projectsPhone} from './phone.ts'
 import {presenter} from './presenter.ts'
-import {words as t} from './menu.ts'
+import {french} from './menu.ts'
 
 const owner='recipe-discovery',player='player'
 export function liveLessons(ctx:Context,c:Crafting,r:Residents,activity:PlayerActivity){
@@ -53,7 +56,7 @@ export function liveLessons(ctx:Context,c:Crafting,r:Residents,activity:PlayerAc
     query(view){
       if(!loan||view.item!==loan.id||!loan.valid())return []
       return [{id:loan.id,generation:1,verb:'read',revision:1,slot:'primary',intent:'use',kind:'use',item:view.item,
-        self:view.item,priority:160,label:t('Read manual','Lire le manuel'),context:{owner,target:loan.id}}]
+        self:view.item,priority:160,...action('recipe-discovery.manual.read'),context:{owner,target:loan.id}}]
     },
     begin(_handle,offer){
       const current=loan
@@ -114,15 +117,15 @@ export function liveLessons(ctx:Context,c:Crafting,r:Residents,activity:PlayerAc
           probe.move(point);probe.start({})
         }catch{ /* A missing audio device cannot invalidate a physical contact. */ }
       }
-      if(e.type==='peak'&&stage.meeting)city.notify(original(instructions(c.result(stage.product)!,t('en','fr')==='fr')[e.beat]))
-      if(e.type==='miss'||e.type==='cancel')city.notify(original(t('The demonstration stopped.','Démonstration interrompue.')))
+      if(e.type==='peak'&&stage.meeting)city.notify(instructionFields(c.result(stage.product)!,french())[e.beat])
+      if(e.type==='miss'||e.type==='cancel')city.notify(ref('recipe-discovery.lesson.stopped'))
     }}
   const qa=typeof window!=='undefined'&&['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')
   function attach(d:typeof runtime){
     runtime=d
     source=d.service.register('study-tray',1,[...joints.keys()].map(product=>({id:product,product,observe:()=>seen})))
     ctx.onCleanup(d.service.subscribe({actor:player,type:'learned'},e=>{
-      if(active)city.notify(original(t('Learned · ','Modèle appris · ')+c.result(e.product!)!.name))
+      if(active)city.notify(ref('recipe-discovery.lesson.learned',{name:projectName(c.result(e.product!)!,french())}))
     }))
     club=meetings(ctx,hosts,roles.groups,talk,(id,subject)=>{
       const example=catalogue(c).find(p=>(teams.get(p.id)??p.routes[0].discipline)===subject)
@@ -143,67 +146,65 @@ export function liveLessons(ctx:Context,c:Crafting,r:Residents,activity:PlayerAc
     speakers.set(m,{person,id})
     void art.load()
     const name=r.get(m.teacher)!.name
-    const leave=choice(original(t('Maybe later','Une autre fois')),()=>city.close())
+    const leave=choice(label('recipe-discovery.talk.leave'),()=>city.close())
     function question(product?:string){
       if(!valid()){city.close();return}
-      const busy=t('I can’t stop now.','Je ne peux pas m’arrêter maintenant.')
+      const busy=label('recipe-discovery.talk.busy')
       if(!m.free()){city.show(name,[busy,m.next?.()??''],[leave]);return}
       const list=school.disclose(m.encounter),project=product??list[0]
-      if(!list.includes(project)){city.show(name,t('Not today.','Pas aujourd’hui.'),[leave]);return}
-      const text=project!==lamp&&project!==rover?t('I’m working on a ','Je travaille sur un modèle · ')+c.result(project)!.name+'.':project===rover?t('I’m fitting the scanner to our inspection rover. It needs to pivot freely.',
-        'Je monte le capteur sur notre robot d’inspection. Il doit pivoter librement.'):
-        t('I’m wiring a bike tail light. The LED strip goes behind the red lens.',
-          'Je câble un feu arrière de vélo. La bande DEL se place derrière la lentille rouge.')
-      const next=choice(original(t('Could you show me?', 'Tu peux me montrer ?')),()=>{
+      if(!list.includes(project)){city.show(name,label('recipe-discovery.talk.no'),[leave]);return}
+      const text=project!==lamp&&project!==rover?
+        ref('recipe-discovery.talk.project',{name:projectName(c.result(project)!,french())}):
+        label(project===rover?'recipe-discovery.talk.rover':'recipe-discovery.talk.lamp')
+      const next=choice(label('recipe-discovery.talk.show'),()=>{
         if(!valid()){city.close();return}
         city.close()
         const answer=runtime.service.ask(m.encounter,project)
-        if(answer.status==='refused')city.notify(original(answer.reason==='busy'?busy:answer.reason==='sight'?
-          t('Look at the sample and ask again.','Regardez la pièce et redemandez.'):t('Not today.','Pas aujourd’hui.')))
+        if(answer.status==='refused')city.notify(answer.reason==='busy'?busy:label(answer.reason==='sight'?
+          'recipe-discovery.talk.sight':'recipe-discovery.talk.no'))
       })
-      const others=list.filter(p=>p!==project).map(p=>choice(original(c.result(p)!.name+' ?'),()=>question(p)))
+      const others=list.filter(p=>p!==project).map(p=>choice(
+        ref('recipe-discovery.talk.other',{name:projectName(c.result(p)!,french())}),()=>question(p)))
       city.show(name,[text,m.snag??''],[next,...others,leave])
     }
-    choices.push(choice(original(t('What are you making?', 'Tu fabriques quoi ?')),()=>question()))
+    choices.push(choice(label('recipe-discovery.talk.ask'),()=>question()))
     const examples=school.examples(m.teacher).map(id=>c.result(id)!).filter(publicDesign)
     if(!examples.length)return
     const can=()=>!ctx.signal.aborted&&m.live()&&m.free()&&m.consent()
-    const unavailable=()=>city.notify(original(t('No demonstration available now.','Aucune démonstration disponible.')))
+    const unavailable=()=>city.notify(ref('recipe-discovery.lesson.unavailable'))
     let booked=false
     function contents(book:boolean){
       if(book&&loan)returnBook()
       runtime.library.cancel()
       if(!can()||!book&&!valid()){unavailable();return}
-      const actions=examples.map(p=>choice(original(title(p,t('en','fr')==='fr')),()=>{
+      const actions=examples.map(p=>choice(projectTitle(p,french()),()=>{
         if(!can()||!book&&!valid()||c.result(p.id)!==p){unavailable();return}
         if(!art.ready()){void art.load();unavailable();return}
         if(!book){
-          const join=choice(original(t('Join','Participer')),()=>{
+          const join=choice(label('recipe-discovery.class.join'),()=>{
             if(!valid()||!can()){unavailable();return}
             city.close()
             const answer=school.attend(m,p.id,{valid:()=>fixture.seat&&!fixture.late,
               reserve:()=>!booked&&(booked=true),release:()=>{booked=false}})
             if(answer.status!=='started')unavailable()
           })
-          city.show(title(p,t('en','fr')==='fr'),t('One seat · Starts now · Watch the full demonstration.',
-            'Une place · Début immédiat · Suivez toute la démonstration.'),[join,leave])
+          city.show(projectTitle(p,french()),label('recipe-discovery.class.info'),[join,leave])
           return
         }
         const track=hosts.present({meeting:m,product:p.id,book:true})
         if(!track){unavailable();return}
         track.pose(0)
-        const text=article(p,t('en','fr')==='fr')
-        city.show(title(p,t('en','fr')==='fr'),text,[choice(original(t('Return book','Rendre le livre')),()=>contents(true))],'project-spread')
+        const text=articleFields(p,french())
+        city.show(projectTitle(p,french()),text,[choice(label('recipe-discovery.manual.return'),()=>contents(true))],'project-spread')
         const node=city.panel.querySelector('p')
         const session=runtime.library.readSpread({owner:m.teacher,copy:p.routes[0].discipline,actor:player,product:p.id,
           revision:c.requirement(player,key(p.id,p.routes[0].id))!.revision,
           access:()=>can()&&fixture.copy&&runtime.service.read(m.teacher,p.id)==='known'&&city.open&&!!node?.isConnected&&city.panel.contains(node)&&!document.hidden,
-          pose:track.pose,foreground:()=>fixture.page&&!!node?.getClientRects().length&&node.textContent?.includes(text.at(-1)!)===true,
+          pose:track.pose,foreground:()=>fixture.page&&!!node?.getClientRects().length&&node.textContent?.includes(phrase(text.at(-1)!))===true,
           release:track.close})
         if(!session){track.close();unavailable()}
       }))
-      city.show(name,book?t('Reference manual · Select a spread','Manuel de référence · Choisissez une page'):
-        t('Workshop · One free seat','Atelier · Une place libre'),[...actions,leave])
+      city.show(name,label(book?'recipe-discovery.manual.select':'recipe-discovery.class.seat'),[...actions,leave])
     }
     function borrow(){
       if(!can()||!fixture.copy||activity.read().hands||!art.ready()){void art.load();unavailable();return}
@@ -218,8 +219,8 @@ export function liveLessons(ctx:Context,c:Crafting,r:Residents,activity:PlayerAc
       if(!activity.sync(owner,{hands:hands()})){returnBook();unavailable()}
     }
     if(borrowed){borrow();return}
-    choices.push(choice(original(t('Workshop classes','Ateliers')),()=>contents(false)),
-      choice(original(t('Read reference manual','Lire le manuel')),borrow))
+    choices.push(choice(label('recipe-discovery.class.browse'),()=>contents(false)),
+      choice(label('recipe-discovery.manual.borrow'),borrow))
   }
   let last:{person:Person,encounter:string}|undefined
   function topic(body:Resident,choices:Choice[],valid:()=>boolean,opening:boolean){

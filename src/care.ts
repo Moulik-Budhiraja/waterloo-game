@@ -5,13 +5,27 @@ export const dogs=[
 type Phase='taking'|'finishing'|'exercise'|'hungry'|'idle'|'talk'|'accepted'|'waiting'|'walking'|'pending'|'covered'|'missing'|'held'|'transit'|'secured'|'returned'|'watered'|'closed'
 export function household(){
  return {end:undefined as [number,number,number]|undefined,fit:0,fitting:false,reach:0,release:0,time:0,revision:0,people:{Mina:{trust:60,study:300},Jules:{shopping:900,meal:1200}},
-  money:{player:2000,grocer:0,impoundPending:false},inventory:{bags:2,waste:0,water:2,groceries:0,spare:2},
+  money:{player:2000,grocer:0,groceryReceipt:undefined as string|undefined,impoundPending:false},inventory:{bags:2,waste:0,water:2,groceries:0,spare:2},
   pets:dogs.map(d=>({owner:'Mina',handler:'Mina',trust:50,left:d.walk,relief:true,water:false,meal:'due',assigned:''})),
   index:0,phase:'idle' as Phase,started:0,t:0,mina:0,checked:false,bag:false,incident:false,lost:0,
   reported:false,sighted:false,calm:0,identified:false,heldAt:0,returnAt:0,repair:false,repairFor:0,missed:false,interrupted:false}
 }
 export type State=ReturnType<typeof household>
 export const pet=(s:State)=>s.pets[s.index]
+export const groceryCost=650
+export const groceryHistory='pet-walk.history.groceries-for-mina'
+// Cash-only purchases used to have no receipt. Match the typed debit
+// against its original history line, even after another tab has saved.
+export function groceryDebits(d:import('./things/localized-text-system/city.ts').History){
+ if(!Array.isArray(d.historyText)||!Array.isArray(d.history))return 0
+ return d.historyText.filter((row,i)=>row?.field?.key===groceryHistory&&
+  row.cents===-groceryCost&&row.line===d.history[i]).length
+}
+export function groceryReceipt(s:State,paymentAttempt?:(id:string)=>string){
+ const purchase='oak/groceries/'+s.index+'/'+s.started
+ return paymentAttempt?.(purchase)??purchase
+}
+export const needsGroceries=(s:State)=>s.missed&&(!s.repair||s.repairFor!==s.index)
 export const profile=(s:State)=>dogs[s.index]
 export const listed=(s:State)=>s.phase==='held'&&s.time-s.heldAt<432000
 function trust(s:State,a:number,b:number){
@@ -36,7 +50,7 @@ export function interrupt(s:State){
  }
  if(s.phase==='walking'){s.phase='pending';s.interrupted=true;s.revision++}
 }
-export function command(s:State,key:string,revision:number,wallet?:{cents:number,pay:(cost:number)=>boolean}){
+export function command(s:State,key:string,revision:number,wallet?:{cents:number,paymentAttempt?:(id:string)=>string,charged?:(id:string)=>boolean,pay:(cost:number,id:string)=>boolean}){
  if(revision!==s.revision)return false
  const p=pet(s),i=s.inventory
  if(key==='talk'&&s.phase==='idle'){
@@ -65,10 +79,13 @@ export function command(s:State,key:string,revision:number,wallet?:{cents:number
  }else if(key==='vet'&&s.phase==='held'&&s.identified){
   s.identified=false
   s.phase='transit';s.returnAt=s.time+12;p.handler='Mina';trust(s,6,4)
- }else if(key==='groceries'&&s.missed&&!s.repair){
-  const cents=wallet?.cents??s.money.player,cost=650
-  if(!(cents>=cost)||wallet&&!wallet.pay(cost))return false
-  s.money.player=cents-cost;s.money.grocer+=cost;i.groceries++;s.repair=true;s.repairFor=s.index
+ }else if(key==='groceries'&&needsGroceries(s)){
+  const cents=wallet?.cents??s.money.player,cost=groceryCost
+  // The promised walk survives a reload even if automatic care advances the revision.
+  const receipt=groceryReceipt(s,wallet?.paymentAttempt),paid=wallet?.charged?.(receipt)
+  if(!paid&&(!(cents>=cost)||wallet&&!wallet.pay(cost,receipt)))return false
+  s.money.groceryReceipt=receipt
+  s.money.player=paid?cents:cents-cost;s.money.grocer+=cost;i.groceries++;s.repair=true;s.repairFor=s.index
   s.people.Jules.shopping=-1
  }else if(key==='water'&&s.phase==='returned'&&i.water){
   i.water--;p.water=true;s.phase='watered'

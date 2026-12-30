@@ -6,12 +6,18 @@ export function point(p:Point){
   if(![p.x,p.y,p.z].every(Number.isFinite))throw RangeError('Invalid position')
   return {x:p.x,y:p.y,z:p.z,shell:p.shell}
 }
+function attenuate(d:number,r:number,R:number){
+  return r/Math.max(r,d)*Math.max(0,Math.min(1,4*(1-d/R)))
+}
+export function distanceGain({ear}:Pose,p:Point,r=2,R=32){
+  return attenuate(Math.hypot(p.x-ear.x,p.y-ear.y,p.z-ear.z),r,R)
+}
 export function transfer({ear,right,forward}:Pose,p?:Point,r=2,R=32){
   const x=p?p.x-ear.x:0,y=p?p.y-ear.y:0,z=p?p.z-ear.z:0
   const d=Math.hypot(x,y,z),dot=(v:Point)=>x*v.x+y*v.y+z*v.z
   return {right:dot(right),forward:dot(forward),elevation:Math.atan2(y,Math.hypot(x,z)),
     pan:Math.max(-1,Math.min(1,dot(right)/Math.max(.25,d))),
-    gain:r/Math.max(r,d)*Math.max(0,Math.min(1,4*(1-d/R)))}
+    gain:attenuate(d,r,R)}
 }
 export function protect(x:number){
   const a=Math.abs(x)

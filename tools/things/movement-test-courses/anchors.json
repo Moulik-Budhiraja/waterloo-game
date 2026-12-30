@@ -86,7 +86,672 @@
           49
         ]
       ],
-      "replayVerified": false
+      "replayVerified": true,
+      "review": {
+        "build": "e2ab9ad61ceee03430b73e6e6208eafb23a7bef83f5ee6b0330dca53b5ebdcd2",
+        "assets": "ac18d1ee76dd78ee302ee7795179361bab1889b8c8dfa7ba3a5dbe1bd470817c",
+        "profile": {
+          "canvas": "software",
+          "graphics": "WebKit WebGL",
+          "browser": "159.0.8154.108",
+          "platform": "darwin",
+          "locale": "en-CA",
+          "timezone": "America/Toronto",
+          "scale": 1
+        },
+        "sources": {
+          "src/life.ts": "483b5dc4ee5e4e6d3544346848eefbbca05c3a3bc544abdb230eaeba4f6e64fd",
+          "src/math-theatres.ts": "7638f9fc2fd5c924f5ebb40cad07a2d2ff15c483fa747b74d91192b049053c5b",
+          "src/things/movement-test-courses/sites.ts": "e4edce93c2e2f4243f330bab1f19c6cc96c0f7ab731a5bd226d385affe0e9841",
+          "src/things/movement-test-courses/thing.ts": "51b10a1205d31f89943c6b05e7e64f5fc78b0f564f5f2da59772ee906c0a7e4e",
+          "src/things/interaction-arbitration/thing.ts": "767cf98309ebdffacfba19d58db55c51e6e0ff937501e0ef646c2bfad484811d",
+          "src/things/furniture-interactions/thing.ts": "59794f60d185113c2d43648b018c575578336290bad6842d87b490d7714560e6",
+          "src/things/smart-object-actions/thing.ts": "e0f04db8f7c3c5ed56d1b73cc8b9ad23724ccdee6858ea6bb03eb79c5899948a",
+          "src/things/smart-object-actions/city.ts": "7bb77859d390d6ceda861ba15a4ee0062d4ac2aa7404cc956fc2710b6378b537",
+          "src/things/sit-anywhere/thing.ts": "2c3860b9ccab96dbec8d34b7d92f0fbc3a6c9a8692e8b219fa58ede46d6db445",
+          "src/things/sit-anywhere/occupancy-qa.ts": "4c8cc0f5c33b52bc2ef8ccbad0151704fbca70c36e88b029b86c582495ace646"
+        },
+        "initial": {
+          "fixtures": {
+            "environment-state": {
+              "global": {
+                "wind": [
+                  0,
+                  0
+                ]
+              },
+              "local": [],
+              "points": []
+            },
+            "movement-test-courses": {
+              "case": "mc-chair",
+              "seed": 138,
+              "config": "life-jump-v1-56bc428c0975c230bb547036d10a46d3a4557f32e33469d85c981b189cbc5fb8",
+              "profile": "life-jump-v1",
+              "pose": [
+                -140.108052,
+                -201.946689,
+                2.03495,
+                0.18
+              ],
+              "feet": [
+                -140.108052,
+                3.973,
+                -201.946689
+              ],
+              "isolated": false,
+              "fixture": null
+            }
+          },
+          "x": -140.108052,
+          "y": 3.973,
+          "z": -201.946689,
+          "level": 2,
+          "heading": 2.03495,
+          "yaw": 2.03495,
+          "pitch": 0.18,
+          "minute": 720,
+          "sky": "Clear",
+          "offset": -240,
+          "graphics": "WebKit WebGL"
+        },
+        "rows": 65,
+        "samples": 20,
+        "summary": {
+          "id": "mc-chair",
+          "first": 0,
+          "last": 128,
+          "input": "2732c3e43fb63c8082c60f34b5262d0d8365970e0e758f8f31ec8e7b00cc4443",
+          "seed": 138,
+          "sky": "Clear",
+          "profile": "life-jump-v1",
+          "events": [],
+          "counts": {
+            "motion": 44
+          },
+          "edges": [
+            [
+              6,
+              0,
+              "down",
+              "KeyE",
+              [
+                -141.364851,
+                3.973,
+                -201.317494
+              ]
+            ],
+            [
+              8,
+              0,
+              "up",
+              "KeyE",
+              [
+                -141.364851,
+                3.973,
+                -201.317494
+              ]
+            ],
+            [
+              48,
+              0,
+              "down",
+              "KeyE",
+              null
+            ],
+            [
+              50,
+              0,
+              "up",
+              "KeyE",
+              null
+            ]
+          ],
+          "intervals": [
+            {
+              "name": "occupied",
+              "start": 14,
+              "end": 98,
+              "peak": 0
+            }
+          ],
+          "stops": [
+            {
+              "step": 128,
+              "feet": [
+                -140.108052,
+                3.973,
+                -201.946689
+              ],
+              "owner": "walker",
+              "level": 2,
+              "part": "MC",
+              "speed": 0
+            }
+          ],
+          "levels": [],
+          "owners": [
+            {
+              "tick": 7,
+              "from": "walker",
+              "to": "seat"
+            },
+            {
+              "tick": 49,
+              "from": "seat",
+              "to": "walker"
+            }
+          ],
+          "terminal": "walker",
+          "actors": "2ad7297e680a2a148e352c1130c1be63a1795f59e6933d13b010c44e9c5af146",
+          "supportRevision": 1,
+          "seconds": 1.0666666666666667,
+          "path": {
+            "requested": 0,
+            "denied": 0,
+            "progress": 0,
+            "longest": 0,
+            "windows": 0,
+            "legs": [],
+            "stallSeconds": 0
+          },
+          "closest": null,
+          "maxGap": 0,
+          "clippingDepth": {
+            "applicable": false,
+            "reason": "No fixed blocking plane on this course"
+          },
+          "firstContact": {
+            "applicable": false,
+            "reason": "No blocking contact emitted"
+          },
+          "recoverySeconds": 0.016666666666666666,
+          "actionSeconds": [
+            {
+              "name": "occupied",
+              "seconds": 0.7
+            }
+          ],
+          "facts": {
+            "presses": [
+              [
+                6,
+                [
+                  -141.364851,
+                  3.973,
+                  -201.317494
+                ]
+              ],
+              [
+                48,
+                null
+              ]
+            ],
+            "pressSeconds": 0.7
+          },
+          "diagnostics": [],
+          "unobserved": [],
+          "sweepCoverage": "committed segments"
+        }
+      }
+    },
+    "mc-occupied": {
+      "id": "mc-occupied",
+      "input": "ddba81257e010c0f692db9b43d56bb2d272be0c7305af48c87c28f98ab1c4a6d",
+      "config": "sit-anywhere-jump-v1-666bfef782bab47195dac0b0fe27de61eed8243bb101bbca92350298b0f5bc38",
+      "caseDigest": "6fabb9c9b6c40c2bc329d085a463993718d1c47ef8e76d8b7e81d09d8fd39e02",
+      "checkpoints": [],
+      "owners": [
+        [
+          "seat",
+          49
+        ],
+        [
+          "walker",
+          73
+        ]
+      ],
+      "replayVerified": true,
+      "review": {
+        "build": "e2ab9ad61ceee03430b73e6e6208eafb23a7bef83f5ee6b0330dca53b5ebdcd2",
+        "assets": "ac18d1ee76dd78ee302ee7795179361bab1889b8c8dfa7ba3a5dbe1bd470817c",
+        "profile": {
+          "canvas": "software",
+          "graphics": "WebKit WebGL",
+          "browser": "159.0.8154.108",
+          "platform": "darwin",
+          "locale": "en-CA",
+          "timezone": "America/Toronto",
+          "scale": 1
+        },
+        "sources": {
+          "src/life.ts": "483b5dc4ee5e4e6d3544346848eefbbca05c3a3bc544abdb230eaeba4f6e64fd",
+          "src/math-theatres.ts": "7638f9fc2fd5c924f5ebb40cad07a2d2ff15c483fa747b74d91192b049053c5b",
+          "src/things/movement-test-courses/sites.ts": "e4edce93c2e2f4243f330bab1f19c6cc96c0f7ab731a5bd226d385affe0e9841",
+          "src/things/movement-test-courses/thing.ts": "51b10a1205d31f89943c6b05e7e64f5fc78b0f564f5f2da59772ee906c0a7e4e",
+          "src/things/interaction-arbitration/thing.ts": "767cf98309ebdffacfba19d58db55c51e6e0ff937501e0ef646c2bfad484811d",
+          "src/things/furniture-interactions/thing.ts": "59794f60d185113c2d43648b018c575578336290bad6842d87b490d7714560e6",
+          "src/things/smart-object-actions/thing.ts": "e0f04db8f7c3c5ed56d1b73cc8b9ad23724ccdee6858ea6bb03eb79c5899948a",
+          "src/things/smart-object-actions/city.ts": "7bb77859d390d6ceda861ba15a4ee0062d4ac2aa7404cc956fc2710b6378b537",
+          "src/things/sit-anywhere/thing.ts": "2c3860b9ccab96dbec8d34b7d92f0fbc3a6c9a8692e8b219fa58ede46d6db445",
+          "src/things/sit-anywhere/occupancy-qa.ts": "4c8cc0f5c33b52bc2ef8ccbad0151704fbca70c36e88b029b86c582495ace646"
+        },
+        "initial": {
+          "fixtures": {
+            "environment-state": {
+              "global": {
+                "wind": [
+                  0,
+                  0
+                ]
+              },
+              "local": [],
+              "points": []
+            },
+            "movement-test-courses": {
+              "case": "mc-occupied",
+              "seed": 138,
+              "config": "sit-anywhere-jump-v1-666bfef782bab47195dac0b0fe27de61eed8243bb101bbca92350298b0f5bc38",
+              "profile": "sit-anywhere-jump-v1",
+              "pose": [
+                -140.108052,
+                -201.946689,
+                2.03495,
+                0.18
+              ],
+              "feet": [
+                -140.108052,
+                3.973,
+                -201.946689
+              ],
+              "isolated": false,
+              "fixture": null
+            }
+          },
+          "x": -140.108052,
+          "y": 3.973,
+          "z": -201.946689,
+          "level": 2,
+          "heading": 2.03495,
+          "yaw": 2.03495,
+          "pitch": 0.18,
+          "minute": 720,
+          "sky": "Clear",
+          "offset": -240,
+          "graphics": "WebKit WebGL"
+        },
+        "rows": 91,
+        "samples": 38,
+        "summary": {
+          "id": "mc-occupied",
+          "first": 0,
+          "last": 180,
+          "input": "ddba81257e010c0f692db9b43d56bb2d272be0c7305af48c87c28f98ab1c4a6d",
+          "seed": 138,
+          "sky": "Clear",
+          "profile": "sit-anywhere-jump-v1",
+          "events": [],
+          "counts": {
+            "motion": 132
+          },
+          "edges": [
+            [
+              6,
+              0,
+              "down",
+              "KeyE",
+              null
+            ],
+            [
+              8,
+              0,
+              "up",
+              "KeyE",
+              null
+            ],
+            [
+              12,
+              0,
+              "down",
+              "Escape",
+              null
+            ],
+            [
+              14,
+              0,
+              "up",
+              "Escape",
+              null
+            ],
+            [
+              48,
+              0,
+              "down",
+              "KeyE",
+              [
+                -141.364851,
+                3.973,
+                -201.317494
+              ]
+            ],
+            [
+              50,
+              0,
+              "up",
+              "KeyE",
+              [
+                -141.364851,
+                3.973,
+                -201.317494
+              ]
+            ],
+            [
+              72,
+              0,
+              "down",
+              "KeyE",
+              null
+            ],
+            [
+              74,
+              0,
+              "up",
+              "KeyE",
+              null
+            ]
+          ],
+          "intervals": [
+            {
+              "name": "occupied",
+              "start": 98,
+              "end": 146,
+              "peak": 0
+            }
+          ],
+          "stops": [
+            {
+              "step": 180,
+              "feet": [
+                -140.108052,
+                3.973,
+                -201.946689
+              ],
+              "owner": "walker",
+              "level": 2,
+              "part": "MC",
+              "speed": 0
+            }
+          ],
+          "levels": [],
+          "owners": [
+            {
+              "tick": 49,
+              "from": "walker",
+              "to": "seat"
+            },
+            {
+              "tick": 73,
+              "from": "seat",
+              "to": "walker"
+            }
+          ],
+          "terminal": "walker",
+          "actors": "c2bb35e9593d22e9a8a0caeee41c058c0f238122f6eb97a3533b0be43e869f4e",
+          "supportRevision": 1,
+          "seconds": 1.5,
+          "path": {
+            "requested": 0,
+            "denied": 0,
+            "progress": 0,
+            "longest": 0,
+            "windows": 0,
+            "legs": [],
+            "stallSeconds": 0
+          },
+          "closest": null,
+          "maxGap": 0,
+          "clippingDepth": {
+            "applicable": false,
+            "reason": "No fixed blocking plane on this course"
+          },
+          "firstContact": {
+            "applicable": false,
+            "reason": "No blocking contact emitted"
+          },
+          "recoverySeconds": 0.016666666666666666,
+          "actionSeconds": [
+            {
+              "name": "occupied",
+              "seconds": 0.4
+            }
+          ],
+          "facts": {
+            "presses": [
+              [
+                6,
+                null
+              ],
+              [
+                48,
+                [
+                  -141.364851,
+                  3.973,
+                  -201.317494
+                ]
+              ],
+              [
+                72,
+                null
+              ]
+            ],
+            "pressSeconds": 0.7,
+            "chairs": [
+              {
+                "id": "MC@2:-138.6781486913617:3.973:-202.26760228854766:0.017446877675765637:sit:",
+                "point": [
+                  -138.678149,
+                  3.973,
+                  -202.267602
+                ],
+                "locked": true,
+                "free": false,
+                "actor": {
+                  "id": "[\"chair-fixture\",\"MC@2:-138.6781486913617:3.973:-202.26760228854766:0.017446877675765637:sit:\"]",
+                  "feet": [
+                    -138.678149,
+                    3.973,
+                    -202.267602
+                  ],
+                  "hip": 0.559
+                }
+              },
+              {
+                "id": "MC@2:-138.81300343189017:3.707:-201.43900637727063:0.017446877675765637:sit:",
+                "point": [
+                  -138.813003,
+                  3.707,
+                  -201.439006
+                ],
+                "locked": true,
+                "free": false,
+                "actor": {
+                  "id": "[\"chair-fixture\",\"MC@2:-138.81300343189017:3.707:-201.43900637727063:0.017446877675765637:sit:\"]",
+                  "feet": [
+                    -138.813003,
+                    3.707,
+                    -201.439006
+                  ],
+                  "hip": 0.559
+                }
+              },
+              {
+                "id": "MC@2:-139.22306574622593:3.973:-202.25809422259712:0.017446877675765637:sit:",
+                "point": [
+                  -139.223066,
+                  3.973,
+                  -202.258094
+                ],
+                "locked": true,
+                "free": false,
+                "actor": {
+                  "id": "[\"chair-fixture\",\"MC@2:-139.22306574622593:3.973:-202.25809422259712:0.017446877675765637:sit:\"]",
+                  "feet": [
+                    -139.223066,
+                    3.973,
+                    -202.258094
+                  ],
+                  "hip": 0.559
+                }
+              },
+              {
+                "id": "MC@2:-140.5014287749058:3.707:-200.72537278670734:0.464153792:sit:",
+                "point": [
+                  -140.501429,
+                  3.707,
+                  -200.725373
+                ],
+                "locked": true,
+                "free": false,
+                "actor": {
+                  "id": "[\"chair-fixture\",\"MC@2:-140.5014287749058:3.707:-200.72537278670734:0.464153792:sit:\"]",
+                  "feet": [
+                    -140.501429,
+                    3.707,
+                    -200.725373
+                  ],
+                  "hip": 0.559
+                }
+              },
+              {
+                "id": "MC@2:-140.91149108924157:3.973:-201.54446063203383:0.464153792:sit:",
+                "point": [
+                  -140.911491,
+                  3.973,
+                  -201.544461
+                ],
+                "locked": true,
+                "free": false,
+                "actor": {
+                  "id": "[\"chair-fixture\",\"MC@2:-140.91149108924157:3.973:-201.54446063203383:0.464153792:sit:\"]",
+                  "feet": [
+                    -140.911491,
+                    3.973,
+                    -201.544461
+                  ],
+                  "hip": 0.559
+                }
+              },
+              {
+                "id": "MC@2:-141.36485084642555:3.973:-201.3174938270467:0.464153792:sit:",
+                "point": [
+                  -141.364851,
+                  3.973,
+                  -201.317494
+                ],
+                "locked": true,
+                "free": false,
+                "actor": {
+                  "id": "[\"chair-fixture\",\"MC@2:-141.36485084642555:3.973:-201.3174938270467:0.464153792:sit:\"]",
+                  "feet": [
+                    -141.364851,
+                    3.973,
+                    -201.317494
+                  ],
+                  "hip": 0.559
+                }
+              }
+            ],
+            "sitToStandSeconds": 0.4
+          },
+          "diagnostics": [],
+          "unobserved": [],
+          "sweepCoverage": "committed segments"
+        },
+        "prior": [
+          {
+            "build": "99ec9c73a3da72196f1bf83c8e72da76667b90e8bd3331791db5fe796251ceef",
+            "inputs": [
+              [
+                6,
+                "down",
+                "KeyE"
+              ],
+              [
+                8,
+                "up",
+                "KeyE"
+              ],
+              [
+                48,
+                "down",
+                "KeyE"
+              ],
+              [
+                50,
+                "up",
+                "KeyE"
+              ],
+              [
+                72,
+                "down",
+                "KeyE"
+              ],
+              [
+                74,
+                "up",
+                "KeyE"
+              ]
+            ],
+            "result": "The first E opened a conversation. The phone consumed the next two presses."
+          },
+          {
+            "build": "faf863b8cac9ed15a88d8f3e41eb472c91729c8072d93d59b3194ce031c3815d",
+            "inputs": [
+              [
+                6,
+                "down",
+                "KeyE"
+              ],
+              [
+                8,
+                "up",
+                "KeyE"
+              ],
+              [
+                12,
+                "down",
+                "Escape"
+              ],
+              [
+                14,
+                "up",
+                "Escape"
+              ],
+              [
+                48,
+                "down",
+                "KeyE"
+              ],
+              [
+                50,
+                "up",
+                "KeyE"
+              ],
+              [
+                72,
+                "down",
+                "KeyE"
+              ],
+              [
+                74,
+                "up",
+                "KeyE"
+              ]
+            ],
+            "result": "The generic chair approach stopped against the row barrier and returned to the aisle at tick 67."
+          }
+        ]
+      }
     },
     "ion-depart": {
       "id": "ion-depart",

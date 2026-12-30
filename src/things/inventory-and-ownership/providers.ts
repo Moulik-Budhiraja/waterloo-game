@@ -213,14 +213,31 @@ export function adapters(s:Inventory,minute:()=>number,resolve=(ns:string,n:stri
     project(changes,shirt.id,shirt.owner,{...parcel('shirt'),condition:shirt.state},off(shirt.state))
     return commit(changes)
   }
-  function meal(a:{item:string,dirty:number}){
-    const {project,commit,id}=provider(s,'renison',minute),changes:Change[]=[]
+  const renison=provider(s,'renison',minute)
+  const packed=(path:readonly string[])=>path.includes(pack)
+  function mealChanges(a:{item:string,dirty:number}){
+    const {project,id}=renison,changes:Change[]=[]
     const token=a.item==='renison-token',name=key('vessel',a.dirty)
     project(changes,'token',player,profiles.card,token?carry(player,'pocket1'):off('Renison'))
     if(!token&&a.item!=='none')project(changes,name,'Renison',{kind:'vessel',size:[210,150,80],mass:650,condition:a.item,socket:'shoulder'},carry(player,'shoulder'))
-    if(a.dirty&&s.get(id(key('vessel',a.dirty-1)))?.holder===player)changes.push({kind:'move',id:id(key('vessel',a.dirty-1)),place:off('dish-return')})
-    return commit(changes)
+    if(a.dirty){
+      // If the last bite preceded pack recovery, only the account could
+      // reflect it at pickup. Return the empty dish in the token exchange.
+      const prior=key('vessel',a.dirty-1),vessel=s.get(id(prior))
+      if(vessel?.holder===player)project(changes,prior,vessel.owner,{...vessel.def,condition:'renison-empty'},off('dish-return'))
+    }
+    return changes
   }
+  function meal(a:{item:string,dirty:number}){return renison.commit(mealChanges(a))}
+  function canTakeMeal(a:Account,serving:Definition,place:Place){
+    if(a.item!=='renison-token'||s.get(renison.id('token'))?.holder!==player)return false
+    const changes=mealChanges({item:'meal',dirty:a.dirty})
+    // Preview both loads together. The actual serving is issued by city-property.
+    renison.project(changes,'serving',player,serving,place)
+    return s.preview({producer:'renison',actor:player,minute:minute(),serial:s.serial('renison'),expected:{},changes}).status==='valid'
+  }
+  // A knocked-away serving can be recovered by its inventory id even
+  // while the player's current order is empty or contains another purchase.
   function looseMeal(d:Pick<City,'property'>){
     return Object.entries(d.property?.looseFood??{}).some(([id,item])=>{
       if(!item?.exchange||item.type!=='meal'||!(item.left>0))return false
@@ -229,13 +246,13 @@ export function adapters(s:Inventory,minute:()=>number,resolve=(ns:string,n:stri
         u.def.portions===item.left&&'xyz' in u.place&&u.place.anchor===key('loose',id)
     })
   }
-  function liveMeal(d:Pick<City,'item'|'property'>){
-    if(looseMeal(d))return true
+  function mealCondition(d:Pick<City,'item'|'property'>,condition?:string){
     const food=d.property?.food&&s.get(d.property.food)
-    return d.item?.type==='meal'&&d.item.left>0&&(d.item.exchange||food&&!food.def.condition)
+    const current=d.item?.type==='meal'&&d.item.left>0&&(d.item.exchange||condition==='meal'&&food&&!food.def.condition)
+    return current||looseMeal(d)?'meal':'renison-empty'
   }
   function restoreMeal(a:Account,d:Pick<City,'item'|'property'>){
-    const {id}=provider(s,'renison',minute),token=s.get(id('token'))
+    const {id}=renison,token=s.get(id('token'))
     // Each completed handoff parks its numbered vessel at the dish return.
     let dirty=0,vessel=s.get(id(key('vessel',dirty)))
     while(vessel&&'anchor' in vessel.place&&vessel.place.anchor==='dish-return'){
@@ -243,24 +260,26 @@ export function adapters(s:Inventory,minute:()=>number,resolve=(ns:string,n:stri
     }
     a.dirty=dirty
     if(vessel){
-      if(vessel.holder!==player){a.item='none';return}
-      a.item=vessel.def.condition==='meal'&&liveMeal(d)?'meal':'renison-empty'
-      // Older startups could put the token back alongside the unreturned vessel.
-      if(token?.holder===player||a.item!==vessel.def.condition)meal(a)
+      a.item=vessel.holder!==player?'none':mealCondition(d,vessel.def.condition)
+      // Older saves can contain both objects, even in a dropped pack. With
+      // 'none' we park only the duplicate token and leave the vessel in place.
+      const duplicate=token&&(token.holder===player||packed(token.path))
+      if(duplicate||a.item!=='none'&&a.item!==vessel.def.condition)meal(a)
     }else if(token&&token.holder!==player)a.item='none'
-    else if(d.item?.exchange&&d.item.type==='meal'&&d.item.left>0){a.item='meal';meal(a)}
+    else if(d.item?.exchange&&d.item.type==='meal'&&d.item.left>0){a.item='meal';changeMeal(a)}
     else if(token)a.item='renison-token'
     else meal(a)
   }
   function changeMeal(a:Account){
     const accepted=meal(a)
+    // A paid serving from an older save may have no room for its vessel.
+    if(!accepted&&a.item==='meal')a.item=s.get(renison.id('token'))?.holder===player?'renison-token':'none'
     // The final bite can empty a vessel still inside a dropped pack.
-    if(a.item==='renison-empty'&&s.get(itemId('renison',key('vessel',a.dirty),1))?.holder!==player)a.item='none'
+    if(a.item==='renison-empty'&&s.get(renison.id(key('vessel',a.dirty)))?.holder!==player)a.item='none'
     return accepted
   }
   function watchMealPack(a:Account,city:()=>Pick<City,'item'|'property'>){
-    const packed=(path:readonly string[])=>path.includes(pack)
-    const {id}=provider(s,'renison',minute)
+    const {id}=renison
     let held=s.get(pack)?.holder===player
     return s.subscribe({object:pack},()=>{
       const now=s.get(pack)?.holder===player
@@ -270,9 +289,9 @@ export function adapters(s:Inventory,minute:()=>number,resolve=(ns:string,n:stri
       if(a.item==='meal')return
       const vessel=s.get(id(key('vessel',a.dirty)))
       if(vessel&&packed(vessel.path)){
-        a.item=!now?'none':vessel.def.condition==='meal'&&liveMeal(city())?'meal':'renison-empty'
+        a.item=!now?'none':mealCondition(city(),vessel.def.condition)
       }else if(packed(s.get(id('token'))?.path??[]))a.item=now?'renison-token':'none'
     })
   }
-  return {books,response,care,picnic,city,hasCourseCopy,borrowCourseCopy,fleet,motorcycle,laundry,restoreLaundry,meal,changeMeal,restoreMeal,watchMealPack,looseMeal}
+  return {books,response,care,picnic,city,hasCourseCopy,borrowCourseCopy,fleet,motorcycle,laundry,restoreLaundry,meal,looseMeal,canTakeMeal,changeMeal,restoreMeal,watchMealPack}
 }

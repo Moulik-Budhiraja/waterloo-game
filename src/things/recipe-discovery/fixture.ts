@@ -4,7 +4,8 @@ import type {Context} from '../feature-modules/index.ts'
 import {itemId,key,type Inventory,type Request} from '../inventory-and-ownership/index.ts'
 import {producer,type Crafting} from '../crafting-system/index.ts'
 import type {InteractionArbitration} from '../interaction-arbitration/index.ts'
-import {original,choice} from '../localized-text-system/city.ts'
+import {label,choice} from '../localized-text-system/city.ts'
+import {action} from '../localized-text-system/controls.ts'
 import type {liveLessons} from './live.ts'
 import {lamp,teacher} from './receipts.ts'
 import {within} from './lessons.ts'
@@ -18,7 +19,7 @@ export function controls(ctx:Context,live:ReturnType<typeof liveLessons>,inv:Inv
   ctx.onCleanup(resolver.register({id:'discovery-speaker',query(){
     if(!person)return []
     const aim=point()
-    return [{slot:'interact',generation:1,revision:1,verb:'greet',intent:'interact',priority:170,kind:'talk',label:'Talk',
+    return [{slot:'interact',generation:1,revision:1,verb:'greet',intent:'interact',priority:170,kind:'talk',...action('interaction.action.talk'),
       id,context:{owner:'recipe-discovery',target:id},space:{aim,base:{...aim,y:p.y},reach:1.65,allowance:.5,radius:.3}}]
   },begin(){
     if(!person)return false
@@ -30,9 +31,9 @@ export function controls(ctx:Context,live:ReturnType<typeof liveLessons>,inv:Inv
       within(p.x-who.group.position.x,p.y-who.group.position.y,p.z-who.group.position.z)
     queueMicrotask(()=>{
       if(!valid()||ctx.signal.aborted)return
-      const choices=[choice(original('See you later'),()=>city.close())]
+      const choices=[choice(label('recipe-discovery.talk.goodbye'),()=>city.close())]
       live.talk({teacher:id,encounter,live:valid,consent:()=>f.consent,free:()=>f.free},who,choices,valid)
-      city.show(r.get(id)!.name,'Hi, good to see you.',choices)
+      city.show(r.get(id)!.name,label('recipe-discovery.talk.greeting'),choices)
     })
     return true
   }}))

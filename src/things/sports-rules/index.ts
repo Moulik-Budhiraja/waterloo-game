@@ -1,7 +1,8 @@
+import {readonlyGuard,reusableRow} from '../feature-modules/storage.ts'
 import {freeze,exact} from '../localized-text-system/catalogue.ts'
 import {rulesets,valid,dated,type Ruleset} from './rulesets.ts'
 import {initial,advance,next,reduce,order,over,pass,pastHalf,gather,suspend,resume,reopened,without,shorten,names,phases,kinds,grades,
-  other,replay,forfeit,
+  other,replay,forfeit,sideSize,overtimeLine,
   type State,type Grade,type Side,type Pair,type Line,type PlayEvent,type Phase} from './families.ts'
 import {fresh,validBook,type Book} from './queue.ts'
 import {validExtra} from './play.ts'
@@ -195,7 +196,7 @@ type Live={def:MatchDef,rules:Ruleset,total:number,now:number,revision:number,se
   /** Seconds the player has been in a match that nobody draws. */
   alone:number
   /** Who has played and who has looked on, once it has begun. */
-  people:People|null
+  people:People|null,knownLine?:Pair<readonly string[]>
   /** Somebody else's whistle, and what became of each call. */
   umpire:Umpire|null}
 type Umpire={owner:string,calls:Map<string,boolean>,missed:number,cautions:Record<string,number>,filed:boolean}
@@ -264,7 +265,8 @@ function validState(s:unknown){
   if(!object(s))return false
   const pair=(v:unknown,fn:(x:unknown)=>boolean)=>object(v)&&exact(v,names)&&names.every(k=>fn(v[k]))
   const maybe=(v:unknown,fn:(x:unknown)=>boolean)=>v===null||fn(v),side=(v:unknown)=>v==='a'||v==='b'
-  return exact(s,[...Object.keys(initial({a:{active:[],bench:[]},b:{active:[],bench:[]}})),...optional(s,'extra','flagged')])&&
+  return exact(s,[...Object.keys(initial({a:{active:[],bench:[]},b:{active:[],bench:[]}})),...optional(s,'extra','flagged','conversion')])&&
+    (s.conversion===undefined||side(s.conversion))&&
     (s.extra===undefined||validExtra(s.extra))&&(s.flagged===undefined||people(s.flagged))&&phases.includes(s.phase as Phase)&&!over(s.phase as Phase)&&
     count(s.at)&&count(s.period)&&s.period>0&&maybe(s.clock,count)&&maybe(s.shot,count)&&typeof s.begun==='boolean'&&pair(s.score,count)&&
     maybe(s.ball,side)&&count(s.ready)&&maybe(s.stopped,count)&&maybe(s.flight,side)&&maybe(s.closing,count)&&
@@ -275,7 +277,7 @@ function validState(s:unknown){
     s.winner===null&&Array.isArray(s.short)
 }
 /** A ruleset this build does not know is accepted, because a refused record could never be written again. */
-export function accepts(data:unknown){
+export const accepts=readonlyGuard((data:unknown)=>{
   // Records from before milestone 3 have no courts.
   if(!object(data)||!exact(data,['matches','finals',...optional(data,'courts','leagues','calendar','due','mine')])||
     // And those from before milestone 8 know nothing about who played.
@@ -295,7 +297,7 @@ export function accepts(data:unknown){
       finite(f.start)&&finite(f.at)&&over(f.phase as Phase)&&Array.isArray(f.score)&&f.score.length===2&&f.score.every(count)&&
       Array.isArray(f.names)&&f.names.length===2&&f.names.every(n=>text(n))&&[null,'a','b','draw'].includes(f.winner as null))&&
     new Set([...data.matches,...data.finals].map(m=>(m as Final).id??(m as Record_).def.id)).size===data.matches.length+data.finals.length
-}
+})
 
 /** Metres from a point to the edge of a place, and zero on it. */
 export function distance(p:Place,x:number,z:number){
@@ -317,7 +319,10 @@ export function createRules(options:{now:()=>number,saved?:unknown,
   /** The same time of day a week later. */
   week?:(start:number)=>number}){
   const book=new Map(rulesets.map(r=>[r.id,r])),live=new Map<string,Live>(),waiting=new Map<string,Record_>()
-  const listeners=new Map<string,Set<(e:Notice)=>void>>(),queue:Notice[]=[]
+  type Listener=(e:Notice)=>void
+  type Group={members:Set<Listener>,ordered?:Listener[]}
+  const listeners=new Map<string,Group>(),queue:Notice[]=[]
+  let recipients:Group[]|undefined
   const courts=new Map<string,Book>(),land=createSurfaces(options.surfaces??[])
   const stands=(p:Place)=>!options.surfaces||p.world!=='waterloo'||land.under(p).length>0
   let host:Host|undefined
@@ -342,15 +347,26 @@ export function createRules(options:{now:()=>number,saved?:unknown,
 
   const tell=(m:Live,type:Notice['type'])=>say({type,match:m.def.id,instant:m.state.at,revision:m.revision})
   function say(notice:Notice){
-    queue.push(Object.freeze(notice))
-    if(telling)return
+    let e:Notice|undefined=Object.freeze(notice)
+    if(telling||queue.length){
+      queue.push(e)
+      if(telling)return
+      e=queue.shift()
+    }
     telling=true
     try{
-      while(queue.length){
-        const e=queue.shift()!
-        for(const set of [...listeners.values()])for(const fn of [...set])if(!stopped&&set.has(fn)){
-          try{fn(e)}catch(error){console.error('sports-rules listener',error)}
+      while(e){
+        // Owners are snapshotted per notice. Each owner's listeners are snapshotted when their turn comes.
+        const groups=recipients??=[...listeners.values()]
+        for(let i=0;i<groups.length;i++){
+          const group=groups[i],members=group.members,ordered=group.ordered??=[...members]
+          for(let j=0;j<ordered.length;j++){
+            const fn=ordered[j]
+            if(stopped||!members.has(fn))continue
+            try{fn(e)}catch(error){console.error('sports-rules listener',error)}
+          }
         }
+        e=queue.shift()
       }
     }finally{telling=false}
   }
@@ -365,33 +381,51 @@ export function createRules(options:{now:()=>number,saved?:unknown,
     return here.filter(p=>p!=='player').reduce<string|null>((b,p)=>b===null||skill(p)>skill(b)?p:b,null)
   }
   const spirit=(m:Live)=>({a:rating(m.cards.a,m.given.a),b:rating(m.cards.b,m.given.b)})
+  function sameLine(a:readonly string[],b:readonly string[]){
+    if(a===b)return true
+    if(a.length!==b.length)return false
+    for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false
+    return true
+  }
+  // Only reuse a lineup after recording it made no changes. Keep a copy
+  // of the IDs since a competition can hold the original arrays.
+  function noteLine(m:Live,state:State){
+    const {a,b}=state.line
+    if(m.knownLine&&sameLine(a.active,m.knownLine.a)&&sameLine(b.active,m.knownLine.b))return
+    const next=note(m.people,state)
+    m.knownLine=next&&next===m.people?{a:a.active.slice(),b:b.active.slice()}:undefined
+    m.people=next
+  }
   /** Make `state` the present one, and say what changed. */
   function commit(m:Live,state:State,steps=1,at=options.now(),event?:Step['event']){
     const was=m.state
     let league:League|undefined
     m.state=state;m.revision+=steps
-    m.people=note(m.people,state)
+    noteLine(m,state)
     const source=attached(m.def.id)
     if(source&&state.phase!=='gathering'&&state.phase!=='planned')source.reached(m.def.id,at,state,event)
     if(over(state.phase)){
       m.mark=null;m.batch=[]
-      finals.push(freeze({id:m.def.id,rules:m.rules.id,start:m.def.start,at,phase:state.phase,
+      finals.push(freeze(reusableRow({id:m.def.id,rules:m.rules.id,start:m.def.start,at,phase:state.phase,
         score:[state.score.a,state.score.b] as const,names:[m.def.sides.a.name,m.def.sides.b.name] as const,winner:state.winner,
         ...(campus(m.rules)&&state.phase!=='abandoned'?{spirit:[spirit(m).a,spirit(m).b] as const}:{}),
-        ...(state.overtime||state.shootout?{overtime:true as const}:{})}))
+        ...(state.overtime||state.shootout?{overtime:true as const}:{})})))
       if(source)source.receipt(finals.at(-1)!)
       else league=receive(m)
       remember(m)
       m.captains=m.rules.organised?{a:captain(m,'a'),b:captain(m,'b')}:null
       m.asks.clear();dirty=true
     }else if(!m.list&&state.phase!=='live'&&state.phase!=='planned'&&state.phase!=='gathering'){m.mark=image(m);dirty=true}
-    for(const k of names)if(state.score[k]!==was.score[k])m.scored[k]=state.at
+    const scoredA=state.score.a!==was.score.a,scoredB=state.score.b!==was.score.b
+    if(scoredA)m.scored.a=state.at
+    if(scoredB)m.scored.b=state.at
     // A possession that is being replayed ends with a score or with the other side's ball.
-    if(m.replay&&(state.ball&&state.ball!==m.replay||state.score.a!==was.score.a||state.score.b!==was.score.b))m.replay=null
-    if(state.score.a!==was.score.a||state.score.b!==was.score.b)tell(m,'score')
+    if(m.replay&&(state.ball&&state.ball!==m.replay||scoredA||scoredB))m.replay=null
+    if(scoredA||scoredB)tell(m,'score')
     if(state.team.a+state.team.b>was.team.a+was.team.b)tell(m,'foul')
     if(state.period!==was.period||state.phase==='break'&&was.phase!=='break')tell(m,'period')
-    if(state.line!==was.line&&JSON.stringify(state.line)!==JSON.stringify(was.line))tell(m,'substitution')
+    if(state.line!==was.line&&(!sameLine(state.line.a.active,was.line.a.active)||!sameLine(state.line.b.active,was.line.b.active)||
+      JSON.stringify(state.line)!==JSON.stringify(was.line)))tell(m,'substitution')
     if((state.phase==='suspended')!==(was.phase==='suspended')&&!over(state.phase))tell(m,'suspended')
     if(over(state.phase))tell(m,'final')
     if(league)say({type:'table',match:league.id,instant:at,revision:league.results.length})
@@ -556,9 +590,13 @@ export function createRules(options:{now:()=>number,saved?:unknown,
     rates??={a:[],b:[]}
     for(const k of names)if(rates[k].length!==sides[k].players.length)
       rates[k]=sides[k].players.map(p=>profile?.ratings?.[k]??Math.round(100*strength(options.skill?.(p,`sport/${m.rules.sport}`)??50,options.skill?.(p,'sport/pace')??50))/100)
-    const known=new Map(names.flatMap(k=>sides[k].players.map((p,i)=>[p,rates![k][i]] as const))),steps:Step[]=[]
+    const known=new Map<string,number>(),steps:Step[]=[]
+    for(const k of names){
+      const {players}=sides[k]
+      for(let i=0;i<players.length;i++)known.set(players[i],rates[k][i])
+    }
     playOn(m.rules,m.state,newShifts(),{rng:random(profile?.seed??seed('sports-rules/'+m.def.id+(from?'/'+from:''))),until:Infinity,home:place(m),steps,
-      rate:p=>known.get(p)??50,fit:p=>!m.state.out.includes(p)})
+      forecast:true,rate:p=>known.get(p)??50,fit:p=>!m.state.out.includes(p)})
     source?.inputs(m.def.id,rates,m.state,world)
     m.list={from,world,rates,base:m.state,steps,times:profile?.timeline?.(m.state,steps),i:0}
     Object.assign(m,{batch:[],contacts:[],whistle:null,quarrels:[],replay:null,base:m.state})
@@ -605,38 +643,35 @@ export function createRules(options:{now:()=>number,saved?:unknown,
    * scripts that overlap. Observing a covered game never drives its clock. */
   function advanceCompetition(source:Competition,now:number){
     const due=source.due(now)
-    const active=new Set([...live.values()].filter(m=>source.owns(m.def.id)&&m.def.background&&!over(m.state.phase)))
+    // Only a few matches overlap. Scan the array in place instead of creating a Set iterator for every play.
+    const active=[...live.values()].filter(m=>source.owns(m.def.id)&&m.def.background&&!over(m.state.phase))
     let index=0
-    const when=(m:Live)=>{
-      const l=m.list
-      if(!l)return m.state.phase==='planned'||m.state.phase==='gathering'?m.def.start:Infinity
-      const step=l.steps[l.i]
-      return step?l.world+(l.times?.[l.i]??(step.at-l.from)):Infinity
-    }
     while(true){
       const d=due[index]
-      let at=d?.start??Infinity,id=d?.id??'',next:Live|undefined
-      for(const m of active){
-        const t=when(m)
-        if(t<at||t===at&&m.def.id<id){next=m;at=t;id=m.def.id}
+      let at=d?.start??Infinity,id=d?.id??'',selected=-1
+      for(let i=0;i<active.length;i++){
+        const m=active[i],l=m.list
+        let t:number
+        if(l){
+          const step=l.steps[l.i]
+          t=step?l.world+(l.times?.[l.i]??(step.at-l.from)):Infinity
+        }else t=m.state.phase==='planned'||m.state.phase==='gathering'?m.def.start:Infinity
+        if(t<at||t===at&&m.def.id<id){selected=i;at=t;id=m.def.id}
       }
       if(at>now)break
-      if(!next){
+      if(selected<0){
         index++
         if(!live.has(id)&&service.open('sports-rules',source.definition(id)).status==='invalid')throw Error('Invalid competition game '+id)
         const m=live.get(id)
-        if(m&&!over(m.state.phase))active.add(m)
+        if(m&&!over(m.state.phase)&&!active.includes(m))active.push(m)
         continue
       }
-      if(next.list)follow(next,next.list.steps[next.list.i].at,true)
-      else {
-        begin(next)
-        if(!next.list)active.delete(next)
-      }
-      if(over(next.state.phase)){
-        active.delete(next)
-        if(now-at>whole&&!sights.has(id)&&!floors.has(id))live.delete(id)
-      }
+      const next=active[selected],list=next.list
+      if(list)follow(next,list.steps[list.i].at,true)
+      else begin(next)
+      const idle=!list&&!next.list,done=over(next.state.phase)
+      if(idle||done)active.splice(selected,1)
+      if(done&&now-at>whole&&!sights.has(id)&&!floors.has(id))live.delete(id)
     }
     for(const m of active){
       const l=m.list
@@ -901,7 +936,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,
     return change(m,s=>{
       if(s.out.includes(person))return 'invalid'
       const size=(k:Side)=>s.line[k].active.length+s.line[k].bench.length
-      const side=want??(size('b')<size('a')?'b':'a'),line=s.line[side],full=m.rules.players[1]
+      const side=want??(size('b')<size('a')?'b':'a'),line=s.line[side],full=sideSize(m.rules,s)
       // A short side fills up at once unless the ball is in play. Only an organised side has a bench.
       const straight=line.active.length<full&&s.phase!=='live'
       if(!straight&&!m.rules.organised)return 'invalid'
@@ -962,7 +997,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,
         const off=line.active.some(p=>m.asks.has(p))?undefined:longest(line,m.shifts,k,ready)
         if(off)m.asks.add(off)
         // A side that is short takes back whoever can play as soon as it may.
-        const extra=line.active.length<r.players[1]?following(line,ready):undefined
+        const extra=line.active.length<sideSize(r,m.state)?following(line,ready):undefined
         if(extra&&may(m,extra)&&change(m,s=>({...s,line:{...s.line,[k]:{active:[...s.line[k].active,extra],bench:s.line[k].bench.filter(p=>p!==extra)}}}))==='committed')
           changed(m.shifts,k,extra,m.now)
       }
@@ -999,7 +1034,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,
   function add(def:MatchDef,rules:Ruleset,state:State,serials:Record<string,number>={},revision=0,temper=calm(),cards=clean(),people:People|null=null){
     const m:Live={def,rules,total:state.at,now:state.at,revision,serials,base:state,batch:[],state,mark:null,handle:null!,
       contacts:[],temper,whistle:null,foul:null,replay:null,quarrels:[],scored:{a:-1,b:-1},rng:random(seed('officials/'+def.id+'/'+revision)),
-      cards,asks:new Set(),shifts:newShifts(),after:0,captains:null,given:{a:null,b:null},list:null,alone:0,people,umpire:null}
+      cards,asks:new Set(),shifts:newShifts(),after:0,captains:null,given:{a:null,b:null},list:null,alone:0,people,knownLine:undefined,umpire:null}
     m.handle=Object.freeze({
       snapshot(){
         // What the rules will do at this very instant is not done yet, so later events of the instant can still count.
@@ -1028,12 +1063,13 @@ export function createRules(options:{now:()=>number,saved?:unknown,
     return m
   }
   function restore(r:Record_,rules:Ruleset){
+    const state=overtimeLine(rules,structuredClone(r.state),true)
     if(r.list){
-      const m=add(freeze(structuredClone(r.def)),rules,freeze(structuredClone(r.state)),{...r.serials},r.revision+1,r.temper&&structuredClone(r.temper),r.cards&&structuredClone(r.cards),r.people?structuredClone(r.people):null)
+      const m=add(freeze(structuredClone(r.def)),rules,freeze(state),{...r.serials},r.revision+1,r.temper&&structuredClone(r.temper),r.cards&&structuredClone(r.cards),r.people?structuredClone(r.people):null)
       foresee(m,r.list.world,structuredClone(r.list.rates))
       return
     }
-    const m=add(freeze(structuredClone(r.def)),rules,reopened(structuredClone(r.state)),{...r.serials},r.revision+1,r.temper&&structuredClone(r.temper),r.cards&&structuredClone(r.cards),r.people?structuredClone(r.people):null)
+    const m=add(freeze(structuredClone(r.def)),rules,reopened(state),{...r.serials},r.revision+1,r.temper&&structuredClone(r.temper),r.cards&&structuredClone(r.cards),r.people?structuredClone(r.people):null)
     m.mark=image(m)
   }
   /** Rows of other items arrive while features start. What is still unknown at the first update never will. */
@@ -1242,9 +1278,16 @@ export function createRules(options:{now:()=>number,saved?:unknown,
     subscribe(owner,fn){
       if(!text(owner)||typeof fn!=='function')throw Error('Invalid sports subscriber')
       if(stopped)return ()=>{}
-      const set=listeners.get(owner)??new Set()
-      listeners.set(owner,set);set.add(fn)
-      return ()=>{set.delete(fn);if(!set.size&&listeners.get(owner)===set)listeners.delete(owner)}
+      let group=listeners.get(owner)
+      if(!group){
+        group={members:new Set()}
+        listeners.set(owner,group);recipients=undefined
+      }
+      group.members.add(fn);group.ordered=undefined
+      return ()=>{
+        group.members.delete(fn);group.ordered=undefined
+        if(!group.members.size&&listeners.get(owner)===group){listeners.delete(owner);recipients=undefined}
+      }
     }
   }
   return {service,
@@ -1285,7 +1328,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,
       const m=live.get(id)
       if(stopped||!m||m.list||!count(ms)||!ms||over(m.state.phase))return false
       const steps:Step[]=[],{state,shifts,events}=ahead(m,m.now+ms,undefined,steps)
-      for(const x of steps)m.people=note(m.people,x.state)
+      for(const x of steps)noteLine(m,x.state)
       m.now+=ms;m.total=m.now;m.shifts=shifts;m.batch=[];m.asks.clear()
       Object.assign(m,{contacts:[],whistle:null,foul:null,quarrels:[],replay:null})
       commit(m,state,Math.max(1,events));m.base=m.state;m.scored={a:-1,b:-1}
@@ -1394,6 +1437,6 @@ export function createRules(options:{now:()=>number,saved?:unknown,
       if(from)finals=finals.slice(from)
       return {...structuredClone({matches,...extra}),finals:[...finals]}
     },
-    stop(){drivers.clear();stopped=true;listeners.clear();queue.length=0;live.clear();waiting.clear()}
+    stop(){drivers.clear();stopped=true;listeners.clear();recipients=undefined;queue.length=0;live.clear();waiting.clear()}
   }
 }

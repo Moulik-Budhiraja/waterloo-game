@@ -3,8 +3,9 @@ import {causes,count,elapse,fresh,impactDose,key,nonnegative,player,severity,sta
 
 import type {Handle} from '../physics-and-ragdoll/service.ts'
 
-import {damagePart,glass,partChange,partRegistration,partView,pristine,repairPart,validPart,validWork,
+import {damagePart,glass,matchesPart,partChange,partRegistration,partView,pristine,repairPart,validPart,validWork,
   type Part,type PartChange,type PartRegistration,type Repair,type Stage} from './parts.ts'
+import {basement,basementMoves,type BayMove,type interior} from './catalogue.ts'
 import {Exposures,validExposure,type Exposure} from './exposure.ts'
 
 type Operation=BodyOperation|Repair
@@ -23,7 +24,8 @@ type Result=Receipt|{status:'rejected',reason:string}
 type Cursor={producer:string,serial:number,terms:string,receipt:Receipt}
 export type Interval={key:string,start:number,end:number|null}
 export type History={id:string,sequence:number,conditions:Interval[]}
-export type Saved={spawn?:number,parts?:Part[],exposures?:Exposure[],history?:History[],ms:number,fraction:number,minute:number,remainder:number,adopted:boolean,bodies:Body[],
+export type Saved={spawn?:number,parts?:Part[],unmatched?:Part[],slcBays?:2,exposures?:Exposure[],history?:History[],
+  ms:number,fraction:number,minute:number,remainder:number,adopted:boolean,bodies:Body[],
   receipts:Cursor[],completed:string[],wake:string|null}
 const unique=(rows:string[])=>rows.every(key)&&new Set(rows).size===rows.length
 const limit=Number.MAX_SAFE_INTEGER-30000
@@ -44,6 +46,35 @@ function validOperation(q:Operation){
   return key(q.incident)&&key(q.producer)&&key(q.target)&&key(q.actor)&&count(q.serial)&&q.serial>0&&count(q.revision)&&
     ('event' in q?!('receipt' in q)&&severity(q)!==undefined:q.cause==='repair'?validWork(q):treatments.includes(q.cause)&&key(q.receipt)&&
       (q.cause==='rest'?count(q.minutes!,limit):q.minutes===undefined))
+}
+function movePart(part:Part,to:BayMove){
+  part.key=to.key
+  if(part.last&&to.local)part.last={...part.last,point:to.local(part.last.point)}
+}
+function moveReceipt(cursor:Cursor,targets:ReadonlyMap<string,BayMove|undefined>){
+  if(!cursor.receipt.changes.some(c=>targets.has(c.target)))return
+  // Keep the original terms and serial for duplicate detection, even for a
+  // batch whose only change was set aside. Never report it on a reused key.
+  const receipt=structuredClone(cursor.receipt)
+  const retained=({target}:{target:string})=>!targets.has(target)||targets.get(target)!==undefined
+  receipt.changes=receipt.changes.filter(retained)
+  receipt.results=receipt.results.filter(retained)
+  for(const c of receipt.changes){
+    const to=targets.get(c.target)
+    if(!to||!('crossed' in c))continue
+    c.target=to.key
+    movePart(c.before,to)
+    movePart(c.after,to)
+  }
+  // Preserve the historical batch if a retired part also claimed a destination.
+  if(!unique(receipt.changes.map(c=>c.target)))return
+  for(const r of receipt.results){
+    const to=targets.get(r.target)
+    if(!to)continue
+    r.target=r.contact.target=to.key
+    if(to.local&&'point' in r.contact)r.contact.point=to.local(r.contact.point)
+  }
+  cursor.receipt=receipt
 }
 function validCursor({producer,serial,terms:signature,receipt:r}:Cursor){
   if(!count(serial)||!serial||!key(signature)||r.status!=='accepted')return false
@@ -67,6 +98,7 @@ export function accepts(value:unknown):value is Saved{
       h.conditions.every(c=>key(c.key)&&count(c.start)&&(c.end===null||count(c.end)&&c.end>=c.start))))&&
       count(s.ms,limit)&&nonnegative(s.fraction)&&s.fraction<1&&count(s.minute,limit)&&count(s.remainder,59999)&&
       typeof s.adopted==='boolean'&&unique(s.completed)&&unique([...s.bodies,...s.parts??[]].map(b=>b.key))&&s.bodies.every(validBody)&&
+      (s.slcBays===undefined||s.slcBays===2)&&(s.unmatched===undefined||s.unmatched.every(validPart))&&
       (s.parts??[]).every(validPart)&&unique((s.exposures??[]).map(e=>e.target+'/'+e.cause))&&(s.exposures??[]).every(validExposure)&&
       (s.wake===null||key(s.wake)&&s.bodies.some(b=>b.key===player&&b.state==='unconscious'))&&
       unique(s.receipts.map(r=>r.producer))&&s.receipts.every(validCursor)
@@ -125,6 +157,9 @@ export class DamageModel{
   private minute=0
   private remainder=0
   private parts=new Map<string,Part>()
+  private restoredBays=new WeakSet<Part>()
+  private unmatched=new Map<string,Part>()
+  private slcBays?:2
   private declarations=new Map<string,PartRegistration>()
   private exposures=new Exposures()
   private bodies=new Map<string,Body>()
@@ -158,7 +193,12 @@ export class DamageModel{
       this.cursors=new Map(s.receipts.map(r=>[r.producer,r]))
       this.completed=new Set(s.completed)
       for(const h of s.history??[])this.history.set(h.id,h)
-      for(const p of s.parts??[])this.parts.set(p.key,p)
+      for(const p of s.unmatched??[])this.keepUnmatched(p)
+      this.slcBays=s.slcBays
+      for(const p of s.parts??[]){
+        this.parts.set(p.key,p)
+        if(p.owner==='room'&&p.key.startsWith(basement+'/bay/'))this.restoredBays.add(p)
+      }
       this.exposures=new Exposures(s.exposures)
       for(const b of s.bodies){
         if(b.key===player&&b.state!=='standing'&&!this.wake){
@@ -186,6 +226,7 @@ export class DamageModel{
     this.guard()
     return structuredClone({spawn:this.spawn,ms:this.ms,fraction:this.fraction,minute:this.minute,remainder:this.remainder,
       parts:[...this.parts.values()],exposures:this.exposures.save(),
+      ...(this.unmatched.size?{unmatched:[...this.unmatched.values()]}:{}),...(this.slcBays?{slcBays:this.slcBays}:{}),
       adopted:this.adopted,history:[...this.history.values()],bodies:[...this.bodies.values()],receipts:[...this.cursors.values()],
       completed:[...this.completed],wake:this.wake})
   }
@@ -193,7 +234,7 @@ export class DamageModel{
     this.stopped=true;this.listeners.clear();this.bindings.clear();this.owners.clear()
     this.bodies.clear();this.cursors.clear();this.completed.clear()
     this.geometry.clear();this.shapes.clear();this.retryProjection.clear();this.locate=this.refreshMaterials=undefined
-    this.parts.clear();this.declarations.clear();this.exposures=new Exposures()
+    this.parts.clear();this.unmatched.clear();this.declarations.clear();this.exposures=new Exposures()
     this.history.clear();this.handles.clear();this.active.clear();this.fallen.clear()
   }
   importConditions(h:History){
@@ -253,35 +294,136 @@ export class DamageModel{
   // Match by authored key, even when a stream page arrives out of order.
   registerManifest(inventory:PartRegistration[],placements:Placement[]){
     this.guard()
-    const keys=inventory.map(r=>r.key),rows=new Map(placements.map(p=>[p.key,p]))
-    if(!unique(keys)||rows.size!==placements.length||keys.length!==rows.size||keys.some(k=>!rows.has(k))||
+    const keys=inventory.map(r=>r.key)
+    if(!unique(keys)||keys.length!==placements.length)throw Error('Incomplete or ambiguous damage manifest')
+    if(keys.every((k,i)=>placements[i]?.offscreen===true&&placements[i].binding===undefined&&placements[i].key===k))
+      return this.offscreen(inventory,keys)
+    const rows=new Map(placements.map(p=>[p.key,p]))
+    if(rows.size!==placements.length||keys.some(k=>!rows.has(k))||
       placements.some(p=>p.offscreen===true?p.binding!==undefined:!p.binding))
       throw Error('Incomplete or ambiguous damage manifest')
+    // No projection or saved-part reconciliation until the entire manifest
+    // has valid definitions and distinct, available solver handles.
+    const claimed=new Map<Handle,Set<string>>()
+    const prepared=inventory.map((r,i)=>{
+      const def=this.definition(r)
+      if(def.key!==keys[i])throw Error('Incomplete or ambiguous damage manifest')
+      const binding=rows.get(def.key)!.binding
+      this.checkBinding(binding,claimed)
+      return {def,binding}
+    })
     const off:(()=>void)[]=[]
     const release=()=>{while(off.length)off.pop()!()}
     try{
-      for(const r of inventory)off.push(this.registerPart(r,rows.get(r.key)!.binding))
+      for(const {def,binding} of prepared)this.attachPart(def,binding,off)
       return release
-    }catch(error){release();throw error}
+    }catch(error){
+      release()
+      throw error
+    }
+  }
+  // Parked vehicles declare every panel together, without solver handles.
+  // Validate the entire inventory before publishing it and release it as
+  // one unit so each panel only needs its declaration.
+  private offscreen(inventory:PartRegistration[],keys:string[]){
+    const definitions=new Array<PartRegistration>(keys.length)
+    for(let i=0;i<keys.length;i++){
+      const def=this.definition(inventory[i])
+      if(def.key!==keys[i])throw Error('Incomplete or ambiguous damage manifest')
+      definitions[i]=def
+    }
+    for(const def of definitions)this.publishPart(def)
+    return ()=>{
+      while(definitions.length){
+        const def=definitions.pop()!
+        if(this.declarations.get(def.key)===def)this.declarations.delete(def.key)
+      }
+    }
+  }
+  private keepUnmatched(p:Part){
+    // Enough for the entire 183-bay basement, even if every definition changes.
+    this.unmatched.delete(p.key)
+    this.unmatched.set(p.key,p)
+    if(this.unmatched.size>256)this.unmatched.delete(this.unmatched.keys().next().value!)
+  }
+  private setAside(p:Part){
+    console.warn('Unmatched saved damage part',p.key)
+    this.keepUnmatched(p)
+  }
+  // Only mark the migration complete once the actual basement is available.
+  // Checkpoints before the first visit must still carry the original records.
+  restoreBasement(rows:ReturnType<typeof interior>){
+    this.guard()
+    if(this.slcBays)return
+    const exposures=this.exposures.save()
+    const targets=basementMoves(rows,this.parts,exposures)
+    // Vacate all moving keys first. Adjacent bays may both need to move.
+    const moving=new Map<string,Part>()
+    for(const key of targets.keys()){
+      const part=this.parts.get(key)
+      if(part){moving.set(key,part);this.parts.delete(key)}
+    }
+    for(const [key,to] of targets){
+      const part=moving.get(key)
+      if(!to||this.parts.has(to.key)||this.hasBody(to.key)){
+        targets.set(key,undefined)
+        if(part)this.setAside(part)
+      }else if(part){
+        movePart(part,to)
+        this.parts.set(to.key,part)
+      }
+    }
+    // A losing timer belongs to the displaced record. Combining fractions
+    // could double-count the same fire or transfer it to a different wall.
+    for(const e of exposures)if(targets.has(e.target)&&!targets.get(e.target))
+      console.warn('Discarded exposure for unmatched saved damage part',e.target,e.cause,e.remainder)
+    this.exposures.retarget(targets)
+    if(targets.size)for(const cursor of this.cursors.values())moveReceipt(cursor,targets)
+    this.slcBays=2
+  }
+  private definition(r:PartRegistration){
+    const def=partRegistration(r),old=this.parts.get(def.key)
+    if(this.delivering||this.hasBody(def.key)||this.declarations.has(def.key)||
+      old&&!(def.owner==='room'&&this.restoredBays.has(old))&&!matchesPart(old,def))throw Error('Invalid or ambiguous part '+def.key)
+    return def
+  }
+  private publishPart(def:PartRegistration){
+    const old=this.parts.get(def.key)
+    if(old&&this.restoredBays.delete(old)&&!matchesPart(old,def)){
+      this.parts.delete(def.key)
+      this.exposures.retarget(new Map([[def.key,undefined]]))
+      this.setAside(old)
+    }
+    this.declarations.set(def.key,def)
   }
   registerPart(r:PartRegistration,binding?:PartBinding){
     this.guard()
-    const def=partRegistration(r),old=this.parts.get(def.key)
-    if(this.delivering||this.hasBody(def.key)||this.declarations.has(def.key)||
-      old&&terms(partRegistration(old))!==terms(def))throw Error('Invalid or ambiguous part '+def.key)
+    const def=this.definition(r)
+    this.checkBinding(binding)
+    return this.attachPart(def,binding)
+  }
+  private checkBinding(binding?:PartBinding,claimed?:Map<Handle,Set<string>>){
     const {handle,part}=binding??{}
     if(binding&&((handle!==undefined||part!==undefined)&&(!handle||!key(part!))||
       [binding.clear,binding.project,binding.local].some(fn=>fn!==undefined&&typeof fn!=='function')))
       throw Error('Invalid part binding')
-    if(handle){
-      if(!part||this.shapes.get(handle)?.has(part))throw Error('Ambiguous part handle')
+    if(!handle||!part)return
+    if(this.shapes.get(handle)?.has(part)||claimed?.get(handle)?.has(part))throw Error('Ambiguous part handle')
+    if(claimed){
+      const set=claimed.get(handle)??new Set<string>()
+      set.add(part)
+      claimed.set(handle,set)
+    }
+  }
+  private attachPart(def:PartRegistration,binding?:PartBinding,off?:(()=>void)[]){
+    const {handle,part}=binding??{}
+    if(handle&&part){
       const row=this.shapes.get(handle)??new Map<string,string>()
       row.set(part,def.key)
       this.shapes.set(handle,row)
     }
-    this.declarations.set(def.key,def)
-    if(binding){this.geometry.set(def.key,binding);if(old||!def.initial)this.project(def.key)}
-    return ()=>{
+    this.publishPart(def)
+    const release=()=>{
       if(this.declarations.get(def.key)!==def)return
       this.declarations.delete(def.key);this.retryProjection.delete(def.key);this.geometry.delete(def.key)
       if(handle){
@@ -290,6 +432,10 @@ export class DamageModel{
         if(!row?.size)this.shapes.delete(handle)
       }
     }
+    // A binding can fail during projection, after its shape is already live.
+    off?.push(release)
+    if(binding){this.geometry.set(def.key,binding);if(this.parts.has(def.key)||!def.initial)this.project(def.key)}
+    return release
   }
   private part(id:string){
     const r=this.declarations.get(id)
@@ -297,8 +443,12 @@ export class DamageModel{
   }
   readPart(id:string){
     this.guard()
-    const p=this.part(id)
-    return p&&freeze(structuredClone(partView(p)))
+    const changed=this.parts.get(id)
+    if(changed)return freeze(structuredClone(partView(changed)))
+    // An undamaged part is built fresh from scalar fields. Its empty loss
+    // record already belongs to this read, so no second copy is needed.
+    const def=this.declarations.get(id)
+    return def&&freeze(partView(pristine(def)))
   }
   manifest(){
     this.guard()

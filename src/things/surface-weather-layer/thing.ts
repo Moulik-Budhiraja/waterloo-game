@@ -22,7 +22,7 @@ export default {
     for(const {family} of library.catalogue)ctx.onCleanup(library.registerFinish(id+'/'+family,family,{}))
     const ref=library.open()
     ctx.onCleanup(ref.release)
-    const layer=install(env,index,p=>woods?.grid.around(p.x,p.z,32)??[],ctx.signal,()=>clock.now().instant,async()=>{
+    const layer=install(env,index,woods??(()=>[]),ctx.signal,()=>clock.now().instant,async()=>{
       const status=await ref.ready
       if(!ref.pack)throw Error(status.reason??'Materials unavailable')
     })

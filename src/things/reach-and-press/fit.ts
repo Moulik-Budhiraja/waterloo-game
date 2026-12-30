@@ -12,7 +12,7 @@ export type Part={
   room?:Room,inferred?:boolean,owner?:string,slot?:Owner,support?:()=>V|undefined,panel?:()=>void,
   travel?:(t:number)=>number,face?:Matrix4,palm?:boolean,follow?:(time:number)=>void,
   card?:{model:Object3D,wrist:Matrix4,attach:(hand:Object3D)=>()=>void},
-  point:ActionPoint,center:V,yaw:number,terminal?:Barrier,ignoreExteriorPlan?:boolean,
+  point:ActionPoint,center:V,yaw:number,terminal?:Barrier,
   reset?:()=>void,effect:(note:PlayNote)=>boolean,guard:()=>boolean,width:number,height:number,revision:number}
 // Scoped to the synchronous Life charge callback. Off-site purchases and
 // unrelated pickup requests cannot borrow the reach activity.

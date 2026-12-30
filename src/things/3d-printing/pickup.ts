@@ -2,7 +2,8 @@ import type {Context} from '../feature-modules/index.ts'
 import type {Crafting} from '../crafting-system/index.ts'
 import type {Inventory} from '../inventory-and-ownership/index.ts'
 import type {Handle,InteractionArbitration,Offer} from '../interaction-arbitration/index.ts'
-import {caption,original} from '../localized-text-system/controls.ts'
+import {action,caption,original} from '../localized-text-system/controls.ts'
+import {ref} from '../localized-text-system/index.ts'
 import type {PlayerActivity} from '../player-activity-state/index.ts'
 import {supported} from './index.ts'
 
@@ -62,7 +63,7 @@ export function pickup(ctx:Context,c:Crafting,inv:Inventory){
         offers.push({id:s.id,generation:1,verb:'detach',revision:item.id+'/'+item.revision,slot:'interact',intent:'work',
           context:context(s.id),kind:'work',priority:160,metadata:{item:item.id,revision:item.revision},
           space:{base:s.base,aim:s.point,reach:1.2+1e-9,allowance:.45+1e-9,radius:.12},
-          ...caption(original(typeof document!=='undefined'&&document.documentElement.lang==='fr-CA'?'Détacher le support':'Snap off support'))})
+          ...action('crafting-system.printer.detach')})
       }
       return offers
     },
@@ -102,7 +103,7 @@ export function pickup(ctx:Context,c:Crafting,inv:Inventory){
           try{return c.collect(actor,s.id,s.item).status==='committed'}finally{transferring=''}
         }})
         if(success)s.handle.report('commit')
-        else {s.handle.report('miss');ctx.city.notify('Could not collect this part')}
+        else {s.handle.report('miss');ctx.city.notify(ref('crafting-system.printer.missed'))}
       }
       if(stroke===s)activity.recover(s.token)
     }

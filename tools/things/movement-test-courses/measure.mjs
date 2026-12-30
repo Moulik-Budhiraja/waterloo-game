@@ -95,6 +95,7 @@ export function lipClearance(c,origin,e){
 
 export function measureSite(c,rows){
   const {id,ticks,inputs}=c,final=ticks*2,wall=barriers[id]
+  const standAt=id==='mc-chair'?48:id==='mc-occupied'?72:null
   const states=rows.map(courseState),all=states.flatMap(s=>s?.events??[])
   const solves=motions(rows),start=states[0],end=states.at(-1)
   const events=[],counts={},edges=[],intervals=[],stops=[],owners=[]
@@ -126,7 +127,7 @@ export function measureSite(c,rows){
     for(const e of actual)edges.push([e.boundary,e.ordinal,e.op,e.code,e.seat])
     for(const [,op,key] of commands){
       if(op==='clear')held.clear()
-      else if(key!=='KeyE'){if(op==='down')held.add(key);else held.delete(key)}
+      else if(key!=='KeyE'&&!(id==='mc-occupied'&&key==='Escape')){if(op==='down')held.add(key);else held.delete(key)}
     }
     if(tick&&q.owner!==states[tick-1].owner)owners.push({tick,from:states[tick-1].owner,to:q.owner})
     const motion=q.events.filter(e=>e.kind==='motion')
@@ -171,8 +172,8 @@ export function measureSite(c,rows){
       else if(previous&&previous.step+1!==e.step){
         // Life commits the aisle on E dispatch, between the two samples.
         // The standing capsule is never swept through the designated chair.
-        const stand=id==='mc-chair'&&e.step===97&&states[tick-1].owner==='seat'&&
-          actual.some(d=>d.code==='KeyE'&&d.op==='down'&&d.boundary===48&&d.seat===null)
+        const stand=standAt!==null&&e.step===2*standAt+1&&states[tick-1].owner==='seat'&&
+          actual.some(d=>d.code==='KeyE'&&d.op==='down'&&d.boundary===standAt&&d.seat===null)
         const origin=stand?start.feet:states[tick-1].feet
         if(motion[0]!==e||mismatch(origin,e.feet)>(stand?.001:.06))
           fail(e.step,'discontinuous handback',origin,e.feet,'m')
@@ -221,7 +222,7 @@ export function measureSite(c,rows){
     clippingDepth:closest?Math.max(0,-closest.gap):absent('No fixed blocking plane on this course'),
     firstContact:contact?.seconds??absent('No blocking contact emitted'),
     recoverySeconds:path.legs.length>1&&recovery.accepted!==null?(recovery.accepted-recovery.start)/120:
-      id==='mc-chair'?((owners.at(-1)?.tick??ticks)-48)/60:absent('No recovery input'),
+      standAt!==null?((owners.at(-1)?.tick??ticks)-standAt)/60:absent('No recovery input'),
     actionSeconds:intervals.map(q=>({name:q.name,seconds:(q.end-q.start)/120})),facts,diagnostics,unobserved,
     sweepCoverage:unobserved.length?'incomplete: curved internal edge segments unavailable':'committed segments'}
   return {summary,first}

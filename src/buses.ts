@@ -288,7 +288,7 @@ function movingCoach(site:CampusProps,t:Trip){
     const equipment=accessDecks.get(t)
     if(equipment){
       const a=equipment.read()
-      if(equipment.site.automatic)equipment.site.manualRear=!network&&moving&&distance>=23&&!!shift.aboard
+      if(equipment.site.automatic)equipment.site.manualRear=moving&&!!shift.aboard&&(network?network.open:distance>=23)
       shift.capacity=a.capacity
       // Admission can end while the doorway is occupied. Keep an exit, not a ride.
       if(equipment.site.automatic&&shut&&a.open&&!a.deploy&&

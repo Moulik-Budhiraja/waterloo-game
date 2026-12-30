@@ -225,7 +225,7 @@ test('5. remaining mixed box, sauce ceiling, gift pause and restart share one cl
  assert.equal(b.inventory.get(b.j.readUnit(id).successor).owner,'resident/7')
  assert.equal(b.book.receipts.filter(t=>t.sale).length,1)
 })
-for(const legacy of [false,true])test(`a finished partial gift leaves room for a courier retry after reload${legacy?' with a legacy held shell':''}`,()=>{
+test('a finished partial gift leaves room for a courier retry after reload',()=>{
  const a=start(),recipient='resident/7',id=a.order('half')
  const deliver=b=>b.j.give(7,recipient,()=>{delete b.data.item;return b.city.save()})
  assert(a.bite());assert(a.bite());assert(deliver(a))
@@ -238,13 +238,9 @@ for(const legacy of [false,true])test(`a finished partial gift leaves room for a
  a.j.eat(id,3,true);a.j.eat(id,3,true)
  const shell=a.j.readUnit(id).successor
  assert.equal(a.inventory.get(shell).owner,recipient)
- assert.equal(a.inventory.get(shell).grip,0)
- if(legacy){
-  // Recreate the old placement through a replayable city receipt.
-  assert(a.binding.settle('city-property',[{kind:'move',id:shell,place:{actor:recipient,slot:'right'}}],recipient,undefined,()=>a.city.save()))
- }
+ assert.equal(a.inventory.get(shell).place.slot,'right')
  const b=start(a.save()),before=b.save()
- assert.equal(b.inventory.get(shell).grip,legacy?1:0)
+ assert.equal(b.inventory.get(shell).place.slot,'right')
  assert.equal(b.j.give(7,recipient,refuse),false)
  assert.equal(attempts,1)
  assert.deepEqual(b.save(),before,'refused payout preserves both the order and the prior container placement')
@@ -254,7 +250,7 @@ for(const legacy of [false,true])test(`a finished partial gift leaves room for a
  assert.equal(c.inventory.get(order).grip,1)
  assert.equal(c.j.readUnit(order).left,4)
  assert.equal(c.inventory.get(shell).owner,recipient)
- assert.equal(c.inventory.get(shell).grip,0)
+ assert.deepEqual(c.inventory.get(shell).place,{actor:recipient,slot:'left'})
  assert.equal(c.j.readUnit(id).successor,shell)
  assert.equal(c.j.dose(id,4).actor,recipient)
  assert.equal(c.book.receipts.filter(t=>t.sale).length,2)
@@ -691,4 +687,88 @@ test('a filtered subscriber gets all three doses, one empty event and no second 
  assert.equal(units.at(-1).id,a.j.readUnit(id).successor)
  off();off();service.dispose()
  assert.equal(service.dose(id,1),undefined)
+})
+
+for(const end of ['consumed','thrown'])test('a stolen drink stays marked stolen on inspection after it is '+end,()=>{
+ const a=start(),id=a.order('drink',undefined,true)
+ assert.equal(a.j.view('player',id).stolen,true)
+ if(end==='consumed'){
+  for(let i=0;i<3;i++)assert(a.bite())
+ }else{
+  assert(a.binding.launch())
+  assert(a.j.impact(id,{city:'Waterloo',room:'exterior',level:0,xyz:[1,0,1],q:[0,0,0,1],anchor:'lane'}))
+ }
+ const shell=a.j.readUnit(id).successor
+ for(const world of [a,start(a.save())]){
+  assert.equal(world.j.view('player',shell).stolen,true)
+  assert.equal(world.inventory.view('food-counter',shell).stolen,true)
+  assert.deepEqual(world.inventory.get(shell).thefts,[id])
+  assert.equal(world.inventory.get(shell).owner,'food-counter')
+ }
+})
+
+test('a full bin stops offering Discard while the next bin can take the held drink',async t=>{
+ const {Group,InstancedMesh,Matrix4}=await import('three')
+ const {bins}=await import('./bins.ts')
+ const {inventory,j,order,data}=start()
+ const group=new Group(),mesh=new InstancedMesh(undefined,undefined,2)
+ mesh.name='bin'
+ for(let n=0;n<2;n++)mesh.setMatrixAt(n,new Matrix4().makeTranslation(.45+n*.45,0,0))
+ group.add(mesh)
+ const life={hands:{}},room={group,l:{b:{id:1}},level:0,y:0}
+ let provider
+ const resolver={register(p){provider=p;return ()=>{provider=undefined}}}
+ bins({city:{state:{data,save(){}},drive:{},life},player:{x:0,y:0,z:0,grounded:true},rooms:{active:room},
+  get:k=>k==='inventory-and-ownership'?inventory:resolver,controls:{},onCleanup:fn=>t.after(fn)},j)
+ const anchors=[0,1].map(n=>JSON.stringify(['food-bin',1,0,n]))
+ for(let i=0;i<12;i++){
+  assert(order())
+  life.product='drink'
+  const [first]=provider.query()
+  assert.equal(first.id,anchors[0])
+  assert(provider.begin({},first))
+ }
+ const id=order()
+ life.product='drink'
+ const offers=provider.query()
+ assert.deepEqual(offers.map(o=>o.id),[anchors[1]])
+ assert(provider.begin({},offers[0]))
+ assert.equal(inventory.at(anchors[0]).length,12)
+ assert.equal(inventory.at(anchors[1])[0].id,id)
+ assert.equal(data.item,undefined)
+})
+
+for(const end of ['consumed','thrown'])test('legacy '+end+' drink recovers its claim once and honors a later lawful return',()=>{
+ const a=start(),id=a.order('drink',undefined,true)
+ if(end==='consumed'){
+  for(let i=0;i<3;i++)assert(a.bite())
+ }else{
+  assert(a.binding.launch())
+  assert(a.j.impact(id,{city:'Waterloo',room:'exterior',level:0,xyz:[1,0,1],q:[0,0,0,1],anchor:'lane'}))
+ }
+ const shell=a.j.readUnit(id).successor,saved=a.save()
+ // Old receipts linked the successor, but recorded the claim only on the food.
+ for(const request of [saved.graph.entries.at(-1).request,saved.data.property.receipts.at(-1)]){
+  const issue=request.changes.find(c=>c.kind==='issue'&&c.id===shell)
+  delete issue.claims
+ }
+ for(const tail of [false,true]){
+  const input=structuredClone(saved)
+  if(tail)input.graph.entries.pop()
+  const b=start(input)
+  assert.equal(b.j.view('player',shell).stolen,true)
+  assert.deepEqual(b.inventory.get(shell).thefts,[id])
+  assert.deepEqual(b.inventory.save(),saved.graph)
+  const q={producer:'city-property',actor:'food-counter',serial:b.inventory.serial('city-property'),
+   minute:790,expected:{},changes:[{id:shell,kind:'recover',case:id,place:{actor:'food-counter',slot:'right'}}]}
+  const plan=b.inventory.preview(q)
+  assert.equal(plan.status,'valid')
+  assert.equal(b.inventory.commit({...q,expected:plan.expected}).status,'committed')
+  const c=start(b.save())
+  assert.equal(c.j.view('food-counter',shell).stolen,false)
+  assert.equal(c.inventory.get(shell).holder,'food-counter')
+  assert.equal(c.inventory.history(shell).length,2)
+  assert.equal(c.data.cash,45)
+  assert.deepEqual(c.j.save().doses,saved.food.doses)
+ }
 })

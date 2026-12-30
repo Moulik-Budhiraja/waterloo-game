@@ -485,11 +485,10 @@ export function parkGame(ctx:Context,engine:ReturnType<typeof createRules>,resid
       }else{
         players=regulars(known?.list??ctx.city.workers,residents,today(),minute,taken)
         if(players.length!==6)return
-        const mine=queue.has(player)
-        book.groups=[];book.streak=null
+        // New arrivals join behind the turn saved when the old court closed.
+        book.groups=queue.has(player)?[[player]]:[];book.streak=null
         const two=company()
         if(two.length)book.groups.push(two)
-        if(mine)book.groups.push([player])
         players=[...players,...bystanders()]
       }
       const team=(k:Side)=>players.filter(p=>p.side===k&&!p.waits).map(p=>p.id)

@@ -184,7 +184,7 @@ export class CampusProps extends Activity {
     const rack=(m:Batch,seed:number)=>this.parking.generic(m,seed)
     this.waste=new WasteStations(phy,gfx.walls)
     this.group.add(this.waste.group)
-    const mark=new Batch(),glass=new Batch()
+    const mark=new Batch(true),glass=new Batch()
     wordmark(mark,phy,sign,this.group,this)
     for(const [x,z,yaw,kind] of surveyed)standLamp(this,x,phy.plan.terrain.finished(x,z),z,yaw,kind)
     prideCourt(this)
@@ -211,6 +211,7 @@ export class CampusProps extends Activity {
     lotABridge(this,mark,glass)
     revSite(this,mark,glass)
     this.group.add(mark.mesh(gfx.walls))
+    mark.discardVertices()
     entryCourt(phy,gfx,undefined,glass)
     if(phy.plan.engineering){
       const level=phy.plan.engineering.b.base-.016
@@ -256,10 +257,11 @@ export class CampusProps extends Activity {
       this.add(s.cx,s.cz,m=>station(phy,gfx,s,m))
     }
     for(const path of this.plan.paths){
-      const structure=new Batch()
+      const structure=new Batch(true)
       skyway(phy,path)
       skyway(phy,path,structure,glass)
       this.group.add(structure.mesh(gfx.walls))
+      structure.discardVertices()
     }
     furnish(this,glass)
     this.group.add(glass.mesh(new T.MeshPhongMaterial({color:0xa0bdc0,transparent:true,opacity:.399,specular:0xf4efe5,shininess:100,side:T.DoubleSide,depthWrite:false}),false))

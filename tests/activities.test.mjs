@@ -1,5 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {Matrix4} from 'three'
+import {choices} from '../src/things/interaction-arbitration/live.ts'
+import {project} from '../src/things/interaction-arbitration/index.ts'
+import {clear} from '../src/things/interaction-arbitration/geometry.ts'
 import {Life} from '../src/life.ts'
 import {Walker,Physics} from '../src/physics.ts'
 import {SimulatedRooms} from './routes.mjs'
@@ -83,4 +87,47 @@ test('Activities respect walls, occupied seats, floor height, and the direction 
   assert.equal(offer(),undefined)
   cam.yaw=Math.PI
   assert.equal(offer(),'Order')
+})
+
+test('the table camera keeps each return and the next serve in view in the quad and MKV',()=>{
+  for(const [indoor,portrait] of [[false,false],[true,false],[false,true],[true,true]]){
+    const life=new Life(),cam=new Chase(),p=new Walker(),world=new Physics(plan),rooms=new SimulatedRooms(world,labels)
+    world.outdoor=site.physics.outdoor
+    const room=indoor&&interior(where('MKV'),1)
+    if(room){room.body=room.m.geometry();rooms.enter(room)}
+    const a=room?room.activity:site
+    const ends=[...new Set([...a.points.cells.values()].flat())].filter(q=>q.volley)
+    const q=portrait?ends.at(-1):ends[0],yaw=q.yaw+Math.PI
+    cam.camera.aspect=portrait?390/844:1440/900
+    cam.camera.updateProjectionMatrix()
+    p.teleport(q.x,q.y,q.z,yaw)
+    cam.place(yaw,.24);cam.tick(0,p,world,true)
+    const offer=()=>life.offer(p,cam,rooms,site,quiet)
+    const advance=n=>{
+      for(let i=0;i<n;i++){
+        life.step(1/60,p,wait,cam,world)
+        a.tick(1/60,p)
+        cam.tick(1/60,p,world)
+      }
+    }
+    advance(5)
+    assert.match(offer()?.label??'',/^Serve/)
+    for(const [ticks,label] of [[79,/^Return ball/],[89,/^Return.*1/],[91,/^Return.*2/]]){
+      assert.equal(offer().point,q)
+      life.act(p,cam,rooms,site,quiet,{})
+      advance(ticks)
+      assert.match(offer()?.label??'',label)
+    }
+    advance(80)
+    assert.match(offer()?.label??'',/^Serve.*2/)
+    assert.equal(life.motion,undefined)
+    const c=cam.camera,action=choices()(offer(),false,()=>{},false,false)
+    const view={feet:p,lens:c.position,fov:c.fov,yaw:cam.yaw,width:900*c.aspect,height:900,
+      matrix:new Matrix4().multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse).elements,
+      clear:(a,b)=>clear(world,a,b)}
+    assert.ok(project(view,action))
+    // A clear sightline to the net cannot substitute for paddle access.
+    world.walls.line([q.x-.05,q.z],[q.x+.05,q.z],.01,q.y+.9,q.y+.95)
+    assert.equal(project(view,action),undefined)
+  }
 })

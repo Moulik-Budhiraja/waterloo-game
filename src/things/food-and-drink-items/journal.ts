@@ -10,7 +10,6 @@ import {advance,condition,consume,create,decode,definition,edible,encode,loadOf,
 const source='city-property',player='player',shop='food-counter'
 const packed={parent:itemId(source,'pack'),slot:'main'}
 const right=(actor:string)=>({actor,slot:'right'})
-const residue=(actor:string)=>({anchor:key('food-residue',actor),offsite:true as const})
 export const interval=(n:number)=>3+n%7*.625
 export type Verb='issue'|'open'|'cook'|'pass'|'place'|'portion'|'discard'|'spill'|'retire'|'expose'|'season'|'impact'
 export type Command={producer:string,serial:number,actor:string,verb:Verb,id:string,revision:number,
@@ -43,6 +42,7 @@ export class Journal {
  private through=0
  private highWater=new Map<string,number>()
  private disputed=false
+ private packRevision?:number
  constructor(env:Env,saved?:Snapshot){
   this.env=env
   // The city receipts and Inventory have already reconciled. A snapshot is
@@ -133,7 +133,21 @@ export class Journal {
    return true
   }finally{this.busy=false}
  }
+ private stowDish(){
+  const {inventory,binding}=this.env,revision=inventory.get(packed.parent)?.revision
+  // Recovering the pack or freeing space in it changes its revision. Retry
+  // outside Inventory dispatch, leaving the dish in hand if it still won't fit.
+  if(revision===this.packRevision)return
+  this.packRevision=revision
+  if(!binding.storage())return
+  for(const v of inventory.held(player)){
+   const u=this.units.get(v.id)
+   if(v.grip&&!v.sealedBy&&u?.outcome==='dirty')
+    this.write([{...this.update(u,v),place:packed}],player)
+  }
+ }
  observe(instant=this.env.now()){
+  this.stowDish()
   if(Number.isSafeInteger(instant))for(const [id,t] of this.highWater)if(t<instant)this.highWater.set(id,instant)
  }
  readUnit(id:string,now=this.env.now()){
@@ -145,7 +159,7 @@ export class Journal {
  }
  view(observer:string,id:string){
   const i=this.env.inventory,v=i.view(observer,id),u=this.readUnit(id)
-  if(v&&u)return freeze({...v,...snapshot(u),revision:i.get(id)!.revision,actions:v.actions.filter(a=>a!=='use'||edible(u))})
+  if(v&&u)return freeze({...snapshot(u),...v,revision:i.get(id)!.revision,actions:v.actions.filter(a=>a!=='use'||edible(u))})
  }
  dose(id:string,index:number){return this.disputed?undefined:this.doses.get(key(id,index))}
  active(){return this.disputed?[]:[...this.units.values()].filter(u=>!u.successor&&this.env.inventory.get(u.id)).sort((a,b)=>a.id<b.id?-1:1)}
@@ -165,14 +179,21 @@ export class Journal {
   const u=this.legacyUnit(id,item)
   return this.write([this.update(u,v)],player)
  }
+ private orderDefinition(id:string,item:Item,point?:VenuePoint){
+  return definition({version:1,unit:this.legacyUnit(id,item,point)},item.type,'life',item.refill)
+ }
+ canTake(item:Item,price:number,point?:VenuePoint){
+  return !this.busy&&!this.disputed&&price*100===legacy(item.type,point).cents&&
+   this.env.binding.canTake(item,this.orderDefinition(this.next(),item,point))
+ }
  order(item:Item,price:number,commit:Apply,collect:boolean,point?:VenuePoint){
   const {book,binding}=this.env
   if(book.food||this.disputed||price*100!==legacy(item.type,point,!!item.refill).cents)return false
   const direct=collect&&!!binding.handling.fit
   if(direct?!binding.handling.fit!(item):!binding.storage())return false
-  const id=this.next(),u=this.legacyUnit(id,item,point),paid=!item.refill&&!item.stolen
+  const id=this.next(),paid=!item.refill&&!item.stolen
   const place=direct?right(player):packed
-  const changes:Change[]=[{kind:'issue',id,def:definition({version:1,unit:u},item.type,'life',item.refill),
+  const changes:Change[]=[{kind:'issue',id,def:this.orderDefinition(id,item,point),
    owner:item.refill?player:shop,place:item.refill?place:{anchor:shop,offsite:true}}]
   if(item.stolen)changes.push({kind:'take',id,case:id,location:shop,place})
   if(paid)changes.push({kind:'sell',id,place})
@@ -185,25 +206,65 @@ export class Journal {
  private update(unit:Food,v:View,extra:Partial<RecordChange>={}):Change{
   return {kind:'update',id:unit.id,def:definition({version:1,unit,...extra},v.def.kind,v.def.use,v.def.refill)}
  }
+ private aside(recipient:string,held:readonly View[]):Place{
+  const bag=held.find(x=>x.owner===recipient&&x.def.kind==='satchel'&&x.grip&&!x.sealedBy)
+  return bag?{parent:bag.id,slot:'main'}:{actor:recipient,slot:'left'}
+ }
+ private setAside(u:Food,v:View,place:Place):Change{
+  // No fork is needed after a meal ends, even if some food has spoiled.
+  // Leave the uneaten payload on the dish and detach the eating pose.
+  const {recipient,...rest}=u,change=this.update(rest,v)
+  return {...change,place,def:{...change.def!,hands:1}}
+ }
+ restoreCarry(){
+  this.stowDish()
+  // Older receipts moved a spent plate to the left without releasing the fork.
+  for(const u of this.active()){
+   if(!u.left||u.recipient!==undefined||recipe(u.key).form!=='plate'||edible(u))continue
+   const v=this.env.inventory.get(u.id)!
+   if(v.grip===2&&v.owner===v.holder&&v.owner!==player&&'actor' in v.place&&v.place.slot==='left')
+    this.write([this.setAside(u,v,v.place)],v.owner)
+  }
+ }
+ private clearHands(recipient:string,both:boolean){
+  const held=this.env.inventory.held(recipient),aside=this.aside(recipient,held)
+  const leftFree=!held.some(v=>'actor' in v.place&&v.place.slot==='left')
+  const changes:Change[]=[]
+  for(const v of held){
+   if(v.owner!==recipient||!v.grip||v.sealedBy||!('actor' in v.place)||!both&&v.place.slot!=='right')continue
+   const u=this.units.get(v.id)
+   if(u?.outcome!=='shell'&&u?.outcome!=='dirty')continue
+   // With no bag or free side hand the resident returns the empty. Keep
+   // its identity and title, and only move it if the whole exchange fits.
+   const place:Place='parent' in aside||!both&&leftFree?aside:{anchor:key('food-returns',recipient),offsite:true}
+   changes.push(u.outcome==='dirty'?this.setAside(u,v,place):{kind:'stow',id:v.id,place})
+  }
+  return changes
+ }
+ canReceive(n:number,recipient:string){
+  if(this.disputed)return false
+  const {inventory,book}=this.env
+  const fits=(changes:Change[])=>inventory.preview({producer:source,serial:this.serial(),actor:player,
+   minute:0,expected:{},changes}).status==='valid'
+  const v=book.food?inventory.get(book.food):undefined,u=v&&this.units.get(v.id)
+  // A customer who can take a sandwich may not have both hands for a plate.
+  if(v?.grip&&v.holder===player&&v.owner===player&&!v.def.refill&&u&&!u.opened&&edible(u))
+   return fits(this.handoff(u,v,n,recipient))
+  const id=this.next(),unit=this.legacyUnit(id,{type:'meal',left:legacy('meal').count,stolen:false})
+  const def=definition({version:1,unit},'meal','life')
+  return fits([...this.clearHands(recipient,def.hands===2),{kind:'issue',id,owner:recipient,place:right(recipient),def}])
+ }
+ private handoff(u:Food,v:View,n:number,recipient:string,extra:Partial<RecordChange>={}):Change[]{
+  const changes=this.clearHands(recipient,v.def.hands===2)
+  changes.push(this.update({...u,recipient:n},v,extra),{kind:'give',id:u.id,recipient,place:right(recipient)})
+  return changes
+ }
  give(n:number,recipient:string,commit:Apply){
   const {book,inventory}=this.env,id=book.food
   if(!id)return false
   const u=this.readUnit(id),v=inventory.get(id)
   if(!u||!v?.grip||v.holder!==player||!edible(u)||u.recipient!==undefined)return false
-  const changes:Change[]=[]
-  // Older saves left the recipient's finished container in the delivery hand.
-  // Move only that residue, in the same settlement as the new handoff.
-  if(recipient!==player)for(const held of inventory.held(recipient)){
-   if(held.owner!==recipient||!('actor' in held.place)||held.place.slot!=='right')continue
-   const empty=this.units.get(held.id)
-   if(!empty||empty.left)continue
-   const meal=empty.outcome==='shell'&&empty.from?this.units.get(empty.from):undefined
-   if(empty.outcome==='dirty'&&empty.recipient===n||
-      meal?.outcome==='consumed'&&meal.recipient===n&&meal.successor===held.id)
-    changes.push({kind:'move',id:held.id,place:residue(recipient)})
-  }
-  changes.push(this.update({...u,recipient:n},v),{kind:'give',id,recipient,place:right(recipient)})
-  return this.write(changes,player,()=>{
+  return this.write(this.handoff(u,v,n,recipient),player,()=>{
    delete book.food
    if(commit())return true
    book.food=id;return false
@@ -213,8 +274,7 @@ export class Journal {
   const r=recipe(u.key),loss=loadOf(u).remaining
   const empty:Food={...u,left:0,opened:true,...(loss?{loss}:{}),...(landing?{landing}:{})}
   delete empty.flight
-  const finishedGift=reason==='consumed'&&u.recipient!==undefined&&v.grip&&v.holder!==player&&v.holder===v.owner
-  const place=landing??(finishedGift?residue(v.owner):v.holder===player&&v.grip&&this.env.binding.storage()?packed:v.place)
+  const place=landing??(v.holder===player&&v.grip&&this.env.binding.storage()?packed:v.place)
   if(r.form==='plate'||r.form==='pint')
    return [{...this.update({...empty,outcome:'dirty'},v,extra),place}]
   const id=itemId(source,key('residue',u.id),1)
@@ -225,7 +285,7 @@ export class Journal {
   delete shell.loss
   delete shell.recipient
   return [{kind:'retire',id:u.id,cause:encode({version:1,unit:end,...extra}),successors:[id]},
-   {kind:'issue',id,owner:v.owner,place,def:definition({version:1,unit:shell},'empty-'+r.form)}]
+   {kind:'issue',id,owner:v.owner,place,...(v.thefts?.length?{claims:v.thefts}:{}),def:definition({version:1,unit:shell},'empty-'+r.form)}]
  }
  private finalServing(next:Food,v:View,dose:Dose,minute:number){
   const {inventory,book}=this.env
@@ -269,6 +329,17 @@ export class Journal {
  eat(id:string,dt:number,running:boolean){
   const t=this.timers.get(id),v=this.env.inventory.get(id)
   if(t===undefined||!v?.grip||!v.holder||!running||!Number.isFinite(dt)||dt<=0)return
+  const u=this.readUnit(id)
+  if(!u||!edible(u)){
+   // A meal may have expired while its recipient was away or fleeing.
+   // Keep the same remainder and stop the meal only if it can be put away.
+   if(u&&u.recipient!==undefined&&v.owner===v.holder){
+    const place=this.aside(v.holder,this.env.inventory.held(v.holder))
+    const changes='actor' in place?this.clearHands(v.holder,true):[]
+    this.write([...changes,this.setAside(u,v,place)],v.holder)
+   }
+   return
+  }
   if(t>dt+1e-9){this.timers.set(id,t-dt);return}
   if(!this.bite(id,v.revision,v.holder))return
   const next=this.timers.get(id)
@@ -420,7 +491,7 @@ export class Journal {
   if(verb==='pass'){
    check(e.consent&&e.level&&e.elapsed!>=1.55&&e.gap!>=0&&e.gap!<.055&&e.distance!>=0&&e.distance!<=1.13&&
     q.recipient&&Number.isSafeInteger(q.resident)&&q.resident!>=0,'contact')
-   return [this.update({...u,recipient:q.resident!},v,extra),{kind:'give',id,recipient:q.recipient,place:right(q.recipient)}]
+   return this.handoff(u,v,q.resident!,q.recipient,extra)
   }
   if(verb==='open'){
    check(!u.opened&&u.left===u.count)
@@ -432,6 +503,8 @@ export class Journal {
  }
 }
 export type CityFood={
+ canReceive:(resident:number)=>boolean
+ canTake:(item:Item,price:number,point?:ActionPoint)=>boolean
  order:(item:Item,price:number,commit:Apply,collect:boolean,point?:ActionPoint)=>boolean
  give:(id:number,commit:Apply)=>boolean
  expired:()=>boolean

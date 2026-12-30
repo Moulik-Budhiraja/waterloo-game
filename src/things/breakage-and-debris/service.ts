@@ -177,7 +177,7 @@ export class BreakageService {
     for(const event of events)this.emit(event)
    }
    if(!this.retries.size){this.stopRetry?.();this.stopRetry=undefined}
-  })
+  },'tick')
  }
  private observePieces(){
   const physics=this.physics

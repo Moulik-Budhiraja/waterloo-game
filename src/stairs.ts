@@ -36,7 +36,7 @@ export function flight(r:Room,o:FlightOptions){
   const tread=(length-landing)/total,riser=rise/total,halfW=width*.5
   const m=r.m,active=o.pair||o.level===undefined?r.level===lower||r.level===(o.upper??lower+1):r.level===o.level
   if(active){
-    r.stairs.push({bottom:r.world(...from),top:r.world(...to),width,lower,upper:o.upper,y:y+r.y,rise,landing,split,level:o.level})
+    r.stairs.push({bottom:r.world(...from),top:r.world(...to),width,entryRiser:riser,lower,upper:o.upper,y:y+r.y,rise,landing,split,level:o.level})
     for(const s of [-1,1]){
       const left=local(...from,a,0,s*halfW),right=local(...to,a,0,s*halfW)
       // An entrance can lead beneath the high end of the first run. A

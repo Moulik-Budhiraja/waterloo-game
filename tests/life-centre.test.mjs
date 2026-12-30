@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {Ray,Vector3} from 'three'
 import {where,plan,phys,navigation,site} from './world.mjs'
 import {walk,floor} from './routes.mjs'
 import {actions,rowRoutes} from './activity.mjs'
@@ -43,6 +44,27 @@ test('the Ring Road vestibule opens onto three stair aisles and an independent t
     both([street,...via([[-79.589,15.106],[-79.487,z],[-74.178,z],[-69.729,15.102],[-67.301,15.102],[-67.301,12.912],[-66.379,10.661],[-63.889,5.736],[-61.664,2.75],[-59.254,-.101]])])
   }
   both([street,...via([[-79.392,15.106],[-79.392,11.473],[-76.88,11.473],[-76.88,4.37],[-75.358,4.37],[-75.358,14.934],[-69.695,14.934]])])
+})
+test('the basement wall ends under the Ring Road landing, clear of both door leaves',()=>{
+  const d=slc.doors.find(d=>d.edge===61)
+  const {positions,indices}=lower.m
+  const a=new Vector3(),b=new Vector3(),c=new Vector3(),hit=new Vector3()
+  for(const u of [-.42,0,.42]){
+    const [x,z]=local(d.x,d.z,d.yaw,u,0)
+    const [from,to]=[.35,-.35].map(v=>lower.toRoom(local(d.x,d.z,d.yaw,u,v)))
+    for(const [y,solid] of [[lower.y+1.75,true],[plan.floor(x,z)+.14,false]]){
+      assert.equal(lower.barriers.blocked(x,y,z,.29,.19),solid,'Wall at '+[u,y])
+      const ray=new Ray(new Vector3(from[0],y-lower.y,from[1]),new Vector3(to[0]-from[0],0,to[1]-from[1]).normalize())
+      let blocked=false
+      for(let i=0;i<indices.length;i+=3){
+        a.fromArray(positions,3*indices[i])
+        b.fromArray(positions,3*indices[i+1])
+        c.fromArray(positions,3*indices[i+2])
+        if(ray.intersectTriangle(a,b,c,false,hit)&&hit.distanceTo(ray.origin)<.7){blocked=true;break}
+      }
+      assert.equal(blocked,solid,'Mesh at '+[u,y])
+    }
+  }
 })
 test('the inner automatic doors clear both sides and the snack counter is on the lower landing',()=>{
   const q=actions(main).find(p=>p.label.includes('Flock Stop'))

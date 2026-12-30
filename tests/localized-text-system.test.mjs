@@ -207,6 +207,78 @@ test('translated actions preserve arbitration identity, original words and cents
   }finally{release()}
 })
 
+test('workshop notices preserve unit IDs and localize live numbers without changing the bill',()=>{
+  const stock=literal('sheet/{7}'),owner=literal('Éloïse')
+  const rows=[
+    [ref('laser-cutting-and-cnc.preview.disputed',{stock,owner}),'sheet/{7} · Éloïse · disputed','sheet/{7} · Éloïse · contesté'],
+    [ref('laser-cutting-and-cnc.job.remaining',{seconds:25}),'25.0 s','25,0 s'],
+    [ref('laser-cutting-and-cnc.job.extraction'),'Extraction stopped','Aspiration arrêtée'],
+    [ref('crafting-system.printer.quote',{name:literal('camera mount'),grams:250,price:875,polymer:'pla',inserts:'with',support:'one'}),
+      'camera mount · 250 g PLA + 20 g inserts · $8.75 · 1 support','camera mount · 250 g PLA + inserts 20 g · 8,75 $ · 1 support'],
+    [ref('crafting-system.printer.available',{number:12}),'Free printer #12','Imprimante libre #12'],
+    [ref('crafting-system.printer.join'),'Join queue','Rejoindre la file'],
+    [ref('crafting-system.printer.withdraw',{number:literal('12345')}),'Withdraw ticket #12345','Quitter la file #12345'],
+    [ref('crafting-system.printer.waiting',{number:literal('12345'),pool:'staff',ahead:2}),
+      '#12345 · staff · 2 ahead','#12345 · personnel · 2 devant'],
+    [ref('crafting-system.printer.called',{number:literal('12345'),pool:'self',station:2,seconds:28}),
+      '#12345 · self-service · #2 · 28 s','#12345 · libre-service · #2 · 28 s'],
+    [ref('crafting-system.printer.refused'),'Payment refused','Paiement refusé'],
+    [ref('crafting-interface.job.trial'),'Trial','Essai'],
+    [ref('laser-cutting-and-cnc.job.laser-trial'),'Trial · laser','Essai · laser'],
+    [ref('laser-cutting-and-cnc.job.router-trial'),'Trial · CNC','Essai · CNC'],
+    [ref('crafting-system.printer.trial',{grams:125,batch:250,seconds:15.5,layers:124,total:250}),
+      'Trial · estimated left 125 g / 250 g · 15.5 s · 124/250','Essai · reste estimé 125 g / 250 g · 15,5 s · 124/250'],
+    [ref('crafting-system.printer.progress',{name:literal('camera mount'),grams:125,batch:250,seconds:15.5,layers:124,total:250}),
+      'camera mount · estimated left 125 g / 250 g · 15.5 s · 124/250','camera mount · reste estimé 125 g / 250 g · 15,5 s · 124/250'],
+    [ref('electronics-bench.action.plan',{name:literal('LED'),method:literal('wire'),seconds:3.6,quality:40,risk:20}),
+      'Select LED · wire · 3.6 s · Q40 · 20%','Sélectionner LED · wire · 3,6 s · Q40 · 20 %']
+  ]
+  for(const [field,en,fr] of rows){
+    assert.equal(resolve(field,'en-CA').text,en)
+    assert.equal(resolve(field,'fr-CA').text,fr)
+  }
+})
+
+test('laser drawings keep the selected material, actual bed, part mass and editor state in both languages',()=>{
+  for(const [material,mass,en,fr] of [
+    ['birch',400,'toasted rim','bord bruni'],['acrylic',700,'polished edge','bord poli'],['card',300,'dark flutes','bord foncé']
+  ]){
+    const finish=ref('laser-cutting-and-cnc.preview.finish',{seconds:30.6,material})
+    const waste=ref('laser-cutting-and-cnc.preview.waste',{part:10,waste:mass-10})
+    assert.equal(resolve(finish,'en-CA').text,'30.6 s · '+en)
+    assert.equal(resolve(finish,'fr-CA').text,'30,6 s · '+fr)
+    assert.equal(resolve(waste,'en-CA').text,'10 g · '+(mass-10)+' g waste')
+    assert.equal(resolve(waste,'fr-CA').text,'10 g · '+(mass-10)+' g de déchets')
+  }
+  const bed=ref('laser-cutting-and-cnc.preview.bed',{width:1244.6,depth:711.2})
+  assert.equal(resolve(bed,'en-CA').text,'Bed 1,244.6 × 711.2 mm')
+  assert.equal(resolve(bed,'fr-CA').text,'Lit 1 244,6 × 711,2 mm')
+  assert.equal(resolve(ref('laser-cutting-and-cnc.menu.slot',{slot:32,revision:2}),'fr-CA').text,'№ 32 · Pochoir · v2')
+  assert.equal(resolve(ref('laser-cutting-and-cnc.menu.issue',{reason:'cross'}),'fr-CA').text,'Segments croisés')
+})
+
+test('CNC and workbench controls keep the selected machine, tool size and drawing identity',()=>{
+  const rows=[
+    [ref('laser-cutting-and-cnc.menu.twice',{kerf:10}),'Kerf 10 mm · Two passes','Trait 10 mm · Deux passes'],
+    [ref('laser-cutting-and-cnc.menu.issue',{reason:'offset'}),'Bit does not fit','Fraise trop large'],
+    [ref('laser-cutting-and-cnc.menu.panel-slot',{slot:32,revision:7}),'№ 32 · Panel · v7','№ 32 · Panneau · v7'],
+    [ref('laser-cutting-and-cnc.preview.jig'),'Drill template · CNC','Gabarit · CNC'],
+    [ref('laser-cutting-and-cnc.preview.router'),'Stencil · CNC','Pochoir · CNC'],
+    [ref('laser-cutting-and-cnc.preview.panel'),'Panel · CNC','Panneau · CNC'],
+    [ref('laser-cutting-and-cnc.preview.plies',{seconds:16.5}),'16.5 s · pale plies','16,5 s · plis clairs'],
+    [ref('laser-cutting-and-cnc.preview.plywood',{width:1000,depth:600,thickness:12,mass:2500}),
+      'Plywood · 1,000 × 600 × 12 mm · 2,500 g','Contreplaqué · 1 000 × 600 × 12 mm · 2 500 g'],
+    [ref('laser-cutting-and-cnc.team.requested',{destination:literal('E5/{1}')}),'Requested · E5/{1}','Demande · E5/{1}'],
+    [ref('crafting-interface.preview.next'),'Next side','Côté suivant'],
+    [ref('crafting-interface.job.cancel'),'Cancel job','Annuler le travail'],
+    [ref('crafting-interface.bill.quote'),'Print quote unavailable','Tarif indisponible']
+  ]
+  for(const [field,en,fr] of rows){
+    assert.equal(resolve(field,'en-CA').text,en)
+    assert.equal(resolve(field,'fr-CA').text,fr)
+  }
+})
+
 test('a suspended primary action can relabel without acquiring a winner',()=>{
   let locale='fr-CA',revision=1
   const release=mount({read:()=>({locale,revision}),resolve:field=>resolve(field,locale)})

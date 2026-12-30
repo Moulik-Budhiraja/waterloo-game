@@ -81,3 +81,36 @@ test('meal windows, refusal, release and single ownership transfer',()=>{
   assert.ok(!station.root.parent&&!start())
   assert.equal(account.item,'renison-empty')
 })
+
+test('the return station loads once near Renison, retries, and can start in the already-open room',async t=>{
+  const rooms={rendered:new Set(),live:new Map()}
+  const held=Promise.withResolvers()
+  let requests=0
+  t.mock.method(GLTFLoader.prototype,'loadAsync',async url=>{
+    assert.equal(url,'/assets/exchange.glb')
+    if(++requests===1)throw Error('transient')
+    return held.promise
+  })
+  const bag={item:'renison-empty',dirty:0}
+  const station=Exchange.nearby(rooms,a,b,bag)
+  function open(id){
+    const r={l:{b:{id}},group:new Group(),ready:Promise.resolve()}
+    for(const attach of rooms.rendered)attach(r)
+    return r
+  }
+  open(1)
+  assert.equal(requests,0)
+  const r=open(1246717243)
+  r.group.add(station.root)
+  assert.equal(station.start(17,720),false)
+  held.resolve({scene:asset})
+  await r.ready
+  assert.equal(requests,2)
+  assert.ok(r.group.getObjectByName('ReturnBox'))
+  assert.ok(station.start(17,720))
+  station.tick(3)
+  assert.deepEqual(bag,{item:'renison-token',dirty:1})
+  await open(1246717243).ready
+  assert.equal(requests,2)
+  station.unload()
+})

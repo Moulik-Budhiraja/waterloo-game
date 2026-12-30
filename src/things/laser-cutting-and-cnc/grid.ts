@@ -1,6 +1,7 @@
+import {copy} from '../localized-text-system/screen.ts'
 import {bores,jig,panel,normalize,offset,problem,snap,type Loop,type UV} from './stencil.ts'
 
-export function grid(changed:()=>void,begin:(e:PointerEvent)=>boolean){
+export function grid(changed:()=>void,begin:(e:PointerEvent)=>boolean,locked=()=>false){
   const pane=document.createElement('div'),canvas=document.createElement('canvas')
   pane.className='cut-pane'
   canvas.tabIndex=0
@@ -96,7 +97,7 @@ export function grid(changed:()=>void,begin:(e:PointerEvent)=>boolean){
     canvas.width=Math.round((2*inset()+width*scale())*2);canvas.height=Math.round((40+depth*scale())*2)
     canvas.style.width=canvas.width/2+'px';canvas.style.height=canvas.height/2+'px'
     ticks.replaceChildren()
-    mark(ticks,'mm',10,14)
+    mark(ticks,copy('laser-cutting-and-cnc.menu.unit'),10,14)
     for(let i=0;i<=width;i+=large?50:20){
       mark(ticks,numbers.format(i),project([i,0])[0],14)
       if(i<=depth)mark(ticks,numbers.format(i),inset()/2,project([0,i])[1]+4)
@@ -104,7 +105,7 @@ export function grid(changed:()=>void,begin:(e:PointerEvent)=>boolean){
     paint()
   }
   function edit(p:UV){
-    if(!editable||closed)return
+    if(!editable||closed||locked())return
     cursor=p
     if(points.length>=3&&points[0][0]===p[0]&&points[0][1]===p[1])closed=true
     else if(points.length===8){limited=true;changed();return}
@@ -129,7 +130,7 @@ export function grid(changed:()=>void,begin:(e:PointerEvent)=>boolean){
       cursor=[width/2,depth/2];zoom=1;pane.scrollTo(0,0)
       points=[...p];closed=!!p.length;editable=enabled&&!fixed;flash=undefined;limited=false;resize()
     },
-    undo(){if(!editable)return;if(closed)closed=false;else points.pop();flash=undefined;limited=false;paint();changed()},
+    undo(){if(!editable||locked())return;if(closed)closed=false;else points.pop();flash=undefined;limited=false;paint();changed()},
     scale(direction:number){
       const [u,v]=project(cursor),left=u-pane.scrollLeft,top=v-pane.scrollTop
       zoom=Math.max(1,Math.min(4,zoom*2**direction))

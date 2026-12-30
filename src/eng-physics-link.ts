@@ -22,7 +22,7 @@ export function physicsLanding(r:Room){
   const lift={x:X,z:Z,angle:r.yaw,stops:back,name:'Museum',home:1}
   throughLift(r,lift)
   r.elevators.push(lift)
-  callButtons(r,lift,x,z,0,.986,.16,[1.146],.073,.069)
+  callButtons(r,lift,x,z,0,.986,.17,[1.146],.073,.069)
   // The lower landing backs straight onto six rising treads in the
   // museum. Keep the bottom of the camera frame above their nosings
   // after the walker has stepped across the joint into Physics.
@@ -35,8 +35,8 @@ export function physicsLanding(r:Room){
       m.box(s*.791,1.112,.123,.085,2.224,.102,0x686f75,STEEL)
     }
     m.box(0,2.204,.121,1.66,.089,.119,0x686f75,STEEL)
-    m.box(.986,1.125,.116,.158,.395,.066,0x2e3538,STEEL)
-    m.box(.986,1.146,.153,.073,.069,.014,0xffe381,LIGHT)
+    m.box(.986,1.125,.121,.158,.395,.076,0x2e3538,STEEL)
+    m.box(.986,1.146,.163,.073,.069,.014,0xffe381,LIGHT)
     r.label('EIT',0,2.412,.145,.631,.233,0,0x303838,ivory)
   })
   r.decks.push((u,v)=>{

@@ -7,7 +7,7 @@ import {install} from './service.ts'
 import {centre} from './film.ts'
 
 const epoch=1791306000000
-function scene(t,ready=async()=>{}){
+function scene(t,ready=async()=>{},crowns=()=>[]){
   const clock=createClock(epoch)
   const env=createEnvironment(clock,()=>outlook(waterlooSun(clock.now().instant),null,'Rain'))
   const ctl=new AbortController()
@@ -17,7 +17,7 @@ function scene(t,ready=async()=>{}){
   env.supply(surface,{exposure:'open'})
   const ground={groundAt(x,z){return {normal:[0,1,0],code:4,part:'path'}},
     groundChanged(){return ()=>{}},groundReady:async()=>{}}
-  const layer=install(env,ground,()=>[],ctl.signal,()=>clock.now().instant,ready)
+  const layer=install(env,ground,crowns,ctl.signal,()=>clock.now().instant,ready)
   function stop(){ctl.abort();layer.stop()}
   t.after(()=>{stop();env.stop();clock.stop()})
   return {env,clock,layer,service:layer.service,p,surface,stop}
@@ -150,4 +150,135 @@ test('weather-system gain enters once, cancellation restores the committed front
   assert.equal(env.current().origins.precipitation,'provider')
   assert.equal(sample().wetness,initial)
   assert.deepEqual(env.trace().failures,[])
+})
+
+test('rain checks shelter and snow without relighting each drop',t=>{
+  const {env,clock,service,layer,p,surface,stop}=scene(t)
+  const face={...p,surface:undefined,normal:[0,1,0],level:'ground',part:'path',code:4,triangle:'court/1'}
+  let lamps=0,fields=0
+  env.register('street','light',(_,p)=>{if(p)lamps++;return {light:.2}})
+  const pick=({exposure,snowDepthM})=>({exposure,snowDepthM})
+  const compare=(hit=face)=>{
+    const a=pick(service.impact(hit))
+    assert.deepEqual(a,pick(service.sample(hit)))
+    return a
+  }
+  assert.deepEqual(pick(service.impact(face)),{exposure:'open',snowDepthM:0})
+  assert.equal(lamps,0)
+  // Even the first impact registers a correction target.
+  service.correct([{surface,values:{snowDepthM:.04}}])
+  assert.equal(compare().snowDepthM,.04)
+  assert.equal(lamps,2)
+  env.replacePins('local',{local:[{surface,values:{snowDepthM:0}}]})
+  assert.equal(compare().snowDepthM,0)
+  env.clearPins('local')
+  service.correct([{surface,values:null}])
+  const reads=[]
+  const off=service.contribute('pool','wetness',h=>{
+    reads.push(h)
+    assert.throws(()=>env.at(p))
+    return h.A*.3
+  })
+  const drift=service.contribute('snow','snowDepthM',h=>h.B*.03,{fullField:true})
+  for(const exposure of ['open','covered','inside','unknown']){
+    env.supply(surface,exposure==='unknown'?undefined:{exposure})
+    assert.deepEqual(compare(),{exposure,snowDepthM:(exposure==='open'||exposure==='unknown')?.03:0})
+    assert.deepEqual(reads.at(-2),reads.at(-1))
+    assert.deepEqual(layer.contacts.get(surface),{wetness:reads.at(-1).A*.3})
+  }
+  assert.equal(reads.length,8)
+  const plank={...face,level:'deck-3',part:'plank',y:8}
+  env.supply('deck-3/plank',{exposure:'open'})
+  assert.equal(compare(plank).snowDepthM,.03)
+  off();drift()
+  assert.equal(layer.contacts.size,0)
+  env.supply(surface,{exposure:'open'})
+  let clear=true
+  service.contribute('field','ice',()=>{fields++;return clear?null:.3},{fullField:true,bare:()=>clear})
+  service.impact(face)
+  assert.equal(fields,0)
+  clear=false
+  compare()
+  assert.equal(fields,2)
+  env.capture({snowDepthM:.17})
+  env.refresh()
+  assert.equal(compare().snowDepthM,.17)
+  env.release()
+  clear=true
+  for(const precipitation of ['snow','freezingRain','rain','none']){
+    env.replacePins('season',{celsius:-2,precipitation})
+    clock.step(.5);env.refresh()
+    compare()
+    compare({...face,normal:[1,.3,0]})
+  }
+  assert.throws(()=>service.impact({...face,normal:[0,0,0]}))
+  stop()
+  assert.throws(()=>service.impact(face),{name:'AbortError'})
+})
+
+test('reservoir catchment keeps the live shelter, corrections and specialist contacts',t=>{
+  const trees=[]
+  const {env,service,layer,p,surface,stop}=scene(t,undefined,hit=>{
+    if(trees.length)assert.equal(hit.surface,surface)
+    return trees
+  })
+  const face={...p,surface:undefined,normal:[1,2,3],level:'ground',part:'path',
+    code:4,triangle:'court/1',owner:'ground-surfaces',run:'path'}
+  let lamps=0,reads=0
+  env.register('street','light',(_,p)=>{if(p)lamps++;return {light:.2}})
+  const pick=({A,exposure})=>({A,exposure})
+  const compare=(hit=face)=>{
+    const h=pick(service.catchment('fields',hit))
+    assert.deepEqual(h,pick(service.sample(hit)))
+    return h
+  }
+  const open=service.catchment('fields',face)
+  assert(open.A>0)
+  assert.equal(lamps,0)
+  service.correct([{surface,values:{ice:.2}}])
+  compare()
+  assert.equal(lamps,2)
+  service.correct([{surface,values:null}])
+  for(const exposure of ['inside','covered','open','unknown']){
+    env.supply(surface,exposure==='unknown'?undefined:{exposure})
+    assert.equal(compare().exposure,exposure)
+  }
+  env.supply(surface,{exposure:'open'})
+  trees.push({...p,row:1,sx:1,sz:1,h:3,type:2,turn:0})
+  assert.equal(compare().A,open.A*.25)
+  assert.equal(compare({...face,tree:1}).A,open.A)
+  trees[0].foliage=0
+  assert.equal(compare().A,open.A)
+  trees.length=0
+  let own=0
+  const fields=['wetness','ice'].map(channel=>service.contribute('fields',channel,()=>{
+    own++;return .25
+  },{fullField:true,bareInRain:true,bare:()=>false}))
+  compare()
+  assert.equal(own,2)
+  service.catchment('other',face)
+  assert.equal(own,4)
+  env.replacePins('sky',{ice:.51})
+  compare()
+  assert.equal(own,8)
+  env.clearPins('sky')
+  fields.forEach(off=>off())
+  const off=service.contribute('pool','wetness',h=>{reads++;return h.A*.5})
+  compare()
+  assert.equal(reads,2)
+  assert.deepEqual(layer.contacts.get(surface),{wetness:open.A*.5})
+  off()
+  env.supply('deck-3/path',{exposure:'covered'})
+  assert.equal(compare({...face,level:'deck-3'}).A,0)
+  env.capture({snowDepthM:.12});env.refresh()
+  // The held environment saves its first reading at this point.
+  const before=lamps
+  const held=pick(service.catchment('fields',face))
+  assert.equal(lamps,before+1)
+  assert.deepEqual(held,pick(service.sample(face)))
+  env.release()
+  assert.throws(()=>service.catchment('fields',{...face,y:NaN}))
+  assert.throws(()=>service.catchment('fields',{...face,normal:[0,0,0]}))
+  stop()
+  assert.throws(()=>service.catchment('fields',face),{name:'AbortError'})
 })

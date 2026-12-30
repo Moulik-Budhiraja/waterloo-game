@@ -2,6 +2,17 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BufferGeometry,Float32BufferAttribute,Vector3} from 'three'
 import {chart,arc,plane,metric,describe,registerFinish,resolve,hash} from '../../../src/things/material-library/index.ts'
+import {appendHash} from '../../../src/things/material-library/catalog.ts'
+
+test('appending surface identifiers retains exact UTF-8 bytes and field boundaries',()=>{
+ for(const words of [[],[''],[1,'',-0,'field\0name',197.3],['Côte',-2,'👋','e\u0301'],['\ud800','\udc00','a\ud800x']]){
+  let expected=2166136261
+  for(const byte of new TextEncoder().encode(words.join('\0')))expected=Math.imul(expected^byte,16777619)
+  assert.equal(hash(...words),expected>>>0)
+  for(let n=1;n<words.length;n++)
+   assert.equal(words.slice(n).reduce(appendHash,hash(...words.slice(0,n))),expected>>>0)
+ }
+})
 test('rest projections preserve metre intervals through mirrors, turns and zero',()=>{
  for(const [u,v] of [[[2,0],[0,.5]],[[-1,0],[0,1]],[[0,1],[-1,0]],[[1,0],[0,1]]]){
   const position=[-.25,-.25],p=metric({position,u,v}).point

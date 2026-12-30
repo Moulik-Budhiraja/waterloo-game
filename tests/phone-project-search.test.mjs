@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {projectsPhone} from '../src/things/recipe-discovery/phone.ts'
+import {resolve} from '../src/things/localized-text-system/index.ts'
 import {products} from '../src/things/crafting-system/catalogue.ts'
 import {search,title,publicDesign} from '../src/things/recipe-discovery/projects.ts'
 
@@ -30,7 +31,8 @@ for(const lang of ['en-CA','fr-CA']){
     projectsPhone({city,signal:new AbortController().signal,onCleanup(){}},catalogue,{library:{browser:()=>false}})
     const home=[]
     city.projectOptions(home);home[0][1]()
-    const click=name=>choices.find(o=>o[0]===name)[1]()
+    const read=o=>resolve(o.field,lang).text
+    const click=name=>choices.find(o=>read(o)===name)[1]()
     const back=fr?'Retour':'Back',more=fr?'Suite':'More',previous=fr?'Précédent':'Previous'
     const subjects=fr?['bois','impression 3D','métal','électronique','fabrication numérique','textile','cuisine']:
       ['wood','printing','metal','electronics','digital','textiles','cooking']
@@ -38,11 +40,11 @@ for(const lang of ['en-CA','fr-CA']){
       const hits=search(catalogue,name).map(p=>title(p,fr))
       const check=start=>{
         assert.equal(panel.dataset.page,'project-results')
-        assert.equal(text,name)
+        assert.equal(resolve(text,lang).text,name)
         const labels=hits.slice(start,start+8)
         if(start)labels.push(previous)
         if(start+8<hits.length)labels.push(more)
-        assert.deepEqual(choices.map(o=>o[0]),[...labels,back])
+        assert.deepEqual(choices.map(read),[...labels,back])
       }
       click(name);check(0)
       for(let start=8;start<hits.length;start+=8){click(more);check(start)}
@@ -71,7 +73,7 @@ test('Projects submits the current search once by native Enter or button and ign
       form=undefined;choices=options;panel.dataset.page=page
       if(page==='project-results'){
         results++
-        assert.equal(text,'spoon')
+        assert.equal(resolve(text,'en-CA').text,'spoon')
         assert.deepEqual(options.map(o=>o[0]),['wooden spoon','Back'])
       }
     }}
@@ -140,7 +142,7 @@ test('Projects Back restores the loaded second page offline but new plans and pa
   click('Back')
   assert.equal(requests,before)
   assert.equal(panel.dataset.page,'project-results')
-  assert.equal(text,'e')
+  assert.equal(resolve(text,'en-CA').text,'e')
   assert.deepEqual(choices.map(o=>o[0]),labels)
   choices[1][1]();frames.shift()()
   assert.equal(requests,before+1)

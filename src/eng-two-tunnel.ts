@@ -1,7 +1,6 @@
-import {callButtons,calls} from './things/reach-and-press/surfaces.ts'
-import {parts} from './things/reach-and-press/fit.ts'
+import {callButtons} from './things/reach-and-press/surfaces.ts'
 import type {Room} from './room.ts'
-import {local,clamp,distSq,type Pt} from './geo.ts'
+import {local,clamp,type Pt} from './geo.ts'
 import {ink,pi,ivory,silver} from './furniture.ts'
 import {LIGHT,STEEL,TILE,PLASTER,PAINT,type V} from './mesh.ts'
 import {flight} from './stairs.ts'
@@ -16,6 +15,8 @@ function accessLift(r:Room){
   const p=r.world(...local(x,z,yaw,0,.703))
   const e={x:p[0],z:p[1],angle:r.yaw+yaw,stops:[0,1],name:'Coutts passage',home:1}
   r.elevators.push(e)
+  // A low panel lets the player bend to press it under the street slab.
+  callButtons(r,e,x,z,yaw,.73,.165,[1.06],.052,.037)
   r.lift??=e
   m.frame(x,0,z,yaw,()=>{
     m.box(0,1.145,0,1.277,2.275,.113,ink)
@@ -26,8 +27,8 @@ function accessLift(r:Room){
     m.box(0,2.228,.097,1.246,.122,.091,0x6b7273,STEEL)
     m.box(0,2.368,.082,.633,.189,.079,green)
     r.label('LIFT 2',0,2.368,.124,.516,.134,0,green,ivory)
-    m.box(.771,1.118,.027,.113,.253,.117,ink)
-    m.face(.771,1.131,.087,.052,.037,0xffd989,LIGHT)
+    m.box(.73,1.047,.073,.113,.253,.18,ink)
+    m.face(.73,1.06,.165,.052,.037,0xffd989,LIGHT)
   })
   const h=n?r.h:2.687
   if(n){
@@ -39,16 +40,6 @@ function accessLift(r:Room){
   }
   m.box(9.827,h/2,220.132,.101,h,2.371,cream,PLASTER)
   r.block(x,220.132,1.797,2.33,0,h)
-  // Press 12 mm left of centre on the lower pad to clear the tunnel side wall.
-  callButtons(r,e,x,z,yaw,n===0?.759:.771,.087,[1.131],.052,.037)
-  const button=parts.get(calls.get(e)![0])!
-  if(n===0)button.ignoreExteriorPlan=true
-  if(n===1){
-    // The upper pad projects 56 mm from its jamb, just beyond automatic detection.
-    const [u,v]=r.world(x-.771,220.132-2.33/2)
-    const jamb=r.barriers.grid.at(u,v)?.find(w=>w.partition?.w===1.797&&w.partition.d===2.33&&distSq(u,v,w.a,w.b)<1e-12)
-    if(jamb)button.terminal=jamb
-  }
   r.zone('Coutts passage',x,n?217.76:222.946,1.757,2.241)
 }
 

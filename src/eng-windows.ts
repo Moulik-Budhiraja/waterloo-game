@@ -11,28 +11,36 @@ export function facadeOpenings(assembly:Assembly|undefined,edge:{a:Pt,b:Pt},inse
   if(length<minimum)return []
   const dx=(u-x)/length,dz=(v-z)/length,X=x+inset*dz,Z=z-inset*dx
   const bands:Pt[]=[]
-  function intersect(cx:number,cz:number,w:number,d:number,c=1,s=0){
-    let low=0,high=length
-    const span=(p:number,a:number,r:number)=>{
-      if(Math.abs(a)<1e-7)return Math.abs(p)<r
-      const t=-p/a,e=Math.abs(r/a)
-      low=Math.max(low,t-e)
-      high=Math.min(high,t+e)
-      return high>low+.002
+  // Each edge checks every wall segment on the floor. Keep the clipping
+  // interval local to the loop and allocate only the intersecting bands.
+  function intersect(parts:number[],slanted:boolean){
+    wall:for(let i=0;i<parts.length;i+=slanted?5:4){
+      const x0=parts[i],z0=parts[i+1],x1=parts[i+2],z1=parts[i+3]
+      const cx=(x0+x1)/200,cz=(z0+z1)/200
+      let w=(x1-x0)/100,d=(z1-z0)/100,c=1,s=0
+      if(slanted){
+        const span=Math.hypot(x1-x0,z1-z0)
+        if(!(span>.01))continue
+        w=span/100;d=parts[i+4]/100;c=(x1-x0)/span;s=(z1-z0)/span
+      }
+      let low=0,high=length
+      for(let axis=0;axis<2;axis++){
+        const p=axis?(Z-cz)*c-(X-cx)*s:(X-cx)*c+(Z-cz)*s
+        const a=axis?dz*c-dx*s:dx*c+dz*s,r=(axis?d:w)*.5
+        if(Math.abs(a)<1e-7){
+          if(!(Math.abs(p)<r))continue wall
+          continue
+        }
+        const t=-p/a,e=Math.abs(r/a)
+        low=Math.max(low,t-e)
+        high=Math.min(high,t+e)
+        if(!(high>low+.002))continue wall
+      }
+      bands.push([low,high])
     }
-    if(!span((X-cx)*c+(Z-cz)*s,dx*c+dz*s,w*.5))return
-    if(!span((Z-cz)*c-(X-cx)*s,dz*c-dx*s,d*.5))return
-    bands.push([low,high])
   }
-  for(let i=0;i<walls.length;i+=4){
-    const x0=walls[i],z0=walls[i+1],x1=walls[i+2],z1=walls[i+3]
-    intersect((x0+x1)/200,(z0+z1)/200,(x1-x0)/100,(z1-z0)/100)
-  }
-  for(let i=0;i<slants.length;i+=5){
-    const x0=slants[i],z0=slants[i+1],x1=slants[i+2],z1=slants[i+3]
-    const w=Math.hypot(x1-x0,z1-z0)
-    if(w>.01)intersect((x0+x1)/200,(z0+z1)/200,w/100,slants[i+4]/100,(x1-x0)/w,(z1-z0)/w)
-  }
+  intersect(walls,false)
+  intersect(slants,true)
   const open:Pt[]=[]
   if(!bands.length)return open
   let prev=0
@@ -53,25 +61,29 @@ export function backpans(assembly:Assembly|undefined,e:{a:Pt,b:Pt,length:number}
   if(!assembly)return solid
   const [walls,,slants=[]]=assembly
   const [x,z]=e.a,dx=(e.b[0]-x)/e.length,dz=(e.b[1]-z)/e.length
-  function project(x0:number,z0:number,x1:number,z1:number,d:number){
-    const L=Math.hypot(x0-x1,z0-z1)
-    if(L<.242||Math.abs(dx*(z1-z0)-dz*(x1-x0))>.028*L)return
-    const h=dz*((x0+x1)/2-x)-dx*((z0+z1)/2-z)
-    if(h<-.128||h>depth+d*.5)return
-    const u=dx*(x0-x)+dz*(z0-z),v=dx*(x1-x)+dz*(z1-z)
-    const a=Math.min(u,v),b=Math.max(u,v)
-    if(b<0||a>e.length)return
-    const t=Math.min(.058*L,1.072),reach=cladding-d*.37
-    if(d<=cladding+.039&&Math.abs(dx*(z1-z0)-dz*(x1-x0))<=.016*L&&Math.hypot(h,Math.max(0,-a-t,b-e.length-t))<reach)return
-    solid.push([a,b])
+  function project(parts:number[],slanted:boolean){
+    for(let i=0;i<parts.length;i+=slanted?5:4){
+      let x0=parts[i]/100,z0=parts[i+1]/100,x1=parts[i+2]/100,z1=parts[i+3]/100
+      let d:number
+      if(slanted)d=parts[i+4]/100
+      else{
+        const w=x1-x0,span=z1-z0
+        if(w>span){z0=z1=(z0+z1)/2;d=span}
+        else{x0=x1=(x0+x1)/2;d=w}
+      }
+      const h=dz*((x0+x1)/2-x)-dx*((z0+z1)/2-z)
+      if(h<-.128||h>depth+d*.5)continue
+      const L=Math.hypot(x0-x1,z0-z1),cross=Math.abs(dx*(z1-z0)-dz*(x1-x0))
+      if(L<.242||cross>.028*L)continue
+      const u=dx*(x0-x)+dz*(z0-z),v=dx*(x1-x)+dz*(z1-z)
+      const a=Math.min(u,v),b=Math.max(u,v)
+      if(b<0||a>e.length)continue
+      const t=Math.min(.058*L,1.072),reach=cladding-d*.37
+      if(d<=cladding+.039&&cross<=.016*L&&Math.hypot(h,Math.max(0,-a-t,b-e.length-t))<reach)continue
+      solid.push([a,b])
+    }
   }
-  for(let i=0;i<walls.length;i+=4){
-    const x0=walls[i]/100,z0=walls[i+1]/100,x1=walls[i+2]/100,z1=walls[i+3]/100
-    const x=(x0+x1)/2,z=(z0+z1)/2,w=x1-x0,d=z1-z0
-    if(w>d)project(x0,z,x1,z,d)
-    else project(x,z0,x,z1,w)
-  }
-  for(let i=0;i<slants.length;i+=5)
-    project(slants[i]/100,slants[i+1]/100,slants[i+2]/100,slants[i+3]/100,slants[i+4]/100)
+  project(walls,false)
+  project(slants,true)
   return solid
 }

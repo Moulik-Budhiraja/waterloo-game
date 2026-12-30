@@ -1,10 +1,12 @@
-import {choice,label as words,choice as option,verbatim,type Choice,type Line} from './things/localized-text-system/city.ts'
+import {localProgress} from './local-progress.ts'
+import {reflectedProps} from './vehicle-reflections.ts'
+import {choice,label as words,choice as option,type Choice,type Line} from './things/localized-text-system/city.ts'
 import {fixed,english} from './things/localized-text-system/screen.ts'
 import {ref,type Reference} from './things/localized-text-system/index.ts'
 import {liftReady} from './household.ts'
 import type {Connections} from './connections.ts'
 import * as T from 'three'
-import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
+import {loadCold} from './things/level-of-detail/cold.ts'
 import {Person} from './people.ts'
 import {Bounds,type Barrier,type Walker,type Physics} from './physics.ts'
 import {space} from './things/interaction-arbitration/live.ts'
@@ -76,12 +78,40 @@ const key='waterloo.households.v1'
 const nora=path[0],porch=path[6]
 const waypoints=['start','sidewalk','bend','north','driveway','walk','landing'] as const
 const compass=['n','ne','e','se','s','sw','w','nw'] as const
+// These fields are used before the first frame, including a carried delivery.
+function readHousehold(value:unknown):Save|undefined{
+  const s=value as Save
+  // Ivo starts one waypoint back from his porch. On the return leg his
+  // current target is also recorded as the next delivery waypoint.
+  if(s&&typeof s==='object'&&s.target===undefined)s.target=s.phase==='primary'?s.next:path.length-2
+  const point=(p:Point)=>Number.isFinite(p?.x)&&Number.isFinite(p?.z)
+  if(!Number.isSafeInteger(s?.date)||!Number.isSafeInteger(s.revision)||!Number.isFinite(s.time)||
+    !['planned','offered','agreed','carrying','retry','primary','delivered','thanked'].includes(s.phase)||
+    !s.money||typeof s.money!=='object'||Array.isArray(s.money)||typeof s.owner?.books!=='string'||
+    !point(s.position)||!point(s.ivo)||s.ground!=null&&!point(s.ground)||
+    !Number.isInteger(s.next)||s.next<0||s.next>path.length||
+    !Number.isInteger(s.target)||s.target<0||s.target>=path.length)return
+  // A carried box has exactly one possible handler. For a completed
+  // delivery the receipt identifies who put it on the porch.
+  const finished=s.phase==='delivered'||s.phase==='thanked'
+  const holder=finished?'porch':s.phase==='carrying'?'player':s.phase==='primary'?'p0001':'p0003'
+  if(s.inventory?.books!==holder)return
+  if(finished){
+    if(!s.receipt||!['player','p0001'].includes(s.receipt.helper)||!Number.isFinite(s.receipt.when)||
+      s.phase==='thanked'&&s.receipt.helper!=='player')return
+  }else if(s.receipt!=null)return
+  const handler=finished?s.receipt!.helper:s.phase==='carrying'?'player':
+    s.phase==='primary'||s.phase==='retry'?'p0001':''
+  if(s.handler===undefined)s.handler=handler
+  if(s.handler!==handler)return
+  return s
+}
+
 export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,avatar:Person,traffic:Traffic,local:Local,chase:Chase,city:Connections,castData?:Town){
-  const loader=new GLTFLoader()
   const town:Town=castData??await (await fetch('/assets/population.json')).json()
   city.workers=town.people
   const cast=town.people.slice(0,4)
-  const models=await Promise.all([...cast.map(r=>r.name),'Books'].map(id=>loader.loadAsync('/assets/'+id+'.glb')))
+  const models=await Promise.all([...cast.map(r=>r.name),'Books'].map(id=>loadCold('/assets/'+id+'.glb')))
   const actors=cast.map((r,i)=>{
     const a=new Person(models[i].scene).owner('town',r.id)
     a.npc=true
@@ -93,21 +123,25 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
   books.traverse(o=>{if(o instanceof T.Mesh)o.material=new T.MeshStandardMaterial({vertexColors:true,roughness:.95})
     o.castShadow=o.receiveShadow=true})
   scene.add(books)
-  let saved:string|null=null
-  try{saved=localStorage.getItem(key)}catch{ /* save() exposes the retry prompt */ }
-  const s:Save=saved?JSON.parse(saved):start(local,castData?undefined:town)
+  reflectedProps.add(books)
+  const progress=localProgress(key,readHousehold)
+  const s:Save=progress.loaded??start(local,castData?undefined:town)
   if(castData)balances(s,town.households)
   Object.defineProperty(s.money,'player',{enumerable:true,get:()=>city.state.data.cash*100})
   const floor=(x:number,z:number)=>phys.height(x,z)
 
   let last=-1,lastSaved=-1,failed=false,preview=false,visible=0
+  let retried=false,dismissed=false
   const guard:{projectGrip?:(holder:Person)=>boolean,property?:()=>boolean,canSave:()=>boolean,resident?:(line?:string)=>Save['phase'],mood?:(actor:Person,moving:number)=>void}={canSave:()=>true}
   function save(){
     if(guard.property&&!guard.property())return false
     guard.resident?.()
     if(!guard.canSave())return false
-    try{localStorage.setItem(key,JSON.stringify(s));last=s.revision;lastSaved=p.elapsed;failed=false;return true}
-    catch{failed=true;return false}
+    const ok=progress.save(s)
+    if(ok)retried=dismissed=false
+    failed=!ok&&!dismissed
+    if(!failed){last=s.revision;lastSaved=p.elapsed}
+    return ok
   }
   window.addEventListener('pagehide',save)
   function near(q:Point,r:number){
@@ -131,7 +165,11 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
       if(action(s,yes?'accept':'decline',greeting.revision,phone)){
         save()
         city.close()
-        city.notify(yes?ref('neighbours.hint.books-ready',{value:verbatim(city.numbers?.finish(phone)??'')}):
+        // The phone callback confirms the exchange once and returns its English
+        // projection. Keep the outcome in the notice so it can change languages.
+        const reply=yes&&city.numbers?.finish(phone)?.trim()
+        city.notify(yes?ref('neighbours.hint.books-ready',{contact:!reply?'none':
+          reply===english(fixed('phone.contacts.exchanged'))?'exchanged':'declined'}):
           words('neighbours.notice.nora-that-s-okay-ivo-can-come-after-work'))
       }
     }
@@ -153,8 +191,9 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
           option(words('neighbours.choice.yes'),()=>{if(valid()){guard.resident?.('confirm');city.close()}}),option(words('neighbours.choice.i-can-t-make-it'),()=>answer(false))])
         city.voice?.turn(actors[2],fixed('neighbours.speech.confirm'),eligible)
       }else{
-        const {text,speech}=mood(s.phase==='planned'?(held(s)?words('neighbours.speech.work'):words('neighbours.speech.later')):
-          s.phase==='retry'?words('neighbours.speech.walk'):s.phase==='primary'?words('neighbours.speech.pickup'):words('neighbours.speech.porch'))
+        const line=s.phase==='planned'?(held(s)?words('neighbours.speech.work'):words('neighbours.speech.later')):
+          s.phase==='retry'?words('neighbours.speech.walk'):s.phase==='primary'?words('neighbours.speech.pickup'):words('neighbours.speech.porch')
+        const {text,speech}=mood(line.key==='neighbours.speech.later'?words('neighbours.dialogue.later'):line,line)
         dialogue.show(text,[option(words('neighbours.choice.goodbye'),()=>city.close())])
         city.voice?.turn(actors[2],speech,eligible)
       }
@@ -188,7 +227,8 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
     return item&&[item[0],english(item[1])]
   }
   function offerText():[string,Reference]|undefined{
-    if(failed)return ['save',fixed('interaction.house.save')]
+    if(failed)return ['save',fixed(progress.conflict&&progress.loaded?'interaction.house.conflict':
+      progress.conflict||retried?'interaction.house.unsaved':'interaction.house.save')]
     if(preview||!free()||motion)return
     const phase=guard.resident?.()??s.phase
     if(phase==='agreed'&&s.ground&&reachable(s.ground))return ['pickup',fixed('interaction.house.pick')]
@@ -212,7 +252,12 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
     if(!o)return false
     const k=o[0]
     if(k==='hello')greet()
-    if(k==='save')save()
+    if(k==='save'){
+      // Keep checking on later checkpoints in case storage becomes available.
+      if(progress.conflict||retried){dismissed=true;failed=false}
+      else retried=true
+      save()
+    }
     if(k==='pickup'||k==='return'||k==='drop'){
       const point=k==='pickup'?s.ground:landing(k==='drop'?porch:nora)
       if(point){
@@ -419,7 +464,7 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
     }
   }
   return {
-      guard,pickupSpace:parcel.pickup,
+      guard,pickupSpace:parcel.pickup,ownsSave:progress.current,get savedHome(){return progress.raw},
       loseGrip(x:number,z:number,yaw:number){
         if(s.phase!=='carrying')return
         motion=undefined;s.phase='agreed';s.inventory.books='p0003';s.handler=''

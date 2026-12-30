@@ -173,6 +173,11 @@ export function surfaces(renderer:T.WebGLRenderer,scene:T.Scene,sky:T.Mesh,rooms
   // Keep the owner's key lazy. Many owner keys stringify the compiler,
   // and one material may be submitted hundreds of times in one view.
   function hooks(m:T.Material,suffix:string,indoor:boolean,additive:boolean,kind:number){
+    if(!seen.has(m)){
+      seen.add(m)
+      compiled.add(new WeakRef(m))
+      if(compiled.size%512===0)for(const ref of compiled)if(!ref.deref())compiled.delete(ref)
+    }
     const key=m.customProgramCacheKey,compile=m.onBeforeCompile
     const bound:typeof compile=(shader,r)=>{
       compile.call(m,shader,r)
@@ -201,6 +206,31 @@ export function surfaces(renderer:T.WebGLRenderer,scene:T.Scene,sky:T.Mesh,rooms
     }
     return {key,compile,suffix,cache,bound}
   }
+  type Finish=T.Material&{cityFinish?:string,fixturesOnly?:(o:T.Object3D)=>boolean,roomFinishes?:(o:T.Object3D)=>boolean}
+  type Item={material:Finish,object:T.Mesh}
+  // Link the first visible terrain and building programs together. The
+  // first uniform lookup can otherwise wait for each one in succession.
+  // Use the same short-lived air binding as a draw. A bare compiler here
+  // would produce a second program without atmospheric scattering.
+  function link(device:T.WebGLRenderer,camera:T.Camera,opaque:Item[],get:(m:T.Material,s:T.Scene,o:T.Mesh)=>void){
+    if(!active||device!==renderer||scene.overrideMaterial||!(camera instanceof T.PerspectiveCamera)||
+      inspection.classify||!renderer.extensions?.has?.('KHR_parallel_shader_compile'))return false
+    const linked=new Set<string>(),indoor=uniforms.columnEdges.value>0
+    for(const {material:m,object:o} of opaque){
+      if(!m.cityFinish||!o.layers.test(camera.layers)||m.blending!==T.NormalBlending)continue
+      const key=m.cityFinish+(o instanceof T.InstancedMesh?'#':'')+(m.fixturesOnly?.(o)?'fixture':m.roomFinishes?.(o)?'room':'')
+      if(linked.has(key))continue
+      linked.add(key)
+      const v=hooks(m,tag+(indoor?'-room':'')+'-lit-0',indoor,false,0)
+      m.customProgramCacheKey=v.cache
+      m.onBeforeCompile=v.bound
+      try{get(m,scene,o)}
+      finally{m.customProgramCacheKey=v.key;m.onBeforeCompile=v.compile}
+    }
+    return linked.size>0
+  }
+  const world=scene as T.Scene&{linkCity?:typeof link}
+  world.linkCity=link
   const variants=new WeakMap<T.Material,ReturnType<typeof hooks>>()
   const draw:typeof direct=function(c,s,g,m,o,group){
     if(!worlds.has(s)||s.overrideMaterial||!(c instanceof T.PerspectiveCamera)||o===sky||
@@ -214,11 +244,6 @@ export function surfaces(renderer:T.WebGLRenderer,scene:T.Scene,sky:T.Mesh,rooms
     if(active?!props.currentProgram?.cacheKey.endsWith(suffix):props.currentProgram?.cacheKey.includes(tag))m.needsUpdate=true
     if(!active)return direct.call(renderer,c,s,g,m,o,group)
     // Three retains the last uniform map across previously cached programs.
-    if(!seen.has(m)){
-      seen.add(m)
-      compiled.add(new WeakRef(m))
-      if(compiled.size%512===0)for(const ref of compiled)if(!ref.deref())compiled.delete(ref)
-    }
     if(props.uniforms&&props.uniforms.columnLight!==uniforms.columnLight)
       props.uniforms={...props.uniforms,...uniforms}
     if(kind&&props.uniforms)props.uniforms.columnProbe=probe
@@ -241,6 +266,7 @@ export function surfaces(renderer:T.WebGLRenderer,scene:T.Scene,sky:T.Mesh,rooms
     },
     stop(){
       active=false
+      if(world.linkCity===link)delete world.linkCity
       if(renderer.renderBufferDirect===draw)renderer.renderBufferDirect=direct
       // The next unbound draw must not reuse the last physical program.
       for(const ref of compiled){

@@ -792,7 +792,8 @@ export class Sound {
   }
   tick(p:Walker,terrain:Ground,room:Room|undefined,yaw:number,snap:boolean,sample?:Sample){
     const e=this.engine,step=Math.floor(p.phase/Math.PI)
-    if(e?.active){
+    // Map travel snaps the listener while paused. Update loop gains before the gate reopens.
+    if(e&&(e.active||snap)){
       if(!snap&&(!room!==!this.room)){
         const l=(room||this.room)!.l
         const distance=(d:Point|{x:number,z:number})=>Math.hypot(p.x-d.x,p.z-d.z)

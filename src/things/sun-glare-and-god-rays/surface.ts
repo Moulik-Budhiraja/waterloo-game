@@ -83,6 +83,7 @@ export function extendSurface(shader:Parameters<T.Material['onBeforeCompile']>[0
   const basic=!f.includes('#include <normal_fragment_begin>')
   shader.vertexShader='varying vec3 solarView;\n'+shader.vertexShader.replace('#include <project_vertex>','$&\n solarView=-mvPosition.xyz;')
   shader.fragmentShader=`
+    ${snow?'':'#define SOLAR_GLASS_ONLY'}
     varying vec3 solarView;
     uniform highp sampler2D solarDepth;
     uniform vec3 solarLight,solarNormal;

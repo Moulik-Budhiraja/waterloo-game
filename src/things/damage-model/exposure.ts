@@ -15,6 +15,19 @@ export class Exposures{
   constructor(saved:Exposure[]=[]){
     for(const e of saved)this.pending.set(e.target+'/'+e.cause,e)
   }
+  retarget(moves:ReadonlyMap<string,{key:string}|undefined>){
+    for(const rows of [this.pending,this.active]){
+      const moved:Exposure[]=[]
+      for(const [id,e] of rows){
+        if(!moves.has(e.target))continue
+        rows.delete(id)
+        const to=moves.get(e.target)
+        if(to)moved.push({...e,target:to.key})
+      }
+      // Adjacent bays can trade a key. Resolve every source before writing.
+      for(const e of moved)rows.set(e.target+'/'+e.cause,e)
+    }
+  }
   confirm(target:string,cause:Hazard,source:string,dose:number){
     if(!['fire','breath'].includes(cause)||dose!==0&&!valid(cause,dose))throw RangeError('Invalid exposure')
     const id=target+'/'+cause,old=this.pending.get(id)
@@ -27,7 +40,10 @@ export class Exposures{
     if(old&&!dose)old.sources=old.sources.filter(([s])=>s!==source)
   }
   remove(source:string){
-    for(const e of this.active.values())this.confirm(e.target,e.cause,source,0)
+    for(const rows of [this.active,this.pending])for(const [id,e] of rows){
+      e.sources=e.sources.filter(([s])=>s!==source)
+      if(!e.sources.length)rows.delete(id)
+    }
   }
   tick(ms:number,apply:(target:string,cause:Hazard,actor:string,dose:number,ago:number)=>void){
     this.pending.clear()
@@ -42,5 +58,11 @@ export class Exposures{
       }
     }
   }
-  save(){return [...this.active.values()]}
+  save(){
+    // A checkpoint before the first tick must not consume the opportunity
+    // to reconfirm a saved source. Active rows supersede pending fractions.
+    const rows=[...this.active.values()]
+    for(const [id,e] of this.pending)if(e.sources.length&&!this.active.has(id))rows.push(e)
+    return rows
+  }
 }

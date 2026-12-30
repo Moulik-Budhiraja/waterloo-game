@@ -106,10 +106,10 @@ export function createAudio(audio:AudioService,captions?:Captions,isolated=false
       }
       if(!q[kind]){
         if(!v)continue
-        // Zero excess is silent but the ground owner can still be in
-        // hysteresis. Keep this admission until its actual release edge.
-        if(kind==='skid'&&q.road.skid&&v.live){
-          v.live.set(q)
+        // Keep tracking the same slide during tyre recovery, but release
+        // its mixer slot and caption until there is audible slip again.
+        if(kind==='skid'&&q.road.skid){
+          v.handle.setGain(0)
           continue
         }
         u.voices.delete(kind)

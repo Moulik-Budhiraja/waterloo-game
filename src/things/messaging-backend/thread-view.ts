@@ -6,14 +6,14 @@ export function visit(point:Point,place:string,instant:number):Offer{
   return {point,place,activity:'a visit',start,alternatives:[start+3600000]}
 }
 
-export function inviteAction(group:boolean,meeting:()=>Offer|undefined,
+export function inviteAction(meeting:()=>Offer|undefined,
   submit:(op:'send',fields:{offer:Offer})=>void,unavailable:()=>void){
   if(!meeting())return
-  return {caption:group?'Invite group here in 30 min':'Invite here in 30 min',click:()=>{
+  return ()=>{
     const offer=meeting()
     if(!offer)return unavailable()
     submit('send',{offer})
-  }}
+  }
 }
 
 export function planAction(fields:Partial<Command>,question:{id:number,read?:number}|undefined,

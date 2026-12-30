@@ -67,7 +67,7 @@ test('open timetable restores the class wait at 11:20 and follows Isabel’s loa
  assert.ok(ended.buttons.includes(wait)&&ended.buttons.includes(noon))
  assert.equal(tick(719),ended)
  const borrowed=tick(720)
- assert.equal(borrowed.status.key,'learning.study.isabel-due-time-value')
+ assert.equal(borrowed.status.key,'learning.study.isabel')
  assert.ok(!borrowed.buttons.includes(noon))
  circulate(s) // Place a hold at Davis, then reopen the timetable.
  const held=timetable(s)

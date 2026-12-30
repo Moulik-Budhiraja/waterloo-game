@@ -161,8 +161,9 @@ export function screen(ctx:Context,ui:Ui,text:TextService,saves:SaveState,option
   // The world window comes with its host, and stands in the section that asks for it.
   function picture(){
     const from=extra.display()
+    world?.forget()
     world?.node.remove()
-    world=from&&worldWindow(from)
+    world=from&&worldWindow(from,ctx.gfx.finishes)
   }
   const keeper=(o:Option)=>o.source?.record??ctx.id
   const records=(list:readonly Option[])=>new Set(list.filter(o=>o.source||o.apply).map(keeper))

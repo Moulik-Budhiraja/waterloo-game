@@ -1,6 +1,7 @@
 import type {Context,Thing} from '../feature-modules/index.ts'
 import type {Equipment} from '../makerspace-equipment/thing.ts'
 import type {Crafting} from '../crafting-system/index.ts'
+import {literal,ref} from '../localized-text-system/index.ts'
 import {clear} from '../interaction-arbitration/geometry.ts'
 import {space} from '../held-props-and-grips/impact.ts'
 import {models} from './view.ts'
@@ -159,17 +160,17 @@ async function setup(ctx:Context){
       const ident=space(ctx)
       if(ident.room!==s.place.room||ident.city!==s.place.city||ident.level!==s.place.level)continue
       const key='crafting-system/'+encodeURIComponent(s.id)+'/work'
-      const fr=typeof document!=='undefined'&&document.documentElement.lang==='fr-CA'
       if(offer?.key===key){
         const route=craft.offer('player',s.id)?.route??''
         const batch=bills.get(route)
         if(!batch)continue
         const price=desk.terms('player',s.id,route)?.cents??0
         const tag=key+batch.product+batch.feed+price
-        const polymer=batch.feed==='pla-bundle'?'PLA':batch.feed==='print-filament'?'PETG':fr?'recyclé':'reclaimed'
-        const inserts=batch.inserts?(fr?' + inserts 20 g':' + 20 g inserts'):''
-        const count=supported.has(batch.product)?'1 support':fr?'sans support':'no supports'
-        if(last!==tag)ctx.city.notify([craft.result(batch.product)?.name,batch.grams+' g '+polymer+inserts,fr?(price/100).toFixed(2)+' $':'$'+(price/100).toFixed(2),count].join(' · '))
+        if(last!==tag)ctx.city.notify(ref('crafting-system.printer.quote',{
+          name:literal(craft.result(batch.product)?.name??'','en-CA'),grams:batch.grams,price,
+          polymer:batch.feed==='pla-bundle'?'pla':batch.feed==='print-filament'?'petg':'reclaimed',
+          inserts:batch.inserts?'with':'without',support:supported.has(batch.product)?'one':'none'
+        }))
         last=tag
         return
       }
@@ -179,10 +180,14 @@ async function setup(ctx:Context){
         const preview=craft.preview('player',s.id,route)
         const alternate=preview.reason==='busy'||preview.reason==='output'||preview.reason==='turn'
           ?desk.free('player',group,route)[0]:undefined
-        const message=preview.shortages.length?preview.shortages[0].name:
-          alternate?(fr?'Imprimante libre':'Free printer')+' #'+placement(alternate)!.ordinal:''
-        if(message&&message!==last)ctx.city.notify(message)
-        if(message){last=message;return}
+        const shortage=preview.shortages[0]?.name
+        const tag=shortage??alternate
+        if(tag){
+          if(tag!==last)ctx.city.notify(shortage?ref('crafting-system.printer.shortage',{name:literal(shortage,'en-CA')}):
+            ref('crafting-system.printer.available',{number:placement(tag)!.ordinal}))
+          last=tag
+          return
+        }
       }
       if(offer||job?.actor!=='player'||job.status!=='running')continue
       if(!s.sample?.('player',0)?.open||!clear(ctx.physics,ctx.camera.position,s.point))continue
@@ -192,8 +197,10 @@ async function setup(ctx:Context){
       const mark=job.id+'/'+Math.ceil(state.remaining)
       if(mark!==last){
         const known=job.drawing&&craft.requirement(job.actor,decode(job.drawing)?.route??job.drawing)?.known==='known'
-        const text=(known?craft.result(job.product)!.name:fr?'Essai':'Trial')+(fr?' · reste estimé':' · estimated left')
-        ctx.city.notify(text+' '+state.grams+' g / '+batch.grams+' g · '+state.remaining.toFixed(1)+' s · '+state.complete+'/'+state.total,last.startsWith(job.id+'/'))
+        const progress={grams:state.grams,batch:batch.grams,seconds:state.remaining,layers:state.complete,total:state.total}
+        ctx.city.notify(known?
+          ref('crafting-system.printer.progress',{name:literal(craft.result(job.product)!.name,'en-CA'),...progress}):
+          ref('crafting-system.printer.trial',progress),last.startsWith(job.id+'/'))
       }
       last=mark
       return

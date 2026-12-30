@@ -6,7 +6,7 @@ import {layers} from '../fog-and-mist/field.ts'
 import type {SurfaceStage} from '../surface-weather-layer/shader.ts'
 import {presentations,replay} from './replay.ts'
 import type {Sample,surfaces} from './surface.ts'
-import {column,horizontal,illuminate,type Column} from './column.ts'
+import {column,horizontal,illuminate,occupancy,tileReach,tileSize,type Column} from './column.ts'
 import {panes} from './panes.ts'
 import {casters} from './casters.ts'
 import {optics,radial} from './optics.ts'
@@ -58,6 +58,7 @@ export function pipeline(host:Host,source:()=>Source,stage:SurfaceStage,bindings
   map.texture.name='Solar aperture'
   const points=Array.from({length:32},()=>new T.Vector3())
   const u={layerInput:{value:-1},surfaceMask:{value:null as T.Texture|null},reflection:{value:null as T.Texture|null},
+    occupied:{value:null as T.Texture|null},reach:{value:new T.Vector2()},
     blurred:{value:null as T.Texture|null},reflecting:{value:false},detached:{value:false},
     testFinish:{value:new T.Vector4()},testEye:{value:new T.Vector3()},testNormal:{value:new T.Vector3()},
     testSun:{value:new T.Vector3()},testCoverage:{value:1},focal:{value:new T.Vector2()},centre:{value:new T.Vector2()},
@@ -70,10 +71,14 @@ export function pipeline(host:Host,source:()=>Source,stage:SurfaceStage,bindings
     inverseProjection:{value:new T.Matrix4()},world:{value:new T.Matrix4()},power:{value:new T.Vector3()},light:{value:new T.Vector3()}}
   const gather=new T.ShaderMaterial({uniforms:u,vertexShader:lens.grade.vertexShader,fragmentShader:aperture,
     depthWrite:false,depthTest:false,toneMapped:false})
-  const add=new T.ShaderMaterial({uniforms:u,vertexShader:vertex,fragmentShader:column,
-    depthWrite:false,depthTest:false,toneMapped:false,transparent:true,blending:T.CustomBlending,
-    blendSrc:T.OneFactor,blendDst:T.OneFactor})
+  // Both passes read the same live aperture texture. Cloning the material
+  // would try to clone a render target and discard its texture binding.
+  const shaft=(blending:T.Blending)=>new T.ShaderMaterial({uniforms:u,vertexShader:vertex,fragmentShader:column,
+    depthWrite:false,depthTest:false,toneMapped:false,transparent:true,blending,blendSrc:T.OneFactor,blendDst:T.OneFactor})
+  const add=shaft(T.CustomBlending),diagnostic=shaft(T.NoBlending)
   const lightPass=new T.ShaderMaterial({uniforms:u,vertexShader:vertex,fragmentShader:illuminate,
+    depthWrite:false,depthTest:false,toneMapped:false})
+  const mark=new T.ShaderMaterial({uniforms:u,vertexShader:lens.grade.vertexShader,fragmentShader:occupancy,
     depthWrite:false,depthTest:false,toneMapped:false})
   const filter=new T.ShaderMaterial({uniforms:u,vertexShader:lens.grade.vertexShader,fragmentShader:horizontal,
     depthWrite:false,depthTest:false,toneMapped:false})
@@ -82,17 +87,15 @@ export function pipeline(host:Host,source:()=>Source,stage:SurfaceStage,bindings
   const shadows=casters(host,mesh),windows=panes(host)
   const materials=replay(host,stage,bindings)
   let frames:ReturnType<typeof presentations>|undefined,raw:T.WebGLRenderTarget|undefined,lit:T.WebGLRenderTarget|undefined
-  function retire(){raw?.dispose();lit?.dispose();raw=lit=undefined}
+  let tiles:T.WebGLRenderTarget|undefined
+  function retire(){raw?.dispose();lit?.dispose();tiles?.dispose();raw=lit=tiles=undefined}
   let trace:T.WebGLRenderTarget|undefined
-  const diagnostic=add.clone()
-  diagnostic.uniforms=u
-  diagnostic.blending=T.NoBlending
   const before=renderer.getRenderTarget()
-  function dispose(){frames?.stop();retire();materials.dispose();lightPass.dispose();filter.dispose();windows.dispose();shadows.dispose();trace?.dispose();diagnostic.dispose();map.dispose();gather.dispose();add.dispose()}
+  function dispose(){frames?.stop();retire();materials.dispose();lightPass.dispose();filter.dispose();mark.dispose();windows.dispose();shadows.dispose();trace?.dispose();diagnostic.dispose();map.dispose();gather.dispose();add.dispose()}
   try{
     renderer.setRenderTarget(map)
     if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Incomplete aperture')
-    for(const material of [gather,add,lightPass,filter]){
+    for(const material of [gather,add,lightPass,filter,mark]){
       mesh.material=material
       renderer.compile(mesh,lens.camera)
       const props=renderer.properties.get(material) as {currentProgram?:{program:WebGLProgram}}
@@ -115,8 +118,13 @@ export function pipeline(host:Host,source:()=>Source,stage:SurfaceStage,bindings
     const active=o.scale.some(v=>v>0)
     const test=fixture?.column
     const surface=fixture?.surface,blend=fixture?.blend
-    const shafts=!blend&&!surface&&(!!test||(!fixture?.plane&&o.a>0&&o.b<120&&uniforms.airM?.value>0))
-    const reflect=!!surface||!blend&&(!test&&!fixture?.plane&&o.a>0)
+    // A full cloud blanket makes weather() exactly zero. Both light
+    // shafts and the bounced light are multiplied by it, unlike the lens.
+    // Keep the diagnostic and authored surface reads even when dark.
+    const blocked=!inspect&&!bindings.size&&!test&&!surface&&!fixture?.fail&&
+      uniforms.cloudiness?.value===1&&uniforms.replaceClouds?.value===0
+    const shafts=!blocked&&!blend&&!surface&&(!!test||(!fixture?.plane&&o.a>0&&o.b<120&&uniforms.airM?.value>0))
+    const reflect=!!surface||!blocked&&!blend&&(!test&&!fixture?.plane&&o.a>0)
     if(!active&&!inspect&&!shafts&&!reflect&&!blend)return
     if(raw&&(raw.width!==width||raw.height!==height))retire()
     const p=view.projection.elements
@@ -214,9 +222,27 @@ export function pipeline(host:Host,source:()=>Source,stage:SurfaceStage,bindings
         if(inspect)sourcePixel=pixel(lit)
         u.surfaceMask.value=null
         u.reflection.value=lit.texture
+        u.reach.value.set(-1,-1)
+        // On snow, uniform test plates and small screens a dense filter
+        // costs less than finding empty regions first.
+        if(!snow&&!surface&&width*height>=250000){
+          const f=u.focal.value,c=u.centre.value
+          const x=tileReach(width,f.x,c.x,height,f.y,c.y),y=tileReach(height,f.y,c.y,width,f.x,c.x)
+          if(x>=0&&y>=0){
+            tiles??=new T.WebGLRenderTarget(Math.ceil(width/tileSize),Math.ceil(height/tileSize),{
+              depthBuffer:false,format:T.RedFormat,minFilter:T.NearestFilter,magFilter:T.NearestFilter})
+            tiles.texture.name='Solar occupancy'
+            mesh.material=mark
+            renderer.setRenderTarget(tiles)
+            renderer.render(mesh,lens.camera)
+            u.occupied.value=tiles.texture
+            u.reach.value.set(x,y)
+          }
+        }
         mesh.material=filter
         renderer.setRenderTarget(raw)
         renderer.render(mesh,lens.camera)
+        u.occupied.value=null
         u.blurred.value=raw.texture
       }
       if(inspect){
@@ -258,10 +284,13 @@ export function pipeline(host:Host,source:()=>Source,stage:SurfaceStage,bindings
       }
     }finally{
       shadows.reset()
-      u.surfaceMask.value=u.reflection.value=u.blurred.value=null
+      u.surfaceMask.value=u.reflection.value=u.blurred.value=u.occupied.value=null
       u.sheets.value=u.casters.value=u.colour.value=u.depth.value=u.state.value=null
       renderer.setRenderTarget(saved)
     }
   }
-  return {draw,dispose,traces,capture(){frames=presentations(host)},get bytes(){return 512+(raw?16*raw.width*raw.height:0)+windows.bytes+shadows.bytes+(trace?1024:0)},inspect(value:boolean){inspect=value}}
+  return {draw,dispose,traces,capture(){frames=presentations(host)},get bytes(){
+    return 512+(raw?16*raw.width*raw.height:0)+(tiles?tiles.width*tiles.height:0)+
+      windows.bytes+shadows.bytes+(trace?1024:0)
+  },inspect(value:boolean){inspect=value}}
 }

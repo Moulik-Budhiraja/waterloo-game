@@ -1,3 +1,4 @@
+import {reflectedProps} from './vehicle-reflections.ts'
 import {ref} from './things/localized-text-system/index.ts'
 import {label as words,choice as option} from './things/localized-text-system/city.ts'
 import {fixed,english} from './things/localized-text-system/screen.ts'
@@ -26,6 +27,7 @@ export async function picnicView(city:Connections,models:Group[],weather:Waterlo
   const kit=(await new GLTFLoader().loadAsync('/assets/picnic.glb')).scene
   const bag=kit.getObjectByName('Bag')!
   scene.add(bag)
+  reflectedProps.add(bag)
   const liners=['Liner','Band'].map(name=>kit.getObjectByName(name)!)
   const scrap=kit.getObjectByName('Scrap')!
   scrap.removeFromParent()

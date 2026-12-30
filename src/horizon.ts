@@ -9,6 +9,7 @@ export class Air {
   discMask?:()=>boolean
   skyChanged?:()=>void
   reflectionKey=''
+  vehicleSky?:{state:string,instant:number,sun:readonly number[],moon:readonly number[],phase:number,cloud:number,visibility:number}
   reflectionPass?:(position:T.Vector3,render:()=>void)=>void
   reflectionPlane={value:-1.e6}
   physicalSky={value:0}

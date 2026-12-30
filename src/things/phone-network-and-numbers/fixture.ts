@@ -6,8 +6,8 @@ import {carrier,type Carrier} from './carrier.ts'
 
 export function fixture(initial=Date.UTC(2026,8,17,21,3),economy=false){
   const clock=createClock(initial),trace:unknown[]=[]
-  let text='',denied=false,sequence=0,saved:ReturnType<Carrier['save']>|undefined
-  const storage={getItem:()=>text||null,setItem:(_:string,value:string)=>{text=value}}
+  let text:string|null=null,denied=false,sequence=0,saved:ReturnType<Carrier['save']>|undefined
+  const storage={getItem:()=>text,setItem:(_:string,value:string)=>{text=value}}
   let city=new CityState(storage),phone:Carrier,detach=()=>{}
   const external:Ledger={activation:initial,bills:[],payments:[]}
   function start(){

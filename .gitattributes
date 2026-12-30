@@ -1,3 +1,4 @@
+public/assets/astc/*.bin binary
 # These published JSON pages are fetched and checked by byte digest.
 public/assets/things/campus-building-registry/**/*.json text eol=lf
 # The sign compiler pins the raw bytes of these inputs.

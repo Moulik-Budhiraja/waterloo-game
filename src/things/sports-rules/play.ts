@@ -138,26 +138,37 @@ const tie:Reducer=(r,s,e,side,refused)=>{
   return settle({...after,period:won.length},'final',leader(after)??(games.a===games.b?'draw':games.a>games.b?'a':'b'))
 }
 
+/** A pitch and the resulting play each leave one state, including the time they took. */
+export function pitch(s:State,x:Of<'innings'>,at:number):State&{extra:Of<'innings'>}{
+  return {...s,at,phase:'live',begun:true,stopped:null,ball:s.ball??'b',extra:{...x,balls:x.balls+1}}
+}
+/** A run is worth up to the limit of this half inning. Zero here is an out. */
+export function atBat(r:Ruleset,s:State,x:Of<'innings'>,at:number,points:number):State{
+  const bat=s.ball??'b',n=points?Math.min(points,x.limit===null?Infinity:x.limit-x.runs):0
+  const score=points?{...s.score,[bat]:s.score[bat]+n}:s.score
+  const extra=points?{...x,runs:x.runs+n}:{...x,outs:x.outs+1}
+  return turned(r,s.phase==='live'?{...s,at,phase:'dead',stopped:at,ready:at+waits.restart,ball:bat,score,extra}:{...s,score,extra})
+}
+
 const innings:Reducer=(r,s,e,side,refused)=>{
-  const v=r.innings!,x=extra<'innings'>(r,s),bat=s.ball??'b',{data={}}=e
+  const x=extra<'innings'>(r,s),bat=s.ball??'b',{data={}}=e
   const mine=side===bat&&s.begun&&(s.phase==='live'||s.phase==='dead'),bases=data.bases??x.bases
   if(!Array.isArray(bases)||bases.length!==3||!bases.every(b=>typeof b==='boolean'))return 'invalid'
   // A wide or a no ball is bowled again.
   const balls=data.extra&&s.phase==='live'?Math.max(0,x.balls-1):x.balls
   switch(e.kind){
-    case 'restart':return starts(s)?{...live(s,bat),extra:{...x,balls:x.balls+1}}:refused
+    case 'restart':return starts(s)?pitch(s,x,s.at):refused
     case 'touch':case 'pass':case 'shot':case 'caught':return playing(s)?s:refused
     // The play is over with nothing scored.
     case 'down':return s.phase==='live'?turned(r,{...dead(s,bat),extra:{...x,balls,bases}}):refused
     case 'run':case 'score':{
-      const points=data.points??1,room=x.limit===null?Infinity:x.limit-x.runs
+      const points=data.points??1
       if(!mine)return refused
       if(!whole(points,1)||points>(r.overs?7:4))return 'invalid'
-      const n=Math.min(points,room),score={...s.score,[bat]:s.score[bat]+n}
-      return turned(r,{...(s.phase==='live'?dead(s,bat):s),score,extra:{...x,balls,bases,runs:x.runs+n}})
+      return atBat(r,s,{...x,balls,bases},s.at,points)
     }
     case 'out':case 'wicket':
-      return mine?turned(r,{...(s.phase==='live'?dead(s,bat):s),extra:{...x,balls,bases,outs:x.outs+1}}):refused
+      return mine?atBat(r,s,{...x,balls,bases},s.at,0):refused
   }
   return 'invalid'
 }

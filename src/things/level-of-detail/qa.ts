@@ -1,3 +1,4 @@
+import {detailFlights} from '../../aerial.ts'
 import {aperture,distanceToOpening} from './index.ts'
 import {Triangle} from 'three'
 import type {Court} from './court.ts'
@@ -20,7 +21,11 @@ export function controls(service:Court,ctx:Context){
   const game=()=> (window as any).walk
   let locked=false
   return {
-    attempts,releases,service,
+    attempts,releases,service,stream:ctx.get('world-streaming'),
+    flight(observer?:(mix:number,ground:()=>void,restore:()=>void)=>void){
+      if(observer)detailFlights.set(ctx.camera,observer)
+      else detailFlights.delete(ctx.camera)
+    },
     thresholds(){
       const pane=service.street!.entrance!
       const centre=pane[0].clone().lerp(pane[2],.5)
@@ -60,6 +65,7 @@ export function controls(service:Court,ctx:Context){
         elapsed:ctx.player.elapsed,world:[ctx.player.x,ctx.player.y,ctx.player.z]}
     },
     dispose(){
+      detailFlights.delete(ctx.camera)
       gates.forEach(fn=>fn());gates.clear()
       service.full=false;service.profile=undefined
       if(locked)game().freeze(false)

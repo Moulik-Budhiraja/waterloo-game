@@ -34,6 +34,7 @@ export async function stress(renderer:WebGLRenderer,api:Furniture,signal:AbortSi
   const stock=await loadStock(api,signal,style)
   const remove=registerCost(family,{cases:['rack'],peak:4480,resources:['placements','geometry'],batches:['surface','lens'],
     active:()=>[style],control(){fittings.visible=false;return ()=>{fittings.visible=true}},
+    sampleOutput:()=>host.service.current().sources.length,
     replay(_,output){if(output!==host.service.current().sources.length)throw Error('Lost sources')}})
   cleanup.push(remove)
   try{

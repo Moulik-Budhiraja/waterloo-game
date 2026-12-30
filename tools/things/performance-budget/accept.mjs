@@ -52,13 +52,15 @@ export async function verify(n,dir){
      for(const key of ['equal',...Object.keys(share)]){
        const v={...share}
        if(key!=='equal')v[key]+=key==='percentileMs'?.1:1
+       const arm=(calls,triangles,ms)=>({intervals:Array(120).fill(18),parity:Array(121).fill('quad'),
+         spans:Array(121).fill(ms),draws:Array(121).fill([calls,triangles]),storage:0})
        const pairs=['full','control','full'].map(order=>({
          order,exclusive:Array(120).fill(v.percentileMs),
-         full:{...v,intervals:Array(120).fill(18),heap:scene.bytes,graphics:0,parity:'quad'},
-         control:{intervals:Array(120).fill(18),heap:scene.bytes-v.bytes,parity:'quad'}
+         full:{...v,...arm(v.calls,v.triangles,v.percentileMs),heap:scene.bytes,graphics:0},
+         control:{...arm(0,0,0),heap:scene.bytes-v.bytes}
        }))
        await attempt(device+' '+key,key==='equal'?0:1,()=>{
-         const rows=grade('new',device,'budget-quad',contribution(pairs),share).filter(r=>r.over)
+         const rows=grade('new',device,'budget-quad',contribution('new',pairs),share).filter(r=>r.over)
          assert.deepEqual(rows.map(r=>r.metric),key==='equal'?[]:[key])
          assert.equal(grade('scene',device,'budget-quad',scene,cap).some(r=>r.over),false)
          results.push(...rows)

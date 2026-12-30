@@ -1,41 +1,72 @@
-import {Group,Mesh,InstancedMesh,MeshStandardMaterial,MeshBasicMaterial,CanvasTexture,SRGBColorSpace,RepeatWrapping} from 'three'
+import {Group,Mesh,BoxGeometry,InstancedMesh,MeshStandardMaterial,MeshBasicMaterial,CanvasTexture,SRGBColorSpace,RepeatWrapping,
+  Matrix4,OrthographicCamera,Scene,WebGLRenderTarget,type WebGLRenderer} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {surface} from '../reach-and-press/surfaces.ts'
 import type {Room} from '../../room.ts'
+import type {Interiors} from '../../interiors.ts'
+import {sharedLoad} from '../../room-assets.ts'
 import {readAsset,loadLevel} from '../asset-pipeline/index.ts'
 import {Equipment,Generation,models,type Model} from './equipment.ts'
 import {installed,fixture} from './thing.ts'
+import {capacity} from './budget.ts'
 
-async function loadKit(signal:AbortSignal){
+async function loadKit(owner:AbortSignal,full=true){
   const api=installed
   if(!api)throw Error('Checkouts not installed')
+  const lifetime=new AbortController(),signal=AbortSignal.any([owner,lifetime.signal])
   const levels=new Map<Model,Awaited<ReturnType<typeof loadLevel>>>()
+  const loads=new Map<Model,()=>Promise<void>>()
   const base='/assets/things/checkout-counters-and-tills/'
-  const extras=(await new GLTFLoader().loadAsync(base+'accessories.glb')).scene
+  let extras:Group|undefined
+  function dispose(scene:Group){
+    scene.traverse(o=>{if(o instanceof Mesh){o.geometry.dispose();o.material.dispose()}})
+  }
+  const accessories=sharedLoad(async()=>{
+    const {scene}=await new GLTFLoader().loadAsync(base+'accessories.glb')
+    try{
+      signal.throwIfAborted()
+      for(const name of ['surface','dock','reader','roller','tray']){
+        if(!(scene.getObjectByName(name) instanceof Mesh))throw Error('Missing checkout part '+name)
+      }
+      extras=scene
+    }catch(error){dispose(scene);throw error}
+  },signal)
   function release(){
+    lifetime.abort()
     for(const level of levels.values())level.release()
-    extras.traverse(o=>{if(o instanceof Mesh){o.geometry.dispose();o.material.dispose()}})
+    if(extras)dispose(extras)
+  }
+  async function inspect(){
+    const results=await Promise.allSettled([accessories(),...Array.from(loads.values(),load=>load())])
+    for(const result of results)if(result.status==='rejected')throw result.reason
   }
   try{
-    for(const name of ['surface','dock','reader','roller','tray']){
-      if(!(extras.getObjectByName(name) instanceof Mesh))throw Error('Missing checkout part '+name)
-    }
-    // Wait for all handles even on failure so release cannot miss a late load.
-    const results=await Promise.allSettled((Object.keys(models) as Model[]).map(async model=>{
-      signal.throwIfAborted()
-      const manifest=await (await fetch(base+model+'/manifest.json',{signal})).json()
+    // Register all definitions up front. Only a mounted lane or an inspection
+    // needs the corresponding mesh, and ordinary desks use just the display.
+    await Promise.all((Object.keys(models) as Model[]).map(async model=>{
+      const manifest=await sharedLoad(async()=>{
+        const response=await fetch(base+model+'/manifest.json',{signal})
+        if(!response.ok)throw Error(model+' '+response.status)
+        return response.json()
+      },signal)()
       signal.throwIfAborted()
       const def=api.propose(model,manifest)
       const fit=api.fit(def,{center:[0,0,0],rotation:[0,0,0,1]},fixture(model))
       if(!fit.ok)throw Error(model+' '+fit.reasons)
-      levels.set(model,await loadLevel(def.asset,'used',0,signal))
+      loads.set(model,sharedLoad(async()=>{
+        const level=await loadLevel(def.asset,'used',0,signal)
+        if(signal.aborted){level.release();signal.throwIfAborted()}
+        levels.set(model,level)
+      },signal))
     }))
-    for(const result of results)if(result.status==='rejected')throw result.reason
-    return {levels,extras,release}
+    if(full)await inspect()
+    return {levels,get extras(){return extras},inspect,release,
+      load:(model?:Model)=>Promise.all([accessories(),model&&loads.get(model)!()])}
   }catch(error){release();throw error}
 }
 const kit=new Generation<Awaited<ReturnType<typeof loadKit>>>()
 const lanes=new WeakMap<Room,Map<number,Group>>()
+const pending=new WeakMap<Group,Promise<void>>()
 export function mount(room:Room,i:number,x:number,z:number,angle:number,model:Model){
   if(!kit.current||!installed)return false
   const group=new Group()
@@ -91,6 +122,7 @@ export function bindCounters(room:Room){
 }
 
 function clear(root:Group){
+  pending.delete(root)
   root.traverse(o=>{
     if(o instanceof InstancedMesh)o.dispose()
     if(o instanceof Mesh&&o.userData.dynamic){o.material.map.dispose();o.material.dispose()}
@@ -98,11 +130,27 @@ function clear(root:Group){
   root.clear()
 }
 
+const placeholder=new Mesh(new BoxGeometry(),new MeshStandardMaterial({color:0xc6c5b4}))
 function draw(root:Group,e:Equipment,desk=false){
-  const {levels,extras}=kit.current!
+  const current=kit.current!,{levels,extras}=current
   clear(root)
+  if(!extras||!desk&&!levels.has(e.model)){
+    // Keep the handoff surface visible and usable during a slow download.
+    if(!desk){
+      const [w,h,d]=models[e.model],counter=placeholder.clone()
+      counter.scale.set(w/1000,h/1000,d/1000)
+      counter.position.y=h/2000
+      root.add(counter)
+    }
+    const ready=current.load(desk?undefined:e.model).then(()=>{
+      // Unload, payment or display expiry may have replaced this draw.
+      if(kit.current===current&&pending.get(root)===ready)draw(root,e,desk)
+    }).catch(error=>{if(pending.get(root)===ready)console.warn('Checkout model unavailable',error)})
+    pending.set(root,ready)
+    return
+  }
   if(!desk)root.add(levels.get(e.model)!.scene.clone())
-  function add(name:string,x:number,y:number,z:number){
+  const add=(name:string,x:number,y:number,z:number)=>{
     const o=extras.getObjectByName(name)!.clone() as Mesh
     o.position.set(x/1000,y/1000,z/1000)
     root.add(o)
@@ -213,6 +261,61 @@ function draw(root:Group,e:Equipment,desk=false){
 }
 const acrylic=new MeshStandardMaterial({transparent:true,opacity:.18,color:0xbadceb,roughness:.15,depthWrite:false})
 export const checkoutCase={
+  async start(rooms:Interiors){
+    const {signal}=new AbortController()
+    await kit.replace(()=>loadKit(signal,false),signal)
+    rooms.rendered.add(room=>{
+      const stations=lanes.get(room)
+      if(stations)room.ready=Promise.all([room.ready,...Array.from(stations.values(),g=>pending.get(g))]).then(()=>{})
+    })
+  },
+  // Submit the entire equipment envelope together, including displays,
+  // readers, belts and rollers. The live models still use full geometry.
+  async population(renderer:WebGLRenderer){
+    await this.prepare()
+    const scene=new Scene(),target=new WebGLRenderTarget(512,256)
+    const camera=new OrthographicCamera(-34,34,17,-17,.1,100)
+    camera.position.set(0,40,10);camera.lookAt(0,0,0)
+    const roots:Group[]=[],batches:InstancedMesh[]=[],ids=new Set<string>()
+    const before=renderer.getRenderTarget(),auto=renderer.info.autoReset
+    try{
+      for(const [i,model] of (['long','kiosk','rack'] as const).entries()){
+        const n=capacity[i],root=new Group()
+        roots.push(root)
+        draw(root,new Equipment(model))
+        root.updateMatrixWorld()
+        root.traverse(o=>{
+          if(!(o instanceof Mesh))return
+          const pieces=o instanceof InstancedMesh?o.count:1
+          const batch=new InstancedMesh(o.geometry,o.material,n*pieces)
+          batches.push(batch)
+          batch.frustumCulled=false
+          const matrix=new Matrix4(),part=new Matrix4()
+          for(let j=0;j<n;j++)for(let k=0;k<pieces;k++){
+            matrix.makeTranslation(4*(j%16-7.5),0,2.5*(Math.floor(j/16)+[0,1,3][i]-5.5)).multiply(o.matrixWorld)
+            if(o instanceof InstancedMesh){o.getMatrixAt(k,part);matrix.multiply(part)}
+            batch.setMatrixAt(j*pieces+k,matrix)
+          }
+          batch.onAfterRender=()=>{
+            for(let j=0;j<batch.count/pieces;j++)ids.add(model+'/'+j)
+          }
+          scene.add(batch)
+        })
+      }
+      renderer.info.autoReset=false
+      renderer.info.reset()
+      renderer.setRenderTarget(target)
+      renderer.render(scene,camera)
+      const {calls,triangles}=renderer.info.render
+      return {ids:[...ids],calls,triangles}
+    }finally{
+      renderer.setRenderTarget(before)
+      renderer.info.autoReset=auto
+      target.dispose()
+      for(const batch of batches)batch.dispose()
+      for(const root of roots)clear(root)
+    }
+  },
   audit:()=>installed?.audit('Waterloo'),
   displayed:()=>installed?.displays.size,
   mounted:(room:Room)=>lanes.get(room)?.size??0,
@@ -239,7 +342,10 @@ export const checkoutCase={
     }
   },
   async prepare(restart=false){
-    if(kit.current&&!restart)return installed!.catalogue().length
+    if(kit.current&&!restart){
+      await kit.current.inspect()
+      return installed!.catalogue().length
+    }
     const c=new AbortController()
     if(restart){
       // Hold a complete offscreen generation across cancellation. Its disposal

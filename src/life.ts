@@ -27,7 +27,7 @@ import {lerp,wrap} from './geo.ts'
 type Seat={x:number,y:number,z:number,heading:number,point:ActionPoint,
   shift?:{from:ActionPoint,time:number,yaw:number}}
 export type Aim={x:number,y:number,pad:number}
-export type Offer=Caption & {order?:boolean,relief?:boolean,pet?:string,revision?:number,scope?:string,perform?:()=>void,point?:ActionPoint,person?:Crowd['selected'][number],consume?:boolean,read?:boolean,dismiss?:boolean,removeFrames?:boolean}
+export type Offer=Caption & {rally?:{x:number,y:number,z:number},order?:boolean,relief?:boolean,pet?:string,revision?:number,scope?:string,perform?:()=>void,point?:ActionPoint,person?:Crowd['selected'][number],consume?:boolean,read?:boolean,dismiss?:boolean,removeFrames?:boolean}
 const durations={shuffle:strokeTime,season:.827,slapshot:1.161,deliver:1.129,drive:1.705,collect:.72,eat:1.48,piano:2.75,wave:1.62,rub:1.47,kick:.83,throw:.88,toss:.916,swing:.9,curl:1.35,push:.67,press:.74,pool:1.15,foosball:.847}
 export const portions={coffee:3,drink:3,meal:4,snack:2,pizza:3,tea:3,burger:4,bowl:4,cone:3,rocks:4,sticks:4,half:4}
 export class Life{
@@ -86,7 +86,12 @@ export class Life{
   started=0
   product?:ActionPoint['product']
   readonly returns:import('./renison-exchange.ts').Account={item:'renison-token',dirty:0}
-  hasLooseMeal?:()=>boolean
+  looseMeal?:()=>boolean
+  emptyMeal(){
+    if(this.returns.item!=='meal'||this.looseMeal?.())return
+    this.returns.item='renison-empty'
+    this.returns.changed?.()
+  }
   takeawayOpen=()=>false
   portions=0
   hotLines=0
@@ -183,9 +188,7 @@ export class Life{
         if(product&&before>0&&this.portions===before-1)this.portionTaken?.(product,receipt)
         if(!this.portions){
           this.product=undefined;this.hotLines=0
-          if(product==='meal'&&this.returns.item==='meal'&&!this.hasLooseMeal?.()){
-            this.returns.item='renison-empty';this.returns.changed?.()
-          }
+          this.emptyMeal()
         }
       }
       this.motion=undefined
@@ -337,6 +340,7 @@ export class Life{
           }
           if(q.lawn)record={label:q.lawn.target(cam.yaw,cam.pitch)}
         }
+        if(q.volley&&cam.table?.x===q.x&&cam.table.z===q.z)record.rally=q.volley.table
         result.push({...record,point:q,scope})
       }
     }

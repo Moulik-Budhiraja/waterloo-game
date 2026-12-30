@@ -11,6 +11,7 @@ import type {Walker,Physics,Input} from './physics.ts'
 import type {Chase} from './camera.ts'
 import type {Life} from './life.ts'
 import {paths} from './cycle-paths.ts'
+import {batchCycleTrim} from './cycle-trim.ts'
 
 // Tangent fillets in metres. Preserve the pump stop as a separate leg.
 function round(path:number[][],r:number){
@@ -118,6 +119,7 @@ export class Cycles {
  extra=document.createElement('button')
  constructor(public root:T.Group,public p:Walker,public phys:Physics,public chase:Chase,public life:Life,public enabled:()=>boolean,public people:()=>{x:number,y:number,z:number}[],public city:CityState,public actor:import('./people.ts').Person){
   this.bars=fork(root.getObjectByName('bike')!)
+  batchCycleTrim(root,this.bars)
   actor.bones.Head.add(root.getObjectByName('PlayerHelmet')!)
   this.key=root.getObjectByName('IgnitionKey')!
   const d=city.data as CityState['data']&{cycles?:Journey},saved=d.cycles,r=this.resident
@@ -294,15 +296,16 @@ export class Cycles {
   }else this.p.teleport(x,this.phys.height(x,z),z,v.yaw)
   this.p.speed=this.speed;this.p.vx=-Math.sin(v.yaw)*this.speed;this.p.vz=-Math.cos(v.yaw)*this.speed
  }
+ get waitingGuest(){return waitingPosition(this.guest)}
  off(forced=false){
   const v=this.vehicles[this.active],station=this.station
   // Recovery can dismount both riders at once. Reserve where the guest will stand.
-  const guest=this.active===1?waitingPosition(this.guest):undefined
+  const guest=this.waitingGuest
   for(const side of [-1,1]){
    const x=v.at.x+side*Math.cos(v.yaw),z=v.at.y-side*Math.sin(v.yaw),y=this.phys.height(x,z)
    if((this.active===0&&this.landingBlocked(side))||Math.abs(y-this.p.y)>.4||this.phys.wet(x,z)||
      this.people().some(a=>Math.abs(a.y-y)<1.79&&Math.hypot(a.x-x,a.z-z)<.66)||
-     (guest&&Math.hypot(guest.x-x,guest.z-z)<.66&&Math.abs(this.phys.height(guest.x,guest.z)-y)<1.79)||
+     (Math.hypot(guest.x-x,guest.z-z)<.66&&Math.abs(this.phys.height(guest.x,guest.z)-y)<1.79)||
      station?.residents.some(r=>(r!==station.officer||station.onFoot)&&Math.hypot(r.x-x,r.z-z)<.66&&
        Math.abs(this.phys.plan.floor(r.x,r.z)-y)<1.79))continue
    let clear=true
@@ -506,7 +509,7 @@ export class Cycles {
   const waiting=this.root.getObjectByName('Waiting')!,model=this.root.getObjectByName('moto')!
   waiting.visible=!this.passenger
   const V=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
-  const {at,x,z}=waitingPosition(this.guest)
+  const {at,x,z}=this.waitingGuest
   const t=this.transition>0?1-this.transition/.85:-this.transition/.85
   const smooth=(n:number)=>T.MathUtils.smoothstep(n,0,1)
   const lift=Math.sin(Math.PI*t),sit=smooth((t-.24)/.76)
@@ -662,7 +665,7 @@ export class Cycles {
    b['Hand'+side].rotateX(angle)
   }
  }
- draw(){
+ draw(deferPlayer=false){
   this.vehicles.forEach((v,i)=>{
    const k=i?'moto':'bike',model=this.root.getObjectByName(k)!,on=i===this.active
    if(!on&&Math.hypot(this.p.x-v.at.x,this.p.z-v.at.y)<25){
@@ -716,7 +719,7 @@ export class Cycles {
     lamp.material.emissive.setHex(on?(s==='Light'?0xfff9ce:this.speed?0x770000:0xff1100):0)
    }
   })
-  if(!this.actor.body?.controlled){this.pose();this.player()}
+  if(!this.actor.body?.controlled)this.pose()
   const grip=this.root.getObjectByName('Nozzle')!,y=this.phys.plan.terrain.finished(202.81,-775.08)
   const target=new T.Vector3(203.342,y+1.13,-774.96)
   if(this.nozzle===1)target.set(this.p.x+.28*Math.cos(this.p.heading),this.p.y+.76,this.p.z-.28*Math.sin(this.p.heading))
@@ -731,9 +734,12 @@ export class Cycles {
     new T.Vector3(203.37,y+1.93,-774.98),new T.Vector3(203.66,y+.56,-774.99),
     new T.Vector3(203.51,y+.43,(target.z-774.96)/2),target]),24,.021,7,false)
   }
-  const i=this.near()
-  if(i!==this.messageBay||!this.enabled()){this.note=undefined;this.messageBay=i}
-  const hidden=i<0||!this.enabled()
+  if(!deferPlayer)this.present()
+ }
+ present(){
+  if(!this.actor.body?.controlled)this.player()
+  const i=this.near(),hidden=i<0||!this.enabled()
+  if(i!==this.messageBay||hidden){this.note=undefined;this.messageBay=i}
   if(this.panel.hidden!==hidden){
    this.panel.hidden=hidden
    this.panel.style.display=hidden?'none':'block'

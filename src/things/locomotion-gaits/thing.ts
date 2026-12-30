@@ -49,7 +49,10 @@ function binding(ctx:Context,controller:PlayerController,clips:ReturnType<typeof
   function target(input:Readonly<Input>,yaw:number,current:number){
     const aim=(held||aimOwner)&&available()&&generation===controller.generation?
       (aimOwner?.generation===generation?aimOwner.yaw:held?yaw:null):null
-    const action=ctx.people.encounters.swing?.yaw
+    // A punch queued during a satchel transfer starts in the recovery
+    // turn. Let the strike rotate the player at its normal angular speed.
+    const swing=ctx.people.encounters.swing
+    const action=swing&&swing.start<p.easeTurnUntil?current:swing?.yaw
     const sameInput=last&&last.request.forward===input.forward&&last.request.right===input.right
     const moving=Math.hypot(input.forward,input.right)>.075
     const arc=aim!==null&&!moving&&!p.speed&&p.grounded&&action===undefined?turn(steps.arc,current,aim,steps.next):undefined

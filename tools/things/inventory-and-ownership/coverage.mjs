@@ -133,7 +133,7 @@ export function owners(){
   check(s.get(d.property.phone).holder===player&&s.get(itemId('city-property','original')).path.length===1,'replacement')
   const bag={dirty:0,item:'renison-empty',changed:()=>check(api.meal(bag),'meal change')}
   check(api.meal(bag),'meal')
-  const exchange=Object.assign(Object.create(Exchange.prototype),{bag,t:0,reset(){this.t=-1}})
+  const exchange=Object.assign(Object.create(Exchange.prototype),{bag,props:{},t:0,reset(){this.t=-1}})
   exchange.tick(4);exchange.tick(4)
   check(bag.dirty===1&&s.at('dish-return').length===1,'return vessel')
   d.cycles={inventory:{helmet:true,spare:true,bagKg:3}}

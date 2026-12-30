@@ -251,7 +251,7 @@ export class DoorWorld {
         this.index.put(leaf,leaf.at,3)
       }
       this.leaves=records;this.generation++
-      this.stopStep=this.solver.beforeStep((_,tick)=>this.step(tick))
+      this.stopStep=this.solver.beforeStep((_,tick)=>this.step(tick),'tick')
       this.publish()
       for(const leaf of records)this.emit('ready',leaf)
     }catch(e){release();throw e}
@@ -294,7 +294,7 @@ export class DoorWorld {
       this.castAt(slide.at,4)
       this.stopSlide=this.solver.beforeStep((_,tick)=>{
         if(this.slide===slide)slide.step(tick,this.volumes())
-      })
+      },'tick')
       this.emit('ready',{key:slideKey,q:d.open,revision:slide.revision})
       return true
     }catch(error){console.error('AL binding',error);return false}
@@ -397,8 +397,9 @@ export class DoorWorld {
     this.residents.prepare()
     this.poseVisitors?.(seconds)
     if(back){
-      const left=back.until-(p.elapsed-seconds)
-      if(left<1e-9||this.ctx.avatar.body?.controlled)this.retreat=undefined
+      const left=back.until-(p.elapsed-seconds),{input}=this.ctx.controls
+      // Once the walker takes over, the old retreat target is no longer valid.
+      if(left<1e-9||input.forward||input.right||!p.grounded||this.ctx.avatar.body?.controlled)this.retreat=undefined
       else assist(this.ctx,back.leaf,back.choice,Math.min(seconds,left),true,back.to)
     }
     if(!a||a.recovery!==undefined)return

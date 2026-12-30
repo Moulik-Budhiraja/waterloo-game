@@ -20,7 +20,7 @@ export class Envelope extends Batch {
   panes:Drawn[]
   glazed:boolean
   private own:{pane:Drawn,from:number}[]=[]
-  constructor(panes:Drawn[],glazed=false){super();this.panes=panes;this.glazed=glazed}
+  constructor(panes:Drawn[],glazed=false,buffered=false){super(buffered);this.panes=panes;this.glazed=glazed}
   override face(...args:Parameters<Batch['face']>){
     const from=this.indices.length
     super.face(...args)

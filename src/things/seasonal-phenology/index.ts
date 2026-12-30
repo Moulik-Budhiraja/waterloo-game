@@ -129,13 +129,18 @@ export function install(clock:Clock,{environment,anchors,signal}:Options={}){
     }
   }
   function plant(key:string,snapshot=current,condition:Condition={}){
+    return readPlant(key,snapshot,condition,false)
+  }
+  function readPlant(key:string,snapshot:Snapshot,condition:Condition,groundOnly:boolean){
     const p=profile(key),life=lifecycle(p,condition)
     valid(snapshot&&Number.isFinite(snapshot.position)&&Number.isInteger(snapshot.year)&&
       Number.isInteger(snapshot.spring)&&Number.isInteger(snapshot.autumn),'snapshot')
     const cached=snapshot===current?samples.get(p):snapshot===historical&&probe?.profile===p?probe:undefined
+    // Each root asks for a fertile plant and then its ground condition.
+    // Ground uses G and K only. The seed provenance flag changes neither.
     const prior=cached?.life
     if(cached&&prior&&prior.absent===life.absent&&prior.juvenile===life.juvenile&&
-       prior.seeds===life.seeds&&prior.inferred===life.inferred)return cached.result
+       prior.seeds===life.seeds&&(groundOnly||prior.inferred===life.inferred))return cached.result
     const result=sample(p,cached?.result.dates??dates(p,snapshot),snapshot.position,life)
     if(snapshot===current)samples.set(p,{life,result})
     else if(snapshot===historical)probe={profile:p,life,result}
@@ -178,7 +183,7 @@ export function install(clock:Clock,{environment,anchors,signal}:Options={}){
     valid(snapshot&&Number.isFinite(snapshot.position)&&Number.isSafeInteger(snapshot.instant),'snapshot')
     const bare=['soil','gravel','path','sealed'].includes(kind)
     const p=bare?undefined:profile(kind)
-    return surface(kind,snapshot,site,p?.form,p&&plant(kind,snapshot),()=>cityWater(snapshot))
+    return surface(kind,snapshot,site,p?.form,p&&readPlant(kind,snapshot,{},true),()=>cityWater(snapshot))
   }
   const service=Object.freeze({
     current(){live();return current},at,plant,profile,register,ground,supplyHistory,

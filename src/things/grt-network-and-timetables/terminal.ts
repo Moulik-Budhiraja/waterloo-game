@@ -11,7 +11,9 @@ type Call=Block['calls'][number]
 const owner='grt-network-and-timetables'
 // The coach's world position moves with the pullout; the boarding bay does not.
 const bay={x:coach.x,y:coach.y,z:coach.z,angle:coach.angle}
-const pullout=coach.u-layovers.find(t=>t.stop===1260)!.u-coach.w*2-2
+// Last verified straight before the occupied 201. Include rack and mirrors.
+const pulloutEnd=coach.u-layovers.find(t=>t.stop===1260)!.u-coach.w*2-2
+const atEnd=(b:Block)=>b.phase==='departed'&&!b.speed&&b.distance===pulloutEnd
 type Person={x:number,y:number,z:number,half?:number}
 function atBay(p:Person){
   if(Math.abs(p.y-bay.y)>3.5)return false
@@ -19,8 +21,7 @@ function atBay(p:Person){
   return Math.abs(v)<1.75+radius&&u> -coach.w-radius&&u<coach.w+1.5+radius
 }
 export function clearance(distance:number,people:Person[]){
-  // Last verified straight before the occupied 201. Include rack and mirrors.
-  let end=pullout
+  let end=pulloutEnd
   for(const p of people){
     if(Math.abs(p.y-coach.y)>3.5)continue
     const [u,v]=local(0,0,-coach.angle,p.x-coach.x,p.z-coach.z)
@@ -40,10 +41,16 @@ export function terminal(ctx:Context,clock:GameClock,get:()=>GRT|undefined,manua
   function display(b:Block|undefined){
     active=b
     if(!shift)return
-    if(!b){shift.network=undefined;return}
+    if(!b){
+      // A live stand with no departures must not fall back to the exercise timetable.
+      shift.network={id:0,rows:[],distance:0,open:false,admit:false}
+      return
+    }
     const c=b.calls[b.index],id=Number(c.trip)
     const open=b.phase==='opened'
-    shift.network={id,rows,distance:b.distance,departed:b.phase==='departed',open:open||b.phase==='opening',
+    // Give the rider an exit at the last modelled curb, never at a temporary obstruction.
+    const alighting=atEnd(b)&&shift.aboard===id
+    shift.network={id,rows,distance:b.distance,departed:b.phase==='departed',open:open||b.phase==='opening'||alighting,
       admit:open&&b.admitting&&!b.blocked&&!coach.closed&&!b.active}
     shift.capacity=b.capacity
     shift.passengers.set(id,new Set(b.aboard))
@@ -106,7 +113,7 @@ export function terminal(ctx:Context,clock:GameClock,get:()=>GRT|undefined,manua
         b.aboard.push(rider)
         b.receipts.push(JSON.stringify([b.calls[0].run,rider,b.receipts.length+1]))
       }
-    }else if(!shift.aboard&&(b.phase==='opened'||steppedOff||b.phase==='departed'&&playerAway())){
+    }else if(!shift.aboard&&(b.phase==='opened'||steppedOff||atEnd(b)||b.phase==='departed'&&playerAway())){
       b.aboard=b.aboard.filter(id=>id!==rider)
     }
     b.capacity=a?.capacity??shift.capacity
@@ -124,7 +131,7 @@ export function terminal(ctx:Context,clock:GameClock,get:()=>GRT|undefined,manua
         if(!b)d.block=prepare(from)
         else if(b.departed!==null&&to-b.departed>120000&&!b.aboard.length&&!shift.aboard){
           if(playerAway())d.block=prepare(from)
-          else if(b.phase==='departed'&&b.distance>=pullout&&!b.speed&&!b.blocked&&b.merge&&
+          else if(atEnd(b)&&!b.blocked&&b.merge&&
             (accessDecks.get(coach)?.read().ready??true)){
             // Keep the old assignment until another pickup can actually open.
             d.block=prepare(to,true)??b

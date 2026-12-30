@@ -139,7 +139,7 @@ function cascade({site,m,water}:Plumbing){
 }
 
 export function silverFountains(site:CampusProps){
-  const m=new Batch(),water=new Spray(),props={site,m,water}
+  const m=new Batch(true),water=new Spray(),props={site,m,water}
   for(const [u,v,y,w] of [[.19,.33,plaza,7.62],[.16,37.75,quay,9.38],[.17,32.35,quay,5.47]]){
     const [x,z]=fountain(u,v)
     site.gfx.air?.add(x,y+.62,z,w,1)
@@ -156,6 +156,7 @@ export function silverFountains(site:CampusProps){
     playPlate(props)
   })
   const fountains=m.mesh(site.gfx.walls)
+  m.discardVertices()
   fountains.name='Waterloo Park fountains'
   site.group.add(fountains)
   water.add(site)

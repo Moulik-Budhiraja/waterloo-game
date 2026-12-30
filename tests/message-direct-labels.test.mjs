@@ -39,7 +39,7 @@ async function setup(t){
     doc.activeElement=panel
   }}
   links.set(city,{homes:{s:{date:0}}});cleanup.push(()=>links.delete(city))
-  const {service:s,update}=await messages.setup({city,get:k=>services[k],player:{grounded:false},signal:new AbortController().signal,onCleanup:fn=>cleanup.push(fn)})
+  const {service:s,update}=await messages.setup({city,get:k=>services[k],player:{grounded:false},people:{guidance:new Map(),selected:[]},signal:new AbortController().signal,onCleanup:fn=>cleanup.push(fn)})
   const app=city.devices.conversations
   function change(kind,to){
     assert.equal(phone.exchange({kind,from:A,to,serial:1,event:kind,producer:kind,instant,expected:phone.revision(),origin:'meeting',left:'withdraw',right:'accept'}).kind,kind)

@@ -1,3 +1,4 @@
+import {reflectedProps} from '../../vehicle-reflections.ts'
 import {BufferAttribute,Group,Matrix4,Mesh,MeshStandardMaterial,SkinnedMesh,type Object3D} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import type {Context} from '../feature-modules/index.ts'
@@ -55,7 +56,7 @@ export function bindPack(ctx:Context,s:Inventory,grips:Grips,sweep:Sweep){
     if(!model)return
     if(worn()){model.removeFromParent();unmask();return}
     if(!restore.length)separatePack(avatar.model,model,restore)
-    if(!model.parent){model.visible=false;scene.add(model)}
+    if(!model.parent){model.visible=false;scene.add(model);reflectedProps.add(model)}
   }
   ctx.onCleanup(s.subscribe({},e=>{if(e.ids.includes(id))sync()}))
   const remove=grips.register('city-daypack',1,[{...profile,variant:'student'}],async signal=>{

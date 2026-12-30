@@ -9,7 +9,7 @@ import type {AudioService,Shape,Material} from '../audio-system/index.ts'
 import type {Receipt} from './providers.ts'
 import {dt} from '../physics-and-ragdoll/body.ts'
 import {mounts,shell,type Mount} from './mounts.ts'
-import {owner,bindPhysics,drive,sweep,type Leaf,type Volume} from './hinge.ts'
+import {owner,bindPhysics,doorwayBounds,drive,sweep,type Leaf,type Volume} from './hinge.ts'
 import {Operator,MotorSound,protectedBy} from './operator.ts'
 import {approach} from './telescope.ts'
 import type {DoorWorld} from './world.ts'
@@ -78,6 +78,13 @@ export class District {
     }
     if(m&&m.leaves.some(l=>w.providers.read(l.key)))return true
     if(m&&near(m,p)){
+      // The evacuation override drove the panels directly. Give the closer
+      // their actual angles once, so repeated lock updates cannot delay it.
+      if(m.live&&m.mode==='manual'&&m.forced===true&&forced!==true){
+        for(const leaf of m.leaves)leaf.rest()
+        const first=m.leaves[0]
+        this.active.get(m)?.sound.travel(false,m.at,(e,d)=>w.emit(e,first,d))
+      }
       m.forced=forced
       if(!m.live)this.enter(m)
       if(m.live)return true
@@ -168,7 +175,7 @@ export class District {
         }
         if(m.mode==='fixed')continue
         const mask=m.mask?.(i)
-        if(mask)a.release.push(w.solver.replaceWorld(mask))
+        if(mask)a.release.push(w.solver.replaceWorld(mask,doorwayBounds(m.at,m.width)))
         bindPhysics(w.solver,q);a.release.push(()=>q.dispose())
       }
       if(m.gate&&this.nav)a.release.push(this.nav.registerGate(owner,m.gate,(actor,_,edge)=>{
@@ -192,7 +199,7 @@ export class District {
         this.byKey.set(q.key,a)
         if(q.enabled)w.index.put(q,q.at,m.width+1.2)
       }
-      if(!this.stop)this.stop=w.solver.beforeStep((_,tick)=>this.step(tick))
+      if(!this.stop)this.stop=w.solver.beforeStep((_,tick)=>this.step(tick),'tick')
       this.publish(a);this.flush()
       for(const q of m.leaves)w.emit('ready',q,{generation})
     }catch(error){
@@ -291,14 +298,18 @@ export class District {
         }
         a.crossing.set(p.id,side)
       }
-      if(!old||!motor.power||m.mode==='manual'||p.eligible===false||motor.motion==='opening'||motor.motion==='waiting')continue
+      if(!old||!motor.power||m.mode==='manual'||p.eligible===false||motor.motion==='opening')continue
       const hit=approach(old,f,m.width)
       if(!hit||(this.decide(l,hit.side,p.id)?.locked??l.locked))continue
       const [x,z]=local(m.at.x,m.at.z,m.at.yaw,hit.u,hit.side*.08)
       if(Math.abs(w.ctx.physics.height(x,z)-m.at.y)>.30)continue
       const y=p.y+1
       if(w.solver.ray([p.x,y,p.z],[x,y,z],{actors:false,sensors:false,test:h=>h.owner!==owner})[0])continue
-      motor.command(false);w.emit('sensor',l,{actor:p.id,...hit})
+      // A restored waiting bank can still be partway open. Only a fully
+      // open bank should renew its hold instead of finishing the stroke.
+      const renew=motor.motion==='waiting'&&l.q===1
+      motor.command(l.q===1)
+      if(!renew)w.emit('sensor',l,{actor:p.id,...hit})
     }
     for(const id of a.crossing.keys())if(!current.has(id))a.crossing.delete(id)
     a.previous=current

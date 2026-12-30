@@ -81,6 +81,24 @@ test('manual bicycle dismount checks both paths and retries on the second side w
   assert.equal(cycles.resident.lease,true)
 })
 
+test('bicycle dismount beside the plaza guest keeps the saddle until the other side clears',()=>{
+  const {cycles,p,saddle}=mounted(0)
+  const guest={x:275.677,y:0,z:-256.01}
+  cycles.vehicles[0].at.set(guest.x+1,guest.z)
+  cycles.sync()
+  cycles.phys.blocked=()=>false
+  cycles.people=()=>[{...guest,x:guest.x+2}]
+  cycles.off()
+  assert.equal(cycles.message,'Exit blocked')
+  assert.equal(cycles.mounted,true)
+  assert.deepEqual([p.x,p.z],[guest.x+1,guest.z])
+  assert.deepEqual(saddle,[])
+  cycles.people=()=>[]
+  cycles.off()
+  assert.deepEqual([p.x,p.z],[guest.x+2,guest.z])
+  assert.deepEqual(saddle,[[true,false]])
+})
+
 test('bicycle dismount avoids station witness B and counts the officer only on foot',()=>{
   const {cycles,p,saddle}=mounted(0)
   const witness={x:53.5021,z:-432.2837},officer={x:witness.x,z:witness.z-2}

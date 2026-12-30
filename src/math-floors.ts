@@ -44,7 +44,8 @@ function circulation(r:Room){
     }
     r.zone(s.label,...local(x,z,a,0,.473),width*2,1.482,a)
   }
-  for(const [x,z,a,name] of mcLifts)r.elevator(x,z,a,false,undefined,name,1.252)
+  // North B has a concrete return on the right side of the approach.
+  for(const [x,z,a,name] of mcLifts)r.elevator(x,z,a,false,undefined,name,1.252,0,name==='North B'?{x:-1.043}:undefined)
 }
 function toY(p:Pt,y:number):[number,number,number]{return [p[0],y,p[1]]}
 function wells(r:Room){

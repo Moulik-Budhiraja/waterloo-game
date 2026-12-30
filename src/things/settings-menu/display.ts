@@ -1,4 +1,5 @@
 import type {Option,Value} from '../../map-settings.ts'
+import type {WorldFinishes} from '../material-library/world.ts'
 import {literal,ref,type TextService} from '../localized-text-system/index.ts'
 import {check} from './qa.ts'
 
@@ -40,12 +41,13 @@ export function centre(width:number,height:number,ratio:number,box:{width:number
 // The view the player left, at its true size on screen. The world is drawn
 // only when something asks. Its canvas is blank by the next frame, so copy it
 // in the same task.
-export function worldWindow(host:Display){
+export function worldWindow(host:Display,finishes:WorldFinishes){
   const node=document.createElement('div'),canvas=document.createElement('canvas'),pen=canvas.getContext('2d')!
   const renders:{width:number,height:number,copied:Copied,preview:[number,number]}[]=[]
   node.id='settings-world';canvas.id='settings-world-view'
   node.append(canvas)
   let wanted=false,fresh=false,count=0
+  let cancel:(()=>void)|undefined
   function draw(){
     wanted=false
     const room=node.getBoundingClientRect(),{canvas:from}=host
@@ -59,6 +61,8 @@ export function worldWindow(host:Display){
     canvas.width=at.width;canvas.height=at.height
     canvas.style.width=box.width+'px';canvas.style.height=box.height+'px'
     pen.drawImage(from,at.x,at.y,at.width,at.height,0,0,at.width,at.height)
+    cancel?.()
+    cancel=finishes.redrawWhenReady(request)
     // Half a pixel of offset would soften the picture that is being judged.
     canvas.style.translate='none'
     const {left,top}=canvas.getBoundingClientRect(),snap=(v:number)=>Math.round(v*devicePixelRatio)/devicePixelRatio-v
@@ -66,14 +70,14 @@ export function worldWindow(host:Display){
     renders.push({width:from.width,height:from.height,copied:at,preview:[at.width,at.height]})
     if(renders.length>64)renders.shift()
   }
-  return {node,draw,renders:()=>({count,list:structuredClone(renders)}),
-    // Several requests in one task make one picture.
-    request(){
-      if(wanted)return
-      wanted=true
-      queueMicrotask(()=>{if(wanted)try{draw()}catch(error){console.error('settings-menu picture',error)}})
-    },
-    drawn:()=>fresh,forget(){wanted=fresh=false}}
+  // Several requests in one task make one picture.
+  function request(){
+    if(wanted)return
+    wanted=true
+    queueMicrotask(()=>{if(wanted)try{draw()}catch(error){console.error('settings-menu picture',error)}})
+  }
+  return {node,draw,request,renders:()=>({count,list:structuredClone(renders)}),
+    drawn:()=>fresh,forget(){cancel?.();wanted=fresh=false}}
 }
 
 const hint=ref('settings-menu.hints.small')

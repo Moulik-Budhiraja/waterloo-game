@@ -114,7 +114,6 @@ export function row(option:Option,host:Host):Row{
     paint=()=>{
       const current=chosen()
       name.textContent=words()
-      let stop=current
       buttons.forEach((button,i)=>{
         const c=option.choices![i],why=c.disabled?.(),name=say(text,c.label)
         const label=why?name+' · '+text.resolve(why).text:name
@@ -122,9 +121,9 @@ export function row(option:Option,host:Host):Row{
         if('literal' in c.label&&c.label.lang)button.lang=c.label.lang
         button.disabled=!!option.disabled?.()||!!why
         button.setAttribute('aria-checked',String(i===current))
-        if(!button.disabled&&buttons[stop].disabled)stop=i
       })
       // A saved choice that no longer fits must not shut keys out of the row.
+      const stop=buttons[current].disabled?buttons.findIndex(b=>!b.disabled):current
       buttons.forEach((button,i)=>{button.tabIndex=i===stop?0:-1})
     }
     base.focus=()=>buttons.find(b=>b.tabIndex===0)?.focus({preventScroll:true})

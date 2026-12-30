@@ -156,6 +156,7 @@ export function connect(ctx:Context,ledger:Ledger){
     if(sensitive(place)&&!q.observed?.permitted)return reject('restricted')
     const kind=product(p.value,draw('product',key+'/0')),slots=kind==='pod'?1:2
     const signal=q.signal?AbortSignal.any([ctx.signal,q.signal]):ctx.signal
+    const person=r.actor!.person
     const options=await survey(ctx,place,exit,q.observed,signal)
     const visit=patron(actor,r)
     const original={x:r.x,z:r.z,support:visit?.site===site?visit.support:'ground'}
@@ -192,14 +193,18 @@ export function connect(ctx:Context,ledger:Ledger){
         const controller=new AbortController()
         const handle=nav.plan(outward,AbortSignal.any([controller.signal,ctx.signal]))
         const route=await handle.result
-        const current=bound(q)
+        const current=bound(q),departure=now()
         if(!route||route.more||handle.status!=='ready'||ctx.signal.aborted||q.signal?.aborted||!current||
-          ctx.people.guidance.has(source)||current.actor?.person!==r.actor?.person||distance([current.x,current.z],[original.x,original.z])>.05||
-          !access(q,now())||!support(ctx,point,source)){controller.abort();return reject('stale')}
-        const guide=nav.guide(source,handle,r.a)
-        row.started=now();row.receipt={token,point,deadline:end,busy:true,reason:'planned'}
+          ctx.people.guidance.has(source)||current.actor?.person!==person||distance([current.x,current.z],[original.x,original.z])>.05||
+          !access(q,departure)||!support(ctx,point,source)){controller.abort();return reject('stale')}
+        // A conversation, shift or clock change can overtake the route request.
+        if(ctx.people.hold===source||current.route||current.action==='counter'){controller.abort();return reject('busy')}
+        const denied=refusal({...gates,now:departure,out:route.seconds,back:home.seconds})
+        if(denied){controller.abort();return reject(denied)}
+        const guide=nav.guide(source,handle,current.a)
+        row.started=departure;row.receipt={token,point,deadline:end,busy:true,reason:'planned'}
         const s:Session={actor,exit:entry,point,radius:.3,slots,row,request:q,stage:'out',generation:++generation,
-          original,handle,guide,controller,batch:new Batch(),reason:'',person:r.actor!.person}
+          original,handle,guide,controller,batch:new Batch(),reason:'',person}
         active.set(token,s)
         const stop=()=>cancel(token)
         q.signal?.addEventListener('abort',stop,{once:true})

@@ -339,3 +339,102 @@ test('the score line names the period in both languages',()=>{
   assert.equal(part(w.service.rules('basketball-varsity'),{...w.s(),period:3}),'quarter3')
   assert(formats('fr-CA'))
 })
+
+test('sports notices keep delivery order when listeners change during a callback',()=>{
+  const {service,def,engine}=world(),seen=[]
+  const record=name=>e=>seen.push(e.match+'/'+name)
+  const second=record('second'),later=record('later')
+  service.subscribe('first',e=>{
+    seen.push(e.match+'/first')
+    if(e.match!=='outer')return
+    remove()
+    service.subscribe('first',record('next'))
+    service.subscribe('other',later)
+    service.subscribe('other',later)
+    replace()
+    service.subscribe('last',record('replacement'))
+    service.open('test',{...def,id:'nested'})
+  })
+  const remove=service.subscribe('first',record('removed'))
+  service.subscribe('first',second)
+  service.subscribe('other',record('other'))
+  const replace=service.subscribe('last',record('old'))
+  assert.equal(service.open('test',{...def,id:'outer'}).status,'committed')
+  assert.deepEqual(seen,[
+    'outer/first','outer/second','outer/other','outer/later',
+    'nested/first','nested/second','nested/next','nested/other','nested/later','nested/replacement'
+  ])
+  engine.stop()
+})
+
+test('varsity hockey keeps three skaters and a goalie through overtime joins, shifts and reload',()=>{
+  const w=world('hockey-varsity',7)
+  for(let period=1;period<=3;period++){
+    assert.equal(w.s().period,period)
+    assert.equal(w.s().line.a.active.length,6)
+    assert.equal(w.feed('restart','a1'),'committed')
+    w.run(1200020)
+  }
+  assert.equal(w.s().period,4)
+  assert.equal(w.s().clock,420000)
+  for(const k of ['a','b'])assert.deepEqual(w.s().line[k],{active:team(k,4),bench:[k+'5',k+'6',k+'7']})
+  assert.equal(w.match.join('player','a'),'committed')
+  assert(w.s().line.a.bench.includes('player'))
+  const v=world('hockey-varsity',7,{saved:w.engine.save()})
+  v.engine.officials('m',()=>[],{here:()=>true,energy:()=>1,beside:()=>true})
+  assert.equal(v.feed('restart','a1'),'committed')
+  v.run(200)
+  assert.equal(v.match.substitute('a1','player'),'committed')
+  v.run(200)
+  assert(v.s().line.a.active.includes('player'))
+  for(const k of ['a','b'])assert.equal(v.s().line[k].active.length,4)
+})
+
+for(const [rules,n,touchdown,other,worth] of [
+  ['flag-football',5,6,2,1],['football-varsity',12,6,3,2],['rugby-varsity',15,5,3,2]
+])test(rules+' permits one conversion after a touchdown or try and none after another score',()=>{
+  const w=world(rules,n)
+  const convert=(side='a')=>w.feed('score',side+'1',{points:worth,convert:true})
+  assert.equal(w.feed('restart','a1'),'committed')
+  assert.equal(w.feed('score','a1',{points:touchdown}),'committed')
+  assert.equal(convert('b'),'invalid')
+  assert.equal(convert(),'committed')
+  assert.equal(convert(),'invalid')
+  assert.equal(w.s().score.a,touchdown+worth)
+  w.run(2000)
+  assert.equal(w.feed('restart','b1'),'committed')
+  assert.equal(w.feed('score','a1',{points:other}),'committed')
+  assert.equal(convert(),'invalid')
+  assert.equal(w.s().score.a,touchdown+worth+other)
+})
+
+test('a saved flag football conversion survives once, and a restart gives it up',()=>{
+  const w=world('flag-football')
+  assert.equal(w.feed('restart','a1'),'committed')
+  assert.equal(w.feed('score','a1',{points:1}),'invalid')
+  assert.equal(w.feed('score','a1',{points:6}),'committed')
+  const saved=w.engine.save()
+  assert(accepts(saved))
+  const v=world('flag-football',5,{saved})
+  assert.equal(v.feed('score','a2',{points:2,convert:true}),'committed')
+  assert.equal(v.s().score.a,8)
+  const again=world('flag-football',5,{saved:v.engine.save()})
+  assert.equal(again.feed('score','a1',{points:1,convert:true}),'invalid')
+  w.run(2000)
+  assert.equal(w.feed('restart','b1'),'committed')
+  assert.equal(w.feed('out','a1'),'committed')
+  assert.equal(w.feed('score','a1',{points:2,convert:true}),'invalid')
+})
+
+test('restoring six-a-side varsity overtime benches the extra skaters without replaying regulation',()=>{
+  const saved=world('hockey-varsity',7).engine.save(),row=saved.matches[0]
+  row.state={...row.state,phase:'dead',period:4,clock:287310,score:{a:4,b:4},overtime:{a:4,b:4}}
+  const w=world('hockey-varsity',7,{saved})
+  for(const k of ['a','b'])assert.deepEqual(w.s().line[k],{active:team(k,4),bench:[k+'5',k+'6',k+'7']})
+  assert.deepEqual([w.s().clock,w.s().period,w.s().score],[287310,4,{a:4,b:4}])
+  const again=w.engine.save()
+  assert.deepEqual(again.matches[0].def.sides,row.def.sides)
+  assert.deepEqual(world('hockey-varsity',7,{saved:again}).s().line,w.s().line)
+  assert.equal(w.feed('restart','a1'),'committed')
+  assert.equal(w.feed('score','a6',{points:1}),'invalid')
+})

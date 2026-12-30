@@ -1,4 +1,4 @@
-import {DamageModel} from './things/damage-model/model.ts'
+import {DamageModel,type Resolution} from './things/damage-model/model.ts'
 import type {Contact,Vec} from './things/damage-model/body.ts'
 import {ground} from './contact.ts'
 import {insideWorld,local,random,smooth,wrap} from './geo.ts'
@@ -166,9 +166,19 @@ export class Encounters {
     this.active.set(r.id,f)
     return f
   }
-  vehicleHit(r:Resident,t:number,vx:number,vz:number,mass=1500,solved?:ThrownContact,actor='vehicle',resolved?:import('./things/damage-model/model.ts').Resolution){
+  private reported=new WeakSet<Resolution>()
+  vehicleHit(r:Resident,t:number,vx:number,vz:number,mass=1500,solved?:ThrownContact,actor='vehicle',resolved?:Resolution){
     const force=solved?.impact.speed??Math.hypot(vx,vz),old=this.active.get(r.id)
-    if(force<.75||this.unavailable?.(r.id)||!this.bound&&old&&(old.mode==='down'||old.impact===t))return
+    if(force<.75||!this.bound&&old&&(old.mode==='down'||old.impact===t))return
+    // The damage batch publishes death before the car reports its impact.
+    // Let that same receipt finish the reaction once, even though the
+    // resident has already closed to subsequent contacts.
+    if(this.unavailable?.(r.id)){
+      if(resolved?.state!=='dead'||resolved.cause!=='impact'||resolved.actor!==actor||
+        resolved.target!==(this.identity?.(r.id)??residentKey(r.id))||this.reported.has(resolved)||
+        this.model.readBody(resolved.target)?.last?.event!==resolved.event)return
+      this.reported.add(resolved)
+    }
     this.sample(t)
     const key=this.register(r.id)
     const hit=resolved??this.model.contact(key,actor,'impact',solved??{impact:{mass,speed:force,down:force>=3.2,otherMass:75},

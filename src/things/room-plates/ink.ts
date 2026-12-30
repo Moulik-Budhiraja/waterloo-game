@@ -152,9 +152,9 @@ const symbols=`
   coverage=max(coverage,1.-smoothstep(-aa,aa,stroke));`
 
 export function printFace(m:Material,model:string,glyphs:DataTexture,data:ReturnType<typeof table>,images:DataTexture[],fg=0xfffaf0){
-  const old=m.onBeforeCompile,key=m.customProgramCacheKey(),large=model==='panel'
+  const old=m.onBeforeCompile,key=m.customProgramCacheKey,large=model==='panel'
   const dimensions=model==='paper'?'279.,216.':model==='strip'?'600.,120.':'232.,114.'
-  m.customProgramCacheKey=()=>key+'-dc-'+model+'-'+data.count
+  m.customProgramCacheKey=()=>key.call(m)+'-dc-'+model+'-'+data.count
   m.onBeforeCompile=(shader,renderer)=>{
     old.call(m,shader,renderer)
     Object.assign(shader.uniforms,{dcFloor:{value:images[0]},dcDirectory:{value:images[1]??images[0]},dcGlyphs:{value:glyphs},

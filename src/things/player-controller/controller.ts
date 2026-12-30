@@ -1,9 +1,10 @@
 import {brake,mismatch,type Drift} from '../moving-platform-riding/momentum.ts'
 import {Walker,type Physics,type Input} from '../../physics.ts'
 import {linkPresentation} from '../../presentation-owner.ts'
+import {lerp,smooth} from '../../geo.ts'
 import {dt,freeze} from '../physics-and-ragdoll/body.ts'
 import type {Filter,PhysicsService,Shape,State,Vec} from '../physics-and-ragdoll/service.ts'
-import {capsule,cast,floorAt,solid,type Contact} from './sweep.ts'
+import {capsule,cast,floorAt,solid,travel,type Contact} from './sweep.ts'
 import {propose,type Candidate,type Intent,type FlightPlan} from './step.ts'
 import {filter,steep,stepLimit} from './support.ts'
 import {span,type Posture} from './cast.ts'
@@ -12,7 +13,7 @@ import {anchor,attached,feet,Moving,type Anchor} from './moving.ts'
 import {accepted,reject,finite,posture,Profiles,Proposals,type Request,type Attachment,type Destination,type Result,type Coating} from './requests.ts'
 import {SoleSupport} from './feet.ts'
 import type {Person} from '../../people.ts'
-import {legacy,type Gaits} from './drive.ts'
+import {dot,legacy,type Gaits} from './drive.ts'
 
 export type Touchdown={
   actor:'player',session:number,generation:number,step:number,flight:number,contact:string,
@@ -30,6 +31,7 @@ type FlightOwner={
 }
 
 let serial=0
+const moves=(owner:string,mode:State['mode'])=>mode!=='static'&&mode!=='sensor'&&!owner.startsWith('rig/')
 const neutral=():Input=>({forward:0,right:0,jump:false,run:false})
 type Kind='repair'|'transfer'|'supportLoss'|'supportGain'|'driveStop'|'step'|'slideStart'|'slideEnd'|'contact'|'launch'|'landing'|'motion'
 type Sample=ReturnType<PlayerController['readMotion']>
@@ -94,6 +96,7 @@ export class PlayerController {
   // The shoe pivot leaves at the seam. The wider collision hemisphere
   // can still ride the departing rim briefly during a free stride.
   private rim?:{body:Anchor['body'],sole:number,vy:number,offset:number,previous:number}
+  private walkOff?:NonNullable<Candidate['floor']>
   private drift?:Drift
   private slip=0
   private support?:Candidate['floor']
@@ -135,14 +138,16 @@ export class PlayerController {
     this.active=false
     this.path=[];this.previous=this.safe=undefined
     this.displacement=[0,0,0];this.stride=0;this.support=null;this.ground=undefined;this.sliding=false;this.slip=0;this.drift=undefined;this.rim=undefined
+    this.walkOff=undefined
     this.last=undefined
   }
   connect(service:PhysicsService){
     if(this.service===service||this.stopped)return
-    const start=(states:readonly State[],step:number)=>{
+    const start=(states:readonly State[]|undefined,step:number)=>{
       if(this.service!==service)return
+      const dynamic=states?states.some(b=>moves(b.owner,b.mode)):service.someBody(moves)
       this.proposals.flush()
-      this.dynamic=states.some(b=>b.mode!=='static'&&b.mode!=='sensor'&&!b.owner.startsWith('rig/'))
+      this.dynamic=dynamic
       this.doors=this.phys.movingDoors
       this.before=this.stage(step)
     }
@@ -185,7 +190,7 @@ export class PlayerController {
       }
       this.moving=undefined
     }
-    const detach=service.beforeStep(start)
+    const detach=service.beforeStep(start,'tick')
     let off:()=>void
     try{off=service.afterStep(finish)}catch(error){detach();throw error}
     this.remove?.()
@@ -257,7 +262,7 @@ export class PlayerController {
     const owner=this.resolver
     const plan:FlightPlan|undefined=owner?.beforeMove?{
       session:this.session,generation:this.generation,step,flight:this.flight,edge:this.intent.edge||this.buffered,
-      managed:owner.managed?.(),beforeMove:request=>owner.beforeMove!(request),groundMove:owner.groundMove
+      walkOff:this.walkOff,managed:owner.managed?.(),beforeMove:request=>owner.beforeMove!(request),groundMove:owner.groundMove
     }:undefined
     const p=this.p
     let source=p
@@ -279,6 +284,25 @@ export class PlayerController {
     if(this.stopped||this.resolver||owner!=='jump-and-landing')throw Error('Flight owner unavailable')
     this.resolver=callbacks
     return ()=>{if(this.resolver===callbacks){this.resolver=undefined;this.before=undefined}}
+  }
+  private coast(q:Candidate,fraction:number,{gaits,drive}:NonNullable<Candidate['coast']>){
+    if(!q.ground||this.phys.riding||this.moving?.carried||this.moving?.stopped.length)return
+    // Air steering already chose this step's velocity. Sweep its unused
+    // time on the receiving floor, keeping the first contact immutable.
+    const p=Object.assign(new Walker(),q.p)
+    const v={x:p.vx,z:p.vz}
+    const path=travel(p,this.phys,this.service,v,q.outgoing,q.outgoing,dt*(1-fraction),q.ground,this.shape,1,gaits.stride)
+    const floor=path.floor
+    if(!floor||floor.hit?.body!==q.floor?.body||floor.hit?.part!==q.floor?.part||
+       this.phys.swimmable(p.x,p.z)||!inspect(this.phys,this.service,feet(p),this.shape,true).clear)return
+    p.speed=Math.hypot(p.vx,p.vy,p.vz)
+    p.running=smooth(2.3,5.4,p.speed);p.moving=smooth(.04,1.28,p.speed)
+    p.phase+=2*Math.PI*(gaits.stride?path.cycles:path.distance/lerp(gaits.walkSpan??1.62,gaits.runSpan??3.79,p.running))
+    if(!Number.isFinite(p.phase)||!Number.isFinite(p.speed))return
+    q.p=p;q.ground=floor;q.floor=floor.hit
+    q.distance=path.distance;q.attempt=path.attempt
+    if(dot(v,drive)>0){q.driven=path.driven;q.metres=path.metres}
+    for(const hit of path.contacts)q.contacts.push({...hit,fraction:fraction+(1-fraction)*hit.fraction})
   }
   private resolve(q:Candidate,step:number){
     const owner=this.resolver,landing=q.landing
@@ -324,10 +348,17 @@ export class PlayerController {
       q.p.x+=(to[0]-from[0])*f;q.p.z+=(to[2]-from[2])*f
       if(!hit)q.drift=d.end
       if(frame)this.anchor=attached(this.service,frame.body,q.p)
-    }
+    }else if(q.coast)this.coast(q,landing.fraction,q.coast)
     q.p.land=Math.min(1,Math.max(0,event.pointVelocity[1]-landing.speed)/5)
     landing.hard=false
     owner.commit?.(answer)
+  }
+  // A correction can cross a platform seam after the ordinary stride.
+  // Keep the support velocity and local point at the final planted feet.
+  private updateAnchor(p:Walker,floor:Candidate['floor'],ground:Candidate['ground'],deck:Moving['floor']){
+    this.anchor=deck&&floor?.body===deck.handle?anchor(deck,p,ground?.sole):undefined
+    if(!this.anchor&&floor&&p.grounded)this.anchor=attached(this.service,floor.body,p)
+    this.presentedDeck=this.anchor?.body===deck?.handle?deck:undefined
   }
   private commit(q:Candidate,step:number){
     const p=this.p,phys=this.phys
@@ -335,10 +366,7 @@ export class PlayerController {
     const start=feet(p),phase=p.phase
     if(!this.valid(q,step))return
     this.faulted=false
-    const deck=this.moving?.floor
-    this.anchor=deck&&q.floor?.body===deck.handle?anchor(deck,q.p,q.ground?.sole):undefined
-    if(!this.anchor&&q.floor&&q.p.grounded)this.anchor=attached(this.service,q.floor.body,q.p)
-    this.presentedDeck=this.anchor?.body===deck?.handle?deck:undefined
+    this.updateAnchor(q.p,q.floor,q.ground,this.moving?.floor)
     this.previous=start
     this.path=q.contacts
     this.outgoing=q.outgoing
@@ -352,6 +380,12 @@ export class PlayerController {
     const generation=this.generation
     this.resolve(q,step)
     if(generation!==this.generation||!this.allowed())return
+    if(q.p.grounded||q.launch||q.sliding||q.p.swimming||q.p.mantle)this.walkOff=undefined
+    else if(p.grounded){
+      const hit=q.initial?.hit
+      this.walkOff=hit&&q.p.lastGround>=0&&!q.startDrift&&q.split===undefined&&
+        this.service.read(hit.body)?.mode==='static'?hit:undefined
+    }
     if(q.p.lastJump<0)this.buffered=0
     const {elapsed}=p
     Object.assign(p,q.p,{elapsed})
@@ -375,7 +409,10 @@ export class PlayerController {
         if(Math.abs(next.y-end[1])>stepLimit||steep(next)||
             !inspect(phys,this.service,[p.x,next.y,p.z],this.shape,p.grounded).clear){
           ;[p.x,p.y,p.z]=end
-        }else if(p.grounded){p.y=next.y;q.ground=next;q.floor=next.hit}
+        }else if(p.grounded){
+          p.y=next.y;q.ground=next;q.floor=next.hit
+          this.updateAnchor(p,q.floor,q.ground,this.moving?.floor)
+        }
         if(q.request&&q.distance){
           const dx=end[0]-start[0],dz=end[2]-start[2]
           const kept=Math.max(0,Math.min(1,((p.x-start[0])*dx+(p.z-start[2])*dz)/(dx*dx+dz*dz||1)))
@@ -593,6 +630,7 @@ export class PlayerController {
     p.lastJump=p.lastGround=p.catchUntil=-1
     if(!Number.isFinite(p.heading))p.heading=before.heading||0
     this.cancel()
+    this.walkOff=undefined
     this.previous=feet(p);this.path=[];this.stride=0;this.displacement=[0,0,0]
     const after=this.last=this.readMotion()
     if(!this.faulted)this.dispatch({kind:'repair',fault:{candidate,reason,limiting},before,after})
@@ -709,7 +747,9 @@ export class PlayerController {
       }
       ;[p.x,p.y,p.z]=to
       this.phys.walkY=p.y
-      this.ground=check.support!;this.support=check.support!.hit;this.remember()
+      this.ground=check.support!;this.support=check.support!.hit
+      this.updateAnchor(p,this.support,this.ground,this.presentedDeck)
+      this.remember()
       this.before=undefined
       return accepted
     })

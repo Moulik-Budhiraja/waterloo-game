@@ -8,10 +8,12 @@ import {relationships} from '../relationships/index.ts'
 import {createDiscovery,accepts} from './index.ts'
 import {within} from './lessons.ts'
 import {cityMeeting} from './live.ts'
-import {teacher,rover,lamp,studySource} from './receipts.ts'
+import {teacher,rover,lamp,studySource,transcript} from './receipts.ts'
+import {page as discoveryMenu} from './menu.ts'
+import {resolve} from '../localized-text-system/index.ts'
 import {rangeBeacon} from '../electronics-bench/beacon.ts'
 import {products} from '../crafting-system/catalogue.ts'
-import {article,joints,teams,publicDesign} from './projects.ts'
+import {article,articleFields,instructions,joints,teams,publicDesign,title,subjectName} from './projects.ts'
 import {identity} from './record.ts'
 import {volunteers,freeAt} from './volunteers.ts'
 
@@ -68,6 +70,93 @@ function fixture({beacon=false,saved,liking=1,trust=0,reverse=0,confirmed,confir
   }
   return {s,d,state,inv,r,rel,c,sample,issue,study,events,greet,show,save,advance:d.school.advance}
 }
+
+test('study warnings and journal entries follow the language without starting work or changing saved lessons',()=>{
+  const w=fixture(),cleanup=[],controller=new AbortController()
+  const before=Object.getOwnPropertyDescriptor(globalThis,'document'),root={lang:'fr-CA'}
+  Object.defineProperty(globalThis,'document',{configurable:true,value:{
+    documentElement:root,createElement:()=>({remove(){}}),head:{append(){}}}})
+  let presentation,model,opened
+  const bench={registerPresentation(owner,revision,adapter){presentation=adapter;return ()=>{}}}
+  const ctx={get:()=>bench,onCleanup:fn=>cleanup.push(fn),signal:controller.signal}
+  const host={present(next){model=next;return true},back(){opened.leave()},dismiss(){opened.leave()}}
+  const item=id=>model.items.find(i=>i.id===id)
+  try{
+    const menu=discoveryMenu(ctx,w.c,w.s,w.d.school,{ready:()=>true})
+    const open=tab=>{
+      const entries=presentation.inspect(undefined,subpage=>{
+        opened=subpage
+        opened.open({station,valid:()=>true},host)
+      })
+      entries.find(e=>e.id===tab).command()
+    }
+    open('journal')
+    assert.equal(model.title,'Carnet de modèles')
+    assert.equal(item('none').label,'Aucun modèle appris.')
+    host.back()
+    w.issue()
+    open('samples')
+    assert.equal(model.title,'Démonter')
+    assert.equal(item('sample-0').label,'Feu arrière de vélo 1')
+    item('sample-0').command()
+    assert.equal(item('terms').label,'Feu arrière de vélo 1 · Sonde isolée · Hors tension · 2,40 s\nL’objet sera détruit. 80 g de déchets. Aucune pièce récupérée.')
+    assert.equal(item('study').label,'Démonter cet objet')
+    root.lang='en-CA';menu.update()
+    assert.equal(item('study'),undefined)
+    item('sample-0').command()
+    assert.equal(item('terms').label,w.c.result(lamp).name+' 1 · Insulated probe · Power isolated · 2.40 s\nThe sample will be destroyed. All 80 g become waste. No parts returned.')
+    host.back()
+    assert.equal(w.inv.get(w.sample).gross,80)
+    assert.equal(w.s.read(actor,lamp),'hidden')
+    for(const product of [lamp,rover]){
+      assert.equal(w.show(product),'started')
+      w.advance(2.4)
+    }
+    const journal=w.s.journal(actor)
+    assert.equal(journal.length,2)
+    open('journal')
+    assert.equal(model.title,'Design journal')
+    for(const [i,e] of journal.entries()){
+      const product=w.c.result(e.product)
+      assert.equal(e.transcript,article(product).join(' '))
+      assert.deepEqual(article(product).slice(2),transcript(e.product))
+      assert.equal(item('note-'+i).label,[product.name,...article(product)].join('\n'))
+    }
+    root.lang='fr-CA';menu.update()
+    assert.match(item('note-0').label,/La bande DEL repose sur la carte\./)
+    assert.match(item('note-1').label,/Vérifiez le pivotement du capteur\./)
+    for(const [i,e] of journal.entries())
+      assert.equal(item('note-'+i).label,[title(w.c.result(e.product),true),...article(w.c.result(e.product),true)].join('\n'))
+    assert.deepEqual(w.s.journal(actor),journal)
+  }finally{
+    controller.abort()
+    for(const fn of cleanup.reverse())fn()
+    w.d.dispose()
+    if(before)Object.defineProperty(globalThis,'document',before)
+    else delete globalThis.document
+  }
+})
+
+test('project lessons have two preparation lines and four translated steps for every design',()=>{
+  for(const p of [...products,rangeBeacon]){
+    if(!p.routes[0])continue
+    for(const [fr,locale] of [[false,'en-CA'],[true,'fr-CA']]){
+      const lines=articleFields(p,fr).map(field=>{
+        const rendered=resolve(field,locale)
+        assert.equal(rendered.fallback,undefined,p.id)
+        return rendered.text
+      })
+      assert.equal(lines.length,6,p.id)
+      assert.deepEqual(lines,article(p,fr))
+      assert.deepEqual(lines.slice(2),instructions(p,fr))
+      assert.ok(lines[1].endsWith(' → '+title(p,fr)))
+      assert.ok(lines.every(line=>line.trim()&&!line.includes('undefined')),p.id)
+    }
+  }
+  assert.equal(subjectName('printing',true),'impression 3D')
+  assert.equal(subjectName('autonomy',true),'autonomie')
+  assert.equal(subjectName('visitor',true),'visitor')
+})
 
 test('4 · 80 g, four contacts, exclusive lease, recovery and replay',()=>{
   const w=fixture()

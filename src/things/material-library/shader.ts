@@ -1,4 +1,4 @@
-export const sampling=`
+const common=`
 uniform highp sampler2DArray mlBase,mlDetail;
 uniform highp uint mlSeed;
 uniform vec4 mlRecipe,mlControls,mlMasks,mlWeather;
@@ -28,6 +28,27 @@ vec2 mlOffset(uint column,int row){
  uint h=mlByte(mlIndex(column,row),0u);
  return fract(vec2(mlByte(mlByte(h,117u),120u),mlByte(mlByte(h,118u),121u))/4294967296.);
 }
+float mlNoise(vec2 p){
+ ivec2 i=ivec2(floor(p));
+ vec2 t=smoothstep(vec2(0.),vec2(1.),fract(p));
+ uint left=mlIndex(mlSeed,i.x),right=mlIndex(mlSeed,i.x+1);
+ return mix(mix(mlOffset(left,i.y).x,mlOffset(right,i.y).x,t.x),
+ mix(mlOffset(left,i.y+1).x,mlOffset(right,i.y+1).x,t.x),t.y);
+}
+`
+// Interior finishes use procedural noise and sign faces replace the coating
+// pass. Both hooks must also exist in the texture-free program.
+const coating=`
+ float wet=mlWeather.x*mlWeather.y;
+ a.rough=mix(a.rough,.12,wet);
+ a.colour=mix(a.colour*(1.-.37*wet),vec3(.89,.92,.96),mlWeather.x*max(mlWeather.z,mlWeather.w));
+ a.colour=clamp(a.colour,0.,1.);
+ return a;
+}`
+export const restoring=common+`
+Finish mlSample(vec2 p,vec2 dx,vec2 dy){
+ Finish a=Finish(mlMean*mlTint,vec2(0.),clamp(mlControls.x+mlControls.y,0.,1.),max(0.,mlControls.z),0.);`+coating
+export const sampling=common+`
 void mlTap(inout Finish f,vec2 uv,vec2 dx,vec2 dy,uint column,int row,float w){
  vec3 q=vec3(uv+mlOffset(column,row),mlRecipe.x);
  vec4 base=textureGrad(mlBase,q,dx,dy),detail=textureGrad(mlDetail,q,dx,dy);
@@ -35,13 +56,6 @@ void mlTap(inout Finish f,vec2 uv,vec2 dx,vec2 dy,uint column,int row,float w){
  f.colour+=w*base.rgb;
  f.slope+=w*xy*inversesqrt(max(.001,1.-dot(xy,xy)));
  f.rough+=w*detail.z;f.metal+=w*detail.w;f.wear+=w*base.a;
-}
-float mlNoise(vec2 p){
- ivec2 i=ivec2(floor(p));
- vec2 t=smoothstep(vec2(0.),vec2(1.),fract(p));
- uint left=mlIndex(mlSeed,i.x),right=mlIndex(mlSeed,i.x+1);
- return mix(mix(mlOffset(left,i.y).x,mlOffset(right,i.y).x,t.x),
- mix(mlOffset(left,i.y+1).x,mlOffset(right,i.y+1).x,t.x),t.y);
 }
 Finish mlSample(vec2 p,vec2 dx,vec2 dy){
  vec2 uv=p/mlRecipe.y;
@@ -85,15 +99,9 @@ Finish mlSample(vec2 p,vec2 dx,vec2 dy){
   vec2 line=1.-smoothstep(vec2(gap-width),vec2(gap+width),edge);
   float seam=max(line.x,line.y)*(1.-smoothstep(.012,.065,width));
   a.colour=mix(a.colour,brick?vec3(.38,.33,.27):vec3(.085,.073,.06),seam);
- }
- float wet=mlWeather.x*mlWeather.y;
- a.rough=mix(a.rough,.12,wet);
- a.colour=mix(a.colour*(1.-.37*wet),vec3(.89,.92,.96),mlWeather.x*max(mlWeather.z,mlWeather.w));
- a.colour=clamp(a.colour,0.,1.);
- return a;
-}`
-export function terrainShader(source:string){
- return sampling+source.replace('float outside=street',`
+ }`+coating
+export function terrainShader(source:string,sample=sampling){
+ return sample+source.replace('float outside=street',`
  float mlArea=mlFine>1.?1.:mlRecipe.x==9.?(1.-r)*(1.-g)*(1.-b):paving;
  vec2 mlDx=dFdx(p),mlDy=dFdy(p);
  Finish ml=Finish(vec3(0.),vec2(0.),1.,0.,0.);

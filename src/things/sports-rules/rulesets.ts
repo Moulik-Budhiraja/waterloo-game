@@ -90,11 +90,11 @@ export const rulesets:readonly Ruleset[]=freeze([
   possession('hockey-league','hockey',6,6,{periods:halves(22,undefined,{ms:2*min,margin:1}),shootout:3,changes:'fly',
     fouls:{minorMs:3*min,majorMs:6*min,minors:3}}),
   // A Varsity Blues report has overtime and then a shootout. Seven minutes, three skaters and three shots are chosen.
-  possession('hockey-varsity','hockey',6,4,{periods:{count:3,ms:20*min,clock:'stopped'},overtime:{ms:7*min,skaters:3,once:true},
+  possession('hockey-varsity','hockey',6,4,{periods:{count:3,ms:20*min,clock:'stopped'},overtime:{ms:7*min,skaters:3,target:1,once:true},
     shootout:3,changes:'fly',fouls:minors}),
   possession('ball-hockey','ball-hockey',4,3,{periods:halves(20,3),overtime:{ms:2*min,once:true},shootout:3,changes:'fly',fouls:minors}),
   possession('broomball','broomball',6,4,{periods:halves(20),shootout:3,changes:'fly',fouls:minors}),
-  possession('flag-football','football',5,4,{scoring:[6,1,2],periods:halves(20),downs:{count:4,yards:25,snapMs:20000}}),
+  possession('flag-football','football',5,4,{scoring:[6,2],converts:[1,2],periods:halves(20),downs:{count:4,yards:25,snapMs:20000}}),
   // The Canadian amateur rule book has twelve a side and gives no smallest number, so ten is chosen.
   possession('football-varsity','football',12,10,{scoring:[6,3,2,1],converts:[1,2],periods:quarters(15),downs:{count:3,yards:10}}),
   possession('ultimate','ultimate',6,4,{periods:halves(18,5),stallMs:10000,changes:'point'}),

@@ -5,7 +5,7 @@ import {Bounds} from '../../physics.ts'
 import type {Context} from '../feature-modules/index.ts'
 import {dt} from '../physics-and-ragdoll/body.ts'
 import type {PhysicsService,Handle,Vec} from '../physics-and-ragdoll/service.ts'
-import {owner,type Site,type Volume} from './hinge.ts'
+import {owner,doorwayBounds,type Site,type Volume} from './hinge.ts'
 import {Operator,MotorSound,box,obstacles,protectedBy,type Signal} from './operator.ts'
 
 export const slideKey=JSON.stringify(['waterloo-walk','Waterloo','AL','north',1,4,'telescoping'])
@@ -53,7 +53,7 @@ export class Telescope extends Operator {
     this.audio=new MotorSound(ctx.sound,'belt')
     try{
       for(let i=0;i<4;i++){
-        this.cleanup.push(solver.replaceWorld(entry+'/'+i))
+        this.cleanup.push(solver.replaceWorld(entry+'/'+i,doorwayBounds(this.at,width)))
         const part=solver.registerBody({owner,id:slideKey+'/'+i,level:1,mode:'driven',mass:28,gravity:false,
           accepts:['solid','car','thrown'],parts:[{id:'panel',shape:{kind:'box',half:this.half}}],...this.pose(i,panel.open)})
         if(!part.ok)throw Error(part.reason)

@@ -26,7 +26,7 @@ function conversation(id=100067){
   let valid,choices,displayed
   const city=Object.assign(Object.create(Connections.prototype),{
     state,crowd,p:{x:0,y:0,z:0,elapsed:10},cam:{yaw:-Math.PI/2},drive:{},stops:[],
-    life:{visible:(_p,_phys,x)=>x!==2},devices:{conversation(){}},panel:{hidden:true},
+    life:{hands:{},visible:(_p,_phys,x)=>x!==2},devices:{conversation(){}},panel:{hidden:true},
     numbers:{topic(_id,_choices,check){valid=check},offer(){},finish(){return ''}},
     show(_title,text,menu){this.panel.hidden=false;displayed=text;choices=menu},close(){this.panel.hidden=true}
   })

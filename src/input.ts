@@ -34,6 +34,7 @@ export class Controls {
   capture?:ReturnType<typeof import('./things/player-activity-state/fixtures.ts').fixtures>['api']
   synthetic=false
   onClear?:()=>void
+  cancelPassage?:()=>boolean
   permits(intent:'move'|'run'|'jump'|'look'|'interact'){return !!this.activity&&route(this.activity,intent)}
   keys=new Set<string>()
   input:Input={right:0,forward:0,run:false,jump:false}
@@ -43,9 +44,9 @@ export class Controls {
   }
   private focused=document.hasFocus?.()??true
   pad?:()=>[number,number]
+  padDeflection=0
   aimHold?:(held:boolean)=>void
   padReset?:()=>void
-  padMoving=false
   touching=false
   stickX=0;stickY=0
   // A second run source beside Shift and the stick rim. The comfort settings may turn it into a toggle.
@@ -69,9 +70,17 @@ export class Controls {
     const press=(node:HTMLElement,on:boolean)=>{node.classList.toggle('touch-pressed',on)}
     let runner:HTMLElement|undefined
     const letGo=(node:HTMLElement|undefined,id:number)=>{if(node&&id!==-1&&node.hasPointerCapture(id))node.releasePointerCapture(id)}
-    window.addEventListener('pointerdown',e=>{suppress=e.pointerType!=='mouse'||paused()||!!this.activity?.read().focus},true)
     let free=false,owned=false,entered=false,mouseHeld=false
     let pending:{valid:boolean,timer:number}|undefined
+    window.addEventListener('pointerdown',e=>{
+      suppress=e.pointerType!=='mouse'||paused()||!!this.activity?.read().focus
+      // A keyboard walk can lock the mouse on a touchscreen. Chrome
+      // then reports the locked cursor position even on a button release.
+      if(e.pointerType==='touch'||e.pointerType==='pen'){
+        if(pending)pending.valid=false
+        if(document.pointerLockElement===a)document.exitPointerLock()
+      }
+    },true)
     const active=()=>this.focused&&!paused()&&!document.hidden&&innerWidth>0&&innerHeight>0&&!cam.views.active&&cam.camera.aspect>0&&(!cam.follow||this.permits('look'))
     this.pointerState=()=>owned?'locked':free?'free':pending?.valid?'pending':'unlocked'
     const cursor=(value:boolean)=>{
@@ -287,6 +296,7 @@ export class Controls {
       if(['Space','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.code))e.preventDefault()
       if(!e.repeat&&/^Key[WASD]$/.test(e.code)&&!free)lock()
       if(e.repeat)return
+      if(e.code==='Space'&&this.cancelPassage?.())return
       if(cam.follow&&['KeyX','BracketLeft','BracketRight'].includes(e.code)){
         if(!e.shiftKey&&!e.defaultPrevented&&active()&&!this.keys.has(e.code)){
           this.keys.add(e.code)
@@ -358,12 +368,13 @@ export class Controls {
       else if(stick===e.pointerId){const {x,y}=tilt(e);this.stickX=x;this.stickY=y}
     }
     s.onpointerdown=e=>{
+      if(e.button!==0)return
       if(taken.has(s)){
         startGrip(s,e,!grips.has(s)&&!paused()&&taken.get(s)!.enabled()?tilt(e):undefined)
         return
       }
       if(stick!==-1||paused())return
-      this.padMoving=false;this.touching=true;stick=e.pointerId;s.setPointerCapture(stick);press(s,true);move(e)
+      this.touching=true;stick=e.pointerId;s.setPointerCapture(stick);press(s,true);move(e)
     }
     const endStick=()=>{this.touching=false;stick=-1;this.stickX=this.stickY=0;thumb.style.transform='';press(s,false)}
     s.onpointermove=move
@@ -373,6 +384,7 @@ export class Controls {
     }
     const jump=el('jump')
     jump.onpointerdown=e=>{
+      if(e.button!==0)return
       e.preventDefault()
       const binding=this.vertical
       if(paused()||jumping!==-1)return
@@ -453,7 +465,7 @@ export class Controls {
   readonly bindGrip:(node:HTMLElement,grip:Grip)=>()=>void
   private touchJump=false
   private spaceEdge=false
-  clear(){this.touching=this.padMoving=false;this.padReset?.();this.onClear?.();this.input.jumpHeld=false;this.touchJump=this.spaceEdge=this.sprint=false;this.release();this.keys.clear();this.stickX=this.stickY=0;this.input.jump=this.input.run=this.input.explicit=false;this.input.right=this.input.forward=0}
+  clear(){this.touching=false;this.padDeflection=0;this.padReset?.();this.onClear?.();this.input.jumpHeld=false;this.touchJump=this.spaceEdge=this.sprint=false;this.release();this.keys.clear();this.stickX=this.stickY=0;this.input.jump=this.input.run=this.input.explicit=false;this.input.right=this.input.forward=0}
   tick(dt:number,cam:Chase){
     const down=(...k:string[])=>k.some(key=>this.keys.has(key))?1:0
     const look=!cam.follow||!cam.views.active&&cam.camera.aspect>0&&this.permits('look')
@@ -463,10 +475,10 @@ export class Controls {
     const touch=this.touching||this.stickX||this.stickY
     // Only a focused pad sample may clear the neutral latch set on blur.
     const [sx,sy]=touch?[this.stickX,this.stickY]:this.focused===false?[0,0]:this.pad?.()??[0,0]
-    // An anchored vehicle entry can be cancelled even though walking is suppressed.
-    this.padMoving=!touch&&(Math.abs(sx)>.2||Math.abs(sy)>.2)
     this.input.right=x+sx
     this.input.forward=y+sy
+    // An anchored action can listen for cancellation while walking is disabled.
+    this.padDeflection=touch||this.suspended?0:Math.max(Math.abs(sx),Math.abs(sy))
     this.input.source=x||y?'keyboard':touch?'touch':'pad'
     this.input.explicit=!!down('ShiftLeft','ShiftRight')||this.sprint
     this.input.runAllowed=!this.suspended&&this.permits('run')

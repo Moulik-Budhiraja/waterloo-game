@@ -17,6 +17,34 @@ export function recover(store:Pick<Storage,'getItem'>,raw:string|null){
   return raw
 }
 
+// Look beyond this tab's ledger when retiring a promise. A legacy transfer
+// can lack a work ID and outlive the city's ten most recent history entries.
+export function paymentCheck(party:string){
+  // A stale tab can retry the same care save every second. Re-read storage
+  // each time, but replay a given ledger only once per local sequence.
+  let last:{value:string|null,sequence:number,paid:boolean}|undefined
+  return (store:Pick<Storage,'getItem'>,sequence:number)=>{
+    const value=store.getItem('waterloo.thing.1.economy')
+    if(last&&last.sequence===sequence&&last.value===value)return last.paid
+    last=undefined
+    const paid=paidSince(value,party,sequence)
+    last={value,sequence,paid}
+    return paid
+  }
+}
+function paidSince(value:string|null,party:string,sequence:number){
+  if(!value)return false
+  const record=JSON.parse(value)
+  if(record.version!==1||!(record.data?.legacy?.sequence>sequence))return false
+  const ledger=new Ledger(record.data),purse=account(party,'cash','purse')
+  for(const row of ledger.bySequence.values()){
+    const {request,entries}=row
+    if(row.sequence<=sequence||request.kind!=='transfer'||request.input.producer!=='city')continue
+    if(entries.some(e=>e.id===purse&&e.delta>(ledger.refunded.get(row.sequence)??0)))return true
+  }
+  return false
+}
+
 const court=account('city','till','restitution')
 const external=(who:string)=>account(who,'clearing','external')
 const number=(l:Ledger,id:string)=>l.positions.get(id)!.cents
@@ -65,7 +93,7 @@ export function batch(l:Ledger,instant:number){
   }}
 }
 type Draft=ReturnType<typeof batch>
-export function adapter(city:CityState,read:()=>Ledger,commit:(fn:(draft:Draft)=>void)=>boolean,flush:()=>boolean,qa:boolean){
+export function adapter(city:CityState,read:()=>Ledger,commit:(fn:(draft:Draft)=>void,separateSave?:boolean)=>boolean,flush:()=>boolean,qa:boolean){
   const d=city.data
   const available=()=>read().positions.get(cash)?.cents??0
   const owed=()=>debts(read()).reduce((n,b)=>n+b.remaining,0)
@@ -75,7 +103,18 @@ export function adapter(city:CityState,read:()=>Ledger,commit:(fn:(draft:Draft)=
   }
   const api={
     flush,charged,
-    post(reason:string,cents:number,party='city-services',event?:string,opening?:number){
+    // Follow replacements in journal order. A fully refunded transfer still
+    // owns its work ID, so retrying the same purchase needs a fresh one.
+    paymentAttempt(event:string){
+      const ledger=read()
+      let work=event
+      for(const {request,sequence,entries} of ledger.bySequence.values()){
+        if(request.kind==='transfer'&&request.input.work===work&&request.input.producer==='city'&&
+           ledger.refunded.get(sequence)===Math.abs(entries[0].delta))work=event+'/retry/'+sequence
+      }
+      return work
+    },
+    post(reason:string,cents:number,party='city-services',event?:string,opening?:number,separateSave=false){
       if(!cents)return true
       if(event&&charged(event))return false
       const terms=d.property?.receipts.at(-1)
@@ -84,7 +123,7 @@ export function adapter(city:CityState,read:()=>Ledger,commit:(fn:(draft:Draft)=
       return commit(b=>{
         b.ensure(other,opening)
         b.transfer(reason,[[cash,cents],[other,-cents]],event,objects)
-      })
+      },separateSave)
     },
     rental:(due:number)=>commit(b=>b.rental(due)),
     rival(buyer:number,seller:number,cents:number,event:string){

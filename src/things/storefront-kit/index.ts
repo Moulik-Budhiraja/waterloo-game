@@ -1,3 +1,4 @@
+import {rigidFacets} from '../level-of-detail/facets.ts'
 import * as T from 'three'
 import {Batch,STEEL,PANEL,type V} from '../../mesh.ts'
 import type {Layout} from '../../layout.ts'
@@ -78,7 +79,9 @@ export function leaf(walls:T.Material,glass:T.Material,notice?:(m:Batch)=>void){
   }
   // The door provider recognises the legacy metal index layout only on a
   // direct mesh. Keep the two visibility handles without exposing those offsets.
-  metal.add(m.mesh(walls))
+  const frame=m.mesh(walls)
+  rigidFacets(frame)
+  metal.add(frame)
   node.add(metal,pane)
   return node
 }
@@ -133,7 +136,8 @@ export function barriers(l:Layout,walls:import('../../physics.ts').Bounds){
 // WorldFinishes compiles a single citySample for glass. Set that sample's
 // inputs after its shader extension is installed, with no overlay draw.
 export function weather(material:T.Material,wetness?:{value:number}){
-  const compile=material.onBeforeCompile
+  const compile=material.onBeforeCompile,program=material.customProgramCacheKey.bind(material)
+  material.customProgramCacheKey=()=>program()+'-storefront'
   const film={value:new T.Vector4(1,0,0,0)}
   let override=false
   material.onBeforeCompile=(s,r)=>{

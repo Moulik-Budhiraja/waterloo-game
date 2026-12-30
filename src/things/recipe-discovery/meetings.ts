@@ -6,9 +6,12 @@ import {clear} from '../interaction-arbitration/geometry.ts'
 import {key} from '../inventory-and-ownership/index.ts'
 import {subjectName} from './projects.ts'
 import {freeAt,volunteers} from './volunteers.ts'
-import {choice,original,type Choice} from '../localized-text-system/city.ts'
+import {choice,label,type Choice,type Line} from '../localized-text-system/city.ts'
+import {literal,ref} from '../localized-text-system/index.ts'
+import {copy} from '../localized-text-system/screen.ts'
+import {action} from '../localized-text-system/controls.ts'
 import {within,type Hosts,type Meeting} from './lessons.ts'
-import {words as t} from './menu.ts'
+import {french} from './menu.ts'
 
 const provider='project-meetings',hello='project-greeting',actor='player'
 type Point={x:number,z:number,place:string}
@@ -42,7 +45,7 @@ export function meetings(ctx:Context,hosts:Hosts,groups:Record<string,string[]>,
     const nearby:Point[]=[]
     if(!ctx.rooms.active)for(const q of people.seats.around(p.x,p.z,200)){
       if(q.terrace===undefined&&Math.hypot(p.x-q.x,p.z-q.z)<=200)
-        nearby.push({x:q.x,z:q.z,place:t('Public bench','Banc public')})
+        nearby.push({x:q.x,z:q.z,place:copy('recipe-discovery.meeting.bench')})
     }
     for(const stop of [...stops,...nearby.sort((a,b)=>distance(a)-distance(b))]){
       if(distance(stop)<=25)continue
@@ -53,17 +56,18 @@ export function meetings(ctx:Context,hosts:Hosts,groups:Record<string,string[]>,
       }
     }
   }
-  function describe(q:Point,start:number,end:number){
+  function describe(q:Point,start:number,end:number,person?:string){
     const x=q.x-p.x,z=q.z-p.z
     const time=(a:number)=>{const m=(local()+a-r.minute()+1440)%1440;return Math.floor(m/60)+':'+String(m%60).padStart(2,'0')}
-    return q.place+' · '+time(start)+'–'+time(end)+' · '+Math.round(Math.abs(x))+' m '+(x>0?'E':t('W','O'))+
-      ' · '+Math.round(Math.abs(z))+' m '+(z>0?'S':'N')
+    const place=person?person+' · '+q.place:q.place
+    return ref('recipe-discovery.meeting.location',{place:literal(place),from:literal(time(start)),to:literal(time(end)),
+      x:Math.round(Math.abs(x)),z:Math.round(Math.abs(z)),east:x>0?'yes':'no',vertical:literal(z>0?'S':'N')})
   }
   function directory(refresh:()=>void,load=true){
     // Town identities stream separately from rooms. Resolve this small
     // roster on demand and never resume navigation on a stale panel.
     const missing=Object.values(groups).flat().filter(id=>!r.get(id))
-    if(load&&missing.length)return {body:[t('Checking schedules…','Vérification des horaires…')],choices:[],
+    if(load&&missing.length)return {body:[label('recipe-discovery.meeting.pending')],choices:[],
       pending:Promise.allSettled(missing.map(id=>r.loadIdentity(id)))}
     const roles=hosts.roles!
     const next=volunteers(r,roles)
@@ -72,20 +76,20 @@ export function meetings(ctx:Context,hosts:Hosts,groups:Record<string,string[]>,
       roles.robotics=next.robotics;roles.electronics=next.electronics
       ctx.checkpoint()
     }
-    const body:string[]=[],choices:Choice[]=[]
+    const body:Line[]=[],choices:Choice[]=[]
     const here=visit&&r.minute()<visit.end?visit:undefined
     if(here){
       here.refresh=refresh
-      body.push(r.get(here.id)!.name+' · '+describe(here,here.start,here.end))
+      body.push(describe(here,here.start,here.end,r.get(here.id)!.name))
     }else{
       const point=location(),start=r.minute(),end=start+60
       if(point)body.push(describe(point,start,end))
       for(const [subject,ids] of Object.entries(groups)){
-        const label=subjectName(subject,t('en','fr')==='fr')
+        const topic=literal(subjectName(subject,french()))
         const available=(id:string)=>!r.current(id)?.present&&freeAt(r,id,start,end,local())&&teaches(id,subject)
         const id=point&&ids.find(available)
-        if(!point||!id){body.push(label+' · '+t('Unavailable','Indisponible'));continue}
-        choices.push(choice(original(label+' · '+r.get(id)!.name),()=>{
+        if(!point||!id){body.push(ref('recipe-discovery.meeting.unavailable',{topic}));continue}
+        choices.push(choice(ref('recipe-discovery.meeting.tutor',{topic,name:literal(r.get(id)!.name)}),()=>{
           if(!city.open||city.panel.dataset.page!=='project-directory'||city.devices.access()||!city.remote())return
           if(visit&&r.minute()<visit.end||r.minute()>=end||!available(id)||!space(point.x,point.z)){refresh();return}
           const value={provider,key:'kit',start:r.minute(),end,primary:false,duty:'workshop',place:JSON.stringify([point.place,point.x,point.z])}
@@ -134,7 +138,7 @@ export function meetings(ctx:Context,hosts:Hosts,groups:Record<string,string[]>,
       if(!visit||!person||distance(visit)>2||!valid(visit,person))return []
       const {id,x,z,start}=visit,y=person.group.position.y
       return [{slot:'interact',generation:start,revision:1,verb:'greet',intent:'interact',priority:170,kind:'talk',
-        label:t('Talk','Parler'),id,context:{owner:'recipe-discovery',target:id},
+        ...action('interaction.action.talk'),id,context:{owner:'recipe-discovery',target:id},
         space:{aim:{x,y:y+1.2,z},base:{x,y,z},reach:1.65,allowance:.5,radius:.3}}]
     },begin(_,offer){
       const q=visit,who=person
@@ -148,13 +152,13 @@ export function meetings(ctx:Context,hosts:Hosts,groups:Record<string,string[]>,
       if(!live()||!reply('opening'))return false
       queueMicrotask(()=>{
         if(!live())return
-        const choices=[choice(original(t('Thanks for volunteering!','Merci pour ton aide !')),()=>{
+        const choices=[choice(label('recipe-discovery.meeting.thanks'),()=>{
           if(live())reply('warm')
           city.close()
         })]
         talk({teacher:id,encounter,live,consent:()=>free(q),free:()=>free(q)},who,choices,live)
-        choices.push(choice(original(t('See you later','À plus tard')),()=>city.close()))
-        city.show(r.get(id)!.name,t('I brought my workshop kit.','J’ai apporté ma trousse.'),choices)
+        choices.push(choice(label('recipe-discovery.talk.goodbye'),()=>city.close()))
+        city.show(r.get(id)!.name,label('recipe-discovery.meeting.kit'),choices)
       })
       return true
     }

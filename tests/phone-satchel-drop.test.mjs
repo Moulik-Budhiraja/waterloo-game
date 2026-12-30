@@ -78,10 +78,10 @@ test('Phone Unpack waits for the backpack containing the same paid coffee to be 
 for(const reclaim of [false,true])test(`Phone Take explains a dropped backpack before ${reclaim?'reclaim and retry':'direct paid collection'}`,async t=>{
   const {city,d,inventory,property,point,action,drop,pickup}=await coffeeCounter(t)
   function take(){
-    city.phone()
     action('phone.home.take')()
     assert.equal(city.open,false)
   }
+  city.phone()
   drop()
   assert.equal(property.storage(),false)
   const before=structuredClone([d.cash,d.incidents,d.reports,d.owed,d.supply,d.property.food,d.item])
@@ -90,8 +90,12 @@ for(const reclaim of [false,true])test(`Phone Take explains a dropped backpack b
   assert.match(resolve(city.notice,'en-CA').text,/backpack/)
   assert.match(resolve(city.notice,'fr-CA').text,/sac à dos/)
   assert.deepEqual([d.cash,d.incidents,d.reports,d.owed,d.supply,d.property.food,d.item],before)
+  city.phone()
+  assert.equal(action('phone.home.take'),undefined)
+  city.close()
   if(reclaim){
     pickup()
+    city.phone()
     take()
     assert.equal(d.cash,45)
     assert.equal(d.incidents.length,1)

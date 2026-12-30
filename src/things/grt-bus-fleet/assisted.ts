@@ -40,6 +40,7 @@ export async function assisted(model:Object3D){
       running:0,grounded:true,land:0,vy:0},()=>pose.h,true,'seated')
   }
   function release(){
+    person.releaseRig()
     group.removeFromParent()
     kit.scene.add(chair)
     for(const tree of [kit.scene,person.model])tree.traverse(o=>{

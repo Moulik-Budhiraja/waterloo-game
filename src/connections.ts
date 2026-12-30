@@ -5,7 +5,7 @@ import {phrase,english,fixed,revision as textRevision} from './things/localized-
 import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
 import {action as promptText,caption} from './things/localized-text-system/controls.ts'
 import {allowed} from './things/player-activity-state/live.ts'
-import {box,load,shortage,shortageCaption,shortageReasons,cargo,kitchenLines,nextStop,stockOffer,counterOffer,transfer,steward,pickupSpot,customer} from './supply.ts'
+import {box,load,previewStock,type Stock,shortage,shortageCaption,shortageReasons,cargo,kitchenLines,nextStop,stockOffer,counterOffer,transfer,steward,pickupSpot,customer} from './supply.ts'
 import {collisionAid} from './recovery.ts'
 import {shiftWaitRefused,mealDue,serviceNotice,shiftPage,syncShift,trainingWindow,type Workplace} from './shifts.ts'
 import {Devices} from './device-services.ts'
@@ -17,7 +17,7 @@ import {counterRight,character,fall,gap,inReach,carries,type ThrownContact} from
 import type {Aim} from './life.ts'
 import {Vector3,type Scene,Mesh} from 'three'
 import {CityState,unopenedOrder,trafficKey,prices,foods,firstName,type Contact} from './city-state.ts'
-import {Driving} from './driving.ts'
+import {Driving,type LandingCheck} from './driving.ts'
 import {reach,Gestures} from './gestures.ts'
 import {portions,type Life} from './life.ts'
 import {wrap,smooth} from './geo.ts'
@@ -33,6 +33,7 @@ import type {Motors} from './motors.ts'
 type Resident=Crowd['selected'][number]
 type Point={x:number,z:number}
 const range=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z)
+const atPickup=(person:Point)=>range(person,pickupSpot)<.5
 const names=['Sedan','SUV','Hatchback','Sports car']
 
 import {exchangeContact} from './city-state.ts'
@@ -96,7 +97,7 @@ export class Connections {
   tracking=new Map<number,number>()
   message=''
   until=0
-  exchange?:{id:number,kind:'message'|'lunch'|'gift',job:CityState['data']['work'],start:number,item:CityState['data']['item'],unpack:boolean,stamp?:string}
+  exchange?:{id:number,kind:'message'|'lunch'|'gift',job:CityState['data']['work'],start:number,item:CityState['data']['item'],unpack:boolean,stamp?:string,from?:Vector3}
   melee?:import('./things/melee-punching/thing.ts').Melee
   meleeAvailable?:()=>boolean
   isolatedCombat?:()=>boolean
@@ -107,6 +108,13 @@ export class Connections {
   swingStarted?:(token?:string)=>void
   combination=0
   meals=new Map<number,{type:Product,start:number,interval:number,hands:Gestures,receipt?:{point:Vector3,yaw:number}}>()
+  get presentingOrder(){
+    if(this.exchange&&this.exchange.kind!=='message')return true
+    if(this.meals.size)for(const meal of this.meals.values()){
+      if(meal.receipt&&this.p.elapsed-meal.start<.34)return true
+    }
+    return false
+  }
   projectile?:{mesh:Mesh,v:Vector3,end:number,mass?:number}
   thrownContact?:(r:Resident,point:{x:number,y:number,z:number})=>void
   life:Life
@@ -326,8 +334,8 @@ export class Connections {
     return this.crowd.selected.filter(r=>r.id!==exclude&&this.crowd.encounters.active.get(r.id)?.mode!=='down'&&this.near(r,13)).map(r=>r.id)
   }
   stockStamp?:()=>number
-  stock(){
-    return load(this.state,this.stockStamp?.()??this.workDay()*1440+Math.floor(this.clock()),id=>
+  stock(read=load){
+    return read(this.state,this.stockStamp?.()??this.workDay()*1440+Math.floor(this.clock()),id=>
       this.crowd.encounters.active.has(id)||(this.crowd.flee.get(id)??0)>this.p.elapsed)
   }
   buy(type:Product,steal=false,collect=false,point?:import('./actions.ts').ActionPoint){
@@ -357,6 +365,17 @@ export class Connections {
     this.notify(!steal&&paid!==undefined&&before!==paid?ref('inventory.food.bought',{product:type}):
       ref('connections.hint.value-amount-left',{value:verbatim(this.state.data.history[0]),amount:Math.round((this.state.data.cash)*100)}),collect||paid!==before)
     return true
+  }
+  private takeNotice(){
+    return this.atTill?.()&&serviceNotice(this.state.data.employment,this.clock())
+  }
+  private canTake(type:Product,point?:import('./actions.ts').ActionPoint,stock?:Stock){
+    const {data,food,property}=this.state
+    if(data.custody||data.item||this.drive.car||this.life.product||this.life.motion||this.life.reading||this.life.seat||
+      !this.allows('pickup','life',1)||point&&point.product!==type||this.takeNotice()||
+      box(type)&&shortage(stock??this.stock(previewStock),type))return false
+    const item={type,left:portions[type],stolen:true}
+    return food?.canTake(item,prices[type],point)??property?.canTake(item)??true
   }
   equip(){
     if(this.state.data.custody||!this.allows('pickup','life',1))return
@@ -507,21 +526,24 @@ export class Connections {
     if(this.crowd.encounters.carrying!==undefined&&!c)choices.push(choice(label('phone.home.satchel'),()=>{this.close();this.drop()},{physical:true}))
     if(d.item&&!c&&!this.life.motion&&!this.life.reading&&!this.life.seat){
       if(this.life.product)choices.push(choice(ref('inventory.food.throw',{product:d.item.type}),()=>{this.close();this.throwItem()},{physical:true}))
-      else if(this.allows('pickup','life',1)&&this.state.property?.storage()!==false)choices.push(choice(ref('inventory.food.unpack',{product:d.item.type}),()=>{this.equip();this.close()},{physical:true}))
+      else if(this.allows('pickup','life',1)&&(!this.state.property||this.state.property.canUnpack())){
+        const item=d.item
+        choices.push(choice(ref('inventory.food.unpack',{product:item.type}),()=>{
+          if(d.item===item&&!this.life.seat)this.equip()
+          this.close()
+        },{physical:true}))
+      }
     }
-    const currentOrder=shop&&box(shop)?counterOffer(this.stock()):undefined
-    if(shop&&!d.item&&this.allows('pickup','life',1))choices.push(choice(label('phone.home.take'),()=>{
-      const issue=this.atTill()&&serviceNotice(d.employment,this.clock())
+    const stock=shop&&box(shop)?this.stock(previewStock):undefined
+    const currentOrder=stock?counterOffer(stock,d.supply??null):undefined
+    if(shop&&this.canTake(shop,this.servicePoint?.(),stock))choices.push(choice(label('phone.home.take'),()=>{
+      const issue=this.takeNotice()
       if(issue)this.notify(issue)
       else if(currentOrder&&!currentOrder(this.stock()))this.notify(label('connections.notice.order-changed-check-the-counter-again'))
-      else if(this.counter()===shop&&this.buy(shop,true,false,this.servicePoint?.())){
-        // Take bypasses Life.receiveProduct. The exchange belongs to the order, even if it stays packed.
-        const item=this.state.data.item
-        if(item?.type==='meal'&&item.exchange&&this.life.returns.item==='renison-token'){
-          this.life.returns.item='meal'
-          this.life.returns.changed?.()
-        }
-        this.equip()
+      else if(this.counter()===shop){
+        const point=this.servicePoint?.()
+        if(this.state.property?.storage()===false)this.notify(label('connections.notice.retrieve-backpack-for-take'))
+        else if(this.canTake(shop,point)&&this.buy(shop,true,false,point))this.equip()
       }
       this.close()
     },{physical:true},true))
@@ -717,7 +739,8 @@ export class Connections {
     const contacts=this.stops.filter(r=>(d.people[r.id]?.trust??0)>=0)
     const choices:Choice[]=[]
     const a=contacts[d.jobs%contacts.length],b=contacts[(d.jobs+1)%contacts.length]
-    const hungry=contacts.filter(c=>!d.people[c.id]?.lunchReceived)
+    const available=(c:Contact)=>!d.people[c.id]?.lunchReceived&&(this.state.food?.canReceive(c.id)??true)
+    const hungry=contacts.filter(available)
     const customer=hungry[d.jobs%hungry.length]
     const show=(reason?:Line)=>this.show(ref('connections.heading.courier-count-completed',{count:d.jobs}),[
       ...reason?[reason]:[],
@@ -728,7 +751,7 @@ export class Connections {
       contacts.length>1?ref('connections.line.place-to-place1-no-purchase-needed',{place:verbatim(a.place),place1:verbatim(b.place)}):
         fixed('connections.line.talk-to-residents-to-rebuild-trust')
     ],choices)
-    if(customer&&!d.reports)choices.push(choice(label('connections.choice.food-delivery'),()=>{if(!this.remote(show))return;this.state.order(customer);this.jobs()}))
+    if(customer&&!d.reports)choices.push(choice(label('connections.choice.food-delivery'),()=>{if(!this.remote(show))return;if(available(customer))this.state.order(customer);this.jobs()}))
     if(contacts.length>1)choices.push(choice(label('connections.choice.carry-a-message'),()=>{if(!this.remote(show))return;this.state.order(b,a);this.jobs()}))
     choices.push(choice(label('connections.choice.shifts'),()=>this.shifts()),choice(label('phone.home.back'),()=>this.phone()))
     show()
@@ -764,11 +787,11 @@ export class Connections {
       speech=fixed('connections.speech.i-got-the-last-rice-box-from-that-pot')
       line=english(speech)
     }
-    if(id===steward&&mem.trust>=0){
+    if(id===steward&&mem.trust>=0&&atPickup(r)){
       const s=this.stock(),parcel=cargo(s),minute=s.minute,current=stockOffer(s)
       const present=()=>{
         const person=this.crowd.selected.find(n=>n.id===id)
-        return person&&this.crowd.hold===id&&this.facing(person)&&range(person,pickupSpot)<.5&&
+        return person&&this.crowd.hold===id&&this.facing(person)&&atPickup(person)&&
           range(this.p,person)<=1.1&&mem.trust>=0&&current(this.stock())
       }
       const interrupted=()=>{this.close();this.notify(label('connections.notice.handoff-interrupted-talk-to-lin-again'))}
@@ -833,7 +856,8 @@ export class Connections {
           }
           this.equip()
         }
-        this.exchange={id,kind:w.kind,job:w,start:this.p.elapsed,item:d.item,unpack,stamp:this.state.food?.stamp()}
+        const from=unpack||w.kind==='message'?undefined:this.life.hands.held?.getWorldPosition(new Vector3())
+        this.exchange={id,kind:w.kind,job:w,start:this.p.elapsed,item:d.item,unpack,from,stamp:this.state.food?.stamp()}
         if(w.kind==='message')this.crowd.greeting={id,time:this.p.elapsed}
         this.show(firstName(id),
           w.from?ref('connections.line.meeting-confirmed',
@@ -869,7 +893,8 @@ export class Connections {
         }
         const unpack=!this.life.product
         this.equip()
-        this.exchange={id,kind:'gift',job:w,start:this.p.elapsed,item,unpack,stamp:this.state.food?.stamp()}
+        const from=unpack?undefined:this.life.hands.held?.getWorldPosition(new Vector3())
+        this.exchange={id,kind:'gift',job:w,start:this.p.elapsed,item,unpack,from,stamp:this.state.food?.stamp()}
         this.show(firstName(id),label('connections.dialogue.for-me-i-d-love-that'),[choice(label('connections.choice.leave'),()=>this.close())])
       }))
     }
@@ -1229,9 +1254,9 @@ export class Connections {
     this.show(names[c.body],
       label('connections.dialogue.join-car-share-for-this-vehicle-or-take-it'),[choice(label('connections.choice.get-keys-12'),()=>start(true)),choice(label('connections.choice.steal-car'),()=>start(false),{},true)])
   }
-  leave(travel=false,side?:number){
+  leave(travel=false,side?:number,reserved?:number,clear?:LandingCheck){
     if(!travel&&this.activity&&!this.activity.can('exit',{owner:'transport',speed:this.drive.speed}).allowed)return
-    const car=this.drive.car,park=()=>this.drive.park(this.p,this.cam,travel,side)
+    const car=this.drive.car,park=()=>this.drive.park(this.p,this.cam,travel,side,reserved,clear)
     if(!(car&&this.transfers?this.transfers.transfer(car,true,side??-1,park,travel):park())){this.notify(label('connections.notice.stop-where-there-is-room-by-a-door'));return}
     if(!travel&&!this.transfers)this.activity?.sync('transport',{support:null})
     this.motors.update(this.p.x,this.p.z)
@@ -1307,7 +1332,8 @@ export class Connections {
       const {hands,type,start,interval}=meal,r=crowd.selected.find(r=>r.id===id)
       const elapsed=p.elapsed-start
       const paused=crowd.encounters.active.has(id)||(crowd.flee.get(id)??0)>p.elapsed
-      const eating=state.food?.meal(id,dt,!paused&&!!r?.actor?.person.group.visible)
+      const receiving=meal.receipt&&elapsed<.65
+      const eating=state.food?.meal(id,dt,!receiving&&!paused&&!!r?.actor?.person.group.visible)
       const left=eating?.left??portions[type]-Math.floor(elapsed/interval)
       const held=hands.held
       if(held)held.visible=false
@@ -1319,7 +1345,7 @@ export class Connections {
       const person=r.actor.person
       if(held&&held.parent!==person.group)person.group.add(held)
       const receipt=meal.receipt
-      if(receipt&&elapsed<.65){
+      if(receipt&&receiving){
         if(elapsed<.34&&!life.product&&!life.motion)life.hands.present(avatar,receipt.point,1-smooth(0,.34,elapsed))
         person.group.rotation.y+=wrap(receipt.yaw-person.group.rotation.y)*(1-smooth(.36,.65,elapsed))
         hands.pose(person,undefined,0,type)
@@ -1391,6 +1417,10 @@ export class Connections {
           const lift=smooth(0,.36,t)
           life.hands.present(avatar,avatar.group.localToWorld(new Vector3(.26,.88,-.12)),1-lift,obj)
           obj.scale.setScalar(smooth(0,.13,t))
+        }else if(exchange.from&&t<.36){
+          // The walking grip can differ from the offer pose. Begin at the
+          // actual order, keeping the wrist attached during the transition.
+          life.hands.present(avatar,exchange.from,1-smooth(0,.36,t),obj)
         }
         const offered=life.hands.present(avatar,point,smooth(.36,1.18,t),obj)
         const received=life.hands.present(person,point,smooth(.74,1.44,t))

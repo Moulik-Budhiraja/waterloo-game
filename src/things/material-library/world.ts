@@ -47,10 +47,19 @@ vec2 cityX=dFdx(p),cityY=dFdy(p);
 bool exclusive=(benchPath||porterCross)&&b==0.&&r*g>0.;
 float interlock=exclusive?g:(1.-r)*g*(1.-b);
 float grassWeight=exclusive?max(0.,1.-street-paving):(1.-r)*(1.-g)*(1.-b);
-accumulate(city,2,street,p,cityX,cityY,road);
-accumulate(city,3,interlock,p,cityX,cityY,pavers);
-accumulate(city,0,paving-interlock,p,cityX,cityY,walk);
-accumulate(city,9,grassWeight,p,cityX,cityY,lawn);
+// The gradients above belong to the whole footprint. Only the textureGrad
+// taps run inside this loop. Visit active layers in their original order so
+// the grain and paving seam still come from the same samples.
+float walkWeight=paving-interlock;
+int cityLayers=(street<=0.?0:1)|(interlock<=0.?0:2)|(walkWeight<=0.?0:4)|(grassWeight<=0.?0:8);
+while(cityLayers!=0){
+ int bit=cityLayers&-cityLayers;
+ cityLayers-=bit;
+ int layer=bit==1?2:bit==2?3:bit==4?0:9;
+ float weight=bit==1?street:bit==2?interlock:bit==4?walkWeight:grassWeight;
+ vec3 base=bit==1?road:bit==2?pavers:bit==4?walk:lawn;
+ accumulate(city,layer,weight,p,cityX,cityY,base);
+}
 value+=city.colour;
 city.rough/=max(.0001,city.wear);
 vec2 cityUV=p;
@@ -154,6 +163,13 @@ function special(shader:Parameters<Material['onBeforeCompile']>[0],kind:Kind){
 export class WorldFinishes{
  private members=new Set<Material>()
  private enabled=false
+ private redraws=new Set<()=>void>()
+ // A saved view taken without textures only needs the next successful load.
+ redrawWhenReady(redraw:()=>void){
+  if(this.enabled)return
+  this.redraws.add(redraw)
+  return ()=>{this.redraws.delete(redraw)}
+ }
  get count(){return this.enabled?this.members.size:0}
  private base={value:null as Texture|null}
  private detail={value:null as Texture|null}
@@ -173,6 +189,10 @@ export class WorldFinishes{
   if(this.enabled===on)return
   this.enabled=on
   for(const m of this.members)m.needsUpdate=true
+  if(on){
+   for(const redraw of this.redraws)redraw()
+   this.redraws.clear()
+  }
  }
  track(m:Material,kind:Kind){
   this.members.add(m)

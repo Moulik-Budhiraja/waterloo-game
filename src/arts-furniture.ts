@@ -1,6 +1,7 @@
 import {boards} from './things/sit-anywhere/bench.ts'
 import {edited} from './things/traversal-markup/bridge.ts'
 import * as T from 'three'
+import {fixtureInstances} from './fixture-surfaces.ts'
 import {loadCold} from './things/level-of-detail/cold.ts'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {PAINT,STEEL,WOOD,PLASTER} from './mesh.ts'
@@ -237,7 +238,7 @@ export class ArtsFurniture{
   private pool(name:string,geometry:T.BufferGeometry){
     this.parts.set(name,geometry)
     const most=Math.max(1,this.items.filter(f=>name.startsWith(f.model+'Timber')||name.startsWith(f.model+'Frame'+f.finish)).length)
-    const mesh=new T.InstancedMesh(geometry,this.material,name==='Pads'?this.items.length*4:most)
+    const mesh=fixtureInstances(geometry,this.material,name==='Pads'?this.items.length*4:most)
     mesh.name='Arts '+name;mesh.count=0;mesh.visible=false
     mesh.castShadow=name!=='Pads';mesh.receiveShadow=true
     this.pools.set(name,{mesh,count:0});this.group.add(mesh)
@@ -245,7 +246,10 @@ export class ArtsFurniture{
   private put(name:string,matrix:T.Matrix4,colour?:T.Color){
     const pool=this.pools.get(name)!
     pool.mesh.setMatrixAt(pool.count,matrix)
-    if(colour)pool.mesh.setColorAt(pool.count,colour)
+    if(colour){
+      pool.mesh.setColorAt(pool.count,colour)
+      pool.mesh.instanceColor!.needsUpdate=true
+    }
     pool.count++
   }
   update(x:number,z:number){
@@ -264,7 +268,6 @@ export class ArtsFurniture{
       mesh.count=count;mesh.visible=count>0
       if(!count)continue
       mesh.instanceMatrix.needsUpdate=true
-      if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
       mesh.computeBoundingSphere()
     }
   }

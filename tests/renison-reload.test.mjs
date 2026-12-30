@@ -4,6 +4,11 @@ import {registerHooks} from 'node:module'
 import {createInventory,itemId,key,profiles} from '../src/things/inventory-and-ownership/index.ts'
 import {adapters} from '../src/things/inventory-and-ownership/providers.ts'
 
+import {Life} from '../src/life.ts'
+import {CityState} from '../src/city-state.ts'
+import {bindCity} from '../src/things/inventory-and-ownership/city.ts'
+import {install} from '../src/things/inventory-and-ownership/live.ts'
+
 const pack=itemId('city-property','pack'),token=itemId('renison','token',1)
 const vessel=n=>itemId('renison',key('vessel',n),1)
 function world(saved,data={}){
@@ -44,7 +49,7 @@ async function cityFixture(){
     const city=new CityState(store),s=createInventory(snapshot),api=adapters(s,()=>720)
     bindCity(city,s,()=>720,n=>'citizen/'+n)
     const account=city.returns=life?.returns??{item:'renison-token',dirty:0}
-    if(life)life.hasLooseMeal=()=>api.looseMeal(city.data)
+    if(life)life.looseMeal=()=>api.looseMeal(city.data)
     api.restoreMeal(account,city.data)
     account.changed=()=>assert.ok(api.changeMeal(account))
     api.watchMealPack(account,()=>city.data)
@@ -82,50 +87,6 @@ for(const courier of [false,true])test(`Renison ${courier?'courier delivery':'gi
   back.account.dirty++;back.account.item='renison-token';back.account.changed()
   assert.equal(back.s.get(vessel(0)).place.anchor,'dish-return')
   assert.equal(back.s.get(token).holder,'player')
-})
-
-test('Phone Take exchanges the Renison token once before hand fit, even when the meal stays packed',async t=>{
-  const hooks=registerHooks({load(url,context,nextLoad){
-    if(!url.endsWith('.css'))return nextLoad(url,context)
-    return {format:'module',shortCircuit:true,source:''}
-  }})
-  const {Connections}=await import('../src/connections.ts').finally(()=>hooks.deregister())
-  const {FoodItems}=await import('../src/things/food-and-drink-items/index.ts')
-  const {install}=await import('../src/things/food-and-drink-items/live.ts')
-  const {createActivity}=await import('../src/things/player-activity-state/index.ts')
-  const {registerOwners}=await import('../src/things/player-activity-state/live.ts')
-  for(const fits of [true,false]){
-    const load=await cityFixture(),{city:state,s,account}=load(),cash=state.data.cash
-    const activity=createActivity(),life={returns:account,takeawayOpen:()=>true}
-    registerOwners(activity)
-    let menu,changes=0,atFit
-    const city=Object.assign(Object.create(Connections.prototype),{
-      state,life,activity,p:{elapsed:1},crowd:{encounters:{},selected:[]},drive:{nearby:()=>undefined},
-      enabled:()=>true,atTill:()=>false,counter:()=> 'meal',servicePoint:()=>({product:'meal',renisonLunch:true}),
-      devices:{client:'Phone',access:()=>false,options(){}},notify(){},panel:{hidden:true},
-      home(_summary,choices){this.panel.hidden=false;activity.sync('phone',{focus:{owner:'phone',page:'phone-home'}});menu=choices},
-      close(){this.panel.hidden=true;activity.sync('phone',{focus:null})}
-    })
-    const services={'inventory-and-ownership':s,'interaction-arbitration':{register:()=>()=>{}},'game-clock':{now:()=>({instant:0})}}
-    install({city,player:city.p,rooms:{},get:id=>services[id],onCleanup:fn=>t.after(fn),checkpoint(){}},new FoodItems())
-    const changed=account.changed
-    account.changed=()=>{changes++;changed()}
-    state.property.handling.fit=()=>{atFit=[account.item,s.get(token).holder,changes];return fits}
-    city.phone()
-    menu.find(c=>c.field?.key==='phone.home.take')[1]()
-    assert.deepEqual(atFit,['meal',null,1])
-    assert.equal(changes,1)
-    assert.equal(state.data.cash,cash)
-    assert.equal(state.data.item.stolen,true)
-    assert.equal(state.data.item.exchange,true)
-    assert.equal(life.product,fits?'meal':undefined)
-    assert.equal(!!s.get(state.data.property.food).grip,fits)
-    assert.equal(s.get(vessel(0)).def.condition,'meal')
-    const back=load(JSON.parse(JSON.stringify(s.save())))
-    assert.equal(back.account.item,'meal')
-    assert.equal(back.s.get(token).holder,null)
-    assert.equal(back.s.get(vessel(0)).def.condition,'meal')
-  }
 })
 
 function dropMeal({city,account}){
@@ -283,4 +244,144 @@ test('Renison reload does not revive spent food or take a vessel from a dropped 
   assert.equal(back.s.get(vessel(0)).holder,null)
   assert.equal(back.s.get(vessel(0)).place.parent,pack)
   assert.equal(back.s.get(token).holder,null)
+})
+
+test('a legacy duplicate in a dropped pack is gone when the pack is reclaimed',()=>{
+  const w=world()
+  w.change('meal');w.change('renison-empty');w.change('renison-token')
+  wear(w.s,false)
+  const back=w.reload()
+  assert.equal(back.account.item,'none')
+  assert.equal(back.s.get(vessel(0)).place.parent,pack)
+  wear(back.s,true)
+  assert.deepEqual(back.account,{item:'renison-empty',dirty:0})
+  assert.deepEqual(back.s.byProvider('renison').filter(v=>v.holder==='player').map(v=>v.id),[vessel(0)])
+  back.account.dirty++;back.change('renison-token')
+  assert.equal(back.s.get(token).holder,'player')
+  assert.equal(back.s.get(vessel(0)).place.anchor,'dish-return')
+})
+
+function lunch(mass){
+  const life=new Life(),s=createInventory()
+  let saved
+  const state=new CityState({getItem:()=>saved,setItem:(_,text)=>saved=text})
+  const binding=bindCity(state,s,()=>720,String)
+  binding.handling.fit=()=>true
+  install({city:{life,state},people:{selected:[],encounters:{}},onCleanup(){}},s,{minute:()=>720,resolve:()=>undefined})
+  s.register('supplies',1,{units:[{key:'load',owner:'player',place:{parent:pack,slot:'main'},
+    def:{kind:'books',mass,size:[200,100,75]}}]})
+  life.takeawayOpen=()=>true
+  life.charge=(type,q)=>state.purchase(type,false,true,q)
+  state.food={order(item,price,apply,collect){
+    item.exchange=true
+    return binding.order(item,price,apply,false,collect)
+  }}
+  const buy=()=>life.receiveProduct({renisonLunch:true,product:'meal'},{elapsed:1},{})
+  return {s,life,state,data:state.data,buy,reload:()=>world(s.save(),JSON.parse(saved??'{}'))}
+}
+
+test('Renison refuses the meal before charging when the vessel would overload the pack',()=>{
+  const {s,life,data,buy,reload}=lunch(9500)
+  const before=s.save()
+  assert.equal(buy(),false)
+  assert.equal(data.cash,45)
+  assert.equal(data.item,undefined)
+  assert.equal(data.property.food,undefined)
+  assert.equal(life.product,undefined)
+  assert.equal(life.returns.item,'renison-token')
+  assert.deepEqual(s.save(),before)
+  const back=reload()
+  assert.equal(back.account.item,'renison-token')
+  assert.equal(back.s.get(token).holder,'player')
+  assert.equal(back.s.get(vessel(0)),undefined)
+})
+
+test('the token frees enough space for an exact-fit vessel and the meal survives reload',()=>{
+  const {s,life,data,buy,reload}=lunch(9350)
+  assert.equal(buy(),true)
+  assert.equal(data.cash,34)
+  assert.equal(life.returns.item,'meal')
+  assert.equal(s.get(pack).loads.main.remaining,0)
+  const back=reload()
+  assert.equal(back.account.item,'meal')
+  assert.equal(back.s.get(token).holder,null)
+  assert.equal(back.s.get(vessel(0)).holder,'player')
+  back.change('renison-empty')
+  assert.equal(back.account.item,'renison-empty')
+})
+
+test('a previously paid meal that still cannot fit leaves the actual token usable on reload',()=>{
+  const {s}=lunch(9500)
+  const back=world(s.save(),{item:{type:'meal',left:2,exchange:true}})
+  assert.equal(back.account.item,'renison-token')
+  assert.equal(back.s.get(token).holder,'player')
+  assert.equal(back.s.get(vessel(0)),undefined)
+})
+
+test('the held serving and vessel must fit the total carried weight together',()=>{
+  const {s,data,buy}=lunch(9000)
+  s.register('gear',1,{units:[{key:'tool',owner:'player',place:{actor:'player',slot:'belt'},
+    def:{kind:'tool',mass:4200,socket:'belt',size:[200,100,75]}}]})
+  assert.ok(s.load('player').gross+650<=20000)
+  assert.ok(s.load('player').gross+650+650-5>20000)
+  assert.equal(buy(),false)
+  assert.equal(data.cash,45)
+  assert.equal(s.get(token).holder,'player')
+  assert.equal(s.get(vessel(0)),undefined)
+})
+
+test('phone Take exchanges the Renison token before the packed order is unpacked or reloaded',()=>{
+  const {s,life,state,data,reload}=lunch(1000)
+  // The phone uses a packed, stolen order and never calls Life.receiveProduct.
+  assert.ok(state.purchase('meal',true,false,{renisonLunch:true,product:'meal'}))
+  assert.equal(data.cash,45)
+  assert.equal(data.item.exchange,true)
+  assert.equal(s.get(data.property.food).place.parent,pack)
+  assert.equal(life.returns.item,'meal')
+  assert.equal(s.get(token).holder,null)
+  assert.equal(s.get(vessel(0)).holder,'player')
+  assert.ok(state.property.equip(true))
+  const back=reload()
+  assert.equal(back.account.item,'meal')
+  assert.equal(back.s.get(token).holder,null)
+  assert.deepEqual(back.s.byProvider('renison').filter(v=>v.holder==='player').map(v=>v.id),[vessel(0)])
+})
+
+test('a refused Renison charge leaves the token ready to exchange on retry',()=>{
+  const {s,life,state,buy,data}=lunch(1000)
+  state.money={post:()=>false,flush:()=>true}
+  assert.equal(buy(),false)
+  assert.equal(data.item,undefined)
+  assert.equal(data.property.food,undefined)
+  assert.equal(life.returns.item,'renison-token')
+  assert.equal(s.get(token).holder,'player')
+  assert.equal(s.get(vessel(0)),undefined)
+  delete state.money
+  assert.equal(buy(),true)
+  assert.equal(data.cash,34)
+  assert.equal(s.get(token).holder,null)
+  assert.equal(s.get(vessel(0)).holder,'player')
+})
+
+for(const end of ['sharing','throwing','delivering'])test(`${end} a Renison meal leaves the same returnable vessel before and after reload`,()=>{
+  const {s,life,state,data,buy,reload}=lunch(1000)
+  const customer={id:42,x:0,z:0,place:'Arts Quad'}
+  if(end==='delivering')assert.ok(state.order(customer))
+  assert.ok(buy())
+  if(end==='sharing')assert.ok(state.share(customer.id,data.item,undefined))
+  if(end==='throwing')assert.ok(state.property.launch())
+  if(end==='delivering'){
+    state.money={post:()=>false,flush:()=>true}
+    assert.equal(state.handoff(customer.id),false)
+    assert.equal(life.returns.item,'meal')
+    assert.equal(s.get(vessel(0)).def.condition,'meal')
+    delete state.money
+    assert.ok(state.handoff(customer.id))
+  }
+  assert.equal(data.item,undefined)
+  const back=reload()
+  assert.equal(back.account.item,'renison-empty')
+  assert.equal(life.returns.item,back.account.item)
+  assert.equal(s.get(token).holder,null)
+  assert.equal(s.get(vessel(0)).def.condition,'renison-empty')
 })

@@ -11,8 +11,9 @@ export default {
   setup(ctx){
     const api=ctx.get<Landmarks>('landmark-register')
     let joined=parents(api)
-    ctx.onCleanup(api.subscribe(undefined,b=>{
-      if(joined.some(p=>b.ids.includes(p.place)))joined=parents(api)
+    for(const {place} of joined)ctx.onCleanup(api.subscribe(place,b=>{
+      // Each matching subscription receives the same batch. Refresh on the first district only.
+      if(joined.find(p=>b.ids.includes(p.place))?.place===place)joined=parents(api)
     }))
     let held:Promise<void>|undefined,release:(()=>void)|undefined,fail=false
     let publications=0,handles=0,waiting=false

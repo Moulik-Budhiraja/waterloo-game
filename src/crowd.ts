@@ -6,7 +6,7 @@ import {diners,replaced} from './south-campus-tables.ts'
 import {loungers} from './arts-quad.ts'
 import {clearCoach} from './boarding.ts'
 import {courtDiners,superseded} from './arts-furniture.ts'
-import {Encounters,reactionPose,character} from './encounters.ts'
+import {Encounters,reactionPose,character,type Reaction} from './encounters.ts'
 import {DogWalks} from './dog-walk.ts'
 import {terraceSeats,terraceActivity} from './study-terrace.ts'
 import {platforms,busway} from './rail-line.ts'
@@ -14,7 +14,7 @@ import type {Transit,Lrv} from './transit.ts'
 import {deck} from './light-rail.ts'
 import * as T from 'three'
 import {wave} from './gestures.ts'
-import {Person} from './people.ts'
+import {Person,type Pose} from './people.ts'
 import {local,random,lerp,clamp,smooth,wrap,Grid,type Pt} from './geo.ts'
 import {pathways,sample,type Stroll} from './paths.ts'
 import type {Walker,Physics} from './physics.ts'
@@ -27,16 +27,20 @@ type Rider={train:Lrv,part:number,u:number,v:number,heading:number,driver:boolea
 export type Resident={usualAction?:string,evacuating?:boolean,terrace?:number,seat?:Rider,id:number,x:number,z:number,y:number,a:number,action:string,route?:Stroll,rank:number,actor?:Actor}
 function ride(r:Resident){
   const {train,part,u,v,heading,driver}=r.seat!
-  const q=train.poses[part]
-  const [x,z]=local(q.x,q.z,q.a,u,v)
-  r.x=x;r.z=z;r.y=q.y+deck+u*q.grade+(driver?.495:.044);r.a=q.a+heading
+  // Apply the car's local transform directly, without a temporary point per seat.
+  const q=train.poses[part],c=Math.cos(q.a),s=Math.sin(q.a)
+  r.x=q.x+c*u+s*v;r.z=q.z-s*u+c*v
+  r.y=q.y+deck+u*q.grade+(driver?.495:.044);r.a=q.a+heading
 }
 export type Guidance={inLift?:boolean,carried?:boolean,x:number,y:number,z:number,a:number,phase:number,moving:number,running?:number
   /** What the guide has them doing, when it is not a walk. They still move with a walking figure's legs. */
   action?:string
   /** Poses the arms after the walk has posed the body. */
   gesture?:(npc:Person)=>void}
-const place=(r:Resident,{x,y,z,a}:Guidance)=>Object.assign(r,{x,y,z,a})
+export function residentMotion(q:Pose,r:Resident,f:Reaction|undefined){
+  if(f){q.phase=f.phase;q.moving=f.speed;q.running=+(f.mode==='run'||f.mode==='fight')}
+  else if(r.evacuating){q.phase=q.elapsed*6;q.moving=1}
+}
 const guided=(id:number,{x,y,z,a,action='walk'}:Guidance,rank:number):Resident=>({id,x,y,z,a,action,rank})
 export class Crowd {
   footing?:{
@@ -247,7 +251,7 @@ export class Crowd {
       }
       for(const [id,g] of this.guidance)if(d(g.x,g.z)<range)found.push(guided(id,g,d(g.x,g.z)-9))
       const {x,z}=pickupSpot
-      if(d(x,z)<range)found.push({id:steward,x,z,y:this.phys.plan.floor(x,z),a:-2.64,action:'talk',rank:d(x,z)-9})
+      if(!this.guidance.has(steward)&&d(x,z)<range)found.push({id:steward,x,z,y:this.phys.plan.floor(x,z),a:-2.64,action:'talk',rank:d(x,z)-9})
       for(const r of this.riders){
         if(!r.seat!.train.near)continue
         ride(r)
@@ -255,6 +259,7 @@ export class Crowd {
         if(r.rank<36)found.push(r)
       }
       for(const r of this.seats.at(p.x,p.z)||[]){
+        if(this.guidance.has(r.id))continue
         if(r.terrace!==undefined){
           const activity=terraceActivity(r.terrace,hour)
           if(!activity)continue
@@ -311,6 +316,15 @@ export class Crowd {
     if(this.encounters.identity)for(const r of this.selected)this.encounters.restore(r,p.elapsed)
     this.belongings?.(this.selected)
   }
+  // A live pose owns the position until it releases the resident. Only return
+  // a route when the caller should sample it (in place or on a drawing copy).
+  placeResident(r:Resident,guided:Guidance|undefined,f:Reaction|undefined){
+    if(r.evacuating)this.evacuate?.(r,r.id-312941944880)
+    const pose=f??guided
+    if(pose){r.x=pose.x;r.y=pose.y;r.z=pose.z;r.a=pose.a}
+    else if(r.seat)ride(r)
+    else return r.route
+  }
   tick(p:Walker,rooms:Interiors,camera:T.PerspectiveCamera,snap=false,hour=10){
     if(snap||this.indoor!==rooms.active||p.elapsed>=this.next)this.find(p,rooms,hour)
     const c=camera.position
@@ -326,17 +340,12 @@ export class Crowd {
       const npc=s.actor!.person
       if(this.encounters.unavailable?.(s.id)&&!npc.body?.controlled){this.footing?.cancel(s.id);npc.group.visible=false;continue}
       npc.ambient.value=s.id>=200000?1:(this.air?.person(s.x,s.z)??0)
-      if(s.evacuating)this.evacuate?.(s,s.id-312941944880)
-      if(s.seat)ride(s)
       const guided=this.guidance.get(s.id)
-      const m=guided?undefined:s.route,f=this.encounters.active.get(s.id)
-      const walking=m&&!f&&!s.seat&&!s.evacuating&&!npc.body?.controlled&&this.hold!==s.id&&(this.flee.get(s.id)??0)<=p.elapsed
+      if(guided?.inLift){this.footing?.cancel(s.id);npc.group.visible=false;continue}
+      const f=this.encounters.active.get(s.id),m=this.placeResident(s,guided,f)
+      const walking=m&&!s.seat&&!s.evacuating&&!npc.body?.controlled&&this.hold!==s.id&&(this.flee.get(s.id)??0)<=p.elapsed
       if(!walking)this.footing?.cancel(s.id)
-      if(guided?.inLift){npc.group.visible=false;continue}
-      if(guided)place(s,guided)
-      if(f){
-        s.x=f.x;s.y=f.y;s.z=f.z;s.a=f.a
-      }else if(m){
+      if(m){
         let extra=this.mood?.pace(s,m,p.elapsed)??0
         if(walking&&this.footing)extra=this.footing.pace(s,m,p.elapsed,extra)
         if(extra)m.time+=extra
@@ -355,7 +364,7 @@ export class Crowd {
       let dx=s.x-p.x,dz=s.z-p.z
       let d=Math.hypot(dx,dz)
       if(!this.detailAt?.(s.x,s.z)&&d>17&&dir.x*dx+dir.z*dz<d*.135){npc.group.visible=false;continue}
-      if(m&&!f){
+      if(m){
         if(d<2.71){
           const dot=Math.cos(s.a)*dx-Math.sin(s.a)*dz
           const side=this.passing.get(s.id)??(dot<0?-1:1)
@@ -365,6 +374,7 @@ export class Crowd {
           if(!this.phys.blocked(x,plan.terrain.finished(x,z)+.22,z,.27)&&!plan.at(x,z)&&!this.phys.wet(x,z)){s.x=x;s.z=z}
         }else this.passing.delete(s.id)
         for(const [x,z] of occupied){
+          if(Math.abs(s.x-x)>=.52||Math.abs(s.z-z)>=.52)continue
           const gap=Math.hypot(s.x-x,s.z-z)
           if(gap>=.52)continue
           const scale=.52/(gap||1)
@@ -374,7 +384,8 @@ export class Crowd {
         s.y=plan.floor(s.x,s.z)
         const cars=npc.body&&this.phys.bodies?.falls?this.phys.bodies.cars:undefined
         const [x,z]=this.phys.vehicles.adjust(s.x,s.y+.12,s.z,.3,1.61,cars?w=>cars.proxy(w):undefined)
-        if(!plan.at(x,z)&&!this.phys.wet(x,z)){s.x=x;s.z=z;s.y=plan.floor(x,z)}
+        const moved=!Object.is(x,s.x)||!Object.is(z,s.z)
+        if(moved&&!plan.at(x,z)&&!this.phys.wet(x,z)){s.x=x;s.z=z;s.y=plan.floor(x,z)}
       }
       if(walking&&m)this.footing?.accept(s,m,p.elapsed)
       npc.group.visible=true
@@ -382,13 +393,20 @@ export class Crowd {
       const elapsed=p.elapsed+(s.id%71)*1.9643
       const phase=m?m.phase*2*pi/(1.62*npc.group.scale.y):s.id%63
       const paused=this.hold===s.id
-      if((m||s.action==='talk')&&paused)s.a=Math.atan2(dx,dz)
+      if(!f&&(m||s.action==='talk')&&paused)s.a=Math.atan2(dx,dz)
       const running=(this.flee.get(s.id)??0)>p.elapsed
       const q={x:s.x,y:s.y,z:s.z,heading:s.a,elapsed,phase,moving:paused?0:m?.moving||0,land:0,vy:0,grounded:true,running:+running}
       if(guided){q.grounded=!guided.carried;q.phase=guided.phase;q.moving=guided.moving;q.running=guided.running??0}
-      if(s.evacuating){q.phase=elapsed*6;q.moving=1}
-      if(f){q.phase=f.phase;q.moving=f.speed;q.running=+(f.mode==='run'||f.mode==='fight')}
-      npc.pose(q,m?(x,z)=>plan.floor(x,z):()=>s.y,!!this.detailAt?.(s.x,s.z)||d<19,f||guided?'walk':s.action,!f&&s.terrace!==undefined)
+      residentMotion(q,s,f)
+      const route=guided?undefined:s.route
+      // The route has already sampled the floor under the walker.
+      // Encounter heights and individual foot probes still need the terrain.
+      const floor=(x:number,z:number)=>{
+        if(!route)return s.y
+        if(!f&&Object.is(x,q.x)&&Object.is(z,q.z))return q.y
+        return plan.floor(x,z)
+      }
+      npc.pose(q,floor,!!this.detailAt?.(s.x,s.z)||d<19,f||guided?'walk':s.action,!f&&s.terrace!==undefined)
       if(!f&&!guided&&!m){
         const profile=s.seat?8:s.action==='seated'?1:s.action==='study'||s.action==='dining'?9:0
         if(profile)importSeat(npc,profile,elapsed,s.terrace!==undefined)
@@ -396,7 +414,7 @@ export class Crowd {
       if(f)reactionPose(npc,f,p.elapsed)
       else guided?.gesture?.(npc)
       const near=d<4.35&&Math.abs(p.y-s.y)<1.56,dif=near?wrap(Math.atan2(dx,dz)-s.a):undefined
-      if(dif!==undefined&&(m||s.action==='counter'||s.action==='browse')){
+      if(dif!==undefined&&(route||s.action==='counter'||s.action==='browse')){
         npc.bones.Head.rotation.y+=clamp(dif,-.65,.65)*(1-smooth(2.16,4.35,d))*(1-smooth(1.28,2.68,Math.abs(dif)))*(this.mood?.look(s)??1)
       }
       this.mood?.pose(s,npc,q.moving,dif,p.elapsed)
@@ -408,7 +426,7 @@ export class Crowd {
       }
       this.tell?.(s,npc,p.elapsed)
       if(walking)this.footing?.pose(s,npc)
-      if(m&&d<42)this.dogs.show(this.phys,npc,m,hour,p.elapsed,occupied,this.mobile,
+      if(route&&d<42)this.dogs.show(this.phys,npc,route,hour,p.elapsed,occupied,this.mobile,
         f?.dog&&character(s.id).protective&&f.mode!=='return'?p:undefined)
       npc.footShade.visible=!guided?.carried&&d<52&&!s.seat&&f?.mode!=='down'
     }
