@@ -3,6 +3,18 @@ import assert from 'node:assert/strict'
 import {runInNewContext} from 'node:vm'
 import {build} from 'esbuild'
 import {resourceIds} from '../tools/build.mjs'
+import {contextDisposals} from '../tools/three-disposals.mjs'
+
+test('Three adapters match both native esbuild path conventions',()=>{
+ for(const [plugin,file] of [[resourceIds(),'three.core.js'],[contextDisposals(),'three.module.js']]){
+  let filter
+  plugin.setup({onLoad:options=>{filter=options.filter}})
+  for(const path of ['/game/node_modules/three/build/','C:\\game\\node_modules\\three\\build\\']){
+   assert.match(path+file,filter)
+   assert.doesNotMatch(path+file+'.map',filter)
+  }
+ }
+})
 
 test('allocating Three resources keeps the simulation seed and supports browsers without native UUIDs',async()=>{
  const result=await build({plugins:[resourceIds()],stdin:{contents:`

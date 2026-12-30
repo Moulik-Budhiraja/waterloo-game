@@ -60,7 +60,7 @@ function clonePublic(out){
 // own implementation for contexts without the native API.
 export function resourceIds(){
   return {name:'resource-ids',setup(build){
-    build.onLoad({filter:/three\/build\/three\.core\.js$/},({path})=>{
+    build.onLoad({filter:/three[\\/]build[\\/]three\.core\.js$/},({path})=>{
       const source=readFileSync(path,'utf8')
       const declaration='function generateUUID() {'
       if(!source.includes(declaration))throw Error('Check the Three.js resource identity adapter')

@@ -254,7 +254,9 @@ export function instanceBindings(source){
 
 export function contextDisposals(){
   return {name:'context-disposals',setup(build){
-    build.onLoad({filter:/three\/build\/three\.module\.js$/},({path})=>{
+    // esbuild supplies native paths. Skipping this hook leaves Paving's
+    // std140 block unbound on Windows, even when the shaders link.
+    build.onLoad({filter:/three[\\/]build[\\/]three\.module\.js$/},({path})=>{
       const {version}=JSON.parse(readFileSync(resolve(path,'../../package.json'),'utf8'))
       if(version!=='0.180.0')throw Error('Check the Three.js disposal adapter for '+version)
       return {contents:fixturePrograms(packedUniforms(restoreDisposals(instanceBindings(readFileSync(path,'utf8'))))),loader:'js'}
