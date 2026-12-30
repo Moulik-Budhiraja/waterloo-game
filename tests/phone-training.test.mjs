@@ -23,7 +23,7 @@ function shiftMenu(modules,minute,phase='training',state=new CityState({getItem:
     setMinute(time){minute=time},
     show(title,_body,choices,page){
       draws++;heading=title.args.time;panel.hidden=false;panel.dataset.page=page;panel.firstElementChild={};focused=undefined
-      buttons=choices.map(c=>({dataset:{control:c[0]},key:c.field.key,click:c[1],focus(){focused=this}}))
+      buttons=choices.map(c=>({dataset:{control:c[0]},key:c.field.key,click:c[1],focus(options){this.focusOptions=options;focused=this}}))
     }
   })
   city.shifts()
@@ -99,6 +99,18 @@ for(const closed of [true,false])test(`training cutoff leaves a ${closed?'closed
 })
 
 const wait='shifts.button.wait-10-minutes',sign='shifts.button.sign-in'
+test('booked shift minute rollover lets the replacement fourth choice scroll into view',()=>{
+  const f=shiftMenu(3,844,'booked',undefined,false),leave='connections.choice.leave'
+  const old=f.panel.querySelectorAll('button')[3]
+  assert.equal(old.key,leave)
+  old.focus()
+  assert.deepEqual(f.tick(845),[2,sign,leave])
+  const replacement=f.panel.querySelectorAll('button')[3]
+  assert.notEqual(replacement,old)
+  assert.equal(f.panel.querySelector('button:focus'),replacement)
+  assert.notEqual(replacement.focusOptions?.preventScroll,true)
+})
+
 test('a booked shift refreshes the time and keeps focus until the sign-in cutoff',()=>{
   const f=shiftMenu(3,839,'booked')
   assert.ok(f.button('shifts.button.wait-until-14-00'))

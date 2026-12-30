@@ -648,7 +648,7 @@ export class Connections {
   private refreshShift(){
     const focused=this.panel.querySelector<HTMLButtonElement>('button:focus')
     this.shifts()
-    if(focused)[...this.panel.querySelectorAll('button')].find(b=>b.dataset.control===focused.dataset.control)?.focus({preventScroll:true})
+    if(focused)[...this.panel.querySelectorAll('button')].find(b=>b.dataset.control===focused.dataset.control)?.focus()
   }
   shifts(){
     if(this.state.data.custody)return
