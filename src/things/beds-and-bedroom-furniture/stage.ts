@@ -7,13 +7,44 @@ import {cabinet,supply,empty} from './storage.ts'
 import {display} from './display.ts'
 import {station,type Conditions} from './index.ts'
 import type {prepare} from './thing.ts'
+import type {Assignment,plan} from './supply.ts'
+import {compare,stress} from './verification.ts'
 import {smooth} from '../furniture-interactions/motion.ts'
 import {createRest,planRest} from '../sitting-leaning-lying-poses/index.ts'
 import type {Person} from '../../people.ts'
 type Ticket=Awaited<ReturnType<typeof prepare>>
-type Service={prepare:(key:string,signal:AbortSignal)=>Promise<Ticket>,release:(t:Ticket)=>void,audit:()=>object,stats:()=>object}
+type Service={prepare:(key:string,signal:AbortSignal)=>Promise<Ticket>,release:(t:Ticket)=>void,audit:()=>object,stats:()=>object,
+ plan:(rows:readonly Assignment[],signal:AbortSignal)=>ReturnType<typeof plan>}
 
 export function stage(ctx:Context,service:Service){
+ const {frame,...main}=instance(ctx,service)
+ let auto:ReturnType<typeof instance>|undefined
+ async function pair(key:string,wear:'clean'|'worn'){
+   auto??=instance(ctx,service)
+   async function setup(scene:typeof main){
+     const result=await scene.fixture(key,wear==='clean'?1:0)
+     scene.wear(wear);scene.advanceTo(100)
+     if(key==='mirror'){
+       if(!scene.request('P','left'))throw Error('Mirror trial refused')
+       scene.advanceTo(750)
+     }
+     return result
+   }
+   const result=await setup(main)
+   await setup(auto)
+   return result
+ }
+ function stopPair(){auto?.dispose();auto=undefined}
+ function reset(){stopPair();main.dispose()}
+ function fixture(...args:Parameters<typeof main.fixture>){stopPair();return main.fixture(...args)}
+ return {...main,fixture,prepare:fixture,pair,reset,dispose:reset,
+   plan:(rows:Assignment[])=>service.plan(rows,ctx.signal),compare(view:string,capture=false){
+   if(!auto)throw Error('Prepare comparison pair first')
+   const renderer=(window as unknown as {walk:{renderer:T.WebGLRenderer}}).walk.renderer
+   return compare(renderer,frame(),auto.frame(),view,capture)
+ }}
+}
+function instance(ctx:Context,service:Service){
  let ticket:Ticket|undefined,api:ReturnType<typeof furniture>|undefined,bed:ReturnType<typeof station>|undefined
  let scene:T.Scene,rest=createRest(),conditions:Conditions={},base:Float32Array,controller=new AbortController()
  const people=new Map<string,Person>(),samples=new Map<string,unknown>()
@@ -210,7 +241,23 @@ export function stage(ctx:Context,service:Service){
    renderer.render(scene,c)
    return {image:renderer.domElement.toDataURL('image/jpeg',.94),eye:c.position.toArray(),cost:{...renderer.info.render}}
  }
- return {stats:service.stats,reset,fixture,prepare:fixture,settled:()=>!!bed||!!store,request,advanceTo:(ms:number)=>(store??bed!).advanceTo(ms),
+ const renderer=()=>(window as unknown as {walk:{renderer:T.WebGLRenderer}}).walk.renderer
+ async function loadTest(view:string,fraction:number){
+   const loaded:Ticket[]=[]
+   try{
+     for(const key of ['bunk','mirror','stand'])loaded.push(await service.prepare(key,controller.signal))
+     return stress(renderer(),scene,loaded,view,fraction)
+   }finally{loaded.reverse().forEach(service.release)}
+ }
+ async function withheld(){
+   const prior=ticket,abort=new AbortController(),pending=service.prepare('bunk',abort.signal)
+   abort.abort()
+   try{service.release(await pending);throw Error('Published revoked detail')}
+   catch(e){if(!(e instanceof DOMException&&e.name==='AbortError'))throw e}
+   return {intact:ticket===prior&&prior?.model.scene.parent===scene,stats:service.stats()}
+ }
+ return {audit:service.audit,stress:loadTest,withheld,frame:()=>{draw();return {scene,ticket:ticket!}},
+   wear:(value:'clean'|'worn')=>ticket!.wear(value),stats:service.stats,reset,fixture,prepare:fixture,settled:()=>!!bed||!!store,request,advanceTo:(ms:number)=>(store??bed!).advanceTo(ms),
    reload,breakPart,student:(x:number)=>place(people.get('student')??person('student'),x,0,1.8,0),
    transfer:(...a:Parameters<ReturnType<typeof cabinet>['transfer']>)=>store!.transfer(...a),
    force:(id:string,c:Conditions)=>bed!.fit(id,c),fault:(c:Conditions)=>Object.assign(store?.fault??conditions,c),
