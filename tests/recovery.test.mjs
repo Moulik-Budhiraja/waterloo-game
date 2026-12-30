@@ -155,11 +155,11 @@ test('interrupted contact, restored ticket, no second print and missed call',()=
  assert.equal(h.current.ticket,undefined)
  assert.equal(h.current.slot,undefined)
 })
-for(const paid of [0,240])test(`Recovery shows the ${paid?'interrupted':'initial'} shift reminder and keeps the Shifts shortcut`,()=>{
- const {c,h,view}=fixture(),minute=paid?1080:840
+for(const [paid,meal] of [[0,false],[240,false],[0,true]])test(`Recovery shift reminder and shortcut: paid=${paid}, meal=${meal}`,()=>{
+ const {c,h,view}=fixture(),returning=paid>0||meal,minute=meal?1111:paid?1080:840
  c.setMinute(minute)
  c.state.data.health={cause:'Fall',rest:0,walk:0,latest:h.now}
- const s=c.state.data.employment={...roster(thu,minute),phase:paid?'working':'booked',paid}
+ const s=c.state.data.employment={...roster(thu,minute),phase:returning?'working':'booked',paid,meal}
  syncShift(c.state,{day:thu,minute,here:false,busy:false,people:[]})
  assert.equal(s.phase,'booked')
  const before=structuredClone(s)
@@ -167,8 +167,8 @@ for(const paid of [0,240])test(`Recovery shows the ${paid?'interrupted':'initial
  c.shifts=()=>opened++
  c.recovery()
  const {lines,buttons}=view(),deadline='recovery.line.biryani-shift-sign-in-before-14-15',resume='recovery.line.resume-biryani-shift'
- assert.deepEqual(lines.filter(l=>l.key===deadline||l.key===resume).map(l=>l.key),[paid?resume:deadline])
- if(paid){
+ assert.deepEqual(lines.filter(l=>l.key===deadline||l.key===resume).map(l=>l.key),[returning?resume:deadline])
+ if(returning){
   const reminder=lines.find(l=>l.key===resume)
   for(const [locale,text] of [['en-CA','Sign back in at the biryani till to resume your shift.'],
    ['fr-CA','Pointez de nouveau à la caisse du biryani pour reprendre votre quart de travail.']]){

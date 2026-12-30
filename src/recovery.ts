@@ -4,6 +4,7 @@ import {fixed} from './things/localized-text-system/screen.ts'
 import type {Connections} from './connections.ts'
 import type {ActionPoint,Activity} from './actions.ts'
 import {firstName} from './city-state.ts'
+import {establishedAttendance} from './shifts.ts'
 
 type Cause='Fall'|'Slip'|'Injury'
 export type Episode={
@@ -229,7 +230,7 @@ export class Recovery{
     const lines=[ref('recovery.line.cause-time',{cause:verbatim(h.cause),time:verbatim(time(m))})]
     if(h.helper!==undefined&&c.crowd.hold===h.helper)lines.push(ref('recovery.line.name-is-staying-with-you',{name:verbatim(firstName(h.helper))}))
     if(c.state.data.employment?.phase==='booked'){
-      lines.push(c.state.data.employment.paid>0?fixed('recovery.line.resume-biryani-shift'):
+      lines.push(establishedAttendance(c.state.data.employment)?fixed('recovery.line.resume-biryani-shift'):
         fixed('recovery.line.biryani-shift-sign-in-before-14-15'))
       if(!offline)add(fixed('recovery.button.shifts'),()=>c.shifts())
     }

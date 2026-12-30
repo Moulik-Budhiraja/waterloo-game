@@ -53,7 +53,9 @@ function fallback(s:Roster,people:Workplace['people']){
   s.phase='reserve'
   reply(s,s.reserve?fixed('shifts.response.lee-accepted-pickup-resumes-at-14-20'):fixed('shifts.response.lee-is-busy-pickup-is-suspended'))
 }
+export function establishedAttendance(s:Roster){return s.paid>0||s.meal}
 function miss(s:Roster,people:Workplace['people']){
+  if(establishedAttendance(s))return
   fallback(s,people)
   s.misses++
   if(s.misses>=2){
@@ -75,8 +77,8 @@ export function syncShift(city:CityState,c:Workplace){
   const minute=Math.floor(c.minute)
   // A full unpaid break must fit before closing. Expiry isn't a paid completion.
   const now=Math.max(s.minute,minute)
-  const paidBooking=s.phase==='booked'&&s.paid>0
-  if(c.day===s.day&&(s.phase==='working'||s.phase==='meal'||paidBooking)&&
+  const returning=s.phase==='booked'&&establishedAttendance(s)
+  if(c.day===s.day&&(s.phase==='working'||s.phase==='meal'||returning)&&
     (now>=closing||s.phase!=='meal'&&!s.meal&&now+breakMinutes>closing)){
     s.minute=now
     endUnfinished(s)
@@ -85,11 +87,11 @@ export function syncShift(city:CityState,c:Workplace){
   }
   // Leaving invalidates a pending ticket, not an already completed sale.
   // Meal relief follows sign-in even when the first paid block was skipped.
-  if(c.day>s.day&&(s.phase==='meal'||paidBooking||s.phase==='working'&&s.paid>0))endUnfinished(s)
+  if(c.day>s.day&&(s.phase==='meal'||returning||s.phase==='working'&&establishedAttendance(s)))endUnfinished(s)
   if(s.phase==='working'&&(!c.here||c.busy)){
     s.ticket=undefined
     s.phase='booked'
-    reply(s,fixed(s.paid>0?'shifts.response.attendance-interrupted-check-in-again':'shifts.response.unattended'))
+    reply(s,fixed(establishedAttendance(s)?'shifts.response.attendance-interrupted-check-in-again':'shifts.response.unattended'))
     city.save()
   }
   // A saved offer can already be past the sign-in cutoff without a new clock tick.
@@ -101,7 +103,7 @@ export function syncShift(city:CityState,c:Workplace){
       s.phase='booked'
       reply(s,fixed('shifts.response.attendance-interrupted-check-in-again'))
     }
-    if(deadline&&s.phase==='booked'&&!s.paid)miss(s,c.people)
+    if(deadline&&s.phase==='booked')miss(s,c.people)
     if(expiredOffer)fallback(s,c.people)
     if(c.day>s.day){
       s.day=c.day
@@ -231,7 +233,7 @@ export function shiftPage(city:CityState,c:Workplace){
       screen.push(ref('shifts.screen.to-22-00-amount-hour',{amount:Math.round((s.rate*.6)*100)}))
       if(s.minute<840)add(fixed('shifts.button.wait-until-14-00'),()=>advance(840))
       else atTill(fixed('shifts.button.sign-in'),()=>{
-        s.late||=s.minute>840&&s.paid===0
+        s.late||=s.minute>840&&!establishedAttendance(s)
         s.phase='working';reply(s,s.late?fixed('shifts.response.late-arrival-pay-starts-now'):fixed('shifts.response.you-re-on-the-till'))
       })
       if(s.minute>=840&&s.minute<855)add(fixed('shifts.button.wait-10-minutes'),()=>{advance(s.minute+10);if(s.minute>=855)miss(s,c.people)})

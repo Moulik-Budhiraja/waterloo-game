@@ -165,6 +165,40 @@ for(const away of [true,false])test(`unpaid relief while ${away?'away':'busy'} s
  assert.deepEqual(s.receipts.slice(3).map(r=>r.minutes),[209])
  assert.equal(restored.data.cash,161.70)
 })
+function resumedWithoutWages(){
+ const f=unpaidRelief(),{c,s,run}=f
+ c.minute=1111
+ run('Resume shift')
+ assert.deepEqual([s().phase,s().meal,s().paid,s().late],['working',true,0,false])
+ return f
+}
+test('leaving after unpaid relief allows next-minute sign-in without a second miss or late flag',()=>{
+ const {city,c,s,run}=resumedWithoutWages()
+ c.here=false
+ syncShift(city,c)
+ assert.equal(s().phase,'booked')
+ assert.equal(s().replyFields[0].key,'shifts.response.attendance-interrupted-check-in-again')
+ c.here=true;c.minute=1112
+ syncShift(city,c)
+ assert.deepEqual([s().phase,s().misses,s().reserve],['booked',1,undefined])
+ run('Sign in')
+ assert.deepEqual([s().phase,s().late,s().meal,s().misses,s().paid],['working',false,true,1,0])
+ c.customer=9000000021
+ run('Ask for order','Ring up order','Work until 22:00')
+ assert.deepEqual(s().receipts.slice(3).map(r=>r.minutes),[208])
+ assert.equal(s().paid,208)
+ assert.equal(city.data.cash,161.40)
+})
+for(const end of ['closing','overnight'])for(const interrupted of [true,false])
+ test(`zero-paid resumed shift ends at ${end} without another miss (interrupted=${interrupted})`,()=>{
+  const {city,c,s,store}=resumedWithoutWages()
+  if(interrupted){c.here=false;syncShift(city,c);assert.equal(s().phase,'booked')}
+  if(end==='overnight'){c.day++;c.minute=660}else c.minute=1320
+  syncShift(city,c)
+  const saved=new CityState(store).data,job=saved.employment
+  assert.deepEqual([job.phase,job.day,job.minute,job.misses,job.paid,job.receipts.length,saved.cash],
+   ['finished',c.day,c.minute,1,0,3,99])
+ })
 test('unpaid meal relief ends unfinished the next day without dismissal or wages',()=>{
  const {city,c,store}=unpaidRelief()
  c.here=false;c.day++;c.minute=660
