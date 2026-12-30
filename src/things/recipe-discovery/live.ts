@@ -231,19 +231,36 @@ export function liveLessons(ctx:Context,c:Crafting,r:Residents,activity:PlayerAc
       last={person,encounter:key('city',event.sequence)}
     }
     if(last?.person!==person)return
-    const room=ctx.rooms.active
-    const live=()=>room===ctx.rooms.active&&body.actor?.person===person&&r.forBody(person)===id&&r.resolve('city',body.id)===id&&
-      people.selected.includes(body)&&person.group.visible&&!people.encounters.active.has(body.id)&&(people.flee.get(body.id)??0)<=p.elapsed&&
+    talk(cityMeeting(ctx,r,body.id,person,id,last.encounter),person,choices,valid,body.id)
+  }
+  return {hosts,attach,checkLoan,fixture,trace,art,talk,show:(on:boolean)=>target?.show(on),measure:()=>target?.measure()}
+}
+
+export function cityMeeting(ctx:Context,r:Residents,n:number,person:Person,id:string,encounter:string):Meeting{
+  const {city,people,player:p}=ctx,room=ctx.rooms.active
+  function current(){
+    const body=people.selected.find(v=>v.id===n)
+    return body?.actor?.person===person&&r.forBody(person)===id&&r.resolve('city',n)===id?body:undefined
+  }
+  function live(){
+    const body=current()
+    return !!body&&room===ctx.rooms.active&&person.group.visible&&!people.encounters.active.has(n)&&(people.flee.get(n)??0)<=p.elapsed&&
       !city.out&&!city.state.data.custody&&city.near(body)&&within(p.x-body.x,p.y-body.y,p.z-body.z)&&
       clear(ctx.physics,{x:p.x,y:p.y+1.374,z:p.z},{x:body.x,y:body.y+1.374,z:body.z})&&
       !people.selected.some(v=>v!==body&&Math.abs(v.y-p.y)<.5&&blocks(v,body))
-    const free=()=>!r.current(id)?.activity&&!body.evacuating&&!body.seat&&
+  }
+  function free(){
+    const body=current()
+    return !!body&&!r.current(id)?.activity&&!body.evacuating&&!body.seat&&
       !r.get(id)?.assignments.some(a=>a.primary&&a.start<=r.minute()&&(a.end===null||a.end>r.minute()))
-    talk({teacher:id,encounter:last.encounter,live,consent:()=>!body.evacuating,free},person,choices,valid,body.id)
+  }
+  function consent(){
+    const body=current()
+    return !!body&&!body.evacuating
   }
   function blocks(v:Resident,b:Resident){
     const x=b.x-p.x,z=b.z-p.z,u=((v.x-p.x)*x+(v.z-p.z)*z)/(x*x+z*z)
     return u>0&&u<1&&Math.hypot(p.x+x*u-v.x,p.z+z*u-v.z)<.3
   }
-  return {hosts,attach,checkLoan,fixture,trace,art,talk,show:(on:boolean)=>target?.show(on),measure:()=>target?.measure()}
+  return {teacher:id,encounter,live,free,consent}
 }
