@@ -174,6 +174,10 @@ export function shiftPage(city:CityState,c:Workplace){
     if(!c.here){reply(s,fixed('shifts.response.face-register'));return}
     run()
   })
+  const callOut=()=>{
+    fallback(s,c.people)
+    if(s.minute>=860&&s.reserve)reply(s,fixed('shifts.response.lee-took-over'))
+  }
   const screen:Reference[]=[]
   switch(s.phase){
     case 'ask':
@@ -231,10 +235,7 @@ export function shiftPage(city:CityState,c:Workplace){
         s.phase='working';reply(s,s.late?fixed('shifts.response.late-arrival-pay-starts-now'):fixed('shifts.response.you-re-on-the-till'))
       })
       if(s.minute>=840&&s.minute<855)add(fixed('shifts.button.wait-10-minutes'),()=>{advance(s.minute+10);if(s.minute>=855)miss(s,c.people)})
-      add(fixed('shifts.button.call-out'),()=>{
-        fallback(s,c.people)
-        if(s.minute>=860&&s.reserve)reply(s,fixed('shifts.response.lee-took-over'))
-      })
+      add(fixed('shifts.button.call-out'),callOut)
       break
     case 'working':
       screen.push(ref('shifts.screen.pickup-open-count-minutes-worked',{count:s.paid}))
@@ -278,7 +279,7 @@ export function shiftPage(city:CityState,c:Workplace){
       })
       break
     case 'meal':
-      add(fixed('shifts.button.call-out'),()=>fallback(s,c.people))
+      add(fixed('shifts.button.call-out'),callOut)
       atTill(fixed('shifts.button.resume-shift'),()=>{s.meal=true;s.phase='working';reply(s,fixed('shifts.response.relief-signed-out'))})
       break
     case 'dismissed':

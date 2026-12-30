@@ -201,6 +201,23 @@ for(const phase of ['vacancy','offer'])test(`a saved ${phase} from the former gr
  assert.deepEqual(job.receipts,s().receipts)
  assert.equal(new CityState(store).data.employment.phase,'reserve')
 })
+for(const lee of [true,false])test(`18:30 meal call-out ${lee?'hands over to Lee':'reports no replacement'} without changing wages`,()=>{
+ const {city,c,s,run}=setup()
+ run('Offer to cover','Accept shift','Sign in','Ask for order','Ring up order','Work until 18:00','Take meal break')
+ assert.equal(s().phase,'meal')
+ assert.equal(c.minute,1110)
+ const receipts=structuredClone(s().receipts),cash=city.data.cash
+ if(!lee)c.people=people.filter(p=>p.id!=='p0026')
+ run('Call out')
+ const page=shiftPage(city,c)
+ assert.equal(s().phase,'reserve')
+ assert.equal(s().reserve,lee?'p0026':undefined)
+ assert.equal(page.text.split('\n')[0],lee?'Lee took over.':'Lee is busy. Pickup is suspended.')
+ assert.doesNotMatch(page.text,/14:20/)
+ assert.equal(s().paid,240)
+ assert.deepEqual(s().receipts,receipts)
+ assert.equal(city.data.cash,cash)
+})
 test('decline, scheduled relief, missing reserve and closing edges',()=>{
  const {s,run}=setup()
  run('Decline')
