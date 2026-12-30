@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {registerHooks} from 'node:module'
 import {createInventory,itemId,key,profiles} from '../src/things/inventory-and-ownership/index.ts'
 import {adapters} from '../src/things/inventory-and-ownership/providers.ts'
 
@@ -81,6 +82,50 @@ for(const courier of [false,true])test(`Renison ${courier?'courier delivery':'gi
   back.account.dirty++;back.account.item='renison-token';back.account.changed()
   assert.equal(back.s.get(vessel(0)).place.anchor,'dish-return')
   assert.equal(back.s.get(token).holder,'player')
+})
+
+test('Phone Take exchanges the Renison token once before hand fit, even when the meal stays packed',async t=>{
+  const hooks=registerHooks({load(url,context,nextLoad){
+    if(!url.endsWith('.css'))return nextLoad(url,context)
+    return {format:'module',shortCircuit:true,source:''}
+  }})
+  const {Connections}=await import('../src/connections.ts').finally(()=>hooks.deregister())
+  const {FoodItems}=await import('../src/things/food-and-drink-items/index.ts')
+  const {install}=await import('../src/things/food-and-drink-items/live.ts')
+  const {createActivity}=await import('../src/things/player-activity-state/index.ts')
+  const {registerOwners}=await import('../src/things/player-activity-state/live.ts')
+  for(const fits of [true,false]){
+    const load=await cityFixture(),{city:state,s,account}=load(),cash=state.data.cash
+    const activity=createActivity(),life={returns:account,takeawayOpen:()=>true}
+    registerOwners(activity)
+    let menu,changes=0,atFit
+    const city=Object.assign(Object.create(Connections.prototype),{
+      state,life,activity,p:{elapsed:1},crowd:{encounters:{},selected:[]},drive:{nearby:()=>undefined},
+      enabled:()=>true,atTill:()=>false,counter:()=> 'meal',servicePoint:()=>({product:'meal',renisonLunch:true}),
+      devices:{client:'Phone',access:()=>false,options(){}},notify(){},panel:{hidden:true},
+      home(_summary,choices){this.panel.hidden=false;activity.sync('phone',{focus:{owner:'phone',page:'phone-home'}});menu=choices},
+      close(){this.panel.hidden=true;activity.sync('phone',{focus:null})}
+    })
+    const services={'inventory-and-ownership':s,'interaction-arbitration':{register:()=>()=>{}},'game-clock':{now:()=>({instant:0})}}
+    install({city,player:city.p,rooms:{},get:id=>services[id],onCleanup:fn=>t.after(fn),checkpoint(){}},new FoodItems())
+    const changed=account.changed
+    account.changed=()=>{changes++;changed()}
+    state.property.handling.fit=()=>{atFit=[account.item,s.get(token).holder,changes];return fits}
+    city.phone()
+    menu.find(c=>c.field?.key==='phone.home.take')[1]()
+    assert.deepEqual(atFit,['meal',null,1])
+    assert.equal(changes,1)
+    assert.equal(state.data.cash,cash)
+    assert.equal(state.data.item.stolen,true)
+    assert.equal(state.data.item.exchange,true)
+    assert.equal(life.product,fits?'meal':undefined)
+    assert.equal(!!s.get(state.data.property.food).grip,fits)
+    assert.equal(s.get(vessel(0)).def.condition,'meal')
+    const back=load(JSON.parse(JSON.stringify(s.save())))
+    assert.equal(back.account.item,'meal')
+    assert.equal(back.s.get(token).holder,null)
+    assert.equal(back.s.get(vessel(0)).def.condition,'meal')
+  }
 })
 
 function dropMeal({city,account}){

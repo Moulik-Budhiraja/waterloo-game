@@ -472,7 +472,15 @@ export class Connections {
       const issue=this.atTill()&&serviceNotice(d.employment,this.clock())
       if(issue)this.notify(issue)
       else if(currentOrder&&!currentOrder(this.stock()))this.notify(label('connections.notice.order-changed-check-the-counter-again'))
-      else if(this.counter()===shop&&this.buy(shop,true,false,this.servicePoint?.()))this.equip()
+      else if(this.counter()===shop&&this.buy(shop,true,false,this.servicePoint?.())){
+        // Take bypasses Life.receiveProduct. The exchange belongs to the order, even if it stays packed.
+        const item=this.state.data.item
+        if(item?.type==='meal'&&item.exchange&&this.life.returns.item==='renison-token'){
+          this.life.returns.item='meal'
+          this.life.returns.changed?.()
+        }
+        this.equip()
+      }
       this.close()
     },{physical:true},true))
     const car=!c&&this.drive.nearby(this.p)
