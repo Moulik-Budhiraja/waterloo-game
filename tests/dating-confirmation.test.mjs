@@ -4,7 +4,7 @@ import dating from '../src/things/dating-and-romance/thing.ts'
 import {links} from '../src/things/game-clock/live.ts'
 import {bindLines} from '../src/things/localized-text-system/city.ts'
 
-function browse(t){
+function browse(t,matches=[]){
   const cleanup=[]
   t.after(()=>{for(const fn of cleanup.reverse())fn()})
   const doc={createTextNode:textContent=>({textContent}),createElement:()=>({})}
@@ -15,10 +15,13 @@ function browse(t){
   }
   const people=['a','b','c'].map(id=>({id,name:'Alex',languages:['en'],age:21,conditions:[]}))
   let instant=0,page
+  const rosters=[]
   const off=()=>()=>{}
   const services={
     'resident-model':{get:id=>people.find(p=>p.id===id),participant:()=>true,current:()=>undefined,minute:()=>0,subscribe:off},
-    relationships:{subscribe:off},'messaging-backend':{attach:off,reviewReady:()=>false},
+    relationships:{subscribe:off},'messaging-backend':{attach:off,reviewReady:()=>false,
+      serial:()=>rosters.length,revision:()=>rosters.length,
+      roster({batch}){rosters.push(batch);return {status:'committed'}}},
     'phone-network-and-numbers':{available:()=>true,status:()=>({charge:1})},
     'game-clock':{now:()=>({instant,date:'2026-09-17'}),participate:off,subscribe:off},
     'save-state':{snapshot:()=>({status:'ready'}),watch:off}
@@ -37,11 +40,79 @@ function browse(t){
   const {service,update}=dating.setup({city,get:key=>services[key],signal:new AbortController().signal,onCleanup:fn=>cleanup.push(fn)})
   for(const id of ['player','a','b','c'])assert.equal(service.issue(id,'profile',id,
     {open:true,enrolled:true,activity:'walks',publish:true,prompt:false}),'committed')
+  const match=id=>{
+    assert.equal(service.issue('player','like',id),'committed')
+    assert.equal(service.issue(id,'like','player'),'committed')
+  }
+  matches.forEach(match)
   const choices=[]
   city.dating.inbox(choices);choices[0][1]()
-  return {doc,service,people,page:()=>page,click:name=>page.buttons.find(([label])=>label===name)[1](),
+  return {doc,service,people,match,rosters,inbox:city.devices.inbox,page:()=>page,click:name=>page.buttons.find(([label])=>label===name)[1](),
     tick(ms){instant=ms;update({dt:0})}}
 }
+
+test('withdrawal without matches still goes straight to Join',t=>{
+  const f=browse(t)
+  f.click('Withdraw profile')
+  assert.equal(f.service.status('player').enrolled,false)
+  assert.match(f.page().buttons[0][0],/^Join/)
+})
+
+for(const action of ['Like','Pass'])test(`Keep profile preserves matches and cancels pending ${action} beats`,t=>{
+  const f=browse(t,['a'])
+  f.click(action)
+  const before=f.service.save()
+  f.click('Withdraw profile')
+  const prompt=f.page()
+  assert.deepEqual(prompt.buttons.map(([label,,risk])=>[label,!!risk]),[['Keep profile',false],['Confirm withdrawal',true]])
+  assert.match(prompt.body.text,/ends all matches.*closes.*chats.*drafts.*Rejoining will not restore/)
+  f.tick(334);f.tick(934)
+  assert.equal(f.page(),prompt)
+  f.click('Keep profile')
+  prompt.buttons[1][1]()
+  assert.deepEqual(f.service.save(),before)
+  assert.equal(f.rosters.length,1)
+  assert.ok(f.page().buttons.some(([label])=>label==='Message Alex'))
+})
+
+test('explicit withdrawal closes every match once and rejoining does not restore them',t=>{
+  const f=browse(t,['a','b'])
+  f.click('Withdraw profile')
+  assert.equal(f.service.status('player').matches.length,2)
+  const confirm=f.page().buttons[1][1]
+  confirm();confirm()
+  assert.equal(f.service.status('player').enrolled,false)
+  assert.deepEqual(f.rosters.filter(g=>g.closed).map(g=>g.key),f.rosters.slice(0,2).map(g=>g.key))
+  f.page().buttons[0][1]()
+  assert.equal(f.service.status('player').enrolled,true)
+  assert.equal(f.service.status('player').matches.length,0)
+  f.click('Reopen with Alex')
+  assert.equal(f.service.issue('player','like','a'),'denied')
+})
+
+test('a departed withdrawal prompt cannot change the profile or replace the inbox',t=>{
+  const f=browse(t,['a'])
+  f.click('Withdraw profile')
+  const prompt=f.page()
+  f.inbox()
+  const inbox=f.page()
+  for(const [,run] of prompt.buttons)run()
+  assert.equal(f.page(),inbox)
+  assert.equal(f.service.status('player').matches.length,1)
+})
+
+test('a same-name replacement match invalidates withdrawal before the queued refresh',async t=>{
+  const f=browse(t,['a'])
+  f.click('Withdraw profile')
+  const prompt=f.page()
+  f.service.issue('a','unmatch','player')
+  f.match('b')
+  prompt.buttons[1][1]()
+  await Promise.resolve()
+  assert.notEqual(f.page(),prompt)
+  assert.deepEqual(f.service.status('player').matches.map(m=>m.target),['b'])
+  assert.equal(f.service.status('player').enrolled,true)
+})
 
 for(const action of ['Like','Pass'])test(`${action} keeps the focused control and scroller through both confirmation beats`,t=>{
   const f=browse(t),label=action==='Like'?'Liked':'Passed'

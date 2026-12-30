@@ -11,7 +11,7 @@ import {ref} from '../localized-text-system/index.ts'
 import {bindLines,choice,verbatim,type Choice} from '../localized-text-system/city.ts'
 import {accepts,activities,dating,id,player as a} from './index.ts'
 
-const button=(label:string,run:()=>void)=>choice(ref('city.dialog.original',{value:verbatim(label)}),run)
+const button=(label:string,run:()=>void,risk=false)=>choice(ref('city.dialog.original',{value:verbatim(label)}),run,{},risk)
 export default {
   id:'dating-and-romance',version:1,scope:'world',requires:['relationships','messaging-backend','resident-model','game-clock','save-state','phone-network-and-numbers','moods-and-emotions'],accepts,
   setup(ctx){
@@ -65,6 +65,27 @@ export default {
           [...activities.map(v=>button('Join · '+v,()=>edit(true,v))),button('Back',()=>devices.inbox())])
         return
       }
+      const sameMatches=()=>{
+        const current=service.status(a)
+        return current.revision===p.revision&&current.matches.length===p.matches.length&&
+          current.matches.every((m,i)=>m.channel===p.matches[i].channel&&m.target===p.matches[i].target)
+      }
+      function withdraw(){
+        if(!active()||!still())return
+        if(!sameMatches())return browse()
+        if(!p.matches.length)return edit(false)
+        beat=()=>{}
+        const current=()=>active()&&still()&&screen===confirmation&&page===confirmation
+        display('Withdrawing ends all matches, closes their chats and discards drafts in those chats. Rejoining will not restore your matches.',[
+          button('Keep profile',()=>{if(current())browse()}),
+          button('Confirm withdrawal',()=>{
+            if(!current())return
+            if(!sameMatches())return browse()
+            edit(false)
+          },true)
+        ])
+        const confirmation=page
+      }
       const row=service.profiles(a).rows[0]
       function decide(op:'like'|'pass'){
         if(!active()||!row||!still())return
@@ -92,7 +113,7 @@ export default {
       }))
       options.push(button('Change activity · '+p.activity,()=>edit(true,activities[(activities.indexOf(p.activity)+1)%3])),
         button(p.prompt?'Turn off introductions':'Allow introductions',()=>edit(true,p.activity,!p.prompt)),
-        button('Withdraw profile',()=>edit(false)),button('Back',()=>devices.inbox()))
+        button('Withdraw profile',withdraw),button('Back',()=>devices.inbox()))
       const text=[message,row?row.name+', '+row.age+' · '+row.routine+'\nLikes '+row.activity+'.':'No more profiles today.'].filter(Boolean).join('\n')
       // Keep the handset scroller and live buttons unless their targets or labels changed.
       const key=JSON.stringify([p,row,options.map(([name])=>name)])
