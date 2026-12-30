@@ -13,6 +13,7 @@ type Options={environment:Pick<EnvironmentState,'current'|'at'|'subscribe'>,ephe
 const cross=(a:RGB,b:RGB):RGB=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
 export function atmosphere({environment,ephemeris,status,instant,observer}:Options){
   const providers=layers()
+  let cloudVersion:(()=>string)|undefined
   let last:Base|undefined,closed=false
   let cached:{m:number,table:Float32Array}|undefined
   let flux:{u:number,m:number,cloud:number,ground:RGB}|undefined
@@ -44,13 +45,13 @@ export function atmosphere({environment,ephemeris,status,instant,observer}:Optio
       flux={u:base.sun[1],m,cloud:base.cloud,ground:groundReturn(model)}
     return {...model,ground:flux.ground}
   }
-  function measure(base:Base,path:Ray,model=profile(base)){
+  function measure(base:Base,path:Ray,model=profile(base),skip?:string){
     guard()
-    const layers=providers.collect(base,path.dir,path.length)
+    const layers=providers.collect(base,path.dir,path.length,skip,path.spherical)
     return transport(model,path,layers)
   }
-  function sky(base:Base,dir:RGB,model=profile(base)){
-    const path=ray(base.origin.y,dir),result=measure(base,path,model)
+  function sky(base:Base,dir:RGB,model=profile(base),skip?:string){
+    const path=ray(base.origin.y,dir),result=measure(base,path,model,skip)
     return display(result.I,base.sun[1])
   }
   function direct(base:Base){
@@ -72,7 +73,7 @@ export function atmosphere({environment,ephemeris,status,instant,observer}:Optio
     const s=status()
     let revision:number|undefined
     try{revision=environment.current().revision}catch{}
-    const key=[p.x,p.y,p.z,q.x,q.y,q.z,instant(),revision,providers.version,s.generation,s.mode,s.event].join('/')
+    const key=[p.x,p.y,p.z,q.x,q.y,q.z,instant(),revision,providers.version,cloudVersion?.(),s.generation,s.mode,s.event].join('/')
     if(revision!==undefined&&frameCache?.key===key)return frameCache.value
     const value=frameOf(sample(p,q))
     frameCache={key,value}
@@ -105,7 +106,7 @@ export function atmosphere({environment,ephemeris,status,instant,observer}:Optio
     return freeze({generation:base.generation,revision:base.revision,rgb:rgb(i=>Math.PI*sum[i]/count)})
   }
   return {providers,profile,sample,measure,sky,
-    service:{frame,skyAt,segment,irradianceAt,invalidateLayer:providers.invalidate,registerLayer(owner:string,reader:Reader,signal?:AbortSignal){
+    service:{cloudVersion(fn?:()=>string){cloudVersion=fn;frameCache=undefined},frame,skyAt,segment,irradianceAt,invalidateLayer:providers.invalidate,registerLayer(owner:string,reader:Reader,signal?:AbortSignal){
       guard()
       return providers.register(owner,reader,signal)
     }},

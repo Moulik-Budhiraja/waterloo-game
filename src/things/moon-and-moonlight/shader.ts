@@ -15,6 +15,9 @@ uniform float lunarOutput;
 // The procedural sky uses the same two advected layers as the background.
 // Explicit LOD avoids implicit derivatives inside non-uniform control flow.
 float lunarClear(vec3 r,float blanket){
+  #ifdef CLOUD_VOLUME
+    if(vapourActive>.5)return 1.;
+  #endif
   if(replaceClouds>.5)return 1.-cloudiness*cloudiness;
   if(blanket>=1.)return 0.;
   if(cloudiness<=.06)return 1.;

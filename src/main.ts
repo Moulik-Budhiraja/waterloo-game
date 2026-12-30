@@ -27,6 +27,7 @@ import {drawFlight} from './things/time-of-day-lighting/flight.ts'
 import {receiver} from './things/night-light-rendering/material.ts'
 import {lightingScenes} from './things/time-of-day-lighting/thing.ts'
 import {moonQA} from './things/moon-and-moonlight/thing.ts'
+import {cloudsQA} from './things/clouds/thing.ts'
 import {aerialSky,prepareSky,skyQA} from './things/sky-and-atmosphere/thing.ts'
 import {fogQA} from './things/fog-and-mist/thing.ts'
 import {junction} from './things/junction-control-and-signal-timing/thing.ts'
@@ -1553,6 +1554,7 @@ async function start(){
     get groundQA(){return groundQA.get(ground)},
     get groundFeel(){return groundFeelQA(city)},
     get moonQA(){return moonQA.get(gfx)},
+    get cloudsQA(){return cloudsQA(gfx)},
     get skyQA(){return skyQA(gfx)},
     get fogQA(){return fogQA(gfx)},
     get plateQA(){return plateProbes.get(rooms)},

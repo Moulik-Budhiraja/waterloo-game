@@ -4,7 +4,7 @@ import {type RGB,type Point} from './optics.ts'
 
 export type Base=Readonly<{origin:Point,generation:number,revision:number,instant:number,sun:RGB,moonDirection:RGB,
   moonPhase:number,visibilityM:number,cloud:number,altitude:number}>
-export type Reader=(base:Base,dir:RGB,interval:readonly [number,number])=>Layer|readonly Layer[]|undefined
+export type Reader=(base:Base,dir:RGB,interval:readonly [number,number],spherical?:boolean)=>Layer|readonly Layer[]|undefined
 const vector=(v:RGB,max=Infinity)=>Array.isArray(v)&&v.length===3&&[0,1,2].every(i=>Number.isFinite(v[i])&&v[i]>=0&&v[i]<=max)
 function valid(l:Layer,end:number){
   const distance=(x:number)=>Number.isFinite(x)&&x>=0&&x<=end
@@ -34,7 +34,7 @@ export function layers(){
     return remove
   }
   const cleanup=new Set<()=>void>()
-  function collect(frame:Base,dir:RGB,length:number){
+  function collect(frame:Base,dir:RGB,length:number,skip?:string,spherical=true){
     guard()
     const entries:Layer[]=[]
     if(!registered.size)return entries
@@ -42,8 +42,9 @@ export function layers(){
     try{
       const interval=Object.freeze([0,length] as const),d=Object.freeze([...dir] as const)
       for(const id of [...registered.keys()].sort()){
+        if(id===skip)continue
         try{
-          const supplied=registered.get(id)?.(frame,d,interval)
+          const supplied=registered.get(id)?.(frame,d,interval,spherical)
           if(supplied===undefined)continue
           const list=Array.isArray(supplied)?supplied:[supplied as Layer]
           if(!list.every(l=>valid(l,length)))throw RangeError('Invalid atmosphere layer')
