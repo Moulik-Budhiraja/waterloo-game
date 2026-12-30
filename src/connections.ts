@@ -568,8 +568,8 @@ export class Connections {
     }))
     this.show(ref('wallet-and-id-cards.account.total',{amount:cents(d.cash)}),lines,choices,'Wallet')
   }
-  listings(){
-    if(!this.remote())return
+  listings(onRefusal?:(reason:Line)=>void){
+    if(!this.remote(onRefusal))return
     const d=this.state.data
     const car=[...this.motors.map.around(this.p.x,this.p.z,250)].filter(c=>c.parking&&!c.build&&!trafficKey(c.parking.key)).sort((a,b)=>range(this.p,a)-range(this.p,b))[0]
     const vehicle=car&&{value:verbatim(names[car.body]),direction:verbatim(this.bearing(car))}

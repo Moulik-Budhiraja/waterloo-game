@@ -1,4 +1,4 @@
-import {choice,label,verbatim} from './things/localized-text-system/city.ts'
+import {choice,label,verbatim,type Line} from './things/localized-text-system/city.ts'
 import {english,fixed} from './things/localized-text-system/screen.ts'
 import {ref} from './things/localized-text-system/index.ts'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -108,21 +108,21 @@ export class Devices {
     if(this.client==='Phone')c.dating?.inbox(choices)
     c.show(label('device-services.page.messages'),m?.field??m?.text??label('device-services.inbox.empty'),choices)
   }
-  nearby(){
-    if(!this.city.remote())return
+  nearby(onRefusal?:(reason:Line)=>void){
+    if(!this.city.remote(onRefusal))return
     const c=this.city
     const choices:Choice[]=[]
     for(const stop of [...c.stops].sort((a,b)=>distance(c.p,a)-distance(c.p,b))){
       choices.push(choice(ref('device-services.button.place-direction',{place:verbatim(stop.place),direction:verbatim(c.bearing(stop))}),
         ()=>this.search(undefined,stop.id)))
     }
-    choices.push(choice(label('phone.home.back'),()=>c.listings()))
+    choices.push(choice(label('phone.home.back'),()=>c.listings(c.mobile?.listingRefusal)))
     c.show(label('device-services.page.search-by-location'),label('device-services.dialogue.nearest-first'),choices)
   }
-  search(laptop?:boolean,seller?:number){
-    if(!this.city.remote())return
+  search(laptop?:boolean,seller?:number,onRefusal?:(reason:Line)=>void){
+    if(!this.city.remote(onRefusal))return
     const c=this.city,a=this.a,choices:Choice[]=[]
-    const results=()=>this.search(laptop,seller)
+    const results=()=>this.search(laptop,seller,c.mobile?.listingRefusal)
     for(const key of models){
       const item=equipment[key],s=c.stops[item.stop],sale=a.offers[key]
       if(!s||sale?.buyer!==undefined||(seller!==undefined?s.id!==seller:(key==='fold')!==laptop))continue
@@ -135,7 +135,7 @@ export class Devices {
           if(sale){delete a.offers[key];message(a,ref('device-services.inbox.cancelled-item',{item:verbatim(item.name)}));c.state.save()}
           else if(!arrange(c.state,key,s)){c.show(label('device-services.page.no-reply'),
             label('device-services.dialogue.seller-unavailable'),[choice(label('phone.home.back'),results)]);return}
-          results()
+          this.search(laptop,seller)
         }),choice(label('phone.home.jobs'),()=>c.jobs()),choice(label('phone.home.back'),results)]
         c.show(item.name,
           ref('device-services.line.name-place-direction-details-amount-value',
@@ -146,7 +146,7 @@ export class Devices {
       }))
     }
     const count=choices.length
-    choices.push(choice(label('phone.home.back'),()=>seller!==undefined?this.nearby():c.listings()))
+    choices.push(choice(label('phone.home.back'),()=>seller!==undefined?this.nearby(c.mobile?.listingRefusal):c.listings(c.mobile?.listingRefusal)))
     c.show(seller!==undefined?c.stops.find(s=>s.id===seller)!.place:
       laptop?label('device-services.page.used-laptops'):
       label('device-services.page.used-phones'),

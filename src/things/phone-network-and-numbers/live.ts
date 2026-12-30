@@ -24,6 +24,19 @@ export function mobile(city:Connections,phone:Carrier,clock:GameClock,sample:()=
   function refreshBody(body:HTMLParagraphElement,facts:{lines():Lines}){
     bindLines(body,facts.lines())
   }
+  function listingRefusal(reason:Line){
+    if(!active||!city.open||city.devices.client!=='Phone')return
+    const body=city.panel.querySelector('p')
+    if(!body)return
+    let notice=city.panel.querySelector<HTMLParagraphElement>('p[data-listing-refusal]')
+    if(!notice){
+      notice=document.createElement('p')
+      notice.dataset.listingRefusal=''
+      notice.setAttribute('role','status')
+      body.after(notice)
+    }
+    refreshBody(notice,{lines:()=>[reason]})
+  }
   function refreshHome(){
     if(!onHome()){refusal=undefined;return}
     const body=city.panel.querySelector('p'),facts=status()
@@ -138,5 +151,5 @@ export function mobile(city:Connections,phone:Carrier,clock:GameClock,sample:()=
     if(e.type==='statusChanged'&&e.reason.endsWith('%')&&e.device===phone.status()?.id)city.notify(ref('phone.network.battery',{level:literal(e.reason)}))
   })
   sync()
-  return {open,remote,screen,sync,options,off}
+  return {open,remote,listingRefusal,screen,sync,options,off}
 }

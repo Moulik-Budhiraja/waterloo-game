@@ -6,6 +6,7 @@ import {bindCity} from '../src/things/inventory-and-ownership/city.ts'
 import {createInventory} from '../src/things/inventory-and-ownership/index.ts'
 import {literal,ref,resolve} from '../src/things/localized-text-system/index.ts'
 import {character,Encounters} from '../src/encounters.ts'
+import {Devices} from '../src/device-services.ts'
 import {fixture as phoneFixture} from '../src/things/phone-network-and-numbers/fixture.ts'
 import {mobile} from '../src/things/phone-network-and-numbers/live.ts'
 
@@ -108,6 +109,65 @@ test('a lunch customer assaulted twice directs cancellation before purchase and 
   assert.equal(city.state.data.item,item)
   assert.equal(item.left,4)
   assert.equal(city.state.data.cash,cash-14)
+})
+
+for(const [page,parent] of [
+  ['detail','Arts Quad'],['no reply','Arts Quad'],['seller','device-services.page.search-by-location'],
+  ['empty','device-services.page.search-by-location'],['category','connections.page.waterloo-local-listings'],
+  ['picker','connections.page.waterloo-local-listings']
+])test(`device ${page} Back keeps details and explains suspension until a single paid-data retry`,t=>{
+  const {city,id}=conversation(),f=phoneFixture(),p=f.phone
+  f.powerSource();f.advanceTo(p.plan().due+1)
+  const grace=p.plan().grace
+  f.advanceTo(grace-1000);p.reception(4)
+  city.state=f.city
+  city.devices=Object.assign(Object.create(Devices.prototype),{city,client:'Phone'})
+  city.stops=['Arts Quad','University Shops Plaza','UW Station'].map((place,i)=>({place,id:id+i,x:i+1,z:0}))
+  city.motors={map:{around:()=>[]}}
+  city.crowd.phys={plan:{layouts:[]}}
+  let current
+  city.show=(title,details,choices)=>{
+    current={title:title.key??title,details,choices,notices:[]}
+    city.panel.dataset.page=current.title
+  }
+  const body={after:node=>current.notices.push(node)}
+  city.panel.dataset={}
+  city.panel.querySelector=selector=>selector==='p'?body:current.notices[0]
+  const previous=globalThis.document,button=globalThis.HTMLButtonElement
+  globalThis.HTMLButtonElement=class {}
+  globalThis.document={documentElement:{lang:'en-CA'},createTextNode:textContent=>({textContent}),
+    createElement:()=>({dataset:{},setAttribute(){},querySelector:()=>null,
+      replaceChildren(...nodes){this.text=nodes.map(n=>n.textContent).join('')}})}
+  t.after(()=>{
+    if(previous===undefined)delete globalThis.document;else globalThis.document=previous
+    if(button===undefined)delete globalThis.HTMLButtonElement;else globalThis.HTMLButtonElement=button
+    city.mobile?.off();p.stop()
+  })
+  city.mobile=mobile(city,p,f.clock,()=>{});city.mobile.screen(true)
+  const choose=key=>current.choices.find(c=>c.field?.key===key)[1]()
+  if(page==='picker')city.devices.nearby()
+  else if(page==='category')city.devices.search(false)
+  else city.devices.search(undefined,page==='empty'?id+2:id)
+  if(page==='detail'||page==='no reply')choose('device-services.button.item-amount')
+  if(page==='no reply'){
+    city.state.remember(id).trust=-1
+    choose('device-services.button.message-name')
+    assert.equal(current.title,'device-services.page.no-reply')
+  }
+  const original=current,used=p.plan().used
+  f.advanceTo(grace);city.mobile.sync()
+  for(let i=0;i<2;i++){
+    choose('phone.home.back')
+    assert.equal(current,original)
+    assert.equal(current.notices.length,1)
+    assert.equal(current.notices[0].text,'Data unavailable · suspended')
+    assert.equal(p.plan().used,used)
+  }
+  assert.equal(p.pay('home:1:3500',1,3500),'paid')
+  choose('phone.home.back')
+  assert.equal(current.title,parent)
+  assert.equal(current.notices.length,0)
+  assert.equal(p.plan().used,used+1024)
 })
 
 for(const kind of ['lunch','message'])test(`Find work explains ${kind} refusal when grace expires with the menu open`,t=>{
