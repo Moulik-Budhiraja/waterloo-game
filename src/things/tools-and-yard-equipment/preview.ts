@@ -1,3 +1,6 @@
+import {play} from './stage.ts'
+import type {Faults} from './custody.ts'
+import type {Edge} from './work.ts'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import type {Context} from '../feature-modules/index.ts'
@@ -9,12 +12,13 @@ import {HomeStorage} from '../storage-and-shelving-home/index.ts'
 import {openMaterials} from '../material-library/index.ts'
 import {owner,root,plan,prepare,roomFor,store,rackRoom,type Conditions} from './index.ts'
 
-type Fixture=Conditions&{model:string,storage?:boolean,bench?:boolean,accent?:number,wear?:number}
+type Fixture=Conditions&Faults&{play?:boolean,model:string,storage?:boolean,bench?:boolean,accent?:number,wear?:number}
 type View={renderer:T.WebGLRenderer,chase:{camera:T.PerspectiveCamera},scene:T.Scene}
 export function preview(ctx:Context){
   const world=()=> (window as unknown as {walk:View}).walk
   let generation=0,controller=new AbortController(),time=0
   let active:ReturnType<typeof stage>|undefined,materials:ReturnType<typeof openMaterials>|undefined
+  let props:T.Group|undefined,student:T.Group|undefined
   let fixtureRoot:T.Group|undefined,bench:T.Group|undefined
   const storageAssets=new Map<string,Awaited<ReturnType<typeof loadLevel>>>()
   let storage:ReturnType<typeof HomeStorage>|undefined
@@ -22,10 +26,10 @@ export function preview(ctx:Context){
   function reset(){generation++;controller.abort();active?.release();active=undefined;time=0}
   function dispose(){
     reset()
-    for(const group of [fixtureRoot,bench])group?.traverse(o=>{
+    for(const group of [fixtureRoot,bench,props,student])group?.traverse(o=>{
       if(o instanceof T.Mesh){o.geometry.dispose();for(const m of [o.material].flat())m.dispose()}
     })
-    fixtureRoot=bench=undefined
+    fixtureRoot=bench=props=student=undefined
     for(const entry of storageAssets.values())entry.release()
     storageAssets.clear();storage?.dispose();storage=undefined
     materials?.release();materials=undefined
@@ -65,6 +69,7 @@ export function preview(ctx:Context){
     if(options.bench&&bench){const b=bench.clone();b.position.set(-1.7,0,-2);scene.add(b)}
     const pane=group.getObjectByName('pane') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
     pane.material=pane.material.clone();pane.material.transparent=true;pane.material.opacity=.24
+    const trial=c.play?play(scene,group,props!,student!,ticket,damage,handle.keys,!!c.storage,c):undefined
     let measured=ticket.measured
     function storageFit(){
       const rack=c.slot??'deep'
@@ -79,7 +84,7 @@ export function preview(ctx:Context){
     }
     function inspect(){
       const fit=plan(d,c)
-      return {time,model:c.model,fit,measured,stored:ticket.measured,cost:ticket.cost,
+      return {time,work:trial?.inspect(),model:c.model,fit,measured,stored:ticket.measured,cost:ticket.cost,
         mass:d.data.roles.reduce((s,r)=>s+r.grams,0),dry:d.data.dryGrams,hands:d.data.hands,
         storage:c.storage?storageFit():undefined,bindings:api.read(handle.id,'P').ok?1:0,
         collisions:new Set(Object.values(handle.keys)).size,parts:d.asset.parts.length}
@@ -129,7 +134,8 @@ export function preview(ctx:Context){
         return renderer.domElement.toDataURL()
       }finally{renderer.setRenderTarget(old)}
     }
-    return {inspect,force,capture,release(){
+    return {inspect,force,capture,trial,release(){
+      trial?.release()
       for(const material of tubSurfaces)material.dispose()
       handle.release();api.clear();pane.material.dispose();ticket.release()
     }}
@@ -143,6 +149,12 @@ export function preview(ctx:Context){
     await materials.ready;signal.throwIfAborted()
     fixtureRoot??=(await loader.loadAsync(root+'fixture.glb')).scene
     signal.throwIfAborted()
+    if(options.play){
+      props??=(await loader.loadAsync(root+'work.glb')).scene
+      signal.throwIfAborted()
+      student??=(await loader.loadAsync('/assets/student.glb')).scene
+      signal.throwIfAborted()
+    }
     if(options.bench)bench??=(await loader.loadAsync('/assets/campus-bench.glb')).scene
     signal.throwIfAborted()
     if(options.storage){
@@ -167,7 +179,11 @@ export function preview(ctx:Context){
       return result
     }catch(e){ticket.release();throw e}
   }
-  return {fixture,reset,dispose,ready:()=>!!active,advanceTo(ms:number){if(ms<time)throw Error('Clock reversed');time=ms;return active!.inspect()},
+  return {fixture,reset,dispose,ready:()=>!!active,advanceTo(ms:number){if(ms<time)throw Error('Clock reversed');time=ms;active!.trial?.advanceTo(ms);return active!.inspect()},
+    input(ms:number,key:Edge,down=true){time=ms;return active!.trial!.input(ms,key,down)},
+    checkpoint:()=>active!.trial!.checkpoint(),reload(){time=0;return active!.trial!.reload()},
+    fault:(patch:Faults)=>active!.trial!.fault(patch),revoke:()=>active!.trial!.revoke(),
+    replay:()=>active!.trial!.replay(),cancel:()=>active!.trial!.cancel(),
     force:(patch:Conditions)=>active!.force(patch),inspect:()=>active!.inspect(),capture:(view:string)=>active!.capture(view)}
 }
 

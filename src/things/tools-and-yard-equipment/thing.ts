@@ -1,3 +1,4 @@
+import {accepts,equipment} from './live.ts'
 import type {Thing} from '../feature-modules/index.ts'
 import type {Furniture} from '../furniture-asset-contract/index.ts'
 import type {Inventory} from '../inventory-and-ownership/index.ts'
@@ -5,7 +6,8 @@ import {catalogue,plan,prepare,store} from './index.ts'
 import {preview} from './preview.ts'
 
 export default {
-  id:'tools-and-yard-equipment',requires:['furniture-asset-contract','inventory-and-ownership'],
+  id:'tools-and-yard-equipment',requires:['furniture-asset-contract','inventory-and-ownership','interaction-arbitration','player-activity-state'],
+  version:1,scope:'world',accepts,
   setup(ctx){
     const furniture=ctx.get<Furniture>('furniture-asset-contract'),inventory=ctx.get<Inventory>('inventory-and-ownership')
     if(!inventory||!furniture)throw Error('Missing storage owners')
@@ -14,6 +16,7 @@ export default {
       const qa=host.equipmentQA=preview(ctx)
       ctx.onCleanup(()=>{qa.dispose();delete host.equipmentQA})
     }
-    return {service:{catalogue,plan,prepare,store}}
+    const live=equipment(ctx,inventory)
+    return {service:{catalogue,plan,prepare,store,...live.service},update:frame=>live.update(frame.dt),save:live.save}
   }
 } satisfies Thing

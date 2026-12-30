@@ -1,4 +1,4 @@
-import {Box3,Vector3,Matrix4,Mesh,Color,MeshStandardMaterial} from 'three'
+import {Box3,Vector3,Matrix4,Triangle,Mesh,Color,MeshStandardMaterial} from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {define,fit,type Definition,type Room,type Vec} from '../furniture-asset-contract/index.ts'
 import {costFor,loadLevel} from '../asset-pipeline/index.ts'
@@ -79,9 +79,27 @@ export async function prepare(model:string,signal:AbortSignal,materials:ReturnTy
   try{
     signal.throwIfAborted()
     const colour=new Color(['#ce3921','#236353','#cd922b','#365b83'][Math.floor(accent*4)])
-    function pose(t:number,spin=0){
+    // Keep spans into the packed index. A guard or the handle touching a
+    // target must never substitute for the named cutting edge.
+    const spans=new Map<string,[number,number]>()
+    function touches(part:string,bounds:Box3){
+      const span=spans.get(part)
+      if(!span||!packed)return false
+      const {geometry}=packed,index=geometry.index,vertices=geometry.getAttribute('position')
+      const triangle=new Triangle()
+      packed.updateWorldMatrix(true,false)
+      for(let i=span[0];i<span[1];i+=3){
+        triangle.setFromAttributeAndIndices(vertices,index?.getX(i)??i,index?.getX(i+1)??i+1,index?.getX(i+2)??i+2)
+        triangle.a.applyMatrix4(packed.matrixWorld);triangle.b.applyMatrix4(packed.matrixWorld);triangle.c.applyMatrix4(packed.matrixWorld)
+        if(bounds.intersectsTriangle(triangle))return true
+      }
+      return false
+    }
+    function pose(t:number,spin=0,tip=0){
       if(!(t>=0&&t<=1))throw Error('Invalid joint fraction')
       const geometries:import('three').BufferGeometry[]=[]
+      spans.clear()
+      let offset=0
       for(const [key,node] of level.parts){
         const pivot=new Vector3(...d.asset.parts.find(p=>p.id===key)!.pivot)
         const matrix=new Matrix4()
@@ -89,7 +107,7 @@ export async function prepare(model:string,signal:AbortSignal,materials:ReturnTy
           const r=new Matrix4()[('makeRotation'+axis) as 'makeRotationX'](angle)
           matrix.makeTranslation(p.x,p.y,p.z).multiply(r).multiply(new Matrix4().makeTranslation(-p.x,-p.y,-p.z))
         }
-        if(/^(wheel|front|rear)\d/.test(key))rotate('X',spin)
+        if(/^(wheel|front|rear)\d/.test(key))rotate('X',-spin/Math.max(.01,pivot.y))
         if(model==='pliers'&&key!=='pin')rotate('Z',(key.startsWith('jaw')?1:-1)*t*.12)
         if(key==='slider')matrix.makeTranslation(-.022*t,0,0)
         if(key==='chuck'||key==='auger'||key==='axle')rotate('X',spin||t*1.3)
@@ -104,14 +122,17 @@ export async function prepare(model:string,signal:AbortSignal,materials:ReturnTy
           if(key==='bar')matrix.set(1,0,0,0,0,1+.18*t/.485,0,-.365*.18*t/.485,0,1.066*t/.485,1,-.365*1.066*t/.485,0,0,0,1)
           if(key==='left'||key==='right')matrix.makeTranslation(0,.18*t,1.081*t)
         }
-        if(model==='barrow'&&key!=='wheel')rotate('X',-.322*t,new Vector3(0,.154,-.536))
+        if(model==='barrow'&&key!=='wheel')rotate('X',-.322*t-tip,new Vector3(0,.154,-.536))
+        const start=offset
         node.traverse(o=>{
           if(!(o instanceof Mesh))return
           const g=o.geometry.clone().applyMatrix4(matrix)
           const colors=g.getAttribute('color')
           if(colors)for(let i=0;i<colors.count;i++)if(colors.getX(i)>.5&&colors.getY(i)<.09)colors.setXYZ(i,colour.r,colour.g,colour.b)
+          offset+=g.index?.count??g.getAttribute('position').count
           geometries.push(g)
         })
+        spans.set(key,[start,offset])
       }
       const geometry=mergeGeometries(geometries)
       for(const g of geometries)g.dispose()
@@ -125,6 +146,6 @@ export async function prepare(model:string,signal:AbortSignal,materials:ReturnTy
       return bounds.getSize(new Vector3()).multiplyScalar(1000).toArray()
     }
     const measured=pose(0)
-    return {d,measured,cost,pose,mesh:packed!,release}
+    return {d,measured,cost,pose,touches,mesh:packed!,release}
   }catch(e){release();throw e}
 }
