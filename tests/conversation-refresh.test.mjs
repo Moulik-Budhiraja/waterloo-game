@@ -60,6 +60,28 @@ test('Phone Current job switches from collecting to relaying the message and sta
   check(new CityState(store),recipient,90,'connections.job.relay')
 })
 
+for(const unrelated of [false,true])test(`cancelling a collected relay ${unrelated?'preserves an unrelated notice':'expires the recipient hint'}`,()=>{
+  const {city,crowd,choose,id}=conversation()
+  const sender={id,x:1,z:0,place:'Arts Quad'},recipient={id:id+1,x:0,z:-90,place:'UW Station'}
+  city.p.heading=city.cam.yaw
+  city.phone=()=>{}
+  assert.ok(city.state.order(recipient,sender))
+  city.talk(crowd.selected[0])
+  choose('connections.choice.collect-message')
+  assert.equal(city.notice.key,'connections.hint.find-name')
+  city.p.elapsed+=1
+  if(unrelated)city.notify(ref('connections.notice.throw-failed',{}))
+  const {notice,until}=city
+  assert.ok(until>city.p.elapsed)
+  city.jobs()
+  choose('connections.choice.cancel-job')
+  assert.equal(city.state.data.work,undefined)
+  if(unrelated){
+    assert.equal(city.notice,notice)
+    assert.equal(city.until,until)
+  }else assert.ok(city.until<=city.p.elapsed)
+})
+
 test('Trade numbers follows the held resident across crowd snapshots',()=>{
   const {city,crowd,valid,refresh,id}=conversation()
   refresh()

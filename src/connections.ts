@@ -675,7 +675,12 @@ export class Connections {
       this.show(ref('connections.heading.courier-amount-fee',{amount:Math.round((w.fee)*100)}),[this.destination(),w.kind==='lunch'?
         label('connections.job.delivery'):ref(w.collected?'connections.job.relay':'connections.job.collect',{name:literal(firstName(w.customer.id))})],[
         choice(label('connections.choice.track-job'),()=>this.close()),choice(label('connections.choice.shifts'),()=>this.shifts()),choice(label('connections.choice.cancel-job'),
-          ()=>{delete d.work;this.state.record(label('connections.history.cancelled-job'));this.phone()},{},true)])
+          ()=>{
+            if(w.kind==='message'&&w.collected&&this.notice?.key==='connections.hint.find-name')this.until=0
+            delete d.work
+            this.state.record(label('connections.history.cancelled-job'))
+            this.phone()
+          },{},true)])
       return
     }
     if(!this.remote())return
