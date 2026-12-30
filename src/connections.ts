@@ -632,6 +632,7 @@ export class Connections {
     const customer=id&&this.crowd.selected.find(r=>r.id===id&&r.actor?.person.group.visible&&this.near(r,2.8)&&
       !this.crowd.encounters.active.has(r.id)&&(d.people[r.id]?.trust??0)>=0)
     return {customer:customer?id:undefined,day:this.workDay(),minute:this.clock(),people:this.workers,here:this.atTill(),
+      inCar:!!(this.drive?.car||this.passage?.passengerCar),
       busy:!this.allows('work','work',1)||!!(d.custody||d.work||d.item||this.crowd.encounters.carrying!==undefined)}
   }
   private onShift(){

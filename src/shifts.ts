@@ -11,7 +11,7 @@ export type Roster={
   rate:number,paid:number,receipts:{day:number,task:string,minutes:number,cents:number}[],
   served?:boolean,ticket?:number,reply:string,replyFields?:Reference[],absent?:string,reserve?:string
 }
-export type Workplace={day:number,minute:number,here:boolean,busy:boolean,customer?:number,people:Town['people']}
+export type Workplace={day:number,minute:number,here:boolean,busy:boolean,inCar?:boolean,customer?:number,people:Town['people']}
 export function roster(day:number,minute:number):Roster{
   return {day,minute,phase:'ask',available:false,modules:0,reliable:0,misses:0,lead:false,
     late:false,meal:false,rate:30,paid:0,receipts:[],reply:''}
@@ -165,7 +165,9 @@ export function shiftPage(city:CityState,c:Workplace){
     remember(d,task+'  +$'+(cents/100).toFixed(2),field,cents,true)
   }
   const atTill=(label:Reference,run:()=>void)=>add(label,()=>{
-    if(c.busy||d.work||d.item||d.custody){reply(s,fixed('shifts.response.finish-other-duties-and-free-your-hands-first'));return}
+    if(c.busy||d.work||d.item||d.custody){
+      reply(s,c.inCar?fixed('shifts.response.exit-car-first'):fixed('shifts.response.finish-other-duties-and-free-your-hands-first'));return
+    }
     if(!c.here){reply(s,fixed('shifts.response.face-register'));return}
     run()
   })
@@ -211,7 +213,9 @@ export function shiftPage(city:CityState,c:Workplace){
     case 'offer':
       screen.push(ref('shifts.screen.to-22-00-amount-hour',{amount:Math.round(((s.lead?21:18))*100)}))
       add(fixed('shifts.button.accept-shift'),()=>{
-        if(d.work||c.busy||!s.available){reply(s,fixed('shifts.response.schedule-conflict'));return}
+        if(d.work||c.busy||!s.available){
+          reply(s,c.inCar?fixed('shifts.response.exit-car-first'):fixed('shifts.response.schedule-conflict'));return
+        }
         s.phase='booked';s.rate=s.lead?35:30;reply(s,fixed('shifts.response.booked-sign-in-at-the-biryani-till'))
       })
       add(fixed('shifts.button.decline'),()=>fallback(s,c.people))

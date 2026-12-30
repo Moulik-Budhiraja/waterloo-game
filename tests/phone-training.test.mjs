@@ -5,6 +5,9 @@ import {CityState} from '../src/city-state.ts'
 import {fixture} from '../src/things/phone-network-and-numbers/fixture.ts'
 import {mobile} from '../src/things/phone-network-and-numbers/live.ts'
 import {roster,syncShift} from '../src/shifts.ts'
+import {createActivity} from '../src/things/player-activity-state/index.ts'
+import {registerOwners} from '../src/things/player-activity-state/live.ts'
+import {resolve} from '../src/things/localized-text-system/index.ts'
 
 const hooks=registerHooks({load(url,context,nextLoad){
   if(!url.endsWith('.css'))return nextLoad(url,context)
@@ -35,6 +38,42 @@ function shiftMenu(modules,minute,phase='training',state=new CityState({getItem:
       city.before(1/60)
       return [draws,buttons[0].key,focused?.key]
     }}
+}
+
+for(const role of ['driver','passenger'])for(const phase of ['offer','training']){
+  test(`${role} gets car exit guidance for ${phase} and can retry on foot`,()=>{
+    const booking=phase==='offer',modules=booking?3:0,minute=booking?840:660
+    const action=booking?'shifts.button.accept-shift':'shifts.button.attend-lesson'
+    const {city,s,state,button}=shiftMenu(modules,minute,phase,undefined,false)
+    const activity=city.activity=createActivity(),car={parking:{key:'lot/4'}}
+    registerOwners(activity)
+    city.drive={car:role==='driver'?car:undefined}
+    city.passage={passengerCar:role==='passenger'?car:undefined}
+    activity.sync('transport',{support:{role,id:car.parking.key,seat:role}})
+    activity.sync('phone',{focus:{owner:'phone',page:city.panel.dataset.page}})
+    assert.equal(city.allows('work','work',1),false)
+    city.shifts()
+    button(action).click()
+    assert.deepEqual([s.phase,s.modules,s.minute,s.receipts.length,state.data.cash],[phase,modules,minute,0,45])
+    assert.equal(s.reply,'Get out of the car first.')
+    const french=resolve(s.replyFields[0],'fr-CA')
+    assert.equal(french.fallback,undefined)
+    assert.equal(french.text,'Sortez d’abord de la voiture.')
+    activity.sync('phone',{focus:null})
+    activity.sync('transport',{support:null,seat:null})
+    city.drive.car=city.passage.passengerCar=undefined
+    activity.sync('phone',{focus:{owner:'phone',page:city.panel.dataset.page}})
+    assert.equal(city.allows('work','work',1),true)
+    city.shifts()
+    if(!booking){
+      button(action).click()
+      assert.equal(s.replyFields[0].key,'shifts.response.face-register')
+      city.atTill=()=>true
+    }
+    button(action).click()
+    assert.deepEqual([s.phase,s.modules,s.minute,s.receipts.length,state.data.cash],
+      booking?['booked',3,840,0,45]:['training',1,720,1,63])
+  })
 }
 
 for(const mode of ['shutdown','powered','till','other page','same page','refused'])test(`next class wait respects the original shift panel: ${mode}`,t=>{
