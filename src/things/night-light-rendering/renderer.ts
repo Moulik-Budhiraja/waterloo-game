@@ -117,10 +117,35 @@ function clearRadius(field:Field|undefined,x:number,z:number,day:boolean){
   return radius*radius
 }
 
+// Many daylit windows share a district with hundreds of lit room bulbs.
+// Bound the nearest powered face of each kind independently. A dark bulb
+// can still win a tie, so never filter the actual list of candidates.
+function lensRanges(field:Field|undefined,x:number,z:number,out:T.Vector4){
+  let bulb=Infinity,window=Infinity,signal=Infinity,sign=Infinity
+  if(field){
+    const {samples,data}=field
+    for(let k=0;k<16*samples;k+=16){
+      const code=data[k+15]
+      if(code>=0||data[k+7]===0)continue
+      const tag=Math.trunc(-code*.5)
+      const d=(data[k]-x)**2+(data[k+2]-z)**2
+      if(tag===1)bulb=Math.min(bulb,d)
+      if(tag===2)window=Math.min(window,d)
+      if(tag===3)signal=Math.min(signal,d)
+      if(tag===7)sign=Math.min(sign,d)
+    }
+  }
+  // The longest supported lens search is five metres. Keep extra room
+  // for highp distance rounding and retain full lookup beyond this area.
+  const clear=(d:number)=>Math.max(0,Math.min(512,Math.sqrt(d)-5.05))**2
+  out.set(clear(bulb),clear(window),clear(signal),clear(sign))
+}
+
 export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRenderer,focus?:Focus){
   const optics=new Optics(),neighbours=new Neighbourhoods(),buffers=new MotionBuffers()
   const values=uniforms(),points=glow(values),moving=glow(values)
   let dayRadius=0
+  const fixedLenses=new T.Vector4(0,0,0,0)
   let dynamic:Field|undefined,obstacles:readonly Obstacle[]=[]
   let field:Field|undefined,version=0,peak=0,control=false,active=false
   function present(){
@@ -204,7 +229,11 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
         if(!mobile){
           v.x=Math.fround(focus.x);v.y=Math.fround(focus.z)
           dayRadius=clearRadius(field,v.x,v.y,true)
+          lensRanges(field,v.x,v.y,fixedLenses)
         }
+        const lenses=values.nightLensClear.value
+        lensRanges(dynamic,v.x,v.y,lenses)
+        lenses.min(fixedLenses)
         v.w=clearRadius(dynamic,v.x,v.y,false)
         v.z=Math.min(v.w,dayRadius)
       }

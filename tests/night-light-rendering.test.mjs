@@ -506,6 +506,32 @@ test('a failed flight view leaves the street attached, releases the borrowed nod
   binding.suspend()
 })
 
+test('a daytime lens exclusion needs both committed pages and keeps unrelated light types separate',()=>{
+  const physics={walls:new Bounds(),headers:new Bounds(),outdoor:new Bounds()}
+  const focus={x:10,z:-2},binding=renderBinding(new Scene(),physics,{initTexture(){},properties:{get:()=>({})}},focus)
+  const clear=binding.values.nightLensClear.value
+  const light=(x,face,fields={})=>source('town',{...point,id:String(x),gate:'owner',position:{x,y:4,z:-2},face,...fields},1)
+  assert.deepEqual(clear.toArray(),[0,0,0,0])
+  binding.stage([light(10,'bulb'),light(11,'window',{gate:'automatic'}),light(12,'window',{enabled:false}),
+    light(30,'window'),light(25,'sign')])()
+  assert.equal(clear.x,0)
+  near(Math.sqrt(clear.y),14.95)
+  assert.equal(clear.z,512**2)
+  near(Math.sqrt(clear.w),9.95)
+  const arrival=binding.stageMotion([light(14,'window'),light(17,'signal')])
+  near(Math.sqrt(clear.y),14.95)
+  arrival()
+  assert.equal(clear.y,0)
+  near(Math.sqrt(clear.z),1.95)
+  focus.x=30
+  binding.stageMotion([])()
+  near(Math.sqrt(clear.y),14.95)
+  binding.stage([light(30,'window')])()
+  assert.equal(clear.y,0)
+  assert.equal(clear.x,512**2)
+  binding.suspend()
+})
+
 test('only committed lamp ranges can exclude a surface from the daylight and traffic searches',()=>{
   const physics={walls:new Bounds(),headers:new Bounds(),outdoor:new Bounds()}
   const focus={x:10,z:-2},binding=renderBinding(new Scene(),physics,{initTexture(){},properties:{get:()=>({})}},focus)

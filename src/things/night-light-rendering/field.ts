@@ -652,7 +652,7 @@ function faceClass(face?:string){return face?Math.max(0,faces.indexOf(face)):0}
 // Test the interval strictly between the end faces against finite wall capsules.
 export const shader=`
 uniform highp sampler2D nightData;
-uniform vec4 motionGrid,nightArea,nightClear;
+uniform vec4 motionGrid,nightArea,nightClear,nightLensClear;
 uniform int motionHeaders,motionOffset;
 uniform float motionCell;
 uniform vec4 nightGrid;
@@ -803,6 +803,12 @@ float nightGain(float value){return value>=0.?value*nightGate:-value;}
 vec4 nightLenses(vec3 p,int tag,float radius,float running,out vec3 head,out vec3 tail){
   head=vec3(0.);tail=vec3(0.);
   if(nightEnabled==0.)return vec4(0.);
+  if(nightGate==0.&&running==0.&&abs(radius)<=5.){
+    float limit=tag==1?nightLensClear.x:tag==2?nightLensClear.y:
+      tag==3?nightLensClear.z:tag==7?nightLensClear.w:0.;
+    vec2 offset=p.xz-nightClear.xy;
+    if(dot(offset,offset)<limit)return vec4(0.);
+  }
   vec3 best=vec3(radius*radius,running*running,running*running);
   vec4 face=vec4(0.);
   for(int page=0;page<2;page++){
