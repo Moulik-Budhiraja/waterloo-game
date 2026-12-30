@@ -507,7 +507,7 @@ export class Connections {
     if(this.crowd.encounters.carrying!==undefined&&!c)choices.push(choice(label('phone.home.satchel'),()=>{this.close();this.drop()},{physical:true}))
     if(d.item&&!c&&!this.life.motion&&!this.life.reading&&!this.life.seat){
       if(this.life.product)choices.push(choice(ref('inventory.food.throw',{product:d.item.type}),()=>{this.close();this.throwItem()},{physical:true}))
-      else if(this.allows('pickup','life',1))choices.push(choice(ref('inventory.food.unpack',{product:d.item.type}),()=>{this.equip();this.close()},{physical:true}))
+      else if(this.allows('pickup','life',1)&&this.state.property?.storage()!==false)choices.push(choice(ref('inventory.food.unpack',{product:d.item.type}),()=>{this.equip();this.close()},{physical:true}))
     }
     const currentOrder=shop&&box(shop)?counterOffer(this.stock()):undefined
     if(shop&&!d.item&&this.allows('pickup','life',1))choices.push(choice(label('phone.home.take'),()=>{

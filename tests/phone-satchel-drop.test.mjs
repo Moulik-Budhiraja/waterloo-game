@@ -15,7 +15,7 @@ const hooks=registerHooks({load(url,context,nextLoad){
 }})
 const {Connections}=await import('../src/connections.ts').finally(()=>hooks.deregister())
 
-for(const reclaim of [false,true])test(`Phone Take explains a dropped backpack before ${reclaim?'reclaim and retry':'direct paid collection'}`,async t=>{
+async function coffeeCounter(t){
   const {FoodItems}=await import('../src/things/food-and-drink-items/index.ts')
   const {install}=await import('../src/things/food-and-drink-items/live.ts')
   const activity=createActivity(),inventory=createInventory(),pack=itemId('city-property','pack')
@@ -44,12 +44,45 @@ for(const reclaim of [false,true])test(`Phone Take explains a dropped backpack b
     assert.equal(plan.status,'valid',plan.reason)
     assert.equal(inventory.commit({...request,expected:plan.expected}).status,'committed')
   }
+  const action=id=>menu.find(c=>c.field?.key===id)?.[1]
+  const drop=()=>move({kind:'drop',holder:'player',place:{anchor:key('loose',pack),city:'Waterloo',room:'exterior',level:0,xyz:[4,.107,5],q:[0,0,0,1]}})
+  const pickup=()=>move({kind:'move',holder:null,place:{actor:'player',slot:'back'}})
+  return {city,d,inventory,property,point,action,drop,pickup}
+}
+
+test('Phone Unpack waits for the backpack containing the same paid coffee to be reclaimed',async t=>{
+  const {city,d,inventory,property,point,action,drop,pickup}=await coffeeCounter(t)
+  assert.ok(city.buy('coffee',false,true,point))
+  assert.ok(property.equip(false))
+  const id=d.property.food,item=d.item
+  drop()
+  assert.equal(inventory.get(id).holder,null)
+  const before=structuredClone([d.cash,d.item,inventory.get(id)])
+  city.phone()
+  assert.equal(action('inventory.food.unpack'),undefined)
+  assert.equal(action('inventory.food.throw'),undefined)
+  assert.equal(city.life.product,undefined)
+  assert.deepEqual([d.cash,d.item,inventory.get(id)],before)
+  city.close()
+  pickup()
+  city.phone()
+  action('inventory.food.unpack')()
+  assert.equal(city.open,false)
+  assert.equal(city.life.product,'coffee')
+  assert.equal(d.item,item)
+  assert.equal(d.property.food,id)
+  assert.equal(inventory.get(id).grip,1)
+  assert.equal(d.cash,42)
+})
+
+for(const reclaim of [false,true])test(`Phone Take explains a dropped backpack before ${reclaim?'reclaim and retry':'direct paid collection'}`,async t=>{
+  const {city,d,inventory,property,point,action,drop,pickup}=await coffeeCounter(t)
   function take(){
     city.phone()
-    menu.find(c=>c.field?.key==='phone.home.take')[1]()
+    action('phone.home.take')()
     assert.equal(city.open,false)
   }
-  move({kind:'drop',holder:'player',place:{anchor:key('loose',pack),city:'Waterloo',room:'exterior',level:0,xyz:[4,.107,5],q:[0,0,0,1]}})
+  drop()
   assert.equal(property.storage(),false)
   const before=structuredClone([d.cash,d.incidents,d.reports,d.owed,d.supply,d.property.food,d.item])
   take()
@@ -58,7 +91,7 @@ for(const reclaim of [false,true])test(`Phone Take explains a dropped backpack b
   assert.match(resolve(city.notice,'fr-CA').text,/sac à dos/)
   assert.deepEqual([d.cash,d.incidents,d.reports,d.owed,d.supply,d.property.food,d.item],before)
   if(reclaim){
-    move({kind:'move',holder:null,place:{actor:'player',slot:'back'}})
+    pickup()
     take()
     assert.equal(d.cash,45)
     assert.equal(d.incidents.length,1)
@@ -69,6 +102,10 @@ for(const reclaim of [false,true])test(`Phone Take explains a dropped backpack b
     assert.equal(d.cash,42)
     assert.equal(d.incidents?.length??0,0)
     assert.equal(property.storage(),false)
+    city.equip()
+    city.phone()
+    assert.equal(typeof action('inventory.food.throw'),'function')
+    city.close()
   }
   assert.equal(d.item.type,'coffee')
   assert.equal(d.item.stolen,reclaim)
