@@ -471,8 +471,24 @@ export function registry(options:Inputs={}){
     const layout=ordered&&visible===next?remap(list,visible,active):undefined
     return stageList(list,layout??{motion:next,active:visible},excluded)
   }
-  function swap(owner:string,next?:Row){
-    requireLight(!committing)
+  // Newly streamed panes can change light paths without changing socket
+  // ownership. In that case every key and every winner keeps its rank.
+  // Submit fresh sources to the renderer and subscribers even on this path.
+  function remount(owner:string,next?:Row){
+    const prior=owners.get(owner)
+    if(!next||!prior||prior.size!==next.size)return
+    for(const s of next.values()){
+      const old=prior.get(s.id)
+      if(!old||old.key!==s.key||old.inferred!==s.inferred)return
+    }
+    const sorted=new Array<Source>(rows.length)
+    for(let i=0;i<rows.length;i++){
+      const s=rows[i]
+      sorted[i]=s.owner===owner?next.get(s.id)!:s
+    }
+    return {sorted:Object.freeze(sorted),winners:undefined,retired:new Set(suppressed.get(owner)),excluded:new Set(overrides)}
+  }
+  function resolveWinners(owner:string,next?:Row){
     // An authoritative removal must not uncover a still-loaded inference.
     // Releasing that explicit owner relinquishes its keys, including removals.
     const retired=new Set(suppressed.get(owner))
@@ -496,15 +512,20 @@ export function registry(options:Inputs={}){
     explicit.forEach(key=>excluded.add(key))
     hidden.forEach(key=>excluded.add(key))
     const sorted=Object.freeze([...winners.values()].sort(compare))
+    return {sorted,winners,retired,excluded}
+  }
+  function swap(owner:string,next?:Row){
+    requireLight(!committing)
+    const {sorted,winners,retired,excluded}=remount(owner,next)??resolveWinners(owner,next)
     // A survey replacement can touch thousands of lamps. Both snapshots
     // are already sorted and each owner publishes at most one row per id.
     const added:string[]=[],changed:string[]=[],removed:string[]=[],switched:string[]=[]
     let i=0
     for(let j=0;j<sorted.length;j++){
       const s=sorted[j]
-      while(i<rows.length&&compare(rows[i],s)<0)removed.push(identity(rows[i++]))
+      if(winners)while(i<rows.length&&compare(rows[i],s)<0)removed.push(identity(rows[i++]))
       const key=identity(s)
-      if(i===rows.length||compare(rows[i],s)>0)added.push(key)
+      if(winners&&(i===rows.length||compare(rows[i],s)>0))added.push(key)
       else if(rows[i++]!==s)changed.push(key)
       if(s.gate==='automatic'&&s.effectiveCandela>0)switched.push(key)
     }
@@ -535,7 +556,11 @@ export function registry(options:Inputs={}){
           if(commit)options.stage?.(rows)?.()
           throw error
         }
-        rows=sorted;fixed=winners;reset()
+        rows=sorted
+        // Update face lookups only after both uploads succeed.
+        if(winners)fixed=winners
+        else for(const lamp of rows)if(lamp.owner===owner)fixed.set(lamp.key,lamp)
+        reset()
         near=undefined
         automatic=switched
       }else overrides=excluded

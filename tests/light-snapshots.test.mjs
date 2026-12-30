@@ -597,3 +597,61 @@ test('listeners can submit a different pose while the glow buffer or lighting te
     host.stop();binding.suspend()
   }
 })
+
+test('remounting the same keys preserves explicit winners and refreshes only published fixtures',()=>{
+  const host=registry(),{service}=host
+  const batch=service.register('surfaces'),owner=service.register('design')
+  const lamp=(id,x,extra)=>fixture(id,x,{inferred:true,...extra})
+  host.project({instant:1,twilight:1})
+  batch.replace(0,[lamp('a',1),lamp('b',2),lamp('c',3)])
+  owner.replace(0,[fixture('custom',10,{key:'b',gate:'owner'})])
+  const prior=service.current(),events=[]
+  service.subscribe('test',e=>events.push(e))
+  batch.replace(1,[lamp('c',7,{gate:'owner'}),lamp('b',8),lamp('a',1)])
+  const next=service.current()
+  assert.deepEqual(events[0].changed,['surfaces/a','surfaces/c'])
+  assert.deepEqual(events[0].added,[])
+  assert.deepEqual(events[0].removed,[])
+  assert.deepEqual(keys(next.sources),['b','a','c'])
+  assert.equal(prior.sources[0],next.sources[0])
+  assert.notEqual(prior.sources[1],next.sources[1])
+  assert.equal(prior.sources[2].position.x,3)
+  assert.equal(host.face('c').position.x,7)
+  assert.equal(host.face('b').position.x,10)
+  host.project({instant:2,twilight:.5})
+  assert.deepEqual(events.at(-1).changed,['surfaces/a'])
+  assert.equal(host.face('c').effectiveCandela,80)
+  // Same IDs, different precedence or a colliding mount still needs arbitration.
+  assert.throws(()=>batch.patch(2,[fixture('b',12)],[]))
+  assert.throws(()=>batch.patch(2,[lamp('a',12,{key:'c'})],[]))
+  batch.patch(2,[lamp('c',11,{key:'moved'})],[])
+  assert.equal(host.face('c'),undefined)
+  assert.equal(host.face('moved').position.x,11)
+  owner.replace(1,[])
+  assert.equal(host.face('b'),undefined)
+  batch.patch(3,[lamp('b',12)],[])
+  assert.equal(host.face('b'),undefined)
+  owner.dispose()
+  assert.equal(host.face('b').position.x,12)
+})
+
+test('a rejected moving upload leaves the previous fixed light visible through its key and snapshot',()=>{
+  let fail=false,installed
+  const host=registry({stage:rows=>()=>{installed=rows},stageMotion:()=>()=>{
+    if(fail)throw Error('refused upload')
+  }})
+  const owner=host.service.register('fixed')
+  host.project({instant:1,twilight:1})
+  owner.replace(0,[fixture('door',1)])
+  const before=host.service.current()
+  fail=true
+  assert.throws(()=>owner.replace(1,[fixture('door',9)]),/refused upload/)
+  assert.equal(host.service.current(),before)
+  assert.equal(host.face('door').position.x,1)
+  assert.equal(installed[0].position.x,1)
+  fail=false
+  owner.replace(1,[fixture('door',9)])
+  assert.equal(host.face('door').position.x,9)
+  assert.equal(installed[0].position.x,9)
+  assert.equal(before.sources[0].position.x,1)
+})
