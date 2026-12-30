@@ -50,9 +50,11 @@ Run `npm run check` and `npm test` for type, geometry and movement checks. After
 
 Run `npm run fps` to measure live play in Arts Quad and rainy University Shops Plaza at 1280 × 720. Use `npm run fps -- --retina` for 1440 × 900 at 2× or `npm run fps -- --touch` for an emulated touch layout. Add `--orbit` to any layout to test repeated camera rotations.
 
-The diagnostic builds a temporary copy and opens a fresh Chrome session. The standard routes warm up for four seconds, then the player turns and runs for ten seconds with the game clock advancing. The report includes average FPS, callback times, animation frame intervals over 25 ms, elapsed game time and the median scene resolution. This local diagnostic is separate from release certification.
+The diagnostic builds a temporary copy and opens a fresh Chrome session. The standard routes warm up for four seconds, then the player turns and runs for ten seconds with the game clock advancing. The report includes average FPS, callback times, animation frame intervals over 25 ms, elapsed game time and the number of frames at each combination of resolution, anti-aliasing samples and shadow map size. This local diagnostic is separate from release certification.
 
 Run `npm run fps -- --retina --tour` to repeat the courtyard turn and longer routes through Engineering, the Student Life Centre, Davis Centre, the transit terminal, the Perimeter Institute, and snowy routes by Laurel Creek and Silver Lake. The tour includes normal streaming after arrival and takes several minutes. Each route reports the longest frame interval, estimated missed refreshes at 60 Hz and median scene size. Use `intervalFps` to compare browser animation timestamps and `fps` to compare elapsed time between callbacks. Omit `--retina` for desktop or use `--touch` for the touch layout.
+
+To repeat just the courtyard turn for at least 65 seconds, use `npm run fps -- --retina --tour --route courtyard-turn --min-seconds 65`. Tour routes require a full turn. If slow frames limit the simulated movement, extend the duration equally on both builds. An incomplete sample reports the route, frame count, clock advance, distance, angle in radians and WebGL error code.
 
 ### Measure ordinary play
 
