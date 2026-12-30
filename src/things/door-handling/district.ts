@@ -330,7 +330,20 @@ export class District {
       if(q<1e-9||q>1-1e-9)q=Math.round(q)
       let hit:string|undefined
       for(const leaf of m.leaves){
-        hit=bodies.find(p=>leaf.distance(p,q)<=.05&&leaf.distance(p,q)<=leaf.distance(p))?.id??sweep(w.solver,leaf,q)?.body.id
+        hit=bodies.find(p=>{
+          const next=leaf.distance(p,q)
+          if(next>.05)return false
+          const now=leaf.distance(p)
+          if(next>now)return false
+          if(slide&&dir>0&&m.leaves.length===1&&leaf.intact&&next>=now-1e-9){
+            // A runner against the broad face can slide along it. The player
+            // envelope is .30 m, but the controller capsule stops at .29 m.
+            const {u,v}=feet(m,p)
+            const radius=p.id==='player'?.29:p.r
+            if(Math.abs(u-leaf.track*leaf.q)<=leaf.width/2&&Math.abs(v)>=leaf.depth/2+radius-1e-9)return false
+          }
+          return true
+        })?.id??sweep(w.solver,leaf,q)?.body.id
         if(hit)break
       }
       if(motor.obstacle(hit,signal)){sound.travel(false,m.at,signal);continue}

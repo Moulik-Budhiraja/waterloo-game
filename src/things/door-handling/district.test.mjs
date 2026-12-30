@@ -4,7 +4,9 @@ import {Matrix4} from 'three'
 import {accepts} from './world.ts'
 import {fixture} from './district-fixture.mjs'
 import {Stager} from './stage.ts'
-import {Bounds} from '../../physics.ts'
+import {Bounds,Walker} from '../../physics.ts'
+import {PlayerController} from '../player-controller/controller.ts'
+import {attach,slider} from './mounts.ts'
 import {publish} from './collision.ts'
 
 test('a right-hung single stays seated at proximity, refuses a closed policy, rotates from its jamb and freezes a closer over unload',()=>{
@@ -59,6 +61,45 @@ test('automatic pairs use inward approach and protect the return, even with a st
   f.ctx.player.z=2.1;f.run(312);assert(Math.abs(f.panel.open-.5)<.01)
   f.ctx.player.z=.41;f.run(51);assert.equal(f.panel.open,1)
   f.close()
+})
+function westmount(t){
+  const f=fixture({},undefined,()=>true,new Bounds()),phys=f.ctx.physics
+  t.after(()=>f.close())
+  const m=slider(attach(phys,{at:{x:0,y:0,z:0,yaw:0},width:1.286,height:2.299,
+    building:'Westmount',level:1,role:'accessible',mode:'slide',variant:'single',leaves:[],draw(){}}),1,1.361)
+  return {f,phys,m,leaf:m.leaves[0]}
+}
+for(const side of [1,-1])test(`Westmount single slider clears a running approach from side ${side}`,t=>{
+  const {f,phys,leaf}=westmount(t),p=f.ctx.player=new Walker()
+  Object.assign(phys,{plan:{floor:()=>0,terrain:{},blocks:{around:()=>[]}},wet:()=>false,
+    swimmable:()=>false,roof:()=>Infinity,furniture:new Bounds()})
+  p.teleport(0,0,side*5,0)
+  const controller=new PlayerController(p,phys,f.solver,()=>{})
+  try{
+    for(let frame=0;frame<120&&side*p.z> -2;frame++){
+      f.world.district.prepare()
+      controller.frame()
+      controller.collect(1/60,{forward:1,right:0,run:true,jump:false},side===1?0:Math.PI)
+      f.solver.advance(1/60)
+    }
+    assert.ok(side*p.z<=-2,`stalled at z=${p.z}, q=${leaf.q}`)
+    assert.equal(leaf.q,1)
+  }finally{controller.dispose()}
+})
+test('Westmount opening still stops for penetration and an approaching leading edge',t=>{
+  const {f,m,leaf}=westmount(t),p=f.ctx.player
+  p.z=.32
+  f.world.district.prepare()
+  m.call=true
+  f.run(12)
+  assert.equal(leaf.q,0)
+  p.x=1.18;p.z=0
+  f.run(96)
+  assert.ok(leaf.q>0&&leaf.q<1)
+  assert.ok(leaf.distance({...p,r:.30,h:1.74})>=.05)
+  p.z=2
+  f.run(96)
+  assert.equal(leaf.q,1)
 })
 test('a committed pane receipt removes only the pane and its grip once',()=>{
   const f=fixture()
