@@ -61,12 +61,14 @@ function basket(r:Room,x:number,z:number){
   steam.visible=false
   let time=4
   const [u,v]=r.world(x,z+.414)
-  r.activity.interact(u,r.y,v,words('city-court-north.action.lift-the-steamer-lid'),note=>{
-    if(time<1.932)return
+  const available=()=>time>=1.932
+  const lift=r.activity.interact(u,r.y,v,words('city-court-north.action.lift-the-steamer-lid'),note=>{
+    if(!available())return
     time=0
     note(416,.024,.077,.018)
     note(178,.017,.125,1.861)
   },1.913)
+  lift.available=available
   r.activity.animate(dt=>{
     if(time>2.14)return
     time+=dt
