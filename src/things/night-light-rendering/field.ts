@@ -4,6 +4,7 @@ import {MovingCells,movingLookup} from './moving-cells.ts'
 import {directions,indexReach,rayLookup} from './rays.ts'
 import {refine,lookup,type Focus} from './cells.ts'
 import {Optics,type Obstacle} from './occlusion.ts'
+import {surveyCheck} from './survey.ts'
 import type {Physics} from '../../physics.ts'
 import {distSq,inRing,type Grid} from '../../geo.ts'
 import {requireLight,world,type Source} from './photometry.ts'
@@ -132,6 +133,23 @@ function sections(w:Obstacle){
   }else for(const q of w.apertures!)add(q.left,q.right,q.left,q.right,q.base,q.top)
   return {rows,start,scale}
 }
+type Mask=ReturnType<typeof sections>
+function maskSize(mask:Mask){return 1+mask.rows.length+mask.rows.reduce((n,row)=>n+row.length/4,0)}
+function writeMask(data:Float32Array,nextMask:number,mask:Mask){
+  const {rows,start,scale}=mask
+  const meta=4*nextMask++
+  data[meta]=start;data[meta+1]=scale;data[meta+2]=rows.length-1
+  const head=nextMask
+  nextMask+=rows.length
+  for(let i=0;i<rows.length;i++){
+    const row=rows[i],a=4*(head+i)
+    data[a]=nextMask;data[a+1]=row.length/4
+    data.set(row,4*nextMask)
+    nextMask+=row.length/4
+  }
+  return nextMask
+}
+
 // A moving socket usually remains within the same few metres over many
 // frames. Reuse the broad phase only. Re-test its exact distance and height
 // against every candidate, and always rebuild the moving body mask.
@@ -139,12 +157,53 @@ type Neighbours={x:number,z:number,r:number,near:Obstacle[],generation:number}
 
 type Tile={x:number,z:number,endX:number,endZ:number,list:Obstacle[]}
 type Membership={tiles:Map<number,Tile>,keys:Float64Array,items:Obstacle[],
-  reserve?:{links:number,fine:number,rays:number}}
+  reserve?:{links:number,fine:number,rays:number},check?:ReturnType<typeof surveyCheck>,unused?:number}
 const reserve=(size=0)=>Math.min(262144,Math.ceil(size*1.125))
 // Overlapping light searches can visit the same cell hundreds of times.
 // Compare its ordered membership once per survey. Only raw references
 // are shared. Glass cuts, position and height are still read on every hit.
 const previous=new WeakMap<Optics,Membership>()
+// The fixed page already rounds its samples up to whole 8192-lamp
+// blocks. New apertures fit in that padding without changing any ray,
+// sample or bin address. If it fills, repack the entire page as usual.
+export function verifySurvey(optics:Optics){
+  const saved=previous.get(optics),check=saved?.check
+  if(!saved||!check)return
+  return (next:readonly Source[],field:Field)=>{
+    // A later pack can recycle the membership arrays even if abandoned.
+    if(previous.get(optics)!==saved)return
+    const changes=check(next)
+    if(!changes)return
+    const begin=saved.unused??4*field.samples
+    let end=begin
+    const masks=changes.map(({wall})=>{
+      if(!wall.apertures)return
+      const mask=sections(wall)
+      end+=maskSize(mask)
+      return mask
+    })
+    if(end>field.headers)return
+    return (upload:(begin:number,end:number,low:number,high:number)=>void)=>{
+      if(!changes.length)return
+      const {data}=field
+      const prior=changes.map(({slot})=>data[slot])
+      let at=begin,low=Infinity,high=0
+      for(let i=0;i<changes.length;i++){
+        const {slot}=changes[i],mask=masks[i]
+        data[slot]=mask?at:0
+        if(mask)at=writeMask(data,at,mask)
+        low=Math.min(low,slot);high=Math.max(high,slot+1)
+      }
+      try{upload(begin,end,low,high)}catch(error){
+        for(let i=0;i<changes.length;i++)data[changes[i].slot]=prior[i]
+        data.fill(0,4*begin,4*end)
+        throw error
+      }
+      for(const change of changes)change.commit()
+      saved.unused=end
+    }
+  }
+}
 function membership(grids:Grid<Obstacle>[],optics:Optics,tiles:Map<number,Tile>){
   const last=previous.get(optics)
   previous.delete(optics)
@@ -377,7 +436,7 @@ function haloData(sources:readonly Source[],reused?:Float32Array<ArrayBuffer>,bl
 }
 
 export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly Obstacle[],optics?:Optics,cache?:Neighbourhoods,
-  buffers?:MotionBuffers,focus?:Focus,tail=0){
+  buffers?:MotionBuffers,focus?:Focus,tail=0,track=false){
   const samples=buffers?.samples??[],barriers=new Map<Obstacle,number>()
   // Reserve scratch space from the last survey without keeping its buffers.
   // Limit the hint when the district shrinks. All tables still grow on demand.
@@ -537,7 +596,7 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
     if(!w.apertures&&!w.slab)return
     const mask=sections(w)
     masks.push(mask)
-    refs+=1+mask.rows.length+mask.rows.reduce((n,row)=>n+row.length/4,0)
+    refs+=maskSize(mask)
   })
   const links=references.length+(mobile?.links??0)
   const end=refs+Math.ceil(links/4)
@@ -557,7 +616,10 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
     Math.min(prior?.rays??0,hint))
   if(survey){
     const saved=previous.get(optics)
-    if(saved)saved.reserve={links:reserve(references.length),fine:reserve(fine?.extra.length),rays:reserve(rays?.data.length)}
+    if(saved){
+      saved.reserve={links:reserve(references.length),fine:reserve(fine?.extra.length),rays:reserve(rays?.data.length)}
+      if(track&&physics)saved.check=surveyCheck(sources,physics,optics,saved,barriers,walls)
+    }
   }
   const height=Math.ceil((rayStart+(rays?.data.length??0))/(4*width))
   requireLight(height<=16384)
@@ -599,17 +661,7 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
     data[a]=w.a[0];data[a+1]=w.a[1];data[a+2]=w.b[0];data[a+3]=w.b[1]
     data[a+4]=w.base;data[a+5]=w.top;data[a+6]=w.r;data[a+7]=w.slab?-nextMask:w.apertures?nextMask:0
     if(w.apertures||w.slab){
-      const {rows,start,scale}=masks[nextSection++]
-      const meta=4*nextMask++
-      data[meta]=start;data[meta+1]=scale;data[meta+2]=rows.length-1
-      const head=nextMask
-      nextMask+=rows.length
-      for(let i=0;i<rows.length;i++){
-        const row=rows[i],a=4*(head+i)
-        data[a]=nextMask;data[a+1]=row.length/4
-        data.set(row,4*nextMask)
-        nextMask+=row.length/4
-      }
+      nextMask=writeMask(data,nextMask,masks[nextSection++])
     }
   })
   for(let i=0;i<linksBySample.length;i++){

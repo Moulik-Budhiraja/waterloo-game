@@ -4,7 +4,7 @@ import {halos,headsFor} from '../fog-and-mist/halos.ts'
 import type {Physics} from '../../physics.ts'
 import {bind,scope} from '../performance-budget/index.ts'
 import {Optics,type Obstacle} from './occlusion.ts'
-import {coarse,MotionBuffers,motionRows,Neighbourhoods,pack,width,glowStride,type Field} from './field.ts'
+import {coarse,MotionBuffers,motionRows,Neighbourhoods,pack,verifySurvey,width,glowStride,type Field} from './field.ts'
 import type {Focus} from './cells.ts'
 import {uniforms} from './material.ts'
 import {requireLight,type Source} from './photometry.ts'
@@ -202,14 +202,55 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
   // The meter replays the clock while simulation and CPU readers stay live.
   // Coalesce changed rows for the restorer without packing or uploading them.
   let pendingStatic:readonly Source[]|undefined,pendingMotion:readonly Source[]|undefined
+  let matches:ReturnType<typeof verifySurvey>
+  function clearances(mobile:boolean){
+    if(focus){
+      const v=values.nightClear.value
+      if(!mobile){
+        v.x=Math.fround(focus.x);v.y=Math.fround(focus.z)
+        dayRadius=clearRadius(field,v.x,v.y,true)
+        lensRanges(field,v.x,v.y,fixedLenses)
+      }
+      const lenses=values.nightLensClear.value
+      lensRanges(dynamic,v.x,v.y,lenses)
+      lenses.min(fixedLenses)
+      v.w=clearRadius(dynamic,v.x,v.y,false)
+      v.z=Math.min(v.w,dayRadius)
+    }
+  }
+  function updateGlass(begin:number,end:number,low:number,high:number){
+    const page=values.nightData.value!
+    if(!active||control){page.needsUpdate=true;return}
+    try{
+      if(end>begin)uploadRows(renderer,page,Math.floor(begin/width),Math.ceil(end/width))
+      uploadRows(renderer,page,Math.floor(low/(4*width)),Math.ceil(high/(4*width)))
+    }catch(error){
+      // The next render restores the committed CPU copy after a failed transfer.
+      page.needsUpdate=true
+      throw error
+    }
+  }
   function stageBatch(sources:readonly Source[],mobile:boolean):()=>void{
     if(control)return ()=>{
       if(mobile)pendingMotion=sources
       else pendingStatic=sources
     }
-    if(!mobile)neighbours.clear()
+    if(!mobile){
+      neighbours.clear()
+      const patch=field&&matches?.(sources,field)
+      if(patch){
+        const staged=version
+        return ()=>{
+          if(version!==staged)return stageBatch(sources,false)()
+          patch(updateGlass)
+          clearances(false)
+          version++
+        }
+      }
+    }
     const next=scope(id,'index',()=>mobile?pack(sources,physics,obstacles,optics,neighbours,buffers):
-      pack(sources,physics,undefined,optics,undefined,undefined,focus,dynamic?.height))
+      pack(sources,physics,undefined,optics,undefined,undefined,focus,dynamic?.height,!!focus))
+    const check=!mobile&&focus?verifySurvey(optics):undefined
     const target=mobile?moving:points
     requireLight(next.baseHeight+((mobile?field:dynamic)?.baseHeight??0)<=16384)
     return ()=>{
@@ -223,20 +264,9 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
         values.nightCell.value=next.cell
         values.nightHeaders.value=next.headers
         field=next
+        matches=check
       }
-      if(focus){
-        const v=values.nightClear.value
-        if(!mobile){
-          v.x=Math.fround(focus.x);v.y=Math.fround(focus.z)
-          dayRadius=clearRadius(field,v.x,v.y,true)
-          lensRanges(field,v.x,v.y,fixedLenses)
-        }
-        const lenses=values.nightLensClear.value
-        lensRanges(dynamic,v.x,v.y,lenses)
-        lenses.min(fixedLenses)
-        v.w=clearRadius(dynamic,v.x,v.y,false)
-        v.z=Math.min(v.w,dayRadius)
-      }
+      clearances(mobile)
       const retiredPage=publish(mobile)
       let retiredGeometry:T.BufferGeometry|undefined
       const previous=target.geometry.getAttribute('position')

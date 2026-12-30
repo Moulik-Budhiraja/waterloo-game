@@ -51,6 +51,9 @@ export class Optics {
       }
     }
   }
+  // Read back the key used by this survey without resolving walls that
+  // were beyond every light's range.
+  known(w:Barrier):Obstacle{return this.cache.get(w)??w}
   wall(w:Barrier):Obstacle{
     const panes=w.owner&&this.panes.get(w.owner.b.id)
     if(!panes?.length)return w
