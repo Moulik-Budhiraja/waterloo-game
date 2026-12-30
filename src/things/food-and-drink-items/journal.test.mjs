@@ -35,7 +35,7 @@ function start(saved,omit=false,service){
   return id
  }
  function order(type='drink',point,stolen=false,refill=false){
-  const price=refill?0:type==='drink'?2:13
+  const price=refill?0:type==='drink'?2:type==='meal'?11:13
   const item={type,left:type==='drink'?3:4,stolen,...(refill?{refill:true}:{})}
   const ok=j.order(item,price,()=>{
    data.item=item;if(!stolen)data.cash-=price;city.save();return true
@@ -53,8 +53,8 @@ function start(saved,omit=false,service){
   save:()=>structuredClone({food:j.save(),graph:inventory.save(),data,serial,now}),
   allow(value){allowed=value;if(allowed)city.save()},time(t){now=t}}
 }
-for(const count of [11,12])test(`backpack pickup after a direct drink with ${12-count} slots free preserves the shell`,()=>{
- const a=start(),{inventory,j,binding}=a,id=pack.parent,producer='loose-prop'
+function droppedPack(count){
+ const a=start(),{inventory,binding}=a,id=pack.parent,producer='loose-prop'
  inventory.register('supplies',1,{units:Array.from({length:count},(_,i)=>({
   key:String(i),owner:'player',place:pack,def:{kind:'notebook',mass:100,size:[150,100,10]}
  }))})
@@ -66,9 +66,49 @@ for(const count of [11,12])test(`backpack pickup after a direct drink with ${12-
  assert.equal(plan.status,'valid',plan.reason)
  assert.equal(inventory.commit({...drop,expected:plan.expected}).status,'committed')
  assert.equal(binding.storage(),false)
+ return {...a,pickup:()=>planLoosePickup(inventory,id,inventory.get(id).revision,780)}
+}
+for(const [venue,x,z,recipeKey] of [[2100250005,425.371,-355.605,'plate-1'],[2100280102,531.913,-583.751,'plate-4']]){
+ for(const count of [11,12])test(`${recipeKey} direct meal preserves its dirty plate on backpack pickup with ${12-count} free slots`,()=>{
+  const a=droppedPack(count),{inventory,j,binding,pickup}=a
+  const meal=a.order('meal',{id:venue,level:1,xyz:[x,0,z],product:'meal'})
+  assert.ok(meal)
+  assert.equal(a.data.cash,34)
+  assert.equal(j.readUnit(meal).key,recipeKey)
+  for(let n=0;n<4;n++){
+   assert.deepEqual(pickup().changes.map(c=>c.id),[pack.parent])
+   assert.ok(a.bite())
+  }
+  const dirty=inventory.get(meal)
+  assert.equal(j.readUnit(meal).outcome,'dirty')
+  assert.equal(dirty.grip,2)
+  assert.equal(a.order(),undefined)
+  const request=pickup()
+  assert.equal(request.expected[pack.parent],inventory.get(pack.parent).revision)
+  assert.equal(request.changes.length,count===11?2:1)
+  if(count===11)assert.equal(request.expected[meal],dirty.revision)
+  assert.deepEqual(inventory.get(meal),dirty)
+  assert.equal(inventory.commit(request).status,'committed')
+  assert.ok(binding.storage())
+  const after=inventory.get(meal)
+  assert.deepEqual(after.def,dirty.def)
+  assert.equal(j.readUnit(meal).outcome,'dirty')
+  assert.deepEqual(after.place,count===11?pack:right)
+  assert.equal(after.grip,count===11?0:2)
+  if(count===11){
+   assert.ok(a.order())
+   assert.equal(a.data.cash,32)
+  }else{
+   assert.equal(a.order(),undefined)
+   assert.equal(j.deposit(meal,after.revision,'bin',12),false)
+   assert.equal(a.data.cash,34)
+  }
+ })
+}
+for(const count of [11,12])test(`backpack pickup after a direct drink with ${12-count} slots free preserves the shell`,()=>{
+ const a=droppedPack(count),{inventory,j,binding,pickup}=a,id=pack.parent
  const drink=a.order()
  assert.ok(drink)
- const pickup=()=>planLoosePickup(inventory,id,inventory.get(id).revision,780)
  assert.deepEqual(pickup().changes.map(c=>c.id),[id]) // Never stow a live serving.
  assert(a.bite());assert(a.bite());assert(a.bite())
  const shell=j.readUnit(drink).successor,before=inventory.get(shell)

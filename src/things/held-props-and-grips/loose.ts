@@ -25,21 +25,28 @@ export function planLoosePickup(inventory:Inventory,id:string,revision:number,mi
   const don=id===itemId('city-property','pack')
   const request:Request={actor,producer:owner,serial:inventory.serial(owner),minute,
     expected:{[id]:revision},changes:[don?{id,kind:'move',holder:null,place:{actor,slot:'back'}}:{id,kind:'hold',holder:null}]}
-  // Without a worn pack the last sip leaves its disposable shell in hand.
+  // Without a worn pack the last serving leaves its container in hand.
   // Stow it in the same transaction, but never make room a condition of recovery.
   if(don){
-    const shell=inventory.held(actor).find(v=>{
-      if(!v.grip||v.sealedBy||v.owner!==actor||!v.def.kind.startsWith('empty-'))return false
+    const container=inventory.held(actor).find(v=>{
+      if(!v.grip||v.sealedBy||v.owner!==actor||!(v.def.kind==='meal'||v.def.kind.startsWith('empty-')))return false
       try{
-        const u=decode(v.def.condition)?.unit
-        return u?.outcome==='shell'&&!u.left&&u.id===v.id&&!!u.from&&
-          v.id===itemId('city-property',key('residue',u.from),1)&&v.def.kind==='empty-'+recipe(u.key).form
+        const record=decode(v.def.condition),u=record?.unit
+        if(!u||u.left||u.id!==v.id)return false
+        if(u.outcome==='shell')return !!u.from&&v.id===itemId('city-property',key('residue',u.from),1)&&
+          v.def.kind==='empty-'+recipe(u.key).form
+        // A reusable plate keeps its original sale ID. Require both the player's
+        // final bite and a direct counter sale, not a kitchen or exchange item.
+        return u.outcome==='dirty'&&u.recipient===undefined&&v.def.kind==='meal'&&recipe(u.key).form==='plate'&&
+          record?.dose?.actor===actor&&record.dose.index===u.count&&inventory.history(v.id).some(({terms})=>
+            terms.producer==='city-property'&&terms.sale?.seller==='food-counter'&&terms.sale.buyer===actor&&
+            terms.changes.some(c=>c.id===v.id&&c.kind==='sell'&&c.place&&'actor' in c.place&&c.place.actor===actor&&c.place.slot==='right'))
       }catch{return false}
     })
-    if(shell){
-      request.changes.push({id:shell.id,kind:'stow',holder:actor,place:{parent:id,slot:'main'}})
+    if(container){
+      request.changes.push({id:container.id,kind:'stow',holder:actor,place:{parent:id,slot:'main'}})
       const combined=inventory.preview(request)
-      if(combined.status==='valid'&&combined.expected[id]===revision&&combined.expected[shell.id]===shell.revision)
+      if(combined.status==='valid'&&combined.expected[id]===revision&&combined.expected[container.id]===container.revision)
         return {...request,expected:combined.expected}
       request.changes.pop()
     }
