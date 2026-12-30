@@ -245,6 +245,33 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:((p:Point)=>I
     }finally{reading=false}
     return true
   }
+  function deposits(p:Hit,root?:Root){
+    const surface=root?.key??ground(p.x,p.z)
+    return env.readGround({...p,surface},(s,exposure,air)=>{
+      if(s!==city)return
+      const at={...p,surface}
+      // Read the live roof and canopy even between consecutive wet frames.
+      // No frozen estimate is needed when nobody will read it.
+      if(at.normal&&at.part&&at.owner&&at.code!==undefined&&at.run&&at.triangle&&
+        at.level==='ground'&&!at.object&&!at.rest&&!paths.size&&!contacts.has(surface)&&dawn(s,air)===0){
+        const peak=snow.sample(1,1)
+        if(peak.snowDepthM===0&&peak.ice===0&&emptyFields(at,true)){
+          observed=true
+          const up=unit(at.normal)[1],{E}=exposureAt(at,exposure)
+          const T=drying(at.x,at.z,at.seed??17,root)
+          const wetness=active.sample(catchment(E,up),T)
+          if(exposure!=='unknown')known.add(surface)
+          return {wetness,snowDepthM:0,ice:0,frost:0}
+        }
+      }
+      const hit=model(at,s,active,exposure,air,root)
+      const {values}=replacements(hit)
+      if(exposure!=='unknown')known.add(surface)
+      return {wetness:values.wetness??hit.wetness,snowDepthM:values.snowDepthM??hit.snowDepthM,
+        ice:values.ice??hit.ice,frost:values.frost??hit.frost}
+    },(s,air)=>s===city?bareGround(p,surface,air):undefined,
+    city.celsius<=0&&city.humidityPct>80&&city.cloud<1)
+  }
   const service={
     sample,
     // Ice reservoirs need the fraction of water caught by a face. Read
@@ -299,31 +326,16 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:((p:Point)=>I
     coating(p:Hit){
       check()
       if(p.level!=='ground'||!p.normal||!p.part||p.object||p.surface||p.rest)return sample(p)
-      const root=rootOf(p),surface=root.key
-      return env.readGround({...p,surface},(s,exposure,air)=>{
-        if(s!==city)return
-        const at={...p,surface}
-        // Read the live roof and canopy even between consecutive wet frames.
-        // No frozen estimate is needed when nobody will read it.
-        if(at.normal&&at.part&&at.owner&&at.code!==undefined&&at.run&&at.triangle&&
-          at.level==='ground'&&!at.object&&!at.rest&&!paths.size&&!contacts.has(surface)&&dawn(s,air)===0){
-          const peak=snow.sample(1,1)
-          if(peak.snowDepthM===0&&peak.ice===0&&emptyFields(at,true)){
-            observed=true
-            const up=unit(at.normal)[1],{E}=exposureAt(at,exposure)
-            const T=drying(at.x,at.z,at.seed??17,root)
-            const wetness=active.sample(catchment(E,up),T)
-            if(exposure!=='unknown')known.add(surface)
-            return {wetness,snowDepthM:0,ice:0,frost:0}
-          }
-        }
-        const hit=model(at,s,active,exposure,air,root)
-        const {values}=replacements(hit)
-        if(exposure!=='unknown')known.add(surface)
-        return {wetness:values.wetness??hit.wetness,snowDepthM:values.snowDepthM??hit.snowDepthM,
-          ice:values.ice??hit.ice,frost:values.frost??hit.frost}
-      },(s,air)=>s===city?bareGround(p,surface,air):undefined,
-      city.celsius<=0&&city.humidityPct>80&&city.cloud<1)??sample(p)
+      return deposits(p,rootOf(p))??sample(p)
+    },
+    // A tyre needs the same deposits and temperature, never the local
+    // illumination. Moving contacts have no stationary root to retain.
+    traction(p:Hit){
+      check()
+      if(p.level!=='ground'||!p.normal||!p.part||p.object||p.surface||p.rest)return sample(p)
+      const film=deposits(p)
+      if(!film)return sample(p)
+      return {wetness:film.wetness,snowDepthM:film.snowDepthM,ice:film.ice,celsius:city.celsius}
     },
     // Only a previously sampled, stationary patch can skip the full
     // environment query. The open horizontal surface bounds all winter ice.
