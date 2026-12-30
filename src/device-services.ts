@@ -104,8 +104,10 @@ export class Devices {
     if(index+1<a.inbox.length)choices.push(choice(label('device-services.choice.older'),()=>this.inbox(index+1)))
     if(index)choices.push(choice(label('device-services.choice.newer'),()=>this.inbox(index-1)))
     choices.push(choice(label('phone.home.back'),()=>c.phone()))
-    if(this.conversations)choices.push(choice(fixed('device-services.button.conversations'),this.conversations.open))
-    if(this.client==='Phone')c.dating?.inbox(choices)
+    if(this.client==='Phone'){
+      if(this.conversations)choices.push(choice(fixed('device-services.button.conversations'),this.conversations.open))
+      c.dating?.inbox(choices)
+    }
     c.show(label('device-services.page.messages'),m?.field??m?.text??label('device-services.inbox.empty'),choices)
   }
   nearby(onRefusal?:(reason:Line)=>void){
