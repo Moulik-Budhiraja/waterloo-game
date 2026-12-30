@@ -7,6 +7,7 @@ import {approaches,start,schedule,pod} from '../src/practice.ts'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {readFileSync} from 'node:fs'
 import {practiceTable} from '../src/porter-practice.ts'
+import {resolve} from '../src/things/localized-text-system/index.ts'
 
 test('Porter 10B has two walkable approaches and a clear neighbouring aisle',()=>{
   const r=floor(where('LIB'),10)
@@ -60,7 +61,16 @@ test('10B students decline, practise, stop, resume and clear both places on unlo
   const go=a=>{[p.x,p.z]=r.world(...a)}
   go(approaches[0])
   let minute=1078,message,visible=false
-  const study=practiceTable(models,p,()=>minute,()=>visible,text=>message=text)
+  let field
+  const study=practiceTable(models,p,()=>minute,()=>visible,value=>{field=value;message=resolve(value,'en-CA').text})
+  function hud(en,fr){
+    for(const [locale,expected] of [['en-CA',en],['fr-CA',fr]]){
+      const result=resolve(field,locale)
+      assert.equal(result.fallback,undefined,field.key)
+      assert.equal(result.text,expected)
+    }
+    field=undefined
+  }
   study.update(r)
   const table=r.group.getObjectByName('Porter 10B')
   assert.equal(study.act(),false)
@@ -70,11 +80,14 @@ test('10B students decline, practise, stop, resume and clear both places on unlo
     assert.equal(study.label(),'Talk to student')
     study.act()
     assert.match(message,/stuck/)
+    hud('We’re stuck on slope. Do you have a practice question?','On a du mal avec la pente. Tu as un exercice à nous proposer?')
     assert.equal(study.label(),'Offer a practice question')
     study.act()
+    if(minute===780)hud('Yes, let’s try it. What’s the slope from (1, 2) to (3, 6)?','Oui, essayons! Quelle est la pente entre les points (1, 2) et (3, 6)?')
   }
   offer()
   assert.match(message,/can’t/)
+  hud('We can’t start a problem right now.','On ne peut pas commencer un exercice maintenant.')
   assert.equal(table.children.length,2)
   minute=780
   offer()
@@ -112,18 +125,36 @@ test('10B students decline, practise, stop, resume and clear both places on unlo
   study.update(r)
   assert.equal(table.children.length,2)
   minute=780
-  offer()
-  go(approaches[1])
-  study.act()
-  assert.match(message,/office hours/)
-  assert.equal(table.children.length,2)
-  go([-4.6,.654])
-  study.update(r)
-  go(approaches[0])
+  for(const [step,[en,fr]] of [
+    ['Pick two points','Choisir deux points'],['Find the rise','Calculer la variation verticale'],
+    ['Find the run','Calculer la variation horizontale'],['Divide rise by run','Diviser la variation verticale par la variation horizontale']
+  ].entries()){
+    offer()
+    p.elapsed+=step*60+12
+    study.act()
+    hud('Explaining · '+en,'Explication · '+fr)
+    p.elapsed+=30
+    study.act()
+    hud('Checking · '+en,'Vérification · '+fr)
+    go(approaches[1])
+    study.act()
+    assert.match(message,/office hours/)
+    for(let i=0;i<2;i++){
+      if(i)study.act()
+      hud(`We’ll ask about this in office hours. ${en}.`,`On en parlera aux heures de consultation. ${fr}.`)
+    }
+    assert.equal(table.children.length,2)
+    go([-4.6,.654])
+    study.update(r)
+    go(approaches[0])
+  }
   offer()
   p.elapsed+=241
   study.update(r)
   assert.match(message,/slope is two/)
+  hud('We got it! The slope is two.','On a trouvé! La pente est de deux.')
+  study.act()
+  hud('We got it! The slope is two.','On a trouvé! La pente est de deux.')
   assert.equal(table.children.length,2)
   go([-4.6,.654])
   study.update(r)

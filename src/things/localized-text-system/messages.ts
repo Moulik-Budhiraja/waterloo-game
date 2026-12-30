@@ -19,6 +19,13 @@ function message<const I extends string,const P extends Row['params']>(id:I,cont
   return {id,owner:id.split('.')[0],context,params,channel,'en-CA':en,'fr-CA':fr,status:fr===null?'untranslated' as const:'translated' as const}
 }
 
+const slopeSteps=['points','rise','run','divide'] as const
+function slopeCue(locale:'en-CA'|'fr-CA',prefix:string,end=''):Pattern{
+  const steps=locale==='en-CA'?['Pick two points','Find the rise','Find the run','Divide rise by run']:
+    ['Choisir deux points','Calculer la variation verticale','Calculer la variation horizontale','Diviser la variation verticale par la variation horizontale']
+  return {select:'step',branches:Object.fromEntries(slopeSteps.map((key,i)=>[key,prefix+steps[i]+end]))}
+}
+
 const shortages=['chicken','delayed','empty','cooking','fries'] as const
 function stockMessage(locale:'en-CA'|'fr-CA',suffix:string):Pattern{
   const reasons=locale==='en-CA'?['Chicken sold out','Rice delayed','Rice sold out','Rice cooking','Fries sold out']:
@@ -1464,6 +1471,14 @@ export const messages=[
   message('interaction.repairs.alarm','repairs interaction',{},'Fire alarm · Keep clear','Alarme incendie · Rester à l’écart'),
   message('interaction.repairs.inspection','repairs interaction',{},'Closed for inspection','Fermé pour inspection'),
   message('interaction.repairs.busy','repairs interaction',{},'Repairs in progress','Réparations en cours'),
+  message('practice.slope.request','Porter practice request',{},'We’re stuck on slope. Do you have a practice question?','On a du mal avec la pente. Tu as un exercice à nous proposer?'),
+  message('practice.slope.unavailable','Porter practice unavailable',{},'We can’t start a problem right now.','On ne peut pas commencer un exercice maintenant.'),
+  message('practice.slope.start','Porter practice question',{},'Yes, let’s try it. What’s the slope from (1, 2) to (3, 6)?','Oui, essayons! Quelle est la pente entre les points (1, 2) et (3, 6)?'),
+  message('practice.slope.complete','Porter practice answer',{},'We got it! The slope is two.','On a trouvé! La pente est de deux.'),
+  message('practice.slope.explaining','Porter explanation',{step:slopeSteps},slopeCue('en-CA','Explaining · '),slopeCue('fr-CA','Explication · ')),
+  message('practice.slope.checking','Porter verification',{step:slopeSteps},slopeCue('en-CA','Checking · '),slopeCue('fr-CA','Vérification · ')),
+  message('practice.slope.referral','Porter office hours',{step:slopeSteps},
+    slopeCue('en-CA','We’ll ask about this in office hours. ','.'),slopeCue('fr-CA','On en parlera aux heures de consultation. ','.')),
   message('interaction.practice.slope','practice interaction',{},'Ask about the slope','Poser une question sur la pente'),
   message('interaction.practice.hours','practice interaction',{},'Suggest office hours','Proposer les heures de consultation'),
   message('interaction.practice.question','practice interaction',{},'Offer a practice question','Proposer un exercice'),

@@ -392,7 +392,7 @@ async function start(){
   })
   const account=city.state.data
   const study=practiceTable(models.street,p,()=>waterloo.value.minute,
-    (x,y,z)=>life.visible(p,phys,x,y,z),text=>city.notify(text),()=>!!controls.activity?.can('use',{owner:'practice'}).allowed)
+    (x,y,z)=>life.visible(p,phys,x,y,z),city.notify.bind(city),()=>!!controls.activity?.can('use',{owner:'practice'}).allowed)
   const picnic=await picnicView(city,models.street,waterloo,transit,sound,avatar)
   window.addEventListener('pagehide',()=>{if(account.custody||account.health)city.state.save()})
   const day=account.busDuty??newDuty()
