@@ -1,7 +1,8 @@
 import {panels} from './occlusion.ts'
-import {BufferAttribute,BufferGeometry,DynamicDrawUsage,FrontSide,LessEqualDepth,Matrix4,Mesh,ShaderMaterial,Sphere,Vector3,
-  type Camera,type Group,type MeshLambertMaterial,type Object3D,type Scene,type WebGLRenderer} from 'three'
+import {BufferAttribute,BufferGeometry,DynamicDrawUsage,FrontSide,LessEqualDepth,Material,Matrix4,Mesh,MeshLambertMaterial,ShaderMaterial,Sphere,Vector3,
+  type Camera,type Group,type Object3D,type Scene,type WebGLRenderer} from 'three'
 import {sourceVersion} from './clip.ts'
+import {fixturesOnly,roomFinishes} from '../../fixture-surfaces.ts'
 
 // The built surface shader discards parts of these posters and lettering.
 // Bit 8 marks spans the following camera can fade to reveal the player.
@@ -49,6 +50,46 @@ function eligible(g:BufferGeometry){
     !t.normalized&&t.itemSize===1&&g.drawRange.start>=0&&g.drawRange.start%3===0
 }
 
+// The nearby panels below are deliberately sparse. Dense buildings also
+// contain many small faces and entire floors behind them. Seed those depths
+// from the sorted eye list before their colour shaders run, without copying
+// indices or retaining any render item across a stream or camera change.
+function shellDepth(renderer:WebGLRenderer,world:Scene,eye:Camera,wall:MeshLambertMaterial){
+  const previous=new Matrix4()
+  const depth=new ShaderMaterial({
+    colorWrite:false,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:2,
+    vertexShader:`attribute float surface;
+      flat varying float code;
+      void main(){
+        code=surface;
+        vec3 transformed=position;
+        #include <project_vertex>
+      }`,
+    // Use the same flat surface selector as the colour pass. Leave every
+    // potential cutout, including camera fades, to its original shader.
+    fragmentShader:`flat varying float code;
+      void main(){
+        if(code>=256.||code==24.||code==170.||code==172.)discard;
+        gl_FragColor=vec4(1.);
+      }`
+  })
+  return ()=>{
+    for(const {object:o,material:m,geometry:g,group} of renderer.renderLists.get(world,0).opaque){
+      if(!g?.index||g.index.count<12000||group||!(o instanceof Mesh)||o.constructor!==Mesh||
+        o.geometry!==g||o.material!==m||o.onBeforeRender!==Mesh.prototype.onBeforeRender||
+        !(m instanceof MeshLambertMaterial)||m.onBeforeRender!==Material.prototype.onBeforeRender||
+        m!==wall&&(!('roomFinishes' in m)||m.roomFinishes!==roomFinishes))continue
+      if(!m.visible||m.transparent||!m.colorWrite||!m.depthWrite||!m.depthTest||m.depthFunc!==LessEqualDepth||
+        m.side!==FrontSide||m.wireframe||m.displacementMap||m.alphaTest||m.alphaHash||m.alphaToCoverage||
+        m.polygonOffset||m.stencilWrite||m.clippingPlanes?.length||!eligible(g))continue
+      previous.copy(o.modelViewMatrix)
+      o.modelViewMatrix.multiplyMatrices(eye.matrixWorldInverse,o.matrixWorld)
+      try{renderer.renderBufferDirect(eye,world,g,depth,o,null)}
+      finally{o.modelViewMatrix.copy(previous)}
+    }
+  }
+}
+
 // Prime depth with a single draw of actual opaque walls. This never replaces
 // their material, colour pass, shadows or reflections. Missing a wall only
 // reduces early rejection. Keeping one after its source vanishes would hide
@@ -58,6 +99,7 @@ export function depthBatch(renderer:WebGLRenderer,world:Scene,eye:Camera,materia
   const identity=new Matrix4(),centre=new Vector3(),anchor=new Vector3(Infinity,0,0)
   const vertices=new Float32Array(16384*9)
   const cover=panels(renderer,world,eye,vertices)
+  const prime='fixturesOnly' in material&&material.fixturesOnly===fixturesOnly?shellDepth(renderer,world,eye,material):undefined
   const positions=new BufferAttribute(vertices,3).setUsage(DynamicDrawUsage)
   const geometry=new BufferGeometry().setAttribute('position',positions)
   const depth=new ShaderMaterial({
@@ -75,7 +117,10 @@ export function depthBatch(renderer:WebGLRenderer,world:Scene,eye:Camera,materia
   mesh.matrixAutoUpdate=mesh.frustumCulled=mesh.visible=false
   mesh.raycast=()=>{}
   mesh.onAfterRender=(r,s,c,g,m)=>{
-    if(r===renderer&&s===world&&c===eye&&g===geometry&&m===depth&&mesh.visible)cover.activate()
+    if(r===renderer&&s===world&&c===eye&&g===geometry&&m===depth&&mesh.visible){
+      cover.activate()
+      prime?.()
+    }
   }
   const bounds=geometry.boundingSphere=new Sphere()
   geometry.setDrawRange(0,0)
