@@ -151,6 +151,11 @@ export function register(d:State,r:Residents,social:Relationships,clock:GameCloc
   const owners=access.owners??new Map<string,Owner>()
   const owner=(s:Terms)=>owners.get(s.owner)
   const seat=(p:Plan,guest:string)=>p.seats.find(v=>v.guest===guest)
+  function staleChange(action?:Action){
+    if(action?.decision!=='change')return false
+    const original=plans.get(action.id),v=original&&seat(original,action.guest)
+    return v?.status!=='booked'&&v?.verify!=='booked'
+  }
   function authorized(s:Terms,host:string,guest:string){
     return s.owner===own||!!owner(s)?.permit?.(host,guest,structuredClone(s))||
       !owner(s)?.permit&&(s.kind==='shift'||s.kind==='chore')
@@ -198,7 +203,7 @@ export function register(d:State,r:Residents,social:Relationships,clock:GameCloc
   }
   function decide(p:Plan,a:string,f:AnswerFacts,shared:boolean){
     const s=p.terms,e=social.read(a,p.host)
-    if(!authorized(s,p.host,a)||s.deadline<=d.cursor||f.understands===false)return
+    if(staleChange(p.prior)||!authorized(s,p.host,a)||s.deadline<=d.cursor||f.understands===false)return
     if(f.willing===false||f.danger||f.urgent||f.eligible===false||
       s.kind==='social'&&(!e||e.trust<0||e.stage==='rival'||e.liking<2&&!shared))return 'decline'
     if(!f.conflict&&fits(a,s,f.freeAt??d.cursor,p.prior?.id))return 'accept'
@@ -209,7 +214,18 @@ export function register(d:State,r:Residents,social:Relationships,clock:GameCloc
     const p:Plan={id:l.id,host:l.from,terms:l.offer,hold:true,seats:[],trips:[],...(l.action?{prior:l.action}:{})}
     plans.set(l.id,p);d.plans.push(p);active.add(p)
   }
+  function retireChange(p:Plan){
+    // A successful replacement already owns a seat when it closes the old one.
+    if(!p.hold||p.seats.length||!p.prior||!staleChange(p.prior))return
+    p.hold=false
+    active.delete(p)
+    const peer=p.host===p.prior.guest?d.lines[p.prior.id-1].from:p.prior.guest
+    changed(p,[p.host,peer],'planChanged')
+  }
   function tell(p:Plan,v:Seat,type='planChanged'){
+    if(!held(v)||v.status==='kept')for(const proposal of active){
+      if(proposal.prior?.id===p.id&&proposal.prior.guest===v.guest)retireChange(proposal)
+    }
     changed(p,[p.host,v.guest],type)
     if(!p.hold&&!p.seats.some(held))active.delete(p)
   }
@@ -370,6 +386,7 @@ export function register(d:State,r:Residents,social:Relationships,clock:GameCloc
   function tick(){
     if(d.effects.length)flush()
     for(const p of active){
+      if(p.hold&&p.prior?.decision==='change')retireChange(p)
       if(p.hold&&p.terms.deadline<=d.cursor){
         p.hold=false
         changed(p,[p.host],'planChanged')
@@ -423,5 +440,5 @@ export function register(d:State,r:Residents,social:Relationships,clock:GameCloc
     else if(e.kind==='complete')close(p,v,'completed')
     else tick()
   }
-  return {plans,active,owners,authorized,admit,delivered,seat,view,tick,boundaries,horizon,decide,later,canAsk,attend,settle}
+  return {plans,active,owners,authorized,admit,delivered,seat,view,tick,boundaries,horizon,decide,later,canAsk,attend,settle,staleChange}
 }

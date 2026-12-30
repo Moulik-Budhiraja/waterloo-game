@@ -513,6 +513,53 @@ for(const group of [false,true])for(const decision of ['accept','decline'])
     assert.equal(x.s.hasActivePlan(B,thread),false)
   }))
 
+function proposeChange(x){
+  x.access.quote=()=>({duration:0,route:'at venue'})
+  x.issue('send',{offer:{...practice,alternatives:[U+90*60000]}},'committed',A,B)
+  x.issue('read',{message:1},'committed',B,A)
+  x.issue('respond',{parent:1,decision:'accept'},'committed',B,A)
+  x.issue('send',{plan:1,guest:B,decision:'change'},'committed',A,B)
+  x.issue('read',{message:3},'committed',B,A)
+  assert.equal(x.s.plan(A,3).hold,true)
+  assert.ok(x.s.choices(B,3).includes('accept'))
+}
+
+for(const status of ['withdrawn','cancelled'])test(`pending time change retires when original is ${status}, including after reload`,()=>trial(x=>{
+  proposeChange(x)
+  if(status==='withdrawn')x.issue('send',{plan:1,guest:B,decision:'withdraw'},'committed',A,B)
+  else{
+    x.issue('send',{plan:1,guest:B,decision:'cancel'},'committed',A,B)
+    assert.equal(x.s.plan(A,3).hold,true)
+    assert.ok(x.s.choices(B,3).includes('accept'))
+    x.issue('send',{plan:1,decision:'agreeCancel'},'committed',B,A)
+  }
+  const check=()=>{
+    assert.equal(x.s.plan(A,1).seats[0].status,status)
+    assert.equal(x.s.plan(A,3).hold,false)
+    assert.equal(x.s.receipt(B,3).current,false)
+    assert.deepEqual(x.s.choices(B,3),[])
+    assert.equal(x.s.hasActivePlan(A,pair(A,B)),false)
+    x.issue('respond',{parent:3,decision:'accept'},'invalid',B,A)
+    x.issue('respond',{parent:3,intent:'clarify'},'invalid',B,A)
+  }
+  check();x.reload();check()
+  x.advance(10000)
+  assert.deepEqual(x.s.plan(A,3).seats,[])
+}))
+
+test('accepting a valid time change preserves the replacement booking across reload',()=>trial(x=>{
+  proposeChange(x)
+  x.issue('respond',{parent:3,decision:'accept'},'committed',B,A)
+  const check=()=>{
+    assert.equal(x.s.plan(A,1).seats[0].status,'replaced')
+    assert.equal(x.s.plan(A,3).seats[0].status,'booked')
+    assert.equal(x.s.plan(A,3).terms.start,U+90*60000)
+    assert.notEqual(x.s.receipt(B,3).current,false)
+    assert.equal(x.s.hasActivePlan(A,pair(A,B)),true)
+  }
+  check();x.reload();check()
+}))
+
 test('only one guarded invitation queues and reconnect admits it without dropping the guard',()=>trial(x=>{
   if(!x.phone.contact(A,C))x.exchange('trade',A,C)
   const thread=pair(A,C)

@@ -196,7 +196,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     if(awaitingOwner(l))return
     if(!person(l.from))return
     const f=topicOf(l)
-    if(l.sent===undefined&&l.offer&&d.cursor>=l.offer.deadline)return fail(l)
+    if(l.sent===undefined&&l.offer&&(d.cursor>=l.offer.deadline||agenda.staleChange(l.action)))return fail(l)
     const allowedNow=l.sent===undefined&&f&&!l.parent?new Set(destination(f)?.ids):undefined
     if(l.sent===undefined&&(l.intent==='collection'&&!access.collection?.(l.to,l.from,d.cursor)||
       l.topic!==undefined&&!current(l.topic)))return fail(l)
@@ -813,7 +813,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
           if(op==='respond'){
             if(parent!==original||!['accept','decline','counter'].includes(decision)||v||p.host===a||
               recipient(parent,a)?.read===undefined||recipient(parent,a)?.finished||
-              d.cursor>=p.terms.deadline||parent.topic!==undefined&&!current(parent.topic))return 'invalid'
+              d.cursor>=p.terms.deadline||agenda.staleChange(parent.action)||parent.topic!==undefined&&!current(parent.topic))return 'invalid'
             if(decision==='counter'){
               offer=agenda.later(p,a,d.cursor)
               if(!offer)return 'unavailable'
@@ -839,7 +839,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
         }
         if(op==='respond'){
           const x=parent&&recipient(parent,a)
-          if(x?.read===undefined||x.finished||parent.offer&&d.cursor>=parent.offer.deadline||
+          if(x?.read===undefined||x.finished||parent.offer&&(d.cursor>=parent.offer.deadline||agenda.staleChange(parent.action))||
             parent.topic!==undefined&&!current(parent.topic)||!visible(parent,a)||(parent.legs?parent.to:parent.from)!==b||!question(parent)||
             !['answer','decline','clarify'].includes(intent)||intent==='answer'&&!text(body))return 'invalid'
         }else if(intent==='preference'){
@@ -890,7 +890,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
       attachment:l.attachment&&apps.permits(a,l.attachment)?{...l.attachment}:undefined,
       plan:l.offer?plan(a,l.id):undefined,action:l.action?.decision,
       language:l.language,delivered,read,thread:threadOf(l),typing,status,
-      current:l.topic===undefined?undefined:current(l.topic),
+      current:agenda.staleChange(l.action)&&!agenda.plans.get(l.id)?.seats.length?false:l.topic===undefined?undefined:current(l.topic),
       author:l.from===player?'You':r.known(a,l.from)?.name??(l.legs?'Group member':'Former contact')}
   }
   function hasActivePlan(a:string,thread:string){
@@ -899,7 +899,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     // see the queued offer, and pending also includes sent lines awaiting receipts.
     const instant=now()
     for(const l of pending)if(l.from===a&&l.sent===undefined&&!l.closed&&l.offer&&
-      l.offer.deadline>instant&&threadOf(l)===thread&&visible(l,a))return true
+      l.offer.deadline>instant&&!agenda.staleChange(l.action)&&threadOf(l)===thread&&visible(l,a))return true
     // The invitation can be outside the displayed 50 lines. Project only active
     // plans in this thread, with the same visibility and seat scope as history.
     for(const p of agenda.active){
@@ -1080,7 +1080,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     choices(a:string,message:number){
       const l=d.lines[message-1],x=l&&recipient(l,a)
       if(l?.action?.decision==='cancel')return []
-      if(l?.offer&&(l.offer.deadline<=now()||!plan(a,l.id)))return []
+      if(l?.offer&&(l.offer.deadline<=now()||agenda.staleChange(l.action)||!plan(a,l.id)))return []
       return auth(a)&&x&&visible(l,a)&&question(l)&&(l.topic===undefined||current(l.topic))&&!x.finished&&audience(l.legs?l.to:l.from,a,undefined,l).length?
         l.offer?['accept','decline','clarify',...(agenda.later(agenda.plans.get(l.id)!,a,now())?['counter']:[])]:['answer','decline','clarify']:[]},
     receipt(a:string,message:number){
