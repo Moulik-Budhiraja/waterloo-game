@@ -8,6 +8,7 @@ import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {Person} from './people.ts'
 import {Bounds,type Barrier,type Walker,type Physics} from './physics.ts'
 import {space} from './things/interaction-arbitration/live.ts'
+import {clear as clearReach} from './things/interaction-arbitration/geometry.ts'
 import type {Chase} from './camera.ts'
 import type {Life} from './life.ts'
 import type {Traffic} from './traffic.ts'
@@ -281,6 +282,11 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
   }
   let recovery:undefined|{point:Point,elapsed:number,lifting:boolean,heading:number}
   function arrive(lifting:boolean,dt:number){
+    if(lifting&&s.target>0){
+      if(!s.ground)return false
+      const {base,aim,terminal}=parcel.pickup(s.ground),y=floor(s.ivo.x,s.ivo.z)
+      if(Math.abs(y-base.y)>=.16||!clearReach(phys,{...s.ivo,y:y+1.374},aim,terminal))return false
+    }
     if(!recovery){
       const point=lifting?s.ground:spots(porch).find(q=>distance(p,q)>.82&&!phys.blocked(q.x,floor(q.x,q.z)+.1,q.z,.32,.35))
       if(!point)return false
