@@ -271,7 +271,7 @@ function tiles(grids:Grid<Obstacle>[],optics?:Optics,bound=false){
   function remember(key:number,tile:Tile){
     room-=tile.list.length
     if(optics&&(room<0||cache.size>=8192))previous.delete(optics)
-    cache.set(key,tile)
+    if(room>=0&&cache.size<8192)cache.set(key,tile)
     return tile.list
   }
   return (p:Source['position'],r:number)=>{
@@ -367,6 +367,29 @@ function link(w:Obstacle,p:Source['position'],r:number,mobile:boolean,barriers:M
   references.push(numberOf(barriers,w))
 }
 
+// Nearby car lamps and signal heads often ask for exactly the same
+// obstacle cells. Only share the ordered cells during one motion upload.
+// A light still uses its own centre, radius and final blocker checks.
+function movingTiles(physics:Physics,optics?:Optics){
+  let walls:ReturnType<typeof wallTiles>|undefined
+  let floors:ReturnType<typeof tiles>|undefined
+  return (p:Source['position'],r:number,near:Obstacle[])=>{
+    walls??=wallTiles([physics.walls.grid,physics.headers.grid,physics.outdoor.grid])
+    const range=r+2
+    for(const group of walls){
+      const list=group(p,range)
+      for(let i=0;i<list.length;i++){
+        const w=list[i]
+        if(distSq(p.x,p.z,w.a,w.b)<=(r+w.r+3)**2)near.push(optics?.wall(w)??w)
+      }
+    }
+    if(optics){
+      floors??=tiles([optics.slabs])
+      const list=floors(p,range)
+      for(let i=0;i<list.length;i++)near.push(list[i])
+    }
+  }
+}
 export class Neighbourhoods {
   private rows=new Map<string,Neighbours>()
   private generation=0
@@ -406,14 +429,17 @@ export class Neighbourhoods {
     }
     return near
   }
-  candidates(id:string,p:Source['position'],r:number,physics:Physics,optics?:Optics){
+  candidates(id:string,p:Source['position'],r:number,physics:Physics,optics?:Optics,collect?:ReturnType<typeof movingTiles>){
     let row=this.rows.get(id)
     if(!row||row.r!==r||Math.abs(p.x-row.x)>2||Math.abs(p.z-row.z)>2){
       const near:Obstacle[]=[]
-      this.append(physics.walls.grid,p,r+2,near,optics,r)
-      this.append(physics.headers.grid,p,r+2,near,optics,r)
-      this.append(physics.outdoor.grid,p,r+2,near,optics,r)
-      if(optics)this.append(optics.slabs,p,r+2,near)
+      if(collect)collect(p,r,near)
+      else{
+        this.append(physics.walls.grid,p,r+2,near,optics,r)
+        this.append(physics.headers.grid,p,r+2,near,optics,r)
+        this.append(physics.outdoor.grid,p,r+2,near,optics,r)
+        if(optics)this.append(optics.slabs,p,r+2,near)
+      }
       row={x:p.x,z:p.z,r,near,generation:this.generation}
       this.rows.set(id,row)
     }
@@ -464,6 +490,7 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
   const floors=!moving&&optics?tiles([optics.slabs],undefined,survey):undefined
   const groups=physics?[physics.walls,physics.headers,physics.outdoor]:[]
   const fixed=!moving?wallTiles(groups.map(b=>b.grid),survey?optics:undefined):undefined
+  const collect=memo&&physics?movingTiles(physics,optics):undefined
   cache?.begin()
   for(let source=0;source<sources.length;source++){
     if(source===first&&block&&cache&&physics){
@@ -477,7 +504,7 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
         const s=block.rows[j],p=s.samples[0],r=s.rangeM
         const start=references.length
         if(s.enabled){
-          const near=cache.candidates(s.key,p,r,physics,optics)
+          const near=cache.candidates(s.key,p,r,physics,optics,collect)
           for(let k=0;k<near.length;k++)link(near[k],p,r,true,barriers,references)
         }
         const old=samples[count]
@@ -507,7 +534,7 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
       const beam=moving&&s.kind==='spot'&&!lamp(s)?footprint(s,p,old?.beam):undefined
       if(local&&physics&&cache&&s.samples.length===1){
         if(s.enabled){
-          const near=cache.candidates(s.key,p,r,physics,optics)
+          const near=cache.candidates(s.key,p,r,physics,optics,collect)
           for(let i=0;i<near.length;i++)link(near[i],p,r,!!moving,barriers,references,beam)
         }
       }else if(local&&moving&&physics&&cache){
