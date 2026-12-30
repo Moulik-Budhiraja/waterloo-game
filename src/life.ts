@@ -269,7 +269,7 @@ export class Life{
       return {...action(book.spread<guides[book.id].pages.length-1?'interaction.action.turn':'interaction.action.close'),read:true}
     }
     if(aim&&this.seat)return
-    const consume=this.product&&(!this.canConsume||this.canConsume())?{...action(this.product==='drink'||this.product==='coffee'||this.product==='tea'?'interaction.action.sip':'interaction.action.bite'),consume:true}:book?{...action('interaction.action.read'),read:true}:undefined
+    const consume:Offer|undefined=this.product&&(!this.canConsume||this.canConsume())?{...action(this.product==='drink'||this.product==='coffee'||this.product==='tea'?'interaction.action.sip':'interaction.action.bite'),consume:true}:book?{...action('interaction.action.read'),read:true}:undefined
     if(this.seat)return (!this.bench?.key&&consume)||action('interaction.action.stand')
     const phys=rooms.phys
     if(phys.passage||phys.riding&&!this.ride)return aim?undefined:consume
@@ -296,7 +296,7 @@ export class Life{
         const volley=hint?english(hint):q.volley?.hint()
         if(q.volley&&!volley)continue
         if(q.slide&&Math.abs(q.y-p.y)>.302)continue
-        if(q.hotSauce&&(!chickenBox(this.product)||this.hotLines>=sauceLimit||this.portions<4))continue
+        if(q.hotSauce&&(!consume?.consume||!chickenBox(this.product)||this.hotLines>=sauceLimit||this.portions<4))continue
         const pickup=q.product||q.refill
         if((pickup||q.book!==undefined)&&this.product||q.run&&!q.repeat&&this.delay>p.elapsed)continue
         if(q.available&&!q.available())continue

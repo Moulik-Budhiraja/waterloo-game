@@ -81,6 +81,18 @@ test('Lazeez · all three chicken orders allow zero to ten lines, then a meal at
   }
 })
 
+test('Lazeez · an intact chicken box stops offering hot sauce when it expires',()=>{
+  const {life,order,atSauce,offer}=setup()
+  order('rocks')
+  atSauce()
+  life.canConsume=()=>true
+  assert.equal(offer()?.label,'Add hot sauce · line 1')
+  life.canConsume=()=>false
+  assert.ok(!offer()?.point?.hotSauce)
+  assert.equal(life.portions,4)
+  assert.equal(life.hotLines,0)
+})
+
 test('Lazeez · the sauce station leaves wraps, drinks and meals already started alone',()=>{
   const {life,cam,order,step,offer,act,atSauce}=setup()
   for(const kind of ['meal','drink','sticks']){
