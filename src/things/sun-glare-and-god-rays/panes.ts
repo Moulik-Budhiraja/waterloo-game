@@ -77,5 +77,5 @@ export function panes({renderer,scene}:Host){
       renderer.setRenderTarget(before)
     }
   }
-  return {draw,dispose(){material.dispose();target?.dispose()},get bytes(){return target?4*target.width*target.height:0}}
+  return {draw,material,dispose(){material.dispose();target?.dispose()},get bytes(){return target?4*target.width*target.height:0}}
 }

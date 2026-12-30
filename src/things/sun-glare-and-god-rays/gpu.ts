@@ -95,7 +95,9 @@ export function pipeline(host:Host,source:()=>Source,stage:SurfaceStage,bindings
   try{
     renderer.setRenderTarget(map)
     if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Incomplete aperture')
-    for(const material of [gather,add,lightPass,filter,mark]){
+    // The first turn towards nearby glazing can happen long after arrival.
+    // Link its transmission pass here, without allocating a full-size target.
+    for(const material of [windows.material,gather,add,lightPass,filter,mark]){
       mesh.material=material
       renderer.compile(mesh,lens.camera)
       const props=renderer.properties.get(material) as {currentProgram?:{program:WebGLProgram}}

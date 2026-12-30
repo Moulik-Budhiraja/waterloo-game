@@ -7,17 +7,24 @@ import {tileReach,tileSize} from '../src/things/sun-glare-and-god-rays/column.ts
 
 test('the solar passes share a live aperture without cloning render targets',async t=>{
   const {pipeline}=await import('../src/things/sun-glare-and-god-rays/gpu.ts')
-  const warn=t.mock.method(console,'warn'),passes=[]
+  const warn=t.mock.method(console,'warn'),passes=[],panes=[]
   let target=null
   const renderer={capabilities:{maxTextures:16,maxVertexTextures:16},
     getContext:()=>({checkFramebufferStatus:()=>1,FRAMEBUFFER_COMPLETE:1,getProgramParameter:()=>true}),
     getRenderTarget:()=>target,setRenderTarget:value=>{target=value},
-    compile:mesh=>passes.push([mesh.material.uniforms.samplesMap.value,target.texture]),
+    compile:mesh=>{
+      const {uniforms}=mesh.material
+      if(uniforms.terminal&&uniforms.transmission)panes.push(mesh.material)
+      else passes.push([uniforms.samplesMap.value,target.texture])
+    },
     properties:{get:()=>({currentProgram:{program:{}}})}}
   const p=pipeline({renderer,lens:{pass:{},grade:{vertexShader:''}}})
   t.after(p.dispose)
   assert.equal(target,null)
   assert.equal(passes.length,5) // aperture, shafts, lighting replay, occupancy and filtering
+  assert.equal(panes.length,1)
+  assert.equal(panes[0].uniforms.terminal.value,null)
+  assert.equal(p.bytes,512) // only the aperture is allocated at startup
   for(const [texture,aperture] of passes)assert.equal(texture,aperture)
   assert.equal(warn.mock.callCount(),0)
 })
