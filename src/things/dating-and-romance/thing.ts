@@ -8,7 +8,7 @@ import type {PhoneNetwork} from '../phone-network-and-numbers/thing.ts'
 import type {SaveState} from '../save-state/service.ts'
 import {links} from '../game-clock/live.ts'
 import {ref} from '../localized-text-system/index.ts'
-import {choice,verbatim,type Choice} from '../localized-text-system/city.ts'
+import {bindLines,choice,verbatim,type Choice} from '../localized-text-system/city.ts'
 import {accepts,activities,dating,id,player as a} from './index.ts'
 
 const button=(label:string,run:()=>void)=>choice(ref('city.dialog.original',{value:verbatim(label)}),run)
@@ -43,14 +43,15 @@ export default {
       !city.state.data.custody&&city.state.property?.online('phone')!==false&&!!phone.status()?.charge
     const turns:{stage:string,instant:number}[]=[]
     let allowed:string[]|undefined
-    let page:Element|null=null
+    let page:HTMLParagraphElement|null=null,shown=''
     let screen:Element|null=null,beat=()=>{},blocked=false,manual=false
     function display(text:string,options:Choice[]){
       city.show(ref('city.dialog.original',{value:verbatim('Dating')}),ref('city.dialog.original',{value:verbatim(text)}),options)
-      page=screen=panel.querySelector('p')
+      shown=''
+      page=panel.querySelector('p');screen=page
     }
     const still=()=>city.open&&!!screen?.isConnected
-    function browse(message=''){
+    function browse(message='',confirmation=false){
       beat=()=>{}
       if(!active()){city.close();return}
       const p=service.status(a),options:Choice[]=[]
@@ -74,8 +75,8 @@ export default {
         let confirmed=false
         const tick=()=>{
           if(!still()){beat=()=>{};return}
-          if(now()>=start+934)browse()
-          else if(now()>=start+334&&!confirmed){confirmed=true;browse('Saved · '+label+' '+row.name);beat=tick}
+          if(now()>=start+934)browse('',true)
+          else if(now()>=start+334&&!confirmed){confirmed=true;browse('Saved · '+label+' '+row.name,true);beat=tick}
         }
         beat=tick
       }
@@ -92,7 +93,15 @@ export default {
       options.push(button('Change activity · '+p.activity,()=>edit(true,activities[(activities.indexOf(p.activity)+1)%3])),
         button(p.prompt?'Turn off introductions':'Allow introductions',()=>edit(true,p.activity,!p.prompt)),
         button('Withdraw profile',()=>edit(false)),button('Back',()=>devices.inbox()))
-      display([message,row?row.name+', '+row.age+' · '+row.routine+'\nLikes '+row.activity+'.':'No more profiles today.'].filter(Boolean).join('\n'),options)
+      const text=[message,row?row.name+', '+row.age+' · '+row.routine+'\nLikes '+row.activity+'.':'No more profiles today.'].filter(Boolean).join('\n')
+      // Keep the handset scroller and live buttons unless their targets or labels changed.
+      const key=JSON.stringify([p,row,options.map(([name])=>name)])
+      if(confirmation&&page?.isConnected&&page===screen&&shown===key){
+        bindLines(page,ref('city.dialog.original',{value:verbatim(text)}))
+        return
+      }
+      display(text,options)
+      shown=key
     }
     function topic(who:string|number,choices:Choice[],valid:()=>boolean){
       const b=typeof who==='string'?who:r.resolve('city',who)
