@@ -98,14 +98,23 @@ test('a declined solver handoff never falls through to the legacy projectile',as
   }})
   const {Connections}=await import('../../connections.ts').finally(()=>css.deregister())
   const mesh=new Mesh(new BoxGeometry(.08,.12,.08))
+  let attempts=0
   const city=Object.assign(Object.create(Connections.prototype),{
     state:{data:{item:{type:'coffee',left:3}},save(){}},
     scene:new Group(),life:{product:'coffee',hands:{held:mesh}},p:{elapsed:1},
     cam:{pitch:.18,yaw:0},drive:{},allows:()=>true,
-    crowd:{phys:{bodies:{throws:{reserve:()=>({release:()=>false})}}}}
+    crowd:{phys:{bodies:{throws:{reserve:()=>({release:()=>++attempts===2})}}}}
   })
+  const item=city.state.data.item
   city.throwItem()
-  assert.equal(city.state.data.item.left,3)
+  assert.equal(city.state.data.item,item)
+  assert.equal(item.left,3)
+  assert(!city.projectile)
+  assert.equal(city.notice.key,'connections.notice.throw-failed')
+  assert.equal(city.until,5)
+  city.throwItem()
+  assert.equal(attempts,2)
+  assert.equal(city.until,0)
   assert(!city.projectile)
   city.crowd.phys.bodies=undefined
   city.throwItem()

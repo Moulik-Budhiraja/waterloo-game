@@ -1186,7 +1186,11 @@ export class Connections {
     if(!life.product||life.motion||life.seat||!obj||this.drive.car||
       (this.state.food?!this.state.food.stamp():!obj.visible))return
     const throws=this.crowd.phys.bodies?.throws
-    if(throws){throws.reserve()?.release();return}
+    if(throws){
+      if(!throws.reserve()?.release())this.notify(label('connections.notice.throw-failed'))
+      else if(this.notice?.key==='connections.notice.throw-failed')this.until=0
+      return
+    }
     const mesh=this.state.food?new Mesh().copy(obj,false):obj.clone()
     obj.updateWorldMatrix(true,false)
     obj.matrixWorld.decompose(mesh.position,mesh.quaternion,mesh.scale)

@@ -882,6 +882,7 @@ export const messages=[
   message("connections.notice.steer-with-wasd-or-the-stick-jump-to-brake","connections · notice",{},"Steer with WASD or the stick · Jump to brake",null),
   message("connections.notice.step-closer-and-check-your-order","connections · notice",{},"Step closer and check your order.",null),
   message("connections.notice.step-closer-to-hand-over-the-order","connections · notice",{},"Step closer to hand over the order.",null),
+  message("connections.notice.throw-failed","connections · notice",{},"Couldn’t throw. Try again from another spot.","Lancer impossible. Réessayez depuis un autre endroit."),
   message("connections.notice.stop-where-there-is-room-by-a-door","connections · notice",{},"Stop where there is room by a door",null),
   message("connections.notice.your-bag-is-full-open-your-phone","connections · notice",{},"Your bag is full. Open your phone.","Votre sac est plein. Ouvrez le téléphone."),
   message("connections.page.calling-customer","connections · page",{},"Calling customer","Appel au client"),
