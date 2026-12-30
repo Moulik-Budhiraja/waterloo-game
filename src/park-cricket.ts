@@ -140,7 +140,9 @@ function batsAndBall(site:CampusProps,q:typeof cricketActions[number]){
     if(!drive)bails(t-stumpsAt)
   }
   const prompt=drive?fixed('park-cricket.status.drive'):q.practice?fixed('park-cricket.status.practice'):fixed('park-cricket.status.bowl')
-  site.interact(p[0],height(...p),p[1],prompt,(note,aim)=>{
+  const available=()=>t<0
+  const point=site.interact(p[0],height(...p),p[1],prompt,(note,aim)=>{
+    if(!available())return
     heading=Math.sin((aim??yaw+Math.PI)-yaw-Math.PI)
     if(drive){
       note?.(143,.032,.086,.853)
@@ -155,6 +157,7 @@ function batsAndBall(site:CampusProps,q:typeof cricketActions[number]){
     t=0
     update()
   },2.23,motion,yaw)
+  point.available=available
   site.animate(dt=>{
     if(t<0)return
     t+=dt
