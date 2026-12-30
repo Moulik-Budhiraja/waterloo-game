@@ -78,7 +78,7 @@ export function bindRack(ctx:Context,get:()=>Coach|undefined){
       if(active?.h===h){active.c.rack.operate({actor,action:'cancel'});active=undefined}
     }
   }))
-  let visited=false
+  let visited=false,aboard=!!ctx.city.life.commute?.aboard
   return {
     bind(provider:BikeHand){
       if(hand)throw Error('Bicycle hand already bound')
@@ -98,8 +98,16 @@ export function bindRack(ctx:Context,get:()=>Coach|undefined){
         }else h.report('miss')
         h.report('finish')
       }
-      const [u,v]=position()
+      const [u,v]=position(),wasAboard=aboard
+      aboard=!!ctx.city.life.commute?.aboard
       if(r.hold!==actor){visited=false;return}
+      // Boarding without visiting the rack abandons the curbside signal.
+      // A new request made from aboard is for the upcoming exit.
+      if(!wasAboard&&aboard&&!r.motion&&!r.down&&!r.slots.some(Boolean)){
+        visited=false
+        c.rack.operate({actor,action:'clear'})
+        return
+      }
       if(u>6&&Math.abs(v)<2)visited=true
       if(!r.motion&&(visited&&(u<5.95||v>2.1)||Math.hypot(u-5.278,v-1.295)>4)){
         if(r.down&&!r.slots.some(Boolean))c.rack.operate({actor,action:'handle'})
