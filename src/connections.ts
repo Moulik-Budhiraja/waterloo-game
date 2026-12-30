@@ -20,7 +20,8 @@ import {CityState,unopenedOrder,trafficKey,prices,foods,firstName,type Contact} 
 import {Driving} from './driving.ts'
 import {reach,Gestures} from './gestures.ts'
 import {portions,type Life} from './life.ts'
-import {local,wrap,smooth} from './geo.ts'
+import {wrap,smooth} from './geo.ts'
+import {healthWorld} from './health-plan.ts'
 import type {Walker} from './physics.ts'
 import type {Person} from './people.ts'
 import type {Crowd} from './crowd.ts'
@@ -573,7 +574,7 @@ export class Connections {
     const car=[...this.motors.map.around(this.p.x,this.p.z,250)].filter(c=>c.parking&&!c.build&&!trafficKey(c.parking.key)).sort((a,b)=>range(this.p,a)-range(this.p,b))[0]
     const vehicle=car&&{value:verbatim(names[car.body]),direction:verbatim(this.bearing(car))}
     const shop=this.crowd.phys.plan.layouts.find(l=>l.b.ref==='HLTH')
-    const cafe=shop&&local(...shop.origin,shop.yaw,27.26,45.566)
+    const cafe=shop&&healthWorld(27.26,45.566)
     this.show(label('connections.page.waterloo-local-listings'),[
       cafe?ref('connections.line.health-cafe-direction',{direction:verbatim(this.bearing({x:cafe[0],z:cafe[1]}))}):
         fixed('connections.line.food-counters-university-shops-plaza'),
