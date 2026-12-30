@@ -242,6 +242,38 @@ for(const [phase,action] of [['vacancy','shifts.button.offer-to-cover'],['offer'
   assert.equal(f.tick(855)[0],3)
 })
 
+for(const preSync of [false,true])test(`open reserve page follows relief and closing times (preSync=${preSync})`,()=>{
+  const f=shiftMenu(3,839,'booked'),leave='connections.choice.leave'
+  f.city.workers=[{id:'p0026',shift:null}]
+  f.button('shifts.button.call-out').click()
+  assert.equal(f.s.phase,'reserve')
+  assert.ok(f.button('shifts.button.wait-until-14-00'))
+  f.focusLeave()
+  const tomorrow='shifts.button.check-tomorrow-s-roster'
+  for(const [minute,first] of [[840,'shifts.button.wait-until-14-20'],[859,'shifts.button.wait-until-14-20'],
+    [860,tomorrow],[1319,tomorrow],[1320,tomorrow]]){
+    const expected=[f.draws+1,first,leave]
+    assert.deepEqual(f.tick(minute,preSync),expected)
+    assert.equal(f.heading,minute)
+    assert.equal(f.button('shifts.button.wait-until-14-00'),undefined)
+    if(minute>=860){
+      assert.equal(f.button('shifts.button.wait-until-14-20'),undefined)
+      assert.equal(f.body[1].key,minute<1320?'shifts.screen.lee-is-on-the-till':'shifts.screen.shift-ended')
+    }
+    assert.deepEqual(f.tick(minute,preSync),expected)
+  }
+})
+
+for(const closed of [true,false])test(`reserve handoff leaves a ${closed?'closed':'replaced'} page alone`,()=>{
+  const f=shiftMenu(3,859,'reserve')
+  if(closed)f.panel.hidden=true
+  else f.panel.dataset.page='Wallet'
+  assert.equal(f.tick(860)[0],1)
+  assert.equal(f.s.minute,860)
+  assert.equal(f.panel.hidden,closed)
+  if(!closed)assert.equal(f.panel.dataset.page,'Wallet')
+})
+
 test('14:14 still allows accepting and signing in before the cutoff',()=>{
   const f=shiftMenu(3,854,'vacancy')
   f.button('shifts.button.offer-to-cover').click()
