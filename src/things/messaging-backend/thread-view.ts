@@ -1,3 +1,13 @@
+import type {Command} from './index.ts'
+
+export function planAction(fields:Partial<Command>,question:{id:number,read?:number}|undefined,
+  reveal:(reason:'unread')=>void,submit:(op:'respond'|'send',fields:Partial<Command>)=>void){
+  return ()=>{
+    if(fields.parent!==undefined&&question?.id===fields.parent&&question.read===undefined)return reveal('unread')
+    submit(fields.parent?'respond':'send',fields)
+  }
+}
+
 export type ReadingPosition={top:number,following:boolean,visible:Map<number,number>,focus?:string}
 
 // Connections renders a separate close button and one choice button per option, in order.

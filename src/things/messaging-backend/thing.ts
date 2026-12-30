@@ -1,5 +1,5 @@
 import {travel} from './travel.ts'
-import {conversationView,threadView,type ListPosition,type ReadingPosition} from './thread-view.ts'
+import {conversationView,planAction,threadView,type ListPosition,type ReadingPosition} from './thread-view.ts'
 import {arrived,type Point,type Terms,type Decision} from './plans.ts'
 import {liveSources} from './live.ts'
 import {bindNews,type News} from './gossip.ts'
@@ -169,13 +169,27 @@ export default {
       if(entry||group?.post){
         if(collection(to,a,clock.now().instant))add('collection',option(words('messaging-backend.choice.where-should-i-pick-up-the-books'),()=>send('collection')))
         const q=[...lines].reverse().find(l=>s.choices(a,l.id).length)
+        let notice:HTMLElement|undefined
+        const reveal=(reason:'unread'|'failed')=>{
+          if(!q)return
+          const span=spans[lines.indexOf(q)]
+          if(!notice){
+            notice=document.createElement('span')
+            notice.setAttribute('role','status')
+            span.after('\n',notice)
+          }
+          if(reason==='unread')bindLines(notice,words('messaging-backend.notice.read-before-reply'))
+          else bindLines(notice,words('messaging-backend.notice.could-not-send-this-message'))
+          span.scrollIntoView({block:'center'})
+          expose()
+        }
         const planButton=(caption:string,fields:Partial<Command>)=>add(
           JSON.stringify(['plan',fields.parent,fields.plan,fields.guest,fields.decision,fields.intent]),
-          option(ref('messaging-backend.message.body',{body:literal(caption)}),()=>{
-            const result=act(to,fields.parent?'respond':'send',fields)
+          option(ref('messaging-backend.message.body',{body:literal(caption)}),planAction(fields,q,reveal,(op,command)=>{
+            const result=act(to,op,command)
             if(result?.status!=='committed')city.notify(words('messaging-backend.notice.could-not-send-this-message'))
             thread(to)
-          }))
+          })))
         if(q?.plan){
           const actions=s.choices(a,q.id)
           planButton(q.plan.conflict?'Accept · schedule conflict':'Accept invitation',{parent:q.id,decision:'accept'})
@@ -183,19 +197,6 @@ export default {
           planButton(copy('messaging-backend.choice.decline'),{parent:q.id,decision:'decline'})
           planButton(copy('messaging-backend.choice.ask-for-details'),{parent:q.id,intent:'clarify'})
         }else if(q){
-          let notice:HTMLElement|undefined
-          const reveal=(reason:'unread'|'failed')=>{
-            const span=spans[lines.indexOf(q)]
-            if(!notice){
-              notice=document.createElement('span')
-              notice.setAttribute('role','status')
-              span.after('\n',notice)
-            }
-            if(reason==='unread')bindLines(notice,words('messaging-backend.notice.read-before-reply'))
-            else bindLines(notice,words('messaging-backend.notice.could-not-send-this-message'))
-            span.scrollIntoView({block:'center'})
-            expose()
-          }
           const reply=(intent:'answer'|'decline'|'clarify')=>{
             if(q.read===undefined)return reveal('unread')
             if(intent==='answer')return compose(to,before,q.id)

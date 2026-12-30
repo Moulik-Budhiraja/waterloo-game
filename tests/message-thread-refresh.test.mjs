@@ -1,6 +1,33 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {conversationView,threadView} from '../src/things/messaging-backend/thread-view.ts'
+import {conversationView,planAction,threadView} from '../src/things/messaging-backend/thread-view.ts'
+
+for(const action of [{decision:'accept'},{decision:'decline'},{decision:'counter'},{intent:'clarify'}]){
+  test(`offscreen invitation: ${action.decision??action.intent} reveals before an explicit reply`,t=>{
+    const {page}=setup(t)
+    const {viewport,spans}=page([[7,80],[8,160]],['plan','text'],500)
+    const question={id:7},fields={parent:7,...action},events=[]
+    assert.ok(spans[0].getBoundingClientRect().bottom<viewport.getBoundingClientRect().top)
+    const click=planAction(fields,question,reason=>{
+      events.push(reason)
+      viewport.scrollTop=60
+      if(spans[0].getBoundingClientRect().top>=viewport.getBoundingClientRect().top)question.read=123
+    },(op,command)=>events.push([op,command]))
+    click()
+    assert.deepEqual(events,['unread'])
+    assert.equal(viewport.scrollTop,60)
+    click()
+    assert.deepEqual(events,['unread',['respond',fields]])
+  })
+}
+
+test('unread invitation does not intercept a new invite or a booked-plan change',()=>{
+  const sent=[],question={id:7}
+  for(const fields of [{offer:{activity:'a visit'}},{plan:5,guest:'player',decision:'delay'}]){
+    planAction(fields,question,assert.fail,(op,command)=>sent.push([op,command]))()
+    assert.deepEqual(sent.pop(),['send',fields])
+  }
+})
 
 function setup(t){
   const previous=Object.getOwnPropertyDescriptor(globalThis,'document')
