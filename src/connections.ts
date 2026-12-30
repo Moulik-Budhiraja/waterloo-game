@@ -649,14 +649,18 @@ export class Connections {
       if(field.key==='shifts.button.wait-10-minutes'&&before!==stamp){this.refreshShift();return}
       const undo={employment:structuredClone(s),cash:d.cash,history:d.history.slice(),historyText:d.historyText?.slice()}
       s.reply='';delete s.replyFields
+      const original=this.panel.firstElementChild,originalPage=this.panel.dataset.page
       run()
-      if(s.day*1440+s.minute!==before){
+      const changedTime=s.day*1440+s.minute!==before
+      if(changedTime){
         if(this.waitUntil){
           if(!this.waitUntil(s.day*1440+s.minute,'shift'))Object.assign(d,undo)
         }else this.setMinute(s.minute)
       }
       this.crowd.next=0
       this.state.save()
+      // A wait can shut down the handset or replace even a same-named page.
+      if(changedTime&&(!this.open||this.panel.dataset.page!==originalPage||this.panel.firstElementChild!==original))return
       this.shifts()
     }))
     choices.push(choice(label('connections.choice.leave'),()=>this.close()))

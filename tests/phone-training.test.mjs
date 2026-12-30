@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {registerHooks} from 'node:module'
 import {CityState} from '../src/city-state.ts'
+import {fixture} from '../src/things/phone-network-and-numbers/fixture.ts'
+import {mobile} from '../src/things/phone-network-and-numbers/live.ts'
 import {roster,syncShift} from '../src/shifts.ts'
 
 const hooks=registerHooks({load(url,context,nextLoad){
@@ -10,22 +12,22 @@ const hooks=registerHooks({load(url,context,nextLoad){
 }})
 const {Connections}=await import('../src/connections.ts').finally(()=>hooks.deregister())
 
-function shiftMenu(modules,minute,phase='training'){
-  const state=new CityState({getItem:()=>null,setItem(){}}),day=20804
+function shiftMenu(modules,minute,phase='training',state=new CityState({getItem:()=>null,setItem(){}}),here=true){
+  const day=20804
   const s=state.data.employment={...roster(day,minute),phase,modules,available:true}
   let focused,buttons,draws=0,heading
   const panel={hidden:true,dataset:{},querySelector:()=>focused,querySelectorAll:()=>buttons}
   const city=Object.assign(Object.create(Connections.prototype),{
-    state,panel,tracking:new Map(),workers:[],clock:()=>minute,workDay:()=>day,atTill:()=>true,
+    state,panel,tracking:new Map(),workers:[],clock:()=>minute,workDay:()=>day,atTill:()=>here,
     crowd:{selected:[],encounters:{},flee:new Map(),pickup:()=>undefined},
     setMinute(time){minute=time},
     show(title,_body,choices,page){
-      draws++;heading=title.args.time;panel.hidden=false;panel.dataset.page=page;focused=undefined
+      draws++;heading=title.args.time;panel.hidden=false;panel.dataset.page=page;panel.firstElementChild={};focused=undefined
       buttons=choices.map(c=>({dataset:{control:c[0]},key:c.field.key,click:c[1],focus(){focused=this}}))
     }
   })
   city.shifts()
-  return {s,panel,state,focusLeave(){buttons.at(-1).focus()},button:key=>buttons.find(b=>b.key===key),
+  return {s,panel,state,city,get draws(){return draws},focusLeave(){buttons.at(-1).focus()},button:key=>buttons.find(b=>b.key===key),
     get heading(){return heading},setClock(time){minute=time},
     tick(time,preSync=false){
       minute=time
@@ -34,6 +36,41 @@ function shiftMenu(modules,minute,phase='training'){
       return [draws,buttons[0].key,focused?.key]
     }}
 }
+
+for(const mode of ['shutdown','powered','till','other page','same page','refused'])test(`next class wait respects the original shift panel: ${mode}`,t=>{
+  const start=Date.UTC(2026,8,17,16),f=fixture(start)
+  const menu=shiftMenu(0,720,'training',f.city,mode==='till'),{city,panel,state}=menu
+  const day=menu.s.day,next=(day+1)*1440+660
+  city.devices={client:'Phone'}
+  city.notify=()=>{}
+  const ui=mobile(city,f.phone,f.clock,()=>{})
+  t.after(()=>{ui.off();f.phone.stop();f.clock.stop()})
+  city.close=()=>{panel.hidden=true;delete panel.dataset.page;ui.screen(false)}
+  if(mode!=='shutdown'&&mode!=='till')f.powerSource()
+  if(mode!=='till')ui.screen(true)
+  city.waitUntil=(to,reason)=>{
+    assert.equal(reason,'shift');assert.equal(to,next)
+    if(mode==='refused')return false
+    const end=start+23*3600000
+    assert.equal(f.advanceTo(end),end)
+    city.workDay=()=>day+1
+    menu.setClock(660)
+    if(mode==='other page')city.show({args:{}},[],[],'Wallet')
+    if(mode==='same page')city.shifts()
+    return true
+  }
+  menu.button('shifts.button.wait-for-next-class').click()
+  const s=state.data.employment
+  assert.deepEqual([s.day,s.minute],mode==='refused'?[day,720]:[day+1,660])
+  assert.deepEqual([s.modules,s.receipts.length,state.data.cash],[0,0,45])
+  assert.equal(menu.draws,mode==='shutdown'?1:2)
+  assert.equal(city.open,mode!=='shutdown')
+  assert.equal(panel.dataset.page,mode==='shutdown'?undefined:mode==='other page'?'Wallet':'shift-training')
+  if(mode==='shutdown')assert.equal(f.phone.status().charge,0)
+  if(mode==='refused')assert.ok(menu.button('shifts.button.wait-for-next-class'))
+  if(mode==='till')assert.ok(menu.button('shifts.button.attend-lesson'))
+  if(mode==='powered')assert.equal(menu.heading,660)
+})
 
 for(const modules of [0,1,2])test(`open training page follows the start and last eligible minute with ${modules} modules done`,()=>{
   const f=shiftMenu(modules,658),last=660+60*modules
