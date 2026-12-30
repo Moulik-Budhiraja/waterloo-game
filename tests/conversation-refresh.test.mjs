@@ -35,7 +35,7 @@ function conversation(id=100067){
   return {city,crowd,valid,refresh,choose,id,displayed:()=>displayed,has:key=>choices.some(c=>c.field?.key===key)}
 }
 
-async function lunch(t){
+async function lunch(t,buy=true){
   const {FoodItems}=await import('../src/things/food-and-drink-items/index.ts')
   const {install}=await import('../src/things/food-and-drink-items/live.ts')
   const f=conversation(),{city,id}=f,inventory=createInventory()
@@ -46,9 +46,67 @@ async function lunch(t){
     'game-clock':{now:()=>({instant:minute*60000})},'save-state':{snapshot:()=>({status:'durable'})}}
   install({city,player:city.p,rooms:{},get:key=>services[key],onCleanup:fn=>t.after(fn),checkpoint(){}},new FoodItems())
   assert.ok(city.state.order({id,x:1,z:0,place:'Arts Quad'}))
-  assert.ok(city.state.purchase('rocks'))
+  if(buy)assert.ok(city.state.purchase('rocks'))
   return {...f,at:m=>{minute=m}}
 }
+
+for(const [status,normal] of [['missing','connections.job.buy'],['fresh','connections.job.destination'],['expired','connections.job.replace-expired']]){
+  test(`a wary lunch customer replaces ${status} order guidance until repayment and apology`,async t=>{
+    const {city,crowd,id,choose,displayed,has,at}=await lunch(t,status!=='missing')
+    const {state}=city,{item,work}=state.data
+    if(status==='expired')at(120)
+    city.p.heading=city.cam.yaw
+    city.jobs()
+    const ordinary=displayed()
+    assert.equal(ordinary[0].key,normal)
+    assert.equal(ordinary[1].key,'connections.job.delivery')
+    city.talk(crowd.selected[0])
+    state.incident('Shoplifting',6,[id])
+    choose('connections.choice.deliver-order') // Drawn before the customer lost trust.
+    assert.equal(city.exchange,undefined)
+    assert.ok(!has('connections.choice.deliver-order'))
+    assert.ok(has('connections.choice.apologize'))
+    city.jobs()
+    const [destination,instruction]=displayed()
+    assert.equal(destination.key,'connections.job.destination')
+    assert.match(resolve(destination,'en-CA').text,/Arts Quad/)
+    assert.deepEqual(city.destination(),destination)
+    assert.equal(instruction.key,'connections.job.settle-apologize')
+    state.repay()
+    city.jobs()
+    assert.deepEqual(displayed()[0],destination)
+    assert.equal(displayed()[1].key,'connections.job.apologize')
+    city.talk(crowd.selected[0])
+    choose('connections.choice.apologize')
+    assert.ok(has('connections.choice.deliver-order'))
+    city.jobs()
+    assert.deepEqual(displayed(),ordinary)
+    assert.equal(state.data.item,item)
+    assert.equal(state.data.work,work)
+  })
+}
+
+test('a lunch customer assaulted twice directs cancellation before purchase and keeps paid food on cancellation',async t=>{
+  const {city,crowd,id,displayed,has,choose}=await lunch(t,false)
+  city.phone=()=>{}
+  for(let i=0;i<2;i++)city.state.incident('Assault',25,[],id)
+  city.jobs()
+  const blocked=displayed()
+  assert.equal(blocked[0].key,'connections.job.destination')
+  assert.equal(blocked[1].key,'connections.job.cancel-message')
+  const {cash}=city.state.data
+  assert.ok(city.state.purchase('rocks'))
+  const {item}=city.state.data
+  city.talk(crowd.selected[0])
+  assert.ok(!has('connections.choice.deliver-order'))
+  city.jobs()
+  assert.deepEqual(displayed(),blocked)
+  choose('connections.choice.cancel-job')
+  assert.equal(city.state.data.work,undefined)
+  assert.equal(city.state.data.item,item)
+  assert.equal(item.left,4)
+  assert.equal(city.state.data.cash,cash-14)
+})
 
 test('Current job and Deliver order reject a full expired lunch without starting an exchange',async t=>{
   const {city,crowd,choose,displayed,at}=await lunch(t)

@@ -599,10 +599,12 @@ export class Connections {
   }
   private destination(){
     if(this.state.data.custody)return ''
-    const {work:w,item}=this.state.data
+    const {work:w,item,people}=this.state.data
     if(!w)return ''
-    if(w.kind==='lunch'&&!unopenedOrder(item))return label('connections.job.buy')
-    if(this.expiredLunch())return label('connections.job.replace-expired')
+    if(w.kind==='lunch'&&(people[w.customer.id]?.trust??0)>=0){
+      if(!unopenedOrder(item))return label('connections.job.buy')
+      if(this.expiredLunch())return label('connections.job.replace-expired')
+    }
     const q=w.collected?w.customer:w.from!
     return ref('connections.job.destination',{name:literal(firstName(q.id)),place:literal(q.place),...this.direction(q)})
   }
@@ -676,11 +678,11 @@ export class Connections {
     if(this.state.data.custody)return
     const d=this.state.data,w=d.work
     if(w){
-      const participant=w.kind==='message'?d.people[(w.collected?w.customer:w.from!).id]:undefined
+      const participant=d.people[(w.collected?w.customer:w.from!).id]
       this.show(ref('connections.heading.courier-amount-fee',{amount:Math.round((w.fee)*100)}),[this.destination(),
-        w.kind==='lunch'?label('connections.job.delivery'):
         participant&&participant.trust<0?label(participant.hits>1?'connections.job.cancel-message':
           d.owed?'connections.job.settle-apologize':'connections.job.apologize'):
+        w.kind==='lunch'?label('connections.job.delivery'):
         ref(w.collected?'connections.job.relay':'connections.job.collect',{name:literal(firstName(w.customer.id))})],[
         choice(label('connections.choice.track-job'),()=>this.close()),choice(label('connections.choice.shifts'),()=>this.shifts()),choice(label('connections.choice.cancel-job'),
           ()=>{
@@ -781,7 +783,7 @@ export class Connections {
         this.talk(r)
       }))
     }
-    if(w&&(w.collected?w.customer.id:w.from?.id)===id&&(w.kind!=='message'||mem.trust>=0)){
+    if(w&&(w.collected?w.customer.id:w.from?.id)===id&&mem.trust>=0){
       choices.push(choice(!w.collected?label('connections.choice.collect-message'):
         w.kind==='lunch'?label('connections.choice.deliver-order'):
         label('connections.choice.pass-on-message'),
