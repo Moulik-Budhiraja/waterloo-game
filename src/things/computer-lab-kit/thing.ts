@@ -93,15 +93,16 @@ export default {
    const face=()=>first().id+'/face'
    const socket=()=>first().sockets.find(s=>s.id==='face')!
    const observe=()=>{
-    const rows=stations(),fixed=rows.filter(s=>s.model==='fixed')
+    // Captures observe every kit, including while this lab is not loaded.
+    const rows=stations(),fixed=rows.filter(s=>s.model==='fixed'),lead=fixed.at(0)
     return {generation,published,error,readyCount,level:current?.level??-1,
      groups:room?.group.children.filter(g=>g.name===owner).length??0,
      places:rows.length,fixed:fixed.length,working:fixed.filter(s=>s.working).length,
      screens:fixed.map(s=>s.screen),feeds:live?.feeds()??0,available:room?legacy.get(room)?.available:false,
      projectors:current?.inventory.filter(q=>q.p.model==='projector').length??0,
      rolls:current?.inventory.filter(q=>q.p.model==='roll').length??0,
-     hp:damage.hp,storage:damage.storage,face:damage.readPart(face())?.cp??-1,
-     backing:damage.readPart(first().id+'/case')?.cp??-1,faceSocket:!!socket(),
+     hp:damage.hp,storage:damage.storage,face:lead?damage.readPart(lead.id+'/face')?.cp??-1:-1,
+     backing:lead?damage.readPart(lead.id+'/case')?.cp??-1:-1,faceSocket:!!lead?.sockets.some(s=>s.id==='face'),
      registrations:damage.manifest().filter(p=>p.owner===owner).length}
    }
    async function ready(){await pending;if(!current||error)throw Error(error||'Missing lab')}
