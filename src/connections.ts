@@ -481,7 +481,7 @@ export class Connections {
     const focused=this.panel.querySelector<HTMLButtonElement>('button:focus')
     if(detail)this.showPicnic()
     else this.phone()
-    if(focused)[...this.panel.querySelectorAll('button')].find(b=>b.dataset.control===focused.dataset.control)?.focus({preventScroll:true})
+    if(focused)[...this.panel.querySelectorAll('button')].find(b=>b.dataset.control===focused.dataset.control)?.focus()
   }
   phone(){
     if(!this.enabled())return

@@ -3,6 +3,7 @@ import test from 'node:test'
 import {registerHooks} from 'node:module'
 import {CityState} from '../src/city-state.ts'
 import {advance,crew} from '../src/picnic.ts'
+import {choice,label} from '../src/things/localized-text-system/city.ts'
 
 const hooks=registerHooks({load(url,context,nextLoad){
   if(!url.endsWith('.css'))return nextLoad(url,context)
@@ -21,7 +22,7 @@ function fixture(){
     mobile:{options(){},open(choices,summary){city.home(summary,choices)},remote(){assert.fail('unexpected data request')}},
     show(title,text,choices,page){
       draws++;body=text;focused=undefined;panel.hidden=false;panel.dataset.page=page
-      buttons=choices.map(c=>({key:c.field.key,dataset:{control:c[0]},click:c[1],focus(){focused=this}}))
+      buttons=choices.map(c=>({key:c.field.key,dataset:{control:c[0]},click:c[1],focus(options){this.focusOptions=options;focused=this}}))
     }
   })
   function tick(minute,storm=false){
@@ -35,6 +36,27 @@ function fixture(){
 }
 const art='phone.home.art',back='phone.home.back',confirmed='picnic-view.phone.confirmed',helper='picnic-view.phone.helper'
 const closed='picnic-view.phone.closed',trip='picnic-view.phone.trip'
+
+test('picnic refresh lets focus scroll to a late home choice and Back without taking unfocused buttons',()=>{
+  const f=fixture(),bill='phone.network.bill'
+  f.city.mobile.options=choices=>{
+    for(const key of ['phone.home.messages','phone.home.contacts','phone.home.business',bill])choices.push(choice(label(key),()=>{}))
+  }
+  f.city.phone()
+  const old=f.button(bill)
+  old.focus()
+  f.tick(1020)
+  assert.notEqual(f.button(bill),old)
+  assert.equal(f.focused,bill)
+  assert.notEqual(f.button(bill).focusOptions?.preventScroll,true)
+  f.button(art).click()
+  f.tick(1065)
+  assert.equal(f.focused,undefined)
+  f.button(back).focus()
+  f.tick(1230)
+  assert.equal(f.focused,back)
+  assert.notEqual(f.button(back).focusOptions?.preventScroll,true)
+})
 
 test('Art club appears on open home, follows setup and release, then returns home after inspection',()=>{
   const f=fixture()
