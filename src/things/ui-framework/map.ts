@@ -1,8 +1,18 @@
 import type {Context} from '../feature-modules/index.ts'
 import {moveCursor,step,tabIndex} from './index.ts'
 
+export type Press={button:HTMLElement,revision:number,released:boolean}
+export function invalidatePresses(presses:Map<number,Press>,revision:number,keep?:HTMLElement){
+  if(!keep)presses.clear()
+  else for(const [id,p] of presses){
+    if(p.button===keep&&p.revision===revision)p.revision++
+    else presses.delete(id)
+  }
+  return revision+1
+}
+
 export function bindMap({hud,signal,onCleanup}:Context,node:(id:string)=>HTMLElement,
-  invalidate:()=>void,emit:(type:string)=>void){
+  invalidate:(keep?:HTMLElement)=>void,emit:(type:string)=>void){
   const overlay=node('overlay'),weather=node('weather'),credit=node('credit'),resume=node('resume')
   const {full,chart}=hud,ring=document.createElement('span')
   const back=node('returnMap'),conditions=node('conditions'),clear=node('clearPin')
@@ -27,7 +37,9 @@ export function bindMap({hud,signal,onCleanup}:Context,node:(id:string)=>HTMLEle
   }
   const event:NonNullable<typeof hud.mapEvent>=kind=>{
     if(kind!=='close'&&!active())return
-    invalidate()
+    // A preview replaces Depart's destination, not the canvas under a new press.
+    const keep=kind==='pin'&&!pending&&!child&&!editing()&&overlay.contains(full)&&!full.closest('[inert]')
+    invalidate(keep?full:undefined)
     if(kind==='open'){
       point=[.5,.5]
       overlay.append(credit)
@@ -130,7 +142,7 @@ export function bindMap({hud,signal,onCleanup}:Context,node:(id:string)=>HTMLEle
   full.addEventListener('blur',()=>ring.hidden=true,{signal})
   full.addEventListener('focus',()=>{if(full.matches(':focus-visible'))cursor()},{signal})
   overlay.addEventListener('pointerdown',()=>ring.hidden=true,{signal})
-  overlay.addEventListener('scroll',invalidate,{capture:true,signal})
+  overlay.addEventListener('scroll',()=>invalidate(),{capture:true,signal})
   hud.mapEvent=event
   if(active())event('open')
   return {active,editing,keyboard,subview,back:goBack,owns:(n:Element)=>overlay.contains(n)||n===pause||n===map,

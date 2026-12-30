@@ -2,7 +2,7 @@ import {settingsCommand} from '../../map-settings.ts'
 import {copy} from '../localized-text-system/screen.ts'
 import {navigate,paint,providers,type Entry} from './panels.ts'
 import {validItems,type Item} from './index.ts'
-import {bindMap} from './map.ts'
+import {bindMap,invalidatePresses,type Press} from './map.ts'
 import type {Thing} from '../feature-modules/index.ts'
 import {position,overlaps,queue,rise,step,tabIndex,tokens,type Definition,type Model,type Rect,type Ui,type ControlResult} from './index.ts'
 
@@ -114,7 +114,7 @@ export default {
       }
       emit('layout')
     }
-    const presses=new Map<number,{button:HTMLElement,revision:number,released:boolean}>()
+    const presses=new Map<number,Press>()
     const dismissed=new Set<number>()
     let space:HTMLButtonElement|undefined
     const cancelSpace=()=>{space?.classList.remove('ui-held');space=undefined}
@@ -481,7 +481,7 @@ export default {
         id:(e.target as HTMLElement)?.id,time:Date.now()})
     }
     function eat(e:Event){e.preventDefault();e.stopImmediatePropagation()}
-    const invalidate=()=>{cancelSpace();presses.clear();revision++}
+    const invalidate=(keep?:HTMLElement)=>{cancelSpace();revision=invalidatePresses(presses,revision,keep)}
     const campus=bindMap(ctx,node,invalidate,emit)
     function keyboard(e:KeyboardEvent){
       log(e)
