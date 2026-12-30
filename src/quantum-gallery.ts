@@ -153,9 +153,20 @@ function lounge(r:Room){
     for(const j of [-1,1])stripLight(r,.4+j*1.46,-22.528,6.025,j*.578,n===3?6.281:4.306)
   }
 }
+// Keep the original mesh and barrier ordinals intact for survey and failed loads.
+// The lab owner swaps only these ranges when all of its inserts are ready.
+export const galleryRanges=new WeakMap<Room,number[]>()
+export function galleryPartition(r:Room,x:number,z:number,w:number,d:number){
+  if(r.level===1&&w>8&&d<.2&&x-w/2<4.084&&x+w/2> -16.202&&z> -6.35&&z< -5.9){
+    const list=galleryRanges.get(r)??[]
+    list.push(r.m.indices.length)
+    galleryRanges.set(r,list)
+  }
+}
 function redLab(r:Room){
   const {m}=r
   r.zone('Quantum-Nano Centre',.065,-8.862,30.819,6.141)
+  galleryRanges.get(r)?.push(m.indices.length)
   m.box(-6.107,2.389,-5.97,21.596,4.752,.27,0x4b4947,71)
   m.box(-6.059,2.056,-6.16,20.594,2.57,.367,alu,STEEL)
   m.face(-6.059,2.06,-6.354,20.25,2.218,0xec4c0d,72,pi)

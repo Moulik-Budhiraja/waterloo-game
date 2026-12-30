@@ -1,5 +1,7 @@
 import {inRing,local,segments,type Pt,type Ring} from '../../geo.ts'
 export const sizes={
+ pane:[1.411,.01,2.218],cabinet:[1.1,.7,1.94],vice:[.34,.22,.19],fabrication:[1.5,.75,1.09],
+ drill:[1.3,.85,2.08],mill:[1.55,1.2,2.18],lathe:[2.35,1.05,1.61],
  microscopy:[1.5,.75,1.546],electronics:[1.5,.75,1.12],wet:[1.5,.75,1.78],'wet-right':[1.5,.75,1.78],
  compact:[1.2,.52,2.18],ducted:[1.5,.85,2.35],filtered:[1.5,.85,2.18],sink:[1.2,.75,1.26],
  shower:[.7,.8,2.35],eyewash:[.46,.46,1.045],
@@ -13,9 +15,10 @@ export function capacity(width:number,requested:number){
 }
 export function place(id:string,model:Model,x:number,z:number,yaw=0,y=0){
  const [width,depth,height]=sizes[model],side=Math.abs(Math.sin(yaw))>.5
- const [u,v]=local(x,z,yaw,model==='eyewash'?-.1:0,depth/2+.45)
+ const machine=['drill','mill','lathe'].includes(model)
+ const [u,v]=local(x,z,yaw,model==='eyewash'?-.1:0,depth/2+(machine?.6:.45))
  return {id,model,x,z,yaw,y,height,variant:'standard',source:'inferred',w:side?depth:width,d:side?width:depth,
-  approach:{x:u,z:v,w:.9,d:.9},bottles:model.startsWith('wet')?11:0}
+  approach:{x:u,z:v,w:machine?(side?1.2:width):.9,d:machine?(side?width:1.2):.9},bottles:model.startsWith('wet')?11:0}
 }
 export type Placement=ReturnType<typeof place>
 export function basement(fixture?:Model){
@@ -28,7 +31,7 @@ export function basement(fixture?:Model){
 }
 export const intersects=(a:Rect,b:Rect)=>2*Math.abs(a.x-b.x)<a.w+b.w-1e-7&&2*Math.abs(a.z-b.z)<a.d+b.d-1e-7
 type Request={city:string,building:string,level:number,room:string,polygon:Ring,doors:Rect[],windows:Rect[],
- forbidden:Rect[],holes:Rect[],date:string,use:'wet'|'microscopy'|'electronics',inventory:Model[],seed:number,height:number,duct?:boolean}
+ forbidden:Rect[],holes:Rect[],date:string,use:'shop'|'wet'|'microscopy'|'electronics',inventory:Model[],seed:number,height:number,duct?:boolean}
 // Corners alone miss narrow returns that cut into an otherwise clear rectangle.
 function contains(poly:Ring,p:Rect){
  const w=p.w/2-1e-6,d=p.d/2-1e-6
@@ -65,7 +68,7 @@ function connected(r:Request,ps:Placement[],obstacles:Rect[]){
 }
 export function planLab(r:Request){
  const key=[r.city,r.building,r.level,r.room].join('/')+'/'
- const template:[Model,number,number,number?][]=r.use==='wet'?[
+ const template:[Model,number,number,number?][]=r.use==='shop'?[['mill',-2.05,-1.7],['lathe',0,-1.7],['drill',2.1,-1.7]]:r.use==='wet'?[
   [r.duct?'ducted':'filtered',-1.65,-2],['sink',-.15,-2],['wet',1.35,-2],['eyewash',2.65,-2],['shower',2.55,1.9,Math.PI],['wet-right',-1.65,.55,Math.PI]
  ]:[[r.use,-1.6,-2],[r.use,0,-2],[r.use,1.6,-2],[r.use,-1.6,.6,Math.PI]]
  const order=r.inventory.length?r.inventory.map((m,i)=>place(key+i,m,0,0)):template.map(([m,x,z,a],i)=>place(key+i,m,x,z,a))
@@ -105,3 +108,14 @@ export function planLab(r:Request){
  }
  return solve(0)?answer(chosen):failed
 }
+
+export const production=['mill','mill','mill','lathe','drill'] as const
+export function gallery(){
+ const root='QNC/1/clean/'
+ const row=Array.from({length:14},(_,i)=>place(root+'bay'+(i+1),'pane',-16.202+(i+.5)*1.449,-6.354,Math.PI,.951))
+ // Clear the two perpendicular returns and the short rear divider.
+ const centres=[-14.753,-11.855,-8.04,-3.38,-1.82,-.263,2.635]
+ return row.concat(centres.map((x,i)=>place(root+'station'+(i+1),i%2?'electronics':'cabinet',x,
+  i%2?-5.429:-5.68,Math.PI)))
+}
+export const hatch=()=>[place('E3/2/2121/vice','vice',61.773,109.685,Math.PI/2,.95)]

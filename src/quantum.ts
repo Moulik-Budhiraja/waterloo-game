@@ -1,5 +1,5 @@
 import {quantumClassrooms} from './quantum-classrooms.ts'
-import {galleries} from './quantum-gallery.ts'
+import {galleries,galleryPartition} from './quantum-gallery.ts'
 import {seminar,curved} from './quantum-halls.ts'
 import {qOuter,qStops} from './quantum-plan.ts'
 import {quantumFloors,quantumSteps} from './quantum-stairs.ts'
@@ -22,7 +22,10 @@ export function quantum(r:Room){
       ||n===0&&z< -13.475&&z> -15.062&&x< -36.291
       ||n===2&&x< -31.39||n===1&&x< -20.784&&z> -13.232&&z< -7.69
       ||n>2&&x>=13&&x<27.62&&z< -7.36&&z> -11.616,
-    paint:(x,z)=>x> -12&&x<5&&z> -6.191&&z< -5.512?0x676160:x>5&&z> -5.72&&z< -5.293?0x948f85:0xe2ded7,
+    paint:(x,z,w,d)=>{
+      galleryPartition(r,x,z,w,d)
+      return x> -12&&x<5&&z> -6.191&&z< -5.512?0x676160:x>5&&z> -5.72&&z< -5.293?0x948f85:0xe2ded7
+    },
     door:(x,z,v)=>{
       if(n===1&&x < -16.7&&z> -12.9&&z< -7.495)return 'omit'
       if(x> -17&&x< -9&&z> -23.46&&z< -15.9)return 'closed'

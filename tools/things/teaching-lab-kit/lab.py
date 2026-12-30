@@ -237,19 +237,109 @@ def export():
  data=file.read_bytes()
  files[file.name]=dict(sha256=hashlib.sha256(data).hexdigest(),bytes=len(data),textureBytes=0,parts=costs)
  print('cost',model,L,sum(c['triangles'] for c in costs.values()),len(mats),bounds)
-for model in 'microscopy compact sign-eye sign-restricted sign-electrical sign-machine wet wet-right sink eyewash shower filtered ducted electronics'.split():
+def vice(x,y,z):
+ b('foot',blue,x,y+.021,z,.32,.042,.22)
+ b('slide',steel,x,y+.072,z,.14,.06,.216)
+ for s in [-1,1]:
+  k='jaw'+str(s+1)
+  b(k,blue,x,y+.121,z+s*.07,.24,.098,.064)
+  b(k,steel,x,y+.17,z+s*.048,.26,.04,.036)
+  if L==0:
+   for i in range(-10,11):b(k,dark,x+i*.012,y+.171,z+s*.029,.002,.034,.002,0)
+ rod('handle',steel,(x-.17,y+.069,z+.095),(x+.17,y+.069,z+.095),.016)
+ for s in [-1,1]:up('handle',dark,x+s*.16,y+.052,z+.095,.02,.034,1)
+def shop():
+ if model=='pane':
+  b('pane',glass,0,1.109,0,1.411,2.218,.01)
+ elif model=='cabinet':
+  b('base',dark,0,.06,0,1,.12,.66)
+  b('housing',white,0,1.03,-.045,1.1,1.82,.61)
+  for s in [-1,1]:b('frame',grey,s*.49,1.03,.305,.12,1.82,.09)
+  b('door',grey,0,.54,.3,.84,.82,.08)
+  b('port',black,0,1.36,.28,.78,.56,.04)
+  for i in range(7):b('port',steel,0,1.19+i*.055,.307,.57,.009,.014,1)
+  b('cover',glass,0,1.36,.33,.78,.56,.01)
+  b('controls',dark,0,1.011,.29,.84,.09,.06)
+  for i in range(5):b('controls',gold if i==0 else steel,-.36+i*.072,1.01,.328,.042,.042,.016,1)
+  b('pilot',lit,.32,1.01,.325,.1,.024,.01)
+  for i in range(5):b('housing',dark,0,1.72+.031*i,.263,.76,.013,.006,1)
+ elif model=='vice':vice(0,0,0)
+ elif model=='fabrication':
+  b('base',grey,0,.4275,0,1.44,.855,.69)
+  for j in range(4):
+   b('drawer',blue,-.44,.116+j*.205,.354,.52,.195,.018,1)
+   b('drawer',steel,-.44,.16+j*.205,.369,.23,.018,.012,1)
+  piece('timber','b37a48',[0,.8775,0],[1.5,.045,.75],slot='wood')
+  vice(.47,.9,.255)
+ else:
+  lathe=model=='lathe'
+  mill=model=='mill'
+  w,d=(2.35,1.05) if lathe else (1.55,1.2) if mill else (1.3,.85)
+  b('base',dark,0,.065,0,w,.13,d)
+  if lathe:
+   for s in [-1,1]:b('base',green,s*.81,.46,0,.58,.66,.84)
+   b('bed',grey,0,.87,0,2.31,.16,.82)
+   for s in [-1,1]:b('bed',steel,0,.98,s*.163,2.26,.06,.07)
+   b('housing',green,-.88,1.27,0,.52,.52,.73)
+   rod('chuck',steel,(-.62,1.3,0),(-.41,1.3,0),.34)
+   for i in range(3):
+    a=i*2*pi/3
+    b('chuck',dark,-.39,1.3+.095*sin(a),.095*cos(a),.04,.066,.066,1)
+   b('carriage',grey,.06,1.081,.065,.47,.142,.6)
+   b('tailstock',green,.83,1.17,0,.34,.32,.42)
+   rod('tailstock',steel,(.43,1.3,0),(.96,1.3,0),.104)
+   b('guard',glass,-.27,1.38,.31,.68,.46,.016)
+   b('guard',glass,-.27,1.602,.05,.68,.016,.504,1)
+   x,y,z=-.88,1.28,.38
+  else:
+   if mill:
+    b('column',green,0,1.08,-.32,.49,1.9,.48)
+    b('saddle',grey,0,.58,0,.61,.9,.41)
+    b('slide',dark,0,.92,.18,.47,.15,.73)
+    b('housing',green,0,1.91,-.02,.43,.54,.9)
+    x,y,z=0,1.93,.444
+   else:
+    up('column',steel,-.46,.13,-.18,.26,1.95)
+    b('arm',green,0,1.74,-.145,1.27,.225,.32)
+    b('housing',grey,.25,1.71,.13,.4,.55,.33)
+    b('saddle',grey,.25,.45,.06,.53,.64,.53)
+    x,y,z=.25,1.8,.31
+   h=1.04 if mill else .82
+   b('table',steel,x,h,.125,1.25 if mill else .74,.1,.51)
+   for i in range(-2,3):b('table',dark,x,h+.051,.125+i*.094,1.21 if mill else .72,.002,.013,1)
+   up('spindle',steel,x,h+.205,.183,.125,(1.64 if mill else 1.435)-h-.205)
+   up('spindle',dark,x,h+.11,.183,.033,.095)
+   b('guard',glass,x,h+.25,.339,.38,.37,.012)
+   for s in [-1,1]:b('guard',glass,x+s*.185,h+.25,.19,.01,.37,.286,1)
+  b('controls',dark,x,y,z,.31,.16,.03)
+  for i in [-1,0,1]:rod('controls',[blue,gold,'ad3021'][i],(x+i*.088,y,z),(x+i*.088,y,z+.04),.05,1)
+  b('pilot',lit,x+.12,y+.055,z+.018,.035,.016,.006)
+  for i in [-1,1]:
+   a=(.06 if lathe else x)+i*.135
+   h=1.079 if lathe else .9 if mill else .69
+   rod('wheel',dark,(a,h,.2),(a,h,.41),.032,1)
+   for j in range(10):
+    def pt(t):return (a+.087*cos(t*pi/5),h+.087*sin(t*pi/5),.41)
+    rod('wheel',steel,pt(j),pt(j+1),.018,1)
+   rod('wheel',steel,(a-.087,h,.41),(a+.087,h,.41),.018)
+  socket('guard','clearance',[0,1.33,.26],[.85,.66,.45])
+  socket('chuck' if lathe else 'spindle','head',[x,1.3,.12],[.43,.5,.4])
+
+shop_models='pane cabinet vice fabrication drill mill lathe'.split()
+import sys
+for model in shop_models if '--shop' in sys.argv else shop_models+'microscopy compact sign-eye sign-restricted sign-electrical sign-machine wet wet-right sink eyewash shower filtered ducted electronics'.split():
  folder=root/model;folder.mkdir(exist_ok=True)
  parts={};files={};levels=[]
  for L in range(3):
   meshes={};sockets=[]
-  modelled()
+  shop() if model in shop_models else modelled()
   if not L:mounts=sockets
   for k,p in parts.items():
    if k not in meshes:
     s=p['shapes'][0];piece(k,grey,s['center'],s['size'])
   export()
- meta=dict(version=1,item='teaching-lab-kit',model=model,seed=37,origin='mount' if model.startswith('sign') else 'floor',reference='campus-bench',budget='small' if model.startswith('sign') else 'prop',
+ meta=dict(version=1,item='teaching-lab-kit',model=model,seed=37,origin='mount' if model.startswith('sign') else 'floor',reference='campus-bench',budget='small' if model.startswith('sign') or model=='vice' else 'prop',
   inputs=[dict(path='../lab.py',sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest())],
-  sources=[dict(date='2026-12-26',url='https://uwaterloo.ca/racicot-organic-chemistry-lab/blog/designing-sustainable-undergrad-organic-chemistry-lab',dimensions=levels[0]['bounds'])],
+  sources=[dict(date='2026-12-26',url='https://uwaterloo.ca/engineering-machine-shop/equipment' if model in shop_models else 'https://uwaterloo.ca/racicot-organic-chemistry-lab/blog/designing-sustainable-undergrad-organic-chemistry-lab',dimensions=levels[0]['bounds'])],
   variants=[dict(id='standard',outputs=list(files),tint={})],levels=levels,parts=list(parts.values()),slots=[dict(id=s) for s in sorted({p['slots'][0] for p in parts.values()})],sockets=mounts,clips=[],joints=[],files=files)
  (folder/'manifest.json').write_text(json.dumps(meta,separators=(',',':')))

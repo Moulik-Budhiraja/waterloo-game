@@ -61,11 +61,15 @@ export async function prepareLab(plan:readonly Placement[],signal:AbortSignal,re
    assembly.position.set(p.x,p.y,p.z);assembly.rotation.y=p.yaw;assembly.name=p.id
    const buckets=new Map<string,T.BufferGeometry[]>()
    for(const part of partsFor(asset,state)){
-    if(part.id==='pilot'&&options.power===false)continue
+    
     const mesh=model.parts.get(part.id) as T.Mesh
     const g=mesh.geometry
     const tile=part.id==='plate'?['sign-eye','sign-restricted','sign-electrical','sign-machine'].indexOf(p.model):
-     part.id==='display'?options.power===false?7:p.model==='microscopy'?5:4:-1
+     part.id==='display'?p.model==='microscopy'?5:4:-1
+    if(p.model==='cabinet'&&/[26]$/.test(p.id)&&part.id==='housing'){
+     const c=g.getAttribute('color')
+     for(let i=0;i<c.count;i++)c.setXYZ(i,c.getX(i)*.47,c.getY(i)*.53,c.getZ(i)*.53)
+    }
     const key=tile>=0?'print':part.id==='pilot'?'pilot':part.slots[0]
     if(tile>=0){
      const uv=g.getAttribute('uv'),pos=g.getAttribute('position'),colour=g.getAttribute('color')
@@ -83,7 +87,8 @@ export async function prepareLab(plan:readonly Placement[],signal:AbortSignal,re
    for(const [key,pieces] of buckets){
     const printed=key==='print',glass=key==='glass'
     const geometry=mergeGeometries(pieces)
-    const material=new T.MeshStandardMaterial({vertexColors:true,transparent:glass,depthWrite:!glass,opacity:glass?.18:1,
+    const film=glass&&p.model==='pane'
+    const material=new T.MeshStandardMaterial({color:film?0xec4c0d:0xffffff,vertexColors:true,transparent:glass,depthWrite:!glass,opacity:film?.38:glass?.18:1,
      ...(printed?{map,normalMap,roughnessMap:orm,metalnessMap:orm}:{}),emissive:key==='pilot'?0x48ab83:printed&&!p.y?0x333333:0,
      emissiveMap:printed?map:null})
     const mesh=new T.Mesh(geometry,material)
@@ -95,7 +100,7 @@ export async function prepareLab(plan:readonly Placement[],signal:AbortSignal,re
     assembly.add(mesh)
     free.push(()=>{geometry.dispose();material.dispose()})
     const binding=bind(mesh,{owner,part:p.id+'/'+key,family:printed||key==='pilot'?'plastics':key,printed:+printed,
-     metalness:key==='metals'?.24:0,grain:[1,0],wear:'clean'},library)
+     opacity:film?.38:undefined,metalness:key==='metals'?.24:0,grain:[1,0],wear:'clean'},library)
     free.push(binding.release)
    }
    group.add(assembly)

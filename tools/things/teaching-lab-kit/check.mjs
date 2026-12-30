@@ -6,7 +6,7 @@ import {mkdirSync,writeFileSync} from 'node:fs'
 import {join,resolve,sep} from 'node:path'
 import assert from 'node:assert/strict'
 const args=process.argv.slice(2),n=Number(args[args.indexOf('--case')+1]),out=resolve(args[args.indexOf('--out')+1])
-assert([1,2,3].includes(n)&&out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
+assert([1,2,3,4,5,6,7].includes(n)&&out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
 mkdirSync(out,{recursive:true})
 await withViewBuild(out,async root=>{
  const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
@@ -14,47 +14,53 @@ await withViewBuild(out,async root=>{
  try{
   const [line]=await once(server.stdout,'data')
   const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa'
-  browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--enable-gpu','--use-angle=metal']})
+  browser=await chromium.launch({...(process.env.LAB_CHROME?{executablePath:process.env.LAB_CHROME}:{channel:'chrome'}),headless:true,
+   args:['--mute-audio','--enable-gpu',...(process.platform==='darwin'?['--use-angle=metal']:['--enable-unsafe-swiftshader','--disable-dev-shm-usage','--disable-gpu-sandbox','--no-sandbox'])]})
   const failure=[]
   for(const which of (args.includes('--all')?[1,2,3]:[n])){
   console.log('Case',which)
   const page=await browser.newPage({viewport:{width:1440,height:900},deviceScaleFactor:1})
   page.setDefaultTimeout(90000)
   try{
-  const errors=[]
+  const errors=[];let ambient=false
   page.on('pageerror',e=>{errors.push(String(e));console.error(e)})
   page.on('console',m=>{if(['warning','error'].includes(m.type())){
    if(m.type()==='error')errors.push(m.text().slice(0,450))
-   if(errors.length<3)console.log(m.text().slice(0,450))
+   if(errors.length<3&&(!m.text().startsWith('ambient-light-and-occlusion')||!ambient))console.log(m.text().slice(0,450))
+   if(m.text().startsWith('ambient-light-and-occlusion'))ambient=true
   }})
   const clock=Date.parse('2026-10-06T17:00:00Z')
   await page.clock.setFixedTime(new Date(clock))
   await page.route('**/conditions',r=>r.fulfill({json:{clock,report:null,stale:false}}))
   await page.addInitScript(()=>{
+   window.__take={seed:37}
    let seed=37
    Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
   })
   await page.goto(url,{waitUntil:'domcontentloaded'})
   await page.waitForFunction(()=>window.walk&&document.body.classList.contains('ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0')
-  await page.evaluate(async legacy=>{
+  console.log('ready',Date.now())
+  if(which>=6){await page.click('#audio');await page.waitForFunction(()=>walk.sound.enabled&&!walk.sound.pending);await page.evaluate(()=>walk.audioQA.record())}
+  let site=which===4?'QNC':which===5?'E3':'C2'
+  await page.evaluate(async ([legacy,site])=>{
    walk.freeze();walk.audioQA.record();walk.waterloo.set({sky:'Clear',minute:780})
    if(legacy)await walk.materialQA.mode({legacy:true})
    await walk.materialQA.settled()
-   const l=walk.plan.layouts.find(l=>l.b.ref==='C2')
+   const l=walk.plan.layouts.find(l=>l.b.ref===site)
    await walk.go(...l.origin,l.yaw,.13)
-  },args.includes('--legacy'))
+  },[args.includes('--legacy'),site])
   async function enter(h=false,reload=false){
-   const info=await page.evaluate(async([h,reload])=>{
-    const w=walk,l=w.plan.layouts.find(l=>l.b.ref==='C2')
+   const info=await page.evaluate(async([h,reload,site])=>{
+    const w=walk,l=w.plan.layouts.find(l=>l.b.ref===site)
     if(reload){const old=w.rooms.active;w.rooms.enter();if(w.rooms.live.has(l))w.rooms.unload(old)}
-    const r=w.rooms.load(l,0)
+    const r=w.rooms.load(l,site==='QNC'?1:site==='E3'?2:0)
     w.rooms.enter(r);await r.ready
-    const [x,z]=r.world(...(h?[-52.92,-13.25]:[-64,15])),yaw=h?.463022:3.604615
-    w.p.teleport(x,r.y,z,yaw);w.chase.place(yaw,h?.12:.15)
+    const [x,z]=r.world(...(site==='QNC'?[-6,-9.2]:site==='E3'?[64.68,110]:h?[-52.92,-13.25]:[-64,15])),yaw=site==='QNC'?3.604687:site==='E3'?2.033819:h?.463022:3.604615
+    w.p.teleport(x,r.y,z,yaw);w.chase.place(yaw,site==='QNC'?.1:site==='E3'||h?.12:.15)
     w.update(0,true);await labQA.ready();await w.materialQA.settled();w.render()
     return w.info()
-   },[h,reload])
-   console.log('start',info)
+   },[h,reload,site])
+   console.log('start',site,info.blocked,info.wet,info.calls)
    assert(!info.blocked&&!info.wet)
   }
   const observe=()=>page.evaluate(()=>labQA.observe())
@@ -63,16 +69,16 @@ await withViewBuild(out,async root=>{
   async function views(name,h=false){
    for(const wide of [false,true]){
     const file=join(out,name+(wide?'-wide':'-chase'))
-    const stats=await page.evaluate(({wide,h})=>{
+    const stats=await page.evaluate(({wide,h,site})=>{
      const w=walk,r=w.rooms.active,c=w.chase.camera
      if(wide){
       const point=([x,y,z])=>{const [a,b]=r.world(x,z);return [a,y+r.y,b]}
-      c.position.set(...point(h?[-52.1,2.89,-14.85]:[-61,3.10,14]))
-      c.lookAt(...point(h?[-53,1.1,-17.55]:[-64,1.1,18]))
+      c.position.set(...point(site==='QNC'?[-10,3.2,-11.6]:site==='E3'?[65.9,2.46,112.4]:h?[-52.1,2.89,-14.85]:[-61,3.10,14]))
+      c.lookAt(...point(site==='QNC'?[-6,2.06,-6.35]:site==='E3'?[63.027,1.37,109.992]:h?[-53,1.1,-17.55]:[-64,1.1,18]))
      }
      w.render()
      return {sound:w.audioQA.trace(),info:w.info(),matrix:c.matrixWorld.toArray(),projection:c.projectionMatrix.toArray(),...labQA.observe()}
-    },{wide,h})
+    },{wide,h,site})
     const {keys,png}=await page.evaluate(()=>labQA.mask())
     writeFileSync(file+'-mask.png',Buffer.from(png,'base64'))
     writeFileSync(file+'.json',JSON.stringify({...stats,keys}))
@@ -81,6 +87,22 @@ await withViewBuild(out,async root=>{
    }
   }
   await enter()
+  if(which>=4){
+   const {verify}=await import('./verify.mjs')
+   const change=async ref=>{
+    site=ref
+    await page.evaluate(async ref=>{const l=walk.plan.layouts.find(l=>l.b.ref===ref);await walk.go(...l.origin,l.yaw,.13)},ref)
+    await enter()
+   }
+   const failed=[]
+   for(const test of args.includes('--sites')?[4,5]:[which]){
+    try{
+     if(test===5&&site!=='E3')await change('E3')
+     await verify({which:test,page,out,args,observe,views,prepare,ready,enter,change})
+    }catch(e){failed.push(test);console.error(e)}
+   }
+   assert.deepEqual(failed,[])
+  }else{
   await views('D'+which)
   const before=await observe()
   assert.equal(before.stations.length,5)
@@ -124,6 +146,7 @@ await withViewBuild(out,async root=>{
    console.log(results,Date.now()-t,failed.timeouts)
    assert.equal(failed.timeouts,2);assert.deepEqual(failed.stations,before.stations)
    await prepare({});await ready();await views('recovered')
+  }
   }
   writeFileSync(join(out,'errors-'+which+'.json'),JSON.stringify(errors))
   assert.deepEqual(errors,[])
