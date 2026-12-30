@@ -3,7 +3,7 @@ import {Matrix4,type WebGLRenderer} from 'three'
 // Three caches individual uniforms but sends flat arrays on every material
 // change. The room materials share these inputs, often hundreds of times per
 // frame. Each linked program owns its own copy, including after context loss.
-const shared=['swThin','swCanopy','swHistory','swCold','swMotion','swPlanes','swEdits','swPages','swHeights',
+const shared=['swThin','swCanopy','swStrips','swHistory','swCold','swMotion','swPlanes','swEdits','swPages','swHeights',
   'probeDoors','junctionLens','bankGrid','columnLight','columnWall','mlRecipes','mlMeans','mlSeeds']
 const mat4=0x8b5c,float=0x1406,vec2=0x8b50,vec3=0x8b51,vec4=0x8b52,uint=0x1405,uvec4=0x8dc8
 

@@ -8,7 +8,7 @@ import {worlds} from '../environment-state/geometry.ts'
 import {type Film,ellipse,type Position} from './film.ts'
 import {dawn,type Winter} from './winter.ts'
 import {fleet,fleets,movingParts} from './vehicles.ts'
-import {crowns,intervals,edits,panes} from './shader.ts'
+import {crowns,indexCrowns,intervals,edits,panes} from './shader.ts'
 
 export const forests=new WeakMap<object,Woods>()
 export type Patch={x:number,z:number,radius:number,film:Film,A:number,regular:boolean,offset:[number,number]}
@@ -139,6 +139,7 @@ export function display(ctx:Context,env:EnvironmentState,layer:ReturnType<typeof
         u.swCanopy.value.set([e.x,e.z,e.top,e.loss,e.a,e.b,e.c,e.d],8*u.swTrees.value++)
         if(u.swTrees.value===crowns)break
       }
+      indexCrowns(u,x,z)
       const panels=world?glass(world.groups,ctx.player):[]
       u.swRoofs.value=Math.min(panels.length,panes)
       for(let i=0;i<u.swRoofs.value;i++)u.swPlanes.value.set(panels[i].row,i*12)
