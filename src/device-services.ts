@@ -180,6 +180,10 @@ export class Devices {
             if(c.state.data.cash<item.price)return c.talk(r,
               english(ref('device-services.reply.you-re-amount-short-i-can-wait',{amount:Math.round(((item.price-c.state.data.cash))*100)})))
             if(a.left||a.revoked)return c.talk(r,english(fixed('device-services.reply.bring-your-signed-in-phone-for-pairing')))
+            if(c.state.property?.storage()===false){
+              const reply=fixed('device-services.reply.retrieve-backpack')
+              return c.talk(r,english(reply),[reply])
+            }
             if(distance(c.p,r)>1.12)return c.talk(r,english(fixed('device-services.reply.step-closer-so-i-can-pass-it-over')))
             c.show(firstName(r.id),
               label('device-services.dialogue.that-works-ready-to-pay'),[choice(ref('device-services.button.pay-amount',{amount:Math.round((item.price)*100)}),

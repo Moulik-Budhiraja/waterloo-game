@@ -3,7 +3,9 @@ import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
 import {CityState,firstName,prices} from '../src/city-state.ts'
 import {bindCity} from '../src/things/inventory-and-ownership/city.ts'
-import {createInventory} from '../src/things/inventory-and-ownership/index.ts'
+import {createInventory,itemId,key} from '../src/things/inventory-and-ownership/index.ts'
+import {arrange,equipment} from '../src/device-market.ts'
+import {Object3D} from 'three'
 import {literal,ref,resolve} from '../src/things/localized-text-system/index.ts'
 import {character,Encounters} from '../src/encounters.ts'
 import {Devices} from '../src/device-services.ts'
@@ -109,6 +111,55 @@ test('a lunch customer assaulted twice directs cancellation before purchase and 
   assert.equal(city.state.data.item,item)
   assert.equal(item.left,4)
   assert.equal(city.state.data.cash,cash-14)
+})
+
+for(const model of ['basic','fold'])test(`${model} seller asks for the dropped backpack before Pay and accepts the same meeting after pickup`,()=>{
+  const {city,crowd,id,choose,has,displayed}=conversation()
+  const inventory=createInventory(),pack=itemId('city-property','pack'),seller=crowd.selected[0]
+  const {state}=city
+  state.data.cash=60
+  const property=bindCity(state,inventory,()=>780,n=>'resident/'+n)
+  city.devices=Object.assign(Object.create(Devices.prototype),{city,client:'Phone',mobile:new Object3D(),notebook:new Object3D()})
+  city.p.grounded=true
+  seller.actor={person:{}}
+  city.life.hands={present:(_,point)=>point.clone()}
+  assert.ok(arrange(state,model,{id,x:1,z:0,place:model==='fold'?'University Shops Plaza':'Arts Quad'}))
+  const meeting=city.devices.a.offers[model]
+  function move(change){
+    const producer='loose-prop'
+    const request={actor:'player',producer,serial:inventory.serial(producer),minute:780,expected:{},changes:[{id:pack,...change}]}
+    const plan=inventory.preview(request)
+    assert.equal(plan.status,'valid',plan.reason)
+    assert.equal(inventory.commit({...request,expected:plan.expected}).status,'committed')
+  }
+  function offer(){
+    city.talk(seller)
+    choose('device-services.button.inspect-item')
+    choose('device-services.button.offer-amount')
+  }
+  move({kind:'drop',holder:'player',place:{anchor:key('loose',pack),city:'Waterloo',room:'exterior',level:0,xyz:[4,.107,5],q:[0,0,0,1]}})
+  assert.equal(property.storage(),false)
+  assert.equal(property.online('phone'),true)
+  offer()
+  const [reply]=displayed()
+  assert.equal(reply.key,'device-services.reply.retrieve-backpack')
+  assert.match(resolve(reply,'en-CA').text,/backpack/)
+  assert.match(resolve(reply,'fr-CA').text,/sac à dos/)
+  assert.ok(!has('device-services.button.pay-amount'))
+  assert.equal(city.devices.pending,undefined)
+  assert.equal(state.data.cash,60)
+  assert.equal(city.devices.a.offers[model],meeting)
+  assert.equal(meeting.buyer,undefined)
+  city.close()
+  move({kind:'move',holder:null,place:{actor:'player',slot:'back'}})
+  assert.equal(property.storage(),true)
+  offer()
+  choose('device-services.button.pay-amount')
+  city.p.elapsed+=1.5
+  city.devices.tick({})
+  assert.equal(meeting.buyer,'player')
+  assert.equal(state.data.cash,60-equipment[model].price)
+  assert.equal(property.online(model==='fold'?'fold':'phone'),true)
 })
 
 for(const [page,parent] of [

@@ -924,6 +924,7 @@ export const messages=[
   message("device-services.dialogue.phone-left-at-dana-porter-middle-workstatio","device-services · dialogue",{},"Phone left at Dana Porter · Middle workstation west of the lobby",null),
   message("device-services.dialogue.phone-signed-out-use-your-laptop-or-ask-at","device-services · dialogue",{},"Phone signed out · Use your laptop or ask at Dana Porter IST",null),
   message("device-services.dialogue.seller-unavailable","device-services · dialogue",{},"Seller unavailable",null),
+  message("device-services.reply.retrieve-backpack","device-services · reply",{},"Get your backpack and come back. I’ll wait.","Allez chercher votre sac à dos et revenez. Je vous attends."),
   message("device-services.dialogue.that-works-ready-to-pay","device-services · dialogue",{},"That works. Ready to pay?",null),
   message("device-services.history.ist-computer-access","device-services · history",{},"IST · Computer access",null),
   message("device-services.history.left-phone-at-dana-porter","device-services · history",{},"Left phone at Dana Porter","Téléphone laissé à Dana Porter"),
