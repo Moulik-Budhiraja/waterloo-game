@@ -1,0 +1,1 @@
+const db=new(require('node:sqlite').DatabaseSync)(require('node:path').resolve(__dirname,'../../../build-sun-shadows-m1/t3/precision-heavy.sqlite'),{timeout:100});try{db.exec('BEGIN IMMEDIATE;ROLLBACK');console.log('available')}finally{db.close()}

@@ -1,0 +1,1 @@
+const {spawn}=require('node:child_process');const child=spawn(process.execPath,process.argv.slice(2),{stdio:['ignore','pipe','pipe']});child.stdout.pipe(process.stdout);child.stderr.pipe(process.stderr);child.on('close',code=>process.exitCode=code??1)

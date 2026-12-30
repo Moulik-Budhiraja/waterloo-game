@@ -1,0 +1,762 @@
+diff --git a/src/things/tables-and-chairs-home/coverage.ts b/src/things/tables-and-chairs-home/coverage.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..9215cec3ac800a002d5c8bb1fffedde49a6001eb
+--- /dev/null
++++ b/src/things/tables-and-chairs-home/coverage.ts
+@@ -0,0 +1,93 @@
++import {backs,catalogue} from './catalogue.ts'
++import {layout,type Request} from './layout.ts'
++
++type Draw=(role:string)=>number
++function choose<T>(values:readonly T[],weights:number[],u:number){
++ if(!(u>=0&&u<1))throw RangeError('Invalid contents draw')
++ const sum=weights.reduce((a,b)=>a+b,0)
++ let edge=0
++ for(const [i,w] of weights.entries())if(w&&(edge+=w)/sum>u)return values[i]
++ throw RangeError('No compatible design')
++}
++const eras=['early','middle','recent'] as const
++const materials=['wood','laminate','glass','folding']
++export function selection(draw:Draw,count:number,options:{formal?:boolean,study?:boolean,year?:number,period?:typeof eras[number],allowed?:string[]}={}){
++ if(!Number.isSafeInteger(count)||count<0||count>6)throw RangeError('Invalid module size')
++ const year=options.year??2026
++ const period=options.period??choose(eras,[20,year>=1970?30:0,year>=2000?50:0],draw('era'))
++ if((year<2000&&period==='recent')||(year<1970&&period==='middle'))throw RangeError('Future stock')
++ const weights=[[80,15,5,0],[40,35,15,10],[30,40,20,10]][eras.indexOf(period)]
++ const construction=choose(materials,weights.map((w,i)=>i===3&&(count!==2||options.study)||options.allowed&&!options.allowed.includes(materials[i])?0:w),draw('construction'))
++ const match=options.formal||(!options.study&&choose([true,false],[75,25],draw('matching')))
++ const chairs:string[]=[],left:string[]=[]
++ for(let i=0;i<count;i++){
++  if(!left.length)left.push(...backs)
++  if(match&&i)chairs.push(chairs[0]);else{
++   const name=choose(left,left.map(()=>1),draw('chair-'+i))
++   chairs.push(name);left.splice(left.indexOf(name),1)
++  }
++ }
++ return {period,construction,chairs,legs:choose(['tapered','twin'],[1,1],draw('legs')),
++  stain:choose(['996D45','70452F','C69A65','49372E'],[1,1,1,1],draw('stain')),
++  wear:choose(['clean','used','worn'] as const,[50,35,15],draw('wear'))}
++}
++// Only fill optional slots not already covered by a supplied programme.
++export function occasional(draw:Draw,fits:(role:string,name:string,clearance:number)=>boolean,supplied:readonly string[]=[]){
++ const result:{role:string,name:string}[]=[]
++ function offer(role:string,pattern:RegExp,clearance:number){
++  if(supplied.includes(role))return
++  const names=catalogue.filter(m=>m.era==='recent'&&pattern.test(m.name)&&fits(role,m.name,clearance)).map(m=>m.name)
++  if(names.length)result.push({role,name:choose(names,names.map(()=>1),draw(role+'-design'))})
++ }
++ if(choose([true,false],[8,2],draw('coffee')))offer('coffee',/-(coffee|round)$/,450)
++ const ends=choose([0,1,2],[2,5,3],draw('ends'))
++ for(let i=0;i<ends;i++)offer('end-'+i,/-end$/,100)
++ if(choose([true,false],[35,65],draw('console')))offer('console',/-console$/,20)
++ return result
++}
++export type Requirement={id:string,city:string,request:Request,manager?:string,permission:boolean,evidence:string,
++ status?:'pending'|'vacant'|'authored'|'incompatible'|'removed'|'off-map'|'missing-provider'}
++export function reconcile(rows:readonly Requirement[],expected:readonly string[]){
++ const keys=new Set(expected)
++ if(keys.size!==expected.length)throw Error('Repeated requirement')
++ const result=rows.map(r=>{
++  if(!r.id||!r.evidence||!keys.delete(r.id))throw Error('Unmatched or duplicate requirement')
++  const status=r.status??(!r.manager?'missing-provider':!r.permission?'denied':'eligible')
++  return {...r,status}
++ }).sort((a,b)=>a.id.localeCompare(b.id))
++ if(keys.size)throw Error('Missing disposition')
++ return result
++}
++
++// A shared kitchen has one permanent requirement, not one supply per lease.
++export function sharedKitchen(row:Requirement,leases:readonly string[]){
++ const [entry]=reconcile([row],[row.id])
++ if(entry.status!=='eligible')return {status:entry.status,assignments:[]}
++ if(leases.length!==4||new Set(leases).size!==4||leases.some(id=>!id))throw Error('Invalid study leases')
++ const request={...entry.request,kind:'study'},group=layout(request)
++ if(group.usable!==4)return {status:'incompatible',assignments:[]}
++ return {status:entry.status,id:row.id,manager:row.manager,request,
++  assignments:[...leases].sort().map((lease,i)=>({lease,seat:row.id+'/'+group.seats[i].id}))}
++}
++
++// Deadlines count only active time. Cancellation must settle callers even if
++// a decoder ignores AbortSignal; the continuation still owns its resources.
++export function deadline(controller:AbortController,now=()=>performance.now(),limit=45000){
++ let remaining=limit,start=now(),paused=false,timer:ReturnType<typeof setTimeout>|undefined
++ const stop=()=>clearTimeout(timer)
++ function tick(){
++  stop()
++  if(paused||controller.signal.aborted)return
++  const t=now();remaining-=t-start;start=t
++  if(remaining<=0)controller.abort(new Error('Furniture read timeout'))
++  else timer=setTimeout(tick,remaining)
++ }
++ function pause(value:boolean){
++  if(value===paused)return
++  if(value){tick();stop()}else start=now()
++  paused=value
++  if(!paused)tick()
++ }
++ tick()
++ return {pause,tick,stop}
++}
+diff --git a/src/things/tables-and-chairs-home/layout.ts b/src/things/tables-and-chairs-home/layout.ts
+index c1066e2593572eca46b657d34947089f9eafef54..8c722e882d354c581bd39b2fee6a85de69f91188 100644
+--- a/src/things/tables-and-chairs-home/layout.ts
++++ b/src/things/tables-and-chairs-home/layout.ts
+@@ -1,7 +1,7 @@
+ import {backs,design} from './catalogue.ts'
+ import type {Room,Vec} from '../furniture-asset-contract/index.ts'
+ export type Point=[number,number]
+-export type Request={kind?:string,knee?:number,height?:number,closed?:boolean,withdrawal?:number,through?:number,age?:number,
++export type Request={construction?:string,chairs?:string[],kind?:string,knee?:number,height?:number,closed?:boolean,withdrawal?:number,through?:number,age?:number,
+  underside?:number,gap?:number,era?:string,single?:string,wear?:'clean'|'used'|'worn',depth?:number,length?:number}
+ export type Piece={id:string,name:string,x:number,z:number,dir:number,era:string}
+ type Rect={x:number,z:number,w:number,d:number}
+@@ -55,10 +55,14 @@ export function layout(r:Request={}){
+   for(const x of [2725,5275])add('laminate-end',x,2825)
+   add('wood-console',215,5000,0)
+  }else{
+-  const n=bar?Math.floor(((r.length??1300)-100)/600):kind==='six'||wide?3:2
++  const n=kind==='pair'?1:bar?Math.floor(((r.length??1300)-100)/600):kind==='six'||wide?3:2
+   const depth=bar?r.depth??400:study||access?1060:800
+   if(bar)fixtures.push({x:4000,z:4000,w:r.length??1300,d:depth})
+-  else add(access?'wood-access':wide?'wood-wide':study?'wood-study-1200':formal||n===3?'wood-1800':'wood-1200',4000,4000)
++  else {
++   const finish=r.construction??'wood'
++   const model=access?'wood-access':wide?'wood-wide':study?finish+'-study-1200':formal||n===3?finish+'-1800':n===1?finish==='folding'?finish:finish+'-800':finish+'-1200'
++   add(model,4000,4000)
++  }
+   if(formal)fixtures.push({x:4000,z:210,w:1200,d:420})
+   else fixtures.push({x:4000,z:300,w:6000,d:600})
+   if(bar&&(r.closed||knee<350||depth<400||height<870||height>910))missing.push('ledge')
+@@ -68,7 +72,7 @@ export function layout(r:Request={}){
+    if(i===0&&dir===-1&&access)continue
+    if(i===0&&dir===-1&&r.age!==undefined&&r.age<3){missing.push('high-chair');continue}
+    const x=access?(i?4450:3700):4000+(i-(n-1)/2)*(wide?1300:600)
+-   add(bar?'stool':study?backs[pieces.length-1]:'ladder',x,4000-dir*(depth/2+(bar?225:280)),dir)
++   add(bar?'stool':r.chairs?.[pieces.length-1]??(study?backs[pieces.length-1]:'ladder'),x,4000-dir*(depth/2+(bar?225:280)),dir)
+   }
+  }
+  const blocks=pieces.map(p=>{const [w,,d]=design(p.name).size;return {x:p.x,z:p.z,w:p.dir?w:d,d:p.dir?d:w}}).concat(fixtures)
+diff --git a/src/things/tables-and-chairs-home/probe.ts b/src/things/tables-and-chairs-home/probe.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..ca5b58f28b2326e49436c1619fceccdcecf31277
+--- /dev/null
++++ b/src/things/tables-and-chairs-home/probe.ts
+@@ -0,0 +1,52 @@
++import * as T from 'three'
++import {assemble} from './render.ts'
++import {layout} from './layout.ts'
++
++// Count real indexed submissions before Three resets the pass counters.
++export async function stress(renderer:T.WebGLRenderer,camera:T.Camera,api:Parameters<typeof assemble>[2],lib:Parameters<typeof assemble>[3],signal:AbortSignal,floor:number){
++ const scene=new T.Scene(),loaded:Awaited<ReturnType<typeof assemble>>[]=[]
++ const original=renderer.renderBufferDirect,old=renderer.getRenderTarget(),auto=renderer.autoClear
++ const before={...renderer.info.memory},counts=new Map<string,number>(),pieces=new Set<string>()
++ let calls=0,triangles=0
++ try{
++  for(const kind of ['six','lounge']){
++   const request={kind},g=layout(request)
++   const set=await assemble(g,request,api,lib,signal)
++   loaded.push(set)
++   // The same qualified reduction is safe at both longer distances.
++   const reduced=await assemble(g,request,api,lib,signal)
++   loaded.push(reduced);reduced.levels('auto')
++   for(let i=0;i<56;i++){
++    const copy=(i<8?set:reduced).root.clone()
++    copy.position.set((i%8)*9,floor,Math.floor(i/8)*9)
++    copy.traverse(o=>{if(o instanceof T.Mesh){o.frustumCulled=false;o.userData.key=kind+'/'+i}})
++    scene.add(copy)
++   }
++  }
++  scene.add(new T.HemisphereLight(0xfff9ef,0xb1a59c,1.5))
++  renderer.renderBufferDirect=function(...args){
++   const mesh=args[4],geometry=args[2]
++   const count=Math.min(geometry.drawRange.count,geometry.index?.count??geometry.getAttribute('position').count)/3
++   original.apply(this,args)
++   if(count){
++    const key=mesh.userData.key
++    counts.set(key,(counts.get(key)??0)+count);calls++;triangles+=count
++    const ids=geometry.userData.pieces as string[]
++    for(let i=0;i<count*3;i+=3){
++     const vertex=geometry.index?.getX(i)??i
++     pieces.add(key+'/'+ids[vertex/3])
++    }
++   }
++  }
++  renderer.autoClear=true;renderer.setRenderTarget(null);renderer.render(scene,camera)
++  const tiers=[0,8,24,56].slice(1).map((end,i)=>{
++   let total=0
++   for(let j=[0,8,24][i];j<end;j++)for(const kind of ['six','lounge'])total+=counts.get(kind+'/'+j)??0
++   return total
++  })
++  return {calls,triangles,tiers,pieces:pieces.size,textures:renderer.info.memory.textures-before.textures,before}
++ }finally{
++  renderer.renderBufferDirect=original;renderer.autoClear=auto;renderer.setRenderTarget(old)
++  for(const set of loaded)set.dispose()
++ }
++}
+diff --git a/src/things/tables-and-chairs-home/render.ts b/src/things/tables-and-chairs-home/render.ts
+index 2e363fa8ec37f4b6ad2e7389fae404da420d5be9..549be97ba2089f409399b01483685ed193a9470a 100644
+--- a/src/things/tables-and-chairs-home/render.ts
++++ b/src/things/tables-and-chairs-home/render.ts
+@@ -69,6 +69,11 @@ export async function assemble(g:Group,r:Request,api:Furniture,lib:Library,signa
+    const geometry=new T.BufferGeometry(),material=new T.MeshStandardMaterial({vertexColors:true})
+    for(const [name,values] of Object.entries({position:data.vertices,normal:data.normals,homeUV:data.uv,color:data.colour,homeRecipe:data.recipe,homeMean:data.mean}))
+     geometry.setAttribute(name,new T.Float32BufferAttribute(values,name==='homeUV'?2:3))
++   const pieces:string[]=[]
++   for(const range of ranges)if(range.data===data){
++    for(let i=range.start;i<range.end;i+=3)pieces.push(range.piece)
++   }
++   geometry.userData.pieces=pieces
+    const mesh=new T.Mesh(geometry,material)
+    root.add(mesh);buffers.set(data,geometry)
+    const binding=lib.bind(mesh,{owner:family,part:data===glass?'insert':'frame',family:data===glass?'glass':'wood',
+@@ -107,11 +112,34 @@ export async function assemble(g:Group,r:Request,api:Furniture,lib:Library,signa
+      if(hidden.has(part))v.set(x,0,z)
+      pos.setXYZ(i,v.x+offset[0],v.y+offset[1],v.z+offset[2]);norm.setXYZ(i,n.x,n.y,n.z)
+     }
++    if(geo.index){
++     for(let i=0;i<pos.count;i++)geo.index.setX(i,i)
++     geo.index.needsUpdate=true;geo.setDrawRange(0,pos.count)
++    }
+     pos.needsUpdate=norm.needsUpdate=true
+     geo.boundingSphere=geo.boundingBox=null
+    }
+   }
+-  return {root,defs,dispose,project}
++  // Only omit downward faces flush with an opaque floor. Never substitute
++  // a coarser authored silhouette or drop a face on a moving/damaged part.
++  function levels(level:'full'|'reduced'|'auto',floorOccludes=true){
++   let full=0,submitted=0
++   for(const geo of buffers.values()){
++    const p=geo.getAttribute('position'),index:number[]=[]
++    full+=p.count/3
++    if(!geo.index)geo.setIndex(new T.Uint32BufferAttribute(new Uint32Array(p.count),1))
++    for(let i=0;i<p.count;i+=3){
++     const bottom=[i,i+1,i+2].every(j=>Math.abs(p.getY(j))<1e-6)
++     const down=(p.getX(i+1)-p.getX(i))*(p.getZ(i+2)-p.getZ(i))-(p.getZ(i+1)-p.getZ(i))*(p.getX(i+2)-p.getX(i))
++     if(level==='full'||!floorOccludes||!bottom||down<=0)index.push(i,i+1,i+2)
++    }
++    submitted+=index.length/3
++    // Reuse the same index attribute so switching tiers doesn't orphan GPU buffers.
++    geo.index!.array.set(index);geo.index!.needsUpdate=true;geo.setDrawRange(0,index.length)
++   }
++   return {full,submitted}
++  }
++  return {root,defs,dispose,project,levels}
+  }catch(e){dispose();throw e}
+ }
+ export async function enclosure(){
+diff --git a/src/things/tables-and-chairs-home/thing.ts b/src/things/tables-and-chairs-home/thing.ts
+index 7fd53dc9c9bfd337c3b6b9a5f72a8d131723d37a..8e6ffd3ff6657400c7e13e992ec7e4baa8cc8f93 100644
+--- a/src/things/tables-and-chairs-home/thing.ts
++++ b/src/things/tables-and-chairs-home/thing.ts
+@@ -11,47 +11,70 @@ import {catalogue,design,family} from './catalogue.ts'
+ import {layout,type Request} from './layout.ts'
+ import {assemble,enclosure,contents} from './render.ts'
+ import {session,kneel} from './seating.ts'
++import {deadline,selection,reconcile,occasional,sharedKitchen} from './coverage.ts'
++import {stress} from './probe.ts'
+ 
+ type Library=Parameters<typeof assemble>[3]
+-type Ticket={id:string,request:Request,city:string,floor:number,scene:T.Object3D}
+-function service(api:Furniture,lib:Library,signal:AbortSignal,owners:Owners,saved:Saved={}){
++type Ticket={id:string,request:Request,city:string,floor:number,scene:T.Object3D,permission:boolean,
++ afterDecode?:()=>Promise<void>,register?:()=>boolean,now?:()=>number}
++function service(api:Furniture,lib:Library,signal:AbortSignal,owners:Owners,saved:Saved={},checkpoint=()=>{}){
++ let suspended=false
++ function changed(id:string){publishEvent('changed',id);checkpoint()}
+  const pending=new Map<string,AbortController>(),live=new Map<string,Awaited<ReturnType<typeof stage>>>()
++ const timers=new Map<string,ReturnType<typeof deadline>>()
+  const listeners=new Set<(event:string,id:string)=>void>()
+  function publishEvent(event:string,id:string){for(const fn of listeners)try{fn(event,id)}catch{/* isolate observers */}}
+  async function stage(t:Ticket,ctrl:AbortController){
+   const g=layout(t.request),render=await assemble(g,t.request,api,lib,ctrl.signal)
+   try{
++   ctrl.signal.throwIfAborted()
++   if(t.afterDecode){
++    ctrl.signal.addEventListener('abort',render.dispose,{once:true})
++    try{await t.afterDecode()}finally{ctrl.signal.removeEventListener('abort',render.dispose)}
++   }
+    ctrl.signal.throwIfAborted();signal.throwIfAborted()
++   if(t.permission!==true||t.register&&!t.register())throw Error('Registration denied')
++   ctrl.signal.throwIfAborted()
+    const seats=session(api,g,render.defs,t.floor,t.city,t.id,saved)
+    let work:ReturnType<typeof operations>
+-   try{work=operations(api,owners,seats,render,g,t.id,t.floor,t.city,saved,()=>publishEvent('changed',t.id))}catch(error){seats.dispose();throw error}
++   try{work=operations(api,owners,seats,render,g,t.id,t.floor,t.city,saved,()=>changed(t.id))}catch(error){seats.dispose();throw error}
+    render.root.position.y=t.floor
+    t.scene.add(render.root)
+    return {g,render,seats,work,city:t.city,dispose(){work.dispose();seats.dispose();render.dispose()}}
+   }catch(e){render.dispose();throw e}
+  }
+  function release(id:string){
++  timers.get(id)?.stop();timers.delete(id)
+   pending.get(id)?.abort();pending.delete(id)
+   const group=live.get(id)
+   if(group){group.dispose();live.delete(id);publishEvent('removed',id)}
+  }
+- return {save:()=>structuredClone(saved),catalogue:(filter:{era?:string,name?:string}={})=>freeze(catalogue.filter(m=>(!filter.era||m.era===filter.era)&&(!filter.name||m.name===filter.name)).sort((a,b)=>a.model.localeCompare(b.model))),
++ return {selection,reconcile,occasional,sharedKitchen,pause(value:boolean){suspended=value;for(const timer of timers.values())timer.pause(value)},
++  tick(){for(const timer of timers.values())timer.tick()},save:()=>structuredClone(saved),catalogue:(filter:{era?:string,name?:string}={})=>freeze(catalogue.filter(m=>(!filter.era||m.era===filter.era)&&(!filter.name||m.name===filter.name)).sort((a,b)=>a.model.localeCompare(b.model))),
+   candidate:(r:Request)=>freeze(layout(r)),preview:(_:string,r:Request)=>freeze(layout(r)),
+   async publish(t:Ticket){
+    if(live.has(t.id)||pending.has(t.id))throw Error('Duplicate group')
+    const ctrl=new AbortController()
++   signal.throwIfAborted()
+    pending.set(t.id,ctrl)
++   const timer=deadline(ctrl,t.now);timer.pause(suspended);timers.set(t.id,timer)
++   const stop=()=>ctrl.abort()
++   signal.addEventListener('abort',stop,{once:true})
+    try{
+-    const result=await stage(t,ctrl)
++    const cancelled=new Promise<never>((_,reject)=>ctrl.signal.addEventListener('abort',()=>reject(ctrl.signal.reason),{once:true}))
++    const result=await Promise.race([stage(t,ctrl),cancelled])
+     if(ctrl.signal.aborted||signal.aborted){result.dispose();throw Error('Cancelled')}
+-    live.set(t.id,result);publishEvent('ready',t.id);return result
+-   }catch(e){publishEvent('failed',t.id);throw e}finally{if(pending.get(t.id)===ctrl)pending.delete(t.id)}
++    live.set(t.id,result);publishEvent('ready',t.id);checkpoint();return result
++   }catch(e){if(pending.get(t.id)===ctrl)publishEvent('failed',t.id);throw e}finally{
++    timer.stop();signal.removeEventListener('abort',stop)
++    if(pending.get(t.id)===ctrl){pending.delete(t.id);timers.delete(t.id)}
++   }
+   },release,places:(id:string)=>freeze(structuredClone(live.get(id)?.g.seats??[])),
+   surface(id:string){const p=live.get(id)?.g.pieces.find(p=>design(p.name).load)
+    if(p)return freeze({...p,...design(p.name,p.era),...live.get(id)?.work.pieces[live.get(id)!.g.pieces.indexOf(p)]?.inspect()})},
+   on(fn:(event:string,id:string)=>void){listeners.add(fn);return ()=>listeners.delete(fn)},
+   audit:(city:string)=>[...live].filter(([,g])=>g.city===city).map(([id])=>id).sort(),
+-  stats:()=>({groups:live.size,pending:pending.size}),
++  stats:()=>({groups:live.size,pending:pending.size,listeners:listeners.size,bindings:[...live.values()].reduce((n,g)=>n+g.seats.handles.size,0)}),
+   dispose(){for(const k of [...pending.keys(),...live.keys()])release(k);listeners.clear()}
+  }
+ }
+@@ -92,7 +115,8 @@ function lab(ctx:Context,lib:Library){
+   current.draw()
+   return current.inspect()
+  }
+- function record(mode='wide'){
++ let pixels:Uint8Array|undefined
++ function record(mode='wide',compare?:'full'|'auto'|'reduced'){
+   const active=group?.work.pieces[0]?.inspect()
+   if(props&&active){
+    props.arrange(active.loads,floor+(active.surface?active.size[1]/1000:0))
+@@ -102,6 +126,8 @@ function lab(ctx:Context,lib:Library){
+   const p=current?.p
+   camera.fov=mode==='chase'?68:76
+   if(mode==='wide'){camera.position.set(6.8,floor+2.7,7.5);camera.lookAt(4,floor+.88,4)}
++  else if(mode==='pane'||mode==='far'){camera.position.set(mode==='pane'?13:58,floor+1.6,4);camera.lookAt(4,floor+.9,4)}
++  else if(mode==='flight'||mode==='roof'){camera.position.set(4,floor+18,4);camera.up.set(0,0,-1);camera.lookAt(4,floor,4);camera.up.set(0,1,0)}
+   else if(mode==='close'){camera.position.set(5.42,floor+1.31,5.66);camera.lookAt(4,floor+.57,4)}
+   else if(mode==='detail'){camera.position.set(2.32,floor+1.37,5.91);camera.lookAt(3.78,floor+.76,4.47)}
+   else{
+@@ -113,19 +139,40 @@ function lab(ctx:Context,lib:Library){
+    camera.position.set(4.52,floor+1.49,6.35);camera.lookAt(4,floor+.26,4.28)
+   }
+   camera.updateProjectionMatrix()
++  const roof=mode==='roof'?room!.scene.children.find(o=>o.name==='floor')?.clone():undefined
++  if(roof){roof.position.y=floor+3.05;scene.add(roof)}
+   const auto=renderer.autoClear,old=renderer.getRenderTarget()
+   try{
+    renderer.setRenderTarget(null);renderer.autoClear=true;renderer.info.reset()
+    renderer.render(scene,camera)
+-   return {image:renderer.domElement.toDataURL('image/jpeg',.93),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}
+-  }finally{renderer.autoClear=auto;renderer.setRenderTarget(old)}
++   let delta=0,different=0
++   if(compare){
++    const gl=renderer.getContext(),w=gl.drawingBufferWidth,h=gl.drawingBufferHeight,bytes=new Uint8Array(w*h*4)
++    gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,bytes)
++    if(compare==='full')pixels=bytes
++    else if(!pixels||pixels.length!==bytes.length)throw Error('Missing comparison frame')
++    else for(let i=0;i<bytes.length;i++)if(bytes[i]!==pixels[i]){different++;delta=Math.max(delta,Math.abs(bytes[i]-pixels[i]))}
++   }
++   return {image:!compare||compare==='full'?renderer.domElement.toDataURL('image/jpeg',.93):undefined,delta,different,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}
++  }finally{roof?.removeFromParent();renderer.autoClear=auto;renderer.setRenderTarget(old)}
+  }
++ let gate:(()=>void)|undefined,denied=false,clock=0,staged=false
+  return {reset,force:layout,pose,record,catalogue,
+-  async prepare(r:Request={}){
++  levels:(level:'full'|'reduced'|'auto')=>group!.render.levels(level),
++  stress:()=>stress(renderer,camera,api,lib,ctx.signal,floor),
++  audit:(city:string)=>owner.audit(city),stats:()=>({...owner.stats(),staged,memory:{...renderer.info.memory}}),
++  fail(value:boolean){denied=value},delay(ms:number,paused:boolean){owner.pause(paused);clock+=ms;owner.tick()},
++  async pending(key:string,hold:boolean,permission=true){
++   staged=false
++   const result=await owner.publish({id:key,request:{single:'wood-800'},city:'Waterloo',floor,scene,permission,now:()=>clock,
++    register:()=>!denied,afterDecode:async()=>{staged=true;if(hold)await new Promise<void>(resolve=>{gate=resolve})}})
++   return result.work.pieces[0]!.inspect().id
++  },cancel:(key:string)=>owner.release(key),resume(){gate?.();gate=undefined},
++  async prepare(r:Request={},city?:string){
+    reset();request=r
+    props??=await contents();props.scene.visible=true;scene.add(props.scene)
+    room??=await enclosure();room.update(r);scene.add(room.scene);room.scene.position.y=floor
+-   group=await owner.publish({id:'home-'+ ++n,request:r,city:['formal','counter'].includes(r.kind??'')?'Kitchener':'Waterloo',floor,scene})
++   group=await owner.publish({id:'home-'+ ++n,request:r,permission:true,city:city??(['formal','counter'].includes(r.kind??'')?'Kitchener':'Waterloo'),floor,scene})
+    const bounds=new T.Box3().setFromObject(group.render.root,true).getSize(new T.Vector3()).toArray()
+    return {...group.g,bounds,fixturesUsed:['Dining','Furnishings','room layout','household permission','isolated Inventory and DamageModel']}
+   },
+@@ -155,6 +202,12 @@ function lab(ctx:Context,lib:Library){
+    return route
+   },
+   checkpoint:()=>JSON.stringify({request,n,saved:owner.save(),inventory:owners.inventory.save(),damage:owners.damage.save()}),
++  durable(write:boolean){
++   const bytes=this.checkpoint()
++   const key=family+'/qa-checkpoint'
++   if(write&&sessionStorage.getItem(key)!==bytes)sessionStorage.setItem(key,bytes)
++   return sessionStorage.getItem(key)===bytes
++  },
+   async restore(bytes:string){
+    const data=JSON.parse(bytes)
+    if(!accepts(data.saved))throw Error('Invalid state')
+@@ -170,15 +223,17 @@ function lab(ctx:Context,lib:Library){
+     return piece().fold()}
+   },
+   obstacle:(kind:string)=>current?current.obstacle(kind):piece().block(kind==='cube'?blocksFold({x:370-705/Math.SQRT2,y:45+705/Math.SQRT2,z:-370,w:10,h:10,d:10}):kind!=='open'),advance:(ms:number)=>current?current.advance(ms):piece().advance(ms),inspect:()=>current?.inspect()??owner.stats(),
+-  dispose(){reset();if(operator){operator.releaseRig();operator.material.dispose();operator=undefined}props?.dispose();props=undefined;room?.dispose();room=undefined;for(const b of bodies.values()){b.releaseRig();b.material.dispose()}bodies.clear()},
++  dispose(){reset();pixels=undefined;if(operator){operator.releaseRig();operator.material.dispose();operator=undefined}props?.dispose();props=undefined;room?.dispose();room=undefined;for(const b of bodies.values()){b.releaseRig();b.material.dispose()}bodies.clear()},
+   stop(){this.dispose();owner.dispose();api.clear()}}
+ }
+ export default {id:'tables-and-chairs-home',scope:'world',version:1,accepts,requires:['inventory-and-ownership','damage-model','furniture-asset-contract','furniture-interactions','material-library'],
+  setup(ctx){
+   const api=ctx.get<Furniture>('furniture-asset-contract'),lib=ctx.get<Library>('material-library')
+   ctx.get('furniture-interactions')
+-  const owner=service(api,lib,ctx.signal,{inventory:ctx.get<Owners['inventory']>('inventory-and-ownership'),damage:ctx.get<DamageModel>('damage-model')},accepts(ctx.saved)?structuredClone(ctx.saved):{})
++  const owner=service(api,lib,ctx.signal,{inventory:ctx.get<Owners['inventory']>('inventory-and-ownership'),damage:ctx.get<DamageModel>('damage-model')},accepts(ctx.saved)?structuredClone(ctx.saved):{},ctx.checkpoint)
+   ctx.onCleanup(owner.dispose)
++  const visibility=()=>owner.pause(document.hidden)
++  visibility();document.addEventListener('visibilitychange',visibility,{signal:ctx.signal})
+   if(['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')){
+    const host=window as unknown as {walk?:{homeTablesQA?:ReturnType<typeof lab>}}
+    let frame=0
+diff --git a/tests/tables-and-chairs-home.test.mjs b/tests/tables-and-chairs-home.test.mjs
+index f1a09776059746876c62fa4b8dea4d2eb9e012f8..a7c549e6eb811a75072bebae18c90539c9cd9f24 100644
+--- a/tests/tables-and-chairs-home.test.mjs
++++ b/tests/tables-and-chairs-home.test.mjs
+@@ -5,7 +5,47 @@ import {createHash} from 'node:crypto'
+ import {catalogue,define,family,design} from '../src/things/tables-and-chairs-home/catalogue.ts'
+ import {layout,room,crosses} from '../src/things/tables-and-chairs-home/layout.ts'
+ import {furniture} from '../src/things/furniture-asset-contract/index.ts'
++import {deadline,selection,occasional,reconcile,sharedKitchen} from '../src/things/tables-and-chairs-home/coverage.ts'
+ const api=furniture(new AbortController().signal)
++test('period, compatibility, formal precedence and individual role draws',()=>{
++ const recent=u=>selection(()=>u,2,{period:'recent'})
++ assert.deepEqual([0,.30,.70,.90,.999].map(u=>recent(u).construction),['wood','laminate','glass','folding','folding'])
++ assert.deepEqual([0,1/3,7/9,1-Number.EPSILON].map(u=>selection(()=>u,4,{period:'recent'}).construction),['wood','laminate','glass','glass'])
++ assert.deepEqual([0,.2,.5].map(u=>selection(()=>u,4).period),['early','middle','recent'])
++ assert.equal(selection(()=>.99,4,{year:1969}).period,'early')
++ assert.throws(()=>selection(()=>.5,4,{allowed:['folding']}))
++ assert.throws(()=>recent(1))
++ for(const formal of [false,true]){
++  const s=selection(()=>.8,4,{study:true,formal})
++  assert.equal(new Set(s.chairs).size,formal?1:4)
++  assert.equal(layout({kind:'study',chairs:s.chairs,era:s.period,construction:s.construction}).laptops.length,2)
++ }
++ assert.deepEqual(occasional(k=>k==='ends'?.7:0,(_,__,clearance)=>clearance!==450,['end-0']).map(q=>q.role),['end-1','console'])
++})
++test('common lease, supplied townhouse and closed authority',()=>{
++ const row={id:'shared',permission:true,manager:'one',evidence:'supplied',request:{kind:'study'},city:'Waterloo'}
++ const leases=['D','C','A','B'],group=sharedKitchen(row,leases)
++ assert.deepEqual(group,sharedKitchen(row,leases.toReversed()))
++ assert.equal(new Set(group.assignments.map(a=>a.seat)).size,4)
++ assert.equal(sharedKitchen({...row,permission:false},leases).assignments.length,0)
++ assert.throws(()=>sharedKitchen(row,['A','A','B','C']))
++ assert.equal(reconcile([row],['shared'])[0].status,'eligible')
++ assert.equal(reconcile([{...row,permission:false}],['shared'])[0].status,'denied')
++ assert.throws(()=>reconcile([row,row],['shared']))
++ assert.throws(()=>reconcile([],['shared']))
++ const supplied=[{}, {single:'wood-coffee'},{single:'wood-end'},{single:'wood-end'}]
++ const ids=supplied.flatMap((r,i)=>layout(r).pieces.map(p=>i+'/'+p.id))
++ assert.equal(new Set(ids).size,8)
++})
++test('suspended time does not consume a ticket deadline',()=>{
++ let t=0
++ const c=new AbortController(),q=deadline(c,()=>t)
++ try{
++  t=1000;q.pause(true);t=11000;q.pause(false)
++  t=54999;q.tick();assert(!c.signal.aborted)
++  t=55000;q.tick();assert.match(c.signal.reason.message,/timeout/)
++ }finally{q.stop()}
++})
+ function def(m){
+  const root='public/assets/things/'+family+'/'+m.model+'/'
+  const raw=JSON.parse(readFileSync(root+'parts.json'))
+diff --git a/tools/things/tables-and-chairs-home/census.mjs b/tools/things/tables-and-chairs-home/census.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..a8ece3fb651e8eb1e5de28525e52636606ebf2ed
+--- /dev/null
++++ b/tools/things/tables-and-chairs-home/census.mjs
+@@ -0,0 +1,33 @@
++import {existsSync,readFileSync,writeFileSync} from 'node:fs'
++import {join} from 'node:path'
++import assert from 'node:assert/strict'
++import {reconcile,selection} from '../../../src/things/tables-and-chairs-home/coverage.ts'
++import {layout} from '../../../src/things/tables-and-chairs-home/layout.ts'
++const read=file=>JSON.parse(readFileSync('public/assets/'+file+'.json'))
++export function census(out){
++ const {households,people}=read('population'),path='things/building-classification/placements/footprints/'
++ const cells=read(path+'manifest').cells.map(({file})=>read(path+file.slice(0,-5)).rows)
++ const providers=['dining-rooms-generator','room-furnishing-generator','interior-layout-generator','enterable-interior-runtime','building-occupancy-registry','daily-routine-planner','household-home-routines','pick-up-and-hold','carry-heavy-objects','throw-objects']
++ const absent=providers.filter(id=>!existsSync('src/things/'+id+'/thing.ts'))
++ function run(reverse){
++  const order=a=>reverse?[...a].reverse():a
++  const footprints=new Map()
++  for(const chunk of order(cells))for(const {id,city,attributes:{unitCount}} of order(chunk)){
++   const entry={id:'footprint/'+id,city,unitCount,evidence:'classification'}
++   if(footprints.has(id))assert.deepEqual(footprints.get(id),entry)
++   footprints.set(id,entry)
++  }
++  const entries=[...order(households).map(({id,home,members})=>({id:'household/'+id,home,members:members.length,city:'unknown',evidence:'population'})),...footprints.values()]
++  const rows=reconcile(entries.map(e=>({...e,request:{},permission:false})),entries.map(e=>e.id))
++  assert(rows.every(r=>r.status==='missing-provider'))
++  return rows
++ }
++ const rows=run(false);assert.deepEqual(rows,run(true))
++ const stock=rows.filter(r=>r.unitCount>0),students=people.filter(p=>p.duty==='student')
++ const totals={households:households.length,members:households.reduce((s,h)=>s+h.members.length,0),students:students.length,studentHomes:new Set(students.map(p=>p.household)).size,linked:households.filter(h=>h.home!=null).map(h=>h.home),footprints:rows.length-households.length,units:stock.reduce((n,r)=>n+r.unitCount,0),positive:stock.length,waterloo:stock.filter(r=>r.city==='Waterloo').length,kitchener:stock.filter(r=>r.city==='Kitchener').length,absent}
++ const square=[0,.3,.7,.9,.999].map(u=>selection(()=>u,2,{period:'recent'}).construction)
++ assert.deepEqual(square,['wood','laminate','glass','folding','folding'])
++ for(const construction of square)assert.equal(layout({kind:'pair',construction}).usable,2)
++ writeFileSync(join(out,'census.json'),JSON.stringify({totals,square,rows}))
++ console.log(totals,square)
++}
+diff --git a/tools/things/tables-and-chairs-home/check.mjs b/tools/things/tables-and-chairs-home/check.mjs
+index 4a1ada9a9924475ee8fe8d735aab79674097bd61..cf2adf3cd8071913f627a6160bb92814a41c60e4 100644
+--- a/tools/things/tables-and-chairs-home/check.mjs
++++ b/tools/things/tables-and-chairs-home/check.mjs
+@@ -13,17 +13,25 @@ const out=resolve(process.argv[process.argv.indexOf('--out')+1])
+ const requested=process.argv[process.argv.indexOf('--case')+1]
+ mkdirSync(out,{recursive:true})
+ assert(out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
++if(requested==='coverage')(await import('./census.mjs')).census(out)
+ await withViewBuild(out,async root=>{
+  const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
+  let browser
+  try{
+   const [line]=await once(server.stdout,'data')
+   const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa'
+-  browser=await chromium.launch({channel:'chrome',timeout:360000,headless:true,args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
++  const windows=process.platform==='win32'
++  browser=await chromium.launch({channel:'chrome',timeout:360000,headless:true,
++   ignoreDefaultArgs:windows?['--headless=new']:[],args:['--mute-audio','--enable-gpu','--ignore-gpu-blocklist',
++    ...windows?['--headless','--use-angle=swiftshader']:['--use-angle=metal']]})
+   const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1})
+   page.setDefaultTimeout(360000)
+   const errors=[]
+-  page.on('console',msg=>{if(msg.type()==='error')console.error(msg.text().slice(0,400))})
++  page.on('console',msg=>{
++   if(msg.type()==='error'||/GL_INVALID|context lost|shader error|shader failed/i.test(msg.text())){
++    errors.push(msg.text());console.error(msg.text().slice(0,400))
++   }
++  })
+   page.on('pageerror',error=>{errors.push(String(error));console.error(error)})
+   const clock=Date.parse('2026-12-19T17:00:00Z')
+   await page.clock.setFixedTime(new Date(clock))
+@@ -37,8 +45,10 @@ await withViewBuild(out,async root=>{
+    })
+    observer.observe(document,{subtree:true,attributes:true,attributeFilter:['class']})
+   })
++  console.log('Loading game',browser.version())
+   await page.goto(url,{waitUntil:'domcontentloaded',timeout:360000})
+   await page.waitForFunction(()=>window.walk?.shellQA&&document.body.classList.contains('ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0')
++  console.log('Shell ready')
+   const setup=await page.evaluate(async()=>{
+    const w=walk
+    w.waterloo.set({sky:'Clear',minute:720})
+@@ -70,13 +80,27 @@ await withViewBuild(out,async root=>{
+   await page.evaluate(()=>walk.materialQA.settled())
+   await page.waitForFunction(()=>!!walk.homeTablesQA)
+   await ordinarySeat(page,out)
+-  const result={setup}
++  // This is an in-build regression check, not a separate feature-disabled control.
++  const result={setup,comparison:'same build before/after',before:{},after:{}}
++  const save=()=>writeFileSync(join(out,'baseline.json'),JSON.stringify(result,null,2))
++  save()
++  assert.deepEqual(errors,[])
+   for(const pass of ['before','after']){
+   await page.evaluate(()=>{walk.chase.place(1.9173197024,.14);walk.chase.camera.fov=68;walk.chase.camera.updateProjectionMatrix()})
+   for(const mode of ['follow','wide']){
+-   result[mode]=await page.evaluate(({mode,setup})=>{
++   result[pass][mode]=await page.evaluate(({mode,setup,samples})=>{
+     const w=walk,c=w.chase.camera
+     w.update(0,true)
++    const origin=c.position.clone(),rotation=c.quaternion.clone(),fov=c.fov
++    const gl=w.renderer.getContext(),pixel=new Uint8Array(4)
++    // Drain outside the stopwatch: time CPU submissions, not a backlog of GPU work.
++    function drain(){
++     if(gl.getParameter(gl.READ_FRAMEBUFFER_BINDING)!==null)throw Error('Expected the kitchen canvas, not an offscreen target')
++     gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
++     const error=gl.getError()
++     if(error||gl.isContextLost())throw Error('Invalid kitchen frame: GL '+error)
++    }
++    try{
+     if(mode==='wide'){
+      const [x,z]=setup.eye,[b,d]=setup.target
+      c.position.set(x,setup.r+2.68,z)
+@@ -85,26 +109,69 @@ await withViewBuild(out,async root=>{
+      c.updateProjectionMatrix()
+      c.updateMatrixWorld()
+     }
+-    w.render()
++    w.render();drain()
+     const times=[]
+-    for(let i=0;i<3;i++){
++    let info
++    for(let i=0;i<samples;i++){
+      const start=performance.now()
+      w.render()
+-     times.push(performance.now()-start)
++     const ms=performance.now()-start
++     info=w.info();times.push(ms);drain()
+     }
+     const plate=w.scene.getObjectByName('WashPlate').getWorldPosition(c.position.clone()).toArray()
+-    return {info:w.info(),camera:c.position.toArray(),fov:c.fov,plate,median:times.sort((a,b)=>a-b)[1],times}
+-   },{mode,setup})
+-   console.log(mode,result[mode].info.calls,result[mode].info.triangles,result[mode].median)
++    const width=gl.drawingBufferWidth,height=gl.drawingBufferHeight,rgba=new Uint8Array(width*height*4)
++    gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,rgba)
++    const image=w.renderer.domElement.toDataURL('image/png')
++    drain()
++    // Reject clears, dithering and isolated stray pixels. Still inspect both images.
++    let sum=0,squares=0
++    for(let i=0;i<rgba.length;i+=4){
++     const y=(rgba[i]+2*rgba[i+1]+rgba[i+2])/4
++     sum+=y;squares+=y*y
++    }
++    const n=width*height,variance=squares/n-(sum/n)**2
++    if(!(variance>=16)||!image.startsWith('data:image/png;base64,iVBORw0KGgo'))throw Error('Blank or invalid kitchen frame')
++    const prompt=w.lift.prompt
++    return {image,width,height,variance,info,camera:c.position.toArray(),rotation:c.quaternion.toArray(),fov:c.fov,plate,prompt:prompt.hidden||!prompt.getClientRects().length?null:prompt.textContent.trim(),median:[...times].sort((a,b)=>a-b)[samples>>1],times}
++    }finally{
++     c.position.copy(origin);c.quaternion.copy(rotation);c.fov=fov;c.updateProjectionMatrix();c.updateMatrixWorld()
++    }
++   },{mode,setup,samples:requested==='coverage'?31:3})
++   const take=result[pass][mode]
++   console.log(mode,take.info.calls,take.info.triangles,take.info.textures,take.median,take.prompt)
++   writeFileSync(join(out,pass+'-'+mode+'-canvas.png'),Buffer.from(take.image.split(',')[1],'base64'))
++   delete take.image;save()
+    await page.screenshot({path:join(out,pass+'-'+mode+'.png')})
++   assert.deepEqual([take.width,take.height],[960,540])
++   assert.deepEqual(errors,[])
++   assert.equal(take.prompt,'E Open')
++   assert.equal(take.fov,mode==='wide'?76:68)
++   assert(take.info.calls>0&&take.info.triangles>0&&take.info.textures>0)
++   for(const [key,value] of Object.entries({x:-390.091959,y:3.099,z:71.183208,yaw:1.9173197024,pitch:.14}))assert(Math.abs(take.info[key]-value)<.00001,key)
++   if(mode==='wide'){
++    const eye=[-387.447883,5.779,72.096370]
++    assert(eye.every((v,i)=>Math.abs(take.camera[i]-v)<.00001),'Wrong wide pose')
++    assert(!readFileSync(join(out,pass+'-follow-canvas.png')).equals(readFileSync(join(out,pass+'-wide-canvas.png'))),'Identical C and W frames')
++   }
++   assert.equal(take.info.wet,false);assert.equal(take.info.blocked,false)
++  }
++  if(pass==='before'){
++   if(requested==='coverage')await (await import('./coverage.mjs')).coverage(page,out)
++   else await run(page,out,requested)
+   }
+-  if(pass==='before')await run(page,out,requested)
+   }
+   for(const mode of ['follow','wide']){
+    const before=readFileSync(join(out,'before-'+mode+'.png'))
+-   assert(before.equals(readFileSync(join(out,'after-'+mode+'.png'))),'Changed residence view '+mode)
++   const a=result.before[mode],b=result.after[mode]
++   const canvas=readFileSync(join(out,'before-'+mode+'-canvas.png'))
++   result[mode]={unchanged:before.equals(readFileSync(join(out,'after-'+mode+'.png'))),canvas:canvas.equals(readFileSync(join(out,'after-'+mode+'-canvas.png'))),delta:b.median-a.median}
++   console.log(mode,result[mode]);save()
++   assert(result[mode].unchanged&&result[mode].canvas,'Changed residence view '+mode)
++   if(requested==='coverage')assert(result[mode].delta<=2,'CPU regression '+mode)
++   assert.deepEqual(a.camera,b.camera);assert.deepEqual(a.rotation,b.rotation);assert.deepEqual(a.plate,b.plate)
++   for(const key of ['calls','triangles','textures'])assert.equal(a.info[key],b.info[key])
+   }
+   assert.deepEqual(errors,[])
+   writeFileSync(join(out,'baseline.json'),JSON.stringify(result,null,2))
+- }finally{await browser?.close();server.kill()}
++ }finally{try{await browser?.close()}finally{server.kill()}}
+ })
+diff --git a/tools/things/tables-and-chairs-home/coverage.mjs b/tools/things/tables-and-chairs-home/coverage.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..bf327f094f0d53e014fc142d9ba933dde11c434b
+--- /dev/null
++++ b/tools/things/tables-and-chairs-home/coverage.mjs
+@@ -0,0 +1,85 @@
++import assert from 'node:assert/strict'
++import {join} from 'node:path'
++import {writeFileSync} from 'node:fs'
++export async function coverage(page,out){
++ const call=(k,...args)=>page.evaluate(([k,...args])=>walk.homeTablesQA[k](...args),[k,...args])
++ const save=(name,data)=>writeFileSync(join(out,name+'.json'),JSON.stringify(data,null,2))
++ const image=(name,data)=>writeFileSync(join(out,name+'.jpg'),Buffer.from(data.split(',')[1],'base64'))
++ const fixtures=[]
++ for(const city of ['Waterloo','Kitchener'])for(const kind of ['default','study','formal','counter']){
++  const g=await call('prepare',{kind},city)
++  const ids=await Promise.all(g.pieces.map((_,i)=>call('item',i).then(x=>x.id)))
++  fixtures.push({city,kind,g,ids});save('fixtures',fixtures)
++  console.log(city,kind,g.usable)
++  for(const mode of ['close','wide','chase'])image(city+'-'+kind+'-'+mode,(await call('record',mode)).image)
++  assert.equal(g.usable,kind==='counter'?2:4)
++  assert.equal(new Set(ids).size,ids.length)
++  assert.equal((await call('audit',city)).length,1)
++  if(kind==='study')assert.equal(new Set(g.seats.map(s=>s.name)).size,4)
++ }
++ const townhouse=[]
++ for(const request of [{},{single:'wood-coffee'},{single:'wood-end'},{single:'wood-end'}]){
++  const g=await call('prepare',request)
++  for(const i of g.pieces.keys())townhouse.push((await call('item',i)).id)
++ }
++ assert.equal(new Set(townhouse).size,8);save('townhouse',townhouse)
++ await call('reset')
++ const events=[]
++ const hold=async key=>{
++  await page.evaluate(key=>{window.ticket=walk.homeTablesQA.pending(key,true).catch(e=>e.message)},key)
++  await page.waitForFunction(()=>walk.homeTablesQA.stats().staged)
++ }
++ const snapshot=async()=>{const q=await call('stats');events.push(q);save('events',events);return q}
++ await hold('late');await call('delay',1000,false);await call('cancel','late');await call('delay',1000,false)
++ await call('pending','late',false);await call('delay',1000,false);await call('resume')
++ assert.equal((await snapshot()).bindings,1);await call('cancel','late')
++ await assert.rejects(call('pending','forbidden',false,false),/Registration denied/)
++ await call('fail',true);await assert.rejects(call('pending','deny',false),/Registration denied/);await call('fail',false)
++ assert.equal((await snapshot()).bindings,0);await call('pending','deny',false)
++ assert.equal(await call('durable',false),false);assert(await call('durable',true));assert(await call('durable',false))
++ await call('cancel','deny')
++ await hold('hung');await call('delay',1000,false);await call('delay',10000,true);await call('delay',43999,false)
++ assert.equal((await snapshot()).pending,1);await call('delay',1,false)
++ assert.match(await page.evaluate(()=>window.ticket),/timeout/);await call('resume');await call('pending','hung',false);await call('cancel','hung')
++ console.log('Lifecycle settled',await snapshot())
++ const comparisons=[],roofs=new Set()
++ for(const [label,request] of Object.entries({wood:{},laminate:{construction:'laminate'},glass:{construction:'glass'},folding:{kind:'pair',construction:'folding'},broken:{single:'glass-round'},lounge:{kind:'lounge'}})){
++  const g=await call('prepare',request)
++  if(label==='broken')assert(await call('impact','top',20,1))
++  const modes=['chase','wide','pane','far','flight','roof']
++  for(const [i,mode] of [...modes,...[...modes].reverse()].entries()){
++   const name=label+'-'+i+'-'+mode
++   for(const level of ['full','reduced','auto']){
++    const cost=await call('levels',level),{image:data,...frame}=await call('record',mode,level)
++    if(data)image(name,data)
++    if(data&&mode==='roof')roofs.add(data)
++    comparisons.push({name,level,cost,...frame})
++   }
++  }
++  assert.deepEqual((await call('force',request)).blocks,g.blocks)
++  save('levels',comparisons);console.log(label,comparisons.at(-1))
++ }
++ await call('record','wide');await call('reset')
++ const cycles=[]
++ for(let cycle=1;cycle<=10;cycle++){
++  if(cycle===5){
++   await page.route('**/tables-and-chairs-home/wood-1800-recent/parts.json',r=>r.fulfill({body:'{'}),{times:1})
++   await assert.rejects(call('stress'),/JSON/)
++  }
++  const cost=await call('stress'),after=await call('stats')
++  cycles.push({cost,after});save('stress',cycles);console.log(cycle,cost,after)
++  assert.equal(cost.pieces,616)
++ }
++ await call('dispose');await call('dispose')
++ const end=await snapshot()
++ for(const k of ['bindings','groups','pending','listeners'])assert.equal(end[k],0)
++ assert(comparisons.some(c=>c.cost.full>c.cost.submitted))
++ assert(comparisons.every(c=>c.delta<=1))
++ assert.equal(roofs.size,1,'Roof must hide every arrangement')
++ for(const {cost,after} of cycles){
++  assert(cost.calls<=256&&cost.triangles<=341760,'Family colour pass over budget')
++  assert.equal(cost.textures,0)
++  assert.equal(after.listeners,0)
++  assert.equal(after.memory.geometries,cost.before.geometries)
++ }
++}

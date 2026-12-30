@@ -1,0 +1,625 @@
+diff --git a/src/things/beds-and-bedroom-furniture/batch.ts b/src/things/beds-and-bedroom-furniture/batch.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..00561dcfcc4fab3fd6cac54c9a71ba6d16262a28
+--- /dev/null
++++ b/src/things/beds-and-bedroom-furniture/batch.ts
+@@ -0,0 +1,100 @@
++import * as T from 'three'
++import {chart,hash} from '../material-library/index.ts'
++import {mirror} from './mirrors.ts'
++import type {prepare} from './thing.ts'
++type Ticket=Awaited<ReturnType<typeof prepare>>
++type Point=T.Vector3
++
++// Clip conservatively to the pyramid from the reflected eye through the four
++// corners. Crossing triangles stay whole: the GPU clips them at the pane.
++function aperture(pane:T.Mesh,eye:Point){
++ const center=pane.getWorldPosition(new T.Vector3()),n=new T.Vector3(0,0,1).transformDirection(pane.matrixWorld)
++ const reflected=eye.clone().addScaledVector(n,-2*n.dot(eye.clone().sub(center)))
++ const corners=[0,1,3,2].map(i=>new T.Vector3().fromBufferAttribute(pane.geometry.attributes.position,i).applyMatrix4(pane.matrixWorld))
++ const planes=corners.map((a,i)=>{
++   const plane=new T.Plane().setFromCoplanarPoints(reflected,a,corners[(i+1)%4])
++   return plane.distanceToPoint(center)<0?plane.negate():plane
++ })
++ planes.push(new T.Plane().setFromNormalAndCoplanarPoint(n,center))
++ return {reflected,planes}
++}
++export function roomBatch(pieces:{ticket:Ticket,x:number,z:number}[],fraction:number,eye:Point){
++ const root=new T.Group(),panes:ReturnType<typeof mirror>[]=[],groups=new Map<string,ReturnType<typeof stream>>()
++ const passes=new Map<T.Mesh|undefined,T.Mesh[]>()
++ function stream(material:T.Material){
++   const pos:number[]=[],normal:number[]=[],colour:number[]=[],uv:number[]=[],seeds:number[]=[],indices:number[]=[]
++   const shared=material.clone(),compile=material.onBeforeCompile
++   // Preserve the original metric charts, even when several hinged parts
++   // share one draw. Uniform seed becomes a flat per-triangle attribute.
++   shared.customProgramCacheKey=()=>material.customProgramCacheKey()+'-bedroom-batch'
++   shared.onBeforeCompile=(shader,renderer)=>{
++     compile.call(shared,shader,renderer)
++     shader.vertexShader='attribute vec2 chartUV;attribute uint partSeed;flat out highp uint bedroomSeed;\n'+shader.vertexShader.replace('#include <project_vertex>',`mlRest=vec3(chartUV,0.);bedroomSeed=partSeed;\n#include <project_vertex>`)
++     shader.fragmentShader=shader.fragmentShader.replace('uniform highp uint mlSeed;','flat in highp uint bedroomSeed;\n#define mlSeed bedroomSeed\n')
++   }
++   function add(mesh:T.Mesh,m:T.Matrix4,seed:number){
++     const g=mesh.geometry,p=g.attributes.position,c=g.attributes.color,offset=pos.length/3
++     const frame=chart(g,new T.Vector3(1,1,1))!,o=new T.Vector3(...frame.origin),u=new T.Vector3(...frame.u),v=new T.Vector3(...frame.v)
++     const q=new T.Vector3()
++     for(let i=0;i<p.count;i++){
++       q.fromBufferAttribute(p,i).sub(o);uv.push(q.dot(u),q.dot(v));seeds.push(seed)
++       pos.push(...q.fromBufferAttribute(p,i).applyMatrix4(m).toArray())
++       normal.push(...q.fromBufferAttribute(g.attributes.normal,i).transformDirection(m).toArray())
++       colour.push(c?.getX(i)??1,c?.getY(i)??1,c?.getZ(i)??1)
++     }
++     for(let i=0;i<(g.index?.count??p.count);i++)indices.push(offset+(g.index?.getX(i)??i))
++   }
++   function pass(camera:Point,planes:T.Plane[]){
++     const visible:number[]=[],a=new T.Vector3(),b=a.clone(),c=a.clone(),n=a.clone(),d=a.clone()
++     for(let i=0;i<indices.length;i+=3){
++       a.fromArray(pos,3*indices[i]);b.fromArray(pos,3*indices[i+1]);c.fromArray(pos,3*indices[i+2])
++       if(planes.some(p=>p.distanceToPoint(a)<-1e-5&&p.distanceToPoint(b)<-1e-5&&p.distanceToPoint(c)<-1e-5))continue
++       if(n.subVectors(b,a).cross(d.subVectors(c,a)).dot(d.subVectors(camera,a))<0)continue
++       visible.push(indices[i],indices[i+1],indices[i+2])
++     }
++     if(!visible.length)return
++     const g=new T.BufferGeometry()
++     g.setIndex(visible)
++     g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(normal,3))
++     g.setAttribute('color',new T.Float32BufferAttribute(colour,3));g.setAttribute('chartUV',new T.Float32BufferAttribute(uv,2))
++     g.setAttribute('partSeed',new T.Uint32BufferAttribute(seeds,1))
++     const mesh=new T.Mesh(g,shared);mesh.frustumCulled=false;root.add(mesh);return mesh
++   }
++   return {add,pass,shared}
++ }
++ function select(pane?:T.Mesh){for(const [key,list] of passes)for(const mesh of list)mesh.visible=key===pane}
++ for(const {ticket:{model,b},x,z} of pieces){
++   model.scene.updateMatrixWorld(true)
++   for(const [part,obj] of model.parts){
++     if(!(obj instanceof T.Mesh))throw Error('Not a rigid assembly')
++     const m=new T.Matrix4().makeTranslation(x,0,z)
++     if(b.key==='mirror'&&part!=='frame'){
++       const sign=part==='right'?1:-1
++       m.multiply(new T.Matrix4().makeTranslation(sign*.398,0,.3)).multiply(new T.Matrix4().makeRotationY(sign*fraction*Math.PI/2)).multiply(new T.Matrix4().makeTranslation(-sign*.398,0,-.3))
++     }
++     if(part==='glass'){
++       const p=mirror(.29,1.37,select);panes.push(p)
++       p.pane.position.set(-.2,1,.3001);p.pane.applyMatrix4(m);root.add(p.pane);continue
++     }
++     const family=part==='linen'?'fabric':part.startsWith('rail')?'metals':'wood'
++     if(!groups.has(family))groups.set(family,stream(obj.material))
++     groups.get(family)!.add(obj,m.multiply(obj.matrixWorld),hash(b.key,part,family))
++   }
++ }
++ root.updateMatrixWorld(true)
++ for(const pane of [undefined,...panes.map(p=>p.pane)]){
++   const {reflected,planes}=pane?aperture(pane,eye):{reflected:eye,planes:[]}
++   const list:T.Mesh[]=[]
++   for(const group of groups.values()){
++     const mesh=group.pass(reflected,planes)
++     if(mesh)list.push(mesh)
++   }
++   passes.set(pane,list)
++ }
++ select()
++ return {root,panes,dispose(){
++   root.removeFromParent();panes.forEach(p=>p.dispose())
++   for(const list of passes.values())for(const mesh of list)mesh.geometry.dispose()
++   for(const group of groups.values())group.shared.dispose()
++ }}
++}
+diff --git a/src/things/beds-and-bedroom-furniture/display.ts b/src/things/beds-and-bedroom-furniture/display.ts
+index 56068ef8da3d97fc89444f957dab9fb60eec94b2..6a42b76a2a3f7ad66b5974d45041735f38f5722b 100644
+--- a/src/things/beds-and-bedroom-furniture/display.ts
++++ b/src/things/beds-and-bedroom-furniture/display.ts
+@@ -1,5 +1,5 @@
+ import * as T from 'three'
+-import {Reflector} from 'three/addons/objects/Reflector.js'
++import {mirror} from './mirrors.ts'
+ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+ import type {prepare} from './thing.ts'
+ import type {cabinet} from './storage.ts'
+@@ -8,7 +8,7 @@ type Ticket=Awaited<ReturnType<typeof prepare>>
+ export async function display({model,b}:Ticket,store:ReturnType<typeof cabinet>,signal:AbortSignal){
+  const {scene,parts}=model,side=b.model==='day'||b.model==='captain'
+  const doors=new Map<string,T.Group>(),clothes=new Map<string,T.Group>()
+- let pane:Reflector|undefined
++ let reflection:ReturnType<typeof mirror>|undefined
+  for(const [id,,,,,,,,sign] of b.stores??[]){
+    if(!sign)continue
+    const pivot=new T.Group()
+@@ -18,18 +18,14 @@ export async function display({model,b}:Ticket,store:ReturnType<typeof cabinet>,
+  const glass=parts.get('glass')
+  if(glass){
+    const tall=b.model==='mirror'
+-   pane=new Reflector(new T.PlaneGeometry(tall?.29:.77,tall?1.37:.62),
+-    {textureWidth:1024,textureHeight:1024,multisample:0,color:0xf0f0f0,clipBias:-.001})
+-   const target=pane.getRenderTarget()
+-   target.texture.type=T.UnsignedByteType
+-   target.texture.generateMipmaps=false
+-   target.depthTexture=new T.DepthTexture(1024,1024,T.UnsignedIntType)
++   reflection=mirror(tall?.29:.77,tall?1.37:.62)
++   const {pane}=reflection
+    pane.position.set(tall?-.2:0,tall?1:1.225,tall?.3001:-.2029)
+    scene.add(pane)
+    if(tall){doors.get('left')!.attach(glass);doors.get('left')!.attach(pane)}
+  }
+  function dispose(){
+-   pane?.removeFromParent();pane?.geometry.dispose();pane?.dispose()
++   reflection?.dispose()
+    for(const g of clothes.values()){
+      g.removeFromParent()
+      g.traverse(o=>{if(o instanceof T.Mesh){o.geometry.dispose();o.material.dispose()}})
+@@ -53,7 +49,7 @@ export async function display({model,b}:Ticket,store:ReturnType<typeof cabinet>,
+    }
+  }catch(e){dispose();throw e}
+  function draw(broken=false){
+-   if(pane)pane.visible=!broken
++   if(reflection)reflection.pane.visible=!broken
+    if(glass)glass.visible=false
+    for(const c of clothes.values())c.visible=false
+    for(const [id,x,y,,d,h,,,sign] of b.stores??[]){
+diff --git a/src/things/beds-and-bedroom-furniture/mirrors.ts b/src/things/beds-and-bedroom-furniture/mirrors.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..b0ddb7d74a4315992dd047615b7dd570d36109fa
+--- /dev/null
++++ b/src/things/beds-and-bedroom-furniture/mirrors.ts
+@@ -0,0 +1,39 @@
++import * as T from 'three'
++import {Reflector} from 'three/addons/objects/Reflector.js'
++
++// The reflector's camera and texture matrix are needed only until the next
++// draw. Each opening composites immediately, never on a subsequent frame.
++function scratch(){
++ const engine=new Reflector(new T.PlaneGeometry(),{textureWidth:1024,textureHeight:1024,
++   multisample:0,color:0xf0f0f0,clipBias:-.001})
++ const target=engine.getRenderTarget()
++ target.texture.type=T.UnsignedByteType
++ target.texture.generateMipmaps=false
++ target.depthTexture=new T.DepthTexture(1024,1024,T.FloatType)
++ const panes=new Set<T.Mesh>()
++ return {engine,target,panes}
++}
++let pool:ReturnType<typeof scratch>|undefined
++export function mirror(width:number,height:number,before?:(pane?:T.Mesh)=>void){
++ const shared=pool??=scratch(),{engine,target,panes}=shared
++ const pane=new T.Mesh(new T.PlaneGeometry(width,height),engine.material)
++ panes.add(pane)
++ pane.onBeforeRender=(renderer,scene,camera,geometry,material,group)=>{
++   const visible=[...panes].filter(p=>p.visible)
++   for(const other of visible)other.visible=false
++   engine.matrixWorld.copy(pane.matrixWorld)
++   try{
++     before?.(pane)
++     engine.onBeforeRender(renderer,scene,camera,geometry,material,group)
++   }finally{
++     for(const other of visible)other.visible=true
++     before?.()
++   }
++ }
++ function dispose(){
++   if(!panes.delete(pane))return
++   pane.removeFromParent();pane.geometry.dispose()
++   if(!panes.size){engine.geometry.dispose();engine.dispose();pool=undefined}
++ }
++ return {pane,target,dispose}
++}
+diff --git a/src/things/beds-and-bedroom-furniture/stage.ts b/src/things/beds-and-bedroom-furniture/stage.ts
+index d20928edcdeade9750b6621b0843fd83c6d864cf..082b12b71926b495dda17ab64c5c16e2029c6bbd 100644
+--- a/src/things/beds-and-bedroom-furniture/stage.ts
++++ b/src/things/beds-and-bedroom-furniture/stage.ts
+@@ -7,6 +7,7 @@ import {cabinet,supply,empty} from './storage.ts'
+ import {display} from './display.ts'
+ import {station,type Conditions} from './index.ts'
+ import type {prepare} from './thing.ts'
++import {compare,stress} from './verification.ts'
+ import {smooth} from '../furniture-interactions/motion.ts'
+ import {createRest,planRest} from '../sitting-leaning-lying-poses/index.ts'
+ import type {Person} from '../../people.ts'
+@@ -210,7 +211,23 @@ export function stage(ctx:Context,service:Service){
+    renderer.render(scene,c)
+    return {image:renderer.domElement.toDataURL('image/jpeg',.94),eye:c.position.toArray(),cost:{...renderer.info.render}}
+  }
+- return {stats:service.stats,reset,fixture,prepare:fixture,settled:()=>!!bed||!!store,request,advanceTo:(ms:number)=>(store??bed!).advanceTo(ms),
++ const renderer=()=>(window as unknown as {walk:{renderer:T.WebGLRenderer}}).walk.renderer
++ async function loadTest(view:string,fraction:number){
++   const loaded:Ticket[]=[]
++   try{
++     for(const key of ['bunk','mirror','stand'])loaded.push(await service.prepare(key,controller.signal))
++     return stress(renderer(),scene,loaded,view,fraction)
++   }finally{loaded.reverse().forEach(service.release)}
++ }
++ async function withheld(){
++   const prior=ticket,abort=new AbortController(),pending=service.prepare('bunk',abort.signal)
++   abort.abort()
++   try{service.release(await pending);throw Error('Published revoked detail')}
++   catch(e){if(!(e instanceof DOMException&&e.name==='AbortError'))throw e}
++   return {intact:ticket===prior&&prior?.model.scene.parent===scene,stats:service.stats()}
++ }
++ return {audit:service.audit,stress:loadTest,withheld,compare:(view:string)=>{draw();return compare(renderer(),scene,view)},
++   wear:(value:'clean'|'worn')=>ticket!.wear(value),stats:service.stats,reset,fixture,prepare:fixture,settled:()=>!!bed||!!store,request,advanceTo:(ms:number)=>(store??bed!).advanceTo(ms),
+    reload,breakPart,student:(x:number)=>place(people.get('student')??person('student'),x,0,1.8,0),
+    transfer:(...a:Parameters<ReturnType<typeof cabinet>['transfer']>)=>store!.transfer(...a),
+    force:(id:string,c:Conditions)=>bed!.fit(id,c),fault:(c:Conditions)=>Object.assign(store?.fault??conditions,c),
+diff --git a/src/things/beds-and-bedroom-furniture/supply.ts b/src/things/beds-and-bedroom-furniture/supply.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..e013a56b9e1e88c677dde13bf2dd620bf3c3aebf
+--- /dev/null
++++ b/src/things/beds-and-bedroom-furniture/supply.ts
+@@ -0,0 +1,41 @@
++import {recipe,type Bed} from './index.ts'
++import {surface} from './storage.ts'
++export type City='Waterloo'|'Kitchener'
++export type Assignment={city:City,unit:string,level:number,room:string,type:string,supplier:string,
++ key:string,model:string,owner:string,beneficiaries:(string|null)[],source:'saved'|'verified'|'required'|'inferred',loaded:boolean}
++export function choose<T>(sorted:readonly T[],draw:number){
++ if(!Number.isFinite(draw)||draw<0||draw>=1)throw RangeError('Invalid bedroom draw')
++ return sorted[Math.floor(sorted.length*draw)]
++}
++export function finish(frame:number,head:number,ground:number,pattern:number){
++ return Object.freeze({frame:choose(['metal','platform','timber','upholstered'],frame),
++   head:choose(['dip','rise','round','straight'],head),ground:choose(['blue','cream','rust','teal'],ground),
++   pattern:choose(['check','diamond','plain','stripe'],pattern)})
++}
++export function proposal(a:Assignment,b:Bed){
++ if(b.key!==a.model||!a.owner||!a.key||!a.unit||!a.room)throw Error('Incomplete assignment')
++ const {asset,data}=recipe(b)
++ const places=data.points.filter(p=>p.verb==='lie')
++ if(a.beneficiaries.length>(places.length||data.stores.length)||new Set(a.beneficiaries.filter(Boolean)).size!==a.beneficiaries.filter(Boolean).length)throw Error('Invalid beneficiaries')
++ const rest=places.map(({id,targets,body,exit},i)=>({id,targets,body,exit,owner:a.owner,home:a.unit,
++   beneficiary:a.beneficiaries[i]??null,normal:[0,1,0],confirmed:false}))
++ const contents=data.stores.map(({id,opening,inside,closure},i)=>({id,opening,inside,closure,owner:a.owner,
++   beneficiary:a.beneficiaries[a.beneficiaries.length===1?0:i]??null,revision:1,
++   role:b.key==='stand'?'bedside':['dresser','vanity','chest'].includes(b.key)&&i===2?'top-dresser':'clothing'}))
++ const support=surface(b.key,[])
++ const alarm=support&&{...support,listener:a.beneficiaries[0]??null,height:b.size[1]}
++ const retail={model:b.key,cents:data.cents,positions:rest.map(p=>p.targets),card:[b.size[0]/2,0,b.size[2]/2],insert:b.insert}
++ return {assignment:structuredClone(a),rest,contents,alarm,retail,points:data.points.length,sockets:asset.sockets.length}
++}
++export function survey(requests:readonly Assignment[],stock:ReadonlyMap<string,Bed>,city?:City){
++ const rows=requests.filter(a=>!city||a.city===city).sort((a,b)=>a.key.localeCompare(b.key)),keys=new Set<string>()
++ const accepted:ReturnType<typeof proposal>[]=[],rejected:{key:string,reason:string}[]=[]
++ for(const a of rows){
++   if(keys.has(a.key))throw Error('Duplicate bedroom assignment '+a.key)
++   keys.add(a.key)
++   const b=stock.get(a.model)
++   if(!b){rejected.push({key:a.key,reason:'unknown stock'});continue}
++   try{accepted.push(proposal(a,b))}catch(e){rejected.push({key:a.key,reason:String(e)})}
++ }
++ return {requested:rows.length,unloaded:rows.filter(a=>!a.loaded).length,admitted:accepted.length,accepted,rejected}
++}
+diff --git a/src/things/beds-and-bedroom-furniture/thing.ts b/src/things/beds-and-bedroom-furniture/thing.ts
+index af172e82989ad22a424a2b3e25569b3bc4d527df..193e34fe08d924ce7db26058520a4f4c69bf5131 100644
+--- a/src/things/beds-and-bedroom-furniture/thing.ts
++++ b/src/things/beds-and-bedroom-furniture/thing.ts
+@@ -8,6 +8,8 @@ import {accepts,empty,cabinet,surface,type Provider} from './storage.ts'
+ import {display} from './display.ts'
+ import {itemId,type Inventory} from '../inventory-and-ownership/index.ts'
+ import {stage} from './stage.ts'
++import {survey,finish,proposal,type Assignment,type City} from './supply.ts'
++import {roomBatch} from './batch.ts'
+ 
+ export async function prepare(key:string,signal:AbortSignal,materials:ReturnType<typeof openMaterials>){
+  if(!variants.includes(key)&&!cases.includes(key))throw Error('Unknown bed')
+@@ -17,6 +19,7 @@ export async function prepare(key:string,signal:AbortSignal,materials:ReturnType
+  if(b.key!==key)throw Error('Wrong model')
+  const {asset}=recipe(b)
+  const model=await loadLevel(asset,'standard',0,signal),off:(()=>void)[]=[]
++ const finishes:ReturnType<typeof bind>[]=[]
+  let released=false
+  function release(){if(!released){released=true;for(const f of off.reverse())f();model.release()}}
+  try{
+@@ -26,9 +29,10 @@ export async function prepare(key:string,signal:AbortSignal,materials:ReturnType
+      if(!(obj instanceof Mesh))throw Error('Missing mesh')
+      const h=bind(obj,{owner:key,part,family:part==='linen'?'fabric':part==='glass'?'glass':part.startsWith('rail')?'metals':'wood',wear:'clean',
+        grain:[1,0]},materials)
+-     off.push(()=>h.release())
++     finishes.push(h);off.push(()=>h.release())
+    }
+-   return {model,b,release,cost:costFor(asset,'standard',0,{instance:key},1)}
++   const wear=(wear:'clean'|'used'|'worn')=>finishes.forEach(h=>h.update({wear}))
++   return {model,b,release,wear,cost:costFor(asset,'standard',0,{instance:key},1)}
+  }catch(e){release();throw e}
+ }
+ export default {
+@@ -41,7 +45,11 @@ export default {
+    let materials:ReturnType<typeof openMaterials>|undefined
+    const state=accepts(ctx.saved)?structuredClone(ctx.saved):empty()
+    const attached=new Map<Awaited<ReturnType<typeof prepare>>,ReturnType<typeof cabinet>>()
++   const stock=new Map<string,Bed>()
+    const service={
++     finish,roomBatch,
++     proposal:(a:Assignment,t:Awaited<ReturnType<typeof prepare>>)=>tickets.has(t)?proposal(a,t.b):undefined,
++     survey:(assignments:readonly Assignment[],city?:City)=>survey(assignments,stock,city),
+      folds:(id:string)=>state.folds[id]&&Object.freeze([...state.folds[id]]),
+      setFold(id:string,side:number,mm:number,expected:number,receipt:string,vacant:boolean){
+        const key=JSON.stringify([id,receipt]),folds=state.folds[id]
+@@ -67,12 +75,12 @@ export default {
+      async prepare(key:string,signal:AbortSignal){
+        const ticket=await prepare(key,AbortSignal.any([ctx.signal,signal]),materials??=library.open())
+        if(signal.aborted||ctx.signal.aborted){ticket.release();throw new DOMException('Stopped','AbortError')}
+-       tickets.add(ticket);return ticket
++       stock.set(key,ticket.b);tickets.add(ticket);return ticket
+      },
+      release(ticket:Awaited<ReturnType<typeof prepare>>){if(tickets.delete(ticket)){
+        attached.get(ticket)?.release();attached.delete(ticket);ticket.release()
+      }},
+-     audit:()=>({storage:'registerStorage' in interactions,rest:'registerRest' in interactions,definitions:furniture.catalogue({family}).length}),
++     audit:(city?:City)=>({city,published:attached.size,stock:stock.size,storage:'registerStorage' in interactions,rest:'registerRest' in interactions,definitions:furniture.catalogue({family}).length}),
+      stats:()=>({tickets:tickets.size,bytes:[...tickets].reduce((n,t)=>n+t.cost.downloadBytes,0)})
+    }
+    if(typeof location!=='undefined'&&['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')){
+diff --git a/src/things/beds-and-bedroom-furniture/verification.ts b/src/things/beds-and-bedroom-furniture/verification.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..ba52c8d899de5430bfb122e1de0022a90b39fc66
+--- /dev/null
++++ b/src/things/beds-and-bedroom-furniture/verification.ts
+@@ -0,0 +1,81 @@
++import * as T from 'three'
++import type {prepare} from './thing.ts'
++import {roomBatch} from './batch.ts'
++type Ticket=Awaited<ReturnType<typeof prepare>>
++export function camera(view:string){
++ const c=new T.PerspectiveCamera(view==='normal'?68:55,16/9,.02,250)
++ if(view==='normal'){c.position.set(.46,2.27,6.1);c.rotation.x=-.25}
++ else if(view.startsWith('flight')){
++   const u=1-Math.abs(Number(view.slice(6))-40)/40
++   c.position.set(0,2+120*u,4+120*u);c.lookAt(0,.7,0)
++ }else{c.position.set(3,2.4,4);c.lookAt(0,.75,0)}
++ return c
++}
++export function compare(renderer:T.WebGLRenderer,scene:T.Scene,view:string){
++ const gl=renderer.getContext(),c=camera(view)
++ const window=view==='window'?new T.Mesh(new T.PlaneGeometry(6,2.5),new T.MeshPhysicalMaterial({transparent:true,opacity:.08,depthWrite:false})):null
++ if(window){window.position.set(0,1.25,1.5);scene.add(window)}
++ function sample(){
++   renderer.render(scene,c)
++   const pixels=new Uint8Array(gl.drawingBufferWidth*gl.drawingBufferHeight*4)
++   gl.readPixels(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
++   return pixels
++ }
++ try{
++   // All released models currently qualify only at level zero.
++   const full=sample(),automatic=sample()
++   let max=0
++   for(let i=0;i<full.length;i++)if(i%4!==3)max=Math.max(max,Math.abs(full[i]-automatic[i]))
++   return {view,level:0,max,error:gl.getError(),pixels:full.length/4}
++ }finally{window?.removeFromParent();window?.geometry.dispose();window?.material.dispose()}
++}
++
++export function stress(renderer:T.WebGLRenderer,lighting:T.Scene,tickets:Ticket[],view:string,fraction:number){
++ const scene=new T.Scene(),c=camera(view)
++ scene.environment=lighting.environment;scene.background=lighting.background
++ for(const light of lighting.children)if(light instanceof T.Light)scene.add(light.clone())
++ const pieces=tickets.flatMap(ticket=>{
++   const [dx,z]=ticket.b.key==='stand'?[.65,-.8]:ticket.b.key==='mirror'?[1.5,-2]:[1.5,0]
++   return [-dx,dx].map(x=>({ticket,x,z}))
++ })
++ const batch=roomBatch(pieces,fraction,c.position),info=renderer.info,auto=info.autoReset
++ const gl=renderer.getContext() as WebGL2RenderingContext,storage=gl.texStorage2D,upload=gl.texImage2D
++ const allocations=new Map<WebGLTexture,number[]>()
++ gl.texStorage2D=function(target,levels,format,w,h){
++   if(target===gl.TEXTURE_2D)allocations.set(gl.getParameter(gl.TEXTURE_BINDING_2D),[levels,format,w,h])
++   return storage.call(gl,target,levels,format,w,h)
++ }
++ // Three uses texImage2D for render-target colour, texStorage2D for depth.
++ gl.texImage2D=new Proxy(upload,{apply(fn,context,args){
++   const [target,level,format,w,h]=args
++   if(target===gl.TEXTURE_2D&&level===0&&args.length>=9)allocations.set(gl.getParameter(gl.TEXTURE_BINDING_2D),[1,format,w,h])
++   return Reflect.apply(fn,context,args)
++ }})
++ const previous=renderer.getRenderTarget()
++ try{
++   info.autoReset=false
++   const target=batch.panes[0].target
++   if(batch.panes.some(p=>p.target!==target))throw Error('Unpooled mirror')
++   renderer.setRenderTarget(target)
++   const attachment=(slot:number)=>gl.getFramebufferAttachmentParameter(gl.FRAMEBUFFER,slot,gl.FRAMEBUFFER_ATTACHMENT_OBJECT_NAME) as WebGLTexture
++   const colour=attachment(gl.COLOR_ATTACHMENT0),depth=attachment(gl.DEPTH_ATTACHMENT)
++   const gpu={colour:allocations.get(colour),depth:allocations.get(depth),distinct:colour!==depth&&gl.isTexture(colour)&&gl.isTexture(depth),
++     complete:gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE,samples:gl.getParameter(gl.SAMPLES)}
++   renderer.setRenderTarget(previous)
++   const draw=()=>{
++     const {calls,triangles}=info.render
++     renderer.clearDepth();renderer.render(scene,c)
++     return {calls:info.render.calls-calls,triangles:info.render.triangles-triangles}
++   }
++   const empty=draw(),rows=[]
++   scene.add(batch.root)
++   let calls=0,triangles=0
++   for(const count of [4,8,16])for(let i=0;i<count;i++){
++     const pass=draw();rows.push({count,...pass});calls+=pass.calls-empty.calls;triangles+=pass.triangles-empty.triangles
++   }
++   const image=renderer.domElement.toDataURL('image/jpeg',.95)
++   return {gpu,empty,rows,calls,triangles,image,error:gl.getError(),pieces:pieces.length*rows.length}
++ }finally{
++   gl.texStorage2D=storage;gl.texImage2D=upload;renderer.setRenderTarget(previous);info.autoReset=auto;batch.dispose()
++ }
++}
+diff --git a/tools/things/beds-and-bedroom-furniture/batch.test.mjs b/tools/things/beds-and-bedroom-furniture/batch.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..82227c97ba3e6f60b716288b484ca7006ba9b379
+--- /dev/null
++++ b/tools/things/beds-and-bedroom-furniture/batch.test.mjs
+@@ -0,0 +1,25 @@
++import {test} from 'node:test'
++import assert from 'node:assert/strict'
++import {readFileSync} from 'node:fs'
++import {Vector3} from 'three'
++import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
++import {roomBatch} from '../../../src/things/beds-and-bedroom-furniture/batch.ts'
++
++test('all six L0 assemblies plus both clipped reflections fit the combined submission budget',async()=>{
++ const pieces=[]
++ for(const [key,dx,z] of [['bunk',1.5,0],['mirror',1.5,-2],['stand',.65,-.8]]){
++   const path='public/assets/things/beds-and-bedroom-furniture/'+key+'/'
++   const b=JSON.parse(readFileSync(path+'bed.json'))
++   const {scene}=await new GLTFLoader().parseAsync(Uint8Array.from(readFileSync(path+'standard-l0.glb')).buffer,'')
++   const parts=new Map(Object.keys(b.shapes).map(id=>[id,scene.getObjectByName('part__'+id+'__'+id+'__l0')]))
++   for(const x of [-dx,dx])pieces.push({ticket:{model:{parts,scene},b},x,z})
++ }
++ for(const eye of [new Vector3(.46,2.27,6.1),new Vector3(3,2.4,4)])for(const f of [1,0,.5]){
++   const batch=roomBatch(pieces,f,eye)
++   assert.equal(batch.panes.length,2);assert.equal(batch.panes[0].target,batch.panes[1].target)
++   const calls=batch.root.children.length*28,triangles=batch.root.children.reduce((sum,m)=>sum+m.geometry.index.count/3,0)*28
++   console.log({eye:eye.x,f,calls,triangles})
++   assert(batch.root.children.every(m=>m.geometry.index.count>0));assert(calls<=288&&triangles<=264000)
++   batch.dispose()
++ }
++})
+diff --git a/tools/things/beds-and-bedroom-furniture/check.mjs b/tools/things/beds-and-bedroom-furniture/check.mjs
+index 46b305739da7e651cb8ad3d0f2bbc74774bb7486..e8753a4c33616fc2f45c3253f785196553416200 100644
+--- a/tools/things/beds-and-bedroom-furniture/check.mjs
++++ b/tools/things/beds-and-bedroom-furniture/check.mjs
+@@ -4,8 +4,12 @@ import {resolve,sep} from 'node:path'
+ import {execFileSync} from 'node:child_process'
+ import assert from 'node:assert/strict'
+ const n=Number(process.argv[process.argv.indexOf('--case')+1]),out=resolve(process.argv[process.argv.indexOf('--out')+1])
+-assert([1,2,3,4,5,6].includes(n)&&!existsSync(out)&&out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
++assert([1,2,3,4,5,6,7,8,9].includes(n)&&!existsSync(out)&&out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
+ mkdirSync(out,{recursive:true})
++if(n===7){
++ for(const file of ['tools/world/findings/spec-bedrooms-generator/audit.mjs','tools/world/findings/spec-beds-and-bedroom-furniture/probe.mjs','tools/things/beds-and-bedroom-furniture/supply.test.mjs'])
++   execFileSync(process.execPath,[file],{stdio:'inherit',env:{...process.env,BEDROOM_OUT:out}})
++}
+ if(n===2)execFileSync(process.execPath,['tools/world/findings/spec-beds-and-bedroom-furniture/probe.mjs'],{stdio:'inherit'})
+ let failed
+ const launch=chromium.launch.bind(chromium)
+@@ -21,7 +25,7 @@ chromium.launch=async opts=>{
+  }
+  browser.close=async()=>{
+    try{
+-     if(existsSync(out+'/baseline.json'))await (await (n>3?import('./storage-trials.mjs'):import('./trials.mjs'))).run(page,n,out)
++     if(existsSync(out+'/baseline.json'))await (await (n>6?import('./coverage.mjs'):n>3?import('./storage-trials.mjs'):import('./trials.mjs'))).run(page,n,out)
+    }catch(e){failed=e}finally{await close()}
+  }
+  return browser
+diff --git a/tools/things/beds-and-bedroom-furniture/coverage.mjs b/tools/things/beds-and-bedroom-furniture/coverage.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..d2a7e9663e769183acc01610f75dcd828515d866
+--- /dev/null
++++ b/tools/things/beds-and-bedroom-furniture/coverage.mjs
+@@ -0,0 +1,45 @@
++import assert from 'node:assert/strict'
++import {writeFileSync} from 'node:fs'
++import {variants,cases} from '../../../src/things/beds-and-bedroom-furniture/index.ts'
++
++export async function run(page,n,out){
++ const save=(name,data)=>writeFileSync(out+'/'+name+'.json',JSON.stringify(data,null,2))
++ const image=(name,data)=>writeFileSync(out+'/'+name+'.jpg',Buffer.from(data.split(',')[1],'base64'))
++ const call=(key,...args)=>page.evaluate(([k,args])=>window.bedroomFurnitureQA[k](...args),[key,args])
++ const audit=await call('audit');save('providers',audit)
++ assert.equal(audit.published,0)
++ await call('fixture','king');await call('advanceTo',100)
++ for(const view of ['normal','wide','close'])image('king-'+view,(await call('capture',view)).image)
++ if(n===7){
++   const models={}
++   for(const key of [...variants,...cases])models[key]=await call('fixture',key)
++   save('catalogue',models)
++ }
++ if(n===8){
++   const results=[]
++   for(const key of [...variants,...cases])for(const wear of ['clean','worn']){
++     const {places}=await call('fixture',key,wear==='clean'?1:0)
++     await call('wear',wear);await call('advanceTo',100)
++     if(key==='mirror'){assert(await call('request','P','left'));await call('advanceTo',750)}
++     const pairs=[]
++     for(const view of ['normal','wide','window'])pairs.push(await call('compare',view))
++     image(key+'-'+wear,(await call('capture','wide')).image)
++     for(let i=0;i<81;i+=9)pairs.push(...await page.evaluate(i=>Array.from({length:9},(_,j)=>window.bedroomFurnitureQA.compare('flight'+(i+j))),i))
++     const max=Math.max(...pairs.map(p=>p.max));console.log(key,wear,max)
++     results.push({key,wear,places,pairs});save('pairs',results)
++     assert(pairs.every(p=>p.max<=2&&!p.error&&p.pixels===960*540))
++   }
++   assert.equal(results.flatMap(r=>r.pairs).length,5040)
++ }
++ if(n===9){
++   for(const view of ['normal','wide'])for(const f of [1,0,.5]){
++     const {image:jpeg,...r}=await call('stress',view,f)
++     image(view+f,jpeg);save(view+f,r);console.log(view,f,r.calls,r.triangles,r.gpu)
++     assert.equal(r.pieces,168);assert(r.calls>0&&r.calls<=288&&r.triangles>0&&r.triangles<=264000)
++     assert.deepEqual(r.gpu,{colour:[1,32856,1024,1024],depth:[1,36012,1024,1024],complete:true,distinct:true,samples:0})
++     assert.equal(r.error,0)
++   }
++   const held=await call('withheld');assert(held.intact&&held.stats.tickets===1);save('withheld',held)
++ }
++ await call('dispose');assert.equal((await call('stats')).tickets,0)
++}
+diff --git a/tools/things/beds-and-bedroom-furniture/supply.test.mjs b/tools/things/beds-and-bedroom-furniture/supply.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..69180324be9acd166ef502f29a4ce498d9247310
+--- /dev/null
++++ b/tools/things/beds-and-bedroom-furniture/supply.test.mjs
+@@ -0,0 +1,76 @@
++import {test} from 'node:test'
++import assert from 'node:assert/strict'
++import {readFileSync,writeFileSync} from 'node:fs'
++import {catalogue,variants,cases,recipe,origin,room,family} from '../../../src/things/beds-and-bedroom-furniture/index.ts'
++import {survey,finish,choose} from '../../../src/things/beds-and-bedroom-furniture/supply.ts'
++import {cabinet,empty,surface} from '../../../src/things/beds-and-bedroom-furniture/storage.ts'
++import {furniture} from '../../../src/things/furniture-asset-contract/index.ts'
++import {DamageModel} from '../../../src/things/damage-model/model.ts'
++import {createInventory,itemId} from '../../../src/things/inventory-and-ownership/index.ts'
++const stock=new Map([...variants,...cases].map(k=>[k,JSON.parse(readFileSync('public/assets/things/beds-and-bedroom-furniture/'+k+'/bed.json'))]))
++const cities=['Waterloo','Kitchener']
++function assignment(city,model,unit,beneficiaries,supplier='probe'){
++ return {city,model,unit,room:'bedroom',type:supplier==='probe'?'private':'residence',level:1,key:[city,unit,model,...beneficiaries].join('-'),owner:unit,
++   beneficiaries,supplier,source:supplier==='probe'?'required':'verified',loaded:false}
++}
++function world(){
++ const inventory=createInventory(),damage=new DamageModel(),api=furniture(new AbortController().signal,{inventory,damage})
++ return {inventory,api}
++}
++test('both cities, allocations, rights, detached bindings and consumer payloads',()=>{
++ const rows=cities.flatMap(city=>catalogue.map((model,i)=>assignment(city,model,'unit'+i,stock.get(model).places.map((_,j)=>'tenant'+j))))
++ const plans=survey(rows,stock)
++ assert.equal(plans.admitted,28);assert.equal(plans.accepted.flatMap(a=>a.rest).length,38)
++ for(const owner of ['P','R2'])for(const key of ['captain','dresser'])rows.push(assignment(cities[0],key,'shared',[owner],'Renison'))
++ for(const model of ['double','dresser'])rows.push(assignment(cities[1],model,'single',['P'],'Conestoga'))
++ const audit=survey(rows,stock)
++ assert.deepEqual(audit,survey(rows.reverse(),stock));assert.equal(audit.admitted,34);assert.equal(audit.rejected.length,0)
++ assert.equal(audit.accepted.filter(p=>p.assignment.supplier==='Conestoga').flatMap(p=>p.rest).filter(p=>p.beneficiary).length,1)
++ const rights=audit.accepted.filter(p=>p.assignment.supplier==='Renison').flatMap(p=>p.contents.map(c=>c.beneficiary))
++ assert.deepEqual(new Set(rights),new Set(['P','R2']))
++ for(const {assignment:a,rest,retail,contents} of audit.accepted){
++   const {inventory,api}=world(),b=stock.get(a.model)
++   assert.equal(retail.cents,b.dollars*100);assert.equal(rest.length,b.places.length)
++   const {asset,data}=recipe(b),r=api.define(asset,data)
++   assert(r.ok,JSON.stringify(r.errors))
++   const placement={provider:family,key:a.key,revision:1,owner:a.owner,permitted:a.beneficiaries,
++     place:{city:a.city,level:a.level,room:a.room,anchor:'floor',support:'floor',xyz:[0,0,0],q:[0,0,0,1]}}
++   for(const p of rest)assert(api.fit(r.definition,origin(),room(b,{},[p.id])).ok)
++   if(contents.length){
++     const provider={placement,room:()=>room(b),issue:()=>true,clear:()=>true}
++     const c=cabinet(api,inventory,b,empty(),a.key,(actor,part)=>contents.some(v=>v.id===part&&v.beneficiary===actor),undefined,undefined,provider)
++     assert(!c.request('stranger',contents[0].id));assert(c.request(a.beneficiaries[0],contents[0].id));c.release()
++   }else{
++     const binding=api.bind(r.definition,placement,{room:()=>room(b),ready:()=>true,clear:()=>true,dismount:()=>{}})
++     assert.equal(inventory.get(binding.id).place.city,a.city);binding.release()
++   }
++   api.clear()
++ }
++ assert.throws(()=>survey([rows[0],rows[0]],stock));assert.equal(survey(rows,new Map()).rejected.length,34)
++ if(process.env.BEDROOM_OUT)writeFileSync(process.env.BEDROOM_OUT+'/manifest.json',JSON.stringify({audit,external:[{unit:'single',supplier:'Conestoga',role:'closet rack',owner:'P'}]},null,2))
++})
++test('choice edges, all single finishes, no fallback on empty',()=>{
++ const set=new Set(),values=[0,.25,.5,.75]
++ for(const a of values)for(const b of values)for(const c of values)for(const d of values)set.add(JSON.stringify(finish(a,b,c,d)))
++ assert.equal(set.size,256)
++ for(const d of [...values,1-Number.EPSILON]){
++   assert.equal(choose([0,1,2,3],d),Math.floor(d*4));assert.equal(choose([2],d),2);assert.equal(choose([],d),undefined)
++ }
++ assert.throws(()=>choose([1],1))
++})
++test('authorized stand relocation preserves title, child and clock patch on reload',()=>{
++ const {inventory:i,api}=world(),b=stock.get('stand'),s=cabinet(api,i,b,empty()),root=s.handle.id
++ const id=itemId('teal','shirt'),actor='P',slot='drawer0'
++ i.register('teal',1,{units:[{key:'shirt',owner:actor,def:{kind:'garment',size:[300,250,60],mass:350},place:{actor,slot:'right'}}]})
++ function commit(serial,change){
++   const q={producer:family,serial,actor,minute:720,expected:{},changes:[change]},p=i.preview(q)
++   assert.equal(p.status,'valid',JSON.stringify(p));assert.equal(i.commit({...q,expected:p.expected}).status,'committed')
++ }
++ commit(1,{kind:'stow',id,place:{parent:root,slot,position:'0'}})
++ const place={...i.get(root).place,city:'Kitchener',room:'moved',xyz:[3,0,2]}
++ commit(2,{kind:'move',id:root,place})
++ const r=createInventory(i.save())
++ assert.deepEqual(r.get(root).place,place);assert.equal(r.get(root).owner,'household');assert.deepEqual(r.contents(root).map(x=>x.id),[id])
++ assert.deepEqual(surface(b.key,[200]).clock,[90,70]);assert.equal(r.get(id).owner,actor)
++ s.release();api.clear()
++})

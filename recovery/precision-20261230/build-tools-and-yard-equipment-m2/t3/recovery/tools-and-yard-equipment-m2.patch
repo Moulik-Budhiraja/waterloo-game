@@ -1,0 +1,1023 @@
+diff --git a/public/assets/things/tools-and-yard-equipment/work-fixture.glb b/public/assets/things/tools-and-yard-equipment/work-fixture.glb
+new file mode 100644
+index 0000000000000000000000000000000000000000..460fb3d6e7a7f8fc2afddacd77ab92f04552c48a
+GIT binary patch
+literal 16008
+zcmeHMON<;>6@9Utge1gHj1vMlFfJz{kj|t&UDef-`NW^t9{(nZtq93jqGwz)Ze^z1
+z>F$Y%tckLOAP7<xEFytKQ1~nYNGu|GJ`w@J!jWJV#15p00G8MxHb~ri>)q;G{~CD#
+zBRnlvpT6(Bd(XS~)qAhX3yWuuY*R{oZBnV<?p5menVHj9j8?xN42-cW#zN2udaXgX
+zXN(yqF7~>eZhvF}x{MrL3_2Hr-pKS5Gb1m#qt0mEF>1z3L9gHLc7SY;n#M}a=+A)z
+zW6ad3Z;YM0Vsu(dU^C88Tg~WnF9g_N)~uRcb87XPTk~p-nqO<4UpYT)zhW!}{fp#G
+zdzcL_KoGWDKn*?5xB3GVE*kBqaiIsJ6D>~EvKX{p0wqI_^{DAmt2Y-ciY7N|>UX-A
+zXIq^YM58xs?6zgEM$~Y*wJ00>VFM(7sGvEtcY7~fY6o+HfjL=f4T4^~wHPM!LU(y~
+zF*wt{0Qndj^p=CD7iOqtT$=5j3I-6dJ@;I9dEsIwfDAx&XIuT?P<OH0JJOn?8lN*q
+zeUttyt7)4}yIHGZu~3l?z^<U=J&qOGM%@)0TfW|?a$8AsIHR_bVm;Hhl4N}cZY9al
+z%CMzG<BGMF1k*~or3AwYzoqm>JJ0`^YT9-B7wPa2ohtN>*K04e2W{NW@x;*@40`R^
+z<pKV@Vmvc*X8P>(%xOAGoSu2^)Pa-6n6*+f+MNsSIpn};fp=ISt(?bAD|xnnWK;_R
+z2Mi8UmqFkNF$`kGf<!w?wFq$D;0O&F0ZtXe2zD&Oa0jRs0uCY^!ZKxySgM>@jNy`9
+zErtarxG0F78>Ai!A{W_;VMIZ!SVdxEapPh1vRE+$)HWK4mpc+K7J?VDiXq@E8HMn3
+zLp0(c!lkET1W|K4R`b}*_2UubVo@!QEy`}^m%Ryb&ex3A9NeM(ZZEvCXP4*agWmJ)
+z;4<CJbKRv&-A>RMoPGHcJYu+(4Y$Tzcew)(Gd7&&ms(%N2aQqNY0_Wab6nTAnhiMS
+zn%dU1Ot<Nnjsvz74+Jc=;rZs=;~9-LvzBFsJ_C|tJpc3|hYt5rHjKVZc2Rejv+3?I
+z!}X{gNPzBs=FowY2cApCCvJY)d^pH++Dxk+J{{B@+j1PQ;bPvrM)<_wc|PRLBwLCo
+z6PM)%GnclPqz)>Y9{aH3D7`3kFpbmQhpDq1SU-z%N3rsAXVHxkPC3)I!a3*rW}|5~
+zEKFT9OsC^EJiFn0__Sr(`U%YU>bBQ#+<4|fA5GV_o1SZV^>EIaRwHb%ZP#*|p5>Qh
+z4i=B}(1)2r;YFE)#H726%niHeOgdOv(hi34<-Ka!uFg`!hEbb%Uz*xvHtMeF`ld&T
+zOYmZeOFN+%mo%58&4L+Krn@L_xWkq8=bO#8>){#&3zG}WlnrCF^xSAzuI;)F2iGlI
+z-+pGp_I<}QJvr_SC$vUo^eNPxxyr=rRoK5|ktwUU70v)yAeyFSc^2j(H8142Q;qsQ
+z*=)T_Rv6S>IPT0PCZ0F0cZTHu-aIFX`3qa=xJ%ZTVZCt~Y=#qEE{w^&cvxHLKzD8i
+zqp%X0OIExRh5bubEV)f)&Q{aba~MYp(-=-Ba6c#K^>CaSjp4|%`V=X*OV+HiT@sIH
+zRo5)b54WL)XTh<mj<;#nwg-zg{#gy*huzAl$3~rULFLZqQaI?%E?6L8cqo%+OFCE1
+zzB~v{2AzcgyncpN7Pw%TnV+Y(<ao+x^%n4jxl?a?aDs(5t8^|c?@P|A_HMwSWMDWo
+z#6vp;p_?A)l)b$=9&aiNPxZDua}(WdR4Rkpu9xUuq#d@sM0dZAD{n>dsqT(R3s}YO
+zP9nHtn~C5>+EdfTvFS`+F?hPWyBY22?mldul{1&>UWe7^M!GwA^Hi-{I=Yvf@teBY
+z;O0yeZd2Xi$aN#BbKUxlq|Wv2O{6Y$zj|<Ns-F2&_l9{xnfJ{bn)AMsp7YUytru&t
+zLi=z)gqH;)KiH?#!RgcL^<OTp!+&wocL9d~0gX6icoO_DCy6;0+H>)pAMBsNcKnxv
+zCxyKXlLpOCV)jpZ1ShiNxWm6!H?qIE9lukYDcKt0SG6tTR^jN_(p$1W|1RVd#bRAm
+zIFX)P)DCsKx&{8-sqR;wQ1`&~9(6Z}__*2y*IjD6x>en)_P}+I`k1;+?N;}}^*(in
+zx=Vdh?S$)2wM`xTN-)mKC4TX5XUP8Aw|@Gh#IINe+3{Oq<e?wrN^I^}ff)~T9^yz0
+zoU4K#Veq+%cI`jH;Fqx06JhX6*xd2&eG&`)Rf&cFRf&b3Rf!*ZZ{qu?2YpM7I?#^3
+zB}Uz7N8b_ykL>7MV$93Q#@8pXPaZ}-axhLF##qR~?>vnCk%K<+FxCh;s3i~M7=)ip
+z3>sF2o=gln$gangi81f!hwGb#g&(Rla!{kR3q4eKtu2PdxM&U_2YpC8&H=Qet~`w6
+z5q&eUs1eN*p=X>i#3roAl8Jw`=L)SG%fC4~De(GV|9F<{$HsO}3Hv1e#<_;=l7s!x
+zj$Fx+cEGfEAV*^0)4GKIB!=H)M}HDSf3l<R9E|$8?}p&43;!FEBlK)Y4#v>q+K?P+
+zM}5dae-guQvZFtVas0?<f3W}1Z()zs0=di)eqwcz9HAjrBgql^WA)18uvXT{dZZo4
+ziTzn4bEF;Gh{GD0BkiJIlzZk#yTCN3m?Qke>MqA6^u*?X<cM*_=0k#$IXCh+JZ9F&
+znx!4uXfCiu=14o&05y)NQ|dT;j;h1(IiM!t^Q7|O<0>0IPpBGvzMvj~&we!mpX0=w
+zB#uq3kC6Q^S!#fl+NU0d>%(vc*rpy*kHYm)I0x)dpI48;^)Wa#+@`*$9*67Wa5lI@
+zjVcqaCY&YiQkHVy>cBbTZdF$vTs=4`>{1QYgliK{8TYC&H38QNICtz;<LW86J_RR>
+zJ!(oFg6knTU)-+_sv~ecqCTY_P*1C4a6P6ztv;is)d{$sP<z#b>ZCdi*VF2=>T_yF
+z8E`e=OmpW4Z_%E<I(TEXyL)?t-+uE~SFb<&?gZKpW1Zf9^YA!e+KUlG+xV|Xem3!?
+z<}U~%2min)?Z1ez?YsZ@;RKvJ$2k`Cjbb52|CiUlhq115EYK6hLX5GV`Q~?EFZhsr
+z|Kx!`uU+iELiNwX?|$R@S}+}Q^6>9({ny%C4~CpP{LiUv>+k%1g<|F5zwEtZ{SQA6
+zIobFYm>Jt)M%)TB;dYt{I0LZqJ0VZ+U%N)R$L|76W7nKAJPthOBr(TAdoF(e+Q|tW
+z3p8b7=pWh3Fvem|60d4MXwSqrm%=}O21tH$JANnI_<1D8p?V6g{$0q~kgXw(VkP`Z
+zW{Oi3i~UsLY;ctM`FUE~Uz~Vty#Ui1tT|<P68tbHi8&V9bMf_O{Ylo7gC~W(43h@U
+zPvUi9&%~T3QE#0)uFa5<!6~W*`>Ddw+{{?If1w`c6vf&MXM>f9bpY<aXiZ3BUQf_o
+zhQ|dbiF4N+)Pwy{1N;-~PbNklbILHbGbf2xwI8%+V$M^>+=y~mz$vPi?q6w*DvG6J
+z+?+qU&QQl_Z_2|^?}$@|q5bCm70&U(xytiUe-G~pxOWn5a;}CL&WUS$k7Z!$ukB?R
+z-t&a<fS<%0s7l*&vE%foSVIn;6817o8Z<wNH-tS0a~?To$!~7Q?_?Y2J;tH@39kNK
+z$e~<GM!G-8mMpfh4*rgDSWn`+kQ3>_^_!Uzf9S4}{qV-#35nnP-M7h(-x4Da{UBH3
+znUDTtpdEcn44gH=k1+Toto=tA{1VoBA`E^B&wSL{FR|dSNi6)YNi6iNNj%>9@mpH|
+zn#8C>>qmZsQ8(Jrx5Stiw4-l{F)#3pM$d+M82QM-IC&UjAqT(nF!o0d`pCmrBjli#
+zJd9%yeljs=AiLI+i9rY1^|&%I))ZrLeY3FeL$yW@YLs@Nhw6?Tv`M=d7tI0Wpbu%s
+zIe>Q5m4|UWqHiX~ya)}M7-ExMk0ld}_cXEhdE#A8>>ZwX4-|WE2k&|4nFakxj<k#S
+zRX5+Q!oAG-;QcbM7I@z?C$BD&Bl9o$k|XOP`FR}H${JaZw1Xeo7dR$!q#fFb!!em7
+z?GS@FtdTj=E-*a@Ge`LOzj(L$<<}3=_~AKxtpL-#sX1kM0{k#1i8&V9bMZSzTlh|a
+z^yJ`4VK2j^LGzP%UDz{mIG^zvorUz-g?|qj8JsEE8e%>}aew|TnQV(VI%bT+I&=)?
+P7IKR8u%9ZN4UY03&Snz}
+
+literal 0
+HcmV?d00001
+
+diff --git a/src/things/tools-and-yard-equipment/custody.ts b/src/things/tools-and-yard-equipment/custody.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..5379d30cd28783e2d8eed61b87e7f9b9b44269f0
+--- /dev/null
++++ b/src/things/tools-and-yard-equipment/custody.ts
+@@ -0,0 +1,48 @@
++import {bin,createInventory,itemId,type Inventory,type Change,type Place,type Request,type Batch} from '../inventory-and-ownership/index.ts'
++import {allowed} from '../inventory-and-ownership/rights.ts'
++const source='tools-and-yard-equipment',id=(key:string)=>itemId(source,key)
++const floor=(z:number):Place=>({city:'Kitchener',level:0,room:'garage',anchor:'slab',support:'floor',xyz:[0,0,z],q:[0,0,0,1]})
++export function transaction(inv:Inventory,actor:string,change:Change,minute:number){
++  const q:Request={actor,minute,changes:[change],producer:source,serial:inv.serial(source),expected:{}}
++  const view=inv.get(change.id)
++  if(!view)return
++  const chain=change.kind==='revoke'?[view.id]:change.kind==='take'?view.path:[view.id,...view.path]
++  if(!chain.every(k=>allowed(inv.get(k)!,actor,'move',minute)))return
++  const p=inv.preview(q)
++  if(p.status==='valid')return {...q,expected:p.expected}
++}
++// The isolated rack and loading stand use the same authority and revision path as a placed unit.
++export function station(parcel=40000){
++  let inventory=createInventory(),pending:Request|undefined,last:Request|undefined
++  const units:Batch['units']=[
++    {key:'rack',owner:'G',place:floor(-1.08),def:{kind:'rack',size:[920,940,460],mass:10500,bins:{low:bin([840,360,420],20000,16)}}},
++    {key:'tub',owner:'G',place:{parent:id('rack'),slot:'low',position:'0'},def:{kind:'tub',size:[560,280,390],mass:1400,hands:2,bins:{main:bin([500,240,330],12000,16)}}},
++    {key:'drill',owner:'R',place:{parent:id('tub'),slot:'main',position:'0'},def:{kind:'tool',size:[240,220,85],mass:1800,hands:2}},
++    {key:'barrow',owner:'G',place:floor(-3),def:{kind:'tool',size:[640,660,1380],mass:12500,hands:2,bins:{tray:bin([500,250,700],40000,4)}}},
++    {key:'parcel',owner:'G',place:floor(-4),def:{kind:'parcel',size:[480,230,650],mass:parcel,hands:2}}
++  ]
++  inventory.register(source,1,{units:units.map(u=>({...u,permitted:['P']}))})
++  const get=(key:string)=>inventory.get(id(key))!
++  function reserve(action:string){
++    const tub=get('tub'),drill=get('drill')
++    const changes:Record<string,Change>={
++      tub:{kind:'hold',id:tub.id},place:{kind:'drop',id:tub.id,place:floor(-.55)},
++      drill:{kind:'hold',id:drill.id},take:{kind:'take',case:'tool',location:'garage',id:drill.id,place:{actor:'P',slot:'right'}},
++      load:{kind:'stow',id:id('parcel'),place:{parent:id('barrow'),slot:'tray',position:'0'}},
++      empty:{kind:'move',id:id('parcel'),place:floor(-5)}
++    }
++    if((action==='drill'||action==='take')&&tub.path.length||action==='place'&&tub.holder!=='P')return false
++    pending=transaction(inventory,'P',changes[action],1050)
++    return !!pending
++  }
++  function commit(action:string){
++    if(action==='work'||action==='deploy')return true
++    if(!pending||inventory.commit(pending).status!=='committed')return false
++    last=pending;pending=undefined;return true
++  }
++  return {reserve,commit,revoke(){const q=transaction(inventory,'R',{kind:'revoke',id:id('drill'),recipient:'P'},1050);if(q)inventory.commit(q)},
++    replay(){if(last)return inventory.commit(last).status},save:()=>inventory.save(),reload(data:ReturnType<Inventory['save']>){inventory=createInventory(data);pending=undefined},
++    read(){const tub=get('tub'),drill=get('drill');return {rack:get('rack').gross,tub:tub.gross,grip:tub.grip,stored:!!tub.path.length,
++      // A nested child inherits its container's holder but does not occupy another hand.
++      drill:drill.path.length?null:drill.holder,nested:drill.path.includes(tub.id),owner:drill.owner,thefts:drill.thefts?.length??0,barrow:get('barrow').gross,serial:inventory.serial(source)}}}
++}
+diff --git a/src/things/tools-and-yard-equipment/index.ts b/src/things/tools-and-yard-equipment/index.ts
+index c37dea6f8959920635b6fc31d8541012ef485a27..34ab39b6a07b99898effcde53ff151948e94bbfd 100644
+--- a/src/things/tools-and-yard-equipment/index.ts
++++ b/src/things/tools-and-yard-equipment/index.ts
+@@ -104,7 +104,7 @@ export async function prepare(model:string,signal:AbortSignal,materials:ReturnTy
+           if(key==='bar')matrix.set(1,0,0,0,0,1+.18*t/.485,0,-.365*.18*t/.485,0,1.066*t/.485,1,-.365*1.066*t/.485,0,0,0,1)
+           if(key==='left'||key==='right')matrix.makeTranslation(0,.18*t,1.081*t)
+         }
+-        if(model==='barrow'&&key!=='wheel')rotate('X',-.322*t,new Vector3(0,.154,-.536))
++        if(model==='barrow'&&key!=='wheel')rotate('X',-Math.PI/4*t,new Vector3(0,.154,-.536))
+         node.traverse(o=>{
+           if(!(o instanceof Mesh))return
+           const g=o.geometry.clone().applyMatrix4(matrix)
+diff --git a/src/things/tools-and-yard-equipment/preview.ts b/src/things/tools-and-yard-equipment/preview.ts
+index f355e6cb899cb8dae0600b5690e3d7540ace4468..a1ab6a401ce174ae89fec3d2aab0b366078a6382 100644
+--- a/src/things/tools-and-yard-equipment/preview.ts
++++ b/src/things/tools-and-yard-equipment/preview.ts
+@@ -9,23 +9,24 @@ import {HomeStorage} from '../storage-and-shelving-home/index.ts'
+ import {openMaterials} from '../material-library/index.ts'
+ import {owner,root,plan,prepare,roomFor,store,rackRoom,type Conditions} from './index.ts'
+ 
+-type Fixture=Conditions&{model:string,storage?:boolean,bench?:boolean,accent?:number,wear?:number}
++import {workingStage,type Trial} from './stage.ts'
++type Fixture=Conditions&Trial&{work?:boolean,bench?:boolean,accent?:number,wear?:number}
+ type View={renderer:T.WebGLRenderer,chase:{camera:T.PerspectiveCamera},scene:T.Scene}
+ export function preview(ctx:Context){
+   const world=()=> (window as unknown as {walk:View}).walk
+   let generation=0,controller=new AbortController(),time=0
+   let active:ReturnType<typeof stage>|undefined,materials:ReturnType<typeof openMaterials>|undefined
+-  let fixtureRoot:T.Group|undefined,bench:T.Group|undefined
++  let fixtureRoot:T.Group|undefined,bench:T.Group|undefined,props:T.Group|undefined
+   const storageAssets=new Map<string,Awaited<ReturnType<typeof loadLevel>>>()
+   let storage:ReturnType<typeof HomeStorage>|undefined
+   const loader=new GLTFLoader()
+   function reset(){generation++;controller.abort();active?.release();active=undefined;time=0}
+   function dispose(){
+     reset()
+-    for(const group of [fixtureRoot,bench])group?.traverse(o=>{
++    for(const group of [fixtureRoot,bench,props])group?.traverse(o=>{
+       if(o instanceof T.Mesh){o.geometry.dispose();for(const m of [o.material].flat())m.dispose()}
+     })
+-    fixtureRoot=bench=undefined
++    fixtureRoot=bench=props=undefined
+     for(const entry of storageAssets.values())entry.release()
+     storageAssets.clear();storage?.dispose();storage=undefined
+     materials?.release();materials=undefined
+@@ -65,6 +66,7 @@ export function preview(ctx:Context){
+     if(options.bench&&bench){const b=bench.clone();b.position.set(-1.7,0,-2);scene.add(b)}
+     const pane=group.getObjectByName('pane') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
+     pane.material=pane.material.clone();pane.material.transparent=true;pane.material.opacity=.24
++    const trial=options.work?workingStage(ticket,scene,props!.clone(),ctx.avatar,options,damage,handle.keys,handle.id):undefined
+     let measured=ticket.measured
+     function storageFit(){
+       const rack=c.slot??'deep'
+@@ -79,7 +81,7 @@ export function preview(ctx:Context){
+     }
+     function inspect(){
+       const fit=plan(d,c)
+-      return {time,model:c.model,fit,measured,stored:ticket.measured,cost:ticket.cost,
++      return {trial:trial?.inspect(),time,model:c.model,fit,measured,stored:ticket.measured,cost:ticket.cost,
+         mass:d.data.roles.reduce((s,r)=>s+r.grams,0),dry:d.data.dryGrams,hands:d.data.hands,
+         storage:c.storage?storageFit():undefined,bindings:api.read(handle.id,'P').ok?1:0,
+         collisions:new Set(Object.values(handle.keys)).size,parts:d.asset.parts.length}
+@@ -129,7 +131,8 @@ export function preview(ctx:Context){
+         return renderer.domElement.toDataURL()
+       }finally{renderer.setRenderTarget(old)}
+     }
+-    return {inspect,force,capture,release(){
++    return {trial,inspect,force,capture,release(){
++      trial?.release()
+       for(const material of tubSurfaces)material.dispose()
+       handle.release();api.clear();pane.material.dispose();ticket.release()
+     }}
+@@ -143,6 +146,8 @@ export function preview(ctx:Context){
+     await materials.ready;signal.throwIfAborted()
+     fixtureRoot??=(await loader.loadAsync(root+'fixture.glb')).scene
+     signal.throwIfAborted()
++    if(options.work)props??=(await loader.loadAsync(root+'work-fixture.glb')).scene
++    signal.throwIfAborted()
+     if(options.bench)bench??=(await loader.loadAsync('/assets/campus-bench.glb')).scene
+     signal.throwIfAborted()
+     if(options.storage){
+@@ -167,17 +172,20 @@ export function preview(ctx:Context){
+       return result
+     }catch(e){ticket.release();throw e}
+   }
+-  return {fixture,reset,dispose,ready:()=>!!active,advanceTo(ms:number){if(ms<time)throw Error('Clock reversed');time=ms;return active!.inspect()},
++  return {fixture,reset,dispose,ready:()=>!!active,advanceTo(ms:number){if(ms<time)throw Error('Clock reversed');time=ms;active?.trial?.advance(ms);return active!.inspect()},
++    input:(ms:number,action:string,value?:number)=>{active!.trial!.input(ms,action,value);time=ms},
++    fault:(ms:number,patch:Trial)=>{active!.trial!.fault(ms,patch);time=ms},checkpoint:(ok:boolean)=>active!.trial!.checkpoint(ok),
++    reload:()=>{active!.trial!.reload();time=0},
+     force:(patch:Conditions)=>active!.force(patch),inspect:()=>active!.inspect(),capture:(view:string)=>active!.capture(view)}
+ }
+ 
+ export function frameDetail(cam:T.PerspectiveCamera,mesh:T.Mesh,model:string,storage=false){
+   const b=new T.Box3().setFromObject(mesh,true),centre=b.getCenter(new T.Vector3())
+   const size=b.getSize(new T.Vector3())
+-  if(storage)cam.position.copy(centre).add(new T.Vector3(.135,.145,.67))
++  if(storage)cam.position.copy(centre).add(new T.Vector3(.94,.48,.18))
+   else {
+     const forward=['snow','rider','push','barrow'].includes(model)
+-    const direction=forward?new T.Vector3(.94,.53,-.88):new T.Vector3(.65,.5,1)
++    const direction=forward?new T.Vector3(.94,.53,-.88):new T.Vector3(1.25,.45,-.54)
+     cam.position.copy(centre).addScaledVector(direction,Math.max(.16,size.length()*.81,size.y*1.16))
+   }
+   cam.near=.005;cam.lookAt(centre)
+diff --git a/src/things/tools-and-yard-equipment/runtime.ts b/src/things/tools-and-yard-equipment/runtime.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..7de95e249cdf271517570677856af3c29a3b4b47
+--- /dev/null
++++ b/src/things/tools-and-yard-equipment/runtime.ts
+@@ -0,0 +1,119 @@
++import type {Context} from '../feature-modules/index.ts'
++import type {Inventory} from '../inventory-and-ownership/index.ts'
++import type {InteractionArbitration,Handle,Offer,View} from '../interaction-arbitration/index.ts'
++import type {GripRequest,Grips,Patch,Profile,Sample} from '../held-props-and-grips/index.ts'
++import type {Definition} from '../furniture-asset-contract/index.ts'
++import {Work,rolling,type State,type Facts,type Event,type Pose} from './work.ts'
++import {owner,catalogue} from './index.ts'
++
++export type Saved={units:[string,string,State][]}
++export function accepts(data:unknown):data is Saved{
++  const rows=(data as Saved)?.units
++  return Array.isArray(rows)&&new Set(rows.map(r=>r?.[0])).size===rows.length&&rows.every(r=>{
++    if(!Array.isArray(r)||r.length!==3)return false
++    const [id,model,s]=r,p=s?.pose
++    return typeof id==='string'&&!!id&&catalogue.includes(model)&&p&&[p.x,p.z,p.travel,p.yaw].every(Number.isFinite)&&
++      s.joint>=0&&s.joint<=1&&(s.goal===undefined||s.goal===0||s.goal===1)&&typeof s.loaded==='boolean'&&
++      [s.revision,s.results].every(x=>Number.isSafeInteger(x)&&x>=0)&&!!s.cells&&Object.entries(s.cells).every(([k,v])=>/^-?\d+,-?\d+$/.test(k)&&v===50)
++  })
++}
++export function profile(d:Definition,control=rolling.includes(d.asset.model)):Profile{
++  const m=d.asset.model,points=d.asset.sockets.filter(a=>a.id.startsWith('palm'))
++  if(['drill','chainsaw','blower','trimmer'].includes(m))points.reverse()
++  const patch=(i:number):Patch=>({part:points[i]?.part??points[0].part,point:[...(points[i]??points[0]).center],normal:[0,1,0],tangent:[1,0,0],
++    rotation:[0,0,0,1],shape:control?'bar':'cup',pad:[i?-.03:.03,-.057,-.012],inferred:true})
++  return {kind:d.data.family,variant:owner+'-'+m+(control?'-control':'-hand'),minimum:d.data.hands===2?2:1,
++    mode:control?'stroller':['rake','spade','shovel'].includes(m)?'shovel':'bag',attachment:control?'control':'hand',release:control?'control':'free',
++    centre:[0,-.36,.36],parts:d.asset.parts.map((p):Profile['parts'][number]=>{
++      const shape=p.shapes[0]
++      if(p.shapes.length!==1||shape.type!=='box')throw Error('Expected one authored box for '+p.id)
++      return {part:p.id,centre:[...shape.center],size:[...shape.size]}
++    }),patches:{L:patch(0),R:patch(1)}}
++}
++// A room or yard binds an already issued original, never a second copy. The owner supplies
++// the actual movement sweep, interaction point, receipt writer and current authority.
++export type Site={id:string,definition:Definition,facts:Facts&Required<Pick<Facts,'fit'|'ready'|'commit'>>,
++  offer:(view:View)=>Pick<Offer,'label'|'text'|'space'|'self'|'slot'|'item'>|undefined,
++  operator:()=>string|undefined,project:(pose:Pose,state:State)=>void,place?:()=>boolean,
++  grip?:()=>GripRequest|undefined,sample?:()=>Sample,feedback?:(event:Event)=>void}
++export function runtime(ctx:Context,inventory:Inventory){
++  const controls=ctx.get<InteractionArbitration>('interaction-arbitration'),grips=ctx.get<Grips>('held-props-and-grips')
++  const records=new Map<string,[string,State]>(),listeners=new Set<(id:string,e:Event)=>void>()
++  const entries=new Map<string,{site:Site,work:Work,handle?:Handle,token?:string,generation:number,dispose:()=>void}>()
++  if(accepts(ctx.saved))for(const [id,m,s] of ctx.saved.units)records.set(id,[m,structuredClone(s)])
++  let serial=0,writing=false,previous=false,fraction=0
++  const profiles=new Map<string,()=>void>()
++  function bind(site:Site){
++    const {id,definition:d}=site,model=d.asset.model,old=records.get(id),v=inventory.get(id)
++    if(!v||v.def.kind!==d.data.family||!catalogue.includes(model)||entries.has(id)||old&&old[0]!==model)throw Error('Invalid equipment binding')
++    const p=profile(d)
++    if(!profiles.has(p.variant))profiles.set(p.variant,grips.register(p.variant,1,[p]))
++    const facts={...site.facts,changed(){site.facts.changed?.();ctx.checkpoint()}}
++    const work=new Work(model,facts,old?.[1],e=>{
++      const h=entries.get(id)?.handle
++      if(e.kind==='contact'||e.kind==='finish'||e.kind==='miss'||e.kind==='cancel')h?.report(e.kind,e.reason)
++      if(e.kind==='receipt')h?.report('commit')
++      if(e.kind==='finish'||e.kind==='cancel')entry.handle=undefined
++      const event=Object.freeze({...e,cells:e.cells?.slice()});if(event.cells)Object.freeze(event.cells)
++      writing=true
++      try{for(const fn of listeners)try{fn(id,event)}catch{/* independent observers */}
++        try{site.feedback?.(event)}catch{/* no replay after a failed effect */}
++      }finally{writing=false}
++    })
++    records.set(id,[model,work.state])
++    const entry={site,work,generation:++serial,handle:undefined as Handle|undefined,token:undefined as string|undefined,dispose(){
++      if(entries.get(id)!==entry)return
++      entries.delete(id);work.cancel('unload');if(entry.token)grips.cancel(entry.token);ctx.checkpoint()
++    }}
++    entries.set(id,entry)
++    return {release:entry.dispose,ready:()=>grips.ready(id,1,p.variant),attach(){
++      const q=site.grip?.();if(!q||q.unit!==id||entry.token||entries.get(id)!==entry)return false
++      const result=grips.begin({...q,variant:p.variant,profileRevision:1});if(result.ok)entry.token=q.token;return result.ok
++    },detach(){if(entry.token)grips.cancel(entry.token);entry.token=undefined;work.cancel('detached')}}
++  }
++  function begin(id:string,actor:string,verb='primary'){
++    const r=entries.get(id);if(!r||writing||r.work.busy||r.site.operator()!==actor&&verb==='primary')return false
++    if(r.site.grip&&!r.token&&verb==='primary')return false
++    return r.work.begin(verb)
++  }
++  const unregister=controls.register({id:owner,*query(view){
++    for(const [id,r] of entries){
++      const offer=r.site.offer(view);if(!offer)continue
++      const active=r.site.operator()===view.actor
++      yield {...offer,id,verb:offer.slot==='primary'?'primary':active?'exit':'engage',generation:r.generation,revision:inventory.get(id)?.revision??0,
++        intent:offer.slot==='primary'?'use':'interact',context:{owner,target:id},priority:active?240:160,continuation:active,kind:owner,
++        ...(offer.slot==='primary'?{policy:{duration:.15,on:'crossing' as const,tap:true}}:{})}
++    }
++  },begin(h,o){
++    const r=entries.get(o.id);if(!r)return false
++    if(o.verb==='exit')r.work.cancel('exit')
++    if(!begin(o.id,h.view.actor,o.verb))return false
++    r.handle=h;return 'pending'
++  },release(h){for(const r of entries.values())if(r.handle===h)r.work.release()},
++  cancel(h,reason){for(const r of entries.values())if(r.handle===h){r.handle=undefined;r.work.cancel(reason)}}})
++  function update(dt:number){
++    const ms=Math.floor(dt*1000+fraction);fraction+=dt*1000-ms
++    const c=ctx.controls,place=c.keys.has('KeyT')
++    for(const r of entries.values()){
++      const {work,site}=r,player=site.operator()==='player'
++      if(r.token&&site.sample&&!grips.targets(r.token,site.sample()).ok){grips.cancel(r.token);r.token=undefined;work.cancel('grip')}
++      if(site.grip&&!r.token)work.drive=work.steer=0
++      else if(player){
++        work.drive=c.stickY||Number(c.keys.has('KeyW'))-Number(c.keys.has('KeyS'))
++        work.steer=c.stickX||Number(c.keys.has('KeyD'))-Number(c.keys.has('KeyA'))
++        if(place&&!previous&&!work.busy&&site.place?.())work.begin('place')
++      }else if(!site.operator())work.drive=work.steer=0
++      const before=work.state.pose
++      work.advance(work.time+ms);site.project(work.state.pose,work.state)
++      if(before!==work.state.pose)ctx.checkpoint()
++    }
++    previous=place
++  }
++  ctx.onCleanup(()=>{unregister();for(const e of entries.values())e.dispose();for(const off of profiles.values())off();listeners.clear()})
++  return {update,save:():Saved=>({units:[...records].map(([id,[model,s]])=>[id,model,structuredClone(s)])}),service:{bind,begin,
++    read(id:string){const row=records.get(id);return row&&{model:row[0],state:structuredClone(row[1]),active:entries.get(id)?.site.operator()}},
++    sample(id:string,drive:number,steer:number){const r=entries.get(id);if(!r||writing||![drive,steer].every(Number.isFinite))return false;r.work.drive=drive;r.work.steer=steer;return true},
++    end(id:string,reason?:string){if(writing)return;const w=entries.get(id)?.work;if(reason)w?.cancel(reason);else w?.release()},
++    release(id:string){if(!writing)entries.get(id)?.dispose()},on(fn:(id:string,e:Event)=>void){listeners.add(fn);return ()=>listeners.delete(fn)}
++  }}
++}
+diff --git a/src/things/tools-and-yard-equipment/stage.ts b/src/things/tools-and-yard-equipment/stage.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..05989eaf1b521db7df5c06232256d01b243482bd
+--- /dev/null
++++ b/src/things/tools-and-yard-equipment/stage.ts
+@@ -0,0 +1,191 @@
++import * as T from 'three'
++import {Person} from '../../people.ts'
++import {fitContact} from '../character-animation/hands.ts'
++import {loss} from '../damage-model/parts.ts'
++import type {DamageModel} from '../damage-model/model.ts'
++import type {prepare} from './index.ts'
++import {Work,rolling,type Facts,type State} from './work.ts'
++import {station} from './custody.ts'
++
++type Ticket=Awaited<ReturnType<typeof prepare>>
++export type Trial=Facts&{storage?:boolean,connected?:boolean,model:string,cp?:number}
++export function workingStage(ticket:Ticket,scene:T.Scene,props:T.Group,avatar:Person,options:Trial,damage:DamageModel,keys:Record<string,string>,unit:string){
++  const {mesh,d}=ticket,m=options.model,stock=station(options.parcel),actor=new Person(avatar.model)
++  actor.identify('equipment','P')
++  if(!actor.body)throw Error('Student rig could not be bound')
++  const grip=keys.grip??keys.left??keys.steering??keys.body,producer='equipment-stage'
++  const unbind=damage.bindOwner(producer)
++  const cp=()=>damage.readPart(grip)!.cp
++  function accepted(result:ReturnType<DamageModel['applyBatch']>){
++    if(result.status!=='accepted')throw Error('DamageModel refused '+result.reason)
++  }
++  function condition(value:number){
++    const q=()=>({target:grip,revision:damage.readPart(grip)!.revision,producer,actor:'P',serial:damage.next(producer),incident:'fit-'+damage.next(producer)})
++    if(value===cp())return
++    if(value===100){
++      const job='replace-'+damage.next(producer)
++      const repair=()=>({...q(),incident:job,authorizedBy:unit,job,receipt:'service-'+damage.next(producer)})
++      accepted(damage.beginRepair(repair()));accepted(damage.advanceRepair({...repair(),phase:'working'}))
++      accepted(damage.finishRepair({...repair(),amount:100,replacement:true,clear:true}))
++    }else if(Number.isInteger(value)&&value>=0&&value<cp()){
++      const profile=damage.readPart(grip)!.profile
++      while(cp()>value){
++        let dose=200
++        while(dose>0&&loss(profile,dose)>cp()-value)dose--
++        if(!loss(profile,dose))throw Error('Unrepresentable CP for '+profile)
++        const request=q()
++        accepted(damage.applyBatch([{...request,zone:'torso',event:'damage-'+request.serial,point:[0,1,0],normal:[1,0,0],time:damage.now,cause:'explicit',dose}]))
++      }
++    }
++    if(cp()!==value)throw Error('Unexpected grip CP '+cp()+' expected '+value)
++  }
++  if(options.cp!==undefined)condition(options.cp)
++  const facts:Facts={...options,ready:()=>cp()>0,commit:stock.commit}
++  let work=new Work(m,facts),dirty=false,generation=1,save:{inventory:ReturnType<typeof stock.save>,state:State}|undefined
++  facts.changed=()=>{dirty=true}
++  if(options.connected)work.state.joint=1
++  scene.add(actor.group,props)
++  const part=(key:string)=>props.getObjectByName(key) as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
++  for(const child of props.children)child.visible=false
++  function propAt(k:string,x:number,y:number,z:number){const a=part(k);a.position.set(x,y,z);a.visible=true;return a}
++  const ground=['rake','spade','shovel'].includes(m),deck=m==='push'||m==='rider'
++  const field=deck?'grass':m==='shovel'?'snowbank':m==='rake'?'leaves':'soil',sample=part(field)
++  const cells=new T.InstancedMesh(sample.geometry,sample.material.clone(),deck?48*64:100)
++  cells.material.side=T.DoubleSide;cells.visible=deck||ground;scene.add(cells)
++  const wet=part('wet');wet.material=wet.material.clone()
++  const rack=scene.getObjectByName('deep'),tub=scene.getObjectByName('tub'),pane=scene.getObjectByName('pane')!
++  let errors:number[]=[],angles:number[]=[],fitted=false,lastPose=''
++  const contacts:{time:number,verb:string,errors:number[],angles:number[],fitted:boolean}[]=[]
++  facts.contactFit=verb=>{
++    draw(verb)
++    contacts.push({time:work.time,verb,errors,angles,fitted})
++    return fitted
++  }
++  function draw(contact?:string){
++    const {state:s}=work,p=s.pose,st=stock.read(),seat=m==='rider',bar=m==='barrow'
++    const roll=rolling.includes(m),stroke=work.stroke,phase=m==='ladder'||m==='snow'?s.joint:bar?work.tip:m==='chainsaw'?1:stroke
++    const key=[phase,p.travel,work.samples].join(':')
++    if(lastPose!==key){ticket.pose(phase,-p.travel/(seat?.23:.1)||work.samples*.9);lastPose=key}
++    const z0=seat?-.35:m==='push'?-1.29:bar?-.95:m==='snow'?-1.25:-.6
++    let crouch=ground?.6:0,lean=ground?.76:seat?.12:.28,stance=0
++    mesh.position.set(p.x,0,z0+p.z);mesh.rotation.set(0,-p.yaw,0)
++    let targets=d.asset.sockets.filter(a=>a.id.startsWith('palm')).map(a=>new T.Vector3(...a.center))
++    pane.visible=!!facts.glass;pane.position.set(0,.25,-.3)
++    if(options.storage&&rack&&tub){
++      const low=contact==='place'||contact==='take'||contact==='drill',carry=st.grip&&!low
++      rack.position.z=-1.08;tub.position.set(0,st.stored?.08:carry?.8:0,st.stored?-1.08:carry?-.4:-.55)
++      mesh.position.copy(tub.position);mesh.position.y+=.015
++      if(st.drill)mesh.position.set(.035,.91,-.43)
++      mesh.rotation.y=-Math.PI/2
++      if(!st.drill&&contact!=='take'&&contact!=='drill'){
++        targets=st.grip||contact==='tub'?[-.265,.265].map(x=>new T.Vector3(x,.24,0).applyAxisAngle(new T.Vector3(0,1,0),Math.PI/2)):[]
++      }else targets.reverse()
++      if(contact==='tub'||low){crouch=1.18;lean=1.12;stance=contact==='tub'?-.38:0}
++    }else if(deck||ground){
++      let count=0
++      const matrix=new T.Matrix4(),n=deck?24:m==='spade'?2:5,rows=deck?64:m==='spade'?5:10
++      for(let i=-n;i<n;i++)for(let j=deck?-48:-rows;j<(deck?16:0);j++){
++        const height=deck?(s.cells[i+','+j]??90)/90:1
++        const offset=ground&&s.results?(m==='rake'?.5:-.5):0
++        cells.setMatrixAt(count++,matrix.makeScale(1,height,1).setPosition((i+.5)/20,0,z0+(j+.5)/20+offset))
++      }
++      cells.count=count;cells.instanceMatrix.needsUpdate=true;cells.computeBoundingSphere()
++      if(ground){
++        mesh.rotation.x=.32;mesh.position.z=-.72+.12*stroke;mesh.position.y=.055*(1-stroke)
++        const shaft=d.asset.parts.find(a=>a.id==='body')!.shapes[0]
++        for(const v of targets)v.z=shaft.center[2]
++      }
++    }else if(bar){
++      const angle=-work.tip*Math.PI/4
++      const parcel=propAt('parcel',0,.38,z0-.08)
++      if(!s.loaded)parcel.position.set(-.8,0,s.results||s.revision?-1.65:-.75)
++      else{parcel.position.sub(new T.Vector3(0,.154,z0-.536)).applyAxisAngle(new T.Vector3(1,0,0),angle).add(new T.Vector3(0,.154,z0-.536))}
++      parcel.rotation.x=s.loaded?angle:0
++    }else if(m==='hose'){
++      propAt('bed',0,0,-1.5);wet.position.set(0,.04,-1.5);wet.visible=s.results>0;wet.material.color.set(0x986b49).lerp(new T.Color(0x352318),s.results/10)
++      mesh.position.set(0,.78,-.38)
++    }else if(!roll&&m!=='ladder'){
++      const saw=m==='chainsaw'||m==='saw',x=m==='drill'?.02:saw?.27:.14
++      mesh.position.set(x,1,-.6);const depth=d.data.size[1]/1000
++      if(m==='drill'||m==='saw'){
++        mesh.rotation.y=-Math.PI/2;mesh.position.z+=d.data.size[0]/2000;mesh.position.y-=m==='drill'?.178:.04
++        if(m==='drill'){targets.reverse();lean=.54}
++      }else if(m==='chainsaw'){
++        mesh.position.z+=.39;mesh.position.y-=.093;targets.reverse();lean=.45
++      }else if(m==='hammer'){
++        crouch=.53;lean=.68
++        mesh.rotation.y=-Math.PI/2;mesh.rotation.z=.12+.36*stroke
++        const face=new T.Vector3(-.0675,.302,0).applyEuler(mesh.rotation)
++        mesh.position.sub(face);mesh.position.z+=.15*(1-stroke)
++      }else {mesh.rotation.x=-Math.PI/2+.48*(1-stroke);mesh.position.z+=depth}
++      const board=propAt('workpiece',x,.89,saw?-.64:-.71);board.position.x+=facts.miss?.4:0
++      const fastener=propAt('fastener',board.position.x,1,-.665);fastener.rotation.x=Math.PI/2
++      fastener.position.z-=s.results?.062:0
++      if(saw){board.rotation.z=s.results?.46:0;fastener.visible=false}
++    }
++    if(facts.obstacles?.length){const b=facts.obstacles[0];propAt('wall',b.x,0,z0+b.z)}
++    if(m==='ladder'||m==='snow'||bar){
++      if(work.busy||contact){
++        crouch=.74;lean=.8
++        if(m==='ladder')for(const v of targets){v.y*=1-.051*phase;v.z+=.28*phase*(1-.66/1.18)}
++        if(m==='snow'){
++          for(const v of targets){v.y+=.18*phase;v.z+=1.081*phase}
++          // Work from beside the folded bar, following it to the operator position.
++          stance=-1.02*(1-phase);crouch*=1-phase;lean-=.55*phase
++        }
++        if(bar){
++          const pivot=new T.Vector3(0,.154,-.536)
++          for(const v of targets)v.sub(pivot).applyAxisAngle(new T.Vector3(1,0,0),-phase*Math.PI/4).add(pivot)
++          crouch*=1-phase;lean-=.36*phase;stance=-.34*phase
++        }
++      }else targets=[]
++    }
++    const offset=roll?-z0:0
++    actor.pose({x:p.x-offset*Math.sin(p.yaw),z:z0+p.z+offset*Math.cos(p.yaw)+(roll?0:-z0)+stance,y:0,heading:-p.yaw,moving:work.drive?.56:0,phase:p.travel*6,elapsed:work.time/1000,grounded:true,running:0,land:0,vy:0},()=>0)
++    if(seat){
++      actor.group.position.y+=.72-actor.bones.Hips.getWorldPosition(new T.Vector3()).y
++      for(const side of ['L','R']){actor.bones['Thigh'+side].rotation.x=1.42;actor.bones['Shin'+side].rotation.x=-1.36}
++    }
++    if(crouch){
++      const ankle=actor.bones.FootL,level=ankle.getWorldPosition(new T.Vector3()).y
++      for(const side of ['L','R']){
++        actor.bones['Thigh'+side].rotation.x=crouch;actor.bones['Shin'+side].rotation.x=-2*crouch
++        actor.bones['Foot'+side].rotation.x=crouch
++      }
++      actor.group.position.y+=level-ankle.getWorldPosition(new T.Vector3()).y
++    }
++    actor.bones.Spine.rotation.x-=lean
++    if(d.data.hands===1)targets=targets.slice(0,1)
++    angles=[];fitted=targets.length===d.data.hands
++    errors=targets.map((local,i)=>{
++      const side=targets.length===1||i===1?'R':'L'
++      const target=mesh.localToWorld(local),shoulder=actor.bones['Arm'+side].getWorldPosition(new T.Vector3())
++      const q=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,-1,0),target.clone().sub(shoulder).normalize())
++      const frame=new T.Matrix4().makeRotationFromQuaternion(q).setPosition(target)
++      const result=fitContact(actor.body!,{side,socket:'palm',level:'floor',object:unit,part:grip,revision:damage.readPart(grip)!.revision,
++        frame,sweep:()=>facts.glass?0:undefined})
++      fitted&&=result.status==='fit';angles.push(result.angle??Infinity)
++      return result.position??Infinity
++    })
++  }
++  function input(t:number,action:string,value=1){
++    work.advance(t,()=>{
++      if(action==='W'||action==='S'){work.drive=action==='S'?-value:value;dirty=true;return}
++      if(action==='D'||action==='A'){work.steer=action==='A'?-value:value;return}
++      if(action==='cancel'){work.cancel('interrupt');return}
++      if(action==='up'){work.release();return}
++      if(action==='revoke'){stock.revoke();return}
++      if(action==='replay'){stock.replay();return}
++      if(work.busy)return
++      const verb=action==='primary'&&m==='barrow'?(work.state.loaded?'empty':'load'):action
++      if(['tub','place','drill','take','load','empty'].includes(verb)&&!stock.reserve(verb))return
++      draw();work.begin(verb)
++    })
++  }
++  function inspect(){draw();return {time:work.time,state:work.state,events:work.events,stock:stock.read(),power:work.power,busy:work.busy,cp:cp(),errors,angles,fitted,contacts,
++    samples:work.samples,tip:work.tip,rungs:m==='ladder'&&work.state.joint===1&&!work.busy?4:0,dirty,generation}}
++  return {inspect,input,advance:(t:number)=>work.advance(t),fault(t:number,patch:Trial){work.advance(t,()=>{if(patch.cp!==undefined)condition(patch.cp);Object.assign(facts,patch)})},
++    checkpoint(ok=true){if(ok){save=structuredClone({inventory:stock.save(),state:work.state});dirty=false}return !dirty},
++    reload(){if(!save)throw Error('No checkpoint');generation++;stock.reload(save.inventory);work=new Work(m,facts,structuredClone(save.state));dirty=false},
++    release(){unbind();actor.releaseRig();actor.material.dispose();cells.dispose();cells.material.dispose();wet.material.dispose()}}
++}
+diff --git a/src/things/tools-and-yard-equipment/thing.ts b/src/things/tools-and-yard-equipment/thing.ts
+index 88f99eefc1f605a9da8cd43d253462f2b3c25094..dda1a19ff0bef0f675d374f1342ad09a8cae70fc 100644
+--- a/src/things/tools-and-yard-equipment/thing.ts
++++ b/src/things/tools-and-yard-equipment/thing.ts
+@@ -3,9 +3,11 @@ import type {Furniture} from '../furniture-asset-contract/index.ts'
+ import type {Inventory} from '../inventory-and-ownership/index.ts'
+ import {catalogue,plan,prepare,store} from './index.ts'
+ import {preview} from './preview.ts'
++import {accepts,runtime} from './runtime.ts'
+ 
+ export default {
+-  id:'tools-and-yard-equipment',requires:['furniture-asset-contract','inventory-and-ownership'],
++  id:'tools-and-yard-equipment',requires:['furniture-asset-contract','inventory-and-ownership','interaction-arbitration','held-props-and-grips'],
++  scope:'world',version:1,accepts,
+   setup(ctx){
+     const furniture=ctx.get<Furniture>('furniture-asset-contract'),inventory=ctx.get<Inventory>('inventory-and-ownership')
+     if(!inventory||!furniture)throw Error('Missing storage owners')
+@@ -14,6 +16,7 @@ export default {
+       const qa=host.equipmentQA=preview(ctx)
+       ctx.onCleanup(()=>{qa.dispose();delete host.equipmentQA})
+     }
+-    return {service:{catalogue,plan,prepare,store}}
++    const host=runtime(ctx,inventory)
++    return {service:{catalogue,plan,prepare,store,...host.service},update:({dt})=>host.update(dt),save:host.save}
+   }
+ } satisfies Thing
+diff --git a/src/things/tools-and-yard-equipment/work.ts b/src/things/tools-and-yard-equipment/work.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..1b19a183a8ae233efa199a5d33f60909775416d4
+--- /dev/null
++++ b/src/things/tools-and-yard-equipment/work.ts
+@@ -0,0 +1,159 @@
++// Milliseconds on the simulation clock. Positions are metres, surface addresses are 50 mm cells.
++export type Pose={x:number,z:number,yaw:number,travel:number}
++export type State={pose:Pose,joint:number,goal?:number,loaded:boolean,results:number,cells:Record<string,number>,revision:number}
++export type Box={x:number,z:number,w:number,d:number,person?:boolean}
++export type Facts={glass?:boolean,miss?:boolean,occupied?:boolean,blocked?:boolean,route?:number,supply?:boolean,parcel?:number,
++  obstacles?:Box[],supported?:(x:number,z:number)=>boolean,fit?:(pose:Pose)=>boolean,ready?:()=>boolean,
++  patch?:()=>{gap:number,angle:number,distance:number,height:number},allowed?:(x:number,z:number)=>boolean,
++  contactFit?:(verb:string)=>boolean,commit?:(verb:string)=>boolean,changed?:()=>void}
++export type Event={at:number,kind:string,reason?:string,cells?:string[],revision:number}
++export const manual=['hammer','driver','wrench','pliers','saw','rake','spade','shovel']
++export const rolling=['push','rider','snow','barrow']
++export const fresh=():State=>({pose:{x:0,z:0,yaw:0,travel:0},joint:0,loaded:false,results:0,cells:{},revision:0})
++const bodies:Record<string,number[]>={push:[.684,-.3845,1.009],rider:[1.35,-.925,.925],snow:[.54,-.42,.93],barrow:[.64,-.69,.69]}
++// Separating axes for the moving master and static level-space boxes. Include operator column.
++export function clear(model:string,p:Pose,f:Facts){
++  const [width,front,back]=bodies[model],c=Math.cos(p.yaw),s=Math.sin(p.yaw)
++  for(const [half,mid,depth] of [[width/2,(front+back)/2,(back-front)/2],[.35,model==='rider'?.35:model==='push'?1.29:back+.3,.35]]){
++    const x=p.x-mid*s,z=p.z+mid*c
++    for(const b of f.obstacles??[]){
++      const dx=b.x-x,dz=b.z-z,a=b.w/2,h=b.d/2
++      if(Math.abs(dx)<a+Math.abs(c)*half+Math.abs(s)*depth&&Math.abs(dz)<h+Math.abs(s)*half+Math.abs(c)*depth&&
++        Math.abs(dx*c+dz*s)<half+Math.abs(c)*a+Math.abs(s)*h&&Math.abs(dz*c-dx*s)<depth+Math.abs(s)*a+Math.abs(c)*h)return false
++    }
++    if(f.supported)for(const i of [-half,half])for(const j of [-depth,depth])if(!f.supported(x+i*c-j*s,z+i*s+j*c))return false
++  }
++  return f.fit?.(p)!==false
++}
++export class Work {
++  time=0;power=false;drive=0;steer=0;events:Event[]=[];samples=0
++  private op?:{verb:string,kind:string,start:number,contact:number,end:number,from:number,goal:number,next:number,done:boolean,gripped:boolean}
++  private streak=0;private missing=false;private last?:Pose
++  readonly model:string;readonly facts:Facts;readonly state:State;private notify?:(e:Event)=>void
++  constructor(model:string,facts:Facts={},state=fresh(),notify?:(e:Event)=>void){this.model=model;this.facts=facts;this.state=state;this.notify=notify}
++  get busy(){return !!this.op}
++  get verb(){return this.op?.verb}
++  get tip(){const o=this.op;return o?.verb==='empty'?Math.max(0,Math.min(1,(this.time-o.contact)/400+1,(o.end-this.time)/300)):0}
++  get stroke(){const o=this.op;return o?.kind==='stroke'?Math.max(0,Math.min(1,(this.time-o.start)/200,(o.end-this.time)/600)):0}
++  private emit(kind:string,reason?:string,cells?:string[]){const e={at:this.time,kind,reason,cells,revision:this.state.revision};this.events.push(e);this.notify?.(e)}
++  private dirty(){this.state.revision++;this.facts.changed?.()}
++  private invalid(){const f=this.facts;return f.glass?'glass':f.blocked?'blocked':f.ready?.()===false?'damaged':f.fit?.(this.state.pose)===false?'grip':undefined}
++  begin(verb='primary',approach=0){
++    if(this.op)return false
++    const m=this.model,f=this.facts,s=this.state
++    if(verb==='primary')verb=m==='barrow'?(s.loaded?'empty':'load'):m==='ladder'||((m==='snow'||m==='hose')&&s.joint!==1)?'deploy':'work'
++    const kind=['deploy','load','empty'].includes(verb)?'joint':verb!=='work'?'transfer':manual.includes(m)?'stroke':'stream'
++    const fail=this.invalid()||(verb==='lift'&&rolling.includes(m)?'weight':verb==='load'&&(f.parcel??0)>40000?'capacity':
++      m==='ladder'&&s.joint===1&&f.occupied?'occupied':kind==='stream'&&(f.supply===false||m==='hose'&&(f.route??0)>15)?'supply':undefined)
++    if(fail){this.emit('refused',fail);return false}
++    const start=this.time,from=s.joint,goal=s.goal??(from===1?0:1)
++    const contact=start+(kind==='transfer'?Math.max(300,Math.ceil(approach/1.28))+150:kind==='stroke'?200:kind==='stream'?150:150+Math.ceil(400*Math.abs(goal-from)))
++    const end=kind==='stream'?Infinity:contact+(kind==='transfer'?150:kind==='stroke'?600:300)
++    this.op={verb,kind,start,contact,end,from,goal,next:contact,done:false,gripped:false};this.samples=this.streak=0;this.missing=false;this.last=undefined
++    this.emit('begin',verb);return true
++  }
++  private off(){if(this.power){this.power=false;this.emit('stop')}}
++  cancel(reason:string){
++    const o=this.op
++    if(o){
++      this.off();this.op=undefined
++      if(o.kind==='joint'&&o.gripped&&!o.done)this.dirty()
++      this.emit('cancel',reason)
++    }
++    this.drive=this.steer=0
++  }
++  release(){
++    const o=this.op
++    if(o?.kind!=='stream'||o.end!==Infinity)return
++    // Close only the travelled path strictly before release, never add an equal-time sample.
++    if(this.power&&this.last&&!this.invalid()&&this.previous&&this.previous.travel>this.last.travel){
++      const cells=this.cut(this.previous)
++      if(cells.length&&!this.record(cells))return
++    }
++    this.off();o.end=this.time+150;o.next=Infinity;this.emit('recover')
++  }
++  private previous?:Pose
++  private move(){
++    if(!this.drive||!rolling.includes(this.model))return
++    const rider=this.model==='rider',p=this.state.pose,ds=(rider?1.5:.81)*Math.max(-1,Math.min(1,this.drive))*(this.drive<0?.0005:.001)
++    const da=ds*Math.max(-1,Math.min(1,this.steer))/(rider?2:1.25),a=p.yaw+da/2
++    const next={x:p.x+Math.sin(a)*ds,z:p.z-Math.cos(a)*ds,yaw:p.yaw+da,travel:p.travel+ds}
++    if(!clear(this.model,next,this.facts)){this.cancel('sweep');this.emit('blocked');return}
++    this.state.pose=next
++  }
++  private cut(p=this.state.pose){
++    const prev=this.last??p;this.last=p
++    if(this.drive<0||p.travel<prev.travel)return []
++    const half=this.model==='rider'?.5335:this.model==='push'?.25:.15,ids:string[]=[]
++    const span=half+Math.abs(p.travel-prev.travel),lo=(n:number)=>Math.floor((n-span)*20),hi=(n:number)=>Math.ceil((n+span)*20)
++    for(let i=lo(p.x);i<=hi(p.x);i++)for(let j=lo(p.z);j<=hi(p.z);j++){
++      const x=(i+.5)/20,z=(j+.5)/20,key=i+','+j
++      const front=(q:Pose)=>(x-q.x)*Math.sin(q.yaw)-(z-q.z)*Math.cos(q.yaw)
++      const before=front(prev),after=front(p)
++      if(before< -1e-9||after>1e-9||this.state.cells[key]!==undefined||this.facts.allowed?.(x,z)===false)continue
++      const t=before===after?1:before/(before-after),a=prev.yaw+(p.yaw-prev.yaw)*t
++      const lateral=(x-prev.x-(p.x-prev.x)*t)*Math.cos(a)+(z-prev.z-(p.z-prev.z)*t)*Math.sin(a)
++      if(lateral>=-half&&lateral<half)ids.push(key)
++    }
++    return ids.sort()
++  }
++  private sample(){
++    const o=this.op!,m=this.model,s=this.state,f=this.facts
++    this.samples++
++    const patch=f.patch?.()
++    if(f.miss||patch&&(Math.abs(patch.gap)>.005||Math.abs(patch.angle)>.05236||patch.distance>1.2||Math.abs(patch.height)>1.5)){
++      if(!this.missing)this.emit('miss');this.missing=true;this.streak=0;return
++    }
++    this.missing=false
++    if(o.done)return
++    const mowing=['push','rider','trimmer'].includes(m)
++    const cells=mowing?this.cut():[]
++    if(mowing&&!cells.length||m==='hose'&&s.results>=10)return
++    if((m==='drill'||m==='chainsaw')&&++this.streak<9)return
++    if(o.kind==='stroke')this.emit('contact')
++    if(this.record(cells))o.done=!mowing&&m!=='hose'&&m!=='blower'
++  }
++  private record(cells:string[]){
++    const o=this.op!,s=this.state
++    if(this.facts.commit?.(o.verb)===false){this.cancel('revision');return false}
++    for(const id of cells)s.cells[id]=50
++    s.results++;this.dirty();this.emit('receipt');this.emit('changed',o.verb,cells);return true
++  }
++  // An edge at t is evaluated after motion up to t but before any equal-time contact.
++  advance(t:number,edge?:()=>void){
++    if(!Number.isSafeInteger(t)||t<this.time)throw Error('Invalid simulation time')
++    do{
++      if(this.time<t){
++        this.time++;this.previous=this.state.pose;this.move()
++        // The hinge has travelled up to this instant even when a cancel edge wins
++        // the contact. The endpoint itself is not committed until validation.
++        const moving=this.op
++        if(moving?.kind==='joint'&&moving.gripped&&!moving.done&&this.time<moving.contact){
++          const elapsed=this.time-moving.start-150
++          this.state.joint=moving.from+(moving.goal-moving.from)*elapsed/(moving.contact-moving.start-150)
++        }
++      }
++      if(this.time===t)edge?.()
++      const o=this.op;if(!o)continue
++      const failure=this.invalid()||(this.model==='hose'&&o.kind==='stream'&&((this.facts.route??0)>15||this.facts.supply===false)?'route':undefined)
++      if(failure){this.cancel(failure);continue}
++      const gripping=o.kind==='joint'&&!o.gripped&&this.time===o.start+150
++      if((gripping||this.time===o.next)&&this.facts.contactFit?.(o.verb)===false){this.cancel('grip');continue}
++      if(gripping){o.gripped=true;this.state.goal=o.goal;this.emit('grip')}
++      if(this.time===o.next){
++        o.next=o.kind==='stream'?o.next+50:Infinity
++        if(o.kind==='stream'||o.kind==='stroke'){
++          if(o.kind==='stream'&&!this.power){this.emit('contact');this.power=true;this.emit('start')}
++          this.sample()
++        }else{
++          this.emit('contact')
++          if(this.facts.commit?.(o.verb)===false){this.state.joint=o.from;delete this.state.goal;this.cancel('revision');continue}
++          if(o.kind==='joint'){this.state.joint=o.goal;delete this.state.goal;if(this.model==='barrow')this.state.loaded=o.verb==='load'}
++          o.done=true;this.dirty();this.emit('receipt');this.emit('changed',o.verb)
++        }
++        if(o.kind!=='stream'&&this.op)this.emit('recover')
++      }
++      if(this.time===o.end){this.op=undefined;this.emit('finish')}
++    }while(this.time<t)
++  }
++}
+diff --git a/tools/things/tools-and-yard-equipment/cases.mjs b/tools/things/tools-and-yard-equipment/cases.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..b23d07bba3e8e7b48ffc5df396745a149343061e
+--- /dev/null
++++ b/tools/things/tools-and-yard-equipment/cases.mjs
+@@ -0,0 +1,82 @@
++import assert from 'node:assert/strict'
++import {manual} from '../../../src/things/tools-and-yard-equipment/work.ts'
++export async function cases(number,qa,record){
++  const run=n=>number===n||number===36
++  const start=(model,options={})=>qa('fixture',{work:true,model,...options})
++  const input=(...args)=>qa('input',...args),fault=(...args)=>qa('fault',...args)
++  const at=async(ms,label)=>{
++    const r=await qa('advanceTo',ms),s=label?(await record(label)).trial:r.trial
++    for(const c of s.contacts){
++      assert(c.fitted&&c.errors.length&&c.errors.every(x=>Number.isFinite(x)&&x<=.005)&&c.angles.every(x=>Number.isFinite(x)&&x<=.05236),label+' '+JSON.stringify(c))
++    }
++    return s
++  }
++  const event=(s,k,t)=>s.events.some(e=>e.kind===k&&e.at===t)
++  if(run(3)){
++    for(const t of [0,649,651]){
++      await start('drill',{storage:true});await at(0,'rack-'+t);await input(100,'drill');assert(!(await at(150)).busy)
++      await input(200,'tub');await input(250,'up')
++      if(t){await input(t,'cancel');assert.equal((await at(800,'cancel-'+t)).stock.rack,t===649?13700:10500);continue}
++      const a=await at(650,'withdraw');assert.equal(a.contacts.at(-1).errors.length,2);assert.equal(a.stock.rack,10500);assert.equal(a.stock.tub,3200);assert.equal(a.stock.grip,2)
++      assert(a.stock.nested&&!a.stock.drill&&a.fitted&&a.errors.length===2)
++      await at(800,'carried');await input(900,'place');await at(1500,'placed');await input(1550,'revoke');await input(1600,'drill')
++      assert(!(await at(1650,'denied')).busy);await input(1700,'take');await at(2150,'taken');await at(2300,'held')
++      await qa('checkpoint',true);await qa('reload');const b=await at(0,'restored');await input(100,'replay');assert.deepEqual((await at(150)).stock,b.stock)
++      assert.equal(b.stock.thefts,1);assert.equal(b.stock.owner,'R');assert.equal(b.stock.drill,'P');assert(!b.stock.nested&&b.fitted);assert.equal(b.stock.tub,1400)
++    }
++  }
++  if(run(4)){
++    for(const model of manual){
++      await start(model);await at(0,model+'-before');await input(100,'primary');await input(150,'up');await input(250,'primary')
++      const s=await at(300,model+'-contact');assert.equal(s.state.results,1);assert(event(s,'changed',300));assert(!(await at(900,model+'-idle')).busy)
++    }
++    for(const flag of ['glass','miss']){
++      await start('hammer');await input(100,'primary');await fault(299,{[flag]:true});const s=await at(300,flag)
++      assert.equal(s.state.results,0);assert(event(s,flag==='glass'?'cancel':'miss',flag==='glass'?299:300));await at(900,flag+'-idle')
++    }
++    for(const model of ['drill','chainsaw'])for(const t of [651,650,649]){
++      await start(model,{cp:t===649?1:100});await input(100,'primary');assert((await at(250,model+t+'-start')).power)
++      if(t===649)await fault(t,{cp:0});else await input(t,'up')
++      const r=await at(660,model+t+'-stop');assert.equal(r.state.results,+(t===651));assert(!r.power);assert.equal(r.events.filter(e=>e.kind==='stop').length,1)
++      if(t===649){assert.equal(r.cp,0);assert(event(r,'stop',649));await fault(700,{cp:100})}
++      else {assert.equal(r.samples,t===651?9:8);if(t===651)assert(event(r,'changed',650))}
++      const end=await at(850,model+t+'-idle');assert(!end.power&&end.cp===100)
++    }
++  }
++  if(run(5)){
++    for(const mode of ['push','rider','turn','wall']){
++      const model=mode==='turn'?'rider':mode==='wall'?'push':mode
++      await start(model,mode==='wall'?{obstacles:[{x:0,z:-.85,w:2,d:.08}]}:{})
++      await at(0,mode+'-parked');if(mode==='push'){await input(50,'lift');assert(event(await at(50),'refused',50))}
++      await input(100,'primary');await input(250,'W');if(mode==='turn')await input(250,'D')
++      await at(250,mode+'-start');if(mode==='turn'){await input(650,'D',0);const a=await at(650,'turn-angle');assert(a.power&&Math.abs(a.state.pose.yaw-.3)<1e-7)}
++      await input(1250,'W',0);const b=await at(1250,mode+'-cut');await input(1300,'up');const r=await at(1450,mode+'-idle')
++      assert.deepEqual(b.state.cells,r.state.cells);assert(!r.power)
++      if(model===mode){assert.equal(Object.keys(r.state.cells).length,mode==='push'?160:660);assert(Math.abs(r.state.pose.travel-(mode==='push'?.81:1.5))<1e-7)}
++      if(model===mode)for(const id of Object.keys(r.state.cells)){
++        const [x,z]=id.split(',').map(Number),width=mode==='push'?5:11
++        assert(x>=-width&&x<width&&z<0&&z>=-(mode==='push'?16:30)&&r.state.cells[id]===50)
++      }
++      if(mode==='wall')assert(r.state.pose.travel<=.4255&&r.events.some(e=>e.kind==='blocked')&&Object.keys(r.state.cells).every(id=>+id.split(',')[1]>=-9))
++      await qa('checkpoint',true);await qa('reload');const c=await at(0,mode+'-reload');assert.deepEqual(c.state,r.state);assert(!c.power)
++    }
++  }
++  if(run(6)){
++    for(const model of ['ladder','snow','hose','barrow']){
++      await start(model,{parcel:40000});await at(0,model+'-park');await input(100,'primary');await input(150,'up')
++      assert(event(await at(250,model+'-grip'),'grip',250));assert(event(await at(650,model+'-deployed'),'changed',650));const r=await at(950,model+'-rest');assert(!r.busy)
++      if(model==='ladder'){assert.equal(r.rungs,4);await fault(999,{occupied:true});await input(1000,'primary');assert(!(await at(1050)).busy)}
++      if(model==='barrow'){
++        assert.equal(r.stock.barrow,52500);assert(!await qa('checkpoint',false));assert(await qa('checkpoint',true));await qa('reload');await input(50,'replay')
++        await fault(99,{blocked:true});await input(100,'primary');const b=await at(150,'blocked');assert(!b.busy&&b.stock.barrow===52500)
++        await fault(199,{blocked:false});await input(200,'primary');await at(550,'tipping');const e=await at(750,'delivery');assert(e.tip===1&&e.stock.barrow===12500);await at(1050,'empty')
++      }
++    }
++    await start('barrow',{parcel:40001});await input(100,'primary');assert(!(await at(150,'overweight')).busy)
++    await start('ladder');await input(100,'primary');await input(450,'cancel');const l=await at(450,'half');assert(l.state.joint===.5&&!l.rungs)
++    await input(500,'primary');assert(event(await at(850,'retry'),'changed',850));assert.equal((await at(1150,'open')).rungs,4)
++    for(const route of [15,15.001]){
++      await start('hose',{connected:true,route});await input(100,'primary');await input(751,'up');assert.equal((await at(901,'hose-'+route)).state.results,route===15?10:0)
++    }
++  }
++}
+diff --git a/tools/things/tools-and-yard-equipment/check.mjs b/tools/things/tools-and-yard-equipment/check.mjs
+index c7199db23e6a624028f4720c0722dabc426b63b6..c6d86e8a929b17eb9ee632a37e0843cc6363e6ea 100644
+--- a/tools/things/tools-and-yard-equipment/check.mjs
++++ b/tools/things/tools-and-yard-equipment/check.mjs
+@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
+ 
+ import {catalogue} from '../../../src/things/tools-and-yard-equipment/index.ts'
+ const number=Number(process.argv[process.argv.indexOf('--case')+1])
+-assert.ok([0,1,2].includes(number))
++assert.ok([0,1,2,3,4,5,6,36].includes(number))
+ const out=resolve(process.argv[process.argv.indexOf('--out')+1])
+ assert(out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
+ mkdirSync(out,{recursive:true})
+@@ -21,7 +21,7 @@ await withViewBuild(out,async root=>{
+   try{
+     const [line]=await once(server.stdout,'data')
+     const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa'
+-    browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',timeout:90000,args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
++    browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',timeout:90000,args:['--mute-audio','--enable-gpu',...(process.platform==='win32'?['--use-angle=swiftshader','--enable-unsafe-swiftshader']:['--use-angle=metal']),'--ignore-gpu-blocklist']})
+     const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1,timezoneId:'America/Toronto',locale:'en-CA'})
+     page.setDefaultTimeout(360000)
+     const errors=[]
+@@ -100,7 +100,11 @@ await withViewBuild(out,async root=>{
+       return record(label)
+     }
+     assert.ok(log.player.eye.every((x,i)=>Math.abs(x-[631.26,21.131833,-535.669165][i])<=.001))
+-    if(number!==2){
++    if(number>=3){
++      const {cases}=await import('./cases.mjs')
++      await cases(number,qa,record)
++    }
++    if(number===0||number===1){
+       for(const model of catalogue){
+         await qa('fixture',{model})
+         for(const working of [false,true]){
+@@ -120,7 +124,7 @@ await withViewBuild(out,async root=>{
+       await qa('fixture',{model:'push',bench:true})
+       await record('calibration')
+     }
+-    if(number!==1){
++    if(number===0||number===2){
+       await qa('fixture',{model:'drill',storage:true})
+       assert.equal((await trial(100,{slot:'wire',rods:2},'wire')).storage.ok,false)
+       const deep=(await trial(100,{slot:'deep'},'deep')).storage
+diff --git a/tools/things/tools-and-yard-equipment/work-fixture.py b/tools/things/tools-and-yard-equipment/work-fixture.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..f26043f5a334d6db903eb903ff83f5fb3b40c0f3
+--- /dev/null
++++ b/tools/things/tools-and-yard-equipment/work-fixture.py
+@@ -0,0 +1,33 @@
++"""Synthetic working contacts, parcels and surface samples. Run Blender from the repo root."""
++import bpy
++from pathlib import Path
++from math import sin,cos,tau
++bpy.ops.wm.read_factory_settings(use_empty=True)
++def mesh(name,colour,verts,faces):
++    data=bpy.data.meshes.new(name)
++    data.from_pydata([(x,-z,y) for x,y,z in verts],[],faces)
++    mat=bpy.data.materials.new(name)
++    mat.diffuse_color=tuple((v/255)**2.2 for v in bytes.fromhex(colour))+(1,)
++    data.materials.append(mat)
++    obj=bpy.data.objects.new(name,data)
++    bpy.context.collection.objects.link(obj)
++def block(name,colour,w,h,d):
++    mesh(name,colour,[(x*w/2,y*h,z*d/2) for y in [0,1] for x,z in [(-1,-1),(1,-1),(1,1),(-1,1)]],
++        [(0,1,2,3),(7,6,5,4),(0,4,5,1),(1,5,6,2),(2,6,7,3),(3,7,4,0)])
++block('workpiece','a16c43',.38,.22,.09)
++block('parcel','9b8247',.45,.18,.54)
++block('wall','a56d4b',2,.95,.08)
++block('soil','744829',.05,.05,.05)
++block('leaves','bd6423',.05,.05,.05)
++block('snowbank','e5eef4',.05,.1,.05)
++block('bed','986b49',.48,.04,.48)
++for name,r,h,c in [('fastener',.014,.067,'a4b4be'),('wet',.1,.002,'563523')]:
++    mesh(name,c,[(r*cos(i*tau/16),y,r*sin(i*tau/16)) for y in [0,h] for i in range(16)],
++        [tuple(reversed(range(16,32)))]+[(i,i+16,16+(i+1)%16,(i+1)%16) for i in range(16)])
++verts=[];faces=[]
++for i in range(5):
++    x=(i%3-1)*.014;z=((i*5)%7-3)*.006;k=len(verts)
++    verts.extend([(x-.006,0,z),(x+.006,0,z),(x+.008,.09-i*.004,z+.01)])
++    faces.append((k,k+1,k+2))
++mesh('grass','739944',verts,faces)
++bpy.ops.export_scene.gltf(filepath=str(Path('public/assets/things/tools-and-yard-equipment/work-fixture.glb').resolve()),export_format='GLB')
+diff --git a/tools/things/tools-and-yard-equipment/work.test.mjs b/tools/things/tools-and-yard-equipment/work.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..75bf8f666763ca2705f58704c4980248b1f02cc4
+--- /dev/null
++++ b/tools/things/tools-and-yard-equipment/work.test.mjs
+@@ -0,0 +1,101 @@
++import test from 'node:test'
++import assert from 'node:assert/strict'
++import {Work,manual,clear} from '../../../src/things/tools-and-yard-equipment/work.ts'
++import {station} from '../../../src/things/tools-and-yard-equipment/custody.ts'
++for(const cancel of [649,651,0])test('withdrawal '+cancel,()=>{
++  const s=station(),w=new Work('drill',s)
++  assert.equal(s.reserve('drill'),false);assert(s.reserve('tub'));w.advance(200);w.begin('tub')
++  if(cancel)w.advance(cancel,()=>w.cancel('interrupted'))
++  w.advance(800);assert.equal(s.read().rack,cancel===649?13700:10500)
++  if(cancel)return
++  assert.equal(s.read().grip,2);assert(s.reserve('place'));w.advance(900);w.begin('place');w.advance(1500)
++  s.revoke();assert(!s.reserve('drill'));assert(s.reserve('take'));w.advance(2200);w.begin('take');w.advance(2800)
++  s.reload(JSON.parse(JSON.stringify(s.save())));const before=s.read();s.replay();assert.deepEqual(s.read(),before)
++  assert.equal(before.drill,'P');assert.equal(before.thefts,1);assert.equal(before.owner,'R');assert.equal(before.tub,1400)
++})
++for(const model of manual)test(model+' unbuffered',()=>{
++  const w=new Work(model);w.advance(100);w.begin();w.advance(150,()=>w.release());w.advance(250);assert(!w.begin());w.advance(300);assert.equal(w.state.results,1);w.advance(900);assert(!w.busy)
++})
++for(const t of [149,150,151,200,201,550,551])test('release '+t,()=>{
++  const w=new Work('drill');w.begin();w.advance(t,()=>w.release());assert.equal(w.samples,Math.max(0,Math.ceil((t-150)/50)));assert.equal(w.state.results,+(t>550))
++})
++test('lost contact resets uninterrupted duration',()=>{
++  const w=new Work('chainsaw');w.begin();w.advance(349);w.facts.miss=true;w.advance(351);w.facts.miss=false;w.advance(799);assert.equal(w.state.results,0);w.advance(900);assert.equal(w.state.results,1)
++})
++for(const m of ['push','rider'])test(m+' sweep',()=>{
++  const w=new Work(m);w.advance(100);w.begin();w.advance(250);w.drive=1;w.advance(1250);w.drive=0;w.advance(1300,()=>w.release());assert.equal(Object.keys(w.state.cells).length,m==='push'?160:660)
++  w.drive=-1;w.steer=1;w.advance(2300);assert(Math.abs(w.state.pose.yaw+(m==='push'?.324:.375))<1e-8)
++})
++test('stop before corner strike and unsupported turn',()=>{
++  const w=new Work('push',{obstacles:[{x:.33,z:-.6,w:.03,d:.02}]});w.drive=1;w.begin();w.advance(1000);assert(!w.power);assert(w.state.pose.travel<=.2055);assert(clear('push',w.state.pose,w.facts));assert(!clear('push',w.state.pose,{supported:x=>x<.3}))
++})
++test('partial hinge and occupied rung',()=>{
++  const w=new Work('ladder');w.begin();w.advance(200);w.advance(350);w.cancel('blocked');assert.equal(w.state.joint,.5);w.begin();w.advance(700);assert.equal(w.state.joint,1);w.advance(1000);w.facts.occupied=true;assert(!w.begin())
++})
++test('cancel on the exact half-way edge checkpoints the hinge and resumes once',()=>{
++  let writes=0
++  const w=new Work('ladder',{changed:()=>writes++});w.advance(100);w.begin();w.advance(450,()=>w.cancel('interrupt'))
++  assert.equal(w.state.joint,.5);assert.equal(w.state.goal,1);assert(writes)
++  w.advance(500);w.begin();w.advance(849);assert(w.state.joint<1);w.advance(850);assert.equal(w.state.joint,1)
++})
++test('partial deck sweep survives release without an additional powered sample',()=>{
++  const w=new Work('push');w.begin();w.advance(150);w.drive=1;w.advance(190,()=>w.release())
++  assert.equal(w.samples,1);assert.equal(Object.keys(w.state.cells).length,10);assert(!w.power)
++})
++test('stand to tray without lifting',()=>{
++  const s=station(),w=new Work('barrow',s);assert(s.reserve('load'));w.begin();w.advance(850);assert.equal(s.read().barrow,52500);assert(s.reserve('empty'));w.begin();w.advance(1400);assert.equal(w.tip,1);assert.equal(s.read().barrow,12500);assert(!station(40001).reserve('load'))
++})
++
++// Run the capture timelines without a renderer too. Use the actual rig, fitted poses,
++// manifests and DamageModel. Clone observations across the same boundary as Playwright.
++import {readFileSync} from 'node:fs'
++import {Scene} from 'three'
++import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
++import {Person} from '../../../src/people.ts'
++import {DamageModel} from '../../../src/things/damage-model/model.ts'
++import {furniture} from '../../../src/things/furniture-asset-contract/index.ts'
++import {createInventory} from '../../../src/things/inventory-and-ownership/index.ts'
++import {prepare,roomFor,owner,root} from '../../../src/things/tools-and-yard-equipment/index.ts'
++import {workingStage} from '../../../src/things/tools-and-yard-equipment/stage.ts'
++import {cases} from './cases.mjs'
++import {profile} from '../../../src/things/tools-and-yard-equipment/runtime.ts'
++import {validate} from '../../../src/things/held-props-and-grips/profiles.ts'
++test('fitted equipment timelines',async t=>{
++  t.mock.method(globalThis,'fetch',async url=>new Response(readFileSync('public'+url)))
++  const load=async url=>(await new GLTFLoader().parseAsync(Uint8Array.from(readFileSync('public'+url)).buffer,'')).scene
++  // Only Person's cosmetic foot-shadow canvas needs DOM in the geometry-only pass.
++  globalThis.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){}})})}
++  t.after(()=>{delete globalThis.document})
++  const avatar=new Person(await load('/assets/student.glb')),props=await load(root+'work-fixture.glb'),room=await load(root+'fixture.glb')
++  for(const n of [3,4,5,6])await t.test('case '+n,async sub=>{
++    let stage,release,worstPosition=0,worstAngle=0,observations=0
++    async function qa(method,...args){
++      if(method==='fixture'){
++        release?.()
++        const options=args[0],signal=new AbortController().signal,scene=new Scene(),damage=new DamageModel(),inventory=createInventory()
++        const api=furniture(signal,{inventory,damage}),ticket=await prepare(options.model,signal,{pack:{arrays:[]},attach:()=>()=>{}})
++        scene.add(room.clone(),ticket.mesh)
++        const place={provider:owner,key:options.model,owner:'G',permitted:['P'],revision:1,place:{city:'Waterloo',room:'shed',anchor:'slab',support:'floor',level:0,xyz:[0,0,-2],q:[0,0,0,1]}}
++        const {d}=ticket;validate(profile(d));api.define(d.asset,d.data);inventory.register(owner,1,{units:[api.registration(d,place)]})
++        const h=api.bind(d,place,{room:()=>roomFor({}),ready:()=>true,open:()=>true,clear:()=>true,dismount:()=>{}})
++        stage=workingStage(ticket,scene,props.clone(),avatar,options,damage,h.keys,h.id)
++        release=()=>{stage.release();h.release();api.clear();ticket.release()};return
++      }
++      if(method==='advanceTo'){stage.advance(...args);return {trial:structuredClone(stage.inspect())}}
++      return stage[method](...args)
++    }
++    try{await cases(n,qa,name=>{
++      const trial=structuredClone(stage.inspect())
++      for(const contact of trial.contacts){
++        assert(contact.fitted,name+' '+JSON.stringify(contact))
++        worstPosition=Math.max(worstPosition,...contact.errors);worstAngle=Math.max(worstAngle,...contact.angles)
++        observations++
++      }
++      if(['withdraw','restored','half','delivery','turn-angle','push-cut','rider-cut','drill649-stop','chainsaw649-stop','drill651-stop','chainsaw651-stop'].includes(name)){
++        const {time,stock,cp,samples,state,power}=trial
++        sub.diagnostic(JSON.stringify({name,time,cp,samples,power,results:state.results,joint:state.joint,pose:state.pose,cells:Object.keys(state.cells).length,stock}))
++      }
++      return {trial}
++    });assert(observations>0);sub.diagnostic(JSON.stringify({worstPosition,worstAngle,observations}))}finally{release?.()}
++  })
++})

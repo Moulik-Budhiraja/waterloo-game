@@ -1,0 +1,32 @@
+diff --git a/src/things/patio-and-outdoor-furniture/input.ts b/src/things/patio-and-outdoor-furniture/input.ts
+index 50e3421ff742ab21893edbb04ebd15339dc26dd5..a9058d6ffe104500891982d5fd50afafdb7a9287 100644
+--- a/src/things/patio-and-outdoor-furniture/input.ts
++++ b/src/things/patio-and-outdoor-furniture/input.ts
+@@ -1,3 +1,4 @@
++import {action as caption} from '../localized-text-system/controls.ts'
+ import {Vector3,Quaternion} from 'three'
+ import type {InteractionArbitration,Offer,Handle} from '../interaction-arbitration/index.ts'
+ import type {PlayerActivity} from '../player-activity-state/index.ts'
+@@ -48,7 +49,7 @@ export function connect(unit:Unit,site:Site,resolver:InteractionArbitration,acti
+  const remove=resolver.register({id:item+'/'+unit.id,
+    query(v){
+      const s=unit.state(),own=s.jobs.find(j=>j.actor===actor)
+-     if(own)return own.rest?[{id:own.point,verb:'stand',label:'Stand up',slot:'interact',kind:'stand',priority:240,
++     if(own)return own.rest?[{id:own.point,verb:'stand',...caption('interaction.action.stand'),slot:'interact',kind:'stand',priority:240,
+        intent:'stand',context:{owner:'life'},generation:1,revision:site.placement.revision,continuation:true,self:actor} as Offer]:[]
+      const offers:Offer[]=[]
+      const keys=[...s.available,...s.portions.filter(k=>unit.burner.accessible(k,actor,s.fraction))]
+diff --git a/tools/things/localized-text-system/writers.json b/tools/things/localized-text-system/writers.json
+index 470af007bc81895d82a88bc2b4566e89bb3b5cf9..839a27b3e723441c3aeeefbc68bd36310347ed9b 100644
+--- a/tools/things/localized-text-system/writers.json
++++ b/tools/things/localized-text-system/writers.json
+@@ -510,7 +510,8 @@
+     "src/things/sign-face-generator/qa.ts | show | true",
+     "src/things/recipe-discovery/fixture.ts | show | r.get(id)!.name",
+     "src/things/recipe-discovery/live.ts | show | on",
+-    "src/things/recipe-discovery/thing.ts | show | show"
++    "src/things/recipe-discovery/thing.ts | show | show",
++    "src/things/patio-and-outdoor-furniture/trial.ts | present | {serial:s.now+1,time:s.now,actor:'player',item:'empty',revision:1,feet,lens:camera.position,ray:camera.getWorldDirection(new Vector3()), matrix:new Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).toArray(),yaw:Math.atan2(axis.x,axis.z),fov:55,width:1060,height:648, device:touch?'finger':'keyboard',clear:()=>!glass}"
+   ],
+   "offline-review": [
+     "tools/streets-survey.mjs | generator | g.fillStyle='#fff';g.fillText(j,12,top+body/2+j*scale+4);g.fillText(j,c.width-12,top+body/2+j*scale+4)",

@@ -1,0 +1,776 @@
+diff --git a/src/main.ts b/src/main.ts
+index 5104be65148f1cfce34f43f857c046ae2529d415..8d06802bf7229dd0b1be96422f6f072a4ced2e51 100644
+--- a/src/main.ts
++++ b/src/main.ts
+@@ -9,6 +9,7 @@ import {fleetViews} from './things/level-of-detail/fleet.ts'
+ import {plantViews} from './things/level-of-detail/plants.ts'
+ import {shareSceneUniforms} from './scene-uniforms.ts'
+ import {walkingShadow} from './walking-shadow.ts'
++import {streetShadows} from './things/sun-shadows/thing.ts'
+ import {classifiedsQA} from './things/classifieds-and-marketplace/registry.ts'
+ import {labs as timetableLabs} from './things/grt-network-and-timetables/thing.ts'
+ import {labs as grtLabs} from './things/grt-bus-fleet/thing.ts'
+@@ -1216,6 +1217,9 @@ async function start(){
+   function render(){
+     const eye=prepareSky(gfx,materialGraphics.get(gfx)?.camera??camera)
+     centreShadow(eye)
++    streetShadows(city,()=>renderStreet(eye))
++  }
++  function renderStreet(eye:typeof camera){
+     gfx.surfaceStage.prepare?.()
+     const court=!rooms.active&&!!mirror&&camera.position.distanceToSquared(mirror.position)<65**2
+     const hall=!rooms.active&&!!atrium&&camera.position.distanceToSquared(atrium.position)<(mobile?65:138)**2
+diff --git a/src/things/sun-shadows/filter.ts b/src/things/sun-shadows/filter.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..b0a6dafd52778bc8d56cf1628eab0fd4be725db7
+--- /dev/null
++++ b/src/things/sun-shadows/filter.ts
+@@ -0,0 +1,102 @@
++import {Material,Vector4} from 'three'
++
++// Linear ramp convolved with a straight edge: 80% of its support lies
++// between the two measurement thresholds. Units here and below are metres.
++export const profile=`
++float discWidth(float gap){return clamp(.0093*gap,.015,1.5);}
++float edgeResponse(float x,float gap){return clamp(.5+.8*x/discWidth(gap),0.,1.);}`
++
++export function cloudGrid(){
++  return {walkCloud:{value:new Float32Array(81)},walkEast:{value:new Vector4()},walkSouth:{value:new Vector4()}}
++}
++export const kernel=`
++uniform vec3 walkDisc; // world texel, depth span, constant transmission or -1 for grid
++uniform float walkCloud[81];
++uniform vec4 walkEast,walkSouth;
++float additionalCloud(vec4 shadowPosition){
++  if(walkDisc.z>=0.)return walkDisc.z;
++  vec2 p=clamp(vec2(dot(walkEast,shadowPosition),dot(walkSouth,shadowPosition)),vec2(0.),vec2(7.99999));
++  int i=int(p.x)+9*int(p.y);
++  vec2 f=fract(p);
++  return mix(mix(walkCloud[i],walkCloud[i+1],f.x),mix(walkCloud[i+9],walkCloud[i+10],f.x),f.y);
++}
++${profile}
++float walkVisibility(sampler2D depths,vec2 size,float intensity,float bias,float radius,vec4 coord){
++  if(walkDisc.x<=0.)return getShadow(depths,size,intensity,bias,radius,coord);
++  vec3 p=coord.xyz/coord.w;
++  vec3 dx=dFdx(p),dy=dFdy(p);
++  float det=dx.x*dy.y-dx.y*dy.x;
++  vec2 slope=abs(det)>1e-16?vec2(dx.z*dy.y-dy.z*dx.y,dy.z*dx.x-dx.z*dy.x)/det:vec2(0.);
++  float cloud=additionalCloud(vec4(p,1.));
++  if(any(lessThan(p,vec3(0.)))||any(greaterThan(p,vec3(1.))))return cloud;
++  vec2 centre=p.xy*size;
++  float gap=0.,hits=0.;
++  for(int i=0;i<4;i++){
++    vec2 uv=(floor(centre-.5)+vec2(i%2,i/2)+.5)/size;
++    float d=(p.z+dot(uv-p.xy,slope)-unpackRGBAToDepth(texture2D(depths,uv)))*walkDisc.y;
++    if(d>.004){gap+=d;hits+=1.;}
++  }
++  float pixel=max(length(dx.xy),length(dy.xy))*size.x;
++  float separation=gap/max(hits,1.);
++  float spread=clamp(max(pixel,discWidth(separation)/walkDisc.x),1.,1.5/walkDisc.x);
++  // Bilinear tent at contact, wider symmetric kernel with blocker separation.
++  float lit=0.;
++  for(int j=0;j<4;j++){
++    vec2 at=centre+(vec2(j%2,j/2)-.5)*(spread-1.)*.8;
++    vec2 f=fract(at-.5);
++    // Resolve a sub-texel contact as the same ramp used by the edge probe.
++    // Blend back to a full tent when the pixel footprint exceeds a texel.
++    vec2 delta=(f-.5)*walkDisc.x;
++    vec2 contact=vec2(edgeResponse(delta.x,separation),edgeResponse(delta.y,separation));
++    f=mix(contact,f,clamp(max(pixel,discWidth(separation)/walkDisc.x)-.5,0.,.5)*2.);
++    for(int i=0;i<4;i++){
++      vec2 k=vec2(i%2,i/2),w=mix(1.-f,f,k);
++      vec2 uv=(floor(at-.5)+k+.5)/size;
++      float depth=unpackRGBAToDepth(texture2D(depths,uv));
++      float z=p.z+dot(uv-p.xy,slope);
++      lit+=w.x*w.y*step(z-.004/walkDisc.y,depth);
++    }
++  }
++  return cloud*mix(1.,lit*.25,intensity);
++}`
++const filter=`
++#if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
++${kernel}
++#endif`
++
++// Chain the owner's shader and cache key; do not mutate global Three chunks.
++export function receiver(m:Material,disc:{value:unknown},phase:{value:number},grid:ReturnType<typeof cloudGrid>){
++  const compile=m.onBeforeCompile,key=m.customProgramCacheKey
++  const original=key.call(m)
++  const patch:Material['onBeforeCompile']=function(this:Material,shader,renderer){
++    compile.call(this,shader,renderer)
++    if(shader.uniforms.plantTime){
++      const time=shader.uniforms.plantTime
++      shader.uniforms.plantTime={get value(){return time.value+phase.value}}
++    }
++    const pars='#include <shadowmap_pars_fragment>'
++    if(!shader.fragmentShader.includes(pars))return
++    shader.uniforms.walkDisc=disc
++    Object.assign(shader.uniforms,grid)
++    // Leave Three's include visible to later ambient/weather compilers.
++    // Only the street's single directional map can use this kernel. If an
++    // owner installs spot shadows, preserve stock sampling for that view.
++    shader.fragmentShader=shader.fragmentShader.replace(pars,pars+'\n'+filter+'\n')
++      .replace('#include <lights_fragment_begin>',`
++        #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS == 1 && NUM_SPOT_LIGHT_SHADOWS == 0
++          #define getShadow walkVisibility
++        #endif
++        #include <lights_fragment_begin>
++        #ifdef getShadow
++          #undef getShadow
++        #endif
++      `)
++  }
++  m.onBeforeCompile=patch
++  m.customProgramCacheKey=()=>(key===Material.prototype.customProgramCacheKey?original:key.call(m))+'|walk-disc-2'
++  m.needsUpdate=true
++  return ()=>{
++    if(m.onBeforeCompile!==patch)return
++    m.onBeforeCompile=compile;m.customProgramCacheKey=key;m.needsUpdate=true
++  }
++}
+diff --git a/src/things/sun-shadows/index.test.mjs b/src/things/sun-shadows/index.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..ca6e6ab4697527405fa83e6a8775b8524bb3af7b
+--- /dev/null
++++ b/src/things/sun-shadows/index.test.mjs
+@@ -0,0 +1,93 @@
++import test from 'node:test'
++import assert from 'node:assert/strict'
++import * as T from 'three'
++import {bind,clouds,offset,snap} from './index.ts'
++import {receiver,cloudGrid} from './filter.ts'
++import {bindMaterial,uniforms} from '../ambient-light-and-occlusion/shader.ts'
++
++test('chained ambient compilers retain their include, probe and current program key',()=>{
++  for(const ambientFirst of [false,true]){
++    const m=new T.MeshLambertMaterial(),before=m.onBeforeCompile
++    let version=1
++    m.customProgramCacheKey=()=>`owner:${version}`
++    const ambient=()=>bindMaterial(m,uniforms(),true)
++    const sun=()=>receiver(m,{value:new T.Vector3()},{value:0},cloudGrid())
++    const first=ambientFirst?ambient():sun(),second=ambientFirst?sun():ambient()
++    version++
++    assert.match(m.customProgramCacheKey(),/owner:2/)
++    const shader={...T.ShaderLib.lambert,uniforms:{}}
++    m.onBeforeCompile(shader,{})
++    assert.match(shader.fragmentShader,/irradiance\+=ambientChange/)
++    assert.match(shader.fragmentShader,/#define getShadow walkVisibility/)
++    assert.equal(shader.fragmentShader.split('#include <lights_fragment_begin>').length,2)
++    second();first();assert.equal(m.onBeforeCompile,before)
++  }
++})
++
++test('bounded station rays, horizon and zenith',()=>{
++  for(const [v,x,z] of [[[.02600854,.55780584,.82956386],-.046627,-1.487191],[[-.93533303,.05035318,.35016665],18.575452,-6.954212],[[.00486018,.89056484,.45483036],-.005457,-.510721],[[0,1,0],0,0]]){
++    const [a,b]=offset(v,1);assert.ok(Math.hypot(a-x,b-z)<.001)
++  }
++  for(const y of [-1,0,1e-12,NaN])assert.equal(offset([1,y,0],1),null)
++})
++test('cloud failure, duplicate, clamp, stale removal',()=>{
++  const c=clouds(),sample=()=>c.sample({},'moon',0)
++  for(const [x,y] of [[.5,.5],[-2,0],[2,1],[NaN,1]]){
++    const off=c.registerCloud(()=>({transmission:x}));assert.equal(sample(),y);assert.throws(()=>c.registerCloud(()=>1));off();off();assert.equal(sample(),1)
++  }
++  const off=c.registerCloud(()=>{throw Error()});assert.equal(sample(),1);off()
++})
++test('moving rounded target retains absolute receiver texels',()=>{
++  const sun=new T.DirectionalLight(),p=new T.Vector3(17.65,5.69,66.7),c=sun.shadow.camera
++  function at(x){
++    sun.target.position.set(x,6,67);sun.position.copy(sun.target.position).add(new T.Vector3(3,67,91));sun.updateMatrixWorld();sun.target.updateMatrixWorld()
++    snap(c,sun,p,84/3072,42);sun.shadow.updateMatrices(sun)
++    return p.clone().applyMatrix4(sun.shadow.matrix)
++  }
++  const a=at(17),b=at(18);assert.ok(Math.hypot(b.x-a.x,b.y-a.y)<1e-12)
++})
++test('live visibility query: open door, shut door, stacked glass and stale revision',()=>{
++  const scene=new T.Scene(),sun=new T.DirectionalLight(),b=bind(scene,sun,{shadowMap:{render(){}}})
++  const up=new T.Vector3(0,1,0),point=new T.Vector3(.5,.5,.5)
++  const s={D:1,incomingRay:[0,-1,0],activeDirection:[0,1,0],revision:2,instant:0,point}
++  const read=()=>b.service.visibility(point,up,'sun',2)
++  function sheet(y,transmission){
++    const m=new T.Mesh(new T.PlaneGeometry(2,2),new T.MeshStandardMaterial({side:T.DoubleSide}))
++    m.material.userData.transmission=transmission;m.rotation.x=Math.PI/2;m.position.set(.5,y,.5);m.castShadow=true;scene.add(m);m.updateMatrixWorld()
++    return m
++  }
++  assert.ok(read().pending);b.draw(s,()=>{});assert.equal(read().transmission,1)
++  const door=sheet(1,0);assert.equal(read().transmission,0);door.visible=false
++  sheet(2,.5);sheet(3,.5);assert.equal(read().transmission,.25)
++  const release=b.service.registerCloud(()=>({transmission:.5}));assert.equal(read().transmission,.125);release()
++  assert.ok(b.service.visibility(point,up,'sun',3).pending);b.stop();assert.ok(read().pending)
++})
++
++test('depth-only canopy threshold, fallback caster and exception rollback',()=>{
++  const sun=new T.DirectionalLight(),scene=new T.Scene()
++  const leaves=new T.MeshLambertMaterial({alphaTest:.43,alphaToCoverage:true,side:T.DoubleSide})
++  const crown=new T.InstancedMesh(new T.PlaneGeometry(),leaves,1);scene.add(crown)
++  const near=crown.clone();near.visible=false;scene.add(near)
++  near.customDepthMaterial=new T.MeshDepthMaterial()
++  near.geometry.setAttribute('plantWind',new T.InstancedBufferAttribute(new Float32Array(3),3))
++  let visited=false
++  const map={autoUpdate:true,render(){
++    visited=true;assert.equal(crown.castShadow,true);assert.equal(leaves.alphaToCoverage,false);assert.equal(leaves.alphaTest,.43)
++    assert.equal(crown.customDepthMaterial,near.customDepthMaterial)
++    throw Error('failed pass')
++  }}
++  const b=bind(scene,sun,{shadowMap:map,info:{render:{calls:0,triangles:0}}})
++  const s={D:1,activeDirection:[0,1,0],incomingRay:[0,-1,0],point:new T.Vector3(),instant:0,revision:1}
++  assert.throws(()=>b.draw(s,()=>map.render([sun],scene,new T.Camera())),/failed pass/)
++  assert.ok(visited);assert.equal(crown.castShadow,false);assert.equal(leaves.alphaToCoverage,true)
++  assert.equal(crown.customDepthMaterial,undefined);b.stop()
++})
++
++test('aborted draw restores state; no submission in dark interval',()=>{
++  const sun=new T.DirectionalLight(),scene=new T.Scene(),render=()=>{},renderer={shadowMap:{render,autoUpdate:true}}
++  const b=bind(scene,sun,renderer),s={D:0,incomingRay:null,revision:2,instant:0,point:new T.Vector3()}
++  const bias=sun.shadow.bias
++  assert.throws(()=>b.draw(s,()=>{throw Error('aborted')}))
++  assert.equal(sun.shadow.bias,bias);assert.equal(renderer.shadowMap.render,render)
++  b.draw(s,()=>assert.equal(sun.shadow.autoUpdate,false));assert.equal(b.service.stats().calls,0);b.stop()
++})
+diff --git a/src/things/sun-shadows/index.ts b/src/things/sun-shadows/index.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..d5929bf05239e6050494b34e97e245ebc5ee9ec6
+--- /dev/null
++++ b/src/things/sun-shadows/index.ts
+@@ -0,0 +1,168 @@
++import * as T from 'three'
++import type {LightingSample} from '../time-of-day-lighting/index.ts'
++import {cloudGrid,receiver} from './filter.ts'
++
++type Point={x:number,y:number,z:number}
++type Source='sun'|'moon'
++type Cloud=(point:Point,source:Source,instant:number)=>{transmission:number,revision:number}
++type Notice={event:'prepared'|'published'|'released'|'failed',generation:number,light:Source,area:string,revision:number}
++export function offset([x,y,z]:readonly number[],height:number,bound=5000){
++  if(!(y>0)||![x,y,z,height].every(Number.isFinite)||height>y*bound)return null
++  return [-height*x/y,-height*z/y]
++}
++export function clouds(){
++  let current:Cloud|undefined
++  return {
++    get active(){return !!current},
++    registerCloud(fn:Cloud){
++      if(current)throw Error('Cloud provider already installed')
++      current=fn
++      let live=true
++      return ()=>{if(live)current=undefined;live=false}
++    },
++    sample(p:Point,source:Source,t:number){
++      try{const c=current?.(p,source,t)?.transmission;return c!==undefined&&Number.isFinite(c)?T.MathUtils.clamp(c,0,1):1}
++      catch{return 1}
++    }
++  }
++}
++export function snap(c:T.OrthographicCamera,sun:T.DirectionalLight,p:Point,pitch:number,extent:number,shift=0){
++  const basis=new T.Matrix4().lookAt(sun.position,sun.target.position,c.up)
++  const axis=new T.Vector3()
++  function centre(i:number){
++    axis.setFromMatrixColumn(basis,i)
++    return (Math.round(axis.dot(p)/pitch)+(i?0:Math.round(shift)))*pitch-axis.dot(sun.target.position)
++  }
++  const x=centre(0),y=centre(1)
++  Object.assign(c,{left:x-extent,right:x+extent,bottom:y-extent,top:y+extent,near:-384,far:384})
++  c.updateProjectionMatrix()
++}
++let generation=0
++export function bind(scene:T.Scene,sun:T.DirectionalLight,renderer:T.WebGLRenderer){
++  const id=++generation,cloud=clouds(),grid=cloudGrid(),listeners=new Set<(n:Notice)=>void>()
++  const materials=new Map<T.Material,()=>void>(),disc={value:new T.Vector3(0,768,1)}
++  const shadow=sun.shadow,c=shadow.camera,extent=(c.right-c.left)/2,pitch=2*extent/shadow.mapSize.x
++  let latest:LightingSample|undefined,source:Source='sun',failures=0
++  const qa={phase:{value:0},shift:0,skip:'',direction:null as number[]|null,avatar:new Set<T.Object3D>()}
++  let record={revision:-1,light:source as Source,calls:0,triangles:0,updated:0,reused:0,bytes:0,cloud:1,matrix:[] as number[]}
++  function emit(event:Notice['event']){
++    for(const fn of listeners)try{fn({event,generation:id,light:source,area:'street',revision:latest?.revision??-1})}catch{failures++}
++  }
++  function install(m:T.Material){
++    if(materials.has(m))return
++    const restore=receiver(m,disc,qa.phase,grid)
++    function release(){m.removeEventListener('dispose',release);materials.delete(m);restore()}
++    materials.set(m,release);m.addEventListener('dispose',release)
++  }
++  function draw(s:LightingSample,run:()=>void){
++    latest=s;source=s.D?'sun':'moon'
++    const saved={near:c.near,far:c.far,left:c.left,right:c.right,top:c.top,bottom:c.bottom}
++    const {bias,normalBias,autoUpdate}=shadow,pos=sun.position.clone(),power=sun.intensity
++    const cloudFactor=cloud.sample(s.point,source,s.instant)
++    const map=renderer.shadowMap,original=map.render
++    let calls=0,triangles=0,updated=0
++    try{
++      if(qa.direction)sun.position.fromArray(qa.direction).normalize().multiplyScalar(116).add(sun.target.position)
++      const active=!!s.incomingRay&&(qa.direction??s.activeDirection)[1]>0&&power>0
++      if(!active)sun.intensity=0
++      shadow.autoUpdate=active
++      shadow.bias=-.004/768;shadow.normalBias=.005
++      snap(c,sun,s.point,pitch,extent,qa.shift)
++      disc.value.set(pitch,768,cloudFactor)
++      // Independent of the depth pass: interpolate additional attenuation
++      // across a world-aligned 96 m street patch at the observer's elevation.
++      const east=Math.round(s.point.x/12)-4,south=Math.round(s.point.z/12)-4
++      if(cloud.active){
++        for(let i=0;i<81;i++){
++          const p={x:12*(east+i%9),y:s.point.y,z:12*(south+Math.floor(i/9))}
++          const value=cloud.sample(p,source,s.instant)
++          grid.walkCloud.value[i]=value
++          if(value!==cloudFactor)disc.value.z=-1
++        }
++      }
++      // The wind owner normally only assigns its depth material to lod 0/1.
++      // Reuse that same binding for physical-only tiers of the same stand.
++      const windDepth=new Map<T.Material,T.Material>()
++      scene.traverse(o=>{
++        if(!(o instanceof T.Mesh))return
++        if(o.customDepthMaterial&&o.geometry.hasAttribute('plantWind')&&!Array.isArray(o.material)){
++          windDepth.set(o.material,o.customDepthMaterial);install(o.customDepthMaterial)
++        }
++        if(!o.receiveShadow||!o.visible)return
++        for(const m of Array.isArray(o.material)?o.material:[o.material]){
++          if(m instanceof T.MeshStandardMaterial||m instanceof T.MeshLambertMaterial||m instanceof T.MeshPhongMaterial)install(m)
++        }
++      })
++      emit('prepared')
++      map.render=function(lights,world,eye){
++        if(world!==scene||!lights.includes(sun)||!active||!map.autoUpdate)return original.call(this,lights,world,eye)
++        const changes=new Map<T.Mesh,boolean>(),sides=new Map<T.Material,T.Side|null>()
++        const coverage=new Set<T.Material>(),borrowed=new Set<T.Mesh>()
++        const info=renderer.info.render,before=info.calls,tris=info.triangles
++        try{
++          world.traverseVisible(o=>{
++            if(!(o instanceof T.Mesh)||Array.isArray(o.material))return
++            const m=o.material as T.Material
++            const canopy=o instanceof T.InstancedMesh&&m.alphaTest===.43&&m.side===T.DoubleSide
++            // Three substitutes .5 for every alpha-to-coverage material in
++            // its depth pass. Keep the owner's inclusive .43 cutout instead.
++            if(canopy&&m.alphaToCoverage){coverage.add(m);m.alphaToCoverage=false}
++            const omit=qa.skip==='tree'&&canopy||qa.skip==='avatar'&&qa.avatar.has(o)||
++              qa.skip==='bench'&&o.name.startsWith('Arts ')||qa.skip==='building'&&o.geometry.hasAttribute('surface')&&o.geometry.boundingSphere?.radius>8
++            const cast=(o.castShadow||canopy)&&!omit
++            if(cast&&canopy&&!o.customDepthMaterial&&o.geometry.hasAttribute('plantWind')&&windDepth.has(m)){
++              borrowed.add(o);o.customDepthMaterial=windDepth.get(m)
++            }
++            if(cast!==o.castShadow){changes.set(o,o.castShadow);o.castShadow=cast}
++            if(cast&&m.shadowSide===null&&!m.transparent){sides.set(m,null);m.shadowSide=T.DoubleSide}
++          })
++          original.call(this,lights,world,eye)
++          if(disc.value.z<0){
++            const inv=shadow.matrix.clone().invert().elements
++            grid.walkEast.value.set(inv[0]/12,inv[4]/12,inv[8]/12,inv[12]/12-east)
++            grid.walkSouth.value.set(inv[2]/12,inv[6]/12,inv[10]/12,inv[14]/12-south)
++          }
++          calls+=info.calls-before;triangles+=info.triangles-tris;updated+=shadow.mapSize.x**2
++        }finally{
++          for(const o of borrowed)o.customDepthMaterial=undefined
++          for(const m of coverage)m.alphaToCoverage=true
++          for(const [o,v] of changes)o.castShadow=v
++          for(const [m,v] of sides)m.shadowSide=v
++        }
++      }
++      run()
++      record={revision:s.revision,light:source,calls,triangles,updated,reused:0,bytes:shadow.map?shadow.mapSize.x**2*8:0,cloud:cloudFactor,matrix:shadow.matrix.toArray()}
++      emit('published')
++    }catch(e){failures++;latest=undefined;emit('failed');throw e}
++    finally{
++      map.render=original;disc.value.x=0
++      Object.assign(c,saved);c.updateProjectionMatrix();Object.assign(shadow,{bias,normalBias,autoUpdate})
++      sun.position.copy(pos);sun.intensity=power
++    }
++  }
++  const service={registerCloud:cloud.registerCloud,
++    stats:()=>({...record,failures,generation:id}),
++    observe(fn:(n:Notice)=>void){listeners.add(fn);return ()=>listeners.delete(fn)},
++    visibility(point:Point,normal:Point,light:Source,revision:number){
++      const s=latest
++      if(!s||revision!==record.revision||light!==source||!s.incomingRay)return {pending:true}
++      const dir=new T.Vector3().fromArray(s.activeDirection),origin=new T.Vector3().copy(point)
++      const uv=origin.clone().applyMatrix4(shadow.matrix)
++      if(uv.toArray().some(x=>x<0||x>1))return {pending:true}
++      const ray=new T.Raycaster(origin.addScaledVector(dir,.005),dir,0,384)
++      const candidates:T.Mesh[]=[]
++      scene.traverseVisible(o=>{if(o instanceof T.Mesh&&o.castShadow)candidates.push(o)})
++      let geometric=dir.dot(normal)>0?1:0,owner:number|null=null
++      const sheets=new Set<number>()
++      for(const hit of ray.intersectObjects(candidates,false)){
++        if(!geometric||sheets.has(hit.object.id))continue
++        const m=(hit.object as T.Mesh).material
++        const mat=Array.isArray(m)?m[hit.face?.materialIndex??0]:m
++        if(!mat?.visible)continue
++        sheets.add(hit.object.id);owner=hit.object.id
++        geometric*=mat.userData.transmission??(mat.transparent?1-mat.opacity:0)
++      }
++      return {pending:false,geometric,transmission:geometric*cloud.sample(point,light,s.instant),owner,revision}
++    }}
++  return {draw,service,qa,stop(){emit('released');listeners.clear();latest=undefined;for(const release of materials.values())release()}}
++}
+diff --git a/src/things/sun-shadows/probe.ts b/src/things/sun-shadows/probe.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..6e8c329a86226e8a4cae966200409e52f3666100
+--- /dev/null
++++ b/src/things/sun-shadows/probe.ts
+@@ -0,0 +1,59 @@
++import * as T from 'three'
++import {cloudGrid,kernel} from './filter.ts'
++
++// Keep the initial W depth and its 2x2 derivative quads. Each sweep then
++// evaluates the identical world samples against the CURRENT light map.
++export function survey(r:T.WebGLRenderer,c:T.PerspectiveCamera,sun:T.DirectionalLight,screen:T.WebGLRenderTarget){
++  const {width,height}=screen,shadow=sun.shadow
++  if(!screen.depthTexture||!shadow.map)throw Error('Missing receiver or light depth')
++  const w=2*Math.ceil(width/8),h=2*Math.ceil(height/8)
++  const target=()=>new T.WebGLRenderTarget(w,h,{depthBuffer:false,minFilter:T.NearestFilter,magFilter:T.NearestFilter})
++  const depth=target(),result=target(),cam=new T.OrthographicCamera(-1,1,1,-1,0,1)
++  const geometry=new T.PlaneGeometry(2,2)
++  const make=(source:string)=>new T.ShaderMaterial({uniforms:{
++    ...cloudGrid(),eyeDepth:{value:screen.depthTexture},held:{value:depth.texture},lightDepth:{value:shadow.map!.texture},
++    unproject:{value:new T.Matrix4().multiplyMatrices(c.matrixWorld,c.projectionMatrixInverse)},
++    lightMatrix:{value:shadow.matrix},size:{value:shadow.mapSize},resolution:{value:new T.Vector2(width,height)},
++    walkDisc:{value:new T.Vector3((shadow.camera.right-shadow.camera.left)/shadow.mapSize.x,768,1)}
++  },vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`
++    #include <packing>
++    uniform sampler2D eyeDepth,held,lightDepth;
++    uniform mat4 unproject,lightMatrix;
++    uniform vec2 resolution,size;
++    vec2 sampleUV(){
++      vec2 ij=floor(gl_FragCoord.xy);
++      return (8.*floor(ij*.5)+mod(ij,2.)+.5)/resolution;
++    }
++    ${source}`})
++  const save=make('void main(){gl_FragColor=packDepthToRGBA(texture2D(eyeDepth,sampleUV()).r);}')
++  const visibility=make(`
++    float getShadow(sampler2D s,vec2 v,float i,float b,float r,vec4 q){return 1.;}
++    ${kernel}
++    void main(){
++      float z=unpackRGBAToDepth(texelFetch(held,ivec2(gl_FragCoord.xy),0));
++      vec4 world=unproject*vec4(2.*vec3(sampleUV(),z)-1.,1.);
++      vec4 p=lightMatrix*(world/world.w);
++      float v=walkVisibility(lightDepth,size,1.,0.,1.,p);
++      gl_FragColor=vec4(v,float(z<1.),0.,1.);
++    }`)
++  const quad=new T.Mesh(geometry,save),pixels=new Uint8Array(w*h*4)
++  function paint(rt:T.WebGLRenderTarget,m:T.ShaderMaterial){
++    const previous=r.getRenderTarget()
++    try{quad.material=m;r.setRenderTarget(rt);r.render(quad,cam)}finally{r.setRenderTarget(previous)}
++  }
++  let initial:Uint8Array|undefined
++  function release(){depth.dispose();result.dispose();geometry.dispose();save.dispose();visibility.dispose()}
++  try{paint(depth,save)}catch(e){release();throw e}
++  return {release,read(){
++    paint(result,visibility);r.readRenderTargetPixels(result,0,0,w,h,pixels)
++    initial??=pixels.slice()
++    let max=0,partial=0,samples=0,changed=0
++    for(let y=0;y<h;y+=2)for(let x=0;x<w;x+=2){
++      const i=4*(y*w+x)
++      if(!initial[i+1])continue
++      samples++;if(initial[i]&&initial[i]<255)partial++
++      const delta=Math.abs(initial[i]-pixels[i]);max=Math.max(delta,max);if(delta>1)changed++
++    }
++    return {samples,partial,max,changed}
++  }}
++}
+diff --git a/src/things/sun-shadows/thing.ts b/src/things/sun-shadows/thing.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..60684e13f127b10b7a528bb128345515ebc2be10
+--- /dev/null
++++ b/src/things/sun-shadows/thing.ts
+@@ -0,0 +1,124 @@
++import * as T from 'three'
++import {clone} from 'three/examples/jsm/utils/SkeletonUtils.js'
++import type {Context,Thing} from '../feature-modules/index.ts'
++import {graphics} from '../material-library/bridge.ts'
++import {lightingScenes} from '../time-of-day-lighting/thing.ts'
++import type {TimeOfDayLighting} from '../time-of-day-lighting/index.ts'
++import {registerCapture} from '../capture-harness/thing.ts'
++import {bind,offset} from './index.ts'
++import {profile} from './filter.ts'
++import {survey} from './probe.ts'
++
++const draws=new WeakMap<object,(run:()=>void)=>void>()
++export function streetShadows(city:object,run:()=>void){
++  const draw=draws.get(city)
++  if(draw)draw(run);else run()
++}
++function edge(r:T.WebGLRenderer,gap:number){
++  const old=r.getRenderTarget(),rt=new T.WebGLRenderTarget(2001,1,{depthBuffer:false})
++  const mat=new T.ShaderMaterial({uniforms:{gap:{value:gap}},vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
++    fragmentShader:`uniform float gap;${profile}
++    void main(){gl_FragColor=vec4(vec3(edgeResponse((gl_FragCoord.x-1000.5)*.001,gap)),1.);}`})
++  const quad=new T.Mesh(new T.PlaneGeometry(2,2),mat),pixels=new Uint8Array(2001*4)
++  try{
++    r.setRenderTarget(rt);r.render(quad,new T.OrthographicCamera(-1,1,1,-1,0,1))
++    r.readRenderTargetPixels(rt,0,0,2001,1,pixels)
++    const cross=(q:number)=>pixels.findIndex((x,i)=>i%4===0&&x>=q*255)/4
++    return {gap,width:cross(.9)-cross(.1),centre:cross(.5)-1000}
++  }finally{r.setRenderTarget(old);rt.dispose();mat.dispose();quad.geometry.dispose()}
++}
++function controls(ctx:Context,b:ReturnType<typeof bind>,lights:TimeOfDayLighting,r:T.WebGLRenderer){
++  const {qa,service}=b,c=ctx.camera
++  let release:(()=>void)|undefined,initial:T.PerspectiveCamera|undefined
++  let copy:T.Object3D|undefined,visible=false,probe:ReturnType<typeof survey>|undefined
++  function restorePlayer(){
++    if(!copy)return
++    copy.removeFromParent();ctx.avatar.model.visible=visible
++    copy.traverse(o=>{if(o instanceof T.SkinnedMesh)o.skeleton.dispose()})
++    copy=undefined
++  }
++  function lock(seed:number){
++    if(seed!==37)throw Error('Unexpected shadow fixture seed')
++    initial=c.clone(false);qa.phase.value=0
++    ctx.avatar.group.traverse(o=>qa.avatar.add(o))
++    restorePlayer()
++    return {seed,eye:c.position.toArray()}
++  }
++  function setCloud(value?:number){
++    release?.();release=undefined
++    if(value!==undefined)release=service.registerCloud(()=>({transmission:value,revision:1}))
++  }
++  function poseFoot(h:number){
++    const live=ctx.avatar.model
++    if(!copy){
++      copy=clone(live);visible=live.visible;live.visible=false;ctx.avatar.group.add(copy)
++    }
++    const [hip,knee,foot]=['ThighR','ShinR','FootR'].map(name=>{
++      const bone=copy!.getObjectByName(name),saved=live.getObjectByName(name)
++      if(!bone||!saved)throw Error('Missing '+name)
++      bone.quaternion.copy(saved.quaternion);return bone
++    })
++    const pos=(o:T.Object3D)=>o.getWorldPosition(new T.Vector3())
++    const rot=(o:T.Object3D)=>o.getWorldQuaternion(new T.Quaternion())
++    if(h>0){
++      const a=pos(hip),b=pos(knee),end=pos(foot),q=rot(foot),target=end.clone().add(new T.Vector3(0,h,0))
++      const axis=target.clone().sub(a),d=axis.length(),u=a.distanceTo(b),v=b.distanceTo(end)
++      axis.normalize()
++      const forward=b.clone().sub(a).addScaledVector(axis,-b.clone().sub(a).dot(axis)).normalize()
++      const x=(d*d+u*u-v*v)/(2*d)
++      const bend=a.clone().addScaledVector(axis,x).addScaledVector(forward,Math.sqrt(Math.max(0,u*u-x*x)))
++      function aim(joint:T.Object3D,child:T.Object3D,next:T.Vector3){
++        const p=pos(joint),turn=new T.Quaternion().setFromUnitVectors(pos(child).sub(p).normalize(),next.clone().sub(p).normalize())
++        joint.quaternion.copy(rot(joint.parent!).invert().multiply(turn).multiply(rot(joint)))
++      }
++      aim(hip,knee,bend);aim(knee,foot,target);foot.quaternion.copy(rot(foot.parent!).invert().multiply(q))
++    }
++    copy.updateWorldMatrix(true,true)
++    return pos(foot).toArray()
++  }
++  function cameraAt(name:string,dx=0){
++    if(name==='C'&&initial)c.copy(initial,false)
++    else if(name==='W'){c.position.set(28+dx,20.6905,55);c.lookAt(19,6.1905,73)}
++    else if(name==='L'){c.position.set(9,9,23);c.lookAt(12,5.1,27)}
++    else if(name==='X'){c.position.set(40,11,94);c.lookAt(36,5,90)}
++    else throw Error('Unknown shadow camera')
++    c.updateMatrixWorld();ctx.gfx.sky.position.copy(c.position)
++  }
++  return {prepare:(_:unknown,seed:number)=>lock(seed),lock,setCloud,poseFoot,cameraAt,
++    target:(name:string):[number,number,number]=>name==='L'?[12,5.1,27]:name==='X'?[36,5,90]:[19,6.1905,73],
++    async ready(name:string){
++      if(name!=='settled'||service.stats().revision!==lights.current().revision||r.getContext().isContextLost())throw Error('Shadow pass not published')
++    },
++    observe:()=>({pass:service.stats(),sample:lights.current(),offset:offset(qa.direction??lights.current().activeDirection,1)}),
++    sampleCourt(screen:T.WebGLRenderTarget){
++      probe??=survey(r,c,lightingScenes.get(ctx.city)!.sun,screen)
++      return probe.read()
++    },
++    edge:(d:number)=>edge(r,d),pinBeams:(v:number[]|null)=>{qa.direction=v},
++    pageCentre:(x:number)=>{qa.shift=x},casterMask:(omit:string)=>{qa.skip=omit},
++    windPhase:(seconds:number)=>{qa.phase.value=seconds},
++    dispose(){
++      setCloud();qa.phase.value=0;qa.direction=null;qa.shift=0;qa.skip='';qa.avatar.clear()
++      probe?.release();probe=undefined;restorePlayer()
++      if(initial)cameraAt('C')
++      initial=undefined
++    }}
++}
++export default {
++  id:'sun-shadows',requires:['time-of-day-lighting','level-of-detail'],
++  setup(ctx){
++    const env=lightingScenes.get(ctx.city),renderer=graphics.get(ctx.gfx)?.renderer
++    if(!env?.lighting||!renderer)return {}
++    const lights=ctx.get<TimeOfDayLighting>('time-of-day-lighting'),b=bind(ctx.scene,env.sun,renderer)
++    let sample=lights.current()
++    ctx.onCleanup(lights.subscribe(ctx.id,s=>{sample=s}))
++    draws.set(ctx.city,run=>env.lighting?b.draw(sample,run):run())
++    ctx.onCleanup(()=>{draws.delete(ctx.city);b.stop()})
++    if(typeof window!=='undefined'&&'__take' in window&&['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')){
++      const adapter=controls(ctx,b,lights,renderer),remove=registerCapture(ctx.id,adapter)
++      Object.assign(window,{sunShadowQA:adapter})
++      ctx.onCleanup(()=>{remove();adapter.dispose();Reflect.deleteProperty(window,'sunShadowQA')})
++    }
++    return {service:b.service}
++  }
++} satisfies Thing
+diff --git a/tools/things/sun-shadows/check.mjs b/tools/things/sun-shadows/check.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..fdf65a1b7143545f33e916b21b9cb953707fdf2a
+--- /dev/null
++++ b/tools/things/sun-shadows/check.mjs
+@@ -0,0 +1,121 @@
++import {chromium} from 'playwright-core'
++import {withViewBuild} from '../../build.mjs'
++import {spawn} from 'node:child_process'
++import {once} from 'node:events'
++import {mkdirSync,writeFileSync} from 'node:fs'
++import {resolve,sep} from 'node:path'
++import {parseArgs} from 'node:util'
++const {values:{out,case:n,profile}}=parseArgs({options:{out:{type:'string'},case:{type:'string'},profile:{type:'string'}}})
++if(!out||!['1','2','3','4','all'].includes(n)||resolve(out).startsWith(process.cwd()+sep)||resolve(out)===process.cwd())throw Error('--case 1|2|3|4|all --out DIR outside source')
++mkdirSync(out,{recursive:true})
++async function run(root){
++ const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
++ try{
++  const [buf]=await Promise.race([once(server.stdout,'data'),once(server,'exit').then(()=>{throw Error('Server exited')})])
++  const url=buf.toString().match(/http:.+\//)[0]+'?qa'
++  for(const test of n==='all'?['1','4','3','2']:[n])for(const mobile of [false,true]){
++   const tag=(mobile?'m':'d')+test
++   if(profile&&profile!==tag[0])continue
++   const browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--enable-gpu',...(process.platform==='darwin'?['--use-angle=metal']:[])]})
++   try{
++    console.log('Starting',tag,browser.version())
++    const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1440,height:900},deviceScaleFactor:mobile?2:1,hasTouch:mobile,isMobile:mobile})
++    const errors=[]
++    page.on('pageerror',e=>{console.error(e.message);errors.push(e.message)})
++    page.on('console',m=>{
++      const text=m.text().slice(0,2500)
++      if(m.type()==='error'){console.error(text);errors.push(text)}
++      else if(m.type()==='warning'&&/GL_INVALID|WebGL:|binding TypeError/.test(text))console.warn(text)
++    })
++    const t=Date.parse('2026-10-26T17:00Z')
++    // Pin civil time only. Playwright's virtual Performance object is not
++    // a valid receiver for the live ambient pass's native monotonic timer.
++    await page.addInitScript(t=>{
++      const Native=Date
++      window.Date=new Proxy(Native,{
++        apply:()=>new Native(t).toString(),
++        construct:(ctor,args,target)=>Reflect.construct(ctor,args.length?args:[t],target),
++        get:(ctor,key)=>key==='now'?()=>t:Reflect.get(ctor,key)
++      })
++    },t)
++    await page.route('**/conditions',r=>r.fulfill({json:{clock:t,stale:false,report:null}}))
++    await page.addInitScript(()=>{window.__take=true;let seed=37;Math.random=()=>{let z=seed+=0x6D2B79F5;z=Math.imul(z^(z>>>15),z|1);z^=z+Math.imul(z^(z>>>7),z|61);return ((z^(z>>>14))>>>0)/4294967296}})
++    await page.goto(url,{timeout:120000})
++    await page.waitForFunction(()=>window.walk&&document.body.classList.contains('ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0',null,{timeout:180000})
++    await page.evaluate(async t=>{
++      walk.freeze();walk.clockQA.pin(t,'Clear')
++      if(!await walk.go(17.65,66.7,2.45,.38))throw Error('Placement failed')
++      await walk.streaming.drain();walk.p.elapsed=0;walk.update(0,true);detailQA.lockWorld(37);sunShadowQA.lock(37)
++      await detailQA.ready('settled');await sunShadowQA.ready('settled')
++      const {x,y,z,wet,blocked}=walk.info()
++      if(wet||blocked||Math.hypot(x-17.65,y-5.6905,z-66.7)>.001)throw Error('Unexpected Arts ground')
++      const gl=walk.renderer.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info')
++      console.log('Settled',JSON.stringify({x,y,z,eye:walk.chase.camera.position.toArray(),fov:walk.chase.camera.fov,buffer:[gl.drawingBufferWidth,gl.drawingBufferHeight],driver:ext&&gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)}))
++    },t)
++    const trace=[]
++    async function frame(name,opts={}){
++     const {pic,...result}=await page.evaluate(o=>{
++      const a=sunShadowQA,{renderer}=walk
++      if(o.hour){walk.clockQA.pin(Date.parse(`2026-10-26T${o.hour}:00Z`),o.sky??'Clear');walk.update(0,true)}
++      if('cloud' in o)a.setCloud(o.cloud??undefined)
++      if('beam' in o)a.pinBeams(o.beam)
++      if('shift' in o)a.pageCentre(o.shift)
++      if('wind' in o)a.windPhase(o.wind)
++      const foot='lift' in o?a.poseFoot(o.lift):null
++      a.casterMask(o.skip??'');a.cameraAt(o.camera??'C',o.dx);walk.render()
++      const court=o.survey?a.sampleCourt(walk.lens.screen):null
++      const gl=renderer.getContext(),error=gl.getError()
++      if(error||gl.isContextLost())throw Error('GL '+error)
++      const observation=a.observe()
++      if(observation.pass.revision!==observation.sample.revision)throw Error('Shadow revision is stale')
++      return {court,pic:o.omit?null:renderer.domElement.toDataURL(),foot,eye:walk.chase.camera.position.toArray(),...observation}
++     },opts)
++     trace.push({name,...result});writeFileSync(resolve(out,tag+'.json'),JSON.stringify(trace))
++     if(pic){
++      writeFileSync(resolve(out,tag+name+'.png'),Buffer.from(pic.split(',')[1],'base64'))
++      console.log(tag,name,result.pass.calls,result.pass.triangles,result.offset,result.pass.cloud)
++     }
++    }
++    await frame('C');await frame('W',{camera:'W',survey:test==='2'})
++    if(test==='1'){
++      for(const skip of ['tree','avatar','bench','building'])await frame(skip,{camera:skip==='avatar'?'C':'W',skip})
++      const edges=await page.evaluate(()=>[0,1,10,200].map(d=>sunShadowQA.edge(d)))
++      console.log(edges);trace.push({edges});await frame('restore')
++      if(process.env.SHADOW_SMOKE){
++        // A short, explicitly non-qualifying pass for software rasterizers.
++        await frame('night',{hour:'05'});await frame('late',{hour:'22'});await frame('overcast',{hour:'17',sky:'Overcast'})
++        await frame('clear',{hour:'17'});await frame('below',{beam:[0,-1,0]});await frame('reset',{beam:null})
++        for(const cloud of [.5,0,null])await frame('cloud'+cloud,{cloud})
++        for(const dx of [0,1,0])await frame('sweep'+dx,{camera:'W',dx,survey:true,omit:true})
++        for(const camera of ['L','X']){
++          await frame(camera,{camera});await frame(camera+'Off',{camera,skip:'tree'})
++        }
++        await frame('wind',{camera:'X',wind:1});await frame('still',{camera:'X',wind:0})
++        for(const lift of [0,.15,0])await frame('foot'+lift,{lift})
++      }
++    }
++    if(test==='2'){
++      for(const boundary of [false,true])for(let i=0;i<=120;i++)await frame('eye'+boundary+i,{camera:'W',dx:1-Math.abs(i-60)/60,shift:boundary?(i<60?.49:.51):0,omit:true,survey:true})
++      for(const camera of ['L','X']){
++        await frame(camera,{camera,shift:0});await frame(camera+'Off',{camera,skip:'tree'})
++      }
++      for(let i=1;i<=60;i++)await frame('wind'+i,{camera:'X',wind:i/60,omit:i!==60})
++      await frame('reset',{camera:'X',wind:0})
++    }
++    if(test==='3'){
++      for(const cancel of [false,true])for(let i=0;i<=(cancel?12:18);i++)await frame('shoe'+cancel+i,{lift:cancel&&i===12?0:.15*Math.min(i/12,(18-i)/6),omit:![0,12,18].includes(i)})
++      await frame('restore',{camera:'W'})
++    }
++    if(test==='4'){
++      await frame('night',{hour:'05'});await frame('late',{hour:'22'});await frame('overcast',{hour:'17',sky:'Overcast'})
++      await frame('noon',{hour:'17'});await frame('below',{beam:[0,-1,0]});await frame('reset',{beam:null})
++      for(const cloud of [.5,0,null])await frame('cloud'+cloud,{cloud})
++    }
++    await page.evaluate(()=>sunShadowQA.dispose())
++    if(errors.length)throw Error(errors.join('\n'))
++   }finally{await browser.close()}
++  }
++ }finally{server.kill()}
++}
++if(process.env.SHADOW_VIEW_ROOT)await run(resolve(process.env.SHADOW_VIEW_ROOT))
++else await withViewBuild(out,run)
+diff --git a/tools/things/sun-shadows/compare.mjs b/tools/things/sun-shadows/compare.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..746ce5d66d4589a5e6d10921d177b2365b0589ed
+--- /dev/null
++++ b/tools/things/sun-shadows/compare.mjs
+@@ -0,0 +1,45 @@
++import {createCanvas,loadImage} from '@napi-rs/canvas'
++import {readFileSync,existsSync,readdirSync,writeFileSync} from 'node:fs'
++import {resolve} from 'node:path'
++const out=process.argv[2],files=readdirSync(out).filter(f=>f.endsWith('.png')).sort()
++const path=name=>resolve(out,name)
++async function read(name){
++  const image=await loadImage(path(name)),{width:w,height:h}=image
++  const g=createCanvas(w,h).getContext('2d');g.drawImage(image,0,0)
++  return {image,w,h,pixels:g.getImageData(0,0,w,h).data}
++}
++const sheet=createCanvas(4*360,Math.ceil(files.length/4)*240),g=sheet.getContext('2d')
++g.fillStyle='#151515';g.fillRect(0,0,sheet.width,sheet.height)
++writeFileSync(path('review.json'),JSON.stringify({columns:4,files},null,2))
++for(const [i,file] of files.entries()){
++  const {image,w,h}=await read(file),x=i%4*360,y=Math.floor(i/4)*240,k=Math.min(360/w,218/h)
++  g.drawImage(image,x+(360-k*w)/2,y,k*w,k*h)
++  if(/^d1[CW]\.png$/.test(file)){
++    const full=createCanvas(w,h);full.getContext('2d').drawImage(image,0,0)
++    writeFileSync(path(file.replace('.png','.jpg')),full.toBuffer('image/jpeg',94))
++  }
++}
++writeFileSync(path('review.jpg'),sheet.toBuffer('image/jpeg',94))
++for(const tag of ['d','m']){
++  const pairs=[['1W','1bench'],['1W','1tree'],['1W','1building'],['1C','1avatar'],['1C','1restore'],['2L','2LOff'],['2X','2XOff'],['2X','2wind60'],['2X','2reset'],['3C','3shoefalse12'],['3C','3shoefalse18'],['3C','3shoetrue12'],['4C','4noon'],['4C','4cloudnull']]
++  pairs.push(['1L','1LOff'],['1X','1XOff'],['1X','1wind'],['1X','1still'],['1C','1foot0'],['1C','1foot0.15'],['1C','1cloudnull'])
++  for(const [a,b] of pairs){
++    if(!existsSync(path(tag+b+'.png')))continue
++    const {pixels:p}=await read(tag+a+'.png'),{pixels:q}=await read(tag+b+'.png')
++    let count=0,max=0,brighter=0
++    for(let k=0;k<p.length;k+=4){
++      const d=Math.max(...[0,1,2].map(i=>Math.abs(p[k+i]-q[k+i])))
++      if(d>1){count++;if(q[k]+q[k+1]+q[k+2]>p[k]+p[k+1]+p[k+2])brighter++}
++      max=Math.max(max,d)
++    }
++    console.log(tag,a,b,{count,max,brighter})
++  }
++  if(existsSync(path(tag+'2.json'))){
++    const trace=JSON.parse(readFileSync(path(tag+'2.json')))
++    for(const boundary of [false,true]){
++      const eyes=trace.filter(f=>f.name.startsWith('eye'+boundary))
++      console.log(tag,'boundary',boundary,'samples',eyes.length,'matrices',new Set(eyes.map(f=>JSON.stringify(f.pass.matrix))).size,
++        'receivers',eyes[0]?.court.samples,'partial',eyes[0]?.court.partial,'maximum',Math.max(...eyes.map(f=>f.court.max)))
++    }
++  }
++}

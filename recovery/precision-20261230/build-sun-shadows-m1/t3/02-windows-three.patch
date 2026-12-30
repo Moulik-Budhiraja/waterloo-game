@@ -1,0 +1,51 @@
+diff --git a/tests/renderer-identity.test.mjs b/tests/renderer-identity.test.mjs
+index aa721aad14550b3d6c254f097331f616efa8c4ee..3c06ef854b42fa1a00702e6742c9d044c0c743aa 100644
+--- a/tests/renderer-identity.test.mjs
++++ b/tests/renderer-identity.test.mjs
+@@ -3,6 +3,18 @@ import assert from 'node:assert/strict'
+ import {runInNewContext} from 'node:vm'
+ import {build} from 'esbuild'
+ import {resourceIds} from '../tools/build.mjs'
++import {contextDisposals} from '../tools/three-disposals.mjs'
++
++test('Three adapters match both native esbuild path conventions',()=>{
++ for(const [plugin,file] of [[resourceIds(),'three.core.js'],[contextDisposals(),'three.module.js']]){
++  let filter
++  plugin.setup({onLoad:options=>{filter=options.filter}})
++  for(const path of ['/game/node_modules/three/build/','C:\\game\\node_modules\\three\\build\\']){
++   assert.match(path+file,filter)
++   assert.doesNotMatch(path+file+'.map',filter)
++  }
++ }
++})
+ 
+ test('allocating Three resources keeps the simulation seed and supports browsers without native UUIDs',async()=>{
+  const result=await build({plugins:[resourceIds()],stdin:{contents:`
+diff --git a/tools/build.mjs b/tools/build.mjs
+index 2bef0f270e2a0607e8443d15a586701c8060ce29..fa4f2375b496ceea39bbcf380c4510307ed10959 100644
+--- a/tools/build.mjs
++++ b/tools/build.mjs
+@@ -60,7 +60,7 @@ function clonePublic(out){
+ // own implementation for contexts without the native API.
+ export function resourceIds(){
+   return {name:'resource-ids',setup(build){
+-    build.onLoad({filter:/three\/build\/three\.core\.js$/},({path})=>{
++    build.onLoad({filter:/three[\\/]build[\\/]three\.core\.js$/},({path})=>{
+       const source=readFileSync(path,'utf8')
+       const declaration='function generateUUID() {'
+       if(!source.includes(declaration))throw Error('Check the Three.js resource identity adapter')
+diff --git a/tools/three-disposals.mjs b/tools/three-disposals.mjs
+index 961da297669d2284b3f7a145606a821de856b8c4..76512967ce1ac23819dfba9d806af044f08b6e74 100644
+--- a/tools/three-disposals.mjs
++++ b/tools/three-disposals.mjs
+@@ -254,7 +254,9 @@ export function instanceBindings(source){
+ 
+ export function contextDisposals(){
+   return {name:'context-disposals',setup(build){
+-    build.onLoad({filter:/three\/build\/three\.module\.js$/},({path})=>{
++    // esbuild supplies native paths. Skipping this hook leaves Paving's
++    // std140 block unbound on Windows, even when the shaders link.
++    build.onLoad({filter:/three[\\/]build[\\/]three\.module\.js$/},({path})=>{
+       const {version}=JSON.parse(readFileSync(resolve(path,'../../package.json'),'utf8'))
+       if(version!=='0.180.0')throw Error('Check the Three.js disposal adapter for '+version)
+       return {contents:fixturePrograms(packedUniforms(restoreDisposals(instanceBindings(readFileSync(path,'utf8'))))),loader:'js'}
