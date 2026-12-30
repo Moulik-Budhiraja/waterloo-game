@@ -59,6 +59,7 @@ export function tabletopDice(r:Room,x:number,y:number,z:number){
     for(const t of [.562,.786,.892])note(149+t*42,.037,.082,t)
   },1.718)
   action.repeat=true
+  action.available=()=>time<0
   r.activity.animate(dt=>{
     if(time<0)return
     time=Math.min(.892,time+dt)
