@@ -839,7 +839,8 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
         }
         if(op==='respond'){
           const x=parent&&recipient(parent,a)
-          if(x?.read===undefined||x.finished||parent.topic!==undefined&&!current(parent.topic)||!visible(parent,a)||(parent.legs?parent.to:parent.from)!==b||!question(parent)||
+          if(x?.read===undefined||x.finished||parent.offer&&d.cursor>=parent.offer.deadline||
+            parent.topic!==undefined&&!current(parent.topic)||!visible(parent,a)||(parent.legs?parent.to:parent.from)!==b||!question(parent)||
             !['answer','decline','clarify'].includes(intent)||intent==='answer'&&!text(body))return 'invalid'
         }else if(intent==='preference'){
           if(group?.kind!=='match'||body||c.attachment)return 'invalid'

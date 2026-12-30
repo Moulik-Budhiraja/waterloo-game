@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {conversationView,planAction,threadView} from '../src/things/messaging-backend/thread-view.ts'
+import {conversationView,invitationExpiry,planAction,threadView} from '../src/things/messaging-backend/thread-view.ts'
 
 for(const action of [{decision:'accept'},{decision:'decline'},{decision:'counter'},{intent:'clarify'}]){
   test(`offscreen invitation: ${action.decision??action.intent} reveals before an explicit reply`,t=>{
@@ -27,6 +27,25 @@ test('unread invitation does not intercept a new invite or a booked-plan change'
     planAction(fields,question,assert.fail,(op,command)=>sent.push([op,command]))()
     assert.deepEqual(sent.pop(),['send',fields])
   }
+})
+
+test('an open page refreshes once per invitation deadline even without a hold or a message event',t=>{
+  const {page}=setup(t)
+  const lines=[{plan:{hold:false,terms:{deadline:90}}},{},{plan:{hold:false,terms:{deadline:30}}}]
+  const current=page([[1,80],[2,140],[3,200]],['accept','decline','clarify','back'],100)
+  const expired=invitationExpiry(lines,10)
+  assert.equal(expired(29),false)
+  assert.equal(expired(30),true)
+  assert.equal(expired(31),false)
+  const next=page([[1,80],[2,140],[3,200]],['back'])
+  next.view.restore(current.view.capture())
+  assert.equal(next.viewport.scrollTop,100)
+  const again=invitationExpiry(lines,30)
+  assert.equal(again(89),false)
+  assert.equal(again(91),true)
+  assert.equal(again(92),false)
+  assert.equal(invitationExpiry(lines,91),undefined)
+  assert.equal(invitationExpiry([],10),undefined)
 })
 
 function setup(t){

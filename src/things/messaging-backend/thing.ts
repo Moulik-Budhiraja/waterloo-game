@@ -1,5 +1,5 @@
 import {travel} from './travel.ts'
-import {conversationView,planAction,threadView,type ListPosition,type ReadingPosition} from './thread-view.ts'
+import {conversationView,invitationExpiry,planAction,threadView,type ListPosition,type ReadingPosition} from './thread-view.ts'
 import {arrived,type Point,type Terms,type Decision} from './plans.ts'
 import {liveSources} from './live.ts'
 import {bindNews,type News} from './gossip.ts'
@@ -84,6 +84,7 @@ export default {
     const trace:unknown[]=[]
     let foreground:HTMLElement|undefined,refresh:(()=>void)|undefined,dirty=false
     let exposing:number|undefined,stopWatching:(()=>void)|undefined
+    let expired:ReturnType<typeof invitationExpiry>
     ctx.onCleanup(s.subscribe(a,n=>{
       if(link.qa)trace.push(n)
       if(exposing!==undefined&&n.type==='read'&&n.message===exposing)return
@@ -94,7 +95,7 @@ export default {
       if(!active()){city.close();return}
       city.show(title,text,buttons)
       foreground=panel.querySelector('p')??undefined
-      refresh=undefined;dirty=false
+      refresh=undefined;expired=undefined;dirty=false
     }
     function canRefresh(){
       // show() focuses the phone. Defer while another surface owns focus.
@@ -283,6 +284,7 @@ export default {
         }
       }
       const view=threadView(panel,viewport,keys,lines,spans)
+      expired=invitationExpiry(lines,clock.now().instant)
       refresh=()=>{if(canRefresh())thread(to,before,view.capture())}
       if(position)view.restore(position)
       else if(spans.length&&spans.at(-1)!.getBoundingClientRect().bottom>viewport.getBoundingClientRect().bottom)
@@ -339,7 +341,10 @@ export default {
       s.update()
       if(!foreground?.isConnected||!city.open){stopWatching?.();return}
       if(!active()){stopWatching?.();city.close()}
-      else if(dirty)refresh?.()
+      else{
+        if(expired?.(clock.now().instant))dirty=true
+        if(dirty)refresh?.()
+      }
     }}
   }
 } satisfies Thing

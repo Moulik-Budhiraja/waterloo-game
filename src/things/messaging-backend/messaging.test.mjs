@@ -478,6 +478,25 @@ test('typed consent and impossible terms cannot produce a booking',()=>trial(x=>
 
 const meetingPoint={key:'Kitchener/Court',x:5,y:0,z:3,level:1}
 const practice={place:'Kitchener court',activity:'practice',point:meetingPoint,start:U+30*60000}
+test('an incoming social counteroffer cannot be clarified at its deadline',()=>trial(x=>{
+  if(!x.phone.contact(A,C))x.exchange('trade',A,C)
+  x.access.quote=a=>({duration:0,route:'at venue',freeAt:a===C?U+60*60000:U})
+  const later=90*60000
+  x.issue('send',{offer:{...practice,activity:'dinner',alternatives:[U+later]}},'committed',A,C)
+  x.advance(10000)
+  x.issue('read',{message:2},'committed',A,C)
+  const counter=x.s.plan(A,2)
+  assert.equal(counter.terms.deadline,U+later)
+  assert.equal(counter.hold,false)
+  x.advance(later-1)
+  assert.deepEqual(x.s.choices(A,2),['accept','decline','clarify'])
+  x.advance(later)
+  assert.deepEqual(x.s.choices(A,2),[])
+  x.issue('respond',{parent:2,intent:'clarify'},'invalid',A,C)
+  assert.equal(x.s.history(A,pair(A,C)).length,2)
+  assert.deepEqual(x.s.plan(A,2).seats,[])
+}))
+
 for(const reason of ['absent host','nobody','death','break in visit'])test('attendance · '+reason,()=>trial(x=>{
   x.access.quote=()=>({duration:0,route:'at venue'})
   x.access.position=(a,_,t)=>({point:meetingPoint,connected:reason==='break in visit'?

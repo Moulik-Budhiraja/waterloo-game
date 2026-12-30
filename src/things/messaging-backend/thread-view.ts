@@ -8,6 +8,19 @@ export function planAction(fields:Partial<Command>,question:{id:number,read?:num
   }
 }
 
+// A counteroffer may expire without a plan event for the recipient. A redraw
+// arms the next deadline from the newly displayed page, not the whole history.
+export function invitationExpiry(lines:{plan?:{terms:{deadline:number}}}[],now:number){
+  let next=Infinity
+  for(const {plan} of lines)if(plan&&plan.terms.deadline>now)next=Math.min(next,plan.terms.deadline)
+  if(next===Infinity)return
+  return (instant:number)=>{
+    if(instant<next)return false
+    next=Infinity
+    return true
+  }
+}
+
 export type ReadingPosition={top:number,following:boolean,visible:Map<number,number>,focus?:string}
 
 // Connections renders a separate close button and one choice button per option, in order.
