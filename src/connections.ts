@@ -1184,10 +1184,14 @@ export class Connections {
     }
     if(selected?.locked){this.passage?.start(selected,()=>false);return}
     const start=(pay:boolean)=>{
-      const theft=!pay&&!d.keys.includes(id)&&!d.taken.includes(id)
-      if(!this.canDrive()||this.drive.operable?.(c)===false||this.drive.nearby(this.p,c)!==c||d.custody||
-        pay&&!d.keys.includes(id)&&!d.taken.includes(id)&&(d.reports||d.cash<12)){
-        this.close();this.notify(d.reports?label('connections.notice.settle-reports-in-your-wallet'):label('connections.notice.car-access-costs-12'));return
+      const existing=d.keys.includes(id)||d.taken.includes(id),theft=!pay&&!existing
+      const denied=!this.canDrive()||this.drive.operable?.(c)===false||this.drive.nearby(this.p,c)!==c||d.custody||
+        pay&&!existing&&(d.reports||d.cash<12)
+      const property=this.state.property
+      const missingPack=!denied&&property&&!property.storage()&&(!existing||!property.canDrive(id))
+      if(denied||missingPack){
+        this.close();this.notify(missingPack?label('connections.notice.retrieve-backpack-for-keys'):
+          d.reports?label('connections.notice.settle-reports-in-your-wallet'):label('connections.notice.car-access-costs-12'));return
       }
       const evidence=theft?this.perception?.entry(c):undefined
       this.close()

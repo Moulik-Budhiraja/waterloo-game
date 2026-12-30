@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
 import {CityState} from '../src/city-state.ts'
 import {bindCity} from '../src/things/inventory-and-ownership/city.ts'
-import {createInventory} from '../src/things/inventory-and-ownership/index.ts'
+import {createInventory,itemId,key} from '../src/things/inventory-and-ownership/index.ts'
 import {english} from '../src/things/localized-text-system/screen.ts'
 import {createActivity} from '../src/things/player-activity-state/index.ts'
 import {registerOwners} from '../src/things/player-activity-state/live.ts'
@@ -56,6 +56,68 @@ for(const [prior,status,fee] of [[undefined,'$12 access',12],[true,'Member',0],[
     assert.equal(before-state.data.cash,fee)
   })
 }
+
+function parked(){
+  const f=setup(),{city,events,offer}=f,inventory=createInventory(),id='lot/4'
+  const pack=itemId('city-property','pack')
+  city.state=new CityState({getItem:()=>null,setItem(){}})
+  const property=bindCity(city.state,inventory,()=>720,n=>'resident/'+n)
+  city.passage.front={}
+  city.passage.start=(_,authorize)=>{events.push('entry');assert.ok(authorize())}
+  city.witnesses=()=>[100067]
+  let menu
+  city.show=(_,__,choices)=>{menu=choices}
+  function move(change){
+    const producer='loose-prop'
+    const request={actor:'player',producer,serial:inventory.serial(producer),minute:720,expected:{},changes:[change]}
+    const plan=inventory.preview(request)
+    assert.equal(plan.status,'valid',plan.reason)
+    assert.equal(inventory.commit({...request,expected:plan.expected}).status,'committed')
+  }
+  return {...f,id,property,data:city.state.data,
+    drop:()=>move({id:pack,kind:'drop',holder:'player',place:{anchor:key('loose',pack),city:'Waterloo',room:'exterior',level:0,xyz:[4,.107,5],q:[0,0,0,1]}}),
+    reclaim:()=>move({id:pack,kind:'move',holder:null,place:{actor:'player',slot:'back'}}),
+    pocket:()=>move({id:inventory.keysFor(id)[0].id,kind:'move',holder:'player',place:{actor:'player',slot:'pocket1'}}),
+    enter(pay){
+      menu=undefined
+      offer()()
+      if(menu)menu.find(c=>c.field?.key===(pay?'connections.choice.get-keys-12':'connections.choice.steal-car'))[1]()
+    }}
+}
+
+for(const prior of [false,true])for(const pay of [true,false])test(`${prior?'existing':'new'} ${pay?'member':'taken'} sedan needs its backpack before entry`,()=>{
+  const {city,data,property,events,enter,drop,reclaim,id}=parked()
+  if(prior)enter(pay)
+  events.length=0
+  drop()
+  assert.equal(property.storage(),false)
+  assert.equal(property.canDrive(id),false)
+  const before=structuredClone([data.cash,data.keys,data.taken,data.incidents,data.reports,data.owed])
+  enter(pay)
+  assert.deepEqual(events,['connections.notice.retrieve-backpack-for-keys'])
+  assert.equal(city.open,false)
+  assert.deepEqual([data.cash,data.keys,data.taken,data.incidents,data.reports,data.owed],before)
+  reclaim()
+  assert.ok(property.storage())
+  enter(pay);enter(pay)
+  assert.deepEqual(events.slice(1),['entry','entry'])
+  assert.ok(property.canDrive(id))
+  assert.equal(data.cash,pay?33:45)
+  assert.deepEqual(data.keys,pay?[id]:[])
+  assert.deepEqual(data.taken,pay?[]:[id])
+  assert.equal(data.incidents?.length??0,pay?0:1)
+  assert.equal(data.owed,pay?0:48)
+})
+
+test('a reachable member key works without the backpack',()=>{
+  const {property,events,enter,pocket,drop,id,data}=parked()
+  enter(true);pocket();drop()
+  assert.equal(property.storage(),false)
+  assert.equal(property.canDrive(id),true)
+  enter(true)
+  assert.deepEqual(events,['entry','entry'])
+  assert.equal(data.cash,33)
+})
 
 test('phone omits blocked, unsupported and locked front doors',()=>{
   for(const front of [undefined,{unsupported:true},{locked:true}]){
