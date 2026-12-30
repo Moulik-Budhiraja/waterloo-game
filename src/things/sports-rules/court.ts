@@ -612,7 +612,9 @@ export function parkGame(ctx:Context,engine:ReturnType<typeof createRules>,resid
       if(e.out>beside||e.in>beside||called()||queue.retained(player))return []
       const dx=place.x-ctx.player.x,dz=place.z-ctx.player.z
       if((dx*facing.x+dz*facing.z)/(Math.hypot(dx,dz)||1)<.2)return []
-      return [{verb:queue.has(player)?'quit':'call'}]
+      if(queue.has(player))return [{verb:'quit'}]
+      if(!over(court.state.phase)&&court.match.snapshot().out.includes(player))return []
+      return [{verb:'call'}]
     },
     act(c:Choice):boolean{
       if(visiting)return visiting.act(c)

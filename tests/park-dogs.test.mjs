@@ -5,6 +5,7 @@ import {data,ground,site,phys} from './world.mjs'
 import {Chase} from '../src/camera.ts'
 import {Life} from '../src/life.ts'
 import {Walker} from '../src/physics.ts'
+import {landing} from '../src/travel.ts'
 import {dogEntry,dogFence,fetchRun,tossGrip} from '../src/park-plan.ts'
 import {fetchPose,fetchBall} from '../src/park-dogs.ts'
 import {inRing,midpoint,segments} from '../src/geo.ts'
@@ -81,6 +82,43 @@ test('throw leaves the wrist, bounces twice, reaches the muzzle, and returns on 
     }
     assert.ok(Math.hypot(ball.position.x-p.x,ball.position.z-p.z)<1.924)
   }
+})
+
+test('map travel back to the throw mark cannot restart fetch before the retriever returns',()=>{
+  const p=new Walker(),cam=new Chase(),life=new Life(),rooms={phys},crowd={selected:[]}
+  const pin=landing(phys,...fetchRun.at(-.44,-1.651))
+  assert.equal(pin?.offset,0)
+  const arrive=yaw=>{
+    p.teleport(pin.x,phys.height(pin.x,pin.z),pin.z,yaw)
+    cam.place(yaw,.16);cam.tick(0,p,phys,true);site.tick(0,p)
+  }
+  const offer=()=>life.offer(p,cam,rooms,site,crowd)?.point
+  const act=()=>life.act(p,cam,rooms,site,crowd,{})
+  const wait={forward:0,right:0,run:false,jump:false}
+  function advance(frames){
+    for(let i=0;i<frames;i++){
+      life.step(1/60,p,wait,cam,phys);site.tick(1/60,p);cam.tick(1/60,p,phys)
+    }
+  }
+  arrive(fetchRun.yaw+Math.PI)
+  const toss=offer()
+  assert.ok(toss?.fetch)
+  act();assert.equal(life.motion,'toss')
+  advance(222) // 3.7 seconds, at the far end of the run
+  const far=lab.position.clone()
+  assert.ok(Math.hypot(far.x-p.x,far.z-p.z)>20)
+  life.reset();arrive(cam.yaw)
+  assert.notEqual(offer(),toss)
+  act();assert.notEqual(life.motion,'toss')
+  toss.run() // A previously captured callback must not rewind the run either.
+  advance(1)
+  assert.ok(lab.position.distanceTo(far)<.1)
+  advance(245) // 7.8 seconds total: the local run has ended.
+  assert.equal(offer(),toss)
+  act();assert.equal(life.motion,'toss')
+  advance(15)
+  assert.ok(ball.position.distanceTo(new Vector3(...fetchBall(.25,floor)))<.001)
+  site.tick(8,p)
 })
 
 test('the collie changes pace, stays inside, and leaves the throwing path clear',()=>{

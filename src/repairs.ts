@@ -13,6 +13,7 @@ export const shop=2100280112,clerk=312941944880
 export type Phase='fire'|'secured'|'offer'|'helper'|'contractor'|'inspection'|'open'
 export type Incident={phase:Phase,seconds:number,step:number,budget:number,kit:'shop'|'helper'|'contractor'|'installed',paid:boolean}
 export function incident():Incident{return {phase:'fire',seconds:0,step:0,budget:30,kit:'shop',paid:false}}
+const offerPage='lester-repair-offer'
 const door:Pt=[499.9443,-637.9174],angle=-2.6480065124
 const at=(u:number,v:number)=>local(...door,angle,u-1.92159,v-4.907)
 const exit:Pt[]=[[2.55,-.31],[1.92159,3.5],[1.92159,7.5]]
@@ -28,6 +29,7 @@ export function evacuation(i:number,seconds:number){
   return {pos:at(...path[path.length-1]),a:angle-1.3,walking:false}
 }
 export class Repairs {
+  private offerBody?:HTMLElement
   gate=new Bounds()
   city:Connections
   rooms:Interiors
@@ -104,7 +106,11 @@ export class Repairs {
       this.transition('secured',fixed('repairs.status.out'))
     else if(j.phase==='secured'&&j.seconds>=6)
       this.transition('offer',fixed('repairs.status.clerk'))
-    else if(j.phase==='offer'&&j.seconds>=90)this.assign(false)
+    else if(j.phase==='offer'&&j.seconds>=90){
+      const c=this.city
+      if(this.offerBody&&c.open&&c.panel.dataset.page===offerPage&&c.panel.contains(this.offerBody))c.close()
+      this.assign(false)
+    }
     else if(j.phase==='contractor'&&j.seconds>=12&&!this.inside)this.finish()
     else if(j.phase==='inspection'&&j.seconds>=5&&!this.inside&&this.distance(door)>.85)
       this.transition('open',fixed('repairs.status.open'))
@@ -149,12 +155,12 @@ export class Repairs {
     if(this.inside){
       if(j.phase==='helper'){
         if(this.inReach())
-          return [fixed('interaction.repairs.measure'),fixed('interaction.repairs.table'),fixed('interaction.repairs.chairs')][j.step]
+          return [fixed('interaction.repairs.measure'),fixed('interaction.repairs.table'),fixed('interaction.repairs.chairs'),fixed('interaction.repairs.retry-pay')][j.step]
         return fixed('interaction.repairs.face')
       }
       return j.phase==='fire'?fixed('interaction.repairs.fire'):fixed('interaction.repairs.exit')
     }
-    if((j.phase==='offer'||j.phase==='helper')&&this.talk())return fixed('interaction.repairs.talk')
+    if((j.phase==='offer'||j.phase==='helper')&&this.talk())return j.step===3?fixed('interaction.repairs.retry-pay'):fixed('interaction.repairs.talk')
     if(this.distance(door)<2.4&&this.locked){
       if(j.phase==='offer')return fixed('interaction.repairs.closed')
       if(j.phase==='fire')return fixed('interaction.repairs.alarm')
@@ -162,20 +168,25 @@ export class Repairs {
     }
   }
   act(){
-    const j=this.job,label=this.prompt(),c=this.city
+    const j=this.job,label=this.promptText(),c=this.city
     if(!j||!label)return false
+    if(j.phase==='helper'&&j.step===3){
+      if(this.inside?this.inReach():this.talk())this.finish()
+      else c.notify(label)
+      return true
+    }
     if((j.phase==='offer'||j.phase==='helper')&&this.talk()){
       c.state.remember(clerk).met=true
       c.state.save()
       const leave=()=>c.close()
       if(j.phase==='helper')c.show(words('repairs.page.clerk'),words('repairs.dialogue.your-kit-is-reserved-finish-the-table-insid'),[option(words('repairs.choice.return-kit'),()=>{leave();if(this.talk()&&j.phase==='helper')this.assign(false)}),option(words('repairs.choice.leave'),leave)])
-      else c.show(words('repairs.page.clerk'),words('repairs.dialogue.the-crew-replaced-the-screen-and-wall-i-sti'),[
+      else this.showOffer(words('repairs.dialogue.the-crew-replaced-the-screen-and-wall-i-sti'),[
         option(words('repairs.choice.offer-to-work'),()=>{
           if(!this.talk()||j.phase!=='offer')return leave()
           if(!this.available()||c.state.remember(clerk).trust<0){
             leave();c.notify(words('repairs.notice.i-need-a-trusted-helper-with-free-hands-and'));return
           }
-          c.show(words('repairs.page.clerk'),words('repairs.dialogue.one-hour-30-take-our-kit-inside-and-face-th'),[
+          this.showOffer(words('repairs.dialogue.one-hour-30-take-our-kit-inside-and-face-th'),[
             option(words('repairs.choice.accept-kit'),()=>{leave();if(this.talk()&&this.available()&&j.phase==='offer')this.assign(true)}),
             option(words('repairs.choice.decline'),()=>{leave();if(this.talk()&&j.phase==='offer')this.assign(false)})])
         }),option(words('repairs.choice.leave'),leave)])
@@ -196,9 +207,15 @@ export class Repairs {
     }else c.notify(label)
     return true
   }
+  private showOffer(text:ReturnType<typeof words>,choices:Parameters<Connections['show']>[2]){
+    const c=this.city
+    c.show(words('repairs.page.clerk'),text,choices,offerPage)
+    this.offerBody=c.panel.querySelector('p')??undefined
+  }
   assign(helper:boolean){
     const j=this.job!
-    if(j.phase!=='offer'&&(helper||j.phase!=='helper'))return
+    if(j.phase!=='offer'&&(helper||j.phase!=='helper'||j.step===3))return
+    this.offerBody=undefined
     j.kit=helper?'helper':'contractor'
     this.transition(j.kit,helper?fixed('repairs.status.reserved'):fixed('repairs.status.booked'))
   }
@@ -206,13 +223,26 @@ export class Repairs {
     const j=this.job!,c=this.city
     if(j.phase!=='contractor'&&(j.phase!=='helper'||j.step!==3))return
     if(j.kit!==j.phase||j.budget!==30)return
+    // The wallet checkpoints the completed job during record. A refused wage
+    // leaves step 3 intact so claiming it again never repeats the final work.
+    const d=c.state.data,prior={...j},jobs=d.jobs,trust=d.people[clerk]?.trust
     j.paid=j.kit==='helper'
     j.kit='installed';j.budget=0
-    if(j.paid){c.state.data.jobs++;c.state.remember(clerk).trust++}
+    if(j.paid){d.jobs++;c.state.remember(clerk).trust++}
     j.phase='inspection';j.seconds=0
-    c.state.record(j.paid?words('repairs.history.lester-table-repair'):words('repairs.history.lester-contractor-completed-repairs'),j.paid?30:0,"Lester")
+    const entry=j.paid?words('repairs.history.lester-table-repair'):words('repairs.history.lester-contractor-completed-repairs')
+    if(!c.state.record(entry,j.paid?30:0,'Lester')&&j.paid){
+      Object.assign(j,prior)
+      d.jobs=jobs
+      if(trust!==undefined)d.people[clerk].trust=trust
+      else delete d.people[clerk]
+      c.state.save()
+      c.notify(words('repairs.notice.pay-refused'))
+      return
+    }
     this.refresh()
-    if(this.distance(door)<22)c.notify(j.paid?words('repairs.notice.paid-30-step-outside-for-inspection'):words('repairs.notice.inspection-underway'))
+    if(this.distance(door)<22)c.notify(!j.paid?words('repairs.notice.inspection-underway'):
+      this.inside?words('repairs.notice.paid-30-step-outside-for-inspection'):words('repairs.notice.paid-inspection'))
   }
 }
 export function barricade(r:Room){

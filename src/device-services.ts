@@ -1,4 +1,4 @@
-import {cents,choice,label,verbatim} from './things/localized-text-system/city.ts'
+import {cents,choice,label,verbatim,type Line} from './things/localized-text-system/city.ts'
 import {phrase,fixed} from './things/localized-text-system/screen.ts'
 import {ref,resolve,type Reference} from './things/localized-text-system/index.ts'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -104,26 +104,29 @@ export class Devices {
     if(index+1<a.inbox.length)choices.push(choice(label('device-services.choice.older'),()=>this.inbox(index+1)))
     if(index)choices.push(choice(label('device-services.choice.newer'),()=>this.inbox(index-1)))
     choices.push(choice(label('phone.home.back'),()=>c.phone()))
-    if(this.conversations)choices.push(choice(fixed('device-services.button.conversations'),this.conversations.open))
-    if(this.client==='Phone')c.dating?.inbox(choices)
+    if(this.client==='Phone'){
+      if(this.conversations)choices.push(choice(fixed('device-services.button.conversations'),this.conversations.open))
+      c.dating?.inbox(choices)
+    }
     // Older receipts can outlive their message key or argument schema.
     const body=m?.field&&!resolve(m.field,'en-CA').fallback?m.field:m?.text
     c.show(label('device-services.page.messages'),body??label('device-services.inbox.empty'),choices)
   }
-  nearby(){
-    if(!this.city.remote())return
+  nearby(onRefusal?:(reason:Line)=>void){
+    if(!this.city.remote(onRefusal))return
     const c=this.city
     const choices:Choice[]=[]
     for(const stop of [...c.stops].sort((a,b)=>distance(c.p,a)-distance(c.p,b))){
       choices.push(choice(ref('device-services.button.place-direction',{place:verbatim(stop.place),direction:verbatim(c.bearing(stop))}),
         ()=>this.search(undefined,stop.id)))
     }
-    choices.push(choice(label('phone.home.back'),()=>c.listings()))
+    choices.push(choice(label('phone.home.back'),()=>c.listings(c.mobile?.listingRefusal)))
     c.show(label('device-services.page.search-by-location'),label('device-services.dialogue.nearest-first'),choices)
   }
-  search(laptop?:boolean,seller?:number){
-    if(!this.city.remote())return
+  search(laptop?:boolean,seller?:number,onRefusal?:(reason:Line)=>void){
+    if(!this.city.remote(onRefusal))return
     const c=this.city,a=this.a,choices:Choice[]=[]
+    const results=()=>this.search(laptop,seller,c.mobile?.listingRefusal)
     for(const key of models){
       const item=equipment[key],s=c.stops[item.stop],sale=a.offers[key]
       if(!s||sale?.buyer!==undefined||(seller!==undefined?s.id!==seller:(key==='fold')!==laptop))continue
@@ -135,9 +138,9 @@ export class Devices {
           if(!c.remote())return
           if(sale){delete a.offers[key];message(a,ref('device-services.inbox.cancelled-item',{item:verbatim(item.name)}));c.state.save()}
           else if(!arrange(c.state,key,s)){c.show(label('device-services.page.no-reply'),
-            label('device-services.dialogue.seller-unavailable'),[choice(label('phone.home.back'),()=>c.listings())]);return}
+            label('device-services.dialogue.seller-unavailable'),[choice(label('phone.home.back'),results)]);return}
           this.search(laptop,seller)
-        }),choice(label('phone.home.jobs'),()=>c.jobs()),choice(label('phone.home.back'),()=>c.listings())]
+        }),choice(label('phone.home.jobs'),()=>c.jobs()),choice(label('phone.home.back'),results)]
         c.show(ref('device-services.page.model',{model:key}),[
           ref('device-services.line.listing',{model:key,name:verbatim(firstName(s.id)),place:verbatim(s.place),direction:verbatim(c.bearing(s))}),
           short>0?ref('device-services.line.short',{amount,short}):ref('device-services.line.price',{amount})
@@ -145,7 +148,7 @@ export class Devices {
       }))
     }
     const count=choices.length
-    choices.push(choice(label('phone.home.back'),()=>c.listings()))
+    choices.push(choice(label('phone.home.back'),()=>seller!==undefined?this.nearby(c.mobile?.listingRefusal):c.listings(c.mobile?.listingRefusal)))
     c.show(seller!==undefined?c.stops.find(s=>s.id===seller)!.place:
       laptop?label('device-services.page.used-laptops'):
       label('device-services.page.used-phones'),
@@ -178,6 +181,7 @@ export class Devices {
             if(c.state.data.cash<item.price)return reply(
               ref('device-services.reply.you-re-amount-short-i-can-wait',{amount:cents(item.price-c.state.data.cash)}))
             if(a.left||a.revoked)return reply(fixed('device-services.reply.bring-your-signed-in-phone-for-pairing'))
+            if(c.state.property?.storage()===false)return reply(fixed('device-services.reply.retrieve-backpack'))
             if(distance(c.p,r)>1.12)return reply(fixed('device-services.reply.step-closer-so-i-can-pass-it-over'))
             c.show(firstName(r.id),
               label('device-services.dialogue.that-works-ready-to-pay'),[choice(ref('device-services.button.pay-amount',{amount:Math.round((item.price)*100)}),

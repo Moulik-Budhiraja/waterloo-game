@@ -1,6 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {step,tabIndex,rise,queue,overlaps,position} from '../src/things/ui-framework/index.ts'
+import {nativeActivation,step,tabIndex,rise,queue,overlaps,position} from '../src/things/ui-framework/index.ts'
+
+test('panel and elevator buttons leave both Enter keys and Space to native activation',()=>{
+  for(const code of ['Enter','NumpadEnter','Space'])assert.equal(nativeActivation(code),true,code)
+  for(const code of ['Tab','ArrowDown','Digit1','Numpad1','Escape','KeyE','KeyP','KeyM'])
+    assert.equal(nativeActivation(code),false,code)
+})
 
 test('Tab enters from either end when focus is missing and wraps within the list',()=>{
   assert.equal(tabIndex(-1,4,false),0)

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Learning,enrol} from '../src/learning.ts'
+import {english} from '../src/things/localized-text-system/screen.ts'
 import {createInventory,itemId,profiles} from '../src/things/inventory-and-ownership/index.ts'
 import {adapters} from '../src/things/inventory-and-ownership/providers.ts'
 
@@ -12,11 +13,11 @@ function world(borrow=true,saved){
   const history=[],notices=[]
   const save=()=>{assert.ok(api.city(data));return true}
   save()
-  let choices=[]
+  let choices=[],body
   const life={hasCourseCopy:api.hasCourseCopy,borrowCourseCopy:api.borrowCourseCopy},city={life,
     state:{data,record(note){history.push(note);return save()},save},p:{elapsed:1},
     workers:[{id:'p0161'}],crowd:{encounters:{}},drive:{},clock:()=>630,workDay:()=>0,otherDuty:()=>false,
-    show(_title,_body,rows){choices=rows},close(){choices=[]},notify(note){notices.push(note)}}
+    show(_title,lines,rows){body=lines;choices=rows},close(){choices=[]},notify(note){notices.push(note)}}
   const learning=new Learning(city,{active:{l:{b:{id:43250595}},level:0,toRoom:()=>[36.191,18.614]}})
   if(borrow){
     life.course(shelf).perform()
@@ -31,13 +32,36 @@ function world(borrow=true,saved){
     assert.equal(inv.commit({...q,expected:plan.expected}).status,'committed')
     assert.equal(inv.get(copy).holder,on?'player':null)
   }
-  return {life,term,learning,city,inv,wear,history,notices,choice:key=>choices.find(c=>c.field.key===key)?.[1]}
+  const status=()=>{learning.page();return english(body.at(-1))}
+  return {life,term,learning,city,inv,wear,history,notices,status,choice:key=>choices.find(c=>c.field.key===key)?.[1]}
 }
 
 function fill(inv){
   inv.register('contents',1,{units:Array.from({length:12},(_,i)=>({key:String(i),owner:'player',
     def:profiles.card,place:{parent:pack,slot:'main'}}))})
 }
+
+test('Davis timetable distinguishes a dropped copy from a carried copy without losing loan details',()=>{
+  const {term,wear,status}=world()
+  term.request='p0269'
+  const carried=status()
+  assert.match(carried,/^Carrying course copy · Due .+ · Isabel waiting$/)
+  wear(false)
+  assert.equal(status(),carried.replace('Carrying course copy','On loan · Not carrying course copy'))
+  term.due=term.now-1
+  const overdue=status()
+  assert.match(overdue,/^On loan · Not carrying course copy · Overdue .+ · Isabel waiting$/)
+  wear(true)
+  assert.equal(status(),overdue.replace('On loan · Not carrying course copy','Carrying course copy'))
+})
+
+test('Davis timetable counts a copy borrowed without a pack as carried',()=>{
+  const {life,inv,wear,status}=world(false)
+  wear(false)
+  life.course(shelf).perform()
+  assert.deepEqual(inv.get(copy).place,{actor:'player',slot:'loan'})
+  assert.match(status(),/^Carrying course copy · Due /)
+})
 
 test('reclaiming a full pack after reload leaves a directly borrowed Davis copy in its loan socket',()=>{
   const w=world(false)

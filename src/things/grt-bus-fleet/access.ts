@@ -1,4 +1,5 @@
 import {wheelchair} from '../../boarding.ts'
+import type {Shift} from '../../ion.ts'
 
 // Coach coordinates are metres from the unsprung datum. The landing is
 // supplied by the stand (or the isolated test apron), never by weather.
@@ -181,3 +182,20 @@ export function access(w:number){
   return {save,restore,site,boxes,banks,operate,tick,read,tip,passage,capacity}
 }
 export type Equipment=ReturnType<typeof access>
+
+// The scheduled service window stays open while the moving blade temporarily
+// closes the passage. Actual admission still requires the finished crossing.
+export function rampControl(eq:Equipment,shift:Shift|undefined,p:Parameters<Shift['inside']>[0],u:number,v:number){
+  const a=eq.read(),clear=Math.abs(u-5.278)>.68||v>2.8
+  const boarding=shift?.boarding()
+  if(a.blocked==='ramp'){
+    // Resume the interrupted direction, including a partially folded blade.
+    // tick still checks every increment against the current obstacle boxes.
+    if(clear)eq.operate('retry')
+  }else if(a.deploy&&!a.blocked){
+    const serving=shift?.network?.open??!!boarding
+    const exiting=shift?.network?.distance===0&&!shift.aboard&&shift.inside(p)
+    if(a.passage&&v<.94&&shift?.aboard||!serving&&clear&&!exiting)eq.operate('stow')
+  }
+  return v>1.5&&clear&&!!(a.passage||a.blocked)&&!!boarding
+}

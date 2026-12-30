@@ -12,6 +12,7 @@ import {masks,playLayer,setTargets,smoothWeight,stopLayer,type Layer} from '../c
 import type {Support} from '../character-animation/feet.ts'
 import type {Side} from '../character-animation/rig.ts'
 import {occupied} from '../door-handling/hand.ts'
+import type {Inventory} from '../inventory-and-ownership/index.ts'
 import {collecting,armClear,crossing,duration,parts,preview,rotation,skin,target,turn,valid,type Bend,type Part} from './fit.ts'
 import type {ActionPoint} from '../../actions.ts'
 import type {Input} from '../../physics.ts'
@@ -110,6 +111,8 @@ export function createReach(ctx:Context){
     const body=avatar.body,q=part.point
     reason='unavailable'
     if(ctx.signal?.aborted||part===suspended||!enabled||!physics.bodies||!body||body.released||body.controlled||!p.grounded||rooms.active!==part.room||!part.guard())return
+    // Direct refills must pass the same empty-grip check as bindOrders.
+    if(q.refill&&ctx.get<Inventory>('inventory-and-ownership').held('player').some(item=>item.grip))return
     if(part.slot&&!part.slot.available()||part.support&&!part.support())return
     if(part.face&&(!part.face.elements.every(Number.isFinite)||Math.abs(part.face.determinant())<1e-10))return
     if(![part.yaw,part.width,part.height,...part.center.toArray()].every(Number.isFinite)||part.width<0||part.height<0)return

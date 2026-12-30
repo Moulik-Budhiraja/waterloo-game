@@ -38,7 +38,7 @@ function world(t){
       households:[{id:'h0001',incomeBand:1}]}
     const p={x:1,y:0,z:0,elapsed:1,grounded:true}
     const city={p,state:new CityState(storage),allows:()=>true,close(){},notify(field){city.notice=field},drive:{},
-      atTill:()=>false,crowd:{encounters:{active:new Map()},flee:new Map()},life:{},otherDuty:()=>false,
+      atTill:()=>false,crowd:{encounters:{active:new Map()},flee:new Map()},life:{},otherDuty:()=>false,panel:{dataset:{},querySelector:()=>({}),contains:()=>true},
       show(_,lines,choices){city.lines=lines;city.choices=choices}}
     const homes=await neighbours(new Scene(),{height:()=>0},p,{visible:()=>true},{},{},local,{},city,town)
     const ctrl=new AbortController(),id='game-clock'

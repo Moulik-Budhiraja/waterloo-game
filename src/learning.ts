@@ -67,7 +67,26 @@ function lectureResult(s:Term,room:string){
   return fixed('learning.feedback.attendance-confirmed')
 }
 
+const timetablePage='learning-timetable',callPage='learning-jin-call'
+function nextTimetableChange(s:Term){
+  const today=s.now-s.now%day
+  // Midnight changes the absolute destinations of the wait buttons.
+  let next=today+day
+  const consider=(at?:number)=>{if(at!==undefined&&at>s.now&&at<next)next=at}
+  if(!s.attended){consider(s.first);consider(today+600);consider(today+680)}
+  if(!s.asked){consider(today+720);consider(s.first+120)}
+  if(s.owner===isabel)consider(s.due)
+  if(s.owner==='player'&&s.due!==undefined){
+    consider(s.due+1) // Overdue starts strictly after the due minute.
+    if(s.award)consider(s.due+30*day)
+  }
+  consider(s.pickup)
+  if(!s.award)consider(s.applied)
+  return next
+}
 export class Learning{
+  private timetableChange=Infinity
+  private call?:{body:HTMLElement,cutoff:number}
   private session?:{seat:ActionPoint,end:number}
   private city:Connections
   private rooms:Interiors
@@ -127,6 +146,19 @@ export class Learning{
     if(!s)return
     const time=this.time()
     if(time>s.now){advance(s,time);c.state.save()}
+    const call=this.call
+    if(call){
+      if(!c.open||c.panel.dataset.page!==callPage||!c.panel.contains(call.body))this.call=undefined
+      else if(s.now>=call.cutoff){
+        this.call=undefined
+        this.page(fixed('learning.result.jin-is-away'))
+      }
+    }
+    // The term may already have advanced. Rebuild once even across several boundaries.
+    if(s.now>=this.timetableChange){
+      this.timetableChange=Infinity
+      if(c.open&&c.panel.dataset.page===timetablePage)this.page()
+    }
     if(s.owner==='player'&&c.life.reading?.id===5&&!this.hasCopy(s))c.life.reading=undefined
     const run=this.session
     if(!run)return
@@ -163,16 +195,20 @@ export class Learning{
       if(waits.has(to))return
       waits.add(to)
       add(label,()=>{
+        const body=c.panel.querySelector('p')
+        this.timetableChange=Infinity
         if(to>s.now){
           if(!c.waitUntil){advance(s,to);c.setMinute(to%day)}
           else if(!c.waitUntil(to,'course'))return this.page(needsHouseholdReload.has(c)?
             fixed('interaction.house.reload'):ref('learning.study.wait-incomplete',when(to)))
         }
-        this.page()
+        // A wait can shut down the handset or replace this page before returning.
+        if(c.open&&c.panel.dataset.page===timetablePage&&body&&c.panel.contains(body))this.page()
+        else advance(s,this.time())
       })
     }
     const room=()=>this.rooms.active?.l.b.id===43250630&&l.seat?this.rooms.active.at(l.seat.point.x,l.seat.point.z):undefined
-    const status=s.owner==='player'?ref('learning.study.loan',{...when(s.due!),
+    const status=s.owner==='player'?ref(this.hasCopy(s)?'learning.study.loan-carried':'learning.study.loan',{...when(s.due!),
       state:s.now>s.due!?(s.request?'overdueWaiting':'overdue'):(s.request?'dueWaiting':'due')}):
       s.owner===isabel?ref('learning.study.isabel',{...when(s.due!),hold:s.request?'queued':'none'}):
       s.pickup?ref('learning.study.collect-by-time',when(s.pickup)):
@@ -188,13 +224,14 @@ export class Learning{
       add(fixed('learning.button.call-jin'),()=>{
         const peer=c.workers.find(r=>r.id===jin)
         if(!peer||s.now%day<600||s.now%day>=1020||peer.shift&&peer.shift[0]<=s.now%day&&peer.shift[1]>s.now%day)return this.page(fixed('learning.result.jin-is-away-try-at-10-00'))
+        const cutoff=s.now-s.now%day+1020
         s.peer??={id:jin,accepted:false,interruptions:0}
         c.show(words('learning.page.jin-study-call'),
           s.peer.interruptions?words('learning.dialogue.we-got-cut-off-can-we-try-the-spiral-stair'):
           words('learning.dialogue.i-m-stuck-on-the-spiral-stair-can-we-compar'),[
           option(words('learning.choice.offer-to-study'),()=>{
             advance(s,this.time())
-            if(this.busy()||s.now%day<600||s.now%day>=1020)return this.page(fixed('learning.result.jin-is-away'))
+            if(this.busy()||s.now%day<600||s.now>=cutoff)return this.page(fixed('learning.result.jin-is-away'))
             if(!this.hasCopy(s))return this.page(fixed('learning.result.jin-i-need-the-course-copy-first'))
             const seat=this.group()
             if(!seat)return this.page(fixed('learning.result.group-table'))
@@ -204,7 +241,9 @@ export class Learning{
             l.reading={id:5,spread:1,turn:t-1,held:t,opened:t}
             this.session={seat,end:c.p.elapsed+6}
             c.close();c.notify(words('learning.notice.jin-read-with-me-for-6s'))
-          }),option(words('learning.choice.maybe-later'),()=>c.close())])
+          }),option(words('learning.choice.maybe-later'),()=>c.close())],callPage)
+        const body=c.panel?.querySelector('p')
+        if(body&&c.panel.dataset.page===callPage)this.call={body,cutoff}
       })
     }else if(!s.passed){
       next=fixed('learning.study.staircase-quiz')
@@ -226,6 +265,7 @@ export class Learning{
     if(s.owner==='player'&&s.now>s.due!&&!lost&&s.award)wait(ref('learning.button.wait-until-time-documents-held',when(s.due!+30*day)),s.due!+30*day)
     if(minute<720&&!s.asked)wait(fixed('learning.button.wait-until-noon'),s.now-minute+720)
     wait(fixed('learning.button.wait-to-tomorrow-10-00'),s.now-minute+day+600)
-    c.show(words('learning.page.paths-and-numbers'),[note,stamp(s.now),next,status],choices)
+    this.timetableChange=nextTimetableChange(s)
+    c.show(words('learning.page.paths-and-numbers'),[note,stamp(s.now),next,status],choices,timetablePage)
   }
 }

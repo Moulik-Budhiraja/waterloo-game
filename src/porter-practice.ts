@@ -1,3 +1,4 @@
+import {ref,type Reference} from './things/localized-text-system/index.ts'
 import {fixed,english} from './things/localized-text-system/screen.ts'
 import {Group,Mesh,SkinnedMesh,type Object3D} from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -6,12 +7,12 @@ import type {Room} from './room.ts'
 import type {Walker} from './physics.ts'
 import {seats,start,duration,pod,approaches,posePartner} from './practice.ts'
 
-const steps=['Pick two points','Find the rise','Find the run','Divide rise by run']
+const steps=['points','rise','run','divide'] as const
 
 export function practiceTable(models:Object3D[],p:Walker,minute:()=>number,
-  visible:(x:number,y:number,z:number)=>boolean,say:(message:string)=>void,permitted=()=>true){
+  visible:(x:number,y:number,z:number)=>boolean,say:(message:Reference)=>void,permitted=()=>true){
   let room:Room|undefined,kit:Object3D|undefined
-  let session:ReturnType<typeof start>,asked=-1,reply=''
+  let session:ReturnType<typeof start>,asked=-1,reply:Reference|undefined
   const table=new Group()
   table.name='Porter 10B'
   table.position.set(pod[0],0,pod[1])
@@ -85,7 +86,7 @@ export function practiceTable(models:Object3D[],p:Walker,minute:()=>number,
     const dist=Math.hypot(x-p.x,z-p.z)
     table.visible=dist<14
     if(dist>3)asked=-1
-    if(dist>6)reply=''
+    if(dist>6)reply=undefined
     session?.tick(p.elapsed,table.visible)
   }
   function label(selected?:number){
@@ -105,15 +106,15 @@ export function practiceTable(models:Object3D[],p:Walker,minute:()=>number,
       if(i===1)session.flag()
       else{
         const cue=session.tick(p.elapsed)
-        if(cue)say((cue.checking?'Checking · ':'Explaining · ')+steps[cue.step])
+        if(cue)say(ref(cue.checking?'practice.slope.checking':'practice.slope.explaining',{step:steps[cue.step]}))
       }
     }else if(reply)say(reply)
     else if(asked!==i){
       asked=i
-      say('We’re stuck on slope. Do you have a practice question?')
+      say(fixed('practice.slope.request'))
     }else if(!kit||minute()<540||minute()+duration/60>1080){
       asked=-1
-      say('We can’t start a problem right now.')
+      say(fixed('practice.slope.unavailable'))
     }else{
       asked=-1
       const r=room
@@ -121,13 +122,13 @@ export function practiceTable(models:Object3D[],p:Walker,minute:()=>number,
         valid:()=>room===r&&clear(r)&&minute()>=540&&minute()<1080,
         release:(result,step)=>{
           session=undefined
-          if(result==='complete')reply='We got it! The slope is two.'
-          if(result==='flagged')reply='We’ll ask about this in office hours. '+steps[step]+'.'
+          if(result==='complete')reply=fixed('practice.slope.complete')
+          if(result==='flagged')reply=ref('practice.slope.referral',{step:steps[step]})
           idle()
           if(reply&&contact()>=0)say(reply)
         }
       })},p.elapsed,'Find the slope from (1, 2) to (3, 6)',i===0?0:1)
-      if(session)say('Yes, let’s try it. What’s the slope from (1, 2) to (3, 6)?')
+      if(session)say(fixed('practice.slope.start'))
     }
     return true
   }

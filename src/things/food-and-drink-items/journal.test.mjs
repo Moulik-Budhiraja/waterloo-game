@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {bindCity} from '../inventory-and-ownership/city.ts'
-import {createInventory,itemId} from '../inventory-and-ownership/index.ts'
+import {createInventory,itemId,key} from '../inventory-and-ownership/index.ts'
+import {planLoosePickup} from '../held-props-and-grips/loose.ts'
 import {FoodItems} from './index.ts'
 import {Journal} from './journal.ts'
 import {accepts,advance,condition,consume,create,edible,rate,recipe} from './state.ts'
@@ -15,7 +16,7 @@ function start(saved,omit=false,service){
  binding.handling.fit=()=>true
  const book=data.property,events=[]
  const j=new Journal({inventory,book,binding,save:()=>{city.save();return true},checkpoint(){},durable:()=>allowed,
-  now:()=>now,publish:(u,d)=>{events.push([u.id,d?.key]);service?.publish(u,d)}},omit?undefined:saved?.food)
+  now:()=>now,minute:()=>780,publish:(u,d)=>{events.push([u.id,d?.key]);service?.publish(u,d)}},omit?undefined:saved?.food)
  const detach=j.attach('kitchen',{allows:()=>true})
  let serial=saved?.serial??1
  function q(verb,id,extra={}){
@@ -34,7 +35,7 @@ function start(saved,omit=false,service){
   return id
  }
  function order(type='drink',point,stolen=false,refill=false){
-  const price=refill?0:type==='drink'?2:13
+  const price=refill?0:type==='drink'?2:type==='meal'?11:13
   const item={type,left:type==='drink'?3:4,stolen,...(refill?{refill:true}:{})}
   const ok=j.order(item,price,()=>{
    data.item=item;if(!stolen)data.cash-=price;city.save();return true
@@ -52,6 +53,88 @@ function start(saved,omit=false,service){
   save:()=>structuredClone({food:j.save(),graph:inventory.save(),data,serial,now}),
   allow(value){allowed=value;if(allowed)city.save()},time(t){now=t}}
 }
+function droppedPack(count,a=start()){
+ const {inventory,binding}=a,id=pack.parent,producer='loose-prop'
+ if(count)inventory.register('supplies',1,{units:Array.from({length:count},(_,i)=>({
+  key:String(i),owner:'player',place:pack,def:{kind:'notebook',mass:100,size:[150,100,10]}
+ }))})
+ binding.handling.fit=()=>!inventory.held('player').some(v=>v.grip)
+ const drop={actor:'player',producer,serial:inventory.serial(producer),minute:780,expected:{},changes:[
+  {id,kind:'drop',holder:'player',place:{anchor:key('loose',id),city:'Waterloo',room:'exterior',level:0,xyz:[4,.265,5],q:[0,0,0,1]}}
+ ]}
+ const plan=inventory.preview(drop)
+ assert.equal(plan.status,'valid',plan.reason)
+ assert.equal(inventory.commit({...drop,expected:plan.expected}).status,'committed')
+ assert.equal(binding.storage(),false)
+ return {...a,pickup:()=>planLoosePickup(inventory,id,inventory.get(id).revision,780)}
+}
+for(const [venue,x,z,recipeKey] of [[2100250005,425.371,-355.605,'plate-1'],[2100280102,531.913,-583.751,'plate-4']]){
+ for(const count of [11,12])test(`${recipeKey} direct meal preserves its dirty plate on backpack pickup with ${12-count} free slots`,()=>{
+  const a=droppedPack(count),{inventory,j,binding,pickup}=a
+  const meal=a.order('meal',{id:venue,level:1,xyz:[x,0,z],product:'meal'})
+  assert.ok(meal)
+  assert.equal(a.data.cash,34)
+  assert.equal(j.readUnit(meal).key,recipeKey)
+  for(let n=0;n<4;n++){
+   assert.deepEqual(pickup().changes.map(c=>c.id),[pack.parent])
+   assert.ok(a.bite())
+  }
+  const dirty=inventory.get(meal)
+  assert.equal(j.readUnit(meal).outcome,'dirty')
+  assert.equal(dirty.grip,2)
+  assert.equal(a.order(),undefined)
+  const request=pickup()
+  assert.equal(request.expected[pack.parent],inventory.get(pack.parent).revision)
+  assert.equal(request.changes.length,count===11?2:1)
+  if(count===11)assert.equal(request.expected[meal],dirty.revision)
+  assert.deepEqual(inventory.get(meal),dirty)
+  assert.equal(inventory.commit(request).status,'committed')
+  assert.ok(binding.storage())
+  const after=inventory.get(meal)
+  assert.deepEqual(after.def,dirty.def)
+  assert.equal(j.readUnit(meal).outcome,'dirty')
+  assert.deepEqual(after.place,count===11?pack:right)
+  assert.equal(after.grip,count===11?0:2)
+  if(count===11){
+   assert.ok(a.order())
+   assert.equal(a.data.cash,32)
+  }else{
+   assert.equal(a.order(),undefined)
+   assert.equal(j.deposit(meal,after.revision,'bin',12),false)
+   assert.equal(a.data.cash,34)
+  }
+ })
+}
+for(const count of [11,12])test(`backpack pickup after a direct drink with ${12-count} slots free preserves the shell`,()=>{
+ const a=droppedPack(count),{inventory,j,binding,pickup}=a,id=pack.parent
+ const drink=a.order()
+ assert.ok(drink)
+ assert.deepEqual(pickup().changes.map(c=>c.id),[id]) // Never stow a live serving.
+ assert(a.bite());assert(a.bite());assert(a.bite())
+ const shell=j.readUnit(drink).successor,before=inventory.get(shell)
+ assert.deepEqual(before.place,right)
+ assert.equal(before.grip,1)
+ assert.equal(a.order(),undefined)
+ const request=pickup()
+ assert.equal(request.expected[id],inventory.get(id).revision)
+ assert.equal(request.changes.length,count===11?2:1)
+ if(count===11)assert.equal(request.expected[shell],before.revision)
+ assert.deepEqual(inventory.get(shell),before)
+ assert.equal(inventory.commit(request).status,'committed')
+ assert.ok(binding.storage())
+ const after=inventory.get(shell)
+ assert.equal(j.readUnit(shell).outcome,'shell')
+ assert.deepEqual(after.def,before.def)
+ assert.deepEqual(after.place,count===11?pack:right)
+ assert.equal(after.grip,count===11?0:1)
+ if(count===12){
+  assert.equal(a.order(),undefined)
+  assert.ok(j.deposit(shell,after.revision,'bin',12))
+  assert.equal(inventory.get(shell).grip,0)
+ }
+ assert.ok(a.order())
+ assert.equal(a.data.cash,41)
+})
 for(const count of [11,12])test(`final sip previews empty container space with ${12-count} pack slots free`,()=>{
  const a=start()
  a.inventory.register('supplies',1,{units:Array.from({length:count},(_,i)=>({
@@ -141,6 +224,36 @@ test('5. remaining mixed box, sauce ceiling, gift pause and restart share one cl
  assert.equal(b.j.dose(id,4).actor,'resident/7')
  assert.equal(b.inventory.get(b.j.readUnit(id).successor).owner,'resident/7')
  assert.equal(b.book.receipts.filter(t=>t.sale).length,1)
+})
+test('a finished partial gift leaves room for a courier retry after reload',()=>{
+ const a=start(),recipient='resident/7',id=a.order('half')
+ const deliver=b=>b.j.give(7,recipient,()=>{delete b.data.item;return b.city.save()})
+ assert(a.bite());assert(a.bite());assert(deliver(a))
+ const order=a.order('half')
+ assert(order)
+ let attempts=0
+ const refuse=()=>{attempts++;return false}
+ assert.equal(a.j.give(7,recipient,refuse),false)
+ assert.equal(attempts,0,'an active meal still occupies the hand')
+ a.j.eat(id,3,true);a.j.eat(id,3,true)
+ const shell=a.j.readUnit(id).successor
+ assert.equal(a.inventory.get(shell).owner,recipient)
+ assert.equal(a.inventory.get(shell).place.slot,'right')
+ const b=start(a.save()),before=b.save()
+ assert.equal(b.inventory.get(shell).place.slot,'right')
+ assert.equal(b.j.give(7,recipient,refuse),false)
+ assert.equal(attempts,1)
+ assert.deepEqual(b.save(),before,'refused payout preserves both the order and the prior container placement')
+ assert(deliver(b))
+ const c=start(b.save())
+ assert.equal(c.inventory.get(order).holder,recipient)
+ assert.equal(c.inventory.get(order).grip,1)
+ assert.equal(c.j.readUnit(order).left,4)
+ assert.equal(c.inventory.get(shell).owner,recipient)
+ assert.deepEqual(c.inventory.get(shell).place,{actor:recipient,slot:'left'})
+ assert.equal(c.j.readUnit(id).successor,shell)
+ assert.equal(c.j.dose(id,4).actor,recipient)
+ assert.equal(c.book.receipts.filter(t=>t.sale).length,2)
 })
 test('5. consent, level, clearance, range and strict wrist gap rechecked at contact',()=>{
  const a=start(),id=a.issue('takeout-3')
@@ -282,6 +395,120 @@ test('spoiled ingredient keeps the fresh input, dish slot and serial untouched',
  assert.equal(a.inventory.get(id),undefined)
 })
 
+for(const [venue,x,z,dropped] of [[2100250005,425.371,-355.605,true],[2100250005,425.371,-355.605,false],[2100280102,531.913,-583.751,false]])
+test(`four paid meals at ${venue} with ${dropped?'reclaimed':'continuously worn'} pack: set down only the held dirty plate and retain it after reload`,async t=>{
+ const {tables}=await import('./tables.ts')
+ const {supports}=await import('./placements.ts')
+ const {drawings}=await import('./draw.ts')
+ const {Group}=await import('three')
+ const a=start(),{inventory,j,binding}=a
+ const point={id:venue,level:1,xyz:[x,0,z],product:'meal'}
+ binding.handling.fit=()=>!inventory.held('player').some(v=>v.grip)
+ function finish(){
+  const id=a.order('meal',point)
+  assert.ok(id)
+  for(let n=0;n<4;n++)assert.ok(a.bite())
+  assert.equal(j.readUnit(id).outcome,'dirty')
+  return id
+ }
+ const packed=[finish(),finish(),finish()]
+ let id
+ if(dropped){
+  const {pickup}=droppedPack(0,a)
+  id=finish()
+  assert.equal(inventory.commit(pickup()).status,'committed')
+ }else{
+  const contents=packed.map(other=>inventory.get(other))
+  for(const plate of contents)assert.deepEqual(plate.place,pack)
+  id=a.order('meal',point)
+  assert.ok(id)
+  for(let n=0;n<3;n++)assert.ok(a.bite())
+  const revision=inventory.get(id).revision
+  assert.equal(j.readUnit(id).left,1)
+  const before=a.save()
+  assert.equal(j.needsContainerSpace(id,revision,780),false)
+  assert.deepEqual(a.save(),before)
+  let attempts=0
+  const refuse=()=>{attempts++;return false}
+  assert.equal(j.bite(id,revision-1,'player',refuse),false)
+  assert.equal(attempts,0)
+  assert.equal(j.bite(id,revision,'player',refuse),false)
+  assert.equal(attempts,1)
+  assert.deepEqual(a.save(),before)
+  assert.ok(a.bite())
+  assert.equal(j.bite(id,revision,'player',refuse),false)
+  assert.equal(attempts,1)
+  assert.equal(j.save().doses.filter(d=>d.unit===id).length,4)
+  assert.equal(j.readUnit(id).outcome,'dirty')
+  assert.equal(a.book.food,undefined)
+  assert.equal(a.data.item,undefined)
+  assert.ok(binding.storage())
+  assert.deepEqual(packed.map(other=>inventory.get(other)),contents)
+ }
+ assert.equal(a.data.cash,1)
+ const held=inventory.get(id)
+ assert.equal(held.grip,2)
+ assert.equal(binding.handling.fit(),false)
+ const room={l:{b:{id:point.id}},level:1,y:0,yaw:0,world:(x,z)=>[x,z]}
+ const seat={at:[.6,.8,0],yaw:0,width:.4,depth:.4}
+ supports.set(room,[seat])
+ let checkpoints=0,blocked=false
+ function mount(f){
+  let provider
+  const ctx={city:{state:f.city,life:{hands:{}},drive:{}},rooms:{active:room},scene:new Group(),
+   player:{x:0,y:0,z:0,grounded:true},physics:{walls:{grid:{around:()=>[]}},viewCast:()=>blocked?0:1},controls:{},
+   get:k=>({'inventory-and-ownership':f.inventory,'interaction-arbitration':{register(p){provider=p;return ()=>{}}}})[k],
+   checkpoint(){checkpoints++},onCleanup:fn=>t.after(fn)}
+  tables(ctx,f.j)
+  return {ctx,provider}
+ }
+ const {ctx,provider}=mount(a)
+ const [offer]=provider.query()
+ assert.equal(offer.label,'Set down dirty plate')
+ const tryOld=()=>provider.begin({},offer)
+ for(const change of [{open:true},{exchange:{}}]){
+  Object.assign(ctx.city,change)
+  assert.deepEqual(provider.query(),[]);assert.equal(tryOld(),false)
+  delete ctx.city[Object.keys(change)[0]]
+ }
+ blocked=true
+ assert.deepEqual(provider.query(),[]);assert.equal(tryOld(),false)
+ blocked=false;ctx.player.x=-2
+ assert.equal(tryOld(),false)
+ ctx.player.x=0
+ supports.set(room,[{...seat,width:.25}])
+ assert.deepEqual(provider.query(),[]);assert.equal(tryOld(),false)
+ supports.set(room,[seat])
+ inventory.register('table-test',1,{units:[{key:'occupied',owner:'player',def:{kind:'book',size:[100,100,20],mass:100},place:{anchor:offer.id,offsite:true}}]})
+ assert.deepEqual(provider.query(),[]);assert.equal(tryOld(),false)
+ inventory.register('table-test',2,{units:[],remove:['occupied']})
+ assert.equal(checkpoints,0)
+ assert.deepEqual(inventory.get(id),held)
+ assert.equal(provider.begin({},provider.query()[0]),true)
+ assert.equal(tryOld(),false)
+ assert.equal(checkpoints,1)
+ assert.ok(binding.handling.fit())
+ const placed=inventory.get(id)
+ assert.equal(placed.grip,0)
+ assert.equal(placed.owner,'player')
+ assert.equal(placed.place.support,offer.id)
+ assert.deepEqual(placed.place.xyz,seat.at)
+ assert.deepEqual(placed.def,held.def)
+ assert.deepEqual(provider.query(),[])
+ const b=start(a.save()),again=mount(b)
+ assert.deepEqual(b.inventory.get(id).place,placed.place)
+ assert.equal(b.j.readUnit(id).outcome,'dirty')
+ assert.equal(b.data.cash,1)
+ assert.equal(b.book.food,undefined)
+ assert.equal(b.book.looseFood?.[id],undefined)
+ assert.deepEqual(again.provider.query(),[])
+ for(const other of packed)assert.deepEqual(b.inventory.get(other).place,pack)
+ const root=new Group(),poses=[]
+ drawings(again.ctx,{ready:async()=>{},current:key=>key===id?{value:{root,pose:left=>poses.push(left)}}:undefined,release(){}},{journal:b.j}).draw()
+ assert.equal(root.parent,again.ctx.scene)
+ assert.deepEqual(root.position.toArray(),seat.at)
+ assert.deepEqual(poses,[0])
+})
 test('set down a paid drink, discard a packed empty, then recover and finish the same drink',async t=>{
  const {Group,InstancedMesh,Matrix4}=await import('three')
  const {tables}=await import('./tables.ts')
@@ -333,6 +560,40 @@ test('set down a paid drink, discard a packed empty, then recover and finish the
  assert.equal(j.readUnit(id).outcome,'consumed')
  assert.deepEqual(inventory.get(j.readUnit(id).successor).place,pack)
 })
+test('a pending bin tap cannot discard the next empty after KeyE discards the first',async t=>{
+ const {Group,InstancedMesh,Matrix4}=await import('three')
+ const {createActivity}=await import('../player-activity-state/index.ts')
+ const {registerOwners}=await import('../player-activity-state/live.ts')
+ const {createResolver}=await import('../interaction-arbitration/index.ts')
+ const {bins}=await import('./bins.ts')
+ const a=start(),{inventory,j}=a
+ for(const key of ['coffee-1','short-1']){
+  const id=a.issue(key)
+  for(let n=0;n<3;n++)assert(a.send(a.q('portion',id),{elapsed:1.481}).ok)
+ }
+ const [first,second]=j.active().filter(u=>u.outcome==='shell')
+ assert.equal(inventory.get(first.id).revision,inventory.get(second.id).revision)
+ const activity=createActivity()
+ registerOwners(activity)
+ const resolver=createResolver(activity),group=new Group(),bin=new InstancedMesh(undefined,undefined,1)
+ bin.name='bin';bin.setMatrixAt(0,new Matrix4());group.add(bin)
+ const player={x:0,y:0,z:0,grounded:true}
+ bins({city:{state:a.city,life:{},drive:{}},rooms:{active:{group,l:{b:{id:1}},level:0,y:0}},player,controls:{},
+  get:key=>({'inventory-and-ownership':inventory,'interaction-arbitration':resolver})[key],onCleanup:fn=>t.after(fn)},j)
+ const view={actor:'player',item:'fists',lens:player,feet:player,width:960,height:540,fov:55,yaw:0,
+  matrix:new Matrix4().makeTranslation(0,-.803,0).toArray(),clear:()=>true}
+ assert.equal(resolver.present(view).interact.label,'Discard empty '+recipe(first.key).name)
+ const release=resolver.tap(0,0,'finger','1')
+ for(const down of [true,false])resolver.input({slot:'interact',device:'keyboard',control:'KeyE',down})
+ assert.equal(j.readUnit(first.id).outcome,'discarded')
+ assert.equal(resolver.present(view).interact.label,'Discard empty '+recipe(second.key).name)
+ release(0,0)
+ assert.equal(j.readUnit(second.id).outcome,'shell')
+ assert.equal(inventory.get(second.id).holder,'player')
+ resolver.tap(0,0,'finger','2')(0,0)
+ assert.equal(j.readUnit(second.id).outcome,'discarded')
+})
+
 test('a full bin keeps the held order. Acceptance moves the remainder and never creates a free dose',()=>{
  const a=start(),id=a.order('half')
  assert(a.bite())

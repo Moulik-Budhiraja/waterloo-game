@@ -36,8 +36,10 @@ export function cityAccount(city:CityState,activation:number){
       if(!b||b.disputed||b.remaining<p.cents||Math.round(city.data.cash*100)<p.cents)return false
       b.remaining-=p.cents
       ledger.payments.push({...p})
-      city.record(words('phone-network-and-numbers.history.mobile-service'),-p.cents/100)
-      return true
+      if(city.record(words('phone-network-and-numbers.history.mobile-service'),-p.cents/100))return true
+      ledger.payments.pop()
+      b.remaining+=p.cents
+      return false
     }
   }
 }

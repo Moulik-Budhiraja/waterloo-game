@@ -250,7 +250,10 @@ test('handset keeps the 51st unread peer while public thread pages stay distinct
   x.issue('send',{intent:'location'},'committed',A,B)
   x.advance(1034);x.advance(1768)
   const [oldest]=x.s.threads(A)
+  const {name,number}=x.phone.contact(A,B)
+  assert.equal(x.phone.contact(A,C).name,name)
   assert.equal(oldest.peer,B)
+  assert.equal(oldest.name,name)
   assert.equal(oldest.unread,1)
   const peers=Array.from({length:50},(_,i)=>x.r.role('staff','contact-'+i,'Contact '+i,'shop'))
   x.phone.sync()
@@ -265,13 +268,15 @@ test('handset keeps the 51st unread peer while public thread pages stay distinct
   assert.deepEqual(x.s.threads(A,oldest.id),[])
   const rows=x.s.conversationRows(A)
   assert.deepEqual(rows.map(row=>row.peer),[...peers].reverse().concat(B))
-  assert.deepEqual(rows.at(-1),{peer:B,name:oldest.name,unread:1})
+  assert.deepEqual(rows.at(-1),{peer:B,name:name+' · '+number,unread:1})
   assert.equal(rows.reduce((n,row)=>n+row.unread,0),x.s.unread(A))
   assert.deepEqual(x.s.conversationRows(peers[0]),[]) // Queued outgoing text is invisible to its destination.
   x.exchange('block',A,B)
   assert.equal(x.phone.contact(A,B),undefined)
-  assert.equal(x.s.conversationRows(A).at(-1).peer,B)
-  assert.equal(x.s.conversationRows(A).at(-1).unread,1)
+  const blocked=x.s.conversationRows(A).at(-1)
+  assert.equal(blocked.peer,B)
+  assert.equal(blocked.unread,1)
+  assert.equal(blocked.name.includes(number),false)
 }))
 
 test('Older requires a visible message before the first line of a full page',()=>trial(x=>{
@@ -328,6 +333,82 @@ test('local composer rejects unavailable destinations, other actors and stale ed
   assert.equal(x.s.editDraft({...current,actor:B,to:A}).status,'unavailable')
   assert.equal(x.s.editDraft({...current,expected:edit.expected}).status,'stale')
   assert.deepEqual(x.s.save(),before)
+}))
+
+function introduction(x){
+  const owner='dating-and-romance',key='pair/1',to=JSON.stringify(['match',owner,key])
+  const attach=()=>x.s.attach(owner,{subscribe:()=>()=>{},current:()=>false,match:name=>name===key,
+    introduction:(name,actor)=>name===key&&actor===B,preference:()=> 'walks'})
+  attach()
+  const members=[A,B].map(id=>({id,enrolled:true,read:true,post:true}))
+  const roster=revision=>x.s.roster({producer:owner,serial:revision,expected:x.s.revision(),instant:x.clock.now().instant,
+    event:owner+'/'+revision,batch:{owner,kind:'match',key,label:'Match',members,revision,closed:revision===2}})
+  assert.equal(roster(1).status,'committed')
+  assert.ok(x.s.introduce(B,to))
+  const edit=(body,parent)=>x.s.editDraft({actor:A,to,parent,body,expected:x.s.revision(),instant:x.clock.now().instant}).status
+  return {to,edit,reload(){x.reload();attach()},close:()=>roster(2)}
+}
+
+for(const first of ['note','answer'])test(`Text and Answer survive reload and identical bodies, sending ${first} first`,()=>trial(x=>{
+  const {to,edit,reload}=introduction(x),body='Long walks.'
+  x.issue('draft',{body:'legacy text'},'committed',A,to)
+  assert.equal(edit('premature',1),'invalid')
+  x.issue('read',{message:1},'committed',A,to)
+  assert.ok(x.s.choices(A,1).includes('answer'))
+  assert.equal(x.s.draftText(A,to,1),undefined)
+  assert.equal(edit(body,1),'committed')
+  reload()
+  assert.equal(x.s.draftText(A,to),'legacy text')
+  assert.equal(x.s.draftText(A,to,1),body)
+  assert.equal(edit(body),'committed')
+  const before=x.s.save()
+  x.issue('respond',{intent:'answer',parent:1,body:''},'invalid',A,to)
+  assert.deepEqual(x.s.save(),before)
+  const note=()=>x.issue('send',{intent:'note',body},'committed',A,to)
+  const answer=()=>x.issue('respond',{intent:'answer',body,parent:1},'committed',A,to)
+  if(first==='note')note();else answer()
+  reload()
+  assert.equal(x.s.draftText(A,to),first==='note'?undefined:body)
+  assert.equal(x.s.draftText(A,to,1),first==='answer'?undefined:body)
+  assert.equal(x.s.choices(A,1).includes('answer'),first==='note')
+  if(first==='note')answer();else note()
+  assert.deepEqual(x.s.save().drafts,[])
+  const sent=x.s.save().lines.slice(1)
+  assert.equal(sent.length,2)
+  assert.equal(sent.find(l=>l.intent==='answer').parent,1)
+  assert.equal(sent.find(l=>l.intent==='note').parent,undefined)
+  assert.equal(edit('already answered',1),'invalid')
+  assert.ok(accepts(x.s.save()))
+}))
+
+test('reject malformed and misdirected answer drafts; unmatching clears both composers',()=>trial(x=>{
+  const {to,edit,close}=introduction(x)
+  x.issue('read',{message:1},'committed',A,to)
+  assert.equal(edit('note'),'committed')
+  assert.equal(edit('reply',1),'committed')
+  const before=x.s.save(),reply=before.drafts.find(v=>v.parent===1)
+  for(const parent of [0,-1,1.5,2,'1',null])assert.equal(edit('wrong',parent),'invalid')
+  for(const patch of [{to:B},{actor:B},{parent:0},{parent:2},{parent:'1'},{}])
+    assert.equal(accepts({...before,drafts:[...before.drafts,{...reply,...patch}]}),false)
+  assert.deepEqual(x.s.save(),before)
+  assert.equal(close().status,'committed')
+  assert.deepEqual(x.s.save().drafts,[])
+}))
+
+test('resolving one question retires only its answer draft and preserves stamped replay',()=>trial(x=>{
+  for(const parent of [1,2]){
+    x.issue('send',{intent:'location'},'committed',A,B)
+    x.issue('read',{message:parent},'committed',B,A)
+    x.issue('draft',{body:'response '+parent,parent},'committed',B,A)
+  }
+  x.issue('draft',{body:'note'},'committed',B,A)
+  const decline=x.issue('respond',{intent:'decline',parent:1},'committed',B,A)
+  x.reload()
+  assert.equal(x.s.respond(decline).status,'duplicate')
+  assert.equal(x.s.draftText(B,A,1),undefined)
+  assert.equal(x.s.draftText(B,A,2),'response 2')
+  assert.equal(x.s.draftText(B,A),'note')
+  assert.ok(accepts(x.s.save()))
 }))
 
 test('Where are you? preserves a private draft until the player sends the typed note',()=>trial(x=>{
@@ -405,6 +486,230 @@ test('typed consent and impossible terms cannot produce a booking',()=>trial(x=>
 
 const meetingPoint={key:'Kitchener/Court',x:5,y:0,z:3,level:1}
 const practice={place:'Kitchener court',activity:'practice',point:meetingPoint,start:U+30*60000}
+for(const group of [false,true])for(const decision of ['accept','decline'])
+  test(`${group?'group':'direct'} invitation guard follows the thread across pages and releases after ${decision==='accept'?'withdrawal':'decline'}`,()=>trial(x=>{
+    const channel=JSON.stringify(['class','course','2026/2']),direct=pair(A,B)
+    const batch={kind:'class',owner:'course',key:'2026/2',label:'Algorithms',revision:1,
+      members:[A,B].map(id=>({id,read:true,post:true,enrolled:true}))}
+    assert.equal(x.s.roster({producer:'course',serial:1,expected:x.s.revision(),instant:U,event:'course1',batch}).status,'committed')
+    const thread=group?channel:direct,to=group?channel:B,replyTo=group?channel:A
+    const other=group?direct:channel
+    x.access.quote=()=>({duration:0,route:'at venue'})
+    for(let i=1;i<=50;i++)x.issue('send',{body:`Note ${i}`},'committed',A,to)
+    x.issue('send',{offer:practice},'committed',A,to)
+    const newest=x.s.history(A,thread)
+    assert.equal(newest.length,50)
+    assert.equal(newest.at(-1).plan.hold,true)
+    assert.deepEqual(x.s.history(A,thread,newest[0].id).map(l=>l.id),[1])
+    assert.equal(x.s.hasActivePlan(A,thread),true)
+    assert.equal(x.s.hasActivePlan(A,other),false)
+    assert.equal(x.s.hasActivePlan(B,thread),false) // Only the host sees the hold.
+    x.issue('read',{message:51},'committed',B,replyTo)
+    x.issue('respond',{parent:51,decision},'committed',B,replyTo)
+    assert.equal(x.s.plan(A,51).hold,false)
+    if(decision==='accept'){
+      assert.equal(x.s.plan(A,51).seats[0].status,'booked')
+      for(let i=1;i<=50;i++)x.issue('send',{body:`Later ${i}`},'committed',A,to)
+      assert.ok(x.s.history(A,thread).every(l=>!l.plan))
+      assert.equal(x.s.hasActivePlan(A,thread),true)
+      assert.equal(x.s.hasActivePlan(B,thread),true)
+      assert.equal(x.s.hasActivePlan(A,other),false)
+      x.issue('send',{plan:51,guest:B,decision:'withdraw'},'committed',A,to)
+      assert.equal(x.s.plan(A,51).seats[0].status,'withdrawn')
+    }else assert.equal(x.s.plan(A,51).seats[0].status,'declined')
+    assert.equal(x.s.hasActivePlan(A,thread),false)
+    assert.equal(x.s.hasActivePlan(B,thread),false)
+  }))
+
+function bookVisit(x){
+  x.access.quote=()=>({duration:0,route:'at venue'})
+  x.issue('send',{offer:{...practice,alternatives:[U+90*60000]}},'committed',A,B)
+  x.issue('read',{message:1},'committed',B,A)
+  x.issue('respond',{parent:1,decision:'accept'},'committed',B,A)
+}
+function proposeChange(x){
+  bookVisit(x)
+  x.issue('send',{plan:1,guest:B,decision:'change'},'committed',A,B)
+  x.issue('read',{message:3},'committed',B,A)
+  assert.equal(x.s.plan(A,3).hold,true)
+  assert.ok(x.s.choices(B,3).includes('accept'))
+}
+
+test('a pending time change survives pagination and reload, then decline allows another proposal',()=>trial(x=>{
+  proposeChange(x)
+  const change={plan:1,guest:B,decision:'change'}
+  assert.equal(x.s.hasPendingChange(A,1,B),true)
+  assert.equal(x.s.hasPendingChange(B,1,B),true)
+  x.issue('send',change,'unavailable',A,B)
+  x.issue('send',{plan:1,guest:B,decision:'delay'},'committed',A,B)
+  for(let i=1;i<=50;i++)x.issue('send',{body:`Note ${i}`},'committed',A,B)
+  x.reload()
+  assert.ok(x.s.history(A,pair(A,B))[0].id>3)
+  assert.equal(x.s.hasPendingChange(A,1,B),true)
+  x.issue('send',change,'unavailable',A,B)
+  x.issue('respond',{parent:3,decision:'decline'},'committed',B,A)
+  assert.equal(x.s.hasPendingChange(A,1,B),false)
+  x.issue('send',change,'committed',A,B)
+}))
+
+for(const release of ['cancel','failure'])test(`queued time change is private and retryable after ${release}`,()=>trial(x=>{
+  bookVisit(x)
+  const change={plan:1,guest:B,decision:'change'}
+  x.radio(0)
+  x.issue('send',change,'committed',A,B)
+  assert.equal(x.s.receipt(A,3).status,'queued')
+  assert.equal(x.s.hasPendingChange(A,1,B),true)
+  assert.equal(x.s.hasPendingChange(B,1,B),false)
+  x.issue('send',change,'unavailable',A,B)
+  if(release==='cancel')x.issue('cancel',{message:3},'committed',A,B)
+  else{
+    x.exchange('block',A,B);x.s.refresh()
+    assert.equal(x.s.receipt(A,3).status,'failed')
+    x.exchange('unblock',A,B)
+  }
+  assert.equal(x.s.hasPendingChange(A,1,B),false)
+  x.issue('send',change,'committed',A,B)
+  x.radio(1);x.s.refresh()
+  assert.equal(x.s.receipt(B,3),undefined)
+  assert.equal(x.s.receipt(B,4).status,'delivered')
+  assert.equal(x.s.hasPendingChange(A,1,B),true)
+  x.issue('send',change,'unavailable',A,B)
+}))
+
+test('group changes guard only the specific booked guest',()=>trial(x=>{
+  const thread=JSON.stringify(['class','course','2026/2'])
+  const batch={kind:'class',owner:'course',key:'2026/2',label:'Algorithms',revision:1,
+    members:[A,B,C].map(id=>({id,read:true,post:true,enrolled:true}))}
+  assert.equal(x.s.roster({producer:'course',serial:1,expected:x.s.revision(),instant:U,event:'course1',batch}).status,'committed')
+  x.access.quote=()=>({duration:0,route:'at venue'})
+  x.issue('send',{offer:{...practice,alternatives:[U+90*60000]}},'committed',A,thread)
+  for(const guest of [B,C]){
+    x.issue('read',{message:1},'committed',guest,thread)
+    x.issue('respond',{parent:1,decision:'accept'},'committed',guest,thread)
+  }
+  for(const guest of [B,C]){
+    const change={plan:1,guest,decision:'change'}
+    assert.equal(x.s.hasPendingChange(A,1,guest),false)
+    x.issue('send',change,'committed',A,thread)
+    assert.equal(x.s.hasPendingChange(A,1,guest),true)
+    assert.equal(x.s.hasPendingChange(guest===B?C:B,1,guest),false)
+    x.issue('send',change,'unavailable',A,thread)
+  }
+}))
+
+for(const status of ['withdrawn','cancelled'])test(`pending time change retires when original is ${status}, including after reload`,()=>trial(x=>{
+  proposeChange(x)
+  if(status==='withdrawn')x.issue('send',{plan:1,guest:B,decision:'withdraw'},'committed',A,B)
+  else{
+    x.issue('send',{plan:1,guest:B,decision:'cancel'},'committed',A,B)
+    assert.equal(x.s.plan(A,3).hold,true)
+    assert.ok(x.s.choices(B,3).includes('accept'))
+    x.issue('send',{plan:1,decision:'agreeCancel'},'committed',B,A)
+  }
+  const check=()=>{
+    assert.equal(x.s.plan(A,1).seats[0].status,status)
+    assert.equal(x.s.plan(A,3).hold,false)
+    assert.equal(x.s.receipt(B,3).current,false)
+    assert.deepEqual(x.s.choices(B,3),[])
+    assert.equal(x.s.hasActivePlan(A,pair(A,B)),false)
+    x.issue('respond',{parent:3,decision:'accept'},'invalid',B,A)
+    x.issue('respond',{parent:3,intent:'clarify'},'invalid',B,A)
+  }
+  check();x.reload();check()
+  x.advance(10000)
+  assert.deepEqual(x.s.plan(A,3).seats,[])
+}))
+
+test('accepting a valid time change preserves the replacement booking across reload',()=>trial(x=>{
+  proposeChange(x)
+  x.issue('respond',{parent:3,decision:'accept'},'committed',B,A)
+  const check=()=>{
+    assert.equal(x.s.plan(A,1).seats[0].status,'replaced')
+    assert.equal(x.s.plan(A,3).seats[0].status,'booked')
+    assert.equal(x.s.plan(A,3).terms.start,U+90*60000)
+    assert.notEqual(x.s.receipt(B,3).current,false)
+    assert.equal(x.s.hasActivePlan(A,pair(A,B)),true)
+  }
+  check();x.reload();check()
+}))
+
+test('only one guarded invitation queues and reconnect admits it without dropping the guard',()=>trial(x=>{
+  if(!x.phone.contact(A,C))x.exchange('trade',A,C)
+  const thread=pair(A,C)
+  const invite=()=>{
+    if(!x.s.hasActivePlan(A,thread))x.issue('send',{offer:practice},'committed',A,C)
+  }
+  x.radio(0)
+  invite();invite()
+  assert.deepEqual(x.s.history(A,thread).map(l=>l.status),['queued'])
+  assert.equal(x.s.plan(A,1),undefined)
+  assert.equal(x.s.hasActivePlan(A,thread),true)
+  assert.equal(x.s.hasActivePlan(C,thread),false)
+  assert.equal(x.s.hasActivePlan(A,pair(A,B)),false)
+  assert.deepEqual(x.s.history(C,thread),[])
+  x.radio(1);x.s.refresh()
+  assert.deepEqual(x.s.history(C,thread).map(l=>l.id),[1])
+  assert.equal(x.s.plan(A,1).hold,true)
+  assert.equal(x.s.hasActivePlan(A,thread),true)
+}))
+
+test('queued group invitation stays guarded across pages until cancelled, then permits retry',()=>trial(x=>{
+  const thread=JSON.stringify(['class','course','2026/2'])
+  const batch={kind:'class',owner:'course',key:'2026/2',label:'Algorithms',revision:1,
+    members:[A,B].map(id=>({id,read:true,post:true,enrolled:true}))}
+  assert.equal(x.s.roster({producer:'course',serial:1,expected:x.s.revision(),instant:U,event:'course1',batch}).status,'committed')
+  x.radio(0)
+  x.issue('send',{offer:practice},'committed',A,thread)
+  for(let i=1;i<=50;i++)x.issue('send',{body:`Note ${i}`},'committed',A,thread)
+  assert.equal(x.s.history(A,thread)[0].id,2)
+  assert.equal(x.s.hasActivePlan(A,thread),true)
+  assert.equal(x.s.hasActivePlan(B,thread),false)
+  assert.equal(x.s.hasActivePlan(A,pair(A,B)),false)
+  x.issue('cancel',{message:1},'committed',A,thread)
+  assert.equal(x.s.hasActivePlan(A,thread),false)
+  x.issue('send',{offer:practice},'committed',A,thread)
+  assert.equal(x.s.hasActivePlan(A,thread),true)
+  x.radio(1);x.s.refresh()
+  assert.equal(x.s.receipt(A,1).status,'cancelled')
+  assert.equal(x.s.receipt(B,1),undefined)
+  assert.equal(x.s.receipt(B,52).status,'delivered')
+}))
+
+for(const cause of ['expiry','block'])test(`queued invitation releases its guard on ${cause}`,()=>trial(x=>{
+  const thread=pair(A,B)
+  x.radio(0)
+  x.issue('send',{offer:practice},'committed',A,B)
+  assert.equal(x.s.hasActivePlan(A,thread),true)
+  if(cause==='expiry'){
+    x.advance(30*60000-1)
+    assert.equal(x.s.hasActivePlan(A,thread),true)
+    x.advance(30*60000)
+    assert.equal(x.s.hasActivePlan(A,thread),false)
+  }else x.exchange('block',A,B)
+  x.s.refresh()
+  assert.equal(x.s.receipt(A,1).status,'failed')
+  assert.equal(x.s.hasActivePlan(A,thread),false)
+}))
+
+test('an incoming social counteroffer cannot be clarified at its deadline',()=>trial(x=>{
+  if(!x.phone.contact(A,C))x.exchange('trade',A,C)
+  x.access.quote=a=>({duration:0,route:'at venue',freeAt:a===C?U+60*60000:U})
+  const later=90*60000
+  x.issue('send',{offer:{...practice,activity:'dinner',alternatives:[U+later]}},'committed',A,C)
+  x.advance(10000)
+  x.issue('read',{message:2},'committed',A,C)
+  const counter=x.s.plan(A,2)
+  assert.equal(counter.terms.deadline,U+later)
+  assert.equal(counter.hold,false)
+  x.advance(later-1)
+  assert.deepEqual(x.s.choices(A,2),['accept','decline','clarify'])
+  x.advance(later)
+  assert.deepEqual(x.s.choices(A,2),[])
+  x.issue('respond',{parent:2,intent:'clarify'},'invalid',A,C)
+  assert.equal(x.s.history(A,pair(A,C)).length,2)
+  assert.deepEqual(x.s.plan(A,2).seats,[])
+}))
+
 for(const reason of ['absent host','nobody','death','break in visit'])test('attendance · '+reason,()=>trial(x=>{
   x.access.quote=()=>({duration:0,route:'at venue'})
   x.access.position=(a,_,t)=>({point:meetingPoint,connected:reason==='break in visit'?

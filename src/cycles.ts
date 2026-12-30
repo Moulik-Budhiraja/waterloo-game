@@ -751,16 +751,23 @@ export class Cycles {
   }
   this.refreshText()
  }
+ bicycleAction(){
+  if(this.bike.lifting)return {verb:'cancel',label:fixed('cycle.action.cancel')}
+  if(this.mounted)return this.speed>.55?{verb:'brake',label:fixed('cycle.action.brake')}:
+   {verb:'dismount',label:fixed('cycle.action.dismount')}
+  if(!this.resident.lease)return {verb:'rent',label:ref('cycle.action.rent',{amount:100,rate:35})}
+  return this.helmet?{verb:'mount',label:fixed('cycle.action.mount')}:{verb:'helmet',label:fixed('cycle.action.helmet')}
+ }
  refreshText(){
   if(this.panel.hidden)return
   const i=this.messageBay,r=this.resident
   const need=i?!r.title:!r.lease
-  const label=this.buying?fixed('cycle.action.buy-cancel'):this.exchange?fixed('cycle.action.handoff'):
+  const label=!i?this.bicycleAction().label:this.buying?fixed('cycle.action.buy-cancel'):this.exchange?fixed(this.hasHelmet?'interaction.container.finish':'cycle.action.handoff'):
    this.offered?fixed('cycle.action.keep'):this.transition?fixed(this.transition>0?'cycle.action.cancel-ride':'cycle.action.leaving'):
-   this.mounted?fixed(this.speed>(i?0:.55)?'cycle.action.brake':i&&this.distance&&!this.arrived?'cycle.action.recover':'cycle.action.dismount'):
-   need?i?ref('cycle.action.buy',{amount:550000}):ref('cycle.action.rent',{amount:100,rate:35}):
+   this.mounted?fixed(this.speed>0?'cycle.action.brake':this.distance&&!this.arrived?'cycle.action.recover':'cycle.action.dismount'):
+   need?ref('cycle.action.buy',{amount:550000}):
    fixed(this.nozzle?'cycle.action.cancel':this.helmet?'cycle.action.mount':'cycle.action.helmet')
-  const other=this.buying||this.transition||this.exchange?undefined:this.mounted?
+  const other=this.bike.lifting||this.buying||this.transition||this.exchange?undefined:this.mounted?
    this.passenger&&!this.speed&&(!this.distance||this.arrived)?fixed('cycle.action.unload'):
    i&&!this.distance&&this.guest===1&&this.leg===1?fixed(!this.met?'cycle.action.talk':this.hasHelmet?'cycle.action.invite':
     this.offered?'cycle.action.give':'cycle.action.offer'):!i||this.arrived?undefined:fixed('cycle.action.hold'):

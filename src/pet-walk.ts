@@ -7,7 +7,9 @@ import {Person} from './people.ts'
 import {dogSlot,dogClear} from './dog-walk.ts'
 import {sample,type Stroll} from './paths.ts'
 import type {Crowd} from './crowd.ts'
-import type {Walker} from './physics.ts'
+import type {Input,Physics,Walker} from './physics.ts'
+import type {Life} from './life.ts'
+import type {Chase} from './camera.ts'
 import {Vector3,Quaternion} from 'three'
 import {local,smooth,wrap,type Ring} from './geo.ts'
 import {dogs,fasten,household,advance,command,interrupt,pet,profile,listed,meeting,groceryCost,groceryHistory,groceryDebits,groceryReceipt,needsGroceries,type State} from './care.ts'
@@ -319,11 +321,11 @@ export class PetWalk{
   const name=literal(d.name),trust={mina:s.people.Mina.trust,name,trust:pet(s).trust}
   if(s.phase==='talk')return ref('pet.hud.study',{name})
   if(s.phase==='accepted')return fixed('pet.hud.start')
+  if(s.release>0||s.phase==='taking'||s.phase==='finishing')return fixed('pet.hud.pass')
   if(s.phase==='pending'){
    const eta=meeting(s.t,this.route.span/d.speed)-s.mina
    return eta>0?ref('pet.hud.wait',{name,seconds:Math.ceil(eta)}):fixed('pet.hud.handoff')
   }
-  if(s.phase==='taking'||s.phase==='finishing')return fixed('pet.hud.pass')
   if(s.phase==='exercise')return pet(s).left?ref('pet.hud.exercise',{...trust,seconds:Math.ceil(pet(s).left)}):ref('pet.hud.home',trust)
   if(s.phase==='hungry')return ref('pet.hud.dinner',{name})
   if(s.fitting)return fixed('pet.hud.fitting')
@@ -340,6 +342,13 @@ export class PetWalk{
   if(s.phase==='waiting')return ref(d.temper==='wary'?'pet.hud.wary':'pet.hud.curious',{name,age:d.age})
   const phase={held:'pet.hud.held',returned:'pet.hud.returned',watered:'pet.hud.watered',closed:'pet.hud.closed'} as const
   return ref(phase[s.phase],trust)
+ }
+ stepOnFoot(life:Life,dt:number,p:Walker,input:Input,cam:Chase,phys:Physics,walk?:Parameters<Life['step']>[5]){
+  if(!this.stopForward)return life.step(dt,p,input,cam,phys,walk)
+  // Keep the held direction for the next pet sample, but consume a jump only once.
+  const walking={...input,forward:0}
+  life.step(dt,p,walking,cam,phys,walk)
+  input.jump=walking.jump
  }
  step(dt:number,p:Walker,forward:number,minute:number){
   // After a storage failure the periodic save owns the retry, not each frame.

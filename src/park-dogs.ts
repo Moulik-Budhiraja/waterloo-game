@@ -165,8 +165,9 @@ export function dogPark(site:CampusProps){
   site.group.add(pen)
   let time=0,t=-1
   const fetch=action('interaction.action.fetch')
-  const toss=site.interact(x,ground(x,z),z,fetch.label,()=>{if(lab.mesh.visible)t=0},2.341,'toss',yaw)
-  Object.assign(toss,{fetch:true,text:fetch.text})
+  const available=()=>t<0&&site.westOpen&&lab.mesh.visible
+  const toss=site.interact(x,ground(x,z),z,fetch.label,()=>{if(available())t=0},2.341,'toss',yaw)
+  Object.assign(toss,{fetch:true,text:fetch.text,available})
   site.animate((dt,p)=>{
     time+=dt
     if(t>=0){t+=dt;if(t>7.786)t=-1}

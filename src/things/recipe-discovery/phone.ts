@@ -5,7 +5,7 @@ import {literal,ref} from '../localized-text-system/index.ts'
 import {copy,phrase} from '../localized-text-system/screen.ts'
 import {key} from '../inventory-and-ownership/index.ts'
 import type {createDiscovery} from './index.ts'
-import {articleFields,search,subjects,subjectField,projectTitle} from './projects.ts'
+import {articleFields,search,subjects,subjectField,subjectName,projectTitle} from './projects.ts'
 import {french} from './menu.ts'
 
 export function projectsPhone(ctx:Context,c:Crafting,runtime:ReturnType<typeof createDiscovery>,directory:(refresh:()=>void,load:boolean)=>{body:Line[],choices:Choice[],pending?:Promise<unknown>}){
@@ -22,25 +22,35 @@ export function projectsPhone(ctx:Context,c:Crafting,runtime:ReturnType<typeof c
     function results(query:string,start=0){
       if(!available()||!city.remote())return
       const hits=search(c,query)
-      const options=hits.slice(start,start+8).map(p=>choice(projectTitle(p,french()),()=>plan(p,()=>results(query,start))))
-      if(start)options.push(choice(label('recipe-discovery.phone.previous'),()=>results(query,start-8)))
-      if(start+8<hits.length)options.push(choice(label('recipe-discovery.phone.more'),()=>results(query,start+8)))
       const body=!hits.length?label('recipe-discovery.phone.empty'):
         query?ref('recipe-discovery.phone.query',{query:literal(query)}):[]
-      city.show(label('recipe-discovery.phone.site'),body,[...options,back(()=>home(query))],'project-results')
+      // Back restores this loaded page; only a new search or page needs fresh data.
+      const restore=()=>{
+        if(available())city.show(label('recipe-discovery.phone.site'),body,[...options,back(()=>home(query))],'project-results')
+      }
+      const options=hits.slice(start,start+8).map(p=>choice(projectTitle(p,french()),()=>plan(p,restore)))
+      if(start)options.push(choice(label('recipe-discovery.phone.previous'),()=>results(query,start-8)))
+      if(start+8<hits.length)options.push(choice(label('recipe-discovery.phone.more'),()=>results(query,start+8)))
+      restore()
     }
     const submit=()=>{if(panel.contains(input))results(input.value.trim())}
     function showDirectory(load=true){
       if(!available()||load&&!city.remote())return
-      const {body,choices,pending}=directory(()=>showDirectory(false),load)
+      const device=city.devices.a.phone
+      function refresh(){
+        if(ctx.signal.aborted||!city.open||city.panel!==panel||panel.dataset.page!=='project-directory'||!node||!panel.contains(node))return
+        // A passive refresh must not open the device recovery page on lost access.
+        const a=city.devices.a
+        if(city.devices.client!=='Phone'||a.phone!==device||a.left||a.revoked||city.state?.property?.online('phone')===false)return
+        showDirectory(false)
+      }
+      const {body,choices,pending}=directory(refresh,load)
       city.show(label('recipe-discovery.phone.site'),body,[...choices,back(()=>home(term))],'project-directory')
       const node=panel.querySelector('p')
-      if(pending&&node)void pending.then(()=>{
-        if(!ctx.signal.aborted&&panel.contains(node)&&panel.dataset.page==='project-directory')showDirectory(false)
-      })
+      if(pending&&node)void pending.then(refresh)
     }
     const options=[choice(label('recipe-discovery.phone.search'),submit),
-      choice(label('recipe-discovery.phone.tutors'),showDirectory),...subjects.map(s=>choice(subjectField(s),()=>results(s))),back(()=>city.phone())]
+      choice(label('recipe-discovery.phone.tutors'),showDirectory),...subjects.map(s=>choice(subjectField(s),()=>results(subjectName(s,french())))),back(()=>city.phone())]
     city.show(label('recipe-discovery.phone.site'),label('recipe-discovery.phone.home'),options,'project-search')
     if(panel.dataset.page!=='project-search')return
     // The phone captures gameplay keydowns, but leaves native search submission intact.

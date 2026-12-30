@@ -136,5 +136,6 @@ export function cabin(e:Equipment,sensor:boolean,w:number){
     for(const actor of s.grips)grips.add(actor)
     for(const [actor,key] of s.places)if(!place(actor,key))throw Error('Invalid cabin placement')
   }
-  return {save,restore,subscribe,read,operate,tick,announce,events,targets,place,enabled}
+  return {save,restore,subscribe,read,operate,tick,announce,events,targets,place,enabled,
+    releaseGrip:(actor:string)=>grips.delete(actor)}
 }

@@ -239,11 +239,11 @@ export function adapters(s:Inventory,minute:()=>number,resolve=(ns:string,n:stri
   // A knocked-away serving can be recovered by its inventory id even
   // while the player's current order is empty or contains another purchase.
   function looseMeal(d:Pick<City,'property'>){
-    const loose=d.property?.looseFood
-    return !!loose&&Object.entries(loose).some(([id,item])=>{
-      if(!item.exchange||item.type!=='meal'||!item.left)return false
-      const place=s.get(id)?.place
-      return !!place&&'xyz' in place&&place.anchor===key('loose',id)
+    return Object.entries(d.property?.looseFood??{}).some(([id,item])=>{
+      if(!item?.exchange||item.type!=='meal'||!(item.left>0))return false
+      const u=s.get(id)
+      return !!u&&u.holder===null&&!u.sealedBy&&u.def.use==='life'&&u.def.kind==='meal'&&
+        u.def.portions===item.left&&'xyz' in u.place&&u.place.anchor===key('loose',id)
     })
   }
   function mealCondition(d:Pick<City,'item'|'property'>,condition?:string){

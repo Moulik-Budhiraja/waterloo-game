@@ -5,6 +5,7 @@ import {Batch,STEEL,type V} from './mesh.ts'
 import {local} from './geo.ts'
 import type {Room} from './room.ts'
 import type {Walker} from './physics.ts'
+import {presentationOwner} from './presentation-owner.ts'
 
 const pairs=['round frames','blue frames','sunglasses']
 const chosen=new WeakMap<object,number>()
@@ -50,8 +51,9 @@ export function spectacleModel(kind:number){
 
 // The garment belongs to the walker. The shared student template and the
 // stationary customers can be reused without inheriting a visitor's pair.
-export function tryFrames(model:T.Object3D,head:T.Bone,p:object){
+export function tryFrames(model:T.Object3D,head:T.Bone,pose:object){
   if(!head)return
+  const p=presentationOwner(pose)
   if(models.get(p)!==model)models.set(p,model)
   let glasses=holder.get(head)
   const selected=chosen.get(p)

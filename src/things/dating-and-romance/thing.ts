@@ -8,10 +8,10 @@ import type {PhoneNetwork} from '../phone-network-and-numbers/thing.ts'
 import type {SaveState} from '../save-state/service.ts'
 import {links} from '../game-clock/live.ts'
 import {ref} from '../localized-text-system/index.ts'
-import {choice,verbatim,type Choice} from '../localized-text-system/city.ts'
+import {bindLines,choice,verbatim,type Choice} from '../localized-text-system/city.ts'
 import {accepts,activities,dating,id,player as a} from './index.ts'
 
-const button=(label:string,run:()=>void)=>choice(ref('city.dialog.original',{value:verbatim(label)}),run)
+const button=(label:string,run:()=>void,risk=false)=>choice(ref('city.dialog.original',{value:verbatim(label)}),run,{},risk)
 export default {
   id:'dating-and-romance',version:1,scope:'world',requires:['relationships','messaging-backend','resident-model','game-clock','save-state','phone-network-and-numbers','moods-and-emotions'],accepts,
   setup(ctx){
@@ -43,14 +43,15 @@ export default {
       !city.state.data.custody&&city.state.property?.online('phone')!==false&&!!phone.status()?.charge
     const turns:{stage:string,instant:number}[]=[]
     let allowed:string[]|undefined
-    let page:Element|null=null
+    let page:HTMLParagraphElement|null=null,shown=''
     let screen:Element|null=null,beat=()=>{},blocked=false,manual=false
     function display(text:string,options:Choice[]){
       city.show(ref('city.dialog.original',{value:verbatim('Dating')}),ref('city.dialog.original',{value:verbatim(text)}),options)
-      page=screen=panel.querySelector('p')
+      shown=''
+      page=panel.querySelector('p');screen=page
     }
     const still=()=>city.open&&!!screen?.isConnected
-    function browse(message=''){
+    function browse(message='',confirmation=false){
       beat=()=>{}
       if(!active()){city.close();return}
       const p=service.status(a),options:Choice[]=[]
@@ -64,6 +65,27 @@ export default {
           [...activities.map(v=>button('Join · '+v,()=>edit(true,v))),button('Back',()=>devices.inbox())])
         return
       }
+      const sameMatches=()=>{
+        const current=service.status(a)
+        return current.revision===p.revision&&current.matches.length===p.matches.length&&
+          current.matches.every((m,i)=>m.channel===p.matches[i].channel&&m.target===p.matches[i].target)
+      }
+      function withdraw(){
+        if(!active()||!still())return
+        if(!sameMatches())return browse()
+        if(!p.matches.length)return edit(false)
+        beat=()=>{}
+        const current=()=>active()&&still()&&screen===confirmation&&page===confirmation
+        display('Withdrawing ends all matches, closes their chats and discards drafts in those chats. Rejoining will not restore your matches.',[
+          button('Keep profile',()=>{if(current())browse()}),
+          button('Confirm withdrawal',()=>{
+            if(!current())return
+            if(!sameMatches())return browse()
+            edit(false)
+          },true)
+        ])
+        const confirmation=page
+      }
       const row=service.profiles(a).rows[0]
       function decide(op:'like'|'pass'){
         if(!active()||!row||!still())return
@@ -74,25 +96,34 @@ export default {
         let confirmed=false
         const tick=()=>{
           if(!still()){beat=()=>{};return}
-          if(now()>=start+934)browse()
-          else if(now()>=start+334&&!confirmed){confirmed=true;browse('Saved · '+label+' '+row.name);beat=tick}
+          if(now()>=start+934)browse('',true)
+          else if(now()>=start+334&&!confirmed){confirmed=true;browse('Saved · '+label+' '+row.name,true);beat=tick}
         }
         beat=tick
       }
       if(row)options.push(button('Like',()=>decide('like')),button('Pass',()=>decide('pass')))
+      const names=service.matchNames(p)
       for(const m of p.matches){
-        const name=r.get(m.target)?.name??'Match'
+        const name=names.get(m.target)!
         options.push(button('Message '+name,()=>devices.conversations?.thread?.(m.channel)),
           button('Unmatch '+name,()=>{service.issue(a,'unmatch',m.target);browse()}),
           button('Block '+name,()=>{service.issue(a,'block',m.target);browse()}))
       }
-      for(const b of p.reopen)options.push(button('Reopen with '+(r.get(b)?.name??'former match'),()=>{
+      for(const b of p.reopen)options.push(button('Reopen with '+names.get(b)!,()=>{
         service.issue(a,'reopen',b);browse()
       }))
       options.push(button('Change activity · '+p.activity,()=>edit(true,activities[(activities.indexOf(p.activity)+1)%3])),
         button(p.prompt?'Turn off introductions':'Allow introductions',()=>edit(true,p.activity,!p.prompt)),
-        button('Withdraw profile',()=>edit(false)),button('Back',()=>devices.inbox()))
-      display([message,row?row.name+', '+row.age+' · '+row.routine+'\nLikes '+row.activity+'.':'No more profiles today.'].filter(Boolean).join('\n'),options)
+        button('Withdraw profile',withdraw),button('Back',()=>devices.inbox()))
+      const text=[message,row?row.name+', '+row.age+' · '+row.routine+'\nLikes '+row.activity+'.':'No more profiles today.'].filter(Boolean).join('\n')
+      // Keep the handset scroller and live buttons unless their targets or labels changed.
+      const key=JSON.stringify([p,row,options.map(([name])=>name)])
+      if(confirmation&&page?.isConnected&&page===screen&&shown===key){
+        bindLines(page,ref('city.dialog.original',{value:verbatim(text)}))
+        return
+      }
+      display(text,options)
+      shown=key
     }
     function topic(who:string|number,choices:Choice[],valid:()=>boolean){
       const b=typeof who==='string'?who:r.resolve('city',who)
@@ -105,9 +136,11 @@ export default {
           screen=panel.querySelector('p')
         }
         say('Would you like to go out sometime?')
-        if(!service.ask(a,b,()=>!blocked&&still()&&valid(),stage=>{
+        const question=screen
+        const current=()=>screen===question&&still()
+        if(!service.ask(a,b,()=>!blocked&&current()&&valid(),stage=>{
           if(manual)turns.push({stage,instant:now()})
-          if(stage==='cancel'){if(still())city.close()}
+          if(stage==='cancel'){if(current())city.close()}
           else if(stage==='yes')say('Yes, I’d like that.')
           else if(stage==='no')say('I’d rather stay friends.')
         },true))city.close()
@@ -119,10 +152,10 @@ export default {
     const cancel=()=>{service.cancel();beat=()=>{};if(screen?.isConnected&&city.open)city.close()}
     window.addEventListener('blur',cancel)
     ctx.onCleanup(()=>window.removeEventListener('blur',cancel))
-    function update(){
+    function update({dt}={dt:0}){
       if(incoming&&(!incoming.isConnected||!city.open)){service.cancel();incoming=null}
       if(page?.isConnected&&city.open&&!active())city.close()
-      if(!manual)service.update()
+      if(!manual)service.update(dt)
       else service.updateTurns()
       beat()
     }

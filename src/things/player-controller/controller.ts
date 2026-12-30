@@ -1,5 +1,6 @@
 import {brake,mismatch,type Drift} from '../moving-platform-riding/momentum.ts'
 import {Walker,type Physics,type Input} from '../../physics.ts'
+import {linkPresentation} from '../../presentation-owner.ts'
 import {lerp,smooth} from '../../geo.ts'
 import {dt,freeze} from '../physics-and-ragdoll/body.ts'
 import type {Filter,PhysicsService,Shape,State,Vec} from '../physics-and-ragdoll/service.ts'
@@ -535,6 +536,7 @@ export class PlayerController {
     const offset=r?r.previous+(r.offset-r.previous)*Math.min(1,this.service.remaining/dt):
       q&&!q.edge&&!q.flight?q.y-q.sole:0
     const pose=Object.assign(new Walker(),this.p,{x,y:y-offset,z,grounded:this.p.grounded||this.sliding})
+    linkPresentation(pose,this.p)
     this.soles?.prepare(pose,this.phys,this.service,this.ground,this.deckPose())
     return pose
   }

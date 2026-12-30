@@ -14,7 +14,7 @@ import {caption} from '../localized-text-system/controls.ts'
 import {fixed} from '../localized-text-system/screen.ts'
 import {assisted} from './assisted.ts'
 import {local as coords} from '../../geo.ts'
-import type {Control} from './access.ts'
+import {rampControl,type Control} from './access.ts'
 import {accessDecks,route13,fittedCoaches,type Layover} from '../../terminal-plan.ts'
 import {stands,flipParts} from './stand.ts'
 import {stage,type Coach} from './coach.ts'
@@ -380,17 +380,10 @@ export default {
               if(bank)q.radius=eq.banks[bank].fraction||eq.banks[bank].target?-1:1.122
             }
             const a=eq.read()
-            // Keep the folding arc and the blade clear. Remain under the
-            // departure hold until the last foot is off the transition.
-            const clear=Math.abs(u-5.278)>.68||v>2.8
-            const near=host.site.coachGroup.position.length()<.01&&v>1.5&&clear
-            signal.radius=near&&(a.passage||a.blocked)&&host.transit.shift?.boarding()?2.3:-1
+            const offer=rampControl(eq,host.transit.shift,p,u,v)
+            signal.radius=offer&&host.site.coachGroup.position.length()<.01?2.3:-1
             const label=fixed(a.deploy&&!a.blocked?'bus.action.stow':'bus.action.deploy')
             if(signal.text!==label)Object.assign(signal,caption(label))
-            if(a.deploy&&a.passage&&v<.94&&host.transit.shift?.aboard)eq.operate('stow')
-            const shift=host.transit.shift
-            if(a.deploy&&!shift?.boarding()&&clear&&!a.blocked&&
-              !(shift?.network?.distance===0&&!shift.aboard&&shift.inside(p)))eq.operate('stow')
           }
           if(t===route13){rackControls.tick(c,dt);barrier(c)}
           else c.rack.tick(dt)

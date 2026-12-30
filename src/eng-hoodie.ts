@@ -2,6 +2,7 @@ import {label as words,relabel} from './things/localized-text-system/city.ts'
 import {Mesh,type BufferGeometry,type Object3D} from 'three'
 import type {Room} from './room.ts'
 import type {Walker} from './physics.ts'
+import {presentationOwner} from './presentation-owner.ts'
 
 // The rack can unload while the student is elsewhere on campus. Keep the
 // choice on the walker and never recolour the shared student template.
@@ -10,7 +11,7 @@ type Change={mesh:Mesh,regular:BufferGeometry,alternate:BufferGeometry}
 const outfits=new WeakMap<Object3D,{pieces:Change[],active:boolean}>()
 
 export function dressStudent(model:Object3D,p:object){
-  const on=purple.has(p)
+  const on=purple.has(presentationOwner(p))
   let outfit=outfits.get(model)
   if((outfit?.active??false)===on)return
   if(!outfit){

@@ -7,6 +7,7 @@ import {createResidents} from '../resident-model/index.ts'
 import {relationships} from '../relationships/index.ts'
 import {createDiscovery,accepts} from './index.ts'
 import {within} from './lessons.ts'
+import {cityMeeting} from './live.ts'
 import {teacher,rover,lamp,studySource,transcript} from './receipts.ts'
 import {page as discoveryMenu} from './menu.ts'
 import {resolve} from '../localized-text-system/index.ts'
@@ -213,6 +214,54 @@ test('4 · salvage owns durable separations, resume never removes a second cover
   assert.deepEqual(stages,[0,1]);assert.equal(w.s.read(actor,lamp),'hidden')
   w.study().begin();w.advance(1.09);assert.equal(w.s.read(actor,lamp),'hidden')
   w.advance(.01);assert.deepEqual(stages,[0,1,2]);assert.equal(w.s.read(actor,lamp),'known')
+})
+
+function crowdLesson(){
+  const w=fixture(),encounter=w.greet(),person={group:{visible:true}}
+  const body={id:9000000026,x:1.2,y:0,z:0,actor:{person}}
+  const people={selected:[body],encounters:{active:new Map()},flee:new Map()}
+  const ctx={people,player:{x:0,y:0,z:0,elapsed:0},rooms:{active:{}},
+    city:{state:{data:{}},near:v=>!v.seat},physics:{walls:{grid:{around:()=>[]}}}}
+  const residents={...w.r,resolve:(ns,n)=>ns==='city'&&n===body.id?maker:undefined,forBody:p=>p===person?maker:undefined}
+  const m=cityMeeting(ctx,residents,body.id,person,maker,encounter)
+  assert.ok(w.d.school.open(m))
+  function refresh(change={}){
+    ctx.player.elapsed+=.24
+    people.selected=[{...body,...change}]
+  }
+  return {w,m,people,refresh}
+}
+
+test('city teacher survives crowd refresh before disclosure and through all four contacts',()=>{
+  const {w,m,refresh}=crowdLesson()
+  refresh()
+  assert.ok(w.d.school.disclose(m.encounter).includes(lamp))
+  refresh()
+  assert.equal(w.s.ask(m.encounter,lamp).status,'started')
+  for(let i=0;i<10;i++){refresh();w.advance(.24)}
+  assert.equal(w.r.serial(teacher),1)
+  assert.equal(w.s.read(actor,lamp),'known')
+})
+
+test('city teacher checks the current actor, stance, consent and clear path',()=>{
+  const {m,people,refresh}=crowdLesson()
+  people.selected=[]
+  assert.equal(m.live(),false)
+  assert.equal(m.free(),false)
+  assert.equal(m.consent(),false)
+  refresh({actor:{person:{group:{visible:true}}}})
+  assert.equal(m.live(),false)
+  refresh({x:1.7})
+  assert.equal(m.live(),false)
+  refresh({evacuating:true})
+  assert.equal(m.consent(),false)
+  assert.equal(m.free(),false)
+  refresh({seat:{}})
+  assert.equal(m.free(),false)
+  refresh({x:0,z:1.2})
+  assert.ok(m.live())
+  people.selected.push({id:42,x:0,y:0,z:.6})
+  assert.equal(m.live(),false)
 })
 
 test('5 · one opening, one visit, lost checkpoint, reload twice and repeat',()=>{

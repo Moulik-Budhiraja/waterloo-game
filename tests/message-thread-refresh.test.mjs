@@ -1,6 +1,77 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {conversationView,threadView} from '../src/things/messaging-backend/thread-view.ts'
+import {conversationView,invitationExpiry,inviteAction,planAction,threadView,visit} from '../src/things/messaging-backend/thread-view.ts'
+
+for(const delay of [10,31])test(`an invitation uses the activation minute and location after ${delay} quiet minutes`,()=>{
+  const noon=Date.UTC(2026,8,17,12),sent=[]
+  let now=noon,point={key:'outside',level:0,x:1,y:0,z:2},place='our meeting point here'
+  const button=inviteAction(()=>visit(point,place,now),(op,command)=>sent.push([op,command]),assert.fail)
+  assert.equal(sent.length,0)
+  now+=delay*60000+43999
+  point={key:'room/123',level:2,x:5,y:3,z:7};place='This building, level 2'
+  button()
+  const start=noon+(delay+30)*60000
+  assert.deepEqual(sent,[['send',{offer:{point,place,activity:'a visit',start,alternatives:[start+3600000]}}]])
+})
+test('an invitation checks eligibility at draw and refuses without sending if it changes',()=>{
+  let eligible=false,refused=0
+  const draw=()=>inviteAction(()=>eligible?visit({key:'outside',level:0,x:0,y:0,z:0},'here',0):undefined,
+    assert.fail,()=>{refused++})
+  assert.equal(draw(),undefined)
+  assert.equal(refused,0)
+  eligible=true
+  const button=draw()
+  eligible=false
+  button()
+  assert.equal(refused,1)
+  assert.equal(draw(),undefined)
+})
+
+for(const action of [{decision:'accept'},{decision:'decline'},{decision:'counter'},{intent:'clarify'}]){
+  test(`offscreen invitation: ${action.decision??action.intent} reveals before an explicit reply`,t=>{
+    const {page}=setup(t)
+    const {viewport,spans}=page([[7,80],[8,160]],['plan','text'],500)
+    const question={id:7},fields={parent:7,...action},events=[]
+    assert.ok(spans[0].getBoundingClientRect().bottom<viewport.getBoundingClientRect().top)
+    const click=planAction(fields,question,reason=>{
+      events.push(reason)
+      viewport.scrollTop=60
+      if(spans[0].getBoundingClientRect().top>=viewport.getBoundingClientRect().top)question.read=123
+    },(op,command)=>events.push([op,command]))
+    click()
+    assert.deepEqual(events,['unread'])
+    assert.equal(viewport.scrollTop,60)
+    click()
+    assert.deepEqual(events,['unread',['respond',fields]])
+  })
+}
+
+test('unread invitation does not intercept a new invite or a booked-plan change',()=>{
+  const sent=[],question={id:7}
+  for(const fields of [{offer:{activity:'a visit'}},{plan:5,guest:'player',decision:'delay'}]){
+    planAction(fields,question,assert.fail,(op,command)=>sent.push([op,command]))()
+    assert.deepEqual(sent.pop(),['send',fields])
+  }
+})
+
+test('an open page refreshes once per invitation deadline even without a hold or a message event',t=>{
+  const {page}=setup(t)
+  const lines=[{plan:{hold:false,terms:{deadline:90}}},{},{plan:{hold:false,terms:{deadline:30}}}]
+  const current=page([[1,80],[2,140],[3,200]],['accept','decline','clarify','back'],100)
+  const expired=invitationExpiry(lines,10)
+  assert.equal(expired(29),false)
+  assert.equal(expired(30),true)
+  assert.equal(expired(31),false)
+  const next=page([[1,80],[2,140],[3,200]],['back'])
+  next.view.restore(current.view.capture())
+  assert.equal(next.viewport.scrollTop,100)
+  const again=invitationExpiry(lines,30)
+  assert.equal(again(89),false)
+  assert.equal(again(91),true)
+  assert.equal(again(92),false)
+  assert.equal(invitationExpiry(lines,91),undefined)
+  assert.equal(invitationExpiry([],10),undefined)
+})
 
 function setup(t){
   const previous=Object.getOwnPropertyDescriptor(globalThis,'document')

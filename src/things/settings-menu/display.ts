@@ -83,7 +83,8 @@ export function worldWindow(host:Display,finishes:WorldFinishes){
 const hint=ref('settings-menu.hints.small')
 const small='(pointer:coarse),(max-width:740px),(max-height:520px) and (orientation:landscape)'
 export function hintsDisabled(){
-  return matchMedia(small).matches||document.querySelector('.touch-hud')?hint:undefined
+  // Settings can refresh before the touch HUD updates its class on resize.
+  return matchMedia(small).matches||navigator.maxTouchPoints>0&&matchMedia('(any-pointer:coarse)').matches?hint:undefined
 }
 function hints(value:Value){
   document.body.classList.toggle('hints-always',value==='always')

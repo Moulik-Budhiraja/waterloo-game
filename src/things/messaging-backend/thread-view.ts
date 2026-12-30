@@ -1,3 +1,42 @@
+import type {Command} from './index.ts'
+import type {Offer,Point} from './plans.ts'
+
+export function visit(point:Point,place:string,instant:number):Offer{
+  const start=Math.floor(instant/60000)*60000+1800000
+  return {point,place,activity:'a visit',start,alternatives:[start+3600000]}
+}
+
+export function inviteAction(meeting:()=>Offer|undefined,
+  submit:(op:'send',fields:{offer:Offer})=>void,unavailable:()=>void){
+  if(!meeting())return
+  return ()=>{
+    const offer=meeting()
+    if(!offer)return unavailable()
+    submit('send',{offer})
+  }
+}
+
+export function planAction(fields:Partial<Command>,question:{id:number,read?:number}|undefined,
+  reveal:(reason:'unread')=>void,submit:(op:'respond'|'send',fields:Partial<Command>)=>void){
+  return ()=>{
+    if(fields.parent!==undefined&&question?.id===fields.parent&&question.read===undefined)return reveal('unread')
+    submit(fields.parent?'respond':'send',fields)
+  }
+}
+
+// A counteroffer may expire without a plan event for the recipient. A redraw
+// arms the next deadline from the newly displayed page, not the whole history.
+export function invitationExpiry(lines:{plan?:{terms:{deadline:number}}}[],now:number){
+  let next=Infinity
+  for(const {plan} of lines)if(plan&&plan.terms.deadline>now)next=Math.min(next,plan.terms.deadline)
+  if(next===Infinity)return
+  return (instant:number)=>{
+    if(instant<next)return false
+    next=Infinity
+    return true
+  }
+}
+
 export type ReadingPosition={top:number,following:boolean,visible:Map<number,number>,focus?:string}
 
 // Connections renders a separate close button and one choice button per option, in order.

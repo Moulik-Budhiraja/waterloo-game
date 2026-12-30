@@ -8,6 +8,7 @@ import {Walker} from '../src/physics.ts'
 import {clinicDoor as d,clinicLocal,clinicWorld,clinicRows,clinicYaw as a,lobbyX as X,lobbyZ as Z,clinicShop as s} from '../src/eye-clinic-plan.ts'
 import {mirrorFrame as mirror} from '../src/eye-clinic-shop.ts'
 import {tryFrames,wearingFrames,spectacleModel} from '../src/optical-frames.ts'
+import {PlayerController} from '../src/things/player-controller/controller.ts'
 import {patientPads,mobileTower} from '../src/eye-clinic-site.ts'
 import {publicUse} from '../tools/survey/public-use.mjs'
 import {neighbouringSeats} from '../tools/survey/seat-spacing.mjs'
@@ -86,6 +87,12 @@ test('try all three pairs face-on and obliquely, and remove them from anywhere',
     p.teleport(x,r.y,z,yaw)
     cam.place(yaw,.098);cam.tick(0,p,physics,true)
     model.add(head)
+    const present=()=>{
+      const pose=PlayerController.prototype.presentation.call({active:true,service:{},p,interpolatedFeet:()=>[p.x,p.y,p.z]})
+      assert.notEqual(pose,p)
+      tryFrames(model,head,pose)
+      assert.equal(model.getObjectByName('Optical frames')?.visible,wearingFrames(p))
+    }
     r.activity.tick(.035,p)
     for(const [i,label] of ['Try round frames','Try blue frames','Try sunglasses','Take off glasses','Try round frames'].entries()){
       const offer=life.offer(p,cam,rooms,site,crowd)
@@ -93,6 +100,7 @@ test('try all three pairs face-on and obliquely, and remove them from anywhere',
       assert.equal(offer.label,label)
       life.act(p,cam,rooms,site,crowd,{})
       for(let j=0;j<29;j++){r.activity.tick(1/60,p);cam.tick(1/60,p,physics)}
+      present()
       tryFrames(model,head,p)
       assert.equal(cam.detail.blend,1)
       assert.equal(wearingFrames(p),i!==3)
@@ -116,6 +124,7 @@ test('try all three pairs face-on and obliquely, and remove them from anywhere',
     p.teleport(u,physics.height(u,v),v,0)
     assert.equal(life.offer(p,cam,rooms,site,crowd)?.label,'Take off glasses')
     life.act(p,cam,rooms,site,crowd,{})
+    present()
     tryFrames(model,head,p)
     assert.ok(!wearingFrames(p))
     assert.ok(!model.getObjectByName('Optical frames').visible)

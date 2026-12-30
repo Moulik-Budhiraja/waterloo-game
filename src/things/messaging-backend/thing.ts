@@ -1,5 +1,5 @@
 import {travel} from './travel.ts'
-import {conversationView,threadView,type ListPosition,type ReadingPosition} from './thread-view.ts'
+import {conversationView,invitationExpiry,inviteAction,planAction,threadView,visit,type ListPosition,type ReadingPosition} from './thread-view.ts'
 import {arrived,type Point,type Terms,type Decision} from './plans.ts'
 import {liveSources} from './live.ts'
 import {bindNews,type News} from './gossip.ts'
@@ -68,8 +68,7 @@ export default {
       const point:Point={x,y,z,key:room?'room/'+room.l.b.id:'outside',level:room?.level??0}
       const place=room?(room.l.b.ref||'This building')+', level '+room.level:
         Math.hypot(x-461.62,z+688.55)<6?'308 Lester Street':'our meeting point here'
-      const start=Math.floor(clock.now().instant/60000)*60000+1800000
-      return {point,place,activity:'a visit',start,alternatives:[start+3600000]}
+      return visit(point,place,clock.now().instant)
     }
     const news=ctx.get<{news:News}>('reputation-and-gossip').news
     let gossip:ReturnType<typeof bindNews>|undefined
@@ -84,6 +83,10 @@ export default {
     const trace:unknown[]=[]
     let foreground:HTMLElement|undefined,refresh:(()=>void)|undefined,dirty=false
     let exposing:number|undefined,stopWatching:(()=>void)|undefined
+    let expired:ReturnType<typeof invitationExpiry>
+    ctx.onCleanup(phone.subscribe(a,(e:{type:string})=>{
+      if(e.type==='contactsChanged')dirty=true
+    }))
     ctx.onCleanup(s.subscribe(a,n=>{
       if(link.qa)trace.push(n)
       if(exposing!==undefined&&n.type==='read'&&n.message===exposing)return
@@ -94,7 +97,7 @@ export default {
       if(!active()){city.close();return}
       city.show(title,text,buttons)
       foreground=panel.querySelector('p')??undefined
-      refresh=undefined;dirty=false
+      refresh=undefined;expired=undefined;dirty=false
     }
     function canRefresh(){
       // show() focuses the phone. Defer while another surface owns focus.
@@ -107,11 +110,12 @@ export default {
       if(s.openApp(a))return
       const rows=new Map<string,Reference>()
       const contact=(name:string)=>ref('messaging-backend.message.body',{body:literal(name)})
-      for(const l of s.conversationRows(a))rows.set(l.peer,l.unread?
+      const listRows=s.conversationList(a)
+      for(const l of listRows.rows)rows.set(l.peer,l.unread?
         ref('messaging-backend.contacts.new',{name:literal(l.name),count:l.unread}):contact(l.name))
       for(const g of s.groups(a))if(g.joined&&!rows.has(g.key))rows.set(g.key,contact(g.name))
       for(const p of phone.contacts(a))if(!rows.has(p.id))
-        rows.set(p.id,p.name?contact(p.name):words('messaging-backend.contacts.unnamed'))
+        rows.set(p.id,p.name?contact(listRows.direct.get(p.id)??p.name):words('messaging-backend.contacts.unnamed'))
       const buttons:Button[]=[],keys:string[]=[]
       function add(key:string,button:Button){keys.push(key);buttons.push(button)}
       for(const [to,name] of rows)add('thread/'+to,option(name,()=>thread(to)))
@@ -128,7 +132,7 @@ export default {
     }
     function act(to:string,op:Parameters<typeof s.command>[0]|'join'|'leave',fields:Partial<Command>){
       if(!active()||!city.open||!foreground?.isConnected)return
-      if(op==='draft')return s.editDraft({actor:a,to,body:fields.body??'',expected:s.revision(),instant:clock.now().instant})
+      if(op==='draft')return s.editDraft({actor:a,to,parent:fields.parent,body:fields.body??'',expected:s.revision(),instant:clock.now().instant})
       const serial=s.serial(producer)+1
       const c={actor:a,to,producer,event:producer+serial,serial,expected:s.revision(),instant:clock.now().instant,...fields}
       return op==='join'||op==='leave'?s[op](c):s.command(op,c)
@@ -136,13 +140,13 @@ export default {
     function compose(to:string,before:number|null,parent?:number){
       const input=document.createElement('textarea')
       bindLines(input,words('city.dialog.message'),'aria-label')
-      input.value=s.draftText(a,to)??''
+      input.value=s.draftText(a,to,parent)??''
       const notice=document.createElement('span')
       notice.setAttribute('role','status')
       notice.hidden=true
       input.oninput=()=>{
         notice.hidden=true
-        if(input.isConnected)act(to,'draft',{body:input.value})
+        if(input.isConnected)act(to,'draft',{body:input.value,parent})
       }
       show(words('messaging-backend.page.write-a-message'),'',[option(words('city.dialog.send'),()=>{
         if(!input.value.trim())return
@@ -154,6 +158,18 @@ export default {
           notice.scrollIntoView({block:'nearest'})
         }
       }),option(words('phone.home.back'),()=>thread(to,before))])
+      if(phone.contact(a,to)){
+        const recipient=document.createElement('span')
+        foreground?.append(recipient)
+        // Refresh only the recipient, not the editor, selection or draft.
+        refresh=()=>{
+          dirty=false
+          const name=s.directLabel(a,to)
+          recipient.style.display=name?'block':'none'
+          bindLines(recipient,ref('messaging-backend.message.body',{body:literal(name??'')}))
+        }
+        refresh()
+      }
       foreground?.append(input,notice);input.focus()
     }
     function thread(to:string,before:number|null=null,position?:ReadingPosition){
@@ -169,12 +185,13 @@ export default {
       if(entry||group?.post){
         if(collection(to,a,clock.now().instant))add('collection',option(words('messaging-backend.choice.where-should-i-pick-up-the-books'),()=>send('collection')))
         const q=[...lines].reverse().find(l=>s.choices(a,l.id).length)
-        const planButton=(label:Reference,fields:Partial<Command>)=>add(
-          JSON.stringify(['plan',fields.plan,fields.guest,fields.decision]),
-          option(label,()=>{
-            if(act(to,'send',fields)?.status!=='committed')city.notify(words('messaging-backend.notice.could-not-send-this-message'))
-            thread(to)
-          }))
+        const finishPlan=(committed:boolean)=>{
+          if(!committed)city.notify(words('messaging-backend.notice.could-not-send-this-message'))
+          thread(to)
+        }
+        const submitPlan=(op:'send',command:Partial<Command>)=>finishPlan(act(to,op,command)?.status==='committed')
+        const planButton=(label:Reference,fields:Partial<Command>,click=()=>submitPlan('send',fields))=>add(
+          JSON.stringify(['plan',fields.plan,fields.guest,fields.decision]),option(label,click))
         if(q){
           let notice:HTMLElement|undefined
           const reveal=(reason:'unread'|'failed')=>{
@@ -189,12 +206,12 @@ export default {
             span.scrollIntoView({block:'center'})
             expose()
           }
-          const reply=(label:Reference,fields:Pick<Command,'intent'|'decision'>)=>add((fields.decision??fields.intent)+'/'+q.id,option(label,()=>{
-            if(q.read===undefined)return reveal('unread')
-            if(fields.intent==='answer')return compose(to,before,q.id)
-            if(act(to,'respond',{...fields,parent:q.id})?.status==='committed')thread(to)
-            else reveal('failed')
-          }))
+          const reply=(label:Reference,fields:Pick<Command,'intent'|'decision'>)=>add((fields.decision??fields.intent)+'/'+q.id,option(label,
+            planAction({...fields,parent:q.id},q,reveal,(op,command)=>{
+              if(fields.intent==='answer')return compose(to,before,q.id)
+              if(act(to,op,command)?.status==='committed')thread(to)
+              else reveal('failed')
+            })))
           if(q.plan){
             reply(words(q.plan.conflict?'messaging-backend.choice.accept-conflict':'messaging-backend.choice.accept'),{decision:'accept'})
             if(s.choices(a,q.id).includes('counter'))reply(words('messaging-backend.choice.counter'),{decision:'counter'})
@@ -217,7 +234,7 @@ export default {
               planButton(label,{plan:p.id,guest:v.guest,decision})
             }
             if(v.ask)sendChange('ask')
-            if(p.terms.alternatives.length)sendChange('change')
+            if(p.terms.alternatives.length&&!s.hasPendingChange(a,p.id,v.guest))sendChange('change')
             sendChange('delay')
             if(v.cancelBy&&v.cancelBy!==a)sendChange('agreeCancel')
             else if(!v.cancelBy)sendChange('cancel')
@@ -227,9 +244,10 @@ export default {
         if(group?.kind==='match')add('preference',option(words('messaging-backend.choice.favourites'),()=>send('preference')))
         if(entry)add('location',option(words('messaging-backend.choice.where-are-you'),()=>send('location')))
         add('text',option(words('city.dialog.text'),()=>compose(to,before)))
-        const offer=meeting()
-        if(group?.kind!=='match'&&offer&&!lines.some(l=>l.plan?.hold||l.plan?.seats.some(v=>v.status==='booked')))
-          planButton(words(group?'messaging-backend.choice.invite-group':'messaging-backend.choice.invite'),{offer})
+        if(group?.kind!=='match'&&!s.hasActivePlan(a,conversationKey)){
+          const invite=inviteAction(meeting,submitPlan,()=>finishPlan(false))
+          if(invite)planButton(words(group?'messaging-backend.choice.invite-group':'messaging-backend.choice.invite'),{},invite)
+        }
       }
       for(const l of lines)if(l.status==='queued')add('cancel/'+l.id,option(ref('messaging-backend.thread.cancel',{body:literal(l.body)}),()=>{act(to,'cancel',{message:l.id});thread(to)}))
       if(lines.length===50&&s.hasOlder(a,conversationKey,lines[0].id))add('older',option(words('messaging-backend.choice.older'),()=>thread(to,lines[0].id)))
@@ -262,7 +280,7 @@ export default {
         if(l.from===a)parts.push(ref('messaging-backend.thread.delivery',{status:l.status}))
         return parts
       })
-      show(name??words('messaging-backend.contacts.former'),lines.length?'':words('messaging-backend.dialogue.no-texts-yet'),buttons)
+      show(s.directLabel(a,to)??name??words('messaging-backend.contacts.former'),lines.length?'':words('messaging-backend.dialogue.no-texts-yet'),buttons)
       const body=foreground
       if(!body?.isConnected)return
       const viewport=body.closest<HTMLElement>('.ui-pages')??panel
@@ -293,6 +311,7 @@ export default {
         }
       }
       const view=threadView(panel,viewport,keys,lines,spans)
+      expired=invitationExpiry(lines,clock.now().instant)
       refresh=()=>{if(canRefresh())thread(to,before,view.capture())}
       if(position)view.restore(position)
       else if(spans.length&&spans.at(-1)!.getBoundingClientRect().bottom>viewport.getBoundingClientRect().bottom)
@@ -349,7 +368,10 @@ export default {
       s.update()
       if(!foreground?.isConnected||!city.open){stopWatching?.();return}
       if(!active()){stopWatching?.();city.close()}
-      else if(dirty)refresh?.()
+      else{
+        if(expired?.(clock.now().instant))dirty=true
+        if(dirty)refresh?.()
+      }
     }}
   }
 } satisfies Thing

@@ -4,7 +4,9 @@ import {Matrix4} from 'three'
 import {accepts} from './world.ts'
 import {fixture} from './district-fixture.mjs'
 import {Stager} from './stage.ts'
-import {Bounds} from '../../physics.ts'
+import {Bounds,Walker} from '../../physics.ts'
+import {PlayerController} from '../player-controller/controller.ts'
+import {attach,slider} from './mounts.ts'
 import {publish} from './collision.ts'
 import {Architecture} from '../../buildings.ts'
 import {shell} from './mounts.ts'
@@ -78,6 +80,68 @@ test('automatic pairs use inward approach and protect the return, even with a st
   f.ctx.player.z=2.1;f.run(312);assert(Math.abs(f.panel.open-.5)<.01)
   f.ctx.player.z=.41;f.run(51);assert.equal(f.panel.open,1)
   f.close()
+})
+function slidingEntry(t,paired=false){
+  const f=fixture({},undefined,()=>true,new Bounds()),phys=f.ctx.physics
+  t.after(()=>f.close())
+  const entry=paired?{width:2.116,height:2.114,building:'Waterloo Heights',role:'foyer',variant:'twin'}:
+    {width:1.286,height:2.299,building:'Westmount',role:'accessible',variant:'single'}
+  const m=slider(attach(phys,{at:{x:0,y:0,z:0,yaw:0},...entry,level:1,mode:'slide',leaves:[],draw(){}}),
+    paired?2:1,paired?1.058:1.361)
+  return {f,phys,m,leaf:m.leaves[0]}
+}
+function runThrough(t,side,offset,paired){
+  const {f,phys,m,leaf}=slidingEntry(t,paired),p=f.ctx.player=new Walker()
+  Object.assign(phys,{plan:{floor:()=>0,terrain:{},blocks:{around:()=>[]}},wet:()=>false,
+    swimmable:()=>false,roof:()=>Infinity,furniture:new Bounds()})
+  p.teleport(offset,0,side*5,0)
+  const controller=new PlayerController(p,phys,f.solver,()=>{})
+  try{
+    for(let frame=0;frame<120&&(side*p.z> -2||leaf.q<1);frame++){
+      f.world.district.prepare()
+      controller.frame()
+      controller.collect(1/60,{forward:1,right:0,run:true,jump:false},side===1?0:Math.PI)
+      f.solver.advance(1/60)
+    }
+    assert.ok(side*p.z<=-2,`stalled at z=${p.z}, q=${leaf.q}`)
+    assert.ok(m.leaves.every(l=>l.q===1))
+  }finally{controller.dispose()}
+}
+for(const side of [1,-1]){
+  test(`Westmount single slider clears a running approach from side ${side}`,t=>runThrough(t,side,0,false))
+  for(const offset of [-.42,0,.42])test(`Waterloo Heights sliders clear a run from side ${side} at ${offset} m`,
+    t=>runThrough(t,side,offset,true))
+  test(`Waterloo Heights stops both panels for penetration and the leading edge on side ${side}`,t=>{
+    const {f,m}=slidingEntry(t,true),p=f.ctx.player
+    const edge=m.leaves[side<0?0:1]
+    p.x=side*.42;p.z=.32
+    f.world.district.prepare()
+    m.call=true
+    f.run(12)
+    assert.ok(m.leaves.every(l=>l.q===0))
+    p.x=side*1.6;p.z=0
+    f.run(96)
+    assert.ok(edge.q>0&&edge.q<1&&m.leaves.every(l=>l.q===edge.q))
+    assert.ok(edge.distance({...p,r:.30,h:1.74})>=.05)
+    p.z=2
+    f.run(96)
+    assert.ok(m.leaves.every(l=>l.q===1))
+  })
+}
+test('Westmount opening still stops for penetration and an approaching leading edge',t=>{
+  const {f,m,leaf}=slidingEntry(t),p=f.ctx.player
+  p.z=.32
+  f.world.district.prepare()
+  m.call=true
+  f.run(12)
+  assert.equal(leaf.q,0)
+  p.x=1.18;p.z=0
+  f.run(96)
+  assert.ok(leaf.q>0&&leaf.q<1)
+  assert.ok(leaf.distance({...p,r:.30,h:1.74})>=.05)
+  p.z=2
+  f.run(96)
+  assert.equal(leaf.q,1)
 })
 test('a committed pane receipt removes only the pane and its grip once',()=>{
   const f=fixture()

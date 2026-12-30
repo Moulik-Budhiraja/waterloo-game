@@ -7,6 +7,7 @@ import {Life} from '../src/life.ts'
 import {bounceAt,bowlRelease,cricketActions,cricketBall,cricketRadius,deliveryGrip,driveContact,
   driveGrip,end,finishAt,netLength,netW,practiceNet,stumpsAt,wicket} from '../src/park-cricket-plan.ts'
 import {Walker} from '../src/physics.ts'
+import {landing} from '../src/travel.ts'
 import {ground,phys,site} from './world.mjs'
 
 const at=(x,z)=>phys.height(x,z)
@@ -98,5 +99,50 @@ test('four cricket approaches work, a bowling hit knocks off both bails and all 
     site.tick(5,p)
     assert.ok(!balls.some(m=>m.visible))
     assert.ok(bails.every((m,k)=>m.position.distanceTo(home[k])<.001))
+  }
+})
+
+test('travel to the same cricket pin cannot restart a live ball or reset the bails early',()=>{
+  const balls=site.group.children.filter(m=>m.name==='Cricket ball')
+  const bails=site.group.children.filter(m=>m.name==='Cricket bail')
+  const home=bails.map(m=>m.position.clone())
+  const rooms={phys},crowd={selected:[]},wait={forward:0,right:0,run:false,jump:false}
+  for(const [i,q] of cricketActions.entries()){
+    const pin=landing(phys,...local(...q.p,q.yaw,0,-1.734))
+    assert.equal(pin?.offset,0)
+    const life=new Life(),cam=new Chase(),p=new Walker(),ball=balls[i]
+    function arrive(yaw){
+      p.teleport(pin.x,at(pin.x,pin.z),pin.z,yaw)
+      cam.place(yaw,.16);cam.tick(0,p,phys,true);site.tick(0,p)
+    }
+    function advance(frames){
+      for(let n=0;n<frames;n++){
+        life.step(1/60,p,wait,cam,phys);site.tick(1/60,p);cam.tick(1/60,p,phys)
+      }
+    }
+    const offer=()=>life.offer(p,cam,rooms,site,crowd)?.point
+    const act=()=>life.act(p,cam,rooms,site,crowd,{})
+    arrive(q.yaw+Math.PI)
+    const point=offer()
+    assert.equal(point?.motion,q.motion)
+    act();advance(120)
+    assert.ok(ball.visible)
+    const position=ball.position.clone()
+    life.reset();arrive(cam.yaw)
+    assert.notEqual(offer(),point)
+    act();assert.notEqual(life.motion,q.motion)
+    point.run(()=>assert.fail('busy station scheduled another sound'))
+    assert.ok(ball.visible)
+    near(ball.position.distanceTo(position),0)
+    if(q.motion==='deliver')assert.equal(bails.filter((m,k)=>m.position.distanceTo(home[k])>.37).length,2)
+    advance(Math.ceil(finishAt(q)*60)-121)
+    assert.notEqual(offer(),point)
+    advance(1)
+    assert.ok(!ball.visible)
+    assert.ok(bails.every((m,k)=>m.position.distanceTo(home[k])<.001))
+    assert.equal(offer(),point)
+    act();assert.equal(life.motion,q.motion)
+    advance(15);assert.ok(ball.visible)
+    site.tick(finishAt(q),p)
   }
 })

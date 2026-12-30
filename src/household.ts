@@ -61,11 +61,34 @@ export function carry(s:Save,p:Point,clear:boolean){
 export function recover(s:Save,dt:number,free:boolean,blocked:(p:Point)=>boolean,ready?:(lifting:boolean)=>boolean){
   if(dt<=0||!free||s.time<1040||!['retry','primary'].includes(s.phase))return false
   const a=s.ivo,b=s.target===0?(s.ground?{x:s.ground.x-.84,z:s.ground.z}:{x:462.07,z:-688.76}):path[s.target],d=distance(a,b),u=Math.min(1,dt*1.42/(d||1))
-  const p={x:a.x+(b.x-a.x)*u,z:a.z+(b.z-a.z)*u}
+  // A dropped box can lie on the return route itself. Stop on the porch side
+  // of it, then retrace this segment rather than walking on to Nora first.
+  let step=u
+  if(s.phase==='retry'&&s.target>0&&s.ground&&s.inventory.books==='p0003'){
+    const gap=distance(a,s.ground)
+    // Older saves can be stopped just outside the parcel collider but too close to lift.
+    if(gap>=.72&&gap<.74){
+      const back=path[s.target+1],length=distance(a,back)
+      if(!length||blocked(a))return false
+      const retreat=Math.min(1,dt*1.42/length,.02/length)
+      const q={x:a.x+(back.x-a.x)*retreat,z:a.z+(back.z-a.z)*retreat}
+      if(distance(q,s.ground)<=gap||blocked(q))return false
+      s.ivo=q
+      return true
+    }
+    if(gap>=.74&&gap<=.9){
+      if(blocked(a)||ready&&!ready(true))return false
+      s.phase='primary';s.inventory.books='p0001';s.position={...a}
+      s.next=++s.target;s.revision++
+      return true
+    }
+    if(gap>.9&&d>0)step=Math.min(step,(gap-.84)/d)
+  }
+  const p={x:a.x+(b.x-a.x)*step,z:a.z+(b.z-a.z)*step}
   if(blocked(p))return false
   s.ivo=p
   if(s.phase==='primary')s.position={...p}
-  if(d<=dt*1.42){
+  if(step===1||d===0){
     if((s.target===0||s.target===6)&&ready&&!ready(s.target===0))return false
     if(s.target===0){
       s.phase='primary';s.inventory.books='p0001';s.target=s.next=1
