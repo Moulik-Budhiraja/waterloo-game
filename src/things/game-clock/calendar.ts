@@ -17,9 +17,18 @@ export function key(date:string){
   return n
 }
 const zone=new Intl.DateTimeFormat('en',{timeZone:'America/Toronto',timeZoneName:'longOffset'})
+// Toronto's transitions in the supported years occur on UTC hour boundaries.
+// A repeated wall hour still has two distinct keys.
+const offsets=new Map<number,number>()
 export function offset(t:number){
+  const hour=Math.floor(t/3600000)
+  const cached=offsets.get(hour)
+  if(cached!==undefined)return cached
   const name=zone.formatToParts(t).find(p=>p.type==='timeZoneName')!.value
-  return Number(name.slice(3,6))*60
+  const minutes=Number(name.slice(3,6))*60
+  if(offsets.size>=512)offsets.clear()
+  offsets.set(hour,minutes)
+  return minutes
 }
 export function resolve(date:string,minute:number,second=0,millisecond=0,east?:number){
   const base=key(date)*day
@@ -119,7 +128,14 @@ export function calendarBook(){
       term:uw?['winter','spring','fall'][i]:null,phase,reading,closed,emergency:uw&&dayKey===t.final,teachingWeekday,
       source:uw?t.source:'unknown',sourceDate:uw?t.sourceDate:null,dataRevision:version,extra})
   }
+  let revision=0
+  let last:ReturnType<typeof civil>|undefined
+  function invalidate(){revision++;last=undefined}
   function at(instant:number,id='uw'){
+    if(last&&last.instant===instant&&last.calendarId===id)return last
+    return last=civil(instant,id)
+  }
+  function civil(instant:number,id='uw'){
     const east=offset(integer(instant)),local=instant+east*60000,dayKey=Math.floor(local/day)
     const ms=local%day
     return freeze({...record(dayKey,id),instant,offset:east,fold:Number(ms>=3600000&&ms<7200000&&offset(instant-3600000)>east),
@@ -129,6 +145,6 @@ export function calendarBook(){
     const a=key(first),b=integer(key(last),a, key('9999-12-31'))
     return freeze(Array.from({length:b-a+1},(_,i)=>record(a+i,id)))
   }
-  return {at,calendar,record,additions,clear(){years.clear();additions.clear()}}
+  return {at,calendar,record,additions,invalidate,get revision(){return revision},clear(){years.clear();additions.clear();invalidate()}}
 }
 export type Civil=ReturnType<ReturnType<typeof calendarBook>['at']>

@@ -15,12 +15,17 @@ export function bend(height:number,x:number,z:number,h=1){
 }
 export function state(calendar:Phenology,when:Snapshot,layer:SurfaceWeather,wind:WindField,rows:Root[],care?:Care){
  const live=rows.filter(r=>r.hit&&r.reason==='occupied')
+ // Seasonal curves are identical across a species for this snapshot.
+ // Individually watered sites still get their own drought calculation.
+ const plants:ReturnType<Phenology['plant']>[]=[],stress:number[]=[]
  const vectors=new Float32Array(live.length*2)
  if(live.length)wind.batch(live.flatMap(r=>[r.x,r.hit!.y+.1,r.z]),vectors)
  return live.map((r,i)=>{
   const j=names.indexOf(r.species),key=keys[j],hit=r.hit!
-  const plant=calendar.plant(key,when,{fertility:'fertile'})
-  const {S}=calendar.ground(key,when,{liquidMm:r.liquidMm,irrigationMm:r.irrigationMm,inundated:r.inundated})
+  const plant=plants[j]??=calendar.plant(key,when,{fertility:'fertile'})
+  const S=r.liquidMm===undefined&&r.irrigationMm===undefined&&!r.inundated?
+   stress[j]??=calendar.ground(key,when).S:
+   calendar.ground(key,when,{liquidMm:r.liquidMm,irrigationMm:r.irrigationMm,inundated:r.inundated}).S
   const {recovery,brown,ceiling,collapse}=care?.at(r.owner,r.id,when.instant)??{recovery:1,brown:0,ceiling:Infinity,collapse:false}
   const width=r.size*plant.cover*recovery,scale=width*(1-.25*S),uncut=heights[j]*scale,height=Math.min(uncut,ceiling)
   const coating=layer.sample(hit),snow=r.snowDepthM??coating?.snowDepthM??0

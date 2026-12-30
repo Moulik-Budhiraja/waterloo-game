@@ -184,7 +184,11 @@ export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Con
       moonDirection:pins.moonDirection??patch.moonDirection??state.moonDirection,
       moonPhase:pins.moonPhase??patch.moonPhase??state.moonPhase}
   }
-  function at(arg:Point):Environment{
+  function at(arg:Point){return localReading(arg,true)}
+  // A coating query ends at the deposit stage. The light slot runs last
+  // and cannot change any of the channels the surface service consumes.
+  function surfaceAt(arg:Point){return localReading(arg,false)}
+  function localReading(arg:Point,lighting:boolean):Environment{
     check()
     const p=point(arg),site:Site=(p.surface&&sites.get(p.surface)||options.site?.(p,state))??{exposure:'unknown'}
     const exposure=p.enclosure?.exposure??site.exposure
@@ -212,6 +216,7 @@ export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Con
       sample={...sample,...effective,origins:fields,estimates:sample.estimates.filter(k=>!Object.hasOwn(patch,k))}
     }
     for(const slot of ['wind-field','surface-weather-layer','light'] as const){
+      if(!lighting&&slot==='light')break
       if(live.has(slot)){
         const patch=produce(slot,sample,p)
         if(patch.light!==undefined)apply({light:Math.max(daylight,patch.light)},'provider')
@@ -278,7 +283,7 @@ export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Con
   }
   if(w){requireValid(!w.environment);w.environment=project}
   try{refresh()}catch(e){if(w)w.environment=undefined;throw e}
-  return {current,at,skyAt,supply,probe,register,invalidate,change,save,refresh,subscribe,replacePins,clearPins:(owner:string)=>replacePins(owner,null),stop,
+  return {current,at,surfaceAt,skyAt,supply,probe,register,invalidate,change,save,refresh,subscribe,replacePins,clearPins:(owner:string)=>replacePins(owner,null),stop,
     trace(){check();return freeze({current:state,input,simulated:!!presentation,held:held!==undefined,pins:merged(),local:describe(active),failures:[...failures],consumers:[...consumers.values()]})},
     capture(global:unknown,local:unknown=[]){
       check()

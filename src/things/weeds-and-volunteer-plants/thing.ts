@@ -9,7 +9,7 @@ import * as T from 'three'
 import type {Rect} from '../../geo.ts'
 import type {Thing} from '../feature-modules/index.ts'
 import type {Surfaces} from '../ground-surfaces/index.ts'
-import type {Phenology} from '../seasonal-phenology/index.ts'
+import type {Phenology,Snapshot} from '../seasonal-phenology/index.ts'
 import type {WorldStreaming} from '../world-streaming/index.ts'
 import type {SurfaceWeather} from '../surface-weather-layer/service.ts'
 import type {WindField} from '../wind-field/index.ts'
@@ -17,7 +17,7 @@ import {partKey,type Part,type Detail} from '../level-of-detail/index.ts'
 import {registerCapture} from '../capture-harness/thing.ts'
 import {graphics} from '../material-library/bridge.ts'
 import {owner,resolve,survey,type Root,type Site,type Draws} from './sites.ts'
-import {annual,state,type Pose} from './season.ts'
+import {annual,keys,state,type Pose} from './season.ts'
 import {batch,load,url,type Art,type Library} from './art.ts'
 import {generations} from './loader.ts'
 import {seams} from './seams.ts'
@@ -87,11 +87,23 @@ export default {
    for(const b of batches.values())b.dispose()
    batches.clear()
   }
+  // At zero cover every plant has zero height, even before accounting
+  // for snow or mowing. Keep roots and care live; only materialize the
+  // dormant poses if an observer explicitly requests them.
+  let dormant:Snapshot|undefined
+  function allPoses(){
+   if(dormant){
+    poses=state(calendar,dormant,layer,wind,ledger,care)
+    dormant=undefined
+   }
+   return poses
+  }
   function update(){
    refit()
    group.visible=!!art&&mode!=='off'
    const when=sampleTime===undefined?calendar.current():calendar.at(sampleTime)
-   poses=state(calendar,when,layer,wind,ledger,fixtures?temporary:care)
+   dormant=!fixtures&&keys.every(key=>calendar.plant(key,when,{fertility:'fertile'}).cover===0)?when:undefined
+   poses=dormant?[]:state(calendar,when,layer,wind,ledger,fixtures?temporary:care)
    if(!art)return
    const groups=new Map<string,Pose[]>()
    for(const p of poses)if(p.visible){
@@ -174,7 +186,7 @@ export default {
   if(['localhost','127.0.0.1'].includes(location.hostname)&&'__take' in window){
    const stats=()=>{
     const costs=[...batches.values()].map(b=>b.cost(ctx.camera.position))
-    return {revision,mode,...loader.stats(),poses,rooted:occupied.length,visible:poses.filter(p=>p.visible).length,bytes:costs.reduce((s,c)=>s+c.bytes,0),
+    return {revision,mode,...loader.stats(),poses:allPoses(),rooted:occupied.length,visible:poses.filter(p=>p.visible).length,bytes:costs.reduce((s,c)=>s+c.bytes,0),
      calls:group.visible?costs.length:0,triangles:group.visible?costs.reduce((s,c)=>s+c.triangles,0):0,
      individual:costs.reduce((s,c)=>s+c.individual,0),materials:materials.stats(),
      ring:production.filter(r=>r.run==='317').map(r=>[r.interval,r.reason,r.x,r.z,r.hit?.y??null]),
@@ -187,7 +199,7 @@ export default {
     async ready(){await loader.settled;await ground.groundReady([...ground.tiles.keys()],ground.revision);update()},
     sweep:(reverse=false)=>probe(graphics.get(ctx.gfx)!.renderer,group,ctx.camera,v=>{mode=v},mask,reverse),
     scan:(reverse=false)=>scan(ground,ctx.plan.data,reverse),
-    page(active:boolean){retired=!active;update();return poses.filter(p=>p.id.length===1)},
+    page(active:boolean){retired=!active;update();return allPoses().filter(p=>p.id.length===1)},
     care(work:Receipt,committed=true){
      if(!fixtures||!committed)return false
      const changed=temporary.apply(work,calendar.current().instant,ledger)
@@ -209,7 +221,7 @@ export default {
     mode(value:string){mode=value;group.visible=!!art&&mode!=='off'},
     sample(instant?:number,site?:Site){
      if(site&&fixtures)fixtures=fixtures.map(r=>r.id===site.id?{...r,...site}:r)
-     sampleTime=instant;update();return poses
+     sampleTime=instant;update();return allPoses()
     },
     async fault(stage:string,elapsed?:number){
      if(elapsed!==undefined)Reflect.get(window,'__take').advance(Math.round(elapsed*60))

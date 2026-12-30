@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {Air} from '../src/horizon.ts'
 import {registry} from '../src/things/night-light-rendering/index.ts'
 import {attenuation,colour,legacyPower,overhead,source,transmit,resolve} from '../src/things/night-light-rendering/photometry.ts'
-import {pack,page} from '../src/things/night-light-rendering/field.ts'
+import {pack,page,compactStatic} from '../src/things/night-light-rendering/field.ts'
 import {MeshStandardMaterial} from 'three'
 import {bindMaterials,receiver,uniforms} from '../src/things/night-light-rendering/material.ts'
 
@@ -478,5 +478,57 @@ test('a long facade keeps the original opening extents on both sides of a row bo
     const indices=Array.from({length:count},(_,i)=>4*(first+i))
     assert(indices.some(j=>data[j]===Math.fround(aperture.left)&&data[j+1]===aperture.right&&
       data[j+2]===1&&data[j+3]===3))
+  }
+})
+
+test('static clusters retain every reachable light and nearby lens in submission order',()=>{
+  const rows=Array.from({length:40},(_,i)=>source('street',{...point,position:{x:i%5*3-6,y:3*(i%4),z:Math.floor(i/5)*4-14},
+    rangeM:1+i%9,kind:'rectangle',axis:{x:1,y:0,z:0},up,width:2,height:1},1))
+  const {data,grid:[left,front,nx,nz],headers,cell}=pack(rows)
+  const list=k=>Array.from(data.subarray(data[k]*4,data[k]*4+data[k+1]))
+  let checked=0,pruned=0
+  for(let j=0;j<nx*nz;j++){
+    const header=4*(headers+j),full=list(header),head=data[header+2]
+    if(!head)continue
+    for(let i=0;i<128;i++){
+      const u=(i%8)/8,v=(Math.floor(i/8)%8)/8,y=i<64?0:7
+      const x=left+(j%nx+u)*cell,z=front+(Math.floor(j/nx)+v)*cell
+      const level=Math.floor(y*4/cell)
+      const slot=4*(head+1+16*(level-data[4*head])+Math.floor(u*4)+4*Math.floor(v*4))
+      const outside=level<data[4*head]||level>data[4*head+1]
+      const fine=outside?[]:list(slot),lenses=outside?[]:list(slot+2)
+      const close=k=>(x-data[4*k])**2+(y-data[4*k+1])**2+(z-data[4*k+2])**2<25
+      assert.deepEqual(lenses.filter(close),full.filter(close))
+      const reaches=k=>{
+        const dx=x-data[4*k],d2=dx**2+(y-data[4*k+1])**2+(z-data[4*k+2])**2
+        return dx>=0&&d2<data[4*k+3]
+      }
+      assert.deepEqual(fine.filter(reaches),full.filter(reaches))
+      checked++;pruned+=full.length-fine.length
+    }
+  }
+  assert(checked>0&&pruned>0)
+})
+
+test('sector lists include capsules crossing each ray, including diagonal seams',()=>{
+  const physics={walls:new Bounds(),headers:new Bounds(),outdoor:new Bounds()}
+  for(let j=0;j<32;j++){
+    const angle=j*Math.PI/16,x=5*Math.cos(angle),z=5*Math.sin(angle)
+    physics.walls.line([x,z],[x+.01,z],.08,1,7)
+  }
+  const field=pack([source('street',point,1)],physics)
+  const {data}=field
+  const head=-data[14]
+  assert(head>0)
+  const compact=compactStatic(field)
+  assert.equal(compact.data[14],32)
+  assert.equal(data[14],-head)
+  for(let j=0;j<32;j++)for(const dy of [-1,1]){
+    const angle=j*Math.PI/16,x=Math.cos(angle),z=Math.sin(angle)
+    const sector=+(x<0)+2*(z<0)+4*(Math.abs(z)>Math.abs(x))+8*(dy<0)
+    const index=4*(head+sector)
+    const walls=data.subarray(data[index],data[index]+data[index+1])
+    assert(walls.length<32)
+    assert(walls.some(k=>Math.hypot(data[4*k]-5*x,data[4*k+1]-5*z)<.001))
   }
 })

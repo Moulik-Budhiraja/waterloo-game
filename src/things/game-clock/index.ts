@@ -97,7 +97,7 @@ export function createClock(initial:number,options:{saved?:Saved,checkpoint?:(re
       key(r.date)
       if(r.teachingWeekday!==undefined)integer(r.teachingWeekday,0,6)
     }
-    return install(book.additions,name(owner),freeze(structuredClone(records)))
+    return install(book.additions,name(owner),freeze(structuredClone(records)),()=>{book.invalidate();change()})
   }
   function registerSchedule(owner:string,id:string,rules:Rules){
     const q=name(owner)+'/'+name(id)

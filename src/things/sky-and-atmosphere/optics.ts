@@ -52,7 +52,7 @@ export function column(a:number,b:number,H:number){
 export const transmit=(tau:number)=>Math.exp(-Math.min(80,tau))
 // Integrate the quadratic expansion h(s) = h + u*s + (1-u²)*s²/2r.
 // Rational scaled erfc fit, with exact vertical and tangent limits.
-function slant(h:number,u:number,H:number){
+export function slant(h:number,u:number,H:number){
   const a=Math.sqrt(Math.max(0,(1-u*u)*H/(2*(earth+h))))
   const x=Math.abs(u),t=a/(a+.16379555*x)
   const fit=t*(.254829592+t*(-.284496736+t*(1.421413741+t*(-1.453152027+1.061405429*t))))

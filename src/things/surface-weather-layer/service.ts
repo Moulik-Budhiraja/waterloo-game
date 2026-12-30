@@ -125,7 +125,7 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:(p:Point)=>It
     const request:Query={p:{...p,level,surface}}
     query=request
     let s:Environment
-    try{s=env.at({...q,surface})}finally{query=undefined}
+    try{s=env.surfaceAt({...q,surface})}finally{query=undefined}
     const {hit,values,sources}=request.result??resolveHit(request.p,s)
     const provenance={...hit.provenance,...sources}
     const result={...hit,...values,provenance,baseIce:hit.ice}

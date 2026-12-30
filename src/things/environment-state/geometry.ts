@@ -43,9 +43,14 @@ function index(m:Mesh){
 }
 export function roofs(groups:Set<Object3D>,ignore?:Object3D){
   const meshes=new Map<Mesh,Patch>()
+  // A roof may span several cells. Index its padded bounds so all nine
+  // coverage probes still see the same candidate meshes at cell seams.
+  const d=96/448
+  const bins=new Map<number,Mesh[]>()
+  const broad=(n:number)=>Math.floor(n/32)
   let revision=0
   function sync(){
-    const seen=new Set<Mesh>()
+    const prior=revision,seen=new Set<Mesh>()
     for(const root of groups){
       root.updateWorldMatrix(true,true)
       root.traverse(m=>{
@@ -60,12 +65,22 @@ export function roofs(groups:Set<Object3D>,ignore?:Object3D){
       })
     }
     for(const m of meshes.keys())if(!seen.has(m)){meshes.delete(m);revision++}
+    if(revision!==prior){
+      bins.clear()
+      for(const [mesh,{bounds:{min,max}}] of meshes){
+        for(let i=broad(min.x-d);i<=broad(max.x+d);i++)for(let j=broad(min.z-d);j<=broad(max.z+d);j++){
+          const k=key(i,j),list=bins.get(k)
+          if(list)list.push(mesh)
+          else bins.set(k,[mesh])
+        }
+      }
+    }
     return revision
   }
   function sample({x,y,z}:Point){
-    const d=96/448
     const nearby:Map<number,number[]>[]=[]
-    for(const [m,p] of meshes){
+    for(const m of bins.get(key(broad(x),broad(z)))??[]){
+      const p=meshes.get(m)!
       const {min,max}=p.bounds
       if(max.y<=y+.35||x+d<min.x||x-d>max.x||z+d<min.z||z-d>max.z)continue
       nearby.push(p.cells??=index(m))
@@ -93,7 +108,7 @@ export function roofs(groups:Set<Object3D>,ignore?:Object3D){
     }
     return {exposure:'open' as const,clearSky:true}
   }
-  return {sync,sample,evict(){for(const p of meshes.values())p.cells=undefined},stop(){meshes.clear()}}
+  return {sync,sample,evict(){for(const p of meshes.values())p.cells=undefined},stop(){meshes.clear();bins.clear()}}
 }
 export function roomPoint(p:Point,r?:Room):Point{
   if(!r)return {x:p.x,y:p.y,z:p.z}

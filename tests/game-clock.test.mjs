@@ -214,3 +214,19 @@ test('late trips, delays and occupied vehicles retain their service date across 
   assert.equal(s.estimated,true)
   assert.equal(s.now,6001)
 })
+
+test('daily schedule cache tracks calendar changes and both Toronto DST transitions',()=>{
+  const c=createClock(E),q='office/hours'
+  c.registerSchedule('office','hours',{weekly:[{id:'open',start:0,end:240}],holiday:[]})
+  for(const [date,hours] of [['2026-03-08',3],['2026-11-01',5]]){
+    const start=c.boundary(date,0),end=start+hours*3600000
+    assert.equal(c.active(q,start)[0].end,end)
+    assert.equal(c.between(q,start+1,end-1).length,0)
+    assert.deepEqual(c.between(q,end-1,end).map(e=>e.kind),['end'])
+    const remove=c.registerCalendar('office',[{date,holiday:'Closed'}])
+    assert.equal(c.active(q,start).length,0)
+    remove()
+    assert.equal(c.active(q,start).length,1)
+  }
+  c.stop()
+})

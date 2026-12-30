@@ -1,3 +1,4 @@
+import {clusters,sectors} from './clusters.ts'
 import {lamp,reach} from '../wet-reflections-at-night/kernel.ts'
 import type {Obstacle,Optics} from './occlusion.ts'
 import type {Physics} from '../../physics.ts'
@@ -174,15 +175,25 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
   }
   const links=references.length
   for(const list of masks.values())references.push(...list)
-  const height=Math.ceil((refs+Math.ceil(references.length/4))/width)
+  const end=refs+Math.ceil(references.length/4)
+  const fine=moving?undefined:clusters(bins,samples,left,front,nx,cell,end)
+  const sectorBase=end+(fine?.data.length??0)/4
+  const split=moving?undefined:sectors(samples,references,[...barriers.keys()],walls,sectorBase)
+  const height=Math.ceil((sectorBase+(split?.data.length??0)/4)/width)
   requireLight(height<=16384)
   const data=new Float32Array(width*height*4)
+  if(split)data.set(split.data,sectorBase*4)
+  if(fine){
+    data.set(fine.data,end*4)
+    for(const [k,head] of fine.heads)data[4*(headers+k)+2]=head
+  }
   for(const [i,{s,p,start,count}] of samples.entries()){
+    const head=count>=10&&split?.heads.get(start)
     const axis=s.axis,gate=s.gate==='automatic'?1:-1
     data.set([p.x,p.y,p.z,s.rangeM*s.rangeM,
       ...s.tint,gate*s.effectiveCandela/(20*s.samples.length),
       axis?.x??0,axis?.y??0,axis?.z??0,s.inner??0,
-      s.kind==='spot'?s.outer!:s.kind==='rectangle'?-1:0,(lamp(s)?-1:1)*(refs*4+start),count,
+      s.kind==='spot'?s.outer!:s.kind==='rectangle'?-1:0,(lamp(s)?-1:1)*(refs*4+start),head?-head:count,
       gate*(faceClass(s.face)*2+(s.enabled?s.dimmer:0))],16*i)
   }
   let next=lists
@@ -216,8 +227,18 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
     const k=references[i]
     data[4*refs+i]=k<0?-(walls+2*(~k)):walls+2*k
   }
-  return {data,height,headers,switched,switchedGlow,grid:[left,front,nx,nz],cell,glows:new Float32Array(glows),ids,
+  return {data,height,baseHeight:Math.ceil(end/width),headers,switched,switchedGlow,grid:[left,front,nx,nz],cell,glows:new Float32Array(glows),ids,
     samples:samples.length,barriers:barriers.size,links:references.length}
+}
+
+// Optional acceleration must never displace a light or a moving occluder.
+// Keep the published texture intact until the staged batch is committed.
+export function compactStatic(field:Field):Field{
+  const {headers,grid,samples,baseHeight}=field
+  const data=field.data.slice(0,baseHeight*width*4)
+  for(let i=0;i<grid[2]*grid[3];i++)data[4*(headers+i)+2]=0
+  for(let i=14;i<16*samples;i+=16)if(data[i]<0)data[i]=field.data[-4*data[i]+2]
+  return {...field,data,height:baseHeight}
 }
 
 // Face tags distinguish coincident lenses (e.g. indicator and headlight).
@@ -246,6 +267,19 @@ ivec2 nightBin(vec3 p,bool moving){
   if(any(lessThan(tile,vec2(0.)))||any(greaterThanEqual(tile,grid.zw)))return ivec2(0);
   return ivec2(nightRead((moving?motionHeaders:nightHeaders)+int(tile.y)*int(grid.z)+int(tile.x),moving).xy);
 }
+ivec2 nightCluster(vec3 p,bool lens){
+  vec2 coord=(p.xz-nightGrid.xy)/nightCell;
+  vec2 tile=floor(coord);
+  if(any(lessThan(tile,vec2(0.)))||any(greaterThanEqual(tile,nightGrid.zw)))return ivec2(0);
+  ivec3 header=ivec3(nightRead(nightHeaders+int(tile.y)*int(nightGrid.z)+int(tile.x),false).xyz);
+  if(header.z==0)return header.xy;
+  ivec2 levels=ivec2(nightRead(header.z,false).xy);
+  int y=int(floor(p.y*4./nightCell));
+  if(y<levels.x||y>levels.y)return ivec2(0);
+  ivec2 sub=ivec2(fract(coord)*4.);
+  vec4 lists=nightRead(header.z+1+(y-levels.x)*16+sub.y*4+sub.x,false);
+  return ivec2(lens?lists.zw:lists.xy);
+}
 ivec2 nightSection(int base,float point,bool moving){
   vec3 index=nightRead(base,moving).xyz;
   int row=int(clamp(floor((point-index.x)*index.y),0.,index.z));
@@ -261,6 +295,10 @@ float nightDist(vec2 p,vec2 a,vec2 b){
 }
 float nightCross(vec2 a,vec2 b){return a.x*b.y-a.y*b.x;}
 float nightMask(vec3 a,vec3 delta,vec2 refs,bool moving){
+  if(refs.y<0.){
+    int sector=(delta.x<0.?1:0)+(delta.z<0.?2:0)+(abs(delta.z)>abs(delta.x)?4:0)+(delta.y<0.?8:0);
+    refs=nightRead(int(-refs.y)+sector,false).xy;
+  }
   float gain=1.;
   for(int i=0;i<int(refs.y);i++){
     int j=int(abs(refs.x))+i;
@@ -337,7 +375,7 @@ vec4 nightLens(vec3 p,int tag,float radius){
   vec4 face=vec4(0.);
   for(int page=0;page<2;page++){
     bool moving=page==1;
-    ivec2 bin=nightBin(p,moving);
+    ivec2 bin=moving||radius>5.?nightBin(p,moving):nightCluster(p,true);
     for(int i=0;i<bin.y;i++){
       int k=nightIndex(bin,i,moving);
       vec3 delta=nightRead(k,moving).xyz-p;
@@ -367,7 +405,11 @@ vec3 nightLocal(vec3 p,vec3 n,vec3 albedo,vec3 eye,float rough,float metal){
   vec3 sum=vec3(0.);
   for(int page=0;page<2;page++){
   bool moving=page==1;
-  ivec2 bin=nightBin(p,moving);
+  bool broad=moving;
+  #ifdef WET_STREET
+  broad=broad||(wetJ>0.&&rough>0.);
+  #endif
+  ivec2 bin=broad?nightBin(p,moving):nightCluster(p,false);
   for(int i=0;i<bin.y;i++){
     int k=nightIndex(bin,i,moving);
     vec4 origin=nightRead(k,moving);

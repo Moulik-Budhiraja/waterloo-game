@@ -80,8 +80,21 @@ export function schedule(book:ReturnType<typeof calendarBook>,owner:string,id:st
       payload:e.payload??null,...(e.reason?{reason:e.reason}:{})})
   }
   const fixed=once.flatMap(e=>'instant'in e?[event(e,iso(localKey(e.instant)),e.instant,e.instant,e.kind??'deadline')]:[]).sort(order)
+  // Reuse the immutable service-day expansion while a tick stays on the
+  // same civil day. Dynamic predicates and long jumps keep the general path.
+  let cached:{day:number,revision:number,events:Event[]}|undefined
   function range(from:number,through:number){
     integer(from);integer(through,from,max)
+    if(predicate||!weekly.length&&!holiday?.length&&!replace.size&&!add.size)return expand(from,through)
+    const k=localKey(from)
+    if(k!==localKey(through))return expand(from,through)
+    if(!cached||cached.day!==k||cached.revision!==book.revision){
+      const start=boundary(iso(k),0),end=k===localKey(max)?max:boundary(iso(k+1),0)-1
+      cached={day:k,revision:book.revision,events:expand(start,end)}
+    }
+    return cached.events.filter(e=>e.instant<=through&&(e.instant>=from||e.end>from))
+  }
+  function expand(from:number,through:number){
     const result=fixed.filter(e=>e.instant>=from&&e.instant<=through)
     if(!weekly.length&&!holiday?.length&&!replace.size&&!add.size)return result
     const windows:Event[]=[]

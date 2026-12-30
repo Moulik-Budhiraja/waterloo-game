@@ -3,7 +3,7 @@ import {halos,headsFor} from '../fog-and-mist/halos.ts'
 import type {Physics} from '../../physics.ts'
 import {bind,scope} from '../performance-budget/index.ts'
 import {Optics,type Obstacle} from './occlusion.ts'
-import {Neighbourhoods,pack,width,glowStride,type Field} from './field.ts'
+import {Neighbourhoods,pack,compactStatic,width,glowStride,type Field} from './field.ts'
 import {uniforms} from './material.ts'
 import {requireLight,type Source} from './photometry.ts'
 
@@ -144,7 +144,9 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
     if(!mobile)neighbours.clear()
     const next=scope(id,'index',()=>pack(sources,physics,mobile?obstacles:undefined,optics,mobile?neighbours:undefined))
     const target=mobile?moving:points
-    requireLight(next.height+((mobile?field:dynamic)?.height??0)<=16384)
+    const fixed=mobile?field:next,used=mobile?next.height:dynamic?.height??0
+    requireLight((fixed?.baseHeight??0)+used<=16384)
+    const compact=fixed&&fixed.height+used>16384?compactStatic(fixed):undefined
     return ()=>{
       if(mobile){
         values.motionGrid.value.fromArray(next.grid)
@@ -157,7 +159,8 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
         values.nightHeaders.value=next.headers
         field=next
       }
-      publish(mobile)
+      if(compact)field=compact
+      publish(mobile&&!compact)
       const previous=target.geometry.getAttribute('position')
       if(previous instanceof T.InterleavedBufferAttribute&&previous.data.array.length>=next.glows.length){
         previous.data.array.set(next.glows)
