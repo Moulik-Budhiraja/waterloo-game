@@ -597,16 +597,24 @@ export class Connections {
     const issue=serviceNotice(s,this.clock())
     return issue?caption(issue):(s?.reserve&&this.clock()>=860&&this.clock()<1320?{...promptText('interaction.till.order'),order:true,relief:true}:undefined)
   }
-  private trainingShown?:ReturnType<typeof trainingWindow>
+  private shiftShown?:{page:string,phase:string,stamp:number,training?:ReturnType<typeof trainingWindow>}
+  private refreshShift(){
+    const focused=this.panel.querySelector<HTMLButtonElement>('button:focus')
+    this.shifts()
+    if(focused)[...this.panel.querySelectorAll('button')].find(b=>b.dataset.control===focused.dataset.control)?.focus({preventScroll:true})
+  }
   shifts(){
     if(this.state.data.custody)return
     const page=shiftPage(this.state,this.workplace())
+    const {phase,day,minute}=this.state.data.employment!,stamp=day*1440+minute
     const choices:Choice[]=[]
     for(const [label,field] of page.fields)choices.push(choice(field,()=>{
       const current=shiftPage(this.state,this.workplace())
       const run=current.choices.get(label)
       if(!run){this.shifts();return}
       const d=this.state.data,s=d.employment!,before=s.day*1440+s.minute
+      // A minute's drift can turn the displayed ten-minute wait into a missed shift.
+      if(field.key==='shifts.button.wait-10-minutes'&&before!==stamp){this.refreshShift();return}
       const undo={employment:structuredClone(s),cash:d.cash,history:d.history.slice(),historyText:d.historyText?.slice()}
       s.reply='';delete s.replyFields
       run()
@@ -620,9 +628,9 @@ export class Connections {
       this.shifts()
     }))
     choices.push(choice(label('connections.choice.leave'),()=>this.close()))
-    const s=this.state.data.employment!
-    this.trainingShown=s.phase==='training'?trainingWindow(s):undefined
-    this.show(page.heading,page.body,choices,this.trainingShown?'shift-training':undefined)
+    this.shiftShown=phase==='training'?{page:'shift-training',phase,stamp,training:trainingWindow(this.state.data.employment!)}:
+      phase==='booked'||phase==='vacancy'||phase==='offer'?{page:'shift-booking',phase,stamp}:undefined
+    this.show(page.heading,page.body,choices,this.shiftShown?.page)
   }
   jobs(){
     if(this.state.data.custody)return
@@ -1163,11 +1171,9 @@ export class Connections {
     const s=this.state.data.employment
     if(s&&(s.phase==='working'||Math.floor(this.clock())>s.minute||this.workDay()>s.day))syncShift(this.state,this.workplace())
     // The clock can sync the roster before this frame. Compare with the choice actually shown.
-    if(s?.phase==='training'&&this.open&&this.panel.dataset.page==='shift-training'&&this.trainingShown!==trainingWindow(s)){
-      const focused=this.panel.querySelector<HTMLButtonElement>('button:focus')
-      this.shifts()
-      if(focused)[...this.panel.querySelectorAll('button')].find(b=>b.dataset.control===focused.dataset.control)?.focus({preventScroll:true})
-    }
+    const shown=this.shiftShown
+    if(shown&&s&&this.open&&this.panel.dataset.page===shown.page&&
+      (shown.phase!==s.phase||(s.phase==='training'?shown.training!==trainingWindow(s):shown.stamp!==s.day*1440+s.minute)))this.refreshShift()
     const {crowd,p}=this
     // A blow from anyone ends the conversation. A recovery helper can be held behind another page.
     if(this.open&&crowd.hold!==undefined&&crowd.hold!==this.state.data.health?.helper&&crowd.encounters.active.has(crowd.hold))this.close()
