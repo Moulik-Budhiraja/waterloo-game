@@ -80,7 +80,7 @@ const pitch=96/448
 // for vertical rays and one per square for falling drops. A set bit
 // always gets the original exact check. Keep only numbers so a survey
 // can release its meshes and rooms.
-type Mask={bits:Uint32Array,width:number,x:number,z:number,low:number,scale:number,
+type Mask={bits:Uint32Array,levels:Uint16Array,width:number,x:number,z:number,low:number,scale:number,
   origin:number,top:Float64Array}
 const bands=16,squares=16
 // The common 60 Hz rain step falls 11/60 to 15/60 m. Include the
@@ -107,10 +107,12 @@ function build(cell:Cell,x:number,z:number){
   const span=cell.roof-low,scale=span>0?bands/span:0
   if(!Number.isFinite(span)||!Number.isFinite(scale))return
   const width=Math.ceil(rows.length/32),bits=new Uint32Array(width*(bands+2*squares))
+  const levels=new Uint16Array(squares)
   const origin=cell.high+1,top=new Float64Array(squares).fill(-Infinity)
   for(let i=0;i<rows.length;i++){
     const f=rows[i],word=i>>>5,bit=1<<(i&31)
     const lo=band(f.low,low,scale),hi=band(f.high,low,scale)
+    const occupied=(2<<hi)-(1<<lo)
     for(let j=lo;j<=hi;j++)bits[j*width+word]|=bit
 
     const {a,b,c}=triangle(f),bx=b.x-a.x,by=b.y-a.y,bz=b.z-a.z,cx=c.x-a.x,cy=c.y-a.y,cz=c.z-a.z
@@ -158,10 +160,11 @@ function build(cell:Cell,x:number,z:number){
           if(minR+minS>det)continue
         }
         bits[(bands+squares+j)*width+word]|=bit
+        levels[j]|=occupied
       }
     }
   }
-  return cell.mask={low,scale,width,bits,top,origin,x,z}
+  return cell.mask={low,scale,width,bits,levels,top,origin,x,z}
 }
 
 // Consume each word from its low bit so ties retain survey order.
@@ -525,14 +528,17 @@ export class Cover {
         if(m&&high<m.low)continue
         const row=m&&falling&&m.x===x0&&m.z===z0?(bands+squares+tile)*m.width:-1
         const start=m?band(low,m.low,m.scale):0,stop=m?band(high,m.low,m.scale):0
+        // Eliminate empty spans before walking a dense facade's words.
+        // Long drops still use the entire strip of reachable faces,
+        // including those in bands strictly between the two tips.
+        if(m&&row>=0&&!(m.levels[tile]&((2<<stop)-(1<<start))))continue
         let hitHere=false,landingHere=false
-        // Short drops touch one or two adjacent bands. Scan longer rays
-        // in full so the middle of a segment never falls through a gap.
+        const adjacent=stop<=start+1
         const rows=list(cell)
         for(let i=0,bits=0;i<rows.length;i++){
-          if(m&&stop<=start+1){
+          if(m&&(adjacent||row>=0)){
             if(!(i&31)){
-              bits=m.bits[start*m.width+(i>>>5)]|m.bits[stop*m.width+(i>>>5)]
+              bits=adjacent?m.bits[start*m.width+(i>>>5)]|m.bits[stop*m.width+(i>>>5)]:-1
               if(row>=0)bits&=m.bits[row+(i>>>5)]
             }
             if(!bits){i|=31;continue}

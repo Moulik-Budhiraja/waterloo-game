@@ -538,6 +538,28 @@ test('falling rain keeps side hits, sloping edges and both tip lengths in dense 
   assert.ok(hits&&extensions)
 })
 
+test('short drops crossing many thin height bands keep interior and extended-tip hits',()=>{
+  const grid=new Cover(0,0),vertices=[]
+  // Fill several words on the far side of the cell, leaving an empty
+  // column, an interior shelf and one ledge at the extended tip.
+  for(let i=0;i<72;i++){
+    const y=i/512
+    vertices.push(.75,y,0, 1,y,0, 1,y,1)
+  }
+  vertices.push(0,.0625,0, .25,.0625,0, 0,.0625,.25,
+    0,0,.5, .25,0,.5, 0,0,.75)
+  grid.mesh(new Mesh(new BufferGeometry().setAttribute('position',new Float32BufferAttribute(vertices,3))))
+  const a=point(.05,.2,.05),b=point(.055,-.01,.05)
+  assert.equal(grid.first(a,b).face.a.y,.0625)
+  a.z=b.z=.38
+  assert.equal(grid.first(a,b),null)
+  a.z=b.z=.55
+  b.y=.000002
+  const tip={amount:.000005}
+  assert.equal(grid.blocked(a,b,1,0,undefined,tip),false)
+  assert.equal(grid.landing(a,point(b.x,b.y-tip.amount,b.z),tip).face.a.y,0)
+})
+
 test('a changed room ceiling invalidates a vertical rain bound even with the same faces',()=>{
   const geometry=new BufferGeometry(),vertices=[]
   for(let i=0;i<16;i++)vertices.push(0,.75,0, 1,.75,0, 0,.75,1)

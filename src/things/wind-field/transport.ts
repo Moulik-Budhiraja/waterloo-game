@@ -95,7 +95,10 @@ function particles(seeds:ArrayLike<number>,observer:Observer|undefined,canSnow:b
       const col=Math.floor((px-x0)*2),row=Math.floor((pz-z0)*2)
       const cell=map?col+map.size*row:0
       const front=!steady&&!bands[(col>>3)+12*(row>>3)]
-      const sample=!steady||!map||map.active[cell]
+      // A front outside this tile cannot change its predictor. Empty
+      // columns need no altitude test either. The corrected point below
+      // can still cross a cell boundary into shelter or a gust.
+      const sample=front||!map||map.active[cell]
       let y=0
       if(sample){
         y=wrap(seeds[i+1]*23+time*fall,loY,23)
