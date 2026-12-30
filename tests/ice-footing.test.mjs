@@ -121,3 +121,34 @@ test('moving tyre films match the full contact through warm rain, shelter, freez
   env.replacePins('slush',{local:[{surface,values:{ice:0,wetness:.75}}]})
   assert.deepEqual(check(),{wetness:.75,ice:0,snowDepthM:0,celsius:-4})
 })
+
+test('a frozen patch overrides the background film only in its own quarter-metre cell through reloads and resets',t=>{
+  const {qa,player,layer}=street(t)
+  qa.reset('E','Clear')
+  const query=(x=player.x,z=player.z)=>{
+    const p={x,y:player.y,z,level:'ground',part:'walk',normal:[0,1,0],code:4}
+    const {wetness,ice,snowDepthM,celsius}=layer.service.sample(p)
+    const local=layer.service.traction(p)
+    assert.deepEqual(local,{wetness,ice,snowDepthM,celsius})
+    return local.ice
+  }
+  qa.force({air:{celsius:8,precipitation:'rain',rateMmH:6}})
+  qa.advanceFilm(60)
+  assert.equal(query(),0)
+  qa.force({I:.2,L:0,T:.25})
+  assert.ok(query()>0)
+  const x=Math.floor(player.x*4)/4,z=Math.floor(player.z*4)/4
+  assert.ok(query(x+.2499,z+.2499)>0)
+  assert.equal(query(x+.25,z),0)
+  assert.equal(query(x,z-.00001),0)
+  assert.equal(query(player.x+8,player.z),0)
+  assert.equal(query(player.x,player.z-8),0)
+  qa.detail('disabled')
+  assert.equal(query(),0)
+  qa.detail('auto')
+  assert.ok(query()>0)
+  assert.equal(qa.saveReload(),true)
+  assert.ok(query()>0)
+  qa.reset('E','Clear')
+  assert.equal(query(),0)
+})
