@@ -32,6 +32,7 @@ export const trafficKey=(id:string)=>id.startsWith('driver/')
 export const key='waterloo.city.1'
 export class CityState {
   food?:import('./things/food-and-drink-items/journal.ts').CityFood
+  returns?:import('./renison-exchange.ts').Account
   money?:import("./things/economy/city.ts").CityMoney
   invalidWallet=false
   property?:import("./things/inventory-and-ownership/city.ts").Binding
@@ -172,8 +173,21 @@ export class CityState {
       this.record(ref('wallet.history.shared',{name:literal(firstName(id))}))
       return true
     }
-    if(this.food&&!item.exchange)return this.food.give(id,apply)
-    return this.property?this.property.give(id,apply):apply()
+    return this.giveOrder(id,item,apply)
+  }
+  private giveOrder(id:number,item:Item|undefined,apply:()=>boolean){
+    if(this.food&&!item?.exchange)return this.food.give(id,apply)
+    const given=this.property?this.property.give(id,apply):apply()
+    if(given)this.emptyExchange(item)
+    return given
+  }
+  // Only a transferred or irreversibly thrown serving leaves the vessel empty.
+  // Notify after settlement, when the inventory provider can write again.
+  emptyExchange(item:Item|undefined){
+    if(item?.exchange&&item.type==='meal'&&this.returns?.item==='meal'){
+      this.returns.item='renison-empty'
+      this.returns.changed?.()
+    }
   }
   handoff(id:number,onPayoutRefused?:()=>void){
     if(this.data.custody)return false
@@ -227,8 +241,7 @@ export class CityState {
       payoutRefused=true
       return false
     }
-    const delivered=w.kind==='lunch'&&this.food&&!d.item?.exchange?this.food.give(id,apply):
-      w.kind==='lunch'&&this.property?this.property.give(id,apply):apply()
+    const delivered=w.kind==='lunch'?this.giveOrder(id,d.item,apply):apply()
     if(payoutRefused)onPayoutRefused?.()
     return delivered
   }

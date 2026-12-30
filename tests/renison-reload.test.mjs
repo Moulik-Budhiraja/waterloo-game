@@ -34,6 +34,50 @@ test('Renison empty and returned vessels survive reload through a second exchang
   }
 })
 
+for(const courier of [false,true])test(`Renison ${courier?'courier delivery':'gift'} leaves the numbered empty, not a new token, before and after reload`,async()=>{
+  const {CityState}=await import('../src/city-state.ts')
+  const {bindCity}=await import('../src/things/inventory-and-ownership/city.ts')
+  let saved=null
+  const store={getItem:()=>saved,setItem:(_,value)=>{saved=value}}
+  function load(snapshot){
+    const city=new CityState(store),s=createInventory(snapshot),api=adapters(s,()=>720)
+    bindCity(city,s,()=>720,n=>'citizen/'+n)
+    const account=city.returns={item:'renison-token',dirty:0}
+    api.restoreMeal(account,city.data)
+    account.changed=()=>assert.ok(api.changeMeal(account))
+    api.watchMealPack(account,()=>city.data)
+    return {city,s,account}
+  }
+  const {city,s,account}=load(),recipient={id:1,x:1,z:2,place:'Quad'}
+  if(courier)assert.ok(city.order(recipient))
+  assert.ok(city.purchase('meal'))
+  const item=city.data.item,food=city.data.property.food
+  item.exchange=true
+  assert.ok(city.property.equip(true))
+  account.item='meal';account.changed()
+  if(courier)wear(s,false)
+  assert.ok(courier?city.handoff(recipient.id):city.share(recipient.id,item,undefined))
+  assert.equal(city.data.item,undefined)
+  assert.equal(s.get(food).holder,'citizen/1')
+  assert.equal(s.get(vessel(0)).def.condition,'renison-empty')
+  if(courier){
+    assert.equal(account.item,'none')
+    assert.equal(s.get(vessel(0)).holder,null)
+    wear(s,true)
+  }
+  const check=(a,inv)=>{
+    assert.equal(a.item,'renison-empty');assert.equal(a.dirty,0)
+    assert.equal(inv.get(token).holder,null)
+    assert.deepEqual(inv.get(vessel(0)).place,{parent:pack,slot:'main'})
+  }
+  check(account,s)
+  const back=load(JSON.parse(JSON.stringify(s.save())))
+  check(back.account,back.s)
+  back.account.dirty++;back.account.item='renison-token';back.account.changed()
+  assert.equal(back.s.get(vessel(0)).place.anchor,'dish-return')
+  assert.equal(back.s.get(token).holder,'player')
+})
+
 test('Renison reload reconciles a token previously restored alongside an unreturned vessel',()=>{
   const w=world()
   w.change('meal');w.change('renison-empty')

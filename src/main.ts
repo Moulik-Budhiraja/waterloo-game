@@ -335,6 +335,7 @@ async function start(){
   const city:Connections=new Connections(life,p,crowd,chase,motors,scene,()=>{controls.clear();dirty=true},
     ()=>!!controls.activity&&!onDuty&&!paused&&!travelling&&!lift.visible,()=>servicePoint()?.product)
   city.servicePoint=servicePoint
+  city.state.returns=life.returns
   const repairs=new Repairs(city,rooms)
   const homes=await neighbours(scene,phys,p,life,avatar,traffic,waterloo.value,chase,city,session.local?.town)
   life.commute=shift
@@ -1042,7 +1043,6 @@ async function start(){
       if(dishDrop.playing)release()
       dishDrop.root.removeFromParent()
     }
-    if(life.returns.item==='meal'&&!city.state.data.item)life.returns.item='renison-token'
     repairs.tick(snap||run?0:dt)
     door?.prepare(snap?0:dt,chase.yaw)
     rooms.animate(snap?0:dt,p)

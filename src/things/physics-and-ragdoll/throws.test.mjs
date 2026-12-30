@@ -153,6 +153,52 @@ async function hand(){
   const service=start()
   return {owner:service.throws,service,ctx,held,unit,start}
 }
+for(const solver of [true,false])test(`Renison ${solver?'solver':'legacy'} throw empties the vessel only on successful release`,async t=>{
+  const {CityState}=await import('../../city-state.ts')
+  const {bindCity}=await import('../inventory-and-ownership/city.ts')
+  const {createInventory,itemId,key}=await import('../inventory-and-ownership/index.ts')
+  const {adapters}=await import('../inventory-and-ownership/providers.ts')
+  const state=new CityState({getItem:()=>null,setItem(){}}),inv=createInventory(),api=adapters(inv,()=>720)
+  const binding=bindCity(state,inv,()=>720,n=>'citizen/'+n)
+  const account=state.returns={item:'renison-token',dirty:0}
+  api.restoreMeal(account,state.data)
+  assert.ok(state.purchase('meal'))
+  const item=state.data.item,id=state.data.property.food
+  item.exchange=true
+  account.item='meal';assert.ok(api.changeMeal(account))
+  let changes=0
+  account.changed=()=>{changes++;assert.ok(api.changeMeal(account))}
+  assert.ok(binding.equip(true))
+  // A dropped serving still has a recovery path, unlike a projectile.
+  assert.ok(binding.dropOrder(id,{anchor:key('loose',id),city:'Waterloo',room:'exterior',level:0,xyz:[0,0,0],q:[0,0,0,1]}))
+  assert.equal(binding.launch(),false)
+  assert.equal(account.item,'meal')
+  assert.ok(binding.recoverOrder(id,inv.get(id).revision))
+  if(solver){
+    const {ctx,held,start,service}=await hand()
+    service.dispose()
+    ctx.city.state=state
+    const {life}=ctx.city
+    life.product='meal';life.portions=item.left;life.hands.models.set('meal',held)
+    const get=ctx.get
+    ctx.get=name=>name==='inventory-and-ownership'?inv:get(name)
+    const s=start()
+    t.after(()=>s.dispose())
+    const denied=s.throws.reserve()
+    assert.ok(denied)
+    life.seat={}
+    assert.equal(denied.release(),false)
+    assert.equal(account.item,'meal')
+    life.seat=undefined
+    assert.ok(s.throws.reserve().release())
+  }else assert.ok(binding.launch())
+  assert.equal(changes,1)
+  assert.equal(state.data.item,undefined)
+  assert.equal(account.item,'renison-empty')
+  assert.equal(inv.get(itemId('renison','token',1)).holder,null)
+  assert.equal(inv.get(itemId('renison',key('vessel',0),1)).def.condition,'renison-empty')
+})
+
 test('release revalidates custody, hand, actor and slot, samples aim late, and never reuses a ticket',async()=>{
   const {owner,ctx,unit,held}=await hand()
   const {city}=ctx
