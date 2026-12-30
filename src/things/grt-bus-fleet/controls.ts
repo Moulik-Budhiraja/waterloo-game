@@ -72,6 +72,9 @@ export function bindCabin(ctx:Context,get:()=>Coach|undefined){
     begin(h,o){
       const c=get(),t=c?.passengers.targets[Number(o.id)]
       if(!c||!t||active||!c.passengers.operate({actor:player,press:t.key,index:Number(o.id)},()=>!h.signal.aborted&&reachable(c,t)))return false
+      // The new gesture replaces the rail pose. A general release would
+      // also cancel a sensor hold that was just accepted.
+      if(t.key!=='grip')c.passengers.releaseGrip(player)
       animate(c,t,h)
       active={c,h,t,before:c.passengers.read().bells}
       return 'pending'
