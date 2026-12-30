@@ -6,6 +6,9 @@ import {closing,nextSlot,Recovery} from '../src/recovery.ts'
 import {collisionAid} from '../src/recovery.ts'
 import {Encounters} from '../src/encounters.ts'
 import {phys} from './world.mjs'
+import {createActivity} from '../src/things/player-activity-state/index.ts'
+import {registerOwners} from '../src/things/player-activity-state/live.ts'
+import {resolve} from '../src/things/localized-text-system/index.ts'
 const thu=Date.UTC(2026,11,17)/86400000
 function fixture(){
  let text=null,m=840,buttons,lines,focused,nodes,draws=0
@@ -20,6 +23,46 @@ function fixture(){
  function act(label){h.page();assert.ok(buttons.has(label),label);return buttons.get(label)()}
  return {c,h,act,store,view:()=>({draws,lines,buttons,nodes,focused})}
 }
+for(const [role,id] of [['driver','lot/4'],['passenger','lot/4'],['passenger','train-0'],['passenger','bus-13'],['rider','cycle-1']]){
+ test(`Phone Recovery explains blocked ${role} entry on ${id} and reopens after exit`,()=>{
+  const {c,h,view}=fixture(),activity=c.activity=createActivity(),notices=[]
+  registerOwners(activity)
+  c.state.data.health={cause:'Fall',rest:10,walk:0,latest:h.now}
+  const before=structuredClone(h.current)
+  c.p.grounded=true
+  c.otherDuty=()=>!!activity.read().support
+  if(role==='driver')c.drive.car={parking:{key:id}}
+  else activity.sync('transport',{support:{role,id}})
+  c.notify=field=>{assert.equal(c.open,false);notices.push(field)}
+  c.open=true;c.recovery()
+  assert.equal(c.open,false)
+  assert.equal(view().draws,0)
+  assert.deepEqual(h.current,before)
+  assert.equal(notices.length,1)
+  for(const [locale,text] of [['en-CA','Get out of the vehicle or off your bike before opening Recovery.'],
+   ['fr-CA','Sortez du véhicule ou descendez de votre vélo avant d’ouvrir Rétablissement.']]){
+   const result=resolve(notices[0],locale)
+   assert.equal(result.fallback,undefined)
+   assert.equal(result.text,text)
+  }
+  c.drive.car=undefined
+  activity.sync('transport',{support:null,seat:null})
+  c.open=true;c.recovery()
+  assert.equal(c.open,true)
+  assert.equal(view().draws,1)
+  assert.ok(view().buttons.has('Rest 10 min'))
+  assert.equal(notices.length,1)
+ })
+}
+test('Phone Recovery does not give vehicle guidance for an unrelated duty',()=>{
+ const {c,h,view}=fixture()
+ c.state.data.health={cause:'Slip',rest:0,walk:0,latest:h.now}
+ c.otherDuty=()=>true
+ c.notify=()=>assert.fail('unexpected vehicle guidance')
+ c.open=true;c.recovery()
+ assert.equal(c.open,false)
+ assert.equal(view().draws,0)
+})
 test('ordinary jump and a hard drop have different consequences at three frame rates',()=>{
  for(const hz of [30,72,120])for(const height of [0,1,2]){
   const {c,h}=fixture(),p=c.p,x=-315.72619,z=-50.42456

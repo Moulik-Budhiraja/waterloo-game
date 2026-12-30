@@ -52,7 +52,11 @@ export class Recovery{
       this.start('Fall')
     }
     city.offerCare=r=>this.offer(r)
-    city.recovery=()=>this.page()
+    city.recovery=()=>{
+      const riding=!city.out&&!city.state.data.custody&&(city.drive.car||city.activity?.read().support)
+      this.page()
+      if(riding&&!city.open)city.notify(words('recovery.notice.leave-vehicle-first'))
+    }
     city.life.checkIn=q=>this.press(q)
     const saved=this.current
     if(saved){

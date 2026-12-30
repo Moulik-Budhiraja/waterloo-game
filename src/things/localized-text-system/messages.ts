@@ -1124,6 +1124,7 @@ export const messages=[
   message("recovery.notice.getting-tired-slow-down-to-catch-your-breat","recovery · notice",{},"Getting tired · Slow down to catch your breath",null),
   message("recovery.notice.health-services-reception-closed","recovery · notice",{},"Health Services · Reception closed",null),
   message("recovery.notice.health-services-take-a-number-at-reception","recovery · notice",{},"Health Services · Take a number at reception",null),
+  message("recovery.notice.leave-vehicle-first","recovery · notice",{},"Get out of the vehicle or off your bike before opening Recovery.","Sortez du véhicule ou descendez de votre vélo avant d’ouvrir Rétablissement."),
   message("recovery.notice.light-activity-walk-10-m","recovery · notice",{},"Light activity · Cover 10 m",null),
   message("recovery.notice.mkv-home-with-a-friend","recovery · notice",{},"MKV · Home with a friend",null),
   message("recovery.notice.ready-to-run-again","recovery · notice",{},"Ready to run again",null),
