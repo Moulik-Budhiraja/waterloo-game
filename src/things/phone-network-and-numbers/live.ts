@@ -46,6 +46,10 @@ export function mobile(city:Connections,phone:Carrier,clock:GameClock,sample:()=
     active=on;phone.activity('screen',on)
     if(!on){home='';refusal=undefined}
   }
+  function dataRefusal(cause:string):Line{
+    return cause==='weak signal'?label('phone.network.two-bars'):
+      ()=>ref('phone.network.data-refused',{reason:literal(copy(signal(cause)))})
+  }
   function status(){
     const {percent,source,bars,reason}=phone.status()!,{due,remaining,arrears}=phone.plan()!
     const data=Math.round(remaining/1e6)/1000
@@ -55,8 +59,7 @@ export function mobile(city:Connections,phone:Carrier,clock:GameClock,sample:()=
     function lines(){
       const line=bars===1?(source?'phone.network.power-one':'phone.network.signal-one'):
         source?'phone.network.power':'phone.network.signal'
-      const feedback:Line[]=!cause?[]:cause==='weak signal'?[label('phone.network.two-bars')]:
-        [()=>ref('phone.network.data-refused',{reason:literal(copy(signal(cause)))})]
+      const feedback=cause?[dataRefusal(cause)]:[]
       return [home,...feedback,()=>ref(line,
         {battery:percent/100,bars,reason:literal(copy(signal(reason)))}),
         ref('phone.network.plan',{data,amount:price}),due>253402318799999?
@@ -112,7 +115,7 @@ export function mobile(city:Connections,phone:Carrier,clock:GameClock,sample:()=
     city.home(facts.lines(),choices)
     return true
   }
-  function remote(){
+  function remote(onRefusal?:(reason:Line)=>void){
     if(city.devices.client!=='Phone')return true
     sample()
     const d=phone.status()!,event='menu:'+clock.now().instant+':'+phone.plan()!.used+':'+(++count)
@@ -125,7 +128,8 @@ export function mobile(city:Connections,phone:Carrier,clock:GameClock,sample:()=
     if(onHome()){
       refusal={cause,reason:d.reason,bars:d.bars,due:phone.plan()!.due}
       refreshHome()
-    }else city.notify(label(typeof h==='string'?signal(h):'phone-network-and-numbers.notice.service-unavailable'))
+    }else if(onRefusal)onRefusal(dataRefusal(cause))
+    else city.notify(label(typeof h==='string'?signal(h):'phone-network-and-numbers.notice.service-unavailable'))
     return false
   }
   const off=phone.subscribe(e=>{

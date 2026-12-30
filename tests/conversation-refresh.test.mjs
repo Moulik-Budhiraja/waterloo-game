@@ -6,6 +6,8 @@ import {bindCity} from '../src/things/inventory-and-ownership/city.ts'
 import {createInventory} from '../src/things/inventory-and-ownership/index.ts'
 import {literal,ref,resolve} from '../src/things/localized-text-system/index.ts'
 import {character,Encounters} from '../src/encounters.ts'
+import {fixture as phoneFixture} from '../src/things/phone-network-and-numbers/fixture.ts'
+import {mobile} from '../src/things/phone-network-and-numbers/live.ts'
 
 const hooks=registerHooks({load(url,context,nextLoad){
   if(!url.endsWith('.css'))return nextLoad(url,context)
@@ -106,6 +108,54 @@ test('a lunch customer assaulted twice directs cancellation before purchase and 
   assert.equal(city.state.data.item,item)
   assert.equal(item.left,4)
   assert.equal(city.state.data.cash,cash-14)
+})
+
+for(const kind of ['lunch','message'])test(`Find work explains ${kind} refusal when grace expires with the menu open`,t=>{
+  const {city,id,choose,displayed,has}=conversation()
+  const f=phoneFixture(),p=f.phone
+  f.powerSource()
+  f.advanceTo(p.plan().due+1)
+  const grace=p.plan().grace
+  f.advanceTo(grace-1000)
+  p.reception(4)
+  city.state=f.city
+  city.devices.client='Phone'
+  city.panel.dataset={page:'courier'}
+  city.stops=[{id,x:1,z:0,place:'Arts Quad'},{id:id+1,x:90,z:0,place:'UW Station'}]
+  city.mobile=mobile(city,p,f.clock,()=>{})
+  t.after(()=>{city.mobile.off();p.stop()})
+  city.mobile.screen(true)
+  city.jobs()
+  const details=displayed(),used=p.plan().used
+  assert.equal(used,1024)
+  assert.equal(details.length,2)
+  f.advanceTo(grace)
+  city.mobile.sync()
+  assert.equal(p.status().reason,'suspended')
+  const action=kind==='lunch'?'connections.choice.food-delivery':'connections.choice.carry-a-message'
+  for(let i=0;i<2;i++){
+    choose(action)
+    const [reason,...lines]=displayed()
+    assert.match(resolve(reason(),'en-CA').text,/Data unavailable.*suspended/)
+    assert.deepEqual(lines,details)
+    assert.ok(has('connections.choice.shifts')&&has('phone.home.back'))
+    assert.equal(city.state.data.work,undefined)
+    assert.equal(p.plan().used,used)
+  }
+  if(kind==='lunch'){
+    city.phone=()=>city.show('Phone','Home',[])
+    choose('phone.home.back')
+    assert.equal(displayed(),'Home')
+  }
+  assert.equal(p.pay('home:1:3500',1,3500),'paid')
+  if(kind==='lunch'){
+    city.jobs()
+    assert.deepEqual(displayed(),details)
+  }
+  choose(action)
+  assert.equal(city.state.data.work.kind,kind)
+  assert.equal(displayed().length,2)
+  assert.equal(displayed()[0].key,kind==='lunch'?'connections.job.buy':'connections.job.destination')
 })
 
 test('an unaffordable lunch explains the minimum at the counter and in Current job until voluntary cancellation',()=>{

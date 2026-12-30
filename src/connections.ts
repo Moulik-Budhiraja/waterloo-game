@@ -40,7 +40,7 @@ export class Connections {
   classifieds?:{open:()=>void,key:(e:KeyboardEvent)=>boolean,leave:()=>void}
   voice?:{turn:(actor:Person,line:Reference,valid:()=>boolean)=>void,advance:()=>void,close:()=>void}
   mobile?:ReturnType<typeof import('./things/phone-network-and-numbers/live.ts').mobile>
-  remote(){return this.mobile?.remote()??true}
+  remote(onRefusal?:(reason:Line)=>void){return this.mobile?.remote(onRefusal)??true}
   perception?:import('./things/perception/actions.ts').Actions
   // Set by ground-material-behaviour. Share of the usual reach at which the
   // player's last step is heard, or undefined where the ground says nothing.
@@ -710,10 +710,8 @@ export class Connections {
     const a=contacts[d.jobs%contacts.length],b=contacts[(d.jobs+1)%contacts.length]
     const hungry=contacts.filter(c=>!d.people[c.id]?.lunchReceived)
     const customer=hungry[d.jobs%hungry.length]
-    if(customer&&!d.reports)choices.push(choice(label('connections.choice.food-delivery'),()=>{if(!this.remote())return;this.state.order(customer);this.jobs()}))
-    if(contacts.length>1)choices.push(choice(label('connections.choice.carry-a-message'),()=>{if(!this.remote())return;this.state.order(b,a);this.jobs()}))
-    choices.push(choice(label('connections.choice.shifts'),()=>this.shifts()),choice(label('phone.home.back'),()=>this.phone()))
-    this.show(ref('connections.heading.courier-count-completed',{count:d.jobs}),[
+    const show=(reason?:Line)=>this.show(ref('connections.heading.courier-count-completed',{count:d.jobs}),[
+      ...reason?[reason]:[],
       customer&&!d.reports?ref('connections.line.food-to-place-amount-plus-costs',
         {place:verbatim(customer.place),amount:Math.round(((8+Math.min(6,d.jobs)))*100)}):
         d.reports?fixed('connections.line.settle-reports-to-resume-food-deliveries'):
@@ -721,6 +719,10 @@ export class Connections {
       contacts.length>1?ref('connections.line.place-to-place1-no-purchase-needed',{place:verbatim(a.place),place1:verbatim(b.place)}):
         fixed('connections.line.talk-to-residents-to-rebuild-trust')
     ],choices)
+    if(customer&&!d.reports)choices.push(choice(label('connections.choice.food-delivery'),()=>{if(!this.remote(show))return;this.state.order(customer);this.jobs()}))
+    if(contacts.length>1)choices.push(choice(label('connections.choice.carry-a-message'),()=>{if(!this.remote(show))return;this.state.order(b,a);this.jobs()}))
+    choices.push(choice(label('connections.choice.shifts'),()=>this.shifts()),choice(label('phone.home.back'),()=>this.phone()))
+    show()
   }
   facing(r:Resident){
     const yaw=Math.atan2(this.p.x-r.x,this.p.z-r.z)
