@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Bone,Box3,BufferGeometry,Float32BufferAttribute,Frustum,Matrix4,MeshBasicMaterial,
   OrthographicCamera,PerspectiveCamera,Skeleton,SkinnedMesh,Uint16BufferAttribute,Vector3} from 'three'
+import {skinBounds} from '../src/things/level-of-detail/moving.ts'
 import {actorSurface,outsidePose} from '../src/things/level-of-detail/skin.ts'
 
 test('joint culling matches all eight transformed corners in eye and shadow views',()=>{
@@ -44,4 +45,26 @@ test('joint culling matches all eight transformed corners in eye and shadow view
     }
   }
   assert.ok(excluded>0&&excluded<480)
+})
+
+test('moving bounds keep every used joint under reflections, shear and a changed pose',()=>{
+  const g=new BufferGeometry(),mesh=new SkinnedMesh(g,new MeshBasicMaterial())
+  const p=new Float32BufferAttribute([-.4,-.7,-.3,.2,.1,.35,.1,.3,-.2],3)
+  g.setAttribute('position',p)
+  g.setAttribute('skinIndex',new Uint16BufferAttribute(Array(3).fill([0,2,0,0]).flat(),4))
+  g.setAttribute('skinWeight',new Float32BufferAttribute(Array(3).fill([.625,.375,0,0]).flat(),4))
+  const bones=[new Bone(),new Bone(),new Bone()]
+  mesh.bind(new Skeleton(bones),new Matrix4())
+  const bounds=skinBounds(mesh),box=new Box3(),local=new Box3().setFromBufferAttribute(p)
+  bones[1].matrixWorld.makeTranslation(1000,1000,1000)
+  for(let i=0;i<20;i++){
+    bones[0].matrixWorld.makeShear(.1,i*.1,-.25,0,.3,0).scale(new Vector3(1.5,-1,1)).setPosition(-i,2,4)
+    bones[2].matrixWorld.makeRotationZ(i*.3).setPosition(0,i,5)
+    const expected=local.clone().applyMatrix4(bones[0].matrixWorld)
+      .union(local.clone().applyMatrix4(bones[2].matrixWorld)).expandByScalar(.25)
+    assert.ok(bounds(box))
+    assert.deepEqual(box,expected)
+  }
+  p.needsUpdate=true
+  assert.equal(bounds(box),false)
 })

@@ -1,6 +1,7 @@
 import {Box3,Matrix4,SkinnedMesh,Vector3,type Camera,type Frustum,type Object3D,type InstancedMesh} from 'three'
 import type {Part} from './index.ts'
 import {eyePlanes} from './ground.ts'
+import {jointBounds} from './skin.ts'
 
 // Every vertex of a normalized, nonnegative skin is a convex combination
 // of its bone-transformed positions. Test the union, not the rest pose.
@@ -23,13 +24,16 @@ export function skinBounds(mesh:SkinnedMesh){
     }
     if(Math.abs(sum-1)>1e-5)return
   }
-  const temp=new Box3()
+  const temp=new Box3(),joints=local.map((box,i)=>({box,i})).filter(({box})=>!box.isEmpty())
   return (out:Box3)=>{
     if(mesh.geometry!==g||mesh.skeleton!==skeleton||!mesh.bindMatrix.equals(bind)||mesh.bindMode!=='attached'||
       g.attributes.position!==position||g.attributes.skinIndex!==skinIndex||g.attributes.skinWeight!==skinWeight||
       buffers.some((a,i)=>a.version!==versions[i]))return false
     out.makeEmpty()
-    local.forEach((box,i)=>{if(!box.isEmpty())out.union(temp.copy(box).applyMatrix4(skeleton.bones[i].matrixWorld))})
+    for(const {box,i} of joints){
+      jointBounds(box,skeleton.bones[i].matrixWorld,temp)
+      out.union(temp)
+    }
     out.expandByScalar(.25)
     return !out.isEmpty()
   }
