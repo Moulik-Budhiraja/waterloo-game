@@ -73,7 +73,13 @@ export async function picnicView(city:Connections,models:Group[],weather:Waterlo
     const label=target(),event=state.data.picnic
     if(!label||!event)return false
     const s=event
-    const revision=s.revision
+    // The event revision advances every minute, and Talk covers several different requests.
+    function request(){
+      if(s.permit!=='confirmed')return
+      if(!s.helper&&s.minute<1065)return 'setup'
+      if(s.music===2&&s.minute>=1140&&s.minute<1145)return 'music'
+    }
+    const offered=request()
     function finish(text:ReturnType<typeof fixed>){
       s.revision++
       state.record(text)
@@ -82,26 +88,29 @@ export async function picnicView(city:Connections,models:Group[],weather:Waterlo
     }
     function valid(){
       city.close()
-      if(state.data.picnic===s&&s.revision===revision&&target()===label)return true
+      if(state.data.picnic===s&&offered&&request()===offered&&target()===label)return true
       city.notify(words('picnic-view.notice.plans-changed-check-with-jules-again'))
+      return false
+    }
+    function canHelp(){
+      if(!valid())return false
+      if(!conflict(state,s))return true
+      s.helper='Dana'
+      finish(fixed('picnic-view.status.conflict'))
       return false
     }
     switch(label.key){
       case 'interaction.picnic.talk':
-        if(!s.helper&&s.minute<1065){
+        if(offered==='setup'){
           city.show(words('picnic-view.page.jules'),words('picnic-view.dialogue.we-have-the-east-gazebo-until-9-i-need-some'),[
             option(words('picnic-view.choice.offer-to-set-up'),()=>{
-              if(!valid())return
-              if(conflict(state,s)){
-                s.helper='Dana'
-                return finish(fixed('picnic-view.status.conflict'))
-              }
+              if(!canHelp())return
               city.show(words('picnic-view.page.jules'),words('picnic-view.dialogue.thanks-come-back-here-by-5-45-or-dana-will'),[
-                option(words('picnic-view.choice.confirm'),()=>{if(valid()){s.helper='player';finish(fixed('picnic-view.status.setup'))}}),
+                option(words('picnic-view.choice.confirm'),()=>{if(canHelp()){s.helper='player';finish(fixed('picnic-view.status.setup'))}}),
                 option(words('picnic-view.choice.decline'),()=>{if(valid()){s.helper='Dana';finish(fixed('picnic-view.status.dana'))}})])
             }),
             option(words('picnic-view.choice.decline'),()=>{if(valid()){s.helper='Dana';finish(fixed('picnic-view.status.dana'))}})])
-        }else if(s.music===2&&s.minute>=1140){
+        }else if(offered==='music'){
           city.show(words('picnic-view.page.jules'),words('picnic-view.dialogue.they-can-hear-our-music-on-the-trail-could'),[
             option(words('picnic-view.choice.lower-volume'),()=>{if(valid()){s.music=1;finish(fixed('picnic-view.status.volume'))}}),option(words('picnic-view.choice.leave-it'),()=>city.close())])
         }else city.notify(s.minute<1080?words('picnic-view.notice.jules-drawing-starts-at-18-00'):
