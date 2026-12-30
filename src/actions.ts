@@ -16,6 +16,7 @@ export type Slide={
 // pitch tilts the camera down onto e.g. a table exhibit.
 export type Inspection={x:number,y:number,z:number,yaw:number,width:number,height:number,seconds?:number,pitch?:number,dismiss?:string}
 export type ActionPoint={text?:import('./things/localized-text-system/index.ts').Reference,fetch?:boolean,racket?:boolean,route13?:boolean,clinic?:{contact?:(next:number)=>number|false,display:(n:number)=>void},till?:'biryani',book?:number,motion?:Motion,yaw?:number,x:number,y:number,z:number,radius:number,label:string,run?:(note:PlayNote,heading?:number)=>void,repeat?:boolean,seat?:number,product?:Product,
+  available?:()=>boolean,
   validator?:import("./tap.ts").Validator,
   renisonLunch?:boolean,
   folding?:ReturnType<typeof import('./fold.ts').counter>,

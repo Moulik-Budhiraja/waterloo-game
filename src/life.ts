@@ -299,6 +299,7 @@ export class Life{
         if(q.hotSauce&&(!chickenBox(this.product)||this.hotLines>=sauceLimit||this.portions<4))continue
         const pickup=q.product||q.refill
         if((pickup||q.book!==undefined)&&this.product||q.run&&!q.repeat&&this.delay>p.elapsed)continue
+        if(q.available&&!q.available())continue
         if(q.inspect&&!aim){
           // A menu above the till and a chair across the aisle can both
           // be in reach. Look toward the object, not its floor trigger.
