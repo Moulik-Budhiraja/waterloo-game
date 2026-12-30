@@ -1,3 +1,6 @@
+import {compare,reduced,stress,selectedDetail} from './detail.ts'
+import {disposeModel,type Slot} from './thing.ts'
+import {openMaterials} from '../material-library/index.ts'
 import {fixtureInventory} from './custody.ts'
 import {control,hands} from './motion.ts'
 import {valid,type Device,type State,type Joint,type Facts} from './station.ts'
@@ -30,6 +33,7 @@ export function laboratory(ctx:Context,service:HomeDesks,w:Interactions){
   scene.add(sun,new T.HemisphereLight(0xf5f8ff,0xd6cbbc,1.75))
   const roomGroup=new T.Group()
   scene.add(roomGroup)
+  let slot:Slot
   let inventory:ReturnType<typeof fixtureInventory>
   let aim:Joint|undefined,gear:Device|undefined,revokedAt=Infinity,load:T.Group|undefined
   function clearances(){
@@ -113,7 +117,7 @@ export function laboratory(ctx:Context,service:HomeDesks,w:Interactions){
     const old={furniture:physics.furniture,sight:physics.sight,viewCast:physics.viewCast,walls:physics.walls,headers:physics.headers,closure:physics.closure}
     const back=desk==='secretary'?.826:depth[desk]/1000+.02
     const space={obstacles:[],rear:900,aisle:900,trim:20,ceiling:2600,wallTie:true,gap:()=>0,route:()=>true}
-    const ticket=await service.prepare({room,id:'sample',x,z,yaw:0,desk,chair,space,scene,damage,initial:initial??(desk==='secretary'?{desk,chair,height:740,leaf:90,drawer:0,target:{},placement:'desk',receipt:0}:undefined)})
+    const ticket=await service.prepare(slot={room,id:'sample',x,z,yaw:0,desk,chair,space,scene,damage,initial:initial??(desk==='secretary'?{desk,chair,height:740,leaf:90,drawer:0,target:{},placement:'desk',receipt:0}:undefined)})
     rooms.active=room
     // The city controller's mesh query still sees the original RSH chairs.
     // Use the detached floor and the actual installed collision volumes here.
@@ -123,6 +127,7 @@ export function laboratory(ctx:Context,service:HomeDesks,w:Interactions){
     Object.assign(physics,{furniture:room.barriers,sight:new Bounds(),headers:new Bounds(),closure:new Bounds(),walls:new Bounds(),viewCast:()=>1})
     restore=()=>{p.standY=stand;ctx.people.selected=selected;rooms.active=original;Object.assign(physics,old)}
     st=service.publish(ticket)
+    st.group.userData.left=desk==='left'
     inventory=fixtureInventory(chair,st.work.s.placement==='park',desk==='secretary')
     st.work.bindMove(inventory.move)
     Object.assign(st.work.facts,{power:true,rights:true,cable:400})
@@ -281,7 +286,87 @@ export function laboratory(ctx:Context,service:HomeDesks,w:Interactions){
     Object.assign(st!.work.facts,data.facts)
     return inspect()
   }
-  return {async book(on:boolean){
+  async function compareViews(level=selectedDetail(),flight=false){
+    record()
+    const body=mode==='resident'?npc!:avatar,parent=body.group.parent,shown=body.model.visible
+    const replacement=level?await reduced(level):undefined
+    const materials=openMaterials(renderer)
+    try{
+      await materials.ready
+      scene.add(body.group);body.model.visible=true
+      return compare(renderer,scene,camera,st!.group.position,st!.group,replacement,flight)
+    }finally{
+      materials.release()
+      body.model.visible=shown;body.group.removeFromParent();parent?.add(body.group)
+      if(replacement)disposeModel(replacement)
+    }
+  }
+  async function costs(){
+    const models=[st!.group],materials=openMaterials(renderer)
+    try{
+      await materials.ready
+      models.push(await reduced(1),await reduced(2))
+      return {shared:materials.stats(),runs:[true,false].flatMap(force=>[false,true].map(overlap=>
+        stress(scene,renderer,models,force,overlap)))}
+    }finally{
+      materials.release()
+      for(const g of models.slice(1))disposeModel(g)
+    }
+  }
+  async function households(){
+    const {room,space,x,z,yaw}=slot
+    const rows=(['Waterloo','Kitchener'] as const).flatMap(city=>Array.from({length:6},(_,i)=>({
+      city,room:'study-'+i,beneficiary:'resident-'+i,student:i<4,teen:i===4,gamer:i===4,worker:i===0||i===5,
+      supplied:i<4?{desk:'full' as const,chair:'task' as const,title:'landlord'}:undefined,
+      space,width:6000,depth:3000,draw:()=>0
+    })))
+    const forward=service.audit(rows)
+    if(JSON.stringify(forward)!==JSON.stringify(service.audit([...rows].reverse())))throw Error('Unstable desk allocation')
+    reset()
+    for(const request of rows){
+      const enrolled=await service.enroll(request,{room,x,z,yaw,scene})
+      if(!enrolled.ticket)throw Error('No study pair')
+      const current=service.publish(enrolled.ticket)
+      if(!current.fit.ok||!current.work.canSit())throw Error('Invalid room assignment')
+      current.release()
+    }
+    return forward
+  }
+  async function delay(){
+    let resume!:()=>void
+    const gate=new Promise<void>(r=>resume=r)
+    const old=service.prepare(slot,ctx.signal,()=>gate).then(t=>service.publish(t),()=>undefined)
+    service.tick(1);service.stop(slot.id);service.tick(1)
+    st=service.publish(await service.prepare(slot))
+    resume()
+    if(await old||service.station(slot.id)!==st)throw Error('Stale publication')
+    return st.generation
+  }
+  async function fail(kind:string){
+    const before=st
+    let rejected=false
+    try{
+      const t=await service.prepare(slot,ctx.signal,async()=>{
+        if(kind==='decode')throw Error('decode')
+        if(kind==='timeout')service.tick(45)
+      })
+      service.publish(t,()=>kind!=='registration')
+    }catch{rejected=true}
+    if(!rejected||service.station(slot.id)!==before||service.stats().loading)throw Error('Lost predecessor')
+    st=service.publish(await service.prepare(slot))
+    return st.generation
+  }
+  async function drain(){
+    const r=slot.room
+    reset()
+    for(let round=0;round<10;round++)for(let i=0;i<10;i++){
+      const current=service.publish(await service.prepare(slot))
+      current.release();current.release()
+    }
+    const count=(cells:Map<unknown,unknown[]>)=>Array.from(cells.values()).reduce((n,a)=>n+a.length,0)
+    return {...service.stats(),points:count(r.activity.points.cells),barriers:count(r.barriers.grid.cells),cleanup:r.cleanup.length}
+  }
+  return {audit:households,stats:service.stats,delay,fail,drain,compare:compareViews,stress:costs,async book(on:boolean){
       const {group,work}=st!
       let book=group.getObjectByName('desk-book')
       if(!book&&on){

@@ -1,3 +1,4 @@
+import {launchOptions} from './replay.mjs'
 import {withViewBuild} from '../../build.mjs'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
@@ -6,7 +7,7 @@ import {writeFileSync,mkdirSync} from 'node:fs'
 import {join,resolve,sep} from 'node:path'
 import assert from 'node:assert/strict'
 
-export async function run(out,n){
+export async function run(out,n,exercise,touch=false){
 assert(out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
 mkdirSync(out,{recursive:true})
 await withViewBuild(out,async root=>{
@@ -16,8 +17,8 @@ await withViewBuild(out,async root=>{
   try{
     const [line]=await once(server.stdout,'data')
     const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa'
-    browser=await chromium.launch({channel:'chrome',timeout:90000,args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
-    const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1,timezoneId:'America/Toronto',locale:'en-CA'})
+    browser=await chromium.launch({timeout:90000,...launchOptions(['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist'])})
+    const page=await browser.newPage({hasTouch:touch,viewport:{width:960,height:540},deviceScaleFactor:1,timezoneId:'America/Toronto',locale:'en-CA'})
     page.setDefaultTimeout(180000)
     const errors=[]
     page.on('pageerror',e=>{console.error(e);errors.push(String(e))})
@@ -72,7 +73,8 @@ await withViewBuild(out,async root=>{
     }
     const {desks,chairs}=await import('../../../src/things/desks-and-office-chairs-home/fit.ts')
     const failures=[]
-    if(n>=4){for(const i of n===47?[4,5,6,7]:[n]){await (await import("./work.mjs")).exercise({n:i,call,at,page,capture,log,out,enter});console.log("passed",i)}}else if(n===1){
+    if(exercise)await exercise({page,call,at,log,capture,out})
+    else if(n>=4){for(const i of n===47?[4,5,6,7]:[n]){await (await import("./work.mjs")).exercise({n:i,call,at,page,capture,log,out,enter});console.log("passed",i)}}else if(n===1){
       for(const desk of desks)for(const chair of chairs){
         const f=await call('fixture',desk,chair)
         assert(f.fit.ok)

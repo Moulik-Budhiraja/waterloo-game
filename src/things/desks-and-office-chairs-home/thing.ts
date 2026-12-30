@@ -1,3 +1,5 @@
+import {audit,allocate,type Request} from './allocation.ts'
+import {stream} from './stream.ts'
 import {condition} from './condition.ts'
 import {DamageModel,type Saved} from '../damage-model/model.ts'
 import {station as createStation,valid,type State,type Station} from './station.ts'
@@ -22,7 +24,7 @@ import {laboratory} from './qa.ts'
 
 export const labs=new WeakMap<object,ReturnType<typeof laboratory>>()
 export type Interactions=ReturnType<typeof setup>
-export type Slot={id:string,room:Room,x:number,z:number,yaw:number,desk:Desk,chair:Chair,space:RoomFit,scene?:Scene,initial?:State,damage?:Saved}
+export type Slot={id:string,room:Room,x:number,z:number,yaw:number,desk:Desk,chair:Chair,space:RoomFit,finish?:string,wear?:'clean'|'used'|'worn',scene?:Scene,initial?:State,damage?:Saved}
 export function disposeModel(group:Group){
   group.removeFromParent()
   group.traverse(o=>{
@@ -35,14 +37,23 @@ export function disposeModel(group:Group){
 function desks(ctx:Context,world:Interactions){
   const saved:Saves=accepts(ctx.saved)?structuredClone(ctx.saved):{}
   const controls=controller(ctx,world.arbitration)
-  const active=new Map<string,{persistent:boolean,id:string,condition:ReturnType<typeof condition>,work:Station,refresh:()=>void,q:import('../../actions.ts').ActionPoint,fit:ReturnType<typeof candidate>,group:Group,read:()=>ReturnType<Interactions['read']>,release:()=>void}>()
+  const active=new Map<string,{generation:number,persistent:boolean,id:string,condition:ReturnType<typeof condition>,work:Station,refresh:()=>void,q:import('../../actions.ts').ActionPoint,fit:ReturnType<typeof candidate>,group:Group,read:()=>ReturnType<Interactions['read']>,release:()=>void}>()
   type Recovery={actor:string,id:string,remaining:number}
   const recovering=new Map<string,Recovery>()
   const listeners=new Set<(event:{actor:string,id:string,event:string})=>void>()
   function emitRecovery({actor,id}:Recovery,event:string){
     for(const listener of listeners)try{listener({actor,id,event})}catch{/* isolate observers */}
   }
+  const observers=new Set<(event:string,id:string,generation:number)=>void>()
+  let notifying=false
+  function emitStation(event:string,id:string,generation:number){
+    notifying=true
+    try{for(const fn of observers)try{fn(event,id,generation)}catch{/* isolate observers */}}
+    finally{notifying=false}
+  }
+  const loads=stream()
   function tick(dt:number){
+    loads.tick(dt*1000)
     controls.step(dt*1000)
     for(const a of active.values()){a.work.tick(dt*1000);a.refresh()}
     for(const r of recovering.values()){
@@ -66,17 +77,24 @@ function desks(ctx:Context,world:Interactions){
     surfaces.delete(group)
     disposeModel(group)
   }
-  async function prepare(slot:Slot,signal=ctx.signal){
+  async function prepare(slot:Slot,parent=ctx.signal,decode?:(name:string)=>Promise<void>){
+    if(notifying)throw Error('Nested desk change')
     const {desk,chair}=slot
     const fit=candidate(desk,chair,slot.space)
     if(!fit.ok)throw Error(fit.reasons.join(','))
+    const load=loads.begin(slot.id,AbortSignal.any([ctx.signal,parent])),signal=load.signal
     const group=new Group(),loader=new GLTFLoader()
     try{
       for(const name of [desk,chair]){
         signal.throwIfAborted();ctx.signal.throwIfAborted()
+        if(decode){await decode(name);signal.throwIfAborted()}
         const model=await loader.loadAsync('/assets/things/desks-and-office-chairs-home/'+name+'.glb')
-        if(name!=='lift'&&name!=='secretary')batch(model.scene)
         group.add(model.scene)
+        signal.throwIfAborted()
+        if(slot.finish&&name===desk)model.scene.traverse(m=>{
+          if(m instanceof Mesh&&/^(worktop|leaf|wing)/.test(m.name))m.material.color.set(slot.finish)
+        })
+        if(name!=='lift'&&name!=='secretary')batch(model.scene)
         if(name===chair)model.scene.position.set(fit.axis/1000,0,-fit.out/1000)
       }
       signal.throwIfAborted();ctx.signal.throwIfAborted()
@@ -91,26 +109,47 @@ function desks(ctx:Context,world:Interactions){
         if(!family)return
         const original=m.material
         m.material=original.clone();original.dispose()
-        bind(m,{owner:'desks-and-office-chairs-home',part:m.name,family,wear:'clean',seed:421},materials)
+        bind(m,{owner:'desks-and-office-chairs-home',part:m.name,family,wear:slot.wear??'clean',seed:421},materials)
       })
       pending.add(group)
-      return {slot,group,signal}
-    }catch(e){release(group);throw e}
+      const discard=()=>{
+        signal.removeEventListener('abort',discard)
+        load.finish()
+        if(pending.delete(group))release(group)
+      }
+      signal.addEventListener('abort',discard,{once:true})
+      return {slot,group,signal,generation:load.generation,discard,consume(){
+        signal.removeEventListener('abort',discard)
+        load.finish()
+        return pending.delete(group)
+      }}
+    }catch(e){load.finish();release(group);throw e}
   }
-  function publish(ticket:Awaited<ReturnType<typeof prepare>>){
+  function publish(ticket:Awaited<ReturnType<typeof prepare>>,admit=()=>true){
+    if(notifying)throw Error('Nested desk change')
     const {slot,group,signal}=ticket
     const {room,x,z,yaw,desk,chair,id}=slot
     const fit=candidate(desk,chair,slot.space)
-    if(!pending.delete(group))throw Error('Spent desk ticket')
-    if(!fit.ok||signal.aborted||ctx.signal.aborted||active.has(id)){
-      release(group);throw Error('Unavailable desk')
+    if(!ticket.consume())throw Error('Spent desk ticket')
+    const previous=active.get(id)
+    if(!fit.ok||signal.aborted||ctx.signal.aborted||previous?.work.riding().occupied||!admit()){
+      release(group);emitStation('failed',id,ticket.generation);throw Error('Unavailable desk')
     }
     const c=Math.cos(yaw),s=Math.sin(yaw)
     const X=(u:number,v:number)=>x+(u*c+v*s)/1000
     const Z=(u:number,v:number)=>z+(v*c-u*s)/1000
     const q=room.activity.seat(X(fit.axis,-fit.out),room.y,Z(fit.axis,-fit.out),yaw)
     const place={kind:'chair' as const,centre:q,target:'left'}
-    const off=world.register(q,place)
+    const removePoint=()=>{
+      for(const list of room.activity.points.cells.values()){
+        const i=list.indexOf(q)
+        if(i>=0)list.splice(i,1)
+      }
+    }
+    let off:()=>void
+    try{off=world.register(q,place)}catch(error){removePoint();release(group);throw error}
+    const prior=previous?.work.s
+    previous?.release()
     let motor:OscillatorNode|undefined
     const sound=(event:string)=>{
       if(event==='silence'){motor?.stop();motor=undefined;return}
@@ -124,8 +163,9 @@ function desks(ctx:Context,world:Interactions){
       })
       else e.tone(event==='key'?1020:224,.026,.043,0,.35,pos)
     }
-    const work=createStation(id,desk,chair,slot.initial??(!slot.scene?saved[id]:undefined),state=>{
+    const work=createStation(id,desk,chair,slot.initial??prior??(!slot.scene?saved[id]:undefined),state=>{
       if(!slot.scene){saved[id]=structuredClone(state);ctx.checkpoint()}
+      if(active.has(id))emitStation('changed',id,ticket.generation)
     },sound,()=>ctx.city.life.seat?.point===q,()=>{if(ctx.city.life.seat?.point===q)world.end('support')})
     const parts=condition(work,id,slot.scene?new DamageModel(slot.damage):ctx.get<DamageModel>('damage-model'))
     const uncontrol=controls.add({id,work,group,room})
@@ -200,26 +240,28 @@ function desks(ctx:Context,world:Interactions){
       furniturePose(group,work.s);rebuild()
     }
     refresh()
-    const station={persistent:!slot.scene,id,q,fit,group,condition:parts,work,refresh,read:()=>world.read(q),release(){
+    const station={generation:ticket.generation,persistent:!slot.scene,id,q,fit,group,condition:parts,work,refresh,read:()=>world.read(q),release(){
+      if(notifying)throw Error('Nested desk change')
       if(active.get(id)!==station)return
       if(ctx.city.life.seat?.point===q||world.player.read()&&world.player.read()?.id===world.binding(place).id)world.end('unloaded')
       work.suspend();parts.dispose();uncontrol();cancel();recovering.delete(id)
       deskSeats.delete(q)
       off();guards.delete(q);active.delete(id)
-      for(const list of room.activity.points.cells.values()){
-        const i=list.indexOf(q)
-        if(i>=0)list.splice(i,1)
-      }
+      removePoint()
       clearShapes()
       const i=room.cleanup.indexOf(station.release)
       if(i>=0)room.cleanup.splice(i,1)
       release(group)
+      emitStation('removed',id,ticket.generation)
     }}
     active.set(id,station)
     room.cleanup.push(station.release)
+    emitStation('ready',id,ticket.generation)
     return station
   }
   ctx.onCleanup(()=>{
+    observers.clear()
+    loads.clear()
     clearDeskPose(ctx.avatar)
     for(const st of active.values())st.release()
     for(const g of pending)release(g)
@@ -229,8 +271,23 @@ function desks(ctx:Context,world:Interactions){
     const copy=structuredClone(saved)
     for(const a of active.values())if(a.persistent)copy[a.id]=structuredClone(a.work.s)
     return copy
-  },controls,riding:(id:string)=>active.get(id)?.work.riding(),candidate,catalogue,prepare,publish,tick,subscribe,station:(id:string)=>active.get(id),
-    release:(id:string)=>active.get(id)?.release(),stats:()=>({pending:pending.size,active:active.size})}
+  },controls,audit,allocate,
+    // The room issuer retains ownership of placement, beneficiary and title.
+    // Shared dining and unmet requirements never produce an extra chair.
+    async enroll(request:Request,frame:Pick<Slot,'room'|'x'|'z'|'yaw'|'scene'>,signal=ctx.signal){
+      const choice=allocate(request)
+      if(choice.status!=='dedicated')return {choice}
+      const {id,desk,chair,finish,wear}=choice
+      const ticket=await prepare({...frame,id,desk,chair,finish,wear,space:request.space},signal)
+      return {choice,ticket}
+    },
+    on(fn:Parameters<typeof observers.add>[0]){observers.add(fn);return ()=>observers.delete(fn)},
+    preview:(id:string,space:RoomFit)=>{
+      const a=active.get(id)
+      if(a)return candidate(a.fit.desk,a.fit.chair,space)
+    },
+    stop:loads.stop,riding:(id:string)=>active.get(id)?.work.riding(),candidate,catalogue,prepare,publish,tick,subscribe,station:(id:string)=>active.get(id),
+    release:(id:string)=>{loads.stop(id);active.get(id)?.release()},stats:()=>({pending:pending.size,active:active.size,loading:loads.count(),materials:surfaces.size})}
 }
 export type HomeDesks=ReturnType<typeof desks>
 export default {
