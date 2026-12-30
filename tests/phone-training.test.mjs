@@ -18,20 +18,20 @@ const {Connections}=await import('../src/connections.ts').finally(()=>hooks.dere
 function shiftMenu(modules,minute,phase='training',state=new CityState({getItem:()=>null,setItem(){}}),here=true){
   const day=20804
   const s=state.data.employment={...roster(day,minute),phase,modules,available:true}
-  let focused,buttons,draws=0,heading
+  let focused,buttons,draws=0,heading,body
   const panel={hidden:true,dataset:{},querySelector:()=>focused,querySelectorAll:()=>buttons}
   const city=Object.assign(Object.create(Connections.prototype),{
     state,panel,tracking:new Map(),workers:[],clock:()=>minute,workDay:()=>day,atTill:()=>here,
     crowd:{selected:[],encounters:{},flee:new Map(),pickup:()=>undefined},
     setMinute(time){minute=time},
     show(title,_body,choices,page){
-      draws++;heading=title.args.time;panel.hidden=false;panel.dataset.page=page;panel.firstElementChild={};focused=undefined
+      body=_body;draws++;heading=title.args.time;panel.hidden=false;panel.dataset.page=page;panel.firstElementChild={};focused=undefined
       buttons=choices.map(c=>({dataset:{control:c[0]},key:c.field.key,click:c[1],focus(options){this.focusOptions=options;focused=this}}))
     }
   })
   city.shifts()
   return {s,panel,state,city,get draws(){return draws},focusLeave(){buttons.at(-1).focus()},button:key=>buttons.find(b=>b.key===key),
-    get heading(){return heading},setClock(time){minute=time},
+    get heading(){return heading},get body(){return body},setClock(time){minute=time},
     tick(time,preSync=false){
       minute=time
       if(preSync)syncShift(state,{day,minute,here:true,busy:false,people:[]})
@@ -75,6 +75,43 @@ for(const role of ['driver','passenger'])for(const phase of ['offer','training']
       booking?['booked',3,840,0,45]:['training',1,720,1,63])
   })
 }
+
+for(const [phase,minute,action,target] of [
+  ['training',720,'shifts.button.wait-for-next-class',1440+660],
+  ['booked',830,'shifts.button.wait-until-14-00',840],
+  ['booked',850,'shifts.button.wait-10-minutes',860]
+])test(`driver refusal rolls back ${action} and permits retry after exit`,()=>{
+  const menu=shiftMenu(phase==='training'?0:3,minute,phase,undefined,false)
+  const {city,state,button}=menu,day=menu.s.day,before=structuredClone(menu.s)
+  city.drive={car:{parking:{key:'lot/4'}}}
+  let calls=0
+  city.waitUntil=(stamp,reason)=>{
+    calls++
+    assert.equal(reason,'shift')
+    assert.equal(stamp,day*1440+target)
+    if(city.drive.car)return false
+    city.workDay=()=>Math.floor(stamp/1440)
+    menu.setClock(stamp%1440)
+    return true
+  }
+  city.shifts()
+  button(action).click()
+  const {reply,replyFields,...rest}=state.data.employment
+  assert.deepEqual({...rest,reply:''},before)
+  assert.equal(state.data.cash,45)
+  assert.equal(reply,'Get out of the car first.')
+  assert.deepEqual(replyFields,[menu.body[0]])
+  assert.equal(resolve(menu.body[0],'fr-CA').text,'Sortez d’abord de la voiture.')
+  city.drive.car=undefined
+  city.shifts()
+  button(action).click()
+  const after=state.data.employment
+  assert.equal(calls,2)
+  assert.equal(after.day*1440+after.minute,day*1440+target)
+  assert.equal(after.phase,minute===850?'reserve':phase)
+  assert.equal(after.misses,minute===850?1:0)
+  assert.notEqual(after.reply,reply)
+})
 
 for(const mode of ['shutdown','powered','till','other page','same page','refused'])test(`next class wait respects the original shift panel: ${mode}`,t=>{
   const start=Date.UTC(2026,8,17,16),f=fixture(start)

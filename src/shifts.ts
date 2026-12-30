@@ -33,6 +33,9 @@ function reply(s:Roster,field:Reference,append=false){
   s.replyFields=[...previous,field]
   s.reply=(append?s.reply:'')+english(field)
 }
+export function driverWaitRefused(s:Roster){
+  reply(s,fixed('shifts.response.exit-car-first'))
+}
 function sentence(fields:Reference[],legacy=''):Line{
   if(!fields.length)return legacy
   if(fields.length===1)return fields[0]
