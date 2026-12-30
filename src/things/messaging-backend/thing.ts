@@ -225,7 +225,7 @@ export default {
         if(group?.kind==='match')add('preference',option(ref('messaging-backend.message.body',{body:literal('Ask about favourite activities')}),()=>send('preference')))
         if(entry)add('location',option(words('messaging-backend.choice.where-are-you'),()=>send('location')))
         add('text',option(words('city.dialog.text'),()=>compose(to,before)))
-        if(group?.kind!=='match'&&!lines.some(l=>l.plan?.hold||l.plan?.seats.some(v=>v.status==='booked'))){
+        if(group?.kind!=='match'&&!s.hasActivePlan(a,conversationKey)){
           const invite=inviteAction(!!group,meeting,submitPlan,()=>finishPlan(false))
           if(invite)planButton(invite.caption,{},invite.click)
         }

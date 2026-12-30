@@ -478,6 +478,41 @@ test('typed consent and impossible terms cannot produce a booking',()=>trial(x=>
 
 const meetingPoint={key:'Kitchener/Court',x:5,y:0,z:3,level:1}
 const practice={place:'Kitchener court',activity:'practice',point:meetingPoint,start:U+30*60000}
+for(const group of [false,true])for(const decision of ['accept','decline'])
+  test(`${group?'group':'direct'} invitation guard follows the thread across pages and releases after ${decision==='accept'?'withdrawal':'decline'}`,()=>trial(x=>{
+    const channel=JSON.stringify(['class','course','2026/2']),direct=pair(A,B)
+    const batch={kind:'class',owner:'course',key:'2026/2',label:'Algorithms',revision:1,
+      members:[A,B].map(id=>({id,read:true,post:true,enrolled:true}))}
+    assert.equal(x.s.roster({producer:'course',serial:1,expected:x.s.revision(),instant:U,event:'course1',batch}).status,'committed')
+    const thread=group?channel:direct,to=group?channel:B,replyTo=group?channel:A
+    const other=group?direct:channel
+    x.access.quote=()=>({duration:0,route:'at venue'})
+    for(let i=1;i<=50;i++)x.issue('send',{body:`Note ${i}`},'committed',A,to)
+    x.issue('send',{offer:practice},'committed',A,to)
+    const newest=x.s.history(A,thread)
+    assert.equal(newest.length,50)
+    assert.equal(newest.at(-1).plan.hold,true)
+    assert.deepEqual(x.s.history(A,thread,newest[0].id).map(l=>l.id),[1])
+    assert.equal(x.s.hasActivePlan(A,thread),true)
+    assert.equal(x.s.hasActivePlan(A,other),false)
+    assert.equal(x.s.hasActivePlan(B,thread),false) // Only the host sees the hold.
+    x.issue('read',{message:51},'committed',B,replyTo)
+    x.issue('respond',{parent:51,decision},'committed',B,replyTo)
+    assert.equal(x.s.plan(A,51).hold,false)
+    if(decision==='accept'){
+      assert.equal(x.s.plan(A,51).seats[0].status,'booked')
+      for(let i=1;i<=50;i++)x.issue('send',{body:`Later ${i}`},'committed',A,to)
+      assert.ok(x.s.history(A,thread).every(l=>!l.plan))
+      assert.equal(x.s.hasActivePlan(A,thread),true)
+      assert.equal(x.s.hasActivePlan(B,thread),true)
+      assert.equal(x.s.hasActivePlan(A,other),false)
+      x.issue('send',{plan:51,guest:B,decision:'withdraw'},'committed',A,to)
+      assert.equal(x.s.plan(A,51).seats[0].status,'withdrawn')
+    }else assert.equal(x.s.plan(A,51).seats[0].status,'declined')
+    assert.equal(x.s.hasActivePlan(A,thread),false)
+    assert.equal(x.s.hasActivePlan(B,thread),false)
+  }))
+
 test('an incoming social counteroffer cannot be clarified at its deadline',()=>trial(x=>{
   if(!x.phone.contact(A,C))x.exchange('trade',A,C)
   x.access.quote=a=>({duration:0,route:'at venue',freeAt:a===C?U+60*60000:U})

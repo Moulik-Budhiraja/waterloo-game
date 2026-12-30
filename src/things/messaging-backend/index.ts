@@ -893,6 +893,16 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
       current:l.topic===undefined?undefined:current(l.topic),
       author:l.from===player?'You':r.known(a,l.from)?.name??(l.legs?'Group member':'Former contact')}
   }
+  function hasActivePlan(a:string,thread:string){
+    // The invitation can be outside the displayed 50 lines. Project only active
+    // plans in this thread, with the same visibility and seat scope as history.
+    for(const p of agenda.active){
+      if(threadOf(d.lines[p.id-1])!==thread)continue
+      const view=plan(a,p.id)
+      if(view?.hold||view?.seats.some(v=>v.status==='booked'))return true
+    }
+    return false
+  }
   function hasOlder(a:string,thread:string,beforeId:number){
     return auth(a)&&d.lines.some(l=>l.id<beforeId&&threadOf(l)===thread&&visible(l,a))
   }
@@ -1060,7 +1070,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     unmatch(a:string,key:string){
       const g=channels.get(key)
       if(g?.kind==='match'&&a===player&&auth(a)&&membership(key,a))sources.get(g.owner)?.unmatch?.(g.key,a)
-    },occupied:(actor:string)=>d.turns.some(t=>t.actor===actor),threads,conversationRows,groups,history,hasOlder,unread:(a:string)=>auth(a)?totals.get(a)??0:0,
+    },occupied:(actor:string)=>d.turns.some(t=>t.actor===actor),threads,conversationRows,groups,history,hasOlder,hasActivePlan,unread:(a:string)=>auth(a)?totals.get(a)??0:0,
     choices(a:string,message:number){
       const l=d.lines[message-1],x=l&&recipient(l,a)
       if(l?.action?.decision==='cancel')return []
