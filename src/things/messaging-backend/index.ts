@@ -741,6 +741,24 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
   function attendance(c:Stamp&Attendance){
     return transact('attendance',c,()=>agenda.attend(c,c.producer)?undefined:'invalid',()=>{agenda.settle(c);return c.plan})
   }
+  function replaceDraft(actor:string,to:string,body:string){
+    d.drafts=d.drafts.filter(x=>x.actor!==actor||x.to!==to)
+    d.drafts.push({actor,to,body})
+  }
+  // Local composer edits are snapshots, not replayable producer events.
+  function editDraft({actor,to,body,expected,instant}:{actor:string,to:string,body:string,expected:number,instant:number}):Result{
+    if(disposed)return {status:'disposed'}
+    if(busy||actor!==player||!auth(actor)||now()<d.cursor)return {status:'unavailable'}
+    if(!text(to)||to===actor||typeof body!=='string'||!natural(instant)||!natural(d.revision+1))return {status:'invalid'}
+    if(expected!==d.revision||instant!==now())return {status:'stale'}
+    if(!audience(to,actor).length)return {status:'unavailable'}
+    return mutate(()=>{
+      d.cursor=instant
+      replaceDraft(actor,to,body)
+      changed=true;schedule()
+      return {status:'committed'}
+    })
+  }
   function command(op:'draft'|'send'|'cancel'|'read'|'respond',c:Command):Result{
     if(disposed)return {status:'disposed'}
     if(!c||!['send','draft','cancel','read','respond'].includes(op))return {status:'invalid'}
@@ -817,8 +835,9 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     },()=>{
       if(op==='read'){expose(l,recipient(l,a)!);return l.id}
       if(op==='cancel'){pending.delete(l);l.closed='cancelled';emit('threadChanged',l,a);return l.id}
-      d.drafts=d.drafts.filter(x=>x.actor!==a||x.to!==b)
-      if(op==='draft'){d.drafts.push({actor:a,to:b,body});return 0}
+      if(op==='draft'){replaceDraft(a,b,body);return 0}
+      if((intent==='note'||intent==='answer')&&body.trim())
+        d.drafts=d.drafts.filter(x=>x.actor!==a||x.to!==b||x.body!==body)
       if(action){
         const purpose={accept:'yes',decline:'no',ask:'attendance',delay:'delay',counter:'counter',
           cancel:'cancel',agreeCancel:'cancel',change:'counter',withdraw:'withdraw'} as const
@@ -858,6 +877,9 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
       current:l.topic===undefined?undefined:current(l.topic),
       author:l.from===player?'You':r.known(a,l.from)?.name??(l.legs?'Group member':'Former contact')}
   }
+  function hasOlder(a:string,thread:string,beforeId:number){
+    return auth(a)&&d.lines.some(l=>l.id<beforeId&&threadOf(l)===thread&&visible(l,a))
+  }
   function history(a:string,thread:string,before:number|null=null){
     if(!auth(a))return []
     return d.lines.filter(l=>threadOf(l)===thread&&visible(l,a)&&(!before||l.id<before)).slice(-50).map(l=>project(a,l))
@@ -872,12 +894,20 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
         unread:joined?counts.get(countKey(a,key,m.interval))??0:0}]
     })
   }
-  function threads(a:string,before:number|null=null){
+  function latestThreads(a:string,before:number|null=null){
     const latest=new Map<string,Line>()
     if(auth(a))for(const l of d.lines)if(visible(l,a))latest.set(l.legs||l.from===a?l.to:l.from,l)
-    return [...latest].filter(([,l])=>!before||l.id<before).sort((x,y)=>y[1].id-x[1].id).slice(0,50)
-      .map(([to,l])=>({peer:to,name:channels.get(to)?.label??phone.contact(a,to)?.name??r.known(a,to)?.name??'Former contact',
-        unread:counts.get(countKey(a,to,membership(to,a)?.interval))??0,...project(a,l)}))
+    return [...latest].filter(([,l])=>!before||l.id<before).sort((x,y)=>y[1].id-x[1].id)
+  }
+  function threadRow(a:string,to:string){
+    return {peer:to,name:channels.get(to)?.label??phone.contact(a,to)?.name??r.known(a,to)?.name??'Former contact',
+      unread:counts.get(countKey(a,to,membership(to,a)?.interval))??0}
+  }
+  function conversationRows(a:string){
+    return latestThreads(a).map(([to])=>threadRow(a,to))
+  }
+  function threads(a:string,before:number|null=null){
+    return latestThreads(a,before).slice(0,50).map(([to,l])=>({...threadRow(a,to),...project(a,l)}))
   }
   function stop(){
     if(disposed)return
@@ -1014,7 +1044,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     unmatch(a:string,key:string){
       const g=channels.get(key)
       if(g?.kind==='match'&&a===player&&auth(a)&&membership(key,a))sources.get(g.owner)?.unmatch?.(g.key,a)
-    },occupied:(actor:string)=>d.turns.some(t=>t.actor===actor),threads,groups,history,unread:(a:string)=>auth(a)?totals.get(a)??0:0,
+    },occupied:(actor:string)=>d.turns.some(t=>t.actor===actor),threads,conversationRows,groups,history,hasOlder,unread:(a:string)=>auth(a)?totals.get(a)??0:0,
     choices(a:string,message:number){
       const l=d.lines[message-1],x=l&&recipient(l,a)
       if(l?.action?.decision==='cancel')return []
@@ -1040,7 +1070,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
       return !!(auth(a)&&l?.attachment&&visible(l,a)&&apps.waypoint(a,l.attachment))
     },
     plan,attendance,roster,join:(c:Command)=>enrol(c,true),leave:(c:Command)=>enrol(c,false),topic,publish,attach,
-    command,draft:(c:Command)=>command('draft',c),send:(c:Command)=>command('send',c),read:(c:Command)=>command('read',c),
+    command,editDraft,draft:(c:Command)=>command('draft',c),send:(c:Command)=>command('send',c),read:(c:Command)=>command('read',c),
     cancel:(c:Command)=>command('cancel',c),respond:(c:Command)=>command('respond',c),
     subscribe(a:string,fn:(n:Notice)=>void){
       if(!auth(a))return ()=>{}

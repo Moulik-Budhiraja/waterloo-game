@@ -145,6 +145,7 @@ export default {
         undo.push(()=>{
           controls.interrupt([scene,...nodes])
           controls.suspended=false
+          controls.hudFullySuspended=false
           body.classList.remove('touch-hud','touch-recovery','touch-suspended')
           place.classList.remove('touch-plain','touch-compact','touch-three')
           hud.removeAttribute('role');hud.removeAttribute('aria-label')
@@ -169,6 +170,7 @@ export default {
       if(b.mode===mode)return
       b.mode=mode
       controls.suspended=mode!=='play'
+      controls.hudFullySuspended=mode==='suspended'
       controls.arbitration?.cancel('layout')
       controls.clear()
       toggle(body,'touch-recovery',mode!=='play')

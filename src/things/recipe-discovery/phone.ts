@@ -25,8 +25,9 @@ export function projectsPhone(ctx:Context,c:Crafting,runtime:ReturnType<typeof c
       const options=hits.slice(start,start+8).map(p=>choice(projectTitle(p,french()),()=>plan(p,()=>results(query,start))))
       if(start)options.push(choice(label('recipe-discovery.phone.previous'),()=>results(query,start-8)))
       if(start+8<hits.length)options.push(choice(label('recipe-discovery.phone.more'),()=>results(query,start+8)))
-      city.show(label('recipe-discovery.phone.site'),hits.length?ref('recipe-discovery.phone.query',{query:literal(query)}):
-        label('recipe-discovery.phone.empty'),[...options,back(()=>home(query))],'project-results')
+      const body=!hits.length?label('recipe-discovery.phone.empty'):
+        query?ref('recipe-discovery.phone.query',{query:literal(query)}):[]
+      city.show(label('recipe-discovery.phone.site'),body,[...options,back(()=>home(query))],'project-results')
     }
     const submit=()=>{if(panel.contains(input))results(input.value.trim())}
     function showDirectory(load=true){
@@ -42,8 +43,11 @@ export function projectsPhone(ctx:Context,c:Crafting,runtime:ReturnType<typeof c
       choice(label('recipe-discovery.phone.tutors'),showDirectory),...subjects.map(s=>choice(subjectField(s),()=>results(s))),back(()=>city.phone())]
     city.show(label('recipe-discovery.phone.site'),label('recipe-discovery.phone.home'),options,'project-search')
     if(panel.dataset.page!=='project-search')return
-    panel.querySelector('p')?.append(input)
-    input.onkeydown=e=>{if(e.key==='Enter'&&!e.repeat){e.preventDefault();submit()}}
+    // The phone captures gameplay keydowns, but leaves native search submission intact.
+    const form=document.createElement('form')
+    form.onsubmit=e=>{e.preventDefault();submit()}
+    form.append(input)
+    panel.querySelector('p')?.append(form)
     input.focus()
   }
   function plan(p:Product,previous:()=>void){

@@ -31,6 +31,11 @@ function round(path:number[][],r:number){
 }
 const routes=[round(paths[0].concat(paths[1].slice(1)),1.8),round(paths[2],2.8),round(paths[3],2.8)]
 const bay=(i:number)=>routes[i][0]
+function waitingPosition(guest:number){
+ const at=bay(guest)
+ return {at,x:at.x+(guest===1?1.15:1.35),z:at.y+(guest===1?-.65:.42)}
+}
+const emergencyFuel={litres:.1,amount:16}
 import type {CityState} from './city-state.ts'
 type Journey={delivered?:number,inventory:Cycles['resident']['inventory'],licensed:boolean,lease:boolean,elapsed:number,debt:number,
   fuel:number,charge:number,leg:number,guest:number,met:boolean,hasHelmet:boolean}
@@ -41,6 +46,7 @@ export class Cycles {
  bike=new BicycleService()
  bars!:T.Group
  landingBlocked=(side:number)=>false
+ station?:Pick<import('./response.ts').Response,'residents'|'officer'|'onFoot'>
  bicyclePolicy?:()=>Policy|undefined
  footSide=-1
  private lastYaw=0
@@ -79,10 +85,14 @@ export class Cycles {
  hose=new T.Mesh(new T.BufferGeometry(),new T.MeshStandardMaterial({color:0x171b22}))
  end=new T.Vector3()
  saveTime=0
- save(){
-  const r=this.resident,d=this.city.data as CityState['data']&{cycles?:Journey}
-  d.cycles={delivered:this.delivered,inventory:r.inventory,licensed:r.licensed,lease:r.lease,elapsed:this.p.elapsed-r.started,debt:r.debt,
+ private journey():Journey{
+  const r=this.resident
+  return {delivered:this.delivered,inventory:r.inventory,licensed:r.licensed,lease:r.lease,elapsed:this.p.elapsed-r.started,debt:r.debt,
    fuel:this.fuel,charge:this.charge,leg:this.leg,guest:this.guest,met:this.met,hasHelmet:this.hasHelmet}
+ }
+ save(){
+  const d=this.city.data as CityState['data']&{cycles?:Journey}
+  d.cycles=this.journey()
   this.city.save();this.checkpoint()
  }
 
@@ -159,7 +169,7 @@ export class Cycles {
  }
  feedback?:import('./things/ui-framework/index.ts').Ui['feedback']
  act(secondary=false){
-  if(!this.enabled()||this.near()<0)return
+  if(this.airborne||!this.enabled()||this.near()<0)return
   this.messageBay=this.near()
   const previous=this.note,leased=this.resident.lease
   this.perform(secondary)
@@ -168,7 +178,7 @@ export class Cycles {
   const control=secondary?'cycleExtra':'cycle'
   if(this.note&&this.note!==previous){
    const key=this.note.key
-   if(key==='cycle.status.accept'||key==='cycle.status.need'||key==='cycle.status.returned')
+   if(key==='cycle.status.accept'||key==='cycle.status.need'||key==='cycle.status.returned'||key==='cycle.status.returned-short'||key==='cycle.status.fuel-added')
     this.feedback?.('cycles',control,'select')
    else if(key!=='cycle.status.off'&&key!=='cycle.status.recovered')this.feedback?.('cycles',control,'error')
   }else if(!leased&&this.resident.lease)this.feedback?.('cycles',control,'select')
@@ -221,7 +231,8 @@ export class Cycles {
   }
   if(!i&&!r.lease){
    if(secondary)return
-   if(!this.available||r.cents<100||r.debt||this.people().some(a=>Math.abs(a.y-this.p.y)<1.7&&Math.hypot(a.x-v.at.x,a.z-v.at.y)<.75)){this.note=fixed('cycle.status.rental');return}
+   if(r.debt){this.note=ref('cycle.status.rental-debt',{debt:r.debt});return}
+   if(!this.available||r.cents<100||this.people().some(a=>Math.abs(a.y-this.p.y)<1.7&&Math.hypot(a.x-v.at.x,a.z-v.at.y)<.75)){this.note=fixed('cycle.status.rental');return}
    this.available=false;r.lease=true;r.started=this.p.elapsed;return
   }
   if(i&&!r.title){
@@ -235,11 +246,22 @@ export class Cycles {
     const due=100+35*Math.ceil((this.p.elapsed-r.started)/60)
     const remaining=Math.max(0,due-r.cents)
     if(this.city.money){
-     if(!this.city.money.rental(due)){this.note=fixed('cycle.status.payment');return}
+     // The wallet checkpoints city data before act() saves the live journey.
+     const d=this.city.data as CityState['data']&{cycles?:Journey},previous=d.cycles,hadJourney='cycles' in d
+     d.cycles={...this.journey(),lease:false,debt:remaining}
+     if(!this.city.money.rental(due)){
+      if(hadJourney)d.cycles=previous
+      else delete d.cycles
+      this.note=fixed('cycle.status.payment');return
+     }
     }else r.cents=Math.max(0,r.cents-due)
     r.debt=remaining
     this.available=true;r.lease=this.helmet=false
-    this.note=ref('cycle.status.returned',{amount:due})
+    this.note=remaining?ref('cycle.status.returned-short',{paid:due-remaining,debt:remaining}):ref('cycle.status.returned',{amount:due})
+   }else if(this.canRetryFuel()){
+    if(r.cents<emergencyFuel.amount)this.note=ref('cycle.status.fuel-short',{amount:emergencyFuel.amount})
+    else if(!this.addEmergencyFuel())this.note=fixed('cycle.status.fuel-refused')
+    else this.note=ref('cycle.status.fuel-added',emergencyFuel)
    }else if(this.leg===2){
     if(!this.atPump()){this.note=fixed('cycle.status.pump');return}
     if(!this.nozzle){this.delivered=0;this.nozzle=1}
@@ -274,34 +296,83 @@ export class Cycles {
   }else this.p.teleport(x,this.phys.height(x,z),z,v.yaw)
   this.p.speed=this.speed;this.p.vx=-Math.sin(v.yaw)*this.speed;this.p.vz=-Math.cos(v.yaw)*this.speed
  }
+ get waitingGuest(){return waitingPosition(this.guest)}
  off(forced=false){
-  const v=this.vehicles[this.active]
+  const v=this.vehicles[this.active],station=this.station
+  // Recovery can dismount both riders at once. Reserve where the guest will stand.
+  const guest=this.waitingGuest
   for(const side of [-1,1]){
    const x=v.at.x+side*Math.cos(v.yaw),z=v.at.y-side*Math.sin(v.yaw),y=this.phys.height(x,z)
-   if(this.active===0){
-    if(this.landingBlocked(side)||Math.abs(y-this.p.y)>.4||this.phys.wet(x,z)||
-      this.people().some(a=>Math.abs(a.y-y)<1.79&&Math.hypot(a.x-x,a.z-z)<.66))continue
-    let clear=true
-    for(let n=1;n<=10;n++)if(this.phys.blocked(T.MathUtils.lerp(v.at.x,x,n/10),y+.04,T.MathUtils.lerp(v.at.y,z,n/10),.33,1.79))clear=false
-    if(!clear)continue
-    if(!this.saddle(true,forced))return
-    this.rideInput=undefined
-    this.speed=this.distance=this.steering=this.lateral=this.offset=this.segment=0
-    this.bike.cancel();this.bike.offset=this.bike.balance=this.bike.dip=0
-    this.bike.stopping=this.bike.inhibit=false
-    this.bike.steer=this.bike.bar=this.bike.lean=this.bike.rpm=this.bike.foot=0
-   }else if(this.phys.blocked(x,y+.04,z)||this.phys.wet(x,z))continue
-   this.p.teleport(x,y,z,v.yaw);this.active=-1;this.transition=0;this.offered=this.passenger=this.mounted=this.helmet=false;this.changed();return
+   if((this.active===0&&this.landingBlocked(side))||Math.abs(y-this.p.y)>.4||this.phys.wet(x,z)||
+     this.people().some(a=>Math.abs(a.y-y)<1.79&&Math.hypot(a.x-x,a.z-z)<.66)||
+     (Math.hypot(guest.x-x,guest.z-z)<.66&&Math.abs(this.phys.height(guest.x,guest.z)-y)<1.79)||
+     station?.residents.some(r=>(r!==station.officer||station.onFoot)&&Math.hypot(r.x-x,r.z-z)<.66&&
+       Math.abs(this.phys.plan.floor(r.x,r.z)-y)<1.79))continue
+   let clear=true
+   for(let n=1;n<=10;n++)if(this.phys.blocked(T.MathUtils.lerp(v.at.x,x,n/10),y+.04,T.MathUtils.lerp(v.at.y,z,n/10),.33,1.79))clear=false
+   if(!clear)continue
+   if(this.active===0&&!this.releaseSaddle(forced))return
+   this.p.teleport(x,y,z,v.yaw);this.dismount();return
   }
   this.note=fixed('cycle.status.blocked')
  }
+ private releaseSaddle(forced:boolean){
+  if(!this.saddle(true,forced))return false
+  this.rideInput=undefined
+  this.speed=this.distance=this.steering=this.lateral=this.offset=this.segment=0
+  this.bike.cancel();this.bike.offset=this.bike.balance=this.bike.dip=0
+  this.bike.stopping=this.bike.inhibit=false
+  this.bike.steer=this.bike.bar=this.bike.lean=this.bike.rpm=this.bike.foot=0
+  return true
+ }
+ private dismount(){
+  this.active=-1;this.transition=0;this.offered=this.passenger=this.mounted=this.helmet=false;this.changed()
+ }
+ private payFuel(due:number,fuel:number,delivered:number){
+  if(!due)return true
+  if(!this.city.money){this.resident.cents-=due;return true}
+  // The wallet checkpoints the city before the next cycle save.
+  const d=this.city.data as CityState['data']&{cycles?:Journey},previous=d.cycles,hadJourney='cycles' in d
+  d.cycles={...this.journey(),fuel,delivered}
+  if(this.city.money.post('Fuel',-due,'plaza'))return true
+  if(hadJourney)d.cycles=previous
+  else delete d.cycles
+  return false
+ }
+ private canRetryFuel(){
+  const r=this.resident
+  return this.leg===1&&this.fuel<=0&&r.title&&r.licensed&&r.inventory.keys
+ }
+ private addEmergencyFuel(){
+  const {amount,litres}=emergencyFuel
+  if(!this.payFuel(amount,litres,this.delivered))return false
+  this.fuel=litres
+  return true
+ }
+ private returnMotorcycle(){
+  const v=this.vehicles[1]
+  v.at.copy(bay(1));this.face(v,1,0);this.distance=this.segment=this.offset=this.speed=this.steering=this.lateral=0;this.offered=false
+  this.leg=1
+  if(this.fuel<=0&&this.resident.cents>=emergencyFuel.amount)this.addEmergencyFuel()
+ }
+ // A collision can stop horizontal movement before the bicycle lands.
+ get airborne(){return this.active===0&&this.bike.air}
+ // Travel has validated its own landing. Do not place the rider beside the vehicle.
+ releaseForTravel(){
+  if(!this.mounted)return true
+  if(this.airborne)return false
+  this.cancel()
+  if(this.active===0){if(!this.releaseSaddle(true))return false}
+  else this.returnMotorcycle()
+  this.dismount();this.save();return true
+ }
  recover(){
   this.cancel()
-  const i=this.active,v=this.vehicles[i]
-  if(!i){this.off(true);this.save();return}
-  v.at.copy(bay(i));this.face(v,i,0);this.distance=this.segment=this.offset=this.speed=this.steering=this.lateral=0;this.offered=false
-  if(i){this.leg=1;if(this.fuel<=0&&this.resident.cents>=16){this.fuel=.1;this.resident.cents-=16}}
-  this.sync();this.off();this.note=fixed('cycle.status.recovered');this.save()
+  if(this.active===0){this.off(true);this.save();return}
+  this.returnMotorcycle()
+  this.sync();this.off()
+  if(!this.mounted)this.note=fixed('cycle.status.recovered')
+  this.save()
  }
  // The former guide path is diagnostic only. No projection feeds steering.
  private locate(){
@@ -347,8 +418,12 @@ export class Cycles {
    const cost=(ml:number)=>Math.ceil(ml*.16-1e-8)
    const amount=Math.min(dt*500,2000-prev,(11.2-this.fuel)*1000,Math.floor((r.cents+cost(prev))/.16)-prev)
    if(amount>0){
-    this.delivered+=amount;this.fuel+=amount/1000
-    r.cents-=cost(this.delivered)-cost(prev)
+    const delivered=prev+amount,fuel=this.fuel+amount/1000,due=cost(delivered)-cost(prev)
+    if(!this.payFuel(due,fuel,delivered)){
+     this.nozzle=4;this.note=fixed('cycle.status.fuel-payment')
+     return false
+    }
+    this.delivered=delivered;this.fuel=fuel
    }
    if(amount<=0||this.delivered>=2000)this.nozzle=4
   }
@@ -434,7 +509,7 @@ export class Cycles {
   const waiting=this.root.getObjectByName('Waiting')!,model=this.root.getObjectByName('moto')!
   waiting.visible=!this.passenger
   const V=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
-  const at=bay(this.guest),x=at.x+(this.guest===1?1.15:1.35),z=at.y+(this.guest===1?-.65:.42)
+  const {at,x,z}=this.waitingGuest
   const t=this.transition>0?1-this.transition/.85:-this.transition/.85
   const smooth=(n:number)=>T.MathUtils.smoothstep(n,0,1)
   const lift=Math.sin(Math.PI*t),sit=smooth((t-.24)/.76)
@@ -504,6 +579,20 @@ export class Cycles {
   return this.enabled()&&!this.life.motion&&!this.life.seat&&!this.phys.riding&&this.near()===1&&
    this.resident.cents>=550000&&!this.resident.title&&Math.hypot(this.p.x-q.x,this.p.z-q.z)<.79
  }
+ private buyMotorcycle(){
+  const {city,resident:r}=this,keys=city.data.keys
+  const apply=()=>{
+   // The wallet mirrors the city keys alongside the pending inventory sale.
+   keys.push('plaza-motorcycle')
+   if(city.money){
+    if(!city.money.post('Motorcycle',-550000,'plaza')){keys.pop();return false}
+   }else r.cents-=550000
+   this.boughtAt=this.p.elapsed;r.title=r.inventory.keys=true
+   this.save()
+   return true
+  }
+  return city.cycleTransfer?city.cycleTransfer(apply):apply()
+ }
  // Solve a two-link limb in world coordinates using the student's own bone lengths.
  reach(side:string,arm:boolean,target:T.Vector3,pole:T.Vector3,actor=this.actor){
   const b=actor.bones,a=b[(arm?'Arm':'Thigh')+side],m=b[(arm?'Fore':'Shin')+side],end=b[(arm?'Hand':'Foot')+side]
@@ -539,11 +628,7 @@ export class Cycles {
    const palm=hand.localToWorld(new T.Vector3(0,-.09,0))
    if(!r.title&&t===1){
     if(this.canTakeKey()&&palm.distanceTo(q)<.045){
-     const apply=()=>{
-      this.boughtAt=this.p.elapsed;r.cents-=550000;r.title=r.inventory.keys=true;this.city.data.keys.push('plaza-motorcycle');this.save()
-      return true
-     }
-     if(!(this.city.cycleTransfer?this.city.cycleTransfer(apply):apply()))this.note=fixed('cycle.status.transfer')
+     if(!this.buyMotorcycle())this.note=fixed('cycle.status.transfer')
     }else this.note=fixed('cycle.status.closer')
     this.buying=0
    }
@@ -679,19 +764,24 @@ export class Cycles {
    this.passenger&&!this.speed&&(!this.distance||this.arrived)?fixed('cycle.action.unload'):
    i&&!this.distance&&this.guest===1&&this.leg===1?fixed(!this.met?'cycle.action.talk':this.hasHelmet?'cycle.action.invite':
     this.offered?'cycle.action.give':'cycle.action.offer'):!i||this.arrived?undefined:fixed('cycle.action.hold'):
-   need?i?fixed('cycle.action.decline'):undefined:!i?this.vehicles[0].at.distanceTo(bay(0))<=.25?fixed('cycle.action.return'):undefined:this.leg===2?
+   need?i?fixed('cycle.action.decline'):undefined:!i?this.vehicles[0].at.distanceTo(bay(0))<=.25?fixed('cycle.action.return'):undefined:
+   this.canRetryFuel()?ref('cycle.action.emergency-fuel',emergencyFuel):this.leg===2?
     [fixed('cycle.action.take'),fixed('cycle.action.insert'),ref('cycle.action.pump',{amount:160}),fixed('cycle.action.stop'),fixed('cycle.action.replace')][this.nozzle]:undefined
   this.hold=other?.key==='cycle.action.hold'
-  const id=JSON.stringify([revision(),innerWidth,innerHeight,this.note,label,other,r.cents,i?this.fuel.toFixed(2):Math.floor(this.charge)])
+  const airborne=this.airborne
+  const id=JSON.stringify([revision(),innerWidth,innerHeight,airborne,this.note,label,other,r.cents,i?this.fuel.toFixed(2):Math.floor(this.charge)])
   if(id===this.lastPanel)return
   this.lastPanel=id
+  this.panel.disabled=airborne
   this.extra.hidden=!other;this.extra.style.display=other?'block':'none'
   this.panel.style.maxWidth=innerWidth<760?'90vw':'48vw'
   const belowTitle=(document.getElementById('place')?.getBoundingClientRect().bottom??0)+12
   this.panel.style.top=innerWidth<760?'min(230px, 29vh)':Math.max(86,belowTitle)+'px'
   this.panel.style.whiteSpace='pre-wrap'
   const values={action:literal(phrase(label)),amount:r.cents}
-  const control=phrase(i?ref('cycle.panel.motor',{...values,fuel:this.fuel}):ref('cycle.panel.bike',{...values,charge:Math.floor(this.charge)/100}))
+  const charge=Math.floor(this.charge)/100
+  const control=phrase(airborne?ref('cycle.panel.airborne',{amount:r.cents,charge}):
+   i?ref('cycle.panel.motor',{...values,fuel:this.fuel}):ref('cycle.panel.bike',{...values,charge}))
   this.panel.textContent=this.note?phrase(ref('cycle.panel.status',{note:literal(phrase(this.note)),control:literal(control)})):control
   this.extra.style.top=(this.panel.offsetTop+this.panel.offsetHeight+8)+'px'
   this.extra.textContent=!other?'':this.hold?phrase(other):phrase(ref('cycle.panel.secondary',{action:literal(phrase(other))}))

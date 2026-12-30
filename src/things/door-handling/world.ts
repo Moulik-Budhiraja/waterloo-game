@@ -397,8 +397,9 @@ export class DoorWorld {
     this.residents.prepare()
     this.poseVisitors?.(seconds)
     if(back){
-      const left=back.until-(p.elapsed-seconds)
-      if(left<1e-9||this.ctx.avatar.body?.controlled)this.retreat=undefined
+      const left=back.until-(p.elapsed-seconds),{input}=this.ctx.controls
+      // Once the walker takes over, the old retreat target is no longer valid.
+      if(left<1e-9||input.forward||input.right||!p.grounded||this.ctx.avatar.body?.controlled)this.retreat=undefined
       else assist(this.ctx,back.leaf,back.choice,Math.min(seconds,left),true,back.to)
     }
     if(!a||a.recovery!==undefined)return
@@ -688,6 +689,7 @@ export class DoorWorld {
     if(!a)return
     if(a.recovery!==undefined){
       if(t+1e-9<a.recovery)return
+      if(this.retreat?.leaf===a.leaf)this.retreat=undefined
       this.attempt=undefined
       if(!a.handle.signal.aborted)a.handle.report('finish')
       this.activity.finish(a.token)

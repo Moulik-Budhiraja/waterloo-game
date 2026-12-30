@@ -6,6 +6,8 @@ import {Physics,Walker} from '../src/physics.ts'
 import {Chase} from '../src/camera.ts'
 import {Life} from '../src/life.ts'
 import {storeys} from '../src/levels.ts'
+import {liftCallAvailable} from '../src/room.ts'
+import {calls} from '../src/things/reach-and-press/surfaces.ts'
 import {physicsCores} from '../src/eng-physics-stairs.ts'
 import {where,phys,plan,labels,site} from './world.mjs'
 import {approaches,actions} from './activity.mjs'
@@ -111,6 +113,18 @@ test('Stairs in the main hall and annex, two triple flights and the rooftop walk
     assert.equal(point.label,title)
     p.elapsed+=2
   }
+})
+
+test('Museum call buttons include the higher Physics landing above EIT 3',()=>{
+  function buttons(r){
+    const lift=r.elevators.find(l=>l.peer),points=calls.get(lift)
+    return points.map((_,i)=>liftCallAvailable(r,lift,i,points.length))
+  }
+  const eit=where('EIT'),top=floor(eit,3)
+  assert.ok(room(3).y>top.y)
+  assert.deepEqual(buttons(top),[true,true,true,true],'down and up at both panels')
+  assert.deepEqual(buttons(floor(eit,0)),[false,true],'basement only calls up')
+  assert.deepEqual(buttons(room(3)),[true],'single Physics button remains available')
 })
 
 test('The museum car serves seven landings and the three staggered public routes meet Physics',()=>{

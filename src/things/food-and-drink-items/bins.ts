@@ -13,7 +13,7 @@ export function bins(ctx:Context,journal:Journal){
  const resolver=ctx.get<ReturnType<typeof createResolver>>('interaction-arbitration')
  const inventory=ctx.get<Inventory>('inventory-and-ownership')
  const {city,player:p,rooms}=ctx
- const m=new Matrix4(),aim=new Vector3()
+ const m=new Matrix4(),aim=new Vector3(),capacity=12
  ctx.onCleanup(resolver.register(adapter('food-bin',()=>{
   const room=rooms.active
   if(!room||city.exchange||city.life.motion||city.life.seat||city.out||city.open||city.drive.car||city.state.data.custody||
@@ -34,10 +34,11 @@ export function bins(ctx:Context,journal:Journal){
    if(Math.hypot(v.def.size[0],v.def.size[2])/2000+.004>radius||
     Math.hypot(aim.x-p.x,aim.y-p.y-1.374,aim.z-p.z)>1.2)continue
    const anchor=JSON.stringify(['food-bin',room.l.b.id,room.level,n])
+   if(inventory.at(anchor).length>=capacity)continue
    const base={x:aim.x,y:room.y,z:aim.z}
    const label=(item.left?'Discard ':'Discard empty ')+recipe(item.key).name
    offers.push(action(anchor,'dispose',label,135,
-    ()=>rooms.active===room&&!city.exchange&&!city.life.motion&&journal.deposit(item.id,v.revision,anchor,12,()=>{
+    ()=>rooms.active===room&&!city.exchange&&!city.life.motion&&journal.deposit(item.id,v.revision,anchor,capacity,()=>{
      if(!data.item||!city.life.product)return false
      delete data.item
      city.life.product=undefined;city.life.portions=city.life.hotLines=0

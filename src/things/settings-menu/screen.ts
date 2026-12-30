@@ -2,7 +2,7 @@ import {mapSettings,placeOpener,sections,validId,type Option,type Registry,type 
 import type {Context} from '../feature-modules/index.ts'
 import type {SaveState} from '../save-state/service.ts'
 import {ref,type TextService,type StaticKey} from '../localized-text-system/index.ts'
-import type {Ui} from '../ui-framework/index.ts'
+import {tabIndex,type Ui} from '../ui-framework/index.ts'
 import {make,nodeId,row,type Row} from './rows.ts'
 import {sample} from './sample.ts'
 import {displays,hintSample,worldWindow,type Display} from './display.ts'
@@ -161,8 +161,9 @@ export function screen(ctx:Context,ui:Ui,text:TextService,saves:SaveState,option
   // The world window comes with its host, and stands in the section that asks for it.
   function picture(){
     const from=extra.display()
+    world?.forget()
     world?.node.remove()
-    world=from&&worldWindow(from)
+    world=from&&worldWindow(from,ctx.gfx.finishes)
   }
   const keeper=(o:Option)=>o.source?.record??ctx.id
   const records=(list:readonly Option[])=>new Set(list.filter(o=>o.source||o.apply).map(keeper))
@@ -408,7 +409,7 @@ export function screen(ctx:Context,ui:Ui,text:TextService,saves:SaveState,option
       const stops=[...page.querySelectorAll<HTMLElement>('button,input,a[href],[tabindex]')]
         .filter(n=>n.tabIndex>=0&&!n.matches(':disabled')&&n.getClientRects().length)
       const at=stops.indexOf(document.activeElement as HTMLElement)
-      stops[(at+(name==='next'?1:-1)+stops.length)%stops.length]?.focus()
+      stops[tabIndex(at,stops.length,name==='previous')]?.focus()
     }else if(name==='accept'){
       const n=document.activeElement
       if(n instanceof HTMLButtonElement&&page.contains(n))n.click()

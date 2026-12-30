@@ -82,9 +82,9 @@ export function inspection(ctx:Context,definitions:()=>ReturnType<typeof registe
           roughness:name==='plate'||name==='saucer'?.24:part==='pad'&&family==='plastics'?.32:part==='wood'&&variant==='quick'?.42:undefined},materials!)
         // A shell has several perpendicular faces. Its authored UVs carry
         // metres in each face plane, including the end cuts and returns.
-        const compile=material.onBeforeCompile
+        const compile=material.onBeforeCompile,cache=material.customProgramCacheKey
         const scale=part==='wood'||name==='tumbler'?.5:.25
-        material.customProgramCacheKey=()=> 'restaurant-seating-metric-'+scale
+        material.customProgramCacheKey=()=>cache.call(material)+'-restaurant-seating-metric-'+scale
         material.onBeforeCompile=(shader:T.WebGLProgramParametersWithUniforms,renderer:T.WebGLRenderer)=>{
           compile.call(material,shader,renderer)
           shader.vertexShader=shader.vertexShader.replace(/mlRest=vec3\(dot\(coord[^;]+;/,

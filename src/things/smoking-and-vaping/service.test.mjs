@@ -128,3 +128,34 @@ test('navigation can prefer a longer straight line and skip an unreachable retur
   assert.deepEqual(receipt.point,[4008.5,3000])
   f.dispose()
 })
+
+for(const [change,reason] of [['conversation','busy'],['counter','busy'],['replacement','stale'],['clock','deadline'],['longer walk','deadline']])
+test('recheck a pending break before departure ('+change+')',async t=>{
+ const f=fixture(),q=f.input('a',21),events=[]
+ t.after(()=>f.dispose())
+ f.service.subscribe(q.actor,e=>events.push(e.marker))
+ const nav=f.ctx.get('navigation'),plan=nav.plan
+ let ready,resolve,signal
+ const planning=new Promise(r=>ready=r)
+ nav.plan=(request,stop)=>{
+  signal=stop
+  const h=plan(request,stop)
+  h.result=new Promise(r=>resolve=r)
+  ready()
+  return h
+ }
+ const pending=f.service.request(q)
+ await planning
+ if(change==='conversation')f.ctx.people.hold=q.source
+ if(change==='counter')f.selected[0].action='counter'
+ if(change==='replacement')f.selected[0].actor.person={id:q.actor,body:{}}
+ if(change==='clock')f.ctx.get('game-clock').now=()=>({instant:q.end-185000})
+ resolve({seconds:change==='longer walk'?421:7})
+ const receipt=await pending
+ assert.equal(receipt.busy,false)
+ assert.equal(receipt.reason,reason)
+ assert.equal(signal.aborted,true)
+ assert.equal(f.ledger.windows[receipt.token].started,null)
+ assert.deepEqual(events,[])
+ assert.equal(f.guidance.size,0)
+})

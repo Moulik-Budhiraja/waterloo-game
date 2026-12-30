@@ -40,3 +40,40 @@ test('published district parents match the municipal landmark ledger',async()=>{
    assert.deepEqual(rows.map(a=>[a.host,a.v]),[['relation/2062153',36]])
  }
 })
+
+test('districts check only their four schedules and refresh once per change batch',async t=>{
+ const {readFile}=await import('node:fs/promises')
+ const {isolated}=await import('../landmark-register/world.mjs')
+ const {default:thing}=await import('../../../src/things/kitchener-heritage-districts/thing.ts')
+ const read=async name=>JSON.parse(await readFile(new URL('../../../public/assets/things/landmark-register/'+name+'.json',import.meta.url)))
+ const catalogue=await read((await read('placements/sites/manifest')).revision)
+ const clock=Date.UTC(2026,11,19,17)
+ const world=isolated({},{clock,catalogue,storage:{getItem:()=>null,setItem(){}},batch:{people:[],households:[],fleet:[],edges:[]}})
+ const {reader,time}=world,cleanup=[]
+ const stop=()=>cleanup.splice(0).reverse().forEach(fn=>fn())
+ t.after(()=>{stop();world.stop();delete globalThis.location})
+ globalThis.location=new URL('https://example.test/')
+ t.mock.method(globalThis,'fetch',async url=>new Response(await file(url.split('/').at(-1))))
+ const forItem=t.mock.fn(reader.forItem),between=t.mock.method(time,'between')
+ const {service}=thing.setup({get:()=>({...reader,forItem}),signal:new AbortController().signal,onCleanup:fn=>cleanup.push(fn)})
+ await service.ready()
+ assert.equal(forItem.mock.callCount(),1)
+ time.step(60)
+ assert.equal(between.mock.callCount(),4)
+ assert.equal(forItem.mock.callCount(),1)
+ const districts=reader.forItem(thing.id).map(p=>p.id)
+ const end=clock+180000
+ for(const [i,place] of ['waterloo-public-library-main',...districts].entries()){
+   assert.equal(reader.change(place,1,i,{kind:'close',reason:'inspection',place,end}).status,'committed')
+   assert.equal(forItem.mock.callCount(),1+i)
+ }
+ for(const id of districts)assert.equal(reader.availability(id,'grounds').open,false)
+ assert.equal(time.skip({owner:'qa',id:'1',reason:'test',durationMs:180000}).status,'complete')
+ for(const id of districts)assert.equal(reader.availability(id,'grounds').open,true)
+ assert.equal(forItem.mock.callCount(),6)
+ stop()
+ between.mock.resetCalls()
+ time.step(60)
+ assert.equal(between.mock.callCount(),0)
+ assert.equal(forItem.mock.callCount(),6)
+})

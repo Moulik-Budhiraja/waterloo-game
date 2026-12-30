@@ -42,7 +42,7 @@ export function fitting(url:string,immediate=false){
       for(const room of owned.keys())detach(room)
       if(model)release(model)
     }
-    function listen(group:T.Object3D,add:()=>void,remove:()=>void){
+    function listen(group:T.Object3D,add:()=>void,remove:(event:T.Object3DEventMap['childremoved'])=>void){
       group.addEventListener('childadded',add)
       group.addEventListener('childremoved',remove)
       observers.set(group,()=>{
@@ -61,9 +61,15 @@ export function fitting(url:string,immediate=false){
         }
       }
       function observe(group:T.Object3D){
+        const checked=new Set<T.Object3D>()
+        let queued=false
         const scan=()=>{
+          queued=false
           if(!current()||!observers.has(group))return
-          for(const room of group.children){
+          // Three appends children, so the rooms already checked form a prefix after removals.
+          for(let i=checked.size;i<group.children.length;i++){
+            const room=group.children[i]
+            checked.add(room)
             if(owned.has(room))continue
             attach(room,(parent,clone)=>{
               const roots=owned.get(room)??[]
@@ -73,8 +79,16 @@ export function fitting(url:string,immediate=false){
             })
           }
         }
-        // Three reuses its addition event. Let sibling listeners finish first.
-        listen(group,immediate?scan:()=>queueMicrotask(scan),prune)
+        // Let sibling listeners finish adding mounts. Nested events can clear Three's reused child field.
+        listen(group,immediate?scan:()=>{
+          if(queued)return
+          queued=true
+          queueMicrotask(scan)
+        },({child})=>{
+          if(child)checked.delete(child)
+          else for(const room of checked)if(room.parent!==group)checked.delete(room)
+          prune()
+        })
         scan()
       }
       if(rooms)observe(rooms)

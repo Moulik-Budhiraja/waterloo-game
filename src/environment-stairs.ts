@@ -128,10 +128,13 @@ function atriumStairs(r:Room){
 }
 export function environmentStairs(r:Room,key:Environment){
   for(const c of cores[key])folded(r,key,c)
-  if(key==='EV1')r.elevator(-4.303,2.473,0,false,[1,2,3],'Environment 1',.355,.435)
+  if(key==='EV1')r.elevator(-4.303,2.473,0,false,[1,2,3],'Environment 1',.355,.435,{x:.702})
   if(key==='EV2')bent(r)
   if(key==='EV3'){
-    r.elevator(-.719,-30.786,0,true,[1,2,3,4],'Environment 3',r.level===1?.498:.694)
+    // Bring the doors past the upper gallery cladding and its left return.
+    // Keep the call and arrival point in the same place on the walkway.
+    const reveal=r.level===2?.3:0
+    r.elevator(-.719,-30.786+reveal,0,true,[1,2,3,4],'Environment 3',r.level===1?.498:.694-reveal)
     atriumStairs(r)
   }
 }

@@ -66,10 +66,12 @@ export function partChange(a:Part,b:Part):PartChange{
   return {target:a.key,before,after,crossed:i<=j?bands.slice(i+1,j+1):bands.slice(j,i).reverse(),
     broken:!!a.cp&&!b.cp,restored:!a.cp&&!!b.cp}
 }
+export function matchesPart(p:Part,def:PartRegistration){
+  return Object.entries(partRegistration(def)).every(([k,v])=>p[k as keyof Part]===v)
+}
 export function validPart(p:Part){
   const {job:j,repair:r,last:l}=p
-  const def=partRegistration(p)
-  return Object.entries(def).every(([k,v])=>p[k as keyof Part]===v)&&count(p.revision)&&count(p.cp,100)&&
+  return matchesPart(p,p)&&count(p.revision)&&count(p.cp,100)&&
     typeof p.char==='boolean'&&(!p.char||combustible(p.profile)&&p.cp<100&&!!p.losses.fire)&&
     !!p.losses&&typeof p.losses==='object'&&!Array.isArray(p.losses)&&
     Object.entries(p.losses).every(([k,v])=>causes.includes(k)&&count(v)&&v>0)&&

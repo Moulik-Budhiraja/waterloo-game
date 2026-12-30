@@ -109,7 +109,7 @@ export function shiftPage(city:CityState,c:Workplace){
     s.paid=0
     advance(660)
   }
-  function vacancy(){
+  function vacancy(s:Roster){
     const jas=c.people.find(r=>r.id==='p0054')
     if(!jas?.shift||jas.shift[0]!==840||jas.shift[1]<1320){
       reply(s,fixed('shifts.response.no-opening-today'))
@@ -120,15 +120,25 @@ export function shiftPage(city:CityState,c:Workplace){
     s.phase='vacancy'
     reply(s,ref('shifts.response.call-out',{name:verbatim(jas.name)}))
   }
-  function pay(field:Reference,end:number,rate:number){
-    const task=english(field)
-    const minutes=end-s.minute,cents=minutes*rate
-    if(city.money&&!city.money.post(task,cents,'Aunty’s Kitchen','roster/'+s.day+'/'+s.receipts.length))return
-    s.receipts.push({day:s.day,task,minutes,cents})
-    advance(end)
-    if(!city.money)d.cash=Math.round((d.cash*100+cents))/100
+  function pay(field:Reference,end:number,rate:number,complete:(next:Roster,minutes:number)=>void){
+    const task=english(field),minutes=end-s.minute,cents=minutes*rate
+    const receipt={day:s.day,task,minutes,cents}
+    const next={...s,minute:end,receipts:[...s.receipts,receipt]}
+    reply(next,ref('shifts.response.task-earned-amount',{task:verbatim(task),amount:cents}))
+    complete(next,minutes)
+    if(city.money){
+      // The wallet mirrors the completed roster synchronously, before the city save.
+      d.employment=next
+      try{
+        if(!city.money.post(task,cents,'Aunty’s Kitchen','roster/'+s.day+'/'+s.receipts.length)){
+          reply(s,fixed('shifts.response.wages-refused'))
+          return
+        }
+      }finally{d.employment=s}
+    }else d.cash=Math.round((d.cash*100+cents))/100
+    s.receipts.push(receipt)
+    Object.assign(s,next,{receipts:s.receipts})
     remember(d,task+'  +$'+(cents/100).toFixed(2),field,cents,true)
-    reply(s,ref('shifts.response.task-earned-amount',{task:verbatim(task),amount:cents}))
   }
   const atTill=(label:Reference,run:()=>void)=>add(label,()=>{
     if(c.busy||d.work||d.item||d.custody){reply(s,fixed('shifts.response.finish-other-duties-and-free-your-hands-first'));return}
@@ -161,8 +171,9 @@ export function shiftPage(city:CityState,c:Workplace){
       if(s.minute<660)add(fixed('shifts.button.wait-until-11-00'),()=>advance(660))
       else if(s.minute+(3-s.modules)*60>840)add(fixed('shifts.button.wait-for-next-class'),()=>nextDay())
       else atTill(fixed('shifts.button.attend-lesson'),()=>{
-        pay(lessons[s.modules++],s.minute+60,30)
-        if(s.modules===3)vacancy()
+        pay(lessons[s.modules],s.minute+60,30,next=>{
+          if(++next.modules===3)vacancy(next)
+        })
       })
       break
     case 'vacancy':
@@ -199,15 +210,16 @@ export function shiftPage(city:CityState,c:Workplace){
       else if(s.served)atTill(s.meal?fixed('shifts.button.work-until-22-00'):fixed('shifts.button.work-until-18-00'),()=>{
         const end=s.meal?1320:1080
         if(s.minute>=end)return
-        s.served=false
-        s.paid+=end-s.minute
-        pay(fixed('shifts.wage.biryani-till'),end,s.rate)
-        if(end===1320){
-          s.phase='finished'
-          s.misses=0
-          if(!s.late&&s.meal&&s.paid===450)s.reliable++
-          reply(s,ref('shifts.response.shift-complete-count-3-on-time',{count:s.reliable}),true)
-        }
+        pay(fixed('shifts.wage.biryani-till'),end,s.rate,(next,minutes)=>{
+          next.served=false
+          next.paid+=minutes
+          if(end===1320){
+            next.phase='finished'
+            next.misses=0
+            if(!next.late&&next.meal&&next.paid===450)next.reliable++
+            reply(next,ref('shifts.response.shift-complete-count-3-on-time',{count:next.reliable}),true)
+          }
+        })
       })
       else if(!s.ticket){
         screen.push(fixed('shifts.screen.check-the-customer-s-order-at-the-register'))
@@ -243,7 +255,7 @@ export function shiftPage(city:CityState,c:Workplace){
     case 'finished':
       if(!s.lead&&s.reliable>=3)add(fixed('shifts.button.accept-lead-position'),
         ()=>{s.lead=true;reply(s,fixed('shifts.response.future-shifts-pay-21-per-hour'))})
-      add(fixed('shifts.button.check-tomorrow-s-roster'),()=>{nextDay();vacancy()})
+      add(fixed('shifts.button.check-tomorrow-s-roster'),()=>{nextDay();vacancy(s)})
   }
   const date=new Date(s.day*86400000).toISOString().slice(0,10)
   const heading=ref('shifts.panel.heading',{day:literal(date),time:s.minute%1440})

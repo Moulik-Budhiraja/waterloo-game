@@ -105,7 +105,6 @@ import {groundQA} from './things/ground-surfaces/thing.ts'
 import {practiceTable} from './porter-practice.ts'
 import {dressStudent} from './eng-hoodie.ts'
 import {tryFrames} from './optical-frames.ts'
-import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {Exchange,staffed} from './renison-exchange.ts'
 import {renison} from './west-renison-plan.ts'
 import {worlds as residentWorlds} from './things/resident-model/bodies.ts'
@@ -114,7 +113,7 @@ import {picnicView} from './picnic-view.ts'
 import {onDuty} from './terminal-plan.ts'
 import {Learning} from './learning.ts'
 import {shift as busShift} from './shift.ts'
-import {start as newDuty,signOn,clock,duty} from './duty.ts'
+import {start as newDuty,saveSignOn,clock,duty} from './duty.ts'
 import {stops} from './fleet.ts'
 import {installFleet} from './fleet-world.ts'
 import {Shift} from './ion.ts'
@@ -180,10 +179,12 @@ import {getModels,humans,Person} from './people.ts'
 import {reflectedPeople,streetReaders} from './vehicle-reflections.ts'
 import {Terrain} from './terrain.ts'
 import {Interiors} from './interiors.ts'
+import {liftCallAvailable} from './room.ts'
 import {Architecture} from './buildings.ts'
 import {Woods} from './trees.ts'
 import type {Campus} from './data.ts'
 import {PetWalk} from './pet-walk.ts'
+import {leadBlocksTravel} from './care.ts'
 import {clamp,wrap} from './geo.ts'
 
 async function asset(path:string) {
@@ -221,9 +222,9 @@ async function start(){
   const gfx=new Graphics()
   materialGraphics.set(gfx,{renderer})
   const origin=startTarget(places[0],onDuty)
-  const [session,models,vehicles,returnAsset]=await Promise.all([
+  const [session,models,vehicles]=await Promise.all([
     bootstrap(origin),
-    getModels(),motorModels(),new GLTFLoader().loadAsync(URL_BASE+'exchange.glb'),gfx.load(renderer),loadFountain(),loadLounge(),document.fonts.load('700 44px "Barlow Condensed"'),document.fonts.load('700 15px Inter')
+    getModels(),motorModels(),gfx.load(renderer),loadFountain(),loadLounge(),document.fonts.load('700 44px "Barlow Condensed"'),document.fonts.load('700 15px Inter')
   ])
   status.textContent=copy('shell.boot.trees')
   const data:Campus=session.campus
@@ -262,7 +263,7 @@ async function start(){
   depthBatch(renderer,scene,camera,gfx.walls,[arch.group,site.group])
   doorBanks(renderer,scene,camera,arch)
   const masks=reflectionMasks(renderer,terrain,motors.sky)
-  canvas.addEventListener('webglcontextrestored',()=>{motors.moved=true})
+  canvas.addEventListener('webglcontextrestored',motors.invalidateReflection)
   const silver=silverMirror(plan,camera,mobile,motors.sky.renderTarget.texture,gfx.time,gfx.air)
   if(silver){scene.add(silver);lake(gfx,silver)}
   addPorcellino(site,models.statue,motors.sky.renderTarget.texture)
@@ -291,7 +292,7 @@ async function start(){
   const sound=new Sound(el<HTMLButtonElement>('audio'),data)
   sound.architecture=arch
   const trail=new TrailHost(scene,crowd,phys,sound)
-  const hud=new Hud(data,travel,toggle,()=>!!controls.activity?.can('menuChoice',{owner:'map'}).allowed,session.mapBlocks)
+  const hud=new Hud(data,travel,toggle,()=>!!controls.activity?.can('menuChoice',{owner:'map'}).allowed,session.mapBlocks,mobile)
   if(session.mapBlocks)mapWalls(plan,session.mapBlocks)
   session.mapBlocks=undefined
   const skyView=createView(waterloo,p,(c,observer)=>atmosphere.set(c,p.elapsed,observer))
@@ -314,7 +315,7 @@ async function start(){
   })
   const guest=new Person(models.street[0]).owner('player','dish'),server=new Person(models.street[5],3).resident(['dish','server',undefined,'kitchen'])
   guest.ambient.value=server.ambient.value=1
-  const dishDrop=new Exchange(returnAsset.scene,guest,server,life.returns)
+  const dishDrop=Exchange.nearby(rooms,guest,server,life.returns)
   life.takeawayOpen=()=>{
     const t=waterloo.value
     return t.year===2026&&t.month===12&&staffed(t.day,t.minute)
@@ -328,7 +329,7 @@ async function start(){
   }
   function available(){
     const r=rooms.active
-    if(!r||dishDrop.root.parent!==r.group||!p.grounded||!controls.activity?.can('use',{owner:'return',hands:2}).allowed||
+    if(!r||!dishDrop.ready||dishDrop.root.parent!==r.group||!p.grounded||!controls.activity?.can('use',{owner:'return',hands:2}).allowed||
       city.otherDuty()||life.seat||pets.s.phase!=='idle'||life.returns.item!=='renison-empty'||!life.takeawayOpen())return false
     const [x,z]=r.toRoom([p.x,p.z])
     const [u,v]=r.world(-17.45,13.43)
@@ -359,6 +360,7 @@ async function start(){
   city.map=weather=>{toggle();if(weather)el('conditions').click()}
   pets.permitted=()=>!!controls.activity?.can('use',{owner:'pets'}).allowed
   pets.city=city.state
+  pets.notify=text=>city.notify(text)
   const fleet=await installFleet(site,motors,p,models.street[1],city.state,
     (x,y,z)=>Math.hypot(p.x-x,p.z-z)<55&&
       (p.x-x)*Math.sin(chase.yaw)+(p.z-z)*Math.cos(chase.yaw)>.5*Math.hypot(p.x-x,p.z-z)&&
@@ -377,6 +379,7 @@ async function start(){
     mesh=>prepareReflection(city,mesh,lens))
   const readsStreet=streetReaders(models.statue,silver)
   let localStreet=false,deferredStreet=false
+  cycles.station=response
   cycles.feedback=(...args)=>hud.feedback?.(...args)
   city.workDay=localDay
   city.setMinute=minute=>waterloo.set({...waterloo.choice,minute})
@@ -432,7 +435,7 @@ async function start(){
       account.picnic?.bag?{owner:'picnic',id:'picnic',kind:'picnic',hands:1}:city.referenceHands?.())
     reconcile(a,support,support?.seat??life.bench?.key??(chair?[chair.x,chair.y,chair.z].join('/'):undefined),hands,{
       duty:!!run,shift:day.owner==='driver',receipt:!!account.custody,down:city.out,injured:city.out,
-      moving:!!(city.passage?.passengerSpeed||drive.speed||cycles.speed||train?.state.speed||fleet.moving||run),household:homes.busy||homes.carrying,
+      moving:!!(city.passage?.passengerSpeed||drive.speed||cycles.speed||cycles.airborne||train?.state.speed||fleet.moving||run),household:homes.busy||homes.carrying,
       working:!!account.work,wanted:response.active?.state==='follow',sliding:!!chair?.slide,equipped:!!life.product
     },detained()?'detained':'free')
     const use=dishDrop.playing?'return':homes.busy?'books':cabins.pulling?'door':
@@ -464,9 +467,10 @@ async function start(){
         paintDesk()
         return
       }
-      signOn(day,account.keys)
-      account.busDuty=day
-      city.state.save()
+      if(!saveSignOn(day,city.state)){
+        city.notify(words('main.notice.bus-duty-save-failed'))
+        return
+      }
       const url=new URL(location.href)
       url.searchParams.set('shift','1')
       location.assign(url)
@@ -603,6 +607,7 @@ async function start(){
     }):[],
     vehicle:()=>{
       if(cycles.enabled()&&cycles.near()===0){
+        if(cycles.airborne)return []
         const riding=cycles.mounted,brake=cycles.speed>.55
         const verb=riding?brake?'brake':'dismount':!cycles.resident.lease?'rent':cycles.helmet?'mount':'helmet'
         const label=verb==='rent'?ref('cycle.action.rent',{amount:100,rate:35}):fixed(verb==='brake'?'cycle.action.brake':verb==='dismount'?'cycle.action.dismount':verb==='mount'?'cycle.action.mount':'cycle.action.helmet')
@@ -643,7 +648,7 @@ async function start(){
         {intent:'openMenu',context:{owner:'lift'},space:space({x:l.x,y:rooms.active!.y,z:l.z},1.82,.79,1.18)})]
       return points.flatMap((point,i)=>{
         const part=reachParts.get(point)
-        if(!part||points.length>1&&!l.stops.some(n=>i%2?n>rooms.active!.level:n<rooms.active!.level))return []
+        if(!part||!liftCallAvailable(rooms.active!,l,i,points.length))return []
         part.guard=()=>!!rooms.liftAt(p,l)&&rooms.active===part.room
         part.panel=open
         const key=id+'/'+i
@@ -1052,7 +1057,7 @@ async function start(){
       if(dishDrop.playing)release()
       dishDrop.root.removeFromParent()
     }
-    if(life.returns.item==='meal'&&!city.state.data.item)life.returns.item='renison-token'
+    if(!city.state.data.item)life.emptyMeal()
     repairs.tick(snap||run?0:dt)
     door?.prepare(snap?0:dt,chase.yaw)
     rooms.animate(snap?0:dt,p)
@@ -1262,7 +1267,7 @@ async function start(){
     motors.reflect(renderer,scene,gfx.air,draw=>{
       prepareReflection(city,scene,lens)
       masks.capture(eye,draw,!(travelling&&deferredStreet))
-    },reflections)
+    },reflections,gfx.finishes)
     deferredStreet=false
   }
   async function go(x:number,z:number,yaw:number,pitch=.18,pin=false,token?:string){
@@ -1270,7 +1275,7 @@ async function start(){
     if(city.passage?.active||![x,z,yaw,pitch].every(Number.isFinite))return false
     if(!a||a.read().action?.kind==='travel'&&a.read().action?.token!==token)return false
     const valid=()=>a===controls.activity&&(!token||a.read().action?.token===token)
-    if(life.product&&city.state.property&&!city.state.property.storage())return false
+    if(life.product&&city.state.property&&!city.state.property.canStowFood())return false
     if(pin&&!await session.preview({x,z},()=>landing(phys,x,z)?.offset===0))return false
     if(!valid())return false
     const pet=pets.s.phase==='pending'||pets.s.phase==='finishing'||pets.s.release
@@ -1287,23 +1292,24 @@ async function start(){
     const movement=controllers.get(p)
     const validate=(token||!qa)&&movement
     const arrival=validate&&!city.passage?.rejectArrival()?movement.arrivalY(x,z):undefined
-    if(validate&&arrival===undefined){
+    async function restoreOrigin(){
       await session.move(p,'restore')
       if(valid())await terrain.loadStart(p.x,p.z,410)
       return false
     }
-    if(a!==controls.activity||token&&!a.commit(token,{world:!pin||landing(phys,x,z)?.offset===0}))return false
+    if(validate&&arrival===undefined)return restoreOrigin()
+    if(a!==controls.activity||token&&!a.commit(token,{world:!pin||landing(phys,x,z)?.offset===0}))return valid()?restoreOrigin():false
+    if(cycles.mounted&&!cycles.releaseForTravel())return restoreOrigin()
     if(city.message==='Travel unavailable. Try again.')city.until=0
     if(city.state.data.picnic)city.state.data.picnic.train=-1
     if(response.active?.state==='follow')response.change(response.active,'search')
-    if(cycles.mounted)cycles.recover()
     cabins.cancel(city)
     pets.leave()
     city.close()
     city.passage?.releaseForTravel()
     if(drive.car)city.leave(true)
     release()
-    if(life.product&&city.state.property&&!city.state.property.equip(false))return false
+    if(life.product&&city.state.property&&!city.state.property.equip(false))return restoreOrigin()
     life.reset()
     rooms.reset()
     controls.clear()
@@ -1339,9 +1345,20 @@ async function start(){
     const a=controls.activity
     if(!a)return
     const initial=!document.body.classList.contains('ready')
+    if(!initial&&leadBlocksTravel(pets.s)){
+      if(paused)toggle()
+      city.notify(words('main.notice.return-lead-before-travel'))
+      return
+    }
     const kind=a.read().hands?.kind
     const token=initial?undefined:a.begin('travel',{owner:'map',target:q.x+'/'+q.z,keep:kind==='satchel'||kind==='prop'?'keep':kind==='food'?'stow':undefined})
     if(!initial&&!token)return
+    if(token&&life.product&&city.state.property&&!city.state.property.canStowFood()){
+      a.cancel(token,'refused')
+      if(paused)toggle()
+      city.notify(words('main.notice.stow-food-before-travel'))
+      return
+    }
     journey=token
     const flight=new AbortController()
     const current=()=>a===controls.activity&&journey===token&&(!token||a.read().action?.token===token)
@@ -1511,9 +1528,10 @@ async function start(){
   try{
     const [,modelsAt,lampsAt]=await Promise.all([initial,installTerminalModels(scene,site.stopFaces,site.coachGroup),installLamps(scene,gfx.walls,site.lamps),site.parking.load(),site.furniture.load().then(model=>site.southTables.adopt(model)),site.waste.load(),site.edgeStones.load(),site.patioPosts.load(),site.couttsSteps.load(),site.artsSteps.load(),site.surrounds.load(),site.cage.load(),host.start().then(async()=>{
       if(qa&&new URLSearchParams(location.search).has('legacyCheckouts'))return
-      try{await checkoutCase.prepare()}catch(error){console.warn('Using authored registers',error)}
+      try{await checkoutCase.start(rooms)}catch(error){console.warn('Using authored registers',error)}
     })])
     terminalModels=(x,z)=>{modelsAt(x,z);lampsAt(x,z)}
+    if(pets.restoreGroceries())pets.save()
     bridge(city)?.ready()
     status.textContent=copy('shell.boot.opening')
     if(!run)response.restore()

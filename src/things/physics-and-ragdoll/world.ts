@@ -192,7 +192,9 @@ export function liveWorld(ctx:Pick<Context,'physics'|'ground'|'plan'|'rooms'|'so
     }
     let layer='',height=0
     function barrier(line:Barrier){
-      if(seen?.has(line)||physics.bodies?.cars?.proxy(line,moving))return
+      // A retired vehicle door remains in the transient grid until the next
+      // frame. Match Bounds.blocked while the walker checks the landing.
+      if(layer==='vehicles'&&line.breached||seen?.has(line)||physics.bodies?.cars?.proxy(line,moving))return
       seen??=new Set()
       seen.add(line)
       span(layer,line,line.r,height)

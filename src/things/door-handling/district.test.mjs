@@ -194,3 +194,55 @@ test('a staged storefront takes both leaves together, re-reads the latest revisi
   assert.equal(bindings,0);assert.equal(leases,0)
   f.close()
 })
+
+test('a fresh approach opens a partly retracted sliding pair after the entrance unloads',()=>{
+  const f=fixture({width:3.4,sliding:true})
+  try{
+    f.enter()
+    f.ctx.player.z=1.7;f.run(12)
+    assert(Math.abs(f.panel.open-.125)<1e-8)
+    f.world.district.clear()
+    f.ctx.player.z=2.1;f.enter()
+    f.ctx.player.z=1.6;f.run(48)
+    f.ctx.player.z=.5;f.run(48)
+    assert.equal(f.panel.open,1)
+    assert.equal(f.ctx.physics.movingDoors.blocked(0,.14,.024,.30,1.56),false)
+  }finally{f.close()}
+})
+
+test('returning to an open sliding entrance restarts its full wait before closing',()=>{
+  const f=fixture({width:3.4,sliding:true})
+  try{
+    f.enter()
+    f.ctx.player.z=1.7;f.run(96)
+    assert.equal(f.panel.open,1)
+    f.ctx.player.z=2.1;f.run(230)
+    f.ctx.player.z=1.6;f.run(240)
+    assert.equal(f.panel.open,1)
+    f.run(72)
+    assert(Math.abs(f.panel.open-.5)<1e-8)
+  }finally{f.close()}
+})
+
+test('the repair shop closer takes over after evacuation, including an interrupted opening',()=>{
+  for(const ticks of [120,420]){
+    const f=fixture({single:true,width:1.09})
+    try{
+      const override=value=>assert(f.ctx.sound.architecture.operate(f.layout,f.item,f.panel,value))
+      override(true)
+      f.run(ticks)
+      const [leaf]=f.world.audit('Waterloo')
+      assert(leaf.q>0)
+      if(ticks<360)assert(leaf.q<1)
+      else assert.equal(leaf.q,1)
+      override(false)
+      assert(f.world.read(leaf.key).pendingLock)
+      f.run(60)
+      assert.equal(f.panel.open,leaf.q,'hand off without snapping the panel closed')
+      assert.deepEqual(f.events.filter(e=>e.event==='sound').map(e=>e.sound),['belt-start','belt-stop'])
+      for(let i=0;i<8;i++){override(false);f.run(60)}
+      assert.equal(f.panel.open,0)
+      assert(f.world.read(leaf.key).locked)
+    }finally{f.close()}
+  }
+})

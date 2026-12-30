@@ -66,9 +66,18 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
   const live=()=>signal.throwIfAborted()
   const ready=()=>{live();check(!busy&&!paused,'busy')}
   function publish(next:Map<string,Unit>,fresh:ReturnType<typeof graph>,entry:RecordEntry){
+    // Registration changes container loads without revising the ancestors themselves.
+    let ancestors:Set<string>|undefined
+    if('batch' in entry){
+      ancestors=new Set<string>()
+      for(const row of entry.batch.units){
+        const view=fresh.views.get(itemId(entry.source,row.key))!
+        for(const parent of view.path)ancestors.add(parent)
+      }
+    }
     for(const [id,v] of fresh.views){
       const old=index.views.get(id)
-      if(old&&old.revision===v.revision&&units.get(id)===next.get(id))fresh.views.set(id,old)
+      if(old&&old.revision===v.revision&&units.get(id)===next.get(id)&&!ancestors?.has(id))fresh.views.set(id,old)
     }
     units=next;index=fresh;entries.push(freeze(entry))
   }
@@ -140,7 +149,7 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
     if(!restoring)checkpoint()
     return true
   }
-  function stage(request:Request){
+  function stage(request:Request,replaying:boolean){
     const {actor,producer,serial,changes,expected}=request
     check(valid(actor)&&valid(producer)&&changes.length&&Array.isArray(changes))
     integer(serial,1);integer(request.minute)
@@ -175,7 +184,15 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
         const k=key(provider,source)
         check(!old&&provider===producer&&issue===(numbers.get(k)??0)+1&&change.def&&change.owner&&change.place)
         numbers.set(k,issue)
-        const {claims}=change
+        let {claims}=change
+        // Older food receipts linked a container to its predecessor but
+        // omitted its claims. Rebuild them at issue time so a subsequent
+        // recovery still clears them and the original receipt stays exact.
+        if(replaying&&!claims&&provider==='city-property'&&change.def.kind.startsWith('empty-')&&change.owner!==actor){
+          const end=changes.find(c=>c.kind==='retire'&&c.successors?.includes(id)&&source===key('residue',c.id))
+          const prior=end&&units.get(end.id)
+          if(prior?.owner===change.owner&&prior.thefts?.length)claims=prior.thefts
+        }
         if(claims)check(Array.isArray(claims)&&claims.length&&new Set(claims).size===claims.length&&change.owner!==actor&&claims.every(n=>
           changes.some(r=>r.kind==='retire'&&r.successors?.includes(id)&&units.get(r.id)?.thefts?.includes(n))),'claims')
         next.set(id,{id,def:change.def,owner:change.owner,place:change.place,revision:0,version:1,...(claims?{thefts:[...claims]}:{})})
@@ -223,7 +240,7 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
       if(c.kind==='take')check(v?.holder===actor,'custody')
       if(v&&['give','sell'].includes(c.kind))check(!v.holder||v.holder===(c.kind==='sell'?request.sale?.buyer:c.recipient),'recipient')
       // Explicit buyer placement must never select the sale on the seller.
-      if(v?.grip&&v.holder&&v.def.use==='life'&&['sell','issue','take'].includes(c.kind))chosen.set(v.holder,c.id)
+      if(v?.grip&&v.holder&&v.def.use==='life'&&['sell','issue','take','release'].includes(c.kind))chosen.set(v.holder,c.id)
       if(v&&c.place)check(!v.path.some(k=>next.get(k)?.sealedBy||removed.has(k)||quarantine.has(k)),'sealed')
     }
     for(const id of [...affected]){
@@ -274,7 +291,7 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
     live()
     try{
       ready();validate(input)
-      const request=structuredClone(input),plan=stage(request)
+      const request=structuredClone(input),plan=stage(request,restoring||replay)
       if(plan.duplicate)return {status:'duplicate',...plan.duplicate} as const
       const {event,required,fresh}=plan
       if(preview)return {status:'valid',expected:required,loads:event.ids.map(k=>fresh.views.get(k)?.loads),...event} as const

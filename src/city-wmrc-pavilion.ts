@@ -215,5 +215,5 @@ export function communityPavilion(r:Room){
     activities(r)
     programKitchen(r)
   }else upstairs(r)
-  r.elevator(12.331,88.871,-half,false,[1,2],'Community Pavilion')
+  r.elevator(12.331,88.871,-half,false,[1,2],'Community Pavilion',1.41,0,r.level===1?{depth:.61}:undefined)
 }

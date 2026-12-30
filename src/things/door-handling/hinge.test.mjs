@@ -165,3 +165,19 @@ test('assisted movement sweeps floor, headroom, bodies and gait before applying 
   p.assistedStep(floor,0,.3,.3,clear)
   near(p.z,.15)
 })
+
+test('assisted walking follows the actual pace and stops animating against an obstacle',async()=>{
+  const {Walker}=await import('../../physics.ts')
+  for(const fps of [30,60,120]){
+    const p=new Walker(),dt=1/fps
+    const floor={height:()=>0,move:(x,z,y,dx,dz)=>[x+dx,z+dz],roof:()=>3,blocked:()=>false}
+    for(let i=0;i<fps;i++)p.assistedStep(floor,0,-1.93*dt,dt,()=>true)
+    near(p.z,-1.93)
+    assert(p.speed>1.92&&p.speed<=1.93,'the car approach cannot exceed walking pace')
+    const phase=p.phase
+    for(let i=0;i<fps/2;i++)p.assistedStep(floor,0,-1.93*dt,dt,()=>false)
+    near(p.phase,phase)
+    assert.equal(p.moving,0)
+    assert(p.speed<.001)
+  }
+})

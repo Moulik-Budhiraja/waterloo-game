@@ -5,6 +5,7 @@ import {carries,type Encounters,type Bag} from '../../encounters.ts'
 import type {Physics} from '../../physics.ts'
 import {links} from '../game-clock/live.ts'
 import {adapters,provider} from './providers.ts'
+import {duration as foldDuration} from '../../fold.ts'
 import {profiles,key,itemId,type Inventory,type Place,type Change} from './index.ts'
 
 export function clearReach(p:{x:number,y:number,z:number},b:Bag,phys:Physics){
@@ -125,12 +126,22 @@ export function install(ctx:Context,s:Inventory,r:Residents){
     pets.property=()=>api.care(pets.s)
     ctx.onCleanup(()=>{pets.property=undefined})
   }
-  api.laundry(life.shirt);api.meal(life.returns)
+  api.restoreLaundry(life.shirt,foldDuration);api.restoreMeal(life.returns,city.state.data)
   life.shirt.changed=()=>api.laundry(life.shirt)
-  life.returns.changed=()=>api.meal(life.returns)
-  ctx.onCleanup(()=>{delete life.shirt.changed;delete life.returns.changed})
+  life.returns.changed=()=>api.changeMeal(life.returns)
+  life.looseMeal=()=>api.looseMeal(city.state.data)
+  const {handling,settle}=city.state.property!
+  handling.exchange={
+    fits:(def,place)=>api.canTakeMeal(life.returns,def,place),
+    collect(){life.returns.item='meal';life.returns.changed?.()},
+    empty:()=>life.emptyMeal()
+  }
+  ctx.onCleanup(api.watchMealPack(life.returns,()=>city.state.data))
+  ctx.onCleanup(()=>{delete life.shirt.changed;delete life.returns.changed;delete life.looseMeal;delete handling.exchange})
   api.city(city.state.data)
-  const settle=city.state.property!.settle
+  life.hasCourseCopy=api.hasCourseCopy
+  life.borrowCourseCopy=api.borrowCourseCopy
+  ctx.onCleanup(()=>{delete life.hasCourseCopy;delete life.borrowCourseCopy})
   city.state.fleetTransfer=(next,apply)=>api.fleet(next,settle,apply)
   city.state.cycleTransfer=apply=>api.motorcycle(settle,apply)
   ctx.onCleanup(()=>{delete city.state.fleetTransfer;delete city.state.cycleTransfer})

@@ -37,7 +37,7 @@ export function supported(q:Ledge,x:number,z:number,pad=0){
   const [u,v]=local(0,0,-q.a,x-q.x,z-q.z)
   return Math.abs(u)<=q.w/2-pad&&Math.abs(v)<=q.d/2-pad
 }
-export type Barrier={segment?:number,placement?:string,breached?:boolean,railCabin?:boolean,partition?:{w:number,d:number},ledge?:Ledge,traffic?:boolean,slender?:boolean,a:Pt,b:Pt,r:number,base:number,top:number,camera:boolean,owner?:Layout}
+export type Barrier={segment?:number|string,placement?:string,breached?:boolean,railCabin?:boolean,partition?:{w:number,d:number},ledge?:Ledge,traffic?:boolean,slender?:boolean,a:Pt,b:Pt,r:number,base:number,top:number,camera:boolean,owner?:Layout}
 export type Flight={treads?:number,entryRiser?:number,bottom:Pt,top:Pt,width:number,endWidth?:number,lower:number,upper?:number,y:number,rise:number,landing:number,split?:number,level?:number,
   arc?:{center:Pt,radius:number,start:number,sweep:number}}
 export function stairLength(s:Flight){
@@ -79,10 +79,10 @@ export class Outline {
   private ordinals?:WeakMap<Layout,number>
   private serial=0
   line(a:Pt,b:Pt,r:number,base:number,top:number,camera=true,owner?:Layout,
-    partition?:Barrier['partition'],ledge?:Ledge):Barrier{
-    // Source order per author, independent of cell insertion and page order.
-    const segment=owner?this.ordinals?.get(owner)??0:this.serial++
-    if(owner)(this.ordinals??=new WeakMap()).set(owner,segment+1)
+    partition?:Barrier['partition'],ledge?:Ledge,name?:string):Barrier{
+    // Named additions must not renumber the author's existing saved segments.
+    const segment=name??(owner?this.ordinals?.get(owner)??0:this.serial++)
+    if(owner&&typeof segment==='number')(this.ordinals??=new WeakMap()).set(owner,segment+1)
     // Build each wall with its final fields so box faces need no extra property storage.
     const wall=ledge?{a,b,r,base,top,camera,owner,segment,partition,ledge}
       :partition?{a,b,r,base,top,camera,owner,segment,partition}
@@ -560,7 +560,7 @@ export class Walker {
       travelled+=Math.hypot(x-this.x,z-this.z)
       this.x=x;this.y=y;this.z=z
     }
-    this.speed+=travelled/dt*(1-Math.exp(-dt*20))
+    this.speed+=(travelled/dt-this.speed)*(1-Math.exp(-dt*20))
     this.moving=smooth(.04,1.28,this.speed)
     const backward=dx*Math.sin(this.heading)+dz*Math.cos(this.heading)>0
     this.phase+=(backward?-1:1)*Math.PI*2*travelled/1.62

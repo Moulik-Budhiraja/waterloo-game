@@ -11,7 +11,7 @@ import {exterior,windows,type Pane} from '../audio-system/panes.ts'
 import type {DamageModel,Surface} from './model.ts'
 import type {PartRegistration as Def} from './parts.ts'
 import type {Vec} from './body.ts'
-import {carPart,faceId,furniture,interior,pane,placedFurniture,roomKey,seats,shell,vehicle} from './catalogue.ts'
+import {basement,carPart,faceId,furniture,interior,pane,placedFurniture,roomKey,seats,shell,vehicle} from './catalogue.ts'
 
 type Release=()=>void
 type Binding={def:Def,faces:string[],origin:Vec,walls?:Barrier[],seats?:ActionPoint[],project?:(broken:boolean)=>void,panes?:Pane[]}
@@ -178,7 +178,9 @@ export function bindMaterials(ctx:Context,model:DamageModel,solver:PhysicsServic
       for(const part of close)part.release()
       close.length=0
     })
-    for(const {def,walls} of interior(r))close.push(new Material(wallBinding(def,walls,'furniture',r.activity)))
+    const rows=interior(r)
+    if(roomKey(r)===basement)model.restoreBasement(rows)
+    for(const {def,walls} of rows)close.push(new Material(wallBinding(def,walls,'furniture',r.activity)))
     for(const {def,q} of seats(r))close.push(new Material({def,origin:[q.x,q.y,q.z],faces:[],seats:[q]}))
     const triangles=glazing(r)
     const at=new Map(r.panes.map((p,i)=>[p,triangles[i]]))

@@ -87,7 +87,8 @@ function corridor(r:Room){
     for(const x of [-41.811,-39.032])m.post(x,r.h-.381,z,.379,.018,iron,6)
     r.label('ENGLISH LANGUAGE INSTITUTE',-40.365,r.h-.51,z+.077,3.538,.263,0,0x405f54)
   }
-  notice(r,-33.112,-43.795,2.179,pi,'ELI')
+  // The solid classroom wall across the corridor is clear of the lift on all three floors.
+  notice(r,-29.679,-51.551,2.179,0,'ELI')
   r.plant(-36.214,-43.989)
   for(const v of [-46.193,-45.036])softSeat(r,-49.754,v,half,teal)
   panelLights(r,-29.682,-49.419,9,1,3.268,0)

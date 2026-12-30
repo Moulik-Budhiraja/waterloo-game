@@ -199,7 +199,7 @@ export function davisFloors(r:Room){
   if(cim)r.elevator(36.314,85.55,half,false,[1,2,3],'CIM')
   else{
     steps(r)
-    if(level>=1)r.elevator(8.247,-50.616,-half,false,[1,2,3],'Concourse')
+    if(level>=1)r.elevator(8.247,-50.616,-half,false,[1,2,3],'Concourse',1.41,0,level>1?{x:-1.043}:undefined)
     if(level<=1)r.elevator(31.636,-19.452,0,false,[0,1],'Library')
   }
   for(let x=r.bounds[0]+2.137;x<r.bounds[2];x+=3.476)for(let z=r.bounds[1]+1.738;z<r.bounds[3];z+=3.665){

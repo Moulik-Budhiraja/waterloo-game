@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {BoxGeometry,Group,Mesh,Quaternion,Vector3 as V} from 'three'
 import {PhysicsService} from './service.ts'
+import {Regions} from './regions.ts'
 import {accepts,fit,launch,products,project} from './product.ts'
 
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,a+' != '+b)
@@ -143,8 +144,9 @@ async function hand(){
     },
     active(){return [{id,flight}]}
   })
-  function start(saved){
+  function start(saved,regions){
     const s=new PhysicsService()
+    if(regions)s.regions=regions
     s.throws=new Throws(ctx,s,saved)
     return s
   }
@@ -174,6 +176,45 @@ test('release revalidates custody, hand, actor and slot, samples aim late, and n
   const [row]=owner.save().objects
   near(row.velocity[0],-8);near(row.velocity[1],4.14);near(row.velocity[2],0)
 })
+test('a clear cup beyond a thin wall cannot be thrown through it after a blocked sweep',async()=>{
+  const {owner,service,held,unit}=await hand()
+  assert(service.registerBody({owner:'glass',id:'pane',mode:'static',position:[0,1,-.4],
+    parts:[{id:'pane',shape:{kind:'box',half:[1,1,.005]}}]}).ok)
+  owner.prepare(.02)
+  held.position.z=-.5
+  const pose=fit(held)
+  assert.equal(service.overlap(pose.shape,pose).length,0)
+  for(let i=0;i<3;i++){
+    owner.prepare(.02)
+    assert.equal(owner.reserve().release(),false)
+  }
+  assert.equal(unit.holder,'player');assert(held.visible)
+  service.dispose()
+})
+test('a cup brushing a post can be thrown normally after walking clear',async()=>{
+  const {owner,service,ctx,held,unit}=await hand()
+  // Strafe at z=0: the post clears the player's .30 m radius but clips the cup at z=-.32.
+  assert(service.registerBody({owner:'street',id:'post',mode:'static',position:[.7,.75,-.37],
+    parts:[{id:'post',shape:{kind:'box',half:[.04,.75,.04]}}]}).ok)
+  const p=ctx.player
+  function step(x){
+    p.x=ctx.avatar.model.position.x=x
+    p.elapsed+=.02
+    owner.prepare(.02)
+  }
+  for(let i=0;i<=25;i++)step(i*.02)
+  assert.equal(owner.reserve().release(),false)
+  assert.equal(unit.holder,'player');assert(held.visible)
+  for(let i=26;i<=60;i++)step(i*.02)
+  p.vx=0
+  for(let i=0;i<10;i++)step(1.2)
+  const pose=fit(held)
+  assert.equal(service.sweep(pose.shape,{position:[p.x,1,p.z]},pose).length,0)
+  assert(owner.reserve().release())
+  const [row]=owner.save().objects
+  near(row.velocity[0],0);near(row.velocity[1],3);near(row.velocity[2],-9)
+  service.dispose()
+})
 test('committed receipt recovers a missing checkpoint, but an intervening pickup wins',async()=>{
   const {owner,service,unit,start,ctx}=await hand()
   assert(owner.reserve().release())
@@ -192,6 +233,65 @@ test('committed receipt recovers a missing checkpoint, but an intervening pickup
   assert.equal(ctx.scene.getObjectByName('Thrown coffee'),undefined)
   s.dispose()
   assert.equal(start(saved).states().length,0)
+})
+for(const reload of [false,true])test(`${reload?'restored':'new'} throw keeps its storey when unloaded before the first step`,async()=>{
+  const {owner,service,ctx,start}=await hand()
+  let level=4,inside=true
+  const source={ready:()=>true,room:(id,n)=>id==='202'&&n===level,
+    locate:()=>inside?{id:'202',level}:undefined}
+  ctx.rooms.active={l:{b:{id:202}},level}
+  service.connectRegions(source)
+  assert(owner.reserve().release())
+  const saved=structuredClone(owner.save())
+  if(reload)service.dispose()
+  const s=reload?start(saved,new Regions(source)):service
+  const record=()=>s.throws.save().objects[0]
+  const initial=structuredClone(record().position)
+  const step=()=>{s.throws.prepare(.03);s.advance(.03);s.throws.finish()}
+  level=3
+  ctx.rooms.active=undefined
+  s.throws.finish() // A frame may finish without a solver substep.
+  assert.equal(record().room,'["building",202]')
+  assert.equal(record().level,4)
+  step()
+  assert.deepEqual(s.regions.missing(),['room/202/4'])
+  assert.deepEqual(record().position,initial)
+  assert.equal(s.throws.mesh(record().id).visible,false)
+  level=4
+  step()
+  assert.notDeepEqual(record().position,initial)
+  assert.equal(s.throws.mesh(record().id).visible,true)
+  assert.equal(record().level,4)
+  inside=false
+  step()
+  assert.equal(record().room,'exterior')
+  assert.equal(record().level,0)
+  s.dispose()
+})
+
+test('a throw survives another save while its floor is unloaded and restores once',async()=>{
+  const {owner,service,start}=await hand()
+  assert(owner.reserve().release())
+  const saved=JSON.parse(JSON.stringify(owner.save()))
+  service.dispose()
+  let loaded=false
+  const regions={canRestore:()=>loaded}
+  const waiting=start(saved,regions)
+  waiting.throws.reconcile()
+  assert.equal(waiting.states().length,0)
+  const again=JSON.parse(JSON.stringify(waiting.throws.save()))
+  assert.deepEqual(again,saved)
+  waiting.dispose()
+  const restored=start(again,regions)
+  assert.equal(restored.states().length,0)
+  loaded=true
+  restored.throws.reconcile()
+  const mesh=restored.throws.mesh(saved.objects[0].id)
+  assert(mesh)
+  restored.throws.reconcile()
+  assert.equal(restored.states().length,1)
+  assert.equal(restored.throws.mesh(saved.objects[0].id),mesh)
+  restored.dispose()
 })
 test('reloading a consumed hit still collides with a new target without repeating damage',async()=>{
   const {owner,service,ctx,start}=await hand()

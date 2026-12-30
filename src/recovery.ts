@@ -261,7 +261,9 @@ export class Recovery{
       if(!offline&&!h.home&&m+15<1440&&!c.life.seat)add(fixed('recovery.button.ask-for-a-ride-to-mkv-15-min'),async()=>{
         c.close()
         if(!await this.ride().catch(()=>false)||this.current!==h){c.notify(words('recovery.notice.ride-unavailable-rest-here-or-try-again'));return}
-        h.home=true;advance(15);c.notify(words('recovery.notice.mkv-home-with-a-friend'))
+        h.home=true
+        if(!advance(15))c.state.save()
+        c.notify(words('recovery.notice.mkv-home-with-a-friend'))
       })
     }
     add(fixed('recovery.button.leave'),()=>c.close())

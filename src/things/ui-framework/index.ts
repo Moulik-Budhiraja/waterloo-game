@@ -20,6 +20,10 @@ export type Model=Readonly<{revision:string|number,title:string,text?:string,pro
   preview?:(mount:HTMLElement,bounds:Rect)=>void|(()=>void)}>
 export type Binding='text'|'glyph'|'icon'|'input'|'sound'
 export type Provider=((value:string,selected?:boolean)=>string|void)&{tokensOnly?:boolean}
+export function menuKey(e:KeyboardEvent){
+  // With Num Lock off the same physical keypad keys mean End, Insert, etc.
+  return e.code==='NumpadEnter'?'Enter':/^Numpad\d$/.test(e.code)&&e.key===e.code[6]?'Digit'+e.key:e.code
+}
 export function validItems(items:readonly Item[]){
   return new Set(items.map(i=>i.id)).size===items.length&&items.every(i=>i.id.trim()&&i.label.trim()&&
     (i.type!=='range'||[i.min,i.max,i.step,i.value].every(Number.isFinite)&&i.min!<i.max!&&i.step!>0&&typeof i.value==="number"&&i.value>=i.min!&&i.value<=i.max!))
@@ -61,6 +65,11 @@ export type Arrangement={set(safe:Rect,bounds:Readonly<Record<string,Rect>>):voi
 export const tokens=(safe?:Rect)=>({safe,font:'600 16px/22px Inter, sans-serif',heading:'700 20px/25px Inter, sans-serif',
   compact:'600 14px/19px Inter, sans-serif',gold:'#ffcf36',ink:'#192123',panel:'#172222f5',
   spacing:[4,8,12,16],motion:{help:450,button:160,start:350,pickup:240},target:44})
+export function tabIndex(index:number,length:number,reverse:boolean){
+  if(!length)return -1
+  if(index<0)return reverse?length-1:0
+  return (index+(reverse?-1:1)+length)%length
+}
 export function step(index:number,columns:number,code:string,enabled:boolean[]){
   const delta:Record<string,number>={ArrowLeft:-1,ArrowRight:1,ArrowUp:-columns,ArrowDown:columns}
   const d=delta[code]

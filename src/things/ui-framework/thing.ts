@@ -1,10 +1,10 @@
 import {settingsCommand} from '../../map-settings.ts'
 import {copy} from '../localized-text-system/screen.ts'
 import {navigate,paint,providers,type Entry} from './panels.ts'
-import {validItems,type Item} from './index.ts'
+import {menuKey,validItems,type Item} from './index.ts'
 import {bindMap} from './map.ts'
 import type {Thing} from '../feature-modules/index.ts'
-import {position,overlaps,queue,rise,step,tokens,type Definition,type Model,type Rect,type Ui,type ControlResult} from './index.ts'
+import {position,overlaps,queue,rise,step,tabIndex,tokens,type Definition,type Model,type Rect,type Ui,type ControlResult} from './index.ts'
 
 const rect=(node:Element):Rect=>{
   const {x,y,width,height}=node.getBoundingClientRect()
@@ -116,11 +116,13 @@ export default {
     }
     const presses=new Map<number,{button:HTMLElement,revision:number,released:boolean}>()
     const dismissed=new Set<number>()
+    let dismissingMouse:number|undefined
     let space:HTMLButtonElement|undefined
     const cancelSpace=()=>{space?.classList.remove('ui-held');space=undefined}
     const clear=()=>{
       controls.arbitration?.cancel('ui')
       cancelSpace()
+      dismissingMouse=undefined
       presses.clear()
       controls.clear()
     }
@@ -485,6 +487,8 @@ export default {
     const campus=bindMap(ctx,node,invalidate,emit)
     function keyboard(e:KeyboardEvent){
       log(e)
+      if(!e.isComposing&&e.repeat&&e.key==='Enter'&&phone.dataset.page==='project-search'&&
+        e.target instanceof HTMLInputElement&&phone.contains(e.target))e.preventDefault()
       if(e.isComposing||e.metaKey||e.altKey||e.ctrlKey||
         !campus.active()&&e.code!=='Escape'&&e.code!=='Tab'&&e.target instanceof HTMLElement&&e.target.closest('input,textarea,[contenteditable=true]')){
         e.stopImmediatePropagation();return
@@ -494,11 +498,12 @@ export default {
         space=e.target
         space.classList.add('ui-held')
       }
-      if(campus.active()){if(e.code==='Tab'||e.code.startsWith('Arrow'))navigation(()=>campus.keyboard(e));else campus.keyboard(e);return}
+      const code=menuKey(e)
+      if(campus.active()){if(code==='Tab'||code.startsWith('Arrow'))navigation(()=>campus.keyboard(e,code));else campus.keyboard(e,code);return}
       if(panel){
         if(modal?.def.keys?.(e))return
         e.stopImmediatePropagation()
-        if(['Space','Enter'].includes(e.code)||e.target instanceof HTMLInputElement&&e.code!=='Escape'&&e.code!=='Tab'){
+        if(['Space','Enter'].includes(code)||e.target instanceof HTMLInputElement&&e.code!=='Escape'&&e.code!=='Tab'){
           if(e.repeat&&e.target instanceof HTMLButtonElement)e.preventDefault()
           return
         }
@@ -506,7 +511,7 @@ export default {
         if(e.repeat)return
         if(e.code==='Escape'||panel===phone&&e.code==='KeyP'){modal?remove(modal,'back'):ctx.city.close(true);return}
         if(e.code==='Tab'||e.code.startsWith('Arrow'))navigation(()=>navigate(panel!,e.code,e.shiftKey))
-        else if(/^Digit[1-9]$/.test(e.code))panel.querySelectorAll<HTMLButtonElement>('div button')[+e.code[5]-1]?.click()
+        else if(/^Digit[1-9]$/.test(code))panel.querySelectorAll<HTMLButtonElement>('div button')[+code[5]-1]?.click()
         else if(modal){
           const item=(modal.model?.items??modal.def.controls)?.find(i=>i.binding===e.code)
           if(item)service.dispatch(item.id,'down','keyboard')
@@ -519,7 +524,7 @@ export default {
         return
       }
       e.stopImmediatePropagation()
-      if(['Enter','Space'].includes(e.code)){
+      if(['Enter','Space'].includes(code)){
         if(e.repeat)e.preventDefault()
         return
       }
@@ -529,12 +534,12 @@ export default {
       const previous=focus(),buttons=[...stops.querySelectorAll('button')]
       if(e.code==='Tab'){
         const list=[node('closeLift'),...buttons.filter(b=>!b.disabled)]
-        list[(list.indexOf(focus()!)+(e.shiftKey?-1:1)+list.length)%list.length].focus()
+        list[tabIndex(list.indexOf(focus()!),list.length,e.shiftKey)]?.focus()
       }else if(e.code.startsWith('Arrow')){
         const cols=getComputedStyle(stops).gridTemplateColumns.split(' ').length
         buttons[step(buttons.indexOf(focus() as HTMLButtonElement),cols,e.code,buttons.map(b=>!b.disabled))]?.focus()
-      }else if(/^Digit\d$/.test(e.code)){
-        const n=e.code[5]
+      }else if(/^Digit\d$/.test(code)){
+        const n=code[5]
         ;(buttons.find(b=>b.dataset.stop===n)??(n==='0'&&buttons.find(b=>b.dataset.stop==='10')||undefined))?.click()
       }
       if(e.code==='Tab'||e.code.startsWith('Arrow'))moved(previous)
@@ -563,8 +568,10 @@ export default {
       log(e)
       if(device!==e.pointerType){device=e.pointerType;emit('device')}
       dismissed.delete(e.pointerId)
+      if(e.pointerType==='mouse')dismissingMouse=undefined
       presses.delete(e.pointerId)
       if(lift.visible&&!dialog.contains(e.target as Node)){
+        if(e.pointerType==='mouse')dismissingMouse=e.pointerId
         eat(e);dismissed.add(e.pointerId);dismissLift();return
       }
       const button=target(e)
@@ -573,13 +580,17 @@ export default {
     },opts)
     window.addEventListener('pointerup',e=>{
       log(e)
+      if(dismissingMouse===e.pointerId)dismissingMouse=undefined
       if(dismissed.has(e.pointerId)){eat(e);return}
       const press=presses.get(e.pointerId)
       if(!press)return
       press.released=press.button.contains(document.elementFromPoint(e.clientX,e.clientY))
     },opts)
     for(const type of ['pointercancel','lostpointercapture'] as const)window.addEventListener(type,e=>{
-      if(type==='pointercancel')dismissed.delete(e.pointerId)
+      if(type==='pointercancel'){
+        dismissed.delete(e.pointerId)
+        if(dismissingMouse===e.pointerId)dismissingMouse=undefined
+      }
       const p=presses.get(e.pointerId)
       if(p&&(type==='pointercancel'||!p.released)){presses.delete(e.pointerId);emit('cancel')}
     },opts)
@@ -602,15 +613,17 @@ export default {
     window.addEventListener('focusin',e=>{if(panel?.contains(e.target as Node)||dialog.contains(e.target as Node)||e.target instanceof Element&&campus.owns(e.target))emit('focus')},opts)
     window.addEventListener('keyup',e=>{
       log(e)
-      if(e.code==='Space'&&e.target instanceof HTMLButtonElement&&(dialog.contains(e.target)||owned(e.target)||e.target===prompt||campus.owns(e.target))){
-        if(e.target!==space)eat(e)
-        cancelSpace()
-      }
+      if(e.code!=='Space')return
+      if(e.target!==space&&e.target instanceof HTMLButtonElement&&
+        (dialog.contains(e.target)||owned(e.target)||e.target===prompt||campus.owns(e.target)))eat(e)
+      // Tab may have moved focus to a canvas, link or field during the press.
+      cancelSpace()
     },opts)
     window.addEventListener('scroll',e=>{if(panel?.contains(e.target as Node))presses.clear()},opts)
     dialog.addEventListener('scroll',()=>presses.clear(),{signal})
     window.addEventListener('mousemove',e=>{
-      if(dismissed.size&&e.buttons)e.stopImmediatePropagation()
+      // The click guard can outlive a touch that produced no click.
+      if(dismissingMouse!==undefined&&e.buttons)e.stopImmediatePropagation()
     },opts)
     window.addEventListener('blur',clear,{signal})
     window.addEventListener('pagehide',clear,{signal})

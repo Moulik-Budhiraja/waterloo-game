@@ -1,4 +1,5 @@
 import {importSeat} from './things/sitting-leaning-lying-poses/city.ts'
+import {hosts} from './things/vehicle-framework/providers.ts'
 import type {Fitting} from './things/vehicle-enter-and-exit/fittings.ts'
 import {mask,paneCut,bumperCut} from './things/vehicle-framework/projection.ts'
 import {label as words} from './things/localized-text-system/city.ts'
@@ -25,16 +26,40 @@ export class Cabins {
   exit(city:Connections){
     if(city.activity&&!city.activity.can('exit',{owner:'transport',speed:city.drive.exitSpeed}).allowed)return
     const car=city.drive.car
-    const landing=car&&[-1,1].map(side=>city.drive.landing(side)).find(exit=>exit&&this.clearExit(city,car,exit))
+    const landing=car&&city.drive.landing(undefined,car,0,false,city.p.standY,undefined,exit=>
+      this.clearExit(city,car,exit)&&!this.stepOccupied(city,car,exit))
     if(!car||!landing){city.notify(words('cabins.notice.stop-where-there-is-room-by-a-door'));return}
     if(city.transfers&&!city.transfers.exit(car,landing.sign))return
     city.drive.speed=0
     this.exiting={car,start:city.p.elapsed,...landing}
   }
+  // Choose a foothold whose whole step from the sill avoids people, so a
+  // later spot beside someone does not take the player through them.
+  stepOccupied(city:Connections,car:Car,landing:{x:number,y:number,z:number,sign:number},offset=0){
+    const [x,z]=local(car.x,car.z,car.a,landing.sign*.9,offset)
+    return this.landingOccupied(city,landing,{x,z})
+  }
+  landingOccupied(city:Connections,landing:{x:number,y:number,z:number},from:{x:number,z:number}=landing){
+    const dx=landing.x-from.x,dz=landing.z-from.z,span=dx*dx+dz*dz
+    const gap=(x:number,z:number)=>{
+      const k=span?Math.max(0,Math.min(1,((x-from.x)*dx+(z-from.z)*dz)/span)):1
+      return Math.hypot(x-from.x-dx*k,z-from.z-dz*k)
+    }
+    // The station cast and the waiting motorcycle guest are drawn outside the crowd.
+    const station=city.crowd?.station,guest=hosts.get(city)?.cycles?.waitingGuest
+    if(guest&&gap(guest.x,guest.z)<.62&&
+      Math.abs(city.drive.phys.height(guest.x,guest.z)-landing.y)<1.6)return true
+    if(station?.residents.some(r=>(r!==station.officer||station.onFoot)&&gap(r.x,r.z)<.62&&
+      Math.abs(city.drive.phys.plan.floor(r.x,r.z)-landing.y)<1.6))return true
+    const near=({x,y,z}:{x:number,y:number,z:number})=>
+      Math.abs(y-landing.y)<1.6&&gap(x,z)<.33+.29
+    return city.crowd?.selected?.some(r=>!r.seat&&r.action!=='seated'&&r.actor?.person?.group?.visible&&near(r))||
+      [...city.crowd?.encounters?.active?.values()??[]].some(near)
+  }
   clearExit(city:Connections,car:Car,exit:{sign:number,v:number}){
     // Include people on foot in the sweep and sill check, even when
     // their traffic driver has already been removed from the queue.
-    for(const f of city.crowd?.encounters.active.values()??[]){
+    for(const f of city.crowd?.encounters?.active?.values()??[]){
       const [u,v]=local(0,0,-car.a,f.x-car.x,f.z-car.z)
       if(Math.abs(f.y-car.y)<1.6&&u*exit.sign>0&&u*exit.sign<2.28&&v> -1.47&&v<exit.v+.69)return false
     }
@@ -221,11 +246,11 @@ export class Cabins {
       }else{
         this.latch?.(c,exit.sign)
         this.exiting=undefined
-        // The sweep has finished. Only the actual landing must still be
-        // free of pedestrians. Driving.park rechecks the solid geometry.
-        const occupied=[...city.crowd?.encounters.active.values()??[]].some(f=>
-          Math.abs(f.y-exit.y)<1.6&&Math.hypot(f.x-exit.x,f.z-exit.z)<.33+.29)
-        if(!occupied)city.leave(false,exit.sign)
+        // A bump can move the reserved spot. Recheck it before releasing
+        // the seat and at the exact floor that park uses for the transfer.
+        const landing=city.drive.landing(exit.sign,c,0,false,p.standY,exit.v)
+        if(landing&&!this.landingOccupied(city,landing))
+          city.leave(false,exit.sign,exit.v,(x,y,z)=>!this.landingOccupied(city,{x,y,z}))
         if(city.drive.car){city.transfers?.cancel();p.teleport(c.x,c.y,c.z,c.a)}
       }
       return

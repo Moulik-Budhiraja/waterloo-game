@@ -209,3 +209,39 @@ test('pinned catalogue keeps controller choices and trailer roll has no engine',
   assert(v.trace()[0].q.motor>0)
   v.dispose();audio.dispose()
 })
+
+import {resolver} from '../src/things/localized-text-system/index.ts'
+import {session} from '../src/things/subtitles-and-captions/session.ts'
+test('regaining traction silences the skid caption even while the tyres are still in skid recovery',t=>{
+  const param=()=>({value:1,cancelScheduledValues(){},setValueAtTime(){},linearRampToValueAtTime(){}})
+  const node=()=>({gain:param(),frequency:param(),Q:param(),pan:param(),playbackRate:param(),
+    connect:n=>n,disconnect(){},setPeriodicWave(){},start(){},stop(){}})
+  const ctx={currentTime:0,sampleRate:48000,createGain:node,createStereoPanner:node,createConvolver:node,
+    createWaveShaper:node,createOscillator:node,createPeriodicWave:node,createBiquadFilter:node,
+    createBufferSource:node,createBuffer:(_,n)=>({duration:n/48000,getChannelData:()=>new Float32Array(n)})}
+  const audio=new AudioService(()=>()=>{}),book=resolver()
+  const captions=session({describe:book.describe,resolve:r=>book.resolve(r,'en-CA'),read:()=>({locale:'en-CA'})},
+    undefined,()=>ctx.currentTime*1000,()=>{})
+  captions.start()
+  audio.attach(ctx,node());audio.gate(true)
+  audio.observe(cue=>captions.receive(cue,cue.interrupted))
+  const service=createAudio(audio,captions.service),port=service.register('handling',1)
+  t.after(()=>{service.dispose();audio.dispose();captions.stop()})
+  let serial=0
+  function brake(slip){
+    ctx.currentTime=++serial/120
+    assert.equal(port.sample({...s,occupied:true,speed:14,serial,time:ctx.currentTime,
+      wheels:wheels.map(()=>({down:true,slip,feel:null}))}),'accepted')
+  }
+  for(let i=0;i<6;i++)brake(3)
+  assert.equal(captions.service.read().active.length,1)
+  for(let i=0;i<5;i++)brake(1.1)
+  const {q}=service.trace()[0]
+  assert.equal(q.road.skid.gain,0)
+  assert.equal(captions.service.read().active.length,0)
+  audio.gate(false);audio.gate(true)
+  assert(!audio.activeCues().some(c=>c.kind==='skid'))
+  brake(3)
+  assert.equal(audio.activeCues().filter(c=>c.kind==='skid').length,1)
+  assert.equal(captions.service.read().active.length,1)
+})

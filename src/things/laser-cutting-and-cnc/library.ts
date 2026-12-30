@@ -44,12 +44,20 @@ export function library(ctx:Context,craft:Crafting,inventory:Inventory,issued:(i
   function drawings(actor:string){
     return Object.freeze(Array.from({length:32},(_,i)=>slots.get(index(actor,i+1))).filter((s):s is Design=>!!s))
   }
-  function select(actor:string,id:string,stock:Stock,p:Loop,slot?:number){
+  function select(actor:string,id:string,stock:Stock,p:Loop,slot?:number,commit?:()=>boolean){
     const old=slot?slots.get(index(actor,slot)):undefined
     if(!stations.includes(id)||!compatible(id,stock)||invalid(stock,p)||slot&&(!old||old.product!==result(stock)||JSON.stringify(old.opening)!==JSON.stringify(normalize(p,stock.id===panel))))return
     const row=design(id,stock,p,old?.slot?{slot:old.slot,revision:old.revision!}:undefined)
-    selected.set(index(actor,id),row)
-    return row
+    const k=index(actor,id),previous=selected.get(k)
+    // Starting a job previews the drawing again. Pin it only if that start succeeds.
+    selected.set(k,row)
+    let accepted=false
+    try{
+      accepted=!commit||commit()
+      if(accepted)return row
+    }finally{
+      if(!accepted){if(previous)selected.set(k,previous);else selected.delete(k)}
+    }
   }
   function saveDrawing(actor:string,id:string,stock:Stock,p:Loop,replace?:number){
     if(!actor||!stations.includes(id)||!compatible(id,stock)||invalid(stock,p))return

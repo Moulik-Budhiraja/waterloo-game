@@ -57,8 +57,8 @@ export async function atlas(signal:AbortSignal){
 // mip before its neighbours enter the filter. The material library shades
 // the substrate first, then the print masks it before the light response.
 export function imprint(m:Material,texture:DataTexture,ink:Ink[],combined=false){
-  const previous=m.onBeforeCompile,key=m.customProgramCacheKey()
-  m.customProgramCacheKey=()=>key+'-plate-'+ink.length+'-'+combined
+  const previous=m.onBeforeCompile,key=m.customProgramCacheKey
+  m.customProgramCacheKey=()=>key.call(m)+'-plate-'+ink.length+'-'+combined
   m.onBeforeCompile=(shader,renderer)=>{
     previous.call(m,shader,renderer)
     Object.assign(shader.uniforms,{plateAtlas:{value:texture},plateBox:{value:ink.map(i=>i.box)},

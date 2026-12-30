@@ -1,5 +1,7 @@
 import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
 import {fixed,english,phrase} from './things/localized-text-system/screen.ts'
+import {label as words} from './things/localized-text-system/city.ts'
+import type {CityState} from './city-state.ts'
 export const stops=['1264','1123','2515','2516','2530','2518','2519','1078']
 export const names=['Waterloo · Platform 5','Davis Centre','South Campus Hall','Environment 3','Quantum Nano Centre','University Club','Matthews Hall','Waterloo · Platform 6']
 export const due=[120,180,300,420,480,540,600,720]
@@ -37,6 +39,24 @@ export function signOn(s:State,keys:string[]){
   s.owner='driver'
   if(!keys.includes('cab key'))keys.push('cab key')
   s.inventory=keys
+}
+export function saveSignOn(s:State,city:{data:{keys:string[],busDuty?:State},save:()=>boolean,outcome?:()=>boolean}){
+  const {data}=city,{keys}=data
+  if(s.owner==='driver')return city.save()
+  if(s.owner!=='depot')return false
+  const inventory=s.inventory,previous=data.busDuty,hadDuty='busDuty' in data,count=keys.length
+  signOn(s,keys)
+  data.busDuty=s
+  if(city.save())return true
+  s.owner='depot';s.inventory=inventory
+  if(hadDuty)data.busDuty=previous
+  else delete data.busDuty
+  if(keys[count]==='cab key'){
+    keys.splice(count,1)
+    // The provider may have issued the key before city persistence failed.
+    city.outcome?.()
+  }
+  return false
 }
 export const canLeave=(s:State)=>!s.driving&&!s.rolling&&!s.progress&&!s.crossing&&!s.ramp&&!s.obstructed&&!s.doors
 export const readerProgress=(r:Rider)=>r.aid?6.1/14:3.30/9
@@ -83,7 +103,7 @@ function finishText(s:State){
   return ref('bus.status.plan',{name:literal(r.name),plan:literal(r.plan)})
 }
 export function act(s:State,key:string){return feedback(actText(s,key),english)}
-export function actText(s:State,key:string):Feedback{
+export function actText(s:State,key:string,city?:Pick<CityState,'record'|'money'>):Feedback{
   if(s.owner!=='driver'||!s.inventory.includes('cab key'))return fixed('bus.status.closed')
   if(s.crossing){
     const c=s.crossing,r=s.residents[c.index]
@@ -144,10 +164,19 @@ export function actText(s:State,key:string):Feedback{
     if(s.doors||s.ramp||s.obstructed||off)return fixed('bus.status.doors')
     if(s.stop===7){
       if(aboard(s).length||!s.relief)return fixed('bus.status.relief')
-      s.seconds=Math.max(840,s.seconds)
+      const {seconds,trip,owner}=s,prior=s.receipts[duty],slot=s.inventory.indexOf('cab key')
+      // Stage the completed handover before posting: the wallet mirrors city state.
+      s.seconds=Math.max(840,seconds)
       const pay=Math.round(840*3368/3600)
-      s.receipts[duty]=pay;s.inventory.splice(s.inventory.indexOf('cab key'),1)
+      s.receipts[duty]=pay;s.inventory.splice(slot,1)
       s.owner='relief';s.trip='4221743'
+      if(city&&!city.record(words('shift.history.route-30-wages'),pay/100,'GRT',duty)&&!city.money?.charged(duty)){
+        s.owner=owner;s.trip=trip;s.seconds=seconds
+        if(prior===undefined)delete s.receipts[duty]
+        else s.receipts[duty]=prior
+        s.inventory.splice(slot,0,'cab key')
+        return fixed('bus.status.wage-refused')
+      }
       return ref('bus.status.pay',{amount:pay})
     }
     if(queue(s).some(r=>spaces(s)>=(r.aid?4:1)&&(!r.aid||aboard(s).filter(q=>q.aid).length<2)))return fixed('bus.status.waiting')
@@ -167,6 +196,13 @@ export function advance(s:State,dt:number,blocked:boolean){
 }
 
 export const fares=new WeakMap<State,(r:Rider,id:string,cost:number)=>boolean>()
+export function bindFares(s:State,city:Pick<CityState,'money'>){
+  fares.set(s,(r,id,cost)=>{
+    // The ledger can checkpoint a fare before the rider's contact is marked validated.
+    const wallet=city.money
+    return !wallet||wallet.charged(id)||wallet.fare(r,id,cost)
+  })
+}
 export function validate(s:State,r:Rider){return feedback(validateText(s,r),english)}
 function validateText(s:State,r:Rider):Feedback{
   if(!s.reader&&r.media!=='cash')return fixed('bus.status.offline')

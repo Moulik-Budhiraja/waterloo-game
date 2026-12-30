@@ -1,7 +1,7 @@
 export type Point=[number,number]
 export type Pose={x:number,z:number,y?:number,support:string}
-export type Profile={mode:'walk'|'drive',width?:number,length?:number,turnRadius?:number,preferShelter?:boolean,role?:string,pace?:number,radius?:number,height?:number,stepFree?:boolean,maxGrade?:number,minWidth?:number,maxBoardingGap?:number,grants?:string[]}
-export type Request={actor:string,trip:string,knowledge?:string[],vehicle?:string,start:Pose,goal:Pose,alternatives?:Pose[],via?:Pose[],entrances?:string[],bank?:string,departure:number,profile:Profile}
+export type Profile={mode:'walk'|'drive',avoid?:{edge:string,at:Point},width?:number,length?:number,turnRadius?:number,preferShelter?:boolean,role?:string,pace?:number,radius?:number,height?:number,stepFree?:boolean,maxGrade?:number,minWidth?:number,maxBoardingGap?:number,grants?:string[]}
+export type Request={actor:string,trip:string,standing?:boolean,knowledge?:string[],vehicle?:string,start:Pose,goal:Pose,alternatives?:Pose[],via?:Pose[],entrances?:string[],bank?:string,departure:number,profile:Profile}
 export type Edge={id:string,row:number,start:number,end:number,a:Point,b:Point,width:number,kind:string,surface:string,support:string,
  municipal?:number[],sourceRow?:number,direction?:number,line?:number,entry?:number,private?:string,shelter?:boolean,opens?:number,roles?:string[],ceiling?:number,bend?:number,to?:string,y0?:number,y1?:number,grade?:number,gap?:number,duration?:number,room?:string,deck?:number,
  name?:string,gate?:string,signal?:[number,number],oneWay?:boolean,limit?:number,closed?:boolean,access?:string}
@@ -11,8 +11,15 @@ export type Window={start:number,duration:number,period:number,unknownWait:boole
 export type Windows=Record<string,Window>
 export function windowWait(w:Window,arrival:number){
  const start=Math.max(arrival,w.notBefore??arrival),t=start-w.start
- const phase=t-Math.floor(t/w.period)*w.period
- return start-arrival+(phase>=w.duration?w.period-phase:0)
+ if(w.duration>=w.period)return start-arrival
+ const cycle=Math.floor(t/w.period)
+ const close=w.start+cycle*w.period+w.duration,next=w.start+(cycle+1)*w.period
+ // Compare absolute boundaries: subtracting the origin can round a cutoff
+ // back into the open interval, or put an opening in the previous cycle.
+ // Allow for rounded time inputs, the cycle product and both additions.
+ // Include the product's scale even when an earlier cycle cancels the origin.
+ const roundoff=4*Number.EPSILON*Math.max(Math.abs(start),Math.abs(w.start),Math.abs(cycle*w.period))
+ return close-start>roundoff||next-start<=roundoff?start-arrival:next-arrival
 }
 export function gateCost(e:Edge,previous:string|undefined,arrival:number,overrides:string[],windows:Windows){
  let wait=Math.max(0,(e.opens??arrival)-arrival)
@@ -70,6 +77,9 @@ export function graphOf(edges:Edge[],from:Pose,to:Pose,p:Profile){
  const start=project(edges,from,p),end=project(edges,to,p)
 
  function add(e:Edge,a:Point,b:Point,reverse:boolean){
+  // After splitting at the walker, exclude only the obstructed part. The
+  // rest of this same pavement is often the way back to a side street.
+  if(p.avoid?.edge===e.id&&distance(a,p.avoid.at)+distance(p.avoid.at,b)<=distance(a,b)+1e-8)return
   const support=reverse?e.to??e.support:e.support,to=reverse?e.support:e.to??e.support
   const metres=e.kind==='lift'?0:distance(a,b),seconds=e.duration??metres/Math.min(p.pace??(p.mode==="drive"?Infinity:1.33),e.limit??Infinity)
   if(!Number.isFinite(seconds)||seconds<0||node(a,support)===node(b,to))return

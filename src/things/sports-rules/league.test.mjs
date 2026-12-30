@@ -271,3 +271,25 @@ test('every match of the calendar opens and ends, and the quick scores agree wit
   }
   assert(convert(varsity,2026).matches.every(m=>seenRules.has(m.rules)))
 })
+
+test('Waterloo versus Toronto stops at the first overtime goal in the scheduled varsity hockey game',t=>{
+  const calendar=createCalendar({skill})
+  const f=calendar.year(2027).matches.find(m=>m.id==='warriors-9567/2027-01-28')
+  assert.equal(f.rules,'hockey-varsity')
+  const engine=createRules({now:()=>f.start,skill})
+  t.after(()=>engine.stop())
+  assert.equal(engine.service.open('test',calendar.def(f)).status,'committed')
+  engine.update(.01)
+  const script=engine.script(f.id),goals=[]
+  for(let i=0;script.at(i);i++){
+    const {state,event}=script.at(i)
+    if(state.overtime&&event?.kind==='score')goals.push(state)
+  }
+  assert.equal(goals.length,1)
+  const [goal]=goals
+  assert.deepEqual(goal.overtime,{a:4,b:4})
+  assert.deepEqual(goal.score,{a:4,b:5})
+  assert.equal(goal.phase,'final')
+  assert.equal(goal.winner,'b')
+  assert(goal.clock>0)
+})

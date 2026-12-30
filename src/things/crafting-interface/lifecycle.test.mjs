@@ -63,3 +63,41 @@ test('a discovery subpage and a work socket can coexist, without accepting malfo
   assert.deepEqual(bus.adapters(),[a,b])
   leave();unmount();bus.dispose()
 })
+
+test('number shortcuts can select a sample but cannot confirm destructive study',t=>{
+  const controller=new AbortController(),clean=[],keys=['window','document','location','HTMLElement','getComputedStyle','innerWidth']
+  const old=keys.map(k=>Object.getOwnPropertyDescriptor(globalThis,k))
+  t.after(()=>{
+    controller.abort()
+    while(clean.length)clean.pop()()
+    keys.forEach((k,i)=>old[i]?Object.defineProperty(globalThis,k,old[i]):Reflect.deleteProperty(globalThis,k))
+  })
+  let click,open
+  class Element{dataset={}}
+  const button=new Element(),panel={contains:n=>n===button,classList:{add(){},toggle(){}},
+    querySelector:q=>q==='div.ui-list'?{querySelector:()=>({})}:null,querySelectorAll:()=>[]}
+  globalThis.HTMLElement=Element
+  globalThis.window={addEventListener(type,listener){if(type==='click')click=listener}}
+  globalThis.document=Object.assign(new EventTarget(),{documentElement:{lang:'en-CA'},
+    createElement:()=>({remove(){}}),head:{append(){}}})
+  globalThis.location={hostname:'localhost',search:''}
+  globalThis.getComputedStyle=()=>({getPropertyValue:()=>''})
+  globalThis.innerWidth=640
+  const ui={register:()=>()=>{},dismiss(){},read:()=>({focus:''}),present(_,id,model){model.localize()(panel);return true}}
+  const craft={machines:()=>[],subscribe:()=>()=>{},station:()=>({family:'electronics-bench'}),
+    list:()=>[],nextStart:()=>1,selection:()=>undefined,bindWorkbench(binding){open=binding.open;return ()=>{}}}
+  const services={'crafting-system':craft,'ui-framework':ui,'crafting-materials':{},'3d-printing':{}}
+  const work=thing.setup({signal:controller.signal,onCleanup:fn=>clean.push(fn),get:k=>services[k]})
+  open({station:'bench',valid:()=>true})
+  assert.equal(work.service.read().status,'inspecting')
+  function accepted(control,isTrusted){
+    button.dataset.control=control
+    let stopped=false
+    click({target:button,button:0,detail:0,isTrusted,preventDefault(){},stopImmediatePropagation(){stopped=true}})
+    return !stopped
+  }
+  assert(accepted('sample-0',false))
+  assert(accepted('study',true))
+  assert.equal(accepted('attempt',false),false)
+  assert.equal(accepted('study',false),false)
+})

@@ -210,6 +210,7 @@ import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import fittings from '../src/things/feature-modules/thing.ts'
 import {installNotices} from '../src/campus-notices.ts'
+import {installDoorControl} from '../src/things/feature-modules/domtar/index.ts'
 import {porterOrigin,porterYaw} from '../src/porter-plan.ts'
 import {unionOrigin,unionGrade,gridAngle} from '../src/union-plan.ts'
 
@@ -242,6 +243,47 @@ function assetFixture(url,missing){
   for(const name of names)if(name!==missing)scene.add(Object.assign(new T.Mesh(geometry,material),{name}))
   return {scene,disposed}
 }
+
+test('door fittings batch new rooms, wait for sibling mounts and retry only on return',async t=>{
+  const rooms=new T.Group(),cleanup=[]
+  const old=new T.Group(),first=new T.Group(),second=new T.Group(),removed=new T.Group()
+  rooms.add(old)
+  rooms.addEventListener('childadded',({child})=>{if(child===first)rooms.remove(old)})
+  t.mock.method(GLTFLoader.prototype,'loadAsync',async()=>assetFixture('door'))
+  await installDoorControl(rooms,{signal:new AbortController().signal,onCleanup:fn=>cleanup.push(fn)})
+  const queued=t.mock.method(globalThis,'queueMicrotask')
+  const other=Array.from({length:8},()=>new T.Group())
+  const probes=other.map(room=>t.mock.method(room,'getObjectByName'))
+  const attempts=()=>probes.reduce((n,p)=>n+p.mock.callCount(),0)
+  rooms.add(...other)
+  await Promise.resolve()
+  assert.equal(attempts(),8)
+  assert.equal(queued.mock.callCount(),1)
+
+  // A listener registered after the installer supplies the mount during the same dispatch.
+  rooms.addEventListener('childadded',({child})=>{
+    if(child.children.length)return
+    const mount=Object.assign(new T.Group(),{name:'EIT door control'})
+    mount.add(Object.assign(new T.Group(),{name:'EIT door control face'}))
+    child.add(mount)
+  })
+  const count=room=>room.getObjectsByProperty('name','ControlFace').length
+  rooms.add(first,second,removed)
+  rooms.remove(removed)
+  await Promise.resolve()
+  assert.deepEqual([first,second,removed].map(count),[1,1,0])
+  assert.equal(attempts(),8)
+  rooms.remove(first)
+  assert.equal(count(first),0)
+  rooms.add(first,removed)
+  await Promise.resolve()
+  assert.deepEqual([first,second,removed].map(count),[1,1,1])
+  assert.equal(attempts(),8)
+  rooms.add(new T.Group())
+  cleanup[0]()
+  await Promise.resolve()
+  assert.equal(count(rooms),0)
+})
 
 test('room replacement, interrupted loads and late failures leave the current generation alone',async t=>{
   const {host,group,add,listeners}=roomsFixture()
@@ -335,4 +377,60 @@ test('scene-only notices release nested observers on reparent and preserve borro
   assert.deepEqual(slc.children,[borrowed])
   assert.equal(other._listeners.childadded.length,0)
   assert.deepEqual(model.disposed,[1,1,1])
+})
+
+test('streamed fittings wait for the matching building, retry and attach to the current rooms',async t=>{
+  const scene=new T.Scene(),group=new T.Group(),rendered=new Set(),live=new Map(),requests=[]
+  const rooms={group,rendered,live}
+  const host=createHost([fittings],{...world,scene,rooms,plan:{layouts:[{b:{ref:'LIB',base:6.763}}]}})
+  t.after(()=>host.stop())
+  const held=Promise.withResolvers()
+  let fail=true
+  t.mock.method(GLTFLoader.prototype,'loadAsync',async url=>{
+    requests.push(url)
+    if(url.includes('notices')){
+      if(fail){fail=false;throw Error('transient')}
+      await held.promise
+    }
+    return assetFixture(url)
+  })
+  function open(ref){
+    const room={group:new T.Group(),l:{b:{ref}},ready:Promise.resolve()}
+    if(ref==='SLC'){
+      room.group.position.set(unionOrigin[0],unionGrade+.025,unionOrigin[1])
+      room.group.rotation.y=gridAngle
+    }else if(ref==='EIT'){
+      const mount=Object.assign(new T.Group(),{name:'EIT door control'})
+      mount.add(Object.assign(new T.Group(),{name:'EIT door control face'}))
+      room.group.add(mount)
+    }
+    group.add(room.group)
+    for(const attach of rendered)attach(room)
+    live.set(room.l,room)
+    return room
+  }
+  await host.start()
+  open('AL')
+  assert.deepEqual(requests,['/assets/self-check.glb'])
+  const old=open('SLC')
+  group.remove(old.group);live.delete(old.l)
+  const current=open('SLC')
+  assert.equal(current.group.children.length,0)
+  held.resolve()
+  await current.ready
+  assert.equal(old.group.children.length,0)
+  assert.equal(current.group.children.length,2)
+  assert.equal(requests.filter(s=>s.includes('notices')).length,2)
+  assert.equal(requests.some(s=>s.includes('door-control')),false)
+  const eit=open('EIT')
+  await eit.ready
+  assert.ok(eit.group.getObjectByName('ControlFace'))
+  assert.equal(requests.filter(s=>s.includes('door-control')).length,1)
+  host.stop()
+  assert.equal(current.group.children.length,0)
+  assert.equal(rendered.size,0)
+  await host.start()
+  await Promise.all([current.ready,eit.ready])
+  assert.equal(current.group.children.length,2)
+  assert.ok(eit.group.getObjectByName('ControlFace'))
 })

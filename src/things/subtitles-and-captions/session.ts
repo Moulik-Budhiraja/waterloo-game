@@ -17,7 +17,7 @@ type Info=Description & {[invalidFields]?:boolean}
 type Programme={
   cue:Cue,info:Description,segment?:Segment,seconds?:number,revision:number,occurrence:number
 }
-type Voice={occurrence?:Occurrence,id:string,actor:string,cue:Cue,info:Info,started:number,group:Group}
+type Voice={occurrence?:Occurrence,id:string,actor:string,cue:Cue,info:Info,started:number,fresh:boolean,group:Group}
 type Group={id:string,speech:boolean,parts:Set<Voice>,signal?:Signal}
 export type Row={entry:Entry,inner?:Resolution,actor:string,owner:string,key:string,sequence:number,anonymous:string,segment?:string}
 export const order=(a:Row,b:Row)=>a.entry.onset-b.entry.onset||compare(a.owner,b.owner)||compare(a.key,b.key)||a.sequence-b.sequence||compare(a.segment??'',b.segment??'')
@@ -129,9 +129,10 @@ export function session(text:TextService,saved:unknown,now:()=>number,checkpoint
   function renumber(at?:number){
     const voices=[...playing.values()].filter(v=>v.group.speech)
     const residents=voices.filter(v=>!v.info.role||v.info.role==='resident')
-    const tied=residents.filter(v=>!live.has(v.group.id)||v.cue.time===at&&!v.info.exchange)
+    // Only first admissions at this onset compete. Later lines keep their exchange number.
+    const tied=residents.filter(v=>!numbers.has(v.actor)||v.fresh&&v.started===at)
     tied.sort((a,b)=>compare(a.cue.owner,b.cue.owner)||compare(a.cue.key,b.cue.key)||a.cue.sequence-b.cue.sequence)
-    for(const v of tied)if(!v.info.exchange)numbers.delete(v.actor)
+    for(const v of tied)numbers.delete(v.actor)
     if(new Set(residents.map(v=>v.actor)).size>1)for(const v of residents)numbered.add(v.actor)
     const used=new Set(numbers.values())
     for(const {actor} of [...tied,...residents]){
@@ -147,7 +148,8 @@ export function session(text:TextService,saved:unknown,now:()=>number,checkpoint
     const event=!speech&&typeof info.eventId==='string'&&info.eventId.trim()?JSON.stringify([owner,'event',info.eventId]):id
     const group:Group=groups.get(event)??{id:event,speech,parts:new Set()}
     const actor=speech?pair(owner,cue.speaker||key):event
-    const v={id,actor,cue,info,started:time,group,occurrence}
+    const fresh=!info.exchange||!numbers.has(actor)
+    const v={id,actor,cue,info,started:time,fresh,group,occurrence}
     playing.set(id,v);groups.set(event,group);group.parts.add(v)
     if(speech){
       if(info.exchange)reservations.get(leases.get(id)??info)?.add(actor)
@@ -340,8 +342,16 @@ export function session(text:TextService,saved:unknown,now:()=>number,checkpoint
             // Reusable keys keep their watermark until a new lease is attached.
             if(owner==='legacy')high.delete(id)
             reservations.delete(info)
-            for(const actor of actors)forget(actor)
-            forget(pair(owner,key))
+            for(const actor of actors){
+              // The next mixer start can precede its first spoken phrase. Pass the
+              // existing reservation to that lease without admitting a voice yet.
+              const next=numbers.has(actor)&&[...programmes.values()].find(p=>
+                p.info.exchange===info.exchange&&p.seconds!==undefined&&p.seconds>=0&&
+                p.info.segments?.[0]&&p.seconds<p.info.segments[0].onset&&pair(p.cue.owner,p.cue.speaker||p.cue.key)===actor)
+              if(next)reservations.get(next.info)!.add(actor)
+              else forget(actor)
+            }
+            if(!actors.has(id))forget(id)
           })
         }
       }

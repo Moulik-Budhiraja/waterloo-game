@@ -125,18 +125,9 @@ function drawBatch(parent:Group,b:Mechanism,stock:Stock,kind:string,batch:Batch)
   const mesh=new Mesh(g,material)
   mesh.name=id+'/'+kind;mesh.receiveShadow=!glass;mesh.castShadow=!glass&&['wood','enamel'].includes(kind)
   parent.add(mesh)
-  const binding=stock.materials.pack?bind(mesh,{owner:b.assembly.options.key,part:kind,family,
+  const binding=bind(mesh,{owner:b.assembly.options.key,part:kind,family,
     layout:'owner',wear:b.assembly.options.wear,roughness:bare?.33:.41,metalness:+bare,opacity:glass?.18:1,
-    contact:bare?.6:0,frame:plane([0,0,0],[1,0,0],[0,1,0]),grain:[0,1]},stock.materials):undefined
-  if(binding){
-    // Preserve metric rest coordinates when the colour batch crosses joints.
-    const compile=material.onBeforeCompile
-    material.onBeforeCompile=(shader,renderer)=>{
-      compile.call(material,shader,renderer)
-      shader.vertexShader='attribute vec3 colourRest;\n'+shader.vertexShader.replace('rest=position*mlScale','rest=colourRest*mlScale')
-    }
-    material.customProgramCacheKey=()=>id+'-metric'
-  }
+    contact:bare?.6:0,frame:plane([0,0,0],[1,0,0],[0,1,0]),grain:[0,1]},stock.materials)
   const marks=new BufferAttribute(new Float32Array(pos.count*4),4)
   g.setAttribute('doorMark',marks)
   let reduced=false,marked=false,requested=true
@@ -146,15 +137,17 @@ function drawBatch(parent:Group,b:Mechanism,stock:Stock,kind:string,batch:Batch)
     reduced=value&&!marked
     material.needsUpdate=true
   }
-  const compile=material.onBeforeCompile
+  const compile=material.onBeforeCompile,key=material.customProgramCacheKey
   material.onBeforeCompile=(shader,renderer)=>{
     compile.call(material,shader,renderer)
+    // Preserve metric rest coordinates when the colour batch crosses joints.
+    shader.vertexShader='attribute vec3 colourRest;\n'+shader.vertexShader.replace('rest=position*mlScale','rest=colourRest*mlScale')
     if(reduced)return
     shader.vertexShader=vertex+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nhit=doorMark;')
     shader.fragmentShader=fragment+shader.fragmentShader.replace('#include <roughnessmap_fragment>',
       (glass?crazing:scuff)+'\n#include <roughnessmap_fragment>')
   }
-  material.customProgramCacheKey=()=>id+'-wear-'+kind+'-'+!!binding+'-'+reduced
+  material.customProgramCacheKey=()=>key.call(material)+'-'+id+'-wear-'+kind+'-'+reduced
   let version=-1
   function refresh(){
     if(version===(b.damage?.version??0))return
@@ -194,7 +187,7 @@ function drawBatch(parent:Group,b:Mechanism,stock:Stock,kind:string,batch:Batch)
       }
       pos.needsUpdate=true;normals.needsUpdate=true;g.computeBoundingSphere()
     },
-    release(){binding?.release();material.dispose();g.dispose()}
+    release(){binding.release();material.dispose();g.dispose()}
   }
 }
 export function graphics(bank:Mechanism,stock:Stock){
@@ -240,8 +233,8 @@ export function bay(bank:Mechanism,stock:Stock,parent:Group){
     mesh.position.set(...at);mesh.scale.set(...size)
     mesh.receiveShadow=mesh.castShadow=true
     parent.add(mesh)
-    const finish=stock.materials.pack?bind(mesh,{family,owner:id,part:'bay-'+node,frame:plane([0,0,0],[1,0,0],node==='floor'?[0,0,1]:[0,1,0])},stock.materials):undefined
-    releases.push(()=>{finish?.release();mesh.material.dispose();mesh.removeFromParent()})
+    const finish=bind(mesh,{family,owner:id,part:'bay-'+node,frame:plane([0,0,0],[1,0,0],node==='floor'?[0,0,1]:[0,1,0])},stock.materials)
+    releases.push(()=>{finish.release();mesh.material.dispose();mesh.removeFromParent()})
     return mesh
   }
   for(const s of [-1,1])place('return',[s*(4+half)/2,0,0],[(4-half)/3,1,1],'brick')

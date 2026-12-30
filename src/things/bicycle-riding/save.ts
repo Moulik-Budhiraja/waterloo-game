@@ -6,6 +6,15 @@ export function snapshot(c:Cycles){
  return {id,x:v.at.x,z:v.at.y,yaw:v.yaw,gear:b.gear,phase:b.phase,fallen:b.fallen,metres:b.metres,
   chain:b.chain,wheels:b.wheels.map(({roll,flat,brake})=>({roll,flat,brake}))}
 }
+// The last compression tick can launch the bike and advance its position.
+// Remember the preceding grounded pose without writing a checkpoint.
+export function groundedSave(c:Cycles){
+ let safe=snapshot(c)
+ return {
+  beforeStep(){if(c.bike.compress===1&&!c.bike.air)safe=snapshot(c)},
+  save(){if(!c.bike.air)safe=snapshot(c);return safe}
+ }
+}
 type Record=ReturnType<typeof snapshot>
 export function accepts(data:unknown):data is Record{
  const r=data as Record

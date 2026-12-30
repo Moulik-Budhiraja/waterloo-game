@@ -137,10 +137,31 @@ for(const stage of ['asked','returned','paid','helped']){
   assert.deepEqual(snapshot(station),snapshot(w))
   if(stage==='returned'){
    // The responder is still carrying the bay bag when the west owner gets paid.
+   const pending=next.data.pendingReturn,other=pending.other
+   assert.equal(other.index,west.index)
+   delete other.paid // Older receipts can omit an unpaid flag.
+   const before=snapshot(station),receipt=structuredClone(pending),history=[...next.data.history],stored=value
+   const record=next.record
+   next.record=()=>false
+   assert.equal(station.act(p),undefined)
+   next.record=record
+   assert.deepEqual(snapshot(station),before)
+   assert.deepEqual(next.data.pendingReturn,receipt)
+   assert.deepEqual(next.data.history,history)
+   assert.equal(value,stored)
+
    assert.equal(station.act(p),'pay')
-   const reloaded=new Response(phys,undefined,new CityState(storage))
+   assert.equal(station.cases[0].owner.cash,before.owners[0][0]+500)
+   assert.equal(station.player.cash,before.cash-500)
+   assert.equal(pending.other.paid,true)
+   assert.equal(pending.other.balance,station.cases[0].owner.cash)
+   const restored=new CityState(storage),reloaded=new Response(phys,undefined,restored)
    reloaded.restore()
    assert.deepEqual(snapshot(reloaded),snapshot(station))
+   assert.notEqual(reloaded.act(p),'pay')
+   assert.equal(reloaded.cases[0].owner.cash,before.owners[0][0]+500)
+   assert.equal(reloaded.player.cash,before.cash-500)
+   assert.equal(restored.data.history.filter(x=>x.startsWith('Bag strap repair')).length,1)
   }
   if(stage==='paid'){
    assert.equal(station.offer(p).label,'Check for injuries')

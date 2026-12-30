@@ -97,14 +97,14 @@ function steps(r:Room){
       m.box(0,1.765,-.48,2.74,3.565,.97,0xb7a68c,STONE)
       m.box(0,1.181,0,1.797,2.376,.165,ink)
       for(const s of [-1,1])m.box(.394*s,1.15,.088,.776,2.299,.036,silver,STEEL)
-      m.box(.972,1.162,.02,.085,.4,.042,ink)
-      m.box(.973,1.238,.044,.054,.063,.014,0xffd56f,LIGHT)
+      m.box(.972,1.162,.074,.085,.4,.158,ink)
+      m.box(.973,1.238,.153,.054,.063,.014,0xffd56f,LIGHT)
     })
     r.wall([1.03,z],[3.69,z])
     const p=r.world(x,z+.926)
     const lift={name:'Arts',x:p[0],z:p[1],angle:r.yaw,stops:doors,home:1}
     r.elevators.push(lift)
-    callButtons(r,lift,x,z,0,.973,.051,[1.238],.054,.063,west)
+    callButtons(r,lift,x,z,0,.973,.16,[1.238],.054,.063,west)
   }
 }
 

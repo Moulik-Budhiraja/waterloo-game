@@ -23,7 +23,7 @@ type GateHooks={
 type Phase='call'|'board'|'destination'|'exit'
 export type Progress=Pose&{tick:number,generation:number,revision:number,time:number}
 export type Handle={request:Request,generation:number,revision:number,status:string,result:Promise<Itinerary|undefined>,
- route?:Itinerary,index:number,pose:Pose,metres:number,tick:number,landingReady?:Edge,replacement?:Request,phase?:Phase,cancelAfterExit?:boolean,replan?:string,waiting?:string,occupied?:string,exit?:Point,abort:AbortController,detach?:()=>void}
+ resident?:number,route?:Itinerary,index:number,pose:Pose,metres:number,tick:number,landingReady?:Edge,replacement?:Request,phase?:Phase,cancelAfterExit?:boolean,replan?:string,waiting?:string,occupied?:string,exit?:Point,abort:AbortController,detach?:()=>void}
 type Event={event:string,trip:string,actor:string,generation:number,revision:number,tick:number,edge?:string,support:string,distance:number,reason?:string}
 type Batch={revision:number,edges:Edge[]}
 type Patch=Pick<Edge,'id'|'closed'|'limit'>
@@ -199,6 +199,9 @@ export class Navigation{
   signal=AbortSignal.any([signal,this.lifetime.signal])
   const drive=request.profile.mode==='drive'
   const remote=[request.start,...request.via??[],...request.alternatives??[request.goal]].some(p=>!this.pages.has(this.world.key(p.x,p.z)))
+  // Only rule out a local standing point when no path is in reach.
+  // If the nearest attachment is obstructed, the search can try another.
+  if(request.standing&&!remote&&request.goal.support==='ground'&&!project(this.edges(),request.goal,request.profile))return
   const filter=(e:Edge)=>!this.bans.get(request.actor)?.has(e.id)&&drive===(e.kind==='turn'||e.kind==='drive')&&(!e.gate||!this.gates.get(e.gate)?.read(request.actor,request.departure,e).denied)&&!this.gates.get(e.id)?.read(request.actor,request.departure,e).denied
   const cacheKey=!remote&&!drive&&!this.gates.size&&!this.owners.size&&!this.bans.size&&!this.changes.size&&request.start.support==='ground'&&request.goal.support==='ground'&&!request.via&&!request.alternatives?JSON.stringify(request):''
   if(cacheKey&&this.recent?.key===cacheKey&&this.recent.route.sections.every(e=>this.clearSection(e,e.a,e.b,request.profile,false)))return this.recent.route
@@ -224,6 +227,8 @@ export class Navigation{
     }
     edges.push(...extra)
    }
+   const avoid=request.profile.avoid
+   if(avoid&&!remote&&!edges.some(e=>e.id!==avoid.edge&&e.support===request.start.support))return
    const revision=this.gateRevision
    const gates=[...this.gates.keys()],windows:Windows={}
    for(const [id,{hooks}] of this.gates)if(hooks.forecast)windows[id]=hooks.forecast(this.elapsed)
@@ -253,6 +258,12 @@ export class Navigation{
     if(signal.aborted||this.stopped)return
     if(revision!==this.gateRevision)return this.quote(request,signal)
     if(!route)return
+    // A sidewalk can start just centimetres past a crossing. A guest
+    // who stays at the destination must clear the actual approach,
+    // including after a detour or a network change.
+    const at=request.standing&&!route.more&&route.sections.at(-1)?.b
+    if(at&&route.sections.some(e=>e.gate&&e.kind!=='door'&&e.kind!=='lift'&&
+     distSq(...at,e.a,e.b)<=(request.profile.radius??.3)**2))return
     if(remote)return freeze(route)
     const bad=route.sections.find(e=>!this.clearSection(e,e.a,e.b,request.profile,false))
     if(!bad){
@@ -328,6 +339,38 @@ export class Navigation{
   return true
  }
  obstructed(h:Handle){if(h.status==='ready')this.invalidate(h,'blocked movement')}
+ async detour(h:Handle,edge:Edge,at:Point){
+  if(h.occupied||edge.gate&&!this.available(edge.gate)||h.status!=='ready'||h.phase)return
+  const {pose,route,abort}=h
+  const profile={...h.request.profile,avoid:{edge:edge.id,at}}
+  // Keep the accepted route live while looking for another way. An empty
+  // search, cancellation or a car driving away must not strand the walker.
+  const departure=this.elapsed
+  const alternative=await this.quote({...h.request,start:pose,departure,profile},abort.signal).catch(()=>undefined)
+  if(!alternative?.sections.length||abort.signal.aborted||h.pose!==pose||h.route!==route||h.occupied)return
+  if(!alternative.sections.every(s=>this.clearSection(s,s.a,s.b,profile)))return
+  h.request.start=pose;h.request.departure=departure
+  h.route=alternative;h.result=Promise.resolve(alternative);h.index=0;h.revision++;h.waiting=undefined
+  this.emit(h,'ready','traffic detour')
+ }
+ // A cancelled guide no longer advances, but the crowd may still have
+ // its resident on the crossing. Only the body owner can confirm clearance.
+ reconcileWalks(locate:(id:number)=>Pick<Pose,'x'|'z'>|undefined){
+  for(const [gate,h] of this.occupied){
+   if(h.resident===undefined||!h.abort.signal.aborted||h.phase||h.request.profile.mode!=='walk')continue
+   const body=locate(h.resident),radius=h.request.profile.radius??.3
+   if(body&&h.route?.sections.some(e=>{
+    if(e.gate!==gate)return false
+    // An encounter can move sideways within the crossing, off its centre line.
+    const dx=e.b[0]-e.a[0],dz=e.b[1]-e.a[1],length=Math.hypot(dx,dz)
+    const x=body.x-e.a[0],z=body.z-e.a[1]
+    if(!length)return Math.hypot(x,z)<=radius
+    const along=(x*dx+z*dz)/length,side=Math.abs(x*dz-z*dx)/length
+    return along>=-radius&&along<=length+radius&&side<=e.width/2+radius
+   }))continue
+   this.release(h)
+  }
+ }
  // Cars keep the earlier of their own stop line and the occupied sweep.
  holdingLimit(d:Driver){
   let limit=Infinity
@@ -353,14 +396,25 @@ export class Navigation{
   if(pose.support!==e.support||distance(point(pose),point(h.pose))>.001){
    this.invalidate(h,'deviation');return {action:'replan'}
   }
-  if(e.gate&&h.occupied!==e.gate){
+  // A replacement guide continues the same physical crossing. Keep the
+  // original ticket (and its traffic hold) until the body clears it.
+  const continuing=e.gate&&e.kind!=='lift'&&h.resident!==undefined&&this.occupied.get(e.gate)?.resident===h.resident
+  if(e.gate&&h.occupied!==e.gate&&!continuing){
    if(!h.waiting){h.waiting=e.gate;this.emit(h,'waiting')}
    const grant=this.gates.get(e.gate)?.read(h.request.actor,time,e)
    if(grant?.denied||grant?.available===false||grant?.access&&!p.grants?.includes(grant.access)){this.invalidate(h,"denied");return {action:"replan"}}
    if(e.kind==="lift"&&h.phase&&(grant?.full||grant?.ready===false))return {action:"wait"}
    const green=!e.signal||trafficLight(time,...e.signal)==='green'
-   if(!this.available(e.gate)||!(grant?grant.walk&&!grant.conflict&&grant.exit:green)||
-    !h.route!.sections.slice(h.index).filter(s=>s.gate===e.gate).every(s=>this.clearSection(s,s.a,s.b,p)))return {action:'wait'}
+   if(!this.available(e.gate)||!(grant?grant.walk&&!grant.conflict&&grant.exit:green))return {action:'wait'}
+   const crossing=h.route!.sections.slice(h.index).filter(s=>s.gate===e.gate)
+   const blocked=crossing.find(s=>!this.clearSection(s,s.a,s.b,p))
+   if(blocked){
+    // Report the obstructed section without granting entry, even when
+    // the vehicle is beyond the first segment of the crossing.
+    if(p.mode==='walk'&&!blocked.room&&crossing.every(s=>this.clearSection(s,s.a,s.b,p,false)))
+     return {action:'wait',traffic:blocked}
+    return {action:'wait'}
+   }
   }
   if(e.kind==='lift')return {action:'transfer',lift:e}
   return {action:'follow',target:e.b,edge:e}
@@ -384,14 +438,14 @@ export class Navigation{
   const a=point(h.pose),b=point(q),d=distance(a,b)
   if(!Number.isFinite(d)||!d||Math.abs(d+distance(b,e.b)-distance(a,e.b))>1e-6||!this.clearSection(e,a,b,h.request.profile))return false
   h.tick=q.tick;h.pose={x:q.x,z:q.z,y:this.height(e,b),support:distance(b,e.b)<1e-8?e.to??e.support:e.support};h.metres+=d
-  if(e.gate&&!h.occupied){
+  if(e.gate&&!h.occupied&&this.available(e.gate)){
    h.occupied=e.gate;h.waiting=undefined;this.occupied.set(e.gate,h);this.emit(h,'entered')
   }
   if(h.exit&&h.route!.sections.filter(s=>s.gate===h.occupied).every(s=>distSq(...b,s.a,s.b)>(h.request.profile.radius??.3)**2))this.release(h)
   if(distance(b,e.b)<1e-8){
    h.index++
    const next=h.route!.sections[h.index]
-   if(e.gate&&next?.gate!==e.gate){
+   if(e.gate&&h.occupied===e.gate&&next?.gate!==e.gate){
     if(e.kind==='door'&&e.metres>(h.request.profile.radius??.3))this.release(h)
     else h.exit=e.b
    }
@@ -487,6 +541,7 @@ export class Navigation{
   for(const d of this.drivers.keys())this.traffic?.guidance.delete(d)
   this.drivers.clear();this.bans.clear()
   for(const h of this.actors.values())this.cancel(h)
+  this.reconcileWalks(()=>undefined)
   for(const remove of this.cleanup.splice(0).reverse())remove()
   this.occupied.clear();this.listeners.clear();this.owners.clear();this.changes.clear();this.gates.clear();this.pages.clear();this.ports.clear();this.costs.clear()
  }

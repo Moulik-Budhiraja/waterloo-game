@@ -13,6 +13,7 @@ import type {Ground} from './height.ts'
 import {Beams} from './streets-beams.ts'
 import type {Air} from './horizon.ts'
 import type {reflectedPeople} from './vehicle-reflections.ts'
+import type {WorldFinishes} from './things/material-library/world.ts'
 
 type Sky=NonNullable<Air['vehicleSky']>
 function drift(a:readonly number[],b:readonly number[]){
@@ -427,7 +428,9 @@ export class Motors {
   }
   private reflected=''
   private skyAtCapture?:Sky
-  reflect(renderer:T.WebGLRenderer,scene:T.Scene,air?:Air,capture?:(draw:()=>void)=>void,people?:ReturnType<typeof reflectedPeople>){
+  readonly invalidateReflection=()=>{this.moved=true}
+  reflect(renderer:T.WebGLRenderer,scene:T.Scene,air?:Air,capture?:(draw:()=>void)=>void,
+    people?:ReturnType<typeof reflectedPeople>,finishes?:WorldFinishes){
     const skyKey=air?.reflectionKey??''
     const sky=air?.vehicleSky
     if(!this.group.visible&&!skyKey)return
@@ -450,6 +453,8 @@ export class Motors {
     if(full){
       this.reflected=skyKey
       this.skyAtCapture=sky
+      // A stationary camera and a paused sky can reuse this street indefinitely.
+      finishes?.redrawWhenReady(this.invalidateReflection)
     }
     this.moved=false
   }

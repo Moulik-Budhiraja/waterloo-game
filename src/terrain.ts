@@ -32,7 +32,6 @@ export class Terrain {
   }
   shape(x:number,z:number,surfaces=this.ground.surfaces){
     const w=128,s=w+1
-    const g=new T.BufferGeometry()
     const positions=new Float32Array(s*s*3),uv=new Float32Array(s*s*2),n=new Float32Array(s*s*3)
     // The unsplit grid fits in 16 bits. Only excavation and subdivision
     // need an index list that can change size after the first pass.
@@ -111,6 +110,7 @@ export class Terrain {
     if(coords!==positions)discard(positions)
     if(normals!==n)discard(n)
     if(map!==uv)discard(uv)
+    const g=new T.BufferGeometry()
     if(dig||split.length)g.setIndex(index)
     else g.setIndex(count===base.count?base:new T.Uint16BufferAttribute(indices.subarray(0,count),1))
     if(g.index!==base)discard(indices)
@@ -120,7 +120,9 @@ export class Terrain {
     const surface=new T.Uint8BufferAttribute(coords.length/3,1)
     g.setAttribute('surface',surface)
     const original=g.index!,compile=surfaces?.compile
-    const tile=compile?.call(surfaces,g,x,z)??g
+    let tile:T.BufferGeometry
+    try{tile=compile?.call(surfaces,g,x,z)??g}
+    catch(error){g.dispose();throw error}
     // The survey replaces this private grid in full. Other compilers can
     // retain the input, as can every reader of a published or retired tile.
     if(compile===compileSurvey&&tile.index!==original){
@@ -136,13 +138,22 @@ export class Terrain {
     if(req)return req
     const promise=(this.image?this.image(key):this.gfx.loader.loadAsync(URL_BASE+'land/'+key+'.png')).then(texture=>{
       if(this.pending.get(key)!==promise){texture.dispose();return}
-      texture.anisotropy=4
-      const mesh=new T.Mesh(this.ground.surfaces?.take(key)??this.shape(i*256,j*256),this.gfx.material(texture))
-      surveyLand(mesh)
-      terrainSeams(mesh.material)
-      mesh.receiveShadow=true;mesh.renderOrder=-2
-      this.group.add(mesh)
-      this.tiles.set(key,{key,mesh,texture,used:this.gen})
+      let geometry:T.BufferGeometry|undefined,material:T.MeshLambertMaterial|undefined,mesh:Tile['mesh']|undefined
+      try{
+        texture.anisotropy=4
+        geometry=this.ground.surfaces?.take(key)??this.shape(i*256,j*256)
+        material=this.gfx.material(texture)
+        mesh=new T.Mesh(geometry,material)
+        surveyLand(mesh)
+        terrainSeams(material)
+        mesh.receiveShadow=true;mesh.renderOrder=-2
+        this.group.add(mesh)
+        this.tiles.set(key,{key,mesh,texture,used:this.gen})
+      }catch(error){
+        mesh?.removeFromParent()
+        geometry?.dispose();texture.dispose();material?.dispose()
+        throw error
+      }
     }).finally(()=>{if(this.pending.get(key)===promise)this.pending.delete(key)})
     this.pending.set(key,promise)
     return promise

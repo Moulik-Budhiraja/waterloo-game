@@ -123,7 +123,7 @@ export class Surfaces{
   this.manifest=await streamPlans(world,this,date)
   this.world=world
  }
- private prepared=new Map<string,T.BufferGeometry>()
+ private prepared=new Map<string,{geometry?:T.BufferGeometry}>()
  stageTile(key:string,page:Atlas,base:Ground){
   const next=new Surfaces(),revision=this.revision
   next.pages.set(key,page);next.ring=this.ring;next.base=base;next.overrides=this.overrides
@@ -132,27 +132,35 @@ export class Surfaces{
   if(!faces||!g.attributes.position.array.every(Number.isFinite)||!g.index?.array.every(i=>i<g.attributes.position.count)){
    g.dispose();throw Error('Invalid staged ground '+key)
   }
-  let published=false,retired=false
   faces.retireWithGeometry(this.tiles,key)
+  return this.stageGeometry(key,revision,g,faces)
+ }
+ private stageGeometry(key:string,revision:number,geometry:T.BufferGeometry,faces:Faces|undefined){
+  // The batch outlives terrain eviction. Clear both owning links at
+  // transfer, including the Faces index which points back to the geometry.
+  const slot:{geometry?:T.BufferGeometry}={geometry}
   return {
    publish:()=>{
-    if(retired||this.revision!==revision)throw Error('Stale ground '+key)
-    this.prepared.set(key,g);this.tiles.set(key,faces);published=true
+    if(!faces||this.revision!==revision)throw Error('Stale ground '+key)
+    this.prepared.set(key,slot);this.tiles.set(key,faces)
+    faces=undefined
    },
    drop:()=>{
-    if(retired)return
-    retired=true
-    if(!published||this.prepared.get(key)===g){
-     if(published)this.prepared.delete(key)
-     g.dispose()
-    }
+    if(this.prepared.get(key)===slot)this.prepared.delete(key)
+    faces=undefined
+    const unclaimed=slot.geometry
+    slot.geometry=undefined
+    unclaimed?.dispose()
    }
   }
  }
  take(key:string){
-  const g=this.prepared.get(key)
-  if(g)this.prepared.delete(key)
-  return g
+  const slot=this.prepared.get(key)
+  if(!slot)return
+  this.prepared.delete(key)
+  const geometry=slot.geometry
+  slot.geometry=undefined
+  return geometry
  }
  tiles=new Map<string,Faces>()
  private locate(x:number,z:number){

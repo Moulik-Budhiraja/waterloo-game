@@ -130,7 +130,9 @@ function install(ctx:Context,model:DamageModel){
 }
 export default {
   id:'damage-model',requires:['physics-and-ragdoll','save-state','game-clock','resident-model','world-streaming'],
-  version:1,scope:'world',accepts,
+  // Keep v1 readers from interpreting the restored SLC ordinals. Resolving
+  // old hits still needs the actual wall spans on the first basement visit.
+  version:2,scope:'world',accepts,migrations:{1:{accepts,up:data=>data}},
   setup(ctx){
     const store=ctx.get<SaveState>('save-state')
     const model=new DamageModel(ctx.saved as Saved|undefined,ctx.checkpoint)

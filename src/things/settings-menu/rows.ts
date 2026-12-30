@@ -114,7 +114,6 @@ export function row(option:Option,host:Host):Row{
     paint=()=>{
       const current=chosen()
       name.textContent=words()
-      let stop=current
       buttons.forEach((button,i)=>{
         const c=option.choices![i],why=c.disabled?.(),name=say(text,c.label)
         const label=why?name+' · '+text.resolve(why).text:name
@@ -122,9 +121,9 @@ export function row(option:Option,host:Host):Row{
         if('literal' in c.label&&c.label.lang)button.lang=c.label.lang
         button.disabled=!!option.disabled?.()||!!why
         button.setAttribute('aria-checked',String(i===current))
-        if(!button.disabled&&buttons[stop].disabled)stop=i
       })
       // A saved choice that no longer fits must not shut keys out of the row.
+      const stop=buttons[current].disabled?buttons.findIndex(b=>!b.disabled):current
       buttons.forEach((button,i)=>{button.tabIndex=i===stop?0:-1})
     }
     base.focus=()=>buttons.find(b=>b.tabIndex===0)?.focus({preventScroll:true})
@@ -157,7 +156,7 @@ export function row(option:Option,host:Host):Row{
     const committed=()=>{const v=host.read(option.id);return typeof v==='number'?v:min}
     let drag:{id:number,shown:number,preview?:Preview}|undefined
     // From a press until its pointer has gone, native slider events are stale.
-    let contact:number|undefined
+    let contact:AbortController|undefined
     paint=()=>{
       const shown=drag?.shown??committed(),label=words(),readout=option.format?.(shown)??text.format('decimal',shown)
       name.textContent=label
@@ -203,12 +202,19 @@ export function row(option:Option,host:Host):Row{
     input.onpointerdown=e=>{
       e.preventDefault()
       if(contact!==undefined||blocked()||!e.isPrimary||e.button!==0)return
-      const pointer=contact=e.pointerId,gone=new AbortController()
-      for(const type of ['pointerup','pointercancel'] as const)window.addEventListener(type,end=>{
-        if(end.pointerId!==pointer)return
+      const pointer=e.pointerId,gone=contact=new AbortController(),{signal}=gone
+      const release=()=>{
         gone.abort()
-        setTimeout(()=>{contact=undefined})
-      },{signal:gone.signal,capture:true})
+        setTimeout(()=>{if(contact===gone)contact=undefined})
+      }
+      // Losing the window can swallow the release, even after Escape ended the drag.
+      const interrupt=()=>{release();finish(false)}
+      window.addEventListener('blur',interrupt,{signal})
+      window.addEventListener('pagehide',interrupt,{signal})
+      document.addEventListener('visibilitychange',()=>{if(document.hidden)interrupt()},{signal})
+      for(const type of ['pointerup','pointercancel'] as const)window.addEventListener(type,end=>{
+        if(end.pointerId===pointer)release()
+      },{signal,capture:true})
       input.focus({preventScroll:true})
       input.setPointerCapture(pointer)
       drag={id:pointer,shown:committed()}
@@ -233,7 +239,7 @@ export function row(option:Option,host:Host):Row{
     base.focus=()=>input.focus({preventScroll:true})
     base.cancel=()=>finish(false)
     base.preview=()=>drag?.shown
-    base.stop=()=>{finish(false)}
+    base.stop=()=>{contact?.abort();contact=undefined;finish(false)}
     base.command=command=>{
       const by={up:1,right:1,down:-1,left:-1}[command]
       if(document.activeElement!==input||!by)return false

@@ -2,7 +2,7 @@ import {readonlyGuard,reusableRow} from '../feature-modules/storage.ts'
 import {freeze,exact} from '../localized-text-system/catalogue.ts'
 import {rulesets,valid,dated,type Ruleset} from './rulesets.ts'
 import {initial,advance,next,reduce,order,over,pass,pastHalf,gather,suspend,resume,reopened,without,shorten,names,phases,kinds,grades,
-  other,replay,forfeit,
+  other,replay,forfeit,sideSize,overtimeLine,
   type State,type Grade,type Side,type Pair,type Line,type PlayEvent,type Phase} from './families.ts'
 import {fresh,validBook,type Book} from './queue.ts'
 import {validExtra} from './play.ts'
@@ -182,7 +182,8 @@ export type Saved={matches:Record_[],finals:Final[],courts?:Record<string,Book>,
 /** A game the player was in, and on which side. A resident keeps their own. */
 type Own=Readonly<{id:string,side:Side}>
 /** Whoever runs a court with a queue. `next` is the person who goes on when somebody leaves. */
-export type Host={join(match:string,person:string):boolean,leave(match:string,person:string):boolean,next(match:string):string|undefined}
+export type Host={join(match:string,person:string):boolean,leave(match:string,person:string):boolean,next(match:string):string|undefined,
+  saveBook?(court:string):Book|undefined}
 type Live={def:MatchDef,rules:Ruleset,total:number,now:number,revision:number,serials:Record<string,number>
   /** The state before the events of `state.at`, which are sorted again whenever another arrives. */
   base:State,batch:PlayEvent[],state:State,mark:Record_|null,handle:Match
@@ -264,7 +265,8 @@ function validState(s:unknown){
   if(!object(s))return false
   const pair=(v:unknown,fn:(x:unknown)=>boolean)=>object(v)&&exact(v,names)&&names.every(k=>fn(v[k]))
   const maybe=(v:unknown,fn:(x:unknown)=>boolean)=>v===null||fn(v),side=(v:unknown)=>v==='a'||v==='b'
-  return exact(s,[...Object.keys(initial({a:{active:[],bench:[]},b:{active:[],bench:[]}})),...optional(s,'extra','flagged')])&&
+  return exact(s,[...Object.keys(initial({a:{active:[],bench:[]},b:{active:[],bench:[]}})),...optional(s,'extra','flagged','conversion')])&&
+    (s.conversion===undefined||side(s.conversion))&&
     (s.extra===undefined||validExtra(s.extra))&&(s.flagged===undefined||people(s.flagged))&&phases.includes(s.phase as Phase)&&!over(s.phase as Phase)&&
     count(s.at)&&count(s.period)&&s.period>0&&maybe(s.clock,count)&&maybe(s.shot,count)&&typeof s.begun==='boolean'&&pair(s.score,count)&&
     maybe(s.ball,side)&&count(s.ready)&&maybe(s.stopped,count)&&maybe(s.flight,side)&&maybe(s.closing,count)&&
@@ -934,7 +936,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,
     return change(m,s=>{
       if(s.out.includes(person))return 'invalid'
       const size=(k:Side)=>s.line[k].active.length+s.line[k].bench.length
-      const side=want??(size('b')<size('a')?'b':'a'),line=s.line[side],full=m.rules.players[1]
+      const side=want??(size('b')<size('a')?'b':'a'),line=s.line[side],full=sideSize(m.rules,s)
       // A short side fills up at once unless the ball is in play. Only an organised side has a bench.
       const straight=line.active.length<full&&s.phase!=='live'
       if(!straight&&!m.rules.organised)return 'invalid'
@@ -995,7 +997,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,
         const off=line.active.some(p=>m.asks.has(p))?undefined:longest(line,m.shifts,k,ready)
         if(off)m.asks.add(off)
         // A side that is short takes back whoever can play as soon as it may.
-        const extra=line.active.length<r.players[1]?following(line,ready):undefined
+        const extra=line.active.length<sideSize(r,m.state)?following(line,ready):undefined
         if(extra&&may(m,extra)&&change(m,s=>({...s,line:{...s.line,[k]:{active:[...s.line[k].active,extra],bench:s.line[k].bench.filter(p=>p!==extra)}}}))==='committed')
           changed(m.shifts,k,extra,m.now)
       }
@@ -1061,12 +1063,13 @@ export function createRules(options:{now:()=>number,saved?:unknown,
     return m
   }
   function restore(r:Record_,rules:Ruleset){
+    const state=overtimeLine(rules,structuredClone(r.state),true)
     if(r.list){
-      const m=add(freeze(structuredClone(r.def)),rules,freeze(structuredClone(r.state)),{...r.serials},r.revision+1,r.temper&&structuredClone(r.temper),r.cards&&structuredClone(r.cards),r.people?structuredClone(r.people):null)
+      const m=add(freeze(structuredClone(r.def)),rules,freeze(state),{...r.serials},r.revision+1,r.temper&&structuredClone(r.temper),r.cards&&structuredClone(r.cards),r.people?structuredClone(r.people):null)
       foresee(m,r.list.world,structuredClone(r.list.rates))
       return
     }
-    const m=add(freeze(structuredClone(r.def)),rules,reopened(structuredClone(r.state)),{...r.serials},r.revision+1,r.temper&&structuredClone(r.temper),r.cards&&structuredClone(r.cards),r.people?structuredClone(r.people):null)
+    const m=add(freeze(structuredClone(r.def)),rules,reopened(state),{...r.serials},r.revision+1,r.temper&&structuredClone(r.temper),r.cards&&structuredClone(r.cards),r.people?structuredClone(r.people):null)
     m.mark=image(m)
   }
   /** Rows of other items arrive while features start. What is still unknown at the first update never will. */
@@ -1420,7 +1423,8 @@ export function createRules(options:{now:()=>number,saved?:unknown,
         m.mark?m.list&&m.people&&Object.keys(m.people.saw).length?{...m.mark,people:m.people}:m.mark:image(m))]
       const encoder=new TextEncoder(),size=(v:unknown)=>encoder.encode(JSON.stringify(v)).length+1
       // Old results go first. The tables have their own receipts.
-      const books=Object.fromEntries([...courts].filter(([,b])=>JSON.stringify(b)!==JSON.stringify(fresh())))
+      const books=Object.fromEntries([...courts].map(([id,b])=>[id,host?.saveBook?.(id)??b] as const)
+        .filter(([,b])=>JSON.stringify(b)!==JSON.stringify(fresh())))
       const extra={...(Object.keys(books).length?{courts:books}:{}),...(leagues.size?{leagues:[...leagues.values()]}:{}),...(seen?{calendar:seen}:{}),...(due.length?{due}:{}),...(mine.length?{mine}:{})}
       let room=bytes-size(matches)-size(extra)-40,from=finals.length
       while(from>0&&finals.length-from<kept){
