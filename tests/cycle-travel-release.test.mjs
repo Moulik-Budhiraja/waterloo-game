@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {registerHooks} from 'node:module'
 import ts from 'typescript'
-import {Vector2} from 'three'
+import {Object3D,Vector2} from 'three'
 import {createActivity} from '../src/things/player-activity-state/index.ts'
 import {registerOwners} from '../src/things/player-activity-state/live.ts'
 import {BicycleService} from '../src/things/bicycle-riding/index.ts'
@@ -108,6 +108,48 @@ function panelEnvironment(t){
     t.after(()=>{if(previous)Object.defineProperty(globalThis,key,previous);else delete globalThis[key]})
   }
 }
+
+test('Maya’s helmet handoff changes from Cancel to Finish at palm contact',t=>{
+  panelEnvironment(t)
+  const {cycles:c,p}=mounted(1),parts=new Map()
+  // Keep the real pose and palm-contact calculation; only the visual parts need stand-ins.
+  const root={getObjectByName(name){
+    if(!parts.has(name))parts.set(name,Object.assign(new Object3D(),{geometry:{boundingBox:{min:{y:0},max:{y:1}}}}))
+    return parts.get(name)
+  }}
+  const panel={hidden:false,style:{},offsetTop:0,offsetHeight:40}
+  const inventory={spare:true,bagKg:3}
+  Object.assign(c,{root,panel,extra:{style:{}},messageBay:1,leg:1,distance:0,segment:0,
+    met:true,offered:true,hasHelmet:false,passenger:false,transition:0,exchange:0,
+    resident:{title:true,licensed:true,cents:4500,inventory},enabled:()=>true,life:{},reachable:()=>true})
+  p.elapsed=0
+  c.vehicles[1].at.set(274.527,-255.36)
+  root.getObjectByName('moto').position.set(p.x=274.527,0,p.z=-255.36)
+  const tick=n=>{for(let i=0;i<n;i++)c.step(.05,{forward:0,right:0})}
+  c.act(true);tick(8)
+  c.refreshText()
+  assert.match(panel.textContent,/R · Cancel handoff/)
+  c.act()
+  assert.deepEqual([c.exchange,c.hasHelmet,inventory.spare],[0,false,true])
+  c.act(true);tick(8)
+  c.refreshText()
+  assert.match(panel.textContent,/R · Cancel handoff/)
+  tick(5)
+  assert.ok(c.exchange>0)
+  assert.deepEqual([c.hasHelmet,inventory.spare],[true,false])
+  c.refreshText()
+  assert.match(panel.textContent,/R · Finish/)
+  assert.doesNotMatch(panel.textContent,/Cancel handoff/)
+  c.act()
+  assert.deepEqual([c.exchange,c.hasHelmet,inventory.spare],[0,true,false])
+  c.refreshText()
+  assert.match(c.extra.textContent,/Invite Maya aboard/)
+  c.act(true)
+  c.refreshText()
+  assert.match(panel.textContent,/R · Cancel boarding/)
+  c.act()
+  assert.deepEqual([c.transition,c.passenger,c.hasHelmet,inventory.spare],[0,false,true,false])
+})
 
 test('righting replaces Mount and Return with Cancel until interrupted or mounted',t=>{
   panelEnvironment(t)

@@ -756,7 +756,7 @@ export class Cycles {
   if(this.panel.hidden)return
   const i=this.messageBay,r=this.resident
   const need=i?!r.title:!r.lease
-  const label=!i?this.bicycleAction().label:this.buying?fixed('cycle.action.buy-cancel'):this.exchange?fixed('cycle.action.handoff'):
+  const label=!i?this.bicycleAction().label:this.buying?fixed('cycle.action.buy-cancel'):this.exchange?fixed(this.hasHelmet?'interaction.container.finish':'cycle.action.handoff'):
    this.offered?fixed('cycle.action.keep'):this.transition?fixed(this.transition>0?'cycle.action.cancel-ride':'cycle.action.leaving'):
    this.mounted?fixed(this.speed>0?'cycle.action.brake':this.distance&&!this.arrived?'cycle.action.recover':'cycle.action.dismount'):
    need?ref('cycle.action.buy',{amount:550000}):
