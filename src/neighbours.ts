@@ -1,4 +1,4 @@
-import {choice,label as words,choice as option,verbatim} from './things/localized-text-system/city.ts'
+import {choice,label as words,choice as option,verbatim,type Choice,type Line} from './things/localized-text-system/city.ts'
 import {fixed,english} from './things/localized-text-system/screen.ts'
 import {ref,type Reference} from './things/localized-text-system/index.ts'
 import {liftReady} from './household.ts'
@@ -14,14 +14,37 @@ import type {Life} from './life.ts'
 import type {Traffic} from './traffic.ts'
 import {balances,action,carry,clock,distance,held,path,recover,start,working,type Local,type Point,type Save,type Town} from './household.ts'
 
+function changedPlans(city:Connections){
+  city.close()
+  city.notify(words('neighbours.notice.the-situation-has-changed-talk-to-nora-agai'))
+}
+
+export function noraDialogue(s:Save,city:Connections){
+  const page='household-nora'
+  let shown:{body:HTMLElement,revision:number}|undefined
+  function show(text:Line,choices:Choice[]){
+    city.show(words('neighbours.page.nora'),text,choices,page)
+    const body=city.panel.querySelector('p')
+    shown=body&&(s.phase==='offered'||s.phase==='agreed')?{body,revision:s.revision}:undefined
+  }
+  function update(){
+    if(!shown)return
+    if(!city.open||city.panel.dataset.page!==page||!city.panel.contains(shown.body)){shown=undefined;return}
+    // The clock owner may already have applied the deadline before this frame.
+    if(shown.revision===s.revision)return
+    shown=undefined
+    if(s.phase==='retry'&&s.time>=1027)changedPlans(city)
+  }
+  return {show,update}
+}
+
 export function noraGreeting(s:Save,before:number,available:()=>boolean,city:Connections){
   const thanks=action(s,'thanks',before)
   const revision=thanks?s.revision:before
   const eligible=()=>available()&&revision===s.revision
   function valid(){
     if(eligible())return true
-    city.close()
-    city.notify(words('neighbours.notice.the-situation-has-changed-talk-to-nora-agai'))
+    changedPlans(city)
     return false
   }
   return {thanks,revision,eligible,valid}
@@ -81,6 +104,7 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
   }
   const free=()=> (city.activity?.read().action?.owner==='household'||city.allows('use','household'))&&!city.out&&!city.drive.car&&city.crowd.encounters.carrying===undefined&&!life.product&&!life.seat&&!life.reading&&!life.motion&&!phys.riding&&!phys.passage&&p.grounded
   const byNora=()=>actors[2].group.visible&&near(actors[2].group.position,1.65)
+  const dialogue=noraDialogue(s,city)
   function greet(){
     const before=s.revision
     guard.resident?.('hello')
@@ -105,28 +129,28 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
       if(phase==='offered'){
         decide=city.numbers?.offer('p0003','books')
         const {text,speech}=mood(words('neighbours.dialogue.ivo-missed-our-pickup-he-s-still-on-a-call'),fixed('neighbours.speech.request'))
-        city.show(words('neighbours.page.nora'),text,[
+        dialogue.show(text,[
           option(decide?words('neighbours.choice.offer-to-carry-the-box-and-trade-numbers'):
             words('neighbours.choice.offer-to-carry-the-box'),
             ()=>answer(true)),option(words('neighbours.choice.say-no'),()=>answer(false))])
         city.voice?.turn(actors[2],speech,eligible)
       }else if(phase==='agreed'){
-        city.show(words('neighbours.page.nora'),words('neighbours.dialogue.the-box-is-by-the-door-are-you-still-able-t'),[
+        dialogue.show(words('neighbours.dialogue.the-box-is-by-the-door-are-you-still-able-t'),[
           option(words('neighbours.choice.yes'),()=>{if(valid()){guard.resident?.('confirm');city.close()}}),option(words('neighbours.choice.i-can-t-make-it'),()=>answer(false))])
         city.voice?.turn(actors[2],fixed('neighbours.speech.confirm'),eligible)
       }else{
         const {text,speech}=mood(s.phase==='planned'?(held(s)?words('neighbours.speech.work'):words('neighbours.speech.later')):
           s.phase==='retry'?words('neighbours.speech.walk'):s.phase==='primary'?words('neighbours.speech.pickup'):words('neighbours.speech.porch'))
-        city.show(words('neighbours.page.nora'),text,[option(words('neighbours.choice.goodbye'),()=>city.close())])
+        dialogue.show(text,[option(words('neighbours.choice.goodbye'),()=>city.close())])
         city.voice?.turn(actors[2],speech,eligible)
       }
     }
     const felt=thanks?undefined:city.feelings?.greet('p0003')
-    const choices:import('./things/localized-text-system/city.ts').Choice[]=thanks?[option(words('neighbours.choice.goodbye'),()=>city.close()) ]:
+    const choices:Choice[]=thanks?[option(words('neighbours.choice.goodbye'),()=>city.close()) ]:
       [choice(fixed('neighbours.button.how-s-it-going'),ask),option(words('neighbours.choice.goodbye'),()=>city.close())]
     city.numbers?.topic('p0003',choices,valid)
     city.dating?.topic('p0003',choices,eligible)
-    city.show(words('neighbours.page.nora'),
+    dialogue.show(
       thanks?words('neighbours.dialogue.thanks-for-getting-those-books-to-ivo'):
       felt??words('neighbours.dialogue.hi-nice-to-see-you'),choices)
     const shown=s.revision
@@ -344,6 +368,7 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
       guard.resident?.()
       if(last!==s.revision||((moving||s.phase==='carrying')&&p.elapsed-lastSaved>.5))save()
     }
+    dialogue.update()
     reserve()
     const ivo=s.ivo
     const places=[ivo,{x:439.56,z:-741.34},nora,working(s,cast[3])?{x:508.17,z:-601.53}:{x:462.06,z:-690.17}]

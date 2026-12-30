@@ -1,7 +1,78 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {action,carry,clock,path,start} from '../src/household.ts'
-import {noraGreeting} from '../src/neighbours.ts'
+import {noraDialogue,noraGreeting} from '../src/neighbours.ts'
+import {fixed} from '../src/things/localized-text-system/screen.ts'
+
+function conversation(agreed=false){
+  const local={year:2026,month:12,day:17,dayOfWeek:4,minute:1026}
+  const s=start(local),notices=[]
+  clock(s,local)
+  if(agreed)assert.ok(action(s,'accept',s.revision))
+  let body,closed=0
+  const city={open:false,panel:{dataset:{},querySelector:q=>q==='p'?body:null,contains:q=>body===q},
+    show(title,text,choices,page){this.open=true;this.panel.dataset.page=page;body={text}},
+    close(){this.open=false;closed++},notify:q=>notices.push(q.key)}
+  const dialogue=noraDialogue(s,city)
+  const greeting=noraGreeting(s,s.revision,()=>true,city)
+  dialogue.show(fixed('neighbours.dialogue.hi-nice-to-see-you'),[])
+  function expire(preApplied=false){
+    const target=preApplied?structuredClone(s):s
+    clock(target,{...local,minute:1027})
+    if(preApplied)Object.assign(s,target)
+    dialogue.update()
+  }
+  return {s,city,notices,dialogue,greeting,expire,closed:()=>closed}
+}
+
+for(const agreed of [false,true])for(const initial of [true,false]){
+  test(`17:07 dismisses Nora's ${agreed?'agreed':'offered'} ${initial?'greeting':'follow-up'} once`,()=>{
+    const f=conversation(agreed)
+    if(!initial)f.dialogue.show(fixed(agreed?'neighbours.dialogue.the-box-is-by-the-door-are-you-still-able-t':
+      'neighbours.dialogue.ivo-missed-our-pickup-he-s-still-on-a-call'),[])
+    f.dialogue.update()
+    assert.ok(f.city.open&&f.greeting.eligible())
+    assert.equal(f.closed(),0)
+    f.expire(agreed)
+    assert.equal(f.s.phase,'retry')
+    assert.equal(f.s.inventory.books,'p0003')
+    assert.equal(f.greeting.eligible(),false)
+    assert.equal(f.city.open,false)
+    f.dialogue.update()
+    assert.equal(f.closed(),1)
+    assert.deepEqual(f.notices,['neighbours.notice.the-situation-has-changed-talk-to-nora-agai'])
+  })
+}
+
+for(const mode of ['closed','other page','replacement'])test(`Nora deadline leaves ${mode} alone`,()=>{
+  const f=conversation(true)
+  if(mode==='closed')f.city.close()
+  else f.city.show(null,null,[],mode==='replacement'?f.city.panel.dataset.page:'phone-home')
+  const count=f.closed()
+  f.expire(true)
+  assert.equal(f.city.open,mode!=='closed')
+  assert.equal(f.closed(),count)
+  assert.deepEqual(f.notices,[])
+})
+
+test('completed pickup is not expired by the request deadline',()=>{
+  const f=conversation(true)
+  f.city.close()
+  assert.ok(action(f.s,'pickup',f.s.revision))
+  f.expire()
+  assert.equal(f.s.phase,'carrying')
+  assert.equal(f.s.inventory.books,'player')
+  assert.deepEqual(f.notices,[])
+})
+
+test('Nora still rejects a stale activation before the next dialogue update',()=>{
+  const f=conversation()
+  clock(f.s,{year:2026,month:12,day:17,dayOfWeek:4,minute:1027})
+  assert.equal(f.greeting.valid(),false)
+  f.dialogue.update()
+  assert.equal(f.closed(),1)
+  assert.equal(f.notices.length,1)
+})
 
 test('Nora’s next-day thanks keeps both conversation guards current exactly once',()=>{
   const thursday={year:2026,month:12,day:17,dayOfWeek:4,minute:1022}
