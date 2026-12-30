@@ -92,7 +92,8 @@ export class Entry{
       const across=sign!==near,passage=(rear?'rear-':'front-')+(sign<0?'left':'right')
       const free=()=>!across||!this.service.manifest(id).occupants.some(o=>o.passage===passage)
       const slide=!!(rear&&fit?.slide&&sign<0)
-      const landing=city.drive.landing(sign,car,rear?.86:0,slide,p.standY)
+      const landing=city.drive.landing(sign,car,rear?.86:0,slide,p.standY,undefined,
+        l=>!cabins.stepOccupied(city,car,l,rear?.86:0))
       const grip=this.socket(car,handle,'handle-'+passage),root=this.socket(car,handle,'actor-'+seat.passage)
       if(!landing||!grip||!root)continue
       const valid=()=>{

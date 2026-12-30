@@ -26,22 +26,33 @@ export class Cabins {
   exit(city:Connections){
     if(city.activity&&!city.activity.can('exit',{owner:'transport',speed:city.drive.exitSpeed}).allowed)return
     const car=city.drive.car
-    const landing=car&&[-1,1].map(side=>city.drive.landing(side,car,0,false,city.p.standY)).find(exit=>
-      exit&&this.clearExit(city,car,exit)&&!this.landingOccupied(city,exit))
+    const landing=car&&city.drive.landing(undefined,car,0,false,city.p.standY,undefined,exit=>
+      this.clearExit(city,car,exit)&&!this.stepOccupied(city,car,exit))
     if(!car||!landing){city.notify(words('cabins.notice.stop-where-there-is-room-by-a-door'));return}
     if(city.transfers&&!city.transfers.exit(car,landing.sign))return
     city.drive.speed=0
     this.exiting={car,start:city.p.elapsed,...landing}
   }
-  landingOccupied(city:Connections,landing:{x:number,y:number,z:number}){
+  // Choose a foothold whose whole step from the sill avoids people, so a
+  // later spot beside someone does not take the player through them.
+  stepOccupied(city:Connections,car:Car,landing:{x:number,y:number,z:number,sign:number},offset=0){
+    const [x,z]=local(car.x,car.z,car.a,landing.sign*.9,offset)
+    return this.landingOccupied(city,landing,{x,z})
+  }
+  landingOccupied(city:Connections,landing:{x:number,y:number,z:number},from:{x:number,z:number}=landing){
+    const dx=landing.x-from.x,dz=landing.z-from.z,span=dx*dx+dz*dz
+    const gap=(x:number,z:number)=>{
+      const k=span?Math.max(0,Math.min(1,((x-from.x)*dx+(z-from.z)*dz)/span)):1
+      return Math.hypot(x-from.x-dx*k,z-from.z-dz*k)
+    }
     // The station cast and the waiting motorcycle guest are drawn outside the crowd.
     const station=city.crowd?.station,guest=hosts.get(city)?.cycles?.waitingGuest
-    if(guest&&Math.hypot(guest.x-landing.x,guest.z-landing.z)<.62&&
+    if(guest&&gap(guest.x,guest.z)<.62&&
       Math.abs(city.drive.phys.height(guest.x,guest.z)-landing.y)<1.6)return true
-    if(station?.residents.some(r=>(r!==station.officer||station.onFoot)&&Math.hypot(r.x-landing.x,r.z-landing.z)<.62&&
+    if(station?.residents.some(r=>(r!==station.officer||station.onFoot)&&gap(r.x,r.z)<.62&&
       Math.abs(city.drive.phys.plan.floor(r.x,r.z)-landing.y)<1.6))return true
     const near=({x,y,z}:{x:number,y:number,z:number})=>
-      Math.abs(y-landing.y)<1.6&&Math.hypot(x-landing.x,z-landing.z)<.33+.29
+      Math.abs(y-landing.y)<1.6&&gap(x,z)<.33+.29
     return city.crowd?.selected?.some(r=>!r.seat&&r.action!=='seated'&&r.actor?.person?.group?.visible&&near(r))||
       [...city.crowd?.encounters?.active?.values()??[]].some(near)
   }

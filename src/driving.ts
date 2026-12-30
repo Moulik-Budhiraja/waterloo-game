@@ -87,7 +87,8 @@ export class Driving {
     this.phys.bodies?.cars?.enter(c)
     return true
   }
-  landing(side?:number,c=this.car,offset=0,slide=false,standY?:Walker['standY'],reserved?:number){
+  landing(side?:number,c=this.car,offset=0,slide=false,standY?:Walker['standY'],reserved?:number,
+    clear?:(spot:{x:number,y:number,z:number,sign:number,v:number})=>boolean){
     if(!c)return
     const {x,y,z,a}=c
     for(const sign of side?[side]:[-1,1]){
@@ -105,7 +106,10 @@ export class Driving {
         // The wall grid can miss a solver body or a floor the walker cannot use.
         // Try the other footholds before giving up on this door.
         const floor=standY?standY(px,h,pz):h
-        if(floor!==undefined)return {x:px,z:pz,y:floor,sign,v}
+        if(floor===undefined)continue
+        const spot={x:px,z:pz,y:floor,sign,v}
+        // A person beside the first foothold can leave a later one free.
+        if(!clear||clear(spot))return spot
       }
     }
   }

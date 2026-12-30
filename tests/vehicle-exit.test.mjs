@@ -126,6 +126,21 @@ for(const passage of [true,false])for(const who of ['station officer','waiting g
     assert.deepEqual([player.x,player.z],[1.61,.16])
   })
 
+for(const passage of [true,false])
+  test((passage?'car share':'cabins')+' exit steps past a station witness beside the first foothold',()=>{
+    const {entry,car,service,cabins,city,player,block}=vehicle()
+    block(-1.61,1)
+    city.crowd.station={residents:[{x:2.18,y:0,z:.14}]}
+    if(passage)assert.equal(entry.beginExit(car,cabins,'keyboard'),true)
+    else{cabins.exit(city);assert(cabins.exiting)}
+    for(let i=0;i<150&&(entry.active||cabins.exiting);i++){
+      if(passage)entry.step(1/60)
+      else{player.elapsed+=1/60;cabins.step({},player,city)}
+    }
+    assert.equal(service.occupant('player'),null)
+    assert.deepEqual([player.x,player.z],[1.61,.47])
+  })
+
 test('a rear passenger checks the actual rear landing for a standing resident',()=>{
   const {player,entry,drive,car,service,cabins,city,play}=vehicle(false,undefined,1,true)
   Object.assign(service,bindings(service,providers(undefined,drive),()=>true))
