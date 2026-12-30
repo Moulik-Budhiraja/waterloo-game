@@ -68,6 +68,50 @@ test('French home feedback clears on navigation and a successful retry without a
   assert.match(body.text,/Résumé/)
 })
 
+for(const funds of [true,false])test(`bill refusal stays visible and retry charges once: ${funds?'insufficient cash':'no reception'}`,t=>{
+  const {f,p,body,city,ui,notices}=handset(t,funds?'en-CA':'fr-CA')
+  f.powerSource()
+  f.advanceTo(p.plan().due+1)
+  const cash=funds?34:45,reason=funds?'insufficient funds':'aucun service'
+  city.state.data.cash=cash
+  p.reception(funds?4:0)
+  city.show=(_,lines,choices,page)=>{
+    city.panel.dataset.page=page;city.choices=choices;bindLines(body,lines)
+  }
+  city.phone=()=>{const choices=[];ui.options(choices);ui.open(choices,'Home')}
+  const action=key=>city.choices.find(c=>c.field?.key===key)[1]
+  city.phone()
+  action('phone.network.bill')()
+  const details=body.text,buttons=city.choices
+  for(let i=0;i<2;i++){
+    action('phone.bill.pay')();ui.sync()
+    assert.equal(city.panel.dataset.page,'phone-bill')
+    assert.equal(body.text,details+'\n'+reason)
+    assert.equal(city.choices,buttons)
+    assert.equal(city.state.data.cash,cash)
+    assert.equal(p.plan().arrears,3500)
+    assert.deepEqual(notices,[])
+  }
+  action('phone.home.back')()
+  assert.equal(city.panel.dataset.page,'phone-home')
+  assert.ok(!body.text.split('\n').includes(reason))
+  action('phone.network.bill')()
+  assert.equal(body.text,details)
+  const pay=action('phone.bill.pay')
+  pay()
+  assert.equal(body.text,details+'\n'+reason)
+  city.state.data.cash=45
+  p.reception(1)
+  pay();ui.sync()
+  assert.equal(city.panel.dataset.page,'phone-home')
+  assert.ok(!body.text.includes(reason))
+  assert.deepEqual(notices,['phone-network-and-numbers.notice.phone-bill-paid'])
+  pay() // A stale button must not charge the settled invoice again.
+  assert.equal(city.state.data.cash,10)
+  assert.equal(p.plan().arrears,0)
+  assert.equal(f.ledger().payments.length,1)
+})
+
 function beforeRenewal(t){
   const f=fixture(),p=f.phone,due=p.plan().due
   f.powerSource()
