@@ -784,9 +784,10 @@ export class Connections {
     if(speech&&r.actor)this.voice?.turn(r.actor.person,speech,()=>this.speaking(r))
   }
   private speaking(r:Resident){
-    return !this.state.data.custody&&this.crowd.hold===r.id&&this.crowd.selected.includes(r)&&
+    const current=this.crowd.selected.find(person=>person.id===r.id)
+    return !!current&&!this.state.data.custody&&this.crowd.hold===r.id&&
       !this.out&&!this.drive.car&&!this.life.seat&&!this.crowd.encounters.active.has(r.id)&&
-      (this.crowd.flee.get(r.id)??0)<=this.p.elapsed&&this.near(r)
+      (this.crowd.flee.get(r.id)??0)<=this.p.elapsed&&this.near(current)
   }
   ask(r:Resident){
     if(!this.near(r)||this.crowd.encounters.active.has(r.id)){this.close();return}
@@ -806,7 +807,8 @@ export class Connections {
     const decide=this.numbers?.offer(r.id,'job')
     const trade=decide?english(fixed('connections.speech.and-trade-numbers')):''
     const agree=(customer:Contact,from:Contact|undefined,reply:string)=>{
-      if(this.facing(r)&&(!this.numbers||this.speaking(r))){
+      const current=this.crowd.selected.find(person=>person.id===r.id)
+      if(current&&this.facing(current)&&(!this.numbers||this.speaking(current))){
         const phone=decide?.()
         if(this.state.order(customer,from,phone))this.notify(reply+(this.numbers?.finish(phone)??''))
       }
