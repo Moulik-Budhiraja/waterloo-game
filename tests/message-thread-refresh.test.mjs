@@ -1,6 +1,35 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {conversationView,invitationExpiry,planAction,threadView} from '../src/things/messaging-backend/thread-view.ts'
+import {conversationView,invitationExpiry,inviteAction,planAction,threadView,visit} from '../src/things/messaging-backend/thread-view.ts'
+
+for(const group of [false,true]){
+  const caption=group?'Invite group here in 30 min':'Invite here in 30 min'
+  for(const delay of [10,31])test(`${caption} uses the activation minute and location after ${delay} quiet minutes`,()=>{
+    const noon=Date.UTC(2026,8,17,12),sent=[]
+    let now=noon,point={key:'outside',level:0,x:1,y:0,z:2},place='our meeting point here'
+    const button=inviteAction(group,()=>visit(point,place,now),(op,command)=>sent.push([op,command]),assert.fail)
+    assert.equal(button.caption,caption)
+    assert.equal(sent.length,0)
+    now+=delay*60000+43999
+    point={key:'room/123',level:2,x:5,y:3,z:7};place='This building, level 2'
+    button.click()
+    const start=noon+(delay+30)*60000
+    assert.deepEqual(sent,[['send',{offer:{point,place,activity:'a visit',start,alternatives:[start+3600000]}}]])
+  })
+  test(`${caption} checks eligibility at draw and refuses without sending if it changes`,()=>{
+    let eligible=false,refused=0
+    const draw=()=>inviteAction(group,()=>eligible?visit({key:'outside',level:0,x:0,y:0,z:0},'here',0):undefined,
+      assert.fail,()=>{refused++})
+    assert.equal(draw(),undefined)
+    assert.equal(refused,0)
+    eligible=true
+    const button=draw()
+    eligible=false
+    button.click()
+    assert.equal(refused,1)
+    assert.equal(draw(),undefined)
+  })
+}
 
 for(const action of [{decision:'accept'},{decision:'decline'},{decision:'counter'},{intent:'clarify'}]){
   test(`offscreen invitation: ${action.decision??action.intent} reveals before an explicit reply`,t=>{

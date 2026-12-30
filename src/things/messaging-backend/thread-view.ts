@@ -1,4 +1,20 @@
 import type {Command} from './index.ts'
+import type {Offer,Point} from './plans.ts'
+
+export function visit(point:Point,place:string,instant:number):Offer{
+  const start=Math.floor(instant/60000)*60000+1800000
+  return {point,place,activity:'a visit',start,alternatives:[start+3600000]}
+}
+
+export function inviteAction(group:boolean,meeting:()=>Offer|undefined,
+  submit:(op:'send',fields:{offer:Offer})=>void,unavailable:()=>void){
+  if(!meeting())return
+  return {caption:group?'Invite group here in 30 min':'Invite here in 30 min',click:()=>{
+    const offer=meeting()
+    if(!offer)return unavailable()
+    submit('send',{offer})
+  }}
+}
 
 export function planAction(fields:Partial<Command>,question:{id:number,read?:number}|undefined,
   reveal:(reason:'unread')=>void,submit:(op:'respond'|'send',fields:Partial<Command>)=>void){

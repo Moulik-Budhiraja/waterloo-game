@@ -1,5 +1,5 @@
 import {travel} from './travel.ts'
-import {conversationView,invitationExpiry,planAction,threadView,type ListPosition,type ReadingPosition} from './thread-view.ts'
+import {conversationView,invitationExpiry,inviteAction,planAction,threadView,visit,type ListPosition,type ReadingPosition} from './thread-view.ts'
 import {arrived,type Point,type Terms,type Decision} from './plans.ts'
 import {liveSources} from './live.ts'
 import {bindNews,type News} from './gossip.ts'
@@ -68,8 +68,7 @@ export default {
       const point:Point={x,y,z,key:room?'room/'+room.l.b.id:'outside',level:room?.level??0}
       const place=room?(room.l.b.ref||'This building')+', level '+room.level:
         Math.hypot(x-461.62,z+688.55)<6?'308 Lester Street':'our meeting point here'
-      const start=Math.floor(clock.now().instant/60000)*60000+1800000
-      return {point,place,activity:'a visit',start,alternatives:[start+3600000]}
+      return visit(point,place,clock.now().instant)
     }
     const news=ctx.get<{news:News}>('reputation-and-gossip').news
     let gossip:ReturnType<typeof bindNews>|undefined
@@ -184,13 +183,14 @@ export default {
           span.scrollIntoView({block:'center'})
           expose()
         }
-        const planButton=(caption:string,fields:Partial<Command>)=>add(
+        const finishPlan=(committed:boolean)=>{
+          if(!committed)city.notify(words('messaging-backend.notice.could-not-send-this-message'))
+          thread(to)
+        }
+        const submitPlan=(op:'respond'|'send',command:Partial<Command>)=>finishPlan(act(to,op,command)?.status==='committed')
+        const planButton=(caption:string,fields:Partial<Command>,click=planAction(fields,q,reveal,submitPlan))=>add(
           JSON.stringify(['plan',fields.parent,fields.plan,fields.guest,fields.decision,fields.intent]),
-          option(ref('messaging-backend.message.body',{body:literal(caption)}),planAction(fields,q,reveal,(op,command)=>{
-            const result=act(to,op,command)
-            if(result?.status!=='committed')city.notify(words('messaging-backend.notice.could-not-send-this-message'))
-            thread(to)
-          })))
+          option(ref('messaging-backend.message.body',{body:literal(caption)}),click))
         if(q?.plan){
           const actions=s.choices(a,q.id)
           planButton(q.plan.conflict?'Accept · schedule conflict':'Accept invitation',{parent:q.id,decision:'accept'})
@@ -225,9 +225,10 @@ export default {
         if(group?.kind==='match')add('preference',option(ref('messaging-backend.message.body',{body:literal('Ask about favourite activities')}),()=>send('preference')))
         if(entry)add('location',option(words('messaging-backend.choice.where-are-you'),()=>send('location')))
         add('text',option(words('city.dialog.text'),()=>compose(to,before)))
-        const offer=meeting()
-        if(group?.kind!=='match'&&offer&&!lines.some(l=>l.plan?.hold||l.plan?.seats.some(v=>v.status==='booked')))
-          planButton(group?'Invite group here in 30 min':'Invite here in 30 min',{offer})
+        if(group?.kind!=='match'&&!lines.some(l=>l.plan?.hold||l.plan?.seats.some(v=>v.status==='booked'))){
+          const invite=inviteAction(!!group,meeting,submitPlan,()=>finishPlan(false))
+          if(invite)planButton(invite.caption,{},invite.click)
+        }
       }
       for(const l of lines)if(l.status==='queued')add('cancel/'+l.id,option(ref('messaging-backend.thread.cancel',{body:literal(l.body)}),()=>{act(to,'cancel',{message:l.id});thread(to)}))
       if(lines.length===50&&s.hasOlder(a,conversationKey,lines[0].id))add('older',option(words('messaging-backend.choice.older'),()=>thread(to,lines[0].id)))
