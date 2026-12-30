@@ -120,10 +120,12 @@ async function main(){
     save(claim,true)
     saved=true
    }
-   expires=(await leased('heartbeat',{id:claim.id,token:claim.token})).expires
+   const renew=async()=>{expires=(await leased('heartbeat',{id:claim.id,token:claim.token})).expires}
+   await renew()
    if(process.env.WORLD_OUTPUT)mkdirSync(process.env.WORLD_OUTPUT,{recursive:true})
    delete claim.setupPid
-   if(claim.base)await repository().refresh(call,claim,update)
+   const slowSetup=process.platform==='win32'&&process.env.WORLD_TEST_PREFIX
+   if(claim.base)await repository().refresh(call,claim,update,false,slowSetup?renew:undefined)
   }catch(e){
    if(fresh)await rollback(claim,saved)
    throw e

@@ -8,6 +8,27 @@ import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {once} from 'node:events'
 import {repository} from '../tools/world/repository.mjs'
+import {extractWithLease} from '../tools/world/extract-with-lease.mjs'
+
+test('slow extraction renews its lease and finishes writing before rollback',async t=>{
+ const root=mkdtempSync(join(tmpdir(),'world lease '))
+ t.after(()=>rmSync(root,{recursive:true,force:true}))
+ const cwd=join(root,'repo'),source=join(root,'work','runs','task','t3','source')
+ execFileSync('git',['init','-q',cwd])
+ const repo=repository(cwd)
+ writeFileSync(join(cwd,'asset'),'model')
+ repo.git(['add','asset'])
+ repo.git(['-c','user.name=Fixture','-c','user.email=test@example.invalid','-c','commit.gpgsign=false','commit','-qm','fixture'])
+ const head=repo.text('rev-parse','HEAD')
+ let beats=0
+ await extractWithLease({cwd,source,head},async()=>{beats++},10)
+ assert.ok(beats>0)
+ assert.equal(readFileSync(join(source,'asset'),'utf8'),'model')
+ const other=join(root,'other')
+ await assert.rejects(extractWithLease({cwd,source:other,head},async()=>{throw Error('Lease lost')},10),/Lease lost/)
+ assert.equal(readFileSync(join(other,'asset'),'utf8'),'model')
+ await assert.rejects(extractWithLease({cwd,source,head:'bad'},async()=>{}),/Invalid source/)
+})
 
 function snapshot(root){
  return readdirSync(root,{recursive:true}).sort().filter(name=>name!=='node_modules').map(name=>{

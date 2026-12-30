@@ -53,7 +53,20 @@ export function repository(root=process.env.WORLD_SOURCE||process.cwd(),ref='ref
  function materialize(head,source){
   if(!sha(head))throw Error('Invalid source')
   mkdirSync(source,{recursive:true})
-  const extract=folder=>execFileSync('tar',['-xf','-','-C',folder],{...options,input:git(['archive',head])})
+  // A full archive exceeds the child-process output limit. Keep the tarball
+  // off the JS heap, and don't begin extraction if Git fails partway through.
+  const extract=folder=>{
+   const temp=mkdtempSync(join(tmpdir(),'world-archive-'))
+   try{
+    const file=join(temp,'source.tar')
+    git(['archive','--format=tar','--output',file,head])
+    const fd=openSync(file,'r')
+    // GNU tar interprets backslashes in -C as escapes (e.g. work\runs).
+    const target=process.platform==='win32'?folder.replaceAll('\\','/'):folder
+    try{execFileSync('tar',['-xf','-','-C',target],{stdio:[fd,'ignore','pipe']})}
+    finally{closeSync(fd)}
+   }finally{rmSync(temp,{recursive:true,force:true,maxRetries:5})}
+  }
   const cache=process.env.WORLD_CACHE
   if(cache&&process.platform==='darwin')cachedArchive(resolve(cache),head,source,extract)
   else extract(source)
@@ -176,7 +189,7 @@ export function repository(root=process.env.WORLD_SOURCE||process.cwd(),ref='ref
   if(patch.length)execFileSync('git',['apply','--whitespace=nowarn','-'],{...options,cwd:source,input:patch,
    env:{...process.env,GIT_CEILING_DIRECTORIES:dirname(source)}})
  }
- async function refresh(call,job,save,resolveConflict=false){
+ async function refresh(call,job,save,resolveConflict=false,renew){
   if(!job.source){
    const {head}=await pull(call)
    const output=job.output
@@ -184,7 +197,12 @@ export function repository(root=process.env.WORLD_SOURCE||process.cwd(),ref='ref
    const source=mkdtempSync(join(output,'source-'))
    const ready={...job,source,base:head}
    try{
-    materialize(head,source)
+    if(renew){
+     // Slow disks can take longer than a lease to unpack concurrent workspaces.
+     // Keep signing and lease state in the parent, not in the extraction worker.
+     const {extractWithLease}=await import('./extract-with-lease.mjs')
+     await extractWithLease({cwd,head,source},renew)
+    }else materialize(head,source)
     save(ready)
    }catch(e){
     // Only this attempt's private, unpublished directory can be discarded.

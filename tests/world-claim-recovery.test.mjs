@@ -28,6 +28,8 @@ fs.writeFileSync=(path,data,opts)=>{
  return writeFileSync(path,data,opts)
 }
 cp.execFileSync=(cmd,args,opts)=>{
+ // Simulate a checkout larger than maxBuffer without allocating a 512 MiB fixture.
+ if(cmd==='git'&&args[0]==='archive'&&fault==='large-archive')opts={...opts,maxBuffer:1024}
  if((cmd==='tar'&&fault==='asset')||(cmd==='cp'&&fault==='clone')){
   const folder=args.at(-1)
   writeFileSync(folder+'/package.json','{}')
@@ -131,6 +133,11 @@ async function fixture(t){
  }
  return {run,read,file,dir,output,finish,state,calls,leases,git,repo,base}
 }
+
+test('claim setup handles an archive larger than the Git output buffer',async t=>{
+ const f=await fixture(t)
+ await f.finish(await f.run('claim','large-archive'))
+})
 
 for(const fault of ['directory','initial','asset','final']){
  test('recover after ENOSPC at '+fault,async t=>{
