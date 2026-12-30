@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {area,accept,balance,capacity,cell,deliver,empty,fields,hour,integrate,key,valid} from './water.ts'
-import {route,shoe} from './receiver.ts'
+import {receivers,route,shoe} from './receiver.ts'
 import {apply} from './sources.ts'
 const air={origins:{},wind:[0,0],celsius:-4,humidityPct:100,precipitation:'none',rateMmH:0}
 const flat=(x=.125,z=.125)=>({x,y:0,z,level:'ground',part:'path',A:0,capacity:1,area})
@@ -79,4 +79,57 @@ test('rain, exposure, freezing rain exclusion and film evaporation',()=>{
     near(balance(s).error,0)
     if(A)assert.ok(s.dried>0)
   }
+})
+
+test('only basins deep enough for pooled rain need live shelter measurements',()=>{
+  let reads=0,exposure=0,depth=.004,A=.8
+  const tiles=new Map([['0_0',{}]])
+  const ground={revision:1,tiles,groundAt(x,z,level='ground'){
+    reads++
+    const y=x===.625&&z===.625?0:depth
+    return {x,y,z,level,code:4,part:'walk'}
+  }}
+  const weather={catchment(){exposure++;return {A,exposure:A?'open':'inside'}}}
+  const {site,depression}=receivers(ground,weather,'test')
+  const read=()=>depression(.62,.63)
+  assert.equal(depression(2,2),null)
+  assert.equal(exposure,0)
+  const first=read(),cold=reads
+  assert.equal(first.capacity,4)
+  assert.equal(first.A,.8)
+  first.capacity=1
+  A=.25
+  assert.equal(read().capacity,4)
+  assert.equal(read().A,.25)
+  A=0
+  assert.equal(read(),null)
+  assert.equal(reads,cold)
+  A=1
+  depth=.003;tiles.set('0_0',{})
+  assert.equal(read().capacity,3)
+  assert.ok(reads>cold)
+  depth=.001;ground.revision++
+  assert.equal(read(),null)
+  const prior=exposure
+  assert.equal(read(),null)
+  assert.equal(exposure,prior)
+  assert.equal(site(.62,.63).capacity,.25)
+  depth=.002;ground.revision++
+  assert.equal(read().capacity,2)
+})
+
+test('a rain basin at a page edge follows the neighbouring rim through eviction and reload',()=>{
+  const tiles=new Map([['0_0',{}],['-1_0',{}]])
+  let west=.006
+  const ground={revision:1,tiles,groundAt(x,z,level='ground'){
+    if(x<0&&!tiles.has('-1_0'))return null
+    const y=x<0?west:x===.125&&z===.625?0:.004
+    return {x,y,z,level,code:4,part:'walk'}
+  }}
+  const {depression}=receivers(ground,{catchment:()=>({A:1,exposure:'open'})},'test')
+  assert.equal(depression(.12,.63).capacity,4)
+  tiles.delete('-1_0')
+  assert.equal(depression(.12,.63),null)
+  west=.003;tiles.set('-1_0',{})
+  assert.equal(depression(.12,.63).capacity,3)
 })

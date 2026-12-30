@@ -203,8 +203,8 @@ function install(ctx:Context){
     if(rain(air))for(const {x,z} of [E,shoe,{x:160.98249,z:-378.7517}]){
       if(!ground.groundAt(x,z))continue
       for(let i=-8;i<=8;i++)for(let j=-8;j<=8;j++){
-        const site=surface.site(x+i*.25,z+j*.25)
-        if(site&&site.capacity>=2)cell(next,site)
+        const site=surface.depression(x+i*.25,z+j*.25)
+        if(site)cell(next,site)
       }
     }
     // Query source owners by loaded page, including places outside campus.
