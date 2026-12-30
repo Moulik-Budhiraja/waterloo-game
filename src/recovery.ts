@@ -27,6 +27,7 @@ export function nextSlot(day:number,m:number){
   const slot=Math.ceil((m+10)/20)*20
   if(slot+5<closing(day))return day*1440+slot
 }
+const recoveryPage='clinic-recovery'
 export class Recovery{
   city:Connections
   snowy:()=>boolean
@@ -35,6 +36,7 @@ export class Recovery{
   private pressed=0
   private nearby?:number
   private restored?:Activity
+  private shown?:{episode:Episode,minute:number}
   constructor(city:Connections,snowy:()=>boolean,ride:()=>Promise<boolean>){
     this.city=city;this.snowy=snowy;this.ride=ride
     // The fixed-step controller has committed the floor and exposes the incoming
@@ -133,14 +135,26 @@ export class Recovery{
     this.city.state.record(ref('city.dialog.original',{value:verbatim('Care complete')}))
     this.city.close();this.city.notify(ref('city.dialog.original',{value:verbatim('Care complete')}))
   }
-  restore(activity?:Activity){
-    const h=this.current
-    if(!h)return
-    if(this.now>h.latest){h.latest=this.now;this.city.state.save()}
+  private syncAppointment(h:Episode,now:number){
+    if(now>h.latest){h.latest=now;this.city.state.save()}
     if(h.slot!==undefined&&h.latest>h.slot+10&&!h.seen){
       delete h.slot;delete h.ticket;this.city.state.save()
       this.city.notify(words('recovery.notice.appointment-missed-rebook-from-recovery'))
     }
+  }
+  private refresh(){
+    const panel=this.city.panel
+    const focused=panel.querySelector<HTMLButtonElement>('button:focus')
+    this.page()
+    if(focused&&this.city.open&&panel.dataset.page===recoveryPage)
+      [...panel.querySelectorAll('button')].find(b=>b.dataset.control===focused.dataset.control)?.focus({preventScroll:true})
+  }
+  restore(activity?:Activity){
+    const h=this.current,c=this.city
+    if(!h)return
+    const now=this.now
+    this.syncAppointment(h,now)
+    if(this.shown?.episode===h&&this.shown.minute!==now&&c.open&&c.panel.dataset.page===recoveryPage)this.refresh()
     if(!activity||!h.ticket||this.restored===activity||this.city.crowd.phys.current?.b.id!==43250611)return
     this.restored=activity
     for(const q of activity.points.at(-334.3295,-54.38136)??[])if(q.clinic)q.clinic.display(h.ticket)
@@ -183,9 +197,19 @@ export class Recovery{
     if(!h){c.close();return}
     const revision=c.damage?.readBody()?.revision
     const day=c.workDay(),m=Math.floor(c.clock()),now=this.now
+    const shown={episode:h,minute:now},slot=h.slot,ticket=h.ticket
     const choices:Choice[]=[]
     const add=(field:Reference,fn:()=>void)=>choices.push(option(field,()=>{
-      if(c.activity&&!c.allows('use','recovery')||h!==this.current||now!==this.now||c.otherDuty()||c.out||c.state.data.custody){c.close();return}
+      if(this.shown!==shown||c.panel&&(!c.open||c.panel.dataset.page!==recoveryPage))return
+      if(c.activity&&!c.allows('use','recovery')||h!==this.current||c.otherDuty()||c.out||c.state.data.custody){c.close();return}
+      const current=this.now
+      // A click can beat the next restore. Only cancellation of the same live booking is time-independent.
+      const cancel=field.key==='recovery.button.cancel-appointment'
+      if(slot!==h.slot||ticket!==h.ticket||(cancel?slot===undefined||h.seen||current<h.latest||current>slot+10:now!==current)){
+        this.syncAppointment(h,current)
+        this.refresh()
+        return
+      }
       fn()
     }))
     const advance=(minutes:number)=>{
@@ -204,7 +228,7 @@ export class Recovery{
       lines.push(fixed('recovery.line.biryani-shift-sign-in-before-14-15'))
       if(!offline)add(fixed('recovery.button.shifts'),()=>c.shifts())
     }
-    const slot=h.slot,available=offline?undefined:nextSlot(day,m)
+    const available=offline?undefined:nextSlot(day,m)
     if(now<h.latest){
       lines.push(ref('recovery.line.clock-moved-back-resume-at-time',{time:verbatim(time(h.latest))}))
       if(h.latest<day*1440+1440)add(ref('recovery.button.return-to-time',{time:verbatim(time(h.latest))}),()=>{advance(h.latest-now);c.close()})
@@ -267,7 +291,8 @@ export class Recovery{
       })
     }
     add(fixed('recovery.button.leave'),()=>c.close())
-    c.show(words('recovery.page.recovery'),lines,choices)
+    this.shown=shown
+    c.show(words('recovery.page.recovery'),lines,choices,recoveryPage)
   }
 }
 
