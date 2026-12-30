@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {advance,circulate,enrol,lecture} from '../src/learning.ts'
+import {Learning,advance,circulate,enrol,lecture} from '../src/learning.ts'
 import {CityState} from '../src/city-state.ts'
 const day=1440
 
@@ -17,6 +17,39 @@ test('relocation, first and last minute, missed sitting and duplicate check-in',
  advance(missed,day+600)
  assert.match(lecture(missed,'MC 2065'),/Present/)
 })
+for(const mode of ['open','jump','closed','other'])test(`first lecture move refreshes only the open timetable: ${mode}`,()=>{
+ let minute=599
+ const term=enrol(minute),pages=[]
+ const city={life:{seat:{point:{x:1,z:2}}},state:{data:{learning:term},save(){}},
+  workDay:()=>0,clock:()=>minute,open:true,panel:{dataset:{}},
+  show(title,lines,choices,page){
+   this.panel.dataset.page=page
+   pages.push({stamp:lines[1],room:lines[2].key,buttons:choices.map(c=>c.field.key)})
+  }}
+ const learning=new Learning(city,{active:{l:{b:{id:43250630}},at:()=> 'MC 2054'}})
+ learning.page()
+ assert.ok(city.panel.dataset.page)
+ assert.equal(pages[0].room,'learning.study.mc-2054-10-00-to-11-20-sit-down-to-check-in')
+ assert.ok(pages[0].buttons.includes('learning.button.wait-until-class'))
+ if(mode==='closed')city.open=false
+ if(mode==='other')city.panel.dataset.page='phone-home'
+ minute=mode==='jump'?625:600
+ if(mode==='jump')advance(term,minute)
+ learning.tick()
+ assert.equal(term.attended,undefined)
+ if(mode==='closed'||mode==='other'){
+  assert.equal(pages.length,1)
+  return
+ }
+ assert.equal(pages.length,2)
+ assert.notEqual(pages[1].stamp,pages[0].stamp)
+ assert.equal(pages[1].room,'learning.study.room-change')
+ assert.ok(!pages[1].buttons.includes('learning.button.wait-until-class'))
+ assert.ok(pages[1].buttons.includes('learning.button.check-in'))
+ minute++;learning.tick()
+ assert.equal(pages.length,2)
+})
+
 test('single borrower survives reload, a hold cannot shorten an existing loan',()=>{
  let value
  const store={getItem:()=>value,setItem:(_,v)=>value=v}
