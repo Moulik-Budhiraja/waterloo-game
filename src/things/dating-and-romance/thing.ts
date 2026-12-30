@@ -105,9 +105,11 @@ export default {
           screen=panel.querySelector('p')
         }
         say('Would you like to go out sometime?')
-        if(!service.ask(a,b,()=>!blocked&&still()&&valid(),stage=>{
+        const question=screen
+        const current=()=>screen===question&&still()
+        if(!service.ask(a,b,()=>!blocked&&current()&&valid(),stage=>{
           if(manual)turns.push({stage,instant:now()})
-          if(stage==='cancel'){if(still())city.close()}
+          if(stage==='cancel'){if(current())city.close()}
           else if(stage==='yes')say('Yes, I’d like that.')
           else if(stage==='no')say('I’d rather stay friends.')
         },true))city.close()
@@ -119,10 +121,10 @@ export default {
     const cancel=()=>{service.cancel();beat=()=>{};if(screen?.isConnected&&city.open)city.close()}
     window.addEventListener('blur',cancel)
     ctx.onCleanup(()=>window.removeEventListener('blur',cancel))
-    function update(){
+    function update({dt}={dt:0}){
       if(incoming&&(!incoming.isConnected||!city.open)){service.cancel();incoming=null}
       if(page?.isConnected&&city.open&&!active())city.close()
-      if(!manual)service.update()
+      if(!manual)service.update(dt)
       else service.updateTurns()
       beat()
     }

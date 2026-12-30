@@ -64,7 +64,8 @@ export function accepts(raw:unknown):raw is State{
 }
 export type Opportunity={kind:'class'|'work'|'party',occurrence:string,attendees:string[],speakers:string[],
   isPresent:(a:string)=>boolean,confirmed:(a:string)=>boolean,clear:(a:string,b:string)=>boolean}
-type Turn={offered?:boolean,a:string,b:string,start:number,guard:()=>boolean,delivered:boolean,reply:(stage:string)=>void}
+type Turn={offered?:boolean,a:string,b:string,start:number,guard:()=>boolean,delivered:boolean,reply:(stage:string)=>void,
+  replyTime?:{last:number,fixedMs:number}}
 export function dating(r:Residents,social:Relationships,msg:Messaging,phone:PhoneNetwork,clock:GameClock,
   town:Town,saved?:State,checkpoint=()=>{},locked=()=>false,
   available:(actor:string)=>boolean=()=>true,onQuestion?:(actor:string)=>void){
@@ -281,7 +282,8 @@ export function dating(r:Residents,social:Relationships,msg:Messaging,phone:Phon
   }
   function ask(a:string,b:string,guard:()=>boolean,reply:(stage:string)=>void,opened=false){
     if(!guard()||!canAsk(a,b)||!natural(now()+567)||!opened&&!score('opening',a,b))return false
-    turns.add({a,b,start:now(),guard,reply,delivered:false});return true
+    const start=now()
+    turns.add({a,b,start,guard,reply,delivered:false,replyTime:a===player?{last:start,fixedMs:0}:undefined});return true
   }
   function finish(t:Turn,yes:boolean){
     const {a,b}=t,k=pair(a,b)
@@ -294,11 +296,19 @@ export function dating(r:Residents,social:Relationships,msg:Messaging,phone:Phon
     }
     saveChange();t.reply(yes?'yes':'no')
   }
-  function updateTurns(){
+  function updateTurns(dt=0){
     for(const t of turns){
       if(!t.guard()||!eligible(t.a,t.b)){turns.delete(t);t.reply('cancel');continue}
-      if(!t.delivered&&now()>=t.start+234){t.delivered=true;t.reply('heard')}
-      if(now()>=t.start+567&&!t.offered){
+      const instant=now(),timer=t.replyTime
+      // Clock callbacks also inspect turns. Only a gameplay frame can fill in
+      // time for a player question while the clock is pinned.
+      if(timer&&dt>0&&Number.isFinite(dt)){
+        if(timer.last===instant)timer.fixedMs+=dt*1000
+        timer.last=instant
+      }
+      const elapsed=instant-t.start+(timer?.fixedMs??0)
+      if(!t.delivered&&elapsed>=234){t.delivered=true;t.reply('heard')}
+      if(elapsed>=567&&!t.offered){
         t.offered=true
         if(t.b===player)onQuestion?.(t.a)
         else finish(t,!!willing(t.b,t.a))
@@ -395,9 +405,9 @@ export function dating(r:Residents,social:Relationships,msg:Messaging,phone:Phon
     return Object.freeze({...structuredClone(profile(a)),reopen:options(a),matches:Object.freeze(Object.values(s.matches)
       .filter(m=>[m.a,m.b].includes(a)).map(m=>Object.freeze({target:a===m.a?m.b:m.a,channel:channel(m)})))})
   }
-  function update(){
+  function update(dt=0){
     if(stopped||locked())return
-    sync();updateTurns();meetings()
+    sync();updateTurns(dt);meetings()
     if(minute===r.minute())return
     minute=r.minute()
     for(const m of Object.values(s.matches))if([m.a,m.b].every(a=>a===player||ids.has(a)&&!r.current(a)?.absent)&&
