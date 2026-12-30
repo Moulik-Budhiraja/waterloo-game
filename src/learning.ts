@@ -193,11 +193,15 @@ export class Learning{
       if(waits.has(to))return
       waits.add(to)
       add(label,()=>{
+        const body=c.panel.querySelector('p')
+        this.timetableChange=Infinity
         if(to>s.now){
           if(c.waitUntil)c.waitUntil(to,'course')
           else {advance(s,to);c.setMinute(to%day)}
         }
-        this.page()
+        // A wait can shut down the handset or replace this page before returning.
+        if(c.open&&c.panel.dataset.page===timetablePage&&body&&c.panel.contains(body))this.page()
+        else advance(s,this.time())
       })
     }
     const room=()=>this.rooms.active?.l.b.id===43250630&&l.seat?this.rooms.active.at(l.seat.point.x,l.seat.point.z):undefined

@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Learning,advance,circulate,enrol,lecture} from '../src/learning.ts'
 import {CityState} from '../src/city-state.ts'
+import {fixture} from '../src/things/phone-network-and-numbers/fixture.ts'
+import {mobile} from '../src/things/phone-network-and-numbers/live.ts'
 const day=1440
 
 test('relocation, first and last minute, missed sitting and duplicate check-in',()=>{
@@ -21,10 +23,11 @@ function timetable(term){
  let now=term.now
  const pages=[],waits=[]
  const city={life:{seat:{point:{x:1,z:2}}},state:{data:{learning:term},save(){}},
-  workDay:()=>Math.floor(now/day),clock:()=>now%day,open:true,panel:{dataset:{}},
+  workDay:()=>Math.floor(now/day),clock:()=>now%day,open:true,
+  panel:{dataset:{},querySelector(){return this.body},contains(n){return n===this.body}},
   drive:{},crowd:{encounters:{}},otherDuty:()=>false,waitUntil:to=>waits.push(to),
   show(title,lines,choices,page){
-   this.panel.dataset.page=page
+   this.panel.dataset.page=page;this.panel.body={}
    pages.push({stamp:lines[1],room:lines[2].key,status:lines[3],choices,buttons:choices.map(c=>c.field.key)})
   }}
  const learning=new Learning(city,{active:{l:{b:{id:43250630}},at:()=> 'MC 2054'}})
@@ -108,6 +111,45 @@ test('midnight retargets tomorrow’s wait even when the course status is unchan
  assert.equal(pages.length,2)
  page.choices.find(c=>c.field.key==='learning.button.wait-to-tomorrow-10-00')[1]()
  assert.deepEqual(waits,[2*day+600])
+})
+
+for(const mode of ['shutdown','powered','other page','same page replacement'])test(`timetable wait respects handset and original page: ${mode}`,t=>{
+ const start=Date.UTC(2026,8,17,14),f=fixture(start),s=f.city.data.learning=enrol(600)
+ const pages=[],panel={dataset:{},classList:{contains:()=>false},querySelector:()=>panel.body,contains:n=>n===panel.body}
+ const minute=()=>600+Math.floor((f.clock.now().instant-start)/60000)
+ const city={state:f.city,life:{},devices:{client:'Phone'},drive:{},crowd:{encounters:{}},otherDuty:()=>false,
+  workDay:()=>Math.floor(minute()/day),clock:()=>minute()%day,panel,notify(){},
+  show(_,lines,choices,page){this.open=true;panel.dataset.page=page;panel.body={};pages.push({page,choices})},
+  close(){this.open=false;ui.screen(false);delete panel.dataset.page;pages.push({page:'closed'})},
+  waitUntil(to,reason){
+   assert.equal(reason,'course');assert.equal(to,day+600)
+   const end=start+(to-600)*60000
+   assert.equal(f.advanceTo(end),end)
+   if(mode==='other page')this.show('',[],[],'phone-home')
+   if(mode==='same page replacement')this.show('',[],[],panel.dataset.page)
+   return true
+  }}
+ const ui=mobile(city,f.phone,f.clock,()=>{})
+ t.after(()=>{ui.off();f.phone.stop();f.clock.stop()})
+ if(mode!=='shutdown')f.powerSource()
+ ui.screen(true)
+ const learning=new Learning(city,{})
+ learning.page()
+ const first=pages[0]
+ first.choices.find(c=>c.field.key==='learning.button.wait-to-tomorrow-10-00')[1]()
+ assert.equal(s.now,day+600)
+ assert.equal(s.asked,true)
+ assert.equal(s.owner,undefined) // Isabel has returned the copy by tomorrow at 10:00.
+ learning.tick()
+ assert.equal(f.phone.status().charge===0,mode==='shutdown')
+ assert.equal(city.open,mode!=='shutdown')
+ assert.deepEqual(pages.map(p=>p.page),[first.page,mode==='shutdown'?'closed':mode==='other page'?'phone-home':first.page])
+ if(mode==='powered'){
+  const noon='learning.button.wait-until-noon'
+  assert.ok(first.choices.some(c=>c.field.key===noon))
+  assert.ok(!pages[1].choices.some(c=>c.field.key===noon))
+ }
+ if(mode==='same page replacement')assert.deepEqual(pages[1].choices,[])
 })
 
 function studyCall(){
