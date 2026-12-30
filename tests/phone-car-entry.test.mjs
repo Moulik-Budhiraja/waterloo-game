@@ -61,6 +61,37 @@ for(const [prior,status,fee,fr] of [[undefined,'$12 access',12,'Accès à 12\u00
   })
 }
 
+function passengerListings(){
+  const sedan={body:0,x:0,z:0,parking:{key:'lot/4'}},cars=[sedan]
+  let listing
+  const city=Object.assign(Object.create(Connections.prototype),{
+    state:{data:{keys:['lot/4'],taken:[],jobs:0}},passage:{passengerCar:sedan},
+    p:{x:0,z:0},cam:{yaw:0},motors:{map:{around:()=>cars}},
+    crowd:{phys:{plan:{layouts:[]}}},remote:()=>true,
+    show(_title,lines){listing=english(lines[1])}
+  })
+  return {city,cars,read(){city.listings();return listing}}
+}
+
+test('Local listings shows another parked car instead of the passenger’s own seat',()=>{
+  const {cars,read}=passengerListings()
+  cars.push({body:1,x:0,z:-6,parking:{key:'lot/5'}})
+  assert.equal(read(),'SUV · ↑ 6 m · $12 access')
+})
+
+test('Local listings reports no parked cars when only the occupied car is nearby',()=>{
+  assert.equal(passengerListings().read(),'No parked cars nearby')
+})
+
+test('Local listings includes the same parked car again after the passenger leaves',()=>{
+  const {city,read}=passengerListings()
+  assert.equal(read(),'No parked cars nearby')
+  city.passage.passengerCar=undefined
+  city.p.x=1.61
+  city.p.z=.16
+  assert.equal(read(),'Sedan · ← 2 m · Member')
+})
+
 function parked(){
   const f=setup(),{city,events,offer}=f,inventory=createInventory(),id='lot/4'
   const pack=itemId('city-property','pack')

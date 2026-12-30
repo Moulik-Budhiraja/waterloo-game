@@ -572,7 +572,8 @@ export class Connections {
   listings(onRefusal?:(reason:Line)=>void){
     if(!this.remote(onRefusal))return
     const d=this.state.data
-    const car=[...this.motors.map.around(this.p.x,this.p.z,250)].filter(c=>c.parking&&!c.build&&!trafficKey(c.parking.key)).sort((a,b)=>range(this.p,a)-range(this.p,b))[0]
+    const occupied=this.passage?.passengerCar
+    const car=[...this.motors.map.around(this.p.x,this.p.z,250)].filter(c=>c!==occupied&&c.parking&&!c.build&&!trafficKey(c.parking.key)).sort((a,b)=>range(this.p,a)-range(this.p,b))[0]
     const vehicle=car&&{value:verbatim(names[car.body]),direction:verbatim(this.bearing(car))}
     const shop=this.crowd.phys.plan.layouts.find(l=>l.b.ref==='HLTH')
     const cafe=shop&&healthWorld(27.26,45.566)
