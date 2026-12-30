@@ -44,8 +44,9 @@ function jukebox(r:Room,x:number,z:number){
   r.block(x+.075,z,.758,.959,0,1.632)
   let time=0
   const [u,v]=r.world(x+.489,z)
-  r.activity.interact(u,r.y,v,words('city-diner.action.play-the-jukebox'),note=>{
-    if(time>0)return
+  const available=()=>time<=0
+  const point=r.activity.interact(u,r.y,v,words('city-diner.action.play-the-jukebox'),note=>{
+    if(!available())return
     const tune=[330,392,440,494,440,392,330,294,247,294,330,392,330,294,247,196,220,247,294,330,392,294,330,247]
     for(const [i,f] of tune.entries()){
       const t=.138+i*.194+(i%2?.028:0)
@@ -54,8 +55,9 @@ function jukebox(r:Room,x:number,z:number){
     }
     time=5.146
   },1.655)
+  point.available=available
   r.activity.animate(dt=>{
-    if(time<=0)return
+    if(available())return
     time-=dt
     disc.rotation.y+=dt*4.713
   })
