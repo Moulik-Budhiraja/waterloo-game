@@ -23,7 +23,7 @@ export async function display({model,b}:Ticket,store:ReturnType<typeof cabinet>,
    const target=pane.getRenderTarget()
    target.texture.type=T.UnsignedByteType
    target.texture.generateMipmaps=false
-   target.depthTexture=new T.DepthTexture(1024,1024,T.UnsignedIntType)
+   target.depthTexture=new T.DepthTexture(1024,1024,T.FloatType)
    pane.position.set(tall?-.2:0,tall?1:1.225,tall?.3001:-.2029)
    scene.add(pane)
    if(tall){doors.get('left')!.attach(glass);doors.get('left')!.attach(pane)}

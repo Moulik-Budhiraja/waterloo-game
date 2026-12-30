@@ -1,3 +1,6 @@
+import {compare} from './compare.ts'
+import {recipe} from './index.ts'
+import {stress} from './stress.ts'
 import * as T from 'three'
 import type {Context} from '../feature-modules/index.ts'
 import {furniture} from '../furniture-asset-contract/index.ts'
@@ -198,19 +201,34 @@ export function stage(ctx:Context,service:Service){
    pos.needsUpdate=true;g.computeVertexNormals();g.computeBoundingSphere()
  }
  function inspect(){if(store)return store.inspect();return {...bed!.inspect(),markers,samples:Object.fromEntries(samples)}}
- function capture(view:string){
-   draw()
-   const c=new T.PerspectiveCamera(view==='normal'?68:55,16/9,.02,60)
+ function camera(view:string){
+   const c=new T.PerspectiveCamera(view==='normal'?68:55,16/9,.02,300)
    if(view==='eye'){c.position.set(-.55,1.45,2.2);c.lookAt(-.20,1.1,.30)}
    else if(view==='drawer'){c.position.set(.79,1.21,1.32);c.lookAt(0,.58,.26)}
    else if(view==='normal'){c.position.set(.46,2.27,6.1);c.rotation.x=-.25}
    else if(view==='wide'){c.position.set(3,2.4,4);c.lookAt(0,.75,0)}
    else{c.position.set(1.63,1.56,1.86);c.lookAt(0,.47,0)}
-   const renderer=(window as unknown as {walk:{renderer:T.WebGLRenderer}}).walk.renderer
+   return c
+ }
+ const rendererFor=()=>(window as unknown as {walk:{renderer:T.WebGLRenderer}}).walk.renderer
+ function capture(view:string){
+   draw()
+   const c=camera(view),renderer=rendererFor()
    renderer.render(scene,c)
    return {image:renderer.domElement.toDataURL('image/jpeg',.94),eye:c.position.toArray(),cost:{...renderer.info.render}}
  }
- return {stats:service.stats,reset,fixture,prepare:fixture,settled:()=>!!bed||!!store,request,advanceTo:(ms:number)=>(store??bed!).advanceTo(ms),
+ let pending:AbortController|undefined
+ return {stats:service.stats,stress:()=>stress(service,rendererFor(),scene,[camera('normal'),camera('wide')],controller.signal),
+   cancelLoad:()=>pending?.abort(),async withhold(){
+     pending=new AbortController()
+     try{const t=await service.prepare("bunk",AbortSignal.any([controller.signal,pending.signal]));service.release(t);return "loaded"}
+     catch(e){return (e as Error).name}
+   },
+   compare(wear:'clean'|'worn'){
+     ticket!.wear(wear);draw()
+     return compare(rendererFor(),scene,camera,recipe(ticket!.b).asset.levels.map(l=>l.eligible))
+   },
+   audit:service.audit,reset,fixture,prepare:fixture,settled:()=>!!bed||!!store,request,advanceTo:(ms:number)=>(store??bed!).advanceTo(ms),
    reload,breakPart,student:(x:number)=>place(people.get('student')??person('student'),x,0,1.8,0),
    transfer:(...a:Parameters<ReturnType<typeof cabinet>['transfer']>)=>store!.transfer(...a),
    force:(id:string,c:Conditions)=>bed!.fit(id,c),fault:(c:Conditions)=>Object.assign(store?.fault??conditions,c),

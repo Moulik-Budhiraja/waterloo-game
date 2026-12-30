@@ -1,3 +1,5 @@
+import {mirrors} from './batch.ts'
+import {supply} from './supply.ts'
 import type {Thing} from '../feature-modules/index.ts'
 import type {Furniture} from '../furniture-asset-contract/index.ts'
 import {family,cases,variants,recipe,type Bed} from './index.ts'
@@ -17,6 +19,7 @@ export async function prepare(key:string,signal:AbortSignal,materials:ReturnType
  if(b.key!==key)throw Error('Wrong model')
  const {asset}=recipe(b)
  const model=await loadLevel(asset,'standard',0,signal),off:(()=>void)[]=[]
+ const finishes:ReturnType<typeof bind>[]=[]
  let released=false
  function release(){if(!released){released=true;for(const f of off.reverse())f();model.release()}}
  try{
@@ -26,9 +29,9 @@ export async function prepare(key:string,signal:AbortSignal,materials:ReturnType
      if(!(obj instanceof Mesh))throw Error('Missing mesh')
      const h=bind(obj,{owner:key,part,family:part==='linen'?'fabric':part==='glass'?'glass':part.startsWith('rail')?'metals':'wood',wear:'clean',
        grain:[1,0]},materials)
-     off.push(()=>h.release())
+     finishes.push(h);off.push(()=>h.release())
    }
-   return {model,b,release,cost:costFor(asset,'standard',0,{instance:key},1)}
+   return {model,b,release,wear:(wear:'clean'|'worn')=>finishes.forEach(h=>h.update({wear})),cost:costFor(asset,'standard',0,{instance:key},1)}
  }catch(e){release();throw e}
 }
 export default {
@@ -41,7 +44,9 @@ export default {
    let materials:ReturnType<typeof openMaterials>|undefined
    const state=accepts(ctx.saved)?structuredClone(ctx.saved):empty()
    const attached=new Map<Awaited<ReturnType<typeof prepare>>,ReturnType<typeof cabinet>>()
+   const placements=supply(furniture)
    const service={
+     placements,mirrors,
      folds:(id:string)=>state.folds[id]&&Object.freeze([...state.folds[id]]),
      setFold(id:string,side:number,mm:number,expected:number,receipt:string,vacant:boolean){
        const key=JSON.stringify([id,receipt]),folds=state.folds[id]
@@ -72,7 +77,7 @@ export default {
      release(ticket:Awaited<ReturnType<typeof prepare>>){if(tickets.delete(ticket)){
        attached.get(ticket)?.release();attached.delete(ticket);ticket.release()
      }},
-     audit:()=>({storage:'registerStorage' in interactions,rest:'registerRest' in interactions,definitions:furniture.catalogue({family}).length}),
+     audit:(city?:string)=>({...placements.audit(city),storage:'registerStorage' in interactions,rest:'registerRest' in interactions,definitions:furniture.catalogue({family}).length}),
      stats:()=>({tickets:tickets.size,bytes:[...tickets].reduce((n,t)=>n+t.cost.downloadBytes,0)})
    }
    if(typeof location!=='undefined'&&['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')){
@@ -80,7 +85,7 @@ export default {
      const qa=local.bedroomFurnitureQA=stage(ctx,service)
      ctx.onCleanup(()=>{qa.dispose();delete local.bedroomFurnitureQA})
    }
-   ctx.onCleanup(()=>{tickets.forEach(service.release);materials?.release()})
+   ctx.onCleanup(()=>{placements.dispose();tickets.forEach(service.release);materials?.release()})
    return {service,save:()=>structuredClone(state)}
  }
 } satisfies Thing
