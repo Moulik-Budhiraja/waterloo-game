@@ -161,7 +161,7 @@ test('receiving owner accepts just the next call and updates arrival once',()=>{
   assert.equal(saved.events.filter(e=>e.state==='prediction').length,1)
 })
 
-test('leaving a departed Route 13 by map travel frees the next UW departure without losing the receipt',async()=>{
+async function aboardRoute13(check){
   const {createClock}=await import('../src/things/game-clock/index.ts')
   const {hosts}=await import('../src/things/vehicle-framework/providers.ts')
   const {terminal}=await import('../src/things/grt-network-and-timetables/terminal.ts')
@@ -185,6 +185,18 @@ test('leaving a departed Route 13 by map travel frees the next UW departure with
     assert.equal(shift.network.admit,true)
     shift.platform(player)
     assert.equal(shift.aboard,Number(trip.trip))
+    await check({stand,clock,shift,player,rider,trip,next:departures[i+1]})
+  }finally{
+    for(const stop of cleanup.reverse())stop()
+    clock.stop()
+    hosts.delete(city)
+    if(before===undefined)delete globalThis.location
+    else globalThis.location=before
+  }
+}
+
+test('leaving a departed Route 13 by map travel frees the next UW departure without losing the receipt',async()=>{
+  await aboardRoute13(({stand,clock,shift,player,rider,trip,next})=>{
     clock.step(45)
     const departed=stand.save()
     assert.equal(departed.phase,'departed')
@@ -199,15 +211,51 @@ test('leaving a departed Route 13 by map travel frees the next UW departure with
     assert.equal(shift.passengers.get(Number(trip.trip)).has(rider),false)
     assert.deepEqual(stand.save().receipts,receipts)
     clock.step(120)
-    assert.equal(stand.save().calls[0].run,departures[i+1].run)
-    assert.equal(shift.network.id,Number(departures[i+1].trip))
-  }finally{
-    for(const stop of cleanup.reverse())stop()
-    clock.stop()
-    hosts.delete(city)
-    if(before===undefined)delete globalThis.location
-    else globalThis.location=before
-  }
+    assert.equal(stand.save().calls[0].run,next.run)
+    assert.equal(shift.network.id,Number(next.trip))
+  })
+})
+
+test('stepping off Route 13 through a held doorway after admission closes removes only the exiting rider',async()=>{
+  const {site}=await import('./world.mjs')
+  const {local}=await import('../src/geo.ts')
+  const {accessDecks,boardingFloor,route13:bus}=await import('../src/terminal-plan.ts')
+  const {access}=await import('../src/things/grt-bus-fleet/access.ts')
+  await aboardRoute13(({stand,clock,shift,player,rider,trip})=>{
+    const previous=accessDecks.get(bus),closed=bus.closed,equipment=access(1.295),u=bus.doors[0]
+    const place=v=>{
+      const [x,z]=local(bus.x,bus.z,bus.angle,u,v)
+      Object.assign(player,{x,z,y:boardingFloor(x,z)??bus.y+.16})
+      equipment.boxes.splice(0,equipment.boxes.length,{u,v,h:player.y-bus.y+.88,du:.56,dv:.42,dh:1.76})
+      shift.platform(player)
+      site.route13(shift,player)
+    }
+    const step=(v,seconds)=>{place(v);equipment.tick(seconds);clock.step(seconds)}
+    accessDecks.set(bus,equipment)
+    try{
+      assert.ok(stand.queue(trip.run,{id:'other',ready:stand.save().at}))
+      place(.46);equipment.tick(2);place(.46);clock.step(38)
+      assert.deepEqual(stand.save().aboard,[rider,'other'])
+      const receipts=[...stand.save().receipts]
+      assert.equal(receipts.length,2)
+      step(1.2,1.1);step(1.2,.1)
+      assert.equal(stand.save().phase,'closing')
+      assert.equal(shift.network.admit,false)
+      assert.ok(equipment.passage())
+      assert.equal(shift.aboard,Number(trip.trip))
+      step(1.45,.1)
+      assert.equal(shift.aboard,0)
+      assert.equal(shift.passengers.get(Number(trip.trip)).has(rider),false)
+      step(2.2,.1);step(2.2,3);step(2.2,1)
+      assert.equal(stand.save().phase,'departed')
+      assert.deepEqual(stand.save().aboard,['other'])
+      assert.deepEqual(stand.save().receipts,receipts)
+    }finally{
+      if(previous)accessDecks.set(bus,previous);else accessDecks.delete(bus)
+      shift.network={...shift.network,distance:0,open:!closed}
+      site.route13(shift,player)
+    }
+  })
 })
 
 test('committed game clock controls the UW stand, preview and restart preserve receipts',async()=>{

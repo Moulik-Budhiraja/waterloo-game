@@ -83,12 +83,17 @@ export function terminal(ctx:Context,clock:GameClock,get:()=>GRT|undefined,manua
     if(!shift)return
     const a=accessDecks.get(coach)?.read()
     const rider=shift.resident.id
-    if(shift.aboard===Number(b.calls[0].trip)&&!b.aboard.includes(rider)){
+    const trip=Number(b.calls[0].trip)
+    // The physical doorway can outlast admission. platform() removes the rider
+    // on exit; a restored manifest alone is not evidence of stepping off.
+    const steppedOff=(b.phase==='closing'||b.phase==='sealed'||b.phase==='waitingForGap')&&
+      shift.passengers.get(trip)?.has(rider)===false
+    if(shift.aboard===trip&&!b.aboard.includes(rider)){
       if(b.phase==='opened'&&!coach.closed&&b.aboard.length<b.capacity){
         b.aboard.push(rider)
         b.receipts.push(JSON.stringify([b.calls[0].run,rider,b.receipts.length+1]))
       }
-    }else if(!shift.aboard&&(b.phase==='opened'||b.phase==='departed'&&playerAway())){
+    }else if(!shift.aboard&&(b.phase==='opened'||steppedOff||b.phase==='departed'&&playerAway())){
       b.aboard=b.aboard.filter(id=>id!==rider)
     }
     b.capacity=a?.capacity??shift.capacity
