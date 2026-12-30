@@ -5,17 +5,23 @@ import {parseArgs} from 'node:util'
 import {cases} from './things/performance-budget/cases.mjs'
 import {withPlayer} from './things/performance-budget/session.mjs'
 
-const {values:{retina,touch,orbit,tour}}=parseArgs({options:{
-  retina:{type:'boolean'},touch:{type:'boolean'},orbit:{type:'boolean'},tour:{type:'boolean'}
+const {values:{retina,touch,orbit,tour,route,'min-seconds':seconds}}=parseArgs({options:{
+  retina:{type:'boolean'},touch:{type:'boolean'},orbit:{type:'boolean'},tour:{type:'boolean'},
+  route:{type:'string'},'min-seconds':{type:'string'}
 }})
 if(retina&&touch)throw Error('Choose one display layout')
 if(orbit&&tour)throw Error('Choose one camera route')
+// Slow frames cap simulated movement. A longer tour can complete a full
+// turn without changing the input sequence or accepting incomplete turns.
+const minimum=seconds===undefined?0:Number(seconds)*1000
+if(seconds!==undefined&&(!tour||!(minimum>0&&minimum+90000<=0x7fffffff)))
+  throw Error('Use --min-seconds with --tour and a positive duration within the timer limit')
 const [width,height]=retina?[1440,900]:cases[touch?1:0].viewport
 const deviceScaleFactor=retina||touch?2:1
 
 // The longer courtyard run revisits the glass after a full circuit.
 // Keep new cases local to this tool. The release checks use fixed inputs.
-const routes=tour?[
+const available=tour?[
  {id:'engineering',pose:[161.3,-371.445,-3.427,.024],duration:47000},
  {id:'courtyard-turn',pose:[159.874266,-376.172448,7.1,.024],turn:true,duration:9000},
  {id:'student-life',pose:[-240.469,-259.437,1.801,-.074]},
@@ -24,8 +30,10 @@ const routes=tour?[
  {id:'creek',pose:[-217,-25.8,-1.76,.31],sky:'Snow'},
  {id:'perimeter',pose:[1219.8,505.07,1.353,-.167]},
  {id:'silver-lake',pose:[720.51,448.82,-1.045,.16],sky:'Snow'}
-].map(c=>({...cases[touch?1:0],duration:22000,tour:true,...c})):
+].map(c=>({...cases[touch?1:0],tour:true,...c,duration:Math.max(c.duration??22000,minimum)})):
  cases.filter(c=>c.device===(touch?'phone':'desktop'))
+const routes=available.filter(c=>route===undefined||route===c.id)
+if(!routes.length)throw Error('Choose a route from '+available.map(c=>c.id).join(', '))
 
 async function sample(c){
  const {renderer,waterloo,controls,terrain,lens,p}=walk
@@ -109,7 +117,11 @@ async function sample(c){
      if(!running&&now-origin>=2000){running=true;key('down','ShiftLeft');key('down','KeyW')}
    }
    const clockMs=clock.now().instant-initial
-   if(!(p.elapsed>elapsed&&clockMs>0&&(c.orbit||c.tour?angle>=2*Math.PI:distance>1))||gl.getError()!==gl.NO_ERROR)throw Error('No valid moving gameplay sample')
+   const error=gl.getError()
+   if(!(p.elapsed>elapsed&&clockMs>0&&(c.orbit||c.tour?angle>=2*Math.PI:distance>1))||error!==gl.NO_ERROR)
+     throw Error('No valid moving gameplay sample '+JSON.stringify({
+       route:c.id,frames:rows.length,elapsed:p.elapsed-elapsed,clockMs,distance,angle,error
+     }))
    return {gpu,rows,distance,angle,clockMs}
  }finally{controls.clear();walk.freeze()}
 }
