@@ -12,6 +12,7 @@ import {deskPose} from './things/desks-and-office-chairs-home/pose.ts'
 import {labs as deskLabs} from './things/desks-and-office-chairs-home/thing.ts'
 import {labs as plumbingLabs} from "./things/plumbing-fixtures/thing.ts"
 import {labs as officeLabs} from './things/office-furniture/thing.ts'
+import {gyms} from './things/gym-equipment/thing.ts'
 import {worlds as restWorlds,labs as restLabs} from './things/furniture-interactions/thing.ts'
 import {labs as seatingLabs} from "./things/sofas-and-armchairs/thing.ts"
 import {smartCourts} from './things/smart-object-actions/thing.ts'
@@ -949,7 +950,7 @@ async function start(){
           recovery.limit()
           const rest=restWorlds.get(life)
           rest?.tick(dt/n)
-          if(!rest?.work.player.step(dt/n,input)&&!rest?.player.step(dt/n,input))life.step(dt/n,p,pets.stopForward?{...input,forward:0}:input,chase,phys,walk)
+          if(!gyms.get(p)?.step(dt/n,input)&&!rest?.work.player.step(dt/n,input)&&!rest?.player.step(dt/n,input))life.step(dt/n,p,pets.stopForward?{...input,forward:0}:input,chase,phys,walk)
           if(!controller?.pending){
             controls.binding?.sample()
             separate(x,z)
@@ -1171,6 +1172,7 @@ async function start(){
     finishResidents(avatar,p.elapsed)
     restWorlds.get(life)?.player.draw()
     restWorlds.get(life)?.work.player.draw()
+    gyms.get(p)?.draw()
     life.bench?.draw();finishBench(avatar)
     pickups.get(city)?.draw()
     finishPose(avatar,p.elapsed)
@@ -1524,6 +1526,7 @@ async function start(){
     get utilitiesQA(){return utilityLabs.get(life)},
     get homeDesksQA(){return deskLabs.get(life)},
     get officeFurnitureQA(){return officeLabs.get(avatar)},
+    get GymCase(){return gyms.get(p)?.qa},
     get furnitureQA(){return restLabs.get(life)},
     get plumbingQA(){return plumbingLabs.get(life)},
     get softSeatingQA(){return seatingLabs.get(life)},

@@ -147,7 +147,10 @@ export function fitness(r:Room){
   for(let i=0;i<7;i++){
     const z=14.033+i*3.562
     gymEquipment(r,'weightRack',65.54,z,-half)
-    if(i%3!==1)gymEquipment(r,'flatBench',62.614,z+.163,-half+.078*i)
+    // The isolated exercise bay replaces this bench and its movement block together.
+    const bay=i===3&&typeof location!=='undefined'&&['localhost','127.0.0.1'].includes(location.hostname)&&
+      new URLSearchParams(location.search).has('qa')&&new URLSearchParams(location.search).has('gym')
+    if(i%3!==1&&!bay)gymEquipment(r,'flatBench',62.614,z+.163,-half+.078*i)
     gymEquipment(r,'treadmill',48.329,z+.063,half)
     gymEquipment(r,'treadmill',48.329,z+1.467,half)
     if(i<6){

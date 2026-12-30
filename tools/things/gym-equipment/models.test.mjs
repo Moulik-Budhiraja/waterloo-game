@@ -8,6 +8,8 @@ import {loose} from '../asset-pipeline/rebuild.mjs'
 
 // Rest and working envelopes, X/Y/Z millimetres, from the station catalogue.
 const sizes = {
+  'rolled-mat':[610,120,120],
+  kettlebell:[220,300,220], mat:[610,6,1800], 'punching-bag':[700,1755,700],
   treadmill: [960,1570,2126], elliptical: [800,1780,2050],
   bike: [600,1200,1100], rower: [610,1100,2440],
   'power-rack': [2564,2410,2416], bench: [800,492,1540],
@@ -27,6 +29,7 @@ test('each station has an isolated Blender rebuild recipe', () => {
 // Test world positions after loading the GLB: moving the pivot without updating
 // a child socket would otherwise pass a mesh-only bounds check.
 const contacts = {
+  kettlebell:{'left-grip':[-39,284,0],'right-grip':[39,284,0]}, mat:{entry:[0,6,885]}, 'punching-bag':{strike:[0,1430,180]},
   treadmill: {'run-centre':[0,262,0], 'first-step':[0,262,889]},
   elliptical: {'left-foot':[-160,270,250], 'right-foot':[160,270,-250]},
   bike: {saddle:[0,900,200], 'left-grip':[-190,1030,-310], 'right-grip':[190,1030,-310]},

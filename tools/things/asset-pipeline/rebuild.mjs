@@ -30,7 +30,7 @@ export {recipes}
 const held='assets/things/held-props-and-grips/',loads='tools/things/held-props-and-grips/loads.py'
 const gym='tools/things/gym-equipment/'
 export const loose=new Map([
-  ...['treadmill','elliptical','bike','rower','power-rack','bench','dumbbell-rack','cable-machine'].map(name=>[
+  ...['treadmill','elliptical','bike','rower','power-rack','bench','dumbbell-rack','cable-machine','kettlebell','mat','punching-bag','rolled-mat'].map(name=>[
     'assets/things/gym-equipment/'+name+'.glb',
     {script:gym+'build.py',args:['--',name],inputs:[gym+'models/'+name+'.py']}
   ]),
