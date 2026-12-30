@@ -2,21 +2,53 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {bindMap,invalidatePresses} from '../src/things/ui-framework/map.ts'
 
-test('keyboard pinning and arrows continue from the last delivered map click',t=>{
+function mapKeyboard(t){
   const controller=new AbortController(),pins=[]
   const element=()=>Object.assign(new EventTarget(),{style:{},append(){},focus(){},setAttribute(){}})
   const full=element(),overlay=Object.assign(element(),{parentElement:{children:[]}})
   const nodes={overlay,weather:{hidden:true},resume:element()}
   const rect={left:30,top:40,x:30,y:40,width:200,height:160}
   full.getBoundingClientRect=()=>rect
-  globalThis.document={body:{children:[]},activeElement:full,createElement:element}
-  globalThis.HTMLInputElement=class {}
-  t.after(()=>{controller.abort();delete globalThis.document;delete globalThis.HTMLInputElement})
+  for(const [name,value] of Object.entries({document:{body:{children:[]},activeElement:full,createElement:element},HTMLInputElement:class {}})){
+    const old=Object.getOwnPropertyDescriptor(globalThis,name)
+    Object.defineProperty(globalThis,name,{configurable:true,value})
+    t.after(()=>{if(old)Object.defineProperty(globalThis,name,old);else delete globalThis[name]})
+  }
+  t.after(()=>controller.abort())
   const hud={full,chart:element(),dropPin:(x,y)=>pins.push([x,y])}
   // HUD owns the click request; bindMap must only update the cursor.
   full.addEventListener('click',e=>hud.dropPin(e.clientX,e.clientY))
   const map=bindMap({hud,signal:controller.signal,onCleanup(){}},id=>nodes[id]??element(),()=>{},()=>{})
-  const key=code=>map.keyboard({code,stopImmediatePropagation(){},preventDefault(){}})
+  function key(code,repeat=false){
+    const e=Object.assign(new Event('keydown',{cancelable:true}),{code,repeat})
+    map.keyboard(e)
+    return e.defaultPrevented
+  }
+  return {full,overlay,pins,key,map,element}
+}
+
+test('keypad Enter preserves destination and input defaults and pins once on the map cursor',t=>{
+  const {full,pins,key,map,element}=mapKeyboard(t)
+  document.activeElement=element()
+  assert.equal(key('NumpadEnter'),false)
+  assert.equal(key('NumpadEnter',true),true)
+  document.activeElement=new HTMLInputElement()
+  assert.equal(key('NumpadEnter'),false)
+  assert.equal(key('NumpadEnter',true),false)
+  assert.deepEqual(pins,[])
+  document.activeElement=full
+  key('ArrowRight')
+  assert.equal(key('NumpadEnter'),true)
+  assert.equal(key('NumpadEnter',true),true)
+  assert.deepEqual(pins,[[131,120]])
+  const leave=map.subview(()=>{},e=>e.code==='NumpadEnter')
+  assert.equal(key('NumpadEnter'),true)
+  assert.equal(pins.length,1)
+  leave()
+})
+
+test('keyboard pinning and arrows continue from the last delivered map click',t=>{
+  const {full,overlay,pins,key}=mapKeyboard(t)
   key('ArrowLeft')
   overlay.dispatchEvent(Object.assign(new Event('pointerdown'),{clientX:50,clientY:60}))
   key('Enter')

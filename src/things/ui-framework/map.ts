@@ -1,5 +1,5 @@
 import type {Context} from '../feature-modules/index.ts'
-import {moveCursor,step,tabIndex} from './index.ts'
+import {moveCursor,nativeActivation,step,tabIndex} from './index.ts'
 
 export type Press={button:HTMLElement,revision:number,released:boolean}
 export function invalidatePresses(presses:Map<number,Press>,revision:number,keep?:HTMLElement){
@@ -95,7 +95,7 @@ export function bindMap({hud,signal,onCleanup}:Context,node:(id:string)=>HTMLEle
     }
     if(target instanceof HTMLInputElement)return
     if(child?.keys?.(e)){e.preventDefault();return}
-    const accept=code==='Enter'||code==='Space'
+    const accept=nativeActivation(code)
     if(accept&&target!==full){
       if(e.repeat)e.preventDefault()
       return
