@@ -4,7 +4,7 @@ import * as T from 'three'
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {Graphics} from '../src/graphics.ts'
-import {identifyLand,surveyLand} from '../src/things/ground-surfaces/masks.ts'
+import {dropLandUpload,identifyLand,landBitmap,surveyLand} from '../src/things/ground-surfaces/masks.ts'
 import {clipSurfaces} from '../src/things/level-of-detail/clip.ts'
 import {noGreen} from '../tools/land-masks.mjs'
 
@@ -20,8 +20,9 @@ test('only a plain zero-green land PNG qualifies',()=>{
  assert.equal(noGreen(changed),false)
 })
 
-function scene({wrong=false,central=false,packed=false}={}){
- const image={width:1540,height:1540,src:'blob:tile'},texture=new T.Texture(image)
+function scene({wrong=false,central=false,packed=false,bitmap=false}={}){
+ const image=bitmap?{width:1540,height:1540,close(){this.width=this.height=0}}:{width:1540,height:1540,src:'blob:tile'}
+ const texture=bitmap?landBitmap(image):new T.Texture(image)
  texture.needsUpdate=true
  const clear=digest(read('2_-3'))
  identifyLand(texture,wrong?digest(read('1_-3')):clear,new Set([clear]))
@@ -127,6 +128,24 @@ test('a refit or source edit cannot borrow an earlier upload decision',()=>{
   edit(s)
   assert.equal(s.draw(),s.texture,String(edit))
  }
+})
+test('a verified ImageBitmap stays usable after a GPU eviction but cannot vouch for a replacement',()=>{
+ const s=scene({bitmap:true})
+ s.upload()
+ assert.equal(s.draw(),null)
+ dropLandUpload(s.texture)
+ s.upload()
+ assert.equal(s.draw(),null)
+ const old=s.texture.image
+ assert.equal(old.width,1540)
+ s.texture.image={width:1540,height:1540}
+ assert.equal(s.draw(),s.texture)
+ s.texture.dispose()
+ assert.equal(old.width,0)
+ const painted=scene({bitmap:true,wrong:true})
+ painted.upload()
+ assert.equal(painted.draw(),painted.texture)
+ painted.texture.dispose()
 })
 test('every upload, including restoration, checks the bytes before late substitutions',()=>{
  for(const restore of [false,true])for(const column of ['position','surface','index']){

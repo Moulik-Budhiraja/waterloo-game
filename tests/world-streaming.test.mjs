@@ -10,6 +10,7 @@ import {LocalScene} from '../src/things/world-streaming/local.ts'
 import {select,key,WorldStreaming} from '../src/things/world-streaming/index.ts'
 import {Terrain} from '../src/terrain.ts'
 import {Ground} from '../src/height.ts'
+import {dropLandUpload} from '../src/things/ground-surfaces/masks.ts'
 import {Plan} from '../src/layout.ts'
 import {afterRow} from '../src/geo.ts'
 
@@ -35,6 +36,14 @@ test('terrain bitmaps have one vertical flip and are released on retirement or c
   assert.equal(first.image,bitmap)
   assert.equal(first.flipY,false)
   assert.equal(closed,0)
+  let drops=0
+  first.addEventListener('dispose',()=>drops++)
+  dropLandUpload(first)
+  dropLandUpload(first)
+  assert.equal(drops,2)
+  assert.equal(closed,0)
+  first.dispose()
+  assert.equal(closed,1)
   first.dispose()
   assert.equal(closed,1)
   const stop=new AbortController()

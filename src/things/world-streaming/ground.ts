@@ -1,4 +1,4 @@
-import {identifyLand} from '../ground-surfaces/masks.ts'
+import {identifyLand,landBitmap} from '../ground-surfaces/masks.ts'
 import type {Campus,Block,Tree} from '../../data.ts'
 import {LocalScene} from './local.ts'
 import {validReceipt} from '../../custody.ts'
@@ -132,10 +132,7 @@ export class Session{
       }).catch(()=>undefined)
       if(bitmap){
         if(signal.aborted){bitmap.close();signal.throwIfAborted()}
-        const texture=new Texture(bitmap)
-        texture.flipY=false
-        texture.needsUpdate=true
-        texture.addEventListener('dispose',()=>bitmap.close())
+        const texture=landBitmap(bitmap)
         identifyLand(texture,land.digest)
         return texture
       }
