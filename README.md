@@ -10,7 +10,7 @@ Use Node.js 24 and a WebGL 2 browser. The repository includes the built terrain,
 
 For a local game, run `npm ci` once, then `npm run play` and open [localhost:4173](http://localhost:4173). This serves a temporary build on your computer. Press Ctrl+C to stop and remove it.
 
-The game targets 60 FPS automatically. On large displays, it starts with a smaller 3D scene to keep the first few seconds smooth. If frames keep arriving late, it reduces scene resolution and refreshes sun shadows and reflections less often. It brings detail back when the view stays smooth. Text, menus and touch controls keep their usual resolution.
+The default 100% render resolution keeps the full scene resolution, anti-aliasing, shadows and reflections for your device. For slower devices, choose **Settings → Graphics → Render resolution → Adaptive**. This mode targets 60 FPS by adjusting the scene resolution, anti-aliasing, shadow detail and how often shadows and reflections refresh. Text, menus and touch controls keep their usual resolution.
 
 To build and serve a release on the calibrated performance runner, use the following commands.
 

@@ -3,6 +3,25 @@ import assert from 'node:assert/strict'
 import {resolutionOption} from '../src/things/settings-menu/display.ts'
 import {row} from '../src/things/settings-menu/rows.ts'
 
+test('only the adaptive resolution choice allows the renderer to reduce detail',()=>{
+  for(const coarse of [false,true]){
+    const calls=[]
+    let saved
+    const option=resolutionOption({format:(_,n)=>n+'%'},{
+      coarse,scaleLimit:()=>1.5,setScale:(scale,adaptive=false)=>calls.push([scale,adaptive])
+    },()=>saved)
+    assert.equal(option.default,'100')
+    assert.equal(option.note(),undefined)
+    assert.deepEqual(option.choices.map(c=>c.value),coarse?['100','125','adaptive']:['100','125','150','adaptive'])
+    option.apply(saved='adaptive')
+    assert.equal(option.note().key,'settings-menu.resolution.dynamic')
+    option.apply(saved='100')
+    assert.equal(option.note(),undefined)
+    option.apply(saved='125')
+    assert.deepEqual(calls,[[1,true],[1,false],[1.25,false]])
+  }
+})
+
 test('a resize that disables the selected resolution leaves an enabled Tab stop immediately',()=>{
   const prior=globalThis.document,buttons=[]
   globalThis.document={createElement(tag){

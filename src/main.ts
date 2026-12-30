@@ -251,7 +251,8 @@ async function start(){
   phys.shellCast=arch.viewCast.bind(arch)
   phys.shellMeshes=arch.cameraMeshes.bind(arch)
   const rooms=new Interiors(phys,gfx,mobile)
-  const budget=recording?new FrameBudget():new FrameBudget(innerWidth,innerHeight,devicePixelRatio,mobile)
+  const budget=new FrameBudget()
+  let adaptive=false
   const mirror=courtMirror(plan,camera,mobile,budget)
   if(mirror)scene.add(mirror)
   const atrium=atriumMirror(plan,camera,mobile,gfx,budget)
@@ -832,11 +833,12 @@ async function start(){
   exposureHosts.set(city,{lens,renderer,scene,atmosphere,instant:()=>waterloo.projection?.()??NaN,
     flight:()=>document.body.classList.contains('flying')})
   displays.set(city,{canvas:renderer.domElement,coarse:mobile,scaleLimit,render,
-    setScale(scale){
-      if(scale===resolution)return
+    setScale(scale,adjust=false){
+      if(scale===resolution&&adjust===adaptive)return
       resolution=scale
-      // Explicit supersampling takes precedence over adaptive resolution.
-      if(resolution>1)budget.level=0
+      adaptive=adjust
+      // All percentage choices request a fixed scene, including 100%.
+      budget.level=adaptive?new FrameBudget(innerWidth,innerHeight,devicePixelRatio,mobile).level:0
       resize()
     },
     setDirect(on){direct=on}})
@@ -1716,12 +1718,12 @@ async function start(){
       const turn=1-Math.abs(camera.quaternion.dot(previousLook))
       const moving=camera.position.distanceToSquared(previousEye)>.0001||turn>1e-6
       previousEye.copy(camera.position);previousLook.copy(camera.quaternion)
-      if(resolution===1&&budget.sample(delta,moving,timer?.ms,turn>1e-5))sizeTargets()
+      if(adaptive&&budget.sample(delta,moving,timer?.ms,turn>1e-5))sizeTargets()
       update(clamp(delta*.001,.001,.084))
       const shadow=sun.shadow,auto=shadow.autoUpdate
-      const endTiming=timer?.begin(now,budget.level>=2||budget.level===1&&!moving)
+      const endTiming=adaptive?timer?.begin(now,budget.level>=2||budget.level===1&&!moving):undefined
       if(!budget.refreshShadow(now,!!shadow.map))shadow.autoUpdate=false
-      try{render(true)}finally{shadow.autoUpdate=auto;endTiming?.()}
+      try{render(adaptive)}finally{shadow.autoUpdate=auto;endTiming?.()}
     }else budget.reset()
     requestAnimationFrame(frame)
   }
