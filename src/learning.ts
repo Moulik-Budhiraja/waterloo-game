@@ -207,7 +207,8 @@ export class Learning{
     const room=()=>this.rooms.active?.l.b.id===43250630&&l.seat?this.rooms.active.at(l.seat.point.x,l.seat.point.z):undefined
     const status=s.owner==='player'?ref('learning.study.in-bag-value-time-value2',
       {
-        value:verbatim(s.now>s.due!?'Overdue ':'Due '),time:verbatim(stamp(s.due!)),
+        value:verbatim((this.hasCopy(s)?'Carrying course copy · ':'On loan · Not carrying course copy · ')+
+          (s.now>s.due!?'Overdue ':'Due ')),time:verbatim(stamp(s.due!)),
         value2:verbatim(s.request?' · Isabel waiting':'')}):
       s.owner===isabel?ref('learning.study.isabel-due-time-value',{time:verbatim(stamp(s.due!)),value:verbatim(s.request?' · Hold queued':'')}):
       s.pickup?ref('learning.study.collect-by-time',{time:verbatim(stamp(s.pickup))}):

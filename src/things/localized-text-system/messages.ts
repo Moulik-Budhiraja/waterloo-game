@@ -422,7 +422,7 @@ export const messages=[
   message("learning.study.decision-due-time","learning · study",{"time":"literal"},"Decision due {time}",null),
   message("learning.study.referral","learning · study · referral",{},"Graduated · Jin recommends Aunty’s Kitchen at University Shops Plaza.",null),
   message("learning.study.graduated-return-lost-copy-for-documents","learning · study",{},"Graduated · Return lost copy for documents.",null),
-  message("learning.study.in-bag-value-time-value2","learning · study",{"value":"literal","time":"literal","value2":"literal"},"In bag · {value}{time}{value2}",null),
+  message("learning.study.in-bag-value-time-value2","learning · study",{"value":"literal","time":"literal","value2":"literal"},"{value}{time}{value2}",null),
   message("learning.study.isabel-due-time-value","learning · study",{"time":"literal","value":"literal"},"Isabel · Due {time}{value}",null),
   message("learning.study.mc-2054-10-00-to-11-20-sit-down-to-check-in","learning · study",{},"MC 2054 · 10:00 to 11:20 · Sit down to check in.",null),
   message("learning.study.room-change","learning · study · room change",{},"Moved from MC 2054 to MC 2065 · 10:00 to 11:20 daily. Sit down to check in.",null),
