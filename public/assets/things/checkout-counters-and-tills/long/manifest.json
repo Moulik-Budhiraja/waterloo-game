@@ -1,0 +1,354 @@
+{
+  "version": 1,
+  "item": "checkout-counters-and-tills",
+  "model": "long",
+  "reference": "bench",
+  "origin": "floor",
+  "seed": 0,
+  "budget": "prop",
+  "inputs": [
+    {
+      "path": "tools/things/checkout-counters-and-tills/build.py",
+      "sha256": "cc988de39ecd5603d529ee3803a5f214108d56a5a1d12ca0147716b408370498"
+    }
+  ],
+  "sources": [
+    {
+      "date": "2026-12-19",
+      "url": "https://www.waterloocentralsupermarket.com/",
+      "dimensions": [
+        3.35,
+        1.3645,
+        0.949
+      ]
+    }
+  ],
+  "variants": [
+    {
+      "id": "used",
+      "tint": {},
+      "outputs": [
+        "used-l0.glb",
+        "used-l1.glb",
+        "used-l2.glb"
+      ]
+    }
+  ],
+  "levels": [
+    {
+      "bounds": [
+        3.35,
+        1.3645,
+        0.949
+      ],
+      "maxInstances": 16,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        3.35,
+        1.3645,
+        0.949
+      ],
+      "maxInstances": 32,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        3.35,
+        1.3645,
+        0.949
+      ],
+      "maxInstances": 144,
+      "eligible": false
+    }
+  ],
+  "parts": [
+    {
+      "id": "frame",
+      "parent": null,
+      "slots": [
+        "finish"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "bolted",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "base",
+          "type": "box",
+          "size": [
+            3.35,
+            0.9995,
+            0.949
+          ],
+          "center": [
+            0,
+            0.49975,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "frame",
+      "replacement": null
+    }
+  ],
+  "slots": [
+    {
+      "id": "finish"
+    }
+  ],
+  "sockets": [
+    {
+      "id": "foot-0",
+      "part": "frame",
+      "center": [
+        1.635,
+        0.0,
+        -0.4345
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "foot-1",
+      "part": "frame",
+      "center": [
+        -1.635,
+        0.0,
+        -0.4345
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "foot-2",
+      "part": "frame",
+      "center": [
+        1.635,
+        0.0,
+        0.4345
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "foot-3",
+      "part": "frame",
+      "center": [
+        -1.635,
+        0.0,
+        0.4345
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "right",
+      "part": "frame",
+      "center": [
+        1.675,
+        0.49975,
+        0.0
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "left",
+      "part": "frame",
+      "center": [
+        -1.675,
+        0.49975,
+        0.0
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "face",
+      "part": "frame",
+      "center": [
+        0.613,
+        0.9995,
+        0.4745
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "stance",
+      "part": "frame",
+      "center": [
+        0.613,
+        0.0,
+        0.9245
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "facing",
+      "part": "frame",
+      "center": [
+        0.613,
+        0.0,
+        0.0
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "body",
+      "part": "frame",
+      "center": [
+        0.613,
+        1.0,
+        0.9245
+      ],
+      "size": [
+        0.7,
+        2,
+        0.7
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ],
+  "clips": [],
+  "joints": [],
+  "files": {
+    "used-l0.glb": {
+      "bytes": 63680,
+      "sha256": "b709e0f25a9a495a7968e490a8ca6939188eafb0564d97170936a0b38bf680c0",
+      "textureBytes": 0,
+      "parts": {
+        "frame": {
+          "triangles": 768,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        }
+      }
+    },
+    "used-l1.glb": {
+      "bytes": 38620,
+      "sha256": "b8f6b0a729cf68e57509894f277c3bd3f9cf0f1f69766b88ed8c6538f53e248e",
+      "textureBytes": 0,
+      "parts": {
+        "frame": {
+          "triangles": 480,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        }
+      }
+    },
+    "used-l2.glb": {
+      "bytes": 23640,
+      "sha256": "d5a4448ce3001aef6cfb31908d4b661a622ddc86928eff689f1cf12133c6c097",
+      "textureBytes": 0,
+      "parts": {
+        "frame": {
+          "triangles": 288,
+          "colourDraws": 1,
+          "shadowDraws": 0
+        }
+      }
+    }
+  }
+}

@@ -119,27 +119,63 @@ export function subscribeBody(h:Body,listener:(event:Marker)=>void){
   if(h.released)throw Error('released')
   h.listeners.add(listener);return ()=>h.listeners.delete(listener)
 }
-export function sampleBody(h:Body,time:number){
-  return storePose(h,time,false)
-}
-// Public samples can outlive the two-frame history. Only recycle matrices
-// from the internal end-of-tick writes, which never hand out their pose.
-export function recordBody(h:Body,time:number){
-  storePose(h,time,true)
-}
-function storePose(h:Body,time:number,reusable:boolean){
+function updatePose(h:Body,time:number,includeRoot:boolean){
   if(h.released||!Number.isFinite(time))throw Error('invalid sample')
-  h.model.updateWorldMatrix(true,true)
+  // A physics commit moves the actor and any props outside the skinned model.
+  const root=includeRoot?h.root:undefined
+  root?.updateWorldMatrix(true,true)
+  if(!root||root!==h.model&&root!==h.model.parent)h.model.updateWorldMatrix(true,true)
+}
+function remember(h:Body,sample:Body['history'][number]){
+  const {time}=sample
   const last=h.history.at(-1)
   if(last&&time<last.time)h.history.length=0
-  const old=last?.time===time?h.history.pop():h.history.length===2?h.history.shift():undefined
+  if(last?.time===time)h.history.pop()
+  h.history.push(sample);if(h.history.length>2)h.history.shift()
+}
+export function sampleBody(h:Body,time:number,includeRoot=false){
+  return storePose(h,time,includeRoot,false)
+}
+// Recycle only retired presentation samples. Public and physics snapshots
+// may be retained by readers after the two-frame history rolls over.
+export function recordBody(h:Body,time:number){
+  storePose(h,time,false,true)
+}
+function storePose(h:Body,time:number,includeRoot:boolean,reusable:boolean){
+  updatePose(h,time,includeRoot)
+  const last=h.history.at(-1)
+  const old=last?.time===time?last:h.history.length===2?h.history[0]:undefined
   const pose:Pose=reusable&&old?.reusable?old.pose:{}
   for(const name in h.bones)(pose[name]??=new Matrix4()).copy(h.bones[name].matrixWorld)
-  const root=h.root??h.model
   pose.Actor??=new Matrix4()
-  pose.Actor.copy(root.matrixWorld)
-  h.history.push({time,pose,breath:h.breath??0,reusable})
+  pose.Actor.copy((h.root??h.model).matrixWorld)
+  remember(h,{time,pose,breath:h.breath??0,reusable})
   return pose
+}
+// Most solved samples expire from the two-frame history before a reader
+// asks for matrices. Save the values once and build an independent, mutable
+// pose on first read, even if a listener keeps the sample past its expiry.
+export function recordPhysics(h:Body,time:number,names:readonly string[]){
+  updatePose(h,time,true)
+  const rows=new Array<number>(names.length*16)
+  for(let i=0;i<names.length;i++){
+    const node=i?h.bones[names[i]]:h.root??h.model
+    const src=node.matrixWorld.elements
+    for(let j=0;j<16;j++)rows[i*16+j]=src[j]
+  }
+  let cached:Pose
+  remember(h,{time,
+    get pose(){
+      if(cached)return cached
+      cached={}
+      for(let i=1;i<names.length;i++)cached[names[i]]=new Matrix4().fromArray(rows,i*16)
+      cached.Actor=new Matrix4().fromArray(rows)
+      return cached
+    },
+    set pose(value:Pose){cached=value},
+    breath:h.breath??0
+  })
+  return rows
 }
 export function readPose(h:Body,time:number){
   const [a,b=a]=h.history

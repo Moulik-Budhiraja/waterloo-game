@@ -1,0 +1,229 @@
+[
+  {
+    "case": 1,
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)",
+    "physical": {
+      "x": -180.8,
+      "y": -0.3180000007152562,
+      "z": -19.2,
+      "blocked": false,
+      "wet": false,
+      "actorSnapshot": 1543136032,
+      "barriers": 3551386291,
+      "routes": 1740994050,
+      "post": [
+        -180.7,
+        -21.98,
+        -180.7,
+        -21.98,
+        0.054,
+        -0.4810000000000013,
+        2.4399999999999986
+      ],
+      "signalTime": 0.34300000000000014,
+      "streets": 2889508175,
+      "anchors": 140293060
+    },
+    "base": [
+      -180.7,
+      2.0739999999999985,
+      -21.98
+    ],
+    "batch": {
+      "count": 4,
+      "index": 1,
+      "matrix": 3466629884,
+      "sphere": [
+        -190.16999829567223,
+        2.103599965572357,
+        -33.354999498724936,
+        15.37138920107698
+      ],
+      "shadows": [
+        true,
+        true
+      ]
+    },
+    "images": {
+      "host": "11346012f6b5595a2ef8e41c57f31a6298e459f1266f17068b29b6697aad15c9",
+      "close": "96eebe9413f4efe55cd9e90bb2848673dc97ea3687e6fb5c731b5259707d0089",
+      "wide": "5609d990fec4d82e0486f838f84e3f419fc067a9b998d72b1efbdf22e453e862",
+      "back": "309a6823b75e8e643923705bd4d7d3385125aaccdbf83995b623c26e89062c13",
+      "return": "96eebe9413f4efe55cd9e90bb2848673dc97ea3687e6fb5c731b5259707d0089",
+      "restored": "11346012f6b5595a2ef8e41c57f31a6298e459f1266f17068b29b6697aad15c9"
+    },
+    "cost": {
+      "triangles": 3056,
+      "colourDraws": 1,
+      "shadowDraws": 1,
+      "textureBytes": 0,
+      "downloadBytes": 171452
+    },
+    "deltaCalls": 2,
+    "deltaTriangles": 5520,
+    "rebuild": {
+      "at": 0,
+      "canonical": "98013833fedaacbaadf5d1f8c470654152f4a837bee9729ad5af10f11d7fd582",
+      "layout": "43e1660c1b071b310f9669c84eb70de1944d3a7e940383a478d6ebadcc1b1c7d",
+      "font": "1dcf030e431b1246ed101a21630700e1b3c91917d022a78ceb8a9250ccf86ba8"
+    }
+  },
+  {
+    "case": 2,
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)",
+    "physical": {
+      "x": -180.8,
+      "y": -0.3180000007152562,
+      "z": -19.2,
+      "blocked": false,
+      "wet": false,
+      "actorSnapshot": 254062913,
+      "barriers": 3551386291,
+      "routes": 1740994050,
+      "post": [
+        -180.7,
+        -21.98,
+        -180.7,
+        -21.98,
+        0.054,
+        -0.4810000000000013,
+        2.4399999999999986
+      ],
+      "signalTime": 0.327,
+      "streets": 2889508175,
+      "anchors": 140293060
+    },
+    "base": [
+      -180.7,
+      2.0739999999999985,
+      -21.98
+    ],
+    "batch": {
+      "count": 4,
+      "index": 1,
+      "matrix": 3466629884,
+      "sphere": [
+        -190.16999829567223,
+        2.103599965572357,
+        -33.354999498724936,
+        15.37138920107698
+      ],
+      "shadows": [
+        true,
+        true
+      ]
+    },
+    "images": {
+      "host": "e7efa565de05f89b04d3d2c74d6d34d23c2c0ea6dba63ab0113e1e8d353b6676",
+      "close": "339549f7621d09ae531518ef590d73ad376472a7732ce0547dd26396d589965e",
+      "wide": "c728c3d7af9d647ffb5b885100edf613306729f5e16824c03508aa68935f748e",
+      "back": "d297a3fff1e3865902e78d5a56085106fb36b52b1b4bcfd439868884f1c1f4fc",
+      "return": "339549f7621d09ae531518ef590d73ad376472a7732ce0547dd26396d589965e",
+      "restored": "e7efa565de05f89b04d3d2c74d6d34d23c2c0ea6dba63ab0113e1e8d353b6676"
+    },
+    "cost": {
+      "triangles": 742,
+      "colourDraws": 1,
+      "shadowDraws": 1,
+      "textureBytes": 0,
+      "downloadBytes": 48380
+    },
+    "deltaCalls": 2,
+    "deltaTriangles": 892
+  },
+  {
+    "case": 3,
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)",
+    "physical": {
+      "x": -180.8,
+      "y": -0.3180000007152562,
+      "z": -19.2,
+      "blocked": false,
+      "wet": false,
+      "actorSnapshot": 2236618948,
+      "barriers": 3551386291,
+      "routes": 1740994050,
+      "post": [
+        -180.7,
+        -21.98,
+        -180.7,
+        -21.98,
+        0.054,
+        -0.4810000000000013,
+        2.4399999999999986
+      ],
+      "signalTime": 0.3250000000000001,
+      "streets": 2889508175,
+      "anchors": 140293060
+    },
+    "base": [
+      -180.7,
+      2.0739999999999985,
+      -21.98
+    ],
+    "batch": {
+      "count": 4,
+      "index": 1,
+      "matrix": 3466629884,
+      "sphere": [
+        -190.16999829567223,
+        2.103599965572357,
+        -33.354999498724936,
+        15.37138920107698
+      ],
+      "shadows": [
+        true,
+        true
+      ]
+    },
+    "images": {
+      "host": "ccf364283de11871bf762818408b969ba4927928e85acb7ff9140d265022fc0b",
+      "close": "09fb422d2ea6b9831fa53bd9b3fbd80a8fad7f57d2eb55b6be14506c6c152962",
+      "wide": "5ca1c49d4193b4219186678fd9cc9c5e0bedf48b3d04361b2644ec029139182e",
+      "back": "95ac9018b1cb06845ce82c2d47e6abfd7ceee47c3e6597a98122d6be16731261",
+      "return": "09fb422d2ea6b9831fa53bd9b3fbd80a8fad7f57d2eb55b6be14506c6c152962",
+      "restored": "ccf364283de11871bf762818408b969ba4927928e85acb7ff9140d265022fc0b",
+      "retained": "09fb422d2ea6b9831fa53bd9b3fbd80a8fad7f57d2eb55b6be14506c6c152962",
+      "recovered-c": "09fb422d2ea6b9831fa53bd9b3fbd80a8fad7f57d2eb55b6be14506c6c152962",
+      "recovered-w": "5ca1c49d4193b4219186678fd9cc9c5e0bedf48b3d04361b2644ec029139182e",
+      "timeout": "ccf364283de11871bf762818408b969ba4927928e85acb7ff9140d265022fc0b"
+    },
+    "cost": {
+      "triangles": 2700,
+      "colourDraws": 1,
+      "shadowDraws": 1,
+      "textureBytes": 0,
+      "downloadBytes": 152228
+    },
+    "deltaCalls": 2,
+    "deltaTriangles": 4808,
+    "recovery": {
+      "at": 9,
+      "late": 1,
+      "failure": {
+        "key": "qa-crossing/panel",
+        "id": "bricker",
+        "revision": 1,
+        "generation": 6,
+        "event": "faceFailed",
+        "status": "failed",
+        "reason": "Error: Invalid digest bricker-l0.glb"
+      },
+      "stalled": {
+        "failure": {
+          "key": "qa-crossing/panel",
+          "id": "king",
+          "revision": 1,
+          "generation": 9,
+          "event": "faceFailed",
+          "status": "failed",
+          "reason": "Error: face-timeout"
+        },
+        "early": "loading",
+        "now": 8000,
+        "late": 1,
+        "timers": 0
+      }
+    }
+  }
+]

@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import type {Room} from './room.ts'
 import {local} from './geo.ts'
 import {CARPET,GLASS,LIGHT,PAINT,PLASTER,SLATS,STEEL,STONE,TILE,WOOD} from './mesh.ts'
@@ -225,7 +226,7 @@ export function studyFive(r:Room){
     for(const [i,label] of ['drinks','vend'].entries()){
       const z=37.706+i*1.115
       r.bench(label,3.456,z,-half)
-      r.counter(i?'Get a snack':'Get a cold drink',2.977,z,i?'snack':'drink')
+      r.counter(i?words('eng-study.counter.get-a-snack'):words('eng-study.counter.get-a-cold-drink'),2.977,z,i?'snack':'drink')
     }
   }
   // The same lobby projects into the junction between the two buildings.

@@ -43,7 +43,11 @@ export function fitContact(h:Body,r:Target,weight=1,mask?:Record<string,number>)
   // Work in chest space so nonuniform body width and breathing do not
   // change the two link lengths or push a fitted palm off its socket.
   const inverse=parent.matrixWorld.clone().invert()
-  const localQ=parent.getWorldQuaternion(new Q()).normalize().invert().multiply(q)
+  // getWorldPosition already updated the shoulder and its ancestors. Read
+  // the same world matrices without walking the whole rig a second time.
+  const localQ=new Q(),scale=new V(),positionScratch=new V()
+  parent.matrixWorld.decompose(positionScratch,localQ,scale)
+  localQ.normalize().invert().multiply(q)
   const axis=goal.clone().applyMatrix4(inverse).sub(offset.clone().applyQuaternion(localQ)).sub(a.position)
   const distance=axis.length(),u=f.position.length(),v=w.position.length()
   const {distance:d}=reach(u,v,distance,h.description.limits.elbow)
@@ -51,8 +55,14 @@ export function fitContact(h:Body,r:Target,weight=1,mask?:Record<string,number>)
   axis.normalize()
   const outward=new V(side==='L'?-1:1,0,0)
   const pole=(r.pole?.clone()??new V(outward.x*.56,-1,.35)).projectOnPlane(axis)
-  for(const fallback of [last?.pole,outward,...axes.slice().sort((x,y)=>Math.abs(x.dot(axis))-Math.abs(y.dot(axis)))])
-    if(fallback&&pole.lengthSq()<1e-12)pole.copy(fallback).projectOnPlane(axis)
+  if(pole.lengthSq()<1e-12){
+    if(last)pole.copy(last.pole).projectOnPlane(axis)
+    if(pole.lengthSq()<1e-12)pole.copy(outward).projectOnPlane(axis)
+    if(pole.lengthSq()<1e-12){
+      const least=axes.reduce((a,b)=>Math.abs(a.dot(axis))<=Math.abs(b.dot(axis))?a:b)
+      pole.copy(least).projectOnPlane(axis)
+    }
+  }
   pole.normalize()
   const along=(u*u+d*d-v*v)/(2*d)
   const elbow=axis.clone().multiplyScalar(along).addScaledVector(pole,Math.sqrt(Math.max(0,u*u-along*along)))
@@ -63,7 +73,9 @@ export function fitContact(h:Body,r:Target,weight=1,mask?:Record<string,number>)
   a.quaternion.slerp(upper,blend('Arm'))
   f.quaternion.slerp(upper.clone().invert().multiply(lower),blend('Fore'))
   w.quaternion.slerp(wrist,blend('Hand'))
-  const point=w.localToWorld(offset.clone()),rotation=w.getWorldQuaternion(new Q()).normalize()
+  const point=w.localToWorld(offset),rotation=new Q()
+  w.matrixWorld.decompose(positionScratch,rotation,scale)
+  rotation.normalize()
   state[side]={axis,pole,point}
   const actual=new Matrix4().makeRotationFromQuaternion(rotation).setPosition(point)
   const position=point.distanceTo(new V().setFromMatrixPosition(target)),angle=q.angleTo(rotation)

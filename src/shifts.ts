@@ -1,3 +1,6 @@
+import {type Reference,ref,literal} from './things/localized-text-system/index.ts'
+import {english,fixed,wording} from './things/localized-text-system/screen.ts'
+import {remember,verbatim,original,type Line} from './things/localized-text-system/city.ts'
 import type {CityState} from './city-state.ts'
 import type {Town} from './household.ts'
 
@@ -6,7 +9,7 @@ export type Roster={
   day:number,minute:number,phase:Phase,available:boolean,modules:number,
   reliable:number,misses:number,lead:boolean,late:boolean,meal:boolean,
   rate:number,paid:number,receipts:{day:number,task:string,minutes:number,cents:number}[],
-  served?:boolean,ticket?:number,reply:string,absent?:string,reserve?:string
+  served?:boolean,ticket?:number,reply:string,replyFields?:Reference[],absent?:string,reserve?:string
 }
 export type Workplace={day:number,minute:number,here:boolean,busy:boolean,customer?:number,people:Town['people']}
 export function roster(day:number,minute:number):Roster{
@@ -14,25 +17,46 @@ export function roster(day:number,minute:number):Roster{
     late:false,meal:false,rate:30,paid:0,receipts:[],reply:''}
 }
 export function service(s:Roster|undefined,minute:number){
-  if(minute>=180&&minute<660)return 'Closed · Open daily 11:00 to 03:00'
+  const field=serviceNotice(s,minute)
+  return field?english(field):''
+}
+export function serviceNotice(s:Roster|undefined,minute:number){
+  if(minute>=180&&minute<660)return fixed('shifts.status.closed')
   if(!s?.absent||minute<840||minute>=1320)return ''
   if(s.phase==='working'||s.phase==='meal'||s.reserve&&minute>=860)return ''
-  return s.reserve?'Pickup paused · Lee arrives at 14:20':'Pickup paused · No cashier'
+  return s.reserve?fixed('shifts.status.paused'):fixed('shifts.status.cashier')
+}
+// Preserve the original diagnostic and save field for existing readers.
+// Keep the facts with new responses so a paused roster can change language.
+function reply(s:Roster,field:Reference,append=false){
+  const previous=append&&s.reply?s.replyFields??[original(s.reply)]:[]
+  s.replyFields=[...previous,field]
+  s.reply=(append?s.reply:'')+english(field)
+}
+function sentence(fields:Reference[],legacy=''):Line{
+  if(!fields.length)return legacy
+  if(fields.length===1)return fields[0]
+  return ()=>{
+    const parts=fields.map(wording)
+    const first=literal(parts[0].text,parts[0].locale)
+    const second=literal(parts.slice(1).map(part=>part.text).join(''),parts[1].locale)
+    return ref('city.dialog.pair',{first,second})
+  }
 }
 function fallback(s:Roster,people:Workplace['people']){
   const lee=people.find(r=>r.id==='p0026')
   s.reserve=lee&&(!lee.shift||lee.shift[0]>=1320||lee.shift[1]<=860)?lee.id:undefined
   s.ticket=undefined
   s.phase='reserve'
-  s.reply=s.reserve?'Lee accepted. Pickup resumes at 14:20.':'Lee is busy. Pickup is suspended.'
+  reply(s,s.reserve?fixed('shifts.response.lee-accepted-pickup-resumes-at-14-20'):fixed('shifts.response.lee-is-busy-pickup-is-suspended'))
 }
 function miss(s:Roster,people:Workplace['people']){
   fallback(s,people)
   s.misses++
   if(s.misses>=2){
     s.phase='dismissed'
-    s.reply='Two missed shifts. Your job ended. Reapply in a week.'
-  }else s.reply+=' One missed shift.'
+    reply(s,fixed('shifts.response.dismissed'))
+  }else reply(s,fixed('shifts.response.one-missed-shift'),true)
 }
 export function syncShift(city:CityState,c:Workplace){
   const s=city.data.employment
@@ -41,14 +65,14 @@ export function syncShift(city:CityState,c:Workplace){
   if(s.phase==='working'&&(!c.here||c.busy)){
     s.ticket=undefined
     s.phase='booked'
-    s.reply='You left the till. Sign back in before relief arrives.'
+    reply(s,fixed('shifts.response.unattended'))
     city.save()
   }
   if(c.day>s.day||minute>s.minute){
     if((s.phase==='working'||s.phase==='meal')&&(c.day>s.day||!c.here||c.busy)){
       s.ticket=undefined
       s.phase='booked'
-      s.reply='Attendance interrupted. Check in again.'
+      reply(s,fixed('shifts.response.attendance-interrupted-check-in-again'))
     }
     if(c.day>s.day||minute>=855){
       if(s.phase==='booked')miss(s,c.people)
@@ -65,12 +89,16 @@ export function syncShift(city:CityState,c:Workplace){
     city.save()
   }
 }
-const lessons=['Kitchen safety','Allergen checks','Supervised handoff']
+const lessons=[fixed('shifts.lesson.kitchen-safety'),fixed('shifts.lesson.allergen-checks'),fixed('shifts.lesson.supervised-handoff')]
 export function shiftPage(city:CityState,c:Workplace){
   const d=city.data,s=d.employment??=roster(c.day,Math.floor(c.minute))
   syncShift(city,c)
   const choices=new Map<string,()=>void>()
-  const add=(label:string,run:()=>void)=>choices.set(label,run)
+  const fields=new Map<string,Reference>()
+  const add=(field:Reference,run:()=>void)=>{
+    const id=english(field)
+    fields.set(id,field);choices.set(id,run)
+  }
   const advance=(minute:number)=>{s.minute=minute}
   function nextDay(days=1){
     s.day+=days
@@ -84,134 +112,145 @@ export function shiftPage(city:CityState,c:Workplace){
   function vacancy(){
     const jas=c.people.find(r=>r.id==='p0054')
     if(!jas?.shift||jas.shift[0]!==840||jas.shift[1]<1320){
-      s.reply='No opening today.'
+      reply(s,fixed('shifts.response.no-opening-today'))
       s.phase='finished'
       return
     }
     s.absent=jas.id
     s.phase='vacancy'
-    s.reply=jas.name+' called out. I need a cashier from 14:00 to 22:00. Can you cover?'
+    reply(s,ref('shifts.response.call-out',{name:verbatim(jas.name)}))
   }
-  function pay(task:string,end:number,rate:number){
+  function pay(field:Reference,end:number,rate:number){
+    const task=english(field)
     const minutes=end-s.minute,cents=minutes*rate
     if(city.money&&!city.money.post(task,cents,'Aunty’s Kitchen','roster/'+s.day+'/'+s.receipts.length))return
     s.receipts.push({day:s.day,task,minutes,cents})
     advance(end)
     if(!city.money)d.cash=Math.round((d.cash*100+cents))/100
-    d.history.unshift(task+'  +$'+(cents/100).toFixed(2))
-    d.history.length=Math.min(d.history.length,10)
-    s.reply=task+' · Earned $'+(cents/100).toFixed(2)
+    remember(d,task+'  +$'+(cents/100).toFixed(2),field,cents,true)
+    reply(s,ref('shifts.response.task-earned-amount',{task:verbatim(task),amount:cents}))
   }
-  const atTill=(label:string,run:()=>void)=>add(label,()=>{
-    if(c.busy||d.work||d.item||d.custody){s.reply='Finish other duties and free your hands first.';return}
-    if(!c.here){s.reply='Face the biryani till at Aunty’s Kitchen, University Shops Plaza.';return}
+  const atTill=(label:Reference,run:()=>void)=>add(label,()=>{
+    if(c.busy||d.work||d.item||d.custody){reply(s,fixed('shifts.response.finish-other-duties-and-free-your-hands-first'));return}
+    if(!c.here){reply(s,fixed('shifts.response.face-register'));return}
     run()
   })
-  let text=''
+  const screen:Reference[]=[]
   switch(s.phase){
     case 'ask':
-      text='Aunty’s Kitchen · University Shops Plaza'
-      add('Call shift lead',()=>{s.phase='apply'})
+      screen.push(fixed('shifts.screen.aunty-s-kitchen-university-shops-plaza'))
+      add(fixed('shifts.button.call-shift-lead'),()=>{s.phase='apply'})
       break
     case 'apply':
-      text='We train at 11:00. Can you stay until 22:00?'+(s.available?' · Available until 22:00':'')
-      add('Available until 22:00',()=>{s.available=true})
-      add('Leave at 17:00',()=>{s.available=false})
-      add('Send résumé',()=>{
-        if(!s.available){s.reply='We need someone through closing handoff.';return}
+      screen.push(ref('shifts.screen.training',{value:verbatim(s.available?' · Available until 22:00':'')}))
+      add(fixed('shifts.button.available-until-22-00'),()=>{s.available=true})
+      add(fixed('shifts.button.leave-at-17-00'),()=>{s.available=false})
+      add(fixed('shifts.button.send-re-sume'),()=>{
+        if(!s.available){reply(s,fixed('shifts.response.we-need-someone-through-closing-handoff'));return}
         s.phase='interview'
       })
       break
     case 'interview':
-      text='A guest mentions a nut allergy. What would you do?'
-      add('Promise a substitute',()=>{s.reply='I can’t hire you on that answer. Check with the kitchen first.'})
-      add('Ask the cook',()=>{s.phase='training';s.reply='You’re hired. Three paid lessons at the biryani till.'})
+      screen.push(fixed('shifts.screen.allergy'))
+      add(fixed('shifts.button.promise-a-substitute'),()=>{reply(s,fixed('shifts.response.rejected-answer'))})
+      add(fixed('shifts.button.ask-the-cook'),
+        ()=>{s.phase='training';reply(s,fixed('shifts.response.hired'))})
       break
     case 'training':
-      text=lessons[s.modules]+' · 1 hour · $18'
-      if(s.minute<660)add('Wait until 11:00',()=>advance(660))
-      else if(s.minute+(3-s.modules)*60>840)add('Wait for next class',()=>nextDay())
-      else atTill('Attend lesson',()=>{
+      screen.push(ref('shifts.screen.value-1-hour-18',{value:literal(english(lessons[s.modules]),'en-CA')}))
+      if(s.minute<660)add(fixed('shifts.button.wait-until-11-00'),()=>advance(660))
+      else if(s.minute+(3-s.modules)*60>840)add(fixed('shifts.button.wait-for-next-class'),()=>nextDay())
+      else atTill(fixed('shifts.button.attend-lesson'),()=>{
         pay(lessons[s.modules++],s.minute+60,30)
         if(s.modules===3)vacancy()
       })
       break
     case 'vacancy':
-      text='Jas needs cover · 14:00 to 22:00'
-      add('Offer to cover',()=>{s.phase='offer';s.reply='I can book you at $'+(s.lead?21:18)+'/hour. Half an hour off at 18:00.'})
-      add('Decline',()=>fallback(s,c.people))
+      screen.push(fixed('shifts.screen.jas-needs-cover-14-00-to-22-00'))
+      add(fixed('shifts.button.offer-to-cover'),
+        ()=>{s.phase='offer';reply(s,ref('shifts.response.pay-offer',{amount:Math.round(((s.lead?21:18))*100)}))})
+      add(fixed('shifts.button.decline'),()=>fallback(s,c.people))
       break
     case 'offer':
-      text='14:00 to 22:00 · $'+(s.lead?21:18)+'/hour'
-      add('Accept shift',()=>{
-        if(d.work||c.busy||!s.available){s.reply='Your schedule conflicts. Finish the other job first.';return}
-        s.phase='booked';s.rate=s.lead?35:30;s.reply='Booked · Sign in at the biryani till.'
+      screen.push(ref('shifts.screen.to-22-00-amount-hour',{amount:Math.round(((s.lead?21:18))*100)}))
+      add(fixed('shifts.button.accept-shift'),()=>{
+        if(d.work||c.busy||!s.available){reply(s,fixed('shifts.response.schedule-conflict'));return}
+        s.phase='booked';s.rate=s.lead?35:30;reply(s,fixed('shifts.response.booked-sign-in-at-the-biryani-till'))
       })
-      add('Decline',()=>fallback(s,c.people))
+      add(fixed('shifts.button.decline'),()=>fallback(s,c.people))
       break
     case 'booked':
-      text='14:00 to 22:00 · $'+s.rate*.6+'/hour'
-      if(s.minute<840)add('Wait until 14:00',()=>advance(840))
-      else atTill('Sign in',()=>{
+      screen.push(ref('shifts.screen.to-22-00-amount-hour',{amount:Math.round((s.rate*.6)*100)}))
+      if(s.minute<840)add(fixed('shifts.button.wait-until-14-00'),()=>advance(840))
+      else atTill(fixed('shifts.button.sign-in'),()=>{
         s.late||=s.minute>840&&s.paid===0
-        s.phase='working';s.reply=s.late?'Late arrival · Pay starts now.':'You’re on the till.'
+        s.phase='working';reply(s,s.late?fixed('shifts.response.late-arrival-pay-starts-now'):fixed('shifts.response.you-re-on-the-till'))
       })
-      if(s.minute>=840&&s.minute<855)add('Wait 10 minutes',()=>{advance(s.minute+10);if(s.minute>=855)miss(s,c.people)})
-      add('Call out',()=>{
+      if(s.minute>=840&&s.minute<855)add(fixed('shifts.button.wait-10-minutes'),()=>{advance(s.minute+10);if(s.minute>=855)miss(s,c.people)})
+      add(fixed('shifts.button.call-out'),()=>{
         fallback(s,c.people)
-        if(s.minute>=860&&s.reserve)s.reply='Lee took over.'
+        if(s.minute>=860&&s.reserve)reply(s,fixed('shifts.response.lee-took-over'))
       })
       break
     case 'working':
-      text='Pickup open · '+s.paid+' minutes worked'
-      if(s.minute===1080)atTill('Take meal break',()=>{s.phase='meal';advance(1110);s.reply='The lead covered your 30-minute unpaid break.'})
-      else if(s.served)atTill(s.meal?'Work until 22:00':'Work until 18:00',()=>{
+      screen.push(ref('shifts.screen.pickup-open-count-minutes-worked',{count:s.paid}))
+      if(s.minute===1080)atTill(fixed('shifts.button.take-meal-break'),
+        ()=>{s.phase='meal';advance(1110);reply(s,fixed('shifts.response.the-lead-covered-your-30-minute-unpaid-break'))})
+      else if(s.served)atTill(s.meal?fixed('shifts.button.work-until-22-00'):fixed('shifts.button.work-until-18-00'),()=>{
         const end=s.meal?1320:1080
         if(s.minute>=end)return
         s.served=false
         s.paid+=end-s.minute
-        pay('Biryani till',end,s.rate)
+        pay(fixed('shifts.wage.biryani-till'),end,s.rate)
         if(end===1320){
           s.phase='finished'
           s.misses=0
           if(!s.late&&s.meal&&s.paid===450)s.reliable++
-          s.reply+=' · Shift complete · '+s.reliable+'/3 on time'
+          reply(s,ref('shifts.response.shift-complete-count-3-on-time',{count:s.reliable}),true)
         }
       })
       else if(!s.ticket){
-        text+=' · Check the customer’s order at the register.'
-        atTill('Ask for order',()=>{
-          if(!c.customer){s.reply='No customer in reach.';return}
+        screen.push(fixed('shifts.screen.check-the-customer-s-order-at-the-register'))
+        atTill(fixed('shifts.button.ask-for-order'),()=>{
+          if(!c.customer){reply(s,fixed('shifts.response.no-customer-in-reach'));return}
           s.ticket=c.customer
-          s.reply=(c.customer===9000000018?'Ira · Chicken':'Nell · Vegetable')+' biryani, please.'
+          reply(s,ref('shifts.response.value-biryani-please',{value:verbatim(c.customer===9000000018?'Ira · Chicken':'Nell · Vegetable')}))
         })
-      }else atTill('Ring up order',()=>{
-        if(!s.ticket||c.customer!==s.ticket){s.ticket=undefined;s.reply='Customer left. Check the queue.';return}
+      }else atTill(fixed('shifts.button.ring-up-order'),()=>{
+        if(!s.ticket||c.customer!==s.ticket){s.ticket=undefined;reply(s,fixed('shifts.response.customer-left-check-the-queue'));return}
         const customer=city.remember(s.ticket)
         customer.trust++
         customer.pickup={day:s.day,product:s.meal?'Vegetable biryani':'Chicken biryani'}
         s.ticket=undefined
         s.served=true
-        s.reply='Order collected. Stay at the register for the rest of this block.'
+        reply(s,fixed('shifts.response.order-picked-up'))
       })
       break
     case 'meal':
-      add('Call out',()=>fallback(s,c.people))
-      atTill('Resume shift',()=>{s.meal=true;s.phase='working';s.reply='Relief signed out.'})
+      add(fixed('shifts.button.call-out'),()=>fallback(s,c.people))
+      atTill(fixed('shifts.button.resume-shift'),()=>{s.meal=true;s.phase='working';reply(s,fixed('shifts.response.relief-signed-out'))})
       break
     case 'dismissed':
-      add('Wait one week',()=>{nextDay(7);s.modules=s.reliable=s.misses=0;s.available=s.lead=false;s.phase='ask'})
+      add(fixed('shifts.button.wait-one-week'),()=>{nextDay(7);s.modules=s.reliable=s.misses=0;s.available=s.lead=false;s.phase='ask'})
       break
     case 'reserve':
-      if(s.minute<840)add('Wait until 14:00',()=>advance(840))
-      else if(s.minute<860)add('Wait until 14:20',()=>advance(860))
-      else text=s.minute>=1320?'Shift ended.':s.reserve?'Lee is on the till.':'No replacement available.'
+      if(s.minute<840)add(fixed('shifts.button.wait-until-14-00'),()=>advance(840))
+      else if(s.minute<860)add(fixed('shifts.button.wait-until-14-20'),()=>advance(860))
+      else screen.push(s.minute>=1320?fixed('shifts.screen.shift-ended'):
+        s.reserve?fixed('shifts.screen.lee-is-on-the-till'):
+        fixed('shifts.screen.no-replacement-available'))
       // fall through
     case 'finished':
-      if(!s.lead&&s.reliable>=3)add('Accept lead position',()=>{s.lead=true;s.reply='Future shifts pay $21 per hour.'})
-      add('Check tomorrow’s roster',()=>{nextDay();vacancy()})
+      if(!s.lead&&s.reliable>=3)add(fixed('shifts.button.accept-lead-position'),
+        ()=>{s.lead=true;reply(s,fixed('shifts.response.future-shifts-pay-21-per-hour'))})
+      add(fixed('shifts.button.check-tomorrow-s-roster'),()=>{nextDay();vacancy()})
   }
   const date=new Date(s.day*86400000).toISOString().slice(0,10)
-  const time=new Date(s.minute*60000).toISOString().slice(11,16)
-  return {title:'Shifts · '+date+' · '+time,text:[s.reply,text,'Wallet $'+d.cash.toFixed(2)].filter(Boolean).join('\n'),choices}
+  const heading=ref('shifts.panel.heading',{day:literal(date),time:s.minute%1440})
+  const wallet=ref('shifts.panel.balance',{amount:Math.round(d.cash*100)})
+  const text=screen.map(english).join('')
+  const fieldsForReply=s.replyFields
+  const saved=Array.isArray(fieldsForReply)&&fieldsForReply.map(english).join('')===s.reply?fieldsForReply:[]
+  const body=[sentence(saved,s.reply),sentence(screen),wallet]
+  return {title:english(heading),heading,text:[s.reply,text,english(wallet)].filter(Boolean).join('\n'),body,fields,choices}
 }

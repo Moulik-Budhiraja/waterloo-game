@@ -1,0 +1,82 @@
+{
+ "case": "wanted-level",
+ "stage": "spec",
+ "author": "astra",
+ "letter": "A",
+ "grader": "gpt-6.3-astra high",
+ "scores": {
+  "completeness": 3,
+  "concreteness": 4,
+  "references": 3,
+  "direction": 4,
+  "fun": 4,
+  "buildability": 3,
+  "testability": 3
+ },
+ "defects": [
+  {
+   "severity": "major",
+   "what": "The two-star measurement checks out down to the adjacent frames. The other four evasion times are design choices despite the request for a five-level timing port. The cited wiki gives different estimates and the available single-player Dispatch.meta table gives 30, 45, 56.25 and 82.5 s for levels 1, 3, 4 and 5. In particular, a minor chase ends six seconds early against that table.",
+   "where": "References and Behaviour and numbers, lines 9–11 and 25–31",
+   "guide": "curator",
+   "rule": "For a requested timing port, check each tier against available tuning data and gameplay, and reconcile every departure before choosing substitute values."
+  },
+  {
+   "severity": "major",
+   "what": "The only item that promises roadblocks and spike strips hands both to police-response, whose wishlist promises pursuit and boxing in but neither device. The fallback records unfilled targets. A dispatcher can acknowledge the right totals and pass every check without a road ever being blocked or a strip affecting a car.",
+   "where": "Behaviour and numbers, lines 29–33, Interfaces, lines 71 and 77, and acceptance check 2",
+   "guide": "curator",
+   "rule": "For each visible outcome promised only by this item, specify the working behaviour or an agreed provider contract and test the effect in the world as well as the request."
+  },
+  {
+   "severity": "major",
+   "what": "The existing running approach cannot still end in a walk back as written. Replaying tests/response.test.mjs:110–130 with the proposed search sight check gave loss at 1.833 s and reacquisition at 2.583 s, before the route ends. The test expects search and then closure while the player remains in view. Removing the cutoff also leaves the direct walker stuck in follow when it sees across an obstacle it cannot walk through.",
+   "where": "Station timeline, Migration and acceptance check 6, lines 63, 77–79 and 117",
+   "guide": "curator",
+   "rule": "Replay each old pursuit path under the new sight transitions, give blocked followers a recovery rule, and replace obsolete escape fixtures with routes that actually stay hidden."
+  },
+  {
+   "severity": "major",
+   "what": "A shared world save is supposed to restore the player's pose. Today's CityState has no general pose and main.ts:589–600 normally starts at the Arts Quad. The temporary record lists the officer pose but gives no player restore path or precedence among startup destinations. Reloading during follow can separate the player from the officer for free. Check 7 reloads only a synthetic search.",
+   "where": "Interfaces, Migration and Durability, lines 67 and 79–81, and acceptance check 7",
+   "guide": "curator",
+   "rule": "Trace a live pursuit through the actual startup branches, specify a temporary player pose and restore order when world saving is absent, and check reloading in sight."
+  },
+  {
+   "severity": "minor",
+   "what": "The relative links climb out of the repository from the curator's specified design/specs/wanted-level.md location. The direction, wishlist, station, gesture and test targets exist at their repository paths.",
+   "where": "References and Interfaces, lines 13, 61, 67 and 73",
+   "guide": "curator",
+   "rule": "Resolve every local reference from the final installed spec path before submission."
+  },
+  {
+   "severity": "minor",
+   "what": "The five fixture labels are usable, but an ordered catalogue with numeric severity or a different number of labels has no conversion. In the meantime only the repeat shove feeds the live level. CityState.incident already records reported thefts, assaults and collisions, yet there is no explicit handoff for these once real report evidence becomes available.",
+   "where": "Evidence and escalation and Interfaces, lines 35, 69–71 and 79",
+   "guide": "curator",
+   "rule": "Define how each current incident producer migrates and give a conversion or required mapping hook for every assumed severity representation."
+  },
+  {
+   "severity": "minor",
+   "what": "Sector ordering is precise for one unit, but the fix and floor exits have no assignment order across several units. The contract also lacks a goal identifier or notification for reached, abandoned and blocked goals. Two implementations can reserve different exits or leave them reserved.",
+   "where": "Search and Interfaces, lines 41–43 and 69–75",
+   "guide": "curator",
+   "rule": "Trace two simultaneous units through the centre, exits, reservations, arrival and abandonment, naming the messages and tie breaks."
+  },
+  {
+   "severity": "minor",
+   "what": "Removing the follow limit makes the station trail unbounded. Response.move appends points about every 0.28 m and the proposed save serializes the trail every second. Completed acts can also accumulate without a replay boundary from the temporary producer. The performance run exercises neither growing history.",
+   "where": "Migration and Durability, lines 77–83",
+   "guide": "curator",
+   "rule": "Bound or compact persistent histories when removing a time limit and include a prolonged live case in the save budget."
+  },
+  {
+   "severity": "minor",
+   "what": "The camera setup is repeatable, but almost every check compares synthetic traces. Check 6 forces loss without moving behind cover and gives no control for forcing sight or denying arrest access. No check watches a real escape, a non-identifying witness to a change, or the promised floor exit search. Milestone 7 also combines station persistence, restore conflicts and service recovery in one hour.",
+   "where": "Milestones 6–7 and acceptance checks 1–9, lines 98–121",
+   "guide": "curator",
+   "rule": "Separate persistence from failure recovery and give observable encounters a playable camera check, with explicit controls for forced inputs and an expected result for each distinct branch."
+  }
+ ],
+ "summary": "The exact two-star timing, last-observation rule and single-use change credit give the player a legible escape. The service design handles simultaneous sightings and stale replies well, but the station replay, reload path and real level-three interventions still need work before a builder can deliver the full chase."
+}

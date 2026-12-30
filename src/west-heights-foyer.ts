@@ -1,3 +1,4 @@
+import {attach,slider} from './things/door-handling/mounts.ts'
 import {DoubleSide,Group,MeshPhongMaterial} from 'three'
 import {random,segments} from './geo.ts'
 import {Batch,CARPET,LIGHT,PANEL,STEEL,STONE,TILE,UPHOLSTERY,WOOD,tint,type V} from './mesh.ts'
@@ -202,13 +203,17 @@ function movingGlass(site:CampusProps){
     return {obj,side}
   })
   let t=0
+  const mount=slider(attach(site.physics,{at:{x:x+.063*Math.sin(yaw),y,z:b+.063*Math.cos(yaw),yaw},
+    width:wide*2,height:2.114,building:'Waterloo Heights',level:1,role:'foyer',mode:'slide',variant:'twin',leaves:[],
+    draw(l,i){const {obj,side}=sliding[i];obj.position.x=(wide*.5+l.q*wide)*side;t=l.q},
+    pane:i=>sliding[i].obj.children[1]}),2,wide)
   const pose=()=>{for(const {obj,side} of sliding)obj.position.set((wide*.5+t*wide)*side,0,.063)}
   pose()
   unit.visible=false
   site.group.add(unit)
   site.animate((dt,p)=>{
     unit.visible=(p.x-x)**2+(p.z-b)**2<124**2
-    if(!unit.visible&&t===0)return
+    if(mount.live||!unit.visible&&t===0)return
     const [u,v]=garageLocal(p.x,p.z)
     const open=Math.abs(u-door)<3.901&&Math.abs(v-z)<2.532&&p.y<2.74
     const next=Math.min(1,Math.max(0,t+dt*(open?3.13:-1.57)))

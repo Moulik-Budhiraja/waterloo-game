@@ -24,6 +24,10 @@ export function provider(s:Inventory,producer:string,minute:()=>number){
   }
   function project(changes:Change[],name:string,owner:string,def:Definition,place:Place){
     const k=id(name),old=s.get(k)
+    // Re-projecting an unchanged assignment cannot unpack a child
+    // from a dropped bag. New assignments can still use a free socket.
+    if(old&&'parent' in old.place&&old.place.parent===itemId('city-property','pack')&&
+      'actor' in place&&place.actor===player&&old.owner===owner)place=old.place
     if(!old)changes.push({kind:'issue',id:k,owner,def,place})
     else if(old.owner!==owner)changes.push({kind:'give',id:k,recipient:owner,place})
     else if(!same(old.def,def))changes.push({kind:'update',id:k,def,place})
@@ -34,11 +38,15 @@ export function provider(s:Inventory,producer:string,minute:()=>number){
 }
 export function adapters(s:Inventory,minute:()=>number,resolve=(ns:string,n:string)=>key(ns,n)){
   const pack=itemId('city-property','pack')
-  const carry=(actor:string,slot:string):Place=>actor===player&&s.get(pack)?{parent:pack,slot:'main'}:{actor,slot}
-  function books(h:Save){
+  const carry=(actor:string,slot:string):Place=>actor===player&&s.get(pack)?.holder===player?{parent:pack,slot:'main'}:{actor,slot}
+  function books(h:Save,height?:number){
     const {project,commit,id}=provider(s,'lester',minute),changes:Change[]=[]
     const holder=h.inventory.books,owner=h.owner.books
-    const place=holder==='porch'?off('porch'):hand(holder)
+    const yaw=h.groundYaw??0
+    const place:Place=h.ground&&height!==undefined&&['p0003','porch'].includes(holder)?
+      {anchor:key('lester',holder),city:'Waterloo',room:'exterior',level:0,
+        xyz:[h.ground.x,height+.003,h.ground.z],q:[0,Math.sin(yaw/2),0,Math.cos(yaw/2)]}:
+      holder==='porch'?off('porch'):hand(holder)
     project(changes,'books',owner,profiles.books,place)
     return commit(changes,s.get(id('books'))?.owner??owner)
   }
@@ -63,7 +71,11 @@ export function adapters(s:Inventory,minute:()=>number,resolve=(ns:string,n:stri
     for(const [i,p] of c.pets.entries()){
       const owner=who(p.owner),handler=who(p.handler)
       project(changes,'pet/'+i,owner,{...parcel('dog'),mass:dogs[i].kg*1000,condition:p.handler||'loose'},off(handler))
-      project(changes,'lead/'+i,owner,{...parcel('lead'),socket:'lead/'+i},{actor:handler,slot:'lead/'+i})
+      const active=c.index===i&&p.handler==='player'&&c.phase==='walking'
+      const end=c.index===i&&c.phase==='pending'&&c.end
+      project(changes,'lead/'+i,owner,{...parcel('lead'),socket:'lead/'+i},end?
+        {anchor:key('lead',i),city:'Waterloo',room:'exterior',level:0,xyz:end,q:[0,0,0,1]}:
+        {actor:handler,slot:active?'left':'lead/'+i})
     }
     for(const [name,count] of Object.entries(c.inventory)){
       const anchor='oak/'+name,existing=s.at(anchor).filter(u=>u.def.kind===name)

@@ -1,3 +1,4 @@
+import {tableGroup} from './things/restaurant-seating/groups.ts'
 import {Batch,BOARD,BRICK,CARPET,GLASS,LIGHT,PAINT,PANEL,PLASTER,SLATS,STEEL,STONE,TILE,UPHOLSTERY,WOOD,tint,type V} from './mesh.ts'
 import {cup,pi,half,ink,ivory,mahogany,oak,silver,teal} from './furniture.ts'
 import {local,random,type Pt} from './geo.ts'
@@ -33,6 +34,7 @@ function teaChair(m:Batch,x:number,z:number,a:number,c=0xebeee6) {
   })
 }
 function teaTable(r:Room,x:number,z:number,occupied:number,angle:number,bench=true){
+  const finishGroup=tableGroup(r,'teaTable',x,z,angle,1.157,.724,.7745)
   const {m}=r
   m.frame(x,0,z,angle,()=>{
     m.box(0,.037,0,.466,.059,.423,black)
@@ -57,6 +59,7 @@ function teaTable(r:Room,x:number,z:number,occupied:number,angle:number,bench=tr
     m.face(-.427,.912,.024,.084,.154,white)
   })
   r.block(x,z,1.201,1.518,angle,.884,false)
+  finishGroup()
 }
 function toppings(m:Batch,x:number,y:number,z:number,len:number,rows:number) {
   const colors=[0xa24c39,0xe5b852,0x9a6e32,0xf7e2c6,0x833e55,0x572f18,0xa9ae61,0x2d1f1a,0xf2894b,0x856f4e]
@@ -241,6 +244,7 @@ export function alley(r:Room){
     m.box(right-.269,2.068,v,.196,.037,.051,black)
     jar(m,right-.338,v,2.334,2.066)
   }
+  const finishCanopy=tableGroup(r,'canopy',tx,tz,0,1.81,1.812,1.07)
   m.box(tx,.509,tz,1.091,.979,1.078,0x644030,BOARD)
   m.box(tx,1.026,tz,1.81,.088,1.812,0x72462c,BOARD)
   m.post(tx,1.073,tz,.02,.176,0x2b2721,18)
@@ -256,10 +260,12 @@ export function alley(r:Room){
   }
   r.block(tx,tz,1.81,1.81,0,1.089,false)
   r.block(tx,tz,.319,.318,0,2.714,true)
+  finishCanopy()
   r.plant(right-.365,5.33,false,1.131)
   m.box(left+.208,1.259,4.916,.154,2.512,.223,brown,WOOD)
   for(let j=0;j<2;j++){
     const u=left+.671,v=2.951+3.53*j
+    const finishLounge=tableGroup(r,'lounge',u+.171,v,0,1.291,.631,.4435)
     for(const s of [-1,1])r.bench('sofa-grey',u+.205,v+.923*s,s===1?pi:0)
     m.box(u+.171,.409,v,1.291,.069,.631,0x77402d,BOARD)
     for(const s of [-1,1])m.box(u+.171+s*.481,.186,v,.057,.399,.516,black)
@@ -267,6 +273,7 @@ export function alley(r:Room){
     teaCup(m,u+.491,.451,v+.041,0xe8b56f,true)
     r.block(u+.19,v,1.455,.661,0,.501,false)
     for(let k=0;k<2;k++)jar(m,u+.295,v+.162*k,h,2.18+.377*k)
+    finishLounge()
   }
   pipe(m,[left+.466,h-.332,-2.362],[left+.466,h-.332,front-.316],.207,0x242425)
   for(const v of [-1.432,.736,2.806,5.164,7.196]){

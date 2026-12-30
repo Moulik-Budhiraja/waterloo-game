@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {fixtureInstances} from './fixture-surfaces.ts'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {PAINT,PLASTER} from './mesh.ts'
 import {PHO,corner,cornerYaw} from './plaza.ts'
@@ -66,7 +67,7 @@ export class PatioPosts{
   async load(url='/assets/'+postAsset){this.adopt((await new GLTFLoader().loadAsync(url)).scene)}
   adopt(scene:T.Object3D){
     this.pools=[false,true].map(far=>{
-      const mesh=new T.InstancedMesh(postGeometry(scene,far),this.material,this.items.length)
+      const mesh=fixtureInstances(postGeometry(scene,far),this.material,this.items.length)
       mesh.name='Patio post'+(far?' far':'')
       mesh.castShadow=mesh.receiveShadow=true
       mesh.count=0;mesh.visible=false

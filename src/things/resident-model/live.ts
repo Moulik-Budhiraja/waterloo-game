@@ -98,6 +98,7 @@ export function cityLink(r:Residents,city:CityState){
       if(before.get(n)===raw)continue
       const id=resolve(n),e=r.edge(id,'player')!
       if(d.people[n]!==m)continue
+      if(r.get(id)?.death!==undefined){project(n,id);continue}
       changes.push(fact(id,provider,'memory',{...JSON.parse(raw),serial}))
       if(m.trust!==e.trust||m.met!==e.met)changes.push({kind:'relationship',id,to:'player',met:m.met,delta:{trust:m.trust-e.trust}})
       before.set(n,raw)
@@ -120,7 +121,7 @@ export function cityLink(r:Residents,city:CityState){
       }
       for(const n of [...receipt.witnesses,...(receipt.victim===undefined?[]:[receipt.victim])]){
         const id=participant(n)
-        if(r.recall(id,{case:receipt.id}).length)continue
+        if(r.recall(id,{case:receipt.id}).length||r.get(id)?.death!==undefined)continue
         changes.push({...note(id,'incident',receipt.description,'city/offsite'),case:receipt.id,
           channel:n===receipt.victim?'direct':'sight',subject:receipt.victim===undefined?id:participant(receipt.victim)})
       }
@@ -133,11 +134,14 @@ export function cityLink(r:Residents,city:CityState){
   }
   for(const k of Object.keys(d.people)){
     const n=Number(k),id=resolve(n),old=read(id)
-    if(!d.people[n]){project(n,id);continue}
+    // A later witness can advance the city's serial past a fatal victim's
+    // memory. Restore that closed row without writing another fact to it.
+    if(!d.people[n]||r.get(id)?.death!==undefined){project(n,id);continue}
     if(old&&old.serial>=(d.residentSerial??0))project(n,id)
   }
   city.residents={ensure,flush,line(n,line,opening){
     const id=resolve(n)
+    if(r.get(id)?.death!==undefined)return
     if(opening)lines.push({kind:'relationship',id,to:'player',delta:{familiarity:1}})
     if(line.startsWith('bag-')){
       lines.push(fact(id,provider,'satchel',line.slice(4)))

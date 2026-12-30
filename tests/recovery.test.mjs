@@ -25,21 +25,61 @@ test('ordinary jump and a hard drop have different consequences at three frame r
   assert.equal(h.current?.cause,height===2?'Fall':undefined)
   if(height===2){
    for(let i=0;i<hz;i++)p.tick(1/hz,{forward:1,right:0,jump:true,jumpHeld:true,run:true},0,phys)
-   assert.ok(p.grounded&&z-p.z<=.951)
+   assert.equal(p.pace,Infinity)
+   assert.ok(z-p.z>3)
   }
  }
 })
-test('only distance at speed builds fatigue, and a break prevents exhaustion',()=>{
- const {c,h}=fixture(),p=c.p
- function advance(seconds,speed){
-  for(let i=0;i<seconds*10;i++){
-   p.elapsed+=.1
-   h.step(.1,p.x-.1*speed,p.z)
+test('full walking and sprint speed and jumping straight after an injury',()=>{
+ for(const cause of ['Fall','Slip'])for(const run of [false,true]){
+  const {c,h}=fixture(),p=c.p,x=-315.72619,z=-50.42456
+  const tick=(forward,jump=false)=>{
+   const {x,z}=p
+   p.tick(1/72,{forward,right:0,jump,run},Math.PI/2,phys)
+   h.step(1/72,x,z)
   }
+  p.teleport(x,phys.height(x,z)+(cause==='Fall'?2:0),z,Math.PI/2)
+  if(cause==='Fall'){
+   p.grounded=false
+   for(let i=0;i<72&&!p.grounded;i++)tick(0)
+  }else h.start(cause)
+  for(let i=0;i<36;i++)tick(1)
+  const before=p.x
+  for(let i=0;i<18;i++)tick(1)
+  assert.equal(h.current.cause,cause)
+  assert.ok(Math.abs((before-p.x)*4-(run?5.8:1.93))<.01,cause+' '+p.speed)
+  tick(1,true)
+  assert.ok(!p.grounded&&p.vy>0)
  }
- advance(65,4);advance(33,0);assert.equal(h.effort,0)
- advance(91,4);assert.equal(h.current.cause,'Exhaustion')
- advance(46,0);assert.equal(h.current,undefined);assert.equal(p.pace,Infinity)
+})
+test('running and walking both count toward the 10 m of light activity',()=>{
+ for(const speed of [1.93,5.8]){
+  const {c,h,act}=fixture(),p=c.p
+  h.start('Fall')
+  for(let i=0;i<3;i++)act('Rest 10 min')
+  let metres=0
+  while(metres<9.9){const x=p.x;p.x+=speed/72;metres+=speed/72;h.step(1/72,x,p.z)}
+  assert.ok(Math.abs(h.current.walk-metres)<1e-9,speed+' '+h.current.walk)
+  for(let i=0;i<8;i++){const x=p.x;p.x+=speed/72;h.step(1/72,x,p.z)}
+  assert.ok(h.current.walk>=10)
+ }
+})
+test('sustained sprinting never starts recovery or warns the player',()=>{
+ const {c,h}=fixture(),p=c.p
+ c.notify=()=>assert.fail('Unexpected fatigue warning')
+ for(let i=0;i<120*180;i++){
+  p.elapsed+=1/120
+  h.step(1/120,p.x-7/120,p.z)
+ }
+ assert.equal(h.current,undefined)
+ assert.equal(p.pace,Infinity)
+})
+test('old exhaustion episodes are retired on load',()=>{
+ const {c}=fixture()
+ c.state.data.health={cause:'Exhaustion',latest:thu*1440,walk:0,rest:0}
+ const h=new Recovery(c,()=>false,async()=>false)
+ assert.equal(h.current,undefined)
+ assert.equal(c.p.pace,Infinity)
 })
 test('appointment calendar respects phone pause, weekends, closures and shortened dates',()=>{
  assert.equal(nextSlot(thu,840),thu*1440+860)
@@ -74,8 +114,8 @@ test('failed lift home keeps the origin, clock, ownership, cash and inventory. S
  assert.equal(c.clock(),840);assert.equal(c.p.x,0);assert.equal(h.current.home,undefined)
  assert.equal(d.cash,45);assert.equal(d.item.left,3);assert.deepEqual(d.keys,['bike'])
  for(let i=0;i<3;i++)act('Rest 10 min')
- assert.equal(c.p.pace,1.45)
- h.start('Fall');assert.equal(h.current.rest,0);assert.equal(c.p.pace,.95)
+ assert.equal(c.p.pace,Infinity)
+ h.start('Fall');assert.equal(h.current.rest,0);assert.equal(c.p.pace,Infinity)
 })
 test('only a witnessed nonfatal down prompts help and the driver remains mobile',()=>{
  for(const force of [0,2,6,30])for(const visible of [true,false]){

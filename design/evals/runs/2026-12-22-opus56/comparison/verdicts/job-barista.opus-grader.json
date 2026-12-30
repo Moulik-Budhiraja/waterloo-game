@@ -1,0 +1,11 @@
+{
+ "case": "job-barista",
+ "grader": "opus",
+ "letters": {
+  "A": "astra",
+  "B": "opus"
+ },
+ "preferred": "opus",
+ "strength": "clear",
+ "why": "B solves the two problems that decide whether this job is playable: it gives a readable station view where the chase camera collapses, and it sets a clock rate that fits a shift into about 20 minutes. Its milk and shot controls give the player something to master, and its tables, fallbacks and named test controls leave a builder fewer decisions. A has strong transaction and reload rules, but a builder would deliver short timers seen through a poor camera and playable only from a test fixture."
+}

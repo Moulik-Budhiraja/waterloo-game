@@ -1,0 +1,131 @@
+{
+ "case": "phone-shell",
+ "stage": "spec",
+ "author": "opus",
+ "letter": "A",
+ "grader": "gpt-6.3-astra high",
+ "scores": {
+  "completeness": 3,
+  "concreteness": 3,
+  "references": 4,
+  "direction": 3,
+  "fun": 4,
+  "buildability": 2,
+  "testability": 3
+ },
+ "defects": [
+  {
+   "severity": "major",
+   "what": "Holding P shows Home at 0.35 s, normal input starts at 0.20 s, check 7 enters Home at 0.45 s and face unlock happens at 0.55 s. There is no precedence or owner check for the hold, 30-second return, card route or phone.open. A builder can skip a stranger's keypad or open a destination before the owner is verified.",
+   "where": "Raise, lower and focus timeline, Lock screen, Someone else's phone (lines 56–63, 90–91, 108–114), check 7",
+   "guide": "curator",
+   "rule": "Gate every route into private content on one device-specific unlock decision and trace early, held, resumed and external requests through it."
+  },
+  {
+   "severity": "major",
+   "what": "The requested full-screen view becomes a 411 × 828 px handset on a 1440 × 900 desktop with a dim scene on both sides. It never offers the full-screen reading surface the wishlist asks for.",
+   "where": "Three views of one session and check 16 (lines 40–52, 296)",
+   "guide": "curator",
+   "rule": "Specify a full-viewport focused surface and distinguish its bounds from any maximum line width inside it."
+  },
+  {
+   "severity": "major",
+   "what": "Connections.phone becomes a toggle, yet existing Wallet, Jobs, Activity and Messages callbacks call it to return Home. Forwarding only show and close makes Back or Cancel job stow the device. The wrapper also gives no way to carry the phone origin through later callbacks while a conversation is open.",
+   "where": "Existing code to change (lines 204–218)",
+   "guide": "curator",
+   "rule": "Trace every existing return, nested choice and asynchronous callback to an explicit destination, separating navigation from the hardware toggle."
+  },
+  {
+   "severity": "major",
+   "what": "A tap has a duration and distance but no rule for release after a change of owner, custody, stock, focus or button membership. The adapter bypasses the receipt and panel membership guards in Connections.show while letting the player walk away from a live choice. An old purchase or job action could still run.",
+   "where": "Input and legacy adapter (lines 67–77, 194, 206, 220–225)",
+   "guide": "curator",
+   "rule": "Define one arm, cancel and commit sequence for every input method and revalidate device, activity, choice identity and live service preconditions at commit."
+  },
+  {
+   "severity": "major",
+   "what": "The proposed minimum caps the displayed wait, not the expiry. A fifth miss at minute 780 sets expiry to 781. Rewinding to 750 and advancing to 751 still leaves a displayed minute and blocks the successful code in check 33.",
+   "where": "Someone else's phone and check 33 (lines 114, 313)",
+   "guide": "curator",
+   "rule": "Evaluate saved deadlines after a backward clock jump, a reload and subsequent forward progress using the exact acceptance sequence."
+  },
+  {
+   "severity": "major",
+   "what": "The new saved queue and the existing devices.inbox have no defined bridge for incoming messages, reads, removals or duplicate text. The current Devices.inbox marks by index immediately, and phone.post has no acknowledgement contract. The badge, alert and actual message can disagree or a newly inserted message can be opened instead.",
+   "where": "Lock screen, banners and Interfaces (lines 88–99, 146, 163–172, 188, 213)",
+   "guide": "curator",
+   "rule": "Trace an existing service alert from creation through a stable device-scoped identity, display, acknowledgement, withdrawal and reload, including concurrent inserts."
+  },
+  {
+   "severity": "major",
+   "what": "The stated migration leaves desktop phone flows in tests/play.mjs:194–211 and 317–320, shifts-play.mjs:61, recovery-play.mjs:48 and custody-play.mjs:117 opening locked or querying the old panel. Deleting handset.css also breaks direct readers such as system-devices-play and contributor-activity-2. Frozen tests need the new update-driven raise advanced explicitly.",
+   "where": "Existing code to change and check 15 (lines 228, 295)",
+   "guide": "curator",
+   "rule": "Trace all real phone entry paths, including indirect helpers and replay stylesheet reads, and give each a working unlock and time-advance sequence before deleting old files."
+  },
+  {
+   "severity": "minor",
+   "what": "The six cards have no stated seventh-app eviction policy, restoration of drafts, scroll and selection, or focus rule after closing the last card. Mouse-only switcher entry, short versus held Backspace, and the result of a cancelled reorder are also left to the builder.",
+   "where": "Input, switcher and app lifecycle (lines 69–75, 97–100, 142–146)",
+   "guide": "curator",
+   "rule": "For each navigation or reorder gesture specify its equivalent controls, focus result, retained state, capacity boundary and cancellation outcome."
+  },
+  {
+   "severity": "minor",
+   "what": "A full queue already has one visible and eight waiting when the call arrives. Its displaced entry and the tenth note's route are unspecified, and the lock list shows only the newest three with no way to inspect overflow. It is unclear which alerts the player can recover.",
+   "where": "Home, switcher and banners and checks 6 and 23 (lines 88, 99, 286, 303)",
+   "guide": "curator",
+   "rule": "Walk a full queue through priority insertion and dismissal, then show exactly how the player finds overflow and suppressed entries."
+  },
+  {
+   "severity": "minor",
+   "what": "The plain colour pairs check out, but a 28% black shade on the light #C9D29B wallpaper stop gives about 2.9:1 with night ink #F8F9FA. No backing or placement rule guarantees the required 4.5:1 over every motif.",
+   "where": "Coverage, art direction and check 32 (lines 232, 240–242, 312)",
+   "guide": "curator",
+   "rule": "Check actual composited text contrast at the lightest and darkest allowed wallpaper pixels and specify a fallback backing."
+  },
+  {
+   "severity": "minor",
+   "what": "The first milestone's hand fallback names HandsetScreen, which only arrives in milestone 9. There is no interim binding or save fallback for the device records, and no teardown sequence for capture listeners, page work and shared textures when the host restarts.",
+   "where": "States, Interfaces and milestones 1, 9, 11 (lines 120, 142–146, 197–200, 254–264)",
+   "guide": "curator",
+   "rule": "For each milestone give a working fallback for every absent hook or later asset and describe resource cleanup and reinitialization."
+  },
+  {
+   "severity": "minor",
+   "what": "Migration of all existing services and tests, a three-level Blender model plus a second painter for every block, and the owner generator with 40 lines, keypad and persistence are each packed into one hour including verification.",
+   "where": "Milestones 5, 9 and 11 (lines 258–264)",
+   "guide": "curator",
+   "rule": "Count the adapters, art variants, block renderers and regression paths separately when estimating each hour and move nonessential extensions to their owning items."
+  },
+  {
+   "severity": "minor",
+   "what": "The common setup omits key release times and a fixed world date or seed. Several checks start mid-flow without timed steps. Check 30 calls for another raise after returning to Weather, and the contact sheet in 32 provides no wide world camera. The performance run omits the shared-screen and upload-time budgets.",
+   "where": "Acceptance checks 1–36 (lines 271–316)",
+   "guide": "curator",
+   "rule": "Replay each check from a fixed state with timed presses and releases, awaited transitions, independent world views and a measurement for every stated budget."
+  },
+  {
+   "severity": "minor",
+   "what": "The WCAG links and passcode sources lack some dates, and settings such as the face delay, weather interval and fast-return unlock boundary are not consistently attributed or marked chosen with reasons. The timing claims are otherwise unusually specific.",
+   "where": "References and Behaviour and numbers (lines 18–20, 36, 85–91, 174)",
+   "guide": "curator",
+   "rule": "Date every reference by publication or inspection and mark each unsourced threshold with its design reason."
+  },
+  {
+   "severity": "minor",
+   "where": "Input, States and edge cases and Existing code to change (lines 75, 126–140, 218, 223–226)",
+   "what": "Raised mode keeps E, T and duty interactions active while the phone is in use. The refusal list governs drawing the phone, but does not settle what happens when a lift, two-handed carry or conflicting hand action starts afterward. The existing cycle F handler can also brake a moving rider when the phone refuses focus unless the key is consumed.",
+   "guide": "curator",
+   "rule": "Apply activity exclusions in both transition directions and state which handler consumes each conflicting input even when its requested action is refused."
+  },
+  {
+   "severity": "minor",
+   "where": "Existing code to change (lines 210–218)",
+   "what": "The Nearby app preserves a direct Take without paying choice. This puts a theft outcome in the phone instead of letting ordinary item handling, payment and witnesses determine what happens.",
+   "guide": "curator",
+   "rule": "When migrating legacy menus, identify each outcome button that conflicts with the direction and name the ordinary world action and owner that will replace it."
+  }
+ ],
+ "summary": "The measured raise, small-screen layouts, sound cues and distinctive owner screens make this easy to picture in play. The builder still has to reconcile competing unlock paths, repair navigation and message handling, and replace a migration plan that leaves working tests behind. The proposed focus mode also falls short of the full-screen requirement."
+}

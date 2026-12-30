@@ -1,3 +1,4 @@
+import {driverInput} from './things/vehicle-handling-physics/steering.ts'
 import type {Sample} from './things/environment-state/local.ts'
 import {trafficKey} from './city-state.ts'
 import {handling,overlap} from './road-contact.ts'
@@ -17,9 +18,15 @@ export class Driving {
   obstacles=new Set<Car>()
   profile=handling({body:0,coat:0})
   impact?:(r:Resident,vx:number,vz:number)=>boolean
+  private touching=new Set<number>()
   speed=0
   braking=false
+  demand=0
   distance=0
+  get brakeBeforeExit(){return this.exitSpeed>.55+1e-9}
+  get exitSpeed(){
+    return Math.max(Math.abs(this.speed),this.car&&this.phys.bodies?.cars?.speed(this.car)||0)
+  }
   private rotation=new Euler()
   private zoom=0
   map:Grid<Car>
@@ -50,37 +57,47 @@ export class Driving {
     row.splice(index,1)
     // Remove every copy from the spatial index, including cells across a grid boundary.
     const gone=new Set(c.parking!.walls)
-    for(const cell of this.phys.outdoor.grid.cells.values()){
-      for(let i=cell.length-1;i>=0;i--)if(gone.has(cell[i]))cell.splice(i,1)
+    const grid=this.phys.outdoor.grid
+    const reach=Math.hypot(c.parking!.half,c.parking!.len)+.7
+    for(let x=Math.floor((c.x-reach)/grid.size);x<=Math.floor((c.x+reach)/grid.size);x++){
+      for(let z=Math.floor((c.z-reach)/grid.size);z<=Math.floor((c.z+reach)/grid.size);z++){
+        const cell=grid.at(x*grid.size,z*grid.size)
+        if(cell)for(let i=cell.length-1;i>=0;i--)if(gone.has(cell[i]))cell.splice(i,1)
+      }
     }
     this.obstacles.delete(c)
+    this.phys.bodies?.cars?.unstore(c)
     return true
   }
-  enter(c:Car,p:Walker,cam:Chase){
-    if(this.car||!c.parking||this.nearby(p,c)!==c)return false
+  powered?:(c:Car)=>boolean
+  operable?:(c:Car)=>boolean
+  enter(c:Car,p:Walker,cam:Chase,authorize?:()=>boolean,blend=false){
+    if(this.car||!c.parking||this.operable&&!this.operable(c)||this.nearby(p,c)!==c)return false
     if(!this.unstore(c))return false
+    if(authorize&&!authorize()){this.store(c);return false}
     this.obstacles.add(c)
     this.profile=handling(c)
-    this.car=c;this.braking=false
-    this.zoom=cam.distance;cam.distance=7.15;cam.place(c.a,.31)
+    this.touching.clear()
+    this.car=c;this.braking=false;this.demand=0
+    this.zoom=cam.distance;if(!blend){cam.distance=7.15;cam.place(c.a,.31)}
     this.moving={...c,priority:0,blinker:0,rx:-Math.sin(c.a),rz:-Math.cos(c.a),half:c.parking.len,gap:0,forward:21,brake:0,wheel:0}
     p.teleport(c.x,c.y,c.z,c.a)
+    this.phys.bodies?.cars?.enter(c)
     return true
   }
-  landing(side?:number){
-    const c=this.car
+  landing(side?:number,c=this.car,offset=0,slide=false){
     if(!c)return
     const {x,y,z,a}=c
     for(const sign of side?[side]:[-1,1]){
       // Keep the sweep of the front door and the path out of the seat clear.
       const sweep=[[-.88,1.49],[-.48,1.64],[-.12,1.41]]
-      if(sweep.some(([v,u])=>{
-        const [px,pz]=local(x,z,a,sign*u,v)
+      if(!slide&&sweep.some(([v,u])=>{
+        const [px,pz]=local(x,z,a,sign*u,v+offset)
         return this.phys.blocked(px,y+.22,pz,.22,1.27)
       }))continue
       for(const v of [.16,.47,.78]){
-        const [px,pz]=local(x,z,a,sign*1.61,v),h=this.phys.height(px,pz)
-        if(Math.abs(h-y)>.4||this.phys.blocked(px,h+.13,pz,.33,1.79)||this.phys.wet(px,pz))continue
+        const [px,pz]=local(x,z,a,sign*1.61,v+offset),h=this.phys.height(px,pz)
+        if(Math.abs(h-y)>.4+1e-9||this.phys.blocked(px,h+.13,pz,.33,1.79)||this.phys.wet(px,pz))continue
         return {x:px,z:pz,y:h,sign,v}
       }
     }
@@ -88,9 +105,10 @@ export class Driving {
   park(p:Walker,cam:Chase,travel=false,side?:number){
     const c=this.car
     if(!c)return true
-    if(!travel&&Math.abs(this.speed)>.55)return false
+    if(!travel&&this.brakeBeforeExit)return false
     const exit=this.landing(side)
-    if(exit)p.teleport(exit.x,exit.y,exit.z,c.a)
+    const floor=exit&&(p.standY?p.standY(exit.x,exit.y,exit.z):exit.y)
+    if(exit&&floor!==undefined)p.teleport(exit.x,floor,exit.z,c.a)
     else if(!travel)return false
     this.store(c)
     this.road=undefined;this.car=this.moving=undefined;this.speed=0;cam.distance=this.zoom
@@ -103,13 +121,26 @@ export class Driving {
     parking!.walls=b.box(x,z,2*half,2*len,a,y-.19,top+.216)
     parking!.walls.push(b.line(local(x,z,a,0,-len+half),local(x,z,a,0,len-half),half,y-.19,y+top+.026))
     this.map.add(c,x,z)
+    this.phys.bodies?.cars?.store(c)
   }
   step(dt:number,p:Walker,input:Input,cam:Chase,people:Resident[],cars:Driver[]=[],sample?:Sample){
     const c=this.car!,m=this.moving!,{half,len,top}=c.parking!,tune=this.profile,phys=this.phys
     this.road=sample?.('driver',{x:c.x,y:c.y,z:c.z})
     p.elapsed+=dt
     p.vx=p.vz=0
+    if(this.operable&&!this.operable(c))input={...input,forward:0,jump:true}
+    if(this.powered&&!this.powered(c)&&input.forward*this.speed>=0)input={...input,forward:0}
     if(input.jump)this.braking=true
+    this.demand=this.braking||input.forward*this.speed<0?0:clamp(input.forward,-1,1)
+    if(phys.bodies?.cars?.control(c,input)){
+      const right=clamp(input.right,-1,1)
+      if(right!==driverInput.get(c)){
+        driverInput.set(c,right)
+        const handle=phys.bodies.cars.handle(c)
+        if(handle)phys.bodies.wake(handle)
+      }
+      return
+    }
     const throttle=clamp(input.forward,-1,1),braking=this.braking||this.speed*throttle<0
     const coast=1.23+.0015*this.speed**2+(tune.electric?.76:0)
     if(this.braking||Math.abs(throttle)<.05||braking){
@@ -168,13 +199,16 @@ export class Driving {
     const {x,y,z,angle,front,rear,floor}=next
     for(const o of cars)if(Math.abs(o.x-x)<7&&Math.abs(o.z-z)<7&&Math.abs(o.y-y)<1.5&&
       overlap({x,z,a:angle,body:c.body},o).depth>Math.max(0,overlap(c,o).depth)+1e-6)return
+    const contacts=new Set<number>()
     for(const r of people){
       if(r.seat||Math.abs(y-r.y)>1.55||Math.abs(x-r.x)>4||Math.abs(z-r.z)>4)continue
       const [u,v]=local(0,0,-angle,r.x-x,r.z-z)
       if(Math.abs(u)>half+.27||Math.abs(v)>len+.27)continue
       if(!this.impact){this.speed=0;return}
-      if(this.impact(r,(x-c.x)/dt,(z-c.z)/dt))this.speed*=.91
+      if(this.touching.has(r.id)){contacts.add(r.id);continue}
+      if(this.impact(r,(x-c.x)/dt,(z-c.z)/dt)){contacts.add(r.id);this.speed*=.91}
     }
+    this.touching=contacts
     const moved=Math.hypot(x-c.x,z-c.z)
     this.distance+=moved
     c.x=m.x=x;c.z=m.z=z;c.y=m.y=y;c.a=angle

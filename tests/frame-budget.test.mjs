@@ -199,7 +199,7 @@ test('window passes share a finish through overrides, shader refreshes and dispo
     finishes.update(enabled?ref:undefined)
     assert.deepEqual(arch.glazing.map(m=>m.version),versions.map(v=>v+1))
     assert.equal(surfaceAt({object:mesh}).family,enabled?'glass':null)
-    assert.equal(finishes.count,enabled?2:0)
+    assert.equal(finishes.count,enabled?4:0)
     assert.equal(back.customProgramCacheKey(),front.customProgramCacheKey())
   }
   switches(true)
@@ -212,6 +212,10 @@ test('window passes share a finish through overrides, shader refreshes and dispo
   assert.equal(surfaceAt({object:mesh}).family,'glass')
   switches(false)
   switches(true)
+  // The display case and storefront have independent finishes.
+  arch.displayGlass.dispose()
+  arch.shopGlass.material.dispose()
+  assert.equal(finishes.count,2)
   back.dispose()
   assert.equal(finishes.count,2)
   front.dispose()
@@ -623,8 +627,9 @@ test('street reflections refresh one face per frame and restore previous render 
       seen.push(face)
     }
   }
+  cars.staggerReflections=true
   const draw=()=>{
-    cars.reflect(renderer,scene,true)
+    cars.reflect(renderer,scene)
     assert.equal(target,saved)
     assert.deepEqual([face,level],[3,2])
     assert(cars.group.visible&&renderer.shadowMap.autoUpdate&&scene.matrixWorldAutoUpdate)

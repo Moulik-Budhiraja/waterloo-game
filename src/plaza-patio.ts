@@ -1,3 +1,4 @@
+import {patioSeat} from './things/restaurant-seating/groups.ts'
 import type {CampusProps} from './site.ts'
 import {STEEL,WOOD,type Batch} from './mesh.ts'
 import {local,type Pt} from './geo.ts'
@@ -36,7 +37,7 @@ function bistro(site:CampusProps,x:number,z:number,a:number){
   site.physics.outdoor.box(X,Z,.746,1.733,yaw,y-.085,.923,false)
   for(const side of [-1,1]){
     const [u,v]=local(X,Z,yaw,0,.647*side)
-    site.seat(u,y,v,side<0?yaw:yaw+Math.PI)
+    if(site)patioSeat(site,'williams',X,Z,yaw,site.seat(u,y,v,side<0?yaw:yaw+Math.PI))
   }
 }
 

@@ -1,0 +1,443 @@
+{
+  "version": 1,
+  "item": "home-electronics",
+  "model": "tube",
+  "origin": "support",
+  "reference": "campus-bench",
+  "seed": 0,
+  "budget": "small",
+  "inputs": [],
+  "sources": [
+    {
+      "date": "2026-12-25",
+      "url": "https://commons.wikimedia.org/wiki/File:1990s_Television_Set.jpg",
+      "dimensions": [
+        0.48,
+        0.41,
+        0.42
+      ]
+    }
+  ],
+  "variants": [
+    {
+      "id": "graphite",
+      "outputs": [
+        "graphite-l0.glb",
+        "graphite-l1.glb",
+        "graphite-l2.glb"
+      ],
+      "tint": {}
+    }
+  ],
+  "levels": [
+    {
+      "bounds": [
+        0.48,
+        0.41,
+        0.42
+      ],
+      "eligible": true,
+      "maxInstances": 1
+    },
+    {
+      "bounds": [
+        0.48,
+        0.41,
+        0.42
+      ],
+      "eligible": false,
+      "maxInstances": 1
+    },
+    {
+      "bounds": [
+        0.48,
+        0.41,
+        0.42
+      ],
+      "eligible": false,
+      "maxInstances": 1
+    }
+  ],
+  "parts": [
+    {
+      "id": "shell",
+      "parent": null,
+      "slots": [
+        "plastic"
+      ],
+      "mass": 4.95,
+      "anchor": "free",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "status": "solid",
+      "intact": "shell",
+      "replacement": null,
+      "shapes": [
+        {
+          "id": "shell",
+          "type": "box",
+          "center": [
+            0,
+            0.205,
+            0
+          ],
+          "size": [
+            0.48,
+            0.41,
+            0.42
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pane",
+      "parent": "shell",
+      "slots": [
+        "glass"
+      ],
+      "mass": 4.95,
+      "anchor": "free",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "status": "solid",
+      "intact": "pane",
+      "replacement": null,
+      "shapes": [
+        {
+          "id": "pane",
+          "type": "box",
+          "center": [
+            0,
+            0.23,
+            0.20099999999999998
+          ],
+          "size": [
+            0.36,
+            0.27,
+            0.01
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "circuit",
+      "parent": "shell",
+      "slots": [
+        "metal"
+      ],
+      "mass": 6.6,
+      "anchor": "free",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "status": "solid",
+      "intact": "circuit",
+      "replacement": null,
+      "shapes": [
+        {
+          "id": "circuit",
+          "type": "box",
+          "center": [
+            0,
+            0.23,
+            -0.155
+          ],
+          "size": [
+            0.24,
+            0.19,
+            0.013
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    }
+  ],
+  "slots": [
+    {
+      "id": "plastic"
+    },
+    {
+      "id": "metal"
+    },
+    {
+      "id": "glass"
+    }
+  ],
+  "sockets": [
+    {
+      "id": "handle",
+      "part": "shell",
+      "center": [
+        0.215,
+        0.099,
+        0.21
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.005
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "stance",
+      "part": "shell",
+      "center": [
+        0.215,
+        -0.7000000000000001,
+        0.834
+      ],
+      "size": [
+        0.005,
+        0.005,
+        0.005
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "entry",
+      "part": "shell",
+      "center": [
+        0.215,
+        0.2,
+        0.834
+      ],
+      "size": [
+        0.6,
+        1.8,
+        0.6
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "image",
+      "part": "shell",
+      "center": [
+        0,
+        0.23,
+        0.21
+      ],
+      "size": [
+        0.36,
+        0.2025,
+        0.001
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "port",
+      "part": "shell",
+      "center": [
+        0,
+        0.23,
+        -0.21
+      ],
+      "size": [
+        0.005,
+        0.005,
+        0.005
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "base-0-0",
+      "part": "shell",
+      "center": [
+        -0.22,
+        0,
+        -0.18
+      ],
+      "size": [
+        0.005,
+        0.005,
+        0.005
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "base-0-1",
+      "part": "shell",
+      "center": [
+        -0.22,
+        0,
+        0.18
+      ],
+      "size": [
+        0.005,
+        0.005,
+        0.005
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "base-1-0",
+      "part": "shell",
+      "center": [
+        0.22,
+        0,
+        -0.18
+      ],
+      "size": [
+        0.005,
+        0.005,
+        0.005
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "base-1-1",
+      "part": "shell",
+      "center": [
+        0.22,
+        0,
+        0.18
+      ],
+      "size": [
+        0.005,
+        0.005,
+        0.005
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ],
+  "joints": [],
+  "clips": [],
+  "files": {
+    "graphite-l0.glb": {
+      "sha256": "d2cac9c732daf67fb9db63c7b0ef98b07114e4fe5054910f6143dc24839f3779",
+      "bytes": 54256,
+      "textureBytes": 0,
+      "parts": {
+        "shell": {
+          "triangles": 584,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "pane": {
+          "triangles": 128,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "circuit": {
+          "triangles": 24,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        }
+      }
+    },
+    "graphite-l1.glb": {
+      "sha256": "3e447fe94e007247af63a6845ff544a5acb77edf8dbe101a8a536fe2938ac575",
+      "bytes": 10400,
+      "textureBytes": 0,
+      "parts": {
+        "shell": {
+          "triangles": 84,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "pane": {
+          "triangles": 32,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "circuit": {
+          "triangles": 0,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        }
+      }
+    },
+    "graphite-l2.glb": {
+      "sha256": "9feb0afaa8ee0682b5d738eecc92c63407ddfa8863df0e714ed2b17fc7f0c7b2",
+      "bytes": 4668,
+      "textureBytes": 0,
+      "parts": {
+        "shell": {
+          "triangles": 48,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "pane": {
+          "triangles": 0,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "circuit": {
+          "triangles": 0,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        }
+      }
+    }
+  }
+}

@@ -4,16 +4,26 @@ import {readFileSync} from 'node:fs'
 import {createCanvas} from '@napi-rs/canvas'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {Person} from '../../people.ts'
-import {inventory} from '../../../tools/things/character-animation/inventory.mjs'
+import {childPose} from '../group-walking-and-formations/carry.ts'
+import {skinInventory} from '../../../tools/things/character-animation/inventory.mjs'
 import {compare} from '../../../tools/things/character-animation/cast.mjs'
 import {playLayer,masks,owns} from './layers.ts'
 import {sampleBody,subscribeBody} from './rig.ts'
 
-test('all registered skins keep their bones, drop controls on reuse and restore identity',async()=>{
+test('a human skin cannot pass as an animal, a prop or the age-four passenger',()=>{
+  const adult=readFileSync('public/assets/student.glb')
+  const replace=path=>skinInventory(file=>file==='public/assets/things/'+path?adult:readFileSync(file))
+  assert.throws(()=>replace('dog-breeds/companion/companion-l0.glb'),/companion-l0/)
+  assert.throws(()=>replace('animal-rigs-and-locomotion/deck.glb'),/compatibility source/)
+  assert.throws(()=>replace('group-walking-and-formations/child.glb'),/child.glb/)
+})
+
+test('all registered human skins keep their bones, drop controls on reuse and restore identity',async()=>{
   const document=globalThis.document
   globalThis.document={createElement:()=>createCanvas(96,96)}
   try{
-    for(const {path} of inventory()){
+    const {adults,child}=skinInventory()
+    for(const {path} of [...adults,child]){
       const bytes=readFileSync('public/'+path)
       const {scene}=await new GLTFLoader().parseAsync(new Uint8Array(bytes).buffer,'')
       const a=new Person(scene,0).resident(['city','007'])
@@ -24,7 +34,13 @@ test('all registered skins keep their bones, drop controls on reuse and restore 
       playLayer(h,{kind:'gesture',token:'reach',start:.3,rate:1,mask:masks.R,clip:{duration:1.08}})
       a.pose({...p,elapsed:1.38},()=>0)
       assert(!owns(h,'HandR'))
-      assert(a.feet.locks.L&&a.feet.locks.R)
+      if(path===child.path){
+        childPose(a,1)
+        assert.equal(a.bones.Hips.position.y,.46)
+        assert(!a.footShade.visible)
+        childPose(a,0)
+        assert(a.footShade.visible)
+      }else assert(a.feet.locks.L&&a.feet.locks.R,path)
       a.resident(['city','007']);assert.equal(a.body,h)
       a.resident(['city',7])
       assert(h.released&&!h.listeners.size&&!h.history.length&&!a.feet.last)

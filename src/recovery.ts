@@ -1,8 +1,11 @@
+import {type Reference,ref} from './things/localized-text-system/index.ts'
+import {type Choice,label as words,choice as option,verbatim} from './things/localized-text-system/city.ts'
+import {fixed} from './things/localized-text-system/screen.ts'
 import type {Connections} from './connections.ts'
 import type {ActionPoint,Activity} from './actions.ts'
 import {firstName} from './city-state.ts'
 
-type Cause='Fall'|'Slip'|'Exhaustion'
+type Cause='Fall'|'Slip'|'Injury'
 export type Episode={
   cause:Cause,rest:number,walk:number,lightAt?:number,latest:number,
   slot?:number,ticket?:number,seen?:boolean,home?:boolean,helper?:number
@@ -28,18 +31,30 @@ export class Recovery{
   city:Connections
   snowy:()=>boolean
   ride:()=>Promise<boolean>
-  effort=0
   private turns:{at:number,a:number}[]=[]
   private pressed=0
+  private nearby?:number
   private restored?:Activity
   constructor(city:Connections,snowy:()=>boolean,ride:()=>Promise<boolean>){
     this.city=city;this.snowy=snowy;this.ride=ride
-    city.p.hardLanding=()=>this.start('Fall')
+    // The fixed-step controller has committed the floor and exposes the incoming
+    // vertical speed until this callback returns. Walker supplies both explicitly.
+    city.p.hardLanding=(drop=city.p.launchY-city.p.y,speed=-city.p.vy)=>{
+      const {damage,p}=city
+      if(damage){
+        damage.contact('player','ground','landing',{landing:{drop,speed},zone:'leftLeg',
+          point:[p.x,p.y,p.z],normal:[0,1,0]})
+        // Keep the short, winded fall. A 9–12 m injury stays upright unless HP ran out.
+        if(drop<9)city.crowd.phys?.bodies?.falls?.playerDown(true)
+      }else if(city.crowd.phys?.bodies?.falls?.playerDown(true))return
+      this.start('Fall')
+    }
+    city.offerCare=r=>this.offer(r)
     city.recovery=()=>this.page()
     city.life.checkIn=q=>this.press(q)
     const saved=this.current
     if(saved){
-      if(!['Fall','Slip','Exhaustion'].includes(saved.cause)||!Number.isSafeInteger(saved.latest)||
+      if(!['Fall','Slip','Injury'].includes(saved.cause)||!Number.isSafeInteger(saved.latest)||
         ![0,10,20,30].includes(saved.rest)||!Number.isFinite(saved.walk)||saved.walk<0||
         (saved.rest===30)!==Number.isSafeInteger(saved.lightAt))delete city.state.data.health
       else{
@@ -50,56 +65,58 @@ export class Recovery{
         }
       }
     }
-    if(this.current?.cause==='Exhaustion')this.effort=90
     this.limit()
   }
   get current(){return this.city.state.data.health}
   get now(){return this.city.workDay()*1440+Math.floor(this.city.clock())}
-  limit(){
-    const h=this.current
-    this.city.p.pace=!h?Infinity:h.cause==='Exhaustion'?1.93:h.lightAt===undefined?.95:1.45
-  }
+  limit(){this.city.p.pace=Infinity}
   start(cause:Cause){
-    const c=this.city,d=c.state.data
+    const c=this.city,d=c.state.data,p=c.p
+    if(cause==='Slip')c.damage?.contact('player','snow','slip',{zone:'leftLeg',point:[p.x,p.y,p.z],normal:[0,1,0]})
+    if(d.health?.slot!==undefined&&!d.health.seen)return
     this.restored=undefined
-    this.effort=cause==='Exhaustion'?90:0
     this.turns=[]
-    const h:Episode=d.health={cause,rest:0,walk:0,latest:Math.max(this.now,d.health?.latest??0)}
+    d.health={cause,rest:0,walk:0,latest:Math.max(this.now,d.health?.latest??0)}
     this.limit()
-    c.state.record(cause+' · slower walking')
+    c.state.record(ref('city.dialog.original',{value:verbatim(cause+' · Recovery available')}))
     const r=c.crowd.selected.filter(r=>r.action==='walk'&&r.actor?.person.group.visible&&!c.crowd.encounters.active.has(r.id)&&
       (d.people[r.id]?.trust??0)>=0&&c.near(r,6)).sort((a,b)=>Math.hypot(a.x-c.p.x,a.z-c.p.z)-Math.hypot(b.x-c.p.x,b.z-c.p.z)||a.id-b.id)[0]
-    if(!r||c.open||c.out||d.custody||c.otherDuty()){c.notify(cause+' · Walk slowly · Phone → Recovery');return}
+    this.nearby=r?.id
+    c.notify(ref('city.dialog.original',{value:verbatim(cause+' · Phone → Recovery')}))
+  }
+  private offer(r:import('./crowd.ts').Resident){
+    const c=this.city,h=this.current
+    if(this.nearby!==r.id||!h||c.out||c.state.data.custody||c.otherDuty()||
+      !r.actor?.person.group.visible||!c.near(r,3)||(c.state.data.people[r.id]?.trust??0)<0)return false
+    this.nearby=undefined
     c.message=''
     c.crowd.hold=r.id
-    c.show(firstName(r.id),'You look unsteady. Want me to stay while you make an appointment?',[
-      ['Yes, please',()=>{
+    c.show(firstName(r.id),words('recovery.dialogue.you-look-unsteady-want-me-to-stay-while-you'),[
+      option(words('recovery.choice.yes-please'),()=>{
         const helper=c.crowd.selected.find(w=>w.id===r.id)
         if(this.current!==h||!helper?.actor?.person.group.visible||!c.near(helper,6)||c.crowd.encounters.active.has(r.id)){c.close();return}
         c.state.remember(r.id).met=true
         h.helper=r.id
         c.state.save();this.page()
-      }],
-      ['No thanks',()=>{c.close();c.notify('Walking slowly · Phone → Recovery')}]
+      }),
+      option(words('recovery.choice.no-thanks'),()=>c.close())
     ])
+    return true
   }
   step(dt:number,x:number,z:number){
     const c=this.city,p=c.p,h=this.current
+    if(this.nearby!==undefined&&!c.crowd.selected.some(r=>r.id===this.nearby&&c.near(r,6)))this.nearby=undefined
     if(c.activity&&!c.activity.can('move',{owner:'walker'}).allowed||c.open||!p.grounded||p.swimming||p.mantle||c.out||c.state.data.custody||c.otherDuty())return
     const distance=Math.hypot(p.x-x,p.z-z),running=distance>3*dt
-    if(h?.helper!==undefined){delete h.helper;c.state.save()}
-    if(h?.lightAt!==undefined&&!c.life.motion&&!c.life.seat&&distance<2*dt&&h.walk<10){
+    if(h?.helper!==undefined){
+      if(c.crowd.hold===h.helper)c.crowd.hold=undefined
+      delete h.helper;c.state.save()
+    }
+    if(h?.lightAt!==undefined&&!c.life.motion&&!c.life.seat&&h.walk<10){
       h.walk+=distance
-      if(h.walk>=10){c.state.save();c.notify('Short walk complete · Phone → Recovery')}
+      if(h.walk>=10){c.state.save();c.notify(words('recovery.notice.short-walk-complete-phone-recovery'))}
     }
-    if(h&&h.cause!=='Exhaustion'||c.life.motion||c.life.seat)return
-    const before=this.effort
-    this.effort=Math.max(0,Math.min(90,before+dt*(running?1:-2)))
-    if(before<60&&this.effort>=60)c.notify('Getting tired · Slow down to catch your breath')
-    if(h){
-      if(!this.effort)this.finish()
-      return
-    }
+    if(h||c.life.motion||c.life.seat)return
     if(!running||!this.snowy())this.turns=[]
     if(running&&this.snowy()&&Math.hypot(p.x+315.72619,p.z+50.42456)<1.2){
       this.turns=this.turns.filter(t=>p.elapsed-t.at<=.4)
@@ -109,13 +126,12 @@ export class Recovery{
       }
       this.turns.push({at:p.elapsed,a})
     }
-    if(this.effort>=90)this.start('Exhaustion')
   }
   finish(){
     delete this.city.state.data.health
-    this.effort=0;this.turns=[];this.limit()
-    this.city.state.record('Back to ordinary activity')
-    this.city.close();this.city.notify('Ready to run again')
+    this.turns=[];this.limit()
+    this.city.state.record(ref('city.dialog.original',{value:verbatim('Care complete')}))
+    this.city.close();this.city.notify(ref('city.dialog.original',{value:verbatim('Care complete')}))
   }
   restore(activity?:Activity){
     const h=this.current
@@ -123,7 +139,7 @@ export class Recovery{
     if(this.now>h.latest){h.latest=this.now;this.city.state.save()}
     if(h.slot!==undefined&&h.latest>h.slot+10&&!h.seen){
       delete h.slot;delete h.ticket;this.city.state.save()
-      this.city.notify('Appointment missed · Rebook from Recovery')
+      this.city.notify(words('recovery.notice.appointment-missed-rebook-from-recovery'))
     }
     if(!activity||!h.ticket||this.restored===activity||this.city.crowd.phys.current?.b.id!==43250611)return
     this.restored=activity
@@ -134,7 +150,7 @@ export class Recovery{
     q.clinic!.contact=undefined
     const m=Math.floor(c.clock()),day=c.workDay()
     if(m<510||m>=closing(day)){
-      c.notify('Health Services · Reception closed')
+      c.notify(words('recovery.notice.health-services-reception-closed'))
       return false
     }
     if(!h)return true
@@ -150,86 +166,106 @@ export class Recovery{
         this.now<slot-20||this.now>slot+5||this.now<h.latest||Math.abs(p.y-q.y)>.4||Math.hypot(p.x-q.x,p.z-q.z)>q.radius||
         !c.life.visible(p,c.crowd.phys,q.x,q.y,q.z))return false
       h.ticket=next
-      c.state.record('Health Services · Ticket '+next)
-      c.notify(next+(this.now<slot+5?' · One ahead':' · Your turn')+' · Phone → Recovery')
+      c.state.record(ref('recovery.event.health-services-ticket-next',{next:verbatim(next)}))
+      c.notify(ref('recovery.hint.next-value-phone-recovery',{next:verbatim(next),value:verbatim(this.now<slot+5?' · One ahead':' · Your turn')}))
       return h.ticket
     }
     return true
   }
   page(){
-    const c=this.city,h=this.current
-    if(!h||c.out||c.state.data.custody||c.drive.car||c.otherDuty()){c.close();return}
+    const c=this.city
+    if(c.out||c.state.data.custody||c.drive.car||c.otherDuty()){c.close();return}
+    if(!this.current&&c.damage?.needsCare){
+      c.state.data.health={cause:'Injury',rest:0,walk:0,latest:this.now}
+      c.state.save()
+    }
+    const h=this.current
+    if(!h){c.close();return}
+    const revision=c.damage?.readBody()?.revision
     const day=c.workDay(),m=Math.floor(c.clock()),now=this.now
-    const choices:[string,()=>void][]=[]
-    const add=(label:string,fn:()=>void)=>choices.push([label,()=>{
+    const choices:Choice[]=[]
+    const add=(field:Reference,fn:()=>void)=>choices.push(option(field,()=>{
       if(c.activity&&!c.allows('use','recovery')||h!==this.current||now!==this.now||c.otherDuty()||c.out||c.state.data.custody){c.close();return}
       fn()
-    }])
+    }))
     const advance=(minutes:number)=>{
-      if(c.waitUntil)c.waitUntil(now+minutes,'clinic')
+      if(c.waitUntil){if(!c.waitUntil(now+minutes,'clinic'))return false}
       else c.setMinute(m+minutes)
       h.latest=Math.max(h.latest,this.now)
       c.state.save()
+      return true
     }
     const atClinic=()=>c.crowd.phys.current?.b.id===43250611&&Math.abs(c.p.y-.407)<.35&&Math.hypot(c.p.x+334.3295,c.p.z+54.38136)<3
     const phone=c.state.data.devices
     const offline=!!(phone?.left||phone?.revoked)&&c.devices.client==='Phone'
-    const lines=[h.cause+' · '+time(m)]
-    if(h.helper!==undefined&&c.crowd.hold===h.helper)lines.push(firstName(h.helper)+' is staying with you.')
+    const lines=[ref('recovery.line.cause-time',{cause:verbatim(h.cause),time:verbatim(time(m))})]
+    if(h.helper!==undefined&&c.crowd.hold===h.helper)lines.push(ref('recovery.line.name-is-staying-with-you',{name:verbatim(firstName(h.helper))}))
     if(c.state.data.employment?.phase==='booked'){
-      lines.push('Biryani shift · Sign in before 14:15')
-      if(!offline)add('Shifts',()=>c.shifts())
+      lines.push(fixed('recovery.line.biryani-shift-sign-in-before-14-15'))
+      if(!offline)add(fixed('recovery.button.shifts'),()=>c.shifts())
     }
     const slot=h.slot,available=offline?undefined:nextSlot(day,m)
     if(now<h.latest){
-      lines.push('Clock moved back. Resume at '+time(h.latest)+'.')
-      if(h.latest<day*1440+1440)add('Return to '+time(h.latest),()=>{advance(h.latest-now);c.close()})
+      lines.push(ref('recovery.line.clock-moved-back-resume-at-time',{time:verbatim(time(h.latest))}))
+      if(h.latest<day*1440+1440)add(ref('recovery.button.return-to-time',{time:verbatim(time(h.latest))}),()=>{advance(h.latest-now);c.close()})
     }
-    else if(h.seen)lines.push('Clinic visit complete')
+    else if(h.seen)lines.push(fixed('recovery.line.clinic-visit-complete'))
     else if(slot===undefined){
-      if(available)add('Book '+time(available),()=>{
-        h.slot=available;c.state.save();c.close();c.notify('Health Services · Take a number at reception')
+      if(available)add(ref('recovery.button.book-time',{time:verbatim(time(available))}),()=>{
+        h.slot=available;c.state.save();c.close();c.notify(words('recovery.notice.health-services-take-a-number-at-reception'))
       })
-      else lines.push(offline?'Phone unavailable':'Health Services · Booking closed')
-    }else if(!h.ticket)lines.push('Health Services · '+time(slot)+' · Take a number at reception')
+      else lines.push(offline?fixed('recovery.line.phone-unavailable'):fixed('recovery.line.health-services-booking-closed'))
+    }else if(!h.ticket)lines.push(ref('recovery.line.clinic-number',{time:verbatim(time(slot))}))
     else{
       const call=slot+5
-      lines.push('Ticket '+h.ticket+' · '+(now<call?'One ahead':'Your turn')+' · '+time(call))
-      if(!atClinic())lines.push('Return to reception')
+      lines.push(ref('recovery.line.ticket-ticket-value-time',
+        {
+          ticket:verbatim(h.ticket),
+          value:verbatim(now<call?'One ahead':'Your turn'),time:verbatim(time(call))}))
+      if(!atClinic())lines.push(fixed('recovery.line.return-to-reception'))
       else if(now<call){
         const until=m<854&&call>day*1440+854&&c.state.data.employment?.phase==='booked'?day*1440+854:call
-        add('Wait until '+time(until),()=>{if(atClinic())advance(until-now);c.close()})
-      }else add('Attend appointment · 10 min',()=>{
-        if(atClinic()){h.seen=true;advance(10);c.state.record('Attended Health Services')}
+        add(ref('recovery.button.wait-until-time',{time:verbatim(time(until))}),()=>{if(atClinic())advance(until-now);c.close()})
+      }else add(fixed('recovery.button.attend-appointment-10-min'),()=>{
+        if(atClinic()&&!h.seen&&h.slot===slot&&revision===c.damage?.readBody()?.revision){
+          // Keep the booking in the clock's transaction as it crosses the no-show deadline.
+          h.seen=true
+          if(!advance(10)){delete h.seen;c.state.save();c.close();return}
+          c.damage?.complete('professional','clinic/'+slot+'/'+h.ticket)
+          c.state.record(words('recovery.history.attended-health-services'))
+        }
         c.close()
       })
     }
-    if(h.slot&&!h.seen)add('Cancel appointment',()=>{
+    if(h.slot&&!h.seen)add(fixed('recovery.button.cancel-appointment'),()=>{
       delete h.slot;delete h.ticket;c.state.save();c.close()
     })
-    if(h.cause==='Exhaustion')lines.push('Walk or pause for '+Math.ceil(this.effort/2)+' seconds.')
-    else if(h.lightAt===undefined)lines.push('Slow pace · '+(30-h.rest)+' min of rest left')
+    if(h.lightAt===undefined)lines.push(ref('city.dialog.original',{value:verbatim((30-h.rest)+' min of optional rest left')}))
     else{
-      lines.push('Light activity · '+Math.min(10,Math.floor(h.walk))+'/10 m · '+Math.max(0,h.lightAt+60-h.latest)+' min left')
-      if(now>=h.latest&&h.walk>=10&&h.latest>=h.lightAt+60)add('Resume activity',()=>this.finish())
+      lines.push(ref('recovery.line.light-activity-value-10-m-value1-min-left',
+        {
+          value:verbatim(Math.min(10,Math.floor(h.walk))),
+          value1:verbatim(Math.max(0,h.lightAt+60-h.latest))}))
+      if(now>=h.latest&&h.walk>=10&&h.latest>=h.lightAt+60)add(fixed('recovery.button.resume-activity'),()=>this.finish())
     }
     if(now>=h.latest&&c.p.grounded&&!c.p.swimming&&!c.life.motion){
       const rest=h.lightAt===undefined?10:30
-      if(m+rest<1440)add('Rest '+rest+' min',()=>{
-        advance(rest)
-        if(h.cause==='Exhaustion'){this.finish();return}
+      if(m+rest<1440)add(ref('recovery.button.rest-count-min',{count:rest}),()=>{
+        if(!advance(rest)){c.close();return}
+        c.damage?.complete('rest','rest/'+now,rest)
         if(h.lightAt===undefined&&(h.rest+=rest)>=30)h.lightAt=this.now
         this.limit();c.state.save();c.close()
-        c.notify(h.lightAt===undefined?'Rested · '+(30-h.rest)+' min left':'Light activity · Walk 10 m')
+        c.notify(h.lightAt===undefined?ref('recovery.hint.rested-value-min-left',{value:verbatim(30-h.rest)}):
+          words('recovery.notice.light-activity-walk-10-m'))
       })
-      if(!offline&&!h.home&&m+15<1440&&!c.life.seat)add('Ask for a ride to MKV · 15 min',async()=>{
+      if(!offline&&!h.home&&m+15<1440&&!c.life.seat)add(fixed('recovery.button.ask-for-a-ride-to-mkv-15-min'),async()=>{
         c.close()
-        if(!await this.ride().catch(()=>false)||this.current!==h){c.notify('Ride unavailable · Rest here or try again');return}
-        h.home=true;advance(15);c.notify('MKV · Home with a friend')
+        if(!await this.ride().catch(()=>false)||this.current!==h){c.notify(words('recovery.notice.ride-unavailable-rest-here-or-try-again'));return}
+        h.home=true;advance(15);c.notify(words('recovery.notice.mkv-home-with-a-friend'))
       })
     }
-    add('Leave',()=>c.close())
-    c.show('Recovery',lines.join('\n'),choices)
+    add(fixed('recovery.button.leave'),()=>c.close())
+    c.show(words('recovery.page.recovery'),lines,choices)
   }
 }
 
@@ -240,7 +276,7 @@ export function collisionAid(c:Connections,r:import('./crowd.ts').Resident,f:imp
       (c.perception?.sees(w,r)??c.life.visible(w,c.crowd.phys,r.x,r.y,r.z)))
     if(helper){
       c.state.remember(helper.id).met=true
-      c.state.record(firstName(helper.id)+' called for help for '+firstName(r.id))
+      c.state.record(ref('recovery.event.name-called-for-help-for-name1',{name:verbatim(firstName(helper.id)),name1:verbatim(firstName(r.id))}))
       c.notify(c.state.data.history[0])
     }
   }

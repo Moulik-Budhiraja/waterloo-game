@@ -20,7 +20,7 @@ export async function candidates(out,inventory,signal){
   mkdirSync(root)
   const jobs=[]
   for(const f of inventory.files){
-    if(f.path.includes('/court-bench'))continue
+    if(f.kind!=='legacy')continue
     const id=f.path.replace(/\.glb$/,'').replaceAll('/','-'),ratios={}
     for(const record of f.records)for(const detail of [record.near,record.far]){
       if(!detail.roots.length)continue

@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import * as T from 'three'
 import {lerp,local,smooth,type Pt,type Ring} from './geo.ts'
 import {Batch,type V} from './mesh.ts'
@@ -46,7 +47,7 @@ export function butterflies(site:CampusProps,[x,z]:Pt,yaw:number){
   group.visible=false
   site.group.add(group)
   let t=0,called=Infinity
-  site.interact(x,y,z,'Wave at the butterflies',()=>{called=0},2.128,'wave',yaw)
+  site.interact(x,y,z,words('park-butterflies.action.wave-at-the-butterflies'),()=>{called=0},2.128,'wave',yaw)
   const root=new T.Matrix4(),flap=new T.Matrix4(),rot=new T.Euler(0,0,0,'YXZ')
   site.animate((dt,p)=>{
     called+=dt

@@ -1,3 +1,4 @@
+import {reflectedProps} from './vehicle-reflections.ts'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import * as T from 'three'
 import {reach} from './gestures.ts'
@@ -18,6 +19,7 @@ export async function responseView(scene:T.Scene,models:T.Group[],avatar:Person,
   })
   for(const bag of bags){
     scene.add(bag)
+    reflectedProps.add(bag)
     bag.traverse(o=>{o.castShadow=true;o.receiveShadow=true})
   }
   return (p:Walker)=>{
@@ -58,6 +60,15 @@ export async function responseView(scene:T.Scene,models:T.Group[],avatar:Person,
           }
         }
         return
+      }
+      // Keep each case's exchange and its 360 ms approach under Response.
+      if(p.elapsed-grip.start>=.36){
+        const pose=world.carriedPose?.(c,actor,actor===avatar?0:world.residents.indexOf(c.holder))
+        if(pose){
+          bag.position.setFromMatrixPosition(pose)
+          bag.quaternion.setFromRotationMatrix(pose)
+          return
+        }
       }
       if(actor!==avatar)reach(actor,false,-.37,.84,-.12,.94)
       actor.bones[right?'HandR':'HandL'].getWorldPosition(bag.position)

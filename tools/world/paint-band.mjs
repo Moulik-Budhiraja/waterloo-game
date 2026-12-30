@@ -70,4 +70,8 @@ export async function paintBand(dir,data,cover,paint,patches,{underlay=false}={}
     }
     writeFileSync(path,canvas.toBuffer('image/png'))
   }
+  // Both outer-band and restored-bay jobs have already appended their
+  // new records. Compile the same complete revision as the full map build.
+  const {refreshPlans}=await import('../things/ground-surfaces/build.mjs')
+  refreshPlans(dir,data)
 }

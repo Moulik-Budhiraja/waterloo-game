@@ -1,0 +1,416 @@
+{
+  "trials": [
+    {
+      "label": "set",
+      "reload": false,
+      "events": [
+        "started",
+        "released",
+        "cancelled"
+      ],
+      "max": 0,
+      "count": [
+        2,
+        1,
+        1
+      ],
+      "record": {
+        "objects": [
+          {
+            "owner": "sports",
+            "id": "basketball0",
+            "kind": "basketball",
+            "revision": 1,
+            "profileRevision": 1,
+            "transfer": 1,
+            "holder": "",
+            "serial": "session1",
+            "outcome": "released"
+          }
+        ]
+      }
+    },
+    {
+      "label": "set",
+      "reload": true,
+      "trip": {
+        "pages": 30,
+        "levels": [
+          "43250627/1",
+          "43250627/0",
+          "43250627/2",
+          "43250627/3",
+          "43250596/2",
+          "43250596/1",
+          "43250596/3"
+        ],
+        "descriptors": 24901,
+        "missing": [
+          "2_0"
+        ]
+      },
+      "events": [],
+      "max": 5.329070518200751e-15,
+      "count": [
+        2,
+        1,
+        1
+      ],
+      "record": {
+        "objects": [
+          {
+            "owner": "sports",
+            "id": "basketball0",
+            "kind": "basketball",
+            "revision": 1,
+            "profileRevision": 1,
+            "transfer": 1,
+            "holder": "",
+            "serial": "session1",
+            "outcome": "released"
+          }
+        ]
+      }
+    },
+    {
+      "label": "serve",
+      "reload": false,
+      "events": [
+        "started",
+        "released",
+        "cancelled"
+      ],
+      "max": 0,
+      "count": [
+        3,
+        1,
+        1
+      ],
+      "record": {
+        "objects": [
+          {
+            "owner": "sports",
+            "id": "tennis0",
+            "kind": "tennis",
+            "revision": 1,
+            "profileRevision": 1,
+            "transfer": 1,
+            "holder": "",
+            "serial": "serve",
+            "outcome": "released"
+          }
+        ]
+      }
+    },
+    {
+      "label": "serve",
+      "reload": true,
+      "trip": {
+        "pages": 30,
+        "levels": [
+          "43250627/1",
+          "43250627/0",
+          "43250627/2",
+          "43250627/3",
+          "43250596/2",
+          "43250596/1",
+          "43250596/3"
+        ],
+        "descriptors": 24901,
+        "missing": [
+          "2_0"
+        ]
+      },
+      "events": [],
+      "max": 5.551115123125783e-17,
+      "count": [
+        2,
+        1,
+        1
+      ],
+      "record": {
+        "objects": [
+          {
+            "owner": "sports",
+            "id": "tennis0",
+            "kind": "tennis",
+            "revision": 1,
+            "profileRevision": 1,
+            "transfer": 1,
+            "holder": "",
+            "serial": "serve",
+            "outcome": "released"
+          }
+        ]
+      }
+    }
+  ],
+  "prediction": {
+    "unchanged": true,
+    "lengths": [
+      1,
+      13,
+      79
+    ],
+    "actual": 79,
+    "max": 0,
+    "gap": 8.326672684688674e-17,
+    "time": 0.6467742771140823
+  },
+  "wind": [
+    [
+      0,
+      0,
+      0
+    ],
+    [
+      2.435925,
+      0,
+      -0.562378
+    ],
+    [
+      0,
+      0,
+      0
+    ]
+  ],
+  "late": {
+    "failure": {
+      "ok": false,
+      "reason": "Error: fixture unavailable"
+    },
+    "late": {
+      "ok": false,
+      "reason": "unavailable"
+    },
+    "released": 1,
+    "count": [
+      2,
+      1,
+      1
+    ],
+    "travel": 0.8780690085454523
+  },
+  "audit": {
+    "areas": {
+      "pages": [
+        {
+          "key": "0_-2",
+          "count": 940
+        },
+        {
+          "key": "0_-1",
+          "count": 547
+        },
+        {
+          "key": "0_0",
+          "count": 1323
+        },
+        {
+          "key": "0_1",
+          "count": 1676
+        },
+        {
+          "key": "0_2",
+          "count": 1428
+        },
+        {
+          "key": "1_-2",
+          "count": 1077
+        },
+        {
+          "key": "1_-1",
+          "count": 1412
+        },
+        {
+          "key": "1_0",
+          "count": 1929
+        },
+        {
+          "key": "1_1",
+          "count": 1433
+        },
+        {
+          "key": "1_2",
+          "count": 894
+        },
+        {
+          "key": "2_-2",
+          "count": 1219
+        },
+        {
+          "key": "2_-1",
+          "count": 983
+        },
+        {
+          "key": "2_0",
+          "count": 1190
+        },
+        {
+          "key": "2_1",
+          "count": 738
+        },
+        {
+          "key": "2_2",
+          "count": 953
+        },
+        {
+          "key": "3_-2",
+          "count": 1093
+        },
+        {
+          "key": "3_-1",
+          "count": 864
+        },
+        {
+          "key": "3_0",
+          "count": 499
+        },
+        {
+          "key": "3_1",
+          "count": 837
+        },
+        {
+          "key": "3_2",
+          "count": 1014
+        },
+        {
+          "key": "4_-2",
+          "count": 458
+        },
+        {
+          "key": "4_-1",
+          "count": 708
+        },
+        {
+          "key": "4_0",
+          "count": 634
+        },
+        {
+          "key": "4_1",
+          "count": 533
+        },
+        {
+          "key": "4_2",
+          "count": 1068
+        }
+      ],
+      "levels": [],
+      "descriptors": 22073,
+      "memberships": 74339,
+      "barriers": 37109,
+      "parked": 2131,
+      "bodies": 1,
+      "consumers": [
+        "animal-rigs-and-locomotion",
+        "breakable-street-props",
+        "breakage-and-debris",
+        "building-destruction-layers",
+        "clothing-layer-system",
+        "crafting-system",
+        "curbs-and-gutters",
+        "damage-model",
+        "destructible-vegetation",
+        "door-handling",
+        "explosions-and-blasts",
+        "fire-ignition-and-spread",
+        "grapple-and-holds",
+        "ground-material-behaviour",
+        "kick-objects",
+        "leash-handling",
+        "material-impact-sounds",
+        "moving-boxes-dollies-and-pallets",
+        "moving-platform-riding",
+        "player-controller",
+        "player-ragdoll-and-get-up",
+        "police-response",
+        "push-wheeled-things",
+        "resident-combat-behaviour",
+        "shooting-and-gunplay",
+        "sleds-and-toboggans",
+        "sports-equipment-physics",
+        "stretchers-and-patient-handling",
+        "tabletop-and-bar-games-equipment",
+        "throw-objects",
+        "traversal-markup",
+        "vehicle-framework",
+        "vehicle-handling-physics",
+        "vehicle-impacts-with-street-objects",
+        "water-bodies-system"
+      ],
+      "products": [
+        "coffee",
+        "tea",
+        "drink",
+        "snack",
+        "cone",
+        "meal",
+        "burger",
+        "bowl",
+        "pizza",
+        "rocks",
+        "half",
+        "sticks"
+      ],
+      "missing": [],
+      "stale": [],
+      "duplicates": []
+    },
+    "objects": [],
+    "checked": [
+      "sport-pickup-basketball",
+      "sport-soccer",
+      "sport-shinny-hockey",
+      "sport-public-skating",
+      "sport-beach-volleyball",
+      "sport-tennis",
+      "sport-pickleball",
+      "sport-watch-kitchener-rangers",
+      "sport-golf",
+      "sport-slow-pitch",
+      "sport-cricket",
+      "sport-ultimate-frisbee",
+      "sport-ball-hockey",
+      "sport-badminton-squash",
+      "sport-curling",
+      "sport-broomball",
+      "sport-gym-workouts",
+      "sport-running",
+      "sport-cycling",
+      "sport-skateboarding",
+      "sport-bmx-pump-track",
+      "sport-swimming-lanes",
+      "sport-paddling",
+      "sport-open-water-swimming",
+      "sport-tobogganing",
+      "sport-cross-country-skiing",
+      "sport-intramurals",
+      "sport-rec-leagues",
+      "sport-triathlon",
+      "sport-rock-climbing",
+      "sport-martial-arts-boxing",
+      "sport-yoga",
+      "sport-parkour",
+      "sport-watch-warriors-football",
+      "sport-watch-warriors-hockey",
+      "sport-watch-warriors-basketball",
+      "sport-watch-laurier-football",
+      "sport-watch-junior-hockey",
+      "game-table-tennis",
+      "sport-disc-golf",
+      "sport-mini-golf",
+      "sport-bowling",
+      "sport-dodgeball",
+      "sport-roundnet-cornhole",
+      "sport-axe-throwing",
+      "sport-esports",
+      "sport-dragon-boat",
+      "sport-ice-fishing",
+      "sport-horseshoes-lawn-bowling",
+      "sport-watch-kids-games",
+      "sport-watch-kitchener-panthers",
+      "sport-watch-kw-titans"
+    ],
+    "marks": 22
+  }
+}

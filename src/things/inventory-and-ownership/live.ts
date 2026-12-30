@@ -1,3 +1,4 @@
+import {municipality} from '../held-props-and-grips/municipality.ts'
 import type {Context} from '../feature-modules/index.ts'
 import type {Residents} from '../resident-model/index.ts'
 import {carries,type Encounters,type Bag} from '../../encounters.ts'
@@ -35,6 +36,10 @@ export function satchels(s:Inventory,e:Encounters,minute:()=>number,resolve:(n:n
     if(!changes.length)return
     if(commit(changes))for(const owner of seen)carried.set(owner,true)
     else if(numbers.length>1)for(const n of numbers)issue(n)
+  }
+  e.issuedBag=n=>{
+    const owner=resolve(n)
+    if(owner&&carried.has(owner))return !e.missingBag?.(n)
   }
   e.missingBag=n=>{
     const owner=resolve(n)
@@ -81,13 +86,13 @@ export function satchels(s:Inventory,e:Encounters,minute:()=>number,resolve:(n:n
       anchors.set(n,b)
     }
   }
-  return {issue,stop(){e.missingBag=missing;e.property=undefined}}
+  return {issue,stop(){delete e.issuedBag;e.missingBag=missing;e.property=undefined}}
 }
 
 export function install(ctx:Context,s:Inventory,r:Residents){
   const {city,people,physics}=ctx,life=city.life,e=people.encounters
   const api=adapters(s,r.minute,(ns,n)=>r.resolve(ns,n)??key(ns,n))
-  const bags=satchels(s,e,r.minute,n=>r.resolve('city',n),()=>({city:'Waterloo',room:physics.current?.b.ref??'exterior',
+  const bags=satchels(s,e,r.minute,n=>r.resolve('city',n),()=>({city:municipality(ctx.player.x,ctx.player.z),room:physics.current?.b.ref??'exterior',
     level:ctx.rooms.active?.level??0}),b=>!city.satchels.air.has(b.id)&&clearReach(ctx.player,b,physics))
   ctx.onCleanup(bags.stop)
   people.belongings=selected=>{
@@ -110,8 +115,9 @@ export function install(ctx:Context,s:Inventory,r:Residents){
     ctx.onCleanup(()=>{station.property=undefined})
   }
   if(homes){
-    api.books(homes.s)
-    homes.guard.property=()=>api.books(homes.s)
+    const project=()=>api.books(homes.s,homes.s.ground?physics.plan.floor(homes.s.ground.x,homes.s.ground.z):undefined)
+    project()
+    homes.guard.property=project
     ctx.onCleanup(()=>{homes.guard.property=undefined})
   }
   if(pets){

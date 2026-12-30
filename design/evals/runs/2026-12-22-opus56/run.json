@@ -1,0 +1,32 @@
+{
+ "id": "2026-12-22-opus56",
+ "created": "2026-12-22",
+ "guides": "8736c658b31d",
+ "cases": [
+  {
+   "item": "wanted-level",
+   "build": false,
+   "why": "A connected system ported from GTA that touches witnesses, police and the map."
+  },
+  {
+   "item": "vehicle-handling-physics",
+   "build": false,
+   "why": "Driving feel with per-vehicle numbers, which players notice in the first minute."
+  },
+  {
+   "item": "phone-shell",
+   "build": false,
+   "why": "The main interface, styled after the GTA phone with our own design."
+  },
+  {
+   "item": "quest-stolen-bike",
+   "build": false,
+   "why": "A quest that must start in conversation and connect theft, listings and police."
+  },
+  {
+   "item": "job-barista",
+   "build": false,
+   "why": "A playable job where the moment-to-moment work has to be fun on its own."
+  }
+ ]
+}

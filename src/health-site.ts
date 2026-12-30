@@ -1,3 +1,4 @@
+import {mounted} from './things/campus-building-registry/presentation.ts'
 import {publicCourt} from './health-court.ts'
 import {half,ink,ivory,pi} from './furniture.ts'
 import {random} from './geo.ts'
@@ -11,8 +12,8 @@ function marker(m:Batch,site:CampusProps){
   for(const a of [0,pi])m.frame(0,0,0,a,()=>{
     const sign=(title:string,x:number,y:number,w:number,h:number,col:number)=>
       site.gfx.poster.sign(m,title,x,y,.082,w,h,0,black,col)
-    sign('HLTH',.023,2.192,.429,.166,gold)
-    for(const [j,title]of ['B.C.','Matthews','Hall','BMH','','Lyle S.','Hallman','Institute','LHI'].entries()){
+    sign(mounted('EXP').code!,.023,2.192,.429,.166,gold)
+    for(const [j,title]of ['B.C.','Matthews','Hall',mounted('BMH').code!,'','Lyle S.','Hallman','Institute',mounted('LHI').code!].entries()){
       if(!title)continue
       const w=title.length*.042
       sign(title,w*.5-.184,1.968-j*.084,w,.071,ivory)

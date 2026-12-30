@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import type {Room} from './room.ts'
 import {local} from './geo.ts'
 import {Batch,GLASS,TILE,LIGHT,PANEL,PAINT,PLASTER,STONE,STEEL,WOOD,TERMINAL,UPHOLSTERY,tint,type V} from './mesh.ts'
@@ -187,7 +188,7 @@ export function coffee(r:Room){
     m.box(10.653,1.218,z,.089,.141,.052,silver,STEEL)
     m.box(10.659,1.267,z,.118,.069,.056,j===3?scarlet:iron)
   }
-  r.counter('Pour an Engineering C&D coffee',10.961,27.493,'coffee')
+  r.counter(words('eng-foyer.counter.pour-an-engineering-c-d-coffee'),10.961,27.493,'coffee')
   m.box(10.035,1.209,30.303,3.115,2.416,.173,paper,PLASTER)
   r.wall([8.216,30.304],[11.595,30.304],.086)
   // Refrigerated and dry goods along the back. Leave the two stock rooms
@@ -204,7 +205,7 @@ export function coffee(r:Room){
   r.block(21.341,29.497,.817,2.037,0,1.327)
   r.block(22.238,29.003,1.617,.911,0,1.327)
   r.prop('register',21.321,29.248,-half,1.083)
-  r.counter('Order a snack',20.893,29.193,'snack')
+  r.counter(words('eng-foyer.counter.order-a-snack'),20.893,29.193,'snack')
   r.patron('talk',22.224,29.849,-half)
   r.label('Engineering C&D',21.302,2.663,29.583,2.067,.328,-half,iron,paper)
 

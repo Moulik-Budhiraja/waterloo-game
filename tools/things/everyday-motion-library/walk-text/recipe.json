@@ -1,0 +1,858 @@
+{
+  "version": 1,
+  "owner": "everyday-motion-library",
+  "family": "walk-text",
+  "revision": 1,
+  "rig": 1,
+  "units": "metres",
+  "axes": "Y up, -Z forward",
+  "seed": 37,
+  "bind": [
+    {
+      "name": "Root",
+      "parent": "",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "inverse": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "name": "Hips",
+      "parent": "Root",
+      "position": [
+        0,
+        0.9480000138282776,
+        0
+      ],
+      "inverse": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        -0.9480000138282776,
+        0,
+        1
+      ]
+    },
+    {
+      "name": "Spine",
+      "parent": "Hips",
+      "position": [
+        0,
+        0.07499998807907104,
+        0
+      ],
+      "inverse": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        -1.0230000019073486,
+        0,
+        1
+      ]
+    },
+    {
+      "name": "Chest",
+      "parent": "Spine",
+      "position": [
+        0,
+        0.24800002574920654,
+        0
+      ],
+      "inverse": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        -1.2710000276565552,
+        0,
+        1
+      ]
+    },
+    {
+      "name": "Head",
+      "parent": "Chest",
+      "position": [
+        0,
+        0.2659999132156372,
+        -0.02199999988079071
+      ],
+      "inverse": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        -1.5369999408721924,
+        0.02199999988079071,
+        1
+      ]
+    },
+    {
+      "name": "ArmL",
+      "parent": "Chest",
+      "position": [
+        -0.19200000166893005,
+        0.1929999589920044,
+        -0.006000000052154064
+      ],
+      "inverse": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0.19200000166893005,
+        -1.4639999866485596,
+        0.006000000052154064,
+        1
+      ]
+    },
+    {
+      "name": "ForeL",
+      "parent": "ArmL",
+      "position": [
+        -0.058999985456466675,
+        -0.30400002002716064,
+        0.02499999850988388
+      ],
+      "inverse": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0.25099998712539673,
+        -1.159999966621399,
+        -0.018999998457729816,
+        1
+      ]
+    },
+    {
+      "name": "HandL",
+      "parent": "ForeL",
+      "position": [
+        -0.009000003337860107,
+        -0.26799994707107544,
+        -0.06000000238418579
+      ],
+      "inverse": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0.25999999046325684,
+        -0.8920000195503235,
+        0.041000003926455975,
+        1
+      ]
+    },
+    {
+      "name": "ThighL",
+      "parent": "Hips",
+      "position": [
+        -0.09600000083446503,
+        -0.013999998569488525,
+        0
+      ],
+      "inverse": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0.09600000083446503,
+        -0.9340000152587891,
+        0,
+        1
+      ]
+    },
+    {
+      "name": "ShinL",
+      "parent": "ThighL",
+      "position": [
+        -0.0040000006556510925,
+        -0.4230000376701355,
+        -0.010999999940395355
+      ],
+      "inverse": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0.10000000149011612,
+        -0.5109999775886536,
+        0.010999999940395355,
+        1
+      ]
+    },
+    {
+      "name": "FootL",
+      "parent": "ShinL",
+      "position": [
+        -0.004999995231628418,
+        -0.41099998354911804,
+        0.01900000125169754
+      ],
+      "inverse": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0.10499999672174454,
+        -0.09999999403953552,
+        -0.008000001311302185,
+        1
+      ]
+    },
+    {
+      "name": "ArmR",
+      "parent": "Chest",
+      "position": [
+        0.19200000166893005,
+        0.1929999589920044,
+        -0.006000000052154064
+      ],
+      "inverse": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        -0.19200000166893005,
+        -1.4639999866485596,
+        0.006000000052154064,
+        1
+      ]
+    },
+    {
+      "name": "ForeR",
+      "parent": "ArmR",
+      "position": [
+        0.058999985456466675,
+        -0.30400002002716064,
+        0.02499999850988388
+      ],
+      "inverse": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        -0.25099998712539673,
+        -1.159999966621399,
+        -0.018999998457729816,
+        1
+      ]
+    },
+    {
+      "name": "HandR",
+      "parent": "ForeR",
+      "position": [
+        0.009000003337860107,
+        -0.26799994707107544,
+        -0.06000000238418579
+      ],
+      "inverse": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        -0.25999999046325684,
+        -0.8920000195503235,
+        0.041000003926455975,
+        1
+      ]
+    },
+    {
+      "name": "ThighR",
+      "parent": "Hips",
+      "position": [
+        0.09600000083446503,
+        -0.013999998569488525,
+        0
+      ],
+      "inverse": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        -0.09600000083446503,
+        -0.9340000152587891,
+        0,
+        1
+      ]
+    },
+    {
+      "name": "ShinR",
+      "parent": "ThighR",
+      "position": [
+        0.0040000006556510925,
+        -0.4230000376701355,
+        -0.010999999940395355
+      ],
+      "inverse": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        -0.10000000149011612,
+        -0.5109999775886536,
+        0.010999999940395355,
+        1
+      ]
+    },
+    {
+      "name": "FootR",
+      "parent": "ShinR",
+      "position": [
+        0.004999995231628418,
+        -0.41099998354911804,
+        0.01900000125169754
+      ],
+      "inverse": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        -0.10499999672174454,
+        -0.09999999403953552,
+        -0.008000001311302185,
+        1
+      ]
+    }
+  ],
+  "variants": [
+    {
+      "id": "adult-broad-a",
+      "pitch": 0,
+      "pole": 0.24,
+      "yaw": -0.09,
+      "peak": 0.075
+    },
+    {
+      "id": "adult-broad-b",
+      "pitch": 0,
+      "pole": 0.24,
+      "yaw": -0.03,
+      "peak": 0.12
+    },
+    {
+      "id": "adult-broad-c",
+      "pitch": 0,
+      "pole": 0.24,
+      "yaw": 0.03,
+      "peak": 0.18
+    },
+    {
+      "id": "adult-broad-d",
+      "pitch": 0,
+      "pole": 0.24,
+      "yaw": 0.09,
+      "peak": 0.225
+    },
+    {
+      "id": "adult-narrow-a",
+      "pitch": 0,
+      "pole": 0.16,
+      "yaw": -0.09,
+      "peak": 0.075
+    },
+    {
+      "id": "adult-narrow-b",
+      "pitch": 0,
+      "pole": 0.16,
+      "yaw": -0.03,
+      "peak": 0.12
+    },
+    {
+      "id": "adult-narrow-c",
+      "pitch": 0,
+      "pole": 0.16,
+      "yaw": 0.03,
+      "peak": 0.18
+    },
+    {
+      "id": "adult-narrow-d",
+      "pitch": 0,
+      "pole": 0.16,
+      "yaw": 0.09,
+      "peak": 0.225
+    },
+    {
+      "id": "adult-regular-a",
+      "pitch": 0,
+      "pole": 0.2,
+      "yaw": -0.09,
+      "peak": 0.075
+    },
+    {
+      "id": "adult-regular-b",
+      "pitch": 0,
+      "pole": 0.2,
+      "yaw": -0.03,
+      "peak": 0.12
+    },
+    {
+      "id": "adult-regular-c",
+      "pitch": 0,
+      "pole": 0.2,
+      "yaw": 0.03,
+      "peak": 0.18
+    },
+    {
+      "id": "adult-regular-d",
+      "pitch": 0,
+      "pole": 0.2,
+      "yaw": 0.09,
+      "peak": 0.225
+    },
+    {
+      "id": "older-broad-a",
+      "pitch": 0.03,
+      "pole": 0.24,
+      "yaw": -0.09,
+      "peak": 0.075
+    },
+    {
+      "id": "older-broad-b",
+      "pitch": 0.03,
+      "pole": 0.24,
+      "yaw": -0.03,
+      "peak": 0.12
+    },
+    {
+      "id": "older-broad-c",
+      "pitch": 0.03,
+      "pole": 0.24,
+      "yaw": 0.03,
+      "peak": 0.18
+    },
+    {
+      "id": "older-broad-d",
+      "pitch": 0.03,
+      "pole": 0.24,
+      "yaw": 0.09,
+      "peak": 0.225
+    },
+    {
+      "id": "older-narrow-a",
+      "pitch": 0.03,
+      "pole": 0.16,
+      "yaw": -0.09,
+      "peak": 0.075
+    },
+    {
+      "id": "older-narrow-b",
+      "pitch": 0.03,
+      "pole": 0.16,
+      "yaw": -0.03,
+      "peak": 0.12
+    },
+    {
+      "id": "older-narrow-c",
+      "pitch": 0.03,
+      "pole": 0.16,
+      "yaw": 0.03,
+      "peak": 0.18
+    },
+    {
+      "id": "older-narrow-d",
+      "pitch": 0.03,
+      "pole": 0.16,
+      "yaw": 0.09,
+      "peak": 0.225
+    },
+    {
+      "id": "older-regular-a",
+      "pitch": 0.03,
+      "pole": 0.2,
+      "yaw": -0.09,
+      "peak": 0.075
+    },
+    {
+      "id": "older-regular-b",
+      "pitch": 0.03,
+      "pole": 0.2,
+      "yaw": -0.03,
+      "peak": 0.12
+    },
+    {
+      "id": "older-regular-c",
+      "pitch": 0.03,
+      "pole": 0.2,
+      "yaw": 0.03,
+      "peak": 0.18
+    },
+    {
+      "id": "older-regular-d",
+      "pitch": 0.03,
+      "pole": 0.2,
+      "yaw": 0.09,
+      "peak": 0.225
+    },
+    {
+      "id": "youth-broad-a",
+      "pitch": 0.06,
+      "pole": 0.24,
+      "yaw": -0.09,
+      "peak": 0.075
+    },
+    {
+      "id": "youth-broad-b",
+      "pitch": 0.06,
+      "pole": 0.24,
+      "yaw": -0.03,
+      "peak": 0.12
+    },
+    {
+      "id": "youth-broad-c",
+      "pitch": 0.06,
+      "pole": 0.24,
+      "yaw": 0.03,
+      "peak": 0.18
+    },
+    {
+      "id": "youth-broad-d",
+      "pitch": 0.06,
+      "pole": 0.24,
+      "yaw": 0.09,
+      "peak": 0.225
+    },
+    {
+      "id": "youth-narrow-a",
+      "pitch": 0.06,
+      "pole": 0.16,
+      "yaw": -0.09,
+      "peak": 0.075
+    },
+    {
+      "id": "youth-narrow-b",
+      "pitch": 0.06,
+      "pole": 0.16,
+      "yaw": -0.03,
+      "peak": 0.12
+    },
+    {
+      "id": "youth-narrow-c",
+      "pitch": 0.06,
+      "pole": 0.16,
+      "yaw": 0.03,
+      "peak": 0.18
+    },
+    {
+      "id": "youth-narrow-d",
+      "pitch": 0.06,
+      "pole": 0.16,
+      "yaw": 0.09,
+      "peak": 0.225
+    },
+    {
+      "id": "youth-regular-a",
+      "pitch": 0.06,
+      "pole": 0.2,
+      "yaw": -0.09,
+      "peak": 0.075
+    },
+    {
+      "id": "youth-regular-b",
+      "pitch": 0.06,
+      "pole": 0.2,
+      "yaw": -0.03,
+      "peak": 0.12
+    },
+    {
+      "id": "youth-regular-c",
+      "pitch": 0.06,
+      "pole": 0.2,
+      "yaw": 0.03,
+      "peak": 0.18
+    },
+    {
+      "id": "youth-regular-d",
+      "pitch": 0.06,
+      "pole": 0.2,
+      "yaw": 0.09,
+      "peak": 0.225
+    }
+  ],
+  "role": "solo",
+  "prerequisites": [
+    "two clear hands",
+    "ready station"
+  ],
+  "mask": [
+    "Spine",
+    "Chest",
+    "Head",
+    "ArmL",
+    "ForeL",
+    "HandL",
+    "ArmR",
+    "ForeR",
+    "HandR"
+  ],
+  "targets": [
+    [
+      -0.04,
+      -0.15,
+      0.32
+    ],
+    [
+      0.1,
+      -0.15,
+      0.29
+    ],
+    [
+      -0.04,
+      -0.15,
+      0.32
+    ],
+    [
+      0.07,
+      -0.15,
+      0.32
+    ],
+    [
+      -0.04,
+      -0.15,
+      0.32
+    ],
+    [
+      0.1,
+      -0.15,
+      0.29
+    ]
+  ],
+  "handX": 0,
+  "poleDown": 0.3,
+  "keys": [
+    0,
+    0.3,
+    0.6
+  ],
+  "rotations": {
+    "Chest": [
+      "-pitch",
+      "-0.05 at peak",
+      0
+    ],
+    "Head": [
+      0,
+      "yaw",
+      0
+    ]
+  },
+  "entry": {
+    "duration": 0.2,
+    "pose": "station"
+  },
+  "exit": {
+    "duration": 0.1,
+    "pose": "base"
+  },
+  "loop": true,
+  "root": "stationary",
+  "markers": [
+    {
+      "name": "tap",
+      "time": 0.3
+    },
+    {
+      "name": "return",
+      "time": 0.6
+    }
+  ],
+  "observations": [
+    {
+      "url": "https://media1.tenor.com/m/ZOfR_pez3gUAAAAC/lspd-walking.gif",
+      "published": "2020-07-23",
+      "accessed": "2026-12-25",
+      "sha256": "4218f33a904f4abf9133777fb6eb47392f9b1475f208944cb72c3bc1bebb4504",
+      "fps": 10,
+      "frames": [
+        19,
+        24,
+        30
+      ],
+      "times": [
+        1.9,
+        2.4,
+        3.0
+      ],
+      "description": "Right, left and right plants.",
+      "status": "measured",
+      "inferred": "Even halves of the observed stride for treadmill."
+    },
+    {
+      "url": "https://media1.tenor.com/m/YoaRkE-33QkAAAAC/texting-messaging.gif",
+      "published": "2019-05-07",
+      "accessed": "2026-12-25",
+      "sha256": "7d9376b52d3f7527c678969899f46fc7cb56cbf5b479ded0c79115a87194c6b1",
+      "fps": 16.666666666666668,
+      "frames": [
+        2,
+        7,
+        12
+      ],
+      "times": [
+        0.12,
+        0.42,
+        0.72
+      ],
+      "description": "Thumb rises, dips behind phone, rises.",
+      "status": "measured",
+      "inferred": "Virtual tip approximates hidden tap."
+    }
+  ],
+  "effort": 0.3,
+  "push": 0,
+  "turn": 0,
+  "gaze": 0.24
+}

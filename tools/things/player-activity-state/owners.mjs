@@ -1,7 +1,11 @@
 // Runs inside the localhost game. Only physical targets and asynchronous results are synthetic.
 export async function exercise(kind){
   const w=walk,t=w.activityTest,c=w.controls
-  const reset=async()=>{await t.reset();t.isolate();c.synthetic=true}
+  const reset=async()=>{
+    await t.reset();t.isolate();c.synthetic=true
+    // Isolation switches the live hand provider to the synthetic owner.
+    c.arbitration.present(w.chase.yaw,true)
+  }
   await reset()
   const a=()=>c.activity,s=()=>a().read(),at=time=>t.advance(Math.max(0,time-t.inspect().elapsed))
   function check(ok,label){if(!ok)throw Error(kind+' '+label+' '+JSON.stringify(t.inspect()))}
@@ -56,29 +60,38 @@ export async function exercise(kind){
   }else if(kind==='hands'){
     const e=w.crowd.encounters,bags=w.city.satchels
     const id=17,bag={id,x:w.p.x-.5,y:w.p.y,z:w.p.z,angle:0}
+    // This isolated Activity fixture supplies its own physical target. Real
+    // issued placements and lens clearance are exercised by tests/contact.
+    const property=e.property,available=bags.available
     e.bags.set(id,bag)
     try{
+      bags.available=b=>b.id===id||available?.(b)!==false
+      e.property=(action,b)=>b.id===id||property?.(action,b)
       check(w.city.pickup()&&bags.move,'live reach')
       at(.2);click();const aim=bags.move.pending
       at(.25);click();check(aim&&bags.move.pending===aim,'first aim only')
       at(.41);w.city.fight(0,w.avatar)
       check(s().action?.kind==='fighting'&&!s().hands&&e.bags.get(id)===bag&&!bags.move,'pending swing')
-      await reset()
+      // Let the pending swing recover without tearing down the inventory issuer.
+      at(1.1)
       check(w.city.pickup(),'second reach')
       let acquisitions=0
-      for(const time of [.6,.61]){
+      for(const time of [1.7,1.71]){
         at(time)
         bags.contact(1,.03,()=>{acquisitions++;return e.pickup(w.p,bag)})
       }
-      at(1.13);w.city.fight(0,w.avatar)
+      at(2.23);w.city.fight(0,w.avatar)
       check(acquisitions===1&&s().hands.id===String(id)&&e.carrying===id&&!e.bags.has(id)&&!s().action,'acquire')
-      at(1.2)
+      at(2.3)
       const drop=e.drop
       try{e.drop=()=>false;w.city.drop()}finally{e.drop=drop}
       check(s().hands&&e.carrying===id,'refuse')
-      at(1.3);w.city.drop()
+      at(2.4);w.city.drop()
       check(!s().hands&&e.carrying===undefined&&e.bags.has(id),'drop')
-    }finally{e.bags.delete(id);if(e.carrying===id)e.carrying=undefined}
+    }finally{
+      e.property=property;bags.available=available
+      e.bags.delete(id);if(e.carrying===id)e.carrying=undefined
+    }
     await reset()
     a().sync('household',{hands:{owner:'household',id:'stack',kind:'books',hands:2}})
     at(.7);check(!can('travel','map'),'books travel')

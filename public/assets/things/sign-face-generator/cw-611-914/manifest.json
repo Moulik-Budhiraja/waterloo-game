@@ -1,0 +1,536 @@
+{
+  "version": 1,
+  "item": "sign-face-generator",
+  "model": "cw-611-914",
+  "budget": "prop",
+  "seed": 713,
+  "reference": "stop",
+  "origin": "mount",
+  "sources": [
+    {
+      "url": "https://www.waterloo.ca/media/ohlgzmwi/600-signage.pdf",
+      "date": "2026-12-19",
+      "dimensions": [
+        0.914,
+        0.203,
+        0.006
+      ],
+      "qualification": "undated installation, access date used"
+    }
+  ],
+  "inputs": [
+    {
+      "path": "../../../../src/things/asset-pipeline/index.ts",
+      "sha256": "26f026824c47fba47c22025df523789f275697f7b710c906d5a461a11d72b71e"
+    },
+    {
+      "path": "../../../../src/things/material-library/index.ts",
+      "sha256": "3c78825cfa75df3494c80eaee29313f637cc1e871807dc5345ee8262566f507f"
+    },
+    {
+      "path": "../../../../src/things/material-library/shader.ts",
+      "sha256": "362c5c977cedb916cb8705b9e51cb1443ca898573e4ccacd83cb613c0b0bb500"
+    },
+    {
+      "path": "../../../../src/things/sign-face-generator/finish.ts",
+      "sha256": "5a0ac2511bc7ec6a659809ec97ac4b117df10098481c0d3aec6004b866829e86"
+    },
+    {
+      "path": "../../../stop-sign.py",
+      "sha256": "73f9c0b64b3ab2f66a258ffc416dcf7944ec271072f9006465a4e3b0d7fa2e25"
+    },
+    {
+      "path": "../compile.mjs",
+      "sha256": "265de1f5a83ca877ec2170c14470e33c9a53918a263b5f738fdc21c0fdaca14a"
+    },
+    {
+      "path": "build.py",
+      "sha256": "149711d3d7ad95e2d3be88d589dddcfd5b7aeb4b9089c8f41c012f40bf9a803f"
+    },
+    {
+      "path": "curves.json",
+      "sha256": "02e1ad93dd031073ef564d78987d2dc6452e19ad355aa72a9982ee372288b83f"
+    },
+    {
+      "path": "../entries.mjs",
+      "sha256": "e418df959a06d8fdd1956b8bb84c6ebc73804f2caa502fce0be5319c1f6abb0b"
+    },
+    {
+      "path": "../fonts.json",
+      "sha256": "b0c983db936de064303916a0911514ebcdfde9c0732a4f210503297a6020adc4"
+    },
+    {
+      "path": "../fonts/barlow-condensed-OFL.txt",
+      "sha256": "046ee27d8bddc6b6ee08eee53c96dbf3ec1f6df561644e018507dd8ffcb11d31"
+    },
+    {
+      "path": "../fonts/barlow-condensed-latin-700-normal.woff2",
+      "sha256": "3787a5a419171630e6890cfa47c4da067474d005cd0ff8dc11ec090fdc3ee2b8"
+    },
+    {
+      "path": "../fonts/barlow-condensed-latin-ext-700-normal.woff2",
+      "sha256": "9d351bd9222bfab90f943850f8039aa73cdb40e0a6cfe4127308a48bef59d5f5"
+    },
+    {
+      "path": "../fonts/inter-OFL.txt",
+      "sha256": "3b0a5fca3d17942cde889069889dedbbbd075e9b599968c82a95f4d944e9b345"
+    },
+    {
+      "path": "../fonts/inter-latin-600-normal.woff2",
+      "sha256": "f9a06e79cd3a2a20951c0f0e28f66dd0e6d3fda73911d640a2125c8fcb78f21a"
+    },
+    {
+      "path": "../fonts/inter-latin-700-normal.woff2",
+      "sha256": "6f56409fd3d64bb85f7d070bce20749db2d66b6d63cec586cc22d1c761be2491"
+    },
+    {
+      "path": "../fonts/inter-latin-ext-600-normal.woff2",
+      "sha256": "e4bdf67b0cd15ca9e184509275be95db942195d3cc2b17f6a0452f2adf75d0bf"
+    },
+    {
+      "path": "../fonts/inter-latin-ext-700-normal.woff2",
+      "sha256": "143f9504f1377012aa3e39c90c4354ef429cb0494b9ac0e1437f1a81e5412236"
+    },
+    {
+      "path": "../manual.json",
+      "sha256": "469dc80702bf95a8e2c58b3e709afdcff85ab91c1f9b2d665f6f969c67898a50"
+    },
+    {
+      "path": "../manual.py",
+      "sha256": "316b9e0a380b9cb3d8394f8f2d201bac24bab5fbf23fe8e7053475c464c36f13"
+    },
+    {
+      "path": "../mesh.py",
+      "sha256": "3ee83a78544d05112a9723076f8c8e708232513e6eeb23eddf90ad86311c87d8"
+    },
+    {
+      "path": "../panels.mjs",
+      "sha256": "69cd8370dcc91105cad8aa678705e764014f7b8b52f5036db44d4b780e21e51c"
+    },
+    {
+      "path": "../patterns.br",
+      "sha256": "88c9667e69f515442f5d19849b6bb6b51f3d332350c2fab3fe4575a4cc4b8ddd"
+    },
+    {
+      "path": "../patterns.json",
+      "sha256": "16a67d37ed02cbff1f50fac3f5889cb9d8b2f59598a80ad24b432d032f4e6dc0"
+    },
+    {
+      "path": "../patterns.mjs",
+      "sha256": "a776b9749bd93d4208355b574673721049109b612b30bcb260a8e663ea2b8866"
+    },
+    {
+      "path": "../patterns.py",
+      "sha256": "9d509b78923a4eb8f714f0b4b51e55bd8b04c6e3ca1e0fb8213501ee0c356251"
+    },
+    {
+      "path": "../prepare.mjs",
+      "sha256": "c62c5f4069a3b6e853b6e41e37a2d5de638de684b77b290cfbd4eda67b78da13"
+    },
+    {
+      "path": "../profile.mjs",
+      "sha256": "60411a3e06ed634de1559fe0fe283c58d0dc8762b3447ca176662cc31af267eb"
+    },
+    {
+      "path": "../requirements.txt",
+      "sha256": "cad49fe336d63f2ac37f137e60d37c409333674b843c0def825bfc847d25835f"
+    },
+    {
+      "path": "../shape.py",
+      "sha256": "431a5cf9ca0554bbc621edc8ce7561f7816b28e3e384d72e86bc27b0286e8250"
+    },
+    {
+      "path": "../street-names.json",
+      "sha256": "d9b326c4e30fa6bfc7704b1bd18cc512ede4279142de138c98f996543e8b51b9"
+    },
+    {
+      "path": "../verify.mjs",
+      "sha256": "db4f8bf87830f2d356d3e536cbb56ac3329a9b5eda2f5d6a0be6ea1fa0ce52fc"
+    }
+  ],
+  "variants": [
+    {
+      "id": "lake-louise",
+      "tint": {},
+      "outputs": [
+        "lake-louise-l0.glb",
+        "lake-louise-l1.glb",
+        "lake-louise-l2.glb"
+      ]
+    },
+    {
+      "id": "plan-avondale-ave-south",
+      "tint": {},
+      "outputs": [
+        "plan-avondale-ave-south-l0.glb",
+        "plan-avondale-ave-south-l1.glb",
+        "plan-avondale-ave-south-l2.glb"
+      ]
+    },
+    {
+      "id": "pommel",
+      "tint": {},
+      "outputs": [
+        "pommel-l0.glb",
+        "pommel-l1.glb",
+        "pommel-l2.glb"
+      ]
+    }
+  ],
+  "levels": [
+    {
+      "bounds": [
+        0.914,
+        0.203,
+        0.006
+      ],
+      "maxInstances": 4,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        0.914,
+        0.203,
+        0.006
+      ],
+      "maxInstances": 4,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        0.914,
+        0.203,
+        0.006
+      ],
+      "maxInstances": 4,
+      "eligible": false
+    }
+  ],
+  "parts": [
+    {
+      "id": "panel",
+      "parent": null,
+      "slots": [
+        "sheet"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "bolted",
+      "status": "decorative",
+      "shapes": [],
+      "reason": "Collision belongs to the existing host post",
+      "intact": "panel",
+      "replacement": null
+    }
+  ],
+  "slots": [
+    {
+      "id": "sheet"
+    }
+  ],
+  "sockets": [
+    {
+      "id": "mount",
+      "part": "panel",
+      "center": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.108,
+        0.044,
+        0.001
+      ]
+    }
+  ],
+  "clips": [],
+  "joints": [],
+  "files": {
+    "lake-louise-l0.glb": {
+      "sha256": "283486ef78e83f2bf54a92362a19a7f7e1249515100844b5e1eeb6f6f109891b",
+      "canonical": "0fafb57e07ebb6b193596601e2a92f174a67663bccd33e3c30f2d71bc5e9a862",
+      "bytes": 212392,
+      "textureBytes": 0,
+      "dimensions": [
+        0.9139999747276306,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 3852,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 11556
+            }
+          ]
+        }
+      },
+      "triangles": 3852,
+      "colourDraws": 1
+    },
+    "lake-louise-l1.glb": {
+      "sha256": "8b8ee74e6c6aaa8a68e492b67345145d00586207ac5df7ffa3b8104d404af9dd",
+      "canonical": "5ac54a1eddf0b62379ad34ad2d825b5517d46dfb73a161caf0e61786277d0250",
+      "bytes": 111300,
+      "textureBytes": 0,
+      "dimensions": [
+        0.9139999747276306,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 1980,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 5940
+            }
+          ]
+        }
+      },
+      "triangles": 1980,
+      "colourDraws": 1
+    },
+    "lake-louise-l2.glb": {
+      "sha256": "a9abc7ae0683a8079805c56588420036e11f38ed5a9d97bf0c471c1b07497a44",
+      "canonical": "d9fe4734d08ee4f0bd2656c5fdc58fda9b25d1ec0b514285c4653963eb670092",
+      "bytes": 30504,
+      "textureBytes": 0,
+      "dimensions": [
+        0.9139999747276306,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 484,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 1452
+            }
+          ]
+        }
+      },
+      "triangles": 484,
+      "colourDraws": 1
+    },
+    "plan-avondale-ave-south-l0.glb": {
+      "sha256": "ad502041f8a38d33f0b7901daaa65b11dc24595944f7c3526fffc725c8e799e7",
+      "canonical": "9197f21f7405f3949933497de60ec7a480114e04ee598660339133ebfff43980",
+      "bytes": 218656,
+      "textureBytes": 0,
+      "dimensions": [
+        0.9139999747276306,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 3968,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 11904
+            }
+          ]
+        }
+      },
+      "triangles": 3968,
+      "colourDraws": 1
+    },
+    "plan-avondale-ave-south-l1.glb": {
+      "sha256": "fa8af609b52310058dff1db9175d6d137ba11c93d1d56520a7b821e37cb08ee0",
+      "canonical": "914c64d5c5a32a295d92d16897fe7be28b693a498ce94705c607768f95bf0805",
+      "bytes": 111300,
+      "textureBytes": 0,
+      "dimensions": [
+        0.9139999747276306,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 1980,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 5940
+            }
+          ]
+        }
+      },
+      "triangles": 1980,
+      "colourDraws": 1
+    },
+    "plan-avondale-ave-south-l2.glb": {
+      "sha256": "4616b2a5fd5b2dc1df4fd1f13988669faf21eb0dd2fcc3a592cc90294156ec53",
+      "canonical": "6551b3ea2d47d6ffbc392d1b44187d51747acc83c04528f684f0d0b770c3fd1c",
+      "bytes": 30504,
+      "textureBytes": 0,
+      "dimensions": [
+        0.9139999747276306,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 484,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 1452
+            }
+          ]
+        }
+      },
+      "triangles": 484,
+      "colourDraws": 1
+    },
+    "pommel-l0.glb": {
+      "sha256": "8b29203359daaefc3604be1080c277165022a26fc0b95d795497a2eb83aaaaf8",
+      "canonical": "759c233bdf46fd16059383750b04427813c82926e8bd076540044532459ac8bc",
+      "bytes": 264236,
+      "textureBytes": 0,
+      "dimensions": [
+        0.9139999747276306,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 4812,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 14436
+            }
+          ]
+        }
+      },
+      "triangles": 4812,
+      "colourDraws": 1
+    },
+    "pommel-l1.glb": {
+      "sha256": "4d4b1f95c299de96ee8a53f427a215e551d308033ec0609d08c5ccdf97aa3f28",
+      "canonical": "69dccf6f96a10b0706ca5d17eeffe6a65c07fa3c243a7d5e6e59c84a7f8b11a7",
+      "bytes": 111300,
+      "textureBytes": 0,
+      "dimensions": [
+        0.9139999747276306,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 1980,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 5940
+            }
+          ]
+        }
+      },
+      "triangles": 1980,
+      "colourDraws": 1
+    },
+    "pommel-l2.glb": {
+      "sha256": "8886e802ea6002b9a6844343e31e347cdcd334ae9096c7e038a1c8a01c7018f8",
+      "canonical": "8c2a49cc14b600df0006af90ba02065a2f1e4111bd8be03ab44859a2b83077a1",
+      "bytes": 30504,
+      "textureBytes": 0,
+      "dimensions": [
+        0.9139999747276306,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 484,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 1452
+            }
+          ]
+        }
+      },
+      "triangles": 484,
+      "colourDraws": 1
+    }
+  },
+  "peak": {
+    "lake-louise": {
+      "triangles": 25264,
+      "colourDraws": 12,
+      "shadowDraws": 12,
+      "uniqueTextureBytes": 0,
+      "coldTextureBytes": 0
+    },
+    "plan-avondale-ave-south": {
+      "triangles": 25728,
+      "colourDraws": 12,
+      "shadowDraws": 12,
+      "uniqueTextureBytes": 0,
+      "coldTextureBytes": 0
+    },
+    "pommel": {
+      "triangles": 29104,
+      "colourDraws": 12,
+      "shadowDraws": 12,
+      "uniqueTextureBytes": 0,
+      "coldTextureBytes": 0
+    }
+  }
+}

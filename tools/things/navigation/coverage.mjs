@@ -1,3 +1,4 @@
+import {crossings} from '../../../src/things/junction-control-and-signal-timing/plan.ts'
 import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
@@ -13,7 +14,7 @@ export function coverage(out,root){
  assert.deepEqual(audit.types,{foot:2976,steps:191,approach:1658,bike:151,road:633,service:604,aisle:477,driveway:516,fence:68,stream:27,rail:33,hedge:5,retaining_wall:5})
  for(const [k,v] of Object.entries({tiles:141,streets:7344,footCross:412,footSky:15,drives:41,points:22659,from:16,next:16,loops:2,signals:71,venues:211,doors:377,levels:346,stairs:2492,elevators:255,served:181,passages:13,busLegs:7}))assert.equal(audit[k],v,k)
  assert.deepEqual(audit.stops,{0:86,1:39,'-1':25,'-2':17})
- const data=JSON.parse(readFileSync('public/assets/campus.json')),pages=partition(data.streets,data.streetPlan.signals)
+ const data=JSON.parse(readFileSync('public/assets/campus.json')),pages=partition(data.streets,data.streetPlan.signals,crossings)
  lanes(data,pages)
  const keys=data.tiles.slice().sort(order),links=ports(pages,keys)
  const collect=keys=>keys.flatMap(k=>pages.get(k)??[]).sort((a,b)=>a.id.localeCompare(b.id))

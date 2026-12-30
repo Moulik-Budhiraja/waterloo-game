@@ -1,10 +1,12 @@
 import {weatherFeed} from './conditions.mjs'
 import http from 'node:http'
 import {createReadStream,statSync} from 'node:fs'
-import {extname,resolve} from 'node:path'
+import {readFile} from 'node:fs/promises'
+import {createHash} from 'node:crypto'
+import {extname,join,resolve,sep} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {networkInterfaces} from 'node:os'
-const root=process.argv[2]==='--view-root'?resolve(process.argv[3])+'/':fileURLToPath(new URL('../dist/',import.meta.url))
+const root=process.argv[2]==='--view-root'?join(resolve(process.argv[3]),sep):fileURLToPath(new URL('../dist/',import.meta.url))
 const port=Number(process.env.PORT||4173)
 const host=process.argv.includes('--tailnet')
   ?Object.values(networkInterfaces()).flat().find(a=>a?.family==='IPv4'&&(!process.env.TAILNET_IP||a.address===process.env.TAILNET_IP)&&/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(a.address))?.address
@@ -30,7 +32,10 @@ const server=http.createServer(async(req,res)=>{
     const gzip=/\bgzip\b/.test(req.headers['accept-encoding']||'')&&statSync(file+'.gz',{throwIfNoEntry:false})?.isFile()
     const use=br?file+'.br':gzip?file+'.gz':file,s=statSync(use,{throwIfNoEntry:false})
     if(!s?.isFile())return fail(404)
-    const etag='"'+s.size+'-'+s.mtimeMs+'"'
+    // These stable URLs can change bytes without changing size or clone timestamps.
+    const audio=ext==='.mp3'||ext==='.ogg'||path==='/assets/sources.txt'||path.startsWith('/assets/things/sound-asset-pipeline/')
+    const bytes=audio?await readFile(use):undefined
+    const etag='"'+(bytes?createHash('sha256').update(bytes).digest('hex'):s.size+'-'+s.mtimeMs)+'"'
     res.setHeader('Cache-Control','no-cache')
     res.setHeader('X-Content-Type-Options','nosniff')
     res.setHeader('Referrer-Policy','no-referrer')
@@ -38,9 +43,10 @@ const server=http.createServer(async(req,res)=>{
     res.setHeader('ETag',etag)
     if(req.headers['if-none-match']===etag)return fail(304)
     if(br||gzip)res.setHeader('Content-Encoding',br?'br':'gzip')
-    res.setHeader('Content-Length',s.size)
+    res.setHeader('Content-Length',bytes?.length??s.size)
     res.setHeader('Content-Type',types[ext])
     if(req.method==='HEAD'){res.end();return}
+    if(bytes){res.end(bytes);return}
     const stream=createReadStream(use)
     stream.on('error',()=>res.destroy())
     res.on('close',()=>stream.destroy())

@@ -1,0 +1,448 @@
+{
+  "version": 1,
+  "item": "tabletop-and-bar-games-equipment",
+  "model": "dice-case",
+  "reference": "campus-bench",
+  "origin": "floor",
+  "seed": 37,
+  "budget": "small",
+  "inputs": [
+    {
+      "path": "tools/things/tabletop-and-bar-games-equipment/build.py",
+      "sha256": "7d4eefe0cfd398a83b417336f7748f19c983f1b24d4c5513bfdb9cf3dd117851"
+    }
+  ],
+  "sources": [
+    {
+      "date": "2026-12-26",
+      "url": "https://www.gamesontap.ca/games/",
+      "dimensions": [
+        0.04,
+        0.024,
+        0.024
+      ]
+    }
+  ],
+  "variants": [
+    {
+      "id": "plain",
+      "tint": {},
+      "outputs": [
+        "plain-l0.glb",
+        "plain-l1.glb",
+        "plain-l2.glb"
+      ]
+    }
+  ],
+  "levels": [
+    {
+      "bounds": [
+        0.04,
+        0.024,
+        0.024
+      ],
+      "maxInstances": 8,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        0.04,
+        0.024,
+        0.024
+      ],
+      "maxInstances": 8,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        0.04,
+        0.024,
+        0.024
+      ],
+      "maxInstances": 8,
+      "eligible": false
+    }
+  ],
+  "parts": [
+    {
+      "id": "tray",
+      "parent": null,
+      "slots": [
+        "finish"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0.007,
+      "anchor": "free",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "base",
+          "center": [
+            0.0,
+            0.0005,
+            0.0
+          ],
+          "size": [
+            0.04,
+            0.001,
+            0.024
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "type": "box"
+        },
+        {
+          "id": "left",
+          "center": [
+            -0.0195,
+            0.012,
+            0.0
+          ],
+          "size": [
+            0.001,
+            0.022,
+            0.024
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "type": "box"
+        },
+        {
+          "id": "far",
+          "center": [
+            0.0,
+            0.012,
+            -0.0115
+          ],
+          "size": [
+            0.038,
+            0.022,
+            0.001
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "type": "box"
+        },
+        {
+          "id": "right",
+          "center": [
+            0.0195,
+            0.012,
+            0.0
+          ],
+          "size": [
+            0.001,
+            0.022,
+            0.024
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "type": "box"
+        },
+        {
+          "id": "near",
+          "center": [
+            0.0,
+            0.012,
+            0.0115
+          ],
+          "size": [
+            0.038,
+            0.022,
+            0.001
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "type": "box"
+        }
+      ],
+      "intact": "tray",
+      "replacement": null
+    },
+    {
+      "id": "lid",
+      "parent": null,
+      "slots": [
+        "finish"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0.001,
+      "anchor": "free",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "top",
+          "center": [
+            0.0,
+            0.0235,
+            0.0
+          ],
+          "size": [
+            0.04,
+            0.001,
+            0.024
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "type": "box"
+        }
+      ],
+      "intact": "lid",
+      "replacement": null
+    }
+  ],
+  "slots": [
+    {
+      "id": "finish"
+    }
+  ],
+  "sockets": [
+    {
+      "id": "base",
+      "part": "tray",
+      "center": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "size": [
+        0.04,
+        0.001,
+        0.024
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "left",
+      "part": "tray",
+      "center": [
+        -0.02,
+        0.012,
+        0.0
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "right",
+      "part": "tray",
+      "center": [
+        0.02,
+        0.012,
+        0.0
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "hand",
+      "part": "tray",
+      "center": [
+        0.0,
+        0.024,
+        0.0
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "stance",
+      "part": "tray",
+      "center": [
+        0.0,
+        -0.76,
+        0.75
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "facing",
+      "part": "tray",
+      "center": [
+        0.0,
+        -0.76,
+        0.45
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "body",
+      "part": "tray",
+      "center": [
+        0.0,
+        0.24,
+        0.75
+      ],
+      "size": [
+        0.6,
+        2.0,
+        0.6
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "exit",
+      "part": "tray",
+      "center": [
+        0.0,
+        0.24,
+        1.35
+      ],
+      "size": [
+        0.6,
+        2.0,
+        0.6
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ],
+  "clips": [],
+  "joints": [],
+  "files": {
+    "plain-l0.glb": {
+      "sha256": "54f49bab061d45efbc2cc4c4297d84c263f02c4fe486f3acd605e93b8a9aeaca",
+      "bytes": 7064,
+      "textureBytes": 0,
+      "parts": {
+        "tray": {
+          "triangles": 60,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "lid": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        }
+      }
+    },
+    "plain-l1.glb": {
+      "sha256": "921c305b4474829943f14233a7b249917775056de27dc47da777ca46af858d13",
+      "bytes": 7064,
+      "textureBytes": 0,
+      "parts": {
+        "tray": {
+          "triangles": 60,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "lid": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        }
+      }
+    },
+    "plain-l2.glb": {
+      "sha256": "fda26819a90f5dfd36db47e71109494eb42ce6d3f2e0d7c00f7d53047ea9cce1",
+      "bytes": 2048,
+      "textureBytes": 0,
+      "parts": {
+        "tray": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "lid": {
+          "triangles": 0,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        }
+      }
+    }
+  }
+}

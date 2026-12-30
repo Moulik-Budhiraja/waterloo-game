@@ -5,6 +5,28 @@ export type Request={actor:string,trip:string,knowledge?:string[],vehicle?:strin
 export type Edge={id:string,row:number,start:number,end:number,a:Point,b:Point,width:number,kind:string,surface:string,support:string,
  municipal?:number[],sourceRow?:number,direction?:number,line?:number,entry?:number,private?:string,shelter?:boolean,opens?:number,roles?:string[],ceiling?:number,bend?:number,to?:string,y0?:number,y1?:number,grade?:number,gap?:number,duration?:number,room?:string,deck?:number,
  name?:string,gate?:string,signal?:[number,number],oneWay?:boolean,limit?:number,closed?:boolean,access?:string}
+// A controller publishes a periodic entry window in elapsed seconds. This is
+// search data only. An owner must still read the live gate at first contact.
+export type Window={start:number,duration:number,period:number,unknownWait:boolean,notBefore?:number}
+export type Windows=Record<string,Window>
+export function windowWait(w:Window,arrival:number){
+ const start=Math.max(arrival,w.notBefore??arrival),t=start-w.start
+ const phase=t-Math.floor(t/w.period)*w.period
+ return start-arrival+(phase>=w.duration?w.period-phase:0)
+}
+export function gateCost(e:Edge,previous:string|undefined,arrival:number,overrides:string[],windows:Windows){
+ let wait=Math.max(0,(e.opens??arrival)-arrival)
+ if(e.gate&&previous!==e.gate){
+  const w=windows[e.gate]
+  if(w){
+   wait+=windowWait(w,arrival+wait)
+  }else if(e.signal&&e.signal[0]>=0&&!overrides.includes(e.gate)){
+   const phase=((arrival+wait+e.signal[0]*33+e.signal[1])%66+66)%66
+   if(phase>=27.5)wait+=66-phase
+  }
+ }
+ return wait
+}
 export type Section=Edge&{metres:number,seconds:number,reverse:boolean,wait:number}
 export type Itinerary={more?:boolean,sections:Section[],goal:Pose,metres:number,seconds:number,unknownWait:boolean}
 export const distance=(a:Point,b:Point)=>Math.hypot(a[0]-b[0],a[1]-b[1])
@@ -73,7 +95,7 @@ export function graphOf(edges:Edge[],from:Pose,to:Pose,p:Profile){
  if(end?.distance)add(end.edge,end.at,point(to),false)
  return {graph,start,end}
 }
-function leg(edges:Edge[],from:Pose,to:Pose,p:Profile,time:number,overrides:string[]){
+function leg(edges:Edge[],from:Pose,to:Pose,p:Profile,time:number,overrides:string[],windows:Windows,prior?:string){
  const {graph,start,end}=graphOf(edges,from,to,p)
  if(!start||!end)return
  const first:State={exposed:0,transfers:0,node:node(point(from),from.support),seconds:0,metres:0,key:''}
@@ -89,11 +111,7 @@ function leg(edges:Edge[],from:Pose,to:Pose,p:Profile,time:number,overrides:stri
   if(best.has(id))continue
   best.set(id,s)
   for(const e of graph.get(s.node)??[]){
-   let wait=Math.max(0,(e.opens??time)-time-s.seconds)
-   if(e.signal&&e.signal[0]>=0&&e.gate&&s.edge?.gate!==e.gate&&!overrides.includes(e.gate)){
-    const phase=((time+s.seconds+wait+e.signal[0]*33+e.signal[1])%66+66)%66
-    if(phase>=27.5)wait+=66-phase
-   }
+   const wait=gateCost(e,s===first?prior:s.edge?.gate,time+s.seconds,overrides,windows)
    const seconds=s.seconds+e.seconds+wait
    if(!Number.isFinite(seconds))continue
    const next={exposed:s.exposed+(p.preferShelter&&!e.shelter?e.seconds:0),transfers:s.transfers+Number(e.kind==="lift"),node:node(e.b,e.to??e.support),prev:s,key:s.key+'/'+e.id,metres:s.metres+e.metres,seconds,edge:{...e,wait}}
@@ -103,7 +121,7 @@ function leg(edges:Edge[],from:Pose,to:Pose,p:Profile,time:number,overrides:stri
   }
  }
 }
-export function search(edges:Edge[],r:Request,overrides:string[]=[]){
+export function search(edges:Edge[],r:Request,overrides:string[]=[],windows:Windows={}){
  if(!Number.isFinite(r.departure))throw Error('Invalid departure')
  edges=edges.filter(e=>!e.private||r.knowledge?.includes(e.private))
  let result:Itinerary|undefined
@@ -111,12 +129,12 @@ export function search(edges:Edge[],r:Request,overrides:string[]=[]){
   let from=r.start,seconds=0,metres=0,valid=true
   const sections:Section[]=[]
   for(const to of [...r.via??[],goal]){
-   const part=leg(edges,from,to,r.profile,r.departure+seconds,overrides)
+   const part=leg(edges,from,to,r.profile,r.departure+seconds,overrides,windows,sections.at(-1)?.gate)
    if(!part){valid=false;break}
    seconds+=part.seconds;metres+=part.metres;sections.push(...part.sections);from=to
   }
   if(valid&&(!result||seconds<result.seconds||seconds===result.seconds&&metres<result.metres))
-   result={sections,seconds,metres,goal,unknownWait:sections.some(e=>!!e.gate)}
+   result={sections,seconds,metres,goal,unknownWait:sections.some(e=>!!e.gate&&(windows[e.gate]?.unknownWait??true))}
  }
  return result
 }

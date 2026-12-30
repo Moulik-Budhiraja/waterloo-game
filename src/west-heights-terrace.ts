@@ -1,3 +1,4 @@
+import {label as words,relabel} from './things/localized-text-system/city.ts'
 import {random,segments,type Pt} from './geo.ts'
 import {Batch,BRICK,STEEL,STONE,WOOD,tint,type V} from './mesh.ts'
 import type {CampusProps} from './site.ts'
@@ -87,9 +88,9 @@ function umbrella(site:CampusProps,u:number,v:number){
     obj.scale.set(Math.sin(a),Math.cos(a),Math.sin(a))
   }
   set()
-  const control=site.interact(x,y,z,'Close parasol',()=>{
+  const control=site.interact(x,y,z,words('west-heights-terrace.action.close-parasol'),()=>{
     open=!open
-    control.label=open?'Close parasol':'Open parasol'
+    relabel(control,open?words('west-heights-terrace.action.close-parasol'):words('west-heights-terrace.action.open-parasol'))
   },2.173)
   site.animate((dt,p)=>{
     obj.visible=(p.x-x)**2+(p.z-z)**2<138**2

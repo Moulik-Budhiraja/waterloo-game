@@ -1,0 +1,79 @@
+[
+  {
+    "source": "https://webapps.regionofwaterloo.ca/api/grt-routes/api/staticfeeds/1",
+    "revision": "3469e4e7e81c813b6a0c14ffa9c4832f9e6d418ef86ea941fd5ee4e2546d1a5e",
+    "entries": {
+      "shapes.txt": [
+        2026,
+        12,
+        23,
+        13,
+        22,
+        28
+      ],
+      "stop_times.txt": [
+        2026,
+        12,
+        23,
+        13,
+        22,
+        26
+      ],
+      "stops.txt": [
+        2026,
+        12,
+        23,
+        13,
+        22,
+        4
+      ],
+      "trips.txt": [
+        2026,
+        12,
+        23,
+        13,
+        22,
+        4
+      ],
+      "agency.txt": [
+        2026,
+        12,
+        23,
+        13,
+        22,
+        4
+      ],
+      "calendar_dates.txt": [
+        2026,
+        12,
+        23,
+        13,
+        22,
+        4
+      ],
+      "fare_attributes.txt": [
+        2026,
+        12,
+        23,
+        13,
+        22,
+        4
+      ],
+      "routes.txt": [
+        2026,
+        12,
+        23,
+        13,
+        22,
+        4
+      ]
+    },
+    "retrieved": "2026-12-25T20:09:04.408013+00:00",
+    "publisher": "Grand River Transit",
+    "zone": "America/Toronto",
+    "attribution": "Contains information provided by the Region of Waterloo under its Open Data Licence.",
+    "first": "2026-12-24",
+    "last": "2027-04-25",
+    "digest": "0e53ee374e7d9d0fb21e2ebea2488e7ca194866658c5e94aac996ef5b6a68777"
+  }
+]

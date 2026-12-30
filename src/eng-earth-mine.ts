@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {MeshBasicMaterial,type Mesh} from 'three'
 import {random} from './geo.ts'
 import type {Room} from './room.ts'
@@ -164,7 +165,7 @@ function displays(r:Room){
 function mineEcho(r:Room){
   const [x,z]=r.world(-71.161,108.669)
   let age=0,light:Mesh|undefined
-  r.activity.interact(x,r.y,z,'Hear the mine',note=>{
+  r.activity.interact(x,r.y,z,words('eng-earth-mine.action.hear-the-mine'),note=>{
     if(!light){
       const b=new Batch(),material=new MeshBasicMaterial({vertexColors:true})
       b.tube([-71.171,1.995,107.926],[-71.171,1.995,107.94],.069,.069,0xffc84d,12)

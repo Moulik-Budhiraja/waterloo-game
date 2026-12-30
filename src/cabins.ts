@@ -1,7 +1,11 @@
+import {importSeat} from './things/sitting-leaning-lying-poses/city.ts'
+import type {Fitting} from './things/vehicle-enter-and-exit/fittings.ts'
+import {mask,paneCut,bumperCut} from './things/vehicle-framework/projection.ts'
+import {label as words} from './things/localized-text-system/city.ts'
 import {clearPull,extract,canOpen,latch,opened,openPanel,openingStep} from './driver-contact.ts'
 import type {Reaction} from './encounters.ts'
 import type {Motors} from './motors.ts'
-import {Group,Color,Mesh,MeshPhongMaterial,MixOperation,DoubleSide,type Object3D} from 'three'
+import {Quaternion,Vector3,Vector4,Group,Color,Mesh,MeshPhongMaterial,MixOperation,DoubleSide,type Object3D} from 'three'
 import {Person} from './people.ts'
 import {reach} from './gestures.ts'
 import {local,smooth,wrap} from './geo.ts'
@@ -19,37 +23,49 @@ export class Cabins {
   returning?:{car:Car,driver:Driver,start:number,actor:Reaction}
   exiting?:{car:Car,start:number,sign:number,x:number,y:number,z:number,v:number}
   exit(city:Connections){
-    if(city.activity&&!city.activity.can('exit',{owner:'transport',speed:city.drive.speed}).allowed)return
+    if(city.activity&&!city.activity.can('exit',{owner:'transport',speed:city.drive.exitSpeed}).allowed)return
     const car=city.drive.car
-    const landing=car&&[-1,1].map(side=>city.drive.landing(side)).find(exit=>{
-      if(!exit)return false
-      // Include people on foot in the sweep and sill check, even when
-      // their traffic driver has already been removed from the queue.
-      for(const f of city.crowd?.encounters.active.values()??[]){
-        const [u,v]=local(0,0,-car.a,f.x-car.x,f.z-car.z)
-        if(Math.abs(f.y-car.y)<1.6&&u*exit.sign>0&&u*exit.sign<2.28&&v> -1.47&&v<exit.v+.69)return false
-      }
-      return true
-    })
-    if(!car||!landing){city.notify('Stop where there is room by a door');return}
+    const landing=car&&[-1,1].map(side=>city.drive.landing(side)).find(exit=>exit&&this.clearExit(city,car,exit))
+    if(!car||!landing){city.notify(words('cabins.notice.stop-where-there-is-room-by-a-door'));return}
+    if(city.transfers&&!city.transfers.exit(car,landing.sign))return
     city.drive.speed=0
     this.exiting={car,start:city.p.elapsed,...landing}
   }
+  clearExit(city:Connections,car:Car,exit:{sign:number,v:number}){
+    // Include people on foot in the sweep and sill check, even when
+    // their traffic driver has already been removed from the queue.
+    for(const f of city.crowd?.encounters.active.values()??[]){
+      const [u,v]=local(0,0,-car.a,f.x-car.x,f.z-car.z)
+      if(Math.abs(f.y-car.y)<1.6&&u*exit.sign>0&&u*exit.sign<2.28&&v> -1.47&&v<exit.v+.69)return false
+    }
+    return true
+  }
   private doors=new Map<number,ReturnType<typeof opening>>()
-  showDoor(motors:Motors,time:number){
+  showDoor(motors:Motors,time:number,entry?:{car:Car,sign:number,fraction:number,tug:number,rear:boolean,slide:boolean,fit?:Fitting,trim?:Object3D,closed?:boolean}){
     for(const d of this.doors.values())d.root.visible=false
-    const driver=this.exiting?.car||this.returning?.car||this.pulling?.driver
-    if(!driver)return
-    const side=this.exiting?.sign??-1,key=driver.body+(side>0?4:0)
+    const driver=entry?.car||this.exiting?.car||this.returning?.car||this.pulling?.driver
+    // An open frame has no door to swing.
+    if(!driver||driver.build)return
+    const side=entry?.sign??this.exiting?.sign??-1,rear=!!entry?.rear,fit=entry?.fit
+    const key=(fit?.slide?512:0)+(entry?.closed?256:0)+(fit?.body??driver.body)+(side>0?4:0)+(rear?8:0)+(entry?.slide?16:0)+(fit?32+64*fit.treads.length:0)
     let d=this.doors.get(key)
     if(!d){
-      d=opening(driver,motors,side)
+      d=opening(driver,motors,side,rear,fit,entry?.trim,entry?.closed)
       this.doors.set(key,d)
       motors.group.add(d.root)
     }
-    const age=this.exiting?time-this.exiting.start:this.returning?time-this.returning.start:this.elapsed(time)
+    const age=entry?0:this.exiting?time-this.exiting.start:this.returning?time-this.returning.start:this.elapsed(time)
+    d.tug.value=entry?.tug??0
     d.root.matrix.copy(driver.matrix);d.root.matrixWorldNeedsUpdate=true
     d.root.visible=true;d.paint.setHex(driver.coat)
+    d.conditionMask.copy(mask(driver.matrix))
+    d.travel.fromArray(driver.suspension??[0,0,0,0])
+    if(entry){
+      d.hinge.rotation.y=entry.slide?0:side*1.14*entry.fraction
+      d.hinge.position.z=(rear?.18:-.92)+(entry.slide?entry.fraction:0)
+      d.hinge.position.x=side*(widths[fit?.body??driver.body]+(entry.slide?.14*smooth(0,.16,entry.fraction):0))
+      return driver
+    }
     if(this.exiting){
       d.hinge.rotation.y=side*1.14*smooth(0,.34,age)*smooth(1.3,.92,age)
       return driver
@@ -123,6 +139,7 @@ export class Cabins {
     q.start=time
   }
   cancel(city:Connections){
+    city.transfers?.cancel()
     this.exiting=undefined
     if(!this.pulling)return
     this.pulling.driver.stunned=0
@@ -136,6 +153,7 @@ export class Cabins {
     const r=this.returning
     if(r){
       if(p.elapsed-r.start<1.46)return
+      this.latch?.(r.car,-1)
       if(city.drive.unstore(r.car)){
         this.displaced.delete(r.car)
         r.driver.stunned=0
@@ -181,6 +199,7 @@ export class Cabins {
       return
     }
   }
+  latch?:(car:Car,sign:number)=>void
   step(traffic:Traffic,p:Walker,city:Connections){
     const exit=this.exiting
     if(exit){
@@ -191,12 +210,23 @@ export class Cabins {
         // The transient vehicle grid is rebuilt before each cabin step.
         const at=(v:number)=>local(c.x,c.z,c.a,exit.sign*1.61,v)
         const grid=city.drive.phys.vehicles
-        grid?.line(at(-.88),at(exit.v),.37,c.y-.1,c.y+1.55,false)
-        grid?.line(local(c.x,c.z,c.a,exit.sign*.9,0),at(exit.v),.37,c.y-.1,c.y+1.55,false)
+        if(grid){
+          const door=grid.line(at(-.88),at(exit.v),.37,c.y-.1,c.y+1.55,false)
+          const sill=grid.line(local(c.x,c.z,c.a,exit.sign*.9,0),at(exit.v),.37,c.y-.1,c.y+1.55,false)
+          // Reserve the exit for pedestrians and other vehicles, without
+          // pushing the car away from its own door during the exit.
+          city.drive.phys.bodies?.cars?.door(c,door)
+          city.drive.phys.bodies?.cars?.door(c,sill)
+        }
       }else{
+        this.latch?.(c,exit.sign)
         this.exiting=undefined
-        city.leave(false,exit.sign)
-        if(city.drive.car)p.teleport(c.x,c.y,c.z,c.a)
+        // The sweep has finished. Only the actual landing must still be
+        // free of pedestrians. Driving.park rechecks the solid geometry.
+        const occupied=[...city.crowd?.encounters.active.values()??[]].some(f=>
+          Math.abs(f.y-exit.y)<1.6&&Math.hypot(f.x-exit.x,f.z-exit.z)<.33+.29)
+        if(!occupied)city.leave(false,exit.sign)
+        if(city.drive.car){city.transfers?.cancel();p.teleport(c.x,c.y,c.z,c.a)}
       }
       return
     }
@@ -237,7 +267,7 @@ export class Cabins {
       this.displaced.set(q.car,d)
       city.motors.openDoor=q.car
       city.drive.store(q.car)
-      const actor=city.crowd.encounters.strike({id:800000+d.id,x:q.x,z:q.z,y:q.y,a:d.a+Math.PI/2,rank:-12,action:'walk'},p.elapsed,false)
+      const actor=city.crowd.encounters.strike({id:800000+d.id,x:q.x,z:q.z,y:q.y,a:d.a+Math.PI/2,rank:-12,action:'walk'},p.elapsed,false,undefined,true)
       if(actor){
         actor.vehicle=q.car
         // Return to the front handle, clear of the arc of the opening door.
@@ -248,20 +278,23 @@ export class Cabins {
       city.state.incident('Assault',15,evidence?.()??city.witnesses(),800000+d.id)
       q.phase='vacant';q.start=p.elapsed
     }else if(q.phase==='enter'&&q.car&&t+1e-9>=1.05){
+      this.latch?.(q.car,-1)
       const key=q.car.parking!.key
       const theft=!city.state.data.custody&&!city.state.data.keys.includes(key)&&!city.state.data.taken.includes(key)
       const evidence=theft?city.perception?.entry(q.car):undefined
-      if(city.drive.enter(q.car,p,city.cam)){
+      const gesture=city.activity?.read().action
+      if(gesture?.target==='gesture'&&gesture.subtype==='door')city.activity!.finish(gesture.token)
+      const authorize=()=>city.state.access(key,false,evidence?.()??city.witnesses())
+      if(city.transfers?city.boardCar(q.car,authorize):city.drive.enter(q.car,p,city.cam,authorize)){
         const owner=city.crowd.encounters.active.get(800000+d.id)
         if(owner)owner.walking=d.a
-        city.state.access(key,false,evidence?.()??city.witnesses())
         city.life.product=undefined
       }
       this.cancel(city)
       return
     }
   }
-  update(traffic:Traffic,p:Walker,city:Connections,avatar:Person,mobile:boolean){
+  update(traffic:Pick<Traffic,'visible'>,p:Walker,city:Connections,avatar:Person,mobile:boolean){
     const q=this.pulling
     if(q&&!q.car&&q.phase==='open'){
       const t=this.elapsed(p.elapsed)
@@ -273,6 +306,7 @@ export class Cabins {
     const dist=(d:Driver)=>(p.x-d.x)**2+(p.z-d.z)**2
     near.sort((a,b)=>dist(a)-dist(b))
     const show=(car:Car,id?:number,t=0)=>{
+      const seatX=car.build?0:-.374,seatY=car.build?car.build.top-.99:city.passage?.driverFit(car)?.seatY??(.12+(roofs[car.body]-1.46)*.79)
       const role=id===undefined?this.models.length-1:city.crowd.outfit({id,action:'walk',x:0,y:0,z:0,a:0,rank:0})
       const look=id===undefined?{palette:-1,scale:1,width:1}:city.crowd.appearance(role,id)
       let list=this.pool.get(role)
@@ -291,9 +325,9 @@ export class Cabins {
       const [u,v]=back?local(0,0,-car.a,back.x-car.x,back.z-car.z):exit?[1.61*exit.sign,exit.v]:entering?local(0,0,-car.a,p.x-car.x,p.z-car.z):q?.driver===car?local(0,0,-car.a,q.x-car.x,q.z-car.z):[-1.7,.39]
       // Clear the front door opening before turning along the pavement.
       const along=removing?smooth(.43,.8,t):smooth(.53,1,k)
-      const [x,z]=local(car.x,car.z,car.a,-.374+(u+.374)*k,-.11*Math.sin(Math.PI*k)+.04+(v-.04)*along)
+      const [x,z]=local(car.x,car.z,car.a,seatX+(u-seatX)*k,-.11*Math.sin(Math.PI*k)+.04+(v-.04)*along)
       const pavement=back?.y??exit?.y??(entering?p.y:q?.driver===car?q.y:car.y)
-      const y=car.y+(pavement-car.y)*stand+(.12+(roofs[car.body]-1.46)*.79)*(1-stand)
+      const y=car.y+(pavement-car.y)*stand+seatY*(1-stand)
       person.resident(id===undefined?['player','car']:['city',id])
       person.group.userData.resident=id
       person.group.visible=true
@@ -302,7 +336,17 @@ export class Cabins {
       let heading=car.a+(exit?.sign??-1)*Math.PI*.5*k*(exit?smooth(1.28,.85,p.elapsed-exit.start):1)
       if(removing)heading=car.a+Math.PI*.5*smooth(.19,.5,t)
       if(back)heading+=wrap(back.a-heading)*smooth(.86,1.16,t)
+      person.group.rotation.set(0,0,0)
       person.pose({x,y,z,heading,elapsed:p.elapsed,land:0,moving:0,phase:0,running:0,vy:0,grounded:true},()=>y,false,'seated')
+      if(!k&&!stand)importSeat(person,10,p.elapsed)
+      // The restrained driver belongs to the interpolated seat frame.
+      // Blend out its roll and pitch as the cabin owner crosses the sill.
+      if(city.drive.phys.bodies?.cars?.owns(car)&&k<1){
+        const seat=new Vector3(seatX,seatY,.04).applyMatrix4(car.matrix)
+        const rotation=new Quaternion().setFromRotationMatrix(car.matrix)
+        person.group.position.lerp(seat,1-k)
+        person.group.quaternion.slerp(rotation,1-k)
+      }
       person.bones.Hips.position.y+=.34*stand
       for(const side of ['L','R']){
         person.bones['Thigh'+side].rotation.x*=1-stand
@@ -323,44 +367,71 @@ export class Cabins {
     if(q&&!q.car)show(q.driver,800000+q.driver.id,q.phase==='remove'?this.elapsed(p.elapsed):0)
     for(const d of near.slice(0,mobile?5:10))if(d!==q?.driver)show(d,800000+d.id)
     if(q?.phase==='enter'&&q.car)show(q.car,undefined,.84-this.elapsed(p.elapsed))
-    if(city.drive.car)show(city.drive.car,undefined,this.exiting?p.elapsed-this.exiting.start-.21:0)
+    if(city.drive.car&&!city.passage?.active)show(city.drive.car,undefined,this.exiting?p.elapsed-this.exiting.start-.21:0)
     for(const list of this.pool.values())for(const person of list)if(!person.group.visible&&person.body)person.releaseRig()
   }
 }
 
 // During an extraction, split the same Blender shell and glazing along the
 // driver's door reveals. All other vehicles stay in their instanced batches.
-function opening(car:Car,motors:Motors,side:number){
-  const root=new Group(),hinge=new Group(),k=car.body
+function opening(car:Car,motors:Motors,side:number,rear:boolean,fit?:Fitting,trim?:Object3D,closed=false){
+  const root=new Group(),hinge=new Group(),k=fit?.body??car.body
   root.matrixAutoUpdate=false
-  hinge.position.set(side*widths[k],0,-.92)
+  hinge.position.set(side*widths[k],0,rear?.18:-.92)
   root.add(hinge)
-  const belt=[.944,1.089,.972,.917][k]
-  const paint=new Color(car.coat)
-  for(const leaf of [false,true])for(const glass of [false,true]){
+  if(fit&&trim){
+    const add=(name:string,leaf=false)=>{
+      const mesh=trim.getObjectByName(name)!.clone() as Mesh
+      mesh.material=new MeshPhongMaterial({vertexColors:true})
+      if(leaf)mesh.position.copy(hinge.position).negate()
+      ;(leaf?hinge:root).add(mesh)
+    }
+    if(fit.treads.length)add('rises'+fit.treads.length)
+    if(fit.rear){add('bench');add('pull',rear&&side<0)}
+    if(fit.slide)add('rail')
+  }
+  const tug={value:0},belt=[.944,1.089,.972,.917][k]
+  const conditionMask=new Vector4(),paint=new Color(car.coat),travel=new Vector4(0,0,0,0)
+  for(const leaf of closed?[false]:[false,true])for(const glass of [false,true]){
     const geometry=(glass?motors.panes:motors.bins)[k].geometry
     const mat=new MeshPhongMaterial({side:DoubleSide,vertexColors:!glass,transparent:glass,
       opacity:glass?.245:1,depthWrite:!glass,color:glass?0x7190a0:0xffffff,
       envMap:motors.sky.renderTarget.texture,reflectivity:glass?.32:.073,combine:MixOperation})
-    mat.customProgramCacheKey=()=>String(leaf)+'/'+glass+'/'+side
+    mat.customProgramCacheKey=()=>[leaf,glass,side,rear,fit?.lift,closed].join('/')
     mat.onBeforeCompile=shader=>{
+      // The weather layer identifies the same motor geometry while the
+      // door is open. Preserve its material ID and the solved wheel travel.
+      const surface=glass?'':'flat varying float typeID; '
+      shader.uniforms.conditionMask={value:conditionMask}
+      shader.uniforms.travel={value:travel}
       shader.uniforms.coat={value:paint}
       shader.uniforms.belt={value:belt}
-      shader.uniforms.roof={value:roofs[k]-.105}
-      shader.vertexShader='varying vec3 panelPos; '+(glass?'':'attribute float _surface; uniform vec3 coat; ')+'\n'+shader.vertexShader
-        .replace('#include <begin_vertex>','#include <begin_vertex>\npanelPos=position;')
+      // Keep the underside of the Blender roof loft on the fixed shell.
+      shader.uniforms.roof={value:[1.473,1.772,1.574,1.421][k]-.084}
+      shader.uniforms.handleTug=tug
+      shader.vertexShader=surface+'varying vec3 panelPos; '+(glass?'':'attribute float _surface; attribute vec2 _axle; uniform vec3 coat; uniform vec4 travel; uniform float handleTug,belt; ')+'\n'+shader.vertexShader
+        .replace('#include <begin_vertex>','#include <begin_vertex>\npanelPos=position;'+(fit?.lift?'transformed.y+='+fit.lift+'*smoothstep(0.76,1.17,position.y);':'')+(glass?'':`
+          typeID=_surface;
+          if (_surface==3. && abs(position.z-.033)<.10 && abs(position.y-belt+.124)<.025)
+            transformed.x+=sign(position.x)*handleTug;
+          if(_axle.x>0.){
+            vec2 pairTravel=_axle.y<0.?travel.xy:travel.zw;
+            transformed.y+=position.x<0.?pairTravel.x:pairTravel.y;
+          }
+        `))
         .replace('#include <color_vertex>','#include <color_vertex>\n'+(glass?'':'if (_surface==1.) vColor.rgb*=coat;'))
-      shader.fragmentShader='varying vec3 panelPos; uniform float belt,roof;\n'+shader.fragmentShader
+      shader.fragmentShader=surface+'varying vec3 panelPos; uniform vec4 conditionMask; uniform float belt,roof;\n'+shader.fragmentShader
         .replace('#include <clipping_planes_fragment>',`
+          ${glass?paneCut:bumperCut}
           vec3 q=panelPos;
           float top=smoothstep(belt,roof,q.y);
-          bool door=q.x*${side.toFixed(1)}>.53 && q.y>.22 && q.y<roof && q.z<.18 && q.z>-.92+.53*top;
-          if(${leaf?'!':''}door)discard;
+          bool door=q.x*${side.toFixed(1)}>.53 && q.y>.22 && q.y<roof && ${rear?'q.z>.18 && q.z<1.21-.18*top && (q.z<.99 || q.y>.78)':'q.z<.18 && q.z>-.92+.53*top'};
+          if(${closed?'false':leaf?'!door':'door'})discard;
         `)
     }
     const part=new Mesh(geometry,mat)
     if(leaf)part.position.copy(hinge.position).negate()
     ;(leaf?hinge:root).add(part)
   }
-  return {root,hinge,paint}
+  return {root,hinge,paint,travel,conditionMask,tug}
 }

@@ -1,0 +1,1046 @@
+{
+  "checked": "2026-12-19 America/Toronto",
+  "retrievedUTC": "2026-12-20",
+  "revision": "cec5b6ccaf4511f84b7431dfc78b94f7f615dbd0",
+  "credit": [
+    "City of Waterloo",
+    "Contains information licensed under the Open Government Licence – The Corporation of the City of Kitchener.",
+    "Contains information licensed under the Open Government Licence – Ontario."
+  ],
+  "survey": {
+    "w": {
+      "url": "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/Roads/FeatureServer/0",
+      "params": {
+        "where": "1=1",
+        "returnGeometry": false,
+        "outFields": "OBJECTID,SEGMENT_ID,STREET_NAME,FROM_STREET,TO_STREET,STATUS_PHYSICAL,CARTO_CLASS,OWNED_BY,FLOW_DIRECTION,NUMBER_LANES,SPEED_ZONE,MEDIAN,LENGTH_M",
+        "orderByFields": "OBJECTID ASC",
+        "resultRecordCount": 500
+      },
+      "edit": "2022-05-06T21:18:23.594Z",
+      "digest": "cf6868ed50e66f66b1aa57a0f549b5f18501e581dc61f6d5ad5d1e3c8a16c656",
+      "count": 3475,
+      "unique": 3474,
+      "pins": 3475,
+      "uniquePins": 3474,
+      "unpinned": 0,
+      "missing": 0,
+      "lengthMetres": 545844.532,
+      "byStatus": {
+        "BUILT": 545844.532
+      },
+      "stats": {
+        "STATUS_PHYSICAL": {
+          "BUILT": 3475
+        },
+        "CARTO_CLASS": {
+          "Major Collector": 135,
+          "Minor Collector": 482,
+          "Local Street": 1975,
+          "Roundabout": 108,
+          "Private": 305,
+          "City Arterial": 47,
+          "Expressway": 63,
+          "Regional Arterial": 277,
+          "Service Lane": 83
+        },
+        "OWNED_BY": {
+          "Waterloo": 2798,
+          "UW": 54,
+          "Ontario": 63,
+          "Region of Waterloo": 300,
+          "Private": 251,
+          "Wilmot": 6,
+          "Kitchener": 3
+        },
+        "FLOW_DIRECTION": {
+          "TwoWay": 3213,
+          "FromTo": 231,
+          "ToFrom": 31
+        },
+        "NUMBER_LANES": {
+          "0": 2,
+          "1": 102,
+          "2": 2630,
+          "3": 48,
+          "4": 226,
+          "5": 20,
+          "6": 1,
+          "null": 446
+        },
+        "SPEED_ZONE": {
+          "30": 11,
+          "40": 568,
+          "50": 2293,
+          "60": 191,
+          "70": 2,
+          "90": 22,
+          "null": 388
+        },
+        "MEDIAN": {
+          "null": 3312,
+          "Yes": 163
+        }
+      },
+      "widths": null,
+      "roads": [
+        {
+          "OBJECTID": 124,
+          "SEGMENT_ID": 27138,
+          "STREET_NAME": "RING RD",
+          "FROM_STREET": "RING RD",
+          "TO_STREET": "NORTH CAMPUS RD",
+          "STATUS_PHYSICAL": "BUILT",
+          "CARTO_CLASS": "Private",
+          "OWNED_BY": "UW",
+          "FLOW_DIRECTION": "TwoWay",
+          "NUMBER_LANES": null,
+          "SPEED_ZONE": null,
+          "MEDIAN": null,
+          "LENGTH_M": 1240.4851044333539
+        },
+        {
+          "OBJECTID": 199,
+          "SEGMENT_ID": 7181,
+          "STREET_NAME": "UNIVERSITY AVE W",
+          "FROM_STREET": "PHILLIP ST",
+          "TO_STREET": "SEAGRAM DR",
+          "STATUS_PHYSICAL": "BUILT",
+          "CARTO_CLASS": "Regional Arterial",
+          "OWNED_BY": "Region of Waterloo",
+          "FLOW_DIRECTION": "TwoWay",
+          "NUMBER_LANES": 4,
+          "SPEED_ZONE": 50,
+          "MEDIAN": null,
+          "LENGTH_M": 446.24868545651395
+        },
+        {
+          "OBJECTID": 248,
+          "SEGMENT_ID": 268,
+          "STREET_NAME": "PHILLIP ST",
+          "FROM_STREET": "UNIVERSITY AVE W",
+          "TO_STREET": "COLUMBIA ST W",
+          "STATUS_PHYSICAL": "BUILT",
+          "CARTO_CLASS": "Major Collector",
+          "OWNED_BY": "Waterloo",
+          "FLOW_DIRECTION": "TwoWay",
+          "NUMBER_LANES": 3,
+          "SPEED_ZONE": 50,
+          "MEDIAN": null,
+          "LENGTH_M": 620.5125029771453
+        },
+        {
+          "OBJECTID": 2521,
+          "SEGMENT_ID": 7291,
+          "STREET_NAME": "UNIVERSITY AVE W",
+          "FROM_STREET": "LESTER ST",
+          "TO_STREET": "PHILLIP ST",
+          "STATUS_PHYSICAL": "BUILT",
+          "CARTO_CLASS": "Regional Arterial",
+          "OWNED_BY": "Region of Waterloo",
+          "FLOW_DIRECTION": "TwoWay",
+          "NUMBER_LANES": 4,
+          "SPEED_ZONE": 50,
+          "MEDIAN": null,
+          "LENGTH_M": 208.74900903757663
+        },
+        {
+          "OBJECTID": 2992,
+          "SEGMENT_ID": 80996,
+          "STREET_NAME": "PLATINUM DR",
+          "FROM_STREET": "ERB ST W",
+          "TO_STREET": "COPPER ST",
+          "STATUS_PHYSICAL": "BUILT",
+          "CARTO_CLASS": "Local Street",
+          "OWNED_BY": "Waterloo",
+          "FLOW_DIRECTION": "TwoWay",
+          "NUMBER_LANES": 2,
+          "SPEED_ZONE": 50,
+          "MEDIAN": "Yes",
+          "LENGTH_M": 271.0791640058888
+        },
+        {
+          "OBJECTID": 2993,
+          "SEGMENT_ID": 80996,
+          "STREET_NAME": "PLATINUM DR",
+          "FROM_STREET": "ERB ST W",
+          "TO_STREET": "COPPER ST",
+          "STATUS_PHYSICAL": "BUILT",
+          "CARTO_CLASS": "Local Street",
+          "OWNED_BY": "Waterloo",
+          "FLOW_DIRECTION": "TwoWay",
+          "NUMBER_LANES": 2,
+          "SPEED_ZONE": 50,
+          "MEDIAN": "Yes",
+          "LENGTH_M": 271.0791640058888
+        },
+        {
+          "OBJECTID": 3329,
+          "SEGMENT_ID": 27139,
+          "STREET_NAME": "RING RD",
+          "FROM_STREET": "NORTH CAMPUS RD",
+          "TO_STREET": "RING RD",
+          "STATUS_PHYSICAL": "BUILT",
+          "CARTO_CLASS": "Private",
+          "OWNED_BY": "UW",
+          "FLOW_DIRECTION": "TwoWay",
+          "NUMBER_LANES": null,
+          "SPEED_ZONE": null,
+          "MEDIAN": null,
+          "LENGTH_M": 1080.6793993621175
+        }
+      ]
+    },
+    "k": {
+      "url": "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Roads/FeatureServer/0",
+      "params": {
+        "where": "1=1",
+        "returnGeometry": false,
+        "outFields": "OBJECTID,ROADSEGMENTID,STREET,FROM_STREET,TO_STREET,STATUS,CARTO_CLASS,OWNERSHIP,FLOW_DIRECTION,LANES,SPEED_LIMIT_KM,MEDIAN_TYPE,SHOULDER,PAVEMENT_WIDTH_M,ROW_WIDTH_M,REGIONAL_ROAD,HIGHWAY,Shape__Length",
+        "orderByFields": "OBJECTID ASC",
+        "resultRecordCount": 500
+      },
+      "edit": "2026-12-14T17:30:20.153Z",
+      "digest": "d20d8c72270ad81399c98ba2f718c615f782d1ee47ce90c074dbcf6218624a91",
+      "count": 6151,
+      "unique": 6151,
+      "pins": 6151,
+      "uniquePins": 6151,
+      "unpinned": 0,
+      "missing": 0,
+      "lengthMetres": 1046682.764,
+      "byStatus": {
+        "ACTIVE": 1039255.054,
+        "CLOSED": 4260.992,
+        "REGISTERED": 3166.718
+      },
+      "stats": {
+        "STATUS": {
+          "ACTIVE": 6116,
+          "CLOSED": 19,
+          "REGISTERED": 16
+        },
+        "CARTO_CLASS": {
+          "Private": 134,
+          "Collector": 1158,
+          "Arterial": 703,
+          "Local Street": 3305,
+          "Roundabout": 148,
+          "Alleyway / Lane": 64,
+          "Cul-de-Sac": 467,
+          "Expressway / Highway": 65,
+          "Ramp": 90,
+          "null": 7,
+          "Freeway": 10
+        },
+        "OWNERSHIP": {
+          "PRIVATE": 165,
+          "KIT": 5173,
+          "REG": 644,
+          "MTO": 156,
+          "WAT": 13
+        },
+        "FLOW_DIRECTION": {
+          "TwoWay": 5297,
+          "FromTo": 809,
+          "ToFrom": 42,
+          "null": 3
+        },
+        "LANES": {
+          "1": 642,
+          "2": 4837,
+          "3": 247,
+          "4": 257,
+          "5": 123,
+          "6": 40,
+          "7": 3,
+          "8": 1,
+          "9": 1
+        },
+        "SPEED_LIMIT_KM": {
+          "30": 117,
+          "40": 4851,
+          "50": 937,
+          "60": 116,
+          "70": 44,
+          "80": 21,
+          "90": 43,
+          "100": 16,
+          "null": 6
+        },
+        "MEDIAN_TYPE": {
+          "NO": 5952,
+          "YES": 192,
+          "null": 7
+        },
+        "SHOULDER": {
+          "NONE": 54,
+          "PAVED": 5987,
+          "GRAVEL": 91,
+          "PARTIALLY GRAVEL": 18,
+          "null": 1
+        },
+        "REGIONAL_ROAD": {
+          "null": 5513,
+          "REGIONAL RD 12": 15,
+          "REGIONAL RD  6": 53,
+          "REGIONAL RD 52": 15,
+          "REGIONAL RD 55": 57,
+          "REGIONAL RD  8": 70,
+          "REGIONAL RD 62": 4,
+          "REGIONAL RD  4": 69,
+          "REGIONAL RD 58": 45,
+          "REGIONAL RD 29": 22,
+          "REGIONAL RD 69": 12,
+          "REGIONAL RD 15": 18,
+          "REGIONAL RD 53": 54,
+          "REGIONAL RD 56": 37,
+          "REGIONAL RD 61": 4,
+          "REGIONAL RD 28": 27,
+          "REGIONAL RD 70": 43,
+          "REGIONAL RD 63": 6,
+          "REGIONAL RD 54": 12,
+          "REGIONAL RD 66": 4,
+          "REGIONAL RD 38": 7,
+          "REGIONAL RD 50": 29,
+          "REGIONAL RD 64": 16,
+          "REGIONAL RD 20": 6,
+          "REGIONAL RD 57": 5,
+          "REGIONAL RD 68": 2,
+          "REGIONAL RD 67": 1,
+          "REGIONAL RD  53": 1,
+          "REGIONAL RD  9": 4
+        },
+        "HIGHWAY": {
+          "null": 6080,
+          "HWY 85": 14,
+          "HWY 7/8": 18,
+          "HWY 8": 17,
+          "HWY 7": 12,
+          "HWY 401": 10
+        }
+      },
+      "widths": [
+        6094,
+        2,
+        28
+      ],
+      "roads": [
+        {
+          "OBJECTID": 244,
+          "ROADSEGMENTID": 6668,
+          "STREET": "KING ST W",
+          "FROM_STREET": "YOUNG ST",
+          "TO_STREET": "GAUKEL ST",
+          "STATUS": "ACTIVE",
+          "CARTO_CLASS": "Arterial",
+          "OWNERSHIP": "KIT",
+          "FLOW_DIRECTION": "TwoWay",
+          "LANES": 2,
+          "SPEED_LIMIT_KM": 40,
+          "MEDIAN_TYPE": "NO",
+          "SHOULDER": "PAVED",
+          "PAVEMENT_WIDTH_M": 10,
+          "ROW_WIDTH_M": 20,
+          "REGIONAL_ROAD": null,
+          "HIGHWAY": null,
+          "Shape__Length": 32.74270291347493
+        },
+        {
+          "OBJECTID": 1001,
+          "ROADSEGMENTID": 602283,
+          "STREET": "HWY 401 TORONTO BOUND",
+          "FROM_STREET": "401 TOR ONRAMP",
+          "TO_STREET": "401 TOR ONRAMP",
+          "STATUS": "ACTIVE",
+          "CARTO_CLASS": "Freeway",
+          "OWNERSHIP": "MTO",
+          "FLOW_DIRECTION": "FromTo",
+          "LANES": 2,
+          "SPEED_LIMIT_KM": 50,
+          "MEDIAN_TYPE": "NO",
+          "SHOULDER": "PAVED",
+          "PAVEMENT_WIDTH_M": 7,
+          "ROW_WIDTH_M": 100,
+          "REGIONAL_ROAD": null,
+          "HIGHWAY": "HWY 401",
+          "Shape__Length": 696.1053172298311
+        },
+        {
+          "OBJECTID": 2739,
+          "ROADSEGMENTID": 22645,
+          "STREET": "HWY 401 LONDON BOUND",
+          "FROM_STREET": "401 LON OFFRAMP",
+          "TO_STREET": "401 LON ONRAMP",
+          "STATUS": "ACTIVE",
+          "CARTO_CLASS": "Freeway",
+          "OWNERSHIP": "MTO",
+          "FLOW_DIRECTION": "FromTo",
+          "LANES": 2,
+          "SPEED_LIMIT_KM": 100,
+          "MEDIAN_TYPE": "NO",
+          "SHOULDER": "PAVED",
+          "PAVEMENT_WIDTH_M": 7,
+          "ROW_WIDTH_M": 121,
+          "REGIONAL_ROAD": null,
+          "HIGHWAY": "HWY 401",
+          "Shape__Length": 663.9112537421897
+        }
+      ]
+    },
+    "ontario": {
+      "url": "https://services1.arcgis.com/TJH5KDher0W13Kgo/arcgis/rest/services/Ontario_Road_Network_Composite_Service_GeoHub_View_EN/FeatureServer/5",
+      "edit": "2026-12-03T22:04:36.802Z",
+      "params": {
+        "where": "ROUTE_NUMBER = '401'",
+        "geometryType": "esriGeometryEnvelope",
+        "geometry": "-80.403,43.388,-80.4,43.390",
+        "inSR": 4326,
+        "spatialRel": "esriSpatialRelIntersects",
+        "outFields": "ROAD_NET_ELEMENT_ID,ROAD_CLASS,DIRECTION_OF_TRAFFIC_FLOW,NUMBER_OF_LANES,SPEED_LIMIT,ROUTE_NUMBER,FULL_STREET_NAME,L_STANDARD_MUNICIPALITY,R_STANDARD_MUNICIPALITY,GEOMETRY_UPDATE_DATETIME",
+        "returnGeometry": false
+      },
+      "roads": [
+        {
+          "ROAD_NET_ELEMENT_ID": 3573667,
+          "ROAD_CLASS": "Freeway",
+          "DIRECTION_OF_TRAFFIC_FLOW": "Positive",
+          "NUMBER_OF_LANES": 3,
+          "SPEED_LIMIT": 110,
+          "ROUTE_NUMBER": "401",
+          "FULL_STREET_NAME": "HIGHWAY 401",
+          "L_STANDARD_MUNICIPALITY": "City of Cambridge",
+          "R_STANDARD_MUNICIPALITY": "City of Cambridge",
+          "GEOMETRY_UPDATE_DATETIME": 1412776208000
+        },
+        {
+          "ROAD_NET_ELEMENT_ID": 1500381655,
+          "ROAD_CLASS": "Freeway",
+          "DIRECTION_OF_TRAFFIC_FLOW": "Positive",
+          "NUMBER_OF_LANES": 3,
+          "SPEED_LIMIT": 110,
+          "ROUTE_NUMBER": "401",
+          "FULL_STREET_NAME": "HIGHWAY 401",
+          "L_STANDARD_MUNICIPALITY": "City of Cambridge",
+          "R_STANDARD_MUNICIPALITY": "City of Cambridge",
+          "GEOMETRY_UPDATE_DATETIME": 1350922187000
+        },
+        {
+          "ROAD_NET_ELEMENT_ID": 1500446625,
+          "ROAD_CLASS": "Freeway",
+          "DIRECTION_OF_TRAFFIC_FLOW": "Negative",
+          "NUMBER_OF_LANES": 3,
+          "SPEED_LIMIT": 110,
+          "ROUTE_NUMBER": "401",
+          "FULL_STREET_NAME": "HIGHWAY 401",
+          "L_STANDARD_MUNICIPALITY": "City of Cambridge",
+          "R_STANDARD_MUNICIPALITY": "City of Cambridge",
+          "GEOMETRY_UPDATE_DATETIME": 1350921378000
+        }
+      ]
+    },
+    "highways": {
+      "url": "https://services1.arcgis.com/TJH5KDher0W13Kgo/arcgis/rest/services/Ontario_Road_Network_Composite_Service_GeoHub_View_EN/FeatureServer/5",
+      "params": {
+        "where": "ROAD_NET_ELEMENT_ID IN (1500347720,1500317957,7144323)",
+        "outFields": "OBJECTID,ROAD_NET_ELEMENT_ID,ROAD_CLASS,DIRECTION_OF_TRAFFIC_FLOW,NUMBER_OF_LANES,SPEED_LIMIT,ROUTE_NUMBER,FULL_STREET_NAME,GEOMETRY_UPDATE_DATETIME",
+        "outSR": 4326,
+        "returnGeometry": true
+      },
+      "parts": [
+        {
+          "attributes": {
+            "OBJECTID": 88528,
+            "ROAD_NET_ELEMENT_ID": 7144323,
+            "ROAD_CLASS": "Freeway",
+            "DIRECTION_OF_TRAFFIC_FLOW": "Positive",
+            "NUMBER_OF_LANES": 2,
+            "SPEED_LIMIT": 90,
+            "ROUTE_NUMBER": "85",
+            "FULL_STREET_NAME": "HIGHWAY 85 COLLECTOR",
+            "GEOMETRY_UPDATE_DATETIME": 1698143882000
+          },
+          "first": [
+            -80.4707998124291,
+            43.4630964005149
+          ],
+          "last": [
+            -80.471546312859,
+            43.465247400856
+          ]
+        },
+        {
+          "attributes": {
+            "OBJECTID": 157942,
+            "ROAD_NET_ELEMENT_ID": 1500317957,
+            "ROAD_CLASS": "Freeway",
+            "DIRECTION_OF_TRAFFIC_FLOW": "Negative",
+            "NUMBER_OF_LANES": 2,
+            "SPEED_LIMIT": 100,
+            "ROUTE_NUMBER": "8",
+            "FULL_STREET_NAME": "HIGHWAY 8",
+            "GEOMETRY_UPDATE_DATETIME": 1321532760000
+          },
+          "first": [
+            -80.4304908962235,
+            43.4246144956938
+          ],
+          "last": [
+            -80.4320787537627,
+            43.4250279826906
+          ]
+        },
+        {
+          "attributes": {
+            "OBJECTID": 158172,
+            "ROAD_NET_ELEMENT_ID": 1500317957,
+            "ROAD_CLASS": "Freeway",
+            "DIRECTION_OF_TRAFFIC_FLOW": "Negative",
+            "NUMBER_OF_LANES": 2,
+            "SPEED_LIMIT": 90,
+            "ROUTE_NUMBER": "8",
+            "FULL_STREET_NAME": "HIGHWAY 8",
+            "GEOMETRY_UPDATE_DATETIME": 1321532760000
+          },
+          "first": [
+            -80.4320787537627,
+            43.4250279826906
+          ],
+          "last": [
+            -80.4386178992138,
+            43.4293009961281
+          ]
+        },
+        {
+          "attributes": {
+            "OBJECTID": 175251,
+            "ROAD_NET_ELEMENT_ID": 1500347720,
+            "ROAD_CLASS": "Freeway",
+            "DIRECTION_OF_TRAFFIC_FLOW": "Negative",
+            "NUMBER_OF_LANES": 2,
+            "SPEED_LIMIT": 90,
+            "ROUTE_NUMBER": "7",
+            "FULL_STREET_NAME": "HIGHWAY 7",
+            "GEOMETRY_UPDATE_DATETIME": 1290782645000
+          },
+          "first": [
+            -80.4684102108684,
+            43.454157499063
+          ],
+          "last": [
+            -80.4716048122376,
+            43.458145599609
+          ]
+        }
+      ]
+    }
+  },
+  "views": {
+    "device": "Shared 8 GB M1 Air, 960 by 540, Chrome Metal, 55 degrees",
+    "sampleFields": [
+      "east",
+      "south",
+      "physics",
+      "ground",
+      "part",
+      "code",
+      "sound"
+    ],
+    "runs": [
+      {
+        "name": "Eastbound",
+        "x": 430,
+        "y": 8.6899995803833,
+        "z": -208,
+        "blocked": false,
+        "wet": false,
+        "yaw": -1.1071487177940904,
+        "pitch": 0.22,
+        "eye": [
+          425.7665843106025,
+          11.128413252325515,
+          -205.88329215530126
+        ],
+        "fov": 55,
+        "ms": [
+          22.200000002980232,
+          23.200000002980232
+        ],
+        "calls": 349,
+        "triangles": 2288430,
+        "samples": [
+          [
+            430,
+            -208,
+            8.6899995803833,
+            8.6899995803833,
+            "line-4842",
+            5,
+            "asphalt"
+          ],
+          [
+            464.15,
+            -227.13,
+            9.658450135443452,
+            9.658450135443452,
+            "line-4940",
+            5,
+            "asphalt"
+          ],
+          [
+            463.7,
+            -226.84,
+            9.649600580590521,
+            9.649600580590521,
+            "line-4940",
+            5,
+            "asphalt"
+          ],
+          [
+            463.99,
+            -227.16,
+            9.657300640885552,
+            9.657300640885552,
+            "line-4940",
+            5,
+            "asphalt"
+          ],
+          [
+            451.675789,
+            -256,
+            9.789999961853027,
+            9.789999961853027,
+            "line-4940",
+            5,
+            "asphalt"
+          ],
+          [
+            451.300345,
+            -256.690333,
+            9.796903449857712,
+            9.796903449857712,
+            "line-4940",
+            5,
+            "asphalt"
+          ]
+        ],
+        "error": 0
+      },
+      {
+        "name": "Westbound",
+        "x": 498,
+        "y": 10.170000076293945,
+        "z": -247,
+        "blocked": false,
+        "wet": false,
+        "yaw": 2.0344439357957027,
+        "pitch": 0.22,
+        "eye": [
+          502.2334156893975,
+          12.60841374823616,
+          -249.11670784469874
+        ],
+        "fov": 55,
+        "ms": [
+          24.100000001490116,
+          26.5
+        ],
+        "calls": 647,
+        "triangles": 2402903,
+        "samples": [
+          [
+            498,
+            -247,
+            10.170000076293945,
+            10.170000076293945,
+            "line-4843",
+            5,
+            "asphalt"
+          ],
+          [
+            464.15,
+            -227.13,
+            9.658450135443452,
+            9.658450135443452,
+            "line-4940",
+            5,
+            "asphalt"
+          ],
+          [
+            463.7,
+            -226.84,
+            9.649600580590521,
+            9.649600580590521,
+            "line-4940",
+            5,
+            "asphalt"
+          ],
+          [
+            463.99,
+            -227.16,
+            9.657300640885552,
+            9.657300640885552,
+            "line-4940",
+            5,
+            "asphalt"
+          ],
+          [
+            451.675789,
+            -256,
+            9.789999961853027,
+            9.789999961853027,
+            "line-4940",
+            5,
+            "asphalt"
+          ],
+          [
+            451.300345,
+            -256.690333,
+            9.796903449857712,
+            9.796903449857712,
+            "line-4940",
+            5,
+            "asphalt"
+          ]
+        ],
+        "error": 0
+      },
+      {
+        "name": "Cross",
+        "x": 430,
+        "y": 8.6899995803833,
+        "z": -208,
+        "blocked": false,
+        "wet": false,
+        "yaw": -1.1071487177940904,
+        "pitch": 0.22,
+        "eye": [
+          464.15,
+          57.65845013544345,
+          -203.13
+        ],
+        "fov": 55,
+        "ms": [
+          19.599999997764826,
+          21.5
+        ],
+        "calls": 285,
+        "triangles": 2112415,
+        "samples": [
+          [
+            430,
+            -208,
+            8.6899995803833,
+            8.6899995803833,
+            "line-4842",
+            5,
+            "asphalt"
+          ],
+          [
+            464.15,
+            -227.13,
+            9.658450135443452,
+            9.658450135443452,
+            "line-4940",
+            5,
+            "asphalt"
+          ],
+          [
+            463.7,
+            -226.84,
+            9.649600580590521,
+            9.649600580590521,
+            "line-4940",
+            5,
+            "asphalt"
+          ],
+          [
+            463.99,
+            -227.16,
+            9.657300640885552,
+            9.657300640885552,
+            "line-4940",
+            5,
+            "asphalt"
+          ],
+          [
+            451.675789,
+            -256,
+            9.789999961853027,
+            9.789999961853027,
+            "line-4940",
+            5,
+            "asphalt"
+          ],
+          [
+            451.300345,
+            -256.690333,
+            9.796903449857712,
+            9.796903449857712,
+            "line-4940",
+            5,
+            "asphalt"
+          ]
+        ],
+        "error": 0
+      },
+      {
+        "name": "Ring",
+        "x": 78.829,
+        "y": 4.4231599009092655,
+        "z": -300,
+        "blocked": false,
+        "wet": false,
+        "yaw": -1.5707963267948966,
+        "pitch": 0.48,
+        "eye": [
+          74.52707462452047,
+          8.042788902285457,
+          -300
+        ],
+        "fov": 55,
+        "ms": [
+          26.200000002980232,
+          32.5
+        ],
+        "calls": 643,
+        "triangles": 2533637,
+        "samples": [
+          [
+            78.829,
+            -300,
+            4.4231599009092655,
+            4.4231599009092655,
+            "line-5043",
+            5,
+            "asphalt"
+          ],
+          [
+            79.829,
+            -300,
+            4.599367393226401,
+            4.599367393226401,
+            "curb-317-0",
+            3,
+            "paving"
+          ],
+          [
+            80.829,
+            -300,
+            4.5363199065924125,
+            4.5363199065924125,
+            "lawn",
+            1,
+            "grass"
+          ]
+        ],
+        "error": 0
+      },
+      {
+        "name": "Bay",
+        "x": 78.829,
+        "y": 4.4231599009092655,
+        "z": -300,
+        "blocked": false,
+        "wet": false,
+        "yaw": -1.5707963267948966,
+        "pitch": 0.48,
+        "eye": [
+          78.829,
+          34.42315990090927,
+          -285
+        ],
+        "fov": 55,
+        "ms": [
+          17.200000002980232,
+          18.700000002980232
+        ],
+        "calls": 155,
+        "triangles": 1673696,
+        "samples": [
+          [
+            78.829,
+            -300,
+            4.4231599009092655,
+            4.4231599009092655,
+            "line-5043",
+            5,
+            "asphalt"
+          ],
+          [
+            79.829,
+            -300,
+            4.599367393226401,
+            4.599367393226401,
+            "curb-317-0",
+            3,
+            "paving"
+          ],
+          [
+            80.829,
+            -300,
+            4.5363199065924125,
+            4.5363199065924125,
+            "lawn",
+            1,
+            "grass"
+          ]
+        ],
+        "error": 0
+      },
+      {
+        "name": "High",
+        "x": 430,
+        "y": 8.6899995803833,
+        "z": -208,
+        "blocked": false,
+        "wet": false,
+        "yaw": -1.1071487177940904,
+        "pitch": 0.22,
+        "eye": [
+          464.15,
+          159.65845013544345,
+          -152.13
+        ],
+        "fov": 55,
+        "ms": [
+          30.300000000745058,
+          32.69999999925494
+        ],
+        "calls": 445,
+        "triangles": 2361082,
+        "samples": [
+          [
+            430,
+            -208,
+            8.6899995803833,
+            8.6899995803833,
+            "line-4842",
+            5,
+            "asphalt"
+          ],
+          [
+            464.15,
+            -227.13,
+            9.658450135443452,
+            9.658450135443452,
+            "line-4940",
+            5,
+            "asphalt"
+          ],
+          [
+            463.7,
+            -226.84,
+            9.649600580590521,
+            9.649600580590521,
+            "line-4940",
+            5,
+            "asphalt"
+          ],
+          [
+            463.99,
+            -227.16,
+            9.657300640885552,
+            9.657300640885552,
+            "line-4940",
+            5,
+            "asphalt"
+          ],
+          [
+            451.675789,
+            -256,
+            9.789999961853027,
+            9.789999961853027,
+            "line-4940",
+            5,
+            "asphalt"
+          ],
+          [
+            451.300345,
+            -256.690333,
+            9.796903449857712,
+            9.796903449857712,
+            "line-4940",
+            5,
+            "asphalt"
+          ]
+        ],
+        "error": 0
+      }
+    ]
+  },
+  "ground": {
+    "shared": 255,
+    "paired": 45652,
+    "badHeight": 0,
+    "codes": 22,
+    "parts": 23,
+    "missing": [
+      [
+        "-5_-1/-5_0",
+        "-5_-1",
+        {
+          "u": -1251.696533203125,
+          "v": 0,
+          "id": "curb-151-0",
+          "code": 3,
+          "y": 5.830806732177735
+        }
+      ],
+      [
+        "0_-3/1_-3",
+        "1_-3",
+        {
+          "u": 256,
+          "v": -665.8446655273438,
+          "id": "lawn",
+          "code": 1,
+          "y": 7.940776824951172
+        }
+      ],
+      [
+        "1_-1/1_0",
+        "1_-1",
+        {
+          "u": 267.6783447265625,
+          "v": 0,
+          "id": "curb-322-0",
+          "code": 3,
+          "y": 0.9387149810791016
+        }
+      ]
+    ],
+    "merchant": [
+      {
+        "u": 1005.5,
+        "v": 664.2,
+        "raw": 0.044500000000016374,
+        "at": -1.1042733293467124,
+        "face": -1.104759430885317,
+        "id": "line-4399",
+        "code": 3
+      },
+      {
+        "u": 1018.442,
+        "v": 656.618,
+        "raw": -1.4566300000000048,
+        "at": -1.3953302122938631,
+        "face": -1.3974566300120828,
+        "id": "line-2284",
+        "code": 3
+      },
+      {
+        "u": 1017.5,
+        "v": 672.5,
+        "raw": -0.665,
+        "at": -1.9689208375279525,
+        "face": -1.967321515083313,
+        "id": "line-2284",
+        "code": 3
+      }
+    ],
+    "disputed": 26,
+    "withRoad": 17,
+    "withRoadClassChange": 14
+  }
+}

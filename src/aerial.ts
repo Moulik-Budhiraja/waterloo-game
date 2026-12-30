@@ -1,7 +1,13 @@
+import {borrow} from './things/weeds-and-volunteer-plants/aerial.ts'
+import {flightBay} from './things/sun-glare-and-god-rays/facade.ts'
+import {coat} from './things/fog-and-mist/effects.ts'
+import type {Flight} from './things/exposure-and-tonemapping/index.ts'
+import {flights} from './things/surface-weather-layer/shader.ts'
 import * as T from 'three'
 import {line,type Destination} from './hud.ts'
 import {mapAreas,type Campus} from './data.ts'
 import type {Ground} from './height.ts'
+import {flightBlend,paintPlans} from './things/ground-surfaces/flight.ts'
 import {paintPark} from './aerial-park.ts'
 import {pitchedRoof} from './city-roofs.ts'
 import {intervals} from './streets-paint.ts'
@@ -12,10 +18,11 @@ import {lerp,random,smooth,midpoint,inRing,local} from './geo.ts'
 // The aerial pass has a separate draw budget. Only the two ends of a trip
 // need full terrain tiles, interiors, characters and street furniture.
 type FlightData=Campus&{roofOffsets?:number[],treeRows?:number[],draws?:number,treeCount?:number}
+export const detailFlights=new WeakMap<T.Camera,(mix:number,ground:()=>void,restore:()=>void)=>void>()
 export class Aerial {
   private moving?:{count:number,load:(i:number)=>Promise<Aerial>}
   static async stream(camera:T.PerspectiveCamera,from:{x:number,z:number},to:Destination,interior:boolean,
-    ground:Ground,mobile:boolean,read:(x:number,z:number,u:number,v:number)=>Promise<FlightData>){
+    ground:Ground,mobile:boolean,read:(x:number,z:number,u:number,v:number)=>Promise<FlightData>,lit=false){
     const distance=Math.hypot(to.x-from.x,to.z-from.z)
     const count=Math.max(1,Math.ceil(distance/512))
     const height=Math.min(545,370+distance*.16)
@@ -28,7 +35,7 @@ export class Aerial {
       const x=step*Math.round(lerp(from.x,to.x,t)/step),z=step*Math.round(lerp(from.z,to.z,t)/step)
       const near=distance<100&&!interior&&camera.aspect<1.85
       const data=await read(x-span/2,z-span/2,x+span/2,z+span/2)
-      const view=new Aerial(data,ground,mobile,true)
+      const view=new Aerial(data,ground,mobile,true,lit)
       try{
         if(!near)await view.paint(x,z,span,span)
         return view
@@ -41,6 +48,7 @@ export class Aerial {
   scene=new T.Scene()
   sky=new T.HemisphereLight(0xeaf0ff,0x828e90)
   sun=new T.DirectionalLight(0xfff3dc)
+  private prepareSurface?:()=>void
   private paint:(x:number,z:number,w:number,h:number)=>Promise<void>
   dispose(){
     this.scene.traverse(node=>{
@@ -54,9 +62,10 @@ export class Aerial {
     this.scene.clear()
     this.paint=async()=>{}
   }
-  constructor(data:FlightData,ground:Ground,mobile:boolean,aligned=false){
-    const rnd=random(312),blocks=new Batch()
+  constructor(data:FlightData,ground:Ground,mobile:boolean,aligned=false,lit=false){
+    const rnd=random(312),blocks=new Batch(true)
     const shadow:{x:number,z:number,r:number}[]=[]
+    const stage=flights.get(ground)
     const map=new T.CanvasTexture(document.createElement('canvas'))
     map.colorSpace=T.SRGBColorSpace;map.anisotropy=8
     const geo=new T.PlaneGeometry(1,1,240,240).rotateX(-Math.PI/2)
@@ -68,34 +77,37 @@ export class Aerial {
       const c=map.image as HTMLCanvasElement
       const dimension=(n:number)=>aligned?Math.floor(n*px/240)*240:Math.ceil(n*px)
       c.width=dimension(w);c.height=dimension(h)
-      const g=c.getContext('2d',{alpha:false})!
+      const g=c.getContext('2d',{alpha:!!stage})!
       g.fillStyle='#6c854a';g.fillRect(0,0,c.width,c.height)
       g.translate(c.width/2,c.height/2);g.scale(c.width/w,c.height/h);g.translate(-cx,-cz)
       g.lineJoin=g.lineCap='round'
-      const colors:Record<string,string>={grass:'#728d50',wood:'#536e48',pitch:'#77915b',parking:'#636568',paved:'#b4aca1',water:'#44717b',garden:'#6a8247'}
-      for(const area of mapAreas(data)){
-        if(!colors[area.type])continue
-        line(g,area.p,true)
-        for(const ring of area.holes||[]){
-          g.moveTo(...ring[0])
-          for(const point of ring)g.lineTo(...point)
-          g.closePath()
+      if(ground.surfaces?.manifest)await paintPlans(g,ground.surfaces,cx,cz,w,h)
+      else {
+        const colors:Record<string,string>={grass:'#728d50',wood:'#536e48',pitch:'#77915b',parking:'#636568',paved:'#b4aca1',water:'#44717b',garden:'#6a8247'}
+        for(const area of mapAreas(data)){
+          if(!colors[area.type])continue
+          line(g,area.p,true)
+          for(const ring of area.holes||[]){
+            g.moveTo(...ring[0])
+            for(const point of ring)g.lineTo(...point)
+            g.closePath()
+          }
+          g.fillStyle=colors[area.type];g.fill('evenodd')
         }
-        g.fillStyle=colors[area.type];g.fill('evenodd')
-      }
-      for(const street of data.streets){
-        if(street.sky||['fence','hedge','retaining_wall'].includes(street.type))continue
-        line(g,street.p)
-        if(street.type==='road'){
-          g.lineWidth=street.w+.8
-          g.strokeStyle='#b1b1a6';g.stroke()
-        }
-        g.lineWidth=street.w
-        g.strokeStyle=street.type==='stream'?'#53797b':street.type==='road'?'#67686b':
-          ['rail','service','aisle','driveway'].includes(street.type)?'#888887':'#bfb9ac'
-        g.stroke()
-        if(!data.streetPlan&&street.type==='road'&&street.w>=7){
-          g.lineWidth=.27;g.strokeStyle='#d1b688';g.stroke()
+        for(const street of data.streets){
+          if(street.sky||['fence','hedge','retaining_wall'].includes(street.type))continue
+          line(g,street.p)
+          if(street.type==='road'){
+            g.lineWidth=street.w+.8
+            g.strokeStyle='#b1b1a6';g.stroke()
+          }
+          g.lineWidth=street.w
+          g.strokeStyle=street.type==='stream'?'#53797b':street.type==='road'?'#67686b':
+            ['rail','service','aisle','driveway'].includes(street.type)?'#888887':'#bfb9ac'
+          g.stroke()
+          if(!data.streetPlan&&street.type==='road'&&street.w>=7){
+            g.lineWidth=.27;g.strokeStyle='#d1b688';g.stroke()
+          }
         }
       }
       for(const mark of data.streetPlan?.paint||[]){
@@ -107,7 +119,7 @@ export class Aerial {
         g.strokeStyle=mark.kind==='yellow'?'#dfb04d':mark.kind==='green'?'#458675':'#e9e7da'
         g.stroke()
       }
-      paintPark(g)
+      paintPark(g,!!ground.surfaces?.manifest)
       const rnd=random(152)
       // The flight view uses the same stall pitch and occupied banks as the street.
       const cars=['#8e979c','#34383f','#d5d6d4','#6e3635','#314251']
@@ -122,6 +134,11 @@ export class Aerial {
           if(rnd()<(bank.occupancy??.56)){
             if(bank.parallel)g.rotate(Math.PI/2)
             g.fillStyle='#282a32';g.fillRect(-1.13,-2.01,1.98,4.61)
+            if(stage){
+              g.globalCompositeOperation='destination-out';g.globalAlpha=.37
+              g.fillRect(-1.13,-2.01,1.98,4.61)
+              g.globalCompositeOperation='source-over';g.globalAlpha=1
+            }
             g.fillStyle=cars[Math.floor(rnd()*cars.length)];g.fillRect(-.89,-2.2,1.78,4.4)
             g.fillStyle='#353a40';g.fillRect(-.84,-1.36,1.68,.72);g.fillRect(-.84,.92,1.68,.49)
           }
@@ -140,17 +157,33 @@ export class Aerial {
       g.fillStyle=g.createPattern(grain,'repeat')!
       g.fillRect(cx-w/2,cz-h/2,w,h)
       g.fillStyle='#16243650'
-      for(const b of data.blocks){
-        g.save();g.translate(-b.h*.39,b.h*.23);line(g,b.p,true);g.fill();g.restore()
+      // Opaque land does not need opacity. Retain the painted shadow
+      // transmission there so snow can replace paint without erasing shade.
+      const shade=(rule:CanvasFillRule='nonzero')=>{
+        if(stage){g.globalCompositeOperation='destination-out';g.fill(rule);g.globalCompositeOperation='source-atop'}
+        g.fill(rule)
       }
-      for(const {x,z,r} of shadow){g.beginPath();g.arc(x,z,r,0,2*Math.PI);g.fill()}
+      for(const b of data.blocks){
+        g.save()
+        // Only footprint contact survives a change of solar bearing.
+        if(!lit)g.translate(-b.h*.39,b.h*.23)
+        line(g,b.p,true)
+        if(lit)for(const ring of b.holes??[]){
+          g.moveTo(...ring[0])
+          for(let i=1;i<ring.length;i++)g.lineTo(...ring[i])
+          g.closePath()
+        }
+        shade(lit?'evenodd':'nonzero');g.restore()
+      }
+      for(const {x,z,r} of shadow){g.beginPath();g.arc(x,z,r,0,2*Math.PI);shade()}
+      g.globalCompositeOperation='source-over'
       const points:[number,number][]=[]
       for(let i=0;i<coords.count;i++){
         const x=cx+(uv.getX(i)-.5)*w,z=cz+(.5-uv.getY(i))*h
         points.push([x,z])
       }
       const heights=await ground.sampleView(points)
-      points.forEach(([x,z],i)=>coords.setXYZ(i,x,heights[i],z))
+      points.forEach(([x,z],i)=>coords.setXYZ(i,x,ground.surfaces?.height(x,z)??heights[i],z))
       coords.needsUpdate=true
       geo.computeVertexNormals();geo.computeBoundingSphere()
       map.dispose();map.needsUpdate=true
@@ -185,7 +218,8 @@ export class Aerial {
               blocks.quad([x+dx,y+.12,z+dz],[u+dx,y+.12,v+dz],[u-dx,y+.12,v-dz],[x-dx,y+.12,z-dz],0xcccbc4)
             }
           }
-          blocks.quad([x,b.base-1,z],[u,b.base-1,v],[u,y,v],[x,y,z],b.h<12?0x906e5a:0xb1a797)
+          blocks.quad([x,b.base-1,z],[u,b.base-1,v],[u,y,v],[x,y,z],b.h<12?0x906e5a:0xb1a797,
+            ...flightBay(b,Math.hypot(u-x,v-z)))
         }
       }
     }
@@ -213,17 +247,26 @@ export class Aerial {
       const i=trees.count++
       trees.setMatrixAt(i,matrix.makeRotationY(angle).scale(scale.set(r,h*.38,r)).setPosition(x,ground.at(x,z)+h*.63,z))
       trees.setColorAt(i,new T.Color(tint>.45?0x537540:0x627e46).multiplyScalar(light))
-      shadow.push({x:x-h*.29,z:z+h*.18,r})
+      shadow.push(lit?{x,z,r}:{x:x-h*.29,z:z+h*.18,r})
     }
     skip(data.treeCount??cursor)
     this.sun.position.set(35,55,-24)
     this.scene.background=new T.Color(0x8c997e)
-    this.scene.add(new T.Mesh(geo,new T.MeshLambertMaterial({map})),trees,
-      blocks.mesh(surfaced(false),false),this.sky,this.sun)
+    const land=new T.Mesh(geo,new T.MeshLambertMaterial({map}))
+    const skyline=blocks.mesh(surfaced(false),false)
+    blocks.discardVertices()
+    this.scene.add(land,trees,skyline,this.sky,this.sun)
+    // Share the live coating uniforms, including during a cached flight.
+    if(stage)this.prepareSurface=()=>stage.prepare?.()
+    stage?.track(land.material,'flight')
+    stage?.track(skyline.material,'skyline')
+    stage?.discover(this.scene)
   }
   async fly(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,from:{x:number,y:number,z:number,yaw:number},
     to:Destination,night:number,interior:boolean,draw:()=>void,arrive:()=>Promise<void>,
-    prepareNear:(radius:number)=>void){
+    prepareNear:(radius:number)=>void,illuminate?:(light:T.DirectionalLight)=>void,
+    atmosphere?:(view:Aerial,output:T.WebGLRenderTarget|null)=>boolean,signal?:AbortSignal,
+    captureFlight?:(mix:number,redraw:()=>void,scene:T.Scene)=>void,exposure?:Flight){
     const turn=to.yaw-from.yaw,delta=Math.atan2(Math.sin(turn),Math.cos(turn))
     const distance=Math.hypot(to.x-from.x,to.z-from.z)
     const nearTrip=distance<100&&!interior&&camera.aspect<1.85
@@ -250,16 +293,42 @@ export class Aerial {
       return moving.load(index+1).then(view=>({view}),error=>({error}))
     }
     let ahead:ReturnType<typeof prepare>
-    const compose=(mix:number)=>{
+    const renderSheet=(output:T.WebGLRenderTarget|null)=>{
+      const saved=renderer.getRenderTarget()
+      const restorePlants=borrow(renderer,active.scene)
+      try{
+        if(atmosphere?.(active,output))return
+        renderer.setRenderTarget(output)
+        renderer.render(active.scene,camera)
+      }finally{restorePlants?.();renderer.setRenderTarget(saved)}
+    }
+    let seconds=0
+    const composite=(mix:number)=>{
+      signal?.throwIfAborted()
+      illuminate?.(active.sun)
+      if(mix>0)active.prepareSurface?.()
+      if(exposure){exposure.compose(mix,seconds,draw,renderSheet);return}
       if(mix<=0){draw();return}
-      if(mix>=1){renderer.render(active.scene,camera);return}
-      renderer.setRenderTarget(layer)
-      try{renderer.render(active.scene,camera)}finally{renderer.setRenderTarget(null)}
+      if(mix>=1){renderSheet(null);return}
+      renderSheet(layer)
       draw()
       const clear=renderer.autoClear
       overlay.material.opacity=mix
       renderer.autoClear=false
       try{renderer.render(overlay,screen)}finally{renderer.autoClear=clear}
+    }
+    let previousMix=0
+    const compose=(mix:number)=>{
+      // A slow frame can span the whole altitude interval. Still draw
+      // one registered overlap without changing the route or adding time.
+      if(Math.abs(mix-previousMix)===1&&atmosphere)mix=.5
+      previousMix=mix
+      composite(mix)
+      captureFlight?.(mix,()=>composite(mix),active.scene)
+      // Only the loopback detail adapter installs this observer. Replay the
+      // live ground pass at this exact flight pose, without the painted sheet.
+      const inspect=detailFlights.get(camera)
+      if(inspect)inspect(mix,()=>composite(0),()=>composite(mix))
     }
     const vertical=async(up:boolean,x:number,z:number,yaw:number)=>{
       const position=camera.position.clone(),rotation=camera.quaternion.clone()
@@ -267,11 +336,13 @@ export class Aerial {
       const stops=[position,new T.Vector3(x,position.y+17,z),new T.Vector3(x,position.y+72,z),new T.Vector3(x,height,z)]
       const cycle=[0,1,2]
       for(const i of up?cycle:cycle.reverse()){
-        await animate([460,315,365][i],t=>{
+        await animate([460,315,365][i],(t,dt)=>{
+          seconds+=dt
+          signal?.throwIfAborted()
           const k=up?t:1-t
           camera.position.lerpVectors(stops[i],stops[i+1],k)
           camera.quaternion.slerpQuaternions(rotation,overhead,i?1:k)
-          const blend=nearTrip?0:up&&interior?smooth(.04,.85,i+k):smooth(132,Math.max(160,Math.min(315,410/camera.aspect)),camera.position.y)
+          const blend=nearTrip?0:up&&interior?smooth(.04,.85,i+k):flightBlend(camera.position.y,camera.aspect)
           compose(blend)
           cloud(smooth(112,height,camera.position.y))
         })
@@ -292,7 +363,8 @@ export class Aerial {
       }
       ahead=prepare()
       await vertical(true,from.x,from.z,from.yaw)
-      await animate(1050+Math.min(1100,distance*.64),async t=>{
+      await animate(1050+Math.min(1100,distance*.64),async (t,dt)=>{
+        seconds+=dt
         while(moving&&ahead&&t*moving.count>=index+1){
           const result=await ahead
           ahead=undefined
@@ -303,6 +375,7 @@ export class Aerial {
           active.dispose();active=view;index++
           ahead=prepare()
         }
+        signal?.throwIfAborted()
         camera.position.set(lerp(from.x,to.x,t),height,lerp(from.z,to.z,t))
         camera.rotation.set(-Math.PI/2,from.yaw+delta*t,0,'YXZ')
         compose(nearTrip?0:1)
@@ -310,7 +383,18 @@ export class Aerial {
       })
       // Never let a ground-level frame reach the screen during the hold.
       // Both the minimum pause and the destination preparation must finish.
-      await Promise.all([hold(820),arrive()])
+      signal?.throwIfAborted()
+      const gate=Promise.all([hold(820),arrive()])
+      if(signal){
+        let cancel:()=>void
+        const aborted=new Promise<never>((_,reject)=>{
+          cancel=()=>reject(signal.reason)
+          signal.addEventListener('abort',cancel,{once:true})
+        })
+        try{await Promise.race([gate,aborted])}
+        finally{signal.removeEventListener('abort',cancel!)}
+        signal.throwIfAborted()
+      }else await gate
       const landing=camera.position.clone(),look=camera.quaternion.clone()
       try{
         camera.position.set(to.x,height,to.z)
@@ -333,7 +417,7 @@ export class Aerial {
 // Use world space for fine detail so highlights stay put during rotation.
 function surfaced(foliage:boolean){
   const material=new T.MeshLambertMaterial({vertexColors:true,side:foliage?T.FrontSide:T.DoubleSide})
-  material.onBeforeCompile=shader=>{
+  material.onBeforeCompile=(shader,renderer)=>{
     const varying='varying vec3 aerialPoint;\n'
     shader.vertexShader=varying+shader.vertexShader.replace('#include <project_vertex>',`
       #include <project_vertex>
@@ -353,19 +437,21 @@ function surfaced(foliage:boolean){
         float seam=smoothstep(.0,.24,min(joint.x,joint.y));
         diffuseColor.rgb*=(.91+.09*seam+.17*tone);`}
     `)
+    if(foliage)coat(shader,renderer)
   }
   material.customProgramCacheKey=()=>foliage?'flight-trees':'flight-buildings'
   return material
 }
 const hold=(ms:number)=>new Promise<void>(resolve=>setTimeout(resolve,ms))
-async function animate(ms:number,draw:(t:number)=>void){
+async function animate(ms:number,draw:(t:number,seconds:number)=>void){
   const frame=()=>new Promise<number>(resolve=>requestAnimationFrame(resolve))
   let last=await frame(),elapsed=0
   for(;;){
     const now=await frame()
-    elapsed+=Math.min(65,now-last);last=now
+    const dt=Math.max(0,Math.min(65,now-last,ms-elapsed))
+    elapsed+=dt;last=now
     const t=Math.min(1,elapsed/ms)
-    await draw(smooth(0,1,t))
+    await draw(smooth(0,1,t),dt/1000)
     if(t===1)return
   }
 }

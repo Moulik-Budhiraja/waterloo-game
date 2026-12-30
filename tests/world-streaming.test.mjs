@@ -1,9 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdtempSync,readFileSync,rmSync} from 'node:fs'
+import {cpSync,mkdtempSync,readFileSync,rmSync} from 'node:fs'
 import {join} from 'node:path'
 import {pack} from '../tools/things/world-streaming/pack.mjs'
+import {base,packPages} from '../tools/things/building-classification/pages.mjs'
+import {buildings} from '../src/things/building-classification/index.ts'
 import {LocalGround,Session,grid} from '../src/things/world-streaming/ground.ts'
+import {LocalScene} from '../src/things/world-streaming/local.ts'
 import {select,key,WorldStreaming} from '../src/things/world-streaming/index.ts'
 import {Terrain} from '../src/terrain.ts'
 import {Ground} from '../src/height.ts'
@@ -102,12 +105,33 @@ test('transaction rollback and observer order',async t=>{
   assert.deepEqual(events,['failed']);assert.equal(w.current(),first);assert.equal(live.size,25)
   w.stop();w.stop();assert.equal(live.size,0)
 })
-test('all packed cells, cover nibbles, grade cuts and normals match the original survey',t=>{
+test('all packed cells, cover nibbles, grade cuts and normals match the original survey',async t=>{
   const root=mkdtempSync('../areas-')
   t.after(()=>rmSync(root,{recursive:true,force:true}))
   const result=pack(root)
   const file=n=>readFileSync(join(root,'assets/things/world-streaming',n))
   const bytes=b=>b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)
+  await t.test('the startup chart matches all 64 map sheets without fetching them',async t=>{
+    const h=JSON.parse(file('start.json'))
+    const create=()=>new Session(h.version,bytes(file(h.queries.url)),new LocalScene(JSON.parse(file(h.cast.url))))
+    const packed=create(),legacy=create(),requests=[]
+    t.after(()=>{packed.stop();legacy.stop()})
+    t.mock.method(globalThis,'fetch',async url=>{
+      requests.push(url)
+      return new Response(file(url.split('/').pop()))
+    })
+    const chart=await packed.world.payload(h.chart,new AbortController().signal)
+    const {mapView,...old}=JSON.parse(new TextDecoder().decode(chart))
+    assert.ok(mapView)
+    await packed.chart(chart)
+    assert.equal(requests.length,1)
+    await legacy.chart(bytes(Buffer.from(JSON.stringify(old))))
+    assert.equal(requests.length,129)
+    assert.deepEqual(packed.campus,legacy.campus)
+    assert.deepEqual(packed.mapBlocks,legacy.mapBlocks)
+    assert.deepEqual(packed.fixed,legacy.fixed)
+    assert.equal(packed.local.fixed,packed.fixed)
+  })
   const raw=n=>readFileSync('public/assets/'+n)
   const c=JSON.parse(raw('campus.json'))
   c.assembly=JSON.parse(raw('assembly.json'))
@@ -138,6 +162,26 @@ test('all packed cells, cover nibbles, grade cuts and normals match the original
     for(const attr of ['position','normal'])assert(Buffer.from(left.attributes[attr].array.buffer).equals(Buffer.from(right.attributes[attr].array.buffer)),attr+' '+k)
     left.dispose();right.dispose()
   }
+})
+test('a new world version can load the same surveyed footprints without changing their revision',async t=>{
+  const root=mkdtempSync('../footprints-'),out=join(root,'public')
+  t.after(()=>rmSync(root,{recursive:true,force:true}))
+  cpSync(base,join(root,base),{recursive:true})
+  const page=()=>JSON.parse(readFileSync(join(root,base,'pages/0_0.json'))).payload
+  const before=page(),version=before.version==='a'.repeat(64)?'b'.repeat(64):'a'.repeat(64)
+  const world=new WorldStreaming(version),ctrl=new AbortController()
+  t.after(()=>{ctrl.abort();world.stop()})
+  const {provider}=buildings(world,ctrl.signal)
+  t.mock.method(globalThis,'fetch',async url=>new Response(readFileSync(join(out,url))))
+  const stage=key=>provider.stage({key,version},ctrl.signal,{onCleanup(){}})
+  await assert.rejects(stage('0_0'),/Page mismatch/)
+  packPages(out,version,['0_0','999_999'])
+  assert.deepEqual(page(),{...before,version})
+  const quad=await stage('0_0'),empty=await stage('999_999')
+  try{
+    assert(quad.snapshot().some(row=>row.attributes.legacy===43250626))
+    assert.deepEqual(empty.snapshot(),[])
+  }finally{quad.dispose();empty.dispose()}
 })
 test('late providers stage before transfer and abort on disposal',async t=>{
   t.mock.method(globalThis,'fetch',async url=>{
@@ -197,7 +241,12 @@ test('local rail beds restore the same supports and draw work, then release ever
     physics:Object.assign(Object.create(site.physics),{outdoor:new Bounds()})})
   const original=fixture(),candidate=fixture()
   for(const track of original.tracks)rails(original,track)
-  const walls=s=>[...new Set([...s.physics.outdoor.grid.cells.values()].flat())].map(w=>JSON.stringify(w)).sort()
+  // Walls with no owner or placement are numbered as they load. Nothing saved
+  // refers to that number, so compare everything else about them.
+  const walls=s=>[...new Set([...s.physics.outdoor.grid.cells.values()].flat())].map(({segment,...w})=>{
+    assert(!w.owner&&!w.placement)
+    return JSON.stringify(w)
+  }).sort()
   const work=s=>[...s.cells].map(([k,v])=>[k,v.work.length,!!v.rail]).sort((a,b)=>a[0]-b[0])
   const pages=data.tiles.map(k=>railPage(candidate,k))
   assert.equal(candidate.physics.outdoor.grid.cells.size,0)

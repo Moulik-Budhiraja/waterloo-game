@@ -1,0 +1,11 @@
+{
+ "case": "quest-stolen-bike",
+ "grader": "astra",
+ "letters": {
+  "A": "opus",
+  "B": "astra"
+ },
+ "preferred": "astra",
+ "strength": "clear",
+ "why": "I would hand B to a builder because it tracks who knows about the loss, invalidates stale offers and defines exactly when a payment or return survives a reload. A offers a more vivid tail and richer bargaining, but its scheduled sales and recovery events can conflict with the player's possession of the bike. B still needs a concrete way to learn where to watch the known thief."
+}

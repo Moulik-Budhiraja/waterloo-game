@@ -11,7 +11,8 @@ import {banquet,chapelChair,renChair,unitedChair,vanstoneSeat} from './west-banq
 import {equipment} from "./fitness.ts"
 import {fountainMass} from './drinking-fountain.ts'
 import * as T from 'three'
-import {Batch,BRICK,GLASS,LIGHT,MARKET,PAINT,PLASTER,STACK,SLATS,STEEL,STONE,TERMINAL,UPHOLSTERY,WOOD,clipInstances,tint,type V} from './mesh.ts'
+import {furnitureBatch} from './things/level-of-detail/furnishings.ts'
+import {Batch,BRICK,GLASS,LIGHT,MARKET,PAINT,PLASTER,STACK,SLATS,STEEL,STONE,TERMINAL,UPHOLSTERY,WOOD,tint,type V} from './mesh.ts'
 import {random} from './geo.ts'
 export const ink=0x242c31,ivory=0xe4e1d7,oak=0xc28752,mahogany=0x794526,silver=0xb2b9ba,teal=0x1b6571,amber=0xedb62a,red=0xac3430
 export const pi=Math.PI,half=pi/2
@@ -307,6 +308,12 @@ export function supply(name:string,shape:T.BufferGeometry){
 }
 export class Furnishings {
   entries=new Map<string,T.Matrix4[]>()
+  // A bound model replaces the draw only. Survey and service still read its matrix.
+  private replacements?:WeakSet<T.Matrix4>
+  replaceDraw(matrix:T.Matrix4){
+    this.replacements??=new WeakSet()
+    this.replacements.add(matrix)
+  }
   add(name:string,x:number,y:number,z:number,a=0,scale=1) {
     let row=this.entries.get(name)
     if(!row)this.entries.set(name,row=[])
@@ -316,7 +323,9 @@ export class Furnishings {
     return mat
   }
   populate(g:T.Group,mat:T.Material){
-    for(const [name,instances] of this.entries){
+    for(const [name,row] of this.entries){
+      const instances=this.replacements?row.filter(m=>!this.replacements!.has(m)):row
+      if(!instances.length)continue
       let shape=shapes.get(name)
       if(!shape){
         const b=new Batch()
@@ -328,7 +337,7 @@ export class Furnishings {
       mesh.castShadow=true;mesh.receiveShadow=true
       instances.forEach((m,i)=>mesh.setMatrixAt(i,m))
       mesh.computeBoundingSphere()
-      clipInstances(mesh)
+      furnitureBatch(mesh)
       g.add(mesh)
     }
   }

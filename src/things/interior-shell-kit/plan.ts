@@ -1,3 +1,4 @@
+import type {Wear} from '../material-library/catalog.ts'
 import {ShapeUtils,Vector2} from 'three'
 export type Point=[number,number]
 export type Polygon=Point[]
@@ -55,10 +56,12 @@ export function split(length:number,stock=3657.6){
 }
 type Substrate='plaster'|'drywall'
 type Cover='neutral'|'sage'|'clay'|'paper'
+export type Run='wall'|'back'|'floor'|'ceiling'|'trim'|'door'
 export type Plan={
- city:string,building:string,level:string,room:string,edge:string,neighbour?:string,origin:Vec,yaw:number,
+ wearByRun?:Partial<Record<Run,Wear>>,runIds?:Partial<Record<Run,string>>,
+ revision?:string,city:string,building:string,level:string,room:string,edge:string,neighbour?:string,origin:Vec,yaw:number,
  outline:Polygon,holes:Polygon[],length:number,height:number,plenum:number,use:string,year?:number,seed:number,
- surfaces:('floor'|'wall'|'ceiling')[],openings:{x:number,type:'large'|'compact'|'fold',hand:'left'|'right',swing:'in'|'out',height?:number}[],
+ surfaces:('floor'|'wall'|'ceiling')[],openings:{x:number,type:'large'|'compact'|'fold',hand:'left'|'right',swing:'in'|'out',height?:number,leaf?:'panelled'|'flush'|'bifold',painted?:boolean}[],
  corners?:{front?:Point,back?:Point},wallCuts?:Polygon[],lights?:Polygon[],frame?:string[],support?:number,transition?:Polygon,traffic?:[Point,Point],
  floor:typeof floors[number],ceiling:'rect'|'square'|'smooth'|'popcorn',era:0|1|2|3,crown:boolean,
  substrate:Substrate,back?:Substrate,cover:Cover,backCover?:Cover,wear:'used'|'clean'|'worn'
@@ -78,12 +81,14 @@ export type Trim={id:string,kind:'base'|'crown'|'casing',side:number,start:Point
 export function planShell(input:Plan){
  const p=structuredClone(input)
  JSON.stringify(p,(_,v)=>{if(typeof v==='number'&&!Number.isFinite(v))throw Error('nonfinite part');return v})
- if(![p.city,p.building,p.level,p.room,p.edge,p.use].every(x=>x?.trim())||p.seed!==(p.seed>>>0)||p.origin.length!==3||
-  p.room===p.neighbour||new Set(p.surfaces).size!==p.surfaces.length||!floors.includes(p.floor)||!profiles[p.era])throw Error('identity or assignment')
+ if(![p.city,p.building,p.level,p.room,p.edge,p.use,p.neighbour??p.room].every(x=>x?.trim()&&!x.includes('\0'))||p.seed!==(p.seed>>>0)||p.origin.length!==3||
+  p.room===p.neighbour||!p.surfaces.length||new Set(p.surfaces).size!==p.surfaces.length||!floors.includes(p.floor)||!profiles[p.era])throw Error('identity or assignment')
  if(![p.length,p.height,p.yaw,p.plenum,...p.origin].every(Number.isFinite)||!['rect','square','smooth','popcorn'].includes(p.ceiling)||
   ![p.substrate,p.back??p.substrate].every(k=>['plaster','drywall'].includes(k))||![p.cover,p.backCover??p.cover].every(k=>['neutral','sage','clay','paper'].includes(k))||
   !p.surfaces.every(k=>['wall','ceiling','floor'].includes(k))||!['clean','used','worn'].includes(p.wear))throw Error('finish or dimension')
  for(const pair of [p.corners?.front,p.corners?.back])if(pair&&pair.some(angle=>angle<=0||angle>Math.PI))throw Error('invalid inside corner')
+  if(Object.values(p.wearByRun??{}).some(w=>!['clean','used','worn'].includes(w))||
+  Object.values(p.runIds??{}).some(r=>!r?.trim()||r.includes('\0')))throw Error('invalid surface run')
  const owner=[p.city,p.building,p.level,p.neighbour&&p.neighbour<p.room?p.neighbour:p.room,p.edge].map(encodeURIComponent).join('/')
  const L=p.length*1000,H=p.height*1000,X=-L/2,runs=split(L),courses=split(H,2438.4)
  const outline=convex(valid(mm(p.outline),'outline')),holes=p.holes.flatMap(v=>convex(valid(mm(v),'hole')))
@@ -94,11 +99,14 @@ export function planShell(input:Plan){
  const width=(s:Substrate)=>s==='plaster'?22:12.7
  const near=width(p.substrate),depth=near+89+width(p.back??p.substrate)
  const openings=p.openings.map(o=>{
-  if(!Number.isFinite(o.x)||!['left','right'].includes(o.hand)||!['in','out'].includes(o.swing)||!['large','compact','fold'].includes(o.type))throw Error('opening')
+  if(!p.surfaces.includes('wall')||!Number.isFinite(o.x)||!['left','right'].includes(o.hand)||!['in','out'].includes(o.swing)||!['large','compact','fold'].includes(o.type))throw Error('opening')
   const w=o.type==='compact'?768:o.type==='fold'?812.8:818.8,h=o.height===undefined?(o.type==='compact'?1994.2:2045):1000*o.height
+  const leaf=o.leaf??(o.type==='fold'?'bifold':undefined)
+  if(leaf&&(!['panelled','flush','bifold'].includes(leaf)||(leaf==='bifold')!==(o.type==='fold')||
+    Math.abs(h-(o.type==='compact'?1994.2:2045))>1e-6||!p.surfaces.includes('wall')))throw Error('leaf fit')
   const a=o.x*1000-w/2-19,b=a+w+38,top=h+19
   if(a-X<37.999999||-X-b<37.999999||H-top<37.999999||h<=0)throw Error('framing margin')
-  return {...o,w,h,a,b,top,cut:rect(a,0,b-a,top)}
+  return {...o,leaf,id:'door/'+o.x,w,h,a,b,top,cut:rect(a,0,b-a,top)}
  }).sort((a,b)=>a.a-b.a)
  const cuts=[...openings.map(o=>o.cut),...(p.wallCuts??[]).map(v=>valid(mm(v),'wall cut'))]
  cuts.forEach((v,i)=>{
@@ -138,6 +146,18 @@ export function planShell(input:Plan){
    for(let x=X+406.4;x<-X;x+=406.4)if(x-19>=a&&x+19<=b)frame('short'+x,x-19,top+38,38,H-top-76)
    for(const x of [a,b-19])add('jamb/'+x,wood,rect(x,0,19,h),-depth,0,-600,false,[])
    add('head/'+a,wood,rect(a,h,b-a,19),-depth,0,-600,false,[])
+  }
+  for(const o of openings)if(o.leaf){
+   const fold=o.type==='fold',inward=o.swing==='in'
+   const stop=(id:string,x:number,y:number,w:number,h:number,z:number,d:number,steel=false)=>{
+    const lo=inward?z-d:-depth-z
+    add(o.id+'/'+id,steel?'metal':wood,rect(x,y,w,h),lo,lo+d,steel?-7800:-600,false,[])
+   }
+   const t=fold?40:12,clear=o.h-(fold?25:12)
+   stop('west',o.a+19,0,t,clear,-34.925,fold?12:32)
+   stop('east',o.b-19-t,0,t,clear,-34.925,fold?12:32)
+   if(fold)stop('track',o.a+19,clear,o.w,25,0,40,true)
+   else stop('stop',o.a+19,clear,o.w,12,-34.925,32)
   }
   for(const side of [1,-1]){
    const sub=side===1?p.substrate:p.back??p.substrate,cover=side===1?p.cover:p.backCover??p.cover
@@ -195,7 +215,7 @@ export function planShell(input:Plan){
   }else for(let u=x;u<end-1e-6;u+=406.4)for(let v=y;v<last-1e-6;v+=406.4)
    deck('ceiling/'+u+'/'+v,p.ceiling,rect(u,v,406.4,406.4),H,H+12.7,9,wells)
  }
- const sockets=openings.map(o=>({plate:[o.hand==='left'?o.b+20:o.a-20,1500,0],clear:[o.w,o.h],centre:o.x*1000}))
+ const sockets=openings.map(o=>({id:o.id,hand:o.hand,swing:o.swing,leaf:o.leaf,plate:[o.hand==='left'?o.b+20:o.a-20,1500,o.swing==='in'?0:-depth],clear:[o.w,o.h],centre:o.x*1000}))
  return freeze({p,owner,depth,base,runs,courses,openings,cuts,solids:solids.sort((a,b)=>a.key.localeCompare(b.key)),trim,sockets,stock:'era'+p.era,datum:[x,y]})
 }
 export type Bill=ReturnType<typeof planShell>

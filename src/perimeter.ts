@@ -1,3 +1,4 @@
+import {fixed as boardText} from './things/localized-text-system/screen.ts'
 import {X,Z,P,piRing,piRise,unit,piGarden,deckCentre} from './perimeter-plan.ts'
 import {inTheatre,theatre,theatreCut} from './perimeter-theatre.ts'
 import {CARPET,PLASTER,TILE,STEEL,LIGHT,BOARD,SLATS,WOOD} from './mesh.ts'
@@ -134,7 +135,7 @@ function bistro(r:Room){
   m.box(X(539),.552,Z(154),1.07,1.109,7.498,0x8e623f,WOOD)
   m.box(X(539),1.126,Z(154),1.184,.097,7.619,0x363637,STEEL)
   r.block(...P(539,154),1.161,7.519)
-  r.counter('Black Hole Bistro',...P(529,153),'meal')
+  r.counter(boardText('city.counter.black-hole-bistro'),...P(529,153),'meal')
   r.patron('stand',...P(543.5,153),-half)
   m.frame(X(539),1.18,Z(143),-half,()=>espresso(m))
   r.label('Black Hole Bistro',X(543.3),2.872,Z(155),4.553,.575,-half,0x28292b,0xf1ebdc)

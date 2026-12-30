@@ -1,0 +1,11 @@
+{
+ "case": "vehicle-handling-physics",
+ "grader": "opus",
+ "letters": {
+  "A": "astra",
+  "B": "opus"
+ },
+ "preferred": "opus",
+ "strength": "clear",
+ "why": "B gives a builder labelled rows, expected results and separate checks, and its cars stay catchable on a keyboard while still feeling different from each other. A's equations are careful, but as written most of its cars spin under ordinary steering, and it leaves the player without a handbrake, a way out of a rollover or visible wheel movement. B's faults are small corrections, while A's need new design decisions."
+}

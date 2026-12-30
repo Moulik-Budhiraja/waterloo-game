@@ -1,6 +1,7 @@
 import {clayfield,clayfieldCurbs} from '../src/clayfield.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {ShaderLib,Texture} from 'three'
 import {Graphics} from '../src/graphics.ts'
 import {brickerEntrance,brickerPanels} from '../src/bricker.ts'
 import {curb} from '../src/streets.ts'
@@ -115,8 +116,8 @@ test('33 Bricker gutter joins the Clayfield curb and slopes down on both sides o
 })
 
 test('the Bricker sidewalk uses full concrete panels even at the centre of the drive',()=>{
-  const material=Graphics.prototype.material.call({textures:{},air:{uniforms:{}}},{})
-  const shader={uniforms:{},vertexShader:'',fragmentShader:'#include <color_fragment>'}
+  const material=new Graphics().material(new Texture())
+  const shader={...ShaderLib.lambert,uniforms:{}}
   material.onBeforeCompile(shader)
   assert.ok(shader.fragmentShader.includes(brickerPanels))
   assert.ok(brickerPanels.includes('concreteSlabs(uv+vec2(.65,.9),1.8)'))

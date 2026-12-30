@@ -1,0 +1,108 @@
+{
+  "bench": {
+    "url": "https://transforms.landscapeforms.com/production/images/ideas/site-furniture-projects/University-of-Waterloo-Project/University-of-Waterloo-Project-LF-006.jpg?w=1200&h=630&q=82&auto=format&fit=min&dm=1706725110&s=469620d8b89c63ca5e0631fa12fc335a",
+    "credit": "Landscape Forms, University of Waterloo",
+    "consulted": "2026-12-28",
+    "page": 0,
+    "crop": [
+      0.22,
+      0.39,
+      0.55,
+      0.58
+    ],
+    "sha256": "c3f5845958755abaa89392f548502a01791b8ed1c60d50e23aba21aa8f02dfb6",
+    "references": [
+      "https://www.landscapeforms.com/ideas/univsersity-of-waterloo",
+      "https://landscape-forms.files.svdcdn.com/production/uploads/products/multiplicity-collection/resources/LF_MultipliCITY_Collection_ProductData.pdf",
+      "https://www.archdaily.com/925888/waterloo-arts-quad-outdoor-spaces-bennet-oh"
+    ]
+  },
+  "light": {
+    "url": "https://leotek.com/wp-content/uploads/wpfd/preview_files/GreenCobra-Overview-Brochure%2859bf3958a6ff253e596c3a9bb9ecd1f2%29.pdf#page=3",
+    "credit": "Leotek, GreenCobra Series GCJ product views",
+    "consulted": "2026-12-28",
+    "page": 3,
+    "crop": [
+      0.08,
+      0.086,
+      0.29,
+      0.17
+    ],
+    "sha256": "73704eb934bcafbb33e1954e69475b9d9f4c5b278c93496833f2915f0df920e6",
+    "references": [
+      "https://www.waterloo.ca/planning-and-development/manuals-guidelines-and-standards/engineering-and-landscape-manual/volume-4-transportation/",
+      "https://www.kitchener.ca/media/i3fma4r4/dsd_eng_development_manual_2021.pdf#page=118",
+      "https://leotek.com/wp-content/uploads/wpfd/preview_files/GreenCobra-Overview-Brochure%2859bf3958a6ff253e596c3a9bb9ecd1f2%29.pdf#page=3",
+      "https://leotek.com/product/greencobra-gcj/"
+    ]
+  },
+  "stop": {
+    "url": "https://upload.wikimedia.org/wikipedia/commons/e/e9/StopSignOntario.JPG",
+    "credit": "Raysonho, Ontario, 2014-04-10",
+    "consulted": "2026-12-28",
+    "page": 0,
+    "crop": [
+      0.39,
+      0.11,
+      0.46,
+      0.78
+    ],
+    "sha256": "2114491cf70310c38254be71e6bb95ac08a5f7476d2148bb346b5e68c5c45446",
+    "references": [
+      "https://www.ontario.ca/laws/regulation/900615",
+      "https://commons.wikimedia.org/wiki/File:StopSignOntario.JPG"
+    ]
+  },
+  "bay": {
+    "url": "https://app2.kitchener.ca/AppDocs/OpenData/AMANDADataSets/593486_NEW%20Heritage%20Impact%20Assessment.pdf#page=39",
+    "credit": "MHBC, 23 Roy Street, November 2021",
+    "consulted": "2026-12-28",
+    "page": 39,
+    "crop": [
+      0.535,
+      0.092,
+      0.404,
+      0.237
+    ],
+    "sha256": "53169f57f87b0a2a6e37155d919d9444c3707ac51412bc101a7b75727c27eccc",
+    "references": [
+      "https://app2.kitchener.ca/AppDocs/OpenData/AMANDADataSets/593486_NEW%20Heritage%20Impact%20Assessment.pdf#page=39",
+      "https://www.kitchener.ca/media/5bojvng0/dsd_plan_heritage_plan_civic_centre.pdf#page=68"
+    ]
+  },
+  "sedan": {
+    "url": "https://upload.wikimedia.org/wikipedia/commons/b/b5/2022_Honda_Civic_Touring_in_Lunar_Silver_Metallic%2C_Front_Left%2C_05-10-2022.jpg",
+    "credit": "Elise240SX via Wikimedia Commons, 2022 Honda Civic Touring, 2022-05-10, CC BY-SA 4.0 (resized)",
+    "consulted": "2026-12-28",
+    "page": 0,
+    "crop": [
+      0,
+      0,
+      1,
+      1
+    ],
+    "sha256": "0c4b1af482e666d448bacff0b1ad5507fe0f7d89890072123cf39a639659cf94",
+    "references": [
+      "https://www.honda.ca/-/media/Brands/Honda/Models/CIVIC-SEDAN/2026/PDF/2026-Honda-Civic-Sedan-Specifications---EN_v2.pdf?rev=cb0b006d85c1410fb916fabf9ea46b48#page=3",
+      "https://hondanews.ca/en-CA/photos/photo-5b7389deb1f24db379ec479176038bb8-2026-honda-civic-sedan-sport-touring-hybridjpg",
+      "https://commons.wikimedia.org/wiki/File:2022_Honda_Civic_Touring_in_Lunar_Silver_Metallic,_Front_Left,_05-10-2022.jpg",
+      "https://creativecommons.org/licenses/by-sa/4.0/"
+    ]
+  },
+  "person": {
+    "url": "https://uwaterloo.ca/sustainability/sites/default/files/uploads/documents/environmental-sustainability-report-2025-final.pdf#page=4",
+    "credit": "University of Waterloo, Sustainability Report 2025",
+    "consulted": "2026-12-28",
+    "page": 4,
+    "crop": [
+      0.14,
+      0.54,
+      0.44,
+      0.35
+    ],
+    "sha256": "3636f2eda537179f0ae4f5c7dedcc2501732f7cade8ddd734dd84403da3ab5b9",
+    "references": [
+      "https://uwaterloo.ca/sustainability/sites/default/files/uploads/documents/environmental-sustainability-report-2025-final.pdf#page=4"
+    ]
+  }
+}

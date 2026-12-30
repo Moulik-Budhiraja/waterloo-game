@@ -1,3 +1,6 @@
+import {label as words} from './things/localized-text-system/city.ts'
+import {ref,literal} from './things/localized-text-system/index.ts'
+import {english} from './things/localized-text-system/screen.ts'
 import {rail,pickups} from './ion-day.ts'
 import {crossings,railCrossings,type Track} from './rail-line.ts'
 import {onboardBus,reader13,route13,busAisle} from './terminal-plan.ts'
@@ -8,6 +11,7 @@ type Gate={progress:number,alarm:boolean}
 const a=1.118
 const fmt=(t:number)=>[Math.floor(t/3600),Math.floor(t/60)%60].map(n=>String(n).padStart(2,'0')).join(':')
 export class Shift {
+  network?:{rows:{time:number,id:number}[],id:number,distance:number,open:boolean,admit:boolean}
   now=28760
   serviceDay?:number
   estimated=false
@@ -22,7 +26,7 @@ export class Shift {
       seconds=previousSeconds
     }
     const rollover=this.serviceDay!==day
-    if(rollover&&this.serviceDay!==undefined){
+    if(rollover&&this.serviceDay!==undefined&&!this.network){
       this.passengers.clear();this.full.clear();this.cancelled.clear();this.delays.clear()
       this.previousBus=this.declinedUntil=this.resident.ready=0
       this.holding='';this.emergency=false
@@ -72,6 +76,7 @@ export class Shift {
   declinedUntil=0
   private timetable=pickups.map(([time,id])=>({time,id}))
   service(){
+    if(this.network)return this.network.rows
     if(!this.delays.size&&!this.cancelled.size)return this.timetable
     return pickups.map(([time,id])=>({time:time+(this.delays.get(id)??0),id}))
       .filter(b=>!this.cancelled.has(b.id)).sort((a,b)=>a.time-b.time)
@@ -85,6 +90,10 @@ export class Shift {
     return this.service().find(b=>this.available(b.id)&&b.time>this.now&&b.time>=r.ready)
   }
   boarding(){
+    if(this.network){
+      const n=this.network
+      return n.admit&&this.available(n.id)?n.rows.find(r=>r.id===n.id):undefined
+    }
     const b=this.service().find(b=>b.time>this.now)
     return b&&this.now>=b.time-45&&this.available(b.id)?b:undefined
   }
@@ -139,17 +148,20 @@ export class Shift {
       this.declinedUntil=this.now+3
       return false
     }
+    this.declinedUntil=0
     r.ticket=this.aboard
-    this.city?.record('Route 13 · Transfer with pass')
+    this.city?.record(words('ion.history.route-13-transfer-with-pass'))
     r.stage=5
     return true
   }
-  title(){
-    const r=this.resident,b=this.connection()
-    if(this.now<this.declinedUntil)return fmt(this.now)+' · Pass declined'
-    if(this.holding)return fmt(this.now)+' · Hold · '+this.holding
-    return fmt(this.now)+' · '+(['Fairway · 6004','Exit at Laurier','Conestoga · 6119','Exit at UW',
-      b?(this.previousBus===1262&&this.aboard!==b.id?'Wait outside · ':'13 · Bay 3 · ')+fmt(b.time):'No more 13 trips','13 · The Boardwalk'][r.stage])
+  title(){return english(this.titleText())}
+  titleText(){
+    const r=this.resident,b=this.connection(),time=literal(fmt(this.now))
+    if(this.now<this.declinedUntil)return ref('map.trip.declined',{time})
+    if(this.holding)return ref('map.trip.hold',{time,stop:literal(this.holding)})
+    if(r.stage===4)return b?ref(this.previousBus===1262&&this.aboard!==b.id?'map.trip.wait':'map.trip.bay',{time,next:literal(fmt(b.time))}):ref('map.trip.end',{time})
+    const stage=['map.trip.fairway','map.trip.laurier','map.trip.conestoga','map.trip.uw','map.trip.end','map.trip.boardwalk'] as const
+    return ref(stage[r.stage],{time})
   }
 }
 export class Run {
@@ -255,7 +267,7 @@ export class Run {
     }
     return limit
   }
-  step(dt:number,hold:boolean,p:Person,aboard:boolean){
+  step(dt:number,hold:boolean,p:Person,aboard:boolean,signalLimit=Infinity){
     if(!this.call||!dt)return
     const now=this.shift.now
     if(!this.active){
@@ -277,7 +289,7 @@ export class Run {
     const end=s.next<0?this.track.stations[1-this.side]+this.dir*360:this.track.stations[s.next]
     const length=Math.abs(this.track.stations[1]-this.track.stations[0])
     const cap=this.leg===1?2*length/(85+Math.sqrt(85**2-4*length/a)):10
-    let limit=Math.min(this.limit(),this.obstruction(p,aboard))
+    let limit=Math.min(signalLimit,this.limit(),this.obstruction(p,aboard))
     if(limit<s.speed*s.speed/2-.05&&s.speed>.1){
       this.shift.emergency=true
       s.speed=0

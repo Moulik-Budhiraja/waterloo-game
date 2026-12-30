@@ -1,9 +1,13 @@
+import {stands,flipParts} from './things/grt-bus-fleet/stand.ts'
+import {parts as reachParts} from './things/reach-and-press/fit.ts'
+import {animated} from './things/night-light-rendering/anchors.ts'
+import {travel} from './things/surface-weather-layer/vehicles.ts'
 import * as T from 'three'
 import {local} from './geo.ts'
 import {busway} from './rail-line.ts'
 import {Batch,PAINT,STEEL,type V} from './mesh.ts'
 import {drawCabin,slopingRamp,panels,doorCeiling,passengerArea} from './bus-interior.ts'
-import {coach,layovers,type Layover as Trip} from './terminal-plan.ts'
+import {accessDecks,coach,layovers,type Layover as Trip} from './terminal-plan.ts'
 import type {Graphics} from './graphics.ts'
 import type {CampusProps} from './site.ts'
 const black=0x14181d,ink=0x090d10,rubber=0x242529,steel=0x899196,chrome=0xd1d1ce
@@ -206,6 +210,17 @@ export function buses(site:CampusProps,glass:Batch){
       movingCoach(site,trip)
       continue
     }
+    if(!go){
+      const fallback=new T.Group(),windows=new Batch(),body=new Batch()
+      const points=passengerArea(site,trip,windows)
+      body.frame(x,y,z,angle,()=>bus(body,site.gfx,trip))
+      fallback.add(body.mesh(site.gfx.walls),windows.mesh(new T.MeshPhongMaterial({
+        color:0xa0bdc0,transparent:true,opacity:.399,side:T.DoubleSide,depthWrite:false
+      }),false))
+      site.group.add(fallback)
+      stands(site.coachGroup).set(trip,{fallback,parent:site.group,points,x,y,z})
+      continue
+    }
     passengerArea(site,trip,glass)
     site.add(x,z,m=>m.frame(x,y,z,angle,()=>{
       bus(m,site.gfx,trip)
@@ -221,18 +236,25 @@ export function buses(site:CampusProps,glass:Batch){
 function movingCoach(site:CampusProps,t:Trip){
   const {x,y,z,u,v,angle,span}=t
   const windows=new Batch(),body=new Batch(),group=site.coachGroup
+  animated.set(group,'coach')
+  travel(group,x,y+3.3,z)
+  const bounds=site.physics.coach
+  const existing=new Set([...bounds.grid.cells.values()].flat())
   const points=passengerArea(site,t,windows)
   body.frame(x,y,z,angle,()=>bus(body,site.gfx,t))
-  group.add(body.mesh(site.gfx.walls),windows.mesh(new T.MeshPhongMaterial({
+  const fallback=new T.Group()
+  group.add(fallback)
+  stands(group).set(t,{fallback,parent:group,points,x,y,z})
+  fallback.add(body.mesh(site.gfx.walls),windows.mesh(new T.MeshPhongMaterial({
     color:0xa0bdc0,transparent:true,opacity:.399,side:T.DoubleSide,depthWrite:false
   }),false))
   site.group.add(group)
-  const bounds=site.physics.coach
-  const walls=[...new Set([...bounds.grid.cells.values()].flat())]
+  const walls=[...new Set([...bounds.grid.cells.values()].flat())].filter(w=>!existing.has(w))
+  const owned=new Set(walls)
   const ramps=new Batch()
   ramps.frame(x,y,z,angle,()=>{for(const d of t.doors)slopingRamp(ramps,t,d)})
   const rampMesh=ramps.mesh(site.gfx.walls)
-  group.add(rampMesh)
+  fallback.add(rampMesh)
   const doors=t.doors.map(d=>{
     const leaves=new Batch()
     leaves.frame(x,y,z,angle,()=>{
@@ -245,10 +267,10 @@ function movingCoach(site:CampusProps,t:Trip){
     })
     const obj=leaves.mesh(site.gfx.walls)
     obj.visible=false
-    group.add(obj)
+    fallback.add(obj)
     return {obj,d}
   })
-  let distance=0
+  let distance=0,folds=0,rearShut=false
   site.route13=(shift,p,seat)=>{
     const now=shift.now,service=shift.service()
     let i=service.length
@@ -257,12 +279,30 @@ function movingCoach(site:CampusProps,t:Trip){
     const departure=shift.aboard?service.find(b=>b.id===shift.aboard):last
     const elapsed=departure?now-departure.time:-1
     const next=shift.boarding()
-    const moving=elapsed>=0&&(!next||!!shift.aboard)
-    const seconds=moving?Math.min(10,elapsed):0
-    const d=23*(1-Math.cos(Math.PI*seconds/10))/2
+    const network=shift.network
+    const moving=network?network.distance>0:elapsed>=0&&(!next||!!shift.aboard)
+    let seconds=moving?Math.min(10,elapsed):0
+
     // Let a passenger disembark once the simulated pullout is complete.
-    const shut=moving?seconds<10||!shift.aboard:!next&&!shift.aboard
-    if(distance===d&&t.closed===shut)return
+    let shut=network?!network.open:moving?seconds<10||!shift.aboard:!next&&!shift.aboard
+    const equipment=accessDecks.get(t)
+    if(equipment){
+      const a=equipment.read()
+      if(equipment.site.automatic)equipment.site.manualRear=!network&&moving&&distance>=23&&!!shift.aboard
+      shift.capacity=a.capacity
+      if(equipment.site.automatic&&shut&&a.open&&!a.deploy)equipment.operate('close')
+      // A clock jump can request motion, but never complete a stroke.
+      if(moving&&distance<23&&!a.ready)seconds=10*Math.acos(1-2*distance/23)/Math.PI
+      else if(equipment.site.automatic&&!shut&&!a.open&&!a.blocked)equipment.operate('open')
+      shut=!equipment.passage()
+    }
+    const d=network?network.distance:23*(1-Math.cos(Math.PI*seconds/10))/2
+    const banks=equipment?.banks
+    const mask=(banks?.left.fraction===1?1:0)+(banks?.right.fraction===1?2:0)
+    const rearClosed=shut||!!equipment&&equipment.read().rearDoor!==1
+    if(distance===d&&t.closed===shut&&folds===mask&&rearShut===rearClosed)return
+    rearShut=rearClosed
+    folds=mask
     distance=d
     t.closed=shut
     rampMesh.visible=!shut
@@ -280,16 +320,30 @@ function movingCoach(site:CampusProps,t:Trip){
           if(cell&&index>=0)cell.splice(index,1)
         }
       q.x+=dx;q.y+=dy;q.z+=dz
+      const part=reachParts.get(q)
+      if(part){
+        part.center.add(new T.Vector3(dx,dy,dz))
+        part.face?.setPosition(part.center)
+      }
       site.points.add(q,q.x,q.z,2.35)
     }
     t.x=a;t.y=height;t.z=b;t.u=u-d
     const offset=group.position.set(a-x,height-y,b-z)
-    bounds.grid.cells.clear()
-    for(const w of walls)bounds.line([w.a[0]+offset.x,w.a[1]+offset.z],[w.b[0]+offset.x,w.b[1]+offset.z],
-      w.r,w.base+offset.y,w.top+offset.y,w.camera)
+    for(const [key,cell] of bounds.grid.cells){
+      const keep=cell.filter(w=>!owned.has(w))
+      if(!keep.length)bounds.grid.cells.delete(key)
+      else if(keep.length!==cell.length)bounds.grid.cells.set(key,keep)
+    }
+    owned.clear()
+    for(const w of walls){
+      const bank=flipParts.get(w)
+      if(bank&&banks?.[bank].fraction===1)continue
+      owned.add(bounds.line([w.a[0]+offset.x,w.a[1]+offset.z],[w.b[0]+offset.x,w.b[1]+offset.z],
+        w.r,w.base+offset.y,w.top+offset.y,w.camera))
+    }
     for(const {obj,d} of doors){
-      obj.visible=shut
-      if(shut)bounds.line(local(a,b,angle,d-span/2,1.274),local(a,b,angle,d+span/2,1.274),.04,height,height+2.3)
+      obj.visible=d<0?rearShut:shut
+      if(obj.visible)owned.add(bounds.line(local(a,b,angle,d-span/2,1.274),local(a,b,angle,d+span/2,1.274),.04,height,height+2.3))
     }
   }
 }

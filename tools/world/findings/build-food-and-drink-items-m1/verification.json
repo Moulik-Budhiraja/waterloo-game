@@ -1,0 +1,310 @@
+{
+  "spec": "design/specs/food-and-drink-items.md",
+  "milestone": 1,
+  "checked": "2026-12-20",
+  "catalogue": {
+    "date": "2026-12-13T05:11:09Z",
+    "venues": 211,
+    "levels": 346,
+    "indoor": 343,
+    "outdoor": 3,
+    "products": 12,
+    "buildings": 137,
+    "edible": 107,
+    "profiles": 52
+  },
+  "sources": [
+    {
+      "url": "https://www.anchorpackaging.com/wp-content/uploads/2024/02/AnchorBrochure_SafePinchJAN24.pdf#page=3",
+      "date": "2024-01",
+      "compared": "The hinged and domed packs measure 14.6 × 12 × 6.6 and 18.5 × 17.5 × 7.4 cm. Multiply by ten and move height to Y. The hollow walls, break points, contents and lid pivots are inferred."
+    },
+    {
+      "url": "https://lazeezshawarma.com/menu?category=half-half",
+      "date": "undated",
+      "access": "2026-12-20",
+      "compared": "Regular split chicken over rice and fries with garlic. Menu CAD 13.95, in-game half CAD 13.00. The model keeps the split and uses two raised sauce stripes. CityState retains the in-game price."
+    },
+    {
+      "url": "https://wusa.ca/services/food-retail/",
+      "updated": "2026-12-07",
+      "access": "2026-12-20",
+      "compared": "The pictured drink has a pink straw and round mark. The game uses a wide blue straw, printed sleeve and visible pearls. Sandwich fillings project in distinct layers. No brand artwork was copied."
+    }
+  ],
+  "blender": {
+    "version": "Blender 5.3.1",
+    "passes": 2,
+    "files": 300,
+    "bytes": 7788616,
+    "maxTriangles": [
+      764,
+      156,
+      60
+    ],
+    "enabled": [
+      0
+    ],
+    "reference": "Campus bench and student for calibration only. No approved campus-bench entry."
+  },
+  "case1": {
+    "start": {
+      "x": 266.8879243443722,
+      "y": 7.755,
+      "z": -260.0694897034804,
+      "yaw": -1.0707963267948988,
+      "pitch": 0.12,
+      "blocked": false,
+      "wet": false,
+      "minute": 780,
+      "sky": "Clear",
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)"
+    },
+    "families": 25,
+    "recipes": 100,
+    "poses": 300,
+    "frames": 1216,
+    "maxFullAxisErrorMM": 0.2600005269050598,
+    "maxBaseErrorMM": 0,
+    "maxPositionMM": 0.0123,
+    "maxAngleRad": 0.0002384348,
+    "M4SignedGapMM": [
+      -1.2554,
+      3.8819
+    ],
+    "maxNearestVisibleTriangleMM": 4.747,
+    "handsSampled": 312,
+    "minPrintRegions": 1,
+    "maxPrintRegions": 1,
+    "pearls": [
+      27,
+      18,
+      0
+    ],
+    "coolerLocalM": [
+      5.118,
+      0.95,
+      7.911
+    ],
+    "shelf": [
+      {
+        "time": 1,
+        "left": 3,
+        "grams": 530,
+        "liquidHeightMM": 163.49254942339024
+      },
+      {
+        "time": 3,
+        "left": 2,
+        "grams": 363,
+        "liquidHeightMM": 110.2220379159779
+      },
+      {
+        "time": 5,
+        "left": 0,
+        "grams": 30,
+        "liquidHeightMM": 4
+      }
+    ],
+    "socketMM": {
+      "accepted": 1,
+      "rejected": 1.1
+    },
+    "extra": {
+      "case": "Blocked left hand, then same unit after removing the obstruction",
+      "recovered": "bottle-2",
+      "gapMM": 1.4483
+    }
+  },
+  "case2": [
+    {
+      "state": "first timeout",
+      "time": 9,
+      "room": 39606058,
+      "draws": 0,
+      "targets": 0,
+      "events": ["1s g1 loading", "9s g1 retry timeout"]
+    },
+    {
+      "state": "stall",
+      "time": 19,
+      "room": 39606058,
+      "draws": 0,
+      "targets": 0,
+      "events": ["1s g1 loading", "9s g1 retry timeout", "11s g1 loading", "19s g1 unavailable timeout"]
+    },
+    {
+      "state": "restored",
+      "time": 20,
+      "room": 39606058,
+      "draws": 1,
+      "targets": 1,
+      "events": ["1s g1 loading", "9s g1 retry timeout", "11s g1 loading", "19s g1 unavailable timeout", "20s g2 loading", "20s g2 ready", "20s g1 stale", "20s g1 stale"]
+    },
+    {
+      "state": "released",
+      "time": 0,
+      "room": 39606058,
+      "draws": 0,
+      "targets": 0,
+      "events": ["1s g1 loading", "9s g1 retry timeout", "11s g1 loading", "19s g1 unavailable timeout", "20s g2 loading", "20s g2 ready", "20s g1 stale", "20s g1 stale", "20s g2 released"]
+    },
+    {
+      "state": "print",
+      "time": 3,
+      "room": 39606058,
+      "draws": 0,
+      "targets": 0,
+      "events": ["1s g1 loading", "1s g1 retry Error: print", "3s g1 loading", "3s g1 unavailable Error: print"]
+    },
+    {
+      "state": "restored",
+      "time": 20,
+      "room": 39606058,
+      "draws": 1,
+      "targets": 1,
+      "events": ["1s g1 loading", "1s g1 retry Error: print", "3s g1 loading", "3s g1 unavailable Error: print", "20s g2 loading", "20s g2 ready"]
+    },
+    {
+      "state": "released",
+      "time": 0,
+      "room": 39606058,
+      "draws": 0,
+      "targets": 0,
+      "events": ["1s g1 loading", "1s g1 retry Error: print", "3s g1 loading", "3s g1 unavailable Error: print", "20s g2 loading", "20s g2 ready", "20s g2 released"]
+    },
+    {
+      "state": "shape",
+      "time": 3,
+      "room": 39606058,
+      "draws": 0,
+      "targets": 0,
+      "events": ["1s g1 loading", "1s g1 retry Error: Invalid collision", "3s g1 loading", "3s g1 unavailable Error: Invalid collision"]
+    },
+    {
+      "state": "restored",
+      "time": 20,
+      "room": 39606058,
+      "draws": 1,
+      "targets": 1,
+      "events": ["1s g1 loading", "1s g1 retry Error: Invalid collision", "3s g1 loading", "3s g1 unavailable Error: Invalid collision", "20s g2 loading", "20s g2 ready"]
+    },
+    {
+      "state": "released",
+      "time": 0,
+      "room": 39606058,
+      "draws": 0,
+      "targets": 0,
+      "events": ["1s g1 loading", "1s g1 retry Error: Invalid collision", "3s g1 loading", "3s g1 unavailable Error: Invalid collision", "20s g2 loading", "20s g2 ready", "20s g2 released"]
+    }
+  ],
+  "legacy": {
+    "scope": "Populated pre-adoption probe. Existing live order code only.",
+    "runs": [
+      {
+        "start": "B",
+        "actions": [
+          {
+            "room": 39606058,
+            "cash": 45
+          },
+          {
+            "room": 39606058,
+            "cash": 43,
+            "left": 3,
+            "slot": "right",
+            "notice": "Bought drink  −$2 · $43 left"
+          },
+          {
+            "room": 39606058,
+            "cash": 43,
+            "left": 3,
+            "slot": "right",
+            "notice": "Bought drink  −$2 · $43 left"
+          },
+          {
+            "room": 39606058,
+            "cash": 43,
+            "left": 3,
+            "slot": "right",
+            "notice": "Bought drink  −$2 · $43 left"
+          },
+          {
+            "room": 39606058,
+            "cash": 43,
+            "left": 2,
+            "slot": "right",
+            "notice": "Bought drink  −$2 · $43 left"
+          },
+          {
+            "room": 225058918,
+            "cash": 43,
+            "left": 2,
+            "slot": "main",
+            "notice": "Bought drink  −$2 · $43 left"
+          },
+          {
+            "cash": 43,
+            "left": 2,
+            "slot": "main"
+          }
+        ]
+      },
+      {
+        "start": "C",
+        "actions": [
+          {
+            "room": 555850424,
+            "cash": 45
+          },
+          {
+            "room": 555850424,
+            "cash": 43,
+            "left": 3,
+            "slot": "right",
+            "notice": "Bought drink  −$2 · $43 left"
+          },
+          {
+            "room": 555850424,
+            "cash": 43,
+            "left": 3,
+            "slot": "right",
+            "notice": "Bought drink  −$2 · $43 left"
+          },
+          {
+            "room": 555850424,
+            "cash": 43,
+            "left": 3,
+            "slot": "right",
+            "notice": "Bought drink  −$2 · $43 left"
+          },
+          {
+            "cash": 43,
+            "left": 3,
+            "slot": "main",
+            "notice": "Bought drink  −$2 · $43 left"
+          },
+          {
+            "cash": 43,
+            "left": 3,
+            "slot": "main"
+          },
+          {
+            "room": 555850424,
+            "cash": 43,
+            "left": 3,
+            "slot": "main"
+          },
+          {
+            "room": 555850424,
+            "cash": 43,
+            "left": 3,
+            "slot": "main",
+            "notice": "Your bag is full. Open your phone."
+          }
+        ]
+      }
+    ]
+  },
+  "scope": "Real game, room, avatar and materials. A private Inventory and M4 Grips bind the poses. Clear and obstructed sweeps, stalls and failures are injected. Skin checks use signed M4 proxies and nearest visible faces at sampled poses, not continuous simulation. The Lab has no live custody or sale authority."
+}

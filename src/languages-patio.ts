@@ -161,3 +161,6 @@ export function patioSite(site:CampusProps){
   const [x,z]=mlPoint(-36,22.6)
   site.add(x,z,m=>patioWall(m))
 }
+
+// Survey inputs used by the ground compiler.
+export const groundSurvey={worn}

@@ -22,6 +22,7 @@ export async function forecast(page,touch,capture,live=false){
             if(!n.hidden)errors.push('Unexpected live attribution')
             continue
           }
+          if(q==='#source'&&n.hidden)continue
           const b=n.getBoundingClientRect(),at=document.elementFromPoint(b.x+b.width*.5,b.y+b.height*.5)
           if(b.top<0||b.bottom>innerHeight||b.left<0||b.right>innerWidth||!b.width||!n.contains(at))errors.push(q+' at '+Math.round(b.x)+','+Math.round(b.y))
         }
@@ -35,7 +36,10 @@ export async function forecast(page,touch,capture,live=false){
   await tap('#dusk')
   assert.equal(await page.locator('#autoClock').textContent(),'Use live time')
   await tap('#skies button:text-is("Rain")')
-  assert.equal(await page.locator('#autoWeather').textContent(),'Use live weather')
+  const automatic=page.locator('#autoWeather')
+  const bound=live?await automatic.textContent()==='Use game weather':await page.evaluate(()=>!!walk.waterloo.value.simulated)
+  assert.equal(await automatic.textContent(),bound?'Use game weather':'Use live weather')
+  assert.equal(await automatic.getAttribute('aria-pressed'),'false')
   await tap('#returnMap')
   await page.waitForSelector('#chart button')
   assert.ok(await page.evaluate(()=>document.getElementById('full').width>0))
@@ -66,6 +70,12 @@ export async function forecast(page,touch,capture,live=false){
   await tap('#autoClock')
   assert.equal(await page.locator('#autoClock').textContent(),'Live')
   await tap('#autoWeather')
+  if(bound){
+    assert.equal(await automatic.textContent(),'Game weather')
+    assert.equal(await automatic.getAttribute('aria-pressed'),'true')
+    assert.equal(await page.getByRole('button',{name:'Game weather',exact:true}).count(),1)
+    assert.equal(await page.locator('#source').isVisible(),false)
+  }
   assert.ok(await page.evaluate(()=>Object.keys(JSON.parse(localStorage.getItem('waterloo.atmosphere.v1'))).length===0))
   await tap('#resume')
   await page.waitForSelector('#overlay',{state:'hidden'})

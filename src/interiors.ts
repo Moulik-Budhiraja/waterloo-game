@@ -1,3 +1,6 @@
+import {bindCounters} from './things/checkout-counters-and-tills/view.ts'
+import {counters} from './things/reach-and-press/surfaces.ts'
+import {localLabel,roomCaption} from './things/campus-building-registry/presentation.ts'
 import {barricade,kitchenFire} from './repairs.ts'
 import {clinicPublic} from './eye-clinic-plan.ts'
 import {ecThree} from './ec-three-plan.ts'
@@ -67,6 +70,12 @@ import {instituteRoom} from './perimeter.ts'
 import {enterprise} from './eng-enterprise.ts'
 export function buildInterior(r:Room){return buildNow(floorPlan(r))}
 function* floorPlan(r:Room){
+  const result=yield* buildRooms(r)
+  bindCounters(r)
+  counters(r)
+  return result
+}
+function* buildRooms(r:Room){
   if(ecThree(r.l.b))return ecThreeRoom(r)
   if(r.l.b.ref==='EC5'&&r.plan.data.assembly?.['EC5-1'])return enterprise(r)
   if(r.l.b.ref==='PI')return instituteRoom(r)
@@ -119,11 +128,13 @@ export class Interiors {
   glass=new T.MeshPhongMaterial({color:0x92afb8,transparent:true,opacity:.206,specular:0xf4efe5,shininess:80,side:T.DoubleSide,depthWrite:false})
   repair?:()=>Room['repair']
   fitted?:()=>boolean
+  readonly rendered=new Set<(room:Room)=>void>()
   live=new Map<Layout,Room>()
   active?:Room
   detailRooms=new Set<Layout>()
   private openings=new Set<Layout>()
   private assembling?:{l:Layout,levels:number[],built:Room[],work?:Generator<void,Room>}
+  private recentViews=new WeakMap<Room,{until:number,x:number,z:number}>()
   nextScan=0
   blank=new Bounds()
   phys:Physics;gfx:Graphics
@@ -140,9 +151,9 @@ export class Interiors {
     const r=new Room(l,this.phys.plan,this.gfx,level)
     if(l.b.id===2100280112){r.repair=this.repair?.();r.fitted=!!this.fitted?.()}
     yield* floorPlan(r)
+    const builder=r.m
     r.render(this.glass)
-    if(r.repair==='alarm'||r.repair==='fire')kitchenFire(r)
-    if(r.repair&&['secured','offer','contractor'].includes(r.repair))barricade(r)
+    if(r.m!==builder)builder.discardVertices()
     return r
   }
   // Keep the stack off the scene until every floor is ready. A doorway,
@@ -190,6 +201,9 @@ export class Interiors {
     const make=(floor:number)=>{
       const r=prepared?.built.find(q=>q.level===floor)??buildNow(this.floor(l,floor))
       this.group.add(r.group)
+      for(const onRender of this.rendered)onRender(r)
+      if(r.repair==='alarm'||r.repair==='fire')kitchenFire(r)
+      if(r.repair&&['secured','offer','contractor'].includes(r.repair))barricade(r)
       return r
     }
     const r=make(level)
@@ -447,9 +461,33 @@ export class Interiors {
         const from=path.ends.find(e=>e.owner===this.active?.l&&e.level===this.active?.level)
         return from&&Math.hypot(from.x-x,from.z-z)<9&&path.ends.some(e=>e.owner===l&&e.level===r.level)
       })
+      // A turn in the plaza can hide fourteen window views, including the
+      // opening into Pearl Sullivan. Allow one turn to look back before
+      // rebuilding a distant room. Visibility and entrance ranges stay put.
+      const outside=!snap&&!this.active&&!this.phys.passage
+      if(!outside)this.recentViews=new WeakMap()
+      let retained=0
       for(const [l,r] of this.live){
-        if(this.openings.has(l)||this.detailRooms.has(l)||r===this.active||r===this.active?.joined||adjacent(l,r))continue
-        if((!r.ground&&!r.layers)||!nearby.has(l)||range(l)>reach(l)+reserve(l))this.unload(r)
+        if(this.openings.has(l))continue
+        if(this.detailRooms.has(l)){
+          const throughGlass=l.b.shop&&r.ground&&!r.layers||l.b.ref==='PSE'&&r.level===1
+          if(outside&&throughGlass&&!r.joined)this.recentViews.set(r,{until:p.elapsed+3.25,x,z})
+          continue
+        }
+        if(r===this.active||r===this.active?.joined||adjacent(l,r))continue
+        const d=range(l),far=d>reach(l)+reserve(l)
+        if((!r.ground&&!r.layers)||!nearby.has(l)||far){
+          const view=this.recentViews.get(r)
+          // The Quad overlooks Pearl Sullivan's atrium hundreds of metres
+          // from its nearest door. Its surveyed opening can still bring the
+          // same floor back into view on the next turn.
+          if(far&&view&&!r.joined&&retained<14&&(d<137||l.b.ref==='PSE'&&r.level===1)&&
+            p.elapsed<view.until&&(view.x-x)**2+(view.z-z)**2<16){
+            retained++
+            continue
+          }
+          this.unload(r)
+        }
       }
       // On arrival, fill the retention band behind the loading
       // screen. The first few strides then need no synchronous stack builds.
@@ -469,12 +507,14 @@ export class Interiors {
     }
     if(this.active)this.active.setVisible(true)
   }
-  title(p:Walker) {
+  title(p:Walker,describe?:(name:string,level:number)=>void) {
     if(this.phys.passage)return this.phys.passage.line.name
     const room=this.active
     if(!room)return
     const b=room.l.b
     const zone=room.at(p.x,p.z)
-    return zone||b.shop||(b.name||'Waterloo')+(room.ground?'':' · '+(room.level>0?'Floor '+room.level:'Lower level'))
+    const name=localLabel(this.phys.plan,b)?.short??b.name??'Waterloo'
+    if(!zone&&!b.shop&&!room.ground)describe?.(name,room.level)
+    return (zone&&roomCaption(b,zone))||b.shop||name+(room.ground?'':' · '+(room.level>0?'Floor '+room.level:'Lower level'))
   }
 }

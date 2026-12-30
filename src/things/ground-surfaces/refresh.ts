@@ -14,7 +14,7 @@ export function stageGround(index:Surfaces,t:Terrain,revision:number,parts:Chang
   ids.add(tag)
  }
  const next=new (index.constructor as typeof Surfaces)()
- next.ring=index.ring;next.base=index.base;next.overrides=new Map(index.overrides)
+ next.pages=index.pages;next.ring=index.ring;next.base=index.base;next.overrides=new Map(index.overrides)
  const required=new Set<string>()
  for(const part of parts){
   if(part.blend===undefined)next.overrides.delete(part.id)
@@ -52,7 +52,7 @@ export function stageGround(index:Surfaces,t:Terrain,revision:number,parts:Chang
   for(const [key,{mesh,g}] of entries){
    const faces=next.tiles.get(key)!
    mesh.geometry=g;index.tiles.set(key,faces)
-   g.addEventListener('dispose',()=>{if(index.tiles.get(key)===faces)index.tiles.delete(key)})
+   faces.retireWithGeometry(index.tiles,key)
   }
   index.overrides=next.overrides
   index.revision++

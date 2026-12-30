@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import * as T from 'three'
 import {Batch,STEEL,PAINT,WOOD,LIGHT,SLATS,STONE} from './mesh.ts'
 import {ink,ivory,pi,half,silver,oak} from './furniture.ts'
@@ -105,7 +106,7 @@ function truingStand(r:Room,x:number,z:number){
   r.group.add(hub)
   let speed=0
   const [u,v]=r.world(x,z+.362)
-  r.activity.interact(u,r.y,v,'Spin the wheel',note=>{
+  r.activity.interact(u,r.y,v,words('project-shop.action.spin-the-wheel'),note=>{
     speed=Math.min(15,speed+9.438)
     for(let j=0;j<9;j++)note(1016-34*j,.009,.017,.023*j+.0025*j*j)
   },1.813,'push',r.yaw)

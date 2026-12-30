@@ -1,3 +1,8 @@
+import {rigidContents,roomShell} from './things/level-of-detail/occlusion.ts'
+import {support} from './things/restaurant-seating/groups.ts'
+import {callButtons} from './things/reach-and-press/surfaces.ts'
+import {buildings} from './things/night-light-rendering/anchors.ts'
+import {threshold,record as recordSign,separate as separateSigns} from './things/room-plates/inventory.ts'
 import {clinicPublic,clinicInside,clinicCeiling} from './eye-clinic-plan.ts'
 import {optometry,optWalkPlate,optSection} from './optometry-plan.ts'
 import {environment,envWalkPlate,envSection} from './environment-plan.ts'
@@ -46,13 +51,13 @@ function cutsFootprint(ring:Ring,p:Pt,yaw:number,f:number,t:number){
   }
   return false
 }
-import {Envelope,type Pane} from './things/audio-system/panes.ts'
+import {Envelope,type Drawn} from './things/audio-system/panes.ts'
 export class Room {
   l:Layout;gfx:Graphics;plan:Plan
   repair?:import('./repairs.ts').Phase|'alarm'
   fitted=false
-  panes:Pane[]=[]
-  m:Batch=new Envelope(this.panes)
+  panes:Drawn[]=[]
+  m:Batch
   glass:Batch=new Envelope(this.panes,true)
   items=new Furnishings()
   group=new T.Group()
@@ -105,7 +110,7 @@ export class Room {
   // Surface registration also lets the survey check the view from actual seats.
   screens:{x:number,z:number,y:number,a:number,w:number,h:number,owner?:string}[]=[]
   chairOwners=new WeakMap<T.Matrix4,string>()
-  counter(label:string,x:number,z:number,product:Product|'refill',y=0){
+  counter(label:Parameters<Activity['serve']>[3],x:number,z:number,product:Product|'refill',y=0){
     const p=this.world(x,z)
     return this.activity.serve(p[0],this.y+y,p[1],label,product)
   }
@@ -170,7 +175,9 @@ export class Room {
   seat(x:number,z:number,a=0,y=0){
     if(this.rowSeats){this.rowSeats.push({x,z,a,y});return}
     const p=this.world(x,z)
-    return this.activity.seat(p[0],this.y+y,p[1],a+this.yaw)
+    const point=this.activity.seat(p[0],this.y+y,p[1],a+this.yaw)
+    support(this,{point})
+    return point
   }
   patrons:Decor[]=[]
   stairs:Flight[]=[]
@@ -178,6 +185,7 @@ export class Room {
   constructor(l:Layout,plan:Plan,gfx:Graphics,floor=entranceLevel(l)) {
     this.l=l;this.plan=plan;this.gfx=gfx;this.level=floor
     const b=l.b,ref=b.ref
+    this.m=new Envelope(this.panes,false,true)
     this.ground=floor===entranceLevel(l)
     this.origin=l.origin
     this.y=stopHeight(l,floor)+b.base+.025
@@ -280,17 +288,22 @@ export class Room {
   }
   render(glass:T.Material){
     const {m,group}=this
+    buildings.set(group,this.l.b.id)
     group.position.set(this.origin[0],this.y,this.origin[1]);group.rotation.y=this.yaw
     const light=this.gfx.lights.acquire(this)
     const material=this.gfx.material(undefined,light)
+    this.gfx.surfaceStage?.interior(material,'room/'+this.l.b.id+'/'+this.level)
     this.ready=light.ready
     this.release=()=>{material.dispose();light.release()}
+    separateSigns(this,material)
     if(m.indices.length){
       const mesh=m.mesh(material,true)
+      roomShell(mesh)
       this.body=mesh.geometry;group.add(mesh)
     }
     if(this.glass.indices.length){
       const windows=this.glass.mesh(glass,false)
+      rigidContents(windows)
       this.glazing=windows.geometry;group.add(windows)
     }
     this.items.populate(group,material)
@@ -337,22 +350,28 @@ export class Room {
       this.rowSeats.push({x,z,a,y,visitor:type})
       return
     }
-    this.patrons.push({type,p:this.world(x,z),a:this.yaw+a,base:this.y+y})
+    const p=this.world(x,z)
+    this.patrons.push({type,p,a:this.yaw+a,base:this.y+y})
+    support(this,{x:p[0],y:this.y+y,z:p[1],angle:this.yaw+a})
   }
   plate(name:string,x:number,y:number,z:number,a=0,bg=ink,fg=ivory){
+    const sign=recordSign(this,'plate',name,x,y,z,a,bg,fg)
     const w=Math.min(.325,.114+name.length*.017),h=.122
     this.m.frame(x,y,z,a,()=>{
       this.m.box(0,0,.007,w,h,.014,0x45484a)
       this.m.box(0,0,.016,w-.008,h-.008,.005,bg)
       this.gfx.poster.sign(this.m,name,0,0,.019,w-.028,.069,0,bg,fg,'plain','')
     })
+    sign.end=this.m.indices.length
   }
   label(name:string,x:number,y:number,z:number,w:number,h:number,a=0,bg=ink,fg=ivory,type='plain',sub='') {
+    const sign=recordSign(this,'label',name,x,y,z,a,bg,fg,w)
     if(type==='plain'&&w>.41&&/^(?:[A-Z][A-Z0-9]{0,5} )?\d{3,5}[A-Z]?$/i.test(name)){
       this.plate(name,x,y,z,a,bg,fg)
       return
     }
     this.gfx.poster.sign(this.m,name,x,y,z,w,h,a,bg,fg,type,sub)
+    sign.end=this.m.indices.length
   }
   plant(x:number,z:number,tall=true,s=1){
     this.prop(tall?'green':'pot',x,z,this.rnd()*pi,0,s)
@@ -425,7 +444,9 @@ export class Room {
         m.box(door,(height+2.39)/2,0,wide,height-2.39,.145,c,PLASTER)
         m.box(door,2.396,0,wide+.09,.109,.164,ink)
         for(const j of [-1,1])m.box(door+j*wide/2,1.18,0,.065,2.36,.191,ink)
+        threshold(this,'divider',door,0,0,0,wide,caption)
         if(caption){
+          recordSign(this,'divider',caption,door,0,0,0)
           const side=door<=0?1:-1
           if(!window&&w/2+Math.abs(door)>1.24)this.plate(caption,door+side*1.013,1.513,.07)
           else this.plate(caption,door,2.525,.073)
@@ -457,6 +478,7 @@ export class Room {
         // The stone face is at -.005. Run the back into it so the sign is fixed.
         m.box(u,2.585,.0545,.53,.224,.139,ink)
         this.label(this.l.b.ref==='STC'&&this.level<1?this.level<0?'B':'MB':String(this.level).padStart(2,'0'),u,2.58,.136,.311,.209,0,0x091711,0xffbb52)
+        callButtons(this,elevator,x,z,a,button,.067,[1.089,1.186],.062,.06)
         m.box(button,1.141,.028,.163,.46,.065,ink)
         m.face(button,1.186,.067,.062,.06,0xedbc41,LIGHT)
         m.face(button,1.089,.067,.062,.06,ivory,LIGHT)

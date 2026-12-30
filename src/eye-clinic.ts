@@ -1,3 +1,5 @@
+import {install,roomMount} from './things/door-handling/mounts.ts'
+import {Leaf} from './things/door-handling/hinge.ts'
 import * as T from 'three'
 import {Batch,CARPET,GLASS,LIGHT,PAINT,PLASTER,STEEL,WOOD,type V} from './mesh.ts'
 import {clinicDoor as d,clinicShop as shop,clinicCeiling as H,lobbyX as X,lobbyZ as Z,lobbySouth as S} from './eye-clinic-plan.ts'
@@ -151,8 +153,17 @@ function vestibule(r:Room){
     r.cleanup.push(()=>{door.geometry.dispose();window.geometry.dispose()})
     return door
   })
+  const mount=roomMount(r,x,z,0,0,2,2.126,'clinic','manual',(l,i)=>{
+    const angle=l.yaw()-r.yaw
+    leaves[i].rotation.y=angle
+    leaves[i].position.set(x-l.sign*(1-.5*Math.cos(angle)),0,z-.5*Math.sin(l.arc*l.q))
+  })
+  mount.pane=i=>leaves[i].children[0]
+  for(const s of [1,-1])install(mount,new Leaf(mount.at,s),1,1.562,.076,
+    ()=>({reach:.848,stand:.064,height:1.081,span:.366,radius:.018}))
   let t=0
   r.activity.animate((dt,p)=>{
+    if(mount.live)return
     const [u,v]=r.toRoom([p.x,p.z])
     const inside=Math.abs(u-x)<1.516&&Math.abs(v-z)<1.394
     t=Math.min(1,Math.max(inside?1:0,t+dt*(Math.hypot(u-x,v-z)<3.49?3.37:-1.643)))

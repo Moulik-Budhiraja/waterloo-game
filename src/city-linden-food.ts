@@ -1,3 +1,6 @@
+import {fixed as boardText} from './things/localized-text-system/screen.ts'
+import {type Reference as BoardField} from './things/localized-text-system/index.ts'
+import {label as words} from './things/localized-text-system/city.ts'
 import {BOARD,GLASS,LIGHT,PAINT,PANEL,SLATS,STEEL,STONE,TILE,WOOD,type Batch} from './mesh.ts'
 import {half,pi,ivory,silver} from './furniture.ts'
 import {white,black} from './shoproom.ts'
@@ -13,12 +16,12 @@ import type {Room} from './room.ts'
 
 const lime=0xb7be3e,olive=0x98a535,charcoal=0x272623,orange=0xe46427,cream=0xffefd6
 const brands={
-  1:['Song’s Lamian',0x432c21,cream,'Get hand-pulled noodles','bowl'],
-  2:['嘿 · 鐵板堂',0xca5518,white,'Order teppan beef rice','meal'],
-  5:['Lily Turkish Cuisine',0xead9b9,0x69281b,'Order a gyro wrap','meal'],
-  6:['YANG YUM',0x282224,white,'Get a Yang Yum box','meal'],
-  7:['Foodie Fruitie',charcoal,cream,'Order a salmon roll','meal']
-} satisfies Record<number,[string,number,number,string,Product]>
+  1:['Song’s Lamian',0x432c21,cream,boardText('city.counter.get-hand-pulled-noodles'),'bowl'],
+  2:['嘿 · 鐵板堂',0xca5518,white,boardText('city.counter.order-teppan-beef-rice'),'meal'],
+  5:['Lily Turkish Cuisine',0xead9b9,0x69281b,boardText('city.counter.order-a-gyro-wrap'),'meal'],
+  6:['YANG YUM',0x282224,white,boardText('city.counter.get-a-yang-yum-box'),'meal'],
+  7:['Foodie Fruitie',charcoal,cream,boardText('city.counter.order-a-salmon-roll'),'meal']
+} satisfies Record<number,[string,number,number,BoardField,Product]>
 
 function kitchen(m:Batch,n:keyof typeof brands,x:number,w:number){
   const z=-2.225
@@ -120,8 +123,8 @@ function coco(r:Room){
   r.block(1.326,-2.234,1.292,1.291,0,.986)
   r.prop('register',1.273,-1.917,-.814,.992,.822)
   r.patron('counter',1.817,-2.683,-.517)
-  r.counter('Get pearl milk tea',1.081,-1.482,'tea')
-  r.counter('Pick up mango tea',5.613,-1.423,'drink')
+  r.counter(words('city-linden-food.counter.get-pearl-milk-tea'),1.081,-1.482,'tea')
+  r.counter(words('city-linden-food.counter.pick-up-mango-tea'),5.613,-1.423,'drink')
   for(const u of [1.816,2.877,3.938])m.post(u,2.184,-2.101,1.507,.018,black,7)
   printed(r,{sign:'CoCo'},2.877,-2.094,0,1.061,2.187)
   service(r,5.371,-3.451,4.928,0,0x64595b,white)
@@ -187,7 +190,7 @@ export function foodie(r:Room){
   wall(r,[4.047,-5.386],[10.127,-5.386],charcoal)
   wall(r,[4.047,1.866],[10.127,1.866],charcoal)
   stall(r,7,4.291,-1.759,6.897,-half)
-  r.counter('Get lemon tea',3.782,-.163,'tea')
+  r.counter(words('city-linden-food.counter.get-lemon-tea'),3.782,-.163,'tea')
   for(const x of [-8.913,-6.783,-4.653,-2.523,-.393,1.737]){
     cafeTable(r,x,-5.771,0,'fruitie',4,x===-4.653?7:0)
     r.lamp(x,-5.771,0xffefc2,.221,2.388)

@@ -8,7 +8,8 @@ out = Path(config['out'])
 out.mkdir(exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 s = bpy.context.scene
-bpy.ops.import_scene.gltf(filepath=config['file'])
+# The importer's hidden 1 m bone display sphere must not enter rest bounds.
+bpy.ops.import_scene.gltf(filepath=config['file'], disable_bone_shape=True)
 objects = list(s.objects)
 points = [o.matrix_world @ v.co for o in objects if o.type == 'MESH' for v in o.data.vertices]
 lo, hi = [Vector(fn(x) for x in zip(*points)) for fn in (min,max)]

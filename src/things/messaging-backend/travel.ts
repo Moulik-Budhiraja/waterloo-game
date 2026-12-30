@@ -1,0 +1,64 @@
+import type {Context} from '../feature-modules/index.ts'
+import type {Residents} from '../resident-model/index.ts'
+import type {Handle,Navigation,Request} from '../navigation/index.ts'
+import {arrived,type Journey,type Terms,type Travel} from './plans.ts'
+
+// Navigation owns collision, reroutes and body motion. Never guide the player,
+// commandeer an existing route, or infer an arrival from elapsed travel time.
+export function travel(ctx:Context,r:Residents,position:NonNullable<Travel['position']>){
+  const nav=ctx.get<Navigation&{guide:(id:number,h:Handle,heading:number)=>void}>('navigation')
+  const quotes=new Map<string,{request:Request,duration?:number}>(),active=new Map<string,Handle>()
+  const key=(a:string,s:Terms)=>JSON.stringify([a,s.reference,s.point,s.start])
+  const body=(a:string)=>ctx.people.selected.find(b=>r.resolve('city',b.id)===a)
+  function request(actor:string,s:Terms):Request|undefined{
+    const b=body(actor),p=s.point
+    if(!b||b.route||b.seat||ctx.people.guidance.has(b.id)||ctx.rooms.active||'offsite' in p||p.key!=='outside')return
+    return {actor,trip:key(actor,s),start:{x:b.x,y:b.y,z:b.z,support:'ground'},goal:{x:p.x,y:p.y,z:p.z,support:'ground'},
+      departure:nav.elapsed,profile:{mode:'walk'}}
+  }
+  function prepare(actor:string,s:Terms,t:number){
+    if(actor==='player'||s.kind!=='social'||arrived(s.point,position(actor,s,t)))return
+    const req=request(actor,s)
+    if(!req||quotes.has(req.trip))return
+    const entry:{request:Request,duration?:number}={request:req}
+    quotes.set(req.trip,entry)
+    void nav.quote(req,ctx.signal).then(plan=>{
+      if(!ctx.signal.aborted&&plan&&!plan.unknownWait&&!plan.more)entry.duration=Math.ceil(plan.seconds*1000)
+    }).catch(()=>quotes.delete(req.trip))
+  }
+  function quote(actor:string,s:Terms,t:number):Journey|undefined{
+    const journey=r.fact(actor,'daily-routine-planner','journey/'+s.point.key) as
+      {route:string,departure:number,arrival:number,destination:string}|undefined
+    if(journey?.destination===s.point.key&&journey.departure>=t&&journey.arrival>=journey.departure)
+      return {route:journey.route,duration:journey.arrival-journey.departure,freeAt:journey.departure}
+    const entry=quotes.get(key(actor,s)),b=body(actor)
+    if(!b||entry?.duration===undefined)return
+    const start=entry.request.start
+    if(Math.hypot(b.x-start.x,b.z-start.z)>1)return
+    return {route:'navigation',duration:entry.duration}
+  }
+  function depart(id:number,trip:{actor:string,route:string},s:Terms){
+    const a=trip.actor,b=body(a),req=request(a,s)
+    if(!b||!req||a==='player'||trip.route!=='navigation'||active.has(req.trip))return
+    const h=nav.plan(req,ctx.signal)
+    active.set(req.trip,h)
+    void h.result.then(route=>{
+      if(ctx.signal.aborted||!route||h.status!=='ready'||!route.sections.length||active.get(req.trip)!==h)return
+      const current=body(a)
+      if(current?.id!==b.id||ctx.people.guidance.has(b.id)||Math.hypot(current.x-h.pose.x,current.z-h.pose.z)>1){
+        nav.cancel(h);return
+      }
+      nav.guide(b.id,h,current.a)
+    })
+  }
+  function release(actor:string,s:Terms){
+    const k=key(actor,s),h=active.get(k)
+    if(h&&!h.abort.signal.aborted)nav.cancel(h)
+    active.delete(k);quotes.delete(k)
+  }
+  ctx.onCleanup(()=>{
+    for(const h of active.values())if(!h.abort.signal.aborted)nav.cancel(h)
+    active.clear();quotes.clear()
+  })
+  return {prepare,quote,position,depart,release}
+}

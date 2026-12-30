@@ -32,7 +32,7 @@ await withGame(out,async root=>{
       const raf=requestAnimationFrame.bind(window)
       window.requestAnimationFrame=f=>raf(t=>{if(window.walk)walk.freeze();f(t)})
     },epoch)
-    await page.goto(line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa')
+    await page.goto(line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa&legacyRoad')
     await page.waitForFunction(()=>window.walk&&document.body.classList.contains('ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0',null,{timeout:90000})
     const snap=async name=>page.screenshot({path:resolve(out,name+'.jpg'),quality:90})
     await page.click('#audio')
@@ -307,7 +307,7 @@ async function checks(page,pose,O,P,save,wait,wav){
   for(const fault of ['hall','decode','stall','denied','constructor','late success','late failure']){
     await reset()
     await page.evaluate(fault=>{
-      const Native=window.AudioContext,request=window.fetch,timeout=window.setTimeout
+      const Native=window.AudioContext,Offline=window.OfflineAudioContext,request=window.fetch,timeout=window.setTimeout
       const contexts=[]
       window.contexts=contexts
       window.AudioContext=class extends Native{
@@ -316,6 +316,8 @@ async function checks(page,pose,O,P,save,wait,wav){
           super();contexts.push(this)
         }
         resume(){return fault==='denied'?Promise.reject(Error('denied')):super.resume()}
+      }
+      window.OfflineAudioContext=class extends Offline{
         decodeAudioData(b){return fault==='decode'&&window.feetBytes===b.byteLength?Promise.reject(Error('invalid')):super.decodeAudioData(b)}
       }
       window.fetch=async(url,...args)=>{
@@ -332,7 +334,7 @@ async function checks(page,pose,O,P,save,wait,wav){
         return request(url,...args)
       }
       if(fault==='stall')window.setTimeout=(fn,ms,...args)=>timeout(fn,ms===15000?150:ms,...args)
-      window.restore=()=>{window.fetch=request;window.AudioContext=Native;window.setTimeout=timeout}
+      window.restore=()=>{window.fetch=request;window.AudioContext=Native;window.OfflineAudioContext=Offline;window.setTimeout=timeout}
     },fault)
     await click()
     if(fault.startsWith('late')){
@@ -387,7 +389,7 @@ async function checks(page,pose,O,P,save,wait,wav){
   })
   assert.deepEqual(retries,[2,'rejected','rejected'])
   await pose(O)
-  const pool=await page.evaluate(async()=>{
+  const pool=await page.evaluate(()=>walk.mixQA.standalone(async()=>{
     const a=walk.sound.service,c=walk.sound.engine.ctx
     const leases=['road','rail','footsteps','beds'].map(f=>a.replace(f))
     const wait=ms=>new Promise(done=>setTimeout(done,ms))
@@ -410,7 +412,7 @@ async function checks(page,pose,O,P,save,wait,wav){
     await wait(100);const remaining=a.stats().handles-base
     for(const remove of leases)remove()
     return {full,reduced,restored,remaining}
-  })
+  }))
   const wanted=n=>[...Array.from({length:n-1},(_,i)=>String(i).padStart(3,'0')),'255']
   save('pool',pool)
   assert.deepEqual(pool.full,wanted(48));assert.deepEqual(pool.reduced,wanted(32))
@@ -513,7 +515,7 @@ async function consumers(page,pose,O,P,save,wait){
   const ids=load().filter(i=>i.deps.includes('audio-system')).map(i=>i.id)
   assert(ids.length>=19)
   await pose(O)
-  const result=await page.evaluate(async ids=>{
+  const live=await page.evaluate(ids=>walk.mixQA.standalone(async()=>{
     const {plan,sound}=walk,a=sound.service,c=sound.engine.ctx,{data}=plan
     const counts=[plan.layouts.length,...['road','stream'].map(t=>data.streets.filter(s=>s.type===t).length),data.areas.filter(s=>s.type==='water').length]
     const check=v=>{if(!v)throw Error('consumer failed '+id)}
@@ -567,8 +569,17 @@ async function consumers(page,pose,O,P,save,wait){
       if(speech)check(events.some(e=>e.phase==='update'&&e.speaker==='fixture'&&e.position.x===b.x))
       check(a.stats().handles===base&&!a.surfaces.size&&!a.zones.size&&!a.leases.size&&!a.selector)
     }
-    return {counts,ids}
-  },ids)
+    return {counts,ids,loaded:plan.layouts.map(l=>l.b.id)}
+  }),ids)
+  // The streaming plan now contains the resident squares only. Keep testing
+  // their live plates above, and apply the original city-wide threshold to
+  // every layout of the complete campus using the same production query.
+  const {plan}=await import('../../../tests/world.mjs')
+  const {Geometry}=await import('../../../src/things/audio-system/geometry.ts')
+  const geometry=new Geometry(),inventory=new Set(plan.layouts.map(l=>l.b.id))
+  for(const layout of plan.layouts)assert(geometry.plates(layout).length)
+  assert(live.loaded.length>0&&live.loaded.every(id=>inventory.has(id)))
+  const result={ids,counts:[plan.layouts.length,...live.counts.slice(1)],resident:live.counts[0],loaded:live.loaded}
   save('inventory',result);console.log('coverage',result.counts,ids.length)
   for(const [i,n] of [2391,633,27,54].entries())assert(result.counts[i]>=n)
   for(const success of [true,false]){

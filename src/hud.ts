@@ -1,20 +1,31 @@
-import {CENTER,RADIUS,edgeRadius,insideWorld,PARK_REACH,clamp,midpoint,type Pt,type Ring} from './geo.ts'
+import {mounted,layoutCode,localLabel} from './things/campus-building-registry/presentation.ts'
+import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
+import {copy,fixed,english,phrase,revision,scale} from './things/localized-text-system/screen.ts'
+import {CENTER,RADIUS,edgeRadius,insideWorld,PARK_REACH,clamp,midpoint,distSq,type Pt,type Ring} from './geo.ts'
 import {mapAreas,type Campus} from './data.ts'
+import type {Plan} from './layout.ts'
 import type {Room} from './room.ts'
 import {onStair,stairLength,type Walker} from './physics.ts'
 export const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
-export type Destination={label:string,x:number,z:number,yaw:number,pitch:number}
+export type Destination={label:string,text?:Reference,x:number,z:number,yaw:number,pitch:number}
+function destination(text:Reference){return {text,label:english(text)}}
+const location=(name:string)=>ref('map.location.name',{name:literal(name)})
+// Keep localized proper names where the catalogue still matches the registry.
+function campusDestination(key:Parameters<typeof mounted>[0],translation?:Reference){
+  const name=mounted(key).short
+  return destination(translation&&english(translation)===name?translation:location(name))
+}
 export const places:Destination[]=[
-  {label:'Arts Quad',x:57.8,z:58.1,yaw:1.438,pitch:.084},
-  {label:'University Shops Plaza',x:268.4,z:-239.2,yaw:.534,pitch:.069},
-  {label:'Engineering 7',x:161.3,z:-371.445,yaw:-3.427,pitch:.024},
-  {label:'Davis Centre',x:21.41,z:-319.976,yaw:1.833,pitch:-.112},
-  {label:'Student Life Centre',x:-240.469,z:-259.437,yaw:1.801,pitch:-.074},
-  {label:'Laurel Creek',x:-217,z:-25.8,yaw:-1.76,pitch:.31},
-  {label:'Waterloo Park',x:839.99,z:336.23,yaw:.71057,pitch:.093},
-  {label:'Warrior Field',x:-630.98,z:-460.478,yaw:.10777,pitch:-.013},
-  {label:'Silver Lake',x:1087.094,z:376.925,yaw:-2.77439,pitch:.07},
-  {label:'Perimeter Institute',x:1219.8,z:505.07,yaw:1.353,pitch:-.167}
+  {...campusDestination('arts-quad',fixed('map.location.quad')),x:57.8,z:58.1,yaw:1.438,pitch:.084},
+  {...destination(fixed('map.location.shops')),x:268.4,z:-239.2,yaw:.534,pitch:.069},
+  {...campusDestination('PSE'),x:161.3,z:-371.445,yaw:-3.427,pitch:.024},
+  {...campusDestination('DC',fixed('map.location.davis')),x:21.41,z:-319.976,yaw:1.833,pitch:-.112},
+  {...campusDestination('SLC',fixed('map.location.student')),x:-240.469,z:-259.437,yaw:1.801,pitch:-.074},
+  {...campusDestination('laurel-creek',fixed('map.location.creek')),x:-217,z:-25.8,yaw:-1.76,pitch:.31},
+  {...destination(fixed('map.location.park')),x:839.99,z:336.23,yaw:.71057,pitch:.093},
+  {...campusDestination('WFF',fixed('map.location.field')),x:-630.98,z:-460.478,yaw:.10777,pitch:-.013},
+  {...destination(fixed('map.location.lake')),x:1087.094,z:376.925,yaw:-2.77439,pitch:.07},
+  {...destination(fixed('map.location.perimeter')),x:1219.8,z:505.07,yaw:1.353,pitch:-.167}
 ]
 const atlasWidth=2*(RADIUS+PARK_REACH+167),mapWidth=2949,mapShift=117
 const outline:Ring=[]
@@ -26,6 +37,16 @@ for(let i=0;i<512;){
   i+=(i>=18&&i<25)||(i>=491&&i<496) ? .125 : 1
 }
 const ink='#1c2928',yellow='#ffcf36'
+const innerRadius=Math.sqrt(Math.min(...outline.map((point,i)=>distSq(0,0,point,outline[(i+1)%outline.length]))))
+type Label={p:Pt,text:string}
+function sameLabels(a:Label[],b:Label[]){
+  if(a.length!==b.length)return false
+  for(let i=0;i<a.length;i++){
+    const {text,p}=a[i],old=b[i]
+    if(text!==old.text||p[0]!==old.p[0]||p[1]!==old.p[1])return false
+  }
+  return true
+}
 export function line(g:CanvasRenderingContext2D,p:Ring,closed=false) {
   g.beginPath();g.moveTo(p[0][0],p[0][1])
   for(let i=1;i<p.length;i++)g.lineTo(p[i][0],p[i][1])
@@ -69,39 +90,112 @@ export class Hud {
   chart=el('chart')
   full=el<HTMLCanvasElement>('full')
   name=document.querySelector('h1')!
-  labels:{p:Pt,text:string}[]=[]
+  labels:Label[]=[]
   cam=0
   paused=false
   title=''
   active=0
   data:Campus
+  feedback?:import('./things/ui-framework/index.ts').Ui['feedback']
+  private marked?:string
   mapEvent?:(event:'open'|'close'|'weather'|'back'|'clear'|'pin'|'travel'|'failed'|'cancel')=>void
   private pinGeneration=0
+  private pinText?:[Reference,Reference]
+  private targets:{row:HTMLButtonElement,pin:HTMLButtonElement,text:Reference}[]=[]
+  private metres=200
+  private titleRevision=-1
+  private titleText?:Reference
+  private radar?:{p:Walker,room?:Room,onBridge:boolean}
+  private outdoor?:{x:number,z:number,yaw:number,span:number,labels:Label[],version:number,size:number,
+    context:CanvasRenderingContext2D,width:number,height:number,atlas:HTMLCanvasElement,sourceWidth:number,sourceHeight:number,
+    fonts?:Promise<FontFaceSet>}
+  private canvasChanges?:MutationObserver
+  controlsText?:()=>void
+  private writePin(){
+    if(!this.pinText)return
+    const [meta,name]=this.pinText.map(phrase)
+    if(el('pinMeta').textContent!==meta)el('pinMeta').textContent=meta
+    if(el('pinName').textContent!==name)el('pinName').textContent=name
+  }
+  rejectPin(){
+    this.pinText=[fixed('map.pin.retry'),fixed('map.pin.stale')]
+    this.writePin()
+  }
+  private writeTitle(){
+    const title=phrase(this.titleText??location(this.title))
+    this.name.textContent=el('overlay').hidden?title:copy('map.page.title')
+    this.titleRevision=revision()
+    const description=phrase(ref(this.radar?.room?'map.radar.indoors':'map.radar.outdoors',{place:literal(title)}))
+    // Icon layers own the button's aria-describedby, which takes precedence
+    // over aria-description. Keep the orientation on the visible place too.
+    el('map').setAttribute('aria-description',description)
+    if(el('overlay').hidden)this.name.setAttribute('aria-description',description)
+    else this.name.removeAttribute('aria-description')
+  }
+  refreshText(){
+    for(const {row,pin,text} of this.targets){
+      const label=phrase(text)
+      if(row.lastChild!.nodeValue!==label)row.lastChild!.nodeValue=label
+      row.ariaLabel=pin.title=pin.ariaLabel=label
+    }
+    el('scale').textContent=phrase(ref('map.page.scale',{metres:this.metres}))
+    this.writePin()
+    if(this.radar){
+      this.writeTitle()
+      const {p,room,onBridge}=this.radar
+      this.outdoor=undefined
+      this.drawRadar(p,this.cam,room,onBridge)
+    }
+    this.lift?.refreshText()
+    this.controlsText?.()
+  }
   mark?:(x:number,z:number)=>(Destination&{offset:number})|undefined
   preview?:<T>(target:Pt,query:()=>T)=>Promise<T|undefined>
   clearPin(){
+    this.marked=undefined
     this.pinGeneration++
+    this.pinText=undefined
     el('pin').hidden=el('pinTravel').hidden=true
     el('conditions').hidden=false
     el('depart').onclick=null
   }
   private permitted:()=>boolean
   private teleport:(i:number,destination?:Destination)=>void
+  campusLabels(plan?:Plan){
+    const labels:Label[]=[]
+    for(const b of this.data.blocks){
+      if(!b.ref||b.ref.length>=5||b.lifted&&b.ref!=='M4')continue
+      const record=plan&&localLabel(plan,b)
+      labels.push({p:midpoint(b.p),text:record?.code??layoutCode(b.ref)})
+    }
+    if(!sameLabels(labels,this.labels))this.labels=labels
+  }
   constructor(data:Campus,teleport:(i:number,destination?:Destination)=>void,show:()=>void,permitted=()=>true,mapBlocks=data.blocks) {
     this.permitted=permitted
     this.teleport=teleport
     this.data=data
     this.atlas.width=this.atlas.height=4096
     drawMap(this.atlas,{...data,blocks:mapBlocks})
-    for(const b of data.blocks)if(b.ref&&b.ref.length<5&&(!b.lifted||b.ref==='M4'))this.labels.push({p:midpoint(b.p),text:b.ref})
+    // Assigning the same backing dimensions also clears a canvas.
+    const reset=()=>{this.outdoor=undefined}
+    if(typeof MutationObserver!=='undefined')this.canvasChanges=new MutationObserver(reset)
+    for(const canvas of [this.mini,this.atlas]){
+      canvas.addEventListener('contextrestored',reset)
+      this.canvasChanges?.observe(canvas,{attributes:true,attributeFilter:['width','height']})
+    }
+    this.campusLabels()
     el('pause').onclick=el('map').onclick=el('resume').onclick=show
     el('clearPin').onclick=()=>{if(permitted()){this.clearPin();this.mapEvent?.('clear')}}
     this.full.onclick=e=>this.dropPin(e.clientX,e.clientY)
     for(const [i,v] of places.entries()){
       const row=document.createElement('button'),pin=document.createElement('button')
       const digit=(i+1)%10
-      row.innerHTML='<span class="num">'+digit+'</span>'+v.label
+      const num=document.createElement('span')
+      num.className='num';num.textContent=String(digit);num.setAttribute('aria-hidden','true')
+      row.append(num,document.createTextNode(v.label))
+      this.targets.push({row,pin,text:v.text??location(v.label)})
       row.dataset.place=pin.dataset.place=String(i)
+      row.ariaLabel=v.label
       pin.className='num';pin.textContent=String(digit);pin.title=v.label;pin.ariaLabel=v.label;pin.tabIndex=-1
       pin.style.left=(50+100*(v.x-CENTER[0]-mapShift)/mapWidth)+'%'
       pin.style.top=(50+100*(v.z-CENTER[1])/mapWidth)+'%'
@@ -128,8 +222,12 @@ export class Hud {
     el('pinTravel').hidden=false
     el('depart').hidden=!q
     el('depart').onclick=q?()=>this.permitted()&&generation===this.pinGeneration&&this.teleport(-1,q):null
-    el('pinMeta').textContent=q?(q.offset?'Safe landing · '+q.offset+' m from pin':'Dropped pin'):'Choose another point'
-    el('pinName').textContent=q?.label|| (insideWorld(x,z)?'No clear landing nearby':'Outside the playable area')
+    this.pinText=q?[q.offset?ref('map.pin.offset',{metres:q.offset}):fixed('map.pin.dropped'),q.text??location(q.label)]:
+      [fixed('map.pin.retry'),fixed(insideWorld(x,z)?'map.pin.blocked':'map.pin.outside')]
+    this.writePin()
+    const key=q&&JSON.stringify([q.x,q.z])
+    if(!q||key!==this.marked)this.feedback?.('map','pin',q?'waypoint':'error')
+    this.marked=key||undefined
     this.mapEvent?.('pin')
     if(!q)return
     pin.style.left=50+100*(q.x-CENTER[0]-mapShift)/mapWidth+'%'
@@ -193,15 +291,26 @@ export class Hud {
       b.style.top=50+100*pts[i][1]/size+'%'
     })
   }
+  // A single passive observer can reconcile overlays even on a cached chart
+  // frame or a feature restart. The canvases and input remain owned by Hud.
+  readonly mapProjection={east:CENTER[0]+mapShift,south:CENTER[1],width:mapWidth,radarWidth:208}
+  private mapDraw?:()=>void
+  mapPose?:Readonly<{x:number,z:number,yaw:number,indoors:boolean}>
+  bindMapDraw(draw:()=>void){
+    if(this.mapDraw)throw Error('Map drawing observer already bound')
+    this.mapDraw=draw
+    return ()=>{if(this.mapDraw===draw)this.mapDraw=undefined}
+  }
   private mapFrame=''
   map(p:Walker) {
     const opening=el('overlay').hidden
-    if(opening)this.name.textContent='Campus Map'
+    if(opening){this.name.textContent=copy('map.page.title');this.name.removeAttribute('aria-description')}
     if(opening){document.body.classList.add('paused');el('overlay').hidden=false;this.mapEvent?.('open')}
     const size=this.chart.clientWidth
-    if(!size)return
+    this.mapPose={x:p.x,z:p.z,yaw:this.cam,indoors:this.mapPose?.indoors??false}
+    if(!size)return this.mapDraw?.()
     const frame=[size,devicePixelRatio,innerWidth,innerHeight,p.x,p.z,this.cam,el('weather').hidden].join('/')
-    if(this.mapEvent&&!opening&&frame===this.mapFrame)return
+    if(this.mapEvent&&!opening&&frame===this.mapFrame)return this.mapDraw?.()
     this.mapFrame=frame
     this.full.width=this.full.height=Math.ceil(size*Math.min(2,devicePixelRatio))
     this.full.style.width=this.full.style.height='100%'
@@ -216,24 +325,42 @@ export class Hud {
     this.orientPin()
     const metres=size<530?500:200
     el('scale').style.width=(metres*size/mapWidth)+'px'
-    el('scale').textContent=metres+' m'
+    this.metres=metres
+    el('scale').textContent=phrase(ref('map.page.scale',{metres}))
     if(opening||!this.mapEvent)this.highlight(places.map(a=>Math.hypot(a.x-p.x,a.z-p.z)).reduce((j,d,i,a)=>d<a[j]?i:j,0))
+    this.mapDraw?.()
   }
   resume(){
     this.clearPin()
-    document.body.classList.remove('paused');el('overlay').hidden=true;this.name.textContent=this.title
+    document.body.classList.remove('paused');el('overlay').hidden=true;this.writeTitle()
     this.mapEvent?.('close')
     el('scene').focus({preventScroll:true})
   }
-  private miniX=Infinity
-  private miniZ=Infinity
-  draw(p:Walker,yaw:number,title:string,room?:Room,onBridge=false){
-    if(this.title!==title){this.name.textContent=title;this.title=title
-      el('place').classList.toggle('campus-title',title==='University of Waterloo')}
-    if(!room&&this.miniX===p.x&&this.miniZ===p.z&&this.cam===yaw)return
-    this.miniX=room?Infinity:p.x;this.miniZ=p.z;this.cam=yaw
+  draw(p:Walker,yaw:number,title:string,room?:Room,onBridge=false,text?:Reference){
+    this.cam=yaw
+    const changed=this.title!==title||this.titleText?.key!==text?.key||this.titleRevision!==revision()||this.radar?.room!==room
+    this.radar={p,room,onBridge}
+    if(changed){
+      this.title=title;this.titleText=text
+      this.writeTitle()
+      el('place').classList.toggle('campus-title',text?.key==='map.location.campus')
+    }
     el('boundary').hidden=insideWorld(p.x,p.z,4)
-    const g=this.mini.getContext('2d')!,w=this.mini.width,s=w/208
+    this.drawRadar(p,yaw,room,onBridge)
+  }
+  private drawRadar(p:Walker,yaw:number,room:Room|undefined,onBridge:boolean){
+    const g=this.mini.getContext('2d')!,w=this.mini.width,span=this.mapProjection.radarWidth,s=w/span
+    const old=this.canvasChanges?.takeRecords().length?undefined:this.outdoor
+    const atlas=this.atlas,version=revision(),size=scale(),fonts=document.fonts?.ready
+    // Rooms and passages can change under a stationary player. Outside, the
+    // atlas is drawn once, but streamed labels and loaded fonts can change.
+    const cacheable=!room&&!onBridge&&document.fonts?.status!=='loading'&&!g.isContextLost?.()
+    const labels=cacheable&&old&&sameLabels(this.labels,old.labels)?old.labels:undefined
+    if(labels&&old&&old.context===g&&old.width===w&&old.height===this.mini.height&&old.span===span&&
+      old.atlas===atlas&&old.sourceWidth===atlas.width&&old.sourceHeight===atlas.height&&
+      old.version===version&&old.size===size&&old.fonts===fonts&&old.x===p.x&&old.z===p.z&&old.yaw===yaw)
+      return this.publishRadar(p,yaw,false)
+    this.outdoor=undefined
     g.save()
     g.fillStyle=ink;g.fillRect(0,0,w,w)
     g.translate(w/2,w/2);g.scale(s,s)
@@ -244,11 +371,13 @@ export class Hud {
     // Crop the source before rotating so a moving map is a small canvas blit.
     const u=p.x-CENTER[0],v=p.z-CENTER[1],f=this.atlas.width/atlasWidth
     g.drawImage(this.atlas,(u+atlasWidth/2-156)*f,(v+atlasWidth/2-156)*f,312*f,312*f,u-156,v-156,312,312)
-    // The rotated square reaches 147.1 m into the map at its corners.
-    if(u*u+v*v>(RADIUS-150)**2){
+    // Bound the entire rotated square, including the longest miter and
+    // two pixels of antialiasing, against the nearest boundary segment.
+    const reach=span*Math.SQRT1_2+.8*Math.max(1,g.miterLimit)+2/s
+    if(this.mini.height!==w||s<=0||!(Math.hypot(u,v)+reach<innerRadius)){
       g.strokeStyle=yellow;g.lineWidth=1.6;line(g,outline,true);g.stroke()
     }
-    g.fillStyle='white';g.textAlign='center';g.textBaseline='middle';g.font='700 13px Inter,sans-serif';g.strokeStyle=ink;g.lineWidth=3
+    g.fillStyle='white';g.textAlign='center';g.textBaseline='middle';g.font='700 '+13*scale()+'px Inter,sans-serif';g.strokeStyle=ink;g.lineWidth=3
     for(const {p:pt,text} of this.labels){
       const d=Math.hypot(pt[0]-p.x,pt[1]-p.z)
       if(d>97||d<16)continue
@@ -258,9 +387,16 @@ export class Hud {
     }
     g.restore()
     cursor(g,0,1.19)
-    g.rotate(yaw);g.translate(0,-91);g.rotate(-yaw)
-    g.beginPath();g.arc(0,0,9.65,0,Math.PI*2);g.fillStyle=ink;g.fill();g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.font='700 12px Inter,sans-serif';g.fillText('N',0,0)
+    g.rotate(yaw);g.translate(0,-(101-10*scale()));g.rotate(-yaw)
+    g.beginPath();g.arc(0,0,9.65*scale(),0,Math.PI*2);g.fillStyle=ink;g.fill();g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.font='700 '+12*scale()+'px Inter,sans-serif';g.fillText(copy('map.radar.north'),0,0)
     g.restore()
+    if(cacheable)this.outdoor={x:p.x,z:p.z,yaw,span,version,size,fonts,context:g,width:w,height:this.mini.height,
+      atlas,sourceWidth:atlas.width,sourceHeight:atlas.height,labels:labels??this.labels.map(({p,text})=>({p:[...p],text}))}
+    this.publishRadar(p,yaw,!!room||onBridge)
+  }
+  private publishRadar(p:Walker,yaw:number,indoors:boolean){
+    this.mapPose={x:p.x,z:p.z,yaw,indoors}
+    this.mapDraw?.()
   }
   indoor(g:CanvasRenderingContext2D,p:Walker,yaw:number,r:Room,onBridge:boolean){
     const zoom=r.l.b.shop?6.4:3.16
@@ -319,11 +455,13 @@ export class Hud {
     const label=(text:string,x:number,z:number,bg:string,fg:string)=>{
       const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz)*zoom
       if(d<14)return
-      const k=Math.min(1,78/d)
-      g.save();g.translate(p.x+dx*k,p.z+dz*k);g.rotate(-yaw);g.scale(1/zoom,1/zoom)
-      g.font='700 11px Inter,sans-serif';g.textAlign='center';g.textBaseline='middle'
+      g.save()
+      g.font='700 '+11*scale()+'px Inter,sans-serif';g.textAlign='center';g.textBaseline='middle'
       const w=g.measureText(text).width+8
-      g.fillStyle=bg;g.fillRect(-w/2,-8,w,16)
+      const reach=Math.max(0,Math.min(78,99-Math.hypot(w/2,8*scale())))
+      const k=Math.min(1,reach/d)
+      g.translate(p.x+dx*k,p.z+dz*k);g.rotate(-yaw);g.scale(1/zoom,1/zoom)
+      g.fillStyle=bg;g.fillRect(-w/2,-8*scale(),w,16*scale())
       g.fillStyle=fg;g.fillText(text,0,0)
       g.restore()
     }
@@ -331,16 +469,16 @@ export class Hud {
     const doors=floors.flatMap(q=>q.ground?q.l.doors:[]).sort(byDistance)
     const lifts=floors.flatMap(q=>q.elevators).sort(byDistance)
     if(!onBridge){
-      if(doors[0])label('EXIT',doors[0].x,doors[0].z,'#207259','#f3fcf6')
+      if(doors[0])label(copy('map.radar.exit'),doors[0].x,doors[0].z,'#207259','#f3fcf6')
       if(lifts[0])label('↕',lifts[0].x,lifts[0].z,yellow,ink)
     }
     for(const path of r.plan.paths){
       if(!path.ends.some(e=>floors.some(q=>q.l===e.owner&&e.level===q.level)))continue
       for(let i=0;i<2;i++){
         const e=path.ends[i]
-        if(onBridge)label(path.ends[1-i].label,e.x,e.z,'#33434a','#fff')
+        if(onBridge)label(path.ends[1-i].caption??path.ends[1-i].label,e.x,e.z,'#33434a','#fff')
         else if(floors.some(q=>q.l===e.owner&&e.level===q.level)&&Math.hypot(e.x-p.x,e.z-p.z)<27)
-          label(e.label,e.x,e.z,'#33434a','#fff')
+          label(e.caption??e.label,e.x,e.z,'#33434a','#fff')
       }
     }
   }

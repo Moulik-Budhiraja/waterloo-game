@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import type {Room} from './room.ts'
 import {bookcase} from './field-guides.ts'
 import {amber,half,ink,ivory,pi,silver} from './furniture.ts'
@@ -57,7 +58,7 @@ export function teachingLibrary(r:Room){
   r.label('Browse the shelves',-.682,1.419,-12.076,1.432,.146,pi,ivory,ink)
   m.box(-.682,1.246,-12.079,2.2,.048,.017,amber)
   const [u,v]=r.world(-.682,-12.767),[X,Z]=r.world(-.682,-12.085)
-  const note=r.activity.interact(u,r.y,v,'Read the library notice',sound=>sound(490,.019,.108,0),1.119)
+  const note=r.activity.interact(u,r.y,v,words('ec-three-library.action.read-the-library-notice'),sound=>sound(490,.019,.108,0),1.119)
   note.inspect={x:X,y:r.y+1.654,z:Z,yaw:r.yaw+pi,width:2.34,height:1.079,seconds:8,dismiss:'Step back'}
   m.box(1.23,1.45,-13.382,.06,.859,.909,silver,STEEL)
   m.box(1.263,1.45,-13.382,.032,.793,.846,ivory)

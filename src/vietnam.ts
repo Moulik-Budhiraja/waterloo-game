@@ -1,3 +1,4 @@
+import {patioSeat} from './things/restaurant-seating/groups.ts'
 import {Batch,BOARD,BRICK,GLASS,LIGHT,PAINT,PANEL,PLASTER,SLATS,STEEL,STONE,TILE,UPHOLSTERY,WOOD,tint,type V} from './mesh.ts'
 import {cup,pi,half,ink,ivory,mahogany,oak,silver} from './furniture.ts'
 import {boxRing,inRing,clamp,local,random,type Pt,type Ring} from './geo.ts'
@@ -169,7 +170,7 @@ export function patio(phy:Physics,m?:Batch,site?:Activity) {
       phy.outdoor.circle(...corner(u,v),.139,y,2.295)
       for(const side of [-1,1])for(const row of [-1,1]){
         const [x,z]=local(...corner(u,v),cornerYaw+a,side*.346,row*.58)
-        site?.seat(x,y+.023,z,cornerYaw+a+(row>0?pi:0))
+        if(site)patioSeat(site,'pho',...corner(u,v),cornerYaw+a,site.seat(x,y+.023,z,cornerYaw+a+(row>0?pi:0)))
       }
     }else m.frame(u,0,v,a,()=>{
       for(let i=0;i<7;i++)m.box(0,.813,.113*(i-3),1.33,.062,.104,0x5d4539,WOOD)

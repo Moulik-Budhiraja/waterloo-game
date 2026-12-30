@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {weef} from './eng-weef.ts'
 import {southStudy} from './eng-south-study.ts'
 import {aboveCourt,nearLanding,serviceCourt,withLanding,withoutLanding} from './eng-three-service.ts'
@@ -91,7 +92,7 @@ function fittings(r:Room){
     for(const [i,x] of [62.386,61.147].entries()){
       r.prop(i?'drinks':'vend',x,179.989,pi)
       r.block(x,179.989,1.132,.839,pi,1.945)
-      r.counter(i?'Get a drink':'Get a snack',x,179.318,i?'drink':'snack')
+      r.counter(i?words('eng-two.counter.get-a-drink'):words('eng-two.counter.get-a-snack'),x,179.318,i?'drink':'snack')
     }
   }
 }

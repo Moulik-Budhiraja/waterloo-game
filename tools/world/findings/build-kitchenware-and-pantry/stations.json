@@ -1,0 +1,347 @@
+[
+ {
+  "building": 39606007,
+  "level": 1,
+  "roles": {
+   "cooler-L": 1
+  }
+ },
+ {
+  "building": 39606008,
+  "level": 1,
+  "roles": {
+   "cooler-L": 2
+  }
+ },
+ {
+  "building": 39606011,
+  "level": 1,
+  "roles": {
+   "cooler-L": 2
+  }
+ },
+ {
+  "building": 39606014,
+  "level": 1,
+  "roles": {
+   "cooler-L": 2
+  }
+ },
+ {
+  "building": 39606021,
+  "level": 1,
+  "roles": {
+   "cooler-L": 1
+  }
+ },
+ {
+  "building": 39606023,
+  "level": 1,
+  "roles": {
+   "cooler-L": 2
+  }
+ },
+ {
+  "building": 39606026,
+  "level": 1,
+  "roles": {
+   "cooler-L": 2
+  }
+ },
+ {
+  "building": 39606027,
+  "level": 1,
+  "roles": {
+   "cooler-L": 1
+  }
+ },
+ {
+  "building": 39606029,
+  "level": 1,
+  "roles": {
+   "cooler-L": 1
+  }
+ },
+ {
+  "building": 39606032,
+  "level": 1,
+  "roles": {
+   "cooler-L": 1
+  }
+ },
+ {
+  "building": 39606033,
+  "level": 1,
+  "roles": {
+   "cooler-L": 1
+  }
+ },
+ {
+  "building": 39606036,
+  "level": 1,
+  "roles": {
+   "cooler-L": 2
+  }
+ },
+ {
+  "building": 39606038,
+  "level": 1,
+  "roles": {
+   "cooler-L": 2
+  }
+ },
+ {
+  "building": 39606042,
+  "level": 1,
+  "roles": {
+   "cooler-L": 1
+  }
+ },
+ {
+  "building": 39606050,
+  "level": 1,
+  "roles": {
+   "cooler-L": 2
+  }
+ },
+ {
+  "building": 39606054,
+  "level": 1,
+  "roles": {
+   "cooler-L": 1
+  }
+ },
+ {
+  "building": 39606056,
+  "level": 1,
+  "roles": {
+   "cooler-L": 2
+  }
+ },
+ {
+  "building": 39606058,
+  "level": 1,
+  "roles": {
+   "cooler-L": 3
+  }
+ },
+ {
+  "building": 43250610,
+  "level": 2,
+  "roles": {
+   "cupboard-R": 32,
+   "cupboard-L": 30,
+   "sink": 4
+  }
+ },
+ {
+  "building": 43250610,
+  "level": 3,
+  "roles": {
+   "cupboard-R": 8,
+   "cupboard-L": 6,
+   "sink": 1
+  }
+ },
+ {
+  "building": 43250610,
+  "level": 4,
+  "roles": {
+   "cupboard-R": 16,
+   "cupboard-L": 14,
+   "sink": 2
+  }
+ },
+ {
+  "building": 43250623,
+  "level": 1,
+  "roles": {
+   "cupboard-R": 10,
+   "cupboard-L": 8,
+   "sink": 1,
+   "tv": 1
+  }
+ },
+ {
+  "building": 43250630,
+  "level": 3,
+  "roles": {
+   "cooler-L": 4
+  }
+ },
+ {
+  "building": 440380006,
+  "level": 1,
+  "roles": {
+   "cupboard-R": 24,
+   "cupboard-L": 20,
+   "sink": 2,
+   "tv": 3
+  }
+ },
+ {
+  "building": 520926519,
+  "level": 1,
+  "roles": {
+   "cooler-L": 1
+  }
+ },
+ {
+  "building": 553610428,
+  "level": 1,
+  "roles": {
+   "cooler-L": 2
+  }
+ },
+ {
+  "building": 553610430,
+  "level": 1,
+  "roles": {
+   "cooler-L": 2
+  }
+ },
+ {
+  "building": 553610435,
+  "level": 1,
+  "roles": {
+   "cooler-L": 2
+  }
+ },
+ {
+  "building": 555850418,
+  "level": 1,
+  "roles": {
+   "cooler-L": 2
+  }
+ },
+ {
+  "building": 626283190,
+  "level": 1,
+  "roles": {
+   "cooler-L": 1
+  }
+ },
+ {
+  "building": 1246717243,
+  "level": 1,
+  "roles": {
+   "cupboard-R": 20,
+   "cupboard-L": 16,
+   "sink": 2
+  }
+ },
+ {
+  "building": 1285259163,
+  "level": 1,
+  "roles": {
+   "cooler-L": 2
+  }
+ },
+ {
+  "building": 1286020911,
+  "level": 1,
+  "roles": {
+   "cooler-L": 1
+  }
+ },
+ {
+  "building": 2039606069,
+  "level": 1,
+  "roles": {
+   "cooler-L": 1
+  }
+ },
+ {
+  "building": 1627741156,
+  "level": 1,
+  "roles": {
+   "cooler-L": 2
+  }
+ },
+ {
+  "building": 1672912638,
+  "level": 1,
+  "roles": {
+   "cooler-L": 2
+  }
+ },
+ {
+  "building": 13336950046,
+  "level": 1,
+  "roles": {
+   "cooler-L": 2
+  }
+ },
+ {
+  "building": 2100131001,
+  "level": 1,
+  "roles": {
+   "cooler-L": 3
+  }
+ },
+ {
+  "building": 2100203002,
+  "level": 1,
+  "roles": {
+   "cooler-L": 3
+  }
+ },
+ {
+  "building": 2100222001,
+  "level": 1,
+  "roles": {
+   "cooler-L": 2
+  }
+ },
+ {
+  "building": 2100228001,
+  "level": 1,
+  "roles": {
+   "cooler-L": 3
+  }
+ },
+ {
+  "building": 2100280116,
+  "level": 1,
+  "roles": {
+   "cooler-L": 2
+  }
+ },
+ {
+  "building": 2100280108,
+  "level": 1,
+  "roles": {
+   "cooler-L": 2
+  }
+ },
+ {
+  "building": 2100280105,
+  "level": 1,
+  "roles": {
+   "cooler-L": 2
+  }
+ },
+ {
+  "building": 2100280104,
+  "level": 1,
+  "roles": {
+   "cooler-L": 2
+  }
+ },
+ {
+  "building": 2100280102,
+  "level": 1,
+  "roles": {
+   "cooler-L": 2
+  }
+ },
+ {
+  "building": 2146362000,
+  "level": 1,
+  "roles": {
+   "cupboard-R": 8,
+   "cupboard-L": 8,
+   "sink": 1
+  }
+ }
+]

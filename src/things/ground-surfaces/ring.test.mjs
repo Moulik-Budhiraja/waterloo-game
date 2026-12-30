@@ -75,7 +75,7 @@ test('every Ring Road segment has continuous support through tile changes',()=>{
   for(const [x,z] of points.get(k)??[]){
    const hit=index.groundAt(x,z)
    assert.ok(hit&&Number.isFinite(hit.y),[x,z].join())
-   assert.equal(index.heightAt(x,z),hit.y)
+   assert.equal(index.height(x,z),hit.y)
    assert.equal(hit.code,ground.surface(x,z))
   }
   points.delete(k);g.dispose()

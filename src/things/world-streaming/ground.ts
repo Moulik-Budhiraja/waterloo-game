@@ -1,9 +1,11 @@
+import {identifyLand} from '../ground-surfaces/masks.ts'
 import type {Campus,Block,Tree} from '../../data.ts'
 import {LocalScene} from './local.ts'
 import {validReceipt} from '../../custody.ts'
-import {insideWorld} from '../../geo.ts'
+import {clamp,insideWorld} from '../../geo.ts'
 import {Ground} from '../../height.ts'
 import {header,key,select,WorldStreaming,type AreaKey,type Ticket,type Position,type Page} from './index.ts'
+import {consumeJSON} from './input.ts'
 import type {Plan} from '../../layout.ts'
 import {Texture} from 'three'
 import type {Terrain} from '../../terrain.ts'
@@ -13,6 +15,10 @@ export function grid(b:ArrayBuffer):Grid{
   if(b.byteLength!==133*266+512*256)throw Error('Ground dimensions')
   return {height:new Int16Array(b,0,133*133),cover:new Uint8Array(b,133*266)}
 }
+// The survey runs 912 vertices either side of the origin, with 128
+// intervals per sheet. Reuse names, never the sheets a session may retire.
+const surveyKeys=Array.from({length:16},(_,i)=>Array.from({length:16},(_,j)=>`${i-8}_${j-8}` as AreaKey))
+function sheetKey(i:number,j:number):AreaKey{return surveyKeys[i+8]?.[j+8]??`${i}_${j}`}
 export class LocalGround extends Ground{
   pages=new Map<AreaKey,Grid>()
   queries:DataView
@@ -20,6 +26,17 @@ export class LocalGround extends Ground{
     super(new ArrayBuffer(2))
     this.width=1825;this.half=912
     this.queries=new DataView(queries)
+  }
+  override known(x:number,z:number){
+    const max=this.width-1.000001
+    const i=Math.floor(clamp(x*.5+this.half,0,max)),j=Math.floor(clamp(z*.5+this.half,0,max))
+    const u=i-912,v=j-912
+    // The two-vertex overlap only reaches another sheet at its edge.
+    for(let a=Math.floor((u-2)/128);a<=Math.floor((u+2)/128);a++)
+      for(let b=Math.floor((v-2)/128);b<=Math.floor((v+2)/128);b++)
+        if(this.pages.has(sheetKey(a,b)))return true
+    const p=j*1825+i
+    return [p,p+1,p+1825,p+1826].every(k=>!!(this.queries.getUint32(8+(k>>>5)*8,true)&1<<(k&31)))
   }
   private vertex(k:number){
     const q=this.queries,offset=8+(k>>>5)*8,mask=q.getUint32(offset,true),bit=1<<(k&31)
@@ -69,16 +86,21 @@ export class LocalGround extends Ground{
       const a=this.raster.data,k=(z-this.raster.z)*257+x-this.raster.x
       return this.triangle(s,t,a[k],a[k+1],a[k+257],a[k+258])
     }
-    const page=this.pages.get(`${ix}_${iz}`)
+    const page=this.pages.get(sheetKey(ix,iz))
     if(page){
       const k=(z-iz*128+2)*133+x-ix*128+2,a=page.height
       return this.triangle(s,t,a[k],a[k+1],a[k+133],a[k+134])
     }
-    for(let u=ix-1;u<=ix+1;u++)for(let v=iz-1;v<=iz+1;v++){
-      const a=this.pages.get(`${u}_${v}`)?.height,dx=x-u*128+2,dz=z-v*128+2
-      if(a&&dx>=0&&dx<132&&dz>=0&&dz<132){
-        const k=dz*133+dx
-        return this.triangle(s,t,a[k],a[k+1],a[k+133],a[k+134])
+    // Keep the centre sheet first, then the same signed neighbour order.
+    // An unowned interior cell goes straight to its survey vertices.
+    for(let u=Math.floor((x-2)/128);u<=Math.floor((x+2)/128);u++){
+      for(let v=Math.floor((z-2)/128);v<=Math.floor((z+2)/128);v++){
+        if(u===ix&&v===iz)continue
+        const a=this.pages.get(sheetKey(u,v))?.height
+        if(a){
+          const k=(z-v*128+2)*133+x-u*128+2
+          return this.triangle(s,t,a[k],a[k+1],a[k+133],a[k+134])
+        }
       }
     }
     const p=j*1825+i
@@ -98,9 +120,11 @@ export class Session{
   private images=new AbortController()
   private warm=new Map<AreaKey,Texture>()
   private async image(world:WorldStreaming,page:Page,signal:AbortSignal){
-    const bytes=await world.payload(page.land,signal)
+    const land={...page.land}
+    const bytes=await world.payload(land,signal)
+    const blob=new Blob([bytes],{type:'image/png'})
+    bytes.transfer?.(0)
     return world.decode(signal,async()=>{
-      const blob=new Blob([bytes],{type:'image/png'})
       // Decode and orient this data texture before its first draw. Several
       // tiles can first appear together in one side of a car reflection.
       const bitmap=typeof createImageBitmap==='function'&&await createImageBitmap(blob,{
@@ -112,6 +136,7 @@ export class Session{
         texture.flipY=false
         texture.needsUpdate=true
         texture.addEventListener('dispose',()=>bitmap.close())
+        identifyLand(texture,land.digest)
         return texture
       }
       // Some WebGL browsers only support the image element decode path.
@@ -122,6 +147,7 @@ export class Session{
         signal.throwIfAborted()
         const texture=new Texture(img)
         texture.needsUpdate=true
+        identifyLand(texture,land.digest)
         return texture
       }finally{URL.revokeObjectURL(url)}
     })
@@ -130,9 +156,11 @@ export class Session{
   mapBlocks?:Block[]
   fixed=new Map<number,number>()
   async chart(bytes:ArrayBuffer){
-    const data=JSON.parse(new TextDecoder().decode(bytes))
-    const rows:Record<string,unknown[]>={blocks:[],streets:[],areas:[],parking:[]}
-    await Promise.all(sheets(-2048,-2048,2048,2048).map(async k=>{
+    const {mapView,...data}=JSON.parse(new TextDecoder().decode(bytes))
+    const rows:Record<string,unknown[]>=mapView?.rows??{blocks:[],streets:[],areas:[],parking:[]}
+    if(mapView){
+      for(const [id,i] of mapView.fixed)this.fixed.set(id,i)
+    }else await Promise.all(sheets(-2048,-2048,2048,2048).map(async k=>{
       for(const [layer,i,v,fixed] of await this.world.vectors(k,'map',this.images.signal)){
         rows[layer][i]=v
         if(fixed)this.fixed.set(v.id,i)
@@ -154,6 +182,38 @@ export class Session{
     return {...this.campus,blocks:blocks.filter(Boolean),trees:trees.filter(Boolean),
       roofOffsets:rows(blocks).map(i=>offsets[i]),treeRows:rows(trees)}
   }
+  // Pages inside the old collision margin can be visible at landing.
+  // The streamer only stages new pages. Decode missing images on retained
+  // pages while the camera flies, without publishing their meshes early.
+  private arrivals=new Map<Page,Promise<Texture|undefined>>()
+  prepareLanding({x,z}:Position,signal:AbortSignal){
+    const {terrain,world}=this
+    const flight=AbortSignal.any([signal,this.images.signal])
+    const unused:(()=>void)[]=[]
+    const release=()=>{
+      flight.removeEventListener('abort',release)
+      for(const cancel of unused)cancel()
+      unused.length=0
+    }
+    if(!terrain||flight.aborted)return release
+    flight.addEventListener('abort',release,{once:true})
+    for(const [i,j] of terrain.near(x,z)){
+      const key:AreaKey=`${i}_${j}`,page=world.page(key)
+      if(!page?.land||terrain.tiles.has(key)||terrain.pending.has(key)||this.warm.has(key)||this.arrivals.has(page))continue
+      const request=new AbortController()
+      // A failed preview still goes through normal validation on arrival.
+      const image=this.image(world,page,AbortSignal.any([request.signal,this.images.signal])).catch(()=>undefined)
+      this.arrivals.set(page,image)
+      unused.push(()=>{
+        // A tile already loading at the destination owns its image now.
+        if(this.arrivals.get(page)!==image)return
+        this.arrivals.delete(page)
+        request.abort()
+        void image.then(t=>t?.dispose())
+      })
+    }
+    return release
+  }
   bind(terrain:Terrain){
     const refresh=()=>{terrain.all=new Set(this.world.current()!.keys)}
     refresh();this.world.on('ready',refresh)
@@ -162,7 +222,14 @@ export class Session{
       if(!page)throw Error('Uncommitted terrain '+k)
       const existing=this.warm.get(page.key)
       if(existing){this.warm.delete(page.key);return existing}
-      const image=await this.image(this.world,page,this.images.signal)
+      const staged=this.arrivals.get(page)
+      let image:Texture|undefined
+      if(staged){
+        this.arrivals.delete(page)
+        image=await staged
+        if(!image&&this.world.page(page.key)!==page)throw new DOMException('Retired tile','AbortError')
+      }
+      image??=await this.image(this.world,page,this.images.signal)
       if(this.world.page(page.key)!==page){image.dispose();throw new DOMException('Retired tile','AbortError')}
       return image
     }
@@ -307,8 +374,8 @@ export async function bootstrap(target:Position){
   const temp=new WorldStreaming(h.version)
   const ctrl=new AbortController()
   const [queries,cast,chart]=await Promise.all([temp.payload(h.queries,ctrl.signal),temp.payload(h.cast,ctrl.signal),temp.payload(h.chart,ctrl.signal)])
-  const session=new Session(h.version,queries,new LocalScene(JSON.parse(new TextDecoder().decode(cast))))
-  await session.chart(chart)
+  const session=new Session(h.version,queries,new LocalScene(consumeJSON(cast)))
+  try{await session.chart(chart)}finally{chart.transfer?.(0)}
   await session.move(target,'start')
   return session
 }

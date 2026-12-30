@@ -1,0 +1,11 @@
+{
+ "case": "phone-shell",
+ "grader": "astra",
+ "letters": {
+  "A": "opus",
+  "B": "astra"
+ },
+ "preferred": "astra",
+ "strength": "clear",
+ "why": "I would hand B to a builder because it keeps access tied to the current owner, confirms a message was displayed before marking it read, and traces legacy services through the new host. Its cycle guard and atlas need specific fixes. A gives a vivid account of the phone in play, but leaves the builder to resolve contradictory unlock paths, incomplete full-screen behavior and broken legacy returns."
+}

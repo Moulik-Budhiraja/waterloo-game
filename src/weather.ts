@@ -1,3 +1,5 @@
+import {boundary,offset as eastMinutes,resolve} from './things/game-clock/calendar.ts'
+import {altitude,solarEstimate,sunDirection,rad as deg} from './things/sun-moon-ephemeris/orbits.ts'
 import {lunarDirection} from './lunar.ts'
 import {clamp} from './geo.ts'
 
@@ -7,51 +9,41 @@ export type Report={source:'Open-Meteo'|'CYKF',time:number,celsius:number,cloud:
 type Snapshot={clock:number,report:Report|null,stale:boolean}
 type Preference={minute?:number,sky?:Sky}
 
-const day=86400000,deg=Math.PI/180
-const localTime=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto',hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',second:'numeric'})
-
-// US Naval Observatory apparent longitude, right ascension and equation
-// of time. World +x is east, +z is south. Solve horizon crossings on the
-// campus civil day, including the two days when Toronto changes clocks.
-const c=Math.cos,s=Math.sin,lat=43.4704*deg,lon=-80.5429
-function civil(epoch:number){
-  const d=Object.fromEntries(localTime.formatToParts(epoch).map(({type,value})=>[type,Number(value)]))
-  const midnight=Date.UTC(d.year,d.month-1,d.day)
-  const current=d.hour*60+d.minute+d.second/60+(epoch%1000)/60000
-  return {d,midnight,current,offset:Math.round((midnight-epoch)/60000+current)}
+const day=86400000,lat=43.4704*deg,lon=-80.5429
+function crossings(midnight:number){
+  const noonOffset=eastMinutes(midnight+17*3600000)
+  const crossing=(side:-1|1)=>solarEstimate(midnight,lat,lon,side,-.833)+noonOffset
+  return {midnight,sunrise:crossing(-1),sunset:crossing(1)}
 }
-function solar(epoch:number){
-  const D=epoch/day-10957.5
-  const g=(357.529+.98560028*D)*deg
-  const mean=(280.459+.98564736*D)*deg
-  const l=mean+deg*(1.915*s(g)+.020*s(2*g))
-  const e=(23.439-.00000036*D)*deg
-  const ra=Math.atan2(c(e)*s(l),c(l))
-  const dec=Math.asin(s(e)*s(l))
-  const noon=720-4*(lon+Math.atan2(s(mean-ra),c(mean-ra))/deg)
-  return {noon,dec}
-}
-export function waterlooSun(epoch:number,manual?:number){
-  const {d,midnight,current,offset:live}=civil(epoch)
-  const minute=manual??current
-  const when=(m:number,o:number)=>midnight+(m-o)*60000
-  const noonOffset=civil(when(720,live)).offset
-  const offset=manual===undefined?live:civil(when(minute,live)).offset
-  const moment=when(minute,offset)
-  const {noon,dec}=solar(moment)
-  const hr=(minute-noon-offset)*deg/4
-  const crossing=(side:number)=>{
-    let t=720-4*lon+side*360
-    for(let i=0;i<3;i++){
-      const {noon,dec}=solar(when(t,0))
-      t=noon+side*4*Math.acos((s(-.833*deg)-s(lat)*s(dec))/(c(lat)*c(dec)))/deg
-    }
-    return t+noonOffset
+let today:ReturnType<typeof crossings>|undefined
+function calculateSun(epoch:number,manual?:number){
+  const live=eastMinutes(epoch),local=epoch+live*60000
+  const midnight=Math.floor(local/day)*day,d=new Date(midnight)
+  let minute=(local-midnight)/60000,offset=live,moment=epoch
+  if(manual!==undefined){
+    const date=d.toISOString().slice(0,10),label=Math.floor(manual)
+    const matches=resolve(date,label)
+    const start=matches.find(t=>eastMinutes(t)===live)??matches[0]??boundary(date,label)
+    offset=eastMinutes(start)
+    // A skipped Toronto label lands at 03:00. Preserve fractional minutes
+    // for all real labels, including either occurrence of the repeated hour.
+    minute=matches.length?manual:(start-midnight)/60000+offset
+    moment=matches.length?start+(minute-label)*60000:start
   }
-  const east=-c(dec)*s(hr),up=s(lat)*s(dec)+c(lat)*c(dec)*c(hr),south=s(lat)*c(dec)*c(hr)-c(lat)*s(dec)
+  const [east,up,south]=sunDirection(moment,lat,lon)
   const lunar=lunarDirection(moment,lat,lon)
-  return {minute,dayOfWeek:new Date(midnight).getUTCDay(),year:d.year,month:d.month,day:d.day,offset,sunrise:crossing(-1),sunset:crossing(1),
-    east,up,south,altitude:Math.asin(up)/deg,moon:lunar.phase,lunar}
+  if(today?.midnight!==midnight)today=crossings(midnight)
+  return {minute,dayOfWeek:d.getUTCDay(),year:d.getUTCFullYear(),month:d.getUTCMonth()+1,day:d.getUTCDate(),
+    offset,sunrise:today.sunrise,sunset:today.sunset,east,up,south,altitude:altitude(up),moon:lunar.phase,lunar}
+}
+// A clock tick and a later scene change can project the same instant.
+// Keep the calculation private. Callers can modify either returned object.
+let latest:{epoch:number,sun:ReturnType<typeof calculateSun>}|undefined
+export function waterlooSun(epoch:number,manual?:number){
+  if(manual!==undefined||!Number.isFinite(epoch))return calculateSun(epoch,manual)
+  if(!latest||!Object.is(latest.epoch,epoch))latest={epoch,sun:calculateSun(epoch)}
+  const {sun}=latest
+  return {...sun,lunar:{...sun.lunar}}
 }
 export function formatTime(m:number){
   const t=(Math.floor(m)+1440)%1440
@@ -81,7 +73,8 @@ export function outlook(sun:ReturnType<typeof waterlooSun>,report?:Report|null,o
   return {sky,cloud,snow,rain,celsius,mist:sky==='Fog'?1:Math.max(rain*.26,snow*.42),storm:(source?.code??0)>=95,
     windX:-wind*Math.sin(a)||0,windZ:wind*Math.cos(a)||0,...sun}
 }
-export type Conditions=ReturnType<typeof outlook>&{wetness?:number,snowDepthM?:number,reported?:boolean}
+export type Presentation=Readonly<{gain:number,dryMist:number}>
+export type Conditions=ReturnType<typeof outlook>&{simulated?:boolean,presentation?:Presentation,wetness?:number,snowDepthM?:number,reported?:boolean}
 
 const key='waterloo.atmosphere.v1'
 export class Waterloo {
@@ -110,12 +103,12 @@ export class Waterloo {
     const raw=outlook(waterlooSun(epoch),this.report,this.choice.sky)
     this.value=this.environment?.(epoch,raw)??raw
     const v=this.value
-    if(force||old.day!==v.day||old.offset!==v.offset||old.sky!==v.sky||Math.floor(old.minute)!==Math.floor(v.minute))this.onChange()
+    if(force||old.simulated!==v.simulated||old.reported!==v.reported||old.day!==v.day||old.offset!==v.offset||old.sky!==v.sky||Math.floor(old.minute)!==Math.floor(v.minute))this.onChange()
   }
-  set(choice:Preference,fixture=true){
+  set(choice:Preference,fixture=true,persist=true){
     if(fixture)this.fixture?.(settings(choice))
     this.choice=settings(choice)
-    try{localStorage.setItem(key,JSON.stringify(this.choice))}catch{}
+    if(persist)try{localStorage.setItem(key,JSON.stringify(this.choice))}catch{}
     this.tick(true,false)
   }
   tick(force=false,fixture=true){

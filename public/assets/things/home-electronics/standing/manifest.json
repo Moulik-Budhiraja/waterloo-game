@@ -1,0 +1,523 @@
+{
+  "version": 1,
+  "item": "home-electronics",
+  "model": "standing",
+  "origin": "support",
+  "reference": "campus-bench",
+  "seed": 0,
+  "budget": "prop",
+  "inputs": [],
+  "sources": [
+    {
+      "date": "2026-12-25",
+      "url": "https://www.sony.ca/tv-video/televisions/all-tvs/p/k43s30",
+      "dimensions": [
+        1.23,
+        0.853,
+        0.24
+      ]
+    }
+  ],
+  "variants": [
+    {
+      "id": "graphite",
+      "outputs": [
+        "graphite-l0.glb",
+        "graphite-l1.glb",
+        "graphite-l2.glb"
+      ],
+      "tint": {}
+    }
+  ],
+  "levels": [
+    {
+      "bounds": [
+        1.23,
+        0.853,
+        0.24
+      ],
+      "eligible": true,
+      "maxInstances": 1
+    },
+    {
+      "bounds": [
+        1.23,
+        0.853,
+        0.24
+      ],
+      "eligible": false,
+      "maxInstances": 1
+    },
+    {
+      "bounds": [
+        1.23,
+        0.853,
+        0.24
+      ],
+      "eligible": false,
+      "maxInstances": 1
+    }
+  ],
+  "parts": [
+    {
+      "id": "shell",
+      "parent": null,
+      "slots": [
+        "plastic"
+      ],
+      "mass": 5.52,
+      "anchor": "free",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "status": "solid",
+      "intact": "shell",
+      "replacement": null,
+      "shapes": [
+        {
+          "id": "shell",
+          "type": "box",
+          "center": [
+            0,
+            0.4265,
+            0
+          ],
+          "size": [
+            1.23,
+            0.853,
+            0.24
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pane",
+      "parent": "shell",
+      "slots": [
+        "glass"
+      ],
+      "mass": 5.52,
+      "anchor": "free",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "status": "solid",
+      "intact": "pane",
+      "replacement": null,
+      "shapes": [
+        {
+          "id": "pane",
+          "type": "box",
+          "center": [
+            0,
+            0.5,
+            0.031
+          ],
+          "size": [
+            1.2,
+            0.6749999999999999,
+            0.01
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "circuit",
+      "parent": "shell",
+      "slots": [
+        "metal"
+      ],
+      "mass": 7.36,
+      "anchor": "free",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "status": "solid",
+      "intact": "circuit",
+      "replacement": null,
+      "shapes": [
+        {
+          "id": "circuit",
+          "type": "box",
+          "center": [
+            0,
+            0.5,
+            -0.0335
+          ],
+          "size": [
+            0.24,
+            0.19,
+            0.013
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    }
+  ],
+  "slots": [
+    {
+      "id": "plastic"
+    },
+    {
+      "id": "metal"
+    },
+    {
+      "id": "glass"
+    }
+  ],
+  "sockets": [
+    {
+      "id": "handle",
+      "part": "shell",
+      "center": [
+        0,
+        0.099,
+        0.2
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.005
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "stance",
+      "part": "shell",
+      "center": [
+        0,
+        -0.7000000000000001,
+        0.8240000000000001
+      ],
+      "size": [
+        0.005,
+        0.005,
+        0.005
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "entry",
+      "part": "shell",
+      "center": [
+        0,
+        0.2,
+        0.8240000000000001
+      ],
+      "size": [
+        0.6,
+        1.8,
+        0.6
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "image",
+      "part": "shell",
+      "center": [
+        0,
+        0.5,
+        0.036
+      ],
+      "size": [
+        1.2,
+        0.6749999999999999,
+        0.001
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "port",
+      "part": "shell",
+      "center": [
+        0,
+        0.5,
+        -0.12
+      ],
+      "size": [
+        0.005,
+        0.005,
+        0.005
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "base-0-0",
+      "part": "shell",
+      "center": [
+        -0.49,
+        0,
+        -0.12
+      ],
+      "size": [
+        0.005,
+        0.005,
+        0.005
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "base-0-1",
+      "part": "shell",
+      "center": [
+        -0.49,
+        0,
+        0.12
+      ],
+      "size": [
+        0.005,
+        0.005,
+        0.005
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "base-1-0",
+      "part": "shell",
+      "center": [
+        -0.31,
+        0,
+        -0.12
+      ],
+      "size": [
+        0.005,
+        0.005,
+        0.005
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "base-1-1",
+      "part": "shell",
+      "center": [
+        -0.31,
+        0,
+        0.12
+      ],
+      "size": [
+        0.005,
+        0.005,
+        0.005
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "base-2-0",
+      "part": "shell",
+      "center": [
+        0.31,
+        0,
+        -0.12
+      ],
+      "size": [
+        0.005,
+        0.005,
+        0.005
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "base-2-1",
+      "part": "shell",
+      "center": [
+        0.31,
+        0,
+        0.12
+      ],
+      "size": [
+        0.005,
+        0.005,
+        0.005
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "base-3-0",
+      "part": "shell",
+      "center": [
+        0.49,
+        0,
+        -0.12
+      ],
+      "size": [
+        0.005,
+        0.005,
+        0.005
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "base-3-1",
+      "part": "shell",
+      "center": [
+        0.49,
+        0,
+        0.12
+      ],
+      "size": [
+        0.005,
+        0.005,
+        0.005
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ],
+  "joints": [],
+  "clips": [],
+  "files": {
+    "graphite-l0.glb": {
+      "sha256": "1442a526f81d87b70fb7c809ffd5fde742c1d86c0492b99b1f3a6e21d288cfb9",
+      "bytes": 28324,
+      "textureBytes": 0,
+      "parts": {
+        "shell": {
+          "triangles": 268,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "pane": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "circuit": {
+          "triangles": 60,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        }
+      }
+    },
+    "graphite-l1.glb": {
+      "sha256": "09866864f3bb679a9882dceba2a3f8ab15cad6f4192c0c7bb1e19ff1877d0e27",
+      "bytes": 11516,
+      "textureBytes": 0,
+      "parts": {
+        "shell": {
+          "triangles": 120,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "pane": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "circuit": {
+          "triangles": 0,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        }
+      }
+    },
+    "graphite-l2.glb": {
+      "sha256": "b56cc217ef6a8a9b07e4f0e57b2a18256eb6dc9128c73e45c32f3c4cfa7dc345",
+      "bytes": 7192,
+      "textureBytes": 0,
+      "parts": {
+        "shell": {
+          "triangles": 84,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "pane": {
+          "triangles": 0,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "circuit": {
+          "triangles": 0,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        }
+      }
+    }
+  }
+}

@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import * as T from 'three'
 import {Batch,BOARD,BRICK,CARPET,LIGHT,PANEL,ROOF,SLATS,STEEL,TILE,WOOD,tint,type V} from './mesh.ts'
 import type {Room} from './room.ts'
@@ -170,7 +171,7 @@ function delivery(r:Room,index:number,z:number){
   }
   place()
   const [x,v]=r.world(start,z-.24)
-  r.activity.interact(x,r.y,v,'Draw to the button',()=>{t=0;place()},2.245,'curl',r.yaw+pi*.5)
+  r.activity.interact(x,r.y,v,words('park-curling.action.draw-to-the-button'),()=>{t=0;place()},2.245,'curl',r.yaw+pi*.5)
   r.activity.animate(dt=>{
     if(t<0)return
     t+=dt
@@ -374,7 +375,7 @@ function entranceWing(r:Room){
   counter(r,24.811,-14.347,-pi*.5,6.741,walnut,'CLUB BAR')
   r.patron('standing',25.665,-14.115,-pi*.5)
   // The till is between the stools, on the front edge of the bar.
-  r.counter('Get a drink',23.748,-14.003,'drink')
+  r.counter(words('park-curling.counter.get-a-drink'),23.748,-14.003,'drink')
   for(const v of [-11.36,-13.121,-14.884,-16.648]){
     r.prop('stool',23.639,v)
     r.block(23.639,v,.342,.353,0,.614,false)

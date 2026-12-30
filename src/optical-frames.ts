@@ -1,3 +1,4 @@
+import {label as words,relabel} from './things/localized-text-system/city.ts'
 import * as T from 'three'
 import {Reflector} from 'three/examples/jsm/objects/Reflector.js'
 import {Batch,STEEL,type V} from './mesh.ts'
@@ -88,8 +89,7 @@ export function opticalMirror(r:Room,u:number,v:number,a:number,w:number,h:numbe
   let student:Walker|undefined
   const label=()=>{
     const pair=student&&chosen.get(student)
-    if(pair===pairs.length-1)return 'Take off glasses'
-    return 'Try '+pairs[(pair??-1)+1]
+    return words((['optical-frames.action.round','optical-frames.action.blue','optical-frames.action.sun','optical-frames.action.remove'] as const)[(pair??-1)+1])
   }
   const focus={x,z,y:r.y+1.664,yaw,width:.361,height:.318,seconds:13}
   const action=r.activity.interact(cx,r.y,cz,label(),note=>{
@@ -100,7 +100,7 @@ export function opticalMirror(r:Room,u:number,v:number,a:number,w:number,h:numbe
     // Reflect the visitor's bearing across the normal. Even when the
     // player approaches from the side the mirror shows their own face.
     focus.yaw=2*yaw-Math.atan2(student.x-x,student.z-z)
-    action.label=label()
+    relabel(action,label())
     note(523,.025,.093,0)
     note(659,.022,.121,.081)
   },1.385)
@@ -118,6 +118,6 @@ export function opticalMirror(r:Room,u:number,v:number,a:number,w:number,h:numbe
   }
   r.activity.animate((_dt,p)=>{
     student=p
-    action.label=label()
+    relabel(action,label())
   })
 }

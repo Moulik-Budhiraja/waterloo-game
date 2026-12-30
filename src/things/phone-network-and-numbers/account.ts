@@ -1,3 +1,4 @@
+import {label as words} from '../localized-text-system/city.ts'
 import type {CityState} from '../../city-state.ts'
 import {boundary,day,iso,offset,max,min} from '../game-clock/calendar.ts'
 
@@ -35,7 +36,7 @@ export function cityAccount(city:CityState,activation:number){
       if(!b||b.disputed||b.remaining<p.cents||Math.round(city.data.cash*100)<p.cents)return false
       b.remaining-=p.cents
       ledger.payments.push({...p})
-      city.record('Mobile service',-p.cents/100)
+      city.record(words('phone-network-and-numbers.history.mobile-service'),-p.cents/100)
       return true
     }
   }

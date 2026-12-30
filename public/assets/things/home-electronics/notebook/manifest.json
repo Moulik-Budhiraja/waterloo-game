@@ -1,0 +1,483 @@
+{
+  "version": 1,
+  "item": "home-electronics",
+  "model": "notebook",
+  "origin": "support",
+  "reference": "campus-bench",
+  "seed": 0,
+  "budget": "small",
+  "inputs": [],
+  "sources": [
+    {
+      "date": "2026-12-25",
+      "url": "https://support.apple.com/fr-ca/122209",
+      "dimensions": [
+        0.34,
+        0.221,
+        0.268
+      ]
+    }
+  ],
+  "variants": [
+    {
+      "id": "graphite",
+      "outputs": [
+        "graphite-l0.glb",
+        "graphite-l1.glb",
+        "graphite-l2.glb"
+      ],
+      "tint": {}
+    }
+  ],
+  "levels": [
+    {
+      "bounds": [
+        0.34,
+        0.221,
+        0.268
+      ],
+      "eligible": true,
+      "maxInstances": 1
+    },
+    {
+      "bounds": [
+        0.34,
+        0.221,
+        0.268
+      ],
+      "eligible": false,
+      "maxInstances": 1
+    },
+    {
+      "bounds": [
+        0.34,
+        0.221,
+        0.268
+      ],
+      "eligible": false,
+      "maxInstances": 1
+    }
+  ],
+  "parts": [
+    {
+      "id": "shell",
+      "parent": null,
+      "slots": [
+        "plastic"
+      ],
+      "mass": 0.45,
+      "anchor": "free",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "status": "solid",
+      "intact": "shell",
+      "replacement": null,
+      "shapes": [
+        {
+          "id": "shell",
+          "type": "box",
+          "center": [
+            0,
+            0.1105,
+            0
+          ],
+          "size": [
+            0.34,
+            0.221,
+            0.268
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "circuit",
+      "parent": "shell",
+      "slots": [
+        "metal"
+      ],
+      "mass": 0.6,
+      "anchor": "free",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "status": "solid",
+      "intact": "circuit",
+      "replacement": null,
+      "shapes": [
+        {
+          "id": "circuit",
+          "type": "box",
+          "center": [
+            0,
+            0.1105,
+            0
+          ],
+          "size": [
+            0.272,
+            0.0442,
+            0.134
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pane",
+      "parent": "shell",
+      "slots": [
+        "glass"
+      ],
+      "mass": 0.45,
+      "anchor": "free",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "status": "solid",
+      "intact": "pane",
+      "replacement": null,
+      "shapes": [
+        {
+          "id": "pane",
+          "type": "box",
+          "center": [
+            0,
+            0.119,
+            -0.1028
+          ],
+          "size": [
+            0.321,
+            0.187,
+            0.002
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    }
+  ],
+  "slots": [
+    {
+      "id": "plastic"
+    },
+    {
+      "id": "metal"
+    },
+    {
+      "id": "glass"
+    }
+  ],
+  "sockets": [
+    {
+      "id": "handle",
+      "part": "shell",
+      "center": [
+        0.13,
+        0.024,
+        -0.026
+      ],
+      "size": [
+        0.012,
+        0.012,
+        0.012
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "stance",
+      "part": "shell",
+      "center": [
+        0.13,
+        -0.74,
+        0.598
+      ],
+      "size": [
+        0.005,
+        0.005,
+        0.005
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "entry",
+      "part": "shell",
+      "center": [
+        0.13,
+        0.16,
+        0.598
+      ],
+      "size": [
+        0.6,
+        1.8,
+        0.6
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "port",
+      "part": "shell",
+      "center": [
+        0,
+        0.1105,
+        -0.134
+      ],
+      "size": [
+        0.005,
+        0.005,
+        0.005
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "image",
+      "part": "shell",
+      "center": [
+        0,
+        0.119,
+        -0.1028
+      ],
+      "size": [
+        0.321,
+        0.187,
+        0.002
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "left",
+      "part": "shell",
+      "center": [
+        -0.15000000000000002,
+        0.018,
+        0.134
+      ],
+      "size": [
+        0.005,
+        0.005,
+        0.005
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "base-0-0",
+      "part": "shell",
+      "center": [
+        -0.17,
+        0,
+        -0.09
+      ],
+      "size": [
+        0.005,
+        0.005,
+        0.005
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "base-0-1",
+      "part": "shell",
+      "center": [
+        -0.17,
+        0,
+        0.134
+      ],
+      "size": [
+        0.005,
+        0.005,
+        0.005
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "right",
+      "part": "shell",
+      "center": [
+        0.15000000000000002,
+        0.018,
+        0.134
+      ],
+      "size": [
+        0.005,
+        0.005,
+        0.005
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "base-1-0",
+      "part": "shell",
+      "center": [
+        0.17,
+        0,
+        -0.09
+      ],
+      "size": [
+        0.005,
+        0.005,
+        0.005
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "base-1-1",
+      "part": "shell",
+      "center": [
+        0.17,
+        0,
+        0.134
+      ],
+      "size": [
+        0.005,
+        0.005,
+        0.005
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ],
+  "joints": [],
+  "clips": [],
+  "files": {
+    "graphite-l0.glb": {
+      "sha256": "4784d93f30663023db6f155cc7fbcd2cf0db60e9707c7c7f671ae388483c68ff",
+      "bytes": 137228,
+      "textureBytes": 0,
+      "parts": {
+        "shell": {
+          "triangles": 984,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "pane": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "circuit": {
+          "triangles": 924,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        }
+      }
+    },
+    "graphite-l1.glb": {
+      "sha256": "c831ca496e5cd208c435db7da2fca37464e2aa84ca9fdb281ee4fd0e3c5d8acd",
+      "bytes": 7320,
+      "textureBytes": 0,
+      "parts": {
+        "shell": {
+          "triangles": 60,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "pane": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "circuit": {
+          "triangles": 0,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        }
+      }
+    },
+    "graphite-l2.glb": {
+      "sha256": "4397065291735383b42a2ab3c2d316f8aed93610df0358042eb9f2d20e2a2bf4",
+      "bytes": 6352,
+      "textureBytes": 0,
+      "parts": {
+        "shell": {
+          "triangles": 72,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "pane": {
+          "triangles": 0,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "circuit": {
+          "triangles": 0,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        }
+      }
+    }
+  }
+}

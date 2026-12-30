@@ -1,3 +1,4 @@
+import {label as words,relabel} from './things/localized-text-system/city.ts'
 // Nuri Village, 160 University W #7 and #8. Local dimensions from the five
 // dining room views in tools/survey/photos/nuri.mjs. The left row is not
 // evenly spaced. It narrows at the last post next to the kitchen door.
@@ -258,8 +259,8 @@ function counter(r:Room){
   m.box(x-.434,.977,z,.061,.063,len,0xf5f2ea,STONE)
   r.prop('register',1.978,.913,-half,.998,.926)
   r.patron('counter',2.937,.922,-half)
-  r.counter('Order bibimbap',1.543,.904,'bowl')
-  r.counter('Get a drink',1.552,5.071,'drink')
+  r.counter(words('nuri.counter.order-bibimbap'),1.543,.904,'bowl')
+  r.counter(words('nuri.counter.get-a-drink'),1.552,5.071,'drink')
   r.wall([1.782,5.453],[3.67,5.453],.068,1.17,false)
   r.wall([1.824,-2.33],[4.44,-2.33],.064,1.097,false)
   m.box(3.16,1.796,-3.14,2.665,3.592,1.454,0xe5ded6,PLASTER)
@@ -292,7 +293,7 @@ function counter(r:Room){
     board(r,j===1?'Forecast':'Nuri menu',u,h,v,w,d,-half,graphite)
     if(j===2){
       const [x,z]=r.world(u-.05,v),[a,b]=r.world(1.506,3.524)
-      const point=r.activity.interact(a,r.y,b,'Read the Nuri menu',()=>{},1.513)
+      const point=r.activity.interact(a,r.y,b,words('nuri.action.read-the-nuri-menu'),()=>{},1.513)
       point.inspect={x,z,y:r.y+h,yaw:r.yaw-half,width:w+.067,height:d+.086,seconds:12,dismiss:'Close menu'}
     }
   }
@@ -325,9 +326,9 @@ function hotPot(r:Room){
   const bubbles=assembly(r,soup,x,h+.106,z,'Simmering stew')
   let open=false,t=0,phase=0
   const [a,b]=r.world(x+.451,z)
-  const point=r.activity.interact(a,r.y,b,'Uncover the stew',note=>{
+  const point=r.activity.interact(a,r.y,b,words('nuri.action.uncover-the-stew'),note=>{
     open=!open
-    point.label=open?'Cover the stew':'Uncover the stew'
+    relabel(point,open?words('nuri.action.cover-the-stew'):words('nuri.action.uncover-the-stew'))
     note(467,.011,.19,open?0:.36)
     note(688,.009,.21,open?.07:.412)
   },1.436)

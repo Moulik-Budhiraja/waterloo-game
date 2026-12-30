@@ -1,3 +1,6 @@
+import {tableGroup} from './things/restaurant-seating/groups.ts'
+import {fixed as boardText} from './things/localized-text-system/screen.ts'
+import {label as words} from './things/localized-text-system/city.ts'
 import * as T from 'three'
 import {Batch,LIGHT,PANEL,PLASTER,STEEL,STONE,WOOD} from './mesh.ts'
 import {half,pi,iron,trim,cream} from './west-shell.ts'
@@ -10,6 +13,7 @@ import type {Room} from './room.ts'
 
 const oak=0x9d6641,pearl=0xece6dc,teal=0x63879a,red=0xa64f39,slate=0x535657
 export function roundTable(r:Room,x:number,z:number,top=pearl){
+  const finishGroup=tableGroup(r,'roundTable',x,z,0,1.398,1.398,.771)
   const {m}=r
   m.post(x,.68,z,.077,.696,iron,18,.696)
   m.post(x,.752,z,.019,.699,top,18,.693)
@@ -31,6 +35,7 @@ export function roundTable(r:Room,x:number,z:number,top=pearl){
       cup(m,qx,.773,qz)
     }else r.seat(...p,a)
   }
+  finishGroup()
 }
 
 function hall(r:Room){
@@ -154,7 +159,7 @@ export function trays(r:Room,x:number,z:number,a:number,w:number,kind:'main'|'sa
     r.glass.face(...m.world(0,1.396,.226),w,.285,0xc5dace,0,a)
   })
   r.block(x,z,w,d,a,1.572)
-  r.counter(salad?'Make a salad':kind==='main'?'Pick up lunch':'Take a dessert',
+  r.counter(salad?boardText('city.counter.make-a-salad'):kind==='main'?boardText('city.counter.pick-up-lunch'):boardText('city.counter.take-a-dessert'),
     ...local(x,z,a,.211,d*.5+.281),kind==='dessert'?'snack':'meal')
 }
 
@@ -175,7 +180,7 @@ function servery(r:Room){
   m.box(-13.492,2.588,7.621,2.808,.869,.271,cream)
   kitchenette(r,-13.392,14.918,pi,4.28)
   kitchenette(r,-15.497,11.528,half,4.817)
-  r.counter('Heat a snack',-12.219,14.136,'snack')
+  r.counter(words('west-grebel-dining.counter.heat-a-snack'),-12.219,14.136,'snack')
   m.box(-11.344,.993,10.626,.884,1.991,1.267,0xd1d2cc)
   m.box(-11.823,1.691,10.626,.074,.592,1.197,pearl)
   m.box(-11.823,.731,10.626,.074,1.297,1.197,pearl)

@@ -1,3 +1,4 @@
+import {layoutCode} from './things/campus-building-registry/presentation.ts'
 import {mathBridge,mathWorld,mcLevel} from './math-plan.ts'
 import {linkGrade} from './pac-link.ts'
 import {scienceSection} from './science-plan.ts'
@@ -12,7 +13,7 @@ import type {Plan,Layout,Edge,Entrance} from './layout.ts'
 
 // A passage has two independent doorways on the upper levels. Under it the
 // path, roadway or railway is still part of the outdoor map.
-export type Portal=Entrance&{owner:Layout,level:number,y:number,label:string}
+export type Portal=Entrance&{owner:Layout,level:number,y:number,label:string,caption?:string}
 export type Passage={line:Line,ends:[Portal,Portal],points:Ring,width:number,metres:number[],length:number}
 export function linkBuildings(plan:Plan,name:string,start:string,f1:number,finish:string,f2:number,width=3.74) {
   const line=plan.data.streets.find(s=>s.sky&&s.name===name)
@@ -83,6 +84,8 @@ export function linkBuildings(plan:Plan,name:string,start:string,f1:number,finis
   for(const [,,d] of segments(points))metres.push(length+=d)
   const path:Passage={line,ends:[a,b],points,width,metres,length}
   for(const port of path.ends){
+    // Keep original connection keys for callers that identify a passage.
+    port.caption=layoutCode(port.label)
     const e=port.owner.edges[port.edge]
     if(!e.link)e.link=port
     else if(e.link.level<port.level)e.upperLink=port

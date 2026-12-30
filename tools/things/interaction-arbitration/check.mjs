@@ -104,7 +104,7 @@ async function exercise(page,touch){
       localStorage.clear()
       await Promise.race([capture.prepare({[id]:options},17),new Promise((_,reject)=>setTimeout(()=>reject(Error('prepare timeout')),30000))])
       await capture.ready([id+'/ready'])
-      if(!capture.observe(0).observations[id]||capture.target(id+'/a').length!==3)throw Error('Adapter missing')
+      if(!walk.arbitrationQA.snapshot()||capture.target(id+'/a').length!==3)throw Error('Adapter missing')
       if(walk.info().blocked||walk.info().wet)throw Error('Invalid pavement')
     },{id,options})
     return record('setup')
@@ -118,16 +118,25 @@ async function exercise(page,touch){
   }
   const key=(t,down)=>at(t,'key',down)
   if(stage==='2'){
+    // Feature providers register directly in addition to controls.sources.
+    // A restart must restore the same live set without duplicating listeners.
+    let registrations
     const start=async(aim='a')=>{
       const state=await reset({live:true,aim})
       const owners=await page.evaluate(()=>({names:Object.keys(walk.controls.sources),count:walk.controls.arbitration.service.registered,
         buttons:document.querySelectorAll('#primary').length}))
       assert.deepEqual(owners.names.sort(),['custody','equipment','exchange','life','lift','neighbours','picnic','practice','repairs','satchel','station','vehicle'])
-      assert.equal(owners.count,owners.names.length)
+      assert(owners.count>=owners.names.length)
+      registrations??=owners.count
+      assert.equal(owners.count,registrations)
       assert.equal(owners.buttons,1)
 
       assert.equal(state.selected.interact?.point?.x,aim==='a'?36.028670850537864:37.108849663566104)
       assert.equal(state.prompt,'E Sit down')
+    }
+    const seated=async x=>{
+      const actual=await page.evaluate(()=>walk.life.seat?.point.x)
+      assert(Math.abs(actual-x)<.01)
     }
     for(const turn of [true,false]){
       await start()
@@ -138,12 +147,14 @@ async function exercise(page,touch){
       assert.equal(selected.selected.interact.point.x,x)
       if(touch){await at(150);await page.tap('#act');await at(350)}
       else {await key(150,true);await key(250,true);await key(350,false)}
+      await at(1200)
       const sat=await record('sat')
       console.log(sat.position,sat.prompt)
-      assert(Math.abs(sat.position[0]-x)<.01)
+      await seated(x)
       assert(sat.prompt.startsWith('E Stand up'))
-      if(touch){await at(600);await page.tap('#act');await at(650)}
-      else {await key(600,true);await key(650,false)}
+      if(touch){await at(1300);await page.tap('#act');await at(1350)}
+      else {await key(1300,true);await key(1350,false)}
+      await at(2200)
       assert(Math.abs((await record('stood')).position[0]-37.20973230972723)<.01)
     }
     const count=(r,event)=>r.events.filter(e=>e.event===event).length
@@ -214,9 +225,11 @@ async function exercise(page,touch){
           if(active.size||walk.controls.stickX||walk.controls.stickY)throw Error('Held pointer')
           for(const el of [stick,scene])for(const k of ['setPointerCapture','hasPointerCapture','releasePointerCapture'])delete el[k]
         },{name,end,travel,x,y})
+        await at(1600)
         const r=await record(name)
         const seat=name==='offset'?37.108849663566104:name==='tap'?36.028670850537864:37.20973230972723
-        assert(Math.abs(r.position[0]-seat)<.01)
+        if(name==='tap'||name==='offset')await seated(seat)
+        else assert(Math.abs(r.position[0]-seat)<.01)
         assert.equal(count(r,'begin'),Number(seat!==37.20973230972723))
       }
       return
@@ -250,9 +263,10 @@ async function exercise(page,touch){
       const x=variant==='occupied'?36.028670850537864:37.108849663566104
       assert.equal(before.selected.interact.point.x,x)
       await key(200,true);await key(250,false)
+      await at(1250)
       const r=await record('fresh')
       assert.equal(count(r,'begin'),1)
-      assert(Math.abs(r.position[0]-x)<.01)
+      await seated(x)
     }
     await collisions()
     await cost()

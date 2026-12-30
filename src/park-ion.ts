@@ -1,3 +1,4 @@
+import {action as boardAction} from './things/localized-text-system/controls.ts'
 import {Batch,STEEL,PAINT,LIGHT,type V} from './mesh.ts'
 import type {Graphics} from './graphics.ts'
 import type {CampusProps} from './site.ts'
@@ -134,6 +135,6 @@ export function payment(site:CampusProps,s:Station){
     light.visible=false
     site.group.add(light)
     const validator={x:cx,y,z:cz,yaw,light}
-    site.points.add({x,y:s.deck(s.uv(x,z)[0]),z,label:'Tap WatCard',radius:1.57,validator},x,z,1.57)
+    site.points.add({x,y:s.deck(s.uv(x,z)[0]),z,...boardAction('city.prompt.tap-watcard'),radius:1.57,validator},x,z,1.57)
   }
 }

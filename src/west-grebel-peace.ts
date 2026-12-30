@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import type {Room} from './room.ts'
 import {LIGHT,STEEL,WOOD} from './mesh.ts'
 import {local} from './geo.ts'
@@ -80,7 +81,7 @@ function exhibition(r:Room){
   }
   panelLights(r,30.166,14.514,4,1,3.093,0)
   kitchenette(r,42.93,11.749,pi,4.023)
-  r.counter('Pour coffee',42.819,10.89,'coffee')
+  r.counter(words('west-grebel-peace.counter.pour-coffee'),42.819,10.89,'coffee')
   m.post(41.479,1.05,9.439,.067,.517,cedar,14,.519,WOOD)
   m.post(41.479,.063,9.439,1,.053,iron,7,.053,STEEL)
   m.post(41.479,0,9.439,.079,.352,iron,11)

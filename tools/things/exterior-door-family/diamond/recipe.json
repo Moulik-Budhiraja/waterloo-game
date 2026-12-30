@@ -1,0 +1,841 @@
+{
+  "version": 1,
+  "item": "exterior-door-family",
+  "model": "diamond",
+  "budget": "body",
+  "reference": "bay",
+  "origin": "threshold",
+  "seed": 12345,
+  "sources": [
+    {
+      "date": "2026-12-20",
+      "url": "https://www.waterloo.ca/media/3o0pxs5e/macgregor-albert-heritage-district-plan.pdf#page=79",
+      "dimensions": [
+        0.9234,
+        2.032,
+        0.16445
+      ]
+    }
+  ],
+  "inputs": [
+    {
+      "path": "../stock.py",
+      "sha256": "872c2a7dd01edd7556c104237533e2809c7cd10a857353817146be806faa9914"
+    }
+  ],
+  "variants": [
+    {
+      "id": "stock",
+      "outputs": [
+        "stock-l0.glb",
+        "stock-l1.glb",
+        "stock-l2.glb"
+      ],
+      "tint": {}
+    }
+  ],
+  "parts": [
+    {
+      "id": "leaf",
+      "slots": [
+        "paint"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 15.75,
+      "anchor": "breakaway",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "base",
+          "type": "box",
+          "center": [
+            0,
+            0.5645,
+            0
+          ],
+          "size": [
+            0.9144,
+            1.111,
+            0.04445
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "bead-field-in",
+          "type": "box",
+          "center": [
+            -0.1986,
+            0.615,
+            0
+          ],
+          "size": [
+            0.309,
+            0.794,
+            0.04945
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "jamb-in",
+          "type": "box",
+          "center": [
+            -0.3136,
+            1.55,
+            0
+          ],
+          "size": [
+            0.2872,
+            0.34,
+            0.04445
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "bead-field-out",
+          "type": "box",
+          "center": [
+            0.1986,
+            0.615,
+            0
+          ],
+          "size": [
+            0.309,
+            0.794,
+            0.04945
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "jamb-out",
+          "type": "box",
+          "center": [
+            0.3136,
+            1.55,
+            0
+          ],
+          "size": [
+            0.2872,
+            0.34,
+            0.04445
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "sill",
+          "type": "box",
+          "center": [
+            0,
+            1.25,
+            0
+          ],
+          "size": [
+            0.9144,
+            0.26,
+            0.04445
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "top",
+          "type": "box",
+          "center": [
+            0,
+            1.8805,
+            0
+          ],
+          "size": [
+            0.9144,
+            0.321,
+            0.04445
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "corner-00",
+          "type": "box",
+          "center": [
+            -0.085,
+            1.465,
+            0
+          ],
+          "size": [
+            0.17,
+            0.17,
+            0.04445
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "corner-01",
+          "type": "box",
+          "center": [
+            -0.085,
+            1.635,
+            0
+          ],
+          "size": [
+            0.17,
+            0.17,
+            0.04445
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "corner-10",
+          "type": "box",
+          "center": [
+            0.085,
+            1.465,
+            0
+          ],
+          "size": [
+            0.17,
+            0.17,
+            0.04445
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "corner-11",
+          "type": "box",
+          "center": [
+            0.085,
+            1.635,
+            0
+          ],
+          "size": [
+            0.17,
+            0.17,
+            0.04445
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "leaf",
+      "replacement": null
+    },
+    {
+      "id": "pane",
+      "slots": [
+        "glass"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 17,
+      "anchor": "breakaway",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "diamond",
+          "type": "box",
+          "center": [
+            0,
+            1.55,
+            0
+          ],
+          "size": [
+            0.34,
+            0.34,
+            0.006
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "pane",
+      "replacement": null
+    },
+    {
+      "id": "hinges",
+      "slots": [
+        "nickel"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0.5,
+      "anchor": "breakaway",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "barrel-0",
+          "type": "box",
+          "center": [
+            -0.4572,
+            0.209,
+            -0.025225
+          ],
+          "size": [
+            0.012,
+            0.1,
+            0.012
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "barrel-1",
+          "type": "box",
+          "center": [
+            -0.4572,
+            1.025,
+            -0.025225
+          ],
+          "size": [
+            0.012,
+            0.1,
+            0.012
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "barrel-2",
+          "type": "box",
+          "center": [
+            -0.4572,
+            1.841,
+            -0.025225
+          ],
+          "size": [
+            0.012,
+            0.1,
+            0.012
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "hinges",
+      "replacement": null
+    },
+    {
+      "id": "lever",
+      "slots": [
+        "nickel"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0.25,
+      "anchor": "breakaway",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "rose-in",
+          "type": "box",
+          "center": [
+            0.3922,
+            0.99,
+            -0.026225
+          ],
+          "size": [
+            0.055,
+            0.055,
+            0.008
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "cylinder-in",
+          "type": "box",
+          "center": [
+            0.3922,
+            0.99,
+            -0.051225
+          ],
+          "size": [
+            0.021,
+            0.021,
+            0.043
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "bead-in",
+          "type": "box",
+          "center": [
+            0.3422,
+            0.99,
+            -0.074225
+          ],
+          "size": [
+            0.12,
+            0.022,
+            0.016
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "rose-out",
+          "type": "box",
+          "center": [
+            0.3922,
+            0.99,
+            0.026225
+          ],
+          "size": [
+            0.055,
+            0.055,
+            0.008
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "cylinder-out",
+          "type": "box",
+          "center": [
+            0.3922,
+            0.99,
+            0.051225
+          ],
+          "size": [
+            0.021,
+            0.021,
+            0.043
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "bead-out",
+          "type": "box",
+          "center": [
+            0.3422,
+            0.99,
+            0.074225
+          ],
+          "size": [
+            0.12,
+            0.022,
+            0.016
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "lever",
+      "replacement": null
+    },
+    {
+      "id": "latch",
+      "slots": [
+        "nickel"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0.25,
+      "anchor": "breakaway",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "tongue",
+          "type": "box",
+          "center": [
+            0.4572,
+            0.99,
+            0
+          ],
+          "size": [
+            0.006,
+            0.028,
+            0.016
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "rose-in",
+          "type": "box",
+          "center": [
+            0.3922,
+            1.14,
+            -0.026225
+          ],
+          "size": [
+            0.05,
+            0.05,
+            0.008
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "rose-out",
+          "type": "box",
+          "center": [
+            0.3922,
+            1.14,
+            0.026225
+          ],
+          "size": [
+            0.05,
+            0.05,
+            0.008
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "latch",
+      "replacement": null
+    },
+    {
+      "id": "bolt",
+      "slots": [
+        "seal"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0.25,
+      "anchor": "breakaway",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "throw",
+          "type": "box",
+          "center": [
+            0.4572,
+            1.14,
+            0
+          ],
+          "size": [
+            0.006,
+            0.024,
+            0.018
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "keyway-in",
+          "type": "box",
+          "center": [
+            0.3922,
+            1.14,
+            -0.032225
+          ],
+          "size": [
+            0.005,
+            0.016,
+            0.004
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "keyway-out",
+          "type": "box",
+          "center": [
+            0.3922,
+            1.14,
+            0.032225
+          ],
+          "size": [
+            0.005,
+            0.016,
+            0.004
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "bolt",
+      "replacement": null
+    }
+  ],
+  "sockets": [
+    {
+      "id": "grip-in",
+      "part": "lever",
+      "center": [
+        0.3422,
+        0.99,
+        -0.082225
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "lock-in",
+      "part": "bolt",
+      "center": [
+        0.3922,
+        1.14,
+        -0.034225
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "grip-out",
+      "part": "lever",
+      "center": [
+        0.3422,
+        0.99,
+        0.082225
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "lock-out",
+      "part": "bolt",
+      "center": [
+        0.3922,
+        1.14,
+        0.034225
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ],
+  "slots": [
+    {
+      "id": "paint",
+      "hex": "75503a"
+    },
+    {
+      "id": "glass",
+      "hex": "c2d8db"
+    },
+    {
+      "id": "nickel",
+      "hex": "b6bbbf"
+    },
+    {
+      "id": "seal",
+      "hex": "202024"
+    }
+  ],
+  "joints": [],
+  "clips": [],
+  "levels": [
+    {
+      "bounds": [
+        0.9234,
+        2.032,
+        0.16445
+      ],
+      "maxInstances": 16,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        0.9234,
+        2.032,
+        0.16445
+      ],
+      "maxInstances": 64,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        0.9234,
+        2.032,
+        0.16445
+      ],
+      "maxInstances": 320,
+      "eligible": false
+    }
+  ],
+  "guides": {
+    "version": 1,
+    "probe": 0.001,
+    "axis": [
+      0,
+      1,
+      0
+    ],
+    "swing": {
+      "entry": 1.531,
+      "storm": -1.531,
+      "french": 1.554
+    },
+    "travel": {
+      "patio": 0.84
+    }
+  }
+}

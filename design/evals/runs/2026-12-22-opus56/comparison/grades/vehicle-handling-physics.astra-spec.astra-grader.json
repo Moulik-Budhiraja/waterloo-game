@@ -1,0 +1,89 @@
+{
+ "case": "vehicle-handling-physics",
+ "stage": "spec",
+ "author": "astra",
+ "letter": "A",
+ "grader": "gpt-6.3-astra high",
+ "scores": {
+  "completeness": 4,
+  "concreteness": 4,
+  "references": 3,
+  "direction": 4,
+  "fun": 4,
+  "buildability": 3,
+  "testability": 4
+ },
+ "defects": [
+  {
+   "severity": "major",
+   "what": "Keeping the old profile and the existing top-speed assertion conflicts with the new power law. The free-roam fixture (body 0, coat 123, key test) is worn with profile.top = 35.065 m/s. Integrating the stated 73.5 kW sedan gearing, cuts and resistances on the flat gives about 38.45 m/s after the test's 28 s. Clamping to pass would violate the no-clamp rule.",
+   "where": "Interfaces / Migration, lines 98–104, and Coverage, line 110",
+   "guide": "curator",
+   "rule": "Evaluate each retained numeric regression against its actual seeded vehicle and specify how obsolete limits are migrated without changing unrelated assertions."
+  },
+  {
+   "severity": "major",
+   "what": "The spec requires full braking on W+S, but src/input.ts:128 subtracts S from W before Driving.step. Holding both is indistinguishable from releasing both and would produce coast or regeneration. No separate signal reaches the fallback adapter.",
+   "where": "States and edge cases, line 78, and Migration, lines 98–100",
+   "guide": "curator",
+   "rule": "Trace every simultaneous input through the existing input type and specify the smallest hook that preserves distinctions lost before the item runs."
+  },
+  {
+   "severity": "major",
+   "what": "The current renderer gets a single averaged phase and the rigid body matrix. It has no steering or vertical travel input. At 4° of roll a hub 0.8 m from centre moves about 5.6 cm vertically even on a flat road. Wheels will sink or float and straight front wheels will contradict the promised visible understeer. Averaging wrapped phases also jumps at the wrap boundary.",
+   "where": "Steering, tyres and brakes, lines 64–72, and Migration, line 102",
+   "guide": "curator",
+   "rule": "For visible suspension specify how each existing mesh receives travel, steering and continuous rotation, and require a ground-contact view before future part hooks exist."
+  },
+  {
+   "severity": "major",
+   "what": "The exit gate keeps the old 0.55 m/s signed-speed test. A sideways skid can have zero forward speed while crossing the road quickly. src/main.ts:317 would start Cabins.exit, which zeroes speed and suspends driving during the exit. There is no guard against leaving during a spin or rollover either.",
+   "where": "States and edge cases, line 78, and Interfaces, lines 94–100",
+   "guide": "curator",
+   "rule": "When replacing scalar motion with a rigid body, define safe exit and parking using total motion, orientation and contact state and test a sideways slide."
+  },
+  {
+   "severity": "major",
+   "what": "Rollovers are explicitly allowed, but inverted wheels fail the normal test, the legacy shell probes check horizontal obstacles and the fallback specifies no ground contact for the roof or sides. No stop or recovery is defined for an inverted car before shared physics arrives.",
+   "where": "Support and transfer, line 50, and fallback body, line 92",
+   "guide": "curator",
+   "rule": "For each allowed loss of wheel support define chassis contact and recovery in the fallback as well as in the eventual shared solver."
+  },
+  {
+   "severity": "minor",
+   "what": "The archived truck sequence supports the observed bumper recovery, with the stated camera caveat. It is the only timed GTA V behaviour. The shift cut and steering response have no measured counterparts, and the generic tuning rationale does not explain those specific choices.",
+   "where": "References, lines 9–13, and Pull and coast, line 56",
+   "guide": "curator",
+   "rule": "Time at least one primary control response and one recovery in the named driving reference and tie each chosen departure to an observable target."
+  },
+  {
+   "severity": "minor",
+   "what": "Commands are required to reject a wrong owner, but the command has no owner field and no explicit generation change on a driver-only handover. It is unclear how the delayed old driver's command is distinguished on an unchanged body.",
+   "where": "Interfaces, line 94, and acceptance check 7",
+   "guide": "curator",
+   "rule": "Specify the ownership token on a command or require a generation increment at every handover, including those that keep the body attached."
+  },
+  {
+   "severity": "minor",
+   "what": "A fresh airborne spawn seeds contacts silently, whereas check 2 expects four lift events without specifying a grounded sample before the displacement. Check 4 has no release instant in the shift cut. The moving bend starts every row in first at 12 m/s, which forces immediate upshifts for some rows without saying how to account for them in the comparison.",
+   "where": "Acceptance checks 2, 4 and 5, lines 129–143",
+   "guide": "curator",
+   "rule": "Specify the pre-transition tick, velocity-matched gear, pedal state and release tick for each moving or interrupted fixture."
+  },
+  {
+   "severity": "minor",
+   "what": "The player conversion groups body integration, legacy collision consequences, visuals and parking in one hour. The final hour also includes fleet binding, parity, the full regression and recording suite and profiling. The performance setup names Ralph without a hardware or browser baseline a stranger can identify.",
+   "where": "Milestones 6 and 8, lines 121–123, and check 8",
+   "guide": "curator",
+   "rule": "Budget integration and recorded regression runs separately and name a reproducible hardware and browser baseline for the performance gate."
+  },
+  {
+   "severity": "minor",
+   "what": "The visible body motion lacks the required Art direction section. The default spec validator reports this omission, although hidden mode passes. There is no side-by-side visual baseline or acceptable wheel clearance for the current fleet.",
+   "where": "Coverage through Milestones, lines 106–112",
+   "guide": "curator",
+   "rule": "Treat motion on existing assets as visible and include its reference pose, clipping tolerance, rendering budget and validation mode."
+  }
+ ],
+ "summary": "The six calibrations give coherent straight-line results, and the contact, handover, streaming and failure rules are unusually useful to a builder. The fallback still needs a safe overturned state, a way to display wheel travel and corrections to the input, exit and legacy speed contracts. The measured truck recovery is credible but covers only one part of driving feel."
+}

@@ -1,3 +1,4 @@
+import {choice,label} from '../localized-text-system/city.ts'
 import type {Context,Thing} from '../feature-modules/index.ts'
 import type {Residents} from '../resident-model/index.ts'
 import type {Relationships} from '../relationships/index.ts'
@@ -43,7 +44,7 @@ function install(ctx:Context){
   const items=news.phone()
   if(items.length)return ()=>{
    const current=news.phone()
-   ctx.city.show('Group messages',current.map(i=>i.text).join('\n'),[['Back',()=>ctx.city.phone()]])
+   ctx.city.show(label('phone.home.groups'),current.map(i=>i.text),[choice(label('phone.home.back'),()=>ctx.city.phone())])
    for(const i of current)news.open('player',i.key)
   }
  }

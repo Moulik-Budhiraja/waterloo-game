@@ -1,3 +1,4 @@
+import {threshold as recordThreshold} from './things/room-plates/inventory.ts'
 import {board} from './classroom.ts'
 import {twoCasements} from './eng-two-plan.ts'
 import {tileCeiling,wallClock,roll,avDesk,looseBank} from './eng-instruction.ts'
@@ -120,6 +121,7 @@ function fit(r:Room,space:TeachingSpace){
   if(id==='1736')fixed(r,name)
   else movable(r,name)
   for(const [X,Z] of space.doors){
+    recordThreshold(r,'lecture',X,0,Z,0,1.55,name)
     r.plate(name,X,2.486,Z+.166,0,0x36312f,ivory)
     r.m.box(X,2.408,Z-.24,.292,.132,.081,0x36724d,PAINT)
     r.m.box(X,2.409,Z-.283,.167,.031,.012,0xf4fffa,LIGHT)

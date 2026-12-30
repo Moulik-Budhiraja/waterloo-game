@@ -35,7 +35,10 @@ const result=await build({absWorkingDir:'/',entryPoints:['./src/main.ts'],bundle
 const files=Object.fromEntries(result.outputFiles.map(f=>[f.path.split('/').pop(),f.text]))
 const origin='http://127.0.0.1/?qa',clock=Date.parse('2026-12-19T17:00:00Z')
 const browser=await chromium.launch({channel:'chrome',args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist','--mute-audio']})
+// ONLY=regex selects trials by name, so a long run can be split.
+const only=process.env.ONLY&&new RegExp(process.env.ONLY)
 async function visit(options,run){
+  if(only&&!only.test(options.name))return
   const context=await browser.newContext({viewport:{width:960,height:540},deviceScaleFactor:1})
   try{
     const page=await context.newPage(),errors=[]
@@ -125,7 +128,7 @@ async function capture(page,name){
         c.updateMatrixWorld()
       }
     },wide)
-    await page.evaluate(draw,{view:{},tick:0,control:true})
+    await page.evaluate(draw,{view:{id:'player'},tick:0,control:true})
     const path=join(out,name+(wide?'wide':'close')+'.jpg')
     await page.screenshot({path,quality:95})
     assert(fs.statSync(path).size>10000)
@@ -321,7 +324,6 @@ try{
       ...'drink tea meal snack pizza burger bowl cone rocks sticks half'.split(' ').map(k=>['lunch-'+k,undefined,undefined,k])
     ]
     for(const [name,open,amount,product] of trials){
-      if(process.env.ONLY&&!new RegExp(process.env.ONLY).test(name))continue
       await visit({name,city:true,open,amount,product,owed:name==='repay'?48:0},async(page,reload)=>{
         if(name==='wallets'){
           await page.evaluate(()=>walk.streaming.auditTown())
@@ -337,7 +339,7 @@ try{
       })
     }
   }
-  if(!process.env.ONLY&&process.argv[2]!=='1')for(const [name,values] of Object.entries(cases)){
+  if(process.argv[2]!=='1')for(const [name,values] of Object.entries(cases)){
     await visit({name,values},async(page,reload)=>{
       await page.evaluate(()=>walk.economyProbe.scenario(false))
       if(['rent','rollback','inventoryDenied','economyDenied'].includes(name)){
@@ -346,5 +348,5 @@ try{
       }
     })
   }
-  if(!process.env.ONLY)await checks()
+  await checks()
 }finally{await browser.close()}

@@ -1,3 +1,5 @@
+import {fixed as boardText} from './things/localized-text-system/screen.ts'
+import {label as words} from './things/localized-text-system/city.ts'
 import {CARPET,LIGHT,PLASTER,STEEL,STONE,WOOD} from './mesh.ts'
 import {local} from './geo.ts'
 import {half,ink,ivory,pi} from './furniture.ts'
@@ -47,8 +49,8 @@ function cafe(r:Room){
   r.block(14.051,26.928,5.335,2.101,0,1.043)
   r.prop('espresso',12.839,27.571,0,1.054,.829)
   r.prop('display',15.49,27.537,0,1.047,.817)
-  r.counter('Get an Eye Opener coffee',12.761,28.469,'coffee')
-  r.counter('Pick up a snack',15.526,28.469,'snack')
+  r.counter(words('optometry-commons.counter.get-an-eye-opener-coffee'),12.761,28.469,'coffee')
+  r.counter(words('optometry-commons.counter.pick-up-a-snack'),15.526,28.469,'snack')
   for(const [i,x] of [4.418,7.003,11.174,13.858,16.613].entries()){
     const z=31.126
     m.post(x,0,z,.049,.252,ink,16)
@@ -96,7 +98,7 @@ function library(r:Room){
   r.divider(3.868,48.792,5.635,half)
   r.divider(5.034,48.449,4.921,half)
   r.divider(4.44,50.873,1.199)
-  copier(r,5.197,32.804,'Print an Optometry map')
+  copier(r,5.197,32.804,boardText('city.counter.print-an-optometry-map'))
   m.box(10.176,.473,34.003,.766,.946,3.052,oak,WOOD)
   m.box(10.176,.967,34.003,.849,.065,3.147,white,STONE)
   r.block(10.176,34.003,.822,3.116)

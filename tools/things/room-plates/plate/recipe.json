@@ -1,0 +1,161 @@
+{
+  "version": 1,
+  "item": "room-plates",
+  "model": "plate",
+  "budget": "small",
+  "seed": 12345,
+  "reference": "stop",
+  "origin": "mount",
+  "sources": [
+    {
+      "url": "https://uwaterloo.ca/facilities/policies-guidelines/interior-signage",
+      "date": "2008-01-09",
+      "dimensions": [
+        0.24,
+        0.122,
+        0.019
+      ],
+      "basis": "Chosen fallback DC finish and size, not measured on site"
+    },
+    {
+      "url": "https://www.brailleliteracycanada.ca/storage/standards/BLC%20Accessible%20Signage%20Guidelines%202024.pdf",
+      "date": "2024-01-01",
+      "dimensions": [
+        0.24,
+        0.122,
+        0.02
+      ],
+      "basis": "2024 guidance. Test fixture only"
+    }
+  ],
+  "inputs": [
+    {
+      "path": "relief.json",
+      "sha256": "cbe4b6dd637c752c610b3927a95fd1b647716a47e789f959e977980546e2d9bf"
+    },
+    {
+      "path": "../outline.py",
+      "sha256": "0a2d80bf15e662f5dfcc2d7a8e826f7927c2c98f0c569274ea9a52dc0694c15c"
+    }
+  ],
+  "variants": [
+    {
+      "id": "printed",
+      "tint": {},
+      "outputs": [
+        "printed-l0.glb",
+        "printed-l1.glb",
+        "printed-l2.glb"
+      ]
+    },
+    {
+      "id": "tactile",
+      "tint": {},
+      "outputs": [
+        "tactile-l0.glb",
+        "tactile-l1.glb",
+        "tactile-l2.glb"
+      ]
+    }
+  ],
+  "levels": [
+    {
+      "bounds": [
+        0.24,
+        0.122,
+        0.0195
+      ],
+      "maxInstances": 8,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        0.24,
+        0.122,
+        0.019
+      ],
+      "maxInstances": 24,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        0.24,
+        0.122,
+        0.019
+      ],
+      "maxInstances": 96,
+      "eligible": false
+    }
+  ],
+  "parts": [
+    {
+      "id": "plate",
+      "parent": null,
+      "slots": [
+        "support",
+        "insert",
+        "fastener",
+        "raised"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0.19,
+      "anchor": "breakaway",
+      "status": "decorative",
+      "reason": "The fixed wall owns collision. Captive studs and bonded insert detach together.",
+      "shapes": [],
+      "intact": "plate",
+      "replacement": null
+    }
+  ],
+  "slots": [
+    {
+      "id": "support",
+      "colour": "#45484a",
+      "roughness": 0.52
+    },
+    {
+      "id": "insert",
+      "colour": "#263548",
+      "roughness": 0.46
+    },
+    {
+      "id": "fastener",
+      "colour": "#45484a",
+      "roughness": 0.52
+    },
+    {
+      "id": "raised",
+      "colour": "#fffaf0",
+      "roughness": 0.46
+    }
+  ],
+  "sockets": [
+    {
+      "id": "mount",
+      "part": "plate",
+      "size": [
+        0.24,
+        0.122,
+        0.001
+      ],
+      "center": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ],
+  "joints": [],
+  "clips": [],
+  "probes": []
+}

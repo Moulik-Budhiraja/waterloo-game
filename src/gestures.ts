@@ -153,22 +153,23 @@ function aim(b:T.Bone,child:T.Bone,point:T.Vector3,k:number){
   b.quaternion.slerp(Q,k)
 }
 export function wrist(actor:Person,right:boolean,pitch:number,yaw:number,k=1){
-  if(actor.body?.controlled)return
+  if(owns(actor.body,right?'HandR':'HandL'))return
   const bone=right?actor.bones.HandR:actor.bones.HandL
   const q=new T.Quaternion().setFromEuler(new T.Euler(pitch,yaw,0,'YXZ'))
   actor.group.getWorldQuaternion(Q).multiply(q)
   bone.quaternion.slerp(bone.parent!.getWorldQuaternion(q).invert().multiply(Q),k)
 }
-export function reach(actor:Person,right:boolean,x:number,y:number,z:number,k:number,elbowDrop=.55){
+export function reach(actor:Person,right:boolean,x:number,y:number,z:number,k:number,elbowDrop=.55,elbowOut=.49,layer?:import('./things/character-animation/layers.ts').Layer){
   const b=actor.bones,side=right?'R':'L',a=b['Arm'+side],f=b['Fore'+side],h=b['Hand'+side]
-  if(owns(actor.body,'Arm'+side))return actor.group.worldToLocal(h.getWorldPosition(V))
+  const reserved=layer&&!layer.ended&&layer.body===actor.body&&layer.mask['Arm'+side]&&!layer.body.controlled
+  if(!reserved&&owns(actor.body,'Arm'+side))return actor.group.worldToLocal(h.getWorldPosition(V))
   actor.group.localToWorld(H.set(x,y,z))
   const S=a.getWorldPosition(new T.Vector3())
   const length=f.position.length(),r=h.position.length()
   const d=clamp(S.distanceTo(H),Math.abs(length-r)+.001,length+r-.004)
   const u=(length*length-r*r+d*d)/(2*d)
   const line=H.clone().sub(S).normalize()
-  actor.group.localToWorld(E.set(right?.49:-.49,y-elbowDrop,z+.286)).sub(S)
+  actor.group.localToWorld(E.set(right?elbowOut:-elbowOut,y-elbowDrop,z+.286)).sub(S)
   E.addScaledVector(line,-E.dot(line)).normalize().multiplyScalar(Math.sqrt(Math.max(0,length*length-u*u)))
   E.addScaledVector(line,u).add(S)
   aim(a,f,E,k);aim(f,h,H,k)
@@ -177,11 +178,17 @@ export function reach(actor:Person,right:boolean,x:number,y:number,z:number,k:nu
 }
 
 export class Gestures{
+  plate=false
+  prepareGrip?:()=>void
+  projectGrip?:(actor:Person,product:Product)=>boolean
   models=new Map<Tool,T.Mesh>()
   held?:T.Mesh
-  grab(actor:Person,name:Tool){
+  model(name:Tool){
     if(!this.models.has(name))this.models.set(name,item(name))
-    const obj=this.models.get(name)!
+    return this.models.get(name)!
+  }
+  grab(actor:Person,name:Tool){
+    const obj=this.model(name)
     if(!obj.parent)actor.group.add(obj)
     obj.visible=actor.model.visible
     this.held=obj
@@ -200,7 +207,10 @@ export class Gestures{
     if(actor.body?.controlled)return
     if(this.held)this.held.visible=false
     const b=actor.bones
-    for(const hand of [b.HandL,b.HandR]){hand.rotation.x=0;hand.rotation.y=0}
+    // Life runs after the arm solver. Only reset wrists free of a pose layer.
+    for(const key of ['HandL','HandR'])if(!owns(actor.body,key)){
+      b[key].rotation.x=0;b[key].rotation.y=0
+    }
     if(action==='wave')wave(actor,t)
     if(action==='pool')poolStroke(actor,t,reach,wrist)
     if(action==='shuffle'){
@@ -384,13 +394,23 @@ export class Gestures{
         wrist(actor,side>0,1.22+.136*(1-strike),.03*side,k)
       }
     }
+    // A plated meal shares the existing left-hand support and right fork.
+    // Its serving owner supplies the dish and cuts once its model is ready.
+    if(this.plate&&carry&&(!action||action==='collect'||action==='eat')){
+      const dish=this.grab(actor,'half') as TakeoutBox
+      dish.animate(actor,action,t,seated,0,portions,reach,wrist)
+      return
+    }
+    if(carry&&this.projectGrip?.(actor,carry))return
     if(chickenBox(carry)&&(!action||action==='collect'||action==='eat'||action==='season')){
       const box=this.grab(actor,carry) as TakeoutBox
       box.animate(actor,action,t,seated,lines,portions,reach,wrist)
       return
     }
     if(carry&&(!action||action==='collect'||action==='eat')){
-      const cup=carry==='coffee'||carry==='drink'||carry==='tea',lift=action==='eat'?blend(t,.08,.57,.994,1.462):0
+      const cup=carry==='coffee'||carry==='drink'||carry==='tea',lift=action!=='eat'?0:!seated?blend(t,.08,.57,.994,1.462):
+        cup?smooth(0,.28,t)*(1-smooth(.88,1.48,t)):smooth(0,.2,t)*(1-smooth(.2,.6,t))
+      const tilt=seated&&cup?lift*(1-smooth(.28,.88,t)):lift
       const pickup=action==='collect'?blend(t,0,.178,.253,.64):0
       const cone=carry==='cone'
       const h=(seated?-.389:0)-(cone?.131*lift:0)
@@ -403,7 +423,7 @@ export class Gestures{
       obj.position.x-=.074
       obj.position.z-=.089
       obj.position.y+=.026
-      obj.rotation.set(lift*(cone?.414:cup?.776:.502),0,.141*lift)
+      obj.rotation.set(tilt*(cone?.414:cup?.776:.502),0,.141*lift)
       obj.scale.setScalar(action==='collect'?smooth(.159,.324,t):1)
     }
   }

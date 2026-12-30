@@ -1,0 +1,68 @@
+{
+  "clean-l0.glb": {
+    "bytes": 235712,
+    "sha256": "54062d470448151797e109d77d55e144d911ee33bbce61834eed20abf9f1854f",
+    "textureBytes": 0,
+    "parts": {
+      "mount": {
+        "triangles": 2732,
+        "colourDraws": 1,
+        "shadowDraws": 1
+      },
+      "tank-enable": {
+        "triangles": 44,
+        "colourDraws": 1,
+        "shadowDraws": 1
+      },
+      "feed": {
+        "triangles": 104,
+        "colourDraws": 1,
+        "shadowDraws": 1
+      }
+    }
+  },
+  "clean-l1.glb": {
+    "bytes": 81604,
+    "sha256": "7c828fd7784b3261b564aff41f80eef8a78b0f2e3027e516731d4c4c2c46dcfa",
+    "textureBytes": 0,
+    "parts": {
+      "mount": {
+        "triangles": 828,
+        "colourDraws": 1,
+        "shadowDraws": 1
+      },
+      "tank-enable": {
+        "triangles": 12,
+        "colourDraws": 1,
+        "shadowDraws": 1
+      },
+      "feed": {
+        "triangles": 32,
+        "colourDraws": 1,
+        "shadowDraws": 1
+      }
+    }
+  },
+  "clean-l2.glb": {
+    "bytes": 2784,
+    "sha256": "2f99327aa64aa04eceffed8277438288c9c04bdbc8969d266cd98e9539662bb4",
+    "textureBytes": 0,
+    "parts": {
+      "mount": {
+        "triangles": 12,
+        "colourDraws": 1,
+        "shadowDraws": 1
+      },
+      "tank-enable": {
+        "triangles": 0,
+        "colourDraws": 0,
+        "shadowDraws": 0
+      },
+      "feed": {
+        "triangles": 0,
+        "colourDraws": 0,
+        "shadowDraws": 0
+      }
+    }
+  }
+}

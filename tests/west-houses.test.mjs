@@ -5,6 +5,7 @@ import {Batch,GLASS} from '../src/mesh.ts'
 import {Chase} from '../src/camera.ts'
 import {clear} from '../src/things/interaction-arbitration/geometry.ts'
 import {Life} from '../src/life.ts'
+import {look} from './activity.mjs'
 import {Walker} from '../src/physics.ts'
 import {local,segments} from '../src/geo.ts'
 import {westSkin} from '../src/west-campus.ts'
@@ -89,12 +90,12 @@ test('the west and north court seat walls and painted lobby chairs have clear st
     assert.ok(!phys.blocked(x,y+.14,z))
     life.reset()
     p.teleport(x,y,z,q.seat)
-    // Focus on the near seat. The other side of a bend can be in reach too.
-    cam.place(q.seat,1.16)
-    cam.tick(0,p,phys,true)
-    // Close in to clear the painted chairs' high sides. Verify both
-    // sight lines used by the live interaction resolver at this stance.
-    if(distance===.67){
+    // From the aisle a small turn should pick the near seat at a corner.
+    if(distance===.978)assert.equal(look(q,q.seat,{p,cam,life,rooms}),.14)
+    else{
+      // Get close to clear the chairs' high sides and check both sight lines.
+      cam.place(q.seat,1.16)
+      cam.tick(0,p,phys,true)
       const target={x:q.x,y:q.y+.616,z:q.z}
       assert.ok(clear(phys,cam.camera.position,target))
       assert.ok(clear(phys,{x,y:y+1.374,z},target))

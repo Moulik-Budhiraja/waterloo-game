@@ -1,3 +1,8 @@
+import {importSeat} from './things/sitting-leaning-lying-poses/city.ts'
+import {travel} from './things/surface-weather-layer/vehicles.ts'
+import {label as words} from './things/localized-text-system/city.ts'
+import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
+import {copy,fixed,phrase,revision as textRevision} from './things/localized-text-system/screen.ts'
 import {fares} from './duty.ts'
 import {wheelchair,pedestrianAhead,passingCoach} from './boarding.ts'
 import type {Crowd} from './crowd.ts'
@@ -13,7 +18,7 @@ import type {Physics,Walker} from './physics.ts'
 import type {Traffic} from './traffic.ts'
 import type {Transit} from './transit.ts'
 import type {Drive} from './streets-data.ts'
-import {act,receipt,canLeave,stepCrossing,readerProgress,advance,queue,exit,spaces,names,clock,due,duty,type State} from './duty.ts'
+import {actText,feedback,type Feedback,canLeave,crossingText,readerProgress,advance,queue,exit,spaces,names,clock,due,duty,type State} from './duty.ts'
 
 export function itinerary(drives:Drive[]){
   const lane=drives.find(d=>d.name==='Ring Road'&&d.p[1][0]<d.p[0][0])!.p
@@ -51,10 +56,10 @@ function destination(){
     ctx.fillStyle='#090d10';ctx.fillRect(0,0,768,96);ctx.fillStyle='#ffb84c';ctx.font='bold 79px sans-serif'
     ctx.textAlign='center';ctx.fillText(text,384,76,748);map.needsUpdate=true
   }
-  change('30  Ring Road')
+  change(copy('bus.sign.ring'))
   return {mat,change}
 }
-export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drives:Drive[],phys:Physics,p:Walker,traffic:Traffic,transit:Transit,crowd:Crowd,s:State,city:import("./city-state.ts").CityState,enabled:()=>boolean){
+export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drives:Drive[],phys:Physics,p:Walker,traffic:Traffic,transit:Transit,crowd:Crowd,s:State,city:import("./city-state.ts").CityState,enabled:()=>boolean,reportControl?:import('./things/ui-framework/index.ts').Ui['feedback']){
   fares.set(s,(r,id,cost)=>city.money?.fare(r,id,cost)??true)
   const clockBinding={sample:(_seconds:number)=>{}}
   const save=()=>{clockBinding.sample(s.seconds);city.save()}
@@ -66,6 +71,7 @@ export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drive
   const batch=new Batch()
   bus(batch,gfx,trip,true)
   coach.add(shell,batch.mesh(gfx.walls));scene.add(coach)
+  travel(coach,0,3.3,0)
   const display=destination()
   for(const [x,y,z,w,h,a] of [[5.975,2.664,0,2.15,.30,Math.PI/2],[2.966,2.254,1.35,1.55,.27,0]]){
     const face=new T.Mesh(new T.PlaneGeometry(w,h),display.mat)
@@ -87,7 +93,7 @@ export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drive
     mesh.position.set(0,0,0);mesh.scale.setScalar(1);mesh.rotation.set(0,0,0)
     return {mesh,base:mesh.geometry.attributes.position.clone()}
   })
-  let fitted=-1
+  let fitted=-1,revision=0
   function surface(x:number,z:number){
     if(z<=1.24)return .259
     const p=coach.localToWorld(new T.Vector3(x,0,Math.max(z,2.46)))
@@ -95,7 +101,9 @@ export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drive
     return T.MathUtils.lerp(.259,lip,Math.min(1,(z-1.24)/1.22))
   }
   function fitRamp(){
-    if(fitted===s.stop)return
+    const current=phys.plan.terrain.surfaces?.revision??0
+    if(fitted===s.stop&&revision===current)return
+    revision=current
     fitted=s.stop
     for(const {mesh,base} of deck){
       const pos=mesh.geometry.attributes.position
@@ -129,15 +137,17 @@ export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drive
   const info=document.createElement('div'),buttons=document.createElement('div')
   panel.dataset.uiBody='duty'
   panel.append(info,buttons);document.body.append(panel)
-  let message=s.crossing?'Passenger crossing':s.stop?'Arrived · '+names[s.stop]:'201 transfer · Imani due 08:02:15',view=0,prev='',wait=false
+  const arrival=()=>ref('bus.status.arrival',{stop:literal(names[s.stop])})
+  let message:Feedback=s.crossing?fixed('bus.status.cross'):s.stop?arrival():fixed('bus.status.start')
+  let view=0,prev='',wait=false,lastInfo=''
   function command(k:string){
     if(!enabled()||k==='l'&&!canLeave(s))return
-    if(k==='v')view=(view+1)%3
-    else if(k==='l'){save();const url=new URL(location.href);url.searchParams.delete('shift');url.hash='platform5';location.assign(url);return}
+    if(k==='v'){view=(view+1)%3;reportControl?.('duty','view','select')}
+    else if(k==='l'){save();reportControl?.('duty','leave','back');const url=new URL(location.href);url.searchParams.delete('shift');url.hash='platform5';location.assign(url);return}
     else {
       const driver=s.owner==='driver'
-      message=act(s,k)
-      if(driver&&s.owner==='relief')city.record('Route 30 wages',s.receipts[duty]/100,'GRT',duty)
+      message=actText(s,k)
+      if(driver&&s.owner==='relief')city.record(words('shift.history.route-30-wages'),s.receipts[duty]/100,'GRT',duty)
       save()
     }
     ui()
@@ -145,42 +155,55 @@ export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drive
   function ui(){
     const r=exit(s)||queue(s)[0],closed=s.owner==='relief'
     const imani=s.residents[3]
-    const line=(closed?'9  Conestoga Station · $'+(s.receipts[duty]/100).toFixed(2):'30  Ring Road · '+names[s.stop+Number(s.driving)])+'   ·   '+clock(s.seconds)+'   ·   '+spaces(s)+' free'
+    const count=spaces(s),stop=s.stop+Number(s.driving),time=clock(s.seconds)
     const paying=s.crossing?.phase==='contact'&&r?.validated
-    const note=paying?receipt(r):wait?'Yielding at crossing or in traffic':closed||s.driving?'Imani · '+imani.plan:message
-    const text=line+'\n'+note
-    if(info.textContent!==text){info.style.whiteSpace='pre-line';info.textContent=text}
-    const actions:Record<string,string>={}
+    const now=JSON.stringify([textRevision(),count,stop,time,closed,wait,s.driving,imani.plan,message,paying,r?.name,r?.paid,r?.expires])
+    if(lastInfo!==now){
+      lastInfo=now
+      const line=phrase(closed?ref('bus.panel.complete',{amount:s.receipts[duty],time:literal(time),count}):
+        ref('bus.panel.current',{stop:literal(names[stop]),time:literal(time),count}))
+      const note=paying?feedback({receipt:r}):wait?copy('bus.status.yield'):closed||s.driving?
+        phrase(ref('bus.status.plan',{name:literal(imani.name),plan:literal(imani.plan)})):feedback(message)
+      info.style.whiteSpace='pre-line';info.textContent=line+'\n'+note
+    }
+    const actions:Record<string,Reference>={}
+    const media=()=>literal(r.media==='cash'?copy('bus.media.cash'):r.media==='mobile'?copy('bus.media.mobile'):r.media)
     if(r&&s.crossing?.phase==='contact'){
-      if(r.validated)actions.b='Board '+r.name
-      else if(!s.reader)actions.c='Check reader'
-      else actions.f='Retry '+r.media
+      if(r.validated)actions.b=ref('bus.action.board',{name:literal(r.name)})
+      else if(!s.reader)actions.c=fixed('bus.action.reader')
+      else actions.f=ref('bus.action.retry',{media:media()})
     }
     if(!closed&&!s.crossing){
       if(!s.driving){
-        actions.o=s.doors?'Close doors':'Open doors'
+        actions.o=s.doors?fixed('bus.action.close'):fixed('bus.action.open')
         if(s.doors&&r){
-          if(exit(s))actions.b='Exit '+r.name
-          else if(!r.asked)actions.t='Talk to '+r.name
-          else if(!r.accepted)actions.a='Offer ride'
-          else if(!r.validated)actions.f='Present '+r.media
-          else actions.b='Board '+r.name
+          if(exit(s))actions.b=ref('bus.action.exit',{name:literal(r.name)})
+          else if(!r.asked)actions.t=ref('bus.action.talk',{name:literal(r.name)})
+          else if(!r.accepted)actions.a=fixed('bus.action.offer')
+          else if(!r.validated)actions.f=ref('bus.action.present',{media:media()})
+          else actions.b=ref('bus.action.board',{name:literal(r.name)})
         }
-        if(s.doors&&(s.ramp||r?.aid))actions.r=s.ramp?'Stow ramp':'Deploy ramp'
-        if(!s.stop&&s.seconds<135)actions.h='Hold 20 s'
-        if(s.obstructed||!s.reader)actions.c='Check & clear'
+        if(s.doors&&(s.ramp||r?.aid))actions.r=s.ramp?fixed('bus.action.stow'):fixed('bus.action.deploy')
+        if(!s.stop&&s.seconds<135)actions.h=fixed('bus.action.hold')
+        if(s.obstructed||!s.reader)actions.c=fixed('bus.action.clear')
       }
-      if(!s.doors)actions.g=s.driving?s.rolling?'Brake':'Resume':s.stop===7?'Hand over':'Depart'
+      if(!s.doors)actions.g=s.driving?s.rolling?fixed('bus.action.brake'):fixed('bus.action.resume'):s.stop===7?fixed('bus.action.handover'):fixed('bus.action.depart')
     }
-    actions.v='View';actions.l='Leave'
-    const id=JSON.stringify([actions,canLeave(s)])
+    actions.v=fixed('bus.action.view');actions.l=fixed('bus.action.leave')
+    const id=JSON.stringify([textRevision(),actions,canLeave(s)])
     if(prev===id)return
-    prev=id;buttons.replaceChildren()
-    for(const [k,title] of Object.entries(actions)){
-      const b=document.createElement('button');b.textContent=k.toUpperCase()+'  '+title
+    prev=id
+    const keys=Object.keys(actions)
+    const retain=buttons.children.length===keys.length&&keys.every((key,i)=>(buttons.children[i] as HTMLElement).dataset.command===key)
+    if(!retain)buttons.replaceChildren()
+    for(const [i,k] of keys.entries()){
+      const b=retain?buttons.children[i] as HTMLButtonElement:document.createElement('button')
+      b.dataset.command=k
+      b.textContent=phrase(ref('bus.panel.control',{key:literal(k.toUpperCase()),action:literal(phrase(actions[k]))}))
       b.style.cssText='margin:4px 3px 0;padding:10px 12px;background:#ffcf36;color:#192123;border-radius:5px'
-      if(k==='l'&&!canLeave(s)){b.disabled=true;b.style.opacity='.45'}
-      b.onclick=()=>command(k);buttons.append(b)
+      b.disabled=k==='l'&&!canLeave(s)
+      if(b.disabled)b.style.opacity='.45'
+      if(!retain){b.onclick=()=>command(k);buttons.append(b)}
     }
   }
   addEventListener('keydown',e=>{
@@ -193,7 +216,7 @@ export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drive
   function tick(dt:number){
     if(s.crossing&&dt){
       const f=s.crossing.f
-      message=stepCrossing(s,dt)??message
+      message=crossingText(s,dt)??message
       if(f!==s.crossing?.f)save()
     }
     const line=route[Math.min(6,s.stop)],f=s.stop===7?1:s.progress
@@ -202,7 +225,7 @@ export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drive
     const [u,v]=busway.uv(pos.x,pos.z)
     const ground=phys.plan.terrain
     const approach=(s.stop===0||s.stop>=6)&&v>2&&v<21
-    const asphalt=ground.at(pos.x,pos.z)
+    const asphalt=ground.finished(pos.x,pos.z)
     const y=!approach?asphalt:u>=-36?entryGrade(u,v)+.042:
       T.MathUtils.lerp(asphalt,crossingGrade(v)+.004,T.MathUtils.smoothstep(u,-54,-48))
     coach.position.set(pos.x,y,pos.z);coach.rotation.y=yaw
@@ -226,18 +249,19 @@ export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drive
         vx*dir.x+vz*dir.z,vz*dir.x-vx*dir.z,speed)
     })
     wait=s.driving&&(crossing||clearing||passing||((dist>13&&dist<18&&transit.closed(1)&&(pos.x-33.165)*dir.x<0)||traffic.visible.some(d=>ahead(d.x,d.z))))
-    if(s.driving&&dt){advance(s,dt,wait);if(!s.driving)message='Arrived · '+names[s.stop];save()}
+    if(s.driving&&dt){advance(s,dt,wait);if(!s.driving)message=arrival();save()}
     p.x=pos.x;p.y=y+.26;p.z=pos.z
     traffic.bus={x:p.x,z:p.z,dx:dir.x,dz:dir.z,turn,outbound}
     crowd.coach={...traffic.bus,dt,y}
     phys.vehicles.box(p.x,p.z,12.19,2.66,yaw,y,3.1)
-    if(s.owner==='relief'&&!posted){display.change('9  Conestoga Station');posted=true}
+    if(s.owner==='relief'&&!posted){display.change(copy('bus.sign.station'));posted=true}
     for(const door of doors)door.visible=!s.doors
     belt.visible=s.residents[1].status==='aboard'&&s.crossing?.index!==1
     ramp.visible=s.ramp
     if(s.ramp)fitRamp()
     cash.visible=card.visible=false
     driver.pose({x:5.15,y:.259,z:-.697,heading:-Math.PI/2,phase:0,elapsed:p.elapsed,moving:0,running:0,grounded:true,land:0,vy:0},()=>.259,true,'seated')
+    importSeat(driver,8,p.elapsed)
     let n=0
     people.forEach((a,i)=>{
       const r=s.residents[i],inside=r.status==='aboard',arrived=r.status==='arrived'&&r.to===s.stop&&!s.driving
@@ -283,6 +307,7 @@ export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drive
         }
       }
       a.pose({x,y:h,z,heading,phase:p.elapsed*2,elapsed:p.elapsed,moving:cross&&cross.phase!=='contact'&&!r.aid?1:0,running:0,grounded:true,land:0,vy:0},()=>h,true,inside&&!cross||r.aid?'seated':'walk')
+      if(inside&&!cross&&!r.aid)importSeat(a,8,p.elapsed)
       if(cross&&!cross.out&&cross.phase){
         const remaining=(readerProgress(r)-cross.f)*(r.aid?14:9)
         if(remaining<.85&&remaining>-.35){
@@ -326,5 +351,9 @@ export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drive
     cam.lookAt(coach.localToWorld(new T.Vector3(...target)))
     cam.updateMatrixWorld()
   }
-  return {s,tick,camera,coach,chair,clock:clockBinding}
+  function refreshText(){
+    display.change(copy(s.owner==='relief'?'bus.sign.station':'bus.sign.ring'))
+    ui()
+  }
+  return {s,tick,camera,coach,chair,clock:clockBinding,refreshText}
 }

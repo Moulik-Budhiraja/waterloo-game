@@ -145,3 +145,29 @@ test('reject forged balances, serials, dates, reordered journal and invalid chec
     assert.equal(accepts(data),false)
   }
 })
+test('a bank purchase lends, collects and refunds in one balanced receipt',()=>{
+  const {l,open,leg}=fixture(100),till=account('shop','till','front'),line=account('bank','clearing','credit:player')
+  open(till,0);open(line,0)
+  let serial=0
+  const send=(legs,terms)=>({kind:'transfer',input:{...base,producer:'bank',serial:serial+1,legs,bank:terms}})
+  const post=q=>{const r=l.post(q,allow);serial++;return r.receipt}
+  const lend=cents=>[{creditor:line,debtor:bank,event:'sale-'+serial,due:Date.UTC(2027,0),city:'Waterloo',charge:{cents}}]
+  const before=l.save()
+  // The lender's leg must equal the new debt, and an unknown term never posts.
+  for(const terms of [{sale:true,issue:lend(99)},{},{sale:true,issue:lend(200),extra:1},{refund:{original:1,cents:1}}])
+    assert.throws(()=>l.post(send([leg(line,-200),leg(till,200)],terms),allow))
+  assert.throws(()=>l.post(send([leg(line,-200),leg(till,200)],{sale:true,issue:lend(200)}),(q,id,action)=>action!=='issue'),/unauthorized/)
+  assert.deepEqual(l.save(),before)
+  const sale=post(send([leg(cash,-100),leg(line,-200),leg(till,300)],{sale:true,issue:lend(200)})),[bill]=sale.invoiceIds
+  assert.equal(l.book.bills.get(bill).remaining,200)
+  // Only the bank can undo it, because an ordinary refund would leave the loan behind.
+  assert.throws(()=>l.post({kind:'refund',input:{...base,producer:'shop',serial:1,original:sale.sequence,cents:1,expected:[]}},allow),/missing/)
+  post(send([leg(till,-50),leg(line,50)],{refund:{original:sale.sequence,cents:50,reduce:[[bill,50]]}}))
+  assert.throws(()=>l.post(send([leg(till,-251),leg(cash,251)],{refund:{original:sale.sequence,cents:251}}),allow),/excess/)
+  assert.throws(()=>l.post(send([leg(cash,-1),leg(line,1)],{pay:[[bill,2]]}),allow),/unbalanced/)
+  post(send([leg(till,-250),leg(line,150),leg(cash,100)],{refund:{original:sale.sequence,cents:250,reduce:[[bill,150]]}}))
+  assert.deepEqual([l.book.bills.get(bill).remaining,l.positions.get(cash).cents,l.positions.get(line).cents,l.positions.get(till).cents],[0,100,0,0])
+  assert.equal(accepts(l.save()),true);assert.deepEqual(new Ledger(l.save()).book,l.book)
+  const forged=l.save();forged.journal.find(r=>r.request.input.bank?.issue).request.input.bank.issue[0].charge.cents=199
+  assert.equal(accepts(forged),false)
+})

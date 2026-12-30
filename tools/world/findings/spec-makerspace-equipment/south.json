@@ -1,0 +1,39 @@
+{
+  "consumers": [
+    "3d-printing",
+    "campus-maker-spaces",
+    "electronics-bench",
+    "hobby-makerspace-crafts",
+    "innovation-arena",
+    "laser-cutting-and-cnc",
+    "metalworking-station"
+  ],
+  "stats": {
+    "normal": {
+      "legacy": true,
+      "shadows": false,
+      "zone": "Sedra Student Design Centre",
+      "x": 145.69952803818433,
+      "y": 6.045,
+      "z": -320.54839774459714,
+      "inside": "Engineering 5",
+      "level": 1,
+      "blocked": false,
+      "wet": false,
+      "calls": 480,
+      "triangles": 4766804,
+      "target": [
+        144.64434570877842,
+        -319.9769169910196
+      ],
+      "eye": [
+        147.7107708656427,
+        8.6811097145113,
+        -322.1153180014917
+      ],
+      "fov": 68,
+      "minute": 720,
+      "sky": "Clear"
+    }
+  }
+}

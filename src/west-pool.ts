@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import * as T from 'three'
 import {Batch,STEEL,WOOD,UPHOLSTERY} from './mesh.ts'
 import {local,smooth} from './geo.ts'
@@ -216,7 +217,7 @@ export function poolTable(r:Room,x:number,z:number,yaw:number,exercise=false,fel
   let t=-1,direction=0,sound:undefined|((frequency:number,volume:number)=>void)
   stick.visible=false;paint()
   const p=r.world(...local(x,z,yaw,shoulder+spot(exercise),-stance)),face=r.yaw+yaw
-  r.activity.interact(p[0],r.y,p[1],exercise?'Sink the yellow':'Break the rack',(note,heading)=>{
+  r.activity.interact(p[0],r.y,p[1],exercise?words('west-pool.action.sink-the-yellow'):words('west-pool.action.break-the-rack'),(note,heading)=>{
     race.reset(exercise)
     direction=cueAngle(face+pi,heading??face+pi,exercise)
     aimCue(direction)

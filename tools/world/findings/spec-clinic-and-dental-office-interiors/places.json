@@ -1,0 +1,1829 @@
+{
+ "source": "https://overpass-api.de/api/interpreter",
+ "query": "[out:json][timeout:90];area(3602062154)->.a;.a out ids;(nwr[amenity~\"^(dentist|doctors|clinic|veterinary)$\"](area.a);nwr[healthcare~\"^(dentist|doctor|clinic|physiotherapist|veterinary|medical_imaging|rehabilitation)$\"](area.a););out count;out center;area(3602062153)->.a;.a out ids;(nwr[amenity~\"^(dentist|doctors|clinic|veterinary)$\"](area.a);nwr[healthcare~\"^(dentist|doctor|clinic|physiotherapist|veterinary|medical_imaging|rehabilitation)$\"](area.a););out count;out center;",
+ "timestamp_osm_base": "2026-12-27T01:39:18Z",
+ "timestamp_areas_base": "2026-12-26T23:41:14Z",
+ "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL.",
+ "rows": {
+  "Waterloo": [
+   [
+    "node/308704663",
+    43.45236,
+    -80.5556682,
+    "dentist",
+    "dentist",
+    "Munial Carere Dental"
+   ],
+   [
+    "node/308708516",
+    43.4517552,
+    -80.556949,
+    "dentist",
+    "dentist",
+    "Beechwood Professional Centre Family Dentistry"
+   ],
+   [
+    "node/648487943",
+    43.4808163,
+    -80.5363841,
+    "doctors",
+    "doctor",
+    "Dr. John Lu"
+   ],
+   [
+    "node/1562444073",
+    43.4544036,
+    -80.5467544,
+    "veterinary",
+    null,
+    "Beechmount Animal Hospital"
+   ],
+   [
+    "node/1566651687",
+    43.5042216,
+    -80.5092006,
+    "doctors",
+    "doctor",
+    "Eastbridge Walk-in Clinic"
+   ],
+   [
+    "node/1726014293",
+    43.4463869,
+    -80.5749056,
+    "dentist",
+    "dentist",
+    "Erbsville Dental"
+   ],
+   [
+    "node/1838304910",
+    43.4456368,
+    -80.5717932,
+    "dentist",
+    "dentist",
+    "Dentistry on Erb"
+   ],
+   [
+    "node/1982899754",
+    43.4633581,
+    -80.5091531,
+    "doctors",
+    null,
+    "DR. Pierre Kugler"
+   ],
+   [
+    "node/1983051220",
+    43.4635761,
+    -80.5093167,
+    "doctors",
+    null,
+    "K. Papp"
+   ],
+   [
+    "node/1983084221",
+    43.463366,
+    -80.5095717,
+    "doctors",
+    "doctor",
+    null
+   ],
+   [
+    "node/2287594466",
+    43.46902,
+    -80.5163979,
+    "veterinary",
+    null,
+    "Buck Animal Hospital"
+   ],
+   [
+    "node/2698636292",
+    43.4887784,
+    -80.4943434,
+    "dentist",
+    "dentist",
+    "Dr. Karen Lee"
+   ],
+   [
+    "node/2904528686",
+    43.4723951,
+    -80.592687,
+    "dentist",
+    "dentist",
+    "Laurelwood Dental Care"
+   ],
+   [
+    "node/4211180099",
+    43.4931564,
+    -80.5433075,
+    "dentist",
+    "dentist",
+    "Dr. Stephen Morrison Dentist"
+   ],
+   [
+    "node/4353309699",
+    43.4707858,
+    -80.5932013,
+    "dentist",
+    "dentist",
+    "Everest Dental"
+   ],
+   [
+    "node/4526546253",
+    43.4697513,
+    -80.5159691,
+    "dentist",
+    "dentist",
+    "Bridgeport Weber Dental Centre"
+   ],
+   [
+    "node/4826287765",
+    43.4865155,
+    -80.517781,
+    "dentist",
+    "dentist",
+    "TriCity Orthodontics"
+   ],
+   [
+    "node/4826287769",
+    43.4865174,
+    -80.5173196,
+    "clinic",
+    "physiotherapist",
+    "Dearborn Health"
+   ],
+   [
+    "node/4988915923",
+    43.4827572,
+    -80.5060658,
+    "dentist",
+    "dentist",
+    "Glenridge Dental Office"
+   ],
+   [
+    "node/5368660993",
+    43.475662,
+    -80.535821,
+    "clinic",
+    "clinic",
+    "Lester Medical And Educational Centre"
+   ],
+   [
+    "node/5648014861",
+    43.4813408,
+    -80.5254838,
+    null,
+    "physiotherapist",
+    "Embody Health Centre"
+   ],
+   [
+    "node/5840693174",
+    43.5214988,
+    -80.4982679,
+    "veterinary",
+    null,
+    "Carriage Crossing Animal Hospital"
+   ],
+   [
+    "node/5934188967",
+    43.4770339,
+    -80.5248599,
+    "dentist",
+    "dentist",
+    "University Dental Hygiene Clinic"
+   ],
+   [
+    "node/6159574991",
+    43.4601111,
+    -80.5184314,
+    "dentist",
+    "dentist",
+    "Waterloo Smiles Denistry"
+   ],
+   [
+    "node/6647078859",
+    43.4984502,
+    -80.5262763,
+    "dentist",
+    "dentist",
+    "Trillium Dental"
+   ],
+   [
+    "node/7650296480",
+    43.5044142,
+    -80.5093894,
+    "dentist",
+    "dentist",
+    "Eastbridge Dental"
+   ],
+   [
+    "node/7797316983",
+    43.4694888,
+    -80.523256,
+    "dentist",
+    "dentist",
+    "Applewood Dental Centre"
+   ],
+   [
+    "node/7797415513",
+    43.4716624,
+    -80.5931704,
+    null,
+    "rehabilitation",
+    "Stride Sports & Rehabilitation"
+   ],
+   [
+    "node/7797826468",
+    43.4705361,
+    -80.5929193,
+    "clinic",
+    "clinic",
+    "Laurelwood Medical Clinic"
+   ],
+   [
+    "node/7926265324",
+    43.4365354,
+    -80.5621336,
+    null,
+    "physiotherapist",
+    "The Armoury Sports Medicine"
+   ],
+   [
+    "node/8019802039",
+    43.4533034,
+    -80.5533808,
+    "doctors",
+    "doctor",
+    "Temple Green Clinic"
+   ],
+   [
+    "node/8019802041",
+    43.4533925,
+    -80.5535173,
+    "doctors",
+    "doctor",
+    "Beechwood Cosmetic and Laser"
+   ],
+   [
+    "node/8019802046",
+    43.4531749,
+    -80.5532595,
+    "dentist",
+    "dentist",
+    "The Tooth Corner"
+   ],
+   [
+    "node/8583319217",
+    43.4533852,
+    -80.5519929,
+    null,
+    "physiotherapist",
+    "PhysioMira Physiotherapy"
+   ],
+   [
+    "node/9937864667",
+    43.4953688,
+    -80.5474622,
+    null,
+    "physiotherapist",
+    "CareSpace"
+   ],
+   [
+    "node/9937864671",
+    43.4952272,
+    -80.5478084,
+    "dentist",
+    "dentist",
+    "Iris Dentistry"
+   ],
+   [
+    "node/10120212692",
+    43.482957,
+    -80.5261032,
+    "clinic",
+    "clinic",
+    "Sure Care Diagnostics"
+   ],
+   [
+    "node/10120212693",
+    43.4830285,
+    -80.5260227,
+    "doctors",
+    "doctor",
+    "Curex Medical Centre"
+   ],
+   [
+    "node/10284183809",
+    43.4379425,
+    -80.5599936,
+    "dentist",
+    "dentist",
+    "Westvale Dental"
+   ],
+   [
+    "node/10284183814",
+    43.4377833,
+    -80.5599427,
+    "doctors",
+    "doctor",
+    "Dr. D.G. MacMillan Family Doctor"
+   ],
+   [
+    "node/10308014738",
+    43.4767017,
+    -80.5212551,
+    "clinic",
+    "clinic",
+    "True North Imaging"
+   ],
+   [
+    "node/10308014741",
+    43.4764643,
+    -80.5208816,
+    "clinic",
+    "physiotherapist",
+    "Waterloo Sports Medicine Centre"
+   ],
+   [
+    "node/10308014743",
+    43.476729,
+    -80.5208433,
+    "dentist",
+    "dentist",
+    "University Dental"
+   ],
+   [
+    "node/10795175704",
+    43.4828445,
+    -80.5261325,
+    null,
+    "physiotherapist",
+    "Restore Life Wellness"
+   ],
+   [
+    "node/10795183406",
+    43.483108,
+    -80.5261236,
+    "dentist",
+    "dentist",
+    "Art Dental Clinic"
+   ],
+   [
+    "node/10795236294",
+    43.4910104,
+    -80.5350089,
+    null,
+    "physiotherapist",
+    "Price Health"
+   ],
+   [
+    "node/10985244626",
+    43.4667096,
+    -80.5213241,
+    "clinic",
+    "clinic",
+    "Uptown Waterloo Health and Wellness Clinic"
+   ],
+   [
+    "node/11190737920",
+    43.496168,
+    -80.5507925,
+    "dentist",
+    "dentist",
+    "Waterloo Dental"
+   ],
+   [
+    "node/11191907871",
+    43.4982879,
+    -80.5480923,
+    null,
+    "physiotherapist",
+    "SOS Physiotherapy"
+   ],
+   [
+    "node/11191907874",
+    43.4973988,
+    -80.5477601,
+    "dentist",
+    "dentist",
+    "TechTown Dentistry"
+   ],
+   [
+    "node/11234680313",
+    43.4604961,
+    -80.5336231,
+    "dentist",
+    "dentist",
+    "Waterloo West Dentistry"
+   ],
+   [
+    "node/11436144890",
+    43.4400319,
+    -80.566292,
+    "clinic",
+    "clinic",
+    "Generation Fertility Waterloo"
+   ],
+   [
+    "node/11513118669",
+    43.4875433,
+    -80.5280966,
+    null,
+    "physiotherapist",
+    "MSK Centre"
+   ],
+   [
+    "node/11968821884",
+    43.4531493,
+    -80.5529,
+    "veterinary",
+    null,
+    "Waterloo West Animal Hospital"
+   ],
+   [
+    "node/12259852302",
+    43.4823165,
+    -80.5256225,
+    null,
+    "physiotherapist",
+    "Waterloo Physiotherapy"
+   ],
+   [
+    "node/12374681048",
+    43.4796475,
+    -80.522106,
+    "clinic",
+    "clinic",
+    "Flockton Chiropractic Clinic"
+   ],
+   [
+    "node/12881056591",
+    43.4634432,
+    -80.5236844,
+    "clinic",
+    "clinic",
+    "CARESPACE Uptown Waterloo"
+   ],
+   [
+    "node/12881056592",
+    43.4634129,
+    -80.5236601,
+    "dentist",
+    "dentist",
+    "Monarch Dentistry"
+   ],
+   [
+    "node/12887857489",
+    43.4626658,
+    -80.51291,
+    "dentist",
+    "dentist",
+    "Kuppers + Greene Orthodontics"
+   ],
+   [
+    "node/12887857490",
+    43.4627726,
+    -80.5130402,
+    "dentist",
+    "dentist",
+    "Dr. McCann (Oral & Maxillofacial Surgeon)"
+   ],
+   [
+    "node/12968699018",
+    43.4786935,
+    -80.5264614,
+    "clinic",
+    "clinic",
+    "Spruce Medical"
+   ],
+   [
+    "node/12993621805",
+    43.4761165,
+    -80.5257626,
+    "dentist",
+    "dentist",
+    "247 King Dental"
+   ],
+   [
+    "node/13336950045",
+    43.4623031,
+    -80.5376065,
+    "dentist",
+    "dentist",
+    "Waterloo Park Dental"
+   ],
+   [
+    "node/13342965281",
+    43.4441108,
+    -80.5793409,
+    "dentist",
+    "dentist",
+    "Tooth Culture"
+   ],
+   [
+    "node/13414463071",
+    43.4677908,
+    -80.5687495,
+    "dentist",
+    null,
+    "Laurelwood Family Dentistry"
+   ],
+   [
+    "node/13520863037",
+    43.4652929,
+    -80.5186767,
+    "doctors",
+    "doctor",
+    "Dr. José Adrian Prudencio"
+   ],
+   [
+    "node/14263416606",
+    43.4532273,
+    -80.5533899,
+    "clinic",
+    "clinic",
+    "Sure Care Diagnostics"
+   ],
+   [
+    "node/14337020510",
+    43.4617872,
+    -80.5373636,
+    "clinic",
+    "counselling",
+    "SHORE Centre"
+   ],
+   [
+    "way/39606020",
+    43.4724397,
+    -80.5375559,
+    "dentist",
+    "dentist",
+    "Akkila Dental Clinic"
+   ],
+   [
+    "way/39606061",
+    43.4718841,
+    -80.5390492,
+    "doctors",
+    "doctor",
+    "Waterloo Walk-in Clinic"
+   ],
+   [
+    "way/43250611",
+    43.4704948,
+    -80.5460762,
+    "doctors",
+    "doctor",
+    "Health Services"
+   ],
+   [
+    "way/156415791",
+    43.4840165,
+    -80.5397492,
+    "veterinary",
+    null,
+    "Parkdale Animal Hospital"
+   ],
+   [
+    "way/220495424",
+    43.4597117,
+    -80.5175133,
+    "dentist",
+    "dentist",
+    "King Street Dental Centre"
+   ],
+   [
+    "way/222401108",
+    43.462484,
+    -80.5290535,
+    "dentist",
+    "dentist",
+    null
+   ],
+   [
+    "way/235654808",
+    43.4698828,
+    -80.5233293,
+    "dentist",
+    "dentist",
+    "Dentistry in Waterloo"
+   ],
+   [
+    "way/292384181",
+    43.4402769,
+    -80.564963,
+    "clinic",
+    "clinic",
+    "Medical Centre 1"
+   ],
+   [
+    "way/325120099",
+    43.4667769,
+    -80.5146912,
+    "clinic",
+    "clinic",
+    "Spa Surgica MediSpa"
+   ],
+   [
+    "way/421343761",
+    43.4942472,
+    -80.5448148,
+    "dentist",
+    "dentist",
+    "Smile Town"
+   ],
+   [
+    "way/740483267",
+    43.4651884,
+    -80.5180469,
+    null,
+    "physiotherapist",
+    "Willow Group"
+   ],
+   [
+    "way/762297783",
+    43.4938756,
+    -80.5376063,
+    null,
+    "clinic",
+    "Carepartners"
+   ],
+   [
+    "way/835426819",
+    43.4399185,
+    -80.5661402,
+    "clinic",
+    "clinic",
+    "Medical Centre 2"
+   ]
+  ],
+  "Kitchener": [
+   [
+    "node/481297054",
+    43.4482618,
+    -80.4925967,
+    "doctors",
+    "doctor",
+    "Centre for Family Medicine"
+   ],
+   [
+    "node/527377975",
+    43.4192467,
+    -80.4438069,
+    "dentist",
+    "dentist",
+    "Dr. Ramirez Aesthetic Dentistry"
+   ],
+   [
+    "node/614000470",
+    43.4539667,
+    -80.4933252,
+    "dentist",
+    "dentist",
+    "Miceli Denture Clinic"
+   ],
+   [
+    "node/914803836",
+    43.3985401,
+    -80.4455739,
+    "dentist",
+    null,
+    "Doon Village Dental"
+   ],
+   [
+    "node/924217249",
+    43.4076693,
+    -80.3931205,
+    "dentist",
+    "dentist",
+    "Oak and Pearl Dental"
+   ],
+   [
+    "node/1327019335",
+    43.4545801,
+    -80.5190985,
+    "dentist",
+    "dentist",
+    "Midtown Smiles Dental Care"
+   ],
+   [
+    "node/1616144207",
+    43.4380272,
+    -80.5123673,
+    null,
+    "physiotherapist",
+    "Activaclinics"
+   ],
+   [
+    "node/1616159705",
+    43.437033,
+    -80.5114618,
+    "dentist",
+    "dentist",
+    "Denture Clinic"
+   ],
+   [
+    "node/1616159706",
+    43.4346733,
+    -80.5151241,
+    "dentist",
+    "dentist",
+    "Dr. Michael C. Bensky"
+   ],
+   [
+    "node/1838329313",
+    43.4244267,
+    -80.5535901,
+    "dentist",
+    "dentist",
+    "Dawson Dental"
+   ],
+   [
+    "node/1838356091",
+    43.4411957,
+    -80.5034247,
+    "dentist",
+    "dentist",
+    "Highland Kitchener Dentists"
+   ],
+   [
+    "node/2014573564",
+    43.4512323,
+    -80.4898481,
+    "dentist",
+    "dentist",
+    "Duke Dental"
+   ],
+   [
+    "node/2168303644",
+    43.4514157,
+    -80.4856253,
+    "clinic",
+    "clinic",
+    "LASIK MD"
+   ],
+   [
+    "node/2187677694",
+    43.4586797,
+    -80.4726832,
+    null,
+    "physiotherapist",
+    "Physiotherapy and Rehab Clinic"
+   ],
+   [
+    "node/2199609185",
+    43.4511352,
+    -80.4860817,
+    "dentist",
+    "dentist",
+    "Dental Solutions"
+   ],
+   [
+    "node/2266363324",
+    43.4444444,
+    -80.4793274,
+    "veterinary",
+    null,
+    "St Francis Animal Clinic"
+   ],
+   [
+    "node/2338788755",
+    43.4447482,
+    -80.4773748,
+    "dentist",
+    "dentist",
+    "Nicolucci Orthodontics,"
+   ],
+   [
+    "node/2451245640",
+    43.4154557,
+    -80.5114379,
+    "dentist",
+    "dentist",
+    "Ottawa South Dental"
+   ],
+   [
+    "node/2508919549",
+    43.4205159,
+    -80.4490969,
+    "dentist",
+    "dentist",
+    "Smile Factory Orthodontics"
+   ],
+   [
+    "node/2627790510",
+    43.4288456,
+    -80.526517,
+    "dentist",
+    "dentist",
+    "Highland Hills Dental Centre"
+   ],
+   [
+    "node/2768947747",
+    43.4403138,
+    -80.4671477,
+    "doctors",
+    "doctor",
+    null
+   ],
+   [
+    "node/3283236339",
+    43.4330632,
+    -80.4385545,
+    "doctors",
+    "doctor",
+    "Weber Medical Walk in clinic"
+   ],
+   [
+    "node/3599620761",
+    43.4799178,
+    -80.4839943,
+    "doctors",
+    "doctor",
+    "Onyx Medical Centre"
+   ],
+   [
+    "node/3855131002",
+    43.4608664,
+    -80.4410175,
+    "veterinary",
+    null,
+    "Heritage Veterinary Hospital"
+   ],
+   [
+    "node/4035501238",
+    43.456113,
+    -80.5057945,
+    "clinic",
+    "clinic",
+    "Andrew Street Family Health Centre"
+   ],
+   [
+    "node/4151794089",
+    43.4305449,
+    -80.4378204,
+    "veterinary",
+    null,
+    "Kingsdale Animal Hospital"
+   ],
+   [
+    "node/4772113786",
+    43.4263163,
+    -80.4881036,
+    "dentist",
+    "dentist",
+    "Laurentian Dental Centre"
+   ],
+   [
+    "node/4818439554",
+    43.4529342,
+    -80.4869855,
+    "dentist",
+    "dentist",
+    "Progressive Dental Studio Inc."
+   ],
+   [
+    "node/4900820332",
+    43.4538462,
+    -80.4929405,
+    "dentist",
+    "dentist",
+    "Danube Dental Clinic"
+   ],
+   [
+    "node/4900820333",
+    43.4539066,
+    -80.4929057,
+    "dentist",
+    "dentist",
+    "Endodontist Pike"
+   ],
+   [
+    "node/4900820334",
+    43.4538559,
+    -80.4928574,
+    "doctors",
+    "optometrist",
+    "Optometrists - Dr. Valerie Dippel & Dr. Dawn Clarke"
+   ],
+   [
+    "node/5021025881",
+    43.4190733,
+    -80.4692262,
+    "dentist",
+    "dentist",
+    "Country Park Dental"
+   ],
+   [
+    "node/5057239360",
+    43.423594,
+    -80.4796332,
+    "veterinary",
+    null,
+    "Clark Animal Hospital"
+   ],
+   [
+    "node/6388413946",
+    43.4488809,
+    -80.4872896,
+    "dentist",
+    "dentist",
+    "Benton Dental Clinic"
+   ],
+   [
+    "node/6644355545",
+    43.4238891,
+    -80.4401847,
+    "dentist",
+    "dentist",
+    "Toothworks"
+   ],
+   [
+    "node/6728328640",
+    43.4408429,
+    -80.5061907,
+    "veterinary",
+    null,
+    "Highland Road Pet Hospital"
+   ],
+   [
+    "node/6728328644",
+    43.4409481,
+    -80.5065341,
+    "dentist",
+    "dentist",
+    "Highland Dental Clinic"
+   ],
+   [
+    "node/6835335708",
+    43.4077069,
+    -80.3976386,
+    "veterinary",
+    null,
+    "Pioneer Pet hospital"
+   ],
+   [
+    "node/7068617408",
+    43.4194252,
+    -80.4499616,
+    "dentist",
+    "dentist",
+    "Solar Dental"
+   ],
+   [
+    "node/7129489430",
+    43.4026766,
+    -80.4974227,
+    "clinic",
+    "clinic",
+    "St. George Medical Center"
+   ],
+   [
+    "node/7857828179",
+    43.4131235,
+    -80.4783609,
+    null,
+    "physiotherapist",
+    "Grand River Sports Medicine"
+   ],
+   [
+    "node/7857830089",
+    43.412843,
+    -80.4800884,
+    "dentist",
+    "dentist",
+    "Forest Glen Dental"
+   ],
+   [
+    "node/7857830096",
+    43.4133825,
+    -80.4803175,
+    "veterinary",
+    null,
+    "Strasburg Animal Hospital"
+   ],
+   [
+    "node/7862526554",
+    43.4293644,
+    -80.5309178,
+    "dentist",
+    "dentist",
+    "Westheights Dental Centre"
+   ],
+   [
+    "node/7873462073",
+    43.429454,
+    -80.5269375,
+    "clinic",
+    "clinic",
+    "Primacy Medical Clinic: Highland Medical Group"
+   ],
+   [
+    "node/7879828559",
+    43.435998,
+    -80.5134458,
+    "dentist",
+    "dentist",
+    "Nordic Dentistry"
+   ],
+   [
+    "node/7926265331",
+    43.4357608,
+    -80.5614814,
+    "doctors",
+    "doctor",
+    "eHealth Centre of Excellence"
+   ],
+   [
+    "node/7926265332",
+    43.4358003,
+    -80.5613921,
+    "dentist",
+    "dentist",
+    "Orthodontic Smile Studio"
+   ],
+   [
+    "node/8110152460",
+    43.4415043,
+    -80.501931,
+    "doctors",
+    "doctor",
+    "R Toews"
+   ],
+   [
+    "node/8110152461",
+    43.4415222,
+    -80.5019606,
+    "doctors",
+    "doctor",
+    "J Borys"
+   ],
+   [
+    "node/8110152462",
+    43.4415547,
+    -80.5019313,
+    "doctors",
+    "doctor",
+    "T Borys"
+   ],
+   [
+    "node/8110152463",
+    43.4415346,
+    -80.5018881,
+    "doctors",
+    "doctor",
+    "M Gulan"
+   ],
+   [
+    "node/9061277825",
+    43.444049,
+    -80.4690677,
+    "clinic",
+    "clinic",
+    "Eastwood Pharmacy & Clinic"
+   ],
+   [
+    "node/9095795492",
+    43.4390338,
+    -80.5213252,
+    "dentist",
+    "dentist",
+    "Victoria Westmount Dental"
+   ],
+   [
+    "node/9097956309",
+    43.4384999,
+    -80.5218147,
+    "clinic",
+    "clinic",
+    "K-W Urgent Care Clinic"
+   ],
+   [
+    "node/9097956312",
+    43.4386187,
+    -80.5219575,
+    null,
+    "medical_imaging",
+    "True North Imaging"
+   ],
+   [
+    "node/9097956313",
+    43.4385316,
+    -80.5220088,
+    null,
+    "rehabilitation",
+    "CBI Health Group"
+   ],
+   [
+    "node/9097956315",
+    43.4386388,
+    -80.5221474,
+    null,
+    "medical_imaging",
+    "KMH Cardiology, Diagnostics & MRI Centre"
+   ],
+   [
+    "node/9243703429",
+    43.453458,
+    -80.5183063,
+    "clinic",
+    "clinic",
+    "KW Vein Clinic"
+   ],
+   [
+    "node/9382536726",
+    43.4278533,
+    -80.4213651,
+    "clinic",
+    "clinic",
+    "Chicopee Chiropractic"
+   ],
+   [
+    "node/9525491165",
+    43.4421638,
+    -80.495286,
+    null,
+    "physiotherapist",
+    "MSKcentre"
+   ],
+   [
+    "node/9708795577",
+    43.4522106,
+    -80.4440517,
+    "dentist",
+    "dentist",
+    "Crescent Oak Dental"
+   ],
+   [
+    "node/9908476752",
+    43.4578528,
+    -80.5130927,
+    null,
+    "clinic",
+    "KW Vein Clinic"
+   ],
+   [
+    "node/9908476753",
+    43.4578819,
+    -80.5131833,
+    null,
+    "medical_imaging",
+    "Kitchener-Waterloo Vascular Laboratory"
+   ],
+   [
+    "node/10005807728",
+    43.4535584,
+    -80.4904846,
+    "clinic",
+    "clinic",
+    "ABA Compass Behavior Therapy Services Inc."
+   ],
+   [
+    "node/10241287702",
+    43.4527369,
+    -80.5178145,
+    "dentist",
+    "dentist",
+    "The Village Dental Centre"
+   ],
+   [
+    "node/10241288361",
+    43.4522965,
+    -80.5176172,
+    "dentist",
+    "dentist",
+    "KW Periodontics and Dental Implants"
+   ],
+   [
+    "node/10274359236",
+    43.4477079,
+    -80.4885146,
+    "dentist",
+    "dentist",
+    "Monarch Dentristry"
+   ],
+   [
+    "node/10274359237",
+    43.4476682,
+    -80.4886295,
+    "clinic",
+    "clinic",
+    "Benton Medical Clinic"
+   ],
+   [
+    "node/10278965482",
+    43.4485402,
+    -80.4899144,
+    "clinic",
+    "clinic",
+    "ACT New Day Pharmacy"
+   ],
+   [
+    "node/10865896535",
+    43.4379239,
+    -80.4590173,
+    "dentist",
+    "dentist",
+    "Rockway Dentistry"
+   ],
+   [
+    "node/11099396421",
+    43.4049502,
+    -80.500763,
+    "veterinary",
+    null,
+    "Williamsburg Veterinary Hospital"
+   ],
+   [
+    "node/11186437616",
+    43.3994018,
+    -80.4940518,
+    null,
+    "physiotherapist",
+    "Bodytech Physiotherapy"
+   ],
+   [
+    "node/11186437619",
+    43.3995886,
+    -80.494111,
+    "dentist",
+    "dentist",
+    "Dentistry on Bleams"
+   ],
+   [
+    "node/11189780847",
+    43.438451,
+    -80.5091595,
+    "clinic",
+    "clinic",
+    "New Age Medical Cosmetic Laser Clinic"
+   ],
+   [
+    "node/11228378141",
+    43.4669195,
+    -80.4585909,
+    "clinic",
+    "clinic",
+    "Sunbeam Developmental Resource Centre"
+   ],
+   [
+    "node/11228378143",
+    43.4669646,
+    -80.4580305,
+    "dentist",
+    "dentist",
+    null
+   ],
+   [
+    "node/11600787280",
+    43.4352863,
+    -80.4900027,
+    "dentist",
+    "dentist",
+    "Deer Ridge Periodontist and Dental Implants"
+   ],
+   [
+    "node/11929709972",
+    43.417506,
+    -80.5348781,
+    "veterinary",
+    null,
+    "Westheights Veterinary Hospital"
+   ],
+   [
+    "node/11929709975",
+    43.4176981,
+    -80.5350089,
+    "dentist",
+    "dentist",
+    "Hoy Dental Centre"
+   ],
+   [
+    "node/11929709978",
+    43.4177335,
+    -80.5354008,
+    null,
+    "physiotherapist",
+    "LiveWell"
+   ],
+   [
+    "node/11929709981",
+    43.4177202,
+    -80.5355748,
+    "doctors",
+    "doctor",
+    "Driftwood Family Medicine"
+   ],
+   [
+    "node/11929709984",
+    43.4177337,
+    -80.5357362,
+    "doctors",
+    "doctor",
+    "Westheights Family Practice"
+   ],
+   [
+    "node/12041857412",
+    43.421712,
+    -80.4887306,
+    "dentist",
+    "dentist",
+    "Strasburg Smiles"
+   ],
+   [
+    "node/12164082178",
+    43.4048999,
+    -80.5009111,
+    "dentist",
+    "dentist",
+    "Family Dentistry Dr. Kodali"
+   ],
+   [
+    "node/12251169098",
+    43.451939,
+    -80.4864884,
+    "clinic",
+    "clinic",
+    "Public Health"
+   ],
+   [
+    "node/12280939178",
+    43.4218022,
+    -80.4885674,
+    "doctors",
+    "doctor",
+    "Northfield at Strasburg Crossing"
+   ],
+   [
+    "node/12333475211",
+    43.4397879,
+    -80.4954695,
+    "clinic",
+    "clinic",
+    "Arjun Vellore Denture Clinic Kitchener"
+   ],
+   [
+    "node/12355402334",
+    43.4255899,
+    -80.5100987,
+    "doctors",
+    "doctor",
+    "New Vision Family Health Team"
+   ],
+   [
+    "node/12355402335",
+    43.4257541,
+    -80.5104461,
+    "dentist",
+    "dentist",
+    "Greenbrook Dentistry"
+   ],
+   [
+    "node/12355402336",
+    43.4251464,
+    -80.5097595,
+    null,
+    "physiotherapist",
+    "CBI Health"
+   ],
+   [
+    "node/12355402337",
+    43.4249847,
+    -80.5098695,
+    "clinic",
+    "clinic",
+    "Greenbrook Family Medical Centre"
+   ],
+   [
+    "node/12548507496",
+    43.4076981,
+    -80.396278,
+    "doctors",
+    "alternative",
+    "Empowered Health"
+   ],
+   [
+    "node/12623507254",
+    43.417549,
+    -80.5009064,
+    "dentist",
+    "dentist",
+    "GS Dental"
+   ],
+   [
+    "node/12788077694",
+    43.4058458,
+    -80.3941377,
+    "veterinary",
+    null,
+    "Gateway Pet Hospital"
+   ],
+   [
+    "node/12790225091",
+    43.4401855,
+    -80.5058943,
+    "doctors",
+    "doctor",
+    "Family Physician Dr Bao Nguyen"
+   ],
+   [
+    "node/12790225093",
+    43.4402173,
+    -80.5057471,
+    "dentist",
+    "dentist",
+    "Dental Office"
+   ],
+   [
+    "node/12845248033",
+    43.4246959,
+    -80.5101038,
+    "doctors",
+    "doctor",
+    "Dr Remon Gahyl"
+   ],
+   [
+    "node/12845676670",
+    43.4377455,
+    -80.4601492,
+    "dentist",
+    "dentist",
+    "Lumi's Dental Hygine Care"
+   ],
+   [
+    "node/12922276967",
+    43.4563051,
+    -80.5155754,
+    "dentist",
+    "dentist",
+    "Park Street Family Dental"
+   ],
+   [
+    "node/12922276975",
+    43.4563342,
+    -80.515628,
+    "clinic",
+    "clinic",
+    "Tri-City Hearing & Balance Care"
+   ],
+   [
+    "node/12922276976",
+    43.4562912,
+    -80.5156442,
+    "clinic",
+    "clinic",
+    "Dr. Satish Rangaswamy — Urology–Vasectomy"
+   ],
+   [
+    "node/12922276977",
+    43.4562908,
+    -80.5156297,
+    "doctors",
+    "doctor",
+    "Dr. Maky Hafidh — Ear, Nose, Throat"
+   ],
+   [
+    "node/12922276979",
+    43.4563085,
+    -80.5156268,
+    "doctors",
+    "doctor",
+    "Dr. Adetokunbo Teriba — Family Physician"
+   ],
+   [
+    "node/12922276980",
+    43.4563072,
+    -80.5156135,
+    "doctors",
+    "doctor",
+    "Dr. A. Atiyah — Plastic Surgeon"
+   ],
+   [
+    "node/12949734798",
+    43.4489826,
+    -80.4856077,
+    "dentist",
+    "dentist",
+    "King & Scott Denture Clinic"
+   ],
+   [
+    "node/12967109765",
+    43.450546,
+    -80.4869826,
+    null,
+    "dentist",
+    "Frederick Oak Dental Office"
+   ],
+   [
+    "node/13131737623",
+    43.4530482,
+    -80.5174494,
+    "clinic",
+    "clinic",
+    "Passport Health Kitchener Travel Clinic"
+   ],
+   [
+    "node/13168576537",
+    43.4518543,
+    -80.5164663,
+    "dentist",
+    "dentist",
+    "Belmont Glawgow Dental Centre"
+   ],
+   [
+    "node/13800194658",
+    43.4453576,
+    -80.5218612,
+    "doctors",
+    "doctor",
+    "Prosthetic Ability"
+   ],
+   [
+    "node/13800377771",
+    43.4475886,
+    -80.5148126,
+    "dentist",
+    "dentist",
+    "Chameleon Dental Arts"
+   ],
+   [
+    "node/13869860192",
+    43.4449292,
+    -80.5207507,
+    "doctors",
+    "doctor",
+    "Orthopedic Bracing Solutions"
+   ],
+   [
+    "node/13869860195",
+    43.4449117,
+    -80.5211419,
+    null,
+    "physiotherapist",
+    "Physiotherapy Centre"
+   ],
+   [
+    "node/13869860249",
+    43.4448847,
+    -80.5214578,
+    "veterinary",
+    null,
+    "Mitchell Animal Hospital"
+   ],
+   [
+    "node/13959190820",
+    43.4210792,
+    -80.4469416,
+    "doctors",
+    "doctor",
+    "Fairway Medical Clinic"
+   ],
+   [
+    "node/13959190825",
+    43.4209806,
+    -80.4479486,
+    "dentist",
+    "dentist",
+    "TriCity Orthodontics"
+   ],
+   [
+    "node/13982083822",
+    43.4208754,
+    -80.5029392,
+    "dentist",
+    "dentist",
+    "Mosaic Dental"
+   ],
+   [
+    "node/14002867436",
+    43.4311165,
+    -80.4372658,
+    "veterinary",
+    null,
+    "East Village Animal Hospital"
+   ],
+   [
+    "node/14250117575",
+    43.4386962,
+    -80.511821,
+    "dentist",
+    "dentist",
+    "KW Kids Dentistry"
+   ],
+   [
+    "node/14252359969",
+    43.4594449,
+    -80.4703029,
+    "dentist",
+    "dentist",
+    "KW Dentistry"
+   ],
+   [
+    "node/14321018072",
+    43.3944422,
+    -80.4315306,
+    "clinic",
+    null,
+    "Pioneer Park Urgent Care Clinic"
+   ],
+   [
+    "node/14362827002",
+    43.4182357,
+    -80.5000946,
+    "dentist",
+    null,
+    null
+   ],
+   [
+    "node/14362831901",
+    43.4182066,
+    -80.5000699,
+    null,
+    "physiotherapist",
+    "CARESPACE Health+Wellness"
+   ],
+   [
+    "node/14362877901",
+    43.4178906,
+    -80.4999797,
+    "clinic",
+    null,
+    "Medicare Pharmacy & Medical Center"
+   ],
+   [
+    "node/14362899602",
+    43.4180438,
+    -80.500013,
+    "clinic",
+    null,
+    "Laurentian Animal Hospital"
+   ],
+   [
+    "node/14404527377",
+    43.4089116,
+    -80.3997851,
+    "doctors",
+    "doctor",
+    "Skin Vitality Medical Clinic"
+   ],
+   [
+    "node/14404527379",
+    43.4090089,
+    -80.3995742,
+    "doctors",
+    "doctor",
+    "Healthy Feet KW"
+   ],
+   [
+    "node/14404527380",
+    43.4096689,
+    -80.4006277,
+    "dentist",
+    "dentist",
+    "Deer Ridge Dental"
+   ],
+   [
+    "way/48330821",
+    43.4543423,
+    -80.4946385,
+    "dentist",
+    null,
+    "Community Dental"
+   ],
+   [
+    "way/137366386",
+    43.4552914,
+    -80.4962833,
+    "dentist",
+    "dentist",
+    "Station Dental"
+   ],
+   [
+    "way/149334670",
+    43.4575578,
+    -80.4848913,
+    null,
+    "physiotherapist",
+    "A Body in Motion Rehabilitation"
+   ],
+   [
+    "way/156268921",
+    43.4260859,
+    -80.5452585,
+    "dentist",
+    "dentist",
+    "Westmeadow Dental"
+   ],
+   [
+    "way/156269967",
+    43.4385415,
+    -80.5219685,
+    "doctors",
+    "doctor",
+    "Victoria Westmount Medical"
+   ],
+   [
+    "way/159103033",
+    43.4418166,
+    -80.5136696,
+    "dentist",
+    "dentist",
+    "Dr. Liana Cardieri Family & Cosmetic Dentistry"
+   ],
+   [
+    "way/173000562",
+    43.4293467,
+    -80.5309272,
+    "doctors",
+    "doctor",
+    "Westheights Medical Centre"
+   ],
+   [
+    "way/187960245",
+    43.4555548,
+    -80.5075091,
+    "dentist",
+    "dentist",
+    "Grand River Dental Care"
+   ],
+   [
+    "way/187960479",
+    43.4543756,
+    -80.503666,
+    "dentist",
+    "dentist",
+    "City Smiles Dentistry"
+   ],
+   [
+    "way/206046754",
+    43.4579274,
+    -80.4721428,
+    "doctors",
+    "doctor",
+    "Grace Med"
+   ],
+   [
+    "way/220495442",
+    43.4577308,
+    -80.5126564,
+    "dentist",
+    "dentist",
+    "Sante Family Dental"
+   ],
+   [
+    "way/223858802",
+    43.4401125,
+    -80.511192,
+    "dentist",
+    "dentist",
+    "Dentistry on Lawrence"
+   ],
+   [
+    "way/227784828",
+    43.4549637,
+    -80.4747112,
+    "dentist",
+    "dentist",
+    "Kitchener East Family Dental"
+   ],
+   [
+    "way/411547977",
+    43.4333671,
+    -80.4273742,
+    "dentist",
+    "dentist",
+    "River Family Dentistry"
+   ],
+   [
+    "way/467817315",
+    43.3819152,
+    -80.4275825,
+    "dentist",
+    "dentist",
+    "Doon South Dental"
+   ],
+   [
+    "way/467817322",
+    43.3818764,
+    -80.4277733,
+    "clinic",
+    "clinic",
+    "Strive Physiotherapy"
+   ],
+   [
+    "way/467817324",
+    43.3818631,
+    -80.4278389,
+    "veterinary",
+    null,
+    "Doon Animal Hospital"
+   ],
+   [
+    "way/1078907981",
+    43.4379713,
+    -80.5098244,
+    "clinic",
+    "clinic",
+    "Pain Releif Walkin-in Clinic"
+   ]
+  ]
+ }
+}

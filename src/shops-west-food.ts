@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {Batch,BOARD,BRICK,GLASS,LIGHT,PAINT,PLASTER,SLATS,STEEL,STONE,TILE,UPHOLSTERY,WOOD,type V} from './mesh.ts'
 import {pi,half,silver,ivory,mahogany,oak} from './furniture.ts'
 import {local} from './geo.ts'
@@ -53,22 +54,22 @@ function dairyQueen(r:Room,t:Tenant){
     board(r,t.sign+' wall '+j,6.133,1.785,z,1.062,.883,-half)
     dinerTable(r,5.334,z,0,style,1.282,.724,2,j===1?5:0)
   }
-  r.counter('Order a Blizzard',-1.022,-3.127,'snack')
-  r.counter('Order a Stackburger',3.181,-3.124,'burger')
-  r.counter('Fill a drink',5.35,-1.692,'drink')
+  r.counter(words('shops-west-food.counter.order-a-blizzard'),-1.022,-3.127,'snack')
+  r.counter(words('shops-west-food.counter.order-a-stackburger'),3.181,-3.124,'burger')
+  r.counter(words('shops-west-food.counter.fill-a-drink'),5.35,-1.692,'drink')
 }
 function redSwan(r:Room,t:Tenant){
   const {m}=r,{left,right}=shopShell(r,3.265,-1.467,0xd8d0c7,TILE,0xeee3d0,white)
   gridLights(r,0,4.381,4.537,9.412,3,4,0xfff7ed,1)
   kiosk(r,t,0,1.16,5.152,3,0xba2920,0xede8e1,true)
   r.label('Swan Pizza',-.745,.549,1.568,2.683,.553,0,cherry,ivory,'shop')
-  r.counter('Get a slice',1.411,1.899,'pizza')
+  r.counter(words('shops-west-food.counter.get-a-slice'),1.411,1.899,'pizza')
   const c:Style={top:0xddd6ba,seat:black,back:'ladder',dish:'takeout'}
   for(let i=0;i<3;i++)board(r,t.sign+' wall '+i,right-.156,1.831,3.196+1.471*i,.856,1.137,-half)
   for(const z of [5.822,8.133])dinerTable(r,-1.804,z,0,c,1.047,.726,2,z<6?1:0)
   m.box(left+.192,1.953,5.879,.147,.114,7.218,cherry)
   stock(r,left+.575,3.016,half,1.784,2.051,'cold')
-  r.counter('Grab a drink',left+1.247,3.017,'drink')
+  r.counter(words('shops-west-food.counter.grab-a-drink'),left+1.247,3.017,'drink')
 }
 function sandwiches(r:Room,t:Tenant){
   const {m}=r
@@ -80,7 +81,7 @@ function sandwiches(r:Room,t:Tenant){
   kiosk(r,t,x,-2.569,5.769,3,0x1a693c,cream,true)
   m.box(x,.579,-2.161,4.824,.522,.04,0x206134)
   r.label(t.sign,x,.583,-2.135,2.706,.514,0,0x206134,white,'shop')
-  r.counter('Pick up a sub',x+1.86,-1.819,'meal')
+  r.counter(words('shops-west-food.counter.pick-up-a-sub'),x+1.86,-1.819,'meal')
   m.box(v-.154,1.89,3.884,.157,1.961,10.036,0xe2ded4,SUBWAY_TILE)
   for(let j=0;j<3;j++)board(r,t.sign+' wall '+j,v-.252,1.776,1.875+j*2.876,1.618,1.121,-half)
   const style:Style={...blond,seat:0x83b83f,legs:graphite,back:'curve',dish:'takeout'}
@@ -88,7 +89,7 @@ function sandwiches(r:Room,t:Tenant){
   for(let j=0;j<4;j++)dinerTable(r,v-1.271,1.292+j*2.115,half,style,1.197,.711,2,j===1?1:0,1)
   beverage(r,left+.492,1.178,half,2)
   ledge(r,x+1.004,front-.594,pi,3.129,4,style,1)
-  r.counter('Fill a drink',left+1.134,1.219,'drink')
+  r.counter(words('shops-west-food.counter.fill-a-drink'),left+1.134,1.219,'drink')
 }
 function louisiana(r:Room,t:Tenant){
   const {m}=r
@@ -99,8 +100,8 @@ function louisiana(r:Room,t:Tenant){
   m.box(1.914,1.718,-3.048,10.312,3.425,.171,white,SUBWAY_TILE)
   kiosk(r,t,1.923,-.512,9.922,6,orange,cream)
   r.label(t.sign,1.996,.533,-.102,3.677,.559,0,orange,ivory,'shop')
-  r.counter('Pick up a chicken sandwich',4.995,.27,'burger')
-  r.counter('Order chicken tenders',.576,.27,'meal')
+  r.counter(words('shops-west-food.counter.pick-up-a-chicken-sandwich'),4.995,.27,'burger')
+  r.counter(words('shops-west-food.counter.order-chicken-tenders'),.576,.27,'meal')
   const b:Style={top:0xcf9152,seat:orange,legs:black,back:'ladder',dish:'takeout',detail:'placard'}
   m.box(left+.159,1.665,5.414,.121,3.33,16.751,brick,BRICK)
   for(const s of [-1,1])for(let j=0;j<3;j++)board(r,t.sign+' wall '+j,s*(right-.284),1.997,3.474+j*3.911,1.422,1.459,-half*s)
@@ -110,7 +111,7 @@ function louisiana(r:Room,t:Tenant){
   ledge(r,-2.636,front-.597,pi,6.067,7,{...b,seat:green},3)
   beverage(r,left+.754,-1.542,half,2)
   stock(r,-3.872,-1.876,0,1.511,2.056,'cold')
-  r.counter('Fill a drink',left+1.343,-1.528,'drink')
+  r.counter(words('shops-west-food.counter.fill-a-drink'),left+1.343,-1.528,'drink')
 }
 function yiFang(r:Room,t:Tenant){
   const {m}=r
@@ -119,7 +120,7 @@ function yiFang(r:Room,t:Tenant){
   m.box(-.882,1.534,1.015,8.198,3.061,.171,0xbca174,SUBWAY_TILE)
   kiosk(r,t,-.928,3.518,7.744,4,0x9c6d39,0xe6dbc3)
   tapware(m,-2.44,.984,3.531,5)
-  r.counter('Order fruit tea',1.423,4.226,'tea')
+  r.counter(words('shops-west-food.counter.order-fruit-tea'),1.423,4.226,'tea')
   for(let i=0;i<7;i++){
     const u=-4.178+i*1.112
     m.box(u,.463,3.926,1.004,.713,.061,0xc9ab78,SLATS)
@@ -194,8 +195,8 @@ function agha(r:Room,t:Tenant){
   m.box(counter,2.411,1.689,w-.184,.033,.731,0xffdb84,LIGHT)
   r.patron('counter',-4.289,.834,0)
   r.patron('counter',-.429,.867,0)
-  r.counter('Choose from the buffet',-2.474,2.482,'bowl')
-  r.counter('Order kebabs',.163,2.459,'meal')
+  r.counter(words('shops-west-food.counter.choose-from-the-buffet'),-2.474,2.482,'bowl')
+  r.counter(words('shops-west-food.counter.order-kebabs'),.163,2.459,'meal')
   for(let i=0;i<3;i++)board(r,t.sign+' menu '+i,-6.212+i*3.093,2.066,-.115,2.297,1.184)
   const away={...style,seat:0xd6b587,legs:brown}
   for(const v of [3.831,6.479,9.411,12.215]){

@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {BRICK,STEEL,WOOD,LIGHT,PAINT} from './mesh.ts'
 import {glassPanel} from './eng-glazing.ts'
 import {half,ivory,pi} from './furniture.ts'
@@ -55,7 +56,7 @@ export function scienceCoffee(r:Room){
     m.tube([x,1.381,104.386],[x,1.335,104.182],.018,.018,ink)
   }
   for(let j=0;j<3;j++)m.post(-126.653+j*.165,.889,104.219,.553-j*.098,.067,ivory,9,.071)
-  r.counter('Pour a Science C&D coffee',-128.411,104.875,'coffee')
+  r.counter(words('science-coffee.counter.pour-a-science-c-d-coffee'),-128.411,104.875,'coffee')
   table(-125.001,105.904,.774,2.447)
   r.prop('register',-125.112,105.418,-half,.893)
   r.patron('staff',-124.116,105.537,-half)
@@ -75,7 +76,7 @@ export function scienceCoffee(r:Room){
       for(const h of [.024,.089])m.box(0,y+h,.187,.715,.009,.009,ink)
     }
   })
-  r.counter('Pick a snack',-125.566,106.715,'snack')
+  r.counter(words('science-coffee.counter.pick-a-snack'),-125.566,106.715,'snack')
   for(let i=0;i<3;i++){
     m.box(-128.572+i*.557,1.854,104.014,.41,.511,.015,[0xd8ca9e,0xbfdbba,0xc2cad3][i])
     for(let j=0;j<5;j++)m.box(-128.572+i*.557,1.972-j*.053,104.023,.243+j%2*.057,.01,.005,ink)

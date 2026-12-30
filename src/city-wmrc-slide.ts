@@ -1,3 +1,4 @@
+import {action as boardAction} from './things/localized-text-system/controls.ts'
 import {clamp,lerp,smooth,type Pt} from './geo.ts'
 import {PAINT,STEEL,STONE,type V} from './mesh.ts'
 import {flight,guard} from './stairs.ts'
@@ -107,7 +108,7 @@ function tower(r:Room){
     m.tube([x,upper+1.067,47.28],[x,upper+1.067,47.857],.037,.037,alloy,7,STEEL)
   }
   const [x,z]=r.world(95.03,47.627)
-  r.activity.points.add({x,y:r.y+upper,z,radius:1.419,label:'Ride the waterslide',slide:waterRide(r)},x,z,1.419)
+  r.activity.points.add({x,y:r.y+upper,z,radius:1.419,...boardAction('city.prompt.ride-the-waterslide'),slide:waterRide(r)},x,z,1.419)
 }
 function flume(r:Room){
   const m=r.m,N=139,steps=12,cyan=0x2086ad

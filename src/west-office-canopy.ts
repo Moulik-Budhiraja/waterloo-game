@@ -139,9 +139,9 @@ export function officeSite(site:CampusProps){
   windbreak(site,m,g)
   entranceCover(site,m)
   vestibule(site,m,g)
-  officeLobby(site,m,g)
+  const staff=officeLobby(site,m,g)
   const unit=officeEntry(site,g)
   const obj=m.mesh(site.gfx.walls)
   obj.position.y=-y
-  unit.add(obj)
+  unit.add(obj,staff)
 }

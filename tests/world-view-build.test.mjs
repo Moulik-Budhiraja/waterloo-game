@@ -30,15 +30,27 @@ function fixture(t){
   return dir
 }
 
-test('the performance checker can import the staged build helpers and reject promotion',t=>{
+for(const reject of ['performance','movement'])test('the '+reject+' checker can import the staged build helpers and reject promotion',t=>{
   const dir=fixture(t)
   writeFileSync('package.json','{}')
-  mkdirSync('tools/things/performance-budget',{recursive:true})
-  writeFileSync('tools/things/performance-budget/certify.mjs',`
-    import {withStagedViews} from '../../build.mjs'
-    export const checkBuild=root=>withStagedViews(root,()=>1)
-  `)
+  mkdirSync('tools/things/localized-text-system',{recursive:true})
+  writeFileSync('tools/things/localized-text-system/inventory.mjs','export function report(){}')
+  for(const [name,path,check]of [['performance','performance-budget/certify','checkBuild'],['movement','movement-test-courses/check','checkCandidate']]){
+    mkdirSync('tools/things/'+path.split('/')[0],{recursive:true})
+    writeFileSync('tools/things/'+path+'.mjs',`
+      import {withStagedViews,withViewBuild} from '../../build.mjs'
+      import {writeFileSync,realpathSync} from 'node:fs'
+      export const ${check}=root=>withStagedViews(root,()=>withViewBuild('.',view=>{
+        if(view!==realpathSync(root))throw Error('Expected the staged game')
+        writeFileSync('${name}.checked',view)
+        return ${reject===name?1:0}
+      }))
+    `)
+  }
   assert.throws(()=>execFileSync(process.execPath,['tools/build.mjs'],{stdio:'pipe'}),{status:1})
+  const staged=readFileSync('performance.checked','utf8')
+  assert.match(staged,/dist[.]stage-/)
+  assert.equal(readFileSync('movement.checked','utf8'),staged)
   assert.equal(existsSync('dist'),false)
   assert.deepEqual(readdirSync(dir).filter(f=>f.startsWith('dist.stage-')),[])
 })

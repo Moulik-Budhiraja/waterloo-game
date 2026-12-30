@@ -1,0 +1,713 @@
+{
+  "version": 1,
+  "item": "exterior-door-family",
+  "model": "screen-wire",
+  "budget": "body",
+  "reference": "bay",
+  "origin": "threshold",
+  "seed": 12345,
+  "sources": [
+    {
+      "date": "2026-12-20",
+      "url": "https://www.regionofwaterloo.ca/media/eh4apibh/wrh-affordable-housing-design-guidelines.pdf#page=15",
+      "dimensions": [
+        0.2,
+        0.6,
+        0.0025
+      ]
+    }
+  ],
+  "inputs": [
+    {
+      "path": "../commercial.py",
+      "sha256": "ae3c87f3a95440fa85534870731c16afcc79d0cd72d8ef5740e3e95e894d2485"
+    }
+  ],
+  "variants": [
+    {
+      "id": "stock",
+      "outputs": [
+        "stock-l0.glb",
+        "stock-l1.glb",
+        "stock-l2.glb"
+      ],
+      "tint": {}
+    }
+  ],
+  "parts": [
+    {
+      "id": "wire",
+      "slots": [
+        "nickel"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "wire-v-0",
+          "type": "box",
+          "center": [
+            -0.075,
+            1.5,
+            0
+          ],
+          "size": [
+            0.0015,
+            0.6,
+            0.0015
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "wire-v-1",
+          "type": "box",
+          "center": [
+            -0.05,
+            1.5,
+            0
+          ],
+          "size": [
+            0.0015,
+            0.6,
+            0.0015
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "wire-v-2",
+          "type": "box",
+          "center": [
+            -0.025,
+            1.5,
+            0
+          ],
+          "size": [
+            0.0015,
+            0.6,
+            0.0015
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "wire-v-3",
+          "type": "box",
+          "center": [
+            0,
+            1.5,
+            0
+          ],
+          "size": [
+            0.0015,
+            0.6,
+            0.0015
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "wire-v-4",
+          "type": "box",
+          "center": [
+            0.025,
+            1.5,
+            0
+          ],
+          "size": [
+            0.0015,
+            0.6,
+            0.0015
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "wire-v-5",
+          "type": "box",
+          "center": [
+            0.05,
+            1.5,
+            0
+          ],
+          "size": [
+            0.0015,
+            0.6,
+            0.0015
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "wire-v-6",
+          "type": "box",
+          "center": [
+            0.075,
+            1.5,
+            0
+          ],
+          "size": [
+            0.0015,
+            0.6,
+            0.0015
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "wire-h-0",
+          "type": "box",
+          "center": [
+            0,
+            1.225,
+            0.001
+          ],
+          "size": [
+            0.2,
+            0.0015,
+            0.0015
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "wire-h-1",
+          "type": "box",
+          "center": [
+            0,
+            1.25,
+            0.001
+          ],
+          "size": [
+            0.2,
+            0.0015,
+            0.0015
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "wire-h-2",
+          "type": "box",
+          "center": [
+            0,
+            1.275,
+            0.001
+          ],
+          "size": [
+            0.2,
+            0.0015,
+            0.0015
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "wire-h-3",
+          "type": "box",
+          "center": [
+            0,
+            1.3,
+            0.001
+          ],
+          "size": [
+            0.2,
+            0.0015,
+            0.0015
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "wire-h-4",
+          "type": "box",
+          "center": [
+            0,
+            1.325,
+            0.001
+          ],
+          "size": [
+            0.2,
+            0.0015,
+            0.0015
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "wire-h-5",
+          "type": "box",
+          "center": [
+            0,
+            1.35,
+            0.001
+          ],
+          "size": [
+            0.2,
+            0.0015,
+            0.0015
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "wire-h-6",
+          "type": "box",
+          "center": [
+            0,
+            1.375,
+            0.001
+          ],
+          "size": [
+            0.2,
+            0.0015,
+            0.0015
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "wire-h-7",
+          "type": "box",
+          "center": [
+            0,
+            1.4,
+            0.001
+          ],
+          "size": [
+            0.2,
+            0.0015,
+            0.0015
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "wire-h-8",
+          "type": "box",
+          "center": [
+            0,
+            1.425,
+            0.001
+          ],
+          "size": [
+            0.2,
+            0.0015,
+            0.0015
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "wire-h-9",
+          "type": "box",
+          "center": [
+            0,
+            1.45,
+            0.001
+          ],
+          "size": [
+            0.2,
+            0.0015,
+            0.0015
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "wire-h-10",
+          "type": "box",
+          "center": [
+            0,
+            1.475,
+            0.001
+          ],
+          "size": [
+            0.2,
+            0.0015,
+            0.0015
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "wire-h-11",
+          "type": "box",
+          "center": [
+            0,
+            1.5,
+            0.001
+          ],
+          "size": [
+            0.2,
+            0.0015,
+            0.0015
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "wire-h-12",
+          "type": "box",
+          "center": [
+            0,
+            1.525,
+            0.001
+          ],
+          "size": [
+            0.2,
+            0.0015,
+            0.0015
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "wire-h-13",
+          "type": "box",
+          "center": [
+            0,
+            1.55,
+            0.001
+          ],
+          "size": [
+            0.2,
+            0.0015,
+            0.0015
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "wire-h-14",
+          "type": "box",
+          "center": [
+            0,
+            1.575,
+            0.001
+          ],
+          "size": [
+            0.2,
+            0.0015,
+            0.0015
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "wire-h-15",
+          "type": "box",
+          "center": [
+            0,
+            1.6,
+            0.001
+          ],
+          "size": [
+            0.2,
+            0.0015,
+            0.0015
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "wire-h-16",
+          "type": "box",
+          "center": [
+            0,
+            1.625,
+            0.001
+          ],
+          "size": [
+            0.2,
+            0.0015,
+            0.0015
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "wire-h-17",
+          "type": "box",
+          "center": [
+            0,
+            1.65,
+            0.001
+          ],
+          "size": [
+            0.2,
+            0.0015,
+            0.0015
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "wire-h-18",
+          "type": "box",
+          "center": [
+            0,
+            1.675,
+            0.001
+          ],
+          "size": [
+            0.2,
+            0.0015,
+            0.0015
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "wire-h-19",
+          "type": "box",
+          "center": [
+            0,
+            1.7,
+            0.001
+          ],
+          "size": [
+            0.2,
+            0.0015,
+            0.0015
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "wire-h-20",
+          "type": "box",
+          "center": [
+            0,
+            1.725,
+            0.001
+          ],
+          "size": [
+            0.2,
+            0.0015,
+            0.0015
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "wire-h-21",
+          "type": "box",
+          "center": [
+            0,
+            1.75,
+            0.001
+          ],
+          "size": [
+            0.2,
+            0.0015,
+            0.0015
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "wire-h-22",
+          "type": "box",
+          "center": [
+            0,
+            1.775,
+            0.001
+          ],
+          "size": [
+            0.2,
+            0.0015,
+            0.0015
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "wire",
+      "replacement": null
+    }
+  ],
+  "sockets": [],
+  "slots": [
+    {
+      "id": "nickel",
+      "hex": "b6bbbf"
+    }
+  ],
+  "joints": [],
+  "clips": [],
+  "levels": [
+    {
+      "bounds": [
+        0.2,
+        0.6,
+        0.0025
+      ],
+      "maxInstances": 16,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        0.2,
+        0.6,
+        0.0025
+      ],
+      "maxInstances": 64,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        0.2,
+        0.6,
+        0.0025
+      ],
+      "maxInstances": 320,
+      "eligible": false
+    }
+  ],
+  "guides": {
+    "version": 1,
+    "probe": 0.001,
+    "axis": [
+      0,
+      1,
+      0
+    ],
+    "swing": {
+      "entry": 1.531,
+      "storm": -1.531,
+      "french": 1.554
+    },
+    "travel": {
+      "patio": 0.84
+    }
+  }
+}

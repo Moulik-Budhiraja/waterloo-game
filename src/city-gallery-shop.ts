@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {Batch,LIGHT,PAINT,STEEL,WOOD,BOARD} from './mesh.ts'
 import {U,V as depth} from './city-gallery-plan.ts'
 import {bench,glazes,mount,vessel} from './city-gallery-art.ts'
@@ -84,7 +85,7 @@ function hangingGlass(r:Room,x:number,z:number){
   r.label('GLASS CHIMES',x,.577,z+.401,1.588,.231,0,oak,paper)
   const [u,v]=r.world(x,z+.834)
   let t=3
-  r.activity.interact(u,r.y,v,'Play the glass chimes',note=>{
+  r.activity.interact(u,r.y,v,words('city-gallery-shop.action.play-the-glass-chimes'),note=>{
     if(t<1.24)return
     t=0
     for(const [j,hz] of [523,659,784,880,988,1046].entries()){

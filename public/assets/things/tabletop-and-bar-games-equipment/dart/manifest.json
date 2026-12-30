@@ -1,0 +1,174 @@
+{
+  "version": 1,
+  "item": "tabletop-and-bar-games-equipment",
+  "model": "dart",
+  "reference": "campus-bench",
+  "origin": "floor",
+  "seed": 37,
+  "budget": "small",
+  "inputs": [
+    {
+      "path": "tools/things/tabletop-and-bar-games-equipment/bar.py",
+      "sha256": "7fa698b029445d9c9d9d26aae12c86783bff95bcf2173a66318d866c295b0988"
+    }
+  ],
+  "sources": [
+    {
+      "date": "2026-12-26",
+      "url": "https://www.royalcanadianbanquet.com/sports-activities",
+      "dimensions": [
+        0.032,
+        0.032,
+        0.145
+      ]
+    }
+  ],
+  "variants": [
+    {
+      "id": "plain",
+      "tint": {},
+      "outputs": [
+        "plain-l0.glb",
+        "plain-l1.glb",
+        "plain-l2.glb"
+      ]
+    }
+  ],
+  "levels": [
+    {
+      "bounds": [
+        0.032,
+        0.032,
+        0.145
+      ],
+      "maxInstances": 8,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        0.032,
+        0.032,
+        0.145
+      ],
+      "maxInstances": 8,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        0.032,
+        0.032,
+        0.145
+      ],
+      "maxInstances": 8,
+      "eligible": false
+    }
+  ],
+  "parts": [
+    {
+      "id": "dart",
+      "parent": null,
+      "slots": [
+        "dart"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0.022,
+      "anchor": "breakaway",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "dart",
+          "center": [
+            0.0,
+            0.0,
+            0.0725
+          ],
+          "size": [
+            0.032,
+            0.032,
+            0.145
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "type": "box"
+        }
+      ],
+      "intact": "dart",
+      "replacement": null
+    }
+  ],
+  "slots": [
+    {
+      "id": "dart"
+    }
+  ],
+  "sockets": [
+    {
+      "id": "grip",
+      "center": [
+        0.0,
+        0.0,
+        0.0725
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "part": "dart"
+    }
+  ],
+  "clips": [],
+  "joints": [],
+  "files": {
+    "plain-l0.glb": {
+      "sha256": "3c828162d29c93f5433fc7b3de201e4223a88b9f3a78fb81dac8048d4aa8af13",
+      "bytes": 6724,
+      "textureBytes": 0,
+      "parts": {
+        "dart": {
+          "triangles": 58,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        }
+      }
+    },
+    "plain-l1.glb": {
+      "sha256": "f75937bb32734e914430a1a0178ccd25d8f222c5bd22df764c87b2f2ee5688fe",
+      "bytes": 1996,
+      "textureBytes": 0,
+      "parts": {
+        "dart": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        }
+      }
+    },
+    "plain-l2.glb": {
+      "sha256": "20cdfd964e314a099ca812ee7ac81ff3f6fd9433f2ca8197b323be7b3167af5d",
+      "bytes": 2000,
+      "textureBytes": 0,
+      "parts": {
+        "dart": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        }
+      }
+    }
+  }
+}

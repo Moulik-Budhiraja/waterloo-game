@@ -47,10 +47,19 @@ vec2 cityX=dFdx(p),cityY=dFdy(p);
 bool exclusive=(benchPath||porterCross)&&b==0.&&r*g>0.;
 float interlock=exclusive?g:(1.-r)*g*(1.-b);
 float grassWeight=exclusive?max(0.,1.-street-paving):(1.-r)*(1.-g)*(1.-b);
-accumulate(city,2,street,p,cityX,cityY,road);
-accumulate(city,3,interlock,p,cityX,cityY,pavers);
-accumulate(city,0,paving-interlock,p,cityX,cityY,walk);
-accumulate(city,9,grassWeight,p,cityX,cityY,lawn);
+// The gradients above belong to the whole footprint. Only the textureGrad
+// taps run inside this loop. Visit active layers in their original order so
+// the grain and paving seam still come from the same samples.
+float walkWeight=paving-interlock;
+int cityLayers=(street<=0.?0:1)|(interlock<=0.?0:2)|(walkWeight<=0.?0:4)|(grassWeight<=0.?0:8);
+while(cityLayers!=0){
+ int bit=cityLayers&-cityLayers;
+ cityLayers-=bit;
+ int layer=bit==1?2:bit==2?3:bit==4?0:9;
+ float weight=bit==1?street:bit==2?interlock:bit==4?walkWeight:grassWeight;
+ vec3 base=bit==1?road:bit==2?pavers:bit==4?walk:lawn;
+ accumulate(city,layer,weight,p,cityX,cityY,base);
+}
 value+=city.colour;
 city.rough/=max(.0001,city.wear);
 vec2 cityUV=p;
@@ -120,12 +129,12 @@ function mapped(source:string,kind:Kind){
   // Keep surveyed patterns and the large-scale colour passes. Replace
   // legacy fine noise with its linear mean, measured from the source maps.
   .replace('texture2D(stoneTex,p*1.7).r','.52')
-  .replace('texture2D(roadTex,roadP).rgb','vec3(.130685,.126418,.122787)')
+  .replace('asphaltAt(roadP).rgb','vec3(.130685,.126418,.122787)')
   .replace('vec2 roadP=p*.216;', 'if(r*g*b==0.)lawn=vec3(.132567,.204791,.048033)*(.69+macro*vec3(1.62,1.35,4.));\nvec2 roadP=p*.216;')
  else source=source.replace('diffuseColor.rgb*=texture2D(brickTex,p*.26).rgb*1.90;','')
-  .replace('diffuseColor.rgb*=texture2D(barkTex,p*vec2(.77,.42)).rgb*4.4;','')
+  .replace('diffuseColor.rgb*=barkAt(p*vec2(.77,.42)).rgb*4.4;','')
   .replace('diffuseColor.rgb*=.33+1.61*grain;','')
-  .replace('diffuseColor.rgb*=texture2D(clothTex,p*(m==9.?.76:1.72)).rgb*2.57;','')
+  .replace('diffuseColor.rgb*=clothAt(p*(m==9.?.76:1.72)).rgb*2.57;','')
   .replace('(.62+.9*grain)*(.8+.4*cloud)','1.')
   .replace('m==11.||m==14.','m==11.')
   .replace(/else if\(m==180\.\) \{[\s\S]*?else if\(m==13\.\)/,'else if(m==13.)')
@@ -152,7 +161,7 @@ function special(shader:Parameters<Material['onBeforeCompile']>[0],kind:Kind){
  #include <opaque_fragment>`)
 }
 export class WorldFinishes{
- private members=new Map<Material|Material[],Set<Material>>()
+ private members=new Set<Pick<Material,'needsUpdate'>>()
  private enabled=false
  get count(){return this.enabled?this.members.size:0}
  private base={value:null as Texture|null}
@@ -172,18 +181,27 @@ export class WorldFinishes{
   const on=!!pack&&!legacy
   if(this.enabled===on)return
   this.enabled=on
-  for(const passes of this.members.values())for(const m of passes)m.needsUpdate=true
+  for(const m of this.members)m.needsUpdate=true
  }
  // Both sides of a pane share one finish. Refresh the shader on each
  // pass and keep the binding live until its last pass is disposed.
  track(binding:Material|[Material,Material],kind:Kind){
-  const passes=new Set(Array.isArray(binding)?binding:[binding])
-  this.members.set(binding,passes)
+  if(!Array.isArray(binding)){
+   this.members.add(binding)
+   binding.addEventListener('dispose',()=>this.members.delete(binding))
+   this.prepare(binding,kind,binding)
+   return
+  }
+  const passes=new Set(binding)
+  const pair={set needsUpdate(value:boolean){for(const m of passes)m.needsUpdate=value}}
+  this.members.add(pair)
   for(const m of passes){
-   m.addEventListener('dispose',()=>{
+   const release=()=>{
+    m.removeEventListener('dispose',release)
     passes.delete(m)
-    if(!passes.size)this.members.delete(binding)
-   })
+    if(!passes.size)this.members.delete(pair)
+   }
+   m.addEventListener('dispose',release)
    this.prepare(m,kind,binding)
   }
  }

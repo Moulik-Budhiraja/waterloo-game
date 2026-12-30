@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {museumWall,galleryBridge} from './eng-earth-wall.ts'
 import {local,random,type Ring} from './geo.ts'
 import {half,pi,ink,ivory,silver,cup} from './furniture.ts'
@@ -114,7 +115,7 @@ function mainExhibits(r:Room){
   for(const [i,name] of ['vend','drinks'].entries()){
     const x=-23.218+i*1.125
     r.bench(name,x,102.67)
-    r.counter(i?'Get a drink':'Get a snack',x,103.19,i?'drink':'snack')
+    r.counter(i?words('eng-earth-gallery.counter.get-a-drink'):words('eng-earth-gallery.counter.get-a-snack'),x,103.19,i?'drink':'snack')
   }
   // Posters and maps at the large public circulation intersections.
   for(const [x,z,w,h,a] of [[-34.411,74.343,1.248,1.031,pi],[-39.673,86.914,1.212,.822,pi-.163]]){
@@ -233,8 +234,8 @@ function cafe(r:Room){
     m.box(front+.204,y-.055,z,.174,.036,.136,ivory)
     for(let k=0;k<5;k++)m.box(front+.223-k*.051,y+.058,z,.013,.007,.203,0x895527,0,-.153)
   }
-  r.counter('Order a CEIT coffee',-32.568,85.857,'coffee')
-  r.counter('Order a panini',-32.546,83.033,'meal')
+  r.counter(words('eng-earth-gallery.counter.order-a-ceit-coffee'),-32.568,85.857,'coffee')
+  r.counter(words('eng-earth-gallery.counter.order-a-panini'),-32.546,83.033,'meal')
   // Small public dining room behind the angled return (2027).
   for(const [x,z] of [[-38.021,89.847],[-35.371,89.494],[-38.039,92.197],[-35.476,92.079]]){
     m.post(x,.017,z,.044,.238,ink,10)

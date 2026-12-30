@@ -7,7 +7,7 @@ const steel=0x76402c,iron=0x572f23,timber=0xbe8755,plank=0xd3a970
 
 // Preserve each bend of the centreline. The cross-section at a corner
 // bisects both deck normals, so even the outside railing meets flush.
-function gangway(site:CampusProps,m:Batch,q:Crossing){
+export function* boardwalkSpans(q:Crossing){
   const path=[...segments(q.p)],length=path.reduce((s,p)=>s+p[2],0)
   let offset=0
   for(const [i,[a,b,d,yaw]] of path.entries()){
@@ -20,14 +20,22 @@ function gangway(site:CampusProps,m:Batch,q:Crossing){
       return [x,deckY(q,(from+u)/length,v)+h,z]
     }
     const hw=q.w*.5,truss=q.kind==='mill'||q.kind==='truss',mill=q.kind==='mill'
+    const count=Math.ceil(d/(mill?.135:.165))
+    function panel(j:number):[V,V,V,V]{
+      const u=d*j/count,t=d*(j+1)/count-.004
+      return [pt(u,hw,.012),pt(t,hw,.012),pt(t,-hw,.012),pt(u,-hw,.012)]
+    }
+    yield {i,path,length,from,d,yaw,xy,pt,hw,truss,mill,count,panel}
+  }
+}
+function gangway(site:CampusProps,m:Batch,q:Crossing){
+  for(const {i,path,length,from,d,yaw,xy,pt,hw,truss,mill,count,panel} of boardwalkSpans(q)){
     const sideColor=truss?iron:timber
     const start=clamp(q.entry-from,0,d),end=clamp(length-q.exit-from,0,d)
     const surface=mill?0x995b3c:truss?0xcaa374:0xdac29c
     m.quad(pt(0,hw,-.026),pt(d,hw,-.026),pt(d,-hw,-.026),pt(0,-hw,-.026),0x715840)
-    const count=Math.ceil(d/(mill?.135:.165))
     for(let j=0;j<count;j++){
-      const u=d*j/count,t=d*(j+1)/count-.004
-      m.quad(pt(u,hw,.012),pt(t,hw,.012),pt(t,-hw,.012),pt(u,-hw,.012),
+      m.quad(...panel(j),
         tint(surface,.927+.019*((j*7+i)%9)),WOOD,[0,0,.165,q.w])
     }
     for(const side of [1,-1]){
@@ -155,17 +163,19 @@ export function boardwalk(site:CampusProps){
   // The long sight line across Silver Lake exceeds the ordinary street
   // furniture stream radius. Keep each section independently cullable.
   for(const q of lakeCrossings){
-    const m=new Batch()
+    const m=new Batch(true)
     if(q===lakeCrossings[7])overlook(m)
     else gangway(site,m,q)
     const obj=m.mesh(site.gfx.walls)
+    m.discardVertices()
     obj.name='Silver Lake '+q.kind
     site.group.add(obj)
   }
   for(const [index,p] of [lookout,millPier].entries()){
-    const m=new Batch()
+    const m=new Batch(true)
     platform(m,site,p,index===1?millDeck:silverDeck,index===1)
     const obj=m.mesh(site.gfx.walls)
+    m.discardVertices()
     obj.name='Lake lookout '+Math.round(midpoint(p)[0])
     site.group.add(obj)
   }

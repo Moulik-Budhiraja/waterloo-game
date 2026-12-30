@@ -1,3 +1,4 @@
+import {action} from './things/localized-text-system/controls.ts'
 import * as T from 'three'
 import {clamp,lerp,local,smooth,type Pt} from './geo.ts'
 import {basketball,basketOffset,diamonds,penaltyMark,practiceHoops,soccer,tennisCourts} from './park-plan.ts'
@@ -10,11 +11,11 @@ const pi=Math.PI,gravity=9.81
 type Sport='football'|'basketball'|'baseball'|'tennis'|'volleyball'
 type Play={kind:Sport,origin:Pt,yaw:number,range:number,flight:number,side:number}
 const gear={
-  football:{label:'Take a penalty',motion:'kick',radius:.113,reach:.389,height:.113,offset:0},
-  basketball:{label:'Shoot a free throw',motion:'throw',radius:.122,reach:.34,height:1.901,offset:0},
-  volleyball:{label:'Set a volleyball',motion:'throw',radius:.106,reach:.373,height:1.893,offset:0},
-  baseball:{label:'Hit a line drive',motion:'swing',radius:.043,reach:.52,height:.939,offset:.719},
-  tennis:{label:'Hit a forehand',motion:'swing',radius:.039,reach:.61,height:.946,offset:.741}
+  football:{...action('interaction.sport.penalty'),motion:'kick',radius:.113,reach:.389,height:.113,offset:0},
+  basketball:{...action('interaction.sport.free'),motion:'throw',radius:.122,reach:.34,height:1.901,offset:0},
+  volleyball:{...action('interaction.sport.volley'),motion:'throw',radius:.106,reach:.373,height:1.893,offset:0},
+  baseball:{...action('interaction.sport.hit'),motion:'swing',radius:.043,reach:.52,height:.939,offset:.719},
+  tennis:{...action('interaction.sport.tennis'),motion:'swing',radius:.039,reach:.61,height:.946,offset:.741}
 } as const
 const materials=new Map<Sport,T.MeshLambertMaterial>()
 const sphere=new T.SphereGeometry(1,24,16)
@@ -70,6 +71,26 @@ function ballMaterial(kind:Sport){
   material=new T.MeshLambertMaterial({map})
   materials.set(kind,material)
   return material
+}
+export function basketballMesh(){
+  const ball=new T.Mesh(sphere,ballMaterial('basketball')),{radius}=gear.basketball
+  ball.userData.shared=true
+  ball.name='basketball'
+  ball.scale.setScalar(radius)
+  ball.castShadow=true
+  return ball
+}
+type Spare={at:Pt,put:(on:boolean)=>void}
+/** Every practice basketball there is, outdoors and in rooms. Its ball keeps the entry, so it goes when its room does. */
+const courtPractice=new Set<WeakRef<Spare>>()
+/** The practice balls and prompts inside a level rectangle, put away while a game has the court. */
+export function practiceAt(p:{x:number,z:number,yaw:number,length:number,width:number}){
+  const spares=[...courtPractice].flatMap(ref=>{const spare=ref.deref();if(!spare)courtPractice.delete(ref);return spare??[]})
+  const mine=spares.filter(({at})=>{
+    const [u,v]=local(0,0,-p.yaw,at[0]-p.x,at[1]-p.z)
+    return Math.abs(u)<=p.length/2&&Math.abs(v)<=p.width/2
+  })
+  return (on:boolean)=>{for(const m of mine)m.put(on)}
 }
 export function plays():Play[]{
   const all:Play[]=[]
@@ -156,7 +177,7 @@ export function shot(play:Play,t:number,ground:(x:number,z:number)=>number){
 
 export function practice(activity:Activity,group:T.Group,play:Play,ground:(x:number,z:number)=>number,
   world:Pt,y:number,facing:number){
-  const {kind,yaw}=play,{label,radius,motion}=gear[kind]
+  const {kind,yaw}=play,{radius,motion}=gear[kind]
   const ball=new T.Mesh(sphere,ballMaterial(kind))
   ball.userData.shared=true
   ball.name=kind+' ball'
@@ -170,14 +191,28 @@ export function practice(activity:Activity,group:T.Group,play:Play,ground:(x:num
     ball.rotation.set(q.spin,yaw+.17,q.spin*.23,'YXZ')
   }
   place()
-  const prompt=kind==='basketball'&&play.range<4?'Shoot a basket':label
-  activity.interact(world[0],y,world[1],prompt,()=>{t=0;place()},2.144,motion,facing)
+  const prompt=kind==='basketball'&&play.range<4?action('interaction.sport.basket'):gear[kind]
+  const point=activity.interact(world[0],y,world[1],prompt.label,()=>{t=0;place()},2.144,motion,facing)
+  point.text=prompt.text
+  point.racket=kind==='tennis'
   activity.animate(dt=>{
     if(t<0)return
     t+=dt
     if(t>=duration(kind))t=-1
     place()
   })
+  const {radius:near}=point
+  const put=(on:boolean)=>{
+    t=-1;place()
+    ball.visible=on
+    // Nothing offers a prompt whose radius is below zero.
+    point.radius=on?near:-1
+  }
+  if(kind==='basketball'){
+    const spare:Spare={at:world,put}
+    ball.userData.spare=spare
+    courtPractice.add(new WeakRef(spare))
+  }
 }
 
 export function forehand(r:Room,u:number,side:number){

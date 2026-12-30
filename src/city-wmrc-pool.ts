@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {poolArch} from './city-wmrc-vault.ts'
 import {local,segments,type Ring,type Pt} from './geo.ts'
 import {STEEL,TILE,PLASTER,WOOD,PAINT,SLATS,STONE,LIGHT} from './mesh.ts'
@@ -201,7 +202,7 @@ export function swimplex(r:Room){
   m.box(72.685,1.176,79.764,4.458,.186,.748,teal,STEEL)
   r.block(72.682,79.728,4.443,.72,0,1.276)
   r.label('Concessions',72.746,2.766,79.892,2.648,.371,0,teal,white)
-  r.counter('Buy a snack',72.696,80.406,'snack')
+  r.counter(words('city-wmrc-pool.counter.buy-a-snack'),72.696,80.406,'snack')
   r.patron('counter',73.467,79.082,0)
   for(const p of [71.593,73.498]){
     m.box(p,1.791,76.738,1.877,1.822,.163,0xbfc5c3,SLATS)

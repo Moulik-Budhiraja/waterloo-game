@@ -1,0 +1,570 @@
+{
+  "approved": false,
+  "studio": {
+    "everyday-motion-library/hug/adult-regular-a/lead": {
+      "front-0.png": "f48c236fdbaad979a257dbeae21d80803da3f6d82faf1e57c4f5a5a67211d6e0",
+      "side-0.png": "b76fa0623dd09e2d2c21a6bfa3a58ba52a49a4f45e4232a0b550afd496065635"
+    },
+    "everyday-motion-library/mowing/adult-regular-a/solo": {
+      "front-0.png": "4bf90ad3b4407aaa35d66c53d84426450466f1d84e029a8aa6f941492dc6b87b",
+      "side-0.png": "d0fe9597b84853db40247e4e2835ff7bdfbe08aa488a46a192d99feb73863b43"
+    },
+    "everyday-motion-library/shovelling/adult-regular-a/solo": {
+      "front-0.png": "1bd7ab9887abfbec12c0a5255ede8bb984efc1c12ebcd6276c907c36bd66de25",
+      "side-0.png": "f883b8396f9ff595d484b7a1af7c5f86129fddad5a7698b633e494222d9ba0f8"
+    },
+    "everyday-motion-library/walk-text/adult-regular-a/solo": {
+      "front-0.png": "6a43536642633036da9d283ac6c4c886bc6272413cf8286ffb870d0d926754fa",
+      "side-0.png": "933566b391425d406b5f9058e7864f0b65004a4cc005f86996656b60443a56f9"
+    },
+    "everyday-motion-library/washing/adult-regular-a/solo": {
+      "front-0.png": "7c79abfdf23b29f8adcaf8f3ca1e18d59bd48380857dd48388e39777eb240722",
+      "side-0.png": "3563a8fa5ea73e53ee7895f247d8fbe9055d0d92235393429d89315d94f39ef9"
+    }
+  },
+  "compact": {
+    "times": 8712,
+    "images": 720,
+    "reviewSHA256": "90c52903479dd48dfea273e66d094f68a9e83f1285704a3689885b061c9873eb"
+  },
+  "courts": [
+    {
+      "case": 3,
+      "camera": [
+        20.091504192808458,
+        9.511500373230113,
+        63.092834491327125
+      ],
+      "replayedImages": 80,
+      "samples": 27,
+      "maximumFitErrorMetres": 2.0097183471152322e-14,
+      "maximumFitErrorRadians": 0.00033948223933386496,
+      "traceDigest": "8b1f2e36371d6786e4a26f68ab5aa20b25d03c30f970465b250c4e3340a10545",
+      "events": {
+        "shovelling2.4": [
+          [
+            0,
+            "solo",
+            "started",
+            ""
+          ],
+          [
+            0,
+            "solo",
+            "entry",
+            ""
+          ],
+          [
+            0.6,
+            "solo",
+            "marker",
+            "cast"
+          ],
+          [
+            0.8,
+            "solo",
+            "marker",
+            "peak"
+          ],
+          [
+            1.2,
+            "solo",
+            "marker",
+            "scoop"
+          ],
+          [
+            1.8,
+            "solo",
+            "marker",
+            "cast"
+          ],
+          [
+            2,
+            "solo",
+            "marker",
+            "peak"
+          ],
+          [
+            2.4,
+            "solo",
+            "marker",
+            "scoop"
+          ]
+        ],
+        "walk-text1.4": [
+          [
+            0,
+            "solo",
+            "started",
+            ""
+          ],
+          [
+            0,
+            "solo",
+            "entry",
+            ""
+          ],
+          [
+            0.3,
+            "solo",
+            "marker",
+            "tap"
+          ],
+          [
+            0.6,
+            "solo",
+            "marker",
+            "return"
+          ],
+          [
+            0.9,
+            "solo",
+            "marker",
+            "tap"
+          ],
+          [
+            1.2,
+            "solo",
+            "marker",
+            "return"
+          ]
+        ],
+        "pane": [
+          [
+            0,
+            "solo",
+            "started",
+            ""
+          ],
+          [
+            0,
+            "solo",
+            "entry",
+            ""
+          ],
+          [
+            0.3,
+            "solo",
+            "cancelled",
+            "blocked"
+          ]
+        ],
+        "open": [
+          [
+            0,
+            "solo",
+            "started",
+            ""
+          ],
+          [
+            0,
+            "solo",
+            "entry",
+            ""
+          ],
+          [
+            0.3,
+            "solo",
+            "marker",
+            "tap"
+          ]
+        ]
+      }
+    },
+    {
+      "case": 4,
+      "camera": [
+        20.091504192808458,
+        9.511500373230113,
+        63.092834491327125
+      ],
+      "replayedImages": 42,
+      "samples": 15,
+      "maximumFitErrorMetres": 0.00007156582843136405,
+      "maximumFitErrorRadians": 0.000014598301894474368,
+      "traceDigest": "b9dbd3c2663f3d575f4d2266d0911b6f96e7c2771357ae58afca36b8a08cbbfb",
+      "events": {
+        "pair3.65": [
+          [
+            0,
+            "lead",
+            "started",
+            ""
+          ],
+          [
+            0,
+            "lead",
+            "entry",
+            ""
+          ],
+          [
+            0,
+            "reply",
+            "started",
+            ""
+          ],
+          [
+            0,
+            "reply",
+            "entry",
+            ""
+          ],
+          [
+            0.6,
+            "lead",
+            "marker",
+            "approach"
+          ],
+          [
+            0.9,
+            "lead",
+            "fitted",
+            ""
+          ],
+          [
+            0.9,
+            "lead",
+            "marker",
+            "together"
+          ],
+          [
+            2.85,
+            "lead",
+            "marker",
+            "part"
+          ],
+          [
+            2.85,
+            "lead",
+            "released",
+            ""
+          ],
+          [
+            2.85,
+            "reply",
+            "released",
+            ""
+          ],
+          [
+            3.65,
+            "lead",
+            "marker",
+            "end"
+          ],
+          [
+            3.65,
+            "lead",
+            "finished",
+            "finished"
+          ],
+          [
+            3.65,
+            "reply",
+            "finished",
+            "finished"
+          ]
+        ],
+        "withdraw": [
+          [
+            0,
+            "lead",
+            "started",
+            ""
+          ],
+          [
+            0,
+            "lead",
+            "entry",
+            ""
+          ],
+          [
+            0,
+            "reply",
+            "started",
+            ""
+          ],
+          [
+            0,
+            "reply",
+            "entry",
+            ""
+          ],
+          [
+            0.6,
+            "lead",
+            "marker",
+            "approach"
+          ],
+          [
+            0.9,
+            "lead",
+            "cancelled",
+            "refused"
+          ],
+          [
+            0.9,
+            "reply",
+            "cancelled",
+            "refused"
+          ]
+        ],
+        "late": [
+          [
+            0,
+            "lead",
+            "started",
+            ""
+          ],
+          [
+            0,
+            "lead",
+            "entry",
+            ""
+          ],
+          [
+            0,
+            "reply",
+            "started",
+            ""
+          ],
+          [
+            0,
+            "reply",
+            "entry",
+            ""
+          ],
+          [
+            0.6,
+            "lead",
+            "marker",
+            "approach"
+          ],
+          [
+            0.9,
+            "lead",
+            "fitted",
+            ""
+          ],
+          [
+            0.9,
+            "lead",
+            "marker",
+            "together"
+          ],
+          [
+            0.91,
+            "lead",
+            "lost",
+            "refused"
+          ],
+          [
+            0.91,
+            "lead",
+            "cancelled",
+            "refused"
+          ],
+          [
+            0.91,
+            "reply",
+            "lost",
+            "refused"
+          ],
+          [
+            0.91,
+            "reply",
+            "cancelled",
+            "refused"
+          ]
+        ],
+        "wall": [
+          [
+            0,
+            "lead",
+            "started",
+            ""
+          ],
+          [
+            0,
+            "lead",
+            "entry",
+            ""
+          ],
+          [
+            0,
+            "reply",
+            "started",
+            ""
+          ],
+          [
+            0,
+            "reply",
+            "entry",
+            ""
+          ],
+          [
+            0.6,
+            "lead",
+            "marker",
+            "approach"
+          ],
+          [
+            0.9,
+            "lead",
+            "cancelled",
+            "blocked"
+          ],
+          [
+            0.9,
+            "reply",
+            "cancelled",
+            "blocked"
+          ]
+        ],
+        "restored": [
+          [
+            0,
+            "lead",
+            "started",
+            ""
+          ],
+          [
+            0,
+            "lead",
+            "entry",
+            ""
+          ],
+          [
+            0,
+            "reply",
+            "started",
+            ""
+          ],
+          [
+            0,
+            "reply",
+            "entry",
+            ""
+          ],
+          [
+            0.6,
+            "lead",
+            "marker",
+            "approach"
+          ],
+          [
+            0.9,
+            "lead",
+            "fitted",
+            ""
+          ],
+          [
+            0.9,
+            "lead",
+            "marker",
+            "together"
+          ]
+        ],
+        "new": [
+          [
+            0,
+            "lead",
+            "started",
+            ""
+          ],
+          [
+            0,
+            "lead",
+            "entry",
+            ""
+          ],
+          [
+            0,
+            "reply",
+            "started",
+            ""
+          ],
+          [
+            0,
+            "reply",
+            "entry",
+            ""
+          ],
+          [
+            0.6,
+            "lead",
+            "marker",
+            "approach"
+          ],
+          [
+            0.9,
+            "lead",
+            "fitted",
+            ""
+          ],
+          [
+            0.9,
+            "lead",
+            "marker",
+            "together"
+          ],
+          [
+            1.5,
+            "lead",
+            "started",
+            ""
+          ],
+          [
+            1.5,
+            "lead",
+            "entry",
+            ""
+          ],
+          [
+            1.5,
+            "reply",
+            "started",
+            ""
+          ],
+          [
+            1.5,
+            "reply",
+            "entry",
+            ""
+          ]
+        ]
+      }
+    }
+  ],
+  "audit": {
+    "hug": {
+      "keys": 72,
+      "digest": "a51634f6f3697c55bce14ba96dbb937bd3a34b1c52cd4c27809d1e59ead86be8",
+      "matrix": "86f3bdfba5c8980d5247dff1377f4b033ae20424f4c5b6da2c63ab16f0dd48a0"
+    },
+    "mowing": {
+      "keys": 36,
+      "digest": "f18ab7454896716f35be1f6c036d1e8f4f309d45e75b4929bddce6962da36f3b",
+      "matrix": "1e480ea67234e8d327325861ee541ec2a5933f30b29765b276bbcc4692829af3"
+    },
+    "shovelling": {
+      "keys": 36,
+      "digest": "014a691c05d5a1d44032242a00f3d84fc7bc979ea77c3890ec04fe01957a97e3",
+      "matrix": "3a0d3834be485fd189933a076a5022697fc31557750268b1c0f6c7a1e6a93ac8"
+    },
+    "typing": {
+      "keys": 36,
+      "digest": "9c715e9425c7a913f40078274323ed5004f61234ef28e6bc3243d067eedc0e9a",
+      "matrix": "97e5e33b1f462bcc6375c1ae2c4fa02ebc9ca044340edfc05f5762fc7665679c"
+    },
+    "walk-text": {
+      "keys": 36,
+      "digest": "f9d5db4cf6e96de29e12b94c92b4930d494ce46dd83935ffb75b3c07333e1fdc",
+      "matrix": "d0550144b337f9a9cdf8863633d5d3a71e0811652a5cdee0691b9506925e27d5"
+    },
+    "washing": {
+      "keys": 36,
+      "digest": "7d14570b448ed338153c59e089ca527b7334ecdc070a2b17acb0c1c9e0a9cac1",
+      "matrix": "c744e65608e9b435a2c3f8f89b89a197968a35cd5d1c81b43550667844a7d41d"
+    }
+  }
+}

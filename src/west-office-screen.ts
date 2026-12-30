@@ -1,3 +1,7 @@
+import {ref} from './things/localized-text-system/index.ts'
+import {copy,phrase} from './things/localized-text-system/screen.ts'
+import {display as track,skyLabel} from './things/localized-text-system/displays.ts'
+import {label as words} from './things/localized-text-system/city.ts'
 import {CanvasTexture,Mesh,MeshBasicMaterial,PlaneGeometry,SRGBColorSpace} from 'three'
 import type {Air} from './horizon.ts'
 import type {CampusProps} from './site.ts'
@@ -21,7 +25,7 @@ export function weatherPanel(site:CampusProps,m:Batch){
   m.box(u,h,v-.051,1.41,.827,.097,0x23292e)
   m.box(u+.569,h-.407,v+.004,.013,.012,.014,0xb2deaa)
   const p=officePoint(u+.557,v+1.162)
-  const read=site.interact(p[0],officeSill,p[1],'Check the weather',()=>{},2.088)
+  const read=site.interact(p[0],officeSill,p[1],words('west-office-screen.action.check-the-weather'),()=>{},2.088)
   read.inspect={x,y:officeSill+h,z,yaw:officeYaw,width:1.487,height:.859,seconds:8,dismiss:'Step away'}
   if(typeof document==='undefined')return
   const display=document.createElement('canvas')
@@ -34,7 +38,8 @@ export function weatherPanel(site:CampusProps,m:Batch){
   plane.rotation.y=officeYaw
   plane.visible=false
   site.group.add(plane)
-  let previous=''
+  let previous='',facts:ReturnType<typeof lobbyWeather>|undefined,civil=''
+  track(map,draw)
   site.animate((_,player)=>{
     plane.visible=Math.abs(x-player.x)<30&&Math.abs(z-player.z)<30
     if(!plane.visible||!site.gfx.air)return
@@ -42,23 +47,31 @@ export function weatherPanel(site:CampusProps,m:Batch){
     const key=clock+date+skyText+night
     if(previous===key)return
     previous=key
+    facts={clock,skyText,date,night}
+    const local=site.gfx.air.localDate
+    civil=[local.year,...[local.month,local.day].map(n=>String(n).padStart(2,'0'))].join('-')
+    draw()
+  })
+  function draw(){
+    if(!facts)return
+    const {clock,skyText,night}=facts
     const sky=c.createLinearGradient(0,0,640,360)
     sky.addColorStop(0,night?'#142132':'#26759b')
     sky.addColorStop(1,night?'#222d49':'#10365b')
     c.fillStyle=sky;c.fillRect(0,0,640,360)
     c.fillStyle='#dae4ec'
     c.font='bold 31px Arial'
-    c.fillText('WATERLOO',38,61)
+    c.fillText(copy('display.panel.city'),38,61)
     c.font='29px Arial'
     c.textAlign='right'
-    c.fillText(date,602,61)
+    c.fillText(phrase(ref('localized-text-system.value.date',{value:civil})),602,61,345)
     c.textAlign='left'
     c.fillStyle='#ffffff'
     c.font='bold 126px Arial'
     c.fillText(clock,32,214)
     c.fillStyle='#80bada';c.fillRect(39,245,559,2)
     c.fillStyle='#f3f4f1';c.font='47px Arial'
-    c.fillText(skyText,37,314)
+    c.fillText(skyLabel(skyText),37,314,565)
     const circle=(x:number,y:number,r:number)=>{
       c.beginPath();c.arc(x,y,r,0,2*Math.PI);c.fill()
     }
@@ -75,5 +88,5 @@ export function weatherPanel(site:CampusProps,m:Batch){
       }
     }
     map.needsUpdate=true
-  })
+  }
 }

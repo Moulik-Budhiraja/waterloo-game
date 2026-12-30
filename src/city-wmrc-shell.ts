@@ -373,7 +373,7 @@ export function wmrcSite(site:CampusProps){
   const out=site.physics.outdoor
   fly(site,wmrcWorld(130.59,82.474),wmrcBase,wmrcYaw,flags.map(([x,z],i)=>({
     x:x-130.59,y:9.179,z:z-82.474,design:([5,1,4] as const)[i],w:i===1?2.577:2.312,a:.923
-  })))
+  })),flags.map(([x,z])=>({x:x-130.59,z:z-82.474,base:-.527,h:9.872,r:.089,top:.063})))
   for(const p of pavilionPosts){
     const [x,z]=wmrcWorld(...p)
     out.box(x,z,.402,.422,wmrcYaw,l.b.base-.378,4.124)

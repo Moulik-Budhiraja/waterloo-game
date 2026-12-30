@@ -1,3 +1,4 @@
+import {threshold as recordThreshold} from './things/room-plates/inventory.ts'
 import type {Room} from './room.ts'
 import {half,pi,ink,oak,red,ivory} from './furniture.ts'
 import {PLASTER,PAINT,STEEL,WOOD,STONE,LIGHT,SLATS} from './mesh.ts'
@@ -29,6 +30,7 @@ function row(r:Room,x:number,z:number,w:number,a:number,count:number,titles:stri
         m.box(u+.99,1.05,.147,.59,.085,.129,0x89887b)
       }
       const title=titles[j]
+      recordThreshold(r,'office',u,0,0,0,1.206,title,-1)
       if(title)r.label(title,u,1.683,.192,.4,.196,0,0x263645,ivory)
     }
   })

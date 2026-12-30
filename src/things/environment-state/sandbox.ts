@@ -27,7 +27,7 @@ export function sandbox(instant:number,config:{bytes?:string,denied?:boolean,sky
     const flush=()=>write(service.save())
     const service=createEnvironment(clock,()=>w.value,w,{saved,checkpoint:flush})
     function stop(){service.stop();clock.stop()}
-    return {...service,flush,stop,
+    return {...service,flush,stop,conditions(){service.current();return w.value},
       restart(){service.current();stop();return start()},
       bytes:()=>({bytes,writes,status:store.status(descriptor.id)}),
       deferred(owner:string){

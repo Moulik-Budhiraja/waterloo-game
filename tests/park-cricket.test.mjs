@@ -77,15 +77,13 @@ test('four cricket approaches work, a bowling hit knocks off both bails and all 
     const yaw=q.yaw+Math.PI,[x,z]=local(...q.p,q.yaw,0,-1.734)
     assert.ok(free([x,z])&&free(q.p))
     life.reset()
-    p.teleport(x,at(x,z),z,yaw);cam.place(yaw,.123)
-    cam.tick(0,p,phys,true)
+    p.teleport(x,at(x,z),z,yaw);cam.place(yaw,.123);cam.tick(0,p,phys,true)
     life.act(p,cam,{phys},site,{selected:[]},{})
     assert.equal(life.motion,q.motion)
     near(wrap(p.heading-yaw),0)
     near(p.y,at(...q.p))
     for(const aspect of [.48,1.78]){
       cam.camera.aspect=aspect
-      cam.camera.updateProjectionMatrix()
       cam.tick(.08,p,phys,true)
       assert.ok(cam.arm>2.45)
     }

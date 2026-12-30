@@ -1,0 +1,310 @@
+{
+  "log": {
+    "print": {
+      "tried": 111,
+      "player": {
+        "info": {
+          "x": 486.566916,
+          "y": 10.713000000000001,
+          "z": -292.58144,
+          "arm": 2.7,
+          "yaw": 2.049697,
+          "pitch": 0.14,
+          "inside": "KW Switchboard",
+          "blocked": false,
+          "wet": false,
+          "ms": 17,
+          "frame": 104,
+          "calls": 690,
+          "triangles": 2376995,
+          "points": 8993,
+          "lines": 0,
+          "geometries": 1024,
+          "textures": 97
+        },
+        "level": 1,
+        "eye": [
+          488.7055912160666,
+          13.01437024329753,
+          -294.165109234712
+        ],
+        "fov": 68,
+        "year": 2026,
+        "month": 10,
+        "day": 6,
+        "minute": 780,
+        "sky": "Clear"
+      },
+      "wide": {
+        "info": {
+          "x": 486.566916,
+          "y": 10.713000000000001,
+          "z": -292.58144,
+          "arm": 2.7,
+          "yaw": 2.049697,
+          "pitch": 0.14,
+          "inside": "KW Switchboard",
+          "blocked": false,
+          "wet": false,
+          "ms": 17,
+          "frame": 113,
+          "calls": 700,
+          "triangles": 2491515,
+          "points": 8993,
+          "lines": 0,
+          "geometries": 1026,
+          "textures": 97
+        },
+        "level": 1,
+        "eye": [
+          490.31721875292556,
+          13.363000000000001,
+          -288.8372626293742
+        ],
+        "fov": 70,
+        "year": 2026,
+        "month": 10,
+        "day": 6,
+        "minute": 780,
+        "sky": "Clear"
+      },
+      "motion": [
+        [
+          0,
+          false,
+          0,
+          1
+        ],
+        [
+          0.08333333333333333,
+          false,
+          0,
+          1
+        ],
+        [
+          0.5,
+          false,
+          0,
+          1
+        ],
+        [
+          1,
+          false,
+          0,
+          1
+        ],
+        [
+          4,
+          false,
+          0,
+          1
+        ]
+      ]
+    },
+    "phone": {
+      "player": {
+        "offer": "Try the demo ringtone",
+        "info": {
+          "x": 522.537539,
+          "y": 14.481,
+          "z": -584.891564,
+          "arm": 2.7,
+          "yaw": -1.051539,
+          "pitch": 0.14,
+          "inside": "University Wireless",
+          "blocked": false,
+          "wet": false,
+          "ms": 17,
+          "frame": 135,
+          "calls": 271,
+          "triangles": 1351989,
+          "points": 7601,
+          "lines": 0,
+          "geometries": 1110,
+          "textures": 99
+        },
+        "level": 1,
+        "eye": [
+          520.4644993781665,
+          16.782370243297528,
+          -583.2228978706922
+        ],
+        "fov": 68,
+        "year": 2026,
+        "month": 10,
+        "day": 6,
+        "minute": 780,
+        "sky": "Clear"
+      },
+      "wide": {
+        "offer": "Try the demo ringtone",
+        "info": {
+          "x": 522.537539,
+          "y": 14.481,
+          "z": -584.891564,
+          "arm": 2.7,
+          "yaw": -1.051539,
+          "pitch": 0.14,
+          "inside": "University Wireless",
+          "blocked": false,
+          "wet": false,
+          "ms": 17,
+          "frame": 144,
+          "calls": 268,
+          "triangles": 1351896,
+          "points": 7601,
+          "lines": 0,
+          "geometries": 1109,
+          "textures": 99
+        },
+        "level": 1,
+        "eye": [
+          521.9396337385568,
+          17.131,
+          -587.471200983156
+        ],
+        "fov": 70,
+        "year": 2026,
+        "month": 10,
+        "day": 6,
+        "minute": 780,
+        "sky": "Clear"
+      },
+      "motion": [
+        [
+          0,
+          true,
+          0,
+          1
+        ],
+        [
+          0.08333333333333333,
+          true,
+          -0.016278988756911087,
+          1
+        ],
+        [
+          0.5,
+          true,
+          -0.07640078480408585,
+          1
+        ],
+        [
+          1,
+          true,
+          -0.055495300464757515,
+          1
+        ],
+        [
+          4,
+          true,
+          0,
+          1
+        ]
+      ]
+    },
+    "parcel": {
+      "player": {
+        "offer": "Weigh a parcel",
+        "info": {
+          "x": 391.956816,
+          "y": 8.601,
+          "z": -405.703127,
+          "arm": 2.7,
+          "yaw": -1.069458,
+          "pitch": 0.14,
+          "inside": "The UPS Store",
+          "blocked": false,
+          "wet": false,
+          "ms": 17,
+          "frame": 166,
+          "calls": 355,
+          "triangles": 1720719,
+          "points": 6317,
+          "lines": 0,
+          "geometries": 1109,
+          "textures": 100
+        },
+        "level": 1,
+        "eye": [
+          389.8542099577377,
+          10.90237024329753,
+          -404.0718735690971
+        ],
+        "fov": 68,
+        "year": 2026,
+        "month": 10,
+        "day": 6,
+        "minute": 780,
+        "sky": "Clear"
+      },
+      "wide": {
+        "offer": "Weigh a parcel",
+        "info": {
+          "x": 391.956816,
+          "y": 8.601,
+          "z": -405.703127,
+          "arm": 2.7,
+          "yaw": -1.069458,
+          "pitch": 0.14,
+          "inside": "The UPS Store",
+          "blocked": false,
+          "wet": false,
+          "ms": 17,
+          "frame": 175,
+          "calls": 366,
+          "triangles": 1756199,
+          "points": 6317,
+          "lines": 0,
+          "geometries": 1113,
+          "textures": 102
+        },
+        "level": 1,
+        "eye": [
+          387.42806744195354,
+          11.251000000000001,
+          -406.7854293500896
+        ],
+        "fov": 70,
+        "year": 2026,
+        "month": 10,
+        "day": 6,
+        "minute": 780,
+        "sky": "Clear"
+      },
+      "motion": [
+        [
+          0,
+          true,
+          0,
+          0.023
+        ],
+        [
+          0.08333333333333333,
+          true,
+          0,
+          0.19904
+        ],
+        [
+          0.5,
+          true,
+          0,
+          1.001
+        ],
+        [
+          1,
+          true,
+          0,
+          1.001
+        ],
+        [
+          4,
+          true,
+          0,
+          0.023
+        ]
+      ]
+    }
+  },
+  "errors": []
+}

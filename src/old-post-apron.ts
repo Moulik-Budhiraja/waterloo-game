@@ -1,5 +1,5 @@
 import {inRing,nearLine,type Ring} from './geo.ts'
-import {ringMask} from './tatham-lot.ts'
+import type {PavingArea} from './paving-rings.ts'
 
 // Spring 2026 layer 44. Project the driveway mouth onto the existing
 // two curb segments, retaining the bend and tapering on the straights.
@@ -23,15 +23,18 @@ export function oldPostApron(x:number,z:number,margin=0){
     (inRing(x,z,paved)||(margin>0&&nearLine(x,z,edge,margin)))
 }
 
-export const oldPostMask=`
+export function oldPostMask(pavingArea:PavingArea){
+  const area=pavingArea('p.x> -1233.&&p.x< -1226.&&p.y>302.&&p.y<309.')
+  return `
 float oldPost=0.;
-if(p.x> -1233.&&p.x< -1226.&&p.y>302.&&p.y<309.){
+if(${area.test}){
   vec2 lot=p;
   float soft=max(.008,(fwidth(p.x)+fwidth(p.y))*.5);
-  ${ringMask(apron,'oldPost')}
+  ${area.paint(apron,'oldPost')}
   r*=1.-oldPost;g*=1.-oldPost;b=mix(b,1.,oldPost);
 }
 `
+}
 
 export const oldPostPanels=`
 if(oldPost>0.){
@@ -40,3 +43,6 @@ if(oldPost>0.){
   walk=mix(walk,vec3(.52,.51,.48)*concreteSlabs(uv,2.46),oldPost);
 }
 `
+
+// Survey inputs used by the ground compiler.
+export const groundSurvey={paved}

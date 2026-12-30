@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
-import {percentile,heapBytes,comparePixels} from './passes.mjs'
+import {percentile,comparePixels} from './passes.mjs'
+import {heapPeak} from './workers.mjs'
 import {Storage,bytes,natural} from './account.mjs'
+import {sceneCeilings} from './ledger.mjs'
 
 export function fixtures(){
  const s=new Storage(1),handle={}
@@ -20,7 +22,7 @@ export function fixtures(){
 }
 export function summary(c,runs){
  assert.equal(runs.length,3)
- const limits=c.device==='desktop'?[20,50,1500,5000000,2147483648]:[35,70,1200,4000000,1610612736]
+ const limits=sceneCeilings(c.device)
  const metrics=['percentileMs','maximumMs','calls','triangles','bytes']
  const records=metrics.map(()=>[])
  for(const [i,{time,draw,mem}] of runs.entries()){
@@ -43,11 +45,10 @@ export function summary(c,runs){
      record(2,tick,natural(raw.calls));record(3,tick,natural(raw.triangles))
    }
    assert.equal(mem.samples.length,123)
-   const heap=mem.samples.map((s,j)=>{
+   for(const [j,s] of mem.samples.entries()){
      assert.equal(s.tick,j===0?'ready':j===122?'drain':j-1)
-     return heapBytes(s.data)
-   })
-   const peak=Math.max(...heap)
+   }
+   const {peak,tick}=heapPeak(mem)
    assert.equal(peak,mem.heap)
    let live=0,max=0,graphicsTick
    for(const [tick,,old,size,value] of mem.graphics.events){
@@ -58,10 +59,10 @@ export function summary(c,runs){
    assert.ok(max>0&&peak>0)
    assert.equal(max,mem.graphics.peak)
    assert.equal(mem.bytes,natural(max+peak))
-   records[4].push({run:i+1,tick:mem.samples[heap.indexOf(peak)].tick,graphicsTick,heap:peak,graphics:max,value:mem.bytes})
+   records[4].push({run:i+1,tick,graphicsTick,heap:peak,graphics:max,value:mem.bytes})
  }
  return metrics.map((metric,i)=>{
-   const list=records[i],limit=limits[i]
+   const list=records[i],limit=limits[metric]
    const value=i===0?list.map(r=>r.value).sort((a,b)=>a-b)[1]:list.reduce((v,r)=>Math.max(v,r.value),0)
    return {owner:'engine',case:c.id,device:c.device,metric,unit:['ms','ms','calls','triangles','bytes'][i],limit,
      ...list.find(r=>r.value===value),difference:value-limit,over:value>limit,first:value>limit?list.find(r=>r.value>limit):undefined}

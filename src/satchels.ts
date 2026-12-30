@@ -1,5 +1,6 @@
+import {carriedBy,reflectedProps} from './vehicle-reflections.ts'
 import {smooth,wrap} from "./geo.ts"
-import {Vector3,MeshStandardMaterial,type Mesh,type Scene} from 'three'
+import {Vector3,MeshStandardMaterial,type Mesh,type Quaternion,type Scene} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import type {Crowd} from './crowd.ts'
 import type {Input,Walker} from './physics.ts'
@@ -11,6 +12,13 @@ export class Satchels {
   model?:Mesh
   pool:Mesh[]=[]
   count=0
+  falling?:(id:number)=>boolean
+  available?:(b:import('./encounters.ts').Bag)=>boolean
+  observe?:(b:import('./encounters.ts').Bag,hand:Vector3)=>()=>number[]
+  fitPickup?:(source:import('./encounters.ts').Bag)=>boolean
+  onDraw?:(time:number)=>void
+  residentPose?:(id:number,person:Person,time:number,prepare:()=>Vector3)=>ReturnType<NonNullable<Satchels['carriedPose']>>
+  carriedPose?:(id:number|undefined,time:number)=>{pos:Vector3,yaw:number,rotation:Quaternion}|undefined
   constructor(){
     new GLTFLoader().load('/assets/satchel.glb',asset=>{
       const model=asset.scene.getObjectByName('Satchel') as Mesh
@@ -25,10 +33,11 @@ export class Satchels {
     bag.visible=true
     return bag
   }
-  last=new Map<number,{pos:Vector3,yaw:number}>()
+  last=new Map<number,{pos:Vector3,yaw:number,time:number,velocity:Vector3,spin:Vector3}>()
   air=new Map<number,{start:number,pos:Vector3,yaw:number}>()
   activity?:import('./things/player-activity-state/index.ts').PlayerActivity
   move?:{token?:string,start:number,id:number,returned:boolean,yaw:number,x:number,z:number,done:boolean,reverseAt?:number,pending?:{time:number,yaw:number},source?:import("./encounters.ts").Bag}
+  private recovery?:{id:number,until:number}
   begin(p:Walker,id:number,returned:boolean){
     if(this.move)return
     const token=this.activity?.begin(returned?'drop':'pickup',{owner:'bag',target:String(id),subtype:'satchel',movement:'cancel-on-move'})
@@ -73,14 +82,18 @@ export class Satchels {
     if(!this.model)return
     this.count=0
     const e=crowd.encounters,t=p.elapsed,m=this.move
-    const held=new Map<number,{pos:Vector3,yaw:number}>()
-    const show=(pos:Vector3,yaw:number)=>{
+    this.onDraw?.(t)
+    const held:typeof this.last=new Map()
+    const placeBag=(pos:Vector3,yaw:number,carrier?:Person)=>{
       const bag=this.next()
-      if(bag.parent!==scene)scene.add(bag)
+      if(bag.parent!==scene){scene.add(bag);reflectedProps.add(bag)}
+      if(carrier)carriedBy.set(bag,carrier)
+      else carriedBy.delete(bag)
       bag.position.copy(pos)
       bag.rotation.set(0,yaw,0)
+      return bag
     }
-    let result:{id:number,returned:boolean}|undefined
+    let result:{id:number,returned:boolean,witnesses?:number[]}|undefined
     let age=0,weight=0,goal:Vector3|undefined,angle=0
     const owner=m&&crowd.selected.find(r=>r.id===m.id)
     const bag=m&&(m.source??e.bags.get(m.id))
@@ -92,7 +105,7 @@ export class Satchels {
       age=this.age(t)
       const target=m.returned?owner:bag
       if(!target||avatar.body?.controlled||blocked||driving||e.hurt>=m.start||(e.swing?.start??-1)>=m.start||
-        !visible(target)||age<0||age>1.12||m.returned&&(!receiver||e.active.has(m.id)||!m.done&&e.carrying!==m.id)){
+        !m.done&&!m.returned&&bag&&this.available?.(bag)===false||!visible(target)||age<0||age>1.12||m.returned&&(!receiver||e.active.has(m.id)||!m.done&&e.carrying!==m.id)){
         p.easeTurnUntil=t+.25
         this.move=undefined
       }else{
@@ -130,12 +143,18 @@ export class Satchels {
       const wrist=reach(person,false,local.x,local.y,local.z,(.94+.06*k)*grasp)
       return person.group.localToWorld(wrist.clone())
     }
-    const hand=e.carrying!==undefined||goal?grip(avatar,weight):undefined
+    const fitted=this.carriedPose?.(m||driving||blocked?undefined:e.carrying,t)
+    const hand=fitted?.pos??(e.carrying!==undefined||goal?grip(avatar,weight):undefined)
     let other:Vector3|undefined
     if(m&&goal&&m.returned&&receiver)other=grip(receiver,weight,-.186)
     if(m&&goal&&hand){
+      let publish:(()=>number[])|undefined
       const effect=()=>{
-        if(!m.returned)return !!bag&&e.pickup(p,bag)
+        if(!m.returned){
+          if(!bag||e.bags.get(m.id)!==bag||this.falling?.(m.id)||this.fitPickup?.(bag)===false)return false
+          publish=this.observe?.(bag,hand)
+          return e.pickup(p,bag)
+        }
         if(!other||other.distanceTo(goal.clone().add(new Vector3(-.186*Math.sin(angle),0,-.186*Math.cos(angle))))>=.055)return false
         if(e.property&&(!owner||!e.property('return',{id:m.id,x:owner.x,y:owner.y,z:owner.z,angle:owner.a})))return false
         e.carrying=undefined
@@ -143,30 +162,63 @@ export class Satchels {
       }
       if(this.contact(weight,hand.distanceTo(goal),effect)){
         m.source=bag
-        result={id:m.id,returned:m.returned}
+        // Keep the receiver's original wrist on the handoff strap through
+        // the arm's return and the half-second chase-camera recovery.
+        if(m.returned)this.recovery={id:m.id,until:m.start+1.12+.50}
+        result={id:m.id,returned:m.returned,witnesses:publish?.()}
       }
     }
-    const hold=(id:number,person:Person,wrist:Vector3,k=0,reverse=false)=>{
+    const hold=(id:number,person:Person,wrist:Vector3,k=0,reverse=false,resident?:typeof fitted)=>{
       const natural=person.group.rotation.y+Math.PI/2
-      const yaw=natural+wrap(angle+(reverse?Math.PI:0)-natural)*k
-      const pos=wrist.clone().sub(new Vector3(.093*Math.sin(yaw),.381,.093*Math.cos(yaw)))
-      held.set(id,{pos,yaw})
-      show(pos,yaw)
+      const adopted=person===avatar?fitted:resident
+      const yaw=adopted?.yaw??natural+wrap(angle+(reverse?Math.PI:0)-natural)*k
+      const pos=adopted?.pos??wrist.clone().sub(new Vector3(.093*Math.sin(yaw),.381,.093*Math.cos(yaw)))
+      const old=this.last.get(id),dt=old?t-old.time:0
+      const velocity=person===avatar?new Vector3(p.vx,p.vy,p.vz):new Vector3(),spin=new Vector3()
+      if(old&&dt>0&&dt<=.1){
+        velocity.subVectors(pos,old.pos).divideScalar(dt)
+        spin.y=wrap(yaw-old.yaw)/dt
+      }
+      this.air.delete(id)
+      held.set(id,{pos,yaw,time:t,velocity,spin})
+      const mesh=placeBag(pos,yaw,person)
+      if(adopted)mesh.quaternion.copy(adopted.rotation)
     }
     for(const r of crowd.selected){
-      // Relax the gripping arm as the satchel leaves the running owner's hand.
+      // Ease the arm out of its last hold only on the releasing blow.
+      // The object itself has already detached, even if the owner stays up.
       const fall=e.active.get(r.id)
-      if(fall?.mode==='down'&&r.actor&&e.bags.has(r.id)&&t-fall.impact<.18){
-        reach(r.actor.person,false,-.37,.84,-.12,.94*smooth(.18,0,t-fall.impact))
+      const recovery=this.falling?this.falling(r.id):fall?.mode==='down'
+      if(fall&&recovery&&r.actor&&!r.actor.person.body?.controlled&&e.bags.has(r.id)&&t-fall.impact<.18){
+        const npc=r.actor.person
+        if(this.falling){
+          // Solve each end first. Interpolating the weight of the second
+          // joint while solving the first can flip the elbow mid-recovery.
+          const joints=[npc.bones.ArmL,npc.bones.ForeL,npc.bones.HandL]
+          const reaction=joints.map(b=>b.quaternion.clone())
+          reach(npc,false,-.37,.84,-.12,.94)
+          const blend=smooth(0,.18,t-fall.impact)
+          joints.forEach((b,i)=>b.quaternion.slerp(reaction[i],blend))
+        }else reach(npc,false,-.37,.84,-.12,.94*smooth(.18,0,t-fall.impact))
       }
       if(!carries(r,e)||gap(p,r)>32||!r.actor?.person.group.visible||e.carrying===r.id||e.bags.has(r.id)||
         e.active.get(r.id)?.mode==='down'||crowd.dogs.visible.has(r.id))continue
       const npc=r.actor.person
       if(m?.id===r.id&&other)hold(r.id,npc,other,weight,true)
-      else hold(r.id,npc,grip(npc,0))
+      else{
+        const recovering=this.recovery?.id===r.id&&t<this.recovery.until
+        // The carry layer first runs on the next animation sample. Capture
+        // this frame's original hold before it reserves the arm.
+        let wrist:Vector3|undefined
+        const prepare=()=>wrist??=grip(npc,0)
+        const pose=recovering?undefined:this.residentPose?.(r.id,npc,t,prepare)
+        hold(r.id,npc,pose?.pos??prepare(),0,false,pose)
+      }
     }
     for(const b of e.bags.values()){
-      const from=this.last.get(b.id)
+      const falling=this.falling?.(b.id)
+      if(falling)this.air.delete(b.id)
+      const from=falling?undefined:this.last.get(b.id)
       if(from)this.air.set(b.id,{...from,start:t})
       const flight=this.air.get(b.id)
       const pos=new Vector3(b.x,b.y+.009,b.z)
@@ -179,11 +231,14 @@ export class Satchels {
         yaw=flight.yaw+wrap(yaw-flight.yaw)*u
         if(u===1)this.air.delete(b.id)
       }
-      if(gap(p,b)<=48)show(pos,yaw)
+      if(gap(p,b)<=48)placeBag(pos,yaw)
     }
-    if(e.carrying!==undefined&&!driving&&hand)hold(e.carrying,avatar,hand,weight)
+    if(e.carrying!==undefined&&!this.falling?.(e.carrying)&&!driving&&hand)hold(e.carrying,avatar,hand,weight)
     this.last=held
-    for(let i=this.count;i<this.pool.length;i++)this.pool[i].visible=false
+    for(let i=this.count;i<this.pool.length;i++){
+      this.pool[i].visible=false
+      carriedBy.delete(this.pool[i])
+    }
     return result
   }
 }

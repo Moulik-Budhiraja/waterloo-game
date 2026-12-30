@@ -1,0 +1,213 @@
+{
+  "provenance": "26 December 2026, diagnostic 07195079be with local campus registry regeneration and separate localization failure. Logged ambient-light-and-occlusion binding errors and Missing buildings -2_-4. No release result. benchwide is an occlusion control. Use lathewide to see the rear bench.",
+  "stats": {
+    "pressnormal": {
+      "legacy": true,
+      "shadows": false,
+      "zone": "E7 Project Shop",
+      "x": 228.76013627932952,
+      "y": 6.045,
+      "z": -303.7777785666716,
+      "inside": "Pearl Sullivan Engineering",
+      "level": 1,
+      "blocked": false,
+      "wet": false,
+      "calls": 396,
+      "triangles": 2031450,
+      "target": [
+        229.46359116560012,
+        -304.1587657357233
+      ],
+      "eye": [
+        226.74889345187114,
+        8.6811097145113,
+        -302.21085830977705
+      ],
+      "fov": 68,
+      "minute": 720,
+      "sky": "Clear"
+    },
+    "presswide": {
+      "legacy": true,
+      "shadows": false,
+      "zone": "E7 Project Shop",
+      "x": 228.76013627932952,
+      "y": 6.045,
+      "z": -303.7777785666716,
+      "inside": "Pearl Sullivan Engineering",
+      "level": 1,
+      "blocked": false,
+      "wet": false,
+      "calls": 688,
+      "triangles": 2357554,
+      "target": [
+        229.46359116560012,
+        -304.1587657357233
+      ],
+      "eye": [
+        225.34565259627055,
+        8.645,
+        -305.56769509492756
+      ],
+      "fov": 74,
+      "minute": 720,
+      "sky": "Clear"
+    },
+    "lathenormal": {
+      "legacy": true,
+      "shadows": false,
+      "zone": "E7 Project Shop",
+      "x": 230.90641614193387,
+      "y": 6.045,
+      "z": -300.5288212337139,
+      "inside": "Pearl Sullivan Engineering",
+      "level": 1,
+      "blocked": false,
+      "wet": false,
+      "calls": 396,
+      "triangles": 2034979,
+      "target": [
+        231.60987102820448,
+        -300.90980840276563
+      ],
+      "eye": [
+        229.52579221826514,
+        8.385626573706224,
+        -299.30344059164673
+      ],
+      "fov": 68,
+      "minute": 720,
+      "sky": "Clear"
+    },
+    "lathewide": {
+      "legacy": true,
+      "shadows": false,
+      "zone": "E7 Project Shop",
+      "x": 230.90641614193387,
+      "y": 6.045,
+      "z": -300.5288212337139,
+      "inside": "Pearl Sullivan Engineering",
+      "level": 1,
+      "blocked": false,
+      "wet": false,
+      "calls": 678,
+      "triangles": 2337743,
+      "target": [
+        231.60987102820448,
+        -300.90980840276563
+      ],
+      "eye": [
+        227.19296413220988,
+        8.645,
+        -302.156818215123
+      ],
+      "fov": 74,
+      "minute": 720,
+      "sky": "Clear"
+    },
+    "millnormal": {
+      "legacy": true,
+      "shadows": false,
+      "zone": "E7 Project Shop",
+      "x": 227.21189967109575,
+      "y": 6.045,
+      "z": -306.63644336075373,
+      "inside": "Pearl Sullivan Engineering",
+      "level": 1,
+      "blocked": false,
+      "wet": false,
+      "calls": 394,
+      "triangles": 2037778,
+      "target": [
+        227.91535455736636,
+        -307.01743052980544
+      ],
+      "eye": [
+        225.20065684363738,
+        8.6811097145113,
+        -305.0695231038592
+      ],
+      "fov": 68,
+      "minute": 720,
+      "sky": "Clear"
+    },
+    "millwide": {
+      "legacy": true,
+      "shadows": false,
+      "zone": "E7 Project Shop",
+      "x": 227.21189967109575,
+      "y": 6.045,
+      "z": -306.63644336075373,
+      "inside": "Pearl Sullivan Engineering",
+      "level": 1,
+      "blocked": false,
+      "wet": false,
+      "calls": 689,
+      "triangles": 2374296,
+      "target": [
+        227.91535455736636,
+        -307.01743052980544
+      ],
+      "eye": [
+        223.79741598803676,
+        8.645,
+        -308.42635988900975
+      ],
+      "fov": 74,
+      "minute": 720,
+      "sky": "Clear"
+    },
+    "benchnormal": {
+      "legacy": true,
+      "shadows": false,
+      "zone": "E7 Project Shop",
+      "x": 233.06824405100716,
+      "y": 6.045,
+      "z": -296.87319049585875,
+      "inside": "Pearl Sullivan Engineering",
+      "level": 1,
+      "blocked": false,
+      "wet": false,
+      "calls": 396,
+      "triangles": 2003446,
+      "target": [
+        233.77169893727776,
+        -297.2541776649104
+      ],
+      "eye": [
+        231.50334836973755,
+        8.471969049915499,
+        -295.54800931699134
+      ],
+      "fov": 68,
+      "minute": 720,
+      "sky": "Clear"
+    },
+    "benchwide": {
+      "legacy": true,
+      "shadows": false,
+      "zone": "E7 Project Shop",
+      "x": 233.06824405100716,
+      "y": 6.045,
+      "z": -296.87319049585875,
+      "inside": "Pearl Sullivan Engineering",
+      "level": 1,
+      "blocked": false,
+      "wet": false,
+      "calls": 672,
+      "triangles": 2374700,
+      "target": [
+        233.77169893727776,
+        -297.2541776649104
+      ],
+      "eye": [
+        229.21410106402908,
+        8.645,
+        -298.42499004345746
+      ],
+      "fov": 74,
+      "minute": 720,
+      "sky": "Clear"
+    }
+  }
+}

@@ -6,7 +6,7 @@ import {parasols} from './park-beaches.ts'
 
 // Surveyed features built over the base land cover must also be visible
 // before the street meshes fade in. Use the same footprints as the walk.
-export function paintPark(g:CanvasRenderingContext2D){
+export function paintPark(g:CanvasRenderingContext2D,resolved=false){
   const fill=(p:Ring,color:string)=>{line(g,p,true);g.fillStyle=color;g.fill()}
   const stroke=(p:Ring,w:number,color:string,closed=false)=>{
     line(g,p,closed);g.lineWidth=w;g.strokeStyle=color;g.stroke()
@@ -39,7 +39,7 @@ export function paintPark(g:CanvasRenderingContext2D){
       stroke([at(a,-half),at(b,-half),at(b,half),at(a,half)],.22,stripe)
     }
   }
-  for(const path of [upperPath,lowerPath,loop,westLakeside,eastLakeside,millWalk])stroke(path,3.55,walk)
+  if(!resolved)for(const path of [upperPath,lowerPath,loop,westLakeside,eastLakeside,millWalk])stroke(path,3.55,walk)
   for(const {p,w} of lakeCrossings){
     stroke(p,w+.62,'#625d56');stroke(p,w,'#ad9d86')
   }
@@ -49,7 +49,7 @@ export function paintPark(g:CanvasRenderingContext2D){
     fill([...wall,...strip.map(([u,,v])=>fountain(u,v)).reverse()],'#d9b98c')
     stroke(wall,.54,'#8e867c')
   }
-  stroke([fountain(.16,-31),fountain(.16,37.75)],5.1,walk)
+  if(!resolved)stroke([fountain(.16,-31),fountain(.16,37.75)],5.1,walk)
   fill(plazaRing(pier),'#a69c91')
   for(const [uv,r] of [[upperPool,1.894],[lowerPool,2.967]] as const){
     const centre=fountain(...uv)

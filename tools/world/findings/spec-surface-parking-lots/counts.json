@@ -1,0 +1,277 @@
+{
+  "date": "2026-12-13T05:11:09Z",
+  "areas": 370,
+  "surface": {
+    "": 165,
+    "asphalt": 197,
+    "gravel": 2,
+    "paved": 3,
+    "paving_stones": 1,
+    "undefined": 2
+  },
+  "holes": 3,
+  "aisles": 477,
+  "banks": 974,
+  "lotKeys": 255,
+  "unmatched": 115,
+  "rows": {
+    "parallel": 4,
+    "skew": 5,
+    "square": 965
+  },
+  "colours": {
+    "default": 919,
+    "none": 22,
+    "white": 2,
+    "yellow": 31
+  },
+  "paired": 291,
+  "slots": 13789,
+  "skip": 18,
+  "hatch": 51,
+  "access": 65,
+  "files": {
+    "src": 376,
+    "tests": 243,
+    "tools": 610
+  },
+  "consumers": 42,
+  "ids": [
+    "activity-car-wash-fundraiser",
+    "activity-tailgating",
+    "big-box-stores",
+    "blackberry-campus",
+    "chicopee-ski-and-summer-resort",
+    "commercial-night-lighting",
+    "conestoga-college-doon",
+    "conestoga-mall",
+    "costco-waterloo",
+    "crime-catalytic-converter-theft",
+    "drive-through-lanes",
+    "ev-charging",
+    "event-car-cruise-nights",
+    "fairview-park-mall",
+    "fairway-road-corridor",
+    "fairway-road-power-centre",
+    "fast-food-pad-buildings",
+    "fire-routes-and-emergency-access",
+    "institutional-shrub-beds",
+    "ion-station-fairway",
+    "job-parking-enforcement",
+    "king-north-northfield-power-centre",
+    "kitchener-memorial-auditorium",
+    "kitchener-shopping-plazas-north-and-east",
+    "kitchener-shopping-plazas-south-and-west",
+    "kitchener-sports-fields",
+    "parking-lot-fixtures",
+    "parking-lot-lights",
+    "parking-lot-snow-piles",
+    "parking-payment-and-permits",
+    "parking-structures",
+    "private-roads-and-laneways",
+    "school-drop-off-loops",
+    "service-lanes-and-loading",
+    "sportsworld-crossing",
+    "sportsworld-station",
+    "strip-plaza-buildings",
+    "tow-and-impound-yards",
+    "trailheads-and-trail-parking",
+    "urban-birds",
+    "uw-parking-lots",
+    "waterloo-town-square-shops"
+  ],
+  "osm": {
+    "3602062153": {
+      "totals": {
+        "nodes": "21",
+        "ways": "2990",
+        "relations": "15",
+        "areas": "0",
+        "total": "3026"
+      },
+      "parking": {
+        "lane": 2,
+        "multi-storey": 19,
+        "street_side": 51,
+        "surface": 2289,
+        "undefined": 641,
+        "underground": 3
+      },
+      "candidates": 2930,
+      "surface": {
+        "asphalt": 1538,
+        "concrete": 1,
+        "gravel": 7,
+        "paved": 9,
+        "paving_stones": 3,
+        "undefined": 1362,
+        "unpaved": 10
+      },
+      "access": {
+        "customers": 695,
+        "destination": 5,
+        "permissive": 15,
+        "permit": 1,
+        "private": 1266,
+        "undefined": 884,
+        "yes": 64
+      },
+      "fee": {
+        "monthly": 2,
+        "no": 283,
+        "undefined": 2628,
+        "yes": 17
+      },
+      "disabled": 49
+    },
+    "3602062154": {
+      "totals": {
+        "nodes": "6",
+        "ways": "1556",
+        "relations": "13",
+        "areas": "0",
+        "total": "1575"
+      },
+      "parking": {
+        "carports": 2,
+        "lane": 3,
+        "multi-storey": 18,
+        "street_side": 43,
+        "surface": 1376,
+        "undefined": 124,
+        "underground": 3
+      },
+      "candidates": 1500,
+      "surface": {
+        "asphalt": 1002,
+        "compacted": 1,
+        "dirt": 1,
+        "fine_gravel": 1,
+        "gravel": 3,
+        "paved": 9,
+        "paving_stones": 1,
+        "undefined": 479,
+        "unpaved": 3
+      },
+      "access": {
+        "customers": 339,
+        "destination": 1,
+        "no": 1,
+        "permissive": 21,
+        "permit": 54,
+        "private": 801,
+        "residents": 1,
+        "undefined": 245,
+        "unknown": 1,
+        "yes": 36
+      },
+      "fee": {
+        "Permit Only": 1,
+        "no": 178,
+        "undefined": 1298,
+        "yes": 23
+      },
+      "disabled": 47
+    },
+    "timestamp_osm_base": "2026-12-25T08:06:21Z",
+    "timestamp_areas_base": "2026-12-25T01:58:55Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL.",
+    "duplicates": [
+      "way/138179183",
+      "way/138180103",
+      "way/217920718",
+      "way/235300458",
+      "way/306724988",
+      "way/369946811",
+      "way/1257223321",
+      "way/1257223327",
+      "way/1257235439"
+    ],
+    "unique": 4421
+  },
+  "ParkingLots": {
+    "url": "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/ParkingLots/FeatureServer/0",
+    "edit": "2018-01-24T13:37:28.379Z",
+    "total": 31,
+    "status": {
+      "2 Hour Free Parking": 8,
+      "Motorcycle Parking": 2,
+      "Paid Hourly Parking": 1,
+      "Permit Parking and 2 Hour Free Parking": 6,
+      "Permit Parking and Paid Hourly Parking": 2,
+      "Permit Parking": 11,
+      "Reserved Parking": 1
+    },
+    "active": {}
+  },
+  "Parking_Public_Lots": {
+    "url": "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Parking_Public_Lots/FeatureServer/0",
+    "edit": "2026-12-14T17:50:40.830Z",
+    "total": 52,
+    "status": {
+      "ACTIVE": 51,
+      "HISTORIC": 1
+    },
+    "active": {
+      "PARKING GARAGE": 2,
+      "SURFACE LOT": 45,
+      "UNDERGROUND": 4
+    },
+    "surface": {
+      "cost": {
+        "2.25 PER HOUR / SUNDAY FREE": 4,
+        "2.25 PER HOUR / SUNDAYS FREE": 2,
+        "2.25 PER HOUR": 1,
+        "2.25 THEATRE PARKING $7.50 EXCEPT MATINEE": 1,
+        "2.25 THEATRE PARKING $9.00 EXCEPT MATINEE": 2,
+        "2.75 PER HOUR / SUNDAYS FREE": 1,
+        "FREE FOR USE WHILE AT FACILITY": 11,
+        "FREE": 22,
+        "MONDAY TO FRIDAY FIRST HOUR ONLY FREE/ $ 2.70 PER HOUR / $13.40 DAILY MAX": 1
+      },
+      "numbers": [
+        "LOT 12",
+        "LOT 14",
+        "LOT 15",
+        "LOT 16",
+        "LOT 19A",
+        "LOT 19B",
+        "LOT 22",
+        "LOT 24",
+        "LOT 25",
+        "LOT 3",
+        "LOT 7",
+        "LOT 9"
+      ],
+      "centres": 14
+    }
+  },
+  "Parking_Features": {
+    "url": "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Parking_Features/FeatureServer/0",
+    "edit": "2026-12-09T02:01:08.116Z",
+    "total": 477,
+    "status": {
+      "ACTIVE": 457,
+      "HISTORIC": 2,
+      "PENDING": 1,
+      "PLANNED": 9,
+      "undefined": 8
+    },
+    "active": {
+      "BILLCHANGER": 1,
+      "COMMUNITY CARSHARE": 2,
+      "E.V. CHARGING STATION": 2,
+      "ENTRANCE ARROW": 13,
+      "ENTRANCE": 52,
+      "EXIT ARROW": 7,
+      "EXIT": 52,
+      "GREEN P PARKING SIGN": 92,
+      "HANDICAP PARKING": 53,
+      "LIGHT POLE": 108,
+      "PAY AND DISPLAY": 13,
+      "PAY BOOTH": 3,
+      "RESERVED PARKING": 55,
+      "SALTBOX": 4
+    }
+  }
+}

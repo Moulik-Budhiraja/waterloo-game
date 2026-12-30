@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {local,boxRing,segments,inRing,type Ring,type Pt} from './geo.ts'
 import type {Room} from './room.ts'
 import {mlStops,mlCentre} from './languages-plan.ts'
@@ -138,7 +139,7 @@ function cafe(r:Room){
     m.post(x-.283,1.089,22.074,.214,.066,0xa12b26,12,.081)
     m.post(x-.283,1.302,22.074,.018,.084,ivory,12)
   }
-  r.counter('Get a coffee',-26.239,22.56,'coffee')
+  r.counter(words('languages.counter.get-a-coffee'),-26.239,22.56,'coffee')
   r.patron('barista',-26.194,21.256,.051)
   m.box(-23.028,2.548,22.671,1.544,.604,.157,0x912c28)
   r.label('Tim Hortons',-23.028,2.548,22.763,1.482,.527,0,0xa62225,ivory)

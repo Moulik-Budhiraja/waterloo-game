@@ -4,7 +4,7 @@ export const dogs=[
 ]
 type Phase='taking'|'finishing'|'exercise'|'hungry'|'idle'|'talk'|'accepted'|'waiting'|'walking'|'pending'|'covered'|'missing'|'held'|'transit'|'secured'|'returned'|'watered'|'closed'
 export function household(){
- return {fit:0,fitting:false,reach:0,release:0,time:0,revision:0,people:{Mina:{trust:60,study:300},Jules:{shopping:900,meal:1200}},
+ return {end:undefined as [number,number,number]|undefined,fit:0,fitting:false,reach:0,release:0,time:0,revision:0,people:{Mina:{trust:60,study:300},Jules:{shopping:900,meal:1200}},
   money:{player:2000,grocer:0,impoundPending:false},inventory:{bags:2,waste:0,water:2,groceries:0,spare:2},
   pets:dogs.map(d=>({owner:'Mina',handler:'Mina',trust:50,left:d.walk,relief:true,water:false,meal:'due',assigned:''})),
   index:0,phase:'idle' as Phase,started:0,t:0,mina:0,checked:false,bag:false,incident:false,lost:0,
@@ -23,7 +23,7 @@ function agenda(s:State,a:number,b:number,c:number){
  s.people.Mina.study=a;s.people.Jules.shopping=b;s.people.Jules.meal=c
 }
 function cover(s:State){
- s.phase='covered';pet(s).handler='Mina'
+ s.end=undefined;s.phase='covered';pet(s).handler='Mina'
  agenda(s,s.started+1500,s.started+1560,s.started+2100)
 }
 export function interrupt(s:State){

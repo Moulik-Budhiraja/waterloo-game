@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "item": "room-plates",
+  "model": "rail",
+  "budget": "prop",
+  "seed": 12345,
+  "reference": "stop",
+  "origin": "mount",
+  "sources": [
+    {
+      "url": "https://uwaterloo.ca/facilities/policies-guidelines/interior-signage",
+      "date": "2008-01-09",
+      "dimensions": [
+        1.22,
+        0.866,
+        0.039
+      ],
+      "basis": "Chosen aluminium composite backing on the steel crossbar of the west library stair in davis-floors.ts. Policy concerns placement only."
+    }
+  ],
+  "inputs": [
+    {
+      "path": "../panels.py",
+      "sha256": "8672418646c9f5bc3d7ebc41fddfff9280a66bf4c12267866382b6d6a64c98a5"
+    }
+  ],
+  "variants": [
+    {
+      "id": "printed",
+      "tint": {},
+      "outputs": [
+        "printed-l0.glb",
+        "printed-l1.glb",
+        "printed-l2.glb"
+      ]
+    }
+  ],
+  "levels": [
+    {
+      "bounds": [
+        1.22,
+        0.866,
+        0.039
+      ],
+      "maxInstances": 2,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        1.22,
+        0.866,
+        0.039
+      ],
+      "maxInstances": 6,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        1.22,
+        0.866,
+        0.039
+      ],
+      "maxInstances": 16,
+      "eligible": false
+    }
+  ],
+  "parts": [
+    {
+      "id": "panel",
+      "parent": null,
+      "slots": [
+        "support"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 5.8,
+      "anchor": "breakaway",
+      "status": "decorative",
+      "reason": "Bonded rail carrier outside the stair. Collision belongs to the existing railing.",
+      "shapes": [],
+      "intact": "panel",
+      "replacement": null
+    }
+  ],
+  "slots": [
+    {
+      "id": "support",
+      "colour": "#45484a",
+      "roughness": 0.52
+    }
+  ],
+  "sockets": [
+    {
+      "id": "mount",
+      "part": "panel",
+      "size": [
+        0.88,
+        0.024,
+        0.001
+      ],
+      "center": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ],
+  "joints": [],
+  "clips": [],
+  "probes": []
+}

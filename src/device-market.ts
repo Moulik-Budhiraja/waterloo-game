@@ -1,3 +1,5 @@
+import {ref,type Reference} from './things/localized-text-system/index.ts'
+import {alias,verbatim} from './things/localized-text-system/city.ts'
 import type {CityState,Contact} from './city-state.ts'
 
 export const equipment={
@@ -15,20 +17,20 @@ export type Account={
   revoked:boolean
   authorization?:Unit
   offers:Partial<Record<Model,{seller:Contact,version:number,buyer?:number|'player',amount:number}>>
-  inbox:{text:string,read:boolean}[]
+  inbox:{text:string,read:boolean,field?:Reference}[]
   version:number
 }
 export function account(city:CityState):Account{
   return city.data.devices??={phone:'original',revoked:false,offers:{},inbox:[],version:0}
 }
-export function message(a:Account,text:string){
-  a.inbox.unshift({text,read:false})
+export function message(a:Account,field:string|Reference){
+  a.inbox.unshift({text:alias(field),read:false,...typeof field==='string'?{}:{field}})
 }
 export function arrange(city:CityState,key:Model,seller:Contact){
   const a=account(city),item=equipment[key]
   if(city.data.custody||a.offers[key]||city.remember(seller.id).trust<0)return false
   a.offers[key]={seller,version:++a.version,amount:item.price}
-  message(a,item.name+' · $'+item.price+' · Meet at '+seller.place)
+  message(a,ref('device-market.inbox.item-amount-meet-at-place',{item:verbatim(item.name),amount:Math.round((item.price)*100),place:verbatim(seller.place)}))
   city.save()
   return true
 }
@@ -42,7 +44,7 @@ export function settle(city:CityState,key:Model,version:number,id:number,buyer:n
     if(buyer!=='player'){
       if(city.money&&!city.money.rival(buyer,id,sale.amount*100,event))return false
       sale.buyer=buyer
-      message(a,item.name+' sold to another buyer.')
+      message(a,ref('device-market.inbox.item-sold-to-another-buyer',{item:verbatim(item.name)}))
       city.save()
       return true
     }
@@ -51,9 +53,13 @@ export function settle(city:CityState,key:Model,version:number,id:number,buyer:n
     sale.buyer=buyer
     if(key!=='fold')a.phone=key
     city.remember(id).trust++
-    const receipt=item.name+' · $'+sale.amount+' paid at '+sale.seller.place
+    const receipt=ref('device-market.inbox.item-amount-paid-at-place',
+      {
+        item:verbatim(item.name),
+        amount:Math.round((sale.amount)*100),
+        place:verbatim(sale.seller.place)})
     message(a,receipt)
-    if(!city.record('Bought '+item.name,-sale.amount,'seller/'+id,event)){
+    if(!city.record(ref('device-market.event.bought-item',{item:verbatim(item.name)}),-sale.amount,'seller/'+id,event)){
       delete sale.buyer
       a.phone=previous
       city.remember(id).trust--

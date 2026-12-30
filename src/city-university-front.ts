@@ -1,3 +1,4 @@
+import {patioSeat} from './things/restaurant-seating/groups.ts'
 import {courtUnits,courtPoint,courtYaw,courtGlass,pizzaNova,brown,bingsu,campusShop,burger,ye,kabob,gols,mizu,asakusa,ipho,printShop} from './city-court-plan.ts'
 import {BOARD,BRICK,LIGHT,PANEL,STEEL,STONE,type Batch} from './mesh.ts'
 import {arch} from './city-university-roof.ts'
@@ -189,7 +190,7 @@ function patio(plan:Plan,m?:Batch,phys?:Physics,site?:Activity){
     })
     for(const s of [-1,1])for(const dir of [-1,1]){
       const p=marketPoint(u+.621*s,v+dir*.329)
-      site?.seat(p[0],y,p[1],marketYaw-s*Math.PI*.5)
+      if(site)patioSeat(site,'chicken',x,z,marketYaw,site.seat(p[0],y,p[1],marketYaw-s*Math.PI*.5))
     }
   }
   if(!m)return

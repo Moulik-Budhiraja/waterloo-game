@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import * as T from 'three'
 import {clamp,local,smooth,wrap} from './geo.ts'
 import {bladeX,bladeZ,release} from './city-wmrc-stick.ts'
@@ -81,7 +82,7 @@ export function shootout(r:Room,x:number,z:number,line:number,onGoal:(side:numbe
     // A small stack marks the two practice stations on the ice.
     for(let i=0;i<4;i++)r.m.post(x+side*1.073,.033+i*.026,z+side*(spot+.673),.025,radius,0x18191b,12)
     let shot:Shot|undefined,sound:PlayNote|undefined,t=0
-    r.activity.interact(X,r.y,Z,'Take a slapshot',(note,aim)=>{
+    r.activity.interact(X,r.y,Z,words('city-wmrc-puck.action.take-a-slapshot'),(note,aim)=>{
       sound=note;t=0
       shot=new Shot(line-spot+centre,direction(heading,aim??heading))
     },1.811,'slapshot',heading-pi)

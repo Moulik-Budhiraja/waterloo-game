@@ -1,3 +1,6 @@
+import {mount} from './things/checkout-counters-and-tills/view.ts'
+import {snackFacing} from './things/food-and-drink-items/placements.ts'
+import {label as words} from './things/localized-text-system/city.ts'
 // A walk from the pair of automatic doors past lane 9 faces the hot kitchen.
 // The meat cases, loose produce, bakery and blue seafood tanks follow around
 // the perimeter. The loading spur at the rear is outside the sales floor.
@@ -11,7 +14,7 @@ import type {Room} from './room.ts'
 const green=0x046242,melon=0x5c942b,red=0xb92b21,cream=0xf0e9d6,clay=0xbc905c
 // Dry stock and freezer doors share an adjustable module. Draw individual
 // faces for end caps and promotions, continuous cases down long aisles.
-export function stock(r:Room,x:number,z:number,a:number,w:number,h:number,kind:'snacks'|'grocery'|'cold'|'books'|'toiletries',two=false){
+export function stock(r:Room,x:number,z:number,a:number,w:number,h:number,kind:'snacks'|'grocery'|'cold'|'books'|'toiletries',two=false,packaged=kind==='snacks'&&!two){
   const {m}=r,cold=kind==='cold',base=cold?black:white,depth=two?.982:cold?.881:.569
   r.block(x,z,w,depth+.045,a,h)
   const n=Math.ceil(w/1.194),sw=(w-.06)/n,rows=Math.round((h-.12-(cold?.213:0))/.284)
@@ -36,7 +39,9 @@ export function stock(r:Room,x:number,z:number,a:number,w:number,h:number,kind:'
         for(let j=0;j<n;j++){
           const u=(j+.5-n/2)*sw
           if((i+j)%3!==2){
+            const start=m.indices.length
             illustration(r,kind+' '+(kind==='books'?0:(i*2+j)%3),u,y+step*.525,v-.046,sw-.014,step-.042)
+            if(packaged&&kind==='snacks')snackFacing(r,start,u,y+.0165,v-.019,sw,step-.033,(i*2+j)%3)
           }
           m.face(u+.251,y,v+.018,.086,.032,cream)
         }
@@ -116,20 +121,24 @@ function checkout(r:Room){
   for(let j=0;j<9;j++){
     const x=-30.21+j*2.181,z=10.002
     r.block(x,z,.991,3.407,0,1.24)
-    m.box(x,.445,z,.87,.89,3.287,0xc6c5b4,STEEL)
-    m.box(x,.941,z,.949,.117,3.35,silver,STEEL)
-    m.box(x,1.009,z-.794,.667,.026,1.621,black)
-    m.box(x,1.044,z+.131,.507,.102,.389,ink)
-    m.box(x+.187,1.281,z+.202,.061,.537,.058,black)
-    m.box(x+.188,1.525,z+.222,.432,.279,.065,ink)
-    m.box(x+.185,1.525,z+.186,.353,.196,.021,0xaed1c9,LIGHT)
+    const adopted=mount(r,j+1,x,z,-half,j%3===1?'conversion':'long')
+    if(!adopted){
+      m.box(x,.445,z,.87,.89,3.287,0xc6c5b4,STEEL)
+      m.box(x,.941,z,.949,.117,3.35,silver,STEEL)
+      m.box(x,1.009,z-.794,.667,.026,1.621,black)
+      m.box(x,1.044,z+.131,.507,.102,.389,ink)
+      m.box(x+.187,1.281,z+.202,.061,.537,.058,black)
+      m.box(x+.188,1.525,z+.222,.432,.279,.065,ink)
+      m.box(x+.185,1.525,z+.186,.353,.196,.021,0xaed1c9,LIGHT)
+    }
     r.prop('register',x+.133,z+.613,-half,1.016,.836)
+    if(adopted)r.items.replaceDraw(r.items.entries.get('register')!.at(-1)!)
     m.post(x-.348,1.004,z+.135,1.879,.037,black,7)
     m.box(x-.35,2.68,z+.138,.414,.577,.267,green)
     for(const s of [-1,1])r.label(String(j+1),x-.35,2.681,z+.283*s,.34,.434,s<0?pi:0,green,white)
     if(j%3!==1){
       r.patron('counter',x+.708,z+.92,-half)
-      r.counter('Pick up groceries',x-.708,z+.312,'snack')
+      r.counter(words('shops-market.counter.pick-up-groceries'),x-.708,z+.312,'snack')
     }
   }
   for(const x of [-30.854,-27.9,-24.946,-21.992,-19.038,-16.084,-13.13]){
@@ -233,15 +242,15 @@ function kitchen(r:Room){
       if(i%2===0)r.patron('counter',x-1.209,z-u,half)
     }
   })
-  r.counter('Choose a hot lunch',x+.726,4.621,'bowl')
-  r.counter('Pick up sushi',x+.726,.577,'meal')
+  r.counter(words('shops-market.counter.choose-a-hot-lunch'),x+.726,4.621,'bowl')
+  r.counter(words('shops-market.counter.pick-up-sushi'),x+.726,.577,'meal')
   r.zone('Kitchen',x+2.03,z,5.838,w)
   department(r,'BAKERY',-28.351,-22.622,0,9.147,0xb27643)
-  stock(r,-28.322,-22.533,0,9.077,2.214,'snacks')
+  stock(r,-28.322,-22.533,0,9.077,2.214,'snacks',false,false)
   island(r,-29.031,-15.817,0,5.483,0xd89b4d)
   island(r,-26.518,-1.387,half,7.116,0xc5804a)
   r.zone('Bakery',-27.185,-19.227,9.82,6.728)
-  r.counter('Pick up a pastry',-28.833,-21.672,'snack')
+  r.counter(words('shops-market.counter.pick-up-a-pastry'),-28.833,-21.672,'snack')
 }
 function dryGoods(r:Room){
   for(let i=0;i<8;i++){

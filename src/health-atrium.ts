@@ -1,3 +1,4 @@
+import {callButtons} from './things/reach-and-press/surfaces.ts'
 import {cup,half,ink,ivory,pi,silver} from './furniture.ts'
 import {local,type Pt} from './geo.ts'
 import {swingDoors} from './room-door.ts'
@@ -96,6 +97,7 @@ export function expansionLift(r:Room){
   const x=28.876,z=n===2?32.706:32.537
   const [u,v]=r.world(x,z-1.024)
   const lift={x:u,z:v,angle:pi+r.yaw,name:'Expansion',stops:[1,2,3,4],home:1}
+  callButtons(r,lift,x,z,pi,.915,.19,[1.064,1.199],.052,.052,grade)
   r.elevators.push(lift)
   r.lift=lift
   r.block(x,z+1.051,2.728,2.117,0,r.h)

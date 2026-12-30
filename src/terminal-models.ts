@@ -1,8 +1,9 @@
+import {stands} from './things/grt-bus-fleet/stand.ts'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {URL_BASE} from './graphics.ts'
 import {busway,plazaGrade} from './rail-line.ts'
-import {terminalRoofs,layovers,route13} from './terminal-plan.ts'
+import {terminalRoofs} from './terminal-plan.ts'
 
 // Instance each finish, retaining the per-vehicle route displays, glass,
 // doors, passengers and accessible floor geometry in the terminal batches.
@@ -25,16 +26,14 @@ export async function installTerminalModels(scene:T.Scene,stops:T.Matrix4[],coac
   const signs=stop.scene.getObjectByName('Stop') as T.Mesh
   signs.material=new T.MeshStandardMaterial({vertexColors:true,roughness:.58})
   copies(signs,stops,165)
-  const shell=bus.scene.getObjectByName('Body')!.clone()
-  const mount=new T.Group()
-  mount.rotation.y=route13.angle
-  mount.position.set(route13.x,route13.y,route13.z)
-  shell.traverse(o=>{if(o instanceof T.Mesh)o.castShadow=o.receiveShadow=true})
-  mount.add(shell)
-  coach.add(mount)
-  for(const part of ['Body','Express']){
-    const trips=layovers.filter(t=>t!==route13&&!t.go&&(part==='Body'||t.express))
-    copies(bus.scene.getObjectByName(part)!,trips.map(t=>new T.Matrix4().makeRotationY(t.angle).setPosition(t.x,t.y,t.z)),205)
+  for(const [trip,{fallback,x,y,z}] of stands(coach)){
+    const mount=new T.Group()
+    mount.rotation.y=trip.angle
+    mount.position.set(x,y,z)
+    mount.add(bus.scene.getObjectByName('Body')!.clone())
+    if(trip.express)mount.add(bus.scene.getObjectByName('Express')!.clone())
+    mount.traverse(o=>{if(o instanceof T.Mesh)o.castShadow=o.receiveShadow=true})
+    fallback.add(mount)
   }
   for(const r of terminalRoofs){
     if(!r.benches.length)continue

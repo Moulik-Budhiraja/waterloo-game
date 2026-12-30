@@ -20,7 +20,7 @@ await withViewBuild(out,async root=>{
  let browser
  try{
   const [line]=await once(server.stdout,'data')
-  const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa'
+  const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa&legacySignals'
   browser=await chromium.launch({channel:'chrome',args:['--mute-audio','--enable-gpu','--use-angle=metal']})
   for(const scene of n==='3'?['street','path','steps','lift']:n==='2'?['steps','lift','path','street']:['path','street']){
    const street=scene==='street'

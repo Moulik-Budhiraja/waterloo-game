@@ -1,6 +1,7 @@
 import type {Placement} from '../placement-data/index.ts'
-import {cellRows} from '../placement-data/decode.ts'
+import {cellRows,type CellRow} from '../placement-data/decode.ts'
 import type {AreaKey,Page,Provider,WorldStreaming} from '../world-streaming/index.ts'
+import {consumeJSON} from '../world-streaming/input.ts'
 
 const fields=['type','era','style','storeys','roof','cladding','unitCount'] as const
 type Field=typeof fields[number]
@@ -28,15 +29,16 @@ function validate(row:Placement):asserts row is BuildingRecord{
    typeof v!=='string'||!v.trim()||['unknown','yes'].includes(v)))throw Error('Incomplete '+row.id+' '+key)
  }
 }
-async function read(page:Page,signal:AbortSignal){
+async function read(page:Page,signal:AbortSignal,records:Map<string,Member>){
  async function bytes(file:string){
   const response=await fetch(root+file,{signal,cache:'no-cache'})
   if(!response.ok)throw Error(file+' HTTP '+response.status)
   const data=await response.arrayBuffer()
+  if(signal.aborted)data.transfer?.(0)
   signal.throwIfAborted()
   return data
  }
- const {payload,digest}=JSON.parse(new TextDecoder().decode(await bytes('pages/'+page.key+'.json')))
+ const {payload,digest}=consumeJSON(await bytes('pages/'+page.key+'.json'))
  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(payload)+'\n'))
  const {key,version,revision,cell}=payload
  if(Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('')!==digest||
@@ -44,11 +46,13 @@ async function read(page:Page,signal:AbortSignal){
  if(cell===null&&payload.bytes===0)return {revision,rows:[]}
  if(cell.x+'_'+cell.z!==key||!/^[a-f0-9]{64}$/.test(cell.digest)||cell.file!==key+'_'+cell.digest+'.json')throw Error('Cell mismatch')
  const data=await bytes(cell.file)
- if(data.byteLength!==payload.bytes)throw Error('Payload size')
- const rows=await cellRows(data,family,cell)
- return {revision,rows}
+ try{
+  if(data.byteLength!==payload.bytes)throw Error('Payload size')
+  const rows=await cellRows(data,family,cell,id=>records.get(id)?.record)
+  return {revision,rows}
+ }finally{data.transfer?.(0)}
 }
-type Member={row:BuildingRecord,signature:string,refs:number}
+type Member={row:BuildingRecord,record:CellRow,refs:number}
 export function buildings(stream:WorldStreaming,session:AbortSignal){
  const records=new Map<string,Member>()
  let pinned:string|undefined
@@ -59,11 +63,12 @@ export function buildings(stream:WorldStreaming,session:AbortSignal){
  }
  const provider:Provider={id:owner,layer,async stage(page,signal,local){
   check(page,signal)
-  const {revision,rows}=await read(page,AbortSignal.any([session,signal,AbortSignal.timeout(45000)]))
+  const {revision,rows}=await read(page,AbortSignal.any([session,signal,AbortSignal.timeout(45000)]),records)
   check(page,signal)
-  const members=rows.map(({value,signature})=>{
+  let members=rows.map(record=>{
+   const {value}=record
    validate(value)
-   return {row:value,signature,refs:0}
+   return {row:value,record,refs:0}
   }).sort((a,b)=>a.row.id<b.row.id?-1:1)
   let snapshot=Object.freeze(members.map(m=>m.row))
   let active=false,disposed=false
@@ -83,11 +88,12 @@ export function buildings(stream:WorldStreaming,session:AbortSignal){
     if(disposed||active||pinned&&pinned!==revision)throw Error('Invalid publication')
     const selected=members.map(m=>{
      const prior=records.get(m.row.id)
-     if(prior&&prior.signature!==m.signature)throw Error('Unequal footprint '+m.row.id)
+     if(prior&&prior.record!==m.record&&prior.record.signature!==m.record.signature)throw Error('Unequal footprint '+m.row.id)
      return prior??m
     })
     pinned=revision
     for(const m of selected){m.refs++;records.set(m.row.id,m)}
+    members=selected
     snapshot=Object.freeze(selected.map(m=>m.row))
     active=true
    },rollback,dispose,snapshot:()=>snapshot

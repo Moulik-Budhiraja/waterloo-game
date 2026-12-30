@@ -1,5 +1,5 @@
 import {inRing,type Pt,type Ring} from './geo.ts'
-import {ringMask} from './tatham-lot.ts'
+import type {PavingArea} from './paving-rings.ts'
 
 // Northeast corner of Erb West and Dietz North, ordered from Erb toward Dietz.
 // City spring 2026 orthophoto, layer 44. The north end eases back to
@@ -37,17 +37,22 @@ export function dietzSurface(x:number,z:number){
   if(x<642||x>660||z<1022||z>1040)return
   return inRing(x,z,road)?'asphalt':inRing(x,z,walk)?'concrete':undefined
 }
-const cornerMask=(street:Ring,paving:Ring)=>`
-  vec2 lot=p;
-  float soft=max(.008,(fwidth(p.x)+fwidth(p.y))*.5),streetEdge=0.,landing=0.;
-  ${ringMask(street,'streetEdge')}${ringMask(paving,'landing')}
-  float area=min(1.,streetEdge+landing);
-  r=r*(1.-area)+streetEdge;g*=1.-area;b=b*(1.-area)+area-streetEdge;
+export function dietzMask(pavingArea:PavingArea){
+  const cornerMask=(test:string,street:Ring,paving:Ring)=>{
+    const area=pavingArea(test)
+    return `if(${test}){
+    vec2 lot=p;
+    float soft=max(.008,(fwidth(p.x)+fwidth(p.y))*.5),streetEdge=0.,landing=0.;
+    ${area.paint(street,'streetEdge')}${area.paint(paving,'landing')}
+    float area=min(1.,streetEdge+landing);
+    r=r*(1.-area)+streetEdge;g*=1.-area;b=b*(1.-area)+area-streetEdge;
+  }`
+  }
+  return `
+${cornerMask('p.x>635.&&p.x<646.&&p.y>1030.&&p.y<1048.',westRoad,westWalk)}
+${cornerMask('p.x>642.&&p.x<660.&&p.y>1022.&&p.y<1040.',road,walk)}
 `
-export const dietzMask=`
-if(p.x>635.&&p.x<646.&&p.y>1030.&&p.y<1048.){${cornerMask(westRoad,westWalk)}}
-if(p.x>642.&&p.x<660.&&p.y>1022.&&p.y<1040.){${cornerMask(road,walk)}}
-`
+}
 
 // Inferred stop post, set back from the new gutter beside the stop bar.
 export function dietzStop(x:number,z:number):Pt|undefined{
@@ -63,3 +68,6 @@ export function dietzCurb(line:Ring):Ring|undefined{
   if(Math.hypot(u-659.87,v-1031.9)<.05)return [...line.slice(0,-1),...erb]
   if(Math.hypot(x-650.29,z-1036.36)<.05)return dietz
 }
+
+// Survey inputs used by the ground compiler.
+export const groundSurvey={road,walk,westRoad,westWalk}

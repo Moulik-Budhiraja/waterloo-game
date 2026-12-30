@@ -38,7 +38,7 @@ const fixture={
  text:local((...args)=>{
   assert.deepEqual(args,['diff','--name-only',readFileSync('served-revision','utf8').trim(),head,'--',
    'src','public','tools/build.mjs','tools/things/performance-budget','tools/things/capture-harness',
-   'design/specs/performance-budget.md','tools/server.mjs','tools/conditions.mjs','index.html',
+   'tools/things/movement-test-courses','tools/things/player-controller','design/specs/performance-budget.md','tools/server.mjs','tools/conditions.mjs','index.html',
    'REFERENCES.md','package.json','package-lock.json'])
   return repo.text(...args)
  }),

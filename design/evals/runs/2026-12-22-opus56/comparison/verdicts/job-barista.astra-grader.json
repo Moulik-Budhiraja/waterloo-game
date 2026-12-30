@@ -1,0 +1,11 @@
+{
+ "case": "job-barista",
+ "grader": "astra",
+ "letters": {
+  "A": "astra",
+  "B": "opus"
+ },
+ "preferred": "astra",
+ "strength": "clear",
+ "why": "I would hand A to a builder because its inputs, drink faults and customer receipts form a traceable service loop that uses the existing counter and shared payroll. B gives regulars and milk technique more depth, but builders would have to invent how foam fills a cup and resolve conflicts over the clock, wages and order ownership before they could trust a full shift."
+}

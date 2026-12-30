@@ -1,0 +1,809 @@
+{
+  "spec": "design/specs/held-props-and-grips.md",
+  "milestone": 3,
+  "base": "1caef3d60c5fd4d22cb01c6d2127612c99e7ddee",
+  "build": "Normal withViewBuild and full localization audit. Earlier diagnostic replays isolated messaging-backend writers until the shared fix landed. Both uploaded images match the normal replay byte for byte.",
+  "replay": "node tools/things/held-props-and-grips/check.mjs --case 6,7,3,4,5 --trace-only --out OUT",
+  "regression": {
+    "rigAndGrips": 39,
+    "neighbouringTests": 50,
+    "typescript": "npm run check",
+    "cases": [
+      {
+        "n": 3,
+        "trials": 87,
+        "samples": 8367
+      },
+      {
+        "n": 4,
+        "trials": 8,
+        "samples": 452
+      },
+      {
+        "n": 5,
+        "trials": 3,
+        "samples": 90
+      }
+    ],
+    "additional": {
+      "base": "9d03ce3c0b3acd12c769036cce1fba79b63c00f8",
+      "contact": "passed, including refusal, retake and accepted two-wrist handoff",
+      "returnView": "Stopped on frame one. The no-change renders differed in one RGB component. Zero-noise assertion retained. No result for later frames.",
+      "observed": [
+        {
+          "frame": 1,
+          "w": 1200,
+          "h": 720,
+          "noise": 1,
+          "patch": 1975,
+          "held": 100064
+        },
+        {
+          "frame": 1,
+          "w": 1200,
+          "h": 750,
+          "noise": 1,
+          "patch": 2131,
+          "held": 100064
+        }
+      ]
+    }
+  },
+  "clock": "2026-10-06T17:00:00Z, Toronto, Clear, minute 780, seed 37, 1200x720 Chrome Metal, 60 Hz plus exact boundaries",
+  "live": {
+    "miss": "E0 held primary to 0.20, no contact or release through 0.50",
+    "contactSample": 8,
+    "unit": "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[46.57,42.16,2.2,null]\\\\\\\",0]\\\"]\",1]",
+    "title": "[\"seat\",\"[\\\"[46.57,42.16,2.2,null]\\\",0]\"]",
+    "artsQuad": [
+      {
+        "stage": "before",
+        "flight": false,
+        "drawsWithin3m": 1,
+        "owed": 0
+      },
+      {
+        "stage": "contact",
+        "mode": "fight",
+        "hits": 1,
+        "revision": 1,
+        "anchor": [
+          46.7434723,
+          6.02526709,
+          42.57452284
+        ],
+        "flight": true,
+        "drawsWithin3m": 1,
+        "owed": 0
+      },
+      {
+        "stage": "opening",
+        "mode": "fight",
+        "hits": 1,
+        "revision": 1,
+        "anchor": [
+          46.7434723,
+          6.00646411,
+          42.57452284
+        ],
+        "flight": true,
+        "drawsWithin3m": 1,
+        "owed": 0
+      },
+      {
+        "stage": "descending",
+        "mode": "fight",
+        "hits": 1,
+        "revision": 1,
+        "anchor": [
+          46.7434723,
+          5.90774847,
+          42.57452284
+        ],
+        "flight": true,
+        "drawsWithin3m": 1,
+        "owed": 0
+      },
+      {
+        "stage": "rest",
+        "mode": "fight",
+        "hits": 1,
+        "revision": 2,
+        "anchor": [
+          46.7434723,
+          5.53620159,
+          42.57452284
+        ],
+        "flight": false,
+        "drawsWithin3m": 1,
+        "owed": 0
+      },
+      {
+        "stage": "run",
+        "mode": "run",
+        "hits": 4,
+        "revision": 2,
+        "anchor": [
+          46.7434723,
+          5.53620159,
+          42.57452284
+        ],
+        "flight": false,
+        "drawsWithin3m": 1,
+        "owed": 0
+      },
+      {
+        "stage": "after pursuit",
+        "mode": "run",
+        "hits": 4,
+        "revision": 2,
+        "anchor": [
+          46.7434723,
+          5.53620159,
+          42.57452284
+        ],
+        "flight": false,
+        "drawsWithin3m": 1,
+        "owed": 0
+      },
+      {
+        "stage": "aim",
+        "mode": "run",
+        "hits": 4,
+        "revision": 2,
+        "anchor": [
+          46.7434723,
+          5.53620159,
+          42.57452284
+        ],
+        "flight": false,
+        "drawsWithin3m": 1,
+        "owed": 0
+      },
+      {
+        "stage": "live pickup",
+        "mode": "run",
+        "hits": 4,
+        "hand": "left",
+        "revision": 3,
+        "flight": false,
+        "drawsWithin3m": 1,
+        "owed": 18
+      },
+      {
+        "stage": "voluntary drop",
+        "mode": "run",
+        "hits": 4,
+        "revision": 4,
+        "anchor": [
+          47.22187062,
+          5.52187265,
+          42.73392985
+        ],
+        "flight": false,
+        "drawsWithin3m": 1,
+        "owed": 18
+      }
+    ],
+    "peakPerFrameMetres": {
+      "order": [
+        "phase",
+        "satchel",
+        "player wrist",
+        "owner wrist"
+      ],
+      "samples": [
+        [
+          "release",
+          0.00014642,
+          0.13223923,
+          0.00014721
+        ],
+        [
+          "landing",
+          0.04583226,
+          0.11379787,
+          0.11097016
+        ],
+        [
+          "reach",
+          0,
+          0.05779324,
+          0.00018803
+        ],
+        [
+          "lift",
+          0.08173015,
+          0.10603347,
+          0.00038242
+        ],
+        [
+          "drop",
+          0.05863243,
+          0.0446776,
+          0.00033011
+        ],
+        [
+          "retake",
+          0.08675779,
+          0.11379034,
+          0.00033557
+        ],
+        [
+          "return",
+          0.07747705,
+          0.10149488,
+          0.07913036
+        ],
+        [
+          "accept",
+          0.07102107,
+          0.09781125,
+          0.07091648
+        ]
+      ]
+    }
+  },
+  "staged": {
+    "note": "QA only. Real Inventory and rig under private issuers for the loads. G places the existing resident satchel, then the original personal phone. E and T are keyboard events. Recovery uses the owner transaction.",
+    "samples": 1470,
+    "runsPerLoad": 2,
+    "peak": {
+      "metres": 0.00230712,
+      "radians": 0.00991858,
+      "penetrationMetres": 0.00060553
+    },
+    "loads": [
+      [
+        "impact-tray-R",
+        0.5,
+        1,
+        1,
+        1,
+        null,
+        0,
+        0,
+        0
+      ],
+      [
+        "impact-phone-R",
+        0.5,
+        1,
+        1,
+        1,
+        null,
+        0,
+        0,
+        0
+      ],
+      [
+        "impact-coffee-R",
+        0.5,
+        1,
+        1,
+        1,
+        null,
+        0,
+        0,
+        0
+      ],
+      [
+        "impact-satchel-R",
+        0.5,
+        1,
+        1,
+        1,
+        null,
+        0,
+        0,
+        0
+      ],
+      [
+        "impact-umbrella-R",
+        0.5,
+        1,
+        1,
+        1,
+        null,
+        0,
+        0,
+        0
+      ],
+      [
+        "impact-umbrella-folded-R",
+        0.5,
+        1,
+        1,
+        1,
+        null,
+        0,
+        0,
+        0
+      ],
+      [
+        "impact-pack-R",
+        0.5,
+        1,
+        1,
+        1,
+        null,
+        1,
+        0,
+        0
+      ],
+      [
+        "impact-pack-single-R",
+        0.5,
+        1,
+        1,
+        1,
+        null,
+        1,
+        0,
+        0
+      ],
+      [
+        "impact-pack-haul-R",
+        0.5,
+        1,
+        1,
+        1,
+        null,
+        1,
+        0,
+        0
+      ],
+      [
+        "impact-grocery-R",
+        0.5,
+        1,
+        1,
+        1,
+        null,
+        0,
+        0,
+        0
+      ],
+      [
+        "impact-grocery-spread-R",
+        0.5,
+        1,
+        1,
+        1,
+        null,
+        0,
+        0,
+        0
+      ],
+      [
+        "impact-lead-R",
+        0.5,
+        1,
+        1,
+        1,
+        null,
+        0,
+        0,
+        0
+      ],
+      [
+        "impact-stroller-R",
+        0.5,
+        1,
+        0,
+        0,
+        null,
+        0,
+        0,
+        0
+      ],
+      [
+        "impact-books-R",
+        0.5,
+        1,
+        1,
+        1,
+        null,
+        0,
+        0,
+        0
+      ],
+      [
+        "impact-books-closed-R",
+        0.5,
+        1,
+        1,
+        1,
+        null,
+        0,
+        0,
+        0
+      ],
+      [
+        "impact-books-open-R",
+        0.5,
+        1,
+        1,
+        1,
+        null,
+        0,
+        0,
+        0
+      ],
+      [
+        "impact-shovel-R",
+        0.5,
+        1,
+        1,
+        1,
+        null,
+        0,
+        0,
+        0
+      ],
+      [
+        "impact-hockey-R",
+        0.5,
+        1,
+        1,
+        1,
+        null,
+        0,
+        0,
+        0
+      ],
+      [
+        "impact-hockey-spread-R",
+        0.5,
+        1,
+        1,
+        1,
+        null,
+        0,
+        0,
+        0
+      ],
+      [
+        "impact-hockey-sling-R",
+        0.5,
+        1,
+        1,
+        1,
+        null,
+        0,
+        0,
+        0
+      ],
+      [
+        "impact-hockey-wheels-R",
+        0.5,
+        1,
+        0,
+        0,
+        null,
+        0,
+        0,
+        0
+      ],
+      [
+        "impact-coffee-R-refused",
+        0.5,
+        0,
+        0,
+        0,
+        3,
+        0,
+        1,
+        0
+      ],
+      [
+        "impact-coffee-R-before",
+        1.48,
+        1,
+        1,
+        1,
+        3,
+        0,
+        1,
+        0
+      ],
+      [
+        "impact-coffee-R-after",
+        1.5,
+        1,
+        1,
+        1,
+        2,
+        0,
+        1,
+        0
+      ],
+      [
+        "impact-coffee-R-mouth",
+        0.7,
+        1,
+        1,
+        1,
+        3,
+        0,
+        1,
+        1
+      ]
+    ],
+    "columns": [
+      "case",
+      "time",
+      "releases",
+      "drops",
+      "settlements",
+      "portions",
+      "children",
+      "mouth",
+      "interrupted"
+    ],
+    "recordedGround": [
+      {
+        "stage": "off-axis",
+        "mode": "down",
+        "hits": 1,
+        "revision": 1,
+        "anchor": [
+          47.88702362,
+          5.55445154,
+          40.61133012
+        ],
+        "flight": false,
+        "drawsWithin3m": 1,
+        "owed": 0
+      },
+      {
+        "stage": "look",
+        "mode": "down",
+        "hits": 1,
+        "revision": 1,
+        "anchor": [
+          47.88702362,
+          5.55445154,
+          40.61133012
+        ],
+        "flight": false,
+        "drawsWithin3m": 1,
+        "owed": 0
+      },
+      {
+        "stage": "aim",
+        "mode": "down",
+        "hits": 1,
+        "revision": 1,
+        "anchor": [
+          47.88702362,
+          5.55445154,
+          40.61133012
+        ],
+        "flight": false,
+        "drawsWithin3m": 1,
+        "owed": 0
+      },
+      {
+        "stage": "reach",
+        "mode": "down",
+        "hits": 1,
+        "revision": 1,
+        "anchor": [
+          47.88702362,
+          5.55445154,
+          40.61133012
+        ],
+        "flight": false,
+        "drawsWithin3m": 1,
+        "owed": 0
+      },
+      {
+        "stage": "reverse",
+        "mode": "down",
+        "hits": 1,
+        "revision": 1,
+        "anchor": [
+          47.88702362,
+          5.55445154,
+          40.61133012
+        ],
+        "flight": false,
+        "drawsWithin3m": 1,
+        "owed": 0
+      },
+      {
+        "stage": "recovered",
+        "mode": "down",
+        "hits": 1,
+        "revision": 1,
+        "anchor": [
+          47.88702362,
+          5.55445154,
+          40.61133012
+        ],
+        "flight": false,
+        "drawsWithin3m": 1,
+        "owed": 0
+      },
+      {
+        "stage": "retry",
+        "mode": "down",
+        "hits": 1,
+        "revision": 1,
+        "anchor": [
+          47.88702362,
+          5.55445154,
+          40.61133012
+        ],
+        "flight": false,
+        "drawsWithin3m": 1,
+        "owed": 0
+      },
+      {
+        "stage": "grasp",
+        "mode": "down",
+        "hits": 1,
+        "hand": "left",
+        "revision": 2,
+        "flight": false,
+        "drawsWithin3m": 1,
+        "owed": 18
+      },
+      {
+        "stage": "lift",
+        "mode": "down",
+        "hits": 1,
+        "hand": "left",
+        "revision": 2,
+        "flight": false,
+        "drawsWithin3m": 1,
+        "owed": 18
+      },
+      {
+        "stage": "drop",
+        "mode": "down",
+        "hits": 1,
+        "revision": 3,
+        "anchor": [
+          47.53906345,
+          5.55251739,
+          40.97873
+        ],
+        "flight": false,
+        "drawsWithin3m": 1,
+        "owed": 18
+      },
+      {
+        "stage": "reload",
+        "revision": 3,
+        "anchor": [
+          47.53906345,
+          5.55251739,
+          40.97873
+        ],
+        "flight": false,
+        "drawsWithin3m": 1,
+        "owed": 18
+      },
+      {
+        "stage": "race",
+        "revision": 3,
+        "anchor": [
+          47.53906345,
+          5.55251739,
+          40.97873
+        ],
+        "flight": false,
+        "drawsWithin3m": 1,
+        "owed": 18
+      },
+      {
+        "stage": "other actor won",
+        "flight": false,
+        "drawsWithin3m": 1,
+        "owed": 18
+      }
+    ],
+    "graspSample": 34,
+    "race": "recover after 33 samples, original holder won, revision 4, stale pickup cancelled with no additional incident",
+    "phoneColumns": [
+      "steps",
+      "secondsPerStep",
+      "revision",
+      "slot",
+      "grips"
+    ],
+    "phone": [
+      [
+        1,
+        0.01666667,
+        1,
+        "ground",
+        0
+      ],
+      [
+        12,
+        0.01666667,
+        1,
+        "ground",
+        0
+      ],
+      [
+        1,
+        0.01666667,
+        1,
+        "ground",
+        0
+      ],
+      [
+        35,
+        0.01666667,
+        1,
+        "ground",
+        0
+      ],
+      [
+        34,
+        0.01666667,
+        1,
+        "ground",
+        0
+      ],
+      [
+        1,
+        0.01333333,
+        2,
+        "right",
+        1
+      ],
+      [
+        32,
+        0.01666667,
+        2,
+        "right",
+        1
+      ],
+      [
+        1,
+        0.00666667,
+        2,
+        "right",
+        1
+      ],
+      [
+        5,
+        0.01666667,
+        2,
+        "right",
+        1
+      ]
+    ]
+  },
+  "evidence": {
+    "close": "https://world.moulik.dev/demo/build-held-props-and-grips-m3/edb52eed-14bb-4256-aa0a-6b02c09203d8.jpg",
+    "wide": "https://world.moulik.dev/demo/build-held-props-and-grips-m3/55d42e6d-cc40-4281-a95b-dc01457574dc.jpg"
+  },
+  "compared": [
+    [
+      "2020-11-13",
+      "https://media1.tenor.com/m/VsemAiOiyA4AAAAC/gta-punch.gif",
+      "8/10/14, 0.24 then 0.48 s. Resolve visible skin at 8/60 s here."
+    ],
+    [
+      "2023-05-29",
+      "https://media1.tenor.com/m/V3GZakZumXIAAAAC/zelda-cucco.gif",
+      "13/16/24, 0.10 then 0.27 s. Release immediately, no extra impulse."
+    ],
+    [
+      "2019-09-17",
+      "https://media1.tenor.com/m/oljiq6TieE0AAAAC/opening-chest-loot-box.gif",
+      "32/35/37, 0.15 then 0.10 s. Require aimed E and physical contact here."
+    ],
+    [
+      "2025-03-18",
+      "https://uwaterloo.ca/food-services/events/eco-mug-day-ev3rgreen-cafe-ev3",
+      "Reusable drinkware. Grip patches and QA dimensions are inferred."
+    ]
+  ]
+}

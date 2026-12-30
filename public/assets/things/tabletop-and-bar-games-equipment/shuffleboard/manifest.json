@@ -1,0 +1,408 @@
+{
+  "version": 1,
+  "item": "tabletop-and-bar-games-equipment",
+  "model": "shuffleboard",
+  "reference": "campus-bench",
+  "origin": "floor",
+  "seed": 37,
+  "budget": "prop",
+  "inputs": [
+    {
+      "path": "tools/things/tabletop-and-bar-games-equipment/bar.py",
+      "sha256": "7fa698b029445d9c9d9d26aae12c86783bff95bcf2173a66318d866c295b0988"
+    }
+  ],
+  "sources": [
+    {
+      "date": "2026-12-26",
+      "url": "https://www.royalcanadianbanquet.com/sports-activities",
+      "dimensions": [
+        3.8,
+        0.84,
+        0.7012
+      ]
+    }
+  ],
+  "variants": [
+    {
+      "id": "plain",
+      "tint": {},
+      "outputs": [
+        "plain-l0.glb",
+        "plain-l1.glb",
+        "plain-l2.glb"
+      ]
+    }
+  ],
+  "levels": [
+    {
+      "bounds": [
+        3.8,
+        0.84,
+        0.7012
+      ],
+      "maxInstances": 8,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        3.8,
+        0.84,
+        0.7012
+      ],
+      "maxInstances": 8,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        3.8,
+        0.84,
+        0.7012
+      ],
+      "maxInstances": 8,
+      "eligible": false
+    }
+  ],
+  "parts": [
+    {
+      "id": "felt",
+      "parent": null,
+      "slots": [
+        "felt"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 9.568,
+      "anchor": "breakaway",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "felt",
+          "center": [
+            0.0,
+            0.71,
+            0.0
+          ],
+          "size": [
+            3.8,
+            0.06,
+            0.7
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "type": "box"
+        }
+      ],
+      "intact": "felt",
+      "replacement": null
+    },
+    {
+      "id": "cradle",
+      "parent": null,
+      "slots": [
+        "cradle"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 133.958,
+      "anchor": "breakaway",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "cradle",
+          "center": [
+            0.0,
+            0.42,
+            0.0
+          ],
+          "size": [
+            3.8,
+            0.84,
+            0.7
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "type": "box"
+        }
+      ],
+      "intact": "cradle",
+      "replacement": null
+    },
+    {
+      "id": "maple",
+      "parent": null,
+      "slots": [
+        "maple"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 6.474,
+      "anchor": "breakaway",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "maple",
+          "center": [
+            0.0,
+            0.77,
+            0.0
+          ],
+          "size": [
+            3.6,
+            0.06,
+            0.5
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "type": "box"
+        }
+      ],
+      "intact": "maple",
+      "replacement": null
+    }
+  ],
+  "slots": [
+    {
+      "id": "felt"
+    },
+    {
+      "id": "cradle"
+    },
+    {
+      "id": "maple"
+    }
+  ],
+  "sockets": [
+    {
+      "id": "bearing",
+      "center": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "part": "maple"
+    },
+    {
+      "id": "hand",
+      "center": [
+        -1.69,
+        0.811,
+        0.0
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "part": "maple"
+    },
+    {
+      "id": "stance",
+      "center": [
+        -2.25,
+        0.0,
+        0.0
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "part": "maple"
+    },
+    {
+      "id": "facing",
+      "center": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "part": "maple"
+    },
+    {
+      "id": "clear",
+      "center": [
+        -2.4,
+        1.2,
+        0.0
+      ],
+      "size": [
+        1.0,
+        2.4,
+        0.7
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "part": "maple"
+    },
+    {
+      "id": "other",
+      "center": [
+        2.4,
+        1.2,
+        0.0
+      ],
+      "size": [
+        1.0,
+        2.4,
+        0.7
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "part": "maple"
+    },
+    {
+      "id": "exit",
+      "center": [
+        -2.55,
+        1.0,
+        0.0
+      ],
+      "size": [
+        0.6,
+        2.0,
+        0.6
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "part": "maple"
+    }
+  ],
+  "clips": [],
+  "joints": [],
+  "files": {
+    "plain-l0.glb": {
+      "sha256": "5bf679e38739fa606c05312b2bec9d60018aaea01bcf9d116f8e7b8ceac9c35c",
+      "bytes": 66540,
+      "textureBytes": 0,
+      "parts": {
+        "felt": {
+          "triangles": 24,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "cradle": {
+          "triangles": 192,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "maple": {
+          "triangles": 372,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        }
+      }
+    },
+    "plain-l1.glb": {
+      "sha256": "1549d5d5c8215d85dd58dd6aacd2a92ef10109905f3e632b867201cda260906b",
+      "bytes": 1992,
+      "textureBytes": 0,
+      "parts": {
+        "felt": {
+          "triangles": 0,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "cradle": {
+          "triangles": 0,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "maple": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        }
+      }
+    },
+    "plain-l2.glb": {
+      "sha256": "64919fa18fdcafe7eb9209c3f0f6a51e6bbfe752a3cc271b4762e5c1ac0cc704",
+      "bytes": 1996,
+      "textureBytes": 0,
+      "parts": {
+        "felt": {
+          "triangles": 0,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "cradle": {
+          "triangles": 0,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "maple": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        }
+      }
+    }
+  }
+}

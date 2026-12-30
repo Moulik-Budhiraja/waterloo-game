@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {Batch,BOARD,CARPET,GLASS,LIGHT,PAINT,PANEL,PLASTER,SLATS,STEEL,STONE,TILE,UPHOLSTERY,WOOD} from './mesh.ts'
 import {pi,half,ivory,silver} from './furniture.ts'
 import {local} from './geo.ts'
@@ -191,8 +192,8 @@ function station(r:Room,t:Tenant){
   service(r,4.962,5.612,5.791,0,0xad3533,0xf1e3be)
   r.prop('register',3.343,5.646,0,.983,.891)
   r.patron('counter',3.31,4.612,0)
-  r.counter('Pick up a snack',3.291,6.371,'snack')
-  r.counter('Grab a cold drink',-.424,-1.992,'drink')
+  r.counter(words('shops-west.counter.pick-up-a-snack'),3.291,6.371,'snack')
+  r.counter(words('shops-west.counter.grab-a-cold-drink'),-.424,-1.992,'drink')
   stock(r,6.978,1.071,-half,3.657,1.995,'toiletries')
   m.box(4.542,1.011,1.366,1.831,2.016,1.124,0xbcbcb1,STEEL)
   m.box(4.542,2.127,1.366,1.875,.311,1.167,red)
@@ -200,7 +201,7 @@ function station(r:Room,t:Tenant){
   r.label('COFFEE',4.539,2.109,1.964,1.568,.221,0,red,white)
   for(let i=0;i<4;i++)m.post(4.119+i*.27,1.364,1.974,.19,.029,silver,8)
   r.block(4.544,1.366,1.842,1.189,0,2.226)
-  r.counter('Pour a coffee',4.527,2.232,'coffee')
+  r.counter(words('shops-west.counter.pour-a-coffee'),4.527,2.232,'coffee')
 }
 const west:Record<number,(r:Room,t:Tenant)=>void>={
   [MARKET]:market,[SHELL]:station,[PARK_DENTAL]:reception,[SHORE]:reception,[VIVIAN]:clothes,[ZACKS]:clothes,

@@ -1,0 +1,436 @@
+{
+  "version": 1,
+  "item": "exterior-door-family",
+  "model": "trim",
+  "budget": "body",
+  "reference": "bay",
+  "origin": "threshold",
+  "seed": 12345,
+  "sources": [
+    {
+      "date": "2026-12-20",
+      "url": "https://www.waterloo.ca/media/3o0pxs5e/macgregor-albert-heritage-district-plan.pdf#page=79",
+      "dimensions": [
+        1.0244,
+        2.056,
+        0.17
+      ]
+    }
+  ],
+  "inputs": [
+    {
+      "path": "../stock.py",
+      "sha256": "872c2a7dd01edd7556c104237533e2809c7cd10a857353817146be806faa9914"
+    }
+  ],
+  "variants": [
+    {
+      "id": "stock",
+      "outputs": [
+        "stock-l0.glb",
+        "stock-l1.glb",
+        "stock-l2.glb"
+      ],
+      "tint": {}
+    }
+  ],
+  "parts": [
+    {
+      "id": "jamb",
+      "slots": [
+        "trim"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "jamb",
+          "type": "box",
+          "center": [
+            0,
+            1.022,
+            0
+          ],
+          "size": [
+            0.045,
+            2.044,
+            0.14
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "bead-in",
+          "type": "box",
+          "center": [
+            0,
+            1.022,
+            -0.0775
+          ],
+          "size": [
+            0.059,
+            2.044,
+            0.015
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "bead-out",
+          "type": "box",
+          "center": [
+            0,
+            1.022,
+            0.0775
+          ],
+          "size": [
+            0.059,
+            2.044,
+            0.015
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "jamb",
+      "replacement": null
+    },
+    {
+      "id": "head",
+      "slots": [
+        "trim"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "lintel",
+          "type": "box",
+          "center": [
+            0,
+            0.0225,
+            0
+          ],
+          "size": [
+            1.0104,
+            0.045,
+            0.14
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "bead-in",
+          "type": "box",
+          "center": [
+            0,
+            0.0225,
+            -0.0775
+          ],
+          "size": [
+            1.0244,
+            0.045,
+            0.015
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "bead-out",
+          "type": "box",
+          "center": [
+            0,
+            0.0225,
+            0.0775
+          ],
+          "size": [
+            1.0244,
+            0.045,
+            0.015
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "head",
+      "replacement": null
+    },
+    {
+      "id": "sill",
+      "slots": [
+        "nickel"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "bead-sill",
+          "type": "box",
+          "center": [
+            0,
+            -0.006,
+            0
+          ],
+          "size": [
+            0.9204,
+            0.012,
+            0.16
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "sill",
+      "replacement": null
+    },
+    {
+      "id": "weather",
+      "slots": [
+        "seal"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "stop",
+          "type": "box",
+          "center": [
+            0,
+            1.022,
+            0
+          ],
+          "size": [
+            0.012,
+            2.044,
+            0.008
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "weather",
+      "replacement": null
+    },
+    {
+      "id": "strike",
+      "slots": [
+        "nickel"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "keeper",
+          "type": "box",
+          "center": [
+            0,
+            0.99,
+            0
+          ],
+          "size": [
+            0.002,
+            0.066,
+            0.038
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "receiver",
+          "type": "box",
+          "center": [
+            0,
+            1.14,
+            0
+          ],
+          "size": [
+            0.002,
+            0.048,
+            0.038
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "strike",
+      "replacement": null
+    },
+    {
+      "id": "closer",
+      "slots": [
+        "nickel"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "piston",
+          "type": "box",
+          "center": [
+            0,
+            2.01,
+            0
+          ],
+          "size": [
+            0.36,
+            0.028,
+            0.028
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "closer",
+      "replacement": null
+    }
+  ],
+  "sockets": [],
+  "slots": [
+    {
+      "id": "trim",
+      "hex": "e6ddc6"
+    },
+    {
+      "id": "nickel",
+      "hex": "b6bbbf"
+    },
+    {
+      "id": "seal",
+      "hex": "202024"
+    }
+  ],
+  "joints": [],
+  "clips": [],
+  "levels": [
+    {
+      "bounds": [
+        1.0244,
+        2.056,
+        0.17
+      ],
+      "maxInstances": 16,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        1.0244,
+        2.056,
+        0.17
+      ],
+      "maxInstances": 64,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        1.0244,
+        2.056,
+        0.17
+      ],
+      "maxInstances": 320,
+      "eligible": false
+    }
+  ],
+  "guides": {
+    "version": 1,
+    "probe": 0.001,
+    "axis": [
+      0,
+      1,
+      0
+    ],
+    "swing": {
+      "entry": 1.531,
+      "storm": -1.531,
+      "french": 1.554
+    },
+    "travel": {
+      "patio": 0.84
+    }
+  }
+}

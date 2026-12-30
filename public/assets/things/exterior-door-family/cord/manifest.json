@@ -1,0 +1,328 @@
+{
+  "version": 1,
+  "item": "exterior-door-family",
+  "model": "cord",
+  "budget": "body",
+  "reference": "bay",
+  "origin": "threshold",
+  "seed": 12345,
+  "sources": [
+    {
+      "date": "2026-12-20",
+      "url": "https://www.garaga.com/ca/information/steps-change-door/step-3-installation",
+      "dimensions": [
+        0.105,
+        1.014,
+        0.028
+      ]
+    }
+  ],
+  "inputs": [
+    {
+      "path": "../commercial.py",
+      "sha256": "ae3c87f3a95440fa85534870731c16afcc79d0cd72d8ef5740e3e95e894d2485"
+    }
+  ],
+  "variants": [
+    {
+      "id": "stock",
+      "outputs": [
+        "stock-l0.glb",
+        "stock-l1.glb",
+        "stock-l2.glb"
+      ],
+      "tint": {}
+    }
+  ],
+  "parts": [
+    {
+      "id": "string",
+      "slots": [
+        "seal"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "line",
+          "type": "box",
+          "center": [
+            0,
+            0.5,
+            0
+          ],
+          "size": [
+            0.006,
+            1,
+            0.006
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "string",
+      "replacement": null
+    },
+    {
+      "id": "handle",
+      "slots": [
+        "red"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "axle-grip",
+          "type": "box",
+          "center": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.105,
+            0.028,
+            0.028
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "handle",
+      "replacement": null
+    }
+  ],
+  "sockets": [
+    {
+      "id": "lower-in",
+      "part": "handle",
+      "center": [
+        0,
+        0,
+        -0.015
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ],
+  "slots": [
+    {
+      "id": "seal",
+      "hex": "202024"
+    },
+    {
+      "id": "red",
+      "hex": "a94630"
+    }
+  ],
+  "joints": [],
+  "clips": [],
+  "levels": [
+    {
+      "bounds": [
+        0.105,
+        1.014,
+        0.028
+      ],
+      "maxInstances": 16,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        0.105,
+        1.014,
+        0.028
+      ],
+      "maxInstances": 64,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        0.105,
+        1.014,
+        0.028
+      ],
+      "maxInstances": 320,
+      "eligible": false
+    }
+  ],
+  "guides": {
+    "version": 1,
+    "probe": 0.001,
+    "axis": [
+      0,
+      1,
+      0
+    ],
+    "swing": {
+      "entry": 1.531,
+      "storm": -1.531,
+      "french": 1.554
+    },
+    "travel": {
+      "patio": 0.84
+    }
+  },
+  "files": {
+    "stock-l0.glb": {
+      "sha256": "9a4d1d5155cadda825ab1973a32a4fabf61fd21107b73bae1ab8e0f19856d47a",
+      "canonical": "1e36d4e0ec50b58b942dfd644456113689bc51ec9b63b1f07be0df34d9e91e05",
+      "bytes": 4724,
+      "textureBytes": 0,
+      "dimensions": [
+        0.10499999672174454,
+        1.0139799732714891,
+        0.02800000086426735
+      ],
+      "contacts": [],
+      "parts": {
+        "string": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "seal",
+              "first": 0,
+              "count": 36
+            }
+          ]
+        },
+        "handle": {
+          "triangles": 44,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "red",
+              "first": 0,
+              "count": 132
+            }
+          ]
+        }
+      },
+      "triangles": 56,
+      "colourDraws": 2
+    },
+    "stock-l1.glb": {
+      "sha256": "8a01ac00c3d7f99956377695cddba78a90103e4411b3afebfece8b3bcacfb144",
+      "canonical": "6d02110132d4225a125fc610a539a5ce89619ae4f673e5931f2b0726dec8d3c0",
+      "bytes": 4052,
+      "textureBytes": 0,
+      "dimensions": [
+        0.10499999672174454,
+        1.0139799732714891,
+        0.02800000086426735
+      ],
+      "contacts": [],
+      "parts": {
+        "string": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "seal",
+              "first": 0,
+              "count": 36
+            }
+          ]
+        },
+        "handle": {
+          "triangles": 28,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "red",
+              "first": 0,
+              "count": 84
+            }
+          ]
+        }
+      },
+      "triangles": 40,
+      "colourDraws": 2
+    },
+    "stock-l2.glb": {
+      "sha256": "c6fe6183162ec68ba2fa111d403f479e2419c61fc252eb8c94aabeda83b9e854",
+      "canonical": "e6762a66e0c45bc43e465bace4b8fec7a620eb529aeb4211622e2b730f83773c",
+      "bytes": 3376,
+      "textureBytes": 0,
+      "dimensions": [
+        0.10499999672174454,
+        1.0139799732714891,
+        0.02800000086426735
+      ],
+      "contacts": [],
+      "parts": {
+        "string": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "seal",
+              "first": 0,
+              "count": 36
+            }
+          ]
+        },
+        "handle": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "red",
+              "first": 0,
+              "count": 36
+            }
+          ]
+        }
+      },
+      "triangles": 24,
+      "colourDraws": 2
+    }
+  },
+  "peak": {
+    "stock": {
+      "triangles": 11136,
+      "colourDraws": 800,
+      "shadowDraws": 800,
+      "uniqueTextureBytes": 0,
+      "coldTextureBytes": 0
+    }
+  }
+}

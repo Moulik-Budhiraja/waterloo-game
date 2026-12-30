@@ -1,3 +1,4 @@
+import {ref,literal} from './things/localized-text-system/index.ts'
 import {half,pi} from './furniture.ts'
 import {clamp} from './geo.ts'
 import {PAINT,STEEL} from './mesh.ts'
@@ -77,7 +78,7 @@ export function numberLine(r:Room,x:number,z:number,run:number){
       // Allow the first plaque on that run to be read from its bottom tread.
       const viewFrom=j?Math.min(a,x+run-.097):a
       const [u,b]=r.world(viewFrom,Z-side*.53),[cx,cz]=r.world(a,Z-side*.04)
-      const read=r.activity.interact(u,r.y+y(viewFrom)-stripe,b,'Read '+symbol+' plaque',play=>play(480,.026,.09,0),1.156)
+      const read=r.activity.interact(u,r.y+y(viewFrom)-stripe,b,ref('math-constants.action.plaque',{symbol:literal(symbol)}),play=>play(480,.026,.09,0),1.156)
       read.inspect={x:cx,y:r.y+H,z:cz,yaw:r.yaw+face,width:.676,height:.408,seconds:9,dismiss:'Step away'}
     }
   }

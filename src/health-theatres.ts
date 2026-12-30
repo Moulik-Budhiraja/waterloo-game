@@ -1,3 +1,4 @@
+import {mounted} from './things/campus-building-registry/presentation.ts'
 import {half,pi,ink,ivory,silver} from './furniture.ts'
 import {local,segments,type Pt,type Ring} from './geo.ts'
 import {WHITEBOARD,CARPET,LIGHT,PAINT,PLASTER,STEEL,STONE,WOOD} from './mesh.ts'
@@ -23,7 +24,7 @@ export function auditorium(r:Room){
     r.marks.push([...p,...q,1.056])
   }
   const line=(z:number,x1:number,x2:number)=>barrier([x1,z],[x2,z])
-  const tag='EXP 1689 · Lecture theatre'
+  const tag=mounted('EXP','1689').text+' · Lecture theatre'
   r.zone(tag,n===1?8.92:12.35,20,n===1?17.6:24.5,20.154)
   for(const z of [15.528,24.434]){
     r.stairs.push({bottom:r.world(firstStep,z),top:r.world(rear,z),lower:1,width:1.264,y,rise,landing:0})

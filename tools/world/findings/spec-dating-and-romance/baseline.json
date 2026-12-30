@@ -1,0 +1,135 @@
+{
+  "year": 2026,
+  "month": 9,
+  "day": 17,
+  "minute": 1023,
+  "sky": "Clear",
+  "follow": {
+    "x": 461.62,
+    "y": 11.428750242150484,
+    "z": -688.55,
+    "yaw": -0.32,
+    "pitch": 0.17,
+    "wet": false,
+    "blocked": false,
+    "calls": 374,
+    "triangles": 1378988,
+    "textures": 105,
+    "eye": [
+      461.19505664759004,
+      13.73489118084829,
+      -685.9325212725295
+    ],
+    "fov": 55
+  },
+  "nora": [
+    462.8,
+    11.443250079613513,
+    -689.15
+  ],
+  "phase": "offered",
+  "offer": [
+    "hello",
+    "Say hello to Nora"
+  ],
+  "crowd": [
+    1116,
+    499,
+    498,
+    1119,
+    503,
+    1457,
+    1118
+  ],
+  "adults": 1959,
+  "singles": 855,
+  "people": 2493,
+  "households": 1000,
+  "shared": 93,
+  "shared3": 41,
+  "ties": {
+    "friend": 2,
+    "housemates": 172,
+    "partners": 552,
+    "parentOf": 1305
+  },
+  "wide": {
+    "x": 461.62,
+    "y": 11.428750242150484,
+    "z": -688.55,
+    "yaw": -0.32,
+    "pitch": 0.17,
+    "wet": false,
+    "blocked": false,
+    "calls": 412,
+    "triangles": 1432589,
+    "textures": 105,
+    "eye": [
+      459,
+      15.22875,
+      -685
+    ],
+    "fov": 72
+  },
+  "batches": [
+    [
+      4.900000095367432,
+      1000000
+    ],
+    [
+      4.200000286102295,
+      1000000
+    ],
+    [
+      4.799999713897705,
+      1000000
+    ],
+    [
+      3.200000286102295,
+      1000000
+    ],
+    [
+      3.6999998092651367,
+      1000000
+    ],
+    [
+      3.6999998092651367,
+      1000000
+    ]
+  ],
+  "resolution": 0.10000038146972656,
+  "detail": [
+    0,
+    0
+  ],
+  "bootShaders": 9,
+  "inputs": [
+    [
+      "offered",
+      1,
+      "p0003",
+      "NORA\n×\n\nHi, nice to see you.\n\nHow’s it going?\nGoodbye\nTrade numbers"
+    ],
+    [
+      "offered",
+      1,
+      "p0003",
+      "NORA\n×\n\nIvo missed our pickup. He’s still on a call and Maya’s at work. Could you bring these books to his porch up Lester?\n\nOffer to carry the box and trade numbers\nSay no"
+    ],
+    [
+      "agreed",
+      2,
+      "p0003",
+      "Nora×Ivo missed our pickup. He’s still on a call and Maya’s at work. Could you bring these books to his porch up Lester?Offer to carry the box and trade numbersSay no"
+    ]
+  ],
+  "home": "Waterloo\n17:03\n×\n$45\n\nAvailable for work in Waterloo\n100% · 4 bars · connected\n3.000 GB left · $35/month\nDue October 17, 2026 · $0.00 unpaid\n\nFind work\nWallet\nLocal listings\nMap\nWeather\nActivity\nArt club\nTimetable\nMessages\nContacts\nBusiness directory\nConnect power pack\nPhone bill",
+  "messages": "Waterloo\n17:03\n×\nMessages\n\nNo messages yet\n\nBack\nConversations",
+  "consumers": [
+    "social-dating-first-dates",
+    "quest-matchmaking",
+    "social-speed-dating",
+    "event-valentines-day",
+    "phone-dating-app"
+  ]
+}

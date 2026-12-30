@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {fixtureInstances} from './fixture-surfaces.ts'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {PAINT,PLASTER,STEEL} from './mesh.ts'
 import type {CampusProps} from './site.ts'
@@ -46,7 +47,7 @@ export function standLamp(site:CampusProps,x:number,y:number,z:number,yaw:number
   site.physics.outdoor.circle(x,z,f.foot,y-.25,.51,false)
   site.physics.outdoor.circle(x,z,.066,y,f.top)
   for(const u of f.heads)
-    site.gfx.air?.add(x+u*Math.cos(yaw),y+f.lens,z-u*Math.sin(yaw),f.reach,f.strength,true)
+    site.gfx.air?.add(x+u*Math.cos(yaw),y+f.lens,z-u*Math.sin(yaw),f.reach,f.strength,true,f.lens)
 }
 
 const finish:Record<string,number>={'Powder coat':STEEL,'Cast concrete':PLASTER,'Painted metal':PAINT,Lens:175,Reflector:177}
@@ -83,7 +84,7 @@ export async function installLamps(scene:T.Scene,material:T.Material,lamps:Lamp[
     return [false,true].map(distant=>{
       const model=asset.scene.getObjectByName(kind+(distant?'_far':''))
       if(!model)throw Error('Missing campus lamp '+kind)
-      const mesh=new T.InstancedMesh(lampGeometry(model),material,group.length)
+      const mesh=fixtureInstances(lampGeometry(model),material,group.length)
       mesh.name='Campus lamp '+kind+(distant?' far':'')
       mesh.castShadow=mesh.receiveShadow=true
       mesh.visible=false

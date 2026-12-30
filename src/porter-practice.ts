@@ -1,3 +1,4 @@
+import {fixed,english} from './things/localized-text-system/screen.ts'
 import {Group,Mesh,SkinnedMesh,type Object3D} from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {Person} from './people.ts'
@@ -88,10 +89,14 @@ export function practiceTable(models:Object3D[],p:Walker,minute:()=>number,
     session?.tick(p.elapsed,table.visible)
   }
   function label(selected?:number){
+    const field=promptText(selected)
+    return field&&english(field)
+  }
+  function promptText(selected?:number){
     const i=contact(selected)
     if(i<0)return
-    if(session)return i===0?'Ask about the slope':'Suggest office hours'
-    return asked===i?'Offer a practice question':'Talk to student'
+    if(session)return i===0?fixed('interaction.practice.slope'):fixed('interaction.practice.hours')
+    return asked===i?fixed('interaction.practice.question'):fixed('interaction.practice.talk')
   }
   function act(selected?:number){
     const i=contact(selected)
@@ -126,5 +131,5 @@ export function practiceTable(models:Object3D[],p:Walker,minute:()=>number,
     }
     return true
   }
-  return {update,label,act,contacts}
+  return {update,label,promptText,act,contacts}
 }

@@ -9,6 +9,9 @@ const paint=0xe3e0d9,silver=0xa4a5a7,cap=0x4e5154
 const origin=east(...deskOrigin),a=expansionAngle+deskAngle
 export const athletics=(x:number,distance:number)=>local(...origin,a,x,-distance)
 
+// Vertex ranges for the existing light faces, in room batch order.
+export const pacLamps=new WeakMap<Room,[number,number][]>()
+
 // The high desk and the entrance gates share one raised landing. A run of
 // stainless steel rails separates it from the longer approach beside it.
 export function athleticDesk(r:Room){
@@ -73,11 +76,15 @@ export function athleticDesk(r:Room){
     r.label('WatCard',-1.532,2.31,-2.515,.429,.159,0,0x232323,0xf6d378)
     for(let i=0;i<5;i++)m.box(-1.534,2.142-i*.074,-2.515,.341-.035*(i%2),.026,.009,ivory)
     })
+    const lights:[number,number][]=[]
+    pacLamps.set(r,lights)
     for(let j=0;j<=2;j++){
       const u=-3.707+1.349*j
       m.box(u,deskRise+.49,-5.842,.177,.981,1.036,0x383e40,STEEL)
       m.box(u,deskRise+.953,-5.842,.183,.177,1.053,0x25282a)
+      const first=m.kinds.length
       m.box(u,deskRise+1.047,-5.429,.109,.041,.073,0x73d0ab,LIGHT)
+      lights.push([first,m.kinds.length])
       r.block(...athletics(u,5.842),.18,1.067,a,pacLanding+deskRise+1.072,false)
     }
   })

@@ -163,11 +163,19 @@ export function pack(root,reverse=false){
       if(layer==='blocks'&&!v.city?.form&&v.city?.roof==null&&v.h>=10)draws++
     }
   }
-  const chart=json({...network,draws,treeCount:trees.length})
+  // Startup always composes this fixed 8 by 8 map view. Do that once here
+  // instead of fetching a directory and a payload for each overlapping sheet.
+  // Keep the original sheets for individual views and older clients.
+  const rows={blocks:[],streets:[],areas:[],parking:[]},fixed=new Map()
   for(const view of overview){
     const sheet=sheets.get(view.key)
     view.map=json(sheet.map);view.air=json(sheet.air)
+    for(const [layer,i,v,pinned] of sheet.map){
+      rows[layer][i]=v
+      if(pinned)fixed.set(v.id,i)
+    }
   }
+  const chart=json({...network,draws,treeCount:trees.length,mapView:{rows,fixed:[...fixed]}})
   const queries=put('bin',recorded.buf)
   const owners=put('json',Buffer.from(JSON.stringify(unplaced)))
   const cast=put('json',Buffer.from(JSON.stringify({...castFor(p),

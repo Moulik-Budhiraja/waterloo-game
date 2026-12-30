@@ -1,3 +1,11 @@
+import {rigidContents} from './things/level-of-detail/occlusion.ts'
+import {Display} from './things/storefront-kit/coverage.ts'
+import * as storefront from './things/storefront-kit/index.ts'
+import {transfer} from './things/door-handling/mounts.ts'
+import {buildings} from './things/night-light-rendering/anchors.ts'
+import {receiver} from './things/night-light-rendering/material.ts'
+import {sampleSky} from './things/sky-and-atmosphere/shader.ts'
+import {layoutLabel} from './things/campus-building-registry/presentation.ts'
 import {graduateSteps} from './graduate-steps.ts'
 import {isCage} from './bike-cage.ts'
 import {surrounded} from './door-surround.ts'
@@ -206,11 +214,11 @@ function portal(m:Batch,signs:Signs,l:Layout,e:Edge,door:Entrance,panels:Panel[]
   const telescoping=b.ref==='AL'&&door.edge===4
   // Generic Physics leaves extend 13 mm below their origin.
   const lift=telescoping?.031:b.ref==='GH'?.044:flush?lobbyRise+.001+.013+.005:0
-  panels.push({telescoping,graduate:b.ref==='GH',center:[dx,dz],y:y+lift,yaw:door.yaw,width:w,open:0,height:h-lift-(telescoping?.037:0),single:w<1.5,timber,arts:b.ref==='ECH',
+  panels.push({storefront:storefront.fits(l)&&e===l.edges[0]||b.id===39606058&&Math.abs(w-.944)<.001,telescoping,graduate:b.ref==='GH',center:[dx,dz],y:y+lift,yaw:door.yaw,width:w,open:0,height:h-lift-(telescoping?.037:0),single:w<1.5,timber,arts:b.ref==='ECH',
     sliding:wmrcPublic(b)||w>3.15, leftSwingWidth:clinicPublic(b)?.798:undefined,rightHinge:b.id===39606058,notice:shopNotices(l,e),
     light:health||m3Place(b)||optometry(b)||b.ref==='PI'||galleryPublic(b)||wmrcPublic(b)||revPublic(b)||b.ref==='AL'||b.ref==='LIB'||b.ref==='ML'||b.ref==='PAS'||environment(b)||!!eastSection(b)})
   // The modelled portal brings its own jambs and head.
-  const fitted=surrounded(b.ref,l.edges.indexOf(e))
+  const fitted=storefront.fits(l)&&e===l.edges[0]||surrounded(b.ref,l.edges.indexOf(e))
   if(!fitted)for(const j of [-1,1]){
     m.box(x+j*(w/2+.052),h*.5,.014,.12,h,.24,trim)
     if(!timber)m.box(x+j*(w/2+.055),Math.min(1.32,h*.5),.15,.035,Math.min(2.46,h-.156),.025,aluminum)
@@ -232,7 +240,8 @@ function portal(m:Batch,signs:Signs,l:Layout,e:Edge,door:Entrance,panels:Panel[]
   m.box(x,flush?lobbyRise-.0315:.027,.035,w+.12,.065,.4,0x858583,STEEL)
   if(ecThree(b)||clinicPublic(b)||b.shop||b.ref==='ECH'||b.ref==='EC5'||m3Place(b)||optometry(b)||b.ref==='PI'||galleryPublic(b)||wmrcPublic(b)||revPublic(b)||b.id===mkvCentre||eastSection(b)||westPlace(b.id)||clubPlace(b.id)||b.ref==='FH'||b.ref==='CIF'||slcPublic(b.ref)||dcPlace(b.ref)||b.ref==='MC'||healthPlace(b.ref)||b.ref==='QNC'||b.ref==='AL'||b.ref==='RCH'||b.ref==='LIB'||b.ref==='ML'||b.ref==='PAS'||environment(b))return
   if(b.ref==='PSE'||b.ref==='E5')return engEntry(m,l,e,signs)
-  const text=b.ref?b.ref+'   '+(b.name||''):b.name||'University of Waterloo'
+  const face=layoutLabel(b.ref)
+  const text=b.ref?(face?.code??b.ref)+'   '+(face?.short??b.name??''):b.name||'University of Waterloo'
   const width=Math.min(5.9,Math.max(2.65,e.length-.32))
   m.box(x,h+.46,.105,width,.645,.28,0x1f2625)
   signs.sign(m,text,x,h+.46,.265,width-.08,.595,0,0x171e20,0xfffaf0,'uw')
@@ -402,8 +411,8 @@ function roof(m:Batch,l:Layout,near:boolean){
 // Stack two quarter-width panels behind each sidelight, clear of its
 // 119 mm skirting. Both the static and moving frames start at rail bottom.
 // A 24 mm overlap closes the sightline between the offset stiles.
-const northLeafWidth=(width:number)=>width/4+.012
-function northTrack(width:number,i:number,open:number):Pt{
+export const northLeafWidth=(width:number)=>width/4+.012
+export function northTrack(width:number,i:number,open:number):Pt{
   const half=northLeafWidth(width)/2,outer=i>=2
   const closed=outer?width/2-half:half,parked=width/2+half+.012
   return [(i%2?1:-1)*(closed+(parked-closed)*open),outer?-.136:-.170]
@@ -414,10 +423,10 @@ function northFrame(m:Batch,w:number,h:number){
   for(const [y,height] of [[.132,.264],[1.012,.143],[2.465,.101],[h-.037,.074]])
     m.box(0,y,0,w-.112,height,.026,frame,STEEL)
 }
-type Panel={telescoping?:boolean,graduate?:boolean,sliding?:boolean,arts?:boolean,center:Pt,y:number,yaw:number,width:number,open:number,height:number,single:boolean,light?:boolean,timber?:boolean,
+export type Panel={storefront?:boolean,telescoping?:boolean,graduate?:boolean,sliding?:boolean,arts?:boolean,center:Pt,y:number,yaw:number,width:number,open:number,height:number,single:boolean,light?:boolean,timber?:boolean,
   leftSwingWidth?:number,rightHinge?:boolean,notice?:(m:Batch,signs:Signs,scale?:number)=>void,parts?:T.Group[]}
 export type Model={group:T.Group,panels:Panel[],near:boolean,bank?:T.Group,recess?:T.Mesh}
-import {Envelope,exterior,type Pane} from './things/audio-system/panes.ts'
+import {Envelope,exterior,type Drawn} from './things/audio-system/panes.ts'
 // Draw the same indices twice in the usual transparent order. Each side
 // keeps its own shader instead of changing one material twice per window.
 function windowMesh(windows:Batch,glazing:Architecture['glazing']){
@@ -429,44 +438,30 @@ function windowMesh(windows:Batch,glazing:Architecture['glazing']){
   return mesh
 }
 
-function* eastModel(l:Layout,near:boolean,{plan,gfx,glazing}:Architecture):Generator<void,Model>{
-  const group=new T.Group(),panels:Panel[]=[],panes:Pane[]=[]
-  exterior.set(group,panes)
-  const b=l.b,m=new Envelope(panes),windows=new Envelope(panes,true)
-  const compose=eastSection(b)===museum?museumSkin:eastSection(b)===physics?physicsSkin:sciencesSkin
-  if(scienceSection(b))scienceSkin(m,windows,l,plan,near,gfx.poster)
-  else if(b.ref==='E3')engineeringThreeSkin(m,windows,l,plan,near)
-  else if(b.ref==='CIM')cimSkin(m,windows,l,near)
-  else if(b.ref==='E2')yield* engineeringTwoSteps(m,windows,l,plan,near)
-  else if(b.ref==='CPH'||b.ref==='DWE')engineeringSouthSkin(m,windows,l,plan,near)
-  else compose(m,windows,l,plan,near)
-  for(const e of l.edges)if(e.door)m.frame(e.x,b.base+(e.door.rise||0),e.z,e.yaw,()=>portal(m,gfx.poster,l,e,e.door!,panels))
-  for(const d of l.outlets||[]){
-    if(d.label==='ROOF GARDEN')continue
-    const e=l.edges[d.edge]
-    m.frame(e.x,d.y,e.z,e.yaw,()=>portal(m,gfx.poster,l,e,d,panels))
-  }
-  group.add(m.mesh(gfx.walls))
-  if(windows.indices.length)group.add(windowMesh(windows,glazing))
-  return {group,panels,near}
-}
-
 export class Architecture {
   plan:Plan;gfx:Graphics
   skyline:CitySkyline
   group=new T.Group()
   live=new Map<Layout,Model>()
-  private prepared=new Map<Layout,Model>()
+  private preparedModels=new Map<Layout,Model>()
   private staging?:{l:Layout,steps:Generator<void,Model>}
   glazing:[T.MeshPhongMaterial,T.MeshPhongMaterial]
-  // Door panes are single sheets. Both faces can be drawn in the same pass.
+  operate?:(l:Layout,item:Model,d:Panel,forced?:boolean)=>boolean
+  telescope?:(d:Panel)=>boolean
+  displayGlass=storefront.glass().material
+  shopGlass=storefront.glass()
+  coatShopGlass:ReturnType<typeof storefront.weather>
+  // Each leaf has one flat pane. Only one side can face the camera.
   doorGlass=new T.MeshPhongMaterial({color:0x658b99,transparent:true,opacity:.34,side:T.DoubleSide,depthWrite:false,forceSinglePass:true})
   constructor(plan:Plan,gfx:Graphics,mobile=false){
     this.plan=plan;this.gfx=gfx
     this.skyline=new CitySkyline(plan,gfx,this.group)
     const front=new T.MeshPhongMaterial({color:0x7395a1,transparent:true,opacity:.23,shininess:95,specular:0xc1d3d4,depthWrite:false})
     front.onBeforeCompile=s=>{
-      s.uniforms.skyTex={value:gfx.textures.sky}
+      s.uniforms.skyTex=gfx.air.reflectionMap
+      s.uniforms.physicalSky=gfx.air.physicalSky
+      s.uniforms.airFold=gfx.air.airFold
+      s.uniforms.airBasis=gfx.air.airBasis
       s.uniforms.night=gfx.air.twilight
       s.uniforms.cloud=gfx.air.cloudiness
       s.uniforms.haze=gfx.air.lowSky
@@ -476,14 +471,14 @@ export class Architecture {
           glassNormal=mat3(modelMatrix)*normal;
           frameOrigin=vec2(dot(glassPoint.xz,normalize(vec2(glassNormal.z,-glassNormal.x)+.00001)),glassPoint.y)-uv;
           #include <project_vertex>`)
-      s.fragmentShader='varying vec3 glassPoint; varying vec3 glassNormal; varying float glassKind; varying vec2 frameOrigin; uniform float night,cloud; uniform vec3 haze; uniform sampler2D skyTex;\n'+s.fragmentShader
+      s.fragmentShader=sampleSky+'varying vec3 glassPoint; varying vec3 glassNormal; varying float glassKind; varying vec2 frameOrigin; uniform float night,cloud; uniform vec3 haze; uniform sampler2D skyTex;\n'+s.fragmentShader
         .replace('#include <opaque_fragment>',`
           if(abs(glassKind-44.)<.1||abs(glassKind-64.)<.1||abs(glassKind-165.)<1.1){
             bool atrium=glassKind>60.;
             vec3 d=normalize(glassPoint-cameraPosition),n=normalize(glassNormal);
             vec3 dir=reflect(d,n);
             vec2 uv=vec2(atan(dir.z,dir.x)*.15915494+.5,asin(clamp(dir.y,-1.,1.))*.31831+.5);
-            vec3 sky=mix(texture2D(skyTex,uv).rgb,haze,max(night,cloud*.85));
+            vec3 sky=physicalSky>.5?texture2D(skyTex,atmosphereUV(dir)).rgb:mix(texture2D(skyTex,uv).rgb,haze,max(night,cloud*.85));
             float fade=atrium?smoothstep(12.,${mobile?51:64}.,distance(glassPoint,cameraPosition)):smoothstep(6.,${mobile?25:34}.,distance(glassPoint,cameraPosition));
             float fr=pow(1.-abs(dot(d,n)),3.);
             vec3 reflection=mix(vec3(.071,.091,.099),sky*vec3(.446,.574,.635),smoothstep(-.22,.084,dir.y));
@@ -513,6 +508,16 @@ export class Architecture {
               diffuseColor.a=mix(tint+.067*fr,.984,fade);
             }
           }
+          #ifdef NIGHT_LIGHTS
+          if(all(greaterThanEqual(glassPoint.xz,nightArea.xy))&&all(lessThanEqual(glassPoint.xz,nightArea.zw))){
+            if(gl_FrontFacing){
+              vec4 light=nightLens(glassPoint,2,4.);
+              float coverage=smoothstep(16.,42.,distance(glassPoint,cameraPosition));
+              outgoingLight+=light.rgb*coverage;
+              diffuseColor.a=max(diffuseColor.a,light.a*coverage*.64);
+            }
+          }else
+          #endif
           if(gl_FrontFacing&&night>.001){
             float dist=distance(glassPoint,cameraPosition);
             vec3 window=floor(vec3(frameOrigin.x*.51,frameOrigin.y*.431,dot(glassPoint.xz,glassNormal.xz)*.192)+.217);
@@ -530,44 +535,83 @@ export class Architecture {
     back.onBeforeCompile=front.onBeforeCompile
     this.glazing=[back,front]
     gfx.finishes?.track(this.glazing,'pane')
+    gfx.finishes?.track(this.displayGlass,'pane')
+    gfx.finishes?.track(this.shopGlass.material,'pane')
+    // Display cases use the same finish as the shopfront, with a dry film.
+    storefront.weather(this.displayGlass)
+    this.coatShopGlass=storefront.weather(this.shopGlass.material,gfx.air?.wetness)
     gfx.finishes?.track(this.doorGlass,'door')
+    if(gfx.air)for(const side of this.glazing)receiver(gfx.air,side,'glazing')
   }
-  private obstruction=new WeakMap<T.BufferGeometry,CameraMesh>()
+  private obstruction=new WeakMap<T.BufferGeometry,CameraMesh>();
+  *cameraMeshes(l:Layout){
+    const item=this.live.get(l)
+    if(!item)return
+    for(const panel of item.group.children){
+      if(!(panel instanceof T.Mesh)||!panel.visible||!panel.geometry.index)continue
+      if(panel.material!==this.gfx.walls&&panel.material!==this.glazing&&panel.material!==this.displayGlass&&panel.material!==this.shopGlass.material)continue
+      const g=panel.geometry
+      let lens=this.obstruction.get(g)
+      if(!lens)this.obstruction.set(g,lens=new CameraMesh(g.getAttribute('position').array,g.index.array))
+      yield lens
+    }
+  }
   viewCast(l:Layout,x:number,y:number,z:number,u:number,v:number,w:number){
     const item=this.live.get(l)
     if(!item)return 1
     let t=1
-    for(const panel of item.group.children){
-      if(!(panel instanceof T.Mesh)||!panel.visible||!panel.geometry.index)continue
-      if(panel.material!==this.gfx.walls&&panel.material!==this.glazing)continue
-      const g=panel.geometry
-      let lens=this.obstruction.get(g)
-      if(!lens)this.obstruction.set(g,lens=new CameraMesh(g.getAttribute('position').array,g.index.array))
-      t=lens.cast(x,y,z,u,v,w,t)
-    }
+    for(const lens of this.cameraMeshes(l))t=lens.cast(x,y,z,u,v,w,t)
+    for(const d of item.panels)if(d.storefront)t=storefront.leafCast(d,x,y,z,u,v,w,t)
     return t
   }
   make(l:Layout,near:boolean):Model{
-    if(eastSection(l.b)){
-      const job=near&&this.staging?.l===l?this.staging:undefined
-      if(job)this.staging=undefined
-      return buildNow(job?.steps??eastModel(l,near,this))
-    }
+    const job=near&&this.staging?.l===l?this.staging:undefined
+    if(job)this.staging=undefined
+    return buildNow(job?.steps??this.model(l,near))
+  }
+  private *model(l:Layout,near:boolean):Generator<void,Model>{
     const group=new T.Group(),panels:Panel[]=[]
     if(terminal(l.b.id)||isCage(l.b))return {group,panels,near}
-    const panes:Pane[]=[]
+    const panes:Drawn[]=[]
     exterior.set(group,panes)
-    const b=l.b,m=new Envelope(panes),windows=new Envelope(panes,true),st=style(b)
+    const b=l.b,m=new Envelope(panes,false,true),windows=new Display(panes,true),st=style(b)
+    windows.glazing=true
     const H=storyHeight(b)
+    // Only the wall batch grows large. The mesh, panes and mounts own their
+    // finished data before we release its temporary vertex columns.
+    const finish=(glass?:T.Material|Architecture['glazing']):Model=>{
+      group.add(m.mesh(this.gfx.walls))
+      m.discardVertices()
+      if(glass&&windows.indices.length){
+        const panes=Array.isArray(glass)?windowMesh(windows,glass):windows.mesh(glass,false)
+        rigidContents(panes)
+        group.add(panes)
+      }
+      return {group,panels,near}
+    }
     if(b.ref==='CSB'){
       districtPlant(m,l,near)
-      group.add(m.mesh(this.gfx.walls))
-      return {group,panels,near}
+      return finish()
     }
     if(b.ref==='M4'){
       mathematics4(m,near)
-      group.add(m.mesh(this.gfx.walls))
-      return {group,panels,near}
+      return finish()
+    }
+    if(eastSection(b)){
+      const compose=eastSection(b)===museum?museumSkin:eastSection(b)===physics?physicsSkin:sciencesSkin
+      if(scienceSection(b))scienceSkin(m,windows,l,this.plan,near,this.gfx.poster)
+      else if(b.ref==='E3')engineeringThreeSkin(m,windows,l,this.plan,near)
+      else if(b.ref==='CIM')cimSkin(m,windows,l,near)
+      else if(b.ref==='E2')yield* engineeringTwoSteps(m,windows,l,this.plan,near)
+      else if(b.ref==='CPH'||b.ref==='DWE')engineeringSouthSkin(m,windows,l,this.plan,near)
+      else compose(m,windows,l,this.plan,near)
+      for(const e of l.edges)if(e.door)m.frame(e.x,b.base+(e.door.rise||0),e.z,e.yaw,()=>portal(m,this.gfx.poster,l,e,e.door!,panels))
+      for(const d of l.outlets||[]){
+        if(d.label==='ROOF GARDEN')continue
+        const e=l.edges[d.edge]
+        m.frame(e.x,d.y,e.z,e.yaw,()=>portal(m,this.gfx.poster,l,e,d,panels))
+      }
+      return finish(this.glazing)
     }
     if(engineeringMapped(l)||sixMapped(l)||b.ref==='ECH'||b.ref==='EC5'){
       if(b.ref==='EC5')enterpriseShell(m,l,near)
@@ -575,9 +619,7 @@ export class Architecture {
       else if(sixMapped(l))sixSkin(m,windows,l,this.plan,near)
       else engineeringSkin(m,windows,l,near)
       for(const e of l.edges)if(e.door)m.frame(e.x,b.base,e.z,e.yaw,()=>portal(m,this.gfx.poster,l,e,e.door!,panels))
-      group.add(m.mesh(this.gfx.walls))
-      if(windows.indices.length)group.add(windowMesh(windows,this.glazing))
-      return {group,panels,near}
+      return finish(this.glazing)
     }
     if(ecThree(b)||clinicPublic(b)||m3Place(b)||optometry(b)||b.ref==='PI'||galleryPublic(b)||wmrcPublic(b)||revPublic(b)||b.id===mkvCentre&&b.visit||westPlace(b.id)||clubPlace(b.id)||b.ref==='FH'||b.ref==='CIF'||slcPublic(b.ref)||dcPlace(b.ref)||b.ref==='MC'||healthPlace(b.ref)||b.ref==='QNC'||b.ref==='AL'||b.ref==='RCH'||b.ref==='LIB'||b.ref==='ML'||b.ref==='PAS'||environment(b)){
       const compose=ecThree(b)?ecThreeSkin:clinicPublic(b)?clinicSkin:m3Place(b)?mathThreeSkin:optometry(b)?optSkin:b.ref==='PI'?instituteSkin:galleryPublic(b)?gallerySkin:wmrcPublic(b)?wmrcSkin:revPublic(b)?revSkin:b.id===mkvCentre?mkvSkin:environment(b)?envSkin:b.ref==='ML'?languagesSkin:b.ref==='PAS'?psychologySkin:b.ref==='LIB'?porterSkin:westPlace(b.id)?westSkin:b.ref==='RCH'?couttsSkin:b.ref==='AL'?artsSkin:clubPlace(b.id)?clubSkin:healthPlace(b.ref)?healthSkin:b.ref==='QNC'?quantumSkin:b.ref==='MC'?mathSkin:dcPlace(b.ref)?davisSkin:slcPublic(b.ref)?unionSkin:b.ref==='FH'?fieldHouseFacade:iceFacade
@@ -588,26 +630,21 @@ export class Architecture {
         const e=l.edges[p.edge]
         m.frame(e.x,p.y,e.z,e.yaw,()=>portal(m,this.gfx.poster,l,e,p,panels))
       }
-      group.add(m.mesh(this.gfx.walls))
-      if(windows.indices.length)group.add(windowMesh(windows,this.glazing))
-      return {group,panels,near}
+      return finish(this.glazing)
     }
     if(b.id===craftsId){
+      windows.edge=l.doors[0]?.edge??-1
       craftsExterior(m,windows,l,this.gfx,near)
       for(const e of l.edges)if(e.door)m.frame(e.x,b.base,e.z,e.yaw,()=>portal(m,this.gfx.poster,l,e,e.door!,panels))
-      group.add(m.mesh(this.gfx.walls))
-      if(windows.indices.length)group.add(windowMesh(windows,this.glazing))
-      return {group,panels,near}
+      return finish(this.displayGlass)
     }
     if(parkSkin(m,windows,l,this.gfx,near)){
-      group.add(m.mesh(this.gfx.walls))
-      if(windows.indices.length)group.add(windowMesh(windows,this.glazing))
-      return {group,panels,near}
+      return finish(this.glazing)
     }
     if(b.city){
       citySkin(m,l,this.plan,this.gfx,near)
-      group.add(m.mesh(this.gfx.walls))
-      return {group,panels,near}
+      transfer(m,group)
+      return finish()
     }
 
     const hall=isHall(b)
@@ -646,7 +683,7 @@ export class Architecture {
           }
           return
         }
-        if(!near&&b.ref!=='LIB'&&!['E5','PSE','E6'].includes(b.ref||'')){
+        if(!near&&!(b.shop&&b.visit)&&b.ref!=='LIB'&&!['E5','PSE','E6'].includes(b.ref||'')){
           const base=b.lifted||0
           const top=low?H:b.h
           m.face(0,(top+base)/2,0,w,top-base,st.wall,w>2.25&&b.h>4?OFFICE:st.kind,0,[0,0,w,top-base],.6)
@@ -659,6 +696,7 @@ export class Architecture {
         if(b.shop){
           // Retail glazing uses the same local shopfront coordinates as
           // the facade. Batch transforms are independent for each material.
+          windows.edge=l.edges.indexOf(e)
           windows.frame(e.x,b.base,e.z,e.yaw,()=>{
             if(universityFront(m,windows,l,e,this.gfx.poster))return
             if(cornerShop(b.id)&&isCornerWindow(l,e))cornerFacade(m,windows,l,e,this.gfx.poster)
@@ -680,7 +718,7 @@ export class Architecture {
           }
         }
         if(e.door){
-          if(near)portal(m,this.gfx.poster,l,e,e.door,panels)
+          if(near||b.shop)portal(m,this.gfx.poster,l,e,e.door,panels)
           else m.face(-w/2+e.door.t,H/2,0,e.door.w,H,dark,GLASS)
         }
       })
@@ -699,14 +737,14 @@ export class Architecture {
     if(b.holes)for(const hole of b.holes)for(const [a,c,len,yaw] of segments(hole,true)){
       m.face((a[0]+c[0])/2,b.base+b.h/2,(a[1]+c[1])/2,len,b.h,st.wall,OFFICE,yaw+pi)
     }
-    group.add(m.mesh(this.gfx.walls))
-    if(windows.indices.length)group.add(windowMesh(windows,this.glazing))
-    if(!hall)return {group,panels,near}
+    const model=finish(windows.indices.length&&storefront.fits(l)?this.shopGlass.material:b.shop?this.displayGlass:this.glazing)
+    if(!hall)return model
     const open=new Batch(),shut=new Batch()
     hallBay(open,l,near);hallSide(shut,l,near)
     const recess=open.mesh(this.gfx.walls)
     group.add(recess,shut.mesh(this.gfx.walls))
-    return {group,panels,near,recess}
+    model.recess=recess
+    return model
   }
   // The walls around a low roof cut through the plan of the floors above it.
   // Hide them while the player stands on one of those floors.
@@ -717,8 +755,15 @@ export class Architecture {
   // through the unloaded lobby. Keep a single, inexpensive closed bank per
   // building and swap it atomically with the real doors and their glazing.
   private bank(item:Model){
-    const m=new Batch()
+    const m=new Batch(),group=new T.Group()
     for(const d of item.panels)m.frame(d.center[0],d.y,d.center[1],d.yaw,()=>{
+      if(d.storefront){
+        const leaf=storefront.leaf(this.gfx.walls,this.shopGlass.material,d.notice?()=>d.notice!(m,this.gfx.poster):undefined)
+        leaf.rotation.y=d.yaw
+        leaf.position.set(...m.world(0,0,.011))
+        group.add(leaf)
+        return
+      }
       if(d.telescoping){
         for(let i=0;i<4;i++){
           const [x,z]=northTrack(d.width,i,0),w=northLeafWidth(d.width),h=d.height
@@ -746,8 +791,7 @@ export class Architecture {
         d.notice?.(m,this.gfx.poster)
       }
     })
-    const group=new T.Group()
-    group.add(m.mesh(this.gfx.walls,false))
+    if(m.indices.length)group.add(m.mesh(this.gfx.walls,false))
     item.group.add(group)
     item.bank=group
     return group
@@ -756,9 +800,9 @@ export class Architecture {
     for(const [l,item] of this.live){
       if(!item.panels.length)continue
       const bank=item.bank??this.bank(item)
-      const animate=furnished?.(l)||item.panels.some(d=>
+      const near=furnished?.(l)||item.panels.some(d=>
         Math.abs(p.y-d.y)<3&&Math.hypot(p.x-d.center[0],p.z-d.center[1])<(furnished?7.5:18.4))
-      if(!animate){
+      if(!near&&!item.panels.some(d=>d.storefront&&d.open>0)){
         if(!bank.visible){
           bank.visible=true
           for(const d of item.panels)for(const part of d.parts??[])part.visible=false
@@ -769,69 +813,108 @@ export class Architecture {
         for(const d of item.panels)for(const part of d.parts??[])part.visible=true
         bank.visible=false
       }
-      for(const d of item.panels)this.moveDoor(d,item,p,dt,override?.(l))
+      for(const d of item.panels)this.moveDoor(d,item,p,dt,override?.(l),l)
+      // A departing shopper can finish the closing stroke in this frame.
+      if(!near&&item.panels.every(d=>d.open===0)){
+        bank.visible=true
+        for(const d of item.panels)for(const part of d.parts??[])part.visible=false
+      }
     }
   }
-  private moveDoor(d:Panel,item:Model,p:Walker,dt:number,forced?:boolean){
+  // The light map can need the closed leaves before anyone has seen
+  // this doorway. Keep them off the scene and out of door handling until
+  // the normal detail switch. Reuse the same meshes and their identities.
+  private prepared?:WeakMap<Panel,T.Group[]>
+  closedLeaves(d:Panel){
+    if(d.open!==0||d.parts)return
+    const cache=this.prepared??=new WeakMap<Panel,T.Group[]>()
+    let parts=cache.get(d)
+    if(!parts){
+      parts=this.makeLeaves(d)
+      this.positionLeaves(d,parts,Infinity)
+      cache.set(d,parts)
+    }
+    return parts
+  }
+  private makeLeaves(d:Panel){
+    const parts:T.Group[]=[]
+    for(let j=0;j<(d.telescoping?4:d.single?1:2);j++){
+      const half=d.leftSwingWidth?(j?d.width-d.leftSwingWidth:d.leftSwingWidth):d.width/(d.single?1:2),m=new Batch(),leaf=new T.Group(),frame=d.light?0xe4dfd4:dark
+      if(d.storefront){
+        const fitted=storefront.leaf(this.gfx.walls,this.shopGlass.material,d.notice?m=>d.notice!(m,this.gfx.poster):undefined)
+        fitted.rotation.y=d.yaw
+        parts.push(fitted)
+        continue
+      }
+      if(d.telescoping){
+        const w=northLeafWidth(d.width),h=d.height
+        northFrame(m,w,h)
+        const glass=new T.Mesh(new T.PlaneGeometry(w-.06,h-.08),this.doorGlass)
+        rigidContents(glass)
+        glass.position.y=h/2
+        leaf.add(m.mesh(this.gfx.walls),glass)
+        leaf.rotation.y=d.yaw
+        parts.push(leaf)
+        continue
+      }
+      if(d.timber||d.arts){
+        if(d.arts)artsLeaf(m,half,j===0?1:-1)
+        else visitorLeaf(m,half,j===0?1:-1)
+        leaf.add(m.mesh(this.gfx.walls))
+        leaf.rotation.y=d.yaw
+        parts.push(leaf)
+        continue
+      }
+      if(d.graduate){
+        m.box(0,.526,0,half-.03,1.032,.084,0x44332d,WOOD)
+        for(const side of [-1,1]){
+          m.box(0,.53,.045*side,half-.22,.76,.021,0x59443a,WOOD)
+          m.box(0,2.44,.045*side,half-.03,.49,.021,0x44332d,WOOD)
+        }
+      }
+      if(d.light){
+        m.box(0,1.341,0,.087,2.69,.095,frame,STEEL)
+        m.box(0,1.037,0,half,.143,.068,frame,STEEL)
+        m.box(0,2.49,0,half,.101,.082,frame,STEEL)
+        m.box(0,.144,0,half,.263,.069,frame,STEEL)
+        m.post((j===0?1:-1)*.129,.916,-.071,.51,.022,aluminum,8,.023,STEEL)
+      }
+      for(let k of [-1,1]){
+        m.box(k*(half/2-.026),1.345,0,.057,2.69,.075,frame)
+        m.box(0,1.34+k*1.316,0,half,.074,.081,frame)
+        m.box(0,1.03,k*.041,half,.062,.021,0xb2b9b5)
+      }
+      const dir=j===0&&!d.rightHinge?1:-1
+      d.notice?.(m,this.gfx.poster,2.74/d.height)
+      if(d.leftSwingWidth&&j===0)this.gfx.poster.sign(m,'Unit C',0,2.246,.062,.59,.191,0,0x394140,0xffffff)
+      m.post((half/2-.125)*dir,.82,.071,.63,.023,aluminum,8,.023,STEEL)
+      m.box(0,.136,0,half,.183,.062,d.light?frame:0x424949)
+      const glass=new T.Mesh(new T.PlaneGeometry(half,2.62),this.doorGlass)
+      rigidContents(glass)
+      glass.position.y=1.34
+      leaf.add(m.mesh(this.gfx.walls),glass);leaf.rotation.y=d.yaw;leaf.scale.y=d.height/2.74
+      parts.push(leaf)
+    }
+    return parts
+  }
+  private moveDoor(d:Panel,item:Model,p:Walker,dt:number,forced?:boolean,layout?:Layout){
     const dist=Math.abs(d.y-p.y)<2.321?Math.hypot(p.x-d.center[0],p.z-d.center[1]):Infinity
     const fresh=!d.parts
     if(!d.parts){
-      d.parts=[]
-      for(let j=0;j<(d.telescoping?4:d.single?1:2);j++){
-        const half=d.leftSwingWidth?(j?d.width-d.leftSwingWidth:d.leftSwingWidth):d.width/(d.single?1:2),m=new Batch(),leaf=new T.Group(),frame=d.light?0xe4dfd4:dark
-        if(d.telescoping){
-          const w=northLeafWidth(d.width),h=d.height
-          northFrame(m,w,h)
-          const glass=new T.Mesh(new T.PlaneGeometry(w-.06,h-.08),this.doorGlass)
-          glass.position.y=h/2
-          leaf.add(m.mesh(this.gfx.walls),glass)
-          leaf.rotation.y=d.yaw
-          item.group.add(leaf);d.parts.push(leaf)
-          continue
-        }
-        if(d.timber||d.arts){
-          if(d.arts)artsLeaf(m,half,j===0?1:-1)
-          else visitorLeaf(m,half,j===0?1:-1)
-          leaf.add(m.mesh(this.gfx.walls))
-          leaf.rotation.y=d.yaw
-          item.group.add(leaf);d.parts.push(leaf)
-          continue
-        }
-        if(d.graduate){
-          m.box(0,.526,0,half-.03,1.032,.084,0x44332d,WOOD)
-          for(const side of [-1,1]){
-            m.box(0,.53,.045*side,half-.22,.76,.021,0x59443a,WOOD)
-            m.box(0,2.44,.045*side,half-.03,.49,.021,0x44332d,WOOD)
-          }
-        }
-        if(d.light){
-          m.box(0,1.341,0,.087,2.69,.095,frame,STEEL)
-          m.box(0,1.037,0,half,.143,.068,frame,STEEL)
-          m.box(0,2.49,0,half,.101,.082,frame,STEEL)
-          m.box(0,.144,0,half,.263,.069,frame,STEEL)
-          m.post((j===0?1:-1)*.129,.916,-.071,.51,.022,aluminum,8,.023,STEEL)
-        }
-        for(let k of [-1,1]){
-          m.box(k*(half/2-.026),1.345,0,.057,2.69,.075,frame)
-          m.box(0,1.34+k*1.316,0,half,.074,.081,frame)
-          m.box(0,1.03,k*.041,half,.062,.021,0xb2b9b5)
-        }
-        const dir=j===0&&!d.rightHinge?1:-1
-        d.notice?.(m,this.gfx.poster,2.74/d.height)
-        if(d.leftSwingWidth&&j===0)this.gfx.poster.sign(m,'Unit C',0,2.246,.062,.59,.191,0,0x394140,0xffffff)
-        m.post((half/2-.125)*dir,.82,.071,.63,.023,aluminum,8,.023,STEEL)
-        m.box(0,.136,0,half,.183,.062,d.light?frame:0x424949)
-        const glass=new T.Mesh(new T.PlaneGeometry(half,2.62),this.doorGlass)
-        glass.position.y=1.34
-        leaf.add(m.mesh(this.gfx.walls),glass);leaf.rotation.y=d.yaw;leaf.scale.y=d.height/2.74
-        item.group.add(leaf);d.parts.push(leaf)
-      }
+      d.parts=this.prepared?.get(d)??this.makeLeaves(d)
+      this.prepared?.delete(d)
+      item.group.add(...d.parts)
     }
+    if(d.telescoping&&forced===undefined&&this.telescope?.(d))return
+    if(!d.telescoping&&layout&&this.operate?.(layout,item,d,forced))return
     const step=dt*3.9,old=d.open
     d.open=clamp(d.open+((forced??dist<3.65)?step:-step),0,1)
     if(!fresh&&old===0&&d.open===0)return
+    this.positionLeaves(d,d.parts,dist)
+  }
+  private positionLeaves(d:Panel,parts:T.Group[],dist:number){
     if(d.telescoping){
-      for(const [i,part] of d.parts.entries()){
+      for(const [i,part] of parts.entries()){
         const [x,z]=local(...d.center,d.yaw,...northTrack(d.width,i,d.open))
         part.position.set(x,d.y,z)
       }
@@ -841,7 +924,7 @@ export class Architecture {
       const side=d.rightHinge?-1:1
       const swing=-d.open*1.531*side
       const [x,z]=local(...d.center,d.yaw,(Math.cos(swing)-1)*d.width*.5*side,-Math.sin(swing)*d.width*.5*side+.011)
-      d.parts[0].rotation.y=d.yaw+swing;d.parts[0].position.set(x,d.y,z)
+      parts[0].rotation.y=d.yaw+swing;parts[0].position.set(x,d.y,z)
       return
     }
     for(let i=0;i<2;i++){
@@ -852,12 +935,12 @@ export class Architecture {
         const side=i?1:-1,swing=d.open*1.554*wide
         const width=d.leftSwingWidth?(i?d.width-d.leftSwingWidth:d.leftSwingWidth):d.width*.5
         const [x,z]=local(...d.center,d.yaw,side*(d.width-width*Math.cos(swing))*.5,.5*width*Math.sin(swing)+.012)
-        d.parts[i].rotation.y=d.yaw+side*swing
-        d.parts[i].position.set(x,d.y,z)
+        parts[i].rotation.y=d.yaw+side*swing
+        parts[i].position.set(x,d.y,z)
         continue
       }
       const [x,z]=local(...d.center,d.yaw,(i?1:-1)*(.25+d.open*.51)*d.width,.024)
-      d.parts[i].position.set(x,d.y,z)
+      parts[i].position.set(x,d.y,z)
     }
   }
   detailAt?:(x:number,z:number)=>boolean
@@ -874,7 +957,7 @@ export class Architecture {
       if(!obj||near!==obj.near)queue.push([l,r,near])
       if(!near&&r<137){
         if(force&&l.b.ref)ahead.push([l,r])
-        if(!force&&l.b.ref==='E2'&&eastSection(l.b)&&!this.prepared.has(l))prepare=l
+        if(!force&&l.b.ref==='E2'&&eastSection(l.b)&&!this.preparedModels.has(l))prepare=l
       }
     }
     queue.sort((a,b)=>a[1]-b[1])
@@ -882,9 +965,10 @@ export class Architecture {
     for(const [l,r,near] of queue){
       const old=this.live.get(l)
       if(old)clearGroup(old.group)
-      const ready=near&&this.prepared.get(l)
-      if(ready)this.prepared.delete(l)
+      const ready=near&&this.preparedModels.get(l)
+      if(ready)this.preparedModels.delete(l)
       const obj=ready||this.make(l,near)
+      buildings.set(obj.group,l.b.id)
       this.live.set(l,obj);this.group.add(obj.group)
       if(!force&&r>30&&performance.now()-now>3)break
     }
@@ -898,20 +982,20 @@ export class Architecture {
     // stay off the scene and out of collision, audio and GPU passes until
     // the normal distance test selects them.
     const keep=force?new Set(ahead.sort((a,b)=>a[1]-b[1]).slice(0,3).map(([l])=>l)):undefined
-    for(const [l,a] of this.prepared){
+    for(const [l,a] of this.preparedModels){
       if(keep?keep.has(l):exteriorRange(l,x,z)<137)continue
-      clearGroup(a.group);this.prepared.delete(l)
+      clearGroup(a.group);this.preparedModels.delete(l)
     }
-    if(keep)for(const l of keep)if(!this.prepared.has(l))this.prepared.set(l,this.make(l,true))
+    if(keep)for(const l of keep)if(!this.preparedModels.has(l))this.preparedModels.set(l,this.make(l,true))
     // Assemble the long E2 window bands inside the same transition zone.
     // Moving away drops only unrendered batches. Approaching the near limit
     // or arriving directly finishes the remaining work synchronously in make.
     if(this.staging?.l!==prepare)this.staging=undefined
     if(prepare&&performance.now()-now<3){
-      const job=this.staging??={l:prepare,steps:eastModel(prepare,true,this)}
+      const job=this.staging??={l:prepare,steps:this.model(prepare,true)}
       const next=buildSlice(job.steps,now+3)
       if(next.done){
-        this.prepared.set(prepare,next.value)
+        this.preparedModels.set(prepare,next.value)
         this.staging=undefined
       }
     }

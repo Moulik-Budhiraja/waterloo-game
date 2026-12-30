@@ -1,0 +1,117 @@
+{
+ "case": "phone-shell",
+ "stage": "spec",
+ "author": "astra",
+ "letter": "B",
+ "grader": "claude-opus-5-6 high",
+ "scores": {
+  "completeness": 3,
+  "concreteness": 3,
+  "references": 3,
+  "direction": 3,
+  "fun": 2,
+  "buildability": 2,
+  "testability": 3
+ },
+ "defects": [
+  {
+   "severity": "major",
+   "what": "The readable phone does not start to rise until the hand item reports a visible screen, with a wait of up to 1,500 ms. P therefore gives no immediate response and its delay depends on another item's animation. In GTA V the overlay leads and the phone reacts at once.",
+   "where": "Raise and lower",
+   "guide": "curator",
+   "rule": "Start visible feedback for a player action within 100 ms of the press, and never make it wait for another item's animation."
+  },
+  {
+   "severity": "major",
+   "what": "Every time the phone is put away the session is invalidated and routes, drafts and recents are cleared, so the next P always starts at the lock screen with nothing kept. This contradicts the summary's promise to come back to the same spot in a message and makes quick glances while walking tedious.",
+   "where": "States and edge cases, first paragraph",
+   "guide": "curator",
+   "rule": "Say what a player gets when they put something away and take it out again within a minute, and keep their place unless there is a stated reason not to."
+  },
+  {
+   "severity": "major",
+   "what": "The phone releases mouse lock even at compact size, and camera movement outside it is only described for touch. On desktop the player walks with the phone up but cannot look or steer with the mouse, against the direction page's mouse look with no drag, and the first click afterwards is spent on recapturing the cursor.",
+   "where": "States and edge cases, walking paragraph",
+   "guide": "curator",
+   "rule": "An overlay used while moving must keep mouse look working; free the pointer only in a view that stops play."
+  },
+  {
+   "severity": "major",
+   "what": "Another person's phone is almost a dead end: one of four park silhouettes at 12% opacity, a name, and an unlock that answers \"Locked\". There is no passcode, clock style or way in to try. Four looks for a whole city is far below the variety the direction asks for, and the moment the item singles out is dull.",
+   "where": "Coverage; Lock and home; Art direction",
+   "guide": "curator",
+   "rule": "Where the item appears on many residents, give enough combinations that two neighbours rarely match, and give the player something to do with it."
+  },
+  {
+   "severity": "major",
+   "what": "The interfaces are described in prose without names or types. View contents, the session object, semantic actions, event names, the notification adapter and the QA injection points all lack signatures, so more than twenty app items would each guess at the contract this item exists to fix.",
+   "where": "Interfaces",
+   "guide": "curator",
+   "rule": "Write the exact signature and field list of everything other items call or listen to, in a code block."
+  },
+  {
+   "severity": "major",
+   "what": "Eight milestones cover work that needs about twice as many. Home and focus alone holds registration, the responsive grid, expand and collapse, and keyboard, pointer and touch input, and Activity and device handoffs holds contextual actions, recovery, conversation, movement, riding and the migration of replay tests.",
+   "where": "Milestones 3, 4, 6 and 7",
+   "guide": "curator",
+   "rule": "Count the separate behaviours in each milestone and split it until one builder can finish and check it in an hour."
+  },
+  {
+   "severity": "major",
+   "what": "Nine checks each bundle many steps and results, and rely on fixtures such as \"inject missing providers through the adapters\", \"force service loss\" and \"bind all supplied handset models\" without naming a function. The wide replay has no expected result of its own. The poses do work in the game, but a stranger would have to invent the harness and could reach a different result.",
+   "where": "Acceptance checks",
+   "guide": "curator",
+   "rule": "Give each check one behaviour, name the QA call for every injected state and state what the wide view must show."
+  },
+  {
+   "severity": "minor",
+   "what": "The hand and the overlay are meant to show the same screen, but the glass is 260 px wide, which gives two icon columns, while the desktop overlay is 288 px wide, which gives three.",
+   "where": "Art direction, compact bounds and glass",
+   "guide": "curator",
+   "rule": "When two views must match, use one layout for both or say exactly what may differ."
+  },
+  {
+   "severity": "minor",
+   "what": "The overlay's own look is thin: no bezel width, corner radius, case edge, shadow, row height, dock or loading and error page layout, so the builder must design most of what the player sees.",
+   "where": "Art direction",
+   "guide": "curator",
+   "rule": "For a visible interface give the frame, spacing, row sizes and type size of every screen, not only the grid."
+  },
+  {
+   "severity": "minor",
+   "what": "Without later items the phone is silent: raise, select, back and alerts have no sound, and nothing tells the player about a new message while the phone is away.",
+   "where": "Interfaces, notification paragraph",
+   "guide": "curator",
+   "rule": "Specify a simple placeholder sound and cue for every player action and alert until the item that owns sounds exists."
+  },
+  {
+   "severity": "minor",
+   "what": "Using the phone while driving is refused instead of allowed with consequences, so police and witnesses have nothing to react to, and cycling is not mentioned although the present game opens the phone on a bike.",
+   "where": "States and edge cases, talk paragraph",
+   "guide": "curator",
+   "rule": "Prefer an allowed action with a consequence over a refusal, and cover every way of moving the player already has."
+  },
+  {
+   "severity": "minor",
+   "what": "The Nintendo getting-started link redirects to the South African shop's home page and shows nothing about the claim, and the Animal Crossing, console and watch pages support only general remarks.",
+   "where": "References",
+   "guide": "curator",
+   "rule": "Open every link again before submitting and drop sources from which no number or specific decision is taken."
+  },
+  {
+   "severity": "minor",
+   "what": "Only the raise and lower are timed from footage. App opening, back, expanding and switching are chosen without footage, and GTA VI phone footage that was available by the inspection date is not mentioned.",
+   "where": "References; One press",
+   "guide": "curator",
+   "rule": "Time every transition the item owns, and check the newest game in a named series as well as the older one."
+  },
+  {
+   "severity": "minor",
+   "what": "Rules are packed into very long paragraphs that mix input, state, privacy and fallback, which makes it easy for a builder to miss one.",
+   "where": "Behaviour and numbers; States and edge cases; Interfaces",
+   "guide": "curator",
+   "rule": "Put one rule per bullet and use a list or table for states and inputs."
+  }
+ ],
+ "summary": "Careful about privacy, press and release rules, late results, session eviction and the migration of existing tests, and its GTA V raise and lower timings match the footage. As an experience it is weaker: the phone waits for the hand, forgets your place each time, takes away mouse look and offers little on someone else's phone. The app contract is prose without signatures, and the milestones and checks are too large and dependent on an unnamed harness."
+}

@@ -1,3 +1,4 @@
+import {action as boardAction} from './things/localized-text-system/controls.ts'
 import {local,random,segments,type Pt} from './geo.ts'
 import {gardenGuide} from './field-guides.ts'
 import {Batch,BRICK,LIGHT,STEEL,STONE,WOOD,tint,type V} from './mesh.ts'
@@ -115,7 +116,7 @@ function plaque(site:CampusProps){
     tiltPage(m,start,yaw)
   })
   site.physics.outdoor.box(x,z,1.121,.594,yaw,y-.113,1.384)
-  site.points.add({x,z,y,label:'Take a garden guide',radius:1.73,book:gardenGuide},x,z,1.73)
+  site.points.add({x,z,y,...boardAction('city.prompt.take-a-garden-guide'),radius:1.73,book:gardenGuide},x,z,1.73)
 }
 function gardenPaths(site:CampusProps){
   const paths=site.plan.data.streets.filter(q=>q.type==='foot'&&q.p.every(p=>Math.hypot(...gardenUV(...p))<21.37))

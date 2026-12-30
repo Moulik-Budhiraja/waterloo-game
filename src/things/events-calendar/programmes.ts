@@ -17,13 +17,15 @@ const profiles={
   market:[90,60,400,8,{stall:12,waste:2}],
   gathering:[180,90,2000,12,{waste:4}]
 } as const
+/** The same weekday of the same week of the month in another year. */
+export function onWeekday(date:string,year:number){
+  const base=key(date),first=key(year+date.slice(4,8)+'01')
+  const n=first+((base-first)%7+7)%7+7*Math.floor((Number(date.slice(-2))-1)/7)
+  return iso(iso(n).slice(5,7)===date.slice(5,7)?n:n-7)
+}
 export function programmes(year:number){
   const rows:Session[]=[]
-  function relative(date:string,y=year){
-    const base=key(date),first=key(y+date.slice(4,8)+'01')
-    const n=first+((base-first)%7+7)%7+7*Math.floor((Number(date.slice(-2))-1)/7)
-    return iso(iso(n).slice(5,7)===date.slice(5,7)?n:n-7)
-  }
+  const relative=(date:string,y=year)=>onWeekday(date,y)
   const project=(md:string)=>relative('2026-'+md)
   function add(series:string,date:string,site:string,address:string,name:string,start:number,end:number,
     category:keyof typeof profiles,source:string,keys:string[],extra:Partial<Session>={}){

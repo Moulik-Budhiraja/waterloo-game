@@ -1,0 +1,2134 @@
+{
+ "read": "2026-12-24",
+ "sources": {
+  "map": "OpenStreetMap contributors, ODbL",
+  "directory": "Payments Canada geographic lists, 18 December 2026, routing numbers removed",
+  "CIBC": "https://locations.cibc.com/search/on/waterloo and /kitchener, pages 1 to 5",
+  "BMO": "https://branches.bmo.com/on/waterloo/ and /kitchener/",
+  "RBC": "https://maps.rbcroyalbank.com, one page per branch number",
+  "National Bank": "https://locator.nbc.ca/on/kitchener and /waterloo",
+  "Exchange": "https://locator.nbc.ca/on/kitchener and /waterloo, The Exchange machines",
+  "Kindred": "https://pages.kindredcu.com/kitchener-branch, /waterloo-branch and /head-office",
+  "YNCU": "https://www.yncu.com/locations",
+  "Libro": "https://www.libro.ca/locations"
+ },
+ "aliases": {
+  "fi-0001": {
+   "id": "bellfoundry-bank",
+   "name": "Bellfoundry Bank"
+  },
+  "fi-0002": {
+   "id": "clayfield-bank",
+   "name": "Clayfield Bank"
+  },
+  "fi-0003": {
+   "id": "thresher-bank",
+   "name": "Thresher Bank"
+  },
+  "fi-0004": {
+   "id": "buttonwood-bank",
+   "name": "Buttonwood Bank"
+  },
+  "fi-0006": {
+   "id": "elmspoke-bank",
+   "name": "Elmspoke Bank"
+  },
+  "fi-0010": {
+   "id": "laurel-ledger",
+   "name": "Laurel Ledger Bank"
+  },
+  "fi-0320": {
+   "id": "kilnhouse-bank",
+   "name": "Kilnhouse Bank"
+  },
+  "fi-0340": {
+   "id": "ironleaf-bank",
+   "name": "Ironleaf Bank"
+  },
+  "fi-0608": {
+   "id": "spindler-bank",
+   "name": "Spindler Bank"
+  },
+  "fi-0828-kindred": {
+   "id": "millwright",
+   "name": "Millwright Credit Union"
+  },
+  "fi-0828-libro": {
+   "id": "stonecourse-credit-union",
+   "name": "Stonecourse Credit Union"
+  },
+  "fi-0828-wfcu": {
+   "id": "wheatmill-credit-union",
+   "name": "Wheatmill Credit Union"
+  },
+  "fi-0828-yncu": {
+   "id": "cedarloom-credit-union",
+   "name": "Cedarloom Credit Union"
+  },
+  "fi-0837": {
+   "id": "fairgrove-credit-union",
+   "name": "Fairgrove Credit Union"
+  },
+  "op-atm-plus": {
+   "id": "sandwheel-cash",
+   "name": "Sandwheel Cash"
+  },
+  "op-exchange": {
+   "id": "acornhill-cash",
+   "name": "Acornhill Cash"
+  },
+  "op-hasty-mart": {
+   "id": "maplecourt-cash",
+   "name": "Maplecourt Cash"
+  },
+  "op-unidentified": {
+   "id": "old-weir-cash",
+   "name": "Old Weir Cash"
+  }
+ },
+ "totals": {
+  "map": {
+   "Waterloo": {
+    "banks": 30,
+    "machines": 13,
+    "bitcoin": 2,
+    "flags": 21
+   },
+   "Kitchener": {
+    "banks": 42,
+    "machines": 19,
+    "bitcoin": 2,
+    "flags": 20
+   }
+  },
+  "directory": {
+   "bank kitchener": 88,
+   "bank waterloo": 55,
+   "credit-union kitchener": 10,
+   "credit-union waterloo": 5
+  },
+  "decisions": {
+   "map": {
+    "branch": 69,
+    "merged": 5,
+    "machine": 21,
+    "excluded": 9
+   },
+   "directory": {
+    "matched": 81,
+    "excluded": 77
+   },
+   "locator": {
+    "machine": 23
+   }
+  },
+  "final": {
+   "Waterloo": {
+    "branches": 33,
+    "counters": 31,
+    "machines": 52
+   },
+   "Kitchener": {
+    "branches": 40,
+    "counters": 39,
+    "machines": 72
+   }
+  },
+  "institutions": {
+   "Bellfoundry Bank": {
+    "counters": 11,
+    "machines": 22
+   },
+   "Clayfield Bank": {
+    "counters": 9,
+    "machines": 7
+   },
+   "Thresher Bank": {
+    "counters": 11,
+    "machines": 27
+   },
+   "Buttonwood Bank": {
+    "counters": 15,
+    "machines": 13
+   },
+   "Elmspoke Bank": {
+    "counters": 2,
+    "machines": 1
+   },
+   "Laurel Ledger Bank": {
+    "counters": 9,
+    "machines": 26
+   },
+   "Kilnhouse Bank": {
+    "counters": 0,
+    "machines": 1
+   },
+   "Ironleaf Bank": {
+    "counters": 1,
+    "machines": 1
+   },
+   "Spindler Bank": {
+    "counters": 0,
+    "machines": 2
+   },
+   "Millwright Credit Union": {
+    "counters": 2,
+    "machines": 2
+   },
+   "Stonecourse Credit Union": {
+    "counters": 4,
+    "machines": 4
+   },
+   "Wheatmill Credit Union": {
+    "counters": 2,
+    "machines": 2
+   },
+   "Cedarloom Credit Union": {
+    "counters": 3,
+    "machines": 4
+   },
+   "Fairgrove Credit Union": {
+    "counters": 1,
+    "machines": 1
+   },
+   "Sandwheel Cash": {
+    "counters": 0,
+    "machines": 1
+   },
+   "Acornhill Cash": {
+    "counters": 0,
+    "machines": 6
+   },
+   "Maplecourt Cash": {
+    "counters": 0,
+    "machines": 1
+   },
+   "Old Weir Cash": {
+    "counters": 0,
+    "machines": 3
+   }
+  },
+  "people": {
+   "residents": 2493,
+   "under13": 304,
+   "from13to17": 230,
+   "adults": 1959,
+   "creditUnion": 498,
+   "creditUnionAdults": 399,
+   "deposits": 4988,
+   "debit": 2190,
+   "credit": 1960
+  }
+ },
+ "entries": [
+  {
+   "source": "map",
+   "row": "node/1666625112",
+   "decision": "branch",
+   "site": "laurel-slc",
+   "resolution": "the three machines and counter already built in the Student Life Centre; evidence: https://locations.cibc.com/search/on/waterloo and /kitchener, pages 1 to 5, read 2026-12-24"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/023",
+   "decision": "matched",
+   "site": "laurel-slc",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "way/150152313",
+   "decision": "branch",
+   "site": "laurel-king-erb",
+   "resolution": "evidence: https://locations.cibc.com/search/on/waterloo and /kitchener, pages 1 to 5, read 2026-12-24"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/021",
+   "decision": "matched",
+   "site": "laurel-king-erb",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "node/5082623245",
+   "decision": "branch",
+   "site": "millwright-kent",
+   "resolution": "evidence: https://pages.kindredcu.com/kitchener-branch, /waterloo-branch and /head-office, read 2026-12-24"
+  },
+  {
+   "source": "directory",
+   "row": "credit-union/kitchener/003",
+   "decision": "matched",
+   "site": "millwright-kent",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "directory",
+   "row": "credit-union/kitchener/005",
+   "decision": "matched",
+   "site": "millwright-kent",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "way/237176856",
+   "decision": "branch",
+   "site": "w237176856",
+   "resolution": "evidence: https://pages.kindredcu.com/kitchener-branch, /waterloo-branch and /head-office, read 2026-12-24"
+  },
+  {
+   "source": "directory",
+   "row": "credit-union/waterloo/001",
+   "decision": "matched",
+   "site": "w237176856",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "node/1566651690",
+   "decision": "branch",
+   "site": "n1566651690",
+   "resolution": "advice office whose cash comes only from the machine; evidence: https://locations.cibc.com/search/on/waterloo and /kitchener, pages 1 to 5, read 2026-12-24"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/022",
+   "decision": "matched",
+   "site": "n1566651690",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "node/2577399004",
+   "decision": "branch",
+   "site": "n2577399004",
+   "resolution": "evidence: https://locations.cibc.com/search/on/waterloo and /kitchener, pages 1 to 5, read 2026-12-24"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/020",
+   "decision": "matched",
+   "site": "n2577399004",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "way/165513424",
+   "decision": "branch",
+   "site": "w165513424",
+   "resolution": "evidence: https://locations.cibc.com/search/on/waterloo and /kitchener, pages 1 to 5, read 2026-12-24"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/019",
+   "decision": "matched",
+   "site": "w165513424",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "node/1940853263",
+   "decision": "branch",
+   "site": "n1940853263",
+   "resolution": "evidence: https://locations.cibc.com/search/on/waterloo and /kitchener, pages 1 to 5, read 2026-12-24"
+  },
+  {
+   "source": "map",
+   "row": "node/1940853284",
+   "decision": "merged",
+   "site": "n1940853263",
+   "resolution": "the machine of the 245 Strasburg Road, unit C branch, within 14 m of its counter"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/034",
+   "decision": "matched",
+   "site": "n1940853263",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "node/2027435610",
+   "decision": "branch",
+   "site": "n2027435610",
+   "resolution": "evidence: https://locations.cibc.com/search/on/waterloo and /kitchener, pages 1 to 5, read 2026-12-24"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/026",
+   "decision": "matched",
+   "site": "n2027435610",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "node/8784361314",
+   "decision": "branch",
+   "site": "n8784361314",
+   "resolution": "evidence: https://locations.cibc.com/search/on/waterloo and /kitchener, pages 1 to 5, read 2026-12-24"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/031",
+   "decision": "matched",
+   "site": "n8784361314",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "way/156688301",
+   "decision": "branch",
+   "site": "w156688301",
+   "resolution": "evidence: https://locations.cibc.com/search/on/waterloo and /kitchener, pages 1 to 5, read 2026-12-24"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/035",
+   "decision": "matched",
+   "site": "w156688301",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "way/170767670",
+   "decision": "branch",
+   "site": "w170767670",
+   "resolution": "advice office whose cash comes only from the machine; evidence: https://locations.cibc.com/search/on/waterloo and /kitchener, pages 1 to 5, read 2026-12-24"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/025",
+   "decision": "matched",
+   "site": "w170767670",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "way/172999868",
+   "decision": "branch",
+   "site": "w172999868",
+   "resolution": "evidence: https://locations.cibc.com/search/on/waterloo and /kitchener, pages 1 to 5, read 2026-12-24"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/030",
+   "decision": "matched",
+   "site": "w172999868",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "node/1359984244",
+   "decision": "branch",
+   "site": "n1359984244",
+   "resolution": "evidence: https://branches.bmo.com/on/waterloo/ and /kitchener/, read 2026-12-24"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/006",
+   "decision": "matched",
+   "site": "n1359984244",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "node/1579556362",
+   "decision": "branch",
+   "site": "n1579556362",
+   "resolution": "evidence: https://branches.bmo.com/on/waterloo/ and /kitchener/, read 2026-12-24"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/002",
+   "decision": "matched",
+   "site": "n1579556362",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/007",
+   "decision": "matched",
+   "site": "n1579556362",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "way/133952654",
+   "decision": "branch",
+   "site": "w133952654",
+   "resolution": "evidence: https://branches.bmo.com/on/waterloo/ and /kitchener/, read 2026-12-24"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/005",
+   "decision": "matched",
+   "site": "w133952654",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "way/148608720",
+   "decision": "branch",
+   "site": "w148608720",
+   "resolution": "evidence: https://branches.bmo.com/on/waterloo/ and /kitchener/, read 2026-12-24"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/001",
+   "decision": "matched",
+   "site": "w148608720",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "way/160546123",
+   "decision": "branch",
+   "site": "w160546123",
+   "resolution": "evidence: https://branches.bmo.com/on/waterloo/ and /kitchener/, read 2026-12-24"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/004",
+   "decision": "matched",
+   "site": "w160546123",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "node/2627790508",
+   "decision": "branch",
+   "site": "n2627790508",
+   "resolution": "evidence: https://branches.bmo.com/on/waterloo/ and /kitchener/, read 2026-12-24"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/005",
+   "decision": "matched",
+   "site": "n2627790508",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/006",
+   "decision": "matched",
+   "site": "n2627790508",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/007",
+   "decision": "matched",
+   "site": "n2627790508",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "node/3018833340",
+   "decision": "branch",
+   "site": "n3018833340",
+   "resolution": "evidence: https://branches.bmo.com/on/waterloo/ and /kitchener/, read 2026-12-24"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/002",
+   "decision": "matched",
+   "site": "n3018833340",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/008",
+   "decision": "matched",
+   "site": "n3018833340",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "node/11920261045",
+   "decision": "branch",
+   "site": "n11920261045",
+   "resolution": "evidence: https://branches.bmo.com/on/waterloo/ and /kitchener/, read 2026-12-24"
+  },
+  {
+   "source": "map",
+   "row": "node/11920261046",
+   "decision": "merged",
+   "site": "n11920261045",
+   "resolution": "the machine of the 345 King Street West, unit 101 branch, within 10 m of its counter"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/009",
+   "decision": "matched",
+   "site": "n11920261045",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "way/67792886",
+   "decision": "branch",
+   "site": "w67792886",
+   "resolution": "evidence: https://branches.bmo.com/on/waterloo/ and /kitchener/, read 2026-12-24"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/001",
+   "decision": "matched",
+   "site": "w67792886",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/010",
+   "decision": "matched",
+   "site": "w67792886",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "way/175817999",
+   "decision": "branch",
+   "site": "w175817999",
+   "resolution": "evidence: https://branches.bmo.com/on/waterloo/ and /kitchener/, read 2026-12-24"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/011",
+   "decision": "matched",
+   "site": "w175817999",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "way/1585162328",
+   "decision": "branch",
+   "site": "w1585162328",
+   "resolution": "evidence: https://branches.bmo.com/on/waterloo/ and /kitchener/, read 2026-12-24"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/004",
+   "decision": "matched",
+   "site": "w1585162328",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "node/2528562135",
+   "decision": "branch",
+   "site": "n2528562135",
+   "resolution": "evidence: https://maps.rbcroyalbank.com, one page per branch number, read 2026-12-24"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/034",
+   "decision": "matched",
+   "site": "n2528562135",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "way/118662118",
+   "decision": "branch",
+   "site": "w118662118",
+   "resolution": "evidence: https://maps.rbcroyalbank.com, one page per branch number, read 2026-12-24"
+  },
+  {
+   "source": "map",
+   "row": "node/1334076851",
+   "decision": "merged",
+   "site": "w118662118",
+   "resolution": "the machine of the 248 King Street North branch, within 14 m of its counter"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/033",
+   "decision": "matched",
+   "site": "w118662118",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "way/149825129",
+   "decision": "branch",
+   "site": "w149825129",
+   "resolution": "evidence: https://maps.rbcroyalbank.com, one page per branch number, read 2026-12-24"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/038",
+   "decision": "matched",
+   "site": "w149825129",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "way/160546127",
+   "decision": "branch",
+   "site": "w160546127",
+   "resolution": "evidence: https://maps.rbcroyalbank.com, one page per branch number, read 2026-12-24"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/039",
+   "decision": "matched",
+   "site": "w160546127",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "node/10279009679",
+   "decision": "branch",
+   "site": "n10279009679",
+   "resolution": "evidence: https://maps.rbcroyalbank.com, one page per branch number, read 2026-12-24"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/058",
+   "decision": "matched",
+   "site": "n10279009679",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "node/7129316543",
+   "decision": "branch",
+   "site": "n7129316543",
+   "resolution": "evidence: https://maps.rbcroyalbank.com, one page per branch number, read 2026-12-24"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/051",
+   "decision": "matched",
+   "site": "n7129316543",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "node/12785031444",
+   "decision": "branch",
+   "site": "n12785031444",
+   "resolution": "evidence: https://maps.rbcroyalbank.com, one page per branch number, read 2026-12-24"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/064",
+   "decision": "matched",
+   "site": "n12785031444",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "way/156688549",
+   "decision": "branch",
+   "site": "w156688549",
+   "resolution": "evidence: https://maps.rbcroyalbank.com, one page per branch number, read 2026-12-24"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/059",
+   "decision": "matched",
+   "site": "w156688549",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "way/173000088",
+   "decision": "branch",
+   "site": "w173000088",
+   "resolution": "evidence: https://maps.rbcroyalbank.com, one page per branch number, read 2026-12-24"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/056",
+   "decision": "matched",
+   "site": "w173000088",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "way/173002154",
+   "decision": "branch",
+   "site": "w173002154",
+   "resolution": "evidence: https://maps.rbcroyalbank.com, one page per branch number, read 2026-12-24"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/052",
+   "decision": "matched",
+   "site": "w173002154",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "way/1290108410",
+   "decision": "branch",
+   "site": "w1290108410",
+   "resolution": "evidence: https://maps.rbcroyalbank.com, one page per branch number, read 2026-12-24"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/050",
+   "decision": "matched",
+   "site": "w1290108410",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "node/308706797",
+   "decision": "branch",
+   "site": "n308706797",
+   "resolution": "evidence: map evidence, because their own locator could not be read"
+  },
+  {
+   "source": "map",
+   "row": "node/308706710",
+   "decision": "merged",
+   "site": "n308706797",
+   "resolution": "the machine of the 460 Erb Street West branch, within 35 m of its counter"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/050",
+   "decision": "matched",
+   "site": "n308706797",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "node/503064485",
+   "decision": "branch",
+   "site": "n503064485",
+   "resolution": "evidence: map evidence, because their own locator could not be read"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/049",
+   "decision": "matched",
+   "site": "n503064485",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "node/503071948",
+   "decision": "branch",
+   "site": "n503071948",
+   "resolution": "evidence: map evidence, because their own locator could not be read"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/051",
+   "decision": "matched",
+   "site": "n503071948",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "way/51243955",
+   "decision": "branch",
+   "site": "w51243955",
+   "resolution": "evidence: map evidence, because their own locator could not be read; no evidence of a machine"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/054",
+   "decision": "matched",
+   "site": "w51243955",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "way/118411065",
+   "decision": "branch",
+   "site": "w118411065",
+   "resolution": "evidence: map evidence, because their own locator could not be read"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/048",
+   "decision": "matched",
+   "site": "w118411065",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "way/154388528",
+   "decision": "branch",
+   "site": "w154388528",
+   "resolution": "evidence: map evidence, because their own locator could not be read"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/053",
+   "decision": "matched",
+   "site": "w154388528",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "way/198708315",
+   "decision": "branch",
+   "site": "w198708315",
+   "resolution": "evidence: map evidence, because their own locator could not be read; no evidence of a machine"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/042",
+   "decision": "matched",
+   "site": "w198708315",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "node/1676193018",
+   "decision": "branch",
+   "site": "n1676193018",
+   "resolution": "evidence: map evidence, because their own locator could not be read"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/082",
+   "decision": "matched",
+   "site": "n1676193018",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "node/11052825289",
+   "decision": "branch",
+   "site": "n11052825289",
+   "resolution": "evidence: map evidence, because their own locator could not be read"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/083",
+   "decision": "matched",
+   "site": "n11052825289",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "node/11920457648",
+   "decision": "branch",
+   "site": "n11920457648",
+   "resolution": "evidence: map evidence, because their own locator could not be read; no evidence of a machine"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/080",
+   "decision": "matched",
+   "site": "n11920457648",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "node/12888935548",
+   "decision": "branch",
+   "site": "n12888935548",
+   "resolution": "evidence: map evidence, because their own locator could not be read; one machine beside it on the map"
+  },
+  {
+   "source": "map",
+   "row": "node/12922031901",
+   "decision": "merged",
+   "site": "n12888935548",
+   "resolution": "the machine of the 1005 Ottawa Street North branch, within 5 m of its counter"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/085",
+   "decision": "matched",
+   "site": "n12888935548",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "way/138176070",
+   "decision": "branch",
+   "site": "w138176070",
+   "resolution": "evidence: map evidence, because their own locator could not be read; no evidence of a machine"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/068",
+   "decision": "matched",
+   "site": "w138176070",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "way/256066748",
+   "decision": "branch",
+   "site": "w256066748",
+   "resolution": "evidence: map evidence, because their own locator could not be read; no evidence of a machine"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/088",
+   "decision": "matched",
+   "site": "w256066748",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "way/429471387",
+   "decision": "branch",
+   "site": "w429471387",
+   "resolution": "evidence: map evidence, because their own locator could not be read"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/081",
+   "decision": "matched",
+   "site": "w429471387",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "way/513339341",
+   "decision": "branch",
+   "site": "w513339341",
+   "resolution": "evidence: map evidence, because their own locator could not be read"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/065",
+   "decision": "matched",
+   "site": "w513339341",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "node/503048819",
+   "decision": "branch",
+   "site": "n503048819",
+   "resolution": "evidence: map evidence, because their own locator could not be read"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/018",
+   "decision": "matched",
+   "site": "n503048819",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "node/503071945",
+   "decision": "branch",
+   "site": "n503071945",
+   "resolution": "evidence: map evidence, because their own locator could not be read; no evidence of a machine"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/010",
+   "decision": "matched",
+   "site": "n503071945",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "way/172999524",
+   "decision": "branch",
+   "site": "w172999524",
+   "resolution": "evidence: map evidence, because their own locator could not be read"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/016",
+   "decision": "matched",
+   "site": "w172999524",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "way/251863710",
+   "decision": "branch",
+   "site": "w251863710",
+   "resolution": "evidence: map evidence, because their own locator could not be read"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/008",
+   "decision": "matched",
+   "site": "w251863710",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "node/1838344481",
+   "decision": "branch",
+   "site": "n1838344481",
+   "resolution": "evidence: map evidence, because their own locator could not be read"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/014",
+   "decision": "matched",
+   "site": "n1838344481",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "node/2685112552",
+   "decision": "branch",
+   "site": "n2685112552",
+   "resolution": "evidence: map evidence, because their own locator could not be read; no evidence of a machine"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/013",
+   "decision": "matched",
+   "site": "n2685112552",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "node/12785031442",
+   "decision": "branch",
+   "site": "n12785031442",
+   "resolution": "evidence: map evidence, because their own locator could not be read"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/015",
+   "decision": "matched",
+   "site": "n12785031442",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "way/138592111",
+   "decision": "branch",
+   "site": "w138592111",
+   "resolution": "evidence: map evidence, because their own locator could not be read"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/016",
+   "decision": "matched",
+   "site": "w138592111",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "node/987396398",
+   "decision": "branch",
+   "site": "n987396398",
+   "resolution": "evidence: https://locator.nbc.ca/on/kitchener and /waterloo, read 2026-12-24; no evidence of a machine"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/041",
+   "decision": "matched",
+   "site": "n987396398",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "node/12623507255",
+   "decision": "branch",
+   "site": "n12623507255",
+   "resolution": "evidence: map evidence, because their own locator could not be read"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/037",
+   "decision": "matched",
+   "site": "n12623507255",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "node/1667710013",
+   "decision": "branch",
+   "site": "n1667710013",
+   "resolution": "evidence: https://www.libro.ca/locations, read 2026-12-24"
+  },
+  {
+   "source": "directory",
+   "row": "credit-union/waterloo/003",
+   "decision": "matched",
+   "site": "n1667710013",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "node/2620480682",
+   "decision": "branch",
+   "site": "n2620480682",
+   "resolution": "evidence: https://www.libro.ca/locations, read 2026-12-24"
+  },
+  {
+   "source": "directory",
+   "row": "credit-union/waterloo/002",
+   "decision": "matched",
+   "site": "n2620480682",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "node/2098921313",
+   "decision": "branch",
+   "site": "n2098921313",
+   "resolution": "evidence: https://www.libro.ca/locations, read 2026-12-24"
+  },
+  {
+   "source": "directory",
+   "row": "credit-union/kitchener/007",
+   "decision": "matched",
+   "site": "n2098921313",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "node/7129316542",
+   "decision": "branch",
+   "site": "n7129316542",
+   "resolution": "evidence: https://www.libro.ca/locations, read 2026-12-24"
+  },
+  {
+   "source": "directory",
+   "row": "credit-union/kitchener/006",
+   "decision": "matched",
+   "site": "n7129316542",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "node/8019802047",
+   "decision": "branch",
+   "site": "n8019802047",
+   "resolution": "evidence: map evidence, because their own locator could not be read"
+  },
+  {
+   "source": "directory",
+   "row": "credit-union/waterloo/005",
+   "decision": "matched",
+   "site": "n8019802047",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "node/7198086966",
+   "decision": "branch",
+   "site": "n7198086966",
+   "resolution": "evidence: map evidence, because their own locator could not be read; one machine beside it on the map"
+  },
+  {
+   "source": "directory",
+   "row": "credit-union/kitchener/009",
+   "decision": "matched",
+   "site": "n7198086966",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "node/14393892934",
+   "decision": "branch",
+   "site": "n14393892934",
+   "resolution": "evidence: https://www.yncu.com/locations, read 2026-12-24"
+  },
+  {
+   "source": "map",
+   "row": "node/1791777315",
+   "decision": "branch",
+   "site": "n1791777315",
+   "resolution": "evidence: https://www.yncu.com/locations, read 2026-12-24"
+  },
+  {
+   "source": "map",
+   "row": "way/177925583",
+   "decision": "branch",
+   "site": "w177925583",
+   "resolution": "evidence: https://www.yncu.com/locations, read 2026-12-24"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/037",
+   "decision": "matched",
+   "site": "site-75-university",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/040",
+   "decision": "matched",
+   "site": "site-50-sportsworld",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "directory",
+   "row": "credit-union/waterloo/004",
+   "decision": "matched",
+   "site": "site-340-hagey",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/013",
+   "decision": "matched",
+   "site": "site-606-laurelwood",
+   "resolution": "routing row of this branch"
+  },
+  {
+   "source": "map",
+   "row": "node/1584710926",
+   "decision": "machine",
+   "site": "laurel-davis",
+   "resolution": "listed by its operator, separate from the Student Life Centre branch; evidence: https://locations.cibc.com/search/on/waterloo and /kitchener, pages 1 to 5, read 2026-12-24"
+  },
+  {
+   "source": "map",
+   "row": "node/12993621804",
+   "decision": "machine",
+   "site": "n12993621804",
+   "resolution": "evidence: https://locations.cibc.com/search/on/waterloo and /kitchener, pages 1 to 5, read 2026-12-24"
+  },
+  {
+   "source": "map",
+   "row": "node/3064276507",
+   "decision": "machine",
+   "site": "n3064276507",
+   "resolution": "evidence: https://locations.cibc.com/search/on/waterloo and /kitchener, pages 1 to 5, read 2026-12-24"
+  },
+  {
+   "source": "map",
+   "row": "node/9061185783",
+   "decision": "machine",
+   "site": "n9061185783",
+   "resolution": "the operator of record changed: the network lists this shop machine; evidence: https://locations.cibc.com/search/on/waterloo and /kitchener, pages 1 to 5, read 2026-12-24"
+  },
+  {
+   "source": "map",
+   "row": "node/9885832665",
+   "decision": "machine",
+   "site": "n9885832665",
+   "resolution": "the operator of record changed: the network lists this shop machine; evidence: https://locations.cibc.com/search/on/waterloo and /kitchener, pages 1 to 5, read 2026-12-24"
+  },
+  {
+   "source": "map",
+   "row": "node/14337367114",
+   "decision": "machine",
+   "site": "n14337367114",
+   "resolution": "evidence: https://branches.bmo.com/on/waterloo/ and /kitchener/, read 2026-12-24"
+  },
+  {
+   "source": "map",
+   "row": "node/12845248027",
+   "decision": "machine",
+   "site": "n12845248027",
+   "resolution": "evidence: https://branches.bmo.com/on/waterloo/ and /kitchener/, read 2026-12-24"
+  },
+  {
+   "source": "map",
+   "row": "node/2035768671",
+   "decision": "machine",
+   "site": "n2035768671",
+   "resolution": "verified by map evidence only; cash withdrawal only"
+  },
+  {
+   "source": "map",
+   "row": "node/5366459525",
+   "decision": "machine",
+   "site": "n5366459525",
+   "resolution": "verified by map evidence only, because their own locator could not be read; cash withdrawal only"
+  },
+  {
+   "source": "map",
+   "row": "node/5367507052",
+   "decision": "machine",
+   "site": "n5367507052",
+   "resolution": "verified by map evidence only, because their own locator could not be read; cash withdrawal only"
+  },
+  {
+   "source": "map",
+   "row": "node/11928875304",
+   "decision": "machine",
+   "site": "n11928875304",
+   "resolution": "verified by map evidence only, because their own locator could not be read; cash withdrawal only"
+  },
+  {
+   "source": "map",
+   "row": "node/13038190134",
+   "decision": "machine",
+   "site": "n13038190134",
+   "resolution": "verified by map evidence only, because their own locator could not be read; cash withdrawal only"
+  },
+  {
+   "source": "map",
+   "row": "node/481314695",
+   "decision": "machine",
+   "site": "n481314695",
+   "resolution": "verified by map evidence only, because their own locator could not be read; cash withdrawal only"
+  },
+  {
+   "source": "map",
+   "row": "node/3018833343",
+   "decision": "machine",
+   "site": "n3018833343",
+   "resolution": "verified by map evidence only, because their own locator could not be read; cash withdrawal only"
+  },
+  {
+   "source": "map",
+   "row": "node/8720258280",
+   "decision": "machine",
+   "site": "n8720258280",
+   "resolution": "verified by map evidence only, because their own locator could not be read; cash withdrawal only"
+  },
+  {
+   "source": "map",
+   "row": "node/9389676842",
+   "decision": "machine",
+   "site": "n9389676842",
+   "resolution": "verified by map evidence only, because their own locator could not be read; cash withdrawal only"
+  },
+  {
+   "source": "map",
+   "row": "node/9885832658",
+   "decision": "machine",
+   "site": "n9885832658",
+   "resolution": "verified by map evidence only, because their own locator could not be read; cash withdrawal only"
+  },
+  {
+   "source": "map",
+   "row": "node/9885832664",
+   "decision": "machine",
+   "site": "n9885832664",
+   "resolution": "verified by map evidence only; cash withdrawal only"
+  },
+  {
+   "source": "map",
+   "row": "node/10869574319",
+   "decision": "machine",
+   "site": "n10869574319",
+   "resolution": "verified by map evidence only, because their own locator could not be read; cash withdrawal only"
+  },
+  {
+   "source": "map",
+   "row": "node/11802341375",
+   "decision": "machine",
+   "site": "n11802341375",
+   "resolution": "verified by map evidence only, because their own locator could not be read; cash withdrawal only"
+  },
+  {
+   "source": "map",
+   "row": "node/14152750221",
+   "decision": "machine",
+   "site": "n14152750221",
+   "resolution": "verified by map evidence only, because their own locator could not be read; cash withdrawal only"
+  },
+  {
+   "source": "locator",
+   "row": "1400 Ottawa Street South, Kitchener",
+   "decision": "machine",
+   "site": "site-1400-ottawa-street-south",
+   "resolution": "missing from the map; evidence: https://locations.cibc.com/search/on/waterloo and /kitchener, pages 1 to 5, read 2026-12-24"
+  },
+  {
+   "source": "locator",
+   "row": "720 Victoria Street South, Kitchener",
+   "decision": "machine",
+   "site": "site-720-victoria-street-south",
+   "resolution": "missing from the map; evidence: https://locations.cibc.com/search/on/waterloo and /kitchener, pages 1 to 5, read 2026-12-24"
+  },
+  {
+   "source": "locator",
+   "row": "780 Highland Road West, Kitchener",
+   "decision": "machine",
+   "site": "site-780-highland-road-west",
+   "resolution": "missing from the map; evidence: https://locations.cibc.com/search/on/waterloo and /kitchener, pages 1 to 5, read 2026-12-24"
+  },
+  {
+   "source": "locator",
+   "row": "1201 Fischer-Hallman Road, Kitchener",
+   "decision": "machine",
+   "site": "site-1201-fischer-hallman-road",
+   "resolution": "missing from the map; evidence: https://locations.cibc.com/search/on/waterloo and /kitchener, pages 1 to 5, read 2026-12-24"
+  },
+  {
+   "source": "locator",
+   "row": "3011 King Street East, Kitchener",
+   "decision": "machine",
+   "site": "site-3011-king-street-east",
+   "resolution": "missing from the map; evidence: https://locations.cibc.com/search/on/waterloo and /kitchener, pages 1 to 5, read 2026-12-24"
+  },
+  {
+   "source": "locator",
+   "row": "2480 Homer Watson Boulevard, Kitchener",
+   "decision": "machine",
+   "site": "site-2480-homer-watson-boulevard",
+   "resolution": "missing from the map; evidence: https://locations.cibc.com/search/on/waterloo and /kitchener, pages 1 to 5, read 2026-12-24"
+  },
+  {
+   "source": "locator",
+   "row": "70 Bridgeport Road East, Waterloo",
+   "decision": "machine",
+   "site": "site-70-bridgeport-road-east",
+   "resolution": "missing from the map; evidence: https://locations.cibc.com/search/on/waterloo and /kitchener, pages 1 to 5, read 2026-12-24"
+  },
+  {
+   "source": "locator",
+   "row": "335 Farmers Market Road, Waterloo",
+   "decision": "machine",
+   "site": "site-335-farmers-market-road",
+   "resolution": "missing from the map; evidence: https://locations.cibc.com/search/on/waterloo and /kitchener, pages 1 to 5, read 2026-12-24"
+  },
+  {
+   "source": "locator",
+   "row": "504 Lancaster Street, Kitchener",
+   "decision": "machine",
+   "site": "site-504-lancaster-street",
+   "resolution": "missing from the map; evidence: https://branches.bmo.com/on/waterloo/ and /kitchener/, read 2026-12-24"
+  },
+  {
+   "source": "locator",
+   "row": "4574 King Street East, Kitchener",
+   "decision": "machine",
+   "site": "site-4574-king-street-east",
+   "resolution": "missing from the map; evidence: https://branches.bmo.com/on/waterloo/ and /kitchener/, read 2026-12-24"
+  },
+  {
+   "source": "locator",
+   "row": "4195 King Street, Kitchener",
+   "decision": "machine",
+   "site": "site-4195-king-street",
+   "resolution": "missing from the map; evidence: https://branches.bmo.com/on/waterloo/ and /kitchener/, read 2026-12-24"
+  },
+  {
+   "source": "locator",
+   "row": "274 Highland Road West, Kitchener",
+   "decision": "machine",
+   "site": "site-274-highland-road-west",
+   "resolution": "missing from the map; evidence: https://branches.bmo.com/on/waterloo/ and /kitchener/, read 2026-12-24"
+  },
+  {
+   "source": "locator",
+   "row": "242 King Street North, Waterloo",
+   "decision": "machine",
+   "site": "site-242-king-street-north",
+   "resolution": "missing from the map; evidence: https://branches.bmo.com/on/waterloo/ and /kitchener/, read 2026-12-24"
+  },
+  {
+   "source": "locator",
+   "row": "170 University Avenue West, Waterloo",
+   "decision": "machine",
+   "site": "site-170-university-avenue-west",
+   "resolution": "missing from the map; evidence: https://branches.bmo.com/on/waterloo/ and /kitchener/, read 2026-12-24"
+  },
+  {
+   "source": "locator",
+   "row": "360 Phillip Street, Waterloo",
+   "decision": "machine",
+   "site": "site-360-phillip-street",
+   "resolution": "missing from the map; evidence: https://branches.bmo.com/on/waterloo/ and /kitchener/, read 2026-12-24"
+  },
+  {
+   "source": "locator",
+   "row": "94 Bridgeport Road, Waterloo",
+   "decision": "machine",
+   "site": "site-94-bridgeport-road",
+   "resolution": "missing from the map; evidence: https://branches.bmo.com/on/waterloo/ and /kitchener/, read 2026-12-24"
+  },
+  {
+   "source": "locator",
+   "row": "640 Parkside Drive, Waterloo",
+   "decision": "machine",
+   "site": "site-640-parkside-drive",
+   "resolution": "missing from the map; evidence: https://branches.bmo.com/on/waterloo/ and /kitchener/, read 2026-12-24"
+  },
+  {
+   "source": "locator",
+   "row": "40 Pioneer Drive, Kitchener",
+   "decision": "machine",
+   "site": "site-40-pioneer-drive",
+   "resolution": "missing from the map; evidence: https://locator.nbc.ca/on/kitchener and /waterloo, The Exchange machines, read 2026-12-24"
+  },
+  {
+   "source": "locator",
+   "row": "540 Westforest Trail, Kitchener",
+   "decision": "machine",
+   "site": "site-540-westforest-trail",
+   "resolution": "missing from the map; evidence: https://locator.nbc.ca/on/kitchener and /waterloo, The Exchange machines, read 2026-12-24"
+  },
+  {
+   "source": "locator",
+   "row": "655 Strasburg Road, Kitchener",
+   "decision": "machine",
+   "site": "site-655-strasburg-road",
+   "resolution": "missing from the map; evidence: https://locator.nbc.ca/on/kitchener and /waterloo, The Exchange machines, read 2026-12-24"
+  },
+  {
+   "source": "locator",
+   "row": "1606 Battler Road, Kitchener",
+   "decision": "machine",
+   "site": "site-1606-battler-road",
+   "resolution": "missing from the map; evidence: https://locator.nbc.ca/on/kitchener and /waterloo, The Exchange machines, read 2026-12-24"
+  },
+  {
+   "source": "locator",
+   "row": "366 Victoria Street North, Kitchener",
+   "decision": "machine",
+   "site": "site-366-victoria-street-north",
+   "resolution": "missing from the map; evidence: https://locator.nbc.ca/on/kitchener and /waterloo, The Exchange machines, read 2026-12-24"
+  },
+  {
+   "source": "locator",
+   "row": "500 King Street North, Waterloo",
+   "decision": "machine",
+   "site": "site-500-king-street-north",
+   "resolution": "missing from the map; evidence: https://locator.nbc.ca/on/kitchener and /waterloo, The Exchange machines, read 2026-12-24"
+  },
+  {
+   "source": "map",
+   "row": "node/4346458076",
+   "decision": "excluded",
+   "resolution": "a bitcoin machine with no confirmed debit withdrawal"
+  },
+  {
+   "source": "map",
+   "row": "node/5777317007",
+   "decision": "excluded",
+   "resolution": "a bitcoin machine with no confirmed debit withdrawal"
+  },
+  {
+   "source": "map",
+   "row": "node/6283688462",
+   "decision": "excluded",
+   "resolution": "its operator lists every machine in this area and not this one"
+  },
+  {
+   "source": "map",
+   "row": "node/503048787",
+   "decision": "excluded",
+   "resolution": "its operator now gives 180 King Street West for this branch, which has its own map row"
+  },
+  {
+   "source": "map",
+   "row": "node/1884309930",
+   "decision": "excluded",
+   "resolution": "the 18 December directory has no branch of this bank here and nothing newer shows one"
+  },
+  {
+   "source": "map",
+   "row": "node/3317173665",
+   "decision": "excluded",
+   "resolution": "its operator lists every machine in this area and not this one"
+  },
+  {
+   "source": "map",
+   "row": "node/9181092791",
+   "decision": "excluded",
+   "resolution": "a bitcoin machine with no confirmed debit withdrawal"
+  },
+  {
+   "source": "map",
+   "row": "node/11961617723",
+   "decision": "excluded",
+   "resolution": "a corporate office without retail cash service"
+  },
+  {
+   "source": "map",
+   "row": "node/13932137753",
+   "decision": "excluded",
+   "resolution": "a bitcoin machine with no confirmed debit withdrawal"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/003",
+   "decision": "excluded",
+   "resolution": "not on the operator's own Kitchener page"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/012",
+   "decision": "excluded",
+   "resolution": "a routing row the directory itself places under another branch"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/017",
+   "decision": "excluded",
+   "resolution": "a routing row the directory itself places under another branch"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/018",
+   "decision": "excluded",
+   "resolution": "a routing row the directory itself places under another branch"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/019",
+   "decision": "excluded",
+   "resolution": "administration, lending or processing, without a public cash counter"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/020",
+   "decision": "excluded",
+   "resolution": "administration, lending or processing, without a public cash counter"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/021",
+   "decision": "excluded",
+   "resolution": "administration, lending or processing, without a public cash counter"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/022",
+   "decision": "excluded",
+   "resolution": "private banking by appointment, without a public cash counter"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/023",
+   "decision": "excluded",
+   "resolution": "private banking by appointment, without a public cash counter"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/024",
+   "decision": "excluded",
+   "resolution": "a routing row the directory itself places under another branch"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/027",
+   "decision": "excluded",
+   "resolution": "a routing row the directory itself places under another branch"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/028",
+   "decision": "excluded",
+   "resolution": "a routing row the directory itself places under another branch"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/029",
+   "decision": "excluded",
+   "resolution": "a routing row the directory itself places under another branch"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/032",
+   "decision": "excluded",
+   "resolution": "a routing row the directory itself places under another branch"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/033",
+   "decision": "excluded",
+   "resolution": "a routing row the directory itself places under another branch"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/036",
+   "decision": "matched",
+   "site": "site-50-sportsworld",
+   "resolution": "the same office as the Sportsworld branch after the banks merged"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/038",
+   "decision": "excluded",
+   "resolution": "administration, lending or processing, without a public cash counter"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/039",
+   "decision": "excluded",
+   "resolution": "administration, lending or processing, without a public cash counter"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/042",
+   "decision": "matched",
+   "site": "n987396398",
+   "resolution": "another routing row for the Fischer-Hallman branch"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/043",
+   "decision": "matched",
+   "site": "n987396398",
+   "resolution": "another routing row for the Fischer-Hallman branch"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/044",
+   "decision": "matched",
+   "site": "n987396398",
+   "resolution": "another routing row for the Fischer-Hallman branch"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/045",
+   "decision": "matched",
+   "site": "n987396398",
+   "resolution": "another routing row for the Fischer-Hallman branch"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/046",
+   "decision": "excluded",
+   "resolution": "administration, lending or processing, without a public cash counter"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/047",
+   "decision": "excluded",
+   "resolution": "administration, lending or processing, without a public cash counter"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/048",
+   "decision": "excluded",
+   "resolution": "administration, lending or processing, without a public cash counter"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/049",
+   "decision": "excluded",
+   "resolution": "administration, lending or processing, without a public cash counter"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/053",
+   "decision": "excluded",
+   "resolution": "administration, lending or processing, without a public cash counter"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/054",
+   "decision": "excluded",
+   "resolution": "administration, lending or processing, without a public cash counter"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/055",
+   "decision": "excluded",
+   "resolution": "no current page on the operator's own site, unlike its open branches"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/057",
+   "decision": "excluded",
+   "resolution": "administration, lending or processing, without a public cash counter"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/060",
+   "decision": "excluded",
+   "resolution": "no current page on the operator's own site, unlike its open branches"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/061",
+   "decision": "excluded",
+   "resolution": "administration, lending or processing, without a public cash counter"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/062",
+   "decision": "excluded",
+   "resolution": "administration, lending or processing, without a public cash counter"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/063",
+   "decision": "excluded",
+   "resolution": "no current page on the operator's own site, unlike its open branches"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/066",
+   "decision": "excluded",
+   "resolution": "a routing row the directory itself places under another branch"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/067",
+   "decision": "excluded",
+   "resolution": "administration, lending or processing, without a public cash counter"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/069",
+   "decision": "excluded",
+   "resolution": "a routing row the directory itself places under another branch"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/070",
+   "decision": "excluded",
+   "resolution": "administration, lending or processing, without a public cash counter"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/071",
+   "decision": "excluded",
+   "resolution": "a routing row the directory itself places under another branch"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/072",
+   "decision": "excluded",
+   "resolution": "a routing row the directory itself places under another branch"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/073",
+   "decision": "excluded",
+   "resolution": "a routing row the directory itself places under another branch"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/074",
+   "decision": "excluded",
+   "resolution": "a routing row the directory itself places under another branch"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/075",
+   "decision": "excluded",
+   "resolution": "a routing row the directory itself places under another branch"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/076",
+   "decision": "excluded",
+   "resolution": "a routing row the directory itself places under another branch"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/077",
+   "decision": "excluded",
+   "resolution": "a routing row the directory itself places under another branch"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/078",
+   "decision": "excluded",
+   "resolution": "a routing row the directory itself places under another branch"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/079",
+   "decision": "excluded",
+   "resolution": "a routing row the directory itself places under another branch"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/084",
+   "decision": "excluded",
+   "resolution": "administration, lending or processing, without a public cash counter"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/086",
+   "decision": "excluded",
+   "resolution": "administration, lending or processing, without a public cash counter"
+  },
+  {
+   "source": "directory",
+   "row": "bank/kitchener/087",
+   "decision": "excluded",
+   "resolution": "administration, lending or processing, without a public cash counter"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/003",
+   "decision": "excluded",
+   "resolution": "private banking by appointment, without a public cash counter"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/009",
+   "decision": "excluded",
+   "resolution": "unconfirmed: no map evidence, not in a third-party branch list, and their own locator could not be read"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/011",
+   "decision": "excluded",
+   "resolution": "unconfirmed: no map evidence, not in a third-party branch list, and their own locator could not be read"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/012",
+   "decision": "excluded",
+   "resolution": "unconfirmed: no map evidence, not in a third-party branch list, and their own locator could not be read"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/014",
+   "decision": "excluded",
+   "resolution": "administration, lending or processing, without a public cash counter"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/015",
+   "decision": "excluded",
+   "resolution": "administration, lending or processing, without a public cash counter"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/017",
+   "decision": "excluded",
+   "resolution": "unconfirmed: no map evidence, not in a third-party branch list, and their own locator could not be read"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/024",
+   "decision": "excluded",
+   "resolution": "administration, lending or processing, without a public cash counter"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/025",
+   "decision": "excluded",
+   "resolution": "the bank left Canada in 2024 and its branches closed"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/026",
+   "decision": "excluded",
+   "resolution": "an online bank head office; the machine there is listed under its own network"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/027",
+   "decision": "excluded",
+   "resolution": "an online bank head office; the machine there is listed under its own network"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/028",
+   "decision": "excluded",
+   "resolution": "an online bank head office; the machine there is listed under its own network"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/029",
+   "decision": "excluded",
+   "resolution": "administration, lending or processing, without a public cash counter"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/030",
+   "decision": "excluded",
+   "resolution": "administration, lending or processing, without a public cash counter"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/031",
+   "decision": "excluded",
+   "resolution": "administration, lending or processing, without a public cash counter"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/032",
+   "decision": "excluded",
+   "resolution": "no current page on the operator's own site, unlike its open branches"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/035",
+   "decision": "excluded",
+   "resolution": "private banking by appointment, without a public cash counter"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/036",
+   "decision": "excluded",
+   "resolution": "private banking by appointment, without a public cash counter"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/040",
+   "decision": "excluded",
+   "resolution": "administration, lending or processing, without a public cash counter"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/041",
+   "decision": "excluded",
+   "resolution": "no current page on the operator's own site, unlike its open branches"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/043",
+   "decision": "excluded",
+   "resolution": "a routing row the directory itself places under another branch"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/044",
+   "decision": "excluded",
+   "resolution": "a routing row the directory itself places under another branch"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/045",
+   "decision": "excluded",
+   "resolution": "a routing row the directory itself places under another branch"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/046",
+   "decision": "excluded",
+   "resolution": "a routing row the directory itself places under another branch"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/047",
+   "decision": "excluded",
+   "resolution": "a routing row the directory itself places under another branch"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/052",
+   "decision": "excluded",
+   "resolution": "a routing row the directory itself places under another branch"
+  },
+  {
+   "source": "directory",
+   "row": "bank/waterloo/055",
+   "decision": "excluded",
+   "resolution": "a routing row the directory itself places under another branch"
+  },
+  {
+   "source": "directory",
+   "row": "credit-union/kitchener/001",
+   "decision": "excluded",
+   "resolution": "head office: its own page says no branch service and no machine"
+  },
+  {
+   "source": "directory",
+   "row": "credit-union/kitchener/002",
+   "decision": "excluded",
+   "resolution": "head office: its own page says no branch service and no machine"
+  },
+  {
+   "source": "directory",
+   "row": "credit-union/kitchener/004",
+   "decision": "excluded",
+   "resolution": "head office: its own page says no branch service and no machine"
+  },
+  {
+   "source": "directory",
+   "row": "credit-union/kitchener/008",
+   "decision": "excluded",
+   "resolution": "a routing row the directory itself places under another branch"
+  },
+  {
+   "source": "directory",
+   "row": "credit-union/kitchener/010",
+   "decision": "excluded",
+   "resolution": "an office that the credit union does not list as a branch"
+  }
+ ]
+}

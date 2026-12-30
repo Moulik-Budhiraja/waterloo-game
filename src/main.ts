@@ -1,14 +1,96 @@
+import {observerDraw} from './things/third-person-camera/observer.ts'
+import {reflectionMasks} from './things/ground-surfaces/reflections.ts'
+import {clipSurfaces} from './things/level-of-detail/clip.ts'
+import {doorBanks} from './things/level-of-detail/entrances.ts'
+import {depthBatch} from './things/level-of-detail/depth.ts'
+import {bindInstances} from './things/level-of-detail/instances.ts'
+import {bindFurniture} from './things/level-of-detail/furnishings.ts'
+import {fleetViews} from './things/level-of-detail/fleet.ts'
+import {plantViews} from './things/level-of-detail/plants.ts'
+import {shareSceneUniforms} from './scene-uniforms.ts'
+import {walkingShadow} from './walking-shadow.ts'
+import {classifiedsQA} from './things/classifieds-and-marketplace/registry.ts'
+import {labs as timetableLabs} from './things/grt-network-and-timetables/thing.ts'
+import {labs as grtLabs} from './things/grt-bus-fleet/thing.ts'
+import {checkoutCase} from './things/checkout-counters-and-tills/view.ts'
+import {finishBench} from './things/sitting-leaning-lying-poses/thing.ts'
+import {calls as liftCalls} from './things/reach-and-press/surfaces.ts'
+import {boards} from './things/sit-anywhere/bench.ts'
+import {admissions} from './things/smart-object-actions/city.ts'
+import {labs as homeLightLabs} from './things/home-lighting-fixtures/thing.ts'
+import {labs as utilityLabs} from './things/home-utilities-and-hvac/thing.ts'
+import {deskPose} from './things/desks-and-office-chairs-home/pose.ts'
+import {labs as deskLabs} from './things/desks-and-office-chairs-home/thing.ts'
+import {labs as plumbingLabs} from "./things/plumbing-fixtures/thing.ts"
+import {labs as officeLabs} from './things/office-furniture/thing.ts'
+import {worlds as restWorlds,labs as restLabs} from './things/furniture-interactions/thing.ts'
+import {labs as seatingLabs} from "./things/sofas-and-armchairs/thing.ts"
+import {smartCourts} from './things/smart-object-actions/thing.ts'
+import {hosts as vehicleHosts} from './things/vehicle-framework/providers.ts'
+import {catalogueLabs} from './things/vehicle-catalogue/lab.ts'
+import {vehicleAudioLabs} from './things/vehicle-audio/lab.ts'
+import {vehicleLabs} from './things/vehicle-framework/lab.ts'
+import {ambientView,prepareReflection} from './things/ambient-light-and-occlusion/view.ts'
+import {drawNight} from './things/night-light-rendering/view.ts'
+import {presentations} from './things/night-light-rendering/live.ts'
+import {probes as plateProbes} from './things/room-plates/qa.ts'
+import {drawFlight} from './things/time-of-day-lighting/flight.ts'
+import {receiver} from './things/night-light-rendering/material.ts'
+import {lightingScenes} from './things/time-of-day-lighting/thing.ts'
+import {moonQA} from './things/moon-and-moonlight/thing.ts'
+import {aerialSky,prepareSky,skyQA} from './things/sky-and-atmosphere/thing.ts'
+import {fogQA} from './things/fog-and-mist/thing.ts'
+import {junction} from './things/junction-control-and-signal-timing/thing.ts'
+import {label as words} from './things/localized-text-system/city.ts'
+import {primaryText,caption} from './things/localized-text-system/controls.ts'
+import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
+import {copy,english,fixed,phrase} from './things/localized-text-system/screen.ts'
 import {presentDetail} from './things/level-of-detail/thing.ts'
+import {beforeServicePhysics} from './things/offscreen-city-simulation/thing.ts'
+import {cityServicesQA} from './things/offscreen-city-simulation/qa.ts'
+import {groupQA} from './things/group-walking-and-formations/thing.ts'
 import {navigationQA,navigationTraffic} from './things/navigation/thing.ts'
 import {worlds,roomPoint} from './things/environment-state/geometry.ts'
 import {environmentQA,readers} from "./things/environment-state/thing.ts"
+import {groundFeelQA} from './things/ground-material-behaviour/thing.ts'
+import {forests} from "./things/surface-weather-layer/render.ts"
+import {morningQA} from "./things/frost-and-dew/thing.ts"
+import {surfaceWeatherQA} from "./things/surface-weather-layer/thing.ts"
+import {iceQA} from "./things/ice-and-black-ice/thing.ts"
+import {weatherQA} from "./things/weather-system/thing.ts"
+import {phenologyQA} from './things/seasonal-phenology/thing.ts'
+import {comfortQA} from "./things/temperature-and-comfort/thing.ts"
 import {worlds as gossipWorlds} from './things/reputation-and-gossip/thing.ts'
+import {labs as behaviourLabs} from './things/animal-behaviour-framework/thing.ts'
 import {qaWorlds as perceptionWorlds} from './things/perception/thing.ts'
+import {parts as reachParts} from './things/reach-and-press/fit.ts'
+import {reaches,labs as reachLabs} from './things/reach-and-press/thing.ts'
 import {chairBack} from './things/interaction-arbitration/geometry.ts'
-import {choices,action as actionOffer,space} from './things/interaction-arbitration/live.ts'
+import {pointKey,choices,action as actionOffer,space} from './things/interaction-arbitration/live.ts'
+import {pickups,pickupQA} from './things/pick-up-and-hold/thing.ts'
+import {gripQA} from './things/held-props-and-grips/thing.ts'
 import {inventoryQA,primary as inventoryPrimary} from './things/inventory-and-ownership/thing.ts'
+import {voiceQA} from './things/voice-pipeline/thing.ts'
 import {residentQA} from './things/resident-model/thing.ts'
+import {traitsQA} from './things/personality-traits/thing.ts'
+import {moodsQA} from './things/moods-and-emotions/thing.ts'
+import {ephemerisQA} from './things/sun-moon-ephemeris/thing.ts'
+import {createView,views} from './things/sun-moon-ephemeris/live.ts'
+import {timetableQA} from './things/uw-course-timetable/qa.ts'
 import {clockQA,bridge,links} from './things/game-clock/thing.ts'
+import {probes as resultsProbes} from './things/simulated-local-sports-results/qa.ts'
+import {mantleTests} from './things/ledge-grab-and-mantle/thing.ts'
+import {jumpTests} from './things/jump-and-landing/thing.ts'
+import {gaitTests} from './things/locomotion-gaits/thing.ts'
+import {rideTests} from './things/moving-platform-riding/thing.ts'
+import {controllers,controllerTests} from './things/player-controller/thing.ts'
+import {doorWorlds} from './things/door-handling/thing.ts'
+import {sports as sportLabs} from './things/sports-equipment-physics/lab.ts'
+import {labs as bodyLabs} from './things/physics-and-ragdoll/lab.ts'
+import {handlingLabs} from './things/vehicle-handling-physics/lab.ts'
+import {labs as animalLabs} from './things/animal-rigs-and-locomotion/thing.ts'
+import {impactLabs} from './things/material-impact-sounds/qa.ts'
+import {breakageLabs} from './things/breakage-and-debris/lab.ts'
 import {courts,finishPose,finishResidents,resetTravel} from './things/character-animation/thing.ts'
 import {graphics as materialGraphics} from './things/material-library/bridge.ts'
 import {gesture,reconcile} from './things/player-activity-state/live.ts'
@@ -17,6 +99,7 @@ import {probes as socialProbes} from './things/relationships/thing.ts'
 import {fixtures} from './things/player-activity-state/fixtures.ts'
 import {createHost} from './things/feature-modules/index.ts'
 import {catalogue} from './things/feature-modules/catalog.ts'
+import {drawGround} from './things/ground-surfaces/flight.ts'
 import {Surfaces} from './things/ground-surfaces/index.ts'
 import {groundQA} from './things/ground-surfaces/thing.ts'
 import {practiceTable} from './porter-practice.ts'
@@ -36,9 +119,16 @@ import {stops} from './fleet.ts'
 import {installFleet} from './fleet-world.ts'
 import {Shift} from './ion.ts'
 import {Cabins} from './cabins.ts'
+import {probes as bicycleProbes} from './things/bicycle-riding/thing.ts'
 import {installCycles} from './cycles.ts'
 import {neighbours} from './neighbours.ts'
 import {meadow} from './grass.ts'
+import {lake} from './things/wind-field/water.ts'
+import {mapWalls} from './things/wind-field/walls.ts'
+import {advanceWind} from './things/wind-field/motion.ts'
+import {snowQA} from './things/snowfall-rendering/thing.ts'
+import {windQA} from './things/wind-field/thing.ts'
+import {rainQA} from './things/rain-rendering/thing.ts'
 import {Repairs,shop as repairShop} from './repairs.ts'
 import {prices} from './city-state.ts'
 import {Connections} from './connections.ts'
@@ -67,9 +157,14 @@ import {bootstrap,sessions,startTarget} from './things/world-streaming/ground.ts
 import {Physics,Walker} from './physics.ts'
 import {Chase} from './camera.ts'
 import {Sound} from './sound.ts'
+import {mixQA} from '../tools/things/audio-mix-and-priorities/qa.ts'
 import {audioQA} from './things/audio-system/qa.ts'
+import {settingsQA} from './things/settings-menu/qa.ts'
+import {displays,fitting} from './things/settings-menu/display.ts'
+import {onMotion,reduced} from './motion.ts'
 import {Lens} from './lens.ts'
 import {drawTimer,FrameBudget,renderSettings} from './frame-budget.ts'
+import {hosts as exposureHosts} from './things/exposure-and-tonemapping/binding.ts'
 import {LiftPanel} from './lift.ts'
 import {Controls} from './input.ts'
 import {landing} from './travel.ts'
@@ -82,7 +177,8 @@ import {Crowd} from './crowd.ts'
 import {Motors,motorModels} from './motors.ts'
 import {addPorcellino} from './porcellino.ts'
 import {CampusProps} from './site.ts'
-import {getModels,Person} from './people.ts'
+import {getModels,humans,Person} from './people.ts'
+import {reflectedPeople,streetReaders} from './vehicle-reflections.ts'
 import {Terrain} from './terrain.ts'
 import {Interiors} from './interiors.ts'
 import {Architecture} from './buildings.ts'
@@ -99,7 +195,7 @@ async function asset(path:string) {
 const status=el('status')
 function fail(error:unknown) {
   console.error(error)
-  status.textContent=error instanceof Error&&/WebGL/.test(error.message)?'Enable WebGL 2 and reload to explore Waterloo.':'Unable to load campus. Check the connection and try again.'
+  status.textContent=copy(error instanceof Error&&/WebGL/.test(error.message)?'shell.boot.graphics':'shell.boot.connection')
   el('retry').hidden=false
   el('retry').onclick=()=>location.reload()
   document.body.classList.remove('ready')
@@ -115,15 +211,13 @@ async function start(){
   const canvas=el<HTMLCanvasElement>('scene')
   // Lens owns scene antialiasing. The canvas only receives a fullscreen pass.
   const renderer=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',alpha:false})
+  shareSceneUniforms(renderer)
   const mobile=matchMedia('(pointer:coarse)').matches
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFSoftShadowMap
   const sun=new T.DirectionalLight(0xffefdb,3.36)
   sun.castShadow=true
-  const extent=mobile?28:42
-  Object.assign(sun.shadow.camera,{left:-extent,right:extent,top:extent,bottom:-extent,near:.5,far:245})
-  sun.shadow.camera.updateProjectionMatrix()
-  sun.shadow.bias=-.00017
+  const {extent,centreShadow}=walkingShadow(sun,mobile)
   const dome=new T.HemisphereLight(0xbedaff,0xf1d9cf,1.52)
   scene.add(dome,sun,sun.target)
   const gfx=new Graphics()
@@ -131,28 +225,32 @@ async function start(){
   const origin=startTarget(places[0],onDuty)
   const [session,models,vehicles,returnAsset]=await Promise.all([
     bootstrap(origin),
-    getModels(),motorModels(),new GLTFLoader().loadAsync(URL_BASE+'exchange.glb'),gfx.load(),loadFountain(),loadLounge(),document.fonts.load('700 44px "Barlow Condensed"'),document.fonts.load('700 15px Inter')
+    getModels(),motorModels(),new GLTFLoader().loadAsync(URL_BASE+'exchange.glb'),gfx.load(renderer),loadFountain(),loadLounge(),document.fonts.load('700 44px "Barlow Condensed"'),document.fonts.load('700 15px Inter')
   ])
-  status.textContent='Planting trees'
+  status.textContent=copy('shell.boot.trees')
   const data:Campus=session.campus
   data.assembly=session.local?.assembly??await asset('assembly.json').then(r=>r.json())
   const ground=session.ground
   ground.surfaces=new Surfaces(data,ground)
+  await ground.surfaces.connect(session.world,data.date)
   const plan=new Plan(data,ground)
   sessions.set(plan,session)
   const p=new Walker(),phys=new Physics(plan,!!session.local),chase=new Chase(),avatar=new Person(models.student)
   const camera=chase.camera
   const lens=new Lens(renderer,mobile,gfx.inside)
+  clipSurfaces(renderer,lens)
   const terrain=new Terrain(data,ground,gfx)
   session.bind(terrain)
   session.onError=terrain.onError=fail
   const initial=terrain.loadStart(origin.x,origin.z,410)
+  await initial // Place the first outdoor props on the committed faces.
   const grass=await meadow(phys,gfx,mobile)
   terrain.group.add(grass.mesh)
   const arch=new Architecture(plan,gfx,mobile),woods=new Woods(plan,gfx,!!session.local)
   phys.shellCast=arch.viewCast.bind(arch)
+  phys.shellMeshes=arch.cameraMeshes.bind(arch)
   const rooms=new Interiors(phys,gfx,mobile)
-  const budget=new FrameBudget(innerWidth,innerHeight,devicePixelRatio,mobile)
+  const budget=recording?new FrameBudget():new FrameBudget(innerWidth,innerHeight,devicePixelRatio,mobile)
   const mirror=courtMirror(plan,camera,mobile,budget)
   if(mirror)scene.add(mirror)
   const atrium=atriumMirror(plan,camera,mobile,gfx,budget)
@@ -161,8 +259,15 @@ async function start(){
   lawnPartner(models.street[4])
   const site=new CampusProps(phys,gfx,models.sign,undefined,!!session.local)
   const motors=new Motors(site.cars,vehicles,mobile,ground)
+  bindInstances(renderer,scene,camera,[...fleetViews(motors),...plantViews(woods,grass.mesh)],
+    {sun,streams:fleetViews(motors,true)},motors.sky)
+  bindFurniture(renderer,scene,rooms.group,camera,sun)
+  depthBatch(renderer,scene,camera,gfx.walls,[arch.group,site.group])
+  doorBanks(renderer,scene,camera,arch)
+  const masks=reflectionMasks(renderer,terrain,motors.sky)
+  canvas.addEventListener('webglcontextrestored',()=>{motors.moved=true})
   const silver=silverMirror(plan,camera,mobile,motors.sky.renderTarget.texture,gfx.time,gfx.air)
-  if(silver)scene.add(silver)
+  if(silver){scene.add(silver);lake(gfx,silver)}
   addPorcellino(site,models.statue,motors.sky.renderTarget.texture)
   const scenario=new URLSearchParams(location.search).get('ion')
   const shift=onDuty?undefined:new Shift()
@@ -180,6 +285,9 @@ async function start(){
   const yardLife=new YardLife(scene,phys,models.street,site)
   const homeLife=new HomeLife(scene,phys,models.street,rooms)
   crowd.air=gfx.air
+  receiver(gfx.air,avatar.material,'person')
+  receiver(gfx.air,grass.mesh.material,'grass')
+  for(const batch of motors.bins)if(!Array.isArray(batch.material))receiver(gfx.air,batch.material,'motor')
   scene.add(transit.group,crowd.group,motors.group,gfx.sky,rooms.group,terrain.group,arch.group,woods.group,site.group,avatar.group)
   let paused=false,travelling=false,freeze=false,dirty=true,lastDraw=0,steps=0
   let nextWorld=0,lastYaw=Infinity,lastLook=0
@@ -187,21 +295,25 @@ async function start(){
   sound.architecture=arch
   const trail=new TrailHost(scene,crowd,phys,sound)
   const hud=new Hud(data,travel,toggle,()=>!!controls.activity?.can('menuChoice',{owner:'map'}).allowed,session.mapBlocks)
+  if(session.mapBlocks)mapWalls(plan,session.mapBlocks)
   session.mapBlocks=undefined
+  const skyView=createView(waterloo,p,(c,observer)=>atmosphere.set(c,p.elapsed,observer))
   const closeWeather=conditionsPanel(waterloo,()=>{
     hud.map(p)
     hud.mapEvent?.(el('weather').hidden?'back':'weather')
   },open=>{
     if(paused)controls.activity?.sync('map',{focus:{owner:'map',page:open?'conditions':'map'}})
-  },()=>!!controls.activity?.can('menuChoice',{owner:'map'}).allowed)
+  },()=>!!controls.activity?.can('menuChoice',{owner:'map'}).allowed,skyView.times,(...args)=>hud.feedback?.(...args))
   const lift=new LiftPanel((level,otherSide)=>{
     if(!controls.activity?.can('menuChoice',{owner:'lift'}).allowed)return
     const from=rooms.active?.y
     hud.recordInput?.('floor')
     rooms.choose(level,p,chase,otherSide)
     const to=rooms.active?.y
+    // Commit the destination before starting either note of its arrival chime.
+    update(0,true)
     if(from!==undefined&&to!==undefined&&from!==to)sound.engine?.elevator(to>from,{x:p.x,y:to+1.6,z:p.z})
-    update(0,true);render()
+    render()
   })
   const guest=new Person(models.street[0]).owner('player','dish'),server=new Person(models.street[5],3).resident(['dish','server',undefined,'kitchen'])
   guest.ambient.value=server.ambient.value=1
@@ -236,6 +348,7 @@ async function start(){
   const servicePoint=()=>repairs.inside&&repairs.closed?undefined:life.servicePoint(p,chase,rooms,site,crowd)
   const city:Connections=new Connections(life,p,crowd,chase,motors,scene,()=>{controls.clear();dirty=true},
     ()=>!!controls.activity&&!onDuty&&!paused&&!travelling&&!lift.visible,()=>servicePoint()?.product)
+  city.servicePoint=servicePoint
   const repairs=new Repairs(city,rooms)
   const homes=await neighbours(scene,phys,p,life,avatar,traffic,waterloo.value,chase,city,session.local?.town)
   life.commute=shift
@@ -261,8 +374,13 @@ async function start(){
   const stationOffer=()=>detained()||controls.permits('interact')&&(!drive.car&&!homes.busy&&!homes.carrying&&!life.motion&&!life.seat&&!life.product&&!life.reading&&p.grounded)
     ?response.offer(p):undefined
   const cycles:Awaited<ReturnType<typeof installCycles>>=await installCycles(scene,p,phys,chase,life,
-    ()=>!!controls.activity?.can(cycles?.mounted?'control':'enter',{owner:'transport'}).allowed&&!city.state.data.health&&!onDuty&&!drive.car&&!travelling,
+    ()=>!!controls.activity?.can(cycles?.mounted?'control':'enter',{owner:'transport'}).allowed&&!city.out&&!onDuty&&!drive.car&&!travelling,
     ()=>crowd.selected,city.state,avatar)
+  const reflections=reflectedPeople(motors.sky,scene,humans,cycles.root.children,()=>cycles.mounted?avatar:undefined,
+    mesh=>prepareReflection(city,mesh,lens))
+  const readsStreet=streetReaders(models.statue,silver)
+  let localStreet=false,deferredStreet=false
+  cycles.feedback=(...args)=>hud.feedback?.(...args)
   city.workDay=localDay
   city.setMinute=minute=>waterloo.set({...waterloo.choice,minute})
   city.otherDuty=()=>{
@@ -270,17 +388,22 @@ async function start(){
     return !s||!!(s.status.duty||s.status.shift||s.status.household||s.support)
   }
   cycles.changed=()=>controls.reconcile?.()
+  phys.cycle=()=>{
+    if(!cycles.mounted)return
+    const {at:{x,y:z},yaw}=cycles.vehicles[cycles.active]
+    return {x,z,yaw,speed:cycles.speed,half:cycles.active?.745:.57}
+  }
   const learning=city.learning=new Learning(city,rooms)
   city.atTill=()=>servicePoint()?.till==='biryani'
   const recovery=new Recovery(city,()=>waterloo.value.sky==='Snow',async()=>{
-    if(!controls.activity?.can('travel',{owner:'recovery'}).allowed||travelling||city.out||detained()||cabins.pulling||cabins.exiting||city.satchels.move||pets.s.phase!=='idle'||life.product||life.seat||life.motion||city.otherDuty()||crowd.encounters.carrying!==undefined)return false
+    if(!controls.activity?.can('travel',{owner:'recovery'}).allowed||travelling||city.out||detained()||city.passage?.active||cabins.pulling||cabins.exiting||city.satchels.move||pets.s.phase!=='idle'||life.product||life.seat||life.motion||city.otherDuty()||crowd.encounters.carrying!==undefined)return false
     release()
     travelling=true
-    sound.service?.travel(true)
+    sound.travel(true,{x:-908.63092,z:-118.15566})
     controls.clear()
     const a=controls.activity,token=a.begin('travel',{owner:'recovery',target:'MKV'})
     try{return !!token&&await go(-908.63092,-118.15566,-1.47,.18,true,token)}
-    finally{if(token)a.finish(token);travelling=false;sound.service?.travel(false)}
+    finally{if(token)a.finish(token);travelling=false;sound.travel(false)}
   })
   const account=city.state.data
   const study=practiceTable(models.street,p,()=>waterloo.value.minute,
@@ -289,28 +412,30 @@ async function start(){
   window.addEventListener('pagehide',()=>{if(account.custody||account.health)city.state.save()})
   const day=account.busDuty??newDuty()
   day.inventory=account.keys
-  const run=onDuty?await busShift(scene,gfx,models.street,data.drives!,phys,p,traffic,transit,crowd,day,city.state,()=>!!controls.activity?.can('control',{owner:'transport'}).allowed&&!paused&&!travelling&&!freeze):undefined
+  const run=onDuty?await busShift(scene,gfx,models.street,data.drives!,phys,p,traffic,transit,crowd,day,city.state,()=>!!controls.activity?.can('control',{owner:'transport'}).allowed&&!paused&&!travelling&&!freeze,(...args)=>hud.feedback?.(...args)):undefined
   life.used=point=>controls.activity?.begin('use',{owner:'life',instant:true,subtype:point.motion??'point',target:[point.x,point.y,point.z].join('/')})
   life.permits=()=>controls.permits('interact')&&!drive.car&&!cycles.mounted
   controls.reconcile=()=>{
     const a=controls.activity
     if(!a||test?.isolated())return
     const train=phys.riding?transit.trains.find(t=>t.boarded):undefined
-    const support:Snapshot['support']=run?{role:'driver',id:'duty-30'}:
-      drive.car?{role:'driver',id:drive.car.parking?.key??'traffic'}:
+    const legacyRide:Snapshot['support']=run?{role:'driver',id:'duty-30'}:
+      drive.car?{role:'driver',seat:'driver',id:drive.car.parking?.key??'traffic'}:
       cycles.mounted?{role:'rider',id:'cycle-'+cycles.active}:
       train?{role:'passenger',id:'train-'+transit.trains.indexOf(train)}:
       shift?.aboard?{role:'passenger',id:'bus-'+shift.aboard}:
       fleet.moving?{role:'passenger',id:'fleet'}:undefined
+    const support=city.passage?.support??(legacyRide&&city.transfers?{...legacyRide,id:(drive.car&&city.passage?.driverFit(drive.car)?.id)??city.transfers.identify(legacyRide.id)}:legacyRide)
     const chair=life.seat?.point,bag=crowd.encounters.carrying
-    const hands:Snapshot['hands']=homes.carrying?{owner:'household',id:'books',kind:'books',hands:2}:
+    const hands:Snapshot['hands']=pickups.get(city)?.held('player')??city.propHands?.()??(homes.carrying?{owner:'household',id:'books',kind:'books',hands:2}:
+      pets.s.phase==='walking'?{owner:'pets',id:'lead/'+pets.s.index,kind:'prop',hands:1}:
       bag!==undefined?{owner:'bag',id:String(bag),kind:'satchel',hands:1}:
-      life.product?{owner:'life',id:life.product,kind:'food',hands:1}:
+      life.product?{owner:'life',id:life.product,kind:'food',hands:life.hands.plate?2:1}:
       life.reading?{owner:'life',id:String(life.reading.id),kind:'reading',hands:1}:
-      account.picnic?.bag?{owner:'picnic',id:'picnic',kind:'picnic',hands:1}:undefined
-    reconcile(a,support,chair?[chair.x,chair.y,chair.z].join('/'):undefined,hands,{
-      duty:!!run,shift:day.owner==='driver',receipt:!!account.custody,down:city.out,injured:!!account.health,
-      moving:!!(drive.speed||cycles.speed||train?.state.speed||fleet.moving||run),household:homes.busy||homes.carrying,
+      account.picnic?.bag?{owner:'picnic',id:'picnic',kind:'picnic',hands:1}:city.referenceHands?.())
+    reconcile(a,support,support?.seat??life.bench?.key??(chair?[chair.x,chair.y,chair.z].join('/'):undefined),hands,{
+      duty:!!run,shift:day.owner==='driver',receipt:!!account.custody,down:city.out,injured:city.out,
+      moving:!!(city.passage?.passengerSpeed||drive.speed||cycles.speed||train?.state.speed||fleet.moving||run),household:homes.busy||homes.carrying,
       working:!!account.work,wanted:response.active?.state==='follow',sliding:!!chair?.slide,equipped:!!life.product
     },detained()?'detained':'free')
     const use=dishDrop.playing?'return':homes.busy?'books':cabins.pulling?'door':
@@ -319,23 +444,27 @@ async function start(){
       dishDrop.playing?'return':homes.busy?'household':use==='lead'?'pets':'life')
   }
   const dutyButton=document.createElement('button')
-  const atDesk=()=>Math.hypot(p.x-162.86,p.z+488.18)<2.8&&!travelling&&!account.health&&!homes.busy&&!homes.carrying&&
+  const atDesk=()=>Math.hypot(p.x-162.86,p.z+488.18)<2.8&&!travelling&&!city.out&&!homes.busy&&!homes.carrying&&
     !!controls.activity?.can('work',{owner:'work',subtype:'resume'}).allowed
   let requested=false
-  const ask='J  Ask about work'
+  const paintDesk=()=>{
+    if(run)return
+    const field=day.owner==='relief'?ref('bus.desk.relief',{amount:day.receipts[duty],plan:literal(day.residents[3].plan)}):
+      day.owner==='depot'&&!requested?fixed('bus.desk.ask'):
+        ref(day.owner==='driver'?'bus.desk.resume':'bus.desk.start',{time:literal(clock(day.seconds))})
+    dutyButton.textContent=phrase(field)
+  }
   if(!run){
     dutyButton.hidden=true
-    dutyButton.textContent=day.owner==='relief'?'Route 30 · Relief · $'+(day.receipts[duty]/100).toFixed(2)+' · Imani · '+day.residents[3].plan:
-      'J  '+(day.owner==='driver'?'Resume':'Sign on')+' · Route 30 · '+clock(day.seconds)
-    const offerText=dutyButton.textContent
-    if(day.owner==='depot')dutyButton.textContent=ask
+    paintDesk()
     dutyButton.disabled=day.owner==='relief'
     dutyButton.style.cssText='position:fixed;left:50%;bottom:92px;transform:translateX(-50%);padding:12px;background:#ffcf36;color:#192123;border-radius:6px;z-index:4'
     dutyButton.onclick=()=>{
       if(!atDesk()||day.owner==='relief')return
+      hud.feedback?.('desk','duty','select')
       if(day.owner==='depot'&&!requested){
         requested=true
-        dutyButton.textContent=offerText
+        paintDesk()
         return
       }
       signOn(day,account.keys)
@@ -353,26 +482,48 @@ async function start(){
   }
   traffic.obstacles=drive.obstacles
   const cabins=new Cabins(models.street,models.student)
+  cabins.latch=(car,sign)=>sound.roadAdapter?.latch?.(car,sign)
   scene.add(cabins.group)
   drive.impact=(r,vx,vz)=>city.collision(r,vx,vz)
   const choice=choices()
   const free=()=>!controls.blocked&&!onDuty&&!paused&&!travelling&&!lift.visible&&!city.open&&!city.out&&!fleet.moving&&!cabins.exiting&&
     !cycles.mounted&&!cycles.takingKey&&!(cycles.helmet&&cycles.near()>=0)
   const world=()=>free()&&!dishDrop.playing&&!account.custody&&!city.satchels.move&&controls.permits('interact')
-  const ordinary=()=>world()&&!drive.car&&!cabins.pulling&&!homes.carrying&&!homes.busy
+  const ordinary=()=>!city.passage?.support&&!city.passage?.active&&world()&&!drive.car&&!cabins.pulling&&!homes.carrying&&!homes.busy
   const use=(q:import('./life.ts').Offer,h:import('./things/interaction-arbitration/index.ts').Handle)=>{
     const a=controls.activity
     if(!a||!life.permits())return false
     const intent=q.consume?'use':h.winner.verb==='stand'?'stand':q.point?.seat!==undefined&&!q.perform?'sit':undefined
-    if(!intent)return life.execute(p,chase,rooms,site,crowd,sound,q)
     const target=q.consume?'gesture':h.winner.key
+    if(intent==="sit"&&q.point&&pickups.get(city)?.canSit(q.point)===false)return false
+    const bench=life.bench?.use(q,h)
+    if(bench!==undefined)return bench
+    const result=restWorlds.get(life)?.use(q,h,q.point?pointKey(q.point,q.scope):'')
+    if(result!==undefined)return result
+    if(!intent)return life.execute(p,chase,rooms,site,crowd,sound,q)
     const token=a.begin(intent,{owner:'life',target,subtype:q.consume?'eat':intent,movement:q.consume?'free':'anchored'})
     if(!token)return false
     try{
       if(q.consume){
+        const food=account.item?.exchange?undefined:city.state.food,portion=food?.gesture()
+        if(food&&!portion){a.cancel(token,'refused');return false}
         life.execute(p,chase,rooms,site,crowd,sound,q,true)
+        const stamp=food?.stamp()
+        life.portionReceipt=stamp&&JSON.stringify([stamp,life.portions])
+        const receipt=life.portionReceipt
+        life.checkPortion=portion?()=>!h.signal.aborted&&life.portionReceipt===receipt&&portion.valid():undefined
+        if(life.bench?.key)life.cancelServing=()=>{
+          life.cancelServing=life.checkPortion=life.finishPortion=life.portionReceipt=undefined
+          life.motion=undefined
+          h.report('cancel')
+          a.cancel(token,'interrupted')
+        }
         life.finishPortion=()=>{
-          if(h.signal.aborted||!a.commit(token))return false
+          if(h.signal.aborted||!a.commit(token,{effect:portion?.commit})){
+            a.cancel(token,'interrupted')
+            if(!h.signal.aborted){h.report('miss');h.report('finish')}
+            return false
+          }
           h.report('commit');h.report('finish')
           a.finish(token)
           return true
@@ -388,16 +539,17 @@ async function start(){
       return !!ok
     }catch(error){a.cancel(token,'interrupted');throw error}
   }
+  city.canApproach=()=>ordinary()&&!cabins.returning&&city.canDrive()
   controls.sources={
-    custody:()=>free()&&account.custody?[actionOffer('property','review',account.custody.escaped?'Check in':'Review property',240,()=>city.review(),
+    custody:()=>free()&&account.custody?[actionOffer('property','review',fixed(account.custody.escaped?'interaction.custody.check':'interaction.custody.review'),240,()=>city.review(),
       {intent:'review',context:{owner:'custody'}})]:[],
     exchange:()=>{
       if(!free())return []
       const a=controls.activity?.read().action
-      if(dishDrop.playing&&a)return [actionOffer('container',dishDrop.elapsed>=3?'finish':'cancel',dishDrop.elapsed>=3?'Finish':'Cancel',240,release,
+      if(dishDrop.playing&&a)return [actionOffer('container',dishDrop.elapsed>=3?'finish':'cancel',fixed(dishDrop.elapsed>=3?'interaction.container.finish':'interaction.container.cancel'),240,release,
         {intent:'cancel',context:{owner:a.owner,token:a.token}})]
       if(!ordinary()||!available())return []
-      return [actionOffer('container','return','Return container',220,()=>{
+      return [actionOffer('container','return',fixed('interaction.container.return'),220,()=>{
         if(!rooms.active||!available()||!dishDrop.start(waterloo.value.day,waterloo.value.minute))return false
         const [x,z]=rooms.active.world(-18.05,13.43)
         resetTravel(avatar)
@@ -406,7 +558,7 @@ async function start(){
       },{intent:'use',context:{owner:'return',hands:2}})]
     },
     repairs:()=>{
-      const label=ordinary()&&repairs.prompt(),j=repairs.job
+      const label=ordinary()&&repairs.promptText(),j=repairs.job
       if(!label||!j)return []
       const anchor=repairs.anchor()
       return [actionOffer(anchor?.id??'lester',j.phase,label,220,()=>repairs.act(),{revision:j.step,
@@ -418,14 +570,14 @@ async function start(){
         const q=response.offer(p,c)
         if(!q)return []
         const resume=q.act==='resume'
-        return [actionOffer(String(c.index),q.act,q.label,resume?240:210,()=>{
+        return [actionOffer(String(c.index),q.act,q.text??q.label,resume?240:210,()=>{
           const result=response.act(p,c)
           if(result==='push'||result==='repeat'){life.motion='push';life.started=p.elapsed}
         },resume?{intent:'review',context:{owner:'custody'}}:{space:space({...c.owner,y:phys.height(c.owner.x,c.owner.z)},3.3,2,1.34)})]
       })
     },
     neighbours:()=>{
-      const q=world()&&!drive.car&&homes.offer()
+      const q=world()&&!drive.car&&homes.offerText()
       if(!q)return []
       const box=q[0]==='pickup'&&homes.s.ground
       const anchor=box||q[0]==='hello'&&homes.actors[2].group.position
@@ -434,49 +586,96 @@ async function start(){
         {intent:'use',context:{owner:'household'},revision:homes.s.revision,space:target})]
     },
     practice:()=>ordinary()&&!life.seat&&!life.reading?study.contacts().flatMap(q=>{
-      const label=study.label(q.i)
+      const label=study.promptText(q.i)
       return label?[actionOffer([q.x,q.y,q.z].join(':'),'study',label,200,()=>study.act(q.i),
-        {intent:'use',context:{owner:'practice'},revision:label,space:space(q,1.24,.35,1.18)})]:[]
+        {intent:'use',context:{owner:'practice'},revision:english(label),space:space(q,1.24,.35,1.18)})]:[]
     }):[],
     picnic:()=>{
-      const label=ordinary()&&picnic.prompt()
+      const label=ordinary()&&picnic.promptText()
       if(!label)return []
       const [x,z]=picnic.anchor()
       return [actionOffer('outing','use',label,200,()=>picnic.act(),{revision:account.picnic?.revision??0,intent:'use',context:{owner:'picnic'},
         space:space({x,y:phys.height(x,z),z},1.25,.5,.92)})]
     },
-    satchel:()=>ordinary()?city.bags().map(b=>actionOffer(String(b.id),'pickup','Pick up satchel',190,()=>city.pickup(b.id),
-      {space:space(b,1.6,.65,.22),intent:'pickup',context:{owner:'bag',target:String(b.id)}})):[],
+    satchel:v=>ordinary()?city.bags().flatMap(b=>{
+      const aim=pickups.get(city)?.bagAim(v,b)
+      if(aim===null)return []
+      return [actionOffer(String(b.id),'pickup',fixed('interaction.bag.pickup'),190,()=>city.pickup(b.id),
+        {space:space(b,1.6,.65,.22,aim?0:.484,aim),directOnly:!!aim,revision:[b.x,b.y,b.z,b.angle].join('/'),
+          intent:'pickup',context:{owner:'bag',target:String(b.id)}})]
+    }):[],
     vehicle:()=>{
-      if(!world())return []
+      if(cycles.enabled()&&cycles.near()===0){
+        const riding=cycles.mounted,brake=cycles.speed>.55
+        const verb=riding?brake?'brake':'dismount':!cycles.resident.lease?'rent':cycles.helmet?'mount':'helmet'
+        const label=verb==='rent'?ref('cycle.action.rent',{amount:100,rate:35}):fixed(verb==='brake'?'cycle.action.brake':verb==='dismount'?'cycle.action.dismount':verb==='mount'?'cycle.action.mount':'cycle.action.helmet')
+        return [actionOffer('cycle-0',verb,label,riding?240:185,()=>cycles.act(),
+          {intent:riding?brake?'control':'exit':'enter',context:{owner:'transport',speed:cycles.speed}})]
+      }
+      const continuation=city.passage?.continuation
+      if(continuation&&free())return [actionOffer(continuation.id,'hurry',continuation.prompt,240,
+        h=>city.passage?.hurry(h.device),{intent:'exit',context:{owner:'transport',token:continuation.token}})]
+      if(!world()||city.passage?.active)return []
+      if(city.passage?.support)return [actionOffer(city.passage.support.id,'exit',fixed('interaction.car.exit'),240,
+        h=>city.passage?.beginExit(city.passage.passengerCar!,cabins,h.device),{intent:'exit',context:{owner:'transport',speed:city.passage.passengerSpeed}})]
       if(drive.car){
-        const speed=Math.abs(drive.speed),brake=speed>.55
-        return [actionOffer(drive.car.parking?.key??'traffic',brake?'brake':'exit',brake?Math.round(speed*3.6)+' km/h · Brake':'Park and exit',240,
-          ()=>{if(brake)drive.braking=true;else cabins.exit(city)},{intent:brake?'control':'exit',context:{owner:'transport',speed}})]
+        const speed=drive.exitSpeed,brake=drive.brakeBeforeExit
+        return [actionOffer(drive.car.parking?.key??'traffic',brake?'brake':'exit',brake?ref('interaction.car.brake',{speed:Math.round(speed*3.6)}):fixed('interaction.car.exit'),240,
+          h=>{
+            if(brake)drive.braking=true
+            else if(drive.car&&city.passage?.bound(drive.car))return city.passage.beginExit(drive.car,cabins,h.device)
+            else cabins.exit(city)
+          },{intent:brake?'control':'exit',context:{owner:'transport',speed:brake?speed:Math.min(speed,.55)}})]
       }
       if(cabins.pulling){
         const a=controls.activity?.read().action,label=cabins.prompt(p.elapsed)
-        return a&&label?[actionOffer(String(cabins.pulling.driver.id),'advance',label,240,()=>cabins.advance(p.elapsed),
+        return a&&label?[actionOffer(String(cabins.pulling.driver.id),'advance',fixed(cabins.pulling.phase==='vacant'?'interaction.car.enter':'interaction.car.pull'),240,()=>cabins.advance(p.elapsed),
           {intent:'cancel',context:{owner:a.owner,token:a.token}})]:[]
       }
       if(!ordinary()||!city.canDrive())return []
-      const doors=[...cabins.eligibleDoors(traffic,p,phys)].map(q=>actionOffer('driver-'+q.driver.id,'open','Open driver door',180,
+      const doors=[...cabins.eligibleDoors(traffic,p,phys)].map(q=>actionOffer('driver-'+q.driver.id,'open',fixed('interaction.car.open'),180,
         ()=>cabins.start(traffic,p,phys,q.driver),{intent:'enter',context:{owner:'transport'},space:space(q,4,.8,1)}))
-      if(!cabins.returning)drive.nearby(p,undefined,(car,x,z)=>doors.push(actionOffer(car.parking!.key,'enter','Get in car',180,
+      if(!cabins.returning)drive.nearby(p,undefined,(car,x,z)=>!city.passage?.bound(car)&&doors.push(actionOffer(car.parking!.key,'enter',fixed('interaction.car.enter'),180,
         ()=>{if(!cabins.resume(car,city))city.vehicle(car)},{intent:'enter',context:{owner:'transport'},space:space(car,2.41,.54,1,.484,{x,y:car.y+1,z})})))
       return doors
     },
-    lift:()=>ordinary()&&canLift()?rooms.active!.elevators.filter(l=>rooms.liftAt(p,l)).map(l=>
-      actionOffer([l.x,l.z,rooms.active!.level].join(':'),'use','Elevator',180,()=>{controls.clear();lift.open(rooms,p,l)},
-        {intent:'openMenu',context:{owner:'lift'},space:space({x:l.x,y:rooms.active!.y,z:l.z},1.82,.79,1.18)})):[],
+    lift:()=>ordinary()&&canLift()?rooms.active!.elevators.filter(l=>rooms.liftAt(p,l)).flatMap(l=>{
+      const id=[l.x,l.z,rooms.active!.level].join(':'),open=()=>{controls.clear();lift.open(rooms,p,l)}
+      const points=liftCalls.get(l),reach=reaches.get(p)
+      if(!points||!reach)return [actionOffer(id,'use',fixed('lift.picker.name'),180,open,
+        {intent:'openMenu',context:{owner:'lift'},space:space({x:l.x,y:rooms.active!.y,z:l.z},1.82,.79,1.18)})]
+      return points.flatMap((point,i)=>{
+        const part=reachParts.get(point)
+        if(!part||points.length>1&&!l.stops.some(n=>i%2?n>rooms.active!.level:n<rooms.active!.level))return []
+        part.guard=()=>!!rooms.liftAt(p,l)&&rooms.active===part.room
+        part.panel=open
+        const key=id+'/'+i
+        const o=actionOffer(key,'use',fixed('lift.picker.name'),180,()=>false,
+          {intent:'use',context:{owner:'lift',target:key},space:space(point,1.82,.79,1.18)})
+        reach.decorate(o,point)
+        return [o]
+      })
+    }):[],
     life:v=>{
-      if(!ordinary()||repairs.inside&&repairs.closed)return []
+      const stopping=life.bench?.key&&(life.cancelServing||life.bench.shifting)&&free()&&!drive.car&&!cycles.mounted
+      if(!ordinary()&&!stopping||repairs.inside&&repairs.closed)return []
       const a=controls.activity?.read().action
       const aim=v.touch&&{...v.touch,pad:0}
       return life.candidates(p,chase,rooms,site,crowd,aim).map(q=>{
         const product=q.point?.product
-        if(product&&(q.point!.till!=='biryani'||q.label.startsWith('Order')))q.label+=' · $'+prices[product]
+        if(product&&q.order){
+          const amount=prices[product]*100
+          const price=q.point?.till==='biryani'?ref(q.relief?'interaction.till.lee':'interaction.till.price',{amount}):
+            ref('interaction.action.price',{action:literal(q.label,'en-CA'),amount})
+          Object.assign(q,caption(price))
+        }
         const o=choice(q,!!aim,h=>use(q,h),!!life.seat,life.gesture==='folding')
+        if(q.point&&q.scope==='terrain')life.bench?.aim(o,q.point,v)
+        if(o.verb==='stand')life.bench?.decorate(o)
+        const reach=reaches.get(p)
+        if(reach)reach.decorate(o,q.point)
+        else if(q.point&&reachParts.has(q.point))o.eligible=()=>false
+        restWorlds.get(life)?.decorate(o,q.point)
         if(q.pet&&!['bag','check','call','report'].includes(q.pet)){
           const dog=q.pet==='sight'||q.pet==='tag',at=pets.at(dog?pets.s.t:0)
           const base={x:at.hx,y:phys.plan.floor(at.hx,at.hz),z:at.hz}
@@ -487,7 +686,11 @@ async function start(){
           o.continuation=true
         }
         if(q.consume)o.context.target='gesture'
-        if(o.space&&q.point?.seat!==undefined)o.space.terminal=chairBack(phys,q.point)
+        // Aim above the Williams high chair's setback rail. Keep both
+        // visibility casts, the original feet, radius and reach.
+        if(o.space&&q.point?.seat!==undefined&&rooms.active?.l.b.id===39606059&&Math.abs(q.point.y-rooms.active.y-.224)<.001)
+          o.space.aim={x:q.point.x,y:rooms.active.y+1.112,z:q.point.z}
+        if(o.space&&q.point?.seat!==undefined)o.space.terminal=boards.get(q.point)?.()?.terminal??chairBack(phys,q.point)
         if(a&&['folding','reading'].includes(a.subtype!)){
           o.intent='cancel';o.context={owner:a.owner,token:a.token};o.continuation=true
         }
@@ -497,20 +700,29 @@ async function start(){
     equipment:v=>{
       if(!free()||repairs.inside&&repairs.closed||life.motion||life.reading||!p.grounded)return []
       if(life.product&&v.item===life.product){
-        const label=['coffee','drink','tea'].includes(life.product)?'Take a sip':'Take a bite'
-        return [actionOffer(v.item,'eat',label,0,h=>use({consume:true,label},h),{slot:'primary',item:v.item,intent:'use',context:{owner:'life',target:'gesture'}})]
+        if(life.canConsume&&!life.canConsume())return []
+        const label=fixed(['coffee','drink','tea'].includes(life.product)?'interaction.action.sip':'interaction.action.bite')
+        return [actionOffer(v.item,'eat',label,0,h=>use({consume:true,...caption(label)},h),{slot:'primary',item:v.item,intent:'use',context:{owner:'life',target:'gesture'}})]
       }
-      if(v.item!=='fists'||life.seat||p.elapsed-city.strike<.48)return []
-      return [actionOffer('fists','swing','Punch',0,h=>{
+      const pickup=pickups.get(city),load=pickup?.held("player")
+      if(pickup&&load)return [actionOffer(load.id,"use","Use",0,()=>pickup.use(),{slot:"primary",item:v.item,intent:"use",context:{owner:"pick-up-and-hold",target:load.id}})]
+      if(life.seat||city.boundMelee||p.elapsed-city.strike<.48)return []
+      if(v.item!=='fists'&&controls.activity?.read().hands?.kind!=='satchel')return []
+      return [actionOffer('fists','swing',fixed('interaction.action.punch'),0,h=>{
         const before=city.strike
         hud.recordInput?.('strike')
-        inventoryPrimary(city,()=>city.punch({...h.view.touch??{x:0,y:0},pad:0}))
+        inventoryPrimary(city,()=>{
+          if(city.fistsReady?.()!==false)city.punch({...h.view.touch??{x:0,y:0},pad:0},h.view.yaw)
+        })
         if(city.strike===before)return !!city.satchels.move
         city.strikeReport=h
         return 'pending'
-      },{slot:'primary',item:'fists',intent:'fight',context:{owner:'combat',target:'aim'}})]
+      },{slot:'primary',item:v.item,intent:'fight',context:{owner:'combat',target:'aim'}})]
     }
   }
+  city.isolatedCombat=()=>!!test?.isolated()
+  city.meleeAvailable=()=>free()&&!pickups.get(city)?.held("player")&&!(repairs.inside&&repairs.closed)&&!life.motion&&!life.reading&&!life.seat&&!life.product&&
+    !test?.isolated()&&!controls.arbitration?.qa?.isolated
   controls.afterAction=()=>{controls.reconcile?.();dirty=true}
   controls.overridden=()=>!!lift.override?.()
   controls.display=(w)=>{
@@ -518,23 +730,28 @@ async function start(){
     lift.prompt.classList.toggle('petAction',w?.kind==='pet')
     const chair=life.seat?.point
     const adjacent=chair&&life.reading?.opened===undefined?[chair.left?'A':'',chair.right?'D':''].filter(Boolean).join(' '):''
-    lift.sync(w?.label,adjacent,w&&[w.key,w.owner,w.generation,w.revision,w.activity].join(':'))
+    lift.sync(w?.label,adjacent,w&&[w.key,w.owner,w.generation,w.revision,w.activity].join(':'),'E',w?.text)
   }
+  let resolution=1,direct=false
+  const baseRatio=()=>Math.min(Math.sqrt((mobile?1400000:3350000)/(innerWidth*innerHeight)),devicePixelRatio,mobile?1.6:1.5)
+  const scaleLimit=()=>renderer.capabilities.maxTextureSize/(Math.max(innerWidth,innerHeight)*baseRatio())
   function sizeTargets(){
+    const chosen=fitting(resolution,scaleLimit())
     const {output,scale,samples,shadow}=renderSettings(budget.level,innerWidth,innerHeight,devicePixelRatio,mobile)
-    if(canvas.width!==Math.floor(innerWidth*output)||canvas.height!==Math.floor(innerHeight*output)||renderer.getPixelRatio()!==output)
-      renderer.setDrawingBufferSize(innerWidth,innerHeight,output)
+    const ratio=output*chosen
+    if(canvas.width!==Math.floor(innerWidth*ratio)||canvas.height!==Math.floor(innerHeight*ratio)||renderer.getPixelRatio()!==ratio)
+      renderer.setDrawingBufferSize(innerWidth,innerHeight,ratio)
     lens.resize(renderer,scale,samples)
     const light=sun.shadow
-    if(light.mapSize.x!==shadow){
+    if(!mobile&&light.mapSize.x!==shadow){
       light.map?.dispose()
       light.map=null
       light.mapSize.setScalar(shadow)
-      // Keep the slope bias in step with the shadow filter footprint.
       light.normalBias=3.7*extent/shadow
     }
   }
   function resize() {
+    if(!innerWidth||!innerHeight){lens.size.set(0,0);return}
     budget.reset()
     camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
     sizeTargets()
@@ -545,7 +762,8 @@ async function start(){
   addEventListener('resize',resize)
   function toggle(){
     if(run||travelling)return
-    if(city.open)city.close()
+    if(city.passage?.active){city.passage.cancel();return}
+    if(city.open){city.close();return}
     if(lift.visible)lift.close()
     closeWeather()
     release()
@@ -554,6 +772,7 @@ async function start(){
     controls.activity.sync('map',{focus:paused?{owner:'map',page:'map'}:null})
     sound.pause(paused)
     controls.clear()
+    lens.exposure?.preview(paused)
     if(paused)hud.map(p)
     else {bridge(city)?.resume();hud.resume();steps=0;document.body.classList.remove('walking')}
   }
@@ -563,10 +782,23 @@ async function start(){
     controls.arbitration?.edge('interact',false,'action')
   }
   const districts=new Districts(plan,places)
-  function placeName(){
+  function placeName(describe:(text?:Reference)=>void){
+    const info=pets.statusText(p)??response.statusText(p)??
+      (scenario!==null||shift?.aboard||shift?.resident.stage&&shift.resident.stage<5?shift?.titleText():undefined)??transit.titleText()
+    if(info){describe(info);return english(info)}
+    const room=rooms.title(p,(name,level)=>describe(level>0?ref('map.location.floor',{name:literal(name),floor:literal(String(level))}):ref('map.location.lower',{name:literal(name)})))
+    if(room)return room
     const [,,,,x,,z]=stops.petro
-    const title=response.status(p)||(scenario!==null||shift?.aboard||shift?.resident.stage&&shift.resident.stage<5?shift?.title():undefined)||transit.title()||rooms.title(p)||(Math.hypot(p.x-x,p.z-z)<4?"Petro-Canada":districts.title(p.x,p.z,chase.yaw))
-    return (!title||title==='Waterloo'||title==='University of Waterloo')&&homes.onLester()?'Lester Street':title
+    if(Math.hypot(p.x-x,p.z-z)<4)return 'Petro-Canada'
+    let field:Reference|undefined
+    const title=districts.title(p.x,p.z,chase.yaw,value=>field=value)
+    if((!title||field?.key==='map.location.city'||field?.key==='map.location.campus')&&homes.onLester()){
+      const street=fixed('map.location.lester')
+      describe(street)
+      return english(street)
+    }
+    describe(field)
+    return title
   }
   let terminalModels:((x:number,z:number)=>void)|undefined
   function refresh(force=false) {
@@ -576,23 +808,49 @@ async function start(){
     site.update(p.x,p.z)
     terminalModels?.(p.x,p.z)
     motors.update(p.x,p.z)
+    city.damage?.refreshMaterials?.()
     nextWorld=p.elapsed+.133
   }
   const events:unknown[]=[]
   let current=waterloo.value
   hud.lift=lift
-  lift.filter=e=>{if(!controls.filter)return false;controls.filter(e);return true}
+  lift.filter=e=>{if(city.classifieds?.key(e))return true;if(!controls.filter)return false;controls.filter(e);return true}
   if(run)run.clock.sample=seconds=>bridge(city)?.api.sampleDuty(seconds)
   navigationTraffic.set(crowd,traffic)
   residentWorlds.set(crowd,{traffic,care:pets.s})
+  forests.set(city,woods)
   worlds.set(city,{terrain,groups:atmosphere.roof.groups,grass:grass.mesh})
+  views.set(city,skyView)
+  // A flash caught by the pause must not outlast the choice to have none.
+  onMotion(()=>{if(reduced()&&gfx.air.flash.value)skyView.draw()})
+  lightingScenes.set(city,atmosphere)
+  exposureHosts.set(city,{lens,renderer,scene,atmosphere,instant:()=>waterloo.projection?.()??NaN,
+    flight:()=>document.body.classList.contains('flying')})
+  displays.set(city,{canvas:renderer.domElement,coarse:mobile,scaleLimit,render,
+    setScale(scale){
+      if(scale===resolution)return
+      resolution=scale
+      // Explicit supersampling takes precedence over adaptive resolution.
+      if(resolution>1)budget.level=0
+      resize()
+    },
+    setDirect(on){direct=on}})
   links.set(city,{weather:waterloo,homes,transit,qa,scenario:scenario!==null,duty:run?()=>run.s.seconds:undefined,
     refresh(){
       trail.close()
       current=waterloo.value
-      atmosphere.set(current,p.elapsed)
+      skyView.draw()
       traffic.clock(current.minute/60,current.dayOfWeek)
     }})
+  hud.controlsText=()=>{
+    closeWeather.refreshText()
+    cycles.refreshText()
+    paintDesk()
+    run?.refreshText()
+    sound.ui()
+    primaryText(el('primary'),controls.arbitration?.service.current().primary)
+  }
+  vehicleHosts.set(city,{site,traffic,cycles,transit,fleet,run,yardLife})
   const host=createHost(catalogue(),{scene,ground,physics:phys,people:crowd,player:p,avatar,rooms,
     plan,camera,controls,sound,hud,gfx,city,clock:{current:()=>current}},undefined,qa?event=>events.push(event):undefined)
   let savedPrompt:boolean|undefined
@@ -621,41 +879,106 @@ async function start(){
   const dutyDelta=(dt:number)=>Math.min(.4,dt*5)
   let audioFixture=false
   function update(dt:number,snap=false) {
+    const part=pickups.get(city)?.slice(dt)??dt
+    if(!snap&&dt-part>1e-9){
+      update(part)
+      update(dt-part)
+      return
+    }
+    const reach=reaches.get(p)
+    if(!snap&&reach?.active){
+      let slice=reach.slice(dt)
+      while(dt-slice>1e-9){
+        update(slice)
+        dt-=slice
+        slice=reach.slice(dt)
+      }
+    }
+    const controller=controllers.get(p),door=doorWorlds.get(phys)
+    controller?.frame()
+    if(qa&&!snap&&bodyLabs.get(phys)?.active&&!controllerTests.get(p)?.active&&!jumpTests.get(p)?.ordinary){
+      // Explicit lab updates bypass the frame that normally refreshes current.
+      if(dt>0){
+        const jump=jumpTests.get(p)
+        if(!jump?.move(dt))p.elapsed+=dt
+        host.update({dt,elapsed:p.elapsed,local:waterloo.value})
+        jump?.pose()
+      }
+      return
+    }
     if(!snap&&dt>0&&!session.supported(p,Math.min(30,6+Math.max(45,p.speed)*dutyDelta(dt))))return
     if(snap)budget.reset()
     if(sound.service&&(snap||dt>0))sound.service.batching=true
     if(run){dt=dutyDelta(dt);p.elapsed+=dt}
-    bridge(city)?.begin(dt,snap)
+    if(!snap&&dt>0)beforeServicePhysics(city)
+    const interval=bridge(city)?.begin(dt,snap)
+    if(!snap&&dt>0)city.advanceDamage?.(dt)
+    junction(city)?.begin(interval,p.elapsed+(run||snap?0:dt))
     const sample=readers.get(city)
     current=waterloo.value
     if(!snap&&!run){
-      const input=city.satchels.movement(p,controls.tick(dt,chase))
-      if(test?.isolated()){
-        if(input.jump)test.effect(controls.activity?.read().body==='swimming'?'dive':'jump')
+      const raw=controls.tick(dt,chase)
+      pickups.get(city)?.input(raw.jump||Math.hypot(raw.forward,raw.right)>.075)
+      const movement=city.satchels.movement(p,city.propMotion?.(raw)??raw)
+      // At a dining bank end an outward shift is a no-op. Forward and jump still exit.
+      const bank=life.seat?.point
+      const input=bank&&rooms.active?.l.b.id===39606059&&Math.abs(bank.y-rooms.active.y-.224)<.001&&
+        !movement.jump&&Math.abs(movement.forward)<Math.abs(movement.right)*.72&&
+        !(movement.right<0?bank.left:bank.right)?{...movement,right:0,forward:0}:movement
+      if(chase.ordinary&&Math.hypot(input.right,input.forward)>.075)
+        input.facing=crowd.encounters.swing?.yaw??chase.yaw
+      else delete input.facing
+      const walk=controller&&!p.swimming&&(!p.mantle||p.mantle.stroke)?controller.collect:undefined
+      if(door?.isolated||test?.isolated()){
+        if(input.jump)test?.effect(controls.activity?.read().body==='swimming'?'dive':'jump')
         if(controls.synthetic){p.elapsed+=dt;input.jump=false}
         else{
-          const n=Math.ceil(dt*72)
+          const n=walk&&dt>0?1:Math.ceil(dt*72)
           for(let i=0;i<n;i++){
-            life.step(dt/n,p,input,chase,phys)
-            controls.binding?.sample()
+            life.step(dt/n,p,input,chase,phys,walk)
+            if(!controller?.pending)controls.binding?.sample()
           }
         }
-        city.resolveStrike(avatar,true)
-        chase.tick(dt,p,phys,false,false)
-        life.pose(p,avatar,phys,chase)
-        if(dt>0)host.update({dt,elapsed:p.elapsed,local:current})
+        const reaching=door?.isolated&&door.reaching
+        if(door?.isolated){
+          door.prepare(dt,chase.yaw)
+          // The hand must reach its marker before the resolver tests it.
+          if(reaching)life.pose(p,avatar,phys,chase)
+          door.resolver.advance(p.elapsed)
+          door.solver.advance(dt)
+          if(door.slide)rooms.scan(p,false)
+          door.update()
+        }else{
+          city.resolveStrike(avatar,true)
+          if(dt>0)host.update({dt,elapsed:p.elapsed,local:current})
+        }
+        const pose=controller?.presentation()??p
+        if(!reaching&&!phys.bodies?.falls?.player)life.pose(pose,avatar,phys,chase)
+        chase.tick(dt,pose,phys,false,false)
+        life.bench?.draw();finishBench(avatar)
         finishPose(avatar,p.elapsed)
-        controls.arbitration?.present(chase.yaw,host.ready)
+        controls.arbitration?.present(chase.bearing,host.ready)
         return
       }
       if(cabins.pulling&&(Math.abs(input.forward)>.2||Math.abs(input.right)>.2||input.jump))cabins.retreat(p.elapsed)
+      phys.bodies?.falls?.input(input,chase.yaw)
       if(detained()||city.out||homes.busy||cabins.pulling){input.right=input.forward=0;input.jump=input.run=false}
       if(dishDrop.playing&&(input.jump||input.forward||input.right||city.open||detained()||city.out))release()
       if(dishDrop.playing)p.elapsed+=dt
-      const n=dishDrop.playing?0:Math.ceil(dt*72)
+      const assisted=dt>0&&reach?.step(dt,input)
+      const n=dishDrop.playing||assisted?0:Math.ceil(dt*72)
       const held=life.product
+      const separate=(x:number,z:number)=>{
+        if(!audioFixture&&controller?.pending)city.boundMelee?.stride(x,z)
+        if(!audioFixture&&crowd.encounters.active.size)crowd.encounters.separate(p,x,z)
+        if(!audioFixture)crowd.separateContacts(p,x,z)
+        picnic.separate(x,z)
+      }
+      controller?.frame(separate)
       for(let i=0;i<n;i++){
+        if(phys.bodies?.falls?.player){if(city.passage?.active)city.passage.cancel(true);p.elapsed+=dt/n;continue}
         if(fleet.step(dt/n)||cycles.step(dt/n,input))continue
+        if(city.passage?.step(dt/n))continue
         if(cabins.exiting){p.elapsed+=dt/n;continue}
         if(drive.car)drive.step(dt/n,p,input,chase,crowd.selected,traffic.visible,sample)
         else if(pets.step(dt/n,p,input.forward,waterloo.value.minute)){
@@ -664,16 +987,18 @@ async function start(){
         }else{
           const {x,z}=p
           recovery.limit()
-          life.step(dt/n,p,pets.stopForward?{...input,forward:0}:input,chase,phys)
-          controls.binding?.sample()
-          if(!audioFixture&&crowd.encounters.active.size)crowd.encounters.separate(p,x,z)
-          if(!audioFixture)crowd.separateContacts(p,x,z)
-          picnic.separate(x,z)
-          recovery.step(dt/n,x,z)
+          const rest=restWorlds.get(life)
+          rest?.tick(dt/n)
+          if(!rest?.work.player.step(dt/n,input)&&!rest?.player.step(dt/n,input))life.step(dt/n,p,pets.stopForward?{...input,forward:0}:input,chase,phys,walk)
+          if(!controller?.pending){
+            controls.binding?.sample()
+            separate(x,z)
+            recovery.step(dt/n,x,z)
+          }
         }
       }
-      if(drive.car)input.jump=false
-      if(held&&!life.product)city.remove()
+      if(drive.car||cycles.mounted)input.jump=false
+      if(held&&!life.product&&account.item)city.remove()
       if(steps<3){
         steps+=p.speed*dt
         if(steps>=3)document.body.classList.add('walking')
@@ -684,11 +1009,14 @@ async function start(){
       sound.engine.transit()
     }
     run?.tick(snap?0:dt)
-    if(run)bridge(city)?.begin(0,true)
+    if(run){
+      const dutyInterval=bridge(city)?.begin(0,true)
+      junction(city)?.begin(dutyInterval,p.elapsed)
+    }
     dutyButton.hidden=!atDesk()
     if(requested&&dutyButton.hidden){
       requested=false
-      dutyButton.textContent=ask
+      paintDesk()
     }
     if(shift){
       shift.platform(p)
@@ -697,13 +1025,15 @@ async function start(){
     if(p.elapsed>=nextWorld||snap)refresh(snap)
     else grass.advance()
     const local=waterloo.value
-    pets.westOpen=site.westOpen=local.minute>=Math.max(360,local.sunrise)&&local.minute<Math.min(1380,local.sunset)
+    pets.westOpen=site.westOpen=skyView.westOpen()
     sun.target.position.set(Math.round(p.x),Math.round(p.y),Math.round(p.z))
     current=local
-    atmosphere.set(local,p.elapsed)
+    skyView.draw()
     traffic.clock(local.minute/60,local.dayOfWeek)
     cabins.step(traffic,p,city)
+    city.passage?.presentExit()
     traffic.playerCar=drive.car
+    junction(city)?.contact(cycles.mounted)
     if(!audioFixture)traffic.tick(snap?0:dt,p,transit,[...crowd.selected,...homes.walkers,...crowd.encounters.active.values()])
     const prior=city.state.data.custody
     city.reviewTick(snap?0:dt)
@@ -726,9 +1056,17 @@ async function start(){
     fleet.draw()
     fleet.collide()
     motors.weather(gfx.air.twilight.value,gfx.air.wetness.value,gfx.air.toSun.value,drive.moving,drive.road?.wetness)
-    const opening=cabins.showDoor(motors,p.elapsed)
-    const moving=opening?traffic.visible.filter(d=>d!==opening):traffic.visible
-    motors.drive(drive.moving&&!cabins.exiting?[drive.moving,...moving]:moving,p.x,p.z,p.elapsed)
+    // The solver commits traffic, passengers and the chase target together.
+    const presentCars=()=>{
+      const opening=cabins.showDoor(motors,p.elapsed,city.passage?.door)
+      const moving=opening?traffic.visible.filter(d=>d!==opening):traffic.visible
+      const playerCar=drive.moving&&!cabins.exiting&&!city.passage?.door?drive.moving:undefined
+      motors.drive(playerCar?[playerCar,...moving]:moving,p.x,p.z,p.elapsed,
+        playerCar?[playerCar,...traffic.cars]:traffic.cars)
+    }
+    const solving=!!phys.bodies?.cars&&!snap&&dt>0&&!audioFixture
+    if(!solving)presentCars()
+    advanceWind(gfx,p.elapsed)
     site.tick(snap?0:dt,p)
     if(!life.seat)rooms.scan(p,snap)
     const room=rooms.active
@@ -740,15 +1078,17 @@ async function start(){
     }
     if(life.returns.item==='meal'&&!city.state.data.item)life.returns.item='renison-token'
     repairs.tick(snap||run?0:dt)
+    door?.prepare(snap?0:dt,chase.yaw)
     rooms.animate(snap?0:dt,p)
-    sound.tick(p,ground,rooms.active,chase.yaw,snap,sample)
+    if(!controller?.pending)sound.tick(p,ground,rooms.active,chase.yaw,snap,sample)
     sound.listener(p,rooms.active,local.rain,sample)
     sound.engine?.train(p,chase.yaw,transit,snap)
-    sound.engine?.road(p,chase.yaw,traffic,!!rooms.active,snap)
+    if(!sound.engine)sound.roadAdapter?.sample(traffic)
+    sound.engine?.road(p,chase.yaw,traffic,!!rooms.active,snap,drive.car&&{car:drive.car,speed:drive.speed})
     terrain.group.visible=!(rooms.active&&!rooms.active.ground&&!rooms.active.joined&&rooms.active.level<2)
     arch.upstairs(rooms.active?.l,rooms.active?.level)
     gfx.inside.value+=(+(!!rooms.active)-gfx.inside.value)*(snap?1:1-Math.exp(-dt*5))
-    dome.intensity+=gfx.inside.value*.66
+    dome.intensity=(atmosphere.lighting?1:dome.intensity)+gfx.inside.value*.66
     if(snap&&!life.seat&&!p.swimming&&!p.mantle&&!p.support)p.y=phys.height(p.x,p.z)
     gfx.time.value=p.elapsed
     silver?.userData.swim(p.x,p.z,p.heading,p.swimming?.25+.75*p.moving+.48*p.dive:0,p.swimPhase)
@@ -765,18 +1105,37 @@ async function start(){
     }
     const transfer=city.satchels.move
     const receiver=transfer?.returned&&crowd.selected.find(r=>r.id===transfer.id)
-    chase.tick(dt,p,phys,snap,!!life.seat,city.devices.handoff??(receiver?{
+    const passing=city.devices.handoff??(receiver?{
       start:transfer.start,reverseAt:transfer.reverseAt,x:receiver.x,z:receiver.z
-    }:undefined))
+    }:undefined)
+    const ridingBike=cycles.active===0&&!snap&&dt>0
+    const immediateView=!ridingBike&&!controller?.pending&&(!solving||!drive.car)
+    // A level placement can move the feet a whole storey before the rig.
+    // Resolve a standing snap after posing, once, against the new head.
+    const placedView=immediateView&&snap&&!life.seat&&life.reading?.opened===undefined&&!passing&&!!chase.safety.resolver
+    if(immediateView&&!placedView)chase.tick(dt,p,phys,snap,!!life.seat,passing)
     avatar.ambient.value=gfx.inside.value+(1-gfx.inside.value)*gfx.air.person(p.x,p.z)
     cycles.resetPose()
-    life.pose(p,avatar,phys,chase)
+    // A door reach owns the contact pose before the hinge decision.
+    // Ordinary gait instead consumes this frame's solved motion below.
+    // Satchel contact and reversal need the posed wrist before a buffered
+    // punch. Reposing after the solver also erases the free-arm carry.
+    // Present and withdraw the order after gait, so both wrists stay in contact.
+    const poseAfterSolve=controller?.pending&&!door?.reaching&&!transfer&&!city.presentingOrder&&crowd.encounters.carrying===undefined
+    if(!poseAfterSolve)life.pose(p,avatar,phys,chase)
+    if(placedView)chase.tick(dt,p,phys,true,false)
     fleet.handoff()
     drawResponse(p)
-    homeLife.update(p,local)
+    homeLife.update(p,local,(id,open)=>{
+      const admit=admissions.get(city)
+      const allowed=admit?admit(id,open):open
+      const used=restWorlds.get(life)?.work.kitchenUse(allowed)??allowed
+      if(allowed&&!used)admit?.(id,false)
+      return used
+    })
     homes.update(local,snap?0:dt,waterloo.choice.minute!==undefined)
     crowd.reserved=homes.count
-    yardLife.update(p,local,homes.held,sample)
+    yardLife.update(p,local,homes.held,sample,admissions.get(city))
     learning.tick()
     study.update(rooms.active)
     picnic.update()
@@ -785,12 +1144,15 @@ async function start(){
     if(!audioFixture)crowd.tick(p,rooms,camera,snap,local.minute/60)
     const path=sample?.('trail',roomPoint(p,rooms.active))
     trail.tick(dt,snap,p,path?{...local,...path}:local,camera,!rooms.active&&!(path?path.snowDepthM:gfx.air.snowpack.value)&&!(path?path.wetness:gfx.air.wetness.value))
-    cabins.update(traffic,p,city,avatar,mobile)
+    if(!solving)cabins.update(traffic,p,city,avatar,mobile)
     city.tick(snap?0:dt,avatar)
     if(transfer&&!city.out)avatar.feet.refit(avatar)
     recovery.restore(rooms.active?.activity)
     if(fleet.moving||cabins.pulling?.phase==='enter')avatar.group.visible=false
-    cycles.draw()
+    // Register parked cycles for collision before the walk. Pose
+    // the hand and check the menu after the controller places the player.
+    const cyclesAfterStep=!!controller?.pending&&!ridingBike
+    if(!ridingBike)cycles.draw(cyclesAfterStep)
     pets.open=local.minute>=360&&local.minute<1380
     pets.draw(p)
     if(snap||Math.abs(lastYaw-chase.yaw)>.08||p.elapsed>lastLook+.23||dirty){
@@ -818,12 +1180,58 @@ async function start(){
     if(snap)sound.pose(p,camera,true)
     if(snap)controls.binding?.update()
     residentWorlds.get(crowd)?.sync?.()
-    if(!snap&&dt>0)host.update({dt,elapsed:p.elapsed,local})
+    const oldX=p.x,oldZ=p.z
+    // An interaction (including voluntary rest) can commit a clock skip
+    // after the lighting sample. Give every host owner the reached instant.
+    if(!snap&&dt>0)host.update({dt,elapsed:p.elapsed,local:waterloo.value})
+    if(ridingBike){
+      // Publish the stopped/moving revision before presenting the exit edge.
+      controls.reconcile?.()
+      cycles.draw()
+      chase.tick(dt,p,phys,false,false)
+      gfx.sky.position.copy(camera.position)
+    }
+    if(controller?.pending){
+      recovery.step(dt,oldX,oldZ)
+      sound.tick(p,ground,rooms.active,chase.yaw,snap,sample)
+      const pose=controller.presentation()
+      // An open book eases the lens from the chase view to the pages.
+      // Resolve that starting view before posing the reader.
+      const reading=life.reading?.opened!==undefined
+      if(reading)chase.tick(dt,pose,phys,false,!!life.seat,passing)
+      if(poseAfterSolve&&!phys.bodies?.falls?.player){
+        if(pose!==p)pose.land=Math.max(pose.land,city.boundMelee?.plant()??0)
+        life.pose(pose,avatar,phys,chase)
+      }
+      if(!reading)chase.tick(dt,pose,phys,false,!!life.seat,passing)
+      gfx.sky.position.copy(camera.position)
+    }
+    if(cyclesAfterStep)cycles.present()
+    if(solving){
+      presentCars()
+      cabins.update(traffic,p,city,avatar,mobile)
+      if(drive.car){
+        chase.tick(dt,p,phys)
+        gfx.sky.position.copy(camera.position)
+      }
+    }
+    presentations.get(city)?.()
+    city.passage?.pose(avatar)
+    city.melee?.step()
     finishResidents(avatar,p.elapsed)
+    restWorlds.get(life)?.player.draw()
+    restWorlds.get(life)?.work.player.draw()
+    life.bench?.draw();finishBench(avatar)
+    pickups.get(city)?.draw()
     finishPose(avatar,p.elapsed)
-    controls.arbitration?.present(chase.yaw,host.ready)
+    deskPose(avatar,life.seat?.point)
+    reach?.after()
+    if(qa)pickupQA.get(city)?.focus()
+    controls.arbitration?.present(chase.bearing,host.ready)
     if(snap||dirty||p.elapsed-lastDraw>1/30) {
-      hud.draw(p,chase.yaw,pets.status(p)||placeName(),rooms.active,!!phys.passage)
+      let text:Reference|undefined
+      const place=placeName(value=>text=value)
+      hud.draw(p,chase.yaw,place,rooms.active,!!phys.passage,text)
       document.body.classList.toggle('reading',life.reading?.opened!==undefined)
       lastDraw=p.elapsed
     }
@@ -831,17 +1239,57 @@ async function start(){
   }
   function render(progressive=false){
     budget.frame++
-    if(mirror)mirror.visible=false
-    if(atrium)atrium.visible=false
-    transit.group.visible=false
-    if(silver)silver.visible=false
+    const eye=prepareSky(gfx,materialGraphics.get(gfx)?.camera??camera)
+    centreShadow(eye)
+    gfx.surfaceStage.prepare?.()
+    const court=!rooms.active&&!!mirror&&camera.position.distanceToSquared(mirror.position)<65**2
+    const hall=!rooms.active&&!!atrium&&camera.position.distanceToSquared(atrium.position)<(mobile?65:138)**2
+    function street(value:boolean){
+      if(mirror)mirror.visible=value&&court
+      if(atrium)atrium.visible=value&&hall
+      transit.group.visible=value
+      if(silver)silver.visible=value&&terrain.group.visible
+    }
+    street(false)
     presentDetail(scene,{arch,woods,terrain,site,grass},renderer)
-    motors.reflect(renderer,scene,progressive)
-    if(silver)silver.visible=terrain.group.visible
-    transit.group.visible=true
-    if(atrium)atrium.visible=!rooms.active&&camera.position.distanceToSquared(atrium.position)<(mobile?65:138)**2
-    if(mirror)mirror.visible=!rooms.active&&camera.position.distanceToSquared(mirror.position)<65**2
-    lens.draw(renderer,scene,materialGraphics.get(gfx)?.camera??camera)
+    const defer=localStreet&&!motors.moved&&!rooms.active&&!travelling&&!hall&&!court&&
+      !renderer.xr.isPresenting&&eye===camera&&lens.presentation?.primary!==false&&
+      !readsStreet(eye,terrain.group.visible)
+    if(!defer)captureStreet(eye,progressive)
+    street(true)
+    // The recorder can reuse the player's camera for a second observer.
+    // Tree selection stays cached, but cutouts belong only to this draw.
+    const reveal=woods.sitter.value,mask=gfx.followMask.lens.value
+    const strength=reveal.w,scale=mask.w
+    if(lens.presentation?.primary===false){reveal.w=0;mask.w=0}
+    try{
+      const drawView=()=>ambientView(city,scene,lens,eye,local=>{
+        localStreet=!!local
+        if(defer){
+          if(local)deferredStreet=true
+          else{
+            // The binding can fail or be suspended between two draws.
+            motors.moved=true
+            street(false)
+            try{captureStreet(eye,progressive)}finally{street(true)}
+          }
+        }
+        drawGround(terrain,eye,()=>lens.draw(renderer,scene,eye),ground.surfaces?.full)
+      })
+      if(lens.presentation?.primary===false)observerDraw(avatar,chase,drawView)
+      else drawView()
+    }finally{reveal.w=strength;mask.w=scale}
+  }
+  function captureStreet(eye:T.PerspectiveCamera,progressive:boolean){
+    // Rebuild the whole backdrop before a flight or on loss of local
+    // lighting. Otherwise compare sky and poses with the last capture.
+    if(deferredStreet&&(travelling||!localStreet))motors.moved=true
+    motors.staggerReflections=progressive
+    motors.reflect(renderer,scene,gfx.air,draw=>{
+      prepareReflection(city,scene,lens)
+      masks.capture(eye,draw,!(travelling&&deferredStreet))
+    },reflections)
+    deferredStreet=false
   }
   function prepareUniforms(){
     // Three defers link checks and uniform discovery until the first draw.
@@ -850,8 +1298,10 @@ async function start(){
   }
   async function go(x:number,z:number,yaw:number,pitch=.18,pin=false,token?:string){
     const a=controls.activity
+    if(city.passage?.active||![x,z,yaw,pitch].every(Number.isFinite))return false
     if(!a||a.read().action?.kind==='travel'&&a.read().action?.token!==token)return false
     const valid=()=>a===controls.activity&&(!token||a.read().action?.token===token)
+    if(life.product&&city.state.property&&!city.state.property.storage())return false
     if(pin&&!await session.preview({x,z},()=>landing(phys,x,z)?.offset===0))return false
     if(!valid())return false
     const pet=pets.s.phase==='pending'||pets.s.phase==='finishing'||pets.s.release
@@ -862,6 +1312,17 @@ async function start(){
     await session.move({x,z})
     if(!valid())return false
     await terrain.loadStart(x,z,410)
+    if(!valid())return false
+    // Validate the unloaded-room destination against the newly published
+    // pages before consuming the activity ticket or giving up the origin.
+    const movement=controllers.get(p)
+    const validate=(token||!qa)&&movement
+    const arrival=validate&&!city.passage?.rejectArrival()?movement.arrivalY(x,z):undefined
+    if(validate&&arrival===undefined){
+      await session.move(p,'restore')
+      if(valid())await terrain.loadStart(p.x,p.z,410)
+      return false
+    }
     if(a!==controls.activity||token&&!a.commit(token,{world:!pin||landing(phys,x,z)?.offset===0}))return false
     if(city.message==='Travel unavailable. Try again.')city.until=0
     if(city.state.data.picnic)city.state.data.picnic.train=-1
@@ -870,45 +1331,38 @@ async function start(){
     cabins.cancel(city)
     pets.leave()
     city.close()
+    city.passage?.releaseForTravel()
     if(drive.car)city.leave(true)
     release()
+    if(life.product&&city.state.property&&!city.state.property.equip(false))return false
     life.reset()
     rooms.reset()
     controls.clear()
+    city.melee?.travel()
     resetTravel(avatar)
     ground.surfaces?.commitContact(p,null,p.elapsed)
-    p.teleport(x,phys.height(x,z),z,yaw)
-    const support=ground.surfaces?.groundAt(x,z)
+    p.teleport(x,arrival??phys.height(x,z),z,yaw)
+    const support=ground.surfaces?.contactAt(x,z,p.y)
     if(support&&Math.abs(support.y-p.y)<.001)ground.surfaces?.commitContact(p,support,p.elapsed)
     chase.place(yaw,pitch)
     steps=0;document.body.classList.remove('walking')
     update(0,true)
     if(!document.body.classList.contains('flying')){
+      lens.exposure?.cut()
       render()
-      // A turn can reveal rooms, transit and distant park objects together.
-      // Compile their materials against the same target used in play.
-      const previous=renderer.getRenderTarget()
-      renderer.setRenderTarget(lens.screen)
-      try{
-        renderer.compile(rooms.group,camera,scene)
-        if(silver)renderer.compile(silver,camera,scene)
-        renderer.compile(site.group,camera,scene)
-        renderer.compile(transit.group,camera,scene)
-        if(!document.body.classList.contains('ready')){
-          // Turning in the courtyard can show one pane inside the other
-          // before either has faced the player. Link both shaders on arrival.
+      if(!document.body.classList.contains('ready')){
+        // A courtyard turn can reveal a second mirror or the first moving
+        // door before its material has been linked for the scene target.
+        const previous=renderer.getRenderTarget()
+        renderer.setRenderTarget(lens.screen)
+        try{
           if(mirror)renderer.compile(mirror,camera,scene)
           if(atrium)renderer.compile(atrium,camera,scene)
-          // The first moving door swaps a solid panel for a glazed leaf.
-          // Reuse the player's plain mesh for synchronous compilation.
-          // Its geometry already has the position, UV and normal attributes.
-          const plane:T.Mesh=avatar.footShade,material=plane.material
-          plane.material=arch.doorGlass
-          try{renderer.compile(plane,camera,scene)}
-          finally{plane.material=material}
-        }
-        prepareUniforms()
-      }finally{renderer.setRenderTarget(previous)}
+          const pane=new T.Mesh(avatar.footShade.geometry,arch.doorGlass)
+          renderer.compile(pane,camera,scene)
+          prepareUniforms()
+        }finally{renderer.setRenderTarget(previous)}
+      }
     }
     return true
   }
@@ -918,45 +1372,60 @@ async function start(){
   hud.mark=(x,z)=>{
     const point=landing(phys,x,z)
     if(!point)return
-    return {...point,label:districts.title(point.x,point.z)||'Waterloo',yaw:chase.yaw,pitch:.16}
+    let text:Reference|undefined
+    const label=districts.title(point.x,point.z,undefined,value=>text=value)||'Waterloo'
+    return {...point,label,text,yaw:chase.yaw,pitch:.16}
   }
   async function travel(i:number,q:Destination=places[i]) {
     if(detained()||fleet.moving||travelling||!q)return
     controls.reconcile?.()
-    if(homes.carrying||homes.busy){toggle();city.notify('Set the books down before fast travel.');return}
+    if(homes.carrying||homes.busy){toggle();city.notify(words('main.notice.set-the-books-down-before-fast-travel'));return}
     const a=controls.activity
     if(!a)return
     const initial=!document.body.classList.contains('ready')
-    const token=initial?undefined:a.begin('travel',{owner:'map',target:q.x+'/'+q.z,keep:a.read().hands?.kind==='satchel'?'keep':undefined})
+    const kind=a.read().hands?.kind
+    const token=initial?undefined:a.begin('travel',{owner:'map',target:q.x+'/'+q.z,keep:kind==='satchel'||kind==='prop'?'keep':kind==='food'?'stow':undefined})
     if(!initial&&!token)return
     journey=token
+    const flight=new AbortController()
     const current=()=>a===controls.activity&&journey===token&&(!token||a.read().action?.token===token)
     const unsubscribe=a.subscribe(({current})=>{
       if(token&&journey===token&&current.action?.token!==token){
         journey=undefined
+        flight.abort()
         travelling=false
+        chase.place(chase.yaw,chase.pitch)
+        skyView.draw()
       }
     })
     closeWeather()
     release()
     travelling=true
+    lens.exposure?.preview(false)
     if(paused)hud.mapEvent?.('travel')
-    sound.service?.travel(true)
+    sound.travel(true,q)
     controls.clear()
     try{
       let arrived=false
       const arrive=async()=>{if(a!==controls.activity||token&&a.read().action?.token!==token)return
         arrived=await go(q.x,q.z,q.yaw,q.pitch,i===-1,token)}
-      if(document.body.classList.contains('ready')&&!matchMedia('(prefers-reduced-motion:reduce)').matches){
+      if(document.body.classList.contains('ready')&&!reduced()&&!direct){
+        // The aerial pass draws other camera angles without calling render.
+        if(deferredStreet)render()
         const destination=session.world.prepare(q,'flight')
         const loaded=destination.staged.then(()=>({ok:true as const}),error=>({ok:false as const,error}))
         const start={x:p.x,y:p.y,z:p.z,yaw:chase.yaw}
-        let aerial:Aerial|undefined
+        let aerial:Aerial|undefined,releaseImages:(()=>void)|undefined
+        let exposure:ReturnType<NonNullable<Lens['exposure']>['travel']>
         try{
-          aerial=await Aerial.stream(camera,start,q,!!rooms.active,ground,mobile,session.aerial.bind(session))
+          aerial=await Aerial.stream(camera,start,q,!!rooms.active,ground,mobile,session.aerial.bind(session),!!atmosphere.lighting)
+          flight.signal.throwIfAborted()
+          releaseImages=session.prepareLanding(q,flight.signal)
+          exposure=lens.enabled?lens.exposure?.travel(camera,flight.signal):undefined
           await aerial.fly(renderer,camera,start,q,gfx.air.twilight.value,!!rooms.active,
             ()=>{
               gfx.sky.position.copy(camera.position)
+              if(atmosphere.drops.visible&&camera.position.y<160)atmosphere.view(renderer,camera)
               // Keep the edge of the on-foot shadow map outside the flight view.
               const light=sun.shadow.camera,centre=sun.target.position
               const radius=Math.max(extent,camera.position.distanceTo(centre)*Math.hypot(camera.aspect,1)*.72)
@@ -967,7 +1436,11 @@ async function start(){
               }
               setRadius(radius)
               sun.shadow.normalBias=bias*Math.sqrt(radius/extent)
-              try{presentDetail(scene,{arch,woods,terrain,site,grass},renderer);lens.draw(renderer,scene,camera)}
+              try{
+                presentDetail(scene,{arch,woods,terrain,site,grass},renderer)
+                drawNight(city,scene,atmosphere.lighting?.flight()?.twilight,()=>
+                  ambientView(city,scene,lens,camera,()=>drawGround(terrain,camera,()=>lens.draw(renderer,scene,camera),ground.surfaces?.full),atmosphere.lighting?.flight()))
+              }
               finally{setRadius(extent);sun.shadow.normalBias=bias}
             },
             async()=>{
@@ -981,21 +1454,41 @@ async function start(){
               // Keep the overhead frame on screen while the ground view warms.
               if(arrived){
                 update(0,true)
-                const target=renderer.getRenderTarget()
-                renderer.setRenderTarget(lens.screen)
-                let ready:Promise<T.Object3D>
-                try{
-                  renderer.render(scene,camera)
-                  ready=renderer.compileAsync(scene,camera)
-                }finally{renderer.setRenderTarget(target)}
-                await ready
+                prepareSky(gfx,camera)
+                presentDetail(scene,{arch,woods,terrain,site,grass},renderer)
+                await lens.warmLanding(renderer,scene,camera,()=>
+                  ambientView(city,scene,lens,camera,()=>renderer.render(scene,camera),atmosphere.lighting?.flight()))
                 prepareUniforms()
               }
             },radius=>{
               site.railFlight={from:[start.x,start.z],to:[q.x,q.z],radius}
               site.updateCells(start.x,start.z)
-            })
-        }finally{destination.cancel();aerial?.dispose()}
+            },light=>{
+              if(!current())return
+              skyView.draw(camera.position)
+              prepareSky(gfx,camera,true)
+              if(!atmosphere.lighting?.flight())light.position.copy(sun.position).sub(sun.target.position)
+              if(aerialSky(gfx))document.body.style.setProperty('--haze',gfx.air.lowSky.value.getStyle())
+            },(view,output)=>{
+              const draw=aerialSky(gfx)
+              const sample=atmosphere.lighting?.flight()
+              if(sample){
+                drawNight(city,view.scene,sample.twilight,()=>drawFlight(view,sample,()=>{
+                  ambientView(city,view.scene,lens,camera,()=>{
+                    if(draw)draw(view,sun,dome,lens,renderer,camera,output)
+                    else lens.draw(renderer,view.scene,camera,output)
+                  },sample)
+                }))
+                return true
+              }
+              draw?.(view,sun,dome,lens,renderer,camera,output)
+              return !!draw
+            },flight.signal,skyQA(gfx)?.record.flight,exposure)
+        }finally{
+          releaseImages?.()
+          exposure?.finish(arrived)
+          destination.cancel();aerial?.dispose();if(current()||!journey)skyView.draw()
+        }
       }else await arrive()
       if(!current())return
       if(!arrived){
@@ -1004,8 +1497,7 @@ async function start(){
         el('conditions').hidden=true
         el('pinTravel').hidden=false
         el('depart').hidden=true
-        el('pinMeta').textContent='Choose another point'
-        el('pinName').textContent='Landing no longer clear'
+        hud.rejectPin()
         hud.mapEvent?.('failed')
         chase.place(chase.yaw,chase.pitch)
         update(0,true)
@@ -1019,19 +1511,42 @@ async function start(){
       if(initial)throw e
       if(current()){
         bridge(city)?.cancel()
-        city.notify('Travel unavailable. Try again.')
+        city.notify(words('main.notice.travel-unavailable-try-again'))
+        // The flight borrowed the chase camera. Recompute its ground pose
+        // before presenting the recovery frame, even while the map is paused.
         chase.place(chase.yaw,chase.pitch)
+        update(0,true)
         render()
       }
     }finally{
       unsubscribe()
       if(journey===token){
-        if(token)a.finish(token)
         journey=undefined
+        if(token)a.finish(token)
         travelling=false
       }
       if(!journey&&paused&&el('overlay').inert)hud.mapEvent?.('cancel')
-      if(!journey)sound.service?.travel(false)
+      if(!journey)sound.travel(false)
+      // A cancelled approach may already have published the destination
+      // pages while waiting for its landing meshes. Reacquire the player's
+      // neighbourhood before rebuilding fixtures for the first street draw.
+      if(flight.signal.aborted&&!journey){
+        try{
+          await session.move(p,'restore')
+          if(!journey)await terrain.loadStart(p.x,p.z,410)
+        }catch(error){
+          if(!journey&&!(error instanceof DOMException&&error.name==='AbortError'))console.warn('Travel recovery',error)
+        }
+        if(!journey){
+          update(0,true)
+          // The snap restores the chase camera. Selecting openings from
+          // that eye can synchronously load a room that was hidden above.
+          camera.updateMatrixWorld()
+          presentDetail(scene,{arch,woods,terrain,site,grass},renderer)
+          presentations.get(city)?.()
+          render()
+        }
+      }
       if(!journey&&site.railFlight){
         site.railFlight=undefined
         site.updateCells(p.x,p.z)
@@ -1039,10 +1554,13 @@ async function start(){
     }
   }
   try{
-    const [,modelsAt,lampsAt]=await Promise.all([initial,installTerminalModels(scene,site.stopFaces,site.coachGroup),installLamps(scene,gfx.walls,site.lamps),site.parking.load(),site.furniture.load().then(model=>site.southTables.adopt(model)),site.waste.load(),site.edgeStones.load(),site.patioPosts.load(),site.couttsSteps.load(),site.artsSteps.load(),site.surrounds.load(),site.cage.load(),host.start()])
+    const [,modelsAt,lampsAt]=await Promise.all([initial,installTerminalModels(scene,site.stopFaces,site.coachGroup),installLamps(scene,gfx.walls,site.lamps),site.parking.load(),site.furniture.load().then(model=>site.southTables.adopt(model)),site.waste.load(),site.edgeStones.load(),site.patioPosts.load(),site.couttsSteps.load(),site.artsSteps.load(),site.surrounds.load(),site.cage.load(),host.start().then(async()=>{
+      if(qa&&new URLSearchParams(location.search).has('legacyCheckouts'))return
+      try{await checkoutCase.prepare()}catch(error){console.warn('Using authored registers',error)}
+    })])
     terminalModels=(x,z)=>{modelsAt(x,z);lampsAt(x,z)}
     bridge(city)?.ready()
-    status.textContent='Opening campus'
+    status.textContent=copy('shell.boot.opening')
     if(!run)response.restore()
     if(detained()&&!run){
       const {x,z}=account.custody!.pose
@@ -1062,13 +1580,38 @@ async function start(){
   let last=performance.now(),avg=16.7
   if(qa)Object.assign(window,{walk:{
     get quality(){return budget.level},
+    checkoutCase,
+    get mantleTest(){return mantleTests.get(p)},
+    get jumpTest(){return jumpTests.get(p)},
+    get gaitTest(){return gaitTests.get(p)},
+    get rideTest(){return rideTests.get(p)},
+    get controllerTest(){return controllerTests.get(p)},
+    get doorQA(){return doorWorlds.get(phys)?.qa?.attach({update,render,renderer})},
+    get passageLab(){return city.passage?.lab},
+    get vehicleAudioLab(){return vehicleAudioLabs.get(city)},
+    get grtQA(){return timetableLabs.get(city)},
+    get grtLab(){return grtLabs.get(city)},
+    get vehicleLab(){return vehicleLabs.get(city)},
+    get catalogueLab(){return catalogueLabs.get(city)},
+    get bodyLab(){return bodyLabs.get(phys)},
+    get handling(){return handlingLabs.get(phys)},
+    get animalRigQA(){return animalLabs.get(phys)},
+    get impactLab(){return impactLabs.get(phys)},
+    get sportLab(){return sportLabs.get(phys)},
+    get breakageLab(){return breakageLabs.get(phys)?.attach(render,renderer)},
     get characterCourt(){return courts.get(avatar)},
     get ui(){return hud.ui},
     get gossipQA(){
       const api=gossipWorlds.get(city)
       return api&&{...api,action,capture:render,restart:async()=>{host.stop();await host.start()}}
     },
+    get animals(){return behaviourLabs.get(city)?.api},
     get perception(){return perceptionWorlds.get(city)},
+    get datingQA(){
+      const qa=city.dating?.qa
+      const resident=residentQA(city,camera,render,()=>{freeze=true},async()=>{host.stop();await host.start()})
+      return qa&&{...qa,pin:resident?.pin,renderPair:resident?.renderPair,reload:()=>location.reload()}
+    },
     get messagingQA(){
       const qa=city.devices.conversations?.qa
       const resident=residentQA(city,camera,render,()=>{freeze=true},async()=>{host.stop();await host.start()})
@@ -1080,24 +1623,66 @@ async function start(){
       const residents=residentQA(city,camera,render,()=>{freeze=true},async()=>{host.stop();await host.start()})
       return {...api,reset:api.fixture,seed:api.fixture,pin:residents?.pin,renderPair:residents?.renderPair,restart:residents?.restart,flush:host.flush}
     },
+    get homeLightsQA(){return homeLightLabs.get(life)},
+    get utilitiesQA(){return utilityLabs.get(life)},
+    get homeDesksQA(){return deskLabs.get(life)},
+    get officeFurnitureQA(){return officeLabs.get(avatar)},
+    get furnitureQA(){return restLabs.get(life)},
+    get plumbingQA(){return plumbingLabs.get(life)},
+    get softSeatingQA(){return seatingLabs.get(life)},
+    get smartQA(){return smartCourts.get(city)},
     get residents(){return residentQA(city,camera,render,()=>{freeze=true},async()=>{host.stop();await host.start()})},
+    get traits(){return traitsQA(city,camera,render)},
+    get moods(){return moodsQA(city,camera,render)},
+    get voiceQA(){return voiceQA(city,async x=>{
+      await go(x,-688.55,-.32,.17)
+      chase.distance=2.7;chase.place(-.32,.17);update(0,true);render()
+    },residentQA(city,camera,render,()=>{freeze=true},async()=>{host.stop();await host.start()}))},
     get environmentQA(){return environmentQA(city)},
+    get morningQA(){return morningQA(city)},
+    get surfaceWeatherQA(){return surfaceWeatherQA(city)},
+    get iceQA(){return iceQA(city)},
+    get weatherQA(){return weatherQA(city)},
+    get phenologyQA(){return phenologyQA(city)},
+    get snowQA(){return snowQA(city)},
+    get windQA(){return windQA(city)},
+    get rainQA(){return rainQA(city)},
+    get comfortQA(){return comfortQA(city)},
     get relationshipProbe(){
       const api=socialProbes.get(city)
       return api&&{...api,pin:()=>{freeze=true},renderPair:residentQA(city,camera,render,()=>{freeze=true},async()=>{host.stop();await host.start()})?.renderPair,reload:()=>location.reload()}
     },
+    get bicycleQA(){return bicycleProbes.get(cycles)},
     get groundQA(){return groundQA.get(ground)},
+    get groundFeel(){return groundFeelQA(city)},
+    get moonQA(){return moonQA.get(gfx)},
+    get skyQA(){return skyQA(gfx)},
+    get fogQA(){return fogQA(gfx)},
+    get plateQA(){return plateProbes.get(rooms)},
     get materialQA(){return materialGraphics.get(gfx)?.qa},
+    get pickupQA(){return pickupQA.get(city)},
+    get gripQA(){return gripQA(city,render)},
+    get meleeQA(){return city.melee?.qa},
+    get classifiedsQA(){return classifiedsQA.get(city)},
     get inventoryQA(){return inventoryQA(city,render)},
     get clockQA(){return clockQA(city)},
+    get resultsQA(){return resultsProbes.get(city)},
+    get timetableQA(){return timetableQA(city,camera,render)},
+    get ephemerisQA(){return ephemerisQA(city)},
+    get reachQA(){return reachLabs.get(p)},
     get arbitrationQA(){return host.ready?controls.arbitration?.qa:undefined},
     get activityTest(){return host.ready?test?.api:undefined},
     things:{get ready(){return host.ready},trace:()=>structuredClone(events),flush:host.flush,
       stop:host.stop,restart:host.start,dutyDelta},
     study,trail,run,response,fleet,cabins,cycles,homes,yardLife,pets,grass,city,waterloo,atmosphere,go,travel,life,action,sound,p,phys,plan,rooms,lift,avatar,chase,scene,gfx,sun,dome,arch,site,woods,terrain,transit,traffic,motors,crowd,renderer,controls,hud,lens,update,render,
     ...(recording?{advance:()=>{if(!paused&&!travelling&&!lift.visible)update(1/60)}}:{}),
+    get mixQA(){return mixQA.get(sound)},
+    get settingsQA(){return settingsQA(city)},
     audioQA:audioQA(sound,p,()=>rooms.active,()=>chase.yaw,go,update,render,v=>audioFixture=v,async()=>{sound.enable(false);host.stop();await host.start()}),
+    get cityServices(){return cityServicesQA.get(city)},
+    get groupQA(){return groupQA.get(crowd)},
     get navigation(){return navigationQA.get(crowd)},
+    get junctionQA(){return junction(city)?.qa},
     streaming:areaControls(session),
     freeze:(value=true)=>freeze=value,
     step:(dt:number)=>{update(dt);render()},
@@ -1113,7 +1698,7 @@ async function start(){
       const turn=1-Math.abs(camera.quaternion.dot(previousLook))
       const moving=camera.position.distanceToSquared(previousEye)>.0001||turn>1e-6
       previousEye.copy(camera.position);previousLook.copy(camera.quaternion)
-      if(budget.sample(delta,moving,timer?.ms,turn>1e-5))sizeTargets()
+      if(resolution===1&&budget.sample(delta,moving,timer?.ms,turn>1e-5))sizeTargets()
       update(clamp(delta*.001,.001,.084))
       const shadow=sun.shadow,auto=shadow.autoUpdate
       const endTiming=timer?.begin(now,budget.level>=2||budget.level===1&&!moving)

@@ -1,3 +1,5 @@
+import {ref} from './things/localized-text-system/index.ts'
+import {copy,phrase} from './things/localized-text-system/screen.ts'
 import type {Pt} from './geo.ts'
 
 // Distances are positive on opposite sides of the lens for real images.
@@ -59,9 +61,9 @@ export function opticsLecture(g:CanvasRenderingContext2D,n:number,t:number,aspec
   const x=n===1?297:n===2?592:515,y=293,f=n===1?118:123
   const subject=n===0?f*(2.51+.737*Math.cos(t*.84)):n===1?f*1.847:f*(.536+.092*Math.sin(t*.93))
   const {image,scale}=lensImage(f,subject)
-  const title=['A converging lens','Finding the image plane','The magnifying glass'][n]
+  const title=[copy('display.optics-lesson.a-converging-lens'),copy('display.optics-lesson.finding-the-image-plane'),copy('display.optics-lesson.the-magnifying-glass')][n]
   text(title,43,70,48)
-  text('OPTICS     /     0'+(n+1),972,66,24,muted,'right')
+  text(phrase(ref('display.optics.number',{slide:n+1})),972,66,24,muted,'right')
   line([45,92],[974,92],'#35505e',2)
   line([45,92],[208,92],gold,4)
   const right=n===1?704:975
@@ -69,7 +71,7 @@ export function opticsLecture(g:CanvasRenderingContext2D,n:number,t:number,aspec
   for(const s of [-1,1]){
     const u=x+f*s
     dot(u,y,6,ice)
-    text('F',u,y+32,23,ice,'center')
+    text(copy('display.optics-lesson.f'),u,y+32,23,ice,'center')
   }
   g.beginPath()
   g.moveTo(x,y-128)
@@ -90,11 +92,11 @@ export function opticsLecture(g:CanvasRenderingContext2D,n:number,t:number,aspec
     dot(x-subject,y,7,gold)
     line([x+image,139],[x+image,441],ice,2,true)
     line([x+plane,156],[x+plane,425],paper,6)
-    text('Screen',x+plane,140,25,paper,'center')
+    text(copy('display.optics-lesson.screen'),x+plane,140,25,paper,'center')
     dot(846,y,88,'#294354')
     dot(846,y,Math.max(4,blur*2.314),gold)
-    text('Spot on screen',846,433,23,paper,'center')
-    text('At the sharpest focus, rays from one point meet on the screen.',512,505,25,muted,'center')
+    text(copy('display.optics-lesson.spot-on-screen'),846,433,23,paper,'center')
+    text(copy('display.optics-lesson.at-the-sharpest-focus-rays-from-one-point-meet-on-the-screen'),512,505,25,muted,'center')
   }else{
     const h=n===2?26:72
     const tip:Pt=[x-subject,y-h],formed:Pt=[x+image,y-scale*h]
@@ -107,10 +109,10 @@ export function opticsLecture(g:CanvasRenderingContext2D,n:number,t:number,aspec
     }
     arrow(tip[0],y,h,gold)
     arrow(formed[0],y,h*scale,aqua,n===2)
-    text('Object',tip[0],n===2?y+65:tip[1]-22,24,gold,'center')
-    text(n===2?'Virtual image':'Real image',formed[0],formed[1]+(n===2?-18:38),24,aqua,'center')
-    text(n===2?'Extend the rays backwards to find the upright image.':
-      'The image inverts. Its size changes with the object distance.',512,505,25,muted,'center')
+    text(copy('display.optics-lesson.object'),tip[0],n===2?y+65:tip[1]-22,24,gold,'center')
+    text(n===2?copy('display.optics-lesson.virtual-image'):copy('display.optics-lesson.real-image'),formed[0],formed[1]+(n===2?-18:38),24,aqua,'center')
+    text(n===2?copy('display.optics-lesson.extend-the-rays-backwards-to-find-the-upright-image'):
+      copy('display.optics-lesson.the-image-inverts-its-size-changes-with-the-object-distance'),512,505,25,muted,'center')
   }
   g.restore()
 }

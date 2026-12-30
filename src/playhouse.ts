@@ -1,3 +1,5 @@
+import {animated} from './things/night-light-rendering/anchors.ts'
+import {label as words,relabel} from './things/localized-text-system/city.ts'
 import * as T from 'three'
 import {clamp,local,inRing,segments,type Ring,type Pt} from './geo.ts'
 import type {Room} from './room.ts'
@@ -78,20 +80,21 @@ function show(r:Room){
     d.rotation.x=-half
     d.scale.set(1.248,1.486,1)
     const t=new T.Mesh(new T.ConeGeometry(1.227,4.637,36,1,true),material.clone())
+    animated.set(d,'spill');animated.set(t,'stage')
     rig.add(d,t);surfaces.push(d,t)
     d.position.set(C+(i-1)*2.042,stageY+.021,Z+.16)
     t.position.set(d.position.x,stageY+2.327,d.position.z)
   }
   let cue=0
   const [X,L]=r.world(C+3.851,Z-.718)
-  const switcher=r.activity.interact(X,r.y+stageY,L,'Bring up the stage lights',note=>{
+  const switcher=r.activity.interact(X,r.y+stageY,L,words('playhouse.action.bring-up-the-stage-lights'),note=>{
     if(!surfaces.length){
       for(let i=0;i<3;i++)start(i)
       r.group.add(rig)
       r.cleanup.push(()=>{for(const part of surfaces){part.geometry.dispose();part.material.dispose()}material.dispose()})
     }
     cue=(cue+1)%4
-    switcher.label=['Bring up the stage lights','Try the blue wash','Run the moving lights','Blackout'][cue]
+    relabel(switcher,words((['playhouse.action.bring-up-the-stage-lights','playhouse.action.try-the-blue-wash','playhouse.action.run-the-moving-lights','playhouse.action.blackout'] as const)[cue]))
     note(cue?523:311,.044,.133,0)
     rig.visible=!!cue
   },2.59)

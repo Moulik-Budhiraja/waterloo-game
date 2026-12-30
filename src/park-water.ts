@@ -1,3 +1,5 @@
+import {receiver} from './things/night-light-rendering/material.ts'
+import {sampleSky} from './things/sky-and-atmosphere/shader.ts'
 import * as T from 'three'
 import {Reflector} from 'three/examples/jsm/objects/Reflector.js'
 import {distSq,inRing,random,segments,smooth,type Ring} from './geo.ts'
@@ -13,16 +15,27 @@ const shader={
     swimmer:{value:new T.Vector4()},swimBeat:{value:0},surfaceNoise:{value:null},cube:{value:null},clock:{value:0},planar:{value:0}
   },
   vertexShader:`
+    #ifdef LOCAL_WIND
+      attribute vec4 waterFlow;
+      varying vec4 surfaceFlow;
+    #endif
     uniform mat4 textureMatrix;
     varying vec4 uvProject;
     varying vec3 world;
     void main(){
+      #ifdef LOCAL_WIND
+        surfaceFlow=waterFlow;
+      #endif
       world=(modelMatrix*vec4(position,1.)).xyz;
       uvProject=textureMatrix*vec4(position,1.);
       gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
     }`,
-  fragmentShader:daylight+`
+  fragmentShader:sampleSky+daylight+`
+    uniform sampler2D reflectionMap;
     #include <common>
+    #ifdef LOCAL_WIND
+      varying vec4 surfaceFlow;
+    #endif
     uniform sampler2D tDiffuse;
     uniform samplerCube cube;
     uniform sampler2D surfaceNoise;
@@ -36,7 +49,11 @@ const shader={
     // Low waves travel across the wind. Mipmapped noise avoids the
     // comb-like stripes made by periodic ripples at grazing angles.
     vec2 ripples(vec2 p,float time,float detail){
-      vec2 drift=(vec2(.009,.021)-wind*.0019)*time;
+      #ifdef LOCAL_WIND
+        vec2 drift=vec2(.009,.021)*time+surfaceFlow.zw;
+      #else
+        vec2 drift=(vec2(.009,.021)-wind*.0019)*time;
+      #endif
       vec2 q=mat2(.87,-.49,.49,.87)*p;
       vec2 swell=texture2D(surfaceNoise,q*vec2(.0035,.009)+.296*drift).rg-.5;
       vec2 wind=texture2D(surfaceNoise,q*vec2(.015,.044)+drift+.028*swell).gr-.5;
@@ -59,12 +76,20 @@ const shader={
         foam=swimmer.w*(wake+.59*splash)*smoothstep(-.32,.22,n.x+n.y);
         n+=delta*foam*.86;
       }
-      float amplitude=.055+.0016*min(12.,length(wind))+.024*wetness;
+      #ifdef LOCAL_WIND
+        float amplitude=.055+.0016*min(12.,length(surfaceFlow.xy))+.024*wetness;
+      #else
+        float amplitude=.055+.0016*min(12.,length(wind))+.024*wetness;
+      #endif
       vec3 N=normalize(vec3(n.x*amplitude,1.,n.y*amplitude));
       vec3 R=reflect(-eye,N);
       float grazing=pow(1.-clamp(dot(eye,N),0.,1.),3.5);
       vec3 sky=textureCube(cube,vec3(R.x,max(.012,R.y),R.z)).rgb;
-      vec3 refl=mix(horizon(R),sky,.61);
+      #ifdef VIEW_COLUMN
+        vec3 refl=sky;
+      #else
+        vec3 refl=mix(horizon(R),sky,.61);
+      #endif
       if(planar>.001&&uvProject.w>.01&&world.y> -6.44){
         vec2 coord=uvProject.xy/uvProject.w;
         vec2 edge=min(coord,1.-coord);
@@ -88,9 +113,17 @@ const shader={
       vec3 jets=vec3(1088.92,-.914,389.577)-world;
       float sheen=pow(max(dot(normalize(jets),R),0.),66.);
       vec3 hue=.546+.454*cos(vec3(.21,2.78,4.391)+clock*.923);
+      #ifdef NIGHT_LIGHTS
+      water+=nightLens(world+jets,8,12.).rgb*sheen*68./(36.+dot(jets,jets));
+      #else
       water+=twilight*hue*sheen*68./(36.+dot(jets,jets));
-      float haze=1.-exp(-.00000821*d*d);
-      gl_FragColor=vec4(mix(water,lowSky,haze),1.);
+      #endif
+      #ifdef VIEW_COLUMN
+        gl_FragColor=vec4(water,1.);
+      #else
+        float haze=1.-exp(-.00000821*d*d);
+        gl_FragColor=vec4(mix(water,lowSky,haze),1.);
+      #endif
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`
@@ -136,11 +169,13 @@ export function silverMirror(plan:Plan,main:T.Camera,mobile:boolean,sky:T.Textur
   }
   const surface=mobile?new T.Mesh(geometry,new T.ShaderMaterial({...shader,uniforms:T.UniformsUtils.clone(shader.uniforms)})):
     new Reflector(geometry,{textureWidth:512,textureHeight:288,multisample:0,clipBias:.00019,shader})
+  receiver(air,surface.material as T.ShaderMaterial,'water')
   surface.name='Silver Lake'
   surface.position.set(1110,silverLevel,428)
   surface.rotation.x=-Math.PI*.5
   const uniforms=(surface.material as T.ShaderMaterial).uniforms
   Object.assign(uniforms,air.uniforms)
+  uniforms.reflectionMap=air.reflectionMap
   const rnd=random(408491)
   const grain=new T.DataTexture(Uint8Array.from({length:128*128*2},()=>rnd()*256),128,128,T.RGFormat)
   grain.wrapS=grain.wrapT=T.RepeatWrapping
@@ -160,7 +195,7 @@ export function silverMirror(plan:Plan,main:T.Camera,mobile:boolean,sky:T.Textur
   if(!mobile){
     const draw=surface.onBeforeRender.bind(surface),dir=new T.Vector3()
     const origin=new T.Vector3(),aim=new T.Quaternion()
-    let previous=0,avg=16.67,blend=0
+    let previous=0,avg=16.67,blend=0,reflected=''
     surface.onBeforeRender=(renderer,scene,camera,buffer,mat,group)=>{
       if(camera!==main)return
       const now=data.clock?.()??performance.now(),dt=now-previous
@@ -180,12 +215,20 @@ export function silverMirror(plan:Plan,main:T.Camera,mobile:boolean,sky:T.Textur
       blend+=(+data.enabled-blend)*(1-Math.exp(-Math.min(50,dt)/260))
       if(blend<.005&&!data.enabled){uniforms.planar.value=0;return}
       const moved=origin.distanceToSquared(main.position)>1e-9||1-Math.abs(aim.dot(main.quaternion))>1e-9
-      if(moved||now-data.last>=66){
-        // The main view already updated the world matrices for this frame.
+      if(moved||now-data.last>=66||reflected!==air.reflectionKey){
+        // The virtual camera sits below the plane. Only the real eye
+        // pass should integrate the stretch from that plane to the eye.
+        const prior=air.reflectionPlane.value
+        // The main view already updated the scene for this frame.
         const auto=scene.matrixWorldAutoUpdate
         scene.matrixWorldAutoUpdate=false
+        air.reflectionPlane.value=silverLevel
         try{draw(renderer,scene,camera,buffer,mat,group)}
-        finally{scene.matrixWorldAutoUpdate=auto}
+        finally{
+          air.reflectionPlane.value=prior
+          scene.matrixWorldAutoUpdate=auto
+        }
+        reflected=air.reflectionKey
         origin.copy(main.position)
         aim.copy(main.quaternion)
         data.last=now

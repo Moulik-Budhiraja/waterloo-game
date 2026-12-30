@@ -74,6 +74,7 @@ type World=Pick<Context,'physics'|'rooms'|'plan'|'sound'>
 export class Geometry {
   world?:World
   extra=new Grid<Part>(10)
+  private revisionExtra=0
   private stacks=new WeakMap<Layout,Plate[]>()
   private floors=new WeakMap<Room,Plate[]>()
   private windows=new WeakMap<Pane[],Grid<Pane>>()
@@ -82,7 +83,7 @@ export class Geometry {
   // Compare live identities and panel fractions once per batch. Rotation alone
   // leaves the previous ear-to-source paths valid. Retain only one batch.
   paths(ear:Point){
-    const w=this.world,rev:unknown[]=[ear.x,ear.y,ear.z,this.extra]
+    const w=this.world,rev:unknown[]=[ear.x,ear.y,ear.z,this.extra,this.revisionExtra]
     if(w){
       rev.push(w.physics.walls.grid,w.physics.headers.grid,w.physics.closure,w.plan.blocks)
       for(const r of w.rooms.live.values())rev.push(r,r.barriers.grid)
@@ -101,18 +102,35 @@ export class Geometry {
       return s
     }
   }
-  rebuild(items:Iterable<Surface>){
-    const grid=this.extra=new Grid<Part>(10)
-    for(const item of items){
-      const s=item.shape
-      if('a' in s){
-        const span={a:pair(s.a),b:pair(s.b),r:s.radius,base:s.base,top:s.top}
-        grid.addBox({span,item},bounds([span.a,span.b]),span.r)
-      }else{
-        const plate={y:s.polygon[0].y,outer:s.polygon.map(pair),holes:s.holes?.map(h=>h.map(pair))??[]}
-        grid.addBox({plate,item},bounds(plate.outer))
+  // A door changes only the cells touched by that leaf. Keep independent
+  // entries for coincident surfaces and retire the old footprint even if
+  // the owner moved the shape in place before publishing a replacement.
+  insert(item:Surface){
+    const grid=this.extra,s=item.shape
+    const span='a' in s?{a:pair(s.a),b:pair(s.b),r:s.radius,base:s.base,top:s.top}:undefined
+    const plate='polygon' in s?{y:s.polygon[0].y,outer:s.polygon.map(pair),holes:s.holes?.map(h=>h.map(pair))??[]}:undefined
+    const part={item,span,plate}
+    const box=span?bounds([span.a,span.b]):bounds(plate!.outer),pad=span?.r??0
+    grid.addBox(part,box,pad)
+    this.revisionExtra++
+    return ()=>{
+      const [x,z,u,v]=box,n=grid.size
+      for(let i=Math.floor((x-pad)/n);i<=Math.floor((u+pad)/n);i++){
+        for(let j=Math.floor((z-pad)/n);j<=Math.floor((v+pad)/n);j++){
+          const key=grid.key(i*n,j*n),cell=grid.cells.get(key)
+          if(!cell)continue
+          const k=cell.indexOf(part)
+          if(k<0)continue
+          if(cell.length===1)grid.cells.delete(key)
+          else cell.splice(k,1)
+        }
       }
+      this.revisionExtra++
     }
+  }
+  rebuild(items:Iterable<Surface>){
+    this.extra=new Grid<Part>(10)
+    for(const item of items)this.insert(item)
   }
   private glazed(panes:Pane[]|undefined,x:number,y:number,z:number,room?:Room){
     if(!panes?.length)return false

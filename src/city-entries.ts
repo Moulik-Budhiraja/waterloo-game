@@ -1,3 +1,4 @@
+import {fixed} from './things/door-handling/mounts.ts'
 import type {Graphics} from './graphics.ts'
 import type {Edge,Plan} from './layout.ts'
 import type {Block} from './data.ts'
@@ -29,6 +30,7 @@ function vestibule(f:Wall,b:Block,gfx:Graphics,w:number){
       m.box(u,1.217,.176,.073,2.52,.093,trim)
     }
     for(const y of [.112,1.009,2.326])m.box(0,y,.17,w-.115,y<.2?.163:.069,.102,trim)
+    fixed(m,b.id,f.yaw,door,true)
     const pull=door<1.5?[door*.5-.127]:[-.129,.129]
     for(const u of pull){
       m.box(u,1.153,.254,.033,.623,.038,0x929a97,STEEL)

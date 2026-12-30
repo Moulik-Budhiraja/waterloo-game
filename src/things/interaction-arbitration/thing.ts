@@ -1,3 +1,4 @@
+import {primaryText} from '../localized-text-system/controls.ts'
 import {Matrix4,Vector3} from 'three'
 import type {Thing,Context} from '../feature-modules/index.ts'
 import type {PlayerActivity} from '../player-activity-state/index.ts'
@@ -58,7 +59,7 @@ export function bind(ctx:Context){
       const recovering=state.action?.kind==='fighting'||state.action?.subtype==='eat'
       primary.hidden=!label&&(!recovering||!!state.focus||!!state.status.down)
       primary.setAttribute('aria-disabled',String(!label))
-      if(label&&primary.textContent!==label){primary.textContent=label;primary.setAttribute('aria-label','Primary '+label)}
+      primaryText(primary,service.current().primary)
     },
     teardown(){
       if(controls.arbitration!==binding)return

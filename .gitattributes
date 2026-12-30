@@ -1,0 +1,18 @@
+public/assets/astc/*.bin binary
+# These published JSON pages are fetched and checked by byte digest.
+public/assets/things/campus-building-registry/**/*.json text eol=lf
+# The sign compiler pins the raw bytes of these inputs.
+tools/things/sign-face-generator/fonts/*.txt text eol=lf
+tools/stop-sign.py text eol=lf
+# The sound packer checks exact evidence and generated product bytes.
+tools/things/sound-asset-pipeline/listings.json text eol=lf
+public/assets/things/sound-asset-pipeline/*.json text eol=lf
+public/assets/things/sound-asset-pipeline/credits.txt text eol=lf
+# Raw survey and published cell digests include the final newline.
+public/assets/things/building-classification/**/*.json text eol=lf
+tools/things/building-classification/placements/**/*.json text eol=lf
+public/assets/things/level-of-detail/*.bin binary
+# The view build compares the embedded boot functions to their source text.
+index.html text eol=lf
+tools/things/localized-text-system/shell.mjs text eol=lf
+src/things/localized-text-system/preferences.ts text eol=lf

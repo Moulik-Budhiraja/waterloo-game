@@ -1,4 +1,6 @@
 import {test} from 'node:test'
+import {runInNewContext} from 'node:vm'
+import {prime} from '../../../src/things/capture-harness/browser.mjs'
 import assert from 'node:assert/strict'
 import {validate,select,parse} from './schema.mjs'
 import feature,{registerCapture} from '../../../src/things/capture-harness/thing.ts'
@@ -39,7 +41,7 @@ test('QA adapters check readback, dispose in reverse after failure and leave ord
  assert.throws(()=>registerCapture('a',{}),/duplicate/)
  await assert.rejects(window.capture.prepare({z:{},a:{}},17),/failed/)
  await assert.rejects(window.capture.ready(['z/missing']),/Missing/)
- assert.throws(()=>window.capture.observe(0),/Invalid/)
+ assert.throws(()=>window.capture.observe(0),/Invalid capture observation for a at x/)
  stop()
  assert.deepEqual(calls,[17,'stop a','stop z'])
  assert.equal(window.capture,undefined)
@@ -64,4 +66,53 @@ test('compare serialized snapshots at trace precision and report the first diffe
  assert.equal(difference({x:1},{x:1.000001},'start').field,'start.x')
  assert.deepEqual(difference({close:{rgba:'a'}},{close:{rgba:'b'}},'cameras'),
   {field:'cameras.close.rgba',expected:'a',actual:'b'})
+})
+
+test('the same capture starts with the same rainfall history even before fixtures are prepared',()=>{
+ const key='waterloo.thing.1.weather-system'
+ function weather(seed,fixture,saved){
+  const values=new Map()
+  if(saved)values.set(key,saved)
+  const localStorage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)}
+  const window={fetch(){},addEventListener(){}}
+  runInNewContext('('+prime+')(c)',{window,localStorage,document:{addEventListener(){}},performance:{},Event:class {},
+    c:{...quad,sky:'Rain',seed,fixtures:{'weather-system':fixture}}})
+  assert.equal(window.__take.seed,seed)
+  assert.equal(JSON.parse(values.get('waterloo.atmosphere.v1')).sky,'Rain')
+  return values.get(key)
+ }
+ const arts=weather(138)
+ assert.deepEqual(JSON.parse(arts),{version:1,data:{model:1,seed:138}})
+ assert.equal(weather(138,{}),arts)
+ assert.deepEqual(JSON.parse(weather(138,{seed:0})),{version:1,data:{model:1,seed:0}})
+ assert.equal(weather(0xffffffff,undefined,arts),arts)
+})
+
+test('capture waits for rooms and then the lighting worker before recording the next boundary',async()=>{
+ const window={fetch(){},addEventListener(){}}
+ const document={addEventListener(){},fonts:{ready:Promise.resolve()}}
+ const live=new Map()
+ runInNewContext('('+prime+')(quad)',{window,document,quad,performance:{},Event:class {},
+   localStorage:{getItem(){return null},setItem(){}},walk:{rooms:{live},terrain:{pending:new Map()}}})
+ await window.__take.drain()
+ const room=Promise.withResolvers(),layer=Promise.withResolvers(),worker=Promise.withResolvers()
+ live.set('shop',{ready:room.promise})
+ live.set('floor',{layers:[{ready:layer.promise}]})
+ let started=false,finished=false
+ window.ambientQA={drain(){started=true;return worker.promise}}
+ const frame=window.__take.drain().then(()=>{finished=true})
+ await new Promise(resolve=>setImmediate(resolve))
+ assert.equal(started,false)
+ room.resolve()
+ await new Promise(resolve=>setImmediate(resolve))
+ assert.equal(started,false)
+ layer.resolve()
+ await new Promise(resolve=>setImmediate(resolve))
+ assert.equal(started,true)
+ assert.equal(finished,false)
+ worker.resolve()
+ await frame
+ assert.equal(finished,true)
+ window.ambientQA.drain=async()=>{throw Error('worker failed')}
+ await assert.rejects(window.__take.drain(),/worker failed/)
 })

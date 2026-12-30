@@ -1,3 +1,4 @@
+import * as storefront from './things/storefront-kit/index.ts'
 import {graduateRails} from './graduate-steps.ts'
 import {Batch} from './mesh.ts'
 import {curb} from './streets.ts'
@@ -32,12 +33,12 @@ import {Plan,strips} from './layout.ts'
 import type {Line,Area} from './data.ts'
 
 type Ledge={x:number,z:number,w:number,d:number,a:number,top:number,coping?:boolean}
-function supported(q:Ledge,x:number,z:number,pad=0){
+export function supported(q:Ledge,x:number,z:number,pad=0){
   const [u,v]=local(0,0,-q.a,x-q.x,z-q.z)
   return Math.abs(u)<=q.w/2-pad&&Math.abs(v)<=q.d/2-pad
 }
-export type Barrier={railCabin?:boolean,partition?:{w:number,d:number},ledge?:Ledge,traffic?:boolean,slender?:boolean,a:Pt,b:Pt,r:number,base:number,top:number,camera:boolean,owner?:Layout}
-export type Flight={treads?:number,bottom:Pt,top:Pt,width:number,endWidth?:number,lower:number,upper?:number,y:number,rise:number,landing:number,split?:number,level?:number,
+export type Barrier={segment?:number,placement?:string,breached?:boolean,railCabin?:boolean,partition?:{w:number,d:number},ledge?:Ledge,traffic?:boolean,slender?:boolean,a:Pt,b:Pt,r:number,base:number,top:number,camera:boolean,owner?:Layout}
+export type Flight={treads?:number,entryRiser?:number,bottom:Pt,top:Pt,width:number,endWidth?:number,lower:number,upper?:number,y:number,rise:number,landing:number,split?:number,level?:number,
   arc?:{center:Pt,radius:number,start:number,sweep:number}}
 export function stairLength(s:Flight){
   return s.arc?s.arc.radius*Math.abs(s.arc.sweep):Math.hypot(s.top[0]-s.bottom[0],s.top[1]-s.bottom[1])
@@ -71,39 +72,48 @@ export function stairProgress(stair:Flight,x:number,z:number){
   const run=len-stair.landing,first=run*(stair.split??.5)
   return (Math.min(pos,first)+Math.max(0,pos-first-stair.landing))/run
 }
-export class Bounds {
-  grid=new Grid<Barrier>(10)
-  line(a:Pt,b:Pt,r:number,base:number,top:number,camera=true,owner?:Layout):Barrier{
-    const wall={a,b,r,base,top,camera,owner}
-    this.grid.addBox(wall,bounds([a,b]),r+.65)
+// A detached shape has its own segment order but no spatial index.
+export class Outline {
+  static readonly margin=.65
+  protected grid?:Grid<Barrier>
+  private ordinals?:WeakMap<Layout,number>
+  private serial=0
+  line(a:Pt,b:Pt,r:number,base:number,top:number,camera=true,owner?:Layout,
+    partition?:Barrier['partition'],ledge?:Ledge):Barrier{
+    // Source order per author, independent of cell insertion and page order.
+    const segment=owner?this.ordinals?.get(owner)??0:this.serial++
+    if(owner)(this.ordinals??=new WeakMap()).set(owner,segment+1)
+    // Build each wall with its final fields so box faces need no extra property storage.
+    const wall=ledge?{a,b,r,base,top,camera,owner,segment,partition,ledge}
+      :partition?{a,b,r,base,top,camera,owner,segment,partition}
+      :{a,b,r,base,top,camera,owner,segment}
+    this.grid?.addBox(wall,bounds([a,b]),r+Outline.margin)
     return wall
   }
   box(x:number,z:number,w:number,d:number,yaw:number,base:number,height:number,camera=true,owner?:Layout){
-    const p=boxRing(x,z,w,d,yaw)
-    const sides=p.map((a,i)=>this.line(a,p[(i+1)%4],.01,base,base+height,camera,owner))
-    const partition={w,d}
-    for(const side of sides)side.partition=partition
-    if(!owner&&w>=.65&&d>=.65&&height>=.48&&height<=2.4){
-      const ledge={x,z,w,d,a:yaw,top:base+height}
-      for(const side of sides)side.ledge=ledge
-    }
-    return sides
+    const p=boxRing(x,z,w,d,yaw),partition={w,d},top=base+height
+    const ledge=!owner&&w>=.65&&d>=.65&&height>=.48&&height<=2.4?{x,z,w,d,a:yaw,top}:undefined
+    return p.map((a,i)=>this.line(a,p[(i+1)%4],.01,base,top,camera,owner,partition,ledge))
   }
   circle(x:number,z:number,r:number,base:number,height:number,camera=true) {
     return this.line([x,z],[x,z],r,base,base+height,camera)
   }
+}
+export class Bounds extends Outline {
+  static readonly cellSize=10
+  grid=new Grid<Barrier>(Bounds.cellSize)
   // The camera arm passes slender stems. 'stem' tests for those alone.
-  blocked(x:number,y:number,z:number,r:number,h:number,camera:boolean|'arm'|'stem'=false,skipTraffic=false){
+  blocked(x:number,y:number,z:number,r:number,h:number,camera:boolean|'arm'|'stem'=false,skipTraffic=false,terminal?:Barrier){
     const set=this.grid.at(x,z)
     if(set)for(const w of set){
-      if(skipTraffic&&w.traffic||y>w.top||y+h<w.base||camera&&!w.camera||camera==='arm'&&w.slender||camera==='stem'&&!w.slender)continue
+      if(w===terminal||w.breached||skipTraffic&&w.traffic||y>w.top||y+h<w.base||camera&&!w.camera||camera==='arm'&&w.slender||camera==='stem'&&!w.slender)continue
       if(distSq(x,z,w.a,w.b)<(w.r+r)**2)return true
     }
     return false
   }
-  adjust(x:number,y:number,z:number,r:number,h:number){
+  adjust(x:number,y:number,z:number,r:number,h:number,skip?:(wall:Barrier)=>boolean){
     for(const w of this.grid.at(x,z)||[]){
-      if(y>w.top||y+h<w.base)continue
+      if(w.breached||y>w.top||y+h<w.base||skip?.(w))continue
       const f=along(x,z,w.a,w.b)
       const dx=x-lerp(w.a[0],w.b[0],f),dz=z-lerp(w.a[1],w.b[1],f)
       const ds=dx*dx+dz*dz, need=w.r+r
@@ -140,10 +150,16 @@ function stationCurbs(plan:Plan){
 }
 
 export class Physics {
-  private curbs:ReturnType<typeof stationCurbs>
+  movingDoors?:Bounds
+  homeDoors?:Bounds
+  bodies?:import('./things/physics-and-ragdoll/service.ts').PhysicsService
+  ground?:import('./things/physics-and-ragdoll/ground.ts').GroundLink
+  private curbs?:ReturnType<typeof stationCurbs>
+  streetActivity?:import('./site.ts').CampusProps
   walls=new Bounds()
   furniture=new Bounds()
   sight?:Bounds
+  shellMeshes?:(l:Layout)=>Iterable<import('./camera-mesh.ts').CameraMesh>
   shellCast?:(l:Layout,x:number,y:number,z:number,u:number,v:number,w:number)=>number
   viewCast?:(x:number,y:number,z:number,u:number,v:number,w:number)=>number
   headers=new Bounds()
@@ -154,6 +170,9 @@ export class Physics {
   vehicles=new Bounds()
   carFloor?:(x:number,z:number)=>number|undefined
   riding=false
+  // The scooter or motorcycle the player rides, which follows a route and is
+  // no body of the solver. `half` is from its middle to each wheel.
+  cycle?:()=>{x:number,z:number,yaw:number,speed:number,half:number}|undefined
   streams=new Grid<Line|Area>(18)
   bridges=new Grid<Line>(18)
   plan:Plan
@@ -172,7 +191,7 @@ export class Physics {
   constructor(plan:Plan,streamed=false){
     this.tracks=[true,false].map(s=>new Track(plan.data,plan.terrain,s))
     this.plan=plan
-    this.curbs=stationCurbs(plan)
+    this.curbs=plan.terrain.surfaces?undefined:stationCurbs(plan)
     graduateRails(this.outdoor)
     for(const s of envSteps)stepRails(s,this.outdoor)
     if(!streamed)this.shells(plan.layouts)
@@ -260,6 +279,12 @@ export class Physics {
           const next=e.upperLink
           panel(Math.max(a,left),Math.min(c,right),Math.max(min,link.y+2.796),next?Math.min(max,next.y-.091):max)
           if(next)panel(Math.max(a,left),Math.min(c,right),Math.max(min,next.y+2.796),max)
+        }
+        if(e===l.edges[0]&&storefront.fits(l)&&!limits&&!joints?.length&&!e.link){
+          for(const [a,c] of strips(e))section(a,c,base,y)
+          section(0,e.length,y+b.h,roof)
+          storefront.barriers(l,this.walls)
+          continue
         }
         for(const [a,c] of strips(e))section(a,c,limits?.[0]??base,limits?.[1]??roof)
         if(e.door){
@@ -351,12 +376,12 @@ export class Physics {
     const floor=this.interiorHeight?.(x,z)??this.upper??this.carFloor?.(x,z)??(this.current?undefined:hallTread(x,z))
     if(floor!==undefined)return floor
     let y=this.plan.floor(x,z)
-    const faces=this.current||this.plan.terrain.surfaces?.heightAt(x,z)!==undefined?undefined:this.curbs.at(x,z)
+    const faces=this.current||this.plan.terrain.surfaces?undefined:this.curbs?.at(x,z)
     if(faces)for(const face of faces)y=Math.max(y,face(x,z))
     return parkFloor(x,z,y+this.elevation,this.walkY)
   }
-  blocked(x:number,y:number,z:number,r=.29,h=1.74,camera:boolean|'arm'=false,skipTraffic=false){
-    return !!this.closure?.blocked(x,y,z,r,h,camera)||this.parcels.blocked(x,y,z,r,h,camera)||this.walls.blocked(x,y,z,r,h,camera)||this.furniture.blocked(x,y,z,r,h,camera)||this.coach.blocked(x,y,z,r,h,camera)||this.outdoor.blocked(x,y,z,r,h,camera)||this.vehicles.blocked(x,y,z,r,h,camera,skipTraffic)
+  blocked(x:number,y:number,z:number,r=.29,h=1.74,camera:boolean|'arm'=false,skipTraffic=false,terminal?:Barrier){
+    return !!this.homeDoors?.blocked(x,y,z,r,h,camera)||!!this.movingDoors?.blocked(x,y,z,r,h,camera)||!!this.closure?.blocked(x,y,z,r,h,camera)||this.parcels.blocked(x,y,z,r,h,camera)||this.walls.blocked(x,y,z,r,h,camera)||this.furniture.blocked(x,y,z,r,h,camera)||this.coach.blocked(x,y,z,r,h,camera)||this.outdoor.blocked(x,y,z,r,h,camera,false,terminal)||this.vehicles.blocked(x,y,z,r,h,camera,skipTraffic)
   }
   move(x:number,z:number,y:number,dx:number,dz:number,swim=false) {
     let px=x+dx,pz=z+dz
@@ -365,6 +390,8 @@ export class Physics {
       for(const grid of [this.walls,this.outdoor,this.coach,this.furniture,this.vehicles,this.parcels]){
         ;[px,pz]=grid.adjust(px,y+.14,pz,.3,1.56)
       }
+      if(this.homeDoors)[px,pz]=this.homeDoors.adjust(px,y+.14,pz,.3,1.56)
+      if(this.movingDoors)[px,pz]=this.movingDoors.adjust(px,y+.14,pz,.3,1.56)
       if(this.closure)[px,pz]=this.closure.adjust(px,y+.14,pz,.3,1.56)
       if(px===lastX&&pz===lastZ)break
     }
@@ -440,25 +467,28 @@ export class Physics {
     return max
   }
 }
-export type Input={right:number,forward:number,run:boolean,jump:boolean,jumpHeld?:boolean}
+export type Input={source?:'touch'|'pad'|'keyboard',explicit?:boolean,runAllowed?:boolean,bicycle?:import('./things/bicycle-riding/index.ts').Levels,right:number,forward:number,run:boolean,jump:boolean,jumpHeld?:boolean,facing?:number}
 export class Walker {
   x=0;y=0;z=0;heading=0;vx=0;vz=0;vy=0
   speed=0;phase=0;grounded=true;moving=0;running=0;land=0;elapsed=0
   easeTurnUntil=0
   pace=Infinity
-  hardLanding?:()=>void
-  private launchY=0
+  hardLanding?:(drop?:number,speed?:number)=>void
+  launchY=0
   lastGround=0;lastJump=-1
   swimming=false
   swimPhase=0
   armPhase=0
   swimDepth=1
   dive=0
-  private catchUntil=-1
-  clearEdges(){this.lastJump=this.catchUntil=-1}
+  catchUntil=-1
+  onClearEdges?:()=>void
+  onTeleport?:()=>void
+  standY?:(x:number,y:number,z:number)=>number|undefined
+  clearEdges(){this.lastJump=this.catchUntil=-1;this.onClearEdges?.()}
   support?:Ledge
-  mantle?:{start:number,x:number,y:number,z:number,tx:number,ty:number,tz:number,ledge?:Ledge,grip?:number}
-  private grab(phys:Physics){
+  mantle?:{start:number,x:number,y:number,z:number,tx:number,ty:number,tz:number,ledge?:Ledge,grip?:number,stroke?:import("./things/ledge-grab-and-mantle/stroke.ts").Stroke}
+  grab(phys:Physics){
     for(const angle of [0,-.36,.36,-.74,.74])for(const dist of [.56,.72,.88,1.04,1.2]){
       const [tx,tz]=local(this.x,this.z,this.heading+angle,0,-dist)
       let ty=phys.height(tx,tz),ledge:Ledge|undefined
@@ -494,14 +524,46 @@ export class Walker {
     }
     return false
   }
+  swimSurface(depth:number,arc=0){
+    return lerp(beach+.095,silverLevel-1.29+.032*Math.sin(this.elapsed*3)+arc,depth)
+  }
+  // A physical tumble can cross the wet boundary with Walker suspended.
+  acceptSwim(physics:Physics,x:number,y:number,z:number,vx:number,vz:number){
+    if(!physics.swimmable?.(x,z))return false
+    const depth=smooth(0,1.32,coveClearance(x,z)),surface=this.swimSurface(depth)
+    if(y>surface+.065)return false
+    this.teleport(x,surface,z,this.heading)
+    this.swimming=true;this.grounded=false;this.lastGround=-1
+    this.swimDepth=depth;this.vx=vx;this.vz=vz
+    return true
+  }
   teleport(x:number,y:number,z:number,yaw:number) {
     this.launchY=y
     this.x=x;this.y=y;this.z=z;this.heading=yaw
     this.vx=this.vz=this.vy=this.speed=this.moving=this.running=this.land=0
-    this.grounded=true;this.lastJump=-1
+    this.grounded=true;this.lastJump=this.lastGround=-1
     this.swimDepth=1
     this.dive=this.armPhase=this.swimPhase=0;this.catchUntil=-1
     this.swimming=false;this.support=this.mantle=undefined
+    this.onTeleport?.()
+  }
+  // Apply a supported interaction step after voluntary motion. Keep the
+  // stride tied to actual distance even when a sweep stops the proposal.
+  assistedStep(physics:Physics,dx:number,dz:number,dt:number,clear:(x:number,y:number,z:number)=>boolean){
+    if(!this.grounded||this.mantle||this.swimming||dt<=0)return
+    const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.015))
+    let travelled=0
+    for(let i=0;i<n;i++){
+      const [x,z]=physics.move(this.x,this.z,this.y,dx/n,dz/n)
+      const y=physics.height(x,z)
+      if(Math.abs(y-this.y)>.30||physics.roof(x,z,y)<y+1.85||physics.blocked(x,y+.14,z,.299,1.56)||!clear(x,y,z))break
+      travelled+=Math.hypot(x-this.x,z-this.z)
+      this.x=x;this.y=y;this.z=z
+    }
+    this.speed+=travelled/dt*(1-Math.exp(-dt*20))
+    this.moving=smooth(.04,1.28,this.speed)
+    const backward=dx*Math.sin(this.heading)+dz*Math.cos(this.heading)>0
+    this.phase+=(backward?-1:1)*Math.PI*2*travelled/1.62
   }
   tick(dt:number,input:Input,yaw:number,physics:Physics){
     this.elapsed+=dt
@@ -545,7 +607,7 @@ export class Walker {
       this.vx/=scale;this.vz/=scale
     }
     if(mag>.075){
-      const target=Math.atan2(-wx,-wz)
+      const target=this.swimming?Math.atan2(-wx,-wz):input.facing??Math.atan2(-wx,-wz)
       const turn=wrap(target-this.heading)*(1-Math.exp(-dt*16))
       this.heading+=this.elapsed<this.easeTurnUntil?clamp(turn,-11*dt,11*dt):turn
     }
@@ -556,13 +618,14 @@ export class Walker {
     }
     if(!this.grounded&&!this.swimming&&(this.elapsed<=this.catchUntil||input.jumpHeld&&mag>.1)&&this.grab(physics))return
     if(this.grounded){this.lastGround=this.elapsed;this.catchUntil=-1}
-    if(this.elapsed-this.lastJump<.15&&this.elapsed-this.lastGround<.09&&physics.roof(this.x,this.z,this.y)>this.y+2.05){
+    const pressAge=this.elapsed-this.lastJump,groundAge=this.elapsed-this.lastGround
+    if(pressAge>=0&&pressAge<.15&&groundAge>=0&&groundAge<.09&&physics.roof(this.x,this.z,this.y)>this.y+2.05){
       this.vy=5.55;this.lastJump=-1;this.lastGround=-1;this.grounded=false
     }
     let [x,z]=physics.move(this.x,this.z,this.y,this.vx*dt,this.vz*dt,true)
     if(this.swimming&&!physics.swimmable(x,z)&&physics.height(x,z)>silverLevel+1.1){x=this.x;z=this.z}
     const surfaces=physics.plan?.terrain?.surfaces
-    if(surfaces&&this.grounded&&!this.support&&!physics.current&&surfaces.ring?.band.at(x,z)){
+    if(surfaces&&this.grounded&&!this.support&&!physics.current){
       const hits=surfaces.sweepGround([this.x,this.z],[x,z],{y:this.y,step:.31})
       if(hits.some(hit=>hit.blocked)){x=this.x;z=this.z}
     }
@@ -576,7 +639,7 @@ export class Walker {
     const arc=cycle<.53?.86*Math.sin(Math.PI*cycle/.53):-.46*Math.sin(Math.PI*(cycle-.53)/.47)
     // Rise upright before the chest reaches the vertical stone course.
     this.swimDepth=water?smooth(0,1.32,coveClearance(x,z)):1
-    const surface=lerp(beach+.095,silverLevel-1.29+.032*Math.sin(this.elapsed*3)+arc,this.swimDepth)
+    const surface=this.swimSurface(this.swimDepth,arc)
     if(water){
       this.grounded=false;this.lastGround=-1
       if(this.y<=surface+.065)this.swimming=true
@@ -590,12 +653,12 @@ export class Walker {
       const roof=physics.roof(x,z,physics.walkY)
       if(this.y+1.85>roof){this.vy=Math.min(0,this.vy);this.y=roof-1.85}
       if(this.y<=floor){
-        if(!water&&!physics.riding&&this.launchY-floor>=1.5&&this.vy<=-7)this.hardLanding?.()
+        if(!water&&!physics.riding&&this.launchY-floor>=1.5&&this.vy<=-7)this.hardLanding?.(this.launchY-floor,-this.vy)
         this.swimming=!!water;this.grounded=!water;this.land=Math.min(1,-this.vy/5);this.y=floor;this.vy=0}
     } else if(this.grounded)this.y=floor
     if(surfaces){
-      const hit=this.grounded&&!this.support&&!physics.current?surfaces.groundAt(x,z):null
-      surfaces.commitContact(this,hit&&Math.abs(hit.y-this.y)<.001?hit:null,this.elapsed)
+      const hit=this.grounded&&!this.support&&!physics.current?surfaces.contactAt(x,z,this.y):null
+      surfaces.commitContact(this,hit,this.elapsed)
     }
     this.speed+=((travelled/dt)-this.speed)*(1-Math.exp(-dt*20))
     this.running=smooth(2.3,5.4,this.speed)

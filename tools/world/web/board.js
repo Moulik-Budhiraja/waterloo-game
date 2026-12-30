@@ -8,9 +8,11 @@ function badge(stage){
  const i=statuses.indexOf(stage)
  return icon((i?'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 ':'')+badges[i],20).replace('<svg ','<svg style="color:var(--'+['blue','gold','red','dim','green'][i]+')" ')
 }
-let data,selected='',tab='board',variant='candidate',collapsed=new Set(),last='',dark=localStorage.theme?localStorage.theme==='dark':matchMedia('(prefers-color-scheme:dark)').matches
+let theme
+try{theme=localStorage.theme}catch{}
+let data,selected='',tab='board',variant='candidate',collapsed=new Set(),last='',dark=theme?theme==='dark':matchMedia('(prefers-color-scheme:dark)').matches
 document.body.classList.toggle('dark',dark)
-$('#mode').onclick=()=>{dark=!dark;localStorage.theme=dark?'dark':'light';document.body.classList.toggle('dark',dark);draw()}
+$('#mode').onclick=()=>{dark=!dark;try{localStorage.theme=dark?'dark':'light'}catch{}document.body.classList.toggle('dark',dark);draw()}
 $('#speed').onclick=()=>{$('#meter').hidden=!$('#meter').hidden;$('#speed').setAttribute('aria-expanded',!$('#meter').hidden)}
 document.addEventListener('click',e=>{if(!e.target.closest('#speed,#meter')){$('#meter').hidden=true;$('#speed').setAttribute('aria-expanded',false)}})
 function select(t){
@@ -134,12 +136,34 @@ const play=$('.play')
 if(location.hostname==='127.0.0.1'||location.hostname.startsWith('100.')){
  play.textContent='Play';play.href=location.protocol+'//'+location.hostname+':4187/'
 }
+// The board outgrew localStorage. A failed snapshot must not change live status.
+const boardPath='/board.json'
+async function saveBoard(d){
+ try{
+  const cache=await caches.open('waterloo-board')
+  await cache.put(boardPath,Response.json(d))
+  localStorage.removeItem('worldBoard')
+ }catch{}
+}
+async function savedBoard(){
+ try{
+  const response=await (await caches.open('waterloo-board')).match(boardPath)
+  if(response)return await response.json()
+ }catch{}
+ try{return JSON.parse(localStorage.worldBoard)}catch{}
+}
 async function refresh(){
  try{
-  const response=await fetch('/board.json',{cache:'no-store',signal:AbortSignal.timeout(10000)})
+  const response=await fetch(boardPath,{cache:'no-store',signal:AbortSignal.timeout(10000)})
   if(!response.ok)throw Error()
-  const d=await response.json();update(d,true);localStorage.worldBoard=JSON.stringify(d)
- }catch{if(data)update(data,false);else $('#live').textContent='Reconnecting'}
+  const d=await response.json(),previous=last
+  update(d,true)
+  if(last!==previous)void saveBoard(d)
+ }catch{
+  const fallback=data||await savedBoard()
+  if(fallback)update(fallback,false)
+  else $('#live').textContent='Reconnecting'
+ }
  finally{setTimeout(refresh,document.hidden?90000:10000)}
 }
 refresh()
@@ -298,4 +322,3 @@ cvs.onpointerup=e=>{
 cvs.onlostpointercapture=()=>drag=null
 new ResizeObserver(draw).observe(cvs)
 Promise.all(['/map.json','/waterloo.json'].map(url=>fetch(url).then(r=>r.json()))).then(([m,c])=>{map=m;city=c;for(let l of [...m.streets,...m.areas,...m.blocks]){const x=l.p.map(p=>p[0]),z=l.p.map(p=>p[1]);l.box=[Math.min(...x),Math.min(...z),Math.max(...x),Math.max(...z)]}home()})
-if(!data&&localStorage.worldBoard)update(JSON.parse(localStorage.worldBoard),false)

@@ -1,0 +1,117 @@
+{
+ "case": "wanted-level",
+ "stage": "spec",
+ "author": "opus",
+ "letter": "B",
+ "grader": "gpt-6.3-astra high",
+ "scores": {
+  "completeness": 3,
+  "concreteness": 3,
+  "references": 3,
+  "direction": 3,
+  "fun": 4,
+  "buildability": 2,
+  "testability": 2
+ },
+ "defects": [
+  {
+   "severity": "major",
+   "what": "Level 5 has fixed ceilings and explicitly keeps two free cruisers back. Check 27 requires sending only two of four free cruisers, fewer than the ordinary level 2 response when all four are available. The wishlist calls for everything available at level 5.",
+   "where": "Units and acceptance check 27, lines 111–124 and 294",
+   "guide": "curator",
+   "rule": "Check each response tier against the wishlist with both a surplus and a shortage, and ensure escalation never releases eligible units."
+  },
+  {
+   "severity": "major",
+   "what": "The width formula passes the 12.56 m fixture but fails between the examples. At 8 m it selects two cars spanning 11.74 m including the gap. At 14 m it selects three spanning 18.11 m. No placement can meet both the curb and gap rules there.",
+   "where": "Roadblocks and spike strips, lines 154–156 and checks 24 and 32",
+   "guide": "curator",
+   "rule": "Calculate occupied width and both curb gaps on each side of every vehicle-count transition, and reject or redesign placements that do not fit."
+  },
+  {
+   "severity": "major",
+   "what": "The current game has a scripted station officer. The fallback offers a stationary observer, a parked pair and a timeout. These cannot deliver the real responding patrol, room searches, one- or three-car blocks, drone sight and specialist teams required by the checks. A navigation source for rooms and reachable search points is also assumed. Milestones bundle several integrations, new behaviours and live verification in an hour.",
+   "where": "Interfaces and milestones 4, 5, 8 and 9, lines 193–206 and 248–253",
+   "guide": "curator",
+   "rule": "List the runnable provider or functional stand-in for each milestone's live actors and navigation, and split the work until the integration and its checks fit the hour."
+  },
+  {
+   "severity": "major",
+   "what": "The offence contract has a victim but no perpetrator, and calls have no observation time. A late call can move the search back from a newer officer fix. A direct act also emits Seen after 0.5 s without deciding what happens if sight broke in the meantime. These omissions can give the player someone else's heat or reveal a position nobody observed.",
+   "where": "The hiding clock, States and edge cases and Interfaces, lines 103–104, 167–177 and 195–199",
+   "guide": "curator",
+   "rule": "Require an actor join and separate observation and receipt times, then trace a resident offence, delayed call and broken line of sight through the same update order."
+  },
+  {
+   "severity": "major",
+   "what": "Every reload goes to Responding and discards hidden progress, potentially adding another 240 s of waiting near escape. Held is also said to restore through custody. There is no arbitration between those states or startup travel, which calls travel(0) in main.ts and would encounter the new lock. The proposed save service has no fallback in this checkout.",
+   "where": "States and edge cases and Existing code, lines 167–183 and 218–221",
+   "guide": "curator",
+   "rule": "Define a current-store fallback and the exact startup order for player placement, travel locks, arrest restoration, remaining time and unit reconciliation."
+  },
+  {
+   "severity": "major",
+   "what": "Clipping the search to player-loaded geometry makes the candidate set depend on the hidden player's destination. A distant trip may leave no loaded point inside the original disk while the spec still requires one per officer, 40 m apart. There is no unreachable or exhausted-zone rule. This undermines the identical-search test.",
+   "where": "Searching the zone and Coverage, lines 128–130 and 225–228, checks 12–13",
+   "guide": "curator",
+   "rule": "Keep search inputs independent of player streaming and define deterministic behaviour when the original zone unloads or has too few reachable points."
+  },
+  {
+   "severity": "minor",
+   "what": "In the linked three-star video resampled to 30 fps, the first dim frame was 7509 (250.30 s) and the first clear frame was 8848 (294.93 s). Stars were still visible at 288.27 s. That is about 44.63 s of flashing, undermining the inferred five steady seconds. The 45 s total itself is supported by both configuration sources.",
+   "where": "References and The hiding clock, lines 9–13 and 101–106",
+   "guide": "curator",
+   "rule": "Verify adjacent frames at flash onset and permanent disappearance on the published cut and distinguish the flash interval from the total evasion time."
+  },
+  {
+   "severity": "minor",
+   "what": "The dispatch paste displays 8 May 2015 despite being labelled undated. The WRPS release gives 19 July 2026. The section 11 summary omits the serious bodily harm alternative and the conditions on pinning a stopped vehicle. The proposed parked blocks do not require those exceptions.",
+   "where": "References, lines 13–22",
+   "guide": "curator",
+   "rule": "Record the visible publication or revision date separately from access dates and preserve the qualifications on any quoted restriction."
+  },
+  {
+   "severity": "minor",
+   "what": "The 10,000 cap does not say how capped contributions feed the five separate sums. Two hundred petty acts fill it before a grave act arrives. The class table and fallback also leave officer-victim promotion ambiguous for an already classified assault on an officer. The examples never exercise either case.",
+   "where": "Heat and level, lines 42–75",
+   "guide": "curator",
+   "rule": "Test mixed caps at saturation and state which classification modifiers apply to explicit entries and which apply only to fallbacks."
+  },
+  {
+   "severity": "minor",
+   "what": "The look rule uses recognition up to a second after completion to decide whether the change was seen, yet requires an immediate description update. It lacks a provisional state, cancellation and a rule for recognition during that second. A player changing entirely behind cover could be treated as watched when they emerge.",
+   "where": "Sight and Changed looks, lines 79–89 and 140–150",
+   "guide": "curator",
+   "rule": "Define the exact observation interval, provisional effects and commit or cancellation order for each disguise change."
+  },
+  {
+   "severity": "minor",
+   "what": "An episode number alone cannot reject an old allocation after teardown and reload of the same saved episode. The pending half-second offence, retry timers and partial placements have no explicit cleanup or restart rules.",
+   "where": "States and edge cases, lines 173–183",
+   "guide": "curator",
+   "rule": "Give each activation its own generation and describe cleanup and reconciliation for pending work across failure, teardown and reload."
+  },
+  {
+   "severity": "minor",
+   "what": "The QA calls do not expose the event and victim IDs needed for deduplication, officer removal, road snow or several other required overrides. Some checks start from reset without starting a pursuit. In check 14 officer B sees the entire 16 s walk in the fallback geometry, so there is no specified sight loss at which to measure half speed.",
+   "where": "Acceptance checks 2–3, 7, 14–19 and 23–25, lines 214 and 269–292",
+   "guide": "curator",
+   "rule": "Run each check from reset using only the listed calls and include the exact input that causes the transition being timed."
+  },
+  {
+   "severity": "minor",
+   "what": "The reference laptop and timing boundaries are unspecified, and renderer.info cannot establish that a collider was removed. The hardware comparison and cleanup verdict cannot be reproduced from the listed counters.",
+   "where": "Acceptance checks 20–22 and 33, lines 287–289 and 300",
+   "guide": "curator",
+   "rule": "Name the performance environment, timed functions and baseline, and check renderer, scene and physics resources with their own counters."
+  },
+  {
+   "severity": "minor",
+   "what": "The summary has seven sentences and the spec has 6,410 whitespace-delimited words, beyond the guide's six sentences and 6,000 words even though the looser automated check passes.",
+   "where": "Summary and overall format, lines 5 and 1–309",
+   "guide": "curator",
+   "rule": "Count summary sentences and words against the written limits independently of the automated linter."
+  }
+ ],
+ "summary": "The heat examples, changing recognition distances and indoor pursuit give players interesting choices, and the configuration sources support the five total evasion times. The maximum response contradicts the wishlist, several road widths are impossible, and the proposed fallbacks cannot run the live checks."
+}

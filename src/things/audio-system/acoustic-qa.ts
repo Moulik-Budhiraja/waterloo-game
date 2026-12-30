@@ -39,7 +39,8 @@ export async function acousticRender(mode:string,r:Response,path:number[]=[],hz=
   const audio=await c.startRendering()
   return {weights,expected,samples:[...Array(2)].map((_,i)=>Array.from(audio.getChannelData(i)))}
 }
-export function spatialBench(live:AudioService){
+type BenchPolicy=(audio:AudioService)=>{sample:()=>void,stop:()=>void}
+export function spatialBench(live:AudioService,policy?:BenchPolicy){
   const a=new AudioService(),pose=live.pose
   a.geometry.world=live.geometry.world
   const param=()=>({value:1,setValueAtTime(){},cancelScheduledValues(){},linearRampToValueAtTime(){}})
@@ -54,18 +55,20 @@ export function spatialBench(live:AudioService){
     h.start({loop:true});return h
   })
   const ids=handles.slice(0,48).map((_,i)=>JSON.stringify(['bench',String(i).padStart(3,'0')]))
-  a.setPolicy(()=>ids);a.commit(pose)
+  const bound=policy?.(a)
+  if(!bound)a.setPolicy(()=>ids)
+  a.commit(pose)
   const times=[]
   for(let b=0;b<6;b++){
     const start=performance.now()
     for(let j=0;j<1000;j++){
       clock.currentTime+=1/60;a.batching=true
       for(let i=0;i<256;i++)handles[i].move({x:pose.ear.x+2+i%8,y:pose.ear.y,z:pose.ear.z+j%20/10})
-      a.commit(pose)
+      bound?.sample();a.commit(pose)
     }
     times.push(performance.now()-start)
   }
   const active=a.stats().active.sort()
-  a.dispose()
+  bound?.stop();a.dispose()
   return {times,median:times.slice(1).sort((a,b)=>a-b)[2],active,remaining:a.stats().handles}
 }

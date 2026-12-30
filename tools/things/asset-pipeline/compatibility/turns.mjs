@@ -81,7 +81,7 @@ export async function turns(root,out,signal=new AbortController().signal){
           r[level].roots.forEach(visit)
           records.push({id:r.id,level,indices,bounds:r[level].bounds})
         }
-        for(const l of name.includes('court-bench')?[0]:[0,1,2]){
+        for(const l of f.kind==='legacy'?[0,1,2]:[0]){
           const b=l?readFileSync(join(root,'candidates',name,'l'+l+'.glb')):source
           if(l)assert.equal(sha(b),candidates.find(c=>c.id===name).levels[l-1].sha256)
           const page=await browser.newPage()

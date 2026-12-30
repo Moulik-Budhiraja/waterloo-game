@@ -1,3 +1,4 @@
+import {tableGroup} from './things/restaurant-seating/groups.ts'
 import {BOARD,STEEL,UPHOLSTERY,WOOD,type Batch} from './mesh.ts'
 import {ivory,pi,silver} from './furniture.ts'
 import {local} from './geo.ts'
@@ -35,6 +36,7 @@ function chair(m:Batch,style:Style){
 }
 
 export function cafeTable(r:Room,x:number,z:number,a:number,style:Style,seats=2,occupied=0,bench=0){
+  const finishGroup=tableGroup(r,'cafeTable',x,z,a,seats===2?.753:1.389,.774,.7615)
   const {m}=r,[,,top,post]=palette[style]
   const w=seats===2?.753:1.389,tea=style==='tea'||style==='cafe'
   m.frame(x,0,z,a,()=>{
@@ -69,4 +71,5 @@ export function cafeTable(r:Room,x:number,z:number,a:number,style:Style,seats=2,
     }
   })
   r.block(x,z,w+.048,1.557,a,.856,false)
+  finishGroup()
 }

@@ -1,3 +1,6 @@
+import {surface} from './things/reach-and-press/surfaces.ts'
+import {animated} from './things/night-light-rendering/anchors.ts'
+import {label as words} from './things/localized-text-system/city.ts'
 import * as T from 'three'
 import {Batch,LIGHT,STEEL,PLASTER,type V} from './mesh.ts'
 import type {Room} from './room.ts'
@@ -50,6 +53,7 @@ function lightwork(r:Room,x:number,z:number){
         blending:glow?T.AdditiveBlending:T.NormalBlending,depthWrite:!glow,side:T.DoubleSide
       })
       const obj=(glow?fringe:core).mesh(material,false)
+      animated.set(obj,glow?'spill':'neon')
       obj.name=(glow?'Neon spill ':'Glass circuit ')+(n+1)
       obj.position.set(x,centre,z)
       r.group.add(obj)
@@ -65,12 +69,13 @@ function lightwork(r:Room,x:number,z:number){
   r.block(stand,z+.827,.435,.394,0,1.065,false)
   const [px,pz]=r.world(stand,z+1.479)
   let start=0,target=0,time=1
-  r.activity.interact(px,r.y,pz,'Change the neon colours',note=>{
+  const control=r.activity.interact(px,r.y,pz,words('city-gallery-neon.action.change-the-neon-colours'),note=>{
     if(time<1)return
     start=target;target=(target+1)%colours.length;time=0
     note(144,.025,.055,0)
     note(321,.021,.282,.035)
   },1.941,'push',r.yaw+pi)
+  surface(r,control,stand,1.071,z+.827,0,.112,.112,{flat:true,guard:()=>time>=1})
   r.activity.animate(dt=>{
     if(time>=1)return
     time=Math.min(1,time+dt*1.237)

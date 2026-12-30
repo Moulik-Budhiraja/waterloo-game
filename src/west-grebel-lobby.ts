@@ -1,3 +1,5 @@
+import {front,moving,station} from './things/furniture-interactions/fronts.ts'
+import {fixed as boardText} from './things/localized-text-system/screen.ts'
 import {local,type Pt,type Ring} from './geo.ts'
 import {LIGHT,PANEL,STEEL,STONE,WOOD} from './mesh.ts'
 import {cream,half,pi,trim,iron} from './west-shell.ts'
@@ -78,15 +80,21 @@ export function squareTable(r:Room,x:number,z:number,w:number,d:number,nx:number
 export function kitchenette(r:Room,x:number,z:number,a:number,w:number,coffee=false){
   const {m}=r,n=Math.round(w/.535)
   m.frame(x,0,z,a,()=>{
-    m.box(0,.424,0,w,.844,.648,0x865333,WOOD)
+    m.box(0,.424,-.299,w,.844,.05,0x865333,WOOD)
     m.box(0,.883,.017,w+.077,.095,.714,0x494442,STONE)
-    m.box(0,1.986,-.146,w,.744,.376,0x835336,WOOD)
+    m.box(0,1.986,-.309,w,.744,.05,0x835336,WOOD)
     for(let j=0;j<n;j++){
       const u=((j+.5)/n-.5)*w
       for(const k of [0,1]){
         const v=k?.053:.331
-        m.box(u,k?1.986:.47,v,w/n-.019,.711,.031,maple,WOOD)
-        m.box(u+(j%2?.066-w/n*.5:w/n*.5-.066),k?1.771:.696,v+.037,.017,.136,.039,trim,STEEL)
+        const side=j%2?-1:1,depth=k?.32:.60,mid=v-depth/2-.019
+        for(const edge of [-1,1])m.box(u+edge*(w/n-.018)/2,k?1.986:.424,mid,.017,k?.744:.844,depth,maple,WOOD)
+        for(const y of k?[1.628,1.977,2.34]:[.021,.41,.828])m.box(u,y,mid,w/n-.03,.027,depth,maple,WOOD)
+        const leaf=moving(r,m,()=>{
+          m.box(u,k?1.986:.47,v,w/n-.019,.711,.031,maple,WOOD)
+          m.box(u+(j%2?.066-w/n*.5:w/n*.5-.066),k?1.771:.696,v+.037,.017,.136,.039,trim,STEEL)
+        })
+        front(r,'cupboard',...local(x,z,a,u,v),a,w/n-.019,side,k?1.771:.696,leaf)
       }
     }
     const tap=-w*.198
@@ -94,6 +102,22 @@ export function kitchenette(r:Room,x:number,z:number,a:number,w:number,coffee=fa
     m.box(tap,.945,.067,.596,.008,.439,0x51555a,STEEL)
     m.tube([tap,.944,-.211],[tap,1.218,-.211],.021,.021,trim,8,STEEL)
     m.tube([tap,1.218,-.211],[tap,1.195,.044],.023,.021,trim,8,STEEL)
+    const basin=station(r,'sink',r.world(...local(x,z,a,tap,0)),r.yaw+a,1.105)
+    basin.dishes=coffee
+    m.tube([tap,.978,-.211],[tap+.14,1.105,.25],.016,.019,trim,8,STEEL)
+    const lever=moving(r,m,()=>m.box(tap+.14,1.105,.25,.079,.029,.046,trim,STEEL))
+    const first=m.kinds.length
+    m.tube([tap,.951,.044],[tap,1.186,.044],.013,.009,0x87d9fa,8,LIGHT)
+    m.post(tap,.95,.044,.009,.048,0x87d9fa,10)
+    const heights=m.positions.slice(first*3).filter((_,i)=>i%3===1)
+    for(let i=0;i<heights.length;i++)m.positions[3*(first+i)+1]=.934
+    basin.paint=state=>{
+      lever(local(x,z,a,tap+.14,.25),state.on?.68:0)
+      const pos=r.body?.getAttribute('position')
+      if(!pos)return
+      heights.forEach((y,i)=>pos.setY(first+i,state.on&&state.power?y:.934))
+      pos.needsUpdate=true
+    }
     if(coffee){
       for(const k of [-1,1]){
         const u=w*.221+.177*k
@@ -109,12 +133,13 @@ export function kitchenette(r:Room,x:number,z:number,a:number,w:number,coffee=fa
       m.box(.253*w+.204,1.191,.289,.079,.047,.017,0xacd684,LIGHT)
     }
   })
-  r.block(x,z,w,.715,a,2.337)
+  r.block(x,z,w,.715,a,.931,true)
+  r.barriers.box(...r.world(...local(x,z,a,0,-.146)),w,.376,a+r.yaw,r.y+1.614,.744,true,r.l)
   for(const k of [-1,0,1]){
     const [u,v]=local(x,z,a,.142*k,.161)
     cup(m,u,.931,v)
   }
-  if(coffee)r.counter('Pour coffee',...local(x,z,a,.561,.696),'coffee')
+  if(coffee)r.counter(boardText('city.counter.pour-coffee'),...local(x,z,a,.561,.696),'coffee')
 }
 
 function conference(r:Room){

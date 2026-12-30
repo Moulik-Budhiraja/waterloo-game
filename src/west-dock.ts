@@ -1,3 +1,4 @@
+import {cap} from './things/ledge-grab-and-mantle/caps.ts'
 import {Batch,BRICK,GLASS,LIGHT,STEEL,STONE} from './mesh.ts'
 import type {CampusProps} from './site.ts'
 import type {Graphics} from './graphics.ts'
@@ -122,6 +123,8 @@ export function dockSite(site:CampusProps){
     }
   }))
   outside.line(vWorld(-11.896,-33.521),vWorld(-11.896,-50.219),.043,8.346,11.012)
-  outside.line(vWorld(x+w*.5,front),vWorld(x+w*.5,-31.896),.04,8.347,11.027)
+  const rail=outside.line(vWorld(x+w*.5,front),vWorld(x+w*.5,-31.896),.04,8.347,11.027)
+  const [cx,cz]=vWorld(x,-32.393)
+  cap([rail],{x:cx,z:cz,w,d:1.103,a:vYaw,top:high},'loading dock')
   delivery(site)
 }

@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import * as T from 'three'
 import type {Room} from './room.ts'
 import type {PlayNote} from './actions.ts'
@@ -182,7 +183,7 @@ export function foosball(r:Room,x:number,z:number,a=0){
     }
     const p=r.world(...local(x,z,a,.075*k,stance*k))
     const yaw=a+r.yaw+(k>0?pi:0)
-    r.activity.interact(p[0],r.y,p[1],'Shoot at foosball',(note,heading)=>{
+    r.activity.interact(p[0],r.y,p[1],words('west-foosball.action.shoot-at-foosball'),(note,heading)=>{
       const straight=yaw+pi
       side=k;active=true
       shot=new TableSoccer((heading??straight)-straight,note)

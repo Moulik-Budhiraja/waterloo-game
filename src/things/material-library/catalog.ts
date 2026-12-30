@@ -19,9 +19,24 @@ export function describe(id:string){
  if(!r)throw Error('Unknown finish '+id)
  return r
 }
-export function hash(...ids:(string|number)[]){
- let h=2166136261
- for(const b of new TextEncoder().encode(ids.join('\0')))h=Math.imul(h^b,16777619)
+function bytes(h:number,text:string){
+ // ASCII coordinates and IDs are already UTF-8 bytes. Let TextEncoder
+ // handle the remaining suffix, including split or unpaired surrogates.
+ for(let i=0;i<text.length;i++){
+  const c=text.charCodeAt(i)
+  if(c>127){
+   for(const b of new TextEncoder().encode(text.slice(i)))h=Math.imul(h^b,16777619)
+   break
+  }
+  h=Math.imul(h^c,16777619)
+ }
  return h>>>0
+}
+export function hash(...ids:(string|number)[]){
+ return bytes(2166136261,ids.join('\0'))
+}
+// One zero byte separates consecutive fields, including empty ones.
+export function appendHash(h:number,id:string|number){
+ return bytes(Math.imul(h,16777619),String(id))
 }
 export function bucket(n:number):Wear{return n<20?'clean':n<85?'used':'worn'}

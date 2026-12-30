@@ -1,7 +1,10 @@
+import {flipParts} from './things/grt-bus-fleet/stand.ts'
+import {surface} from './things/reach-and-press/surfaces.ts'
+import {label as words} from './things/localized-text-system/city.ts'
 import {Batch,STEEL,PAINT,UPHOLSTERY,LIGHT,type V} from './mesh.ts'
 import {local} from './geo.ts'
 import {busway} from './rail-line.ts'
-import {busAisle,busRows,coach,type Layover,type SeatRow} from './terminal-plan.ts'
+import {grabPoles,busAisle,busRows,coach,type Layover,type SeatRow} from './terminal-plan.ts'
 import type {CampusProps} from './site.ts'
 
 const pi=Math.PI,mid=pi*.5
@@ -32,19 +35,19 @@ function chair(m:Batch,go:boolean,fold:boolean){
     m.box(0,top,-.2,.318,.045,.048,black,PAINT)
     for(const k of [-1,1]){
       m.box(k*.187,.643,-.044,.021,.038,.277,black)
-      m.tube([k*.176,top-.157,-.236],[k*.176,top+.025,-.236],.016,.016,yellow,5)
+      m.rail([k*.176,top-.157,-.236],[k*.176,top+.025,-.236],.016,.016,yellow,5)
     }
   }
 }
 const spacing=(r:SeatRow)=>r.fold?.489:.428
-export function slopingRamp(m:Batch,t:Layover,u:number){
+export function slopingRamp(m:Batch,t:Layover,u:number,rise=0){
   const half=t.span*.428
   const outer=(x:number)=>{
     const a=busway.uv(...local(t.x,t.z,t.angle,x,1.846))
     return busway.y(...a)+.16-t.y+.006
   }
   const l=u-half,r=u+half
-  const y=busAisle(t.go,u)+.009
+  const y=busAisle(t.go,u)+.009+rise
   const a:V=[l,outer(l),1.846],b:V=[r,outer(r),1.846],c:V=[r,y,1.05],d:V=[l,y,1.05]
   m.quad(a,b,c,d,vinyl,STEEL)
   for(const [p,q] of [[a,b],[a,d],[b,c]])m.tube(p,q,.013,.013,yellow,4)
@@ -63,10 +66,10 @@ function coachFlight(m:Batch){
     m.box(x+run/count*.5-.021,y+.003,z,.058,.009,span-.045,yellow)
   }
   for(const v of [rail-.03,-1.203]){
-    m.tube([foot,low+.91,v],[top,upper+.91,v],.026,.026,yellow,8,STEEL)
+    m.rail([foot,low+.91,v],[top,upper+.91,v],.026,.026,yellow,8,STEEL)
     if(v< -1)continue
-    m.tube([foot,upper+.91,v],[top,upper+.91,v],.028,.028,yellow,8,STEEL)
-    for(const h of [.365,.621])m.tube([foot,upper+h,v],[top,upper+h,v],.017,.017,yellow,6)
+    m.rail([foot,upper+.91,v],[top,upper+.91,v],.028,.028,yellow,8,STEEL)
+    for(const h of [.365,.621])m.rail([foot,upper+h,v],[top,upper+h,v],.017,.017,yellow,6)
     for(const x of [foot,(top+foot)/2,top])m.post(x,upper,v,.919,.026,yellow,7,.026,STEEL)
   }
   m.box((top+foot)/2,upper+.064,rail,run,.132,.054,grey,STEEL)
@@ -102,16 +105,20 @@ function lowerDeck(m:Batch,t:Layover,mobile=false){
   for(const k of [-1,1]){
     if(!go||k>0)m.box(wheel,.567,.937*k,1.117,.858,.519,grey,STEEL)
     const x=go?wheel-.51:2.521
-    if(!go||k>0)m.post(x,.289,k*(mobile?.69:.616),go?1.742:2.661,.024,yellow,7,.024,PAINT)
+    if(!go||k>0){
+      const z=k*(mobile?.69:.616)
+      m.rail([x,.289,z],[x,.289+(go?1.742:2.661),z],.024,.024,yellow,7,PAINT)
+    }
   }
   if(!go){
-    for(const [x,v] of [[-2.106,.62],[-2.172,-.469],[-.861,.634],[-.221,-.615],[4.224,.622],[4.22,-.624]]){
-      m.post(x,y,mobile&&x>4&&v>0?1.05:v,2.687,.023,yellow,8,.023,PAINT)
+    for(const [x,v] of grabPoles){
+      const z=mobile&&x>4&&v>0?1.05:v
+      m.rail([x,y,z],[x,y+2.687,z],.023,.023,yellow,8,PAINT)
     }
     for(const k of [-1,1]){
-      m.tube([-5.51,2.829,.528*k],[-3.19,2.829,.528*k],.024,.024,yellow,6)
-      m.tube([-3.19,2.829,.528*k],[-2.21,2.523,.528*k],.024,.024,yellow,6)
-      m.tube([-2.21,2.523,.528*k],[4.3,2.523,.528*k],.024,.024,yellow,6)
+      m.rail([-5.51,2.829,.528*k],[-3.19,2.829,.528*k],.024,.024,yellow,6)
+      m.rail([-3.19,2.829,.528*k],[-2.21,2.523,.528*k],.024,.024,yellow,6)
+      m.rail([-2.21,2.523,.528*k],[4.3,2.523,.528*k],.024,.024,yellow,6)
       for(const x of [-1.823,-1.007,-.191,.625,1.441,2.257]){
         m.tube([x,2.529,.528*k],[x,2.274,.528*k],.018,.018,black,5)
         m.tube([x-.077,2.279,.528*k],[x+.077,2.279,.528*k],.022,.022,pale,6)
@@ -191,10 +198,13 @@ export function passengerArea(site:CampusProps,t:Layover,glass:Batch){
   for(const row of busRows(t)){
     const {a,n,u,v,y:base}=row,pitch=spacing(row)
     const seats=[]
-    block(u,v,n*pitch-.023,.459,base,base+1.043,a)
+    const walls=block(u,v,n*pitch-.023,.459,base,base+1.043,a)
+    const bank=t.stop===1262&&row.fold?(v<0?'left':'right'):undefined
+    if(bank)for(const wall of walls)flipParts.set(wall,bank)
     for(let j=0;j<n;j++){
       const [px,pz]=local(...point(u,v),angle+a,(j-(n-1)/2)*pitch,.021)
       const q=site.seat(px,y+base,pz,angle+a)
+      if(bank)flipParts.set(q,bank)
       q.radius=1.122
       fixtures.push(q)
       seats.push(q)
@@ -205,11 +215,14 @@ export function passengerArea(site:CampusProps,t:Layover,glass:Batch){
     }
   }
   const [px,pz]=point(t.doors[0]-.216,.089)
-  const reader=site.interact(px,y+busAisle(go,0),pz,go?'Tap PRESTO card':'Tap EasyGO on board',note=>{
+  const [cx,cz]=point(t.doors[0]-.455,.7045)
+  const reader=site.interact(px,y+busAisle(go,0),pz,go?words('bus-interior.action.tap-presto-card'):words('bus-interior.action.tap-easygo-on-board'),note=>{
     note(1126,.058,.116,.34)
     if(go)note(1511,.046,.103,.477)
   },.989,'push',angle+pi)
+  const pad=surface(undefined,reader,cx,y+busAisle(go,0)+1.107,cz,angle+pi,.179,.141,{effect:note=>{note(1126,.058,.116,0);if(go)note(1511,.046,.103,.137);return true}})
   reader.route13=t.stop===1262
+  if(reader.route13)pad.support=()=>pad.center
   fixtures.push(reader)
   glass.frame(x,y,z,angle,()=>{
     const tint=go?0x93adba:0x506778

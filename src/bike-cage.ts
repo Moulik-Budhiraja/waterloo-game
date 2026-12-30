@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {loadCold} from './things/level-of-detail/cold.ts'
 import {PAINT,STONE,WOOD,ZINC} from './mesh.ts'
 import {clamp,local,smooth,type Pt,type Ring} from './geo.ts'
 import {Netting} from './park-fence.ts'
@@ -105,7 +105,7 @@ export class BikeCage{
     // arrangement inside are not known.
     for(const s of [-1,1])for(let k=0;k<6;k++)site.parking.hoop(...cagePoint(s*2.2,-3.1+k*1.15),cage.yaw+Math.PI/2,level,.8)
   }
-  async load(url='/assets/'+cageAsset){this.adopt((await new GLTFLoader().loadAsync(url)).scene)}
+  async load(url='/assets/'+cageAsset){this.adopt((await loadCold(url)).scene)}
   adopt(scene:T.Object3D){
     for(const name of ['Cage_near','Cage_far','Gate']){
       const model=scene.getObjectByName(name)

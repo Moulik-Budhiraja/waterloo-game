@@ -1,3 +1,8 @@
+import {riderFrames} from './things/camera-collision-indoors/space.ts'
+import {travel} from './things/surface-weather-layer/vehicles.ts'
+import {action as boardAction} from './things/localized-text-system/controls.ts'
+import {ref,literal} from './things/localized-text-system/index.ts'
+import {english} from './things/localized-text-system/screen.ts'
 import {Shift,Run} from './ion.ts'
 import * as T from 'three'
 import {cars,deck,joints,cabWall,passengerEnd,seatRows,section,windows,bellows,type Section} from './light-rail.ts'
@@ -89,7 +94,7 @@ export class Lrv {
   // the adjoining aisle on this section, even around an articulated bend.
   chairs=seatRows.flatMap(({i,u,facing})=>[-.527,.527].map(v=>{
     const turn=facing*Math.PI*.5
-    const point:ActionPoint={x:0,y:0,z:0,label:'Sit down',radius:1.418,aisle:()=>{
+    const point:ActionPoint={x:0,y:0,z:0,...boardAction('city.prompt.sit-down'),radius:1.418,aisle:()=>{
       const q=this.poses[i],[x,z]=at(q,u,0)
       return {x,z,y:q.y+deck+q.grade*u,heading:q.a+turn+Math.PI}
     }}
@@ -141,7 +146,7 @@ export class Lrv {
   }
   fit(gfx:Graphics,film:T.Material){
     this.modules=cars.map((_,i)=>section(gfx,film,i,this.path.south))
-    for(const s of this.modules)this.group.add(s.object)
+    for(const s of this.modules){travel(s.object,0,3.5,0);this.group.add(s.object)}
     const unit=bellows(gfx)
     this.connectors=joints.map(()=>unit.clone())
     this.group.add(...this.connectors)
@@ -210,7 +215,7 @@ export class Lrv {
       }
     }
   }
-  step(dt:number,p:Walker,chase:Chase,barriers:Bounds){
+  step(dt:number,p:Walker,chase:Chase,barriers:Bounds,signalLimit=Infinity){
     const old=this.state,was=this.poses
     const p0=nearby(was,p.x,p.z)
     const inHeight=Math.abs(p.y-was[2].y-deck)<1.464
@@ -222,7 +227,7 @@ export class Lrv {
     const final=old.at===(this.dir>0?1:0)
     const hold=old.at>=0&&(inOpening||final&&onBoard)
     if(this.run){
-      this.run.step(dt,!!hold,p,onBoard)
+      this.run.step(dt,!!hold,p,onBoard,signalLimit)
       this.state=this.run.state
       this.run.shift.ride(this.run,onBoard)
       this.chime=old.at<0&&this.state.at>=0||old.open===1&&this.state.open<1
@@ -241,9 +246,12 @@ export class Lrv {
           rate=smooth(.115,5.886+old.speed*1.075,gap)
         }
       }
+      // Approach a closed tram signal with the existing speed profile.
+      // Limit schedule progress as well as rate so the cab cannot coast in.
+      if(Number.isFinite(signalLimit))rate=Math.min(rate,Math.sqrt(2*signalLimit)/speed)
       if(rate<this.rate)this.rate=rate
       else this.rate=Math.min(rate,this.rate+dt*.417)
-      const elapsed=dt*this.rate
+      const elapsed=Math.min(dt*this.rate,signalLimit/speed)
       this.time+=hold?Math.min(elapsed,Math.max(0,dwell-2.22-old.wait)):elapsed
       this.state=positionAt(this.schedule,this.time)
       this.chime=old.wait<dwell-4.02&&this.state.wait>=dwell-4.02||old.at<0&&this.state.at>=0
@@ -269,6 +277,7 @@ export class Lrv {
 }
 export class Transit {
   group=new T.Group()
+  priority?:{observe(train:Lrv,after?:boolean):number,closed(index:number):boolean}
   trains:Lrv[]=[]
   shift?:Shift
   chairs=new Activity()
@@ -277,7 +286,7 @@ export class Transit {
   gfx:Graphics
   film:T.Material
   world:Physics
-  private beams:Beams
+  readonly beams:Beams
   constructor(world:Physics,tracks:Track[],gfx:Graphics,street?:T.CubeTexture,shift?:Shift){
     this.shift=shift
     this.world=world;this.gfx=gfx;this.film=windows(street,gfx.air)
@@ -319,13 +328,18 @@ export class Transit {
   }
   closed(index:number){
     const c=this.lights[index]
-    return !!c&&(c.alarm||c.progress>.21)
+    return !!c&&(c.alarm||c.progress>.21)||!!this.priority?.closed(index)
   }
   title(){
+    const field=this.titleText()
+    return field&&english(field)
+  }
+  titleText(){
     const t=this.trains.find(v=>v.boarded)
     if(!t)return
     const s=t.state
-    return s.at>=0?platforms[s.at].name+' Station':'ION   •   '+platforms[s.next]?.name
+    const stop=platforms[s.at>=0?s.at:s.next]
+    if(stop)return ref(s.at>=0?'map.location.station':'map.location.train',{name:literal(stop.name)})
   }
   tick(dt:number,p:Walker,chase:Chase){
     if(this.shift){if(this.shift.serviceDay===undefined)this.shift.advance(dt);this.shift.gates=this.lights}
@@ -333,18 +347,26 @@ export class Transit {
     b.grid.cells.clear()
     this.chairs.points.cells.clear()
     this.world.riding=false
+    riderFrames.delete(this.world)
     let signal=false
     const air=this.gfx.air
     this.beams.begin(air?.twilight.value??0,air?.wetness.value??0)
     for(const train of this.trains){
-      train.step(dt,p,chase,b)
-      if(train.group.visible){
-        train.updateView(this.gfx,this.film)
+      train.step(dt,p,chase,b,dt?this.priority?.observe(train):undefined)
+      if(dt)this.priority?.observe(train,true)
+      if(train.group.visible)train.updateView(this.gfx,this.film)
+      if(this.beams.shared?(!train.run||train.run.active):train.group.visible){
         const i=train.path.south?4:0,sign=train.path.south?1:-1,q=train.poses[i]
-        this.beams.train(q.x,q.z,sign*Math.cos(q.a),-sign*Math.sin(q.a),cars[i].half)
+        this.beams.train(q.x,q.z,sign*Math.cos(q.a),-sign*Math.sin(q.a),cars[i].half,q.y,sign*q.grade,this.trains.indexOf(train))
       }
       if(train.boarded){
         this.world.riding=true
+        const aboard=nearby(train.poses,p.x,p.z)
+        if(aboard){
+          const i=aboard.i,q=train.poses[i]
+          riderFrames.set(this.world,{x:q.x,y:q.y,z:q.z,angle:q.a,w:passengerEnd,
+            code:'ion/'+this.trains.indexOf(train)+'/'+i,rail:{offset:cars[i].offset,grade:q.grade}})
+        }
         train.offerSeats(this.chairs)
       }
       if(train.chime&&train.near)signal=true

@@ -1,0 +1,443 @@
+{
+  "version": 1,
+  "item": "home-electronics",
+  "model": "compact",
+  "origin": "support",
+  "reference": "campus-bench",
+  "seed": 0,
+  "budget": "prop",
+  "inputs": [],
+  "sources": [
+    {
+      "date": "2026-12-25",
+      "url": "https://www.sony.ca/tv-video/televisions/all-tvs/p/k43s30",
+      "dimensions": [
+        0.99,
+        0.57,
+        0.08
+      ]
+    }
+  ],
+  "variants": [
+    {
+      "id": "graphite",
+      "outputs": [
+        "graphite-l0.glb",
+        "graphite-l1.glb",
+        "graphite-l2.glb"
+      ],
+      "tint": {}
+    }
+  ],
+  "levels": [
+    {
+      "bounds": [
+        0.99,
+        0.57,
+        0.08
+      ],
+      "eligible": true,
+      "maxInstances": 1
+    },
+    {
+      "bounds": [
+        0.99,
+        0.57,
+        0.08
+      ],
+      "eligible": false,
+      "maxInstances": 1
+    },
+    {
+      "bounds": [
+        0.99,
+        0.57,
+        0.08
+      ],
+      "eligible": false,
+      "maxInstances": 1
+    }
+  ],
+  "parts": [
+    {
+      "id": "shell",
+      "parent": null,
+      "slots": [
+        "plastic"
+      ],
+      "mass": 2.7,
+      "anchor": "free",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "status": "solid",
+      "intact": "shell",
+      "replacement": null,
+      "shapes": [
+        {
+          "id": "shell",
+          "type": "box",
+          "center": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.99,
+            0.57,
+            0.08
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pane",
+      "parent": "shell",
+      "slots": [
+        "glass"
+      ],
+      "mass": 2.7,
+      "anchor": "free",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "status": "solid",
+      "intact": "pane",
+      "replacement": null,
+      "shapes": [
+        {
+          "id": "pane",
+          "type": "box",
+          "center": [
+            0,
+            0,
+            0.031
+          ],
+          "size": [
+            0.96,
+            0.5399999999999999,
+            0.01
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "circuit",
+      "parent": "shell",
+      "slots": [
+        "metal"
+      ],
+      "mass": 3.6,
+      "anchor": "free",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "status": "solid",
+      "intact": "circuit",
+      "replacement": null,
+      "shapes": [
+        {
+          "id": "circuit",
+          "type": "box",
+          "center": [
+            0,
+            0,
+            -0.0335
+          ],
+          "size": [
+            0.24,
+            0.19,
+            0.013
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    }
+  ],
+  "slots": [
+    {
+      "id": "plastic"
+    },
+    {
+      "id": "metal"
+    },
+    {
+      "id": "glass"
+    }
+  ],
+  "sockets": [
+    {
+      "id": "handle",
+      "part": "shell",
+      "center": [
+        0,
+        -0.4009999999999999,
+        0.06
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.005
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "stance",
+      "part": "shell",
+      "center": [
+        0,
+        -1.2,
+        0.6839999999999999
+      ],
+      "size": [
+        0.005,
+        0.005,
+        0.005
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "entry",
+      "part": "shell",
+      "center": [
+        0,
+        -0.29999999999999993,
+        0.6839999999999999
+      ],
+      "size": [
+        0.6,
+        1.8,
+        0.6
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "image",
+      "part": "shell",
+      "center": [
+        0,
+        0,
+        0.036
+      ],
+      "size": [
+        0.96,
+        0.5399999999999999,
+        0.001
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "port",
+      "part": "shell",
+      "center": [
+        0,
+        0,
+        -0.04
+      ],
+      "size": [
+        0.005,
+        0.005,
+        0.005
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "base-0-0",
+      "part": "shell",
+      "center": [
+        -0.15,
+        -0.15,
+        -0.04
+      ],
+      "size": [
+        0.005,
+        0.005,
+        0.005
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "base-0-1",
+      "part": "shell",
+      "center": [
+        -0.15,
+        0.15,
+        -0.04
+      ],
+      "size": [
+        0.005,
+        0.005,
+        0.005
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "base-1-0",
+      "part": "shell",
+      "center": [
+        0.15,
+        -0.15,
+        -0.04
+      ],
+      "size": [
+        0.005,
+        0.005,
+        0.005
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "base-1-1",
+      "part": "shell",
+      "center": [
+        0.15,
+        0.15,
+        -0.04
+      ],
+      "size": [
+        0.005,
+        0.005,
+        0.005
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ],
+  "joints": [],
+  "clips": [],
+  "files": {
+    "graphite-l0.glb": {
+      "sha256": "a8a2ec099b8c66b1453fcb7c3627930229b794bda7d6c938cc7b90a0498a6964",
+      "bytes": 15004,
+      "textureBytes": 0,
+      "parts": {
+        "shell": {
+          "triangles": 92,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "pane": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "circuit": {
+          "triangles": 60,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        }
+      }
+    },
+    "graphite-l1.glb": {
+      "sha256": "bf572391b3dbbf3f201ac92bdbab08ed207581f69d5cab54d03bb7b3ceba6a2f",
+      "bytes": 8176,
+      "textureBytes": 0,
+      "parts": {
+        "shell": {
+          "triangles": 72,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "pane": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "circuit": {
+          "triangles": 0,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        }
+      }
+    },
+    "graphite-l2.glb": {
+      "sha256": "9bdc9840bf1aed2eb5574cb897b3bf28702bf7975ddbf32bdfc84b59426dc643",
+      "bytes": 3844,
+      "textureBytes": 0,
+      "parts": {
+        "shell": {
+          "triangles": 36,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "pane": {
+          "triangles": 0,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "circuit": {
+          "triangles": 0,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        }
+      }
+    }
+  }
+}

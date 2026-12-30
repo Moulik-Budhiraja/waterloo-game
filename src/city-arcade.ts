@@ -1,3 +1,4 @@
+import {label as words,relabel} from './things/localized-text-system/city.ts'
 import * as T from 'three'
 import {Batch,GLASS,LIGHT,PANEL,STEEL,TILE} from './mesh.ts'
 import {local,smooth} from './geo.ts'
@@ -89,11 +90,11 @@ function control(r:Room,cabinets:Cabinet[]){
     let state:'rest'|'aim'|'grab'='rest',elapsed=0,caught=false,lock=0,target=clawTarget(i)
     const top=1.826,bed=.953,drop=1.168,chute=-.31
     draw(i,0,top,0,target,bed)
-    const prompt=r.activity.interact(u,r.y,v,'Start the claw',note=>{
+    const prompt=r.activity.interact(u,r.y,v,words('city-arcade.action.start-the-claw'),note=>{
       if(state==='rest'){
         state='aim'
         elapsed=0
-        prompt.label='Drop the claw'
+        relabel(prompt,words('city-arcade.action.drop-the-claw'))
         note(523,.03,.123,0)
         note(659,.032,.181,.123)
       }else if(state==='aim'){
@@ -101,7 +102,7 @@ function control(r:Room,cabinets:Cabinet[]){
         lock=clawRail(elapsed)
         elapsed=0
         caught=Math.abs(lock-target)<.113
-        prompt.label='Grabbing…'
+        relabel(prompt,words('city-arcade.action.grabbing'))
         note(294,.026,.221,.057)
         note(196,.034,.172,.645)
         if(caught){
@@ -119,7 +120,7 @@ function control(r:Room,cabinets:Cabinet[]){
       if(state==='aim'){
         if(elapsed<18&&Math.hypot(p.x-u,p.z-v)<3.196){
           const x=clawRail(elapsed)
-          prompt.label=Math.abs(x-target)<.113?'Drop now':'Drop the claw'
+          relabel(prompt,Math.abs(x-target)<.113?words('city-arcade.action.drop-now'):words('city-arcade.action.drop-the-claw'))
           draw(i,x,top,0,target,bed,target)
           return
         }
@@ -136,13 +137,13 @@ function control(r:Room,cabinets:Cabinet[]){
           // Free fall from the release point into the collection hatch.
           y=Math.max(.239,y-4.905*Math.max(0,elapsed-1.794)**2)
         }
-        if(elapsed>1.818)prompt.label=caught?'Prize won!':'Missed it'
+        if(elapsed>1.818)relabel(prompt,caught?words('city-arcade.action.prize-won'):words('city-arcade.action.missed-it'))
         draw(i,x,top-(top-drop)*lower,grip,px,y)
         return
       }
       if(state==='grab'&&caught)target=target>.12?-.124:target+.117
       state='rest'
-      prompt.label='Start the claw'
+      relabel(prompt,words('city-arcade.action.start-the-claw'))
       draw(i,0,top,0,target,bed)
     })
   }

@@ -77,20 +77,20 @@ export async function programs(page){
   const before=woods.group.children[1].material.alphaTest
   const programs=[]
   try{
-   for(const material of [room,gfx.walls,arch.glazing,arch.doorGlass,...woods.group.children.slice(0,2).map(o=>o.material)]){
+   for(const material of [room,gfx.walls,...arch.glazing,arch.doorGlass,...woods.group.children.slice(0,2).map(o=>o.material)]){
     shell.material=material
     await renderer.compileAsync(shell,camera,scene)
     programs.push(material.customProgramCacheKey())
    }
    const gl=renderer.getContext()
    const failures=renderer.info.programs.filter(p=>!gl.getProgramParameter(p.program,gl.LINK_STATUS)).length
-   return {programs,failures,alpha:[before,woods.group.children[1].material.alphaTest],glass:[arch.glazing.transparent,arch.glazing.depthWrite],error:gl.getError()}
+   return {programs,failures,alpha:[before,woods.group.children[1].material.alphaTest],glass:arch.glazing.map(side=>[side.transparent,side.depthWrite]),error:gl.getError()}
   }finally{room.dispose();light.release()}
  })
  console.log(result)
  assert.ok(result.programs.every(p=>p.includes('-city-v1'))&&!result.failures&&!result.error)
  assert.deepEqual(result.alpha,[.43,.43])
- assert.deepEqual(result.glass,[true,false])
+ assert.deepEqual(result.glass,[[true,false],[true,false]])
 }
 
 export async function normalPlay(browser,url){

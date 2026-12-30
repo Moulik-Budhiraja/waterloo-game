@@ -1,3 +1,4 @@
+import {roles} from './things/surface-weather-layer/shader.ts'
 import * as T from 'three'
 import type {Graphics} from './graphics.ts'
 import {Batch,type V,STEEL,PAINT,LIGHT,TERMINAL,UPHOLSTERY} from './mesh.ts'
@@ -36,6 +37,7 @@ export type Section={object:T.Group,leaves:Leaf[]}
 export function windows(street?:T.CubeTexture,air?:Graphics['air']){
   const mat=new T.MeshBasicMaterial({transparent:true,side:T.DoubleSide,depthWrite:false,color:0x1f2833})
   mat.forceSinglePass=true
+  if(street)roles.set(mat,'rail')
   mat.onBeforeCompile=s=>{
     if(!street)return
     s.uniforms.street={value:street}
@@ -152,7 +154,7 @@ function interior(m:Batch,gfx:Graphics,i:number,l:number,r:number,yaw:number,sou
     for(let j=0;j<3;j++)m.box(mid,2.628,side*(.383+j*.035),len,.051,.018,metal)
     m.box(mid,2.621,side*.566,len-.073,.081,.135,0xffcf98,LIGHT)
     m.box(mid,2.541,side*.794,len-.083,.021,.073,0xffdaad,LIGHT)
-    m.tube([l+.024,2.369,side*.542],[r-.024,2.369,side*.542],.016,.016,chrome,8,STEEL)
+    m.rail([l+.024,2.369,side*.542],[r-.024,2.369,side*.542],.016,.016,chrome,8,STEEL)
     for(let j=0;j<3;j++){
       const x=lerp(l+.222,r-.222,j/2)
       m.tube([x,2.369,side*.542],[x,2.635,side*.536],.013,.013,chrome,6,STEEL)
@@ -168,7 +170,7 @@ function interior(m:Batch,gfx:Graphics,i:number,l:number,r:number,yaw:number,sou
     }
     for(const x of i===2?[-1.94,1.95]:i===1||i===3?[-1.914,1.917]:[-3.448,-.452]){
       const k=side*.542
-      m.post(x,deck+.053,k,2.044,.022,rail,7,.022)
+      m.rail([x,deck+.053,k],[x,deck+2.097,k],.022,.022,rail,7)
       m.post(x,deck,k,.164,.031,metal,7,.031,STEEL)
       m.post(x,deck+1.995,k,.063,.032,metal,7,.032,STEEL)
       m.post(x,deck+1.052,k,.166,.036,0x344051,8)

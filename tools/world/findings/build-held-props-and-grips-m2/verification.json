@@ -1,0 +1,624 @@
+{
+  "date": "2026-12-19 America/Toronto",
+  "spec": "design/specs/held-props-and-grips.md",
+  "milestone": 2,
+  "reproductions": [
+    "blender --background --factory-startup --python-exit-code 1 --python tools/things/held-props-and-grips/loads.py",
+    "node tools/things/held-props-and-grips/check.mjs --case 3,4,5,1,2 --out ../cases",
+    "node tools/world/findings/spec-held-props-and-grips/probe.mjs ../live",
+    "node --test --test-concurrency=1 src/things/held-props-and-grips/*.test.mjs src/things/character-animation/{rig,transfer}.test.mjs tests/{inventory-and-ownership,encounters,player-activity-state,interaction-arbitration,household,dog-walk,lazeez}.test.mjs",
+    "npm run check"
+  ],
+  "references": [
+    {
+      "url": "https://media1.tenor.com/m/8rHhITggaqUAAAAC/super-mario-64-mario.gif",
+      "posted": "2022-09-08",
+      "frames": 96,
+      "samples": [
+        [
+          45,
+          2.7
+        ],
+        [
+          48,
+          2.88
+        ],
+        [
+          52,
+          3.12
+        ]
+      ],
+      "application": "Approach for 0.18 s and take the load over the next 0.24 s. Two people use distinct handles and share a single Inventory effect."
+    },
+    {
+      "url": "https://media1.tenor.com/m/49SlswRHiI8AAAAC/sam-porter-bridges-sam.gif",
+      "posted": "2026-04-03",
+      "frames": 42,
+      "samples": [
+        [
+          0,
+          0
+        ],
+        [
+          3,
+          0.1
+        ],
+        [
+          18,
+          0.6
+        ]
+      ],
+      "application": "Follow the torso through vertical. The chosen roll goes from +0.12 to -0.12 rad. The pack stays secured through the reversal."
+    },
+    {
+      "url": "https://wstore.uwaterloo.ca/products/04818-herschel-kaine-backpack-28l",
+      "posted": "undated",
+      "checked": "2026-12-19",
+      "application": "Two straps. Listed 455 x 300 x 175 mm. Retained Inventory 450 x 300 x 180 mm and the original student mesh."
+    }
+  ],
+  "localFixtures": {
+    "setup": "1200 x 720, clear Arts Quad at P, 2026-10-06 13:00 Toronto, seed 37, 60 Hz plus exact markers. Separate Inventory with real bodies, locomotion, layers and owner callbacks staged locally. Each gait/pack/load/offer trial ran twice from reset with matching events and samples. The arm solver measures both actors at joint contact. read(unit) reports one surviving binding.",
+    "case3": {
+      "transport": {
+        "trials": 84,
+        "samples": 8148,
+        "readSocketSamples": 9700,
+        "maxPositionMM": 2.735102,
+        "maxAngleRad": 0.012639274,
+        "maxPenetrationMM": 1.100955,
+        "maxRootDriftMM": 0
+      },
+      "empty": {
+        "trials": 2,
+        "samples": 194,
+        "readSocketSamples": 0,
+        "maxPositionMM": 0,
+        "maxAngleRad": 0,
+        "maxPenetrationMM": 0,
+        "maxRootDriftMM": 0
+      },
+      "modes": [
+        "books",
+        "books-closed",
+        "books-open",
+        "coffee",
+        "grocery",
+        "grocery-spread",
+        "hockey",
+        "hockey-sling",
+        "hockey-spread",
+        "hockey-wheels",
+        "lead",
+        "pack",
+        "pack-haul",
+        "pack-single",
+        "phone",
+        "satchel",
+        "shovel",
+        "stroller",
+        "tray",
+        "umbrella",
+        "umbrella-folded"
+      ],
+      "minUmbrellaGapMM": 50.959253,
+      "traySpacingMM": 360,
+      "wavesRequested": 168,
+      "wavesAllowed": 68,
+      "displacedSupport": {
+        "name": "lost-stroller-R",
+        "frames": 25,
+        "fits": 24,
+        "positionMM": 0,
+        "angle": 0.000179069,
+        "penetrationMM": 0,
+        "driftMM": 0,
+        "events": [
+          [
+            "reserved",
+            0,
+            ""
+          ],
+          [
+            "fit",
+            0,
+            ""
+          ],
+          [
+            "attach",
+            0,
+            ""
+          ],
+          [
+            "release",
+            0.2,
+            "unreachable"
+          ],
+          [
+            "finished",
+            0.2,
+            "unreachable"
+          ]
+        ]
+      },
+      "support": "Each sampled rail pose matches the fixture. The 13-point line terminates at the stationary ring. The chassis and line stay with the owner."
+    },
+    "case4": {
+      "pack": {
+        "trials": 6,
+        "samples": 330,
+        "readSocketSamples": 252,
+        "maxPositionMM": 0,
+        "maxAngleRad": 0,
+        "maxPenetrationMM": 0,
+        "maxRootDriftMM": 0
+      },
+      "replacedStudentPackTriangles": 2940,
+      "steady": [
+        0,
+        1,
+        2
+      ],
+      "handsFreeAt": 0.7,
+      "inventory": [
+        {
+          "mass": 5000,
+          "length": 600,
+          "worn": 0,
+          "hands": 1,
+          "place": "right"
+        },
+        {
+          "mass": 5001,
+          "length": 600,
+          "worn": 0,
+          "hands": 2,
+          "place": "right"
+        },
+        {
+          "mass": 5000,
+          "length": 601,
+          "worn": 0,
+          "hands": 2,
+          "place": "right"
+        },
+        {
+          "mass": 20000,
+          "length": 1200,
+          "worn": 0,
+          "hands": 2,
+          "place": "right"
+        },
+        {
+          "mass": 20001,
+          "length": 1200,
+          "worn": 0,
+          "reason": "carried",
+          "hands": 0
+        },
+        {
+          "mass": 20000,
+          "length": 1201,
+          "worn": 0,
+          "reason": "grip",
+          "hands": 0
+        },
+        {
+          "mass": 20000,
+          "length": 1200,
+          "worn": 600,
+          "reason": "carried",
+          "hands": 0
+        },
+        {
+          "mass": 19400,
+          "length": 1200,
+          "worn": 600,
+          "hands": 2,
+          "place": "right"
+        }
+      ],
+      "payload": {
+        "payload-satchel-L-busy": [
+          {
+            "time": 0.2,
+            "reason": "busy",
+            "gross": 5000
+          },
+          {
+            "time": 0.4,
+            "reason": "ok",
+            "gross": 5001
+          },
+          {
+            "time": 0.6,
+            "reason": "ok",
+            "gross": 5000
+          },
+          {
+            "time": 0.8,
+            "reason": "ok",
+            "gross": 5000
+          }
+        ],
+        "payload-satchel-L-free": [
+          {
+            "time": 0.2,
+            "reason": "ok",
+            "gross": 5001
+          },
+          {
+            "time": 0.6,
+            "reason": "ok",
+            "gross": 5000
+          },
+          {
+            "time": 0.8,
+            "reason": "ok",
+            "gross": 5000
+          }
+        ]
+      }
+    },
+    "case5": {
+      "offer-satchel-R-accept": {
+        "transfers": 1,
+        "holder": "player",
+        "owner": "resident-100064",
+        "drawCounts": [
+          1
+        ],
+        "partnerDriftM": 0,
+        "events": [
+          [
+            "reserved",
+            "resident-100064",
+            0,
+            24,
+            ""
+          ],
+          [
+            "reserved",
+            "player",
+            0,
+            25,
+            ""
+          ],
+          [
+            "fit",
+            "resident-100064",
+            0.18,
+            26,
+            ""
+          ],
+          [
+            "fit",
+            "player",
+            0.18,
+            27,
+            ""
+          ],
+          [
+            "release",
+            "resident-100064",
+            0.18,
+            28,
+            "exchange"
+          ],
+          [
+            "attach",
+            "player",
+            0.18,
+            28,
+            "exchange"
+          ],
+          [
+            "finished",
+            "resident-100064",
+            0.18,
+            29,
+            "exchange"
+          ]
+        ]
+      },
+      "offer-satchel-R-cancel": {
+        "transfers": 1,
+        "holder": "player",
+        "owner": "resident-100064",
+        "drawCounts": [
+          1
+        ],
+        "partnerDriftM": 0,
+        "events": [
+          [
+            "reserved",
+            "resident-100064",
+            0,
+            24,
+            ""
+          ],
+          [
+            "reserved",
+            "player",
+            0,
+            25,
+            ""
+          ],
+          [
+            "fit",
+            "resident-100064",
+            0.18,
+            26,
+            ""
+          ],
+          [
+            "fit",
+            "player",
+            0.18,
+            27,
+            ""
+          ],
+          [
+            "release",
+            "resident-100064",
+            0.18,
+            28,
+            "exchange"
+          ],
+          [
+            "attach",
+            "player",
+            0.18,
+            28,
+            "exchange"
+          ],
+          [
+            "finished",
+            "resident-100064",
+            0.18,
+            29,
+            "exchange"
+          ],
+          [
+            "interrupted",
+            "player",
+            0.19,
+            30,
+            "exchange"
+          ]
+        ]
+      },
+      "offer-satchel-R-refuse": {
+        "transfers": 0,
+        "holder": "resident-100064",
+        "owner": "resident-100064",
+        "drawCounts": [
+          1
+        ],
+        "partnerDriftM": 0,
+        "events": [
+          [
+            "reserved",
+            "resident-100064",
+            0,
+            24,
+            ""
+          ],
+          [
+            "reserved",
+            "player",
+            0,
+            25,
+            ""
+          ],
+          [
+            "interrupted",
+            "player",
+            0.17,
+            26,
+            "refuse"
+          ],
+          [
+            "finished",
+            "player",
+            0.17,
+            27,
+            "refuse"
+          ],
+          [
+            "interrupted",
+            "resident-100064",
+            0.17,
+            28,
+            "refuse"
+          ],
+          [
+            "finished",
+            "resident-100064",
+            0.17,
+            29,
+            "refuse"
+          ],
+          [
+            "reserved",
+            "resident-100064",
+            0.17,
+            30,
+            ""
+          ],
+          [
+            "fit",
+            "resident-100064",
+            0.17,
+            31,
+            ""
+          ],
+          [
+            "attach",
+            "resident-100064",
+            0.17,
+            32,
+            ""
+          ]
+        ]
+      }
+    },
+    "regressions": {
+      "case1Trials": 10,
+      "case2Trials": 13
+    },
+    "visuals": "Captured chase, wide and side views plus close views at grip setup and exchange contact. Full gait pass followed by selective redraws for changes. The green jacket can obscure the chase view. Student fingers have fixed silhouettes and the cuff can show a small seam. Geometry uses inferred contact surfaces. Loose straps use a compressed loop against the shell. Sweeps use solid envelopes and skinned hand samples, including forearm cuffs on flat grips."
+  },
+  "freeRoam": {
+    "unit": "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[46.57,42.16,2.2,null]\\\\\\\",0]\\\"]\",1]",
+    "owner": "[\"seat\",\"[\\\"[46.57,42.16,2.2,null]\\\",0]\"]",
+    "firstContact": [
+      [
+        8,
+        "fight",
+        null,
+        false,
+        false
+      ]
+    ],
+    "fifthSwing": [
+      [
+        14,
+        "down",
+        null,
+        true,
+        true
+      ]
+    ],
+    "controls": "Existing E aim, S reversal, E retry and T release in the legacy five-strike replay. First-hit release is a later milestone.",
+    "samples": [
+      {
+        "label": "ground",
+        "events": [
+          [
+            5,
+            "down",
+            null,
+            false,
+            true
+          ]
+        ],
+        "held": null,
+        "copies": 1,
+        "grip": 0,
+        "revision": 1,
+        "place": "[\"satchel\",100064]"
+      },
+      {
+        "label": "offAxis",
+        "events": [],
+        "held": null,
+        "copies": 1,
+        "grip": 0,
+        "revision": 1,
+        "place": "[\"satchel\",100064]"
+      },
+      {
+        "label": "aim",
+        "events": [],
+        "held": null,
+        "copies": 1,
+        "grip": 0,
+        "revision": 1,
+        "place": "[\"satchel\",100064]"
+      },
+      {
+        "label": "interrupt",
+        "events": [],
+        "held": null,
+        "copies": 1,
+        "grip": 0,
+        "revision": 1,
+        "place": "[\"satchel\",100064]"
+      },
+      {
+        "label": "recover",
+        "events": [],
+        "held": null,
+        "copies": 1,
+        "grip": 0,
+        "revision": 1,
+        "place": "[\"satchel\",100064]"
+      },
+      {
+        "label": "again",
+        "events": [
+          [
+            34,
+            "down",
+            100064,
+            false,
+            false
+          ]
+        ],
+        "held": 100064,
+        "copies": 1,
+        "grip": 1,
+        "revision": 2,
+        "place": "left"
+      },
+      {
+        "label": "released",
+        "events": [
+          [
+            1,
+            "down",
+            null,
+            true,
+            true
+          ],
+          [
+            22,
+            "down",
+            null,
+            false,
+            true
+          ]
+        ],
+        "held": null,
+        "copies": 1,
+        "grip": 0,
+        "revision": 3,
+        "place": "[\"satchel\",100064]"
+      }
+    ]
+  },
+  "scope": "The QA solids, staged controls, offer clock and private inventory do not grant live input authority. M3 handles impact and loose recovery. M4 binds remaining consumers, cities and skins.",
+  "verification": {
+    "focusedTestsPassed": 83,
+    "typeCheck": "passed",
+    "standardGameBuild": "1187ea1012e11d088dccc9bcc0f98955eef7101e",
+    "standardGameChecks": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "refreshComparisons": {
+      "c496c7db": {
+        "identicalFiles": 99,
+        "skinGapOnlyMaxAbsDifferencesM": {
+          "offer-satchel-R-refuse.json": 1.7763568394002505e-15,
+          "trace-5.json": 1.7763568394002505e-15
+        },
+        "matchedFreeRoamStates": 17
+      },
+      "51194831": {
+        "identicalFiles": 99,
+        "skinGapOnlyMaxAbsDifferencesM": {
+          "offer-satchel-R-refuse.json": 1.7763568394002505e-15,
+          "trace-5.json": 1.7763568394002505e-15
+        },
+        "matchedFreeRoamStates": 17
+      }
+    },
+    "refreshBuildIssue": "The localization inventory rejected record('roster') in src/things/messaging-backend/index.ts:503 before the normal view build. Messaging and localization files were left untouched.",
+    "refreshReplay": "For this comparison only, bundled the updated src/main.ts with esbuild and catalogPlugin, copied public assets, ran both city packers and supplied the uncompressed result to withStagedViews. The unchanged check runner in trace-only mode matched the events, custody records and poses of all 98 milestone 2 scenarios. The only numerical drift was roundoff in the refusal skin gap. The ordinary probe matched all gameplay states. This independent replay does not certify a release build."
+  }
+}

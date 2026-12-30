@@ -141,3 +141,6 @@ if(redCourse>.001){
   pavers=mix(pavers,mix(unit,vec3(.14,.12,.1),joint*.75),redCourse);
 }
 `
+
+// Survey inputs used by the ground compiler.
+export const groundSurvey={edge,lane,start,curb,glass}

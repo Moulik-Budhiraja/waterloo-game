@@ -4,13 +4,12 @@ import {createCanvas,loadImage} from '@napi-rs/canvas'
 import {writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {natural} from './account.mjs'
+import {heapPeak} from './workers.mjs'
+export {heapBytes} from './workers.mjs'
 
 export function percentile(values){
  if(!values.length||!values.every(n=>Number.isFinite(n)&&n>0))throw Error('Invalid intervals')
  return values.toSorted((a,b)=>a-b)[Math.ceil(values.length*.95)-1]
-}
-export function heapBytes(h){
- return natural(natural(h.usedSize)+natural(h.embedderHeapUsedSize)+natural(h.backingStorageSize))
 }
 export async function frames({page,c},mode){
  return page.evaluate(async({c,mode})=>{
@@ -20,8 +19,8 @@ export async function frames({page,c},mode){
      for(const [at,op,code] of c.inputs)if(at===tick)window.dispatchEvent(new KeyboardEvent('key'+op,{code}))
    }
    function draw(tick){
-     window.pair?.before(tick)
      if(tick){
+       window.pair?.before(tick)
        input(tick-1)
        __take.advance(tick)
      }
@@ -32,7 +31,16 @@ export async function frames({page,c},mode){
      window.pair?.after(tick)
      rows.push({tick,yaw:walk.chase.yaw,calls,triangles,...(meter?{raw:meter.finish()}:{} )})
    }
+   window.pair?.before(0)
    await sampleBoundary({tick:0,views:[]})
+   if(mode==='fixture'){
+     // The first presentation at this boundary settles the exposure
+     // meter. Compare two repeats of the same pose so its one-time draw
+     // doesn't mask one of the injected calls. Keep it in all real runs.
+     const seed=__take.seed
+     walk.render()
+     __take.seed=seed
+   }
    meter?.begin()
    draw(0)
    if(mode==='fixture'){
@@ -67,21 +75,16 @@ export async function frames({page,c},mode){
    return {entries,rows,frozen,renderer,inventory:meter?.inventory?.()}
  },{c,mode})
 }
-export async function memory({page,cdp,generation,c,gate},lost,stale){
- const samples=[]
- async function sample(tick){
-   const {id}=await gate(cdp.send('Runtime.getIsolateId'))
-   const data=await gate(cdp.send('Runtime.getHeapUsage'))
-   samples.push({tick,id,data,bytes:heapBytes(data)})
- }
- await sample('ready')
+export async function memory({page,heap:meter,generation,c,gate},lost,stale){
+ const {samples,disposals}=meter,parity=[]
+ await gate(meter.sample('ready'))
  if(stale)await gate(page.evaluate(old=>{
    const s=budgetMeter.storage,before=s.live
    s.put(old,{},'late',123456)
    if(s.live!==before)throw Error('Stale allocation accepted')
  },stale))
  for(let tick=0;tick<=c.ticks;tick++){
-   await gate(page.evaluate(async({tick,lost})=>{
+   const row=await gate(page.evaluate(async({tick,lost,inputs})=>{
      window.pair?.before(tick)
      budgetMeter.storage.tick=tick
      if(lost&&tick===15){
@@ -90,22 +93,24 @@ export async function memory({page,cdp,generation,c,gate},lost,stale){
        await new Promise(resolve=>gl.canvas.addEventListener('webglcontextlost',resolve,{once:true}))
        throw Error('Lost WebGL context')
      }
-     if(tick===1||tick===16)window.dispatchEvent(new KeyboardEvent(tick===1?'keydown':'keyup',{code:'ArrowLeft'}))
+     for(const [at,op,code] of inputs)if(at===tick-1)window.dispatchEvent(new KeyboardEvent('key'+op,{code}))
      await sampleBoundary({tick,views:[]})
      const seed=__take.seed
      walk.render()
      __take.seed=seed
-   },{tick,lost}))
-   await sample(tick)
+     if(window.budgetStartup)return window.pair.after(tick,true)
+   },{tick,lost,inputs:c.inputs}))
+   if(row)parity.push(row)
+   await gate(meter.sample(tick))
  }
  await gate(page.evaluate(async()=>{window.pair?.finish();await __take.drain();walk.controls.clear();__take.close();capture.dispose()}))
- await sample('drain')
+ await gate(meter.sample('drain'))
  const graphics=await gate(page.evaluate(()=>{
    const {peak,live,events}=budgetMeter.storage
-   return {peak,live,events}
+   return {peak,live,events,claims:budgetMeter.lighting.claims}
  }))
- const heap=Math.max(...samples.map(s=>s.bytes))
- return {generation,samples,heap,graphics,bytes:natural(heap+graphics.peak)}
+ const {peak:heap}=heapPeak({samples,disposals})
+ return {generation,samples,disposals,heap,graphics,bytes:natural(heap+graphics.peak),...(parity.length?{parity}:{})}
 }
 
 export function comparePixels(a,b,tolerance=0,previous){
@@ -151,6 +156,7 @@ export async function images({page,c,gate},out,rows){
      comparePixels(a,b)
      previous[v.id]=comparePixels(a,b,1,previous[v.id])
      observations.push({tick,view:v.id,meshes:result.meshes,raw:result.raw,pixels:w*h,changed:0})
+     await gate(page.evaluate(()=>__take.rooms()))
    }
    for(const [,op,key] of rows[tick].inputs)await gate(page.keyboard[op](key))
  }

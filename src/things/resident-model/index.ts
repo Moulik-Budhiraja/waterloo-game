@@ -2,7 +2,7 @@ import {firstName} from '../../city-state.ts'
 import {random} from '../../geo.ts'
 import {character} from '../../encounters.ts'
 import type {Town,Save} from '../../household.ts'
-import {validate} from '../feature-modules/storage.ts'
+import {jsonGuard,readonlyGuard,validate} from '../feature-modules/storage.ts'
 
 export const limits={hunger:360,thirst:180,bladder:240,fatigue:960,hygiene:1440,social:2880}
 type Need=keyof typeof limits
@@ -38,6 +38,9 @@ type Data={legacyEdges?:Record<string,Edge>,adopted?:Partial<Record<Owner,number
   sources:Record<string,number>,keys:string[]}
 type Event=Data['events'][number]
 const key=(...parts:(string|number)[])=>JSON.stringify(parts)
+// Keep city numbers distinct from string slots, without serialising a key
+// every time a visible resident is matched to their route.
+const aliasSlot=(ns:string,slot:string|number,encoded:string)=>ns==='city'&&typeof slot==='number'?slot:encoded
 const valid=(x:unknown):x is string=>typeof x==='string'&&!!x.trim()&&!Object.hasOwn(Object.prototype,x)
 const natural=(x:number)=>Number.isSafeInteger(x)&&x>=0
 function check(ok:unknown,msg='Invalid resident data'):asserts ok{if(!ok)throw Error(msg)}
@@ -46,11 +49,28 @@ function freeze<T>(x:T):T{
   return x
 }
 const copy=<T>(x:T)=>freeze(structuredClone(x))
+// A population source can include extra fields. Freezing a Map or Date
+// does not make its contents immutable, so keep copying those profiles.
+function plainTree(value:object){
+  const seen=new Set([value])
+  for(const item of seen){
+    const proto=Object.getPrototypeOf(item)
+    if(proto!==Object.prototype&&proto!==Array.prototype)return false
+    for(const field of Object.values(item))if(field&&typeof field==='object'){
+      if(seen.has(field))return false
+      seen.add(field)
+    }
+  }
+  return true
+}
 const order=(a:{id:string},b:{id:string})=>a.id<b.id?-1:a.id>b.id?1:0
 export function seed(id:string){
   let n=2166136261
-  for(const b of new TextEncoder().encode(id))n=Math.imul(n^b,16777619)>>>0
-  return n
+  // ASCII game IDs already have one UTF-8 byte per code unit.
+  if(typeof id==='string'&&!/[^\x00-\x7f]/.test(id)){
+    for(let i=0;i<id.length;i++)n=Math.imul(n^id.charCodeAt(i),16777619)
+  }else for(const b of new TextEncoder().encode(id))n=Math.imul(n^b,16777619)
+  return n>>>0
 }
 function validateProfile(p:Person){
   check(valid(p.id)&&valid(p.household)&&valid(p.name)&&valid(p.duty)&&valid(p.role)&&natural(p.age!)&&
@@ -99,9 +119,8 @@ function custody(i:Item,has:(id:string)=>boolean,lookup:(id:string)=>Item|undefi
     const parent=lookup(h);check(parent);h=parent.holder
   }
 }
-export function accepts(raw:unknown):raw is Data{
+export const accepts=readonlyGuard(jsonGuard((raw:unknown):raw is Data=>{
   try{
-    validate(raw)
     const s=raw as Data,keys=new Set(s.keys),has=(id:string)=>id==='player'||keys.has(id)
     check(Array.isArray(s.keys)&&s.keys.every(valid)&&keys.size===s.keys.length&&!keys.has('player'))
     check(natural(s.spawn??0))
@@ -160,17 +179,20 @@ export function accepts(raw:unknown):raw is Data{
     for(const [k,e] of [...Object.entries(s.edges),...Object.entries(s.legacyEdges??{})]){const pair=JSON.parse(k);check(pair.length===2&&pair.every(has));scores(e)}
     return true
   }catch{return false}
-}
+}))
 
 export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=()=>{},books?:Save){
   check(natural(origin))
-  const people=new Map<string,ReturnType<typeof profile>>(),families=new Map<string,Family>()
-  const items=new Map<string,Item>(),ties=new Map<string,Edge>(),aliases=new Map<string,string>()
+  type Profile=ReturnType<typeof profile>
+  const people=new Map<string,Profile>(),families=new Map<string,Family>()
+  const items=new Map<string,Item>(),ties=new Map<string,Edge>(),aliases=new Map<number|string,string>()
   const signatures=new Map<string,string>(),bindings=new Map<string,{body:object,role:string}>(),bodies=new Map<object,string>()
   const listeners=new Set<(event:Omit<Event,'initiator'>)=>void>()
   let stopped=false,notifying=false
   let state:Data={origin,cursor:origin,sequence:0,marks:{},rows:{},items:{},edges:{},events:[],sources:{},keys:[]}
   const ranges=new Map<string,number>()
+  /** People known from the save alone, whose family's page has not been read again yet. */
+  const restored=new Set<string>()
   const human=(id:string):boolean=>people.has(id)||Object.hasOwn(state.rows,id)||!!generated(id)
   const endpoint=(id:string)=>id==='player'||human(id)||families.has(id)
   type Projection={edge?:(from:string,to:string)=>Edge|undefined,item?:(id:string)=>Item|undefined,
@@ -225,7 +247,7 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
     check(revision===(state.sources[source]??0)+1)
     const ids=new Set<string>(),persons=new Map<string,Person>(),homes=new Map<string,Family>(),cars=new Map<string,Item>(),edges=new Map<string,Edge>()
     function add(id:string){
-      check(valid(id)&&!ids.has(id)&&id!=='player'&&(!endpoint(id)&&!items.has(id)||aliases.has(key(source,id))),'Duplicate or invalid '+id)
+      check(valid(id)&&!ids.has(id)&&id!=='player'&&(!endpoint(id)&&!items.has(id)||aliases.has(key(source,id))||restored.has(id)),'Duplicate or invalid '+id)
       ids.add(id)
     }
     for(const p of sorted.people as Person[]){
@@ -253,23 +275,25 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
       check(a!==b&&persons.has(a)&&persons.has(b)&&valid(label)&&!edges.has(key(a,b)),a+' '+b)
       edges.set(key(a,b),edge(label));edges.set(key(b,a),edge(label==='parentOf'?'childOf':label==='lodgesWith'?'hosts':label))
     }
-    const declared=new Map<string,string>()
+    const declared=new Map<string,{slot:string|number,id:string}>()
     check(new Set(remove).size===remove.length)
     for(const id of remove)check(aliases.get(key(source,id))===id&&people.has(id)&&!persons.has(id))
     for(const [ns,slot,id] of links){
-      const k=key(ns,slot),old=aliases.get(k)??(people.has(k)?k:undefined)
+      const k=key(ns,slot),index=aliasSlot(ns,slot,k)
+      const old=aliases.get(index)??(people.has(k)?k:undefined)
       check(valid(ns)&&(Number.isSafeInteger(slot)||valid(slot))&&!declared.has(k)&&(persons.has(id)||human(id))&&!remove.includes(id))
       check(!old||old===id||!state.rows[old]&&!bindings.has(old),'Conflicting resident crosswalk')
-      declared.set(k,id)
+      declared.set(k,{slot:index,id})
     }
     const profiles=[...persons.values()].map(profile)
     social?.seed(edges,state.cursor)
-    for(const p of profiles)people.set(p.id,p)
+    // What the save has of somebody is newer than the page they came from.
+    for(const p of profiles)if(!restored.delete(p.id))people.set(p.id,p)
     for(const [id,h] of homes)families.set(id,h)
     for(const [id,v] of cars)items.set(id,copy(v))
     for(const [id,e] of edges)ties.set(id,e)
     for(const id of ids)aliases.set(key(source,id),id)
-    for(const [k,id] of declared){aliases.set(k,id);(state.links??={})[k]=id}
+    for(const [k,{slot,id}] of declared){aliases.set(slot,id);(state.links??={})[k]=id}
     if(remove.length||state.absent){
       state.absent=[...new Set([...(state.absent??[]).filter(id=>!persons.has(id)),...remove])].sort()
       for(const id of remove){
@@ -344,7 +368,7 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
   }
   function alias(n:number,id:string){
     check(!stopped&&natural(n)&&human(id))
-    aliases.set(key('city',n),id)
+    aliases.set(n,id)
   }
   function driver(n:number,previous?:number){
     check(natural(n)&&!notifying&&!stopped)
@@ -369,15 +393,26 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
     }
     for(const row of saved.ranges??[])range(row.city,row.count)
     state=structuredClone(saved)
-    for(const [k,id] of Object.entries(state.links??{}))aliases.set(k,id)
+    for(const [k,id] of Object.entries(state.links??{})){
+      const [ns,slot]=JSON.parse(k)
+      aliases.set(aliasSlot(ns,slot,k),id)
+    }
     for(const h of state.units??[])families.set(h.id,structuredClone(h))
-    for(const d of Object.values(state.rows))people.set(d.profile.id,profile(d.profile))
+    for(const d of Object.values(state.rows)){
+      if(!people.has(d.profile.id)&&!d.profile.id.startsWith('['))restored.add(d.profile.id)
+      people.set(d.profile.id,profile(d.profile))
+    }
     for(const id of Object.keys(state.rows))if(id.startsWith('[')){
       const [ns,k]=JSON.parse(id)
       role(ns,k)
     }
     state.cursor=Math.max(origin,state.cursor)
   }
+  // Commits replace the whole delta. A new population page can replace
+  // its profile independently, even at the same revision.
+  // Direct restores can share a fact with another mutable save table.
+  // Keep reading those graphs live, even after unrelated commits.
+  const views=saved&&!plainTree(state)?undefined:new WeakMap<Delta,{base:Profile,view:Profile}>()
   function get(id:string){
     let p=people.get(id)
     if(!p){
@@ -390,7 +425,14 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
     const d=Object.hasOwn(state.rows,id)?state.rows[id]:undefined
     const conditions=activeOwners.get('damage-model')?.conditions?.(id)
     if(!d&&!conditions)return p
-    return copy({...p,revision:d?.revision??0,death:d?.death,conditions:conditions??d?.conditions??[],assignments:d?.assignments??[],values:d?.values??{}})
+    // A live projection can change on any call, including within a minute.
+    if(views&&d&&conditions===undefined){
+      const cached=views.get(d)
+      if(cached?.base===p)return cached.view
+    }
+    const view=copy({...p,revision:d?.revision??0,death:d?.death,conditions:conditions??d?.conditions??[],assignments:d?.assignments??[],values:d?.values??{}})
+    if(views&&d&&conditions===undefined&&plainTree(view))views.set(d,{base:p,view})
+    return view
   }
   function household(id:string){
     if(!families.has(id)&&ranges.size&&id.startsWith('["home-role",')){
@@ -587,8 +629,12 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
       .sort((a,b)=>Number(b.primary)-Number(a.primary)||order({id:key(a.provider,a.key)},{id:key(b.provider,b.key)}))[0]
     const last=state.rows[id]?.history.at(-1)
     const activity=last&&(last.end===null||last.end>state.cursor)?last:undefined
-    return copy({absent:!!state.absent?.includes(id),present:bindings.has(id),role:bindings.get(id)?.role,activity,duty:active?.duty??p.duty,
-      destination:activity?.place??active?.place??p.workplace,reason:activity?.reason,obstacle:activity?.obstacle})
+    const status={absent:!!state.absent?.includes(id),present:bindings.has(id),role:bindings.get(id)?.role,activity,duty:active?.duty??p.duty,
+      destination:activity?.place??active?.place??p.workplace,reason:activity?.reason,obstacle:activity?.obstacle}
+    // When the result holds only scalars it is already detached.
+    if(activity||typeof status.duty!=='string'||status.destination!=null&&typeof status.destination!=='string')return copy(status)
+    Object.freeze(status)
+    return status
   }
   type Filter=string|{group?:string,object?:string,place?:number|string}
   function subscribe(filter:Filter|undefined,fn:(e:Omit<Event,'initiator'>)=>void){
@@ -646,7 +692,12 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
     return freeze(Object.keys(state.rows).filter(id=>fact(id,'group-walking-and-formations',group)).sort())
   }
   function save(){
-    const out=structuredClone(state),keys=new Set(out.keys)
+    // Registration produces sorted, unique strings. Reuse those values but
+    // detach the list itself. Restored records may have a different order.
+    const base=state.keys
+    const ordered=!saved||base.every((id,i)=>typeof id==='string'&&id!=='player'&&(!i||base[i-1]<id))
+    const out:Data=ordered?structuredClone({...state,keys:[]}):structuredClone(state)
+    const keys=new Set(out.keys)
     for(const d of Object.values(out.rows)){
       const p=d.profile
       keys.add(p.id);keys.add(p.household);keys.add(key('wallet',p.id))
@@ -656,7 +707,20 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
     for(const e of out.events)keys.add(e.initiator)
     for(const k of Object.keys(out.edges))for(const id of JSON.parse(k))keys.add(id)
     for(const i of Object.values(out.items)){keys.add(i.id);keys.add(i.owner);if(i.holder)keys.add(i.holder)}
-    keys.delete('player');out.keys=[...keys].sort()
+    keys.delete('player')
+    if(ordered){
+      out.keys=base.slice()
+      for(const id of keys){
+        let left=0,right=base.length
+        while(left<right){
+          const mid=Math.floor((left+right)/2)
+          if(base[mid]<id)left=mid+1
+          else right=mid
+        }
+        if(left===base.length||base[left]!==id)out.keys.push(id)
+      }
+      if(out.keys.length!==base.length)out.keys.sort()
+    }else out.keys=[...keys].sort()
     return out
   }
   function unit(id:string,home:number,capacity:number,city:string){
@@ -672,6 +736,10 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
     walletOwners:()=>[...people.keys()].sort(),
     register,get,household,needs,possessions,edge:relationship,recall,bind,advanceTo,commit,current,subscribe,
     resolve(namespace:string,k:string|number){
+      if(namespace==='city'&&typeof k==='number'){
+        const id=aliases.get(k)
+        if(id!==undefined)return id
+      }
       if(!valid(namespace)||!(valid(k)||Number.isSafeInteger(k)))return
       const id=key(namespace,k)
       return aliases.get(id)??(human(id)?id:undefined)

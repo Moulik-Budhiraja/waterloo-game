@@ -55,7 +55,10 @@ export const slots={
 }
 export type Slot=keyof typeof slots
 export type Lamps=NonNullable<Scene['lamps']>
-export type Reader=(input:Readonly<Environment>,point?:Point)=>Pins|{lamps:Lamps}|undefined
+export type Reader=((input:Readonly<Environment>,point?:Point)=>Pins|{lamps:Lamps}|undefined)&{
+  // Can sample outdoor wind from the city reading and position alone.
+  outdoorWind?:boolean
+}
 export type Kind='yard'|'driver'|'foot'|'listener'|'trail'
 export function receipt(kind:Kind,p:Point,s:Environment,city:Environment){
   requireValid(['yard','driver','foot','listener','trail'].includes(kind))

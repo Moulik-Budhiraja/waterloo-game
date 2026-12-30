@@ -1,3 +1,5 @@
+import {fixed as boardText} from './things/localized-text-system/screen.ts'
+import {type Reference as BoardField} from './things/localized-text-system/index.ts'
 import type {Room} from './room.ts'
 import {local} from './geo.ts'
 import {BRICK,CARPET,LIGHT,SLATS,STEEL,STONE,TILE,WOOD} from './mesh.ts'
@@ -71,7 +73,7 @@ function dining(r:Room){
   }
 }
 
-export function foodBar(r:Room,x:number,z:number,a:number,w:number,title:string,prompt:string,product:Product,c:number,top=4.531){
+export function foodBar(r:Room,x:number,z:number,a:number,w:number,title:string,prompt:string|BoardField,product:Product,c:number,top=4.531){
   const {m}=r
   m.frame(x,0,z,a,()=>{
     m.box(0,.538,0,w,.911,.81,0x814b2a,WOOD)
@@ -133,7 +135,7 @@ function kiosk(r:Room,x:number,z:number,a:number,style:number){
       r.block(u,v,1.061,1.22,a,1.079,false)
     }
   }
-  r.counter(style?'Pick up a pastry':'Pick up a snack',...local(x,z,a,style?.609:.362,.274),'snack')
+  r.counter(style?boardText('city.counter.pick-up-a-pastry'):boardText('city.counter.pick-up-a-snack'),...local(x,z,a,style?.609:.362,.274),'snack')
 }
 function servery(r:Room){
   const {m}=r
@@ -156,9 +158,9 @@ function servery(r:Room){
   r.column(4.117,5.666,0xbf6938,.572)
   r.column(11.773,5.665,0xbf6938,.572)
   r.column(20.548,5.665,0xbf6938,.572)
-  foodBar(r,-8.636,4.431,half,5.991,'Simply Good','Get a bowl','bowl',0xc66837)
-  foodBar(r,17.927,3.657,-half,6.714,'Sizzle Street Grill','Order a burger','burger',0xa94227)
-  foodBar(r,17.925,10.484,-half,6.789,'Station 57','Order lunch','meal',0x874d32)
+  foodBar(r,-8.636,4.431,half,5.991,'Simply Good',boardText('city.counter.get-a-bowl'),'bowl',0xc66837)
+  foodBar(r,17.927,3.657,-half,6.714,'Sizzle Street Grill',boardText('city.counter.order-a-burger'),'burger',0xa94227)
+  foodBar(r,17.925,10.484,-half,6.789,'Station 57',boardText('city.counter.order-lunch'),'meal',0x874d32)
   r.divider(20.568,6.088,14.827,half,0xa65c38)
   r.divider(23.861,13.526,6.551,0,0x92593d,-.37)
   for(const x of [21.018,26.472])for(let j=0;j<8;j++){

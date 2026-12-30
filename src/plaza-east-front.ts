@@ -1,3 +1,4 @@
+import {patioSeat} from './things/restaurant-seating/groups.ts'
 import {BOARD,BRICK,LIGHT,SLATS,STEEL,STONE,WOOD,type Batch} from './mesh.ts'
 import type {Layout,Edge} from './layout.ts'
 import type {Signs} from './graphics.ts'
@@ -182,7 +183,7 @@ export function pizzaPatio(site:CampusProps){
     for(let k=0;k<3;k++)for(const side of [-1,1]){
       const angle=yaw+k*2*Math.PI/3
       const [sx,sz]=local(x,z,angle,side*.239,.836)
-      site.seat(sx,y,sz,angle+Math.PI)
+      patioSeat(site,'pizza',x,z,yaw,site.seat(sx,y,sz,angle+Math.PI))
     }
   }
 }

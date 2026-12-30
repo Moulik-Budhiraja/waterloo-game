@@ -46,11 +46,35 @@ On a phone, use the stick to walk, drag to look around and tap the prompts to in
 
 Run `npm run check` and `npm test` for type, geometry and movement checks. After building, `npm run verify` plays through the game in desktop and touch layouts using an installed copy of Google Chrome.
 
+### Track frame pacing
+
 Run `npm run fps` to measure live play in Arts Quad and rainy University Shops Plaza at 1280 × 720. Use `npm run fps -- --retina` for 1440 × 900 at 2× or `npm run fps -- --touch` for an emulated touch layout. Add `--orbit` to any layout to test repeated camera rotations.
 
 The diagnostic builds a temporary copy and opens a fresh Chrome session. The standard routes warm up for four seconds, then the player turns and runs for ten seconds with the game clock advancing. The report includes average FPS, callback times, animation frame intervals over 25 ms, elapsed game time and the median scene resolution. This local diagnostic is separate from release certification.
 
 Run `npm run fps -- --retina --tour` to repeat the courtyard turn and longer routes through Engineering, the Student Life Centre, Davis Centre, the transit terminal, the Perimeter Institute, and snowy routes by Laurel Creek and Silver Lake. The tour includes normal streaming after arrival and takes several minutes. Each route reports the longest frame interval, estimated missed refreshes at 60 Hz and median scene size. Use `intervalFps` to compare browser animation timestamps and `fps` to compare elapsed time between callbacks. Omit `--retina` for desktop or use `--touch` for the touch layout.
+
+### Measure ordinary play
+
+Run `node tools/measure-play.mjs` to start a fresh local test build and play 120 frames after warmup. Use `--phone` for the touch layout, `--night` for evening light, or `--route walk` or `--route turn` to hold a movement key. The game starts at its usual entrance. Add `--shops` to travel through the map to the shopping plaza and wait for its lighting to reach the screen before warmup. The weather report and forecast seed are fixed. The default seed is 1. Use `--seed 7` to include rain in the daytime run. Use `--rain` to select the manual Rain setting at 4 pm, or 10 pm with `--night`.
+
+By default the game follows the browser clock. To give both builds the same amount of simulated time, run `node tools/measure-play.mjs --phone --shops --route turn --rain --step-hz 30 --warmup 90 --frames 180`. This advances the game by six seconds over the 180 measured frames. The requested step rate applies to warmup and play. Frame intervals, travel and CPU time still use real time. Run each build twice and reverse the order for the second pair.
+
+To compare two builds, run `node tools/measure-play.mjs --baseline /path/to/old --build /path/to/new --phone --shops --rain --route turn --step-hz 30 --warmup 90 --frames 180`. Omit `--build` to compare the old build with the current checkout. The command runs each version twice, reversing the order on the second round. Each ratio divides the old average by the new average. A CPU ratio of 10 means the same number of frames took one tenth the CPU time. Frame time and memory have their own ratios. The result includes all four runs.
+
+For a slow reference build, `--timeout-ms 600000` gives the test driver at least ten minutes to wait for each stage. The game keeps its own timeouts. Longer runs reduce the effect of loading and compilation. On the browser clock, a faster game can cover less distance in a fixed number of frames. Use the recorded courses for exact route comparisons.
+
+The JSON reports the drawing buffer size, frame intervals in milliseconds, submitted triangles and draw calls. At the Shops, `travel.mapMs` measures time from selecting the destination until the map closes. From the same selection, `travel.fieldMs` measures time to the first upload of lighting for the destination. Either event can come first. The game can keep drawing with the old lighting. The `travel.readyMs` and `travel.cpuMs` readings run through the first game frame with the map closed and the new lighting in use. A trip that never gets its lighting fails the run.
+
+For the whole visit, `tripCpuMs` measures CPU time from selecting the Shops through the last measured frame. It includes travel, warmup and play. The per-frame figure covers play alone. Use the same warmup and frame counts when comparing visits.
+
+Compare runs at the same buffer size. The totals include vehicle reflections. Use `cubeCalls` and `cubeTriangles` to see how much of each total went to the reflection views. CPU milliseconds per frame include Chrome's renderer, browser and other processes. The GPU process figure measures CPU work submitting graphics. Heap readings cover the main page before and after garbage collection. The separate performance budget measures graphics storage and checks recorded play.
+
+On a Mac with Xcode Command Line Tools, add `--mac-counters` to measure CPU instructions and cycles per frame during play. The command compiles a temporary helper to sample Chrome's processes. It also reports their combined memory footprint in bytes at the end of play, before garbage collection. Instruction counts measure CPU work. Use frame time to judge how smoothly the game runs.
+
+For each frame, `bufferBytes` adds the sizes of new WebGL buffer stores (`allocationBytes`) and writes to existing buffers (`updateBytes`) on the scene canvas. This counts repeated writes and allocations that reserve space without copying data. It excludes texture uploads. Read it separately from CPU time, memory in use and physical bus traffic.
+
+To compare archived versions from before the lighting worker, add `--legacy` and specify both build directories. For example, run `node tools/measure-play.mjs --legacy --baseline /path/to/old --build /path/to/new --route turn --step-hz 30 --warmup 120 --frames 240`. Travel ends at the first game frame after the map closes. The command rejects this option for builds with the lighting worker.
 
 ## Reconstruction
 

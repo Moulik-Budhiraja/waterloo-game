@@ -1,0 +1,469 @@
+{
+  "checkedUTC": "2026-12-20",
+  "sourceRevision": "f89076df6501957c07b16b7dff6c16c4c89e9e5d",
+  "credit": [
+    "City of Waterloo",
+    "Region of Waterloo",
+    "Contains information licensed under the Open Government Licence of the City of Kitchener.",
+    "© OpenStreetMap contributors, ODbL."
+  ],
+  "inventory": {
+    "date": "2026-12-13T05:11:09Z",
+    "drives": 41,
+    "speedsInGame": {
+      "8": 2,
+      "10": 2,
+      "14": 4,
+      "10.9": 4,
+      "12.4": 4,
+      "14.5": 4,
+      "10.3": 2,
+      "8.91": 2,
+      "9.7": 2,
+      "8.4": 2,
+      "8.1": 2,
+      "10.14": 1,
+      "10.2": 1,
+      "8.6": 2,
+      "12.65": 4,
+      "11.18": 3
+    },
+    "speedsBySource": {
+      "Waterloo": {
+        "30": 11,
+        "40": 568,
+        "50": 2293,
+        "60": 191,
+        "70": 2,
+        "90": 22,
+        "null": 388
+      },
+      "Kitchener": {
+        "30": 117,
+        "40": 4851,
+        "50": 937,
+        "60": 116,
+        "70": 44,
+        "80": 21,
+        "90": 43,
+        "100": 16,
+        "null": 6
+      }
+    },
+    "installed": 25,
+    "poles": 71,
+    "heads": 198,
+    "bars": {
+      "0": 86,
+      "1": 39,
+      "-2": 17,
+      "-1": 25
+    },
+    "stages": {
+      "no verified control": 347,
+      "controlled": 93,
+      "independent": 7
+    },
+    "regional": {
+      "outside": 352,
+      "installed": 22,
+      "no installed movements": 1,
+      "unnamed": 1,
+      "gated railway": 2
+    },
+    "families": {
+      "regulatory-signs": {
+        "total": 0,
+        "cells": 0
+      },
+      "bus-stop-signs": {
+        "total": 0,
+        "cells": 0
+      },
+      "traffic-signals": {
+        "total": 155,
+        "cells": 139
+      },
+      "traffic-calming": {
+        "total": 276,
+        "cells": 167
+      }
+    },
+    "gis": {
+      "Traffic_All_Way_Stop": {
+        "url": "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Traffic_All_Way_Stop/FeatureServer/0",
+        "edited": "2026-12-09T01:50:40.578Z",
+        "count": 113,
+        "groups": {
+          "ACTIVE": 108,
+          "null": 3,
+          "PROPOSED": 2
+        }
+      },
+      "Traffic_Crossing_Guards": {
+        "url": "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Traffic_Crossing_Guards/FeatureServer/0",
+        "edited": "2026-12-14T17:56:21.555Z",
+        "count": 292,
+        "groups": {
+          "ACTIVE": 282,
+          "HISTORIC": 10
+        }
+      },
+      "Traffic_Speed_Zones": {
+        "url": "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Traffic_Speed_Zones/FeatureServer/0",
+        "edited": "2022-12-06T16:33:36.279Z",
+        "count": 66,
+        "groups": {
+          "New": 52,
+          "Initial": 14
+        }
+      },
+      "Traffic_Signs": {
+        "url": "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Traffic_Signs/FeatureServer/0",
+        "edited": "2026-12-08T20:23:03.590Z",
+        "count": 14,
+        "groups": {
+          "RB-51R": 4,
+          "RB-51L": 6,
+          "RB-1": 3,
+          "WA-31": 1
+        }
+      },
+      "Turning_Movement_Restrictions": {
+        "url": "https://services.arcgis.com/OmHQFOzJVFkeeZs8/arcgis/rest/services/Turning_Movement_Restrictions/FeatureServer/0",
+        "edited": "2025-04-24T16:06:35.083Z",
+        "count": 36,
+        "groups": {
+          "Kitchener": 36
+        }
+      }
+    },
+    "matches": {
+      "src": 79,
+      "tools": 368,
+      "tests": 79
+    }
+  },
+  "capture": {
+    "method": "Project junction check.mjs with frames.position and frame, fresh isolated game bundle. External staging omitted checkText (unclassified roster writer at messaging-backend/index.ts:503) and sidecar compression. No game source edits. Chrome Metal muted on M1 Air, 960 x 540, seed 713. Counts from scene renderer. Frame times in milliseconds include readback, 5 warmups, sorted samples 10 and 19 of 20.",
+    "views": [
+      {
+        "setup": {
+          "x": 430,
+          "y": 8.6899995803833,
+          "z": -208,
+          "actor": 1095,
+          "samples": [
+            [
+              430,
+              -208,
+              8.6899995803833,
+              "line-4842",
+              5
+            ],
+            [
+              464.15,
+              -227.13,
+              9.658450135443452,
+              "line-4940",
+              5
+            ],
+            [
+              471.516351,
+              -238.060138,
+              9.850928060079555,
+              "patch-642",
+              5
+            ]
+          ]
+        },
+        "normal": {
+          "calls": 291,
+          "triangles": 1549048,
+          "max": 0,
+          "eye": [
+            425.7665843106025,
+            11.128413252325515,
+            -205.88329215530126
+          ],
+          "ms": [
+            20.700000002980232,
+            22.800000000745058
+          ]
+        },
+        "full": {
+          "calls": 291,
+          "triangles": 1549048,
+          "max": 0,
+          "eye": [
+            425.7665843106025,
+            11.128413252325515,
+            -205.88329215530126
+          ],
+          "ms": null
+        }
+      },
+      {
+        "setup": {
+          "x": 498,
+          "y": 10.170000076293945,
+          "z": -247,
+          "actor": 680,
+          "samples": [
+            [
+              498,
+              -247,
+              10.170000076293945,
+              "line-4843",
+              5
+            ],
+            [
+              464.15,
+              -227.13,
+              9.658450135443452,
+              "line-4940",
+              5
+            ],
+            [
+              471.516351,
+              -238.060138,
+              9.850928060079555,
+              "patch-642",
+              5
+            ]
+          ]
+        },
+        "normal": {
+          "calls": 583,
+          "triangles": 1827023,
+          "max": 0,
+          "eye": [
+            502.2334156893975,
+            12.60841374823616,
+            -249.11670784469874
+          ],
+          "ms": [
+            22.5,
+            24.900000002235174
+          ]
+        },
+        "full": {
+          "calls": 583,
+          "triangles": 1827023,
+          "max": 0,
+          "eye": [
+            502.2334156893975,
+            12.60841374823616,
+            -249.11670784469874
+          ],
+          "ms": null
+        }
+      },
+      {
+        "setup": {
+          "x": 430,
+          "y": 8.6899995803833,
+          "z": -208,
+          "actor": 1095,
+          "samples": [
+            [
+              430,
+              -208,
+              8.6899995803833,
+              "line-4842",
+              5
+            ],
+            [
+              464.15,
+              -227.13,
+              9.658450135443452,
+              "line-4940",
+              5
+            ],
+            [
+              471.516351,
+              -238.060138,
+              9.850928060079555,
+              "patch-642",
+              5
+            ]
+          ]
+        },
+        "normal": {
+          "calls": 223,
+          "triangles": 1373025,
+          "max": 0,
+          "eye": [
+            464.15,
+            57.65845,
+            -203.13
+          ],
+          "ms": [
+            19.399999998509884,
+            20
+          ]
+        },
+        "full": {
+          "calls": 223,
+          "triangles": 1373025,
+          "max": 0,
+          "eye": [
+            464.15,
+            57.65845,
+            -203.13
+          ],
+          "ms": null
+        }
+      }
+    ],
+    "cancelledOccupied": {
+      "accepted": true,
+      "held": false,
+      "after": true,
+      "trace": [
+        "phaseChanged",
+        "served",
+        "granted",
+        "entered",
+        "phaseChanged",
+        "phaseChanged",
+        "cleared",
+        "phaseChanged"
+      ]
+    },
+    "walks": [
+      {
+        "variant": "0",
+        "timeToronto": "2026-10-06 13:00",
+        "sky": "Clear",
+        "initial": [
+          468.41,
+          9.95915018081665,
+          -244.42,
+          -2.687243341394741,
+          0.22
+        ],
+        "initialSupport": "line-1910",
+        "wSeconds": 1,
+        "finalXZ": [
+          469.189918765333,
+          -242.8232147214395
+        ],
+        "finalSupport": "patch-133",
+        "travelMetres": 1.777075267495998,
+        "walk": "hand",
+        "events": [
+          [
+            "phaseChanged",
+            1791306000000
+          ],
+          [
+            "callAccepted",
+            1791306000000
+          ],
+          [
+            "entered",
+            1791306000233
+          ],
+          [
+            "violation",
+            1791306000233
+          ]
+        ],
+        "occupiedAfterRelocation": 0
+      },
+      {
+        "variant": "1",
+        "timeToronto": "2026-10-06 13:00",
+        "sky": "Clear",
+        "initial": [
+          468.41,
+          9.95915018081665,
+          -244.42,
+          -2.687243341394741,
+          0.22
+        ],
+        "initialSupport": "line-1910",
+        "wSeconds": 1,
+        "finalXZ": [
+          469.189918765333,
+          -242.8232147214395
+        ],
+        "finalSupport": "patch-133",
+        "travelMetres": 1.777075267495998,
+        "walk": "walk",
+        "events": [
+          [
+            "phaseChanged",
+            1791305956000
+          ],
+          [
+            "callAccepted",
+            1791305956000
+          ],
+          [
+            "phaseChanged",
+            1791305994000
+          ],
+          [
+            "phaseChanged",
+            1791305998000
+          ],
+          [
+            "phaseChanged",
+            1791306000000
+          ],
+          [
+            "served",
+            1791306000000
+          ],
+          [
+            "entered",
+            1791306000233
+          ]
+        ],
+        "occupiedAfterRelocation": 0
+      },
+      {
+        "variant": "0-rain",
+        "timeToronto": "2026-10-06 17:00",
+        "sky": "Rain",
+        "initial": [
+          468.41,
+          9.95915018081665,
+          -244.42,
+          -2.687243341394741,
+          0.22
+        ],
+        "initialSupport": "line-1910",
+        "wSeconds": 1,
+        "finalXZ": [
+          469.189918765333,
+          -242.8232147214395
+        ],
+        "finalSupport": "patch-133",
+        "travelMetres": 1.777075267495998,
+        "walk": "hand",
+        "events": [
+          [
+            "phaseChanged",
+            1791320400000
+          ],
+          [
+            "callAccepted",
+            1791320400000
+          ],
+          [
+            "entered",
+            1791320400233
+          ],
+          [
+            "violation",
+            1791320400233
+          ]
+        ],
+        "occupiedAfterRelocation": 0
+      }
+    ]
+  }
+}

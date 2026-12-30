@@ -1,3 +1,7 @@
+import {station,televisions} from './things/furniture-interactions/fronts.ts'
+import {copy} from './things/localized-text-system/screen.ts'
+import {display} from './things/localized-text-system/displays.ts'
+import {label as words,relabel} from './things/localized-text-system/city.ts'
 import * as T from 'three'
 import {lerp,local} from './geo.ts'
 import {LIGHT,STEEL} from './mesh.ts'
@@ -39,7 +43,7 @@ function broadcast(g:CanvasRenderingContext2D,channel:number,t:number){
     const y=lerp(strike(j),strike(j+1),d)
     const h=d<.69?10+41*d-80.41*d*d:66.4*(d-.69)-107.54*(d-.69)**2
     dot('#24394a',x+2,y+7,3);dot('#f6fd56',x,y+4-h,5)
-    rect('#203249',12,13,178,28);label('Waterloo Park',21,33,18)
+    rect('#203249',12,13,178,28);label(copy('display.west-tv.waterloo-park'),21,33,18)
   }else{
     const sky=g.createLinearGradient(0,0,0,211)
     sky.addColorStop(0,'#519bc1');sky.addColorStop(1,'#f7e3ae')
@@ -73,8 +77,8 @@ function broadcast(g:CanvasRenderingContext2D,channel:number,t:number){
         dot('#343e45',x+k+6,217,5)
       }
     }
-    label('ION',u+25,212,12)
-    rect('#094777',21,233,255,39);label('University of Waterloo',32,260,21)
+    label(copy('display.west-tv.ion'),u+25,212,12)
+    rect('#094777',21,233,255,39);label(copy('display.west-tv.university-of-waterloo'),32,260,21)
   }
 }
 export function television(r:Room,x:number,z:number,a:number,w:number,y=1.648){
@@ -90,15 +94,23 @@ export function television(r:Room,x:number,z:number,a:number,w:number,y=1.648){
   const [u,v]=r.world(...local(x,z,a,0,.414))
   let channel=0,time=0,stamp=-1
   let screen:T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>|undefined,ctx:CanvasRenderingContext2D|undefined
-  const q=r.activity.interact(u,r.y,v,'Turn on the TV',note=>{
-    channel=(channel+1)%3
-    q.label=['Turn on the TV','Change the channel','Turn off the TV'][channel]
+  const control=station(r,'tv',r.world(...local(x,z,a,0,.16)),r.yaw+a,.799)
+  const q=r.activity.interact(u,r.y,v,words('west-tv.action.turn-on-the-tv'),note=>{
+    setChannel((channel+1)%3)
     note(channel?741:403,.033,.061,0)
-    if(!screen&&typeof document!=='undefined'){
+  },2.357)
+  control.point=q;control.channel=setChannel;televisions.set(q,control)
+  function setChannel(n:number){
+    control.state.channel=channel=n
+    relabel(q,words((['west-tv.action.turn-on-the-tv','west-tv.action.change-the-channel','west-tv.action.turn-off-the-tv'] as const)[channel]))
+    if(channel&&!screen&&typeof document!=='undefined'){
       const c=document.createElement('canvas')
       c.width=512;c.height=288
       ctx=c.getContext('2d',{alpha:false})!
       const map=new T.CanvasTexture(c)
+      display(map,()=>{
+        if(channel&&ctx&&stamp>=0){broadcast(ctx,channel,stamp);map.needsUpdate=true}
+      })
       map.colorSpace=T.SRGBColorSpace
       const [px,pz]=local(x,z,a,0,.058)
       screen=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,toneMapped:false}))
@@ -109,7 +121,7 @@ export function television(r:Room,x:number,z:number,a:number,w:number,y=1.648){
     }
     if(screen)screen.visible=!!channel
     stamp=-1
-  },2.357)
+  }
   q.repeat=true
   r.activity.animate((dt,p)=>{
     time+=dt

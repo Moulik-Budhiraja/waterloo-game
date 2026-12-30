@@ -1,0 +1,188 @@
+{
+  "legacy": true,
+  "startupShaderErrors": 20,
+  "captureErrors": [],
+  "survey": "2026-12-13T05:11:09Z",
+  "people": 2493,
+  "adults": 1959,
+  "students": 168,
+  "areas": 370,
+  "banks": 974,
+  "lots": 255,
+  "lot": {
+    "p": [
+      [
+        -44.81,
+        73.07
+      ],
+      [
+        -40.83,
+        81.25
+      ],
+      [
+        -33.96,
+        94.48
+      ],
+      [
+        -26.05,
+        91.37
+      ],
+      [
+        -34.15,
+        75.47
+      ],
+      [
+        -36.64,
+        69.78
+      ]
+    ],
+    "type": "parking",
+    "surface": "asphalt",
+    "lot": 182399002
+  },
+  "consumers": [
+    "gig-work",
+    "stolen-goods-and-pawn",
+    "marketplace-service"
+  ],
+  "views": [
+    {
+      "maxUnits": 16,
+      "pose": [
+        -31.995,
+        81.866,
+        0.471166,
+        0.18
+      ],
+      "x": -31.995,
+      "y": 4.289999961853027,
+      "z": 81.866,
+      "blocked": false,
+      "wet": false,
+      "year": 2026,
+      "month": 4,
+      "day": 24,
+      "minute": 720,
+      "sky": "Clear",
+      "cash": 45,
+      "camera": [
+        -29.49172498895513,
+        7.205406112938376,
+        85.85457747269896
+      ],
+      "fov": 55,
+      "before": [
+        573,
+        4805980
+      ],
+      "after": [
+        573,
+        4805980
+      ]
+    },
+    {
+      "maxUnits": 16,
+      "pose": [
+        -32.449,
+        80.975,
+        0.471166,
+        0.18
+      ],
+      "x": -32.449,
+      "y": 4.289999961853027,
+      "z": 80.975,
+      "blocked": false,
+      "wet": false,
+      "year": 2026,
+      "month": 4,
+      "day": 24,
+      "minute": 720,
+      "sky": "Clear",
+      "cash": 45,
+      "camera": [
+        -29.945724988955124,
+        7.205406112938376,
+        84.96357747269896
+      ],
+      "fov": 55,
+      "before": [
+        570,
+        4799490
+      ],
+      "after": [
+        570,
+        4799490
+      ]
+    },
+    {
+      "maxUnits": 16,
+      "pose": [
+        -33.357,
+        79.193,
+        0.471166,
+        0.18
+      ],
+      "x": -33.357,
+      "y": 4.28964514604081,
+      "z": 79.193,
+      "blocked": false,
+      "wet": false,
+      "year": 2026,
+      "month": 4,
+      "day": 24,
+      "minute": 720,
+      "sky": "Clear",
+      "cash": 45,
+      "camera": [
+        -30.853724988955125,
+        7.205051297126158,
+        83.18157747269896
+      ],
+      "fov": 55,
+      "before": [
+        562,
+        4710486
+      ],
+      "after": [
+        562,
+        4710486
+      ]
+    },
+    {
+      "maxUnits": 16,
+      "pose": [
+        -31.995,
+        81.866,
+        0.471166,
+        0.18
+      ],
+      "x": -31.995,
+      "y": 4.289999961853027,
+      "z": 81.866,
+      "blocked": false,
+      "wet": false,
+      "year": 2026,
+      "month": 4,
+      "day": 24,
+      "minute": 720,
+      "sky": "Clear",
+      "cash": 45,
+      "camera": [
+        -25,
+        10.289999961853027,
+        80
+      ],
+      "fov": 70,
+      "before": [
+        523,
+        4183866
+      ],
+      "after": [
+        523,
+        4183866
+      ]
+    }
+  ],
+  "home": "Waterloo\n12:00\n×\n$45\n\nAvailable for work in Waterloo\n100% · 4 bars · connected\n3.000 GB left · $35/month\nDue May 24, 2026 · $0.00 unpaid\n\nFind work\nWallet\nLocal listings\nMap\nWeather\nActivity\nTimetable\nMessages\nContacts\nBusiness directory\nConnect power pack\nPhone bill",
+  "listings": "Waterloo\n12:00\n×\nWaterloo · Local listings\n\nHealth café · ↑ 515 m\nHatchback · ↙ 5 m · $12 access\nCourier work · 0 orders completed\n\nFind work\nBack\nUsed laptops\nUsed phones\nSearch by location"
+}

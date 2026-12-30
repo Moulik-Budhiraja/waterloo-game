@@ -1,3 +1,4 @@
+import {tableGroup} from './things/restaurant-seating/groups.ts'
 import {BRICK,LIGHT,STEEL,WOOD,type Batch,type V} from './mesh.ts'
 import {cream,half,iron,pi} from './west-shell.ts'
 import {cup} from './furniture.ts'
@@ -8,6 +9,7 @@ import type {Room} from './room.ts'
 const walnut=0x744628,brass=0xc3a464,maple=0xd69c57,lime=0xb1bd63,beige=0xd7ccba
 const floor=0xb27246
 function refectory(r:Room,x:number,z:number,n:number,pitch=.644){
+  const finishGroup=tableGroup(r,'refectory',x,z,0,.851,n*pitch+.105,.777)
   const m=r.m,d=n*pitch+.105
   m.box(x,.742,z,.851,.07,d,maple,WOOD)
   m.box(x,.661,z,.802,.127,d-.093,0xb37940,WOOD)
@@ -28,6 +30,7 @@ function refectory(r:Room,x:number,z:number,n:number,pitch=.644){
   }
   m.box(x,.867,z,.155,.176,.097,0xc9c6b6,STEEL)
   m.box(x,.961,z,.116,.031,.014,cream)
+  finishGroup()
 }
 
 function pendant(m:Batch,x:number,z:number){

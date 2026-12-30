@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {BOARD,BRICK,GLASS,LIGHT,PANEL,SLATS,STEEL,TILE,WOOD,type Batch} from './mesh.ts'
 import {half,pi,ivory,silver} from './furniture.ts'
 import {service,banquette,dining} from './foodrow.ts'
@@ -36,8 +37,8 @@ export function onnuri(r:Room,t:Tenant){
   hood(m,-2.316,-8.912,4.223)
   order(r,1.589,-5.271)
   menu(r,t,.498,-6.766,1.527)
-  r.counter('Order bulgogi',1.596,-4.872,'meal')
-  r.counter('Get pork bone soup',-2.834,-4.872,'bowl')
+  r.counter(words('city-university-food.counter.order-bulgogi'),1.596,-4.872,'meal')
+  r.counter(words('city-university-food.counter.get-pork-bone-soup'),-2.834,-4.872,'bowl')
   m.box(-4.208,1.871,-7.191,2.851,1.203,.127,0xede269)
   r.label('ONNURI',-4.207,1.855,-7.117,2.746,.893,0,0xede269,black,'shop')
   beverage(r,4.749,-8.926,0,2)
@@ -80,8 +81,8 @@ export function momoyaRoom(r:Room,t:Tenant){
   service(r,-.151,-4.798,5.346,0,0x3a3026,ivory)
   service(r,-.069,-8.984,5.319,0,0x745540,silver)
   order(r,1.583,-4.769)
-  r.counter('Order a salmon roll',1.594,-4.206,'meal')
-  r.counter('Get gyoza',-.908,-4.194,'snack')
+  r.counter(words('city-university-food.counter.order-a-salmon-roll'),1.594,-4.206,'meal')
+  r.counter(words('city-university-food.counter.get-gyoza'),-.908,-4.194,'snack')
   m.box(-1.021,1.144,-4.829,2.843,.319,.614,charcoal)
   m.box(-1.021,1.57,-4.829,2.846,.081,.661,silver,STEEL)
   r.glass.face(-1.021,1.385,-4.529,2.816,.322,0xa2bec4)
@@ -116,8 +117,8 @@ export function machiRoom(r:Room,t:Tenant){
   teaMachines(m,2.61,-4.566,5.516)
   menu(r,t,2.636,-3.411,1.508,2.07)
   order(r,4.693,-1.887)
-  r.counter('Get milk tea with panna cotta',4.594,-1.466,'tea')
-  r.counter('Pick up a mango smoothie',.017,-1.459,'drink')
+  r.counter(words('city-university-food.counter.get-milk-tea-with-panna-cotta'),4.594,-1.466,'tea')
+  r.counter(words('city-university-food.counter.pick-up-a-mango-smoothie'),.017,-1.459,'drink')
   r.label('machi machi',2.149,.511,-1.571,2.741,.553,0,cream,charcoal,'shop')
   for(let i=0;i<7;i++)teaCup(m,-1.593+i*.329,.981,-2.021,[0xbb8653,0x986c41,0xf6b963][i%3],i%2===0)
   m.box(-5.972,1.407,-.214,.421,2.741,8.431,0xab8250,BOARD)
@@ -156,10 +157,10 @@ export function chickenRoom(r:Room,t:Tenant){
   beverage(r,6.922,-7.307,0,1)
   for(const u of [-11.461,-3.035,5.338])order(r,u,-4.214)
   for(const u of [-9.337,3.232])menu(r,t,u,-6.792,1.506,2.186)
-  r.counter('Order honey garlic chicken',-3.032,-3.789,'meal')
-  r.counter('Get a rice bowl',5.235,-3.786,'bowl')
-  r.counter('Get a strawberry dessert',-11.361,-3.785,'snack')
-  r.counter('Get a coffee',-13.862,-3.785,'coffee')
+  r.counter(words('city-university-food.counter.order-honey-garlic-chicken'),-3.032,-3.789,'meal')
+  r.counter(words('city-university-food.counter.get-a-rice-bowl'),5.235,-3.786,'bowl')
+  r.counter(words('city-university-food.counter.get-a-strawberry-dessert'),-11.361,-3.785,'snack')
+  r.counter(words('city-university-food.counter.get-a-coffee'),-13.862,-3.785,'coffee')
   const canopy=(x:number,y:number,z:number,w:number,h:number,caption:string,style:string)=>{
     m.box(x,y,z,w+.069,h+.074,.381,brass,STEEL)
     m.box(x,y,z+.031,w-.084,h-.062,.404,green)

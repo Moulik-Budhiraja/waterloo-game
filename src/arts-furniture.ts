@@ -1,5 +1,8 @@
+import {boards} from './things/sit-anywhere/bench.ts'
+import {edited} from './things/traversal-markup/bridge.ts'
 import * as T from 'three'
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {fixtureInstances} from './fixture-surfaces.ts'
+import {loadCold} from './things/level-of-detail/cold.ts'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {PAINT,STEEL,WOOD,PLASTER} from './mesh.ts'
 import {local,type Pt} from './geo.ts'
@@ -152,7 +155,16 @@ export class ArtsFurniture{
     // of a backrest for the pack, and back from a table edge for the hands.
     if(model!=='Table')for(const k of places){
       const [a,c]=local(x,z,yaw,k,model==='Backed'?.165:beside?-.125:0)
-      item.seats.push(this.site.seat(a,y+X.y/Math.hypot(X.x,X.z)*k,c,yaw))
+      const seat=this.site.seat(a,y+X.y/Math.hypot(X.x,X.z)*k,c,yaw)
+      item.seats.push(seat)
+      if(!beside)boards.set(seat,()=>{
+        const hip=this.surface(item.id,k,model==='Backed'?.165:0)
+        // Only the front of the full-height walking proxy is empty above
+        // the timber. The rear rail, sides and every other piece remain solid.
+        const terminal=model==='Backed'?item.barriers.find(({a,b})=>
+          [a,b].every(([u,v])=>(u-x)*Math.sin(yaw)+(v-z)*Math.cos(yaw)>d/2-.001)):undefined
+        if(hip)return {hip,terminal,timber:true,lip:d/2-(model==='Backed'?.165:0)}
+      })
     }
     this.items.push(item)
   }
@@ -183,6 +195,7 @@ export class ArtsFurniture{
     for(const b of f.barriers)b.top=f.present?top:-Infinity
     f.seats.forEach((s,i)=>{s.y=sit?f.y+(f.matrix.elements[1]/Math.hypot(f.matrix.elements[0],f.matrix.elements[2]))*places[i]:-1e4})
     this.dirty=true
+    edited(f)
     return true
   }
   // A loose copy in the same place for knocks or breakage. Each mesh carries
@@ -207,7 +220,7 @@ export class ArtsFurniture{
     return copy
   }
   async load(url='/assets/'+asset){
-    const {scene}=await new GLTFLoader().loadAsync(url)
+    const {scene}=await loadCold(url)
     this.adopt(scene)
     return scene
   }
@@ -225,7 +238,7 @@ export class ArtsFurniture{
   private pool(name:string,geometry:T.BufferGeometry){
     this.parts.set(name,geometry)
     const most=Math.max(1,this.items.filter(f=>name.startsWith(f.model+'Timber')||name.startsWith(f.model+'Frame'+f.finish)).length)
-    const mesh=new T.InstancedMesh(geometry,this.material,name==='Pads'?this.items.length*4:most)
+    const mesh=fixtureInstances(geometry,this.material,name==='Pads'?this.items.length*4:most)
     mesh.name='Arts '+name;mesh.count=0;mesh.visible=false
     mesh.castShadow=name!=='Pads';mesh.receiveShadow=true
     this.pools.set(name,{mesh,count:0});this.group.add(mesh)
@@ -233,7 +246,10 @@ export class ArtsFurniture{
   private put(name:string,matrix:T.Matrix4,colour?:T.Color){
     const pool=this.pools.get(name)!
     pool.mesh.setMatrixAt(pool.count,matrix)
-    if(colour)pool.mesh.setColorAt(pool.count,colour)
+    if(colour){
+      pool.mesh.setColorAt(pool.count,colour)
+      pool.mesh.instanceColor!.needsUpdate=true
+    }
     pool.count++
   }
   update(x:number,z:number){
@@ -252,7 +268,6 @@ export class ArtsFurniture{
       mesh.count=count;mesh.visible=count>0
       if(!count)continue
       mesh.instanceMatrix.needsUpdate=true
-      if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
       mesh.computeBoundingSphere()
     }
   }

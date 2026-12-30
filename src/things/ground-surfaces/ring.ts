@@ -1,11 +1,11 @@
-import {Grid,bounds,distSq,inRing,type Pt,type Ring} from '../../geo.ts'
+import {Grid,bounds,distSq,inRing,type Pt,type Ring,type Rect} from '../../geo.ts'
 import type {Campus} from '../../data.ts'
 import type {Ground} from '../../height.ts'
 import type {V} from '../../mesh.ts'
-import {curbSections} from '../../streets.ts'
-import {plazaCurbs,stationFrontage} from '../../ring-station.ts'
+import {curbSections,streetCurbs} from '../../streets.ts'
 
-export type Part={ring:Ring,code:number,id:string}
+
+export type Part={ring:Ring,code:number,id:string,holes?:Ring[],rank?:number}
 type Edge=[Pt,Pt]
 type Section={a:V[],b:V[],part:Part}
 const horizontal=([x,,z]:V):Pt=>[x,z]
@@ -21,29 +21,108 @@ function stroke(p:Ring,r:number){
  })
  return [...side(r),...side(-r).reverse()]
 }
+// Survey polygons can span hundreds of metres. Keep each coverage box
+// once, with broad buckets for candidate IDs. A point still sees exactly
+// the original small cells, in survey order.
+class Coverage<T> implements Grid<T>{
+ readonly size:number
+ private blocks:Grid<number>
+ private boxes:number[]=[]
+ readonly values:T[]=[]
+ private last=NaN
+ private list?:T[]
+ constructor(size:number,block:number){
+  this.size=size
+  this.blocks=new Grid(size*block)
+ }
+ key(x:number,z:number){return Math.floor(x/this.size)*16384+Math.floor(z/this.size)}
+ add(value:T,x:number,z:number,pad=0){this.addBox(value,[x,z,x,z],pad)}
+ addBox(value:T,rect:Rect,pad=0){
+  const [x,z,u,v]=rect,s=this.size
+  this.blocks.addBox(this.values.length,rect,pad)
+  this.values.push(value)
+  this.boxes.push(Math.floor((x-pad)/s),Math.floor((z-pad)/s),Math.floor((u+pad)/s),Math.floor((v+pad)/s))
+  this.last=NaN
+ }
+ at(x:number,z:number){
+  const k=this.key(x,z)
+  if(k===this.last)return this.list
+  const i=Math.floor(x/this.size),j=Math.floor(z/this.size)
+  const candidates=this.blocks.at(x,z),b=this.boxes
+  let out:T[]|undefined
+  if(candidates)for(let a=0;a<candidates.length;a++){
+   const id=candidates[a],p=4*id
+   if(i<b[p]||i>b[p+2]||j<b[p+1]||j>b[p+3])continue
+   if(out)out.push(this.values[id])
+   else out=[this.values[id]]
+  }
+  this.last=k
+  return this.list=out
+ }
+ *around(x:number,z:number,r:number){
+  const s=this.size
+  for(let i=Math.floor((x-r)/s);i<=Math.floor((x+r)/s);i++)
+   for(let j=Math.floor((z-r)/s);j<=Math.floor((z+r)/s);j++){
+    const list=this.at(i*s,j*s)
+    if(list)yield* list
+   }
+ }
+ // Preserve full ordered enumeration for inspections without retaining a
+ // second index during gameplay.
+ get cells(){
+  const g=new Grid<T>(1),b=this.boxes
+  for(let i=0;i<this.values.length;i++)g.addBox(this.values[i],[b[4*i],b[4*i+1],b[4*i+2],b[4*i+3]])
+  return g.cells
+ }
+}
+
 export class Corridor{
  runs=new Map<Ring,string>()
+ levels=new Map<string,number>()
  private generated=new Set<string>()
  owns(line:Ring){return this.runs.has(line)||this.generated.has(String(line))}
- edges=new Grid<Edge>(2)
- regions=new Grid<Part>(2)
- band=new Grid<Edge>(8)
+ regions=new Coverage<Part>(2,16)
+ private roadBand=new Coverage<Edge>(8,4)
+ private roadsOnly=true
+ private cuts?:Coverage<Edge>
+ // Loaded Atlas pages supply the edges directly. Build the two fallback
+ // indexes only when compiling terrain without a survey page.
+ get band(){
+  if(this.roadsOnly){
+   for(const line of this.runs.keys())for(let i=1;i<line.length;i++){
+    const e:Edge=[line[i-1],line[i]]
+    this.roadBand.addBox(e,bounds(e),1)
+   }
+   this.roadsOnly=false
+  }
+  return this.roadBand
+ }
+ get edges(){
+  if(this.cuts)return this.cuts
+  const cuts=new Coverage<Edge>(2,8)
+  for(const {ring} of this.regions.values)ring.forEach((a,i)=>{
+   const e:Edge=[a,ring[(i+1)%ring.length]]
+   cuts.addBox(e,bounds(e),.153)
+  })
+  return this.cuts=cuts
+ }
  links=new Map<string,Ring>()
  tiles=new Set<string>()
  constructor(data:Campus){
+  // A tile contains 32 whole band cells. Enumerating the padded tile box
+  // directly has the same order as first encountering those cells.
+  const addTiles=([x,z,u,v]:Rect,pad:number)=>{
+   for(let i=Math.floor((x-pad)/256);i<=Math.floor((u+pad)/256);i++)
+    for(let j=Math.floor((z-pad)/256);j<=Math.floor((v+pad)/256);j++)this.tiles.add(i+'_'+j)
+  }
   const roads=data.streets.filter(l=>l.name==='Ring Road'&&l.type==='road')
   for(const {p} of roads)for(let i=1;i<p.length;i++){
    const e:Edge=[p[i-1],p[i]]
-   this.band.addBox(e,bounds(e),24)
+   const rect=bounds(e)
+   this.roadBand.addBox(e,rect,24);addTiles(rect,24)
   }
-  const near=([x,z]:Pt,r=18)=>this.band.at(x,z)?.some(([a,b])=>distSq(x,z,a,b)<=r*r)
-  const add=(ring:Ring,id:string,code:number)=>{
-   this.regions.addBox({ring,id,code},bounds(ring))
-   ring.forEach((a,i)=>{
-    const e:Edge=[a,ring[(i+1)%ring.length]]
-    this.edges.addBox(e,bounds(e),.153)
-   })
-  }
+  const near=([x,z]:Pt,r=18)=>this.roadBand.at(x,z)?.some(([a,b])=>distSq(x,z,a,b)<=r*r)
+  const add=(ring:Ring,id:string,code:number)=>this.regions.addBox({ring,id,code},bounds(ring))
   for(const [i,a] of data.areas.entries()){
    if(!['paved','grass','parking'].includes(a.type)||!a.p.some(p=>near(p,24)))continue
    add(a.p,'area-'+i,material(a.surface||a.type))
@@ -57,20 +136,16 @@ export class Corridor{
   }
   for(const [i,l] of (data.streetPlan?.patches??[]).entries())if(l.p.some(p=>near(p)))add(l.p,'patch-'+i,material(l.surface))
   for(const [i,l] of roads.entries())add(l.outline??stroke(l.p,l.w/2),'road-'+i,5)
-  for(const [i,line] of (data.streetPlan?.curbs??[]).entries()){
-   if(!stationFrontage(line)&&!line.some(p=>near(p,13)))continue
-   for(const [j,part] of (plazaCurbs(line)??[line]).entries())this.runs.set(part,'curb-'+i+'-'+j)
-  }
+  streetCurbs(data.streetPlan?.curbs??[],(line,level,part)=>{
+   if(line.length<2)return
+   const id='curb-'+part
+   this.runs.set(line,id)
+   this.levels.set(id,level)
+  })
+  for(const [i,l] of data.streets.entries())if(l.cross&&!l.sky)this.links.set('crossing-'+i,l.p)
   for(const [line,id] of this.runs){
    if(line!==data.streetPlan?.curbs[Number(id.split('-')[1])])this.generated.add(String(line))
-   for(let j=1;j<line.length;j++){
-    const e:Edge=[line[j-1],line[j]]
-    this.band.addBox(e,bounds(e),1)
-   }
-  }
-  for(const k of this.band.cells.keys()){
-   const i=Math.round(k/16384),j=k-i*16384
-   this.tiles.add(Math.floor(i/32)+'_'+Math.floor(j/32))
+   for(let j=1;j<line.length;j++)addTiles(bounds([line[j-1],line[j]]),1)
   }
  }
  intersects(id:string,key:string){
@@ -103,10 +178,12 @@ export class Corridor{
    const [u,v,U,W]=bounds(line)
    if(U<x-1||W<z-1||u>x+257||v>z+257)continue
    yield
-   curbSections(g,line,1,(cx,cz,build)=>{
-    if(cx<x-10||cx>x+266||cz<z-10||cz>z+266)return
+   curbSections(g,line,this.levels.get(id)!,(cx,cz,build)=>{
+    
     let previous:V[]|undefined
     build((a,b)=>{
+     if(Math.max(a[1][0],b[1][0])<x-1||Math.min(a[1][0],b[1][0])>x+257||
+        Math.max(a[1][2],b[1][2])<z-1||Math.min(a[1][2],b[1][2])>z+257)return
      if(id==='curb-317-0'&&!profiles.length)profiles.push(a.map(([u,h,v])=>h-g.at(u,v)))
      if(!original){
       if(a!==previous)close(a)
@@ -127,7 +204,7 @@ export class Corridor{
       }
      }
     })
-   },overrides.get(id),!original)
+   },overrides.get(id),!original,[x,z])
   }
   return {spans,cuts,all,profiles}
  }

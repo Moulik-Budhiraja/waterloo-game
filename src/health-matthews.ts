@@ -1,3 +1,4 @@
+import {fixed as boardText} from './things/localized-text-system/screen.ts'
 import {half,ink,ivory,oak,pi,silver} from './furniture.ts'
 import {local} from './geo.ts'
 import {desks} from './health-furniture.ts'
@@ -142,7 +143,7 @@ function association(r:Room,q:Furnish){
   q.prop('market',116.701,-41.836,pi)
   q.block(116.701,-41.836,1.211,.593,pi,2.14)
   q.tag('AHSUM',113.552,-42.91,-half)
-  r.counter('AHSUM snack shop',...q.point(114.32,-41.993),'snack')
+  r.counter(boardText('city.counter.ahsum-snack-shop'),...q.point(114.32,-41.993),'snack')
 }
 
 // Soft charcoal perimeter, daylight on the long side and the narrow
@@ -198,7 +199,7 @@ function computers(r:Room,q:Furnish){
       m.box(-.081,.786,.061,.018,.012,.071,0x86d7d1,LIGHT)
     })
   }
-  copier(r,...q.point(121.888,-54.671),'Print a Matthews Hall map',officeYaw)
+  copier(r,...q.point(121.888,-54.671),boardText('city.counter.print-a-matthews-hall-map'),officeYaw)
 }
 
 function boardrooms(r:Room,q:Furnish){

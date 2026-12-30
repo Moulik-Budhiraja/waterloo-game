@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {Group,MeshLambertMaterial,Vector3} from 'three'
 import {local} from './geo.ts'
 import {Batch,STEEL} from './mesh.ts'
@@ -36,7 +37,7 @@ export function receiver(r:Room,x:number,z:number,a:number,u=-.128,v=.237,h=1.31
   r.m.tube([u-.035,.929,v+.099],[u+.276,1.189,v+.004],.009,.009,0x505556,6,STEEL)
   const [p,q]=r.world(...local(x,z,a,0,.558))
   let t=4
-  r.activity.interact(p,r.y,q,'Try the payphone',play=>{
+  r.activity.interact(p,r.y,q,words('eng-bell.action.try-the-payphone'),play=>{
     if(t<2.8)return
     t=0
     for(const f of [350,440])play(f,.022,.651,.184)

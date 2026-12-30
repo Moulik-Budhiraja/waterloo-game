@@ -1,0 +1,1037 @@
+{
+  "version": 1,
+  "parent": "13a2194c55eff3c99e06db1b08c6319307a395d2",
+  "parentBuild": "5c8ebeba2df98389e366901a7d3d36620962ab0ad8ccff992becc7fe7e5ef35b",
+  "revisions": {
+    "map": "d50ecf9f08decc5c77a0ddeab234850ead8b37afe7be1d9bd7eb2c1cf4390804",
+    "geometry": "81b6607c5269eb7fa4dd384ca7fc6e634c5fb1e18a81010168860d51aaff3770",
+    "ramp": "b9f35e88122996c2fb3b4f5a25f32d31d89bcb148eac511d50a82a4726862d36",
+    "shoes": "4f729db5b0b2c9fcc6c198e906765f314ad4c2a7e531f749cea7e65890e5353b",
+    "controller": "0c193fc45f9a287a606bc12ab2d01ca93aaba738b3052eb28018e0d7080d852d",
+    "collision": "469a35dafd4c389a611399d703267f2e67287df2b4219bfbb208c4556f046dd8",
+    "capture": "1ae66fe31bbcf3ef20335fb00dc5637fa87e3838f649ca6b38ea04fa77764a50"
+  },
+  "cases": {
+    "arts-up": {
+      "id": "arts-up",
+      "input": "3e8debc4a8413589c76a555bb86e7ac74f9f823769c907529fa64c75344adfd7",
+      "seed": 138,
+      "sky": "Clear",
+      "first": 0,
+      "last": 540,
+      "levels": [
+        [66,4.408333],
+        [98,4.516667],
+        [130,4.625],
+        [222,4.733333],
+        [254,4.841667],
+        [285,4.95],
+        [384,5.058333],
+        [415,5.166667],
+        [447,5.275]
+      ],
+      "events": [
+        ["supportLoss",29,"line-1174","area-889"],
+        ["supportGain",29,"line-1174","area-889"],
+        ["supportLoss",50,"area-889","floor"],
+        ["supportGain",50,"area-889","floor"],
+        ["step",98,"floor","floor"],
+        ["step",130,"floor","floor"],
+        ["supportLoss",159,"floor","survey-1858"],
+        ["supportGain",159,"floor","survey-1858"],
+        ["supportLoss",206,"survey-1858","floor"],
+        ["supportGain",206,"survey-1858","floor"],
+        ["step",222,"floor","floor"],
+        ["step",254,"floor","floor"],
+        ["step",285,"floor","floor"],
+        ["supportLoss",308,"floor","survey-1858"],
+        ["supportGain",308,"floor","survey-1858"],
+        ["supportLoss",368,"survey-1858","floor"],
+        ["supportGain",368,"survey-1858","floor"],
+        ["step",384,"floor","floor"],
+        ["step",415,"floor","floor"],
+        ["step",447,"floor","floor"],
+        ["supportLoss",475,"floor","survey-1858"],
+        ["supportGain",475,"floor","survey-1858"]
+      ],
+      "counts": {
+        "motion": 540,
+        "supportLoss": 7,
+        "supportGain": 7,
+        "step": 8
+      },
+      "edges": [
+        {
+          "boundary": 0,
+          "ordinal": 0,
+          "phase": "dispatch",
+          "op": "down",
+          "eligible": 1,
+          "accepted": 1
+        },
+        {
+          "boundary": 240,
+          "ordinal": 0,
+          "phase": "dispatch",
+          "op": "up",
+          "eligible": 481
+        }
+      ],
+      "intervals": [
+        {
+          "name": "walk-1",
+          "start": 1,
+          "end": 504,
+          "peak": 1.93
+        },
+        {
+          "name": "brake-1",
+          "start": 480,
+          "end": 504,
+          "peak": 1.93
+        }
+      ],
+      "stops": [
+        {
+          "step": 504,
+          "feet": [-5.730687,5.272855,105],
+          "speed": 0,
+          "owner": "walker",
+          "level": 0,
+          "part": "survey-1858"
+        }
+      ],
+      "plants": {
+        "loaded": 238,
+        "swing": 176,
+        "drift": 0.002389987,
+        "penetration": 0,
+        "clearance": 0.015
+      },
+      "approach": {
+        "drift": 0.05673389,
+        "penetration": 0.0063240860000000005,
+        "clearance": -0.0063240860000000005,
+        "violations": [
+          {
+            "step": 24,
+            "side": "R",
+            "pivot": null,
+            "drift": 0,
+            "min": 0.004250393
+          },
+          {
+            "step": 28,
+            "side": "L",
+            "pivot": 0,
+            "drift": 0.008982151999999998,
+            "min": 0
+          },
+          {
+            "step": 30,
+            "side": "L",
+            "pivot": 0,
+            "drift": 0.011722706000000001,
+            "min": 0
+          },
+          {
+            "step": 32,
+            "side": "L",
+            "pivot": 1,
+            "drift": 0.011774632,
+            "min": 0
+          },
+          {
+            "step": 34,
+            "side": "L",
+            "pivot": 1,
+            "drift": 0.05673389,
+            "min": 0
+          },
+          {
+            "step": 36,
+            "side": "L",
+            "pivot": 1,
+            "drift": 0.05673389,
+            "min": 0
+          },
+          {
+            "step": 38,
+            "side": "L",
+            "pivot": 1,
+            "drift": 0.05673389,
+            "min": 0
+          },
+          {
+            "step": 40,
+            "side": "L",
+            "pivot": 1,
+            "drift": 0.05673389,
+            "min": 0
+          },
+          {
+            "step": 42,
+            "side": "L",
+            "pivot": 1,
+            "drift": 0.05673389,
+            "min": 0
+          },
+          {
+            "step": 44,
+            "side": "L",
+            "pivot": 1,
+            "drift": 0.05673389,
+            "min": 0
+          },
+          {
+            "step": 46,
+            "side": "L",
+            "pivot": 1,
+            "drift": 0.05673389,
+            "min": 0
+          },
+          {
+            "step": 48,
+            "side": "L",
+            "pivot": 1,
+            "drift": 0.05673389,
+            "min": 0
+          },
+          {
+            "step": 480,
+            "side": "L",
+            "pivot": null,
+            "drift": 0,
+            "min": -0.0063240860000000005
+          }
+        ]
+      },
+      "closest": {
+        "step": 50,
+        "gap": 0,
+        "pair": ["player","floor"]
+      },
+      "maxGap": 0.000105991,
+      "terminal": "idle",
+      "supportRevision": 1,
+      "actors": "07d3b27d0abf0d8f058df398866c24a2467ca9209c3b00674612cdd12c936f86",
+      "nominalRise": 0.975,
+      "groups": [3,3,3],
+      "seconds": 4.5,
+      "actionSeconds": [4.2],
+      "clippingDepth": 0,
+      "air": 0,
+      "path": {
+        "first": null,
+        "requested": 7.720000000000034,
+        "denied": 0,
+        "progress": 7.326324,
+        "longest": 0,
+        "stallSeconds": 0,
+        "episodes": 0,
+        "closest": null,
+        "retreatStep": null,
+        "retreat": 0
+      },
+      "firstContact": {
+        "applicable": false,
+        "reason": "No blocking pair on the unobstructed Arts route"
+      },
+      "recoverySeconds": {
+        "applicable": false,
+        "reason": "No interruption"
+      },
+      "replayVerified": true,
+      "build": "b1b83035b8a1775558b6fe9956dc42c0b8c7d2c28761d8d403d929a1a5adb4c2",
+      "assets": "5cd5d7064e7a4dd4cde98f8d3cadc7d62172528ff85fb6cabfcd6f7abc174e0e",
+      "caseDigest": "dcd907dead7de101a42cbc0ad3b3cd03638bd36629e0df244f9f2f30743bd14f",
+      "config": "arts-controller-lab-v1-3e8debc4a8413589c76a555bb86e7ac74f9f823769c907529fa64c75344adfd7",
+      "initial": {
+        "case": "arts-up",
+        "config": "arts-controller-lab-v1-3e8debc4a8413589c76a555bb86e7ac74f9f823769c907529fa64c75344adfd7",
+        "seed": 138,
+        "sky": "Clear",
+        "feet": [-13.25,4.294641494750977,105],
+        "profile": "arts-controller-lab-v1",
+        "asset": "arts-steps.glb",
+        "actors": "isolated"
+      },
+      "start": [-13.25,4.294641494750977,105]
+    },
+    "arts-down": {
+      "id": "arts-down",
+      "input": "3e8debc4a8413589c76a555bb86e7ac74f9f823769c907529fa64c75344adfd7",
+      "seed": 138,
+      "sky": "Clear",
+      "first": 0,
+      "last": 540,
+      "levels": [
+        [37,5.275],
+        [69,5.166667],
+        [101,5.058333],
+        [132,4.95],
+        [231,4.841667],
+        [262,4.733333],
+        [294,4.625],
+        [386,4.516667],
+        [418,4.408333]
+      ],
+      "events": [
+        ["supportLoss",41,"survey-1858","floor"],
+        ["supportGain",41,"survey-1858","floor"],
+        ["step",69,"floor","floor"],
+        ["step",101,"floor","floor"],
+        ["step",132,"floor","floor"],
+        ["supportLoss",148,"floor","survey-1858"],
+        ["supportGain",148,"floor","survey-1858"],
+        ["supportLoss",208,"survey-1858","floor"],
+        ["supportGain",208,"survey-1858","floor"],
+        ["step",231,"floor","floor"],
+        ["step",262,"floor","floor"],
+        ["step",294,"floor","floor"],
+        ["supportLoss",310,"floor","survey-1858"],
+        ["supportGain",310,"floor","survey-1858"],
+        ["supportLoss",357,"survey-1858","floor"],
+        ["supportGain",357,"survey-1858","floor"],
+        ["step",386,"floor","floor"],
+        ["step",418,"floor","floor"],
+        ["supportLoss",466,"floor","area-889"],
+        ["supportGain",466,"floor","area-889"],
+        ["supportLoss",487,"area-889","line-1174"],
+        ["supportGain",487,"area-889","line-1174"]
+      ],
+      "counts": {
+        "motion": 540,
+        "supportLoss": 7,
+        "supportGain": 7,
+        "step": 8
+      },
+      "edges": [
+        {
+          "boundary": 0,
+          "ordinal": 0,
+          "phase": "dispatch",
+          "op": "down",
+          "eligible": 1,
+          "accepted": 1
+        },
+        {
+          "boundary": 240,
+          "ordinal": 0,
+          "phase": "dispatch",
+          "op": "up",
+          "eligible": 481
+        }
+      ],
+      "intervals": [
+        {
+          "name": "walk-1",
+          "start": 1,
+          "end": 504,
+          "peak": 1.93
+        },
+        {
+          "name": "brake-1",
+          "start": 480,
+          "end": 504,
+          "peak": 1.93
+        }
+      ],
+      "stops": [
+        {
+          "step": 504,
+          "feet": [-13.169334,4.296884,105],
+          "speed": 0,
+          "owner": "walker",
+          "level": 0,
+          "part": "line-1174"
+        }
+      ],
+      "plants": {
+        "loaded": 232,
+        "swing": 180,
+        "drift": 0.002586878,
+        "penetration": 0.0004923330000000001,
+        "clearance": 0.015
+      },
+      "approach": {
+        "drift": 0.008130100999999999,
+        "penetration": 0.015245449000000001,
+        "clearance": 0.011256379,
+        "violations": [
+          {
+            "step": 34,
+            "side": "L",
+            "pivot": 1,
+            "drift": 0.008130100999999999,
+            "min": -0.008976661
+          },
+          {
+            "step": 36,
+            "side": "L",
+            "pivot": 1,
+            "drift": 0.008130100999999999,
+            "min": -0.008976661
+          },
+          {
+            "step": 466,
+            "side": "L",
+            "pivot": 1,
+            "drift": 0.000105212,
+            "min": -0.015245449000000001
+          },
+          {
+            "step": 470,
+            "side": "R",
+            "pivot": null,
+            "drift": 0,
+            "min": 0.012044107
+          },
+          {
+            "step": 480,
+            "side": "L",
+            "pivot": null,
+            "drift": 0,
+            "min": 0.011256379
+          }
+        ]
+      },
+      "closest": {
+        "step": 37,
+        "gap": 0,
+        "pair": ["player","survey-1858"]
+      },
+      "maxGap": 0.000062906,
+      "terminal": "idle",
+      "supportRevision": 1,
+      "actors": "bde98d81cf105eb41e4cc339579b4b35ed2c775fa067d211193e5444116794b2",
+      "nominalRise": 0.975,
+      "groups": [3,3,3],
+      "seconds": 4.5,
+      "actionSeconds": [4.2],
+      "clippingDepth": 0,
+      "air": 0,
+      "path": {
+        "first": null,
+        "requested": 7.720000000000034,
+        "denied": 0,
+        "progress": 7.32635,
+        "longest": 0,
+        "stallSeconds": 0,
+        "episodes": 0,
+        "closest": null,
+        "retreatStep": null,
+        "retreat": 0
+      },
+      "firstContact": {
+        "applicable": false,
+        "reason": "No blocking pair on the unobstructed Arts route"
+      },
+      "recoverySeconds": {
+        "applicable": false,
+        "reason": "No interruption"
+      },
+      "replayVerified": true,
+      "build": "b1b83035b8a1775558b6fe9956dc42c0b8c7d2c28761d8d403d929a1a5adb4c2",
+      "assets": "5cd5d7064e7a4dd4cde98f8d3cadc7d62172528ff85fb6cabfcd6f7abc174e0e",
+      "caseDigest": "083d54a60e2ad8930c424b92514add59fc1ad00894a0594d0bcb0d0d44fc208f",
+      "config": "arts-controller-lab-v1-3e8debc4a8413589c76a555bb86e7ac74f9f823769c907529fa64c75344adfd7",
+      "initial": {
+        "case": "arts-down",
+        "config": "arts-controller-lab-v1-3e8debc4a8413589c76a555bb86e7ac74f9f823769c907529fa64c75344adfd7",
+        "seed": 138,
+        "sky": "Clear",
+        "feet": [-5.65,5.271564772378135,105],
+        "profile": "arts-controller-lab-v1",
+        "asset": "arts-steps.glb",
+        "actors": "isolated"
+      },
+      "start": [-5.65,5.271564772378135,105]
+    },
+    "arts-clear": {
+      "id": "arts-clear",
+      "input": "157855f7a56b76e3ad430b2973587dc44e406f543aefac817cb085b2d0e270c5",
+      "seed": 138,
+      "sky": "Clear",
+      "first": 0,
+      "last": 600,
+      "levels": [
+        [66,4.408333],
+        [161,4.516667],
+        [196,4.625],
+        [288,4.733333],
+        [320,4.841667],
+        [351,4.95],
+        [450,5.058333],
+        [481,5.166667],
+        [513,5.275]
+      ],
+      "events": [
+        ["supportLoss",29,"line-1174","area-889"],
+        ["supportGain",29,"line-1174","area-889"],
+        ["supportLoss",50,"area-889","floor"],
+        ["supportGain",50,"area-889","floor"],
+        ["step",161,"floor","floor"],
+        ["step",196,"floor","floor"],
+        ["supportLoss",225,"floor","survey-1858"],
+        ["supportGain",225,"floor","survey-1858"],
+        ["supportLoss",272,"survey-1858","floor"],
+        ["supportGain",272,"survey-1858","floor"],
+        ["step",288,"floor","floor"],
+        ["step",320,"floor","floor"],
+        ["step",351,"floor","floor"],
+        ["supportLoss",374,"floor","survey-1858"],
+        ["supportGain",374,"floor","survey-1858"],
+        ["supportLoss",434,"survey-1858","floor"],
+        ["supportGain",434,"survey-1858","floor"],
+        ["step",450,"floor","floor"],
+        ["step",481,"floor","floor"],
+        ["step",513,"floor","floor"],
+        ["supportLoss",541,"floor","survey-1858"],
+        ["supportGain",541,"floor","survey-1858"]
+      ],
+      "counts": {
+        "motion": 600,
+        "supportLoss": 7,
+        "supportGain": 7,
+        "step": 8
+      },
+      "edges": [
+        {
+          "boundary": 0,
+          "ordinal": 0,
+          "phase": "dispatch",
+          "op": "down",
+          "eligible": 1,
+          "accepted": 1
+        },
+        {
+          "boundary": 39,
+          "ordinal": 0,
+          "phase": "dispatch",
+          "op": "clear",
+          "eligible": 79
+        },
+        {
+          "boundary": 69,
+          "ordinal": 0,
+          "phase": "dispatch",
+          "op": "down",
+          "eligible": 139,
+          "accepted": 139
+        },
+        {
+          "boundary": 270,
+          "ordinal": 0,
+          "phase": "dispatch",
+          "op": "up",
+          "eligible": 541
+        }
+      ],
+      "intervals": [
+        {
+          "name": "walk-1",
+          "start": 1,
+          "end": 102,
+          "peak": 1.93
+        },
+        {
+          "name": "walk-2",
+          "start": 139,
+          "end": 564,
+          "peak": 1.93
+        },
+        {
+          "name": "brake-1",
+          "start": 78,
+          "end": 102,
+          "peak": 1.93
+        },
+        {
+          "name": "brake-2",
+          "start": 540,
+          "end": 564,
+          "peak": 1.93
+        },
+        {
+          "name": "rest",
+          "start": 102,
+          "end": 138,
+          "peak": 0
+        }
+      ],
+      "stops": [
+        {
+          "step": 102,
+          "feet": [-12.106639,4.437662,105],
+          "speed": 0,
+          "owner": "walker",
+          "level": 0,
+          "part": "floor"
+        },
+        {
+          "step": 564,
+          "feet": [-5.827177,5.274288,105],
+          "speed": 0,
+          "owner": "walker",
+          "level": 0,
+          "part": "survey-1858"
+        }
+      ],
+      "plants": {
+        "loaded": 291,
+        "swing": 189,
+        "drift": 0.002389987,
+        "penetration": 0,
+        "clearance": 0.015
+      },
+      "approach": {
+        "drift": 0.05673389,
+        "penetration": 0.015485704,
+        "clearance": -0.015485704,
+        "violations": [
+          {
+            "step": 24,
+            "side": "R",
+            "pivot": null,
+            "drift": 0,
+            "min": 0.004250393
+          },
+          {
+            "step": 28,
+            "side": "L",
+            "pivot": 0,
+            "drift": 0.008982151999999998,
+            "min": 0
+          },
+          {
+            "step": 30,
+            "side": "L",
+            "pivot": 0,
+            "drift": 0.011722706000000001,
+            "min": 0
+          },
+          {
+            "step": 32,
+            "side": "L",
+            "pivot": 1,
+            "drift": 0.011774632,
+            "min": 0
+          },
+          {
+            "step": 34,
+            "side": "L",
+            "pivot": 1,
+            "drift": 0.05673389,
+            "min": 0
+          },
+          {
+            "step": 36,
+            "side": "L",
+            "pivot": 1,
+            "drift": 0.05673389,
+            "min": 0
+          },
+          {
+            "step": 38,
+            "side": "L",
+            "pivot": 1,
+            "drift": 0.05673389,
+            "min": 0
+          },
+          {
+            "step": 40,
+            "side": "L",
+            "pivot": 1,
+            "drift": 0.05673389,
+            "min": 0
+          },
+          {
+            "step": 42,
+            "side": "L",
+            "pivot": 1,
+            "drift": 0.05673389,
+            "min": 0
+          },
+          {
+            "step": 44,
+            "side": "L",
+            "pivot": 1,
+            "drift": 0.05673389,
+            "min": 0
+          },
+          {
+            "step": 46,
+            "side": "L",
+            "pivot": 1,
+            "drift": 0.05673389,
+            "min": 0
+          },
+          {
+            "step": 48,
+            "side": "L",
+            "pivot": 1,
+            "drift": 0.05673389,
+            "min": 0
+          },
+          {
+            "step": 546,
+            "side": "L",
+            "pivot": null,
+            "drift": 0,
+            "min": -0.015485704
+          },
+          {
+            "step": 548,
+            "side": "L",
+            "pivot": null,
+            "drift": 0,
+            "min": 0.003872167
+          }
+        ]
+      },
+      "closest": {
+        "step": 50,
+        "gap": 0,
+        "pair": ["player","floor"]
+      },
+      "maxGap": 0.000105991,
+      "terminal": "idle",
+      "supportRevision": 1,
+      "actors": "07d3b27d0abf0d8f058df398866c24a2467ca9209c3b00674612cdd12c936f86",
+      "nominalRise": 0.975,
+      "groups": [3,3,3],
+      "seconds": 5,
+      "actionSeconds": [0.85,3.55],
+      "clippingDepth": 0,
+      "air": 0,
+      "path": {
+        "first": null,
+        "requested": 7.720000000000034,
+        "denied": 0,
+        "progress": 7.041199999999999,
+        "longest": 0,
+        "stallSeconds": 0,
+        "episodes": 0,
+        "closest": null,
+        "retreatStep": null,
+        "retreat": 0
+      },
+      "firstContact": {
+        "applicable": false,
+        "reason": "No blocking pair on the unobstructed Arts route"
+      },
+      "recoverySeconds": 0.008333333333333333,
+      "replayVerified": true,
+      "build": "b1b83035b8a1775558b6fe9956dc42c0b8c7d2c28761d8d403d929a1a5adb4c2",
+      "assets": "5cd5d7064e7a4dd4cde98f8d3cadc7d62172528ff85fb6cabfcd6f7abc174e0e",
+      "caseDigest": "e4eba9d6bb8ad22780fb5b8ebcfe6c22955ed09135d2557ad3ce154df8129802",
+      "config": "arts-controller-lab-v1-157855f7a56b76e3ad430b2973587dc44e406f543aefac817cb085b2d0e270c5",
+      "initial": {
+        "case": "arts-clear",
+        "config": "arts-controller-lab-v1-157855f7a56b76e3ad430b2973587dc44e406f543aefac817cb085b2d0e270c5",
+        "seed": 138,
+        "sky": "Clear",
+        "feet": [-13.25,4.294641494750977,105],
+        "profile": "arts-controller-lab-v1",
+        "asset": "arts-steps.glb",
+        "actors": "isolated"
+      },
+      "start": [-13.25,4.294641494750977,105]
+    },
+    "arts-rain": {
+      "id": "arts-rain",
+      "input": "157855f7a56b76e3ad430b2973587dc44e406f543aefac817cb085b2d0e270c5",
+      "seed": 138,
+      "sky": "Rain",
+      "first": 0,
+      "last": 600,
+      "levels": [
+        [66,4.408333],
+        [161,4.516667],
+        [196,4.625],
+        [288,4.733333],
+        [320,4.841667],
+        [351,4.95],
+        [450,5.058333],
+        [481,5.166667],
+        [513,5.275]
+      ],
+      "events": [
+        ["supportLoss",29,"line-1174","area-889"],
+        ["supportGain",29,"line-1174","area-889"],
+        ["supportLoss",50,"area-889","floor"],
+        ["supportGain",50,"area-889","floor"],
+        ["step",161,"floor","floor"],
+        ["step",196,"floor","floor"],
+        ["supportLoss",225,"floor","survey-1858"],
+        ["supportGain",225,"floor","survey-1858"],
+        ["supportLoss",272,"survey-1858","floor"],
+        ["supportGain",272,"survey-1858","floor"],
+        ["step",288,"floor","floor"],
+        ["step",320,"floor","floor"],
+        ["step",351,"floor","floor"],
+        ["supportLoss",374,"floor","survey-1858"],
+        ["supportGain",374,"floor","survey-1858"],
+        ["supportLoss",434,"survey-1858","floor"],
+        ["supportGain",434,"survey-1858","floor"],
+        ["step",450,"floor","floor"],
+        ["step",481,"floor","floor"],
+        ["step",513,"floor","floor"],
+        ["supportLoss",541,"floor","survey-1858"],
+        ["supportGain",541,"floor","survey-1858"]
+      ],
+      "counts": {
+        "motion": 600,
+        "supportLoss": 7,
+        "supportGain": 7,
+        "step": 8
+      },
+      "edges": [
+        {
+          "boundary": 0,
+          "ordinal": 0,
+          "phase": "dispatch",
+          "op": "down",
+          "eligible": 1,
+          "accepted": 1
+        },
+        {
+          "boundary": 39,
+          "ordinal": 0,
+          "phase": "dispatch",
+          "op": "clear",
+          "eligible": 79
+        },
+        {
+          "boundary": 69,
+          "ordinal": 0,
+          "phase": "dispatch",
+          "op": "down",
+          "eligible": 139,
+          "accepted": 139
+        },
+        {
+          "boundary": 270,
+          "ordinal": 0,
+          "phase": "dispatch",
+          "op": "up",
+          "eligible": 541
+        }
+      ],
+      "intervals": [
+        {
+          "name": "walk-1",
+          "start": 1,
+          "end": 102,
+          "peak": 1.93
+        },
+        {
+          "name": "walk-2",
+          "start": 139,
+          "end": 564,
+          "peak": 1.93
+        },
+        {
+          "name": "brake-1",
+          "start": 78,
+          "end": 102,
+          "peak": 1.93
+        },
+        {
+          "name": "brake-2",
+          "start": 540,
+          "end": 564,
+          "peak": 1.93
+        },
+        {
+          "name": "rest",
+          "start": 102,
+          "end": 138,
+          "peak": 0
+        }
+      ],
+      "stops": [
+        {
+          "step": 102,
+          "feet": [-12.106639,4.437662,105],
+          "speed": 0,
+          "owner": "walker",
+          "level": 0,
+          "part": "floor"
+        },
+        {
+          "step": 564,
+          "feet": [-5.827177,5.274288,105],
+          "speed": 0,
+          "owner": "walker",
+          "level": 0,
+          "part": "survey-1858"
+        }
+      ],
+      "plants": {
+        "loaded": 291,
+        "swing": 189,
+        "drift": 0.002389987,
+        "penetration": 0,
+        "clearance": 0.015
+      },
+      "approach": {
+        "drift": 0.05673389,
+        "penetration": 0.015485704,
+        "clearance": -0.015485704,
+        "violations": [
+          {
+            "step": 24,
+            "side": "R",
+            "pivot": null,
+            "drift": 0,
+            "min": 0.004250393
+          },
+          {
+            "step": 28,
+            "side": "L",
+            "pivot": 0,
+            "drift": 0.008982151999999998,
+            "min": 0
+          },
+          {
+            "step": 30,
+            "side": "L",
+            "pivot": 0,
+            "drift": 0.011722706000000001,
+            "min": 0
+          },
+          {
+            "step": 32,
+            "side": "L",
+            "pivot": 1,
+            "drift": 0.011774632,
+            "min": 0
+          },
+          {
+            "step": 34,
+            "side": "L",
+            "pivot": 1,
+            "drift": 0.05673389,
+            "min": 0
+          },
+          {
+            "step": 36,
+            "side": "L",
+            "pivot": 1,
+            "drift": 0.05673389,
+            "min": 0
+          },
+          {
+            "step": 38,
+            "side": "L",
+            "pivot": 1,
+            "drift": 0.05673389,
+            "min": 0
+          },
+          {
+            "step": 40,
+            "side": "L",
+            "pivot": 1,
+            "drift": 0.05673389,
+            "min": 0
+          },
+          {
+            "step": 42,
+            "side": "L",
+            "pivot": 1,
+            "drift": 0.05673389,
+            "min": 0
+          },
+          {
+            "step": 44,
+            "side": "L",
+            "pivot": 1,
+            "drift": 0.05673389,
+            "min": 0
+          },
+          {
+            "step": 46,
+            "side": "L",
+            "pivot": 1,
+            "drift": 0.05673389,
+            "min": 0
+          },
+          {
+            "step": 48,
+            "side": "L",
+            "pivot": 1,
+            "drift": 0.05673389,
+            "min": 0
+          },
+          {
+            "step": 546,
+            "side": "L",
+            "pivot": null,
+            "drift": 0,
+            "min": -0.015485704
+          },
+          {
+            "step": 548,
+            "side": "L",
+            "pivot": null,
+            "drift": 0,
+            "min": 0.003872167
+          }
+        ]
+      },
+      "closest": {
+        "step": 50,
+        "gap": 0,
+        "pair": ["player","floor"]
+      },
+      "maxGap": 0.000105991,
+      "terminal": "idle",
+      "supportRevision": 1,
+      "actors": "7e2c97315320ea38afb1f514d5efb85da349e7a71619fe21d44bcbf3d8a13976",
+      "nominalRise": 0.975,
+      "groups": [3,3,3],
+      "seconds": 5,
+      "actionSeconds": [0.85,3.55],
+      "clippingDepth": 0,
+      "air": 0,
+      "path": {
+        "first": null,
+        "requested": 7.720000000000034,
+        "denied": 0,
+        "progress": 7.041199999999999,
+        "longest": 0,
+        "stallSeconds": 0,
+        "episodes": 0,
+        "closest": null,
+        "retreatStep": null,
+        "retreat": 0
+      },
+      "firstContact": {
+        "applicable": false,
+        "reason": "No blocking pair on the unobstructed Arts route"
+      },
+      "recoverySeconds": 0.008333333333333333,
+      "replayVerified": true,
+      "build": "b1b83035b8a1775558b6fe9956dc42c0b8c7d2c28761d8d403d929a1a5adb4c2",
+      "assets": "5cd5d7064e7a4dd4cde98f8d3cadc7d62172528ff85fb6cabfcd6f7abc174e0e",
+      "caseDigest": "b278864cc6aec828534ec72eefb3aa6d3f4ee82aea2db266900d7432608021eb",
+      "config": "arts-controller-lab-v1-157855f7a56b76e3ad430b2973587dc44e406f543aefac817cb085b2d0e270c5",
+      "initial": {
+        "case": "arts-rain",
+        "config": "arts-controller-lab-v1-157855f7a56b76e3ad430b2973587dc44e406f543aefac817cb085b2d0e270c5",
+        "seed": 138,
+        "sky": "Rain",
+        "feet": [-13.25,4.294641494750977,105],
+        "profile": "arts-controller-lab-v1",
+        "asset": "arts-steps.glb",
+        "actors": "isolated"
+      },
+      "start": [-13.25,4.294641494750977,105]
+    }
+  },
+  "build": "b1b83035b8a1775558b6fe9956dc42c0b8c7d2c28761d8d403d929a1a5adb4c2",
+  "assets": "5cd5d7064e7a4dd4cde98f8d3cadc7d62172528ff85fb6cabfcd6f7abc174e0e",
+  "review": "Controller lab parent and candidate compared solve by solve, including shoes at every update. Ascent and rain verified on consecutive independent replays of the same inputs. Initial single-pixel failures remain separate."
+}

@@ -1,0 +1,103 @@
+{
+  "shops": 126,
+  "rooms": [
+    {
+      "id": 2100330008,
+      "level": 1,
+      "elevation": 8.23,
+      "free": 7,
+      "occupied": 1,
+      "pairs": 8
+    },
+    {
+      "id": 2100203001,
+      "level": 2,
+      "elevation": 12.303,
+      "free": 3,
+      "occupied": 1,
+      "pairs": 4
+    }
+  ],
+  "consumers": [
+    "job-hairdresser",
+    "personal-service-workers",
+    "haircuts-tattoos-and-beards"
+  ],
+  "landmarkDigest": "162231d11ccc1e7ea390eb6404f5c9dcaa590a468835526354e77ccf5782995c",
+  "cities": [
+    {
+      "name": "Waterloo",
+      "rows": 16,
+      "hosts": 14,
+      "names": [
+        "Gentlemen's Cut Barber Shop",
+        "Volum Studio",
+        "Chatters",
+        "Ashby Grove",
+        "G&T Barbershop",
+        "Bogart's",
+        "Dapper Man Barber Shop",
+        "Element Hair",
+        "First Choice Haircutters",
+        "Universal Barber and Beauty",
+        "First Choice Haircutters",
+        "Studio So Lara",
+        "Sport Clips",
+        "Waterloo Barbershop",
+        "Razor King",
+        "Wissam barber shop"
+      ]
+    },
+    {
+      "name": "Kitchener",
+      "rows": 13,
+      "hosts": 11,
+      "names": [
+        "Marlowe General",
+        "Trade Secrets",
+        "Tommy Gun's Original Barbershop",
+        "Natural Solutions",
+        "The Green Room Barbershop",
+        "Dolce Bella Beauty Boutique",
+        "kimthy hairstyling",
+        "Black & White Barbers",
+        "The Jump Off",
+        "Sport Clips",
+        "Teknik Salon and Spa",
+        "Romeo Salon Spa",
+        "Voila"
+      ]
+    }
+  ],
+  "query": "https://services1.arcgis.com/qAo1OsXi67t7XgmS/ArcGIS/rest/services/Business_Directory/FeatureServer/0/query?where=1%3D1&returnGeometry=false&outFields=ID,COMPANY_NAME,UNIT,STREET_NUMBER,STREET_NAME,PRIMARY_NAICS,SECONDARY_NAICS&f=json",
+  "directoryRows": 1898,
+  "candidates": [
+    2,
+    178,
+    194,
+    316,
+    344,
+    462,
+    530,
+    592,
+    605,
+    612,
+    736,
+    783,
+    814,
+    989,
+    1148,
+    1234,
+    1296,
+    1467,
+    1494,
+    1504,
+    1553,
+    1626,
+    1753,
+    1755,
+    1786,
+    1797
+  ],
+  "count": 26
+}

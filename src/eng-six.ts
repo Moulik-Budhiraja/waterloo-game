@@ -1,3 +1,4 @@
+import {callButtons} from './things/reach-and-press/surfaces.ts'
 import type {Room} from './room.ts'
 import {boxRing,local,type Ring} from './geo.ts'
 import {CARPET,GLASS,LIGHT,PAINT,PLASTER,STONE,STEEL,TILE,WOOD} from './mesh.ts'
@@ -48,6 +49,7 @@ function elevator(r:Room){
   const [u,v]=r.world(x-.466,c)
   r.lift={name:'Engineering 6',x:u,z:v,angle:r.yaw-half,stops:storeys(r.l),home:1}
   r.elevators.push(r.lift)
+  callButtons(r,r.lift,x,c,-half,0,.146,[.973,1.175],.08,.04)
   r.block(x+1.044,c,2.109,5.662,0,h)
   m.box(x+1.062,h*.5,c,2.102,h,5.664,concrete,STONE)
   m.frame(x,0,c,-half,()=>{

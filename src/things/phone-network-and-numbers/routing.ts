@@ -2,6 +2,7 @@ import type {Carrier,Request} from './carrier.ts'
 import {coverage,type Location} from './coverage.ts'
 import type {network} from './network.ts'
 
+export type Answer=Readonly<{session:number|null,connected:boolean}>
 type Lines=ReturnType<typeof network>
 type Endpoint={location?:Location,powered?:boolean,open?:boolean,airplane?:boolean,suspended?:boolean}
 type Event={type:'disconnected'|'restored',event:string,reason:string,target:string}
@@ -12,6 +13,28 @@ export function routing(phone:Carrier,lines:Lines,position:()=>Location){
   const expired=new Set<string>()
   const callbacks=new Map<string,{from:string,to:string}>()
   const listeners=new Set<(e:Event)=>void>()
+  // Reservations already hold the line. Publish only the answered session,
+  // using local identifiers which expose neither party nor their event keys.
+  const subscribers=new Set<(state:Answer)=>void>()
+  const changes:Answer[]=[]
+  let serial=0,dispatching=false,session:{handle:object,id:number}|undefined
+  const snapshot=():Answer=>Object.freeze({session:session?.id??null,connected:!!session})
+  function changed(){
+    changes.push(snapshot())
+    if(dispatching)return
+    dispatching=true
+    try{
+      while(changes.length){
+        const event=changes.shift()!
+        for(const fn of [...subscribers])try{fn(event)}catch{}
+      }
+    }finally{dispatching=false}
+  }
+  function listenAnswered(fn:(state:Answer)=>void){
+    if(!stopped)subscribers.add(fn)
+    try{fn(snapshot())}catch{}
+    return ()=>subscribers.delete(fn)
+  }
   let stopped=false,placed:Location|undefined
   function notify(e:Event){
     for(const fn of [...listeners])try{fn(Object.freeze(e))}catch{/* independent clients */}
@@ -38,6 +61,7 @@ export function routing(phone:Carrier,lines:Lines,position:()=>Location){
     calls.delete(h);answered.delete(h);ended.add(r.event)
     occupied.delete(r.actor);occupied.delete(r.target!)
     phone.release(h);phone.activity('call',false)
+    if(session?.handle===h){session=undefined;changed()}
     if(reason)notify({type:'disconnected',event:r.event,target:r.target!,reason})
     return true
   }
@@ -92,7 +116,9 @@ export function routing(phone:Carrier,lines:Lines,position:()=>Location){
     if(r){
       if(answered.has(h))return false
       if(!lines.open(r.target!)||endpoints.get(r.target!)?.open===false){release(h,'closed');return false}
-      answered.add(h);return true
+      answered.add(h)
+      if(r.actor==='player'){session={handle:h,id:++serial};changed()}
+      return true
     }
     const req=pending.get(h)
     if(!req||!pending.delete(h)||!phone.complete(h))return false
@@ -116,7 +142,7 @@ export function routing(phone:Carrier,lines:Lines,position:()=>Location){
     }else{expired.add(key);callbacks.delete(key);review('expired')}
     return true
   }
-  return {admit,can,complete,release,endpoint,callback,sample,
+  return {admit,can,complete,release,endpoint,callback,sample,listenAnswered,
     location(l?:Location){placed=structuredClone(l);sample()},
     registerCoverage(...args:Parameters<typeof areas.registerCoverage>){
       if(stopped||!areas.registerCoverage(...args))return false
@@ -124,5 +150,5 @@ export function routing(phone:Carrier,lines:Lines,position:()=>Location){
     },
     watch(fn:(e:Event)=>void){listeners.add(fn);return ()=>listeners.delete(fn)},
     busy:(id:string)=>occupied.has(id),
-    stop(){stopped=true;off();unwatch();listeners.clear();for(const h of [...calls.keys(),...pending.keys()])release(h)}}
+    stop(){stopped=true;off();unwatch();listeners.clear();for(const h of [...calls.keys(),...pending.keys()])release(h);subscribers.clear()}}
 }

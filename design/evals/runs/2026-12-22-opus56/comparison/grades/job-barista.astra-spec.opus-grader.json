@@ -1,0 +1,110 @@
+{
+ "case": "job-barista",
+ "stage": "spec",
+ "author": "astra",
+ "letter": "A",
+ "grader": "claude-opus-5-6 high",
+ "scores": {
+  "completeness": 3,
+  "concreteness": 4,
+  "references": 3,
+  "direction": 4,
+  "fun": 3,
+  "buildability": 3,
+  "testability": 3
+ },
+ "defects": [
+  {
+   "severity": "major",
+   "what": "The work is played from the ordinary chase camera, which collapses behind the counter: in the running game its arm is 1.18 m at the till, wand and pickup marks (3.35 m elsewhere). The spec does not notice this, rules out any camera change, and gives no close view, so the 5, 10 and 20 mm milk caps that carry the main skill are too small and too easily hidden to read.",
+   "where": "Player experience; Controls and contact; Acceptance checks setup",
+   "guide": "curator",
+   "rule": "For any hand task, stand the player at each work mark in the running game, record the camera arm and what is visible, and specify a view in which every cue the player must judge can be read."
+  },
+  {
+   "severity": "major",
+   "what": "No shift length or clock rate is given. The game's clock currently follows real time, so arrivals every 15 to 60 s of local time inside an 08:00 to 17:00 day mean hours of real play between the two rushes and the closing comment. The spec neither compresses time nor names a hook that would.",
+   "where": "Behaviour and numbers; Interfaces",
+   "guide": "curator",
+   "rule": "State how many real minutes one session of the activity lasts, how the game clock runs during it and which hook changes and restores that rate."
+  },
+  {
+   "severity": "major",
+   "what": "Without a trustworthy assignment from the unbuilt job and shift systems the production game leaves customer service alone, and only a QA fixture can start a shift. The player could not play the finished item until other items land.",
+   "where": "Interfaces",
+   "guide": "curator",
+   "rule": "When a dependency that starts the activity is missing, name a fallback by which an ordinary player can start and be paid for it now."
+  },
+  {
+   "severity": "major",
+   "what": "The craft is three hold-and-release timers with fixed bands, no milk temperature, pour, grind adjustment, cup size or lid. All three drinks use the same shot and every result is only good or wrong, so there is little to master after a few drinks.",
+   "where": "Controls and contact; Receipt, memory and close",
+   "guide": "curator",
+   "rule": "For a repeated skill, define at least one continuously controlled variable, graded results between good and bad, and what a practised player does better than a beginner."
+  },
+  {
+   "severity": "minor",
+   "what": "Arrivals are an exact 15 s metronome that jumps from one to four people a minute at 09:15 and drops at 09:30, with at most four in line. The rush switches on instead of swelling.",
+   "where": "Working space and arrivals",
+   "guide": "curator",
+   "rule": "Describe crowd arrivals as a curve with a build-up, peak and tail, and give the resulting queue length over time."
+  },
+  {
+   "severity": "minor",
+   "what": "The same 09:30 and 11:30 peaks are used every weekday. The Faculty of Health scheduling page gives Tuesday and Thursday starts at 8:30, 10:00 and 11:30, so 09:30 is wrong at this café on two days.",
+   "where": "Working space and arrivals",
+   "guide": "curator",
+   "rule": "Check times stated in the wishlist against the current official timetable and give each weekday its own values."
+  },
+  {
+   "severity": "minor",
+   "what": "A customer with a wrong drink names the fault, takes the cup and leaves. A cup cannot be handed back or remade after collection, which removes the most natural recovery from a mistake.",
+   "where": "Receipt, memory and close",
+   "guide": "curator",
+   "rule": "For each failure, say how the player can put it right after the other person notices."
+  },
+  {
+   "severity": "minor",
+   "what": "Tap, hold and recovery rules, cancel rules and event order are packed into long paragraphs with exceptions inside them. A builder has to rebuild the timeline to find when each action becomes final.",
+   "where": "Controls and contact; States and edge cases",
+   "guide": "curator",
+   "rule": "Give action timelines and state transitions as a table with one row per action."
+  },
+  {
+   "severity": "minor",
+   "what": "Only the grinder has a timing observed from a game. Pulling, steaming, pouring and calling have no timed reference, and the shopkeeper-memory reference is an article with no observed timing.",
+   "where": "References",
+   "guide": "curator",
+   "rule": "Time footage for every hand action the player performs, not only the first one."
+  },
+  {
+   "severity": "minor",
+   "what": "Coverage names one measured bar and one Uptown test record. Williams in University Shops Plaza, which already has two espresso props and can be entered, is not mentioned, and there is no list of other eligible bars.",
+   "where": "Coverage",
+   "guide": "curator",
+   "rule": "List every known instance by name and position, with its current state in the game."
+  },
+  {
+   "severity": "minor",
+   "what": "The checks depend on forced draws, injected residents, a fixture clock and a fault injector, but no function or parameter names are given for them. Two testers would build different harnesses.",
+   "where": "Acceptance checks; Interfaces",
+   "guide": "curator",
+   "rule": "Name the test functions and parameters the checks use and the milestone that delivers them."
+  },
+  {
+   "severity": "minor",
+   "what": "Single numbered checks hold up to about ten separate cases. Check 10 combines a full drink, touch, resident control, a tenant swap, a registry audit and performance, so a partial failure is hard to report.",
+   "where": "Acceptance checks",
+   "guide": "curator",
+   "rule": "Give each check one setup and one expected result, and split cases that can fail separately."
+  },
+  {
+   "severity": "minor",
+   "what": "The last milestone combines coverage in two districts, resident workers performing every step, touch controls, an audit and performance, which is more than an hour.",
+   "where": "Milestones",
+   "guide": "curator",
+   "rule": "Split a milestone that contains more than one independently demonstrable feature."
+  }
+ ],
+ "summary": "The strengths are accurate measurements of the Health café, exact boundary values, careful receipt and reload rules, and a grinder timing that matches the trailer frame for frame. The weak part is play: the camera behind the counter is unreadable for milk work, shift length and clock rate are missing, and the skill is three short hold timers. It also cannot be played outside a QA fixture until other items exist, and its rules are dense to extract."
+}

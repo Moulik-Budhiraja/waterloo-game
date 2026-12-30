@@ -53,14 +53,14 @@ import {linkBuildings,type Passage,type Portal} from './links.ts'
 import {exteriorFloor} from './approach.ts'
 import {onRow,cornerShop,westBay,eastBay,frontage} from './plaza.ts'
 import {retailEntries} from './shops-plan.ts'
-import {Grid, along, bounds, clamp, distSq, insideWorld, inRing, local, midpoint, segments, wrap, type Pt, type Ring, winding} from './geo.ts'
+import {Grid, along, bounds, clamp, distSq, insideWorld, inRing, local, midpoint, segments, wrap, type Pt, type Rect, type Ring, winding} from './geo.ts'
 import type {Block,Campus,Line} from './data.ts'
 import type {Ground} from './height.ts'
 
 export type Entrance={x:number,z:number,yaw:number,w:number,t:number,edge:number,official:boolean,rise?:number,height?:number}
 export type Edge={a:Pt,b:Pt,length:number,yaw:number,x:number,z:number,door?:Entrance,party?:boolean,common?:Pt,link?:Portal,upperLink?:Portal}
 export type Layout={b:Block,edges:Edge[],doors:Entrance[],outlets?:Portal[],origin:Pt,yaw:number,size:Pt,adjoins?:Layout,sharedFloor?:number,
-  joints?:import('./joints.ts').Joint[],shellLimits?:(edge:Edge,index:number)=>Pt}
+  footprintBox?:{ring:Ring,rect:Rect},joints?:import('./joints.ts').Joint[],shellLimits?:(edge:Edge,index:number)=>Pt}
 // Surveyed buildings can share one local origin hundreds of metres
 // from the door. Measure draw distance to their actual extents instead.
 const extents=new WeakMap<Layout,ReturnType<typeof bounds>>()
@@ -128,7 +128,9 @@ export class Plan {
     for(const b of data.blocks){
       const layout=this.layout(b)
       if(!layout)continue
-      this.blocks.addBox(layout,bounds(b.p),1)
+      const rect=bounds(b.p)
+      layout.footprintBox={ring:b.p,rect}
+      this.blocks.addBox(layout,rect,1)
       this.layouts.push(layout)
     }
     for(const line of data.streets)if(['foot','bike','service','road','aisle','steps'].includes(line.type)&&!line.sky){
@@ -237,7 +239,17 @@ export class Plan {
     }
   }
   at(x:number,z:number){
-    return this.blocks.at(x,z)?.find(l=>!l.b.lifted&&footprint(l.b,x,z))
+    const row=this.blocks.at(x,z)
+    if(row)for(let i=0;i<row.length;i++){
+      // Each wheel queries the floor several times a frame. The 25 m
+      // grid can include a whole block of shops next to the road.
+      const l=row[i],box=l.footprintBox
+      if(box&&box.ring===l.b.p){
+        const r=box.rect
+        if(x<r[0]||z<r[1]||x>r[2]||z>r[3])continue
+      }
+      if(!l.b.lifted&&footprint(l.b,x,z))return l
+    }
   }
   private planEntries(l:Layout){
     if(clinicEntries(l,this)||ecThreeEntries(l,this)||optEntries(l,this)||envEntries(l,this))return
@@ -338,7 +350,7 @@ export class Plan {
     const island=separatorFloor(this.terrain,x,z)
     if(island!==undefined)return island
     if(x>878&&z>301){
-      const y=silverFloor(x,z)
+      const y=this.terrain.surfaces?.deck(x,z)?.y??silverFloor(x,z)
       if(y!==undefined)return y
     }
     if(this.gallery){
@@ -361,8 +373,8 @@ export class Plan {
       const step=stepWalk(x,z)
       if(step!==undefined)return step
     }
-    const west=westLanding(x,z)??couttsTread(x,z)
-    if(west!==undefined)return west
+    const landing=x<0?westLanding(x,z):couttsTread(x,z)
+    if(landing!==undefined)return landing
     const site=this.at(x,z)
     if(site?.b.ref==='CPH'&&eastSection(site.b))return site.b.base+poetsRise(...earthLocal(x,z))
     if(site?.b.ref==='E2'&&eastSection(site.b))return site.b.base+vestibule(...earthLocal(x,z))
@@ -376,30 +388,30 @@ export class Plan {
       const entry=terraceApproach(this.terrace,x,z,(a,b)=>this.terrain.at(a,b))
       if(entry!==undefined)return entry
     }
-    const steps=graduateFloor(x,z)
-    if(steps!==undefined)return steps
-    const porch=envGround(x,z)
-    if(porch!==undefined)return porch
-    const terrace=mlGround(x,z)
-    if(terrace!==undefined)return terrace
-    const library=porterFloor(x,z)
-    if(library!==undefined)return library
-    const stair=stepHeight(x,z)
-    if(stair!==undefined)return stair
-    const court=redFloor(x,z,this.terrain)
-    if(court!==undefined)return court
-    const field=stadiumFloor(x,z)
-    if(field!==undefined)return field
-    const plaza=plazaFloor(x,z,this.terrain)
-    if(plaza!==undefined)return boardingFloor(x,z)??plaza
-    const platform=stationAt(x,z)
-    if(platform)return platform.station.deck(platform.u)
+    // Every axle checks the floor. Group these central campus approaches
+    // by their combined survey area and keep their original priority.
+    if(x>=-400&&x<=125&&z>=-310&&z<=300){
+      const campus=graduateFloor(x,z)??envGround(x,z)??mlGround(x,z)??
+        porterFloor(x,z)??stepHeight(x,z)??redFloor(x,z,this.terrain)
+      if(campus!==undefined)return campus
+    }
+    if(x<0){
+      const field=stadiumFloor(x,z)
+      if(field!==undefined)return field
+    }else{
+      const plaza=plazaFloor(x,z,this.terrain)
+      if(plaza!==undefined)return boardingFloor(x,z)??plaza
+      const platform=stationAt(x,z)
+      if(platform)return platform.station.deck(platform.u)
+    }
     if(this.engineering&&x>86&&x<202&&z> -408&&z< -224){
       const y=exteriorFloor(this.engineering,x,z)
       if(y!==undefined)return y
     }
-    let y=this.terrain.surfaces?.heightAt(x,z)??this.terrain.at(x,z)
-    for(const e of this.entries.at(x,z)||[]){
+    let y=this.terrain.finished(x,z)
+    const entries=this.entries.at(x,z)
+    if(entries)for(let i=0;i<entries.length;i++){
+      const e=entries[i]
       const [u,v]=local(0,0,-e.yaw,x-e.x,z-e.z)
       if(Math.abs(u)>e.w*.5+1.25||v>2.5||v<-.2)continue
       // These walks already climb to the sill in the terrain mesh.
@@ -410,6 +422,7 @@ export class Plan {
       if(room)y+=(room.b.base+(e.rise||0)-y)*clamp(1-v/2.5,0,1)*clamp(1+e.w*.5-Math.abs(u),0,1)
     }
     if(this.pollock&&x>188&&x<256&&z> -98&&z< -33)return pollockCourt(...earthLocal(x,z),y)
+    if(x>=0||z>=0)return y
     return m3Apron(x,z,y)??healthCourt(x,z,y)
   }
 }

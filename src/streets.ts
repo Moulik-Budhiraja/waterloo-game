@@ -1,3 +1,6 @@
+import {rejectCap} from './things/ledge-grab-and-mantle/caps.ts'
+import {signalHead,signalColours} from './things/night-light-rendering/surfaces.ts'
+import {headSlot} from './things/junction-control-and-signal-timing/plan.ts'
 import {clayfield,clayfieldCurbs} from './clayfield.ts'
 import {brickerEntrance} from './bricker.ts'
 import {oldPostEntrance} from './old-post-apron.ts'
@@ -23,8 +26,8 @@ import type {Ground} from './height.ts'
 import {shelterSize,universityDrain,type Paint,type Signal} from './streets-data.ts'
 import {intervals,paint,stripe,stencil,yellow,white} from './streets-paint.ts'
 import {lotFixture} from './streets-lots.ts'
-import {lotAt,replaces,tathamLot} from './tatham-lot.ts'
-import {joined,repaint,signAt,tathamDrive} from './tatham-drive.ts'
+import {kerbs as lotKerbs,flush as lotFlush,lotAt,replaces,tathamLot} from './tatham-lot.ts'
+import {kerbs as driverKerbs,flush as driveFlush,joined,repaint,signAt,tathamDrive} from './tatham-drive.ts'
 
 // Keep the phase boundaries in sync with the lens material in graphics.ts.
 // Intersecting approaches share their offset and use opposite half-cycles.
@@ -89,7 +92,7 @@ export function curb(site:Pick<CampusProps,'plan'|'add'>,line:Ring,level=1){
 }
 
 type Strip=(a:V[],b:V[],start:number,end:number,station:boolean)=>void
-export function curbSections(g:Ground,line:Ring,level:number,add:(x:number,z:number,build:(emit:Strip)=>void)=>void,force?:number,continuous=false){
+export function curbSections(g:Ground,line:Ring,level:number,add:(x:number,z:number,build:(emit:Strip)=>void)=>void,force?:number,continuous=false,tile?:Pt){
   const station=stationFrontage(line)
   let distance=0
   const loop=line.length>2&&line[0][0]===line.at(-1)![0]&&line[0][1]===line.at(-1)![1]
@@ -129,8 +132,19 @@ export function curbSections(g:Ground,line:Ring,level:number,add:(x:number,z:num
         const rise=station?stationRise(x,z):graham?clamp((Math.hypot(x+589.57,z+1122.8)-1.95)/1.12,0,1):1
         return section(x,z,lerp(a[2],b[2],f),lerp(a[3],b[3],f),force??t*level*rise)
       }
-      let prev=at(0)
-      for(let j=1;j<=n;j++){
+      // Clip the sampling range, never the original section parameter. A
+      // streamed tile has only a two-cell height halo beyond its border.
+      let lo=0,hi=1
+      if(tile)for(const k of [0,1]){
+        const delta=b[k]-a[k]
+        if(!delta){if(a[k]<tile[k]-1||a[k]>tile[k]+257)return;continue}
+        const u=(tile[k]-1-a[k])/delta,v=(tile[k]+257-a[k])/delta
+        lo=Math.max(lo,Math.min(u,v));hi=Math.min(hi,Math.max(u,v))
+      }
+      if(hi<=lo)return
+      const first=Math.floor(lo*n),last=Math.ceil(hi*n)
+      let prev=at(first)
+      for(let j=first+1;j<=last;j++){
         const q=at(j)
         emit(prev,q,start+d*(j-1)/n,start+d*j/n,station)
         prev=q
@@ -140,7 +154,7 @@ export function curbSections(g:Ground,line:Ring,level:number,add:(x:number,z:num
 }
 
 // A yellow shell, black backing plate and deep individual sun hoods.
-function head(m:Batch,x:number,y:number,z:number,phase:number){
+function head(m:Batch,x:number,y:number,z:number,phase:number,slot:number){
   m.frame(x,y,z,0,()=>{
     m.box(0,0,-.137,.379,1.141,.281,shell,0,0,.69)
     m.box(0,0,-.035,.566,1.305,.052,0x333632)
@@ -149,7 +163,7 @@ function head(m:Batch,x:number,y:number,z:number,phase:number){
       const h=(i-1)*.371,r=i===2?.151:.136
       m.tube([0,h,.047],[0,h,.081],r+.026,r+.022,black,12)
       const idx=m.kinds.length
-      const add=(dx:number,dy:number)=>m.add([dx,h+dy,.085],[0,0,1],[0x35ed8a,0xffad15,0xff2415][i],144,phase,i)
+      const add=(dx:number,dy:number)=>m.add([dx,h+dy,.085],[0,0,1],signalColours[i],144,phase,slot<0?i:i+4*(slot+1))
       add(0,0)
       for(let j=0;j<=14;j++){
         const a=pi*j/7
@@ -168,9 +182,16 @@ function head(m:Batch,x:number,y:number,z:number,phase:number){
   })
 }
 
-function trafficSignal(site:CampusProps,signal:Signal){
+function trafficSignal(site:CampusProps,signal:Signal,slot=headSlot(signal)){
   const {p:[x,z],a,span,group,offset,name}=signal
   const ground=site.plan.terrain.at(x,z),phase=offset+group*33
+  const hang=span>6.1?[span,span-3.38]:[span]
+  const heads=hang.map(d=>[-d,5.561,.178]).concat([[-.362,3.394,.018]])
+  const channel=(i:number)=>slot<0?-1:slot+i
+  for(const [i,[u,h,v]] of heads.entries()){
+    const [east,south]=local(x,z,a-pi/2,u,v+.085)
+    signalHead(site.physics,east,ground+h,south,phase,channel(i))
+  }
   site.physics.outdoor.circle(x,z,.203,ground-.34,6.91)
   site.add(x,z,m=>m.frame(x,ground,z,a-pi/2,()=>{
     m.post(0,-.268,0,.497,.286,concrete,12,.283,STONE)
@@ -179,12 +200,8 @@ function trafficSignal(site:CampusProps,signal:Signal){
     m.tube([0,6.31,0],[-span-.12,6.615,0],.102,.047,metal,8,STEEL)
     m.tube([0,5.17,0],[-span*.544,6.475,0],.067,.044,metal,7,STEEL)
     m.box(-.024,6.284,0,.317,.342,.278,steel,STEEL)
-    const hang=span>6.1?[span,span-3.38]:[span]
-    for(const d of hang){
-      m.post(-d,5.991,0,.674,.043,metal,7)
-      head(m,-d,5.561,.178,phase)
-    }
-    head(m,-.362,3.394,.018,phase)
+    for(const d of hang)m.post(-d,5.991,0,.674,.043,metal,7)
+    for(const [i,[u,h,v]] of heads.entries())head(m,u,h,v,phase,channel(i))
     for(const y of [2.911,3.876])m.tube([0,y,0],[-.385,y,0],.033,.033,metal,6)
     const w=clamp(name.length*.142,1.669,3.121)
     m.box(-.44-w/2,5.761,.141,w+.088,.466,.088,pewter,STEEL)
@@ -207,7 +224,8 @@ function shelter(site:CampusProps,glass:Batch,x:number,y:number,z:number,a:numbe
   const paint=wide?0x3d736c:metal
   const n=wide?6:label==='double'?8:label==='long'?5:3,bay=2*half/n
   for(const s of [-1,1])phy.outdoor.box(...point(s*half,0),.061,2*d+.036,yaw,y-.19,2.401)
-  phy.outdoor.box(...point(0,-d),half*2+.05,.063,yaw,y-.19,2.406)
+  rejectCap(phy.outdoor.box(...point(0,-d),half*2+.05,.063,yaw,y-.19,2.406)[0],
+    'bus shelter roof','curved panel without verified walk support')
   for(const centre of benches){
     phy.outdoor.box(...point(centre,-d+.426),2.144,.492,yaw,y-.03,.537)
     for(const u of [-.69,0,.69]){
@@ -459,6 +477,67 @@ export const laurelLines:Paint[]=[
   ]},
 ]
 
+// Keep survey replacements, cuts, tapers and flush heights identical for
+// terrain, support and the original standalone street batch.
+export function streetCurbs(lines:Ring[],add:(line:Ring,level:number,id:string)=>void,extras=true){
+  if(extras){
+    for(const [name,lines,level] of [['lot',lotKerbs,1],['lot-drop',lotFlush,0],['drive',driverKerbs,1],['drive-drop',driveFlush,0]] as const)
+      lines.forEach((line,i)=>add(line.map(p=>lotAt(...p)),level,name+'-'+i))
+    add(lakeCurb,1,'lake')
+    for(const [i,line] of [cornerDrop,roslinDrop,pommelDrop,dropped,westDrop].entries())add(line,0,'drop-'+i)
+  }
+  for(const [i,line] of lines.entries()){
+    let split=0
+    const emit=(p:Ring,level=1)=>add(p,level,i+"-"+split++)
+    const cuts=clayfieldCurbs(line)
+    if(cuts){
+      if(cuts.turn)emit([...cuts.before,cuts.first[1]],0)
+      else{
+        emit(cuts.before)
+        emit(cuts.first,0)
+      }
+      emit(cuts.middle)
+      emit(cuts.last,0)
+      emit(cuts.after)
+      continue
+    }
+    const entrance=drivewayCurb(line)??oldPostEntrance(line)??amosEntrance(line)??coleridgeLanding(line)??brickerEntrance(line)
+    if(entrance){
+      if(entrance.before.length)emit(entrance.before)
+      emit(entrance.flush,0)
+      emit(entrance.after)
+      continue
+    }
+    const east=pommelEastLanding(line)
+    if(east){emit(east.south);emit(east.flush,0);emit(east.north);continue}
+    const fountain=fountainLanding(line)
+    if(fountain){
+      if(fountain.raised)emit(fountain.raised)
+      emit(fountain.flush,0)
+      continue
+    }
+    const landing=princessLanding(line)
+    if(landing){emit(landing.raised);emit(landing.flush,0);continue}
+    const corner=universityCurb(line)??southeastCurb(line)??roslinCurb(line)??pommelCurb(line)??dietzCurb(line)
+    if(corner?.length===0)continue
+    if(corner){emit(corner);continue}
+    if(replaces(line))continue
+    const own=joined(line)
+    if(own){
+      emit(own.map(p=>lotAt(...p)));continue
+    }
+    const [u,v]=busway.uv(...line[0])
+    const plaza=plazaCurbs(line)
+    if(plaza){for(const part of plaza)emit(part)}
+    else if(Math.hypot(u-240.76,v-6.46)<.1)emit(line.slice(0,-2))
+    else if(Math.hypot(u-202.03,v-14.25)<.1)emit(line.slice(4))
+    else emit(line)
+  }
+  add([[-23.78,-9.01],[-24.2,-8.62],[-26.24,-7.82],[-26.48,-7.62],[-26.57,-7.32],
+    [-26.57,-3.55],[-26.53,-3.34],[-26.41,-3.17],[-26.18,-3.06],[-24.12,-3.06]]
+    .map(([u,v])=>busway.world(u,v)),1,"busway")
+}
+
 export function furnish(site:CampusProps,glass:Batch){
   const plan=site.plan.data.streetPlan
   if(!plan)return
@@ -501,54 +580,7 @@ export function furnish(site:CampusProps,glass:Batch){
   curb(site,dropped,0)
   curb(site,westDrop,0)
   for(const crossing of clayfield)for(const bar of crossing.bars)marking(site,bar)
-  for(const line of plan.curbs){
-    const cuts=clayfieldCurbs(line)
-    if(cuts){
-      if(cuts.turn)curb(site,[...cuts.before,cuts.first[1]],0)
-      else{
-        curb(site,cuts.before)
-        curb(site,cuts.first,0)
-      }
-      curb(site,cuts.middle)
-      curb(site,cuts.last,0)
-      curb(site,cuts.after)
-      continue
-    }
-    const entrance=drivewayCurb(line)??oldPostEntrance(line)??amosEntrance(line)??coleridgeLanding(line)??brickerEntrance(line)
-    if(entrance){
-      if(entrance.before.length)curb(site,entrance.before)
-      curb(site,entrance.flush,0)
-      curb(site,entrance.after)
-      continue
-    }
-    const east=pommelEastLanding(line)
-    if(east){curb(site,east.south);curb(site,east.flush,0);curb(site,east.north);continue}
-    const fountain=fountainLanding(line)
-    if(fountain){
-      if(fountain.raised)curb(site,fountain.raised)
-      curb(site,fountain.flush,0)
-      continue
-    }
-    const landing=princessLanding(line)
-    if(landing){curb(site,landing.raised);curb(site,landing.flush,0);continue}
-    const corner=universityCurb(line)??southeastCurb(line)??roslinCurb(line)??pommelCurb(line)??dietzCurb(line)
-    if(corner?.length===0)continue
-    if(corner){curb(site,corner);continue}
-    if(replaces(line))continue
-    const own=joined(line)
-    if(own){
-      curb(site,own.map(p=>lotAt(...p)));continue
-    }
-    const [u,v]=busway.uv(...line[0])
-    const plaza=plazaCurbs(line)
-    if(plaza){for(const part of plaza)curb(site,part)}
-    else if(Math.hypot(u-240.76,v-6.46)<.1)curb(site,line.slice(0,-2))
-    else if(Math.hypot(u-202.03,v-14.25)<.1)curb(site,line.slice(4))
-    else curb(site,line)
-  }
-  curb(site,[[-23.78,-9.01],[-24.2,-8.62],[-26.24,-7.82],[-26.48,-7.62],[-26.57,-7.32],
-    [-26.57,-3.55],[-26.53,-3.34],[-26.41,-3.17],[-26.18,-3.06],[-24.12,-3.06]]
-    .map(([u,v])=>busway.world(u,v)))
+  if(!ground.surfaces?.ring)streetCurbs(plan.curbs,(line,level)=>curb(site,line,level),false)
   for(const [x,z] of leftArrows)site.add(x,z,m=>stencil(m,ground,x,z,2.2469,'left'))
   for(const [x,z,a,kind] of plan.symbols){
     if(x===857.18&&z===-397.7&&kind==='bike')site.add(852.98,-397.58,m=>stencil(m,ground,852.98,-397.58,a,'cycleBox'))
@@ -556,7 +588,7 @@ export function furnish(site:CampusProps,glass:Batch){
   }
   for(const signal of plan.signals){
     const [x,z]=signal.p
-    trafficSignal(site,x===-1274.83&&z===-59.07?{...signal,p:[-1268.35,-55.35]}:signal)
+    trafficSignal(site,x===-1274.83&&z===-59.07?{...signal,p:[-1268.35,-55.35]}:signal,headSlot(signal))
   }
   const grid=distribution(plan)
   for(const line of grid.spans)wires(site,line)

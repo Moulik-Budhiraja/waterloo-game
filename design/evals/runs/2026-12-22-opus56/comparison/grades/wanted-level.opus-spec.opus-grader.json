@@ -1,0 +1,68 @@
+{
+ "case": "wanted-level",
+ "stage": "spec",
+ "author": "opus",
+ "letter": "B",
+ "grader": "claude-opus-5-6 high",
+ "scores": {
+  "completeness": 4,
+  "concreteness": 4,
+  "references": 4,
+  "direction": 4,
+  "fun": 4,
+  "buildability": 3,
+  "testability": 4
+ },
+ "defects": [
+  {
+   "severity": "major",
+   "what": "The main timing measurement is wrong. In the three-star video the flash starts at 250.28 s, 0.2 s after the radar tint ends at 250.08 s, and the stars go at 294.9 s. That is about 44.6 s, close to the listed 45 s. The spec reports 248.23 to 288.27 s, or 40.0 s, and infers a 5 s steady phase from the gap. The total times stay right, but the indicator would give no sign of escape for 5 s that GTA V does not have.",
+   "where": "References; The hiding clock",
+   "guide": "curator",
+   "rule": "Count frames from the native file with its own timestamps, check the start and end images again after counting, and recheck the measurement when it disagrees with the game's data."
+  },
+  {
+   "severity": "minor",
+   "what": "Level 5 is described as every free unit, but the unit table caps it at five cruisers and 25 officers while leaving two cruisers for the city. The item asks for everything available.",
+   "where": "Summary; Units",
+   "guide": "curator",
+   "rule": "Check that the summary, tables and wishlist line give the same count for every level."
+  },
+  {
+   "severity": "minor",
+   "what": "The old station pursuit keeps running beside the new system. A shove at the station does not go through CityState.incident, its officer is ignored as an observer, and its 12 s follow and 7 s search remain, so the one police encounter already in the game never raises the wanted level.",
+   "where": "Interfaces, Existing code",
+   "guide": "curator",
+   "rule": "When an existing feature already does part of the item, connect it in one milestone or say what the player sees while both exist."
+  },
+  {
+   "severity": "minor",
+   "what": "Checks for real cruisers, room sweeps, the canine handler, the tactical team and the visible drone need units that police-response must supply. The fallbacks cover a watching officer and parked cruisers only, so checks 11, 12, 14, 15 and 26 to 28 cannot run until that item exists in full.",
+   "where": "Interfaces; checks 11 to 15 and 26 to 28",
+   "guide": "curator",
+   "rule": "For every unit or model a check needs from an unbuilt dependency, name a stand-in that can run the check."
+  },
+  {
+   "severity": "minor",
+   "what": "Several milestones exceed an hour. One covers the drone with its sight rules, the canine handler and tactical units, and the last combines every ending, the travel lock, the old incident calls, all 41 lanes and performance.",
+   "where": "Milestones 5, 9 and 10",
+   "guide": "curator",
+   "rule": "Count the separate behaviours in each milestone and split any that has more than two."
+  },
+  {
+   "severity": "minor",
+   "what": "After a report, or any reload, the clock can wait up to 240 s for the first unit while fast travel, sleeping and waiting are refused. A player whose police never arrive can be locked for more than four minutes over a petty theft.",
+   "where": "States and edge cases, Responding",
+   "guide": "curator",
+   "rule": "Give the longest time each restriction can last and check that it suits the mildest case that triggers it."
+  },
+  {
+   "severity": "minor",
+   "what": "The spec runs to about 6,400 words, over the guide's 6,000 limit.",
+   "where": "Whole spec",
+   "guide": "curator",
+   "rule": "Count the words before submitting and keep the spec under 6,000."
+  }
+ ],
+ "summary": "This describes a chase a player would notice and understand: sight ranges by light and weather, recognition time, disguises that shorten range, contained buildings, roadblocks with worked geometry and a clock that waits for police to arrive. Its fixtures work in the current game exactly as written and most values have a source or a reason. The weak points are a wrong measurement of the main video, which produces an invented 5 s steady phase, some oversized milestones and heavy reliance on units from police-response."
+}

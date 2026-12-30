@@ -44,7 +44,7 @@ function flagpole(site:CampusProps){
     {design:1,x:.068,y:8.451,z:.032,w:1.917,a:-.483},
     {design:4,x:-1.051,y:7.487,z:0,w:1.617,a:-.877},
     {design:6,x:1.051,y:7.487,z:0,w:1.672,a:-.533}
-  ])
+  ],[{x:0,z:0,base:.532,h:8.037,r:.087,top:.043}])
   const mark=sjWorld(18.928,-93.732),bg=0xe0dece
   const h=fixture(site,mark,sjYaw-.437,m=>{
     m.box(0,.589,0,2.767,1.58,.537,0x57514a,STONE)

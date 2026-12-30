@@ -1,0 +1,113 @@
+// Replays the setup only. Use a new absolute sibling directory for each take.
+import assert from 'node:assert/strict'
+import {spawn} from 'node:child_process'
+import {once} from 'node:events'
+import {mkdirSync,writeFileSync} from 'node:fs'
+import {dirname,join,resolve} from 'node:path'
+import {chromium} from 'playwright-core'
+import {withViewBuild} from '../../../build.mjs'
+
+const out=resolve(process.argv[2])
+assert.equal(dirname(out),dirname(process.cwd()))
+mkdirSync(out)
+const wall=Date.UTC(2026,6,15,20)
+const pose=[505.71,386.2,0,-.18]
+const target=[503.71,2,381.2]
+const eye=[503.71,18,398.2]
+async function setup(page,url){
+  await page.addInitScript(time=>{
+    Date.now=()=>time
+    let seed=17
+    Math.random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296)
+    const watch=new MutationObserver(()=>{
+      if(window.walk&&document.body.classList.contains('ready')){walk.freeze();watch.disconnect()}
+    })
+    watch.observe(document,{subtree:true,attributes:true,attributeFilter:['class']})
+  },wall)
+  await page.route('**/conditions',r=>r.fulfill({json:{clock:wall,report:null}}))
+  await page.route('**/core.js',r=>r.fulfill({path:resolve('node_modules/three/build/three.core.js'),contentType:'text/javascript'}))
+  await page.goto(url)
+  await page.waitForFunction(()=>{
+    if(!document.querySelector('#retry').hidden)throw Error(document.querySelector('#status').textContent)
+    return window.walk&&walk.things.ready&&document.body.classList.contains('ready')&&
+      +getComputedStyle(document.querySelector('#loading')).opacity===0
+  },null,{timeout:90000})
+  await page.evaluate(async pose=>{
+    walk.controls.clear()
+    await document.fonts.ready
+    walk.clockQA.live()
+    await walk.streaming.drain()
+    if(!await walk.go(...pose))throw Error('Travel failed')
+    await walk.terrain.loadStart(pose[0],pose[1],410)
+    await walk.streaming.drain()
+    while(walk.terrain.pending.size)await Promise.all(walk.terrain.pending.values())
+    walk.phenologyQA.setDepartures(0,0)
+  },pose)
+}
+async function take(page,date,wide){
+  const instant=Date.parse('2026-'+date+'T12:00:00-04:00')
+  const {jpg,...data}=await page.evaluate(({instant,wide,target,eye})=>{
+    walk.clockQA.pin(instant,undefined)
+    walk.environmentQA.replacePins('season-check',{wind:[0,0],celsius:15,humidityPct:60,
+      sky:'Clear',precipitation:'none',rateMmH:0,cloud:0,storm:false})
+    walk.update(0,true)
+    const cam=walk.chase.camera
+    if(wide){
+      if(typeof wide==='number'){
+        cam.position.set(target[0],wide,target[2])
+        cam.rotation.set(-Math.PI/2,0,0,'YXZ')
+      }else{
+        cam.position.set(...eye)
+        cam.lookAt(...target)
+      }
+      cam.updateMatrixWorld(true)
+      walk.gfx.sky.position.copy(cam.position)
+      walk.woods.update(cam.position.x,cam.position.z,cam)
+      walk.atmosphere.view(walk.renderer,cam,true)
+    }
+    walk.render()
+    walk.render()
+    const s=walk.phenologyQA.service
+    const keys=['red-maple','columnar-red-maple','freeman-maple','armstrong-red','armstrong-freeman',
+      'autumn-blaze','bowhall','october-glory','red-sunset','soft-maple']
+    const profiles=keys.map(k=>s.plant(k))
+    const gl=walk.renderer.getContext()
+    const anchor=walk.plan.terrain.at(target[0],target[2])
+    return {jpg:gl.canvas.toDataURL('image/jpeg',.94),info:walk.info(),env:walk.environmentQA.current(),
+      snapshot:s.current(),profiles,position:cam.position.toArray(),fov:cam.fov,anchor,error:gl.getError()}
+  },{instant,wide,target,eye})
+  const name=date+(typeof wide==='number'?'-over-'+wide:wide?'-wide':'-follow')
+  writeFileSync(join(out,name+'.jpg'),Buffer.from(jpg.split(',')[1],'base64'))
+  writeFileSync(join(out,name+'.json'),JSON.stringify(data,null,2))
+  const {info,env,snapshot,profiles}=data
+  console.log(name,info.calls,info.triangles,data.position,info.y,data.anchor,data.fov,profiles[0].cover,profiles[0].flower,profiles[0].K)
+  assert(!info.blocked&&!info.wet&&!info.inside&&!data.error)
+  assert(Math.hypot(info.x-pose[0],info.z-pose[1])<.001)
+  assert.equal(env.instant,instant)
+  assert.equal(snapshot.instant,instant)
+  assert.deepEqual([env.sky,env.celsius,env.humidityPct,env.cloud,env.storm,env.precipitation,env.rateMmH,...env.wind],
+    ['Clear',15,60,0,false,'none',0,0,0])
+}
+await withViewBuild(out,async root=>{
+  const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{
+    env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
+  const exited=once(server,'exit')
+  let browser
+  try{
+    const [line]=await once(server.stdout,'data')
+    const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa'
+    browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--enable-gpu',
+      ...(process.platform==='darwin'?['--use-angle=metal']:[])]})
+    const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1,timezoneId:'America/Toronto'})
+    const errors=[]
+    page.on('pageerror',e=>errors.push(String(e)))
+    await setup(page,url)
+    for(const day of ['04-12','04-24','06-04','10-10','10-17','10-31']){
+      for(const wide of [false,true])await take(page,day,wide)
+    }
+    for(const height of [18,86,545])await take(page,'10-10',height)
+    assert.deepEqual(errors,[])
+  }finally{
+    try{await browser?.close()}finally{server.kill('SIGTERM');await exited}
+  }
+})

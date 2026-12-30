@@ -1,9 +1,12 @@
+import {coat} from './things/fog-and-mist/effects.ts'
 import type {Tree} from './data.ts'
 import * as T from 'three'
+import {instanceRows} from './instance-updates.ts'
 import {cleared} from './edge-stones.ts'
 import {Batch,BARK,clipInstances,tint} from './mesh.ts'
 import type {Graphics} from './graphics.ts'
-import {canopy,youngWidth} from './canopy.ts'
+import {plants} from './things/wind-field/foliage.ts'
+import {canopy,spread,youngWidth} from './canopy.ts'
 import {Grid,afterRow,clamp,random} from './geo.ts'
 import type {Plan} from './layout.ts'
 const tau=2*Math.PI
@@ -108,6 +111,7 @@ export function specimen(kind:number,variant:number,quality:number,hazel=false){
   const wood=trunk.geometry()
   const bough=new Uint8Array(wood.attributes.position.count)
   if(hazel&&pine)bough.fill(1,branchStart)
+  wood.setAttribute('fineWood',new T.BufferAttribute(new Uint8Array(bough.length).fill(1,branchStart),1))
   wood.setAttribute('bough',new T.BufferAttribute(bough,1))
   const leaf=leaves.geometry()
   // Each card has four rest vertices. Keep atlas UVs for the alpha edge,
@@ -145,8 +149,24 @@ const sightline=(wood:boolean)=>`
       if(open>fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))))discard;
     }
   }`
-type Stand={rows?:number[],overflow?:Stand,bark:T.InstancedMesh,crown:T.InstancedMesh,capacity:number,index:number}
-type Instance={row:number,sx:number,sz:number,x:number,z:number,y:number,h:number,variant:number,type:number,turn:number,col:T.Color,near?:Stand}
+type Stand={
+  radius:number,rows?:number[],overflow?:Stand,bark:T.InstancedMesh,crown:T.InstancedMesh,capacity:number,index:number
+  slots:Instance[],changed:boolean
+}
+type Instance=Readonly<{row:number,sx:number,sz:number,x:number,z:number,y:number,h:number,variant:number,type:number,turn:number,col:T.Color,near?:Stand}>
+function batch(bark:T.InstancedMesh,crown:T.InstancedMesh,capacity:number,radius:number):Stand{
+  // Each row describes one tree. The crown has its own wind and colour,
+  // but always uses the same transform as its trunk.
+  crown.instanceMatrix=bark.instanceMatrix
+  crown.setColorAt(0,new T.Color())
+  // Three uploads the whole buffer on creation and after context restoration.
+  for(const attr of [bark.instanceMatrix,crown.instanceColor!])attr.onUpload(()=>attr.clearUpdateRanges())
+  return {bark,crown,capacity,radius,index:0,slots:[],changed:false}
+}
+function publish(attr:T.BufferAttribute,count:number){
+  instanceRows(attr,count)
+  attr.needsUpdate=true
+}
 const mat=new T.Matrix4(),q=new T.Quaternion(),pos=new T.Vector3(),scale=new T.Vector3()
 export class Woods {
   group=new T.Group()
@@ -161,13 +181,14 @@ export class Woods {
     this.time=gfx.time
     const leaves=new T.MeshLambertMaterial({map:tex,vertexColors:true,alphaTest:.43,side:T.DoubleSide,alphaToCoverage:true})
     leaves.shadowSide=T.DoubleSide
-    leaves.onBeforeCompile=s=>{
+    const wind=plants(gfx,leaves,'tree-framework',this.layers)
+    leaves.onBeforeCompile=(s,r)=>{
       s.uniforms.age=this.time
       s.uniforms.sitter=this.sitter
       s.uniforms.breeze=gfx.air.wind
       s.uniforms.nightLeaf=gfx.air.twilight
       s.uniforms.frost=gfx.air.snowpack
-      s.vertexShader='uniform vec2 breeze;uniform float age;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+      if(!wind(s))s.vertexShader='uniform vec2 breeze;uniform float age;\n'+s.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         vec3 anchor=instanceMatrix[3].xyz;
         float t=1.7*age+anchor.x*1.4+anchor.z;
@@ -182,11 +203,12 @@ export class Woods {
         outgoingLight+=diffuseColor.rgb*vec3(.201,.255,.096)*(1.-nightLeaf*.956);
         outgoingLight=mix(outgoingLight,vec3(.549,.615,.675)*(1.-nightLeaf*.832),frost*.442);
         #include <opaque_fragment>`)
+      coat(s,r)
     }
-    const wood=gfx.material(),shade=wood.onBeforeCompile
+    // Every stem, root and branch uses bark. Leave the unrelated building
+    // finishes out of this program while keeping the same weather and light.
+    const wood=gfx.material('bark'),shade=wood.onBeforeCompile
     gfx.finishes?.track(leaves,'leaves')
-    const key=wood.customProgramCacheKey
-    wood.customProgramCacheKey=()=>'bark-'+key()
     wood.onBeforeCompile=(s,r)=>{
       shade.call(wood,s,r)
       s.uniforms.sitter=this.sitter
@@ -194,6 +216,7 @@ export class Woods {
         #include <begin_vertex>
         slim=max(bough,step(length(instanceMatrix[0].xyz),${(youngWidth+.0001).toFixed(4)}));`)
       s.fragmentShader='uniform vec4 sitter;varying float slim;\n'+s.fragmentShader.replace('#include <alphatest_fragment>',sightline(true))
+      coat(s,r,true)
     }
     const stand=(type:number,variant:number,lod:number,hazel=false)=>{
       const tree=specimen(type,variant,lod,hazel)
@@ -208,9 +231,8 @@ export class Woods {
         mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
         mesh.count=0
       }
-      crown.setColorAt(0,new T.Color())
       this.group.add(bark,crown)
-      return {bark,crown,capacity,index:0}
+      return batch(bark,crown,capacity,spread(type))
     }
     for(let lod=0;lod<3;lod++){
       const tier:Stand[]=[]
@@ -239,10 +261,15 @@ export class Woods {
         list.splice(afterRow(list,row,t=>t.row),0,item)
       }
       return ()=>{
-        list.splice(list.indexOf(item),1)
+        const at=list.indexOf(item)
+        if(at<0)return
+        list.splice(at,1)
         if(!list.length)this.grid.cells.delete(this.grid.key(x,z))
         if(near){
-          this.layers[0].splice(this.layers[0].indexOf(near),1)
+          const tier=this.layers[0],slot=tier.indexOf(near)
+          tier.splice(slot,1)
+          // Detail bindings include the batch number as well as the row.
+          for(let i=slot;i<tier.length;i++)tier[i].slots.length=0
           for(const mesh of [near.bark,near.crown]){
             mesh.removeFromParent();mesh.geometry.dispose();mesh.dispose()
           }
@@ -265,7 +292,7 @@ export class Woods {
     const forward=new T.Vector3()
     camera.getWorldDirection(forward)
     const look=Math.atan2(forward.x,forward.z), angle=Math.min(1.58,Math.atan(Math.tan(camera.fov*pi/360)*camera.aspect)+.24)
-    for(const t of this.layers)for(const a of t)a.index=0
+    for(const t of this.layers)for(const a of t){a.index=0;a.changed=false}
     for(const e of this.grid.around(x,z,450)){
       const dx=e.x-x,dz=e.z-z,d=dx*dx+dz*dz
       const bound=this.detailAt?.(e.x,e.z)
@@ -277,32 +304,44 @@ export class Woods {
         while(a.index>=a.capacity){
           if(!a.overflow){
             const copy=(mesh:T.InstancedMesh)=>{
-              const out=new T.InstancedMesh(mesh.geometry,mesh.material,a.capacity)
+              // Overflow crowns have a different instance order and need their own flow attribute.
+              const out=new T.InstancedMesh(mesh===a.crown?mesh.geometry.clone().deleteAttribute('plantWind'):mesh.geometry,mesh.material,a.capacity)
               out.frustumCulled=false;out.castShadow=out.receiveShadow=true
               this.group.add(out)
               return out
             }
-            a.overflow={bark:copy(a.bark),crown:copy(a.crown),capacity:a.capacity,index:0}
+            a.overflow=batch(copy(a.bark),copy(a.crown),a.capacity,a.radius)
             this.layers[0].push(a.overflow)
           }
           a=a.overflow
         }
       }
       if(a.index>=a.capacity)continue
+      const slot=a.index++
+      if(this.detailAt&&lod===0)(a.rows??=[])[slot]=e.row
+      // Placement and colour are fixed at insertion. Streaming a new tree
+      // at the same survey row creates a different instance.
+      if(a.slots[slot]===e)continue
+      a.slots[slot]=e
+      a.changed=true
       const factor=e.h*.1
       pos.set(e.x,e.y-.065,e.z);q.setFromAxisAngle(up,e.turn)
       scale.set(e.sx,factor,e.sz)
       mat.compose(pos,q,scale)
-      if(this.detailAt&&lod===0)(a.rows??=[])[a.index]=e.row
-      a.bark.setMatrixAt(a.index,mat)
-      a.crown.setMatrixAt(a.index,mat);a.crown.setColorAt(a.index,e.col);a.index++
+      a.bark.setMatrixAt(slot,mat)
+      a.crown.setColorAt(slot,e.col)
     }
     for(const tier of this.layers)for(const a of tier){
+      // A renderer can miss a longer view. Republish newly exposed slots
+      // even if their CPU transforms happen to be unchanged.
+      a.slots.length=a.index
       for(const mesh of [a.bark,a.crown]){
         mesh.count=a.index;mesh.visible=a.index>0
-        mesh.instanceMatrix.needsUpdate=true
       }
-      if(a.crown.instanceColor)a.crown.instanceColor.needsUpdate=true
+      if(a.changed){
+        publish(a.bark.instanceMatrix,a.index)
+        publish(a.crown.instanceColor!,a.index)
+      }
     }
   }
 }

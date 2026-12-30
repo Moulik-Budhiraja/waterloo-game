@@ -1,5 +1,5 @@
 export type Vec={x:number,y:number,z:number}
-export type Pose=Vec & {world:string,yaw?:number,pitch?:number,eye?:Vec,stance?:'seated'|'prone',sleep?:boolean,blind?:boolean,deaf?:boolean,unconscious?:boolean,camera?:boolean,mic?:boolean,horizontal?:number,vertical?:number,max?:number,revision?:number,level?:number}
+export type Pose=Vec & {world:string,yaw?:number,pitch?:number,eye?:Vec,stance?:'seated'|'prone',sleep?:boolean,blind?:boolean,deaf?:boolean,unconscious?:boolean,camera?:boolean,mic?:boolean,night?:number,horizontal?:number,vertical?:number,max?:number,revision?:number,level?:number}
 type Detail='motion'|'appearance'|'face'|'action'|'print'|'plate'
 export type Point=Vec & {role:string,detail?:Detail,value?:string,normal?:Vec,mask?:boolean,V?:number,index?:number,length?:number}
 export type Sound=Vec & {kind:string,R?:number,subtype?:string,words?:string,voice?:string}
@@ -64,7 +64,7 @@ export function resolve(o:Pose,e:Sample,scene:Scene,debug?:unknown[]):Facts{
   const yaw=r?Math.atan2(-x,-z)-(o.yaw??0):0
   const angles=!d||Math.abs(Math.atan2(Math.sin(yaw),Math.cos(yaw)))<=h*degrees&&Math.abs(Math.atan2(y,r)-(o.pitch??0))<=v*degrees
   if(!debug&&(!angles||d>Math.min(40,max)||o.blind||o.sleep||!Number.isFinite(o.yaw)))continue
-  const {layers,transmission}=ray(p),visibility=clamp(p.V??1),q=transmission?light(scene,p)*visibility*W*transmission:0
+  const {layers,transmission}=ray(p),visibility=clamp(p.V??1),q=transmission?Math.max(light(scene,p),Number.isFinite(o.night)?clamp(o.night!):0)*visibility*W*transmission:0
   const detail=p.detail??'motion',n=p.normal
   const oriented=!['face','print','plate'].includes(detail)||!!n&&Math.hypot(n.x,n.y,n.z)>0&&-(x*n.x+y*n.y+z*n.z)>=.5*d*Math.hypot(n.x,n.y,n.z)
   const limit=Math.min(max,detail==='motion'?4+36*q:detail==='appearance'?20*q:detail==='print'||detail==='plate'&&(p.index??-1)<(p.length??0)-2?5*q:10*q)

@@ -1,0 +1,215 @@
+{
+  "version": 1,
+  "item": "room-plates",
+  "model": "shoe",
+  "budget": "small",
+  "seed": 12345,
+  "reference": "stop",
+  "origin": "mount",
+  "sources": [
+    {
+      "url": "https://uwaterloo.ca/facilities/policies-guidelines/interior-signage",
+      "date": "2008-01-09",
+      "dimensions": [
+        0.24,
+        0.122,
+        0.009
+      ],
+      "basis": "Chosen DC dimensions and finish. The policy establishes placement and limits only."
+    }
+  ],
+  "inputs": [
+    {
+      "path": "../panels.py",
+      "sha256": "8672418646c9f5bc3d7ebc41fddfff9280a66bf4c12267866382b6d6a64c98a5"
+    }
+  ],
+  "variants": [
+    {
+      "id": "printed",
+      "tint": {},
+      "outputs": [
+        "printed-l0.glb",
+        "printed-l1.glb",
+        "printed-l2.glb"
+      ]
+    }
+  ],
+  "levels": [
+    {
+      "bounds": [
+        0.24,
+        0.122,
+        0.009
+      ],
+      "maxInstances": 8,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        0.24,
+        0.122,
+        0.009
+      ],
+      "maxInstances": 24,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        0.24,
+        0.122,
+        0.009
+      ],
+      "maxInstances": 96,
+      "eligible": false
+    }
+  ],
+  "parts": [
+    {
+      "id": "panel",
+      "parent": null,
+      "slots": [
+        "support"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0.12,
+      "anchor": "breakaway",
+      "status": "decorative",
+      "reason": "Bonded assembly. The fixed wall retains collision.",
+      "shapes": [],
+      "intact": "panel",
+      "replacement": null
+    }
+  ],
+  "slots": [
+    {
+      "id": "support",
+      "colour": "#45484a",
+      "roughness": 0.52
+    }
+  ],
+  "sockets": [
+    {
+      "id": "mount",
+      "part": "panel",
+      "size": [
+        0.24,
+        0.122,
+        0.001
+      ],
+      "center": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ],
+  "joints": [],
+  "clips": [],
+  "probes": [],
+  "files": {
+    "printed-l0.glb": {
+      "sha256": "ad94f7b5360c56c393e655de59191d1bebe162a05608dc71d2b9da09935ab48a",
+      "canonical": "549c283c434de13f47a37655d43a008a5cfe7d1a1e3184783e4913af2e4b26d9",
+      "bytes": 4916,
+      "textureBytes": 0,
+      "dimensions": [
+        0.23999999463558197,
+        0.12200000137090683,
+        0.008999999612569809
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 56,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "support",
+              "first": 0,
+              "count": 168
+            }
+          ]
+        }
+      },
+      "triangles": 56,
+      "colourDraws": 1
+    },
+    "printed-l1.glb": {
+      "sha256": "05d747e86132605020e37c8fb46cea1a1d0bd4ccb81c268df4dff5dbb86881d7",
+      "canonical": "f2421bff8915e5de4045186a977bc20210c94391d0f4654eba12b66c2af7eafa",
+      "bytes": 4916,
+      "textureBytes": 0,
+      "dimensions": [
+        0.23999999463558197,
+        0.12200000137090683,
+        0.008999999612569809
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 56,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "support",
+              "first": 0,
+              "count": 168
+            }
+          ]
+        }
+      },
+      "triangles": 56,
+      "colourDraws": 1
+    },
+    "printed-l2.glb": {
+      "sha256": "459aa027d6a598b8091788cf926c92aed78a9139661c3b9bc4f53fe57de10c97",
+      "canonical": "a39a9ad2485a713481f2e8b6a7cc11d387dd1edc565c368fb43bd673736ef257",
+      "bytes": 5824,
+      "textureBytes": 0,
+      "dimensions": [
+        0.23999999463558197,
+        0.12200000137090683,
+        0.008999999612569809
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 56,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "support",
+              "first": 0,
+              "count": 168
+            }
+          ]
+        }
+      },
+      "triangles": 56,
+      "colourDraws": 1
+    }
+  },
+  "peak": {
+    "printed": {
+      "triangles": 7168,
+      "colourDraws": 128,
+      "shadowDraws": 128,
+      "uniqueTextureBytes": 0,
+      "coldTextureBytes": 0
+    }
+  }
+}

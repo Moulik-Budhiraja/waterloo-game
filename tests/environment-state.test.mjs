@@ -125,7 +125,8 @@ test('fold, observer ordering, queued edits, lower pin recovery and frozen feed'
 
 import {sandbox} from '../src/things/environment-state/sandbox.ts'
 import {ground,accepts} from '../src/things/environment-state/local.ts'
-import {roofs} from '../src/things/environment-state/geometry.ts'
+import {roofs,geometry} from '../src/things/environment-state/geometry.ts'
+import {LocalGround,grid} from '../src/things/world-streaming/ground.ts'
 import {Mesh,MeshBasicMaterial,PlaneGeometry,Group,InstancedMesh,Matrix4} from 'three'
 import {Driving} from '../src/driving.ts'
 import {YardLife,yards,choreTime} from '../src/yard-life.ts'
@@ -197,29 +198,36 @@ test('cover cells handle transformed instances, partial triangle runs and evicti
   assert.equal(sample(8,8),'open')
   roof.stop()
 })
-test('shelter checks only read triangles under nearby instances and reuse unmoved covers',()=>{
-  const root=new Group(),roof=roofs(new Set([root]))
+test('shelter checks only index triangles under nearby instances and reuse unmoved covers',()=>{
+  // Replacing a component reader intentionally disables the snapshot path.
+  // Count the faces actually indexed, independent of buffer access style.
+  const root=new Group(),work={triangles:0},roof=roofs(new Set([root]),undefined,work)
   const geometry=new PlaneGeometry(2,2,9,8).rotateX(-Math.PI/2)
   const panels=new InstancedMesh(geometry,new MeshBasicMaterial({transparent:true}),3)
   const move=(n,x)=>panels.setMatrixAt(n,new Matrix4().makeTranslation(x,3,0))
   root.add(panels)
   move(0,-20);move(1,12);move(2,22)
   roof.sync()
-  const position=geometry.attributes.position,get=position.getX.bind(position)
-  let reads=0
-  position.getX=i=>{reads++;return get(i)}
+  const faces=geometry.index.count/3
   const sample=x=>roof.sample({x,y:1,z:0})
   assert.deepEqual(sample(0),{exposure:'open',clearSky:true})
-  assert.equal(reads,0)
+  assert.equal(work.triangles,0)
   assert.deepEqual(sample(-20),{exposure:'covered',clearSky:true})
-  assert(reads>0)
-  const first=reads
+  assert.equal(work.triangles,faces)
   move(2,1);panels.instanceMatrix.needsUpdate=true;roof.sync()
   assert.equal(sample(-20).exposure,'covered')
   assert.equal(sample(22).exposure,'open')
-  assert.equal(reads,first)
+  assert.equal(work.triangles,faces)
   assert.equal(sample(1).exposure,'covered')
-  assert(reads>first)
+  assert.equal(work.triangles,2*faces)
+  const position=geometry.attributes.position,get=position.getX
+  let reads=0
+  position.getX=function(i){reads++;return get.call(this,i)+8}
+  assert.equal(sample(1).exposure,'open')
+  assert(reads>0)
+  delete position.getX
+  assert.equal(sample(1).exposure,'covered')
+  assert.equal(work.triangles,2*faces)
   root.position.x+=10;roof.sync()
   assert.equal(sample(-20).exposure,'open')
   assert.equal(sample(-10).exposure,'covered')
@@ -228,6 +236,75 @@ test('shelter checks only read triangles under nearby instances and reuse unmove
   geometry.translate(0,4,0);roof.sync()
   assert.equal(sample(-10).exposure,'covered')
   roof.stop()
+})
+test('ground weather follows rooms, roofs and live tiles without tracing light or sampling elevation',()=>{
+  const root=new Group(),panel=new Mesh(new PlaneGeometry(4,4),new MeshBasicMaterial({transparent:true}))
+  panel.position.set(4,2,4);panel.rotation.x=-Math.PI/2
+  const calls=[],tiles=new Set(['0_0']),rooms=new Map()
+  let known=true
+  const ctx={rooms:{live:rooms},ground:{known:()=>known,at(){calls.push('elevation');return 0}},
+    gfx:{air:{twilight:{value:.5},illumination(){calls.push('light');return .4}},
+      lights:{maps:{get(){throw Error('unexpected lightmap read')}}}}}
+  const geo=geometry(ctx,{groups:new Set([root]),terrain:{tiles}}),p={x:4,y:0,z:4,surface:'ground/8/8'}
+  const env=createEnvironment(clock,()=>outlook(sun,null,'Rain'),undefined,geo)
+  const read=(arg=p)=>env.readGround(arg,(_s,exposure)=>exposure)
+  assert.equal(read(),'open')
+  root.add(panel);env.refresh()
+  assert.equal(read(),'covered')
+  assert.equal(read({...p,y:1.65}),'open')
+  assert.equal(read({...p,enclosure:{exposure:'inside'}}),'inside')
+  panel.position.x=8;env.refresh()
+  assert.equal(read(),'open')
+  assert.equal(read({...p,x:8}),'covered')
+  known=false
+  assert.equal(read(),'unknown')
+  known=true;tiles.clear()
+  assert.equal(read(),'unknown')
+  const r={y:0,h:3,level:2,l:{b:{id:'a'}},toRoom:point=>point,inside:()=>true}
+  rooms.set(1,{layers:[{...r,y:10},r]})
+  assert.equal(read(),'inside')
+  r.inside=()=>false
+  assert.equal(read(),'unknown')
+  assert.equal(read({...p,surface:'room/a/2/8/8'}),'inside')
+  rooms.clear()
+  env.supply(p.surface,{exposure:'covered'})
+  assert.equal(read(),'covered')
+  env.supply(p.surface);tiles.add('0_0')
+  assert.deepEqual(calls,[])
+  assert.deepEqual(geo.site(p),{exposure:'open',clearSky:true,surface:p.surface,light:.2})
+  assert.deepEqual(calls,['elevation','light'])
+  env.stop();geo.stop()
+})
+test('land that is not loaded casts no shadow until it arrives',()=>{
+  const queries=new ArrayBuffer(8+Math.ceil(1825**2/32)*8+16),view=new DataView(queries)
+  // One square, at x 800 and z 800, has its corners in the start file.
+  const corner=(800/2+912)*1825+800/2+912
+  for(const k of [corner,corner+1,corner+1825,corner+1826]){
+    const at=8+(k>>>5)*8
+    view.setUint32(at,view.getUint32(at,true)|1<<(k&31),true);view.setUint32(at+4,queries.byteLength-16,true)
+  }
+  const land=new LocalGround(queries),page=height=>{
+    const g=grid(new ArrayBuffer(133*266+512*256))
+    g.height.fill(height)
+    return g
+  }
+  land.pages.set('0_0',page(0))
+  for(const [x,z,known] of [[0,0,true],[-3.9,10,true],[-4.1,10,false],[259.9,100,true],[260,100,false],[801,801,true],[803,801,false],[9000,9000,false]]){
+    assert.equal(land.known(x,z),known,x+' '+z)
+    if(known)assert.equal(land.at(x,z),0)
+    else assert.throws(()=>land.at(x,z),/Missing height query/)
+  }
+  const ctx={city:{},ground:land,physics:{},rooms:{live:new Map()},clock:{current:()=>({})}}
+  const {shadow,site}=geometry(ctx,{groups:new Set(),terrain:{tiles:new Set(['0_0','2_0'])}}),p={x:250,y:0,z:100},low=[.96,.28,0]
+  // A teleport can publish new collision pages before the outgoing
+  // terrain tile disappears. The sky can still sample that observer.
+  assert.deepEqual(site({x:600,y:0,z:100}),{exposure:'unknown'})
+  assert.equal(shadow(p,low),false)
+  land.pages.set('1_0',page(1000))
+  assert.equal(shadow(p,low),true)
+  assert.equal(shadow(p,[-.96,.28,0]),false)
+  // A point on land that is not there is still an error.
+  assert.throws(()=>shadow({x:600,y:0,z:100},low),/Missing height query/)
 })
 test('lasting changes are atomic, validated and independent of pins and loaded layers',()=>{
   for(const [x,i] of [[-.5,-1],[-.001,-1],[0,0],[.499,0],[.5,1]])assert.equal(ground(x,x),'ground/'+i+'/'+i)

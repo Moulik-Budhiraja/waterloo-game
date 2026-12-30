@@ -1,21 +1,23 @@
+import {fixed as boardText} from './things/localized-text-system/screen.ts'
+import {type Reference as BoardField} from './things/localized-text-system/index.ts'
 import {local} from './geo.ts'
 import type {Product} from './actions.ts'
 import type {Room} from './room.ts'
 
 // Match an order to the business, not all cash registers. Counter positions
 // are derived from the till transform or the employee's serving direction.
-const orders:[RegExp,string,Product][]=[
-  [/burrito|quesada/i,'Order a burrito','meal'],
-  [/teashop|alley|machi|meet fresh|milk tea/i,'Order bubble tea','tea'],
-  [/pizza/i,'Get a slice','pizza'],
-  [/aunty|tandoori|kismet|rani|chaska|masala/i,'Pick up a samosa','snack'],
-  [/shawarm|lazeez|shawerm|kabob|Shawarma Hub/i,'Order a shawarma wrap','meal'],
-  [/harvey|burger|smashbites|bomber|molly|diner|smokehouse/i,'Order a burger','burger'],
-  [/hortons|café|coffee|williams|c&d|starbucks/i,'Order coffee','coffee'],
-  [/bakery|dessert|sweet|sweets|cafe|bingsu/i,'Order a treat','snack'],
-  [/convenience|farah|flock stop|tuck shop|supermarket/i,'Pick up a snack','snack'],
-  [/bun|saigon|subway|chungchun|smarty pants/i,'Pick up lunch','meal'],
-  [/baba|chicken|dine stination|soup|noodle|hot pot|sh(i|e)nwa|village|bb\.q|wok|braised|donkatsu|seoul|chongqing|phở|ipho|onnu|nuri|onigiri|momoya|asakusa|sowon|hakka|hotpot|mizu|poke|teriyaki|potato|home garden/i,'Order lunch','bowl']
+const orders:[RegExp,BoardField,Product][]=[
+  [/burrito|quesada/i,boardText('city.counter.order-a-burrito'),'meal'],
+  [/teashop|alley|machi|meet fresh|milk tea/i,boardText('city.counter.order-bubble-tea'),'tea'],
+  [/pizza/i,boardText('city.counter.get-a-slice'),'pizza'],
+  [/aunty|tandoori|kismet|rani|chaska|masala/i,boardText('city.counter.pick-up-a-samosa'),'snack'],
+  [/shawarm|lazeez|shawerm|kabob|Shawarma Hub/i,boardText('city.counter.order-a-shawarma-wrap'),'meal'],
+  [/harvey|burger|smashbites|bomber|molly|diner|smokehouse/i,boardText('city.counter.order-a-burger'),'burger'],
+  [/hortons|café|coffee|williams|c&d|starbucks/i,boardText('city.counter.order-coffee'),'coffee'],
+  [/bakery|dessert|sweet|sweets|cafe|bingsu/i,boardText('city.counter.order-a-treat'),'snack'],
+  [/convenience|farah|flock stop|tuck shop|supermarket/i,boardText('city.counter.pick-up-a-snack'),'snack'],
+  [/bun|saigon|subway|chungchun|smarty pants/i,boardText('city.counter.pick-up-lunch'),'meal'],
+  [/baba|chicken|dine stination|soup|noodle|hot pot|sh(i|e)nwa|village|bb\.q|wok|braised|donkatsu|seoul|chongqing|phở|ipho|onnu|nuri|onigiri|momoya|asakusa|sowon|hakka|hotpot|mizu|poke|teriyaki|potato|home garden/i,boardText('city.counter.order-lunch'),'bowl']
 ]
 export function serveHere(r:Room,name:string,x:number,z:number,angle:number,forward:number){
   const order=orders.find(([pattern])=>pattern.test(name))

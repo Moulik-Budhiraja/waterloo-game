@@ -1672,5 +1672,122 @@
     "want": "Renting or owning skis or a board lets the player carve, tuck, stop, fall and ride chairlifts and magic carpets, as in Steep and the snowboarding in SSX, with speed that builds on steeper runs, edges that bite on groomed snow and slide on ice, and falls that tumble without hurting movement afterwards.",
     "refs": [],
     "needs": []
+  },
+  {
+    "id": "office-chair-riding",
+    "title": "Spinning, rolling and racing in office chairs",
+    "kind": "mechanic",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "sit-anywhere",
+      "push-wheeled-things",
+      "office-furniture",
+      "desks-and-office-chairs-home",
+      "classroom-kit",
+      "physics-and-ragdoll",
+      "personal-records"
+    ],
+    "want": "Any chair on casters spins under the player, scoots along with their feet and can be pushed by someone else, rolling far on tile, slowly on carpet and away on its own down a ramp. It tips over on a door sill or a hard turn and spills whoever is in it. Residents join hallway races late at night, while office staff and librarians tell the player to stop.",
+    "refs": [],
+    "needs": []
+  },
+  {
+    "id": "fire-extinguisher-use",
+    "title": "Taking and spraying fire extinguishers",
+    "kind": "mechanic",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "held-item-use",
+      "placement-data",
+      "asset-pipeline",
+      "alarm-and-security-hardware",
+      "fire-ignition-and-spread",
+      "reactions-to-player",
+      "office-chair-riding"
+    ],
+    "want": "Extinguishers hang in wall cabinets and on brackets in the corridors, shops, garages and buses where real ones do, and the player can take one, spray it until it runs out and swing it when it is empty. The cloud puts out small fires, hides people in a corridor, coats whoever it hits and pushes the player backward in an office chair. Residents cough, laugh, get angry or report it depending on who they are and whether anything was burning, and the empty bracket stays until staff replace it.",
+    "refs": [],
+    "needs": []
+  },
+  {
+    "id": "trick-throws",
+    "title": "Skipping stones, paper airplanes and bottle flips",
+    "kind": "mechanic",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "throw-objects",
+      "major-lakes-and-dams",
+      "lake-and-pond-ice",
+      "wind-field",
+      "food-and-drink-items",
+      "books-media-and-paper",
+      "lecture-hall-kit",
+      "personal-records",
+      "reactions-to-player"
+    ],
+    "want": "Small throws that take skill: a flat stone skips across Silver Lake, Columbia Lake or Victoria Park Lake by its angle, speed and spin and skitters over ice in winter, a folded sheet of paper glides on the air in a lecture hall, and a part-full bottle can be flipped to land upright. Residents watch, count skips and try to beat the player, and a professor hit by a paper airplane stops the class to ask who threw it.",
+    "refs": [],
+    "needs": []
+  },
+  {
+    "id": "writing-and-notes",
+    "title": "Writing on things and leaving notes",
+    "kind": "mechanic",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "inspect-and-read",
+      "held-item-use",
+      "rain-on-glass",
+      "vehicle-paint-dirt-and-salt",
+      "footprints-and-tracks",
+      "road-maintenance",
+      "classroom-kit",
+      "save-state",
+      "resident-model",
+      "perception"
+    ],
+    "want": "The player can write or draw on whiteboards, fogged windows, dusty cars, fresh snow and wet concrete, and each mark lasts as long as it really would: until someone wipes it, the glass clears, the car is washed or the snow melts, and for good in concrete. They can also leave a paper note on a windshield, door, desk or fridge, and whoever finds it reads it, remembers it and responds to what it says. Residents leave their own, such as a roommate's note about the dishes or a neighbour's about a blocked driveway.",
+    "refs": [],
+    "needs": []
+  },
+  {
+    "id": "alarm-clocks",
+    "title": "Alarm clocks and being woken up",
+    "kind": "mechanic",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "wait-and-sleep-interface",
+      "lie-down-and-sleep",
+      "phone-shell",
+      "beds-and-bedroom-furniture",
+      "daily-routine-planner"
+    ],
+    "want": "A bedside clock or phone can be set to ring at a chosen time, which wakes the player and anyone else in earshot and can be snoozed or switched off. Residents set theirs from the day's plan, so changing a roommate's alarm makes them late for a class or shift, with everything that follows from it, and they may work out who did it.",
+    "refs": [],
+    "needs": []
+  },
+  {
+    "id": "loose-change-and-coin-flips",
+    "title": "Loose change, coin flips and rock paper scissors",
+    "kind": "mechanic",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "economy",
+      "inventory-and-ownership",
+      "sofas-and-armchairs",
+      "street-litter",
+      "vending-and-self-checkout-screens",
+      "wagering",
+      "emotes-and-gestures"
+    ],
+    "want": "Coins turn up in small amounts where people lose them: between couch cushions, in the return slot of a vending machine, under bus seats and on sidewalks. The player can flip one, or play rock paper scissors, with any resident to settle who pays, who goes first or a small bet. The result is never fixed in the player's favour, and a resident who loses may honour it, ask for best of three or walk away.",
+    "refs": [],
+    "needs": []
   }
 ]

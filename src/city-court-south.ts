@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {Batch,BOARD,BRICK,GLASS,LIGHT,PANEL,SLATS,STEEL,TILE,WOOD} from './mesh.ts'
 import {half,pi,ivory,silver} from './furniture.ts'
 import {gridLights,white,black} from './shoproom.ts'
@@ -49,8 +50,8 @@ export function novaRoom(r:Room,t:Tenant){
   hotPies(r,-2.963,-1.205)
   order(r,.057,-1.173)
   pans(m,3.194,.994,-1.17,2.927,6)
-  r.counter('Get a pepperoni slice',-2.863,-.655,'pizza')
-  r.counter('Order a panzerotti',.062,-.667,'meal')
+  r.counter(words('city-court-south.counter.get-a-pepperoni-slice'),-2.863,-.655,'pizza')
+  r.counter(words('city-court-south.counter.order-a-panzerotti'),.062,-.667,'meal')
   for(let j=0;j<9;j++){
     const y=1.062+j*.064
     m.box(4.604,y,-1.218,.472,.056,.473,cream)
@@ -69,7 +70,7 @@ export function novaRoom(r:Room,t:Tenant){
     r.block(x,-3.991,2.959,1.449,0,2.077)
   }
   beverage(r,-6.159,-.536,pi/4,2)
-  r.counter('Grab a soda',-5.814,-.069,'drink')
+  r.counter(words('city-court-south.counter.grab-a-soda'),-5.814,-.069,'drink')
   for(const s of [-1,1])for(let j=0;j<3;j++){
     const x=s*(6.522-1.84*j),z=1.36+j*1.818,a=-s*pi/4
     cafeTable(r,x,z,a,'shawarma',j===0?4:2,s===1&&j===1?1:0)
@@ -98,8 +99,8 @@ export function bingsuRoom(r:Room,t:Tenant){
   order(r,1.374,-5.516)
   printed(r,t,.037,-7.217,0,1.378,2.236)
   teaMachines(m,.049,-9.138,3.391)
-  r.counter('Get a mango bingsu',1.344,-5.15,'snack')
-  r.counter('Order a honey yuja tea',-1.462,-5.15,'tea')
+  r.counter(words('city-court-south.counter.get-a-mango-bingsu'),1.344,-5.15,'snack')
+  r.counter(words('city-court-south.counter.order-a-honey-yuja-tea'),-1.462,-5.15,'tea')
   for(const [j,col] of [0xdb8a20,0x42612e,0x492d25,0xe9493e].entries())dessert(m,-1.927+.649*j,.983,-5.597,col)
   m.box(0,1.786,-9.71,4.911,2.527,.118,0xccad8d,BOARD)
   r.label(t.sign,0,2.192,-9.639,3.12,.908,0,cream,black,'shop')
@@ -132,8 +133,8 @@ export function donkatsuRoom(r:Room,t:Tenant){
   service(r,2.346,-8.972,4.471,0,0x8e735e,silver)
   printed(r,t,.247,-4.636,0,1.572,2.15)
   order(r,2.811,-3.759)
-  r.counter('Order a pork loin katsu',2.688,-3.247,'meal')
-  r.counter('Get an udon bowl',-.811,-3.239,'bowl')
+  r.counter(words('city-court-south.counter.order-a-pork-loin-katsu'),2.688,-3.247,'meal')
+  r.counter(words('city-court-south.counter.get-an-udon-bowl'),-.811,-3.239,'bowl')
   for(let j=0;j<4;j++){
     const x=.774+j*1.238,z=-8.914
     m.box(x,1.109,z,.814,.226,.592,metal,STEEL)

@@ -1,0 +1,96 @@
+{
+ "case": "vehicle-handling-physics",
+ "stage": "spec",
+ "author": "astra",
+ "letter": "A",
+ "grader": "claude-opus-5-6 high",
+ "scores": {
+  "completeness": 3,
+  "concreteness": 4,
+  "references": 3,
+  "direction": 3,
+  "fun": 2,
+  "buildability": 3,
+  "testability": 3
+ },
+ "defects": [
+  {
+   "severity": "major",
+   "what": "The tyre and steering numbers make ordinary cars spin from normal keyboard input, and nothing helps the driver catch them. Front and rear tyres share one coefficient and one slip angle, so every row is neutral, and there is no rear grip bias, yaw damping, traction limit or cornering ABS. The stick limit is 7 degrees at 25 m/s, where the sport row only needs about 3 to reach its limit. In a simplified planar model of the written equations, full stick for 1 s at 90 km/h off throttle spins five of the six rows (only the bus holds), and full brake with 1 s of full stick at 61 km/h takes the hatch, electric crossover and sedan past 90 degrees of slide. GTA V's readable, catchable feel is the point of the item.",
+   "where": "Behaviour and numbers, Steering, tyres and brakes",
+   "guide": "curator",
+   "rule": "For any handling model, simulate full steer with throttle, with lift-off and with full brake for every row at 50 and 90 km/h, state the peak slide angle and the recovery time, and add an assist wherever a keyboard player cannot catch the car."
+  },
+  {
+   "severity": "major",
+   "what": "The player has no handbrake when this item ships. Space and E still latch a full stop, and the held handbrake waits for driving-controls-and-camera with no fallback key, so rear slides exist only in fixtures and the player cannot do a handbrake turn.",
+   "where": "States and edge cases, second paragraph",
+   "guide": "curator",
+   "rule": "When an input belongs to an item that is not built yet, name a temporary key the player can use now so that every mechanic in the spec is playable at its last milestone."
+  },
+  {
+   "severity": "major",
+   "what": "Rollovers are allowed but there is no overturned state, no way to right the car and no rule for leaving it. The exit test needs a clear landing beside an upright car, so a player on the roof can be stranded.",
+   "where": "Support and transfer (\"Allow rollovers\") and States and edge cases",
+   "guide": "curator",
+   "rule": "For every state the physics can reach, including upside down, say how the player gets out of it."
+  },
+  {
+   "severity": "major",
+   "what": "Most of the new motion cannot be seen. Wheels stay on the renderer's single averaged phase until separate hubs exist, so front wheels do not steer and no wheel moves in its arch, although the summary promises a wheel dropping into a rut. Traffic keeps its scripted motion with no lean or dive, so the leaning bus and wallowing pickup are only ever seen in a test fixture.",
+   "where": "Migration, last paragraphs, and Coverage",
+   "guide": "curator",
+   "rule": "If a behaviour only reads through motion, specify how today's renderer shows it, for the player's vehicle and for vehicles driven by residents, before the dependency arrives."
+  },
+  {
+   "severity": "minor",
+   "what": "Only one GTA V timing is recorded, a lean recovery the spec itself says is mixed with bank, perspective and steering. Launch, gear shift, yaw response, handbrake slide and landing have no observed timing.",
+   "where": "References",
+   "guide": "curator",
+   "rule": "For a feel item, time at least one clip each for launch, shift, turn-in, slide and landing."
+  },
+  {
+   "severity": "minor",
+   "what": "All six rows are marked chosen under one blanket reason, although manufacturer and road-test data for a rare sports car, an old hatchback, an electric crossover, a pickup and a bus are easy to find.",
+   "where": "Behaviour and numbers, opening paragraph and Rows",
+   "guide": "curator",
+   "rule": "Base each vehicle row on a named real vehicle with a dated data sheet or road test and mark only the differences as chosen."
+  },
+  {
+   "severity": "minor",
+   "what": "Each row is a run of about twenty unlabelled comma-separated values decoded by one long sentence. A builder can easily put a value in the wrong field.",
+   "where": "Behaviour and numbers, Rows",
+   "guide": "curator",
+   "rule": "Put any data with more than three fields per entry in a table with a named column and unit for each field."
+  },
+  {
+   "severity": "minor",
+   "what": "The 150 ms shift cut is the same for the rare sports car, the 2006 hatch and the bus, which removes one of the clearest differences a player feels.",
+   "where": "Pull and coast",
+   "guide": "curator",
+   "rule": "List every per-vehicle feel parameter, including shift time, in the row instead of sharing one constant."
+  },
+  {
+   "severity": "minor",
+   "what": "Load is baked into the pickup and bus rows. There is no empty pickup and no rule for how added cargo or passengers change mass, centre height and springs.",
+   "where": "Rows",
+   "guide": "curator",
+   "rule": "When the item names a loaded variant, define load as a change applied to any row and give the empty and loaded results."
+  },
+  {
+   "severity": "minor",
+   "what": "Eight long checks each bundle several road runs and bench tests, and some pass conditions are loose, such as a dip, a continuous arc or a nose that turns right. One failure cannot be reported on its own, and steady cornering grip, yaw response and handbrake heading are never measured.",
+   "where": "Acceptance checks",
+   "guide": "curator",
+   "rule": "Give each check one setup and one numbered result, and cover every number the player feels."
+  },
+  {
+   "severity": "minor",
+   "what": "There is no Art direction section, so nothing sets the visual reference or tolerance for tyre contact and body motion, and the repository's spec checker rejects the file.",
+   "where": "Whole spec",
+   "guide": "curator",
+   "rule": "Run the spec checker and keep every section, even when it only says how motion must look."
+  }
+ ],
+ "summary": "The equations, limits and migration notes are careful, and the straight-line figures, roll angles and game setups I tested hold up. As written, though, the cars spin under ordinary keyboard input, the player gets no handbrake or way out of a rollover, and wheel travel and traffic lean are not visible. The dense prose and bundled checks make it harder to build and to verify than it needs to be."
+}

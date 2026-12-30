@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {BOARD,BRICK,LIGHT,PANEL,PLASTER,SLATS,STEEL,TILE,WOOD,type Batch} from './mesh.ts'
 import {half,pi,ivory,ink,silver} from './furniture.ts'
 import {service,banquette,dining,water} from './foodrow.ts'
@@ -48,8 +49,8 @@ function jollof(r:Room,t:Tenant){
   pans(m,1.397,1.018,-3.611,3.312,6)
   for(const x of [-.228,3.047])m.box(x,1.278,-3.316,.042,.561,.053,silver)
   r.glass.face(1.416,1.327,-3.302,3.337,.482,0xadc1ba)
-  r.counter('Order jollof rice with chicken',-1.137,-2.988,'meal')
-  r.counter('Try fried plantain',1.814,-2.974,'snack')
+  r.counter(words('city-lester-food.counter.order-jollof-rice-with-chicken'),-1.137,-2.988,'meal')
+  r.counter(words('city-lester-food.counter.try-fried-plantain'),1.814,-2.974,'snack')
   beverage(r,-3.04,-4.273,half,2)
   // A continuous skyline under the white acoustic ceiling.
   r.label('Naija skyline',-3.509,2.171,3.165,8.579,1.337,half,white,green,'shop')
@@ -89,8 +90,8 @@ function bap(r:Room,t:Tenant){
   }
   pans(m,.776,1.014,-5.936,2.529,6)
   order(r,1.185,-2.911)
-  r.counter('Order bulgogi bap',1.232,-2.353,'bowl')
-  r.counter('Collect kimbap',-1.869,-2.392,'meal')
+  r.counter(words('city-lester-food.counter.order-bulgogi-bap'),1.232,-2.353,'bowl')
+  r.counter(words('city-lester-food.counter.collect-kimbap'),-1.869,-2.392,'meal')
   r.label(t.sign,-.586,.622,-2.508,2.061,.398,0,t.back,t.ink,'shop')
   for(let j=0;j<5;j++){
     const x=-2.631+j*.342
@@ -126,8 +127,8 @@ function chicken(r:Room,t:Tenant){
   for(let i=0;i<21;i++)m.box(-1.299+.226*i,.505,-.923,.217,.766,.047,i%3?0x9d7350:0xb17c4e,BOARD)
   m.box(.959,.871,-.891,4.728,.028,.063,0xffbf66,LIGHT)
   order(r,-.671,-1.323)
-  r.counter('Order boneless chicken',-.656,-.734,'meal')
-  r.counter('Get honey butter fries',1.813,-.747,'snack')
+  r.counter(words('city-lester-food.counter.order-boneless-chicken'),-.656,-.734,'meal')
+  r.counter(words('city-lester-food.counter.get-honey-butter-fries'),1.813,-.747,'snack')
   beverage(r,-2.863,-3.792,half,2)
   for(let j=0;j<3;j++){
     const y=1.214+j*.657
@@ -169,8 +170,8 @@ function now(r:Room,t:Tenant){
   teaMachines(m,.373,-5.82,3.114)
   printed(r,t,-.429,-5.491,0,1.727,2.479)
   order(r,1.447,-2.73)
-  r.counter('Order a Now Tea Trio',1.535,-2.188,'tea')
-  r.counter('Pick up rose oolong',-2.054,-2.196,'tea')
+  r.counter(words('city-lester-food.counter.order-a-now-tea-trio'),1.535,-2.188,'tea')
+  r.counter(words('city-lester-food.counter.pick-up-rose-oolong'),-2.054,-2.196,'tea')
   for(let i=0;i<6;i++)teaCup(m,-2.626+.196*i,.996,-2.661,[0xeba765,0xb08055,0x986354][i%3],true)
   m.box(-3.512,1.783,2.782,.226,3.578,8.948,walnut,BOARD)
   m.box(-3.328,1.773,2.111,.197,3.566,4.152,0x61564a,PLASTER)
@@ -204,7 +205,7 @@ function kabob(r:Room,t:Tenant){
   kitchen(r,t,0,-6.908,4.172,2.416)
   service(r,-.457,-3.239,3.774,0,0x633929,0xc5ad8f)
   order(r,.511,-3.236)
-  r.counter('Order a koobideh kabob',.46,-2.693,'meal')
+  r.counter(words('city-lester-food.counter.order-a-koobideh-kabob'),.46,-2.693,'meal')
   r.label(t.sign,-.475,.543,-2.822,2.963,.562,0,t.back,t.ink,'shop')
   // Stacked metal skewers alternate koobideh and tomato behind glass.
   for(let i=0;i<6;i++){
@@ -245,8 +246,8 @@ function berry(r:Room,t:Tenant){
     m.post(x,.98,-1.453,.309,.129,[0x853744,0xc09a55,0x56413e,0xe6c465][j%4],12)
     m.post(x,1.29,-1.453,.044,.129,oak,12)
   }
-  r.counter('Order an açaí bowl',-2.506,-.868,'bowl')
-  r.counter('Try strawberry matcha',1.341,-.878,'tea')
+  r.counter(words('city-lester-food.counter.order-an-ac-ai-bowl'),-2.506,-.868,'bowl')
+  r.counter(words('city-lester-food.counter.try-strawberry-matcha'),1.341,-.878,'tea')
   m.box(3.065,1.138,2.136,.514,2.207,5.168,0xb68c5e,WOOD)
   r.block(3.051,2.134,.523,5.171,0,2.275)
   for(const s of [-1,1]){
@@ -281,8 +282,8 @@ function manna(r:Room,t:Tenant){
   kitchen(r,t,-.002,-4.478,5.282,2.497)
   service(r,-.42,-1.527,5.014,0,0x693029,cream)
   order(r,1.103,-1.508)
-  r.counter('Order chicken dum biryani',1.19,-.956,'bowl')
-  r.counter('Try egg kothu',-1.923,-.961,'meal')
+  r.counter(words('city-lester-food.counter.order-chicken-dum-biryani'),1.19,-.956,'bowl')
+  r.counter(words('city-lester-food.counter.try-egg-kothu'),-1.923,-.961,'meal')
   pans(m,-1.334,1.025,-1.512,2.496,5)
   const broken=r.repair==='fire'||r.repair==='secured'
   if(!broken){
@@ -328,8 +329,8 @@ function redbox(r:Room,t:Tenant){
   kitchen(r,t,-.113,-6.695,3.916,2.519)
   service(r,-.415,-3.058,3.546,0,iron,0xede0cc)
   order(r,.69,-3.041)
-  r.counter('Order chilli chicken',.681,-2.482,'meal')
-  r.counter('Try Hakka noodles',-1.47,-2.468,'bowl')
+  r.counter(words('city-lester-food.counter.order-chilli-chicken'),.681,-2.482,'meal')
+  r.counter(words('city-lester-food.counter.try-hakka-noodles'),-1.47,-2.468,'bowl')
   m.box(-.212,2.853,-3.517,4.094,1.22,.384,crimson,SLATS)
   printed(r,t,-.296,-3.287,0,1.222,2.703)
   r.label(t.sign,-.555,.536,-2.633,2.094,.428,0,t.back,t.ink,'shop')

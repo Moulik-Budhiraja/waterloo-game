@@ -1,3 +1,4 @@
+import {tableGroup} from './things/restaurant-seating/groups.ts'
 import {inRing,local,type Pt,type Ring} from './geo.ts'
 import {BOARD,LIGHT,PANEL,PLASTER,STEEL,STONE,WOOD} from './mesh.ts'
 import {cup,half,ink,pi,silver} from './furniture.ts'
@@ -49,6 +50,7 @@ function ledges(r:Room){
     for(let k=1;k<points.length;k++){
       const [u,v]=points[k-1],[x,z]=points[k]
       const a=Math.atan2(v-z,x-u),w=Math.hypot(x-u,v-z),dx=(x+u)*.5,dz=(z+v)*.5
+      const finishArc=tableGroup(r,'arc',...east(dx,dz),ea+a,w,.501,1.0555)
       m.frame(dx,0,dz,a,()=>{
         const top=round?maple:ivory,t=round?-.221:.017
         m.box(0,1.024,t,w+.065,.063,.501,top,round?BOARD:PLASTER)
@@ -66,6 +68,7 @@ function ledges(r:Room){
         pos+=round?.671:1.25
         j++
       }
+      finishArc()
       offset+=w
     }
   }
@@ -89,6 +92,7 @@ function ledges(r:Room){
 function table(r:Room,u:number,v:number,a:number,width:number,count:number,ends=false){
   const {m}=r,w=width,d=ends?.813:count===8?1.118:.746
   const p=east(u,v),yaw=ea+a
+  const finishCourt=tableGroup(r,'court',...p,yaw,w,d,.7645)
   m.frame(u,0,v,a,()=>{
     m.box(0,.725,0,w,.056,d,0xb99774,BOARD)
     m.box(0,.757,0,w+.004,.015,d+.004,0xe8dcbb,PLASTER)
@@ -106,6 +110,7 @@ function table(r:Room,u:number,v:number,a:number,width:number,count:number,ends=
     r.prop('chair-black',...t,yaw+(s===1?pi:0)+.041*(r.rnd()-.5))
   }
   if(ends)for(const s of [-1,1])r.prop('chair-black',...local(...p,yaw,s*(w*.5+.214),0),yaw-s*half)
+  finishCourt()
 }
 export function diningRoom(r:Room){
   const {m}=r

@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import type {Room} from './room.ts'
 import {BABA,CONVENIENCE,DINE,FRESH,HERO,HOU,MOM,SLAP,WOK,YUN,type Tenant} from './shops-plan.ts'
 import {menuBoards} from './shops-menu.ts'
@@ -50,7 +51,7 @@ function slaps(r:Room,t:Tenant){
   m.box(counter,h-.204,z-1.507,cw+.411,.417,.748,white)
   m.box(counter,1.262,.191,cw,2.538,.057,0x685e53,STEEL)
   beverage(r,-1.81,.591,0,1)
-  r.counter('Order a smash burger',1.457,z+.343,'burger')
+  r.counter(words('shops-back.counter.order-a-smash-burger'),1.457,z+.343,'burger')
   const style:Style={...blond,top:pine,seat:pine,legs:black,back:'curve',dish:'burger'}
   for(let i=0;i<3;i++){
     const z=front-1.089-i*1.176
@@ -83,7 +84,7 @@ function baba(r:Room,t:Tenant){
   }
   m.box(.013,1.614,-2.603,5.869,3.029,.099,0x82796f,TILE)
   m.box(x,1.654,z-.018,cw*.818,.077,.464,red)
-  r.counter('Order grilled chicken',x+1.174,z+.605,'bowl')
+  r.counter(words('shops-back.counter.order-grilled-chicken'),x+1.174,z+.605,'bowl')
   const style:Style={...dark,top:0xd4bf9c,seat:0x28221c,legs:0x272324,back:'ladder'}
   for(let i=0;i<3;i++){
     const q=1.171+i*1.914
@@ -148,8 +149,8 @@ function riceNoodles(r:Room,t:Tenant){
     for(const x of [-1.471,1.824])m.box(x,.911,q,.039,.392,.116,graphite)
   }
   serving(r,-3.573,-2.371,0,4.487,menuBoards(t.sign,2),0x532723,0xb69b83)
-  r.counter('Order rice noodles',-2.032,-1.848,'bowl')
-  r.counter('Order braised chicken',-4.696,-1.846,'bowl')
+  r.counter(words('shops-back.counter.order-rice-noodles'),-2.032,-1.848,'bowl')
+  r.counter(words('shops-back.counter.order-braised-chicken'),-4.696,-1.846,'bowl')
 }
 function diningHall(r:Room,t:Tenant){
   const {m}=r,h=3.253
@@ -176,7 +177,7 @@ function diningHall(r:Room,t:Tenant){
     pendant(m,x,v,h,0xc39b66,.296)
   }
   serving(r,-2.65,-2.66,0,5.517,menuBoards(t.sign,3),0x6a4734,0xb79c80)
-  r.counter('Order a rice combo',-.791,-2.074,'bowl')
+  r.counter(words('shops-back.counter.order-a-rice-combo'),-.791,-2.074,'bowl')
   m.box(2.817,1.417,-3.998,5.342,2.844,.359,0x735339,WOOD)
   r.wall([.146,-3.998],[right,-3.998])
   board(r,t.sign+' wall 1',2.843,1.722,-3.773,1.996,1.078)
@@ -197,7 +198,7 @@ function wokCounter(r:Room,t:Tenant){
     const q=2.28+i*1.98
     dinerTable(r,left+1.046,q,0,{...dark,detail:'box',dish:'soup'},1.276,.72,2,i===1?3:0)
   }
-  r.counter('Order a barbecue rice box',1.794,1.062,'bowl')
+  r.counter(words('shops-back.counter.order-a-barbecue-rice-box'),1.794,1.062,'bowl')
   beverage(r,right-.553,2.12,-half)
 }
 function hou(r:Room,t:Tenant){
@@ -215,7 +216,7 @@ function hou(r:Room,t:Tenant){
   serving(r,-.967,1.117,0,3.664,menuBoards(t.sign,2),0x45281d,0x8c5e42)
   m.box(-.83,2.834,.124,4.113,.569,.206,0xaf251a)
   r.label('好记隆江猪脚饭',-.831,2.855,.261,3.846,.448,0,red,black)
-  r.counter('Order pork hock rice',.287,1.657,'bowl')
+  r.counter(words('shops-back.counter.order-pork-hock-rice'),.287,1.657,'bowl')
   r.patron('browse',-.545,2.12,pi+.103)
   r.patron('browse',-1.072,3.08,pi+.196)
   beverage(r,left+.537,4.196,half)
@@ -226,7 +227,7 @@ function rolls(r:Room,t:Tenant){
   gridLights(r,0,z,w,span,3,5,0xffedc7,1)
   serving(r,.612,1.217,-half,4.833,menuBoards(t.sign,3),0x413a30,0x918d78,true)
   for(let j=0;j<11;j++)m.box(.174,.501,-.904+j*.426,.056,.696,.366,j%3?0x624330:0x4a382d,WOOD)
-  r.counter('Order a burrito',.026,2.849,'meal')
+  r.counter(words('shops-back.counter.order-a-burrito'),.026,2.849,'meal')
   sign(r,t,-.514,1.922,-1.98,3.32,.838)
   ledge(r,left+.369,1.348,half,4.791,5,{top:walnut,seat:0x4a4f27,legs:black,back:'none',dish:'takeout'},2)
   for(let j=0;j<2;j++)dinerTable(r,left+1.07,4.634+2.062*j,0,{...dark,dish:'takeout'},1.382,.769,2,j?4:0)
@@ -240,7 +241,7 @@ function tea(r:Room,t:Tenant){
   serving(r,-.36,1.234,0,4.913,menuBoards(t.sign,3),white,0xc29c76)
   sign(r,t,-.841,.493,1.638,2.515,.388)
   for(let i=0;i<6;i++)teaCup(m,-1.733+.19*i,.983,1.297,[0xd1e48d,0xb58a5c,0xdd934a][i%3],true)
-  r.counter('Order jasmine milk tea',1.369,1.869,'tea')
+  r.counter(words('shops-back.counter.order-jasmine-milk-tea'),1.369,1.869,'tea')
   const style:Style={...blond,seat:0xd96221,legs:cream,dish:'coffee'}
   banquette(r,right-.479,5.524,4.259,-half,orange,0xd5a56c)
   for(let j=0;j<3;j++){
@@ -264,7 +265,7 @@ function buns(r:Room,t:Tenant){
     if(k===j%3)for(let i=0;i<7;i++)m.post(u+.147*Math.cos(i*.898),1.103+k*.117,q+.147*Math.sin(i*.898),.055,.061,0xf6e4c1,8,.026)
   }
   sign(r,t,2.11,2.981,-2.572,4.844,.496)
-  r.counter('Order pan-fried buns',4.221,-.84,'snack')
+  r.counter(words('shops-back.counter.order-pan-fried-buns'),4.221,-.84,'snack')
   const style:Style={...blond,top:0xc99458,back:'ladder',seat:0xa45938,dish:'takeout'}
   banquette(r,left+.496,2.644,9.38,half,red,0x923a29)
   for(let j=0;j<5;j++){
@@ -293,8 +294,8 @@ function convenience(r:Room,t:Tenant){
   r.patron('counter',.406,4.205,.183)
   sign(r,t,1.105,.53,5.449,2.143,.374)
   shelving(r,right-.358,3.699,-half,1.731,2.052,5,'toiletries')
-  r.counter('Pick up a snack',.397,5.67,'snack')
-  r.counter('Get a cold drink',-.944,-3.553,'drink')
+  r.counter(words('shops-back.counter.pick-up-a-snack'),.397,5.67,'snack')
+  r.counter(words('shops-back.counter.get-a-cold-drink'),-.944,-3.553,'drink')
   r.patron('browse',-1.996,1.211,-half)
 }
 

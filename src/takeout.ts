@@ -1,3 +1,7 @@
+import {tableGroup} from './things/restaurant-seating/groups.ts'
+import {front,moving} from './things/furniture-interactions/fronts.ts'
+import {display,table} from './things/food-and-drink-items/placements.ts'
+import {label as words} from './things/localized-text-system/city.ts'
 import type {Room} from './room.ts'
 import {lazWindow} from './plaza.ts'
 import {Batch,BOARD,CARPET,GLASS,LIGHT,PAINT,SLATS,PLASTER,STEEL,STONE,TILE,UPHOLSTERY,WOOD,tint,type V} from './mesh.ts'
@@ -36,8 +40,13 @@ export function beverage(r:Room,x:number,z:number,a:number,n=2,brand='Coca-Cola'
       m.box(u,1.082,.017,.061,1.54,.686,0x222124)
       m.box(u+.041,1.102,.282,.017,1.433,.026,0xe3faff,LIGHT)
       if(j<n){
-        m.post(u+.088,.812,.405,.494,.019,dark)
-        for(const y of [.822,1.294])m.box(u+.088,y,.365,.036,.031,.093,dark)
+        const pull=moving(r,m,()=>{
+          m.post(u+.088,.812,.405,.494,.019,dark)
+          for(const y of [.822,1.294])m.box(u+.088,y,.365,.036,.031,.093,dark)
+        })
+        const centre=m.world(u+.3815,1.093,.358)
+        const glass=moving(r,r.glass,()=>r.glass.face(...centre,.722,1.467,0xd9e9f5,0,a))
+        front(r,'cooler',centre[0],centre[2],a,.763,-1,1.059,pull,glass)
       }
     }
     const step=(w-.073)/n
@@ -49,16 +58,16 @@ export function beverage(r:Room,x:number,z:number,a:number,n=2,brand='Coca-Cola'
         if(rand()<.068)continue
         const u=(side+.5-n*.5)*step+(i-3)*.089
         const fi=(Math.floor(i/3.61)+side*2+Math.floor((4-k)/1.63))%6
-        const co=flavors[fi],y=h+.023
+        const co=flavors[fi],y=h+.023,start=m.indices.length
         m.post(u,y,.232,.152,.036,co,7,.036)
         m.post(u,y+.151,.232,.051,.036,co,7,.018)
         m.post(u,y+.19,.232,.038,.016,co,6)
         m.post(u,y+.228,.232,.023,.017,labels[fi],6)
         m.post(u,y+.065,.232,.071,.038,labels[fi],7)
         m.face(u,y+.104,.273,.043,.018,fi===2?dark:ivory)
+        display(r,start,'shelf',['bottle-1','bottle-1','bottle-1','bottle-3','bottle-2','bottle-4'][fi],u,h+.014,.232)
       }
     }
-    r.glass.face(...m.world(0,1.093,.358),w-.041,1.467,0xd9e9f5,0,a)
   })
 }
 export function spits(m:Batch,x:number,y:number,z:number,count=2){
@@ -144,6 +153,7 @@ function snackChair(m:Batch,stool=false){
   m.box(0,.695,-.213,.434,.147,.055,chocolate,WOOD)
 }
 function lazeezTable(r:Room,x:number,z:number,n:number,who:number,pitch=.729,depth=.763){
+  const finishGroup=tableGroup(r,'lazeezTable',x,z,0,n*pitch,depth,.784)
   const {m}=r,w=n*pitch,seat=depth/2+.186
   m.frame(x,0,z,0,()=>{
     for(let i=0;i<n;i++){
@@ -157,14 +167,20 @@ function lazeezTable(r:Room,x:number,z:number,n:number,who:number,pitch=.729,dep
         m.frame(u,0,v,a,()=>snackChair(m))
         if(j===who&&i===0||n>1&&j===-who&&i===n-1){
           r.patron('dining',x+u,z+v,a)
+          const start=m.indices.length
           m.box(u,.802,j*.095,.221,.054,.188,bone)
           m.box(u,.836,j*.095,.18,.021,.153,0x8e5431)
           for(let k=0;k<5;k++)m.box(u,.851,j*.095+(k-2)*.027,.162,.009,.009,k%3?0xede4ca:0xd64229,0,.08)
-        }else r.seat(x+u,z+v,a)
+          display(r,start,'table','takeout-3',u,.784,j*.042,a+pi)
+        }else{
+          r.seat(x+u,z+v,a)
+          table(r,u,.784,j*depth*.25,a+pi,pitch-.03,depth*.5-.034)
+        }
       }
     }
   })
   r.block(x,z,w+.014,2*seat+.391,0,.878,false)
+  finishGroup()
 }
 
 // The narrow end of the pass in the side-on view has two wire baskets
@@ -259,6 +275,7 @@ export function lazeez(r:Room) {
   // actually stops at a jamb, including those at the inactive leaf.
   for(const [left,right,n] of [[-5.663,lazWindow-.6,2],[lazWindow+.614,-.203,2],[.241,lazEntrance-.672,2],[lazEntrance+.684,5.416,2]]){
     const span=right-left,x=(left+right)/2
+    const finishWindow=tableGroup(r,'window',x,9.333,pi,span,.465,1.0495)
     m.box(x,1.023,9.333,span,.053,.465,chocolate,WOOD)
     for(const j of [-1,1]){
       m.box(x+j*(span/2-.181),.511,9.338,.039,1.023,.399,dark)
@@ -272,8 +289,12 @@ export function lazeez(r:Room) {
       m.frame(u,0,v,0,()=>snackChair(m,true))
       r.block(u,v,.452,.454,0,.739,false)
       if(right<0&&i===0)r.patron('dining',u,v,0,.261)
-      else r.seat(u,v,0,.261)
+      else{
+        r.seat(u,v,0,.261)
+        table(r,u,1.0495,9.333,pi,span/n-.04,.42)
+      }
     }
+    finishWindow()
   }
   // Cream return bin with a tray support in front of the sealed door.
   m.frame(lazWindow,0,9.136,pi,()=>{
@@ -348,13 +369,13 @@ export function lazeez(r:Room) {
   m.post(-1.167,1.53,z-.152,.041,.039,ink,9)
   serviceBaskets(m)
   r.prop('register',4.773,5.108,0,1.584,.827)
-  r.counter('Order a shawarma wrap',4.523,5.809,'meal')
-  r.counter('Order Chicken on the Sticks',-.638,5.81,'sticks')
-  r.counter('Order Chicken on the Rocks',.849,5.813,'rocks')
-  r.counter('Order Chicken Half and Half',2.793,5.812,'half')
+  r.counter(words('takeout.counter.order-a-shawarma-wrap'),4.523,5.809,'meal')
+  r.counter(words('takeout.counter.order-chicken-on-the-sticks'),-.638,5.81,'sticks')
+  r.counter(words('takeout.counter.order-chicken-on-the-rocks'),.849,5.813,'rocks')
+  r.counter(words('takeout.counter.order-chicken-half-and-half'),2.793,5.812,'half')
   const [sx,sz]=r.world(1.517,5.708)
   r.activity.sauce(sx,r.y,sz)
-  r.counter('Grab a cold drink',4.937,6.895,'drink')
+  r.counter(words('takeout.counter.grab-a-cold-drink'),4.937,6.895,'drink')
   r.carpet(1.979,6.208,6.491,1.168,0x302f30)
   beverage(r,5.398,7.148,-half,3)
   // Stainless hood, two spits, flat top and the red bulkhead over the digital menu.

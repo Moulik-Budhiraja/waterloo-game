@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {inRing,type Pt,type Ring} from './geo.ts'
 import type {CampusProps} from './site.ts'
+import {bindCloth,type Mast} from './things/wind-field/cloth.ts'
 
 const white=0xf4f2e9,red=0xd6242f,green=0x14623e
 const spectrum=[0xcf2934,0xed792e,0xf2cf2e,0x149550,0x2956b6,0x6d397c]
@@ -90,7 +91,7 @@ function fabric(){
 // folds take up cloth rather than stretching it through the mast.
 export type Ensign={design:0|1|2|3|4|5|6,x:number,y:number,z:number,w:number,a:number}
 const across=21,down=9
-export function flags(site:CampusProps,[x,z]:Pt,y:number,yaw:number,list:Ensign[]){
+export function flags(site:CampusProps,[x,z]:Pt,y:number,yaw:number,list:Ensign[],masts:Mast[]=[]){
   const g=new T.BufferGeometry(),index:number[]=[],uv:number[]=[]
   const count=(across+1)*(down+1)
   const p=new T.BufferAttribute(new Float32Array(count*list.length*3),3).setUsage(T.DynamicDrawUsage)
@@ -131,11 +132,12 @@ export function flags(site:CampusProps,[x,z]:Pt,y:number,yaw:number,list:Ensign[
   pose()
   g.computeBoundingSphere()
   if(g.boundingSphere)g.boundingSphere.radius+=1.728
+  const bound=bindCloth(site.gfx,m,p,list,masts,across,down,pose)
   site.animate((dt,walker)=>{
     time+=dt
     const d=(walker.x-x)**2+(walker.z-z)**2
     m.visible=d<308**2
-    if(!m.visible||time-last<(d>100**2?.122:.025))return
+    if(!m.visible||bound(time)||time-last<(d>100**2?.122:.025))return
     last=time
     pose()
   })

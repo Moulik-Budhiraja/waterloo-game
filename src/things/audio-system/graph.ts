@@ -6,12 +6,18 @@ export function point(p:Point){
   if(![p.x,p.y,p.z].every(Number.isFinite))throw RangeError('Invalid position')
   return {x:p.x,y:p.y,z:p.z,shell:p.shell}
 }
+function attenuate(d:number,r:number,R:number){
+  return r/Math.max(r,d)*Math.max(0,Math.min(1,4*(1-d/R)))
+}
+export function distanceGain({ear}:Pose,p:Point,r=2,R=32){
+  return attenuate(Math.hypot(p.x-ear.x,p.y-ear.y,p.z-ear.z),r,R)
+}
 export function transfer({ear,right,forward}:Pose,p?:Point,r=2,R=32){
   const x=p?p.x-ear.x:0,y=p?p.y-ear.y:0,z=p?p.z-ear.z:0
   const d=Math.hypot(x,y,z),dot=(v:Point)=>x*v.x+y*v.y+z*v.z
   return {right:dot(right),forward:dot(forward),elevation:Math.atan2(y,Math.hypot(x,z)),
     pan:Math.max(-1,Math.min(1,dot(right)/Math.max(.25,d))),
-    gain:r/Math.max(r,d)*Math.max(0,Math.min(1,4*(1-d/R)))}
+    gain:attenuate(d,r,R)}
 }
 export function protect(x:number){
   const a=Math.abs(x)
@@ -25,6 +31,9 @@ export function ramp(param:AudioParam){
     if(last===undefined)from=target
     else from+=(last-from)*Math.min(1,(t-start)/.02)
     param.cancelScheduledValues(t)
+    // Cancellation also removes the endpoint defining the *preceding*
+    // segment. Preserve it up to t, including on an offline audio clock.
+    if(last!==undefined&&t>start&&t<=start+.02)param.linearRampToValueAtTime(from,t)
     param.setValueAtTime(from,t)
     if(last!==undefined)param.linearRampToValueAtTime(target,t+.02)
     start=t;last=target
@@ -44,14 +53,41 @@ export function impulse(rate:number,r:Response){
   return data
 }
 const key=(r:Response)=>[r.delay,r.decay,r.wet].join('/')
+export type InsertStage='world'|'accessibility'
+export type Insert=(context:BaseAudioContext,input:GainNode,output:GainNode)=>()=>void
 export function graph(c:BaseAudioContext,output:AudioNode){
   const sum=c.createGain(),scale=c.createGain(),limit=c.createWaveShaper()
   scale.gain.value=.125
   limit.curve=curve
-  sum.connect(scale).connect(limit).connect(output)
+  const world=c.createGain()
+  world.connect(sum).connect(scale).connect(limit).connect(output)
+  // Keep the bypass intact until a complete stereo path has been built.
+  function insert(stage:InsertStage,factory:Insert){
+    const [from,to]=stage==='world'?[world,sum]:[sum,scale]
+    const input=c.createGain(),out=c.createGain()
+    input.channelCount=out.channelCount=2
+    input.channelCountMode=out.channelCountMode='explicit'
+    let dispose:(()=>void)|undefined
+    try{
+      dispose=factory(c,input,out)
+      if(typeof dispose!=='function')throw TypeError('Missing insert disposer')
+      out.connect(to);from.connect(input);from.disconnect(to)
+    }catch(error){
+      input.disconnect();out.disconnect()
+      if(typeof dispose==='function')try{dispose()}catch{}
+      throw error
+    }
+    return ()=>{
+      if(!dispose)return
+      from.disconnect(input);from.connect(to)
+      input.disconnect();out.disconnect()
+      const remove=dispose;dispose=undefined
+      try{remove()}catch{}
+    }
+  }
   const channels=new Map(buses.map(bus=>{
     const dry=c.createGain(),wet=c.createGain()
-    dry.connect(sum)
+    dry.connect(bus==='interface'?sum:world)
     return [bus,{dry,wet,set:ramp(dry.gain)}] as const
   }))
   const buffers=new Map<string,AudioBuffer>()
@@ -112,7 +148,7 @@ export function graph(c:BaseAudioContext,output:AudioNode){
     if(!banks.has(id))banks.set(id,bank(r))
     for(const [k,b] of banks)b.set(+(id===k),t,snap)
   }
-  return {channels,master:ramp(sum.gain),sum,profile,clear,weight:(r:Response,t:number)=>banks.get(key(r))?.weight(t)??0,
+  return {channels,insert,master:ramp(sum.gain),sum,profile,clear,weight:(r:Response,t:number)=>banks.get(key(r))?.weight(t)??0,
     voice(bus:Bus,spatial:boolean,send:number){
       const input=c.createGain(),channel=channels.get(bus)!,wet=c.createGain()
       let tail:AudioNode=input,position:((side:number,t:number,s:number)=>void)|undefined

@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import * as T from 'three'
 import {mlPoint,mlYaw,mlCourt} from './languages-plan.ts'
 import {tint,type Batch,type V} from './mesh.ts'
@@ -31,7 +32,7 @@ export function artSite(site:CampusProps){
   site.physics.outdoor.box(...local(...base,yaw,0,-.253),2.314,1.689,yaw,mlCourt-.27,.982,false)
   const [x,z]=local(...base,yaw,.139,1.477)
   let clock=0,brass:T.MeshStandardMaterial|undefined
-  site.interact(x,site.physics.height(x,z),z,'Rub the boar’s nose for luck',note=>{
+  site.interact(x,site.physics.height(x,z),z,words('porcellino.action.rub-the-boar-s-nose-for-luck'),note=>{
     clock=1.47
     for(const [i,k] of [7,12,16,19].entries())note(261.63*Math.pow(2,k/12),.04-i*.005,.43,.43+i*.106)
   },1.75,'rub',yaw+Math.PI)

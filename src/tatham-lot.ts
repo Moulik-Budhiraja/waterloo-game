@@ -1,3 +1,4 @@
+import type {PavingArea} from './paving-rings.ts'
 import {inRing,local,type Pt,type Ring} from './geo.ts'
 import {STEEL,type Batch,type V} from './mesh.ts'
 import {accessMark,paint} from './streets-paint.ts'
@@ -26,16 +27,19 @@ const southWalk:Ring=[[6.6,25.85],[16.66,25.85],[18.7,25.85],[19,28.5],[6.6,28.5
 // only mapped lawn changes, so the walks along them keep their edges.
 const beds:Ring[]=[[[6.6,28.5],[15.3,28.5],[15.5,29],[15.2,29.9],[13.5,30.8],[6.6,30.8]],[[16.66,22],[20.9,22],[20.4,23.6],[18.7,25.85],[16.66,25.85]]]
 const turfBeds:Ring[]=[[[14.72,-.25],[19.4,-.25],[22.5,9],[26,19.8],[21.5,24.5],[16.66,24.5],[16.3,5.8],[14.72,5.8]],[[6.6,30],[15,28.4],[18.6,28.6],[18.5,30.2],[16.3,33],[13.3,37],[11.5,43],[6.4,43],[6.36,33]]]
+export const lotRings={asphalt,westWalk,southWalk,beds,turfBeds}
 export function lotGround(x:number,z:number,terrain?:Ground):'asphalt'|'concrete'|'bed'|undefined{
   if(x<82||x>119||z<118||z>172)return
   const [u,v]=lotUv(x,z)
   if(inRing(u,v,asphalt))return 'asphalt'
   if(inRing(u,v,westWalk)||inRing(u,v,southWalk))return 'concrete'
   if(beds.some(r=>inRing(u,v,r)))return 'bed'
-  // The garden loop already marks some of the planting as garden (2).
-  // Keep the whole bed queryable without extending it onto the concrete.
-  const cover=terrain?.surface(x,z)
-  if((cover===1||cover===2||courtGround(x,z)==='lawn')&&turfBeds.some(r=>inRing(u,v,r)))return 'bed'
+  // The surveyed fork is already mulch (code 2) in the newer land tiles.
+  // Read the substrate directly, including while building finished faces.
+  if(turfBeds.some(r=>inRing(u,v,r))){
+    const code=terrain?.baseSurface?.(x,z)??terrain?.surface(x,z)
+    if(code===1||code===2||courtGround(x,z)==='lawn')return 'bed'
+  }
 }
 
 // Raised kerbs taper to nothing at both ends. The flush runs lie across the
@@ -107,31 +111,16 @@ function signPost(m:Batch,access:boolean){
 }
 
 const f=(n:number)=>n.toFixed(4),c=Math.cos(lotYaw),s=Math.sin(lotYaw)
-// Coverage of one polygon, in lot axes. Boxed rings are skipped when far away.
-const span=(points:Ring)=>{
-  const u=points.map(p=>p[0]),v=points.map(p=>p[1])
-  return `if(lot.x>${f(Math.min(...u))}-soft&&lot.x<${f(Math.max(...u))}+soft&&lot.y>${f(Math.min(...v))}-soft&&lot.y<${f(Math.max(...v))}+soft)`
-}
-export const ringMask=(points:Ring,name:string,boxed=false)=>`
-  ${boxed?span(points):''}{
-    vec2 ring[${points.length}]=vec2[${points.length}](${points.map(p=>`vec2(${f(p[0])},${f(p[1])})`).join(',')});
-    float reach=1e6,side=1.;
-    for(int i=0,j=${points.length-1};i<${points.length};j=i,i++){
-      vec2 e=ring[j]-ring[i],w=lot-ring[i],q=w-e*clamp(dot(w,e)/dot(e,e),0.,1.);
-      reach=min(reach,dot(q,q));
-      bvec3 c=bvec3(lot.y>=ring[i].y,lot.y<ring[j].y,e.x*w.y>e.y*w.x);
-      if(all(c)||all(not(c)))side=-side;
-    }
-    ${name}=max(${name},smoothstep(-soft,soft,-side*sqrt(reach)));
-  }`
 export const toLot=`mat2(${f(c)},${f(s)},${f(-s)},${f(c)})*(p-vec2(${f(origin[0])},${f(origin[1])}))`
 // Runs after the court mask, which ends on the same paver edge.
-export const lotMask=`
-if(p.x>82.&&p.x<119.&&p.y>118.&&p.y<172.){
+export function lotMask(pavingArea:PavingArea){
+  const area=pavingArea('p.x>82.&&p.x<119.&&p.y>118.&&p.y<172.',toLot)
+  return `
+if(${area.test}){
   vec2 lot=${toLot};
   if(lot.x>-2.8&&lot.x<26.5&&lot.y>-.4&&lot.y<43.2){
   float soft=max(.008,(fwidth(p.x)+fwidth(p.y))*.5);
-  float road=0.,path=0.,bed=0.,turf=0.;${ringMask(asphalt,'road')}${ringMask(westWalk,'path')}${ringMask(southWalk,'path')}${beds.map(r=>ringMask(r,'bed')).join('')}${turfBeds.map(r=>ringMask(r,'turf')).join('')}
+  float road=0.,path=0.,bed=0.,turf=0.;${area.paint(asphalt,'road')}${area.paint(westWalk,'path')}${area.paint(southWalk,'path')}${beds.map(r=>area.paint(r,'bed')).join('')}${turfBeds.map(r=>area.paint(r,'turf')).join('')}
   turf*=(1.-r)*(1.-g)*(1.-b);
   r=mix(r,1.,turf);b=mix(b,1.,turf);
   path*=1.-road;bed*=(1.-road)*(1.-path);
@@ -140,5 +129,6 @@ if(p.x>82.&&p.x<119.&&p.y>118.&&p.y<172.){
   }
 }
 `
+}
 // Turn the studs of the plates to their own edges.
 export const lotStuds=`if(vPoint.x>84.&&vPoint.x<106.&&vPoint.z>126.&&vPoint.z<158.)p=${toLot};`

@@ -1,0 +1,261 @@
+{
+  "creek": {
+    "sourceId": "fs-325182",
+    "url": "https://freesound.org/people/kentspublicdomain/sounds/325182/",
+    "title": "River, stream, creek, sound of waves, moving water",
+    "creator": "kentspublicdomain",
+    "uploader": "kentspublicdomain",
+    "uploaded": "2015-10-17",
+    "inspected": "2026-12-20",
+    "listingSha256": "dbaad23ea5e7a5946b259fcb047db80fe2a060cc286440b6309eb9b47d56673d",
+    "licence": "CC0-1.0",
+    "previous": "Slight gain adjustment in Adobe Audition. Recorded in Sweden.",
+    "request": "",
+    "comparison": {
+      "url": "https://cdn.freesound.org/previews/325/325182_5583936-lq.mp3",
+      "previewSha256": "94c3f0566258c41d3cc6e01563f1e2befa31cde65449144800d8cf8f6be03111",
+      "localWindowSeconds": [
+        2,
+        8,
+        14
+      ],
+      "previewWindowSeconds": [
+        5,
+        11,
+        17
+      ],
+      "scores": [
+        0.8591,
+        0.8827,
+        0.8657
+      ]
+    }
+  },
+  "park": {
+    "sourceId": "fs-474290",
+    "url": "https://freesound.org/people/mycompasstv/sounds/474290/",
+    "title": "Birds in park - city BG",
+    "creator": "mycompasstv",
+    "uploader": "mycompasstv",
+    "uploaded": "2019-06-09",
+    "inspected": "2026-12-20",
+    "listingSha256": "83baf2a89c0c1b46319c4cbfa709fe7e6dc85f52ff3725c68c64c689ab8a6564",
+    "licence": "CC0-1.0",
+    "previous": "No prior edit described. Toronto city park.",
+    "request": "Optional courtesy request from the uploader to subscribe at https://www.youtube.com/user/mycompasstv",
+    "comparison": {
+      "url": "https://cdn.freesound.org/previews/474/474290_3902754-lq.mp3",
+      "previewSha256": "d0a49994c06d79ac924c349e079ff4b40ff870e911a05ec72017119415bc104d",
+      "localWindowSeconds": [
+        2,
+        8,
+        14
+      ],
+      "previewWindowSeconds": [
+        5,
+        11,
+        17
+      ],
+      "scores": [
+        0.7542,
+        0.8159,
+        0.8361
+      ]
+    }
+  },
+  "hall": {
+    "sourceId": "fs-717748",
+    "url": "https://freesound.org/people/lastraindrop/sounds/717748/",
+    "title": "Busy cafeteria environment in university - Ambient",
+    "creator": "lastraindrop",
+    "uploader": "lastraindrop",
+    "uploaded": "2023-12-29",
+    "inspected": "2026-12-20",
+    "listingSha256": "9ff512899b1ef949bbb017afb11f2d5f95cf3027207e706f1bd032dac6336c4b",
+    "licence": "CC0-1.0",
+    "previous": "University canteen with voices. Uploader reports no post-processing.",
+    "request": "",
+    "comparison": {
+      "url": "https://cdn.freesound.org/previews/717/717748_12768873-lq.mp3",
+      "previewSha256": "e2af94be8972bb5f281b9a3402bf6805251370d591a4afa8e932456285a796b0",
+      "localWindowSeconds": [
+        2,
+        8,
+        14
+      ],
+      "previewWindowSeconds": [
+        5,
+        11,
+        17
+      ],
+      "scores": [
+        0.7811,
+        0.7633,
+        0.7824
+      ]
+    }
+  },
+  "road": {
+    "sourceId": "fs-715692",
+    "url": "https://freesound.org/people/TRP/sounds/715692/",
+    "title": "130903 Traffic, overpass bridge, constant cars passing, Don Valley Parkway, Toronto",
+    "creator": "TRP",
+    "uploader": "TRP",
+    "uploaded": "2023-12-14",
+    "inspected": "2026-12-20",
+    "listingSha256": "45b0701274c6234708ce9ddd0e5ccb41f700ff14184f5f2ac6126aef795d4666",
+    "licence": "CC0-1.0",
+    "previous": "No prior edit described. Toronto, Don Valley Parkway.",
+    "request": "",
+    "comparison": {
+      "url": "https://cdn.freesound.org/previews/715/715692_97550-lq.mp3",
+      "previewSha256": "fde3463b95b21d6795a730992e391e17b5711c60f21bb0f09c06cd928da47215",
+      "localWindowSeconds": [
+        2,
+        8,
+        14
+      ],
+      "previewWindowSeconds": [
+        5,
+        11,
+        17
+      ],
+      "scores": [
+        0.8993,
+        0.9423,
+        0.9201
+      ]
+    }
+  },
+  "pack": {
+    "sourceId": "fs-10338",
+    "url": "https://freesound.org/people/Fantozzi/packs/10338/",
+    "title": "WalksForGames",
+    "creator": "Fantozzi",
+    "uploader": "Fantozzi",
+    "uploaded": "2012-10-03",
+    "inspected": "2026-12-20",
+    "listingSha256": "e32b19510a903fdc1d2844dc069e48b7f00defb51d286ccecadb061a02d59667",
+    "licence": "CC0-1.0",
+    "previous": "Handmade steps. Pack notes describe compression and limiting. Exact takes unverified.",
+    "request": "",
+    "comparison": {
+      "status": "Candidates only. First 200 ms of each archive FLAC against 23 previews at 4 kHz mono, L1–3 then R1–3.",
+      "candidates": [
+        {
+          "material": "Stone",
+          "id": 166295,
+          "url": "https://freesound.org/people/Fantozzi/sounds/166295/",
+          "title": "mco_walk_h04.wav",
+          "licence": "CC0-1.0",
+          "uploaded": "2012-10-03",
+          "inspected": "2026-12-20",
+          "listingSha256": "80ca06f3b399c45bd7362b634d2f314d15e76455242b7d97853f5aef79b8b480",
+          "previewSha256": "1eebc685adfb402ee7308d42e47cebf871df7d5ce5a8db7a1d36a77db9bc170c",
+          "offsetMs": [
+            75.5,
+            1526.5,
+            2963.5,
+            811.25,
+            2278.75,
+            3708.25
+          ],
+          "scores": [
+            0.4868,
+            0.4822,
+            0.5356,
+            0.4682,
+            0.4107,
+            0.4568
+          ]
+        },
+        {
+          "material": "Sand",
+          "id": 166294,
+          "url": "https://freesound.org/people/Fantozzi/sounds/166294/",
+          "title": "mco_walk_i02.wav",
+          "licence": "CC0-1.0",
+          "uploaded": "2012-10-03",
+          "inspected": "2026-12-20",
+          "listingSha256": "6e5bec15b4d3cf45ea9b479d230bcf57bfdbd74c3696538315f0ff7b431076bb",
+          "previewSha256": "dfa6d41be34e82ce821d13dd3247bc274e1012dd22b64b302cf297c5f286ae4c",
+          "offsetMs": [
+            699.0,
+            1903.5,
+            3126.0,
+            108.25,
+            1335.75,
+            2485.75
+          ],
+          "scores": [
+            0.6159,
+            0.7194,
+            0.5705,
+            0.3741,
+            0.6827,
+            0.6999
+          ]
+        }
+      ]
+    }
+  },
+  "feet": {
+    "sourceId": "oga-fantozzi-footsteps",
+    "url": "https://opengameart.org/content/fantozzis-footsteps-grasssand-stone",
+    "title": "Fantozzi's Footsteps (Grass/Sand & Stone)",
+    "creator": "Fantozzi",
+    "uploader": "qubodup",
+    "uploaded": "2014-02-20",
+    "inspected": "2026-12-20",
+    "listingSha256": "2719603c396c3a4cf1752ece9881eb27fd3e8aa3a1fc4e48f1bd455a2a125116",
+    "licence": "CC0-1.0",
+    "previous": "qubodup supplied twelve isolated steps as FLAC and Vorbis. Sand doubles as grass.",
+    "request": "",
+    "comparison": {
+      "url": "https://opengameart.org/sites/default/files/Fantozzi-footsteps.7z",
+      "archiveSha256": "415d360e0911c1c1c5355ee94023b772e6f4044f59b9b580610e7dbffd1840fd",
+      "members": {
+        "Fantozzi-footsteps/flac/Fantozzi-SandL1.flac": "93a2630579a82507e3c6ceab9b012f71a50cf8922f4beadb14057dcc0636b099",
+        "Fantozzi-footsteps/flac/Fantozzi-SandL2.flac": "9bb57478cc96e1410cae27d926aa8d77d5f2d368d9776822f63cf0b37c6d2faf",
+        "Fantozzi-footsteps/flac/Fantozzi-SandL3.flac": "042820e65cc947d8bb8adf18524ffff7cdf5fc310f9412cbf8bdf7a139984c21",
+        "Fantozzi-footsteps/flac/Fantozzi-SandR1.flac": "3514d12f3369297233e915814364ed02902003d4103b010371c2ac15c2aa48fe",
+        "Fantozzi-footsteps/flac/Fantozzi-SandR2.flac": "0356f659313887f01a9f21fd5bedf57a77073d0d74d57b5621279ee453a80f3c",
+        "Fantozzi-footsteps/flac/Fantozzi-SandR3.flac": "7535306b6ff3b9e071256f12789eb53fb90769a913ff7e00b271298727e0f521",
+        "Fantozzi-footsteps/flac/Fantozzi-StoneL1.flac": "7cfa4a2f500ae2bd19a961022296611d837c34ca2e556fe68deb692388f49971",
+        "Fantozzi-footsteps/flac/Fantozzi-StoneL2.flac": "dcbd6be44af4b3206daa36c5398035ca527bb057c51ce00482b9ca6356be2468",
+        "Fantozzi-footsteps/flac/Fantozzi-StoneL3.flac": "37a25f4254cf8f2e56d271912b0569f3bb15c57bf3fde9de492466eb23853b0d",
+        "Fantozzi-footsteps/flac/Fantozzi-StoneR1.flac": "7073bddd2e3ba432e15a83844180c0ebc52835c2c6bab0fa902ee5952499c729",
+        "Fantozzi-footsteps/flac/Fantozzi-StoneR2.flac": "d66330b4a32e93b0dfdcb8c53667654de8702a0fa48b2d06c48d94dc66b3e1cc",
+        "Fantozzi-footsteps/flac/Fantozzi-StoneR3.flac": "b98f2c4b932242739ce8687206f7eb3313ce30afd4af7b7e148507c5cbd26787"
+      },
+      "spriteSlots": [
+        "StoneL1",
+        "StoneL2",
+        "StoneL3",
+        "StoneR1",
+        "StoneR2",
+        "StoneR3",
+        "SandL1",
+        "SandL2",
+        "SandL3",
+        "SandR1",
+        "SandR2",
+        "SandR3"
+      ],
+      "scores": [
+        0.9952,
+        0.9963,
+        0.9968,
+        0.995,
+        0.9937,
+        0.9951,
+        0.9897,
+        0.9871,
+        0.9855,
+        0.9835,
+        0.9943,
+        0.9838
+      ]
+    }
+  }
+}

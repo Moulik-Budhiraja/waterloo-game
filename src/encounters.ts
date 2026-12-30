@@ -1,3 +1,5 @@
+import {DamageModel,type Resolution} from './things/damage-model/model.ts'
+import type {Contact,Vec} from './things/damage-model/body.ts'
 import {ground} from './contact.ts'
 import {insideWorld,local,random,smooth,wrap} from './geo.ts'
 import type {Walker,Physics} from './physics.ts'
@@ -6,20 +8,27 @@ import type {Resident} from './crowd.ts'
 import type {Person} from './people.ts'
 import {reach} from './gestures.ts'
 
+export type ThrownContact=Required<Pick<Contact,'point'|'normal'|'impact'>> & Pick<Contact,'zone'> & Partial<Pick<Contact,'time'>>
 type Point={x:number,y:number,z:number}
 export const gap=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z)
 export function character(id:number){
   const dice=random(Math.imul(id+173,90421))
   return {resolve:dice(),stamina:3+Math.floor(dice()*3),bag:dice()<.34,protective:dice()<.68,interest:dice()}
 }
+export type FistContact={cause?:'fist'|'charged'|'runningPunch',point:Vec,normal:Vec,zone:'head'|'torso',bare:boolean}
 export type Reaction=Point&{
+  recoil?:{start:number,dx:number,dz:number,travel:number},
   vehicle?:Car, walking?:number, detour?:Point[], retry?:number,
-  recovering?:boolean,crash?:{vx:number,vz:number,vy:number,lift:number,spin:number,force:number},fatal?:boolean,
+  bodyKey?:string,recovering?:boolean,crash?:{vx:number,vz:number,vy:number,lift:number,spin:number,force:number},fatal?:boolean,
   id:number,a:number,home:Point,route?:Resident['route'],mode:'fight'|'run'|'down'|'return',
-  phase:number,speed:number,impact:number,until:number,hits:number,counter:number,swung:boolean,dog:boolean
+  phase:number,speed:number,impact:number,until:number,hits:number,counter:number,swung:boolean,dog:boolean,
+  // Fixed at the first blow, so a change of character waits for the next encounter.
+  temper?:number,hot?:boolean
 }
 export type Bag=Point&{id:number,angle:number}
 export function carries(r:Resident,encounters?:Encounters){
+  const issued=encounters?.issuedBag?.(r.id)
+  if(issued!==undefined)return issued
   return !r.seat&&r.terrace===undefined&&(r.action==='walk'||r.action==='talk')&&character(r.id).bag&&!encounters?.missingBag?.(r.id)
 }
 export function inReach(p:Point,yaw:number,r:Point){
@@ -64,43 +73,129 @@ function aroundQueue(f:Reaction,phys:Physics){
     }
   }
 }
+export const residentKey=(id:number)=>'resident:'+id
+function contactLine(source:Point,target:Point,leg=false){
+  const distance=gap(source,target)
+  const point:Vec=[target.x,target.y+(leg?.38:1.3),target.z]
+  const normal:Vec=distance?[(target.x-source.x)/distance,0,(target.z-source.z)/distance]:[1,0,0]
+  return {point,normal}
+}
 export class Encounters {
   active=new Map<number,Reaction>()
   property?:(action:'drop'|'pickup'|'return',bag:Bag)=>boolean
+  issuedBag?:(n:number)=>boolean|undefined
   missingBag?:(n:number)=>boolean
   bags=new Map<number,Bag>()
   carrying?:number
   hurt=-10
-  health=5
+  // Standalone encounters use the same reducer, driven by their caller's elapsed time.
+  model:DamageModel
+  bound:boolean
+  private sampled=0
+  constructor(model?:DamageModel){this.model=model??new DamageModel();this.bound=!!model}
+  get health(){return Math.ceil(this.model.hp/20)}
+  private sample(t:number){
+    if(!this.bound&&t>this.sampled){
+      this.model.advance(t-this.sampled)
+      this.sampled=t
+    }
+  }
+  project(t:number){
+    const due=this.model.deadline
+    this.outUntil=due===null?-1:t+Math.max(0,due-this.model.now)/1000
+  }
+  identity?:(id:number)=>string
+  companion?:(id:number)=>string|undefined
+  unavailable?:(id:number)=>boolean
+  // Courage and a short fuse, for people whose character is known.
+  temper?:(id:number)=>number|undefined
+  hot?:(id:number)=>boolean
+  register(id:number){
+    const key=this.identity?.(id)??residentKey(id)
+    if(!this.model.hasBody(key))this.model.registerBody({key,owner:'resident',kind:'resident',maximum:20*character(id).stamina})
+    return key
+  }
+  // Restore a non-standing projection without replaying the contact, bag or report.
+  restore(r:Resident,t:number){
+    const key=this.identity?.(r.id)??residentKey(r.id)
+    const state=this.model.stateOf(key)
+    if(state==='standing'||this.active.get(r.id)?.mode==='down')return
+    const f=this.respond(r,t,false,key,false)
+    if(f)f.impact=t-1
+    return f
+  }
   outUntil=-1
-  nextBite=0
+  readonly bites=new Map<number,number>()
+  set nextBite(t:number){for(const id of this.bites.keys())this.bites.set(id,t)}
+  get nextBite(){return Math.max(0,...this.bites.values())}
   swing?:{style?:number,start:number,yaw:number,connected:boolean,turning?:boolean}
-  strike(r:Resident,t:number,dog:boolean){
+  strike(r:Resident,t:number,dog:boolean,source?:Point,extraction=false,thrown?:ThrownContact,fist?:FistContact){
+    this.sample(t)
+    if(this.active.get(r.id)?.mode==='down'||this.unavailable?.(r.id))return
+    const key=this.register(r.id)
+    if(this.model.stateOf(key)!=='standing')return
+    if(!extraction){
+      const hit=thrown?this.model.contact(key,'player','impact',thrown):this.model.contact(key,'player',fist?.cause??'fist',fist??contactLine(source??r,r))
+      if(!hit)return
+    }
+    return this.respond(r,t,dog,key,!extraction)
+  }
+  private respond(r:Resident,t:number,dog:boolean,key:string,blow:boolean){
+    const body=this.model.readBody(key)!
     const trait=character(r.id)
     const f:Reaction=this.active.get(r.id)??{id:r.id,x:r.x,y:r.y,z:r.z,a:r.a,home:{x:r.x,z:r.z,y:r.y},route:r.route,
       mode:'run',speed:0,phase:0,hits:0,impact:0,until:0,counter:0,swung:false,dog}
     if(f.mode==='down')return
-    f.hits++
-    f.impact=t
-    f.mode=f.hits>=trait.stamina?'down':trait.resolve>.47&&f.hits<trait.stamina-1?'fight':'run'
-    f.until=t+(f.mode==='down'?21:8+trait.resolve*7)
-    f.counter=t+.55+trait.resolve*.3
+    if(f.temper===undefined||f.mode==='return'){
+      f.temper=this.temper?.(r.id)??trait.resolve
+      f.hot=!!this.hot?.(r.id)
+    }
+    f.bodyKey=key
+    if(blow)f.hits++
+    f.impact=t;f.recoil=undefined
+    // Standalone satchel previews can seed a fall pose via the legacy hit
+    // count. It has no health effect and a bound world only reads body state.
+    const previewFall=!this.bound&&blow&&f.hits>=trait.stamina
+    f.mode=body.state!=='standing'||previewFall?'down':f.temper>.47&&f.hits<trait.stamina-1?'fight':'run'
+    f.fatal=body.state==='dead'
+    const duration=body.due===null?21:(body.due-this.model.now)/1000
+    f.until=f.fatal||body.state==='critical'?Infinity:t+(f.mode==='down'?duration:8+trait.resolve*7)
+    f.counter=t+.55+(f.hot?0:trait.resolve*.3)
     f.swung=false
     f.speed=0
     this.active.set(r.id,f)
     return f
   }
-  vehicleHit(r:Resident,t:number,vx:number,vz:number){
-    const force=Math.hypot(vx,vz),old=this.active.get(r.id)
-    if(force<.75||old&&(old.mode==='down'||t-old.impact<1.2))return
-    const f=this.strike(r,t,false)
+  private reported=new WeakSet<Resolution>()
+  vehicleHit(r:Resident,t:number,vx:number,vz:number,mass=1500,solved?:ThrownContact,actor='vehicle',resolved?:Resolution){
+    const force=solved?.impact.speed??Math.hypot(vx,vz),old=this.active.get(r.id)
+    if(force<.75||!this.bound&&old&&(old.mode==='down'||old.impact===t))return
+    // The damage batch publishes death before the car reports its impact.
+    // Let that same receipt finish the reaction once, even though the
+    // resident has already closed to subsequent contacts.
+    if(this.unavailable?.(r.id)){
+      if(resolved?.state!=='dead'||resolved.cause!=='impact'||resolved.actor!==actor||
+        resolved.target!==(this.identity?.(r.id)??residentKey(r.id))||this.reported.has(resolved)||
+        this.model.readBody(resolved.target)?.last?.event!==resolved.event)return
+      this.reported.add(resolved)
+    }
+    this.sample(t)
+    const key=this.register(r.id)
+    const hit=resolved??this.model.contact(key,actor,'impact',solved??{impact:{mass,speed:force,down:force>=3.2,otherMass:75},
+      point:[r.x,r.y+.7,r.z],normal:[vx/force,0,vz/force]})
+    if(!hit)return
+    if(old?.mode==='down'){
+      old.fatal=hit.state==='dead'
+      if(old.fatal||hit.state==='critical')old.until=Infinity
+      return old
+    }
+    const f=this.respond(r,t,false,key,false)
     if(!f)return
     const speed=Math.min(12,force*.69)
     f.a=Math.atan2(vx,vz)
-    f.hits=Math.max(f.hits,Math.floor(force*.66))
-    f.fatal=force>16+character(r.id).resolve*7
-    if(force>=3.2){
-      f.mode='down';f.until=f.fatal?Infinity:t+3+force*.81
+    if(f.mode==='down'){
+      // Keep the original crash pose interval for standalone driving fixtures.
+      if(!this.bound&&!f.fatal)f.until=t+3+force*.81
       f.crash={vx:vx*speed/force,vz:vz*speed/force,vy:Math.min(4.2,force*.3),lift:0,spin:(r.id%2?1:-1)*speed*.44,force}
     }else f.mode='run'
     return f
@@ -136,17 +231,27 @@ export class Encounters {
       }
     }
   }
-  damage(t:number){
-    if(t<this.outUntil+1||t-this.hurt<.64)return false
+  damage(t:number,source?:Point&{id?:number},target?:Point,dog=false){
+    this.sample(t)
+    if(!this.bound&&t-this.hurt<.64)return false
+    const id=source?.id
+    const actor=id===undefined?(dog?'dog:unknown':'resident:unknown'):
+      dog?this.companion?.(id)??'dog:'+id:this.identity?.(id)??residentKey(id)
+    if(this.model.stateOf(actor)!=='standing')return false
+    const hit=this.model.contact('player',actor,dog?'bite':'counter',{
+      zone:dog?'leftLeg':'torso',...(source&&target?contactLine(source,target,dog):{})})
+    if(!hit)return false
     this.hurt=t
-    if(--this.health<=0){this.outUntil=t+4;this.health=5}
+    this.project(t)
     return true
   }
   step(dt:number,p:Walker,phys:Physics,visible:(f:Reaction)=>boolean,hurt:(f:Reaction)=>void,contact:(f:Reaction)=>boolean=()=>true){
     const t=p.elapsed
-    if(t-this.hurt>12)this.health=5
+    this.sample(t)
     for(const [id,f] of this.active){
+      if(f.bodyKey&&this.identity&&this.identity(id)!==f.bodyKey){this.active.delete(id);continue}
       if(f.route)f.route.time-=dt
+      if(phys.bodies?.falls?.owns(id))continue
       const d=gap(f,p)
       if(f.crash&&dt>0&&t-f.impact<2.6){
         const c=f.crash,n=Math.ceil(dt*90),h=dt/n
@@ -162,7 +267,10 @@ export class Encounters {
           c.vx*=drag;c.vz*=drag;c.spin*=drag
         }
       }
-      if(f.mode==='down'&&t<f.until)continue
+      if(f.mode==='down'&&this.bound){
+        if(this.model.stateOf(this.identity?.(id)??residentKey(id))!=='standing')continue
+        if(!Number.isFinite(f.until))f.until=t
+      }else if(f.mode==='down'&&t<f.until)continue
       if(f.mode==='down'){f.recovering=!!f.crash;f.crash=undefined;f.hits=0;f.mode='return'}
       if(t>f.until||d>20||this.outUntil>t)f.mode='return'
       // Extracted drivers have no underlying street resident to resume.
@@ -207,6 +315,17 @@ export class Encounters {
       const a=Math.atan2(f.x-q.x,f.z-q.z)+(running?Math.PI:0)
       f.a+=wrap(a-f.a)*Math.min(1,dt*12)
       f.speed=0
+      if(f.recoil&&t-f.recoil.start>=.35)f.recoil=undefined
+      if(f.recoil&&f.recoil.travel<.22&&t>=f.recoil.start){
+        const a=f.recoil,travel=.22*smooth(0,.22,t-a.start)
+        const x=f.x+a.dx*(travel-a.travel),z=f.z+a.dz*(travel-a.travel)
+        const y=phys.height(x,z)
+        if(Math.abs(y-f.y)<.18&&!phys.wet(x,z)&&!phys.blocked(x,y+.12,z,.29,1.54)){
+          f.x=x;f.z=z;f.y=y
+        }else{a.dx=0;a.dz=0}
+        a.travel=travel
+        if(t-a.start<.22)continue
+      }
       if(t-f.impact<.26)continue
       if(f.mode==='fight'&&d<1.05){
         if(t>=f.counter+.08&&t<=f.counter+.27&&!f.swung&&contact(f)){
@@ -235,6 +354,7 @@ export class Encounters {
   }
 }
 export function reactionPose(npc:Person,f:Reaction,t:number){
+  if(npc.body?.controlled)return
   if(f.mode==='down'){
     const c=f.crash
     if(c){
@@ -252,7 +372,7 @@ export function reactionPose(npc:Person,f:Reaction,t:number){
     fall(npc,smooth(0,c?.31:.53,t-f.impact)*smooth(0,.74,f.until-t))
     return
   }
-  const recoil=1-smooth(0,.34,t-f.impact),side=(f.hits%2?1:-1)
+  const recoil=f.recoil?0:1-smooth(0,.34,t-f.impact),side=(f.hits%2?1:-1)
   npc.bones.Chest.rotation.x+=(f.hits%3===0?-.41:.29)*recoil
   npc.bones.Head.rotation.y+=side*.46*recoil
   npc.bones.Spine.rotation.z+=side*.24*recoil

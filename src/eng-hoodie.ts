@@ -1,3 +1,4 @@
+import {label as words,relabel} from './things/localized-text-system/city.ts'
 import {Mesh,type BufferGeometry,type Object3D} from 'three'
 import type {Room} from './room.ts'
 import type {Walker} from './physics.ts'
@@ -39,19 +40,19 @@ export function dressStudent(model:Object3D,p:object){
 
 export function fitting(r:Room,x:number,z:number){
   let student:Walker|undefined
-  const label=()=>student&&purple.has(student)?'Change back into orange':'Wear a purple hoodie'
+  const label=()=>student&&purple.has(student)?words('eng-hoodie.action.restore'):words('eng-hoodie.action.purple')
   const [u,v]=r.world(x,z)
   const point=r.activity.interact(u,r.y,v,label(),note=>{
     if(!student)return
     if(purple.has(student))purple.delete(student)
     else purple.add(student)
-    point.label=label()
+    relabel(point,label())
     note(554,.025,.085,0)
     note(831,.027,.16,.102)
   },1.7)
   r.activity.animate((dt,p)=>{
     if(!p||student===p)return
     student=p
-    point.label=label()
+    relabel(point,label())
   })
 }

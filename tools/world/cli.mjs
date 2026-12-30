@@ -168,12 +168,27 @@ async function main(){
   remove(job)
   return print(result)
  }
- case 'work':return print(await call('offers',await device()))
+ case 'work':{
+  const astraProvider=process.env.WORLD_ASTRA_PROVIDER
+  if(astraProvider!==undefined&&!['codex','pi'].includes(astraProvider))throw Error('WORLD_ASTRA_PROVIDER must be codex or pi')
+  const jobs=await call('offers',{...await device(),models:process.env.WORLD_MODELS?models:undefined,astraProvider})
+  // Older boards ignore the preference. Never silently launch the other provider.
+  if(astraProvider==='pi'&&jobs.some(job=>job.target.providerInstanceId==='codex'))throw Error('Board returned Codex instead of the requested Pi Astra target. Update the board before dispatching.')
+  return print(jobs)
+ }
+ case 'access':case 'grant':case 'revoke':
+  return print(await call(op,{id:args[0]?Number(args[0]):undefined}))
+ case 'evidence':{
+  if(!args[1])throw Error('Expected a board demo path and an output filename')
+  const bytes=await call(op,{path:args[0]})
+  writeFileSync(args[1],bytes,{flag:'wx',mode:0o600})
+  return print({file:args[1]})
+ }
  case 'add':return print(await call(op,{tasks:JSON.parse(readFileSync(0,'utf8'))}))
  case 'depends':return print(await call(op,{id:args[0],deps:args.slice(1)}))
  case 'audit':case 'inspect':return print(await call(op,{id:args[0]}))
  case 'review':return print(await call(op,{id:args[0],stage:args[1],comparison:args[2],summary:readFileSync(0,'utf8').trim()}))
- default:throw Error('Use sync, resolve, list, claim [id], demo file [id], context file [id], heartbeat, submit [stage], release, work, add, depends, inspect, audit or review')
+ default:throw Error('Use sync, resolve, list, claim [id], demo file [id], context file [id], heartbeat, submit [stage], release, work, access, grant, revoke, evidence, add, depends, inspect, audit or review')
  }
 }
 main().finally(()=>{setupLock?.close()}).catch(e=>{

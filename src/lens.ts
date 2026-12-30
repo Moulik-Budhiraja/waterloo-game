@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type {Presentation,NearLens} from './things/exposure-and-tonemapping/index.ts'
 
 // Depth-based contact shadows fill in fine details below the sun shadow
 // texel size. The reduced-resolution gather is resolved against full depth.
@@ -47,10 +48,27 @@ void main(){
   float ao=exp(-sum*(.268+indoor*.072)*(1.-smoothstep(39.,79.,depth)));
   gl_FragColor=vec4(vec3(ao),1.);
 }`
-const finish=common+`
-uniform sampler2D baseImage,contactImage;
+export const contact=common+`
+uniform sampler2D contactImage;
 uniform vec2 radius;
-uniform float occlusion,grade,edgeFilter;
+uniform float occlusion;
+vec3 contactFactor(float z){
+  if(occlusion>0.&&z<80.){
+    float ao=0.,count=0.;
+    for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+      vec2 offset=vec2(float(i),float(j)),q=st+offset*radius*1.253;
+      float depth=depthZ(q);
+      float weight=exp2(-abs(depth-z)*25./max(1.,z*.23)-.377*dot(offset,offset));
+      ao+=texture2D(contactImage,q).r*weight;
+      count+=weight;
+    }
+    ao=clamp(ao/max(.001,count),.283,1.);
+    return mix(vec3(1.),vec3(ao*ao,ao*ao,ao),occlusion*.753);
+  }
+  return vec3(1.);
+}`
+export const edges=`
+uniform float edgeFilter;
 // On a single-sample target, smooth high-contrast silhouettes along their
 // tangent. Work in the existing resolve pass, before the colour grade.
 vec3 resolveEdge(vec3 centre){
@@ -75,6 +93,11 @@ vec3 resolveEdge(vec3 centre){
   float v=dot(outer,luma);
   return mix(sharp,v<lo||v>hi?inner:outer,.8*smoothstep(.14,.5,contrast));
 }
+`
+const finish=contact+`
+uniform sampler2D baseImage;
+uniform float grade;
+`+edges+`
 vec3 finishLight(vec3 c,float sky){
   float l=dot(c,vec3(.2126,.7152,.0722));
   vec3 gray=vec3(l);
@@ -95,18 +118,7 @@ void main(){
   if(edgeFilter>0.)c=resolveEdge(c);
   float z=depthZ(st);
   float sky=smoothstep(225.,770.,z);
-  if(z<80.){
-    float ao=0.,count=0.;
-    for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
-      vec2 offset=vec2(float(i),float(j)),q=st+offset*radius*1.253;
-      float depth=depthZ(q);
-      float weight=exp2(-abs(depth-z)*25./max(1.,z*.23)-.377*dot(offset,offset));
-      ao+=texture2D(contactImage,q).r*weight;
-      count+=weight;
-    }
-    ao=clamp(ao/max(.001,count),.283,1.);
-    c*=mix(vec3(1.),vec3(ao*ao,ao*ao,ao),occlusion*.753);
-  }
+  c*=contactFactor(z);
   c=mix(c,finishLight(c,sky),grade);
   gl_FragColor=vec4(max(vec3(0.),c),1.);
   #include <colorspace_fragment>
@@ -119,8 +131,11 @@ export class Lens {
   pass:T.Mesh<T.BufferGeometry,T.ShaderMaterial>
   obscurance:T.ShaderMaterial
   grade:T.ShaderMaterial
-  size=new T.Vector2()
+  size=new T.Vector2(1,1)
   enabled=true
+  localContacts=false
+  exposure?:NearLens
+  presentation?:Presentation
   mobile:boolean
   constructor(renderer:T.WebGLRenderer,mobile:boolean,inside:{value:number}){
     this.mobile=mobile
@@ -131,6 +146,7 @@ export class Lens {
       colorSpace:T.SRGBColorSpace,
       samples:Math.min(mobile?2:4,renderer.capabilities.maxSamples)
     })
+    this.samples=this.screen.samples
     this.screen.depthTexture!.minFilter=this.screen.depthTexture!.magFilter=T.NearestFilter
     const uniforms={
       baseImage:{value:this.screen.texture},zBuffer:{value:this.screen.depthTexture},
@@ -144,37 +160,66 @@ export class Lens {
     this.pass=new T.Mesh(geo,this.grade);this.pass.frustumCulled=false
     renderer.info.autoReset=false
   }
-  resize(renderer:T.WebGLRenderer,scale=1,samples=this.screen.samples){
+  private scale=1
+  samples:number
+  resize(renderer:T.WebGLRenderer,scale=this.scale,samples=this.samples){
+    this.scale=scale
+    this.samples=Math.min(samples,renderer.capabilities.maxSamples)
     const s=renderer.getDrawingBufferSize(this.size)
+    const ratio=this.mobile?.406:.542
+    if(!s.x||!s.y)return
     s.multiplyScalar(scale).floor()
     s.set(Math.max(s.x,1),Math.max(s.y,1))
-    const next=Math.min(samples,renderer.capabilities.maxSamples)
-    if(this.screen.samples!==next){
+    // The HDR binding validates the supported colour/depth sample counts
+    // before swapping targets. Never dispose its currently selected screen.
+    if(this.exposure)this.exposure.resize(s.x,s.y)
+    else if(this.screen.samples!==this.samples){
       this.screen.dispose()
-      this.screen.samples=next
+      this.screen.samples=this.samples
     }
-    const ratio=this.mobile?.406:.542
     this.screen.setSize(s.x,s.y)
     this.occlusion.setSize(Math.max(1,Math.ceil(s.x*ratio)),Math.max(1,Math.ceil(s.y*ratio)))
     const u=this.grade.uniforms
-    u.edgeFilter.value=next?0:Math.min(.8,.2+2.4*(1-scale))
+    u.edgeFilter.value=this.samples?0:Math.min(.8,.2+2.4*(1-scale))
     u.texel.value.set(1/s.x,1/s.y)
     u.radius.value.set(1/this.occlusion.width,1/this.occlusion.height)
+    u.baseImage.value=this.screen.texture
     u.zBuffer.value=this.screen.depthTexture
   }
-  draw(renderer:T.WebGLRenderer,scene:T.Scene,cam:T.PerspectiveCamera){
+  async warmLanding(renderer:T.WebGLRenderer,scene:T.Scene,cam:T.PerspectiveCamera,draw:()=>void){
+    const target=renderer.getRenderTarget()
+    renderer.setRenderTarget(this.screen)
+    try{draw()}finally{renderer.setRenderTarget(target)}
+    // The draw linked the visible materials with their ambient lighting.
+    // Compiling after those bindings are gone visits even hidden buildings
+    // and selects canvas variants. Only a direct canvas view uses them.
+    if(!this.enabled)await renderer.compileAsync(scene,cam)
+  }
+  draw(renderer:T.WebGLRenderer,scene:T.Scene,cam:T.PerspectiveCamera,output:T.WebGLRenderTarget|null=null){
+    if(!this.size.x||!this.size.y)return
+    if(this.enabled&&this.exposure?.draw(scene,cam,output,this.presentation))return
     renderer.info.reset()
-    if(!this.enabled){renderer.render(scene,cam);return}
+    if(!this.enabled){renderer.setRenderTarget(output);renderer.render(scene,cam);return}
+    this.scenePass(renderer,scene,cam)
+    const u=this.grade.uniforms
+    renderer.setRenderTarget(output)
+    this.pass.material=this.grade
+    const prior=u.occlusion.value
+    try{
+      if(this.localContacts)u.occlusion.value=0
+      renderer.render(this.pass,this.camera)
+    }finally{u.occlusion.value=prior}
+  }
+  scenePass(renderer:T.WebGLRenderer,scene:T.Scene,cam:T.PerspectiveCamera){
     const u=this.grade.uniforms,f=Math.tan(cam.fov*Math.PI/360)
     u.clipPlane.value.set(cam.near,cam.near/cam.far)
     u.extent.value.set(f*cam.aspect,f)
     renderer.setRenderTarget(this.screen)
     renderer.render(scene,cam)
-    renderer.setRenderTarget(this.occlusion)
-    this.pass.material=this.obscurance
-    renderer.render(this.pass,this.camera)
-    renderer.setRenderTarget(null)
-    this.pass.material=this.grade
-    renderer.render(this.pass,this.camera)
+    if(!this.localContacts){
+      renderer.setRenderTarget(this.occlusion)
+      this.pass.material=this.obscurance
+      renderer.render(this.pass,this.camera)
+    }
   }
 }

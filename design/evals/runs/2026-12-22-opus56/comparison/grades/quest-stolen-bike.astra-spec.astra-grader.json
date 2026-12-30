@@ -1,0 +1,82 @@
+{
+ "case": "quest-stolen-bike",
+ "stage": "spec",
+ "author": "astra",
+ "letter": "B",
+ "grader": "gpt-6.3-astra high",
+ "scores": {
+  "completeness": 4,
+  "concreteness": 4,
+  "references": 5,
+  "direction": 5,
+  "fun": 4,
+  "buildability": 3,
+  "testability": 4
+ },
+ "defects": [
+  {
+   "severity": "major",
+   "what": "The observation test supplies both a known thief and the tip, then puts that thief in motion with the target. The live route has no rule for who raises a tip, how the player asks for it or how a previous theft connects to a watchable stop before the deadline. A builder can pass the check with no discoverable lead in ordinary play.",
+   "where": "Watching, Coverage and check 4 (38, 81, 116)",
+   "guide": "curator",
+   "rule": "Trace a live example of every requested route from the first player question through the source of the information to the encounter, without injecting the answer."
+  },
+  {
+   "severity": "major",
+   "what": "A good-faith buyer yields on a verified match, but the spec never says when the buyer learns the player's comparison, whether they need to see the record, or what the student's in-person identification does without papers. The carefully timed photo can be skipped or cancelled without a specified effect on surrender.",
+   "where": "Evidence, Approach and One action clock (32, 40–46)",
+   "guide": "curator",
+   "rule": "State exactly which facts each participant must have observed before consent and test an interrupted disclosure with the same underlying frame."
+  },
+  {
+   "severity": "major",
+   "what": "M5 requires a mounted approach, safe braking, dismount, inspection, branching dialogue and a two-person grip transfer in one hour. The riding wishlist promises braking and crashes, while the walking fallback explicitly cannot pass the mounted check. The dismount and reach integration has no smaller playable milestone. M7 also combines owner follow-up, expiry, city coverage and load testing.",
+   "where": "Interfaces and milestones 5–7 (66–75, 97–99)",
+   "guide": "curator",
+   "rule": "Give every milestone a demonstrable path using the promised hooks, and split new movement, interaction and persistence integration from full coverage and performance work."
+  },
+  {
+   "severity": "minor",
+   "what": "The fallback fixes the price and post time but leaves seller acceptance, response delay and the source of a funded buyer's decision unspecified. It also gives no price for a damaged frame that retains both wheels but lacks another part.",
+   "where": "Listings and Interfaces (34–36, 69)",
+   "guide": "curator",
+   "rule": "For every marketplace fallback, specify who decides, the reply deadline and a complete price table for the supported conditions."
+  },
+  {
+   "severity": "minor",
+   "what": "The exchange requires both wheels at rest even for a missing-wheel frame. An unattended accessible frame can be inspected, but the physical carry and transfer pose for an incomplete frame is left implicit.",
+   "where": "One action clock, States and edge cases (46, 52–56)",
+   "guide": "curator",
+   "rule": "Apply contact and rest tests only to parts that exist and trace a damaged frame through pickup and return."
+  },
+  {
+   "severity": "minor",
+   "what": "Witnessed wrongdoing bars positive credit, but the spec leaves earlier relief or useful-lead credit unresolved if the player later resells the bike. A refusal followed by a return has a similar stacking question.",
+   "where": "States and edge cases (58)",
+   "guide": "curator",
+   "rule": "Give the final trust and mood totals for a reversal of conduct and say which earlier effects persist."
+  },
+  {
+   "severity": "minor",
+   "what": "The player starts at Physics and the seller's appointment is there, so advancing time without moving may register attendance. Check 8 expects openings on removal alone even though discovery is required. The default post-M1 case is already open.",
+   "where": "Acceptance checks 3 and 8 (107–115, 120)",
+   "guide": "curator",
+   "rule": "Reset each variant to an explicit incident state, move the player out of the appointment area and inject discovery separately from removal before counting openings."
+  },
+  {
+   "severity": "minor",
+   "what": "The photo exposure and safe-stop events that checks wait on have no named fixture interface. The current clock's minute and sky controls do not pin the calendar date. The just-before-expiry variant also gives no exact offset or mapping between the two clocks.",
+   "where": "Interfaces and acceptance checks 2, 5 and 7 (73, 107–119)",
+   "guide": "curator",
+   "rule": "Name the observable events, clock injection and precise timestamps a replay needs, including the last valid instant before an expiry."
+  },
+  {
+   "severity": "minor",
+   "what": "The multi-city check injects equal slot labels but asserts only two cases. It never moves one frame or reloads to prove the other remains untouched. With unlimited incidents and permanent replay keys, retention of archived history and the cost of a combined save are unspecified.",
+   "where": "Coverage, Interfaces and check 8 (73–75, 79–81, 120)",
+   "guide": "curator",
+   "rule": "Test isolated custody changes across colliding local identifiers and bound retained history and save cost over a long-running world."
+  }
+ ],
+ "summary": "The spec makes discovery, proof, custody, payment and actual return distinct, with precise contact and reload rules. The known-thief route and the rider's knowledge need explicit live triggers, and the final milestones assume more integration than a single hour allows. The shared camera setup and transaction failure cases otherwise give a builder a strong test plan."
+}

@@ -1,3 +1,5 @@
+import {picnicPlaces} from './things/sit-anywhere/site.ts'
+import {action,caption} from './things/localized-text-system/controls.ts'
 import type {LawnView} from './west-lawn-camera.ts'
 import {Grid,local} from './geo.ts'
 import type {Walker} from './physics.ts'
@@ -17,7 +19,7 @@ export type Inspection={
   // An exposed point to interact with when the centre of the close-up is inside the object.
   aim?:{x:number,y:number,z:number}
 }
-export type ActionPoint={route13?:boolean,clinic?:{contact?:(next:number)=>number|false,display:(n:number)=>void},till?:'biryani',book?:number,motion?:Motion,yaw?:number,x:number,y:number,z:number,radius:number,label:string,run?:(note:PlayNote,heading?:number)=>void,repeat?:boolean,seat?:number,product?:Product,
+export type ActionPoint={text?:import('./things/localized-text-system/index.ts').Reference,fetch?:boolean,racket?:boolean,route13?:boolean,clinic?:{contact?:(next:number)=>number|false,display:(n:number)=>void},till?:'biryani',book?:number,motion?:Motion,yaw?:number,x:number,y:number,z:number,radius:number,label:string,run?:(note:PlayNote,heading?:number)=>void,repeat?:boolean,seat?:number,product?:Product,
   validator?:import("./tap.ts").Validator,
   renisonLunch?:boolean,
   folding?:ReturnType<typeof import('./fold.ts').counter>,
@@ -26,35 +28,35 @@ export type ActionPoint={route13?:boolean,clinic?:{contact?:(next:number)=>numbe
   inspect?:Inspection,
   hotSauce?:boolean,
   lawn?:{view:LawnView,ready:()=>boolean,target:(yaw:number,pitch:number)=>string},
-  volley?:{hint:()=>string|undefined,offset:()=>number},
+  volley?:{table:{x:number,y:number,z:number},text?:()=>import('./things/localized-text-system/index.ts').Reference|undefined,hint:()=>string|undefined,offset:()=>number},
   left?:ActionPoint,right?:ActionPoint,
   aisle?:()=>{x:number,y:number,z:number,heading:number}}
 export class Activity {
   points=new Grid<ActionPoint>(12)
   updates:((dt:number,p:Walker)=>void)[]=[]
   seat(x:number,y:number,z:number,yaw:number){
-    const point:ActionPoint={x,y,z,radius:1.77,label:'Sit down',seat:yaw}
+    const point:ActionPoint={x,y,z,radius:1.77,...action('interaction.action.sit'),seat:yaw}
     this.points.add(point,x,z,2.35)
     return point
   }
-  serve(x:number,y:number,z:number,label:string,product:Product|'refill'){
-    const point:ActionPoint={x,y,z,label,radius:2.47}
+  serve(x:number,y:number,z:number,label:string|import('./things/localized-text-system/index.ts').Reference,product:Product|'refill'){
+    const point:ActionPoint={x,y,z,...typeof label==='string'?{label}:caption(label),radius:2.47}
     if(product==='refill')point.refill=true
     else point.product=product
     this.points.add(point,x,z,2.47)
     return point
   }
   sauce(x:number,y:number,z:number){
-    this.points.add({x,y,z,label:'Add hot sauce',radius:1.456,hotSauce:true},x,z,1.456)
+    this.points.add({x,y,z,...action('interaction.action.sauce'),radius:1.456,hotSauce:true},x,z,1.456)
   }
   picnic(x:number,y:number,z:number,yaw:number){
     for(const s of [-1,1])for(const u of [-.45,.45]){
       const [X,Z]=local(x,z,yaw,u,s*.686)
-      this.seat(X,y,Z,s>0?yaw+Math.PI:yaw)
+      picnicPlaces.add(this.seat(X,y,Z,s>0?yaw+Math.PI:yaw))
     }
   }
-  interact(x:number,y:number,z:number,label:string,run:(note:PlayNote,heading?:number)=>void,radius=2.3,motion?:Motion,yaw?:number){
-    const point:ActionPoint={x,y,z,label,run,radius,motion,yaw}
+  interact(x:number,y:number,z:number,label:string|import('./things/localized-text-system/index.ts').Reference,run:(note:PlayNote,heading?:number)=>void,radius=2.3,motion?:Motion,yaw?:number){
+    const point:ActionPoint={x,y,z,...typeof label==='string'?{label}:caption(label),run,radius,motion,yaw}
     this.points.add(point,x,z,radius)
     return point
   }

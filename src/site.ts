@@ -1,3 +1,6 @@
+import {rejectCap} from './things/ledge-grab-and-mantle/caps.ts'
+import {board,streetBench} from './things/sit-anywhere/bench.ts'
+import {placements as traversalPlacements} from './things/traversal-markup/bridge.ts'
 import {clippedShrubs} from './park-planting.ts'
 import {waterloop} from './waterloop.ts'
 import {EdgeStones} from './edge-stones.ts'
@@ -148,6 +151,7 @@ export function wordmark(m:Batch,phy:Physics,sign:T.Group,parent:T.Group,site?:A
 export type StreetSpan={x:number,z:number,len:number,yaw:number,j:number,line:Pick<Line,'sky'|'bridge'|'type'|'w'|'cross'>}
 type Cell={rail?:boolean,x:number,z:number,work:((m:Batch)=>void)[],obj?:T.Mesh}
 export class CampusProps extends Activity {
+  private sourceRows=new Map<string,number>()
   westOpen=true
   stopFaces:T.Matrix4[]=[]
   lamps:Lamp[]=[]
@@ -174,15 +178,15 @@ export class CampusProps extends Activity {
   constructor(phy:Physics,gfx:Graphics,sign:T.Group,record?:(prop:Prop,height:number,offset:number,umbrella:boolean)=>void,streamRails=false,marking?:(mark:import('./stalls.ts').Mark)=>void,span?:(s:StreetSpan)=>void){
     super()
     this.gfx=gfx
-    this.physics=phy;this.plan=phy.plan
+    this.physics=phy;this.plan=phy.plan;phy.streetActivity=this
     this.parking=new CycleParking(phy,gfx.walls)
     this.group.add(this.parking.group)
     const rack=(m:Batch,seed:number)=>this.parking.generic(m,seed)
     this.waste=new WasteStations(phy,gfx.walls)
     this.group.add(this.waste.group)
-    const mark=new Batch(),glass=new Batch()
+    const mark=new Batch(true),glass=new Batch()
     wordmark(mark,phy,sign,this.group,this)
-    for(const [x,z,yaw,kind] of surveyed)standLamp(this,x,phy.plan.terrain.at(x,z),z,yaw,kind)
+    for(const [x,z,yaw,kind] of surveyed)standLamp(this,x,phy.plan.terrain.finished(x,z),z,yaw,kind)
     prideCourt(this)
     wedgeSeat(this)
     for(const r of rings)this.parking.ring(...r)
@@ -207,6 +211,7 @@ export class CampusProps extends Activity {
     lotABridge(this,mark,glass)
     revSite(this,mark,glass)
     this.group.add(mark.mesh(gfx.walls))
+    mark.discardVertices()
     entryCourt(phy,gfx,undefined,glass)
     if(phy.plan.engineering){
       const level=phy.plan.engineering.b.base-.016
@@ -252,10 +257,11 @@ export class CampusProps extends Activity {
       this.add(s.cx,s.cz,m=>station(phy,gfx,s,m))
     }
     for(const path of this.plan.paths){
-      const structure=new Batch()
+      const structure=new Batch(true)
       skyway(phy,path)
       skyway(phy,path,structure,glass)
       this.group.add(structure.mesh(gfx.walls))
+      structure.discardVertices()
     }
     furnish(this,glass)
     this.group.add(glass.mesh(new T.MeshPhongMaterial({color:0xa0bdc0,transparent:true,opacity:.399,specular:0xf4efe5,shininess:100,side:T.DoubleSide,depthWrite:false}),false))
@@ -267,7 +273,7 @@ export class CampusProps extends Activity {
     this.add(230,-232,m=>patio(phy,m))
     pizzaPatio(this)
     // Hydrant island at the north end of the 170 University walkway.
-    const [hx,hz]=west(-2.104,12.29),hy=this.plan.terrain.at(hx,hz)
+    const [hx,hz]=west(-2.104,12.29),hy=this.plan.terrain.finished(hx,hz)
     const posts=[[-1.066,.294],[.06,-.779],[1.045,.191]]
     this.add(hx,hz,m=>m.frame(hx,hy,hz,westYaw,()=>{
       const yellow=0xffc819
@@ -345,7 +351,10 @@ export class CampusProps extends Activity {
     const {plan,physics:phy}=this
     const park=plan.data.areas.find(a=>a.name==='Waterloo Park')?.p
     const items=plan.data.props.map(p=>p[0]===52.39&&p[1]===56.17?[51.63,58.54,p[2],p[3]] as Prop:beside(p)),placed=new Grid<Prop>(15)
-    for(const p of items)placed.add(p,p[0],p[1],12)
+    for(const [row,p] of items.entries()){
+      placed.add(p,p[0],p[1],12)
+      if(/^(bench|table)/.test(p[2]))this.sourceRows.set(JSON.stringify(p),row)
+    }
     let offset=0
     const stream=random(5462),rnd=()=>{offset++;return stream()}
     // Fill gaps in the surveyed lamp inventory along the main walks.
@@ -398,7 +407,7 @@ export class CampusProps extends Activity {
         if(u>=-70&&u<-38.66&&v>-4&&v<=37.67||u> -8&&u<2&&v>67&&v<113)continue
       }
       if(plan.at(x,z)||plan.nearEntrance(x,z,.54)||phy.wet(x,z))continue
-      const h=plan.terrain.at(x,z)
+      const h=plan.terrain.finished(x,z)
       if(type==='rack'&&this.parking.site(x,z,ang))continue
       const fixed=type==='bench-compact'||type==='table-cafe'
       const umbrella=!fixed&&rnd()>.6
@@ -410,9 +419,19 @@ export class CampusProps extends Activity {
   }
   placement([x,z,type,ang]:Prop,h:number,umbrella:boolean){
       const phy=this.physics
+      const furniture=(width:number,depth:number,y:number,height:number,camera=true)=>{
+        const row=this.sourceRows.get(JSON.stringify([x,z,type,ang]))
+        const walls=phy.outdoor.box(x,z,width,depth,ang,y,height,camera)
+        const placement={prop:[x,z,type,ang] as Prop,y:h,walls,umbrella}
+        for(const side of walls){
+          traversalPlacements.set(side,placement)
+          if(row!==undefined)side.placement='props:'+row+'/0/'+type
+        }
+        return walls
+      }
       const r=type==='bin'?.297:.07
       if(type==='table-cafe'){
-        phy.outdoor.box(x,z,1.487,.601,ang,h-.059,.864,false)
+        furniture(1.487,.601,h-.059,.864,false)
         for(const s of [-1,1]){
           const [u,v]=local(x,z,ang,s*.58,0)
           this.seat(u,h,v,ang-s*pi*.5)
@@ -421,16 +440,14 @@ export class CampusProps extends Activity {
         return
       }
       if(type==='bench-compact'){
-        phy.outdoor.box(x,z,.884,.506,ang,h-.063,.986)
-        this.seat(x,h,z,ang)
+        streetBench(this.seat(x,h,z,ang),.506,furniture(.884,.506,h-.063,.986),phy)
         this.add(x,z,m=>m.frame(x,h,z,ang,()=>bench(m,true,.887)))
         return
       }
-      if(type==='bench')phy.outdoor.box(x,z,1.93,.53,ang,h-.1,.96)
-      else if(type==='table')phy.outdoor.box(x,z,1.926,1.59,ang,h-.03,.85)
+      if(type==='bench')streetBench(this.seat(x,h,z,ang),.53,furniture(1.93,.53,h-.1,.96),phy)
+      else if(type==='table')furniture(1.926,1.59,h-.03,.85)
       else if(type==='rack')phy.outdoor.box(x,z,3.14,1.35,ang,h-.06,1.09)
       else if(type!=='shrub'&&type!=='lamp')phy.outdoor.circle(x,z,r,h-.35,type==='bin'?1.43:2.96)
-      if(type==='bench')this.seat(x,h,z,ang)
       if(type==='table')this.picnic(x,h,z,ang)
       if(type==='stop')this.stopFaces.push(new T.Matrix4().makeRotationY(ang).setPosition(x,h,z))
       this.add(x,z,m=>m.frame(x,h,z,ang,()=>{
@@ -468,7 +485,7 @@ export class CampusProps extends Activity {
     }
   }
   streetSpan({x,z,len,yaw,j,line}:StreetSpan){
-    const {plan,physics}=this,level=(x:number,z:number)=>plan.terrain.at(x,z)
+    const {plan,physics}=this,level=(x:number,z:number)=>plan.terrain.finished(x,z)
     const retaining=line.type==='retaining_wall'
     const p=(dx:number,dz:number,dy:number):V=>{
       const [u,v]=local(x,z,yaw,dx,dz)
@@ -525,13 +542,14 @@ export class CampusProps extends Activity {
         const base=Math.min(left,right,level(x,z))-.303
         const top=Math.max(left,right,level(x,z))+.273
         const high=top-level(x,z)
-        physics.outdoor.line([u,v],[r,s],.176,base,top+.067,high>.891)
+        rejectCap(physics.outdoor.line([u,v],[r,s],.176,base,top+.067,high>.891),
+          'retaining wall','cap only .449 deep')
         this.add(x,z,m=>{
           m.box(x,(base+top)*.5,z,len+.012,top-base,.327,0xb3ab9e,STONE,yaw)
           m.box(x,top+.042,z,len-.011,.084,.449,0xd3cabb,STONE,yaw)
           m.box(x,top-.024,z,len,.047,.337,0x867e72,STONE,yaw)
         })
-        if(j%2===1&&high<.56&&high>.265)this.seat(x,top+.084-.446,z,yaw+(left<right?pi:0))
+        if(j%2===1&&high<.56&&high>.265)board(this.seat(x,top+.084-.446,z,yaw+(left<right?pi:0)),.449,top+.084)
         return
       }
       physics.outdoor.line([u,v],[r,s],hedge?.27:.047,level(x,z)-.8,level(x,z)+h)

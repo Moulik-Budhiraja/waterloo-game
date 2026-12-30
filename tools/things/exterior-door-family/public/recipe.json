@@ -1,0 +1,443 @@
+{
+  "version": 1,
+  "item": "exterior-door-family",
+  "model": "public",
+  "budget": "body",
+  "reference": "bay",
+  "origin": "threshold",
+  "seed": 12345,
+  "sources": [
+    {
+      "date": "2026-12-20",
+      "url": "https://www.regionofwaterloo.ca/media/eh4apibh/wrh-affordable-housing-design-guidelines.pdf#page=15",
+      "dimensions": [
+        0.994,
+        2.272,
+        0.1277
+      ]
+    }
+  ],
+  "inputs": [
+    {
+      "path": "../commercial.py",
+      "sha256": "ae3c87f3a95440fa85534870731c16afcc79d0cd72d8ef5740e3e95e894d2485"
+    }
+  ],
+  "variants": [
+    {
+      "id": "stock",
+      "outputs": [
+        "stock-l0.glb",
+        "stock-l1.glb",
+        "stock-l2.glb"
+      ],
+      "tint": {}
+    }
+  ],
+  "parts": [
+    {
+      "id": "frame",
+      "slots": [
+        "aluminium"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 14,
+      "anchor": "breakaway",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "stile-in",
+          "type": "box",
+          "center": [
+            -0.45255,
+            1.145,
+            0
+          ],
+          "size": [
+            0.0889,
+            2.272,
+            0.045
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "stile-out",
+          "type": "box",
+          "center": [
+            0.45255,
+            1.145,
+            0
+          ],
+          "size": [
+            0.0889,
+            2.272,
+            0.045
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "top",
+          "type": "box",
+          "center": [
+            0,
+            2.23655,
+            0
+          ],
+          "size": [
+            0.8162,
+            0.0889,
+            0.045
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "bottom",
+          "type": "box",
+          "center": [
+            0,
+            0.09155,
+            0
+          ],
+          "size": [
+            0.8162,
+            0.1651,
+            0.045
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "frame",
+      "replacement": null
+    },
+    {
+      "id": "gasket",
+      "slots": [
+        "seal"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "v-in",
+          "type": "box",
+          "center": [
+            -0.4051,
+            1.1831,
+            0
+          ],
+          "size": [
+            0.006,
+            2.018,
+            0.02
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "h-in",
+          "type": "box",
+          "center": [
+            0,
+            0.1771,
+            0
+          ],
+          "size": [
+            0.8042,
+            0.006,
+            0.02
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "v-out",
+          "type": "box",
+          "center": [
+            0.4051,
+            1.1831,
+            0
+          ],
+          "size": [
+            0.006,
+            2.018,
+            0.02
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "h-out",
+          "type": "box",
+          "center": [
+            0,
+            2.1891,
+            0
+          ],
+          "size": [
+            0.8042,
+            0.006,
+            0.02
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "gasket",
+      "replacement": null
+    },
+    {
+      "id": "pane",
+      "slots": [
+        "glass"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 12,
+      "anchor": "breakaway",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "glass",
+          "type": "box",
+          "center": [
+            0,
+            1.1831,
+            0
+          ],
+          "size": [
+            0.8042,
+            2.006,
+            0.006
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "pane",
+      "replacement": null
+    },
+    {
+      "id": "pull",
+      "slots": [
+        "nickel"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0.25,
+      "anchor": "breakaway",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "barrel-pull",
+          "type": "box",
+          "center": [
+            0.45255,
+            1.05,
+            0.0925
+          ],
+          "size": [
+            0.0254,
+            0.3048,
+            0.0254
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "cylinder-in",
+          "type": "box",
+          "center": [
+            0.45255,
+            0.8976,
+            0.0574
+          ],
+          "size": [
+            0.0254,
+            0.0254,
+            0.0698
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "cylinder-out",
+          "type": "box",
+          "center": [
+            0.45255,
+            1.2024,
+            0.0574
+          ],
+          "size": [
+            0.0254,
+            0.0254,
+            0.0698
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "pull",
+      "replacement": null
+    }
+  ],
+  "sockets": [
+    {
+      "id": "grip-out",
+      "part": "pull",
+      "center": [
+        0.45255,
+        1.05,
+        0.106
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ],
+  "slots": [
+    {
+      "id": "aluminium",
+      "hex": "b6bbbf"
+    },
+    {
+      "id": "seal",
+      "hex": "202024"
+    },
+    {
+      "id": "glass",
+      "hex": "c2d8db"
+    },
+    {
+      "id": "nickel",
+      "hex": "b6bbbf"
+    }
+  ],
+  "joints": [],
+  "clips": [],
+  "levels": [
+    {
+      "bounds": [
+        0.994,
+        2.272,
+        0.1277
+      ],
+      "maxInstances": 16,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        0.994,
+        2.272,
+        0.1277
+      ],
+      "maxInstances": 64,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        0.994,
+        2.272,
+        0.1277
+      ],
+      "maxInstances": 320,
+      "eligible": false
+    }
+  ],
+  "guides": {
+    "version": 1,
+    "probe": 0.001,
+    "axis": [
+      0,
+      1,
+      0
+    ],
+    "swing": {
+      "entry": 1.531,
+      "storm": -1.531,
+      "french": 1.554
+    },
+    "travel": {
+      "patio": 0.84
+    }
+  }
+}

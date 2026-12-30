@@ -12,6 +12,13 @@ export function prime(c){
  // Moving the test cursor for hit testing is not relative look input.
  window.addEventListener('mousemove',e=>e.stopImmediatePropagation(),true)
  localStorage.setItem('waterloo.atmosphere.v1',JSON.stringify({sky:c.sky,minute:+c.when.slice(11,13)*60 + +c.when.slice(14,16)}))
+ // The selected sky controls today's rain. The ground also reads the past
+ // fortnight from the world's forecast, normally seeded outside Math.random.
+ const key='waterloo.thing.1.weather-system'
+ if(localStorage.getItem(key)===null){
+  const seed=c.fixtures?.['weather-system']?.seed??c.seed
+  localStorage.setItem(key,JSON.stringify({version:1,data:{model:1,seed}}))
+ }
  const timers=new Map()
  let next=1
  window.setTimeout=(fn,delay=0,...args)=>{
@@ -56,10 +63,22 @@ export function prime(c){
  window.__take={
   get seed(){return seed},
   set seed(value){seed=value},
+  async rooms(){
+   // A view through a shop window can open rooms during the draw itself.
+   // Wait for the first display and light map before sampling another view.
+   const ready=[]
+   for(const base of walk.rooms.live.values()){
+    if(base.layers)for(const r of base.layers)ready.push(r.ready)
+    else ready.push(base.ready)
+   }
+   await Promise.all(ready)
+  },
   async drain(){
+   await this.rooms()
    while(loading||pending.size||walk.terrain.pending.size){
     await Promise.all([loading,...walk.terrain.pending.values(),...Array.from(pending,j=>j.result)])
    }
+   await window.ambientQA?.drain?.()
    if(failed)throw Error('Asset failed: '+failed)
    await document.fonts.ready
   },
@@ -125,13 +144,25 @@ export async function settle(c){
    slot.site.updateCells(x,z)
   }finally{terrain.ground.pages=pages}
  }
- __take.close=()=>{for(const {session,tiles} of observers.values()){session.stop();tiles.group.removeFromParent()}}
+ __take.close=()=>{
+  for(const v of c.cameras??[])lens.exposure?.forget(v.id)
+  for(const {session,tiles} of observers.values()){session.stop();tiles.group.removeFromParent()}
+ }
  if(c.level!==undefined)capture.level(c.level)
  const fixtures=await capture.prepare(c.fixtures??{},c.seed)
  await __take.drain()
  walk.update(0,true)
  await capture.ready(c.wait)
+ // A worker can finish between two observer draws. Publish the initial
+ // lighting page before tick zero unless the case drives a fault itself.
+ const ambient='ambient-light-and-occlusion'
+ if(window.ambientQA&&!c.wait.some(g=>g.startsWith(ambient+'/'))&&!c.fixtures?.[ambient]?.fault){
+  const seed=__take.seed
+  try{await capture.ready([ambient+'/applied'])}finally{__take.seed=seed}
+ }
  await __take.drain()
+ // A live warmup is not a ninth camera in an eight-observer take.
+ lens.exposure?.cut()
  const {x,y,z,blocked,yaw,pitch}=walk.info()
  if(blocked||!Number.isFinite(y)||Math.hypot(x-c.pose[0],z-c.pose[1])>.1)throw Error('Obstructed or displaced pose')
  const level=walk.rooms.active?.level??'ground'
@@ -141,6 +172,25 @@ export async function settle(c){
 }
 export async function boundary({tick,views}){
  const {p,chase,traffic,crowd,waterloo,controls,life}=walk
+ // A WASD press or scene click after the previous sample can request a
+ // browser lock. Let Controls receive the result before presenting the next
+ // camera pose. The game clock (including its timers) is frozen here.
+ if(controls.pointerState()==='pending'){
+  const deadline=AbortSignal.timeout(1000)
+  await new Promise((resolve,reject)=>{
+   const wait=new AbortController()
+   function settled(){
+    const pending=controls.pointerState()==='pending'
+    if(pending&&!deadline.aborted)return
+    wait.abort()
+    if(pending)reject(Error('Pointer lock still pending before tick '+tick))
+    else resolve()
+   }
+   document.addEventListener('pointerlockchange',settled,{signal:wait.signal})
+   document.addEventListener('pointerlockerror',settled,{signal:wait.signal})
+   deadline.addEventListener('abort',settled,{signal:wait.signal})
+  })
+ }
  if(tick)__take.advance(tick)
  await capture.region()
  await __take.drain()
@@ -179,7 +229,7 @@ export async function boundary({tick,views}){
 export function draw({view,tick,control}){
  const {chase,woods,gfx,renderer,terrain,atmosphere}=walk
  const seed=__take.seed
- const lens=walk.lens,drawScene=lens.draw
+ const lens=walk.lens,drawScene=lens.draw,prior=lens.presentation
  let draws=0
  const cam=chase.camera,original=cam.clone(),target=renderer.getRenderTarget()
  // Restore the exact cached player tree selection, including its normal refresh cadence.
@@ -211,6 +261,7 @@ export function draw({view,tick,control}){
    for(const [key,t] of terrain.tiles)t.mesh.visible=keys.has(key)
    refresh(cam.position.x,cam.position.z)
   }else __take.animations(tick)
+  lens.presentation={id:view.id,seconds:tick/60,primary:!view.at}
   lens.draw=function(...args){draws++;return drawScene.apply(this,args)}
   walk.render()
   if(draws!==1)throw Error('Expected one lens draw, received '+draws)
@@ -218,6 +269,7 @@ export function draw({view,tick,control}){
   return {calls,triangles,draws,png:!control&&view.at?renderer.domElement.toDataURL().split(',')[1]:null}
  }finally{
   lens.draw=drawScene
+  lens.presentation=prior
   if(view.at){
    if(remote){
     layers.forEach((o,i)=>o.visible=saved[i])

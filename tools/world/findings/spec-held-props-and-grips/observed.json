@@ -1,0 +1,746 @@
+{
+  "observed": "2026-12-19 America/Toronto",
+  "route": {
+    "source": "245d4fd93c5879d26c5c226c1c7a29329459511a",
+    "script": "probe.mjs",
+    "hz": 60,
+    "carrier": 100064,
+    "columns": [
+      "step in input",
+      "reaction",
+      "held satchel",
+      "in flight",
+      "loose"
+    ],
+    "frames": [
+      {
+        "at": "edge",
+        "steps": 0,
+        "changes": [],
+        "player": [
+          47.81,
+          5.536149950027466,
+          42.16
+        ],
+        "owner": [
+          46.57,
+          5.542349999999998,
+          42.16
+        ],
+        "yaw": 1.5707963267948966,
+        "pitch": 0.22,
+        "copiesWithin3m": 1,
+        "prompt": "E\nTalk"
+      },
+      {
+        "at": "miss",
+        "steps": 30,
+        "changes": [],
+        "player": [
+          47.81,
+          5.536149950027466,
+          42.16
+        ],
+        "owner": [
+          46.57,
+          5.542349999999998,
+          42.16
+        ],
+        "yaw": 1.5707963267948966,
+        "pitch": 0.22,
+        "copiesWithin3m": 1,
+        "prompt": "E\nTalk"
+      },
+      {
+        "at": "start",
+        "steps": 0,
+        "changes": [],
+        "player": [
+          45.899,
+          5.529550055742264,
+          42.648
+        ],
+        "owner": [
+          46.57,
+          5.542349999999998,
+          42.16
+        ],
+        "yaw": 5.342,
+        "pitch": 0.22,
+        "copiesWithin3m": 1,
+        "prompt": "E\nTalk"
+      },
+      {
+        "at": "hit1",
+        "steps": 30,
+        "changes": [
+          [
+            8,
+            "fight",
+            null,
+            false,
+            false
+          ]
+        ],
+        "mode": "fight",
+        "player": [
+          45.899,
+          5.529550055742264,
+          42.648
+        ],
+        "owner": [
+          46.57,
+          5.542349999999998,
+          42.16
+        ],
+        "yaw": 5.342,
+        "pitch": 0.22,
+        "copiesWithin3m": 1,
+        "prompt": ""
+      },
+      {
+        "at": "hit2",
+        "steps": 30,
+        "changes": [],
+        "mode": "fight",
+        "player": [
+          45.899,
+          5.529550055742264,
+          42.648
+        ],
+        "owner": [
+          46.57,
+          5.542349999999998,
+          42.16
+        ],
+        "yaw": 5.342,
+        "pitch": 0.22,
+        "copiesWithin3m": 1,
+        "prompt": ""
+      },
+      {
+        "at": "hit3",
+        "steps": 30,
+        "changes": [],
+        "mode": "fight",
+        "player": [
+          45.899,
+          5.529550055742264,
+          42.648
+        ],
+        "owner": [
+          46.57,
+          5.542349999999998,
+          42.16
+        ],
+        "yaw": 5.342,
+        "pitch": 0.22,
+        "copiesWithin3m": 1,
+        "prompt": ""
+      },
+      {
+        "at": "hit4",
+        "steps": 30,
+        "changes": [
+          [
+            10,
+            "run",
+            null,
+            false,
+            false
+          ]
+        ],
+        "mode": "run",
+        "player": [
+          45.899,
+          5.529550055742264,
+          42.648
+        ],
+        "owner": [
+          46.76140087328509,
+          5.545569113922635,
+          42.02079936488357
+        ],
+        "yaw": 5.342,
+        "pitch": 0.22,
+        "copiesWithin3m": 1,
+        "prompt": ""
+      },
+      {
+        "at": "chase",
+        "steps": 30,
+        "changes": [
+          [
+            14,
+            "down",
+            null,
+            true,
+            true
+          ]
+        ],
+        "mode": "down",
+        "player": [
+          47.87241492163968,
+          5.5485345995835935,
+          41.21032947313041
+        ],
+        "owner": [
+          47.43145336793858,
+          5.547504728239989,
+          41.53380273923402
+        ],
+        "yaw": 5.342,
+        "pitch": 0.22,
+        "copiesWithin3m": 1,
+        "prompt": "",
+        "revision": 1
+      },
+      {
+        "at": "ground",
+        "steps": 25,
+        "changes": [
+          [
+            5,
+            "down",
+            null,
+            false,
+            true
+          ]
+        ],
+        "mode": "down",
+        "player": [
+          48.11307689938677,
+          5.5507806746647645,
+          41.03500261786489
+        ],
+        "owner": [
+          47.43145336793858,
+          5.547504728239989,
+          41.53380273923402
+        ],
+        "yaw": 5.342,
+        "pitch": 0.22,
+        "copiesWithin3m": 1,
+        "prompt": "",
+        "revision": 1
+      },
+      {
+        "at": "offAxis",
+        "steps": 1,
+        "changes": [],
+        "mode": "down",
+        "player": [
+          48.11311141722604,
+          5.550781271305631,
+          41.03497747095857
+        ],
+        "owner": [
+          47.43145336793858,
+          5.547504728239989,
+          41.53380273923402
+        ],
+        "yaw": 5.342,
+        "pitch": 0.22,
+        "copiesWithin3m": 1,
+        "prompt": "",
+        "revision": 1
+      },
+      {
+        "at": "look",
+        "steps": 40,
+        "changes": [],
+        "mode": "down",
+        "player": [
+          48.11321007881875,
+          5.550782976671303,
+          41.03490559410063
+        ],
+        "owner": [
+          47.43145336793858,
+          5.547504728239989,
+          41.53380273923402
+        ],
+        "yaw": 6.781999999999983,
+        "pitch": 1.1266666666666652,
+        "copiesWithin3m": 1,
+        "prompt": "E\nPick up satchel",
+        "revision": 1
+      },
+      {
+        "at": "aim",
+        "steps": 8,
+        "changes": [],
+        "mode": "down",
+        "player": [
+          48.11321007936996,
+          5.550782976680832,
+          41.03490559369905
+        ],
+        "owner": [
+          47.43145336793858,
+          5.547504728239989,
+          41.53380273923402
+        ],
+        "yaw": 6.781999999999983,
+        "pitch": 1.1266666666666652,
+        "copiesWithin3m": 1,
+        "prompt": "E\nPick up satchel",
+        "revision": 1
+      },
+      {
+        "at": "reach",
+        "steps": 12,
+        "changes": [],
+        "mode": "down",
+        "player": [
+          48.113210079423446,
+          5.550782976681756,
+          41.03490559366008
+        ],
+        "owner": [
+          47.43145336793858,
+          5.547504728239989,
+          41.53380273923402
+        ],
+        "yaw": 6.781999999999983,
+        "pitch": 1.1266666666666652,
+        "copiesWithin3m": 1,
+        "prompt": "",
+        "revision": 1
+      },
+      {
+        "at": "interrupt",
+        "steps": 1,
+        "changes": [],
+        "mode": "down",
+        "player": [
+          48.11321007942383,
+          5.550782976681762,
+          41.0349055936598
+        ],
+        "owner": [
+          47.43145336793858,
+          5.547504728239989,
+          41.53380273923402
+        ],
+        "yaw": 6.781999999999983,
+        "pitch": 1.1266666666666652,
+        "copiesWithin3m": 1,
+        "prompt": "",
+        "revision": 1
+      },
+      {
+        "at": "recover",
+        "steps": 35,
+        "changes": [],
+        "mode": "down",
+        "player": [
+          48.11321007942494,
+          5.5507829766817816,
+          41.03490559365899
+        ],
+        "owner": [
+          47.43145336793858,
+          5.547504728239989,
+          41.53380273923402
+        ],
+        "yaw": 6.781999999999983,
+        "pitch": 1.1266666666666652,
+        "copiesWithin3m": 1,
+        "prompt": "E\nPick up satchel",
+        "revision": 1
+      },
+      {
+        "at": "again",
+        "steps": 72,
+        "changes": [
+          [
+            34,
+            "down",
+            100064,
+            false,
+            false
+          ]
+        ],
+        "mode": "down",
+        "player": [
+          48.11321007942494,
+          5.5507829766817816,
+          41.03490559365899
+        ],
+        "owner": [
+          47.43145336793858,
+          5.547504728239989,
+          41.53380273923402
+        ],
+        "yaw": 6.781999999999983,
+        "pitch": 1.1266666666666652,
+        "copiesWithin3m": 1,
+        "prompt": "E\nTalk",
+        "revision": 2
+      },
+      {
+        "at": "released",
+        "steps": 24,
+        "changes": [
+          [
+            1,
+            "down",
+            null,
+            true,
+            true
+          ],
+          [
+            22,
+            "down",
+            null,
+            false,
+            true
+          ]
+        ],
+        "mode": "down",
+        "player": [
+          48.11321007942494,
+          5.5507829766817816,
+          41.03490559365899
+        ],
+        "owner": [
+          47.43145336793858,
+          5.547504728239989,
+          41.53380273923402
+        ],
+        "yaw": 6.781999999999983,
+        "pitch": 1.1266666666666652,
+        "copiesWithin3m": 1,
+        "prompt": "E\nPick up satchel",
+        "revision": 3
+      }
+    ],
+    "views": [
+      {
+        "view": "chase",
+        "eye": [
+          42.07343850022312,
+          7.96796372768448,
+          45.43499474532527
+        ],
+        "fov": 55,
+        "callsTrianglesTextures": [
+          752,
+          4743871,
+          111
+        ],
+        "wristReadMedianP95ms": [
+          39,
+          43
+        ]
+      },
+      {
+        "view": "wide",
+        "eye": [
+          42.84,
+          8.209550055742264,
+          37.72
+        ],
+        "fov": 55,
+        "callsTrianglesTextures": [
+          353,
+          3442229,
+          111
+        ],
+        "wristReadMedianP95ms": [
+          41,
+          44
+        ]
+      },
+      {
+        "view": "side",
+        "eye": [
+          47.58,
+          6.599550055742264,
+          44.26
+        ],
+        "fov": 55,
+        "callsTrianglesTextures": [
+          399,
+          4376212,
+          111
+        ]
+      }
+    ],
+    "unit": {
+      "ground": {
+        "id": "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[46.57,42.16,2.2,null]\\\\\\\",0]\\\"]\",1]",
+        "owner": "[\"seat\",\"[\\\"[46.57,42.16,2.2,null]\\\",0]\"]",
+        "place": {
+          "city": "Waterloo",
+          "room": "exterior",
+          "level": 0,
+          "anchor": "[\"satchel\",100064]",
+          "xyz": [
+            47.88702362299461,
+            5.554451542275125,
+            40.61133011486613
+          ],
+          "q": [
+            0,
+            0.45471530190602555,
+            0,
+            -0.8906368475492759
+          ]
+        },
+        "grip": 0,
+        "revision": 1
+      },
+      "again": {
+        "id": "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[46.57,42.16,2.2,null]\\\\\\\",0]\\\"]\",1]",
+        "owner": "[\"seat\",\"[\\\"[46.57,42.16,2.2,null]\\\",0]\"]",
+        "place": {
+          "actor": "player",
+          "slot": "left"
+        },
+        "grip": 1,
+        "revision": 2
+      },
+      "released": {
+        "id": "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[46.57,42.16,2.2,null]\\\\\\\",0]\\\"]\",1]",
+        "owner": "[\"seat\",\"[\\\"[46.57,42.16,2.2,null]\\\",0]\"]",
+        "place": {
+          "city": "Waterloo",
+          "room": "exterior",
+          "level": 0,
+          "anchor": "[\"satchel\",100064]",
+          "xyz": [
+            47.5390635017992,
+            5.552517388251419,
+            40.97872991030176
+          ],
+          "q": [
+            0,
+            -0.2427847754978446,
+            0,
+            -0.9700801785349813
+          ]
+        },
+        "grip": 0,
+        "revision": 3
+      }
+    }
+  },
+  "food": {
+    "source": "77c4d013780c46d65ed42ab752b0dabbad0e9c37",
+    "script": "../spec-food-and-drink-items/probe.mjs",
+    "runs": [
+      {
+        "place": "B",
+        "actions": [
+          {
+            "stage": "before",
+            "cash": 45,
+            "room": 39606058,
+            "prompt": "E\nGrab a cold drink · $2"
+          },
+          {
+            "stage": "contact",
+            "cash": 43,
+            "id": "[\"city-property\",\"[\\\"order\\\",1]\",1]",
+            "place": {
+              "parent": "[\"city-property\",\"pack\",0]",
+              "slot": "main"
+            },
+            "hand": "drink",
+            "visible": true,
+            "left": 3,
+            "inventory": 3,
+            "room": 39606058,
+            "notice": "Bought drink  −$2 · $43 left"
+          },
+          {
+            "stage": "collected",
+            "cash": 43,
+            "id": "[\"city-property\",\"[\\\"order\\\",1]\",1]",
+            "place": {
+              "parent": "[\"city-property\",\"pack\",0]",
+              "slot": "main"
+            },
+            "hand": "drink",
+            "visible": true,
+            "left": 3,
+            "inventory": 3,
+            "room": 39606058,
+            "prompt": "E\nSit down",
+            "notice": "Bought drink  −$2 · $43 left"
+          },
+          {
+            "stage": "early",
+            "cash": 43,
+            "id": "[\"city-property\",\"[\\\"order\\\",1]\",1]",
+            "place": {
+              "parent": "[\"city-property\",\"pack\",0]",
+              "slot": "main"
+            },
+            "hand": "drink",
+            "visible": true,
+            "left": 3,
+            "inventory": 3,
+            "room": 39606058,
+            "notice": "Bought drink  −$2 · $43 left"
+          },
+          {
+            "stage": "finished",
+            "cash": 43,
+            "id": "[\"city-property\",\"[\\\"order\\\",1]\",1]",
+            "place": {
+              "parent": "[\"city-property\",\"pack\",0]",
+              "slot": "main"
+            },
+            "hand": "drink",
+            "visible": true,
+            "left": 2,
+            "inventory": 2,
+            "room": 39606058,
+            "prompt": "E\nSit down",
+            "notice": "Bought drink  −$2 · $43 left"
+          },
+          {
+            "stage": "away",
+            "cash": 43,
+            "id": "[\"city-property\",\"[\\\"order\\\",1]\",1]",
+            "place": {
+              "parent": "[\"city-property\",\"pack\",0]",
+              "slot": "main"
+            },
+            "visible": false,
+            "left": 2,
+            "inventory": 2,
+            "room": 225058918,
+            "notice": "Bought drink  −$2 · $43 left"
+          },
+          {
+            "stage": "reload",
+            "cash": 43,
+            "id": "[\"city-property\",\"[\\\"order\\\",1]\",1]",
+            "place": {
+              "parent": "[\"city-property\",\"pack\",0]",
+              "slot": "main"
+            },
+            "left": 2,
+            "inventory": 2
+          }
+        ],
+        "utc": "2026-10-06T17:00:00Z",
+        "start": 39606058
+      },
+      {
+        "place": "C",
+        "actions": [
+          {
+            "stage": "before",
+            "cash": 45,
+            "room": 555850424,
+            "prompt": "E\nGet a canned tea · $2"
+          },
+          {
+            "stage": "contact",
+            "cash": 43,
+            "id": "[\"city-property\",\"[\\\"order\\\",1]\",1]",
+            "place": {
+              "parent": "[\"city-property\",\"pack\",0]",
+              "slot": "main"
+            },
+            "hand": "drink",
+            "visible": true,
+            "left": 3,
+            "inventory": 3,
+            "room": 555850424,
+            "notice": "Bought drink  −$2 · $43 left"
+          },
+          {
+            "stage": "collected",
+            "cash": 43,
+            "id": "[\"city-property\",\"[\\\"order\\\",1]\",1]",
+            "place": {
+              "parent": "[\"city-property\",\"pack\",0]",
+              "slot": "main"
+            },
+            "hand": "drink",
+            "visible": true,
+            "left": 3,
+            "inventory": 3,
+            "room": 555850424,
+            "prompt": "E\nTake a sip",
+            "notice": "Bought drink  −$2 · $43 left"
+          },
+          {
+            "stage": "early",
+            "cash": 43,
+            "id": "[\"city-property\",\"[\\\"order\\\",1]\",1]",
+            "place": {
+              "parent": "[\"city-property\",\"pack\",0]",
+              "slot": "main"
+            },
+            "hand": "drink",
+            "visible": true,
+            "left": 3,
+            "inventory": 3,
+            "room": 555850424,
+            "notice": "Bought drink  −$2 · $43 left"
+          },
+          {
+            "stage": "away",
+            "cash": 43,
+            "id": "[\"city-property\",\"[\\\"order\\\",1]\",1]",
+            "place": {
+              "parent": "[\"city-property\",\"pack\",0]",
+              "slot": "main"
+            },
+            "visible": false,
+            "left": 3,
+            "inventory": 3,
+            "notice": "Bought drink  −$2 · $43 left"
+          },
+          {
+            "stage": "reload",
+            "cash": 43,
+            "id": "[\"city-property\",\"[\\\"order\\\",1]\",1]",
+            "place": {
+              "parent": "[\"city-property\",\"pack\",0]",
+              "slot": "main"
+            },
+            "left": 3,
+            "inventory": 3
+          },
+          {
+            "stage": "back",
+            "cash": 43,
+            "id": "[\"city-property\",\"[\\\"order\\\",1]\",1]",
+            "place": {
+              "parent": "[\"city-property\",\"pack\",0]",
+              "slot": "main"
+            },
+            "left": 3,
+            "inventory": 3,
+            "room": 555850424,
+            "prompt": "E\nGet a canned tea · $2"
+          },
+          {
+            "stage": "full",
+            "cash": 43,
+            "id": "[\"city-property\",\"[\\\"order\\\",1]\",1]",
+            "place": {
+              "parent": "[\"city-property\",\"pack\",0]",
+              "slot": "main"
+            },
+            "left": 3,
+            "inventory": 3,
+            "room": 555850424,
+            "prompt": "E\nGet a canned tea · $2",
+            "notice": "Your bag is full. Open your phone."
+          }
+        ],
+        "utc": "2026-09-17T21:03:00Z",
+        "start": 555850424
+      }
+    ]
+  }
+}

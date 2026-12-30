@@ -1,3 +1,6 @@
+import {ref,literal} from '../localized-text-system/index.ts'
+import {english} from '../localized-text-system/screen.ts'
+import {choice,label} from '../localized-text-system/city.ts'
 import {entranceLevel} from '../../levels.ts'
 import {two} from '../../eng-two-plan.ts'
 import {contains,type Location} from './coverage.ts'
@@ -74,36 +77,39 @@ export default {
         return service.prepare(speaker,origin,clock.now().instant)
       }
     }
-    function finish(c?:Receipt){
-      if(!c)return ''
+    function exchange(c:Receipt){
       const result=c.origin==='meeting'?service.exchange(c):service.confirm(c)
-      return typeof result==='object'&&result.left==='give'?' We traded numbers.':' No numbers exchanged.'
+      return label(typeof result==='object'&&result.left==='give'?'phone.contacts.exchanged':'phone.contacts.declined')
     }
+    // Keep the English projection for the existing job and household callbacks.
+    function finish(c?:Receipt){return c?' '+english(exchange(c)):''}
     function topic(target:string|number,choices:Choice[],valid:()=>boolean){
       const speaker=identify(target)
       if(!speaker||service.contact('player',speaker)&&service.contact(speaker,'player'))return
       const decide=offer(target,'meeting')
-      if(decide)choices.push(['Trade numbers',()=>{
+      if(decide)choices.push(choice(label('phone-network-and-numbers.choice.trade-numbers'),()=>{
         const c=valid()&&decide()
-        const reply=c?finish(c):'No numbers exchanged.'
-        city.close();city.notify(reply.trim())
-      }])
+        const reply=c?exchange(c):label('phone.contacts.declined')
+        city.close();city.notify(reply)
+      }))
     }
     function options(choices:Choice[]){
       const contacts=()=>{
         const entries=service.contacts('player')
-        city.show('Contacts',['My number · '+(service.self('player')?.number??'Unavailable'),
-          ...entries.map(e=>e.name+' · '+e.number)].join('\n'),[['Back',()=>city.phone()]])
+        const number=service.self('player')?.number
+        city.show(label('phone-network-and-numbers.page.contacts'),[
+          number?ref('phone.contacts.self',{number:literal(number)}):label('phone.contacts.unknown'),
+          ...entries.map(e=>ref('phone.contacts.entry',{name:literal(e.name??''),number:literal(e.number??'')}))],[choice(label('phone.home.back'),()=>city.phone())])
       }
       const entries=service.businesses().sort((a,b)=>a[1].localeCompare(b[1]))
       function page(start:number){
         const buttons:Choice[]=[]
-        if(start>0)buttons.push(['Previous',()=>page(start-6)])
-        if(start+6<entries.length)buttons.push(['Next',()=>page(start+6)])
-        buttons.push(['Back',()=>city.phone()])
-        city.show('Business directory',entries.slice(start,start+6).map(([k,name])=>name+' · '+service.business(k)?.number).join('\n'),buttons)
+        if(start>0)buttons.push(choice(label('phone-network-and-numbers.choice.previous'),()=>page(start-6)))
+        if(start+6<entries.length)buttons.push(choice(label('phone-network-and-numbers.choice.next'),()=>page(start+6)))
+        buttons.push(choice(label('phone.home.back'),()=>city.phone()))
+        city.show(label('phone-network-and-numbers.page.business-directory'),entries.slice(start,start+6).map(([k,name])=>ref('phone.contacts.entry',{name:literal(name),number:literal(service.business(k)?.number??'')})),buttons)
       }
-      choices.push(['Contacts',contacts],['Business directory',()=>page(0)])
+      choices.push(choice(label('phone.home.contacts'),contacts),choice(label('phone.home.business'),()=>page(0)))
     }
     const ledger=cityAccount(city.state,saved?.mobile?.activation??clock.now().instant)
     const phone=carrier(clock,ledger,()=>ctx.checkpoint(),saved?.mobile,()=>{

@@ -71,8 +71,9 @@ echo "$version" >> ../deploys
  return {a,b,old,docs,budget,file,read,write,poll}
 }
 
-for(const mode of ['current','proposed'])test(mode+' release notices each performance check input on its own',t=>{
- for(const input of ['tools/things/performance-budget/meter.mjs','tools/things/capture-harness/run.mjs','design/specs/performance-budget.md']){
+for(const mode of ['current','proposed'])test(mode+' release notices each certification input on its own',t=>{
+ for(const input of ['tools/things/performance-budget/meter.mjs','tools/things/capture-harness/run.mjs',
+   'tools/things/movement-test-courses/check.mjs','tools/things/player-controller/check.mjs','design/specs/performance-budget.md']){
   const {poll,docs,budget}=setup(t,mode,input)
   poll(0,docs,'skip')
   poll(1,budget,'fail')

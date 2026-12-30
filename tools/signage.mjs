@@ -1,3 +1,11 @@
+import {install} from './things/campus-building-registry/install.mjs'
+import {verifyTiles} from './things/campus-building-registry/projection.mjs'
+import {fixed,tiles} from '../src/things/campus-building-registry/fixed.ts'
+import {tileKey} from '../src/things/campus-building-registry/presentation.ts'
+import {hash,json} from './things/placement-data/records.mjs'
+import {mkdirSync,existsSync,rmSync,mkdtempSync} from 'node:fs'
+import {resolve,join} from 'node:path'
+import assert from 'node:assert/strict'
 import {section} from '../src/light-rail.ts'
 // Draw all venue lettering in one offline pass so loading a room never blocks on font measurements or texture uploads.
 import {storefront} from './plaza-signs.mjs'
@@ -23,15 +31,26 @@ const data=JSON.parse(readFileSync(out+'campus.json'))
 data.assembly=JSON.parse(readFileSync(out+'assembly.json'))
 const land=readFileSync(out+'ground.bin')
 const plan=new Plan(data,new Ground(land.buffer.slice(land.byteOffset,land.byteOffset+land.length)))
-const list=new Map()
+const list=new Map(),bindings=new Map()
+let context
+const scope=l=>{context=l?.b.ref||l?.b.id}
 const gfx={walls:new MeshLambertMaterial(),poster:{
-  sign(batch,title,x,y,z,w,h,yaw=0,bg=0x182126,fg=0xfffcf3,style='plain',sub=''){
-    const key=[title,bg,fg,style,sub].join('|')
+  sign(batch,title,x,y,z,w,h,yaw=0,bg=0x182126,fg=0xfffcf3,style='plain',sub='',place,room){
+    // Match Signs.sign: tinted civic number plates sample the neutral digits.
+    if(style==='civic'&&fg===0x17191c){bg=0x282e30;fg=0xfff7dd}
+    const key=tileKey(title,bg,fg,style,sub,place,room)
+    if(context!==undefined){
+      const keys=bindings.get(context)??new Set()
+      keys.add(key)
+      bindings.set(context,keys)
+    }
+    if(key!==[title,bg,fg,style,sub].join('|'))title=key.split('|')[0]
     if(!list.has(key)||list.get(key).h<h)list.set(key,{key,title,w,h,bg,fg,style,sub})
   }
 }}
 const arch=new Architecture(plan,gfx)
 for(const l of plan.layouts)if(l.b.visit){
+  scope(l)
   const part=arch.make(l,true)
   arch.live.set(l,part)
   if(l.doors.length)arch.doors(l.doors[0],1)
@@ -43,7 +62,8 @@ for(const l of plan.layouts)if(l.b.visit){
 }
 // Exterior signs also appear on residences and standalone wings without
 // a public room. Build each exterior and let the renderer select its skin.
-for(const l of plan.layouts)if(!l.b.visit)arch.make(l,true)
+for(const l of plan.layouts)if(!l.b.visit){scope(l);arch.make(l,true)}
+scope()
 for(let i=0;i<5;i++)for(const south of [true,false])section(gfx,gfx.walls,i,south)
 const site=new CampusProps(new Physics(plan),gfx,new Group())
 for(const cell of site.cells.values())for(const fn of cell.work)fn(new Batch())
@@ -65,6 +85,17 @@ for(const font of ['Arial Black.ttf','Georgia.ttf','Georgia Bold.ttf','Georgia I
 for(const font of ['Hiragino Sans GB','STHeiti Medium','AppleSDGothicNeo']){
   try{GlobalFonts.registerFromPath('/System/Library/Fonts/'+font+'.ttc',font)}catch{}
 }
+// Retain standalone callers absent from the current Plan traversal.
+for(const [title,bg,fg,style,w,h] of [
+  ['HH   Lecture theatre',2439234,15000023,'uw',4,.59],
+  ['HH   Seminar room',2439234,15000023,'uw',4,.59],
+  ['GH   Graduate House',1515040,16775920,'uw',4,.59],
+  ['COMMON GROUND',5454377,15000023,'plain',1.5,.24],
+  ['UNIVERSITY OF WATERLOO',15845942,2370609,'plain',1.5,.24],
+  ['iXpress',16053486,1331859,'rail',1.3,.23],
+  ['Elevators',2370609,15000023,'plain',1,.23],
+  ['STOP',11935772,16052446,'plain',.63,.23]
+])gfx.poster.sign(null,title,0,0,0,w,h,0,bg,fg,style)
 const size=4096
 const units=[...list.values()].filter(v=>v.style!=='art')
 const shops=new Set(['shop','deli','coffee','grill','cafe','letters'])
@@ -110,6 +141,13 @@ while(arrange(scale)>size){
   scale-=.0125
   if(scale<.45)throw Error('Not enough space on the signage atlas')
 }
+// Pin the original UVs for a text-only bake. A genuinely new mount falls
+// through to the ordinary packer. Never rescale other pages for a rename.
+const previous=existsSync(out+'signs.json')?JSON.parse(readFileSync(out+'signs.json')):{}
+const slots=new Map(Object.entries(previous).map(([key,rect])=>[tiles[key]??key,rect]))
+if(units.every(v=>slots.has(v.key))){
+  for(const v of units)[v.x,v.y,v.width,v.height]=slots.get(v.key)
+}
 console.log('Signage',units.length,'scale',scale.toFixed(3))
 const c=createCanvas(size,size),g=c.getContext('2d')
 const hex=n=>'#'+n.toString(16).padStart(6,'0')
@@ -129,7 +167,9 @@ function draw(v){
   const text=(s,a,b,font='bold 67px "Barlow Condensed"',col=ink,width=sx-18)=>{
     g.font=/[\u3000-\u9fff\uac00-\ud7af]/.test(s)?font.replace(/px.+$/,'px "Arial Unicode MS"'):font;g.fillStyle=col
     const inkWidth=g.measureText(s).width
-    g.save();g.translate(a,b);g.scale(Math.min(1,width/(inkWidth||1)),1)
+    const fit=Math.min(1,width/(inkWidth||1))
+    const marker=v.key===fixed.PSE.code+'|2040357|15185695|plain|'
+    g.save();g.translate(a,b);g.scale(fit,marker?fit:1)
     g.fillText(s,0,0);g.restore()
   }
   const line=(a,b,d,e,color=ink,width=1.5)=>{
@@ -305,6 +345,32 @@ function draw(v){
   coords[v.key]=[x,y,w,h]
 }
 for(const v of units)draw(v)
-writeFileSync(out+'signs.webp',c.toBuffer('image/webp',97))
-drawPosters([...list.values()].filter(v=>v.style==='art'),coords,out)
-writeFileSync(out+'signs.json',JSON.stringify(coords))
+// Stage all outputs. A missing mount fails before touching the live pair.
+const stage=mkdtempSync(join(resolve(process.argv.slice(2).find(arg=>!arg.startsWith('--'))??'..'),'lettering-'))+'/'
+try{
+  writeFileSync(stage+'signs.webp',c.toBuffer('image/webp',97))
+  const posters=[...list.values()].filter(v=>v.style==='art')
+  const preserveArt=process.argv.includes('--lettering-only')&&existsSync(out+'posters.webp')&&posters.every(v=>previous[v.key])
+  if(preserveArt)for(const v of posters)coords[v.key]=previous[v.key]
+  else drawPosters(posters,coords,stage)
+  for(const [old,key] of Object.entries(tiles)){
+    assert(coords[key],'Missing replacement '+key)
+    assert(!coords[old],'Legacy lettering was rendered '+old)
+    coords[old]=coords[key]
+  }
+  const mounts=Object.fromEntries([...bindings].filter(([k])=>typeof k==='string').map(([k,v])=>[k,[...v].sort()]))
+  for(const keys of Object.values(mounts))for(const key of keys)assert(coords[key],key)
+  const stamp={version:1,labels:hash(json({aliases:tiles,fixed})),keys:hash(json(coords)),
+    texture:hash(readFileSync(stage+'signs.webp')),mounts}
+  writeFileSync(stage+'signs.json',JSON.stringify(coords))
+  writeFileSync(stage+'signage.json',json(stamp))
+  verifyTiles(coords,stamp,readFileSync(stage+'signs.webp'),tiles,fixed)
+  const changes=[]
+  const registry=out+'things/campus-building-registry/'
+  mkdirSync(registry,{recursive:true})
+  for(const file of ['signs.json','signs.webp',...preserveArt?[]:['posters.webp'],'signage.json']){
+    const target=(file==='signage.json'?registry:out)+file
+    changes.push([stage+file,target])
+  }
+  install(stage,changes)
+}finally{rmSync(stage,{recursive:true,force:true})}

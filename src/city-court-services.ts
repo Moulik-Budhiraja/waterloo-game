@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {Batch,BOARD,LIGHT,PANEL,SLATS,STEEL,STONE,TILE,WOOD} from './mesh.ts'
 import {half,pi,ivory,silver} from './furniture.ts'
 import {gridLights,white,black} from './shoproom.ts'
@@ -21,8 +22,8 @@ export function convenienceRoom(r:Room,t:Tenant){
   for(const z of [-3.533,.332,4.218])stock(r,-.119,z,half,2.817,1.401,z<0?'toiletries':'snacks',true)
   service(r,-.295,-6.636,2.796,0,0xae3428,ivory)
   order(r,.079,-6.56)
-  r.counter('Get a snack',.123,-6.131,'snack')
-  r.counter('Grab a cold drink',1.197,-2.957,'drink')
+  r.counter(words('city-court-services.counter.get-a-snack'),.123,-6.131,'snack')
+  r.counter(words('city-court-services.counter.grab-a-cold-drink'),1.197,-2.957,'drink')
   r.label(t.sign,0,1.948,-8.718,3.916,.742,0,t.back,t.ink,'shop')
   m.box(.064,1.914,-8.808,4.118,.899,.078,t.back)
   for(let i=0;i<11;i++){
@@ -68,7 +69,7 @@ function copier(r:Room,x:number,z:number){
   out.visible=lamp.visible=false
   let time=4
   const [u,v]=r.world(x,z+.816)
-  r.activity.interact(u,r.y,v,'Print a test page',note=>{
+  r.activity.interact(u,r.y,v,words('city-court-services.action.print-a-test-page'),note=>{
     time=0
     note(758,.027,.051,0)
     note(115,.018,.622,.201)
@@ -104,7 +105,7 @@ function postage(r:Room,x:number,z:number){
   dial.visible=false
   let time=4
   const [u,v]=r.world(x,z+.572)
-  r.activity.interact(u,r.y,v,'Weigh a parcel',note=>{
+  r.activity.interact(u,r.y,v,words('city-court-services.action.weigh-a-parcel'),note=>{
     time=0
     note(191,.02,.079,.909)
     note(841,.026,.099,1.282)
@@ -189,7 +190,7 @@ function buildingModel(r:Room,x:number,z:number){
   const tower=assembly(r,block,x,1.079,z,'Leasing office model')
   let angle=0,goal=0
   const [u,v]=r.world(x-.718,z)
-  r.activity.interact(u,r.y,v,'Turn the building model',note=>{
+  r.activity.interact(u,r.y,v,words('city-court-services.action.turn-the-building-model'),note=>{
     goal+=half
     note(183,.024,.122,.01)
     note(256,.018,.072,.736)

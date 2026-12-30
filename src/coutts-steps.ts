@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {loadCold} from './things/level-of-detail/cold.ts'
 import {PLASTER,SOIL,STEEL} from './mesh.ts'
 import {couttsLocal,couttsWorld,couttsYaw} from './coutts-plan.ts'
 import type {Grade} from './height.ts'
@@ -30,7 +30,7 @@ type Knot=readonly [number,number]
 const follow=(line:readonly Knot[],u:number)=>{
   let i=1
   while(i<line.length-1&&u>line[i][0])i++
-  const [a,h]=line[i-1],[b,k]=line[i],t=Math.max(0,Math.min(1,(u-a)/(b-a)))
+  const a=line[i-1][0],h=line[i-1][1],b=line[i][0],k=line[i][1],t=Math.max(0,Math.min(1,(u-a)/(b-a)))
   return h+(k-h)*t
 }
 export const landings=flights.reduce<number[]>((h,[,,n])=>[...h,h.at(-1)!-riser*n],[high])
@@ -140,7 +140,7 @@ export class CouttsSteps{
       corners.forEach((c,k)=>this.walls.push(site.physics.outdoor.line(c,corners[(k+1)%4],r,top-guard-3,top)))
     }
   }
-  async load(url='/assets/'+stepsAsset){this.adopt((await new GLTFLoader().loadAsync(url)).scene)}
+  async load(url='/assets/'+stepsAsset){this.adopt((await loadCold(url)).scene)}
   adopt(scene:T.Object3D){
     for(const name of ['Stair','Rail'])for(const distant of [false,true]){
       const model=scene.getObjectByName(name+(distant?'_far':''))

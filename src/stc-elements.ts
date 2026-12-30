@@ -1,3 +1,4 @@
+import {label as words,relabel} from './things/localized-text-system/city.ts'
 import * as T from 'three'
 import {half,silver,ink,ivory} from './furniture.ts'
 import {LIGHT,PAINT,STEEL,STONE} from './mesh.ts'
@@ -60,12 +61,12 @@ function native(r:Room,z:number){
     return lamp(r,z,x,.981,.193,.019,colour,'Native element '+labels[i])
   })
   let chosen=0,elapsed=0
-  const action=r.activity.interact(p[0],r.y,p[1],'Touch copper',note=>{
+  const action=r.activity.interact(p[0],r.y,p[1],words('stc-elements.action.touch-copper'),note=>{
     lights.forEach((l,i)=>l.visible=i===chosen)
     note([523,659,392][chosen],.052,.362,0)
     elapsed=8
     chosen=(chosen+1)%3
-    action.label='Touch '+labels[chosen]
+    relabel(action,words((['stc-elements.action.touch-copper','stc-elements.action.silver','stc-elements.action.sulfur'] as const)[chosen]))
   },1.783)
   action.repeat=true
   action.inspect=closeUp(r,z)
@@ -84,7 +85,7 @@ function battery(r:Room,z:number){
   })
   const lights=Array.from({length:7},(_,i)=>lamp(r,z,.151,1.062+.058*i,.197,.038,i>4?0xffc72f:0x83e5c0,'Voltaic cell'))
   let t=8
-  const action=r.activity.interact(p[0],r.y,p[1],'Test the voltaic pile',note=>{
+  const action=r.activity.interact(p[0],r.y,p[1],words('stc-elements.action.test-the-voltaic-pile'),note=>{
     t=0
     for(let j=0;j<4;j++)note(329.63*Math.pow(2,j/6),.038,.21,.133*j)
   },1.743)
@@ -109,12 +110,12 @@ function spectrum(r:Room,z:number){
   for(const [i,s] of ['400','500','600','700 nm'].entries())r.label(s,face-.021,.991,z-.321+i*.214,.148,.047,-half,ivory,ink)
   const lights=spectra.map((lines,i)=>lines.map(([nm,color])=>lamp(r,z,(nm-550)*.00214,1.24,.016,.253,color,i?'He line':'H line')))
   let next=0,t=0
-  const action=r.activity.interact(p[0],r.y,p[1],'View hydrogen spectrum',note=>{
+  const action=r.activity.interact(p[0],r.y,p[1],words('stc-elements.action.view-hydrogen-spectrum'),note=>{
     lights.forEach((set,i)=>set.forEach(l=>l.visible=i===next))
     note(next?783.99:587.33,.032,.28,0)
     t=21
     next=1-next
-    action.label=next?'View helium spectrum':'View hydrogen spectrum'
+    relabel(action,next?words('stc-elements.action.view-helium-spectrum'):words('stc-elements.action.view-hydrogen-spectrum'))
   },1.769)
   action.repeat=true
   action.inspect=closeUp(r,z,12)

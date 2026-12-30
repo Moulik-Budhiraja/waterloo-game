@@ -1,0 +1,241 @@
+{
+  "version": 1,
+  "item": "sign-face-generator",
+  "model": "ontario-600-300",
+  "budget": "prop",
+  "seed": 713,
+  "reference": "stop",
+  "origin": "mount",
+  "sources": [
+    {
+      "url": "https://www.library.mto.gov.on.ca/SydneyPLUS/Sydney/Portal/default.aspx?component=AAAAIY&record=d5777174-8f0a-4720-8dd6-476b859b3682",
+      "date": "2026-12-19",
+      "dimensions": [
+        0.6,
+        0.3,
+        0.003
+      ],
+      "qualification": "undated installation, access date used"
+    }
+  ],
+  "inputs": [
+    {
+      "path": "../../../../src/things/asset-pipeline/index.ts",
+      "sha256": "26f026824c47fba47c22025df523789f275697f7b710c906d5a461a11d72b71e"
+    },
+    {
+      "path": "../../../../src/things/material-library/index.ts",
+      "sha256": "3c78825cfa75df3494c80eaee29313f637cc1e871807dc5345ee8262566f507f"
+    },
+    {
+      "path": "../../../../src/things/material-library/shader.ts",
+      "sha256": "362c5c977cedb916cb8705b9e51cb1443ca898573e4ccacd83cb613c0b0bb500"
+    },
+    {
+      "path": "../../../../src/things/sign-face-generator/finish.ts",
+      "sha256": "5a0ac2511bc7ec6a659809ec97ac4b117df10098481c0d3aec6004b866829e86"
+    },
+    {
+      "path": "../../../stop-sign.py",
+      "sha256": "73f9c0b64b3ab2f66a258ffc416dcf7944ec271072f9006465a4e3b0d7fa2e25"
+    },
+    {
+      "path": "../compile.mjs",
+      "sha256": "265de1f5a83ca877ec2170c14470e33c9a53918a263b5f738fdc21c0fdaca14a"
+    },
+    {
+      "path": "../entries.mjs",
+      "sha256": "e418df959a06d8fdd1956b8bb84c6ebc73804f2caa502fce0be5319c1f6abb0b"
+    },
+    {
+      "path": "../fonts.json",
+      "sha256": "b0c983db936de064303916a0911514ebcdfde9c0732a4f210503297a6020adc4"
+    },
+    {
+      "path": "../fonts/barlow-condensed-OFL.txt",
+      "sha256": "046ee27d8bddc6b6ee08eee53c96dbf3ec1f6df561644e018507dd8ffcb11d31"
+    },
+    {
+      "path": "../fonts/barlow-condensed-latin-700-normal.woff2",
+      "sha256": "3787a5a419171630e6890cfa47c4da067474d005cd0ff8dc11ec090fdc3ee2b8"
+    },
+    {
+      "path": "../fonts/barlow-condensed-latin-ext-700-normal.woff2",
+      "sha256": "9d351bd9222bfab90f943850f8039aa73cdb40e0a6cfe4127308a48bef59d5f5"
+    },
+    {
+      "path": "../fonts/inter-OFL.txt",
+      "sha256": "3b0a5fca3d17942cde889069889dedbbbd075e9b599968c82a95f4d944e9b345"
+    },
+    {
+      "path": "../fonts/inter-latin-600-normal.woff2",
+      "sha256": "f9a06e79cd3a2a20951c0f0e28f66dd0e6d3fda73911d640a2125c8fcb78f21a"
+    },
+    {
+      "path": "../fonts/inter-latin-700-normal.woff2",
+      "sha256": "6f56409fd3d64bb85f7d070bce20749db2d66b6d63cec586cc22d1c761be2491"
+    },
+    {
+      "path": "../fonts/inter-latin-ext-600-normal.woff2",
+      "sha256": "e4bdf67b0cd15ca9e184509275be95db942195d3cc2b17f6a0452f2adf75d0bf"
+    },
+    {
+      "path": "../fonts/inter-latin-ext-700-normal.woff2",
+      "sha256": "143f9504f1377012aa3e39c90c4354ef429cb0494b9ac0e1437f1a81e5412236"
+    },
+    {
+      "path": "../manual.json",
+      "sha256": "469dc80702bf95a8e2c58b3e709afdcff85ab91c1f9b2d665f6f969c67898a50"
+    },
+    {
+      "path": "../manual.py",
+      "sha256": "316b9e0a380b9cb3d8394f8f2d201bac24bab5fbf23fe8e7053475c464c36f13"
+    },
+    {
+      "path": "../mesh.py",
+      "sha256": "3ee83a78544d05112a9723076f8c8e708232513e6eeb23eddf90ad86311c87d8"
+    },
+    {
+      "path": "build.py",
+      "sha256": "149711d3d7ad95e2d3be88d589dddcfd5b7aeb4b9089c8f41c012f40bf9a803f"
+    },
+    {
+      "path": "curves.json",
+      "sha256": "ebba05f2f8dcf1a2f6a7cc78c78c5db0bc8855a679dcd6c8d9828be4cf26f396"
+    },
+    {
+      "path": "../panels.mjs",
+      "sha256": "69cd8370dcc91105cad8aa678705e764014f7b8b52f5036db44d4b780e21e51c"
+    },
+    {
+      "path": "../patterns.br",
+      "sha256": "88c9667e69f515442f5d19849b6bb6b51f3d332350c2fab3fe4575a4cc4b8ddd"
+    },
+    {
+      "path": "../patterns.json",
+      "sha256": "16a67d37ed02cbff1f50fac3f5889cb9d8b2f59598a80ad24b432d032f4e6dc0"
+    },
+    {
+      "path": "../patterns.mjs",
+      "sha256": "a776b9749bd93d4208355b574673721049109b612b30bcb260a8e663ea2b8866"
+    },
+    {
+      "path": "../patterns.py",
+      "sha256": "9d509b78923a4eb8f714f0b4b51e55bd8b04c6e3ca1e0fb8213501ee0c356251"
+    },
+    {
+      "path": "../prepare.mjs",
+      "sha256": "c62c5f4069a3b6e853b6e41e37a2d5de638de684b77b290cfbd4eda67b78da13"
+    },
+    {
+      "path": "../profile.mjs",
+      "sha256": "60411a3e06ed634de1559fe0fe283c58d0dc8762b3447ca176662cc31af267eb"
+    },
+    {
+      "path": "../requirements.txt",
+      "sha256": "cad49fe336d63f2ac37f137e60d37c409333674b843c0def825bfc847d25835f"
+    },
+    {
+      "path": "../shape.py",
+      "sha256": "431a5cf9ca0554bbc621edc8ce7561f7816b28e3e384d72e86bc27b0286e8250"
+    },
+    {
+      "path": "../street-names.json",
+      "sha256": "d9b326c4e30fa6bfc7704b1bd18cc512ede4279142de138c98f996543e8b51b9"
+    },
+    {
+      "path": "../verify.mjs",
+      "sha256": "db4f8bf87830f2d356d3e536cbb56ac3329a9b5eda2f5d6a0be6ea1fa0ce52fc"
+    }
+  ],
+  "variants": [
+    {
+      "id": "ra-1t-en-300-600",
+      "tint": {},
+      "outputs": [
+        "ra-1t-en-300-600-l0.glb",
+        "ra-1t-en-300-600-l1.glb",
+        "ra-1t-en-300-600-l2.glb"
+      ]
+    }
+  ],
+  "levels": [
+    {
+      "bounds": [
+        0.6,
+        0.3,
+        0.003
+      ],
+      "maxInstances": 4,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        0.6,
+        0.3,
+        0.003
+      ],
+      "maxInstances": 4,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        0.6,
+        0.3,
+        0.003
+      ],
+      "maxInstances": 4,
+      "eligible": false
+    }
+  ],
+  "parts": [
+    {
+      "id": "panel",
+      "parent": null,
+      "slots": [
+        "sheet"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "bolted",
+      "status": "decorative",
+      "shapes": [],
+      "reason": "Collision belongs to the existing host post",
+      "intact": "panel",
+      "replacement": null
+    }
+  ],
+  "slots": [
+    {
+      "id": "sheet"
+    }
+  ],
+  "sockets": [
+    {
+      "id": "mount",
+      "part": "panel",
+      "center": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.108,
+        0.044,
+        0.001
+      ]
+    }
+  ],
+  "clips": [],
+  "joints": []
+}

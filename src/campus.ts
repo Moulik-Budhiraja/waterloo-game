@@ -1,3 +1,4 @@
+import {layoutLabel,layoutCode,mounted} from './things/campus-building-registry/presentation.ts'
 import {Room,storeys} from './room.ts'
 import {core,desk,hanging,studyCluster} from './library.ts'
 import {board,lecture,studyBooth} from './classroom.ts'
@@ -80,8 +81,8 @@ function storefronts(r:Room) {
 function reception(r:Room){
   const b=r.l.b
   if(!r.ground||!b.name||Math.abs(winding(r.outer))<135)return
-  const names:Record<string,string>={AL:'Arts Lecture Hall',TC:'Career Centre',NH:'The Centre',SCH:'W Store',HS:'Health Services',OPT:'Reception',RCH:'Coutts Lecture Hall',M3:'Mathematics 3',E5:'Student Design Centre',PSE:'Engineering 7',QNC:'Quantum-Nano Centre',HH:'Arts',EV3:'Environment',STC:'Science',CIF:'Warriors',PAC:'Athletics'}
-  const name=names[b.ref||'']||b.name
+  const names:Record<string,string>={AL:'Arts Lecture Hall',TC:'Career Centre',NH:'The Centre',SCH:'W Store',HS:'Health Services',OPT:'Reception',RCH:'Coutts Lecture Hall',M3:'Mathematics 3',E5:'Student Design Centre',PSE:mounted('PSE').short,QNC:'Quantum-Nano Centre',HH:'Arts',EV3:'Environment',STC:'Science',CIF:'Warriors',PAC:'Athletics'}
+  const name=names[b.ref||'']||layoutLabel(b.ref)?.short||b.name
   const d=r.l.doors[0],a=d.yaw-r.yaw
   const p=r.toRoom(local(d.x,d.z,d.yaw,-3.242,-8.157))
   const pos=findSpace(r,p,5.312,3.159,a,8.94)
@@ -177,12 +178,12 @@ function academicRoom(r:Room){
   if(r.ground&&(s||b.name)&&!r.l.b.shop){
     for(const door of r.l.doors){
       const p=r.toRoom(local(door.x,door.z,door.yaw,0,-3.771))
-      if(r.inside(...p,.81))hanging(r,b.name||s,...p,door.yaw-r.yaw,Math.min(5.461,door.w+2.12),Math.min(3.016,r.h-.372),color(s))
+      if(r.inside(...p,.81))hanging(r,layoutLabel(b.ref)?.short||b.name||s,...p,door.yaw-r.yaw,Math.min(5.461,door.w+2.12),Math.min(3.016,r.h-.372),color(s))
     }
   }
   if(r.lift){
     const [x,z]=r.toRoom([r.lift.x,r.lift.z])
-    r.label((s||'UW')+'   '+(r.ground?'MAIN':'LEVEL '+r.level),...labelPos(x,z,r.lift.angle-r.yaw),1.277,.267,r.lift.angle-r.yaw,color(s),ivory)
+    r.label((layoutCode(s)||'UW')+'   '+(r.ground?'MAIN':'LEVEL '+r.level),...labelPos(x,z,r.lift.angle-r.yaw),1.277,.267,r.lift.angle-r.yaw,color(s),ivory)
   }
 }
 function labelPos(x:number,z:number,a:number):[number,number,number]{

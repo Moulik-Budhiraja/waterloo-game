@@ -1,0 +1,382 @@
+{
+  "version": 1,
+  "item": "room-plates",
+  "model": "plate",
+  "budget": "small",
+  "seed": 12345,
+  "reference": "stop",
+  "origin": "mount",
+  "sources": [
+    {
+      "url": "https://uwaterloo.ca/facilities/policies-guidelines/interior-signage",
+      "date": "2008-01-09",
+      "dimensions": [
+        0.24,
+        0.122,
+        0.019
+      ],
+      "basis": "Chosen fallback DC finish and size, not measured on site"
+    },
+    {
+      "url": "https://www.brailleliteracycanada.ca/storage/standards/BLC%20Accessible%20Signage%20Guidelines%202024.pdf",
+      "date": "2024-01-01",
+      "dimensions": [
+        0.24,
+        0.122,
+        0.02
+      ],
+      "basis": "2024 guidance. Test fixture only"
+    }
+  ],
+  "inputs": [
+    {
+      "path": "relief.json",
+      "sha256": "cbe4b6dd637c752c610b3927a95fd1b647716a47e789f959e977980546e2d9bf"
+    },
+    {
+      "path": "../outline.py",
+      "sha256": "0a2d80bf15e662f5dfcc2d7a8e826f7927c2c98f0c569274ea9a52dc0694c15c"
+    }
+  ],
+  "variants": [
+    {
+      "id": "printed",
+      "tint": {},
+      "outputs": [
+        "printed-l0.glb",
+        "printed-l1.glb",
+        "printed-l2.glb"
+      ]
+    },
+    {
+      "id": "tactile",
+      "tint": {},
+      "outputs": [
+        "tactile-l0.glb",
+        "tactile-l1.glb",
+        "tactile-l2.glb"
+      ]
+    }
+  ],
+  "levels": [
+    {
+      "bounds": [
+        0.24,
+        0.122,
+        0.0195
+      ],
+      "maxInstances": 8,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        0.24,
+        0.122,
+        0.019
+      ],
+      "maxInstances": 24,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        0.24,
+        0.122,
+        0.019
+      ],
+      "maxInstances": 96,
+      "eligible": false
+    }
+  ],
+  "parts": [
+    {
+      "id": "plate",
+      "parent": null,
+      "slots": [
+        "support",
+        "insert",
+        "fastener",
+        "raised"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0.19,
+      "anchor": "breakaway",
+      "status": "decorative",
+      "reason": "The fixed wall owns collision. Captive studs and bonded insert detach together.",
+      "shapes": [],
+      "intact": "plate",
+      "replacement": null
+    }
+  ],
+  "slots": [
+    {
+      "id": "support",
+      "colour": "#45484a",
+      "roughness": 0.52
+    },
+    {
+      "id": "insert",
+      "colour": "#263548",
+      "roughness": 0.46
+    },
+    {
+      "id": "fastener",
+      "colour": "#45484a",
+      "roughness": 0.52
+    },
+    {
+      "id": "raised",
+      "colour": "#fffaf0",
+      "roughness": 0.46
+    }
+  ],
+  "sockets": [
+    {
+      "id": "mount",
+      "part": "plate",
+      "size": [
+        0.24,
+        0.122,
+        0.001
+      ],
+      "center": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ],
+  "joints": [],
+  "clips": [],
+  "probes": [],
+  "files": {
+    "printed-l0.glb": {
+      "sha256": "0ba4486eb14933330e0f59624c301ea1a079890e0d9f4f419d0156b5b08db9f9",
+      "canonical": "6565dcddb8077f04f054f34ac5992c4f895e6d45a445607e717c086d50ca35b1",
+      "bytes": 14988,
+      "textureBytes": 0,
+      "dimensions": [
+        0.23999999463558197,
+        0.12200000137090683,
+        0.01899999938905239
+      ],
+      "contacts": [],
+      "parts": {
+        "plate": {
+          "triangles": 192,
+          "colourDraws": 3,
+          "shadowDraws": 3,
+          "ranges": [
+            {
+              "slot": "support",
+              "first": 0,
+              "count": 276
+            },
+            {
+              "slot": "insert",
+              "first": 0,
+              "count": 132
+            },
+            {
+              "slot": "fastener",
+              "first": 0,
+              "count": 168
+            }
+          ]
+        }
+      },
+      "triangles": 192,
+      "colourDraws": 3
+    },
+    "printed-l1.glb": {
+      "sha256": "b01b69ef9ca32b0a134345e97b95c6704093b147155dab72c4a24598d4a09689",
+      "canonical": "42a1356c4b1e25bbb6f6bd087d4ea8003428c14d87e46665b91070e2a829b7f1",
+      "bytes": 12336,
+      "textureBytes": 0,
+      "dimensions": [
+        0.23999999463558197,
+        0.12200000137090683,
+        0.01899999938905239
+      ],
+      "contacts": [],
+      "parts": {
+        "plate": {
+          "triangles": 160,
+          "colourDraws": 2,
+          "shadowDraws": 2,
+          "ranges": [
+            {
+              "slot": "support",
+              "first": 0,
+              "count": 348
+            },
+            {
+              "slot": "insert",
+              "first": 0,
+              "count": 132
+            }
+          ]
+        }
+      },
+      "triangles": 160,
+      "colourDraws": 2
+    },
+    "printed-l2.glb": {
+      "sha256": "8e668256952c6365cf6455a172509d32caee4c5e37acd3db7266adeb8146658a",
+      "canonical": "30004ae992fa174f6537a1b194878bdf0584413db1723f715b696503e23c8040",
+      "bytes": 8252,
+      "textureBytes": 0,
+      "dimensions": [
+        0.23999999463558197,
+        0.12200000137090683,
+        0.01899999938905239
+      ],
+      "contacts": [],
+      "parts": {
+        "plate": {
+          "triangles": 88,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "support",
+              "first": 0,
+              "count": 264
+            }
+          ]
+        }
+      },
+      "triangles": 88,
+      "colourDraws": 1
+    },
+    "tactile-l0.glb": {
+      "sha256": "e611b0df2fbdf9e239ee2b44bbb387239f1099f433745795e398b574f07585da",
+      "canonical": "7e056b938ebab066e78231d1717eddf5c9723991994d0206965b227156cf85a2",
+      "bytes": 130720,
+      "textureBytes": 0,
+      "dimensions": [
+        0.23999999463558197,
+        0.12200000137090683,
+        0.019999999552965164
+      ],
+      "contacts": [],
+      "parts": {
+        "plate": {
+          "triangles": 1932,
+          "colourDraws": 4,
+          "shadowDraws": 4,
+          "ranges": [
+            {
+              "slot": "support",
+              "first": 0,
+              "count": 276
+            },
+            {
+              "slot": "insert",
+              "first": 0,
+              "count": 1788
+            },
+            {
+              "slot": "fastener",
+              "first": 0,
+              "count": 168
+            },
+            {
+              "slot": "raised",
+              "first": 0,
+              "count": 3564
+            }
+          ]
+        }
+      },
+      "triangles": 1932,
+      "colourDraws": 4
+    },
+    "tactile-l1.glb": {
+      "sha256": "b01b69ef9ca32b0a134345e97b95c6704093b147155dab72c4a24598d4a09689",
+      "canonical": "42a1356c4b1e25bbb6f6bd087d4ea8003428c14d87e46665b91070e2a829b7f1",
+      "bytes": 12336,
+      "textureBytes": 0,
+      "dimensions": [
+        0.23999999463558197,
+        0.12200000137090683,
+        0.01899999938905239
+      ],
+      "contacts": [],
+      "parts": {
+        "plate": {
+          "triangles": 160,
+          "colourDraws": 2,
+          "shadowDraws": 2,
+          "ranges": [
+            {
+              "slot": "support",
+              "first": 0,
+              "count": 348
+            },
+            {
+              "slot": "insert",
+              "first": 0,
+              "count": 132
+            }
+          ]
+        }
+      },
+      "triangles": 160,
+      "colourDraws": 2
+    },
+    "tactile-l2.glb": {
+      "sha256": "8e668256952c6365cf6455a172509d32caee4c5e37acd3db7266adeb8146658a",
+      "canonical": "30004ae992fa174f6537a1b194878bdf0584413db1723f715b696503e23c8040",
+      "bytes": 8252,
+      "textureBytes": 0,
+      "dimensions": [
+        0.23999999463558197,
+        0.12200000137090683,
+        0.01899999938905239
+      ],
+      "contacts": [],
+      "parts": {
+        "plate": {
+          "triangles": 88,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "support",
+              "first": 0,
+              "count": 264
+            }
+          ]
+        }
+      },
+      "triangles": 88,
+      "colourDraws": 1
+    }
+  },
+  "peak": {
+    "printed": {
+      "triangles": 13824,
+      "colourDraws": 168,
+      "shadowDraws": 168,
+      "uniqueTextureBytes": 0,
+      "coldTextureBytes": 0
+    },
+    "tactile": {
+      "triangles": 27744,
+      "colourDraws": 176,
+      "shadowDraws": 176,
+      "uniqueTextureBytes": 0,
+      "coldTextureBytes": 0
+    }
+  }
+}

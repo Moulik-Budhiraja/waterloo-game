@@ -1,0 +1,1494 @@
+{
+  "date": "2026-12-20",
+  "base": "b161f539c9d951fbb7c8dca2183c940930209848",
+  "device": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)",
+  "camera": [
+    57.8,
+    7.311774959663094,
+    62.89553972798981
+  ],
+  "hinged": [
+    {
+      "leaf": "panelled",
+      "type": "large",
+      "hand": "left",
+      "swing": "in",
+      "stop": 32.7586555480957,
+      "grip": [
+        867.2921999773916,
+        965,
+        525.946023846554
+      ],
+      "closed": [
+        "door/0.8128/leaf"
+      ],
+      "open": []
+    },
+    {
+      "leaf": "panelled",
+      "type": "large",
+      "hand": "left",
+      "swing": "out",
+      "stop": 32.7586555480957,
+      "grip": [
+        867.2921999773916,
+        965,
+        -640.346023846554
+      ],
+      "closed": [
+        "door/0.8128/leaf"
+      ],
+      "open": []
+    },
+    {
+      "leaf": "panelled",
+      "type": "large",
+      "hand": "right",
+      "swing": "in",
+      "stop": 32.7586555480957,
+      "grip": [
+        758.307800022608,
+        965,
+        525.946023846554
+      ],
+      "closed": [
+        "door/0.8128/leaf"
+      ],
+      "open": []
+    },
+    {
+      "leaf": "panelled",
+      "type": "large",
+      "hand": "right",
+      "swing": "out",
+      "stop": 32.7586555480957,
+      "grip": [
+        758.307800022608,
+        965,
+        -640.346023846554
+      ],
+      "closed": [
+        "door/0.8128/leaf"
+      ],
+      "open": []
+    },
+    {
+      "leaf": "panelled",
+      "type": "compact",
+      "hand": "left",
+      "swing": "in",
+      "stop": 31.969614028930664,
+      "grip": [
+        856.7711754931152,
+        965,
+        490.02499936227736
+      ],
+      "closed": [
+        "door/0.8128/leaf"
+      ],
+      "open": []
+    },
+    {
+      "leaf": "panelled",
+      "type": "compact",
+      "hand": "left",
+      "swing": "out",
+      "stop": 31.969614028930664,
+      "grip": [
+        856.7711754931152,
+        965,
+        -604.4249993622774
+      ],
+      "closed": [
+        "door/0.8128/leaf"
+      ],
+      "open": []
+    },
+    {
+      "leaf": "panelled",
+      "type": "compact",
+      "hand": "right",
+      "swing": "in",
+      "stop": 31.969614028930664,
+      "grip": [
+        768.8288245068848,
+        965,
+        490.02499936227736
+      ],
+      "closed": [
+        "door/0.8128/leaf"
+      ],
+      "open": []
+    },
+    {
+      "leaf": "panelled",
+      "type": "compact",
+      "hand": "right",
+      "swing": "out",
+      "stop": 31.969614028930664,
+      "grip": [
+        768.8288245068848,
+        965,
+        -604.4249993622774
+      ],
+      "closed": [
+        "door/0.8128/leaf"
+      ],
+      "open": []
+    },
+    {
+      "leaf": "flush",
+      "type": "large",
+      "hand": "left",
+      "swing": "in",
+      "stop": 32.7586555480957,
+      "grip": [
+        867.2921999773916,
+        965,
+        525.946023846554
+      ],
+      "closed": [
+        "door/0.8128/leaf",
+        "door/0.8128/leaf",
+        "door/0.8128/leaf"
+      ],
+      "open": []
+    },
+    {
+      "leaf": "flush",
+      "type": "large",
+      "hand": "left",
+      "swing": "out",
+      "stop": 32.7586555480957,
+      "grip": [
+        867.2921999773916,
+        965,
+        -640.346023846554
+      ],
+      "closed": [
+        "door/0.8128/leaf",
+        "door/0.8128/leaf",
+        "door/0.8128/leaf"
+      ],
+      "open": []
+    },
+    {
+      "leaf": "flush",
+      "type": "large",
+      "hand": "right",
+      "swing": "in",
+      "stop": 32.7586555480957,
+      "grip": [
+        758.307800022608,
+        965,
+        525.946023846554
+      ],
+      "closed": [
+        "door/0.8128/leaf",
+        "door/0.8128/leaf",
+        "door/0.8128/leaf"
+      ],
+      "open": []
+    },
+    {
+      "leaf": "flush",
+      "type": "large",
+      "hand": "right",
+      "swing": "out",
+      "stop": 32.7586555480957,
+      "grip": [
+        758.307800022608,
+        965,
+        -640.346023846554
+      ],
+      "closed": [
+        "door/0.8128/leaf",
+        "door/0.8128/leaf",
+        "door/0.8128/leaf"
+      ],
+      "open": []
+    },
+    {
+      "leaf": "flush",
+      "type": "compact",
+      "hand": "left",
+      "swing": "in",
+      "stop": 31.969614028930664,
+      "grip": [
+        856.7711754931152,
+        965,
+        490.02499936227736
+      ],
+      "closed": [
+        "door/0.8128/leaf",
+        "door/0.8128/leaf",
+        "door/0.8128/leaf"
+      ],
+      "open": []
+    },
+    {
+      "leaf": "flush",
+      "type": "compact",
+      "hand": "left",
+      "swing": "out",
+      "stop": 31.969614028930664,
+      "grip": [
+        856.7711754931152,
+        965,
+        -604.4249993622774
+      ],
+      "closed": [
+        "door/0.8128/leaf",
+        "door/0.8128/leaf",
+        "door/0.8128/leaf"
+      ],
+      "open": []
+    },
+    {
+      "leaf": "flush",
+      "type": "compact",
+      "hand": "right",
+      "swing": "in",
+      "stop": 31.969614028930664,
+      "grip": [
+        768.8288245068848,
+        965,
+        490.02499936227736
+      ],
+      "closed": [
+        "door/0.8128/leaf",
+        "door/0.8128/leaf",
+        "door/0.8128/leaf"
+      ],
+      "open": []
+    },
+    {
+      "leaf": "flush",
+      "type": "compact",
+      "hand": "right",
+      "swing": "out",
+      "stop": 31.969614028930664,
+      "grip": [
+        768.8288245068848,
+        965,
+        -604.4249993622774
+      ],
+      "closed": [
+        "door/0.8128/leaf",
+        "door/0.8128/leaf",
+        "door/0.8128/leaf"
+      ],
+      "open": []
+    }
+  ],
+  "markers": [
+    {
+      "marker": "release",
+      "velocity": 1,
+      "direction": 0,
+      "obstructed": false,
+      "receipt": "unlatch"
+    },
+    {
+      "marker": "open",
+      "velocity": 1.25,
+      "direction": 1,
+      "obstructed": false,
+      "receipt": "open"
+    },
+    {
+      "marker": "latch",
+      "velocity": 1,
+      "direction": -1,
+      "obstructed": false,
+      "receipt": "shut"
+    },
+    {
+      "marker": "obstruction",
+      "velocity": 1,
+      "direction": 1,
+      "obstructed": true,
+      "receipt": "obstacle"
+    }
+  ],
+  "fold": [
+    {
+      "time": 4,
+      "pose": {
+        "angle": 0,
+        "latched": false
+      },
+      "sockets": [
+        [
+          "door/0.8128/pivot",
+          446.4,
+          1015,
+          -34.925
+        ],
+        [
+          "door/0.8128/joint",
+          812.8,
+          1015,
+          -34.925
+        ],
+        [
+          "door/0.8128/guide",
+          1179.1999999999998,
+          2020,
+          -34.925
+        ],
+        [
+          "door/0.8128/pull",
+          1109.1999999999998,
+          965,
+          -5
+        ]
+      ],
+      "events": [
+        "shellReady",
+        "shellReady",
+        "doorPose"
+      ],
+      "released": []
+    },
+    {
+      "time": 5,
+      "pose": {
+        "angle": 45,
+        "latched": false
+      },
+      "sockets": [
+        [
+          "door/0.8128/pivot",
+          446.4,
+          1015,
+          -34.925
+        ],
+        [
+          "door/0.8128/joint",
+          705.483924626751,
+          1015,
+          224.15892462675095
+        ],
+        [
+          "door/0.8128/guide",
+          964.567849253502,
+          2020,
+          -34.92500000000001
+        ],
+        [
+          "door/0.8128/pull",
+          936.230544997451,
+          965,
+          35.73264511006573
+        ]
+      ],
+      "events": [
+        "shellReady",
+        "shellReady",
+        "doorPose",
+        "doorPose",
+        "openingChanged"
+      ],
+      "released": []
+    },
+    {
+      "time": 6,
+      "pose": {
+        "angle": 80,
+        "latched": false
+      },
+      "sockets": [
+        [
+          "door/0.8128/pivot",
+          446.4,
+          1015,
+          -34.925
+        ],
+        [
+          "door/0.8128/joint",
+          510.02469229716326,
+          1015,
+          325.908560703673
+        ],
+        [
+          "door/0.8128/guide",
+          573.6493845943265,
+          2020,
+          -34.92500000000001
+        ],
+        [
+          "door/0.8128/pull",
+          590.9643841665318,
+          965,
+          39.20796442753743
+        ]
+      ],
+      "events": [
+        "shellReady",
+        "shellReady",
+        "doorPose",
+        "doorPose",
+        "openingChanged",
+        "doorPose",
+        "openingChanged"
+      ],
+      "released": []
+    },
+    {
+      "time": 9,
+      "pose": {
+        "angle": 45,
+        "latched": false
+      },
+      "sockets": [
+        [
+          "door/0.8128/pivot",
+          446.4,
+          1015,
+          -34.925
+        ],
+        [
+          "door/0.8128/joint",
+          705.483924626751,
+          1015,
+          224.15892462675095
+        ],
+        [
+          "door/0.8128/guide",
+          964.567849253502,
+          2020,
+          -34.92500000000001
+        ],
+        [
+          "door/0.8128/pull",
+          936.230544997451,
+          965,
+          35.73264511006573
+        ]
+      ],
+      "events": [
+        "shellReady"
+      ],
+      "released": []
+    },
+    {
+      "time": 10,
+      "pose": {
+        "angle": 45,
+        "latched": false
+      },
+      "sockets": [
+        [
+          "door/0.8128/pivot",
+          446.4,
+          1015,
+          -34.925
+        ]
+      ],
+      "events": [
+        "shellReady",
+        "partChanged",
+        "openingChanged"
+      ],
+      "released": [
+        {
+          "id": "door/0.8128/middle",
+          "mass": 0.4360291594029351
+        },
+        {
+          "id": "door/0.8128/guide",
+          "mass": 8.837567999999997
+        },
+        {
+          "id": "door/0.8128/pull",
+          "mass": 0.03218345155962503
+        },
+        {
+          "id": "door/0.8128/roller",
+          "mass": 0.008436163946431976
+        }
+      ]
+    }
+  ],
+  "drywall": [
+    {
+      "time": 4,
+      "cp": 74,
+      "dentRadiusMm": 75,
+      "hits": [
+        "1/2/2/face",
+        "-1/2/2/face"
+      ],
+      "release": [],
+      "through": [],
+      "draws": 9,
+      "triangles": 12152
+    },
+    {
+      "time": 5,
+      "cp": 24,
+      "dentRadiusMm": 150,
+      "hits": [
+        "1/2/2/face",
+        "-1/2/2/face"
+      ],
+      "release": [],
+      "through": [],
+      "draws": 9,
+      "triangles": 12152
+    },
+    {
+      "time": 6,
+      "cp": 0,
+      "hits": [
+        "-1/2/2/face"
+      ],
+      "release": [
+        {
+          "id": "1/2/2/face",
+          "mass": 1.4864486399999985
+        }
+      ],
+      "through": [],
+      "draws": 10,
+      "triangles": 12268
+    },
+    {
+      "time": 7,
+      "cp": 0,
+      "hits": [],
+      "release": [
+        {
+          "id": "1/2/2/face",
+          "mass": 1.4864486399999985
+        },
+        {
+          "id": "-1/2/2/face",
+          "mass": 1.4864486399999985
+        }
+      ],
+      "through": [
+        {
+          "id": "1/2/2/face",
+          "polygon": [
+            [
+              -997,
+              812.8
+            ],
+            [
+              -628.6000000000001,
+              812.8
+            ],
+            [
+              -628.6000000000001,
+              1219.1999999999998
+            ],
+            [
+              -997,
+              1219.1999999999998
+            ]
+          ]
+        }
+      ],
+      "draws": 10,
+      "triangles": 12384
+    },
+    {
+      "time": 8,
+      "cp": 0,
+      "hits": [],
+      "release": [],
+      "through": [
+        {
+          "id": "1/2/2/face",
+          "polygon": [
+            [
+              -997,
+              812.8
+            ],
+            [
+              -628.6000000000001,
+              812.8
+            ],
+            [
+              -628.6000000000001,
+              1219.1999999999998
+            ],
+            [
+              -997,
+              1219.1999999999998
+            ]
+          ]
+        }
+      ],
+      "draws": 10,
+      "triangles": 12384
+    },
+    {
+      "time": 9,
+      "cp": 0,
+      "hits": [],
+      "release": [],
+      "through": [
+        {
+          "id": "1/2/2/face",
+          "polygon": [
+            [
+              -997,
+              812.8
+            ],
+            [
+              -628.6000000000001,
+              812.8
+            ],
+            [
+              -628.6000000000001,
+              1219.1999999999998
+            ],
+            [
+              -997,
+              1219.1999999999998
+            ]
+          ]
+        }
+      ],
+      "draws": 10,
+      "triangles": 12384
+    },
+    {
+      "time": 10,
+      "cp": 100,
+      "hits": [
+        "1/2/2/face"
+      ],
+      "release": [],
+      "through": [],
+      "draws": 10,
+      "triangles": 12268
+    }
+  ],
+  "drywallWide": [
+    "1/1/2/face#0",
+    "1/3/2/face#0",
+    "frame/stud2#0",
+    "frame/stud3#0",
+    "-1/1/2/face#0",
+    "-1/3/2/face#0"
+  ],
+  "revisit": {
+    "version": 1,
+    "owner": "Waterloo/fixture/ground/bay/north",
+    "stock": "era0",
+    "source": "1",
+    "stockGeneration": "[2,\"era0\",3.6576,2.4384,37,true,[[-1.8288,0],[1.8288,0],[1.8288,2.4384],[-1.8288,2.4384]],[],[[[384.4,0],[1241.1999999999998,0],[1241.1999999999998,2064],[384.4,2064]]],[[\"door/0.8128\",\"large\",\"left\",\"in\",\"panelled\"]],[\"drywallneutral\",\"drywallneutral\",\"hardwood\",\"rect\",\"era0\",\"oak\"]]",
+    "finish": [
+      "drywallneutral",
+      "drywallneutral",
+      "hardwood",
+      "rect",
+      "era0",
+      "oak"
+    ],
+    "wear": "used",
+    "revision": 5,
+    "conditions": {
+      "1/2/2/face": {
+        "cp": 100,
+        "point": [
+          0,
+          0,
+          0
+        ],
+        "clean": true,
+        "char": false
+      },
+      "-1/2/2/face": {
+        "cp": 0,
+        "point": [
+          -812.8000000000029,
+          1016,
+          -101.70000000000101
+        ],
+        "clean": false,
+        "char": false
+      }
+    },
+    "doors": {},
+    "removed": [
+      "-1/2/2/face"
+    ],
+    "receipts": [
+      "dent",
+      "crease",
+      "punch",
+      "back",
+      "patched"
+    ]
+  },
+  "repeatedHit": {
+    "conditions": {
+      "1/2/2/face": {
+        "cp": 74,
+        "point": [
+          -812.8000000000029,
+          1016,
+          0
+        ],
+        "clean": true,
+        "char": false
+      },
+      "-1/2/2/face": {
+        "cp": 0,
+        "point": [
+          -812.8000000000029,
+          1016,
+          -101.70000000000101
+        ],
+        "clean": false,
+        "char": false
+      }
+    },
+    "markers": [
+      {
+        "owner": "Waterloo/fixture/ground/bay/north",
+        "key": "Waterloo/fixture/ground/bay/north/1/2/2/face",
+        "receipt": "rain-dent",
+        "cause": "strike",
+        "revision": 6,
+        "pose": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          57.8,
+          5.407,
+          55.1,
+          1
+        ],
+        "point": [
+          56.987199999999994,
+          6.423,
+          55.1
+        ],
+        "marker": "impact",
+        "material": "drywall",
+        "finish": "drywallneutral"
+      }
+    ],
+    "releases": []
+  },
+  "plaster": [
+    {
+      "time": 4,
+      "cp": 99,
+      "cracks": 1,
+      "hits": [
+        "1/2/2/face",
+        "1/2/2/lath",
+        "-1/2/2/lath",
+        "-1/2/2/face"
+      ],
+      "release": [],
+      "through": [],
+      "draws": 9,
+      "triangles": 24920
+    },
+    {
+      "time": 5,
+      "cp": 74,
+      "cracks": 3,
+      "hits": [
+        "1/2/2/face",
+        "1/2/2/lath",
+        "-1/2/2/lath",
+        "-1/2/2/face"
+      ],
+      "release": [],
+      "through": [],
+      "draws": 9,
+      "triangles": 24920
+    },
+    {
+      "time": 6,
+      "cp": 24,
+      "cracks": 5,
+      "hits": [
+        "1/2/2/face",
+        "1/2/2/lath",
+        "-1/2/2/lath",
+        "-1/2/2/face"
+      ],
+      "release": [],
+      "through": [],
+      "draws": 9,
+      "triangles": 24920
+    },
+    {
+      "time": 7,
+      "cp": 0,
+      "hits": [
+        "1/2/2/lath",
+        "-1/2/2/lath",
+        "-1/2/2/face"
+      ],
+      "release": [
+        {
+          "id": "1/2/2/face",
+          "mass": 3.963863039999996
+        }
+      ],
+      "through": [],
+      "draws": 9,
+      "triangles": 24908
+    },
+    {
+      "time": 8,
+      "cp": 0,
+      "hits": [
+        "-1/2/2/lath",
+        "-1/2/2/face"
+      ],
+      "release": [
+        {
+          "id": "1/2/2/face",
+          "mass": 3.963863039999996
+        },
+        {
+          "id": "1/2/2/lath",
+          "mass": 0.39794687999999756
+        }
+      ],
+      "through": [],
+      "draws": 9,
+      "triangles": 24776
+    }
+  ],
+  "boundary": [
+    {
+      "substrate": "drywall",
+      "dose": 0,
+      "prior": 0,
+      "cp": 100
+    },
+    {
+      "substrate": "drywall",
+      "dose": 1,
+      "prior": 0,
+      "cp": 98
+    },
+    {
+      "substrate": "drywall",
+      "dose": 12,
+      "prior": 0,
+      "cp": 76
+    },
+    {
+      "substrate": "drywall",
+      "dose": 13,
+      "prior": 0,
+      "cp": 74
+    },
+    {
+      "substrate": "drywall",
+      "dose": 37,
+      "prior": 0,
+      "cp": 26
+    },
+    {
+      "substrate": "drywall",
+      "dose": 38,
+      "prior": 0,
+      "cp": 24
+    },
+    {
+      "substrate": "drywall",
+      "dose": 49,
+      "prior": 0,
+      "cp": 2
+    },
+    {
+      "substrate": "drywall",
+      "dose": 50,
+      "prior": 0,
+      "cp": 0
+    },
+    {
+      "substrate": "drywall",
+      "dose": 200,
+      "prior": 0,
+      "cp": 0
+    },
+    {
+      "substrate": "plaster",
+      "dose": 0,
+      "prior": 0,
+      "cp": 100
+    },
+    {
+      "substrate": "plaster",
+      "dose": 3,
+      "prior": 0,
+      "cp": 100
+    },
+    {
+      "substrate": "plaster",
+      "dose": 4,
+      "prior": 0,
+      "cp": 99
+    },
+    {
+      "substrate": "plaster",
+      "dose": 103,
+      "prior": 0,
+      "cp": 75
+    },
+    {
+      "substrate": "plaster",
+      "dose": 104,
+      "prior": 0,
+      "cp": 74
+    },
+    {
+      "substrate": "plaster",
+      "dose": 200,
+      "prior": 0,
+      "cp": 50
+    },
+    {
+      "substrate": "plaster",
+      "dose": 103,
+      "prior": 200,
+      "cp": 25
+    },
+    {
+      "substrate": "plaster",
+      "dose": 104,
+      "prior": 200,
+      "cp": 24
+    },
+    {
+      "substrate": "plaster",
+      "dose": 199,
+      "prior": 200,
+      "cp": 1
+    },
+    {
+      "substrate": "plaster",
+      "dose": 200,
+      "prior": 200,
+      "cp": 0
+    }
+  ],
+  "intervening": [
+    {
+      "id": "pane",
+      "receipt": "pane",
+      "from": [
+        56.987199999999994,
+        6.423,
+        56.1
+      ],
+      "to": [
+        56.987199999999994,
+        6.423,
+        54.1
+      ],
+      "point": [
+        56.987199999999994,
+        6.423,
+        55.602000000000004
+      ],
+      "contacts": 1
+    },
+    {
+      "id": "door",
+      "receipt": "door",
+      "from": [
+        56.987199999999994,
+        6.423,
+        56.1
+      ],
+      "to": [
+        56.987199999999994,
+        6.423,
+        54.1
+      ],
+      "point": [
+        56.987199999999994,
+        6.423,
+        55.6174625
+      ],
+      "contacts": 1
+    },
+    {
+      "id": "slab",
+      "receipt": "slab",
+      "from": [
+        -0.8128,
+        1.0000000000000002,
+        -1.0159999999999998
+      ],
+      "to": [
+        -0.8128,
+        -0.9999999999999998,
+        -1.0160000000000002
+      ],
+      "point": [
+        -0.8128,
+        0.5500000000000003,
+        -1.0159999999999998
+      ],
+      "contacts": 1
+    }
+  ],
+  "hollowCore": {
+    "hit": {
+      "id": "door/0.8128/leaf",
+      "cp": 24,
+      "accepted": true,
+      "receipt": "skin",
+      "contacts": 1,
+      "point": [
+        812.8000000000029,
+        1016,
+        -114.39999999999628
+      ]
+    },
+    "restoredPose": {
+      "angle": 32,
+      "latched": false
+    },
+    "broken": []
+  },
+  "counts": {
+    "draws": 9,
+    "triangles": 12152,
+    "textureBytes": 0,
+    "fold": 12684,
+    "plaster": 24920
+  },
+  "timeMs": {
+    "warmup": 5,
+    "iterations": 20,
+    "earlierHardware": [
+      {
+        "calls": 697,
+        "triangles": 3741874,
+        "textures": 100,
+        "median": 44,
+        "p95": 47
+      },
+      {
+        "calls": 715,
+        "triangles": 3766114,
+        "textures": 100,
+        "median": 45,
+        "p95": 48
+      }
+    ],
+    "concurrent": [
+      {
+        "calls": 699,
+        "triangles": 3741874,
+        "textures": 100,
+        "median": 96,
+        "p95": 107
+      },
+      {
+        "calls": 717,
+        "triangles": 3766178,
+        "textures": 100,
+        "median": 101,
+        "p95": 107
+      }
+    ],
+    "repeat": [
+      {
+        "calls": 699,
+        "triangles": 3741874,
+        "textures": 100,
+        "median": 94,
+        "p95": 109
+      },
+      {
+        "calls": 717,
+        "triangles": 3766178,
+        "textures": 100,
+        "median": 109,
+        "p95": 179
+      }
+    ],
+    "concurrentInterleaved": {
+      "C": [
+        {
+          "calls": 699,
+          "triangles": 3741874,
+          "textures": 100,
+          "median": 99,
+          "p95": 230,
+          "values": [
+            141,
+            230,
+            340,
+            153,
+            115,
+            103,
+            114,
+            95,
+            99,
+            95,
+            95,
+            96,
+            98,
+            96,
+            105,
+            101,
+            102,
+            95,
+            96,
+            96
+          ]
+        },
+        {
+          "calls": 717,
+          "triangles": 3766178,
+          "textures": 100,
+          "median": 101,
+          "p95": 347,
+          "values": [
+            1095,
+            347,
+            286,
+            205,
+            106,
+            167,
+            104,
+            116,
+            100,
+            96,
+            100,
+            97,
+            98,
+            101,
+            101,
+            104,
+            101,
+            99,
+            100,
+            104
+          ]
+        }
+      ],
+      "W": [
+        {
+          "calls": 404,
+          "triangles": 3677758,
+          "textures": 100,
+          "median": 202,
+          "p95": 536,
+          "values": [
+            195,
+            195,
+            186,
+            195,
+            197,
+            463,
+            1045,
+            242,
+            229,
+            253,
+            214,
+            404,
+            423,
+            536,
+            190,
+            197,
+            202,
+            192,
+            195,
+            442
+          ]
+        },
+        {
+          "calls": 422,
+          "triangles": 3702062,
+          "textures": 100,
+          "median": 213,
+          "p95": 717,
+          "values": [
+            198,
+            670,
+            195,
+            197,
+            202,
+            243,
+            445,
+            717,
+            260,
+            675,
+            373,
+            427,
+            929,
+            213,
+            207,
+            203,
+            200,
+            194,
+            198,
+            258
+          ]
+        }
+      ]
+    },
+    "sequential": [
+      {
+        "calls": 699,
+        "triangles": 3741874,
+        "textures": 100,
+        "median": 98,
+        "p95": 100
+      },
+      {
+        "calls": 717,
+        "triangles": 3766178,
+        "textures": 100,
+        "median": 99,
+        "p95": 101
+      }
+    ],
+    "interleaved": {
+      "C": [
+        {
+          "calls": 699,
+          "triangles": 3741874,
+          "textures": 100,
+          "median": 100,
+          "p95": 108,
+          "values": [
+            89,
+            93,
+            93,
+            92,
+            90,
+            94,
+            95,
+            100,
+            98,
+            102,
+            100,
+            101,
+            101,
+            102,
+            104,
+            105,
+            108,
+            105,
+            107,
+            110
+          ]
+        },
+        {
+          "calls": 717,
+          "triangles": 3766178,
+          "textures": 100,
+          "median": 101,
+          "p95": 110,
+          "values": [
+            95,
+            93,
+            96,
+            97,
+            93,
+            94,
+            98,
+            99,
+            101,
+            101,
+            109,
+            105,
+            109,
+            109,
+            107,
+            109,
+            107,
+            108,
+            110,
+            112
+          ]
+        }
+      ],
+      "W": [
+        {
+          "calls": 404,
+          "triangles": 3677758,
+          "textures": 100,
+          "median": 194,
+          "p95": 224,
+          "values": [
+            225,
+            223,
+            224,
+            217,
+            219,
+            212,
+            214,
+            212,
+            207,
+            194,
+            195,
+            189,
+            192,
+            192,
+            192,
+            188,
+            190,
+            191,
+            192,
+            191
+          ]
+        },
+        {
+          "calls": 422,
+          "triangles": 3702062,
+          "textures": 100,
+          "median": 201,
+          "p95": 229,
+          "values": [
+            227,
+            229,
+            229,
+            225,
+            221,
+            219,
+            211,
+            206,
+            201,
+            198,
+            197,
+            209,
+            193,
+            195,
+            217,
+            190,
+            192,
+            193,
+            197,
+            196
+          ]
+        }
+      ]
+    }
+  },
+  "teardown": [
+    {
+      "generation": 0,
+      "bindings": 0,
+      "groups": 0,
+      "shapes": 0,
+      "nodes": 0,
+      "cost": null,
+      "degraded": false
+    },
+    {
+      "generation": 0,
+      "bindings": 0,
+      "groups": 0,
+      "shapes": 0,
+      "nodes": 0,
+      "cost": null,
+      "degraded": false
+    },
+    {
+      "generation": 0,
+      "bindings": 0,
+      "groups": 0,
+      "shapes": 0,
+      "nodes": 0,
+      "cost": null,
+      "degraded": false
+    },
+    {
+      "generation": 0,
+      "bindings": 0,
+      "groups": 0,
+      "shapes": 0,
+      "nodes": 0,
+      "cost": null,
+      "degraded": false
+    }
+  ],
+  "hashes": {
+    "sync/4/0-C.png": "d5a82efc8fa9d6e19f0f50ddaadc5d8959e0d8bab4a4c04d0cccaae1e301d827",
+    "sync/4/1-C.png": "1f05eb7c992a500f18f041cc6a6703f3f0a1b2a81006dd3d3d2b920fd13bb2e6",
+    "sync/4/10-core.png": "c0b47221192e78830a2452d95236ab366281e7a566b84532ed15fbba319063ac",
+    "sync/4/11-back.png": "2e1f255a3ccee5a989a6fb70542dccbcb08770c1227aa4db829341b289095f65",
+    "sync/4/12-back.png": "2e1f255a3ccee5a989a6fb70542dccbcb08770c1227aa4db829341b289095f65",
+    "sync/4/13-door.png": "9a5310b23ba89777c80eea3b4fc62d4328c401e7d93875f6628e6d21035f095e",
+    "sync/4/2-W.png": "11d54cb4142ad5094ecaec2e623906ecd14058eae13a081653cf2f448530a448",
+    "sync/4/3-C.png": "1f05eb7c992a500f18f041cc6a6703f3f0a1b2a81006dd3d3d2b920fd13bb2e6",
+    "sync/4/4-C.png": "1f05eb7c992a500f18f041cc6a6703f3f0a1b2a81006dd3d3d2b920fd13bb2e6",
+    "sync/4/4-door.png": "dc54c52d81d8885300838cde50f66e5f8b7ed13cfef24532be2ca25b48abfe38",
+    "sync/4/4-lever.png": "1166112e4549207efdd316803c477d610cd32e316e870e63048471a46d74d98e",
+    "sync/4/5-C.png": "282c51d018af5b2fa84825e4f9165915b2f2c32e0ed03fcae32e73ee9da542ce",
+    "sync/4/5-W.png": "c17ecc19d72e488b747aa8e3c5e5517c86b7231cf8bead46053bc887b57fbaac",
+    "sync/4/5-back.png": "334c705849299a8a0ccebc6715678131f8e9398b1bbbddeaf66fe23b428196c7",
+    "sync/4/5-door.png": "52b8d5542b439e7be9f7e8a363340b8939dd4641682cecad60e0f422d0bf42d0",
+    "sync/4/5-swing.png": "b9433528bad3fa59ba91fe69dc1e01f2766d75117c47440ca0bf3aa8239f617e",
+    "sync/4/6-C.png": "952c2d49bfec865def81af2b0dc24e754704676a49e9033cf6a45f82dd3f328a",
+    "sync/4/6-W.png": "04100a9c525f11ff52951795dae15f72f49b31f5fcad18eb26d7265c0cad5395",
+    "sync/4/6-door.png": "cd2e585d630271f0759f14664b06e9512220478ceeb1ff0a3c3cd3eddd1aa879",
+    "sync/4/7-C.png": "1f05eb7c992a500f18f041cc6a6703f3f0a1b2a81006dd3d3d2b920fd13bb2e6",
+    "sync/4/8-door.png": "c3624c5386ea446c13b8c93748241ca79ba3c8bc452bcb7cdfe33bc86e79eb50",
+    "sync/4/9-door.png": "53e031aa37bbe30839ff39b457762c337c1127b0fba1afca3d7faedbfa5a90b4",
+    "sync/5/0-C.png": "d5a82efc8fa9d6e19f0f50ddaadc5d8959e0d8bab4a4c04d0cccaae1e301d827",
+    "sync/5/1-C.png": "1f05eb7c992a500f18f041cc6a6703f3f0a1b2a81006dd3d3d2b920fd13bb2e6",
+    "sync/5/10-door.png": "425ac4c7660a862d83de168280972439f610694e8329ac8a99273ed552dee211",
+    "sync/5/2-W.png": "11d54cb4142ad5094ecaec2e623906ecd14058eae13a081653cf2f448530a448",
+    "sync/5/3-C.png": "1f05eb7c992a500f18f041cc6a6703f3f0a1b2a81006dd3d3d2b920fd13bb2e6",
+    "sync/5/4-W.png": "264978f0e53d97af0e165afac590b39ef1829ddd266be89ef6bc6216c77f8dc9",
+    "sync/5/4-door.png": "2e9613be82a647d88d8a98b89137d8a2e43a8eeb9355db3575856d2f030ad859",
+    "sync/5/5-W.png": "2f817be01ebcc9c86b50dece0b30cf085ddf7d7c32268f12d6c834758d54c581",
+    "sync/5/5-door.png": "62fb5b769f2500bc59a45404087579fb8ee4fa9d0745be487e73a6fe6757b54a",
+    "sync/5/6-W.png": "40d6a8dec180d46499893d4960d78bc474d0cc8d67e1d336bc8c50a5eb9c873d",
+    "sync/5/6-door.png": "8407976df44e438dcbf1c4334c17533f32c63e473b53afbf569332602a52060c",
+    "sync/5/7-C.png": "6f656463f5c02f154794f7d0c9b0dfc3adbc41d1345853c6bd61aa8a2178cfb3",
+    "sync/5/8-door.png": "62fb5b769f2500bc59a45404087579fb8ee4fa9d0745be487e73a6fe6757b54a",
+    "sync/5/9-door.png": "62fb5b769f2500bc59a45404087579fb8ee4fa9d0745be487e73a6fe6757b54a",
+    "sync/6/0-C.png": "d5a82efc8fa9d6e19f0f50ddaadc5d8959e0d8bab4a4c04d0cccaae1e301d827",
+    "sync/6/1-C.png": "1f05eb7c992a500f18f041cc6a6703f3f0a1b2a81006dd3d3d2b920fd13bb2e6",
+    "sync/6/10-damage.png": "24468d810997e74e941fc72318a34f61871606d0c2f0652909361bc95547226a",
+    "sync/6/11-R.png": "76fb85eded5846338c749e3589e658a6665f321002eebe761236ec1758851a7d",
+    "sync/6/12-damage.png": "19afb055c3e6fc479525e37aa3738cf098c0e02bdd368ecb776c3e806eac2ca8",
+    "sync/6/2-W.png": "11d54cb4142ad5094ecaec2e623906ecd14058eae13a081653cf2f448530a448",
+    "sync/6/3-C.png": "1f05eb7c992a500f18f041cc6a6703f3f0a1b2a81006dd3d3d2b920fd13bb2e6",
+    "sync/6/4-damage.png": "013ce1a72a794d48111340d67aa532d3caf780fda83949ab61fd2718ac08a7bc",
+    "sync/6/5-damage.png": "09b447516cf68f7986575bd6e07a40ccc317927ca9ce328295859908e6825803",
+    "sync/6/6-damage.png": "aea64827566ac0debfdc07551d2d64940db0fe33d7d372963cd7b7e31e4c1fcb",
+    "sync/6/7-C.png": "92f76d4c7f25dfdcc649d177c448a0a994d43e219f2bb270e766e2b800af0fc0",
+    "sync/6/7-back.png": "49616e7f5f6388c2cdb16b82d78bf4ea8e210f3cb4b7c9b934023e038f69d6fd",
+    "sync/6/7-damage.png": "025674aabcc8d49a3e6ea1197625c1cdbf8f795b805869bb726a834e6bdb61a1",
+    "sync/6/8-damage.png": "025674aabcc8d49a3e6ea1197625c1cdbf8f795b805869bb726a834e6bdb61a1",
+    "sync/6/9-damage.png": "025674aabcc8d49a3e6ea1197625c1cdbf8f795b805869bb726a834e6bdb61a1",
+    "sync/7/0-C.png": "59c3c2c82062042f21ed81c82c4e89f0734dd67379ddf91c3850d36a58acb2b9",
+    "sync/7/1-C.png": "96335309012adef10591f3cc5cf3917a9456f0199ea967c3e60c70a2c64938f7",
+    "sync/7/10-C.png": "797a17a2693191d114f88b8765d0b18c48759ee498b92b1b65f9e3c4435dbd69",
+    "sync/7/11-W.png": "f293fe2576fbedb157a95194a3899f2ff86a590f8e0238451b956fba3a6152aa",
+    "sync/7/2-W.png": "e7f0994d8076ca08807e6f4d196f02a7f994e9c616c36304387ae7d8c9c48b88",
+    "sync/7/3-C.png": "96335309012adef10591f3cc5cf3917a9456f0199ea967c3e60c70a2c64938f7",
+    "sync/7/4-damage.png": "05fefde96b7df2fead4e8320486651edbb0e69e2fd84a54fdf49608040cb4fd4",
+    "sync/7/5-damage.png": "1a8b0a3d5918ad495a42ca159699dda39459022d713cab0a6220f74ada4d717e",
+    "sync/7/6-damage.png": "7dd67e7d00025f71f117cf6266f41852ce4336bbbfa09f42db6494e6fbb8136b",
+    "sync/7/7-damage.png": "08dac79b3f5fb09de2234381841ac290d5d198acdb11f7d52afd989dee1d7f20",
+    "sync/7/8-damage.png": "1654c0fb99709f1fd4a2555979346521d59b06cba9833eeef2acaad759f6e156",
+    "sync/7/9-C.png": "31e5c8772cb680fa6c55bbd9e40d0a743175b31580c788a2e7c63399d272c50c"
+  }
+}

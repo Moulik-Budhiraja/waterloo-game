@@ -3,12 +3,22 @@ import assert from 'node:assert/strict'
 import {mkdtempSync,mkdirSync,writeFileSync,symlinkSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {catalogSource} from '../tools/things/feature-modules/catalog.mjs'
+import {catalogPlugin,catalogSource,isCatalog} from '../tools/things/feature-modules/catalog.mjs'
 import {createHost} from '../src/things/feature-modules/index.ts'
 
 const world={clock:{current:()=>720}}
 const step={dt:.001,elapsed:.001,local:720}
 const item=(id,requires=[],setup=()=>({}))=>({id,requires,setup})
+test('production and replay substitute the feature catalogue on native and URL paths',()=>{
+  let filter
+  catalogPlugin().setup({onLoad(options){filter=options.filter}})
+  for(const file of ['/src/things/feature-modules/catalog.ts',String.raw`C:\work\src\things\feature-modules\catalog.ts`,'things/feature-modules/catalog.ts']){
+    assert(isCatalog(file)&&filter.test(file))
+    assert(!isCatalog(file+'.bak')&&!filter.test(file+'.bak'))
+  }
+  assert(!filter.test('/src/notthings/feature-modules/catalog.ts'))
+})
+
 test('discover only independent entries, validate path and identity',t=>{
   const root=mkdtempSync(join(tmpdir(),'modules-'))
   t.after(()=>rmSync(root,{recursive:true,force:true}))

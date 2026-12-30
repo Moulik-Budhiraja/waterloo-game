@@ -128,7 +128,7 @@ export function connect(ctx:Context,policy:Policy){
     const {year,month,day,minute,offset}=ctx.clock.current()
     return Date.UTC(year,month-1,day)+Math.round((minute-offset)*60000)
   }
-  function run(request:Receipt['request']){
+  function run(request:Receipt['request'],allow=authorize){
     live()
     if(busy)return {status:'busy',durability}
     if(protectedRead||durability==='conflict')return {status:'protected',durability}
@@ -138,7 +138,7 @@ export function connect(ctx:Context,policy:Policy){
       check(input.producer!=='economy:periods'&&(!policy.city||!['city','city-open','opening'].includes(input.producer)),'reserved')
       const prior=ledger.lookup(input.producer,input.serial)
       if(prior!=='missing'){
-        const {receipt}=ledger.post(request,authorize)
+        const {receipt}=ledger.post(request,allow)
         return {status:'duplicate',receipt:structuredClone(receipt),durability}
       }
       if(request.kind==='business'&&request.input.op.type==='schedule'){
@@ -167,7 +167,7 @@ export function connect(ctx:Context,policy:Policy){
       }
       if(sale&&!sale.quote.total)return {status:'free',durability}
       const draft=delivery?new Ledger(ledger.save()):ledger
-      const {receipt}=draft.post(request,authorize)
+      const {receipt}=draft.post(request,allow)
       if(delivery){
         let confirmed=false
         const original=ledger
@@ -244,8 +244,37 @@ export function connect(ctx:Context,policy:Policy){
       delete binding.adjust
     })
   }
+  let bankBound=false
   const service={
     ...market,
+    // A bank moves its own float and settlement for a customer in one posting.
+    // Its single binding decides authority for its own postings and nothing else.
+    bindBank(allow:Authorize){
+      live();check(!bankBound,'duplicate')
+      bankBound=true
+      const bound=()=>check(bankBound,'unbound')
+      return {transfer:(input:Transfer)=>{bound();return run({kind:'transfer',input},allow)},
+        pay:(input:Base & {value:Extract<Operation,{type:'pay'}>['value']})=>{
+          bound()
+          const {value,...envelope}=input
+          return run({kind:'business',input:{...envelope,op:{type:'pay',value}}},allow)
+        },
+        /** Post a run of interest closes together, or none of them. */
+        batch(requests:Receipt['request'][]){
+          bound();live()
+          if(busy)return {status:'busy',durability}
+          if(protectedRead||durability==='conflict')return {status:'protected',durability}
+          busy=true
+          try{
+            const draft=new Ledger(ledger.save()),rows=requests.map(q=>draft.post(q,allow))
+            check(rows.every(r=>!r.duplicate),'conflict')
+            ledger=draft;ctx.checkpoint()
+            for(const {receipt} of rows)emit(receipt)
+            return {status:'committed',durability}
+          }catch(error){return {status:error instanceof Error?error.message:'invalid',durability}}finally{busy=false}
+        },
+        release(){bankBound=false}}
+    },
     settle(input:Base & {value:Extract<Operation,{type:'sale'}>['value']}){
       live()
       if(!input?.value?.quote||input.value.delivery&&!Array.isArray(input.value.delivery.changes))return {status:'invalid',durability}

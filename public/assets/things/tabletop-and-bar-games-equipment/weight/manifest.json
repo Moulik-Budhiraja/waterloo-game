@@ -1,0 +1,174 @@
+{
+  "version": 1,
+  "item": "tabletop-and-bar-games-equipment",
+  "model": "weight",
+  "reference": "campus-bench",
+  "origin": "floor",
+  "seed": 37,
+  "budget": "small",
+  "inputs": [
+    {
+      "path": "tools/things/tabletop-and-bar-games-equipment/bar.py",
+      "sha256": "7fa698b029445d9c9d9d26aae12c86783bff95bcf2173a66318d866c295b0988"
+    }
+  ],
+  "sources": [
+    {
+      "date": "2026-12-26",
+      "url": "https://www.royalcanadianbanquet.com/sports-activities",
+      "dimensions": [
+        0.058,
+        0.022,
+        0.058
+      ]
+    }
+  ],
+  "variants": [
+    {
+      "id": "plain",
+      "tint": {},
+      "outputs": [
+        "plain-l0.glb",
+        "plain-l1.glb",
+        "plain-l2.glb"
+      ]
+    }
+  ],
+  "levels": [
+    {
+      "bounds": [
+        0.058,
+        0.022,
+        0.058
+      ],
+      "maxInstances": 8,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        0.058,
+        0.022,
+        0.058
+      ],
+      "maxInstances": 8,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        0.058,
+        0.022,
+        0.058
+      ],
+      "maxInstances": 8,
+      "eligible": false
+    }
+  ],
+  "parts": [
+    {
+      "id": "weight",
+      "parent": null,
+      "slots": [
+        "weight"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0.3,
+      "anchor": "breakaway",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "weight",
+          "center": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "size": [
+            0.058,
+            0.022,
+            0.058
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "type": "box"
+        }
+      ],
+      "intact": "weight",
+      "replacement": null
+    }
+  ],
+  "slots": [
+    {
+      "id": "weight"
+    }
+  ],
+  "sockets": [
+    {
+      "id": "grip",
+      "center": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "part": "weight"
+    }
+  ],
+  "clips": [],
+  "joints": [],
+  "files": {
+    "plain-l0.glb": {
+      "sha256": "a719f74c05996e3ebd110c6922b9f79bb5db2c243c36ec5e2e7f2a69845ee2de",
+      "bytes": 32896,
+      "textureBytes": 0,
+      "parts": {
+        "weight": {
+          "triangles": 336,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        }
+      }
+    },
+    "plain-l1.glb": {
+      "sha256": "f961a52ab0317c83b33c2dd81b87342c4e8e142135331c3857285bc8fec482a6",
+      "bytes": 1964,
+      "textureBytes": 0,
+      "parts": {
+        "weight": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        }
+      }
+    },
+    "plain-l2.glb": {
+      "sha256": "8bd36a25d2f3ddd536254319a99e392bea60232f22234103dbce127aae78b54f",
+      "bytes": 1968,
+      "textureBytes": 0,
+      "parts": {
+        "weight": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        }
+      }
+    }
+  }
+}

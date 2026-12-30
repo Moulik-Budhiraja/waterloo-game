@@ -1,5 +1,5 @@
 import {inRing,type Ring} from './geo.ts'
-import {ringMask} from './tatham-lot.ts'
+import type {PavingArea} from './paving-rings.ts'
 
 // Northeast corner of Roslin North and Erb West. Spring 2026 Waterloo
 // orthophoto, layer 44. The painted edges locate the flush section.
@@ -17,18 +17,24 @@ export function roslinSurface(x:number,z:number){
   return inRing(x,z,street)?'asphalt':inRing(x,z,apron)?'concrete':undefined
 }
 
-export const roslinMask=`
-if(p.x>808.&&p.x<825.&&p.y>930.&&p.y<940.){
+export function roslinMask(pavingArea:PavingArea){
+  const area=pavingArea('p.x>808.&&p.x<825.&&p.y>930.&&p.y<940.')
+  return `
+if(${area.test}){
   vec2 lot=p;
   float soft=max(.008,(fwidth(p.x)+fwidth(p.y))*.5),road=0.,walk=0.;
-  ${ringMask(street,'road')}${ringMask(apron,'walk')}
+  ${area.paint(street,'road')}${area.paint(apron,'walk')}
   float area=min(1.,road+walk);
   r=r*(1.-area)+road;g*=1.-area;b=b*(1.-area)+area-road;
 }
 `
+}
 
 export function roslinCurb(line:Ring):Ring|undefined{
   const [x,z]=line[0],[u,v]=line.at(-1)!
   if(u===823.44&&v===934.12)return [...line.slice(0,-1),...erb]
   if(x===814.35&&z===938.32)return roslin
 }
+
+// Survey inputs used by the ground compiler.
+export const groundSurvey={street,apron}

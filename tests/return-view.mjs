@@ -1,3 +1,4 @@
+import {aimOwner,approachBag,assaultFees,returnStart} from './contact.mjs'
 import assert from 'node:assert/strict'
 
 // Measure only connected pixels changed by a material swap. Removing the bag
@@ -6,13 +7,16 @@ function visibleBag(){
   const {city,crowd,render,p,chase}=walk
   const bags=city.satchels.pool.filter(b=>b.visible&&Math.hypot(b.position.x-p.x,b.position.z-p.z)<3)
   if(bags.length!==1)throw Error('Expected one satchel')
-  const bag=bags[0],canvas=document.querySelector('#scene'),copy=document.createElement('canvas')
-  const w=copy.width=canvas.width,h=copy.height=canvas.height
-  const ctx=copy.getContext('2d',{willReadFrequently:true})
+  // Read the resolved framebuffer directly. A second canvas adds a
+  // colour conversion and a browser-dependent readback to each control.
+  const bag=bags[0],gl=walk.renderer.getContext()
+  const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight
   function capture(){
     render()
-    ctx.drawImage(canvas,0,0)
-    return ctx.getImageData(0,0,w,h).data
+    const bytes=new Uint8Array(w*h*4)
+    gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,bytes)
+    if(gl.getError()!==gl.NO_ERROR)throw Error('Return framebuffer unavailable')
+    return bytes
   }
   const original=capture(),control=capture(),material=bag.material,probe=material.clone()
   probe.emissive.setRGB(1,0,1)
@@ -20,11 +24,14 @@ function visibleBag(){
   try{bag.material=probe;changed=capture()}
   finally{bag.material=material;probe.dispose();render()}
   const mask=new Uint8Array(w*h)
-  let noise=0,patch=0
+  let noise=0,patch=0,firstDifference
   for(let i=0;i<mask.length;i++){
     const j=i*4
     for(let k=j;k<j+3;k++){
-      if(original[k]!==control[k])noise++
+      if(original[k]!==control[k]){
+        noise++
+        firstDifference??={x:i%w,y:Math.floor(i/w),channel:k-j,a:original[k],b:control[k]}
+      }
       if(Math.abs(original[k]-changed[k])>12)mask[i]=1
     }
   }
@@ -54,7 +61,7 @@ function visibleBag(){
     handle.z+=offset*Math.cos(bag.rotation.y)
     return person.bones.HandL.getWorldPosition(v.clone()).distanceTo(handle)
   }
-  return {w,h,noise,patch,held:crowd.encounters.carrying??null,yaw:chase.yaw,
+  return {w,h,noise,firstDifference,patch,held:crowd.encounters.carrying??null,yaw:chase.yaw,
     cross:Math.sin(view-axis),side:Math.sin(view-chase.yaw),
     giver:grip(walk.avatar,-.093),receiver:grip(receiver.actor.person,.093)}
 }
@@ -67,13 +74,20 @@ export async function returnView(page,advance,screens,mode){
   async function give(){await key('e');await page.getByText('Return satchel',{exact:true}).click()}
   await page.evaluate(async()=>{walk.freeze();await walk.go(45.899,42.648,5.342,.22)})
   await page.waitForFunction(()=>!!walk.city.satchels.model)
-  for(let i=0;i<4;i++){await click();await step(30)}
+  for(let i=0;i<4;i++){
+    await click();await step(30)
+    if(!i)assert(await page.evaluate(()=>!walk.city.impact||walk.crowd.encounters.bags.has(100064)))
+  }
   await page.keyboard.down('Shift');await page.keyboard.down('w');await click();await step(30)
   await page.keyboard.up('w');await page.keyboard.up('Shift');await step(25)
-  await key('e');await step(72);await step(1300);await hold('ArrowLeft',87)
+  const owed=await assaultFees(page)+18
+  await approachBag(page,step)
+  await key('e');await step(72);await returnStart(page);await step(1300);await hold('ArrowLeft',87)
+  await aimOwner(page)
   await give();await step(70)
   assert.equal(await page.evaluate(()=>walk.crowd.encounters.carrying),100064)
   await hold('w',30);await step(20)
+  await aimOwner(page)
   if(mode.startsWith('right'))await hold('ArrowRight',Number(mode.slice(5)))
   if(mode.startsWith('left'))await hold('ArrowLeft',Number(mode.slice(4)))
   if(mode==='closer'){
@@ -95,7 +109,7 @@ export async function returnView(page,advance,screens,mode){
     const after=await page.evaluate(visibleBag)
     assert.ok(Math.abs(after.side)<.01)
     assert.equal(after.held,100064)
-    assert.equal(await page.evaluate(()=>walk.city.state.data.owed),143)
+    assert.equal(await page.evaluate(()=>walk.city.state.data.owed),owed)
     console.log(JSON.stringify({mode,before,reversing,after}))
     return
   }
@@ -131,9 +145,9 @@ export async function returnView(page,advance,screens,mode){
       return [city.state.data.cash,city.state.data.owed,city.state.data.history.filter(h=>h.startsWith('Returned satchel')).length,
         crowd.encounters.active.has(100064),crowd.encounters.carrying??null]
     })
-    assert.deepEqual(await state(),[45,143,1,false,null])
+    assert.deepEqual(await state(),[45,owed,1,false,null])
     await page.reload()
     await page.waitForSelector('body.ready',{timeout:45000})
-    assert.deepEqual(await state(),[45,143,1,false,null])
+    assert.deepEqual(await state(),[45,owed,1,false,null])
   }
 }

@@ -22,6 +22,8 @@ import {onArtsSteps} from './arts-steps.ts'
 import {laidAt} from './two-row-path.ts'
 import {driveGround} from './tatham-drive.ts'
 
+import {bindLawn,displacement} from './things/wind-field/lawn.ts'
+
 const beds=new WeakMap<Physics,Ring[]>()
 export function lawnAt(phys:Physics,x:number,z:number){
   if(larchPaving(x,z,.28)||oldPostApron(x,z,.28)||amosApron(x,z)||roslinSurface(x,z)||pommelSurface(x,z)||dietzSurface(x,z)||princessSurface(x,z))return false
@@ -60,29 +62,32 @@ export async function meadow(phys:Physics,gfx:Graphics,mobile:boolean){
   const geometry=(asset.scene.getObjectByName('Grass') as T.Mesh).geometry
   const radius=mobile?9:15,step=mobile?.413:.342
   const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+  let clock:{value:number}|undefined
+  mat.customProgramCacheKey=()=>`lawn-${radius}-${clock?'field':'ambient'}`
   mat.onBeforeCompile=s=>{
-    s.uniforms.breeze=gfx.time
+    s.uniforms.breeze=clock??gfx.time
     s.uniforms.snowCover=gfx.air.snowpack
     s.uniforms.lawn={value:gfx.textures.lawn}
-    s.vertexShader='uniform float breeze,snowCover; uniform sampler2D lawn;\n'+s.vertexShader
+    s.vertexShader=(clock?'attribute vec2 lawnFlow;\n':'')+'uniform float breeze,snowCover; uniform sampler2D lawn;\n'+s.vertexShader
       .replace('#include <begin_vertex>',`#include <begin_vertex>
         vec3 base=instanceMatrix[3].xyz;
         float fade=(1.-smoothstep(${radius-5}.,${radius}.,distance(cameraPosition,base)))*(1.-smoothstep(.08,.56,snowCover));
         float wind=sin(dot(base.xz,vec2(.87,.42))+breeze*1.93)+.42*sin(base.x*2.6-breeze*3.2);
-        transformed.x+=wind*pow(max(0.,position.y),2.)*.86;
+        ${clock?displacement:'transformed.x+=wind*pow(max(0.,position.y),2.)*.86;'}
         transformed.y=transformed.y*fade-.018*(1.-fade);
         vColor.rgb*=texture2D(lawn,base.xz*.247).rgb*vec3(1.23,1.29,1.16);`)
   }
   const size=Math.ceil((radius+5)/step),mesh=new T.InstancedMesh(geometry,mat,(size*2+1)**2)
   mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.count=0
   const ground=phys.plan.terrain
-  const fill=grassPatch(mesh,size,step,(x,z)=>lawnAt(phys,x,z)?ground.at(x,z):undefined)
+  const fill=grassPatch(mesh,size,step,(x,z)=>lawnAt(phys,x,z)?ground.finished(x,z):undefined)
   let revision:number|undefined,original:boolean|undefined
   function update(x:number,z:number,force=false,stream=false){
     const surface=ground.surfaces
     fill(x,z,force||surface?.revision!==revision||surface?.original!==original,stream)
     revision=surface?.revision;original=surface?.original
   }
+  bindLawn(gfx,mesh,time=>{clock=time})
   return {mesh,update,advance:fill.advance}
 }
 

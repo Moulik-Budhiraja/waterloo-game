@@ -1,6 +1,7 @@
+import {mount,sites,positions} from './things/office-furniture/site.ts'
 import {weatherPanel} from './west-office-screen.ts'
 import {local,random} from './geo.ts'
-import {CARPET,LIGHT,PAINT,PANEL,PLASTER,STEEL,TILE,UPHOLSTERY,WOOD,tint,type Batch} from './mesh.ts'
+import {CARPET,LIGHT,PAINT,PANEL,PLASTER,STEEL,TILE,UPHOLSTERY,WOOD,tint,Batch} from './mesh.ts'
 import type {CampusProps} from './site.ts'
 import {officePoint,officeYaw,officeSill as y,lobbyFront,lobbyMin,lobbyMax,lobbyRear,lobbyHead} from './west-office-plan.ts'
 
@@ -74,8 +75,9 @@ function desk(site:CampusProps,m:Batch,g:Batch){
   bar.line(officePoint(u+.174,v-1.042),officePoint(u+.174,v+2.486),.04,y+.867,y+1.916,false)
   m.box(16.312,.397,1.764,.846,.783,5.73,wood,WOOD)
   bar.box(...officePoint(16.312,1.764),.846,5.73,officeYaw,y-.132,.956)
-  for(const z of [.801,3.259])m.frame(13.758,0,z,-pi/2,()=>chair(m))
-  for(const z of [.801,3.259])bar.box(...officePoint(13.758,z),.86,.77,officeYaw,y-.036,.854,false)
+  const staff=new Batch()
+  for(const z of positions)staff.frame(13.758,0,z,-pi/2,()=>chair(staff))
+  sites.set(site.physics,mount(site.physics,staff.mesh(site.gfx.walls)))
 }
 const silver=0xc2c4c2
 function lift(m:Batch,x:number){
@@ -159,4 +161,5 @@ export function officeLobby(site:CampusProps,m:Batch,g:Batch){
     desk(site,m,g)
     lounge(site,m)
   })
+  return sites.get(site.physics)!.legacy
 }

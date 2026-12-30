@@ -1,0 +1,93 @@
+{
+  "revision": "bc53a68b640d8172fa011804488da9decfd50fe089aa803567985f2aaa558583",
+  "entries": [
+    {
+      "key": "W/26288/0/left/benches",
+      "source": {
+        "kind": "street-photo",
+        "date": "2026-12-19",
+        "meaning": "capture",
+        "retrieved": "2026-12-19",
+        "publisher": "Synthetic check 3",
+        "url": "https://example.org/test/W/26288/0/left/benches",
+        "locator": "Test only, W/26288/0/left/benches",
+        "credit": "Test fixture, no real photograph"
+      },
+      "visible": [
+        [
+          0,
+          68.768
+        ]
+      ],
+      "occlusions": [],
+      "exhaustive": true,
+      "observations": [],
+      "history": [
+        "no-open-source"
+      ]
+    },
+    {
+      "key": "W/26288/0/right/benches",
+      "source": {
+        "kind": "street-photo",
+        "date": "2026-12-19",
+        "meaning": "capture",
+        "retrieved": "2026-12-19",
+        "publisher": "Synthetic check 3",
+        "url": "https://example.org/test/W/26288/0/right/benches",
+        "locator": "Test only, W/26288/0/right/benches",
+        "credit": "Test fixture, no real photograph"
+      },
+      "visible": [
+        [
+          0,
+          45
+        ]
+      ],
+      "occlusions": [
+        [
+          10,
+          12
+        ]
+      ],
+      "exhaustive": true,
+      "observations": [
+        {
+          "id": "union",
+          "variant": "test-bench",
+          "fit": [
+            2127.89,
+            1316.89
+          ],
+          "annotation": [
+            2127.89,
+            1316.89
+          ],
+          "controls": [
+            "road first vertex",
+            "road second vertex"
+          ],
+          "frame": "Registered game metres east and south",
+          "level": "ground",
+          "scale": "metres",
+          "planYaw": 0,
+          "camera": null,
+          "method": "Test plan, two metres west of midpoint. Coordinates in metres, identity transform.",
+          "residualsM": [
+            0,
+            0
+          ],
+          "confidence": "interpreted",
+          "reason": "Fit using the two road ends",
+          "values": {
+            "material": "test"
+          },
+          "matches": []
+        }
+      ],
+      "history": [
+        "no-open-source"
+      ]
+    }
+  ]
+}

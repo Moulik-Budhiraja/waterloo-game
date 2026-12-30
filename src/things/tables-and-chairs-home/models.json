@@ -1,0 +1,1679 @@
+[
+ {
+  "name": "wood-800",
+  "era": "early",
+  "model": "wood-800-early",
+  "size": [
+   800,
+   750,
+   800
+  ],
+  "grams": 16000,
+  "cents": 32000,
+  "load": 12000
+ },
+ {
+  "name": "wood-800",
+  "era": "middle",
+  "model": "wood-800-middle",
+  "size": [
+   800,
+   750,
+   800
+  ],
+  "grams": 16000,
+  "cents": 32000,
+  "load": 12000
+ },
+ {
+  "name": "wood-800",
+  "era": "recent",
+  "model": "wood-800-recent",
+  "size": [
+   800,
+   750,
+   800
+  ],
+  "grams": 16000,
+  "cents": 32000,
+  "load": 12000
+ },
+ {
+  "name": "wood-low-800",
+  "era": "early",
+  "model": "wood-low-800-early",
+  "size": [
+   800,
+   320,
+   800
+  ],
+  "grams": 16000,
+  "cents": 32000,
+  "load": 12000
+ },
+ {
+  "name": "wood-low-800",
+  "era": "middle",
+  "model": "wood-low-800-middle",
+  "size": [
+   800,
+   320,
+   800
+  ],
+  "grams": 16000,
+  "cents": 32000,
+  "load": 12000
+ },
+ {
+  "name": "wood-low-800",
+  "era": "recent",
+  "model": "wood-low-800-recent",
+  "size": [
+   800,
+   320,
+   800
+  ],
+  "grams": 16000,
+  "cents": 32000,
+  "load": 12000
+ },
+ {
+  "name": "laminate-800",
+  "era": "early",
+  "model": "laminate-800-early",
+  "size": [
+   800,
+   750,
+   800
+  ],
+  "grams": 12000,
+  "cents": 14000,
+  "load": 12000
+ },
+ {
+  "name": "laminate-800",
+  "era": "middle",
+  "model": "laminate-800-middle",
+  "size": [
+   800,
+   750,
+   800
+  ],
+  "grams": 12000,
+  "cents": 14000,
+  "load": 12000
+ },
+ {
+  "name": "laminate-800",
+  "era": "recent",
+  "model": "laminate-800-recent",
+  "size": [
+   800,
+   750,
+   800
+  ],
+  "grams": 12000,
+  "cents": 14000,
+  "load": 12000
+ },
+ {
+  "name": "laminate-low-800",
+  "era": "early",
+  "model": "laminate-low-800-early",
+  "size": [
+   800,
+   320,
+   800
+  ],
+  "grams": 12000,
+  "cents": 14000,
+  "load": 12000
+ },
+ {
+  "name": "laminate-low-800",
+  "era": "middle",
+  "model": "laminate-low-800-middle",
+  "size": [
+   800,
+   320,
+   800
+  ],
+  "grams": 12000,
+  "cents": 14000,
+  "load": 12000
+ },
+ {
+  "name": "laminate-low-800",
+  "era": "recent",
+  "model": "laminate-low-800-recent",
+  "size": [
+   800,
+   320,
+   800
+  ],
+  "grams": 12000,
+  "cents": 14000,
+  "load": 12000
+ },
+ {
+  "name": "glass-800",
+  "era": "early",
+  "model": "glass-800-early",
+  "size": [
+   800,
+   750,
+   800
+  ],
+  "grams": 20000,
+  "cents": 36000,
+  "load": 12000
+ },
+ {
+  "name": "glass-800",
+  "era": "middle",
+  "model": "glass-800-middle",
+  "size": [
+   800,
+   750,
+   800
+  ],
+  "grams": 20000,
+  "cents": 36000,
+  "load": 12000
+ },
+ {
+  "name": "glass-800",
+  "era": "recent",
+  "model": "glass-800-recent",
+  "size": [
+   800,
+   750,
+   800
+  ],
+  "grams": 20000,
+  "cents": 36000,
+  "load": 12000
+ },
+ {
+  "name": "wood-1000",
+  "era": "early",
+  "model": "wood-1000-early",
+  "size": [
+   1000,
+   750,
+   1000
+  ],
+  "grams": 23000,
+  "cents": 32000,
+  "load": 12000
+ },
+ {
+  "name": "wood-1000",
+  "era": "middle",
+  "model": "wood-1000-middle",
+  "size": [
+   1000,
+   750,
+   1000
+  ],
+  "grams": 23000,
+  "cents": 32000,
+  "load": 12000
+ },
+ {
+  "name": "wood-1000",
+  "era": "recent",
+  "model": "wood-1000-recent",
+  "size": [
+   1000,
+   750,
+   1000
+  ],
+  "grams": 23000,
+  "cents": 32000,
+  "load": 12000
+ },
+ {
+  "name": "wood-low-1000",
+  "era": "early",
+  "model": "wood-low-1000-early",
+  "size": [
+   1000,
+   320,
+   1000
+  ],
+  "grams": 23000,
+  "cents": 32000,
+  "load": 12000
+ },
+ {
+  "name": "wood-low-1000",
+  "era": "middle",
+  "model": "wood-low-1000-middle",
+  "size": [
+   1000,
+   320,
+   1000
+  ],
+  "grams": 23000,
+  "cents": 32000,
+  "load": 12000
+ },
+ {
+  "name": "wood-low-1000",
+  "era": "recent",
+  "model": "wood-low-1000-recent",
+  "size": [
+   1000,
+   320,
+   1000
+  ],
+  "grams": 23000,
+  "cents": 32000,
+  "load": 12000
+ },
+ {
+  "name": "laminate-1000",
+  "era": "early",
+  "model": "laminate-1000-early",
+  "size": [
+   1000,
+   750,
+   1000
+  ],
+  "grams": 17000,
+  "cents": 14000,
+  "load": 12000
+ },
+ {
+  "name": "laminate-1000",
+  "era": "middle",
+  "model": "laminate-1000-middle",
+  "size": [
+   1000,
+   750,
+   1000
+  ],
+  "grams": 17000,
+  "cents": 14000,
+  "load": 12000
+ },
+ {
+  "name": "laminate-1000",
+  "era": "recent",
+  "model": "laminate-1000-recent",
+  "size": [
+   1000,
+   750,
+   1000
+  ],
+  "grams": 17000,
+  "cents": 14000,
+  "load": 12000
+ },
+ {
+  "name": "laminate-low-1000",
+  "era": "early",
+  "model": "laminate-low-1000-early",
+  "size": [
+   1000,
+   320,
+   1000
+  ],
+  "grams": 17000,
+  "cents": 14000,
+  "load": 12000
+ },
+ {
+  "name": "laminate-low-1000",
+  "era": "middle",
+  "model": "laminate-low-1000-middle",
+  "size": [
+   1000,
+   320,
+   1000
+  ],
+  "grams": 17000,
+  "cents": 14000,
+  "load": 12000
+ },
+ {
+  "name": "laminate-low-1000",
+  "era": "recent",
+  "model": "laminate-low-1000-recent",
+  "size": [
+   1000,
+   320,
+   1000
+  ],
+  "grams": 17000,
+  "cents": 14000,
+  "load": 12000
+ },
+ {
+  "name": "glass-1000",
+  "era": "early",
+  "model": "glass-1000-early",
+  "size": [
+   1000,
+   750,
+   1000
+  ],
+  "grams": 29000,
+  "cents": 36000,
+  "load": 12000
+ },
+ {
+  "name": "glass-1000",
+  "era": "middle",
+  "model": "glass-1000-middle",
+  "size": [
+   1000,
+   750,
+   1000
+  ],
+  "grams": 29000,
+  "cents": 36000,
+  "load": 12000
+ },
+ {
+  "name": "glass-1000",
+  "era": "recent",
+  "model": "glass-1000-recent",
+  "size": [
+   1000,
+   750,
+   1000
+  ],
+  "grams": 29000,
+  "cents": 36000,
+  "load": 12000
+ },
+ {
+  "name": "wood-1200",
+  "era": "early",
+  "model": "wood-1200-early",
+  "size": [
+   1200,
+   750,
+   800
+  ],
+  "grams": 26000,
+  "cents": 32000,
+  "load": 12000
+ },
+ {
+  "name": "wood-1200",
+  "era": "middle",
+  "model": "wood-1200-middle",
+  "size": [
+   1200,
+   750,
+   800
+  ],
+  "grams": 26000,
+  "cents": 32000,
+  "load": 12000
+ },
+ {
+  "name": "wood-1200",
+  "era": "recent",
+  "model": "wood-1200-recent",
+  "size": [
+   1200,
+   750,
+   800
+  ],
+  "grams": 26000,
+  "cents": 32000,
+  "load": 12000
+ },
+ {
+  "name": "wood-study-1200",
+  "era": "early",
+  "model": "wood-study-1200-early",
+  "size": [
+   1200,
+   750,
+   1060
+  ],
+  "grams": 34000,
+  "cents": 32000,
+  "load": 17000
+ },
+ {
+  "name": "wood-study-1200",
+  "era": "middle",
+  "model": "wood-study-1200-middle",
+  "size": [
+   1200,
+   750,
+   1060
+  ],
+  "grams": 34000,
+  "cents": 32000,
+  "load": 17000
+ },
+ {
+  "name": "wood-study-1200",
+  "era": "recent",
+  "model": "wood-study-1200-recent",
+  "size": [
+   1200,
+   750,
+   1060
+  ],
+  "grams": 34000,
+  "cents": 32000,
+  "load": 17000
+ },
+ {
+  "name": "wood-low-1200",
+  "era": "early",
+  "model": "wood-low-1200-early",
+  "size": [
+   1200,
+   320,
+   800
+  ],
+  "grams": 26000,
+  "cents": 32000,
+  "load": 12000
+ },
+ {
+  "name": "wood-low-1200",
+  "era": "middle",
+  "model": "wood-low-1200-middle",
+  "size": [
+   1200,
+   320,
+   800
+  ],
+  "grams": 26000,
+  "cents": 32000,
+  "load": 12000
+ },
+ {
+  "name": "wood-low-1200",
+  "era": "recent",
+  "model": "wood-low-1200-recent",
+  "size": [
+   1200,
+   320,
+   800
+  ],
+  "grams": 26000,
+  "cents": 32000,
+  "load": 12000
+ },
+ {
+  "name": "laminate-1200",
+  "era": "early",
+  "model": "laminate-1200-early",
+  "size": [
+   1200,
+   750,
+   800
+  ],
+  "grams": 19000,
+  "cents": 14000,
+  "load": 12000
+ },
+ {
+  "name": "laminate-1200",
+  "era": "middle",
+  "model": "laminate-1200-middle",
+  "size": [
+   1200,
+   750,
+   800
+  ],
+  "grams": 19000,
+  "cents": 14000,
+  "load": 12000
+ },
+ {
+  "name": "laminate-1200",
+  "era": "recent",
+  "model": "laminate-1200-recent",
+  "size": [
+   1200,
+   750,
+   800
+  ],
+  "grams": 19000,
+  "cents": 14000,
+  "load": 12000
+ },
+ {
+  "name": "laminate-study-1200",
+  "era": "early",
+  "model": "laminate-study-1200-early",
+  "size": [
+   1200,
+   750,
+   1060
+  ],
+  "grams": 27000,
+  "cents": 14000,
+  "load": 17000
+ },
+ {
+  "name": "laminate-study-1200",
+  "era": "middle",
+  "model": "laminate-study-1200-middle",
+  "size": [
+   1200,
+   750,
+   1060
+  ],
+  "grams": 27000,
+  "cents": 14000,
+  "load": 17000
+ },
+ {
+  "name": "laminate-study-1200",
+  "era": "recent",
+  "model": "laminate-study-1200-recent",
+  "size": [
+   1200,
+   750,
+   1060
+  ],
+  "grams": 27000,
+  "cents": 14000,
+  "load": 17000
+ },
+ {
+  "name": "laminate-low-1200",
+  "era": "early",
+  "model": "laminate-low-1200-early",
+  "size": [
+   1200,
+   320,
+   800
+  ],
+  "grams": 19000,
+  "cents": 14000,
+  "load": 12000
+ },
+ {
+  "name": "laminate-low-1200",
+  "era": "middle",
+  "model": "laminate-low-1200-middle",
+  "size": [
+   1200,
+   320,
+   800
+  ],
+  "grams": 19000,
+  "cents": 14000,
+  "load": 12000
+ },
+ {
+  "name": "laminate-low-1200",
+  "era": "recent",
+  "model": "laminate-low-1200-recent",
+  "size": [
+   1200,
+   320,
+   800
+  ],
+  "grams": 19000,
+  "cents": 14000,
+  "load": 12000
+ },
+ {
+  "name": "glass-1200",
+  "era": "early",
+  "model": "glass-1200-early",
+  "size": [
+   1200,
+   750,
+   800
+  ],
+  "grams": 28000,
+  "cents": 36000,
+  "load": 12000
+ },
+ {
+  "name": "glass-1200",
+  "era": "middle",
+  "model": "glass-1200-middle",
+  "size": [
+   1200,
+   750,
+   800
+  ],
+  "grams": 28000,
+  "cents": 36000,
+  "load": 12000
+ },
+ {
+  "name": "glass-1200",
+  "era": "recent",
+  "model": "glass-1200-recent",
+  "size": [
+   1200,
+   750,
+   800
+  ],
+  "grams": 28000,
+  "cents": 36000,
+  "load": 12000
+ },
+ {
+  "name": "glass-study-1200",
+  "era": "early",
+  "model": "glass-study-1200-early",
+  "size": [
+   1200,
+   750,
+   1060
+  ],
+  "grams": 36000,
+  "cents": 36000,
+  "load": 17000
+ },
+ {
+  "name": "glass-study-1200",
+  "era": "middle",
+  "model": "glass-study-1200-middle",
+  "size": [
+   1200,
+   750,
+   1060
+  ],
+  "grams": 36000,
+  "cents": 36000,
+  "load": 17000
+ },
+ {
+  "name": "glass-study-1200",
+  "era": "recent",
+  "model": "glass-study-1200-recent",
+  "size": [
+   1200,
+   750,
+   1060
+  ],
+  "grams": 36000,
+  "cents": 36000,
+  "load": 17000
+ },
+ {
+  "name": "wood-1800",
+  "era": "early",
+  "model": "wood-1800-early",
+  "size": [
+   1800,
+   750,
+   800
+  ],
+  "grams": 38000,
+  "cents": 32000,
+  "load": 12000
+ },
+ {
+  "name": "wood-1800",
+  "era": "middle",
+  "model": "wood-1800-middle",
+  "size": [
+   1800,
+   750,
+   800
+  ],
+  "grams": 38000,
+  "cents": 32000,
+  "load": 12000
+ },
+ {
+  "name": "wood-1800",
+  "era": "recent",
+  "model": "wood-1800-recent",
+  "size": [
+   1800,
+   750,
+   800
+  ],
+  "grams": 38000,
+  "cents": 32000,
+  "load": 12000
+ },
+ {
+  "name": "wood-study-1800",
+  "era": "early",
+  "model": "wood-study-1800-early",
+  "size": [
+   1800,
+   750,
+   1060
+  ],
+  "grams": 46000,
+  "cents": 32000,
+  "load": 17000
+ },
+ {
+  "name": "wood-study-1800",
+  "era": "middle",
+  "model": "wood-study-1800-middle",
+  "size": [
+   1800,
+   750,
+   1060
+  ],
+  "grams": 46000,
+  "cents": 32000,
+  "load": 17000
+ },
+ {
+  "name": "wood-study-1800",
+  "era": "recent",
+  "model": "wood-study-1800-recent",
+  "size": [
+   1800,
+   750,
+   1060
+  ],
+  "grams": 46000,
+  "cents": 32000,
+  "load": 17000
+ },
+ {
+  "name": "wood-low-1800",
+  "era": "early",
+  "model": "wood-low-1800-early",
+  "size": [
+   1800,
+   320,
+   800
+  ],
+  "grams": 38000,
+  "cents": 32000,
+  "load": 12000
+ },
+ {
+  "name": "wood-low-1800",
+  "era": "middle",
+  "model": "wood-low-1800-middle",
+  "size": [
+   1800,
+   320,
+   800
+  ],
+  "grams": 38000,
+  "cents": 32000,
+  "load": 12000
+ },
+ {
+  "name": "wood-low-1800",
+  "era": "recent",
+  "model": "wood-low-1800-recent",
+  "size": [
+   1800,
+   320,
+   800
+  ],
+  "grams": 38000,
+  "cents": 32000,
+  "load": 12000
+ },
+ {
+  "name": "laminate-1800",
+  "era": "early",
+  "model": "laminate-1800-early",
+  "size": [
+   1800,
+   750,
+   800
+  ],
+  "grams": 27000,
+  "cents": 14000,
+  "load": 12000
+ },
+ {
+  "name": "laminate-1800",
+  "era": "middle",
+  "model": "laminate-1800-middle",
+  "size": [
+   1800,
+   750,
+   800
+  ],
+  "grams": 27000,
+  "cents": 14000,
+  "load": 12000
+ },
+ {
+  "name": "laminate-1800",
+  "era": "recent",
+  "model": "laminate-1800-recent",
+  "size": [
+   1800,
+   750,
+   800
+  ],
+  "grams": 27000,
+  "cents": 14000,
+  "load": 12000
+ },
+ {
+  "name": "laminate-study-1800",
+  "era": "early",
+  "model": "laminate-study-1800-early",
+  "size": [
+   1800,
+   750,
+   1060
+  ],
+  "grams": 35000,
+  "cents": 14000,
+  "load": 17000
+ },
+ {
+  "name": "laminate-study-1800",
+  "era": "middle",
+  "model": "laminate-study-1800-middle",
+  "size": [
+   1800,
+   750,
+   1060
+  ],
+  "grams": 35000,
+  "cents": 14000,
+  "load": 17000
+ },
+ {
+  "name": "laminate-study-1800",
+  "era": "recent",
+  "model": "laminate-study-1800-recent",
+  "size": [
+   1800,
+   750,
+   1060
+  ],
+  "grams": 35000,
+  "cents": 14000,
+  "load": 17000
+ },
+ {
+  "name": "laminate-low-1800",
+  "era": "early",
+  "model": "laminate-low-1800-early",
+  "size": [
+   1800,
+   320,
+   800
+  ],
+  "grams": 27000,
+  "cents": 14000,
+  "load": 12000
+ },
+ {
+  "name": "laminate-low-1800",
+  "era": "middle",
+  "model": "laminate-low-1800-middle",
+  "size": [
+   1800,
+   320,
+   800
+  ],
+  "grams": 27000,
+  "cents": 14000,
+  "load": 12000
+ },
+ {
+  "name": "laminate-low-1800",
+  "era": "recent",
+  "model": "laminate-low-1800-recent",
+  "size": [
+   1800,
+   320,
+   800
+  ],
+  "grams": 27000,
+  "cents": 14000,
+  "load": 12000
+ },
+ {
+  "name": "glass-1800",
+  "era": "early",
+  "model": "glass-1800-early",
+  "size": [
+   1800,
+   750,
+   800
+  ],
+  "grams": 42000,
+  "cents": 36000,
+  "load": 12000
+ },
+ {
+  "name": "glass-1800",
+  "era": "middle",
+  "model": "glass-1800-middle",
+  "size": [
+   1800,
+   750,
+   800
+  ],
+  "grams": 42000,
+  "cents": 36000,
+  "load": 12000
+ },
+ {
+  "name": "glass-1800",
+  "era": "recent",
+  "model": "glass-1800-recent",
+  "size": [
+   1800,
+   750,
+   800
+  ],
+  "grams": 42000,
+  "cents": 36000,
+  "load": 12000
+ },
+ {
+  "name": "glass-study-1800",
+  "era": "early",
+  "model": "glass-study-1800-early",
+  "size": [
+   1800,
+   750,
+   1060
+  ],
+  "grams": 50000,
+  "cents": 36000,
+  "load": 17000
+ },
+ {
+  "name": "glass-study-1800",
+  "era": "middle",
+  "model": "glass-study-1800-middle",
+  "size": [
+   1800,
+   750,
+   1060
+  ],
+  "grams": 50000,
+  "cents": 36000,
+  "load": 17000
+ },
+ {
+  "name": "glass-study-1800",
+  "era": "recent",
+  "model": "glass-study-1800-recent",
+  "size": [
+   1800,
+   750,
+   1060
+  ],
+  "grams": 50000,
+  "cents": 36000,
+  "load": 17000
+ },
+ {
+  "name": "folding",
+  "era": "early",
+  "model": "folding-early",
+  "size": [
+   800,
+   750,
+   800
+  ],
+  "grams": 8000,
+  "cents": 6500,
+  "load": 4000
+ },
+ {
+  "name": "folding",
+  "era": "middle",
+  "model": "folding-middle",
+  "size": [
+   800,
+   750,
+   800
+  ],
+  "grams": 8000,
+  "cents": 6500,
+  "load": 4000
+ },
+ {
+  "name": "folding",
+  "era": "recent",
+  "model": "folding-recent",
+  "size": [
+   800,
+   750,
+   800
+  ],
+  "grams": 8000,
+  "cents": 6500,
+  "load": 4000
+ },
+ {
+  "name": "ladder",
+  "era": "early",
+  "model": "ladder-early",
+  "size": [
+   550,
+   850,
+   560
+  ],
+  "grams": 6000,
+  "cents": 8000,
+  "load": 0
+ },
+ {
+  "name": "ladder",
+  "era": "middle",
+  "model": "ladder-middle",
+  "size": [
+   550,
+   850,
+   560
+  ],
+  "grams": 6000,
+  "cents": 8000,
+  "load": 0
+ },
+ {
+  "name": "ladder",
+  "era": "recent",
+  "model": "ladder-recent",
+  "size": [
+   550,
+   850,
+   560
+  ],
+  "grams": 6000,
+  "cents": 8000,
+  "load": 0
+ },
+ {
+  "name": "spindle",
+  "era": "early",
+  "model": "spindle-early",
+  "size": [
+   550,
+   850,
+   560
+  ],
+  "grams": 5500,
+  "cents": 9000,
+  "load": 0
+ },
+ {
+  "name": "spindle",
+  "era": "middle",
+  "model": "spindle-middle",
+  "size": [
+   550,
+   850,
+   560
+  ],
+  "grams": 5500,
+  "cents": 9000,
+  "load": 0
+ },
+ {
+  "name": "spindle",
+  "era": "recent",
+  "model": "spindle-recent",
+  "size": [
+   550,
+   850,
+   560
+  ],
+  "grams": 5500,
+  "cents": 9000,
+  "load": 0
+ },
+ {
+  "name": "padded",
+  "era": "early",
+  "model": "padded-early",
+  "size": [
+   550,
+   850,
+   560
+  ],
+  "grams": 7000,
+  "cents": 12000,
+  "load": 0
+ },
+ {
+  "name": "padded",
+  "era": "middle",
+  "model": "padded-middle",
+  "size": [
+   550,
+   850,
+   560
+  ],
+  "grams": 7000,
+  "cents": 12000,
+  "load": 0
+ },
+ {
+  "name": "padded",
+  "era": "recent",
+  "model": "padded-recent",
+  "size": [
+   550,
+   850,
+   560
+  ],
+  "grams": 7000,
+  "cents": 12000,
+  "load": 0
+ },
+ {
+  "name": "shell",
+  "era": "early",
+  "model": "shell-early",
+  "size": [
+   550,
+   850,
+   560
+  ],
+  "grams": 4500,
+  "cents": 5000,
+  "load": 0
+ },
+ {
+  "name": "shell",
+  "era": "middle",
+  "model": "shell-middle",
+  "size": [
+   550,
+   850,
+   560
+  ],
+  "grams": 4500,
+  "cents": 5000,
+  "load": 0
+ },
+ {
+  "name": "shell",
+  "era": "recent",
+  "model": "shell-recent",
+  "size": [
+   550,
+   850,
+   560
+  ],
+  "grams": 4500,
+  "cents": 5000,
+  "load": 0
+ },
+ {
+  "name": "stool",
+  "era": "early",
+  "model": "stool-early",
+  "size": [
+   430,
+   950,
+   450
+  ],
+  "grams": 6500,
+  "cents": 9000,
+  "load": 0
+ },
+ {
+  "name": "stool",
+  "era": "middle",
+  "model": "stool-middle",
+  "size": [
+   430,
+   950,
+   450
+  ],
+  "grams": 6500,
+  "cents": 9000,
+  "load": 0
+ },
+ {
+  "name": "stool",
+  "era": "recent",
+  "model": "stool-recent",
+  "size": [
+   430,
+   950,
+   450
+  ],
+  "grams": 6500,
+  "cents": 9000,
+  "load": 0
+ },
+ {
+  "name": "glass-round",
+  "era": "early",
+  "model": "glass-round-early",
+  "size": [
+   750,
+   450,
+   750
+  ],
+  "grams": 12500,
+  "cents": 12000,
+  "load": 10000
+ },
+ {
+  "name": "glass-round",
+  "era": "middle",
+  "model": "glass-round-middle",
+  "size": [
+   750,
+   450,
+   750
+  ],
+  "grams": 12500,
+  "cents": 12000,
+  "load": 10000
+ },
+ {
+  "name": "glass-round",
+  "era": "recent",
+  "model": "glass-round-recent",
+  "size": [
+   750,
+   450,
+   750
+  ],
+  "grams": 12500,
+  "cents": 12000,
+  "load": 10000
+ },
+ {
+  "name": "wood-round",
+  "era": "early",
+  "model": "wood-round-early",
+  "size": [
+   889,
+   482.6,
+   889
+  ],
+  "grams": 18000,
+  "cents": 18000,
+  "load": 15000
+ },
+ {
+  "name": "wood-round",
+  "era": "middle",
+  "model": "wood-round-middle",
+  "size": [
+   889,
+   482.6,
+   889
+  ],
+  "grams": 18000,
+  "cents": 18000,
+  "load": 15000
+ },
+ {
+  "name": "wood-round",
+  "era": "recent",
+  "model": "wood-round-recent",
+  "size": [
+   889,
+   482.6,
+   889
+  ],
+  "grams": 18000,
+  "cents": 18000,
+  "load": 15000
+ },
+ {
+  "name": "wood-coffee",
+  "era": "early",
+  "model": "wood-coffee-early",
+  "size": [
+   1050,
+   420,
+   550
+  ],
+  "grams": 16000,
+  "cents": 16000,
+  "load": 15000
+ },
+ {
+  "name": "wood-coffee",
+  "era": "middle",
+  "model": "wood-coffee-middle",
+  "size": [
+   1050,
+   420,
+   550
+  ],
+  "grams": 16000,
+  "cents": 16000,
+  "load": 15000
+ },
+ {
+  "name": "wood-coffee",
+  "era": "recent",
+  "model": "wood-coffee-recent",
+  "size": [
+   1050,
+   420,
+   550
+  ],
+  "grams": 16000,
+  "cents": 16000,
+  "load": 15000
+ },
+ {
+  "name": "wood-end",
+  "era": "early",
+  "model": "wood-end-early",
+  "size": [
+   550,
+   450,
+   550
+  ],
+  "grams": 8000,
+  "cents": 8500,
+  "load": 10000
+ },
+ {
+  "name": "wood-end",
+  "era": "middle",
+  "model": "wood-end-middle",
+  "size": [
+   550,
+   450,
+   550
+  ],
+  "grams": 8000,
+  "cents": 8500,
+  "load": 10000
+ },
+ {
+  "name": "wood-end",
+  "era": "recent",
+  "model": "wood-end-recent",
+  "size": [
+   550,
+   450,
+   550
+  ],
+  "grams": 8000,
+  "cents": 8500,
+  "load": 10000
+ },
+ {
+  "name": "wood-console",
+  "era": "early",
+  "model": "wood-console-early",
+  "size": [
+   1400,
+   650,
+   390
+  ],
+  "grams": 24000,
+  "cents": 26000,
+  "load": 20000
+ },
+ {
+  "name": "wood-console",
+  "era": "middle",
+  "model": "wood-console-middle",
+  "size": [
+   1400,
+   650,
+   390
+  ],
+  "grams": 24000,
+  "cents": 26000,
+  "load": 20000
+ },
+ {
+  "name": "wood-console",
+  "era": "recent",
+  "model": "wood-console-recent",
+  "size": [
+   1400,
+   650,
+   390
+  ],
+  "grams": 24000,
+  "cents": 26000,
+  "load": 20000
+ },
+ {
+  "name": "laminate-coffee",
+  "era": "early",
+  "model": "laminate-coffee-early",
+  "size": [
+   1050,
+   420,
+   550
+  ],
+  "grams": 9000,
+  "cents": 7000,
+  "load": 15000
+ },
+ {
+  "name": "laminate-coffee",
+  "era": "middle",
+  "model": "laminate-coffee-middle",
+  "size": [
+   1050,
+   420,
+   550
+  ],
+  "grams": 9000,
+  "cents": 7000,
+  "load": 15000
+ },
+ {
+  "name": "laminate-coffee",
+  "era": "recent",
+  "model": "laminate-coffee-recent",
+  "size": [
+   1050,
+   420,
+   550
+  ],
+  "grams": 9000,
+  "cents": 7000,
+  "load": 15000
+ },
+ {
+  "name": "laminate-end",
+  "era": "early",
+  "model": "laminate-end-early",
+  "size": [
+   550,
+   450,
+   550
+  ],
+  "grams": 3200,
+  "cents": 2500,
+  "load": 10000
+ },
+ {
+  "name": "laminate-end",
+  "era": "middle",
+  "model": "laminate-end-middle",
+  "size": [
+   550,
+   450,
+   550
+  ],
+  "grams": 3200,
+  "cents": 2500,
+  "load": 10000
+ },
+ {
+  "name": "laminate-end",
+  "era": "recent",
+  "model": "laminate-end-recent",
+  "size": [
+   550,
+   450,
+   550
+  ],
+  "grams": 3200,
+  "cents": 2500,
+  "load": 10000
+ },
+ {
+  "name": "laminate-console",
+  "era": "early",
+  "model": "laminate-console-early",
+  "size": [
+   1400,
+   650,
+   390
+  ],
+  "grams": 15000,
+  "cents": 13000,
+  "load": 20000
+ },
+ {
+  "name": "laminate-console",
+  "era": "middle",
+  "model": "laminate-console-middle",
+  "size": [
+   1400,
+   650,
+   390
+  ],
+  "grams": 15000,
+  "cents": 13000,
+  "load": 20000
+ },
+ {
+  "name": "laminate-console",
+  "era": "recent",
+  "model": "laminate-console-recent",
+  "size": [
+   1400,
+   650,
+   390
+  ],
+  "grams": 15000,
+  "cents": 13000,
+  "load": 20000
+ },
+ {
+  "name": "wood-wide",
+  "era": "early",
+  "model": "wood-wide-early",
+  "size": [
+   3200,
+   750,
+   800
+  ],
+  "grams": 66000,
+  "cents": 32000,
+  "load": 12000
+ },
+ {
+  "name": "wood-wide",
+  "era": "middle",
+  "model": "wood-wide-middle",
+  "size": [
+   3200,
+   750,
+   800
+  ],
+  "grams": 66000,
+  "cents": 32000,
+  "load": 12000
+ },
+ {
+  "name": "wood-wide",
+  "era": "recent",
+  "model": "wood-wide-recent",
+  "size": [
+   3200,
+   750,
+   800
+  ],
+  "grams": 66000,
+  "cents": 32000,
+  "load": 12000
+ },
+ {
+  "name": "wood-access",
+  "era": "early",
+  "model": "wood-access-early",
+  "size": [
+   1650,
+   800,
+   1060
+  ],
+  "grams": 41000,
+  "cents": 32000,
+  "load": 17000
+ },
+ {
+  "name": "wood-access",
+  "era": "middle",
+  "model": "wood-access-middle",
+  "size": [
+   1650,
+   800,
+   1060
+  ],
+  "grams": 41000,
+  "cents": 32000,
+  "load": 17000
+ },
+ {
+  "name": "wood-access",
+  "era": "recent",
+  "model": "wood-access-recent",
+  "size": [
+   1650,
+   800,
+   1060
+  ],
+  "grams": 41000,
+  "cents": 32000,
+  "load": 17000
+ },
+ {
+  "name": "wood-twin",
+  "era": "early",
+  "model": "wood-twin-early",
+  "size": [
+   1200,
+   750,
+   800
+  ],
+  "grams": 26000,
+  "cents": 32000,
+  "load": 12000
+ },
+ {
+  "name": "wood-twin",
+  "era": "middle",
+  "model": "wood-twin-middle",
+  "size": [
+   1200,
+   750,
+   800
+  ],
+  "grams": 26000,
+  "cents": 32000,
+  "load": 12000
+ },
+ {
+  "name": "wood-twin",
+  "era": "recent",
+  "model": "wood-twin-recent",
+  "size": [
+   1200,
+   750,
+   800
+  ],
+  "grams": 26000,
+  "cents": 32000,
+  "load": 12000
+ }
+]

@@ -1,3 +1,7 @@
+import {visibleOwners} from './visibility.ts'
+import {sessions} from '../world-streaming/ground.ts'
+import {scan} from './scan.ts'
+import {flightBlend} from './flight.ts'
 import {Refresh} from './refresh.ts'
 import * as T from 'three'
 import type {Ground} from '../../height.ts'
@@ -13,11 +17,23 @@ import {margin,stations} from './index.ts'
 type Game={terrain:Terrain,freeze():void,go(...p:number[]):Promise<boolean>,update(dt:number,snap:boolean):void,materialQA:{settled():Promise<unknown>}}
 export const groundQA=new WeakMap<Ground,unknown>()
 export default {
- id:'ground-surfaces',requires:['material-library'],
- setup(ctx){
+ id:'ground-surfaces',requires:['material-library','world-streaming'],
+ async setup(ctx){
   if(!ctx.ground.surfaces)return {}
   const index=ctx.ground.surfaces
   ctx.get('material-library')
+  const session=sessions.get(ctx.plan)
+  // On host restart Session.adopt has created a new provider set and
+  // restored the terrain. Replace the temporary fallback in one turn.
+  if(session&&index.world!==session.world){
+   await index.connect(session.world,ctx.plan.data.date)
+   const t=index.terrain!
+   for(const {mesh,key} of t.tiles.values()){
+    const old=mesh.geometry,[i,j]=key.split('_').map(Number)
+    mesh.geometry=t.shape(i*256,j*256)
+    old.dispose()
+   }
+  }
   const local=['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')
   const bridge=graphics.get(ctx.gfx)
   if(!local||!bridge)return {service:index}
@@ -57,7 +73,7 @@ export default {
    if(index.original===original)return
    index.original=original
    const t=game().terrain
-   for(const {mesh,key} of t.tiles.values())if(index.ring?.tiles.has(key)||key==='0_0'||key==='-1_0'){
+   for(const {mesh,key} of t.tiles.values()){
     const old=mesh.geometry
     mesh.geometry=t.shape(...key.split('_').map(n=>Number(n)*256) as [number,number])
     old.dispose()
@@ -66,6 +82,16 @@ export default {
   let refresh:Refresh|undefined
   const loader=()=>refresh??=new Refresh(index,game().terrain)
   const qa={
+   visibleOwners:()=>visibleOwners(bridge!.renderer,ctx.scene,bridge!.camera??ctx.camera,game().terrain),
+   scan:(reverse=false)=>scan(index,ctx.plan.data,reverse),
+   flightMode(mode='auto',h?:number){
+    index.full=mode==='full'
+    if(h!==undefined)qa.pose('Flight',h)
+    const camera=bridge!.camera??ctx.camera
+    const world=session?.world
+    return {full:index.full,blend:flightBlend(camera.position.y,camera.aspect),pages:world?.current()?.keys.length,
+     visible:game().terrain.tiles.size,plans:index.pages.size,handles:world?.stats().handles}
+   },
    transaction(op?:number|string){
     const r=loader()
     if(op==='cancel')return r.cancel()
@@ -87,8 +113,9 @@ export default {
     if(!await w.go(57.8,58.1,1.438,.35))throw Error('Path unavailable')
     w.update(0,true);qa.pose('Path');await qa.settled()
    },
-   pose(name:string){
+   pose(name:string,h=150){
     const camera=bridge.camera=ctx.camera.clone()
+    if(name==='Flight'){camera.position.set(57.8,5.207+h,58.1+h/2);camera.lookAt(57.8,5.207,58.1)}
     if(name==='Ring'){camera.position.set(78.829,34.42316,-285);camera.lookAt(78.829,4.42316,-300)}
     if(name==='Bends'){camera.position.set(135,41,157);camera.lookAt(130,4,131)}
     if(name==='Quad'){camera.position.set(57.8,35.207,73.1);camera.lookAt(57.8,5.207,58.1)}
@@ -132,7 +159,7 @@ export default {
    }
   }
   groundQA.set(ctx.ground,qa)
-  const dispose=()=>{refresh?.stop();overlay(false);compareMode('active');bridge.camera=undefined}
+  const dispose=()=>{index.full=false;refresh?.stop();overlay(false);compareMode('active');bridge.camera=undefined}
   const unregister='__take' in window?registerCapture('ground-surfaces',{
    prepare(){game().freeze();return {revision:1}},ready:qa.settled,target:()=>[57.8,5.207,58.1],
    observe:()=>qa.probe(ctx.player.x,ctx.player.z),dispose

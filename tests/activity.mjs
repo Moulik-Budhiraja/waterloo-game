@@ -9,6 +9,18 @@ import {chickenBox} from '../src/lazeez-food.ts'
 export function actions(room){
   return [...new Set([...room.activity.points.cells.values()].flat())]
 }
+// The prompt follows the view. Stand the camera where the game would, then
+// turn slightly or look up and down until the control is offered. Returns the
+// pitch that worked, or nothing if no view the player can reach selects it.
+export function look(point,yaw,{p,cam,life,rooms,crowd={selected:[]}}){
+  const views=[0,-.128,.128,-.282,.282,-.523,.523].map(turn=>[turn,.14])
+  for(let i=1;i<=24;i++)for(const pitch of [.14+i*.045,.14-i*.045])if(pitch>=-.38&&pitch<=1.23)views.push([0,pitch])
+  for(const [turn,pitch] of views){
+    cam.place(yaw+turn,pitch)
+    cam.tick(0,p,rooms.phys,true)
+    if(life.offer(p,cam,rooms,site,crowd)?.point===point)return pitch
+  }
+}
 // Enter the same floors as the player. Share read-only spatial grids
 // while keeping active barriers, adjoining rooms and stairs local.
 const scenes=new WeakMap()
@@ -61,17 +73,17 @@ export function approaches(room,targets=actions(room).filter(a=>a.product||a.ref
     const {x,z,radius}=point
     const [u,v]=room.toRoom([x,z]),positions=[]
     if(point.hotSauce)buyLunch()
-    const seek=(a0,b0,angles)=>{
+    const seek=(a0,b0,angles,pitches=[.14])=>{
       if((a0-u)**2+(b0-v)**2>radius*radius||!main.has(nav.component([a0,b0])))return
       const [a,b]=room.world(a0,b0),y=standingY(room,a0,b0,point.y)
       if(phys.blocked(a,y+.11,b)||crowd.selected.some(s=>Math.abs(s.y-y)<.65&&Math.hypot(s.x-a,s.z-b)<.474))return
       const bearing=Math.atan2(a-x,b-z)
-      for(const turn of angles){
+      for(const pitch of pitches)for(const turn of angles){
         const yaw=bearing+turn
-        p.teleport(a,y,b,yaw);cam.place(yaw,.14)
+        p.teleport(a,y,b,yaw);cam.place(yaw,pitch)
         if(rooms.liftAvailable(p)||life.offer(p,cam,rooms,site,crowd)?.point!==point)continue
-        positions.push([a0,b0,yaw])
-        break
+        positions.push([a0,b0,yaw,pitch])
+        return
       }
     }
     for(let i=-radius;i<radius;i+=step)for(let j=-radius;j<radius;j+=step)seek(u+i,v+j,[0])
@@ -83,6 +95,9 @@ export function approaches(room,targets=actions(room).filter(a=>a.product||a.ref
       const corner=nav.point(nav.cell(u-radius,v-radius))
       for(let i=corner[0];i<=u+radius;i+=step)for(let j=corner[1];j<=v+radius;j+=step)seek(i,j,angles)
     }
+    // From the steps, a tier above can sit nearer the middle of the view
+    // than the row beside the player. Look down at the row instead.
+    if(!positions.length)for(let i=-radius;i<radius;i+=step)for(let j=-radius;j<radius;j+=step)seek(u+i,v+j,[0],[.32,.5,.68])
     if(point.hotSauce)life.reset()
     return {point,centre:[u,v],positions}
   })
@@ -102,11 +117,11 @@ export function rowRoutes(room,targets=actions(room),step=.18){
     for(const dir of [-1,1]){
       const target=table.get(dir<0?q.point.left:q.point.right)
       if(!target||target.positions.length)continue
-      const [u,v,yaw]=q.positions[Math.floor(q.positions.length/2)]
+      const [u,v,yaw,pitch]=q.positions[Math.floor(q.positions.length/2)]
       const [x,z]=room.world(u,v),first=q.via[0]||q.point
       const input={right:dir,forward:0,run:false,jump:false}
       const feet=standingY(room,u,v)
-      p.teleport(x,feet,z,yaw);cam.place(yaw,.14)
+      p.teleport(x,feet,z,yaw);cam.place(yaw,pitch)
       life.reset()
       life.act(p,cam,rooms,site,crowd,{})
       if(life.seat?.point!==first)continue

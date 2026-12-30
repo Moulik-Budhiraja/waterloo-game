@@ -6,7 +6,7 @@ import {trafficDemand} from './traffic-hours.ts'
 import {Crossings} from './junctions.ts'
 import {trafficLight} from './streets.ts'
 import type {Drive} from './streets-data.ts'
-import type {Walker,Physics} from './physics.ts'
+import type {Barrier,Walker,Physics} from './physics.ts'
 import type {Car} from './stalls.ts'
 import type {Stroll} from './paths.ts'
 
@@ -102,6 +102,10 @@ const pose=new T.Euler()
 type Closure={closed:(index:number)=>boolean}
 export class Traffic{
   guidance=new Map<Driver,{before(time:number):number,after(time:number):void}>()
+  signals?:{
+    permit(d:Driver,index:number,gap:number,time:number):boolean|undefined
+    observe(drivers:Driver[]):void
+  }
   pedestrianLimit?:(d:Driver)=>number
   residentSpawn?:(driver:Driver)=>void
   bus?:{x:number,z:number,dx:number,dz:number,turn:boolean,outbound:boolean}
@@ -113,6 +117,11 @@ export class Traffic{
   private covered?:Set<string>
   private away=new Map<string,Driver[]>()
   private area(x:number,z:number){return Math.floor(x/256)+'_'+Math.floor(z/256)}
+  *vehicles(){
+    yield* this.cars
+    for(const group of this.away.values())yield* group
+  }
+  isDistant(d:Driver){return !!this.away.get(this.area(d.x,d.z))?.includes(d)}
   private parkDistant(){
     if(!this.covered)return
     let keep=0
@@ -244,6 +253,12 @@ export class Traffic{
           }
         }
       }else{
+        const permitted=this.signals?.permit(d,i,gap,time)
+        if(permitted===true)continue
+        if(permitted===false){
+          d.limit=Math.min(d.limit,Math.max(0,Math.min(gap,box-s-.8)))
+          continue
+        }
         const light=trafficLight(time,group,offset)
         if(light==='green')continue
         if(light==='amber'&&gap<d.velocity*d.velocity/7.62+1.1){
@@ -398,7 +413,7 @@ export class Traffic{
     d.desired=Math.min(d.desired,o.velocity+(safe-.832*d.velocity)*.658,Math.sqrt(o.velocity**2+5.64*safe))
     d.forward=Math.min(d.forward,safe)
   }
-  advance(dt:number,time:number,p:Walker,rail:Closure,people:Pedestrian[]=[]){
+  advance(dt:number,time:number,p:Walker,rail:Closure,people:Pedestrian[]=[],slices=1){
     const lanes=this.lanes
     for(const lane of lanes){
       lane.ordered.length=0
@@ -472,6 +487,7 @@ export class Traffic{
       if(d.limit<.075&&v<.72&&!this.guidance.has(d))d.velocity=0
       d.braking=v-d.velocity>.44*dt||d.limit<1.75
       d.brake=clamp(d.brake+dt*(d.braking?8:-4),0,1)
+      if(this.physics.bodies?.cars?.route(this,d,v,slices))continue
       const advance=d.velocity*dt
       const before=this.obstacles.size||d.offset||merging.length?{x:d.x,z:d.z,a:d.a,rx:d.rx,rz:d.rz,s:d.s,lane:l,segment:d.segment,turn:t,wheel:d.wheel,offset:d.offset,change:d.change}:undefined
       d.wheel=wrap(d.wheel-advance/bodyRadius[d.body])
@@ -525,35 +541,53 @@ export class Traffic{
         }
       }
     }
+    if(!this.physics.bodies?.cars)this.observed(time)
+  }
+  observed(time:number){
+    this.signals?.observe(this.cars)
     for(const guide of this.guidance.values())guide.after(time)
   }
   tick(dt:number,p:Walker,rail:Closure,people:Pedestrian[]=[]){
     const n=Math.ceil(dt*24)
-    for(let i=0;i<n;i++)this.advance(dt/n,p.elapsed-dt+(i+1)*dt/n,p,rail,people)
+    for(let i=0;i<n;i++)this.advance(dt/n,p.elapsed-dt+(i+1)*dt/n,p,rail,people,n)
+    if(dt>0&&this.physics.bodies?.cars){
+      this.physics.bodies.cars.traffic=this
+      return
+    }
+    this.refreshVehicles(p)
+  }
+  refreshVehicles(p:Walker){
     this.parkDistant()
     const b=this.physics.vehicles,terrain=this.physics.plan.terrain
+    const wheel=(x:number,z:number)=>terrain.surfaces?.height(x,z)??terrain.at(x,z)
     // Entry removes the parked walls. Keep the live body solid to walkers
     // until park restores them, without blocking its own wheels or camera.
+    const mark=(c:Car,wall:Barrier)=>{
+      wall.traffic=true
+      this.physics.bodies?.cars?.walkerProxy(c,wall)
+    }
     const c=this.playerCar
     if(c){
       const {x,y,z,a,body}=c,w=widths[body],l=lengths[body]
-      b.line(local(x,z,a,0,w-l),local(x,z,a,0,l-w),w,y-.19,y+roofs[body],false).traffic=true
-      for(const wall of b.box(x,z,2*w,2*l,a,y-.19,roofs[body]+.216,false))wall.traffic=true
+      mark(c,b.line(local(x,z,a,0,w-l),local(x,z,a,0,l-w),w,y-.19,y+roofs[body],false))
+      for(const wall of b.box(x,z,2*w,2*l,a,y-.19,roofs[body]+.216,false))mark(c,wall)
     }
     this.visible.length=0
     for(const d of this.cars){
       const rr=(p.x-d.x)**2+(p.z-d.z)**2
       if(rr>274**2)continue
       const {x,z,a,half}=d
-      const front=terrain.at(x+1.362*d.rx,z+1.362*d.rz),rear=terrain.at(x-1.362*d.rx,z-1.362*d.rz)
-      const roll=terrain.at(x-.8*d.rz,z+.8*d.rx)-terrain.at(x+.8*d.rz,z-.8*d.rx)
-      d.y=(front+rear)*.5
-      d.matrix.makeRotationFromEuler(pose.set(Math.atan2(front-rear,2.724),a,Math.atan2(roll,1.6),'YXZ')).setPosition(x,d.y-.004,z)
+      if(!this.physics.bodies?.cars?.owns(d)){
+        const front=wheel(x+1.362*d.rx,z+1.362*d.rz),rear=wheel(x-1.362*d.rx,z-1.362*d.rz)
+        const roll=wheel(x-.8*d.rz,z+.8*d.rx)-wheel(x+.8*d.rz,z-.8*d.rx)
+        d.y=(front+rear)*.5
+        d.matrix.makeRotationFromEuler(pose.set(Math.atan2(front-rear,2.724),a,Math.atan2(roll,1.6),'YXZ')).setPosition(x,d.y-.004,z)
+      }
       this.visible.push(d)
       if(rr>32**2)continue
       const h=[1.479,1.79,1.59,1.446][d.body],w=d.body===1?.961:.915
-      b.line(local(x,z,a,0,w-half),local(x,z,a,0,half-w),w,d.y-.159,d.y+h).traffic=true
-      for(const wall of b.box(x,z,w*2,half*2,a,d.y-.101,h+.111))wall.traffic=true
+      mark(d,b.line(local(x,z,a,0,w-half),local(x,z,a,0,half-w),w,d.y-.159,d.y+h))
+      for(const wall of b.box(x,z,w*2,half*2,a,d.y-.101,h+.111))mark(d,wall)
     }
   }
 }

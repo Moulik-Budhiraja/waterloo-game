@@ -1,5 +1,5 @@
 import {inRing,type Pt,type Ring} from './geo.ts'
-import {ringMask} from './tatham-lot.ts'
+import type {PavingArea} from './paving-rings.ts'
 
 // Old Post at Pommel Gate, west landing. Spring 2026 city orthophoto,
 // layer 44. Blend into the existing straight curbs outside the return.
@@ -30,15 +30,18 @@ export function pommelSurface(x:number,z:number){
   if(inRing(x,z,road))return 'asphalt'
   if(inRing(x,z,apron)||inRing(x,z,eastApron))return 'concrete'
 }
-export const pommelMask=`
-if(p.x> -1292.&&p.x< -1272.&&p.y>236.&&p.y<255.){
+export function pommelMask(pavingArea:PavingArea){
+  const area=pavingArea('p.x> -1292.&&p.x< -1272.&&p.y>236.&&p.y<255.')
+  return `
+if(${area.test}){
   vec2 lot=p;
   float soft=max(.008,(fwidth(p.x)+fwidth(p.y))*.5),streetEdge=0.,landing=0.;
-  ${ringMask(road,'streetEdge')}${ringMask(apron,'landing')}${ringMask(eastApron,'landing',true)}
+  ${area.paint(road,'streetEdge')}${area.paint(apron,'landing')}${area.paint(eastApron,'landing',true)}
   float area=min(1.,streetEdge+landing);
   r=r*(1.-area)+streetEdge;g*=1.-area;b=b*(1.-area)+area-streetEdge;
 }
 `
+}
 
 export function pommelCurb(line:Ring):Ring|undefined{
   const [x,z]=line[0],[u,v]=line.at(-1)!
@@ -57,3 +60,6 @@ export function pommelEastLanding(line:Ring){
   if(line[0][0]!==-1275.79||line[0][1]!==254.99)return
   return {south:[line[0],eastDrop[0]],flush:eastDrop,north:[eastDrop.at(-1)!,...line.slice(2)]}
 }
+
+// Survey inputs used by the ground compiler.
+export const groundSurvey={road,apron,eastApron}

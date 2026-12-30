@@ -4,7 +4,7 @@ import * as T from 'three'
 import {FullScreenQuad} from 'three/addons/postprocessing/Pass.js'
 import {catalogue,describe,wearStates,hash,bucket,type Wear} from './catalog.ts'
 import {codes,explicit,tracked,run} from './world.ts'
-import {sampling,terrainShader} from './shader.ts'
+import {sampling,restoring,terrainShader} from './shader.ts'
 import type {Materials} from './resources.ts'
 export {openMaterials} from './resources.ts'
 export {describe,bucket,hash,wearStates,catalogue} from './catalog.ts'
@@ -68,11 +68,11 @@ export function bind(part:T.Mesh,descriptor:Descriptor,materials:Materials){
  const owner=Array.isArray(source)?source[0]:source,original=owner.customProgramCacheKey()
  const separate=world&&world.kind!=='fields'
  const m=separate?owner.clone():owner
+ const compile=separate?world.compile:m.onBeforeCompile,key=m.customProgramCacheKey
  // A part-specific override replaces both shared passes. Restore the
  // usual double-sided draw on its local material until release.
  if(Array.isArray(source))m.side=T.DoubleSide
- const compile=separate?world.compile:m.onBeforeCompile,key=m.customProgramCacheKey
- let current=resolve(descriptor).d,values=uniforms(current,materials),released=false
+ let current=resolve(descriptor).d,values=uniforms(current,materials),released=false,waiting=false
  const terrain=original.startsWith('fields')
  const scale=part.getWorldScale(new T.Vector3())
  const frame=terrain?undefined:current.frame??chart(part.geometry,scale,current.uvSet)
@@ -91,11 +91,16 @@ export function bind(part:T.Mesh,descriptor:Descriptor,materials:Materials){
  if(separate)part.material=m
  explicit.add(m)
  apply()
- m.customProgramCacheKey=()=>original+'-material-library-1'
+ m.customProgramCacheKey=()=>original+(materials.pack?'-material-library-1':'-material-library-loading')
  m.onBeforeCompile=(shader,renderer)=>{
   compile.call(m,shader,renderer)
+  // The old arrays have discarded their CPU mip data. Use the material
+  // recipe without sampling those arrays until their replacements arrive.
+  waiting=!materials.pack
+  const sample=waiting?restoring:sampling
   Object.assign(shader.uniforms,values)
-  if(terrain)shader.fragmentShader=terrainShader(shader.fragmentShader)
+  if(waiting){delete shader.uniforms.mlBase;delete shader.uniforms.mlDetail}
+  if(terrain)shader.fragmentShader=terrainShader(shader.fragmentShader,sample)
   else{
    const grain=current.grain??[1,0]
    const axis=new T.Vector2(...grain).normalize()
@@ -105,7 +110,7 @@ export function bind(part:T.Mesh,descriptor:Descriptor,materials:Materials){
     vec3 rest=position*mlScale-mlOrigin;
     vec2 coord=vec2(dot(rest,mlU),dot(rest,mlV));
     mlRest=vec3(dot(coord,mlGrain),dot(coord,vec2(-mlGrain.y,mlGrain.x)),0.);`)
-   shader.fragmentShader=sampling+'varying vec3 mlRest;\n'+shader.fragmentShader
+   shader.fragmentShader=sample+'varying vec3 mlRest;\n'+shader.fragmentShader
     .replace('#include <color_fragment>',`#include <color_fragment>
     vec2 mlUV=mlRest.xy;
     Finish ml=mlSample(mlUV,dFdx(mlUV),dFdy(mlUV));
@@ -121,6 +126,7 @@ export function bind(part:T.Mesh,descriptor:Descriptor,materials:Materials){
   const next=resolve(replace?patch as Descriptor:{...current,...patch}).d
   const u=uniforms(next,materials)
   for(const k of Object.keys(values) as (keyof typeof values)[])values[k].value=u[k].value
+  if(waiting){waiting=false;m.needsUpdate=true}
   current=next;apply()
  },release(){
   if(released)return

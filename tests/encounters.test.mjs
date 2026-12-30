@@ -51,5 +51,6 @@ test('the player can be knocked down and recover, fleeing people respect barrier
   assert.ok(!e.damage(5.25))
   assert.equal(e.outUntil,9)
   assert.ok(e.damage(10.1))
-  assert.equal(e.health,4)
+  assert.equal(e.health,1)
+  assert.equal(e.model.readBody().hp,5)
 })
