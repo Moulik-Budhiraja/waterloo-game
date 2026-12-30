@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "owner": "alarm-and-security-hardware",
+  "family": "fire",
+  "sources": {
+    "plan": {
+      "kind": "owner",
+      "publisher": "Waterloo Walk",
+      "credit": "Waterloo Walk",
+      "url": "https://github.com/Moulik-Budhiraja/waterloo-game/blob/main/public/assets/campus.json",
+      "locator": "43250626 LIB mapped entrances",
+      "date": "2026-12-13",
+      "meaning": "snapshot",
+      "retrieved": "2026-12-26"
+    }
+  },
+  "coverage": [
+    {
+      "city": "Waterloo",
+      "state": "unsurveyed",
+      "date": "2026-12-26",
+      "sources": [
+        "plan"
+      ],
+      "gaps": [
+        "No permanent mounts verified. Temporary equipment excluded."
+      ],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -25,
+              37
+            ],
+            [
+              -10,
+              37
+            ],
+            [
+              -10,
+              50
+            ],
+            [
+              -25,
+              50
+            ],
+            [
+              -25,
+              37
+            ]
+          ]
+        ]
+      }
+    }
+  ],
+  "inputs": [],
+  "decisions": {},
+  "review": [
+    {
+      "id": "lib-entry-0",
+      "reason": "Opening at -14.16623, 48.902994 is not a surveyed alarm mount",
+      "sources": [
+        "plan"
+      ]
+    },
+    {
+      "id": "lib-entry-1",
+      "reason": "Opening at -11.484433, 47.562858 is not a surveyed alarm mount",
+      "sources": [
+        "plan"
+      ]
+    }
+  ]
+}

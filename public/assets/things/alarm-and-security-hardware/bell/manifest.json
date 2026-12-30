@@ -1,0 +1,332 @@
+{
+  "version": 1,
+  "item": "alarm-and-security-hardware",
+  "model": "bell",
+  "budget": "section",
+  "seed": 37,
+  "reference": "campus-bench",
+  "origin": "support",
+  "sources": [
+    {
+      "url": "https://mircom.com/product-listing/fire-alarm-detection/07-notification-appliances/bl-6b-bl-10b-motorized-steel-bells/",
+      "date": "2026-12-26",
+      "dimensions": [
+        0.1524,
+        0.1524,
+        0.075
+      ]
+    }
+  ],
+  "inputs": [
+    {
+      "path": "../hardware.py",
+      "sha256": "de096e0120922f4a79780a432cb08e0dfdbd7e3cdc9ba8158a2391501d185490"
+    }
+  ],
+  "variants": [
+    {
+      "id": "standard",
+      "tint": {},
+      "outputs": [
+        "standard-l0.glb",
+        "standard-l1.glb",
+        "standard-l2.glb"
+      ]
+    }
+  ],
+  "levels": [
+    {
+      "bounds": [
+        0.1524,
+        0.1524,
+        0.075
+      ],
+      "eligible": true,
+      "maxInstances": 1
+    },
+    {
+      "bounds": [
+        0.1524,
+        0.1524,
+        0.075
+      ],
+      "eligible": false,
+      "maxInstances": 1
+    },
+    {
+      "bounds": [
+        0.1524,
+        0.1524,
+        0.075
+      ],
+      "eligible": false,
+      "maxInstances": 1
+    }
+  ],
+  "parts": [
+    {
+      "id": "housing",
+      "parent": null,
+      "slots": [
+        "housing"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "bolted",
+      "intact": "housing",
+      "replacement": null,
+      "status": "solid",
+      "reason": "Within assembly envelope",
+      "shapes": [
+        {
+          "type": "box",
+          "id": "case",
+          "center": [
+            0,
+            0,
+            0.0375
+          ],
+          "size": [
+            0.1524,
+            0.1524,
+            0.075
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gong",
+      "parent": "housing",
+      "slots": [
+        "gong"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "bolted",
+      "intact": "gong",
+      "replacement": null,
+      "status": "decorative",
+      "reason": "Within assembly envelope",
+      "shapes": []
+    }
+  ],
+  "slots": [
+    {
+      "id": "housing",
+      "source": "housing"
+    },
+    {
+      "id": "gong",
+      "source": "gong"
+    }
+  ],
+  "sockets": [
+    {
+      "id": "mount",
+      "part": "housing",
+      "center": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.002,
+        0.002,
+        0.002
+      ]
+    },
+    {
+      "id": "gong",
+      "part": "gong",
+      "center": [
+        0,
+        0,
+        0.075
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.002,
+        0.002,
+        0.002
+      ]
+    },
+    {
+      "id": "sound",
+      "part": "housing",
+      "center": [
+        0,
+        0,
+        0.075
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.002,
+        0.002,
+        0.002
+      ]
+    }
+  ],
+  "clips": [],
+  "joints": [],
+  "files": {
+    "standard-l0.glb": {
+      "sha256": "ad4fbc2b244ec69d40b781fd71f0792c7bd1563d59f6d48848442dd18a1a3129",
+      "canonical": "f030a20d0b7929d51af4cff1f2455b748be25115310066ae437b569e4fcffc4c",
+      "bytes": 41944,
+      "textureBytes": 0,
+      "dimensions": [
+        0.15240000188350677,
+        0.15240000188350677,
+        0.07500000298023224
+      ],
+      "contacts": [],
+      "parts": {
+        "housing": {
+          "triangles": 92,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "housing",
+              "first": 0,
+              "count": 276
+            }
+          ]
+        },
+        "gong": {
+          "triangles": 524,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "gong",
+              "first": 0,
+              "count": 1572
+            }
+          ]
+        }
+      },
+      "triangles": 616,
+      "colourDraws": 2
+    },
+    "standard-l1.glb": {
+      "sha256": "be21596fc2872e4fddc77939437fdc0a16891520b7f95f20cf9a294111bf3da7",
+      "canonical": "989d1d5a175abac00ffde42629f9db25d6a12c1d5bd677bfd7366b4c90cc3086",
+      "bytes": 41944,
+      "textureBytes": 0,
+      "dimensions": [
+        0.15240000188350677,
+        0.15240000188350677,
+        0.07500000298023224
+      ],
+      "contacts": [],
+      "parts": {
+        "housing": {
+          "triangles": 92,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "housing",
+              "first": 0,
+              "count": 276
+            }
+          ]
+        },
+        "gong": {
+          "triangles": 524,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "gong",
+              "first": 0,
+              "count": 1572
+            }
+          ]
+        }
+      },
+      "triangles": 616,
+      "colourDraws": 2
+    },
+    "standard-l2.glb": {
+      "sha256": "be250406ac6a4d8093286a2dc0c126c9e0f25ddfdf5147369dda18a08377d5b6",
+      "canonical": "e9a494fdc763b3bf40ae021d3d770aa6c6ba0d81251be7a6d4fafd3c39be3c51",
+      "bytes": 41944,
+      "textureBytes": 0,
+      "dimensions": [
+        0.15240000188350677,
+        0.15240000188350677,
+        0.07500000298023224
+      ],
+      "contacts": [],
+      "parts": {
+        "housing": {
+          "triangles": 92,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "housing",
+              "first": 0,
+              "count": 276
+            }
+          ]
+        },
+        "gong": {
+          "triangles": 524,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "gong",
+              "first": 0,
+              "count": 1572
+            }
+          ]
+        }
+      },
+      "triangles": 616,
+      "colourDraws": 2
+    }
+  },
+  "peak": {
+    "standard": {
+      "triangles": 1848,
+      "colourDraws": 6,
+      "shadowDraws": 6,
+      "uniqueTextureBytes": 0,
+      "coldTextureBytes": 0
+    }
+  }
+}

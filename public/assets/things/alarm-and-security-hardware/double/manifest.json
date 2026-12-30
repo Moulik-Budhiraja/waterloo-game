@@ -1,0 +1,391 @@
+{
+  "version": 1,
+  "item": "alarm-and-security-hardware",
+  "model": "double",
+  "budget": "section",
+  "seed": 37,
+  "reference": "campus-bench",
+  "origin": "support",
+  "sources": [
+    {
+      "url": "https://mircom.com/wp-content/uploads/product_documents/CAT-5100_MPS-800U_Conventional_Manual_Station.pdf",
+      "date": "2026-12-26",
+      "dimensions": [
+        0.095,
+        0.145,
+        0.06
+      ]
+    }
+  ],
+  "inputs": [
+    {
+      "path": "../hardware.py",
+      "sha256": "de096e0120922f4a79780a432cb08e0dfdbd7e3cdc9ba8158a2391501d185490"
+    }
+  ],
+  "variants": [
+    {
+      "id": "standard",
+      "tint": {},
+      "outputs": [
+        "standard-l0.glb",
+        "standard-l1.glb",
+        "standard-l2.glb"
+      ]
+    }
+  ],
+  "levels": [
+    {
+      "bounds": [
+        0.095,
+        0.145,
+        0.06
+      ],
+      "eligible": true,
+      "maxInstances": 1
+    },
+    {
+      "bounds": [
+        0.095,
+        0.145,
+        0.06
+      ],
+      "eligible": false,
+      "maxInstances": 1
+    },
+    {
+      "bounds": [
+        0.095,
+        0.145,
+        0.06
+      ],
+      "eligible": false,
+      "maxInstances": 1
+    }
+  ],
+  "parts": [
+    {
+      "id": "housing",
+      "parent": null,
+      "slots": [
+        "housing"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "bolted",
+      "intact": "housing",
+      "replacement": null,
+      "status": "solid",
+      "reason": "Within assembly envelope",
+      "shapes": [
+        {
+          "type": "box",
+          "id": "case",
+          "center": [
+            0,
+            0,
+            0.03
+          ],
+          "size": [
+            0.095,
+            0.145,
+            0.06
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "guard",
+      "parent": "housing",
+      "slots": [
+        "guard"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "bolted",
+      "intact": "guard",
+      "replacement": null,
+      "status": "decorative",
+      "reason": "Within assembly envelope",
+      "shapes": []
+    },
+    {
+      "id": "handle",
+      "parent": "housing",
+      "slots": [
+        "handle"
+      ],
+      "pivot": [
+        0,
+        0.012,
+        0.04
+      ],
+      "mass": 0,
+      "anchor": "bolted",
+      "intact": "handle",
+      "replacement": null,
+      "status": "decorative",
+      "reason": "Within assembly envelope",
+      "shapes": []
+    }
+  ],
+  "slots": [
+    {
+      "id": "housing",
+      "source": "housing"
+    },
+    {
+      "id": "guard",
+      "source": "guard"
+    },
+    {
+      "id": "handle",
+      "source": "handle"
+    }
+  ],
+  "sockets": [
+    {
+      "id": "mount",
+      "part": "housing",
+      "center": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.002,
+        0.002,
+        0.002
+      ]
+    },
+    {
+      "id": "guard",
+      "part": "guard",
+      "center": [
+        0,
+        0,
+        0.06
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.002,
+        0.002,
+        0.002
+      ]
+    },
+    {
+      "id": "handle",
+      "part": "handle",
+      "center": [
+        0,
+        -0.028,
+        0.06
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.002,
+        0.002,
+        0.002
+      ]
+    }
+  ],
+  "clips": [],
+  "joints": [],
+  "files": {
+    "standard-l0.glb": {
+      "sha256": "e589989152b045da0531772047e52b2de53f538f7a93d21bd1974f2f02975340",
+      "canonical": "84d177f3df769e9595b107b98718f14afac02df42b30c8f9df82cfbb5e004450",
+      "bytes": 24060,
+      "textureBytes": 0,
+      "dimensions": [
+        0.0949999988079071,
+        0.14499999582767487,
+        0.05999999865889549
+      ],
+      "contacts": [],
+      "parts": {
+        "housing": {
+          "triangles": 212,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "housing",
+              "first": 0,
+              "count": 636
+            }
+          ]
+        },
+        "guard": {
+          "triangles": 48,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "guard",
+              "first": 0,
+              "count": 144
+            }
+          ]
+        },
+        "handle": {
+          "triangles": 48,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "handle",
+              "first": 0,
+              "count": 144
+            }
+          ]
+        }
+      },
+      "triangles": 308,
+      "colourDraws": 3
+    },
+    "standard-l1.glb": {
+      "sha256": "5789932f5f084a98ea8e9f1714a888cc232026be4075d38237f8dc9db3b936ec",
+      "canonical": "834a59d7304b8b7d78c205c6479734eb3ec03db7c08e748f8f9e00be8072ca03",
+      "bytes": 24060,
+      "textureBytes": 0,
+      "dimensions": [
+        0.0949999988079071,
+        0.14499999582767487,
+        0.05999999865889549
+      ],
+      "contacts": [],
+      "parts": {
+        "housing": {
+          "triangles": 212,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "housing",
+              "first": 0,
+              "count": 636
+            }
+          ]
+        },
+        "guard": {
+          "triangles": 48,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "guard",
+              "first": 0,
+              "count": 144
+            }
+          ]
+        },
+        "handle": {
+          "triangles": 48,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "handle",
+              "first": 0,
+              "count": 144
+            }
+          ]
+        }
+      },
+      "triangles": 308,
+      "colourDraws": 3
+    },
+    "standard-l2.glb": {
+      "sha256": "74a7d39181a331cfb3e3fef9203ff522c68a3ce72a3a73bb3850c2018d42350a",
+      "canonical": "6a590c6271abd5e7dd432274f2e8bb7187fef8c29564729e27535710b07bbdf1",
+      "bytes": 24060,
+      "textureBytes": 0,
+      "dimensions": [
+        0.0949999988079071,
+        0.14499999582767487,
+        0.05999999865889549
+      ],
+      "contacts": [],
+      "parts": {
+        "housing": {
+          "triangles": 212,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "housing",
+              "first": 0,
+              "count": 636
+            }
+          ]
+        },
+        "guard": {
+          "triangles": 48,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "guard",
+              "first": 0,
+              "count": 144
+            }
+          ]
+        },
+        "handle": {
+          "triangles": 48,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "handle",
+              "first": 0,
+              "count": 144
+            }
+          ]
+        }
+      },
+      "triangles": 308,
+      "colourDraws": 3
+    }
+  },
+  "peak": {
+    "standard": {
+      "triangles": 924,
+      "colourDraws": 9,
+      "shadowDraws": 9,
+      "uniqueTextureBytes": 0,
+      "coldTextureBytes": 0
+    }
+  }
+}
