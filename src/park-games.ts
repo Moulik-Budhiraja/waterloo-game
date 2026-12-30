@@ -208,8 +208,8 @@ export function practice(activity:Activity,group:T.Group,play:Play,ground:(x:num
     // Nothing offers a prompt whose radius is below zero.
     point.radius=on?near:-1
   }
+  if(kind==='basketball'||kind==='football')point.available=()=>t<0
   if(kind==='basketball'){
-    point.available=()=>t<0
     const spare:Spare={at:world,put}
     ball.userData.spare=spare
     courtPractice.add(new WeakRef(spare))
