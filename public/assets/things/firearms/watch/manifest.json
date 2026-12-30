@@ -1,0 +1,624 @@
+{
+  "version": 1,
+  "item": "firearms",
+  "model": "watch",
+  "origin": "grip",
+  "reference": "campus-bench",
+  "seed": 37,
+  "budget": "prop",
+  "inputs": [
+    {
+      "path": "../studio.py",
+      "sha256": "bc1b00f841494768c00b41b7f78555dc6b951129113c1bf73775a6cff1b0d257"
+    },
+    {
+      "path": "../export.py",
+      "sha256": "f39bd76ef1a77ade7ae0af19f7789087aa5aa65c26fc99f18de1006a60028809"
+    }
+  ],
+  "sources": [
+    {
+      "date": "2026-12-26",
+      "url": "https://www.coltcanada.com/products/c8a4/",
+      "dimensions": [
+        0.085,
+        0.275,
+        0.8
+      ]
+    }
+  ],
+  "variants": [
+    {
+      "id": "base",
+      "tint": {},
+      "outputs": [
+        "base-l0.glb",
+        "base-l1.glb",
+        "base-l2.glb"
+      ]
+    }
+  ],
+  "levels": [
+    {
+      "bounds": [
+        0.085,
+        0.275,
+        0.8
+      ],
+      "maxInstances": 12,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        0.085,
+        0.275,
+        0.8
+      ],
+      "maxInstances": 12,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        0.085,
+        0.275,
+        0.8
+      ],
+      "maxInstances": 12,
+      "eligible": false
+    }
+  ],
+  "parts": [
+    {
+      "id": "frame",
+      "parent": null,
+      "slots": [
+        "finish"
+      ],
+      "anchor": "free",
+      "mass": 0.9266666666666666,
+      "status": "solid",
+      "intact": "frame",
+      "replacement": null,
+      "pivot": [
+        0,
+        0.0235,
+        -0.122
+      ],
+      "shapes": [
+        {
+          "id": "zone-0",
+          "type": "box",
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "center": [
+            0,
+            0.0235,
+            -0.122
+          ],
+          "size": [
+            0.066,
+            0.193,
+            0.206
+          ]
+        },
+        {
+          "id": "zone-1",
+          "type": "box",
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "center": [
+            0,
+            0.0795,
+            0.1585
+          ],
+          "size": [
+            0.0845,
+            0.103,
+            0.421
+          ]
+        },
+        {
+          "id": "zone-2",
+          "type": "box",
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "center": [
+            0,
+            -0.0165,
+            -0.0055
+          ],
+          "size": [
+            0.044,
+            0.119,
+            0.097
+          ]
+        },
+        {
+          "id": "zone-3",
+          "type": "box",
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "center": [
+            0,
+            0.0205,
+            -0.2125
+          ],
+          "size": [
+            0.069,
+            0.179,
+            0.017
+          ]
+        }
+      ]
+    },
+    {
+      "id": "magazine",
+      "parent": null,
+      "slots": [
+        "finish"
+      ],
+      "anchor": "free",
+      "mass": 0.12,
+      "status": "solid",
+      "intact": "magazine",
+      "replacement": null,
+      "pivot": [
+        0,
+        0.004,
+        0.111
+      ],
+      "shapes": [
+        {
+          "id": "zone-0",
+          "type": "box",
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "center": [
+            0,
+            -0.0375,
+            0.125
+          ],
+          "size": [
+            0.04,
+            0.151,
+            0.11
+          ]
+        }
+      ]
+    },
+    {
+      "id": "front",
+      "parent": null,
+      "slots": [
+        "finish"
+      ],
+      "anchor": "free",
+      "mass": 0.9266666666666666,
+      "status": "solid",
+      "intact": "front",
+      "replacement": null,
+      "pivot": [
+        0,
+        0.085,
+        0.4515
+      ],
+      "shapes": [
+        {
+          "id": "zone-0",
+          "type": "box",
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "center": [
+            0,
+            0.085,
+            0.4515
+          ],
+          "size": [
+            0.028,
+            0.028,
+            0.247
+          ]
+        },
+        {
+          "id": "zone-1",
+          "type": "box",
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "center": [
+            0,
+            0.085,
+            0.551
+          ],
+          "size": [
+            0.042,
+            0.042,
+            0.048
+          ]
+        }
+      ]
+    },
+    {
+      "id": "action",
+      "parent": null,
+      "slots": [
+        "finish"
+      ],
+      "anchor": "free",
+      "mass": 0.9266666666666666,
+      "status": "solid",
+      "intact": "action",
+      "replacement": null,
+      "pivot": [
+        0,
+        0.137,
+        0.075
+      ],
+      "shapes": [
+        {
+          "id": "zone-0",
+          "type": "box",
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "center": [
+            0,
+            0.1435,
+            0.152
+          ],
+          "size": [
+            0.043,
+            0.037,
+            0.338
+          ]
+        }
+      ]
+    }
+  ],
+  "slots": [
+    {
+      "id": "finish"
+    }
+  ],
+  "sockets": [
+    {
+      "id": "grip",
+      "part": "frame",
+      "center": [
+        0,
+        0,
+        0
+      ],
+      "size": [
+        0.012,
+        0.012,
+        0.012
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "front",
+      "part": "front",
+      "center": [
+        0,
+        0.085,
+        0.575
+      ],
+      "size": [
+        0.012,
+        0.012,
+        0.012
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "action",
+      "part": "action",
+      "center": [
+        0,
+        0.137,
+        0.075
+      ],
+      "size": [
+        0.012,
+        0.012,
+        0.012
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "magazine",
+      "part": "frame",
+      "center": [
+        0,
+        0.004,
+        0.111
+      ],
+      "size": [
+        0.027,
+        0.07,
+        0.175
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "support",
+      "part": "frame",
+      "center": [
+        0,
+        0.033,
+        0.32
+      ],
+      "size": [
+        0.012,
+        0.012,
+        0.012
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "case",
+      "part": "frame",
+      "center": [
+        0,
+        0.0245,
+        0.175
+      ],
+      "size": [
+        0.012,
+        0.012,
+        0.012
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "holster",
+      "part": "frame",
+      "center": [
+        0,
+        0,
+        0
+      ],
+      "size": [
+        0.012,
+        0.012,
+        0.012
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ],
+  "joints": [],
+  "clips": [],
+  "files": {
+    "base-l0.glb": {
+      "sha256": "711a82abdbfe52ad98ae6d9a594f7bc98c7c9837c16d496d7fbda26dc8458abb",
+      "canonical": "491b9f231a1598f393fa5a25102bd63790659692289974596c070ff5e50c229c",
+      "bytes": 46128,
+      "textureBytes": 0,
+      "dimensions": [
+        0.08500000089406967,
+        0.2749999985098839,
+        0.7999999821186066
+      ],
+      "contacts": [],
+      "parts": {
+        "frame": {
+          "triangles": 244,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "finish",
+              "first": 0,
+              "count": 732
+            }
+          ]
+        },
+        "magazine": {
+          "triangles": 56,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "finish",
+              "first": 0,
+              "count": 168
+            }
+          ]
+        },
+        "front": {
+          "triangles": 56,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "finish",
+              "first": 0,
+              "count": 168
+            }
+          ]
+        },
+        "action": {
+          "triangles": 196,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "finish",
+              "first": 0,
+              "count": 588
+            }
+          ]
+        }
+      },
+      "triangles": 552,
+      "colourDraws": 4
+    },
+    "base-l1.glb": {
+      "sha256": "659999ab13d1af6fd12e366fb16f5fe369a4741bf0b4c974323aed173d2eb478",
+      "canonical": "8c329706531de94b4ef12ea7d75df6a0910c794593c0ee205f4140666d5dec0a",
+      "bytes": 16180,
+      "textureBytes": 0,
+      "dimensions": [
+        0.08500000089406967,
+        0.2749999985098839,
+        0.7999999821186066
+      ],
+      "contacts": [],
+      "parts": {
+        "frame": {
+          "triangles": 204,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "finish",
+              "first": 0,
+              "count": 612
+            }
+          ]
+        },
+        "magazine": {
+          "triangles": 0,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": []
+        },
+        "front": {
+          "triangles": 0,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": []
+        },
+        "action": {
+          "triangles": 0,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": []
+        }
+      },
+      "triangles": 204,
+      "colourDraws": 1
+    },
+    "base-l2.glb": {
+      "sha256": "df7f8ad7f7ce6345236282d1f13a106fd5e6c240527dd62d36a3770f3fab0253",
+      "canonical": "8c439f4cc508c26f48ee08fe93bbd2419669c7ff8277dafb4931497bb7de0f3e",
+      "bytes": 8564,
+      "textureBytes": 0,
+      "dimensions": [
+        0.08500000089406967,
+        0.2749999985098839,
+        0.7999999821186066
+      ],
+      "contacts": [],
+      "parts": {
+        "frame": {
+          "triangles": 88,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "finish",
+              "first": 0,
+              "count": 264
+            }
+          ]
+        },
+        "magazine": {
+          "triangles": 0,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": []
+        },
+        "front": {
+          "triangles": 0,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": []
+        },
+        "action": {
+          "triangles": 0,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": []
+        }
+      },
+      "triangles": 88,
+      "colourDraws": 1
+    }
+  },
+  "peak": {
+    "base": {
+      "triangles": 10128,
+      "colourDraws": 72,
+      "shadowDraws": 72,
+      "uniqueTextureBytes": 0,
+      "coldTextureBytes": 0
+    }
+  }
+}

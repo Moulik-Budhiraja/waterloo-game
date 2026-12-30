@@ -1,0 +1,418 @@
+{
+  "version": 1,
+  "item": "firearms",
+  "model": "short-case",
+  "origin": "grip",
+  "reference": "campus-bench",
+  "seed": 37,
+  "budget": "small",
+  "inputs": [
+    {
+      "path": "../studio.py",
+      "sha256": "bc1b00f841494768c00b41b7f78555dc6b951129113c1bf73775a6cff1b0d257"
+    },
+    {
+      "path": "../export.py",
+      "sha256": "f39bd76ef1a77ade7ae0af19f7789087aa5aa65c26fc99f18de1006a60028809"
+    }
+  ],
+  "sources": [
+    {
+      "date": "2026-12-26",
+      "url": "https://www.siu.on.ca/en/directors_report_details.php?drid=3741",
+      "dimensions": [
+        0.085,
+        0.21,
+        0.285
+      ]
+    }
+  ],
+  "variants": [
+    {
+      "id": "base",
+      "tint": {},
+      "outputs": [
+        "base-l0.glb",
+        "base-l1.glb",
+        "base-l2.glb"
+      ]
+    }
+  ],
+  "levels": [
+    {
+      "bounds": [
+        0.085,
+        0.21,
+        0.285
+      ],
+      "maxInstances": 12,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        0.085,
+        0.21,
+        0.285
+      ],
+      "maxInstances": 12,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        0.085,
+        0.21,
+        0.285
+      ],
+      "maxInstances": 12,
+      "eligible": false
+    }
+  ],
+  "parts": [
+    {
+      "id": "tray",
+      "parent": null,
+      "slots": [
+        "finish"
+      ],
+      "anchor": "free",
+      "mass": 0.2333333333333333,
+      "status": "solid",
+      "intact": "tray",
+      "replacement": null,
+      "pivot": [
+        0.0385,
+        0.0075,
+        0.0
+      ],
+      "shapes": [
+        {
+          "id": "zone-0",
+          "type": "box",
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "center": [
+            0.0385,
+            0.0075,
+            0.0
+          ],
+          "size": [
+            0.008,
+            0.195,
+            0.285
+          ]
+        },
+        {
+          "id": "zone-1",
+          "type": "box",
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "center": [
+            0.0173,
+            -0.085,
+            0.0
+          ],
+          "size": [
+            0.0346,
+            0.01,
+            0.285
+          ]
+        },
+        {
+          "id": "zone-2",
+          "type": "box",
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "center": [
+            0.0173,
+            0.1,
+            0.0
+          ],
+          "size": [
+            0.0346,
+            0.01,
+            0.285
+          ]
+        },
+        {
+          "id": "zone-3",
+          "type": "box",
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "center": [
+            0.0173,
+            0.0075,
+            -0.1325
+          ],
+          "size": [
+            0.0346,
+            0.1752,
+            0.02
+          ]
+        },
+        {
+          "id": "zone-4",
+          "type": "box",
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "center": [
+            0.0173,
+            0.0075,
+            0.1325
+          ],
+          "size": [
+            0.0346,
+            0.1752,
+            0.02
+          ]
+        },
+        {
+          "id": "zone-5",
+          "type": "box",
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "center": [
+            0.014,
+            -0.097,
+            0.0
+          ],
+          "size": [
+            0.015,
+            0.016,
+            0.104
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lid",
+      "parent": null,
+      "slots": [
+        "finish"
+      ],
+      "anchor": "free",
+      "mass": 0.2333333333333333,
+      "status": "solid",
+      "intact": "lid",
+      "replacement": null,
+      "pivot": [
+        -0.0425,
+        0.105,
+        0.0
+      ],
+      "shapes": [
+        {
+          "id": "zone-0",
+          "type": "box",
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "center": [
+            -0.038,
+            0.0075,
+            0.0
+          ],
+          "size": [
+            0.009,
+            0.195,
+            0.285
+          ]
+        },
+        {
+          "id": "zone-1",
+          "type": "box",
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "center": [
+            -0.01685,
+            -0.085,
+            0.0
+          ],
+          "size": [
+            0.0335,
+            0.01,
+            0.285
+          ]
+        },
+        {
+          "id": "zone-2",
+          "type": "box",
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "center": [
+            -0.01685,
+            0.1,
+            0.0
+          ],
+          "size": [
+            0.0335,
+            0.01,
+            0.285
+          ]
+        },
+        {
+          "id": "zone-3",
+          "type": "box",
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "center": [
+            -0.01685,
+            0.0075,
+            -0.1325
+          ],
+          "size": [
+            0.0335,
+            0.1752,
+            0.02
+          ]
+        },
+        {
+          "id": "zone-4",
+          "type": "box",
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "center": [
+            -0.01685,
+            0.0075,
+            0.1325
+          ],
+          "size": [
+            0.0335,
+            0.1752,
+            0.02
+          ]
+        }
+      ]
+    },
+    {
+      "id": "latch",
+      "parent": null,
+      "slots": [
+        "finish"
+      ],
+      "anchor": "free",
+      "mass": 0.2333333333333333,
+      "status": "solid",
+      "intact": "latch",
+      "replacement": null,
+      "pivot": [
+        0.0,
+        -0.0885,
+        0.0
+      ],
+      "shapes": [
+        {
+          "id": "zone-0",
+          "type": "box",
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "center": [
+            0.0,
+            -0.0885,
+            0.0
+          ],
+          "size": [
+            0.024,
+            0.007,
+            0.034
+          ]
+        }
+      ]
+    }
+  ],
+  "slots": [
+    {
+      "id": "finish"
+    }
+  ],
+  "sockets": [
+    {
+      "id": "case",
+      "part": "tray",
+      "center": [
+        0.0,
+        0.0075,
+        0.0
+      ],
+      "size": [
+        0.012,
+        0.012,
+        0.012
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "grip",
+      "part": "tray",
+      "center": [
+        0.014,
+        -0.103,
+        0.0
+      ],
+      "size": [
+        0.012,
+        0.012,
+        0.012
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ],
+  "joints": [],
+  "clips": []
+}

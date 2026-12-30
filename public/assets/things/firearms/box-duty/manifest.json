@@ -1,0 +1,255 @@
+{
+  "version": 1,
+  "item": "firearms",
+  "model": "box-duty",
+  "origin": "grip",
+  "reference": "campus-bench",
+  "seed": 37,
+  "budget": "small",
+  "inputs": [
+    {
+      "path": "../studio.py",
+      "sha256": "bc1b00f841494768c00b41b7f78555dc6b951129113c1bf73775a6cff1b0d257"
+    },
+    {
+      "path": "../export.py",
+      "sha256": "f39bd76ef1a77ade7ae0af19f7789087aa5aa65c26fc99f18de1006a60028809"
+    }
+  ],
+  "sources": [
+    {
+      "date": "2026-12-26",
+      "url": "https://us.glock.com/en/products/law-enforcement/pistols/g45-mos",
+      "dimensions": [
+        0.022,
+        0.032,
+        0.11
+      ]
+    }
+  ],
+  "variants": [
+    {
+      "id": "base",
+      "tint": {},
+      "outputs": [
+        "base-l0.glb",
+        "base-l1.glb",
+        "base-l2.glb"
+      ]
+    }
+  ],
+  "levels": [
+    {
+      "bounds": [
+        0.022,
+        0.032,
+        0.11
+      ],
+      "maxInstances": 12,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        0.022,
+        0.032,
+        0.11
+      ],
+      "maxInstances": 12,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        0.022,
+        0.032,
+        0.11
+      ],
+      "maxInstances": 12,
+      "eligible": false
+    }
+  ],
+  "parts": [
+    {
+      "id": "magazine",
+      "parent": null,
+      "slots": [
+        "finish"
+      ],
+      "anchor": "free",
+      "mass": 0.079,
+      "status": "solid",
+      "intact": "magazine",
+      "replacement": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "shapes": [
+        {
+          "id": "zone-0",
+          "type": "box",
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "center": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.02,
+            0.028,
+            0.11
+          ]
+        },
+        {
+          "id": "zone-1",
+          "type": "box",
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "center": [
+            0,
+            0,
+            -0.0505
+          ],
+          "size": [
+            0.022,
+            0.032,
+            0.009
+          ]
+        }
+      ]
+    }
+  ],
+  "slots": [
+    {
+      "id": "finish"
+    }
+  ],
+  "sockets": [
+    {
+      "id": "grip",
+      "part": "magazine",
+      "center": [
+        0,
+        0,
+        0
+      ],
+      "size": [
+        0.012,
+        0.012,
+        0.012
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ],
+  "joints": [],
+  "clips": [],
+  "files": {
+    "base-l0.glb": {
+      "sha256": "695ebd4e597a03b04026d98272ef156c719ea4406dbe2605a88e443e90318b91",
+      "canonical": "d11d881427b2899d437bfffeca604221749a7788021d975837e268b79ed9b26c",
+      "bytes": 9008,
+      "textureBytes": 0,
+      "dimensions": [
+        0.02199999988079071,
+        0.03200000151991844,
+        0.10999999940395355
+      ],
+      "contacts": [],
+      "parts": {
+        "magazine": {
+          "triangles": 112,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "finish",
+              "first": 0,
+              "count": 336
+            }
+          ]
+        }
+      },
+      "triangles": 112,
+      "colourDraws": 1
+    },
+    "base-l1.glb": {
+      "sha256": "0fd9e042c6e76243326d8ac4ecd3c78af3152a5cb3caa4d755a33f45e98af0e6",
+      "canonical": "37c5595f0da5fb4e6f855d152bc15faad8aa5df064c478da9359777dc4c351cc",
+      "bytes": 9008,
+      "textureBytes": 0,
+      "dimensions": [
+        0.02199999988079071,
+        0.03200000151991844,
+        0.10999999940395355
+      ],
+      "contacts": [],
+      "parts": {
+        "magazine": {
+          "triangles": 112,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "finish",
+              "first": 0,
+              "count": 336
+            }
+          ]
+        }
+      },
+      "triangles": 112,
+      "colourDraws": 1
+    },
+    "base-l2.glb": {
+      "sha256": "2bf3f9b2dc6425fc96e46c1f73b097bfac14b99cccc36a98990af6be0b35e17f",
+      "canonical": "1aa45a66f1a2a83bd1d290df00004c085ae19255f3f8032ac91c0e28a31f2614",
+      "bytes": 3288,
+      "textureBytes": 0,
+      "dimensions": [
+        0.02199999988079071,
+        0.03200000151991844,
+        0.10999999940395355
+      ],
+      "contacts": [],
+      "parts": {
+        "magazine": {
+          "triangles": 24,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "finish",
+              "first": 0,
+              "count": 72
+            }
+          ]
+        }
+      },
+      "triangles": 24,
+      "colourDraws": 1
+    }
+  },
+  "peak": {
+    "base": {
+      "triangles": 2976,
+      "colourDraws": 36,
+      "shadowDraws": 36,
+      "uniqueTextureBytes": 0,
+      "coldTextureBytes": 0
+    }
+  }
+}

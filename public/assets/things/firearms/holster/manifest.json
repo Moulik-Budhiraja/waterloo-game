@@ -1,0 +1,335 @@
+{
+  "version": 1,
+  "item": "firearms",
+  "model": "holster",
+  "origin": "grip",
+  "reference": "campus-bench",
+  "seed": 37,
+  "budget": "small",
+  "inputs": [
+    {
+      "path": "../studio.py",
+      "sha256": "bc1b00f841494768c00b41b7f78555dc6b951129113c1bf73775a6cff1b0d257"
+    },
+    {
+      "path": "../export.py",
+      "sha256": "f39bd76ef1a77ade7ae0af19f7789087aa5aa65c26fc99f18de1006a60028809"
+    }
+  ],
+  "sources": [
+    {
+      "date": "2026-12-26",
+      "url": "https://www.siu.on.ca/en/directors_report_details.php?drid=3741",
+      "dimensions": [
+        0.055,
+        0.165,
+        0.22
+      ]
+    }
+  ],
+  "variants": [
+    {
+      "id": "base",
+      "tint": {},
+      "outputs": [
+        "base-l0.glb",
+        "base-l1.glb",
+        "base-l2.glb"
+      ]
+    }
+  ],
+  "levels": [
+    {
+      "bounds": [
+        0.055,
+        0.165,
+        0.22
+      ],
+      "maxInstances": 12,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        0.055,
+        0.165,
+        0.22
+      ],
+      "maxInstances": 12,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        0.055,
+        0.165,
+        0.22
+      ],
+      "maxInstances": 12,
+      "eligible": false
+    }
+  ],
+  "parts": [
+    {
+      "id": "shell",
+      "parent": null,
+      "slots": [
+        "finish"
+      ],
+      "anchor": "free",
+      "mass": 0.21,
+      "status": "solid",
+      "intact": "shell",
+      "replacement": null,
+      "pivot": [
+        -0.0225,
+        0,
+        0
+      ],
+      "shapes": [
+        {
+          "id": "zone-0",
+          "type": "box",
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "center": [
+            -0.0225,
+            0,
+            0
+          ],
+          "size": [
+            0.01,
+            0.165,
+            0.22
+          ]
+        },
+        {
+          "id": "zone-1",
+          "type": "box",
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "center": [
+            0.005,
+            -0.004,
+            -0.104
+          ],
+          "size": [
+            0.045,
+            0.083,
+            0.012
+          ]
+        },
+        {
+          "id": "zone-2",
+          "type": "box",
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "center": [
+            0.005,
+            -0.0605,
+            -0.024
+          ],
+          "size": [
+            0.045,
+            0.012,
+            0.152
+          ]
+        },
+        {
+          "id": "zone-3",
+          "type": "box",
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "center": [
+            0.005,
+            0.0585,
+            -0.024
+          ],
+          "size": [
+            0.045,
+            0.012,
+            0.152
+          ]
+        },
+        {
+          "id": "zone-4",
+          "type": "box",
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "center": [
+            0.023,
+            -0.001,
+            -0.022
+          ],
+          "size": [
+            0.009,
+            0.131,
+            0.166
+          ]
+        },
+        {
+          "id": "zone-5",
+          "type": "box",
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "center": [
+            -0.012,
+            0,
+            0.0835
+          ],
+          "size": [
+            0.012,
+            0.165,
+            0.015
+          ]
+        }
+      ]
+    }
+  ],
+  "slots": [
+    {
+      "id": "finish"
+    }
+  ],
+  "sockets": [
+    {
+      "id": "holster",
+      "part": "shell",
+      "center": [
+        0,
+        0,
+        0
+      ],
+      "size": [
+        0.012,
+        0.012,
+        0.012
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ],
+  "joints": [],
+  "clips": [],
+  "files": {
+    "base-l0.glb": {
+      "sha256": "4cfdf86690106935f66ba08ea9fc3660efda06224287cf8e76efd4701472deb7",
+      "canonical": "8cf00f278c9feebcd599c8725a02103f4de52280815be34fb313a5ed386101a6",
+      "bytes": 12080,
+      "textureBytes": 0,
+      "dimensions": [
+        0.054999999701976776,
+        0.16500000655651093,
+        0.2199999988079071
+      ],
+      "contacts": [],
+      "parts": {
+        "shell": {
+          "triangles": 156,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "finish",
+              "first": 0,
+              "count": 468
+            }
+          ]
+        }
+      },
+      "triangles": 156,
+      "colourDraws": 1
+    },
+    "base-l1.glb": {
+      "sha256": "45c861a21184d8e8e49d5b80fe033f18614647f8f10afe68bc9fa8b9e549b252",
+      "canonical": "d454e47414a6bbd63544dda614f0561622410e7f2cccf16dac0bc4bc100630db",
+      "bytes": 12080,
+      "textureBytes": 0,
+      "dimensions": [
+        0.054999999701976776,
+        0.16500000655651093,
+        0.2199999988079071
+      ],
+      "contacts": [],
+      "parts": {
+        "shell": {
+          "triangles": 156,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "finish",
+              "first": 0,
+              "count": 468
+            }
+          ]
+        }
+      },
+      "triangles": 156,
+      "colourDraws": 1
+    },
+    "base-l2.glb": {
+      "sha256": "8cecc06b8da3d6d6be1a5373fe5ec51ba025f5707f10ec83ce8642daaf6ea1ee",
+      "canonical": "763a02db377d63a335f8f8918d64e7e18af7ae6c5b8b807320c7fdee23411c48",
+      "bytes": 8236,
+      "textureBytes": 0,
+      "dimensions": [
+        0.054999999701976776,
+        0.16500000655651093,
+        0.2199999988079071
+      ],
+      "contacts": [],
+      "parts": {
+        "shell": {
+          "triangles": 92,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "finish",
+              "first": 0,
+              "count": 276
+            }
+          ]
+        }
+      },
+      "triangles": 92,
+      "colourDraws": 1
+    }
+  },
+  "peak": {
+    "base": {
+      "triangles": 4848,
+      "colourDraws": 36,
+      "shadowDraws": 36,
+      "uniqueTextureBytes": 0,
+      "coldTextureBytes": 0
+    }
+  }
+}
