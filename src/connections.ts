@@ -819,6 +819,10 @@ export class Connections {
         const unpack=!this.life.product
         if(w.kind==='lunch'){
           if(range(this.p,r)>1.12){this.close();this.notify(label('connections.notice.step-closer-to-hand-over-the-order'));return}
+          if(unpack&&this.state.property?.storage()===false){
+            const field=label('device-services.reply.retrieve-backpack')
+            this.talk(r,alias(field),[field]);return
+          }
           this.equip()
         }
         this.exchange={id,kind:w.kind,job:w,start:this.p.elapsed,item:d.item,unpack,stamp:this.state.food?.stamp()}

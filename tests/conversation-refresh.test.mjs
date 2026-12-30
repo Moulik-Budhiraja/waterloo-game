@@ -48,11 +48,11 @@ async function lunch(t,buy=true){
   city.meals=new Map()
   bindCity(city.state,inventory,()=>minute,String)
   const services={'inventory-and-ownership':inventory,'interaction-arbitration':{register:()=>()=>{}},
-    'game-clock':{now:()=>({instant:minute*60000})},'save-state':{snapshot:()=>({status:'durable'})}}
+    'resident-model':{resolve:(_,n)=>String(n)},'game-clock':{now:()=>({instant:minute*60000})},'save-state':{snapshot:()=>({status:'durable'})}}
   install({city,player:city.p,rooms:{},get:key=>services[key],onCleanup:fn=>t.after(fn),checkpoint(){}},new FoodItems())
   assert.ok(city.state.order({id,x:1,z:0,place:'Arts Quad'}))
   if(buy)assert.ok(city.state.purchase('rocks'))
-  return {...f,at:m=>{minute=m}}
+  return {...f,inventory,at:m=>{minute=m}}
 }
 
 for(const [status,normal] of [['missing','connections.job.buy'],['fresh','connections.job.destination'],['expired','connections.job.replace-expired']]){
@@ -380,6 +380,51 @@ for(const kind of ['refill','opened','stolen'])for(const held of [false,true]){
     assert.equal(state.data.work,work)
   })
 }
+
+for(const held of [false,true])test(`fresh lunch ${held?'in hand remains deliverable without the backpack':'in a dropped backpack waits for pickup before acceptance'}`,async t=>{
+  const {city,crowd,id,choose,displayed,inventory}=await lunch(t)
+  const {state}=city,{item,work,property}=state.data,pack=itemId('city-property','pack')
+  function move(change){
+    const producer='loose-prop'
+    const request={actor:'player',producer,serial:inventory.serial(producer),minute:0,expected:{},changes:[{id:pack,...change}]}
+    const plan=inventory.preview(request)
+    assert.equal(plan.status,'valid',plan.reason)
+    assert.equal(inventory.commit({...request,expected:plan.expected}).status,'committed')
+  }
+  function deliver(){
+    city.talk(crowd.selected[0])
+    choose('connections.choice.deliver-order')
+  }
+  if(held)city.equip()
+  move({kind:'drop',holder:'player',place:{anchor:key('loose',pack),city:'Waterloo',room:'exterior',level:0,xyz:[4,.107,5],q:[0,0,0,1]}})
+  assert.equal(state.property.storage(),false)
+  if(!held){
+    assert.equal(inventory.get(property.food).holder,null)
+    deliver()
+    const [reply]=displayed()
+    assert.match(resolve(reply,'en-CA').text,/backpack/)
+    assert.match(resolve(reply,'fr-CA').text,/sac à dos/)
+    assert.equal(city.exchange,undefined)
+    assert.equal(state.food.stamp(),undefined)
+    assert.equal(state.data.item,item)
+    assert.equal(state.data.work,work)
+    assert.equal(state.data.cash,31)
+    assert.equal(state.data.jobs,0)
+    city.close()
+    move({kind:'move',holder:null,place:{actor:'player',slot:'back'}})
+  }
+  deliver()
+  assert.equal(displayed().key,'connections.dialogue.thanks-let-me-cover-the-receipt-and-your-fe')
+  assert.equal(city.exchange.kind,'lunch')
+  assert.ok(city.exchange.stamp)
+  assert.equal(city.exchange.stamp,state.food.stamp())
+  assert.equal(state.data.cash,31)
+  assert.ok(state.handoff(id))
+  assert.equal(state.data.cash,53)
+  assert.equal(state.data.jobs,1)
+  assert.equal(state.data.work,undefined)
+  assert.equal(state.data.item,undefined)
+})
 
 test('Current job and Deliver order reject a full expired lunch without starting an exchange',async t=>{
   const {city,crowd,choose,displayed,at}=await lunch(t)
