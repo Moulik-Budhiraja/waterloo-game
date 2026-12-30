@@ -295,6 +295,7 @@ export const messages=[
   message("connections.job.settle-apologize","connections · job",{},"Settle your reports in Wallet, then apologize in person.","Réglez vos amendes dans le portefeuille, puis présentez vos excuses en personne."),
   message("connections.job.apologize","connections · job",{},"Apologize in person to restore trust.","Présentez vos excuses en personne pour rétablir la confiance."),
   message("connections.job.replace-expired","connections · job",{},"This order has expired. Discard it and buy a fresh one.","Cette commande est périmée. Jetez-la et achetez-en une autre."),
+  message("connections.job.clear-item","connections · job",{},"Discard your current item before buying an unopened order.","Jetez l’article actuel avant d’acheter une commande non ouverte."),
   message("connections.job.buy","connections · job",{},"Buy an unopened order · Any food counter","Acheter une commande non ouverte · Tout comptoir alimentaire"),
   message("connections.job.destination","connections · job",{"name":"literal","place":"literal","arrow":"literal","distance":"count"},"{name} · {place}  {arrow} {distance} m","{name} · {place}  {arrow} {distance} m"),
   message("connections.job.bearing","connections · job",{"arrow":"literal","distance":"count"},"{arrow} {distance} m","{arrow} {distance} m"),

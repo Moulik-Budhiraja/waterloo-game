@@ -108,6 +108,36 @@ test('a lunch customer assaulted twice directs cancellation before purchase and 
   assert.equal(city.state.data.cash,cash-14)
 })
 
+for(const kind of ['refill','opened','stolen'])for(const held of [false,true]){
+  test(`Current job and directions explain the occupied slot for a ${held?'held':'packed'} ${kind}`,()=>{
+    const {city,crowd,id,displayed,choose}=conversation()
+    const {state,life}=city
+    assert.ok(state.order({id,x:1,z:0,place:'Arts Quad'}))
+    assert.ok(kind==='refill'?state.refill():state.purchase('meal',kind==='stolen'))
+    const {item,work,cash}=state.data
+    if(kind==='opened')item.left--
+    if(held)city.equip()
+    const before={...item}
+    city.jobs()
+    const [instruction]=displayed()
+    assert.equal(instruction.key,'connections.job.clear-item')
+    city.talk(crowd.selected[0])
+    choose('connections.choice.ask-directions')
+    assert.deepEqual(displayed(),[instruction])
+    assert.notEqual(resolve(instruction,'en-CA').text,resolve(instruction,'fr-CA').text)
+    assert.equal(state.data.item,item)
+    assert.deepEqual(item,before)
+    assert.equal(life.product,held?item.type:undefined)
+    assert.equal(state.data.cash,cash)
+    assert.equal(state.data.work,work)
+    if(!held)city.equip()
+    city.remove()
+    city.jobs()
+    assert.equal(displayed()[0].key,'connections.job.buy')
+    assert.equal(state.data.work,work)
+  })
+}
+
 test('Current job and Deliver order reject a full expired lunch without starting an exchange',async t=>{
   const {city,crowd,choose,displayed,at}=await lunch(t)
   const {item,work,cash}=city.state.data

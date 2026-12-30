@@ -602,7 +602,8 @@ export class Connections {
     const {work:w,item,people}=this.state.data
     if(!w)return ''
     if(w.kind==='lunch'&&(people[w.customer.id]?.trust??0)>=0){
-      if(!unopenedOrder(item))return label('connections.job.buy')
+      if(!item)return label('connections.job.buy')
+      if(!unopenedOrder(item))return label('connections.job.clear-item')
       if(this.expiredLunch())return label('connections.job.replace-expired')
     }
     const q=w.collected?w.customer:w.from!
