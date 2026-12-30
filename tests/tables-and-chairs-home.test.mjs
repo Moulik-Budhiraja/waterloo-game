@@ -5,7 +5,47 @@ import {createHash} from 'node:crypto'
 import {catalogue,define,family,design} from '../src/things/tables-and-chairs-home/catalogue.ts'
 import {layout,room,crosses} from '../src/things/tables-and-chairs-home/layout.ts'
 import {furniture} from '../src/things/furniture-asset-contract/index.ts'
+import {deadline,selection,occasional,reconcile,sharedKitchen} from '../src/things/tables-and-chairs-home/coverage.ts'
 const api=furniture(new AbortController().signal)
+test('period, compatibility, formal precedence and individual role draws',()=>{
+ const recent=u=>selection(()=>u,2,{period:'recent'})
+ assert.deepEqual([0,.30,.70,.90,.999].map(u=>recent(u).construction),['wood','laminate','glass','folding','folding'])
+ assert.deepEqual([0,1/3,7/9,1-Number.EPSILON].map(u=>selection(()=>u,4,{period:'recent'}).construction),['wood','laminate','glass','glass'])
+ assert.deepEqual([0,.2,.5].map(u=>selection(()=>u,4).period),['early','middle','recent'])
+ assert.equal(selection(()=>.99,4,{year:1969}).period,'early')
+ assert.throws(()=>selection(()=>.5,4,{allowed:['folding']}))
+ assert.throws(()=>recent(1))
+ for(const formal of [false,true]){
+  const s=selection(()=>.8,4,{study:true,formal})
+  assert.equal(new Set(s.chairs).size,formal?1:4)
+  assert.equal(layout({kind:'study',chairs:s.chairs,era:s.period,construction:s.construction}).laptops.length,2)
+ }
+ assert.deepEqual(occasional(k=>k==='ends'?.7:0,(_,__,clearance)=>clearance!==450,['end-0']).map(q=>q.role),['end-1','console'])
+})
+test('common lease, supplied townhouse and closed authority',()=>{
+ const row={id:'shared',permission:true,manager:'one',evidence:'supplied',request:{kind:'study'},city:'Waterloo'}
+ const leases=['D','C','A','B'],group=sharedKitchen(row,leases)
+ assert.deepEqual(group,sharedKitchen(row,leases.toReversed()))
+ assert.equal(new Set(group.assignments.map(a=>a.seat)).size,4)
+ assert.equal(sharedKitchen({...row,permission:false},leases).assignments.length,0)
+ assert.throws(()=>sharedKitchen(row,['A','A','B','C']))
+ assert.equal(reconcile([row],['shared'])[0].status,'eligible')
+ assert.equal(reconcile([{...row,permission:false}],['shared'])[0].status,'denied')
+ assert.throws(()=>reconcile([row,row],['shared']))
+ assert.throws(()=>reconcile([],['shared']))
+ const supplied=[{}, {single:'wood-coffee'},{single:'wood-end'},{single:'wood-end'}]
+ const ids=supplied.flatMap((r,i)=>layout(r).pieces.map(p=>i+'/'+p.id))
+ assert.equal(new Set(ids).size,8)
+})
+test('suspended time does not consume a ticket deadline',()=>{
+ let t=0
+ const c=new AbortController(),q=deadline(c,()=>t)
+ try{
+  t=1000;q.pause(true);t=11000;q.pause(false)
+  t=54999;q.tick();assert(!c.signal.aborted)
+  t=55000;q.tick();assert.match(c.signal.reason.message,/timeout/)
+ }finally{q.stop()}
+})
 function def(m){
  const root='public/assets/things/'+family+'/'+m.model+'/'
  const raw=JSON.parse(readFileSync(root+'parts.json'))

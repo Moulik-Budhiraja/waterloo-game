@@ -69,6 +69,11 @@ export async function assemble(g:Group,r:Request,api:Furniture,lib:Library,signa
    const geometry=new T.BufferGeometry(),material=new T.MeshStandardMaterial({vertexColors:true})
    for(const [name,values] of Object.entries({position:data.vertices,normal:data.normals,homeUV:data.uv,color:data.colour,homeRecipe:data.recipe,homeMean:data.mean}))
     geometry.setAttribute(name,new T.Float32BufferAttribute(values,name==='homeUV'?2:3))
+   const pieces:string[]=[]
+   for(const range of ranges)if(range.data===data){
+    for(let i=range.start;i<range.end;i+=3)pieces.push(range.piece)
+   }
+   geometry.userData.pieces=pieces
    const mesh=new T.Mesh(geometry,material)
    root.add(mesh);buffers.set(data,geometry)
    const binding=lib.bind(mesh,{owner:family,part:data===glass?'insert':'frame',family:data===glass?'glass':'wood',
@@ -107,11 +112,34 @@ export async function assemble(g:Group,r:Request,api:Furniture,lib:Library,signa
      if(hidden.has(part))v.set(x,0,z)
      pos.setXYZ(i,v.x+offset[0],v.y+offset[1],v.z+offset[2]);norm.setXYZ(i,n.x,n.y,n.z)
     }
+    if(geo.index){
+     for(let i=0;i<pos.count;i++)geo.index.setX(i,i)
+     geo.index.needsUpdate=true;geo.setDrawRange(0,pos.count)
+    }
     pos.needsUpdate=norm.needsUpdate=true
     geo.boundingSphere=geo.boundingBox=null
    }
   }
-  return {root,defs,dispose,project}
+  // Only omit downward faces flush with an opaque floor. Never substitute
+  // a coarser authored silhouette or drop a face on a moving/damaged part.
+  function levels(level:'full'|'reduced'|'auto',floorOccludes=true){
+   let full=0,submitted=0
+   for(const geo of buffers.values()){
+    const p=geo.getAttribute('position'),index:number[]=[]
+    full+=p.count/3
+    if(!geo.index)geo.setIndex(new T.Uint32BufferAttribute(new Uint32Array(p.count),1))
+    for(let i=0;i<p.count;i+=3){
+     const bottom=[i,i+1,i+2].every(j=>Math.abs(p.getY(j))<1e-6)
+     const down=(p.getX(i+1)-p.getX(i))*(p.getZ(i+2)-p.getZ(i))-(p.getZ(i+1)-p.getZ(i))*(p.getX(i+2)-p.getX(i))
+     if(level==='full'||!floorOccludes||!bottom||down<=0)index.push(i,i+1,i+2)
+    }
+    submitted+=index.length/3
+    // Reuse the same index attribute so switching tiers doesn't orphan GPU buffers.
+    geo.index!.array.set(index);geo.index!.needsUpdate=true;geo.setDrawRange(0,index.length)
+   }
+   return {full,submitted}
+  }
+  return {root,defs,dispose,project,levels}
  }catch(e){dispose();throw e}
 }
 export async function enclosure(){
