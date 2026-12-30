@@ -566,8 +566,8 @@ async function start(){
       const q=world()&&!drive.car&&homes.offerText()
       if(!q)return []
       const box=q[0]==='pickup'&&homes.s.ground
-      const anchor=box||q[0]==='hello'&&homes.actors[2].group.position
-      const target=anchor?space({x:anchor.x,y:phys.height(anchor.x,anchor.z),z:anchor.z},box?.94:1.65,box?.16:.5,box?.24:1.34):undefined
+      const anchor=q[0]==='hello'&&homes.actors[2].group.position
+      const target=box?homes.pickupSpace(box):anchor?space({x:anchor.x,y:phys.height(anchor.x,anchor.z),z:anchor.z},1.65,.5,1.34):undefined
       return [actionOffer('household',q[0],q[1],homes.carrying?240:200,()=>homes.act(),
         {intent:'use',context:{owner:'household'},revision:homes.s.revision,space:target})]
     },

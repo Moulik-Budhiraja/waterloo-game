@@ -6,7 +6,8 @@ import type {Connections} from './connections.ts'
 import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {Person} from './people.ts'
-import {Bounds,type Walker,type Physics} from './physics.ts'
+import {Bounds,type Barrier,type Walker,type Physics} from './physics.ts'
+import {space} from './things/interaction-arbitration/live.ts'
 import type {Chase} from './camera.ts'
 import type {Life} from './life.ts'
 import type {Traffic} from './traffic.ts'
@@ -23,6 +24,15 @@ export function noraGreeting(s:Save,before:number,available:()=>boolean,city:Con
     return false
   }
   return {thanks,revision,eligible,valid}
+}
+
+export function bookParcel(phys:Physics){
+  let terminal:Barrier|undefined
+  return {
+    reset(){terminal=undefined;phys.parcels=new Bounds()},
+    place(x:number,y:number,z:number){terminal=phys.parcels.circle(x,z,.46,y-.04,.48,false)},
+    pickup({x,z}:Point){return {...space({x,y:phys.height(x,z),z},.94,.16,.24),terminal}}
+  }
 }
 
 const key='waterloo.households.v1'
@@ -183,19 +193,20 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
     const t=Math.max(0,Math.min(1,(-687-p.z)/54))
     return p.z>=-745&&p.z<=-684&&Math.abs(p.x-(458.44-30*t))<15
   }
+  const parcel=bookParcel(phys)
   let location=''
   function reserve(){
     const id=s.inventory.books
     if(id===location)return
     location=id
-    phys.parcels=new Bounds()
+    parcel.reset()
     if(id!=='p0003'&&id!=='porch'){s.ground=null;return}
     const home=id==='porch'?porch:nora
     // Keep the parcel off the through route and clear of the person setting it down.
     const clear=(q:Point)=>distance(p,q)>.82&&!phys.blocked(q.x,floor(q.x,q.z)+.1,q.z,.32,.35)
     if(!s.ground)s.ground=spots(home).find(clear)??spots(home)[0]
     const {x,z}=s.ground,y=floor(x,z)
-    phys.parcels.circle(x,z,.46,y-.04,.48,false)
+    parcel.place(x,y,z)
     scene.add(books)
     books.scale.setScalar(1)
     const dx=(floor(x+.21,z)-floor(x-.21,z))/.42
@@ -363,7 +374,7 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
     }
   }
   return {
-      guard,
+      guard,pickupSpace:parcel.pickup,
       loseGrip(x:number,z:number,yaw:number){
         if(s.phase!=='carrying')return
         motion=undefined;s.phase='agreed';s.inventory.books='p0003';s.handler=''
