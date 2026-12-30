@@ -1,0 +1,58 @@
+const fs=require('node:fs')
+const root=process.env.L+'/offline-'
+const path=(tag,field)=>root+tag+'-'+field+'.json'
+const load=(tag,field)=>JSON.parse(fs.readFileSync(path(tag,field)))
+const median=a=>a.toSorted((a,b)=>a-b)[a.length>>1]
+const data={base:'e2c2e2fd',profiles:{},flight:{},terrain:{}}
+for(const profile of ['desktop','phone']){
+ const base=profile==='phone'?['phone-current','phone-current2','phone-current3']:['life-before','current2','current3']
+ const all=data.profiles[profile]={}
+ for(const mode of ['current','full','auto']){
+  const tags=(mode==='current'?base:[1,2,3].map(n=>profile+'-'+mode+n)).filter(t=>fs.existsSync(path(t,'repeat')))
+  const rows=tags.map(t=>{
+   const w=load(t,'W'),cold=load(t,'cold'),repeat=load(t,'repeat')
+   const hashes=['C','W','F','return','repeat'].map(f=>load(t,f).hash)
+   const samples=w.samples.map(s=>s.ms)
+   if(samples.length!==21||median(samples)!==w.median)throw Error(t+' bad samples')
+   return {tag:t,ms:w.median,calls:median(w.samples.map(s=>s.calls)),triangles:median(w.samples.map(s=>s.triangles)),bytes:cold.bytes,assets:cold.assets,headersOK:cold.headersOK,requests:cold.rows.length,repeat:repeat.extra.bytes,same:hashes[0]===hashes[3]&&hashes[1]===hashes[4],hashes,samples,buffer:w.buffer,memory:w.memory,gpu:w.gpu}
+  })
+  if(!rows.length)continue
+  const med=Object.fromEntries(['ms','bytes','assets','calls','triangles'].map(k=>[k,median(rows.map(r=>r[k]))]))
+  all[mode]={rows,...med}
+ }
+ if(!all.auto||!all.full)continue
+ const rows=Object.values(all).flatMap(x=>x.rows)
+ all.allRepeatsAndHeaders=rows.every(r=>r.same&&r.headersOK&&r.repeat===0)
+ const poses=['C','W','F','return','repeat']
+ all.pairPoseMatches=all.auto.rows.map((a,i)=>poses.filter((k,j)=>all.full.rows[i]?.hashes[j]===a.hashes[j]))
+ all.matchedAutomaticAndFull=['C','W','F','return','repeat'].filter((k,i)=>new Set([...all.auto.rows,...all.full.rows].map(r=>r.hashes[i])).size===1)
+ for(const baseline of ['full','current']){
+  const pct=k=>+(100*(1-all.auto[k]/all[baseline][k])).toFixed(3)
+  all['vs'+baseline]=Object.fromEntries(['ms','bytes','assets','calls','triangles'].map(k=>[k,pct(k)]))
+ }
+ all.complete=[all.current,all.full,all.auto].every(x=>x.rows.length===3)
+ all.timeAndBytesGate=all.complete&&all.allRepeatsAndHeaders&&all.auto.ms<=.95*all.full.ms&&all.auto.bytes<=Math.floor(.95*all.full.bytes)&&all.auto.ms<=all.current.ms&&all.auto.bytes<=all.current.bytes
+}
+for(const tag of ['flight-base','flight-diag','flight-peer','flight-final','flight-phone-final']){
+ if(!fs.existsSync(path(tag,'flight')))continue
+ const {frames,held,delay,published,landing,early,overlay,apex}=load(tag,'flight')
+ const bad=frames.filter(f=>f.max>1||f.alpha),n=k=>bad.filter(f=>k===0?f.mix===0:k===1?f.mix===1:f.mix>0&&f.mix<1).length
+ data.flight[tag]={total:frames.length,bad:bad.length,ground:n(0),blend:n(.5),paint:n(1),white:frames.filter(f=>f.white).length,peak:Math.max(...frames.map(f=>f.max)),alpha:frames.reduce((n,f)=>n+f.alpha,0),first:frames.slice(0,3).map(f=>f.max),failedIndices:frames.flatMap((f,i)=>f.max>1||f.alpha?[i]:[]),held,delay,published,landing,early,apex,overlay}
+}
+for(const tag of ['before','after']){
+ data.terrain[tag]=load('life-'+tag,'gc').map(({leg,rows})=>{
+ const sum=k=>rows.reduce((n,r)=>n+Number(r[k]),0)
+ return {leg,evicted:rows.length,stillResident:sum('page'),geometries:sum('geometry'),textures:sum('texture'),images:sum('image'),arrays:sum('bytes'),live:sum('live'),livePixels:rows.filter(r=>r.image).reduce((n,r)=>n+r.pixels,0)}
+ })
+}
+if(fs.existsSync(path('desktop-auto4','repeat'))){
+ const tags=['desktop-full4','desktop-auto4']
+ const poses=['C','W','F','return','repeat']
+ data.additionalDesktop=tags.map(t=>({tag:t,ms:load(t,'W').median,bytes:load(t,'cold').bytes,headersOK:load(t,'cold').headersOK,sameAsFirst:poses.filter(k=>load(t,k).hash===load('desktop-full1',k).hash)}))
+}
+if(fs.existsSync(path('phone-compare','F-compare')))data.additionalTouch=Object.fromEntries(['C','W','F'].map(k=>[k,load('phone-compare',k+'-compare')]))
+if(fs.existsSync(path('desktop-compare','F-compare')))data.sameSessionDesktop=Object.fromEntries(['C','W','F'].map(k=>[k,load('desktop-compare',k+'-compare')]))
+const s=JSON.stringify(data,null,2)
+if(s.length>200000||fs.statfsSync('.').bavail*fs.statfsSync('.').bsize<3650000000)throw Error('Disk')
+fs.writeFileSync(root+'results.json',s)
+for(const [k,x] of Object.entries(data.profiles))console.log(k,x.complete,x.timeAndBytesGate,x.vsfull,x.matchedAutomaticAndFull)

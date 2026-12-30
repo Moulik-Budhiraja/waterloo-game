@@ -8,7 +8,7 @@ const census={
  Kitchener:[[47405,5420,12900,3185,30800,90,15],[19090,29425,12795,10355,7510,6865,6025,7755]]
 }
 const homes=['detached','semi','row','duplex','apartment','other-attached','mobile']
-const residential=t=>homes.includes(t)||['mixed','accessory-dwelling'].includes(t)
+export const residential=t=>homes.includes(t)||['mixed','accessory-dwelling'].includes(t)
 export const era=y=>Number.isSafeInteger(y)&&y>0?bands[ends.findIndex(n=>n>=y)]:undefined
 const count=n=>Number.isSafeInteger(n)&&n>=0
 function rounded(n){
@@ -82,7 +82,7 @@ function vote(r,key,pool){
  return tied[0]
 }
 export function choose(r,key,donors){
- const eligible=donors.filter(d=>d.city===r.city&&d.id!==r.id&&(!r.group||d.group!==r.group)&&
+ const eligible=donors.filter(d=>d.city===r.city&&d.id!==r.id&&(!r.group||d.group!==r.group)&&(!r.reviewGroup||r.reviewGroup!==d.reviewGroup)&&
   !r.aliases?.includes(d.id)&&!d.aliases?.includes(r.id)&&d[key]!=null&&d.basis?.[key]?.confidence!=='inferred'&&
   (key!=='era'||!r.periods||r.periods.includes(d.era))&&
   (key!=='type'||(!r.allowed||r.allowed.includes(d.type))&&(!r.land||r.land===d.land)))
@@ -111,9 +111,11 @@ export function classify(r,observations){
    reason,alternatives:[],decision:value,rule:1,seed:12345,...extra}
  }
  function borrow(k){
-  const pick=choose(r,k,observations[k]??[])
+  const pool=observations[k]??[]
+  const pick=choose(r,k,typeof pool==='function'?pool():pool)
   if(!pick)return false
-  set(k,pick.value,'Comparable survey observations',pick)
+  const cityMedian=k==='era'&&pick.tier==='city-all'&&observations.cityMedian
+  set(k,pick.value,cityMedian?'Lower median of compatible original years across city':'Comparable survey observations',pick)
   return true
  }
  function direct(k,value){

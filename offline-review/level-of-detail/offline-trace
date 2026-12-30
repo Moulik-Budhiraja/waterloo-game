@@ -1,0 +1,28 @@
+ const logs=[]
+ const direct=r.renderBufferDirect
+ let current, index=-1
+ const trace=(label)=>{
+  current={label,draws:[],hit:[],state:[],sky:[]}
+  logs.push(current)
+ }
+ const ray=new Raycaster()
+ r.renderBufferDirect=function(camera,scene,g,mat,obj,group){
+  if(current&&camera===c&&obj.isMesh&&mat.isMaterial){
+   const id=obj.id,m=mat.id
+   current.draws.push(id)
+   if(mat.transparent)current.state.push([id,m,mat.side,mat.opacity,mat.depthWrite,g.drawRange.start,g.drawRange.count])
+   if(!obj.isInstancedMesh&&g.attributes.position){
+    const point={x:(959.5/1440)*2-1,y:1-(389.5/900)*2}
+    ray.setFromCamera(point,c)
+    const hits=[]
+    try{obj.raycast(ray,hits)}catch{}
+    for(const h of hits.slice(0,4))current.hit.push([id,m,mat.type,mat.transparent,h.faceIndex,h.distance,g.attributes.surface?.getX(h.face.a)])
+   }
+   if(mat===courtDetail.street.sources.arch.glazing){
+    const a=walk.gfx.air
+    current.sky.push([a.reflectionMap.value.id,a.reflectionMap.value.version,a.physicalSky.value,a.airFold.value,a.airBasis.value.elements])
+   }
+  }
+  return direct.apply(this,arguments)
+ }
+ trace('init')

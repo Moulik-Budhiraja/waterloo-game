@@ -1,0 +1,26 @@
+import {packRecords} from './tools/things/world-streaming/compact.mjs'
+import {convertQueries} from './src/things/world-streaming/query-codec.ts'
+if(!process.env.STOCK){
+ const dir='/assets/things/world-streaming/'
+ const read=f=>JSON.parse(readFileSync(stock+dir+f))
+ const put=(ext,b)=>{
+  const digest=hash(b),url=digest+'.'+ext
+  files.set(dir+url,b)
+  return {digest,url,bytes:b.length}
+ }
+ const start=read('start.json')
+ const raw=readFileSync(stock+dir+start.queries.url)
+ start.predicted=put('bin',Buffer.from(convertQueries(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.length),false)))
+ files.set(dir+'start.json',Buffer.from(JSON.stringify(start)))
+ const pages=new Map()
+ for(const key of JSON.parse(readFileSync('public/assets/campus.json')).tiles){
+  const page=read(key+'.json')
+  if(page.records)pages.set(key,read(page.records.url))
+ }
+ const compact=packRecords(pages,put)
+ for(const [key,value] of compact){
+  const page=read(key+'.json')
+  files.set(dir+key+'.json',Buffer.from(JSON.stringify({...page,compact:value})))
+ }
+ console.log('compact',compact.size,Math.max(...Array.from(compact.values(),x=>x.groups.length)))
+}

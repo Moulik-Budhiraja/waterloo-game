@@ -1,0 +1,31 @@
+import {readFileSync} from 'node:fs'
+import {createHash} from 'node:crypto'
+import {packRecords} from './tools/things/world-streaming/compact.mjs'
+import assert from 'node:assert/strict'
+const root=process.env.R+'/build-ladders-and-fire-escapes-m1/t3/play/assets/things/world-streaming/'
+const pages=new Map(),refs=new Map(),data=new Map()
+const hash=b=>createHash('sha256').update(b).digest('hex')
+const put=(ext,b)=>{
+ const digest=hash(b)
+ data.set(digest,b)
+ return {url:digest+'.'+ext,digest,bytes:b.length}
+}
+for(const k of JSON.parse(readFileSync('public/assets/campus.json')).tiles){
+ const {records}=JSON.parse(readFileSync(root+k+'.json'))
+ if(!records)continue
+ refs.set(k,records)
+ pages.set(k,JSON.parse(readFileSync(root+records.url)))
+}
+const result=packRecords(pages,put)
+const read=ref=>JSON.parse(data.get(ref.digest))
+let total=0
+for(const [k,{groups,local}] of result){
+ const origin=refs.get(k)
+ assert(local.bytes<=origin.bytes)
+ assert(groups.length<=128&&groups.reduce((n,r)=>n+r.bytes,0)<=origin.bytes)
+ const tables=groups.map(read)
+ const rows=read(local).map(r=>Array.isArray(r)?tables[r[0]][r[1]]:r)
+ assert.equal(hash(JSON.stringify(rows)),origin.digest)
+ total+=origin.bytes
+}
+console.log({pages:pages.size,restored:result.size,total,original:pages.size-result.size,additionalRaw:[...data.values()].reduce((n,b)=>n+b.length,0)})

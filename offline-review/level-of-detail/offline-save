@@ -1,0 +1,16 @@
+#!/bin/bash
+set -eu
+test "$(df -B1 --output=avail .|tail -1)" -gt 3650000000
+test "$PWD" = "$A/source-asBf5h"
+export GIT_INDEX_FILE="$L/offline-index"
+g(){ git --git-dir="${WATERLOO_GIT_DIR:?}" --work-tree="$PWD" "$@"; }
+g read-tree e2c2e2fd
+g add -- $(cat "$L/offline-files")
+g diff --cached --check e2c2e2fd
+g diff --cached --stat e2c2e2fd
+g diff --cached --binary e2c2e2fd > "$L/offline.patch"
+g read-tree e2c2e2fd
+g apply --cached --check "$L/offline.patch"
+g apply --reverse --check "$L/offline.patch"
+echo "Base and reverse checks passed"
+df -B1 .

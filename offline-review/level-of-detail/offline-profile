@@ -1,0 +1,16 @@
+()=>{
+ const r=walk.renderer,c=walk.chase.camera,service=courtDetail,street=service.street
+ const owners=new Map()
+ for(const [name,v] of Object.entries(street.sources))v.group?.traverse(n=>owners.set(n,name))
+ for(const [name,v] of street.records)v.node.traverse(n=>owners.set(n,name.split('/')[0]))
+ const direct=r.renderBufferDirect,rows=[]
+ r.renderBufferDirect=function(camera,scene,g,mat,obj,group){
+  const eye=camera===c,owner=owners.get(obj)??'-',i=r.info.render.triangles
+  const t=direct.apply(this,arguments)
+  const count=r.info.render.triangles-i
+  if(count)rows.push([eye,owner,count,obj.count??1,mat.name||mat.type,g.attributes.position.count,obj.frustumCulled,obj.id])
+  return t
+ }
+ try{walk.render()}finally{r.renderBufferDirect=direct}
+ return {rows,levels:service.snapshot().filter(([k])=>['ground','prop','building'].includes(JSON.parse(k)[1])).map(([k,v])=>[k,v.projection,v.level,v.cost.triangles])}
+}

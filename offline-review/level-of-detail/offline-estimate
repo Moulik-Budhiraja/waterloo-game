@@ -1,0 +1,57 @@
+import {readFileSync} from 'node:fs'
+import {brotliCompressSync as br, constants} from 'node:zlib'
+const size=b=>br(b,{params:{[constants.BROTLI_PARAM_QUALITY]:5}}).length
+const dir=process.env.R+'/build-ladders-and-fire-escapes-m1/t3/play/assets/things/world-streaming/'
+const read=name=>JSON.parse(readFileSync(dir+name))
+const pages=new Map(),byRow=new Map(),groups=new Map()
+for(const key of JSON.parse(readFileSync('public/assets/campus.json')).tiles){
+ const f=read(key+'.json').records
+ if(!f)continue
+ const rows=read(f.url).map(r=>JSON.stringify(r))
+ pages.set(key,rows)
+ for(const s of rows)if(s.length>=150){
+  const list=byRow.get(s)??[];list.push(key);byRow.set(s,list)
+ }
+}
+for(const [s,keys] of byRow)if(keys.length>1){
+ const k=keys.join(' '),list=groups.get(k)??[];list.push(s);groups.set(k,list)
+}
+const cold=JSON.parse(readFileSync(process.env.L+'/offline-flight-base-cold.json'))
+const keys=cold.rows.filter(r=>r.path.match(/world-streaming\/-?\d+_-?\d+\.json/)).map(r=>r.path.split('/').pop().slice(0,-5))
+for(const limit of [4096,16384,65536]){
+ const indexes=new Map(),loaded=new Set(),common=[],raws=[]
+ for(const [k,list] of groups)if(list.join(',').length>=limit){
+  const j=common.length;common.push('['+list.join(',')+']')
+  list.forEach((s,i)=>indexes.set(s,[j,i]))
+ }
+ let n=0,old=0,shared=0,requests=0
+ for(const key of keys){
+  const rows=pages.get(key);if(!rows)continue
+  const refs=new Map()
+  old+=size('['+rows.join(',')+']')
+  const local=rows.map(s=>{
+   const pair=indexes.get(s)
+   if(!pair)return s
+   const [j,i]=pair
+   if(!refs.has(j))refs.set(j,refs.size)
+   if(!loaded.has(j)){loaded.add(j);shared+=size(common[j]);requests++}
+   return '['+refs.get(j)+','+i+']'
+  })
+  n+=size('['+local.join(',')+']')+refs.size*54
+ }
+ console.log({limit,n,old,shared,requests,savings:old-shared-n})
+}
+for(const name of ['signs','posters','sky']){
+ const raw=readFileSync('public/assets/astc/'+name+'.bin')
+ const out=Buffer.alloc(raw.length)
+ const perms=[]
+ for(let i=0;i<raw.length;i+=16){const key=raw.readUInt16LE(i)&2047;(perms[key]??=[]).push(i)}
+ const old=size(raw)
+ for(const stride of [1,2,4,8,16]){
+  let j=0
+  for(const seq of perms)if(seq)for(let start=0;start<16;start+=stride)for(const offset of seq)for(let k=0;k<stride;k++)out[j++]=raw[offset+start+k]
+  const modes=Buffer.alloc(raw.length/8)
+  for(let i=0;i<raw.length;i+=16)modes.writeUInt16LE(raw.readUInt16LE(i)&2047,i/8)
+  console.log(name,stride,old,size(out)+size(modes))
+ }
+}

@@ -1,0 +1,11 @@
+set -eu
+exec 9>"$HOME/.waterloo-walk/coordination/render.lock"
+flock 9
+test "$(df -B1 --output=avail .|tail -1)" -gt 3650000000
+ulimit -c 0
+if (( $(date +%s)<$(date -u -d '2026-12-29 21:51:00' +%s) )); then
+  timeout 205 node --input-type=module - desktop-full4 desktop-auto4 < "$L/offline-browser"
+fi
+if (( $(date +%s)<$(date -u -d '2026-12-29 21:52:30' +%s) )); then
+  timeout 125 node --input-type=module - phone-compare < "$L/offline-browser"
+fi

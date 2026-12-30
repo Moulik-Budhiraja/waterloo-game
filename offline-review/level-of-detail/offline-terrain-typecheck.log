@@ -1,0 +1,5 @@
+Terrain-only TypeScript overlay: [
+  'src/things/ground-surfaces/index.ts',
+  'src/things/ground-surfaces/atlas.ts',
+  'src/things/world-streaming/ground.ts'
+] 0 diagnostics

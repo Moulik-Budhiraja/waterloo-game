@@ -1,0 +1,33 @@
+const {existsSync,readFileSync}=require('node:fs')
+const path=(tag,field)=>process.env.L+'/offline-'+tag+'-'+field+'.json'
+const load=(tag,field)=>JSON.parse(readFileSync(path(tag,field)))
+const median=a=>a.toSorted((a,b)=>a-b)[a.length>>1]
+for(const profile of ['desktop','phone']){
+ const base=profile==='phone'?['phone-current','phone-current2','phone-current3']:['life-before','current2','current3']
+ const all={}
+ for(const mode of ['current','full','auto']){
+  const tags=(mode==='current'?base:[1,2,3].map(n=>profile+'-'+mode+n)).filter(t=>existsSync(path(t,'repeat')))
+  const rows=tags.map(t=>{
+   const w=load(t,'W'),cold=load(t,'cold'),repeat=load(t,'repeat'),sample=w.samples[10]
+   const hashes=['C','W','F','return','repeat'].map(f=>load(t,f).hash)
+   return {tag:t,ms:w.median,calls:sample.calls,triangles:sample.triangles,bytes:cold.bytes,assets:cold.assets,headersOK:cold.headersOK,repeat:repeat.extra.bytes,same:hashes[0]===hashes[3]&&hashes[1]===hashes[4],hashes}
+  })
+  if(!rows.length)continue
+  const med=Object.fromEntries(['ms','bytes','assets','calls','triangles'].map(k=>[k,median(rows.map(r=>r[k]))]))
+  all[mode]={rows,...med}
+  console.log(profile,mode,rows.map(r=>r.ms).join('/'),JSON.stringify(med))
+ }
+ if(!all.auto||!all.full)continue
+ const rows=Object.values(all).flatMap(x=>x.rows)
+ console.log('hash variants',rows[0].hashes.map((_,i)=>new Set(rows.map(r=>r.hashes[i])).size),'all repeats and headers',rows.every(r=>r.same&&r.headersOK&&r.repeat===0))
+ for(const baseline of ['full','current'])if(all[baseline]){
+  const pct=k=>(100*(1-all.auto[k]/all[baseline][k])).toFixed(3)
+  console.log('vs',baseline,'ms',pct('ms'),'bytes',pct('bytes'),'triangles',pct('triangles'),'calls',pct('calls'))
+ }
+}
+for(const tag of process.argv.slice(2)){
+ if(!existsSync(path(tag,'flight')))continue
+ const {frames,held,delay,published,landing,early}=load(tag,'flight')
+ const bad=frames.filter(f=>f.max>1||f.alpha),n=k=>bad.filter(f=>k===0?f.mix===0:k===1?f.mix===1:f.mix>0&&f.mix<1).length
+ console.log(tag,{total:frames.length,bad:bad.length,ground:n(0),blend:n(.5),paint:n(1),white:frames.filter(f=>f.white).length,peak:Math.max(...frames.map(f=>f.max)),alpha:frames.reduce((n,f)=>n+f.alpha,0),first:frames.slice(0,3).map(f=>f.max),held,delay,published,landing,early})
+}

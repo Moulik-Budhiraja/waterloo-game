@@ -1,0 +1,189 @@
+import * as esbuild from 'esbuild'
+import {resourceIds} from './tools/build.mjs'
+import {clearLand} from './tools/land-masks.mjs'
+import {inventory} from './tools/texture-blocks.mjs'
+import {createServer} from 'node:http'
+import {hash,json} from './tools/things/placement-data/records.mjs'
+import {existsSync,statSync,readFileSync,writeFileSync,statfsSync} from 'node:fs'
+import {brotliCompressSync,constants} from 'node:zlib'
+import {chromium} from 'playwright-core'
+import {setup} from './tools/things/level-of-detail/pair.mjs'
+import {sample,totals} from './tools/things/level-of-detail/measure.mjs'
+import {engineering} from './tools/things/level-of-detail/street.mjs'
+import {once} from 'node:events'
+import assert from 'node:assert/strict'
+const {L,R}=process.env,stock=R+'/build-ladders-and-fire-escapes-m1/t3/play'
+const disk=()=>{const d=statfsSync('.');assert(d.bavail*d.bsize>3550000000)}
+disk()
+for(const asset of ['campus.json','population.json','assembly.json','ground.bin','cover.bin'])assert(readFileSync('public/assets/'+asset).equals(readFileSync(stock+'/assets/'+asset)),asset)
+const {blocks}=JSON.parse(readFileSync('public/assets/campus.json'))
+const define={__CLEAR_LAND__:JSON.stringify(clearLand('public/assets/land')),__TEXTURE_BLOCKS__:JSON.stringify(inventory('public/assets')),__WIND_HEIGHTS__:JSON.stringify(blocks.map(b=>b.ref||b.shop||b.visit||b.h>=12?null:[b.id,b.base,b.h,...b.holes??[]]))}
+const plugins=[(await import('./tools/things/feature-modules/catalog.mjs')).catalogPlugin(),resourceIds(),(await import('./tools/three-disposals.mjs')).contextDisposals()]
+if(process.env.EARLY==='1')plugins.unshift({name:'early-matrix',setup(b){b.onLoad({filter:/\/src\/aerial\.ts$/},({path})=>({loader:'ts',contents:readFileSync(path,'utf8').replace('illuminate?.(active.sun)','camera.updateMatrixWorld(true);illuminate?.(active.sun)')}))}})
+if(process.env.DIAG)plugins.unshift({name:'diagnose',setup(b){
+ b.onLoad({filter:/\/src\/aerial\.ts$/},({path})=>({loader:'ts',contents:readFileSync(path,'utf8').replace('illuminate?.(active.sun)','if(!window.skipSun)illuminate?.(active.sun)').replace('      composite(mix)\n','      window.startShot?.();composite(mix)\n')+'\nwindow.Raycaster=T.Raycaster'}))
+ b.onLoad({filter:/\/level-of-detail\/(instances|clip|depth|facets|entrances|furnishings)\.ts$/},({path})=>({loader:'ts',contents:readFileSync(path,'utf8').replaceAll(/referenceDraw\.has\((\w+)\)/g,'(referenceDraw.has($1)&&(!window.include||window.include!=='+JSON.stringify(path.split('/').at(-1).slice(0,-3))+'))')}))
+}})
+import {execFileSync} from 'node:child_process'
+if(process.env.BASE){
+ const changed=new Set(readFileSync(L+'/offline-files','utf8').trim().split('\n'))
+ plugins.unshift({name:'base',setup(b){
+  b.onLoad({filter:/\/src\/.*\.ts$/},({path})=>{
+   const rel=path.slice(process.cwd().length+1)
+   if(!changed.has(rel))return
+   return {loader:'ts',contents:execFileSync('git',['--git-dir='+(process.env.WATERLOO_GIT_DIR||'.git'),'--work-tree='+process.cwd(),'show','e2c2e2fd:'+rel],{encoding:'utf8',env:{...process.env,GIT_INDEX_FILE:L+'/offline-index'}})}
+  })
+ }})
+}
+if(process.env.MIRROR)plugins.unshift({name:'mirror',setup(b){b.onLoad({filter:/\/src\/eng-court\.ts$/},({path})=>({loader:'ts',contents:readFileSync(path,'utf8').replaceAll('if(camera===main)draw(renderer,scene,camera,geometry,material,group)',`
+    if(camera===main){
+      plane.camera.userData.court=true
+      try{draw(renderer,scene,camera,geometry,material,group)}finally{delete plane.camera.userData.court}
+    }else if(camera.userData.court){
+      const clean=camera.clone()
+      clean.projectionMatrix.copy(main.projectionMatrix)
+      draw(renderer,scene,clean,geometry,material,group)
+    }`)}))}})
+if(process.argv[2]==='life-after'||process.env.TRACEDEPTH||process.env.MIRROR)plugins.unshift({name:'trace-depth',setup(b){
+ b.onLoad({filter:/\/level-of-detail\/shadow\.ts$/},({path})=>{
+  let line=0
+  const contents=readFileSync(path,'utf8').split('\n').map((q,i)=>q.replaceAll('return false','return note('+(i+1)+')')).join('\n')
+   .replace('const ready=valid','const ready=valid')
+   .replace('    const g=o.geometry,m=o.material', '    if(prior.length===0||notes++<10000)objects[next.length]=o.type+"-"+o.id; const g=o.geometry,m=o.material')
+   .replace('    render.call(this,lights,scene,camera)\n    const spare',`    if(ready){let j=next.findIndex((v,i)=>v!==prior[i]);let q=j;while(q>0&&!objects[q])q--;note("changed "+j+' '+next[j]+' '+prior[j]+' '+objects[q]+' at '+(j-q)+' total '+next.reduce((n,v,i)=>n+(v!==prior[i]),0))}
+    render.call(this,lights,scene,camera)
+    const spare`)
+  return {loader:'ts',contents:contents+'\nconst reasons=new Set(),objects={}; let notes=0; function note(k){if(reasons.size<30&&!reasons.has(k)){console.log("FRAME depth",k);reasons.add(k)} return false}'}
+ })
+}})
+const files=new Map()
+const built=await esbuild.build({write:false,plugins,inject:['./tools/browser-assets.mjs'],define,preserveSymlinks:true,entryPoints:{main:'src/main.ts','assets/things/ambient-light-and-occlusion/worker':'src/things/ambient-light-and-occlusion/worker.ts'},bundle:true,external:['/assets/*'],minify:true,target:['es2022','safari16'],format:'esm',outdir:'virtual',legalComments:'linked'})
+for(const f of built.outputFiles)files.set(f.path.split('/virtual')[1],f.contents)
+files.set('/',Buffer.from(readFileSync('index.html','utf8').replaceAll('__BUILD__',hash(files.get('/main.js')).slice(0,12))))
+const prefix='/assets/things/building-classification/placements/footprints/'
+const manifest=JSON.parse(readFileSync('public'+prefix+'manifest.json'))
+const {version}=JSON.parse(readFileSync(stock+'/assets/things/world-streaming/start.json'))
+import {packRecords} from './tools/things/world-streaming/compact.mjs'
+import {convertQueries} from './src/things/world-streaming/query-codec.ts'
+if(!process.env.STOCK){
+ const dir='/assets/things/world-streaming/'
+ const read=f=>JSON.parse(readFileSync(stock+dir+f))
+ const put=(ext,b)=>{
+  const digest=hash(b),url=digest+'.'+ext
+  files.set(dir+url,b)
+  return {digest,url,bytes:b.length}
+ }
+ const start=read('start.json')
+ const raw=readFileSync(stock+dir+start.queries.url)
+ start.predicted=put('bin',Buffer.from(convertQueries(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.length),false)))
+ files.set(dir+'start.json',Buffer.from(JSON.stringify(start)))
+ const pages=new Map()
+ for(const key of JSON.parse(readFileSync('public/assets/campus.json')).tiles){
+  const page=read(key+'.json')
+  if(page.records)pages.set(key,read(page.records.url))
+ }
+ const compact=packRecords(pages,put)
+ for(const [key,value] of compact){
+  const page=read(key+'.json')
+  files.set(dir+key+'.json',Buffer.from(JSON.stringify({...page,compact:value})))
+ }
+ console.log('compact',compact.size,Math.max(...Array.from(compact.values(),x=>x.groups.length)))
+}
+
+let rows=[]
+const server=createServer((req,res)=>{
+ try{
+ const path=new URL(req.url,'http://localhost').pathname
+ if(!/^\/(?:cycles.glb|mark.svg|assets\/|main\.|$)/.test(path))throw Error('unexpected path')
+ let data=files.get(path)
+ if(path.startsWith(prefix+'pages/')){
+ const key=path.split('/').pop().split('.')[0],cell=manifest.cells.find(c=>c.x+'_'+c.z===key)??null
+ const payload={version,key,revision:manifest.revision,cell,bytes:cell?statSync('public'+prefix+cell.file).size:0}
+ data=Buffer.from(json({payload,digest:hash(json(payload))}))
+ }
+ const local='public'+path
+ data??=readFileSync(existsSync(local)?local:stock+path)
+ const ext=path==='/'?'html':path.split('.').pop(),br=/^(html|js|css|json|bin|glb|svg)$/.test(ext)
+ const type={js:'text/javascript',css:'text/css',html:'text/html',json:'application/json',png:'image/png',webp:'image/webp',woff2:'font/woff2',svg:'image/svg+xml',wasm:'application/wasm'}[ext]??'application/octet-stream'
+ if(br)data=brotliCompressSync(data,{params:{[constants.BROTLI_PARAM_QUALITY]:5}})
+ const row={path,bytes:data.length,length:data.length,status:200,complete:false}
+ rows.push(row)
+ res.once('finish',()=>row.complete=true)
+ res.once('close',()=>{if(!row.complete)console.log('partial',path)})
+ res.writeHead(200,{'Content-Length':data.length,'Content-Type':type,...br?{'Content-Encoding':'br'}:{}});res.end(data)
+ }catch(e){console.log('missing',req.url,e.message);res.writeHead(404);res.end()}
+})
+server.listen(0,'127.0.0.1');await once(server,'listening')
+try{
+for(const tag of process.argv.slice(2)){
+ disk();rows=[]
+ const phone=tag.includes('phone'),full=tag.includes('full'),flight=tag.includes('flight')
+ const output=L+'/offline-'+tag
+ const save=(id,data)=>{disk();const s=JSON.stringify(data);assert(s.length<2000000);writeFileSync(output+'-'+id+'.json',s)}
+ const browser=await chromium.launch({executablePath:chromium.executablePath(),args:[...tag.includes('life')?['--js-flags=--expose-gc']:[],'--mute-audio','--enable-gpu','--ignore-gpu-blocklist','--use-angle=gl-egl','--disk-cache-size=8388608','--disable-gpu-shader-disk-cache']})
+ try{
+ const page=await browser.newPage({viewport:phone?{width:390,height:844}:{width:1440,height:900},isMobile:phone,hasTouch:phone,deviceScaleFactor:phone?2:1})
+ const responses=[]
+ page.on('response',res=>{
+  if(res.url().endsWith('/conditions'))return
+  const path=new URL(res.url()).pathname
+  responses.push({path,bytes:Number(res.headers()['content-length']),status:res.status()})
+ })
+ const clock=Date.parse('2026-10-06T17:00:00Z')
+ await page.clock.setFixedTime(new Date(clock))
+ await page.route('**/conditions',route=>route.fulfill({json:{clock,report:null,stale:false}}))
+ await page.addInitScript(()=>{let seed=37;Math.random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);window.randomState=()=>seed;Object.defineProperty(window,'walk',{configurable:true,set(value){value.freeze();Object.defineProperty(window,'walk',{value,configurable:true})}})})
+ page.on('pageerror',e=>console.log('ERROR',e.message.slice(0,250)))
+ page.on('console',m=>{if(m.type()==='error'||m.text().startsWith('FRAME'))console.log(m.text().slice(0,250))})
+ console.log(tag,new Date(),version)
+ const gpu=await page.evaluate(()=>{const g=document.createElement('canvas').getContext('webgl2');return g.getParameter(g.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL)})
+ console.log(gpu);assert(gpu.includes('AMD')&&!gpu.includes('SwiftShader'))
+ await page.goto('http://127.0.0.1:'+server.address().port+'/?qa&quality=high'+(full?'&detail=source':''))
+ await page.waitForFunction(()=>window.walk&&document.body.classList.contains('ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0',null,{timeout:250000})
+ console.log(await page.evaluate(setup,phone))
+ await page.evaluate(()=>{detailQA.lockWorld(37);window.eye=walk.chase.camera.clone()})
+ for(const id of ['C','W','F','return','repeat']){
+ if(id==='return')await page.evaluate(()=>walk.chase.camera.copy(eye).updateMatrixWorld())
+ const before=rows.length
+ const {png,...trace}=await page.evaluate(sample,{full,id:id==='repeat'?'W':id,count:id==='W'?21:1})
+ trace.hash=hash(png)
+ if(id==='W'){
+ const sorted=list=>list.map(r=>r.path+' '+r.bytes).sort()
+ const headersOK=rows.every(r=>r.complete)&&responses.every(r=>r.status===200)&&JSON.stringify(sorted(rows))===JSON.stringify(sorted(responses))
+ console.log('headers',headersOK,rows.length,responses.length)
+ save('cold',{...totals(rows),rows,headersOK,...headersOK?{}:{responses}})
+ }
+ if(id==='repeat')trace.extra=totals(rows.slice(before))
+ console.log(id,trace.median,trace.samples[0],trace.hash.slice(0,12),totals(rows))
+ save(id,trace)
+ if(id==='repeat'&&tag.match(/^(desktop|phone)-(auto|full)/))save('passes',await page.evaluate(()=>{
+  const r=walk.renderer,c=walk.chase.camera,fn=r.renderBufferDirect,reports={}
+  r.renderBufferDirect=function(cam,scene,g,mat,o,group){
+   const info=r.info.render,a=info.calls,b=info.triangles
+   const result=fn.apply(this,arguments)
+   const k=cam===c?'eye':cam.parent?.isCubeCamera?'cube':mat.isMeshDepthMaterial?'depth':cam.isPerspectiveCamera?'otherPerspective':'other'
+   const row=reports[k]??={calls:0,triangles:0}
+   row.calls+=info.calls-a;row.triangles+=info.triangles-b
+   return result
+  }
+  try{walk.render()}finally{r.renderBufferDirect=fn}
+  return reports
+ }))
+ if(tag.includes('compare')&&['C','W','F'].includes(id)){
+  if(process.env.DIAG)await page.evaluate(()=>window.diag=true)
+  const result=await page.evaluate(eval('('+readFileSync(L+'/offline-compare','utf8')+')'))
+  save(id+'-compare',result)
+  console.log('compare',id,result.reference)
+ }
+ if(id==='W'&&tag.includes('isolate'))save('isolate',await page.evaluate(eval('('+readFileSync(L+'/offline-isolate','utf8')+')')))
+ if(id==='W'&&tag.includes('profile'))save('profile',await page.evaluate(eval('('+readFileSync(L+'/offline-profile','utf8')+')')))
+ }
+ if(tag.includes('life'))save('gc',await page.evaluate(eval('('+readFileSync(L+'/offline-gc','utf8')+')')))
+ if(flight){
+ console.log('PSE',await page.evaluate(engineering))
+ const data=await page.evaluate(eval('('+readFileSync(L+(process.env.DIAG?'/offline-diag-flight':'/offline-flight'),'utf8')+')'))
+ save('flight',data);console.log('flight done',data.frames.length,data.frames.filter(f=>f.max>1).length,data.landing)
+ }
+ }finally{await browser.close()}
+}
+}finally{server.close();server.closeAllConnections()}

@@ -1,0 +1,6 @@
+for(const tag of process.argv.slice(2)){
+const {rows,levels}=require(process.env.L+'/offline-'+tag+'-profile.json')
+let totals={}
+for(const [eye,key,n,count,mat] of rows){const t=(eye?'eye':'other')+key;totals[t]=(totals[t]||0)+n}
+console.log(tag,totals,rows.sort((a,b)=>b[2]-a[2]).slice(0,9).map(([e,k,n,c,m,p,f,id])=>[e?'e':'s',k,n,c,m,id].join('/')))
+}

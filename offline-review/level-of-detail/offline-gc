@@ -1,0 +1,28 @@
+async()=>{
+ const terrain=courtDetail.street.sources.terrain,w=walk,s=detailQA.stream
+ const old=terrain.drop,seen=[],reports=[]
+ let leg=0
+ terrain.drop=function(tile){
+  const geo=tile.mesh.geometry,img=tile.texture.image
+  const arrays=new Set([geo.index,...Object.values(geo.attributes)].filter(Boolean).map(a=>(a.array||a.data?.array)?.buffer).filter(Boolean))
+  seen.push({leg,key:tile.key,geometry:new WeakRef(geo),texture:new WeakRef(tile.texture),image:img&&new WeakRef(img),
+   buffers:[...arrays].map(b=>[new WeakRef(b),b.byteLength]),pixels:img?img.width*img.height:0})
+  return old.call(this,tile)
+ }
+ try{
+  for(const pose of [[-285.43,-180.96,1.28,.09],[17.65,66.7,2.45,.38],[-285.43,-180.96,1.28,.09]]){
+   leg++
+   if(!await w.go(...pose))throw Error('cannot move')
+   await detailQA.ready('settled')
+   for(let i=0;i<4;i++){
+    w.render();await new Promise(requestAnimationFrame);gc()
+   }
+   const keys=s.current().keys
+   const rows=seen.filter(t=>t.leg===leg).map(t=>({key:t.key,page:keys.includes(t.key),
+    texture:!!t.texture.deref(),image:!!t.image?.deref(),geometry:!!t.geometry.deref(),pixels:t.pixels,
+    bytes:t.buffers.reduce((n,[,b])=>n+b,0),live:t.buffers.reduce((n,[r,b])=>n+(r.deref()?b:0),0)}))
+   reports.push({leg,pose,keys,rows,tiles:[...terrain.tiles.keys()]})
+  }
+  return reports
+ }finally{terrain.drop=old}
+}

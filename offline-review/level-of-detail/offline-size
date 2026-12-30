@@ -1,0 +1,38 @@
+import {readFileSync} from 'node:fs'
+import {brotliCompressSync as br, constants} from 'node:zlib'
+const size=b=>br(b,{params:{[constants.BROTLI_PARAM_QUALITY]:5}}).length
+const root=process.env.R+'/build-ladders-and-fire-escapes-m1/t3/play/assets/things/world-streaming/'
+const {queries}=JSON.parse(readFileSync(root+'start.json')),src=readFileSync(root+queries.url)
+const words=Math.ceil(1825*1825/32),end=src.readUInt32LE(0),n=(end-8-8*words)/2
+console.log('source',src.length,size(src),'heights',n,'cover',src.readUInt32LE(4))
+for(const pred of ['prev','up','median']){
+ const out=Buffer.alloc(src.length),a=new Int16Array(1825*1825),valid=new Uint8Array(a.length)
+ const start=words*4
+ let j=0
+ for(let i=0;i<words;i++){
+  const m=src.readUInt32LE(8+8*i)
+  out.writeUInt32LE(m,i*4)
+  for(let b=0;b<32;b++)if(m&(1<<b)){
+   const k=i*32+b,h=src.readInt16LE(8+8*words+j*2)
+   const l=valid[k-1],u=valid[k-1825],d=valid[k-1826],L=a[k-1],U=a[k-1825],D=a[k-1826]
+   const p=pred==='prev'?(l?L:u?U:0):pred==='up'?(u?U:l?L:0):l&&u&&d?Math.min(Math.max(L,U),Math.max(Math.min(L,U),L+U-D)):l?L:u?U:0
+   a[k]=h;valid[k]=1
+   out[start+j]=h-p;out[start+n+j]=(h-p)>>8;j++
+  }
+ }
+ src.copy(out,start+n*2,end)
+ console.log(pred,size(out.subarray(0,start+2*n+src.length-end)))
+}
+let groups={},all=new Set(),dup=0,total=0
+const cold=JSON.parse(readFileSync(process.env.L+'/5-auto-desktop-a/cold.json'))
+for(const r of cold.rows.filter(r=>r.path.match(/world-streaming\/-?\d+_-?\d+\.json/))){
+ const page=JSON.parse(readFileSync(root+r.path.split('/').pop()))
+ if(!page.records)continue
+ const rows=JSON.parse(readFileSync(root+page.records.url))
+ for(const row of rows){
+  const s=JSON.stringify(row),k=row.id.split(':')[0];total+=s.length
+  if(all.has(s)){dup+=s.length;groups[k]=(groups[k]||0)+s.length}
+  all.add(s)
+ }
+}
+console.log(total,dup,Object.entries(groups).sort((a,b)=>b[1]-a[1]).slice(0,9))

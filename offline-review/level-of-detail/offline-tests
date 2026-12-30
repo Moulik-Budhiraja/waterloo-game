@@ -1,0 +1,8 @@
+#!/bin/bash
+set -eu
+test "$(df -B1 --output=avail .|tail -1)" -gt 3650000000
+exec 9>"$HOME/.waterloo-walk/coordination/render.lock"
+flock 9
+node --input-type=module - < "$L/offline-verify-pack"
+node --expose-gc --test --test-concurrency=1 --test-skip-pattern='all packed cells|a new world version' tests/{flight-detail,steady-shadow,door-banks,depth,plant-clip,visible-geometry,level-of-detail,world-streaming,world-streaming-local,world-streaming-input,fleet-clip,furniture-clip,terrain-handoff,terrain-storage,stream-transport}.test.mjs src/things/level-of-detail/*.test.mjs
+npm run check

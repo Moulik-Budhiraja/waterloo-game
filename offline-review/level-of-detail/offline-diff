@@ -1,0 +1,11 @@
+import numpy as np,os
+from PIL import Image
+d=os.environ['L']+'/5-auto-desktop-a/'
+a,b=[np.asarray(Image.open(d+k+'-0.png')).astype('int16') for k in ('flight','ground')]
+diff=np.abs(a-b).max(2)
+y,x=np.where(diff>1)
+print(len(y),[x.min(),y.min(),x.max(),y.max()],diff.max())
+for r in range(0,900,90):
+ print(r,[int(np.sum(diff[r:r+90,c:c+120]>1)) for c in range(0,1440,120)])
+for i in np.argsort(-diff.ravel())[:5]:
+ y,x=np.unravel_index(i,diff.shape);print(x,y,a[y,x],b[y,x])

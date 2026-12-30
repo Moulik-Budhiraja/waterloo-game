@@ -1,0 +1,7 @@
+for(const tag of process.argv.slice(2)){
+ const d=require(process.env.L+'/offline-life-'+tag+'-gc.json')
+ for (const {leg,rows} of d){
+  const sum=k=>rows.reduce((n,r)=>n+Number(r[k]),0)
+  console.log({tag,leg,evicted:rows.length,stillResident:sum('page'),geometries:sum('geometry'),textures:sum('texture'),images:sum('image'),arrays:sum('bytes'),live:sum('live'),livePixels:rows.filter(r=>r.image).reduce((n,r)=>n+r.pixels,0)})
+ }
+}

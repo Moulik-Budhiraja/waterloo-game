@@ -1,0 +1,40 @@
+async()=>{
+ const r=walk.renderer,c=walk.chase.camera,g=r.getContext(),w=g.drawingBufferWidth,h=g.drawingBufferHeight
+ const read=()=>{
+  const data=new Uint8Array(w*h*4)
+  walk.render()
+  g.readPixels(0,0,w,h,g.RGBA,g.UNSIGNED_BYTE,data)
+  if(g.getError())throw Error('Compare GL')
+  return data
+ }
+ const diff=(a,b)=>{
+  let max=0,errors=0,alpha=0,worst=0
+  for(let i=0;i<a.length;i++){
+   const d=Math.abs(a[i]-b[i])
+   if(d>max){max=d;worst=i}
+   if(d>1)errors++
+   if((i&3)===3&&d)alpha++
+  }
+  const j=worst>>>2
+  return {max,errors,alpha,values:[a[worst],b[worst]],point:[j%w,h-1-Math.floor(j/w),worst%4]}
+ }
+ const position=c.matrixWorld.toArray(),projection=c.projectionMatrix.toArray()
+ const auto=read()
+ const same=diff(auto,read())
+ courtDetail.full=true
+ try{
+  const full=read()
+  const refRepeat=diff(full,read())
+  if(!position.every((x,i)=>x===c.matrixWorld.elements[i])||!projection.every((x,i)=>x===c.projectionMatrix.elements[i]))throw Error('Compare camera')
+  const result={same,refRepeat,reference:diff(auto,full)}
+  if(window.diag){
+   result.family={}
+   for(const name of ['instances','clip','depth','facets','entrances','furnishings']){
+    window.include=name
+    result.family[name]=diff(auto,read())
+   }
+   window.include=null
+  }
+  return result
+ }finally{courtDetail.full=false;read()}
+}

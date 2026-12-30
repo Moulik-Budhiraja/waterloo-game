@@ -1,0 +1,46 @@
+Waterloo Walk building classification milestone 3 — offline reconstruction
+29 December 2026. No board action, promotion, build, new asset copies, camera pass or PR.
+Set $B to the existing build-building-classification/t3 run folder.
+Source: source-LR1SUd at e2c2e2fdd4830ea22603c284d72d1823a2f121e4
+offline-combined.patch is a complete replacement for the earlier patch, not incremental.
+Already present in this source. The original build-building-classification.patch is unchanged.
+All data in corrected/ and registers/ must remain private. Do not ship source estimates.
+Patch applies to base and reverses in the working source using a private index.
+
+Evidence and limits
+- Initial candidate graph 275140 source keys in 134030 review groups. The final audit also counts 527 proposals and permit-only rows, one void and three building relations. Keep legacy matches as lineage unless independently resolved.
+- Ontario Dec 28 PBF SHA-256 12a1655802e1e28d37d1b751b0b90784810064204e7289f8720fc22ad7d45245. ODbL © OpenStreetMap contributors. Missing download manifest for the area extracts. offline-digests.json pins their current snapshots, not original download integrity.
+- Dec 19 to Dec 28 Waterloo church way/202054259 edited to demolished:building Dec 24 v4. history.json explains the tag loss. Do not infer physical retirement from this alone. Dec 28 Kitchener PBF shows two generic-to-shed edits after area capture. 24 multipolygons and 52 member references, one tagged outer duplicate identified by exact exterior. Preserve inner rings. Three building groups, 137 part links (33 explicit, 104 same changeset and containment), 210 parts held. Twelve crossings assigned by larger intersected area without a documented entrance, Kitchener 10 Waterloo 2.
+- 55002 strong reciprocal polygon pairs are still only candidates. Of 32985 Kitchener pairs, 30160 common interior points and 853 preliminary civic/date passes. 679 unique isolated permit and address matches after excluding 152 with competing work, 19 ambiguous civic points and 3 nonunique or later sources. Two site-specific decisions including 55 Wood and Victoria Park Pavilion, one unresolved floor count. 12 isolated active detached records plus 189 sheds and three garages from municipal 2025 ortho evidence with a 2 m competition screen.
+- 7348 one-shell groups, 4790 covering every municipal record. 2267 partial/displaced, 632 overlapping register interiors, 375 separated, 1516 continuous candidates. Of 110 continuous townhome groups needing generation evidence, way/1244232665 matched eight unique completed dwellings. Other 109 held (51 generation/scope, 28 missing/shared permits, 26 version/scope/tags, 3 additional work, 1 not a path). rowhouses.json retains permit, parcel, civic point, version and municipal ID. Preserve original coarse outline as a group with no units of its own.
+- Existing partial 2392 rows in 114 cells only. Existing game checks limited to automated provider and consumer tests. No usable captures. No full city publication, independent citywide census occupancy, visual validation or streaming signoff. Unknown occupancy cannot be treated as zero dwellings. Provisional roof and material analogues, frontage assumptions, wall geometry, dates and field conflicts require review.
+- Previous check before row split: 885 cases across 283 cells, 1980 forward/reverse visits, 721 units occupancy unknown. 133124 groups still unresolved. TS check and 33 Node tests passed. 8 Python tests passed before adding the row test. Final rerun pending below.
+
+Reproduction from the existing run only. Use Node 24, then cd "$B/source-LR1SUd".
+export PYTHONPATH=../deps OSMIUM_POOL_THREADS=2 OPENBLAS_NUM_THREADS=1 GOMAXPROCS=2
+D=tools/things/building-classification
+lock="$HOME/.waterloo-walk/coordination/render.lock"
+df -B1 .
+Reuse frozen registers, corrected/observations.ndjson, corrected/campus.ndjson and the polygon joins. No fresh staging needed. If those joins need regenerating from existing observations, run crosswalk.py then groups.py each with ../registers ../corrected. Keep at least 3 GiB free.
+flock "$lock" python3 -B "$D/deltas.py" ../registers ../corrected
+flock "$lock" node "$D/adjudicate.mjs" ../registers ../corrected
+flock "$lock" python3 -B "$D/civic.py" ../registers ../corrected
+flock "$lock" python3 -B "$D/topology.py" ../registers ../corrected
+flock "$lock" python3 -B "$D/history.py" ../registers ../corrected
+flock "$lock" python3 -B "$D/accessories.py" ../registers ../corrected
+flock "$lock" python3 -B "$D/partitions.py" ../registers ../corrected
+flock "$lock" python3 -B "$D/rowhouses.py" ../registers ../corrected
+flock "$lock" node --max-old-space-size=1900 "$D/review.mjs" ../registers ../corrected
+flock "$lock" python3 -B "$D/ledger.py" ../registers ../corrected
+flock "$lock" node "$D/subset.mjs" ../corrected
+flock "$lock" python3 -B "$D/provenance.py" ../corrected
+flock "$lock" python3 -B "$D/test_evidence.py"
+flock "$lock" npm run check
+flock "$lock" node --test --test-concurrency=1 "$D"/*.test.mjs tests/city-survey.test.mjs tests/city.test.mjs
+
+Final offline results after row split
+Ledger 275671 current source keys accounted for. 268825 review, 2187 legacy lineage, 2392 existing identities, 893 evidence decisions, 845 alias or part, one coarse shell, 527 pending, 1 void. 133123 unresolved review groups (28510 singleton, 87571 pair, 17042 larger). See corrected/ledger.ndjson.gz by group and state and corrected/groups.ndjson.gz for members. 907 groups with no unassigned source do not establish release readiness.
+271387 seven-field source estimates (150187 municipal, 121200 OSM). Do not sum as inventory. 843 absorbed sources, 528 pending or void, 293 mixed requiring floor allocation, 210 unassigned parts, 15 lifecycle holds. Additional three building relations outside polygon observations. Private subset 893 Kitchener structures across 284 cells, 1996 visits, all eight projections agreed with signed two-way traversal and independent spatial check. 729 private units occupancy unknown, 217 structures classified after census, 1 competing storey record. No comparable occupancy assertions. See corrected/subset.json for separate census deltas, corrected/frequencies.json for provisional tables.
+9 Python tests passed. provenance.json verifies 3034203 links for 558387 comparable fields. 531904 analogue choices separately checked against allowlisted references, not individually validated by imagery.
+Final focused Node suite 33/33 passed in offline-final-tests.log. npm run check passed in offline-types.log. No changes to TypeScript after that check. Browser cameras and complete city streaming remain untested. Finish identities and individual evidence before running publication acceptance. No board commands used in offline work.
+96a90da85ac452ed913fdefa01fbd188e7a48789d46678fc336003fa5932d22d  ../offline-combined.patch

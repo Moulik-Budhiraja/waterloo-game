@@ -1,0 +1,15 @@
+const f=require(process.env.L+'/offline-flight-base-flight.json').frames
+for (let n=13;n<46;n++) {
+ const {matrix:m,projection:p}=f[n],x=m[12],z=m[14],h=m[13]
+ const [a,b]=n>=41?[17.65,66.70]:[153.91878,-369.62649]
+ let minimum=1000
+ for(let i=-5;i<6;i++)for(let j=-6;j<5;j++){
+  const xx=i*256+128,zz=j*256+128
+  if(Math.hypot(Math.max(0,Math.abs(xx-a)-128),Math.max(0,Math.abs(zz-b)-128))<410)continue
+  const dx=xx-x,dz=zz-z
+  const u=1/p[0],v=1/p[5]
+  const reach=Math.max((Math.abs(dx)-143)/(Math.abs(m[0])*u+Math.abs(m[4])*v),(Math.abs(dz)-143)/(Math.abs(m[2])*u+Math.abs(m[6])*v),(Math.abs(dx*m[0]+dz*m[2])-143*(Math.abs(m[0])+Math.abs(m[2])))/u,(Math.abs(dx*m[4]+dz*m[6])-143*(Math.abs(m[4])+Math.abs(m[6])))/v)
+  minimum=Math.min(minimum,reach-45)
+ }
+ console.log(n,h.toFixed(),minimum.toFixed())
+}

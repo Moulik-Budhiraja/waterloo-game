@@ -1,0 +1,107 @@
+async ()=>{
+ const raf=requestAnimationFrame.bind(window)
+ let t=0
+ window.requestAnimationFrame=fn=>raf(()=>fn(t+=65))
+ const w=walk,r=w.renderer,c=w.chase.camera,s=detailQA.stream,gl=r.getContext()
+ const logs=[]
+ const direct=r.renderBufferDirect
+ let current, index=-1
+ const trace=(label)=>{
+  current={label,draws:[],hit:[],state:[],sky:[]}
+  logs.push(current)
+ }
+ const ray=new Raycaster()
+ r.renderBufferDirect=function(camera,scene,g,mat,obj,group){
+  if(current&&camera===c&&obj.isMesh&&mat.isMaterial){
+   const id=obj.id,m=mat.id
+   current.draws.push(id)
+   if(mat.transparent)current.state.push([id,m,mat.side,mat.opacity,mat.depthWrite,g.drawRange.start,g.drawRange.count])
+   if(!obj.isInstancedMesh&&g.attributes.position){
+    const point={x:(959.5/1440)*2-1,y:1-(389.5/900)*2}
+    ray.setFromCamera(point,c)
+    const hits=[]
+    try{obj.raycast(ray,hits)}catch{}
+    for(const h of hits.slice(0,4))current.hit.push([id,m,mat.type,mat.transparent,h.faceIndex,h.distance,g.attributes.surface?.getX(h.face.a)])
+   }
+   if(mat===courtDetail.street.sources.arch.glazing){
+    const a=walk.gfx.air
+    current.sky.push([a.reflectionMap.value.id,a.reflectionMap.value.version,a.physicalSky.value,a.airFold.value,a.airBasis.value.elements])
+   }
+  }
+  return direct.apply(this,arguments)
+ }
+ trace('init')
+
+ window.startShot=()=>{current=undefined;if(++index<3)trace('frame'+index)}
+ const target={x:17.65,z:66.7,yaw:2.45,pitch:.38}
+ const apex=370+.16*Math.hypot(w.p.x-target.x,w.p.z-target.z)
+ const frames=[],gate=Promise.withResolvers()
+ let held=false,delay=0,start=0,early=false,published=0
+ const remove=s.register({id:'offline-hold',layer:'detail',async stage(page,signal,local){
+  const block=!!local.target&&!held
+  if(block){held=true;await gate.promise}
+  return {publish(){if(block)published++},rollback(){},dispose(){},snapshot(){}}
+ }})
+ const pixels=()=>{
+  const p=new Uint8Array(gl.drawingBufferWidth*gl.drawingBufferHeight*4)
+  gl.readPixels(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,gl.RGBA,gl.UNSIGNED_BYTE,p)
+  if(gl.getError())throw Error('flight GL error')
+  return p
+ }
+ const diff=(a,b)=>{
+  let max=0,worst=0,n=0,alpha=0
+  for(let i=0;i<a.length;i++){
+   const d=Math.abs(a[i]-b[i])
+   if(d>max){max=d;worst=i}
+   if(d>1)n++
+   if(i%4===3&&d)alpha++
+  }
+  return {max,n,alpha,worst,values:[a[worst],b[worst]]}
+ }
+ detailQA.flight((mix,ground,restore)=>{
+  const i=frames.length,matrix=c.matrixWorld.toArray(),projection=c.projectionMatrix.toArray()
+  const data=pixels(),white=data.every(x=>x===255)
+  const shot={matrix,projection,mix,white}
+  current=undefined
+  if(i<3){
+   trace('skip'+i)
+   window.skipSun=true
+   restore()
+   window.skipSun=false
+   shot.skip=diff(data,pixels())
+   trace('again'+i)
+  }
+  courtDetail.full=true
+  try{
+   ground()
+   const ref=pixels()
+   Object.assign(shot,diff(data,ref))
+   current=undefined
+   if(i===44){
+    shot.rechecks={}
+    for(const name of ['none','instances','clip','depth','facets','entrances','furnishings']){
+     window.include=name
+     ground()
+     shot.rechecks[name]=diff(data,pixels())
+    }
+    window.include=null
+   }
+   if(i<4){
+    ground()
+    shot.fullRepeat=diff(ref,pixels())
+   }
+   if(!matrix.every((x,k)=>x===c.matrixWorld.elements[k]))throw Error('reference camera moved')
+  }finally{courtDetail.full=false;restore()}
+  if(i<4)shot.autoRepeat=diff(data,pixels())
+  frames.push(shot)
+  if(i<3)console.log('FRAME skip',i,shot.skip.max,JSON.stringify(logs.slice(-3).map(q=>q.hit.slice(-5))).slice(0,180))
+  console.log('FRAME',i,mix,shot.max,shot.n,shot.fullRepeat?.max,shot.autoRepeat?.max)
+  if(start&&!delay&&c.position.y<apex-.001)early=true
+  if(!start&&Math.abs(c.position.y-apex)<.001&&Math.abs(c.position.x-target.x)<.001){
+   start=performance.now()
+   setTimeout(()=>{delay=performance.now()-start;gate.resolve()},2820)
+  }
+ })
+ try{await w.travel(0,target);return {frames,logs,apex,delay,held,early,published,landing:[w.p.x,w.p.y,w.p.z]}}
+ finally{detailQA.flight();remove()}
+}

@@ -1,0 +1,57 @@
+async ()=>{
+ const raf=requestAnimationFrame.bind(window)
+ let t=0
+ window.requestAnimationFrame=fn=>raf(()=>fn(t+=65))
+ const w=walk,r=w.renderer,c=w.chase.camera,s=detailQA.stream,gl=r.getContext()
+ const target={x:17.65,z:66.7,yaw:2.45,pitch:.38}
+ const apex=370+.16*Math.hypot(w.p.x-target.x,w.p.z-target.z)
+ const frames=[],gate=Promise.withResolvers()
+ let held=false,delay=0,start=0,early=false,published=0
+ const remove=s.register({id:'offline-hold',layer:'detail',async stage(page,signal,local){
+  const block=!!local.target&&!held
+  if(block){held=true;await gate.promise}
+  return {publish(){if(block)published++},rollback(){},dispose(){},snapshot(){}}
+ }})
+ const pixels=()=>{
+  const p=new Uint8Array(gl.drawingBufferWidth*gl.drawingBufferHeight*4)
+  gl.readPixels(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,gl.RGBA,gl.UNSIGNED_BYTE,p)
+  if(gl.getError())throw Error('flight GL error')
+  return p
+ }
+ const diff=(a,b)=>{
+  let max=0,worst=0,n=0,alpha=0
+  for(let i=0;i<a.length;i++){
+   const d=Math.abs(a[i]-b[i])
+   if(d>max){max=d;worst=i}
+   if(d>1)n++
+   if(i%4===3&&d)alpha++
+  }
+  return {max,n,alpha,worst,values:[a[worst],b[worst]]}
+ }
+ detailQA.flight((mix,ground,restore)=>{
+  const i=frames.length,matrix=c.matrixWorld.toArray(),projection=c.projectionMatrix.toArray()
+  const data=pixels(),white=data.every(x=>x===255)
+  const shot={matrix,projection,mix,white}
+  courtDetail.full=true
+  try{
+   ground()
+   const ref=pixels()
+   Object.assign(shot,diff(data,ref))
+   if(i<4){
+    ground()
+    shot.fullRepeat=diff(ref,pixels())
+   }
+   if(!matrix.every((x,k)=>x===c.matrixWorld.elements[k])||!projection.every((x,k)=>x===c.projectionMatrix.elements[k]))throw Error('reference camera moved')
+  }finally{courtDetail.full=false;restore()}
+  if(i<4)shot.autoRepeat=diff(data,pixels())
+  frames.push(shot)
+  console.log('FRAME',i,mix,shot.max,shot.n,shot.fullRepeat?.max,shot.autoRepeat?.max)
+  if(start&&!delay&&c.position.y<apex-.001)early=true
+  if(!start&&Math.abs(c.position.y-apex)<.001&&Math.abs(c.position.x-target.x)<.001){
+   start=performance.now()
+   setTimeout(()=>{delay=performance.now()-start;gate.resolve()},2820)
+  }
+ })
+ try{await w.travel(0,target);return {frames,apex,delay,held,early,published,overlay:document.body.classList.contains('flying'),landing:[w.p.x,w.p.y,w.p.z]}}
+ finally{detailQA.flight();remove()}
+}

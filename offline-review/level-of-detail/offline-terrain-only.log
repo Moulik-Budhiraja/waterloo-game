@@ -1,0 +1,47 @@
+✔ unclaimed rollback and duplicate disposal retire each resource exactly once (8.019137ms)
+✔ an old page cannot reclaim a newer publication or a transferred resource (11.287053ms)
+live after renderer disposal, provider still live [ false, false, false, false, false ]
+✔ live provider callbacks release retired geometry, faces and texture backing stores (76.704927ms)
+verified bodies 1 bytes 166450 shared true
+✔ one verified grid per staging generation, independent pages and retries (69.575649ms)
+✔ terrain samples active layers in order using the full pixel footprint (6.139266ms)
+✔ empty and split pavement share one program with independent, live fissure data (2.31422ms)
+✔ a tile streamed during a flight shares the lit terrain program through every refit (4.912559ms)
+✔ only the private grid is discarded when the survey replaces its attributes (124.159536ms)
+✔ direct callers and custom compilers keep their input arrays (92.58075ms)
+✔ a subdivided grid renders identically without explicit buffer transfer (100.917181ms)
+✔ retired terrain remains readable through a later upload and deferred lighting transfer (89.781965ms)
+✔ private JSON inputs retire without detaching independent payloads, map rasters or caller-owned charts (51.046592ms)
+✔ image data survives the asynchronous decode and saved height views survive a session restore (14.900966ms)
+✔ invalid, oversized and cancelled private responses still fail and release storage (1.726498ms)
+✔ a late directory response after cancellation releases its bytes without publishing a page (1.157215ms)
+✔ roles and identity data still load on platforms without buffer transfer (1.351656ms)
+✔ a classification cell releases only its own copy after validation, including failed hashes (10.203172ms)
+✔ height queries use only overlapping sheets and see replacements immediately (0.988406ms)
+✔ a flight decodes only retained pages missing an image and the landing joins that work (1.094776ms)
+✔ cancelling a flight retires an unused decode even if the next trip has the same target (1.280696ms)
+✔ replacing a page cannot expose an image from the previous revision (0.780975ms)
+✔ an unsuccessful speculative load still goes through normal validation on arrival (0.544769ms)
+✔ a stopped session cancels a flight decode and leaves no image for a restored world (1.26561ms)
+✔ overlapping pages retain one owner, stable route order and the same snapshots through rollback (66.629636ms)
+✔ a moved car keeps its new walls and is never restored at the old parking space (7.244868ms)
+✔ a delayed light keeps the active scene intact and both kinds of marking draw in survey order (12.300463ms)
+✔ streamed obstacles preserve segment ownership, signed cell order and original memberships (4.689971ms)
+✔ streamed cars sort stably after a driver returns a car out of order (5.944546ms)
+✔ signed cells, prefetch limits and strict visibility (2.043652ms)
+✔ transaction rollback and observer order (8.967245ms)
+✔ late providers stage before transfer and abort on disposal (3.721191ms)
+✔ rail pages keep surveyed chainage, stations, tangents and grades (2174.263315ms)
+✔ local rail beds restore the same supports and draw work, then release every membership (1132.737964ms)
+✔ all five layers retain the source on publish failure and can retry (36.914169ms)
+✔ paged family identity, duplicate delivery, ownership and edited balances (438.774957ms)
+✔ traffic leaves its spatial cells and resumes without a duplicate or a new driver (119.095839ms)
+✔ start selectors resolve the saved destination before opening any page (1.382735ms)
+ℹ tests 37
+ℹ suites 0
+ℹ pass 37
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9576.563295

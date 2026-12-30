@@ -1,0 +1,13 @@
+import {readFileSync} from 'node:fs'
+import {brotliCompressSync as br,constants} from 'node:zlib'
+import {convertQueries} from './src/things/world-streaming/query-codec.ts'
+import assert from 'node:assert/strict'
+const size=b=>br(b,{params:{[constants.BROTLI_PARAM_QUALITY]:5}}).length
+const dir=process.env.R+'/build-ladders-and-fire-escapes-m1/t3/play/assets/things/world-streaming/'
+const {queries}=JSON.parse(readFileSync(dir+'start.json'))
+const b=readFileSync(dir+queries.url)
+const wire=convertQueries(b.buffer.slice(b.byteOffset,b.byteOffset+b.length),false)
+const t=performance.now(),raw=convertQueries(wire,true)
+console.log('decodeMs',performance.now()-t)
+assert(b.equals(Buffer.from(raw)))
+console.log('actual bytes verified',b.length,wire.byteLength,'br5',size(b),size(Buffer.from(wire)))

@@ -1,0 +1,37 @@
+async()=>{
+ const r=walk.renderer,c=walk.chase.camera,g=r.getContext(),p=new Uint8Array(4)
+ const out=[],shade=r.shadowMap,draw=shade.render,direct=r.renderBufferDirect
+ let row
+ const phase=new Map(),materials=new Set(),custom=[]
+ r.renderBufferDirect=function(cam,scene,geo,mat,o,group){
+  if(row&&mat.isMeshDepthMaterial){
+    let k=[o.isSkinnedMesh?'skin':o.isInstancedMesh?'instance':o.type,o.customDepthMaterial?'custom':'std',String(o.onBeforeShadow).replace(/\s+/g,'').slice(0,25),mat.map?.id,mat.alphaTest].join('/')
+    phase.set(k,(phase.get(k)||0)+1)
+    if(o.customDepthMaterial&&!materials.has(mat)){
+      materials.add(mat)
+      custom.push([mat.type,mat.id,mat.alphaTest,mat.map?.id,String(mat.onBeforeCompile).slice(0,100),Object.keys(r.properties.get(mat).uniforms??{}).slice(-8)])
+    }
+  }
+  return direct.apply(this,arguments)
+ }
+ shade.render=function(lights,scene,cam){
+  if(row&&lights.length)row.passes.push([lights.map(l=>l.name),cam===c,shade.autoUpdate,lights[0].shadow.mapSize.x])
+  return draw.apply(this,arguments)
+ }
+ const fence=()=>g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,p)
+ for(const skip of [false,true,true,false]){
+  const samples=[]
+  shade.autoUpdate=!skip
+  for(let i=0;i<10;i++){
+   row=i===1?{passes:[]}:undefined
+   const t=performance.now()
+   walk.render();fence()
+   samples.push(performance.now()-t)
+   if(row)out.push(row)
+  }
+  out.push({skip,samples,ms:samples.toSorted((a,b)=>a-b)[5],calls:r.info.render.calls,triangles:r.info.render.triangles})
+ }
+ r.renderBufferDirect=direct
+ shade.render=draw
+ return {out,phase:[...phase],custom}
+}

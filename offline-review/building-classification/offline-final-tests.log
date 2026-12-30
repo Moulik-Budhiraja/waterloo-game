@@ -1,0 +1,41 @@
+✔ off-axis roof returns separate a building displacement from its eave overhang (26.846393ms)
+✔ a continuous pitched roof stays whole while an attached garage has an independent ridge (56.470049ms)
+✔ registered residential roofs preserve the street opening and both garage thresholds (6.546771ms)
+✔ street housing remains separate from shops and campus interiors throughout the playing area (234.204861ms)
+✔ the tower bases, upper floors and setbacks follow the surveyed streets (8.482231ms)
+✔ narrow two-storey units, their garages and the surveyed tree canopies remain distinct (0.497764ms)
+✔ homes, garage bays and lobbies have distinct clear approaches from the street (23.86142ms)
+✔ verified civic numbers face the street without a wall, fin or cornice in front (946.672255ms)
+✔ the old excavation at 330 Phillip has a level entrance and parking courtyard (5.589239ms)
+✔ covered routes stay walkable from the street through to the court, with solid piers and walls (4.496003ms)
+✔ roof changes, walls, balconies and eaves have finite outward faces at every detail level (1717.859515ms)
+✔ the distant skyline is a single reusable mesh and releases each tower to the nearby model (28.084131ms)
+✔ indexed donor search agrees with exact ranking across signed cells and ties (3.557887ms)
+✔ ambiguous register code stays constrained, estimates carry evidence and a scoped zero is respected (2.014241ms)
+✔ apartment controls retain municipal fields, mixed-use without allocation stays unresolved (0.41989ms)
+✔ estimated assessment dates remain alternatives and never enter the donor pool (0.310587ms)
+✔ a civic review group cannot lend fields to itself locally or remotely (0.41095ms)
+✔ nonresidential citywide fallback uses the lower median year, housing stays local (1.46654ms)
+✔ independently documented style outranks more similar areas in the city (0.360175ms)
+✔ field decisions and thresholds (8.671572ms)
+✔ shared reads and rollback (88.981249ms)
+✔ published placements and staged survey (4524.399948ms)
+✔ each published footprint joins all eight clients in either signed cell order (6494.679753ms)
+✔ remote copy leaves local reads and resources unchanged (230.344981ms)
+✔ pin contact correction to outline 27436 (3.168029ms)
+✔ pin contact correction to outline 95928 (0.746051ms)
+✔ shared area includes all municipal components without filling the gap (1.425613ms)
+✔ campus (8829.301863ms)
+✔ shapes (23.337256ms)
+✔ lifecycle (591.853564ms)
+✔ one-to-one matches require compatible evidence and no competing outline (0.740464ms)
+✔ case driver settles held jobs and reports rejection (0.46815ms)
+✔ a writer crash leaves the previous revision readable and restart clears the stale lock (732.685939ms)
+ℹ tests 33
+ℹ suites 0
+ℹ pass 33
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 34053.866566
