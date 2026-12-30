@@ -76,6 +76,13 @@ export class Winter {
     return snow&&ice?i:r.start
   }
   sample(A:number,B:number){
+    // Each row already has the open horizontal deposit at its start.
+    // Settle just the active interval. Copies and backward seeks share rows.
+    if(A===1&&B===1){
+      const i=this.rows.length-1,last=this.rows[i],result={...last.peak}
+      settle(result,last,1,1,this.duration(i))
+      return result
+    }
     const start=this.start()
     const result=equilibrium(start<0?this.initial:this.rows[start],A,B)
     for(let i=start+1;i<this.rows.length;i++)settle(result,this.rows[i],A,B,this.duration(i))

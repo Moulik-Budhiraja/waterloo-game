@@ -54,6 +54,34 @@ test('winter checkpoints equal direct integration across repeated fronts and bac
   }
 })
 
+test('open winter faces read one interval after an hour of changing fronts and backward seeks',t=>{
+  const h=new Winter(0,bare)
+  let seed=17
+  for(let i=0;i<3600;i++){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0
+    const front={...snow,depth:.02+.15*seed/4294967296,freeze:i%600<40,thaw:i%600>=500}
+    if(i%900===25)h.set(i*1000,{...front,measured:true})
+    h.set(i*1000,front)
+  }
+  const direct=(w,A,B)=>{
+    const state=equilibrium(w.initial,A,B)
+    for(let i=0;i<w.rows.length;i++)settle(state,w.rows[i],A,B,w.duration(i))
+    return state
+  }
+  const expected=direct(h,1,1),read=t.mock.method(h,'duration')
+  const open=h.sample(1,1)
+  assert.deepEqual(open,expected)
+  assert.equal(read.mock.callCount(),1)
+  open.ice=7
+  assert.deepEqual(h.sample(1,1),expected)
+  for(const time of [3600000,3054321,905000,25000,125,-1]){
+    const copy=h.copy()
+    copy.set(time,warm)
+    for(const [a,b] of [[1,1],[.32,.57],[0,0]])assert.deepEqual(copy.sample(a,b),direct(copy,a,b))
+  }
+  assert.deepEqual(h.sample(1,1),expected)
+})
+
 test('freeze, ice pellets, hail, observation and dawn limits',()=>{
   const s={altitude:0,sun:[1,0,0],humidityPct:100,cloud:0,wind:[0,0],celsius:-4,precipitation:'none'}
   for(const [i,altitude] of [-90,-12,-9,-6,0,4,8,90].entries())
