@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
 import {CityState,firstName} from '../src/city-state.ts'
-import {literal,ref} from '../src/things/localized-text-system/index.ts'
+import {literal,ref,resolve} from '../src/things/localized-text-system/index.ts'
 import {character,Encounters} from '../src/encounters.ts'
 
 const hooks=registerHooks({load(url,context,nextLoad){
@@ -16,12 +16,12 @@ function conversation(id=100067){
   const state=new CityState({getItem:()=>null,setItem(){}})
   state.remember(id).trust=1
   const crowd={selected:[resident],flee:new Map(),encounters:new Encounters(),dogs:{visible:new Set()}}
-  let valid,choices
+  let valid,choices,displayed
   const city=Object.assign(Object.create(Connections.prototype),{
     state,crowd,p:{x:0,y:0,z:0,elapsed:10},cam:{yaw:-Math.PI/2},drive:{},stops:[],
     life:{visible:(_p,_phys,x)=>x!==2},devices:{conversation(){}},panel:{hidden:true},
     numbers:{topic(_id,_choices,check){valid=check},offer(){},finish(){return ''}},
-    show(_title,_text,menu){this.panel.hidden=false;choices=menu},close(){this.panel.hidden=true}
+    show(_title,text,menu){this.panel.hidden=false;displayed=text;choices=menu},close(){this.panel.hidden=true}
   })
   city.talk(resident)
   assert.equal(valid(),true)
@@ -30,8 +30,25 @@ function conversation(id=100067){
     const option=choices.find(c=>c.field?.key===key)
     assert.ok(option,key);option[1]()
   }
-  return {city,crowd,valid,refresh,choose,id}
+  return {city,crowd,valid,refresh,choose,id,displayed:()=>displayed}
 }
+
+for(const relay of [false,true])test(`Ask directions matches Current job in English and French for ${relay?'relay':'buying lunch'}`,()=>{
+  const {city,crowd,choose,id,displayed}=conversation()
+  const sender={id,x:1,z:0,place:'Arts Quad'},recipient={id:id+1,x:90,z:0,place:'UW Station'}
+  assert.ok(city.state.order(recipient,relay?sender:undefined))
+  if(relay)assert.ok(city.state.handoff(id))
+  city.jobs()
+  const [instruction]=displayed()
+  assert.equal(instruction.key,relay?'connections.job.destination':'connections.job.buy')
+  city.talk(crowd.selected[0])
+  choose('connections.choice.ask-directions')
+  assert.deepEqual(displayed(),[instruction])
+  const [reply]=displayed()
+  for(const locale of ['en-CA','fr-CA']){
+    assert.equal(resolve(reply,locale).text,resolve(instruction,locale).text)
+  }
+})
 
 test('Phone Current job switches from collecting to relaying the message and stays there on reload',()=>{
   let saved=null

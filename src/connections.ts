@@ -829,10 +829,13 @@ export class Connections {
     }
     this.devices.conversation(r,choices)
     if(mem.trust>=0&&this.games?.known(id))choices.push(this.about(r))
-    if(!line&&mem.trust>=0)choices.push(choice(label('connections.choice.ask-directions'),
-      ()=>this.talk(r,
-      w?this.target():
-      english(ref('connections.reply.plaza-directions',{direction:verbatim(this.bearing({x:268,z:-239}))})))))
+    if(!line&&mem.trust>=0)choices.push(choice(label('connections.choice.ask-directions'),()=>{
+      if(w){
+        const field=this.destination()
+        return this.talk(r,alias(field),[field])
+      }
+      this.talk(r,english(ref('connections.reply.plaza-directions',{direction:verbatim(this.bearing({x:268,z:-239}))})))
+    }))
     choices.push(choice(label('connections.choice.leave'),()=>this.close()))
     this.state.residents?.line(id,line??greeting,opening)
     this.state.save()
