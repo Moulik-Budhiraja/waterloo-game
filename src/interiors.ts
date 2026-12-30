@@ -335,6 +335,10 @@ export class Interiors {
   }
   scan(p:Walker,snap=false){
     const {plan}=this.phys,x=p.x,z=p.z
+    if(this.phys.access?.exterior(p)){
+      if(this.active)this.enter()
+      this.phys.ceiling=Infinity
+    }else{
     if(this.crossing(p))return
     const here=plan.at(x,z)
     const last=this.active
@@ -375,6 +379,7 @@ export class Interiors {
       const r=this.active,[u,v]=r.toRoom([x,z])
       const hall=r.l.b.ref==='PSE'?v>22.3&&v<34.72&&u<25.1&&u>-33.1:r.l.b.ref==='E5'&&u>-5.5&&u<4.5&&v>39
       this.phys.ceiling=hall?r.y+12:r.y+r.headroom(u,v,p.y-r.y)
+    }
     }
     if(snap||p.elapsed>=this.nextScan){
       this.nextScan=p.elapsed+.13

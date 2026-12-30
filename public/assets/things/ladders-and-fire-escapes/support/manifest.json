@@ -1,0 +1,157 @@
+{
+  "version": 1,
+  "item": "ladders-and-fire-escapes",
+  "model": "support",
+  "budget": "prop",
+  "origin": "support",
+  "reference": "campus-bench",
+  "seed": 17,
+  "inputs": [
+    {
+      "path": "build.py",
+      "sha256": "8472b5e0005d2fdbd394c968f8379ccd491f6162f177157e9e6fb4f80396d573"
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://www.cotterman.com/wp-content/uploads/2025/06/dc-110-web.pdf",
+      "date": "2026-12-26",
+      "dimensions": [
+        0.9999999403953552,
+        0.1599999964237213,
+        0.9999999403953552
+      ]
+    }
+  ],
+  "variants": [
+    {
+      "id": "used",
+      "tint": {},
+      "outputs": [
+        "used-l0.glb",
+        "used-l1.glb",
+        "used-l2.glb"
+      ]
+    }
+  ],
+  "levels": [
+    {
+      "bounds": [
+        0.9999999403953552,
+        0.1599999964237213,
+        0.9999999403953552
+      ],
+      "maxInstances": 12,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        0.9999999403953552,
+        0.1599999964237213,
+        0.9999999403953552
+      ],
+      "maxInstances": 12,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        0.9999999403953552,
+        0.1599999964237213,
+        0.9999999403953552
+      ],
+      "maxInstances": 12,
+      "eligible": false
+    }
+  ],
+  "parts": [
+    {
+      "id": "slab",
+      "parent": null,
+      "slots": [
+        "concrete"
+      ],
+      "pivot": [
+        0.0,
+        -0.07999999821186066,
+        0.0
+      ],
+      "mass": 0,
+      "anchor": "bolted",
+      "status": "solid",
+      "intact": "slab",
+      "replacement": null,
+      "shapes": [
+        {
+          "id": "body",
+          "type": "box",
+          "center": [
+            0.0,
+            -0.07999999821186066,
+            0.0
+          ],
+          "size": [
+            0.9999999403953552,
+            0.1599999964237213,
+            0.9999999403953552
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    }
+  ],
+  "files": {
+    "used-l0.glb": {
+      "sha256": "7a6e06f80f803a810e825a3ba059d39951f0e65a32cc414a51934defa443e05d",
+      "bytes": 1732,
+      "textureBytes": 0,
+      "parts": {
+        "slab": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        }
+      },
+      "batches": {}
+    },
+    "used-l1.glb": {
+      "sha256": "dc9049764cc7e1e28ce3f63f89cf13a01be7d4e3391cababaa6829ae5d1a41a5",
+      "bytes": 1732,
+      "textureBytes": 0,
+      "parts": {
+        "slab": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        }
+      },
+      "batches": {}
+    },
+    "used-l2.glb": {
+      "sha256": "006ceac423755e6772d13c880aed29481179088abb39078ec27caeaf97a04957",
+      "bytes": 1732,
+      "textureBytes": 0,
+      "parts": {
+        "slab": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        }
+      },
+      "batches": {}
+    }
+  },
+  "batches": [],
+  "slots": [
+    {
+      "id": "concrete"
+    }
+  ],
+  "sockets": [],
+  "clips": [],
+  "joints": []
+}

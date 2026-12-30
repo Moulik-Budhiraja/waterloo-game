@@ -146,6 +146,14 @@ function stationCurbs(plan:Plan){
 }
 
 export class Physics {
+  access?:{
+    exterior:(p:Walker)=>boolean
+    height:(x:number,y:number,z:number)=>number|undefined
+    ceiling:(x:number,y:number,z:number)=>number|undefined
+    blocked:(x:number,y:number,z:number,r:number,h:number)=>boolean|undefined
+    step:(dt:number,input:Input)=>boolean
+    pose:()=>void
+  }
   movingDoors?:Bounds
   homeDoors?:Bounds
   bodies?:import('./things/physics-and-ragdoll/service.ts').PhysicsService
@@ -307,6 +315,8 @@ export class Physics {
   }
   raisedParking=false
   roof(x:number,z:number,height:number){
+    const lid=this.access?.ceiling(x,height,z)
+    if(lid!==undefined)return lid
     if(x>469&&x<601&&z>663&&z<891){
       const h=courtCeiling(x,z,this.plan.terrain)
       if(h!==undefined)return h
@@ -330,6 +340,8 @@ export class Physics {
     return best
   }
   height(x:number,z:number){
+    const deck=this.access?.height(x,this.walkY,z)
+    if(deck!==undefined)return deck
     if(x>638&&x<673&&z>873&&z<900){
       const deck=heightsDeckLevel(x,z,this.walkY)
       if(deck!==undefined)return deck
@@ -377,10 +389,14 @@ export class Physics {
     return parkFloor(x,z,y+this.elevation,this.walkY)
   }
   blocked(x:number,y:number,z:number,r=.29,h=1.74,camera:boolean|'arm'=false,skipTraffic=false,terminal?:Barrier){
+    const contact=this.access?.blocked(x,y,z,r,h)
+    if(contact!==undefined)return contact
     return !!this.homeDoors?.blocked(x,y,z,r,h,camera)||!!this.movingDoors?.blocked(x,y,z,r,h,camera)||!!this.closure?.blocked(x,y,z,r,h,camera)||this.parcels.blocked(x,y,z,r,h,camera)||this.walls.blocked(x,y,z,r,h,camera)||this.furniture.blocked(x,y,z,r,h,camera)||this.coach.blocked(x,y,z,r,h,camera)||this.outdoor.blocked(x,y,z,r,h,camera,false,terminal)||this.vehicles.blocked(x,y,z,r,h,camera,skipTraffic)
   }
   move(x:number,z:number,y:number,dx:number,dz:number,swim=false) {
     let px=x+dx,pz=z+dz
+    const fitting=this.access?.blocked(px,y+.14,pz,.3,1.56)
+    if(fitting!==undefined)return fitting?[x,z] as Pt:[px,pz] as Pt
     for(let iter=0;iter<3;iter++){
       const lastX=px,lastZ=pz
       for(const grid of [this.walls,this.outdoor,this.coach,this.furniture,this.vehicles,this.parcels]){

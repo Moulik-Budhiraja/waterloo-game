@@ -1,0 +1,2106 @@
+{
+  "version": 1,
+  "item": "ladders-and-fire-escapes",
+  "model": "caged",
+  "budget": "section",
+  "origin": "support",
+  "reference": "campus-bench",
+  "seed": 17,
+  "inputs": [
+    {
+      "path": "build.py",
+      "sha256": "8472b5e0005d2fdbd394c968f8379ccd491f6162f177157e9e6fb4f80396d573"
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://www.cotterman.com/wp-content/uploads/2025/06/dc-110-web.pdf",
+      "date": "2026-12-26",
+      "dimensions": [
+        1.068176507949829,
+        4.090000152587891,
+        1.1139874160289764
+      ]
+    }
+  ],
+  "variants": [
+    {
+      "id": "used",
+      "tint": {},
+      "outputs": [
+        "used-l0.glb",
+        "used-l1.glb",
+        "used-l2.glb"
+      ]
+    }
+  ],
+  "levels": [
+    {
+      "bounds": [
+        1.068176507949829,
+        4.090000152587891,
+        1.1139874160289764
+      ],
+      "maxInstances": 12,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        1.068176507949829,
+        4.090000152587891,
+        1.1139696538448334
+      ],
+      "maxInstances": 12,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        1.068176507949829,
+        4.090000152587891,
+        1.1139319837093353
+      ],
+      "maxInstances": 12,
+      "eligible": false
+    }
+  ],
+  "parts": [
+    {
+      "id": "left",
+      "parent": null,
+      "slots": [
+        "metal"
+      ],
+      "pivot": [
+        -0.32500001788139343,
+        2.0350000858306885,
+        0.0
+      ],
+      "mass": 0,
+      "anchor": "bolted",
+      "status": "solid",
+      "intact": "left",
+      "replacement": null,
+      "shapes": [
+        {
+          "id": "body",
+          "type": "box",
+          "center": [
+            -0.32500001788139343,
+            2.0350000858306885,
+            0.0
+          ],
+          "size": [
+            0.1900000125169754,
+            4.070000171661377,
+            0.059999994933605194
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "left-anchor-0",
+      "parent": null,
+      "slots": [
+        "metal"
+      ],
+      "pivot": [
+        -0.25,
+        0.07999999821186066,
+        -0.12999999523162842
+      ],
+      "mass": 0,
+      "anchor": "bolted",
+      "status": "solid",
+      "intact": "left-anchor-0",
+      "replacement": null,
+      "shapes": [
+        {
+          "id": "body",
+          "type": "box",
+          "center": [
+            -0.25,
+            0.07999999821186066,
+            -0.12999999523162842
+          ],
+          "size": [
+            0.11000001430511475,
+            0.13499999046325684,
+            0.19999998807907104
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "left-anchor-1",
+      "parent": null,
+      "slots": [
+        "metal"
+      ],
+      "pivot": [
+        -0.25,
+        1.5,
+        -0.12999999523162842
+      ],
+      "mass": 0,
+      "anchor": "bolted",
+      "status": "solid",
+      "intact": "left-anchor-1",
+      "replacement": null,
+      "shapes": [
+        {
+          "id": "body",
+          "type": "box",
+          "center": [
+            -0.25,
+            1.5,
+            -0.12999999523162842
+          ],
+          "size": [
+            0.11000001430511475,
+            0.13499999046325684,
+            0.19999998807907104
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "left-anchor-2",
+      "parent": null,
+      "slots": [
+        "metal"
+      ],
+      "pivot": [
+        -0.3199999928474426,
+        2.9200000762939453,
+        -0.12999999523162842
+      ],
+      "mass": 0,
+      "anchor": "bolted",
+      "status": "solid",
+      "intact": "left-anchor-2",
+      "replacement": null,
+      "shapes": [
+        {
+          "id": "body",
+          "type": "box",
+          "center": [
+            -0.3199999928474426,
+            2.9200000762939453,
+            -0.12999999523162842
+          ],
+          "size": [
+            0.11000001430511475,
+            0.13499999046325684,
+            0.19999998807907104
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "right",
+      "parent": null,
+      "slots": [
+        "metal"
+      ],
+      "pivot": [
+        0.32500001788139343,
+        2.0350000858306885,
+        0.0
+      ],
+      "mass": 0,
+      "anchor": "bolted",
+      "status": "solid",
+      "intact": "right",
+      "replacement": null,
+      "shapes": [
+        {
+          "id": "body",
+          "type": "box",
+          "center": [
+            0.32500001788139343,
+            2.0350000858306885,
+            0.0
+          ],
+          "size": [
+            0.1900000125169754,
+            4.070000171661377,
+            0.059999994933605194
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "right-anchor-0",
+      "parent": null,
+      "slots": [
+        "metal"
+      ],
+      "pivot": [
+        0.25,
+        0.07999999821186066,
+        -0.12999999523162842
+      ],
+      "mass": 0,
+      "anchor": "bolted",
+      "status": "solid",
+      "intact": "right-anchor-0",
+      "replacement": null,
+      "shapes": [
+        {
+          "id": "body",
+          "type": "box",
+          "center": [
+            0.25,
+            0.07999999821186066,
+            -0.12999999523162842
+          ],
+          "size": [
+            0.11000001430511475,
+            0.13499999046325684,
+            0.19999998807907104
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "right-anchor-1",
+      "parent": null,
+      "slots": [
+        "metal"
+      ],
+      "pivot": [
+        0.25,
+        1.5,
+        -0.12999999523162842
+      ],
+      "mass": 0,
+      "anchor": "bolted",
+      "status": "solid",
+      "intact": "right-anchor-1",
+      "replacement": null,
+      "shapes": [
+        {
+          "id": "body",
+          "type": "box",
+          "center": [
+            0.25,
+            1.5,
+            -0.12999999523162842
+          ],
+          "size": [
+            0.11000001430511475,
+            0.13499999046325684,
+            0.19999998807907104
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "right-anchor-2",
+      "parent": null,
+      "slots": [
+        "metal"
+      ],
+      "pivot": [
+        0.3199999928474426,
+        2.9200000762939453,
+        -0.12999999523162842
+      ],
+      "mass": 0,
+      "anchor": "bolted",
+      "status": "solid",
+      "intact": "right-anchor-2",
+      "replacement": null,
+      "shapes": [
+        {
+          "id": "body",
+          "type": "box",
+          "center": [
+            0.3199999928474426,
+            2.9200000762939453,
+            -0.12999999523162842
+          ],
+          "size": [
+            0.11000001430511475,
+            0.13499999046325684,
+            0.19999998807907104
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rung-0",
+      "parent": null,
+      "slots": [
+        "metal"
+      ],
+      "pivot": [
+        0.0,
+        0.30000001192092896,
+        0.0
+      ],
+      "mass": 0,
+      "anchor": "bolted",
+      "status": "solid",
+      "intact": "rung-0",
+      "replacement": null,
+      "shapes": [
+        {
+          "id": "body",
+          "type": "box",
+          "center": [
+            0.0,
+            0.30000001192092896,
+            0.0
+          ],
+          "size": [
+            0.47999998927116394,
+            0.029999971389770508,
+            0.025980761274695396
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rung-1",
+      "parent": null,
+      "slots": [
+        "metal"
+      ],
+      "pivot": [
+        0.0,
+        0.6000000238418579,
+        0.0
+      ],
+      "mass": 0,
+      "anchor": "bolted",
+      "status": "solid",
+      "intact": "rung-1",
+      "replacement": null,
+      "shapes": [
+        {
+          "id": "body",
+          "type": "box",
+          "center": [
+            0.0,
+            0.6000000238418579,
+            0.0
+          ],
+          "size": [
+            0.47999998927116394,
+            0.029999971389770508,
+            0.025980761274695396
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rung-2",
+      "parent": null,
+      "slots": [
+        "metal"
+      ],
+      "pivot": [
+        0.0,
+        0.8999999761581421,
+        0.0
+      ],
+      "mass": 0,
+      "anchor": "bolted",
+      "status": "solid",
+      "intact": "rung-2",
+      "replacement": null,
+      "shapes": [
+        {
+          "id": "body",
+          "type": "box",
+          "center": [
+            0.0,
+            0.8999999761581421,
+            0.0
+          ],
+          "size": [
+            0.47999998927116394,
+            0.029999971389770508,
+            0.025980761274695396
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rung-3",
+      "parent": null,
+      "slots": [
+        "metal"
+      ],
+      "pivot": [
+        0.0,
+        1.2000000476837158,
+        0.0
+      ],
+      "mass": 0,
+      "anchor": "bolted",
+      "status": "solid",
+      "intact": "rung-3",
+      "replacement": null,
+      "shapes": [
+        {
+          "id": "body",
+          "type": "box",
+          "center": [
+            0.0,
+            1.2000000476837158,
+            0.0
+          ],
+          "size": [
+            0.47999998927116394,
+            0.029999971389770508,
+            0.025980761274695396
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rung-4",
+      "parent": null,
+      "slots": [
+        "metal"
+      ],
+      "pivot": [
+        0.0,
+        1.5,
+        0.0
+      ],
+      "mass": 0,
+      "anchor": "bolted",
+      "status": "solid",
+      "intact": "rung-4",
+      "replacement": null,
+      "shapes": [
+        {
+          "id": "body",
+          "type": "box",
+          "center": [
+            0.0,
+            1.5,
+            0.0
+          ],
+          "size": [
+            0.47999998927116394,
+            0.029999971389770508,
+            0.025980761274695396
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rung-5",
+      "parent": null,
+      "slots": [
+        "metal"
+      ],
+      "pivot": [
+        0.0,
+        1.7999999523162842,
+        0.0
+      ],
+      "mass": 0,
+      "anchor": "bolted",
+      "status": "solid",
+      "intact": "rung-5",
+      "replacement": null,
+      "shapes": [
+        {
+          "id": "body",
+          "type": "box",
+          "center": [
+            0.0,
+            1.7999999523162842,
+            0.0
+          ],
+          "size": [
+            0.47999998927116394,
+            0.029999971389770508,
+            0.025980761274695396
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rung-6",
+      "parent": null,
+      "slots": [
+        "metal"
+      ],
+      "pivot": [
+        0.0,
+        2.0999999046325684,
+        0.0
+      ],
+      "mass": 0,
+      "anchor": "bolted",
+      "status": "solid",
+      "intact": "rung-6",
+      "replacement": null,
+      "shapes": [
+        {
+          "id": "body",
+          "type": "box",
+          "center": [
+            0.0,
+            2.0999999046325684,
+            0.0
+          ],
+          "size": [
+            0.47999998927116394,
+            0.03000020980834961,
+            0.025980761274695396
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rung-7",
+      "parent": null,
+      "slots": [
+        "metal"
+      ],
+      "pivot": [
+        0.0,
+        2.4000000953674316,
+        0.0
+      ],
+      "mass": 0,
+      "anchor": "bolted",
+      "status": "solid",
+      "intact": "rung-7",
+      "replacement": null,
+      "shapes": [
+        {
+          "id": "body",
+          "type": "box",
+          "center": [
+            0.0,
+            2.4000000953674316,
+            0.0
+          ],
+          "size": [
+            0.47999998927116394,
+            0.03000020980834961,
+            0.025980761274695396
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rung-8",
+      "parent": null,
+      "slots": [
+        "metal"
+      ],
+      "pivot": [
+        0.0,
+        2.700000047683716,
+        0.0
+      ],
+      "mass": 0,
+      "anchor": "bolted",
+      "status": "solid",
+      "intact": "rung-8",
+      "replacement": null,
+      "shapes": [
+        {
+          "id": "body",
+          "type": "box",
+          "center": [
+            0.0,
+            2.700000047683716,
+            0.0
+          ],
+          "size": [
+            0.47999998927116394,
+            0.03000020980834961,
+            0.025980761274695396
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hoop-0",
+      "parent": null,
+      "slots": [
+        "metal"
+      ],
+      "pivot": [
+        0.0,
+        2.0999999046325684,
+        0.3940666615962982
+      ],
+      "mass": 0,
+      "anchor": "bolted",
+      "status": "solid",
+      "intact": "hoop-0",
+      "replacement": null,
+      "shapes": [
+        {
+          "id": "body",
+          "type": "box",
+          "center": [
+            0.0,
+            2.0999999046325684,
+            0.3940666615962982
+          ],
+          "size": [
+            1.0581943988800049,
+            0.039999961853027344,
+            0.9797306656837463
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hoop-1",
+      "parent": null,
+      "slots": [
+        "metal"
+      ],
+      "pivot": [
+        0.0,
+        3.0,
+        0.40286651253700256
+      ],
+      "mass": 0,
+      "anchor": "bolted",
+      "status": "solid",
+      "intact": "hoop-1",
+      "replacement": null,
+      "shapes": [
+        {
+          "id": "body",
+          "type": "box",
+          "center": [
+            0.0,
+            3.0,
+            0.40286651253700256
+          ],
+          "size": [
+            0.8988173604011536,
+            0.039999961853027344,
+            0.8061752915382385
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hoop-2",
+      "parent": null,
+      "slots": [
+        "metal"
+      ],
+      "pivot": [
+        0.0,
+        3.9000000953674316,
+        0.40286651253700256
+      ],
+      "mass": 0,
+      "anchor": "bolted",
+      "status": "solid",
+      "intact": "hoop-2",
+      "replacement": null,
+      "shapes": [
+        {
+          "id": "body",
+          "type": "box",
+          "center": [
+            0.0,
+            3.9000000953674316,
+            0.40286651253700256
+          ],
+          "size": [
+            0.8988173604011536,
+            0.039999961853027344,
+            0.8061752915382385
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hoop-3",
+      "parent": null,
+      "slots": [
+        "metal"
+      ],
+      "pivot": [
+        0.0,
+        4.070000171661377,
+        0.40286651253700256
+      ],
+      "mass": 0,
+      "anchor": "bolted",
+      "status": "solid",
+      "intact": "hoop-3",
+      "replacement": null,
+      "shapes": [
+        {
+          "id": "body",
+          "type": "box",
+          "center": [
+            0.0,
+            4.070000171661377,
+            0.40286651253700256
+          ],
+          "size": [
+            0.8988173604011536,
+            0.039999961853027344,
+            0.8061752915382385
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "strap-0",
+      "parent": null,
+      "slots": [
+        "metal"
+      ],
+      "pivot": [
+        -0.4835309386253357,
+        3.084622621536255,
+        0.35531169176101685
+      ],
+      "mass": 0,
+      "anchor": "bolted",
+      "status": "solid",
+      "intact": "strap-0",
+      "replacement": null,
+      "shapes": [
+        {
+          "id": "body",
+          "type": "box",
+          "center": [
+            -0.4835309386253357,
+            3.084622621536255,
+            0.35531169176101685
+          ],
+          "size": [
+            0.1011146605014801,
+            1.9707551002502441,
+            0.04090243577957153
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "strap-1",
+      "parent": null,
+      "slots": [
+        "metal"
+      ],
+      "pivot": [
+        -0.3441435694694519,
+        3.084622621536255,
+        0.6997694969177246
+      ],
+      "mass": 0,
+      "anchor": "bolted",
+      "status": "solid",
+      "intact": "strap-1",
+      "replacement": null,
+      "shapes": [
+        {
+          "id": "body",
+          "type": "box",
+          "center": [
+            -0.3441435694694519,
+            3.084622621536255,
+            0.6997694969177246
+          ],
+          "size": [
+            0.09111601114273071,
+            1.9707551002502441,
+            0.0877106785774231
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "strap-2",
+      "parent": null,
+      "slots": [
+        "metal"
+      ],
+      "pivot": [
+        0.0,
+        3.084622621536255,
+        0.8419517278671265
+      ],
+      "mass": 0,
+      "anchor": "bolted",
+      "status": "solid",
+      "intact": "strap-2",
+      "replacement": null,
+      "shapes": [
+        {
+          "id": "body",
+          "type": "box",
+          "center": [
+            0.0,
+            3.084622621536255,
+            0.8419517278671265
+          ],
+          "size": [
+            0.03999999910593033,
+            1.9707551002502441,
+            0.0839034914970398
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "strap-3",
+      "parent": null,
+      "slots": [
+        "metal"
+      ],
+      "pivot": [
+        0.3441435694694519,
+        3.084622621536255,
+        0.6997694969177246
+      ],
+      "mass": 0,
+      "anchor": "bolted",
+      "status": "solid",
+      "intact": "strap-3",
+      "replacement": null,
+      "shapes": [
+        {
+          "id": "body",
+          "type": "box",
+          "center": [
+            0.3441435694694519,
+            3.084622621536255,
+            0.6997694969177246
+          ],
+          "size": [
+            0.09111601114273071,
+            1.9707551002502441,
+            0.0877106785774231
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "strap-4",
+      "parent": null,
+      "slots": [
+        "metal"
+      ],
+      "pivot": [
+        0.4835309386253357,
+        3.084622621536255,
+        0.35531169176101685
+      ],
+      "mass": 0,
+      "anchor": "bolted",
+      "status": "solid",
+      "intact": "strap-4",
+      "replacement": null,
+      "shapes": [
+        {
+          "id": "body",
+          "type": "box",
+          "center": [
+            0.4835309386253357,
+            3.084622621536255,
+            0.35531169176101685
+          ],
+          "size": [
+            0.1011146605014801,
+            1.9707551002502441,
+            0.04090243577957153
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    }
+  ],
+  "files": {
+    "used-l0.glb": {
+      "sha256": "7f3e8e6463922808eacc5340e82d979ec5dc72f57aabaf362d5166059969b78d",
+      "bytes": 152308,
+      "textureBytes": 0,
+      "parts": {
+        "left": {
+          "triangles": 36,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 0,
+              "count": 108
+            }
+          ]
+        },
+        "left-anchor-0": {
+          "triangles": 64,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 108,
+              "count": 192
+            }
+          ]
+        },
+        "left-anchor-1": {
+          "triangles": 64,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 300,
+              "count": 192
+            }
+          ]
+        },
+        "left-anchor-2": {
+          "triangles": 64,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 492,
+              "count": 192
+            }
+          ]
+        },
+        "right": {
+          "triangles": 36,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 684,
+              "count": 108
+            }
+          ]
+        },
+        "right-anchor-0": {
+          "triangles": 64,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 792,
+              "count": 192
+            }
+          ]
+        },
+        "right-anchor-1": {
+          "triangles": 64,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 984,
+              "count": 192
+            }
+          ]
+        },
+        "right-anchor-2": {
+          "triangles": 64,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 1176,
+              "count": 192
+            }
+          ]
+        },
+        "rung-0": {
+          "triangles": 60,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 1368,
+              "count": 180
+            }
+          ]
+        },
+        "rung-1": {
+          "triangles": 60,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 1548,
+              "count": 180
+            }
+          ]
+        },
+        "rung-2": {
+          "triangles": 60,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 1728,
+              "count": 180
+            }
+          ]
+        },
+        "rung-3": {
+          "triangles": 60,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 1908,
+              "count": 180
+            }
+          ]
+        },
+        "rung-4": {
+          "triangles": 60,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 2088,
+              "count": 180
+            }
+          ]
+        },
+        "rung-5": {
+          "triangles": 60,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 2268,
+              "count": 180
+            }
+          ]
+        },
+        "rung-6": {
+          "triangles": 60,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 2448,
+              "count": 180
+            }
+          ]
+        },
+        "rung-7": {
+          "triangles": 60,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 2628,
+              "count": 180
+            }
+          ]
+        },
+        "rung-8": {
+          "triangles": 60,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 2808,
+              "count": 180
+            }
+          ]
+        },
+        "hoop-0": {
+          "triangles": 360,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 2988,
+              "count": 1080
+            }
+          ]
+        },
+        "hoop-1": {
+          "triangles": 360,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 4068,
+              "count": 1080
+            }
+          ]
+        },
+        "hoop-2": {
+          "triangles": 360,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 5148,
+              "count": 1080
+            }
+          ]
+        },
+        "hoop-3": {
+          "triangles": 360,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 6228,
+              "count": 1080
+            }
+          ]
+        },
+        "strap-0": {
+          "triangles": 24,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 7308,
+              "count": 72
+            }
+          ]
+        },
+        "strap-1": {
+          "triangles": 24,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 7380,
+              "count": 72
+            }
+          ]
+        },
+        "strap-2": {
+          "triangles": 24,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 7452,
+              "count": 72
+            }
+          ]
+        },
+        "strap-3": {
+          "triangles": 24,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 7524,
+              "count": 72
+            }
+          ]
+        },
+        "strap-4": {
+          "triangles": 24,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 7596,
+              "count": 72
+            }
+          ]
+        }
+      },
+      "batches": {
+        "fixed": {
+          "metal": {
+            "colourDraws": 1,
+            "shadowDraws": 1
+          }
+        }
+      }
+    },
+    "used-l1.glb": {
+      "sha256": "206b8c4d8dd629913047b94f7ccac11d52d184e5cba721c78d1f5eba6a1431b3",
+      "bytes": 95184,
+      "textureBytes": 0,
+      "parts": {
+        "left": {
+          "triangles": 36,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 0,
+              "count": 108
+            }
+          ]
+        },
+        "left-anchor-0": {
+          "triangles": 24,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 108,
+              "count": 72
+            }
+          ]
+        },
+        "left-anchor-1": {
+          "triangles": 24,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 180,
+              "count": 72
+            }
+          ]
+        },
+        "left-anchor-2": {
+          "triangles": 24,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 252,
+              "count": 72
+            }
+          ]
+        },
+        "right": {
+          "triangles": 36,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 324,
+              "count": 108
+            }
+          ]
+        },
+        "right-anchor-0": {
+          "triangles": 24,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 432,
+              "count": 72
+            }
+          ]
+        },
+        "right-anchor-1": {
+          "triangles": 24,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 504,
+              "count": 72
+            }
+          ]
+        },
+        "right-anchor-2": {
+          "triangles": 24,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 576,
+              "count": 72
+            }
+          ]
+        },
+        "rung-0": {
+          "triangles": 28,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 648,
+              "count": 84
+            }
+          ]
+        },
+        "rung-1": {
+          "triangles": 28,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 732,
+              "count": 84
+            }
+          ]
+        },
+        "rung-2": {
+          "triangles": 28,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 816,
+              "count": 84
+            }
+          ]
+        },
+        "rung-3": {
+          "triangles": 28,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 900,
+              "count": 84
+            }
+          ]
+        },
+        "rung-4": {
+          "triangles": 28,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 984,
+              "count": 84
+            }
+          ]
+        },
+        "rung-5": {
+          "triangles": 28,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 1068,
+              "count": 84
+            }
+          ]
+        },
+        "rung-6": {
+          "triangles": 28,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 1152,
+              "count": 84
+            }
+          ]
+        },
+        "rung-7": {
+          "triangles": 28,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 1236,
+              "count": 84
+            }
+          ]
+        },
+        "rung-8": {
+          "triangles": 28,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 1320,
+              "count": 84
+            }
+          ]
+        },
+        "hoop-0": {
+          "triangles": 240,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 1404,
+              "count": 720
+            }
+          ]
+        },
+        "hoop-1": {
+          "triangles": 240,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 2124,
+              "count": 720
+            }
+          ]
+        },
+        "hoop-2": {
+          "triangles": 240,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 2844,
+              "count": 720
+            }
+          ]
+        },
+        "hoop-3": {
+          "triangles": 240,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 3564,
+              "count": 720
+            }
+          ]
+        },
+        "strap-0": {
+          "triangles": 24,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 4284,
+              "count": 72
+            }
+          ]
+        },
+        "strap-1": {
+          "triangles": 24,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 4356,
+              "count": 72
+            }
+          ]
+        },
+        "strap-2": {
+          "triangles": 24,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 4428,
+              "count": 72
+            }
+          ]
+        },
+        "strap-3": {
+          "triangles": 24,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 4500,
+              "count": 72
+            }
+          ]
+        },
+        "strap-4": {
+          "triangles": 24,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 4572,
+              "count": 72
+            }
+          ]
+        }
+      },
+      "batches": {
+        "fixed": {
+          "metal": {
+            "colourDraws": 1,
+            "shadowDraws": 1
+          }
+        }
+      }
+    },
+    "used-l2.glb": {
+      "sha256": "1e188bfafc6e2fa3c8689396a8c9a831164a3857fab2f53e94858f6dcbd3ec7c",
+      "bytes": 73868,
+      "textureBytes": 0,
+      "parts": {
+        "left": {
+          "triangles": 36,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 0,
+              "count": 108
+            }
+          ]
+        },
+        "left-anchor-0": {
+          "triangles": 24,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 108,
+              "count": 72
+            }
+          ]
+        },
+        "left-anchor-1": {
+          "triangles": 24,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 180,
+              "count": 72
+            }
+          ]
+        },
+        "left-anchor-2": {
+          "triangles": 24,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 252,
+              "count": 72
+            }
+          ]
+        },
+        "right": {
+          "triangles": 36,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 324,
+              "count": 108
+            }
+          ]
+        },
+        "right-anchor-0": {
+          "triangles": 24,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 432,
+              "count": 72
+            }
+          ]
+        },
+        "right-anchor-1": {
+          "triangles": 24,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 504,
+              "count": 72
+            }
+          ]
+        },
+        "right-anchor-2": {
+          "triangles": 24,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 576,
+              "count": 72
+            }
+          ]
+        },
+        "rung-0": {
+          "triangles": 20,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 648,
+              "count": 60
+            }
+          ]
+        },
+        "rung-1": {
+          "triangles": 20,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 708,
+              "count": 60
+            }
+          ]
+        },
+        "rung-2": {
+          "triangles": 20,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 768,
+              "count": 60
+            }
+          ]
+        },
+        "rung-3": {
+          "triangles": 20,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 828,
+              "count": 60
+            }
+          ]
+        },
+        "rung-4": {
+          "triangles": 20,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 888,
+              "count": 60
+            }
+          ]
+        },
+        "rung-5": {
+          "triangles": 20,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 948,
+              "count": 60
+            }
+          ]
+        },
+        "rung-6": {
+          "triangles": 20,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 1008,
+              "count": 60
+            }
+          ]
+        },
+        "rung-7": {
+          "triangles": 20,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 1068,
+              "count": 60
+            }
+          ]
+        },
+        "rung-8": {
+          "triangles": 20,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 1128,
+              "count": 60
+            }
+          ]
+        },
+        "hoop-0": {
+          "triangles": 168,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 1188,
+              "count": 504
+            }
+          ]
+        },
+        "hoop-1": {
+          "triangles": 168,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 1692,
+              "count": 504
+            }
+          ]
+        },
+        "hoop-2": {
+          "triangles": 168,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 2196,
+              "count": 504
+            }
+          ]
+        },
+        "hoop-3": {
+          "triangles": 168,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 2700,
+              "count": 504
+            }
+          ]
+        },
+        "strap-0": {
+          "triangles": 24,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 3204,
+              "count": 72
+            }
+          ]
+        },
+        "strap-1": {
+          "triangles": 24,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 3276,
+              "count": 72
+            }
+          ]
+        },
+        "strap-2": {
+          "triangles": 24,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 3348,
+              "count": 72
+            }
+          ]
+        },
+        "strap-3": {
+          "triangles": 24,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 3420,
+              "count": 72
+            }
+          ]
+        },
+        "strap-4": {
+          "triangles": 24,
+          "colourDraws": 0,
+          "shadowDraws": 0,
+          "ranges": [
+            {
+              "slot": "metal",
+              "first": 3492,
+              "count": 72
+            }
+          ]
+        }
+      },
+      "batches": {
+        "fixed": {
+          "metal": {
+            "colourDraws": 1,
+            "shadowDraws": 1
+          }
+        }
+      }
+    }
+  },
+  "batches": [
+    {
+      "id": "fixed",
+      "parts": [
+        "left",
+        "left-anchor-0",
+        "left-anchor-1",
+        "left-anchor-2",
+        "right",
+        "right-anchor-0",
+        "right-anchor-1",
+        "right-anchor-2",
+        "rung-0",
+        "rung-1",
+        "rung-2",
+        "rung-3",
+        "rung-4",
+        "rung-5",
+        "rung-6",
+        "rung-7",
+        "rung-8",
+        "hoop-0",
+        "hoop-1",
+        "hoop-2",
+        "hoop-3",
+        "strap-0",
+        "strap-1",
+        "strap-2",
+        "strap-3",
+        "strap-4"
+      ]
+    }
+  ],
+  "slots": [
+    {
+      "id": "metal"
+    }
+  ],
+  "sockets": [],
+  "clips": [],
+  "joints": []
+}
