@@ -193,11 +193,11 @@ export class PetWalk{
   const name=literal(d.name),trust={mina:s.people.Mina.trust,name,trust:pet(s).trust}
   if(s.phase==='talk')return ref('pet.hud.study',{name})
   if(s.phase==='accepted')return fixed('pet.hud.start')
+  if(s.release>0||s.phase==='taking'||s.phase==='finishing')return fixed('pet.hud.pass')
   if(s.phase==='pending'){
    const eta=meeting(s.t,this.route.span/d.speed)-s.mina
    return eta>0?ref('pet.hud.wait',{name,seconds:Math.ceil(eta)}):fixed('pet.hud.handoff')
   }
-  if(s.phase==='taking'||s.phase==='finishing')return fixed('pet.hud.pass')
   if(s.phase==='exercise')return pet(s).left?ref('pet.hud.exercise',{...trust,seconds:Math.ceil(pet(s).left)}):ref('pet.hud.home',trust)
   if(s.phase==='hungry')return ref('pet.hud.dinner',{name})
   if(s.fitting)return fixed('pet.hud.fitting')
