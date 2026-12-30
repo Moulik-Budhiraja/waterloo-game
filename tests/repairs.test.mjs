@@ -7,6 +7,8 @@ import {actions} from './activity.mjs'
 import {evacuation,shop,clerk,Repairs,incident} from '../src/repairs.ts'
 import {english,fixed} from '../src/things/localized-text-system/screen.ts'
 import {CityState} from '../src/city-state.ts'
+import {createActivity} from '../src/things/player-activity-state/index.ts'
+import {allowed,registerOwners} from '../src/things/player-activity-state/live.ts'
 
 function room(phase,fitted=false){
   const r=new Room(where(shop),plan,labels,1)
@@ -39,6 +41,70 @@ test('both residents pass through the door and clear the damaged furniture',()=>
     assert.equal(evacuation(i,12).walking,false)
   }
 })
+function clerkOffer(){
+  const state=new CityState(),activity=createActivity(),notices=[]
+  registerOwners(activity)
+  state.data.lester={...incident(),phase:'offer',seconds:89}
+  const [x,z]=evacuation(0,20).pos
+  let body,choices,closed=0
+  const city={state,activity,allows:(...args)=>allowed(activity,...args),p:{x,z:z+1},cam:{yaw:0},life:{},drive:{},
+    crowd:{selected:[{id:clerk,x,z}],encounters:{active:new Map()}},near:()=>true,otherDuty:()=>false,
+    panel:{dataset:{},querySelector:s=>s==='p'?body:null,contains:node=>node===body},open:false,
+    show(title,text,options,page){
+      body={};choices=options;this.open=true;this.panel.dataset.page=page
+      activity.sync('phone',{focus:{owner:'phone',page}})
+    },
+    close(){closed++;this.open=false;activity.sync('phone',{focus:null})},notify:q=>notices.push(q)}
+  const repairs=new Repairs(city,{live:new Map(),phys:{}})
+  assert.equal(repairs.act(),true)
+  function pick(key){
+    const option=choices.find(c=>c.field?.key==='repairs.choice.'+key)
+    assert.ok(option,key);option[1]()
+  }
+  return {repairs,city,pick,notices,closed:()=>closed}
+}
+
+for(const stage of ['initial','confirmation'])test(`Lester expires the open ${stage} offer at 90 seconds`,()=>{
+  const {repairs,city,pick,notices,closed}=clerkOffer()
+  if(stage==='confirmation')pick('offer-to-work')
+  repairs.tick(.75)
+  assert.equal(repairs.job.phase,'offer')
+  assert.ok(city.open&&city.activity.read().focus)
+  repairs.tick(.25)
+  assert.equal(repairs.job.phase,'contractor')
+  assert.equal(city.open,false)
+  assert.ok(!city.activity.read().focus)
+  repairs.tick(1)
+  assert.equal(closed(),1)
+  assert.deepEqual(notices,[fixed('repairs.status.booked')])
+})
+
+for(const away of ['closed','unrelated','replacement'])test(`Lester expiry leaves a ${away} panel alone`,()=>{
+  const {repairs,city,pick,closed}=clerkOffer()
+  pick('offer-to-work')
+  if(away==='closed')city.close()
+  else city.show(null,null,[],away==='replacement'?city.panel.dataset.page:'phone-home')
+  const focus=city.activity.read().focus,count=closed()
+  repairs.tick(1)
+  assert.equal(repairs.job.phase,'contractor')
+  assert.equal(closed(),count)
+  assert.equal(city.open,away!=='closed')
+  assert.deepEqual(city.activity.read().focus,focus)
+})
+
+test('accepting the Lester kit before expiry keeps the helper dialogue available',()=>{
+  const {repairs,city,pick,closed}=clerkOffer()
+  pick('offer-to-work');pick('accept-kit')
+  assert.equal(repairs.job.phase,'helper')
+  assert.equal(repairs.act(),true)
+  repairs.tick(91)
+  assert.ok(city.open)
+  assert.equal(closed(),1)
+  assert.equal(repairs.job.phase,'helper')
+  pick('return-kit')
+  assert.equal(repairs.job.phase,'contractor')
+})
+
 test('a saved job pays at most once, including contractor fallback',()=>{
   for(const helper of [true,false]){
     let save

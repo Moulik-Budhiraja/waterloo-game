@@ -13,6 +13,7 @@ export const shop=2100280112,clerk=312941944880
 export type Phase='fire'|'secured'|'offer'|'helper'|'contractor'|'inspection'|'open'
 export type Incident={phase:Phase,seconds:number,step:number,budget:number,kit:'shop'|'helper'|'contractor'|'installed',paid:boolean}
 export function incident():Incident{return {phase:'fire',seconds:0,step:0,budget:30,kit:'shop',paid:false}}
+const offerPage='lester-repair-offer'
 const door:Pt=[499.9443,-637.9174],angle=-2.6480065124
 const at=(u:number,v:number)=>local(...door,angle,u-1.92159,v-4.907)
 const exit:Pt[]=[[2.55,-.31],[1.92159,3.5],[1.92159,7.5]]
@@ -28,6 +29,7 @@ export function evacuation(i:number,seconds:number){
   return {pos:at(...path[path.length-1]),a:angle-1.3,walking:false}
 }
 export class Repairs {
+  private offerBody?:HTMLElement
   gate=new Bounds()
   city:Connections
   rooms:Interiors
@@ -104,7 +106,11 @@ export class Repairs {
       this.transition('secured',fixed('repairs.status.out'))
     else if(j.phase==='secured'&&j.seconds>=6)
       this.transition('offer',fixed('repairs.status.clerk'))
-    else if(j.phase==='offer'&&j.seconds>=90)this.assign(false)
+    else if(j.phase==='offer'&&j.seconds>=90){
+      const c=this.city
+      if(this.offerBody&&c.open&&c.panel.dataset.page===offerPage&&c.panel.contains(this.offerBody))c.close()
+      this.assign(false)
+    }
     else if(j.phase==='contractor'&&j.seconds>=12&&!this.inside)this.finish()
     else if(j.phase==='inspection'&&j.seconds>=5&&!this.inside&&this.distance(door)>.85)
       this.transition('open',fixed('repairs.status.open'))
@@ -174,13 +180,13 @@ export class Repairs {
       c.state.save()
       const leave=()=>c.close()
       if(j.phase==='helper')c.show(words('repairs.page.clerk'),words('repairs.dialogue.your-kit-is-reserved-finish-the-table-insid'),[option(words('repairs.choice.return-kit'),()=>{leave();if(this.talk()&&j.phase==='helper')this.assign(false)}),option(words('repairs.choice.leave'),leave)])
-      else c.show(words('repairs.page.clerk'),words('repairs.dialogue.the-crew-replaced-the-screen-and-wall-i-sti'),[
+      else this.showOffer(words('repairs.dialogue.the-crew-replaced-the-screen-and-wall-i-sti'),[
         option(words('repairs.choice.offer-to-work'),()=>{
           if(!this.talk()||j.phase!=='offer')return leave()
           if(!this.available()||c.state.remember(clerk).trust<0){
             leave();c.notify(words('repairs.notice.i-need-a-trusted-helper-with-free-hands-and'));return
           }
-          c.show(words('repairs.page.clerk'),words('repairs.dialogue.one-hour-30-take-our-kit-inside-and-face-th'),[
+          this.showOffer(words('repairs.dialogue.one-hour-30-take-our-kit-inside-and-face-th'),[
             option(words('repairs.choice.accept-kit'),()=>{leave();if(this.talk()&&this.available()&&j.phase==='offer')this.assign(true)}),
             option(words('repairs.choice.decline'),()=>{leave();if(this.talk()&&j.phase==='offer')this.assign(false)})])
         }),option(words('repairs.choice.leave'),leave)])
@@ -201,9 +207,15 @@ export class Repairs {
     }else c.notify(label)
     return true
   }
+  private showOffer(text:ReturnType<typeof words>,choices:Parameters<Connections['show']>[2]){
+    const c=this.city
+    c.show(words('repairs.page.clerk'),text,choices,offerPage)
+    this.offerBody=c.panel.querySelector('p')??undefined
+  }
   assign(helper:boolean){
     const j=this.job!
     if(j.phase!=='offer'&&(helper||j.phase!=='helper'||j.step===3))return
+    this.offerBody=undefined
     j.kit=helper?'helper':'contractor'
     this.transition(j.kit,helper?fixed('repairs.status.reserved'):fixed('repairs.status.booked'))
   }
