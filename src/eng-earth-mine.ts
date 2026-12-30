@@ -164,8 +164,10 @@ function displays(r:Room){
 
 function mineEcho(r:Room){
   const [x,z]=r.world(-71.161,108.669)
-  let age=0,light:Mesh|undefined
-  r.activity.interact(x,r.y,z,words('eng-earth-mine.action.hear-the-mine'),note=>{
+  let age=0,light:Mesh|undefined,lastElapsed:number|undefined
+  const available=()=>age===0
+  const speaker=r.activity.interact(x,r.y,z,words('eng-earth-mine.action.hear-the-mine'),note=>{
+    if(!available())return
     if(!light){
       const b=new Batch(),material=new MeshBasicMaterial({vertexColors:true})
       b.tube([-71.171,1.995,107.926],[-71.171,1.995,107.94],.069,.069,0xffc84d,12)
@@ -184,9 +186,14 @@ function mineEcho(r:Room){
       note(418,.013,.421,t+.287)
     }
   },1.483,'push',r.yaw+pi)
-  r.activity.animate(dt=>{
+  speaker.available=available
+  r.activity.animate((dt,p)=>{
+    // Room ticks pause while away. Count elapsed gameplay once, including that gap.
+    const elapsed=p?.elapsed
+    const step=elapsed!==undefined&&lastElapsed!==undefined?Math.max(dt,elapsed-lastElapsed):dt
+    lastElapsed=elapsed
     if(!light||!age)return
-    age+=dt
+    age+=step
     if(age>3.751){age=0;light.visible=false}
   })
 }
