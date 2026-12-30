@@ -50,12 +50,18 @@ export default {
     if(!link||link.homes.town.people!==ctx.city.workers)throw Error('Missing resident town')
     const {homes}=link,clock=ctx.get<GameClock>('game-clock'),store=ctx.get<SaveState>('save-state')
     const now=()=>Math.floor(clock.now().instant/60000)
-    let status=store.snapshot(id,'status').status
-    const service=createResidents(now(),homes.town,ctx.saved as ReturnType<Residents['save']>,()=>{
+    // Calendar corrections can change attendance during setup. Like the
+    // calendar itself, wait for the first live tick before saving those changes.
+    let started=false,pending=false
+    function checkpoint(){
+      if(ctx.signal.aborted)return
+      if(!started){pending=true;return}
+      pending=false
       ctx.checkpoint()
-      status=store.snapshot(id,'status').status
+      const {status}=store.snapshot(id,'status')
       if(status!=='durable')console.warn(id,status)
-    },homes.s)
+    }
+    const service=createResidents(now(),homes.town,ctx.saved as ReturnType<Residents['save']>,checkpoint,homes.s)
     const session=sessions.get(ctx.plan)
     if(session)service.loadIdentity=async id=>{
       if(!service.get(id)){
@@ -94,12 +100,15 @@ export default {
       if(service.get(person)?.death===undefined)ctx.onCleanup(service.bind(person,'lester/'+person,body))
     }
     ctx.onCleanup(clock.subscribe(id,e=>service.advanceTo(Math.floor(('reached' in e?e.reached:e.instant)/60000))))
-    ctx.onCleanup(store.watch(id,e=>{status=e.status},'status'))
     if(link.qa){
       const qa=probe(bodies.observe,service,store,homes)
       probes.set(ctx.city,qa)
       ctx.onCleanup(()=>{qa.off();probes.delete(ctx.city)})
     }
-    return {service,save:service.save,update(){service.advanceTo(now())},teardown:service.stop}
+    return {service,save:service.save,teardown:service.stop,update(){
+      started=true
+      service.advanceTo(now())
+      if(pending)checkpoint()
+    }}
   }
 } satisfies Thing
