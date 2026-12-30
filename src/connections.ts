@@ -528,8 +528,10 @@ export class Connections {
     const d=this.state.data,choices=[choice(label('phone.home.back'),()=>this.phone())]
     const lines=historyLines(d,5)
     if(d.owed)lines.unshift(ref('wallet.history.due',{amount:cents(d.owed)}))
-    if(d.owed&&d.cash)choices.unshift(choice(ref('wallet.history.repay',{amount:cents(Math.min(d.owed,d.cash))}),()=>{
-      this.state.repay();this.wallet()
+    const payable=()=>cents(Math.min(d.owed,d.cash)),amount=payable()
+    if(amount>0)choices.unshift(choice(ref('wallet.history.repay',{amount}),()=>{
+      if(payable()===amount)this.state.repay()
+      this.wallet()
     }))
     this.show(ref('wallet-and-id-cards.account.total',{amount:cents(d.cash)}),lines,choices,'Wallet')
   }

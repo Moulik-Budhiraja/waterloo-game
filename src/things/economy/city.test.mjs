@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {registerHooks} from 'node:module'
+import {ref} from '../localized-text-system/index.ts'
 import {CityState,prices,key} from '../../city-state.ts'
 import {connect,account,accepts} from './thing.ts'
 import {recover} from './city.ts'
@@ -196,6 +198,37 @@ for(const fine of [10,50])test(`first restitution checkpoint restores reports fo
   assert.equal(next.data.owed,Math.max(0,fine-45))
   assert.equal(next.data.reports,fine>45?1:0)
   if(fine===10)assert.ok(next.access('cab',true,[]))
+})
+
+test('Wallet refreshes a changed repayment amount before accepting a second click',async()=>{
+  const hooks=registerHooks({load(url,context,nextLoad){
+    if(!url.endsWith('.css'))return nextLoad(url,context)
+    return {format:'module',shortCircuit:true,source:''}
+  }})
+  const {Connections}=await import('../../connections.ts').finally(()=>hooks.deregister())
+  for(const increase of [true,false]){
+    const {city,db,stop}=world()
+    city.incident('Shoplifting',22,[1])
+    let menu
+    const phone=Object.assign(Object.create(Connections.prototype),{
+      state:city,show(_title,_lines,choices){menu=choices}
+    })
+    const repay=()=>menu.find(c=>c.field?.key==='wallet.history.repay')
+    phone.wallet()
+    const original=repay()
+    assert.deepEqual(original.field,ref('wallet.history.repay',{amount:2200}))
+    if(increase)city.incident('Assault',25,[2])
+    else assert.ok(city.record('Purchase',-30))
+    const before=new Map(db),cash=increase?45:15,owed=increase?47:22
+    original[1]()
+    assert.deepEqual(db,before)
+    assert.deepEqual([city.data.cash,city.data.owed],[cash,owed])
+    assert.deepEqual(repay().field,ref('wallet.history.repay',{amount:cash*100}))
+    repay()[1]()
+    assert.deepEqual([city.data.cash,city.data.owed],[0,owed-cash])
+    assert.equal(repay(),undefined)
+    stop()
+  }
 })
 
 test('refused full restitution preserves reports and permits a paid retry',()=>{
