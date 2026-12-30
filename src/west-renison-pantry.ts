@@ -124,9 +124,12 @@ function microwave(r:Room,x:number,z:number,a:number){
   button.position.set(qx,1.271,qz);button.rotation.y=a;button.visible=false
   r.group.add(lamp,bowl,button)
   r.cleanup.push(()=>{lamp.material.dispose();button.material.dispose()})
-  let time=-1
+  const done=4.397+2*.226+.193 // End of the third completion beep.
+  let time=-1,lastElapsed:number|undefined
+  const available=()=>time<0
   const [px,pz]=r.world(...local(x,z,a,.244-.28,.305+.49))
   function start(note:PlayNote,age:number){
+    if(!available())return false
     time=age
     lamp.visible=button.visible=age===.25
     note(1272,.046,.116,.257-age)
@@ -135,21 +138,25 @@ function microwave(r:Room,x:number,z:number,a:number){
   }
   const point=r.activity.interact(px,r.y,pz,words('west-renison-pantry.action.start-the-microwave'),
     note=>start(note,0),1.48,'push',r.yaw+a+pi)
+  point.available=available
   const [cx,cz]=r.world(...local(x,z,a,.244,.295))
   const center=new T.Vector3(cx,r.y+1.271,cz)
   const terminal=r.barriers.grid.at(cx,cz)?.find(w=>w.partition?.w===9.489&&w.partition.d===1.173&&
     Math.hypot(w.a[0]-w.b[0],w.a[1]-w.b[1])>9&&Math.abs((cx-w.a[0])*Math.sin(r.yaw+a)+(cz-w.a[1])*Math.cos(r.yaw+a))<.1)
   parts.set(point,{room:r,point,center,terminal,yaw:r.yaw+a,width:.112,height:.051,revision:1,
     reset:()=>{time=-1;lamp.visible=button.visible=false;bowl.rotation.y=0},
-    guard:()=>parts.has(point),effect:note=>start(note,.25)})
+    guard:()=>parts.has(point)&&available(),effect:note=>start(note,.25)})
   r.cleanup.push(()=>parts.delete(point))
-  r.activity.animate(dt=>{
-    if(time<0)return
-    time+=dt
+  r.activity.animate((dt,p)=>{
+    // Elapsed gameplay includes the current tick and any time outside the room.
+    const elapsed=p?.elapsed,previous=lastElapsed
+    lastElapsed=elapsed
+    if(available())return
+    time+=elapsed!==undefined&&previous!==undefined?Math.max(dt,elapsed-previous):dt
     lamp.visible=time>=.25&&time<4.367-1e-9
     button.visible=lamp.visible
     bowl.rotation.y+=dt*1.647*smooth(.25,.439,time)*(1-smooth(4.113,4.346,time))
-    if(time>=4.397)time=-1
+    if(time>=done-1e-9)time=-1
   })
 }
 function pantry(r:Room){
