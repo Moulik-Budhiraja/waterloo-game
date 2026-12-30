@@ -567,7 +567,9 @@ export class Architecture {
   make(l:Layout,near:boolean):Model{
     const job=near&&this.staging?.l===l?this.staging:undefined
     if(job)this.staging=undefined
-    return buildNow(job?.steps??this.model(l,near))
+    // Offline geometry surveys also call make with just the plan and
+    // finishes. They do not own a live Architecture or a streaming queue.
+    return buildNow(job?.steps??Architecture.prototype.model.call(this,l,near))
   }
   private *model(l:Layout,near:boolean):Generator<void,Model>{
     const group=new T.Group(),panels:Panel[]=[]
