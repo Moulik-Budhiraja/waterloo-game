@@ -5,6 +5,7 @@ import {CityState} from '../src/city-state.ts'
 import {bindCity} from '../src/things/inventory-and-ownership/city.ts'
 import {createInventory,itemId,key} from '../src/things/inventory-and-ownership/index.ts'
 import {english} from '../src/things/localized-text-system/screen.ts'
+import {resolve} from '../src/things/localized-text-system/index.ts'
 import {createActivity} from '../src/things/player-activity-state/index.ts'
 import {registerOwners} from '../src/things/player-activity-state/live.ts'
 
@@ -37,7 +38,7 @@ function setup(member=false){
   return {city,events,offer(){city.phone();return menu.find(([name])=>name==='Sedan')?.[1]}}
 }
 
-for(const [prior,status,fee] of [[undefined,'$12 access',12],[true,'Member',0],[false,'Stolen',0]]){
+for(const [prior,status,fee,fr] of [[undefined,'$12 access',12,'Accès à 12\u00a0$'],[true,'Member',0,'Membre'],[false,'Stolen',0,'Véhicule volé']]){
   test(`Local listings shows ${status} for a sedan costing $${fee} to enter`,()=>{
     const state=new CityState({getItem:()=>null,setItem(){}})
     bindCity(state,createInventory(),()=>720,n=>'resident/'+n)
@@ -48,10 +49,13 @@ for(const [prior,status,fee] of [[undefined,'$12 access',12],[true,'Member',0],[
     const city=Object.assign(Object.create(Connections.prototype),{
       state,p:{x:0,z:0},cam:{yaw:0},motors:{map:{around:()=>[car]}},
       crowd:{phys:{plan:{layouts:[]}}},remote:()=>true,
-      show(_title,lines){listing=english(lines[1])}
+      show(_title,lines){listing=lines[1]}
     })
     city.listings()
-    assert.equal(listing,`Sedan · ${city.bearing(car)} · ${status}`)
+    assert.equal(english(listing),`Sedan · ${city.bearing(car)} · ${status}`)
+    const french=resolve(listing,'fr-CA')
+    assert.equal(french.fallback,undefined)
+    assert.equal(french.text,`Sedan · ↑ 4 m · ${fr}`)
     assert.ok(state.access(key,true,[]))
     assert.equal(before-state.data.cash,fee)
   })

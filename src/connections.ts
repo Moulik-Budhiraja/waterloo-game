@@ -581,7 +581,8 @@ export class Connections {
         fixed('connections.line.food-counters-university-shops-plaza'),
       !vehicle?fixed('connections.line.no-parked-cars-nearby'):
         d.taken.includes(car.parking!.key)?ref('connections.line.stolen-car',vehicle):
-        ref('connections.line.value-direction-value2',{...vehicle,value2:verbatim(d.keys.includes(car.parking!.key)?'Member':'$12 access')}),
+        d.keys.includes(car.parking!.key)?ref('connections.line.member-car',vehicle):
+        ref('connections.line.car-access',{...vehicle,amount:1200}),
       ref('connections.line.courier-work-count-orders-completed',{count:d.jobs})
     ],[choice(label('phone.home.jobs'),()=>this.jobs()),choice(label('phone.home.back'),()=>this.phone()),choice(label('connections.choice.used-laptops'),()=>this.devices.search(true)),choice(label('connections.choice.used-phones'),()=>this.devices.search(false)),choice(label('connections.choice.search-by-location'),()=>this.devices.nearby()),...this.classifieds?[choice(ref('city.dialog.original',{value:verbatim('Classifieds')}),this.classifieds.open)]:[]])
   }
