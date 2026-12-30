@@ -9,6 +9,7 @@ import {advance,condition,consume,create,decode,definition,edible,encode,loadOf,
 const source='city-property',player='player',shop='food-counter'
 const packed={parent:itemId(source,'pack'),slot:'main'}
 const right=(actor:string)=>({actor,slot:'right'})
+const residue=(actor:string)=>({anchor:key('food-residue',actor),offsite:true as const})
 export const interval=(n:number)=>3+n%7*.625
 export type Verb='issue'|'open'|'cook'|'pass'|'place'|'portion'|'discard'|'spill'|'retire'|'expose'|'season'|'impact'
 export type Command={producer:string,serial:number,actor:string,verb:Verb,id:string,revision:number,
@@ -188,7 +189,20 @@ export class Journal {
   if(!id)return false
   const u=this.readUnit(id),v=inventory.get(id)
   if(!u||!v?.grip||v.holder!==player||!edible(u)||u.recipient!==undefined)return false
-  return this.write([this.update({...u,recipient:n},v),{kind:'give',id,recipient,place:right(recipient)}],player,()=>{
+  const changes:Change[]=[]
+  // Older saves left the recipient's finished container in the delivery hand.
+  // Move only that residue, in the same settlement as the new handoff.
+  if(recipient!==player)for(const held of inventory.held(recipient)){
+   if(held.owner!==recipient||!('actor' in held.place)||held.place.slot!=='right')continue
+   const empty=this.units.get(held.id)
+   if(!empty||empty.left)continue
+   const meal=empty.outcome==='shell'&&empty.from?this.units.get(empty.from):undefined
+   if(empty.outcome==='dirty'&&empty.recipient===n||
+      meal?.outcome==='consumed'&&meal.recipient===n&&meal.successor===held.id)
+    changes.push({kind:'move',id:held.id,place:residue(recipient)})
+  }
+  changes.push(this.update({...u,recipient:n},v),{kind:'give',id,recipient,place:right(recipient)})
+  return this.write(changes,player,()=>{
    delete book.food
    if(commit())return true
    book.food=id;return false
@@ -198,7 +212,8 @@ export class Journal {
   const r=recipe(u.key),loss=loadOf(u).remaining
   const empty:Food={...u,left:0,opened:true,...(loss?{loss}:{}),...(landing?{landing}:{})}
   delete empty.flight
-  const place=landing??(v.holder===player&&v.grip&&this.env.binding.storage()?packed:v.place)
+  const finishedGift=reason==='consumed'&&u.recipient!==undefined&&v.grip&&v.holder!==player&&v.holder===v.owner
+  const place=landing??(finishedGift?residue(v.owner):v.holder===player&&v.grip&&this.env.binding.storage()?packed:v.place)
   if(r.form==='plate'||r.form==='pint')
    return [{...this.update({...empty,outcome:'dirty'},v,extra),place}]
   const id=itemId(source,key('residue',u.id),1)

@@ -142,6 +142,40 @@ test('5. remaining mixed box, sauce ceiling, gift pause and restart share one cl
  assert.equal(b.inventory.get(b.j.readUnit(id).successor).owner,'resident/7')
  assert.equal(b.book.receipts.filter(t=>t.sale).length,1)
 })
+for(const legacy of [false,true])test(`a finished partial gift leaves room for a courier retry after reload${legacy?' with a legacy held shell':''}`,()=>{
+ const a=start(),recipient='resident/7',id=a.order('half')
+ const deliver=b=>b.j.give(7,recipient,()=>{delete b.data.item;return b.city.save()})
+ assert(a.bite());assert(a.bite());assert(deliver(a))
+ const order=a.order('half')
+ assert(order)
+ let attempts=0
+ const refuse=()=>{attempts++;return false}
+ assert.equal(a.j.give(7,recipient,refuse),false)
+ assert.equal(attempts,0,'an active meal still occupies the hand')
+ a.j.eat(id,3,true);a.j.eat(id,3,true)
+ const shell=a.j.readUnit(id).successor
+ assert.equal(a.inventory.get(shell).owner,recipient)
+ assert.equal(a.inventory.get(shell).grip,0)
+ if(legacy){
+  // Recreate the old placement through a replayable city receipt.
+  assert(a.binding.settle('city-property',[{kind:'move',id:shell,place:{actor:recipient,slot:'right'}}],recipient,undefined,()=>a.city.save()))
+ }
+ const b=start(a.save()),before=b.save()
+ assert.equal(b.inventory.get(shell).grip,legacy?1:0)
+ assert.equal(b.j.give(7,recipient,refuse),false)
+ assert.equal(attempts,1)
+ assert.deepEqual(b.save(),before,'refused payout preserves both the order and the prior container placement')
+ assert(deliver(b))
+ const c=start(b.save())
+ assert.equal(c.inventory.get(order).holder,recipient)
+ assert.equal(c.inventory.get(order).grip,1)
+ assert.equal(c.j.readUnit(order).left,4)
+ assert.equal(c.inventory.get(shell).owner,recipient)
+ assert.equal(c.inventory.get(shell).grip,0)
+ assert.equal(c.j.readUnit(id).successor,shell)
+ assert.equal(c.j.dose(id,4).actor,recipient)
+ assert.equal(c.book.receipts.filter(t=>t.sale).length,2)
+})
 test('5. consent, level, clearance, range and strict wrist gap rechecked at contact',()=>{
  const a=start(),id=a.issue('takeout-3')
  for(let n=0;n<2;n++)assert(a.send(a.q('portion',id),{elapsed:1.49}).ok)
