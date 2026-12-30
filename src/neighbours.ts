@@ -12,6 +12,19 @@ import type {Life} from './life.ts'
 import type {Traffic} from './traffic.ts'
 import {balances,action,carry,clock,distance,held,path,recover,start,working,type Local,type Point,type Save,type Town} from './household.ts'
 
+export function noraGreeting(s:Save,before:number,available:()=>boolean,city:Connections){
+  const thanks=action(s,'thanks',before)
+  const revision=thanks?s.revision:before
+  const eligible=()=>available()&&revision===s.revision
+  function valid(){
+    if(eligible())return true
+    city.close()
+    city.notify(words('neighbours.notice.the-situation-has-changed-talk-to-nora-agai'))
+    return false
+  }
+  return {thanks,revision,eligible,valid}
+}
+
 const key='waterloo.households.v1'
 const nora=path[0],porch=path[6]
 const waypoints=['start','sidewalk','bend','north','driveway','walk','landing'] as const
@@ -58,14 +71,10 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
   const free=()=> (city.activity?.read().action?.owner==='household'||city.allows('use','household'))&&!city.out&&!city.drive.car&&city.crowd.encounters.carrying===undefined&&!life.product&&!life.seat&&!life.reading&&!life.motion&&!phys.riding&&!phys.passage&&p.grounded
   const byNora=()=>actors[2].group.visible&&near(actors[2].group.position,1.65)
   function greet(){
-    const revision=s.revision
-    const eligible=()=>!preview&&free()&&byNora()&&revision===s.revision
-    function valid(){
-      if(eligible())return true
-      city.close()
-      city.notify(words('neighbours.notice.the-situation-has-changed-talk-to-nora-agai'))
-      return false
-    }
+    const before=s.revision
+    guard.resident?.('hello')
+    const {thanks,revision,eligible,valid}=noraGreeting(s,before,()=>!preview&&free()&&byNora(),city)
+    if(thanks)save()
     let decide:ReturnType<NonNullable<Connections['numbers']>['offer']>
     function answer(yes:boolean){
       if(!valid())return
@@ -101,9 +110,6 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
         city.voice?.turn(actors[2],speech,eligible)
       }
     }
-    guard.resident?.('hello')
-    const thanks=action(s,'thanks',revision)
-    if(thanks)save()
     const felt=thanks?undefined:city.feelings?.greet('p0003')
     const choices:import('./things/localized-text-system/city.ts').Choice[]=thanks?[option(words('neighbours.choice.goodbye'),()=>city.close()) ]:
       [choice(fixed('neighbours.button.how-s-it-going'),ask),option(words('neighbours.choice.goodbye'),()=>city.close())]
