@@ -1,3 +1,4 @@
+import {wetFlight} from './things/wet-reflections-at-night/stage.ts'
 import {classifiedsQA} from './things/classifieds-and-marketplace/registry.ts'
 import {labs as timetableLabs} from './things/grt-network-and-timetables/thing.ts'
 import {labs as grtLabs} from './things/grt-bus-fleet/thing.ts'
@@ -1372,6 +1373,7 @@ async function start(){
               const sample=atmosphere.lighting?.flight()
               if(sample){
                 drawNight(city,view.scene,sample.twilight,()=>drawFlight(view,sample,()=>{
+                  wetFlight(gfx,view.scene)
                   ambientView(city,view.scene,lens,camera,()=>{
                     if(draw)draw(view,sun,dome,lens,renderer,camera,output)
                     else lens.draw(renderer,view.scene,camera,output)

@@ -8,7 +8,7 @@ import {requireLight,world,type Source} from './photometry.ts'
 // lists of sample offsets and static barriers share the same nearest sampler.
 // Grow by whole 8192-sample pages, never by dropping entries from a full bin.
 export const page=8192,width=256,glowStride=12
-type Sample={s:Source,p:Source['position'],start:number,count:number}
+type Sample={sample:number,dark:boolean,eligible:boolean,s:Source,p:Source['position'],start:number,count:number}
 export type Field=ReturnType<typeof pack>
 
 // Index slab edges by south coordinate and apertures by distance along
@@ -73,12 +73,12 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
   cache?.begin()
   for(const s of sources){
     if(s.world!==world)continue
-    const r=reach(s)
+    const eligible=lamp(s,physics?.plan?.terrain),r=reach(s,eligible)
     if(s.gate==='owner'&&s.effectiveCandela>0){
       switched=true
       if(s.halo)switchedGlow=true
     }
-    for(const p of s.samples){
+    for(const [sample,p] of s.samples.entries()){
       left=Math.min(left,p.x-r);right=Math.max(right,p.x+r)
       front=Math.min(front,p.z-r);back=Math.max(back,p.z+r)
       const start=references.length
@@ -118,7 +118,7 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
           for(const w of near)link(optics?.wall(w)??w)
         }
       }
-      samples.push({s,p,start,count:references.length-start})
+      samples.push({sample,dark:s.visibility==='positive-u'&&s.kind==='rectangle'&&sample<2,eligible,s,p,start,count:references.length-start})
     }
     ids.push(s.owner+'/'+s.id)
     if(s.halo&&s.enabled&&s.candela*s.dimmer>0){
@@ -137,11 +137,14 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
     front=Math.min(front,w.a[1]-w.r,w.b[1]-w.r);back=Math.max(back,w.a[1]+w.r,w.b[1]+w.r)
   }
   if(!samples.length&&!moving?.length)left=right=front=back=0
-  const cell=Math.max(10,Math.ceil(Math.max(right-left,back-front)/256))
+  // Bound repeated bin references on dense rectangular arrays. The exact
+  // shader range test still uses each original physical sample.
+  const span=Math.max(right-left,back-front)
+  const cell=Math.max(10,Math.ceil(span/256),samples.length>span*span/4?24:0)
   const nx=1+Math.floor((right-left)/cell),nz=1+Math.floor((back-front)/cell)
   const bins=new Map<number,number[]>()
-  for(const [i,{s,p}] of samples.entries()){
-    const r=reach(s)
+  for(const [i,{s,p,eligible}] of samples.entries()){
+    const r=reach(s,eligible)
     for(let z=Math.floor((p.z-r-front)/cell);z<=Math.floor((p.z+r-front)/cell);z++)
       for(let x=Math.floor((p.x-r-left)/cell);x<=Math.floor((p.x+r-left)/cell);x++){
         const key=z*nx+x
@@ -177,12 +180,12 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
   const height=Math.ceil((refs+Math.ceil(references.length/4))/width)
   requireLight(height<=16384)
   const data=new Float32Array(width*height*4)
-  for(const [i,{s,p,start,count}] of samples.entries()){
+  for(const [i,{s,p,start,count,eligible,dark,sample}] of samples.entries()){
     const axis=s.axis,gate=s.gate==='automatic'?1:-1
     data.set([p.x,p.y,p.z,s.rangeM*s.rangeM,
-      ...s.tint,gate*s.effectiveCandela/(20*s.samples.length),
-      axis?.x??0,axis?.y??0,axis?.z??0,s.inner??0,
-      s.kind==='spot'?s.outer!:s.kind==='rectangle'?-1:0,(lamp(s)?-1:1)*(refs*4+start),count,
+      ...s.tint,dark?0:gate*s.effectiveCandela/(20*s.samples.length),
+      axis?.x??0,axis?.y??0,axis?.z??0,s.kind==='rectangle'?sample:s.inner??0,
+      s.kind==='spot'?s.outer!:s.kind==='rectangle'?-1:0,(eligible?-1:1)*(refs*4+start),count,
       gate*(faceClass(s.face)*2+(s.enabled?s.dimmer:0))],16*i)
   }
   let next=lists
