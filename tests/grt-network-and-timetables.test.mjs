@@ -283,6 +283,57 @@ test('Route 13 shows the fast travel hint only aboard the matching departed sche
   })
 })
 
+for(const obstruction of ['none','player','other'])test(`waiting at Bay 3 gets the next scheduled Route 13 only on a clear stand (${obstruction})`,async()=>{
+  const {local}=await import('../src/geo.ts')
+  const {route13:bus}=await import('../src/terminal-plan.ts')
+  await atRoute13(({stand,clock,shift,player,trip,next,rider})=>{
+    const reader={...player}
+    const [x,z]=local(bus.x,bus.z,bus.angle,4.4,2.4)
+    const curb={x,y:bus.y+.16,z}
+    Object.assign(player,curb)
+    shift.people=[player]
+    shift.resident.stage=4
+    shift.platform(player)
+    assert.equal(shift.aboard,0)
+    const until=instant=>{
+      for(let ms=instant-clock.now().instant;ms>0;ms-=1000)clock.step(Math.min(1,ms/1000))
+      assert.equal(clock.now().instant,instant)
+    }
+    until(next.departure-46000)
+    const old=stand.save()
+    assert.equal(old.phase,'departed')
+    assert.equal(old.speed,0)
+    assert.ok(old.distance>=23)
+    assert.deepEqual(old.aboard,[])
+    assert.deepEqual(old.receipts,[])
+    assert.equal(shift.network.id,Number(trip.trip))
+    assert.equal(shift.boarding(),undefined)
+    if(obstruction==='player')Object.assign(player,reader)
+    if(obstruction==='other')shift.people.push(reader)
+    until(next.departure-40000)
+    if(obstruction!=='none'){
+      assert.equal(shift.network.id,Number(trip.trip))
+      assert.equal(stand.save().distance,old.distance)
+      assert.equal(shift.network.admit,false)
+      Object.assign(player,curb)
+      shift.people=[player]
+      clock.step(1);clock.step(1)
+    }
+    assert.equal(stand.save().calls[0].run,next.run)
+    assert.equal(shift.network.distance,0)
+    assert.equal(shift.network.admit,true)
+    assert.equal(shift.boarding().id,Number(next.trip))
+    Object.assign(player,reader)
+    shift.platform(player)
+    assert.equal(shift.aboard,Number(next.trip))
+    assert.ok(shift.act(player))
+    assert.equal(shift.resident.ticket,Number(next.trip))
+    clock.step(1)
+    assert.deepEqual(stand.save().aboard,[rider])
+    assert.equal(stand.save().receipts.length,1)
+  })
+})
+
 test('leaving a departed Route 13 by map travel frees the next UW departure without losing the receipt',async()=>{
   await aboardRoute13(({stand,clock,shift,player,rider,trip,next})=>{
     clock.step(45)

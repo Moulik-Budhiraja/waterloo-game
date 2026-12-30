@@ -9,10 +9,18 @@ import {advance,forecast,stage,queue,withdraw,type Block,type Rider} from './blo
 
 type Call=Block['calls'][number]
 const owner='grt-network-and-timetables'
-const origin=coach.u
-export function clearance(distance:number,people:{x:number,y:number,z:number,half?:number}[]){
+// The coach's world position moves with the pullout; the boarding bay does not.
+const bay={x:coach.x,y:coach.y,z:coach.z,angle:coach.angle}
+const pullout=coach.u-layovers.find(t=>t.stop===1260)!.u-coach.w*2-2
+type Person={x:number,y:number,z:number,half?:number}
+function atBay(p:Person){
+  if(Math.abs(p.y-bay.y)>3.5)return false
+  const [u,v]=local(0,0,-bay.angle,p.x-bay.x,p.z-bay.z),radius=p.half??.42
+  return Math.abs(v)<1.75+radius&&u> -coach.w-radius&&u<coach.w+1.5+radius
+}
+export function clearance(distance:number,people:Person[]){
   // Last verified straight before the occupied 201. Include rack and mirrors.
-  let end=origin-layovers.find(t=>t.stop===1260)!.u-coach.w*2-2
+  let end=pullout
   for(const p of people){
     if(Math.abs(p.y-coach.y)>3.5)continue
     const [u,v]=local(0,0,-coach.angle,p.x-coach.x,p.z-coach.z)
@@ -40,7 +48,7 @@ export function terminal(ctx:Context,clock:GameClock,get:()=>GRT|undefined,manua
     shift.capacity=b.capacity
     shift.passengers.set(id,new Set(b.aboard))
   }
-  function prepare(at:number){
+  function prepare(at:number,openingOnly=false){
     const service=get()
     if(!service)return
     const date=clock.at(at).date
@@ -53,6 +61,11 @@ export function terminal(ctx:Context,clock:GameClock,get:()=>GRT|undefined,manua
     }
     const c=starts.find(c=>c.departure>=at)
     if(!c)return
+    if(openingOnly){
+      // Match the scheduled opening and admission cutoff in block.advance.
+      if(at<c.departure-45000||at>=c.departure-1000)return
+      if(!shift||atBay(ctx.player)||shift.people.some(atBay)||ctx.people?.selected.some(atBay))return
+    }
     const prev=[...gaps].reverse().find(a=>a.block&&a.block===c.block&&a.arrival<=at)
     const b=stage(service.trip(c.trip,date),coach.code,at,prev,0,shift?.capacity)
     advance(b,at)
@@ -108,7 +121,15 @@ export function terminal(ctx:Context,clock:GameClock,get:()=>GRT|undefined,manua
       snapshot:()=>({block:active}),nextBoundary:()=>null,reduce(){},
       advance(from,to,d){
         const b=d.block
-        if(!b||b.departed!==null&&to-b.departed>120000&&!b.aboard.length&&playerAway())d.block=prepare(from)
+        if(!b)d.block=prepare(from)
+        else if(b.departed!==null&&to-b.departed>120000&&!b.aboard.length&&!shift.aboard){
+          if(playerAway())d.block=prepare(from)
+          else if(b.phase==='departed'&&b.distance>=pullout&&!b.speed&&!b.blocked&&b.merge&&
+            (accessDecks.get(coach)?.read().ready??true)){
+            // Keep the old assignment until another pickup can actually open.
+            d.block=prepare(to,true)??b
+          }
+        }
         if(d.block)sync(d.block,to)
       },
       validate:d=>!d.block||(!d.block.speed||d.block.phase==='departed'&&!d.block.active),
