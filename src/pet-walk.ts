@@ -6,7 +6,9 @@ import {Person} from './people.ts'
 import {dogSlot,dogClear} from './dog-walk.ts'
 import {sample,type Stroll} from './paths.ts'
 import type {Crowd} from './crowd.ts'
-import type {Walker} from './physics.ts'
+import type {Input,Physics,Walker} from './physics.ts'
+import type {Life} from './life.ts'
+import type {Chase} from './camera.ts'
 import {Vector3,Quaternion} from 'three'
 import {local,smooth,wrap,type Ring} from './geo.ts'
 import {dogs,fasten,household,advance,command,interrupt,pet,profile,listed,meeting} from './care.ts'
@@ -214,6 +216,13 @@ export class PetWalk{
   if(s.phase==='waiting')return ref(d.temper==='wary'?'pet.hud.wary':'pet.hud.curious',{name,age:d.age})
   const phase={held:'pet.hud.held',returned:'pet.hud.returned',watered:'pet.hud.watered',closed:'pet.hud.closed'} as const
   return ref(phase[s.phase],trust)
+ }
+ stepOnFoot(life:Life,dt:number,p:Walker,input:Input,cam:Chase,phys:Physics,walk?:Parameters<Life['step']>[5]){
+  if(!this.stopForward)return life.step(dt,p,input,cam,phys,walk)
+  // Keep the held direction for the next pet sample, but consume a jump only once.
+  const walking={...input,forward:0}
+  life.step(dt,p,walking,cam,phys,walk)
+  input.jump=walking.jump
  }
  step(dt:number,p:Walker,forward:number,minute:number){
   this.headingBefore=p.heading

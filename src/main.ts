@@ -955,7 +955,7 @@ async function start(){
           recovery.limit()
           const rest=restWorlds.get(life)
           rest?.tick(dt/n)
-          if(!rest?.work.player.step(dt/n,input)&&!rest?.player.step(dt/n,input))life.step(dt/n,p,pets.stopForward?{...input,forward:0}:input,chase,phys,walk)
+          if(!rest?.work.player.step(dt/n,input)&&!rest?.player.step(dt/n,input))pets.stepOnFoot(life,dt/n,p,input,chase,phys,walk)
           if(!controller?.pending){
             controls.binding?.sample()
             separate(x,z)
