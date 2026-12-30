@@ -4,7 +4,7 @@ import dating from '../src/things/dating-and-romance/thing.ts'
 import {links} from '../src/things/game-clock/live.ts'
 import {bindLines} from '../src/things/localized-text-system/city.ts'
 
-function browse(t,matches=[]){
+function browse(t,matches=[],cards={}){
   const cleanup=[]
   t.after(()=>{for(const fn of cleanup.reverse())fn()})
   const doc={createTextNode:textContent=>({textContent}),createElement:()=>({})}
@@ -13,7 +13,7 @@ function browse(t,matches=[]){
     Object.defineProperty(globalThis,name,{configurable:true,value})
     cleanup.push(()=>{if(old)Object.defineProperty(globalThis,name,old);else delete globalThis[name]})
   }
-  const people=['a','b','c'].map(id=>({id,name:'Alex',languages:['en'],age:21,conditions:[]}))
+  const people=['a','b','c'].map(id=>({id,name:'Alex',languages:['en'],age:21,conditions:[],...cards[id]}))
   let instant=0,page
   const rosters=[]
   const off=()=>()=>{}
@@ -26,8 +26,9 @@ function browse(t,matches=[]){
     'game-clock':{now:()=>({instant,date:'2026-09-17'}),participate:off,subscribe:off},
     'save-state':{snapshot:()=>({status:'ready'}),watch:off}
   }
+  const messages=[]
   const city={open:true,state:{data:{}},panel:{querySelector:()=>page?.body},
-    devices:{client:'Phone',a:{},inbox:()=>city.show(null,null,[])},
+    devices:{client:'Phone',a:{},inbox:()=>city.show(null,null,[]),conversations:{thread:key=>messages.push(key)}},
     show(_,text,buttons){
       if(page)page.body.isConnected=false
       const body={isConnected:true,dataset:{},querySelector:()=>null,
@@ -47,9 +48,39 @@ function browse(t,matches=[]){
   matches.forEach(match)
   const choices=[]
   city.dating.inbox(choices);choices[0][1]()
-  return {doc,service,people,match,rosters,inbox:city.devices.inbox,page:()=>page,click:name=>page.buttons.find(([label])=>label===name)[1](),
+  return {doc,service,people,match,rosters,messages,inbox:city.devices.inbox,page:()=>page,click:name=>page.buttons.find(([label])=>label===name)[1](),
     tick(ms){instant=ms;update({dt:0})}}
 }
+
+test('same-name match controls use shared ages, target the chosen match and leave unique names alone',t=>{
+  const f=browse(t,['b','a','c'],{a:{name:'Isabel',age:53,duty:'between jobs'},b:{name:'Isabel',age:29,duty:'shop'},c:{name:'Jas'}})
+  const labels=()=>f.page().buttons.map(([label])=>label)
+  for(const action of ['Message','Unmatch','Block']){
+    assert.deepEqual(labels().filter(label=>label.startsWith(action+' ')),['Isabel, 29','Isabel, 53','Jas'].map(name=>action+' '+name))
+  }
+  const matches=f.service.status('player').matches
+  f.click('Message Isabel, 53')
+  assert.deepEqual(f.messages,[matches.find(m=>m.target==='a').channel])
+  f.click('Unmatch Isabel, 29')
+  assert.deepEqual(f.service.status('player').reopen,['b'])
+  assert.ok(labels().includes('Reopen with Isabel, 29'))
+  f.click('Block Isabel, 53')
+  assert.deepEqual(f.service.status('player').matches.map(m=>m.target),['c'])
+  f.click('Reopen with Isabel, 53')
+  assert.deepEqual(f.service.status('player').reopen,['b'])
+  assert.ok(labels().includes('Reopen with Isabel'))
+})
+
+test('equal-age matches use routine, then stable ordinals independent of match order',t=>{
+  const f=browse(t,['b','c','a'],{c:{duty:'shop'}})
+  const labels=()=>f.page().buttons.map(([label])=>label)
+  assert.deepEqual(labels().filter(n=>n.startsWith('Message ')),[
+    'Message Alex, 21 · student #2','Message Alex, 21 · shop','Message Alex, 21 · student #1'])
+  f.click('Block Alex, 21 · student #1')
+  assert.deepEqual(f.service.status('player').reopen,['a'])
+  assert.ok(labels().includes('Unmatch Alex, 21 · student #2'))
+  assert.ok(labels().includes('Reopen with Alex, 21 · student #1'))
+})
 
 test('withdrawal without matches still goes straight to Join',t=>{
   const f=browse(t)
@@ -86,7 +117,8 @@ test('explicit withdrawal closes every match once and rejoining does not restore
   f.page().buttons[0][1]()
   assert.equal(f.service.status('player').enrolled,true)
   assert.equal(f.service.status('player').matches.length,0)
-  f.click('Reopen with Alex')
+  f.click('Reopen with Alex, 21 · student #1')
+  assert.deepEqual(f.service.status('player').reopen,['b'])
   assert.equal(f.service.issue('player','like','a'),'denied')
 })
 

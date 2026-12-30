@@ -102,13 +102,33 @@ export default {
         beat=tick
       }
       if(row)options.push(button('Like',()=>decide('like')),button('Pass',()=>decide('pass')))
+      // Keep the same label when a match moves to Reopen. Only use card details
+      // for collisions; stable ordinals distinguish otherwise identical cards.
+      const names=new Map<string,string>()
+      for(const m of p.matches)names.set(m.target,r.get(m.target)?.name??'Match')
+      for(const b of p.reopen)names.set(b,r.get(b)?.name??'former match')
+      function distinguish(detail:(id:string,index:number)=>string){
+        const groups=new Map<string,string[]>()
+        for(const [id,name] of names){
+          const group=groups.get(name)??[]
+          group.push(id);groups.set(name,group)
+        }
+        for(const [name,group] of groups)if(group.length>1)
+          group.sort().forEach((id,i)=>names.set(id,name+detail(id,i)))
+      }
+      distinguish(id=>{
+        const profile=service.status(id),age=profile.age===undefined?r.get(id)?.age:profile.age
+        return age==null?'':', '+age
+      })
+      distinguish(id=>' · '+(r.get(id)?.duty??'student'))
+      distinguish((_,i)=>' #'+(i+1))
       for(const m of p.matches){
-        const name=r.get(m.target)?.name??'Match'
+        const name=names.get(m.target)!
         options.push(button('Message '+name,()=>devices.conversations?.thread?.(m.channel)),
           button('Unmatch '+name,()=>{service.issue(a,'unmatch',m.target);browse()}),
           button('Block '+name,()=>{service.issue(a,'block',m.target);browse()}))
       }
-      for(const b of p.reopen)options.push(button('Reopen with '+(r.get(b)?.name??'former match'),()=>{
+      for(const b of p.reopen)options.push(button('Reopen with '+names.get(b)!,()=>{
         service.issue(a,'reopen',b);browse()
       }))
       options.push(button('Change activity · '+p.activity,()=>edit(true,activities[(activities.indexOf(p.activity)+1)%3])),
