@@ -110,6 +110,67 @@ test('midnight retargets tomorrow’s wait even when the course status is unchan
  assert.deepEqual(waits,[2*day+600])
 })
 
+function studyCall(){
+ const s=enrol(600),pages=[],notices=[]
+ lecture(s,'MC 2065');circulate(s)
+ let now=1019
+ const seat={point:{x:1,z:2}},panel={dataset:{},querySelector:()=>panel.body,contains:n=>n===panel.body}
+ const city={life:{seat},state:{data:{learning:s},save(){}},p:{elapsed:1},workers:[{id:'p0161',shift:null}],
+  workDay:()=>Math.floor(now/day),clock:()=>now%day,drive:{},crowd:{encounters:{}},otherDuty:()=>false,panel,
+  show(title,lines,choices,page){
+   this.open=true;panel.dataset.page=page;panel.body={}
+   pages.push({page,choices,note:lines[0]?.key})
+  },close(){this.open=false},notify:n=>notices.push(n)}
+ const learning=new Learning(city,{active:{l:{b:{id:43250595}},level:0,toRoom:()=>[36.191,18.614]}})
+ const choose=key=>pages.at(-1).choices.find(c=>c.field.key===key)[1]()
+ function call(){learning.page();choose('learning.button.call-jin')}
+ call()
+ return {city,s,pages,notices,seat,call,offer:()=>choose('learning.choice.offer-to-study'),
+  tick(time=now){now=time;learning.tick()}}
+}
+
+for(const mode of ['live','external','next day','before redraw'])test(`Jin call expires once at the original 17:00 cutoff: ${mode}`,()=>{
+ const {city,s,pages,notices,tick,offer}=studyCall()
+ tick(1019)
+ assert.equal(pages.length,2)
+ assert.ok(pages[1].choices.some(c=>c.field.key==='learning.choice.offer-to-study'))
+ const end=mode==='next day'?day+610:1020
+ if(mode!=='live')advance(s,end)
+ if(mode==='before redraw')offer()
+ tick(end);tick(end+1)
+ assert.equal(pages.length,3)
+ assert.equal(pages[2].page,pages[0].page)
+ assert.equal(pages[2].note,'learning.result.jin-is-away')
+ assert.equal(city.open,true)
+ assert.equal(s.peer.accepted,false)
+ assert.equal(s.peer.interruptions,0)
+ assert.equal(city.life.reading,undefined)
+ assert.deepEqual(notices,[])
+})
+
+for(const mode of ['closed','other','replacement'])test(`Jin cutoff leaves a ${mode} panel alone`,()=>{
+ const {city,pages,tick}=studyCall()
+ if(mode==='closed')city.close()
+ if(mode==='other')city.panel.dataset.page='phone-home'
+ if(mode==='replacement')city.panel.body={}
+ tick(1020);tick(1021)
+ assert.equal(pages.length,2)
+ assert.equal(city.open,mode!=='closed')
+})
+
+test('leaving the group seat interrupts once and a fresh six-second study can finish without reopening the timetable',()=>{
+ const {city,s,pages,seat,tick,call,offer}=studyCall()
+ offer();city.life.seat=undefined;tick();tick()
+ assert.equal(s.peer.interruptions,1)
+ city.life.seat=seat;call();offer()
+ city.p.elapsed+=5;tick();assert.ok(!s.studied)
+ city.p.elapsed++;tick();assert.equal(s.studied,true)
+ tick(1020)
+ assert.equal(s.peer.interruptions,1)
+ assert.equal(city.open,false)
+ assert.equal(pages.length,4)
+})
+
 test('single borrower survives reload, a hold cannot shorten an existing loan',()=>{
  let value
  const store={getItem:()=>value,setItem:(_,v)=>value=v}
