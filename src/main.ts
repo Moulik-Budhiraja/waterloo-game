@@ -1,3 +1,4 @@
+import {rung} from './things/bar-counters-and-taps/contacts.ts'
 import {classifiedsQA} from './things/classifieds-and-marketplace/registry.ts'
 import {labs as timetableLabs} from './things/grt-network-and-timetables/thing.ts'
 import {labs as grtLabs} from './things/grt-bus-fleet/thing.ts'
@@ -1171,6 +1172,7 @@ async function start(){
     finishResidents(avatar,p.elapsed)
     restWorlds.get(life)?.player.draw()
     restWorlds.get(life)?.work.player.draw()
+    rung(avatar,life,rooms.active)
     life.bench?.draw();finishBench(avatar)
     pickups.get(city)?.draw()
     finishPose(avatar,p.elapsed)

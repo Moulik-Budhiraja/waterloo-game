@@ -1,6 +1,7 @@
 import {readAsset,loadLevel,costFor} from '../asset-pipeline/index.ts'
 import {define,fit,catalogue,type Furniture,type Extension,type Vec,type Definition} from '../furniture-asset-contract/index.ts'
 import {Batch,type V} from '../../mesh.ts'
+import type {station} from './service.ts'
 import {Color,Mesh} from 'three'
 
 const id='bar-counters-and-taps'
@@ -131,6 +132,7 @@ export async function prepare(rows:readonly Piece[],signal:AbortSignal,travel=0,
     signal.throwIfAborted()
     for(const r of loaded)if(r.status==='rejected')throw r.reason
     const batch=new Batch(),colour=new Color()
+    const spans:{name:string,part:string,u:number,v:number,y:number,start:number,end:number}[]=[]
     let triangles=0
     for(const {name,u,v,y,wear} of rows){
       const d=defs.get(name)!
@@ -139,6 +141,9 @@ export async function prepare(rows:readonly Piece[],signal:AbortSignal,travel=0,
         for(const [part,obj] of models.get(name)!.parts){
           if(!(obj instanceof Mesh))throw Error('Invalid mesh')
           const {position:p,normal:n,color:c,uv,uv1}=obj.geometry.attributes
+          const start=batch.kinds.length
+          if(['lever','well','glass','serving'].includes(name)||part==='strip')
+            spans.push({name,part,u,v,y,start,end:start+p.count})
           for(let i=0;i<p.count;i++){
             const k=uv1.getX(i),scale=k===22?.128:k===14?.25:.5
             const xyz:V=[p.getX(i),p.getY(i),p.getZ(i)+(part==='cover'?travel:0)]
@@ -151,6 +156,50 @@ export async function prepare(rows:readonly Piece[],signal:AbortSignal,travel=0,
         }
       })
     }
-    return {geometry:batch.geometry(),definitions:catalogue([...defs.values()]),triangles}
+    const geometry=batch.geometry()
+    const {position,normal,color,surface}=geometry.attributes
+    const movable=spans.map(span=>{
+      const {start,end}=span
+      return {...span,base:position.array.slice(start*3,end*3),norm:normal.array.slice(start*3,end*3),rgb:color.array.slice(start*3,end*3)}
+    })
+    for(const {name,start,end} of movable)if(name==='serving')
+      for(let i=start;i<end;i++)position.setXYZ(i,4.0945,.9829,1.689)
+    function paint(state:ReturnType<ReturnType<typeof station>['view']>){
+      for(const {name,part,u,v,y,start,end,base,norm,rgb} of movable){
+        const pull=name==='lever'&&Math.abs(v-1.689)<.001
+        const glass=name==='glass'&&Math.abs(v+.805)<.001
+        const strip=part==='strip'
+        if(!(pull||glass||strip||name==='serving'||part==='cover'||part==='scoop'))continue
+        const angle=pull?state.lever:part==='scoop'?state.lift*1.5:0
+        const c=Math.cos(angle),s=Math.sin(angle)
+        for(let i=start;i<end;i++){
+          const j=3*(i-start),x=base[j]-u,h=base[j+1]-y,z=base[j+2]-v
+          let X=x*c-h*s,Y=h*c+x*s,Z=z,visible=true
+          if(part==='cover')X-=state.cover*.25
+          if(part==='scoop'){Y+=state.lift*.26;X+=state.lift*.28}
+          if(strip){
+            surface.setX(i,state.watts?8:14)
+            const k=state.watts?1:.032
+            color.setXYZ(i,rgb[j]*k,rgb[j+1]*k,rgb[j+2]*k)
+          }
+          if(glass)visible=!!state.rack[3]
+          if(name==='serving'){
+            visible=!!state.glass&&!state.holder
+            // Invert the truncated cone's volume curve to get the surface height.
+            const f=(Math.cbrt(.03**3+state.fill/568*(.043**3-.03**3))-.03)/.013
+            if(part==='liquid'){
+              visible=visible&&state.fill>0
+              Y=.004+(h-.004)*f
+              if(h>.08){X*=(.03+.013*f)/.043;Z*=(.03+.013*f)/.043}
+            }
+            if(part==='flow'){visible=visible&&state.flow;if(h<.2)Y=.004+.156*f}
+          }
+          position.setXYZ(i,u+(visible?X:0),y+(visible?Y:0),v+(visible?Z:0))
+          normal.setXYZ(i,norm[j]*c-norm[j+1]*s,norm[j+1]*c+norm[j]*s,norm[j+2])
+        }
+      }
+      position.needsUpdate=normal.needsUpdate=color.needsUpdate=surface.needsUpdate=true
+    }
+    return {geometry,paint,definitions:catalogue([...defs.values()]),triangles}
   }finally{release()}
 }
