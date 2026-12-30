@@ -39,6 +39,37 @@ test('an interrupted data response cannot commit and retry costs nothing',()=>{
   assert.equal(p.admit({...r,bytes:-1}),'invalid')
 })
 
+test('a refused handset bill stays suspended until one paid retry, including after reload',()=>{
+  const f=fixture(),p=f.phone,event='home:1:3500'
+  f.powerSource()
+  f.advanceTo(p.plan().due+8*86400000)
+  p.reception(4)
+  assert.equal(p.status().reason,'suspended')
+  const before=f.ledger()
+  f.city.money={post(_,cents){
+    assert.equal(cents,-3500)
+    assert.equal(p.invoice(1).remaining,0)
+    assert.equal(f.ledger().payments[0].event,event)
+    return false
+  }}
+  assert.equal(p.pay(event,1,3500),'insufficient funds')
+  assert.deepEqual(f.ledger(),before)
+  assert.equal(p.plan().arrears,3500)
+  assert.equal(p.status().reason,'suspended')
+  assert.equal(f.city.data.cash,45)
+  delete f.city.money
+  assert.equal(p.pay(event,1,3500),'paid')
+  assert.equal(p.status().reason,'connected')
+  assert.equal(p.pay(event,1,3500),'paid')
+  assert.equal(f.city.data.cash,10)
+  f.restart()
+  assert.equal(f.phone.plan().suspended,false)
+  assert.equal(f.phone.plan().arrears,0)
+  assert.equal(f.phone.pay(event,1,3500),'paid')
+  assert.equal(f.ledger().payments.length,1)
+  assert.equal(f.city.data.cash,10)
+})
+
 test('unpaid oldest first, terminal payment and city receipt survive history rollover',()=>{
   const f=fixture(),p=f.phone
   f.advanceTo(Date.UTC(2026,10,27))
@@ -65,7 +96,7 @@ test('a missing minute rolls forward and a fold uses its first occurrence',()=>{
 })
 test('failed city write, retry and migration preserve the partial receipt',()=>{
   let denied=false,text=''
-  const storage={getItem:()=>text,setItem:(_,v)=>{if(denied)throw Error('denied');text=v}}
+  const storage={getItem:()=>text||null,setItem:(_,v)=>{if(denied)throw Error('denied');text=v}}
   const city=new CityState(storage),start=Date.UTC(2026,8,17,21,3),clock=createClock(start)
   const p=carrier(clock,cityAccount(city,start),()=>{})
   p.power('pack',true)
