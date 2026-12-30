@@ -894,6 +894,12 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
       author:l.from===player?'You':r.known(a,l.from)?.name??(l.legs?'Group member':'Former contact')}
   }
   function hasActivePlan(a:string,thread:string){
+    if(!auth(a))return false
+    // Sender-side admission creates the plan. Until then only the sender can
+    // see the queued offer, and pending also includes sent lines awaiting receipts.
+    const instant=now()
+    for(const l of pending)if(l.from===a&&l.sent===undefined&&!l.closed&&l.offer&&
+      l.offer.deadline>instant&&threadOf(l)===thread&&visible(l,a))return true
     // The invitation can be outside the displayed 50 lines. Project only active
     // plans in this thread, with the same visibility and seat scope as history.
     for(const p of agenda.active){

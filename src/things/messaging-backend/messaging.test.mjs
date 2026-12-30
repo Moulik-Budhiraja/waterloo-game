@@ -513,6 +513,64 @@ for(const group of [false,true])for(const decision of ['accept','decline'])
     assert.equal(x.s.hasActivePlan(B,thread),false)
   }))
 
+test('only one guarded invitation queues and reconnect admits it without dropping the guard',()=>trial(x=>{
+  if(!x.phone.contact(A,C))x.exchange('trade',A,C)
+  const thread=pair(A,C)
+  const invite=()=>{
+    if(!x.s.hasActivePlan(A,thread))x.issue('send',{offer:practice},'committed',A,C)
+  }
+  x.radio(0)
+  invite();invite()
+  assert.deepEqual(x.s.history(A,thread).map(l=>l.status),['queued'])
+  assert.equal(x.s.plan(A,1),undefined)
+  assert.equal(x.s.hasActivePlan(A,thread),true)
+  assert.equal(x.s.hasActivePlan(C,thread),false)
+  assert.equal(x.s.hasActivePlan(A,pair(A,B)),false)
+  assert.deepEqual(x.s.history(C,thread),[])
+  x.radio(1);x.s.refresh()
+  assert.deepEqual(x.s.history(C,thread).map(l=>l.id),[1])
+  assert.equal(x.s.plan(A,1).hold,true)
+  assert.equal(x.s.hasActivePlan(A,thread),true)
+}))
+
+test('queued group invitation stays guarded across pages until cancelled, then permits retry',()=>trial(x=>{
+  const thread=JSON.stringify(['class','course','2026/2'])
+  const batch={kind:'class',owner:'course',key:'2026/2',label:'Algorithms',revision:1,
+    members:[A,B].map(id=>({id,read:true,post:true,enrolled:true}))}
+  assert.equal(x.s.roster({producer:'course',serial:1,expected:x.s.revision(),instant:U,event:'course1',batch}).status,'committed')
+  x.radio(0)
+  x.issue('send',{offer:practice},'committed',A,thread)
+  for(let i=1;i<=50;i++)x.issue('send',{body:`Note ${i}`},'committed',A,thread)
+  assert.equal(x.s.history(A,thread)[0].id,2)
+  assert.equal(x.s.hasActivePlan(A,thread),true)
+  assert.equal(x.s.hasActivePlan(B,thread),false)
+  assert.equal(x.s.hasActivePlan(A,pair(A,B)),false)
+  x.issue('cancel',{message:1},'committed',A,thread)
+  assert.equal(x.s.hasActivePlan(A,thread),false)
+  x.issue('send',{offer:practice},'committed',A,thread)
+  assert.equal(x.s.hasActivePlan(A,thread),true)
+  x.radio(1);x.s.refresh()
+  assert.equal(x.s.receipt(A,1).status,'cancelled')
+  assert.equal(x.s.receipt(B,1),undefined)
+  assert.equal(x.s.receipt(B,52).status,'delivered')
+}))
+
+for(const cause of ['expiry','block'])test(`queued invitation releases its guard on ${cause}`,()=>trial(x=>{
+  const thread=pair(A,B)
+  x.radio(0)
+  x.issue('send',{offer:practice},'committed',A,B)
+  assert.equal(x.s.hasActivePlan(A,thread),true)
+  if(cause==='expiry'){
+    x.advance(30*60000-1)
+    assert.equal(x.s.hasActivePlan(A,thread),true)
+    x.advance(30*60000)
+    assert.equal(x.s.hasActivePlan(A,thread),false)
+  }else x.exchange('block',A,B)
+  x.s.refresh()
+  assert.equal(x.s.receipt(A,1).status,'failed')
+  assert.equal(x.s.hasActivePlan(A,thread),false)
+}))
+
 test('an incoming social counteroffer cannot be clarified at its deadline',()=>trial(x=>{
   if(!x.phone.contact(A,C))x.exchange('trade',A,C)
   x.access.quote=a=>({duration:0,route:'at venue',freeAt:a===C?U+60*60000:U})
