@@ -97,6 +97,18 @@ function install(ctx:Context){
     const c=state.cells[key(x,z,level)]
     if(c&&c.part===part)return c
   }
+  // In warm rain all three cooling bands usually have the same liquid
+  // depth. The shade ray cannot distinguish them. Keep local reservoirs,
+  // ice, treatments and uneven drying on the full contact path.
+  function rainFilm(x:number,z:number,part:string,code:number){
+    if(!enabled)return 0
+    if(lookup(x,z,'ground',part))return
+    const films=state.films
+    if(!films||!hard.has(code))return 0
+    const [a,b,c]=films
+    if(a.I||b.I||c.I||a.L!==b.L||a.L!==c.L||a.L>.25)return
+    return a.L/.25
+  }
   function estimate(h:{world:readonly number[],class:number,level:string,part:string,A:number,exposure:string}){
     const [x,y,z]=h.world
     const c=lookup(x,z,h.level,h.part)
@@ -120,7 +132,7 @@ function install(ctx:Context){
               if(!c)return null
               const result=fields(c,h.ice,h.wetness)
               return channel==='ice'?result.H:result.wetness
-            },{fullField:true,bareInRain:true,bare:(x,z,part)=>!enabled||!state.films&&!lookup(x,z,'ground',part)}))
+            },{fullField:true,bareInRain:true,rainFilm,bare:(x,z,part)=>!enabled||!state.films&&!lookup(x,z,'ground',part)}))
           }catch(error){if(channel==='ice')throw error;report('wetness contributor unavailable')}
         }
         map.publish(state)

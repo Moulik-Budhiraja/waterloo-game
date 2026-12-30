@@ -86,3 +86,38 @@ test('frozen deposits, local meltwater and explicit zero overrides take the full
   env.replacePins('safe',{ice:0})
   assert.equal(probe(),1)
 })
+
+test('moving tyre films match the full contact through warm rain, shelter, freezing and thaw',t=>{
+  const {qa,env,layer,surface,player}=street(t)
+  qa.reset('E','Clear')
+  qa.force({air:{celsius:10,precipitation:'rain',rateMmH:6}})
+  qa.advanceFilm(60)
+  const read=({wetness,ice,snowDepthM,celsius})=>({wetness,ice,snowDepthM,celsius})
+  const check=(code=4,normal=[0,1,0])=>{
+    const p={...player,part:'walk',code,normal,level:'ground'}
+    const contact=read(layer.service.traction(p))
+    assert.deepEqual(contact,read(layer.service.sample(p)))
+    return contact
+  }
+  assert.ok(check().wetness>0)
+  assert.equal(check(1).wetness,0)
+  for(const exposure of ['inside','covered','open']){
+    env.supply(surface,{exposure})
+    const {wetness}=check(4,[0,.6,.8])
+    if(exposure==='open')assert.ok(wetness>0)
+    else assert.equal(wetness,0)
+  }
+  qa.force({air:{celsius:.5}})
+  qa.advanceFilm(300)
+  qa.shadeRay('clear')
+  const sunny=check()
+  qa.shadeRay('opaque')
+  assert.ok(check().ice>sunny.ice)
+  qa.force({air:{celsius:8}})
+  qa.advanceFilm(600)
+  assert.equal(check().ice,0)
+  qa.force({I:.2,L:0,T:.3})
+  assert.ok(check().ice>0)
+  env.replacePins('slush',{local:[{surface,values:{ice:0,wetness:.75}}]})
+  assert.deepEqual(check(),{wetness:.75,ice:0,snowDepthM:0,celsius:-4})
+})

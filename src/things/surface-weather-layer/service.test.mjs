@@ -216,6 +216,35 @@ test('rain checks shelter and snow without relighting each drop',t=>{
   assert.throws(()=>service.impact(face),{name:'AbortError'})
 })
 
+test('a shared liquid film needs one field lookup per tyre or rain contact',t=>{
+  const {p,service,env,surface}=scene(t)
+  const hit={...p,surface:undefined,normal:[0,.6,.8],level:'ground',part:'path',code:4}
+  let checks=0,reads=0,local=false
+  const options={fullField:true,bareInRain:true,rainFilm(x,z,part,code){
+    assert.deepEqual([x,z,part,code],[p.x,p.z,'path',4])
+    checks++
+    return local?undefined:.72
+  }}
+  service.contribute('rain','ice',()=>{reads++;return local?.3:0},options)
+  service.contribute('rain','wetness',h=>{reads++;return Math.max(h.wetness,.72*h.A)},options)
+  for(const exposure of ['open','covered','inside']){
+    env.supply(surface,{exposure})
+    const before=checks,prior=reads
+    const a=service.traction(hit),b=service.impact(hit)
+    assert.equal(checks,before+2)
+    assert.equal(reads,prior)
+    const full=service.sample(hit)
+    assert.equal(a.wetness,full.wetness)
+    assert.equal(a.ice,full.ice)
+    assert.deepEqual(b,{exposure,snowDepthM:full.snowDepthM})
+  }
+  local=true
+  const before=reads
+  assert.equal(service.traction(hit).ice,.3)
+  service.impact(hit)
+  assert.equal(reads,before+4)
+})
+
 test('reservoir catchment keeps the live shelter, corrections and specialist contacts',t=>{
   const trees=[]
   const {env,service,layer,p,surface,stop}=scene(t,undefined,hit=>{
