@@ -624,7 +624,7 @@ export class Connections {
     const d=this.state.data,w=d.work
     if(w){
       this.show(ref('connections.heading.courier-amount-fee',{amount:Math.round((w.fee)*100)}),[this.destination(),w.kind==='lunch'?
-        label('connections.job.delivery'):ref('connections.job.collect',{name:literal(firstName(w.customer.id))})],[
+        label('connections.job.delivery'):ref(w.collected?'connections.job.relay':'connections.job.collect',{name:literal(firstName(w.customer.id))})],[
         choice(label('connections.choice.track-job'),()=>this.close()),choice(label('connections.choice.shifts'),()=>this.shifts()),choice(label('connections.choice.cancel-job'),
           ()=>{delete d.work;this.state.record(label('connections.history.cancelled-job'));this.phone()},{},true)])
       return

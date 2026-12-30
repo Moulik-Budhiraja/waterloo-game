@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
-import {CityState} from '../src/city-state.ts'
+import {CityState,firstName} from '../src/city-state.ts'
+import {literal,ref} from '../src/things/localized-text-system/index.ts'
 import {character,Encounters} from '../src/encounters.ts'
 
 const hooks=registerHooks({load(url,context,nextLoad){
@@ -31,6 +32,33 @@ function conversation(id=100067){
   }
   return {city,crowd,valid,refresh,choose,id}
 }
+
+test('Phone Current job switches from collecting to relaying the message and stays there on reload',()=>{
+  let saved=null
+  const store={getItem:()=>saved,setItem:(_,value)=>{saved=value}}
+  const sender={id:100067,x:0,z:-10,place:'Arts Quad'},recipient={id:100068,x:0,z:-90,place:'UW Station'}
+  const state=new CityState(store)
+  assert.ok(state.order(recipient,sender))
+  function check(state,target,distance,instruction){
+    let menu,lines
+    const city=Object.assign(Object.create(Connections.prototype),{
+      state,p:{x:0,y:0,z:0,elapsed:10},cam:{yaw:0},crowd:{encounters:new Encounters()},
+      enabled:()=>true,panel:{hidden:true},drive:{nearby:()=>undefined},counter:()=>undefined,
+      devices:{client:'Phone',access:()=>false,options(){}},
+      home(_summary,choices){menu=choices},show(_title,text){lines=text}
+    })
+    city.phone()
+    menu.find(c=>c.field?.key==='phone.home.current')[1]()
+    assert.deepEqual(lines,[
+      ref('connections.job.destination',{name:literal(firstName(target.id)),place:literal(target.place),arrow:literal('↑'),distance}),
+      ref(instruction,{name:literal(firstName(recipient.id))})
+    ])
+  }
+  check(state,sender,10,'connections.job.collect')
+  assert.ok(state.handoff(sender.id))
+  check(state,recipient,90,'connections.job.relay')
+  check(new CityState(store),recipient,90,'connections.job.relay')
+})
 
 test('Trade numbers follows the held resident across crowd snapshots',()=>{
   const {city,crowd,valid,refresh,id}=conversation()
