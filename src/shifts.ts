@@ -33,8 +33,8 @@ function reply(s:Roster,field:Reference,append=false){
   s.replyFields=[...previous,field]
   s.reply=(append?s.reply:'')+english(field)
 }
-export function driverWaitRefused(s:Roster){
-  reply(s,fixed('shifts.response.exit-car-first'))
+export function shiftWaitRefused(s:Roster,reason:'driver'|'transit'){
+  reply(s,reason==='driver'?fixed('shifts.response.exit-car-first'):fixed('shifts.response.exit-transit-before-waiting'))
 }
 function sentence(fields:Reference[],legacy=''):Line{
   if(!fields.length)return legacy

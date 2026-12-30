@@ -76,20 +76,22 @@ for(const role of ['driver','passenger'])for(const phase of ['offer','training']
   })
 }
 
-for(const [phase,minute,action,target] of [
+for(const mode of ['driver','ION','Route 13'])for(const [phase,minute,action,target] of [
   ['training',720,'shifts.button.wait-for-next-class',1440+660],
   ['booked',830,'shifts.button.wait-until-14-00',840],
   ['booked',850,'shifts.button.wait-10-minutes',860]
-])test(`driver refusal rolls back ${action} and permits retry after exit`,()=>{
+])test(`${mode} refusal rolls back ${action} and permits retry after exit`,()=>{
   const menu=shiftMenu(phase==='training'?0:3,minute,phase,undefined,false)
   const {city,state,button}=menu,day=menu.s.day,before=structuredClone(menu.s)
-  city.drive={car:{parking:{key:'lot/4'}}}
+  if(mode==='driver')city.drive={car:{parking:{key:'lot/4'}}}
+  else if(mode==='ION')city.crowd.phys={riding:true}
+  else city.life={commute:{aboard:4414596}}
   let calls=0
   city.waitUntil=(stamp,reason)=>{
     calls++
     assert.equal(reason,'shift')
     assert.equal(stamp,day*1440+target)
-    if(city.drive.car)return false
+    if(city.drive?.car||city.crowd.phys?.riding||city.life?.commute?.aboard)return false
     city.workDay=()=>Math.floor(stamp/1440)
     menu.setClock(stamp%1440)
     return true
@@ -99,10 +101,14 @@ for(const [phase,minute,action,target] of [
   const {reply,replyFields,...rest}=state.data.employment
   assert.deepEqual({...rest,reply:''},before)
   assert.equal(state.data.cash,45)
-  assert.equal(reply,'Get out of the car first.')
+  assert.equal(reply,mode==='driver'?'Get out of the car first.':'Get off the bus or train before waiting.')
   assert.deepEqual(replyFields,[menu.body[0]])
-  assert.equal(resolve(menu.body[0],'fr-CA').text,'Sortez d’abord de la voiture.')
-  city.drive.car=undefined
+  const french=resolve(menu.body[0],'fr-CA')
+  assert.equal(french.fallback,undefined)
+  assert.equal(french.text,mode==='driver'?'Sortez d’abord de la voiture.':'Descendez de l’autobus ou du train avant d’attendre.')
+  if(mode==='driver')city.drive.car=undefined
+  else if(mode==='ION')city.crowd.phys.riding=false
+  else city.life.commute.aboard=0
   city.shifts()
   button(action).click()
   const after=state.data.employment

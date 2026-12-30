@@ -7,7 +7,7 @@ import {action as promptText,caption} from './things/localized-text-system/contr
 import {allowed} from './things/player-activity-state/live.ts'
 import {box,load,shortage,shortageCaption,shortageReasons,cargo,kitchenLines,nextStop,stockOffer,counterOffer,transfer,steward,pickupSpot,customer} from './supply.ts'
 import {collisionAid} from './recovery.ts'
-import {driverWaitRefused,mealDue,serviceNotice,shiftPage,syncShift,trainingWindow,type Workplace} from './shifts.ts'
+import {shiftWaitRefused,mealDue,serviceNotice,shiftPage,syncShift,trainingWindow,type Workplace} from './shifts.ts'
 import {Devices} from './device-services.ts'
 import {handset,paintApps,refreshClock,type HandsetRenderer} from './handset.ts'
 import {touches} from './contact.ts'
@@ -674,7 +674,8 @@ export class Connections {
         if(this.waitUntil){
           if(!this.waitUntil(s.day*1440+s.minute,'shift')){
             Object.assign(d,undo)
-            if(this.drive?.car)driverWaitRefused(undo.employment)
+            if(this.drive?.car)shiftWaitRefused(undo.employment,'driver')
+            else if(this.crowd.phys?.riding||this.life?.commute?.aboard)shiftWaitRefused(undo.employment,'transit')
           }
         }else this.setMinute(s.minute)
       }

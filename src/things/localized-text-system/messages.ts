@@ -515,6 +515,7 @@ export const messages=[
   message("shifts.response.booked-sign-in-at-the-biryani-till","shifts · response",{},"Booked · Sign in at the biryani till.",null),
   message("shifts.response.customer-left-check-the-queue","shifts · response",{},"Customer left. Check the queue.",null),
   message("shifts.response.exit-car-first","shifts · response",{},"Get out of the car first.","Sortez d’abord de la voiture."),
+  message("shifts.response.exit-transit-before-waiting","shifts · response",{},"Get off the bus or train before waiting.","Descendez de l’autobus ou du train avant d’attendre."),
   message("shifts.response.face-register","shifts · response · face register",{},"Face the biryani till at Aunty’s Kitchen, University Shops Plaza.",null),
   message("shifts.response.finish-other-duties-and-free-your-hands-first","shifts · response",{},"Finish other duties and free your hands first.",null),
   message("shifts.response.future-shifts-pay-21-per-hour","shifts · response",{},"Future shifts pay $21 per hour.",null),
