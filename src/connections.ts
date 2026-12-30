@@ -346,7 +346,7 @@ export class Connections {
     try{bought=this.state.purchase(type,steal,collect,point)}finally{this.dedicated=false}
     if(!bought){
       this.notify(this.state.data.item?label('connections.notice.your-bag-is-full-open-your-phone'):
-        !steal&&this.state.data.cash<prices[type]?label('connections.notice.short-on-cash-check-phone-jobs'):
+        !steal&&this.state.data.cash<prices[type]?this.lunchBudget(true)??label('connections.notice.short-on-cash-check-phone-jobs'):
         label('shifts.response.finish-other-duties-and-free-your-hands-first'))
       return false
     }
@@ -597,12 +597,19 @@ export class Connections {
     const {item,work}=this.state.data
     return work?.kind==='lunch'&&unopenedOrder(item)&&!item.exchange&&this.state.food?.expired()
   }
+  private lunchBudget(atCounter=false){
+    const {work,item,cash,people,custody}=this.state.data
+    if(custody||work?.kind!=='lunch'||item||(people[work.customer.id]?.trust??0)<0)return
+    const minimum=Math.min(...Object.values(prices))
+    if(cash<minimum)return ref('connections.job.minimum-order',{amount:cents(minimum)})
+    if(atCounter&&cash>=prices.drink)return ref('connections.notice.cheaper-drink',{amount:cents(prices.drink)})
+  }
   private destination(){
     if(this.state.data.custody)return ''
     const {work:w,item,people}=this.state.data
     if(!w)return ''
     if(w.kind==='lunch'&&(people[w.customer.id]?.trust??0)>=0){
-      if(!item)return label('connections.job.buy')
+      if(!item)return this.lunchBudget()??label('connections.job.buy')
       if(!unopenedOrder(item))return label('connections.job.clear-item')
       if(this.expiredLunch())return label('connections.job.replace-expired')
     }
@@ -687,7 +694,10 @@ export class Connections {
         ref(w.collected?'connections.job.relay':'connections.job.collect',{name:literal(firstName(w.customer.id))})],[
         choice(label('connections.choice.track-job'),()=>this.close()),choice(label('connections.choice.shifts'),()=>this.shifts()),choice(label('connections.choice.cancel-job'),
           ()=>{
-            if(w.kind==='message'&&w.collected&&this.notice?.key==='connections.hint.find-name')this.until=0
+            const key=this.notice?.key
+            if(w.kind==='message'&&w.collected&&key==='connections.hint.find-name')this.until=0
+            if(w.kind==='lunch'&&(key==='connections.job.minimum-order'||key==='connections.notice.cheaper-drink'||
+              key==='connections.job.replace-expired'))this.until=0
             delete d.work
             this.state.record(label('connections.history.cancelled-job'))
             this.phone()

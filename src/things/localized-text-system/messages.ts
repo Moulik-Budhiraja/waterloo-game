@@ -296,6 +296,8 @@ export const messages=[
   message("connections.job.apologize","connections · job",{},"Apologize in person to restore trust.","Présentez vos excuses en personne pour rétablir la confiance."),
   message("connections.job.replace-expired","connections · job",{},"This order has expired. Discard it and buy a fresh one.","Cette commande est périmée. Jetez-la et achetez-en une autre."),
   message("connections.job.clear-item","connections · job",{},"Discard your current item before buying an unopened order.","Jetez l’article actuel avant d’acheter une commande non ouverte."),
+  message("connections.job.minimum-order","connections · job",{"amount":"price"},"Orders start at {amount}. You can cancel this job to choose other work.","Commandes à partir de {amount}. Vous pouvez annuler ce travail pour en choisir un autre."),
+  message("connections.notice.cheaper-drink","connections · notice",{"amount":"price"},"A {amount} drink also qualifies for delivery.","Une boisson à {amount} convient aussi pour la livraison."),
   message("connections.job.buy","connections · job",{},"Buy an unopened order · Any food counter","Acheter une commande non ouverte · Tout comptoir alimentaire"),
   message("connections.job.destination","connections · job",{"name":"literal","place":"literal","arrow":"literal","distance":"count"},"{name} · {place}  {arrow} {distance} m","{name} · {place}  {arrow} {distance} m"),
   message("connections.job.bearing","connections · job",{"arrow":"literal","distance":"count"},"{arrow} {distance} m","{arrow} {distance} m"),

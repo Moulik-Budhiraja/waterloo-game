@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
-import {CityState,firstName} from '../src/city-state.ts'
+import {CityState,firstName,prices} from '../src/city-state.ts'
 import {bindCity} from '../src/things/inventory-and-ownership/city.ts'
 import {createInventory} from '../src/things/inventory-and-ownership/index.ts'
 import {literal,ref,resolve} from '../src/things/localized-text-system/index.ts'
@@ -108,6 +108,88 @@ test('a lunch customer assaulted twice directs cancellation before purchase and 
   assert.equal(city.state.data.cash,cash-14)
 })
 
+test('an unaffordable lunch explains the minimum at the counter and in Current job until voluntary cancellation',()=>{
+  const {city,id,choose,has,displayed}=conversation()
+  const d=city.state.data
+  d.cash=1
+  city.stops=[{id,x:1,z:0,place:'Arts Quad'},{id:id+1,x:90,z:0,place:'UW Station'}]
+  city.phone=()=>{}
+  city.jobs()
+  choose('connections.choice.food-delivery')
+  const work=d.work,minimum=ref('connections.job.minimum-order',{amount:200})
+  assert.equal(work.kind,'lunch')
+  assert.deepEqual(displayed()[0],minimum)
+  assert.ok(!has('connections.choice.carry-a-message'))
+  assert.equal(city.buy('drink'),false)
+  assert.deepEqual(city.notice,minimum)
+  assert.notEqual(resolve(minimum,'en-CA').text,resolve(minimum,'fr-CA').text)
+  assert.equal(d.cash,1)
+  assert.equal(d.item,undefined)
+  assert.equal(d.work,work)
+  choose('connections.choice.cancel-job')
+  assert.equal(d.work,undefined)
+  city.jobs()
+  assert.ok(has('connections.choice.food-delivery'))
+  assert.ok(has('connections.choice.carry-a-message'))
+  assert.ok(has('connections.choice.shifts'))
+  assert.equal(city.buy('drink'),false)
+  assert.equal(city.notice.key,'connections.notice.short-on-cash-check-phone-jobs')
+})
+
+for(const cash of [1,2])for(const unrelated of [false,true])test(`quick lunch cancellation with $${cash} ${unrelated?'preserves unrelated feedback':'expires the coffee refusal hint'}`,()=>{
+  const {city,id,choose}=conversation()
+  city.phone=()=>{}
+  city.state.data.cash=cash
+  assert.ok(city.state.order({id,x:1,z:0,place:'Arts Quad'}))
+  assert.equal(city.buy('coffee'),false)
+  assert.equal(city.notice.key,cash===1?'connections.job.minimum-order':'connections.notice.cheaper-drink')
+  if(unrelated)city.notify(ref('connections.notice.throw-failed',{}))
+  const {notice,until}=city
+  city.p.elapsed+=2
+  assert.ok(until>city.p.elapsed)
+  city.jobs()
+  choose('connections.choice.cancel-job')
+  assert.equal(city.state.data.work,undefined)
+  if(unrelated){
+    assert.equal(city.notice,notice)
+    assert.equal(city.until,until)
+  }else assert.ok(city.until<=city.p.elapsed)
+})
+
+test('exact drink money permits a lunch delivery and suggests the drink after an expensive choice',()=>{
+  const {city,id,displayed}=conversation()
+  const d=city.state.data
+  d.cash=2
+  assert.equal(prices.drink,2)
+  assert.ok(city.state.order({id,x:1,z:0,place:'Arts Quad'}))
+  const fee=d.work.fee
+  city.jobs()
+  assert.equal(displayed()[0].key,'connections.job.buy')
+  assert.equal(city.buy('coffee'),false)
+  assert.deepEqual(city.notice,ref('connections.notice.cheaper-drink',{amount:200}))
+  assert.notEqual(resolve(city.notice,'en-CA').text,resolve(city.notice,'fr-CA').text)
+  assert.ok(city.buy('drink'))
+  assert.equal(d.cash,0)
+  city.equip()
+  assert.equal(city.life.product,'drink')
+  city.jobs()
+  assert.equal(displayed()[0].key,'connections.job.destination')
+  assert.ok(city.state.handoff(id))
+  assert.equal(d.cash,fee+2)
+  assert.equal(d.work,undefined)
+  assert.equal(d.item,undefined)
+})
+
+test('low cash does not override a wary lunch customer’s recovery guidance',()=>{
+  const {city,id,displayed}=conversation()
+  city.state.data.cash=1
+  assert.ok(city.state.order({id,x:1,z:0,place:'Arts Quad'}))
+  city.state.incident('Assault',25,[],id)
+  city.jobs()
+  assert.equal(displayed()[0].key,'connections.job.destination')
+  assert.equal(displayed()[1].key,'connections.job.apologize')
+})
+
 for(const kind of ['refill','opened','stolen'])for(const held of [false,true]){
   test(`Current job and directions explain the occupied slot for a ${held?'held':'packed'} ${kind}`,()=>{
     const {city,crowd,id,displayed,choose}=conversation()
@@ -179,6 +261,13 @@ test('a fresh packed lunch can start delivery but expiry during handoff gives re
   assert.equal(city.state.data.item,item)
   assert.equal(city.state.data.work,work)
   assert.equal(city.state.data.cash,cash)
+  city.phone=()=>{}
+  city.p.elapsed+=2
+  assert.ok(city.until>city.p.elapsed)
+  city.jobs()
+  choose('connections.choice.cancel-job')
+  assert.ok(city.until<=city.p.elapsed)
+  assert.equal(city.state.data.item,item)
 })
 
 for(const relay of [false,true])test(`Ask directions matches Current job in English and French for ${relay?'relay':'buying lunch'}`,()=>{
