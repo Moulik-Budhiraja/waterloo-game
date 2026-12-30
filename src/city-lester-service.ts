@@ -261,11 +261,13 @@ function weve(r:Room,t:Tenant){
   const spinner=assembly(r,brass,x,1.03,z,'Carousel music box')
   let age=5
   const [a,b]=r.world(x,z+.404)
-  r.activity.interact(a,r.y,b,words('city-lester-service.action.wind-the-music-box'),note=>{
-    if(age<3.637)return
+  const available=()=>age>=3.637
+  const wind=r.activity.interact(a,r.y,b,words('city-lester-service.action.wind-the-music-box'),note=>{
+    if(!available())return
     age=0
     for(const [j,f] of [659,988,1318,1175,988,880,740,988,1109,880,740,659].entries())note(f,.019,.51,.278*j)
   },2.339)
+  wind.available=available
   r.activity.animate(dt=>{
     if(age>=4.418)return
     age+=dt
