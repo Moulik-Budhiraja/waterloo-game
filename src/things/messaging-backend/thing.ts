@@ -215,7 +215,7 @@ export default {
             const suffix=group?' · '+(r.known(a,p.host===a?v.guest:p.host)?.name??'Group member'):''
             const sendChange=(label:string,decision:Decision)=>planButton(label+suffix,{plan:p.id,guest:v.guest,decision})
             if(v.ask)sendChange('Ask if they’re coming','ask')
-            if(p.terms.alternatives.length)sendChange('Suggest a new time','change')
+            if(p.terms.alternatives.length&&!s.hasPendingChange(a,p.id,v.guest))sendChange('Suggest a new time','change')
             sendChange('I’m running late','delay')
             if(v.cancelBy&&v.cancelBy!==a)sendChange('Agree to cancel','agreeCancel')
             else if(!v.cancelBy)sendChange('Ask to cancel','cancel')

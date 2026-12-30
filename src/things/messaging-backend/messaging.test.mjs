@@ -513,16 +513,81 @@ for(const group of [false,true])for(const decision of ['accept','decline'])
     assert.equal(x.s.hasActivePlan(B,thread),false)
   }))
 
-function proposeChange(x){
+function bookVisit(x){
   x.access.quote=()=>({duration:0,route:'at venue'})
   x.issue('send',{offer:{...practice,alternatives:[U+90*60000]}},'committed',A,B)
   x.issue('read',{message:1},'committed',B,A)
   x.issue('respond',{parent:1,decision:'accept'},'committed',B,A)
+}
+function proposeChange(x){
+  bookVisit(x)
   x.issue('send',{plan:1,guest:B,decision:'change'},'committed',A,B)
   x.issue('read',{message:3},'committed',B,A)
   assert.equal(x.s.plan(A,3).hold,true)
   assert.ok(x.s.choices(B,3).includes('accept'))
 }
+
+test('a pending time change survives pagination and reload, then decline allows another proposal',()=>trial(x=>{
+  proposeChange(x)
+  const change={plan:1,guest:B,decision:'change'}
+  assert.equal(x.s.hasPendingChange(A,1,B),true)
+  assert.equal(x.s.hasPendingChange(B,1,B),true)
+  x.issue('send',change,'unavailable',A,B)
+  x.issue('send',{plan:1,guest:B,decision:'delay'},'committed',A,B)
+  for(let i=1;i<=50;i++)x.issue('send',{body:`Note ${i}`},'committed',A,B)
+  x.reload()
+  assert.ok(x.s.history(A,pair(A,B))[0].id>3)
+  assert.equal(x.s.hasPendingChange(A,1,B),true)
+  x.issue('send',change,'unavailable',A,B)
+  x.issue('respond',{parent:3,decision:'decline'},'committed',B,A)
+  assert.equal(x.s.hasPendingChange(A,1,B),false)
+  x.issue('send',change,'committed',A,B)
+}))
+
+for(const release of ['cancel','failure'])test(`queued time change is private and retryable after ${release}`,()=>trial(x=>{
+  bookVisit(x)
+  const change={plan:1,guest:B,decision:'change'}
+  x.radio(0)
+  x.issue('send',change,'committed',A,B)
+  assert.equal(x.s.receipt(A,3).status,'queued')
+  assert.equal(x.s.hasPendingChange(A,1,B),true)
+  assert.equal(x.s.hasPendingChange(B,1,B),false)
+  x.issue('send',change,'unavailable',A,B)
+  if(release==='cancel')x.issue('cancel',{message:3},'committed',A,B)
+  else{
+    x.exchange('block',A,B);x.s.refresh()
+    assert.equal(x.s.receipt(A,3).status,'failed')
+    x.exchange('unblock',A,B)
+  }
+  assert.equal(x.s.hasPendingChange(A,1,B),false)
+  x.issue('send',change,'committed',A,B)
+  x.radio(1);x.s.refresh()
+  assert.equal(x.s.receipt(B,3),undefined)
+  assert.equal(x.s.receipt(B,4).status,'delivered')
+  assert.equal(x.s.hasPendingChange(A,1,B),true)
+  x.issue('send',change,'unavailable',A,B)
+}))
+
+test('group changes guard only the specific booked guest',()=>trial(x=>{
+  const thread=JSON.stringify(['class','course','2026/2'])
+  const batch={kind:'class',owner:'course',key:'2026/2',label:'Algorithms',revision:1,
+    members:[A,B,C].map(id=>({id,read:true,post:true,enrolled:true}))}
+  assert.equal(x.s.roster({producer:'course',serial:1,expected:x.s.revision(),instant:U,event:'course1',batch}).status,'committed')
+  x.access.quote=()=>({duration:0,route:'at venue'})
+  x.issue('send',{offer:{...practice,alternatives:[U+90*60000]}},'committed',A,thread)
+  for(const guest of [B,C]){
+    x.issue('read',{message:1},'committed',guest,thread)
+    x.issue('respond',{parent:1,decision:'accept'},'committed',guest,thread)
+  }
+  for(const guest of [B,C]){
+    const change={plan:1,guest,decision:'change'}
+    assert.equal(x.s.hasPendingChange(A,1,guest),false)
+    x.issue('send',change,'committed',A,thread)
+    assert.equal(x.s.hasPendingChange(A,1,guest),true)
+    assert.equal(x.s.hasPendingChange(guest===B?C:B,1,guest),false)
+    x.issue('send',change,'unavailable',A,thread)
+  }
+}))
 
 for(const status of ['withdrawn','cancelled'])test(`pending time change retires when original is ${status}, including after reload`,()=>trial(x=>{
   proposeChange(x)

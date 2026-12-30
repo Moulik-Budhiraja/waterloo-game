@@ -824,6 +824,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
               decision==='ask'&&(a!==p.host||!agenda.canAsk(p,guest))||decision==='agreeCancel'&&v.cancelBy!==peer||
               decision==='cancel'&&v.cancelBy)return 'invalid'
             if(decision==='change'){
+              if(hasPendingChange(a,p.id,guest))return 'unavailable'
               offer=agenda.later(p,a,d.cursor)
               if(!offer)return 'unavailable'
             }
@@ -893,13 +894,29 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
       current:agenda.staleChange(l.action)&&!agenda.plans.get(l.id)?.seats.length?false:l.topic===undefined?undefined:current(l.topic),
       author:l.from===player?'You':r.known(a,l.from)?.name??(l.legs?'Group member':'Former contact')}
   }
+  function queuedOffer(l:Line,a:string,instant:number){
+    return l.from===a&&l.sent===undefined&&!l.closed&&l.offer&&l.offer.deadline>instant&&
+      !agenda.staleChange(l.action)&&visible(l,a)
+  }
+  function hasPendingChange(a:string,original:number,guest:string){
+    const p=agenda.plans.get(original)
+    if(!auth(a)||!p||a!==p.host&&a!==guest||agenda.seat(p,guest)?.status!=='booked'||!visible(d.lines[original-1],a))return false
+    const instant=now()
+    const matches=(l:Line)=>l.action?.decision==='change'&&l.action.id===original&&l.action.guest===guest
+    for(const l of pending)if(matches(l)&&queuedOffer(l,a,instant))return true
+    for(const proposal of agenda.active){
+      if(!proposal.hold||proposal.terms.deadline<=instant)continue
+      const l=d.lines[proposal.id-1]
+      if(matches(l)&&visible(l,a)&&legs(l).some(x=>!x.closed))return true
+    }
+    return false
+  }
   function hasActivePlan(a:string,thread:string){
     if(!auth(a))return false
     // Sender-side admission creates the plan. Until then only the sender can
     // see the queued offer, and pending also includes sent lines awaiting receipts.
     const instant=now()
-    for(const l of pending)if(l.from===a&&l.sent===undefined&&!l.closed&&l.offer&&
-      l.offer.deadline>instant&&!agenda.staleChange(l.action)&&threadOf(l)===thread&&visible(l,a))return true
+    for(const l of pending)if(queuedOffer(l,a,instant)&&threadOf(l)===thread)return true
     // The invitation can be outside the displayed 50 lines. Project only active
     // plans in this thread, with the same visibility and seat scope as history.
     for(const p of agenda.active){
@@ -1076,7 +1093,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     unmatch(a:string,key:string){
       const g=channels.get(key)
       if(g?.kind==='match'&&a===player&&auth(a)&&membership(key,a))sources.get(g.owner)?.unmatch?.(g.key,a)
-    },occupied:(actor:string)=>d.turns.some(t=>t.actor===actor),threads,conversationRows,groups,history,hasOlder,hasActivePlan,unread:(a:string)=>auth(a)?totals.get(a)??0:0,
+    },occupied:(actor:string)=>d.turns.some(t=>t.actor===actor),threads,conversationRows,groups,history,hasOlder,hasActivePlan,hasPendingChange,unread:(a:string)=>auth(a)?totals.get(a)??0:0,
     choices(a:string,message:number){
       const l=d.lines[message-1],x=l&&recipient(l,a)
       if(l?.action?.decision==='cancel')return []
