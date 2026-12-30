@@ -9,6 +9,7 @@ import {fleetViews} from './things/level-of-detail/fleet.ts'
 import {plantViews} from './things/level-of-detail/plants.ts'
 import {shareSceneUniforms} from './scene-uniforms.ts'
 import {walkingShadow} from './walking-shadow.ts'
+import {streetShadows} from './things/sun-shadows/thing.ts'
 import {classifiedsQA} from './things/classifieds-and-marketplace/registry.ts'
 import {labs as timetableLabs} from './things/grt-network-and-timetables/thing.ts'
 import {labs as grtLabs} from './things/grt-bus-fleet/thing.ts'
@@ -1216,6 +1217,9 @@ async function start(){
   function render(){
     const eye=prepareSky(gfx,materialGraphics.get(gfx)?.camera??camera)
     centreShadow(eye)
+    streetShadows(city,()=>renderStreet(eye))
+  }
+  function renderStreet(eye:typeof camera){
     gfx.surfaceStage.prepare?.()
     const court=!rooms.active&&!!mirror&&camera.position.distanceToSquared(mirror.position)<65**2
     const hall=!rooms.active&&!!atrium&&camera.position.distanceToSquared(atrium.position)<(mobile?65:138)**2
