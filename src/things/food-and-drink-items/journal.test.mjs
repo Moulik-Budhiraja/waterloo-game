@@ -53,9 +53,9 @@ function start(saved,omit=false,service){
   save:()=>structuredClone({food:j.save(),graph:inventory.save(),data,serial,now}),
   allow(value){allowed=value;if(allowed)city.save()},time(t){now=t}}
 }
-function droppedPack(count){
- const a=start(),{inventory,binding}=a,id=pack.parent,producer='loose-prop'
- inventory.register('supplies',1,{units:Array.from({length:count},(_,i)=>({
+function droppedPack(count,a=start()){
+ const {inventory,binding}=a,id=pack.parent,producer='loose-prop'
+ if(count)inventory.register('supplies',1,{units:Array.from({length:count},(_,i)=>({
   key:String(i),owner:'player',place:pack,def:{kind:'notebook',mass:100,size:[150,100,10]}
  }))})
  binding.handling.fit=()=>!inventory.held('player').some(v=>v.grip)
@@ -399,6 +399,87 @@ test('spoiled ingredient keeps the fresh input, dish slot and serial untouched',
  assert.equal(a.inventory.get(id),undefined)
 })
 
+test('four paid meals: set down only the held dirty plate, retaining it on its table after reload',async t=>{
+ const {tables}=await import('./tables.ts')
+ const {supports}=await import('./placements.ts')
+ const {drawings}=await import('./draw.ts')
+ const {Group}=await import('three')
+ const a=start(),{inventory,j,binding}=a
+ const point={id:2100250005,level:1,xyz:[425.371,0,-355.605],product:'meal'}
+ function finish(){
+  const id=a.order('meal',point)
+  assert.ok(id)
+  for(let n=0;n<4;n++)assert.ok(a.bite())
+  assert.equal(j.readUnit(id).outcome,'dirty')
+  return id
+ }
+ const packed=[finish(),finish(),finish()]
+ const {pickup}=droppedPack(0,a),id=finish()
+ assert.equal(a.data.cash,1)
+ assert.equal(inventory.commit(pickup()).status,'committed')
+ const held=inventory.get(id)
+ assert.equal(held.grip,2)
+ assert.equal(binding.handling.fit(),false)
+ const room={l:{b:{id:point.id}},level:1,y:0,yaw:0,world:(x,z)=>[x,z]}
+ const seat={at:[.6,.8,0],yaw:0,width:.4,depth:.4}
+ supports.set(room,[seat])
+ let checkpoints=0,blocked=false
+ function mount(f){
+  let provider
+  const ctx={city:{state:f.city,life:{hands:{}},drive:{}},rooms:{active:room},scene:new Group(),
+   player:{x:0,y:0,z:0,grounded:true},physics:{walls:{grid:{around:()=>[]}},viewCast:()=>blocked?0:1},controls:{},
+   get:k=>({'inventory-and-ownership':f.inventory,'interaction-arbitration':{register(p){provider=p;return ()=>{}}}})[k],
+   checkpoint(){checkpoints++},onCleanup:fn=>t.after(fn)}
+  tables(ctx,f.j)
+  return {ctx,provider}
+ }
+ const {ctx,provider}=mount(a)
+ const [offer]=provider.query()
+ assert.equal(offer.label,'Set down dirty plate')
+ const tryOld=()=>provider.begin({},offer)
+ for(const change of [{open:true},{exchange:{}}]){
+  Object.assign(ctx.city,change)
+  assert.deepEqual(provider.query(),[]);assert.equal(tryOld(),false)
+  delete ctx.city[Object.keys(change)[0]]
+ }
+ blocked=true
+ assert.deepEqual(provider.query(),[]);assert.equal(tryOld(),false)
+ blocked=false;ctx.player.x=-2
+ assert.equal(tryOld(),false)
+ ctx.player.x=0
+ supports.set(room,[{...seat,width:.25}])
+ assert.deepEqual(provider.query(),[]);assert.equal(tryOld(),false)
+ supports.set(room,[seat])
+ inventory.register('table-test',1,{units:[{key:'occupied',owner:'player',def:{kind:'book',size:[100,100,20],mass:100},place:{anchor:offer.id,offsite:true}}]})
+ assert.deepEqual(provider.query(),[]);assert.equal(tryOld(),false)
+ inventory.register('table-test',2,{units:[],remove:['occupied']})
+ assert.equal(checkpoints,0)
+ assert.deepEqual(inventory.get(id),held)
+ assert.equal(provider.begin({},provider.query()[0]),true)
+ assert.equal(tryOld(),false)
+ assert.equal(checkpoints,1)
+ assert.ok(binding.handling.fit())
+ const placed=inventory.get(id)
+ assert.equal(placed.grip,0)
+ assert.equal(placed.owner,'player')
+ assert.equal(placed.place.support,offer.id)
+ assert.deepEqual(placed.place.xyz,seat.at)
+ assert.deepEqual(placed.def,held.def)
+ assert.deepEqual(provider.query(),[])
+ const b=start(a.save()),again=mount(b)
+ assert.deepEqual(b.inventory.get(id).place,placed.place)
+ assert.equal(b.j.readUnit(id).outcome,'dirty')
+ assert.equal(b.data.cash,1)
+ assert.equal(b.book.food,undefined)
+ assert.equal(b.book.looseFood?.[id],undefined)
+ assert.deepEqual(again.provider.query(),[])
+ for(const other of packed)assert.deepEqual(b.inventory.get(other).place,pack)
+ const root=new Group(),poses=[]
+ drawings(again.ctx,{ready:async()=>{},current:key=>key===id?{value:{root,pose:left=>poses.push(left)}}:undefined,release(){}},{journal:b.j}).draw()
+ assert.equal(root.parent,again.ctx.scene)
+ assert.deepEqual(root.position.toArray(),seat.at)
+ assert.deepEqual(poses,[0])
+})
 test('set down a paid drink, discard a packed empty, then recover and finish the same drink',async t=>{
  const {Group,InstancedMesh,Matrix4}=await import('three')
  const {tables}=await import('./tables.ts')

@@ -11,8 +11,8 @@ import type {createResolver,Handle} from '../interaction-arbitration/index.ts'
 import {fixed} from '../localized-text-system/screen.ts'
 import type {PlayerActivity} from '../player-activity-state/index.ts'
 import type {Residents} from '../resident-model/index.ts'
-import {itemId,key,type Inventory,type Request} from '../inventory-and-ownership/index.ts'
-import {decode,recipe} from '../food-and-drink-items/state.ts'
+import {itemId,type Inventory,type Request} from '../inventory-and-ownership/index.ts'
+import {heldContainer} from '../food-and-drink-items/containers.ts'
 import {blend,bounds,defaults,frame,patchFrame,point,rotation,separation,transport} from './profiles.ts'
 import {space} from './impact.ts'
 import {hand,type Grips,type Sweep} from './index.ts'
@@ -28,21 +28,7 @@ export function planLoosePickup(inventory:Inventory,id:string,revision:number,mi
   // Without a worn pack the last serving leaves its container in hand.
   // Stow it in the same transaction, but never make room a condition of recovery.
   if(don){
-    const container=inventory.held(actor).find(v=>{
-      if(!v.grip||v.sealedBy||v.owner!==actor||!(v.def.kind==='meal'||v.def.kind.startsWith('empty-')))return false
-      try{
-        const record=decode(v.def.condition),u=record?.unit
-        if(!u||u.left||u.id!==v.id)return false
-        if(u.outcome==='shell')return !!u.from&&v.id===itemId('city-property',key('residue',u.from),1)&&
-          v.def.kind==='empty-'+recipe(u.key).form
-        // A reusable plate keeps its original sale ID. Require both the player's
-        // final bite and a direct counter sale, not a kitchen or exchange item.
-        return u.outcome==='dirty'&&u.recipient===undefined&&v.def.kind==='meal'&&recipe(u.key).form==='plate'&&
-          record?.dose?.actor===actor&&record.dose.index===u.count&&inventory.history(v.id).some(({terms})=>
-            terms.producer==='city-property'&&terms.sale?.seller==='food-counter'&&terms.sale.buyer===actor&&
-            terms.changes.some(c=>c.id===v.id&&c.kind==='sell'&&c.place&&'actor' in c.place&&c.place.actor===actor&&c.place.slot==='right'))
-      }catch{return false}
-    })
+    const container=heldContainer(inventory)
     if(container){
       request.changes.push({id:container.id,kind:'stow',holder:actor,place:{parent:id,slot:'main'}})
       const combined=inventory.preview(request)
