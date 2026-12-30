@@ -162,7 +162,7 @@ export class Repairs {
     }
   }
   act(){
-    const j=this.job,label=this.prompt(),c=this.city
+    const j=this.job,label=this.promptText(),c=this.city
     if(!j||!label)return false
     if(j.phase==='helper'&&j.step===3){
       if(this.inside?this.inReach():this.talk())this.finish()

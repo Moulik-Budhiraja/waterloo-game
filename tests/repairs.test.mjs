@@ -5,7 +5,7 @@ import {Room} from '../src/room.ts'
 import {buildInterior} from '../src/interiors.ts'
 import {actions} from './activity.mjs'
 import {evacuation,shop,clerk,Repairs,incident} from '../src/repairs.ts'
-import {english} from '../src/things/localized-text-system/screen.ts'
+import {english,fixed} from '../src/things/localized-text-system/screen.ts'
 import {CityState} from '../src/city-state.ts'
 
 function room(phase,fitted=false){
@@ -61,6 +61,21 @@ test('a saved job pays at most once, including contractor fallback',()=>{
     assert.ok(city.state.purchase('bowl'))
     assert.equal(new CityState(store).data.cash,helper?63:33)
   }
+})
+
+for(const step of [1,3])test(`facing away at Lester step ${step} keeps the localized direction without doing work or claiming pay`,()=>{
+  const state=new CityState(),r=room('helper',step===3),notices=[]
+  state.data.lester={...incident(),phase:'helper',kit:'helper',step}
+  state.money={post:()=>assert.fail('unexpected payment')}
+  const before=structuredClone(state.data)
+  const city={state,p:{x:501.3462,y:r.y,z:-634.7029,grounded:true},cam:{yaw:2},life:{visible:()=>true},
+    drive:{},crowd:{selected:[]},notify:q=>notices.push(q),elapse:()=>assert.fail('unexpected work')}
+  const repairs=new Repairs(city,{active:r,live:new Map(),phys:{}})
+  const face=fixed('interaction.repairs.face')
+  assert.equal(repairs.prompt(),english(face))
+  assert.equal(repairs.act(),true)
+  assert.deepEqual(notices,[face])
+  assert.deepEqual(state.data,before)
 })
 
 for(const retry of ['table','clerk'])test(`refused Lester wage survives reload and can be claimed once at the ${retry}`,()=>{
