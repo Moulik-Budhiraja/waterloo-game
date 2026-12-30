@@ -45,7 +45,7 @@ export function bins(ctx:Context,journal:Journal){
      city.state.save()
      return true
     }),{
-     revision:v.revision,space:space(base,1.2,.79,aim.y-room.y,radius)}))
+     revision:JSON.stringify([item.id,v.revision]),space:space(base,1.2,.79,aim.y-room.y,radius)}))
   }
   return offers
  },()=>{})))

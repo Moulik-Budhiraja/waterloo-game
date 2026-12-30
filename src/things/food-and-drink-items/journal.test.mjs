@@ -333,6 +333,40 @@ test('set down a paid drink, discard a packed empty, then recover and finish the
  assert.equal(j.readUnit(id).outcome,'consumed')
  assert.deepEqual(inventory.get(j.readUnit(id).successor).place,pack)
 })
+test('a pending bin tap cannot discard the next empty after KeyE discards the first',async t=>{
+ const {Group,InstancedMesh,Matrix4}=await import('three')
+ const {createActivity}=await import('../player-activity-state/index.ts')
+ const {registerOwners}=await import('../player-activity-state/live.ts')
+ const {createResolver}=await import('../interaction-arbitration/index.ts')
+ const {bins}=await import('./bins.ts')
+ const a=start(),{inventory,j}=a
+ for(const key of ['coffee-1','short-1']){
+  const id=a.issue(key)
+  for(let n=0;n<3;n++)assert(a.send(a.q('portion',id),{elapsed:1.481}).ok)
+ }
+ const [first,second]=j.active().filter(u=>u.outcome==='shell')
+ assert.equal(inventory.get(first.id).revision,inventory.get(second.id).revision)
+ const activity=createActivity()
+ registerOwners(activity)
+ const resolver=createResolver(activity),group=new Group(),bin=new InstancedMesh(undefined,undefined,1)
+ bin.name='bin';bin.setMatrixAt(0,new Matrix4());group.add(bin)
+ const player={x:0,y:0,z:0,grounded:true}
+ bins({city:{state:a.city,life:{},drive:{}},rooms:{active:{group,l:{b:{id:1}},level:0,y:0}},player,controls:{},
+  get:key=>({'inventory-and-ownership':inventory,'interaction-arbitration':resolver})[key],onCleanup:fn=>t.after(fn)},j)
+ const view={actor:'player',item:'fists',lens:player,feet:player,width:960,height:540,fov:55,yaw:0,
+  matrix:new Matrix4().makeTranslation(0,-.803,0).toArray(),clear:()=>true}
+ assert.equal(resolver.present(view).interact.label,'Discard empty '+recipe(first.key).name)
+ const release=resolver.tap(0,0,'finger','1')
+ for(const down of [true,false])resolver.input({slot:'interact',device:'keyboard',control:'KeyE',down})
+ assert.equal(j.readUnit(first.id).outcome,'discarded')
+ assert.equal(resolver.present(view).interact.label,'Discard empty '+recipe(second.key).name)
+ release(0,0)
+ assert.equal(j.readUnit(second.id).outcome,'shell')
+ assert.equal(inventory.get(second.id).holder,'player')
+ resolver.tap(0,0,'finger','2')(0,0)
+ assert.equal(j.readUnit(second.id).outcome,'discarded')
+})
+
 test('a full bin keeps the held order. Acceptance moves the remainder and never creates a free dose',()=>{
  const a=start(),id=a.order('half')
  assert(a.bite())
