@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {bindCity} from '../inventory-and-ownership/city.ts'
-import {createInventory,itemId} from '../inventory-and-ownership/index.ts'
+import {createInventory,itemId,key} from '../inventory-and-ownership/index.ts'
+import {planLoosePickup} from '../held-props-and-grips/loose.ts'
 import {FoodItems} from './index.ts'
 import {Journal} from './journal.ts'
 import {accepts,advance,condition,consume,create,edible,rate,recipe} from './state.ts'
@@ -52,6 +53,48 @@ function start(saved,omit=false,service){
   save:()=>structuredClone({food:j.save(),graph:inventory.save(),data,serial,now}),
   allow(value){allowed=value;if(allowed)city.save()},time(t){now=t}}
 }
+for(const count of [11,12])test(`backpack pickup after a direct drink with ${12-count} slots free preserves the shell`,()=>{
+ const a=start(),{inventory,j,binding}=a,id=pack.parent,producer='loose-prop'
+ inventory.register('supplies',1,{units:Array.from({length:count},(_,i)=>({
+  key:String(i),owner:'player',place:pack,def:{kind:'notebook',mass:100,size:[150,100,10]}
+ }))})
+ binding.handling.fit=()=>!inventory.held('player').some(v=>v.grip)
+ const drop={actor:'player',producer,serial:inventory.serial(producer),minute:780,expected:{},changes:[
+  {id,kind:'drop',holder:'player',place:{anchor:key('loose',id),city:'Waterloo',room:'exterior',level:0,xyz:[4,.265,5],q:[0,0,0,1]}}
+ ]}
+ const plan=inventory.preview(drop)
+ assert.equal(plan.status,'valid',plan.reason)
+ assert.equal(inventory.commit({...drop,expected:plan.expected}).status,'committed')
+ assert.equal(binding.storage(),false)
+ const drink=a.order()
+ assert.ok(drink)
+ const pickup=()=>planLoosePickup(inventory,id,inventory.get(id).revision,780)
+ assert.deepEqual(pickup().changes.map(c=>c.id),[id]) // Never stow a live serving.
+ assert(a.bite());assert(a.bite());assert(a.bite())
+ const shell=j.readUnit(drink).successor,before=inventory.get(shell)
+ assert.deepEqual(before.place,right)
+ assert.equal(before.grip,1)
+ assert.equal(a.order(),undefined)
+ const request=pickup()
+ assert.equal(request.expected[id],inventory.get(id).revision)
+ assert.equal(request.changes.length,count===11?2:1)
+ if(count===11)assert.equal(request.expected[shell],before.revision)
+ assert.deepEqual(inventory.get(shell),before)
+ assert.equal(inventory.commit(request).status,'committed')
+ assert.ok(binding.storage())
+ const after=inventory.get(shell)
+ assert.equal(j.readUnit(shell).outcome,'shell')
+ assert.deepEqual(after.def,before.def)
+ assert.deepEqual(after.place,count===11?pack:right)
+ assert.equal(after.grip,count===11?0:1)
+ if(count===12){
+  assert.equal(a.order(),undefined)
+  assert.ok(j.deposit(shell,after.revision,'bin',12))
+  assert.equal(inventory.get(shell).grip,0)
+ }
+ assert.ok(a.order())
+ assert.equal(a.data.cash,41)
+})
 for(const count of [11,12])test(`final sip previews empty container space with ${12-count} pack slots free`,()=>{
  const a=start()
  a.inventory.register('supplies',1,{units:Array.from({length:count},(_,i)=>({

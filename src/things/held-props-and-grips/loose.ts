@@ -11,7 +11,8 @@ import type {createResolver,Handle} from '../interaction-arbitration/index.ts'
 import {fixed} from '../localized-text-system/screen.ts'
 import type {PlayerActivity} from '../player-activity-state/index.ts'
 import type {Residents} from '../resident-model/index.ts'
-import type {Inventory,Request} from '../inventory-and-ownership/index.ts'
+import {itemId,key,type Inventory,type Request} from '../inventory-and-ownership/index.ts'
+import {decode,recipe} from '../food-and-drink-items/state.ts'
 import {blend,bounds,defaults,frame,patchFrame,point,rotation,separation,transport} from './profiles.ts'
 import {space} from './impact.ts'
 import {hand,type Grips,type Sweep} from './index.ts'
@@ -20,6 +21,33 @@ const owner='loose-prop',actor='player'
 type Orders=ReturnType<typeof import('./orders.ts').bindOrders>
 type Move={id:string,profile:typeof defaults[number],start:number,heading:number,x:number,z:number,source:M,goal:M,token:string,
   request:Request,layer:Layer,handle:Handle,done:boolean,reverse?:number}
+export function planLoosePickup(inventory:Inventory,id:string,revision:number,minute:number){
+  const don=id===itemId('city-property','pack')
+  const request:Request={actor,producer:owner,serial:inventory.serial(owner),minute,
+    expected:{[id]:revision},changes:[don?{id,kind:'move',holder:null,place:{actor,slot:'back'}}:{id,kind:'hold',holder:null}]}
+  // Without a worn pack the last sip leaves its disposable shell in hand.
+  // Stow it in the same transaction, but never make room a condition of recovery.
+  if(don){
+    const shell=inventory.held(actor).find(v=>{
+      if(!v.grip||v.sealedBy||v.owner!==actor||!v.def.kind.startsWith('empty-'))return false
+      try{
+        const u=decode(v.def.condition)?.unit
+        return u?.outcome==='shell'&&!u.left&&u.id===v.id&&!!u.from&&
+          v.id===itemId('city-property',key('residue',u.from),1)&&v.def.kind==='empty-'+recipe(u.key).form
+      }catch{return false}
+    })
+    if(shell){
+      request.changes.push({id:shell.id,kind:'stow',holder:actor,place:{parent:id,slot:'main'}})
+      const combined=inventory.preview(request)
+      if(combined.status==='valid'&&combined.expected[id]===revision&&combined.expected[shell.id]===shell.revision)
+        return {...request,expected:combined.expected}
+      request.changes.pop()
+    }
+  }
+  const plan=inventory.preview(request)
+  if(plan.status!=='valid'||plan.expected[id]!==revision||!('actor' in plan.after[id])||plan.after[id].slot!==(don?'back':'right'))return
+  return {...request,expected:plan.expected}
+}
 export function bindLoose(ctx:Context,inventory:Inventory,grips:Grips,sweep:Sweep,orders:Orders){
   const {city,player:p,avatar,scene}=ctx
   const activity=ctx.get<PlayerActivity>('player-activity-state')
@@ -92,12 +120,8 @@ export function bindLoose(ctx:Context,inventory:Inventory,grips:Grips,sweep:Swee
     }
     const profile=profileFor(id)
     if(profile.variant==='life'&&city.state.data.item)return false
-    const don=id===pack.id
-    const request:Request={actor,producer:owner,serial:inventory.serial(owner),minute:residents.minute(),
-      expected:{[id]:source.revision},changes:[don?{id,kind:'move',holder:null,place:{actor,slot:'back'}}:{id,kind:'hold',holder:null}]}
-    const plan=inventory.preview(request)
-    if(plan.status!=='valid'||!('actor' in plan.after[id])||plan.after[id].slot!==(don?'back':'right'))return false
-    request.expected=plan.expected
+    const request=planLoosePickup(inventory,id,source.revision,residents.minute())
+    if(!request)return false
     const token=activity.begin('pickup',{owner,target:id,movement:'cancel-on-move'})
     if(!token)return false
     const result=playLayer(h,{kind:'held',token,start:p.elapsed,rate:1,loop:true,mask:masks.R,clip:{duration:1}})
