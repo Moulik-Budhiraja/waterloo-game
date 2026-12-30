@@ -40,7 +40,7 @@ function conversation(id=100067){
   return {city,crowd,valid,refresh,choose,id,displayed:()=>displayed,has:key=>choices.some(c=>c.field?.key===key)}
 }
 
-async function lunch(t,buy=true){
+async function lunch(t,buy=true,courier=true){
   const {FoodItems}=await import('../src/things/food-and-drink-items/index.ts')
   const {install}=await import('../src/things/food-and-drink-items/live.ts')
   const f=conversation(),{city,id}=f,inventory=createInventory()
@@ -50,7 +50,7 @@ async function lunch(t,buy=true){
   const services={'inventory-and-ownership':inventory,'interaction-arbitration':{register:()=>()=>{}},
     'resident-model':{resolve:(_,n)=>String(n)},'game-clock':{now:()=>({instant:minute*60000})},'save-state':{snapshot:()=>({status:'durable'})}}
   install({city,player:city.p,rooms:{},get:key=>services[key],onCleanup:fn=>t.after(fn),checkpoint(){}},new FoodItems())
-  assert.ok(city.state.order({id,x:1,z:0,place:'Arts Quad'}))
+  if(courier)assert.ok(city.state.order({id,x:1,z:0,place:'Arts Quad'}))
   if(buy)assert.ok(city.state.purchase('rocks'))
   return {...f,inventory,at:m=>{minute=m}}
 }
@@ -381,9 +381,8 @@ for(const kind of ['refill','opened','stolen'])for(const held of [false,true]){
   })
 }
 
-for(const held of [false,true])test(`fresh lunch ${held?'in hand remains deliverable without the backpack':'in a dropped backpack waits for pickup before acceptance'}`,async t=>{
-  const {city,crowd,id,choose,displayed,inventory}=await lunch(t)
-  const {state}=city,{item,work,property}=state.data,pack=itemId('city-property','pack')
+function foodPack(inventory){
+  const pack=itemId('city-property','pack')
   function move(change){
     const producer='loose-prop'
     const request={actor:'player',producer,serial:inventory.serial(producer),minute:0,expected:{},changes:[{id:pack,...change}]}
@@ -391,12 +390,59 @@ for(const held of [false,true])test(`fresh lunch ${held?'in hand remains deliver
     assert.equal(plan.status,'valid',plan.reason)
     assert.equal(inventory.commit({...request,expected:plan.expected}).status,'committed')
   }
+  return {
+    drop:()=>move({kind:'drop',holder:'player',place:{anchor:key('loose',pack),city:'Waterloo',room:'exterior',level:0,xyz:[4,.107,5],q:[0,0,0,1]}}),
+    pickup:()=>move({kind:'move',holder:null,place:{actor:'player',slot:'back'}})
+  }
+}
+
+for(const held of [false,true])test(`voluntary food gift ${held?'works in hand without a backpack':'requires reclaiming the dropped backpack'}`,async t=>{
+  const {city,crowd,id,choose,has,displayed,inventory}=await lunch(t,true,false)
+  const {state}=city,{item,property}=state.data,food=property.food,person=state.remember(id)
+  const {drop,pickup}=foodPack(inventory),offer='inventory.food.offer'
+  if(held)city.equip()
+  city.talk(crowd.selected[0])
+  assert.ok(has(offer))
+  drop()
+  assert.equal(state.property.storage(),false)
+  const before=structuredClone([inventory.get(food),item,person.trust,person.lunchReceived,state.data.cash])
+  if(!held){
+    choose(offer) // Stale selection from before the drop.
+    assert.equal(city.exchange,undefined)
+    assert.equal(state.food.stamp(),undefined)
+    assert.ok(!has(offer))
+    city.talk(crowd.selected[0])
+    assert.ok(!has(offer))
+    assert.equal(state.data.item,item)
+    assert.deepEqual([inventory.get(food),item,person.trust,person.lunchReceived,state.data.cash],before)
+    pickup()
+  }
+  city.talk(crowd.selected[0])
+  choose(offer)
+  assert.equal(displayed().key,'connections.dialogue.for-me-i-d-love-that')
+  assert.equal(city.exchange.kind,'gift')
+  assert.ok(city.exchange.stamp)
+  assert.equal(state.data.item,item)
+  assert.equal(person.lunchReceived,undefined)
+  assert.equal(person.trust,1)
+  assert.ok(state.share(id,item,undefined))
+  assert.equal(state.data.item,undefined)
+  assert.equal(person.lunchReceived,'rocks')
+  assert.equal(person.trust,2)
+  assert.equal(state.data.cash,31)
+  assert.equal(state.data.jobs,0)
+})
+
+for(const held of [false,true])test(`fresh lunch ${held?'in hand remains deliverable without the backpack':'in a dropped backpack waits for pickup before acceptance'}`,async t=>{
+  const {city,crowd,id,choose,displayed,inventory}=await lunch(t)
+  const {state}=city,{item,work,property}=state.data
+  const {drop,pickup}=foodPack(inventory)
   function deliver(){
     city.talk(crowd.selected[0])
     choose('connections.choice.deliver-order')
   }
   if(held)city.equip()
-  move({kind:'drop',holder:'player',place:{anchor:key('loose',pack),city:'Waterloo',room:'exterior',level:0,xyz:[4,.107,5],q:[0,0,0,1]}})
+  drop()
   assert.equal(state.property.storage(),false)
   if(!held){
     assert.equal(inventory.get(property.food).holder,null)
@@ -411,7 +457,7 @@ for(const held of [false,true])test(`fresh lunch ${held?'in hand remains deliver
     assert.equal(state.data.cash,31)
     assert.equal(state.data.jobs,0)
     city.close()
-    move({kind:'move',holder:null,place:{actor:'player',slot:'back'}})
+    pickup()
   }
   deliver()
   assert.equal(displayed().key,'connections.dialogue.thanks-let-me-cover-the-receipt-and-your-fe')

@@ -847,12 +847,17 @@ export class Connections {
       }
     }))
     const item=d.item
-    if(item&&this.state.canShare(id,item,w)){
+    const giftAccessible=()=>!!this.life.product||this.state.property?.storage()!==false
+    if(item&&giftAccessible()&&this.state.canShare(id,item,w)){
       const type=item.type
       choices.push(choice(ref('inventory.food.offer',{product:type}),()=>{
         if(this.exchange||this.crowd.hold!==id)return
         if(!this.facing(r)||range(this.p,r)>1.12||item.type!==type||!this.state.canShare(id,item,w)){
           this.close();this.notify(label('connections.notice.step-closer-and-check-your-order'));return
+        }
+        if(!giftAccessible()){
+          const field=label('device-services.reply.retrieve-backpack')
+          this.talk(r,alias(field),[field]);return
         }
         const unpack=!this.life.product
         this.equip()
