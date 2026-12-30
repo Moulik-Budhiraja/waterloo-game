@@ -469,6 +469,7 @@ export const messages=[
   message("recovery.hint.cause-walk-slowly-phone-recovery","recovery · hint",{"cause":"literal"},"{cause} · Walk slowly · Phone → Recovery",null),
   message("recovery.hint.next-value-phone-recovery","recovery · hint",{"next":"literal","value":"literal"},"{next}{value} · Phone → Recovery",null),
   message("recovery.hint.rested-value-min-left","recovery · hint",{"value":"literal"},"Rested · {value} min left",null),
+  message("recovery.line.resume-biryani-shift","recovery · line",{},"Sign back in at the biryani till to resume your shift.","Pointez de nouveau à la caisse du biryani pour reprendre votre quart de travail."),
   message("recovery.line.biryani-shift-sign-in-before-14-15","recovery · line",{},"Biryani shift · Sign in before 14:15",null),
   message("recovery.line.cause-time","recovery · line",{"cause":"literal","time":"literal"},"{cause} · {time}",null),
   message("recovery.line.clinic-visit-complete","recovery · line",{},"Clinic visit complete",null),

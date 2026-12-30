@@ -229,7 +229,8 @@ export class Recovery{
     const lines=[ref('recovery.line.cause-time',{cause:verbatim(h.cause),time:verbatim(time(m))})]
     if(h.helper!==undefined&&c.crowd.hold===h.helper)lines.push(ref('recovery.line.name-is-staying-with-you',{name:verbatim(firstName(h.helper))}))
     if(c.state.data.employment?.phase==='booked'){
-      lines.push(fixed('recovery.line.biryani-shift-sign-in-before-14-15'))
+      lines.push(c.state.data.employment.paid>0?fixed('recovery.line.resume-biryani-shift'):
+        fixed('recovery.line.biryani-shift-sign-in-before-14-15'))
       if(!offline)add(fixed('recovery.button.shifts'),()=>c.shifts())
     }
     const available=offline?undefined:nextSlot(day,m)

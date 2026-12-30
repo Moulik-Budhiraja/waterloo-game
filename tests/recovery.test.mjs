@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {CityState} from '../src/city-state.ts'
+import {roster,syncShift} from '../src/shifts.ts'
 import {Walker} from '../src/physics.ts'
 import {closing,nextSlot,Recovery} from '../src/recovery.ts'
 import {collisionAid} from '../src/recovery.ts'
@@ -153,6 +154,33 @@ test('interrupted contact, restored ticket, no second print and missed call',()=
  c.close();c.setMinute(871);h.restore()
  assert.equal(h.current.ticket,undefined)
  assert.equal(h.current.slot,undefined)
+})
+for(const paid of [0,240])test(`Recovery shows the ${paid?'interrupted':'initial'} shift reminder and keeps the Shifts shortcut`,()=>{
+ const {c,h,view}=fixture(),minute=paid?1080:840
+ c.setMinute(minute)
+ c.state.data.health={cause:'Fall',rest:0,walk:0,latest:h.now}
+ const s=c.state.data.employment={...roster(thu,minute),phase:paid?'working':'booked',paid}
+ syncShift(c.state,{day:thu,minute,here:false,busy:false,people:[]})
+ assert.equal(s.phase,'booked')
+ const before=structuredClone(s)
+ let opened=0
+ c.shifts=()=>opened++
+ c.recovery()
+ const {lines,buttons}=view(),deadline='recovery.line.biryani-shift-sign-in-before-14-15',resume='recovery.line.resume-biryani-shift'
+ assert.deepEqual(lines.filter(l=>l.key===deadline||l.key===resume).map(l=>l.key),[paid?resume:deadline])
+ if(paid){
+  const reminder=lines.find(l=>l.key===resume)
+  for(const [locale,text] of [['en-CA','Sign back in at the biryani till to resume your shift.'],
+   ['fr-CA','Pointez de nouveau à la caisse du biryani pour reprendre votre quart de travail.']]){
+   const result=resolve(reminder,locale)
+   assert.equal(result.fallback,undefined)
+   assert.equal(result.text,text)
+  }
+ }
+ buttons.get('Shifts')()
+ assert.equal(opened,1)
+ assert.deepEqual(s,before)
+ assert.equal(c.clock(),minute)
 })
 function booked(ticket=false){
  const f=fixture(),{h,c,act}=f
