@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {BackSide,BoxGeometry,DoubleSide,FrontSide,BufferGeometry,Color,Group,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,MeshLambertMaterial,OrthographicCamera,PerspectiveCamera,Scene,SphereGeometry,Texture,Vector3,WebGLCoordinateSystem} from 'three'
+import {BackSide,BoxGeometry,DoubleSide,FrontSide,BufferGeometry,Color,Group,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,MeshLambertMaterial,MeshPhongMaterial,OrthographicCamera,PerspectiveCamera,Scene,SphereGeometry,Texture,Vector3,WebGLCoordinateSystem} from 'three'
 import {courtMirror} from '../src/eng-court.ts'
+import {eligible,fixed,snapshot} from '../src/things/ambient-light-and-occlusion/scene.ts'
 import {WorldFinishes} from '../src/things/material-library/world.ts'
 import {bind,surfaceAt} from '../src/things/material-library/index.ts'
 import {Architecture} from '../src/buildings.ts'
@@ -186,6 +187,29 @@ test('prepared exteriors stay off scene until needed and retire with distance',(
   arch.update(-30,0)
   assert.ok(made.every(m=>disposed.includes(m)))
   assert.equal(arch.group.children.length,4)
+})
+
+test('ambient lighting counts both sides of a window or parked windscreen once',()=>{
+  const g=new BoxGeometry()
+  g.clearGroups()
+  for(let i=0;i<2;i++)g.addGroup(0,g.index.count,i)
+  const pair=[BackSide,FrontSide].map(side=>new MeshPhongMaterial({side,transparent:true,opacity:.23}))
+  const car=new InstancedMesh(g,pair,1)
+  const finishes=new WorldFinishes(),window=new Mesh(g,pair.map(m=>m.clone()))
+  finishes.track(window.material,'pane')
+  for(const mesh of [car,window]){
+    assert.ok(eligible(mesh))
+    assert.equal(fixed(mesh),mesh===window)
+    const packets=snapshot([mesh],new Vector3(),10)
+    assert.equal(packets.length,1)
+    assert.equal(packets[0].transmission,1-.23)
+    assert.equal(packets[0].end,g.index.count)
+  }
+  g.groups[0].count-=3
+  assert.equal(eligible(car),false,'different faces can have unrelated materials')
+  assert.equal(eligible(window),false)
+  for(const side of [...pair,...window.material])side.dispose()
+  car.dispose();g.dispose()
 })
 
 test('window passes share a finish through overrides, shader refreshes and disposal',()=>{

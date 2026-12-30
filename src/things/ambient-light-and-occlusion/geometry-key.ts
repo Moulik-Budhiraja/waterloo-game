@@ -1,5 +1,5 @@
 import {InstancedMesh,Matrix4,Sphere} from 'three'
-import type {Mesh} from './scene.ts'
+import {appearance,type Mesh} from './scene.ts'
 
 // Keep the ordered fields used to invalidate a baked page. Ordinary views
 // only compare numbers. Build a replacement key on the first difference,
@@ -33,7 +33,7 @@ export function geometryKey(){
       value(mesh.position.x);value(mesh.position.y);value(mesh.position.z);value(mesh.rotation.y)
       const p=mesh.parent
       value(p?.position.x);value(p?.position.y);value(p?.position.z);value(p?.rotation.y)
-      value(mesh.geometry.drawRange.start);value(mesh.geometry.drawRange.count);value(mesh.material.opacity)
+      value(mesh.geometry.drawRange.start);value(mesh.geometry.drawRange.count);value(appearance(mesh).opacity)
     },
     // Check the narrower footprint only after a change in the streamed
     // scene. A camera turn can replace a distant building's geometry.
@@ -56,7 +56,9 @@ export function geometryKey(){
     // fleet streams. Use the same world sphere as snapshot, conservatively
     // admitting every height. Traffic occupies the tail after count.
     vehicles(mesh:Mesh,count:number,x:number,z:number,radius:number,moving?:ReadonlySet<number>){
-      if(!(mesh instanceof InstancedMesh)||!mesh.material.visible||mesh.material.opacity<=0)return
+      if(!(mesh instanceof InstancedMesh))return
+      const material=appearance(mesh)
+      if(!material.visible||material.opacity<=0)return
       const g=mesh.geometry
       mesh.updateWorldMatrix(true,false)
       if(!g.boundingSphere)g.computeBoundingSphere()
@@ -69,9 +71,9 @@ export function geometryKey(){
       }
       if(!rows.length)return
       value(3);value(mesh.id);value(g.id);value(rows.length)
-      value(g.drawRange.start);value(g.drawRange.count);value(mesh.material.opacity)
+      value(g.drawRange.start);value(g.drawRange.count);value(material.opacity)
       const colour=mesh.instanceColor,data=mesh.instanceMatrix.array
-      const base=mesh.material.color
+      const base=material.color
       value(base.r);value(base.g);value(base.b)
       for(const n of mesh.matrixWorld.elements)value(n)
       // Keep the same inferred part IDs. Compare the poses and paint by

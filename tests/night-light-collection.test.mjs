@@ -44,6 +44,30 @@ function cycle(name){
 }
 const ids=rows=>rows.map(row=>row.id)
 
+test('separate back and front passes emit exactly the same window lights as double-sided glass',()=>{
+  const windows=paired=>{
+    const {scene,read,fixed,live}=setup(),b=new Batch()
+    b.glazing=true
+    for(let x=-20;x<=20;x+=4)b.face(x,3,5,3,2,0xffffff)
+    const mesh=b.mesh(new T.MeshPhongMaterial({side:T.DoubleSide,transparent:true}))
+    if(paired){
+      const g=mesh.geometry,front=mesh.material,back=front.clone()
+      front.side=T.FrontSide;back.side=T.BackSide
+      mesh.material=[back,front]
+      for(let i=0;i<2;i++)g.addGroup(0,g.index.count,i)
+    }
+    scene.add(mesh);read()
+    const lamps=fixed.at(-1)
+    live.detach()
+    mesh.geometry.dispose()
+    for(const m of [mesh.material].flat())m.dispose()
+    return lamps
+  }
+  const expected=windows(false)
+  assert.ok(expected.length)
+  assert.deepEqual(windows(true),expected)
+})
+
 test('a mounted light survey keeps packed storefronts packed across GPU upload and observes edits',()=>{
   const g=glass(),mesh=new T.Mesh(g),read=mountedSockets()
   const survey=()=>read(mesh,{building:4,level:0,room:false,glazing:false},0,0)

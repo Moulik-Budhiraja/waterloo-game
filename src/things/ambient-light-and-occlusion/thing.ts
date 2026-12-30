@@ -178,7 +178,14 @@ export default {
       const m=o.material
       if(!m)return
       if(o.userData.contactPlane)planes.set(m,m.colorWrite)
-      if(Array.isArray(m))return attachArray(m)
+      if(Array.isArray(m)){
+        attachArray(m)
+        if(!sheet&&eligible(o)&&fixed(o)){
+          if(inTransit(o))transient.push(o)
+          else objects[visible++]=o
+        }
+        return
+      }
       let info=materials.get(m)
       if(!info){
         info={draw:0,lit:eligible(o),kind:undefined}

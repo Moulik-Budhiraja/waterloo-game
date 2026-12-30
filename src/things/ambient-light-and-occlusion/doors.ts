@@ -1,5 +1,5 @@
 import {Matrix4,PlaneGeometry,type Object3D} from 'three'
-import {eligible,fixed,type Mesh} from './scene.ts'
+import {appearance,eligible,fixed,type Mesh} from './scene.ts'
 import type {Architecture} from '../../buildings.ts'
 import type {Point} from './index.ts'
 
@@ -77,7 +77,7 @@ export function leaves(panes:Mesh[],p:Point,u:ReturnType<typeof leafUniforms>){
     const {width,height}=m.geometry.parameters,e=m.matrixWorld.elements
     const scale=Math.hypot(e[0],e[2])
     if(!scale)continue
-    data.set([e[12],e[13],e[14],m.material.opacity,e[0]/scale,e[2]/scale,
+    data.set([e[12],e[13],e[14],appearance(m).opacity,e[0]/scale,e[2]/scale,
       width*scale/2,height*Math.abs(e[5])/2],8*count++)
     for(const part of m.parent.children)if('geometry' in part)poses.add(part as Mesh)
   }
