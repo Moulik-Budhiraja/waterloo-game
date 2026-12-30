@@ -687,7 +687,8 @@ export class Connections {
     }))
     choices.push(choice(label('connections.choice.leave'),()=>this.close()))
     this.shiftShown=phase==='training'?{page:'shift-training',phase,stamp,training:trainingWindow(this.state.data.employment!)}:
-      phase==='booked'||phase==='vacancy'||phase==='offer'||phase==='reserve'?{page:'shift-booking',phase,stamp}:undefined
+      phase==='booked'||phase==='vacancy'||phase==='offer'||phase==='reserve'||phase==='working'||phase==='meal'?
+        {page:'shift-booking',phase,stamp}:undefined
     this.show(page.heading,page.body,choices,this.shiftShown?.page)
   }
   jobs(){

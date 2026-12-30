@@ -274,6 +274,50 @@ for(const closed of [true,false])test(`reserve handoff leaves a ${closed?'closed
   if(!closed)assert.equal(f.panel.dataset.page,'Wallet')
 })
 
+for(const [phase,minute,expired] of [
+  ['working',1079,'shifts.button.work-until-18-00'],
+  ['working',1290,'shifts.button.take-meal-break'],
+  ['meal',1319,'shifts.button.resume-shift']
+]){
+  function activeMenu(){
+    const f=shiftMenu(3,minute,phase)
+    if(minute===1079)f.s.served=true
+    else{
+      f.s.paid=240
+      f.s.receipts.push({day:f.s.day,task:'Biryani till',minutes:240,cents:7200})
+      f.state.data.cash+=72
+    }
+    f.city.shifts()
+    assert.ok(f.button(expired))
+    return f
+  }
+  for(const preSync of [false,true])test(`open ${phase} updates at minute ${minute+1} (preSync=${preSync})`,()=>{
+    const f=activeMenu(),{s,state}=f,day=s.day,paid=s.paid,cash=state.data.cash,receipts=structuredClone(s.receipts)
+    const due=minute===1079,first=due?'shifts.button.take-meal-break':'shifts.button.check-tomorrow-s-roster'
+    if(phase==='meal')assert.ok(f.button('shifts.button.call-out'))
+    f.focusLeave()
+    const expected=[f.draws+1,first,'connections.choice.leave']
+    assert.deepEqual(f.tick(minute+1,preSync),expected)
+    assert.equal(f.button(expired),undefined)
+    assert.equal(f.button('shifts.button.call-out'),undefined)
+    assert.equal(f.heading,minute+1)
+    assert.equal(s.phase,due?'working':'finished')
+    assert.deepEqual(f.tick(minute+1,preSync),expected)
+    assert.deepEqual([s.day,s.minute,s.paid,state.data.cash,s.receipts],[day,minute+1,paid,cash,receipts])
+  })
+  test(`${phase} rollover at minute ${minute+1} leaves a replacement panel alone`,()=>{
+    const f=activeMenu()
+    f.city.show({args:{}},[],[],'Wallet')
+    const draws=f.draws,original=f.panel.firstElementChild
+    f.setClock(minute+1)
+    f.city.before(1/60)
+    assert.equal(f.s.minute,minute+1)
+    assert.equal(f.draws,draws)
+    assert.equal(f.panel.dataset.page,'Wallet')
+    assert.equal(f.panel.firstElementChild,original)
+  })
+}
+
 test('14:14 still allows accepting and signing in before the cutoff',()=>{
   const f=shiftMenu(3,854,'vacancy')
   f.button('shifts.button.offer-to-cover').click()
