@@ -19,19 +19,28 @@ function changedPlans(city:Connections){
   city.notify(words('neighbours.notice.the-situation-has-changed-talk-to-nora-agai'))
 }
 
+function requestOpened(s:Save,revision:number){
+  return s.phase==='offered'&&s.revision===revision+1&&s.time>=1022&&s.time<1027
+}
+
 export function noraDialogue(s:Save,city:Connections){
   const page='household-nora'
-  let shown:{body:HTMLElement,revision:number}|undefined
-  function show(text:Line,choices:Choice[]){
+  let shown:{body:HTMLElement,revision:number,planned:boolean}|undefined
+  function show(text:Line,choices:Choice[],initial=false){
     city.show(words('neighbours.page.nora'),text,choices,page)
     const body=city.panel.querySelector('p')
-    shown=body&&(s.phase==='offered'||s.phase==='agreed')?{body,revision:s.revision}:undefined
+    const planned=initial&&s.phase==='planned'
+    shown=body&&(planned||s.phase==='offered'||s.phase==='agreed')?{body,revision:s.revision,planned}:undefined
   }
   function update(){
     if(!shown)return
     if(!city.open||city.panel.dataset.page!==page||!city.panel.contains(shown.body)){shown=undefined;return}
     // The clock owner may already have applied the deadline before this frame.
     if(shown.revision===s.revision)return
+    if(shown.planned&&requestOpened(s,shown.revision)){
+      shown.revision=s.revision;shown.planned=false
+      return
+    }
     shown=undefined
     if(s.phase==='retry'&&s.time>=1027)changedPlans(city)
   }
@@ -41,13 +50,17 @@ export function noraDialogue(s:Save,city:Connections){
 export function noraGreeting(s:Save,before:number,available:()=>boolean,city:Connections){
   const thanks=action(s,'thanks',before)
   const revision=thanks?s.revision:before
-  const eligible=()=>available()&&revision===s.revision
+  const planned=s.phase==='planned'&&before===s.revision
+  // Only the initial greeting can follow the opening of this request. Do not
+  // greet Nora again: that would credit another familiarity interaction.
+  const current=()=>planned&&requestOpened(s,revision)?s.revision:revision
+  const eligible=()=>available()&&current()===s.revision
   function valid(){
     if(eligible())return true
     changedPlans(city)
     return false
   }
-  return {thanks,revision,eligible,valid}
+  return {thanks,get revision(){return current()},eligible,valid}
 }
 
 export function bookParcel(phys:Physics){
@@ -108,13 +121,14 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
   function greet(){
     const before=s.revision
     guard.resident?.('hello')
-    const {thanks,revision,eligible,valid}=noraGreeting(s,before,()=>!preview&&free()&&byNora(),city)
+    const greeting=noraGreeting(s,before,()=>!preview&&free()&&byNora(),city)
+    const {thanks,eligible,valid}=greeting
     if(thanks)save()
     let decide:ReturnType<NonNullable<Connections['numbers']>['offer']>
     function answer(yes:boolean){
       if(!valid())return
       const phone=yes?decide?.():undefined
-      if(action(s,yes?'accept':'decline',revision,phone)){
+      if(action(s,yes?'accept':'decline',greeting.revision,phone)){
         save()
         city.close()
         city.notify(yes?ref('neighbours.hint.books-ready',{value:verbatim(city.numbers?.finish(phone)??'')}):
@@ -152,7 +166,7 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
     city.dating?.topic('p0003',choices,eligible)
     dialogue.show(
       thanks?words('neighbours.dialogue.thanks-for-getting-those-books-to-ivo'):
-      felt??words('neighbours.dialogue.hi-nice-to-see-you'),choices)
+      felt??words('neighbours.dialogue.hi-nice-to-see-you'),choices,true)
     const shown=s.revision
     city.voice?.turn(actors[2],felt??fixed(thanks?'neighbours.speech.thanks':'neighbours.speech.hello'),
       ()=>!preview&&free()&&byNora()&&shown===s.revision)

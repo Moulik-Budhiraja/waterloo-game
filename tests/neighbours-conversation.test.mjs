@@ -4,8 +4,8 @@ import {action,carry,clock,path,start} from '../src/household.ts'
 import {noraDialogue,noraGreeting} from '../src/neighbours.ts'
 import {fixed} from '../src/things/localized-text-system/screen.ts'
 
-function conversation(agreed=false){
-  const local={year:2026,month:12,day:17,dayOfWeek:4,minute:1026}
+function conversation(agreed=false,minute=1026,available=()=>true){
+  const local={year:2026,month:12,day:17,dayOfWeek:4,minute}
   const s=start(local),notices=[]
   clock(s,local)
   if(agreed)assert.ok(action(s,'accept',s.revision))
@@ -14,16 +14,61 @@ function conversation(agreed=false){
     show(title,text,choices,page){this.open=true;this.panel.dataset.page=page;body={text}},
     close(){this.open=false;closed++},notify:q=>notices.push(q.key)}
   const dialogue=noraDialogue(s,city)
-  const greeting=noraGreeting(s,s.revision,()=>true,city)
-  dialogue.show(fixed('neighbours.dialogue.hi-nice-to-see-you'),[])
+  const greeting=noraGreeting(s,s.revision,available,city)
+  dialogue.show(fixed('neighbours.dialogue.hi-nice-to-see-you'),[],true)
+  function openRequest(){clock(s,{...local,minute:1022})}
   function expire(preApplied=false){
     const target=preApplied?structuredClone(s):s
     clock(target,{...local,minute:1027})
     if(preApplied)Object.assign(s,target)
     dialogue.update()
   }
-  return {s,city,notices,dialogue,greeting,expire,closed:()=>closed}
+  return {s,city,notices,dialogue,greeting,openRequest,expire,closed:()=>closed}
 }
+
+for(const decision of ['accept','decline'])test(`17:01 greeting follows the new request and permits ${decision} at its current revision`,()=>{
+  const f=conversation(false,1021),before=f.greeting.revision
+  assert.equal(f.s.phase,'planned')
+  const original=f.city.panel.querySelector('p')
+  f.openRequest()
+  assert.equal(f.greeting.valid(),true,'How’s it going before the next frame')
+  f.dialogue.update()
+  assert.equal(f.city.panel.querySelector('p'),original)
+  assert.equal(f.greeting.valid(),true,'number topic remains eligible')
+  assert.equal(f.s.phase,'offered')
+  assert.equal(f.greeting.revision,before+1)
+  assert.equal(action(f.s,decision,before),false)
+  assert.ok(action(f.s,decision,f.greeting.revision))
+  assert.equal(f.s.phase,decision==='accept'?'agreed':'retry')
+  assert.equal(f.greeting.eligible(),false)
+  assert.equal(f.closed(),0)
+  assert.deepEqual(f.notices,[])
+})
+
+for(const replacement of [false,true])test(`17:01 greeting across both boundaries preserves ${replacement?'a replacement':'the expiry guard'}`,()=>{
+  const f=conversation(false,1021)
+  if(replacement)f.city.show(null,null,[],f.city.panel.dataset.page)
+  f.openRequest();f.dialogue.update()
+  assert.ok(f.city.open)
+  f.expire(true)
+  assert.equal(f.greeting.eligible(),false)
+  assert.equal(f.city.open,replacement)
+  assert.equal(f.closed(),replacement?0:1)
+  assert.equal(f.notices.length,replacement?0:1)
+})
+
+test('opening the request does not waive proximity or unrelated revision checks',()=>{
+  let nearby=true
+  const f=conversation(false,1021,()=>nearby)
+  nearby=false;f.openRequest()
+  assert.equal(f.greeting.eligible(),false)
+  nearby=true
+  assert.equal(f.greeting.eligible(),true)
+  f.s.revision++
+  assert.equal(f.greeting.valid(),false)
+  assert.equal(f.closed(),1)
+  assert.equal(f.s.phase,'offered')
+})
 
 for(const agreed of [false,true])for(const initial of [true,false]){
   test(`17:07 dismisses Nora's ${agreed?'agreed':'offered'} ${initial?'greeting':'follow-up'} once`,()=>{
