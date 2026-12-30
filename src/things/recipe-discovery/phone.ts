@@ -46,7 +46,10 @@ export function projectsPhone(ctx:Context,c:Crafting,runtime:ReturnType<typeof c
       if(pending&&node)void pending.then(refresh)
     }
     const options=[choice(original(t('Search','Rechercher')),submit),
-      choice(original(t('Meet the tutors','Rencontrer les tuteurs')),showDirectory),...subjects.map(s=>choice(original(subjectName(s,t('en','fr')==='fr')),()=>results(s))),back(()=>city.phone())]
+      choice(original(t('Meet the tutors','Rencontrer les tuteurs')),showDirectory),...subjects.map(s=>{
+        const name=subjectName(s,t('en','fr')==='fr')
+        return choice(original(name),()=>results(name))
+      }),back(()=>city.phone())]
     city.show('projects.walk',t('Free workshop plans','Plans d’atelier gratuits'),options,'project-search')
     if(panel.dataset.page!=='project-search')return
     // The phone captures gameplay keydowns, but leaves native search submission intact.

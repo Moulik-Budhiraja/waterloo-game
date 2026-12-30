@@ -69,7 +69,7 @@ export function article(p:Product,fr=false){
   return [verb+' · '+tools.join(' + '),materials(p,fr).join(' + ')+' → '+title(p,fr),...instructions(p,fr)]
 }
 export function search(c:Crafting,query:string){
-  const terms=query.trim().toLowerCase().split(/\s+/)
+  const terms=label(query).trim().toLowerCase().split(/\s+/)
   return catalogue(c).filter(p=>{
     if(!publicDesign(p))return false
     const r=p.routes[0]
