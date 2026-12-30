@@ -42,3 +42,26 @@ The driver accepts each case separately. It records identical frames once per ca
 The stock planner takes an explicit assignment. Use vacant for an unknown household. Keep the permanent position even when a child leaves. The station reads possession from Inventory and board condition from DamageModel. A checkpoint includes both owners' journals and the interrupted hinge states. Reconstruct with the same placement, assignment and seed. The display uses the original triangle ranges for the leaves and broken boards. Reuse the recipe for the selected model when projecting a frame.
 
 The arbitrary storage interaction hook and the household programme are absent. No additional key listener or live inventory writer is installed. The next room integration must supply permanent placement keys, beneficiaries, real contact evidence and the shared save owner before publishing.
+
+## Occupied coverage and rendering, milestone 3
+
+Run `node --test tools/things/storage-and-shelving-home/*.test.mjs` and
+`node tools/things/storage-and-shelving-home/check.mjs --case 6,7,8 --out ../coverage`.
+The output path must be fresh. Set CHROME_PATH for another local Chromium build.
+The cases also run separately. The grid and the lossless comparisons use the
+running renderer and the original Blender goods.
+
+Use programme(service, demands, contextFor) for a detached, deterministic
+proposal per physical slot. Supply authoritative room evidence, including
+lease resolution before calling. Conflicting duplicate slots fail closed.
+Keep existing inventory and lost position keys in the owner's ledger. The
+pending audit enumerates candidates separately from population records.
+Neither source implies a join. No live publication occurs here.
+
+Grid records include the overlapping replacement as assembly 113. Colour
+geometry is batched by material after transforming the occupied poses.
+For a stationary single-sample target the reduced index keeps triangles
+which might touch a sample, including a subpixel guard. Recompute on camera
+or pose change. Full geometry supplies the static shadow before comparison.
+Never use these indices for unrelated passes or for multisampled output.
+The normal chase and wide stage still render the full asset.

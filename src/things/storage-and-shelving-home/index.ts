@@ -134,3 +134,5 @@ export function HomeStorage(api:Furniture,recipes:Record<string,Recipe>){
   on(fn:(id:string)=>void){listeners.add(fn);return ()=>listeners.delete(fn)},
   dispose(){entries.clear();listeners.clear()}}
 }
+
+export {programme,choices,style,stockFor,type Demand} from './programme.ts'

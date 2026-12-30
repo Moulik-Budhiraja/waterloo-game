@@ -1,3 +1,6 @@
+import {compare} from './compare.ts'
+import {grid} from './grid.ts'
+import {stockFor,programme,type Demand} from './programme.ts'
 import {station,type Command} from './station.ts'
 import {display} from './display.ts'
 import type {Assignment} from './stock.ts'
@@ -55,6 +58,7 @@ export function stage(ctx:Host,open:()=>Promise<ReturnType<typeof HomeStorage>>)
  let service:ReturnType<typeof HomeStorage>,def:Definition
  let line:Assignment|undefined,active:ReturnType<typeof station>|undefined
  let visual:Awaited<ReturnType<typeof display>>|undefined,save:ReturnType<ReturnType<typeof station>['checkpoint']>|undefined
+ let subject:T.Object3D
  const release:(()=>void)[]=[]
  function reset(){
   active?.dispose();active=undefined;visual=undefined;save=undefined;line=undefined;generation++;time=0;controls={};extra={};info=undefined
@@ -90,7 +94,7 @@ export function stage(ctx:Host,open:()=>Promise<ReturnType<typeof HomeStorage>>)
    if(!(obj instanceof T.Mesh))continue
    const m=obj.material as T.MeshStandardMaterial
    const name=m.name==='steel'?'metals':m.name==='plastic'?'plastics':m.name
-   const key=family+'-'+name
+   const key=family+'-'+model+'-'+name
    release.push(registerFinish(key,name,{}))
    if(name==='plastics'){m.transparent=true;m.depthWrite=false;m.opacity=.35}
    const descriptor={owner:family,part:id,family:key,wear:'clean' as const,seed:0,
@@ -128,7 +132,7 @@ export function stage(ctx:Host,open:()=>Promise<ReturnType<typeof HomeStorage>>)
     visual=view;release.push(view.release);active=next
    }catch(e){next.dispose();throw e}
   }
-  root.add(level.scene)
+  subject=level.scene;root.add(subject)
   wall.position.z=-def.data.size[2]/2000-(height(model)?0:.02)
   const bounds=new T.Box3().setFromObject(level.scene,true)
   info={samples,size:bounds.getSize(new T.Vector3()).toArray(),cost:costFor(a,'square',0,{instance:model},1)}
@@ -155,7 +159,31 @@ export function stage(ctx:Host,open:()=>Promise<ReturnType<typeof HomeStorage>>)
    return renderer.domElement.toDataURL('image/jpeg',.95).split(',')[1]
   }finally{renderer.shadowMap.enabled=shadows;renderer.shadowMap.autoUpdate=auto}
  }
- return {reset,fixture:(key:string,assignment?:Assignment)=>{reset();model=key;line=assignment},
+ async function renderGrid(names:string[]){
+  const models=new Map<string,T.Object3D>(),held:(()=>void)[]=[]
+  try{
+   for(const key of names){
+    reset();model=key;line=stockFor(key)
+    await prepare()
+    visual!.update(active!.inspect())
+    subject.removeFromParent()
+    models.set(key,subject)
+    held.push(...release.splice(0))
+   }
+   const ref=openMaterials(renderer)
+   try{
+    await ref.ready
+    const materials=ref.stats()
+    return [false,true].map(stress=>({...grid(renderer,models,stress),materials}))
+   }finally{ref.release()}
+  }finally{reset();for(const fn of held.reverse())fn()}
+ }
+ return {reset,grid:renderGrid,open:async()=>{service=await open()},
+  audit:(rows:Demand[])=>({decisions:programme(service,rows,(_,m)=>fixture(service.get(m)!)),cache:service.audit('both')}),
+  compare:(z:number,pane:boolean)=>{
+   visual?.update(active!.inspect())
+   return compare(renderer,scene,root,subject,ceiling,z,pane)
+  },fixture:(key:string,assignment?:Assignment)=>{reset();model=key;line=assignment},
   command:(c:Command)=>active!.command(c),
   fault:(name:string,on=true)=>active!.fault(name,on),
   hit:(bay:string,dose:number,replay=false)=>active!.hit(bay,dose,replay),
