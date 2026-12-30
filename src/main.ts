@@ -593,9 +593,7 @@ async function start(){
     vehicle:()=>{
       if(cycles.enabled()&&cycles.near()===0){
         if(cycles.airborne)return []
-        const riding=cycles.mounted,brake=cycles.speed>.55
-        const verb=riding?brake?'brake':'dismount':!cycles.resident.lease?'rent':cycles.helmet?'mount':'helmet'
-        const label=verb==='rent'?ref('cycle.action.rent',{amount:100,rate:35}):fixed(verb==='brake'?'cycle.action.brake':verb==='dismount'?'cycle.action.dismount':verb==='mount'?'cycle.action.mount':'cycle.action.helmet')
+        const riding=cycles.mounted,{verb,label}=cycles.bicycleAction(),brake=verb==='brake'
         return [actionOffer('cycle-0',verb,label,riding?240:185,()=>cycles.act(),
           {intent:riding?brake?'control':'exit':'enter',context:{owner:'transport',speed:cycles.speed}})]
       }

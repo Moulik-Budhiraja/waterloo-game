@@ -7,7 +7,7 @@ import {Vector2} from 'three'
 import {createActivity} from '../src/things/player-activity-state/index.ts'
 import {registerOwners} from '../src/things/player-activity-state/live.ts'
 import {BicycleService} from '../src/things/bicycle-riding/index.ts'
-import {solve} from '../src/things/bicycle-riding/road.ts'
+import {recover,solve} from '../src/things/bicycle-riding/road.ts'
 
 const source=new URL('../src/cycles.ts',import.meta.url).href
 const hooks=registerHooks({load(url,context,nextLoad){
@@ -101,12 +101,49 @@ test('bicycle dismount avoids station witness B and counts the officer only on f
   assert.equal(cycles.mounted,false)
 })
 
-test('airborne bicycle shows status only and ignores actions until landing',t=>{
+function panelEnvironment(t){
   for(const [key,value] of Object.entries({innerWidth:900,innerHeight:700,document:{getElementById:()=>null}})){
     const previous=Object.getOwnPropertyDescriptor(globalThis,key)
     Object.defineProperty(globalThis,key,{configurable:true,value})
     t.after(()=>{if(previous)Object.defineProperty(globalThis,key,previous);else delete globalThis[key]})
   }
+}
+
+test('righting replaces Mount and Return with Cancel until interrupted or mounted',t=>{
+  panelEnvironment(t)
+  const {cycles:c}=mounted(0)
+  const panel={hidden:false,style:{},offsetTop:0,offsetHeight:40}
+  Object.assign(c,{active:-1,mounted:false,panel,extra:{style:{}},messageBay:0,charge:75,
+    resident:{lease:true,cents:4500,inventory:{helmet:true,bagKg:3}},enabled:()=>true,life:{},near:()=>0})
+  c.vehicles[0].at.set(255.031,-244.709)
+  c.phys.outdoor={blocked:()=>false}
+  c.bike.fall(1)
+  for(let i=0;i<49;i++)recover(c)
+  function check(verb,label,canReturn){
+    c.refreshText()
+    assert.equal(c.bicycleAction().verb,verb)
+    assert.ok(panel.textContent.includes('R · '+label),panel.textContent)
+    assert.equal(c.extra.hidden,!canReturn)
+    if(canReturn)assert.match(c.extra.textContent,/Return bike/)
+  }
+  check('mount','Mount',true)
+  c.act();recover(c)
+  check('cancel','Cancel',false)
+  c.act()
+  assert.equal(c.bike.lifting,0)
+  assert.equal(c.mounted,false)
+  check('mount','Mount',true)
+  c.act()
+  for(let i=0;i<47;i++)recover(c)
+  check('cancel','Cancel',false)
+  recover(c)
+  assert.equal(c.mounted,true)
+  assert.equal(c.resident.lease,true)
+  check('dismount','Dismount',false)
+})
+
+test('airborne bicycle shows status only and ignores actions until landing',t=>{
+  panelEnvironment(t)
   const {cycles,saddle}=mounted(0)
   const panel={hidden:false,style:{},offsetTop:0,offsetHeight:40}
   let saves=0,changes=0
