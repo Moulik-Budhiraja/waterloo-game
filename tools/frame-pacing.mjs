@@ -121,6 +121,9 @@ await withPlayer(tmpdir(),async(browser,url)=>{
    try{
      const page=await ctx.newPage(),errors=[]
      page.on('pageerror',e=>errors.push(e))
+     // Streaming catches rejected tile loads and reports them to the console.
+     // Missing scenery can make a broken run look faster.
+     page.on('console',m=>{if(m.type()==='error')errors.push(Error(m.text()))})
      page.on('response',r=>{if(r.status()>=400)errors.push(Error(r.url()))})
      await page.route('**/conditions',r=>r.fulfill({json:{clock:Date.parse(c.when),report:null}}))
      await page.addInitScript(({seed,sky})=>{

@@ -895,3 +895,25 @@ test('a shop in the retention band is not published until the player approaches'
   p.x=-40;p.elapsed=.8;rooms.scan(p)
   assert.equal(rooms.live.size,0)
 })
+
+test('the tile survey can yield between triangle runs without losing terrain data',async()=>{
+  const ground=new Ground(new Int16Array(257*257).buffer)
+  const terrain=new Terrain({tiles:['0_0']},ground,{})
+  const reference=terrain.shape(0,0,new Surfaces())
+  const surfaces=new Surfaces(),steps=Terrain.build(ground,0,0,surfaces)
+  let yields=0
+  let step=steps.next()
+  while(!step.done){
+    assert.equal(surfaces.tiles.size,0)
+    await Promise.resolve()
+    yields++
+    step=steps.next()
+  }
+  assert.ok(yields>1)
+  assert.ok(surfaces.tiles.has('0_0'))
+  const live=step.value
+  assert.deepEqual(live.index.array,reference.index.array)
+  for(const k of Object.keys(reference.attributes))assert.deepEqual(live.attributes[k].array,reference.attributes[k].array)
+  reference.dispose();live.dispose()
+  assert.equal(surfaces.tiles.size,0)
+})
