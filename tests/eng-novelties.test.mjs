@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {Walker} from '../src/physics.ts'
+import {PlayerController} from '../src/things/player-controller/controller.ts'
 import {dressStudent} from '../src/eng-hoodie.ts'
 import {approaches,actions} from './activity.mjs'
 import {where,interior} from './world.mjs'
@@ -32,7 +33,12 @@ test('Changing at Novelties preserves the rig, leaves other students alone and w
     point.run(f=>notes.push(f))
     assert.equal(notes.length,2)
     assert.equal(point.label,next)
+    const pose=PlayerController.prototype.presentation.call({active:true,service:{},p,interpolatedFeet:()=>[0,0,0]})
+    assert.notEqual(pose,p)
+    dressStudent(scene,pose)
+    const presented=geometry(scene)
     dressStudent(scene,p)
+    assert.equal(presented,geometry(scene),next)
     dressStudent(other,new Walker())
     assert.equal(geometry(other),regular)
   }
