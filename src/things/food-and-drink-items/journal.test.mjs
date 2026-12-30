@@ -16,7 +16,7 @@ function start(saved,omit=false,service){
  binding.handling.fit=()=>true
  const book=data.property,events=[]
  const j=new Journal({inventory,book,binding,save:()=>{city.save();return true},checkpoint(){},durable:()=>allowed,
-  now:()=>now,publish:(u,d)=>{events.push([u.id,d?.key]);service?.publish(u,d)}},omit?undefined:saved?.food)
+  now:()=>now,minute:()=>780,publish:(u,d)=>{events.push([u.id,d?.key]);service?.publish(u,d)}},omit?undefined:saved?.food)
  const detach=j.attach('kitchen',{allows:()=>true})
  let serial=saved?.serial??1
  function q(verb,id,extra={}){
@@ -399,13 +399,15 @@ test('spoiled ingredient keeps the fresh input, dish slot and serial untouched',
  assert.equal(a.inventory.get(id),undefined)
 })
 
-test('four paid meals: set down only the held dirty plate, retaining it on its table after reload',async t=>{
+for(const [venue,x,z,dropped] of [[2100250005,425.371,-355.605,true],[2100250005,425.371,-355.605,false],[2100280102,531.913,-583.751,false]])
+test(`four paid meals at ${venue} with ${dropped?'reclaimed':'continuously worn'} pack: set down only the held dirty plate and retain it after reload`,async t=>{
  const {tables}=await import('./tables.ts')
  const {supports}=await import('./placements.ts')
  const {drawings}=await import('./draw.ts')
  const {Group}=await import('three')
  const a=start(),{inventory,j,binding}=a
- const point={id:2100250005,level:1,xyz:[425.371,0,-355.605],product:'meal'}
+ const point={id:venue,level:1,xyz:[x,0,z],product:'meal'}
+ binding.handling.fit=()=>!inventory.held('player').some(v=>v.grip)
  function finish(){
   const id=a.order('meal',point)
   assert.ok(id)
@@ -414,9 +416,40 @@ test('four paid meals: set down only the held dirty plate, retaining it on its t
   return id
  }
  const packed=[finish(),finish(),finish()]
- const {pickup}=droppedPack(0,a),id=finish()
+ let id
+ if(dropped){
+  const {pickup}=droppedPack(0,a)
+  id=finish()
+  assert.equal(inventory.commit(pickup()).status,'committed')
+ }else{
+  const contents=packed.map(other=>inventory.get(other))
+  for(const plate of contents)assert.deepEqual(plate.place,pack)
+  id=a.order('meal',point)
+  assert.ok(id)
+  for(let n=0;n<3;n++)assert.ok(a.bite())
+  const revision=inventory.get(id).revision
+  assert.equal(j.readUnit(id).left,1)
+  const before=a.save()
+  assert.equal(j.needsContainerSpace(id,revision,780),false)
+  assert.deepEqual(a.save(),before)
+  let attempts=0
+  const refuse=()=>{attempts++;return false}
+  assert.equal(j.bite(id,revision-1,'player',refuse),false)
+  assert.equal(attempts,0)
+  assert.equal(j.bite(id,revision,'player',refuse),false)
+  assert.equal(attempts,1)
+  assert.deepEqual(a.save(),before)
+  assert.ok(a.bite())
+  assert.equal(j.bite(id,revision,'player',refuse),false)
+  assert.equal(attempts,1)
+  assert.equal(j.save().doses.filter(d=>d.unit===id).length,4)
+  assert.equal(j.readUnit(id).outcome,'dirty')
+  assert.equal(a.book.food,undefined)
+  assert.equal(a.data.item,undefined)
+  assert.ok(binding.storage())
+  assert.deepEqual(packed.map(other=>inventory.get(other)),contents)
+ }
  assert.equal(a.data.cash,1)
- assert.equal(inventory.commit(pickup()).status,'committed')
  const held=inventory.get(id)
  assert.equal(held.grip,2)
  assert.equal(binding.handling.fit(),false)
