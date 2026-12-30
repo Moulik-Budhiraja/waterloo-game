@@ -51,6 +51,8 @@ test('a scripted game records new participants even when the same lineup is edit
   const [row]=w.engine.owed()
   assert.deepEqual(row.a,['p0001','p0002'])
   assert.deepEqual(row.full,[])
+  assert.equal(w.engine.save().due[0],row)
+  assert.throws(()=>row.a.pop(),TypeError)
   w.engine.stop()
 })
 
