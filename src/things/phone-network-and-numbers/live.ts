@@ -17,7 +17,8 @@ const network={
 const signal=(reason:string)=>Object.hasOwn(network,reason)?network[reason as keyof typeof network]:'phone-network-and-numbers.notice.service-unavailable'
 
 export function mobile(city:Connections,phone:Carrier,clock:GameClock,sample:()=>void){
-  let count=0,home:Line='',last='',active=false
+  const billPage='phone-bill'
+  let count=0,home:Line='',last='',active=false,billDirty=false
   function sync(){
     const a=account(city.state),sale=a.phone==='original'?undefined:a.offers[a.phone]
     if(a.phone==='original')phone.bindDevice('original')
@@ -25,6 +26,10 @@ export function mobile(city:Connections,phone:Carrier,clock:GameClock,sample:()=
     const source=phone.source()
     if((a.left||city.state.data.custody)&&source)phone.power(source,false)
     if(active&&(!city.open||city.devices.client!=='Phone'||a.left||a.revoked||city.state.data.custody))screen(false)
+    if(billDirty){
+      billDirty=false
+      if(active&&city.panel.dataset.page===billPage)showBill()
+    }
     if(active&&home&&city.panel.classList.contains('apps')){
       const body=city.panel.querySelector('p'),facts=status()
       if(body&&facts.stamp!==last){bindLines(body,facts.lines());last=facts.stamp}
@@ -54,21 +59,25 @@ export function mobile(city:Connections,phone:Carrier,clock:GameClock,sample:()=
   }
   function options(choices:Choice[]){
     power(choices)
-    choices.push(choice(label('phone.network.bill'),()=>{
-      const p=phone.plan()!,b=p.oldest,actions:Choice[]=[]
-      if(b)actions.push(choice(ref('phone.bill.pay',{amount:b.remaining}),()=>{
-        const now=phone.plan()?.oldest
-        if(!now||now.period!==b.period||now.remaining!==b.remaining)return city.phone()
-        const result=phone.pay('home:'+b.period+':'+b.remaining,b.period,b.remaining)
-        city.notify(label(signal(result)));city.phone()
-      }))
-      actions.push(choice(label('phone.home.back'),()=>city.phone()))
-      city.show(label('phone-network-and-numbers.page.phone-bill'),b?
-        ref('phone.bill.due',{date:b.due,amount:b.remaining,arrears:p.arrears}):
-        p.due>253402318799999?ref('phone.network.end',{amount:p.arrears}):ref('phone.bill.current',{date:p.due,amount:price}),actions)
+    choices.push(choice(label('phone.network.bill'),showBill))
+  }
+  function showBill(){
+    billDirty=false
+    const p=phone.plan()!,b=p.oldest,actions:Choice[]=[]
+    if(b)actions.push(choice(ref('phone.bill.pay',{amount:b.remaining}),()=>{
+      const now=phone.plan()?.oldest
+      if(!now||now.period!==b.period||now.remaining!==b.remaining)return city.phone()
+      const result=phone.pay('home:'+b.period+':'+b.remaining,b.period,b.remaining)
+      city.notify(label(signal(result)));city.phone()
     }))
+    actions.push(choice(label('phone.home.back'),()=>city.phone()))
+    city.show(label('phone-network-and-numbers.page.phone-bill'),b?
+      ref('phone.bill.due',{date:b.due,amount:b.remaining,arrears:p.arrears}):
+      p.due>253402318799999?ref('phone.network.end',{amount:p.arrears}):ref('phone.bill.current',{date:p.due,amount:price}),actions,billPage)
   }
   function open(choices:Choice[],summary:Line){
+    // Home replaces the bill after payment; don't refresh the outgoing page in sync().
+    billDirty=false
     sync();sample()
     if(!phone.status()!.charge){
       screen(false)
@@ -94,6 +103,7 @@ export function mobile(city:Connections,phone:Carrier,clock:GameClock,sample:()=
     return false
   }
   const off=phone.subscribe(e=>{
+    if(e.type==='billIssued'||e.type==='billChanged')billDirty=true
     if(e.reason==='shutdown'&&active)city.close()
     if(e.type==='statusChanged'&&e.reason.endsWith('%')&&e.device===phone.status()?.id)city.notify(ref('phone.network.battery',{level:literal(e.reason)}))
   })
