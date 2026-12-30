@@ -122,6 +122,7 @@ export class Devices {
   search(laptop?:boolean,seller?:number){
     if(!this.city.remote())return
     const c=this.city,a=this.a,choices:Choice[]=[]
+    const results=()=>this.search(laptop,seller)
     for(const key of models){
       const item=equipment[key],s=c.stops[item.stop],sale=a.offers[key]
       if(!s||sale?.buyer!==undefined||(seller!==undefined?s.id!==seller:(key==='fold')!==laptop))continue
@@ -133,9 +134,9 @@ export class Devices {
           if(!c.remote())return
           if(sale){delete a.offers[key];message(a,ref('device-services.inbox.cancelled-item',{item:verbatim(item.name)}));c.state.save()}
           else if(!arrange(c.state,key,s)){c.show(label('device-services.page.no-reply'),
-            label('device-services.dialogue.seller-unavailable'),[choice(label('phone.home.back'),()=>c.listings())]);return}
-          this.search(laptop,seller)
-        }),choice(label('phone.home.jobs'),()=>c.jobs()),choice(label('phone.home.back'),()=>c.listings())]
+            label('device-services.dialogue.seller-unavailable'),[choice(label('phone.home.back'),results)]);return}
+          results()
+        }),choice(label('phone.home.jobs'),()=>c.jobs()),choice(label('phone.home.back'),results)]
         c.show(item.name,
           ref('device-services.line.name-place-direction-details-amount-value',
           {
@@ -145,7 +146,7 @@ export class Devices {
       }))
     }
     const count=choices.length
-    choices.push(choice(label('phone.home.back'),()=>c.listings()))
+    choices.push(choice(label('phone.home.back'),()=>seller!==undefined?this.nearby():c.listings()))
     c.show(seller!==undefined?c.stops.find(s=>s.id===seller)!.place:
       laptop?label('device-services.page.used-laptops'):
       label('device-services.page.used-phones'),
