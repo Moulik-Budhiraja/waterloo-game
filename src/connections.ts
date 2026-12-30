@@ -676,8 +676,12 @@ export class Connections {
     if(this.state.data.custody)return
     const d=this.state.data,w=d.work
     if(w){
-      this.show(ref('connections.heading.courier-amount-fee',{amount:Math.round((w.fee)*100)}),[this.destination(),w.kind==='lunch'?
-        label('connections.job.delivery'):ref(w.collected?'connections.job.relay':'connections.job.collect',{name:literal(firstName(w.customer.id))})],[
+      const participant=w.kind==='message'?d.people[(w.collected?w.customer:w.from!).id]:undefined
+      this.show(ref('connections.heading.courier-amount-fee',{amount:Math.round((w.fee)*100)}),[this.destination(),
+        w.kind==='lunch'?label('connections.job.delivery'):
+        participant&&participant.trust<0?label(participant.hits>1?'connections.job.cancel-message':
+          d.owed?'connections.job.settle-apologize':'connections.job.apologize'):
+        ref(w.collected?'connections.job.relay':'connections.job.collect',{name:literal(firstName(w.customer.id))})],[
         choice(label('connections.choice.track-job'),()=>this.close()),choice(label('connections.choice.shifts'),()=>this.shifts()),choice(label('connections.choice.cancel-job'),
           ()=>{
             if(w.kind==='message'&&w.collected&&this.notice?.key==='connections.hint.find-name')this.until=0
@@ -777,7 +781,7 @@ export class Connections {
         this.talk(r)
       }))
     }
-    if(w&&(w.collected?w.customer.id:w.from?.id)===id){
+    if(w&&(w.collected?w.customer.id:w.from?.id)===id&&(w.kind!=='message'||mem.trust>=0)){
       choices.push(choice(!w.collected?label('connections.choice.collect-message'):
         w.kind==='lunch'?label('connections.choice.deliver-order'):
         label('connections.choice.pass-on-message'),

@@ -32,7 +32,7 @@ function conversation(id=100067){
     const option=choices.find(c=>c.field?.key===key)
     assert.ok(option,key);option[1]()
   }
-  return {city,crowd,valid,refresh,choose,id,displayed:()=>displayed}
+  return {city,crowd,valid,refresh,choose,id,displayed:()=>displayed,has:key=>choices.some(c=>c.field?.key===key)}
 }
 
 async function lunch(t){
@@ -135,6 +135,64 @@ test('Phone Current job switches from collecting to relaying the message and sta
   assert.ok(state.handoff(sender.id))
   check(state,recipient,90,'connections.job.relay')
   check(new CityState(store),recipient,90,'connections.job.relay')
+})
+
+for(const collected of [false,true])test(`message guidance follows only the current ${collected?'recipient':'sender'} through restitution and apology`,()=>{
+  const {city,crowd,choose,id,displayed,has}=conversation()
+  const {state}=city,other=id+1
+  const sender={id:collected?other:id,x:1,z:0,place:'Arts Quad'}
+  const recipient={id:collected?id:other,x:1,z:0,place:'UW Station'}
+  const action=collected?'connections.choice.pass-on-message':'connections.choice.collect-message'
+  const normal=collected?'connections.job.relay':'connections.job.collect'
+  city.p.heading=city.cam.yaw
+  assert.ok(state.order(recipient,sender))
+  if(collected)assert.ok(state.handoff(other))
+  city.jobs()
+  const [destination]=displayed()
+  function check(key){
+    city.jobs()
+    assert.deepEqual(displayed()[0],destination)
+    const instruction=displayed()[1]
+    assert.equal(instruction.key,key)
+    assert.notEqual(resolve(instruction,'en-CA').text,resolve(instruction,'fr-CA').text)
+    assert.ok(has('connections.choice.cancel-job'))
+    city.talk(crowd.selected[0])
+    assert.equal(has(action),key===normal)
+    if(key!==normal)assert.ok(has('connections.choice.apologize'))
+  }
+  state.incident('Shoplifting',6,[other])
+  check(normal)
+  state.incident('Shoplifting',6,[id])
+  choose(action) // A choice drawn before trust changed still cannot commit.
+  assert.equal(state.data.work.collected,collected)
+  assert.equal(city.exchange,undefined)
+  assert.ok(!has(action))
+  check('connections.job.settle-apologize')
+  state.repay()
+  check('connections.job.apologize')
+  choose('connections.choice.apologize')
+  assert.ok(has(action))
+  check(normal)
+  choose(action)
+  if(collected)assert.equal(city.exchange.kind,'message')
+  else assert.ok(state.data.work.collected)
+})
+
+test('repeated assaults on the message participant point to cancellation even with reports due',()=>{
+  const {city,crowd,choose,id,displayed,has}=conversation()
+  city.phone=()=>{}
+  assert.ok(city.state.order({id:id+1,x:90,z:0,place:'UW Station'},{id,x:1,z:0,place:'Arts Quad'}))
+  for(let i=0;i<2;i++)city.state.incident('Assault',25,[id+2],id)
+  city.talk(crowd.selected[0])
+  assert.ok(!has('connections.choice.collect-message'))
+  assert.ok(has('connections.choice.apologize'))
+  city.jobs()
+  const instruction=displayed()[1]
+  assert.equal(instruction.key,'connections.job.cancel-message')
+  assert.notEqual(resolve(instruction,'en-CA').text,resolve(instruction,'fr-CA').text)
+  choose('connections.choice.cancel-job')
+  assert.equal(city.state.data.work,undefined)
+  assert.equal(city.state.data.owed,50)
 })
 
 for(const unrelated of [false,true])test(`cancelling a collected relay ${unrelated?'preserves an unrelated notice':'expires the recipient hint'}`,()=>{
