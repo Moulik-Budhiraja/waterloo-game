@@ -372,7 +372,40 @@ export function dating(r:Residents,social:Relationships,msg:Messaging,phone:Phon
         clear:(a,b)=>evidence(a)?.group===evidence(b)?.group})
     }
   }
-  const detach=msg.attach(id,{current:()=>false,subscribe:()=>()=>{},
+  // Distinguish cards, never their stored match channels. Keep the tie order
+  // stable as a match moves between the active and Reopen lists.
+  function matchNames(p:ReturnType<typeof status>,firstOnly=false){
+    const names=new Map<string,string>()
+    for(const m of p.matches)names.set(m.target,firstOnly?card(m.target).name:r.get(m.target)?.name??'Match')
+    for(const b of p.reopen)names.set(b,firstOnly?card(b).name:r.get(b)?.name??'former match')
+    function distinguish(detail:(id:string,index:number)=>string){
+      const groups=new Map<string,string[]>()
+      for(const [id,name] of names){
+        const group=groups.get(name)??[]
+        group.push(id);groups.set(name,group)
+      }
+      for(const [name,group] of groups)if(group.length>1)
+        group.sort().forEach((id,i)=>names.set(id,name+detail(id,i)))
+    }
+    distinguish(id=>{const n=age(id);return n==null?'':', '+n})
+    distinguish(id=>' · '+card(id).routine)
+    distinguish((_,i)=>' #'+(i+1))
+    return names
+  }
+  function matchLabels(actor:string){
+    if(actor!==player)return
+    const p=status(actor)
+    if(p.matches.length<2)return
+    const first=p.matches.map(m=>card(m.target).name),counts=new Map<string,number>()
+    for(const name of first)counts.set(name,(counts.get(name)??0)+1)
+    if(counts.size===first.length)return
+    const names=matchNames(p,true),labels=new Map<string,string>()
+    p.matches.forEach((m,i)=>{
+      if(counts.get(first[i])!>1)labels.set(m.channel,'Match · '+names.get(m.target)!)
+    })
+    return labels
+  }
+  const detach=msg.attach(id,{current:()=>false,subscribe:()=>()=>{},matchLabels,
     match:(name,a,b)=>s.matches[pair(a,b)]?.key===name&&eligible(a,b)&&profile(a).enrolled&&profile(b).enrolled,
     introduction:(name,a)=>Object.values(s.matches).some(m=>m.key===name&&!m.introduced&&
       [m.a,m.b].includes(a)&&profile(m.a).prompt&&profile(m.b).prompt),
@@ -435,7 +468,7 @@ export function dating(r:Residents,social:Relationships,msg:Messaging,phone:Phon
     validate:draft=>natural(draft.cursor),commit(){},restore(){}
   })
   const unclock=clock.subscribe(id,e=>{if('reached' in e&&turns.size)updateTurns()})
-  return {attach,takeover,app:()=>app,act,issue,review,ask,canAsk,eligible,opportunity,update,updateTurns,profiles,status,
+  return {attach,takeover,app:()=>app,act,issue,review,ask,canAsk,eligible,opportunity,update,updateTurns,profiles,status,matchNames,
     answer(yes:boolean){for(const t of turns)if(t.b===player&&now()>=t.start+567)finish(t,yes)},
     cancel(){for(const t of turns)if(t.a===player||t.b===player)turns.delete(t)},
     view:(a:string,b:string)=>Object.freeze({id:b,name:r.known(a,b)?.name,availability:visible(a,b)?'single':'unknown'}),

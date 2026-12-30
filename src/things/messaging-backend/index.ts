@@ -22,6 +22,7 @@ export type Access=Travel&{audit?:(read:(inspect?:(actor:string,delivered?:numbe
   interest?:(actor:string)=>number|undefined,stress?:(actor:string,instant:number)=>boolean}
 type Source=Owner&{
   match?:(key:string,a:string,b:string)=>boolean
+  matchLabels?:(actor:string)=>ReadonlyMap<string,string>|undefined
   introduction?:(key:string,actor:string)=>boolean
   preference?:(actor:string)=>string|undefined
   unmatch?:(key:string,actor:string)=>void
@@ -933,13 +934,17 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     if(!auth(a))return []
     return d.lines.filter(l=>threadOf(l)===thread&&visible(l,a)&&(!before||l.id<before)).slice(-50).map(l=>project(a,l))
   }
+  function matchLabels(a:string){
+    return auth(a)?sources.get('dating-and-romance')?.matchLabels?.(a):undefined
+  }
   function groups(a:string){
     if(!auth(a))return []
+    const labels=matchLabels(a)
     return [...channels].flatMap(([key,g])=>{
       const m=g.members.find(v=>v.id===a)
       if(!m||g.closed||!granted(g)||!assigned(m,d.cursor))return []
       const joined=!!membership(key,a)
-      return [{key,name:g.label,kind:g.kind,joined,post:joined&&m.post&&audience(key,a).length>0,
+      return [{key,name:labels?.get(key)??g.label,kind:g.kind,joined,post:joined&&m.post&&audience(key,a).length>0,
         unread:joined?counts.get(countKey(a,key,m.interval))??0:0}]
     })
   }
@@ -948,15 +953,17 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     if(auth(a))for(const l of d.lines)if(visible(l,a))latest.set(l.legs||l.from===a?l.to:l.from,l)
     return [...latest].filter(([,l])=>!before||l.id<before).sort((x,y)=>y[1].id-x[1].id)
   }
-  function threadRow(a:string,to:string){
-    return {peer:to,name:channels.get(to)?.label??phone.contact(a,to)?.name??r.known(a,to)?.name??'Former contact',
+  function threadRow(a:string,to:string,labels:ReadonlyMap<string,string>|undefined){
+    return {peer:to,name:labels?.get(to)??channels.get(to)?.label??phone.contact(a,to)?.name??r.known(a,to)?.name??'Former contact',
       unread:counts.get(countKey(a,to,membership(to,a)?.interval))??0}
   }
   function conversationRows(a:string){
-    return latestThreads(a).map(([to])=>threadRow(a,to))
+    const labels=matchLabels(a)
+    return latestThreads(a).map(([to])=>threadRow(a,to,labels))
   }
   function threads(a:string,before:number|null=null){
-    return latestThreads(a,before).slice(0,50).map(([to,l])=>({...threadRow(a,to),...project(a,l)}))
+    const labels=matchLabels(a)
+    return latestThreads(a,before).slice(0,50).map(([to,l])=>({...threadRow(a,to,labels),...project(a,l)}))
   }
   function stop(){
     if(disposed)return
