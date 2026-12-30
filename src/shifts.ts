@@ -72,29 +72,33 @@ export function syncShift(city:CityState,c:Workplace){
   const minute=Math.floor(c.minute)
   // A full unpaid break must fit before closing. Expiry isn't a paid completion.
   const now=Math.max(s.minute,minute)
-  if(c.day===s.day&&(s.phase==='working'||s.phase==='meal')&&
-    (now>=closing||s.phase==='working'&&!s.meal&&now+breakMinutes>closing)){
+  const paidBooking=s.phase==='booked'&&s.paid>0
+  if(c.day===s.day&&(s.phase==='working'||s.phase==='meal'||paidBooking)&&
+    (now>=closing||s.phase!=='meal'&&!s.meal&&now+breakMinutes>closing)){
     s.minute=now
     endUnfinished(s)
     city.save()
     return
   }
+  // Leaving invalidates a pending ticket, not an already completed sale.
+  // Paid minutes distinguish a returning worker from an initial no-show.
+  if(c.day>s.day&&s.paid>0&&(paidBooking||s.phase==='working'||s.phase==='meal'))endUnfinished(s)
   if(s.phase==='working'&&(!c.here||c.busy)){
     s.ticket=undefined
     s.phase='booked'
-    reply(s,fixed('shifts.response.unattended'))
+    reply(s,fixed(s.paid>0?'shifts.response.attendance-interrupted-check-in-again':'shifts.response.unattended'))
     city.save()
   }
   // A saved offer can already be past the sign-in cutoff without a new clock tick.
   const deadline=c.day>s.day||minute>=855
   const expiredOffer=deadline&&(s.phase==='vacancy'||s.phase==='offer')
   if(c.day>s.day||minute>s.minute||expiredOffer&&c.day===s.day&&minute===s.minute){
-    if((s.phase==='working'||s.phase==='meal')&&(c.day>s.day||!c.here||c.busy)){
+    if((s.phase==='working'||s.phase==='meal'&&!s.paid)&&(c.day>s.day||!c.here||c.busy)){
       s.ticket=undefined
       s.phase='booked'
       reply(s,fixed('shifts.response.attendance-interrupted-check-in-again'))
     }
-    if(deadline&&s.phase==='booked')miss(s,c.people)
+    if(deadline&&s.phase==='booked'&&!s.paid)miss(s,c.people)
     if(expiredOffer)fallback(s,c.people)
     if(c.day>s.day){
       s.day=c.day

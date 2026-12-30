@@ -56,6 +56,84 @@ test('paid work requires a present customer, free hands and sign-in after interr
  assert.equal(saved.data.employment.receipts.length,5)
  assert.ok(!shiftPage(saved,c).choices.has('Work until 22:00'))
 })
+function paidInterruption(stage){
+ const fixture=setup(),{city,c,s,run}=fixture
+ s().misses=1
+ run('Offer to cover','Accept shift','Sign in','Ask for order','Ring up order','Work until 18:00')
+ c.customer=9000000021
+ if(stage!=='before break')run('Take meal break')
+ if(stage==='ticket'||stage==='served')run('Resume shift','Ask for order')
+ if(stage==='served')run('Ring up order')
+ c.here=false
+ syncShift(city,c)
+ c.minute++
+ syncShift(city,c)
+ assert.equal(s().phase,stage==='meal'?'meal':'booked')
+ if(stage!=='meal')assert.equal(s().replyFields[0].key,'shifts.response.attendance-interrupted-check-in-again')
+ assert.equal(s().misses,1)
+ assert.equal(s().ticket,undefined)
+ assert.equal(s().served,stage==='served')
+ assert.equal(s().paid,240)
+ assert.equal(city.data.cash,171)
+ return fixture
+}
+for(const stage of ['before break','meal','ticket','served'])test(`paid interruption at ${stage} survives reload and pays only remaining work`,()=>{
+ const {c,store}=paidInterruption(stage)
+ const city=new CityState(store),s=city.data.employment
+ const run=label=>{
+  const action=shiftPage(city,c).choices.get(label)
+  assert.ok(action,label)
+  action()
+  c.minute=s.minute
+  city.save()
+ }
+ const resume=stage==='meal'?'Resume shift':'Sign in'
+ run(resume)
+ assert.equal(s.phase,stage==='meal'?'meal':'booked','still away from the till')
+ c.here=true;c.busy=true
+ run(resume)
+ assert.equal(s.phase,stage==='meal'?'meal':'booked','hands still busy')
+ c.busy=false;c.minute+=4
+ run(resume)
+ if(stage==='before break'){
+  run('Take meal break')
+  run('Resume shift')
+ }
+ assert.equal(s.minute,1115)
+ assert.equal(s.misses,1)
+ assert.equal(s.meal,true)
+ if(stage==='served'){
+  assert.equal(city.data.people[c.customer].trust,1)
+  assert.deepEqual([...shiftPage(city,c).choices.keys()],['Work until 22:00'])
+ }else{
+  assert.deepEqual([...shiftPage(city,c).choices.keys()],['Ask for order'])
+  run('Ask for order');run('Ring up order')
+ }
+ run('Work until 22:00')
+ const saved=new CityState(store).data
+ assert.equal(saved.people[c.customer].trust,1)
+ assert.equal(saved.employment.phase,'finished')
+ assert.deepEqual(saved.employment.receipts.slice(3).map(r=>r.minutes),[240,205])
+ assert.equal(saved.employment.paid,445)
+ assert.equal(saved.employment.reliable,0)
+ assert.equal(saved.cash,232.50)
+})
+for(const [stage,end] of [['before break',1291],['meal',1320],['served',1320],['ticket','tomorrow'],['meal','tomorrow']])
+ test(`unfinished paid ${stage} interruption ends at ${end} without another miss or payment`,()=>{
+  const {city,c,s,store}=paidInterruption(stage)
+  if(end==='tomorrow'){c.day++;c.minute=660}else c.minute=end
+  syncShift(city,c)
+  assert.equal(s().phase,'finished')
+  assert.equal(s().day,c.day)
+  assert.equal(s().served,false)
+  assert.equal(s().ticket,undefined)
+  const saved=new CityState(store).data
+  assert.equal(saved.employment.misses,1)
+  assert.equal(saved.employment.paid,240)
+  assert.equal(saved.employment.receipts.length,4)
+  assert.equal(saved.cash,171)
+  assert.ok(shiftPage(city,c).choices.has('Check tomorrow’s roster'))
+ })
 test('an attended 18:01 break runs a full half hour and only the remaining minutes are paid',()=>{
  const {city,c,s,run}=setup()
  run('Offer to cover','Accept shift','Sign in','Ask for order','Ring up order','Work until 18:00')
