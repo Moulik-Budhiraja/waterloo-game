@@ -161,7 +161,7 @@ test('receiving owner accepts just the next call and updates arrival once',()=>{
   assert.equal(saved.events.filter(e=>e.state==='prediction').length,1)
 })
 
-async function aboardRoute13(check){
+async function atRoute13(check){
   const {createClock}=await import('../src/things/game-clock/index.ts')
   const {hosts}=await import('../src/things/vehicle-framework/providers.ts')
   const {terminal}=await import('../src/things/grt-network-and-timetables/terminal.ts')
@@ -183,8 +183,6 @@ async function aboardRoute13(check){
     stand.start()
     clock.step(20)
     assert.equal(shift.network.admit,true)
-    shift.platform(player)
-    assert.equal(shift.aboard,Number(trip.trip))
     await check({stand,clock,shift,player,rider,trip,next:departures[i+1]})
   }finally{
     for(const stop of cleanup.reverse())stop()
@@ -194,6 +192,74 @@ async function aboardRoute13(check){
     else globalThis.location=before
   }
 }
+
+function aboardRoute13(check){
+  return atRoute13(state=>{
+    state.shift.platform(state.player)
+    assert.equal(state.shift.aboard,Number(state.trip.trip))
+    return check(state)
+  })
+}
+
+for(const obstruction of ['none','deploy','stow'])test(`scheduled Route 13 ramp completes and clears for departure (obstruction: ${obstruction})`,async()=>{
+  const {site}=await import('./world.mjs')
+  const {local}=await import('../src/geo.ts')
+  const {accessDecks,boardingFloor,route13:bus}=await import('../src/terminal-plan.ts')
+  const {access,rampControl}=await import('../src/things/grt-bus-fleet/access.ts')
+  await atRoute13(({stand,clock,shift,player,trip})=>{
+    const previous=accessDecks.get(bus),closed=bus.closed,eq=access(1.295)
+    const frame=(u,v)=>{
+      const [x,z]=local(bus.x,bus.z,bus.angle,u,v)
+      Object.assign(player,{x,z,y:boardingFloor(x,z)??bus.y+.16})
+      shift.platform(player)
+      site.route13(shift,player)
+      eq.boxes.splice(0,eq.boxes.length,{u,v,h:player.y-bus.y+.88,du:.56,dv:.42,dh:1.76})
+      const offer=rampControl(eq,shift,player,u,v)
+      eq.tick(1/60);clock.step(1/60)
+      return offer
+    }
+    const wait=(u,v,n)=>{for(let i=0;i<n;i++)frame(u,v)}
+    accessDecks.set(bus,eq)
+    try{
+      const blocked=obstruction==='deploy',u=blocked?4.59:4.4,v=blocked?1.9:2.1
+      wait(u,v,100)
+      assert.ok(frame(u,v))
+      assert.ok(eq.operate('deploy'))
+      for(let i=1;i<=130;i++)frame(blocked?Math.min(5.278,u+i*.05):u,v)
+      assert.equal(eq.read().deploy,true)
+      assert.equal(shift.boarding(),undefined)
+      assert.equal(eq.read().blocked,blocked?'ramp':'')
+      if(blocked){
+        const stopped=eq.read().ramp
+        wait(5.278,v,15)
+        assert.equal(eq.read().ramp,stopped)
+      }
+      wait(4.4,2.1,110)
+      assert.equal(eq.read().ramp,1)
+      assert.ok(eq.passage())
+      assert.equal(shift.boarding()?.id,Number(trip.trip))
+      if(obstruction==='stow'){
+        wait(5.278,.46,190)
+        assert.equal(shift.aboard,Number(trip.trip))
+        assert.equal(eq.read().deploy,false)
+        assert.equal(eq.read().blocked,'ramp')
+        wait(4.4,.089,200)
+        assert.equal(eq.read().blocked,'')
+        assert.equal(eq.read().ramp,0)
+      }
+      // Leave the ramp unused until service ends, or stay aboard after stow.
+      clock.step(40)
+      const inside=obstruction==='stow'
+      for(let i=0;i<360&&stand.save().phase!=='departed';i++)frame(4.4,inside?.089:2.1)
+      assert.equal(eq.read().ready,true)
+      assert.equal(stand.save().phase,'departed')
+    }finally{
+      if(previous)accessDecks.set(bus,previous);else accessDecks.delete(bus)
+      shift.network={...shift.network,distance:0,open:!closed}
+      site.route13(shift,player)
+    }
+  })
+})
 
 test('leaving a departed Route 13 by map travel frees the next UW departure without losing the receipt',async()=>{
   await aboardRoute13(({stand,clock,shift,player,rider,trip,next})=>{
