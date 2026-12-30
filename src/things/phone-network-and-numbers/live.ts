@@ -19,6 +19,13 @@ const signal=(reason:string)=>Object.hasOwn(network,reason)?network[reason as ke
 export function mobile(city:Connections,phone:Carrier,clock:GameClock,sample:()=>void){
   const billPage='phone-bill'
   let count=0,home:Line='',last='',active=false,billDirty=false
+  let refusal:{cause:string,reason:string,bars:number,due:number}|undefined
+  const onHome=()=>active&&city.open&&city.panel.dataset.page==='phone-home'&&city.panel.classList.contains('apps')
+  function refreshHome(){
+    if(!onHome()){refusal=undefined;return}
+    const body=city.panel.querySelector('p'),facts=status()
+    if(body&&facts.stamp!==last){bindLines(body,facts.lines());last=facts.stamp}
+  }
   function sync(){
     const a=account(city.state),sale=a.phone==='original'?undefined:a.offers[a.phone]
     if(a.phone==='original')phone.bindDevice('original')
@@ -30,21 +37,24 @@ export function mobile(city:Connections,phone:Carrier,clock:GameClock,sample:()=
       billDirty=false
       if(active&&city.panel.dataset.page===billPage)showBill()
     }
-    if(active&&home&&city.panel.classList.contains('apps')){
-      const body=city.panel.querySelector('p'),facts=status()
-      if(body&&facts.stamp!==last){bindLines(body,facts.lines());last=facts.stamp}
-    }
+    refreshHome()
   }
   function screen(on:boolean){
     active=on;phone.activity('screen',on)
-    if(!on)home=''
+    if(!on){home='';refusal=undefined}
   }
   function status(){
     const {percent,source,bars,reason}=phone.status()!,{due,remaining,arrears}=phone.plan()!
     const data=Math.round(remaining/1e6)/1000
-    const stamp=[percent,source,bars,reason,due,data,arrears].join('/')
+    if(refusal&&(refusal.reason!==reason||refusal.bars!==bars||refusal.due!==due))refusal=undefined
+    const cause=refusal?.cause
+    const stamp=[percent,source,bars,reason,due,data,arrears,cause].join('/')
     function lines(){
-      return [home,()=>ref(source?'phone.network.power':'phone.network.signal',
+      const line=bars===1?(source?'phone.network.power-one':'phone.network.signal-one'):
+        source?'phone.network.power':'phone.network.signal'
+      const feedback:Line[]=!cause?[]:cause==='weak signal'?[label('phone.network.two-bars')]:
+        [()=>ref('phone.network.data-refused',{reason:literal(copy(signal(cause)))})]
+      return [home,...feedback,()=>ref(line,
         {battery:percent/100,bars,reason:literal(copy(signal(reason)))}),
         ref('phone.network.plan',{data,amount:price}),due>253402318799999?
           ref('phone.network.end',{amount:arrears}):ref('phone.network.due',{date:due,amount:arrears})]
@@ -88,7 +98,7 @@ export function mobile(city:Connections,phone:Carrier,clock:GameClock,sample:()=
       city.show(label('phone.network.devices'),label(phone.status()?.source?'phone.network.charging':'phone.network.empty'),physical)
       return true
     }
-    screen(true);home=summary
+    screen(true);home=summary;refusal=undefined
     const facts=status();last=facts.stamp
     city.home(facts.lines(),choices)
     return true
@@ -98,8 +108,15 @@ export function mobile(city:Connections,phone:Carrier,clock:GameClock,sample:()=
     sample()
     const d=phone.status()!,event='menu:'+clock.now().instant+':'+phone.plan()!.used+':'+(++count)
     const h=phone.admit({actor:'player',channel:'data',device:d.id,event})
-    if(typeof h!=='string'&&phone.complete(h))return true
-    city.notify(label(typeof h==='string'?signal(h):'phone-network-and-numbers.notice.service-unavailable'))
+    if(typeof h!=='string'&&phone.complete(h)){
+      if(refusal){refusal=undefined;refreshHome()}
+      return true
+    }
+    const cause=typeof h==='string'?h:'unavailable'
+    if(onHome()){
+      refusal={cause,reason:d.reason,bars:d.bars,due:phone.plan()!.due}
+      refreshHome()
+    }else city.notify(label(typeof h==='string'?signal(h):'phone-network-and-numbers.notice.service-unavailable'))
     return false
   }
   const off=phone.subscribe(e=>{

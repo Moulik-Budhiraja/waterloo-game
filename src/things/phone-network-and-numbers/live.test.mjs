@@ -2,6 +2,71 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {fixture} from './fixture.ts'
 import {mobile} from './live.ts'
+import {bindLines} from '../localized-text-system/city.ts'
+
+function handset(t,lang){
+  const f=fixture(),p=f.phone,notices=[]
+  const body={dataset:{},querySelector:()=>null,replaceChildren(...nodes){this.text=nodes.map(n=>n.textContent).join('')}}
+  const panel={dataset:{},classList:{contains:name=>name==='apps'&&panel.dataset.page==='phone-home'},
+    querySelector:selector=>selector==='p'?body:null}
+  const city={state:f.city,devices:{client:'Phone'},open:true,panel,draws:0,
+    home(lines,choices){this.draws++;panel.dataset.page='phone-home';this.choices=choices;bindLines(body,lines)},
+    notify(field){notices.push(field.key)}}
+  const ui=mobile(city,p,f.clock,()=>{})
+  const previous=globalThis.document,button=globalThis.HTMLButtonElement
+  globalThis.HTMLButtonElement=class {}
+  globalThis.document={documentElement:{lang},createTextNode:textContent=>({textContent}),createElement:()=>({})}
+  t.after(()=>{
+    if(previous===undefined)delete globalThis.document;else globalThis.document=previous
+    if(button===undefined)delete globalThis.HTMLButtonElement;else globalThis.HTMLButtonElement=button
+    ui.off();p.stop()
+  })
+  return {f,p,body,city,ui,notices}
+}
+
+for(const charging of [false,true])test(`one bar explains failed data actions in place and recovers (${charging?'charging':'battery'})`,t=>{
+  const {f,p,body,city,ui,notices}=handset(t,'en-CA')
+  if(charging)f.powerSource()
+  p.reception(1)
+  const choices=[['Find work',()=>ui.remote()]]
+  ui.open(choices,'Original summary')
+  assert.match(body.text,charging?/charging · 1 bar · weak signal/:/1 bar · weak signal/)
+  assert.doesNotMatch(body.text,/Data needs/)
+  for(let i=0;i<2;i++){
+    assert.equal(city.choices[0][1](),false)
+    ui.sync()
+    assert.match(body.text,/Original summary/)
+    assert.equal(body.text.match(/Data needs at least 2 bars/g)?.length,1)
+    assert.equal(p.plan().used,0)
+  }
+  assert.equal(city.draws,1)
+  assert.equal(city.choices,choices)
+  assert.deepEqual(notices,[])
+  p.reception(4);ui.sync()
+  assert.match(body.text,/4 bars · connected/)
+  assert.doesNotMatch(body.text,/Data needs/)
+  assert.ok(city.choices[0][1]())
+  assert.equal(p.plan().used,1024)
+})
+
+test('French home feedback clears on navigation and a successful retry without a sync tick',t=>{
+  const {p,body,city,ui,notices}=handset(t,'fr-CA')
+  p.reception(0);ui.open([],'Résumé')
+  assert.equal(ui.remote(),false)
+  assert.match(body.text,/Données indisponibles · aucun service/)
+  city.panel.dataset.page='contacts';ui.sync()
+  assert.equal(ui.remote(),false)
+  assert.deepEqual(notices,['phone.signal.unavailable'])
+  ui.open([],'Résumé')
+  assert.doesNotMatch(body.text,/Données indisponibles/)
+  p.reception(1)
+  assert.equal(ui.remote(),false)
+  assert.match(body.text,/au moins 2 barres/)
+  p.reception(4)
+  assert.ok(ui.remote())
+  assert.doesNotMatch(body.text,/au moins 2 barres/)
+  assert.match(body.text,/Résumé/)
+})
 
 function beforeRenewal(t){
   const f=fixture(),p=f.phone,due=p.plan().due
