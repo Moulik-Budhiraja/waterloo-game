@@ -15,6 +15,19 @@ export function grid(b:ArrayBuffer):Grid{
   if(b.byteLength!==133*266+512*256)throw Error('Ground dimensions')
   return {height:new Int16Array(b,0,133*133),cover:new Uint8Array(b,133*266)}
 }
+// Providers stage in order. Pass the authenticated read-only halo to the
+// survey compiler only for this exact page, world and staging generation.
+// Never expose unpublished terrain through the live grade lookup.
+const halos=new WeakMap<Page,{world:WorldStreaming,signal:AbortSignal,data:Grid}>()
+export async function surveyGrid(world:WorldStreaming,page:Page,signal:AbortSignal){
+  signal.throwIfAborted()
+  const entry=halos.get(page)
+  if(entry?.world===world&&entry.signal===signal){
+    halos.delete(page)
+    return entry.data
+  }
+  return grid(await world.payload(page.ground,signal))
+}
 // The survey runs 912 vertices either side of the origin, with 128
 // intervals per sheet. Reuse names, never the sheets a session may retire.
 const surveyKeys=Array.from({length:16},(_,i)=>Array.from({length:16},(_,j)=>`${i-8}_${j-8}` as AreaKey))
@@ -241,22 +254,29 @@ export class Session{
     const world=new WorldStreaming(this.version),pages=this.ground.pages
     world.register({id:'ground',layer:'terrain',stage:async(page,signal,local)=>{
       const data=grid(await world.payload(page.ground,signal))
-      const image=local.visible?await this.image(world,page,signal):undefined
+      let image=local.visible?await this.image(world,page,signal):undefined
       try{await this.gate?.(page.key,signal,image)}catch(e){image?.dispose();throw e}
-      let attached=false
+      if(local.visible)halos.set(page,{world,signal,data})
+      // Publication moves ownership to warm. A terrain load consumes that
+      // entry, so a live page must never retain the renderer's texture.
       const drop=()=>{
-        if(pages.get(page.key)===data)pages.delete(page.key)
-        if(image&&(!attached||this.warm.get(page.key)===image)){
-          if(attached)this.warm.delete(page.key)
-          image.dispose()
+        if(halos.get(page)?.data===data)halos.delete(page)
+        if(pages.get(page.key)===data){
+          pages.delete(page.key)
+          const unclaimed=this.warm.get(page.key)
+          this.warm.delete(page.key)
+          unclaimed?.dispose()
         }
+        const pending=image
+        image=undefined
+        pending?.dispose()
       }
       return {publish:()=>{
         if(this.local?.fault==='terrain')throw Error('Injected terrain fault')
+        if(halos.get(page)?.data===data)halos.delete(page)
         pages.set(page.key,data)
-        if(image)this.warm.set(page.key,image)
-        attached=true
-      },snapshot:()=>data,rollback:()=>pages.delete(page.key),dispose:drop}
+        if(image){this.warm.set(page.key,image);image=undefined}
+      },snapshot:()=>data,rollback:drop,dispose:drop}
     }})
     this.local?.register(world)
     return world
