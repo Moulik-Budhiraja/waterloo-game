@@ -136,12 +136,33 @@ test('a fallback removed during the lease stays gone and its replacement can ope
   assert.deepEqual(calls,['open','cancel','focus'])
 })
 
-import {centre,displayOptions,fitting} from '../src/things/settings-menu/display.ts'
+import {centre,displayOptions,fitting,hintsDisabled} from '../src/things/settings-menu/display.ts'
 import {envelope,player,tone} from '../src/things/settings-menu/tone.ts'
 import {levels} from '../src/things/audio-mix-and-priorities/menu.ts'
 import {Mix,factsOf} from '../src/things/audio-mix-and-priorities/index.ts'
 import {AudioService} from '../src/things/audio-system/index.ts'
 import {resolver} from '../src/things/localized-text-system/index.ts'
+
+test('Control hints follow the current viewport before the touch HUD updates on resize',t=>{
+  let width=600,hud=true,coarse=false
+  const device={maxTouchPoints:0}
+  const globals={navigator:device,document:{querySelector:q=>q==='.touch-hud'&&hud?{}:null},
+    matchMedia:q=>({matches:q==='(any-pointer:coarse)'?coarse:q.includes('(max-width:740px)')&&width<=740})}
+  for(const [name,value] of Object.entries(globals)){
+    const prior=Object.getOwnPropertyDescriptor(globalThis,name)
+    t.after(()=>{if(prior)Object.defineProperty(globalThis,name,prior);else delete globalThis[name]})
+    Object.defineProperty(globalThis,name,{configurable:true,value})
+  }
+  assert.equal(hintsDisabled()?.key,'settings-menu.hints.small')
+  width=1200
+  assert.equal(hintsDisabled(),undefined,'the old touch HUD is still mounted')
+  hud=false;coarse=true
+  assert.equal(hintsDisabled(),undefined)
+  device.maxTouchPoints=5
+  assert.equal(hintsDisabled()?.key,'settings-menu.hints.small','hybrid before HUD mount')
+  coarse=false
+  assert.equal(hintsDisabled(),undefined)
+})
 
 test('fullscreen follows browser entry and Escape, retries refusal and ignores late rejection after leaving',async t=>{
   const prior=Object.getOwnPropertyDescriptor(globalThis,'document'),undo=[],changes=[]
