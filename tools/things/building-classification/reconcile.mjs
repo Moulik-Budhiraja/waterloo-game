@@ -6,6 +6,7 @@ import {interior,add,source} from './survey.mjs'
 
 // Clip disjoint filled triangles in placement centimetres, including holes.
 function triangles(g){
+  if(g.type==='MultiPolygon')return g.coordinates.flatMap(coordinates=>triangles({type:'Polygon',coordinates}))
   const rings=shape(g,'game',null,g.coordinates[0][0]).geometry.coordinates
   const [shell,...holes]=rings.map(r=>r.slice(0,-1).map(p=>new Vector2(...p)))
   const points=[shell,...holes].flat()

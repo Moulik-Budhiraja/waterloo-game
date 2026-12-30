@@ -3,7 +3,7 @@ import {withViewBuild as withGame} from '../../build.mjs'
 import {chromium} from 'playwright-core'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
-import {realpathSync} from 'node:fs'
+import {realpathSync,readFileSync} from 'node:fs'
 import {join,sep} from 'node:path'
 import assert from 'node:assert/strict'
 import {mkdirSync,writeFileSync} from 'node:fs'
@@ -12,19 +12,25 @@ import {cases} from './cases.mjs'
 import {driver} from './driver.mjs'
 import {surveyReads,lifetime} from './live.mjs'
 import {decisions} from './decisions.mjs'
-assert(['1','2'].includes(process.argv[2]))
-const selected=process.argv[2]==='1'?cases:[...cases,surveyReads,decisions,lifetime]
+import {joins,locality} from './consumers.mjs'
+assert(['1','2','3'].includes(process.argv[2]))
+const selected=process.argv[2]==='1'?cases:[...cases,surveyReads,decisions,lifetime,...(process.argv[2]==='3'?[joins,locality]:[])]
 mkdirSync(process.argv[3])
 const out=realpathSync(process.argv[3])
 assert(!(out+sep).startsWith(realpathSync('.')+sep))
-process.env.TMPDIR=out
+// Chromium's Linux singleton socket has a 108-byte path limit.
+if(process.platform!=='linux')process.env.TMPDIR=out
 await withGame(out,async root=>{
  const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
  let browser
  try{
   const [line]=await once(server.stdout,'data')
-  browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
-  const harness=driver(),report=[]
+  const linux=process.platform==='linux'
+  browser=await chromium.launch({
+   ...(linux?{executablePath:chromium.executablePath()}:{channel:'chrome'}),
+   headless:true,args:['--mute-audio','--enable-gpu',linux?'--use-angle=gl-egl':'--use-angle=metal','--ignore-gpu-blocklist']
+  })
+  const harness=driver(),report=[],failures=[]
   for(const [i,check] of selected.entries()){
   harness.setCase(check.name)
   const errors=[],page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1})
@@ -41,11 +47,13 @@ await withGame(out,async root=>{
    const raf=requestAnimationFrame.bind(window)
    window.requestAnimationFrame=f=>raf(t=>{window.walk?.freeze();f(t)})
   })
-  await page.goto(line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa')
+  await page.goto(line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa&quality=high')
   await page.waitForFunction(()=>{if(!document.querySelector('#retry').hidden)throw Error(document.querySelector('#status').textContent);return window.walk?.things.ready&&document.body.classList.contains('ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0'},null,{timeout:90000})
   const ready=await page.evaluate(async()=>{
    const w=walk
    w.freeze()
+   const gl=w.renderer.getContext(),debug=gl.getExtension('WEBGL_debug_renderer_info')
+   window.gpu=debug?gl.getParameter(debug.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER)
    await document.fonts.ready
    if(!await w.go(57.8,58.1,1.438,.084))throw Error('Arrival failed')
    await w.terrain.loadStart(57.8,58.1,410)
@@ -56,6 +64,7 @@ await withGame(out,async root=>{
    const {sky,minute}=w.waterloo.value
    return {sky,minute,library:w.plan.data.blocks.find(b=>b.ref==='LIB').id,ready:w.things.ready}
   })
+  console.log('GPU',await page.evaluate(()=>window.gpu))
   assert.deepEqual(ready,{sky:'Clear',minute:720,library:43250626,ready:true})
   const live=await page.evaluate(async()=>{
     const ticket=walk.streaming.prepare({x:57.8,z:58.1})
@@ -149,11 +158,16 @@ await withGame(out,async root=>{
   assert.equal(frames.length,4)
   report.push({frames,stats:before.map(b=>b.stats)})
   await page.close()
-  assert.deepEqual(errors,[])
+  if(errors.length)failures.push({check:check.name,errors})
   }
   assert.equal(report.length,selected.length)
-  writeFileSync(join(out,'report.json'),JSON.stringify({report,trace:harness.trace()}))
+  writeFileSync(join(out,'report.json'),JSON.stringify({report,failures,trace:harness.trace()}))
   harness.reset()
+  assert.deepEqual(failures,[])
+  if(process.argv[2]==='3'){
+   const audit=JSON.parse(readFileSync(join(out,'joins.json')))
+   assert.deepEqual(audit.coverage,['surveyed','surveyed'],'Both municipalities must be fully reconciled')
+  }
  }finally{
   try{await browser?.close()}finally{server.kill('SIGTERM')}
  }
