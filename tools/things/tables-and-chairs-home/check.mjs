@@ -13,6 +13,8 @@ const out=resolve(process.argv[process.argv.indexOf('--out')+1])
 const requested=process.argv[process.argv.indexOf('--case')+1]
 mkdirSync(out,{recursive:true})
 assert(out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
+const coverage=requested==='coverage'?await import('./coverage.mjs'):null
+coverage?.census(out)
 await withViewBuild(out,async root=>{
  const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
  let browser
@@ -37,8 +39,10 @@ await withViewBuild(out,async root=>{
    })
    observer.observe(document,{subtree:true,attributes:true,attributeFilter:['class']})
   })
+  console.log('browser ready')
   await page.goto(url,{waitUntil:'domcontentloaded',timeout:360000})
   await page.waitForFunction(()=>window.walk?.shellQA&&document.body.classList.contains('ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0')
+  console.log('game ready')
   const setup=await page.evaluate(async()=>{
    const w=walk
    w.waterloo.set({sky:'Clear',minute:720})
@@ -69,12 +73,15 @@ await withViewBuild(out,async root=>{
   await page.evaluate(()=>document.fonts.ready.then(()=>true))
   await page.evaluate(()=>walk.materialQA.settled())
   await page.waitForFunction(()=>!!walk.homeTablesQA)
+  console.log('room ready')
   await ordinarySeat(page,out)
-  const result={setup}
+  console.log('legacy seat passed')
+  const result={setup,before:{},after:{}}
+  let failed
   for(const pass of ['before','after']){
   await page.evaluate(()=>{walk.chase.place(1.9173197024,.14);walk.chase.camera.fov=68;walk.chase.camera.updateProjectionMatrix()})
   for(const mode of ['follow','wide']){
-   result[mode]=await page.evaluate(({mode,setup})=>{
+   result[mode]=result[pass][mode]=await page.evaluate(({mode,setup})=>{
     const w=walk,c=w.chase.camera
     w.update(0,true)
     if(mode==='wide'){
@@ -87,24 +94,31 @@ await withViewBuild(out,async root=>{
     }
     w.render()
     const times=[]
-    for(let i=0;i<3;i++){
+    for(let i=0;i<31;i++){
      const start=performance.now()
      w.render()
      times.push(performance.now()-start)
     }
     const plate=w.scene.getObjectByName('WashPlate').getWorldPosition(c.position.clone()).toArray()
-    return {info:w.info(),camera:c.position.toArray(),fov:c.fov,plate,median:times.sort((a,b)=>a-b)[1],times}
+    return {info:w.info(),camera:c.position.toArray(),fov:c.fov,plate,median:times.sort((a,b)=>a-b)[15],times}
    },{mode,setup})
    console.log(mode,result[mode].info.calls,result[mode].info.triangles,result[mode].median)
    await page.screenshot({path:join(out,pass+'-'+mode+'.png')})
   }
-  if(pass==='before')await run(page,out,requested)
+  if(pass==='before'){
+   try{await (coverage?coverage.coverage(page,out):run(page,out,requested))}
+   catch(e){failed=e;console.error(e);await page.evaluate(()=>walk.homeTablesQA.dispose())}
   }
+  }
+  writeFileSync(join(out,'baseline.json'),JSON.stringify(result,null,2))
   for(const mode of ['follow','wide']){
+   const control=result.before[mode],final=result.after[mode]
+   for(const k of ['calls','triangles','textures'])assert.equal(control.info[k],final.info[k])
+   console.log(mode,'median delta',final.median-control.median)
    const before=readFileSync(join(out,'before-'+mode+'.png'))
    assert(before.equals(readFileSync(join(out,'after-'+mode+'.png'))),'Changed residence view '+mode)
   }
   assert.deepEqual(errors,[])
-  writeFileSync(join(out,'baseline.json'),JSON.stringify(result,null,2))
+  if(failed)throw failed
  }finally{await browser?.close();server.kill()}
 })

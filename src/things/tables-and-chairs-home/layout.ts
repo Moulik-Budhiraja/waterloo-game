@@ -1,7 +1,7 @@
 import {backs,design} from './catalogue.ts'
 import type {Room,Vec} from '../furniture-asset-contract/index.ts'
 export type Point=[number,number]
-export type Request={kind?:string,knee?:number,height?:number,closed?:boolean,withdrawal?:number,through?:number,age?:number,
+export type Request={selection?:{era:string,table:string,chairs:string[]},kind?:string,knee?:number,height?:number,closed?:boolean,withdrawal?:number,through?:number,age?:number,
  underside?:number,gap?:number,era?:string,single?:string,wear?:'clean'|'used'|'worn',depth?:number,length?:number}
 export type Piece={id:string,name:string,x:number,z:number,dir:number,era:string}
 type Rect={x:number,z:number,w:number,d:number}
@@ -43,7 +43,7 @@ export function route(to:Point,blocks:Rect[],start:Point=[4000,7500]){
 export function layout(r:Request={}){
  const {kind='default',knee=350,height=900,withdrawal=750,through=900,underside=770,gap=450}=r
  const bar=kind==='counter',formal=kind==='formal',study=kind==='study',access=kind==='access',wide=kind==='wide'
- const era=r.era??(formal?'early':'recent'),pieces:Piece[]=[],fixtures:Rect[]=[],missing:string[]=[]
+ const era=r.selection?.era??r.era??(formal?'early':'recent'),pieces:Piece[]=[],fixtures:Rect[]=[],missing:string[]=[]
  function add(name:string,x:number,z:number,dir=1){design(name,era);pieces.push({id:'piece-'+pieces.length,name,x,z,dir,era})}
  if(r.single){
   add(r.single,4000,4000)
@@ -55,10 +55,10 @@ export function layout(r:Request={}){
   for(const x of [2725,5275])add('laminate-end',x,2825)
   add('wood-console',215,5000,0)
  }else{
-  const n=bar?Math.floor(((r.length??1300)-100)/600):kind==='six'||wide?3:2
+  const n=kind==='pair'?1:bar?Math.floor(((r.length??1300)-100)/600):kind==='six'||wide?3:2
   const depth=bar?r.depth??400:study||access?1060:800
   if(bar)fixtures.push({x:4000,z:4000,w:r.length??1300,d:depth})
-  else add(access?'wood-access':wide?'wood-wide':study?'wood-study-1200':formal||n===3?'wood-1800':'wood-1200',4000,4000)
+  else add(r.selection?.table??(kind==='pair'?'wood-800':access?'wood-access':wide?'wood-wide':study?'wood-study-1200':formal||n===3?'wood-1800':'wood-1200'),4000,4000)
   if(formal)fixtures.push({x:4000,z:210,w:1200,d:420})
   else fixtures.push({x:4000,z:300,w:6000,d:600})
   if(bar&&(r.closed||knee<350||depth<400||height<870||height>910))missing.push('ledge')
@@ -68,8 +68,14 @@ export function layout(r:Request={}){
    if(i===0&&dir===-1&&access)continue
    if(i===0&&dir===-1&&r.age!==undefined&&r.age<3){missing.push('high-chair');continue}
    const x=access?(i?4450:3700):4000+(i-(n-1)/2)*(wide?1300:600)
-   add(bar?'stool':study?backs[pieces.length-1]:'ladder',x,4000-dir*(depth/2+(bar?225:280)),dir)
+   add(bar?'stool':r.selection?.chairs[pieces.length-1]??(study?backs[pieces.length-1]:'ladder'),x,4000-dir*(depth/2+(bar?225:280)),dir)
   }
+ }
+ if(r.selection){
+  const top=design(r.selection.table,era)
+  if(r.single||!['default','study','formal','six','pair'].includes(kind)||top.size[0]!==(kind==='pair'?800:['formal','six'].includes(kind)?1800:1200)||
+   top.size[2]!== (study?1060:800)||top.size[1]!==750||r.selection.chairs.length!==pieces.length-1||
+   r.selection.chairs.some(name=>!backs.includes(name)))throw Error('Selection does not fit this arrangement')
  }
  const blocks=pieces.map(p=>{const [w,,d]=design(p.name).size;return {x:p.x,z:p.z,w:p.dir?w:d,d:p.dir?d:w}}).concat(fixtures)
  const seats=pieces.filter(p=>!design(p.name).load).map(p=>{

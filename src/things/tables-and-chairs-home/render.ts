@@ -107,11 +107,31 @@ export async function assemble(g:Group,r:Request,api:Furniture,lib:Library,signa
      if(hidden.has(part))v.set(x,0,z)
      pos.setXYZ(i,v.x+offset[0],v.y+offset[1],v.z+offset[2]);norm.setXYZ(i,n.x,n.y,n.z)
     }
+    geo.setDrawRange(0,Infinity)
+    if(geo.index){for(let j=0;j<pos.count;j++)geo.index.setX(j,j);geo.index.needsUpdate=true}
     pos.needsUpdate=norm.needsUpdate=true
     geo.boundingSphere=geo.boundingBox=null
    }
   }
-  return {root,defs,dispose,project}
+  // Only discard downward faces flush against the supporting floor. Keep
+  // the original vertex streams for projection and for movable joints.
+  function levels(mode:string){
+   let removed=0
+   for(const geo of buffers.values()){
+    const pos=geo.getAttribute('position'),normal=geo.getAttribute('normal'),indices:number[]=[]
+    for(let i=0;i<pos.count;i+=3){
+     if(mode!=='full'&&[i,i+1,i+2].every(j=>Math.abs(pos.getY(j))<1e-6&&normal.getY(j)<-.999))removed++
+     else indices.push(i,i+1,i+2)
+    }
+    if(!geo.index)geo.setIndex(Array.from({length:pos.count},(_,i)=>i))
+    const index=geo.getIndex()!
+    indices.forEach((value,i)=>index.setX(i,value))
+    index.needsUpdate=true
+    geo.setDrawRange(0,indices.length)
+   }
+   return removed
+  }
+  return {root,defs,dispose,project,levels}
  }catch(e){dispose();throw e}
 }
 export async function enclosure(){

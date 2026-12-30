@@ -151,3 +151,51 @@ test('inverted bar contact fits the student palm',async t=>{
  assert(miss<.005,String(miss))
  body.releaseRig()
 })
+
+import {selection,plan,generations} from '../src/things/tables-and-chairs-home/coverage.ts'
+test('compatible draws advance on equality, survive filtering and exhaust backs',()=>{
+ assert.deepEqual([0,.3,.7,.9,.999].map(x=>selection(2,()=>x,{era:'recent'}).table),['wood-800','laminate-800','glass-800','folding','folding'])
+ assert.equal(selection(4,()=>1/3,{era:'recent'}).table,'laminate-1200')
+ assert.equal(selection(4,()=>.999,{year:1969}).era,'early')
+ assert.equal(selection(4,()=>.999,{year:1999}).era,'middle')
+ assert.equal(new Set(selection(4,()=>0,{study:true}).chairs).size,4)
+ assert.equal(new Set(selection(4,()=>.9,{study:true,formal:true}).chairs).size,1)
+ assert.throws(()=>selection(4,()=>0,{compatible:['folding']}))
+ assert.throws(()=>selection(2,()=>1))
+})
+test('one authority per communal room and no original on denial',()=>{
+ const r={id:'campus',manager:'resident',city:'Waterloo',era:'recent',permitted:true,models:['wood-1200',...Array(4).fill('ladder'),'wood-coffee','wood-end','wood-end']}
+ assert.equal(new Set(plan([r])[0].pieces.map(p=>p.key)).size,8)
+ assert.throws(()=>plan([r,r]))
+ assert.equal(plan([{...r,permitted:false}])[0].pieces.length,0)
+ assert.equal(plan([{...r,manager:undefined}])[0].status,'missing-provider')
+})
+test('late decode, refused replacement and stopped active clock preserve the current generation',async()=>{
+ const gate=generations(),events=[]
+ const resource=name=>({dispose:()=>events.push(name)})
+ const late=Promise.withResolvers()
+ const old=assert.rejects(gate.publish('a',()=>late.promise))
+ gate.advance(1000);gate.dispose()
+ const next=await gate.publish('a',async()=>resource('new'))
+ gate.advance(1000);late.resolve(resource('old'));await old
+ assert.deepEqual(events,['old'])
+ await assert.rejects(gate.publish('a',async()=>{throw Error('denied')}))
+ assert.equal(gate.active.get('a'),next)
+ const stalled=assert.rejects(gate.publish('a',()=>new Promise(()=>{})))
+ gate.advance(1000);gate.advance(0);gate.advance(43999)
+ assert.equal(gate.pending.size,1)
+ gate.advance(1);await stalled
+ assert.equal(gate.pending.size,0)
+ await gate.publish('a',async()=>resource('retry'))
+ gate.dispose();gate.dispose()
+ assert.deepEqual(events,['old','new','retry'])
+ assert.equal(gate.active.size,0)
+})
+import {occasional} from '../src/things/tables-and-chairs-home/coverage.ts'
+test('optional furniture respects fit and eligible quantity boundaries',()=>{
+ const draw=key=>({coffee:.8,ends:.7,console:.349}[key]??0)
+ assert.deepEqual(occasional(draw,(name,slot)=>slot!=='end-0'&&name.startsWith('wood')).map(x=>x.slot),['end-1','console'])
+ assert.deepEqual(occasional(()=>0,()=>false),[])
+ for(const d of [0,.3,.7,.9,.999])assert.equal(layout({kind:'pair',selection:selection(2,()=>d,{era:'recent'})}).usable,2)
+ assert.throws(()=>layout({kind:'pair',selection:selection(6,()=>0)}))
+})
