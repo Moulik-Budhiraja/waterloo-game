@@ -84,6 +84,9 @@ export default {
     let foreground:HTMLElement|undefined,refresh:(()=>void)|undefined,dirty=false
     let exposing:number|undefined,stopWatching:(()=>void)|undefined
     let expired:ReturnType<typeof invitationExpiry>
+    ctx.onCleanup(phone.subscribe(a,(e:{type:string})=>{
+      if(e.type==='contactsChanged')dirty=true
+    }))
     ctx.onCleanup(s.subscribe(a,n=>{
       if(link.qa)trace.push(n)
       if(exposing!==undefined&&n.type==='read'&&n.message===exposing)return
@@ -107,11 +110,12 @@ export default {
       if(s.openApp(a))return
       const rows=new Map<string,Reference>()
       const contact=(name:string)=>ref('messaging-backend.message.body',{body:literal(name)})
-      for(const l of s.conversationRows(a))rows.set(l.peer,l.unread?
+      const listRows=s.conversationList(a)
+      for(const l of listRows.rows)rows.set(l.peer,l.unread?
         ref('messaging-backend.contacts.new',{name:literal(l.name),count:l.unread}):contact(l.name))
       for(const g of s.groups(a))if(g.joined&&!rows.has(g.key))rows.set(g.key,contact(g.name))
       for(const p of phone.contacts(a))if(!rows.has(p.id))
-        rows.set(p.id,p.name?contact(p.name):words('messaging-backend.contacts.unnamed'))
+        rows.set(p.id,p.name?contact(listRows.direct.get(p.id)??p.name):words('messaging-backend.contacts.unnamed'))
       const buttons:Button[]=[],keys:string[]=[]
       function add(key:string,button:Button){keys.push(key);buttons.push(button)}
       for(const [to,name] of rows)add('thread/'+to,option(name,()=>thread(to)))
@@ -154,6 +158,18 @@ export default {
           notice.scrollIntoView({block:'nearest'})
         }
       }),option(words('phone.home.back'),()=>thread(to,before))])
+      if(phone.contact(a,to)){
+        const recipient=document.createElement('span')
+        foreground?.append(recipient)
+        // Refresh only the recipient, not the editor, selection or draft.
+        refresh=()=>{
+          dirty=false
+          const name=s.directLabel(a,to)
+          recipient.style.display=name?'block':'none'
+          bindLines(recipient,ref('messaging-backend.message.body',{body:literal(name??'')}))
+        }
+        refresh()
+      }
       foreground?.append(input,notice);input.focus()
     }
     function thread(to:string,before:number|null=null,position?:ReadingPosition){
@@ -254,7 +270,7 @@ export default {
         return l.from===a?ref('messaging-backend.thread.outgoing',{time:m,body,status:l.status}):
           ()=>ref('messaging-backend.thread.received',{time:m,name:group?literal(l.author):contact(),body})
       })
-      show(name??words('messaging-backend.contacts.former'),lines.length?'':words('messaging-backend.dialogue.no-texts-yet'),buttons)
+      show(s.directLabel(a,to)??name??words('messaging-backend.contacts.former'),lines.length?'':words('messaging-backend.dialogue.no-texts-yet'),buttons)
       const body=foreground
       if(!body?.isConnected)return
       const viewport=body.closest<HTMLElement>('.ui-pages')??panel

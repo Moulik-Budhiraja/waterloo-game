@@ -10,7 +10,7 @@ function matches(t,cards){
   const residents={get:id=>people.find(p=>p.id===id),current:()=>undefined,known:()=>undefined,
     participant:()=>true,minute:()=>instant/60000,subscribe:off}
   const social={subscribe:off,decide:()=>({allowed:true})}
-  const phone={self:()=>true,contact:()=>undefined,available:()=>true,subscribe:off,watch:off,busy:()=>false,
+  const phone={self:()=>true,contact:()=>undefined,contacts:()=>[],available:()=>true,subscribe:off,watch:off,busy:()=>false,
     status:()=>({id:'phone',allowed:['sms']}),can:()=>'ok',admit:()=>({}),complete:()=>true,release:()=>{}}
   const msg=messaging(clock,residents,social,phone),d=dating(residents,social,msg,phone,clock,{people,edges:[]})
   t.after(()=>{d.stop();msg.stop()})

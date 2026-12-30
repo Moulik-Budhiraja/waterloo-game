@@ -957,10 +957,31 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     return {peer:to,name:labels?.get(to)??channels.get(to)?.label??phone.contact(a,to)?.name??r.known(a,to)?.name??'Former contact',
       unread:counts.get(countKey(a,to,membership(to,a)?.interval))??0}
   }
-  function conversationRows(a:string){
-    const labels=matchLabels(a)
-    return latestThreads(a).map(([to])=>threadRow(a,to,labels))
+  function directLabels(a:string,latest:ReturnType<typeof latestThreads>){
+    const labels=new Map<string,string>()
+    if(a!==player||!auth(a))return labels
+    // Count each direct peer once, including empty contacts and former threads.
+    // Only current phone grants supply numbers, never history or resident memory.
+    const contacts=phone.contacts(a),names=new Map<string,string>()
+    for(const p of contacts)if(p.name)names.set(p.id,p.name)
+    for(const [to,l] of latest)if(!l.legs&&!names.has(to)){
+      const name=r.known(a,to)?.name
+      if(name)names.set(to,name)
+    }
+    const counts=new Map<string,number>()
+    for(const name of names.values())counts.set(name,(counts.get(name)??0)+1)
+    for(const p of contacts)if(p.name&&p.number&&counts.get(p.name)!>1)labels.set(p.id,p.name+' · '+p.number)
+    return labels
   }
+  function directLabel(a:string,to:string){
+    if(a===player&&auth(a)&&!channels.has(to)&&phone.contact(a,to))return directLabels(a,latestThreads(a)).get(to)
+  }
+  function conversationList(a:string){
+    const latest=latestThreads(a),labels=matchLabels(a),direct=directLabels(a,latest)
+    const rows=latest.map(([to,l])=>threadRow(a,to,l.legs?labels:direct))
+    return {rows,direct}
+  }
+  function conversationRows(a:string){return conversationList(a).rows}
   function threads(a:string,before:number|null=null){
     const labels=matchLabels(a)
     return latestThreads(a,before).slice(0,50).map(([to,l])=>({...threadRow(a,to,labels),...project(a,l)}))
@@ -1100,7 +1121,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     unmatch(a:string,key:string){
       const g=channels.get(key)
       if(g?.kind==='match'&&a===player&&auth(a)&&membership(key,a))sources.get(g.owner)?.unmatch?.(g.key,a)
-    },occupied:(actor:string)=>d.turns.some(t=>t.actor===actor),threads,conversationRows,groups,history,hasOlder,hasActivePlan,hasPendingChange,unread:(a:string)=>auth(a)?totals.get(a)??0:0,
+    },occupied:(actor:string)=>d.turns.some(t=>t.actor===actor),threads,conversationRows,conversationList,directLabel,groups,history,hasOlder,hasActivePlan,hasPendingChange,unread:(a:string)=>auth(a)?totals.get(a)??0:0,
     choices(a:string,message:number){
       const l=d.lines[message-1],x=l&&recipient(l,a)
       if(l?.action?.decision==='cancel')return []
