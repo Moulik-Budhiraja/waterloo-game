@@ -19,7 +19,7 @@ import type {Object3D} from 'three'
 import {bindSupport,reserve,type Kind} from './support.ts'
 import {approach,pose,smooth,fitSeat} from './motion.ts'
 
-type Place={kind:Kind,centre:ActionPoint,target:string,quilt?:Object3D}
+type Place={borrowed?:ReturnType<Furniture["bind"]>,kind:Kind,centre:ActionPoint,target:string,quilt?:Object3D}
 type Ticket=NonNullable<ReturnType<typeof reserve>>
 type Event={actor:string,time:number,event:string,serial:number,target:string}
 export const labs=new WeakMap<Life,ReturnType<typeof fixture>>()
@@ -42,12 +42,13 @@ export function setup(ctx:Context){
   const key=(q:ActionPoint)=>[rooms.active?.l.b.ref??'outside',rooms.active?.level??0,q.x,q.y,q.z,q.seat].join('/')
   const fallback=(q:ActionPoint):Place=>({centre:q,target:'left',kind:'chair'})
   function binding(place:Place){
+    if(place.borrowed)return place.borrowed
     const k=key(place.centre)
     if(!bindings.has(k))bindings.set(k,bindSupport(api,place.kind,k,place.centre,rooms.active?.l.b.ref||'outside',rooms.active?.level??0,()=>{}))
     return bindings.get(k)!
   }
   function free(q:ActionPoint){
-    const place=places.get(q),b=bindings.get(key(place?.centre??q))
+    const place=places.get(q),b=place?.borrowed??bindings.get(key(place?.centre??q))
     return !b||available.get(b.id)?.includes(place?.target??'left')!==false
   }
   city.life.furnitureFree=free
@@ -194,6 +195,7 @@ export function setup(ctx:Context){
             if(token)a?.cancel(token,'blocked')
             h?.report('miss');finish();leaving=false;t=duration;return true
           }
+          if(place.borrowed&&elapsed<150+dt*1000&&elapsed+1e-6>=150)emit('unload')
           t=duration-elapsed
           if(t<450){
             t=250*smooth(t-100,350)
@@ -212,6 +214,7 @@ export function setup(ctx:Context){
         const u=Math.min(1,elapsed/A),v=smooth(t,250)
         const x=original.x+(stance.x-original.x)*u,z=original.z+(stance.z-original.z)*u
         if(!loaded&&(people.selected.some(n=>!n.route&&Math.abs(n.y-q.y)<.76&&Math.hypot(n.x-q.x,n.z-q.z)<.494)||physics.blocked(x,original.y+.11,z)||!returnClear()||life.usable&&!life.usable(q))){
+          if(place.borrowed){h?.report('miss');emit('miss')}
           abort('blocked');return true
         }
         if(!life.seat){
@@ -263,13 +266,18 @@ export function setup(ctx:Context){
     furnish:(r:import('../../room.ts').Room,slots:readonly EquipmentSlot[]):Promise<()=>void>=>furnish(service,ctx.scene,r,slots,ctx.signal),
     register(q:ActionPoint,place:Place){
       if(places.has(q))throw Error('Duplicate furniture point')
+      if(place.borrowed){
+        const state=api.read(place.borrowed.id,'player')
+        if(!('available' in state))throw Error('Missing borrowed support')
+        available.set(place.borrowed.id,state.available)
+      }
       places.set(q,place)
       return ()=>{if(places.get(q)===place)places.delete(q)}
     },
     request:(q:ActionPoint)=>player.begin(q),
     end:(cause:string)=>player.cancel(cause),
     read(q:ActionPoint){
-      const b=bindings.get(key(places.get(q)?.centre??q))
+      const b=places.get(q)?.borrowed??bindings.get(key(places.get(q)?.centre??q))
       if(b)return api.read(b.id,'player')
     },
     offers:free,

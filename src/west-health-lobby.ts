@@ -1,3 +1,4 @@
+import {waitingTables} from './things/waiting-room-furniture/rooms.ts'
 import {machine as bindMachine} from './things/reach-and-press/surfaces.ts'
 import {action as boardAction} from './things/localized-text-system/controls.ts'
 import {label as words} from './things/localized-text-system/city.ts'
@@ -200,7 +201,8 @@ export function reception(r:Room){
 }
 
 export function windowSeats(r:Room){
-  const {m}=r
+  const {m}=r,tables=new Batch()
+  waitingTables(r,tables)
   // Curved edge of the waiting bay identified as 1401 / 1501 on the
   // first-floor plan. Leave a complete cross-corridor in front.
   r.zone('Clinic waiting area',-.068,-9.242,11.621,5.24)
@@ -216,10 +218,10 @@ export function windowSeats(r:Room){
       softSeat(r,X-.794*Math.sin(u),Z-.817*Math.cos(u),pi+u,k<0?waiting:0x568699,.78)
     }
     const table=k*4.63
-    m.post(table,.227,-9.433,.457,.276,walnut,12)
-    m.post(table,.486,-9.433,.067,.49,cream,16,.49,WOOD)
+    tables.post(table,.227,-9.433,.457,.276,walnut,12)
+    tables.post(table,.486,-9.433,.067,.49,cream,16,.49,WOOD)
     r.block(table,-9.433,.887,.884,0,.566)
-    m.box(table,.537,-9.433,.358,.031,.22,teal,UPHOLSTERY)
+    tables.box(table,.537,-9.433,.358,.031,.22,teal,UPHOLSTERY)
   }
   notice(r,-.031,-6.399,2.667,pi,'CAMPUS WELLNESS')
   const [X,Z]=r.world(0,-6.842)

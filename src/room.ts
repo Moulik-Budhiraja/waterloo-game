@@ -1,3 +1,4 @@
+import {renderTables} from './things/waiting-room-furniture/rooms.ts'
 import {support} from './things/restaurant-seating/groups.ts'
 import {callButtons} from './things/reach-and-press/surfaces.ts'
 import {buildings} from './things/night-light-rendering/anchors.ts'
@@ -294,6 +295,7 @@ export class Room {
     this.ready=light.ready
     this.release=()=>{material.dispose();light.release()}
     separateSigns(this,material)
+    renderTables(this,material)
     if(m.indices.length){
       const mesh=m.mesh(material,true)
       this.body=mesh.geometry;group.add(mesh)
