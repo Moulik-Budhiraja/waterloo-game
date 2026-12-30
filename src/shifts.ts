@@ -302,7 +302,18 @@ export function shiftPage(city:CityState,c:Workplace){
   const wallet=ref('shifts.panel.balance',{amount:Math.round(d.cash*100)})
   const text=screen.map(english).join('')
   const fieldsForReply=s.replyFields
-  const saved=Array.isArray(fieldsForReply)&&fieldsForReply.map(english).join('')===s.reply?fieldsForReply:[]
-  const body=[sentence(saved,s.reply),sentence(screen),wallet]
-  return {title:english(heading),heading,text:[s.reply,text,english(wallet)].filter(Boolean).join('\n'),body,fields,choices}
+  let shown=Array.isArray(fieldsForReply)&&fieldsForReply.map(english).join('')===s.reply?fieldsForReply:[]
+  if(s.phase==='reserve'&&s.reserve&&s.minute>=860){
+    const early=fixed('shifts.response.lee-accepted-pickup-resumes-at-14-20')
+    // Older saves may have only the English reply. Match the two complete responses, not arbitrary text.
+    if(!shown.length){
+      const missed=fixed('shifts.response.one-missed-shift')
+      if(s.reply===english(early))shown=[early]
+      else if(s.reply===english(early)+english(missed))shown=[early,missed]
+    }
+    if(shown[0]?.key===early.key)shown=[fixed('shifts.response.lee-took-over'),...shown.slice(1)]
+  }
+  const response=shown.length?shown.map(english).join(''):s.reply
+  const body=[sentence(shown,response),sentence(screen),wallet]
+  return {title:english(heading),heading,text:[response,text,english(wallet)].filter(Boolean).join('\n'),body,fields,choices}
 }

@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {CityState} from '../src/city-state.ts'
 import {service,shiftPage,syncShift} from '../src/shifts.ts'
 import {working} from '../src/household.ts'
+import {english} from '../src/things/localized-text-system/screen.ts'
 const {people}=JSON.parse(readFileSync('public/assets/population.json'))
 function setup(){
  let data
@@ -217,6 +218,43 @@ for(const lee of [true,false])test(`18:30 meal call-out ${lee?'hands over to Lee
  assert.equal(s().paid,240)
  assert.deepEqual(s().receipts,receipts)
  assert.equal(city.data.cash,cash)
+})
+for(const route of ['decline','call out','miss'])test(`natural reserve handoff updates the displayed ${route} reply without rewriting history`,()=>{
+ const {city,c,s,run}=setup()
+ if(route==='decline')run('Decline')
+ else{
+  run('Offer to cover','Accept shift')
+  if(route==='call out')run('Call out')
+ }
+ const suffix=route==='miss'?' One missed shift.':''
+ const early='Lee accepted. Pickup resumes at 14:20.'+suffix
+ for(const minute of [859,860,861,1320]){
+  c.minute=minute
+  syncShift(city,c)
+  assert.equal(s().phase,'reserve')
+  assert.equal(s().reply,early)
+  const before=structuredClone(s()),page=shiftPage(city,c)
+  const expected=minute<860?early:'Lee took over.'+suffix
+  assert.equal(page.text.split('\n')[0],expected)
+  const line=page.body[0]
+  assert.equal(english(typeof line==='function'?line():line),expected)
+  if(minute>=860)assert.doesNotMatch(page.text,/14:20/)
+  assert.deepEqual(s(),before)
+ }
+ delete s().replyFields
+ assert.equal(shiftPage(city,c).text.split('\n')[0],'Lee took over.'+suffix)
+ assert.equal(s().reply,early)
+ assert.equal(s().replyFields,undefined)
+})
+test('natural handoff leaves missing relief and unrelated replies unchanged',()=>{
+ const {city,c,s,run}=setup()
+ c.people=people.filter(p=>p.id!=='p0026')
+ run('Decline')
+ c.minute=860
+ assert.equal(shiftPage(city,c).body[0].key,'shifts.response.lee-is-busy-pickup-is-suspended')
+ s().reserve='p0026'
+ s().reply='Unrelated reply'
+ assert.equal(shiftPage(city,c).body[0],s().reply)
 })
 test('decline, scheduled relief, missing reserve and closing edges',()=>{
  const {s,run}=setup()
