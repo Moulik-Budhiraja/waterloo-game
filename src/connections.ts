@@ -593,11 +593,16 @@ export class Connections {
     return english(ref('connections.job.bearing',this.direction(q)))
   }
   target(){return alias(this.destination())}
+  private expiredLunch(){
+    const {item,work}=this.state.data
+    return work?.kind==='lunch'&&unopenedOrder(item)&&!item.exchange&&this.state.food?.expired()
+  }
   private destination(){
     if(this.state.data.custody)return ''
     const {work:w,item}=this.state.data
     if(!w)return ''
     if(w.kind==='lunch'&&!unopenedOrder(item))return label('connections.job.buy')
+    if(this.expiredLunch())return label('connections.job.replace-expired')
     const q=w.collected?w.customer:w.from!
     return ref('connections.job.destination',{name:literal(firstName(q.id)),place:literal(q.place),...this.direction(q)})
   }
@@ -786,6 +791,10 @@ export class Connections {
         }
         if(w.kind==='lunch'&&!unopenedOrder(d.item)){
           this.talk(r,english(fixed('connections.reply.i-need-an-untouched-order-with-a-receipt')));return
+        }
+        if(this.expiredLunch()){
+          const field=label('connections.job.replace-expired')
+          this.talk(r,alias(field),[field]);return
         }
         const unpack=!this.life.product
         if(w.kind==='lunch'){
@@ -1327,6 +1336,8 @@ export class Connections {
       if(!this.allows('use','life')||!r||!this.facing(r)||d.work!==job||crowd.hold!==id||state.remember(id).trust<0||
         (kind!=='message'&&item!==d.item)||(kind==='gift'&&(!item||!state.canShare(id,item,job)))){
         this.close()
+      }else if(kind==='lunch'&&this.expiredLunch()){
+        this.close();this.notify(label('connections.job.replace-expired'))
       }else if(kind!=='message'){
         const person=r.actor?.person,obj=life.hands.held,t=p.elapsed-start
         // The chase camera can hide the player's body at close range. Check

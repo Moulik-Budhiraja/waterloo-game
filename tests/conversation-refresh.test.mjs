@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
 import {CityState,firstName} from '../src/city-state.ts'
+import {bindCity} from '../src/things/inventory-and-ownership/city.ts'
+import {createInventory} from '../src/things/inventory-and-ownership/index.ts'
 import {literal,ref,resolve} from '../src/things/localized-text-system/index.ts'
 import {character,Encounters} from '../src/encounters.ts'
 
@@ -32,6 +34,64 @@ function conversation(id=100067){
   }
   return {city,crowd,valid,refresh,choose,id,displayed:()=>displayed}
 }
+
+async function lunch(t){
+  const {FoodItems}=await import('../src/things/food-and-drink-items/index.ts')
+  const {install}=await import('../src/things/food-and-drink-items/live.ts')
+  const f=conversation(),{city,id}=f,inventory=createInventory()
+  let minute=0
+  city.meals=new Map()
+  bindCity(city.state,inventory,()=>minute,String)
+  const services={'inventory-and-ownership':inventory,'interaction-arbitration':{register:()=>()=>{}},
+    'game-clock':{now:()=>({instant:minute*60000})},'save-state':{snapshot:()=>({status:'durable'})}}
+  install({city,player:city.p,rooms:{},get:key=>services[key],onCleanup:fn=>t.after(fn),checkpoint(){}},new FoodItems())
+  assert.ok(city.state.order({id,x:1,z:0,place:'Arts Quad'}))
+  assert.ok(city.state.purchase('rocks'))
+  return {...f,at:m=>{minute=m}}
+}
+
+test('Current job and Deliver order reject a full expired lunch without starting an exchange',async t=>{
+  const {city,crowd,choose,displayed,at}=await lunch(t)
+  const {item,work,cash}=city.state.data
+  at(119)
+  assert.equal(city.state.food.stamp(),undefined)
+  city.jobs();assert.equal(displayed()[0].key,'connections.job.destination')
+  city.talk(crowd.selected[0])
+  at(120)
+  choose('connections.choice.deliver-order')
+  assert.equal(displayed()[0].key,'connections.job.replace-expired')
+  assert.equal(city.exchange,undefined)
+  city.jobs();assert.equal(displayed()[0].key,'connections.job.replace-expired')
+  assert.equal(city.state.data.item,item)
+  assert.equal(item.left,4)
+  assert.equal(city.state.data.work,work)
+  assert.equal(city.state.data.cash,cash)
+})
+
+test('a fresh packed lunch can start delivery but expiry during handoff gives replacement guidance',async t=>{
+  const {city,crowd,choose,at}=await lunch(t)
+  const {item,work,cash}=city.state.data
+  at(119)
+  city.talk(crowd.selected[0]);choose('connections.choice.deliver-order')
+  assert.equal(city.exchange.kind,'lunch')
+  assert.ok(city.exchange.stamp)
+  at(120)
+  city.p.elapsed+=1.6
+  city.devices.tick=()=>{}
+  city.fight=()=>{}
+  city.refreshHint=()=>{}
+  const prior=globalThis.document
+  globalThis.document={body:{classList:{toggle(){}}}}
+  try{city.tick(1/60,{group:{}})}finally{
+    if(prior===undefined)delete globalThis.document
+    else globalThis.document=prior
+  }
+  assert.ok(city.panel.hidden)
+  assert.equal(city.notice.key,'connections.job.replace-expired')
+  assert.equal(city.state.data.item,item)
+  assert.equal(city.state.data.work,work)
+  assert.equal(city.state.data.cash,cash)
+})
 
 for(const relay of [false,true])test(`Ask directions matches Current job in English and French for ${relay?'relay':'buying lunch'}`,()=>{
   const {city,crowd,choose,id,displayed}=conversation()

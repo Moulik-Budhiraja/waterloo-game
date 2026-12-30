@@ -291,6 +291,7 @@ export const messages=[
   message("connections.job.delivery","connections · job",{},"Bring a paid, untouched order. Your receipt is reimbursed.","Apporter une commande payée et intacte. Le reçu sera remboursé."),
   message("connections.job.collect","connections · job",{"name":"literal"},"Collect the message in person and relay it to {name}","Recueillir le message en personne et le transmettre à {name}"),
   message("connections.job.relay","connections · job",{"name":"literal"},"Relay the message to {name} in person.","Transmettre le message à {name} en personne."),
+  message("connections.job.replace-expired","connections · job",{},"This order has expired. Discard it and buy a fresh one.","Cette commande est périmée. Jetez-la et achetez-en une autre."),
   message("connections.job.buy","connections · job",{},"Buy an unopened order · Any food counter","Acheter une commande non ouverte · Tout comptoir alimentaire"),
   message("connections.job.destination","connections · job",{"name":"literal","place":"literal","arrow":"literal","distance":"count"},"{name} · {place}  {arrow} {distance} m","{name} · {place}  {arrow} {distance} m"),
   message("connections.job.bearing","connections · job",{"arrow":"literal","distance":"count"},"{arrow} {distance} m","{arrow} {distance} m"),

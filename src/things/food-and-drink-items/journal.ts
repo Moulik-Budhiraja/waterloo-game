@@ -417,6 +417,7 @@ export class Journal {
 export type CityFood={
  order:(item:Item,price:number,commit:Apply,collect:boolean,point?:ActionPoint)=>boolean
  give:(id:number,commit:Apply)=>boolean
+ expired:()=>boolean
  offer:(id:number,item:Item)=>boolean
  stamp:()=>string|undefined
  inspect:()=>string|undefined
