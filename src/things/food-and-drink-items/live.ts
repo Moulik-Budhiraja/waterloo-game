@@ -62,7 +62,7 @@ export function install(ctx:Context,service:FoodItems){
  bins(ctx,journal)
  tables(ctx,journal)
  if(book.food&&d.item&&!d.item.exchange){
-  if(life.returns.item==='meal'&&!i.get(book.food)?.def.condition)d.item.exchange=true
+  if(life.returns.item==='meal'&&d.item.type==='meal'&&!life.hasLooseMeal?.()&&!i.get(book.food)?.def.condition)d.item.exchange=true
   else journal.adopt(book.food,d.item)
  }
  for(const [id,item] of Object.entries(book.looseFood??{}))if(!item.exchange)journal.adopt(id,item)

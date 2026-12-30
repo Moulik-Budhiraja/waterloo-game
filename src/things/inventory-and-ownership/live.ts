@@ -129,8 +129,9 @@ export function install(ctx:Context,s:Inventory,r:Residents){
   api.restoreLaundry(life.shirt,foldDuration);api.restoreMeal(life.returns,city.state.data)
   life.shirt.changed=()=>api.laundry(life.shirt)
   life.returns.changed=()=>api.changeMeal(life.returns)
+  life.hasLooseMeal=()=>api.looseMeal(city.state.data)
   ctx.onCleanup(api.watchMealPack(life.returns,()=>city.state.data))
-  ctx.onCleanup(()=>{delete life.shirt.changed;delete life.returns.changed})
+  ctx.onCleanup(()=>{delete life.shirt.changed;delete life.returns.changed;delete life.hasLooseMeal})
   api.city(city.state.data)
   life.hasCourseCopy=api.hasCourseCopy
   life.borrowCourseCopy=api.borrowCourseCopy

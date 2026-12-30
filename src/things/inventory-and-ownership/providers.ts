@@ -221,7 +221,16 @@ export function adapters(s:Inventory,minute:()=>number,resolve=(ns:string,n:stri
     if(a.dirty&&s.get(id(key('vessel',a.dirty-1)))?.holder===player)changes.push({kind:'move',id:id(key('vessel',a.dirty-1)),place:off('dish-return')})
     return commit(changes)
   }
+  function looseMeal(d:Pick<City,'property'>){
+    return Object.entries(d.property?.looseFood??{}).some(([id,item])=>{
+      if(!item?.exchange||item.type!=='meal'||!(item.left>0))return false
+      const u=s.get(id)
+      return !!u&&u.holder===null&&!u.sealedBy&&u.def.use==='life'&&u.def.kind==='meal'&&
+        u.def.portions===item.left&&'xyz' in u.place&&u.place.anchor===key('loose',id)
+    })
+  }
   function liveMeal(d:Pick<City,'item'|'property'>){
+    if(looseMeal(d))return true
     const food=d.property?.food&&s.get(d.property.food)
     return d.item?.type==='meal'&&d.item.left>0&&(d.item.exchange||food&&!food.def.condition)
   }
@@ -265,5 +274,5 @@ export function adapters(s:Inventory,minute:()=>number,resolve=(ns:string,n:stri
       }else if(packed(s.get(id('token'))?.path??[]))a.item=now?'renison-token':'none'
     })
   }
-  return {books,response,care,picnic,city,hasCourseCopy,borrowCourseCopy,fleet,motorcycle,laundry,restoreLaundry,meal,changeMeal,restoreMeal,watchMealPack}
+  return {books,response,care,picnic,city,hasCourseCopy,borrowCourseCopy,fleet,motorcycle,laundry,restoreLaundry,meal,changeMeal,restoreMeal,watchMealPack,looseMeal}
 }
