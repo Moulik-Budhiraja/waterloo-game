@@ -19,6 +19,13 @@ function message<const I extends string,const P extends Row['params']>(id:I,cont
   return {id,owner:id.split('.')[0],context,params,channel,'en-CA':en,'fr-CA':fr,status:fr===null?'untranslated' as const:'translated' as const}
 }
 
+const shortages=['chicken','delayed','empty','cooking','fries'] as const
+function stockMessage(locale:'en-CA'|'fr-CA',suffix:string):Pattern{
+  const reasons=locale==='en-CA'?['Chicken sold out','Rice delayed','Rice sold out','Rice cooking','Fries sold out']:
+    ['Poulet épuisé','Livraison de riz retardée','Riz épuisé','Riz en cuisson','Frites épuisées']
+  return {select:'reason',branches:Object.fromEntries(shortages.map((key,i)=>[key,reasons[i]+' · '+suffix]))}
+}
+
 const landmarks=['start','sidewalk','bend','north','driveway','walk','landing'] as const
 const bearings=['n','ne','e','se','s','sw','w','nw'] as const
 function directions(places:string[],points:string[],unit:string):Pattern{
@@ -1195,6 +1202,10 @@ export const messages=[
   message("supply.history.frozen-fries-donated","supply · history",{},"Frozen fries donated",null),
   message("supply.history.organics-collected","supply · history",{},"Organics collected",null),
   message("supply.history.rice-received-pot-started","supply · history",{},"Rice received · pot started",null),
+  message('supply.stock.counter','Lazeez counter shortage and price',{reason:shortages,amount:'price'},
+    stockMessage('en-CA','Ask Lin outside · {amount}'),stockMessage('fr-CA','Parler à Lin dehors · {amount}')),
+  message('supply.stock.missing','Lazeez order refused',{reason:shortages},
+    stockMessage('en-CA','Talk to Lin outside by the parked cars'),stockMessage('fr-CA','Parler à Lin dehors près des voitures stationnées')),
   message("supply.kitchen.rice-due","supply · kitchen",{minutes:"count"},"Rice due in {minutes} min","Livraison de riz dans {minutes} min"),
   message("supply.kitchen.rice-here","supply · kitchen",{},"Rice truck here","Le camion de riz est là"),
   message("supply.kitchen.rice-retry","supply · kitchen",{minutes:"count"},"Rice retry in {minutes} min","Retour du camion de riz dans {minutes} min"),

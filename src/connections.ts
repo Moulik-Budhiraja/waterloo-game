@@ -5,7 +5,7 @@ import {phrase,english,fixed,revision as textRevision} from './things/localized-
 import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
 import {action as promptText,caption} from './things/localized-text-system/controls.ts'
 import {allowed} from './things/player-activity-state/live.ts'
-import {box,load,shortage,cargo,kitchenLines,nextStop,stockOffer,counterOffer,transfer,steward,pickupSpot,customer} from './supply.ts'
+import {box,load,shortage,shortageCaption,shortageReasons,cargo,kitchenLines,nextStop,stockOffer,counterOffer,transfer,steward,pickupSpot,customer} from './supply.ts'
 import {collisionAid} from './recovery.ts'
 import {mealDue,serviceNotice,shiftPage,syncShift,trainingWindow,type Workplace} from './shifts.ts'
 import {Devices} from './device-services.ts'
@@ -146,7 +146,7 @@ export class Connections {
       if(box(q.product)){
         const stock=this.stock()
         const missing=shortage(stock,q.product)
-        if(missing)return {...caption(ref('connections.stock.ask',{item:literal(missing,'en-CA')})),order:true}
+        if(missing)return shortageCaption(missing,prices[q.product]*100)
       }
     }
     life.refill=()=>{
@@ -337,7 +337,7 @@ export class Connections {
     }else if(!this.allows('pickup','life',1))return false
     if(box(type)&&!this.state.data.item){
       const missing=shortage(this.stock(),type)
-      if(missing){this.notify(ref('connections.hint.missing-stock',{missing:verbatim(missing)}));return false}
+      if(missing){this.notify(ref('supply.stock.missing',{reason:shortageReasons[missing]}));return false}
     }
     const evidence=steal?this.perception?.prepare('purchase'):undefined
     const before=this.readouts?.payment()

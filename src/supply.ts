@@ -1,6 +1,7 @@
 import {label as words} from './things/localized-text-system/city.ts'
 import {ref} from './things/localized-text-system/index.ts'
 import {english} from './things/localized-text-system/screen.ts'
+import {caption} from './things/localized-text-system/controls.ts'
 import type {Product} from './actions.ts'
 import type {CityState} from './city-state.ts'
 
@@ -22,6 +23,12 @@ export function shortage(s:Stock,p:Box){
   if(!s.chicken)return 'Chicken sold out'
   if(s.rice<rice)return s.received<0?'Rice delayed':s.ready?'Rice sold out':'Rice cooking'
   if(s.fries<fries)return 'Fries sold out'
+}
+type Shortage=NonNullable<ReturnType<typeof shortage>>
+export const shortageReasons={'Chicken sold out':'chicken','Rice delayed':'delayed','Rice sold out':'empty','Rice cooking':'cooking','Fries sold out':'fries'} as const
+// Already priced: leave off order so the generic price wrapper won't flatten this to English.
+export function shortageCaption(missing:Shortage,amount:number){
+  return caption(ref('supply.stock.counter',{reason:shortageReasons[missing],amount}))
 }
 export function issue(s:Stock,p:Box){
   if(shortage(s,p))return false
