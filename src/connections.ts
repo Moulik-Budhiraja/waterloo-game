@@ -292,6 +292,7 @@ export class Connections {
       this.removeDetails=this.readouts.wallet(this.panel.querySelector<HTMLElement>('.ui-pages')??this.panel)
   }
   home(text:Lines,choices:Choice[]){
+    this.picnicShown={page:'phone-home',stamp:this.picnicStamp(false)}
     this.show(ref('phone.home.balance',{amount:cents(this.state.data.cash)}),text,choices,'phone-home')
   }
   private notice?:Reference
@@ -449,6 +450,37 @@ export class Connections {
     }
   }
   groupMessages?:()=>undefined|(()=>void)
+  private picnicShown?:{page:string,stamp:string}
+  private picnicStamp(detail:boolean){
+    const s=this.state.data.picnic
+    if(!s||s.checked)return ''
+    if(!detail)return 'available'
+    const status=s.permit==='confirmed'?`confirmed/${s.helper}`:`${s.permit}/${s.loose}/${s.bag}`
+    return s.trip==='pending'?status+'/trip':status
+  }
+  private showPicnic(){
+    const s=this.state.data.picnic
+    if(!s||s.checked){this.phone();return}
+    const {permit,loose,bag,helper,trip}=s,status:Line[]=[]
+    if(permit==='confirmed'){
+      status.push(label('picnic-view.phone.confirmed'))
+      if(helper)status.push(ref('picnic-view.phone.helper',{person:literal(helper)}))
+    }else status.push(ref(permit==='cancelled'?'picnic-view.phone.cancelled':'picnic-view.phone.closed',{loose,bag}))
+    if(trip==='pending')status.push(label('picnic-view.phone.trip'))
+    const page='east-gazebo'
+    this.picnicShown={page,stamp:this.picnicStamp(true)}
+    this.show(label('connections.page.east-gazebo'),status,[choice(label('phone.home.back'),()=>this.phone())],page)
+  }
+  private refreshPicnic(){
+    const shown=this.picnicShown
+    if(!shown||!this.open||this.panel.dataset.page!==shown.page||this.devices.client!=='Phone')return
+    const detail=shown.page==='east-gazebo',d=this.state.data
+    if(shown.stamp===this.picnicStamp(detail)||d.custody||d.devices?.left||d.devices?.revoked||this.state.property?.online('phone')===false)return
+    const focused=this.panel.querySelector<HTMLButtonElement>('button:focus')
+    if(detail)this.showPicnic()
+    else this.phone()
+    if(focused)[...this.panel.querySelectorAll('button')].find(b=>b.dataset.control===focused.dataset.control)?.focus({preventScroll:true})
+  }
   phone(){
     if(!this.enabled())return
     if(this.state.data.custody)return this.review()
@@ -510,15 +542,7 @@ export class Connections {
       }])
     }
     const picnic=d.picnic
-    if(picnic&&!picnic.checked)choices.push(choice(label('phone.home.art'),()=>{
-      const {permit,loose,bag,helper,trip}=picnic,status:Line[]=[]
-      if(permit==='confirmed'){
-        status.push(label('picnic-view.phone.confirmed'))
-        if(helper)status.push(ref('picnic-view.phone.helper',{person:literal(helper)}))
-      }else status.push(ref(permit==='cancelled'?'picnic-view.phone.cancelled':'picnic-view.phone.closed',{loose,bag}))
-      if(trip==='pending')status.push(label('picnic-view.phone.trip'))
-      this.show(label('connections.page.east-gazebo'),status,[choice(label('phone.home.back'),()=>this.phone())])
-    }))
+    if(picnic&&!picnic.checked)choices.push(choice(label('phone.home.art'),()=>this.showPicnic()))
     if((d.health||this.damage?.needsCare)&&this.recovery)choices.unshift(choice(label('phone.home.recovery'),this.recovery,{physical:true}))
     if(this.learning)choices.push(choice(label('phone.home.timetable'),()=>this.learning!.page()))
     this.devices.options(choices)
@@ -1174,6 +1198,7 @@ export class Connections {
     this.remove();this.activity?.sync('life',{hands:null});this.strike=p.elapsed;p.heading=cam.yaw
   }
   before(dt:number){
+    this.refreshPicnic()
     const batch=this.state.data.supply
     if(batch&&(this.stockStamp?.()??this.workDay()*1440+Math.floor(this.clock()))>batch.start+batch.minute)this.stock()
     const s=this.state.data.employment
