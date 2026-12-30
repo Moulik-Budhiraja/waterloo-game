@@ -66,8 +66,24 @@ function lectureResult(s:Term,room:string){
 }
 
 const timetablePage='learning-timetable'
+function nextTimetableChange(s:Term){
+  const today=s.now-s.now%day
+  // Midnight changes the absolute destinations of the wait buttons.
+  let next=today+day
+  const consider=(at?:number)=>{if(at!==undefined&&at>s.now&&at<next)next=at}
+  if(!s.attended){consider(s.first);consider(today+600);consider(today+680)}
+  if(!s.asked){consider(today+720);consider(s.first+120)}
+  if(s.owner===isabel)consider(s.due)
+  if(s.owner==='player'&&s.due!==undefined){
+    consider(s.due+1) // Overdue starts strictly after the due minute.
+    if(s.award)consider(s.due+30*day)
+  }
+  consider(s.pickup)
+  if(!s.award)consider(s.applied)
+  return next
+}
 export class Learning{
-  private showingOriginalRoom=false
+  private timetableChange=Infinity
   private session?:{seat:ActionPoint,end:number}
   private city:Connections
   private rooms:Interiors
@@ -127,9 +143,9 @@ export class Learning{
     if(!s)return
     const time=this.time()
     if(time>s.now){advance(s,time);c.state.save()}
-    // The term can already have advanced before this tick. Compare the displayed room.
-    if(this.showingOriginalRoom&&s.now>=s.first){
-      this.showingOriginalRoom=false
+    // The term may already have advanced. Rebuild once even across several boundaries.
+    if(s.now>=this.timetableChange){
+      this.timetableChange=Infinity
       if(c.open&&c.panel.dataset.page===timetablePage)this.page()
     }
     if(s.owner==='player'&&c.life.reading?.id===5&&!this.hasCopy(s))c.life.reading=undefined
@@ -232,7 +248,7 @@ export class Learning{
     if(s.owner==='player'&&s.now>s.due!&&!lost&&s.award)wait(ref('learning.button.wait-until-time-documents-held',{time:verbatim(stamp(s.due!+30*day))}),s.due!+30*day)
     if(minute<720&&!s.asked)wait(fixed('learning.button.wait-until-noon'),s.now-minute+720)
     wait(fixed('learning.button.wait-to-tomorrow-10-00'),s.now-minute+day+600)
-    this.showingOriginalRoom=!s.attended&&s.now<s.first
+    this.timetableChange=nextTimetableChange(s)
     c.show(words('learning.page.paths-and-numbers'),[note,stamp(s.now),next,status],choices,timetablePage)
   }
 }
