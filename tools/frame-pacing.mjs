@@ -81,7 +81,8 @@ async function sample(c){
    while(c.tour?stamp-start<c.duration:before-origin<10000){
      const tick=await frame(),now=performance.now()
      if(document.hidden||!document.hasFocus()||gl.isContextLost())throw Error('Interrupted sample')
-     rows.push({ms:now-before,interval:tick-stamp,width:lens.screen.width,height:lens.screen.height})
+     const {width,height,samples}=lens.screen
+     rows.push({ms:now-before,interval:tick-stamp,width,height,samples,shadow:walk.sun.shadow.mapSize.x})
      distance+=Math.hypot(p.x-x,p.z-z)
      x=p.x;z=p.z
      stamp=tick;before=now
@@ -143,6 +144,15 @@ await withPlayer(tmpdir(),async(browser,url)=>{
      const intervals=rows.map(r=>r.interval).sort((a,b)=>a-b)
      const percentile=(q,values=ms)=>+values[Math.ceil(q*n)-1].toFixed(2)
      const {width:w,height:h}=rows.toSorted((a,b)=>a.width-b.width)[Math.floor(n/2)]
+     // A median hides temporary resolution, sampling and shadow reductions.
+     // Read the actual render target each frame, then group the settings
+     // outside the timed loop. HDR can support fewer samples than requested.
+     const settings=new Map()
+     for(const {width,height,samples,shadow} of rows){
+       const key=[width,height,samples,shadow].join('/')
+       if(!settings.has(key))settings.set(key,{scene:[width,height],samples,shadow,frames:0})
+       settings.get(key).frames++
+     }
      console.log(c.id,JSON.stringify({gpu,frames:n,fps:+(1000*n/ms.reduce((x,y)=>x+y,0)).toFixed(2),
        medianMs:percentile(.5),p95Ms:percentile(.95),p99Ms:percentile(.99),maxMs:percentile(1),
        intervalFps:+(1000*n/intervals.reduce((x,y)=>x+y,0)).toFixed(2),
@@ -150,7 +160,7 @@ await withPlayer(tmpdir(),async(browser,url)=>{
        maxIntervalMs:percentile(1,intervals),intervalsOver25ms:intervals.filter(t=>t>25).length,
        missedRefreshes:intervals.reduce((n,t)=>n+Math.max(0,Math.round(t*60/1000)-1),0),
        clockMs,...(orbit||c.tour?{turns:+(angle/(2*Math.PI)).toFixed(2)}:{}),
-       ...(!orbit?{distanceM:+distance.toFixed(1)}:{}),medianScene:[w,h]}))
+       ...(!orbit?{distanceM:+distance.toFixed(1)}:{}),medianScene:[w,h],settings:[...settings.values()]}))
    }finally{clearTimeout(timer);await ctx.close()}
  }
 })
