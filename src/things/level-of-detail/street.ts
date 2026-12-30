@@ -114,15 +114,17 @@ export class Street{
     const polygon=[point(22.368,0),point(engSeam,0),point(engSeam,2.703),point(22.368,2.703)]
     this.entrance=polygon
     const box=new Box3().setFromPoints(polygon)
-    const release=rooms.retainOpening(l,1)
+    let release:(()=>void)|undefined
     const off=this.service.registerOpening({host:l.b.id+'/west',floor:1,rooms:[l.b.id+'/1'],polygon,open:false,transmission:1,
       bounds:box,
       prepare:()=>{
         if(rooms.active||rooms.phys.passage)return
+        // A distant exterior alone must not activate interior lights.
+        release??=rooms.retainOpening(l,1)
         rooms.detailRooms.add(l)
         rooms.load(l,1).setVisible(true)
       }})
-    this.panes.set(l,()=>{rooms.detailRooms.delete(l);release();off()})
+    this.panes.set(l,()=>{rooms.detailRooms.delete(l);release?.();off()})
   }
   edges(corrupt=false){
     const s=this.seam

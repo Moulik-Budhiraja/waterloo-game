@@ -841,3 +841,33 @@ test('streaming publishes one complete terrain mesh and matching contacts, and a
   assert.equal(disposed,2)
   assert.equal(index.tiles.size,0)
 })
+
+test('a shop in the retention band is not published until the player approaches',t=>{
+  t.mock.method(performance,'now',()=>0)
+  const l={b:{id:1,ref:'TEST',shop:'Test',visit:true},doors:[{x:90,z:0}]}
+  const plan={paths:[],at:()=>undefined,blocks:{around:()=>[l]}}
+  const rooms=new Interiors({plan},{})
+  const p={x:0,y:0,z:0,elapsed:0}
+  let loads=0
+  rooms.load=layout=>{
+    loads++
+    const room={l:layout,ground:true,setVisible(value){this.visible=value}}
+    rooms.live.set(layout,room)
+    return room
+  }
+  rooms.unload=room=>rooms.live.delete(room.l)
+  rooms.scan(p,true)
+  assert.equal(loads,0)
+  p.x=20;p.elapsed=.2;rooms.scan(p)
+  assert.equal(loads,1)
+  const room=rooms.live.get(l)
+  assert.equal(room.visible,true)
+  p.x=0;p.elapsed=.4;rooms.scan(p)
+  assert.equal(rooms.live.get(l),room)
+  assert.equal(room.visible,false)
+  p.x=20;p.elapsed=.6;rooms.scan(p)
+  assert.equal(loads,1)
+  assert.equal(room.visible,true)
+  p.x=-40;p.elapsed=.8;rooms.scan(p)
+  assert.equal(rooms.live.size,0)
+})

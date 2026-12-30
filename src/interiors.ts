@@ -440,7 +440,7 @@ export class Interiors {
       const reach=(l:Layout)=>glazed(l)?(this.mobile?60:74):(this.mobile?32:42)
       // A single run along a shopfront can reveal several complete kitchens.
       // Keep a longer reserve for those small units, less on touch devices.
-      const reserve=(l:Layout)=>l.b.shop?(this.mobile?24:40):13
+      const reserve=(l:Layout)=>!snap&&l.b.shop?(this.mobile?24:40):13
       const range=(l:Layout)=>{
         const cached=ranges.get(l)
         if(cached!==undefined)return cached
@@ -489,11 +489,9 @@ export class Interiors {
           this.unload(r)
         }
       }
-      // On arrival, fill the retention band behind the loading
-      // screen. The first few strides then need no synchronous stack builds.
-      // Visibility still uses the original doorway distances below.
-      const ahead=snap&&!this.active
-      const queue=Array.from(nearby).filter(l=>l.b.visit&&!this.live.has(l)).map(l=>({l,d:range(l)})).filter(({l,d})=>d<reach(l)+(ahead?reserve(l):0))
+      // Retain previously visited rooms on a short turn. Building the
+      // whole retention band on arrival would also publish distant lamps.
+      const queue=Array.from(nearby).filter(l=>l.b.visit&&!this.live.has(l)).map(l=>({l,d:range(l)})).filter(({l,d})=>d<reach(l))
       queue.sort((a,b)=>a.d-b.d)
       for(const {l,d} of queue){
         if(!snap&&d>6&&performance.now()-start>(this.mobile?2.4:3.6))break

@@ -171,3 +171,31 @@ test('wall clipping leaves shadow geometry intact and revokes on transform or ve
   b.dispose()
   assert.equal(mesh.onBeforeRender,original)
 })
+
+test('a distant glazed opening retains the floor only from its first visible view',()=>{
+  const layout={b:{id:1,base:6,ref:'PSE'}}
+  let pane,retained=0,released=0,shown=0,removed=0
+  const service={registerOpening(spec){pane=spec;return ()=>removed++}}
+  const rooms={phys:{},detailRooms:new Set(),
+    retainOpening(l,level){
+      assert.equal(l,layout)
+      assert.equal(level,1)
+      retained++
+      return ()=>released++
+    },
+    load(){return {setVisible(v){assert.equal(v,true);shown++}}}
+  }
+  const street=new Street(service,{rooms,people:{selected:[]},player:{x:18,z:67,elapsed:0}})
+  street.opening(layout)
+  assert.equal(retained,0)
+  rooms.phys.passage={}
+  pane.prepare()
+  assert.equal(retained,0)
+  rooms.phys.passage=undefined
+  pane.prepare();pane.prepare()
+  assert.equal(retained,1)
+  assert.equal(shown,2)
+  assert(rooms.detailRooms.has(layout))
+  street.dispose()
+  assert.deepEqual([removed,released,rooms.detailRooms.size],[1,1,0])
+})
