@@ -1,8 +1,18 @@
+import {walkingDepth} from './shadow.ts'
+import {referenceDraw} from './reference.ts'
 import * as T from 'three'
 
 type Attributes=T.BufferGeometry['attributes']
 type Rows={
   pane?:T.InstancedMesh,shared?:string[],optional?:string,limit?:number,shadow?:boolean
+}
+// A bark callback may have shortened the source draw after the visible
+// instance stream was prepared. Only accept that exact, temporary change.
+export const barkSuffix=new WeakMap<T.InstancedMesh,{total:number,count:number}>()
+function compatibleCount(mesh:T.InstancedMesh,s:Stream['state']){
+  if(mesh.count===s.total)return true
+  const range=barkSuffix.get(mesh)
+  return range?.total===s.total&&range.count===mesh.count&&(!s.kept||s.ids[s.kept-1]<mesh.count)
 }
 const eyeSlot='_visibleInstances',shadowSlot='_shadowInstances'
 
@@ -154,6 +164,7 @@ export function bindInstances(renderer:T.WebGLRenderer,world:T.Scene,eye:T.Camer
   const depth=new WeakMap<T.Object3D,Stream['state']>()
   for(const {state} of shadows?.streams??[])depth.set(state.body,state)
   const sun=shadows?.sun,light=sun?.shadow.camera
+  if(sun)walkingDepth(renderer,world,eye,sun)
   const frustum=new T.Frustum(),view=new T.Matrix4(),matrix=new T.Matrix4()
   const prior=world.onBeforeRender,direct=renderer.renderBufferDirect
   const control={enabled:true,streams}
@@ -185,7 +196,7 @@ export function bindInstances(renderer:T.WebGLRenderer,world:T.Scene,eye:T.Camer
     // When we restore a face instead of clearing it, the draw list
     // drops the opaque plants. Avoid rebuilding and uploading their rows.
     if(c!==eye&&(!r.autoClear||r.getRenderTarget()!==reflections?.renderTarget))return
-    if(!control.enabled||world.overrideMaterial||r.xr?.isPresenting||'isArrayCamera' in c)return
+    if(referenceDraw.has(r)||!control.enabled||world.overrideMaterial||r.xr?.isPresenting||'isArrayCamera' in c)return
     prepare(c,streams)
     if(c===eye&&shadows&&sun&&light&&r.shadowMap.enabled&&sun.castShadow&&sun.visible&&
       (sun.shadow.autoUpdate||sun.shadow.needsUpdate)){
@@ -200,17 +211,17 @@ export function bindInstances(renderer:T.WebGLRenderer,world:T.Scene,eye:T.Camer
     const shadow=casting===camera&&!scene&&material instanceof T.MeshDepthMaterial&&!mesh.customDepthMaterial
     const s=mesh.isInstancedMesh&&prepared&&control.enabled&&!world.overrideMaterial&&!group&&
       (shadow?depth.get(o):scene===world&&camera===prepared&&material===mesh.material&&views.get(o))
-    if(!s||s.kept<0||g!==mesh.geometry||s.total!==mesh.count||
+    if(!s||s.kept<0||g!==mesh.geometry||!compatibleCount(mesh,s)||
       (camera!==eye&&!matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(o.matrixWorld).equals(s.cached))||
       (s.kept>0&&s.uploaded!==s.channel.version))return direct.call(renderer,camera,scene,g,material,o,group)
     if(!s.kept)return
-    const attributes=g.attributes
+    const attributes=g.attributes,count=mesh.count
     // WebGLBindingStates looks up geometry fields before object fields.
     // Override the inputs for this draw only, leaving CPU arrays intact.
     g.attributes=mesh===s.body?s.shell:s.glass!
     mesh.count=s.kept
     try{return direct.call(renderer,camera,scene,g,material,o,group)}
-    finally{mesh.count=s.total;g.attributes=attributes}
+    finally{mesh.count=count;g.attributes=attributes}
   }
   return control
 }

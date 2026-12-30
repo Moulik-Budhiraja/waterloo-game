@@ -1,3 +1,4 @@
+import {referenceDraw} from './reference.ts'
 import {BufferAttribute,DynamicDrawUsage,FrontSide,InstancedMesh,LessEqualDepth,Matrix4,MeshDepthMaterial,Vector4,
   OrthographicCamera,PerspectiveCamera,type BufferGeometry,type Mesh,type WebGLRenderer} from 'three'
 
@@ -125,7 +126,7 @@ export function rigidFacets(mesh:Mesh){
       if(active){dirty();active=false;revision=-1;cached=false}
       draw.call(renderer,camera,scene,g,material,obj,group)
     }
-    if(group||renderer.capabilities?.logarithmicDepthBuffer||renderer.capabilities?.reversedDepthBuffer||
+    if(referenceDraw.has(renderer)||group||renderer.capabilities?.logarithmicDepthBuffer||renderer.capabilities?.reversedDepthBuffer||
       g.index!==index||index.array!==source||g.attributes.position!==position||position.array!==p||
       g.drawRange.start!==0||g.drawRange.count<index.count||g.morphAttributes.position||
       (obj as Mesh).material!==owner||material!==owner&&!(material instanceof MeshDepthMaterial)||

@@ -1,3 +1,4 @@
+import {referenceDraw} from './reference.ts'
 import {BufferAttribute,DynamicDrawUsage,Frustum,Matrix4,Mesh,Material,LessEqualDepth,
   type BufferGeometry,type Camera,type RenderItem,type Scene,type WebGLRenderer} from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -122,7 +123,7 @@ export function doorBanks(renderer:WebGLRenderer,world:Scene,eye:Camera,arch:Arc
   }
   function prepare(device:WebGLRenderer,camera:Camera,opaque:RenderItem[],upload:(o:Mesh)=>void){
     batches.delete(world)
-    if(device!==renderer||camera!==eye||world.overrideMaterial||renderer.xr.isPresenting||!renderer.sortObjects||
+    if(referenceDraw.has(device)||device!==renderer||camera!==eye||world.overrideMaterial||renderer.xr.isPresenting||!renderer.sortObjects||
       'isArrayCamera' in camera||wall.depthFunc!==LessEqualDepth||wall.polygonOffset||wall.displacementMap||
       !wall.visible||wall.transparent||!wall.depthWrite||!wall.depthTest||wall.stencilWrite||wall.wireframe||
       wall.onBeforeRender!==Material.prototype.onBeforeRender)return opaque
@@ -133,16 +134,26 @@ export function doorBanks(renderer:WebGLRenderer,world:Scene,eye:Camera,arch:Arc
     candidates.length=0
     if(!joined)return opaque
     selected.length=rows.length=0
-    // Keep the renderer's sorted list intact. Only the visible entrance
-    // rows are replaced, in their original relative order.
-    for(const item of opaque){
+    // Equal-depth fragments use the last submitted colour. Moving a door
+    // past a wall or sill changes overhead views, even if the relative
+    // order of the doors stays fixed. Merge only one contiguous run.
+    let start=0,length=0,run=0
+    for(let i=0;i<opaque.length;i++){
+      const item=opaque[i]
       const row=item.material===wall?members.get(item.object as Mesh):undefined
-      if(!row){rows.push(item);continue}
+      if(!row){run=0;continue}
       if(item.group||item.groupOrder||item.geometry!==row.geometry||!row.mesh.layers.test(eye.layers))return opaque
-      if(!selected.length)rows.push({...item,object:joined,id:joined.id,geometry:joined.geometry})
-      selected.push(row)
+      if(++run>length){length=run;start=i+1-run}
     }
-    if(selected.length<4){rows.length=0;return opaque}
+    if(length<4)return opaque
+    for(let i=0;i<opaque.length;i++){
+      const item=opaque[i]
+      if(i<start||i>=start+length)rows.push(item)
+      else{
+        if(i===start)rows.push({...item,object:joined,id:joined.id,geometry:joined.geometry})
+        selected.push(members.get(item.object as Mesh)!)
+      }
+    }
     joined.layers.mask=eye.layers.mask
     upload(joined)
     batches.set(world,{camera,rows,original:opaque})

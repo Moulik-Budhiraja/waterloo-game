@@ -4,9 +4,22 @@ import type {Surfaces} from './index.ts'
 import type {Terrain} from '../../terrain.ts'
 import {type Ring, smooth} from '../../geo.ts'
 
-// At the acceptance height the on-foot camera still has its entire footprint
-// inside the prepared area. Only transfer to the overview on the final pull.
-export const flightBlend=(y:number,aspect:number)=>smooth(160,Math.max(180,Math.min(315,410/aspect)),y)
+// Keep the overhead eye on real geometry for the whole prepared footprint.
+// Use the same 45 m elevation allowance and 15 m guard as Aerial.stream.
+// Freeze the extension for a vertical leg so a late tile cannot reverse a fade.
+export function groundExtension(terrain:Terrain|undefined,camera:T.PerspectiveCamera,x:number,z:number){
+ if(!terrain?.group.visible||camera.view?.enabled||camera.filmOffset)return 0
+ const slope=Math.tan(camera.getEffectiveFOV()*Math.PI/360)*Math.hypot(1,camera.aspect)
+ if(!(slope>0))return 0
+ const end=Math.min(360,(410-15)/slope-45)
+ const extra=end-transitionEnd(camera.aspect)
+ if(!(extra>0))return 0
+ const near=terrain.near(x,z)
+ if(!near.length||near.some(([i,j])=>!terrain.tiles.get(i+'_'+j)?.mesh.visible))return 0
+ return extra
+}
+const transitionEnd=(aspect:number)=>Math.max(180,Math.min(315,410/aspect))
+export const flightBlend=(y:number,aspect:number,extra=0)=>smooth(160+extra,transitionEnd(aspect)+extra,y)
 
 // Retain the exact same buffers for visible land. Three's bounding sphere
 // extends well outside a flat rectangular tile, especially on descent.

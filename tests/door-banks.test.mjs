@@ -140,3 +140,19 @@ test('a mirror, disabled material, small group or special render order keeps ori
     o[k]=old
   }
 })
+
+test('entrances never move across an intervening opaque draw on descent',()=>{
+  const {prepare,run,list,walls,camera}=street()
+  camera.rotation.x=-Math.PI/2
+  camera.position.set(0,154,-16);camera.updateMatrixWorld()
+  const mesh=house(0,-16,walls)
+  const sill={...list[0],id:mesh.id,object:mesh,geometry:mesh.geometry}
+  const rows=[...list.slice(0,3),sill,...list.slice(3)]
+  const expected=run(rows)
+  const batch=prepare(rows)
+  assert.deepEqual(batch.slice(0,4),rows.slice(0,4))
+  assert.equal(batch.length,5)
+  assert.deepEqual(run(batch),expected)
+  const split=[...list.slice(0,3),sill,...list.slice(3,6)]
+  assert.equal(prepare(split),split)
+})

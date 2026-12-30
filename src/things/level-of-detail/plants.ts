@@ -1,3 +1,4 @@
+import {windCasters} from './shadow.ts'
 import type * as T from 'three'
 import type {Woods} from '../../trees.ts'
 import {instanceRows,inView} from './instances.ts'
@@ -79,6 +80,7 @@ function stream(mesh:T.InstancedMesh,kind:Kind,fit=0){
 
 export function plantViews(woods:Pick<Woods,'layers'>,grass:T.InstancedMesh){
   const streams=[stream(grass,'grass')]
+  for(const tier of woods.layers)for(const {crown} of tier)windCasters.add(crown)
   // Distant trees already use a view cone. Overflow stands can share
   // their source geometry, but each upload belongs to exactly one stand.
   const seen=new Set<T.BufferGeometry>()

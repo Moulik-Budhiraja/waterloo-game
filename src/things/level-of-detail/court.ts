@@ -1,3 +1,4 @@
+import {referenceDraw} from './reference.ts'
 import type {Sources,Street} from './street.ts'
 import {FrontSide,Vector2,Vector3,Box3,Matrix4,type WebGLRenderer,type PerspectiveCamera,type BufferGeometry,type InstancedMesh} from 'three'
 import type {ArtsFurniture} from '../../arts-furniture.ts'
@@ -94,6 +95,8 @@ export class Court extends Detail{
     })
   }
   present(f:ArtsFurniture,renderer:WebGLRenderer,sources?:Sources){
+    if(this.full)referenceDraw.add(renderer)
+    else referenceDraw.delete(renderer)
     const pools=f.bindDetail(true)
     if(!pools.size)return
     if(!this.furniture){

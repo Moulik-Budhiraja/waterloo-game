@@ -1,3 +1,4 @@
+import {referenceDraw} from './reference.ts'
 import {rigidContents} from './occlusion.ts'
 import {Box3,BufferAttribute,CubeCamera,DynamicDrawUsage,Frustum,InstancedInterleavedBuffer,InterleavedBufferAttribute,Matrix4,MeshDepthMaterial,PerspectiveCamera,Vector3,
   type BufferGeometry,type Camera,type DirectionalLight,type InstancedMesh,type Object3D,type Scene,type WebGLRenderer} from 'three'
@@ -194,7 +195,7 @@ export function bindFurniture(renderer:WebGLRenderer,world:Scene,rooms:Object3D,
       width=p.z;height=p.w
     }
     current=c
-    if(!rooms.visible||world.overrideMaterial||r.xr?.isPresenting||'isArrayCamera' in c)return
+    if(referenceDraw.has(r)||!rooms.visible||world.overrideMaterial||r.xr?.isPresenting||'isArrayCamera' in c)return
     enabled=!width&&r.shadowMap.enabled&&sun.castShadow&&sun.visible&&(sun.shadow.autoUpdate||sun.shadow.needsUpdate)
     if(enabled)sun.shadow.updateMatrices(sun)
     rooms.traverseVisible(visit)

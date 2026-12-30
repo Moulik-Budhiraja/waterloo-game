@@ -377,7 +377,7 @@ export async function bootstrap(target:Position){
   const h=await header()
   const temp=new WorldStreaming(h.version)
   const ctrl=new AbortController()
-  const [queries,cast,chart]=await Promise.all([temp.payload(h.queries,ctrl.signal),temp.payload(h.cast,ctrl.signal),temp.payload(h.chart,ctrl.signal)])
+  const [queries,cast,chart]=await Promise.all([temp.queries(h,ctrl.signal),temp.payload(h.cast,ctrl.signal),temp.payload(h.chart,ctrl.signal)])
   const session=new Session(h.version,queries,new LocalScene(consumeJSON(cast)))
   try{await session.chart(chart)}finally{chart.transfer?.(0)}
   await session.move(target,'start')

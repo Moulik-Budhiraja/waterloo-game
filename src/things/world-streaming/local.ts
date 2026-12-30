@@ -378,7 +378,7 @@ export class LocalScene {
     }})
     for(const layer of layers)world.register({id:layer,layer,stage:async(page,signal,local)=>{
       if(layer==='shells'){
-        const bytes=page.records&&await world.payload(page.records,signal)
+        const bytes=await world.records(page,signal)
         const records:RecordRow[]=bytes?consumeJSON(bytes):[]
         // Instanced preview sheets share immutable geometry in local coordinates.
         // The directory supplies the world translation and distinct owner IDs.

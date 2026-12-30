@@ -1,3 +1,4 @@
+import {barkSuffix} from './instances.ts'
 import {Box3,Matrix4,SkinnedMesh,Vector3,type Camera,type Frustum,type Object3D,type InstancedMesh} from 'three'
 import type {Part} from './index.ts'
 import {eyePlanes} from './ground.ts'
@@ -76,22 +77,31 @@ export function barkRange(mesh:InstancedMesh,camera:Camera){
   const matrix=new Matrix4(),box=new Box3(),allowed=new Set<number>()
   const g=mesh.geometry
   if(!g.boundingBox)g.computeBoundingBox()
-  let original:number|undefined
+  const range={total:0,count:0}
+  function restore(){
+    if(barkSuffix.get(mesh)!==range)return
+    mesh.count=range.total
+    barkSuffix.delete(mesh)
+  }
   mesh.onBeforeRender=function(...args){
     before.apply(this,args)
     if(args[2]!==camera||!allowed.size||mesh.geometry!==g)return
     const planes=eyePlanes(camera)
-    original=mesh.count
+    range.total=mesh.count
     while(mesh.count&&allowed.has(mesh.count-1)){
       mesh.getMatrixAt(mesh.count-1,matrix)
       box.copy(g.boundingBox!).applyMatrix4(matrix).applyMatrix4(mesh.matrixWorld).expandByScalar(.5)
       if(planes.intersectsBox(box))break
       mesh.count--
     }
+    if(mesh.count!==range.total){
+      range.count=mesh.count
+      barkSuffix.set(mesh,range)
+    }
   }
   mesh.onAfterRender=function(...args){
-    if(original!==undefined){mesh.count=original;original=undefined}
+    restore()
     after.apply(this,args)
   }
-  return {allowed,dispose(){mesh.onBeforeRender=before;mesh.onAfterRender=after}}
+  return {allowed,dispose(){restore();mesh.onBeforeRender=before;mesh.onAfterRender=after}}
 }

@@ -1,3 +1,5 @@
+import {packRecords} from './compact.mjs'
+import {convertQueries} from '../../../src/things/world-streaming/query-codec.ts'
 import {castFor,identityPages} from './cast.mjs'
 import {readdirSync,readFileSync,mkdirSync,writeFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
@@ -177,6 +179,8 @@ export function pack(root,reverse=false){
   }
   const chart=json({...network,draws,treeCount:trees.length,mapView:{rows,fixed:[...fixed]}})
   const queries=put('bin',recorded.buf)
+  const {buffer,byteOffset,length}=recorded.buf
+  const predicted=put('bin',Buffer.from(convertQueries(buffer.slice(byteOffset,byteOffset+length),false)))
   const owners=put('json',Buffer.from(JSON.stringify(unplaced)))
   const cast=put('json',Buffer.from(JSON.stringify({...castFor(p),
     routeLimit:1+Math.max(...recorded.routes.map(r=>r.path.tag)),
@@ -211,8 +215,9 @@ export function pack(root,reverse=false){
   // Explicit offline/QA enumeration. Never referenced by the startup header.
   writeFileSync(join(out,'catalogue.json'),JSON.stringify({version,families:identities,routes:recorded.routes,seats:recorded.seats}))
   for(const page of overview)writeFileSync(join(out,'view-'+page.key+'.json'),JSON.stringify({...page,version}))
-  for(const page of directory)writeFileSync(join(out,page.key+'.json'),JSON.stringify({...page,version}))
-  writeFileSync(join(out,'start.json'),JSON.stringify({schema:1,version,width:w,span:256,origin:[0,0],start:[57.8,58.1],chart,queries,owners,cast}))
+  const compact=packRecords(new Map([...pages].filter(([k])=>covered.has(k))),put)
+  for(const page of directory)writeFileSync(join(out,page.key+'.json'),JSON.stringify({...page,version,compact:compact.get(page.key)}))
+  writeFileSync(join(out,'start.json'),JSON.stringify({schema:1,version,width:w,span:256,origin:[0,0],start:[57.8,58.1],chart,queries,predicted,owners,cast}))
   return {version,count:covered.size,bytes:names.reduce((n,k)=>n+inputs[k].length,0),unplaced:unplaced.length}
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)console.log(pack(process.argv[2]??'public'))

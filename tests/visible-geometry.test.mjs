@@ -535,3 +535,26 @@ test('a turn can change both edges of a terrain buffer without uploading the cen
     assert.deepEqual(updates.slice(-2),[50*span,35*span])
   }
 })
+
+import {referenceDraw} from '../src/things/level-of-detail/reference.ts'
+test('full reference restores source indices across repeated eye and shadow switches',()=>{
+ const mesh=street(),g=mesh.geometry,index=g.index,original=index.array.slice()
+ const camera=new PerspectiveCamera(52,1.6,.1,85),shadow=new MeshDepthMaterial()
+ camera.position.set(1,5,10);camera.lookAt(0,0,0);camera.updateMatrixWorld()
+ let gpu,version=-1
+ const device={renderBufferDirect(c,s,g){
+  if(version!==index.version){gpu=index.array.slice();version=index.version}
+  return gpu.slice(g.drawRange.start,g.drawRange.start+g.drawRange.count)
+ }}
+ clipSurfaces(device)
+ const draw=m=>device.renderBufferDirect(camera,null,g,m,mesh,null)
+ const first=draw(mesh.material)
+ assert(first.length>0&&first.length<original.length)
+ for(const material of [mesh.material,shadow,mesh.material]){
+  referenceDraw.add(device)
+  assert.deepEqual(draw(material),original)
+  assert.equal(sourceVersion(index),0)
+  referenceDraw.delete(device)
+  assert.deepEqual(draw(mesh.material),first)
+ }
+})

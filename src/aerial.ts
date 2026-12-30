@@ -7,7 +7,7 @@ import * as T from 'three'
 import {line,type Destination} from './hud.ts'
 import {mapAreas,type Campus} from './data.ts'
 import type {Ground} from './height.ts'
-import {flightBlend,paintPlans} from './things/ground-surfaces/flight.ts'
+import {flightBlend,groundExtension,paintPlans} from './things/ground-surfaces/flight.ts'
 import {paintPark} from './aerial-park.ts'
 import {pitchedRoof} from './city-roofs.ts'
 import {intervals} from './streets-paint.ts'
@@ -48,6 +48,7 @@ export class Aerial {
   scene=new T.Scene()
   sky=new T.HemisphereLight(0xeaf0ff,0x828e90)
   sun=new T.DirectionalLight(0xfff3dc)
+  private terrain?:import('./terrain.ts').Terrain
   private prepareSurface?:()=>void
   private paint:(x:number,z:number,w:number,h:number)=>Promise<void>
   dispose(){
@@ -65,6 +66,7 @@ export class Aerial {
   constructor(data:FlightData,ground:Ground,mobile:boolean,aligned=false,lit=false){
     const rnd=random(312),blocks=new Batch(true)
     const shadow:{x:number,z:number,r:number}[]=[]
+    this.terrain=ground.surfaces?.terrain
     const stage=flights.get(ground)
     const map=new T.CanvasTexture(document.createElement('canvas'))
     map.colorSpace=T.SRGBColorSpace;map.anisotropy=8
@@ -334,6 +336,7 @@ export class Aerial {
       const position=camera.position.clone(),rotation=camera.quaternion.clone()
       const overhead=new T.Quaternion().setFromEuler(new T.Euler(-Math.PI/2,yaw,0,'YXZ'))
       const stops=[position,new T.Vector3(x,position.y+17,z),new T.Vector3(x,position.y+72,z),new T.Vector3(x,height,z)]
+      let extra=groundExtension(this.terrain,camera,x,z)
       const cycle=[0,1,2]
       for(const i of up?cycle:cycle.reverse()){
         await animate([460,315,365][i],(t,dt)=>{
@@ -342,7 +345,9 @@ export class Aerial {
           const k=up?t:1-t
           camera.position.lerpVectors(stops[i],stops[i+1],k)
           camera.quaternion.slerpQuaternions(rotation,overhead,i?1:k)
-          const blend=nearTrip?0:up&&interior?smooth(.04,.85,i+k):flightBlend(camera.position.y,camera.aspect)
+          // A resize can widen the footprint during a pull.
+          if(extra)extra=Math.min(extra,groundExtension(this.terrain,camera,x,z))
+          const blend=nearTrip?0:up&&interior?smooth(.04,.85,i+k):flightBlend(camera.position.y,camera.aspect,extra)
           compose(blend)
           cloud(smooth(112,height,camera.position.y))
         })

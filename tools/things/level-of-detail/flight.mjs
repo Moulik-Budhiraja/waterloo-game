@@ -51,7 +51,8 @@ export async function flight(page,dir,save){
       }
       detailQA.flight((mix,ground,restore)=>{
         const matrix=c.matrixWorld.toArray()
-        const shot={matrix,mix,projection:c.projectionMatrix.toArray()}
+        const shot={matrix,mix,projection:c.projectionMatrix.toArray(),
+          pass:mix===0?'ground':mix===1?'overview':'blend'}
         if(mode==='hold'){
           const data=new Uint8Array(gl.drawingBufferWidth*gl.drawingBufferHeight*4)
           gl.readPixels(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,gl.RGBA,gl.UNSIGNED_BYTE,data)
@@ -63,15 +64,30 @@ export async function flight(page,dir,save){
             ground()
             gl.readPixels(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,gl.RGBA,gl.UNSIGNED_BYTE,ref)
             if(gl.getError())throw Error('Flight read failed')
-            if(!matrix.every((x,i)=>x===c.matrixWorld.elements[i]))throw Error('Reference camera moved')
-            let max=0,worst=0
+            if(!matrix.every((x,i)=>x===c.matrixWorld.elements[i])||
+              !shot.projection.every((x,i)=>x===c.projectionMatrix.elements[i]))throw Error('Reference camera moved')
+            let max=0,worst=0,alpha=0,errors=0
             for(let i=0;i<data.length;i++){
               const d=Math.abs(ref[i]-data[i])
+              if(d>1)errors++
+              if((i&3)===3&&d)alpha++
               if(d>max){max=d;worst=i}
             }
-            Object.assign(shot,{max,worst,values:[ref[worst],data[worst]]})
-            if(max>1&&!frames.some(f=>f.max>1))shot.reference=r.domElement.toDataURL().split(',')[1]
+            const pixel=worst>>>2
+            Object.assign(shot,{max,worst,errors,alpha,x:pixel%gl.drawingBufferWidth,
+              y:gl.drawingBufferHeight-1-Math.floor(pixel/gl.drawingBufferWidth),channel:'RGBA'[worst&3],
+              values:[ref[worst],data[worst]]})
+            if((max>1||alpha)&&!frames.some(f=>f.pass===shot.pass&&(f.max>1||f.alpha)))shot.reference=r.domElement.toDataURL().split(',')[1]
           }finally{courtDetail.full=false;restore()}
+          // The normal restore already redrew the automatic pass. Compare
+          // it too, so time-dependent differences cannot masquerade as LOD.
+          if(shot.pass==='ground'&&(shot.max>1||shot.alpha)){
+            gl.readPixels(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,gl.RGBA,gl.UNSIGNED_BYTE,ref)
+            if(gl.getError())throw Error('Flight restore read failed')
+            let repeat=0
+            for(let i=0;i<data.length;i++)repeat=Math.max(repeat,Math.abs(ref[i]-data[i]))
+            shot.repeat=repeat
+          }
         }
         frames.push(shot)
         if(overhead&&!delay&&c.position.y<apex-.001)early=true
@@ -105,7 +121,11 @@ export async function flight(page,dir,save){
     }
     console.log(mode,result.frames.length,result.x,result.y,result.z,result.delay)
     if(mode==='hold'){
-      const bad=result.frames.filter(f=>f.max>1)
+      const bad=result.frames.filter(f=>f.max>1||f.alpha)
+      for(const pass of ['ground','blend','overview']){
+        const frames=result.frames.filter(f=>f.pass===pass)
+        console.log(pass,frames.filter(f=>f.max>1||f.alpha).length,'failed of',frames.length)
+      }
       if(bad.length)failures.push(bad.length+' flight frames differ from live L0')
     }
     if(result.overlay||result.early||result.frames.some(f=>f.white))failures.push(mode+' overlay, early descent or white frame')

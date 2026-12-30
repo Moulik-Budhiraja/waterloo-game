@@ -1,3 +1,4 @@
+import {courtReflection} from './things/level-of-detail/reflections.ts'
 import {mounted} from './things/campus-building-registry/presentation.ts'
 import * as T from 'three'
 import {Reflector} from 'three/examples/jsm/objects/Reflector.js'
@@ -171,10 +172,7 @@ export function courtMirror(plan:Plan,main:T.Camera,mobile:boolean) {
   const e=e5.edges[1],[x,z]=local(...e.b,e.yaw,-11.494,.149)
   const plane=new Reflector(new T.PlaneGeometry(16.597,5.059),{clipBias:.001,textureWidth:mobile?384:896,textureHeight:mobile?256:640,color:0x646963,multisample:0})
   plane.position.set(x,e5.b.base-1.869,z);plane.rotation.y=e.yaw
-  const draw=plane.onBeforeRender.bind(plane)
-  plane.onBeforeRender=(renderer,scene,camera,geometry,material,group)=>{
-    if(camera===main)draw(renderer,scene,camera,geometry,material,group)
-  }
+  courtReflection(plane,main)
   return plane
 }
 
@@ -197,10 +195,7 @@ export function atriumMirror(plan:Plan,main:T.Camera,mobile:boolean,gfx:Graphics
   mat.fragmentShader='uniform float late;\n'+mat.fragmentShader.replace(
     'gl_FragColor = vec4( blendOverlay( base.rgb, color ), 1.0 );',
     'gl_FragColor = vec4(base.rgb * vec3(.397,.635,.685), .744-.534*late);')
-  const draw=plane.onBeforeRender.bind(plane)
-  plane.onBeforeRender=(renderer,scene,camera,geometry,material,group)=>{
-    if(camera===main)draw(renderer,scene,camera,geometry,material,group)
-  }
+  courtReflection(plane,main)
   return plane
 }
 

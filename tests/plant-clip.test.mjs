@@ -185,3 +185,20 @@ test('each cropped reflection uses its own plant and wind rows without affecting
   draw(gpu.check(front))
   draw(gpu.check(all),cube.children[5])
 })
+
+test('a clipped bark suffix does not disable the tighter prepared instance stream',async()=>{
+  const {barkRange}=await import('../src/things/level-of-detail/moving.ts')
+  const {meshes,bark,eye,prepare,draw}=fixture(),gpu=context(meshes)
+  const range=barkRange(bark,eye)
+  range.allowed.add(5)
+  prepare();gpu.upload()
+  bark.onBeforeRender(null,null,eye)
+  assert.equal(bark.count,5)
+  draw((c,s,g,m,o)=>{if(o===bark)gpu.check(front)(c,s,g,m,o)})
+  assert.equal(bark.count,5)
+  bark.onAfterRender()
+  assert.equal(bark.count,6)
+  bark.count=5
+  draw((c,s,g,m,o)=>{if(o===bark)assert.equal(o.count,5)})
+  range.dispose()
+})

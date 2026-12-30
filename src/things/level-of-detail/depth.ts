@@ -1,3 +1,4 @@
+import {referenceDraw} from './reference.ts'
 import {panels} from './occlusion.ts'
 import {BufferAttribute,BufferGeometry,DynamicDrawUsage,FrontSide,LessEqualDepth,Matrix4,Mesh,ShaderMaterial,Sphere,Vector3,
   type Camera,type Group,type MeshLambertMaterial,type Object3D,type Scene,type WebGLRenderer} from 'three'
@@ -144,7 +145,7 @@ export function depthBatch(renderer:WebGLRenderer,world:Scene,eye:Camera,materia
     before.call(this,r,scene,c,g,m,k)
     cover.clear()
     mesh.visible=false
-    if(r!==renderer||c!==eye||world.overrideMaterial||r.xr.isPresenting||'isArrayCamera' in c||
+    if(referenceDraw.has(r)||r!==renderer||c!==eye||world.overrideMaterial||r.xr.isPresenting||'isArrayCamera' in c||
       !material.visible||material.transparent||!material.depthWrite||!material.depthTest||material.depthFunc!==LessEqualDepth||
       material.side!==FrontSide||material.wireframe||material.displacementMap||material.alphaTest||material.alphaHash||
       material.polygonOffset||material.stencilWrite||material.clippingPlanes?.length||r.clippingPlanes.length||

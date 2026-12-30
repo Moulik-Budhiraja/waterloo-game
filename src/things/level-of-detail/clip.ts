@@ -1,3 +1,4 @@
+import {referenceDraw} from './reference.ts'
 import {armLand} from '../ground-surfaces/masks.ts'
 import {facets,facetVersion} from './facets.ts'
 import {coverage,hiddenContents,occlusion,type Coverage} from './occlusion.ts'
@@ -290,6 +291,23 @@ export function clipSurfaces(renderer:WebGLRenderer,lens?:{readonly localContact
     // only while it covers the current view. Keep depth and stencil passes.
     if(!material.depthWrite&&!material.stencilWrite&&o.userData.contactPlane&&
       (!material.colorWrite||lens?.localContacts&&(o as import('three').Mesh).material===material))return
+    if(referenceDraw.has(renderer)){
+      // A previously packed GPU index can differ from its CPU array.
+      // Restore source order on the first full draw, keeping the source
+      // revision stable for lighting and terrain caches.
+      const part=facets.get(g)
+      if(part)return part(renderer,draw,camera,scene,g,material,o,group)
+      const index=g.index,stream=index&&streams.get(index)
+      if(index&&stream&&(stream.packed||stream.reset)){
+        if(stream.upload!==index.version)stream.source=index.version
+        index.clearUpdateRanges();index.needsUpdate=true
+        stream.upload=index.version
+        stream.packed=stream.reset=false
+        stream.eye.resident=stream.shadow.resident=false
+        for(let i=0;i<stream.slots.length;i++)stream.slots[i]=stream.locations[i]=i
+      }
+      return draw.call(renderer,camera,scene,g,material,o,group)
+    }
     if(o instanceof SkinnedMesh&&outsidePose(o,camera))return
     if(!group&&(material.transparent||'isInstancedMesh' in o)&&hiddenContents(renderer,scene,camera,o,g,material))return
     const part=facets.get(g)

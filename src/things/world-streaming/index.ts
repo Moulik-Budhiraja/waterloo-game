@@ -1,10 +1,11 @@
+import {convertQueries} from './query-codec.ts'
 import {insideWorld} from '../../geo.ts'
 import {consumeJSON} from './input.ts'
 export type AreaKey=`${number}_${number}`
 export type Position={x:number,z:number,y?:number,level?:number,interior?:string}
 type Reason='start'|'move'|'flight'|'pin'|'restore'|'preview'
 type Ref={url:string,bytes:number,digest:string}
-export type Page={schema:number,key:AreaKey,version:string,bounds:number[],covered:boolean,ground:Ref,land:Ref,records?:Ref,namespace?:string,dx?:number}
+export type Page={schema:number,key:AreaKey,version:string,bounds:number[],covered:boolean,ground:Ref,land:Ref,records?:Ref,compact?:{local:Ref,groups:Ref[]},namespace?:string,dx?:number}
 export type Snapshot=Readonly<{generation:number,version:string,keys:readonly AreaKey[],bounds:readonly number[],level:number,ids:readonly string[],time:number}>
 export type Ticket={sample(k:AreaKey,id:string):unknown,generation:number,staged:Promise<void>,ready:Promise<Snapshot>,cancel():void,commit():Promise<Snapshot>}
 type Batch={publish():void,rollback():void,snapshot():unknown,dispose():void}
@@ -58,12 +59,19 @@ function pool(limit:number){
   }
   return {run,get count(){return active+queue.size},get peak(){return peak}}
 }
+function originalTransport(){
+  return typeof location!=='undefined'&&['localhost','127.0.0.1'].includes(location.hostname)&&
+    new URLSearchParams(location.search).get('detail')==='source'
+}
 function safely(fn:()=>void){try{fn()}catch(e){console.error(e)}}
 function dispose(e:Entry){for(const b of [...e.batches.values()].reverse())safely(()=>b.dispose());e.batches.clear()}
 async function read(url:string,signal:AbortSignal){
   const r=await fetch(root+url,{cache:'no-cache',signal:AbortSignal.any([signal,AbortSignal.timeout(45000)])})
   if(!r.ok)throw Error(url+' HTTP '+r.status)
   return r.arrayBuffer()
+}
+function validate(ref:Ref){
+  if(!/^[0-9a-f]{64}$/.test(ref.digest)||!['bin','json','png'].some(ext=>ref.url===ref.digest+'.'+ext)||!Number.isSafeInteger(ref.bytes)||ref.bytes<1)throw Error('Invalid payload reference')
 }
 async function verify(ref:Ref,b:ArrayBuffer){
   if(b.byteLength!==ref.bytes||Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('')!==ref.digest)throw Error('Integrity '+ref.url)
@@ -90,6 +98,7 @@ export class WorldStreaming{
   private listeners=new Map<EventName,Set<(n:Notice)=>void>>()
   private jobs=pool(6)
   private decodes=pool(2)
+  private groups=new WeakMap<AbortSignal,Map<string,Promise<string[]>>>()
   private reserved=0
   private reservePeak=0
   private livePeak=0
@@ -185,8 +194,60 @@ export class WorldStreaming{
       return consumeJSON(await this.payload(page[layer],signal))
     }finally{this.views--}
   }
+  // A staging ticket may read the same route from several pages. Keep
+  // shared rows serialized so each page receives independent objects.
+  async records(page:Page,signal:AbortSignal){
+    const {records,compact}=page
+    if(!records)return
+    validate(records)
+    const cache=this.groups.get(signal)
+    if(compact&&cache&&!originalTransport()){
+      try{
+        const {local,groups}=compact
+        if(!Array.isArray(groups)||groups.length>128||local.bytes>records.bytes)throw Error('Invalid row groups')
+        let total=0
+        for(const ref of groups){
+          validate(ref)
+          if((total+=ref.bytes)>records.bytes)throw Error('Oversized row groups')
+        }
+        const [bytes,...tables]=await Promise.all([this.payload(local,signal),...groups.map(ref=>{
+          let job=cache.get(ref.digest)
+          if(!job){
+            job=this.payload(ref,signal).then(b=>consumeJSON(b).map((r:unknown)=>JSON.stringify(r)))
+            cache.set(ref.digest,job)
+          }
+          return job
+        })])
+        const data=await this.decodes.run(signal,async()=>{
+          const rows=consumeJSON(bytes)
+          let size=0
+          const text=rows.map((r:unknown)=>{
+            const value=Array.isArray(r)?tables[r[0]]?.[r[1]]:JSON.stringify(r)
+            if(typeof value!=='string'||(size+=value.length)>records.bytes)throw Error('Invalid row')
+            return value
+          })
+          return verify(records,new TextEncoder().encode('['+text.join(',')+']').buffer)
+        })
+        signal.throwIfAborted()
+        return data
+      }catch{signal.throwIfAborted()}
+    }
+    return this.payload(records,signal)
+  }
+  async queries({queries,predicted}:{queries:Ref,predicted?:Ref},signal:AbortSignal){
+    validate(queries)
+    if(predicted&&!originalTransport()){
+      try{
+        const wire=await this.payload(predicted,signal)
+        const data=await this.decodes.run(signal,async()=>verify(queries,convertQueries(wire,true)))
+        signal.throwIfAborted()
+        return data
+      }catch{signal.throwIfAborted()}
+    }
+    return this.payload(queries,signal)
+  }
   async payload(ref:Ref,signal:AbortSignal){
-    if(!/^[0-9a-f]{64}$/.test(ref.digest)||!['bin','json','png'].some(ext=>ref.url===ref.digest+'.'+ext)||!Number.isSafeInteger(ref.bytes)||ref.bytes<1)throw Error('Invalid payload reference')
+    validate(ref)
     this.reserved+=ref.bytes
     this.reservePeak=Math.max(this.reservePeak,this.reserved)
     try{
@@ -312,7 +373,8 @@ export class WorldStreaming{
       check();emit('staged');staged.resolve()
     }
     const ticket=join()
-    void load().catch(finish)
+    this.groups.set(signal,new Map())
+    void load().finally(()=>this.groups.delete(signal)).catch(finish)
     return ticket
   }
   stop(){
@@ -328,5 +390,5 @@ export async function header(){
   const b=await read('start.json',new AbortController().signal)
   const size=b.byteLength,h=consumeJSON(b)
   if(size>4096||h.schema!==1||h.width!==1825||!/^\w{64}$/.test(h.version))throw Error('Area header')
-  return h as {version:string,chart:Ref,queries:Ref,cast:Ref}
+  return h as {version:string,chart:Ref,queries:Ref,predicted?:Ref,cast:Ref}
 }
