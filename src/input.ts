@@ -250,6 +250,10 @@ export class Controls {
     this.bindSprint=node=>{
       if(runner)throw Error('Sprint control already bound')
       runner=node
+      const suppressRepeat=(e:KeyboardEvent)=>{
+        if(e.repeat&&(e.code==='Enter'||e.code==='NumpadEnter'))e.preventDefault()
+      }
+      node.addEventListener('keydown',suppressRepeat)
       node.onpointerdown=e=>{
         if(startGrip(node,e)||e.button!==0)return
         e.preventDefault()
@@ -269,6 +273,7 @@ export class Controls {
         if(runner!==node)return
         endSprint(true)
         runner=undefined
+        node.removeEventListener('keydown',suppressRepeat)
         node.onpointerdown=node.onpointerup=node.onpointercancel=node.onlostpointercapture=node.onclick=null
       }
     }

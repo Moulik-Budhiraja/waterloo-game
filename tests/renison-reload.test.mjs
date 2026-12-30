@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {registerHooks} from 'node:module'
 import {createInventory,itemId,key,profiles} from '../src/things/inventory-and-ownership/index.ts'
 import {adapters} from '../src/things/inventory-and-ownership/providers.ts'
 
@@ -37,6 +38,116 @@ test('Renison empty and returned vessels survive reload through a second exchang
     assert.equal(w.s.get(token).holder,'player')
     for(let i=0;i<=n;i++)assert.equal(w.s.get(vessel(i)).place.anchor,'dish-return')
   }
+})
+
+async function cityFixture(){
+  const {CityState}=await import('../src/city-state.ts')
+  const {bindCity}=await import('../src/things/inventory-and-ownership/city.ts')
+  let saved=null
+  const store={getItem:()=>saved,setItem:(_,value)=>{saved=value}}
+  return function load(snapshot,life){
+    const city=new CityState(store),s=createInventory(snapshot),api=adapters(s,()=>720)
+    bindCity(city,s,()=>720,n=>'citizen/'+n)
+    const account=city.returns=life?.returns??{item:'renison-token',dirty:0}
+    if(life)life.looseMeal=()=>api.looseMeal(city.data)
+    api.restoreMeal(account,city.data)
+    account.changed=()=>assert.ok(api.changeMeal(account))
+    api.watchMealPack(account,()=>city.data)
+    return {city,s,account,api}
+  }
+}
+
+for(const courier of [false,true])test(`Renison ${courier?'courier delivery':'gift'} leaves the numbered empty, not a new token, before and after reload`,async()=>{
+  const load=await cityFixture()
+  const {city,s,account}=load(),recipient={id:1,x:1,z:2,place:'Quad'}
+  if(courier)assert.ok(city.order(recipient))
+  assert.ok(city.purchase('meal'))
+  const item=city.data.item,food=city.data.property.food
+  item.exchange=true
+  assert.ok(city.property.equip(true))
+  account.item='meal';account.changed()
+  if(courier)wear(s,false)
+  assert.ok(courier?city.handoff(recipient.id):city.share(recipient.id,item,undefined))
+  assert.equal(city.data.item,undefined)
+  assert.equal(s.get(food).holder,'citizen/1')
+  assert.equal(s.get(vessel(0)).def.condition,'renison-empty')
+  if(courier){
+    assert.equal(account.item,'none')
+    assert.equal(s.get(vessel(0)).holder,null)
+    wear(s,true)
+  }
+  const check=(a,inv)=>{
+    assert.equal(a.item,'renison-empty');assert.equal(a.dirty,0)
+    assert.equal(inv.get(token).holder,null)
+    assert.deepEqual(inv.get(vessel(0)).place,{parent:pack,slot:'main'})
+  }
+  check(account,s)
+  const back=load(JSON.parse(JSON.stringify(s.save())))
+  check(back.account,back.s)
+  back.account.dirty++;back.account.item='renison-token';back.account.changed()
+  assert.equal(back.s.get(vessel(0)).place.anchor,'dish-return')
+  assert.equal(back.s.get(token).holder,'player')
+})
+
+function dropMeal({city,account}){
+  assert.ok(city.purchase('meal'))
+  const id=city.data.property.food
+  city.data.item.exchange=true
+  assert.ok(city.property.equip(true))
+  account.item='meal';account.changed()
+  assert.ok(city.property.dropOrder(id,{anchor:key('loose',id),city:'Waterloo',room:'exterior',level:0,xyz:[0,0,0],q:[0,0,0,1]}))
+  return id
+}
+
+for(const dropped of [false,true])test(`loose Renison meal stays outstanding across reload with pack ${dropped?'dropped':'worn'}`,async()=>{
+  const {Life}=await import('../src/life.ts')
+  const load=await cityFixture(),w=load(),id=dropMeal(w)
+  if(dropped)wear(w.s,false)
+  const life=new Life(),{city,s,account}=load(JSON.parse(JSON.stringify(w.s.save())),life)
+  if(dropped){
+    assert.equal(account.item,'none')
+    wear(s,true)
+  }
+  assert.equal(account.item,'meal')
+  assert.equal(s.get(vessel(0)).def.condition,'meal')
+  assert.equal(s.get(token).holder,null)
+  function bite(){
+    life.motion='eat';life.started=0
+    life.step(0,{elapsed:2},{forward:0,right:0,jump:false},{yaw:0},{},()=>{})
+  }
+  // Even another meal can be eaten while the exchange serving is on the ground.
+  life.product='meal';life.portions=1
+  bite()
+  assert.equal(life.product,undefined)
+  assert.equal(account.item,'meal')
+  assert.equal(s.get(vessel(0)).def.condition,'meal')
+  assert.ok(city.property.recoverOrder(id,s.get(id).revision))
+  assert.equal(city.data.item.exchange,true)
+  assert.equal(city.data.item.left,4)
+  life.product=city.data.item.type;life.portions=city.data.item.left
+  for(let left=3;left>=0;left--){
+    bite()
+    assert.equal(life.portions,left)
+    assert.equal(account.item,left?'meal':'renison-empty')
+  }
+  assert.equal(s.get(vessel(0)).def.condition,'renison-empty')
+  assert.equal(s.get(token).holder,null)
+  account.dirty++;account.item='renison-token';account.changed()
+  assert.equal(s.get(vessel(0)).place.anchor,'dish-return')
+  assert.equal(s.get(token).holder,'player')
+})
+
+test('unrelated or stale loose food cannot keep a spent Renison vessel full',async()=>{
+  const load=await cityFixture(),w=load(),id=dropMeal(w)
+  const item=w.city.data.property.looseFood[id]
+  for(const [unit,entry] of [[id,{...item,exchange:false}],[id,{...item,type:'drink'}],
+    [id,{...item,left:0}],[id,{...item,left:2}],['missing',item]]){
+    const api=adapters(createInventory(structuredClone(w.s.save())),()=>720),account={item:'meal',dirty:0}
+    api.restoreMeal(account,{property:{looseFood:{[unit]:entry}}})
+    assert.equal(account.item,'renison-empty')
+  }
+  assert.ok(w.city.property.recoverOrder(id,w.s.get(id).revision))
+  assert.equal(w.api.looseMeal({property:{looseFood:{[id]:item}}}),false)
 })
 
 test('Renison reload reconciles a token previously restored alongside an unreturned vessel',()=>{

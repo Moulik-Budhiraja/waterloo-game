@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {registerHooks} from 'node:module'
 import ts from 'typescript'
-import {Vector2} from 'three'
+import {Group,Vector2} from 'three'
 
 const source=new URL('../src/cycles.ts',import.meta.url).href
 const hooks=registerHooks({load(url,context,nextLoad){
@@ -65,6 +65,44 @@ test('fractional charges round cumulatively and stop at available cash',()=>{
   assert.equal(c.resident.cents,0)
   c.step(.01,{})
   assert.equal(c.nozzle,4)
+})
+
+test('window blur stops dispensing and the nozzle can be replaced without another charge',t=>{
+  const events=new EventTarget()
+  const document={createElement:()=>({style:{},dataset:{}}),body:{append(){}}}
+  for(const [key,value] of Object.entries({document,addEventListener:events.addEventListener.bind(events)})){
+    const prior=Object.getOwnPropertyDescriptor(globalThis,key)
+    Object.defineProperty(globalThis,key,{configurable:true,value})
+    t.after(()=>{if(prior)Object.defineProperty(globalThis,key,prior);else delete globalThis[key]})
+  }
+  const root=new Group()
+  for(const name of ['bike','PlayerHelmet','IgnitionKey'])root.add(Object.assign(new Group(),{name}))
+  const p={x:203.49,y:0,z:-774.67,elapsed:0},clear={blocked:()=>false}
+  const phys={height:()=>0,walls:clear,outdoor:clear},posts=[]
+  let saved
+  const data={cash:45,keys:['plaza-motorcycle'],cycles:{leg:2,fuel:1,charge:100,guest:2,elapsed:0,
+    inventory:{helmet:true},licensed:true,lease:false,debt:0,met:true,hasHelmet:false}}
+  const city={data,save(){saved=structuredClone(data);return true},money:{post(reason,delta,party){
+    posts.push([reason,delta,party]);data.cash+=delta/100;return true
+  }}}
+  const c=new Cycles(root,p,phys,{},{},()=>true,()=>[],city,{bones:{Head:new Group()}})
+  const press=()=>events.dispatchEvent(Object.assign(new Event('keydown'),{code:'KeyF'}))
+  press();press();press()
+  assert.equal(c.nozzle,3)
+  c.step(.01,{})
+  c.step(.002,{}) // One more millilitre within the same paid cent.
+  events.dispatchEvent(new Event('blur'))
+  assert.equal(c.nozzle,4)
+  assert.equal(saved.cycles.delivered,6)
+  assert.ok(Math.abs(saved.cycles.fuel-1.006)<1e-12)
+  assert.equal(saved.cash,44.99)
+  const purchased=saved.cycles.fuel
+  for(let i=0;i<10;i++)assert.equal(c.step(.01,{}),false)
+  press()
+  assert.equal(c.nozzle,0)
+  c.step(.01,{})
+  assert.deepEqual([c.delivered,c.fuel,data.cash],[6,purchased,44.99])
+  assert.deepEqual(posts,[['Fuel',-1,'plaza']])
 })
 
 function emptyBike(cents=16){

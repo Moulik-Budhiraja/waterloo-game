@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {market} from './service.ts'
+import {panel} from './panel.ts'
 import {createInventory} from '../inventory-and-ownership/index.ts'
 import {createClock} from '../game-clock/index.ts'
 import {example} from './supply.ts'
@@ -20,7 +21,52 @@ function setup(){
     assert.ok(service.registerSource(s))
     return c.submit(c.command({op:'publish',target:s.id,expected:1}))
   }
-  return {seed,session,service,online,blocked,advance:n=>service.advance(t+=n*minute)}
+  return {seed,session,service,online,blocked,now:()=>t,advance:n=>service.advance(t+=n*minute)}
+}
+for(const [kind,action,intent] of [['pet','Report sighting','sighting'],['job','Offer to help','work'],['sublet','Request viewing','viewing']]){
+  test(`${kind}: closing and sending a specialized form preserves the enquiry draft`,t=>{
+    const {seed,session,service,now}=setup(),id=seed(kind,'seller')
+    const prior=Object.getOwnPropertyDescriptor(globalThis,'document')
+    t.after(()=>{if(prior)Object.defineProperty(globalThis,'document',prior);else delete globalThis.document})
+    let field,choices,client
+    globalThis.document={createElement(tag){
+      if(tag==='input')return field={style:{},focus(){}}
+      return {style:{},append(){}}
+    }}
+    const city={panel:{querySelector:()=>({after(){}})},show(_,lines,list){choices=list;field=undefined},
+      notify(){assert.fail('Unexpected Classifieds error')}}
+    const ui=panel(city,()=>client=session('player'),now,()=>false)
+    function choose(name){
+      const option=choices.find(([label])=>label===name)
+      assert.ok(option,name);option[1]()
+    }
+    function open(action){
+      ui.open()
+      choices[0][1]() // Only the seeded listing is present.
+      choose(action)
+      return field.value
+    }
+    function typeAndClose(value){
+      field.value=value;field.oninput()
+      ui.leave();client.release()
+    }
+    const question='Is this still current?',special='I can be there at noon.'
+    assert.equal(open('Enquire'),'')
+    typeAndClose(question)
+    const template=open(action)
+    if(kind==='pet')assert.match(template,/^Seen near .+ at /)
+    else assert.equal(template,kind==='job'?'I can help with this job.':'Can I view the room?')
+    typeAndClose(special)
+    assert.equal(open('Enquire'),question)
+    ui.leave();client.release()
+    assert.equal(open(action),special)
+    choose('Send')
+    const [line]=service.save().chats[0].lines
+    assert.equal(line.intent,intent);assert.equal(line.text,special)
+    assert.equal(client.draft(id),question)
+    ui.leave();client.release()
+    assert.equal(open(action),template)
+  })
 }
 test('anchored pages, close boundaries and revision checks',()=>{
   const {seed,session,service,advance}=setup(),a=session('player')

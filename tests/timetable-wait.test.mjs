@@ -3,6 +3,13 @@ import assert from 'node:assert/strict'
 import {Learning,enrol} from '../src/learning.ts'
 import {resolve} from '../src/things/localized-text-system/index.ts'
 
+// Like the real phone, each page replaces the body that the timetable checks before refreshing.
+function phonePage(){
+  let body
+  return {open:false,panel:{dataset:{},querySelector:()=>body,contains:n=>n===body},
+    show(_,lines,choices,page){body={};this.open=true;this.panel.dataset.page=page;this.lines=lines;this.choices=choices}}
+}
+
 for(const interrupted of [false,true])test('timetable explains a '+(interrupted?'partly completed':'refused')+' wait and offers a retry',()=>{
   const day=Date.UTC(2026,11,29)/86400000
   let now=540,attempts=0
@@ -18,7 +25,7 @@ for(const interrupted of [false,true])test('timetable explains a '+(interrupted?
       now=600
       return true
     },
-    show(_,lines,choices){city.lines=lines;city.choices=choices}}
+    ...phonePage()}
   const wait=()=>city.choices.find(([name])=>name==='Wait until class')[1]()
   new Learning(city,{}).page()
   wait()
@@ -38,7 +45,7 @@ for(const [opened,applied] of [[605,608],[1439,1441]])test('the 10:00 graduation
   const city={state:{data:{learning},save(){}},life:{},otherDuty:()=>false,drive:{},crowd:{encounters:{}},
     workDay:()=>Math.floor(now/1440),clock:()=>now%1440,
     waitUntil(to){now=to;return true},
-    show(_,lines,choices){city.lines=lines;city.choices=choices}}
+    ...phonePage()}
   const choose=name=>city.choices.find(c=>c[0]===name)[1]()
   const phone=new Learning(city,{})
   phone.page()

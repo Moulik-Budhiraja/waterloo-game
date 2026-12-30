@@ -1,6 +1,6 @@
 import {localProgress} from './local-progress.ts'
 import {reflectedProps} from './vehicle-reflections.ts'
-import {choice,label as words,choice as option} from './things/localized-text-system/city.ts'
+import {choice,label as words,choice as option,type Choice,type Line} from './things/localized-text-system/city.ts'
 import {fixed,english} from './things/localized-text-system/screen.ts'
 import {ref,type Reference} from './things/localized-text-system/index.ts'
 import {liftReady} from './household.ts'
@@ -8,11 +8,71 @@ import type {Connections} from './connections.ts'
 import * as T from 'three'
 import {loadCold} from './things/level-of-detail/cold.ts'
 import {Person} from './people.ts'
-import {Bounds,type Walker,type Physics} from './physics.ts'
+import {Bounds,type Barrier,type Walker,type Physics} from './physics.ts'
+import {space} from './things/interaction-arbitration/live.ts'
+import {clear as clearReach} from './things/interaction-arbitration/geometry.ts'
 import type {Chase} from './camera.ts'
 import type {Life} from './life.ts'
 import type {Traffic} from './traffic.ts'
 import {balances,action,carry,clock,distance,held,path,recover,start,working,type Local,type Point,type Save,type Town} from './household.ts'
+
+function changedPlans(city:Connections){
+  city.close()
+  city.notify(words('neighbours.notice.the-situation-has-changed-talk-to-nora-agai'))
+}
+
+function requestOpened(s:Save,revision:number){
+  return s.phase==='offered'&&s.revision===revision+1&&s.time>=1022&&s.time<1027
+}
+
+export function noraDialogue(s:Save,city:Connections){
+  const page='household-nora'
+  let shown:{body:HTMLElement,revision:number,planned:boolean}|undefined
+  function show(text:Line,choices:Choice[],initial=false){
+    city.show(words('neighbours.page.nora'),text,choices,page)
+    const body=city.panel.querySelector('p')
+    const planned=initial&&s.phase==='planned'
+    shown=body&&(planned||s.phase==='offered'||s.phase==='agreed')?{body,revision:s.revision,planned}:undefined
+  }
+  function update(){
+    if(!shown)return
+    if(!city.open||city.panel.dataset.page!==page||!city.panel.contains(shown.body)){shown=undefined;return}
+    // The clock owner may already have applied the deadline before this frame.
+    if(shown.revision===s.revision)return
+    if(shown.planned&&requestOpened(s,shown.revision)){
+      shown.revision=s.revision;shown.planned=false
+      return
+    }
+    shown=undefined
+    if(s.phase==='retry'&&s.time>=1027)changedPlans(city)
+  }
+  return {show,update}
+}
+
+export function noraGreeting(s:Save,before:number,available:()=>boolean,city:Connections){
+  const thanks=action(s,'thanks',before)
+  const revision=thanks?s.revision:before
+  const planned=s.phase==='planned'&&before===s.revision
+  // Only the initial greeting can follow the opening of this request. Do not
+  // greet Nora again: that would credit another familiarity interaction.
+  const current=()=>planned&&requestOpened(s,revision)?s.revision:revision
+  const eligible=()=>available()&&current()===s.revision
+  function valid(){
+    if(eligible())return true
+    changedPlans(city)
+    return false
+  }
+  return {thanks,get revision(){return current()},eligible,valid}
+}
+
+export function bookParcel(phys:Physics){
+  let terminal:Barrier|undefined
+  return {
+    reset(){terminal=undefined;phys.parcels=new Bounds()},
+    place(x:number,y:number,z:number){terminal=phys.parcels.circle(x,z,.46,y-.04,.48,false)},
+    pickup({x,z}:Point){return {...space({x,y:phys.height(x,z),z},.94,.16,.24),terminal}}
+  }
+}
 
 const key='waterloo.households.v1'
 const nora=path[0],porch=path[6]
@@ -91,20 +151,18 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
   }
   const free=()=> (city.activity?.read().action?.owner==='household'||city.allows('use','household'))&&!city.out&&!city.drive.car&&city.crowd.encounters.carrying===undefined&&!life.product&&!life.seat&&!life.reading&&!life.motion&&!phys.riding&&!phys.passage&&p.grounded
   const byNora=()=>actors[2].group.visible&&near(actors[2].group.position,1.65)
+  const dialogue=noraDialogue(s,city)
   function greet(){
-    const revision=s.revision
-    const eligible=()=>!preview&&free()&&byNora()&&revision===s.revision
-    function valid(){
-      if(eligible())return true
-      city.close()
-      city.notify(words('neighbours.notice.the-situation-has-changed-talk-to-nora-agai'))
-      return false
-    }
+    const before=s.revision
+    guard.resident?.('hello')
+    const greeting=noraGreeting(s,before,()=>!preview&&free()&&byNora(),city)
+    const {thanks,eligible,valid}=greeting
+    if(thanks)save()
     let decide:ReturnType<NonNullable<Connections['numbers']>['offer']>
     function answer(yes:boolean){
       if(!valid())return
       const phone=yes?decide?.():undefined
-      if(action(s,yes?'accept':'decline',revision,phone)){
+      if(action(s,yes?'accept':'decline',greeting.revision,phone)){
         save()
         city.close()
         // The phone callback confirms the exchange once and returns its English
@@ -123,34 +181,31 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
       if(phase==='offered'){
         decide=city.numbers?.offer('p0003','books')
         const {text,speech}=mood(words('neighbours.dialogue.ivo-missed-our-pickup-he-s-still-on-a-call'),fixed('neighbours.speech.request'))
-        city.show(words('neighbours.page.nora'),text,[
+        dialogue.show(text,[
           option(decide?words('neighbours.choice.offer-to-carry-the-box-and-trade-numbers'):
             words('neighbours.choice.offer-to-carry-the-box'),
             ()=>answer(true)),option(words('neighbours.choice.say-no'),()=>answer(false))])
         city.voice?.turn(actors[2],speech,eligible)
       }else if(phase==='agreed'){
-        city.show(words('neighbours.page.nora'),words('neighbours.dialogue.the-box-is-by-the-door-are-you-still-able-t'),[
+        dialogue.show(words('neighbours.dialogue.the-box-is-by-the-door-are-you-still-able-t'),[
           option(words('neighbours.choice.yes'),()=>{if(valid()){guard.resident?.('confirm');city.close()}}),option(words('neighbours.choice.i-can-t-make-it'),()=>answer(false))])
         city.voice?.turn(actors[2],fixed('neighbours.speech.confirm'),eligible)
       }else{
         const line=s.phase==='planned'?(held(s)?words('neighbours.speech.work'):words('neighbours.speech.later')):
           s.phase==='retry'?words('neighbours.speech.walk'):s.phase==='primary'?words('neighbours.speech.pickup'):words('neighbours.speech.porch')
         const {text,speech}=mood(line.key==='neighbours.speech.later'?words('neighbours.dialogue.later'):line,line)
-        city.show(words('neighbours.page.nora'),text,[option(words('neighbours.choice.goodbye'),()=>city.close())])
+        dialogue.show(text,[option(words('neighbours.choice.goodbye'),()=>city.close())])
         city.voice?.turn(actors[2],speech,eligible)
       }
     }
-    guard.resident?.('hello')
-    const thanks=action(s,'thanks',revision)
-    if(thanks)save()
     const felt=thanks?undefined:city.feelings?.greet('p0003')
-    const choices:import('./things/localized-text-system/city.ts').Choice[]=thanks?[option(words('neighbours.choice.goodbye'),()=>city.close()) ]:
+    const choices:Choice[]=thanks?[option(words('neighbours.choice.goodbye'),()=>city.close()) ]:
       [choice(fixed('neighbours.button.how-s-it-going'),ask),option(words('neighbours.choice.goodbye'),()=>city.close())]
     city.numbers?.topic('p0003',choices,valid)
     city.dating?.topic('p0003',choices,eligible)
-    city.show(words('neighbours.page.nora'),
+    dialogue.show(
       thanks?words('neighbours.dialogue.thanks-for-getting-those-books-to-ivo'):
-      felt??words('neighbours.dialogue.hi-nice-to-see-you'),choices)
+      felt??words('neighbours.dialogue.hi-nice-to-see-you'),choices,true)
     const shown=s.revision
     city.voice?.turn(actors[2],felt??fixed(thanks?'neighbours.speech.thanks':'neighbours.speech.hello'),
       ()=>!preview&&free()&&byNora()&&shown===s.revision)
@@ -222,19 +277,20 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
     const t=Math.max(0,Math.min(1,(-687-p.z)/54))
     return p.z>=-745&&p.z<=-684&&Math.abs(p.x-(458.44-30*t))<15
   }
+  const parcel=bookParcel(phys)
   let location=''
   function reserve(){
     const id=s.inventory.books
     if(id===location)return
     location=id
-    phys.parcels=new Bounds()
+    parcel.reset()
     if(id!=='p0003'&&id!=='porch'){s.ground=null;return}
     const home=id==='porch'?porch:nora
     // Keep the parcel off the through route and clear of the person setting it down.
     const clear=(q:Point)=>distance(p,q)>.82&&!phys.blocked(q.x,floor(q.x,q.z)+.1,q.z,.32,.35)
     if(!s.ground)s.ground=spots(home).find(clear)??spots(home)[0]
     const {x,z}=s.ground,y=floor(x,z)
-    phys.parcels.circle(x,z,.46,y-.04,.48,false)
+    parcel.place(x,y,z)
     scene.add(books)
     books.scale.setScalar(1)
     const dx=(floor(x+.21,z)-floor(x-.21,z))/.42
@@ -309,6 +365,11 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
   }
   let recovery:undefined|{point:Point,elapsed:number,lifting:boolean,heading:number}
   function arrive(lifting:boolean,dt:number){
+    if(lifting&&s.target>0){
+      if(!s.ground)return false
+      const {base,aim,terminal}=parcel.pickup(s.ground),y=floor(s.ivo.x,s.ivo.z)
+      if(Math.abs(y-base.y)>=.16||!clearReach(phys,{...s.ivo,y:y+1.374},aim,terminal))return false
+    }
     if(!recovery){
       const point=lifting?s.ground:spots(porch).find(q=>distance(p,q)>.82&&!phys.blocked(q.x,floor(q.x,q.z)+.1,q.z,.32,.35))
       if(!point)return false
@@ -366,6 +427,7 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
       guard.resident?.()
       if(last!==s.revision||((moving||s.phase==='carrying')&&p.elapsed-lastSaved>.5))save()
     }
+    dialogue.update()
     reserve()
     const ivo=s.ivo
     const places=[ivo,{x:439.56,z:-741.34},nora,working(s,cast[3])?{x:508.17,z:-601.53}:{x:462.06,z:-690.17}]
@@ -402,7 +464,7 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
     }
   }
   return {
-      guard,ownsSave:progress.current,get savedHome(){return progress.raw},
+      guard,pickupSpace:parcel.pickup,ownsSave:progress.current,get savedHome(){return progress.raw},
       loseGrip(x:number,z:number,yaw:number){
         if(s.phase!=='carrying')return
         motion=undefined;s.phase='agreed';s.inventory.books='p0003';s.handler=''

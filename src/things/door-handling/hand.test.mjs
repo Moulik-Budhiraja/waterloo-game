@@ -2,10 +2,11 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createCanvas} from '@napi-rs/canvas'
-import {Matrix4,PerspectiveCamera,Vector3} from 'three'
+import {Group,Matrix4,PerspectiveCamera,Vector3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {Person} from '../../people.ts'
-import {Bounds,Walker} from '../../physics.ts'
+import {Bounds,Physics,Walker} from '../../physics.ts'
+import {control,installDoorControl,landing} from '../../eng-earth-door.ts'
 import {choose,follow,reachLayer} from './hand.ts'
 import {rate} from './hinge.ts'
 import {fixture} from './district-fixture.mjs'
@@ -27,6 +28,51 @@ async function student(){
     return actor
   }finally{globalThis.document=original}
 }
+test('EIT landing: tapping Press seats the student’s palm on the Domtar control and starts both leaves',async t=>{
+  const {where,plan,labels}=await import('../../../tests/world.mjs')
+  const {SimulatedRooms}=await import('../../../tests/routes.mjs')
+  const physics=new Physics(plan),rooms=new SimulatedRooms(physics,labels),room=rooms.load(where('EIT'),1)
+  rooms.enter(room)
+  const actor=await student(),bytes=readFileSync('public/assets/door-control.glb')
+  const asset=await new GLTFLoader().parseAsync(new Uint8Array(bytes).buffer,'')
+  const load=t.mock.method(GLTFLoader.prototype,'loadAsync',async()=>asset)
+  await installDoorControl(new Group().add(room.group))
+  load.mock.restore()
+  const {ctx,world,solver,events,close}=fixture({},undefined,undefined,room.barriers)
+  t.after(close)
+  const p=new Walker(),[x,z]=room.world(control.x-.19,control.z+control.projection+.35)
+  p.teleport(x,physics.height(x,z),z,room.yaw)
+  assert.ok(Math.abs(p.y-room.y-landing)<.03)
+  assert.equal(physics.blocked(x,p.y+.14,z,.299,1.56),false)
+  physics.bodies=solver
+  Object.assign(ctx,{player:p,avatar:actor,physics,rooms})
+  const get=ctx.get
+  ctx.get=id=>id==='inventory-and-ownership'?{held:()=>[]}:get(id)
+  const pose=()=>{actor.pose(p,(x,z)=>physics.height(x,z));actor.group.updateWorldMatrix(true,true)}
+  pose();world.prepare(0,p.heading)
+  const [u,v]=room.world(control.x,control.z+control.projection),camera=new PerspectiveCamera(55,16/9,.02,20)
+  camera.position.set(x,p.y+1.6,z);camera.lookAt(u,room.y+control.y,v);camera.updateMatrixWorld()
+  const resolver=ctx.get('interaction-arbitration')
+  const view={actor:'player',layer:room.l.b.name,feet:{x,y:p.y,z},yaw:p.heading,width:960,height:540,fov:55,
+    lens:camera.position,ray:camera.getWorldDirection(new Vector3()),matrix:camera.projectionMatrix.clone().multiply(camera.matrixWorldInverse).elements,
+    clear:(a,b)=>!solver.ray([a.x,a.y,a.z],[b.x,b.y,b.z],{sensors:false}).length}
+  assert.equal(resolver.present(view).interact?.kind,'plate')
+  for(const down of [true,false])resolver.input({slot:'interact',device:'keyboard',control:'KeyE',down})
+  const frame=()=>{
+    p.elapsed+=1/60
+    world.prepare(1/60,p.heading);resolver.advance(p.elapsed);solver.advance(1/60);pose();world.update()
+  }
+  for(let i=0;i<17;i++)frame()
+  assert.ok(!events.some(e=>e.event==='commit'))
+  frame()
+  assert.equal(events.find(e=>e.event==='contact')?.status,'fit')
+  assert.ok(Math.abs(world.plate.depth-control.travel)<1e-9)
+  for(let i=0;i<15;i++)frame()
+  assert.deepEqual(events.filter(e=>e.event==='commit').map(e=>e.part),['plate'])
+  assert.equal(world.leaves.length,2)
+  assert.ok(world.leaves.every(l=>l.q>0))
+})
+
 // A shop door in a wall. The wall strips are the ones Physics lays either
 // side of an opening, 105 mm in radius and ending at its edges.
 async function shop(width,extra=()=>{},x=width<1.5?width/2-.35:0,height=2.3,handoff=false){

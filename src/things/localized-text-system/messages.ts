@@ -22,6 +22,20 @@ function message<const I extends string,const P extends Row['params']>(id:I,cont
   return {id,owner:id.split('.')[0],context,params,channel,'en-CA':en,'fr-CA':fr,status:fr===null?'untranslated' as const:'translated' as const}
 }
 
+const slopeSteps=['points','rise','run','divide'] as const
+function slopeCue(locale:'en-CA'|'fr-CA',prefix:string,end=''):Pattern{
+  const steps=locale==='en-CA'?['Pick two points','Find the rise','Find the run','Divide rise by run']:
+    ['Choisir deux points','Calculer la variation verticale','Calculer la variation horizontale','Diviser la variation verticale par la variation horizontale']
+  return {select:'step',branches:Object.fromEntries(slopeSteps.map((key,i)=>[key,prefix+steps[i]+end]))}
+}
+
+const shortages=['chicken','delayed','empty','cooking','fries'] as const
+function stockMessage(locale:'en-CA'|'fr-CA',suffix:string):Pattern{
+  const reasons=locale==='en-CA'?['Chicken sold out','Rice delayed','Rice sold out','Rice cooking','Fries sold out']:
+    ['Poulet épuisé','Livraison de riz retardée','Riz épuisé','Riz en cuisson','Frites épuisées']
+  return {select:'reason',branches:Object.fromEntries(shortages.map((key,i)=>[key,reasons[i]+' · '+suffix]))}
+}
+
 const landmarks=['start','sidewalk','bend','north','driveway','walk','landing'] as const
 const bearings=['n','ne','e','se','s','sw','w','nw'] as const
 function directions(places:string[],points:string[],unit:string):Pattern{
@@ -363,6 +377,14 @@ export const messages=[
   message("shifts.panel.balance","shifts · panel",{"amount":"cents"},"Wallet {amount}","Portefeuille : {amount}"),
   message("connections.job.delivery","connections · job",{},"Bring a paid, untouched order. Your receipt is reimbursed.","Apporter une commande payée et intacte. Le reçu sera remboursé."),
   message("connections.job.collect","connections · job",{"name":"literal"},"Collect the message in person and relay it to {name}","Recueillir le message en personne et le transmettre à {name}"),
+  message("connections.job.relay","connections · job",{"name":"literal"},"Relay the message to {name} in person.","Transmettre le message à {name} en personne."),
+  message("connections.job.cancel-message","connections · job",{},"An apology won’t restore trust. Cancel this job.","Des excuses ne suffiront pas à rétablir la confiance. Annulez cette mission."),
+  message("connections.job.settle-apologize","connections · job",{},"Settle your reports in Wallet, then apologize in person.","Réglez vos amendes dans le portefeuille, puis présentez vos excuses en personne."),
+  message("connections.job.apologize","connections · job",{},"Apologize in person to restore trust.","Présentez vos excuses en personne pour rétablir la confiance."),
+  message("connections.job.replace-expired","connections · job",{},"This order has expired. Discard it and buy a fresh one.","Cette commande est périmée. Jetez-la et achetez-en une autre."),
+  message("connections.job.clear-item","connections · job",{},"Discard your current item before buying an unopened order.","Jetez l’article actuel avant d’acheter une commande non ouverte."),
+  message("connections.job.minimum-order","connections · job",{"amount":"price"},"Orders start at {amount}. You can cancel this job to choose other work.","Commandes à partir de {amount}. Vous pouvez annuler ce travail pour en choisir un autre."),
+  message("connections.notice.cheaper-drink","connections · notice",{"amount":"price"},"A {amount} drink also qualifies for delivery.","Une boisson à {amount} convient aussi pour la livraison."),
   message("connections.job.buy","connections · job",{},"Buy an unopened order · Any food counter","Acheter une commande non ouverte · Tout comptoir alimentaire"),
   message("connections.job.destination","connections · job",{"name":"literal","place":"literal","arrow":"literal","distance":"count"},"{name} · {place}  {arrow} {distance} m","{name} · {place}  {arrow} {distance} m"),
   message("connections.job.bearing","connections · job",{"arrow":"literal","distance":"count"},"{arrow} {distance} m","{arrow} {distance} m"),
@@ -398,6 +420,9 @@ export const messages=[
   message("connections.line.talk-to-residents-to-rebuild-trust","connections · line",{},"Talk to residents to rebuild trust.",null),
   message("connections.line.thanks-can-you-check-the-parcel-manifest","connections · line",{"parcel":"literal"},"Thanks. Can you check the {parcel} manifest?",null),
   message("connections.line.lunch-request","connections · line · lunch request",{"amount":"price"},"That would help. Anything from a food counter is fine. Keep the receipt and I’ll cover it plus {amount}.",null),
+  message("connections.line.stolen-car","connections · line",{"value":"literal","direction":"literal"},"{value} · {direction} · Stolen","{value} · {direction} · Véhicule volé"),
+  message("connections.line.member-car","connections · line",{"value":"literal","direction":"literal"},"{value} · {direction} · Member","{value} · {direction} · Membre"),
+  message("connections.line.car-access","connections · line",{"value":"literal","direction":"literal","amount":"price"},"{value} · {direction} · {amount} access","{value} · {direction} · Accès à {amount}"),
   message("connections.line.value-direction-value2","connections · line",{"value":"literal","direction":"literal","value2":"literal"},"{value} · {direction} · {value2}",null),
   message("connections.line.value-one-attempt","connections · line",{"value":"literal"},"{value} One attempt.",null),
   message("connections.reply.all-right-give-me-a-minute","connections · reply",{},"All right. Give me a minute.",null),
@@ -501,14 +526,22 @@ export const messages=[
   message("learning.study.wait-incomplete","Timetable wait refused or interrupted",{date:"literal",time:"phone"},
     "Could not wait until {date} {time}. Try again.","Impossible d’attendre le {date} à {time}. Réessayez."),
   message("learning.study.time","Timetable date and time",{date:"literal",time:"phone"},"{date} {time}","{date} {time}"),
-  message("learning.study.loan","Course copy checked out by the player",
+  message("learning.study.loan","Course copy on loan, left somewhere else",
     {date:"literal",time:"phone",state:["due","dueWaiting","overdue","overdueWaiting"]},
     {select:"state",branches:{
-      due:"On loan to you · Due {date} {time}",dueWaiting:"On loan to you · Due {date} {time} · Isabel waiting",
-      overdue:"On loan to you · Overdue {date} {time}",overdueWaiting:"On loan to you · Overdue {date} {time} · Isabel waiting"}},
+      due:"On loan · Not carrying course copy · Due {date} {time}",dueWaiting:"On loan · Not carrying course copy · Due {date} {time} · Isabel waiting",
+      overdue:"On loan · Not carrying course copy · Overdue {date} {time}",overdueWaiting:"On loan · Not carrying course copy · Overdue {date} {time} · Isabel waiting"}},
     {select:"state",branches:{
-      due:"Emprunt en cours · À rendre le {date} à {time}",dueWaiting:"Emprunt en cours · À rendre le {date} à {time} · Isabel attend",
-      overdue:"Emprunt en cours · En retard depuis le {date} à {time}",overdueWaiting:"Emprunt en cours · En retard depuis le {date} à {time} · Isabel attend"}}),
+      due:"Emprunt en cours · Manuel du cours pas sur vous · À rendre le {date} à {time}",dueWaiting:"Emprunt en cours · Manuel du cours pas sur vous · À rendre le {date} à {time} · Isabel attend",
+      overdue:"Emprunt en cours · Manuel du cours pas sur vous · En retard depuis le {date} à {time}",overdueWaiting:"Emprunt en cours · Manuel du cours pas sur vous · En retard depuis le {date} à {time} · Isabel attend"}}),
+  message("learning.study.loan-carried","Course copy on loan and with the player",
+    {date:"literal",time:"phone",state:["due","dueWaiting","overdue","overdueWaiting"]},
+    {select:"state",branches:{
+      due:"Carrying course copy · Due {date} {time}",dueWaiting:"Carrying course copy · Due {date} {time} · Isabel waiting",
+      overdue:"Carrying course copy · Overdue {date} {time}",overdueWaiting:"Carrying course copy · Overdue {date} {time} · Isabel waiting"}},
+    {select:"state",branches:{
+      due:"Manuel du cours sur vous · À rendre le {date} à {time}",dueWaiting:"Manuel du cours sur vous · À rendre le {date} à {time} · Isabel attend",
+      overdue:"Manuel du cours sur vous · En retard depuis le {date} à {time}",overdueWaiting:"Manuel du cours sur vous · En retard depuis le {date} à {time} · Isabel attend"}}),
   message("learning.study.isabel","Course copy checked out by Isabel",{date:"literal",time:"phone",hold:["none","queued"]},
     {select:"hold",branches:{none:"Isabel · Due {date} {time}",queued:"Isabel · Due {date} {time} · Hold queued"}},
     {select:"hold",branches:{none:"Isabel · Retour prévu le {date} à {time}",queued:"Isabel · Retour prévu le {date} à {time} · Réservation en attente"}}),
@@ -537,6 +570,7 @@ export const messages=[
   message("recovery.hint.cause-walk-slowly-phone-recovery","recovery · hint",{"cause":"literal"},"{cause} · Walk slowly · Phone → Recovery",null),
   message("recovery.hint.next-value-phone-recovery","recovery · hint",{"next":"literal","value":"literal"},"{next}{value} · Phone → Recovery",null),
   message("recovery.hint.rested-value-min-left","recovery · hint",{"value":"literal"},"Rested · {value} min left",null),
+  message("recovery.line.resume-biryani-shift","recovery · line",{},"Sign back in at the biryani till to resume your shift.","Pointez de nouveau à la caisse du biryani pour reprendre votre quart de travail."),
   message("recovery.line.biryani-shift-sign-in-before-14-15","recovery · line",{},"Biryani shift · Sign in before 14:15",null),
   message("recovery.line.cause-time","recovery · line",{"cause":"literal","time":"literal"},"{cause} · {time}",null),
   message("recovery.line.clinic-visit-complete","recovery · line",{},"Clinic visit complete",null),
@@ -582,6 +616,8 @@ export const messages=[
   message("shifts.response.attendance-interrupted-check-in-again","shifts · response",{},"Attendance interrupted. Check in again.",null),
   message("shifts.response.booked-sign-in-at-the-biryani-till","shifts · response",{},"Booked · Sign in at the biryani till.",null),
   message("shifts.response.customer-left-check-the-queue","shifts · response",{},"Customer left. Check the queue.",null),
+  message("shifts.response.exit-car-first","shifts · response",{},"Get out of the car first.","Sortez d’abord de la voiture."),
+  message("shifts.response.exit-transit-before-waiting","shifts · response",{},"Get off the bus or train before waiting.","Descendez de l’autobus ou du train avant d’attendre."),
   message("shifts.response.face-register","shifts · response · face register",{},"Face the biryani till at Aunty’s Kitchen, University Shops Plaza.",null),
   message("shifts.response.finish-other-duties-and-free-your-hands-first","shifts · response",{},"Finish other duties and free your hands first.",null),
   message("shifts.response.future-shifts-pay-21-per-hour","shifts · response",{},"Future shifts pay $21 per hour.",null),
@@ -975,6 +1011,8 @@ export const messages=[
   message("connections.dialogue.join-car-share-for-this-vehicle-or-take-it","connections · dialogue",{},"Join car share for this vehicle or take it without permission.",null),
   message("connections.dialogue.thanks-let-me-cover-the-receipt-and-your-fe","connections · dialogue",{},"Thanks! Let me cover the receipt and your fee.",null),
   message("connections.history.cancelled-job","connections · history",{},"Cancelled job","Travail annulé"),
+  message("connections.notice.retrieve-backpack-for-take","connections · notice",{},"Pick up your backpack to take food without paying.","Ramassez votre sac à dos pour prendre de la nourriture sans payer."),
+  message("connections.notice.retrieve-backpack-for-keys","connections · notice",{},"Pick up your backpack to use the car keys.","Ramassez votre sac à dos pour utiliser les clés de la voiture."),
   message("connections.notice.car-access-costs-12","connections · notice",{},"Car access costs $12",null),
   message("connections.notice.delivery-payment-failed","connections · notice",{},"Payment failed. Try the delivery again.","Le paiement a échoué. Réessayez la livraison."),
   message("connections.notice.dropped-satchel","connections · notice",{},"Dropped satchel",null),
@@ -991,6 +1029,7 @@ export const messages=[
   message("connections.notice.steer-with-wasd-or-the-stick-jump-to-brake","connections · notice",{},"Steer with WASD or the stick · Jump to brake",null),
   message("connections.notice.step-closer-and-check-your-order","connections · notice",{},"Step closer and check your order.",null),
   message("connections.notice.step-closer-to-hand-over-the-order","connections · notice",{},"Step closer to hand over the order.",null),
+  message("connections.notice.throw-failed","connections · notice",{},"Couldn’t throw. Try again from another spot.","Lancer impossible. Réessayez depuis un autre endroit."),
   message("connections.notice.stop-where-there-is-room-by-a-door","connections · notice",{},"Stop where there is room by a door",null),
   message("connections.notice.your-bag-is-full-open-your-phone","connections · notice",{},"Your bag is full. Open your phone.","Votre sac est plein. Ouvrez le téléphone."),
   message("connections.page.calling-customer","connections · page",{},"Calling customer","Appel au client"),
@@ -1024,6 +1063,7 @@ export const messages=[
   message("device-services.dialogue.phone-left-at-dana-porter-middle-workstatio","device-services · dialogue",{},"Phone left at Dana Porter · Middle workstation west of the lobby","Téléphone laissé à Dana Porter · Poste du milieu à l’ouest du hall"),
   message("device-services.dialogue.phone-signed-out-use-your-laptop-or-ask-at","device-services · dialogue",{},"Phone signed out · Use your laptop or ask at Dana Porter IST","Téléphone déconnecté · Utilise ton portable ou demande de l’aide au comptoir IST à Dana Porter"),
   message("device-services.dialogue.seller-unavailable","device-services · dialogue",{},"Seller unavailable","Vendeur indisponible"),
+  message("device-services.reply.retrieve-backpack","device-services · reply",{},"Get your backpack and come back. I’ll wait.","Allez chercher votre sac à dos et revenez. Je vous attends."),
   message("device-services.dialogue.that-works-ready-to-pay","device-services · dialogue",{},"That works. Ready to pay?","Ça marche. Tu veux payer maintenant ?"),
   message("device-services.history.ist-computer-access","device-services · history",{},"IST · Computer access","IST · Accès à un ordinateur"),
   message("device-services.history.left-phone-at-dana-porter","device-services · history",{},"Left phone at Dana Porter","Téléphone laissé à Dana Porter"),
@@ -1102,7 +1142,7 @@ export const messages=[
   message("m3-lab.action.try-a-75-chance-of-heads","m3-lab · action",{},"Try a 75% chance of heads",null),
   message("m3-lab.action.try-a-fair-coin","m3-lab · action",{},"Try a fair coin",null),
   message("main.notice.return-lead-before-travel","main · notice",{},"Wait until Mina has the leash back before travelling.","Attendez que Mina ait repris la laisse avant de partir."),
-  message("main.notice.set-the-books-down-before-fast-travel","main · notice",{},"Set the books down before fast travel.","Poser les livres avant le déplacement rapide."),
+  message("main.notice.set-the-books-down-before-fast-travel","main · notice",{},"Before fast travel, return the books to Nora or deliver them to Ivo’s porch.","Avant le déplacement rapide, rapportez les livres à Nora ou déposez-les sur le perron d’Ivo."),
   message("main.notice.stow-food-before-travel","main · notice",{},"Make room in your bag or set down your food or drink before travelling.","Avant de partir, faites de la place dans votre sac ou posez votre nourriture ou votre boisson."),
   message("main.notice.travel-unavailable-try-again","main · notice",{},"Travel unavailable. Try again.","Déplacement indisponible. Réessayez."),
   message("math-community.counter.order-a-math-c-d-coffee","math-community · counter",{},"Order a Math C&D coffee",null),
@@ -1216,6 +1256,7 @@ export const messages=[
   message("recovery.notice.getting-tired-slow-down-to-catch-your-breat","recovery · notice",{},"Getting tired · Slow down to catch your breath",null),
   message("recovery.notice.health-services-reception-closed","recovery · notice",{},"Health Services · Reception closed",null),
   message("recovery.notice.health-services-take-a-number-at-reception","recovery · notice",{},"Health Services · Take a number at reception",null),
+  message("recovery.notice.leave-vehicle-first","recovery · notice",{},"Get out of the vehicle or off your bike before opening Recovery.","Sortez du véhicule ou descendez de votre vélo avant d’ouvrir Rétablissement."),
   message("recovery.notice.light-activity-walk-10-m","recovery · notice",{},"Light activity · Cover 10 m",null),
   message("recovery.notice.mkv-home-with-a-friend","recovery · notice",{},"MKV · Home with a friend",null),
   message("recovery.notice.ready-to-run-again","recovery · notice",{},"Ready to run again",null),
@@ -1237,6 +1278,9 @@ export const messages=[
   message("repairs.notice.clear-the-footprint-and-free-your-hands","repairs · notice",{},"Clear the footprint and free your hands.",null),
   message("repairs.notice.fire-alarm-leave-by-the-front-door-meet-the","repairs · notice",{},"Fire alarm! Leave by the front door. Meet the clerk outside.",null),
   message("repairs.notice.i-need-a-trusted-helper-with-free-hands-and","repairs · notice",{},"I need a trusted helper with free hands and no other job.",null),
+  message('interaction.repairs.retry-pay','repairs interaction',{},'Retry $30 payment','Réessayer le paiement de 30 $'),
+  message('repairs.notice.pay-refused','repairs notice',{},'Payment failed. Retry at the table or with the clerk.','Paiement refusé. Réessayez à la table ou auprès du commis.'),
+  message('repairs.notice.paid-inspection','repairs notice',{},'Paid $30 · Inspection underway','30 $ reçus · Inspection en cours'),
   message("repairs.notice.inspection-underway","repairs · notice",{},"Inspection underway",null),
   message("repairs.notice.measurements-recorded-20-minutes","repairs · notice",{},"Measurements recorded · 20 minutes",null),
   message("repairs.notice.paid-30-step-outside-for-inspection","repairs · notice",{},"Paid $30 · step outside for inspection",null),
@@ -1302,6 +1346,10 @@ export const messages=[
   message("supply.history.frozen-fries-donated","supply · history",{},"Frozen fries donated",null),
   message("supply.history.organics-collected","supply · history",{},"Organics collected",null),
   message("supply.history.rice-received-pot-started","supply · history",{},"Rice received · pot started",null),
+  message('supply.stock.counter','Lazeez counter shortage and price',{reason:shortages,amount:'price'},
+    stockMessage('en-CA','Ask Lin outside · {amount}'),stockMessage('fr-CA','Parler à Lin dehors · {amount}')),
+  message('supply.stock.missing','Lazeez order refused',{reason:shortages},
+    stockMessage('en-CA','Talk to Lin outside by the parked cars'),stockMessage('fr-CA','Parler à Lin dehors près des voitures stationnées')),
   message("supply.kitchen.rice-due","supply · kitchen",{minutes:"count"},"Rice due in {minutes} min","Livraison de riz dans {minutes} min"),
   message("supply.kitchen.rice-here","supply · kitchen",{},"Rice truck here","Le camion de riz est là"),
   message("supply.kitchen.rice-retry","supply · kitchen",{minutes:"count"},"Rice retry in {minutes} min","Retour du camion de riz dans {minutes} min"),
@@ -1385,6 +1433,10 @@ export const messages=[
   message("phone.network.devices","phone · network",{},"Devices","Appareils"),
   message("phone.network.empty","phone · network",{},"Phone empty · Connect the power pack","Batterie à plat · Brancher la batterie externe"),
   message("phone.network.charging","phone · network",{},"Phone empty · Charging","Batterie à plat · Recharge en cours"),
+  message("phone.network.two-bars","phone · network",{},"Data needs at least 2 bars. Move and try again.","Les données nécessitent au moins 2 barres. Déplacez-vous et réessayez."),
+  message("phone.network.data-refused","phone · network",{"reason":"literal"},"Data unavailable · {reason}","Données indisponibles · {reason}"),
+  message("phone.network.signal-one","phone · network",{"battery":"percent","bars":"count","reason":"literal"},"{battery} · {bars} bar · {reason}","{battery} · Signal ({bars}) · {reason}"),
+  message("phone.network.power-one","phone · network",{"battery":"percent","bars":"count","reason":"literal"},"{battery} charging · {bars} bar · {reason}","{battery} en charge · Signal ({bars}) · {reason}"),
   message("phone.network.signal","phone · network",{"battery":"percent","bars":"count","reason":"literal"},"{battery} · {bars} bars · {reason}","{battery} · Signal ({bars}) · {reason}"),
   message("phone.network.power","phone · network",{"battery":"percent","bars":"count","reason":"literal"},"{battery} charging · {bars} bars · {reason}","{battery} en charge · Signal ({bars}) · {reason}"),
   message("phone.network.plan","phone · network",{"data":"fixed3","amount":"price"},"{data} GB left · {amount}/month","{data} Go restants · {amount}/mois"),
@@ -1536,6 +1588,7 @@ export const messages=[
   message('map.trip.bay','Transfer',{time:'literal',next:'literal'},'{time} · 13 · Bay 3 · {next}','{time} · 13 · Quai 3 · {next}'),
   message('map.trip.end','Transfer',{time:'literal'},'{time} · No more 13 trips','{time} · Fin du service de la 13'),
   message('map.trip.boardwalk','Transfer destination',{time:'literal'},'{time} · 13 · The Boardwalk','{time} · 13 · The Boardwalk'),
+  message('map.trip.pullout','Route 13 passenger after departure',{},'13 · No further stops simulated. Map → Fast travel when available.','13 · Les arrêts suivants ne sont pas simulés. Carte → Déplacement rapide si disponible.'),
   message('interaction.sport.penalty','Soccer',{},'Take a penalty','Tirer un penalty'),
   message('interaction.sport.free','Basketball',{},'Shoot a free throw','Faire un lancer franc'),
   message('interaction.sport.basket','Basketball',{},'Shoot a basket','Lancer au panier'),
@@ -1557,6 +1610,14 @@ export const messages=[
   message('interaction.repairs.alarm','repairs interaction',{},'Fire alarm · Keep clear','Alarme incendie · Rester à l’écart'),
   message('interaction.repairs.inspection','repairs interaction',{},'Closed for inspection','Fermé pour inspection'),
   message('interaction.repairs.busy','repairs interaction',{},'Repairs in progress','Réparations en cours'),
+  message('practice.slope.request','Porter practice request',{},'We’re stuck on slope. Do you have a practice question?','On a du mal avec la pente. Tu as un exercice à nous proposer?'),
+  message('practice.slope.unavailable','Porter practice unavailable',{},'We can’t start a problem right now.','On ne peut pas commencer un exercice maintenant.'),
+  message('practice.slope.start','Porter practice question',{},'Yes, let’s try it. What’s the slope from (1, 2) to (3, 6)?','Oui, essayons! Quelle est la pente entre les points (1, 2) et (3, 6)?'),
+  message('practice.slope.complete','Porter practice answer',{},'We got it! The slope is two.','On a trouvé! La pente est de deux.'),
+  message('practice.slope.explaining','Porter explanation',{step:slopeSteps},slopeCue('en-CA','Explaining · '),slopeCue('fr-CA','Explication · ')),
+  message('practice.slope.checking','Porter verification',{step:slopeSteps},slopeCue('en-CA','Checking · '),slopeCue('fr-CA','Vérification · ')),
+  message('practice.slope.referral','Porter office hours',{step:slopeSteps},
+    slopeCue('en-CA','We’ll ask about this in office hours. ','.'),slopeCue('fr-CA','On en parlera aux heures de consultation. ','.')),
   message('interaction.practice.slope','practice interaction',{},'Ask about the slope','Poser une question sur la pente'),
   message('interaction.practice.hours','practice interaction',{},'Suggest office hours','Proposer les heures de consultation'),
   message('interaction.practice.question','practice interaction',{},'Offer a practice question','Proposer un exercice'),

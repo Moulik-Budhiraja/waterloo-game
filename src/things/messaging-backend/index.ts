@@ -5,7 +5,7 @@ import type {Residents} from '../resident-model/index.ts'
 import type {Relationships} from '../relationships/index.ts'
 import type {PhoneNetwork} from '../phone-network-and-numbers/thing.ts'
 import {assigned,channelKey,distinct,member,natural,renew,text,validRoster,type Channel,type Roster} from './channels.ts'
-import {accepts,legs,pair,question,recipient,threadOf,type Intent,type Leg,type Line,type State,type Turn} from './state.ts'
+import {accepts,draftQuestion,legs,pair,question,recipient,threadOf,type Intent,type Leg,type Line,type State,type Turn} from './state.ts'
 import {answer,due,eligible,factKey,invitation,opening,priority,quarter,urgent,validFact,type AnswerFacts,type Topic} from './topics.ts'
 import {admitWords,compose,type Phrase} from './voice.ts'
 export {accepts,pair,channelKey}
@@ -22,6 +22,7 @@ export type Access=Travel&{audit?:(read:(inspect?:(actor:string,delivered?:numbe
   interest?:(actor:string)=>number|undefined,stress?:(actor:string,instant:number)=>boolean}
 type Source=Owner&{
   match?:(key:string,a:string,b:string)=>boolean
+  matchLabels?:(actor:string)=>ReadonlyMap<string,string>|undefined
   introduction?:(key:string,actor:string)=>boolean
   preference?:(actor:string)=>string|undefined
   unmatch?:(key:string,actor:string)=>void
@@ -122,7 +123,12 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     busy=true
     try{
       const result=fn()
-      if(changed){d.revision++;changed=false;checkpoint()}
+      if(changed){
+        // A reply, decline, topic expiry or roster change can retire the question.
+        // Temporary service loss alone must not discard an unsent answer.
+        d.drafts=d.drafts.filter(v=>v.parent===undefined||draftQuestion(d,v.actor,v.to,v.parent,channels.get(v.to)))
+        d.revision++;changed=false;checkpoint()
+      }
       for(const n of notices.splice(0)){
         const a=n.actor,l=d.lines[n.message-1]
         if(!auth(a))continue
@@ -191,7 +197,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     if(awaitingOwner(l))return
     if(!person(l.from))return
     const f=topicOf(l)
-    if(l.sent===undefined&&l.offer&&d.cursor>=l.offer.deadline)return fail(l)
+    if(l.sent===undefined&&l.offer&&(d.cursor>=l.offer.deadline||agenda.staleChange(l.action)))return fail(l)
     const allowedNow=l.sent===undefined&&f&&!l.parent?new Set(destination(f)?.ids):undefined
     if(l.sent===undefined&&(l.intent==='collection'&&!access.collection?.(l.to,l.from,d.cursor)||
       l.topic!==undefined&&!current(l.topic)))return fail(l)
@@ -741,20 +747,26 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
   function attendance(c:Stamp&Attendance){
     return transact('attendance',c,()=>agenda.attend(c,c.producer)?undefined:'invalid',()=>{agenda.settle(c);return c.plan})
   }
-  function replaceDraft(actor:string,to:string,body:string){
-    d.drafts=d.drafts.filter(x=>x.actor!==actor||x.to!==to)
-    d.drafts.push({actor,to,body})
+  function replaceDraft(actor:string,to:string,body:string,parent?:number){
+    d.drafts=d.drafts.filter(x=>x.actor!==actor||x.to!==to||x.parent!==parent)
+    d.drafts.push(parent===undefined?{actor,to,body}:{actor,to,body,parent})
+  }
+  function draftError(actor:string,to:string,parent:number|undefined,instant:number){
+    const l=parent===undefined?undefined:draftQuestion(d,actor,to,parent,channels.get(to),instant)
+    if(parent!==undefined&&(!l||!visible(l,actor)||l.topic!==undefined&&!current(l.topic)))return 'invalid' as const
+    if(!audience(to,actor,undefined,l).length)return 'unavailable' as const
   }
   // Local composer edits are snapshots, not replayable producer events.
-  function editDraft({actor,to,body,expected,instant}:{actor:string,to:string,body:string,expected:number,instant:number}):Result{
+  function editDraft({actor,to,body,parent,expected,instant}:{actor:string,to:string,body:string,parent?:number,expected:number,instant:number}):Result{
     if(disposed)return {status:'disposed'}
     if(busy||actor!==player||!auth(actor)||now()<d.cursor)return {status:'unavailable'}
     if(!text(to)||to===actor||typeof body!=='string'||!natural(instant)||!natural(d.revision+1))return {status:'invalid'}
     if(expected!==d.revision||instant!==now())return {status:'stale'}
-    if(!audience(to,actor).length)return {status:'unavailable'}
+    const error=draftError(actor,to,parent,instant)
+    if(error)return {status:error}
     return mutate(()=>{
       d.cursor=instant
-      replaceDraft(actor,to,body)
+      replaceDraft(actor,to,body,parent)
       changed=true;schedule()
       return {status:'committed'}
     })
@@ -770,13 +782,17 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     return transact(op,c,()=>{
       if(![a,b].every(text)||a===b||typeof body!=='string'||Object.keys(c).some(k=>!['actor','to','producer','event','serial','expected','instant','intent','body','parent','message','audience','offer','decision','plan','guest','attachment'].includes(k))||
         c.audience!==undefined&&(!group||!distinct(c.audience)||!c.audience.length||!['send','respond'].includes(op))||
-        c.parent!==undefined&&(!natural(c.parent)||op!=='respond')||c.message!==undefined&&(!natural(c.message)||!['read','cancel'].includes(op)))return 'invalid'
+        c.parent!==undefined&&(!natural(c.parent)||op!=='respond'&&op!=='draft')||c.message!==undefined&&(!natural(c.message)||!['read','cancel'].includes(op)))return 'invalid'
       if(c.attachment!==undefined&&(op!=='send'||intent!=='note'||c.offer||c.decision||!c.attachment||
         !apps.permits(a,c.attachment)))return 'invalid'
       if(c.decision!==undefined&&(!text(c.decision)||c.plan!==undefined&&!natural(c.plan)))return 'invalid'
       if(c.offer!==undefined&&op!=='send'||c.decision!==undefined&&!['respond','send'].includes(op)||
         (c.guest!==undefined||c.plan!==undefined)&&!c.decision)return 'invalid'
       if(group?.kind==='match'&&(c.attachment||c.offer&&c.offer.owner!=='dating-and-romance'))return 'invalid'
+      if(op==='draft'&&c.parent!==undefined){
+        if(c.decision||c.offer)return 'invalid'
+        return draftError(a,b,c.parent,c.instant)
+      }
       if(op==='read'){
         const x=l&&recipient(l,a)
         if(!x||x.read!==undefined||!visible(l,a)||(l.legs?l.to:l.from)!==b)return 'invalid'
@@ -798,7 +814,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
           if(op==='respond'){
             if(parent!==original||!['accept','decline','counter'].includes(decision)||v||p.host===a||
               recipient(parent,a)?.read===undefined||recipient(parent,a)?.finished||
-              d.cursor>=p.terms.deadline||parent.topic!==undefined&&!current(parent.topic))return 'invalid'
+              d.cursor>=p.terms.deadline||agenda.staleChange(parent.action)||parent.topic!==undefined&&!current(parent.topic))return 'invalid'
             if(decision==='counter'){
               offer=agenda.later(p,a,d.cursor)
               if(!offer)return 'unavailable'
@@ -809,6 +825,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
               decision==='ask'&&(a!==p.host||!agenda.canAsk(p,guest))||decision==='agreeCancel'&&v.cancelBy!==peer||
               decision==='cancel'&&v.cancelBy)return 'invalid'
             if(decision==='change'){
+              if(hasPendingChange(a,p.id,guest))return 'unavailable'
               offer=agenda.later(p,a,d.cursor)
               if(!offer)return 'unavailable'
             }
@@ -824,7 +841,8 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
         }
         if(op==='respond'){
           const x=parent&&recipient(parent,a)
-          if(x?.read===undefined||x.finished||parent.topic!==undefined&&!current(parent.topic)||!visible(parent,a)||(parent.legs?parent.to:parent.from)!==b||!question(parent)||
+          if(x?.read===undefined||x.finished||parent.offer&&(d.cursor>=parent.offer.deadline||agenda.staleChange(parent.action))||
+            parent.topic!==undefined&&!current(parent.topic)||!visible(parent,a)||(parent.legs?parent.to:parent.from)!==b||!question(parent)||
             !['answer','decline','clarify'].includes(intent)||intent==='answer'&&!text(body))return 'invalid'
         }else if(intent==='preference'){
           if(group?.kind!=='match'||body||c.attachment)return 'invalid'
@@ -835,9 +853,9 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     },()=>{
       if(op==='read'){expose(l,recipient(l,a)!);return l.id}
       if(op==='cancel'){pending.delete(l);l.closed='cancelled';emit('threadChanged',l,a);return l.id}
-      if(op==='draft'){replaceDraft(a,b,body);return 0}
-      if((intent==='note'||intent==='answer')&&body.trim())
-        d.drafts=d.drafts.filter(x=>x.actor!==a||x.to!==b||x.body!==body)
+      if(op==='draft'){replaceDraft(a,b,body,c.parent);return 0}
+      if(intent==='note'&&body.trim())
+        d.drafts=d.drafts.filter(x=>x.actor!==a||x.to!==b||x.parent!==undefined||x.body!==body)
       if(action){
         const purpose={accept:'yes',decline:'no',ask:'attendance',delay:'delay',counter:'counter',
           cancel:'cancel',agreeCancel:'cancel',change:'counter',withdraw:'withdraw'} as const
@@ -874,8 +892,40 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
       attachment:l.attachment&&apps.permits(a,l.attachment)?{...l.attachment}:undefined,
       plan:l.offer?plan(a,l.id):undefined,action:l.action?.decision,
       language:l.language,delivered,read,thread:threadOf(l),typing,status,
-      current:l.topic===undefined?undefined:current(l.topic),
+      current:agenda.staleChange(l.action)&&!agenda.plans.get(l.id)?.seats.length?false:l.topic===undefined?undefined:current(l.topic),
       author:l.from===player?'You':r.known(a,l.from)?.name??(l.legs?'Group member':'Former contact')}
+  }
+  function queuedOffer(l:Line,a:string,instant:number){
+    return l.from===a&&l.sent===undefined&&!l.closed&&l.offer&&l.offer.deadline>instant&&
+      !agenda.staleChange(l.action)&&visible(l,a)
+  }
+  function hasPendingChange(a:string,original:number,guest:string){
+    const p=agenda.plans.get(original)
+    if(!auth(a)||!p||a!==p.host&&a!==guest||agenda.seat(p,guest)?.status!=='booked'||!visible(d.lines[original-1],a))return false
+    const instant=now()
+    const matches=(l:Line)=>l.action?.decision==='change'&&l.action.id===original&&l.action.guest===guest
+    for(const l of pending)if(matches(l)&&queuedOffer(l,a,instant))return true
+    for(const proposal of agenda.active){
+      if(!proposal.hold||proposal.terms.deadline<=instant)continue
+      const l=d.lines[proposal.id-1]
+      if(matches(l)&&visible(l,a)&&legs(l).some(x=>!x.closed))return true
+    }
+    return false
+  }
+  function hasActivePlan(a:string,thread:string){
+    if(!auth(a))return false
+    // Sender-side admission creates the plan. Until then only the sender can
+    // see the queued offer, and pending also includes sent lines awaiting receipts.
+    const instant=now()
+    for(const l of pending)if(queuedOffer(l,a,instant)&&threadOf(l)===thread)return true
+    // The invitation can be outside the displayed 50 lines. Project only active
+    // plans in this thread, with the same visibility and seat scope as history.
+    for(const p of agenda.active){
+      if(threadOf(d.lines[p.id-1])!==thread)continue
+      const view=plan(a,p.id)
+      if(view?.hold||view?.seats.some(v=>v.status==='booked'))return true
+    }
+    return false
   }
   function hasOlder(a:string,thread:string,beforeId:number){
     return auth(a)&&d.lines.some(l=>l.id<beforeId&&threadOf(l)===thread&&visible(l,a))
@@ -884,13 +934,17 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     if(!auth(a))return []
     return d.lines.filter(l=>threadOf(l)===thread&&visible(l,a)&&(!before||l.id<before)).slice(-50).map(l=>project(a,l))
   }
+  function matchLabels(a:string){
+    return auth(a)?sources.get('dating-and-romance')?.matchLabels?.(a):undefined
+  }
   function groups(a:string){
     if(!auth(a))return []
+    const labels=matchLabels(a)
     return [...channels].flatMap(([key,g])=>{
       const m=g.members.find(v=>v.id===a)
       if(!m||g.closed||!granted(g)||!assigned(m,d.cursor))return []
       const joined=!!membership(key,a)
-      return [{key,name:g.label,kind:g.kind,joined,post:joined&&m.post&&audience(key,a).length>0,
+      return [{key,name:labels?.get(key)??g.label,kind:g.kind,joined,post:joined&&m.post&&audience(key,a).length>0,
         unread:joined?counts.get(countKey(a,key,m.interval))??0:0}]
     })
   }
@@ -899,15 +953,38 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     if(auth(a))for(const l of d.lines)if(visible(l,a))latest.set(l.legs||l.from===a?l.to:l.from,l)
     return [...latest].filter(([,l])=>!before||l.id<before).sort((x,y)=>y[1].id-x[1].id)
   }
-  function threadRow(a:string,to:string){
-    return {peer:to,name:channels.get(to)?.label??phone.contact(a,to)?.name??r.known(a,to)?.name??'Former contact',
+  function threadRow(a:string,to:string,labels:ReadonlyMap<string,string>|undefined){
+    return {peer:to,name:labels?.get(to)??channels.get(to)?.label??phone.contact(a,to)?.name??r.known(a,to)?.name??'Former contact',
       unread:counts.get(countKey(a,to,membership(to,a)?.interval))??0}
   }
-  function conversationRows(a:string){
-    return latestThreads(a).map(([to])=>threadRow(a,to))
+  function directLabels(a:string,latest:ReturnType<typeof latestThreads>){
+    const labels=new Map<string,string>()
+    if(a!==player||!auth(a))return labels
+    // Count each direct peer once, including empty contacts and former threads.
+    // Only current phone grants supply numbers, never history or resident memory.
+    const contacts=phone.contacts(a),names=new Map<string,string>()
+    for(const p of contacts)if(p.name)names.set(p.id,p.name)
+    for(const [to,l] of latest)if(!l.legs&&!names.has(to)){
+      const name=r.known(a,to)?.name
+      if(name)names.set(to,name)
+    }
+    const counts=new Map<string,number>()
+    for(const name of names.values())counts.set(name,(counts.get(name)??0)+1)
+    for(const p of contacts)if(p.name&&p.number&&counts.get(p.name)!>1)labels.set(p.id,p.name+' · '+p.number)
+    return labels
   }
+  function directLabel(a:string,to:string){
+    if(a===player&&auth(a)&&!channels.has(to)&&phone.contact(a,to))return directLabels(a,latestThreads(a)).get(to)
+  }
+  function conversationList(a:string){
+    const latest=latestThreads(a),labels=matchLabels(a),direct=directLabels(a,latest)
+    const rows=latest.map(([to,l])=>threadRow(a,to,l.legs?labels:direct))
+    return {rows,direct}
+  }
+  function conversationRows(a:string){return conversationList(a).rows}
   function threads(a:string,before:number|null=null){
-    return latestThreads(a,before).slice(0,50).map(([to,l])=>({...threadRow(a,to),...project(a,l)}))
+    const labels=matchLabels(a)
+    return latestThreads(a,before).slice(0,50).map(([to,l])=>({...threadRow(a,to,labels),...project(a,l)}))
   }
   function stop(){
     if(disposed)return
@@ -1044,17 +1121,17 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     unmatch(a:string,key:string){
       const g=channels.get(key)
       if(g?.kind==='match'&&a===player&&auth(a)&&membership(key,a))sources.get(g.owner)?.unmatch?.(g.key,a)
-    },occupied:(actor:string)=>d.turns.some(t=>t.actor===actor),threads,conversationRows,groups,history,hasOlder,unread:(a:string)=>auth(a)?totals.get(a)??0:0,
+    },occupied:(actor:string)=>d.turns.some(t=>t.actor===actor),threads,conversationRows,conversationList,directLabel,groups,history,hasOlder,hasActivePlan,hasPendingChange,unread:(a:string)=>auth(a)?totals.get(a)??0:0,
     choices(a:string,message:number){
       const l=d.lines[message-1],x=l&&recipient(l,a)
       if(l?.action?.decision==='cancel')return []
-      if(l?.offer&&(l.offer.deadline<=now()||!plan(a,l.id)))return []
+      if(l?.offer&&(l.offer.deadline<=now()||agenda.staleChange(l.action)||!plan(a,l.id)))return []
       return auth(a)&&x&&visible(l,a)&&question(l)&&(l.topic===undefined||current(l.topic))&&!x.finished&&audience(l.legs?l.to:l.from,a,undefined,l).length?
         l.offer?['accept','decline','clarify',...(agenda.later(agenda.plans.get(l.id)!,a,now())?['counter']:[])]:['answer','decline','clarify']:[]},
     receipt(a:string,message:number){
       const l=d.lines[message-1]
       return auth(a)&&l&&visible(l,a)?project(a,l):undefined},
-    draftText:(a:string,to:string)=>auth(a)?d.drafts.find(v=>v.actor===a&&v.to===to)?.body:undefined,
+    draftText:(a:string,to:string,parent?:number)=>auth(a)?d.drafts.find(v=>v.actor===a&&v.to===to&&v.parent===parent)?.body:undefined,
     revision:()=>d.revision,serial:(producer:string)=>marks.get(producer)??0,
     connect(name:ConsumerName,a:string,adapter:Consumer){
       if(!auth(a))throw Error('Unavailable account')

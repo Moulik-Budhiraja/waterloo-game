@@ -171,7 +171,8 @@ function delivery(r:Room,index:number,z:number){
   }
   place()
   const [x,v]=r.world(start,z-.24)
-  r.activity.interact(x,r.y,v,words('park-curling.action.draw-to-the-button'),()=>{t=0;place()},2.245,'curl',r.yaw+pi*.5)
+  const point=r.activity.interact(x,r.y,v,words('park-curling.action.draw-to-the-button'),()=>{t=0;place()},2.245,'curl',r.yaw+pi*.5)
+  point.available=()=>t<0||t>=release+drawDuration
   r.activity.animate(dt=>{
     if(t<0)return
     t+=dt

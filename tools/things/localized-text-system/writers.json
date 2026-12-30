@@ -156,6 +156,12 @@
     "src/things/recipe-discovery/phone.ts | present | p"
   ],
   "descriptor-relay": [
+    "src/neighbours.ts | body | choices",
+    "src/neighbours.ts | show | text",
+    "src/neighbours.ts | show | text",
+    "src/repairs.ts | body | text",
+    "src/repairs.ts | notify | label",
+    "src/repairs.ts | record | entry",
     "src/things/recipe-discovery/menu.ts | label | offer.status==='ready'?summary(offer.terms):reason",
     "src/things/crafting-interface/preview.ts | textContent | label",
     "src/things/crafting-interface/preview.ts | aria-label | label",
@@ -260,9 +266,7 @@
     "src/main.ts | choice | q",
     "src/main.ts | notify | text",
     "src/main.ts | notify | text",
-    "src/main.ts | notify | text",
     "src/main.ts | textContent | phrase(field)",
-    "src/neighbours.ts | body | text",
     "src/neighbours.ts | body | text",
     "src/office-print.ts | interact | label",
     "src/optical-frames.ts | interact | label()",

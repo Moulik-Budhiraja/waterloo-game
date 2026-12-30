@@ -33,6 +33,14 @@ type Faces=Partial<Record<Place,Face>>
 const slots:readonly Slot[]=['interact','primary'],ns='http://www.w3.org/2000/svg'
 let sessions=0
 
+function put(n:Element,name:string,value?:string){
+  if(value===undefined){if(n.hasAttribute(name))n.removeAttribute(name)}
+  else if(n.getAttribute(name)!==value)n.setAttribute(name,value)
+}
+export function sprintPressed(button:HTMLButtonElement,extra:ReturnType<typeof createControls>,on:boolean){
+  put(button,'aria-pressed',extra.driving||extra.cell('sprint')?undefined:String(on))
+}
+
 function glyph(d='',name=''){
   const svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path')
   svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true')
@@ -211,10 +219,6 @@ export default {
         input:e=>extra.input('jump',{phase:e.phase,device:e.device,pointer:e.pointer??''})},extra.driving)})
       if(started)controls.interrupt([jump,b.sprint])
     }
-    function put(n:Element,name:string,value?:string){
-      if(value===undefined){if(n.hasAttribute(name))n.removeAttribute(name)}
-      else if(n.getAttribute(name)!==value)n.setAttribute(name,value)
-    }
     function title(n:HTMLElement,name:{text:string,locale:string}){
       if(n.getAttribute('aria-label')!==name.text)n.setAttribute('aria-label',name.text)
       put(n,'lang',name.locale)
@@ -227,6 +231,7 @@ export default {
       title(b.sprint,words(run?.def.name??'touch-hud-layout.sprint.name'))
       ink(b.sprint.querySelector('svg')!,run?.def.mark??'sprint');describe(b.sprint,run)
       hide(b.sprint,extra.driving&&!run);hide(jump,extra.driving&&!extra.cell('jump'))
+      sprintPressed(b.sprint,extra,controls.sprint)
       describe(jump,b.taken.has('jump')?extra.cell('jump'):undefined)
       toggle(fixed.stick!,'touch-steer',extra.driving)
       hide(b.auxiliary,!aux||extra.driving&&b.mode!=='play')
@@ -594,6 +599,7 @@ export default {
       const {sprint}=bound,available=String(extra.cell('sprint')?!extra.ready('sprint'):!controls.permits('run'))
       if(sprint.getAttribute('aria-disabled')!==available)sprint.setAttribute('aria-disabled',available)
       sprint.toggleAttribute('data-on',controls.sprint)
+      sprintPressed(sprint,extra,controls.sprint)
       vertical()
       const next=bound.focus
       if(next&&!blocked()&&!controls.blocked){

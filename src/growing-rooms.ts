@@ -64,19 +64,32 @@ function mist(r:Room,x:number,z:number,j:number){
   spray.frustumCulled=false;spray.visible=false;spray.name='Bench mist'
   r.group.add(spray)
   r.cleanup.push(()=>{drops.dispose();mat.dispose()})
-  let time=-1
+  let time=-1,lastElapsed:number|undefined
+  const available=()=>time<0
   const [X,Z]=r.world(stop,z+.669)
   const control=r.activity.interact(X,r.y,Z,words('growing-rooms.action.mist-the-seedlings'),note=>{
+    if(!available())return
     time=0
     note(281,.058,.21,.297)
     note(197,.046,.183,4.532)
   },1.237,'push',r.yaw)
-  surface(r,control,stop,1.177,z+.028,0,.142,.101,{effect:note=>{time=.297;note(281,.058,.21,0);note(197,.046,.183,4.235);return true}})
-  r.activity.animate(dt=>{
-    if(time<0)return
-    time+=dt
-    spray.visible=time>.327&&time<5.128
-    if(!spray.visible){if(time>5.128)time=-1;return}
+  control.available=available
+  surface(r,control,stop,1.177,z+.028,0,.142,.101,{guard:available,effect:note=>{
+    if(!available())return false
+    time=.297
+    note(281,.058,.21,0)
+    note(197,.046,.183,4.235)
+    return true
+  }})
+  r.activity.animate((dt,p)=>{
+    // Room ticks pause while away; the gameplay clock also includes the current tick.
+    const elapsed=p?.elapsed,previous=lastElapsed
+    lastElapsed=elapsed
+    if(available())return
+    time+=elapsed!==undefined&&previous!==undefined?Math.max(dt,elapsed-previous):dt
+    if(time>=5.128-1e-9)time=-1
+    spray.visible=time>.327
+    if(!spray.visible)return
     for(const [i,[delay,speed,a,u,v]] of seeds.entries()){
       const f=(time-.327)*1.718-delay
       const t=f-Math.floor(f)

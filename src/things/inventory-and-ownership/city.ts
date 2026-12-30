@@ -242,12 +242,14 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
       return !d.custody&&(trafficKey(lock)||s.keysFor(lock).some(v=>s.access(player,v.id,lock,'drive',{minute:minute()}).physical))
     },
     launch(){
-      const id=book.food
+      const id=book.food,item=d.item
       if(!id||!s.get(id)?.grip)return false
       impact()
-      return transact([{kind:'throw',id,place:off('food-projectile')}],()=>{
+      const launched=transact([{kind:'throw',id,place:off('food-projectile')}],()=>{
         book.projectile=id;delete book.food;delete d.item;return store()
       })
+      if(launched&&item?.exchange)city.emptyExchange(item)
+      return launched
     },
     save(write:()=>boolean):boolean{
       if(writing)return durable=write()

@@ -192,7 +192,14 @@ export function practice(activity:Activity,group:T.Group,play:Play,ground:(x:num
   }
   place()
   const prompt=kind==='basketball'&&play.range<4?action('interaction.sport.basket'):gear[kind]
-  const point=activity.interact(world[0],y,world[1],prompt.label,()=>{t=0;place()},2.144,motion,facing)
+  // Travel clears the player's cooldown, not the ball's flight.
+  const returning=kind==='basketball'||kind==='football'
+  const available=()=>t<0||!returning&&t>=.25+play.flight
+  const point=activity.interact(world[0],y,world[1],prompt.label,()=>{
+    if(!available())return
+    t=0;place()
+  },2.144,motion,facing)
+  point.available=available
   point.text=prompt.text
   point.racket=kind==='tennis'
   activity.animate(dt=>{

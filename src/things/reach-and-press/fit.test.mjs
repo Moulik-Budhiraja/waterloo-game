@@ -50,9 +50,9 @@ function fixture(effect=()=>true,options={}){
   controllers.set(p,{readMotion:()=>({}),canStand:()=>({clear:true}),probeMove:()=>({clear:true}),
     requestMove({delta}){p.x+=delta[0];p.z+=delta[2];return {ok:true}}})
   const events=[],abort=new AbortController(),handle={signal:abort.signal,serial:1,report:type=>{events.push(type);return true}}
-  const life={}
+  const life={},held=[]
   const service=createReach({city:{life},player:p,avatar:{body,bones,feet:{}},controls:{activity},physics,
-    get:()=>({held:()=>[]}),rooms:{active:room},sound:{}})
+    get:()=>({held:()=>held}),rooms:{active:room},sound:{}})
   const part={room,point:{label:'pad',x:0,y:0,z:0,radius:1.48},
     center:new Vector3(.28,1.271,-.5),yaw:0,width:.112,height:.051,revision:1,guard:()=>true,effect,...options}
   const remove=service.registerPart('a',part)
@@ -70,7 +70,7 @@ function fixture(effect=()=>true,options={}){
       pose()
     }
   }
-  return {life,part,begin,advance,events,abort,service,activity,remove,p,body}
+  return {life,held,part,begin,advance,events,abort,service,activity,remove,p,body}
 }
 test('the HLTH coffee counter admits a hand, but a screen in front of it blocks the reach',()=>{
   const physics=new Physics(plan),rooms=new SimulatedRooms(physics,labels),p=new Walker()
@@ -323,6 +323,24 @@ test('direct touch projects each keypad centre and binds only its own pending se
 
 import {owns} from '../character-animation/layers.ts'
 import {collecting} from './fit.ts'
+test('fountain eligibility rejects a left-hand satchel and recovers after dropping it',()=>{
+  const f=probe('fountain',.28,1.299),q=f.part.point
+  q.refill=true
+  parts.set(q,f.part)
+  const offer={id:'a',space:{},revision:1}
+  f.service.decorate(offer,q)
+  assert.equal(offer.eligible(),true)
+  f.held.push({grip:1,def:{kind:'satchel'},place:{actor:'player',slot:'left'}})
+  assert.equal(offer.eligible(),false)
+  assert.ok(!f.begin())
+  f.held.pop()
+  assert.equal(offer.eligible(),true)
+  f.held.push({grip:0,place:{actor:'player',slot:'pocket2'}})
+  assert.equal(offer.eligible(),true)
+  assert.ok(f.begin())
+  f.service.stop()
+})
+
 test('the inventory owner receives a free wrist and exactly its own active payment token',()=>{
   for(const permitted of [true,false]){
     const f=probe('vending',.28,1.299)

@@ -65,7 +65,7 @@ export function panel(city:Connections,connect:()=>Session,now:()=>number,limite
     },browse)
   }
   function compose(p:Omit<Row,'thread'>,intent='question',text='',thread?:string){
-    const key=thread??p.id
+    const key=thread??(intent==='question'?p.id:`${p.id}:${intent}`)
     form(p.title,['Closes '+date(p.close)],{Message:text},'Send',v=>{
       site.submit(site.command({op:'send',target:p.id,expected:p.revision,text:v.Message,intent:p.own?thread:intent}))
       site.draft(key,'');browse()

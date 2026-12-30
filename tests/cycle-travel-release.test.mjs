@@ -3,11 +3,11 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {registerHooks} from 'node:module'
 import ts from 'typescript'
-import {Vector2} from 'three'
+import {Object3D,Vector2} from 'three'
 import {createActivity} from '../src/things/player-activity-state/index.ts'
 import {registerOwners} from '../src/things/player-activity-state/live.ts'
 import {BicycleService} from '../src/things/bicycle-riding/index.ts'
-import {solve} from '../src/things/bicycle-riding/road.ts'
+import {recover,solve} from '../src/things/bicycle-riding/road.ts'
 
 const source=new URL('../src/cycles.ts',import.meta.url).href
 const hooks=registerHooks({load(url,context,nextLoad){
@@ -119,12 +119,91 @@ test('bicycle dismount avoids station witness B and counts the officer only on f
   assert.equal(cycles.mounted,false)
 })
 
-test('airborne bicycle shows status only and ignores actions until landing',t=>{
+function panelEnvironment(t){
   for(const [key,value] of Object.entries({innerWidth:900,innerHeight:700,document:{getElementById:()=>null}})){
     const previous=Object.getOwnPropertyDescriptor(globalThis,key)
     Object.defineProperty(globalThis,key,{configurable:true,value})
     t.after(()=>{if(previous)Object.defineProperty(globalThis,key,previous);else delete globalThis[key]})
   }
+}
+
+test('Maya’s helmet handoff changes from Cancel to Finish at palm contact',t=>{
+  panelEnvironment(t)
+  const {cycles:c,p}=mounted(1),parts=new Map()
+  // Keep the real pose and palm-contact calculation; only the visual parts need stand-ins.
+  const root={getObjectByName(name){
+    if(!parts.has(name))parts.set(name,Object.assign(new Object3D(),{geometry:{boundingBox:{min:{y:0},max:{y:1}}}}))
+    return parts.get(name)
+  }}
+  const panel={hidden:false,style:{},offsetTop:0,offsetHeight:40}
+  const inventory={spare:true,bagKg:3}
+  Object.assign(c,{root,panel,extra:{style:{}},messageBay:1,leg:1,distance:0,segment:0,
+    met:true,offered:true,hasHelmet:false,passenger:false,transition:0,exchange:0,
+    resident:{title:true,licensed:true,cents:4500,inventory},enabled:()=>true,life:{},reachable:()=>true})
+  p.elapsed=0
+  c.vehicles[1].at.set(274.527,-255.36)
+  root.getObjectByName('moto').position.set(p.x=274.527,0,p.z=-255.36)
+  const tick=n=>{for(let i=0;i<n;i++)c.step(.05,{forward:0,right:0})}
+  c.act(true);tick(8)
+  c.refreshText()
+  assert.match(panel.textContent,/R · Cancel handoff/)
+  c.act()
+  assert.deepEqual([c.exchange,c.hasHelmet,inventory.spare],[0,false,true])
+  c.act(true);tick(8)
+  c.refreshText()
+  assert.match(panel.textContent,/R · Cancel handoff/)
+  tick(5)
+  assert.ok(c.exchange>0)
+  assert.deepEqual([c.hasHelmet,inventory.spare],[true,false])
+  c.refreshText()
+  assert.match(panel.textContent,/R · Finish/)
+  assert.doesNotMatch(panel.textContent,/Cancel handoff/)
+  c.act()
+  assert.deepEqual([c.exchange,c.hasHelmet,inventory.spare],[0,true,false])
+  c.refreshText()
+  assert.match(c.extra.textContent,/Invite Maya aboard/)
+  c.act(true)
+  c.refreshText()
+  assert.match(panel.textContent,/R · Cancel boarding/)
+  c.act()
+  assert.deepEqual([c.transition,c.passenger,c.hasHelmet,inventory.spare],[0,false,true,false])
+})
+
+test('righting replaces Mount and Return with Cancel until interrupted or mounted',t=>{
+  panelEnvironment(t)
+  const {cycles:c}=mounted(0)
+  const panel={hidden:false,style:{},offsetTop:0,offsetHeight:40}
+  Object.assign(c,{active:-1,mounted:false,panel,extra:{style:{}},messageBay:0,charge:75,
+    resident:{lease:true,cents:4500,inventory:{helmet:true,bagKg:3}},enabled:()=>true,life:{},near:()=>0})
+  c.vehicles[0].at.set(255.031,-244.709)
+  c.phys.outdoor={blocked:()=>false}
+  c.bike.fall(1)
+  for(let i=0;i<49;i++)recover(c)
+  function check(verb,label,canReturn){
+    c.refreshText()
+    assert.equal(c.bicycleAction().verb,verb)
+    assert.ok(panel.textContent.includes('R · '+label),panel.textContent)
+    assert.equal(c.extra.hidden,!canReturn)
+    if(canReturn)assert.match(c.extra.textContent,/Return bike/)
+  }
+  check('mount','Mount',true)
+  c.act();recover(c)
+  check('cancel','Cancel',false)
+  c.act()
+  assert.equal(c.bike.lifting,0)
+  assert.equal(c.mounted,false)
+  check('mount','Mount',true)
+  c.act()
+  for(let i=0;i<47;i++)recover(c)
+  check('cancel','Cancel',false)
+  recover(c)
+  assert.equal(c.mounted,true)
+  assert.equal(c.resident.lease,true)
+  check('dismount','Dismount',false)
+})
+
+test('airborne bicycle shows status only and ignores actions until landing',t=>{
+  panelEnvironment(t)
   const {cycles,saddle}=mounted(0)
   const panel={hidden:false,style:{},offsetTop:0,offsetHeight:40}
   let saves=0,changes=0

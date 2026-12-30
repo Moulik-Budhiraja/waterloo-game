@@ -351,6 +351,7 @@ async function start(){
   const city:Connections=new Connections(life,p,crowd,chase,motors,scene,()=>{controls.clear();dirty=true},
     ()=>!!controls.activity&&!onDuty&&!paused&&!travelling&&!lift.visible,()=>servicePoint()?.product)
   city.servicePoint=servicePoint
+  city.state.returns=life.returns
   const repairs=new Repairs(city,rooms)
   const homes=await neighbours(scene,phys,p,life,avatar,traffic,waterloo.value,chase,city,session.local?.town)
   life.commute=shift
@@ -411,7 +412,7 @@ async function start(){
   })
   const account=city.state.data
   const study=practiceTable(models.street,p,()=>waterloo.value.minute,
-    (x,y,z)=>life.visible(p,phys,x,y,z),text=>city.notify(text),()=>!!controls.activity?.can('use',{owner:'practice'}).allowed)
+    (x,y,z)=>life.visible(p,phys,x,y,z),city.notify.bind(city),()=>!!controls.activity?.can('use',{owner:'practice'}).allowed)
   const picnic=await picnicView(city,models.street,waterloo,transit,sound,avatar)
   window.addEventListener('pagehide',()=>{if(account.custody||account.health)city.state.save()})
   const day=account.busDuty??newDuty()
@@ -585,8 +586,8 @@ async function start(){
       const q=world()&&!drive.car&&homes.offerText()
       if(!q)return []
       const box=q[0]==='pickup'&&homes.s.ground
-      const anchor=box||q[0]==='hello'&&homes.actors[2].group.position
-      const target=anchor?space({x:anchor.x,y:phys.height(anchor.x,anchor.z),z:anchor.z},box?.94:1.65,box?.16:.5,box?.24:1.34):undefined
+      const anchor=q[0]==='hello'&&homes.actors[2].group.position
+      const target=box?homes.pickupSpace(box):anchor?space({x:anchor.x,y:phys.height(anchor.x,anchor.z),z:anchor.z},1.65,.5,1.34):undefined
       return [actionOffer('household',q[0],q[1],homes.carrying?240:200,()=>homes.act(),
         {intent:'use',context:{owner:'household'},revision:homes.s.revision,space:target})]
     },
@@ -612,9 +613,7 @@ async function start(){
     vehicle:()=>{
       if(cycles.enabled()&&cycles.near()===0){
         if(cycles.airborne)return []
-        const riding=cycles.mounted,brake=cycles.speed>.55
-        const verb=riding?brake?'brake':'dismount':!cycles.resident.lease?'rent':cycles.helmet?'mount':'helmet'
-        const label=verb==='rent'?ref('cycle.action.rent',{amount:100,rate:35}):fixed(verb==='brake'?'cycle.action.brake':verb==='dismount'?'cycle.action.dismount':verb==='mount'?'cycle.action.mount':'cycle.action.helmet')
+        const riding=cycles.mounted,{verb,label}=cycles.bicycleAction(),brake=verb==='brake'
         return [actionOffer('cycle-0',verb,label,riding?240:185,()=>cycles.act(),
           {intent:riding?brake?'control':'exit':'enter',context:{owner:'transport',speed:cycles.speed}})]
       }
@@ -996,7 +995,7 @@ async function start(){
           recovery.limit()
           const rest=restWorlds.get(life)
           rest?.tick(dt/n)
-          if(!rest?.work.player.step(dt/n,input)&&!rest?.player.step(dt/n,input))life.step(dt/n,p,pets.stopForward?{...input,forward:0}:input,chase,phys,walk)
+          if(!rest?.work.player.step(dt/n,input)&&!rest?.player.step(dt/n,input))pets.stepOnFoot(life,dt/n,p,input,chase,phys,walk)
           if(!controller?.pending){
             controls.binding?.sample()
             separate(x,z)

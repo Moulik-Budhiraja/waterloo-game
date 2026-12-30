@@ -45,7 +45,7 @@ export function install(ctx:Context,service:FoodItems){
  }
  const now=()=>clock.now().instant
  const current=()=>book.food
- const journal=new Journal({inventory:i,binding,book,now,checkpoint:ctx.checkpoint,
+ const journal=new Journal({inventory:i,binding,book,now,minute:()=>residents.minute(),checkpoint:ctx.checkpoint,
   save:()=>{state.save();return true},
   durable:()=>store.snapshot('inventory-and-ownership').status==='durable',
   serve(id,item){
@@ -64,7 +64,7 @@ export function install(ctx:Context,service:FoodItems){
  bins(ctx,journal)
  tables(ctx,journal)
  if(book.food&&d.item&&!d.item.exchange){
-  if(life.returns.item==='meal'&&!i.get(book.food)?.def.condition)d.item.exchange=true
+  if(life.returns.item==='meal'&&d.item.type==='meal'&&!life.looseMeal?.()&&!i.get(book.food)?.def.condition)d.item.exchange=true
   else journal.adopt(book.food,d.item)
  }
  for(const [id,item] of Object.entries(book.looseFood??{}))if(!item.exchange)journal.adopt(id,item)
@@ -138,6 +138,10 @@ export function install(ctx:Context,service:FoodItems){
    const ok=journal.order(item,price,apply,collect,point)
    if(ok&&d.supply)state.outcome?.()
    return ok
+  },
+  expired(){
+   const id=current(),u=id&&journal.readUnit(id)
+   return !!u&&!edible(u)
   },
   canReceive:n=>!city.meals.has(n)&&journal.canReceive(n,residents.resolve('city',n)??key('city',n)),
   offer(n,item){

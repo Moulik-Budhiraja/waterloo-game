@@ -3,6 +3,7 @@ import type {ActionPoint} from '../../actions.ts'
 import {check,freeze,itemId,key,type Change,type Inventory,type Place,type Request,type View} from '../inventory-and-ownership/index.ts'
 import type {Binding,Book} from '../inventory-and-ownership/city.ts'
 import {legacy,type VenuePoint} from './catalogue.ts'
+import {directPlate} from './containers.ts'
 import {advance,condition,consume,create,decode,definition,edible,encode,loadOf,recipe,snapshot,
  type Food,type Motion,type Dose,type Exposure,type RecordChange,type Snapshot} from './state.ts'
 
@@ -24,7 +25,7 @@ type Result={ok:boolean,reason?:string,sequence:number,changed:string[],durable:
 const canonical=(value:unknown)=>JSON.stringify(value,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)
  ?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v)
 type Apply=()=>boolean
-type Env={inventory:Inventory,book:Book,binding:Binding,now:()=>number,save:Apply,checkpoint:()=>void,
+type Env={inventory:Inventory,book:Book,binding:Binding,now:()=>number,minute?:()=>number,save:Apply,checkpoint:()=>void,
  durable:()=>boolean,serve?:(id:string,item:Item)=>boolean,publish?:(u:Food,dose?:Dose)=>void}
 export class Journal {
  private env:Env
@@ -286,6 +287,21 @@ export class Journal {
   return [{kind:'retire',id:u.id,cause:encode({version:1,unit:end,...extra}),successors:[id]},
    {kind:'issue',id,owner:v.owner,place,...(v.thefts?.length?{claims:v.thefts}:{}),def:definition({version:1,unit:shell},'empty-'+r.form)}]
  }
+ private finalServing(next:Food,v:View,dose:Dose,minute:number){
+  const {inventory,book}=this.env
+  const changes=this.finish(next,v,'consumed',{dose})
+  const request={producer:source,serial:this.serial(),actor:player,minute,expected:{},changes}
+  const result=inventory.preview(request)
+  const capacity=result.status==='refused'&&result.reason==='capacity'
+  // Only a failed attempt to pack a paid plate can leave it in the same
+  // hands for table placement. Never retry a refused settlement or dose.
+  if(capacity&&changes.length===1&&changes[0].place===packed&&book.food===v.id&&
+   dose.actor===player&&dose.index===next.count&&directPlate(inventory,v,next)){
+   const held=[{...changes[0],place:v.place}]
+   if(inventory.preview({...request,changes:held}).status==='valid')return {changes:held,capacity:false}
+  }
+  return {changes,capacity}
+ }
  needsContainerSpace(id:string,revision:number,minute:number){
   const {inventory,book}=this.env,unit=this.units.get(id),v=inventory.get(id)
   if(this.busy||this.disputed||book.food!==id||unit?.left!==1||v?.revision!==revision||!v.grip||v.holder!==player||v.sealedBy)return false
@@ -293,15 +309,16 @@ export class Journal {
   const u=advance(unit,[{until:Math.max(this.highWater.get(id)??unit.cursor,this.env.now())}])
   if(!edible(u))return false
   const {next,dose}=consume(u,player)
-  const changes=this.finish(next,v,'consumed',{dose})
-  const result=inventory.preview({producer:source,serial:this.serial(),actor:player,minute,expected:{},changes})
-  return result.status==='refused'&&result.reason==='capacity'
+  return this.finalServing(next,v,dose,minute).capacity
  }
  bite(id:string,revision:number,actor:string,commit=this.env.save){
   const u=this.readUnit(id),v=this.env.inventory.get(id)
   if(!u||!edible(u)||v?.revision!==revision||!v.grip||v.holder!==actor||v.sealedBy)return false
   const {next,dose}=consume(u,actor)
-  return this.write(next.left?[this.update(next,v,{dose})]:this.finish(next,v,'consumed',{dose}),actor,commit)
+  const changes=next.left?[this.update(next,v,{dose})]:actor===player?
+   this.finalServing(next,v,dose,this.env.minute?.()??Math.floor(next.cursor/60000)).changes:
+   this.finish(next,v,'consumed',{dose})
+  return this.write(changes,actor,commit)
  }
  season(id:string){
   const u=this.readUnit(id),v=this.env.inventory.get(id)
@@ -490,6 +507,7 @@ export type CityFood={
  canTake:(item:Item,price:number,point?:ActionPoint)=>boolean
  order:(item:Item,price:number,commit:Apply,collect:boolean,point?:ActionPoint)=>boolean
  give:(id:number,commit:Apply)=>boolean
+ expired:()=>boolean
  offer:(id:number,item:Item)=>boolean
  stamp:()=>string|undefined
  inspect:()=>string|undefined

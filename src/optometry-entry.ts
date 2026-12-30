@@ -68,8 +68,9 @@ export function visitorDoor(r:Room){
     }
     if(arriving||leaving)held=Math.max(held,2.01)
     else held=Math.max(0,held-dt)
-    if(buzzer<=0)relabel(control,held?words('optometry-entry.action.released'):label)
-    led.material=held?approved:standby
+    const released=mount.live?mount.leaves.some(leaf=>leaf.q>0):held>0
+    if(buzzer<=0)relabel(control,released?words('optometry-entry.action.released'):label)
+    led.material=released?approved:standby
     if(mount.live)return
     // At running speed or after a paused frame the sensor precedes
     // the doorway, so a player can never stand in a closing panel.

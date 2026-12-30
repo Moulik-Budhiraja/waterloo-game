@@ -30,7 +30,7 @@ async function load(t,raw,denied=false){
   Object.defineProperty(globalThis,'localStorage',{configurable:true,value:store})
   globalThis.window=window
   const town={people:Array.from({length:4},(_,i)=>({id:'p000'+(i+1),name:'Cast'+i})),households:[{id:'h0001',incomeBand:1}]}
-  const city={state:{data:{cash:12}},allows:()=>false,drive:{},crowd:{encounters:{}}}
+  const city={state:{data:{cash:12}},allows:()=>false,drive:{},crowd:{encounters:{}},panel:{dataset:{},querySelector:()=>({}),contains:()=>true}}
   const p={x:1,y:0,z:0,elapsed:1,grounded:true}
   const homes=await neighbours(new Scene(),{height:()=>0},p,{visible:()=>true},{},{},local,{},city,town)
   return {homes,data,city,p,hide:()=>window.dispatchEvent(new Event('pagehide'))}

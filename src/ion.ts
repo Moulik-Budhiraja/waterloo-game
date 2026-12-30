@@ -11,7 +11,7 @@ type Gate={progress:number,alarm:boolean}
 const a=1.118
 const fmt=(t:number)=>[Math.floor(t/3600),Math.floor(t/60)%60].map(n=>String(n).padStart(2,'0')).join(':')
 export class Shift {
-  network?:{rows:{time:number,id:number}[],id:number,distance:number,open:boolean,admit:boolean}
+  network?:{rows:{time:number,id:number}[],id:number,distance:number,departed?:boolean,open:boolean,admit:boolean}
   now=28760
   serviceDay?:number
   estimated=false
@@ -162,6 +162,7 @@ export class Shift {
   }
   title(){return english(this.titleText())}
   titleText(){
+    if(this.aboard&&this.network?.departed&&this.network.id===this.aboard)return ref('map.trip.pullout')
     const r=this.resident,b=this.connection(),time=literal(fmt(this.now))
     if(this.now<this.declinedUntil)return ref('map.trip.declined',{time})
     if(this.holding)return ref('map.trip.hold',{time,stop:literal(this.holding)})

@@ -26,6 +26,30 @@ function setup(t){
   return {controls,cam,activity,stick,sprint,unbind}
 }
 
+for(const code of ['Enter','NumpadEnter'])test(`bound Sprint suppresses only repeated Enter activation: ${code}`,t=>{
+  const {controls,sprint,stick,unbind}=setup(t)
+  const allowed=(node,code,repeat)=>node.dispatchEvent(Object.assign(new Event('keydown',{cancelable:true}),{code,repeat}))
+  // EventTarget has no native button default. Model a click only for uncancelled Enter.
+  function press(repeat){
+    const activate=allowed(sprint,code,repeat)
+    if(activate)sprint.onclick({detail:0})
+    return activate
+  }
+  assert.equal(press(false),true)
+  assert.equal(controls.sprint,true)
+  assert.equal(press(true),false)
+  assert.equal(press(true),false)
+  assert.equal(controls.sprint,true)
+  assert.equal(press(false),true)
+  assert.equal(controls.sprint,false)
+  sprint.onclick({detail:0})
+  assert.equal(controls.sprint,true)
+  assert.equal(allowed(sprint,'Space',true),true)
+  assert.equal(allowed(stick,code,true),true)
+  unbind()
+  assert.equal(allowed(sprint,code,true),true)
+})
+
 test('cancelling toggle Sprint leaves the other finger steering until stick capture is lost',t=>{
   const {controls,cam,stick,sprint}=setup(t)
   controls.sprintToggle=true

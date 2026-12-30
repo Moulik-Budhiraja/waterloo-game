@@ -17,6 +17,15 @@ export function hash(s:string){
   for(const b of encoder.encode(s))n=(Math.imul(31,n)+b)>>>0
   return n
 }
+function defaultActivity(actor:string,varied:boolean){
+  if(actor===player)return activities[0]
+  const n=hash('activity/'+actor)
+  if(!varied)return activities[n%3]
+  // Equal-length resident IDs correlate with the app enrollment hash modulo 3.
+  // Mix across bits before selecting a card activity, without changing enrollment.
+  const mixed=Math.imul(n^(n>>>16),0x45d9f3b)
+  return activities[((mixed^(mixed>>>16))>>>0)%activities.length]
+}
 export type Preferences={open:boolean,enrolled:boolean,activity:string,publish:boolean,prompt:boolean,
   min?:number,max?:number,accept?:string[],exclude?:string[],willing?:boolean,age?:number|null,
   incapable?:boolean,danger?:boolean,conflict?:string[],incomplete?:boolean,unsolicited?:boolean}
@@ -27,10 +36,10 @@ type Action='profile'|'like'|'pass'|'unmatch'|'block'|'reopen'|'question'|'intro
 type Command={actor:string,target:string,op:Action,owner:string,event:string,serial:number,instant:number,
   expected:number,other:number,profile?:Preferences}
 type Receipt={command:Command,revision:number}
-type State={revision:number,profiles:Record<string,Profile>,decisions:Record<string,Decision>,matches:Record<string,Match>,
+type State={revision:number,variedActivities?:true,profiles:Record<string,Profile>,decisions:Record<string,Decision>,matches:Record<string,Match>,
   days:Record<string,string>,cursor:Record<string,string>,blocked:string[],retired:string[],declined:string[],
   gains:Record<string,string>,attempts:string[],receipts:Receipt[]}
-const blank=():State=>({revision:0,profiles:{},decisions:{},matches:{},days:{},cursor:{},blocked:[],retired:[],declined:[],gains:{},attempts:[],receipts:[]})
+const blank=():State=>({revision:0,variedActivities:true,profiles:{},decisions:{},matches:{},days:{},cursor:{},blocked:[],retired:[],declined:[],gains:{},attempts:[],receipts:[]})
 function valid(p:Preferences){
   return p&&[p.open,p.enrolled,p.publish,p.prompt].every(v=>typeof v==='boolean')&&text(p.activity)&&
     [p.min,p.max].every(v=>v===undefined||natural(v))&&(p.min??0)<=(p.max??Infinity)&&
@@ -42,6 +51,7 @@ export function accepts(raw:unknown):raw is State{
   try{
     validate(raw)
     const s=raw as State
+    if(Object.hasOwn(s,'variedActivities')&&s.variedActivities!==true)return false
     if(![s.days,s.cursor,s.gains,s.profiles,s.matches,s.decisions].every(v=>v&&typeof v==='object'&&!Array.isArray(v)))return false
     if(!natural(s.revision)||s.receipts.length!==s.revision)return false
     const seq=new Map<string,number>(),events=new Set<string>()
@@ -64,7 +74,8 @@ export function accepts(raw:unknown):raw is State{
 }
 export type Opportunity={kind:'class'|'work'|'party',occurrence:string,attendees:string[],speakers:string[],
   isPresent:(a:string)=>boolean,confirmed:(a:string)=>boolean,clear:(a:string,b:string)=>boolean}
-type Turn={offered?:boolean,a:string,b:string,start:number,guard:()=>boolean,delivered:boolean,reply:(stage:string)=>void}
+type Turn={offered?:boolean,a:string,b:string,start:number,guard:()=>boolean,delivered:boolean,reply:(stage:string)=>void,
+  replyTime?:{last:number,fixedMs:number}}
 export function dating(r:Residents,social:Relationships,msg:Messaging,phone:PhoneNetwork,clock:GameClock,
   town:Town,saved?:State,checkpoint=()=>{},locked=()=>false,
   available:(actor:string)=>boolean=()=>true,onQuestion?:(actor:string)=>void){
@@ -89,8 +100,9 @@ export function dating(r:Residents,social:Relationships,msg:Messaging,phone:Phon
     let p=defaults.get(a)
     if(!p){
       const open=a===player||hash('open/'+a)%5!==0
-      p={revision:0,open,enrolled:a!==player&&open&&hash('app/'+a)%3===0,publish:a!==player,
-        activity:activities[a===player?0:hash('activity/'+a)%3],prompt:a!==player}
+      const enrolled=a!==player&&open&&hash('app/'+a)%3===0
+      p={revision:0,open,enrolled,publish:a!==player,
+        activity:defaultActivity(a,enrolled&&s.variedActivities===true),prompt:a!==player}
       defaults.set(a,p)
     }
     return p
@@ -281,7 +293,8 @@ export function dating(r:Residents,social:Relationships,msg:Messaging,phone:Phon
   }
   function ask(a:string,b:string,guard:()=>boolean,reply:(stage:string)=>void,opened=false){
     if(!guard()||!canAsk(a,b)||!natural(now()+567)||!opened&&!score('opening',a,b))return false
-    turns.add({a,b,start:now(),guard,reply,delivered:false});return true
+    const start=now()
+    turns.add({a,b,start,guard,reply,delivered:false,replyTime:a===player?{last:start,fixedMs:0}:undefined});return true
   }
   function finish(t:Turn,yes:boolean){
     const {a,b}=t,k=pair(a,b)
@@ -294,11 +307,19 @@ export function dating(r:Residents,social:Relationships,msg:Messaging,phone:Phon
     }
     saveChange();t.reply(yes?'yes':'no')
   }
-  function updateTurns(){
+  function updateTurns(dt=0){
     for(const t of turns){
       if(!t.guard()||!eligible(t.a,t.b)){turns.delete(t);t.reply('cancel');continue}
-      if(!t.delivered&&now()>=t.start+234){t.delivered=true;t.reply('heard')}
-      if(now()>=t.start+567&&!t.offered){
+      const instant=now(),timer=t.replyTime
+      // Clock callbacks also inspect turns. Only a gameplay frame can fill in
+      // time for a player question while the clock is pinned.
+      if(timer&&dt>0&&Number.isFinite(dt)){
+        if(timer.last===instant)timer.fixedMs+=dt*1000
+        timer.last=instant
+      }
+      const elapsed=instant-t.start+(timer?.fixedMs??0)
+      if(!t.delivered&&elapsed>=234){t.delivered=true;t.reply('heard')}
+      if(elapsed>=567&&!t.offered){
         t.offered=true
         if(t.b===player)onQuestion?.(t.a)
         else finish(t,!!willing(t.b,t.a))
@@ -362,7 +383,40 @@ export function dating(r:Residents,social:Relationships,msg:Messaging,phone:Phon
         clear:(a,b)=>evidence(a)?.group===evidence(b)?.group})
     }
   }
-  const detach=msg.attach(id,{current:()=>false,subscribe:()=>()=>{},
+  // Distinguish cards, never their stored match channels. Keep the tie order
+  // stable as a match moves between the active and Reopen lists.
+  function matchNames(p:ReturnType<typeof status>,firstOnly=false){
+    const names=new Map<string,string>()
+    for(const m of p.matches)names.set(m.target,firstOnly?card(m.target).name:r.get(m.target)?.name??'Match')
+    for(const b of p.reopen)names.set(b,firstOnly?card(b).name:r.get(b)?.name??'former match')
+    function distinguish(detail:(id:string,index:number)=>string){
+      const groups=new Map<string,string[]>()
+      for(const [id,name] of names){
+        const group=groups.get(name)??[]
+        group.push(id);groups.set(name,group)
+      }
+      for(const [name,group] of groups)if(group.length>1)
+        group.sort().forEach((id,i)=>names.set(id,name+detail(id,i)))
+    }
+    distinguish(id=>{const n=age(id);return n==null?'':', '+n})
+    distinguish(id=>' · '+card(id).routine)
+    distinguish((_,i)=>' #'+(i+1))
+    return names
+  }
+  function matchLabels(actor:string){
+    if(actor!==player)return
+    const p=status(actor)
+    if(p.matches.length<2)return
+    const first=p.matches.map(m=>card(m.target).name),counts=new Map<string,number>()
+    for(const name of first)counts.set(name,(counts.get(name)??0)+1)
+    if(counts.size===first.length)return
+    const names=matchNames(p,true),labels=new Map<string,string>()
+    p.matches.forEach((m,i)=>{
+      if(counts.get(first[i])!>1)labels.set(m.channel,'Match · '+names.get(m.target)!)
+    })
+    return labels
+  }
+  const detach=msg.attach(id,{current:()=>false,subscribe:()=>()=>{},matchLabels,
     match:(name,a,b)=>s.matches[pair(a,b)]?.key===name&&eligible(a,b)&&profile(a).enrolled&&profile(b).enrolled,
     introduction:(name,a)=>Object.values(s.matches).some(m=>m.key===name&&!m.introduced&&
       [m.a,m.b].includes(a)&&profile(m.a).prompt&&profile(m.b).prompt),
@@ -395,9 +449,9 @@ export function dating(r:Residents,social:Relationships,msg:Messaging,phone:Phon
     return Object.freeze({...structuredClone(profile(a)),reopen:options(a),matches:Object.freeze(Object.values(s.matches)
       .filter(m=>[m.a,m.b].includes(a)).map(m=>Object.freeze({target:a===m.a?m.b:m.a,channel:channel(m)})))})
   }
-  function update(){
+  function update(dt=0){
     if(stopped||locked())return
-    sync();updateTurns();meetings()
+    sync();updateTurns(dt);meetings()
     if(minute===r.minute())return
     minute=r.minute()
     for(const m of Object.values(s.matches))if([m.a,m.b].every(a=>a===player||ids.has(a)&&!r.current(a)?.absent)&&
@@ -425,7 +479,7 @@ export function dating(r:Residents,social:Relationships,msg:Messaging,phone:Phon
     validate:draft=>natural(draft.cursor),commit(){},restore(){}
   })
   const unclock=clock.subscribe(id,e=>{if('reached' in e&&turns.size)updateTurns()})
-  return {attach,takeover,app:()=>app,act,issue,review,ask,canAsk,eligible,opportunity,update,updateTurns,profiles,status,
+  return {attach,takeover,app:()=>app,act,issue,review,ask,canAsk,eligible,opportunity,update,updateTurns,profiles,status,matchNames,
     answer(yes:boolean){for(const t of turns)if(t.b===player&&now()>=t.start+567)finish(t,yes)},
     cancel(){for(const t of turns)if(t.a===player||t.b===player)turns.delete(t)},
     view:(a:string,b:string)=>Object.freeze({id:b,name:r.known(a,b)?.name,availability:visible(a,b)?'single':'unknown'}),

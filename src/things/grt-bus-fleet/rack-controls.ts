@@ -17,6 +17,7 @@ export function bindRack(ctx:Context,get:()=>Coach|undefined){
   let hand:BikeHand|undefined
   let active:{c:Coach,h:Handle,q:RackCommand,bike?:Cycle,provider?:BikeHand}|undefined
   const position=()=>local(0,0,-t.angle,p.x-t.x,p.z-t.z)
+  const signalDistance=(u:number,v:number)=>Math.hypot(u-5.278,v-1.295)
   function point(c:Coach,id:string){
     const i=Number(id),signal=id==='signal',handle=id==='handle'
     const u=signal?5.278:c.rack.pin+(handle?.44*Math.sin(c.rack.read().angle*Math.PI/2):i?.59:.2)
@@ -27,7 +28,7 @@ export function bindRack(ctx:Context,get:()=>Coach|undefined){
   function reachable(c:Coach,id:string){
     if(c!==get()||!p.grounded||ctx.city.life.motion||ctx.city.life.product)return false
     const [u,v]=position(),to=point(c,id)
-    if(id==='signal')return c.equipment.passage()&&Math.hypot(u-5.278,v-1.295)<=2.5&&
+    if(id==='signal')return c.equipment.passage()&&signalDistance(u,v)<=2.5&&
       clear(ctx.physics,new Vector3(p.x,p.y+1.5,p.z),to)
     return v>1.08&&(['L','R'] as const).some(side=>{
       if(occupied(ctx,side))return false
@@ -78,7 +79,7 @@ export function bindRack(ctx:Context,get:()=>Coach|undefined){
       if(active?.h===h){active.c.rack.operate({actor,action:'cancel'});active=undefined}
     }
   }))
-  let visited=false
+  let visited=false,aboard=!!ctx.city.life.commute?.aboard
   return {
     bind(provider:BikeHand){
       if(hand)throw Error('Bicycle hand already bound')
@@ -98,10 +99,20 @@ export function bindRack(ctx:Context,get:()=>Coach|undefined){
         }else h.report('miss')
         h.report('finish')
       }
-      const [u,v]=position()
+      const [u,v]=position(),wasAboard=aboard
+      aboard=!!ctx.city.life.commute?.aboard
       if(r.hold!==actor){visited=false;return}
+      // Boarding or walking back beyond signal reach abandons an unused
+      // curb request. Keep the forward approach and onboard retrieval clear.
+      const distance=signalDistance(u,v)
+      const walkedBack=!aboard&&u<5.278&&distance>2.5
+      if((!wasAboard&&aboard||walkedBack)&&!r.motion&&!r.down&&!r.slots.some(Boolean)){
+        visited=false
+        c.rack.operate({actor,action:'clear'})
+        return
+      }
       if(u>6&&Math.abs(v)<2)visited=true
-      if(!r.motion&&(visited&&(u<5.95||v>2.1)||Math.hypot(u-5.278,v-1.295)>4)){
+      if(!r.motion&&(visited&&(u<5.95||v>2.1)||distance>4)){
         if(r.down&&!r.slots.some(Boolean))c.rack.operate({actor,action:'handle'})
         else c.rack.operate({actor,action:'clear'})
       }

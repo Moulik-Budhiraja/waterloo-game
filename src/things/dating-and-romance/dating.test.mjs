@@ -39,6 +39,64 @@ function world(run){
   finally{current.stop();msg.stop();route.stop();lines.stop();social.stop();r.stop();f.phone.stop();f.clock.stop()}
 }
 const A='player',B='p0003',preferences={enrolled:true,open:true,prompt:false,publish:true,activity:'walks'}
+const neighbour='p0004'
+function invite(d,guard=()=>true){
+  const stages=[]
+  assert.equal(d.issue(neighbour,'profile',neighbour,{...preferences,activity:d.status(A).activity,willing:true}),'committed')
+  assert.ok(d.ask(A,neighbour,guard,stage=>stages.push(stage),true))
+  return stages
+}
+
+test('a player question resolves once on active frames at a fixed instant',()=>world(({d,f,social})=>{
+  const start=f.clock.now().instant,stages=invite(d)
+  d.update(0);d.update(.233)
+  assert.deepEqual(stages,[])
+  d.update(.001);d.update(.332)
+  assert.deepEqual(stages,['heard'])
+  d.update(.001)
+  assert.deepEqual(stages,['heard','yes'])
+  assert.equal(f.clock.now().instant,start)
+  assert.equal(Object.keys(d.save().gains).length,1)
+  const after=social.read(A,neighbour).tuple.slice()
+  d.update(1);f.advanceTo(start+1000);d.update(1)
+  assert.deepEqual(stages,['heard','yes'])
+  assert.deepEqual(social.read(A,neighbour).tuple,after)
+}))
+
+test('clock progress and frame delta do not count the same reply twice',()=>world(({d,f})=>{
+  const start=f.clock.now().instant,stages=invite(d)
+  let previous=0
+  for(const ms of [200,400,566,567]){
+    f.advanceTo(start+ms)
+    d.update((ms-previous)/1000)
+    previous=ms
+    assert.deepEqual(stages,ms<234?[]:ms<567?['heard']:['heard','yes'])
+  }
+}))
+
+for(const reason of ['guard','blur','ineligible'])test(`fixed-time conversation cancels on ${reason} without recording an answer`,()=>world(({d})=>{
+  let current=true
+  const stages=invite(d,()=>current)
+  d.update(.3)
+  assert.deepEqual(stages,['heard'])
+  if(reason==='guard')current=false
+  if(reason==='blur')d.cancel()
+  if(reason==='ineligible')assert.equal(d.issue(A,'profile',A,{...preferences,incapable:true}),'committed')
+  d.update(.3);d.update(1)
+  assert.deepEqual(stages,reason==='blur'?['heard']:['heard','cancel'])
+  assert.deepEqual(d.save().declined,[])
+  assert.equal(Object.keys(d.save().gains).length,0)
+  if(reason!=='ineligible')assert.ok(d.canAsk(A,neighbour))
+}))
+
+test('a resident invitation does not advance on fixed-time player frames',()=>world(({d})=>{
+  const stages=[]
+  assert.ok(d.ask(neighbour,A,()=>true,stage=>stages.push(stage),true))
+  d.update(1)
+  assert.deepEqual(stages,[])
+  assert.equal(d.canAsk(A,neighbour),false)
+}))
+
 test('import, bounded discovery and once per local day across reload',()=>world(({d,restore})=>{
   assert.equal(town.people.filter(p=>d.partner(p.id)).length,1104)
   assert.equal(d.status(A).enrolled,false)

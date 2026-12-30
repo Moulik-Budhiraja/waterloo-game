@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import thing from '../src/things/touch-hud-layout/thing.ts'
+import thing,{sprintPressed} from '../src/things/touch-hud-layout/thing.ts'
 import {aim,boundary,boxes,reachable,roles,rows,safeEdges,solve,top} from '../src/things/touch-hud-layout/layout.ts'
 import {face,look,wrapped} from '../src/things/touch-hud-layout/actions.ts'
 import {touchMessages} from '../src/things/touch-hud-layout/messages.ts'
@@ -180,6 +180,23 @@ test('bad and duplicate registrations are refused before anything is drawn',()=>
   for(const def of bad)assert.throws(()=>t.add('b',def),/Invalid/,JSON.stringify(def))
   assert.throws(()=>t.add('b',{},' '),/Invalid/);assert.throws(()=>t.add('a'),/Duplicate/)
   assert.deepEqual(t.r.extras().map(e=>e.def.id),['a'])
+})
+test('only ordinary Sprint announces its toggle state, without repeating writes',()=>{
+  const t=registry(),attrs=new Map(),writes=[]
+  const button={hasAttribute:k=>attrs.has(k),getAttribute:k=>attrs.get(k)??null,
+    setAttribute(k,v){writes.push(v);attrs.set(k,v)},removeAttribute(k){writes.push(null);attrs.delete(k)}}
+  const check=(on,expected)=>{
+    sprintPressed(button,t.r,on)
+    assert.equal(button.getAttribute('aria-pressed'),expected)
+  }
+  check(false,'false');check(true,'true');check(true,'true');check(false,'false')
+  const fins=t.add('fins',{role:'sprint',mode:'body'})
+  fins.show();check(false,null);fins.remove();check(false,'false')
+  const wheel=t.add('wheel',{role:'steering',mode:'transport'},'car')
+  wheel.show();check(false,null)
+  t.add('gas',{role:'pedal',pedal:'throttle',mode:'transport'},'car').show();check(true,null)
+  wheel.remove();check(false,'false')
+  assert.deepEqual(writes,['false','true','false',null,'false',null,'false'])
 })
 test('a vehicle takes every foot cell and gives them back',()=>{
   const t=registry(),drive={mode:'transport'}

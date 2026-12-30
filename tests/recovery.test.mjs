@@ -1,21 +1,69 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {CityState} from '../src/city-state.ts'
+import {roster,syncShift} from '../src/shifts.ts'
 import {Walker} from '../src/physics.ts'
 import {closing,nextSlot,Recovery} from '../src/recovery.ts'
 import {collisionAid} from '../src/recovery.ts'
 import {Encounters} from '../src/encounters.ts'
 import {phys} from './world.mjs'
+import {createActivity} from '../src/things/player-activity-state/index.ts'
+import {registerOwners} from '../src/things/player-activity-state/live.ts'
+import {resolve} from '../src/things/localized-text-system/index.ts'
 const thu=Date.UTC(2026,11,17)/86400000
 function fixture(){
- let text,m=840,buttons
+ let text=null,m=840,buttons,lines,focused,nodes,draws=0
+ const panel={dataset:{},querySelector:()=>focused,querySelectorAll:()=>nodes}
  const store={getItem:()=>text,setItem:(_,s)=>text=s}
  const c={p:new Walker(),state:new CityState(store),life:{visible:()=>true},crowd:{selected:[],phys:{current:{b:{id:43250611}}}},drive:{},devices:{},workDay:()=>thu,
-  clock:()=>m,setMinute:n=>m=n,otherDuty:()=>false,notify:()=>{},close(){this.open=false},show(a,b,list){buttons=new Map(list);this.open=true}}
+  clock:()=>m,setMinute:n=>m=n,otherDuty:()=>false,notify:()=>{},panel,close(){this.open=false},show(a,b,list,page){
+   draws++;lines=b;buttons=new Map(list);this.open=true;panel.dataset.page=page;focused=undefined
+   nodes=list.map(c=>({dataset:{control:c[0]},key:c.field.key,focus(){focused=this}}))
+  }}
  const h=new Recovery(c,()=>false,async()=>false)
  function act(label){h.page();assert.ok(buttons.has(label),label);return buttons.get(label)()}
- return {c,h,act,store}
+ return {c,h,act,store,view:()=>({draws,lines,buttons,nodes,focused})}
 }
+for(const [role,id] of [['driver','lot/4'],['passenger','lot/4'],['passenger','train-0'],['passenger','bus-13'],['rider','cycle-1']]){
+ test(`Phone Recovery explains blocked ${role} entry on ${id} and reopens after exit`,()=>{
+  const {c,h,view}=fixture(),activity=c.activity=createActivity(),notices=[]
+  registerOwners(activity)
+  c.state.data.health={cause:'Fall',rest:10,walk:0,latest:h.now}
+  const before=structuredClone(h.current)
+  c.p.grounded=true
+  c.otherDuty=()=>!!activity.read().support
+  if(role==='driver')c.drive.car={parking:{key:id}}
+  else activity.sync('transport',{support:{role,id}})
+  c.notify=field=>{assert.equal(c.open,false);notices.push(field)}
+  c.open=true;c.recovery()
+  assert.equal(c.open,false)
+  assert.equal(view().draws,0)
+  assert.deepEqual(h.current,before)
+  assert.equal(notices.length,1)
+  for(const [locale,text] of [['en-CA','Get out of the vehicle or off your bike before opening Recovery.'],
+   ['fr-CA','Sortez du véhicule ou descendez de votre vélo avant d’ouvrir Rétablissement.']]){
+   const result=resolve(notices[0],locale)
+   assert.equal(result.fallback,undefined)
+   assert.equal(result.text,text)
+  }
+  c.drive.car=undefined
+  activity.sync('transport',{support:null,seat:null})
+  c.open=true;c.recovery()
+  assert.equal(c.open,true)
+  assert.equal(view().draws,1)
+  assert.ok(view().buttons.has('Rest 10 min'))
+  assert.equal(notices.length,1)
+ })
+}
+test('Phone Recovery does not give vehicle guidance for an unrelated duty',()=>{
+ const {c,h,view}=fixture()
+ c.state.data.health={cause:'Slip',rest:0,walk:0,latest:h.now}
+ c.otherDuty=()=>true
+ c.notify=()=>assert.fail('unexpected vehicle guidance')
+ c.open=true;c.recovery()
+ assert.equal(c.open,false)
+ assert.equal(view().draws,0)
+})
 test('ordinary jump and a hard drop have different consequences at three frame rates',()=>{
  for(const hz of [30,72,120])for(const height of [0,1,2]){
   const {c,h}=fixture(),p=c.p,x=-315.72619,z=-50.42456
@@ -106,6 +154,103 @@ test('interrupted contact, restored ticket, no second print and missed call',()=
  c.close();c.setMinute(871);h.restore()
  assert.equal(h.current.ticket,undefined)
  assert.equal(h.current.slot,undefined)
+})
+for(const [paid,meal] of [[0,false],[240,false],[0,true]])test(`Recovery shift reminder and shortcut: paid=${paid}, meal=${meal}`,()=>{
+ const {c,h,view}=fixture(),returning=paid>0||meal,minute=meal?1111:paid?1080:840
+ c.setMinute(minute)
+ c.state.data.health={cause:'Fall',rest:0,walk:0,latest:h.now}
+ const s=c.state.data.employment={...roster(thu,minute),phase:returning?'working':'booked',paid,meal}
+ syncShift(c.state,{day:thu,minute,here:false,busy:false,people:[]})
+ assert.equal(s.phase,'booked')
+ const before=structuredClone(s)
+ let opened=0
+ c.shifts=()=>opened++
+ c.recovery()
+ const {lines,buttons}=view(),deadline='recovery.line.biryani-shift-sign-in-before-14-15',resume='recovery.line.resume-biryani-shift'
+ assert.deepEqual(lines.filter(l=>l.key===deadline||l.key===resume).map(l=>l.key),[returning?resume:deadline])
+ if(returning){
+  const reminder=lines.find(l=>l.key===resume)
+  for(const [locale,text] of [['en-CA','Sign back in at the biryani till to resume your shift.'],
+   ['fr-CA','Pointez de nouveau à la caisse du biryani pour reprendre votre quart de travail.']]){
+   const result=resolve(reminder,locale)
+   assert.equal(result.fallback,undefined)
+   assert.equal(result.text,text)
+  }
+ }
+ buttons.get('Shifts')()
+ assert.equal(opened,1)
+ assert.deepEqual(s,before)
+ assert.equal(c.clock(),minute)
+})
+function booked(ticket=false){
+ const f=fixture(),{h,c,act}=f
+ h.start('Fall');act('Book 14:20');c.setMinute(850)
+ if(ticket){
+  const q={x:-334.3295,y:.407,z:-54.38136,radius:1.61,clinic:{}}
+  c.p.teleport(q.x,q.y,q.z,0)
+  assert.ok(c.life.checkIn(q));assert.equal(q.clinic.contact(18),18)
+ }
+ h.restore();h.page()
+ return f
+}
+for(const drawn of [false,true])test(`cancel the same appointment across a minute ${drawn?'after refresh':'before the next draw'}`,()=>{
+ const {c,h,view,store}=booked(drawn)
+ c.setMinute(851)
+ if(drawn)h.restore()
+ view().buttons.get('Cancel appointment')()
+ assert.equal(c.open,false)
+ const saved=new CityState(store).data.health
+ assert.equal(saved.slot,undefined);assert.equal(saved.ticket,undefined)
+})
+test('Recovery refreshes the ticket at call time and expiry without refreshing unchanged frames',()=>{
+ const {c,h,view}=booked(true)
+ const before=view().draws
+ view().nodes.find(n=>n.key==='recovery.button.cancel-appointment').focus()
+ c.setMinute(864);h.restore();h.restore()
+ assert.equal(view().draws,before+1)
+ assert.ok(view().buttons.has('Wait until 14:25'))
+ const ticket=()=>view().lines.find(l=>l.key==='recovery.line.ticket-ticket-value-time')
+ assert.equal(ticket().args.value.literal,'One ahead')
+ c.setMinute(865);h.restore()
+ assert.equal(ticket().args.value.literal,'Your turn')
+ assert.ok(view().buttons.has('Attend appointment · 10 min'))
+ assert.equal(view().focused.key,'recovery.button.cancel-appointment')
+ c.setMinute(870);h.restore()
+ assert.equal(h.current.ticket,18)
+ c.setMinute(871);h.restore();h.restore()
+ assert.equal(view().draws,before+4)
+ assert.equal(h.current.slot,undefined)
+ assert.equal(ticket(),undefined)
+ assert.equal(view().buttons.has('Cancel appointment'),false)
+ assert.ok(view().buttons.has('Book 15:00'))
+})
+test('pre-draw stale booking and wait clicks refresh without applying the old time',()=>{
+ const f=fixture()
+ f.h.start('Fall');f.c.setMinute(850);f.h.page();f.c.setMinute(851)
+ f.view().buttons.get('Book 14:20')()
+ assert.ok(f.c.open);assert.equal(f.h.current.slot,undefined)
+ assert.ok(f.view().buttons.has('Book 14:40'))
+ const {c,h,view}=booked(true)
+ c.setMinute(865);view().buttons.get('Wait until 14:25')()
+ assert.ok(c.open);assert.equal(c.clock(),865);assert.equal(h.current.seen,undefined)
+ assert.ok(view().buttons.has('Attend appointment · 10 min'))
+})
+test('a stale cancellation cannot clear a replacement booking or bypass expiry',()=>{
+ const {c,h,view}=booked()
+ c.setMinute(851);h.current.slot=thu*1440+880
+ view().buttons.get('Cancel appointment')()
+ assert.ok(c.open);assert.equal(h.current.slot,thu*1440+880)
+ c.setMinute(891);view().buttons.get('Cancel appointment')()
+ assert.ok(c.open);assert.equal(h.current.slot,undefined)
+ assert.equal(view().buttons.has('Cancel appointment'),false)
+})
+for(const closed of [true,false])test(`Recovery leaves a ${closed?'closed':'replaced'} panel alone`,()=>{
+ const {c,h,view}=booked(),before=view()
+ if(closed)c.close();else c.panel.dataset.page='Wallet'
+ c.setMinute(851);h.restore();before.buttons.get('Cancel appointment')()
+ assert.equal(view().draws,before.draws);assert.equal(c.open,!closed)
+ assert.equal(h.current.slot,thu*1440+860)
+ if(!closed)assert.equal(c.panel.dataset.page,'Wallet')
 })
 test('a completed ride home stays used after reload when the clock refuses the wait',async()=>{
  const {c,h,act,store}=fixture()

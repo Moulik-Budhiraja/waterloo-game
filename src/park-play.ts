@@ -172,20 +172,30 @@ function swingBay(site:CampusProps,s:Court,index=-1){
     return q
   }
   const left=seat(-1),right=seat(1)
-  let elapsed=0,amplitude=0
+  const speed=Math.sqrt(9.81/2.437),idle=.019,push=.635
+  let elapsed=0,contact=Infinity,start=.25,phase=0,amplitude=0
   const mark=swingContact(s)
   site.interact(mark[0],y,mark[1],east?words('park-play.action.push-the-east-swing'):words('park-play.action.push-the-swing'),()=>{
-    elapsed=0
-    amplitude=.635
+    contact=elapsed+.25
   },2.06,'push',s.yaw+pushAngle)
   site.animate((dt,p)=>{
     const near=Math.hypot(p.x-s.x,p.z-s.z)<159
     left.visible=right.visible=near
     elapsed+=dt
+    if(elapsed>=contact){
+      // Match the old angle at hand contact, even when a tick straddles it.
+      // Choose the phase that adds speed in the direction of travel.
+      const age=contact-start,a=phase+speed*age,extra=amplitude*Math.exp(-age*.17)
+      const sine=Math.sin(a),angle=(idle+extra)*sine
+      const forward=extra<.001||speed*(idle+extra)*Math.cos(a)-.17*extra*sine>=0
+      phase=Math.asin(angle/(idle+push))
+      if(!forward)phase=pi-phase
+      start=contact;contact=Infinity;amplitude=push
+    }
     if(!near)return
-    const t=Math.max(0,elapsed-.25)
-    left.rotation.x=.028*Math.sin(1.89*t+index)
-    right.rotation.x=-Math.sin(Math.sqrt(9.81/2.437)*t)*(.019+amplitude*Math.exp(-t*.17))
+    left.rotation.x=.028*Math.sin(1.89*Math.max(0,elapsed-.25)+index)
+    const t=Math.max(0,elapsed-start)
+    right.rotation.x=-Math.sin(phase+speed*t)*(idle+amplitude*Math.exp(-t*.17))
   })
 }
 

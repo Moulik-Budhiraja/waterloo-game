@@ -282,6 +282,36 @@ test('17-tick tap buffers after soft contact, 18 expires, a spent jump cannot re
   step(24,{jump:true});step(24,{jump:true,jumpHeld:true});step(72)
   assert.equal(of('launch').length,1)
 })
+test('one jump after a leash handoff consumes the tap but leaves held forward suppressed until release',async()=>{
+  const {Life}=await import('../../life.ts'),{PetWalk}=await import('../../pet-walk.ts')
+  const {household}=await import('../../care.ts')
+  const {p,s,controller,phys,of}=fixture(),life=new Life(),cam={yaw:0}
+  const pets=Object.assign(Object.create(PetWalk.prototype),{
+    s:{...household(),phase:'returned'},stopForward:true,at:()=>({moving:0}),route:{times:[0,2,4,6,8,10,12]},
+    crowd:{phys,selected:[],dogs:{}},gait:0,ownerGait:0,save(){}
+  })
+  const input={forward:1,right:0,run:false,jump:true}
+  function tick(){
+    controller.frame()
+    assert.equal(pets.step(dt,p,input.forward,720),false)
+    pets.stepOnFoot(life,dt,p,input,cam,phys,controller.collect)
+    s.advance(dt)
+  }
+  tick()
+  assert.equal(input.jump,false)
+  assert.equal(input.forward,1)
+  for(let i=1;i<240;i++)tick()
+  assert.equal(of('launch').length,1)
+  assert.equal(of('landingResolved').length,1)
+  assert.ok(p.grounded&&pets.stopForward)
+  near(p.z,0)
+  input.forward=0;tick()
+  assert.equal(pets.stopForward,false)
+  input.forward=1
+  for(let i=0;i<60;i++)tick()
+  assert.ok(p.z<-.5)
+  assert.equal(of('launch').length,1)
+})
 test('strict swept lintel, clipped ascent, then release of a buffered press',()=>{
   for(const gap of [2.05,2.051]){
     const {p,box,step,of,trace}=fixture()

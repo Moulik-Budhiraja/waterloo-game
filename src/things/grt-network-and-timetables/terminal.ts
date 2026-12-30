@@ -9,10 +9,18 @@ import {advance,forecast,stage,queue,withdraw,type Block,type Rider} from './blo
 
 type Call=Block['calls'][number]
 const owner='grt-network-and-timetables'
+// The coach's world position moves with the pullout; the boarding bay does not.
+const bay={x:coach.x,y:coach.y,z:coach.z,angle:coach.angle}
 // Last verified straight before the occupied 201. Include rack and mirrors.
 const pulloutEnd=coach.u-layovers.find(t=>t.stop===1260)!.u-coach.w*2-2
 const atEnd=(b:Block)=>b.phase==='departed'&&!b.speed&&b.distance===pulloutEnd
-export function clearance(distance:number,people:{x:number,y:number,z:number,half?:number}[]){
+type Person={x:number,y:number,z:number,half?:number}
+function atBay(p:Person){
+  if(Math.abs(p.y-bay.y)>3.5)return false
+  const [u,v]=local(0,0,-bay.angle,p.x-bay.x,p.z-bay.z),radius=p.half??.42
+  return Math.abs(v)<1.75+radius&&u> -coach.w-radius&&u<coach.w+1.5+radius
+}
+export function clearance(distance:number,people:Person[]){
   let end=pulloutEnd
   for(const p of people){
     if(Math.abs(p.y-coach.y)>3.5)continue
@@ -42,12 +50,12 @@ export function terminal(ctx:Context,clock:GameClock,get:()=>GRT|undefined,manua
     const open=b.phase==='opened'
     // Give the rider an exit at the last modelled curb, never at a temporary obstruction.
     const alighting=atEnd(b)&&shift.aboard===id
-    shift.network={id,rows,distance:b.distance,open:open||b.phase==='opening'||alighting,
+    shift.network={id,rows,distance:b.distance,departed:b.phase==='departed',open:open||b.phase==='opening'||alighting,
       admit:open&&b.admitting&&!b.blocked&&!coach.closed&&!b.active}
     shift.capacity=b.capacity
     shift.passengers.set(id,new Set(b.aboard))
   }
-  function prepare(at:number){
+  function prepare(at:number,openingOnly=false){
     const service=get()
     if(!service)return
     const date=clock.at(at).date
@@ -60,6 +68,11 @@ export function terminal(ctx:Context,clock:GameClock,get:()=>GRT|undefined,manua
     }
     const c=starts.find(c=>c.departure>=at)
     if(!c)return
+    if(openingOnly){
+      // Match the scheduled opening and admission cutoff in block.advance.
+      if(at<c.departure-45000||at>=c.departure-1000)return
+      if(!shift||atBay(ctx.player)||shift.people.some(atBay)||ctx.people?.selected.some(atBay))return
+    }
     const prev=[...gaps].reverse().find(a=>a.block&&a.block===c.block&&a.arrival<=at)
     const b=stage(service.trip(c.trip,date),coach.code,at,prev,0,shift?.capacity)
     advance(b,at)
@@ -90,12 +103,17 @@ export function terminal(ctx:Context,clock:GameClock,get:()=>GRT|undefined,manua
     if(!shift)return
     const a=accessDecks.get(coach)?.read()
     const rider=shift.resident.id
-    if(shift.aboard===Number(b.calls[0].trip)&&!b.aboard.includes(rider)){
+    const trip=Number(b.calls[0].trip)
+    // The physical doorway can outlast admission. platform() removes the rider
+    // on exit; a restored manifest alone is not evidence of stepping off.
+    const steppedOff=(b.phase==='closing'||b.phase==='sealed'||b.phase==='waitingForGap')&&
+      shift.passengers.get(trip)?.has(rider)===false
+    if(shift.aboard===trip&&!b.aboard.includes(rider)){
       if(b.phase==='opened'&&!coach.closed&&b.aboard.length<b.capacity){
         b.aboard.push(rider)
         b.receipts.push(JSON.stringify([b.calls[0].run,rider,b.receipts.length+1]))
       }
-    }else if(!shift.aboard&&(b.phase==='opened'||atEnd(b)||b.phase==='departed'&&playerAway())){
+    }else if(!shift.aboard&&(b.phase==='opened'||steppedOff||atEnd(b)||b.phase==='departed'&&playerAway())){
       b.aboard=b.aboard.filter(id=>id!==rider)
     }
     b.capacity=a?.capacity??shift.capacity
@@ -110,7 +128,15 @@ export function terminal(ctx:Context,clock:GameClock,get:()=>GRT|undefined,manua
       snapshot:()=>({block:active}),nextBoundary:()=>null,reduce(){},
       advance(from,to,d){
         const b=d.block
-        if(!b||b.departed!==null&&to-b.departed>120000&&!b.aboard.length&&playerAway())d.block=prepare(from)
+        if(!b)d.block=prepare(from)
+        else if(b.departed!==null&&to-b.departed>120000&&!b.aboard.length&&!shift.aboard){
+          if(playerAway())d.block=prepare(from)
+          else if(atEnd(b)&&!b.blocked&&b.merge&&
+            (accessDecks.get(coach)?.read().ready??true)){
+            // Keep the old assignment until another pickup can actually open.
+            d.block=prepare(to,true)??b
+          }
+        }
         if(d.block)sync(d.block,to)
       },
       validate:d=>!d.block||(!d.block.speed||d.block.phase==='departed'&&!d.block.active),

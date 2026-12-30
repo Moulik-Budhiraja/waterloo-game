@@ -174,6 +174,7 @@ export class Throws {
       const ok=journal&&!item.exchange?journal.launch(flight,remove):
         state.property?.settle('city-property',[{id,kind:'throw',holder:'player',place:place(r)}],'player',undefined,remove)
       if(!ok)return false
+      if(item.exchange)state.emptyExchange(item)
       this.serial=r.serial
       this.flights.set(id,{handle,record:r,mesh})
       if(serving)mesh.add(serving)
