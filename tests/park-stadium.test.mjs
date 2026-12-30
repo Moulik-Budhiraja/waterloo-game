@@ -6,6 +6,7 @@ import {SimulatedRooms} from './routes.mjs'
 import {Chase} from '../src/camera.ts'
 import {Walker,Physics} from '../src/physics.ts'
 import {Life} from '../src/life.ts'
+import {landing} from '../src/travel.ts'
 import {CENTER,RADIUS,local,inRing} from '../src/geo.ts'
 import {stadiumHall} from '../src/park-club-plan.ts'
 import {seagram as s,seagramSides,seagramUV,seagramGrade,standLevel,stepRise,basketOffset,turf} from '../src/park-plan.ts'
@@ -114,6 +115,51 @@ test('a field goal clears the crossbar before the scoreboard adds three points e
   control.run()
   site.tick(4.7,p)
   assert.equal(board.userData.score,6)
+})
+
+test('travel back to the tee preserves a pending field goal and permits replay after scoring',()=>{
+  const pin=landing(phys,...local(...tee,kickYaw,0,-1.22))
+  assert.equal(pin?.offset,0)
+  const p=new Walker(),cam=new Chase(),life=new Life(),rooms={phys}
+  const wait={forward:0,right:0,run:false,jump:false}
+  const board=site.group.getObjectByName('Laurier practice score')
+  const ball=site.group.getObjectByName('Canadian football')
+  const before=board.userData.score
+  function arrive(yaw){
+    p.teleport(pin.x,phys.height(pin.x,pin.z),pin.z,yaw)
+    cam.place(yaw,.16);cam.tick(0,p,phys,true);site.tick(0,p)
+  }
+  function advance(frames){
+    for(let i=0;i<frames;i++){
+      life.step(1/60,p,wait,cam,phys);site.tick(1/60,p);cam.tick(1/60,p,phys)
+    }
+  }
+  const offer=()=>life.offer(p,cam,rooms,site,quiet)?.point
+  const act=()=>life.act(p,cam,rooms,site,quiet,{})
+  arrive(kickYaw+Math.PI)
+  const point=offer()
+  assert.equal(point?.motion,'kick')
+  act();advance(63)
+  const airborne=ball.position.clone()
+  life.reset();arrive(cam.yaw)
+  assert.notEqual(offer(),point)
+  act();assert.notEqual(life.motion,'kick')
+  point.run(()=>assert.fail('pending kick scheduled another sound'))
+  assert.ok(ball.position.distanceTo(airborne)<.001)
+  const scoringFrame=Math.ceil(scoringTime*60)
+  advance(scoringFrame-63-1)
+  assert.equal(board.userData.score,before)
+  assert.notEqual(offer(),point)
+  advance(1)
+  assert.equal(board.userData.score,before+3)
+  assert.equal(offer(),point)
+  act();assert.equal(life.motion,'kick')
+  advance(scoringFrame-1)
+  assert.equal(board.userData.score,before+3)
+  advance(1)
+  assert.equal(board.userData.score,before+6)
+  site.tick(6,p)
+  assert.equal(board.userData.score,before+6)
 })
 
 test('the Seagram entrance opens to a playable gym, team rooms and the field exit',()=>{

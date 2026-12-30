@@ -354,7 +354,9 @@ function fieldGoal(site:CampusProps){
   }
   let t=-1,score=0
   place(t)
-  site.interact(tee[0],level,tee[1],words('park-stadium.action.kick-a-field-goal'),note=>{
+  const available=()=>t<0||t>=scoringTime
+  const point=site.interact(tee[0],level,tee[1],words('park-stadium.action.kick-a-field-goal'),note=>{
+    if(!available())return
     t=0
     place(0)
     if(note){
@@ -363,6 +365,7 @@ function fieldGoal(site:CampusProps){
       note(466,.044,.274,scoringTime+.218)
     }
   },2.31,'kick',kickYaw)
+  point.available=available
   site.animate(dt=>{
     if(t<0)return
     if(t<scoringTime&&t+dt>=scoringTime)display(score+=3)
