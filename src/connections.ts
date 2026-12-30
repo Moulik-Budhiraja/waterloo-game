@@ -414,7 +414,15 @@ export class Connections {
         ref('connections.line.value-one-attempt',
         {value:verbatim(c.message?.stamp?'Courier stamp available. Leaving forfeits the job.':
         'No courier stamp. Trying adds 5s.')}),[
-        choice(label('connections.choice.try-escape'),()=>{c.attempt();this.review()},{},true),choice(label('phone.home.back'),()=>this.review())])
+        choice(label('connections.choice.try-escape'),()=>{
+          c.attempt()
+          if(r.escaped){
+            // Restraint changes clear focus. Apply this one before opening Check in.
+            this.close()
+            this.activity?.sync('custody',{restraint:'free'})
+          }
+          this.review()
+        },{},true),choice(label('phone.home.back'),()=>this.review())])
     }))
     this.show(r.escaped?label('connections.page.check-in-pending'):
       label('connections.page.custody-property-receipt'),
