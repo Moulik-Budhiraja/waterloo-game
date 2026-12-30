@@ -326,6 +326,7 @@ export const messages=[
   message("connections.line.talk-to-residents-to-rebuild-trust","connections · line",{},"Talk to residents to rebuild trust.",null),
   message("connections.line.thanks-can-you-check-the-parcel-manifest","connections · line",{"parcel":"literal"},"Thanks. Can you check the {parcel} manifest?",null),
   message("connections.line.lunch-request","connections · line · lunch request",{"amount":"price"},"That would help. Anything from a food counter is fine. Keep the receipt and I’ll cover it plus {amount}.",null),
+  message("connections.line.stolen-car","connections · line",{"value":"literal","direction":"literal"},"{value} · {direction} · Stolen","{value} · {direction} · Véhicule volé"),
   message("connections.line.value-direction-value2","connections · line",{"value":"literal","direction":"literal","value2":"literal"},"{value} · {direction} · {value2}",null),
   message("connections.line.value-one-attempt","connections · line",{"value":"literal"},"{value} One attempt.",null),
   message("connections.reply.all-right-give-me-a-minute","connections · reply",{},"All right. Give me a minute.",null),

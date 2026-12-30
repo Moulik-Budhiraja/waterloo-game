@@ -1,6 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
+import {CityState} from '../src/city-state.ts'
+import {bindCity} from '../src/things/inventory-and-ownership/city.ts'
+import {createInventory} from '../src/things/inventory-and-ownership/index.ts'
+import {english} from '../src/things/localized-text-system/screen.ts'
 import {createActivity} from '../src/things/player-activity-state/index.ts'
 import {registerOwners} from '../src/things/player-activity-state/live.ts'
 
@@ -31,6 +35,26 @@ function setup(member=false){
     show(){events.push('purchase menu')},notify(field){events.push(field.key)}
   })
   return {city,events,offer(){city.phone();return menu.find(([name])=>name==='Sedan')?.[1]}}
+}
+
+for(const [prior,status,fee] of [[undefined,'$12 access',12],[true,'Member',0],[false,'Stolen',0]]){
+  test(`Local listings shows ${status} for a sedan costing $${fee} to enter`,()=>{
+    const state=new CityState({getItem:()=>null,setItem(){}})
+    bindCity(state,createInventory(),()=>720,n=>'resident/'+n)
+    const key='lot/4',car={body:0,x:0,z:-4,parking:{key}}
+    if(prior!==undefined)assert.ok(state.access(key,prior,[]))
+    const before=state.data.cash
+    let listing
+    const city=Object.assign(Object.create(Connections.prototype),{
+      state,p:{x:0,z:0},cam:{yaw:0},motors:{map:{around:()=>[car]}},
+      crowd:{phys:{plan:{layouts:[]}}},remote:()=>true,
+      show(_title,lines){listing=english(lines[1])}
+    })
+    city.listings()
+    assert.equal(listing,`Sedan · ${city.bearing(car)} · ${status}`)
+    assert.ok(state.access(key,true,[]))
+    assert.equal(before-state.data.cash,fee)
+  })
 }
 
 test('phone omits blocked, unsupported and locked front doors',()=>{

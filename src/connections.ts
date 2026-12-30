@@ -571,17 +571,15 @@ export class Connections {
     if(!this.remote())return
     const d=this.state.data
     const car=[...this.motors.map.around(this.p.x,this.p.z,250)].filter(c=>c.parking&&!c.build&&!trafficKey(c.parking.key)).sort((a,b)=>range(this.p,a)-range(this.p,b))[0]
+    const vehicle=car&&{value:verbatim(names[car.body]),direction:verbatim(this.bearing(car))}
     const shop=this.crowd.phys.plan.layouts.find(l=>l.b.ref==='HLTH')
     const cafe=shop&&local(...shop.origin,shop.yaw,27.26,45.566)
     this.show(label('connections.page.waterloo-local-listings'),[
       cafe?ref('connections.line.health-cafe-direction',{direction:verbatim(this.bearing({x:cafe[0],z:cafe[1]}))}):
         fixed('connections.line.food-counters-university-shops-plaza'),
-      car?ref('connections.line.value-direction-value2',
-        {
-          value:verbatim(names[car.body]),
-          direction:verbatim(this.bearing(car)),
-          value2:verbatim(d.keys.includes(car.parking!.key)?'Member':'$12 access')}):
-        fixed('connections.line.no-parked-cars-nearby'),
+      !vehicle?fixed('connections.line.no-parked-cars-nearby'):
+        d.taken.includes(car.parking!.key)?ref('connections.line.stolen-car',vehicle):
+        ref('connections.line.value-direction-value2',{...vehicle,value2:verbatim(d.keys.includes(car.parking!.key)?'Member':'$12 access')}),
       ref('connections.line.courier-work-count-orders-completed',{count:d.jobs})
     ],[choice(label('phone.home.jobs'),()=>this.jobs()),choice(label('phone.home.back'),()=>this.phone()),choice(label('connections.choice.used-laptops'),()=>this.devices.search(true)),choice(label('connections.choice.used-phones'),()=>this.devices.search(false)),choice(label('connections.choice.search-by-location'),()=>this.devices.nearby()),...this.classifieds?[choice(ref('city.dialog.original',{value:verbatim('Classifieds')}),this.classifieds.open)]:[]])
   }
