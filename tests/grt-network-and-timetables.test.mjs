@@ -261,6 +261,28 @@ for(const obstruction of ['none','deploy','stow'])test(`scheduled Route 13 ramp 
   })
 })
 
+test('Route 13 shows the fast travel hint only aboard the matching departed scheduled trip',async()=>{
+  await aboardRoute13(({clock,shift,player,next})=>{
+    const hint='map.trip.pullout'
+    shift.resident.stage=5
+    assert.equal(shift.titleText().key,'map.trip.boardwalk')
+    clock.step(45)
+    assert.equal(shift.titleText().key,hint)
+    const network=shift.network
+    shift.network={...network,id:Number(next.trip)}
+    assert.equal(shift.titleText().key,'map.trip.boardwalk')
+    shift.network=undefined
+    assert.equal(shift.titleText().key,'map.trip.boardwalk')
+    shift.network=network
+    shift.resident.stage=0
+    assert.equal(shift.titleText().key,hint)
+    player.x+=500
+    shift.platform(player)
+    assert.equal(shift.aboard,0)
+    assert.equal(shift.titleText().key,'map.trip.fairway')
+  })
+})
+
 test('leaving a departed Route 13 by map travel frees the next UW departure without losing the receipt',async()=>{
   await aboardRoute13(({stand,clock,shift,player,rider,trip,next})=>{
     clock.step(45)

@@ -1415,6 +1415,7 @@ export const messages=[
   message('map.trip.bay','Transfer',{time:'literal',next:'literal'},'{time} · 13 · Bay 3 · {next}','{time} · 13 · Quai 3 · {next}'),
   message('map.trip.end','Transfer',{time:'literal'},'{time} · No more 13 trips','{time} · Fin du service de la 13'),
   message('map.trip.boardwalk','Transfer destination',{time:'literal'},'{time} · 13 · The Boardwalk','{time} · 13 · The Boardwalk'),
+  message('map.trip.pullout','Route 13 passenger after departure',{},'13 · No further stops simulated. Map → Fast travel when available.','13 · Les arrêts suivants ne sont pas simulés. Carte → Déplacement rapide si disponible.'),
   message('interaction.sport.penalty','Soccer',{},'Take a penalty','Tirer un penalty'),
   message('interaction.sport.free','Basketball',{},'Shoot a free throw','Faire un lancer franc'),
   message('interaction.sport.basket','Basketball',{},'Shoot a basket','Lancer au panier'),

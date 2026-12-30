@@ -35,7 +35,7 @@ export function terminal(ctx:Context,clock:GameClock,get:()=>GRT|undefined,manua
     if(!b){shift.network=undefined;return}
     const c=b.calls[b.index],id=Number(c.trip)
     const open=b.phase==='opened'
-    shift.network={id,rows,distance:b.distance,open:open||b.phase==='opening',
+    shift.network={id,rows,distance:b.distance,departed:b.phase==='departed',open:open||b.phase==='opening',
       admit:open&&b.admitting&&!b.blocked&&!coach.closed&&!b.active}
     shift.capacity=b.capacity
     shift.passengers.set(id,new Set(b.aboard))
