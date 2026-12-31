@@ -19,7 +19,8 @@ import {Queue,registry,type Reader} from './contacts.ts'
 import {fill,pool} from './fixtures.ts'
 import {Cover} from './cover.ts'
 import {batch} from './shader.ts'
-import {profile,seeds} from './profile.ts'
+import {profile,seeds,slots} from './profile.ts'
+import {graphicsDetail} from '../../graphics-quality.ts'
 import {lines} from './lines.ts'
 
 const id='rain-rendering'
@@ -122,13 +123,19 @@ function install(ctx:Context){
     render=draw
     generations.set(ctx.gfx,++generation)
     failed=''
-    sink={seeds:seed,packed:draw.geometry,restore:draw.restore,create(secondary){
+    const thinned=()=>{
+      const state=current(),{rain}=graphicsDetail()
+      return rain===undefined?state:{...state,weight:state.weight*rain}
+    }
+    let held=0
+    const share=()=>graphicsDetail().rain===undefined?undefined:held=slots(thinned().weight,held)
+    sink={seeds:seed,packed:draw.geometry,slots:share,restore:draw.restore,create(secondary,drops){
       const view=secondary?'secondary':'primary'
       const queue=secondary?new Queue():queues.primary
       queues[view]=queue
-      const state=lines(seed,cover,draw,current,()=>isolated,{
+      const state=lines(seed,cover,draw,thinned,()=>isolated,{
         id:generation+'/'+view,queue,land,display:cam=>display(cam,queue)
-      })
+      },drops)
       if(!secondary)primary=state
       return state.observer
     }}

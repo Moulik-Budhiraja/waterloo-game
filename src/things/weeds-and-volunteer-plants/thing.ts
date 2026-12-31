@@ -21,6 +21,7 @@ import {annual,state,type Pose} from './season.ts'
 import {batch,load,url,type Art,type Library} from './art.ts'
 import {generations} from './loader.ts'
 import {seams} from './seams.ts'
+import {graphicsDetail} from '../../graphics-quality.ts'
 
 export default {
  id:'weeds-and-volunteer-plants',scope:'world',version:1,accepts,
@@ -225,6 +226,10 @@ export default {
    ctx.onCleanup(registerCapture(owner,qa))
    ctx.onCleanup(()=>Reflect.deleteProperty(window,'volunteers'))
   }
-  return {service,update,save:care.save}
+  let turn=0
+  return {service,update(){
+   // An invalidated bed is hidden until its next update, so never skip that.
+   if(dirty||!(turn++%graphicsDetail().every))update()
+  },save:care.save}
  }
 } satisfies Thing

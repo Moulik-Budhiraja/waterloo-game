@@ -4,6 +4,7 @@ import type {Wheel} from '../physics-and-ragdoll/wheels.ts'
 import type {Contact,Feel} from './resolve.ts'
 import {clamp} from './feel.ts'
 import {createSkid,dt} from './skid.ts'
+import {graphicsDetail} from '../../graphics-quality.ts'
 
 // Each wheel reads its own ground every 12 solver steps, and the value in use
 // moves by at most 4 a second, as design/specs/vehicle-handling-physics.md has it.
@@ -23,12 +24,11 @@ export type TyreEvent=Readonly<{
 // What a wheel model knows of its own tyres. Its slip replaces ours.
 export type Handling=Readonly<{read(vehicle:Handle):Readonly<{wheels:readonly (Readonly<{slip:number,locked?:boolean}>|null|undefined)[]}>|null|undefined}>
 // `close` says where a player could tell one wheel's ground from the next.
-// Traffic beyond it shares one reading a second between all tyres on a part.
+// Traffic beyond it shares one reading between all tyres on a part, a second at
+// a time in full detail.
 type World={at(contact:Contact):Feel,report(message:string,error:unknown):void,close?(x:number,z:number):boolean}
-const shared=120
 // A whole city of cars can touch down in one step. The first reading at a place
 // is slow, so distant traffic takes turns and rolls as on dry road until then.
-const turns=2
 type Listener={owner:string,fn(event:TyreEvent):void}
 export type Patch={key:(wheel:Wheel)=>string,target:(wheel:Wheel,feel:Feel,vehicle:Handle)=>number}
 type Tyre={
@@ -77,6 +77,7 @@ export function createTyres({at,report,close=()=>true}:World){
     if(close(x,z)||t.patch)return ask()
     // Bridges and decks have no part of their own, so they go by place.
     const key=w.part==='floor'?w.world??w.part:w.part
+    const {shared,turns}=graphicsDetail().tyres
     let row=far.get(key)
     if(!row||row.until<=clock){
       if(asked>=turns)return row?.feel

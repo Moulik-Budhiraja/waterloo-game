@@ -5,6 +5,7 @@ import type {Interiors} from '../../interiors.ts'
 import type {EnvironmentState} from '../environment-state/index.ts'
 import {capacity,type Snowfall} from './index.ts'
 import {extend,maxEdges} from './shader.ts'
+import {graphicsDetail} from '../../graphics-quality.ts'
 
 export function bind(scene:Atmosphere,rooms:Interiors,env:EnvironmentState,service:Snowfall,
   generation:number,fail:(reason:string)=>void){
@@ -69,7 +70,8 @@ export function bind(scene:Atmosphere,rooms:Interiors,env:EnvironmentState,servi
     const auxiliary=scene.fallingEye&&camera!==scene.fallingEye
     const hidden=state.mute||snow&&(!M||camera.position.y>=160||auxiliary)
     if(M&&!hidden)volumes()
-    g.instanceCount=hidden?0:M?state.detail==='full'?capacity:Math.ceil(M):count
+    const drops=M?state.detail==='full'?capacity:Math.ceil(M):count
+    g.instanceCount=hidden?0:Math.ceil(drops*graphicsDetail().snow)
     state.instances=g.instanceCount
     if(g.instanceCount)state.draws++
     const debug=renderer.debug,prior=debug.onShaderError

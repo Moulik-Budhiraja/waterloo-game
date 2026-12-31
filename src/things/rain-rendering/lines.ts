@@ -4,14 +4,14 @@ import {defaultBlocked,type Cover,type LandingProbe} from './cover.ts'
 import type {batch} from './shader.ts'
 import {acceptsProbe,clearColumn,type receivers} from './receivers.ts'
 import {Queue,type Contact} from './contacts.ts'
-import {count,length} from './profile.ts'
+import {count as whole,length} from './profile.ts'
 
 // Extend over Float32 seed quantization at exact frame endpoints.
 const extension=.000005
 const wrap=(v:number,size:number)=>v-size*Math.floor(v/size)
 export function lines(seed:Float32Array,cover:(x:number,z:number)=>Cover,render:ReturnType<typeof batch>,
   profile:()=>{D:number,weight:number,F:number},isolated:()=>boolean,
-  contacts?:{id:string,queue:Queue,land:ReturnType<typeof receivers>,display:(cam:import('three').Camera)=>void}){
+  contacts?:{id:string,queue:Queue,land:ReturnType<typeof receivers>,display:(cam:import('three').Camera)=>void},count=whole){
   const hits:Contact[]=[],end=new Vector3(),eye=new Vector3()
   const points=new Float64Array(count*3),vel=new Float32Array(count*2)
   const dead=new Uint8Array(count),life=new Uint32Array(count)
@@ -96,7 +96,7 @@ export function lines(seed:Float32Array,cover:(x:number,z:number)=>Cover,render:
       const changed=revision!==grid.revision
       cam.updateMatrixWorld()
       frustum.setFromProjectionMatrix(matrix.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
-      const n=isolated()?Math.min(1,Math.ceil(weight)):Math.ceil(weight)
+      const n=isolated()?Math.min(1,Math.ceil(weight)):Math.min(count,Math.ceil(weight))
       let size=0
       for(let i=0;i<n;i++){
         if(dead[i])continue
