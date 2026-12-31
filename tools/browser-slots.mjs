@@ -1,15 +1,18 @@
 // Limit how many browser checks run at once on this machine, across every
 // checkout and task folder. Builds, type checks and unit tests take no slot.
 import {AsyncLocalStorage} from 'node:async_hooks'
-import {mkdirSync} from 'node:fs'
+import {randomUUID} from 'node:crypto'
+import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {homedir} from 'node:os'
 import {join} from 'node:path'
 import {setTimeout as sleep} from 'node:timers/promises'
 
 const holding=new AsyncLocalStorage(),held=[]
 // A check can start another check while its own browser is open. The child
-// finds the slot its parent holds here, read before this process sets its own.
-const parent=process.env.BROWSER_SLOT_HELD
+// finds the name of its parent and the slot its parent holds here, read before
+// this process sets its own.
+const parent=process.env.BROWSER_SLOT_HELD,me=randomUUID()
+const [,owner,shared]=parent?.match(/^([\w-]+):(.+)$/s)??[]
 
 // Every process on the machine must agree on the folder and should agree on
 // the size, so neither follows WORLD_HOME, which differs for each agent.
@@ -24,6 +27,7 @@ function lock(file){
   const db=new DatabaseSync(file,{timeout:0})
   try{
     db.exec('BEGIN IMMEDIATE')
+    writeFileSync(file+'.holder',me)
     return {file,release:()=>db.close()}
   }catch(error){
     db.close()
@@ -34,8 +38,13 @@ function lock(file){
 // Return a held slot, or nothing when every slot is busy.
 function find(){
   try{
-    // Taking the parent's slot succeeds only if the parent has let it go.
-    if(parent)return lock(parent)??{}
+    // Taking the parent's slot succeeds only if the parent has let it go. If a
+    // check that is not the parent has it by now, queue like any other.
+    if(shared){
+      const slot=lock(shared)
+      if(slot)return slot
+      if(readFileSync(shared+'.holder','utf8')===owner)return {}
+    }
     mkdirSync(pool,{recursive:true})
     for(let i=0;i<size;i++){
       const slot=lock(join(pool,i+'.sqlite'))
@@ -69,7 +78,7 @@ async function take(){
   }finally{for(const signal of signals)process.off(signal,cancel)}
 }
 function mark(){
-  if(held.length)process.env.BROWSER_SLOT_HELD=held.at(-1).file
+  if(held.length)process.env.BROWSER_SLOT_HELD=me+':'+held.at(-1).file
   else if(parent)process.env.BROWSER_SLOT_HELD=parent
   else delete process.env.BROWSER_SLOT_HELD
 }

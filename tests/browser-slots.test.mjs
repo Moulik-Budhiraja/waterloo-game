@@ -127,14 +127,24 @@ test('nested captures and child checks reuse the slot their caller holds',limit,
     if(process.env.BROWSER_SLOT_HELD)throw Error('Marker outlived its slot')
     await withViewBuild('.',()=>log('again'))`))
   assert.deepEqual(f.log(),['nested','child','again'])
-  // A child that outlives its parent finds the slot free, so it must take it.
-  const orphan=f.run(`await withViewBuild('.',async()=>{log('orphan');await until('open')})`,
-    {BROWSER_SLOT_HELD:join(f.dir,'slots/0.sqlite')})
+})
+
+test('a child that outlives its parent takes a slot of its own',limit,async t=>{
+  const f=fixture(t)
+  await passed(f.run(`await withViewBuild('.',()=>log(process.env.BROWSER_SLOT_HELD))`))
+  const [marker]=f.log(),stale={BROWSER_SLOT_HELD:marker}
+  assert.ok(marker.endsWith(join('slots','0.sqlite')))
+  // The parent has gone and nobody holds its slot, so the child must take it.
+  const orphan=f.run(`await withViewBuild('.',async()=>{log('orphan');await until('open')})`,stale)
   await f.until(()=>f.log().includes('orphan'),'the orphan')
-  const other=f.run(`await withViewBuild('.',()=>log('other'))`)
-  await f.until(()=>waiting(other),'the waiter behind the orphan')
+  // An unrelated check holds the slot now, so a second child has to queue.
+  const late=f.run(`await withViewBuild('.',()=>log('late'))`,stale)
+  await f.until(()=>waiting(late),'the late child')
+  await sleep(1200)
+  assert.ok(!f.log().includes('late'))
   f.open('open')
-  await passed(orphan,other)
+  await passed(orphan,late)
+  assert.ok(f.log().includes('late'))
 })
 
 test('failed captures release their slot, and local play and staged views take none',limit,async t=>{
