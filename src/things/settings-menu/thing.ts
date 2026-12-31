@@ -7,6 +7,10 @@ import {controlsPage} from './controls.ts'
 import {accepts,type Saved} from './record.ts'
 import {displayOptions,displays,qualityOption,resolutionOption} from './display.ts'
 import {motionOptions} from './gameplay.ts'
+import {detailOptions,limitOption,pictureOptions} from './detail.ts'
+import {hudOptions} from './hud.ts'
+import {cityOptions,playOptions} from './play.ts'
+import {chases} from '../../camera.ts'
 import {screen,type Mount,type Mounted} from './screen.ts'
 import {check} from './qa.ts'
 
@@ -24,19 +28,19 @@ const broken:SettingsMenu={mount:unavailable,mountOptions:unavailable}
 const unsaved=new WeakMap<object,Saved['values']>()
 
 // The text service reads out its preview. Keep the committed size beside it.
-export function subtitleSize(text:TextService):Source{
-  let committed=text.read().subtitle,own=false
+export function textSize(text:TextService,part:'text'|'subtitle'):Source{
+  let committed=text.read()[part],own=false
   function run<T>(fn:()=>T){own=true;try{return fn()}finally{own=false}}
-  function settle<T>(fn:()=>T){const result=run(fn);committed=text.read().subtitle;return result}
+  function settle<T>(fn:()=>T){const result=run(fn);committed=text.read()[part];return result}
   return {
     record:'localized-text-system',
     read:()=>committed,
-    commit:value=>settle(()=>text.configure({subtitle:Number(value)})),
+    commit:value=>settle(()=>text.configure({[part]:Number(value)})),
     preview(value):Preview|undefined{
-      const lease=run(()=>text.preview({subtitle:Number(value)}))
+      const lease=run(()=>text.preview({[part]:Number(value)}))
       return lease&&{confirm:()=>settle(lease.confirm),cancel:()=>run(lease.cancel)}
     },
-    subscribe:fn=>text.subscribe(next=>{if(!own){committed=next.subtitle;fn()}})
+    subscribe:fn=>text.subscribe(next=>{if(!own){committed=next[part];fn()}})
   }
 }
 
@@ -49,16 +53,22 @@ export function setup(ctx:Context){
     const options=registry(ui)
     const saves=ctx.get<SaveState>('save-state'),display=()=>displays.get(ctx.city)
     const shown=displayOptions(fn=>undo.push(fn)),moving=motionOptions(display,fn=>undo.push(fn))
+    const later=(fn:()=>void)=>{undo.push(fn)},chase=chases.get(ctx.camera),{controls,sound}=ctx
+    const any=(kind:string)=>matchMedia(`(any-pointer:${kind})`).matches
+    const player=chase&&{chase,controls,sound,mouse:any('fine'),touch:any('coarse')||navigator.maxTouchPoints>0}
     undo.push(options.load(values,()=>{
       ctx.checkpoint()
       if(!saves.snapshot(ctx.id).record)unsaved.set(ctx.city,values)
     }))
-    const rows=options.register('settings-menu',[...shown.options,...moving.options,{
+    const rows=options.register('settings-menu',[...shown.options,...moving.options,...hudOptions(text,display,later),...pictureOptions(text,later),...player?playOptions(text,player,later):[],{
       id:'settings-menu.controls',section:'controls',order:10,type:'page',label:ref('settings-menu.controls.title'),
       page:mount=>controlsPage(text,mount)
     },{
       id:'settings-menu.subtitle-size',section:'accessibility',order:30,type:'range',label:ref('subtitles-and-captions.menu.size'),
-      min:1,max:2,step:.25,default:1,format:value=>text.format('percent',value),source:subtitleSize(text)
+      min:1,max:2,step:.25,default:1,format:value=>text.format('percent',value),source:textSize(text,'subtitle')
+    },{
+      id:'settings-menu.text-size',section:'accessibility',order:25,type:'range',label:ref('settings-menu.text-size.title'),
+      min:1,max:2,step:.25,default:1,format:value=>text.format('percent',value),source:textSize(text,'text')
     },{
       id:'settings-menu.language',section:'language',order:10,type:'choice',label:ref('settings-menu.section.language'),default:'en-CA',
       choices:[{value:'en-CA',label:literal('English','en-CA')},{value:'fr-CA',label:literal('Français','fr-CA')}],
@@ -75,8 +85,13 @@ export function setup(ctx:Context){
       const host=display()
       if(!host)return
       host.setDirect(options.value('settings-menu.travel')==='direct')
-      const row=options.register('settings-menu',[qualityOption(host,options.value),resolutionOption(text,host,options.value)])
-      drawn=()=>{row.remove();host.setQuality('full');host.setScale(1)}
+      const row=options.register('settings-menu',[qualityOption(host,options.value),resolutionOption(text,host,options.value),
+        limitOption(host),...detailOptions(text,host),...cityOptions(host)])
+      drawn=()=>{
+        row.remove()
+        host.setQuality('full');host.setScale(1);host.resetDetails()
+        host.setLimit(0);host.setTraffic(1);host.setAway(false)
+      }
     }
     picture()
     undo.push(()=>drawn?.(),displays.watch(ctx.city,picture))

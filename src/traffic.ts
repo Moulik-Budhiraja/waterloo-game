@@ -160,6 +160,8 @@ export class Traffic{
   transfers=0
   junctions:Crossings
   demand=1
+  // The player's own share of the usual traffic.
+  share=1
   campusDemand=1
   clock(localHour?:number,dayOfWeek=3){
     this.demand=localHour===undefined?1:trafficDemand(localHour,dayOfWeek)
@@ -421,7 +423,7 @@ export class Traffic{
       // Meter only arrivals at the perimeter. Drivers already in view
       // finish their routes even if the clock jumps several hours.
       if(this.covered&&!this.covered.has(this.area(...lane.line.p[0])))continue
-      lane.entering-=dt*(lane.campus?this.campusDemand:this.demand)
+      lane.entering-=dt*this.share*(lane.campus?this.campusDemand:this.demand)
       if(lane.entering>0)continue
       const start=lane.line.p[0]
       if(Math.hypot(p.x-start[0],p.z-start[1])<93||!this.clear(lane,0,16))continue

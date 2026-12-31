@@ -1,3 +1,4 @@
+import {graphicsDetail} from './graphics-quality.ts'
 import {larchPaving} from './larch-entrance.ts'
 import {oldPostApron} from './old-post-apron.ts'
 import {alApron} from './arts-plan.ts'
@@ -80,10 +81,14 @@ export async function meadow(phys:Physics,gfx:Graphics,mobile:boolean){
   const size=Math.ceil((radius+5)/step),mesh=new T.InstancedMesh(geometry,mat,(size*2+1)**2)
   mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.count=0
   const ground=phys.plan.terrain
-  const fill=grassPatch(mesh,size,step,(x,z)=>lawnAt(phys,x,z)?ground.finished(x,z):undefined)
+  const fill=grassPatch(mesh,size,step,(x,z)=>grows(x,z)&&lawnAt(phys,x,z)?ground.finished(x,z):undefined)
+  // A sparse lawn keeps every second clump of the full one, in the same place.
+  let share=graphicsDetail().grass
+  const grows=(x:number,z:number)=>share==='full'||share==='sparse'&&!((Math.floor(x/step)+Math.floor(z/step))&1)
   let revision:number|undefined,original:boolean|undefined
   function update(x:number,z:number,force=false,stream=false){
-    const surface=ground.surfaces
+    const surface=ground.surfaces,{grass}=graphicsDetail()
+    if(grass!==share){share=grass;force=true}
     fill(x,z,force||surface?.revision!==revision||surface?.original!==original,stream)
     revision=surface?.revision;original=surface?.original
   }

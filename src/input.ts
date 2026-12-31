@@ -51,6 +51,8 @@ export class Controls {
   stickX=0;stickY=0
   // A second run source beside Shift and the stick rim. The comfort settings may turn it into a toggle.
   sprint=false;sprintToggle=false
+  // Whether play may take the mouse, and what its wheel does: 1, -1 or nothing.
+  grab=true;wheel=1
   private sprintPointer=-1
   // Recovery still offers discrete actions; full suspension hides even Jump.
   suspended=false
@@ -119,6 +121,7 @@ export class Controls {
       this.relative(e.movementX,e.movementY)
     })
     const lock=()=>{
+      if(!this.grab){cursor(false);return}
       if(!active()||document.pointerLockElement||pending?.valid)return
       if(pending||!a.requestPointerLock){cursor(false);return}
       const attempt=pending={valid:true,timer:0}
@@ -315,6 +318,7 @@ export class Controls {
         return
       }
 
+      if(this.sprintToggle&&/^Shift(Left|Right)$/.test(e.code)&&this.permits('run'))this.sprint=!this.sprint
       this.keys.add(e.code)
       this.lastInput=performance.now()
     })
@@ -335,7 +339,7 @@ export class Controls {
       if(paused()||e.pointerId!==pointer)return
       const f=e.pointerType==='touch'?1.42:1
       drag+=Math.hypot(e.clientX-lastX,e.clientY-lastY)
-      if(active())cam.rotate((e.clientX-lastX)*f,(e.clientY-lastY)*f)
+      if(active())cam.rotate((e.clientX-lastX)*f,(e.clientY-lastY)*f,cam.options.touch)
       lastX=e.clientX;lastY=e.clientY
     }
     a.onlostpointercapture=a.onpointercancel=e=>{if(e.pointerId===pointer)pointer=-1}
@@ -352,9 +356,10 @@ export class Controls {
     a.addEventListener('wheel',e=>{
       if(e.defaultPrevented||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey||e.deltaX||!e.deltaY||!Number.isFinite(e.deltaY)||e.deltaMode>2)return
       e.preventDefault()
-      if(free||!active())return
-      if(cam.follow)cam.preference(e.deltaY*[1,16,innerHeight][e.deltaMode],true)
-      else cam.zoom(e.deltaY)
+      if(free||!active()||!this.wheel)return
+      const by=e.deltaY*this.wheel
+      if(cam.follow)cam.preference(by*[1,16,innerHeight][e.deltaMode],true)
+      else cam.zoom(by)
     },{passive:false})
     const tilt=(e:PointerEvent)=>{
       const r=s.getBoundingClientRect(),v=this.tilt(e.clientX-r.x-r.width/2,e.clientY-r.y-r.height/2,r.width)
@@ -480,7 +485,7 @@ export class Controls {
     // An anchored action can listen for cancellation while walking is disabled.
     this.padDeflection=touch||this.suspended?0:Math.max(Math.abs(sx),Math.abs(sy))
     this.input.source=x||y?'keyboard':touch?'touch':'pad'
-    this.input.explicit=!!down('ShiftLeft','ShiftRight')||this.sprint
+    this.input.explicit=!this.sprintToggle&&!!down('ShiftLeft','ShiftRight')||this.sprint
     this.input.runAllowed=!this.suspended&&this.permits('run')
     if(this.activity?.read().support?.role==='rider'&&!this.suspended&&this.permits('move')){
       this.input.bicycle={pedal:Math.max(down('KeyW'),sy),brake:Math.max(down('KeyS'),-sy),

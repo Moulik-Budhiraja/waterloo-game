@@ -162,8 +162,8 @@ import {settingsQA} from './things/settings-menu/qa.ts'
 import {displays,fitting} from './things/settings-menu/display.ts'
 import {onMotion,reduced} from './motion.ts'
 import {Lens} from './lens.ts'
-import {drawTimer,FrameBudget,renderSettings} from './frame-budget.ts'
-import {graphicsDetail,isQuality,quality,setQuality} from './graphics-quality.ts'
+import {drawTimer,FrameBudget,Pace,renderSettings} from './frame-budget.ts'
+import {graphicsDetail,isQuality,quality,resetDetails,setDetail,setQuality,type DetailKey} from './graphics-quality.ts'
 import {hosts as exposureHosts} from './things/exposure-and-tonemapping/binding.ts'
 import {LiftPanel} from './lift.ts'
 import {Controls} from './input.ts'
@@ -739,11 +739,21 @@ async function start(){
     lift.sync(w?.label,adjacent,w&&[w.key,w.owner,w.generation,w.revision,w.activity].join(':'),'E',w?.text)
   }
   let resolution=1,direct=false
+  // Whether losing the keyboard opens the map.
+  const pace=new Pace()
+  let away=false
+  // The usual time between frames, in milliseconds.
+  let avg=16.7
   const baseRatio=()=>Math.min(Math.sqrt((mobile?1400000:3350000)/(innerWidth*innerHeight)),devicePixelRatio,mobile?1.6:1.5)
   const scaleLimit=()=>renderer.capabilities.maxTextureSize/(Math.max(innerWidth,innerHeight)*baseRatio())
   function sizeTargets(){
     const chosen=fitting(resolution,scaleLimit())
-    const {output,scale,samples,shadow}=renderSettings(budget.level,innerWidth,innerHeight,devicePixelRatio,mobile)
+    const own=graphicsDetail()
+    const view=renderSettings(budget.level,innerWidth,innerHeight,devicePixelRatio,mobile)
+    const {samples=view.samples,shadow=view.shadow}=own
+    // A chosen share is of the full picture, whatever the ladder says.
+    const {output,scale}=own.scale===undefined?view:
+      {output:renderSettings(0,innerWidth,innerHeight,devicePixelRatio,mobile).output,scale:own.scale}
     const ratio=output*chosen
     if(canvas.width!==Math.floor(innerWidth*ratio)||canvas.height!==Math.floor(innerHeight*ratio)||renderer.getPixelRatio()!==ratio)
       renderer.setDrawingBufferSize(innerWidth,innerHeight,ratio)
@@ -758,9 +768,11 @@ async function start(){
   }
   function settle(){
     // All percentage choices request a fixed scene, including 100%.
-    const {level,light,every}=graphicsDetail()
-    budget.floor=level;budget.every=every
-    crowd.mobile=rooms.mobile=mobile||light
+    const {level,people,rooms:indoors,shadowEvery,fresh}=graphicsDetail()
+    budget.floor=level;budget.every=shadowEvery;budget.fresh=!!fresh
+    crowd.reach=people
+    crowd.mobile=people?people.most<30:mobile
+    rooms.mobile=indoors?indoors==='near':mobile
     motors.invalidateReflection()
     budget.level=adaptive?new FrameBudget(innerWidth,innerHeight,devicePixelRatio,mobile,level).level:level
     resize()
@@ -841,6 +853,15 @@ async function start(){
   lightingScenes.set(city,atmosphere)
   exposureHosts.set(city,{lens,renderer,scene,atmosphere,instant:()=>waterloo.projection?.()??NaN,
     flight:()=>document.body.classList.contains('flying')})
+  // The paused view in Settings shows a new choice at once. Play brings its own
+  // at the next step.
+  function repose(){
+    if(!paused)return
+    grass.update(p.x,p.z)
+    woods.update(p.x,p.z,camera)
+    if(atmosphere.drops.visible){advanceWind(gfx,p.elapsed);atmosphere.view(renderer,camera)}
+  }
+  addEventListener('blur',()=>{if(away&&!paused&&document.body.classList.contains('ready'))toggle()})
   displays.set(city,{canvas:renderer.domElement,coarse:mobile,scaleLimit,render,
     setScale(scale,adjust=false){
       if(scale===resolution&&adjust===adaptive)return
@@ -851,11 +872,19 @@ async function start(){
     setQuality(value){
       if(value===quality())return
       setQuality(value)
-      settle()
-      // The paused view in Settings shows the new share of rain or snow at once.
-      // Play brings its own at the next step.
-      if(paused&&atmosphere.drops.visible){advanceWind(gfx,p.elapsed);atmosphere.view(renderer,camera)}
+      settle();repose()
     },
+    setDetail(key,value){
+      const before=graphicsDetail()
+      setDetail(key,value)
+      if(graphicsDetail()===before)return
+      settle();repose()
+    },
+    resetDetails(){resetDetails();settle();repose()},
+    setLimit(rate){pace.limit=rate;budget.reset()},
+    setTraffic(share){traffic.share=share},
+    setAway(on){away=on},
+    rate:()=>1000/avg,
     setDirect(on){direct=on}})
   links.set(city,{weather:waterloo,homes,transit,qa,scenario:scenario!==null,duty:run?()=>run.s.seconds:undefined,
     refresh(){
@@ -1310,7 +1339,7 @@ async function start(){
     motors.reflect(renderer,scene,gfx.air,draw=>{
       prepareReflection(city,scene,lens)
       masks.capture(eye,draw,!(travelling&&deferredStreet))
-    },graphicsDetail().light?undefined:reflections,gfx.finishes)
+    },graphicsDetail().mirrored?reflections:undefined,gfx.finishes)
     deferredStreet=false
   }
   function prepareUniforms(){
@@ -1629,7 +1658,7 @@ async function start(){
     host.rollback()
     throw error
   }
-  let last=performance.now(),avg=16.7
+  let last=performance.now()
   if(qa)Object.assign(window,{walk:{
     get quality(){return budget.level},
     checkoutCase,
@@ -1731,6 +1760,7 @@ async function start(){
     get mixQA(){return mixQA.get(sound)},
     get settingsQA(){return settingsQA(city)},
     set graphics(value:string){if(isQuality(value))displays.get(city)?.setQuality(value)},
+    detail:(key:DetailKey,value:string)=>displays.get(city)?.setDetail(key,value),
     audioQA:audioQA(sound,p,()=>rooms.active,()=>chase.yaw,go,update,render,v=>audioFixture=v,async()=>{sound.enable(false);host.stop();await host.start()}),
     get cityServices(){return cityServicesQA.get(city)},
     get groupQA(){return groupQA.get(crowd)},
@@ -1744,6 +1774,7 @@ async function start(){
   const timer=drawTimer(renderer.getContext())
   const previousEye=new T.Vector3(),previousLook=new T.Quaternion()
   function frame(now:number){
+    if(!pace.ready(now)){requestAnimationFrame(frame);return}
     const delta=now-last;last=now
     if(!document.hidden)waterloo.tick()
     if(!paused&&!travelling&&!lift.visible&&!freeze&&!document.hidden){
@@ -1751,8 +1782,8 @@ async function start(){
       const turn=1-Math.abs(camera.quaternion.dot(previousLook))
       const moving=camera.position.distanceToSquared(previousEye)>.0001||turn>1e-6
       previousEye.copy(camera.position);previousLook.copy(camera.quaternion)
-      if(adaptive&&budget.sample(delta,moving,timer?.ms,turn>1e-5))sizeTargets()
-      update(clamp(delta*.001,.001,.084))
+      if(adaptive&&budget.sample(pace.cost(delta),moving,timer?.ms,turn>1e-5))sizeTargets()
+      update(clamp(delta*.001,.001,graphicsDetail().longest))
       const shadow=sun.shadow,auto=shadow.autoUpdate
       const endTiming=adaptive?timer?.begin(now,budget.level>=2||budget.level===1&&!moving):undefined
       if(!budget.refreshShadow(now,!!shadow.map))shadow.autoUpdate=false

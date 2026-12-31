@@ -87,14 +87,36 @@ Restore defaults affects only the section on screen. It cancels a live preview, 
 | --- | --- | --- | --- | --- |
 | Display | Full screen | toggle | off | not saved, see below |
 | Display | Control hints | choice: Until I move, Always, Never | Until I move | settings-menu |
+| Display | Show frame rate | toggle | off | settings-menu |
+| Display | On-screen display opacity | range 30 to 100% step 10 | 100% | settings-menu |
+| Display | Place name, Small map, Readouts, Aiming dot | toggle each | on | settings-menu |
 | Graphics | Graphics quality | choice: Full detail, Balanced, Performance | Full detail | settings-menu |
 | Graphics | Render resolution | choice: 100%, 125%, 150% | 100% | settings-menu |
+| Graphics | Frame rate limit | choice: No limit, 60, 30, 20 | No limit | settings-menu |
+| Graphics | Scene detail, Edge smoothing, Shadow detail, Shadow updates, Reflections on vehicles, Sunbeams, Reflected sunlight, Raindrops, Snowflakes, People nearby, Rooms seen through glass | choice: Auto and 2 to 5 levels | Auto | settings-menu |
+| Graphics | Contact shadows, Sun glare, Grass, Tree detail, When the game runs slowly | choice | as Full detail | settings-menu |
+| Graphics | Brightness, Contrast, Colour | range, step 10% | 100% | settings-menu |
+| Graphics | Colour vision filter | choice: None, Protanopia, Deuteranopia, Tritanopia, Greyscale | None | settings-menu |
 | Audio | Master and seven buses | eight ranges 0 to 100% step 1, each with Mute | 100%, not muted | audio-mix-and-priorities |
+| Audio | Play sound in the background | toggle | off | settings-menu |
 | Controls | Controls for this device | page | none | nothing to save |
+| Controls | Mouse, touch and arrow key look speed | range 25 to 300% step 25 | 100% | settings-menu |
+| Controls | Invert up and down, Invert left and right | toggle each | off | settings-menu |
+| Controls | Smooth camera turns, Lock the mouse while playing | toggle each | on | settings-menu |
+| Controls | Run | choice: Hold, Press to start and stop | Hold | settings-menu |
+| Controls | Wheel zoom | choice: On, Reversed, Off | On | settings-menu |
 | Gameplay | Travel | choice: Fly there, Arrive at once | Fly there | settings-menu |
+| Gameplay | Field of view | range 45 to 75° step 5 | 55° | settings-menu |
+| Gameplay | Widen the view when running | toggle | on | settings-menu |
+| Gameplay | Camera distance | choice: Close, Normal, Far | Normal | settings-menu |
+| Gameplay | Camera shoulder | choice: Right, Left | Right | settings-menu |
+| Gameplay | Cars on the road | choice: None, Light, Normal, Busy | Normal | settings-menu |
+| Gameplay | Pause when I switch windows | toggle | off | settings-menu |
 | Accessibility | Subtitles | toggle | on | subtitles-and-captions |
 | Accessibility | Sound captions | toggle | on | subtitles-and-captions |
 | Accessibility | Subtitle size | range 100 to 200% step 25 | 100% | localized-text-system |
+| Accessibility | Text size | range 100 to 200% step 25 | 100% | localized-text-system |
+| Accessibility | Solid backgrounds | toggle | off | settings-menu |
 | Accessibility | Recent captions | page | none | nothing to save |
 | Accessibility | Reduce motion | choice: Same as device, On, Off | Same as device | settings-menu |
 | Language | Language | choice: English, Français | English | localized-text-system |
@@ -107,6 +129,10 @@ Restore defaults affects only the section on screen. It cancels a live preview, 
 
 **Graphics quality** was added on 31 December 2026, after the full scene proved too heavy for a fanless laptop. Full detail is the default and is the reference picture. Balanced and Performance set the best step that the frame budget may use, so they combine with every render resolution. [graphics-quality.ts](../../src/graphics-quality.ts) lists what each one gives up. A note under the row says what changes, and the frozen world window shows it.
 
+**The single rows** below it were added the same day at the owner's request. A row on Auto follows Graphics quality, and any other choice replaces only its own part, whichever quality is chosen. `details` in graphics-quality.ts holds the table, and [detail.ts](../../src/things/settings-menu/detail.ts) the rows. At its default every row leaves the game exactly as it was without the row. Rows that the paused picture cannot show do not ask for it. Scene detail draws the world alone at a share of the full picture, so text and menus stay sharp. When the game runs slowly chooses between keeping real time, which costs up to five physics steps in one frame, and at most two steps with a slower world. The frame rate limit counts turns from the last one due, so an uneven screen still averages the chosen rate, and Adaptive does not read a chosen limit as a slow machine.
+
+Brightness, contrast, colour and the colour vision filter are one CSS filter on the scene and on its copy in Settings. With every one at its default there is no filter at all.
+
 There is deliberately no render resolution below 100%. The [direction](../direction.md) asks that reduced detail cannot be told from full detail, and a smaller buffer on a sharp screen is visible. Automatic distance and device scaling stays with level-of-detail and performance-budget. The note under the two higher choices reads "Sharper edges. Uses more power and may run slower."
 
 **Audio** renders `Mix.settings()` as it stands: master, then the seven buses in the mix's own order, with its names, percent text, mute names, preview, commit, toggle and reset. Keep its curve (percent / 100)². At 0, 25, 50 and 100% the amplitudes are 0, 0.0625, 0.25 and 1. The world stays silent while the map is open. The Mute switch belongs to its range row, through the `mute` field under Interfaces, so Restore defaults and Undo cover both parts.
@@ -115,7 +141,7 @@ After a committed level or an unmute, play one test tone if the speaker button i
 
 Play the tone in its own small audio context, created on the first tone and closed on leaving Settings. The game suspends its own context while the map is open, and its clock was seen to stand still there. Resuming it for a tone would silently advance speech and music that are waiting for play to continue. With the speaker off, create no context and show "Turn on game sound to hear a test" under the Audio heading. This keeps the mix spec's rule that changing a value never starts game audio.
 
-**Controls for this device** opens a page with the current bindings. With a keyboard list W A S D to move, the mouse or the arrow keys to look, the wheel to move the camera nearer or farther, Shift to run, Space to jump, click to punch or use the held item, E to interact, T to throw or put down what is carried, P for the phone and M or Escape for the map. Those are the bindings in `src/input.ts`, `src/connections.ts` and the framework. Keys that work only beside a bicycle or at the depot desk keep their own prompts. On a coarse pointer list the stick, dragging to look, the jump button and the action button. Reuse the `shell.help.*` and `shell.keys.*` messages in `kbd` elements. `ui.bind` only installs a provider and nothing public reads one back, so `gamepad-support` changes this page by registering its own page row, not through a glyph lookup. It is a reference and it changes nothing. Sensitivity, inversion and remapping arrive from `control-and-comfort-options`.
+**Controls for this device** opens a page with the current bindings. With a keyboard list W A S D to move, the mouse or the arrow keys to look, the wheel to move the camera nearer or farther, Shift to run, Space to jump, click to punch or use the held item, E to interact, T to throw or put down what is carried, P for the phone and M or Escape for the map. Those are the bindings in `src/input.ts`, `src/connections.ts` and the framework. Keys that work only beside a bicycle or at the depot desk keep their own prompts. On a coarse pointer list the stick, dragging to look, the jump button and the action button. Reuse the `shell.help.*` and `shell.keys.*` messages in `kbd` elements. `ui.bind` only installs a provider and nothing public reads one back, so `gamepad-support` changes this page by registering its own page row, not through a glyph lookup. It is a reference and it changes nothing. Look speeds and inversion are rows beside it. Remapping arrives from `control-and-comfort-options`.
 
 **Travel** set to Arrive at once uses the direct arrival that reduced motion already uses in `main.ts`. From Arts Quad to University Shops Plaza today, the flight took 18.4 s and the direct arrival 6.1 s, most of it loading, and both ended at the same place and view. It does not change destinations, cost, time of day or landing checks. A trip that has started keeps the mode it began with.
 
@@ -304,10 +330,10 @@ The wide view W is an independent recording camera. From the player camera's eye
 
 ## Out of scope
 
-- Mouse and stick sensitivity, inversion, remapping, field of view, head bob, camera shake and hold or toggle choices belong to `control-and-comfort-options`.
-- Interface scale, general text size and HUD opacity belong to `text-size-and-ui-scale`. Colour filters, narration, assists, extra audio processing, flash limits and content filters belong to their named items.
+- Stick sensitivity, key remapping, head bob and camera shake belong to `control-and-comfort-options`. Look speeds, inversion, field of view and the run choice are supplied here.
+- Interface scale belongs to `text-size-and-ui-scale`. Narration, assists, extra audio processing, flash limits and content filters belong to their named items.
 - The pause screen's tabs, the title screen and the help pages belong to their own items. This item gives them a mount.
-- Render resolution below 100% is not offered, and the game never lowers Graphics quality by itself. Shadow size, antialiasing samples and view distance remain with their present owners.
+- Render resolution below 100% is not offered, and the game never lowers Graphics quality by itself. View distance remains with its present owner.
 - Weather and time stay on the Time & weather page with their own record. They change the world and are not a preference.
 - Sharing settings between devices, profiles, import and export are not included.
 - No new model, recorded sound or exported asset is needed. The test tone is generated.

@@ -118,7 +118,8 @@ export function pipeline(host:Host,source:()=>Source,stage:SurfaceStage,bindings
     if(!o||!view.sun.every(Number.isFinite)||!Math.hypot(...view.sun))return
     const {width,height}=view.depth.image
     if(!width||!height)return
-    const active=o.scale.some(v=>v>0)
+    const allowed=graphicsDetail(),scale:readonly number[]=allowed.glare||fixture?o.scale:[0,0,0]
+    const active=scale.some(v=>v>0)
     const test=fixture?.column
     const surface=fixture?.surface,blend=fixture?.blend
     // A full cloud blanket makes weather() exactly zero. Both light
@@ -126,7 +127,6 @@ export function pipeline(host:Host,source:()=>Source,stage:SurfaceStage,bindings
     // Keep the diagnostic and authored surface reads even when dark.
     const blocked=!inspect&&!bindings.size&&!test&&!surface&&!fixture?.fail&&
       uniforms.cloudiness?.value===1&&uniforms.replaceClouds?.value===0
-    const allowed=graphicsDetail()
     const shafts=!blocked&&!blend&&!surface&&(!!test||(allowed.shafts&&!fixture?.plane&&o.a>0&&o.b<120&&uniforms.airM?.value>0))
     const reflect=!!surface||allowed.bounce&&!blocked&&!blend&&(!test&&!fixture?.plane&&o.a>0)
     if(!active&&!inspect&&!shafts&&!reflect&&!blend)return
@@ -159,7 +159,7 @@ export function pipeline(host:Host,source:()=>Source,stage:SurfaceStage,bindings
       u.colour.value=fixture?.plane?.texture??scene
       u.depth.value=fixture?.plane?.depthTexture??depth
       u.state.value=view.gpu.texture
-      u.power.value.fromArray(o!.scale)
+      u.power.value.fromArray(scale)
       if(surface)u.power.value.setScalar(0)
       u.weight.value=weight
       const frame=frames?.take(scene)

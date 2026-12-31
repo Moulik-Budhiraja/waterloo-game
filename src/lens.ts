@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {graphicsDetail} from './graphics-quality.ts'
 import type {Presentation,NearLens} from './things/exposure-and-tonemapping/index.ts'
 
 // Depth-based contact shadows fill in fine details below the sun shadow
@@ -206,7 +207,7 @@ export class Lens {
     this.pass.material=this.grade
     const prior=u.occlusion.value
     try{
-      if(this.localContacts)u.occlusion.value=0
+      if(this.localContacts||!graphicsDetail().contacts)u.occlusion.value=0
       renderer.render(this.pass,this.camera)
     }finally{u.occlusion.value=prior}
   }
@@ -216,7 +217,7 @@ export class Lens {
     u.extent.value.set(f*cam.aspect,f)
     renderer.setRenderTarget(this.screen)
     renderer.render(scene,cam)
-    if(!this.localContacts){
+    if(!this.localContacts&&graphicsDetail().contacts){
       renderer.setRenderTarget(this.occlusion)
       this.pass.material=this.obscurance
       renderer.render(this.pass,this.camera)
