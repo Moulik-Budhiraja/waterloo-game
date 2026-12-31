@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Film,approach} from '../src/things/surface-weather-layer/film.ts'
+import {Path} from '../src/things/surface-weather-layer/motion.ts'
 import {Winter,equilibrium,settle} from '../src/things/surface-weather-layer/winter.ts'
 
 const bare={depth:0,freeze:false,thaw:false,measured:false}
@@ -83,4 +84,60 @@ test('a long sweep over distinct surface normals cannot change a revisited depos
   }
   compare(film,winter,.31,.59,417)
   compare(film,winter,1,.5,600)
+})
+
+test('a vehicle keeps its deposit across shelter, slope changes, moving clocks and a different drying time',()=>{
+  const {film,winter}=storm(3600)
+  const path=new Path(),up={A:.81,B:.7,up:1},under={A:0,B:0,up:1},tilt={A:.25,B:0,up:.2}
+  const deposit={wetness:.91,snowDepthM:.083,ice:.3}
+  path.commit(1646.5,deposit,up)
+  function check(next,T=360){
+    const {instant,A,B,deposit}=path.at(film.instant)
+    const expected={...deposit}
+    for(const [i,r] of film.rows.entries()){
+      const until=film.rows[i+1]?.from??film.instant
+      if(until<=instant)continue
+      expected.wetness=approach(expected.wetness,r.supply*A,(until-Math.max(instant,r.from))/1000,T)
+    }
+    for(const [i,r] of winter.rows.entries()){
+      const until=winter.rows[i+1]?.from??winter.instant
+      if(until<=instant)continue
+      settle(expected,r,A,B,(until-Math.max(instant,r.from))/1000)
+    }
+    if(next===tilt)expected.snowDepthM=0
+    const size=path.rows.length
+    const actual=path.read(film,winter,T,next)
+    assert.deepEqual(actual,expected)
+    actual.snowDepthM=999
+    assert.deepEqual(path.read(film,winter,T,next),expected)
+    assert.equal(path.rows.length,size)
+    return expected
+  }
+  check(tilt)
+  check(up)
+  check(up,129)
+  check(up,600)
+  for(const t of [3600177,3600982,3600315]){
+    film.set(t,film.rows.at(-1).supply)
+    winter.set(t,winter.rows.at(-1))
+    check(up)
+  }
+  // Rewind, close the open exposure under a roof, and grow a new
+  // suffix with the same row counts and different weather.
+  film.set(3400000,.51)
+  winter.set(3400000,{...bare,freeze:true})
+  path.commit(film.instant,check(under),under)
+  for(let i=1;i<=200;i++){
+    film.set(3400000+1000*i,i%2)
+    winter.set(3400000+1000*i,{...bare,depth:i/2000,thaw:i%3===0})
+    if(i%10===0)check(i%40===0?tilt:up)
+  }
+  check(up)
+  film.set(3599000,.92)
+  winter.set(3599000,{...bare,measured:true,depth:.16})
+  check(up)
+  film.set(3168000,.84)
+  winter.set(3168000,{...bare,thaw:true})
+  check(up)
+  assert.equal(path.rows.length,2)
 })
