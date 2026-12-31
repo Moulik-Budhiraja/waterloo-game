@@ -98,3 +98,17 @@ test('A person in the road can cross and the queue resumes',()=>{
   }
 })
 
+
+test('no new car arrives with traffic off, even one already due',()=>{
+  const traffic=new Traffic(phys),p=new Walker(),rail={closed:()=>false}
+  p.x=70;p.z=60
+  const run=share=>{
+    traffic.share=share
+    traffic.cars.length=0;traffic.cells.cells.clear()
+    for(const l of traffic.lanes)l.entering=-1
+    traffic.advance(1/36,1,p,rail)
+    return traffic.cars.length
+  }
+  assert.equal(run(0),0)
+  assert(run(.4)>0)
+})

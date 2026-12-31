@@ -424,7 +424,8 @@ export class Traffic{
       // finish their routes even if the clock jumps several hours.
       if(this.covered&&!this.covered.has(this.area(...lane.line.p[0])))continue
       lane.entering-=dt*this.share*(lane.campus?this.campusDemand:this.demand)
-      if(lane.entering>0)continue
+      // An arrival already due may still be waiting for room.
+      if(lane.entering>0||!this.share)continue
       const start=lane.line.p[0]
       if(Math.hypot(p.x-start[0],p.z-start[1])<93||!this.clear(lane,0,16))continue
       this.spawn(lane,0)

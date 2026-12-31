@@ -56,7 +56,7 @@ export const details={
   scene:{'50':{scale:.5},'67':{scale:.67},'75':{scale:.75},'85':{scale:.85},'100':{scale:1}},
   edges:{light:{samples:0},two:{samples:2},four:{samples:4}},
   shadows:{low:{shadow:1024},medium:{shadow:1536},high:{shadow:2048},highest:{shadow:3072}},
-  'shadow-rate':{every:{shadowEvery:1,fresh:true},second:{shadowEvery:2},fourth:{shadowEvery:4}},
+  'shadow-rate':{every:{shadowEvery:1,fresh:true},second:{shadowEvery:2,fresh:true},fourth:{shadowEvery:4,fresh:true}},
   contacts:flag('contacts'),
   reflections:{street:{mirrored:false},people:{mirrored:true}},
   sunbeams:flag('shafts'),

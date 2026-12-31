@@ -82,6 +82,14 @@ test('shadows can be refreshed every frame even where the ladder would reuse the
   budget.refreshShadow(100,true)
   assert.equal(budget.refreshShadow(116,true),false)
   budget.fresh=true;assert.equal(budget.refreshShadow(117,true),true)
+  // A chosen interval is counted in frames on a fast screen too.
+  for(const [choice,every] of [['every',1],['second',2],['fourth',4]]){
+    const own=details['shadow-rate'][choice],at=[]
+    budget.fresh=own.fresh;budget.every=own.shadowEvery;budget.reset()
+    for(let i=0;i<24;i++){budget.frame=i;if(budget.refreshShadow(1000+i*1000/144,true))at.push(i)}
+    const gaps=at.slice(1).map((f,i)=>f-at[i]).slice(1)
+    assert(gaps.length&&gaps.every(g=>g===every),choice+' '+at)
+  }
   budget.fresh=false;budget.level=0;budget.every=4;budget.reset()
   assert.deepEqual([3,4,5,6,7].map((f,i)=>{budget.frame=f;return budget.refreshShadow(300+i*16,true)}),[true,false,false,false,true])
 })
