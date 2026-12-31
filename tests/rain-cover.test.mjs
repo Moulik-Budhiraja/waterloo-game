@@ -560,6 +560,27 @@ test('short drops crossing many thin height bands keep interior and extended-tip
   assert.equal(grid.landing(a,point(b.x,b.y-tip.amount,b.z),tip).face.a.y,0)
 })
 
+test('falling and vertical rays find the last bit of a word and a short final group',()=>{
+  for(const count of [5,31,32,33,63,64,65,70]){
+    const grid=new Cover(0,0),points=[]
+    for(let i=0;i<count;i++){
+      // The ledge lies strictly between the tip bands. Other faces
+      // cover the top and bottom bands away from the test column.
+      const last=i===count-1,x=last?0:.75,y=last?.5:i%2
+      points.push(x,y,0, x+.25,y,0, x,y,.25)
+    }
+    grid.mesh(new Mesh(new BufferGeometry().setAttribute('position',new Float32BufferAttribute(points,3))))
+    const a=point(.0625,.625,.0625),b=point(.0625,.375,.0625),probe={amount:.000005}
+    assert.equal(grid.top(a.x,a.z),.5)
+    assert.equal(grid.top(.5,.5),-Infinity)
+    assert.equal(grid.blocked(a,b,0,0,undefined,probe),true)
+    assert.equal(grid.first(a,b).t,.5)
+    assert.equal(grid.landing(a,point(b.x,b.y-probe.amount,b.z),probe).face.a.y,.5)
+    assert.equal(grid.first(point(.0625,2,.0625),point(.0625,-1,.0625)).t,.5)
+    assert.equal(grid.first(point(.5,2,.5),point(.5,-1,.5)),null)
+  }
+})
+
 test('a changed room ceiling invalidates a vertical rain bound even with the same faces',()=>{
   const geometry=new BufferGeometry(),vertices=[]
   for(let i=0;i<16;i++)vertices.push(0,.75,0, 1,.75,0, 0,.75,1)

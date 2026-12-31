@@ -172,11 +172,6 @@ function build(cell:Cell,x:number,z:number){
   return cell.mask={low,scale,width,bits,levels,top,origin,x,z}
 }
 
-// Consume each word from its low bit so ties retain survey order.
-function nextFace(i:number,bits:number){
-  return (i&~31)+31-Math.clz32(bits&-bits)
-}
-
 // Most drop queries are vertical. Project the two edge tests onto XZ
 // before reading heights. Retain the ray's operation order at shared edges
 // and the exact 35 cm clearance boundary, including for sloping roofs.
@@ -189,45 +184,48 @@ function heightAt(cell:Cell,x:number,z:number,threshold=-Infinity){
   if(m&&tile>=0&&origin===m.origin&&m.top[tile]<threshold)return -Infinity
   const row=m&&tile>=0?m.width*(bands+tile):-1
   const rows=list(cell)
-  for(let i=0,bits=0;i<rows.length;i++){
-    if(m&&row>=0){
-      if(!(i&31))bits=m.bits[row+(i>>>5)]
-      if(!bits){i|=31;continue}
-      i=nextFace(i,bits)
+  // Walk each group of 32 faces in survey order, lowest bit first.
+  // A column without a mask starts with all bits set, even in the
+  // last word. Its final group can end partway through that word.
+  for(let word=0;word*32<rows.length;word++){
+    let bits=m&&row>=0?m.bits[row+word]:-1
+    while(bits){
+      const i=word*32+31-Math.clz32(bits&-bits)
       bits&=bits-1
+      if(i>=rows.length)break
+      const f=rows[i]
+      if(f.high<=y)continue
+      // Packed faces can fail either XZ test without reading their heights.
+      // A published face still uses the caller's live coordinates.
+      let ax,az,bx,bz,cx,cz
+      if(packed(f)){
+        const {a,b,c}=f,v=f.owner.values
+        ax=v[a];az=v[a+2]
+        bx=v[b]-ax;bz=v[b+2]-az
+        cx=v[c]-ax;cz=v[c+2]-az
+      }else{
+        const {a,b,c}=f
+        ax=a.x;az=a.z
+        bx=b.x-ax;bz=b.z-az
+        cx=c.x-ax;cz=c.z-az
+      }
+      const normal=bz*cx-bx*cz
+      if(normal===0)continue
+      const dx=x-ax,dz=z-az,sign=normal<0?1:-1
+      const u=sign*(dx*cz-dz*cx)
+      if(u<0)continue
+      const v=sign*(bx*dz-bz*dx)
+      if(v<0||u+v>Math.abs(normal))continue
+      let ay,by,cy
+      if(packed(f)){
+        const values=f.owner.values
+        ay=values[f.a+1];by=values[f.b+1]-ay;cy=values[f.c+1]-ay
+      }else{
+        ay=f.a.y;by=f.b.y-ay;cy=f.c.y-ay
+      }
+      const distance=-sign*(dx*(by*cz-bz*cy)+(origin-ay)*normal+dz*(bx*cy-by*cx))
+      if(distance>=0)y=Math.max(y,origin-distance/Math.abs(normal))
     }
-    const f=rows[i]
-    if(f.high<=y)continue
-    // Packed faces can fail either XZ test without reading their heights.
-    // A published face still uses the caller's live coordinates.
-    let ax,az,bx,bz,cx,cz
-    if(packed(f)){
-      const {a,b,c}=f,v=f.owner.values
-      ax=v[a];az=v[a+2]
-      bx=v[b]-ax;bz=v[b+2]-az
-      cx=v[c]-ax;cz=v[c+2]-az
-    }else{
-      const {a,b,c}=f
-      ax=a.x;az=a.z
-      bx=b.x-ax;bz=b.z-az
-      cx=c.x-ax;cz=c.z-az
-    }
-    const normal=bz*cx-bx*cz
-    if(normal===0)continue
-    const dx=x-ax,dz=z-az,sign=normal<0?1:-1
-    const u=sign*(dx*cz-dz*cx)
-    if(u<0)continue
-    const v=sign*(bx*dz-bz*dx)
-    if(v<0||u+v>Math.abs(normal))continue
-    let ay,by,cy
-    if(packed(f)){
-      const values=f.owner.values
-      ay=values[f.a+1];by=values[f.b+1]-ay;cy=values[f.c+1]-ay
-    }else{
-      ay=f.a.y;by=f.b.y-ay;cy=f.c.y-ay
-    }
-    const distance=-sign*(dx*(by*cz-bz*cy)+(origin-ay)*normal+dz*(bx*cy-by*cx))
-    if(distance>=0)y=Math.max(y,origin-distance/Math.abs(normal))
   }
   return y
 }
@@ -639,63 +637,70 @@ export class Cover {
         // including those in bands strictly between the two tips.
         if(m&&row>=0&&!(m.levels[tile]&((2<<stop)-(1<<start))))continue
         let hitHere=false,landingHere=false
-        const adjacent=stop<=start+1
+        // Combine the reachable height bands once per word. When
+        // the ray spans most of the column, use the exact height
+        // test below on every spatial candidate instead.
+        const narrow=stop<=start+8
         const rows=list(cell)
-        for(let i=0,bits=0;i<rows.length;i++){
-          if(m&&(adjacent||row>=0)){
-            if(!(i&31)){
-              bits=adjacent?m.bits[start*m.width+(i>>>5)]|m.bits[stop*m.width+(i>>>5)]:-1
-              if(row>=0)bits&=m.bits[row+(i>>>5)]
+        for(let word=0;word*32<rows.length;word++){
+          let bits=-1
+          if(m&&(narrow||row>=0)){
+            if(narrow){
+              bits=m.bits[start*m.width+word]|m.bits[stop*m.width+word]
+              for(let t=start+1;t<stop;t++)bits|=m.bits[t*m.width+word]
             }
-            if(!bits){i|=31;continue}
-            i=nextFace(i,bits)
-            bits&=bits-1
+            if(row>=0)bits&=m.bits[row+word]
           }
-          const f=rows[i]
-          if(f.high<low||f.low>high)continue
-          // Both rays share an origin and XZ direction. Keep Three's dot
-          // product order, including the rounded world hit before projection.
-          // Read the three page offsets directly for both tips. Only a
-          // returned face needs its own editable vectors.
-          let ax,ay,az,bx,by,bz,cx,cy,cz
-          if(packed(f)){
-            const {a,b,c}=f,v=f.owner.values
-            ax=v[a];ay=v[a+1];az=v[a+2]
-            bx=v[b]-ax;by=v[b+1]-ay;bz=v[b+2]-az
-            cx=v[c]-ax;cy=v[c+1]-ay;cz=v[c+2]-az
-          }else{
-            const {a,b,c}=f
-            ax=a.x;ay=a.y;az=a.z
-            bx=b.x-ax;by=b.y-ay;bz=b.z-az
-            cx=c.x-ax;cy=c.y-ay;cz=c.z-az
-          }
-          const nx=by*cz-bz*cy,ny=bz*cx-bx*cz,nz=bx*cy-by*cx
-          const X=ox-ax,Y=oy-ay,Z=oz-az
-          const d0=dx*nx+dy*ny+dz*nz,d1=extra?dx*nx+other*ny+dz*nz:d0
-          const plane=X*nx+Y*ny+Z*nz
-          // Skip the edge tests only when both tips miss the plane.
-          const reach=plane>0?-Math.min(d0,d1):Math.max(d0,d1)
-          if(reach<=0||bounded&&Math.abs(plane)>reach*beyond)continue
-          const rx=dx*(Y*cz-Z*cy),ry=Z*cx-X*cz,rz=dz*(X*cy-Y*cx)
-          const sx=dx*(by*Z-bz*Y),sy=bz*X-bx*Z,sz=dz*(bx*Y-by*X)
-          for(let j=extra?1:0;j>=0;j--){
-            if(j?f.low>endHigh:f.high<tipLow)continue
-            const v=j?other:dy
-            const det=j?d1:d0
-            if(!det)continue
-            const sign=det>0?1:-1
-            const r=sign*(rx+v*ry+rz)
-            if(r<0)continue
-            const s=sign*(sx+v*sy+sz)
-            if(s<0||r+s>Math.abs(det))continue
-            const distance=-sign*plane
-            if(distance<0)continue
-            const k=distance/Math.abs(det)
-            const u=((ox+dx*k-ox)*dx+(oy+v*k-oy)*v+(oz+dz*k-oz)*dz)/(j?otherLen:len)
-            if(!(u>0&&u<=1+1e-10))continue
-            if(j){
-              if(u<next||u===next&&second&&this.earlier(f,second,landingHere)){next=u;second=f;landingHere=true}
-            }else if(u<t||u===t&&face&&this.earlier(f,face,hitHere)){t=u;face=f;hitHere=true}
+          while(bits){
+          const i=word*32+31-Math.clz32(bits&-bits)
+          if(i>=rows.length)break
+          bits&=bits-1
+            const f=rows[i]
+            if(f.high<low||f.low>high)continue
+            // Both rays share an origin and XZ direction. Keep Three's dot
+            // product order, including the rounded world hit before projection.
+            // Read the three page offsets directly for both tips. Only a
+            // returned face needs its own editable vectors.
+            let ax,ay,az,bx,by,bz,cx,cy,cz
+            if(packed(f)){
+              const {a,b,c}=f,v=f.owner.values
+              ax=v[a];ay=v[a+1];az=v[a+2]
+              bx=v[b]-ax;by=v[b+1]-ay;bz=v[b+2]-az
+              cx=v[c]-ax;cy=v[c+1]-ay;cz=v[c+2]-az
+            }else{
+              const {a,b,c}=f
+              ax=a.x;ay=a.y;az=a.z
+              bx=b.x-ax;by=b.y-ay;bz=b.z-az
+              cx=c.x-ax;cy=c.y-ay;cz=c.z-az
+            }
+            const nx=by*cz-bz*cy,ny=bz*cx-bx*cz,nz=bx*cy-by*cx
+            const X=ox-ax,Y=oy-ay,Z=oz-az
+            const d0=dx*nx+dy*ny+dz*nz,d1=extra?dx*nx+other*ny+dz*nz:d0
+            const plane=X*nx+Y*ny+Z*nz
+            // Skip the edge tests only when both tips miss the plane.
+            const reach=plane>0?-Math.min(d0,d1):Math.max(d0,d1)
+            if(reach<=0||bounded&&Math.abs(plane)>reach*beyond)continue
+            const rx=dx*(Y*cz-Z*cy),ry=Z*cx-X*cz,rz=dz*(X*cy-Y*cx)
+            const sx=dx*(by*Z-bz*Y),sy=bz*X-bx*Z,sz=dz*(bx*Y-by*X)
+            for(let j=extra?1:0;j>=0;j--){
+              if(j?f.low>endHigh:f.high<tipLow)continue
+              const v=j?other:dy
+              const det=j?d1:d0
+              if(!det)continue
+              const sign=det>0?1:-1
+              const r=sign*(rx+v*ry+rz)
+              if(r<0)continue
+              const s=sign*(sx+v*sy+sz)
+              if(s<0||r+s>Math.abs(det))continue
+              const distance=-sign*plane
+              if(distance<0)continue
+              const k=distance/Math.abs(det)
+              const u=((ox+dx*k-ox)*dx+(oy+v*k-oy)*v+(oz+dz*k-oz)*dz)/(j?otherLen:len)
+              if(!(u>0&&u<=1+1e-10))continue
+              if(j){
+                if(u<next||u===next&&second&&this.earlier(f,second,landingHere)){next=u;second=f;landingHere=true}
+              }else if(u<t||u===t&&face&&this.earlier(f,face,hitHere)){t=u;face=f;hitHere=true}
+            }
           }
         }
       }
