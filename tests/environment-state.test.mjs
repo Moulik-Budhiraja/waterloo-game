@@ -126,6 +126,7 @@ test('fold, observer ordering, queued edits, lower pin recovery and frozen feed'
 import {sandbox} from '../src/things/environment-state/sandbox.ts'
 import {ground,accepts} from '../src/things/environment-state/local.ts'
 import {roofs,geometry} from '../src/things/environment-state/geometry.ts'
+import {sampleRoomLight} from '../src/lighting.ts'
 import {LocalGround,grid} from '../src/things/world-streaming/ground.ts'
 import {Mesh,MeshBasicMaterial,PlaneGeometry,Group,InstancedMesh,Matrix4} from 'three'
 import {Driving} from '../src/driving.ts'
@@ -236,6 +237,51 @@ test('shelter checks only index triangles under nearby instances and reuse unmov
   geometry.translate(0,4,0);roof.sync()
   assert.equal(sample(-10).exposure,'covered')
   roof.stop()
+})
+test('room and fixture samples share the baked red channel until a different image loads',t=>{
+  class Image {
+    width=3
+    height=2
+    constructor(values){this.values=values}
+  }
+  let reads=0
+  globalThis.HTMLImageElement=Image
+  globalThis.document={createElement(type){
+    assert.equal(type,'canvas')
+    let image
+    return {getContext(kind,options){
+      assert.equal(kind,'2d')
+      assert.equal(options.willReadFrequently,true)
+      return {
+        drawImage(source,x,y){assert.deepEqual([x,y],[0,0]);image=source},
+        getImageData(x,y,w,h){
+          reads++
+          assert.deepEqual([x,y,w,h],[0,0,image.width,image.height])
+          return {width:w,height:h,data:Uint8ClampedArray.from(image.values.flatMap(v=>[v,23,45,255]))}
+        }
+      }
+    }}
+  }}
+  t.after(()=>{delete globalThis.document;delete globalThis.HTMLImageElement})
+  const room={y:0,h:3,level:2,l:{b:{id:'b'}},toRoom:point=>point,inside:()=>true,bounds:[2,5,8,9]}
+  const value={image:null}
+  const ctx={ground:{},rooms:{live:new Map([['b',room]])},gfx:{lights:{maps:new Map([['b_2',{sampler:{value}}]])}}}
+  const geo=geometry(ctx,{groups:new Set()})
+  const light=(x,z)=>geo.site({x,y:1,z}).light
+  assert.equal(light(3,6),0)
+  assert.equal(reads,0)
+  value.image=new Image([0,17,128,238,250,255])
+  assert.equal(light(4,6),17/255)
+  assert.equal(light(7.99,7),1)
+  assert.equal(sampleRoomLight(value.image,0,.99),238/255)
+  assert.equal(sampleRoomLight(value.image,.999,0),128/255)
+  assert.equal(light(3,9),0)
+  assert.equal(reads,1)
+  value.image=new Image([9,8,7,6,5,4])
+  assert.equal(sampleRoomLight(value.image,0,0),9/255)
+  assert.equal(light(4,6),8/255)
+  assert.equal(reads,2)
+  geo.stop()
 })
 test('ground weather follows rooms, roofs and live tiles without tracing light or sampling elevation',()=>{
   const root=new Group(),panel=new Mesh(new PlaneGeometry(4,4),new MeshBasicMaterial({transparent:true}))

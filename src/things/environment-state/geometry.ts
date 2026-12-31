@@ -3,6 +3,7 @@ import {Grid} from '../../geo.ts'
 import {Box3,BufferAttribute,BufferGeometry,Float32BufferAttribute,Uint16BufferAttribute,Matrix4,Mesh,InstancedMesh,Vector3,Object3D,type InterleavedBufferAttribute} from 'three'
 import type {Context} from '../feature-modules/index.ts'
 import type {Room} from '../../room.ts'
+import {sampleRoomLight} from '../../lighting.ts'
 import type {Terrain} from '../../terrain.ts'
 import {liveScene} from '../perception/scene.ts'
 import type {Environment} from './index.ts'
@@ -569,22 +570,11 @@ function roomSite(p:Point,r:Room,withSurface:boolean){
 export function roomPoint(p:Point,r?:Room):Point{
   return r?roomSite(p,r,true)!:{x:p.x,y:p.y,z:p.z}
 }
-const atlases=new WeakMap<object,ImageData>()
 function atlas(ctx:Context,r:Room,p:Point){
   const image=ctx.gfx.lights.maps.get(r.l.b.id+'_'+r.level)?.sampler.value.image
   if(!(image instanceof HTMLImageElement))return 0
-  let pixels=atlases.get(image)
-  if(!pixels){
-    const canvas=document.createElement('canvas')
-    canvas.width=image.width;canvas.height=image.height
-    const g=canvas.getContext('2d')!
-    g.drawImage(image,0,0)
-    pixels=g.getImageData(0,0,image.width,image.height)
-    atlases.set(image,pixels)
-  }
   const [x,z]=r.toRoom([p.x,p.z]),[u,v,U,V]=r.bounds
-  const i=Math.floor((x-u)/(U-u)*pixels.width),j=Math.floor((z-v)/(V-v)*pixels.height)
-  return (pixels.data[(j*pixels.width+i)*4]??0)/255
+  return sampleRoomLight(image,(x-u)/(U-u),(z-v)/(V-v))
 }
 export function geometry(ctx:Context,w:World){
   const roof=roofs(w.groups,w.grass)
