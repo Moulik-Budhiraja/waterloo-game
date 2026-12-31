@@ -66,7 +66,9 @@ export function directions(samples:Sample[],barriers:Map<Obstacle,number>,refere
   const candidates=[]
   for(let i=0;i<samples.length;i++){
     const {p,count}=samples[i]
-    if(count>=12&&count<=1024)candidates.push({i,d:focus?(p.x-focus.x)**2+(p.z-focus.z)**2:0})
+    // Include the short rows of walls and panes around shop lights.
+    // Directional lookups for these rows share the same table budget.
+    if(count>=8&&count<=1024)candidates.push({i,d:focus?(p.x-focus.x)**2+(p.z-focus.z)**2:0})
   }
   if(!candidates.length||limit-base<=1+rows)return {offsets,data}
   const shapes=Array.from(barriers.keys())

@@ -87,3 +87,19 @@ test('surfaces match the aerial and stop at the survey edge',()=>{
   for(const p of [[112.4,152.5],[113.4,150.3]])assert.equal(lotGround(...p,plan.terrain),'bed')
   assert.doesNotMatch(pavingMasks(lotMask).body,/NaN|undefined|--\d/)
 })
+
+test('the lot recognises the mapped bed without crossing the concrete loop',()=>{
+  for(const z of [150.3,152.5]){
+    const walk=[115.25,z]
+    assert.equal(plan.terrain.surface(...walk),3)
+    assert.equal(lotGround(...walk,plan.terrain),undefined)
+    assert.equal(floorType(plan.terrain,...walk),'paving')
+  }
+  for(const p of [[112.4,152.5],[113.4,150.3]]){
+    assert.equal(plan.terrain.surface(...p),2)
+    assert.equal(lotGround(...p,{surface:()=>1}),'bed')
+    assert.equal(lotGround(...p,{surface:()=>3}),undefined)
+    assert.equal(floorType(plan.terrain,...p),'grass')
+    assert.equal(lawnAt(phys,...p),false)
+  }
+})

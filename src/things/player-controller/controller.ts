@@ -195,6 +195,8 @@ export class PlayerController {
     try{off=service.afterStep(finish)}catch(error){detach();throw error}
     this.remove?.()
     const bridge:NonNullable<PhysicsService['movement']>={
+      canStep:()=>this.allowed()&&(!this.anchor||!service.location(this.anchor.body)?.suspended)&&
+        ready(service,this.p.x,this.p.z,true),
       prepare:(bodies,step)=>{
         if(!this.allowed())return
         if(!this.before||this.before.initial?.hit&&!service.read(this.before.initial.hit.body)||this.doors!==this.phys.movingDoors){

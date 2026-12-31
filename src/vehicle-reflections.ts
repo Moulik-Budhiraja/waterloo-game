@@ -74,12 +74,13 @@ function street(cube:CubeCamera,scene:Scene,roots:Set<Object3D>,prepare?:(mesh:S
     finally{gl.bindFramebuffer(mode,active)}
     return true
   }
-  function snapshot(renderer:WebGLRenderer,nearby:boolean){
+  function snapshot(renderer:WebGLRenderer,nearby:boolean,backdropOnly?:()=>void){
     saved.fill(0)
     const ready=!!supported(renderer)
     deferred=ready&&!nearby
     if(!nearby||!ready){
       release()
+      if(!nearby&&backdropOnly)return backdropOnly()
       return cube.update(renderer,scene)
     }
     backdrop??=new WebGLCubeRenderTarget(side)
@@ -376,5 +377,5 @@ export function reflectedPeople(cube:CubeCamera,scene:Scene,actors:Iterable<Weak
   }
   return {changed,
     draw:(renderer:WebGLRenderer)=>views(()=>draw(renderer)),
-    snapshot:(renderer:WebGLRenderer)=>views(()=>layer.snapshot(renderer,foreground()))}
+    snapshot:(renderer:WebGLRenderer,backdropOnly?:()=>void)=>views(()=>layer.snapshot(renderer,foreground(),backdropOnly))}
 }

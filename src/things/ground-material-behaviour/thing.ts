@@ -71,6 +71,7 @@ export default {
       floor:(x,z,y)=>parkFloor(x,z,plan.floor(x,z),y),
       weather({x,y,z,room,level,normal,...at}){
         if(room)return weather.sample({...roomPoint({x,y,z},room as unknown as Room),normal})
+        if(level==='ground'&&normal&&at.part&&weather.traction)return weather.traction({x,y,z,level,normal,...at})
         const cell=level+'/'+Math.floor(2*x)+'/'+Math.floor(2*z)
         return weather.sample({x,y,z,level,normal,...at,...(level.startsWith('deck')?{}:{surface:cell})})
       },

@@ -215,3 +215,31 @@ test('a crowded day tile can use finer cells away from the player',()=>{
  const inside=k=>Math.hypot(samples[k/4].p.x-9,samples[k/4].p.z-5)<6
  assert.deepEqual(Array.from(extra.subarray(at,at+extra[row+3])).filter(inside),list.filter(inside))
 })
+
+test('short window rows index the lit side without dropping repeated panes or floor references',()=>{
+ const base=300,walls=64,p={x:0,y:1,z:0}
+ const panes=new Map()
+ for(let i=0;i<6;i++){
+  const x=i%2?-2:2
+  panes.set({a:[x,-.5],b:[x,.5],base:0,top:3,r:.05},i)
+ }
+ panes.set({a:[-4,-4],b:[4,4],base:2,top:2,slab:[],r:0},6)
+ const refs=[0,1,2,3,~6,0,4,5,2,4,3]
+ const samples=[7,8,9,10,11].map(count=>({p,start:0,count}))
+ const {data,offsets}=directions(samples,panes,refs,walls,base,base+8192)
+ assert.deepEqual([...offsets.keys()],[1,2,3,4])
+ for(const [i,offset] of offsets){
+  const read=row=>{
+   const start=data[offset-base+row]-base
+   assert.ok(start>=0)
+   return [...data.subarray(start+1,start+1+data[start])]
+  }
+  assert.equal(data[offset-base-1],samples[i].count)
+  const east=read(2*8+4),west=read((4+2)*8+4)
+  const all=refs.slice(0,samples[i].count)
+  assert.deepEqual(east.filter(k=>k>0),all.filter(r=>r>=0&&r%2===0).map(r=>walls+2*r))
+  assert.deepEqual(west.filter(k=>k>0),all.filter(r=>r>0&&r%2===1).map(r=>walls+2*r))
+  assert.ok(read(2*8+7).includes(-(walls+12)))
+ }
+ assert.equal(directions(samples,panes,refs,walls,base,base+128).offsets.size,0)
+})

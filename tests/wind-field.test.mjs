@@ -569,6 +569,23 @@ test('Particle acceleration resolves the exact nearest feature, including ambigu
   }
 })
 
+test('a stronger wind break must cover the weaker wall through both height fades and around corners',()=>{
+  const wall=(id,x,z,h,lifted=0)=>({id,base:0,h,lifted,p:[[x-2,z-10],[x,z-10],[x,z],[x-2,z]]})
+  const far=wall(1,-16,5,18),close=wall(2,-6,5,18)
+  const raised=wall(3,-3,5,13,4),corner=wall(4,-9,-1,21)
+  const sides=[wall(5,-1,7,30),wall(6,4,7,30)]
+  for(const group of [[far,close],[close,far],[far,raised],[raised,corner,far],sides]){
+    const index=walls(group)
+    for(const [east,south] of [[1,0],[.8,.6],[0,1]]){
+      const grid=index.volume(0,0,east,south)
+      for(const x of [-.5,-1e-12,0,.125,.5,1.99])for(const z of [-2,-1,-.501,0,4.99,5,5.25]){
+        for(const y of [0,4,4.01,5,6,9,10,12.99,13,14,15,18,20])
+          near(grid.gain(x,y,z),index.gain(x,y,z,east,south),1e-12)
+      }
+    }
+  }
+})
+
 test('wind at concave corners, courtyards and bin boundaries keeps the first edge even after an edit',()=>{
   const row={id:1,base:-1,h:21,p:[[-16,-16],[2,-16],[2,-8],[10,-8],[10,0],[2,0],[2,0],[-16,0]],
     holes:[[[-12,-14],[-4,-14],[-4,-4],[-12,-4]]]}
@@ -648,6 +665,27 @@ test('A gust box can prime one cycle while the two wind sectors sample different
         const point=position(u,v)
         assert.equal(frame.gust(...point),direct(...point))
       }
+    }
+  }
+})
+
+test('Wind sectors keep separate gusts when neighbouring tiles cross different cycles',t=>{
+  const frame=detached(t,january).start({base:[5,1],source:'report'}).current().at(0)
+  const direct=schedule({instant:0,month:1},frame.east,frame.south)
+  const c=Math.cos(Math.PI/8),s=Math.sin(Math.PI/8)
+  const point=(u,v)=>[-10*u,10*(u*c-v)/s]
+  const peak=n=>12*n+1.5+6*random((n>>>0)^17)()
+  for(const [a,b] of [[0,1],[-17,15],[18,-14],[16,0],[-1,-17]]){
+    const left=peak(a),right=peak(b)
+    // Prime both sectors together, then only one and then neither.
+    for(const [u,v] of [[left,right],[left,12*b],[12*a,right],[12*a,12*b]]){
+      const [x,z]=point(u,v)
+      assert.equal(frame.quiet(x-.1,z-.1,x+.1,z+.1),u===12*a&&v===12*b)
+      for(const m of [left,12*a-2,12*a+13,peak(a+16)])
+        for(const n of [right,12*b-2,12*b+13,peak(b-16)]){
+          const p=point(m,n)
+          assert.equal(frame.gust(...p),direct(...p))
+        }
     }
   }
 })

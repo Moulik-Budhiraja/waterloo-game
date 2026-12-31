@@ -68,3 +68,27 @@ test('checkpoints agree with direct replay across fronts, changes at one instant
     }
   }
 })
+
+test('nearest drain matches the full nine-cell search at seams and after slot collisions',()=>{
+  function reference(x,z,seed){
+    const a=Math.floor(x/2),b=Math.floor(z/2)
+    let best=Infinity
+    for(let i=a-1;i<=a+1;i++)for(let j=b-1;j<=b+1;j++){
+      const [u,v]=centre(i,j,seed)
+      best=Math.min(best,(x-u)**2+(z-v)**2)
+    }
+    return Math.sqrt(best)
+  }
+  const offsets=[0,1e-10,.6,1-1e-10,1,1+1e-10,1.4,2-1e-10]
+  for(const x of offsets)for(const z of offsets){
+    for(const origin of [0,-64,64,-2,65534,65536,-65536,1e9,0]){
+      const X=origin+x,Z=-origin-z
+      for(const seed of [undefined,0,1024,-3,0xffffffff,17]){
+        assert.equal(distance(X,Z,seed),reference(X,Z,seed))
+      }
+    }
+  }
+  const expected=distance(0,0)
+  centre(0,0).fill(0)
+  assert.equal(distance(0,0),expected)
+})

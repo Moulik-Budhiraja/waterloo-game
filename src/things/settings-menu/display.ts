@@ -6,7 +6,7 @@ import {check} from './qa.ts'
 // main.ts supplies the picture. Everything here works without one.
 export type Display={
   canvas:HTMLCanvasElement,coarse:boolean
-  setScale(scale:number):void,scaleLimit():number,render():void
+  setScale(scale:number,adaptive?:boolean):void,scaleLimit():number,render():void
   // Travel without the flight.
   setDirect(on:boolean):void
 }
@@ -95,11 +95,15 @@ export function resolutionOption(text:TextService,host:Display,read:(id:string)=
   const id='settings-menu.resolution',large=ref('settings-menu.resolution.large')
   return {
     id,section:'graphics',order:10,type:'choice',default:'100',label:ref('settings-menu.resolution.title'),
-    preview:'world',choices:scales.slice(0,host.coarse?2:3).map(scale=>({value:String(scale*100),
+    preview:'world',choices:[...scales.slice(0,host.coarse?2:3).map(scale=>({value:String(scale*100),
       get label(){return literal(text.format('percent',scale))},
       disabled:()=>host.scaleLimit()<scale&&scale>1?large:undefined})),
-    note:()=>(read(id)??'100')==='100'?undefined:ref('settings-menu.resolution.note'),
-    apply:value=>host.setScale(Number(value)/100)
+      {value:'adaptive',label:ref('settings-menu.resolution.adaptive')}],
+    note:()=>{
+      const value=read(id)??'100'
+      return value==='adaptive'?ref('settings-menu.resolution.dynamic'):value==='100'?undefined:ref('settings-menu.resolution.note')
+    },
+    apply:value=>value==='adaptive'?host.setScale(1,true):host.setScale(Number(value)/100)
   }
 }
 

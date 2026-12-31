@@ -11,14 +11,20 @@ import {measureWorkers} from './workers.mjs'
 
 export async function game(out,fn){
  const script=(await build({entryPoints:['tools/things/performance-budget/meter.mjs'],bundle:true,write:false,format:'iife',globalName:'budget'})).outputFiles[0].text
+ // Keep the calibrated capture flags out of ordinary gameplay measurements.
+ return withPlayer(out,(browser,url,root)=>fn((c,mode,job,init)=>session(browser,url,script,c,mode,job,init),root),
+   ['--disable-accelerated-2d-canvas','--disable-gpu-rasterization'])
+}
+
+export async function withPlayer(out,fn,flags=[]){
  return withViewBuild(out,async root=>{
    const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
    let browser
    try{
      const [line]=await once(server.stdout,'data',{signal:AbortSignal.timeout(90000)})
      const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa'
-     browser=await chromium.launch({...chrome(),headless:true,timeout:90000,args:['--mute-audio','--enable-gpu','--disable-accelerated-2d-canvas','--disable-gpu-rasterization',...(process.platform==='darwin'?['--use-angle=metal']:[])]})
-     return await fn((c,mode,job,init)=>session(browser,url,script,c,mode,job,init),root)
+     browser=await chromium.launch({...chrome(),headless:true,timeout:90000,args:['--mute-audio','--enable-gpu',...flags,...(process.platform==='darwin'?['--use-angle=metal']:[])]})
+     return await fn(browser,url,root)
    }finally{
      try{await browser?.close()}finally{
        if(server.exitCode===null&&!server.signalCode){const done=once(server,'exit');server.kill();await done}

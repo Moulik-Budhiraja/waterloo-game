@@ -3,7 +3,7 @@ import {half,ink,ivory,pi,silver} from './furniture.ts'
 import {along,clamp,distSq,inRing,local,type Pt,type Rect,type Ring} from './geo.ts'
 import {edgeFrame,insideDistance,type Edge} from './layout.ts'
 import {openings} from './joints.ts'
-import {CARPET,LIGHT,PAINT,PLASTER,STEEL,STONE,TILE,WOOD,tint} from './mesh.ts'
+import {buildNow,CARPET,LIGHT,PAINT,PLASTER,STEEL,STONE,TILE,WOOD,tint} from './mesh.ts'
 import type {Room} from './room.ts'
 
 type DoorMode='open'|'closed'|'glass'|'omit'
@@ -61,6 +61,11 @@ export function perimeter(r:Room,skin=false,bare?:(e:Edge)=>boolean){
   }
 }
 export function partitions(r:Room,config:Rules={}){
+  buildNow(partitionSteps(r,config))
+}
+// Large survey sheets contain thousands of walls and doors. Pause only
+// between complete spans so jambs can still query all preceding walls.
+export function* partitionSteps(r:Room,config:Rules){
   const {m,h}=r,outer=config.clip||r.outer
   const key=config.key||r.l.b.ref+'-'+r.level
   const items=r.plan.data.assembly?.[key]
@@ -89,6 +94,7 @@ export function partitions(r:Room,config:Rules={}){
   const want=(x:number,z:number)=>inRing(x,z,outer)&&(!config.crop||config.crop.some(b=>contains(b,x,z)))&&!config.ignore?.some(b=>contains(b,x,z))
   const near=(x:number,z:number)=>inRing(x,z,outer)||insideDistance(x,z,outer)<.122
   for(let i=0;i<bricks.length;i+=4){
+    if(i%(64*4)===0)yield
     let x0=bricks[i]/100,z0=bricks[i+1]/100,x1=bricks[i+2]/100,z1=bricks[i+3]/100
     const x=(x0+x1)*.5,z=(z0+z1)*.5,w=x1-x0,d=z1-z0
     if(!want(x,z)||config.skip?.(x,z,w,d))continue
@@ -128,6 +134,7 @@ export function partitions(r:Room,config:Rules={}){
   if(config.doors===false)return
   const openSpans:{x:number,z:number,a:number,w:number}[]=[]
   for(let i=0;i<panels.length;i+=5){
+    if(i%(16*5)===0)yield
     let x=panels[i]/100,z=panels[i+1]/100,w=panels[i+2]/100,axis=panels[i+3]
     if(!want(x,z)||insideDistance(x,z,outer)<.371)continue
     const vertical=Math.abs(axis)===2,a=vertical?half:0

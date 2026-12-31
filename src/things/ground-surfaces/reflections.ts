@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {dropLandUpload} from './masks.ts'
 import {rigidSurface,sourceVersion} from '../level-of-detail/clip.ts'
 
 type Tile={key:string,texture:T.Texture,mesh:T.Mesh<T.BufferGeometry,T.Material>}
@@ -181,7 +182,7 @@ export function reflectionMasks(renderer:T.WebGLRenderer,terrain:{tiles:Readonly
    // The faces using this mask and the comparison have the full image.
    // Three can upload it again immediately if any subsequent view needs it.
    buffers.drop(mesh)
-   texture.dispose()
+   dropLandUpload(texture)
    candidates.add(entry)
    texture.addEventListener('dispose',entry.release)
    g.addEventListener('dispose',entry.release)
@@ -302,7 +303,7 @@ export function reflectionMasks(renderer:T.WebGLRenderer,terrain:{tiles:Readonly
   // A restored Three context installs new texture properties. Release
   // resident masks while the old disposal listeners still belong to
   // this context. Their source images stay with the terrain tiles.
-  for(const {texture} of terrain.tiles.values())if(ordinary(texture)&&uploaded(texture))texture.dispose()
+  for(const {texture} of terrain.tiles.values())if(ordinary(texture)&&uploaded(texture))dropLandUpload(texture)
   tried=new WeakSet()
   buffers.reset()
   test.dispose()

@@ -123,3 +123,54 @@ test('A dense sign still reads live vertices, replacement indices and late compo
   assert.equal(sample(),'open')
   env.stop()
 })
+
+test('dense roof cells read replacement buffers and keep observable vertex and index reads interleaved',()=>{
+ for(const Index of [Uint16Array,Uint32Array]){
+   const g=new BufferGeometry(),n=96
+   const p=new Float32BufferAttribute([0,3,0,6,3,0,0,3,6,12,9,6],3)
+   const ids=new Index(3*(n+2))
+   for(let i=0;i<n+2;i++)ids.set([0,1,2],3*i)
+   const ix=new BufferAttribute(ids,1)
+   g.setAttribute('position',p)
+   g.setIndex(ix)
+   g.setDrawRange(3,3*n)
+   const scene=roofs(new Set([new Mesh(g,new MeshBasicMaterial())]))
+   const read=()=>scene.sample({x:1,y:1,z:1}).exposure
+   scene.sync()
+   assert.equal(read(),'covered')
+   const xyz=p.array
+   p.array=xyz.map((v,i)=>i%3===1?0:v)
+   assert.equal(read(),'open')
+   p.array=xyz
+   const order=ids.slice()
+   order.fill(0,3,3*(n+1))
+   ix.array=order
+   assert.equal(read(),'open')
+   order.set([0,1,2],3*n)
+   assert.equal(read(),'covered')
+   // Reading each position supplies the index of the next corner.
+   order.fill(0)
+   let reads=0
+   Object.defineProperty(p,'array',{get(){
+     order[3+(reads+1)%3]=(reads+1)%3
+     reads++
+     return xyz
+   },configurable:true})
+   assert.equal(read(),'covered')
+   assert.ok(reads>=3)
+   // A proxy still passes instanceof. Reading an index can swap the
+   // position buffer even when it is an ordinary data property again.
+   const low=xyz.slice()
+   Object.defineProperty(p,'array',{value:low,writable:true})
+   ix.array=new Proxy(ids,{get(target,k){
+     if(typeof k==='string'&&/^\d+$/.test(k)){
+       const vertex=target[k]
+       low[1]=low[4]=low[7]=-100
+       low[3*vertex+1]=3
+     }
+     return target[k]
+   }})
+   assert.equal(read(),'covered')
+   scene.stop()
+ }
+})

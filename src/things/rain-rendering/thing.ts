@@ -71,11 +71,12 @@ function install(ctx:Context){
   function cover(x:number,z:number){
     const cached=grids.find(g=>Math.abs(x-g.x)<=9&&Math.abs(z-g.z)<=9)
     if(cached&&!dirty.has(cached))return cached
-    const next=cached??new Cover(x,z)
+    const next=cached??Cover.forDrops(x,z)
     const silver=ctx.scene.getObjectByName('Silver Lake')
     next.load(world.groups,world.grass,woods?.grid.around(next.x,next.z,64)??[],ctx.rooms.live.values(),
       silver instanceof Mesh?silver:undefined)
     if(cached){dirty.delete(cached);return cached}
+    if(grids[0])next.reuseMasks(grids[0])
     grids.unshift(next)
     if(grids.length>3)grids.pop()
     return next

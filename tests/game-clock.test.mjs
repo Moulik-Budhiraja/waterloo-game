@@ -13,6 +13,24 @@ for(const n of [1,2,3,4,5,10,11])test('clock acceptance '+n,()=>{
 
 import {rail,pickups} from '../src/ion-day.ts'
 const E=Date.parse('2026-12-17T14:59:59Z'),date='2026-12-17'
+test('live ticks deliver minute, second and absolute events at the exact right edge',()=>{
+  const t=E+1000,c=createClock(t-4)
+  c.registerSchedule('city','shop',{weekly:[{id:'hours',start:600,end:601}]})
+  c.registerSchedule('city','rail',{additions:[{date,entries:[{id:'trip',seconds:36001}]}]})
+  c.registerSchedule('city','mixed',{weekly:[{id:'meet',minute:601}],once:[{id:'alarm',instant:t+7}]})
+  const tick=ms=>c.step(ms/1000).crossed.map(e=>[e.id,e.kind,e.instant-t])
+  assert.deepEqual(tick(3),[])
+  assert.deepEqual(tick(1),[['shop.hours','start',0]])
+  assert.deepEqual(tick(7),[['mixed.alarm','deadline',7]])
+  assert.deepEqual(tick(992),[])
+  assert.deepEqual(tick(1),[['rail.trip','departure',1000]])
+  assert.deepEqual(tick(59000),[['shop.hours','end',60000],['mixed.meet','appointment',60000]])
+  assert.deepEqual(tick(1),[])
+  assert.ok(Object.isFrozen(c.between('city/rail',t+1,t+2)))
+  assert.throws(()=>c.between('city/rail',t+2,t+1),RangeError)
+  assert.throws(()=>c.between('city/shop',t+.5,t+1),RangeError)
+})
+
 test('all 206 rail and bus services retain the service date',()=>{
   const c=createClock(E),midnight=c.boundary(date,0)
   const weekly=[...rail.flatMap((route,i)=>route.map(([id,,seconds])=>({id:'rail'+i+'-'+id,seconds}))),

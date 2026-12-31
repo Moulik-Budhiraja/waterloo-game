@@ -92,7 +92,40 @@ test('each press box row and presentation chair has a playable route from the up
   for(const l of [main,annex]){
     const r=floor(l,2),points=actions(r).filter(p=>p.seat!==undefined)
     assert.ok(points.length>=(l===main?3400:37))
-    for(const {centre,positions} of rowRoutes(r,points))assert.ok(positions.length,[l.b.ref,...centre].join())
+    // The low rows behind the boards compete with the bank above them.
+    // Use the same finer aisle sampling as the all-venues access audit.
+    for(const {centre,positions} of rowRoutes(r,points,.105))assert.ok(positions.length,[l.b.ref,...centre].join())
+  }
+})
+
+test('look down the three lower east banks, slide through all 54 seats and return to the aisle',()=>{
+  const r=floor(main,2),world=Object.create(phys),rooms=new SimulatedRooms(world,labels)
+  const p=new Walker(),cam=new Chase(),life=new Life(),crowd={selected:r.patrons.map(s=>({x:s.p[0],z:s.p[1],y:s.base}))}
+  rooms.live.set(main,r)
+  rooms.enter(r)
+  const still={right:0,forward:0,run:false,jump:false}
+  for(const z of [125.605,136.905,148.205]){
+    const [x0,z0]=r.world(98.49,z),y0=world.height(x0,z0)
+    assert.ok(!world.blocked(x0,y0+.11,z0))
+    p.teleport(x0,y0,z0,r.yaw)
+    cam.place(r.yaw,.73)
+    cam.tick(0,p,world,true)
+    life.act(p,cam,rooms,site,crowd,{})
+    for(let i=0;i<18;i++){
+      const q=life.seat?.point
+      assert.ok(q)
+      const [u,v]=r.toRoom([q.x,q.z])
+      near(u,98.464,.002)
+      near(v,z-.954-i*.5524,.01)
+      near(p.x,q.x);near(p.y,q.y);near(p.z,q.z)
+      if(i===17)break
+      const left=q.left&&r.toRoom([q.left.x,q.left.z])[1]<v
+      life.step(1/75,p,{...still,right:left?-1:1},cam,world)
+      for(let j=0;j<25;j++)life.step(1/75,p,still,cam,world)
+    }
+    life.act(p,cam,rooms,site,crowd,{})
+    assert.ok(!life.seat)
+    near(p.x,x0);near(p.y,y0);near(p.z,z0)
   }
 })
 

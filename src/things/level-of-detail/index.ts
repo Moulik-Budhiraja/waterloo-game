@@ -101,9 +101,11 @@ export class Detail {
   }
   selection(k:string){return this.parts.get(k)?.current}
   snapshot(area?:string){
-    const rows:(string|Selection|null)[][]=[]
+    // Terrain can arrive in any order. Keep captures stable without
+    // changing selection, draw order or the order of proof callbacks.
+    const rows:[string,Selection|null][]=[]
     for(const {key,p,current} of this.parts.values())if(!area||p.area===area)rows.push([key,current??null])
-    return rows
+    return rows.sort(([a],[b])=>a<b?-1:a>b?1:0)
   }
   private batches(){
     if(!this.groups){
@@ -120,6 +122,7 @@ export class Detail {
   }
   select(view:View,extra:View[]=[],budget:Partial<Cost>={}){
     if(!this.parts.size)return
+    const unrestricted=Object.keys(budget).length===0
     const views=[view,...extra],passes:View[]=[],qualified:boolean[]=[]
     const matrices=views.map(v=>new Matrix4().multiplyMatrices(v.camera.projectionMatrix,v.camera.matrixWorldInverse))
     for(const entry of this.parts.values()){
@@ -131,6 +134,12 @@ export class Detail {
         passes[count++]=v
         projection=Math.max(projection,project(p.bounds,v,matrices[i]))
       }
+      // A sole source level has no candidate to qualify or rank.
+      if(entry.next?.batch!==p.batch)this.groups=undefined
+      if(unrestricted&&p.levels.length===1&&p.levels[0].level===0){
+        entry.next=selected(entry.next,p,p.levels[0],projection,this.full?'reference':'full')
+        continue
+      }
       for(let i=0;i<p.levels.length;i++){
         let ok=!this.full&&count>0
         for(let j=0;ok&&j<count;j++)ok=p.levels[i].proof(passes[j],p)
@@ -138,8 +147,6 @@ export class Detail {
       }
       const {winner,overrun}=choose(p.levels,projection,view.profile,entry.current?.level,budget,qualified)
       const reason=overrun?'budget overrun':this.full?'reference':winner.level?'certified':'full'
-      // A tree may move between instance batches without being unregistered.
-      if(entry.next?.batch!==p.batch)this.groups=undefined
       entry.next=selected(entry.next,p,winner,projection,reason)
     }
     const changed:[string,number|undefined][]=[]

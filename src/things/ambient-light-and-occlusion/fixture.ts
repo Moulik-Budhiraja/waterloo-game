@@ -1,3 +1,4 @@
+import {transparent} from '../../pane-passes.ts'
 import {tracked} from '../material-library/world.ts'
 import * as T from 'three'
 import {integrate,requirePoint,type Crossing,type Point,type RGB} from './index.ts'
@@ -56,11 +57,13 @@ export function layer(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Camera,pan
   const flags=new Map<T.Material,T.Blending>()
   try{
     scene.traverseVisible(o=>{
-      if(!(o instanceof T.Mesh)||!o.material.transparent)return
+      if(!(o instanceof T.Mesh)||!transparent(o))return
       const kind=tracked.get(o.material)?.kind
       if(panes&&(kind==='pane'||kind==='door')){
-        if(!flags.has(o.material))flags.set(o.material,o.material.blending)
-        o.material.blending=T.NoBlending
+        for(const m of Array.isArray(o.material)?o.material:[o.material]){
+          if(!flags.has(m))flags.set(m,m.blending)
+          m.blending=T.NoBlending
+        }
       }else hidden.push(o)
     })
     for(const obj of hidden)obj.visible=false

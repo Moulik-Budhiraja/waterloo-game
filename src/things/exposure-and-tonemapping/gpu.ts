@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {contact,type Lens} from '../../lens.ts'
+import {contact,edges,type Lens} from '../../lens.ts'
 import {glarePass} from './glare.ts'
 import {meter,horizontal,display} from './shaders.ts'
 
@@ -14,7 +14,6 @@ export function graphicsPass(renderer:T.WebGLRenderer,lens:Lens){
   const samples=(format:number)=>Array.from<number>(gl.getInternalformatParameter(gl.RENDERBUFFER,format,gl.SAMPLES))
   const depth=samples(gl.DEPTH_COMPONENT24)
   const counts=samples(gl.RGBA16F).filter(n=>depth.includes(n))
-  const count=Math.max(0,...counts.filter(n=>n<=(lens.mobile?2:4)))
   const nearest={depthBuffer:false,minFilter:T.NearestFilter,magFilter:T.NearestFilter}
   const uniforms={
     ...lens.grade.uniforms,
@@ -33,7 +32,7 @@ export function graphicsPass(renderer:T.WebGLRenderer,lens:Lens){
     materials.push(mat)
     return mat
   }
-  const measure=make('meter',meter),bright=make('horizontal',horizontal),finish=make('display',display(contact))
+  const measure=make('meter',meter),bright=make('horizontal',horizontal),finish=make('display',display(contact,edges))
   function pass(material:T.ShaderMaterial,target:Target|null){
     renderer.setRenderTarget(target)
     lens.pass.material=material
@@ -79,7 +78,7 @@ export function graphicsPass(renderer:T.WebGLRenderer,lens:Lens){
   function allocate(width:number,height:number){
     const saved=renderer.getRenderTarget(),old=lens.pass.material
     const screen=new T.WebGLRenderTarget(width,height,{type:T.HalfFloatType,colorSpace:T.LinearSRGBColorSpace,
-      samples:count,depthTexture:new T.DepthTexture(width,height,T.UnsignedIntType)})
+      samples:Math.max(0,...counts.filter(n=>n<=lens.samples)),depthTexture:new T.DepthTexture(width,height,T.UnsignedIntType)})
     screen.texture.name='Exposure/scene'
     let bloom:Target|undefined,read:Target|undefined,write:Target|undefined
     const handler=renderer.debug.onShaderError

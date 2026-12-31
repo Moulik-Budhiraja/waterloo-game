@@ -1,5 +1,6 @@
 /// <reference lib="es2024.arraybuffer" />
 import {terrainSeams} from './things/weeds-and-volunteer-plants/seams.ts'
+import {buildNow} from './mesh.ts'
 import {pits,excavate} from './excavation.ts'
 import {qLocal} from './quantum-plan.ts'
 import {unionLocal} from './union-plan.ts'
@@ -13,6 +14,10 @@ import {surveyLand} from './things/ground-surfaces/masks.ts'
 const compileSurvey=Surfaces.prototype.compile
 function discard(a:T.TypedArray){
   if(a.byteLength&&a.buffer instanceof ArrayBuffer)a.buffer.transfer?.(0)
+}
+
+function abandon(steps:Iterator<void,unknown>){
+  steps.return?.()
 }
 
 type Tile={key:string,mesh:T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>,texture:T.Texture,used:number}
@@ -31,6 +36,11 @@ export class Terrain {
     this.ground=ground;this.gfx=gfx;this.all=new Set(data.tiles)
   }
   shape(x:number,z:number,surfaces=this.ground.surfaces){
+    return buildNow(Terrain.build(this.ground,x,z,surfaces))
+  }
+  // Travel, edits and streaming use precisely the same triangulation. A
+  // distant tile can pause between strips without exposing a partial mesh.
+  private static *build(source:Ground,x:number,z:number,surfaces=source.surfaces):Generator<void,T.BufferGeometry>{
     const w=128,s=w+1
     const positions=new Float32Array(s*s*3),uv=new Float32Array(s*s*2),n=new Float32Array(s*s*3)
     // The unsplit grid fits in 16 bits. Only excavation and subdivision
@@ -38,11 +48,12 @@ export class Terrain {
     const base=new T.Uint16BufferAttribute(w*w*6,1),indices=base.array
     const split:[number,number,number][]=[]
     let count=0
-    const ground=surfaces?.base??this.ground,cell=(u:number,v:number)=>ground.fine?.[Math.round(v*.5+ground.half)*ground.width+Math.round(u*.5+ground.half)]||1
+    const ground=surfaces?.base??source,cell=(u:number,v:number)=>ground.fine?.[Math.round(v*.5+ground.half)*ground.width+Math.round(u*.5+ground.half)]||1
     // Each survey height contributes to four normals. Keep the ungraded
     // samples at full precision until the differences reach the normal buffer.
     const raw=new Float64Array(s*s)
     for(let j=0;j<=w;j++)for(let i=0;i<=w;i++){
+      if(!i&&j%4===0)yield
       const k=j*s+i,a=k*3,px=x+i*2,pz=z+j*2
       positions[a]=px;positions[a+1]=ground.at(px,pz);positions[a+2]=pz
       raw[k]=ground.raw(px,pz)
@@ -74,7 +85,9 @@ export class Terrain {
     let [coords,normals,map]=dig?excavate(positions,n,uv,index,2):[positions,n,uv]
     if(split.length){
       const pos:number[]=[],nor:number[]=[],tex:number[]=[],first=coords.length/3
+      let batch=0
       for(const [i,j,k] of split){
+        if(batch++%8===0)yield
         const px=x+i*2,pz=z+j*2,c=cell(px,pz),start=first+pos.length/3,q=c+1
         // Along an edge shared with a coarser cell, keep to that cell's facets.
         const edge=(a:number,b:number,near:number,along:boolean)=>{
@@ -120,9 +133,15 @@ export class Terrain {
     const surface=new T.Uint8BufferAttribute(coords.length/3,1)
     g.setAttribute('surface',surface)
     const original=g.index!,compile=surfaces?.compile
-    let tile:T.BufferGeometry
-    try{tile=compile?.call(surfaces,g,x,z)??g}
-    catch(error){g.dispose();throw error}
+    let tile:T.BufferGeometry|undefined
+    try{
+      tile=surfaces&&compile===compileSurvey
+        ?yield* surfaces.compileSteps(g,x,z)
+        :compile?.call(surfaces,g,x,z)??g
+    }finally{
+      // A failed or superseded survey never hands its private grid to a mesh.
+      if(!tile)g.dispose()
+    }
     // The survey replaces this private grid in full. Other compilers can
     // retain the input, as can every reader of a published or retired tile.
     if(compile===compileSurvey&&tile.index!==original){
@@ -131,22 +150,63 @@ export class Terrain {
     }
     return tile
   }
-  load(i:number,j:number){
+  private urgent=new Set<Promise<void>>()
+  private nextFrame?:Promise<void>
+  private until=0
+  // Share one slice among all tiles that finish downloading together.
+  private slice(){
+    return this.nextFrame??=new Promise<void>(resolve=>requestAnimationFrame(()=>{
+      this.nextFrame=undefined
+      this.until=performance.now()+1.5
+      resolve()
+    }))
+  }
+  load(i:number,j:number,stream=false){
     const key=i+'_'+j
     if(this.tiles.has(key)||!this.all.has(key))return Promise.resolve()
     const req=this.pending.get(key)
-    if(req)return req
-    const promise=(this.image?this.image(key):this.gfx.loader.loadAsync(URL_BASE+'land/'+key+'.png')).then(texture=>{
-      if(this.pending.get(key)!==promise){texture.dispose();return}
+    if(req){
+      if(!stream)this.urgent.add(req)
+      return req
+    }
+    const promise=(this.image?this.image(key):this.gfx.loader.loadAsync(URL_BASE+'land/'+key+'.png')).then(async texture=>{
+      const current=()=>this.pending.get(key)===promise&&this.all.has(key)
+      if(!current()){texture.dispose();return}
+      const x=i*256,z=j*256
       let geometry:T.BufferGeometry|undefined,material:T.MeshLambertMaterial|undefined,mesh:Tile['mesh']|undefined
       try{
+        // A plan prepared by world streaming already owns the survey mesh
+        // and its matching contacts. Only slice tiles we still have to build.
+        geometry=this.ground.surfaces?.take(key)
+        if(!geometry&&(!stream||typeof requestAnimationFrame==='undefined'))geometry=this.shape(x,z)
+        if(!geometry){
+          let surface=this.ground.surfaces
+          let steps=Terrain.build(this.ground,x,z),revision=surface?.revision,original=surface?.original
+          for(;;){
+            if(!this.urgent.has(promise)&&performance.now()>this.until){
+              await this.slice()
+              if(!current()){abandon(steps);texture.dispose();return}
+              geometry=this.ground.surfaces?.take(key)
+              if(geometry){abandon(steps);break}
+              if(surface!==this.ground.surfaces||revision!==surface?.revision||original!==surface?.original){
+                abandon(steps)
+                surface=this.ground.surfaces
+                steps=Terrain.build(this.ground,x,z);revision=surface?.revision;original=surface?.original
+              }
+            }
+            const part=steps.next()
+            if(part.done){geometry=part.value;break}
+          }
+        }
         texture.anisotropy=4
-        geometry=this.ground.surfaces?.take(key)??this.shape(i*256,j*256)
         material=this.gfx.material(texture)
         mesh=new T.Mesh(geometry,material)
         surveyLand(mesh)
         terrainSeams(material)
-        mesh.receiveShadow=true;mesh.renderOrder=-2
+        // Shade the surveyed pavement after opaque objects have filled depth.
+        // Strict depth keeps the original winner for coplanar painted details.
+        mesh.receiveShadow=true;mesh.renderOrder=2
+        material.depthFunc=T.LessDepth
         this.group.add(mesh)
         this.tiles.set(key,{key,mesh,texture,used:this.gen})
       }catch(error){
@@ -154,7 +214,10 @@ export class Terrain {
         geometry?.dispose();texture.dispose();material?.dispose()
         throw error
       }
-    }).finally(()=>{if(this.pending.get(key)===promise)this.pending.delete(key)})
+    }).finally(()=>{
+      this.urgent.delete(promise)
+      if(this.pending.get(key)===promise)this.pending.delete(key)
+    })
     this.pending.set(key,promise)
     return promise
   }
@@ -174,6 +237,7 @@ export class Terrain {
   }
   clear(){
     this.pending.clear()
+    this.urgent.clear()
     for(const t of this.tiles.values())this.drop(t)
   }
   private drop(t:Tile){
@@ -185,7 +249,7 @@ export class Terrain {
     for(const [i,j] of this.near(x,z)){
       const t=this.tiles.get(i+'_'+j)
       if(t)t.used=this.gen
-      else if(!this.pending.has(i+'_'+j))void this.load(i,j).catch(e=>{
+      else if(!this.pending.has(i+'_'+j))void this.load(i,j,true).catch(e=>{
         if(e.name!=='AbortError')(this.onError??console.error)(e)
       })
     }

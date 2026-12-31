@@ -6,7 +6,7 @@ import type {Traffic} from '../../traffic.ts'
 import {accessMark,paint} from '../../streets-paint.ts'
 import {cleared} from '../../edge-stones.ts'
 import {trunkRadius,young} from '../../canopy.ts'
-import {local} from '../../geo.ts'
+import {afterRow,bounds,Grid,local,type Rect} from '../../geo.ts'
 import type {Layout} from '../../layout.ts'
 import {railPage} from './rail.ts'
 import type {CampusProps} from '../../site.ts'
@@ -16,7 +16,6 @@ import type {Block,Tree,Assembly} from '../../data.ts'
 import type {Crowd,Resident} from '../../crowd.ts'
 import type {Woods} from '../../trees.ts'
 import type {Stroll} from '../../paths.ts'
-import {bounds,Grid,type Rect} from '../../geo.ts'
 import type {WorldStreaming} from './index.ts'
 import {consumeJSON} from './input.ts'
 
@@ -304,8 +303,7 @@ export class LocalScene {
       if(!fixed){
         this.blockOrder.set(l,row)
         release.push(index(plan.blocks,l,bounds(block.p),1,q=>this.blockOrder.get(q)!))
-        const i=plan.layouts.findIndex(q=>this.blockOrder.get(q)!>row)
-        const at=i<0?plan.layouts.length:i
+        const at=afterRow(plan.layouts,row,q=>this.blockOrder.get(q)!)
         plan.layouts.splice(at,0,l)
         plan.data.blocks.splice(at,0,block)
         release.push(()=>{

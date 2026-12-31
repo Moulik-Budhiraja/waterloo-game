@@ -1,4 +1,4 @@
-import {identifyLand} from '../ground-surfaces/masks.ts'
+import {identifyLand,landBitmap} from '../ground-surfaces/masks.ts'
 import type {Campus,Block,Tree} from '../../data.ts'
 import {LocalScene} from './local.ts'
 import {validReceipt} from '../../custody.ts'
@@ -180,6 +180,19 @@ export class Session{
     const blob=new Blob([bytes],{type:'image/png'})
     bytes.transfer?.(0)
     return world.decode(signal,async()=>{
+      // Decode and orient this data texture before its first draw. Several
+      // tiles can first appear together in one side of a car reflection.
+      const bitmap=typeof createImageBitmap==='function'&&await createImageBitmap(blob,{
+        imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'
+      }).catch(()=>undefined)
+      if(bitmap){
+        if(signal.aborted){bitmap.close();signal.throwIfAborted()}
+        const texture=landBitmap(bitmap)
+        identifyLand(texture,land.digest)
+        return texture
+      }
+      // Some WebGL browsers only support the image element decode path.
+      signal.throwIfAborted()
       const img=new Image(),url=URL.createObjectURL(blob)
       try{
         img.src=url;await img.decode()

@@ -59,14 +59,15 @@ function support(site:CampusProps,p:Anchor,other:Track){
   }),'rail')
 }
 type Owns=(x:number,z:number)=>boolean
+// The street-running part of the route has its own side supports after
+// the tracks separate. A mast can be on the other side of a page edge.
+const southPoles:Ring=[[1346.84,641.22],[1358.44,642.41],[1369.37,652.64],[1387.78,684.19],
+  [1402.3,708.64],[1418.35,736.1],[1432.64,760.21],[1445.71,782.38]]
+const northPoles:Ring=[[1334.77,614.93],[1359.89,619.28],[1383.47,631.41],[1419.24,643.31],[1448.4,651.41],[1479.88,651.75]]
 function wires(site:CampusProps,track:Track,other:Track,owns:Owns){
   const poles=anchors(track)
   if(track.south)for(const pole of poles)if(owns(pole.x,pole.z))support(site,pole,other)
-  // The final part of the route is integrated into the street. Side
-  // supports follow the two swept curves after the tracks separate.
-  for(const [x,z] of track.south?[[1346.84,641.22],[1358.44,642.41],[1369.37,652.64],[1387.78,684.19],
-    [1402.3,708.64],[1418.35,736.1],[1432.64,760.21],[1445.71,782.38]]:
-    [[1334.77,614.93],[1359.89,619.28],[1383.47,631.41],[1419.24,643.31],[1448.4,651.41],[1479.88,651.75]]){
+  for(const [x,z] of track.south?southPoles:northPoles){
     const d=track.nearest(x,z)
     poles.push({x,z,d,track})
     if(!owns(x,z))continue
@@ -139,8 +140,16 @@ function platformTrack(x:number,z:number){
 }
 export function rails(site:CampusProps,track:Track,page?:Pt){
   const owns:Owns=page?(x,z)=>x>=page[0]&&x<page[0]+256&&z>=page[1]&&z<page[1]+256:()=>true
-  const section=page?track.section(...page):track
+  // Wires start on the centreline and fence paths start at most 3.609 m
+  // away. Avoid scanning the entire route for each distant streaming page.
+  const section=page?track.section(page[0]-4,page[1]-4,256+8):track
   const other=site.tracks.find(t=>t!==track)!
+  if(!section){
+    const onPage=([x,z]:Pt)=>owns(x,z)
+    if((track.south&&wireSupports.some(onPage))||(track.south?southPoles:northPoles).some(onPage))
+      wires(site,track,other,owns)
+    return
+  }
   // The gates reserve more space than the cast walkway. Intersect its
   // two edges with the actual track chords without moving signal limits.
   const eng=site.plan.engineering
@@ -166,7 +175,6 @@ export function rails(site:CampusProps,track:Track,page?:Pt){
   const outward=track.south?1:-1
   wires(site,track,other,owns)
   railFence(site,track,owns)
-  if(!section)return
   // Clip individual ties, the concrete panels and both sets of flangeways at
   // the *edges* of crossings, including pedestrian-only crossings.
   function* sleepers(d:number,len:number,start:boolean,end:boolean,skew:number){

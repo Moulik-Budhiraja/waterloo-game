@@ -79,25 +79,72 @@ export async function meadow(phys:Physics,gfx:Graphics,mobile:boolean){
   }
   const size=Math.ceil((radius+5)/step),mesh=new T.InstancedMesh(geometry,mat,(size*2+1)**2)
   mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.count=0
-  const matrix=new T.Matrix4(),scale=new T.Vector3()
-  let cx=Infinity,cz=Infinity,revision=0
-  function update(x:number,z:number){
-    const u=Math.round(x/3),v=Math.round(z/3)
-    if(u===cx&&v===cz&&revision===(phys.plan.terrain.surfaces?.revision??0))return
-    revision=phys.plan.terrain.surfaces?.revision??0
-    cx=u;cz=v;mesh.count=0
-    const i0=Math.round(3*u/step),j0=Math.round(3*v/step)
-    for(let i=i0-size;i<=i0+size;i++)for(let j=j0-size;j<=j0+size;j++){
-      if((i-i0)**2+(j-j0)**2>size*size)continue
-      const rand=random(Math.imul(i,73856093)^Math.imul(j,19349663))
-      const px=(i+rand())*step,pz=(j+rand())*step
-      if(!lawnAt(phys,px,pz))continue
-      const h=.65+.52*rand()+.17*Math.sin(px*.83+pz*.39)
-      matrix.makeRotationY(rand()*Math.PI*2).scale(scale.set(1.2,h,1.2))
-      mesh.setMatrixAt(mesh.count++,matrix.setPosition(px,phys.plan.terrain.finished(px,pz),pz))
-    }
-    mesh.instanceMatrix.needsUpdate=true
+  const ground=phys.plan.terrain
+  const fill=grassPatch(mesh,size,step,(x,z)=>lawnAt(phys,x,z)?ground.finished(x,z):undefined)
+  let revision:number|undefined,original:boolean|undefined
+  function update(x:number,z:number,force=false,stream=false){
+    const surface=ground.surfaces
+    fill(x,z,force||surface?.revision!==revision||surface?.original!==original,stream)
+    revision=surface?.revision;original=surface?.original
   }
   bindLawn(gfx,mesh,time=>{clock=time})
-  return {mesh,update}
+  return {mesh,update,advance:fill.advance}
+}
+
+// Each clump is seeded by its grid address. A three-metre move leaves most of
+// the disk unchanged, including the expensive negative tests along pavements.
+// Keep just the last disk and repack in the same order as a fresh planting.
+export function grassPatch(mesh:T.InstancedMesh,size:number,step:number,height:(x:number,z:number)=>number|undefined){
+  const matrix=new T.Matrix4(),scale=new T.Vector3(),width=2*size+1
+  const packed=new Float32Array(mesh.instanceMatrix.array.length)
+  let last=new Int32Array(width*width),next=new Int32Array(width*width)
+  let cx=Infinity,cz=Infinity
+  let job:Generator<void>|undefined
+  function* plant(i0:number,j0:number){
+    next.fill(0)
+    let count=0,sampled=0
+    for(let i=i0-size;i<=i0+size;i++)for(let j=j0-size;j<=j0+size;j++){
+      if((i-i0)**2+(j-j0)**2>size*size)continue
+      const slot=(i-i0+size)*width+(j-j0+size),a=i-cx+size,b=j-cz+size
+      const prior=a>=0&&a<width&&b>=0&&b<width?last[a*width+b]:0
+      if(prior){
+        if(prior<0){next[slot]=-1;continue}
+        mesh.getMatrixAt(prior-1,matrix)
+      }else{
+        if(sampled++===512){sampled=1;yield}
+        const rand=random(Math.imul(i,73856093)^Math.imul(j,19349663))
+        const px=(i+rand())*step,pz=(j+rand())*step
+        const y=height(px,pz)
+        if(y===undefined){next[slot]=-1;continue}
+        const h=.65+.52*rand()+.17*Math.sin(px*.83+pz*.39)
+        matrix.makeRotationY(rand()*Math.PI*2).scale(scale.set(1.2,h,1.2)).setPosition(px,y,pz)
+      }
+      matrix.toArray(packed,16*count)
+      next[slot]=++count
+    }
+    mesh.instanceMatrix.array.set(packed.subarray(0,count*16))
+    mesh.count=count
+    const swap=last;last=next;next=swap;cx=i0;cz=j0
+    mesh.instanceMatrix.clearUpdateRanges()
+    if(mesh.count)mesh.instanceMatrix.addUpdateRange(0,mesh.count*16)
+    mesh.instanceMatrix.needsUpdate=true
+  }
+  function advance(){
+    if(job?.next().done)job=undefined
+  }
+  function fill(x:number,z:number,force=false,stream=false){
+    const i0=Math.round(3*Math.round(x/3)/step),j0=Math.round(3*Math.round(z/3)/step)
+    if(force)cx=Infinity
+    if(i0===cx&&j0===cz){job=undefined;return}
+    // The old patch extends five metres past the visible blades. Keep it
+    // intact for a one-cell move and publish the new patch in one upload.
+    if(stream&&Math.max(Math.abs(i0-cx),Math.abs(j0-cz))*step<4){
+      if(job)advance()
+      else job=plant(i0,j0)
+      return
+    }
+    job=plant(i0,j0)
+    while(job)advance()
+  }
+  return Object.assign(fill,{advance})
 }

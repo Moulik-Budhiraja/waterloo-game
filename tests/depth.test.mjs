@@ -3,6 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {depthBatch} from '../src/things/level-of-detail/depth.ts'
+import {fixturesOnly,roomFinishes} from '../src/fixture-surfaces.ts'
 import {coverage,occlusion,panels,replayDepth,rigidContents,roomShell} from '../src/things/level-of-detail/occlusion.ts'
 
 function triangleList(n=100){
@@ -19,8 +20,9 @@ function triangleList(n=100){
   return g
 }
 
-function fixture(n){
+function fixture(n,city=false){
   const scene=new T.Scene(),building=new T.Group(),camera=new T.PerspectiveCamera(),material=new T.MeshLambertMaterial()
+  if(city)Object.assign(material,{fixturesOnly})
   const renderer={xr:{isPresenting:false},capabilities:{},clippingPlanes:[]}
   const g=triangleList(n),source=new T.Mesh(g,material)
   scene.add(building)
@@ -42,6 +44,67 @@ function fixture(n){
   }
   return {scene,camera,g,building,renderer,material,source,proxy,v,draw}
 }
+
+test('dense shells seed only the current opaque list and restore the source pose',()=>{
+  const {scene,camera,source,building,proxy,renderer,g,material}=fixture(4000,true)
+  const room=Object.assign(new T.MeshLambertMaterial(),{roomFinishes})
+  const inside=new T.Mesh(g,room),other=new T.Mesh(g,new T.MeshLambertMaterial())
+  inside.position.set(4,3,-2)
+  building.add(inside,other)
+  const rows=[source,inside,other].map(object=>({object,material:object.material,geometry:object.geometry,group:null}))
+  const draws=[]
+  renderer.renderLists={get:(world,index)=>{
+    assert.equal(world,scene)
+    assert.equal(index,0)
+    return {opaque:rows}
+  }}
+  renderer.renderBufferDirect=(c,s,geometry,m,o,group)=>{
+    assert.equal(c,camera)
+    assert.equal(s,scene)
+    assert.equal(geometry,o.geometry)
+    assert.equal(group,null)
+    assert.equal(m.colorWrite,false)
+    assert.equal(m.depthWrite,true)
+    assert.ok(m.polygonOffset&&m.polygonOffsetUnits>0)
+    assert.match(m.fragmentShader,/code>=256\.\|\|code==24\.\|\|code==170\.\|\|code==172\.\)discard/)
+    assert.deepEqual(o.modelViewMatrix,new T.Matrix4().multiplyMatrices(c.matrixWorldInverse,o.matrixWorld))
+    draws.push(o)
+  }
+  function prime(){
+    draws.length=0
+    scene.updateMatrixWorld()
+    camera.updateMatrixWorld()
+    scene.onBeforeRender(renderer,scene,camera)
+    if(proxy.visible)proxy.onAfterRender(renderer,scene,camera,proxy.geometry,proxy.material,null)
+    scene.onAfterRender(renderer,scene,camera)
+    return draws
+  }
+  camera.position.set(2,1,5)
+  const pose=inside.modelViewMatrix.clone()
+  assert.deepEqual(prime(),[source,inside])
+  assert.deepEqual(inside.modelViewMatrix,pose)
+  rows.shift()
+  assert.deepEqual(prime(),[inside])
+  for(const change of [{alphaTest:.5},{transparent:true},{depthWrite:false},{stencilWrite:true},
+    {polygonOffset:true},{side:T.DoubleSide},{clippingPlanes:[new T.Plane()]},{colorWrite:false}]){
+    const key=Object.keys(change)[0],original=room[key]
+    Object.assign(room,change)
+    assert.deepEqual(prime(),[])
+    room[key]=original
+  }
+  inside.onBeforeRender=()=>{}
+  assert.deepEqual(prime(),[])
+  inside.onBeforeRender=T.Mesh.prototype.onBeforeRender
+  rows[0].group={start:0,count:30}
+  assert.deepEqual(prime(),[])
+  rows[0].group=null
+  rows[0].object=new T.InstancedMesh(g,room,1)
+  assert.deepEqual(prime(),[])
+  rows[0].object=inside
+  inside.geometry=triangleList(4000)
+  assert.deepEqual(prime(),[])
+  assert.equal(source.material,material)
+})
 
 test('turns reuse one depth-only wall draw while the actual mesh stays intact',()=>{
   const {camera,material,source,proxy,v,g,draw}=fixture()

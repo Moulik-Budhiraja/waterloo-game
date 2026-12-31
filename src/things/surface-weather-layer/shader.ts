@@ -4,12 +4,36 @@ import {rainHeight} from '../../shelter.ts'
 import {tracked} from '../material-library/world.ts'
 
 export const intervals=64,crowns=64,panes=20,edits=24
+const strips=32,pitch=6
 const array=(n:number)=>({value:new Float32Array(n)})
 export function uniforms(){
   return {swThin:array(9),swFilmActive:{value:0},swLocal:{value:null as DataTexture|null},swCount:{value:0},swPages:array(16*4),swHeights:array(16*2),swHistory:array(4*intervals),swStart:array(4),swTest:array(4),swPatch:array(4),swOrigin:array(3),
-    swCanopy:array(8*crowns),swPlanes:array(12*panes),swEdits:array(8*edits),
+    swCanopy:array(8*crowns),swStrips:{value:new Uint32Array(4*strips)},swCorner:array(2),
+    swPlanes:array(12*panes),swEdits:array(8*edits),
     swCold:array(4*intervals),swWinter:array(4),swFrozenPins:array(2),swNeeded:{value:0},swTravel:{value:0},swMoving:{value:0},swMotion:array(8*32),
     swPin:{value:-1},swTrees:{value:0},swRoofs:{value:0},swChanges:{value:0}}
+}
+
+// Intersect an east-west and a north-south list before testing individual
+// crowns. Each strip holds two 32-bit words for each axis. The outermost
+// strips extend to infinity so a treetop can overhang the indexed area.
+export function indexCrowns(u:ReturnType<typeof uniforms>,x:number,z:number){
+  const masks=u.swStrips.value.fill(0),corner=u.swCorner.value,v=u.swCanopy.value
+  corner[0]=(Math.floor(x/pitch)-strips/2)*pitch
+  corner[1]=(Math.floor(z/pitch)-strips/2)*pitch
+  const strip=(p:number)=>Math.max(0,Math.min(strips-1,Math.floor(p/pitch)))
+  for(let i=0;i<u.swTrees.value;i++){
+    const k=i*8,bit=1<<(i&31)
+    // The two rows are orthogonal unit directions divided by the radii.
+    // Pad the longer radius for highp arithmetic on the uploaded floats.
+    const r=1/Math.min(Math.hypot(v[k+4],v[k+5]),Math.hypot(v[k+6],v[k+7]))
+    const pad=r>1e-5&&r<1e4&&Math.max(Math.abs(x),Math.abs(z))<1e5?r*1.01+.1:Infinity
+    for(let axis=0;axis<2;axis++){
+      const p=v[k+axis]-corner[axis],word=axis*2+(i>>>5)
+      const lo=Number.isFinite(p)?strip(p-pad):0,hi=Number.isFinite(p)?strip(p+pad):strips-1
+      for(let j=lo;j<=hi;j++)masks[4*j+word]|=bit
+    }
+  }
 }
 
 export const equations=`
@@ -18,6 +42,8 @@ uniform vec4 swStart,swTest,swPatch;
 uniform vec3 swOrigin;
 uniform float swPin;
 uniform vec4 swCanopy[${2*crowns}],swPlanes[${3*panes}],swEdits[${2*edits}];
+uniform highp uvec4 swStrips[${strips}];
+uniform vec2 swCorner;
 uniform vec4 swCold[${intervals}],swWinter;
 uniform vec2 swFrozenPins;
 uniform float swNeeded,swTravel;
@@ -64,8 +90,18 @@ float swIntegrate(vec4 start,vec2 rest,float A,bool regular){
   return W;
 }
 float swThrough(vec3 p,vec2 self){
+  if(swTrees==0)return 1.;
+  ivec2 cell=ivec2(clamp(floor((p.xz-swCorner)/${pitch}.),vec2(0.),vec2(${strips-1}.)));
+  uvec2 rows=swStrips[cell.x].xy & swStrips[cell.y].zw;
   float E=1.;
-  for(int i=0;i<swTrees;i++){
+  // Extract the lowest bit first to retain the original multiplication
+  // order. A power of two is exact in float32, including bit 31.
+  while(any(notEqual(rows,uvec2(0u)))){
+    int word=rows.x==0u?1:0;
+    uint bits=rows[word];
+    rows[word]=bits&(bits-1u);
+    uint bit=bits&(~bits+1u);
+    int i=word*32+int(floatBitsToUint(float(bit))>>23u)-127;
     vec4 t=swCanopy[2*i];
     if(p.y>=t.z||all(lessThan(abs(t.xy-self),vec2(.001))))continue;
     vec4 m=swCanopy[2*i+1];
@@ -207,7 +243,7 @@ vec4 swLayer(vec3 p,float up,vec2 rest,float level,vec2 self){
   if(swFilmActive>0.&&up>0.&&(level==0.||level== -3.||level== -4.)){
     int k=level== -4.?4:0;
     vec3 sun=vec3(swThin[6],swThin[7],swThin[8]);
-    if(k==0&&sun.y>0.)for(int i=1;i<=12;i++){
+    if(k==0&&sun.y>0.&&(swThin[0]!=swThin[2]||swThin[1]!=swThin[3]))for(int i=1;i<=12;i++){
       vec3 a=p+sun*float(i);
       if(max(abs(a.x-roofCentre.x),abs(a.z-roofCentre.y))<48.&&roofAt(a.xz)>a.y+.01){k=2;break;}
     }

@@ -1,3 +1,4 @@
+import {transparent} from '../../pane-passes.ts'
 import type {Startup} from '../performance-budget/index.ts'
 import {bridge} from '../game-clock/thing.ts'
 import * as T from 'three'
@@ -214,8 +215,7 @@ export function collect(ctx:Context,host:ReturnType<typeof registry>,scene:Rende
           break
         }
         o.updateWorldMatrix(true,false)
-        const glazing=(o.material as T.Material).transparent
-        const result=readFixed(o,{building,level:room?.level??0,room:!!room,glazing},cx,cz)
+        const result=readFixed(o,{building,level:room?.level??0,room:!!room,glazing:transparent(o)},cx,cz)
         heads.push(...result.signals)
         for(const row of result.records){
           const {x,y,z}=row.position

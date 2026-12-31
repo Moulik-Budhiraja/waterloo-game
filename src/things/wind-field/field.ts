@@ -121,16 +121,30 @@ function front(time:Pick<Civil,'instant'|'month'>,east:number,south:number,pulse
     },
     quiet:a.quiet
   }
-  const b=band(sectors[(first+1)&15],time.instant,prepare),other=1-weight
+  // The same box can cross two gusts several cycles apart. Remember
+  // each sector's interval independently. A point outside either one
+  // still samples the exact cycle for that sector.
+  let nextStart=NaN,nextOnset=0,nextPeak=0
+  function prepareNext(event:Event){
+    if(nextStart===12*event.n||!Number.isSafeInteger(12*event.n))return
+    nextStart=12*event.n
+    nextOnset=event.onset
+    nextPeak=peak(event,winter)
+  }
+  const b=band(sectors[(first+1)&15],time.instant,prepareNext),other=1-weight
   return {
     gust:(x:number,z:number)=>{
       const u=a.phase(x,z),v=b.phase(x,z)
-      const q=u-start,r=v-start
-      if(q>=-2&&q<=13&&r>=-2&&r<=13)
-        return amplitude*envelope(q-onset)*other+amplitude*envelope(r-onset)*weight
-      return samplePhase(u)*other+samplePhase(v)*weight
+      const q=u-start,r=v-nextStart
+      const left=q>=-2&&q<=13?amplitude*envelope(q-onset):samplePhase(u)
+      const right=r>=-2&&r<=13?nextPeak*envelope(r-nextOnset):samplePhase(v)
+      return left*other+right*weight
     },
-    quiet:(x0:number,z0:number,x1:number,z1:number)=>a.quiet(x0,z0,x1,z1)&&b.quiet(x0,z0,x1,z1)
+    quiet:(x0:number,z0:number,x1:number,z1:number)=>{
+      // Visit both boxes even when the first one contains a front.
+      const left=a.quiet(x0,z0,x1,z1),right=b.quiet(x0,z0,x1,z1)
+      return left&&right
+    }
   }
 }
 export function schedule(time:Pick<Civil,'instant'|'month'>,east:number,south:number,pulse?:Pulse){

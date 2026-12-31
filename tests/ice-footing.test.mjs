@@ -86,3 +86,69 @@ test('frozen deposits, local meltwater and explicit zero overrides take the full
   env.replacePins('safe',{ice:0})
   assert.equal(probe(),1)
 })
+
+test('moving tyre films match the full contact through warm rain, shelter, freezing and thaw',t=>{
+  const {qa,env,layer,surface,player}=street(t)
+  qa.reset('E','Clear')
+  qa.force({air:{celsius:10,precipitation:'rain',rateMmH:6}})
+  qa.advanceFilm(60)
+  const read=({wetness,ice,snowDepthM,celsius})=>({wetness,ice,snowDepthM,celsius})
+  const check=(code=4,normal=[0,1,0])=>{
+    const p={...player,part:'walk',code,normal,level:'ground'}
+    const contact=read(layer.service.traction(p))
+    assert.deepEqual(contact,read(layer.service.sample(p)))
+    return contact
+  }
+  assert.ok(check().wetness>0)
+  assert.equal(check(1).wetness,0)
+  for(const exposure of ['inside','covered','open']){
+    env.supply(surface,{exposure})
+    const {wetness}=check(4,[0,.6,.8])
+    if(exposure==='open')assert.ok(wetness>0)
+    else assert.equal(wetness,0)
+  }
+  qa.force({air:{celsius:.5}})
+  qa.advanceFilm(300)
+  qa.shadeRay('clear')
+  const sunny=check()
+  qa.shadeRay('opaque')
+  assert.ok(check().ice>sunny.ice)
+  qa.force({air:{celsius:8}})
+  qa.advanceFilm(600)
+  assert.equal(check().ice,0)
+  qa.force({I:.2,L:0,T:.3})
+  assert.ok(check().ice>0)
+  env.replacePins('slush',{local:[{surface,values:{ice:0,wetness:.75}}]})
+  assert.deepEqual(check(),{wetness:.75,ice:0,snowDepthM:0,celsius:-4})
+})
+
+test('a frozen patch overrides the background film only in its own quarter-metre cell through reloads and resets',t=>{
+  const {qa,player,layer}=street(t)
+  qa.reset('E','Clear')
+  const query=(x=player.x,z=player.z)=>{
+    const p={x,y:player.y,z,level:'ground',part:'walk',normal:[0,1,0],code:4}
+    const {wetness,ice,snowDepthM,celsius}=layer.service.sample(p)
+    const local=layer.service.traction(p)
+    assert.deepEqual(local,{wetness,ice,snowDepthM,celsius})
+    return local.ice
+  }
+  qa.force({air:{celsius:8,precipitation:'rain',rateMmH:6}})
+  qa.advanceFilm(60)
+  assert.equal(query(),0)
+  qa.force({I:.2,L:0,T:.25})
+  assert.ok(query()>0)
+  const x=Math.floor(player.x*4)/4,z=Math.floor(player.z*4)/4
+  assert.ok(query(x+.2499,z+.2499)>0)
+  assert.equal(query(x+.25,z),0)
+  assert.equal(query(x,z-.00001),0)
+  assert.equal(query(player.x+8,player.z),0)
+  assert.equal(query(player.x,player.z-8),0)
+  qa.detail('disabled')
+  assert.equal(query(),0)
+  qa.detail('auto')
+  assert.ok(query()>0)
+  assert.equal(qa.saveReload(),true)
+  assert.ok(query()>0)
+  qa.reset('E','Clear')
+  assert.equal(query(),0)
+})

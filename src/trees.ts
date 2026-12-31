@@ -3,11 +3,11 @@ import type {Tree} from './data.ts'
 import * as T from 'three'
 import {instanceRows} from './instance-updates.ts'
 import {cleared} from './edge-stones.ts'
-import {Batch,BARK,tint} from './mesh.ts'
+import {Batch,BARK,clipInstances,tint} from './mesh.ts'
 import type {Graphics} from './graphics.ts'
 import {plants} from './things/wind-field/foliage.ts'
 import {canopy,spread,youngWidth} from './canopy.ts'
-import {Grid,clamp,random} from './geo.ts'
+import {Grid,afterRow,clamp,random} from './geo.ts'
 import type {Plan} from './layout.ts'
 const tau=2*Math.PI
 const greens=[0x8bb342,0xb5ca52,0x709345,0xaac649,0x8fae3f,0x688c42,0x7ea76a,0x99ac39,0x89a345,0x759856]
@@ -223,6 +223,9 @@ export class Woods {
       const capacity=hazel?1:lod===0?128:lod===1?250:1296
       const bark=new T.InstancedMesh(tree.wood,wood,capacity)
       const crown=new T.InstancedMesh(tree.leaf,leaves,capacity)
+      // Allow the full crown sway at the maximum weather wind speed.
+      clipInstances(bark)
+      clipInstances(crown,1.1)
       for(const mesh of [bark,crown]){
         mesh.frustumCulled=false;mesh.castShadow=lod<2;mesh.receiveShadow=true
         mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
@@ -253,7 +256,10 @@ export class Woods {
       this.grid.add(item,x,z)
       if(!streamed)return
       const list=this.grid.at(x,z)!
-      if(list.length>1)list.sort((a,b)=>a.row-b.row)
+      if(list.length>1&&list[list.length-2].row>row){
+        list.pop()
+        list.splice(afterRow(list,row,t=>t.row),0,item)
+      }
       return ()=>{
         const at=list.indexOf(item)
         if(at<0)return

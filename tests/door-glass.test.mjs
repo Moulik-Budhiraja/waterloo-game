@@ -136,7 +136,7 @@ test('shop and display glass share the pane program and keep separate weather an
     finishes.update(active?{pack:{arrays:[null,null]}}:undefined)
     const a=compile(display),b=compile(shop)
     assert.equal(display.customProgramCacheKey(),shop.customProgramCacheKey())
-    assert.notEqual(display.customProgramCacheKey(),arch.glazing.customProgramCacheKey())
+    for(const side of arch.glazing)assert.notEqual(display.customProgramCacheKey(),side.customProgramCacheKey())
     assert.equal(a.vertexShader,b.vertexShader)
     assert.equal(a.fragmentShader,b.fragmentShader)
     assert.notEqual(a.uniforms.inkMask,b.uniforms.inkMask)

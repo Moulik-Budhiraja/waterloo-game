@@ -46,7 +46,7 @@ export function choices(){
       const priority=seat?120:service?150:q.inspect||q.book!==undefined?130:160
       const height=seat?.616:service?1.048:q.book!==undefined?1.298:q.hotSauce?1.689:.922
       const id=pointKey(q,c.scope)
-      const target=space(q,touch&&seat?2.344:q.radius,.79,height,seat?.317:.484,q.inspect)
+      const target=space(q,touch&&seat?2.344:q.radius,.79,height,seat?.317:.484,q.inspect?.aim??q.inspect)
       // During a rally the camera frames the table. Keep the contact
       // and reach at the player's paddle and aim over the net.
       if(c.rally){target.contact=target.aim;target.aim=c.rally}

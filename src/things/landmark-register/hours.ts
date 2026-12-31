@@ -29,14 +29,22 @@ export function schedule(clock:GameClock,id:string,h:Hours,cleanup:(fn:()=>void)
     key(date)
     jumps.push(clock.boundary(date,0))
   }
+  // Services and tenants can share the same weekly plan. Reuse the last
+  // answer within a clock revision, including a negative result.
+  let lastTime:number,lastRevision:number,open:boolean
   const active=(t:number)=>{
+    if(lastTime===t&&lastRevision===clock.revision)return open
     const date=clock.at(t).date
-    if(h.exceptions[date]?.length===0)return false
-    return keys.some(k=>clock.active(k,t).some(e=>e.serviceDate===date||
+    open=h.exceptions[date]?.length!==0&&keys.some(k=>clock.active(k,t).some(e=>e.serviceDate===date||
       !exceptions.some(([closed,list])=>!list.length&&closed>e.serviceDate&&closed<=date)))
+    lastTime=t;lastRevision=clock.revision
+    return open
   }
-  function edges(a:number,b:number){
-    return [...keys.flatMap(k=>clock.between(k,a,b).map(e=>e.instant)),...jumps.filter(t=>t>a&&t<=b)]
+  function edges(a:number,b:number,crossed?:ReadonlyMap<string,number[]>){
+    // A committed tick already contains the exact events for this interval.
+    // Other queries (including previews of future opening hours) still ask the clock.
+    const times=keys.flatMap(k=>crossed?crossed.get(k)??[]:clock.between(k,a,b).map(e=>e.instant))
+    return [...times,...jumps.filter(t=>t>a&&t<=b)]
   }
   return {id,active,edges,jumps}
 }

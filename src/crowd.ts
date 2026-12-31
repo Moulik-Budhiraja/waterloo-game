@@ -373,7 +373,8 @@ export class Crowd {
           const [x,z]=local(s.x,s.z,s.a,gap,0)
           if(!this.phys.blocked(x,plan.terrain.finished(x,z)+.22,z,.27)&&!plan.at(x,z)&&!this.phys.wet(x,z)){s.x=x;s.z=z}
         }else this.passing.delete(s.id)
-        for(const [x,z] of occupied){
+        for(let i=0;i<occupied.length;i++){
+          const x=occupied[i][0],z=occupied[i][1]
           if(Math.abs(s.x-x)>=.52||Math.abs(s.z-z)>=.52)continue
           const gap=Math.hypot(s.x-x,s.z-z)
           if(gap>=.52)continue

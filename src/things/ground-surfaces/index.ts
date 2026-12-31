@@ -1,3 +1,4 @@
+import {buildNow} from '../../mesh.ts'
 import {columns} from './columns.ts'
 import {joinBorders} from './borders.ts'
 import {deckAt} from './decks.ts'
@@ -192,7 +193,7 @@ export class Surfaces{
  }
  owner(x:number,z:number){
   const c=cell(x,z)
-  return this.groundAt(x,z)?.part??(c&&winner(c,x,z)?.id)
+  return this.locate(x,z)?.part.id??(c&&winner(c,x,z)?.id)
  }
  surface(x:number,z:number){
   if(this.original)return
@@ -266,10 +267,13 @@ export class Surfaces{
    for(const fn of this.listeners)fn({previous,current,body,tick})
  }
  compile(g:T.BufferGeometry,x:number,z:number){
+  return buildNow(this.compileSteps(g,x,z))
+ }
+ *compileSteps(g:T.BufferGeometry,x:number,z:number){
   const tile=x/256+'_'+z/256,faces=new Faces(g,!this.ring),page=this.pages.get(tile)
   const ring=this.ring?.tiles.has(tile)?this.ring:undefined
   if(!ring&&(this.original||!this.ring&&(z!==0||(x!==0&&x!==-256))))return g
-  const stone=ring?.sections(this.base!,x,z,this.overrides,this.original)
+  const stone=ring?yield* ring.sections(this.base!,x,z,this.overrides,this.original):undefined
   g.userData.profiles=stone?.profiles
   const {position:p,normal:n,uv:t}=g.attributes,indices=g.index!.array
   const data=columns(p.array,n.array,t.array),out=data.triangles
@@ -303,6 +307,7 @@ export class Surfaces{
    return false
   }
   for(let i=0;i<indices.length;i+=3){
+   if(i%768===0)yield
    const a=indices[i],b=indices[i+1],d=indices[i+2]
    if(this.original){out.push(a,b,d);continue}
    const u=(p.getX(a)+p.getX(b)+p.getX(d))/3,v=(p.getZ(a)+p.getZ(b)+p.getZ(d))/3
@@ -402,7 +407,9 @@ export class Surfaces{
     prev=q
    }
   }
+  let section=0
   for(const {a,b,part} of stone?.all??[]){
+   if(section++%32===0)yield
    for(let i=0;i<5;i++){
     if(i===4&&!this.original)boundary(a[5],b[5],b[4],part,false)
     else emit(a[i+1],b[i+1],b[i],part)
@@ -413,6 +420,7 @@ export class Surfaces{
    emit(a[0],b[0],toe(b[0]),part,true);boundary(b[0],a[0],a[0],part,true)
   }
   g.userData.curb=(out.length-before)/3
+  yield
   if(!this.original&&stone?.all.length){
    expose(faces,before/3,data,sides)
    g.userData.sideStart=0

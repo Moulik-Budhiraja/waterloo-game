@@ -38,7 +38,7 @@ import {drawFlight} from './things/time-of-day-lighting/flight.ts'
 import {receiver} from './things/night-light-rendering/material.ts'
 import {lightingScenes} from './things/time-of-day-lighting/thing.ts'
 import {moonQA} from './things/moon-and-moonlight/thing.ts'
-import {aerialSky,prepareSky,skyQA} from './things/sky-and-atmosphere/thing.ts'
+import {aerialSky,linkFlight,prepareSky,skyQA} from './things/sky-and-atmosphere/thing.ts'
 import {fogQA} from './things/fog-and-mist/thing.ts'
 import {junction} from './things/junction-control-and-signal-timing/thing.ts'
 import {label as words} from './things/localized-text-system/city.ts'
@@ -162,6 +162,7 @@ import {settingsQA} from './things/settings-menu/qa.ts'
 import {displays,fitting} from './things/settings-menu/display.ts'
 import {onMotion,reduced} from './motion.ts'
 import {Lens} from './lens.ts'
+import {drawTimer,FrameBudget,renderSettings} from './frame-budget.ts'
 import {hosts as exposureHosts} from './things/exposure-and-tonemapping/binding.ts'
 import {LiftPanel} from './lift.ts'
 import {Controls} from './input.ts'
@@ -209,7 +210,8 @@ async function start(){
   scene.background=new T.Color(0xc0d5e3)
   scene.fog=new T.FogExp2(0xb4cbde,.002865)
   const canvas=el<HTMLCanvasElement>('scene')
-  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',alpha:false})
+  // Lens owns scene antialiasing. The canvas only receives a fullscreen pass.
+  const renderer=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',alpha:false})
   shareSceneUniforms(renderer)
   const mobile=matchMedia('(pointer:coarse)').matches
   renderer.shadowMap.enabled=true
@@ -249,9 +251,11 @@ async function start(){
   phys.shellCast=arch.viewCast.bind(arch)
   phys.shellMeshes=arch.cameraMeshes.bind(arch)
   const rooms=new Interiors(phys,gfx,mobile)
-  const mirror=courtMirror(plan,camera,mobile)
+  const budget=new FrameBudget()
+  let adaptive=false
+  const mirror=courtMirror(plan,camera,mobile,budget)
   if(mirror)scene.add(mirror)
-  const atrium=atriumMirror(plan,camera,mobile,gfx)
+  const atrium=atriumMirror(plan,camera,mobile,gfx,budget)
   if(atrium)scene.add(atrium)
   practicePartner(models.street[3])
   lawnPartner(models.street[4])
@@ -736,13 +740,26 @@ async function start(){
   let resolution=1,direct=false
   const baseRatio=()=>Math.min(Math.sqrt((mobile?1400000:3350000)/(innerWidth*innerHeight)),devicePixelRatio,mobile?1.6:1.5)
   const scaleLimit=()=>renderer.capabilities.maxTextureSize/(Math.max(innerWidth,innerHeight)*baseRatio())
+  function sizeTargets(){
+    const chosen=fitting(resolution,scaleLimit())
+    const {output,scale,samples,shadow}=renderSettings(budget.level,innerWidth,innerHeight,devicePixelRatio,mobile)
+    const ratio=output*chosen
+    if(canvas.width!==Math.floor(innerWidth*ratio)||canvas.height!==Math.floor(innerHeight*ratio)||renderer.getPixelRatio()!==ratio)
+      renderer.setDrawingBufferSize(innerWidth,innerHeight,ratio)
+    lens.resize(renderer,scale,samples)
+    const light=sun.shadow
+    if(!mobile&&light.mapSize.x!==shadow){
+      light.map?.dispose()
+      light.map=null
+      light.mapSize.setScalar(shadow)
+      light.normalBias=3.7*extent/shadow
+    }
+  }
   function resize() {
     if(!innerWidth||!innerHeight){lens.size.set(0,0);return}
+    budget.reset()
     camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
-    // A window that has outgrown the device draws the largest choice that fits.
-    renderer.setPixelRatio(baseRatio()*fitting(resolution,scaleLimit()))
-    renderer.setSize(innerWidth,innerHeight,false)
-    lens.resize(renderer)
+    sizeTargets()
     if(paused)hud.map(p)
     dirty=true
   }
@@ -792,7 +809,7 @@ async function start(){
   function refresh(force=false) {
     arch.update(p.x,p.z,force)
     terrain.update(p.x,p.z)
-    grass.update(p.x,p.z)
+    grass.update(p.x,p.z,false,!force)
     site.update(p.x,p.z)
     terminalModels?.(p.x,p.z)
     motors.update(p.x,p.z)
@@ -815,7 +832,14 @@ async function start(){
   exposureHosts.set(city,{lens,renderer,scene,atmosphere,instant:()=>waterloo.projection?.()??NaN,
     flight:()=>document.body.classList.contains('flying')})
   displays.set(city,{canvas:renderer.domElement,coarse:mobile,scaleLimit,render,
-    setScale(scale){if(scale!==resolution){resolution=scale;resize()}},
+    setScale(scale,adjust=false){
+      if(scale===resolution&&adjust===adaptive)return
+      resolution=scale
+      adaptive=adjust
+      // All percentage choices request a fixed scene, including 100%.
+      budget.level=adaptive?new FrameBudget(innerWidth,innerHeight,devicePixelRatio,mobile).level:0
+      resize()
+    },
     setDirect(on){direct=on}})
   links.set(city,{weather:waterloo,homes,transit,qa,scenario:scenario!==null,duty:run?()=>run.s.seconds:undefined,
     refresh(){
@@ -889,6 +913,7 @@ async function start(){
       return
     }
     if(!snap&&dt>0&&!session.supported(p,Math.min(30,6+Math.max(45,p.speed)*dutyDelta(dt))))return
+    if(snap)budget.reset()
     if(sound.service&&(snap||dt>0))sound.service.batching=true
     if(run){dt=dutyDelta(dt);p.elapsed+=dt}
     if(!snap&&dt>0)beforeServicePhysics(city)
@@ -1004,6 +1029,7 @@ async function start(){
       site.route13?.(shift,p,life.seat)
     }
     if(p.elapsed>=nextWorld||snap)refresh(snap)
+    else grass.advance()
     const local=waterloo.value
     pets.westOpen=site.westOpen=skyView.westOpen()
     sun.target.position.set(Math.round(p.x),Math.round(p.y),Math.round(p.z))
@@ -1217,7 +1243,8 @@ async function start(){
     }
     dirty=false
   }
-  function render(){
+  function render(progressive=false){
+    budget.frame++
     const eye=prepareSky(gfx,materialGraphics.get(gfx)?.camera??camera)
     centreShadow(eye)
     gfx.surfaceStage.prepare?.()
@@ -1234,7 +1261,7 @@ async function start(){
     const defer=localStreet&&!motors.moved&&!rooms.active&&!travelling&&!hall&&!court&&
       !renderer.xr.isPresenting&&eye===camera&&lens.presentation?.primary!==false&&
       !readsStreet(eye,terrain.group.visible)
-    if(!defer)captureStreet(eye)
+    if(!defer)captureStreet(eye,progressive)
     street(true)
     // The recorder can reuse the player's camera for a second observer.
     // Tree selection stays cached, but cutouts belong only to this draw.
@@ -1250,7 +1277,7 @@ async function start(){
             // The binding can fail or be suspended between two draws.
             motors.moved=true
             street(false)
-            try{captureStreet(eye)}finally{street(true)}
+            try{captureStreet(eye,progressive)}finally{street(true)}
           }
         }
         drawGround(terrain,eye,()=>lens.draw(renderer,scene,eye),ground.surfaces?.full)
@@ -1259,15 +1286,21 @@ async function start(){
       else drawView()
     }finally{reveal.w=strength;mask.w=scale}
   }
-  function captureStreet(eye:T.PerspectiveCamera){
+  function captureStreet(eye:T.PerspectiveCamera,progressive:boolean){
     // Rebuild the whole backdrop before a flight or on loss of local
     // lighting. Otherwise compare sky and poses with the last capture.
     if(deferredStreet&&(travelling||!localStreet))motors.moved=true
+    motors.staggerReflections=progressive
     motors.reflect(renderer,scene,gfx.air,draw=>{
       prepareReflection(city,scene,lens)
       masks.capture(eye,draw,!(travelling&&deferredStreet))
     },reflections,gfx.finishes)
     deferredStreet=false
+  }
+  function prepareUniforms(){
+    // Three defers link checks and uniform discovery until the first draw.
+    // Finish those queries on arrival, before a turn can block on the GPU.
+    for(const program of renderer.info.programs??[])program.getUniforms()
   }
   async function go(x:number,z:number,yaw:number,pitch=.18,pin=false,token?:string){
     const a=controls.activity
@@ -1324,6 +1357,19 @@ async function start(){
     if(!document.body.classList.contains('flying')){
       lens.exposure?.cut()
       render()
+      if(!document.body.classList.contains('ready')){
+        // A courtyard turn can reveal a second mirror or the first moving
+        // door before its material has been linked for the scene target.
+        const previous=renderer.getRenderTarget()
+        renderer.setRenderTarget(lens.screen)
+        try{
+          if(mirror)renderer.compile(mirror,camera,scene)
+          if(atrium)renderer.compile(atrium,camera,scene)
+          const pane=new T.Mesh(avatar.footShade.geometry,arch.doorGlass)
+          renderer.compile(pane,camera,scene)
+          prepareUniforms()
+        }finally{renderer.setRenderTarget(previous)}
+      }
     }
     return true
   }
@@ -1390,7 +1436,21 @@ async function start(){
         let aerial:Aerial|undefined,releaseImages:(()=>void)|undefined
         let exposure:ReturnType<NonNullable<Lens['exposure']>['travel']>
         try{
-          aerial=await Aerial.stream(camera,start,q,!!rooms.active,ground,mobile,session.aerial.bind(session),!!atmosphere.lighting)
+          aerial=await Aerial.stream(camera,start,q,!!rooms.active,ground,mobile,session.aerial.bind(session),!!atmosphere.lighting,view=>{
+            const sample=atmosphere.lighting?.flight()
+            if(!sample||!exposure||!aerialSky(gfx))return
+            // Link the overview's lit materials during a pause in the climb.
+            // The sky pass replaces fog and uses a linear offscreen target.
+            const {scene}=view,target=renderer.getRenderTarget()
+            try{
+              renderer.setRenderTarget(lens.screen)
+              drawNight(city,scene,sample.twilight,()=>{
+                prepareReflection(city,scene,lens)
+                linkFlight(gfx)?.(scene,camera)
+                prepareUniforms()
+              })
+            }finally{renderer.setRenderTarget(target)}
+          })
           flight.signal.throwIfAborted()
           releaseImages=session.prepareLanding(q,flight.signal)
           exposure=lens.enabled?lens.exposure?.travel(camera,flight.signal):undefined
@@ -1427,9 +1487,13 @@ async function start(){
               if(arrived){
                 update(0,true)
                 prepareSky(gfx,camera)
+                // Discover the new weather receivers before warming the landing.
+                // A bare glass or door program cannot serve its coated draw.
+                gfx.surfaceStage.prepare?.()
                 presentDetail(scene,{arch,woods,terrain,site,grass},renderer)
                 await lens.warmLanding(renderer,scene,camera,()=>
                   ambientView(city,scene,lens,camera,()=>renderer.render(scene,camera),atmosphere.lighting?.flight()))
+                prepareUniforms()
               }
             },radius=>{
               site.railFlight={from:[start.x,start.z],to:[q.x,q.z],radius}
@@ -1551,6 +1615,7 @@ async function start(){
   }
   let last=performance.now(),avg=16.7
   if(qa)Object.assign(window,{walk:{
+    get quality(){return budget.level},
     checkoutCase,
     get mantleTest(){return mantleTests.get(p)},
     get jumpTest(){return jumpTests.get(p)},
@@ -1659,14 +1724,23 @@ async function start(){
     step:(dt:number)=>{update(dt);render()},
     info:()=>({x:p.x,y:p.y,z:p.z,arm:chase.arm,yaw:chase.yaw,pitch:chase.pitch,inside:phys.current?.b.name,blocked:phys.blocked(p.x,p.y+.2,p.z),wet:phys.wet(p.x,p.z),ms:Math.round(avg),...renderer.info.render,...renderer.info.memory})
   }})
+  const timer=drawTimer(renderer.getContext())
+  const previousEye=new T.Vector3(),previousLook=new T.Quaternion()
   function frame(now:number){
     const delta=now-last;last=now
     if(!document.hidden)waterloo.tick()
     if(!paused&&!travelling&&!lift.visible&&!freeze&&!document.hidden){
       if(delta>1&&delta<300)avg+=.05*(delta-avg)
+      const turn=1-Math.abs(camera.quaternion.dot(previousLook))
+      const moving=camera.position.distanceToSquared(previousEye)>.0001||turn>1e-6
+      previousEye.copy(camera.position);previousLook.copy(camera.quaternion)
+      if(adaptive&&budget.sample(delta,moving,timer?.ms,turn>1e-5))sizeTargets()
       update(clamp(delta*.001,.001,.084))
-      render()
-    }
+      const shadow=sun.shadow,auto=shadow.autoUpdate
+      const endTiming=adaptive?timer?.begin(now,budget.level>=2||budget.level===1&&!moving):undefined
+      if(!budget.refreshShadow(now,!!shadow.map))shadow.autoUpdate=false
+      try{render(adaptive)}finally{shadow.autoUpdate=auto;endTiming?.()}
+    }else budget.reset()
     requestAnimationFrame(frame)
   }
   document.body.classList.add('ready')

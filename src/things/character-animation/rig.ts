@@ -69,7 +69,7 @@ export type Pose=Record<string,Matrix4>
 export type Body=ReturnType<typeof inspect>&{
   id:string,generation:number,seed:number,model:Object3D,release:()=>void,
   sequence?:number,root?:Object3D,unlock?:()=>void,controlled?:boolean,restore?:()=>void,dropPhysics?:()=>void,
-  cleanup?:()=>void,breath?:number,idleTime?:number,listeners:Set<(e:Marker)=>void>,history:{time:number,pose:Pose,breath:number}[],released:boolean
+  cleanup?:()=>void,breath?:number,idleTime?:number,listeners:Set<(e:Marker)=>void>,history:{time:number,pose:Pose,breath:number,reusable?:boolean}[],released:boolean
 }
 export type Marker={token?:string,cycle?:number,actor:string,generation:number,time:number,sequence:number,side:Side,type:string,landing:boolean,part:string,cause:string,position:number[]}
 type Decoded={model:Object3D,release:()=>void}
@@ -134,11 +134,22 @@ function remember(h:Body,sample:Body['history'][number]){
   h.history.push(sample);if(h.history.length>2)h.history.shift()
 }
 export function sampleBody(h:Body,time:number,includeRoot=false){
+  return storePose(h,time,includeRoot,false)
+}
+// Recycle only retired presentation samples. Public and physics snapshots
+// may be retained by readers after the two-frame history rolls over.
+export function recordBody(h:Body,time:number){
+  storePose(h,time,false,true)
+}
+function storePose(h:Body,time:number,includeRoot:boolean,reusable:boolean){
   updatePose(h,time,includeRoot)
-  const pose:Pose={}
-  for(const name in h.bones)pose[name]=new Matrix4().copy(h.bones[name].matrixWorld)
-  pose.Actor=new Matrix4().copy((h.root??h.model).matrixWorld)
-  remember(h,{time,pose,breath:h.breath??0})
+  const last=h.history.at(-1)
+  const old=last?.time===time?last:h.history.length===2?h.history[0]:undefined
+  const pose:Pose=reusable&&old?.reusable?old.pose:{}
+  for(const name in h.bones)(pose[name]??=new Matrix4()).copy(h.bones[name].matrixWorld)
+  pose.Actor??=new Matrix4()
+  pose.Actor.copy((h.root??h.model).matrixWorld)
+  remember(h,{time,pose,breath:h.breath??0,reusable})
   return pose
 }
 // Most solved samples expire from the two-frame history before a reader

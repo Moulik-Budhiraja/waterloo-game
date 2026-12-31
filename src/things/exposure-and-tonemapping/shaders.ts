@@ -64,15 +64,19 @@ void main(){
   gl_FragColor=vec4(sum/256.,1.);
 }`
 
-export function display(contact:string){
-  return contact+input+kernel+`
+export function display(contact:string,edges:string){
+  return contact+input+edges+kernel+`
 uniform highp sampler2D bloomImage,glareImage;
 uniform bool hasGlare;
 uniform float grade;
 uniform bool bloomEnabled,showBloom;
 void main(){
-  ivec2 p=ivec2(gl_FragCoord.xy),size=textureSize(bloomImage,0);
+  // Metering and bloom use scene pixels. The final canvas can be larger
+  // than the scene, so sample glare, contacts and bloom at the same UV.
+  ivec2 size=textureSize(bloomImage,0);
+  ivec2 p=clamp(ivec2(st*vec2(size)),ivec2(0),size-1);
   vec3 raw=source(p);
+  if(edgeFilter>0.&&farWeight==0.)raw=resolveEdge(texture2D(baseImage,st).rgb)*sceneScale;
   vec3 c=bounded(raw);
   if(farWeight<1.){
     vec3 contact=contactFactor(depthZ(st));

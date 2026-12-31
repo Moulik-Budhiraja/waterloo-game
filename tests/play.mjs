@@ -822,6 +822,7 @@ async function desktop(p){
     walk.chase.place(t.poses[3].a,.093)
     walk.update(0,true);walk.render()
   })
+  assert.equal(await p.evaluate(()=>walk.transit.trains[0].state.open),1)
   assert.equal(await p.evaluate(()=>walk.transit.trains[0].state.at),1)
   assert.match(await p.locator('h1').textContent(),/Laurier/i)
   await screens(p,'arrival')

@@ -126,8 +126,9 @@ test('fold, observer ordering, queued edits, lower pin recovery and frozen feed'
 import {sandbox} from '../src/things/environment-state/sandbox.ts'
 import {ground,accepts} from '../src/things/environment-state/local.ts'
 import {roofs,geometry} from '../src/things/environment-state/geometry.ts'
+import {sampleRoomLight} from '../src/lighting.ts'
 import {LocalGround,grid} from '../src/things/world-streaming/ground.ts'
-import {Mesh,MeshBasicMaterial,PlaneGeometry,Group} from 'three'
+import {Mesh,MeshBasicMaterial,PlaneGeometry,Group,InstancedMesh,Matrix4} from 'three'
 import {Driving} from '../src/driving.ts'
 import {YardLife,yards,choreTime} from '../src/yard-life.ts'
 import {Sound} from '../src/sound.ts'
@@ -146,6 +147,141 @@ test('height tolerance, continuity, glass, transform and unload',()=>{
   panel.scale.x=1;panel.rotation.x=0;roof.sync();assert.equal(roof.sample(p).exposure,'open')
   root.remove(panel);roof.sync();assert.equal(roof.sample(p).exposure,'open')
   roof.stop()
+})
+test('overlapping shelter roots can replace one equal-sized group without leaving stale cover',()=>{
+  const root=new Group(),nested=new Group()
+  const groups=new Set([root,nested]),roof=roofs(groups)
+  const spot=x=>roof.sample({x,y:0,z:0}).exposure
+  const panel=x=>{
+    const m=new Mesh(new PlaneGeometry(3,3).rotateX(-Math.PI/2),new MeshBasicMaterial())
+    m.position.set(x,4,0)
+    return m
+  }
+  const west=panel(-8),centre=panel(0),east=panel(8)
+  nested.add(centre);root.add(nested,west)
+  const before=roof.sync()
+  assert.equal(roof.sync(),before)
+  assert.deepEqual([-8,0,8].map(spot),['covered','covered','open'])
+  root.remove(west);root.add(east)
+  assert.equal(roof.sync(),before+2)
+  assert.deepEqual([-8,0,8].map(spot),['open','covered','covered'])
+  groups.delete(root)
+  assert.equal(roof.sync(),before+3)
+  assert.deepEqual([-8,0,8].map(spot),['open','covered','open'])
+  groups.clear()
+  assert.equal(roof.sync(),before+4)
+  assert.equal(spot(0),'open')
+  assert.equal(roof.sync(),before+4)
+  roof.stop()
+})
+test('cover cells handle transformed instances, partial triangle runs and eviction',()=>{
+  const root=new Group(),roof=roofs(new Set([root]))
+  const panel=new InstancedMesh(new PlaneGeometry(4,4,9,7).rotateX(-Math.PI/2),new MeshBasicMaterial(),2)
+  root.position.set(-12,3,0)
+  root.add(panel)
+  panel.setMatrixAt(0,new Matrix4().makeTranslation(-8,0,-4))
+  panel.setMatrixAt(1,new Matrix4().makeTranslation(12,0,4))
+  const version=roof.sync()
+  assert.equal(roof.sync(),version)
+  const sample=(x,z)=>roof.sample({x,y:1,z}).exposure
+  assert.equal(sample(-20,-4),'covered')
+  assert.equal(sample(0,4),'covered')
+  assert.equal(sample(-10,0),'open')
+  roof.evict()
+  assert.equal(sample(-20,-4),'covered')
+  panel.setMatrixAt(1,new Matrix4().makeTranslation(20,0,8))
+  panel.instanceMatrix.needsUpdate=true
+  assert(roof.sync()>version)
+  assert.equal(sample(0,4),'open')
+  assert.equal(sample(8,8),'covered')
+  panel.count=1
+  roof.sync()
+  assert.equal(sample(8,8),'open')
+  roof.stop()
+})
+test('shelter checks only index triangles under nearby instances and reuse unmoved covers',()=>{
+  // Replacing a component reader intentionally disables the snapshot path.
+  // Count the faces actually indexed, independent of buffer access style.
+  const root=new Group(),work={triangles:0},roof=roofs(new Set([root]),undefined,work)
+  const geometry=new PlaneGeometry(2,2,9,8).rotateX(-Math.PI/2)
+  const panels=new InstancedMesh(geometry,new MeshBasicMaterial({transparent:true}),3)
+  const move=(n,x)=>panels.setMatrixAt(n,new Matrix4().makeTranslation(x,3,0))
+  root.add(panels)
+  move(0,-20);move(1,12);move(2,22)
+  roof.sync()
+  const faces=geometry.index.count/3
+  const sample=x=>roof.sample({x,y:1,z:0})
+  assert.deepEqual(sample(0),{exposure:'open',clearSky:true})
+  assert.equal(work.triangles,0)
+  assert.deepEqual(sample(-20),{exposure:'covered',clearSky:true})
+  assert.equal(work.triangles,faces)
+  move(2,1);panels.instanceMatrix.needsUpdate=true;roof.sync()
+  assert.equal(sample(-20).exposure,'covered')
+  assert.equal(sample(22).exposure,'open')
+  assert.equal(work.triangles,faces)
+  assert.equal(sample(1).exposure,'covered')
+  assert.equal(work.triangles,2*faces)
+  const position=geometry.attributes.position,get=position.getX
+  let reads=0
+  position.getX=function(i){reads++;return get.call(this,i)+8}
+  assert.equal(sample(1).exposure,'open')
+  assert(reads>0)
+  delete position.getX
+  assert.equal(sample(1).exposure,'covered')
+  assert.equal(work.triangles,2*faces)
+  root.position.x+=10;roof.sync()
+  assert.equal(sample(-20).exposure,'open')
+  assert.equal(sample(-10).exposure,'covered')
+  geometry.translate(0,-3,0);roof.sync()
+  assert.equal(sample(-10).exposure,'open')
+  geometry.translate(0,4,0);roof.sync()
+  assert.equal(sample(-10).exposure,'covered')
+  roof.stop()
+})
+test('room and fixture samples share the baked red channel until a different image loads',t=>{
+  class Image {
+    width=3
+    height=2
+    constructor(values){this.values=values}
+  }
+  let reads=0
+  globalThis.HTMLImageElement=Image
+  globalThis.document={createElement(type){
+    assert.equal(type,'canvas')
+    let image
+    return {getContext(kind,options){
+      assert.equal(kind,'2d')
+      assert.equal(options.willReadFrequently,true)
+      return {
+        drawImage(source,x,y){assert.deepEqual([x,y],[0,0]);image=source},
+        getImageData(x,y,w,h){
+          reads++
+          assert.deepEqual([x,y,w,h],[0,0,image.width,image.height])
+          return {width:w,height:h,data:Uint8ClampedArray.from(image.values.flatMap(v=>[v,23,45,255]))}
+        }
+      }
+    }}
+  }}
+  t.after(()=>{delete globalThis.document;delete globalThis.HTMLImageElement})
+  const room={y:0,h:3,level:2,l:{b:{id:'b'}},toRoom:point=>point,inside:()=>true,bounds:[2,5,8,9]}
+  const value={image:null}
+  const ctx={ground:{},rooms:{live:new Map([['b',room]])},gfx:{lights:{maps:new Map([['b_2',{sampler:{value}}]])}}}
+  const geo=geometry(ctx,{groups:new Set()})
+  const light=(x,z)=>geo.site({x,y:1,z}).light
+  assert.equal(light(3,6),0)
+  assert.equal(reads,0)
+  value.image=new Image([0,17,128,238,250,255])
+  assert.equal(light(4,6),17/255)
+  assert.equal(light(7.99,7),1)
+  assert.equal(sampleRoomLight(value.image,0,.99),238/255)
+  assert.equal(sampleRoomLight(value.image,.999,0),128/255)
+  assert.equal(light(3,9),0)
+  assert.equal(reads,1)
+  value.image=new Image([9,8,7,6,5,4])
+  assert.equal(sampleRoomLight(value.image,0,0),9/255)
+  assert.equal(light(4,6),8/255)
+  assert.equal(reads,2)
+  geo.stop()
 })
 test('ground weather follows rooms, roofs and live tiles without tracing light or sampling elevation',()=>{
   const root=new Group(),panel=new Mesh(new PlaneGeometry(4,4),new MeshBasicMaterial({transparent:true}))

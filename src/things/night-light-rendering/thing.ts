@@ -1,7 +1,7 @@
 import {lightPages} from './pages.ts'
 import {bindViews} from './view.ts'
 import {Bounds} from '../../physics.ts'
-import {roomResponses} from '../../lighting.ts'
+import {sampleRoomLight,roomResponses} from '../../lighting.ts'
 import {collect,halls,presentations} from './live.ts'
 import type {Context,Thing} from '../feature-modules/index.ts'
 import type {EnvironmentState} from '../environment-state/index.ts'
@@ -29,7 +29,6 @@ import {controls} from './fixture.ts'
 // Match the environment's room and floor test, including the exact surface
 // override at a doorway. Never re-enter environment.at() from its own reader.
 function fixedRooms(ctx:Context,lit:(key:string)=>boolean){
-  const maps=new WeakMap<HTMLImageElement,ImageData>()
   return (p:Point)=>{
     for(const base of ctx.rooms.live.values())for(const r of base.layers??[base]){
       if(p.y<r.y-.05||p.y>=r.y+r.h)continue
@@ -40,18 +39,8 @@ function fixedRooms(ctx:Context,lit:(key:string)=>boolean){
       if(roomResponses.get(r)?.w&&!overhead(p,halls.get(r)??[],lit))return 0
       const image=ctx.gfx.lights.maps.get(r.l.b.id+'_'+r.level)?.sampler.value.image
       if(!(image instanceof HTMLImageElement))return 0
-      let pixels=maps.get(image)
-      if(!pixels){
-        const canvas=document.createElement('canvas')
-        canvas.width=image.width;canvas.height=image.height
-        const target=canvas.getContext('2d')!
-        target.drawImage(image,0,0)
-        pixels=target.getImageData(0,0,image.width,image.height)
-        maps.set(image,pixels)
-      }
       const [l,t,right,bottom]=r.bounds
-      const i=Math.floor((x-l)/(right-l)*pixels.width),j=Math.floor((z-t)/(bottom-t)*pixels.height)
-      return (pixels.data[(j*pixels.width+i)*4]??0)/255
+      return sampleRoomLight(image,(x-l)/(right-l),(z-t)/(bottom-t))
     }
     return 0
   }

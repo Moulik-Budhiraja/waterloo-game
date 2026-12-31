@@ -51,7 +51,7 @@ export function uniforms(input:Descriptor,materials:Materials){
 const active=new WeakMap<object,Descriptor>()
 export function surfaceAt(hit:{object:object,groundClass?:unknown,face?:{a:number}}){
  let d=active.get(hit.object)
- const mesh=hit.object as T.Mesh<T.BufferGeometry,T.Material>
+ const mesh=hit.object as T.Mesh
  const binding=tracked.get(mesh.material)
  if(!d&&binding?.active()){
   const name=binding.kind==='fields'?({walk:'concrete',pavers:'pavers',road:'asphalt',lawn:'vegetation'} as Record<string,string>)[String(hit.groundClass)]
@@ -61,11 +61,16 @@ export function surfaceAt(hit:{object:object,groundClass?:unknown,face?:{a:numbe
  }
  return {owner:d?.owner??null,part:d?.part??null,family:d?.family??null,groundClass:hit.groundClass,coating:env}
 }
-export function bind(part:T.Mesh<T.BufferGeometry,T.Material>,descriptor:Descriptor,materials:Materials){
- const owner=part.material,world=tracked.get(owner),original=owner.customProgramCacheKey()
+export function bind(part:T.Mesh,descriptor:Descriptor,materials:Materials){
+ const source=part.material,world=tracked.get(source)
+ if(Array.isArray(source)&&world?.kind!=='pane')throw Error('Expected a single finish')
+ const owner=Array.isArray(source)?source[0]:source,original=owner.customProgramCacheKey()
  const separate=world&&world.kind!=='fields'
  const m:T.Material&{finishBinding?:number}=separate?owner.clone():owner
  const compile=separate?world.compile:m.onBeforeCompile,key=m.customProgramCacheKey
+ // A part-specific override replaces both shared passes. Restore the
+ // usual double-sided draw on its local material until release.
+ if(Array.isArray(source))m.side=T.DoubleSide
  let current=resolve(descriptor).d,values=uniforms(current,materials),released=false,waiting=false
  const terrain=original.startsWith('fields')
  const scale=part.getWorldScale(new T.Vector3())
@@ -133,7 +138,7 @@ export function bind(part:T.Mesh<T.BufferGeometry,T.Material>,descriptor:Descrip
   released=true;explicit.delete(m);unbind();active.delete(part);Object.assign(m,saved)
   delete m.finishBinding
   m.onBeforeCompile=compile;m.customProgramCacheKey=key;m.needsUpdate=true
-  if(separate){if(part.material===m)part.material=owner;m.dispose()}
+  if(separate){if(part.material===m)part.material=source;m.dispose()}
  }}
  return handle
 }

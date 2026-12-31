@@ -91,7 +91,10 @@ export default {
       discard();failure='';cast=undefined
       const start=now()
       let item:ReturnType<typeof request>
-      try{item=pending=request(snapshot(objects,centre,pageRadius,parked,dynamic,rolling,true),centre,fault==='stall',pending,idle,!!cache)}
+      try{
+        const packets=snapshot(objects,centre,pageRadius,parked,dynamic,rolling,true)
+        item=pending=request(packets,centre,fault==='stall',pending,idle,!!cache,()=>ctx.player.moving===0)
+      }
       catch(error){cancel();throw error}
       started=now()-start
       function publish(result:Result){
@@ -178,7 +181,14 @@ export default {
       const m=o.material
       if(!m)return
       if(o.userData.contactPlane)planes.set(m,m.colorWrite)
-      if(Array.isArray(m))return attachArray(m)
+      if(Array.isArray(m)){
+        attachArray(m)
+        if(!sheet&&eligible(o)&&fixed(o)){
+          if(inTransit(o))transient.push(o)
+          else objects[visible++]=o
+        }
+        return
+      }
       let info=materials.get(m)
       if(!info){
         info={draw:0,lit:eligible(o),kind:undefined}

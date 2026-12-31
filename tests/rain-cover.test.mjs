@@ -538,6 +538,49 @@ test('falling rain keeps side hits, sloping edges and both tip lengths in dense 
   assert.ok(hits&&extensions)
 })
 
+test('short drops crossing many thin height bands keep interior and extended-tip hits',()=>{
+  const grid=new Cover(0,0),vertices=[]
+  // Fill several words on the far side of the cell, leaving an empty
+  // column, an interior shelf and one ledge at the extended tip.
+  for(let i=0;i<72;i++){
+    const y=i/512
+    vertices.push(.75,y,0, 1,y,0, 1,y,1)
+  }
+  vertices.push(0,.0625,0, .25,.0625,0, 0,.0625,.25,
+    0,0,.5, .25,0,.5, 0,0,.75)
+  grid.mesh(new Mesh(new BufferGeometry().setAttribute('position',new Float32BufferAttribute(vertices,3))))
+  const a=point(.05,.2,.05),b=point(.055,-.01,.05)
+  assert.equal(grid.first(a,b).face.a.y,.0625)
+  a.z=b.z=.38
+  assert.equal(grid.first(a,b),null)
+  a.z=b.z=.55
+  b.y=.000002
+  const tip={amount:.000005}
+  assert.equal(grid.blocked(a,b,1,0,undefined,tip),false)
+  assert.equal(grid.landing(a,point(b.x,b.y-tip.amount,b.z),tip).face.a.y,0)
+})
+
+test('falling and vertical rays find the last bit of a word and a short final group',()=>{
+  for(const count of [5,31,32,33,63,64,65,70]){
+    const grid=new Cover(0,0),points=[]
+    for(let i=0;i<count;i++){
+      // The ledge lies strictly between the tip bands. Other faces
+      // cover the top and bottom bands away from the test column.
+      const last=i===count-1,x=last?0:.75,y=last?.5:i%2
+      points.push(x,y,0, x+.25,y,0, x,y,.25)
+    }
+    grid.mesh(new Mesh(new BufferGeometry().setAttribute('position',new Float32BufferAttribute(points,3))))
+    const a=point(.0625,.625,.0625),b=point(.0625,.375,.0625),probe={amount:.000005}
+    assert.equal(grid.top(a.x,a.z),.5)
+    assert.equal(grid.top(.5,.5),-Infinity)
+    assert.equal(grid.blocked(a,b,0,0,undefined,probe),true)
+    assert.equal(grid.first(a,b).t,.5)
+    assert.equal(grid.landing(a,point(b.x,b.y-probe.amount,b.z),probe).face.a.y,.5)
+    assert.equal(grid.first(point(.0625,2,.0625),point(.0625,-1,.0625)).t,.5)
+    assert.equal(grid.first(point(.5,2,.5),point(.5,-1,.5)),null)
+  }
+})
+
 test('a changed room ceiling invalidates a vertical rain bound even with the same faces',()=>{
   const geometry=new BufferGeometry(),vertices=[]
   for(let i=0;i<16;i++)vertices.push(0,.75,0, 1,.75,0, 0,.75,1)
@@ -555,6 +598,55 @@ test('a changed room ceiling invalidates a vertical rain bound even with the sam
   assert.equal(g.blocked(a,tip,0,0),true)
   g.load(roots,null,[])
   assert.equal(g.blocked(a,tip,0,0),false)
+})
+
+test('a partly surveyed indexed roof retains draw offsets, crossing faces and edge contacts',()=>{
+  const g=new BufferGeometry()
+  g.setAttribute('position',new Float32BufferAttribute([
+    -1,8,-1, 1,8,-1, 0,8,1,     // outside the draw range
+    -4,2,-4, 4,2,-4, 0,2,4,     // crosses the survey with all vertices outside
+    2,3,0, 3,3,0, 2,3,1,        // touches its eastern edge
+    9,5,-1, 11,5,-1, 10,5,1,
+  ],3))
+  const far=Array(300).fill([9,10,11]).flat()
+  g.setIndex([0,1,2,...far,3,4,5,6,7,8,...far,0,1,2])
+  g.setDrawRange(3,2*far.length+6)
+  const slab=new Mesh(g)
+  slab.name='slab'
+  const map=new Cover(0,0,2).load(new Set([slab]),null,[])
+  const hit=(x,z)=>map.first(point(x,10,z),point(x,0,z))?.face.id
+  assert.equal(hit(0,0),'slab/0/301')
+  assert.equal(hit(2,.25),'slab/0/302')
+  assert.deepEqual(map.cells.get(0).faces.map(f=>f.id),['slab/0/301'])
+})
+
+test('rain survey bounds use transformed coordinates and custom position readers',()=>{
+  const g=new BufferGeometry()
+  const pos=new Float32BufferAttribute([9,5,-1, 11,5,-1, 10,5,1, 0,0,0],3)
+  g.setAttribute('position',pos)
+  g.setIndex(Array(300).fill([0,1,2]).flat())
+  const slab=new Mesh(g)
+  const hit=()=>new Cover(0,0,2).load(new Set([slab]),null,[]).first(point(0,10,0),point(0,0,0))
+  assert.equal(hit(),null)
+  slab.position.x=-10
+  slab.updateMatrixWorld()
+  assert.equal(hit().t,.5)
+  slab.position.x=0
+  slab.updateMatrixWorld()
+  const get=pos.getX.bind(pos)
+  pos.getX=i=>get(i)-10
+  assert.equal(hit().t,.5)
+
+  // Reading an attribute can itself change the next coordinate.
+  // Only the second face presents its vertices inside the survey.
+  delete pos.getX
+  const outside=pos.array,inside=outside.map((v,i)=>i%3===0?v-10:v)
+  let reads=0
+  Object.defineProperty(pos,'array',{get:()=>Math.floor(reads++/9)===1?inside:outside})
+  const map=new Cover(0,0,2)
+  slab.name='changing'
+  map.mesh(slab)
+  assert.equal(map.first(point(0,10,0),point(0,0,0)).face.id,'changing/0/1')
 })
 
 test('rain hits and held column lists keep the same public faces through mesh edits',()=>{
@@ -630,4 +722,148 @@ test('dense rain surveys preserve exact transformed coordinates until the next r
   grid.load(roots,null,[])
   assert.equal(grid.first(p,q),null)
   assert.equal(hit.face.a.y,top)
+})
+
+test('packed and inspected faces give identical roof heights and paired splash hits on a slope',()=>{
+  const points=[],g=new BufferGeometry()
+  for(let i=0;i<72;i++){
+    const y=i/32
+    points.push(0,y,0, 1,y+.125,0, 0,y-.25,1, 1,y+.125,0, 1,y-.125,1, 0,y-.25,1)
+  }
+  g.setAttribute('position',new Float32BufferAttribute(points,3))
+  const roof=new Mesh(g)
+  roof.position.y=2**-32
+  const roots=new Set([roof]),packed=new Cover(0,0).load(roots,null,[]),inspected=new Cover(0,0).load(roots,null,[])
+  const faces=inspected.cells.get(0).faces
+  assert.equal(faces.length,144)
+  function sample(grid,x,z,y){
+    const top=grid.top(x,z),above=point(x,top+y,z),tip=point(x+.03,top+.01,z-.01)
+    const more={amount:.125}
+    const blocked=grid.blocked(above,tip,0,0,undefined,more)
+    const hit=grid.landing(above,point(tip.x,tip.y-more.amount,tip.z),more)
+    return {top,blocked,hit}
+  }
+  for(const side of [-1,0,1]){
+    for(let i=1;i<=30;i++){
+      const x=i/32,z=1-x+side*2**-36
+      assert.deepEqual(sample(packed,x,z,.4),sample(inspected,x,z,.4))
+    }
+  }
+  // A hit publishes only its own triangle. Subsequent tests can encounter
+  // inspected and packed faces in a single column, in either order.
+  for(const start of [2.25,1.25,.1]){
+    const a=point(.15,start,.35),b=point(.45,start-.35,.57)
+    assert.deepEqual(packed.first(a,b),inspected.first(a,b))
+  }
+})
+
+test('indexed rain pages keep signed zeros, slot collisions and independent hit vertices',()=>{
+  const data=new Float32Array(3*259)
+  data.set([-0,2,-0, 1,2,-0, 0,2,1])
+  data.set([-.25,3,-.25, .75,3,-.25, -.25,3,.75],3*256)
+  const g=new BufferGeometry()
+  g.setAttribute('position',new Float32BufferAttribute(data,3))
+  // Offsets differing by 256 vertices occupy the same scratch slots.
+  g.setIndex(Array(150).fill([0,1,2,256,257,258]).flat())
+  const roof=new Mesh(g)
+  const survey=()=>new Cover(0,0).load(new Set([roof]),null,[])
+  const direct=survey()
+  const read=g.index.getX.bind(g.index)
+  g.index.getX=i=>read(i)
+  const expected=survey()
+  const a=direct.cells.get(0).faces,b=expected.cells.get(0).faces
+  assert.equal(a.length,300)
+  assert.deepEqual(a,b)
+  assert.equal(a[0].a.x,0)
+  assert.equal(a[1].a.y,3)
+  assert.notEqual(a[0].a,a[2].a)
+  const down=grid=>grid.first(point(.1,4,.1),point(.1,0,.1))
+  assert.deepEqual(down(direct),down(expected))
+  assert.equal(down(direct).t,.25)
+})
+
+test('a custom surface reader can change later positions in an indexed rain batch',()=>{
+  const g=new BufferGeometry(),pos=new Float32BufferAttribute([0,1,0, 1,1,0, 0,1,1],3)
+  const surface=new Float32BufferAttribute([1,1,1],1)
+  g.setAttribute('position',pos)
+  g.setAttribute('surface',surface)
+  g.setIndex(Array(260).fill([0,1,2]).flat())
+  let reads=0
+  surface.getX=()=>{
+    if(++reads===1)pos.getY=()=>2
+    return 1
+  }
+  const map=new Cover(0,0)
+  map.mesh(new Mesh(g))
+  const faces=map.cells.get(0).faces
+  assert.equal(reads,260)
+  assert.equal(faces[0].b.y,1)
+  assert.equal(faces[1].b.y,2)
+  assert.equal(map.top(.1,.1),2)
+})
+
+test('adjacent rain surveys share only the mask, keeping the new hit and owner',()=>{
+  function roof(name){
+    const g=new BufferGeometry(),points=[]
+    for(let i=0;i<24;i++){
+      const y=i/8
+      points.push(0,y,0, 1,y,0, 0,y,1)
+    }
+    g.setAttribute('position',new Float32BufferAttribute(points,3))
+    const mesh=new Mesh(g)
+    mesh.name=name
+    return mesh
+  }
+  const first=roof('east'),second=roof('west')
+  const previous=Cover.forDrops(0,0).load(new Set([first]),null,[])
+  const next=Cover.forDrops(9.5,0).load(new Set([second]),null,[])
+  const hit=grid=>grid.first(point(.2,3,.2),point(.21,2.75,.2))
+  const a=hit(previous),mask=previous.cells.get(0).mask
+  assert.ok(mask)
+  assert.throws(()=>{a.face.b.y++},TypeError)
+  next.reuseMasks(previous)
+  assert.equal(next.cells.get(0).mask,mask)
+  const b=hit(next)
+  assert.equal(a.t,b.t)
+  assert.equal(a.face.owner,first.id)
+  assert.equal(b.face.owner,second.id)
+  assert.equal(b.id,'west/0/23')
+  assert.notEqual(a.face,b.face)
+  assert.equal(next.cells.get(0).faces[23],b.face)
+  second.position.y=1
+  next.load(new Set([second]),null,[])
+  assert.equal(next.top(.2,.2),31/8)
+  assert.equal(previous.top(.2,.2),23/8)
+  assert.equal(previous.cells.get(0).mask,mask)
+})
+
+test('rain masks check every vertex, the beam origin and exposed lists before reuse',()=>{
+  function survey(x,flip=false,rooms=[],grid=Cover.forDrops(x,0)){
+    const geometry=new BufferGeometry(),points=[]
+    for(let i=0;i<24;i++){
+      const y=i/8
+      if(flip&&i===23)points.push(1,y,1, 1,y,0, 0,y,1)
+      else points.push(0,y,0, 1,y,0, 0,y,1)
+    }
+    geometry.setAttribute('position',new Float32BufferAttribute(points,3))
+    return grid.load(new Set([new Mesh(geometry)]),null,[],rooms)
+  }
+  const a=survey(0)
+  assert.equal(a.top(.125,.125),23/8)
+  const changed=survey(9.5,true)
+  changed.reuseMasks(a)
+  assert.equal(changed.cells.get(0).mask,undefined)
+  assert.equal(changed.top(.125,.125),22/8)
+  const room={outer:[[0,0],[1,0],[1,1],[0,1]],world:(x,z)=>[x,z],y:0,h:9}
+  const high=survey(-9.5,false,[room])
+  high.reuseMasks(a)
+  assert.equal(high.cells.get(0).mask,undefined)
+  assert.equal(high.top(.125,.125),23/8)
+  const live=survey(0,false,[],new Cover(0,0))
+  live.reuseMasks(a)
+  assert.equal(live.cells.get(0).mask,undefined)
+  const again=survey(10)
+  a.cells.get(0).faces.reverse()
+  again.reuseMasks(a)
+  assert.equal(again.cells.get(0).mask,undefined)
 })

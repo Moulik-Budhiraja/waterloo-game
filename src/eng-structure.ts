@@ -3,7 +3,7 @@ import {gates} from './links.ts'
 import {boxRing,along,distSq,local,type Pt,type Ring} from './geo.ts'
 import {CARPET,GLASS,LIGHT,PAINT,PANEL,PLASTER,STEEL,STONE,TILE} from './mesh.ts'
 import {half,pi,ivory} from './furniture.ts'
-import {partitions} from './measured.ts'
+import {partitionSteps} from './measured.ts'
 import {swingDoors} from './room-door.ts'
 import {guard} from './stairs.ts'
 import {engSeam} from './eng-plan.ts'
@@ -133,7 +133,7 @@ function skipInner(seven:boolean,n:number,x:number,z:number){
   if(!seven)return n===2&&near(z,59.597)&&x> -6.09&&x<4.33
   return n===1&&(near(x,-35.35)&&z>24.34&&z<30.4||near(x,24.3)&&z>22.344&&z<25.62||near(z,1.58)&&x>-5.76&&x<3.98)
 }
-export function planWalls(r:Room,seven:boolean){
+function* planWalls(r:Room,seven:boolean){
   const n=r.level,cores=coresFor(seven,n)
   const data=r.plan.data.assembly?.[r.l.b.ref+'-'+n]
   const doors=data?.[4]?.flatMap(s=>s.doors)??[]
@@ -159,7 +159,7 @@ export function planWalls(r:Room,seven:boolean){
     if((n===4||n===5)&&z>2.1&&z<13.71&&(x> -40.23&&x< -23.44||x> -22.93&&x< -6.13||n===4&&x>14.79&&x<30.84))return true
     return false
   }
-  partitions(r,{color:0xe4e2dc,trim:0x595c5e,wood:0xb99b71,skip,sill:(x,z)=>seven&&n===3&&near(x,-22.39,2.11)&&near(z,10.83,.04)?.826:0,door:(x,z)=>{
+  yield* partitionSteps(r,{color:0xe4e2dc,trim:0x595c5e,wood:0xb99b71,skip,sill:(x,z)=>seven&&n===3&&near(x,-22.39,2.11)&&near(z,10.83,.04)?.826:0,door:(x,z)=>{
     if(near(z,engSeam,.68)||skipInner(seven,n,x,z))return 'omit'
     if(doors.some(([a,b])=>Math.hypot(a-x,b-z)<.067)||accessToStair(seven,n,x,z))return 'open'
     if(!seven){
@@ -181,6 +181,7 @@ export function planWalls(r:Room,seven:boolean){
     if(n>=2&&(near(x,4.99,.23)||near(x,-6.55,.224))&&(near(z,-1.18,.61)||near(z,16.14,.63)))return 'open'
     return 'closed'
   }})
+  yield
   glassPanels(r,{skip})
   if(seven&&n===1){
     r.m.box(24.75,(r.h+2.287)*.5,-1.185,.147,r.h-2.287,1.991,0xe4e2dc,PLASTER)
@@ -201,7 +202,7 @@ export function planWalls(r:Room,seven:boolean){
   }
   if(!seven&&n===4)screen(r,-41.926,42.012,.669)
 }
-export function engineeringFloor(r:Room,seven:boolean){
+export function* engineeringFloor(r:Room,seven:boolean){
   const {m,level:n,h}=r,below:Ring[]=[],above:Ring[]=[]
   engineeringStairs(r,seven,below,above)
   if(seven){
@@ -242,9 +243,10 @@ export function engineeringFloor(r:Room,seven:boolean){
   r.floorVoids.push(...below)
   m.slab(r.outer,0,n===1?0xa3a09b:0xbebcb8,TILE,below)
   m.slab(r.outer,h,0xd7d6d3,PANEL,above,true)
+  yield
   lightGrid(r,seven,above)
   perimeter(r,seven)
-  planWalls(r,seven)
+  yield* planWalls(r,seven)
   vestibules(r,seven)
   if(seven){
     r.elevator(4.011,11.885,-half,true,undefined,'Engineering 7',1.173)

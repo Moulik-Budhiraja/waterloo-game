@@ -193,3 +193,36 @@ test('frost, edits, explicit zero, holds and weather changes retain the full gro
   abort.abort()
   assert.throws(()=>coating(root),{name:'AbortError'})
 })
+
+test('moving treads match the full ground weather without light or shadow queries',t=>{
+  const {env,clock,root,layer,key,cost,cover}=scene(t,'Rain')
+  const {traction,sample,contribute}=layer.service
+  const p={x:root.x,y:root.y,z:root.z,part:root.part,level:root.level,code:root.code,normal:root.normal}
+  const read=({wetness,snowDepthM,ice,celsius})=>({wetness,snowDepthM,ice,celsius})
+  const compare=(p,fast=true)=>{
+    const before=cost(),actual=read(traction(p))
+    if(fast)assert.deepEqual(cost(),before)
+    assert.deepEqual(actual,read(sample({...p,surface:ground(p.x,p.z)})))
+    return actual
+  }
+  for(const [precipitation,celsius] of [['rain',9],['freezingRain',-3],['snow',-2],['none',5]]){
+    env.replacePins('season',{precipitation,celsius,...(precipitation==='none'?{}:{rateMmH:2})})
+    clock.step(1);env.refresh()
+    for(const exposure of ['open','covered','inside','unknown']){
+      cover(exposure)
+      compare(p)
+      compare({...p,x:p.x+1,z:p.z-.03,normal:{x:0,y:1,z:.1}})
+    }
+  }
+  cover('open')
+  const release=contribute('tyre-ice','ice',()=>.34)
+  assert.equal(compare(p).ice,.34)
+  release()
+  env.replacePins('local',{local:[{surface:key,values:{celsius:-7,wetness:.54}}]})
+  assert.equal(compare(p,false).celsius,-7)
+  env.clearPins('local')
+  env.capture({ice:.2});env.refresh()
+  assert.equal(compare(p,false).ice,.2)
+  env.release()
+  assert.throws(()=>traction({...p,normal:[0,0,0]}))
+})

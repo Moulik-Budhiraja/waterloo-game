@@ -1,5 +1,5 @@
 import {nearLanding,overheadLink,withLanding,withoutLanding} from './eng-three-service.ts'
-import {BRICK,GLASS,LIGHT,PLASTER,ROOF,STEEL,STONE,WATER,tint,type Batch,type V} from './mesh.ts'
+import {buildNow,BRICK,GLASS,LIGHT,PLASTER,ROOF,STEEL,STONE,WATER,tint,type Batch,type V} from './mesh.ts'
 import {distSq,random,type Ring} from './geo.ts'
 import {edgeFrame,type Edge,type Layout,type Plan} from './layout.ts'
 import {openings} from './joints.ts'
@@ -242,9 +242,12 @@ function pools(m:Batch,detail:boolean){
 }
 
 export function engineeringTwoSkin(m:Batch,g:Batch,l:Layout,plan:Plan,detail:boolean){
+  buildNow(engineeringTwoSteps(m,g,l,plan,detail))
+}
+export function* engineeringTwoSteps(m:Batch,g:Batch,l:Layout,plan:Plan,detail:boolean){
   const gates=[1,2,3].flatMap(n=>openings(l,n)),court=withLanding(l)
-  m.frame(l.origin[0],0,l.origin[1],l.yaw,()=>{
-    for(const n of [1,2,3])for(const e of edgeFrame(engineeringTwo.outline(n))){
+  for(const n of [1,2,3])for(const e of edgeFrame(engineeringTwo.outline(n))){
+    m.frame(l.origin[0],0,l.origin[1],l.yaw,()=>{
       const a=m.indices.length,b=g.indices.length
       wall(m,g,e,n,plan,detail,l.yaw,court)
       const cut=(p:{x:number,z:number,y:number,w:number,yaw:number},height:number)=>{
@@ -258,9 +261,13 @@ export function engineeringTwoSkin(m:Batch,g:Batch,l:Layout,plan:Plan,detail:boo
         const [x,z]=earthWorld(4.009,222.815)
         cut({x,z,y:5.332,w:2.613,yaw:e.yaw+l.yaw},1.219)
       }
-    }
+    })
+    yield
+  }
+  m.frame(l.origin[0],0,l.origin[1],l.yaw,()=>{
     roofs(m,detail,court)
     if(court)overheadLink(m,g,l.yaw,detail)
     pools(m,detail)
   })
+  yield
 }

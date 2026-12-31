@@ -253,6 +253,9 @@ export class Motors {
   shade=chassisShade(640)
   anchor=new T.Vector3()
   moved=true
+  staggerReflections=false
+  private immediate=true
+  private face=-1
   near=0
   private night={value:0}
   private rain={value:0}
@@ -271,7 +274,7 @@ export class Motors {
     // Reuse the cube map between significant changes when stationary.
     if(Math.abs(night-this.lastSky.x)>.094||Math.abs(rain-this.lastSky.y)>.266){
       this.lastSky.set(night,rain)
-      this.moved=true
+      this.immediate=this.moved=true
     }
   }
   constructor(cars:Car[],models:T.BufferGeometry[],mobile:boolean,ground?:Ground){
@@ -284,14 +287,20 @@ export class Motors {
       this.group.add(this.beams.mesh)
     }
     this.group.add(this.shade)
-    const glazing=new T.MeshPhongMaterial({color:0x7190a0,transparent:true,opacity:.245,depthWrite:false,
-      side:T.DoubleSide,envMap:target.texture,reflectivity:.32,combine:T.MixOperation})
-    glazing.onBeforeCompile=s=>{
+    // Keep the usual back-then-front transparency passes. Giving each side
+    // its own material avoids invalidating the program on every car batch.
+    const front=new T.MeshPhongMaterial({color:0x7190a0,transparent:true,opacity:.245,depthWrite:false,
+      envMap:target.texture,reflectivity:.32,combine:T.MixOperation})
+    front.onBeforeCompile=s=>{
       const vars='flat varying vec4 conditionMask; varying vec3 panelPos;\n'
       s.vertexShader=vars+'attribute vec4 _condition;\n'+s.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\nconditionMask=_condition;panelPos=position;')
       s.fragmentShader=vars+s.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\n'+paneCut)
     }
+    const back=front.clone()
+    back.side=T.BackSide
+    back.onBeforeCompile=front.onBeforeCompile
+    const glazing=[back,front]
     for(let i=0;i<8;i++){
       const batch=new T.InstancedMesh(i<4?models[i]:distant(i%4),mat,i<4?136:468)
       batch.geometry.setAttribute('_condition',new T.InstancedBufferAttribute(new Float32Array(batch.instanceMatrix.count*4),4))
@@ -306,6 +315,8 @@ export class Motors {
         const glass=new T.BufferGeometry()
         for(const name of ['position','normal'])glass.setAttribute(name,g.getAttribute(name))
         glass.setAttribute('_condition',g.getAttribute('_condition'));glass.setIndex(panes);g.setIndex(opaque)
+        glass.addGroup(0,panes.length,0)
+        glass.addGroup(0,panes.length,1)
         const panel=new T.InstancedMesh(glass,glazing,batch.instanceMatrix.count)
         panel.instanceMatrix=batch.instanceMatrix;panel.frustumCulled=false;panel.count=0
         this.group.add(panel);this.panes.push(panel)
@@ -434,7 +445,8 @@ export class Motors {
     const skyKey=air?.reflectionKey??''
     const sky=air?.vehicleSky
     if(!this.group.visible&&!skyKey)return
-    const scheduled=this.moved||this.reflected!==skyKey&&!sameSky(this.skyAtCapture,sky)
+    const changed=this.reflected!==skyKey&&!sameSky(this.skyAtCapture,sky)
+    const scheduled=this.moved||changed||this.face>=0
     const dirty=people?.changed(scheduled)
     const full=scheduled||dirty==='full'
     if(!full&&!dirty)return
@@ -442,7 +454,28 @@ export class Motors {
     this.group.visible=false
     const auto=renderer.shadowMap.autoUpdate
     renderer.shadowMap.autoUpdate=false
-    const update=()=>people?people.snapshot(renderer):this.sky.update(renderer,scene)
+    // Foreground rigs and their depth snapshots need one coherent pose.
+    // An empty backdrop can instead refresh one cube face per live frame.
+    const previous=this.moved?0:this.face
+    const backdrop=()=>{
+      const cube=this.sky,target=cube.renderTarget
+      if(!this.staggerReflections||this.immediate||changed||previous<0||cube.coordinateSystem!==renderer.coordinateSystem||
+        renderer.xr.enabled||target.texture.generateMipmaps)return cube.update(renderer,scene)
+      if(!previous)cube.updateMatrixWorld()
+      const saved=renderer.getRenderTarget(),side=renderer.getActiveCubeFace(),level=renderer.getActiveMipmapLevel()
+      try{
+        renderer.setRenderTarget(target,previous)
+        renderer.render(scene,cube.children[previous] as T.Camera)
+      }finally{renderer.setRenderTarget(saved,side,level)}
+      if(previous===5)target.texture.needsPMREMUpdate=true
+      else this.face=previous+1
+    }
+    const update=()=>{
+      this.face=-1
+      if(people)people.snapshot(renderer,backdrop)
+      else backdrop()
+      this.immediate=false
+    }
     const render=!full?()=>people!.draw(renderer):capture?()=>capture(update):update
     this.moved=true
     try{

@@ -36,6 +36,7 @@ export class PhysicsService {
   // is known to run. A transient trajectory participates in this solve
   // only, never in saves, world queries, or the subsequent rig handoff.
   movement?:{
+    canStep:()=>boolean
     prepare:(bodies:Iterable<Body>,tick:number)=>Body|undefined
     approveRise:(token:string,from:Vec,to:Vec,normal:Vec,low:boolean)=>boolean
   }
@@ -443,11 +444,18 @@ export class PhysicsService {
   }
   waiting(seconds:number){
     if(this.regions&&(this.space.bodies.size||this.regions.missing().length)){
-      this.regions.update(this.space,this.solver.episodes,seconds,(b,reason)=>this.solver.emit('regionMissing',b,{reason}))
+      let newlyMissing=false
+      this.regions.update(this.space,this.solver.episodes,seconds,(b,reason)=>{
+        newlyMissing=true
+        this.solver.emit('regionMissing',b,{reason})
+      })
       if(this.regions.missing().length){
         this.publish()
-        // Freeze the fractional clock too when no island can run.
-        if(![...this.space.bodies.values()].some(b=>!b.suspended&&(b.mobile||b.drive)))return true
+        for(const b of this.space.bodies.values())if(!b.suspended&&(b.mobile||b.drive))return false
+        // Keep a command that just crossed a seam atomic. At the start of
+        // a fresh step the walker can be the only loaded island. Its body
+        // is transient and won't appear in the registry until the solve.
+        return this.prepared||this.inStep&&newlyMissing||!this.movement?.canStep()
       }
     }
     return false

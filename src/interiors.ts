@@ -62,19 +62,20 @@ import type {Graphics} from './graphics.ts'
 import type {Chase} from './camera.ts'
 import {viewCast} from './camera-mesh.ts'
 import {Bounds,stairProgress,type Physics,type Walker} from './physics.ts'
-import {clearGroup} from './mesh.ts'
+import {buildNow,buildSlice,clearGroup} from './mesh.ts'
 import {Room,storeys,entranceLevel} from './room.ts'
 import {academic} from './campus.ts'
 
 import {instituteRoom} from './perimeter.ts'
 import {enterprise} from './eng-enterprise.ts'
-export function buildInterior(r:Room){
-  const result=buildRooms(r)
+export function buildInterior(r:Room){return buildNow(floorPlan(r))}
+function* floorPlan(r:Room){
+  const result=yield* buildRooms(r)
   bindCounters(r)
   counters(r)
   return result
 }
-function buildRooms(r:Room){
+function* buildRooms(r:Room){
   if(ecThree(r.l.b))return ecThreeRoom(r)
   if(r.l.b.ref==='EC5'&&r.plan.data.assembly?.['EC5-1'])return enterprise(r)
   if(r.l.b.ref==='PI')return instituteRoom(r)
@@ -89,16 +90,16 @@ function buildRooms(r:Room){
   if(environmentRoom(r))return
   if(westInterior(r))return
   if(clubPlace(r.l.b.id))return clubInterior(r)
-  if(r.l.b.shop)return shopInterior(r)
+  if(r.l.b.shop)return yield* shopInterior(r)
   if(r.l.b.ref==='PSE')return pearl(r)
-  if(r.l.b.ref==='E5')return five(r)
+  if(r.l.b.ref==='E5')return yield* five(r)
   if(sixMapped(r.l))return engineeringSix(r)
   if(r.l.b.ref==='EIT'&&eastSection(r.l.b))return earthScience(r)
   if(r.l.b.ref==='ESC'&&eastSection(r.l.b))return earthChemistry(r)
   if(r.l.b.ref==='PHY'&&eastSection(r.l.b))return physicsBuilding(r)
   if((r.l.b.ref==='CPH'||r.l.b.ref==='DWE')&&eastSection(r.l.b))return engineeringSouthInterior(r)
   if(r.l.b.ref==='E2'&&eastSection(r.l.b))return engineeringTwoInterior(r)
-  if(r.l.b.ref==='E3'&&eastSection(r.l.b))return engineeringThreeInterior(r)
+  if(r.l.b.ref==='E3'&&eastSection(r.l.b))return yield* engineeringThreeInterior(r)
   if(r.l.b.ref==='CIM'&&eastSection(r.l.b))return integratedManufacturing(r)
   if(r.l.b.ref==='FH')return fieldHouse(r)
   if(r.l.b.ref==='CIF')return icefield(r)
@@ -131,28 +132,75 @@ export class Interiors {
   live=new Map<Layout,Room>()
   active?:Room
   detailRooms=new Set<Layout>()
+  private openings=new Set<Layout>()
+  private assembling?:{l:Layout,levels:number[],built:Room[],work?:Generator<void,Room>}
   private recentViews=new WeakMap<Room,{until:number,x:number,z:number}>()
   nextScan=0
   blank=new Bounds()
   phys:Physics;gfx:Graphics
   mobile:boolean
   constructor(phys:Physics,gfx:Graphics,mobile=false){this.phys=phys;this.gfx=gfx;this.mobile=mobile}
-  load(l:Layout,level=entranceLevel(l)) {
+  // A turn can bring a distant glazed opening back into view immediately.
+  // Keep its room available with the exterior, independently of visibility.
+  retainOpening(l:Layout,level:number){
+    if(!this.live.has(l))this.load(l,level).setVisible(false)
+    this.openings.add(l)
+    return ()=>this.openings.delete(l)
+  }
+  private *floor(l:Layout,level:number){
+    const r=new Room(l,this.phys.plan,this.gfx,level)
+    if(l.b.id===2100280112){r.repair=this.repair?.();r.fitted=!!this.fitted?.()}
+    yield* floorPlan(r)
+    const builder=r.m
+    r.render(this.glass)
+    if(r.m!==builder)builder.discardVertices()
+    return r
+  }
+  // Keep the stack off the scene until every floor is ready. A doorway,
+  // arrival or other immediate request can finish it synchronously in load.
+  private advance(){
+    const task=this.assembling
+    if(!task)return
+    const {l,levels,built}=task
+    const work=task.work??=this.floor(l,levels[built.length])
+    // The machine shop floor alone has over a thousand partition spans.
+    // Yield between batches and keep partial floors out of the scene.
+    const result=buildSlice(work,performance.now()+2.5)
+    if(!result.done)return
+    task.work=undefined
+    built.push(result.value)
+    if(built.length===levels.length)this.load(l).setVisible(false)
+  }
+  load(l:Layout,level?:number):Room
+  load(l:Layout,level:undefined,background:boolean):Room|undefined
+  load(l:Layout,level=entranceLevel(l),background=false) {
     const room=this.live.get(l)
     if(room?.level===level)return room
+    // Keep preparation inside the loader. Physics-only worlds supply their
+    // own rooms and never need to assemble graphics for an approaching door.
+    if(background&&!room){
+      if(this.assembling?.l===l)return
+      if(!this.assembling){
+        const levels=fullStack(l)?[level,...storeys(l).filter(n=>n!==level)]:[level]
+        this.assembling={l,levels,built:[]}
+        this.advance()
+        return this.live.get(l)
+      }
+    }
     const stacked=room?.layers?.find(q=>q.level===level)
     if(stacked){
       this.live.set(l,stacked)
       return stacked
     }
     if(room)this.unload(room)
+    const prepared=this.assembling?.l===l?this.assembling:undefined
+    if(prepared){
+      this.assembling=undefined
+      if(prepared.work)prepared.built.push(buildNow(prepared.work))
+    }
     const make=(floor:number)=>{
-      const r=new Room(l,this.phys.plan,this.gfx,floor)
-      if(l.b.id===2100280112){r.repair=this.repair?.();r.fitted=!!this.fitted?.()}
-      buildInterior(r)
-      const builder=r.m,group=r.render(this.glass)
-      if(r.m!==builder)builder.discardVertices()
-      this.group.add(group)
+      const r=prepared?.built.find(q=>q.level===floor)??buildNow(this.floor(l,floor))
+      this.group.add(r.group)
       for(const onRender of this.rendered)onRender(r)
       if(r.repair==='alarm'||r.repair==='fire')kitchenFire(r)
       if(r.repair&&['secured','offer','contractor'].includes(r.repair))barricade(r)
@@ -170,7 +218,10 @@ export class Interiors {
   }
   unload(r:Room) {
     this.live.delete(r.l)
-    for(const q of r.layers||[r]){
+    this.release(r.layers||[r])
+  }
+  private release(rooms:Room[]){
+    for(const q of rooms){
       if(q.joined)q.joined.joined=undefined
       q.joined=undefined
       q.layers=undefined
@@ -385,19 +436,31 @@ export class Interiors {
       const hall=r.l.b.ref==='PSE'?v>22.3&&v<34.72&&u<25.1&&u>-33.1:r.l.b.ref==='E5'&&u>-5.5&&u<4.5&&v>39
       this.phys.ceiling=hall?r.y+12:r.y+r.headroom(u,v,p.y-r.y)
     }
-    if(snap||p.elapsed>=this.nextScan){
+    if(!snap&&p.elapsed<this.nextScan)this.advance()
+    else{
       this.nextScan=p.elapsed+.13
       const start=performance.now()
-      const nearby=new Set((plan.sceneBlocks??plan.blocks).around(x,z,96))
+      const nearby=new Set((plan.sceneBlocks??plan.blocks).around(x,z,this.mobile?96:116))
       const ranges=new Map<Layout,number>()
       const glazed=(l:Layout)=>!!(l.b.ref==='PI'||clinicPublic(l.b)||galleryPublic(l.b)||l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'||l.b.ref==='LIB'||l.b.ref==='ML'||m3Place(l.b)||l.b.ref==='PAS'||environment(l.b))
       const reach=(l:Layout)=>glazed(l)?(this.mobile?60:74):(this.mobile?32:42)
+      // A single run along a shopfront can reveal several complete kitchens.
+      // Reserve extra distance only on the local street. A shop seen
+      // through distant glass uses the bounded turn-back cache below.
+      const reserve=(l:Layout)=>!snap&&l.b.shop&&nearby.has(l)?(this.mobile?24:40):13
       const range=(l:Layout)=>{
         const cached=ranges.get(l)
         if(cached!==undefined)return cached
         const d=Math.min(...l.doors.map(d=>Math.hypot(x-d.x,z-d.z)),...l.outlets?.map(d=>Math.hypot(x-d.x,z-d.z))||[])
         ranges.set(l,d)
         return d
+      }
+      if(this.assembling){
+        const {l,built}=this.assembling
+        if(!nearby.has(l)||range(l)>=reach(l)){
+          this.assembling=undefined
+          this.release(built)
+        }
       }
       const joins=this.active?.l.joints?.filter(j=>j.level===this.active?.level&&Math.hypot(j.x-x,j.z-z)<10.5)
       if(joins)for(const j of joins)if(j.peer!==this.active?.l)this.load(j.peer,j.to)
@@ -412,13 +475,14 @@ export class Interiors {
       if(!outside)this.recentViews=new WeakMap()
       let retained=0
       for(const [l,r] of this.live){
+        if(this.openings.has(l))continue
         if(this.detailRooms.has(l)){
           const throughGlass=l.b.shop&&r.ground&&!r.layers||l.b.ref==='PSE'&&r.level===1
           if(outside&&throughGlass&&!r.joined)this.recentViews.set(r,{until:p.elapsed+3.25,x,z})
           continue
         }
         if(r===this.active||r===this.active?.joined||adjacent(l,r))continue
-        const d=range(l),far=d>reach(l)+13
+        const d=range(l),far=d>reach(l)+reserve(l)
         if((!r.ground&&!r.layers)||!nearby.has(l)||far){
           const view=this.recentViews.get(r)
           // The Quad overlooks Pearl Sullivan's atrium hundreds of metres
@@ -432,11 +496,15 @@ export class Interiors {
           this.unload(r)
         }
       }
+      // Retain previously visited rooms on a short turn. Building the
+      // whole retention band on arrival would also publish distant lamps.
       const queue=Array.from(nearby).filter(l=>l.b.visit&&!this.live.has(l)).map(l=>({l,d:range(l)})).filter(({l,d})=>d<reach(l))
       queue.sort((a,b)=>a.d-b.d)
       for(const {l,d} of queue){
-        if(d>(snap?(glazed(l)?43:20):6)&&performance.now()-start>(this.mobile?2.4:3.6))break
-        this.load(l)
+        if(!snap&&d>6&&performance.now()-start>(this.mobile?2.4:3.6))break
+        // The last three metres before visibility give us several frames
+        // to assemble an atrium or furnish a shop without hiding details.
+        this.load(l,undefined,!snap&&d>=reach(l)-3)
       }
       for(const [l,r] of this.live){
         r.setVisible(this.detailRooms.has(l)||adjacent(l,r)||r===this.active||r===this.active?.joined||!this.active&&range(l)<reach(l)-3)

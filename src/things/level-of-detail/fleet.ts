@@ -73,7 +73,8 @@ function visible(planes:T.Plane[],m:Float32Array,k:number,b:Bounds,pivot:number,
 }
 
 const layout={instanceMatrix:16,instanceColor:3,_condition:4,_cruise:4,_steer:3,_travel:4,swRide:3}
-function standard(m:T.Material|T.Material[]){
+function standard(m:T.Material|T.Material[]):boolean{
+  if(Array.isArray(m))return m.length===2&&m.every(standard)
   return (m instanceof T.MeshLambertMaterial||m instanceof T.MeshPhongMaterial)&&!m.displacementMap
 }
 export function fleetViews(fleet:Pick<Motors,'bins'|'panes'|'group'>,shadow=false){

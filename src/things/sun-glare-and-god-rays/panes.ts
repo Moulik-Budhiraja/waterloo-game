@@ -33,7 +33,13 @@ export function panes({renderer,scene}:Host){
     if(target&&(target.width!==width||target.height!==height)){target.dispose();target=undefined}
     const list=renderer.renderLists.get(worldScene,0)
     for(const {object,geometry,material:m,group} of list.transparent){
-      if(!geometry||group||m.depthWrite||!glass.includes(m)||!(object instanceof T.Mesh))continue
+      if(!geometry||m.depthWrite||!glass.includes(m)||!(object instanceof T.Mesh))continue
+      // A facade draws the whole pane once per side. Its transmission only
+      // applies once. Partial material groups cannot stand for the full pane.
+      if(group){
+        const first=geometry.groups[0]
+        if(!Object.is(group,first)||first.start!==0||first.count!==geometry.index?.count)continue
+      }
       if(!geometry.boundingSphere)geometry.computeBoundingSphere()
       const sphere=geometry.boundingSphere!.clone().applyMatrix4(object.matrixWorld)
       if(sphere.distanceToPoint(new T.Vector3().setFromMatrixPosition(world))>=32)continue
@@ -71,5 +77,5 @@ export function panes({renderer,scene}:Host){
       renderer.setRenderTarget(before)
     }
   }
-  return {draw,dispose(){material.dispose();target?.dispose()},get bytes(){return target?4*target.width*target.height:0}}
+  return {draw,material,dispose(){material.dispose();target?.dispose()},get bytes(){return target?4*target.width*target.height:0}}
 }

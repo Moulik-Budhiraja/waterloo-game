@@ -67,20 +67,30 @@ export class Columns {
   this.put(this.count,x,y,z,nx,ny,nz,u,v)
   this.codes[this.count++]=code
  }
- release(){spare=this}
+ private discard(){
+  this.pos.buffer.transfer?.(0)
+  this.triangles.values.buffer.transfer?.(0)
+  this.clipped.values.buffer.transfer?.(0)
+ }
+ release(){
+  // Nested and overlapping compilations may finish in any order. Keep
+  // only one idle workspace, never one suspended inside compileSteps.
+  if(spare===this)return
+  spare?.discard()
+  spare=this
+  queueMicrotask(()=>{
+   if(spare!==this)return
+   spare=undefined
+   this.discard()
+  })
+ }
 }
 
-// One workspace per synchronous compiler. Sibling loads can reuse it
-// until the microtask checkpoint. Nested compilations stay independent.
+// Sibling loads can reuse a completed tile's buffers in this turn. Borrowing
+// them cancels pending cleanup even if the compiler yields for several frames.
 let spare:Columns|undefined
 export function columns(p:ArrayLike<number>,n:ArrayLike<number>,t:ArrayLike<number>){
  const storage=spare??new Columns()
- if(!spare)queueMicrotask(()=>{
-  if(spare===storage)spare=undefined
-  storage.pos.buffer.transfer?.(0)
-  storage.triangles.values.buffer.transfer?.(0)
-  storage.clipped.values.buffer.transfer?.(0)
- })
  spare=undefined
  storage.ensure(p.length/3,false)
  storage.count=p.length/3

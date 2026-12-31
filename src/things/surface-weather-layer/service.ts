@@ -112,7 +112,11 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:((p:Point)=>I
   type BareGround=(x:number,z:number,part:string)=>boolean
   // A bare field can leave a dry surface alone yet still replace rainwater.
   // Only a contributor which also leaves rain unchanged can opt into both.
-  type Contributor={owner:string,field?:boolean,reader:(hit:Estimate)=>number|null,bare?:BareGround,bareInRain?:boolean}
+  // A uniform film contributes a minimum wetness proportional to the
+  // face's catchment, with no solid deposits. A local exception returns
+  // undefined, so all the usual specialist readers receive the full hit.
+  type RainFilm=(x:number,z:number,part:string,code:number)=>number|undefined
+  type Contributor={owner:string,field?:boolean,reader:(hit:Estimate)=>number|null,bare?:BareGround,bareInRain?:boolean,rainFilm?:RainFilm}
   const writers=new Map<Channel,Contributor>()
   // Retain the result of real specialist contact reads for the matching
   // terrain or floor cell. Never invoke a JavaScript owner per fragment.
@@ -231,19 +235,65 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:((p:Point)=>I
     if(active.rows[last].supply!==0||active.start()!==last)return
     const peak=snow.sample(1,1)
     if(peak.ice!==0||peak.snowDepthM!==0)return
-    if(!emptyFields(p))return
+    if(groundFilm(p,'bare')===undefined)return
     unit(p.normal)
     return {wetness:0,snowDepthM:0,ice:0,frost:0}
   }
-  function emptyFields(p:Hit,rain=false,skip?:string){
+  function groundFilm(p:Hit,mode:'bare'|'rain'|'impact',skip?:string){
+    let minimum=0
+    let prior:RainFilm|undefined
     reading=true
     try{
       for(const writer of writers.values()){
-        if(writer.field&&writer.owner===skip)continue
-        if(!writer.field||rain&&!writer.bareInRain||writer.bare?.(p.x,p.z,p.part!)!==true)return
+        if(!writer.field)return
+        if(writer.owner===skip)continue
+        if(mode==='rain'&&!writer.bareInRain)return
+        if(!writer.rainFilm||mode==='bare'||p.code===undefined){
+          prior=undefined
+          if(writer.bare?.(p.x,p.z,p.part!)!==true)return
+          continue
+        }
+        // The same field can supply both ice and liquid water.
+        if(writer.rainFilm===prior)continue
+        prior=writer.rainFilm
+        const amount=prior(p.x,p.z,p.part!,p.code)
+        if(amount===undefined||!Number.isFinite(amount)||amount<0||amount>1)return
+        minimum=Math.max(minimum,amount)
       }
     }finally{reading=false}
-    return true
+    return minimum
+  }
+  function deposits(p:Hit,root?:Root){
+    const surface=root?.key??ground(p.x,p.z)
+    return env.readGround({...p,surface},(s,exposure,air)=>{
+      if(s!==city)return
+      const at={...p,surface}
+      // Read the live roof and canopy even between consecutive wet frames.
+      // No frozen estimate is needed when nobody will read it.
+      if(at.normal&&at.part&&at.code!==undefined&&
+        at.level==='ground'&&!at.object&&!at.rest&&!paths.size&&!contacts.has(surface)&&dawn(s,air)===0){
+        const peak=snow.sample(1,1)
+        const minimum=peak.snowDepthM===0&&peak.ice===0?groundFilm(at,'rain'):undefined
+        if(minimum!==undefined){
+          observed=true
+          const up=unit(at.normal)[1],{E}=exposureAt(at,exposure)
+          const A=catchment(E,up),last=active.rows.length-1
+          // A settled film has already reached its target for every
+          // drying time. Moving tyres then need no drainage survey.
+          const base=active.start()===last?active.rows[last].supply*A:
+            active.sample(A,drying(at.x,at.z,at.seed??17,root))
+          const wetness=Math.max(base,minimum*A)
+          if(exposure!=='unknown')known.add(surface)
+          return {wetness,snowDepthM:0,ice:0,frost:0}
+        }
+      }
+      const hit=model(at,s,active,exposure,air,root)
+      const {values}=replacements(hit)
+      if(exposure!=='unknown')known.add(surface)
+      return {wetness:values.wetness??hit.wetness,snowDepthM:values.snowDepthM??hit.snowDepthM,
+        ice:values.ice??hit.ice,frost:values.frost??hit.frost}
+    },(s,air)=>s===city?bareGround(p,surface,air):undefined,
+    city.celsius<=0&&city.humidityPct>80&&city.cloud<1)
   }
   const service={
     sample,
@@ -263,7 +313,7 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:((p:Point)=>I
       if(peak.snowDepthM||peak.ice)return sample(p)
       const hit={...p,surface}
       return env.readGround(hit,(s,exposure)=>{
-        if(s!==city||!emptyFields(hit,true,skip))return
+        if(s!==city||groundFilm(hit,'rain',skip)===undefined)return
         const up=unit(hit.normal)[1]
         observed=true
         const {E}=exposureAt(hit,exposure)
@@ -282,7 +332,7 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:((p:Point)=>I
         // A wet face may still be free of snow. Only the open horizontal
         // maximum is needed when every field certifies this patch.
         if(p.level==='ground'&&!paths.size&&!contacts.has(surface)&&
-          snow.sample(1,1).snowDepthM===0&&emptyFields(p)){
+          snow.sample(1,1).snowDepthM===0&&groundFilm(p,'impact')!==undefined){
           unit(p.normal)
           observed=true
           if(exposure!=='unknown')known.add(surface)
@@ -299,31 +349,16 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:((p:Point)=>I
     coating(p:Hit){
       check()
       if(p.level!=='ground'||!p.normal||!p.part||p.object||p.surface||p.rest)return sample(p)
-      const root=rootOf(p),surface=root.key
-      return env.readGround({...p,surface},(s,exposure,air)=>{
-        if(s!==city)return
-        const at={...p,surface}
-        // Read the live roof and canopy even between consecutive wet frames.
-        // No frozen estimate is needed when nobody will read it.
-        if(at.normal&&at.part&&at.owner&&at.code!==undefined&&at.run&&at.triangle&&
-          at.level==='ground'&&!at.object&&!at.rest&&!paths.size&&!contacts.has(surface)&&dawn(s,air)===0){
-          const peak=snow.sample(1,1)
-          if(peak.snowDepthM===0&&peak.ice===0&&emptyFields(at,true)){
-            observed=true
-            const up=unit(at.normal)[1],{E}=exposureAt(at,exposure)
-            const T=drying(at.x,at.z,at.seed??17,root)
-            const wetness=active.sample(catchment(E,up),T)
-            if(exposure!=='unknown')known.add(surface)
-            return {wetness,snowDepthM:0,ice:0,frost:0}
-          }
-        }
-        const hit=model(at,s,active,exposure,air,root)
-        const {values}=replacements(hit)
-        if(exposure!=='unknown')known.add(surface)
-        return {wetness:values.wetness??hit.wetness,snowDepthM:values.snowDepthM??hit.snowDepthM,
-          ice:values.ice??hit.ice,frost:values.frost??hit.frost}
-      },(s,air)=>s===city?bareGround(p,surface,air):undefined,
-      city.celsius<=0&&city.humidityPct>80&&city.cloud<1)??sample(p)
+      return deposits(p,rootOf(p))??sample(p)
+    },
+    // A tyre needs the same deposits and temperature, never the local
+    // illumination. Moving contacts have no stationary root to retain.
+    traction(p:Hit){
+      check()
+      if(p.level!=='ground'||!p.normal||!p.part||p.object||p.surface||p.rest)return sample(p)
+      const film=deposits(p)
+      if(!film)return sample(p)
+      return {wetness:film.wetness,snowDepthM:film.snowDepthM,ice:film.ice,celsius:city.celsius}
     },
     // Only a previously sampled, stationary patch can skip the full
     // environment query. The open horizontal surface bounds all winter ice.
@@ -380,10 +415,10 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:((p:Point)=>I
     },
     // A field may certify that it adds nothing at this ground location
     // for any slope or shelter. Otherwise its reader always runs.
-    contribute(owner:string,channel:Channel,reader:Contributor['reader'],options?:{fullField?:boolean,bare?:BareGround,bareInRain?:boolean}){
+    contribute(owner:string,channel:Channel,reader:Contributor['reader'],options?:{fullField?:boolean,bare?:BareGround,bareInRain?:boolean,rainFilm?:RainFilm}){
       check();requireValid(validId(owner)&&typeof reader==='function'&&!writers.has(channel)&&
         ['wetness','snowDepthM','ice','frost'].includes(channel))
-      const entry={owner,reader,field:options?.fullField,bare:options?.bare,bareInRain:options?.bareInRain}
+      const entry={owner,reader,field:options?.fullField,bare:options?.bare,bareInRain:options?.bareInRain,rainFilm:options?.rainFilm}
       writers.set(channel,entry);clearContacts();env.invalidate(id)
       return ()=>{
         if(writers.get(channel)===entry){check();writers.delete(channel);clearContacts();env.invalidate(id)}

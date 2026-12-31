@@ -219,9 +219,15 @@ export function silverMirror(plan:Plan,main:T.Camera,mobile:boolean,sky:T.Textur
         // The virtual camera sits below the plane. Only the real eye
         // pass should integrate the stretch from that plane to the eye.
         const prior=air.reflectionPlane.value
+        // The main view already updated the scene for this frame.
+        const auto=scene.matrixWorldAutoUpdate
+        scene.matrixWorldAutoUpdate=false
         air.reflectionPlane.value=silverLevel
         try{draw(renderer,scene,camera,buffer,mat,group)}
-        finally{air.reflectionPlane.value=prior}
+        finally{
+          air.reflectionPlane.value=prior
+          scene.matrixWorldAutoUpdate=auto
+        }
         reflected=air.reflectionKey
         origin.copy(main.position)
         aim.copy(main.quaternion)

@@ -198,9 +198,13 @@ export function bindInstances(renderer:T.WebGLRenderer,world:T.Scene,eye:T.Camer
   renderer.renderBufferDirect=function(camera,scene,g,material,o,group){
     const mesh=o as T.InstancedMesh
     const shadow=casting===camera&&!scene&&material instanceof T.MeshDepthMaterial&&!mesh.customDepthMaterial
-    const s=mesh.isInstancedMesh&&prepared&&control.enabled&&!world.overrideMaterial&&!group&&
-      (shadow?depth.get(o):scene===world&&camera===prepared&&material===mesh.material&&views.get(o))
-    if(!s||s.kept<0||g!==mesh.geometry||s.total!==mesh.count||
+    const view=mesh.isInstancedMesh&&prepared&&control.enabled&&!world.overrideMaterial
+    const s=view&&(shadow?!group&&depth.get(o):scene===world&&camera===prepared&&views.get(o))
+    // Both glass passes cover the entire index buffer and use the same
+    // instance rows. Keep partial groups and arbitrary overrides untouched.
+    const correct=!group?shadow||material===mesh.material:s&&s.pane===mesh&&group.start===0&&
+      group.count===g.index?.count&&Array.isArray(mesh.material)&&material===mesh.material[group.materialIndex!]
+    if(!s||!correct||s.kept<0||g!==mesh.geometry||s.total!==mesh.count||
       (camera!==eye&&!matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(o.matrixWorld).equals(s.cached))||
       (s.kept>0&&s.uploaded!==s.channel.version))return direct.call(renderer,camera,scene,g,material,o,group)
     if(!s.kept)return

@@ -3,6 +3,7 @@ import {Grid} from '../../geo.ts'
 import {Box3,BufferAttribute,BufferGeometry,Float32BufferAttribute,Uint16BufferAttribute,Matrix4,Mesh,InstancedMesh,Vector3,Object3D,type InterleavedBufferAttribute} from 'three'
 import type {Context} from '../feature-modules/index.ts'
 import type {Room} from '../../room.ts'
+import {sampleRoomLight} from '../../lighting.ts'
 import type {Terrain} from '../../terrain.ts'
 import {liveScene} from '../perception/scene.ts'
 import type {Environment} from './index.ts'
@@ -58,8 +59,13 @@ function same(snapshot:ArrayLike<number>,current:ArrayLike<number>){
 
 // Keep one integer per triangle reference, shared with the drawing geometry.
 // A height bound answers most outdoor queries without touching any vertices.
-type Hit=((x:number,y:number,z:number)=>boolean)&{repacked?:()=>boolean}
-function index(mesh:Mesh,bounds:Box3):Hit{
+type Layout={left:number,front:number,cols:number,size:number,top:Float64Array}
+type Table={offsets:Uint32Array,ids:Uint16Array|Uint32Array}
+type Part=Layout&{pose:Matrix4,table?:Table}
+type Batch={vertices:Float32Array,indices:Uint16Array,start:number,end:number,parts:Part[]}
+type Hit=((x:number,y:number,z:number)=>boolean)&{repacked?:()=>boolean,batch?:Batch}
+type IndexWork={triangles:number}
+function index(mesh:Mesh,bounds:Box3,work?:IndexWork,previous?:Batch):Hit{
   const geometry=mesh.geometry,position=geometry.attributes.position,ix=geometry.index
   const repacked=repack(mesh)
   const {start,count}=geometry.drawRange,end=Math.min(ix?.count??position.count,start+count)
@@ -94,6 +100,7 @@ function index(mesh:Mesh,bounds:Box3):Hit{
   // Only batches with a snapshot can defer indexing. Build from those
   // original vertices and indices even if the live buffers change.
   let footprints:Float64Array|undefined
+  let owners:Uint16Array|undefined,batch:Batch|undefined
   function coverage(){
     if(!repacked||!(mesh instanceof InstancedMesh)||perInstance<8||repacked.vertices.length>perInstance*9||
       start<0||!Number.isSafeInteger(start)||!repacked.readable()||
@@ -103,6 +110,10 @@ function index(mesh:Mesh,bounds:Box3):Hit{
     top.fill(-Infinity)
     const poses:Matrix4[]=[]
     let boxes=spacing===4&&perInstance>=32?new Float64Array(4*instances):undefined
+    // Separate small fixtures only if their four-metre cells are disjoint.
+    // A local 2x2 table then has one owner even at a cell boundary.
+    let cells=boxes?new Uint16Array(size):undefined
+    const parts:Part[]=[]
     for(let n=0;n<instances;n++){
       const pose=new Matrix4()
       mesh.getMatrixAt(n,pose);pose.premultiply(mesh.matrixWorld)
@@ -114,7 +125,15 @@ function index(mesh:Mesh,bounds:Box3):Hit{
       const z0=cell(box.min.z)-front,z1=cell(box.max.z)-front
       if(!(0<=x0&&x0<=x1&&x1<cols&&0<=z0&&z0<=z1&&z1<rows))return
       if((x1-x0+1)*(z1-z0+1)>4*perInstance)return
-      for(let z=z0;z<=z1;z++)for(let k=z*cols+x0;k<=z*cols+x1;k++)top[k]=Math.max(top[k],box.max.y)
+      if(x1-x0>1||z1-z0>1)cells=undefined
+      for(let z=z0;z<=z1;z++)for(let k=z*cols+x0;k<=z*cols+x1;k++){
+        top[k]=Math.max(top[k],box.max.y)
+        if(cells){
+          if(cells[k])cells=undefined
+          else cells[k]=n+1
+        }
+      }
+      if(cells)parts.push({pose,left:x0+left,front:z0+front,cols:2,size:4,top:new Float64Array(4)})
       if(boxes){
         const {min,max}=box
         if(!(max.x-min.x<=4&&max.z-min.z<=4))boxes=undefined
@@ -129,17 +148,32 @@ function index(mesh:Mesh,bounds:Box3):Hit{
       }
       poses.push(pose)
     }
+    if(boxes&&cells){
+      const {vertices,indices}=repacked
+      if(previous&&previous.start===start&&previous.end===end&&previous.vertices.length===vertices.length&&
+        previous.indices.length===indices.length&&same(previous.vertices,vertices)&&same(previous.indices,indices)){
+        for(let n=0;n<instances;n++){
+          const old=previous.parts[n]
+          if(old?.table&&same(old.pose.elements,parts[n].pose.elements))parts[n]=old
+        }
+      }
+      owners=cells
+      batch={vertices,indices,start,end,parts}
+    }
     footprints=boxes
     transforms.push(...poses)
     return true
   }
   const deferred=coverage()
-  function build(){
+  const whole:Layout={left,front,cols,size,top}
+  function build(layout=whole,first=0,limit=instances){
+    const {left,front,cols,size,top}=layout
     top.fill(-Infinity)
+    if(work)work.triangles+=(limit-first)*perInstance
     const offsets=new Uint32Array(size+1)
     // Store each cell rectangle so the second pass can fill
     // contiguous spans without transforming any vertex twice.
-    const rectangles=new Uint32Array(instances*perInstance)
+    const rectangles=new Uint32Array((limit-first)*perInstance)
     function indexTriangle(id:number,ax:number,ay:number,az:number,bx:number,by:number,bz:number,cx:number,cy:number,cz:number){
       const det=(bx-ax)*(cz-az)-(bz-az)*(cx-ax)
       if(Math.abs(det)<1e-9)return
@@ -156,11 +190,11 @@ function index(mesh:Mesh,bounds:Box3):Hit{
     function stage(n:number,xyz:Float32Array|Float64Array,order:Uint16Array|Uint32Array){
       for(let j=0,i=start;j<perInstance;j++,i+=3){
         const p=3*order[i],q=3*order[i+1],r=3*order[i+2]
-        indexTriangle(n*perInstance+j,xyz[p],xyz[p+1],xyz[p+2],xyz[q],xyz[q+1],xyz[q+2],xyz[r],xyz[r+1],xyz[r+2])
+        indexTriangle((n-first)*perInstance+j,xyz[p],xyz[p+1],xyz[p+2],xyz[q],xyz[q+1],xyz[q+2],xyz[r],xyz[r+1],xyz[r+2])
       }
     }
     const world=deferred&&repacked&&new Float64Array(repacked.vertices.length)
-    for(let n=0;n<instances;n++){
+    for(let n=first;n<limit;n++){
       if(world&&repacked){
         // Transform shared vertices once per instance, recycling one
         // double-precision column across the batch.
@@ -190,16 +224,17 @@ function index(mesh:Mesh,bounds:Box3):Hit{
       }
     }
     for(let i=1;i<=size;i++)offsets[i]+=offsets[i-1]
-    return {offsets,rectangles}
+    return {offsets,rectangles,layout,base:first*perInstance}
   }
-  function finish({rectangles,offsets}:ReturnType<typeof build>){
-    const ids=rectangles.length<=65536?new Uint16Array(offsets[size]):new Uint32Array(offsets[size])
+  function finish({rectangles,offsets,layout,base}:ReturnType<typeof build>){
+    const {size,cols}=layout
+    const ids=base+rectangles.length<=65536?new Uint16Array(offsets[size]):new Uint32Array(offsets[size])
     const cursor=offsets.slice()
     for(let i=0;i<rectangles.length;i++){
       const rect=rectangles[i]
       if(!rect)continue
       const x0=rect&255,endX=(rect>>>8)&255,z0=(rect>>>16)&255,z1=rect>>>24
-      for(let z=z0;z<=z1;z++)for(let k=z*cols+x0;k<z*cols+endX;k++)ids[cursor[k]++]=i
+      for(let z=z0;z<=z1;z++)for(let k=z*cols+x0;k<z*cols+endX;k++)ids[cursor[k]++]=base+i
     }
     return {offsets,ids}
   }
@@ -207,7 +242,7 @@ function index(mesh:Mesh,bounds:Box3):Hit{
   // rectangles until a cell really needs triangle references, provided they
   // fit in the same space. Never rescan live attributes to finish the table.
   let staged=deferred?undefined:build()
-  let data:ReturnType<typeof finish>|undefined
+  let data:Table|undefined
   if(staged){
     const {rectangles,offsets}=staged
     const bytes=rectangles.length<=65536?2:4
@@ -235,26 +270,40 @@ function index(mesh:Mesh,bounds:Box3):Hit{
   const hit:Hit=(x,y,z)=>{
     const col=cell(x)-left,row=cell(z)-front
     if(col<0||col>=cols||row<0||row>=rows)return false
-    const k=row*cols+col
+    let k=row*cols+col
     if(top[k]+slack<=y)return false
-    if(!data){
+    let table:Table|undefined=data
+    if(owners&&batch){
+      const n=owners[k]-1
+      if(n<0)return false
+      const part=batch.parts[n]
+      table=part.table??=finish(build(part,n,n+1))
+      k=(row+front-part.front)*2+col+left-part.left
+      if(part.top[k]+slack<=y)return false
+    }else if(!table){
       // The exact cell height can be lower than the instance box.
-      data=finish(staged??build())
+      table=data=finish(staged??build())
       staged=undefined
       if(top[k]+slack<=y)return false
     }
-    const {offsets,ids}=data
+    const {offsets,ids}=table
     const first=offsets[k],last=offsets[k+1]
     if(first===last)return false
     if(direct&&ix){
-      matrix.copy(transforms[0])
+      // Re-read dense cells' live buffers on each query. Either reader
+      // can replace the other array, so only hold on to ordinary views.
+      const xyz=last-first>=8?buffer(position):undefined
+      const order=xyz&&buffer(ix)
+      const simple=xyz instanceof Float32Array&&ArrayBuffer.isView(xyz)&&
+        (order instanceof Uint16Array||order instanceof Uint32Array)&&ArrayBuffer.isView(order)
+      const indices=simple?order:undefined,coords=simple?xyz:undefined
       // Inline the same test as above to avoid boxing nine coordinates
       // per face during startup. Keep each index read next to its vertex.
       for(let i=first;i<last;i++){
         const j=start+3*ids[i]
-        const p=3*ix.array[j],a=position.array,ax=a[p],ay=a[p+1],az=a[p+2]
-        const q=3*ix.array[j+1],b=position.array,bx=b[q],by=b[q+1],bz=b[q+2]
-        const h=3*ix.array[j+2],c=position.array,cx=c[h],cy=c[h+1],cz=c[h+2]
+        const p=3*(indices??ix.array)[j],a=coords??position.array,ax=a[p],ay=a[p+1],az=a[p+2]
+        const q=3*(indices??ix.array)[j+1],b=coords??position.array,bx=b[q],by=b[q+1],bz=b[q+2]
+        const h=3*(indices??ix.array)[j+2],c=coords??position.array,cx=c[h],cy=c[h+1],cz=c[h+2]
         // The height bound cannot reject a triangle with a higher vertex.
         if(ay<=y&&by<=y&&cy<=y){
           const scale=1+Math.abs(ay)+Math.abs(by)+Math.abs(cy)
@@ -318,6 +367,7 @@ function index(mesh:Mesh,bounds:Box3):Hit{
     return false
   }
   if(repacked)hit.repacked=repacked.unchanged
+  if(batch)hit.batch=batch
   return hit
 }
 
@@ -326,9 +376,9 @@ type Patch={
   position:BufferAttribute|InterleavedBufferAttribute,version:number,indices:BufferAttribute|null,order?:number,
   poses?:BufferAttribute,instances:number,count:number,start:number,length:number,glass:boolean,seen:number,owned:boolean
 }
-function recheck(p:Patch,previous:Hit):Hit{
+function recheck(p:Patch,previous:Hit,work?:IndexWork):Hit{
   return (x,y,z)=>{
-    p.hit=previous.repacked?.()?previous:index(p.mesh,p.bounds)
+    p.hit=previous.repacked?.()?previous:index(p.mesh,p.bounds,work,previous.batch)
     return p.hit(x,y,z)
   }
 }
@@ -354,7 +404,7 @@ function untransformed(node:Object3D){
     Object.is(p.x,0)&&Object.is(p.y,0)&&Object.is(p.z,0)&&
     Object.is(q.x,0)&&Object.is(q.y,0)&&Object.is(q.z,0)&&q.w===1&&s.x===1&&s.y===1&&s.z===1
 }
-export function roofs(groups:Set<Object3D>,ignore?:Object3D){
+export function roofs(groups:Set<Object3D>,ignore?:Object3D,work?:IndexWork){
   const meshes=new Map<Mesh,Patch>(),regions=new Grid<Patch>(32)
   let spareBounds:Box3|undefined,spareMatrix:Matrix4|undefined
   let revision=0,cycle=0,seen=0,rebuild=false
@@ -400,7 +450,7 @@ export function roofs(groups:Set<Object3D>,ignore?:Object3D){
       if(p.owned){spareBounds=p.bounds;spareMatrix=p.matrix}
       p.hit=poses&&p.hit?.repacked&&p.poses===poses&&p.instances!==instances&&p.count===count&&
         p.position===position&&p.version===version&&p.indices===indices&&p.order===order&&
-        p.owned&&owned&&p.bounds.equals(bounds)?recheck(p,p.hit):undefined
+        p.owned&&owned&&(p.hit.batch||p.bounds.equals(bounds))?recheck(p,p.hit,work):undefined
       p.bounds=bounds;p.matrix=matrix;p.owned=owned
       p.position=position;p.version=version;p.indices=indices;p.order=order
       p.poses=poses;p.instances=instances;p.count=count;p.glass=glass
@@ -492,7 +542,7 @@ export function roofs(groups:Set<Object3D>,ignore?:Object3D){
     for(let i=0;i<candidates.length;i++){
       const p=candidates[i],{min,max}=p.bounds
       if(max.y<=y||x+d<min.x||x-d>max.x||z+d<min.z||z-d>max.z)continue
-      if((p.hit??=index(p.mesh,p.bounds))(px,y,pz)){
+      if((p.hit??=index(p.mesh,p.bounds,work))(px,y,pz)){
         if(!p.glass)return 2
         clear=1
       }
@@ -526,22 +576,11 @@ function roomSite(p:Point,r:Room,withSurface:boolean){
 export function roomPoint(p:Point,r?:Room):Point{
   return r?roomSite(p,r,true)!:{x:p.x,y:p.y,z:p.z}
 }
-const atlases=new WeakMap<object,ImageData>()
 function atlas(ctx:Context,r:Room,p:Point){
   const image=ctx.gfx.lights.maps.get(r.l.b.id+'_'+r.level)?.sampler.value.image
   if(!(image instanceof HTMLImageElement))return 0
-  let pixels=atlases.get(image)
-  if(!pixels){
-    const canvas=document.createElement('canvas')
-    canvas.width=image.width;canvas.height=image.height
-    const g=canvas.getContext('2d')!
-    g.drawImage(image,0,0)
-    pixels=g.getImageData(0,0,image.width,image.height)
-    atlases.set(image,pixels)
-  }
   const [x,z]=r.toRoom([p.x,p.z]),[u,v,U,V]=r.bounds
-  const i=Math.floor((x-u)/(U-u)*pixels.width),j=Math.floor((z-v)/(V-v)*pixels.height)
-  return (pixels.data[(j*pixels.width+i)*4]??0)/255
+  return sampleRoomLight(image,(x-u)/(U-u),(z-v)/(V-v))
 }
 export function geometry(ctx:Context,w:World){
   const roof=roofs(w.groups,w.grass)

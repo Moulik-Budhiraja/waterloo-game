@@ -118,3 +118,29 @@ test('vehicle instance slots restore parked lamps after moving cars leave',()=>{
   assert.equal(shader.uniforms.rain.value,.63)
   assert.equal(shader.uniforms.sun.value.y,1)
 })
+
+test('vehicle glass keeps both faces in order and reuses the painted body transforms',()=>{
+  const models=Array.from({length:4},()=>{
+    const model=new T.BoxGeometry()
+    const parts=new Float32Array(model.attributes.position.count)
+    parts.fill(2,0,4)
+    return model.setAttribute('_surface',new T.BufferAttribute(parts,1))
+  })
+  const motors=new Motors([],models,false)
+  assert.equal(motors.panes.length,4)
+  for(const [i,pane] of motors.panes.entries()){
+    const {geometry:g,material}=pane
+    assert.equal(g.index.count,6)
+    assert.equal(motors.bins[i].geometry.index.count,30)
+    assert.equal(pane.instanceMatrix,motors.bins[i].instanceMatrix)
+    assert.equal(material,motors.panes[0].material)
+    assert.deepEqual(g.groups.map(({start,count,materialIndex})=>[start,count,material[materialIndex].side]),
+      [[0,6,T.BackSide],[0,6,T.FrontSide]])
+    for(const pass of material){
+      assert.equal(pass.envMap,motors.sky.renderTarget.texture)
+      assert.equal(pass.opacity,.245)
+      assert.equal(pass.depthWrite,false)
+      assert.equal(pass.transparent,true)
+    }
+  }
+})

@@ -14,7 +14,7 @@ import {bindRoad,cooling,opaque,responses} from './roads.ts'
 import {handlingLabs} from '../vehicle-handling-physics/lab.ts'
 import {scan} from './scan.ts'
 import {hard,receivers,shoe} from './receiver.ts'
-import {accept,balance,capacity,cell,empty,fields,temperature,hour,integrate,key,rain,valid,type Receipt,type State,type Supply} from './water.ts'
+import {accept,balance,capacity,cell,empty,fields,temperature,hour,index,integrate,key,rain,valid,type Receipt,type State,type Supply} from './water.ts'
 
 const id='ice-and-black-ice'
 const local=new WeakMap<object,ReturnType<typeof install>['qa']>()
@@ -33,6 +33,14 @@ function install(ctx:Context){
   const road=cooling(ctx,ground),response=responses()
   let shade:boolean|undefined
   let air=env.current(),start=valid(ctx.saved)?ctx.saved as State:empty(air.instant),state=start
+  // Fold quarter-metre cells into a 32 x 32 mask across every level.
+  // A clear bit rules out an override. Aliases still check the full key and part.
+  const occupied=new Uint32Array(32)
+  function reindex(){
+    occupied.fill(0)
+    for(const c of Object.values(state.cells))occupied[index(c.x)&31]|=1<<(index(c.z)&31)
+  }
+  reindex()
   let input:Supply={path:[]},geometry=true,revision=0,generation=0,active=false,fixture=false,enabled=true
   let backup:State|undefined,point=E,detail='auto',fault='',deferred:(()=>boolean)|undefined
   let connected=true,glaze=0,covered=0,checkpoint='',dirty=false
@@ -83,6 +91,7 @@ function install(ctx:Context){
     live()
     if(enabled)map.publish(next)
     state=next
+    reindex()
     const event=freeze({type:'changed' as const,id:generation+'/'+(++revision),instant:state.instant,revision})
     if(independent)weather.invalidate()
     notify(event)
@@ -93,9 +102,21 @@ function install(ctx:Context){
     if(!fixture)ctx.checkpoint()
   }
   function lookup(x:number,z:number,level:string,part:string){
-    if(!enabled)return
+    if(!enabled||!(occupied[index(x)&31]&(1<<(index(z)&31))))return
     const c=state.cells[key(x,z,level)]
     if(c&&c.part===part)return c
+  }
+  // In warm rain all three cooling bands usually have the same liquid
+  // depth. The shade ray cannot distinguish them. Keep local reservoirs,
+  // ice, treatments and uneven drying on the full contact path.
+  function rainFilm(x:number,z:number,part:string,code:number){
+    if(!enabled)return 0
+    if(lookup(x,z,'ground',part))return
+    const films=state.films
+    if(!films||!hard.has(code))return 0
+    const [a,b,c]=films
+    if(a.I||b.I||c.I||a.L!==b.L||a.L!==c.L||a.L>.25)return
+    return a.L/.25
   }
   function estimate(h:{world:readonly number[],class:number,level:string,part:string,A:number,exposure:string}){
     const [x,y,z]=h.world
@@ -120,7 +141,7 @@ function install(ctx:Context){
               if(!c)return null
               const result=fields(c,h.ice,h.wetness)
               return channel==='ice'?result.H:result.wetness
-            },{fullField:true,bareInRain:true,bare:(x,z,part)=>!enabled||!state.films&&!lookup(x,z,'ground',part)}))
+            },{fullField:true,bareInRain:true,rainFilm,bare:(x,z,part)=>!enabled||!state.films&&!lookup(x,z,'ground',part)}))
           }catch(error){if(channel==='ice')throw error;report('wetness contributor unavailable')}
         }
         map.publish(state)
@@ -203,8 +224,8 @@ function install(ctx:Context){
     if(rain(air))for(const {x,z} of [E,shoe,{x:160.98249,z:-378.7517}]){
       if(!ground.groundAt(x,z))continue
       for(let i=-8;i<=8;i++)for(let j=-8;j<=8;j++){
-        const site=surface.site(x+i*.25,z+j*.25)
-        if(site&&site.capacity>=2)cell(next,site)
+        const site=surface.depression(x+i*.25,z+j*.25)
+        if(site)cell(next,site)
       }
     }
     // Query source owners by loaded page, including places outside campus.
@@ -244,7 +265,7 @@ function install(ctx:Context){
       if(boundary>start.instant)start=integrate(structuredClone(start),boundary,air,input,thermal.film)
       const next=integrate(structuredClone(start),current.instant,air,input,thermal.film)
       if(Object.keys(next.cells).length||next.reserve||state.films||next.films)publish(next,false)
-      else state=next
+      else {state=next;reindex()}
     }
     if(Math.floor(current.instant/hour)!==Math.floor(air.instant/hour)||(current.sun[1]>0)!==(air.sun[1]>0))geometry=true
     if(current.precipitation!==air.precipitation||current.rateMmH!==air.rateMmH)geometry=true

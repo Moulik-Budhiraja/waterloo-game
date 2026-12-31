@@ -102,3 +102,32 @@ test('curved stair grades follow edits to an existing survey segment',()=>{
  }finally{point[0]=old}
  assert.equal(across(x,z),before)
 })
+
+test('a streamed compiler keeps its borrowed columns and both index lists across frame boundaries',async()=>{
+ const borrow=()=>columns([1,2,3],[0,1,0],[.25,.75])
+ // A synchronous load can finish just before a streamed sibling borrows
+ // the same workspace. The first release must not retire the second load.
+ const first=borrow()
+ first.release()
+ const active=borrow()
+ assert.equal(active,first)
+ active.triangles.push(1,2,3)
+ active.clipped.push(2,3,4)
+ await Promise.resolve()
+ const sibling=borrow()
+ assert.notEqual(sibling,active)
+ sibling.release()
+ await Promise.resolve()
+ assert.deepEqual([...active.pos.subarray(0,3)],[1,2,3])
+ active.triangles.push(3,4,5)
+ active.clipped.push(4,5,6)
+ assert.deepEqual([...active.triangles.view()],[1,2,3,3,4,5])
+ assert.deepEqual([...active.clipped.view()],[2,3,4,4,5,6])
+ active.release()
+ await Promise.resolve()
+ if(ArrayBuffer.prototype.transfer){
+  assert.equal(active.pos.byteLength,0)
+  assert.equal(active.triangles.values.byteLength,0)
+  assert.equal(active.clipped.values.byteLength,0)
+ }
+})

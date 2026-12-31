@@ -121,11 +121,28 @@ test('compact interiors share the original finish bodies and the room light atla
   const full=compile(false,false),room=compile(true,false),furniture=compile(true,true)
   assert.equal(compile(false,true),full)
   assert.ok(full.length>room.length+10000&&room.length>furniture.length+10000)
+  const codesFor=part=>{
+    const condition=part.match(/^if\(([^)]+)\)/)[1]
+    const range=condition.match(/^m>=(\d+)\.&&m<=(\d+)\.$/)
+    return range?Array.from({length:+range[2]-range[1]+1},(_,i)=>+range[1]+i):
+      condition.split('||').map(test=>Number(test.match(/^m==(\d+)\.$/)[1]))
+  }
   const bodies=source=>{
     const begin=source.indexOf('\n',source.indexOf('vec4 faceLamp=surfaceLens'))+1
     const end=source.lastIndexOf('\n}',source.indexOf('#include <alphamap_fragment>'))+2
     assert.ok(begin>0&&end>begin)
-    return source.slice(begin,end).split(/(?<=\n})(?: else |\n)(?=if\(m)/)
+    const dispatch=source.slice(begin,end)
+    assert.ok(dispatch.startsWith('switch(int(m)){\n'))
+    const groups=dispatch.slice('switch(int(m)){\n'.length,-2).split('\nbreak; }\n')
+    return groups.flatMap(group=>{
+      const at=group.indexOf('{\n'),header=group.slice(0,at)
+      assert.match(header,/^case \d+:( case \d+:)*$/)
+      const labels=header.match(/\d+/g).map(Number)
+      const parts=group.slice(at+2).replace(/\nbreak; }$/,'').split(/(?<=\n})(?: else |\n)(?=if\(m)/)
+      // Every code must enter exactly the group containing its original test.
+      assert.deepEqual(labels,parts.flatMap(codesFor).sort((a,b)=>a-b))
+      return parts
+    })
   }
   const original=new Set(bodies(full))
   const g=new BufferGeometry(),a=new Uint8BufferAttribute([0],1)
@@ -141,10 +158,7 @@ test('compact interiors share the original finish bodies and the room light atla
     // can now run independently, so their conditions must also be disjoint.
     const seen=new Set()
     for(const part of original){
-      const condition=part.match(/^if\(([^)]+)\)/)[1]
-      const range=condition.match(/^m>=(\d+)\.&&m<=(\d+)\.$/)
-      const codes=range?Array.from({length:+range[2]-range[1]+1},(_,i)=>+range[1]+i):
-        condition.split('||').map(test=>Number(test.match(/^m==(\d+)\.$/)[1]))
+      const codes=codesFor(part)
       for(const code of codes){
         assert.ok(!seen.has(code),'overlapping finish '+code)
         seen.add(code)

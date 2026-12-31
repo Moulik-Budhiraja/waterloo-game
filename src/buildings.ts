@@ -65,7 +65,7 @@ import {sciencesSkin} from './eng-sciences-shell.ts'
 import {scienceSkin} from './science-shell.ts'
 import {scienceSection} from './science-plan.ts'
 import {eastSection,museum,earthChem,physics} from './eng-east-plan.ts'
-import {engineeringTwoSkin} from './eng-two-shell.ts'
+import {engineeringTwoSteps} from './eng-two-shell.ts'
 import {engineeringSouthSkin} from './eng-south-shell.ts'
 import {engineeringThreeSkin} from './eng-three-shell.ts'
 import {cimSkin} from './eng-cim-shell.ts'
@@ -93,7 +93,7 @@ import {shopNotices,northFacade,northReturn} from './storefront.ts'
 import {AUNTY,SHAW,ROOSTER} from './shops-east-plan.ts'
 import {currentTenant} from './shops-plan.ts'
 import {surveyedFront} from './shops-front.ts'
-import {Batch, BRICK, CARPET, GLASS, LIGHT, OFFICE, PLASTER, ROOF, SLATS, STEEL, STONE, TILE, WOOD, clearGroup, tint} from './mesh.ts'
+import {Batch, BRICK, CARPET, GLASS, LIGHT, OFFICE, PLASTER, ROOF, SLATS, STEEL, STONE, TILE, WOOD, buildNow, buildSlice, clearGroup, tint} from './mesh.ts'
 import {clamp, local, midpoint, random, segments, type Pt,type Ring} from './geo.ts'
 import {Plan,strips,exteriorRange,type Edge,type Layout,type Entrance} from './layout.ts'
 import type {Block} from './data.ts'
@@ -427,14 +427,27 @@ export type Panel={storefront?:boolean,telescoping?:boolean,graduate?:boolean,sl
   leftSwingWidth?:number,rightHinge?:boolean,notice?:(m:Batch,signs:Signs,scale?:number)=>void,parts?:T.Group[]}
 export type Model={group:T.Group,panels:Panel[],near:boolean,bank?:T.Group,recess?:T.Mesh}
 import {Envelope,exterior,type Drawn} from './things/audio-system/panes.ts'
+// Draw the same indices twice in the usual transparent order. Each side
+// keeps its own shader instead of changing one material twice per window.
+function windowMesh(windows:Batch,glazing:Architecture['glazing']){
+  const g=windows.geometry()
+  g.addGroup(0,windows.indices.length,0)
+  g.addGroup(0,windows.indices.length,1)
+  const mesh=new T.Mesh(g,glazing)
+  mesh.receiveShadow=true
+  return mesh
+}
+
 export class Architecture {
   plan:Plan;gfx:Graphics
   skyline:CitySkyline
   group=new T.Group()
   live=new Map<Layout,Model>()
+  private preparedModels=new Map<Layout,Model>()
+  private staging?:{l:Layout,steps:Generator<void,Model>}
+  glazing:[T.MeshPhongMaterial,T.MeshPhongMaterial]
   operate?:(l:Layout,item:Model,d:Panel,forced?:boolean)=>boolean
   telescope?:(d:Panel)=>boolean
-  glazing=new T.MeshPhongMaterial({color:0x7395a1,transparent:true,opacity:.23,shininess:95,specular:0xc1d3d4,side:T.DoubleSide,depthWrite:false})
   displayGlass=storefront.glass().material
   shopGlass=storefront.glass()
   coatShopGlass:ReturnType<typeof storefront.weather>
@@ -443,7 +456,8 @@ export class Architecture {
   constructor(plan:Plan,gfx:Graphics,mobile=false){
     this.plan=plan;this.gfx=gfx
     this.skyline=new CitySkyline(plan,gfx,this.group)
-    this.glazing.onBeforeCompile=s=>{
+    const front=new T.MeshPhongMaterial({color:0x7395a1,transparent:true,opacity:.23,shininess:95,specular:0xc1d3d4,depthWrite:false})
+    front.onBeforeCompile=s=>{
       s.uniforms.skyTex=gfx.air.reflectionMap
       s.uniforms.physicalSky=gfx.air.physicalSky
       s.uniforms.airFold=gfx.air.airFold
@@ -516,6 +530,10 @@ export class Architecture {
           }
           #include <opaque_fragment>`)
     }
+    const back=front.clone()
+    back.side=T.BackSide
+    back.onBeforeCompile=front.onBeforeCompile
+    this.glazing=[back,front]
     gfx.finishes?.track(this.glazing,'pane')
     gfx.finishes?.track(this.displayGlass,'pane')
     gfx.finishes?.track(this.shopGlass.material,'pane')
@@ -523,7 +541,7 @@ export class Architecture {
     storefront.weather(this.displayGlass)
     this.coatShopGlass=storefront.weather(this.shopGlass.material,gfx.air?.wetness)
     gfx.finishes?.track(this.doorGlass,'door')
-    if(gfx.air)receiver(gfx.air,this.glazing,'glazing')
+    if(gfx.air)for(const side of this.glazing)receiver(gfx.air,side,'glazing')
   }
   private obstruction=new WeakMap<T.BufferGeometry,CameraMesh>();
   *cameraMeshes(l:Layout){
@@ -547,6 +565,13 @@ export class Architecture {
     return t
   }
   make(l:Layout,near:boolean):Model{
+    const job=near&&this.staging?.l===l?this.staging:undefined
+    if(job)this.staging=undefined
+    // Offline geometry surveys also call make with just the plan and
+    // finishes. They do not own a live Architecture or a streaming queue.
+    return buildNow(job?.steps??Architecture.prototype.model.call(this,l,near))
+  }
+  private *model(l:Layout,near:boolean):Generator<void,Model>{
     const group=new T.Group(),panels:Panel[]=[]
     if(terminal(l.b.id)||isCage(l.b))return {group,panels,near}
     const panes:Drawn[]=[]
@@ -556,11 +581,11 @@ export class Architecture {
     const H=storyHeight(b)
     // Only the wall batch grows large. The mesh, panes and mounts own their
     // finished data before we release its temporary vertex columns.
-    const finish=(glass?:T.Material):Model=>{
+    const finish=(glass?:T.Material|Architecture['glazing']):Model=>{
       group.add(m.mesh(this.gfx.walls))
       m.discardVertices()
       if(glass&&windows.indices.length){
-        const panes=windows.mesh(glass,false)
+        const panes=Array.isArray(glass)?windowMesh(windows,glass):windows.mesh(glass,false)
         rigidContents(panes)
         group.add(panes)
       }
@@ -579,7 +604,7 @@ export class Architecture {
       if(scienceSection(b))scienceSkin(m,windows,l,this.plan,near,this.gfx.poster)
       else if(b.ref==='E3')engineeringThreeSkin(m,windows,l,this.plan,near)
       else if(b.ref==='CIM')cimSkin(m,windows,l,near)
-      else if(b.ref==='E2')engineeringTwoSkin(m,windows,l,this.plan,near)
+      else if(b.ref==='E2')yield* engineeringTwoSteps(m,windows,l,this.plan,near)
       else if(b.ref==='CPH'||b.ref==='DWE')engineeringSouthSkin(m,windows,l,this.plan,near)
       else compose(m,windows,l,this.plan,near)
       for(const e of l.edges)if(e.door)m.frame(e.x,b.base+(e.door.rise||0),e.z,e.yaw,()=>portal(m,this.gfx.poster,l,e,e.door!,panels))
@@ -924,19 +949,27 @@ export class Architecture {
   update(x:number,z:number,force=false) {
     const candidates=Array.from(new Set((this.plan.sceneBlocks??this.plan.blocks).around(x,z,490)))
     const queue:[Layout,number,boolean][]=[]
+    const ahead:[Layout,number][]=[]
+    let prepare:Layout|undefined
     for(const l of candidates){
       const r=exteriorRange(l,x,z)
       const obj=this.live.get(l)
       if(r>440)continue
       const near=!!this.detailAt?.(...l.origin)||r<(obj?.near?137:114)
       if(!obj||near!==obj.near)queue.push([l,r,near])
+      if(!near&&r<137){
+        if(force&&l.b.ref)ahead.push([l,r])
+        if(!force&&l.b.ref==='E2'&&eastSection(l.b)&&!this.preparedModels.has(l))prepare=l
+      }
     }
     queue.sort((a,b)=>a[1]-b[1])
     const now=performance.now()
     for(const [l,r,near] of queue){
       const old=this.live.get(l)
       if(old)clearGroup(old.group)
-      const obj=this.make(l,near)
+      const ready=near&&this.preparedModels.get(l)
+      if(ready)this.preparedModels.delete(l)
+      const obj=ready||this.make(l,near)
       buildings.set(obj.group,l.b.id)
       this.live.set(l,obj);this.group.add(obj.group)
       if(!force&&r>30&&performance.now()-now>3)break
@@ -944,6 +977,28 @@ export class Architecture {
     for(const [l,a] of this.live){
       if(exteriorRange(l,x,z)>485){
         clearGroup(a.group);this.live.delete(l)
+      }
+    }
+    // Complex facades can take most of a frame to assemble. On arrival
+    // prepare up to three in the existing 114–137 m transition band. They
+    // stay off the scene and out of collision, audio and GPU passes until
+    // the normal distance test selects them.
+    const keep=force?new Set(ahead.sort((a,b)=>a[1]-b[1]).slice(0,3).map(([l])=>l)):undefined
+    for(const [l,a] of this.preparedModels){
+      if(keep?keep.has(l):exteriorRange(l,x,z)<137)continue
+      clearGroup(a.group);this.preparedModels.delete(l)
+    }
+    if(keep)for(const l of keep)if(!this.preparedModels.has(l))this.preparedModels.set(l,this.make(l,true))
+    // Assemble the long E2 window bands inside the same transition zone.
+    // Moving away drops only unrendered batches. Approaching the near limit
+    // or arriving directly finishes the remaining work synchronously in make.
+    if(this.staging?.l!==prepare)this.staging=undefined
+    if(prepare&&performance.now()-now<3){
+      const job=this.staging??={l:prepare,steps:this.model(prepare,true)}
+      const next=buildSlice(job.steps,now+3)
+      if(next.done){
+        this.preparedModels.set(prepare,next.value)
+        this.staging=undefined
       }
     }
     this.skyline.update(x,z,this.live)

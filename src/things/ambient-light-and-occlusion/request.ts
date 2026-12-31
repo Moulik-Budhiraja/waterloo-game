@@ -75,7 +75,7 @@ export function standby(){
   return {take,keep,clear,warm,start}
 }
 
-// A single staging buffer cycles between the threads. The scene keeps
+// Only staging buffers cycle between the threads. The scene keeps
 // every original attribute intact, including shared and interleaved views.
 export function transport(objects:Packet[],source?:Names){
   const masks:Mask[]=[],ids=new Map<Mask,number>()
@@ -130,7 +130,8 @@ export function transport(objects:Packet[],source?:Names){
 // Defer staging until after this draw (and any synchronous
 // shader links). Superseded requests can then die before starting a worker.
 // The game's paused clock cannot stop either dispatch or the watchdog.
-export function request(objects:Packet[],centre:Point,stall=false,previous?:{handoff:()=>Lease|undefined},idle?:ReturnType<typeof standby>,reuse=!!idle){
+export function request(objects:Packet[],centre:Point,stall=false,previous?:{handoff:()=>Lease|undefined},
+    idle?:ReturnType<typeof standby>,reuse=!!idle,stationary?:()=>boolean){
   const {port1,port2}=new MessageChannel()
   if(!previous&&!reuse)idle?.warm()
   const prior=previous?.handoff()??idle?.take(),job=prior?prior.job+1:0
@@ -158,8 +159,10 @@ export function request(objects:Packet[],centre:Point,stall=false,previous?:{han
       try{
         worker??=watch(idle?idle.start():launch())
         const next=transport(objects,source)
+        let more=true,buffers=1
         function send(recycled?:ArrayBuffer){
           const batch=next(recycled)
+          more=batch.more
           const bootstrap=transferable&&!!source&&source.serial<=2048
           const field=pending?.field.deref()
           const seed=field&&pending?recover(pending.seed,field,centre):undefined
@@ -175,7 +178,20 @@ export function request(objects:Packet[],centre:Point,stall=false,previous?:{han
             // Returning the staging buffer confirms a complete batch of
             // geometry, even below the worker's triangle reporting interval.
             deadline('batch')
-            if(data.more)try{send(data.buffer)}catch(error){reject(error)}
+            // While walking, a new view often supersedes this one after
+            // a single batch. Once stopped, let the worker keep scanning
+            // while the main thread draws the next frame. Grow by at most
+            // one buffer per reply, with a 10 MiB cap on parallel staging.
+            // The last batch can already be in flight when an earlier
+            // buffer returns. Only the sender knows if any objects remain.
+            if(more)try{
+              const bytes=data.buffer.byteLength
+              send(data.buffer)
+              if(more&&buffers<3&&(buffers+1)*bytes<=10*1024*1024&&stationary?.()){
+                buffers++
+                send(new ArrayBuffer(bytes))
+              }
+            }catch(error){reject(error)}
           }else{
             // Keep the matching weak identity table with the seed only.
             // The idle lease must never hold the atlas or its geometry.

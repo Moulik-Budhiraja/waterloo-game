@@ -3,7 +3,7 @@ import {humans,type Person} from '../../people.ts'
 import type {Residents} from '../resident-model/index.ts'
 import type {Object3D} from 'three'
 import {court} from './court.ts'
-import {sampleBody} from './rig.ts'
+import {recordBody} from './rig.ts'
 import {resetLayers} from './layers.ts'
 export {requestPhysics,acceptPhysics,supplyPhysics,returnBody,recover,shutdownPhysics} from './transfer.ts'
 
@@ -72,7 +72,7 @@ export function finishPose(actor:Person,time:number){
   const body=actor.body
   if(!body||body.released)return
   if(body.controlled){body.restore?.();return}
-  sampleBody(body,time)
+  recordBody(body,time)
   for(const event of actor.feet.events)for(const listener of body.listeners)listener(event)
   actor.feet.events.length=0
 }

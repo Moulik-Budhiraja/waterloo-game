@@ -102,7 +102,9 @@ vec4 terrazzoAt(vec2 p){return texture(finishMaps,vec3(p,2.));}
 vec4 barkAt(vec2 p){return texture(finishMaps,vec3(p,3.));}
 uniform sampler2D stoneTex,brickTex,streetTex,skyTex,labelsTex,artTex;
 uniform float time;
+#ifndef NIGHT_LIGHTS
 uniform float junctionLens[198];
+#endif
 uniform float inside;
 #define REFLECT_SKY
 ${sampleSky}
@@ -902,6 +904,11 @@ const floorPatterns=`if(m==33.||m==34.){
   diffuseColor.rgb*=(.131+gravel*4.1)*(.755+.625*texture2D(stoneTex,vPoint.xz*.117).r);
 }`
 const signals=`if(m==144.) {
+  // The lit face already includes the controller's phase. Even an unused
+  // lookup can reserve the entire legacy array at link time on Metal.
+  #ifdef NIGHT_LIGHTS
+  float lit=faceLamp.a;
+  #else
   // Cached heads keep their legacy phase and a dedicated optional face slot.
   float tick=mod(time+p.x,66.);
   float lamp=tick<27.5?0.:tick<31.?1.:2.;
@@ -910,9 +917,6 @@ const signals=`if(m==144.) {
     float bound=junctionLens[int(floor(code*.25))-1];
     if(bound>=0.) lamp=bound;
   }
-  #ifdef NIGHT_LIGHTS
-  float lit=faceLamp.a;
-  #else
   float lit=1.-step(.4,abs(lamp-mod(code,4.)));
   #endif
   diffuseColor.rgb=mix(vec3(.042,.038,.035)+tint*.046,tint,lit);
@@ -988,9 +992,36 @@ const porcelain=`if(m==40.) {
   diffuseColor.rgb*=(1.-max(.413*grout,.916*accent))*(.81+texture2D(stoneTex,p*1.79).r*.33);
 }`
 
-// Each flat surface code selects at most one of these groups. Independent
-// tests bound the shader compiler's branch depth on large city meshes.
-function finishes(...parts:string[]){return faceSetup+parts.join('\n')+'\n'}
+// vSurface is flat across each triangle. Dispatch directly to one short
+// group, preserving the original tests and texture derivatives inside it.
+// The fixture program below is small enough to use its existing chain.
+const finishCodes=new Map<string,number[]>([
+  [wallPanels,[1,2,3,4,5,6,12,16,73,74]],
+  [edgeStone,[2]],
+  [fixtureFinishes,[7,8,9,10,11,13,14,15,22,175,177,180,191]],
+  [metalCladding,[178,179]],
+  [signFaces,[167,169,170,172]],
+  [oakFinish,[17]],
+  [woodFloor,[75,76,77,78]],
+  [stockShelves,[18,21]],
+  [wallTile,[19]],
+  [tileFinish,[20]],
+  [printedPage,[23]],
+  [posters,[24,25,26,27,28]],
+  [facades,[29,30,31,32,158,159,160,161]],
+  [floorPatterns,[33,34,35,36,37,38,39,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,65,67,68,69,70,71,72]],
+  [signals,[144,145]],
+  [pavedSurfaces,[41,42,43,44,45,168,171]],
+  [highWindows,[90,91,92,93,94,95,96,97,98]],
+  [porcelain,[40]]
+])
+function finishes(...parts:string[]){
+  const groups=parts.map(part=>{
+    const labels=finishCodes.get(part)!.map(code=>'case '+code+':')
+    return labels.join(' ')+'{\n'+part+'\nbreak; }'
+  })
+  return faceSetup+'switch(int(m)){\n'+groups.join('\n')+'\n}\n'
+}
 const fixtureShader=faceSetup+edgeStone+' else '+fixtureFinishes+' else '+tileFinish+'\n'
 const furnitureShader=finishes(edgeStone,fixtureFinishes,oakFinish,stockShelves,tileFinish,printedPage)
 const roomShader=finishes(wallPanels,fixtureFinishes,signFaces,oakFinish,woodFloor,stockShelves,wallTile,tileFinish,

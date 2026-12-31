@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Box3,Vector3,PerspectiveCamera,BufferGeometry,Float32BufferAttribute,Uint16BufferAttribute,Uint32BufferAttribute,Mesh} from 'three'
-import {Detail,aperture} from './index.ts'
+import {Box3,BoxGeometry,MeshLambertMaterial,Vector3,PerspectiveCamera,BufferGeometry,Float32BufferAttribute,Uint16BufferAttribute,Uint32BufferAttribute,Mesh} from 'three'
+import {Street} from './street.ts'
+import {Detail,aperture,partKey} from './index.ts'
 import {compatible,range,runs,eyePlanes,tile} from './ground.ts'
 
 test('opening uses closest point inside a pane, even with distant corners',()=>{
@@ -104,6 +105,39 @@ test('different subdivision counts share a facet, a raised extra knot does not',
   assert(!compatible(base,dense))
 })
 
+test('streamed detail retains stable bindings and releases replaced or absent objects once',()=>{
+  const service=new Detail(),camera=new PerspectiveCamera(),released=[]
+  const rooms={live:new Map(),detailRooms:new Set()},people={selected:[]}
+  const ctx={rooms,people,camera,gfx:{walls:new MeshLambertMaterial()},player:{x:18,z:67,elapsed:0}}
+  const street=new Street(service,ctx)
+  const sources={arch:{live:new Map()},woods:{layers:[[]]},site:{cells:new Map()},
+    terrain:{tiles:new Map()},grass:{mesh:new Mesh(new BoxGeometry(1,1,1))}}
+  const draw=()=>street.present(sources,{camera})
+  const cell={x:20,z:60,obj:new Mesh(new BoxGeometry(1,2,1))}
+  sources.site.cells.set(7,cell)
+  service.observe(e=>{if(e.event==='released')released.push(e.key)})
+  draw()
+  const id='prop/7/body',initial=street.records.get(id).part
+  draw()
+  assert.equal(street.records.get(id).part,initial)
+  assert.deepEqual(released,[])
+  cell.obj=new Mesh(new BoxGeometry(1,3,1))
+  draw()
+  assert.notEqual(street.records.get(id).part,initial)
+  assert.equal(street.records.get(id).node,cell.obj)
+  assert.deepEqual(released,[partKey(initial)])
+  sources.site.cells.clear()
+  draw();draw()
+  assert.equal(street.records.has(id),false)
+  assert.deepEqual(released,[partKey(initial),partKey(initial)])
+  sources.site.cells.set(7,cell)
+  draw()
+  assert.equal(street.records.get(id).node,cell.obj)
+  street.dispose()
+  assert.equal(street.records.size,0)
+  assert.equal(service.snapshot().length,0)
+})
+
 import {footprint} from './area.ts'
 test('full-detail footprint follows an arrival without retaining the old area',()=>{
   const player={x:1219.8,z:505.07},inside=footprint(player)
@@ -136,4 +170,32 @@ test('wall clipping leaves shadow geometry intact and revokes on transform or ve
   assert.equal(part.levels[1].triangles,257)
   b.dispose()
   assert.equal(mesh.onBeforeRender,original)
+})
+
+test('a distant glazed opening retains the floor only from its first visible view',()=>{
+  const layout={b:{id:1,base:6,ref:'PSE'}}
+  let pane,retained=0,released=0,shown=0,removed=0
+  const service={registerOpening(spec){pane=spec;return ()=>removed++}}
+  const rooms={phys:{},detailRooms:new Set(),
+    retainOpening(l,level){
+      assert.equal(l,layout)
+      assert.equal(level,1)
+      retained++
+      return ()=>released++
+    },
+    load(){return {setVisible(v){assert.equal(v,true);shown++}}}
+  }
+  const street=new Street(service,{rooms,people:{selected:[]},player:{x:18,z:67,elapsed:0}})
+  street.opening(layout)
+  assert.equal(retained,0)
+  rooms.phys.passage={}
+  pane.prepare()
+  assert.equal(retained,0)
+  rooms.phys.passage=undefined
+  pane.prepare();pane.prepare()
+  assert.equal(retained,1)
+  assert.equal(shown,2)
+  assert(rooms.detailRooms.has(layout))
+  street.dispose()
+  assert.deepEqual([removed,released,rooms.detailRooms.size],[1,1,0])
 })

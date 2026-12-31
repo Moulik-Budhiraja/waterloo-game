@@ -440,7 +440,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,
     if(!row)return
     const side=names.find(k=>m.people![k].includes('player'))
     if(side)mine=[...mine,{id:f.id,side}].slice(-owed)
-    if(row.a.length+row.b.length+row.saw.length)due=[...due,row].slice(-owed)
+    if(row.a.length+row.b.length+row.saw.length)due=[...due,reusableRow(row)].slice(-owed)
   }
   /** What a league game of this engine leaves in its table. A game that was stopped for good leaves nothing. */
   function receive(m:Live){
@@ -1094,7 +1094,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,
     }
     if(calendar)finals=same(finals)
     for(const l of data.leagues??[])leagues.set(l.id,{...l,results:calendar?same(l.results):l.results})
-    seen=data.calendar;due=data.due??[];mine=data.mine??[]
+    seen=data.calendar;due=data.due?.map(reusableRow)??[];mine=data.mine??[]
     for(const r of data.matches){
       const id=calendar?.canonical(r.def.id)??r.def.id
       if(id!==r.def.id){
@@ -1435,7 +1435,13 @@ export function createRules(options:{now:()=>number,saved?:unknown,
         from--
       }
       if(from)finals=finals.slice(from)
-      return {...structuredClone({matches,...extra}),finals:[...finals]}
+      // Delivery removes one receipt at a time. Keep the same byte budget
+      // and key order, but only copy the list of immutable receipts when
+      // saving the rest of the queue after each successful delivery.
+      if(extra.due)extra.due=[]
+      const snapshot=structuredClone({matches,...extra})
+      if(snapshot.due)snapshot.due=due.slice()
+      return {...snapshot,finals:[...finals]}
     },
     stop(){drivers.clear();stopped=true;listeners.clear();recipients=undefined;queue.length=0;live.clear();waiting.clear()}
   }

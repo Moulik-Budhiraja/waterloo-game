@@ -50,9 +50,14 @@ export function bind(host:Host,lighting?:TimeOfDayLighting){
   function degraded(error:unknown){
     if(!warning){warning=String(error);console.warn('Exposure degraded to legacy:',warning)}
   }
+  let samples=legacy.samples
   function resize(width:number,height:number){
     if(!active||width<=0||height<=0)return
-    if(targets?.screen.width===width&&targets.screen.height===height){
+    if(legacy.samples!==lens.samples){
+      legacy.dispose()
+      legacy.samples=lens.samples
+    }
+    if(targets?.screen.width===width&&targets.screen.height===height&&samples===lens.samples){
       if(!bypass)select(targets.screen)
       return
     }
@@ -63,6 +68,7 @@ export function bind(host:Host,lighting?:TimeOfDayLighting){
       if(fault==='allocate')throw Error('Rejected HDR allocation')
       if(far)sheet=gpu.distant(width,height)
       const prior=targets,next=gpu.allocate(width,height)
+      samples=lens.samples
       targets=next
       select(next.screen)
       legacy.dispose()

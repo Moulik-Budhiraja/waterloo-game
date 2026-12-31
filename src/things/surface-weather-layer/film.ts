@@ -26,18 +26,59 @@ export function centre(i:number,j:number,seed=17){
   const h=byte(index(index(seed,i),j),0)
   return [2*i+.6+.8*byte(h,120)/4294967296,2*j+.6+.8*byte(h,122)/4294967296]
 }
+// A moving foot or wheel queries the same few cells many times. Validate
+// all three keys so a slot collision can only cause a fresh centre lookup.
+const centres=new Float64Array(1024*5).fill(NaN)
 export function distance(x:number,z:number,seed=17){
   const a=Math.floor(x/2),b=Math.floor(z/2)
+  // The centre lies .6 to 1.4 metres into each two-metre cell. At a
+  // local coordinate d in [0,1] the far neighbour is at least 2.6-d
+  // away. The home centre's squared distance is at most
+  // (1.4-d)^2+1.4^2, smaller by at least .44. Mirror on both axes.
+  // Keep all nine candidates beyond the game world for rounding safety.
+  const local=Math.max(Math.abs(x),Math.abs(z))<65536
+  const left=local&&x>=2*a+1?0:-1,right=local&&x<2*a+1?0:1
+  const back=local&&z>=2*b+1?0:-1,front=local&&z<2*b+1?0:1
   let best=Infinity
-  for(let i=a-1;i<=a+1;i++)for(let j=b-1;j<=b+1;j++){
-    const [u,v]=centre(i,j,seed)
-    best=Math.min(best,(x-u)**2+(z-v)**2)
+  for(let dx=left;dx<=right;dx++)for(let dz=back;dz<=front;dz++){
+    const i=a+dx,j=b+dz,k=((((i&31)*32+(j&31))^seed)&1023)*5
+    if(centres[k]!==i||centres[k+1]!==j||centres[k+2]!==seed){
+      const [u,v]=centre(i,j,seed)
+      centres[k]=i;centres[k+1]=j;centres[k+2]=seed
+      centres[k+3]=u;centres[k+4]=v
+    }
+    best=Math.min(best,(x-centres[k+3])**2+(z-centres[k+4])**2)
   }
   return Math.sqrt(best)
 }
 
 export function approach(w:number,target:number,seconds:number,T:number){
   return target>w?Math.min(target,w+seconds/30):Math.max(target,w-seconds/T)
+}
+
+// Keep the deposit at the start of an interval. The open interval is
+// always replayed whole, even after several visits at different times.
+// New rows append to the log. Seeking or revising an earlier front
+// discards its suffix, so the row identity also identifies its prefix.
+type Entry<R,T>={a:number,b:number,start:number,end:number,row:R,value:T}
+export class Checkpoints<R,T>{
+  private values=new Map<number,Entry<R,T>>()
+  private keys:number[]=[]
+  private next=0
+  get(rows:R[],start:number,a:number,b:number){
+    // A sum collision can evict a result, never return a different pair.
+    const hit=this.values.get(a+b)
+    if(hit&&Object.is(hit.a,a)&&Object.is(hit.b,b)&&hit.start===start&&rows[hit.end]===hit.row)return hit
+  }
+  put(rows:R[],start:number,a:number,b:number,value:T){
+    const key=a+b,end=rows.length-1
+    if(!this.values.has(key)){
+      if(this.keys.length===2048)this.values.delete(this.keys[this.next])
+      this.keys[this.next]=key
+      this.next=(this.next+1)%2048
+    }
+    this.values.set(key,{a,b,start,end,row:rows[end],value})
+  }
 }
 
 type Interval={from:number,supply:number,above:number,below:number,checkpoint:number}
@@ -49,6 +90,7 @@ export class Film {
   initial:number
   absolute:boolean
   rows:Interval[]
+  private saved?:Checkpoints<Interval,number>
   constructor(instant:number,value:number,deposit?:number){
     if(!Number.isFinite(instant)||![value,deposit??0].every(n=>Number.isFinite(n)&&clamp(n)===n))
       throw RangeError('Invalid initial film')
@@ -96,10 +138,14 @@ export class Film {
   }
   duration(i:number){return ((this.rows[i+1]?.from??this.instant)-this.rows[i].from)/1000}
   sample(A:number,T:number){
-    const start=this.start()
-    let wet=start<0?this.initial*(this.absolute?1:A):this.rows[start].supply*A
-    for(let i=start+1;i<this.rows.length;i++)wet=approach(wet,this.rows[i].supply*A,this.duration(i),T)
-    return wet
+    const start=this.start(),last=this.rows.length-1
+    if(start===last)return this.rows[last].supply*A
+    const saved=last-start>32?(this.saved??=new Checkpoints<Interval,number>()):undefined
+    const hit=saved?.get(this.rows,start,A,T)
+    let wet=hit?.value??(start<0?this.initial*(this.absolute?1:A):this.rows[start].supply*A)
+    for(let i=hit?.end??start+1;i<last;i++)wet=approach(wet,this.rows[i].supply*A,this.duration(i),T)
+    if(hit?.end!==last)saved?.put(this.rows,start,A,T,wet)
+    return approach(wet,this.rows[last].supply*A,this.duration(last),T)
   }
 }
 

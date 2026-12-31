@@ -137,6 +137,44 @@ test('solve ownership, rebind and disposal',()=>{
   c.dispose();c.dispose()
   fresh.advance(.4);near(p.z,held)
 })
+test('a loaded walker keeps moving while every registered mobile body waits for a distant tile',()=>{
+  const {s,c,p,step,count}=create()
+  const remote=s.registerBody({owner:'prop',id:'remote',position:[514,1,2],velocity:[1,0,0],gravity:false,
+    parts:[{id:'shell',shape:{kind:'sphere',radius:.1}}]})
+  assert(remote.ok)
+  let loaded=false
+  s.connectRegions({ready:key=>key!=='2_0'||loaded})
+  for(let i=0;i<90;i++)step(1/60,walk)
+  assert.equal(count('motion'),180)
+  assert(p.z< -2)
+  near(s.read(remote.handle).position[0],514)
+  assert.deepEqual(s.regions.missing(),['2_0'])
+  loaded=true
+  step(1/120)
+  near(s.read(remote.handle).position[0],514+1/120)
+  assert.deepEqual(s.regions.missing(),[])
+  c.dispose();s.dispose()
+})
+test('an idle controller or an unloaded edge underfoot cannot advance a suspended world',()=>{
+  const {s,c,p,step}=create()
+  const remote=s.registerBody({owner:'prop',id:'remote',position:[514,1,2],gravity:false,
+    parts:[{id:'shell',shape:{kind:'sphere',radius:.1}}]})
+  assert(remote.ok)
+  s.connectRegions({ready:key=>key!=='2_0'})
+  s.advance(.1)
+  near(s.time,0)
+  // The player is at the origin, so the capsule also needs the negative tiles.
+  const release=s.regions.suspend('-1_-1')
+  step(.1,walk)
+  near(s.time,0);near(p.z,0)
+  release()
+  step(1/60,walk)
+  near(s.time,1/60);assert(p.z<0)
+  c.frame()
+  s.advance(.1)
+  near(s.time,1/60)
+  c.dispose();s.dispose()
+})
 test('a command that suspends a prepared tick cannot publish or spend a cleared jump',()=>{
   const {s,c,p,step,count}=create()
   let ready=false

@@ -2,10 +2,10 @@ import {shopCeiling,suspended,threeHalls} from './eng-three-halls.ts'
 import {half} from './furniture.ts'
 import {bounds,type Ring} from './geo.ts'
 import {glassPanels} from './eng-glazing.ts'
-import {lightGrid,partitions,perimeter} from './measured.ts'
+import {lightGrid,partitionSteps,perimeter} from './measured.ts'
 import {crossingStair,machineShop,northEntry,offices,topOffice} from './eng-three-plan.ts'
 import {entryRise,liftRise,northStairs,stairAt,threeFlights,threePlate} from './eng-three-stairs.ts'
-import {LIGHT,PLASTER,TILE} from './mesh.ts'
+import {buildNow,LIGHT,PLASTER,TILE} from './mesh.ts'
 import type {Room} from './room.ts'
 
 const near=(x:number,y:number,d=.169)=>Math.abs(x-y)<d
@@ -28,7 +28,7 @@ function publicDoor(n:number,x:number,z:number){
   return near(x,67)&&near(z,63.60)||near(x,98.28)&&near(z,75.62)||near(x,105.17)&&near(z,107.85)
 }
 
-function grille(r:Room){
+function* grille(r:Room){
   const n=r.level
   const skip=(x:number,z:number,w:number,d:number)=>{
     if(stairAt(northStairs,n,x,z))return true
@@ -60,11 +60,12 @@ function grille(r:Room){
   }
   const street=(x:number,z:number)=>n===2&&(near(z,111.52,1.842)||near(x,64.618,1.922)||near(x,93.102,1.942))
   const sill=(x:number,z:number)=>n===1&&x>100.69&&z>73.405?entryRise:0
-  partitions(r,{cladding:.472,skip,sill,color:0xe3ddd1,trim:0x514638,wood:0x9a8063,
+  yield* partitionSteps(r,{cladding:.472,skip,sill,color:0xe3ddd1,trim:0x514638,wood:0x9a8063,
     paint:(x,z)=>street(x,z)?0xdccead:0xe5dfd2,
     courses:(x,z)=>street(x,z)?[.203,0xf3e8ce]:undefined,
     paintDoor:(x,z)=>n===2&&street(x,z)?0x546d8e:undefined,
     door:(x,z)=>skip(x,z,0,0)?'omit':publicDoor(n,x,z)?'open':'closed'})
+  yield
   glassPanels(r,{edge:.422,skip})
   if(n===2){
     // North wall of 2131. The shaft fill on the vector sheet extends
@@ -90,7 +91,8 @@ function landing(r:Room,holes:Ring[]){
   m.slab(r.outer,liftRise+r.h,0xe4e3df,PLASTER,[],true)
   r.y+=liftRise
   m.frame(0,liftRise,0,0,()=>r.glass.frame(0,liftRise,0,0,()=>{
-    grille(r)
+    // Finish inside the temporary coordinate frame of the landing.
+    buildNow(grille(r))
     bridgeLift(r)
     m.box(104.163,3.721,106.587,1.136,.081,.432,0xfffde6,LIGHT)
     m.box(96.28,3.721,106.587,1.136,.081,.432,0xfffde6,LIGHT)
@@ -102,7 +104,7 @@ function landing(r:Room,holes:Ring[]){
   r.bounds=bounds([...outer,...crossingStair])
 }
 
-export function engineeringThreeInterior(r:Room){
+export function* engineeringThreeInterior(r:Room){
   const {m,level:n}=r
   const below:Ring[]=[],above:Ring[]=[]
   r.h=[0,offices-northEntry-.328,offices-machineShop-.328,topOffice-offices-.328,4.07][n]
@@ -112,10 +114,13 @@ export function engineeringThreeInterior(r:Room){
   r.floorVoids.push(...below)
   m.slab(slab,0,n===2?0xb0aca0:0xc7c2b4,TILE,n===4?below.filter(p=>p[0][1]<90):below)
   m.slab(slab,r.h,0xe7e4d9,PLASTER,above,true)
-  grille(r)
+  yield* grille(r)
+  yield
   if(n!==2)r.elevator(70.578,61.129,0,false,[1,3,4],'North',1.017)
   if(n===2||n===3)bridgeLift(r)
   threeHalls(r)
+  yield
   lightGrid(r,4.077,4.52,1.122,(x,z)=>stairHall(n,x,z)||n===2&&(z<84.23&&x<66.252||shopCeiling(x,z)))
   if(n===4)landing(r,below.filter(p=>p[0][1]>90))
+  yield
 }

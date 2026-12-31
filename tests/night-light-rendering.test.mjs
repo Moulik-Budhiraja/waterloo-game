@@ -506,6 +506,32 @@ test('a failed flight view leaves the street attached, releases the borrowed nod
   binding.suspend()
 })
 
+test('a daytime lens exclusion needs both committed pages and keeps unrelated light types separate',()=>{
+  const physics={walls:new Bounds(),headers:new Bounds(),outdoor:new Bounds()}
+  const focus={x:10,z:-2},binding=renderBinding(new Scene(),physics,{initTexture(){},properties:{get:()=>({})}},focus)
+  const clear=binding.values.nightLensClear.value
+  const light=(x,face,fields={})=>source('town',{...point,id:String(x),gate:'owner',position:{x,y:4,z:-2},face,...fields},1)
+  assert.deepEqual(clear.toArray(),[0,0,0,0])
+  binding.stage([light(10,'bulb'),light(11,'window',{gate:'automatic'}),light(12,'window',{enabled:false}),
+    light(30,'window'),light(25,'sign')])()
+  assert.equal(clear.x,0)
+  near(Math.sqrt(clear.y),14.95)
+  assert.equal(clear.z,512**2)
+  near(Math.sqrt(clear.w),9.95)
+  const arrival=binding.stageMotion([light(14,'window'),light(17,'signal')])
+  near(Math.sqrt(clear.y),14.95)
+  arrival()
+  assert.equal(clear.y,0)
+  near(Math.sqrt(clear.z),1.95)
+  focus.x=30
+  binding.stageMotion([])()
+  near(Math.sqrt(clear.y),14.95)
+  binding.stage([light(30,'window')])()
+  assert.equal(clear.y,0)
+  assert.equal(clear.x,512**2)
+  binding.suspend()
+})
+
 test('only committed lamp ranges can exclude a surface from the daylight and traffic searches',()=>{
   const physics={walls:new Bounds(),headers:new Bounds(),outdoor:new Bounds()}
   const focus={x:10,z:-2},binding=renderBinding(new Scene(),physics,{initTexture(){},properties:{get:()=>({})}},focus)
@@ -749,5 +775,41 @@ test('unchanged signal runs rebind wall links, moving cells and offsets after a 
   check()
   assert.equal(buffers.signals,undefined)
   lights[12].dimmer=0
+  check()
+})
+
+test('moving lamps share obstacle cells only within the current page and keep their individual ranges',()=>{
+  const cache=new Neighbourhoods(),buffers=new MotionBuffers(),optics=new Optics(),panes=new Map()
+  const physics={walls:new Bounds(),headers:new Bounds(),outdoor:new Bounds()}
+  const {walls,headers,outdoor}=physics
+  const front=walls.line([-16,1],[16,1],.06,0,6,true,{b:{id:7}})
+  walls.line([-6,3],[6,3],.1,0,6)
+  headers.line([-16,-1],[16,-1],.1,0,7)
+  outdoor.line([-4,-4],[4,-4],.1,0,5)
+  // One obstacle can recur within a grid, and again in another grid.
+  for(const row of walls.grid.cells.values())row.push(front)
+  headers.grid.cells.values().next().value.push(front)
+  const lamps=Array.from({length:80},(_,i)=>source('motion',{...point,id:'m'+i,key:'m'+i,
+    position:{x:i%2?1.5:-1.5,y:3,z:i%4-2},rangeM:3+i%5},1))
+  function check(){
+    cache.clear()
+    optics.reset(panes,[])
+    const ring=[[-8,-8],[8,-8],[8,8],[-8,8]]
+    optics.slabs.addBox({slab:[ring],a:ring[0],b:ring[2],base:2,top:2,r:0,camera:false},[-8,-8,8,8])
+    const expected=pack(lamps,physics,[],optics,new Neighbourhoods())
+    const actual=pack(lamps,physics,[],optics,cache,buffers)
+    assert.ok(actual.links>0)
+    assert.deepEqual(actual,expected)
+    assert.deepEqual(pack(lamps,physics,[],optics,cache,buffers),expected)
+    return actual.data.slice()
+  }
+  const initial=check()
+  panes.set(7,[{a:[-1,1],b:[1,1],base:1,top:4}])
+  const glass=check()
+  assert.notDeepEqual(glass,initial)
+  headers.grid.size=8
+  front.base=12
+  assert.notDeepEqual(check(),glass)
+  walls.grid.cells.clear()
   check()
 })

@@ -74,6 +74,27 @@ if(m==8.)lit+=diffuseColor.rgb*.92;
 outgoingLight=mix(lit,outgoingLight,.25*art+.13*lighting);
 `
 
+// The room texture is immutable. Both the environment and fixture queries
+// read its red channel. Request a CPU canvas for the first read to avoid
+// stalling on queued draws, then share just those bytes for the image lifetime.
+const roomMaps=new WeakMap<HTMLImageElement,{red:Uint8Array,width:number,height:number}>()
+export function sampleRoomLight(image:HTMLImageElement,u:number,v:number){
+  let pixels=roomMaps.get(image)
+  if(!pixels){
+    const {width,height}=image,canvas=document.createElement('canvas')
+    canvas.width=width;canvas.height=height
+    const ctx=canvas.getContext('2d',{willReadFrequently:true})!
+    ctx.drawImage(image,0,0)
+    const {data}=ctx.getImageData(0,0,width,height)
+    const red=new Uint8Array(width*height)
+    for(let i=0;i<red.length;i++)red[i]=data[4*i]
+    pixels={red,width,height}
+    roomMaps.set(image,pixels)
+  }
+  const x=Math.floor(u*pixels.width),y=Math.floor(v*pixels.height)
+  return (pixels.red[y*pixels.width+x]??0)/255
+}
+
 const neutral=new T.DataTexture(new Uint8Array([91,10,1,255]),1,1)
 neutral.needsUpdate=true
 type RecordMap={used:number,refs:number,sampler:{value:T.Texture},ready:Promise<void>}

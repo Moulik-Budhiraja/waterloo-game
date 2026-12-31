@@ -55,6 +55,7 @@ export function operations(records:readonly Landmark[],revision:string,check:()=
     }
     return {phase,closures:[...closures.values()]}
   }
+  const lateService=(p:Landmark,links:Bound[])=>links.some(b=>b.late)||['bar','nightclub'].includes(p.category)
   function routes(p:Landmark,s:string,t:number){
     const site=plans.get(p.id)!,links=bindings(p).filter(b=>b.service===s)
     const branch=links.find(b=>b.branch)?.branch
@@ -64,7 +65,7 @@ export function operations(records:readonly Landmark[],revision:string,check:()=
     const advertised=links.find(b=>!b.route&&b.window)?.window
     const posted=branch?branch.hours(t):advertised?advertised.active(t):scheduled
     const independent=links.filter(b=>b.route&&b.window?.active(t))
-    return {posted,common,independent,branch,late:links.some(b=>b.late)||['bar','nightclub'].includes(p.category)}
+    return {posted,common,independent,branch,late:lateService(p,links)}
   }
   function basic(p:Landmark,s:string,t:number):State{
     const {phase,closures}=history(p,t)
@@ -81,11 +82,14 @@ export function operations(records:readonly Landmark[],revision:string,check:()=
     return changes.flatMap(c=>c.operation.place!==p.id?[]:[c.instant,...c.operation.kind==='close'&&c.operation.end?[c.operation.end]:[]])
   }
   const windows=(p:Landmark,s:string)=>[plans.get(p.id)!,...bindings(p).flatMap(b=>b.service===s&&b.window?[b.window]:[])]
-  function edges(p:Landmark,s:string,a:number,b:number):number[]{
-    return ordered([...windows(p,s).flatMap(w=>w.edges(a,b)),...jumps(p),
-      ...p.commonRoute?edges(sites.get(p.commonRoute)!,sites.get(p.commonRoute)!.services[0],a,b):[],
-      ...bindings(p).flatMap(r=>r.service===s&&r.branch?r.branch.between(a,b):[]),
-      ...basic(p,s,a).late?civilEdges(clock,a,b):[]].filter(t=>t>a&&t<=b))
+  function edges(p:Landmark,s:string,a:number,b:number,crossed?:ReadonlyMap<string,number[]>):number[]{
+    const links=bindings(p).filter(r=>r.service===s)
+    const late=!(p.category==='response'&&s==='response')&&lateService(p,links)
+    return ordered([...plans.get(p.id)!.edges(a,b,crossed),...jumps(p),
+      ...p.commonRoute?edges(sites.get(p.commonRoute)!,sites.get(p.commonRoute)!.services[0],a,b,crossed):[],
+      ...links.flatMap(r=>r.window?.edges(a,b,crossed)??[]),
+      ...links.flatMap(r=>r.branch?.between(a,b)??[]),
+      ...late?civilEdges(clock,a,b):[]].filter(t=>t>a&&t<=b))
   }
   function state(p:Landmark,s:string,t:number):State{
     const v=basic(p,s,t)
@@ -227,16 +231,18 @@ export function operations(records:readonly Landmark[],revision:string,check:()=
       z.kind==='conditional'?v.posted&&routes(p,p.services[0],t).common&&h.phase==='operating'&&!!z.credential&&actor.credentials?.includes(z.credential):z.kind==='public'&&v.open)
     return freeze({allowed:!!allowed,credential:z.role??z.credential,reason:allowed?'allowed':restriction?.reason??(v.open?'restricted':v.reason)})
   }
-  function snapshot(t:number){
+  function observed(){
     if(!listeners.size)return []
     const all=[...listeners].some(l=>!l.filter)
-    const scoped=all?records:[...new Set([...listeners].map(l=>sites.get(l.filter!)!))].filter(Boolean)
-    return scoped.flatMap(p=>services(p).map(s=>state(p,s,t)))
+    return all?records:[...new Set([...listeners].map(l=>sites.get(l.filter!)!))].filter(Boolean)
+  }
+  function snapshot(t:number,ids?:Set<string>){
+    return observed().flatMap(p=>ids&&!ids.has(p.id)?[]:services(p).map(s=>state(p,s,t)))
   }
   function dispatch(old:State[],ids:string[],crossed:Batch['crossed']=[]){
     if(!ids.length||!listeners.size)return
-    const instant=clock.now().instant,include=(v:State)=>ids.includes(v.place)
-    const batch=freeze({instant,ids:ids.sort(),old:old.filter(include),current:snapshot(instant).filter(include),
+    const instant=clock.now().instant,changed=new Set(ids)
+    const batch=freeze({instant,ids:ids.sort(),old:old.filter(v=>changed.has(v.place)),current:snapshot(instant,changed),
       crossed,revision:changes.length})
     busy=true
     try{
@@ -266,13 +272,25 @@ export function operations(records:readonly Landmark[],revision:string,check:()=
   cleanup(clock.subscribe(owner,e=>{
     if(!('reached'in e)||!listeners.size||e.old===e.reached)return
     if(!e.crossed.length&&e.reached-e.old<60000&&Math.floor(e.old/60000)===Math.floor(e.reached/60000))return
-    const old=snapshot(e.old),crossed:Batch['crossed']=[]
-    for(let prev of old){
-      const p=sites.get(prev.place)!
-      for(const instant of edges(p,prev.service,e.old,e.reached)){
-        const v=state(p,prev.service,instant)
-        if(!same(prev,v))crossed.push({...v,instant})
-        prev=v
+    const times=new Map<string,number[]>()
+    for(const event of e.crossed)if(event.owner===owner){
+      const list=times.get(event.source)??[]
+      list.push(event.instant);times.set(event.source,list)
+    }
+    // Compute full before/after states only for places with a boundary.
+    // Include all their services in the notice, even if just one changed.
+    const old:State[]=[],crossed:Batch['crossed']=[]
+    for(const p of observed()){
+      const changes=services(p).map(s=>({s,at:edges(p,s,e.old,e.reached,times)}))
+      if(!changes.some(c=>c.at.length))continue
+      for(const {s,at} of changes){
+        let prev=state(p,s,e.old)
+        old.push(prev)
+        for(const instant of at){
+          const v=state(p,s,instant)
+          if(!same(prev,v))crossed.push({...v,instant})
+          prev=v
+        }
       }
     }
     crossed.sort((a,b)=>a.instant-b.instant||Number(a.open)-Number(b.open))

@@ -23,11 +23,26 @@ function getColor(v:Color) {
   return c
 }
 const tmp1=new T.Vector3(),tmp2=new T.Vector3(),tmp3=new T.Vector3()
+const normalOfQuad:V=[0,0,0]
 function faceNormal(a:V,b:V,c:V,out?:V) {
   tmp1.fromArray(a)
   return tmp2.fromArray(b).sub(tmp1).cross(tmp3.fromArray(c).sub(tmp1)).normalize().toArray(out) as V
 }
 function length(a:V,b:V){return Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])}
+// The same construction steps run to completion for an arrival, a
+// survey, or a player who reaches a partially prepared building.
+export function buildNow<T>(steps:Generator<void,T>){
+  let step=steps.next()
+  while(!step.done)step=steps.next()
+  return step.value
+}
+
+export function buildSlice<T>(steps:Generator<void,T>,until:number){
+  let step=steps.next()
+  while(!step.done&&performance.now()<until)step=steps.next()
+  return step
+}
+
 
 function point(x:number,y:number,z:number,out?:V):V{
   if(!out)return [x,y,z]
@@ -37,6 +52,10 @@ function point(x:number,y:number,z:number,out?:V):V{
 
 // A new batch has plain Float32 triples and no morph targets. Follow Three's
 // box centre and farthest vertex calculation on the rounded positions.
+const boxVertices={
+  bottom:Array.from({length:4},():V=>[0,0,0]),
+  top:Array.from({length:4},():V=>[0,0,0]),uv:[0,0,0,0] as Uv
+}
 const batchBox=new T.Box3()
 function expandBatchBox(p:T.TypedArray,start:number,end:number){
   const {min,max}=batchBox
@@ -195,11 +214,29 @@ export class Batch {
   }
   quad(a:V,b:V,c:V,d:V,col:Color,kind=0,uv?:Uv,normal?:V,ao=1,topAO=1) {
     const i=this.kinds.length
-    const n=normal||faceNormal(a,b,d,this.add===nativeAdd?this.#vertices?.normal:undefined)
+    const n=normal||faceNormal(a,b,d,this.add===nativeAdd?this.#vertices?.normal??normalOfQuad:undefined)
     if(!this.shell&&(this.glazing||kind===LIGHT||kind===145||panel(kind)))this.sockets.push(i,4)
-    const u=uv?uv[0]:0,v=uv?uv[1]:0,r=uv?uv[2]:length(a,b),s=uv?uv[3]:length(a,d)
-    this.add(a,n,col,kind,u,v,ao);this.add(b,n,col,kind,r,v,ao)
-    this.add(c,n,col,kind,r,s,topAO);this.add(d,n,col,kind,u,s,topAO)
+    const u=uv?uv[0]:0,v=uv?uv[1]:0,U=uv?uv[2]:length(a,b),V=uv?uv[3]:length(a,d)
+    if(this.#vertices||this.add!==nativeAdd){
+      this.add(a,n,col,kind,u,v,ao);this.add(b,n,col,kind,U,v,ao)
+      this.add(c,n,col,kind,U,V,topAO);this.add(d,n,col,kind,u,V,topAO)
+    }else{
+      // An unbuffered face shares its transformed normal and two shades.
+      const {ox,oy,oz,co,si}=this
+      const nx=n[0]*co+n[2]*si,ny=n[1],nz=n[2]*co-n[0]*si
+      const color=getColor(col)
+      const r=color.r*ao,g=color.g*ao,blue=color.b*ao
+      const rt=color.r*topAO,gt=color.g*topAO,bt=color.b*topAO
+      this.positions.push(
+        ox+a[0]*co+a[2]*si,oy+a[1],oz+a[2]*co-a[0]*si,
+        ox+b[0]*co+b[2]*si,oy+b[1],oz+b[2]*co-b[0]*si,
+        ox+c[0]*co+c[2]*si,oy+c[1],oz+c[2]*co-c[0]*si,
+        ox+d[0]*co+d[2]*si,oy+d[1],oz+d[2]*co-d[0]*si)
+      this.normals.push(nx,ny,nz,nx,ny,nz,nx,ny,nz,nx,ny,nz)
+      this.colors.push(r,g,blue,r,g,blue,rt,gt,bt,rt,gt,bt)
+      this.uvs.push(u,v,U,v,U,V,u,V)
+      this.kinds.push(kind,kind,kind,kind)
+    }
     this.indices.push(i,i+1,i+2,i,i+2,i+3)
   }
   tri(a:V,b:V,c:V,col:Color,kind=0) {
@@ -225,7 +262,7 @@ export class Batch {
     const u=Math.cos(yaw)*w*.5,v=-Math.sin(yaw)*w*.5,s=Math.sin(yaw)*d*.5,t=Math.cos(yaw)*d*.5
     const b=y-h*.5,f=y+h*.5
     // Custom emitters can retain their arguments after a call.
-    const cache=this.quad===nativeQuad&&this.add===nativeAdd?this.#vertices:undefined
+    const cache=this.quad===nativeQuad&&this.add===nativeAdd?this.#vertices??boxVertices:undefined
     const p=cache?.bottom??[],q=cache?.top??[]
     p[0]=point(x-u+s,b,z-v+t,p[0]);p[1]=point(x+u+s,b,z+v+t,p[1])
     p[2]=point(x+u-s,b,z+v-t,p[2]);p[3]=point(x-u-s,b,z-v-t,p[3])
@@ -311,6 +348,34 @@ export class Batch {
   }
 }
 const nativeAdd=Batch.prototype.add,nativeQuad=Batch.prototype.quad
+
+
+// An instance buffer can draw a shorter prefix without moving any attributes.
+// Walk backwards only as far as the last possible contributor to THIS camera.
+// Keep the full batch for the next pass, physics and scene queries.
+const clip=new T.Frustum(),transform=new T.Matrix4(),bound=new T.Sphere()
+export function clipInstances(mesh:T.InstancedMesh,padding=0){
+  const g=mesh.geometry,vertices=g.index?.count??g.attributes.position.count
+  if(vertices*mesh.instanceMatrix.count<3000)return
+  let count=0
+  function begin(camera:T.Camera){
+    count=mesh.count
+    if(vertices*count<3000)return
+    if(!g.boundingSphere)g.computeBoundingSphere()
+    transform.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(mesh.matrixWorld)
+    clip.setFromProjectionMatrix(transform,camera.coordinateSystem,camera.reversedDepth)
+    while(mesh.count){
+      mesh.getMatrixAt(mesh.count-1,transform)
+      bound.copy(g.boundingSphere!)
+      bound.radius+=padding+.01
+      if(clip.intersectsSphere(bound.applyMatrix4(transform)))break
+      mesh.count--
+    }
+  }
+  mesh.onBeforeRender=(_r,_s,camera)=>begin(camera)
+  mesh.onBeforeShadow=(_r,_o,_eye,light)=>begin(light)
+  mesh.onAfterRender=mesh.onAfterShadow=()=>{mesh.count=count}
+}
 export function clearGroup(g:T.Object3D){
   g.traverse(o=>{
     if(o instanceof T.Mesh&&!o.userData.shared)o.geometry.dispose()

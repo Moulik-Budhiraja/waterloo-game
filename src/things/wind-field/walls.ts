@@ -282,6 +282,47 @@ function volume(grid:PointCells<Wall>,resolve:Resolve,cx:number,cz:number,east:n
   }
   // Many neighbouring cells refer to the very same wall or corner.
   const parts:Part[]=[],faces=new Map<Edge,Part>(),corners=new Map<Edge,Part>(),sides=new Map<Edge,Part>(),boundary=new Map<Wall,Part>()
+  // Without a channel the strongest shelter wins. Bound the horizontal
+  // falloff and alignment over the whole half-metre square. A competing
+  // wall must cover the full height interval, including both fades.
+  const lower=new Float64Array(32),upper=new Float64Array(32)
+  const projectionRadius=r*Math.hypot(east,south)
+  function pruneShelter(first:number,x:number,z:number){
+    const last=parts.length
+    // Keep the ordinary list for a lone part, unusually dense cells
+    // and coordinates outside the rounding allowance in r.
+    if(last<=first+1||last-first>lower.length||Math.abs(x)>1e5||Math.abs(z)>1e5)return
+    for(let i=first;i<last;i++){
+      const p=parts[i],j=i-first
+      lower[j]=0;upper[j]=1
+      if(p.wall)continue // A boundary needs the exact feature at the drop.
+      const u=p.x-x,v=p.z-z
+      if(Math.abs(u)>1e5||Math.abs(v)>1e5)continue
+      const d=p.corner?Math.sqrt(u*u+v*v):u*p.nx+v*p.nz
+      if(d<=r)continue
+      let lo=p.h,hi=p.h
+      if(p.corner){
+        // Both distance and signed projection can change by at most
+        // the radius of the cell in their respective coordinates.
+        const a=-u*east-v*south
+        lo=smooth(.5,.9,(a-projectionRadius)/(d+r))
+        hi=smooth(.5,.9,(a+projectionRadius)/(d-r))
+      }
+      lower[j]=lo*(1-smooth(8,24,d+r))
+      upper[j]=hi*(1-smooth(8,24,d-r))
+    }
+    // Preserve order and ties. Compact only after all comparisons.
+    for(let i=first;i<last;i++){
+      const a=parts[i],limit=upper[i-first]+1e-8
+      for(let j=first;j<last;j++)if(lower[j-first]>limit){
+        const b=parts[j]
+        if(b.roof>=a.roof&&b.under<=a.under){upper[i-first]=-1;break}
+      }
+    }
+    let next=first
+    for(let i=first;i<last;i++)if(upper[i-first]>=0)parts[next++]=parts[i]
+    parts.length=next
+  }
   for(let j=0,k=0;j<size;j++)for(let i=0;i<size;i++,k++){
     const x=x0+.5*i+.25,z=z0+.5*j+.25
     const rows=grid.at(x,z)
@@ -350,6 +391,7 @@ function volume(grid:PointCells<Wall>,resolve:Resolve,cx:number,cz:number,east:n
       let next=starts[k]
       for(let n=next;n<parts.length;n++)if(parts[n].mightBlock)parts[next++]=parts[n]
       parts.length=next
+      pruneShelter(starts[k],x,z)
     }
     if(!mixed)ends[k]=parts.length
     // An active cell can shelter. A channel additionally needs two sides.
@@ -400,6 +442,12 @@ function volume(grid:PointCells<Wall>,resolve:Resolve,cx:number,cz:number,east:n
     const k=Math.floor((x-x0)*2)+size*Math.floor((z-z0)*2)
     return y<roof[k]?obstructed(k,x,y,z):1
   }
+  function attenuation(p:Part,d:number,y:number){
+    let weight=d<=8?1:1-smooth(8,24,d)
+    if(y>p.roof-4)weight*=smooth(0,4,p.roof-y)
+    if(y<p.under+2)weight*=smooth(0,2,y-p.under)
+    return weight
+  }
   function obstructed(k:number,x:number,y:number,z:number){
     if(y<=below[k]){
       const p=primary[k]!,q=opposite[k]
@@ -414,6 +462,17 @@ function volume(grid:PointCells<Wall>,resolve:Resolve,cx:number,cz:number,east:n
       // A rounded half-metre cell can straddle a square boundary.
       if(tile&&x>=tile.l&&x<tile.l+side&&z>=tile.n&&z<tile.n+side)return query(tile,x,y,z)
       return nearby(x,y,z)
+    }
+    // A lone fixed plane cannot channel wind. Its alignment is
+    // constant, but a drop may still be within either height fade.
+    if(end===starts[k]+1){
+      const p=parts[end-1]
+      if(!p.wall&&!p.corner&&active[k]===1){
+        if(y>=p.roof||y<=p.under)return 1
+        const d=(p.x-x)*p.nx+(p.z-z)*p.nz
+        if(d<0)return 1
+        return 1-.7*(attenuation(p,d,y)*p.h)
+      }
     }
     return combine(k,x,y,z,end)
   }
@@ -468,9 +527,7 @@ function volume(grid:PointCells<Wall>,resolve:Resolve,cx:number,cz:number,east:n
           h=0;c=1-smooth(.1,.5,Math.abs(b));side=v*east-u*south
         }else continue
       }
-      let weight=d<=8?1:1-smooth(8,24,d)
-      if(y>p.roof-4)weight*=smooth(0,4,p.roof-y)
-      if(y<p.under+2)weight*=smooth(0,2,y-p.under)
+      const weight=attenuation(p,d,y)
       if(h){
         shelter=Math.max(shelter,weight*h)
         if(!channel&&shelter===1)return 1-.7

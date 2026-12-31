@@ -1,3 +1,4 @@
+import {panePasses} from '../../pane-passes.ts'
 import {watch} from './source.ts'
 import * as T from 'three'
 import {readBatchAttribute} from '../../mesh-attributes.ts'
@@ -5,21 +6,27 @@ import {tracked} from '../material-library/world.ts'
 import {surfaceAt} from '../material-library/index.ts'
 import type {Point} from './index.ts'
 
-export type Mesh=T.Mesh<T.BufferGeometry,T.MeshLambertMaterial|T.MeshPhongMaterial|T.MeshStandardMaterial>
+type Finish=T.MeshLambertMaterial|T.MeshPhongMaterial|T.MeshStandardMaterial
+export type Mesh=T.Mesh<T.BufferGeometry,Finish|[T.MeshPhongMaterial,T.MeshPhongMaterial]>
+export function appearance(mesh:Mesh){
+  const m=mesh.material
+  return Array.isArray(m)?m[0]:m
+}
 export function eligible(o:T.Object3D):o is Mesh{
-  return o instanceof T.Mesh&&(o.material instanceof T.MeshLambertMaterial||
-    o.material instanceof T.MeshPhongMaterial||o.material instanceof T.MeshStandardMaterial)
+  if(!(o instanceof T.Mesh))return false
+  const m=o.material
+  return m instanceof T.MeshLambertMaterial||m instanceof T.MeshPhongMaterial||m instanceof T.MeshStandardMaterial||panePasses(o)
 }
 export function kindOf(mesh:Mesh){return tracked.get(mesh.material)?.kind}
 export function fixed(mesh:Mesh){
   const kind=kindOf(mesh)
   return !mesh.geometry.attributes._cruise&&!mesh.geometry.attributes._travel&&!(mesh instanceof T.SkinnedMesh)&&
-    (kind==='built'||kind==='door'||kind==='pane'||kind==='leaves'||kind==='fields'||kind==='rooms'&&!mesh.material.transparent)
+    (kind==='built'||kind==='door'||kind==='pane'||kind==='leaves'||kind==='fields'||kind==='rooms'&&!appearance(mesh).transparent)
 }
 
 type Mask={alpha:Uint8ClampedArray|Uint8Array,bits?:boolean,width:number,height:number,flip:boolean,cut:number}
 const masks=new WeakMap<T.Texture,Mask>()
-function coverage(material:Mesh['material']){
+function coverage(material:Finish){
   const map=material.map
   if(!map||!material.alphaTest||!map.image?.width)return
   let mask=masks.get(map)
@@ -58,7 +65,7 @@ export function snapshot(objects:Mesh[],centre:Point,radius:number,parked?:Map<M
   const area=new T.Box3().setFromCenterAndSize(new T.Vector3().copy(centre),new T.Vector3(radius*2,Math.max(80,radius*2),radius*2))
   const sphere=new T.Sphere(),matrix=new T.Matrix4(),instance=new T.Matrix4(),tint=new T.Color()
   for(const mesh of objects){
-    const {geometry:g,material:m}=mesh,kind=kindOf(mesh)
+    const g=mesh.geometry,m=appearance(mesh),kind=kindOf(mesh)
     const {position:pos,color,surface,uv}=g.attributes,ix=g.index
     if(!pos||!m.visible||m.opacity<=0)continue
     if(kind==='rooms'&&mesh instanceof T.InstancedMesh)continue

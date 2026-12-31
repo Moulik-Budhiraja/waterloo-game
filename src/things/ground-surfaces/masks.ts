@@ -1,5 +1,5 @@
 import {BufferAttribute,Matrix4,NoColorSpace,RGBAFormat,UnsignedByteType,
- type BufferGeometry,type Material,type Mesh,type Texture} from 'three'
+ type BufferGeometry,type Material,type Mesh,Texture} from 'three'
 
 declare const __CLEAR_LAND__:string[]
 const clear=new Set(typeof __CLEAR_LAND__==='undefined'?[]:__CLEAR_LAND__)
@@ -7,13 +7,39 @@ const original=new WeakMap<Texture,()=>boolean>()
 type Field={sample?():boolean}
 const fields=new WeakMap<Material,Field>()
 
+// Reflection compaction and context loss evict only the GPU allocation.
+// The terrain still owns the decoded bitmap until the tile retires.
+const bitmaps=new WeakMap<Texture,{image:ImageBitmap,close:()=>void}>()
+export function landBitmap(image:ImageBitmap){
+ const texture=new Texture(image)
+ texture.flipY=false
+ texture.needsUpdate=true
+ const close=()=>{
+  texture.removeEventListener('dispose',close)
+  bitmaps.delete(texture)
+  image.close()
+ }
+ bitmaps.set(texture,{image,close})
+ texture.addEventListener('dispose',close)
+ return texture
+}
+export function dropLandUpload(texture:Texture){
+ const bitmap=bitmaps.get(texture)
+ if(!bitmap)return texture.dispose()
+ texture.removeEventListener('dispose',bitmap.close)
+ try{texture.dispose()}finally{texture.addEventListener('dispose',bitmap.close)}
+}
+
 // The streaming decoder has checked this digest against the actual image.
 // Any replacement source or upload revision needs its own proof.
 export function identifyLand(texture:Texture,digest:string,empty=clear){
- if(!empty.has(digest)||!texture.image?.src)return
+ if(!empty.has(digest)||!texture.image)return
  const {source,version,image}=texture,revision=source.version,url=image.src
+ const decoded=bitmaps.get(texture)?.image===image
+ if(!decoded&&!url)return
  original.set(texture,()=>texture.source===source&&source.version===revision&&texture.version===version&&
-  texture.image===image&&image.src===url&&!image.srcset&&(!image.currentSrc||image.currentSrc===url)&&
+  texture.image===image&&(decoded?bitmaps.get(texture)?.image===image:
+   image.src===url&&!image.srcset&&(!image.currentSrc||image.currentSrc===url))&&
   image.width===1540&&image.height===1540&&texture.internalFormat==null&&
   texture.format===RGBAFormat&&texture.type===UnsignedByteType&&texture.colorSpace===NoColorSpace&&
   texture.generateMipmaps&&texture.mipmaps?.length===0)

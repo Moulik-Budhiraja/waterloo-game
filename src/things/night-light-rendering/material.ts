@@ -5,7 +5,8 @@ import {shader} from './field.ts'
 export type Uniforms=ReturnType<typeof uniforms>
 export function uniforms(){
   return {
-    nightClear:{value:new T.Vector4(0,0,0,0)},nightArea:{value:new T.Vector4()},nightSheet:{value:0},
+    nightClear:{value:new T.Vector4(0,0,0,0)},nightLensClear:{value:new T.Vector4(0,0,0,0)},
+    nightArea:{value:new T.Vector4()},nightSheet:{value:0},
     motionOffset:{value:0},motionGrid:{value:new T.Vector4()},
     motionHeaders:{value:0},motionCell:{value:1},
     nightData:{value:null as T.DataTexture|null},nightGrid:{value:new T.Vector4()},

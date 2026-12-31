@@ -368,6 +368,7 @@ test('sports prompts, gestures and the chase camera line up from a walking appro
     assert.ok(Math.hypot(p.x-origin[0],p.z-origin[1])<.01)
     for(const ratio of [.53,1.777]){
       cam.camera.aspect=ratio
+      cam.camera.updateProjectionMatrix()
       cam.tick(.08,p,phys,true)
       assert.ok(cam.arm>2.6)
       if(kind!=='baseball')continue

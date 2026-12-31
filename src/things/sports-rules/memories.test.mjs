@@ -223,6 +223,29 @@ test('teams are registered with the living members who are here, once for each c
   w.residents.commit('t',1,{[a2]:0},[{kind:'death',id:a2}]);await go()
   assert.equal(calls.length,2);assert.equal(kept.registries[0].revision,2);assert.deepEqual(red().members.map(m=>m.id),[a1])
 })
+test('settling a restored receipt leaves previous saves intact and shares only frozen rows',()=>{
+  const row={id:'first',at:start,place:'court',sport:'basketball',a:[a1],b:[],full:[],saw:[{id:w1,score:[1,2]}]}
+  const saved={matches:[],due:[row,{...row,id:'next'}],mine:[{id:'first',side:'a'}],finals:[]}
+  const bytes=JSON.stringify(saved)
+  const engine=createRules({now:()=>start,saved})
+  const before=engine.save()
+  assert.equal(JSON.stringify(before),bytes)
+  row.saw[0].score[0]=42
+  assert.equal(before.due[1].saw[0].score[0],1)
+  assert.throws(()=>{before.due[1].saw[0].score[0]=5},TypeError)
+  engine.settled('first')
+  const after=engine.save()
+  assert.deepEqual(after.due,[before.due[1]])
+  assert.equal(after.due[0],before.due[1])
+  assert.equal(JSON.stringify(before),bytes)
+  after.due.length=0
+  after.mine[0].side='b'
+  assert.equal(engine.owed().length,1)
+  assert.equal(engine.save().mine[0].side,'a')
+  engine.settled('next')
+  assert(!('due' in engine.save()))
+  engine.stop()
+})
 test('records from before this milestone load, and damaged ones do not',()=>{
   const w=world();w.open();w.seen=new Set([w1]);w.point('a');w.run(12)
   const s=w.engine.save()

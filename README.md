@@ -8,6 +8,12 @@ Walk into a lecture hall, take the ION to the park or play table tennis on campu
 
 Use Node.js 24 and a WebGL 2 browser. The repository includes the built terrain, buildings, lighting and characters. You can play without Blender or a university login.
 
+For a local game, run `npm ci` once, then `npm run play` and open [localhost:4173](http://localhost:4173). This serves a temporary build on your computer. Press Ctrl+C to stop and remove it.
+
+The default 100% render resolution keeps the full scene resolution, anti-aliasing, shadows and reflections for your device. For slower devices, choose **Settings → Graphics → Render resolution → Adaptive**. This mode targets 60 FPS by adjusting the scene resolution, anti-aliasing, shadow detail and how often shadows and reflections refresh. Text, menus and touch controls keep their usual resolution.
+
+To build and serve a release on the calibrated performance runner, use the following commands.
+
 ```sh
 npm ci
 npm run build
@@ -39,6 +45,18 @@ On a phone, use the stick to walk, drag to look around and tap the prompts to in
 ## Check a build
 
 Run `npm run check` and `npm test` for type, geometry and movement checks. After building, `npm run verify` plays through the game in desktop and touch layouts using an installed copy of Google Chrome.
+
+### Track frame pacing
+
+Run `npm run fps` to measure live play in Arts Quad and rainy University Shops Plaza at 1280 × 720. Use `npm run fps -- --retina` for 1440 × 900 at 2× or `npm run fps -- --touch` for an emulated touch layout. Add `--orbit` to any layout to test repeated camera rotations.
+
+The diagnostic builds a temporary copy and opens a fresh Chrome session. The standard routes warm up for four seconds, then the player turns and runs for ten seconds with the game clock advancing. The report includes average FPS, callback times, animation frame intervals over 25 ms, elapsed game time and the number of frames at each combination of resolution, anti-aliasing samples and shadow map size. This local diagnostic is separate from release certification.
+
+Run `npm run fps -- --retina --tour` to repeat the courtyard turn and longer routes through Engineering, the Student Life Centre, Davis Centre, the transit terminal, the Perimeter Institute, and snowy routes by Laurel Creek and Silver Lake. The tour includes normal streaming after arrival and takes several minutes. Each route reports the longest frame interval, estimated missed refreshes at 60 Hz and median scene size. Use `intervalFps` to compare browser animation timestamps and `fps` to compare elapsed time between callbacks. Omit `--retina` for desktop or use `--touch` for the touch layout.
+
+To repeat just the courtyard turn for at least 65 seconds, use `npm run fps -- --retina --tour --route courtyard-turn --min-seconds 65`. Tour routes require a full turn. If slow frames limit the simulated movement, extend the duration equally on both builds. An incomplete sample reports the route, frame count, clock advance, distance, angle in radians and WebGL error code.
+
+Add `--night` to start the same routes at 10 p.m. Toronto time. The diagnostic checks the in-game clock after warmup and lets it continue to advance throughout the run. For example, use `npm run fps -- --retina --night --route budget-shops` for the rainy storefronts.
 
 ### Measure ordinary play
 

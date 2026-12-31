@@ -20,9 +20,10 @@ export function bindSkyView(gfx:object,hook:ViewHook){
   binding.hook=hook
   return ()=>{if(binding.hook===hook)delete binding.hook}
 }
-type Binding={hook?:ViewHook,flight?:ReturnType<typeof flightPass>,draw:(camera:PerspectiveCamera,flight:boolean)=>void,qa?:ReturnType<typeof controls>}
+type Binding={linkFlight:ReturnType<typeof surfaces>['linkFlight'],hook?:ViewHook,flight?:ReturnType<typeof flightPass>,draw:(camera:PerspectiveCamera,flight:boolean)=>void,qa?:ReturnType<typeof controls>}
 const bindings=new WeakMap<object,Binding>()
 export const aerialSky=(gfx:object)=>bindings.get(gfx)?.flight
+export const linkFlight=(gfx:object)=>bindings.get(gfx)?.linkFlight
 export const skyQA=(gfx:object)=>bindings.get(gfx)?.qa
 export function prepareSky(gfx:object,camera:PerspectiveCamera,flight=false){
   const binding=bindings.get(gfx)
@@ -85,7 +86,7 @@ export default {
     }
     air.reflectionPass=cube
     ctx.onCleanup(()=>{if(air.reflectionPass===cube)air.reflectionPass=prior})
-    bindings.set(ctx.gfx,{qa,draw(c,flight){
+    bindings.set(ctx.gfx,{qa,linkFlight:column.linkFlight,draw(c,flight){
       anchor=flight||c!==ctx.camera?c.position:ctx.player
       const frame=world.service.frame(c,anchor)
       view.sync(frame.instant,frame.revision)

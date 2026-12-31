@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {data,plan,site,labels,phys,ground} from './world.mjs'
 import {Batch,GLASS} from '../src/mesh.ts'
 import {Chase} from '../src/camera.ts'
+import {clear} from '../src/things/interaction-arbitration/geometry.ts'
 import {Life} from '../src/life.ts'
 import {look} from './activity.mjs'
 import {Walker} from '../src/physics.ts'
@@ -84,13 +85,22 @@ test('the west and north court seat walls and painted lobby chairs have clear st
     .filter(q=>q.seat!==undefined&&Math.hypot(...vLocal(q.x,q.z))<103)
   assert.ok(seats.length>=23)
   const p=new Walker(),cam=new Chase(),life=new Life(),rooms={phys},crowd={selected:[]}
-  for(const q of seats){
-    const [x,z]=local(q.x,q.z,q.seat,0,.978),y=phys.height(x,z)
+  for(const q of seats)for(const distance of [.978,.67]){
+    const [x,z]=local(q.x,q.z,q.seat,0,distance),y=phys.height(x,z)
     assert.ok(!phys.blocked(x,y+.14,z))
     life.reset()
     p.teleport(x,y,z,q.seat)
-    // Seats meet at the corners, so the player may have to turn to one of them.
-    assert.equal(look(q,q.seat,{p,cam,life,rooms}),.14)
+    // From the aisle a small turn should pick the near seat at a corner.
+    if(distance===.978)assert.equal(look(q,q.seat,{p,cam,life,rooms}),.14)
+    else{
+      // Get close to clear the chairs' high sides and check both sight lines.
+      cam.place(q.seat,1.16)
+      cam.tick(0,p,phys,true)
+      const target={x:q.x,y:q.y+.616,z:q.z}
+      assert.ok(clear(phys,cam.camera.position,target))
+      assert.ok(clear(phys,{x,y:y+1.374,z},target))
+    }
+    assert.equal(life.offer(p,cam,rooms,site,crowd)?.point,q)
     life.act(p,cam,rooms,site,crowd,{})
     assert.equal(life.seat?.point,q)
     life.stand(p)

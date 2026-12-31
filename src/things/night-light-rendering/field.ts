@@ -4,6 +4,7 @@ import {MovingCells,movingLookup} from './moving-cells.ts'
 import {directions,indexReach,rayLookup} from './rays.ts'
 import {refine,lookup,type Focus} from './cells.ts'
 import {Optics,type Obstacle} from './occlusion.ts'
+import {surveyCheck} from './survey.ts'
 import type {Physics} from '../../physics.ts'
 import {distSq,inRing,type Grid} from '../../geo.ts'
 import {requireLight,world,type Source} from './photometry.ts'
@@ -132,6 +133,23 @@ function sections(w:Obstacle){
   }else for(const q of w.apertures!)add(q.left,q.right,q.left,q.right,q.base,q.top)
   return {rows,start,scale}
 }
+type Mask=ReturnType<typeof sections>
+function maskSize(mask:Mask){return 1+mask.rows.length+mask.rows.reduce((n,row)=>n+row.length/4,0)}
+function writeMask(data:Float32Array,nextMask:number,mask:Mask){
+  const {rows,start,scale}=mask
+  const meta=4*nextMask++
+  data[meta]=start;data[meta+1]=scale;data[meta+2]=rows.length-1
+  const head=nextMask
+  nextMask+=rows.length
+  for(let i=0;i<rows.length;i++){
+    const row=rows[i],a=4*(head+i)
+    data[a]=nextMask;data[a+1]=row.length/4
+    data.set(row,4*nextMask)
+    nextMask+=row.length/4
+  }
+  return nextMask
+}
+
 // A moving socket usually remains within the same few metres over many
 // frames. Reuse the broad phase only. Re-test its exact distance and height
 // against every candidate, and always rebuild the moving body mask.
@@ -139,12 +157,53 @@ type Neighbours={x:number,z:number,r:number,near:Obstacle[],generation:number}
 
 type Tile={x:number,z:number,endX:number,endZ:number,list:Obstacle[]}
 type Membership={tiles:Map<number,Tile>,keys:Float64Array,items:Obstacle[],
-  reserve?:{links:number,fine:number,rays:number}}
+  reserve?:{links:number,fine:number,rays:number},check?:ReturnType<typeof surveyCheck>,unused?:number}
 const reserve=(size=0)=>Math.min(262144,Math.ceil(size*1.125))
 // Overlapping light searches can visit the same cell hundreds of times.
 // Compare its ordered membership once per survey. Only raw references
 // are shared. Glass cuts, position and height are still read on every hit.
 const previous=new WeakMap<Optics,Membership>()
+// The fixed page already rounds its samples up to whole 8192-lamp
+// blocks. New apertures fit in that padding without changing any ray,
+// sample or bin address. If it fills, repack the entire page as usual.
+export function verifySurvey(optics:Optics){
+  const saved=previous.get(optics),check=saved?.check
+  if(!saved||!check)return
+  return (next:readonly Source[],field:Field)=>{
+    // A later pack can recycle the membership arrays even if abandoned.
+    if(previous.get(optics)!==saved)return
+    const changes=check(next)
+    if(!changes)return
+    const begin=saved.unused??4*field.samples
+    let end=begin
+    const masks=changes.map(({wall})=>{
+      if(!wall.apertures)return
+      const mask=sections(wall)
+      end+=maskSize(mask)
+      return mask
+    })
+    if(end>field.headers)return
+    return (upload:(begin:number,end:number,low:number,high:number)=>void)=>{
+      if(!changes.length)return
+      const {data}=field
+      const prior=changes.map(({slot})=>data[slot])
+      let at=begin,low=Infinity,high=0
+      for(let i=0;i<changes.length;i++){
+        const {slot}=changes[i],mask=masks[i]
+        data[slot]=mask?at:0
+        if(mask)at=writeMask(data,at,mask)
+        low=Math.min(low,slot);high=Math.max(high,slot+1)
+      }
+      try{upload(begin,end,low,high)}catch(error){
+        for(let i=0;i<changes.length;i++)data[changes[i].slot]=prior[i]
+        data.fill(0,4*begin,4*end)
+        throw error
+      }
+      for(const change of changes)change.commit()
+      saved.unused=end
+    }
+  }
+}
 function membership(grids:Grid<Obstacle>[],optics:Optics,tiles:Map<number,Tile>){
   const last=previous.get(optics)
   previous.delete(optics)
@@ -212,7 +271,7 @@ function tiles(grids:Grid<Obstacle>[],optics?:Optics,bound=false){
   function remember(key:number,tile:Tile){
     room-=tile.list.length
     if(optics&&(room<0||cache.size>=8192))previous.delete(optics)
-    cache.set(key,tile)
+    if(room>=0&&cache.size<8192)cache.set(key,tile)
     return tile.list
   }
   return (p:Source['position'],r:number)=>{
@@ -308,6 +367,29 @@ function link(w:Obstacle,p:Source['position'],r:number,mobile:boolean,barriers:M
   references.push(numberOf(barriers,w))
 }
 
+// Nearby car lamps and signal heads often ask for exactly the same
+// obstacle cells. Only share the ordered cells during one motion upload.
+// A light still uses its own centre, radius and final blocker checks.
+function movingTiles(physics:Physics,optics?:Optics){
+  let walls:ReturnType<typeof wallTiles>|undefined
+  let floors:ReturnType<typeof tiles>|undefined
+  return (p:Source['position'],r:number,near:Obstacle[])=>{
+    walls??=wallTiles([physics.walls.grid,physics.headers.grid,physics.outdoor.grid])
+    const range=r+2
+    for(const group of walls){
+      const list=group(p,range)
+      for(let i=0;i<list.length;i++){
+        const w=list[i]
+        if(distSq(p.x,p.z,w.a,w.b)<=(r+w.r+3)**2)near.push(optics?.wall(w)??w)
+      }
+    }
+    if(optics){
+      floors??=tiles([optics.slabs])
+      const list=floors(p,range)
+      for(let i=0;i<list.length;i++)near.push(list[i])
+    }
+  }
+}
 export class Neighbourhoods {
   private rows=new Map<string,Neighbours>()
   private generation=0
@@ -347,14 +429,17 @@ export class Neighbourhoods {
     }
     return near
   }
-  candidates(id:string,p:Source['position'],r:number,physics:Physics,optics?:Optics){
+  candidates(id:string,p:Source['position'],r:number,physics:Physics,optics?:Optics,collect?:ReturnType<typeof movingTiles>){
     let row=this.rows.get(id)
     if(!row||row.r!==r||Math.abs(p.x-row.x)>2||Math.abs(p.z-row.z)>2){
       const near:Obstacle[]=[]
-      this.append(physics.walls.grid,p,r+2,near,optics,r)
-      this.append(physics.headers.grid,p,r+2,near,optics,r)
-      this.append(physics.outdoor.grid,p,r+2,near,optics,r)
-      if(optics)this.append(optics.slabs,p,r+2,near)
+      if(collect)collect(p,r,near)
+      else{
+        this.append(physics.walls.grid,p,r+2,near,optics,r)
+        this.append(physics.headers.grid,p,r+2,near,optics,r)
+        this.append(physics.outdoor.grid,p,r+2,near,optics,r)
+        if(optics)this.append(optics.slabs,p,r+2,near)
+      }
       row={x:p.x,z:p.z,r,near,generation:this.generation}
       this.rows.set(id,row)
     }
@@ -377,7 +462,7 @@ function haloData(sources:readonly Source[],reused?:Float32Array<ArrayBuffer>,bl
 }
 
 export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly Obstacle[],optics?:Optics,cache?:Neighbourhoods,
-  buffers?:MotionBuffers,focus?:Focus,tail=0){
+  buffers?:MotionBuffers,focus?:Focus,tail=0,track=false){
   const samples=buffers?.samples??[],barriers=new Map<Obstacle,number>()
   // Reserve scratch space from the last survey without keeping its buffers.
   // Limit the hint when the district shrinks. All tables still grow on demand.
@@ -405,6 +490,7 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
   const floors=!moving&&optics?tiles([optics.slabs],undefined,survey):undefined
   const groups=physics?[physics.walls,physics.headers,physics.outdoor]:[]
   const fixed=!moving?wallTiles(groups.map(b=>b.grid),survey?optics:undefined):undefined
+  const collect=memo&&physics?movingTiles(physics,optics):undefined
   cache?.begin()
   for(let source=0;source<sources.length;source++){
     if(source===first&&block&&cache&&physics){
@@ -418,7 +504,7 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
         const s=block.rows[j],p=s.samples[0],r=s.rangeM
         const start=references.length
         if(s.enabled){
-          const near=cache.candidates(s.key,p,r,physics,optics)
+          const near=cache.candidates(s.key,p,r,physics,optics,collect)
           for(let k=0;k<near.length;k++)link(near[k],p,r,true,barriers,references)
         }
         const old=samples[count]
@@ -448,7 +534,7 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
       const beam=moving&&s.kind==='spot'&&!lamp(s)?footprint(s,p,old?.beam):undefined
       if(local&&physics&&cache&&s.samples.length===1){
         if(s.enabled){
-          const near=cache.candidates(s.key,p,r,physics,optics)
+          const near=cache.candidates(s.key,p,r,physics,optics,collect)
           for(let i=0;i<near.length;i++)link(near[i],p,r,!!moving,barriers,references,beam)
         }
       }else if(local&&moving&&physics&&cache){
@@ -537,7 +623,7 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
     if(!w.apertures&&!w.slab)return
     const mask=sections(w)
     masks.push(mask)
-    refs+=1+mask.rows.length+mask.rows.reduce((n,row)=>n+row.length/4,0)
+    refs+=maskSize(mask)
   })
   const links=references.length+(mobile?.links??0)
   const end=refs+Math.ceil(links/4)
@@ -557,7 +643,10 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
     Math.min(prior?.rays??0,hint))
   if(survey){
     const saved=previous.get(optics)
-    if(saved)saved.reserve={links:reserve(references.length),fine:reserve(fine?.extra.length),rays:reserve(rays?.data.length)}
+    if(saved){
+      saved.reserve={links:reserve(references.length),fine:reserve(fine?.extra.length),rays:reserve(rays?.data.length)}
+      if(track&&physics)saved.check=surveyCheck(sources,physics,optics,saved,barriers,walls)
+    }
   }
   const height=Math.ceil((rayStart+(rays?.data.length??0))/(4*width))
   requireLight(height<=16384)
@@ -599,17 +688,7 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
     data[a]=w.a[0];data[a+1]=w.a[1];data[a+2]=w.b[0];data[a+3]=w.b[1]
     data[a+4]=w.base;data[a+5]=w.top;data[a+6]=w.r;data[a+7]=w.slab?-nextMask:w.apertures?nextMask:0
     if(w.apertures||w.slab){
-      const {rows,start,scale}=masks[nextSection++]
-      const meta=4*nextMask++
-      data[meta]=start;data[meta+1]=scale;data[meta+2]=rows.length-1
-      const head=nextMask
-      nextMask+=rows.length
-      for(let i=0;i<rows.length;i++){
-        const row=rows[i],a=4*(head+i)
-        data[a]=nextMask;data[a+1]=row.length/4
-        data.set(row,4*nextMask)
-        nextMask+=row.length/4
-      }
+      nextMask=writeMask(data,nextMask,masks[nextSection++])
     }
   })
   for(let i=0;i<linksBySample.length;i++){
@@ -652,7 +731,7 @@ function faceClass(face?:string){return face?Math.max(0,faces.indexOf(face)):0}
 // Test the interval strictly between the end faces against finite wall capsules.
 export const shader=`
 uniform highp sampler2D nightData;
-uniform vec4 motionGrid,nightArea,nightClear;
+uniform vec4 motionGrid,nightArea,nightClear,nightLensClear;
 uniform int motionHeaders,motionOffset;
 uniform float motionCell;
 uniform vec4 nightGrid;
@@ -803,6 +882,12 @@ float nightGain(float value){return value>=0.?value*nightGate:-value;}
 vec4 nightLenses(vec3 p,int tag,float radius,float running,out vec3 head,out vec3 tail){
   head=vec3(0.);tail=vec3(0.);
   if(nightEnabled==0.)return vec4(0.);
+  if(nightGate==0.&&running==0.&&abs(radius)<=5.){
+    float limit=tag==1?nightLensClear.x:tag==2?nightLensClear.y:
+      tag==3?nightLensClear.z:tag==7?nightLensClear.w:0.;
+    vec2 offset=p.xz-nightClear.xy;
+    if(dot(offset,offset)<limit)return vec4(0.);
+  }
   vec3 best=vec3(radius*radius,running*running,running*running);
   vec4 face=vec4(0.);
   for(int page=0;page<2;page++){
