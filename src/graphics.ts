@@ -992,9 +992,36 @@ const porcelain=`if(m==40.) {
   diffuseColor.rgb*=(1.-max(.413*grout,.916*accent))*(.81+texture2D(stoneTex,p*1.79).r*.33);
 }`
 
-// Each flat surface code selects at most one of these groups. Independent
-// tests bound the shader compiler's branch depth on large city meshes.
-function finishes(...parts:string[]){return faceSetup+parts.join('\n')+'\n'}
+// vSurface is flat across each triangle. Dispatch directly to one short
+// group, preserving the original tests and texture derivatives inside it.
+// The fixture program below is small enough to use its existing chain.
+const finishCodes=new Map<string,number[]>([
+  [wallPanels,[1,2,3,4,5,6,12,16,73,74]],
+  [edgeStone,[2]],
+  [fixtureFinishes,[7,8,9,10,11,13,14,15,22,175,177,180,191]],
+  [metalCladding,[178,179]],
+  [signFaces,[167,169,170,172]],
+  [oakFinish,[17]],
+  [woodFloor,[75,76,77,78]],
+  [stockShelves,[18,21]],
+  [wallTile,[19]],
+  [tileFinish,[20]],
+  [printedPage,[23]],
+  [posters,[24,25,26,27,28]],
+  [facades,[29,30,31,32,158,159,160,161]],
+  [floorPatterns,[33,34,35,36,37,38,39,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,65,67,68,69,70,71,72]],
+  [signals,[144,145]],
+  [pavedSurfaces,[41,42,43,44,45,168,171]],
+  [highWindows,[90,91,92,93,94,95,96,97,98]],
+  [porcelain,[40]]
+])
+function finishes(...parts:string[]){
+  const groups=parts.map(part=>{
+    const labels=finishCodes.get(part)!.map(code=>'case '+code+':')
+    return labels.join(' ')+'{\n'+part+'\nbreak; }'
+  })
+  return faceSetup+'switch(int(m)){\n'+groups.join('\n')+'\n}\n'
+}
 const fixtureShader=faceSetup+edgeStone+' else '+fixtureFinishes+' else '+tileFinish+'\n'
 const furnitureShader=finishes(edgeStone,fixtureFinishes,oakFinish,stockShelves,tileFinish,printedPage)
 const roomShader=finishes(wallPanels,fixtureFinishes,signFaces,oakFinish,woodFloor,stockShelves,wallTile,tileFinish,
