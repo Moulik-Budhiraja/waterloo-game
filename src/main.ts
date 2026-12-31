@@ -875,7 +875,7 @@ async function start(){
   vehicleHosts.set(city,{site,traffic,cycles,transit,fleet,run,yardLife})
   const host=createHost(catalogue(),{scene,ground,physics:phys,people:crowd,player:p,avatar,rooms,
     plan,camera,controls,sound,hud,gfx,city,clock:{current:()=>current}},undefined,qa?event=>events.push(event):undefined)
-  let savedPrompt:boolean|undefined
+  let savedPrompt:HTMLElement['hidden']|undefined
   const test=qa?fixtures(controls,p,chase,async()=>{
     freeze=true
     if(paused)toggle()
