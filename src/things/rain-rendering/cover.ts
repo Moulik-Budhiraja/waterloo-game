@@ -15,17 +15,22 @@ type Tree=NonNullable<ReturnType<typeof ellipse>>&{row:number,f:number}
 // Keep only world coordinates, never a mesh or its mutable source buffers.
 // Each face belongs to one page. Its offsets become independent Vector3s
 // in place when an observer first sees it, preserving identity across cells.
-type Page={id:number,prefix:string,values:Float64Array}
+type Page={id:number,prefix:string,values:Float64Array,freezeHits:boolean}
 type PackedFace=Omit<Face,'id'|'owner'|'a'|'b'|'c'>&{owner:Page,id:number,a:number,b:number,c:number}
 type Row=Face|PackedFace
 function packed(f:Row):f is PackedFace{return typeof f.owner==='object'&&f.owner!==null}
 function publish(f:Row):Face{
   if(!packed(f))return f
-  const {values,id,prefix}=f.owner
-  return Object.assign(f,{id:prefix+f.id,owner:id,
+  const {values,id,prefix,freezeHits}=f.owner
+  const face:Face=Object.assign(f,{id:prefix+f.id,owner:id,
     a:new Vector3().fromArray(values,f.a),
     b:new Vector3().fromArray(values,f.b),
     c:new Vector3().fromArray(values,f.c)})
+  if(freezeHits){
+    Object.freeze(face.a);Object.freeze(face.b);Object.freeze(face.c)
+    Object.freeze(face)
+  }
+  return face
 }
 // Exact tests consume the triangle synchronously, before the next read.
 const scratch={a:new Vector3(),b:new Vector3(),c:new Vector3()}
@@ -320,12 +325,54 @@ export class Cover {
   // Direct mesh additions are also possible without a load.
   revision=Symbol()
   private survey=this.revision
+  private freezeHits=false
+  // The weather observer reads contacts synchronously. It can reuse
+  // masks across surveys because no one can edit an earlier hit.
+  // Independent callers keep their live positions and column lists.
+  static forDrops(x:number,z:number){
+    const grid=new Cover(x,z)
+    grid.freezeHits=true
+    return grid
+  }
   readonly x:number
   readonly z:number
   readonly radius:number
   constructor(x:number,z:number,radius=32){
     this.x=x;this.z=z;this.radius=radius
     this.cells=new Columns(x,z,radius)
+  }
+  // The next observer can see many of the same quarter-metre squares.
+  // A mask contains only numbers. It depends on the ordered geometry
+  // and vertical origin, never on the contact IDs or mesh materials.
+  reuseMasks(prior:Cover){
+    if(Math.max(Math.abs(this.x),Math.abs(this.z))>1e6)return
+    if(!this.freezeHits||!prior.freezeHits||
+      Math.abs(this.x-prior.x)>this.radius||Math.abs(this.z-prior.z)>this.radius)return
+    for(const [k,cell] of this.cells){
+      const m=prior.cells.get(k)
+      if(!m?.mask||cell.mask||m[storage]?.public||cell[storage]?.public||
+        !Object.is(m.roof,cell.roof)||!Object.is(m.mask.origin,cell.high+1))continue
+      const a=list(m),b=list(cell)
+      if(a.length!==b.length)continue
+      let j=0
+      for(;j<a.length;j++){
+        const u=a[j],v=b[j]
+        if(!Object.is(u.low,v.low)||!Object.is(u.high,v.high))break
+        if(!packed(v))break
+        const y=v.owner.values
+        if(packed(u)){
+          const x=u.owner.values
+          if(!equal(x,u.a,y,v.a)||!equal(x,u.b,y,v.b)||!equal(x,u.c,y,v.c))break
+        }else if(!vertex(u.a,y,v.a)||!vertex(u.b,y,v.b)||!vertex(u.c,y,v.c))break
+      }
+      if(j===a.length)cell.mask=m.mask
+    }
+    function vertex(p:Vector3,y:Float64Array,j:number){
+      return Object.is(p.x,y[j])&&Object.is(p.y,y[j+1])&&Object.is(p.z,y[j+2])
+    }
+    function equal(x:Float64Array,i:number,y:Float64Array,j:number){
+      return Object.is(x[i],y[j])&&Object.is(x[i+1],y[j+1])&&Object.is(x[i+2],y[j+2])
+    }
   }
   private insert(x:number,z:number,X:number,Z:number,high:number,face?:Row,tree?:Tree,room?:Room,keys?:Set<number>){
     const r=this.radius
@@ -431,7 +478,8 @@ export class Cover {
         // Small instances and clipped meshes may contribute just one
         // triangle. Grow in bounded pages only as more points arrive.
         if(!source||used+9>source.values.length){
-          source={id:m.id,prefix,values:new Float64Array(3*Math.min(Math.ceil(end-i),source?256:24))}
+          source={id:m.id,prefix,freezeHits:this.freezeHits,
+            values:new Float64Array(3*Math.min(Math.ceil(end-i),source?256:24))}
           used=0
         }
         const face={code,silver,a:keep(a,source,ia),b:keep(b,source,ib),c:keep(c,source,ic),

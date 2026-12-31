@@ -780,3 +780,69 @@ test('a custom surface reader can change later positions in an indexed rain batc
   assert.equal(faces[1].b.y,2)
   assert.equal(map.top(.1,.1),2)
 })
+
+test('adjacent rain surveys share only the mask, keeping the new hit and owner',()=>{
+  function roof(name){
+    const g=new BufferGeometry(),points=[]
+    for(let i=0;i<24;i++){
+      const y=i/8
+      points.push(0,y,0, 1,y,0, 0,y,1)
+    }
+    g.setAttribute('position',new Float32BufferAttribute(points,3))
+    const mesh=new Mesh(g)
+    mesh.name=name
+    return mesh
+  }
+  const first=roof('east'),second=roof('west')
+  const previous=Cover.forDrops(0,0).load(new Set([first]),null,[])
+  const next=Cover.forDrops(9.5,0).load(new Set([second]),null,[])
+  const hit=grid=>grid.first(point(.2,3,.2),point(.21,2.75,.2))
+  const a=hit(previous),mask=previous.cells.get(0).mask
+  assert.ok(mask)
+  assert.throws(()=>{a.face.b.y++},TypeError)
+  next.reuseMasks(previous)
+  assert.equal(next.cells.get(0).mask,mask)
+  const b=hit(next)
+  assert.equal(a.t,b.t)
+  assert.equal(a.face.owner,first.id)
+  assert.equal(b.face.owner,second.id)
+  assert.equal(b.id,'west/0/23')
+  assert.notEqual(a.face,b.face)
+  assert.equal(next.cells.get(0).faces[23],b.face)
+  second.position.y=1
+  next.load(new Set([second]),null,[])
+  assert.equal(next.top(.2,.2),31/8)
+  assert.equal(previous.top(.2,.2),23/8)
+  assert.equal(previous.cells.get(0).mask,mask)
+})
+
+test('rain masks check every vertex, the beam origin and exposed lists before reuse',()=>{
+  function survey(x,flip=false,rooms=[],grid=Cover.forDrops(x,0)){
+    const geometry=new BufferGeometry(),points=[]
+    for(let i=0;i<24;i++){
+      const y=i/8
+      if(flip&&i===23)points.push(1,y,1, 1,y,0, 0,y,1)
+      else points.push(0,y,0, 1,y,0, 0,y,1)
+    }
+    geometry.setAttribute('position',new Float32BufferAttribute(points,3))
+    return grid.load(new Set([new Mesh(geometry)]),null,[],rooms)
+  }
+  const a=survey(0)
+  assert.equal(a.top(.125,.125),23/8)
+  const changed=survey(9.5,true)
+  changed.reuseMasks(a)
+  assert.equal(changed.cells.get(0).mask,undefined)
+  assert.equal(changed.top(.125,.125),22/8)
+  const room={outer:[[0,0],[1,0],[1,1],[0,1]],world:(x,z)=>[x,z],y:0,h:9}
+  const high=survey(-9.5,false,[room])
+  high.reuseMasks(a)
+  assert.equal(high.cells.get(0).mask,undefined)
+  assert.equal(high.top(.125,.125),23/8)
+  const live=survey(0,false,[],new Cover(0,0))
+  live.reuseMasks(a)
+  assert.equal(live.cells.get(0).mask,undefined)
+  const again=survey(10)
+  a.cells.get(0).faces.reverse()
+  again.reuseMasks(a)
+  assert.equal(again.cells.get(0).mask,undefined)
+})
