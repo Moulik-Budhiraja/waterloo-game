@@ -9,6 +9,10 @@ import {copyFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,r
 import {brotliCompressSync,brotliDecompressSync,gunzipSync,gzipSync} from 'node:zlib'
 import {withViewBuild} from '../tools/build.mjs'
 
+// Keep these fake captures out of the machine's shared browser slots.
+process.env.BROWSER_SLOT_DIR=mkdtempSync(join(tmpdir(),'view-slots-'))
+test.after(()=>rmSync(process.env.BROWSER_SLOT_DIR,{recursive:true,force:true}))
+
 const asset='assets/nested/map.bin',removed='assets/nested/old.json'
 const original=Buffer.from('first'),updated=Buffer.from('later')
 
