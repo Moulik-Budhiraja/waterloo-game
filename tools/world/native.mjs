@@ -23,6 +23,7 @@ if(id!=='offers'&&['test','stop-test'].includes(op)){
   if(!/^(?:https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)Moulik-Budhiraja\/waterloo-game(?:\.git)?\/?$/i.test(remote))throw Error('Open the Waterloo Walk repository first')
  }
  if(process.platform==='darwin')process.env.WORLD_CACHE=join(home,'work','archive')
+ if(process.platform==='win32')process.env.WORLD_CACHE=join(home,'work','spare-tree')
  if(id==='offers')process.argv.splice(2,Infinity,'work')
  else{
   if(!['claim','submit','demo','context','heartbeat','resolve','release'].includes(op))throw Error('Invalid task or action')

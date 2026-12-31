@@ -2,13 +2,14 @@ import {execFileSync} from 'node:child_process'
 import {closeSync,lstatSync,openSync,readdirSync,renameSync,readFileSync,existsSync,mkdirSync,mkdtempSync,rmSync,symlinkSync,writeFileSync,writeSync} from 'node:fs'
 import {dirname,join,resolve} from 'node:path'
 import {tmpdir} from 'node:os'
+import {spares} from './spare.mjs'
 
 const chunk=384*1024
 const sha=s=>typeof s==='string'&&/^[a-f0-9]{40}$/.test(s)
 const options={maxBuffer:512*1024**2,stdio:['pipe','pipe','pipe']}
 export function repository(root=process.env.WORLD_SOURCE||process.cwd(),ref='refs/world/shared'){
  const cwd=resolve(root)
- const git=(args,input)=>execFileSync('git',args,{...options,cwd,input})
+ const git=(args,input,env)=>execFileSync('git',args,{...options,cwd,input,env:{...process.env,...env}})
  const text=(...args)=>git(args).toString().trim()
  const dir=text('rev-parse','--absolute-git-dir')
  const has=id=>{try{return text('cat-file','-t',id)==='commit'}catch{return false}}
@@ -50,22 +51,33 @@ export function repository(root=process.env.WORLD_SOURCE||process.cwd(),ref='ref
   }
   return w
  }
+ // A fresh checkout already exceeds the child process output buffer.
+ // Finish writing the archive before extracting any files from it.
+ function extractTree(folder,id){
+  const temp=mkdtempSync(resolve(tmpdir(),'world-archive-'))
+  try{
+   const archive=join(temp,'source.tar')
+   git(['archive','--format=tar','--output='+archive,id])
+   // GNU tar reads a drive letter in the archive path as a remote host, and
+   // backslashes in the folder as escapes.
+   const target=process.platform==='win32'?folder.replaceAll('\\','/'):folder
+   const fd=openSync(archive,'r')
+   try{execFileSync('tar',['-xf','-','-C',target],{...options,stdio:[fd,'pipe','pipe']})}
+   finally{closeSync(fd)}
+  }finally{rmSync(temp,{recursive:true,force:true})}
+ }
+ const spareTrees=cache=>spares({git,extract:extractTree,cwd,cache})
  function materialize(head,source){
   if(!sha(head))throw Error('Invalid source')
   mkdirSync(source,{recursive:true})
-  // A fresh checkout already exceeds the child process output buffer.
-  // Finish writing the archive before extracting any files from it.
-  function extract(folder){
-   const temp=mkdtempSync(resolve(tmpdir(),'world-archive-'))
-   try{
-    const archive=join(temp,'source.tar')
-    git(['archive','--format=tar','--output='+archive,head])
-    execFileSync('tar',['-xf',archive,'-C',folder],options)
-   }finally{rmSync(temp,{recursive:true,force:true})}
-  }
+  const extract=folder=>extractTree(folder,head)
   const cache=process.env.WORLD_CACHE
   if(cache&&process.platform==='darwin')cachedArchive(resolve(cache),head,source,extract)
-  else extract(source)
+  else if(cache&&process.platform==='win32'){
+   const trees=spareTrees(resolve(cache))
+   if(!trees.take(head,source))extract(source)
+   trees.refill(head)
+  }else extract(source)
   const modules=join(cwd,'node_modules')
   if(existsSync(modules))symlinkSync(modules,join(source,'node_modules'),'junction')
  }
@@ -259,5 +271,5 @@ export function repository(root=process.env.WORLD_SOURCE||process.cwd(),ref='ref
    }catch(e){if(e.message!=='World changed'||i===4)throw e}
   }
  }
- return {pull,materialize,refresh,submit,git,text,unpack}
+ return {pull,materialize,refresh,submit,git,text,unpack,spares:spareTrees}
 }
