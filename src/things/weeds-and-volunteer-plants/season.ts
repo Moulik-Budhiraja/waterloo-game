@@ -16,11 +16,31 @@ export function bend(height:number,x:number,z:number,h=1){
 export function state(calendar:Phenology,when:Snapshot,layer:SurfaceWeather,wind:WindField,rows:Root[],care?:Care){
  const live=rows.filter(r=>r.hit&&r.reason==='occupied')
  const vectors=new Float32Array(live.length*2)
- if(live.length)wind.batch(live.flatMap(r=>[r.x,r.hit!.y+.1,r.z]),vectors)
+ if(live.length){
+  const points=new Array<number>(live.length*3)
+  for(let i=0;i<live.length;i++){
+   const r=live[i]
+   points[i*3]=r.x;points[i*3+1]=r.hit!.y+.1;points[i*3+2]=r.z
+  }
+  wind.batch(points,vectors)
+ }
+ // Share the growth and city water estimate for one species within
+ // this batch. Site overrides and older snapshots require a fresh read.
+ // A contact callback may publish a new calendar between two roots.
+ const common:{plant:ReturnType<Phenology['plant']>,S:number}[]=[]
+ function growth(r:Root,j:number,key:string){
+  const {liquidMm,irrigationMm,inundated}=r
+  const natural=liquidMm===undefined&&irrigationMm===undefined&&inundated===undefined
+  if(natural&&common[j]&&when===calendar.current())return common[j]
+  const plant=calendar.plant(key,when,{fertility:'fertile'})
+  const {S}=calendar.ground(key,when,{liquidMm,irrigationMm,inundated})
+  const value={plant,S}
+  if(natural&&when===calendar.current())common[j]=value
+  return value
+ }
  return live.map((r,i)=>{
   const j=names.indexOf(r.species),key=keys[j],hit=r.hit!
-  const plant=calendar.plant(key,when,{fertility:'fertile'})
-  const {S}=calendar.ground(key,when,{liquidMm:r.liquidMm,irrigationMm:r.irrigationMm,inundated:r.inundated})
+  const {plant,S}=growth(r,j,key)
   const {recovery,brown,ceiling,collapse}=care?.at(r.owner,r.id,when.instant)??{recovery:1,brown:0,ceiling:Infinity,collapse:false}
   const width=r.size*plant.cover*recovery,scale=width*(1-.25*S),uncut=heights[j]*scale,height=Math.min(uncut,ceiling)
   const coating=layer.coating?layer.coating(hit):layer.sample(hit),snow=r.snowDepthM??coating?.snowDepthM??0

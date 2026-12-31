@@ -133,3 +133,37 @@ test('Toronto calendar, local drought and snow keep the same plant IDs',async t=
  assert.deepEqual(sample(7,10),july)
  assert.equal(sample(7,31)[2].head,'seed')
 })
+
+test('species growth respects local water, wind and calendar changes within one batch',async t=>{
+ const {createClock}=await import('../game-clock/index.ts')
+ const {install}=await import('../seasonal-phenology/index.ts')
+ const {state}=await import('./season.ts')
+ const clock=createClock(Date.UTC(2026,6,10,16)),calendar=install(clock)
+ t.after(()=>{calendar.stop();clock.stop()})
+ calendar.setWater(5)
+ const q=calendar.service,when=q.current()
+ const roots=resolve([{}, {}, {irrigationMm:15}, {liquidMm:12.5}, {}, {}, {}].map((water,i)=>
+  ({id:String(i),x:i,z:0,species:'dandelion',...water})),
+  (x,z)=>({x,y:4+x/17,z,code:1,level:'ground',slope:0}))
+ const visits=[]
+ const layer={coating(hit){
+  visits.push(hit.x)
+  if(hit.x===4)calendar.setWater(20)
+  return {wetness:hit.x/10,frost:0,ice:0}
+ }}
+ const wind={
+  batch(points,out){
+   assert.deepEqual(Array.from(points),roots.flatMap(r=>[r.x,r.hit.y+.1,r.z]))
+   for(let i=0;i<roots.length;i++)out[i*2]=i
+  },
+  sample:p=>({wind:[p.x,0]})
+ }
+ const poses=state(q,when,layer,wind,roots)
+ assert.deepEqual(visits,[0,1,2,3,4,5,6])
+ assert.deepEqual(poses.map(p=>p.S),[1,1,0,.5,1,0,0])
+ assert.deepEqual(poses.map(p=>p.wet),visits.map(i=>i/10))
+ assert.deepEqual(poses.map(p=>p.tip),poses.map(p=>bend(p.height,p.x,0)))
+ const later=state(q,q.current(),layer,wind,roots)
+ assert.deepEqual(later.map(p=>p.S),[0,0,0,.5,0,0,0])
+ assert.throws(()=>state(q,q.current(),layer,wind,roots.map((r,i)=>i===1?{...r,liquidMm:NaN}:r)),RangeError)
+})
