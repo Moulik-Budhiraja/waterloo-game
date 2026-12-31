@@ -290,14 +290,20 @@ function index(mesh:Mesh,bounds:Box3,work?:IndexWork,previous?:Batch):Hit{
     const first=offsets[k],last=offsets[k+1]
     if(first===last)return false
     if(direct&&ix){
-      matrix.copy(transforms[0])
+      // Re-read dense cells' live buffers on each query. Either reader
+      // can replace the other array, so only hold on to ordinary views.
+      const xyz=last-first>=8?buffer(position):undefined
+      const order=xyz&&buffer(ix)
+      const simple=xyz instanceof Float32Array&&ArrayBuffer.isView(xyz)&&
+        (order instanceof Uint16Array||order instanceof Uint32Array)&&ArrayBuffer.isView(order)
+      const indices=simple?order:undefined,coords=simple?xyz:undefined
       // Inline the same test as above to avoid boxing nine coordinates
       // per face during startup. Keep each index read next to its vertex.
       for(let i=first;i<last;i++){
         const j=start+3*ids[i]
-        const p=3*ix.array[j],a=position.array,ax=a[p],ay=a[p+1],az=a[p+2]
-        const q=3*ix.array[j+1],b=position.array,bx=b[q],by=b[q+1],bz=b[q+2]
-        const h=3*ix.array[j+2],c=position.array,cx=c[h],cy=c[h+1],cz=c[h+2]
+        const p=3*(indices??ix.array)[j],a=coords??position.array,ax=a[p],ay=a[p+1],az=a[p+2]
+        const q=3*(indices??ix.array)[j+1],b=coords??position.array,bx=b[q],by=b[q+1],bz=b[q+2]
+        const h=3*(indices??ix.array)[j+2],c=coords??position.array,cx=c[h],cy=c[h+1],cz=c[h+2]
         // The height bound cannot reject a triangle with a higher vertex.
         if(ay<=y&&by<=y&&cy<=y){
           const scale=1+Math.abs(ay)+Math.abs(by)+Math.abs(cy)
