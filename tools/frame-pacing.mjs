@@ -5,9 +5,9 @@ import {parseArgs} from 'node:util'
 import {cases} from './things/performance-budget/cases.mjs'
 import {withPlayer} from './things/performance-budget/session.mjs'
 
-const {values:{retina,touch,orbit,tour,route,'min-seconds':seconds}}=parseArgs({options:{
+const {values:{retina,touch,orbit,tour,night,route,'min-seconds':seconds}}=parseArgs({options:{
   retina:{type:'boolean'},touch:{type:'boolean'},orbit:{type:'boolean'},tour:{type:'boolean'},
-  route:{type:'string'},'min-seconds':{type:'string'}
+  night:{type:'boolean'},route:{type:'string'},'min-seconds':{type:'string'}
 }})
 if(retina&&touch)throw Error('Choose one display layout')
 if(orbit&&tour)throw Error('Choose one camera route')
@@ -33,6 +33,7 @@ const available=tour?[
 ].map(c=>({...cases[touch?1:0],tour:true,...c,duration:Math.max(c.duration??22000,minimum)})):
  cases.filter(c=>c.device===(touch?'phone':'desktop'))
 const routes=available.filter(c=>route===undefined||route===c.id)
+  .map(c=>night?{...c,night,when:c.when.replace(/T\d\d:\d\d:\d\d/,'T22:00:00')}:c)
 if(!routes.length)throw Error('Choose a route from '+available.map(c=>c.id).join(', '))
 
 async function sample(c){
@@ -62,6 +63,8 @@ async function sample(c){
    let stamp=await frame()
    const start=stamp+4000
    while(stamp<start)stamp=await frame()
+   if(c.night&&!(waterloo.value.minute>=1320&&waterloo.value.minute<1325))
+     throw Error('Expected the game clock to start at 22:00')
    const elapsed=p.elapsed,initial=clock.now().instant
    let turning=true,running=false,x=p.x,z=p.z,distance=0
    let angle=0,yaw=walk.chase.yaw
@@ -171,7 +174,7 @@ await withPlayer(tmpdir(),async(browser,url)=>{
        p95IntervalMs:percentile(.95,intervals),p99IntervalMs:percentile(.99,intervals),
        maxIntervalMs:percentile(1,intervals),intervalsOver25ms:intervals.filter(t=>t>25).length,
        missedRefreshes:intervals.reduce((n,t)=>n+Math.max(0,Math.round(t*60/1000)-1),0),
-       clockMs,...(orbit||c.tour?{turns:+(angle/(2*Math.PI)).toFixed(2)}:{}),
+       clockMs,...(c.night?{when:c.when}:{}),...(orbit||c.tour?{turns:+(angle/(2*Math.PI)).toFixed(2)}:{}),
        ...(!orbit?{distanceM:+distance.toFixed(1)}:{}),medianScene:[w,h],settings:[...settings.values()]}))
    }finally{clearTimeout(timer);await ctx.close()}
  }

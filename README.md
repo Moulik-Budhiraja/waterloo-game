@@ -56,6 +56,8 @@ Run `npm run fps -- --retina --tour` to repeat the courtyard turn and longer rou
 
 To repeat just the courtyard turn for at least 65 seconds, use `npm run fps -- --retina --tour --route courtyard-turn --min-seconds 65`. Tour routes require a full turn. If slow frames limit the simulated movement, extend the duration equally on both builds. An incomplete sample reports the route, frame count, clock advance, distance, angle in radians and WebGL error code.
 
+Add `--night` to start the same routes at 10 p.m. Toronto time. The diagnostic checks the in-game clock after warmup and lets it continue to advance throughout the run. For example, use `npm run fps -- --retina --night --route budget-shops` for the rainy storefronts.
+
 ### Measure ordinary play
 
 Run `node tools/measure-play.mjs` to start a fresh local test build and play 120 frames after warmup. Use `--phone` for the touch layout, `--night` for evening light, or `--route walk` or `--route turn` to hold a movement key. The game starts at its usual entrance. Add `--shops` to travel through the map to the shopping plaza and wait for its lighting to reach the screen before warmup. The weather report and forecast seed are fixed. The default seed is 1. Use `--seed 7` to include rain in the daytime run. Use `--rain` to select the manual Rain setting at 4 pm, or 10 pm with `--night`.
