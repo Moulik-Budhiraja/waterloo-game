@@ -26,12 +26,28 @@ export function centre(i:number,j:number,seed=17){
   const h=byte(index(index(seed,i),j),0)
   return [2*i+.6+.8*byte(h,120)/4294967296,2*j+.6+.8*byte(h,122)/4294967296]
 }
+// A moving foot or wheel queries the same few cells many times. Validate
+// all three keys so a slot collision can only cause a fresh centre lookup.
+const centres=new Float64Array(1024*5).fill(NaN)
 export function distance(x:number,z:number,seed=17){
   const a=Math.floor(x/2),b=Math.floor(z/2)
+  // The centre lies .6 to 1.4 metres into each two-metre cell. At a
+  // local coordinate d in [0,1] the far neighbour is at least 2.6-d
+  // away. The home centre's squared distance is at most
+  // (1.4-d)^2+1.4^2, smaller by at least .44. Mirror on both axes.
+  // Keep all nine candidates beyond the game world for rounding safety.
+  const local=Math.max(Math.abs(x),Math.abs(z))<65536
+  const left=local&&x>=2*a+1?0:-1,right=local&&x<2*a+1?0:1
+  const back=local&&z>=2*b+1?0:-1,front=local&&z<2*b+1?0:1
   let best=Infinity
-  for(let i=a-1;i<=a+1;i++)for(let j=b-1;j<=b+1;j++){
-    const [u,v]=centre(i,j,seed)
-    best=Math.min(best,(x-u)**2+(z-v)**2)
+  for(let dx=left;dx<=right;dx++)for(let dz=back;dz<=front;dz++){
+    const i=a+dx,j=b+dz,k=((((i&31)*32+(j&31))^seed)&1023)*5
+    if(centres[k]!==i||centres[k+1]!==j||centres[k+2]!==seed){
+      const [u,v]=centre(i,j,seed)
+      centres[k]=i;centres[k+1]=j;centres[k+2]=seed
+      centres[k+3]=u;centres[k+4]=v
+    }
+    best=Math.min(best,(x-centres[k+3])**2+(z-centres[k+4])**2)
   }
   return Math.sqrt(best)
 }
