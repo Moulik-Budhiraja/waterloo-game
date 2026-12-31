@@ -91,7 +91,10 @@ export default {
       discard();failure='';cast=undefined
       const start=now()
       let item:ReturnType<typeof request>
-      try{item=pending=request(snapshot(objects,centre,pageRadius,parked,dynamic,rolling,true),centre,fault==='stall',pending,idle,!!cache)}
+      try{
+        const packets=snapshot(objects,centre,pageRadius,parked,dynamic,rolling,true)
+        item=pending=request(packets,centre,fault==='stall',pending,idle,!!cache,()=>ctx.player.moving===0)
+      }
       catch(error){cancel();throw error}
       started=now()-start
       function publish(result:Result){

@@ -214,6 +214,101 @@ test('cancelling a partially sent page ends its worker without detaching any sce
   for(const p of packets)assert.equal(p.pos.data.length,175000)
 })
 
+function batchQueue(t){
+  const prior=globalThis.Worker,queue=[]
+  let worker,sent
+  t.after(()=>{if(prior)globalThis.Worker=prior;else delete globalThis.Worker})
+  globalThis.Worker=class{
+    constructor(){worker=this}
+    postMessage(batch,options){
+      queue.push(structuredClone(batch,options))
+      sent.resolve()
+    }
+    terminate(){}
+  }
+  return {queue,reply(data){
+    if(data.buffer)data=structuredClone(data,{transfer:[data.buffer]})
+    worker.onmessage({data})
+  },async begin(parts,stationary=()=>true,previous){
+    sent=Promise.withResolvers()
+    const job=request(parts,centre,false,previous,undefined,false,stationary)
+    await sent.promise
+    return job
+  }}
+}
+
+// Each packet takes one transfer. Its index only uses the first quad.
+function bigPackets(n,size=180000){
+  return Array.from({length:n},(_,i)=>{
+    const pos=channel(new Float32Array(size),3)
+    pos.data.set(quad)
+    pos.data[0]+=i*.01
+    return packet('tile'+i,quad,{pos,ix:index,end:6})
+  })
+}
+
+test('the ambient scan keeps packet order through the last in-flight batch',async t=>{
+  const {queue,reply,begin}=batchQueue(t),parts=bigPackets(11)
+  const job=await begin(parts),build=pageBuilder(centre,80)
+  let peak=0
+  for(let i=0;i<parts.length;i++){
+    peak=Math.max(peak,queue.length)
+    assert.ok(queue.reduce((n,b)=>n+b.buffer.byteLength,0)<=10*1024*1024)
+    const b=queue.shift()
+    assert.equal(b.more,i<parts.length-1)
+    if(i)assert.equal(b.masks,undefined)
+    assert.deepEqual(b.objects.map(p=>p.part),[parts[i].part])
+    build.add(b.objects)
+    reply(b)
+  }
+  assert.equal(peak,3)
+  assert.equal(queue.length,0)
+  const single=pageBuilder(centre,80)
+  single.add(parts)
+  assert.deepEqual(build.finish(),single.finish())
+  reply({job:0,page:{x:centre.x}})
+  assert.equal((await job.ready).page.x,centre.x)
+  for(const p of parts)assert.equal(p.pos.data.length,180000)
+})
+
+test('ambient staging grows only at rest and stays serial for large buffers',async t=>{
+  const {queue,reply,begin}=batchQueue(t)
+  for(const large of [false,true]){
+    queue.length=0
+    let still=large
+    const job=await begin(bigPackets(6,large?1350000:175000),()=>still)
+    for(let i=0;i<2;i++){
+      reply(queue.shift())
+      assert.equal(queue.length,1)
+    }
+    still=true
+    reply(queue.shift())
+    assert.equal(queue.length,large?1:2)
+    job.cancel()
+    await assert.rejects(job.ready,{name:'AbortError'})
+  }
+})
+
+test('a replacement ignores every outstanding buffer of the superseded lighting page',async t=>{
+  const {queue,reply,begin}=batchQueue(t),parts=bigPackets(9)
+  const first=await begin(parts)
+  for(let i=0;i<3;i++)reply(queue.shift())
+  const old=queue.splice(0)
+  assert.equal(old.length,3)
+  const failed=assert.rejects(first.ready,{name:'AbortError'})
+  const next=await begin(parts.slice(0,2),()=>true,first)
+  await failed
+  for(const b of old)reply(b)
+  for(let i=0;i<2;i++){
+    assert.equal(queue.length,1)
+    assert.equal(queue[0].objects[0].part,'tile'+i)
+    reply(queue.shift())
+  }
+  assert.equal(queue.length,0)
+  reply({job:1,page:{x:42}})
+  assert.equal((await next.ready).page.x,42)
+})
+
 test('only completed batches from the current page restart the two-second stall clock',async t=>{
   const prior=globalThis.Worker,timers=[],sent=Promise.withResolvers()
   t.after(()=>{if(prior)globalThis.Worker=prior;else delete globalThis.Worker})
