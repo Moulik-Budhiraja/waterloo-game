@@ -773,9 +773,9 @@ const cases={
           {...base,id:'fixture.toggle',order:1,type:'toggle',default:false,apply:apply('toggle')},
           {...base,id:'fixture.choice',order:2,type:'choice',default:'a',choices,apply:apply('choice')},
           {...base,id:'fixture.range',order:3,type:'range',min:0,max:10,step:1,default:5,apply:apply('range')},
-          {...base,id:'fixture.action',order:20,type:'action',run(){ran++;return new Promise((yes,no)=>{window.answer={yes,no}})}},
-          {...base,id:'fixture.page',order:21,type:'page',page(mount){const b=document.createElement('button');b.id='fixture-inside';b.textContent='Inside';mount.append(b);return ()=>{shut++}}},
-          {...base,id:'fixture.reload',order:22,type:'toggle',default:false,effect:'reload',apply:apply('reload')}]
+          {...base,id:'fixture.action',order:90,type:'action',run(){ran++;return new Promise((yes,no)=>{window.answer={yes,no}})}},
+          {...base,id:'fixture.page',order:91,type:'page',page(mount){const b=document.createElement('button');b.id='fixture-inside';b.textContent='Inside';mount.append(b);return ()=>{shut++}}},
+          {...base,id:'fixture.reload',order:92,type:'toggle',default:false,effect:'reload',apply:apply('reload')}]
         window.lease=walk.settingsQA.register('fixture',fixture)
       })
       const where=()=>t.page.evaluate(()=>{const p=document.querySelector('#settings-panel-gameplay');return {focus:document.activeElement.id,scroll:p.scrollTop,y:document.activeElement.getBoundingClientRect().y,
@@ -786,7 +786,7 @@ const cases={
       const after=await where()
       log.arrival=[before,after]
       assert.equal(after.focus,before.focus);assert(after.y-before.y+after.scroll-before.scroll<=after.fill)
-      assert.deepEqual(after.rows,['toggle','choice-label','range-label'].map(n=>'settings-fixture-'+n).concat('settings-settings-menu-travel-label',['action','page','reload'].map(n=>'settings-fixture-'+n)))
+      assert.deepEqual(after.rows,['toggle','choice-label','range-label'].map(n=>'settings-fixture-'+n).concat(before.rows,['action','page','reload'].map(n=>'settings-fixture-'+n)))
       assert.deepEqual(await t.page.evaluate(()=>applied),[])
       await t.shot('15-arrived')
       await t.click(id('toggle'));await t.click(id('choice-f'));await t.page.focus(id('range'));await t.press('ArrowRight');await t.press('ArrowRight')
@@ -810,7 +810,7 @@ const cases={
       assert.deepEqual(JSON.parse(saved).data.values,{'fixture.toggle':true,'fixture.choice':'f','fixture.range':7,'fixture.reload':true})
       // The owner leaves while its page is open, then while a row before others has focus.
       await t.click(id('page'));await t.page.evaluate(()=>lease.remove());await t.frame()
-      r=await t.read();assert.equal(r.page,null);assert.equal(await t.page.evaluate(()=>shut),2);assert.equal(r.focus,'settings-settings-menu-travel-fly')
+      r=await t.read();assert.equal(r.page,null);assert.equal(await t.page.evaluate(()=>shut),2);assert.equal(r.focus,'settings-settings-menu-away')
       assert.equal(await t.storage(own),saved);await t.shot('15-left')
       await register();await t.frame()
       assert.deepEqual(await t.page.evaluate(()=>applied),[['toggle',true],['choice','f'],['range',7]])
@@ -821,7 +821,7 @@ const cases={
       await register();await t.page.locator(id('range')).scrollIntoViewIfNeeded();const b=await t.page.locator(id('range')).boundingBox()
       await t.page.mouse.move(b.x+8,b.y+22);await t.page.mouse.down();await t.frame();assert.equal((await t.read()).previews['fixture.range'],0)
       await t.page.evaluate(()=>lease.remove());await t.page.mouse.up();await t.frame();assert.equal(await t.storage(own),saved);assert.deepEqual((await t.read()).previews,{})
-      await register();await t.page.evaluate(()=>{document.querySelector('#settings-panel-gameplay').scrollTop=60});await t.frame();await t.frame()
+      await register();await t.page.evaluate(()=>{document.querySelector('#settings-panel-gameplay').scrollTop=250});await t.frame();await t.frame()
       const top=()=>t.page.evaluate(()=>{const p=document.querySelector('#settings-panel-gameplay').getBoundingClientRect();const n=[...document.querySelectorAll('#settings-panel-gameplay .settings-row')].find(n=>n.getBoundingClientRect().bottom>p.top+1);return [n.querySelector('[id^=settings-]').id,n.getBoundingClientRect().top-p.top]})
       const seen=await top()
       await t.page.evaluate(()=>{window.extra=walk.settingsQA.register('early',[{id:'early.row',section:'gameplay',order:0,type:'toggle',default:false,label:{key:'shell.help.run',args:{}},apply(){}}])});await t.frame()
@@ -944,7 +944,7 @@ const cases={
       await t.page.evaluate(()=>mounted.remove());await t.page.evaluate(()=>document.querySelector('#host').remove())
       await t.open('accessibility')
       assert.deepEqual(await t.page.evaluate(()=>[...document.querySelectorAll('#settings-panel-accessibility .settings-row')].map(n=>n.querySelector('[id^=settings-]').id)),
-        ['settings-subtitles-and-captions-speech','settings-subtitles-and-captions-sounds','settings-settings-menu-subtitle-size-label','settings-subtitles-and-captions-recent','settings-settings-menu-reduce-motion-label'])
+        ['settings-subtitles-and-captions-speech','settings-subtitles-and-captions-sounds','settings-settings-menu-text-size-label','settings-settings-menu-subtitle-size-label','settings-subtitles-and-captions-recent','settings-settings-menu-reduce-motion-label','settings-settings-menu-solid'])
       assert.equal(await t.page.getAttribute(still('on'),'aria-checked'),'true')
     })
     if(!part||part==='text')for(const [width,height,touch] of [[960,540,false],[320,480,true],[480,320,true]])if(!option('size')||Number(option('size'))===width)await visit({width,height,touch},async t=>{
@@ -1078,6 +1078,104 @@ const cases={
       assert(Math.abs(at[2]-at[0])<.1*at[0]&&Math.abs(at[3]-at[0])<.1*at[0])
     })
   },
+  // Every row of its own: each choice applies without a fault, the ones that show
+  // in the paused picture change it, and Restore defaults gives everything back.
+  async more(visit){
+    const row=name=>'#settings-settings-menu-'+name
+    await visit({height:800},async t=>{
+      const state=()=>t.page.evaluate(()=>{
+        const {chase,controls,traffic,crowd,rooms,lens,sun,grass,sound}=walk,style=getComputedStyle
+        return {camera:{...chase.options},zoom:chase.framing.zoom.target,side:chase.framing.side.target,fov:Math.round(chase.camera.fov*10)/10,
+          hands:[controls.sprintToggle,controls.grab,controls.wheel],cars:traffic.share,reach:crowd.reach??null,rooms:rooms.mobile,background:sound.background,
+          scene:[lens.scale,lens.samples,sun.shadow.mapSize.x],blades:grass.mesh.count,filter:style(document.querySelector('#scene')).filter,
+          hud:document.documentElement.style.cssText,classes:[...document.body.classList].filter(c=>c.startsWith('hide-')).sort(),
+          rate:!!document.querySelector('#settings-rate')}
+      })
+      const picture=()=>t.page.evaluate(()=>{walk.render();const c=document.createElement('canvas'),f=walk.renderer.domElement;c.width=c.height=64;const p=c.getContext('2d');p.drawImage(f,0,0,64,64);return [...p.getImageData(0,0,64,64).data].join()})
+      await t.page.evaluate(()=>{walk.freeze();walk.step(1/60)})
+      await t.open('graphics')
+      const start=await state();log.start=start
+      const seen={},press=async(name,value)=>{await t.click(row(name)+'-'+value);assert.equal(await t.page.getAttribute(row(name)+'-'+value,'aria-checked'),'true',name+' '+value);return seen[name+' '+value]=await state()}
+      const drawn=await picture()
+      for(const [name,...values] of [['frame-limit',30,'none'],['scene',50,100,'auto'],['edges','light','two','four','auto'],['shadows','low','highest','auto'],
+        ['shadow-rate','every','fourth','auto'],['contacts','on','off'],['reflections','street','people','auto'],['sunbeams','off','auto'],['bounce','off','auto'],
+        ['glare','off','on'],['rain',25,'auto'],['snow',25,'auto'],['grass','sparse','none'],['trees','low'],['people','few','many','auto'],['rooms','near','far','auto'],
+        ['pace','smooth','real'],['colour-filter','protan','deutan','tritan','grey','none']])for(const value of values){
+        await press(name,value)
+        if(name==='contacts'&&value==='off'){log.contacts=await picture()!==drawn;assert(log.contacts)}
+      }
+      assert.deepEqual([seen['scene 50'].scene[0],seen['scene 100'].scene[0]],[.5,1])
+      assert.deepEqual(['edges light','edges two','edges four'].map(k=>seen[k].scene[1]),[0,2,4])
+      assert.deepEqual(['shadows low','shadows highest'].map(k=>seen[k].scene[2]),[1024,3072])
+      assert.deepEqual([seen['people few'].reach.most,seen['people many'].reach.most,seen['people auto'].reach],[12,43,null])
+      log.blades=[start.blades,seen['grass sparse'].blades,seen['grass none'].blades]
+      assert(start.blades>0&&seen['grass sparse'].blades<start.blades*.7&&seen['grass sparse'].blades>start.blades*.3&&seen['grass none'].blades===0,JSON.stringify(log.blades))
+      assert.match(seen['colour-filter protan'].filter,/url\(/);assert.equal(seen['colour-filter grey'].filter,'grayscale(1)');assert.equal(seen['colour-filter none'].filter,'none')
+      await t.click(row('brightness')+'-more');await t.click(row('contrast')+'-less');await t.click(row('colour')+'-less')
+      assert.equal((await state()).filter,'brightness(1.1) contrast(0.9) saturate(0.9)')
+      await t.shot('more-graphics')
+      await t.page.evaluate(()=>{document.querySelector('#settings-panel-graphics').scrollTop=400});await t.shot('more-graphics-scrolled')
+      // A quality moves only what is still on Auto.
+      await t.click(grade('performance'));let now=await state()
+      assert.equal(now.scene[1],0);assert.equal(now.blades,0);assert.equal(now.reach.most,26)
+      await press('edges','four');await press('shadows','highest');await press('people','many')
+      now=await state();assert.deepEqual(now.scene.slice(1),[4,3072]);assert.equal(now.reach.most,43)
+      await t.click('#settings-reset');assert.deepEqual(await state(),start);assert.equal(await picture(),drawn)
+      await t.click('#settings-tab-display')
+      for(const name of ['rate','show-place','show-map','show-readouts','show-crosshair'])await t.click(row(name))
+      await t.click(row('hud')+'-less');now=await state()
+      assert.match(now.hud,/--hud: 0.9;/)
+      assert.deepEqual([now.classes,now.rate],[['hide-crosshair','hide-map','hide-place','hide-readouts'],true])
+      await t.shot('more-display');await t.click('#settings-reset');assert.deepEqual(await state(),start)
+      await t.click('#settings-tab-controls')
+      for(const name of ['mouse-speed','arrow-speed'])await t.click(row(name)+'-more')
+      for(const name of ['invert','sideways','smooth','grab'])await t.click(row(name))
+      await press('sprint','toggle');await press('wheel','reverse');now=await state()
+      assert.deepEqual(now.camera,{gain:1.25,touch:1,arrows:1.25,invert:true,sideways:true,field:55,smooth:false,widen:true})
+      assert.deepEqual(now.hands,[true,false,-1]);await t.shot('more-controls');await t.click('#settings-reset');assert.deepEqual(await state(),start)
+      await t.click('#settings-tab-gameplay')
+      await t.click(row('field')+'-more');await t.click(row('widen'));await press('distance','far');await press('side','left');await press('cars','none');await t.click(row('away'))
+      now=await state();assert.deepEqual([now.camera.field,now.camera.widen,now.zoom,now.side,now.cars,now.fov],[60,false,7.2,-.42,0,start.fov+5])
+      await t.shot('more-gameplay');await t.click('#settings-reset');assert.deepEqual(await state(),start)
+      await t.click('#settings-tab-audio');await t.click(row('background'));assert.equal((await state()).background,true)
+      await t.click('#settings-reset');assert.deepEqual(await state(),start)
+      await t.click('#settings-tab-accessibility');await t.click(row('solid'));await t.click(row('text-size')+'-more')
+      assert.match((await state()).hud,/--glass/);assert.equal(await t.page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--ui-text')),'1.25')
+      await t.shot('more-accessibility');await t.click('#settings-reset');assert.deepEqual(await state(),start)
+      assert.deepEqual((await t.read()).values['settings-menu.text-size'],1)
+    })
+  },
+  // Choices come back with a new start and act in play.
+  async kept(visit){
+    await visit({},async t=>{
+      const values={'settings-menu.rate':true,'settings-menu.show-map':false,'settings-menu.hud':.5,'settings-menu.sprint':'toggle','settings-menu.distance':'far',
+        'settings-menu.field':75,'settings-menu.people':'few','settings-menu.cars':'none','settings-menu.away':true,'settings-menu.invert':true,'settings-menu.frame-limit':'30','settings-menu.colour-filter':'deutan'}
+      await t.page.evaluate(([key,values])=>localStorage.setItem(key,JSON.stringify({version:1,data:{values}})),[own,values])
+      await t.page.reload({waitUntil:'commit'});await t.ready()
+      await t.page.waitForFunction(()=>/^\d+ FPS$/.test(document.querySelector('#settings-rate')?.textContent??''))
+      const now=await t.page.evaluate(()=>({map:getComputedStyle(document.querySelector('#map')).visibility,hud:getComputedStyle(document.querySelector('#hud')).opacity,
+        distance:walk.chase.distance,field:walk.chase.options.field,invert:walk.chase.options.invert,people:walk.crowd.selected.length,cars:walk.traffic.share}))
+      assert.deepEqual({...now,people:0},{map:'hidden',hud:'0.5',distance:7.2,field:75,invert:true,people:0,cars:0});assert(now.people<=12)
+      const shift=async()=>{await t.press('Shift');return t.page.evaluate(()=>walk.controls.sprint)}
+      assert.deepEqual([await shift(),await shift()],[true,false])
+      // The limit holds over real frames, counted by the steps they run.
+      log.steps=await t.page.evaluate(async()=>{
+        walk.freeze(false)
+        let last=walk.p.elapsed,steps=0
+        const from=performance.now(),count=()=>{if(walk.p.elapsed!==last){last=walk.p.elapsed;steps++}if(performance.now()-from<3000)requestAnimationFrame(count)}
+        requestAnimationFrame(count);await new Promise(r=>setTimeout(r,3100))
+        return steps/3
+      })
+      assert(log.steps>3&&log.steps<=31,'Drawn '+log.steps)
+      await t.shot('more-play')
+      // Another window stops the world, with the phone open too, and it goes on from there.
+      const gone=()=>t.page.evaluate(async()=>{const from=walk.p.elapsed;await new Promise(r=>setTimeout(r,600));return walk.p.elapsed-from})
+      await t.press('p');assert((await t.read()).phone);assert(await gone()>0)
+      await t.page.evaluate(()=>{document.hasFocus=()=>false});await t.frame()
+      assert.equal(await gone(),0);assert((await t.read()).phone)
+      await t.page.evaluate(()=>{delete document.hasFocus});assert(await gone()>0)
+    })
+  },
   // Beyond the numbered checks: other devices, storage lines, late owners and enlarged text.
   async extra(visit){
     await visit({},async t=>{
@@ -1126,7 +1224,7 @@ const cases={
         let refused=0
         for(const bad of [[list[0]],[{...list[0],id:'probe.three',source:{}}],[{...list[0],id:'probe.three',default:1}],[{...list[0],id:'other.three'}]])
           try{walk.settingsQA.register('probe',bad)}catch{refused++}
-        return [before===document.activeElement,refused,[...document.querySelectorAll('#settings-panel-gameplay .settings-row')].map(n=>n.querySelector('[id^=settings-]').id)]
+        return [before===document.activeElement,refused,[...document.querySelectorAll('#settings-panel-gameplay .settings-row')].slice(0,3).map(n=>n.querySelector('[id^=settings-]').id)]
       })
       assert.deepEqual(same,[true,4,['settings-probe-two','settings-probe-one','settings-settings-menu-travel-label']])
       await t.click('#settings-probe-one')

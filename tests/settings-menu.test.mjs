@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {mapSettings,registry,settings,settingsCommand,validId} from '../src/map-settings.ts'
 import {accepts} from '../src/things/settings-menu/record.ts'
 import {settingsMessages} from '../src/things/settings-menu/messages.ts'
-import thing,{subtitleSize} from '../src/things/settings-menu/thing.ts'
+import thing,{textSize} from '../src/things/settings-menu/thing.ts'
 
 const label={key:'shell.help.run',args:{}}
 const toggle=(id,extra={})=>({id,section:'gameplay',order:1,label,type:'toggle',default:false,apply(){},...extra})
@@ -78,7 +78,7 @@ test('the subtitle size keeps its committed value beside a preview',()=>{
   const text={read:()=>({subtitle:shown}),subscribe(fn){listeners.add(fn);return ()=>listeners.delete(fn)},
     configure({subtitle}){committed=shown=subtitle;tell();return 'changed'},
     preview({subtitle}){shown=subtitle;tell();return {confirm(){committed=shown;return 'changed'},cancel(){shown=committed;tell();return 'changed'}}}}
-  const source=subtitleSize(text)
+  const source=textSize(text,'subtitle')
   let told=0
   source.subscribe(()=>told++)
   const a=source.preview(1.5);assert.deepEqual([source.read(),told],[1,0])

@@ -103,7 +103,7 @@ export default {
         const {gain,invert,field,reduced}=values
         if(!live()||!Number.isFinite(gain+field)||!Number.isSafeInteger(next)||next<=revision||!(gain>=.25&&gain<=4&&field>=45&&field<=75)||
           typeof invert!=='boolean'||typeof reduced!=='boolean')return false
-        revision=next;chase.options={gain,invert,field};look.reduced=reduced
+        revision=next;chase.options={...chase.options,gain,invert,field};look.reduced=reduced
         if(reduced)look.reset(chase.yaw,chase.pitch)
         return true
       },

@@ -1,3 +1,4 @@
+import {graphicsDetail} from './graphics-quality.ts'
 import {coat} from './things/fog-and-mist/effects.ts'
 import type {Tree} from './data.ts'
 import * as T from 'three'
@@ -293,12 +294,13 @@ export class Woods {
     camera.getWorldDirection(forward)
     const look=Math.atan2(forward.x,forward.z), angle=Math.min(1.58,Math.atan(Math.tan(camera.fov*pi/360)*camera.aspect)+.24)
     for(const t of this.layers)for(const a of t){a.index=0;a.changed=false}
+    const [near,middle]=graphicsDetail().trees
     for(const e of this.grid.around(x,z,450)){
       const dx=e.x-x,dz=e.z-z,d=dx*dx+dz*dz
       const bound=this.detailAt?.(e.x,e.z)
       if(!bound&&d>440**2)continue
       if(!bound&&d>52**2&&Math.cos(Math.atan2(dx,dz)-look)<Math.cos(angle))continue
-      const lod=bound||d<32**2?0:d<86**2?1:2
+      const lod=bound||d<near**2?0:d<middle**2?1:2
       let a=lod===0&&e.near?e.near:this.layers[lod][2*e.type+e.variant]
       if(bound&&a.index>=a.capacity){
         while(a.index>=a.capacity){

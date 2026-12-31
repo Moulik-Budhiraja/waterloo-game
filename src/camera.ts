@@ -25,13 +25,15 @@ export class Chase {
   private syncLook(){
     const look=this.follow?.look
     if(look){
+      look.direct=!this.options.smooth
       if(look.yaw.command!==this.yaw)look.yaw.reset(this.yaw)
       if(look.pitch.command!==this.pitch)look.pitch.reset(this.pitch)
     }
     return look
   }
   arrows(dt:number,x:number,y:number){
-    const look=this.syncLook()
+    const look=this.syncLook(),{arrows,invert,sideways}=this.options
+    x*=arrows*(sideways?-1:1);y*=arrows*(invert?-1:1)
     if(!look){
       this.yaw+=dt*2.16*x
       this.pitch=clamp(this.pitch+dt*1.36*y,-.38,1.22)
@@ -53,7 +55,9 @@ export class Chase {
   yaw=1.4
   pitch=.2
   views=new Views()
-  options={gain:1,invert:false,field:55}
+  // Speeds multiply the usual turn. `smooth` eases a turn in, and `widen` opens
+  // the view a little during a run.
+  options={gain:1,touch:1,arrows:1,invert:false,sideways:false,field:55,smooth:true,widen:true}
   framing=new Framing()
   safety=new Safety()
   requested?:Request
@@ -83,12 +87,12 @@ export class Chase {
   lawn?:LawnView
   table?:{x:number,z:number,heading:number,turn:number}
   detail=new CloseView()
-  rotate(x:number,y:number){
+  rotate(x:number,y:number,speed=this.options.gain){
     if(!Number.isFinite(x+y))return
     if(x||y)this.detail.release()
     const look=this.syncLook()
     if(look){
-      look.change(-x*.004*this.options.gain,y*.0036*this.options.gain*(this.options.invert?-1:1))
+      look.change(-x*.004*speed*(this.options.sideways?-1:1),y*.0036*speed*(this.options.invert?-1:1))
       this.yaw=look.yaw.command;this.pitch=look.pitch.command
       this.follow?.emit('inputAccepted')
       return
@@ -200,7 +204,8 @@ export class Chase {
     const close=this.sit*this.inside
     if(close>.002)desired=lerp(desired,2.034,close)
     const pitch=clamp(Math.max(shore<4?0:-.38,(look?.b??this.pitch)+.245*blend,standPitch(p.x,p.z,this.yaw),this.incline>.001?this.incline-.034:-.38,close>.01?.179*close:-.38),-.38,1.22)
-    const field=lerp(follow?this.options.field:55,68,this.inside)+portrait*5+p.running*4
+    const {field:chosen,widen}=this.options
+    const field=lerp(follow?chosen:55,68+(follow?chosen-55:0),this.inside)+portrait*5+(widen?p.running*4:0)
     const frame={yaw,pitch,field,distance:desired,side:this.framing.side.value*(1-portrait*.535)}
     this.transport?.(frame)
     const view=follow?this.views.compose(frame,dt,!!look?.reduced):frame

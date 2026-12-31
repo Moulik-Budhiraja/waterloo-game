@@ -1,5 +1,6 @@
 {
   "non-text": [
+    "src/things/settings-menu/detail.ts | textContent | style",
     "src/things/recipe-discovery/menu.ts | textContent | style",
     "src/things/crafting-interface/thing.ts | present | owner",
     "src/things/crafting-interface/thing.ts | present | owner",
@@ -339,6 +340,15 @@
     "src/things/reputation-and-gossip/thing.ts | notify | line",
     "src/things/settings-menu/controls.ts | textContent | 'cap' in cap?cap.cap:words(cap.key)",
     "src/things/settings-menu/controls.ts | textContent | words(key)",
+    "src/things/settings-menu/detail.ts | label | ref(`settings-menu.${line.key}.title`)",
+    "src/things/settings-menu/detail.ts | label | ref(auto)",
+    "src/things/settings-menu/detail.ts | label | literal(value)",
+    "src/things/settings-menu/detail.ts | label | ref(`settings-menu.${key}.title`)",
+    "src/things/settings-menu/detail.ts | label | ref(`settings-menu.colour-filter.${value}`)",
+    "src/things/settings-menu/hud.ts | label | ref(`settings-menu.show.${part}`)",
+    "src/things/settings-menu/play.ts | label | ref(word)",
+    "src/things/settings-menu/play.ts | label | ref(`settings-menu.${id}.title`)",
+    "src/things/settings-menu/play.ts | label | ref(`settings-menu.${id}.title`)",
     "src/things/settings-menu/display.ts | label | ref(`settings-menu.hints.${value}`)",
     "src/things/settings-menu/display.ts | label | ref(`settings-menu.quality.${value}`)",
     "src/things/settings-menu/gameplay.ts | label | ref(`settings-menu.motion.${value}`)",
