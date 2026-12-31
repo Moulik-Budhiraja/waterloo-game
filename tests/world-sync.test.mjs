@@ -1,9 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {execFile} from 'node:child_process'
 import {randomBytes} from 'node:crypto'
-import {mkdtempSync,rmSync,readFileSync,writeFileSync,existsSync} from 'node:fs'
+import {chmodSync,mkdirSync,mkdtempSync,renameSync,rmSync,readFileSync,readdirSync,writeFileSync,existsSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
+import {promisify} from 'node:util'
 import {apply,board} from '../tools/world/queue.mjs'
 import {collect,revisionOp} from '../tools/world/revisions.mjs'
 import {repository} from '../tools/world/repository.mjs'
@@ -50,7 +52,7 @@ test('only authorized claim owners can upload, advance or download the shared Gi
  await call('submit',{...visual,stage:'Blocked',summary:'Missing asset'})
  assert.equal(state.world.head,head)
 })
-test('parallel contributors exchange binary packs and preserve both sides of conflicts',{skip:!existsSync('.git')},async t=>{
+function shared(t){
  const tmp=mkdtempSync(join(tmpdir(),'world-sync-')),ref='refs/world/test-'+crypto.randomUUID()
  const repo=repository(process.cwd(),ref)
  t.after(()=>{repo.git(['update-ref','-d',ref]);rmSync(tmp,{force:true,recursive:true})})
@@ -65,6 +67,10 @@ test('parallel contributors exchange binary packs and preserve both sides of con
   await repo.refresh(call,job,save)
   return job
  }
+ return {tmp,repo,initial,call,state,start,save,report}
+}
+test('parallel contributors exchange binary packs and preserve both sides of conflicts',{skip:!existsSync('.git')},async t=>{
+ const {tmp,repo,initial,call,state,start,save,report}=shared(t)
  const a=await start('one'),b=await start('two')
  const bytes=randomBytes(530000)
  writeFileSync(join(a.source,'asset.glb'),bytes)
@@ -92,4 +98,86 @@ test('parallel contributors exchange binary packs and preserve both sides of con
  await repo.submit(call,d,save,report)
  assert.equal(repo.text('show',state.world.head+':source.ts'),'both')
  assert.equal(repo.text('ls-tree','--name-only',state.world.head),'.gitignore\nasset.glb\npackage.json\nsource.ts')
+})
+test('a kept index stages the same tree as a fresh one',{skip:!existsSync('.git')},async t=>{
+ const {tmp,repo,call,start,save,report}=shared(t)
+ const seed=await start('seed'),other=await start('other'),job=await start('kept')
+ const write=(owner,name,text)=>writeFileSync(join(owner.source,name),text)
+ const kept=job.source+'.index',log=join(tmp,'trace')
+ const tree=()=>repo.text('rev-parse',repo.stage(job)+'^{tree}')
+ // Git's trace tells a reused index from the silent fallback.
+ function stage(reused=true){
+  writeFileSync(log,'')
+  process.env.GIT_TRACE=log
+  let result
+  try{result=tree()}finally{delete process.env.GIT_TRACE}
+  const trace=readFileSync(log,'utf8')
+  assert.equal(/read-tree [a-f0-9]{40}/.test(trace),!reused)
+  assert.deepEqual(readdirSync(tmp).filter(name=>name.includes('.index-')),[])
+  renameSync(kept,kept+'.aside')
+  assert.equal(result,tree(),'fresh index')
+  renameSync(kept+'.aside',kept)
+  return result
+ }
+ for(const name of ['edit.ts','drop.ts','theirs.ts'])write(seed,name,'one\n')
+ mkdirSync(join(seed.source,'folder'))
+ write(seed,'folder/deep.ts','one\n')
+ await repo.submit(call,seed,save,report)
+ await repo.refresh(call,job,save)
+ // Refreshing onto a newer revision already staged this task once.
+ const before=stage()
+ rmSync(kept)
+ assert.equal(stage(false),before)
+ // The same size within the same second is the hardest edit to notice.
+ for(const text of ['two\n','six\n','ten\n']){
+  write(job,'edit.ts',text)
+  write(job,'new.ts',text)
+  const head=stage()
+  assert.equal(repo.text('show',head+':edit.ts'),text.trim())
+  assert.equal(repo.text('show',head+':new.ts'),text.trim())
+ }
+ rmSync(join(job.source,'drop.ts'))
+ rmSync(join(job.source,'folder'),{recursive:true})
+ write(job,'folder','now a file\n')
+ chmodSync(join(job.source,'edit.ts'),0o755)
+ assert.equal(repo.text('ls-tree','--name-only',stage()),'.gitignore\nedit.ts\nfolder\nnew.ts\npackage.json\ntheirs.ts')
+ // Merge an edit, an addition and a deletion made by someone else.
+ await repo.refresh(call,other,save)
+ write(other,'edit.ts','one\n')
+ write(other,'incoming.ts','three\n')
+ rmSync(join(other.source,'theirs.ts'))
+ await repo.submit(call,other,save,report)
+ const old=job.base
+ await repo.refresh(call,job,save)
+ assert.notEqual(job.base,old)
+ assert.equal(repo.text('ls-tree','--name-only',stage()),'.gitignore\nedit.ts\nfolder\nincoming.ts\nnew.ts\npackage.json')
+ // Generated and secret files are refused and never reach the kept index.
+ write(job,'.env','secret\n')
+ assert.throws(()=>repo.stage(job),/credentials/)
+ rmSync(join(job.source,'.env'))
+ const final=stage(false),bytes=readFileSync(kept)
+ // Any damage starts a fresh index, which then replaces the damaged one.
+ const damaged=[Buffer.alloc(0),randomBytes(400),bytes.subarray(0,bytes.length>>1)]
+ for(let at=0;at<bytes.length;at+=97){
+  const flipped=Buffer.from(bytes)
+  flipped[at]^=1
+  damaged.push(flipped)
+ }
+ for(const damage of damaged){
+  writeFileSync(kept,damage)
+  assert.equal(stage(false),final)
+ }
+ assert.equal(stage(),final)
+ // A lock left by a killed Git process belongs to nobody.
+ writeFileSync(kept+'.lock','')
+ assert.equal(stage(),final)
+ // Heartbeats in separate processes never share an index.
+ write(job,'edit.ts','parallel\n')
+ const script=`import {repository} from ${JSON.stringify(new URL('../tools/world/repository.mjs',import.meta.url).href)}
+  const repo=repository(),job=JSON.parse(process.argv[1])
+  for(let i=0;i<5;i++)console.log(repo.text('rev-parse',repo.stage(job)+'^{tree}'))`
+ const runs=await Promise.all(Array.from({length:4},()=>
+  promisify(execFile)(process.execPath,['--input-type=module','-e',script,JSON.stringify(job)])))
+ const expected=stage()
+ for(const {stdout} of runs)assert.deepEqual(stdout.trim().split('\n'),Array(5).fill(expected))
 })
