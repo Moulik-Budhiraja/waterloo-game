@@ -852,6 +852,9 @@ async function start(){
       if(value===quality())return
       setQuality(value)
       settle()
+      // The paused view in Settings shows the new share of rain or snow at once.
+      // Play brings its own at the next step.
+      if(paused&&atmosphere.drops.visible){advanceWind(gfx,p.elapsed);atmosphere.view(renderer,camera)}
     },
     setDirect(on){direct=on}})
   links.set(city,{weather:waterloo,homes,transit,qa,scenario:scenario!==null,duty:run?()=>run.s.seconds:undefined,

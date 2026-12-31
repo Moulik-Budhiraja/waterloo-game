@@ -114,6 +114,13 @@ test('a thinner shower moves only its own drops, less often, and restarts when i
   assert.deepEqual(steps.map(s=>s[1]),[16,16])
   share=24;field.update(4/30)
   assert.deepEqual(made,[undefined,16,24])
+  // A paused view asks again at the same moment.
+  share=32;field.update(4/30)
+  assert.deepEqual(made,[undefined,16,24,32])
+  assert.equal(steps.at(-1)[1],32)
+  const held=steps.length
+  field.update(4/30)
+  assert.equal(steps.length,held)
 })
 
 test('lighter snow keeps the same flakes in the same places',t=>{

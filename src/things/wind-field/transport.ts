@@ -254,14 +254,15 @@ export function transport(gfx:Graphics,drops:Emitter,plume:Emitter){
         // A new share of the shower starts new trajectories. Slots come in
         // blocks, so an ordinary change in the rate of rain keeps them.
         const share=sink?.slots?.(),flakes=graphicsDetail().snow
-        if(share!==slots||flakes!==thin){resetRain();slots=share;thin=flakes}
+        const resized=share!==slots||flakes!==thin
+        if(resized){resetRain();slots=share;thin=flakes}
         const {x,y,z}=eye.copy(camera?.position??eye)
         phase.value=time
         if(last&&(time<last.time||Math.abs(frame.instant-last.frame.instant)>1000*(time-last.time)+2))reset()
         const before=last,dt=before?time-before.time:0
         const moved=before&&sink&&Math.hypot(before.x-x,before.y-y,before.z-z)>12
         if(moved)resetRain()
-        if(!changed&&!moved&&before&&!dt&&before.frame===frame&&before.x===x&&before.y===y&&before.z===z&&before.strength===strength&&before.snow===snow)return
+        if(!changed&&!resized&&!moved&&before&&!dt&&before.frame===frame&&before.x===x&&before.y===y&&before.z===z&&before.strength===strength&&before.snow===snow)return
         const count=Math.max(1,Math.ceil(dt*graphicsDetail().drift-1e-8))
         if(before&&!moved)for(let i=1;i<count;i++){
           const t=i/count

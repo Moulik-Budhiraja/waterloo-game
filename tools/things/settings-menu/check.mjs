@@ -1067,6 +1067,16 @@ const cases={
       await t.page.reload({waitUntil:'commit'});await t.ready();await t.open('graphics')
       assert.equal(await t.page.getAttribute(grade('performance'),'aria-checked'),'true')
     })
+    // The paused view thins a shower at once, and gives it all back.
+    await visit({},async t=>{
+      await t.page.evaluate(()=>{walk.freeze();walk.waterloo.set({sky:'Rain'});for(let i=0;i<30;i++)walk.step(1/60)})
+      const drops=()=>t.page.evaluate(()=>walk.rainQA.trace().resources.instances),at=[]
+      await t.open('graphics')
+      for(const value of ['balanced','performance','balanced','full']){await t.click(grade(value));at.push(await drops());await t.shot('quality-rain-'+at.length+'-'+value)}
+      log.drops=at
+      assert(at[0]>200);assert(at[1]<.65*at[0]&&at[1]>.35*at[0])
+      assert(Math.abs(at[2]-at[0])<.1*at[0]&&Math.abs(at[3]-at[0])<.1*at[0])
+    })
   },
   // Beyond the numbered checks: other devices, storage lines, late owners and enlarged text.
   async extra(visit){
