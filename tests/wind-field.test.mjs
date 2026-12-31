@@ -669,6 +669,27 @@ test('A gust box can prime one cycle while the two wind sectors sample different
   }
 })
 
+test('Wind sectors keep separate gusts when neighbouring tiles cross different cycles',t=>{
+  const frame=detached(t,january).start({base:[5,1],source:'report'}).current().at(0)
+  const direct=schedule({instant:0,month:1},frame.east,frame.south)
+  const c=Math.cos(Math.PI/8),s=Math.sin(Math.PI/8)
+  const point=(u,v)=>[-10*u,10*(u*c-v)/s]
+  const peak=n=>12*n+1.5+6*random((n>>>0)^17)()
+  for(const [a,b] of [[0,1],[-17,15],[18,-14],[16,0],[-1,-17]]){
+    const left=peak(a),right=peak(b)
+    // Prime both sectors together, then only one and then neither.
+    for(const [u,v] of [[left,right],[left,12*b],[12*a,right],[12*a,12*b]]){
+      const [x,z]=point(u,v)
+      assert.equal(frame.quiet(x-.1,z-.1,x+.1,z+.1),u===12*a&&v===12*b)
+      for(const m of [left,12*a-2,12*a+13,peak(a+16)])
+        for(const n of [right,12*b-2,12*b+13,peak(b-16)]){
+          const p=point(m,n)
+          assert.equal(frame.gust(...p),direct(...p))
+        }
+    }
+  }
+})
+
 test('A fixed corner keeps its first normal at zero distance and its roof and underpass fades',()=>{
   for(const gap of [0,5e-11,1.1e-10]){
     const x=2+gap,z=4+gap
