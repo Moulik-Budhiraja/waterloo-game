@@ -229,5 +229,6 @@ await withViewBuild(out,async root=>{
   }finally{
     try{await browser?.close()}finally{server.kill();await ended}
   }
-})
+// Milestone 1 compares the compressed copies of its products too.
+},{compressed:milestone===1})
 console.log('Sound asset pipeline M'+milestone+' passed. Pending production review:',baseline.blocked.map(d=>d.assetId))
