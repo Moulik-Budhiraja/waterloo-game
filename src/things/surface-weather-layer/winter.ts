@@ -1,5 +1,5 @@
 import type {Environment,GroundAir} from '../environment-state/index.ts'
-import {clamp,incoming} from './film.ts'
+import {Checkpoints,clamp,incoming} from './film.ts'
 
 export const slope=(up:number)=>clamp((up-.2)/.6)
 type Sky=Pick<Environment,'sun'|'altitude'|'precipitation'|'humidityPct'|'cloud'|'wind'|'celsius'>
@@ -37,6 +37,7 @@ export class Winter {
   initial:WinterInput
   instant:number
   rows:Row[]
+  private saved?:Checkpoints<Row,Solid>
   constructor(instant:number,value:WinterInput){
     this.instant=instant
     this.initial=value
@@ -83,9 +84,14 @@ export class Winter {
       settle(result,last,1,1,this.duration(i))
       return result
     }
-    const start=this.start()
-    const result=equilibrium(start<0?this.initial:this.rows[start],A,B)
-    for(let i=start+1;i<this.rows.length;i++)settle(result,this.rows[i],A,B,this.duration(i))
+    const start=this.start(),last=this.rows.length-1
+    if(start===last)return equilibrium(this.rows[last],A,B)
+    const saved=last-start>32?(this.saved??=new Checkpoints<Row,Solid>()):undefined
+    const hit=saved?.get(this.rows,start,A,B)
+    const result=hit?{...hit.value}:equilibrium(start<0?this.initial:this.rows[start],A,B)
+    for(let i=hit?.end??start+1;i<last;i++)settle(result,this.rows[i],A,B,this.duration(i))
+    if(hit?.end!==last)saved?.put(this.rows,start,A,B,{...result})
+    settle(result,this.rows[last],A,B,this.duration(last))
     return result
   }
 }

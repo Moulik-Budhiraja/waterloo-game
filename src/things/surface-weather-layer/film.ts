@@ -40,6 +40,31 @@ export function approach(w:number,target:number,seconds:number,T:number){
   return target>w?Math.min(target,w+seconds/30):Math.max(target,w-seconds/T)
 }
 
+// Keep the deposit at the start of an interval. The open interval is
+// always replayed whole, even after several visits at different times.
+// New rows append to the log. Seeking or revising an earlier front
+// discards its suffix, so the row identity also identifies its prefix.
+type Entry<R,T>={a:number,b:number,start:number,end:number,row:R,value:T}
+export class Checkpoints<R,T>{
+  private values=new Map<number,Entry<R,T>>()
+  private keys:number[]=[]
+  private next=0
+  get(rows:R[],start:number,a:number,b:number){
+    // A sum collision can evict a result, never return a different pair.
+    const hit=this.values.get(a+b)
+    if(hit&&Object.is(hit.a,a)&&Object.is(hit.b,b)&&hit.start===start&&rows[hit.end]===hit.row)return hit
+  }
+  put(rows:R[],start:number,a:number,b:number,value:T){
+    const key=a+b,end=rows.length-1
+    if(!this.values.has(key)){
+      if(this.keys.length===2048)this.values.delete(this.keys[this.next])
+      this.keys[this.next]=key
+      this.next=(this.next+1)%2048
+    }
+    this.values.set(key,{a,b,start,end,row:rows[end],value})
+  }
+}
+
 type Interval={from:number,supply:number,above:number,below:number,checkpoint:number}
 // One timeline for every static face, including pages outside the renderer.
 // The starting film is separate from the current input: rain can end or
@@ -49,6 +74,7 @@ export class Film {
   initial:number
   absolute:boolean
   rows:Interval[]
+  private saved?:Checkpoints<Interval,number>
   constructor(instant:number,value:number,deposit?:number){
     if(!Number.isFinite(instant)||![value,deposit??0].every(n=>Number.isFinite(n)&&clamp(n)===n))
       throw RangeError('Invalid initial film')
@@ -96,10 +122,14 @@ export class Film {
   }
   duration(i:number){return ((this.rows[i+1]?.from??this.instant)-this.rows[i].from)/1000}
   sample(A:number,T:number){
-    const start=this.start()
-    let wet=start<0?this.initial*(this.absolute?1:A):this.rows[start].supply*A
-    for(let i=start+1;i<this.rows.length;i++)wet=approach(wet,this.rows[i].supply*A,this.duration(i),T)
-    return wet
+    const start=this.start(),last=this.rows.length-1
+    if(start===last)return this.rows[last].supply*A
+    const saved=last-start>32?(this.saved??=new Checkpoints<Interval,number>()):undefined
+    const hit=saved?.get(this.rows,start,A,T)
+    let wet=hit?.value??(start<0?this.initial*(this.absolute?1:A):this.rows[start].supply*A)
+    for(let i=hit?.end??start+1;i<last;i++)wet=approach(wet,this.rows[i].supply*A,this.duration(i),T)
+    if(hit?.end!==last)saved?.put(this.rows,start,A,T,wet)
+    return approach(wet,this.rows[last].supply*A,this.duration(last),T)
   }
 }
 
