@@ -20,7 +20,7 @@ function fixture(t){
   })
   for(const path of ['tools','src','public'])mkdirSync(join(dir,path))
   symlinkSync(resolve('node_modules'),join(dir,'node_modules'),'junction')
-  for(const name of ['build','browser-slots','server','conditions','play'])copyFileSync('tools/'+name+'.mjs',join(dir,'tools',name+'.mjs'))
+  for(const name of ['build','build-stages','browser-slots','server','conditions','play'])copyFileSync('tools/'+name+'.mjs',join(dir,'tools',name+'.mjs'))
   writeFileSync(join(dir,'public/map.bin'),'map')
   writeFileSync(join(dir,'src/main.ts'),'import "./main.css";console.log(42)')
   writeFileSync(join(dir,'src/main.css'),'body {color:red}')
