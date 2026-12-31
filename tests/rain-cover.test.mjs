@@ -579,6 +579,55 @@ test('a changed room ceiling invalidates a vertical rain bound even with the sam
   assert.equal(g.blocked(a,tip,0,0),false)
 })
 
+test('a partly surveyed indexed roof retains draw offsets, crossing faces and edge contacts',()=>{
+  const g=new BufferGeometry()
+  g.setAttribute('position',new Float32BufferAttribute([
+    -1,8,-1, 1,8,-1, 0,8,1,     // outside the draw range
+    -4,2,-4, 4,2,-4, 0,2,4,     // crosses the survey with all vertices outside
+    2,3,0, 3,3,0, 2,3,1,        // touches its eastern edge
+    9,5,-1, 11,5,-1, 10,5,1,
+  ],3))
+  const far=Array(300).fill([9,10,11]).flat()
+  g.setIndex([0,1,2,...far,3,4,5,6,7,8,...far,0,1,2])
+  g.setDrawRange(3,2*far.length+6)
+  const slab=new Mesh(g)
+  slab.name='slab'
+  const map=new Cover(0,0,2).load(new Set([slab]),null,[])
+  const hit=(x,z)=>map.first(point(x,10,z),point(x,0,z))?.face.id
+  assert.equal(hit(0,0),'slab/0/301')
+  assert.equal(hit(2,.25),'slab/0/302')
+  assert.deepEqual(map.cells.get(0).faces.map(f=>f.id),['slab/0/301'])
+})
+
+test('rain survey bounds use transformed coordinates and custom position readers',()=>{
+  const g=new BufferGeometry()
+  const pos=new Float32BufferAttribute([9,5,-1, 11,5,-1, 10,5,1, 0,0,0],3)
+  g.setAttribute('position',pos)
+  g.setIndex(Array(300).fill([0,1,2]).flat())
+  const slab=new Mesh(g)
+  const hit=()=>new Cover(0,0,2).load(new Set([slab]),null,[]).first(point(0,10,0),point(0,0,0))
+  assert.equal(hit(),null)
+  slab.position.x=-10
+  slab.updateMatrixWorld()
+  assert.equal(hit().t,.5)
+  slab.position.x=0
+  slab.updateMatrixWorld()
+  const get=pos.getX.bind(pos)
+  pos.getX=i=>get(i)-10
+  assert.equal(hit().t,.5)
+
+  // Reading an attribute can itself change the next coordinate.
+  // Only the second face presents its vertices inside the survey.
+  delete pos.getX
+  const outside=pos.array,inside=outside.map((v,i)=>i%3===0?v-10:v)
+  let reads=0
+  Object.defineProperty(pos,'array',{get:()=>Math.floor(reads++/9)===1?inside:outside})
+  const map=new Cover(0,0,2)
+  slab.name='changing'
+  map.mesh(slab)
+  assert.equal(map.first(point(0,10,0),point(0,0,0)).face.id,'changing/0/1')
+})
+
 test('rain hits and held column lists keep the same public faces through mesh edits',()=>{
   const g=new BufferGeometry()
   g.setAttribute('position',new Float32BufferAttribute([0,2,0, 2,2,0, 0,2,2, 2,2,2],3))

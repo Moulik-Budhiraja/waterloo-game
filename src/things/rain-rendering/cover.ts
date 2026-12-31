@@ -1,4 +1,4 @@
-import {Box3,InstancedMesh,Matrix4,Mesh,Vector3,type Object3D} from 'three'
+import {Box3,BufferAttribute,InstancedMesh,Matrix4,Mesh,Vector3,type Object3D} from 'three'
 import {ellipse,type Crown,type Position} from '../surface-weather-layer/film.ts'
 import type {Room} from '../../room.ts'
 import {hash} from '../material-library/catalog.ts'
@@ -285,6 +285,10 @@ class Columns extends Map<number,Cell>{
   }
 }
 
+const identity=new Matrix4()
+const {getX,getY,getZ}=BufferAttribute.prototype
+// A getter may return different buffers between two component reads.
+function backing(a:BufferAttribute){return Object.getOwnPropertyDescriptor(a,'array')?.value}
 export class Cover {
   banks=new Map<string,readonly [number,number,number,number]>()
   private water:Face[][]=[]
@@ -361,8 +365,27 @@ export class Cover {
       box.copy(g.boundingBox!).applyMatrix4(matrix)
       if(box.max.x<l||box.min.x>r||box.max.z<n||box.min.z>s)continue
       const prefix=(m.name||m.id)+'/'+j+'/'
+      // A large world-space batch may overlap only a corner of this
+      // survey. For batches of at least 256 triangles, skip runs wholly
+      // outside it before transforming vertices.
+      // Keep the ordinary readers for packed, normalized and posed meshes.
+      const ix=g.index
+      const direct=ix&&end-g.drawRange.start>=768&&matrix.equals(identity)&&
+        ix.itemSize===1&&!ix.normalized&&ix.getX===getX&&ArrayBuffer.isView(backing(ix))&&
+        pos instanceof BufferAttribute&&pos.itemSize===3&&!pos.normalized&&backing(pos) instanceof Float32Array&&
+        pos.getX===getX&&pos.getY===getY&&pos.getZ===getZ
       let source:Page|undefined
       for(let i=g.drawRange.start;i+2<end;i+=3){
+        if(direct){
+          const order=ix.array,v=pos.array
+          for(;i+2<end;i+=3){
+            const v0=3*order[i],v1=3*order[i+1],v2=3*order[i+2]
+            if(v[v0]<l&&v[v1]<l&&v[v2]<l||v[v0]>r&&v[v1]>r&&v[v2]>r)continue
+            if(v[v0+2]<n&&v[v1+2]<n&&v[v2+2]<n||v[v0+2]>s&&v[v1+2]>s&&v[v2+2]>s)continue
+            break
+          }
+          if(i+2>=end)break
+        }
         vertex(a,i);vertex(b,i+1);vertex(c,i+2)
         const x=Math.min(a.x,b.x,c.x),X=Math.max(a.x,b.x,c.x)
         if(X<l||x>r)continue
