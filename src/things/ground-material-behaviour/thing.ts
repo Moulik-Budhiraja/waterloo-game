@@ -23,6 +23,7 @@ import {Frustum,Matrix4,Sphere} from 'three'
 import {graphics} from '../material-library/bridge.ts'
 import type {WindField} from '../wind-field/index.ts'
 import {groundFeel} from './qa.ts'
+import {graphicsDetail} from '../../graphics-quality.ts'
 
 export type {Contact,Feel,Reader,Refinement,Source} from './resolve.ts'
 export type {Kind,Row}
@@ -51,8 +52,6 @@ export type GroundMaterials=Readonly<{
   patch:Tyres['patch']
 }>
 
-// Metres from the player within which every wheel of a car reads for itself.
-const nearby=30
 // Metres around a tyre that its material reaches, and the least move of the
 // player that counts as travel.
 const spread=8,jump=10
@@ -80,7 +79,7 @@ export default {
     const steps=createSteps({at:resolver.at,held:()=>!!holds.holder('foot-layer'),
       report:(message,error)=>console.error(message,error)})
     sound.ground=steps.strike
-    const tyres=createTyres({at:resolver.at,close:(x,z)=>(x-p.x)**2+(z-p.z)**2<nearby**2,report:(message,error)=>console.error(message,error)})
+    const tyres=createTyres({at:resolver.at,close:(x,z)=>(x-p.x)**2+(z-p.z)**2<graphicsDetail().tyres.near**2,report:(message,error)=>console.error(message,error)})
     const rolling=createRolling({held:()=>!!holds.holder('tyre-layer'),wheels(car){
       const handle=ctx.physics.bodies?.cars?.handle(car as Car)
       return handle&&{tyres:tyres.wheels(handle)}

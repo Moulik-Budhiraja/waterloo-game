@@ -12,6 +12,12 @@ For a local game, run `npm ci` once, then `npm run play` and open [localhost:417
 
 The default 100% render resolution keeps the full scene resolution, anti-aliasing, shadows and reflections for your device. For slower devices, choose **Settings → Graphics → Render resolution → Adaptive**. This mode targets 60 FPS by adjusting the scene resolution, anti-aliasing, shadow detail and how often shadows and reflections refresh. Text, menus and touch controls keep their usual resolution.
 
+**Settings → Graphics → Graphics quality** trades detail for speed. It works with any render resolution.
+
+- **Full detail** is the default and changes nothing.
+- **Balanced** draws a slightly softer scene, updates sun shadows every other frame, and leaves out sunlight reflected onto nearby surfaces.
+- **Performance** draws the softest scene, with about half the rain and snow. It also leaves out sunbeams and people's reflections on cars, and uses the phone's shorter ranges for passers-by and rooms seen through glass.
+
 To build and serve a release on the calibrated performance runner, use the following commands.
 
 ```sh
@@ -48,7 +54,7 @@ Run `npm run check` and `npm test` for type, geometry and movement checks. After
 
 ### Track frame pacing
 
-Run `npm run fps` to measure live play in Arts Quad and rainy University Shops Plaza at 1280 × 720. Use `npm run fps -- --retina` for 1440 × 900 at 2× or `npm run fps -- --touch` for an emulated touch layout. Add `--orbit` to any layout to test repeated camera rotations.
+Run `npm run fps` to measure live play in Arts Quad and rainy University Shops Plaza at 1280 × 720. Use `npm run fps -- --retina` for 1440 × 900 at 2× or `npm run fps -- --touch` for an emulated touch layout. Add `--orbit` to any layout to test repeated camera rotations. Add `--quality balanced` or `--quality performance` to measure a reduced graphics quality.
 
 The diagnostic builds a temporary copy and opens a fresh Chrome session. The standard routes warm up for four seconds, then the player turns and runs for ten seconds with the game clock advancing. The report includes average FPS, callback times, animation frame intervals over 25 ms, elapsed game time and the number of frames at each combination of resolution, anti-aliasing samples and shadow map size. This local diagnostic is separate from release certification.
 

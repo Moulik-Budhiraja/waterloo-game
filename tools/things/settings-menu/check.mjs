@@ -14,7 +14,7 @@ const order=['display','graphics','audio','controls','gameplay','accessibility',
 const size='#settings-settings-menu-subtitle-size'
 const record='waterloo.thing.1.localized-text-system',own='waterloo.thing.1.settings-menu'
 const level=key=>'#settings-audio-mix-and-priorities-'+key
-const scale=n=>'#settings-settings-menu-resolution-'+n,hint=n=>'#settings-settings-menu-hints-'+n,full='#settings-settings-menu-full-screen'
+const scale=n=>'#settings-settings-menu-resolution-'+n,grade=n=>'#settings-settings-menu-quality-'+n,hint=n=>'#settings-settings-menu-hints-'+n,full='#settings-settings-menu-full-screen'
 const trip=n=>'#settings-settings-menu-travel-'+n,still=n=>'#settings-settings-menu-reduce-motion-'+n,toggles=n=>'#settings-subtitles-and-captions-'+n
 const log={}
 
@@ -975,6 +975,7 @@ const cases={
       for(const id of order){
         await t.click('#settings-tab-'+id);await t.shot('17-'+width+'-'+id)
         const got=await inspect(),room=await t.page.evaluate(id=>document.querySelector('#settings-panel-'+id).clientHeight,id)
+        if(id==='graphics')for(const n of ['balanced','performance'])await t.click(grade(n)).then(async()=>{const more=await inspect();got.cut.push(...more.cut);got.wide.push(...more.wide)})
         if(id==='graphics')await t.click(scale(125)).then(async()=>{const more=await inspect();got.cut.push(...more.cut);got.wide.push(...more.wide)})
         faults[id]={...got,room,reset:await reach('#settings-reset')};await t.shot('17-'+width+'-'+id+'-end');faults[id].back=await reach('#settings-back')
         const inner={controls:'#settings-settings-menu-controls',accessibility:'#settings-subtitles-and-captions-recent'}[id]
@@ -1040,6 +1041,41 @@ const cases={
       assert(log.times.median<=16&&log.times.p95<=50,JSON.stringify(log.times))
       for(const k of ['listeners','geometries','textures'])assert(late[k]-early[k]<=2,k+' '+early[k]+' '+late[k])
       assert(log.updates.all>0);assert.equal(log.updates.mine,0)
+    })
+  },
+  // Each quality redraws the window once, keeps the page's own resolution and lasts.
+  async quality(visit){
+    const id='settings-menu.quality'
+    await visit({},async t=>{
+      const seen=()=>t.page.evaluate(()=>[walk.renderer.domElement.width,walk.renderer.domElement.height,walk.settingsQA.renders().count])
+      const saved=async()=>JSON.parse(await t.storage(own)??'{"data":{"values":{}}}').data.values
+      await t.open('graphics')
+      const n=(await seen())[2],note=()=>t.page.textContent('#settings-panel-graphics .settings-row')
+      assert.equal(await t.page.getAttribute(grade('full'),'aria-checked'),'true')
+      await t.shot('quality-full')
+      for(const [i,[value,words]] of [['balanced',/Slightly softer picture/],['performance',/lighter rain and snow/]].entries()){
+        await t.click(grade(value))
+        assert.deepEqual(await seen(),[960,540,n+i+1]);assert.match(await note(),words)
+        assert.deepEqual(await saved(),{[id]:value});await t.shot('quality-'+value)
+      }
+      // It stays when the resolution changes, and both go back together.
+      await t.click(scale(125));assert.deepEqual(await saved(),{[id]:'performance','settings-menu.resolution':'125'})
+      await t.click('#settings-reset');assert.equal(await t.page.getAttribute(grade('full'),'aria-checked'),'true')
+      assert.doesNotMatch(await note(),/softer/i)
+      await t.click('#settings-undo');assert.equal((await t.read()).values[id],'performance')
+      await t.click(scale(100));await t.press('Escape');await t.press('Escape')
+      await t.page.reload({waitUntil:'commit'});await t.ready();await t.open('graphics')
+      assert.equal(await t.page.getAttribute(grade('performance'),'aria-checked'),'true')
+    })
+    // The paused view thins a shower at once, and gives it all back.
+    await visit({},async t=>{
+      await t.page.evaluate(()=>{walk.freeze();walk.waterloo.set({sky:'Rain'});for(let i=0;i<30;i++)walk.step(1/60)})
+      const drops=()=>t.page.evaluate(()=>walk.rainQA.trace().resources.instances),at=[]
+      await t.open('graphics')
+      for(const value of ['balanced','performance','balanced','full']){await t.click(grade(value));at.push(await drops());await t.shot('quality-rain-'+at.length+'-'+value)}
+      log.drops=at
+      assert(at[0]>200);assert(at[1]<.65*at[0]&&at[1]>.35*at[0])
+      assert(Math.abs(at[2]-at[0])<.1*at[0]&&Math.abs(at[3]-at[0])<.1*at[0])
     })
   },
   // Beyond the numbered checks: other devices, storage lines, late owners and enlarged text.

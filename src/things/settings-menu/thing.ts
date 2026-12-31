@@ -5,7 +5,7 @@ import type {Ui} from '../ui-framework/index.ts'
 import {literal,ref,type TextService} from '../localized-text-system/index.ts'
 import {controlsPage} from './controls.ts'
 import {accepts,type Saved} from './record.ts'
-import {displayOptions,displays,resolutionOption} from './display.ts'
+import {displayOptions,displays,qualityOption,resolutionOption} from './display.ts'
 import {motionOptions} from './gameplay.ts'
 import {screen,type Mount,type Mounted} from './screen.ts'
 import {check} from './qa.ts'
@@ -75,8 +75,8 @@ export function setup(ctx:Context){
       const host=display()
       if(!host)return
       host.setDirect(options.value('settings-menu.travel')==='direct')
-      const row=options.register('settings-menu',[resolutionOption(text,host,options.value)])
-      drawn=()=>{row.remove();host.setScale(1)}
+      const row=options.register('settings-menu',[qualityOption(host,options.value),resolutionOption(text,host,options.value)])
+      drawn=()=>{row.remove();host.setQuality('full');host.setScale(1)}
     }
     picture()
     undo.push(()=>drawn?.(),displays.watch(ctx.city,picture))

@@ -87,6 +87,7 @@ Restore defaults affects only the section on screen. It cancels a live preview, 
 | --- | --- | --- | --- | --- |
 | Display | Full screen | toggle | off | not saved, see below |
 | Display | Control hints | choice: Until I move, Always, Never | Until I move | settings-menu |
+| Graphics | Graphics quality | choice: Full detail, Balanced, Performance | Full detail | settings-menu |
 | Graphics | Render resolution | choice: 100%, 125%, 150% | 100% | settings-menu |
 | Audio | Master and seven buses | eight ranges 0 to 100% step 1, each with Mute | 100%, not muted | audio-mix-and-priorities |
 | Controls | Controls for this device | page | none | nothing to save |
@@ -104,7 +105,9 @@ Restore defaults affects only the section on screen. It cancels a live preview, 
 
 **Render resolution** multiplies the current pixel ratio through the existing `resolution` variable in `resize()`. The base ratio remains min(√(maxPixels / (width × height)), devicePixelRatio, 1.5), or 1.6 for a coarse pointer. The drawn size is floor(width × base × scale) by floor(height × base × scale). At 960 × 540 and device ratio 1 the base is min(2.542, 1, 1.5) = 1. The three choices draw 960 × 540 = 518,400, then 1,200 × 675 = 810,000, then 1,440 × 810 = 1,166,400 pixels. The increases are 1.5625 and 2.25 times. The largest desktop buffer follows from the present limit: 3,350,000 × 2.25 = 7,537,500 pixels. The main scene target holds 8 bytes of colour and 4 of depth with 2 samples, so that target alone grows from 3,350,000 × 24 = 80.4 MB to 7,537,500 × 24 = 180.9 MB. On a coarse pointer offer only 100% and 125%, giving at most 1,400,000 × 1.5625 = 2,187,500 pixels, chosen because phones share graphics memory with the browser. Disable a choice with "Too large for this device" if either drawn side would exceed `renderer.capabilities.maxTextureSize`. If the window later grows past that limit, draw at the largest offered scale that fits and keep the saved choice.
 
-There is deliberately no choice below 100%. The [direction](../direction.md) asks that reduced detail cannot be told from full detail, and a smaller buffer on a sharp screen is visible. Automatic distance and device scaling stays with level-of-detail and performance-budget. The note under the two higher choices reads "Sharper edges. Uses more power and may run slower."
+**Graphics quality** was added on 31 December 2026, after the full scene proved too heavy for a fanless laptop. Full detail is the default and is the reference picture. Balanced and Performance set the best step that the frame budget may use, so they combine with every render resolution. [graphics-quality.ts](../../src/graphics-quality.ts) lists what each one gives up. A note under the row says what changes, and the frozen world window shows it.
+
+There is deliberately no render resolution below 100%. The [direction](../direction.md) asks that reduced detail cannot be told from full detail, and a smaller buffer on a sharp screen is visible. Automatic distance and device scaling stays with level-of-detail and performance-budget. The note under the two higher choices reads "Sharper edges. Uses more power and may run slower."
 
 **Audio** renders `Mix.settings()` as it stands: master, then the seven buses in the mix's own order, with its names, percent text, mute names, preview, commit, toggle and reset. Keep its curve (percent / 100)². At 0, 25, 50 and 100% the amplitudes are 0, 0.0625, 0.25 and 1. The world stays silent while the map is open. The Mute switch belongs to its range row, through the `mute` field under Interfaces, so Restore defaults and Undo cover both parts.
 
@@ -304,7 +307,7 @@ The wide view W is an independent recording camera. From the player camera's eye
 - Mouse and stick sensitivity, inversion, remapping, field of view, head bob, camera shake and hold or toggle choices belong to `control-and-comfort-options`.
 - Interface scale, general text size and HUD opacity belong to `text-size-and-ui-scale`. Colour filters, narration, assists, extra audio processing, flash limits and content filters belong to their named items.
 - The pause screen's tabs, the title screen and the help pages belong to their own items. This item gives them a mount.
-- Resolution below 100%, lower quality presets and automatic quality changes are not offered. Shadow size, antialiasing samples and view distance remain with their present owners.
+- Render resolution below 100% is not offered, and the game never lowers Graphics quality by itself. Shadow size, antialiasing samples and view distance remain with their present owners.
 - Weather and time stay on the Time & weather page with their own record. They change the world and are not a preference.
 - Sharing settings between devices, profiles, import and export are not included.
 - No new model, recorded sound or exported asset is needed. The test tone is generated.

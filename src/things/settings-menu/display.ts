@@ -2,11 +2,12 @@ import type {Option,Value} from '../../map-settings.ts'
 import type {WorldFinishes} from '../material-library/world.ts'
 import {literal,ref,type TextService} from '../localized-text-system/index.ts'
 import {check} from './qa.ts'
+import {qualities,type Quality} from '../../graphics-quality.ts'
 
 // main.ts supplies the picture. Everything here works without one.
 export type Display={
   canvas:HTMLCanvasElement,coarse:boolean
-  setScale(scale:number,adaptive?:boolean):void,scaleLimit():number,render():void
+  setScale(scale:number,adaptive?:boolean):void,setQuality(value:Quality):void,scaleLimit():number,render():void
   // Travel without the flight.
   setDirect(on:boolean):void
 }
@@ -89,6 +90,19 @@ export function hintsDisabled(){
 function hints(value:Value){
   document.body.classList.toggle('hints-always',value==='always')
   document.body.classList.toggle('hints-never',value==='never')
+}
+
+export function qualityOption(host:Display,read:(id:string)=>Value|undefined):Option{
+  const id='settings-menu.quality'
+  return {
+    id,section:'graphics',order:5,type:'choice',default:'full',label:ref('settings-menu.quality.title'),
+    preview:'world',choices:qualities.map(value=>({value,label:ref(`settings-menu.quality.${value}`)})),
+    note:()=>{
+      const value=read(id)
+      return value==='balanced'?ref('settings-menu.quality.fair'):value==='performance'?ref('settings-menu.quality.fast'):undefined
+    },
+    apply:value=>host.setQuality(value as Quality)
+  }
 }
 
 export function resolutionOption(text:TextService,host:Display,read:(id:string)=>Value|undefined):Option{

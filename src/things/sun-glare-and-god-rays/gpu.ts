@@ -3,6 +3,7 @@ import type {Host} from '../exposure-and-tonemapping/binding.ts'
 import type {Glare} from '../exposure-and-tonemapping/index.ts'
 import {clamp,type RGB} from '../sky-and-atmosphere/optics.ts'
 import {layers} from '../fog-and-mist/field.ts'
+import {graphicsDetail} from '../../graphics-quality.ts'
 import type {SurfaceStage} from '../surface-weather-layer/shader.ts'
 import {presentations,replay} from './replay.ts'
 import type {Sample,surfaces} from './surface.ts'
@@ -125,8 +126,9 @@ export function pipeline(host:Host,source:()=>Source,stage:SurfaceStage,bindings
     // Keep the diagnostic and authored surface reads even when dark.
     const blocked=!inspect&&!bindings.size&&!test&&!surface&&!fixture?.fail&&
       uniforms.cloudiness?.value===1&&uniforms.replaceClouds?.value===0
-    const shafts=!blocked&&!blend&&!surface&&(!!test||(!fixture?.plane&&o.a>0&&o.b<120&&uniforms.airM?.value>0))
-    const reflect=!!surface||!blocked&&!blend&&(!test&&!fixture?.plane&&o.a>0)
+    const allowed=graphicsDetail()
+    const shafts=!blocked&&!blend&&!surface&&(!!test||(allowed.shafts&&!fixture?.plane&&o.a>0&&o.b<120&&uniforms.airM?.value>0))
+    const reflect=!!surface||allowed.bounce&&!blocked&&!blend&&(!test&&!fixture?.plane&&o.a>0)
     if(!active&&!inspect&&!shafts&&!reflect&&!blend)return
     if(raw&&(raw.width!==width||raw.height!==height))retire()
     const p=view.projection.elements

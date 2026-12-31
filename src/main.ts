@@ -163,6 +163,7 @@ import {displays,fitting} from './things/settings-menu/display.ts'
 import {onMotion,reduced} from './motion.ts'
 import {Lens} from './lens.ts'
 import {drawTimer,FrameBudget,renderSettings} from './frame-budget.ts'
+import {graphicsDetail,isQuality,quality,setQuality} from './graphics-quality.ts'
 import {hosts as exposureHosts} from './things/exposure-and-tonemapping/binding.ts'
 import {LiftPanel} from './lift.ts'
 import {Controls} from './input.ts'
@@ -755,6 +756,15 @@ async function start(){
       light.normalBias=3.7*extent/shadow
     }
   }
+  function settle(){
+    // All percentage choices request a fixed scene, including 100%.
+    const {level,light,every}=graphicsDetail()
+    budget.floor=level;budget.every=every
+    crowd.mobile=rooms.mobile=mobile||light
+    motors.invalidateReflection()
+    budget.level=adaptive?new FrameBudget(innerWidth,innerHeight,devicePixelRatio,mobile,level).level:level
+    resize()
+  }
   function resize() {
     if(!innerWidth||!innerHeight){lens.size.set(0,0);return}
     budget.reset()
@@ -836,9 +846,15 @@ async function start(){
       if(scale===resolution&&adjust===adaptive)return
       resolution=scale
       adaptive=adjust
-      // All percentage choices request a fixed scene, including 100%.
-      budget.level=adaptive?new FrameBudget(innerWidth,innerHeight,devicePixelRatio,mobile).level:0
-      resize()
+      settle()
+    },
+    setQuality(value){
+      if(value===quality())return
+      setQuality(value)
+      settle()
+      // The paused view in Settings shows the new share of rain or snow at once.
+      // Play brings its own at the next step.
+      if(paused&&atmosphere.drops.visible){advanceWind(gfx,p.elapsed);atmosphere.view(renderer,camera)}
     },
     setDirect(on){direct=on}})
   links.set(city,{weather:waterloo,homes,transit,qa,scenario:scenario!==null,duty:run?()=>run.s.seconds:undefined,
@@ -1221,7 +1237,7 @@ async function start(){
         gfx.sky.position.copy(camera.position)
       }
     }
-    presentations.get(city)?.()
+    if(snap||!(budget.frame%graphicsDetail().every))presentations.get(city)?.()
     city.passage?.pose(avatar)
     city.melee?.step()
     finishResidents(avatar,p.elapsed)
@@ -1294,7 +1310,7 @@ async function start(){
     motors.reflect(renderer,scene,gfx.air,draw=>{
       prepareReflection(city,scene,lens)
       masks.capture(eye,draw,!(travelling&&deferredStreet))
-    },reflections,gfx.finishes)
+    },graphicsDetail().light?undefined:reflections,gfx.finishes)
     deferredStreet=false
   }
   function prepareUniforms(){
@@ -1714,6 +1730,7 @@ async function start(){
     ...(recording?{advance:()=>{if(!paused&&!travelling&&!lift.visible)update(1/60)}}:{}),
     get mixQA(){return mixQA.get(sound)},
     get settingsQA(){return settingsQA(city)},
+    set graphics(value:string){if(isQuality(value))displays.get(city)?.setQuality(value)},
     audioQA:audioQA(sound,p,()=>rooms.active,()=>chase.yaw,go,update,render,v=>audioFixture=v,async()=>{sound.enable(false);host.stop();await host.start()}),
     get cityServices(){return cityServicesQA.get(city)},
     get groupQA(){return groupQA.get(crowd)},
@@ -1739,7 +1756,7 @@ async function start(){
       const shadow=sun.shadow,auto=shadow.autoUpdate
       const endTiming=adaptive?timer?.begin(now,budget.level>=2||budget.level===1&&!moving):undefined
       if(!budget.refreshShadow(now,!!shadow.map))shadow.autoUpdate=false
-      try{render(adaptive)}finally{shadow.autoUpdate=auto;endTiming?.()}
+      try{render(adaptive||budget.floor>0)}finally{shadow.autoUpdate=auto;endTiming?.()}
     }else budget.reset()
     requestAnimationFrame(frame)
   }

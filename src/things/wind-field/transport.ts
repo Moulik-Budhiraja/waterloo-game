@@ -3,6 +3,7 @@ import type {Graphics} from '../../graphics.ts'
 import type {Outdoor} from './field.ts'
 import {reader} from './motion.ts'
 import {attribute} from './water.ts'
+import {graphicsDetail} from '../../graphics-quality.ts'
 
 type Frame=Outdoor
 type Emitter=T.Mesh<T.InstancedBufferGeometry,T.ShaderMaterial>
@@ -19,7 +20,9 @@ export type Observer={
 export type RainSink={
   seeds:Float32Array
   packed?:T.InstancedBufferGeometry
-  create:(secondary:boolean)=>Observer
+  // Slots worth simulating at a reduced quality. The rest are never drawn.
+  slots?:()=>number|undefined
+  create:(secondary:boolean,slots?:number)=>Observer
   restore:()=>void
 }
 export const rainSinks=new WeakMap<Graphics,RainSink>()
@@ -200,7 +203,7 @@ export function transport(gfx:Graphics,drops:Emitter,plume:Emitter){
     let last:Step|undefined,primary:ReturnType<typeof falling>|undefined,steam:ReturnType<typeof vapour>|undefined
     let secondary:typeof primary,shown:typeof primary,cursor=0
     const eye=new T.Vector3(),other=new T.Vector3()
-    let sink:RainSink|undefined
+    let sink:RainSink|undefined,slots:number|undefined,thin=1
     function resetRain(){
       sink?.restore()
       history.length=cursor=0
@@ -221,7 +224,9 @@ export function transport(gfx:Graphics,drops:Emitter,plume:Emitter){
       // Entering snow unbinds the rain sink and clears both trajectories
       // and their history before advancing. A liquid-only view, including
       // each new camera position in flight, never samples the snow waves.
-      return sink?particles(sink.seeds,sink.create(other),false):falling(seeds)
+      if(sink)return slots===undefined?particles(sink.seeds,sink.create(other),false):
+        particles(sink.seeds.subarray(0,4*slots),sink.create(other,slots),false)
+      return falling(thin<1?seeds.subarray(0,4*Math.ceil(seeds.length/4*thin)):seeds)
     }
     function step(next:Step){
       if(drops.visible){
@@ -246,14 +251,19 @@ export function transport(gfx:Graphics,drops:Emitter,plume:Emitter){
         const current=snow||!drops.visible?undefined:rainSinks.get(gfx)
         const changed=current!==sink
         if(changed){resetRain();sink=current}
+        // A new share of the shower starts new trajectories. Slots come in
+        // blocks, so an ordinary change in the rate of rain keeps them.
+        const share=sink?.slots?.(),flakes=graphicsDetail().snow
+        const resized=share!==slots||flakes!==thin
+        if(resized){resetRain();slots=share;thin=flakes}
         const {x,y,z}=eye.copy(camera?.position??eye)
         phase.value=time
         if(last&&(time<last.time||Math.abs(frame.instant-last.frame.instant)>1000*(time-last.time)+2))reset()
         const before=last,dt=before?time-before.time:0
         const moved=before&&sink&&Math.hypot(before.x-x,before.y-y,before.z-z)>12
         if(moved)resetRain()
-        if(!changed&&!moved&&before&&!dt&&before.frame===frame&&before.x===x&&before.y===y&&before.z===z&&before.strength===strength&&before.snow===snow)return
-        const count=Math.max(1,Math.ceil(dt*60-1e-8))
+        if(!changed&&!resized&&!moved&&before&&!dt&&before.frame===frame&&before.x===x&&before.y===y&&before.z===z&&before.strength===strength&&before.snow===snow)return
+        const count=Math.max(1,Math.ceil(dt*graphicsDetail().drift-1e-8))
         if(before&&!moved)for(let i=1;i<count;i++){
           const t=i/count
           step({time:before.time+dt*t,frame:frame.at(Math.round(before.frame.instant+(frame.instant-before.frame.instant)*t)),

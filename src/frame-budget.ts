@@ -7,8 +7,12 @@ const levels=[
   {pixels:1000000,scale:.94,shadow:2048},
   {pixels:830000,scale:.88,shadow:1792},
   {pixels:660000,scale:.81,shadow:1536},
-  {pixels:520000,scale:.75,shadow:1536}
+  {pixels:520000,scale:.75,shadow:1536},
+  // Only the Performance setting starts here. Adaptive resolution on its
+  // own never gives up this much.
+  {pixels:400000,scale:.66,shadow:1024}
 ]
+const lowest=5
 export function renderSettings(level:number,width:number,height:number,dpr:number,mobile:boolean){
   const area=Math.max(1,width*height),{pixels,scale,shadow}=levels[level]
   const full=Math.min(dpr,mobile?1.6:1.5,Math.sqrt((mobile?1400000:3350000)/area))
@@ -64,12 +68,17 @@ export class FrameBudget {
   private stalled=false
   private skip=2
   private shadowAt=-Infinity
-  constructor(width=0,height=0,dpr=1,mobile=false){
+  // The player's graphics quality is the best level that recovery can reach.
+  floor:number
+  // Frames that share one sun shadow map at a reduced quality.
+  every=1
+  constructor(width=0,height=0,dpr=1,mobile=false,floor=0){
     // On large displays, reallocating a full multisampled scene just as
     // the loading screen fades can stall the first visible frames. Start
     // with the smaller buffer and let the normal recovery test raise it.
     const {output}=renderSettings(0,width,height,dpr,mobile)
-    this.level=width*height*output*output>levels[1].pixels?1:0
+    this.floor=floor
+    this.level=Math.max(floor,width*height*output*output>levels[1].pixels?1:0)
   }
   reset(){
     this.count=this.time=this.stable=this.still=this.straight=0
@@ -83,6 +92,8 @@ export class FrameBudget {
   // The contact pass continues to use the current frame's depth every time.
   refreshShadow(now:number,hasMap:boolean){
     if(this.level>=2&&hasMap&&now>this.shadowAt&&now-this.shadowAt<25)return false
+    // The lamps update on the other frame. A stall never holds an old shadow.
+    if(hasMap&&this.frame%this.every!==this.every-1&&now>this.shadowAt&&now-this.shadowAt<100)return false
     this.shadowAt=now
     return true
   }
@@ -112,13 +123,13 @@ export class FrameBudget {
       // detail further, as it already halves the sun shadow refresh rate
       // and caps the scene at one megapixel.
       const step=slow&&old!==1&&!this.probing?2:1
-      this.level=Math.min(levels.length-1,old+step)
+      this.level=Math.max(this.floor,Math.min(lowest,old+step))
       this.stable=0
       // Back off only the costly transition. A failed MSAA probe shouldn't
       // slow the return to a sharper scene after leaving a crowded area.
       if(this.probing)this.recovery[this.level]=Math.min(60000,this.recovery[this.level]*2)
       this.probing=false
-    }else if(mean<17.05&&(old>0||this.probing)){
+    }else if(mean<17.05&&(old>this.floor||this.probing)){
       const retry=this.recovery[old]
       // The smaller steps add at most 27% more pixels. Count a smooth
       // window twice when the draw used less than two thirds of a frame.
@@ -135,7 +146,7 @@ export class FrameBudget {
       // A spin can point at open sky for one timing sample and a dense
       // facade for the next. Let the view settle before the larger upgrades.
       const settled=old>3||this.straight>=500
-      if(old>0&&ready&&settled&&this.stable>=(mean<14&&retry===6000?2000:retry)){
+      if(old>this.floor&&ready&&settled&&this.stable>=(mean<14&&retry===6000?2000:retry)){
         this.level--;this.probing=true;this.stable=0
       }
     }else if(old>=3&&!this.probing&&this.pressure===1){
