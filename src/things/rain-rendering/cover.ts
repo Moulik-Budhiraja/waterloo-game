@@ -193,17 +193,35 @@ function heightAt(cell:Cell,x:number,z:number,threshold=-Infinity){
     }
     const f=rows[i]
     if(f.high<=y)continue
-    const {a,b,c}=triangle(f)
-    const bx=b.x-a.x,bz=b.z-a.z,cx=c.x-a.x,cz=c.z-a.z
+    // Packed faces can fail either XZ test without reading their heights.
+    // A published face still uses the caller's live coordinates.
+    let ax,az,bx,bz,cx,cz
+    if(packed(f)){
+      const {a,b,c}=f,v=f.owner.values
+      ax=v[a];az=v[a+2]
+      bx=v[b]-ax;bz=v[b+2]-az
+      cx=v[c]-ax;cz=v[c+2]-az
+    }else{
+      const {a,b,c}=f
+      ax=a.x;az=a.z
+      bx=b.x-ax;bz=b.z-az
+      cx=c.x-ax;cz=c.z-az
+    }
     const normal=bz*cx-bx*cz
     if(normal===0)continue
-    const dx=x-a.x,dz=z-a.z,sign=normal<0?1:-1
+    const dx=x-ax,dz=z-az,sign=normal<0?1:-1
     const u=sign*(dx*cz-dz*cx)
     if(u<0)continue
     const v=sign*(bx*dz-bz*dx)
     if(v<0||u+v>Math.abs(normal))continue
-    const by=b.y-a.y,cy=c.y-a.y
-    const distance=-sign*(dx*(by*cz-bz*cy)+(origin-a.y)*normal+dz*(bx*cy-by*cx))
+    let ay,by,cy
+    if(packed(f)){
+      const values=f.owner.values
+      ay=values[f.a+1];by=values[f.b+1]-ay;cy=values[f.c+1]-ay
+    }else{
+      ay=f.a.y;by=f.b.y-ay;cy=f.c.y-ay
+    }
+    const distance=-sign*(dx*(by*cz-bz*cy)+(origin-ay)*normal+dz*(bx*cy-by*cx))
     if(distance>=0)y=Math.max(y,origin-distance/Math.abs(normal))
   }
   return y
@@ -572,10 +590,22 @@ export class Cover {
           if(f.high<low||f.low>high)continue
           // Both rays share an origin and XZ direction. Keep Three's dot
           // product order, including the rounded world hit before projection.
-          const {a,b,c}=triangle(f)
-          const bx=b.x-a.x,by=b.y-a.y,bz=b.z-a.z,cx=c.x-a.x,cy=c.y-a.y,cz=c.z-a.z
+          // Read the three page offsets directly for both tips. Only a
+          // returned face needs its own editable vectors.
+          let ax,ay,az,bx,by,bz,cx,cy,cz
+          if(packed(f)){
+            const {a,b,c}=f,v=f.owner.values
+            ax=v[a];ay=v[a+1];az=v[a+2]
+            bx=v[b]-ax;by=v[b+1]-ay;bz=v[b+2]-az
+            cx=v[c]-ax;cy=v[c+1]-ay;cz=v[c+2]-az
+          }else{
+            const {a,b,c}=f
+            ax=a.x;ay=a.y;az=a.z
+            bx=b.x-ax;by=b.y-ay;bz=b.z-az
+            cx=c.x-ax;cy=c.y-ay;cz=c.z-az
+          }
           const nx=by*cz-bz*cy,ny=bz*cx-bx*cz,nz=bx*cy-by*cx
-          const X=ox-a.x,Y=oy-a.y,Z=oz-a.z
+          const X=ox-ax,Y=oy-ay,Z=oz-az
           const d0=dx*nx+dy*ny+dz*nz,d1=extra?dx*nx+other*ny+dz*nz:d0
           const plane=X*nx+Y*ny+Z*nz
           // Skip the edge tests only when both tips miss the plane.

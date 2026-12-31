@@ -702,3 +702,36 @@ test('dense rain surveys preserve exact transformed coordinates until the next r
   assert.equal(grid.first(p,q),null)
   assert.equal(hit.face.a.y,top)
 })
+
+test('packed and inspected faces give identical roof heights and paired splash hits on a slope',()=>{
+  const points=[],g=new BufferGeometry()
+  for(let i=0;i<72;i++){
+    const y=i/32
+    points.push(0,y,0, 1,y+.125,0, 0,y-.25,1, 1,y+.125,0, 1,y-.125,1, 0,y-.25,1)
+  }
+  g.setAttribute('position',new Float32BufferAttribute(points,3))
+  const roof=new Mesh(g)
+  roof.position.y=2**-32
+  const roots=new Set([roof]),packed=new Cover(0,0).load(roots,null,[]),inspected=new Cover(0,0).load(roots,null,[])
+  const faces=inspected.cells.get(0).faces
+  assert.equal(faces.length,144)
+  function sample(grid,x,z,y){
+    const top=grid.top(x,z),above=point(x,top+y,z),tip=point(x+.03,top+.01,z-.01)
+    const more={amount:.125}
+    const blocked=grid.blocked(above,tip,0,0,undefined,more)
+    const hit=grid.landing(above,point(tip.x,tip.y-more.amount,tip.z),more)
+    return {top,blocked,hit}
+  }
+  for(const side of [-1,0,1]){
+    for(let i=1;i<=30;i++){
+      const x=i/32,z=1-x+side*2**-36
+      assert.deepEqual(sample(packed,x,z,.4),sample(inspected,x,z,.4))
+    }
+  }
+  // A hit publishes only its own triangle. Subsequent tests can encounter
+  // inspected and packed faces in a single column, in either order.
+  for(const start of [2.25,1.25,.1]){
+    const a=point(.15,start,.35),b=point(.45,start-.35,.57)
+    assert.deepEqual(packed.first(a,b),inspected.first(a,b))
+  }
+})
