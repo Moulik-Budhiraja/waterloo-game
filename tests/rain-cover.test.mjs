@@ -735,3 +735,48 @@ test('packed and inspected faces give identical roof heights and paired splash h
     assert.deepEqual(packed.first(a,b),inspected.first(a,b))
   }
 })
+
+test('indexed rain pages keep signed zeros, slot collisions and independent hit vertices',()=>{
+  const data=new Float32Array(3*259)
+  data.set([-0,2,-0, 1,2,-0, 0,2,1])
+  data.set([-.25,3,-.25, .75,3,-.25, -.25,3,.75],3*256)
+  const g=new BufferGeometry()
+  g.setAttribute('position',new Float32BufferAttribute(data,3))
+  // Offsets differing by 256 vertices occupy the same scratch slots.
+  g.setIndex(Array(150).fill([0,1,2,256,257,258]).flat())
+  const roof=new Mesh(g)
+  const survey=()=>new Cover(0,0).load(new Set([roof]),null,[])
+  const direct=survey()
+  const read=g.index.getX.bind(g.index)
+  g.index.getX=i=>read(i)
+  const expected=survey()
+  const a=direct.cells.get(0).faces,b=expected.cells.get(0).faces
+  assert.equal(a.length,300)
+  assert.deepEqual(a,b)
+  assert.equal(a[0].a.x,0)
+  assert.equal(a[1].a.y,3)
+  assert.notEqual(a[0].a,a[2].a)
+  const down=grid=>grid.first(point(.1,4,.1),point(.1,0,.1))
+  assert.deepEqual(down(direct),down(expected))
+  assert.equal(down(direct).t,.25)
+})
+
+test('a custom surface reader can change later positions in an indexed rain batch',()=>{
+  const g=new BufferGeometry(),pos=new Float32BufferAttribute([0,1,0, 1,1,0, 0,1,1],3)
+  const surface=new Float32BufferAttribute([1,1,1],1)
+  g.setAttribute('position',pos)
+  g.setAttribute('surface',surface)
+  g.setIndex(Array(260).fill([0,1,2]).flat())
+  let reads=0
+  surface.getX=()=>{
+    if(++reads===1)pos.getY=()=>2
+    return 1
+  }
+  const map=new Cover(0,0)
+  map.mesh(new Mesh(g))
+  const faces=map.cells.get(0).faces
+  assert.equal(reads,260)
+  assert.equal(faces[0].b.y,1)
+  assert.equal(faces[1].b.y,2)
+  assert.equal(map.top(.1,.1),2)
+})

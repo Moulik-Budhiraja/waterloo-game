@@ -367,12 +367,21 @@ export class Cover {
     const a=new Vector3(),b=new Vector3(),c=new Vector3(),matrix=new Matrix4(),box=new Box3()
     const end=Math.min(g.index?.count??pos.count,g.drawRange.start+g.drawRange.count)
     let used=0
-    function keep(p:Vector3,page:Page){
-      const {values}=page,k=(p.x*541+p.y*151+p.z*97)&255,q=slots[k]
+    function keep(p:Vector3,page:Page,offset?:number){
+      // An indexed face already has a cheap slot hint. Recheck all
+      // coordinates in case the slot belongs to a different vertex.
+      const {values}=page,k=(offset??(p.x*541+p.y*151+p.z*97))&255,q=slots[k]
       if(q<used&&Object.is(values[q],p.x)&&Object.is(values[q+1],p.y)&&Object.is(values[q+2],p.z))return q
-      p.toArray(values,used)
+      values[used]=p.x;values[used+1]=p.y;values[used+2]=p.z
       slots[k]=used;used+=3
       return used-3
+    }
+    function read(p:Vector3,v:ArrayLike<number>,k:number){
+      const x=v[k],y=v[k+1],z=v[k+2]
+      p.x=x;p.y=y;p.z=z
+      // Even an identity transform can affect a signed zero or a
+      // non-finite coordinate. Keep all the matrix operations then.
+      if(!x||!y||!z||!Number.isFinite(x+y+z))p.applyMatrix4(matrix)
     }
     const vertex=(v:Vector3,i:number)=>v.fromBufferAttribute(pos,g.index?g.index.getX(i):i).applyMatrix4(matrix)
     const l=this.x-this.radius,r=this.x+this.radius,n=this.z-this.radius,s=this.z+this.radius
@@ -392,7 +401,11 @@ export class Cover {
         ix.itemSize===1&&!ix.normalized&&ix.getX===getX&&ArrayBuffer.isView(backing(ix))&&
         pos instanceof BufferAttribute&&pos.itemSize===3&&!pos.normalized&&backing(pos) instanceof Float32Array&&
         pos.getX===getX&&pos.getY===getY&&pos.getZ===getZ
-      let source:Page|undefined
+      // A custom material reader can change a later vertex or the
+      // geometry's index during this pass. Keep its component reads.
+      const plain=direct&&(!surface||surface instanceof BufferAttribute&&
+        surface.getX===getX&&ArrayBuffer.isView(backing(surface)))
+      let source:Page|undefined,ia:number|undefined,ib:number|undefined,ic:number|undefined
       for(let i=g.drawRange.start;i+2<end;i+=3){
         if(direct){
           const order=ix.array,v=pos.array
@@ -400,11 +413,15 @@ export class Cover {
             const v0=3*order[i],v1=3*order[i+1],v2=3*order[i+2]
             if(v[v0]<l&&v[v1]<l&&v[v2]<l||v[v0]>r&&v[v1]>r&&v[v2]>r)continue
             if(v[v0+2]<n&&v[v1+2]<n&&v[v2+2]<n||v[v0+2]>s&&v[v1+2]>s&&v[v2+2]>s)continue
+            if(plain){
+              ia=v0;ib=v1;ic=v2
+              read(a,v,v0);read(b,v,v1);read(c,v,v2)
+            }
             break
           }
           if(i+2>=end)break
         }
-        vertex(a,i);vertex(b,i+1);vertex(c,i+2)
+        if(!plain){vertex(a,i);vertex(b,i+1);vertex(c,i+2)}
         const x=Math.min(a.x,b.x,c.x),X=Math.max(a.x,b.x,c.x)
         if(X<l||x>r)continue
         const z=Math.min(a.z,b.z,c.z),Z=Math.max(a.z,b.z,c.z)
@@ -417,8 +434,8 @@ export class Cover {
           source={id:m.id,prefix,values:new Float64Array(3*Math.min(Math.ceil(end-i),source?256:24))}
           used=0
         }
-        const face={code,silver,a:keep(a,source),b:keep(b,source),c:keep(c,source),low:Math.min(a.y,b.y,c.y),high,
-          owner:source,id:i/3}
+        const face={code,silver,a:keep(a,source,ia),b:keep(b,source,ib),c:keep(c,source,ic),
+          low:Math.min(a.y,b.y,c.y),high,owner:source,id:i/3}
         if(silver||code===6){
           if(row)(row.water??=[]).push(publish(face))
           else this.edges(publish(face))
