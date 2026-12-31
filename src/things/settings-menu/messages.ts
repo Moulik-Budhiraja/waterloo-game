@@ -147,7 +147,7 @@ export const settingsMessages=[
   setting('cars.busy',{},'Busy','Beaucoup'),
   setting('cars.note',{},'Cars already on the road finish their trip. Buses keep running.','Les voitures déjà en route finissent leur trajet. Les autobus circulent toujours.'),
   setting('away.title',{},'Pause when I switch windows','Pause quand je change de fenêtre'),
-  setting('away.note',{},'Opens the map when another window takes the keyboard','Ouvre la carte quand une autre fenêtre prend le clavier'),
+  setting('away.note',{},'The world stands still until you come back','Le monde s’arrête jusqu’à votre retour'),
   setting('background.title',{},'Play sound in the background','Son en arrière-plan'),
   setting('background.note',{},'Keeps sound on while another window is in front. A hidden tab stays silent.',
     'Garde le son quand une autre fenêtre est devant. Un onglet masqué reste muet.'),

@@ -1158,9 +1158,22 @@ const cases={
       assert.deepEqual({...now,people:0},{map:'hidden',hud:'0.5',distance:7.2,field:75,invert:true,people:0,cars:0});assert(now.people<=12)
       const shift=async()=>{await t.press('Shift');return t.page.evaluate(()=>walk.controls.sprint)}
       assert.deepEqual([await shift(),await shift()],[true,false])
-      await t.page.waitForFunction(()=>parseInt(document.querySelector('#settings-rate').textContent)<=31)
+      // The limit holds over real frames, counted by the steps they run.
+      log.steps=await t.page.evaluate(async()=>{
+        walk.freeze(false)
+        let last=walk.p.elapsed,steps=0
+        const from=performance.now(),count=()=>{if(walk.p.elapsed!==last){last=walk.p.elapsed;steps++}if(performance.now()-from<3000)requestAnimationFrame(count)}
+        requestAnimationFrame(count);await new Promise(r=>setTimeout(r,3100))
+        return steps/3
+      })
+      assert(log.steps>3&&log.steps<=31,'Drawn '+log.steps)
       await t.shot('more-play')
-      await t.page.evaluate(()=>dispatchEvent(new Event('blur')));await t.frame();assert((await t.read()).map,'Another window opens the map')
+      // Another window stops the world, with the phone open too, and it goes on from there.
+      const gone=()=>t.page.evaluate(async()=>{const from=walk.p.elapsed;await new Promise(r=>setTimeout(r,600));return walk.p.elapsed-from})
+      await t.press('p');assert((await t.read()).phone);assert(await gone()>0)
+      await t.page.evaluate(()=>{document.hasFocus=()=>false});await t.frame()
+      assert.equal(await gone(),0);assert((await t.read()).phone)
+      await t.page.evaluate(()=>{delete document.hasFocus});assert(await gone()>0)
     })
   },
   // Beyond the numbered checks: other devices, storage lines, late owners and enlarged text.

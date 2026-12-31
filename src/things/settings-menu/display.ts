@@ -14,7 +14,7 @@ export type Display={
   setDetail(key:DetailKey,value:string):void,resetDetails():void
   // Frames a second at most, or 0 for as many as the screen shows.
   setLimit(rate:number):void,rate():number
-  // A share of the usual cars, and whether another window opens the map.
+  // A share of the usual cars, and whether the world waits behind another window.
   setTraffic(share:number):void,setAway(on:boolean):void
 }
 // The title screen can come before the picture, so its arrival is news.

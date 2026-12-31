@@ -739,7 +739,7 @@ async function start(){
     lift.sync(w?.label,adjacent,w&&[w.key,w.owner,w.generation,w.revision,w.activity].join(':'),'E',w?.text)
   }
   let resolution=1,direct=false
-  // Whether losing the keyboard opens the map.
+  // Whether the world stands still while another window has the keyboard.
   const pace=new Pace()
   let away=false
   // The usual time between frames, in milliseconds.
@@ -861,7 +861,6 @@ async function start(){
     woods.update(p.x,p.z,camera)
     if(atmosphere.drops.visible){advanceWind(gfx,p.elapsed);atmosphere.view(renderer,camera)}
   }
-  addEventListener('blur',()=>{if(away&&!paused&&document.body.classList.contains('ready'))toggle()})
   displays.set(city,{canvas:renderer.domElement,coarse:mobile,scaleLimit,render,
     setScale(scale,adjust=false){
       if(scale===resolution&&adjust===adaptive)return
@@ -1777,7 +1776,7 @@ async function start(){
     if(!pace.ready(now)){requestAnimationFrame(frame);return}
     const delta=now-last;last=now
     if(!document.hidden)waterloo.tick()
-    if(!paused&&!travelling&&!lift.visible&&!freeze&&!document.hidden){
+    if(!paused&&!travelling&&!lift.visible&&!freeze&&!document.hidden&&(!away||document.hasFocus())){
       if(delta>1&&delta<300)avg+=.05*(delta-avg)
       const turn=1-Math.abs(camera.quaternion.dot(previousLook))
       const moving=camera.position.distanceToSquared(previousEye)>.0001||turn>1e-6
