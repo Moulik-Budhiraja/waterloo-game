@@ -44,7 +44,7 @@ test('reject incomplete, duplicate, stale or inconsistent isolate measurements',
  }
 })
 
-test('wait for attachment on immediate cancellation and reject CDP errors or early exit',async()=>{
+test('wait for attachment on immediate cancellation and reject CDP errors, early exit or an unknown worker',async()=>{
  const cdp=new EventEmitter(),errors=[]
  let read,fail=false
  const page={exposeBinding:(_,fn)=>{read=params=>fn({frame:page},params)},mainFrame:()=>page,addInitScript(){}}
@@ -58,7 +58,7 @@ test('wait for attachment on immediate cancellation and reject CDP errors or ear
    const reply=fail?{id:request.id,error:{message:'Sample failed'}}:{id:request.id,result}
    cdp.emit('Target.receivedMessageFromTarget',{sessionId,message:JSON.stringify(reply)})
  }
- const meter=await measureWorkers(page,cdp,'worker.js',e=>errors.push(String(e)))
+ const meter=await measureWorkers(page,cdp,['worker.js','leaves.js'],e=>errors.push(String(e)))
  const attach=key=>cdp.emit('Target.attachedToTarget',{sessionId:String(key),targetInfo:{url:'worker.js',title:'budget-'+key}})
  const pending=read({tick:0,keys:[1],started:1,retiring:1})
  attach(1)
@@ -72,6 +72,10 @@ test('wait for attachment on immediate cancellation and reject CDP errors or ear
  cdp.emit('Target.detachedFromTarget',{sessionId:'2'})
  assert.match(errors.at(-1),/before heap sample/)
  assert.equal(meter.samples.length,0)
+ cdp.emit('Target.attachedToTarget',{sessionId:'4',targetInfo:{url:'leaves.js',title:'budget-4'}})
+ assert.equal(errors.length,2)
+ cdp.emit('Target.attachedToTarget',{sessionId:'5',targetInfo:{url:'other.js',title:'budget-5'}})
+ assert.match(errors.at(-1),/Unexpected worker/)
  const closing=read({tick:2,keys:[3],started:3})
  meter.close()
  await assert.rejects(closing,/session closed/)

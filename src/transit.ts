@@ -119,6 +119,8 @@ export class Lrv {
     this.state=positionAt(this.schedule,this.time)
     this.poses=this.positions(this.state.d)
   }
+  // The last stop in the walkable area. The train waits here for its rider.
+  get final(){return this.state.at===(this.dir>0?1:0)}
   arrival(index:number){
     if(this.run)return this.run.eta(index)
     if(this.state.at===index)return 0
@@ -216,7 +218,7 @@ export class Lrv {
     }
   }
   step(dt:number,p:Walker,chase:Chase,barriers:Bounds,signalLimit=Infinity){
-    const old=this.state,was=this.poses
+    const old=this.state,was=this.poses,final=this.final
     const p0=nearby(was,p.x,p.z)
     const inHeight=Math.abs(p.y-was[2].y-deck)<1.464
     const onBoard=this.boarded=(!this.run||this.run.active)&&!!p0&&inHeight&&Math.abs(p0.v)<1.266&&Math.abs(cars[p0.i].offset+p0.u)<passengerEnd+.012
@@ -224,7 +226,6 @@ export class Lrv {
     // the walkable area can take as much time as they want to step off.
     const inOpening=p0&&inHeight&&p0.v*this.dir<-.916&&Math.abs(p0.v)<1.62&&
       cars[p0.i].gap>0&&Math.abs(p0.u-cars[p0.i].door)<cars[p0.i].gap*.5+.22
-    const final=old.at===(this.dir>0?1:0)
     const hold=old.at>=0&&(inOpening||final&&onBoard)
     if(this.run){
       this.run.step(dt,!!hold,p,onBoard,signalLimit)
@@ -336,7 +337,9 @@ export class Transit {
   }
   titleText(){
     const t=this.trains.find(v=>v.boarded)
-    if(!t)return
+    if(t?.final)return ref('map.location.last')
+    const trip=this.shift?.tripText(t?.run)
+    if(trip||!t)return trip
     const s=t.state
     const stop=platforms[s.at>=0?s.at:s.next]
     if(stop)return ref(s.at>=0?'map.location.station':'map.location.train',{name:literal(stop.name)})

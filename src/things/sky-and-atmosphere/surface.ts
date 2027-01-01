@@ -259,9 +259,10 @@ export function surfaces(renderer:T.WebGLRenderer,scene:T.Scene,sky:T.Mesh,rooms
   }
   renderer.renderBufferDirect=draw
   // Compile the overview with the same temporary outdoor hooks as its
-  // first draw. The sheet owns its three Lambert materials.
-  function linkFlight(sheet:T.Scene,camera:T.PerspectiveCamera){
-    if(!active||inspection.classify||uniforms.columnEdges.value||!renderer.extensions.has('KHR_parallel_shader_compile'))return
+  // first draw. The sheet owns its three Lambert materials. Meshes that will
+  // join another scene take its lights.
+  function linkFlight(sheet:T.Scene,camera:T.PerspectiveCamera,target?:T.Scene){
+    if(!active||inspection.classify||uniforms.columnEdges.value||!renderer.extensions.has('KHR_parallel_shader_compile'))return false
     const restore=new Map<T.Material,ReturnType<typeof hooks>>()
     const fog=sheet.fog
     try{
@@ -275,11 +276,12 @@ export function surfaces(renderer:T.WebGLRenderer,scene:T.Scene,sky:T.Mesh,rooms
         m.customProgramCacheKey=v.cache
         m.onBeforeCompile=v.bound
       }
-      renderer.compile(sheet,camera)
+      renderer.compile(sheet,camera,target)
     }finally{
       sheet.fog=fog
       for(const [m,v] of restore){m.customProgramCacheKey=v.key;m.onBeforeCompile=v.compile}
     }
+    return true
   }
   return {worlds,uniforms,inspection,linkFlight,
     bind(model?:Model,p?:Point,medium?:Bank){
