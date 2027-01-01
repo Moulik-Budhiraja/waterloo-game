@@ -31,8 +31,9 @@ export function legacy(c,a,h,s){
     for(let i=0;i<line.p.length-1;i++)segments.push({lane,i,p:line.p.slice(i,i+2)})
   }
   const physics=new Physics(plan)
-  const markings=[],spans=[]
-  const site=new CampusProps(physics,{poster:{sign(){}}},new Group(),(p,y,offset,umbrella)=>placements.push({p,y,offset,umbrella}),false,m=>markings.push(m),s=>spans.push(s))
+  const markings=[],spans=[],fixtures=[]
+  const site=new CampusProps(physics,{poster:{sign(){}}},new Group(),(p,y,offset,umbrella)=>placements.push({p,y,offset,umbrella}),false,m=>markings.push(m),s=>spans.push(s),
+    {ground:Object.assign(Object.create(g),{raw:Ground.prototype.raw}),place:row=>fixtures.push(row)})
   const crowd=new Crowd(physics,[])
   const seats=[...new Set([...crowd.seats.cells.values()].flat())].sort((a,b)=>a.id-b.id)
   const routes=crowd.walks.paths.map(path=>({path,dog:crowd.dogs.routes.get(path)}))
@@ -80,5 +81,5 @@ export function legacy(c,a,h,s){
   })
   buf.writeUInt32LE(pos)
   for(const k of [...cover].sort((a,b)=>a-b)){buf.writeUInt32LE(k,pos);buf[pos+4]=s[k];pos+=5}
-  return {buf:buf.subarray(0,pos),placements,treeOffsets,seats,routes,segments,markings,spans,cars:site.cars.map(({matrix,parking,...car})=>({...car,matrix:matrix.toArray(),key:parking?.key}))}
+  return {buf:buf.subarray(0,pos),placements,treeOffsets,seats,routes,segments,markings,spans,fixtures,cars:site.cars.map(({matrix,parking,...car})=>({...car,matrix:matrix.toArray(),key:parking?.key}))}
 }

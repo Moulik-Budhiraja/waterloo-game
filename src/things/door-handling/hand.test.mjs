@@ -14,7 +14,7 @@ import {contacts} from '../exterior-door-family/contact.ts'
 import {storefrontCuts} from '../exterior-door-family/storefront.ts'
 import {Mechanism} from '../exterior-door-family/mechanism.ts'
 import {Bodies} from '../exterior-door-family/bodies.ts'
-import {fit} from '../exterior-door-family/fit.ts'
+import {fit,point} from '../exterior-door-family/fit.ts'
 import {clear} from '../interaction-arbitration/geometry.ts'
 
 async function student(){
@@ -86,7 +86,7 @@ async function shop(width,extra=()=>{},x=width<1.5?width/2-.35:0,height=2.3,hand
   f.ctx.get=id=>id==='inventory-and-ownership'?{held:()=>[]}:get(id)
   if(handoff)f.layout.b.shop='Test shop'
   f.enter()
-  const pose=()=>{actor.pose(p,()=>0);actor.group.updateWorldMatrix(true,true)}
+  const pose=()=>{actor.pose(p,()=>p.y);actor.group.updateWorldMatrix(true,true)}
   pose()
   const leaves=f.world.audit('Waterloo').map(({key})=>f.world.district.find(key))
   const reach=(l,pitch=-.15)=>choose(f.ctx,l,{lens:new Vector3(p.x,1.6,2.5),ray:new Vector3(0,pitch,-1).normalize()})
@@ -106,46 +106,79 @@ async function shop(width,extra=()=>{},x=width<1.5?width/2-.35:0,height=2.3,hand
   return {...f,p,pose,leaves,reach,tap,walls}
 }
 
-async function storefrontPull(blocked,run){
-  const width=1.09
+async function storefrontPull(blocked,run,{width=1.09,height=2.284,inside=false,beside=.19,from=.436,stride,arm,turn=0,aspect=16/9,walking=false}={}){
+  const side=inside?-1:1
   const f=await shop(width,walls=>{
     if(blocked)walls.line([-.51,.65],[-.39,.65],.02,.1,.8)
-  },width/2-.125-.19,2.284,true)
+  },inside||width>1.5?beside:width/2-.125-beside,height,true)
   const {world,item,panel,layout,solver,ctx,p}=f
   item.near=true
-  const [cut]=storefrontCuts(layout,item,panel,{source:'test',confidence:'fixture',floor:'ground',ready:true,route:'door'})
-  const key=cut.legacy.key,bank=new Mechanism(fit(cut,new Map()),1)
-  const lease=world.bind('shop',1,[{exterior:bank,key}])
+  // The leaf in front of the student comes first, then its mate on a pair.
+  const cuts=storefrontCuts(layout,item,panel,{source:'test',confidence:'fixture',floor:'ground',ready:true,route:'door'})
+    .sort((a,b)=>Math.abs(a.frame.x-p.x)-Math.abs(b.frame.x-p.x))
+  const key=cuts[0].legacy.key,sets=cuts.map(cut=>({bank:new Mechanism(fit(cut,new Map()),1)})),{bank}=sets[0]
+  const lease=world.bind('shop',1,sets.map(({bank},i)=>({exterior:bank,key:cuts[i].legacy.key})))
   await lease.ready
-  const bodies=new Bodies(bank,solver,false)
+  for(const s of sets)s.bodies=new Bodies(s.bank,solver,false)
   const get=ctx.get
   ctx.get=id=>id==='door-handling'?world:get(id)
   Object.assign(ctx.physics,{walls:f.walls,move:(x,z,y,dx,dz)=>[x+dx,z+dz],roof:()=>9})
-  const events=[],input=contacts(ctx,()=>[{bank,bodies}],()=>{})
+  const events=[],input=contacts(ctx,()=>sets,()=>{})
   world.resolver.subscribe(e=>{if(e.key.startsWith('exterior-door-family/')&&e.event!=='selection')events.push(e.event)})
-  const stop=solver.beforeStep((_,tick)=>bodies.step(tick))
-  const leaf=bank.named('main')
-  bank.changed=()=>cut.legacy.setFraction(leaf.q)
-  bank.occupants=()=>[{id:'player',x:p.x,y:p.y,z:p.z,r:.30,h:1.74}]
+  const stop=solver.beforeStep((_,tick)=>{for(const {bodies} of sets)bodies.step(tick)})
+  const [leaf,mate]=sets.map(s=>s.bank.named('main'))
+  sets.forEach(({bank},i)=>{
+    bank.changed=()=>cuts[i].legacy.setFraction(bank.named('main').q)
+    bank.occupants=()=>[{id:'player',x:p.x,y:p.y,z:p.z,r:.30,h:1.74}]
+  })
+  // How far the front of the student's hair is from the glass.
+  const face=()=>{
+    const middle=point(bank.frame,leaf.m,leaf.q,[0,1,0]),out=point(bank.frame,leaf.m,leaf.q,[0,1,side]).sub(middle)
+    return ctx.avatar.body.bones.Head.localToWorld(new Vector3(0,.23,-.14)).sub(middle).dot(out)
+  }
   try{
-    p.z=.436;f.pose()
-    const grip=bank.read(key).sockets.find(s=>s.id==='grip-out')
+    p.z=side*from
+    // The floor of a furnished shop is 25 mm above its sill.
+    if(inside)Object.assign(p,{y:.025,heading:Math.PI})
+    ctx.physics.height=()=>p.y
+    if(stride)Object.assign(p,{speed:1.93,moving:1})
+    for(let i=stride?14:1;i--;p.elapsed+=1/60){
+      if(stride)p.phase=Math.PI*2*(stride-i*1.93/60/1.62)
+      f.pose()
+    }
+    p.speed=p.moving=0
+    ctx.controls.input.forward=+walking
+    const grip=bank.read(key).sockets.find(s=>s.id===(inside?'grip-in':'grip-out'))
     const camera=new PerspectiveCamera(60,1,.01,10)
     ctx.camera=camera
-    camera.position.set(p.x,1.5,2.1)
-    camera.lookAt(...grip.center);camera.updateMatrixWorld()
+    camera.position.set(p.x,1.5,side*2.1)
+    camera.lookAt(...grip.center)
+    if(arm){
+      // The view in play: level, over the right shoulder, `arm` metres back,
+      // turned `turn` to the left. Upright on a phone it is nearly central.
+      const back=arm*Math.cos(.1),shoulder=(arm<1?.15:.42)*(aspect<1?.465:1),yaw=p.heading+turn
+      camera.position.set(p.x+Math.sin(yaw)*back+Math.cos(yaw)*shoulder,1.65+arm*.19,
+        p.z+Math.cos(yaw)*back-Math.sin(yaw)*shoulder)
+      camera.rotation.set(-.1,yaw,0,'YXZ')
+      camera.fov=aspect<1?60:55;camera.aspect=aspect;camera.updateProjectionMatrix()
+    }
+    camera.updateMatrixWorld()
     const resolver=world.resolver
-    const {interact}=resolver.present({feet:p,lens:camera.position,layer:'exterior',yaw:0,
+    const {interact}=resolver.present({feet:p,lens:camera.position,layer:'exterior',yaw:p.heading,
       ray:camera.getWorldDirection(new Vector3()),matrix:new Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).toArray(),
-      fov:camera.fov,width:800,height:800,clear:(a,b)=>clear(ctx.physics,a,b)})
-    assert.equal(interact?.label,'Pull')
+      fov:camera.fov,width:800*camera.aspect,height:800,clear:(a,b)=>clear(ctx.physics,a,b)})
+    assert.equal(interact?.label,inside?'Push':'Pull',(inside?'Inside ':'Outside ')+from+' m from a '+height+' m door')
     for(const down of [true,false])resolver.input({slot:'interact',control:'e',device:'keyboard',down})
-    run({p,ctx,bank,leaf,events,width,panel,step:seconds=>{
+    const apart=()=>bank.aperture(key,bank.occupants()[0])
+    let free=apart()
+    run({p,ctx,bank,leaf,mate,face,events,width,panel,step:seconds=>{
       p.elapsed+=seconds
       solver.advance(seconds);f.pose();input.step(seconds)
-      assert(bank.aperture(key,bank.occupants()[0]),'Swing crossed the player')
+      // Up against the closed door, the student may already touch the handle.
+      assert(apart()||!free||!leaf.q,'Swing crossed the player')
+      free=apart()||free&&!!leaf.q
     }})
-  }finally{input.dispose();stop();lease.release();bodies.dispose();bank.dispose();f.close()}
+  }finally{input.dispose();stop();lease.release();for(const {bank,bodies} of sets){bodies.dispose();bank.dispose()}f.close()}
 }
 
 test('the shop pull clears the student and jambs after handoff but stops at a wall in the swing',async()=>{
@@ -182,6 +215,59 @@ for(const fps of [30,60,120])for(const cause of ['sidestep','lost footing'])
     })
   })
 
+test('a student at a furnished shop door opens it from either side with the first tap',async()=>{
+  // Shop doors are 2.14 to 2.30 m high and their hardware scales with them.
+  // Walking into one stops the student 0.32 m away. Seen mid-stride, the
+  // shoulder is lower than when the hand arrives.
+  for(const height of [2.143,2.284])for(const inside of [false,true])
+    for(const [from,stride] of [[.32],[.45],[.60],[.50,.25],[.70,.25]])
+      await storefrontPull(false,({leaf,face,events,step})=>{
+        const where=(inside?'Push':'Pull')+' from '+from+' m on a '+height+' m door'+(stride?' mid-stride: ':': ')
+        for(let i=0;i<66;i++){
+          step(1/60)
+          // The door starts to move as the hand lands, 0.30 s in.
+          if(i<18)assert(face()>.02,where+'face '+face().toFixed(3)+' m from the glass')
+        }
+        assert.equal(leaf.q,1,where+events.join(' '))
+      },{height,inside,from,stride})
+})
+test('a shop door opens for a student who keeps walking into it',async()=>{
+  // They cannot step back from the glass, so they reach from where they are.
+  for(const height of [2.143,2.284])for(const beside of [0,.19])for(const from of [.32,.60])for(const late of [0,3,9])
+    await storefrontPull(false,({p,ctx,leaf,step})=>{
+      for(let i=0;i<66;i++){
+        if(i===late)ctx.controls.input.forward=1
+        if(i>=late&&!leaf.q)p.z=Math.min(-.32,p.z+1.93/60)
+        step(1/60)
+      }
+      assert.equal(leaf.q,1,'Push from '+from+' m, '+beside+' m along a '+height+' m door, walking from frame '+late)
+    },{height,inside:true,beside,from,walking:!late})
+})
+test('on a pair of shop doors the leaf the student faces opens',async()=>{
+  // From the usual camera both handles can be out of view, or only one.
+  for(const inside of [false,true])for(const [beside,from,arm] of [[.3,.35,4.85],[.4,.45,4.85],[.1,.6,3.35],[.6,.45,1.5]])
+    await storefrontPull(false,({leaf,mate,step})=>{
+      for(let i=0;i<66;i++)step(1/60)
+      assert.deepEqual([leaf.q,mate.q],[1,0],(inside?'Push':'Pull')+' from '+from+' m, '+beside+' m along')
+    },{width:1.8,inside,beside:inside?-beside:beside,from,arm})
+  // Upright on a phone and turned 34 degrees, the crosshair is on the faced
+  // leaf but nearer to the other one's handle. Both handles are in view.
+  for(const [beside,from,arm] of [[.15,.35,4.85],[.3,.6,2.7],[.3,.6,4.85]])
+    await storefrontPull(false,({leaf,mate,step})=>{
+      for(let i=0;i<66;i++)step(1/60)
+      assert.deepEqual([leaf.q,mate.q],[1,0],'Pull from '+from+' m, '+beside+' m along, turned to the side')
+    },{width:1.8,beside,from,arm,turn:.6,aspect:.462})
+})
+test('facing a furnished shop door is enough, however close the camera comes',async()=>{
+  // A parked car behind the student leaves the camera 0.45 m of room and the
+  // handle off the screen. On a pair, the bar's middle is 0.3 m to one side.
+  for(const inside of [false,true])for(const arm of [.45,1.5,3.35,4.85])for(const from of [.32,.60])
+    for(const beside of inside?[-.32,0,.32]:[0,.19])
+      await storefrontPull(false,({leaf,events,step})=>{
+        for(let i=0;i<66;i++)step(1/60)
+        assert.equal(leaf.q,1,(inside?'Push':'Pull')+' from '+from+' m, '+beside+' m along, camera '+arm+' m back: '+events.join(' '))
+      },{height:2.143,inside,from,beside,arm})
+})
 test('a narrow shop door offers its pull beside the wall, a wall across the handle still blocks it',async()=>{
   for(const width of [.94,1.09]){
     const f=await shop(width)
