@@ -290,8 +290,8 @@ export default {
         const brief=shown==='verb'?words(shape.short!):shown==='words'&&slot==='auxiliary'?words(extra.cell(slot)!.def.name):undefined
         if(short.textContent!==(brief?.text??''))short.textContent=brief?.text??''
         if(brief&&short.lang!==brief.locale)short.lang=brief.locale
-        // A pedal keeps to its symbol and its accessible name.
-        if(shown!=='words'&&!(slot==='auxiliary'&&extra.driving))overflow.push(slot==='auxiliary'?b.label.textContent!:sentence(n))
+        // A pedal keeps to its symbol and its accessible name. So does aiming while a table game has the screen.
+        if(shown!=='words'&&!(slot==='auxiliary'&&(extra.driving||controls.desk)))overflow.push(slot==='auxiliary'?b.label.textContent!:sentence(n))
       }
       const line=overflow.join('\n')
       if(b.caption.textContent!==line)b.caption.textContent=line
@@ -571,7 +571,7 @@ export default {
       fit('text')
     }))
     // Same words can belong to a new winner. Redraw its symbol, and stop showing a press that has ended.
-    let shown=''
+    let shown='',table=false
     const looks=()=>{
       const next=JSON.stringify(slots.map(k=>{const w=winner(k);return w&&[w.key,w.timed]}))
       if(shown!==next){shown=next;fit('action')}
@@ -596,6 +596,8 @@ export default {
     }
     return {service,update(){
       if(!bound)return
+      // A table game drops a caption without changing a button.
+      if(table!==!!controls.desk){table=!!controls.desk;fit('action')}
       const {sprint}=bound,available=String(extra.cell('sprint')?!extra.ready('sprint'):!controls.permits('run'))
       if(sprint.getAttribute('aria-disabled')!==available)sprint.setAttribute('aria-disabled',available)
       sprint.toggleAttribute('data-on',controls.sprint)

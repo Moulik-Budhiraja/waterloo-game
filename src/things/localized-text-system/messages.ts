@@ -10,6 +10,7 @@ import {sportsMessages} from '../sports-rules/messages.ts'
 import {athleticsMessages} from '../warriors-athletics-schedule/messages.ts'
 import {traitMessages} from '../personality-traits/messages.ts'
 import {moodMessages} from '../moods-and-emotions/messages.ts'
+import {gameMessages} from '../tabletop-minigames/messages.ts'
 import type {Profile} from './formats.ts'
 
 export type Channel='interface'|'speech'|'sound'|'display'|'help'
@@ -104,6 +105,7 @@ export const messages=[
   ...moodMessages,
   ...sportsMessages,
   ...athleticsMessages,
+  ...gameMessages,
   message('crafting-system.printer.quote','Printer material, inserts, cost and supports',
     {name:'literal',grams:'count',price:'cents',polymer:['pla','petg','reclaimed'],inserts:['with','without'],support:['one','none']},
     printerQuote('reclaimed',' + 20 g inserts','no supports'),printerQuote('recyclé',' + inserts 20 g','sans support')),
@@ -638,6 +640,7 @@ export const messages=[
   message("shifts.response.shift-complete-count-3-on-time","shifts · response",{"count":"count"}," · Shift complete · {count}/3 on time",null),
   message("shifts.response.task-earned-amount","shifts · response",{"task":"literal","amount":"cents"},"{task} · Earned {amount}",null),
   message("shifts.response.the-lead-covered-your-30-minute-unpaid-break","shifts · response",{},"The lead covered your 30-minute unpaid break.",null),
+  message("shifts.response.earned-amount-before-break","shifts · response",{"amount":"cents"},"Earned {amount}. The lead covered your 30-minute unpaid break.","Salaire versé : {amount}. Votre pause non payée de 30 minutes a été couverte."),
   message("shifts.response.dismissed","shifts · response · dismissed",{},"Two missed shifts. Your job ended. Reapply in a week.",null),
   message("shifts.response.value-biryani-please","shifts · response",{"value":"literal"},"{value} biryani, please.",null),
   message("shifts.response.we-need-someone-through-closing-handoff","shifts · response",{},"We need someone through closing handoff.",null),
