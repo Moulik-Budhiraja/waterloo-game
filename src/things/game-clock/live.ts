@@ -36,10 +36,19 @@ export function install(ctx:Context,link:Link,seed:number){
     c.notify(fixed('interaction.house.reload'))
     return false
   }
+  let overwritten=false
   function flush(){
-    if(!journal||writing)return
+    if(writing)return
     const snap=store.snapshot('game-clock')
-    if(snap.status==='conflict')return conflict()
+    if(snap.status==='conflict'){
+      // Later checkpoints report the same conflict, so say it once.
+      journal=undefined
+      needsHouseholdReload.add(c)
+      if(!overwritten)c.notify(fixed('connections.notice.save-conflict'))
+      overwritten=true
+      return
+    }
+    if(!journal)return
     if(snap.status!=='durable'||(snap.record?.data as Saved)?.journal?.id!==journal.id)return
     // Validate before replaying either side. A new tab has already loaded the
     // latest household, so checking its own write permission alone isn't enough.
@@ -115,6 +124,9 @@ export function install(ctx:Context,link:Link,seed:number){
     pinTime=undefined
     w.set({...w.choice,minute:manual?service.now().minuteOfDay:undefined},false)
     publish(true)
+    // Save notices queue while flush runs as a listener, so a new wallet hears
+    // that its first save worked too late for the city. Finish the journal now.
+    flush()
     if(!journal)ctx.checkpoint()
     return receipt.status==='complete'&&!needsHouseholdReload.has(c)
   }
