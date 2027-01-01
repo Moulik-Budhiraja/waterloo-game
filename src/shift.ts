@@ -2,6 +2,7 @@ import {importSeat} from './things/sitting-leaning-lying-poses/city.ts'
 import {travel} from './things/surface-weather-layer/vehicles.ts'
 import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
 import {copy,fixed,phrase,revision as textRevision} from './things/localized-text-system/screen.ts'
+import {planned} from './things/localized-text-system/messages.ts'
 import {bindFares} from './duty.ts'
 import {wheelchair,pedestrianAhead,passingCoach} from './boarding.ts'
 import type {Crowd} from './crowd.ts'
@@ -169,7 +170,7 @@ export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drive
         ref('bus.panel.current',{stop:literal(names[stop]),time:literal(time),count}))
       const note='key' in message&&message.key==='bus.status.leave-save-failed'?feedback(message):
         paying?feedback({receipt:r}):wait?copy('bus.status.yield'):closed||s.driving?
-        phrase(ref('bus.status.plan',{name:literal(imani.name),plan:literal(imani.plan)})):feedback(message)
+        phrase(ref('bus.status.plan',{name:literal(imani.name),plan:planned(imani.plan)})):feedback(message)
       info.style.whiteSpace='pre-line';info.textContent=line+'\n'+note
     }
     const actions:Record<string,Reference>={}

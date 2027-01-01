@@ -14,7 +14,7 @@ import {auditSurfaces,convert,surfaces} from '../../../src/things/sports-rules/f
 import {placeFor} from '../../../src/things/sports-rules/surfaces.ts'
 
 const five=k=>Array.from({length:7},(_,i)=>k+(i+1))
-let instance,service,hud,text,ground,match,serial=0,game,residents,court,park,air,people,many,league,clock,watch,moods,sight,news,traits
+let instance,service,local,hud,text,ground,match,serial=0,game,residents,court,park,air,people,many,league,clock,watch,moods,sight,news,traits
 let resolver
 const statuses=[],waits=new Set(),seen=[],said=[]
 const place=()=>({world:'waterloo',x:basketball.x,y:ground.at(basketball.x,basketball.z),z:basketball.z,yaw:basketball.yaw,
@@ -476,6 +476,11 @@ const api={
   /** Notices of the match on show: the calendar plays others at the same time. */
   told:type=>seen.filter(e=>e.type===type&&e.match===match.snapshot().id).length,
   finals:()=>structuredClone(service.finals()),
+  /** The two local schools' games that were to begin in a stretch, and those of them that have a result. */
+  schools(from,until){
+    const ids=new Set(local.schedule(from,until).filter(f=>/^(warriors|laurier)-/.test(f.row)&&f.status!=='cancelled'&&f.status!=='postponed').map(f=>f.id))
+    return {due:[...ids].sort(),finals:service.finals().flatMap(f=>{const id=local.fixture(f.id)?.id;return ids.has(id)?[id]:[]}).sort()}
+  },
   locale:l=>text.configure({locale:l}),
   review:()=>[...hud.review()],
   rows:()=>structuredClone(hud.read().extensions),
@@ -498,7 +503,7 @@ export function overlay(entries){
     // The manager keeps one instance. Behind it the module may be another one later.
     return {get service(){return module.live.service},save:()=>module.live.save(),update:f=>module.live?.update(f),teardown:()=>module.stop()}
   }}),{
-    id:'sports-page',requires:['sports-rules','game-clock','interaction-arbitration','hud-core-readouts','localized-text-system','resident-model','environment-state','moods-and-emotions','perception','reputation-and-gossip','personality-traits'],
+    id:'sports-page',requires:['sports-rules','game-clock','interaction-arbitration','hud-core-readouts','localized-text-system','resident-model','environment-state','moods-and-emotions','perception','reputation-and-gossip','personality-traits','simulated-local-sports-results'],
     async setup(ctx){
       resolver=ctx.get('interaction-arbitration')
       const notify=ctx.city.notify
@@ -509,7 +514,7 @@ export function overlay(entries){
       people=await roster(residents,ctx.city.workers,1)
       many=await roster(residents,ctx.city.workers,2,2493,16,400)
       if(many.length<16)throw Error('Only '+many.length+' people for a league')
-      service=ctx.get('sports-rules');hud=ctx.get('hud-core-readouts');text=ctx.get('localized-text-system');ground=ctx.ground
+      service=ctx.get('sports-rules');local=ctx.get('simulated-local-sports-results');hud=ctx.get('hud-core-readouts');text=ctx.get('localized-text-system');ground=ctx.ground
       park=parks.get(service);park.hold(true);watch=watches.get(service)
       ctx.onCleanup(()=>clear())
       ctx.onCleanup(service.subscribe('sports-page',e=>{

@@ -1,9 +1,11 @@
+import {methodName,ownerName,productName,slotName,sourceName} from '../crafting-interface/names.ts'
 import {selectors} from '../crafting-interface/selector.ts'
 import {local} from '../../geo.ts'
 import type {Context} from '../feature-modules/index.ts'
 import type {Equipment} from '../makerspace-equipment/thing.ts'
 import {menuKey,type Ui} from '../ui-framework/index.ts'
 import type {Inventory} from '../inventory-and-ownership/index.ts'
+import type {Residents} from '../resident-model/index.ts'
 import type {InteractionArbitration,Handle} from '../interaction-arbitration/index.ts'
 import type {Crafting,Preview} from '../crafting-system/index.ts'
 import {action} from '../localized-text-system/controls.ts'
@@ -47,7 +49,7 @@ function thumbnail(loop:Loop,large=false){
   return c
 }
 export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafting,equipment:Equipment,book:Library,inventory:Inventory,venue:ReturnType<typeof venues>){
-  const ui=ctx.get<Ui>('ui-framework'),owner=ctx.id,page='drawings',actor='player'
+  const ui=ctx.get<Ui>('ui-framework'),residents=ctx.get<Residents>('resident-model'),owner=ctx.id,page='drawings',actor='player'
   const presentPage=ui.present.bind(ui,owner,page)
   const word=(reason:string)=>phrase(ref('laser-cutting-and-cnc.menu.issue',{reason:issueCode(reason)}))
   const material=(id:Stock['id'])=>id===panel?copy('laser-cutting-and-cnc.menu.panel'):
@@ -195,7 +197,7 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
         phrase(ref('laser-cutting-and-cnc.menu.stock',{width,depth,thickness,mass}))
       detail.textContent=[
         s?s.id===panel||s.id===jig||s.id==='birch-route'?material(s.id):
-          phrase(ref('laser-cutting-and-cnc.menu.stencil',{material:s.id})):p.name,
+          phrase(ref('laser-cutting-and-cnc.menu.stencil',{material:s.id})):productName(craft,p.product).literal,
         stock&&size(stock.size[0],stock.size[1],stock.size[2],stock.mass),
         bedLabel(bed),
         phrase(ref('laser-cutting-and-cnc.menu.tray',{width:feed[0],depth:feed[1],height:feed[2]})),
@@ -204,12 +206,12 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
           s?'laser-cutting-and-cnc.menu.inside':'laser-cutting-and-cnc.menu.pass',{kerf:cnc?10:.2})),
         s&&(s.id===panel||s.id===jig||s.id==='birch-route'?copy('laser-cutting-and-cnc.menu.plies'):
           phrase(ref('laser-cutting-and-cnc.menu.finish',{material:s.id}))),
-        ...p.units.map(u=>phrase(ref('laser-cutting-and-cnc.menu.sheet',{stock:literal(u.id),owner:literal(inventory.get(u.id)?.owner??'')}))),
+        ...p.units.map(u=>phrase(ref('laser-cutting-and-cnc.menu.sheet',{stock:literal(u.id),owner:ownerName(inventory.get(u.id)?.owner??'',residents)}))),
         p.stolen.length?copy('laser-cutting-and-cnc.menu.disputed'):'',
-        !unit&&p.shortages.map(v=>v.name+' · '+v.source).join('\n'),
+        !unit&&p.shortages.map(v=>slotName(craft,p.route,v.slot).literal+' · '+sourceName(v.source).literal).join('\n'),
         phrase(ref('laser-cutting-and-cnc.menu.duration',{seconds:p.seconds,waste:p.waste})),
         stock?phrase(ref('laser-cutting-and-cnc.menu.risk',{risk:p.failure,mass:stock.mass})):
-          phrase(ref('laser-cutting-and-cnc.menu.loss',{risk:p.failure,loss:literal(p.loss,'en-CA')})),
+          phrase(ref('laser-cutting-and-cnc.menu.loss',{risk:p.failure,loss:slotName(craft,p.route)})),
         phrase(ref('laser-cutting-and-cnc.menu.quality',{quality:p.quality,points:p.points}))
       ].filter(Boolean).join('\n')
     }
@@ -243,7 +245,7 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
         button(side,'square',copy('laser-cutting-and-cnc.menu.square'),()=>pick(square),square)
         button(side,'triangle',copy('laser-cutting-and-cnc.menu.triangle'),()=>pick(triangle),triangle)
       }
-      for(const r of rows)if(!options.some(t=>key(t)===r.route))button(side,r.route===route?'scraper':r.route,r.route===route?copy('laser-cutting-and-cnc.menu.scraper'):r.name+' · '+r.method,()=>{
+      for(const r of rows)if(!options.some(t=>key(t)===r.route))button(side,r.route===route?'scraper':r.route,r.route===route?copy('laser-cutting-and-cnc.menu.scraper'):productName(craft,r.product).literal+' · '+methodName(craft,r).literal,()=>{
         slot=undefined;bill=r.route;s=undefined;load([]);refresh()
       })
     }

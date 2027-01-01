@@ -231,7 +231,7 @@ test('workshop notices preserve unit IDs and localize live numbers without chang
     [ref('crafting-system.printer.progress',{name:literal('camera mount'),grams:125,batch:250,seconds:15.5,layers:124,total:250}),
       'camera mount · estimated left 125 g / 250 g · 15.5 s · 124/250','camera mount · reste estimé 125 g / 250 g · 15,5 s · 124/250'],
     [ref('electronics-bench.action.plan',{name:literal('LED'),method:literal('wire'),seconds:3.6,quality:40,risk:20}),
-      'Select LED · wire · 3.6 s · Q40 · 20%','Sélectionner LED · wire · 3,6 s · Q40 · 20 %']
+      'Select LED · wire · 3.6 s · Q40 · 20%','Sélectionner LED · wire · 3,6 s · Q40 · 20\u00a0%']
   ]
   for(const [field,en,fr] of rows){
     assert.equal(resolve(field,'en-CA').text,en)
@@ -252,7 +252,7 @@ test('laser drawings keep the selected material, actual bed, part mass and edito
   }
   const bed=ref('laser-cutting-and-cnc.preview.bed',{width:1244.6,depth:711.2})
   assert.equal(resolve(bed,'en-CA').text,'Bed 1,244.6 × 711.2 mm')
-  assert.equal(resolve(bed,'fr-CA').text,'Lit 1 244,6 × 711,2 mm')
+  assert.equal(resolve(bed,'fr-CA').text,'Plateau 1 244,6 × 711,2 mm')
   assert.equal(resolve(ref('laser-cutting-and-cnc.menu.slot',{slot:32,revision:2}),'fr-CA').text,'№ 32 · Pochoir · v2')
   assert.equal(resolve(ref('laser-cutting-and-cnc.menu.issue',{reason:'cross'}),'fr-CA').text,'Segments croisés')
 })

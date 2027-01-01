@@ -7,24 +7,25 @@ import type {Crafting} from '../crafting-system/index.ts'
 import type {RecipeDiscovery,Inspection,Quote} from './index.ts'
 import type {presenter} from './presenter.ts'
 import type {lessons} from './lessons.ts'
-import {article,projectName,title} from './projects.ts'
+import {article,projectName,subjectField,title} from './projects.ts'
 import {stock} from './trials.ts'
 import {ref,literal} from '../localized-text-system/index.ts'
-import {copy,phrase} from '../localized-text-system/screen.ts'
+import {copy,nested,phrase} from '../localized-text-system/screen.ts'
+import {stockName,toolNames} from '../crafting-interface/names.ts'
 import type {Words} from '../crafting-interface/bill.ts'
 
 const actor='player',owner='recipe-discovery'
 export const french=()=>document.documentElement.lang==='fr-CA'
 export const words:Words=(en,fr)=>french()?fr:en
 type Terms=Extract<Quote,{status:'ready'}>['terms']
-const identity=(p:Terms['parts'][number])=>({name:literal(p.name,'en-CA'),number:p.number})
+const identity=(p:Terms['parts'][number])=>({name:stockName(p.kind,p.name),number:p.number})
 function summary(terms:Terms){
   const {operation,tools,parts,seconds,skill,failure,loss,quality,waste,destination,cents}=terms
   const part=parts[loss]
   return [
     parts.map(p=>phrase(ref('recipe-discovery.part.name',identity(p)))).join(' + '),
-    phrase(ref('recipe-discovery.quote.operation',{operation:literal(operation,'en-CA'),
-      tools:literal(tools.join(' + '),'en-CA'),destination,seconds,price:cents})),
+    phrase(ref('recipe-discovery.quote.operation',{operation:nested(subjectField(operation)),
+      tools:toolNames(tools),destination,seconds,price:cents})),
     phrase(ref('recipe-discovery.quote.skill',{skill,quality,waste})),
     phrase(ref('recipe-discovery.quote.risk',{failure,...identity(part),grams:part.grams})),
     parts.some(p=>p.taken)?copy('recipe-discovery.quote.stolen'):''

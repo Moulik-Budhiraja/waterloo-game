@@ -1,4 +1,5 @@
 // node tools/things/simulated-local-sports-results/check.mjs 1 /absolute/output [1F 1W ...]
+// node tools/things/simulated-local-sports-results/check.mjs 2 /absolute/output [4F 4W ...]
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
@@ -6,9 +7,11 @@ import {isAbsolute,resolve,sep} from 'node:path'
 import {mkdirSync,writeFileSync} from 'node:fs'
 import {chromium} from 'playwright-core'
 import {withViewBuild} from '../../build.mjs'
+import {finality} from './finality.mjs'
 
 const [, ,milestone,out,...selected]=process.argv
-assert.equal(milestone,'1')
+const codes={1:['1F','1W','2W','2F','3F','3W'],2:['4F','4W','5F','5W','6W','6F']}[milestone]
+assert(codes&&selected.every(c=>codes.includes(c)))
 assert(isAbsolute(out)&&!resolve(out).startsWith(process.cwd()+sep))
 mkdirSync(out,{recursive:true})
 const kickoff=1791046800000
@@ -51,6 +54,14 @@ async function trial(browser,url,code){
         walk.render()
       }finally{c.copy(copy,false);c.updateMatrixWorld(true)}
     },{n,wide:code.endsWith('W')})
+    if(milestone==='2'){
+      const shoot=name=>page.screenshot({path:out+'/'+code+'-'+name+'.jpg',type:'jpeg',quality:93})
+      const result=await finality(page,code,tick,async name=>{await tick(1);await shoot(name)})
+      await page.screenshot({path:out+'/'+code+'.jpg',type:'jpeg',quality:93})
+      writeFileSync(out+'/'+code+'.json',JSON.stringify({result,trace:await page.evaluate(()=>walk.resultsQA.trace())})+'\n')
+      console.log('passed',code)
+      return result
+    }
     const data=await page.evaluate(({code,kickoff})=>{
       const q=walk.resultsQA
       if(code[0]==='1')return {edition:q.edition(),generation:q.reset('schools',kickoff)}
@@ -155,7 +166,7 @@ await withViewBuild(out,async root=>{
     const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa'
     browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio']})
     const baseline={}
-    for(const code of selected.length?selected:['1F','1W','2W','2F','3F','3W']){
+    for(const code of selected.length?selected:codes){
       const result=await trial(browser,url,code)
       baseline[code[0]]??=result
       assert.deepEqual(result,baseline[code[0]])

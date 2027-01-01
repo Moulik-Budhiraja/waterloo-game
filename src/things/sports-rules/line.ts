@@ -51,9 +51,11 @@ export function reading(text:Pick<TextService,'ref'>,r:Ruleset,s:Snapshot):Readi
 
 type Viewer={x:number,y:number,z:number,world:string}
 /** The one row beside the money: the player's own match first, else the nearest one in sight. */
-export function scoreLine(hud:HudReadouts,text:TextService,rules:SportsRules,viewer:()=>Viewer|undefined,sees:(m:Snapshot)=>boolean){
+export function scoreLine(hud:HudReadouts,text:TextService,rules:SportsRules,viewer:()=>Viewer|undefined,sees:(m:Snapshot)=>boolean,
+  /** Hears which match is in sight, whenever that changes. */
+  sighted:(id:string|null)=>void=()=>{}){
   const row=hud.attach('sports-rules','match','balance')
-  let revision=0,shown:string|undefined,last='',due=0,sight=0,clear:string|undefined
+  let revision=0,shown:string|undefined,last='',due=0,sight=0,clear:string|undefined,seen:string|null=null
   const mine=(s:Snapshot)=>[s.line.a,s.line.b].some(l=>l.active.includes('player')||l.bench.includes('player'))
   const playing=(m:Match)=>{const {phase}=m.snapshot();return !over(phase)&&phase!=='planned'&&phase!=='gathering'}
   function hide(){
@@ -95,7 +97,8 @@ export function scoreLine(hud:HudReadouts,text:TextService,rules:SportsRules,vie
       due-=dt;sight-=dt
       if(due>0)return
       due=.1
-      const s=pick()
+      const s=pick(),id=s?.id??null
+      if(id!==seen)sighted(seen=id)
       if(s)put(s);else hide()
     },
     stop(){off();row.remove()}

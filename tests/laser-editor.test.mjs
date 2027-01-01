@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {chooser} from '../src/things/laser-cutting-and-cnc/editor.ts'
+import {products} from '../src/things/crafting-system/catalogue.ts'
 import {library,owner} from '../src/things/laser-cutting-and-cnc/library.ts'
 import {inspector} from '../src/things/laser-cutting-and-cnc/view.ts'
 import {key,rpc,square,stocks,triangle,birchRoute,layout,router,woodshop} from '../src/things/laser-cutting-and-cnc/stencil.ts'
@@ -17,7 +18,7 @@ function element(){
   scrollTo(){},setAttribute(){},remove(){}
  }
 }
-async function editor(t,count=0,id=rpc,lang='en-CA'){
+async function editor(t,count=0,id=rpc,lang='en-CA',others=[]){
  const stock=router(id)?birchRoute:stocks[0]
  const old={document:globalThis.document,window:globalThis.window,cancelAnimationFrame:globalThis.cancelAnimationFrame}
  const controller=new AbortController(),cleanup=[]
@@ -40,7 +41,7 @@ async function editor(t,count=0,id=rpc,lang='en-CA'){
  const preview={route:key(stock),plan:{},units:[],shortages:[],stolen:[],seconds:30,waste:390,failure:20,quality:40,points:1}
  let sheet=1
  const jobs=[]
- const craft={registerResults:()=>()=>{},list:()=>[preview],selection:()=>preview.route,select:()=>true,
+ const craft={registerResults:()=>()=>{},list:()=>[preview,...others],result:id=>products.find(p=>p.id===id),selection:()=>preview.route,select:()=>true,
   preview:()=>({...preview,plan:{sheet,drawing:book.current('player',id,stock)}}),
   nextStart:()=>jobs.length+1,start:plan=>jobs.push(plan)}
  const book=library(ctx,craft,{},()=>{},()=>{})
@@ -138,19 +139,29 @@ test('reopening the cutter keeps the saved slot and revision on the job',async t
 
 for(const [lang,id,expected] of [
  ['en-CA',woodshop,'Bed 1,500 × 1,200 × 300 mm'],
- ['fr-CA',woodshop,'Lit 1 500 × 1 200 × 300 mm'],
+ ['fr-CA',woodshop,'Plateau 1 500 × 1 200 × 300 mm'],
  ['en-CA',rpc,'Bed 736.6 × 431.8 mm'],
- ['fr-CA',rpc,'Lit 736,6 × 431,8 mm']
+ ['fr-CA',rpc,'Plateau 736,6 × 431,8 mm']
 ])test('editor and inspector show every bed dimension at '+id+' in '+lang,async t=>{
  const {mount,preview}=await editor(t,0,id,lang)
  const detail=mount.children[0].children[1].children[0]
  const resolver={current:()=>({interact:{key:'crafting-system/'+encodeURIComponent(id)+'/work',revision:1}})}
  const read=()=>({preview,stock:'sheet',owner:'player',drawing:{width:160,depth:100,opening:square},bed:layout(id).bed})
- const view=inspector({},resolver,read,{machines:()=>[],offer:()=>preview})
+ const view=inspector({get(){}},resolver,read,{machines:()=>[],offer:()=>preview})
  t.after(view.dispose)
  view.update()
  const bill=document.body.children[0].children[3]
  assert.deepEqual([detail.textContent.split('\n')[2],bill.children[2].textContent],[expected,expected])
+})
+
+for(const [lang,expected] of [
+ ['en-CA','cable clip · Cut and fold a sheet offcut'],
+ ['fr-CA','Attache de câble · Découper au laser · Chute de polypropylène']
+])test('the cutter names its other designs in '+lang,async t=>{
+ const route=JSON.stringify(['cable-clip','laser'])
+ const clip={route,product:'cable-clip',name:'cable clip',verb:'Laser cut',method:'Cut and fold a sheet offcut',units:[],shortages:[],stolen:[]}
+ const {find}=await editor(t,0,rpc,lang,[clip])
+ assert.equal(find(route).textContent,expected)
 })
 
 test('Backspace cannot change the drawing while choosing which slot to replace',async t=>{

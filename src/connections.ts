@@ -3,6 +3,7 @@ import {collecting} from './things/reach-and-press/fit.ts'
 import {choice,alias,bindLines,cents,historyLines,label,original,type Line,type Lines,type Choice,verbatim} from './things/localized-text-system/city.ts'
 import {phrase,english,fixed,revision as textRevision} from './things/localized-text-system/screen.ts'
 import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
+import {carBodies} from './things/localized-text-system/messages.ts'
 import {action as promptText,caption} from './things/localized-text-system/controls.ts'
 import {allowed} from './things/player-activity-state/live.ts'
 import {box,load,previewStock,type Stock,shortage,shortageCaption,shortageReasons,cargo,kitchenLines,nextStop,stockOffer,counterOffer,transfer,steward,pickupSpot,customer} from './supply.ts'
@@ -35,12 +36,13 @@ type Resident=Crowd['selected'][number]
 type Point={x:number,z:number}
 const range=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z)
 const atPickup=(person:Point)=>range(person,pickupSpot)<.5
-const names=['Sedan','SUV','Hatchback','Sports car']
 
 import {exchangeContact} from './city-state.ts'
 export class Connections {
   classifieds?:{open:()=>void,key:(e:KeyboardEvent)=>boolean,leave:()=>void,
     topic?:(id:number,choices:Choice[],valid:()=>boolean)=>void,tick?:(avatar:Person)=>void,presenting?:()=>boolean}
+  /** Local scores on the phone. */
+  scores?:{options:(choices:Choice[])=>void,leave:()=>void}
   mail?:{options:(choices:Choice[])=>void}
   voice?:{turn:(actor:Person,line:Reference,valid:()=>boolean)=>void,advance:()=>void,close:()=>void}
   mobile?:ReturnType<typeof import('./things/phone-network-and-numbers/live.ts').mobile>
@@ -233,6 +235,7 @@ export class Connections {
   private reviewing=false
   close(voluntary=false){
     this.classifieds?.leave()
+    this.scores?.leave()
     const handset=this.open&&this.panel.classList.contains('handset')
     if(voluntary&&this.open)this.feedback?.('phone','close',handset?'phone-lower':'back')
     this.removeDetails?.();this.removeDetails=undefined
@@ -557,7 +560,7 @@ export class Connections {
         return door&&!door.unsupported&&!door.locked?door:null
       }
       const offered=front()
-      if(offered!==null)choices.push([names[car.body],()=>{
+      if(offered!==null)choices.push(choice(ref('connections.page.car',{body:carBodies[car.body]}),()=>{
         const selected=front()
         if(selected===null||offered&&!selected){
           this.close()
@@ -565,7 +568,7 @@ export class Connections {
           return
         }
         this.vehicle(car,selected)
-      }])
+      }))
     }
     const picnic=d.picnic
     if(picnic&&!picnic.checked)choices.push(choice(label('phone.home.art'),()=>this.showPicnic()))
@@ -600,7 +603,7 @@ export class Connections {
     const d=this.state.data
     const occupied=this.passage?.passengerCar
     const car=[...this.motors.map.around(this.p.x,this.p.z,250)].filter(c=>c!==occupied&&c.parking&&!c.build&&!trafficKey(c.parking.key)).sort((a,b)=>range(this.p,a)-range(this.p,b))[0]
-    const vehicle=car&&{value:verbatim(names[car.body]),direction:verbatim(this.bearing(car))}
+    const vehicle=car&&{value:carBodies[car.body],direction:verbatim(this.bearing(car))}
     const shop=this.crowd.phys.plan.layouts.find(l=>l.b.ref==='HLTH')
     const cafe=shop&&healthWorld(27.26,45.566)
     this.show(label('connections.page.waterloo-local-listings'),[
@@ -1270,7 +1273,7 @@ export class Connections {
       this.notify(!pay?d.history[0]:label('connections.notice.steer-with-wasd-or-the-stick-jump-to-brake'))
     }
     if(d.keys.includes(id)||d.taken.includes(id)){start(true);return}
-    this.show(names[c.body],
+    this.show(ref('connections.page.car',{body:carBodies[c.body]}),
       label('connections.dialogue.join-car-share-for-this-vehicle-or-take-it'),[choice(label('connections.choice.get-keys-12'),()=>start(true)),choice(label('connections.choice.steal-car'),()=>start(false),{},true)])
   }
   leave(travel=false,side?:number,reserved?:number,clear?:LandingCheck){

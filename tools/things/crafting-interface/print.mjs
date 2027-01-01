@@ -81,7 +81,7 @@ export async function print(page,out,only){
     await page.locator('.workbench canvas').waitFor({timeout:10000})
     const menu=await call('record')
     assert.match(menu.bill,/PETG filament · 30 g/)
-    assert.match(menu.bill,/CAD\s*0\.00/)
+    assert.match(menu.bill,/ · \$0( |$)/m)
     assert.equal(await page.locator('.workbench [data-control^=method-]').count(),1)
     if(mode==='clip'){
       await images('clip-entry')

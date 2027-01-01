@@ -3,6 +3,7 @@ import {tracks} from './tracks.ts'
 import type {Context,Thing} from '../feature-modules/index.ts'
 import type {Inspection,Workstations} from '../crafting-system/thing.ts'
 import type {Materials} from '../crafting-materials/index.ts'
+import type {Residents} from '../resident-model/index.ts'
 import type {Ui,Item} from '../ui-framework/index.ts'
 import {catalogue,publications,type Change,type Snapshot,type Subpage} from './index.ts'
 import {bill,reason,type Words} from './bill.ts'
@@ -17,7 +18,7 @@ import {copy} from '../localized-text-system/screen.ts'
 const owner='crafting-interface',actor='player',menu='designs'
 function setup(ctx:Context){
   const c=ctx.get<Workstations>('crafting-system'),ui=ctx.get<Ui>('ui-framework')
-  const materials=ctx.get<Materials>('crafting-materials')
+  const materials=ctx.get<Materials>('crafting-materials'),residents=ctx.get<Residents>('resident-model')
   const {signal,onCleanup}=ctx
   const t:Words=(en,fr)=>document.documentElement.lang==='fr-CA'?fr:en
   const printer=ctx.get<Printer>('3d-printing')
@@ -26,7 +27,7 @@ function setup(ctx:Context){
   let session=0,revision=0,point:Inspection|undefined,panel:HTMLElement|undefined
   let selected='',method='',expanded='',query='',message='',signature='',review='',confirmed=false,painting=false
   let opener:(()=>void)|undefined
-  let working='',jobStation:string|undefined,verb='',phase='',sequence=0,progress=''
+  let working='',jobStation:string|undefined,verb:string|undefined,phase='',sequence=0,progress=''
   let subpage:Subpage|undefined
   const pins=new Map<string,Record<string,string>>()
   // A method keeps its control even when a stock change moves it up or down.
@@ -99,7 +100,7 @@ function setup(ctx:Context){
     if(current?.route!==method){confirmed=false;method=current?.route??'';expanded=''}
     const exact=pins.get(method)??{}
     if(method)pins.set(method,exact)
-    const detail=current&&bill(c,materials,station,current,exact,expanded,t,events.adapters(),printer)
+    const detail=current&&bill(c,materials,station,current,exact,expanded,t,events.adapters(),printer,residents)
     const serial=c.nextStart(actor)
     // Touch HUD reservations are hidden behind a blocking dialog. Use
     // the same actual insets as its CSS for the two-column breakpoint.
@@ -271,7 +272,8 @@ function setup(ctx:Context){
     }
     const job=c.job(working)
     if(!job)return
-    const value=verb+(phase==='recover'&&jobStation&&c.station(jobStation)?.family==='3d-printer'&&c.machines(jobStation).some(j=>j.id===working)?copy('crafting-interface.job.deposited'):phase==='recover'?copy('crafting-interface.job.recovery'):'')+' · '+job.remaining.toLocaleString(t('en-CA','fr-CA'),{minimumFractionDigits:1,maximumFractionDigits:1})+' s'
+    const doing=verb?t(verb,verbs[verb]??verb):copy('crafting-interface.job.trial')
+    const value=doing+(phase==='recover'&&jobStation&&c.station(jobStation)?.family==='3d-printer'&&c.machines(jobStation).some(j=>j.id===working)?copy('crafting-interface.job.deposited'):phase==='recover'?copy('crafting-interface.job.recovery'):'')+' · '+job.remaining.toLocaleString(t('en-CA','fr-CA'),{minimumFractionDigits:1,maximumFractionDigits:1})+' s'
     if(progress===value)return
     progress=value
     ui.present(owner,'job',{title:value,revision:++revision,progress:job.progress})
@@ -282,8 +284,7 @@ function setup(ctx:Context){
     if(e.type==='started'&&e.route){
       working=e.job;phase=e.type;jobStation=e.station
       const [id,key]=JSON.parse(e.route)
-      verb=c.requirement(actor,e.route)?.known==='known'?c.result(id)?.routes.find(r=>r.id===key)?.verb??title():copy('crafting-interface.job.trial')
-      verb=t(verb,verbs[verb]??verb)
+      verb=c.requirement(actor,e.route)?.known==='known'?c.result(id)?.routes.find(r=>r.id===key)?.verb:undefined
       events.emit('started')
     }else if(e.job===working){
       phase=e.type
@@ -347,4 +348,4 @@ function setup(ctx:Context){
   }
   return {service:events.service,update}
 }
-export default {id:'crafting-interface',requires:['crafting-system','crafting-materials','ui-framework','3d-printing'],setup} satisfies Thing
+export default {id:'crafting-interface',requires:['crafting-system','crafting-materials','ui-framework','3d-printing','resident-model'],setup} satisfies Thing

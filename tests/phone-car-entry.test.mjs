@@ -33,7 +33,7 @@ function setup(member=false){
       activity.sync('phone',{focus:{owner:'phone',page:'phone-home'}})
     },
     close(){this.panel.hidden=true;activity.sync('phone',{focus:null})},
-    show(){events.push('purchase menu')},notify(field){events.push(field.key)}
+    show(title){events.push('purchase menu',title)},notify(field){events.push(field.key)}
   })
   return {city,events,offer(){city.phone();return menu.find(([name])=>name==='Sedan')?.[1]}}
 }
@@ -55,7 +55,7 @@ for(const [prior,status,fee,fr] of [[undefined,'$12 access',12,'Accès à 12\u00
     assert.equal(english(listing),`Sedan · ${city.bearing(car)} · ${status}`)
     const french=resolve(listing,'fr-CA')
     assert.equal(french.fallback,undefined)
-    assert.equal(french.text,`Sedan · ↑ 4 m · ${fr}`)
+    assert.equal(french.text,`Berline · ↑ 4 m · ${fr}`)
     assert.ok(state.access(key,true,[]))
     assert.equal(before-state.data.cash,fee)
   })
@@ -160,6 +160,24 @@ test('phone omits blocked, unsupported and locked front doors',()=>{
     city.passage.front=front
     assert.equal(offer(),undefined)
     assert.deepEqual(events,[])
+  }
+})
+
+test('the phone and the car page name the car in the player’s language',()=>{
+  for(const [body,en,fr] of [[0,'Sedan','Berline'],[1,'SUV','VUS'],[2,'Hatchback','Voiture à hayon'],[3,'Sports car','Voiture sport']]){
+    const {city,events}=setup(),car={body,parking:{key:'lot/4'}}
+    let named
+    city.drive.nearby=()=>car
+    city.passage.preview=()=>({})
+    city.home=(_,choices)=>{named=choices.find(([name])=>name===en)?.field}
+    city.phone()
+    city.passage.front={}
+    city.vehicle(car,city.passage.front)
+    const title=events.at(-1)
+    for(const field of [named,title]){
+      assert.equal(english(field),en)
+      assert.deepEqual([resolve(field,'fr-CA').text,resolve(field,'fr-CA').fallback],[fr,undefined])
+    }
   }
 })
 

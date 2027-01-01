@@ -7,6 +7,10 @@ export type Fixture=Readonly<{
   id:string,row:string,aliases:readonly string[],competition:string,season:number,stage:string,sport:string,
   rules:string,home:string,away:string,names:readonly string[],venue:string,neutral:boolean,counts:boolean,
   date:string,start:number,minute:number,scheduled:number,inferred:boolean,leg:number,status:string,number?:number
+  /** Why it was moved, delayed or called off. */
+  reason?:string
+  /** The playoff pairing it belongs to. Not every game of one has to be played. */
+  series?:Readonly<{slot:number,round:number,game:number,best:number}>
 }>
 export const edition=freeze(data as {version:number,coverage:Record<string,unknown>,games:Fixture[],priors:Record<string,number>,fingerprint:string})
 export const order=(a:Fixture,b:Fixture)=>a.start-b.start||(a.id<b.id?-1:1)

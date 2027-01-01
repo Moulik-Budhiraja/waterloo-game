@@ -1,7 +1,8 @@
 import type {Context} from '../feature-modules/index.ts'
 import {literal,ref,type StaticKey} from '../localized-text-system/index.ts'
 import {copy,phrase} from '../localized-text-system/screen.ts'
-
+import {ownerName} from '../crafting-interface/names.ts'
+import type {Residents} from '../resident-model/index.ts'
 import type {InteractionArbitration} from '../interaction-arbitration/index.ts'
 import type {Crafting,Preview} from '../crafting-system/index.ts'
 import {route} from './path.ts'
@@ -23,6 +24,7 @@ const stops=new Map<string,StaticKey>([
 // Read the actual selected work offer. No input capture, synthetic E or
 // separate start command for a pinned bill.
 export function inspector(ctx:Context,resolver:InteractionArbitration,read:PreviewCut,craft:Crafting){
+  const residents=ctx.get<Residents>('resident-model')
   const panel=document.createElement('aside')
   panel.dataset.cutPreview=''
   panel.style.cssText='position:fixed;pointer-events:none;right:16px;top:16px;width:min(208px,36vw);padding:9px;border-radius:8px;background:#f4f1e9;color:#183135;font:600 12px/1.23 Inter,sans-serif;box-shadow:0 3px 14px #0003;z-index:3;overflow-wrap:anywhere'
@@ -94,7 +96,7 @@ export function inspector(ctx:Context,resolver:InteractionArbitration,read:Previ
       router(id)||plywood?phrase(ref('laser-cutting-and-cnc.preview.plies',{seconds:p.seconds})):
         phrase(ref('laser-cutting-and-cnc.preview.finish',{seconds:p.seconds,material})),
       phrase(ref(p.stolen.length?'laser-cutting-and-cnc.preview.disputed':'laser-cutting-and-cnc.preview.owner',
-        {stock:literal(row.stock??''),owner:literal(row.owner??'')})),
+        {stock:literal(row.stock??''),owner:ownerName(row.owner??'',residents)})),
       bedLabel(bed),
       phrase(ref(picked?'laser-cutting-and-cnc.preview.inside':'laser-cutting-and-cnc.preview.pass',{width,depth,kerf:router(id)?10:.2})),
       phrase(ref('laser-cutting-and-cnc.preview.waste',{part:mass-p.waste,waste:p.waste})),

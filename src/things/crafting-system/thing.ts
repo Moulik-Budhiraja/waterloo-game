@@ -5,7 +5,8 @@ import {clear} from '../interaction-arbitration/geometry.ts'
 import {caption} from '../localized-text-system/controls.ts'
 import type {Economy} from '../economy/thing.ts'
 import type {GameClock} from '../game-clock/index.ts'
-import {literal,ref} from '../localized-text-system/index.ts'
+import {ref} from '../localized-text-system/index.ts'
+import {productName,slotName,verbName} from '../crafting-interface/names.ts'
 import type {PlayerActivity} from '../player-activity-state/index.ts'
 import type {Residents} from '../resident-model/index.ts'
 import type {SaveState} from '../save-state/service.ts'
@@ -27,23 +28,19 @@ const id='crafting-system',belongings='inventory-and-ownership',owner='crafting'
 // Loopback checks only.
 export const runtimes=new WeakMap<object,Runtime&{garage:ReturnType<typeof createGarage>}>()
 
-export function terms(p:Preview){
-  const words={verb:literal(p.verb,'en-CA'),article:/^[aeiou]/.test(p.name)?'an' as const:'a' as const,name:literal(p.name,'en-CA'),seconds:p.seconds,grade:p.grade as 'rough'|'standard'|'fine',risk:p.failure}
+export function terms(crafting:Crafting,p:Preview){
+  const words={verb:verbName(p.verb),article:/^[aeiou]/.test(p.name)?'an' as const:'a' as const,name:productName(crafting,p.product),seconds:p.seconds,grade:p.grade as 'rough'|'standard'|'fine',risk:p.failure}
   return p.stolen.length?ref('crafting-system.offer.stolen',words):ref('crafting-system.offer.work',words)
 }
 export function outcome(crafting:Crafting,e:Evidence,learned=false){
   const {points,level,toNext}=crafting.practice(e.actor,e.discipline)
-  const product=crafting.result(e.product),name=product?.name??e.product
-  const route=product?.routes.find(r=>r.id===JSON.parse(e.route)[1])
-  const loss=route?.slots.find(s=>s.id===route.loss)?.name??'stock'
   const reached={discipline:e.discipline,points,level},rising={...reached,next:toNext}
-  // Catalogue names are registered data, so they keep their own language.
   if(e.outcome==='made'){
-    const made={grade:e.grade as 'rough'|'standard'|'fine',name:literal(name,'en-CA'),quality:e.quality}
+    const made={grade:e.grade as 'rough'|'standard'|'fine',name:productName(crafting,e.product),quality:e.quality}
     return toNext?ref(learned?'crafting-system.result.learned':'crafting-system.result.made',{...made,...rising}):
       ref(learned?'crafting-system.result.learned-top':'crafting-system.result.made-top',{...made,...reached})
   }
-  const failed={operation:literal(e.operation??'','en-CA'),loss:literal(loss,'en-CA'),waste:e.waste}
+  const failed={operation:verbName(e.operation??''),loss:slotName(crafting,e.route),waste:e.waste}
   return toNext?ref('crafting-system.result.failed',{...failed,...rising}):ref('crafting-system.result.failed-top',{...failed,...reached})
 }
 
@@ -133,7 +130,7 @@ function bind(ctx:Context){
         // A finished piece on the bench comes before starting another.
         const done=service.waiting(actor,s.id)
         if(done){
-          const text=ref('crafting-system.offer.collect',{name:literal(service.result(done.def.kind)?.name??done.def.kind,'en-CA')})
+          const text=ref('crafting-system.offer.collect',{name:productName(service,done.def.kind)})
           offers.push({...base,verb:'collect',kind:'pickup',intent:'use',context:{owner,target:s.id},...caption(text),
             revision:done.id+'/'+done.revision,metadata:{station:s.id,item:done.id}})
           continue
@@ -141,7 +138,7 @@ function bind(ctx:Context){
         const selected=service.selection(actor,s.id)
         const offer=!menu||selected||s.rental?service.offer(actor,s.id):undefined
         if(offer?.plan&&(!menu||selected===offer.route)){
-          offers.push({...base,verb:'work',kind:'work',...caption(terms(offer)),revision:JSON.stringify(offer.plan),metadata:{plan:offer.plan}})
+          offers.push({...base,verb:'work',kind:'work',...caption(terms(service,offer)),revision:JSON.stringify(offer.plan),metadata:{plan:offer.plan}})
           continue
         }
         // Preserve both sides of the deposit transaction before offering inspection.
@@ -208,7 +205,7 @@ function bind(ctx:Context){
     if(r.status==='refused'&&r.reason==='repair')city.notify(ref('crafting-system.notice.worn'))
     else if(r.status==='refused'&&r.reason==='worn')city.notify(ref('crafting-system.notice.dressed'))
     else if(r.status==='refused'&&['vessel','contents'].includes(r.reason)){
-      const product=service.result(inventory.get(unit)!.def.kind),name=literal(product?.name??'','en-CA')
+      const {kind}=inventory.get(unit)!.def,product=service.result(kind),name=productName(service,kind)
       city.notify(r.reason==='contents'?ref('crafting-system.notice.contents',{name}):product?.use==='fasten'?ref('crafting-system.notice.fasten'):
         product?.use==='stir'?ref('crafting-system.notice.vessel'):ref('crafting-system.notice.target',{name}))
     }
@@ -230,7 +227,7 @@ function bind(ctx:Context){
   ctx.onCleanup(service.subscribe({actor,type:'use'},e=>{
     if(e.work?.use!=='eat')return
     // The last portion takes the item with it, so its name comes from the history.
-    const kind=inventory.history(e.ids[0]).flatMap(h=>h.terms.changes).find(c=>c.kind==='issue')?.def?.kind??'',name=literal(service.result(kind)?.name??kind,'en-CA')
+    const kind=inventory.history(e.ids[0]).flatMap(h=>h.terms.changes).find(c=>c.kind==='issue')?.def?.kind??'',name=productName(service,kind)
     const left=service.product(e.ids[0])?.uses
     city.notify(left?ref('crafting-system.notice.eaten',{name,left}):ref('crafting-system.notice.finished',{name}))
   }))
@@ -240,7 +237,7 @@ function bind(ctx:Context){
     const [product,method]=JSON.parse(e.route) as string[],found=service.result(product)
     // Handwork is reported where it happens.
     if(!found?.routes.find(r=>r.id===method)?.machine)return
-    const name=service.requirement(actor,e.route)?.known==='known'?literal(found?.name??product,'en-CA'):undefined
+    const name=service.requirement(actor,e.route)?.known==='known'?productName(service,product):undefined
     if(e.type==='running'){
       const seconds=Math.ceil(service.job(e.job)?.remaining??0)
       city.notify(name?ref('crafting-system.notice.running',{name,seconds}):ref('crafting-system.notice.trial-running',{seconds}))

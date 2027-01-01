@@ -1,5 +1,6 @@
 import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
 import {fixed,english,phrase} from './things/localized-text-system/screen.ts'
+import {planned} from './things/localized-text-system/messages.ts'
 import {label as words} from './things/localized-text-system/city.ts'
 import type {CityState} from './city-state.ts'
 export const stops=['1264','1123','2515','2516','2530','2518','2519','1078']
@@ -100,7 +101,7 @@ function finishText(s:State){
   r.status='arrived'
   if(r.name==='Ren')s.obstructed=true
   if(r.name==='Imani'&&s.seconds+120>900)r.plan='09:00 make-up workshop'
-  return ref('bus.status.plan',{name:literal(r.name),plan:literal(r.plan)})
+  return ref('bus.status.plan',{name:literal(r.name),plan:planned(r.plan)})
 }
 export function act(s:State,key:string){return feedback(actText(s,key),english)}
 export function actText(s:State,key:string,city?:Pick<CityState,'record'|'money'>):Feedback{

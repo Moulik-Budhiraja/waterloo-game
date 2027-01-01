@@ -6,17 +6,19 @@ import {createInventory,itemId,profiles} from '../src/things/inventory-and-owner
 import {adapters} from '../src/things/inventory-and-ownership/providers.ts'
 
 const pack=itemId('city-property','pack'),copy=itemId('campus','Davis',1),shelf={book:5}
+// Due dates are written out in full, so the loan needs a real day: Friday April 24, 2026.
+const today=Date.UTC(2026,3,24)/86400000,now=today*1440+630
 function world(borrow=true,saved){
   const inv=createInventory(saved?.inventory),api=adapters(inv,()=>630)
   if(!saved)inv.register('city-property',1,{units:[{key:'pack',owner:'player',def:profiles.pack,place:{actor:'player',slot:'back'}}]})
-  const term=saved?.term??{...enrol(630),attended:620},data={learning:term,keys:[]}
+  const term=saved?.term??{...enrol(now),attended:now-10},data={learning:term,keys:[]}
   const history=[],notices=[]
   const save=()=>{assert.ok(api.city(data));return true}
   save()
   let choices=[],body
   const life={hasCourseCopy:api.hasCourseCopy,borrowCourseCopy:api.borrowCourseCopy},city={life,
     state:{data,record(note){history.push(note);return save()},save},p:{elapsed:1},
-    workers:[{id:'p0161'}],crowd:{encounters:{}},drive:{},clock:()=>630,workDay:()=>0,otherDuty:()=>false,
+    workers:[{id:'p0161'}],crowd:{encounters:{}},drive:{},clock:()=>630,workDay:()=>today,otherDuty:()=>false,
     show(_title,lines,rows){body=lines;choices=rows},close(){choices=[]},notify(note){notices.push(note)}}
   const rooms={active:{l:{b:{id:43250595}},level:0,toRoom:()=>[36.191,18.614]}},learning=new Learning(city,rooms)
   if(borrow){
@@ -101,7 +103,7 @@ for(const collect of [false,true])test(`full pack refuses Davis ${collect?'hold 
   assert.equal(inv.commit({...q,expected:plan.expected}).status,'committed')
   life.course(shelf).perform()
   assert.equal(term.owner,'player')
-  assert.equal(term.due,2070)
+  assert.equal(term.due,now+1440)
   assert.equal(term.pickup,undefined)
   assert.equal(life.reading.id,5)
   assert.equal(inv.get(copy).place.parent,pack)

@@ -57,7 +57,7 @@ export const trials={
     assert.deepEqual(rooms(await mail()),[[1,'MC 2054',undefined]])
     await shot('enrolled')
     await press('Wait until class')
-    assert.match(await text(),/2026-09-18 10:00/)
+    assert.match(await text(),/September 18, 2026, 10:00/)
     assert.match(await text(),/MC 2065/)
     await hang();await phone()
     assert.match(await text(),/Email · 2 unread/)

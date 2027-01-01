@@ -49,7 +49,7 @@ test('the timetable is still open on the new day after waiting until tomorrow wi
   assert.equal(phone.status().percent,50)
   assert.equal(spent(),24*hour+1000)
   assert.ok(city.open)
-  assert.equal(resolve(city.lines[1],'en-CA').text,'2026-12-18 10:00')
+  assert.equal(resolve(city.lines[1],'en-CA').text,'December 18, 2026, 10:00')
 })
 
 test('the screen uses the battery at the full rate again once a wait ends or is refused',t=>{

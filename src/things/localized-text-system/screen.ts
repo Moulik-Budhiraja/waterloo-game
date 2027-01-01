@@ -1,4 +1,4 @@
-import {ref,resolve,type Reference,type TextService,type Locale} from './index.ts'
+import {literal,ref,resolve,type Reference,type TextService,type Locale} from './index.ts'
 
 export type StaticKey=import('./index.ts').StaticKey
 type Reader=Pick<TextService,'read'|'resolve'>
@@ -21,8 +21,14 @@ export const scale=()=>mounted?.read().text??1
 function initial():Locale{
   return typeof document!=='undefined'&&document.documentElement?.lang==='fr-CA'?'fr-CA':'en-CA'
 }
+export const locale=()=>mounted?.read().locale??initial()
 export function wording(field:Reference){
   return mounted?mounted.resolve(field):resolve(field,initial())
+}
+// One catalogue line used as a value inside another, in the language it was found in.
+export function nested(field:Reference){
+  const {text,runs,locale}=wording(field)
+  return literal(text,runs.length===1?runs[0].lang:locale)
 }
 const current=new Map<StaticKey,string>()
 let version=-1
