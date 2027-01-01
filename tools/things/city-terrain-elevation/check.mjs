@@ -315,7 +315,7 @@ if(!o.offline){
       await online(url,chromium,prime,settle)
     }finally{if(server.exitCode===null){server.kill('SIGTERM');await once(server,'exit')}}
   }
-  try{await (o.root?run(realpathSync(o.root)):withViewBuild(out,run))}
+  try{await (o.root?run(realpathSync(o.root)):withViewBuild(out,run,{compressed:true}))}
   catch(e){report.failures.push(String(e.stack));console.error(e)}
   clearTimeout(limit)
 }

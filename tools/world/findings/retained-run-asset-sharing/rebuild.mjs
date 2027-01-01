@@ -49,6 +49,6 @@ if(process.argv[2]==='edited'){
 execFileSync(process.execPath,[tool('build')])
 await check(resolve('dist'))
 if(process.argv[2]==='edited'){
-  await withViewBuild(process.cwd(),check)
+  await withViewBuild(process.cwd(),check,{compressed:true})
   console.log('Rebuilt dist and fresh view served the edited identity, gzip and Brotli bytes')
 }

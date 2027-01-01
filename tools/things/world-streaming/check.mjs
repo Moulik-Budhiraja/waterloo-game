@@ -306,7 +306,7 @@ await withViewBuild(out,async root=>{
       }
     }
   }finally{try{await browser?.close()}finally{server.kill()}}
-})
+},{compressed:true})
 const pixels=async f=>{
   const img=await loadImage(join(out,f)),ctx=createCanvas(960,540).getContext('2d')
   ctx.drawImage(img,0,0)

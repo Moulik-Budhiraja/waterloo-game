@@ -476,7 +476,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const launch=sampleMac=>{
     const play=root=>measure(root,opts,sampleMac)
     const run=root=>opts.baseline?compare(realpathSync(opts.baseline),root,opts,play):play(root)
-    return opts.build?run(realpathSync(opts.build)):withViewBuild(tmpdir(),run)
+    return opts.build?run(realpathSync(opts.build)):withViewBuild(tmpdir(),run,{compressed:true})
   }
   const result=opts['mac-counters']?await withMacCounters(launch):await launch()
   console.log(JSON.stringify(result))

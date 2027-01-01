@@ -19,9 +19,11 @@ async function checkCampus(scratch){
     return (await import('./things/campus-building-registry/pack.mjs')).verifyPack('public',scratch)
 }
 
-// A view owns its entire build, including compressed variants. Clones retain
-// source mtimes, so never reuse sidecars from an earlier capture.
-export async function withViewBuild(parent,capture,clone=process.platform==='darwin'?clonePublic:null){
+// A view owns its entire build. Clones retain source mtimes, so never reuse
+// sidecars from an earlier capture. Captures run over loopback, where gzip and
+// Brotli cost far more to make than they save. Set compressed when the check
+// reads encoded sizes or compares transfers with a release.
+export async function withViewBuild(parent,capture,{compressed=false,clone=process.platform==='darwin'?clonePublic:null}={}){
   if(stagedViews.getStore())return capture(stagedViews.getStore())
   const assets=realpathSync('public')
   const destination=realpathSync(parent)
@@ -31,7 +33,7 @@ export async function withViewBuild(parent,capture,clone=process.platform==='dar
   try{
     const verifyCopy=await checkCampus(temp)
     copyPublic(out,clone)
-    await build(out,true,verifyCopy)
+    await build(out,{view:true,compressed,verifyCopy})
     return await capture(out)
   }finally{
     rmSync(temp,{recursive:true,force:true})
@@ -69,6 +71,15 @@ export function resourceIds(){
   }}
 }
 
+// The server prefers a sidecar over the file it sits beside, whatever its age.
+function dropSidecars(dir){
+  const entries=readdirSync(dir,{withFileTypes:true}),names=new Set(entries.map(e=>e.name))
+  for(const entry of entries){
+    if(entry.isDirectory())dropSidecars(join(dir,entry.name))
+    else if(/\.(gz|br)$/.test(entry.name)&&names.has(entry.name.slice(0,-3)))rmSync(join(dir,entry.name))
+  }
+}
+
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex')
 const version=bytes=>digest(bytes).slice(0,12)
 // Versions by folder for src/asset-versions.ts, one per file so that a deploy only
@@ -84,7 +95,7 @@ function assetVersions(out){
   return folders
 }
 
-async function build(out,view=false,verifyCopy){
+async function build(out,{view=false,compressed=true,verifyCopy}={}){
   // The standalone view fixture copies only this bundler and a minimal shell.
   if(existsSync('src/things')||existsSync('package.json'))
     (await import('./things/localized-text-system/inventory.mjs')).report()
@@ -148,6 +159,7 @@ async function build(out,view=false,verifyCopy){
   writeFileSync(out+'/index.html',readFileSync('index.html','utf8')
     .replace('<script id="game-module"',list=>'<script defer src="assets/versions.js?v=__BUILD__"></script>\n  '+list)
     .replace(/([\w./-]+)\?v=__BUILD__/g,(_,file)=>file+'?v='+version(readFileSync(join(out,file)))).replaceAll('__BUILD__',stamp))
+  if(!compressed){dropSidecars(out);return}
   function compress(dir) {
     for(const file of readdirSync(dir)) {
       const name=join(dir,file)

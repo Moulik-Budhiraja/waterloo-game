@@ -115,4 +115,4 @@ await withViewBuild(out,root=>withStagedViews(root,async()=>{
     }
     await baseline(dir,n,device,viewport)
   }
-}))
+}),{compressed:true})

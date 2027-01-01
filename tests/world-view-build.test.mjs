@@ -6,7 +6,7 @@ import {get} from 'node:http'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {copyFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,symlinkSync,utimesSync,writeFileSync} from 'node:fs'
-import {brotliDecompressSync,gunzipSync} from 'node:zlib'
+import {brotliCompressSync,brotliDecompressSync,gunzipSync,gzipSync} from 'node:zlib'
 import {withViewBuild} from '../tools/build.mjs'
 
 const asset='assets/nested/map.bin',removed='assets/nested/old.json'
@@ -78,7 +78,7 @@ test('local play serves the current sources on loopback and cleans up without to
   assert.deepEqual(readdirSync(dir).filter(f=>f.startsWith('.view-')),[])
 })
 
-async function checkServer(root,expected,deleted=false){
+async function checkServer(root,expected,{deleted=false,plain=false}={}){
   const args=root?['--view-root',root]:[]
   const server=spawn(process.execPath,['tools/server.mjs',...args],{
     env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']
@@ -96,8 +96,8 @@ async function checkServer(root,expected,deleted=false){
         for await(const chunk of response)chunks.push(chunk)
         assert.equal(response.statusCode,file===removed?404:200)
         if(file===asset){
-          assert.equal(response.headers['content-encoding']??'identity',encoding)
-          assert.deepEqual(decode(Buffer.concat(chunks)),expected)
+          assert.equal(response.headers['content-encoding']??'identity',plain?'identity':encoding)
+          assert.deepEqual(plain?Buffer.concat(chunks):decode(Buffer.concat(chunks)),expected)
         }
       }
     }
@@ -117,14 +117,30 @@ test('view rebuilds isolate old compressed files, concurrent captures and releas
     for(const suffix of ['.gz','.br'])copyFileSync(join(first,asset+suffix),'public/'+asset+suffix)
     for(let i=0;i<2;i++)await withViewBuild(dir,async next=>{
       assert.notEqual(first,next)
-      await checkServer(next,updated,true)
+      await checkServer(next,updated,{deleted:true})
       writeFileSync(join(next,asset),'other')
       assert.deepEqual(readFileSync('public/'+asset),updated)
-    })
+    },{compressed:true})
     await checkServer(first,original)
     await checkServer(null,original)
-  })
+  },{compressed:true})
   assert.deepEqual(readdirSync(dir).filter(f=>f.startsWith('.view-')),[])
+})
+
+test('ordinary captures skip compression and never serve a planted sidecar',async t=>{
+  const dir=fixture(t),lone='assets/nested/archive.json.gz'
+  for(const [suffix,encode] of [['.gz',gzipSync],['.br',brotliCompressSync]]){
+    writeFileSync('public/'+asset+suffix,encode(updated))
+    writeFileSync('public/index.html'+suffix,encode('old page'))
+  }
+  // A compressed file with no original beside it is an asset in its own right.
+  writeFileSync('public/'+lone,gzipSync('{}'))
+  await withViewBuild(dir,async root=>{
+    await checkServer(root,original,{plain:true})
+    assert.deepEqual(readdirSync(root,{recursive:true}).filter(f=>/\.(gz|br)$/.test(f)),[join(lone)])
+    assert.deepEqual(readFileSync(join(root,lone)),readFileSync('public/'+lone))
+  })
+  assert.ok(existsSync('public/'+asset+'.br'),'Only the staged copy may be cleaned')
 })
 
 test('partial clones are discarded and failed builds and captures clean up',async t=>{
@@ -134,16 +150,16 @@ test('partial clones are discarded and failed builds and captures clean up',asyn
     writeFileSync(join(out,'stale.bin.gz'),'partial')
     throw Error('clone unavailable')
   }
-  await withViewBuild(dir,root=>checkServer(root,original),null)
+  await withViewBuild(dir,root=>checkServer(root,original,{plain:true}),{clone:null})
   await withViewBuild(dir,async root=>{
     assert.ok(!existsSync(join(root,'stale.bin.gz')))
-    await checkServer(root,original)
-  },interrupted)
+    await checkServer(root,original,{plain:true})
+  },{clone:interrupted})
   await assert.rejects(withViewBuild(dir,()=>{throw Error('capture failed')}),/capture failed/)
   await assert.rejects(withViewBuild('public/assets',()=>assert.fail('recursive copy')),/outside public/)
-  await assert.rejects(withViewBuild(dir,()=>assert.fail('served incomplete output'),out=>{
+  await assert.rejects(withViewBuild(dir,()=>assert.fail('served incomplete output'),{clone(out){
     rmSync('public',{recursive:true})
     interrupted(out)
-  }),{code:'ENOENT'})
+  }}),{code:'ENOENT'})
   assert.deepEqual(readdirSync(dir).filter(f=>f.startsWith('.view-')),[])
 })
