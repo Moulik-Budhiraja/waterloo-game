@@ -1,8 +1,12 @@
 import {trafficKey,type CityState,type Item} from '../../city-state.ts'
 import {models,type Model} from '../../device-market.ts'
-import {itemId,profiles,key,type Inventory,type Change,type Request,type Definition,type Place} from './index.ts'
+import {decode,encode} from '../food-and-drink-items/state.ts'
+import {itemId,profiles,key,tail,type Inventory,type Change,type Request,type Definition,type Place} from './index.ts'
 
-export type Book={receipts:Request[],food?:string,looseFood?:Record<string,Item>,projectile?:string,phone?:string,units:Record<string,string>}
+export type Book={receipts:Request[],
+  // The last receipt let go of for each producer, and what the food journal made of them.
+  folded?:[string,number][],served?:{through:number,serials:[string,number][]},
+  food?:string,looseFood?:Record<string,Item>,projectile?:string,phone?:string,units:Record<string,string>}
 export type Binding=ReturnType<typeof bindCity>
 const source='city-property',player='player',shop='food-counter',pack=itemId(source,'pack'),original=itemId(source,'original')
 const packed={parent:pack,slot:'main'},pocket={actor:player,slot:'pocket2'}
@@ -24,16 +28,39 @@ export function outfit(s:Inventory){
   ]})
 }
 const unconfirmed=new WeakMap<Book,number>()
-export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n:number)=>string){
+// `stored` reads each producer's last folded serial back from the inventory record in storage.
+export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n:number)=>string,
+  stored:()=>ReadonlyMap<string,number>|undefined=()=>undefined){
   const d=city.data,existing=d.property
   if(existing&&(!Array.isArray(existing.receipts)||!existing.units||typeof existing.units!=='object'))throw Error('Invalid city property book')
   const book:Book=d.property??={receipts:[],units:{}}
   outfit(s)
   const cutoff=unconfirmed.get(book)??book.receipts.length
-  const conflicts=s.reconcile(source,book.receipts.slice(0,cutoff))
+  let disputed=false
+  function reconcile(receipts=book.receipts){
+    const conflicts=s.reconcile(source,receipts,new Map(book.folded))
+    disputed=!!conflicts.length
+    return conflicts
+  }
+  const conflicts=reconcile(book.receipts.slice(0,cutoff))
   for(const terms of book.receipts.slice(cutoff))s.settleSale(terms,{source,confirm:()=>'pending'})
   if(conflicts.length)console.warn("Disputed city property",conflicts)
   let writing=false,durable=false,retry=unconfirmed.has(book)
+  // A receipt is only needed until the inventory record in storage holds its
+  // effects for good. Nothing is let go before that record is really written,
+  // and nothing at all while any property is disputed.
+  function prune(){
+    if(writing||retry||disputed||!handling.fold||book.receipts.length<tail||
+      !book.receipts.some(q=>q.serial<=s.folded(q.producer)))return
+    const safe=stored()
+    if(!safe)return
+    const old=(q:Request)=>q.serial<=(safe.get(q.producer)??0),done=book.receipts.filter(old)
+    if(!done.length||!handling.fold(done))return
+    const folded=new Map(book.folded)
+    for(const q of done)folded.set(q.producer,Math.max(q.serial,folded.get(q.producer)??0))
+    book.folded=[...folded]
+    book.receipts=book.receipts.filter(q=>!old(q))
+  }
   const next=(k:string)=>itemId(source,key(k,s.serial(source)),1)
   // The cash owner stores exact accepted terms alongside its balance, even for
   // changes between sales. This makes later receipt revisions replayable.
@@ -47,6 +74,7 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
   function transact(changes:Change[],apply:()=>boolean,actor=player,sale?:Request['sale'],producer=source){
     const q=preview(changes,actor,sale,producer)
     if(!q)return false
+    prune()
     const serving=d.item?.exchange&&book.food
     const result=s.settleSale(q,{source,confirm(terms){
       writing=true;durable=false
@@ -60,7 +88,7 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
         return durable?'durable':'pending'
       }finally{writing=false}
     }})
-    if(retry&&durable){retry=false;unconfirmed.delete(book);s.reconcile(source,book.receipts)}
+    if(retry&&durable){retry=false;unconfirmed.delete(book);reconcile()}
     // A hit moves the same serving into looseFood. Emptying its dish here
     // would invalidate the pack revision captured by the same impact.
     if(result.status==='committed'&&serving&&!d.item&&!book.looseFood?.[serving])handling.exchange?.empty()
@@ -76,6 +104,8 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
   const handling:{
     fit?:(item:Item)=>boolean
     returned?:(item:Item)=>void
+    // The food journal counts old receipts before they go. It refuses when it is disputed.
+    fold?:(receipts:Request[])=>boolean
     exchange?:{fits:(def:Definition,place:Place)=>boolean,collect:()=>void,empty:()=>void}
   }={}
   // Phone Take has two contacts: first the order goes in the pack, then
@@ -292,18 +322,27 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
     save(write:()=>boolean):boolean{
       if(writing)return durable=write()
       if(city.outcome&&!city.outcome())return false
+      prune()
       const changed=sync()
       if(changed!==undefined)return changed&&durable
       const ok=write()
-      if(ok&&retry){retry=false;unconfirmed.delete(book);s.reconcile(source,book.receipts)}
+      if(ok&&retry){retry=false;unconfirmed.delete(book);reconcile()}
       return ok
     }
   }
   city.property=binding
-  if(!existing&&d.item&&!book.food)order(d.item,0,store,true)
-  if(!existing)for(const model of models){
-    const offer=d.devices?.offers[model]
-    if(offer&&offer.buyer!==undefined&&!book.units[model])device(model,offer.version,offer.seller.id,offer.buyer,offer.amount,store,true)
+  // An older game can't read a folded inventory. Until the player is back on
+  // this one it sells, serves and eats with no property record, so what the city
+  // says they carry replaces the serving left here.
+  const unit=book.food?s.get(book.food):undefined,record=decode(unit?.def.condition)
+  if(unit&&record&&(unit.def.kind!==d.item?.type||unit.def.portions!==d.item.left))
+    transact([{kind:'retire',id:unit.id,cause:encode({version:1,unit:{...record.unit,outcome:'retired'}})}],()=>{delete book.food;return store()})
+  if(!disputed){
+    if(d.item&&!book.food)order(d.item,0,store,true)
+    for(const model of models){
+      const offer=d.devices?.offers[model]
+      if(offer&&offer.buyer!==undefined&&!book.units[model])device(model,offer.version,offer.seller.id,offer.buyer,offer.amount,store,true)
+    }
   }
   // A full pack could also leave a paid car without its card.
   for(const lock of [...d.keys,...d.taken])if(!['cab key','plaza-motorcycle',d.fleet?.vin].includes(lock)&&!book.units[key(lock)]&&!trafficKey(lock))drive(lock,d.keys.includes(lock),store,true)

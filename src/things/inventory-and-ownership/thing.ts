@@ -5,7 +5,7 @@ import type {Thing,Context} from '../feature-modules/index.ts'
 import type {Residents} from '../resident-model/index.ts'
 import type {SaveState,Snapshot} from '../save-state/service.ts'
 import {links} from '../game-clock/live.ts'
-import {accepts,count,createInventory,profiles,key,itemId,check,type Data,type Inventory,type Request} from './index.ts'
+import {accepts,count,createInventory,folded,profiles,key,itemId,check,tail,type Data,type Inventory,type Request} from './index.ts'
 
 const id='inventory-and-ownership',source='resident-model'
 // Each of these keeps a record about things in this one, and lets go of what it
@@ -154,7 +154,9 @@ export default {
       bind(ctx,inv,r,store)
       const state=ctx.city.state
       ctx.onCleanup(()=>{delete state.property})
-      bindCity(state,inv,r.minute,n=>r.resolve("city",n)??key("city",n))
+      bindCity(state,inv,r.minute,n=>r.resolve("city",n)??key("city",n),
+        ()=>store.snapshot(id,'status').status==='durable'?folded(store.snapshot(id).record!.data as Data):undefined)
+      due||=state.data.property!.receipts.length>=tail
       install(ctx,inv,r)
       services.set(ctx.city,inv)
       ctx.onCleanup(()=>services.delete(ctx.city))
@@ -178,10 +180,12 @@ export default {
       // earlier stops features that set up their own things, and with them the game.
       if(!readable)inv.pause(true)
       // Shrink an old save on the first frame, before the player spends
-      // anything.
+      // anything. The small inventory has to land before the city lets go of
+      // the receipts behind it.
       if(!due)return
       due=false
       ctx.checkpoint()
+      ctx.city.state.save()
     }}
   }
 } satisfies Thing

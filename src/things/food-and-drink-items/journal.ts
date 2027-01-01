@@ -48,6 +48,17 @@ export class Journal {
   // The city receipts and Inventory have already reconciled. A snapshot is
   // only a cache. A missing tail is replayed without firing a second effect.
   try{
+   const {served}=env.book
+   if(served){
+    // Those receipts are gone. Every serving left over from them carries its
+    // own record, and the receipts that remain replay on top.
+    for(const v of env.inventory.byProvider(source)){
+     const unit=decode(v.def.condition)?.unit
+     if(unit)this.track(unit)
+    }
+    this.through=served.through
+    for(const [producer,serial] of served.serials)this.serials.set(producer,serial)
+   }
    for(const request of env.book.receipts){
     const changes=this.read(request.changes)
     if(!changes.length)continue
@@ -65,9 +76,14 @@ export class Journal {
      if(u?.left&&u.recipient!==undefined&&at?.left===u.left&&at.recipient===u.recipient)this.timers.set(id,t)
     }
     if(saved.through===this.through){
-     check(saved.units.length===this.units.size&&saved.doses.length===this.doses.size)
-     for(const u of saved.units)check(canonical(this.units.get(u.id))===canonical(u))
-     for(const d of saved.doses)check(canonical(this.doses.get(d.key))===canonical(d))
+     for(const u of saved.units){
+      const now=this.units.get(u.id)
+      check(now?canonical(now)===canonical(u):served&&!env.inventory.get(u.id))
+     }
+     for(const d of saved.doses){
+      const now=this.doses.get(d.key)
+      check(now?canonical(now)===canonical(d):served)
+     }
     }
    }
    for(const u of this.units.values()){
@@ -76,9 +92,29 @@ export class Journal {
     check(v&&v.def.mass===loadOf(u).gross&&(v.def.portions??0)===u.left&&decode(v.def.condition)?.unit.id===u.id,'contradiction')
    }
   }catch{this.disputed=true}
+  env.binding.handling.fold=receipts=>this.fold(receipts)
  }
  get revision(){return this.through}
  get blocked(){return this.disputed}
+ // Count receipts the city is about to let go of, so a later replay can start after them.
+ private fold(receipts:Request[]){
+  if(this.disputed)return false
+  const {book}=this.env,serials=new Map(book.served?.serials)
+  let through=book.served?.through??0
+  for(const {changes} of receipts){
+   const records=this.read(changes)
+   if(records.length)through++
+   for(const {command} of records)if(command)serials.set(command.producer,command.serial)
+  }
+  book.served={through,serials:[...serials]}
+  return true
+ }
+ // What storage needs. The receipts and the units themselves hold the rest.
+ record():Snapshot{
+  const all=this.save(),open=new Set(all.units.filter(u=>u.left&&this.env.inventory.get(u.id)).map(u=>u.id))
+  return {...all,highWater:all.highWater?.filter(([id])=>open.has(id)),units:all.units.filter(u=>open.has(u.id)),
+   doses:all.doses.filter(d=>open.has(d.unit)),timers:all.timers.filter(([id])=>open.has(id))}
+ }
  save():Snapshot{
   check(!this.disputed,'disputed food history')
   return {through:this.through,highWater:[...this.highWater],units:[...this.units.values()].sort((a,b)=>a.id<b.id?-1:1),
@@ -92,16 +128,19 @@ export class Journal {
    return [record]
   })
  }
+ private track(unit:Food,eaten=false){
+  this.units.set(unit.id,freeze(unit))
+  if(!unit.left)this.highWater.delete(unit.id)
+  else this.highWater.set(unit.id,Math.max(unit.cursor,this.highWater.get(unit.id)??0))
+  if(unit.recipient!==undefined&&unit.left){
+   if(eaten||!this.timers.has(unit.id))this.timers.set(unit.id,interval(unit.recipient))
+  }else this.timers.delete(unit.id)
+ }
  private apply(changes:RecordChange[]){
   this.through++
   for(const change of changes){
    const {unit,dose,command}=change
-   this.units.set(unit.id,freeze(unit))
-   if(!unit.left)this.highWater.delete(unit.id)
-   else this.highWater.set(unit.id,Math.max(unit.cursor,this.highWater.get(unit.id)??0))
-   if(unit.recipient!==undefined&&unit.left){
-    if(dose||!this.timers.has(unit.id))this.timers.set(unit.id,interval(unit.recipient))
-   }else this.timers.delete(unit.id)
+   this.track(unit,!!dose)
    if(dose){
     check(!this.doses.has(dose.key),'repeated dose')
     this.doses.set(dose.key,freeze(dose))

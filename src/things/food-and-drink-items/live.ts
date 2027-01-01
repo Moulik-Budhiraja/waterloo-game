@@ -111,7 +111,7 @@ export function install(ctx:Context,service:FoodItems){
   const receipt=book!.receipts.at(-1)
   if(receipt&&i.recorded(receipt)!=='saved')
    return confirmed??{through:0,units:[],timers:[],doses:[]}
-  const data=journal.save(),air=city.projectile
+  const data=journal.record(),air=city.projectile
   if(air&&flight&&journal.readUnit(flight.id)?.flight)data.flight={...flight,xyz:air.mesh.position.toArray(),
    velocity:air.v.toArray(),q:air.mesh.quaternion.toArray(),remaining:Math.max(0,air.end-p.elapsed)}
   confirmed=data
