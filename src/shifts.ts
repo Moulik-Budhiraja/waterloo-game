@@ -94,6 +94,8 @@ export function syncShift(city:CityState,c:Workplace){
     reply(s,fixed(establishedAttendance(s)?'shifts.response.attendance-interrupted-check-in-again':'shifts.response.unattended'))
     city.save()
   }
+  // A wait for tomorrow's roster still passes today's afternoon. That isn't the roster's day yet.
+  if(c.day<s.day)return
   // A saved offer can already be past the sign-in cutoff without a new clock tick.
   const deadline=c.day>s.day||minute>=855
   const expiredOffer=deadline&&(s.phase==='vacancy'||s.phase==='offer')
@@ -115,6 +117,16 @@ export function syncShift(city:CityState,c:Workplace){
     s.minute=minute
     city.save()
   }
+}
+// Older saves ran tomorrow's roster through today's afternoon, so it loads hours ahead of its own clock
+// with the opening already given to Lee. Lessons end by 14:00, so moving it back never frees paid time.
+export function recoverRoster(s:Roster|undefined,day:number,minute:number){
+  if(!s||s.day!==day||s.minute<855||s.minute<=minute||!['ask','apply','interview','training','reserve'].includes(s.phase))return
+  s.minute=minute
+  if(s.phase!=='reserve'||!s.absent||minute>=855)return
+  s.phase='vacancy'
+  s.reserve=undefined
+  s.reply='';delete s.replyFields
 }
 const lessons=[fixed('shifts.lesson.kitchen-safety'),fixed('shifts.lesson.allergen-checks'),fixed('shifts.lesson.supervised-handoff')]
 export function trainingWindow(s:Roster){
@@ -246,13 +258,21 @@ export function shiftPage(city:CityState,c:Workplace){
     case 'working':
       screen.push(ref('shifts.screen.pickup-open-count-minutes-worked',{count:s.paid}))
       if(mealDue(s))atTill(fixed('shifts.button.take-meal-break'),()=>{
-        s.ticket=undefined
-        s.served=false
-        delete s.attended
-        advance(s.minute+breakMinutes)
-        if(s.minute===closing){endUnfinished(s);return}
-        s.phase='meal'
-        reply(s,fixed('shifts.response.the-lead-covered-your-30-minute-unpaid-break'))
+        const rest=(s:Roster,message:Reference)=>{
+          s.ticket=undefined
+          s.served=false
+          s.attended=0
+          s.minute+=breakMinutes
+          if(s.minute===closing){endUnfinished(s);return}
+          s.phase='meal'
+          reply(s,message)
+        }
+        // Live minutes that reached 18:00 have no later paid block to join, so the break pays them.
+        if(s.served&&s.attended)pay(fixed('shifts.wage.biryani-till'),s.minute,s.rate,(next,minutes)=>{
+          next.paid+=minutes
+          rest(next,ref('shifts.response.earned-amount-before-break',{amount:minutes*s.rate}))
+        })
+        else rest(s,fixed('shifts.response.the-lead-covered-your-30-minute-unpaid-break'))
       })
       else if(s.served)atTill(s.meal?fixed('shifts.button.work-until-22-00'):fixed('shifts.button.work-until-18-00'),()=>{
         const end=s.meal?closing:1080
