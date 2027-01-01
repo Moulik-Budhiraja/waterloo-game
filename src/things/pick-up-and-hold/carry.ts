@@ -4,7 +4,7 @@ import type {Context} from '../feature-modules/index.ts'
 import type {Inventory} from '../inventory-and-ownership/index.ts'
 import {satchelPair} from '../held-props-and-grips/families.ts'
 import {bounds,point,both,defaults,type Point,type Profile} from '../held-props-and-grips/profiles.ts'
-import {ref} from '../localized-text-system/index.ts'
+import {ref,type StaticKey} from '../localized-text-system/index.ts'
 import {fixed} from '../localized-text-system/screen.ts'
 
 // For providers with verified rectangular side faces or the two existing

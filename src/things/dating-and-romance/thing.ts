@@ -136,7 +136,7 @@ export default {
       options.push(choice(ref('dating-and-romance.choice.change',{activity:taste(p.activity)}),()=>edit(true,activities[(activities.indexOf(p.activity)+1)%3])),
         choice(label(p.prompt?'dating-and-romance.choice.introductions-off':'dating-and-romance.choice.introductions-on'),()=>edit(true,p.activity,!p.prompt)),
         choice(label('dating-and-romance.choice.withdraw'),withdraw),...records(),choice(label('phone.home.back'),()=>devices.inbox()))
-      const profile:Line=row?()=>ref('dating-and-romance.page.profile',{name:verbatim(row.name),age:row.age,routine:routine(row.routine),activity:taste(row.activity)}):
+      const profile:Line=row?()=>ref('dating-and-romance.page.profile',{name:verbatim(row.name),age:row.age!,routine:routine(row.routine),activity:taste(row.activity)}):
         label('dating-and-romance.page.none')
       const text=message?[message,profile]:profile
       // Keep the handset scroller and live buttons unless their targets or labels changed.

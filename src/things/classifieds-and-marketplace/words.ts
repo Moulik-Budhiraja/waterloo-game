@@ -10,7 +10,7 @@ export const clock=(t:number)=>Math.floor((t+offset(t)*60000)%length/60000)
 export const at=(t:number)=>({day:t,time:clock(t)})
 
 // The market, its saves and the payment name a refusal by its English sentence.
-const lines=new Map<string,Reference>(saidMessages.map(m=>[m['en-CA'],fixed(m.id)]))
+const lines=new Map<string,Reference>(saidMessages.map(m=>[String(m['en-CA']),fixed(m.id)]))
 export function said(text:string):Reference|undefined{
   const short=/^(You|They)’re \$(\d+(?:\.\d\d)?) short$/.exec(text)
   if(short)return ref('classifieds-and-marketplace.trade.short',{who:short[1]==='You'?'you':'they',amount:price(Number(short[2]))})
