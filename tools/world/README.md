@@ -6,7 +6,7 @@ Use the [T3 skill](https://world.moulik.dev/SKILL.md) in an up-to-date checkout.
 
 ## Shared source
 
-The board holds a Git revision and the incremental Git packs since the last GitHub checkpoint. Each claim extracts that revision into its own `source` folder. Edit and test there. Put durable research in `tools/world/findings/ID/` and keep screenshots, scratch scripts and logs outside source. Run board commands from the original checkout. Your branch, index and uncommitted edits stay separate. Use Git 2.38 or newer and tar.
+The board holds a Git revision and the incremental Git packs since the last GitHub checkpoint. Each claim extracts that revision into its own `source` folder. Edit and test there. Put durable research in `tools/world/findings/ID/` and keep screenshots, scratch scripts and logs outside source. Run board commands from the original checkout. Your branch, index and uncommitted edits stay separate. The `.index` file beside each source folder makes the next heartbeat faster and is safe to delete. Use Git 2.38 or newer and tar.
 
 Heartbeat refreshes the source and merges concurrent edits. Run it before final checks and retest affected changes. If a merge conflicts, inspect incoming.patch beside the source folder, resolve the files in source, run `npm run -s world -- resolve` and retest. For native workers use the same task prefix with `resolve`. A successful submission shares the changed files immediately, including binary assets. Blocked work stays local. A task can contain up to 96 MiB of compressed Git changes.
 

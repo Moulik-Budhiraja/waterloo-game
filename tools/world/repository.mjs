@@ -1,4 +1,5 @@
 import {execFileSync} from 'node:child_process'
+import {createHash} from 'node:crypto'
 import {closeSync,lstatSync,openSync,readdirSync,renameSync,readFileSync,existsSync,mkdirSync,mkdtempSync,rmSync,symlinkSync,writeFileSync,writeSync} from 'node:fs'
 import {dirname,join,resolve} from 'node:path'
 import {tmpdir} from 'node:os'
@@ -166,19 +167,49 @@ export function repository(root=process.env.WORLD_SOURCE||process.cwd(),ref='ref
   }finally{closeSync(fd)}
  }
  function stage(job){
-  // A disposable index reads only this task's files. The user's index and
+  // A private index reads only this task's files. The user's index and
   // working tree, including any uncommitted edits, are never staged.
-  const tmp=mkdtempSync(join(tmpdir(),'world-index-'))
-  const env={...process.env,GIT_DIR:dir,GIT_WORK_TREE:job.source,GIT_INDEX_FILE:join(tmp,'index')}
-  const run=(...args)=>execFileSync('git',args,{...options,env,cwd:job.source}).toString().trim()
+  // It stays beside the source so the next call hashes only changed files.
+  const kept=job.source+'.index',tmp=mkdtempSync(kept+'-'),index=join(tmp,'index')
+  const env={...process.env,GIT_DIR:dir,GIT_WORK_TREE:job.source,GIT_INDEX_FILE:index}
+  // The task has a complete source tree. Neither the checkout's sparse paths
+  // nor its file monitor describe this folder.
+  const config=['-c','core.fsmonitor=false','-c','core.sparseCheckout=false','-c','index.skipHash=false']
+  const run=(...args)=>execFileSync('git',[...config,...args],{...options,env,cwd:job.source}).toString().trim()
   try{
-   run('read-tree',job.base)
-   run('add','-A','--','.')
+   // Git locks single commands, not this sequence. Renaming the kept index
+   // claims it, so a parallel heartbeat finds none and starts afresh. It also
+   // preserves the timestamp Git needs to notice edits from the same second.
+   try{
+    renameSync(kept,index)
+    // Git no longer verifies this checksum when it reads an index.
+    const bytes=readFileSync(index),end=bytes.length-20
+    if(!createHash('sha1').update(bytes.subarray(0,end)).digest().equals(bytes.subarray(end)))throw Error('Damaged index')
+    // Without -i Git refuses files edited again since the last call.
+    run('read-tree','-i','-m',job.base)
+   }catch{
+    // Windows can briefly keep a discarded index open after Git exits.
+    rmSync(tmp,{recursive:true,maxRetries:5})
+    mkdirSync(tmp,{mode:0o700})
+    run('read-tree',job.base)
+   }
+   // Concurrent Windows writers can race to publish the same loose object.
+   // Only retry these idempotent writes, never an update to a shared ref.
+   function publish(write){
+    try{return write()}
+    catch(error){
+     if(process.platform!=='win32'||!/unable to write file [^\r\n]*[/\\]objects[/\\][a-f0-9]{2}[/\\][a-f0-9]+: Permission denied/.test(error.stderr))throw error
+     return write()
+    }
+   }
+   publish(()=>run('add','-A','--','.'))
    if(run('diff','--cached','--name-only',job.base,'--','node_modules','dist',':(glob)**/.env*',':(glob)**/*.pem',':(glob)**/*.key'))
     throw Error('Move credentials and generated directories outside the source folder')
-   const tree=run('write-tree')
-   return tree===text('rev-parse',job.base+'^{tree}')?job.base:text('commit-tree',tree,'-p',job.base,'-m',job.title)
-  }finally{rmSync(tmp,{recursive:true,force:true})}
+   const tree=publish(()=>run('write-tree'))
+   // Losing the kept index only costs time.
+   try{renameSync(index,kept)}catch{}
+   return tree===text('rev-parse',job.base+'^{tree}')?job.base:publish(()=>text('commit-tree',tree,'-p',job.base,'-m',job.title))
+  }finally{rmSync(tmp,{recursive:true,force:true,maxRetries:5})}
  }
  const diff=(a,b,...args)=>git(['diff','--binary','--no-ext-diff','--no-renames',...args,a,b])
  function applyPatch(source,a,b){
@@ -190,7 +221,7 @@ export function repository(root=process.env.WORLD_SOURCE||process.cwd(),ref='ref
    diff(a,b,'--output='+patch)
    if(lstatSync(patch).size)execFileSync('git',['apply','--whitespace=nowarn',patch],{...options,cwd:source,
     env:{...process.env,GIT_CEILING_DIRECTORIES:dirname(source)}})
-  }finally{rmSync(temp,{recursive:true,force:true})}
+  }finally{rmSync(temp,{recursive:true,force:true,maxRetries:5})}
  }
  async function refresh(call,job,save,resolveConflict=false){
   if(!job.source){
@@ -259,5 +290,5 @@ export function repository(root=process.env.WORLD_SOURCE||process.cwd(),ref='ref
    }catch(e){if(e.message!=='World changed'||i===4)throw e}
   }
  }
- return {pull,materialize,refresh,submit,git,text,unpack}
+ return {pull,materialize,refresh,submit,stage,git,text,unpack}
 }
