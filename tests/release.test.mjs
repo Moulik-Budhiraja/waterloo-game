@@ -119,6 +119,20 @@ test('only a release is announced, and every other failure goes on to its handle
   assert.equal(await ask(),'failed 3','a lost connection')
   net.rule=()=>new Response('Bad gateway',{status:502})
   assert.equal(await ask(),'failed 3','a server in trouble')
+  // A server that stops answering holds nothing up for good.
+  let stop=new AbortController()
+  const silent=()=>new Promise((_,reject)=>stop.signal.addEventListener('abort',e=>reject(e.target.reason)))
+  t.mock.method(AbortSignal,'timeout',()=>stop.signal)
+  net.rule=silent
+  const stalled=ask()
+  await wait(20)
+  stop.abort(Error('Timed out'))
+  assert.equal(await stalled,'failed 3','no answer')
+  stop=new AbortController()
+  net.rule=name=>name==='start.json'?undefined:silent()
+  net.version=later
+  assert.equal(await Promise.race([ask(),wait(5000)]),'updated 1, failed 0','one answer of three')
+  net.version=version
   net.rule=undefined
   for(const [what,change] of [['map',{version:later}],['ground plan',{pages:{'0_0':'sha256-new'}}],['game',{build:'main.js?v=def456'}]]){
     const before={...net}

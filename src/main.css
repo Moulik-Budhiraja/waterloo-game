@@ -54,8 +54,8 @@ kbd{padding:2px 6px;border:1px solid #ffffff88;border-radius:4px;font:700 13px/1
 .walking:not(.hints-always) #help{opacity:0}
 #updated{position:absolute;z-index:5;top:max(24%,17% + 60px,var(--top) + 92px);left:50%;transform:translateX(-50%);width:max-content;max-width:min(460px,calc(100% - var(--left) - var(--right)));display:flex;align-items:center;gap:16px;border-radius:8px;color:#fff;background:#172421ee;padding:11px 16px;font-size:15px;pointer-events:none}
 /* On the map page it lies over the map, clear of the destinations, the credit and the scale. */
-.paused #updated{top:auto;bottom:calc(54px + env(safe-area-inset-bottom));left:calc(var(--left) + clamp(266px,24vw,370px) + 12px);right:var(--right);transform:none;width:fit-content;max-width:460px;margin-inline:auto}
-#updated[inert]{visibility:hidden}
+.paused #updated{z-index:3;top:auto;bottom:calc(54px + env(safe-area-inset-bottom));left:calc(var(--left) + clamp(266px,24vw,370px) + 12px);right:var(--right);transform:none;width:fit-content;max-width:460px;margin-inline:auto}
+#updated[inert],.editing #updated{visibility:hidden}
 [data-text-scaled] #updated{font-size:calc(15px * var(--ui-text))}
 #reload{flex:none;min-width:44px;min-height:44px;padding:0 16px;color:#192123;background:var(--gold);border-radius:5px;pointer-events:auto}
 /* Waiting for the connection cannot bring back the files that a release replaced. */

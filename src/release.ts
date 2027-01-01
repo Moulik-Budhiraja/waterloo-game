@@ -3,19 +3,19 @@
 // map and its ground with what the server lists now.
 async function replaced(version:string,plans?:Record<string,string>){
   const listed=async(url:string,differs:(text:string)=>boolean)=>{
-    const r=await fetch(url+'?now='+Date.now())
-    return r.ok&&differs(await r.text())
+    const r=await fetch(url+'?now='+Date.now(),{signal:AbortSignal.timeout(15000)})
+    if(!r.ok||!differs(await r.text()))throw Error('Not replaced')
   }
   const build=document.getElementById('game-module')?.getAttribute('src')?.match(/main\.js\?v=\w+/)?.[0]
-  const answers=await Promise.allSettled([
+  // One that differs is enough, so a slow answer to another does not hold it up.
+  return Promise.any([
     listed('/',page=>!!build&&!page.includes(build)),
     listed('/assets/things/world-streaming/start.json',text=>JSON.parse(text).version!==version),
     listed('/assets/things/ground-surfaces/manifest.json',text=>{
       const {pages}=JSON.parse(text)
       return !!plans&&Object.keys(plans).some(key=>pages[key]!==plans[key])
     })
-  ])
-  return answers.some(a=>a.status==='fulfilled'&&a.value)
+  ]).then(()=>true,()=>false)
 }
 // Stands in front of whatever a failed map file reports to. `updated` is called once,
 // when a release explains a failure. Every other failure goes on to the usual handler.

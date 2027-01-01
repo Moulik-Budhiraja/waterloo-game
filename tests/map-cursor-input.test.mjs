@@ -6,7 +6,7 @@ function mapKeyboard(t){
   const controller=new AbortController(),pins=[]
   const element=()=>Object.assign(new EventTarget(),{style:{},append(){},focus(){},setAttribute(){}})
   const full=element(),overlay=Object.assign(element(),{parentElement:{children:[]}})
-  const nodes={overlay,weather:{hidden:true},resume:element()}
+  const nodes={overlay,weather:{hidden:true},resume:element(),credit:element(),updated:element()}
   const rect={left:30,top:40,x:30,y:40,width:200,height:160}
   full.getBoundingClientRect=()=>rect
   for(const [name,value] of Object.entries({document:{body:{children:[]},activeElement:full,createElement:element},HTMLInputElement:class {}})){
@@ -24,7 +24,7 @@ function mapKeyboard(t){
     map.keyboard(e)
     return e.defaultPrevented
   }
-  return {full,overlay,pins,key,map,element}
+  return {full,overlay,pins,key,map,element,hud,nodes}
 }
 
 test('keypad Enter preserves destination and input defaults and pins once on the map cursor',t=>{
@@ -110,4 +110,14 @@ test('pin completion cannot revive a canvas press across map invalidation or dur
   weather.hidden=false;down(8);check()
   weather.hidden=true;down(9);event('pin')
   assert.deepEqual([...presses.keys()],[9])
+})
+
+test('the update notice joins the map page while it is open, where Tab finds its button',t=>{
+  const {overlay,hud,nodes}=mapKeyboard(t),{credit,updated}=nodes
+  overlay.append=(...added)=>{for(const n of added)n.parentNode=overlay}
+  overlay.after=n=>{n.parentNode='page'}
+  hud.mapEvent('open')
+  assert.ok(updated.parentNode===overlay&&credit.parentNode===overlay)
+  hud.mapEvent('close')
+  assert.ok(updated.parentNode==='page'&&credit.parentNode==='page')
 })
