@@ -163,6 +163,9 @@ test('open ground inside an outline does not lower the eave of a tower',()=>{
   assert.deepEqual([r.eave,attributes.lidar.from],[28.15,'median height'])
   const porch=describe(evidence({flights:[['2018-05-08',90,100,200,300,400,450,500,151,40,0,80,5,20]]}))
   assert.deepEqual([porch.r.eave,porch.attributes.lidar.from],[1.51,undefined])
+  // Over a shed the median is the tree above it.
+  const shed=describe(evidence({parts:box(0,0,800,600),flights:[['2018-05-08',40,80,20,69,1211,1300,1350,69,8,70,80,5,20]]}))
+  assert.deepEqual([shed.r.eave,shed.attributes.lidar.from],[.69,undefined])
 })
 test('a home count that cannot fit its own floors is not lent',()=>{
   // One permit for a whole site sits on this outline: 167 homes in 675 m².
@@ -198,9 +201,10 @@ test('a mapped number of flats counts after the register and before neighbours',
   assert.deepEqual([describe(evidence({register:few})).r.type,describe(evidence({register:few,tags:flats(6)})).r.type],['duplex','apartment'])
   const row=describe(evidence({tags:[['self','way/1',{'building:flats':'40'},'2025-01-01']],civic:['10','12','14'].map(n=>[n+' ELM ST','',0])}))
   assert.deepEqual([row.r.type,row.r.unitCount,row.attributes.parts],['row',40,[]])
-  // Two storeys of 100 m² hold the three bays. The 40 flats are the whole site's.
-  const site=describe(evidence({tags:[['self','way/1',{'building:flats':'40','building:levels':'2'},'2025-01-01']],civic:['10','12','14'].map(n=>[n+' ELM ST','',0])}))
-  assert.deepEqual([site.r.unitCount,site.attributes.propertyUnits,site.attributes.parts.length],[undefined,40,3])
+  // 1 High St is a terrace of two 290 m² floors. Its 21 flats, at 28 m² each, are
+  // the whole site's.
+  const site=describe(evidence({parts:box(0,0,2900,1000),tags:[['self','way/1',{'building:flats':'21','building:levels':'2'},'2025-01-01']],civic:['10','12','14'].map(n=>[n+' ELM ST','',0])}))
+  assert.deepEqual([site.r.unitCount,site.attributes.propertyUnits,site.attributes.parts.length],[undefined,21,3])
   for(const bad of ['0','2.5','1A,1,2'])assert.equal(describe(tower({register:block,tags:flats(bad)})).r.unitCount,undefined)
 })
 test('a source is dated by its last edit, never by the download',()=>{
