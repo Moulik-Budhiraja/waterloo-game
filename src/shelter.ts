@@ -54,7 +54,7 @@ function heights(){
       return
     }
     if(o.frustumCulled&&!frustum.intersectsObject(o))return
-    const g=o.geometry,p=g.attributes.position,m=o.material
+    const g:T.BufferGeometry=o.geometry,p=g.attributes.position,m=o.material
     // A mesh with several materials draws one range for each visible one.
     const ranges=Array.isArray(m)?g.groups.filter(r=>m[r.materialIndex??0]?.visible):undefined
     const plain=Array.isArray(m)?ranges!.every(r=>m[r.materialIndex??0].allowOverride):m.allowOverride
