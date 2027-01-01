@@ -40,6 +40,9 @@ export class Leaf {
   arc=limit
   track=0
   ordinary=false
+  // How far forward the student may bend for this hardware, in radians,
+  // least first.
+  bends=[0]
   closer=true
   bankWidth=2*width
   generation=0
