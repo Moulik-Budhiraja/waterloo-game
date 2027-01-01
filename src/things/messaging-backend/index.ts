@@ -458,6 +458,9 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     const l=d.lines[turn.message-1],x=recipient(l,turn.actor)!
     return !x.finished&&authorised(l,x)&&!awaitingOwner(l)
   }
+  // A written message waiting for signal holds up the next one. A message
+  // whose owner is missing may never go, so it holds up nothing.
+  const unsent=(actor:string)=>[...pending].some(l=>l.from===actor&&l.words&&l.sent===undefined&&!awaitingOwner(l))
   function schedule(){
     const active=new Set<string>()
     d.turns=d.turns.filter(turn=>{
@@ -474,7 +477,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
       }
       const f=topicOf(l)
       if(active.has(actor)||readAt(l,x)>d.cursor||!free(actor,d.cursor,f))continue
-      if(question(l)&&[...pending].some(v=>v.from===actor&&v.words&&!v.sent))continue
+      if(question(l)&&unsent(actor))continue
       const wait=x.read!==undefined?duration(l,x):l.offer||!l.parent&&invitation(f)?918:1034
       choices.push({actor,rank:2,expires:f?.until??Infinity,created:l.created,key:String(l.id),
         turn:{actor,message:l.id,due:d.cursor+wait}})
@@ -491,7 +494,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
         if(f.kind==='social'){o.retired=true;awake.delete(i);changed=true}
         continue
       }
-      if([...pending].some(l=>l.from===actor&&l.sent===undefined&&l.words))continue
+      if(unsent(actor))continue
       choices.push({actor,rank:priority(f),expires:f.until,created:f.observed,key:factKey(f),
         turn:{actor,message:0,opening:i,start:d.cursor,stage:'reserved',due:d.cursor+250}})
     }

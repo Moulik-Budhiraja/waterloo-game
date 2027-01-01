@@ -38,8 +38,8 @@ export function setup(game,mode,eq,{ties=[],grants=false,start=U,residents,housi
     r.advanceTo(Math.floor(('instant' in e?e.instant:e.reached)/M))
     if('instant' in e)state.each?.(e.instant)
   })
-  const state={at:()=>({point,connected:true}),journey:()=>({route:'here',duration:0}),online:()=>true,meet:()=>false,open:()=>true,verdict:()=>undefined,stops:[],events:[]}
-  const access={online:a=>state.online(a),position:(a,s,t)=>state.at(a,t),quote:(a,s,t)=>state.journey(a,s,t),boundaries:()=>state.stops}
+  const state={at:()=>({point,connected:true}),journey:()=>({route:'here',duration:0}),online:()=>true,meet:()=>false,open:()=>true,verdict:()=>undefined,stops:[],events:[],released:[]}
+  const access={online:a=>state.online(a),position:(a,s,t)=>state.at(a,t),quote:(a,s,t)=>state.journey(a,s,t),boundaries:()=>state.stops,release:a=>state.released.push(a)}
   let msg,d
   function load(saved,history){
     d?.stop();msg?.stop()

@@ -67,7 +67,7 @@ export type Housing={capacity?:(home:string)=>number|undefined,approves?:(home:s
 export type Kit={r:Residents,social:Relationships,msg:Messaging,clock:GameClock,
   partner:(a:string)=>string|undefined,join:(a:string,b:string)=>void,split:(a:string,b:string,ended:boolean)=>void,
   eligible:(a:string,b:string,couple:boolean)=>boolean,keen:(a:string,b:string)=>boolean,declined:(a:string,b:string)=>boolean,
-  decline:(a:string,b:string)=>void,liked:(a:string)=>string,age:(a:string)=>number|null|undefined,slow:(a:string)=>boolean,
+  decline:(a:string,b:string)=>void,liked:(a:string)=>string,age:(a:string)=>number|null|undefined,minor:(a:string)=>boolean,slow:(a:string)=>boolean,
   channel:(a:string,b:string)=>string|undefined,locked:()=>boolean,
   exchange:(a:string,b:string,instant:number)=>boolean,open:(s:Terms)=>boolean,verdict:(key:string,actor:string)=>boolean|undefined,
   housing:()=>Housing,save:()=>void,emit:(type:string,a:string,b:string)=>void}
@@ -99,7 +99,9 @@ export function couples(s:Book,k:Kit){
     const stuck=new Set<string>()
     s.effects=s.effects.filter(e=>{
       const pair=pairKey(e.actor,e.subject)
-      if(r.serial(e.key))return false
+      // An ending stays on file, so a town save from before it cannot bring
+      // the two of them back.
+      if(r.serial(e.key))return e.kind==='breakup'
       if([e.actor,e.subject].some(x=>x!==player&&r.get(x)?.death!==undefined))return false
       if(e.kind==='breakup'&&!social.read(e.actor,e.subject)?.partner&&person(e.actor)&&person(e.subject))return false
       if(stuck.has(pair)||![e.actor,e.subject].every(person))return true
@@ -109,7 +111,7 @@ export function couples(s:Book,k:Kit){
       if(e.kind==='date'||e.kind==='agree')Object.assign(o,{ages,related:false,consent:[true,true],
         eligible:ages.every(n=>n!=null)&&k.eligible(e.actor,e.subject,true),interested:e.interested??[true,true]})
       const ids=[e.actor,e.subject].filter(x=>x!==player)
-      if(social.apply(e.key,1,Object.fromEntries(ids.map(x=>[x,r.get(x)!.revision])),[o]).status==='committed')return false
+      if(social.apply(e.key,1,Object.fromEntries(ids.map(x=>[x,r.get(x)!.revision])),[o]).status==='committed')return e.kind==='breakup'
       stuck.add(pair)
       return true
     })
@@ -210,7 +212,8 @@ export function couples(s:Book,k:Kit){
   }
   function result(seat:string,at:number){
     const e=s.dates[seat]
-    if(!e||!underway(e))return
+    if(!e)return
+    if(!underway(e))return e.status==='completed'?'completed' as const:'cancelled' as const
     return e.parted||s.voided.includes(e.ref)?'cancelled' as const:at>=e.end?'completed' as const:undefined
   }
   const source:Owner={permit,reserve:q=>reserve(q),recover:seat=>recover(seat),result,changed,consider,taken:(x,t)=>!!spoken?.agenda.overlaps(x,t)}
@@ -371,6 +374,7 @@ export function couples(s:Book,k:Kit){
     k.join(a,b)
     for(const v of [key(a,b),key(b,a)])delete s.refused[v]
     delete s.news[pair]
+    s.effects=s.effects.filter(v=>v.kind!=='breakup'||pairKey(v.actor,v.subject)!==pair)
     // Invitations between either of them and somebody else end here.
     for(const x of open())if(!has(x,a,b)&&(has(x,a)||has(x,b)))s.voided.push(x.ref)
     for(const [q,v] of Object.entries(s.leads))if(q!==pair&&[a,b].some(x=>x===v.by||x===v.to))delete s.leads[q]
@@ -409,13 +413,19 @@ export function couples(s:Book,k:Kit){
     q.delivered=at;dirty=true
     k.emit('attentionDue',q.by,other(p,q.by))
   }
+  // A death is not a breakup. Nothing more is owed and nothing is taken back.
+  // The same goes when somebody's age no longer reads as an adult's.
+  function lapse(){
+    const over=(x:string)=>x!==player&&r.get(x)?.death!==undefined||k.minor(x)
+    for(const [pair,p] of Object.entries(s.pacts))if([p.a,p.b].some(over)){
+      delete s.pacts[pair];k.split(p.a,p.b,false);cancelPending(p.a,p.b)
+    }
+    for(const [pair,v] of Object.entries(s.news))if([v.by,v.to].some(k.minor)){delete s.news[pair];dirty=true}
+  }
   let checked=-1
   function attention(at:number){
     const now=Math.floor(at/minute)
-    if(now!==checked)for(const [pair,p] of Object.entries(s.pacts))if([p.a,p.b].some(x=>x!==player&&r.get(x)?.death!==undefined)){
-      // A death is not a breakup. Nothing more is owed and nothing is taken back.
-      delete s.pacts[pair];k.split(p.a,p.b,false);cancelPending(p.a,p.b)
-    }
+    if(now!==checked)lapse()
     checked=now
     for(;;){
       let next:undefined|{at:number,run:()=>void}
@@ -480,7 +490,13 @@ export function couples(s:Book,k:Kit){
     return !!v&&v.stage!=='rival'&&v.trust>=0
   }
   const cohabiting=(a:string,b:string)=>lodging(a)!==undefined&&lodging(a)===lodging(b)
+  // Nobody moves out if that leaves children without an adult.
+  function needed(x:string){
+    const left=x===player?[]:r.members(r.get(x)!.household).filter(v=>v!==x&&r.get(v)?.death===undefined)
+    return left.length>0&&left.every(k.minor)
+  }
   function fits(m:Pick<Move,'home'|'mover'|'partner'>){
+    if(needed(m.mover))return false
     const list=occupants(m.home)
     const coming=Object.values(s.moves).filter(v=>v.status==='agreed'&&v.home===m.home&&v.mover!==m.mover).length
     return list.includes(m.partner)&&!list.includes(m.mover)&&list.length+coming<room(m.home)&&
@@ -598,6 +614,19 @@ export function couples(s:Book,k:Kit){
   // who is only away cannot be read, so leave theirs alone.
   function restore(){
     flush()
+    // One save can be a moment older than the other. A seat the conversation
+    // still holds for a finished date closes, and a date we still hold open
+    // ends the way its seat did.
+    for(const p of [...msg.reserved(id),...(s.spoken?.plans??[])]){
+      const over=p.seats.some(v=>{
+        const e=s.dates[v.key],status=v.verify??v.status
+        // A kept seat asks result() how it ended, and a missed one runs out by itself.
+        return e&&!underway(e)&&e.status!=='missed'&&(status==='pending'||status==='booked')
+      })
+      if(over&&!s.voided.includes(p.terms.reference)){s.voided.push(p.terms.reference);dirty=true}
+      changed(p,now())
+    }
+    lapse()
     for(const [pair,p] of Object.entries(s.pacts))if([p.a,p.b].every(person)&&!social.read(p.a,p.b)?.partner){
       delete s.pacts[pair];k.split(p.a,p.b,false);dirty=true
       s.effects=s.effects.filter(e=>e.kind!=='agree'||pairKey(e.actor,e.subject)!==pair)

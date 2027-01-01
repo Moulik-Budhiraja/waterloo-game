@@ -122,9 +122,9 @@ export function dating(r:Residents,social:Relationships,msg:Messaging,phone:Phon
     }
     return p
   }
-  const join=(a:string,b:string)=>{partners.set(a,b);partners.set(b,a)}
+  const join=(a:string,b:string)=>{if(!minor(a)&&!minor(b)){partners.set(a,b);partners.set(b,a)}}
   // An ending counts at once, even while its scores wait for somebody away.
-  const parting=(a:string,b:string)=>book.effects.some(e=>e.kind==='breakup'&&pair(e.actor,e.subject)===pair(a,b))
+  const parting=(a:string,b:string)=>book.effects.some(e=>e.kind==='breakup'&&!r.serial(e.key)&&pair(e.actor,e.subject)===pair(a,b))
   function index(){
     listed=[...ids,player].filter(a=>profile(a).enrolled&&!partners.has(a)&&adult(a)).sort()
   }
@@ -143,6 +143,9 @@ export function dating(r:Residents,social:Relationships,msg:Messaging,phone:Phon
   }
   function age(a:string){return profile(a).age===undefined?a===player?21:r.get(a)?.age:profile(a).age}
   function adult(a:string){const n=age(a);return n!=null&&natural(n)&&n>=18&&(a===player||(r.get(a)?.age??0)>=18)}
+  // An unknown age counts as under 18. Only somebody the town cannot find
+  // right now is left alone.
+  function minor(a:string){return (a===player||!!r.get(a))&&!adult(a)}
   function family(a:string){
     const depths=new Map<string,number>(),path=new Set<string>()
     function visit(x:string,n:number):boolean{
@@ -516,7 +519,7 @@ export function dating(r:Residents,social:Relationships,msg:Messaging,phone:Phon
     if([...extras.values()].some(v=>v.exchange?.(a,b,instant)))return true
     return ![a,b].includes(player)&&(couple.upcoming(a,b)?.status==='kept'||couple.cohabiting(a,b)&&msg.reviewReady(a)&&msg.reviewReady(b))
   }
-  const couple=couples(book,{r,social,msg,clock,eligible,keen,locked,exchange,save:saveChange,emit,age,
+  const couple=couples(book,{r,social,msg,clock,eligible,keen,locked,exchange,save:saveChange,emit,age,minor,
     partner:a=>partners.get(a),join(a,b){join(a,b);index()},
     split(a,b,ended){
       partners.delete(a);partners.delete(b);index()
@@ -534,7 +537,7 @@ export function dating(r:Residents,social:Relationships,msg:Messaging,phone:Phon
   function decline(a:string,b:string){if(!s.declined.includes(key(a,b)))s.declined.push(key(a,b))}
   // Partnerships made in play are not in the town's records.
   for(const p of Object.values(book.pacts))if(!parting(p.a,p.b))join(p.a,p.b)
-  for(const e of social.snapshot())if('partner' in e&&e.partner&&!parting(e.from,e.to)){
+  for(const e of social.snapshot())if('partner' in e&&e.partner&&!parting(e.from,e.to)&&![e.from,e.to].some(minor)){
     join(e.from,e.to)
     if(e.label!=='partners'){couple.adopt(e.from,e.to)}
   }
@@ -554,7 +557,7 @@ export function dating(r:Residents,social:Relationships,msg:Messaging,phone:Phon
     for(const {from:a,to:b} of e.changes)if(a<b&&e.changes.some(v=>v.from===b&&v.to===a)&&
       couple.touch(a,b,e.reasons,e.minute*60000))saveChange()
     for(const {from:a,to:b} of e.changes){
-      if(social.read(a,b)?.partner&&partners.get(a)!==b){partners.set(a,b);index()}
+      if(social.read(a,b)?.partner&&partners.get(a)!==b&&![a,b].some(minor)){partners.set(a,b);index()}
       else if(!social.read(a,b)?.partner&&partners.get(a)===b){partners.delete(a);index()}
     }
   })
