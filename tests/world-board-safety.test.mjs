@@ -155,6 +155,15 @@ test('submitting again after a lost reply returns the saved result once',async t
  assert.equal((await send('submit',report)).status,409)
  assert.equal((await send('submit',{...report,token:'unknown'},user)).status,409)
  assert.ok(!JSON.stringify(board(state)).includes(token))
+ // A different report is refused, never answered with the earlier result.
+ const first={...report,summary:'Measured the curb twice'}
+ for(const changed of [report,{...first,stage:'Blocked'}]){
+  const refused=await send('submit',changed,user)
+  assert.equal(refused.status,409)
+  assert.match(refused.error,/different report/)
+  assert.deepEqual(state.tasks[0],saved)
+ }
+ assert.deepEqual(await send('submit',first,user),{status:200,stage:'Done',synced:true,revision:saved.revision})
  // A later decision on the task ends the repeat.
  state.tasks[0].stage='Blocked'
  await send('review',{id:'one',stage:'Pending',summary:'Measure again'})

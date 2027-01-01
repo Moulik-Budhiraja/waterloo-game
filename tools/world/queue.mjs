@@ -157,7 +157,10 @@ export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
   // The reply to a saved submission can be lost. Repeating it returns the
   // same result while the task is still at the stage it set.
   const saved=op==='submit'&&state.results?.find(r=>r.token===token&&r.id===id&&r.admin===admin&&r.actor===actor)
-  if(saved&&saved.result.stage===t?.stage)return saved.result
+  if(saved&&saved.result.stage===t?.stage){
+   requireThat(saved.stage===stage&&(t.submission?.summary??t.notes)===summary,'A different report is already saved for this claim. Ask a maintainer to reopen the task to change it',409)
+   return saved.result
+  }
   requireThat(t?.lease&&t.lease.token===token&&t.lease.admin===admin&&t.lease.actor===actor,'Invalid or expired claim',409)
   if(op==='heartbeat'){
    t.lease.expires=Math.min(now+leaseMs,t.lease.deadline)
@@ -202,7 +205,7 @@ export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
    }
   }
   const result=synced?{stage:t.stage,synced,revision:t.revision}:{stage:t.stage}
-  ;(state.results??=[]).push({id,token,admin,actor,result})
+  ;(state.results??=[]).push({id,token,admin,actor,stage,result})
   if(state.results.length>100)state.results.shift()
   return result
  }
