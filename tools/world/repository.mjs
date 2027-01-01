@@ -172,8 +172,10 @@ export function repository(root=process.env.WORLD_SOURCE||process.cwd(),ref='ref
   // It stays beside the source so the next call hashes only changed files.
   const kept=job.source+'.index',tmp=mkdtempSync(kept+'-'),index=join(tmp,'index')
   const env={...process.env,GIT_DIR:dir,GIT_WORK_TREE:job.source,GIT_INDEX_FILE:index}
-  // A file monitor for this checkout would report changes in the wrong folder.
-  const run=(...args)=>execFileSync('git',['-c','core.fsmonitor=false','-c','index.skipHash=false',...args],{...options,env,cwd:job.source}).toString().trim()
+  // The task has a complete source tree. Neither the checkout's sparse paths
+  // nor its file monitor describe this folder.
+  const config=['-c','core.fsmonitor=false','-c','core.sparseCheckout=false','-c','index.skipHash=false']
+  const run=(...args)=>execFileSync('git',[...config,...args],{...options,env,cwd:job.source}).toString().trim()
   try{
    // Git locks single commands, not this sequence. Renaming the kept index
    // claims it, so a parallel heartbeat finds none and starts afresh. It also
@@ -186,18 +188,28 @@ export function repository(root=process.env.WORLD_SOURCE||process.cwd(),ref='ref
     // Without -i Git refuses files edited again since the last call.
     run('read-tree','-i','-m',job.base)
    }catch{
-    rmSync(tmp,{recursive:true})
+    // Windows can briefly keep a discarded index open after Git exits.
+    rmSync(tmp,{recursive:true,maxRetries:5})
     mkdirSync(tmp,{mode:0o700})
     run('read-tree',job.base)
    }
-   run('add','-A','--','.')
+   // Concurrent Windows writers can race to publish the same loose object.
+   // Only retry these idempotent writes, never an update to a shared ref.
+   function publish(write){
+    try{return write()}
+    catch(error){
+     if(process.platform!=='win32'||!/unable to write file [^\r\n]*[/\\]objects[/\\][a-f0-9]{2}[/\\][a-f0-9]+: Permission denied/.test(error.stderr))throw error
+     return write()
+    }
+   }
+   publish(()=>run('add','-A','--','.'))
    if(run('diff','--cached','--name-only',job.base,'--','node_modules','dist',':(glob)**/.env*',':(glob)**/*.pem',':(glob)**/*.key'))
     throw Error('Move credentials and generated directories outside the source folder')
-   const tree=run('write-tree')
+   const tree=publish(()=>run('write-tree'))
    // Losing the kept index only costs time.
    try{renameSync(index,kept)}catch{}
-   return tree===text('rev-parse',job.base+'^{tree}')?job.base:text('commit-tree',tree,'-p',job.base,'-m',job.title)
-  }finally{rmSync(tmp,{recursive:true,force:true})}
+   return tree===text('rev-parse',job.base+'^{tree}')?job.base:publish(()=>text('commit-tree',tree,'-p',job.base,'-m',job.title))
+  }finally{rmSync(tmp,{recursive:true,force:true,maxRetries:5})}
  }
  const diff=(a,b,...args)=>git(['diff','--binary','--no-ext-diff','--no-renames',...args,a,b])
  function applyPatch(source,a,b){
@@ -209,7 +221,7 @@ export function repository(root=process.env.WORLD_SOURCE||process.cwd(),ref='ref
    diff(a,b,'--output='+patch)
    if(lstatSync(patch).size)execFileSync('git',['apply','--whitespace=nowarn',patch],{...options,cwd:source,
     env:{...process.env,GIT_CEILING_DIRECTORIES:dirname(source)}})
-  }finally{rmSync(temp,{recursive:true,force:true})}
+  }finally{rmSync(temp,{recursive:true,force:true,maxRetries:5})}
  }
  async function refresh(call,job,save,resolveConflict=false){
   if(!job.source){
