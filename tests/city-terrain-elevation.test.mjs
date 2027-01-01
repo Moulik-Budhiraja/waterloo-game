@@ -12,6 +12,7 @@ import {accept,bilinear,bridge,encode,overlap,preferred,window} from '../src/thi
 import {sources} from '../src/things/city-terrain-elevation/sources.ts'
 import {controls} from '../src/things/city-terrain-elevation/qa.ts'
 import thing from '../src/things/city-terrain-elevation/thing.ts'
+import {settings} from '../src/weather.ts'
 import {grid,refresh,sheet} from '../tools/things/city-terrain-elevation/build.mjs'
 import {readFamily} from '../tools/things/placement-data/cli.mjs'
 
@@ -163,6 +164,28 @@ test('survey leases load on request, verify, and free their pages',async t=>{
   a();a();assert.equal(city.stats().surveys,1)
   b();assert.deepEqual([city.stats().surveys,city.stats().bytes],[0,0])
   await assert.rejects(city.loadSurvey(['0_0','9_9']),/No survey page/);assert.equal(city.stats().surveys,0)
+})
+test('leaving a stalled survey index frees that caller and no other',async t=>{
+  const seen=[];let arrive
+  serve(t,async url=>{seen.push(url);if(url.endsWith('survey.json'))await new Promise(f=>arrive=f);return files(url)})
+  const city=new CityTerrain(ground),ctrl=new AbortController()
+  await assert.rejects(city.loadSurvey(['0_0'],AbortSignal.abort()),{name:'AbortError'});assert.equal(seen.length,0)
+  const left=city.loadSurvey(['0_0'],ctrl.signal),stays=city.loadSurvey(['0_0'])
+  ctrl.abort();await assert.rejects(left,{name:'AbortError'})
+  arrive();(await stays)();assert.equal(seen.filter(u=>u.endsWith('survey.json')).length,1);assert.equal(city.stats().surveys,0)
+})
+test('a snapshot restores the time and sky with the view',async t=>{
+  const at={x:0,y:0,z:0},value={minute:780.4,sky:'Clear'},chase={yaw:0,pitch:0},drawn=[],cleanup=[],old=globalThis.window
+  globalThis.window={__take:{seed:7},walk:{freeze(){},info:()=>at,chase,waterloo:{value,set:v=>Object.assign(value,settings(v))},update:()=>drawn.push({...value}),
+    async go(x,z,yaw,pitch){Object.assign(at,{x,z});Object.assign(chase,{yaw,pitch});return true}}}
+  t.after(()=>{globalThis.window=old;cleanup.forEach(f=>f())})
+  const qa=controls(new CityTerrain(ground),{ground},{id:'city-terrain-elevation',physics:phys,onCleanup:f=>cleanup.push(f)})
+  Object.assign(at,{x:57.8,z:58.1});Object.assign(chase,{yaw:1.438,pitch:.35})
+  const saved=await qa.forceSnapshot()
+  Object.assign(at,{x:5,z:6});Object.assign(chase,{yaw:2,pitch:1});Object.assign(value,{minute:1300,sky:'Rain'});globalThis.window.__take.seed=99
+  assert.deepEqual(await qa.forceSnapshot(saved),saved)
+  assert.deepEqual(saved,{x:57.8,z:58.1,yaw:1.438,pitch:.35,minute:780,sky:'Clear',seed:7})
+  assert.deepEqual(drawn,[{minute:780,sky:'Clear'}],'The view is drawn under the restored sky')
 })
 test('a damaged or cancelled survey page leaves nothing behind',async t=>{
   serve(t,async url=>{

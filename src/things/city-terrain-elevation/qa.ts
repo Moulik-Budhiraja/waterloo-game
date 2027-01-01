@@ -10,7 +10,7 @@ import {accept,bridge,ORIGIN,type Observation,type Span} from './register.ts'
 type Game={
   freeze():void,go(...p:number[]):Promise<boolean>,update(dt:number,snap:boolean):void
   groundQA:{reset():Promise<void>,settled():Promise<void>,pose(name:string,h?:number):number[]}
-  chase:{yaw:number,pitch:number},waterloo:{value:{minute:number,sky:string}},info():{x:number,y:number,z:number}
+  chase:{yaw:number,pitch:number},waterloo:{value:{minute:number,sky:string},set(v:{minute:number,sky:string}):void},info():{x:number,y:number,z:number}
 }
 type Fixture={observation?:Observation,row?:(number|null)[],walls?:Span[]}
 type Snapshot={x:number,z:number,yaw:number,pitch:number,minute:number,sky:string,seed?:number}
@@ -29,17 +29,19 @@ export function controls(service:CityTerrain,session:Session,ctx:Context){
       await game().groundQA.reset()
     },
     // Without an argument this records the frozen scene. With one it puts
-    // the same student, view and random sequence back.
+    // the same student, view, time, sky and random sequence back.
     async forceSnapshot(state?:Snapshot):Promise<Snapshot>{
       const w=game(),t=take()
       w.freeze()
       if(state){
+        w.waterloo.set({minute:state.minute,sky:state.sky})
         if(!await w.go(state.x,state.z,state.yaw,state.pitch))throw Error('Snapshot unavailable')
         w.update(0,true)
         if(t&&state.seed!==undefined)t.seed=state.seed
       }
       const {x,z}=w.info(),{yaw,pitch}=w.chase,{minute,sky}=w.waterloo.value
-      return {x,z,yaw,pitch,minute,sky,seed:t?.seed}
+      // The game sets its clock in whole minutes only.
+      return {x,z,yaw,pitch,minute:Math.floor(minute),sky,seed:t?.seed}
     },
     pose(name:string){
       if(!Object.hasOwn(views,name))throw Error('Unknown view '+name)

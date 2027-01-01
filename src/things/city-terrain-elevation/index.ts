@@ -159,10 +159,15 @@ export class CityTerrain{
 
   // The flight is evidence, not play. Nothing asks for it until a tool does,
   // and each lease frees its own pages.
-  manifest(signal?:AbortSignal):Promise<Manifest>{
-    const pending=this.index??=this.read('survey.json').then(b=>JSON.parse(new TextDecoder().decode(b)))
-    pending.catch(()=>{if(this.index===pending)this.index=undefined})
-    return pending.then(m=>{signal?.throwIfAborted();return m})
+  manifest(signal?:AbortSignal){
+    return new Promise<Manifest>((resolve,reject)=>{
+      signal?.throwIfAborted()
+      const pending=this.index??=this.read('survey.json').then(b=>JSON.parse(new TextDecoder().decode(b)))
+      // Callers share one request, so leaving early must not stop it.
+      const cancel=()=>reject(signal!.reason)
+      signal?.addEventListener('abort',cancel,{once:true})
+      pending.then(resolve,e=>{if(this.index===pending)this.index=undefined;reject(e)}).finally(()=>signal?.removeEventListener('abort',cancel))
+    })
   }
   private async read(url:string,signal?:AbortSignal){
     const r=await fetch(root+url,{signal})
