@@ -774,6 +774,46 @@ test('rebinding a cached program refreshes its uniforms without linking another 
   assert.equal(events.filter(e=>e==='l').length,links)
 })
 
+test('ambient light that stops and starts again draws the same programs with its new maps',async t=>{
+  const {materialBinding,uniforms}=await import('../src/things/ambient-light-and-occlusion/shader.ts')
+  const {scene,gfx,r,cleanup,events,compile}=await materialScene(t)
+  const kinds=[gfx.material(),gfx.material(undefined,{uniforms:{}}),gfx.material({}),new T.MeshLambertMaterial()]
+  for(const m of kinds){
+    const mesh=new T.Mesh(new T.BoxGeometry(),m)
+    scene.add(mesh)
+    cleanup.push(()=>{m.dispose();mesh.geometry.dispose()})
+  }
+  const links=()=>events.filter(e=>e==='l').length
+  function start(){
+    const values=uniforms(),bindings=kinds.map(m=>materialBinding(m,values,false))
+    let free=[]
+    return {
+      draw(){
+        free=bindings.map(b=>b.attach())
+        compile()
+        for(const m of kinds){
+          const {uniforms:u,currentProgram:p}=r.properties.get(m)
+          for(const name of ['ambientMap','ambientSoil','ambientSky'])assert.equal(u[name],values[name],m.customProgramCacheKey()+' '+name)
+          assert(u.directionalLights&&p.cacheKey.includes('-ambient-v3-'))
+        }
+      },
+      stop(){for(const release of free)release()}
+    }
+  }
+  compile()
+  let run=start()
+  run.draw();run.stop();compile()
+  const linked=links(),programs=r.info.programs.length
+  // An explicit material leaves and rejoins the light around every view.
+  run.draw();run.stop();compile()
+  for(let i=0;i<5;i++){
+    run=start();run.draw();run.stop()
+    if(i%2)compile()
+  }
+  assert.deepEqual([links(),r.info.programs.length],[linked,programs])
+  for(const m of kinds)assert.equal(m.finishBinding,undefined)
+})
+
 test('an explicitly bound weather material leaves the texture-free program after context recovery',async t=>{
   const {bind,openMaterials}=await import('../src/things/material-library/index.ts')
   const {SurfaceStage}=await import('../src/things/surface-weather-layer/shader.ts')
