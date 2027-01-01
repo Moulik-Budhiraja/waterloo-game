@@ -516,8 +516,8 @@ export class Connections {
       choice(label(d.work?'phone.home.current':'phone.home.jobs'),()=>this.jobs(),{app:0}),
       choice(label('wallet-and-id-cards.account.title'),()=>this.wallet(),{app:1}),
       choice(label('phone.home.listings'),()=>this.listings(),{app:2}),
-      choice(label('phone.home.map'),()=>this.map(false),{app:3}),
-      choice(label('phone.home.weather'),()=>this.map(true),{app:4}),
+      choice(label('phone.home.map'),()=>{this.close();this.map(false)},{app:3}),
+      choice(label('phone.home.weather'),()=>{this.close();this.map(true)},{app:4}),
       choice(label('phone.home.activity'),()=>this.show(label('phone.home.activity'),historyLines(d),
         [choice(label('phone.home.back'),()=>this.phone())],'activity'),{app:5})
     ]
