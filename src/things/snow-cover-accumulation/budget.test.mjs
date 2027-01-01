@@ -49,9 +49,12 @@ test('2. aspect, darkness, shade, exhaustion and freeze',()=>{
   }
 })
 test('3. hourly, partial and single jumps agree, dates are strictly over 10',()=>{
-  const b=new Budget(t)
+  const b=new Budget(t),asked=[],heard=(from,to)=>{asked.push(from);return snow(from,to)}
   for(let i=1;i<=5;i++){
-    b.advance(t+(i-.3)*hour,snow);b.advance(t+i*hour,snow)
+    asked.length=0
+    b.advance(t+(i-.3)*hour,heard);b.advance(t+i*hour,heard)
+    // The open hour is read again as it grows, a closed one never.
+    assert.deepEqual(asked,[t+(i-1)*hour,t+(i-1)*hour])
     const once=new Budget(t)
     once.advance(t+i*hour,snow)
     assert.deepEqual(b.rows,once.rows)

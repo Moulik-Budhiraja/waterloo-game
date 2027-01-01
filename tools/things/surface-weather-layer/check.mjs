@@ -100,6 +100,8 @@ await withViewBuild(dir,async root=>{
       return record
     }
     const Q=await page.evaluate(settle,c)
+    // Measure the layer's own estimate. snow-cover-accumulation has its own check.
+    await page.evaluate(()=>walk.snowQA.bind(false))
     await conditions('Rain')
     const quad=await page.evaluate(boundary,{tick:0,views:c.cameras})
     results.Q={Q,quad}

@@ -6,6 +6,7 @@ import {Film,catchment,distance,retention,supply,transmission,type Position,type
 import {surfaceAt,hash} from '../material-library/index.ts'
 import {Winter,winter,dawn,slope} from './winter.ts'
 import {Path} from './motion.ts'
+import {fallingSnow} from './falling.ts'
 import {Grid} from '../../geo.ts'
 
 const around=Grid.prototype.around
@@ -30,6 +31,7 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:((p:Point)=>I
   let history=new Film(city.instant,supply(city)),observed=false
   let active=history,solids=new Winter(city.instant,winter(city)),snow=solids
   let inferred=false
+  const falling=fallingSnow(env,id+'/falling',committed,()=>observed)
   const paths=new Map<string,Path>()
   const pathKey=(key:string,rest:readonly number[])=>JSON.stringify([key,...rest])
   const failures=new Set<string>(),known=new Set<string>()
@@ -228,15 +230,23 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:((p:Point)=>I
     const {wetness,snowDepthM,ice}=result.hit
     return {wetness,snowDepthM,ice,...values}
   })
+  // The most this layer's own estimate leaves on any face. Its snow does not
+  // count where another account answers for every face, as `state` tells.
+  function peak(moving=false){
+    const top=snow.sample(1,1)
+    if(moving)top.snowDepthM=falling.depth(1,1)
+    else if(writers.get('snowDepthM')?.state?.()!==undefined)top.snowDepthM=0
+    return top
+  }
   // The open horizontal face bounds all static deposits. A clear forecast
   // alone is insufficient: a puddle can outlast the rain by ten minutes.
-  function bareGround(p:Hit,surface:string,air:GroundAir,root?:Root){
+  function bareGround(p:Hit,surface:string,air:GroundAir,root?:Root,moving=false){
     if(!known.has(surface)||paths.size||contacts.has(surface)||dawn(city,air)!==0)return
     const last=active.rows.length-1
     if(active.rows[last].supply!==0||active.start()!==last)return
-    const peak=snow.sample(1,1)
-    if(peak.ice!==0||peak.snowDepthM!==0)return
-    if(groundFilm(p,'bare')===undefined){
+    const top=peak(moving)
+    if(top.ice!==0||top.snowDepthM!==0)return
+    if(groundFilm(p,'bare',moving?writers.get('snowDepthM'):undefined)===undefined){
       const kept=root?.kept
       if(!kept||kept.state!==resting(p)||kept.y!==p.y)return
       const [,up,south]=unit(p.normal)
@@ -245,14 +255,14 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:((p:Point)=>I
     unit(p.normal)
     return {wetness:0,snowDepthM:0,ice:0,frost:0}
   }
-  function groundFilm(p:Hit,mode:'bare'|'rain'|'impact',skip?:string){
+  function groundFilm(p:Hit,mode:'bare'|'rain'|'impact',skip?:string|Contributor){
     let minimum=0
     let prior:RainFilm|undefined
     reading=true
     try{
       for(const writer of writers.values()){
         if(!writer.field)return
-        if(writer.owner===skip)continue
+        if(writer===skip||writer.owner===skip)continue
         if(mode==='rain'&&!writer.bareInRain)return
         if(!writer.rainFilm||mode==='bare'||p.code===undefined){
           prior=undefined
@@ -282,7 +292,7 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:((p:Point)=>I
     }finally{reading=false}
     return state
   }
-  function deposits(p:Hit,root?:Root){
+  function deposits(p:Hit,root?:Root,moving=false){
     const surface=root?.key??ground(p.x,p.z)
     return env.readGround({...p,surface},(s,exposure,air)=>{
       if(s!==city)return
@@ -291,8 +301,8 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:((p:Point)=>I
       // No frozen estimate is needed when nobody will read it.
       if(at.normal&&at.part&&at.code!==undefined&&
         at.level==='ground'&&!at.object&&!at.rest&&!paths.size&&!contacts.has(surface)&&dawn(s,air)===0){
-        const peak=snow.sample(1,1)
-        const minimum=peak.snowDepthM===0&&peak.ice===0?groundFilm(at,'rain'):undefined
+        const top=peak(moving)
+        const minimum=top.snowDepthM===0&&top.ice===0?groundFilm(at,'rain',moving?writers.get('snowDepthM'):undefined):undefined
         if(minimum!==undefined){
           observed=true
           const up=unit(at.normal)[1],{E}=exposureAt(at,exposure)
@@ -309,14 +319,15 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:((p:Point)=>I
       const hit=model(at,s,active,exposure,air,root)
       const {values}=replacements(hit)
       if(exposure!=='unknown')known.add(surface)
-      const result={wetness:values.wetness??hit.wetness,snowDepthM:values.snowDepthM??hit.snowDepthM,
+      const snowDepthM=moving?falling.depth(hit.A,hit.B):values.snowDepthM??hit.snowDepthM
+      const result={wetness:values.wetness??hit.wetness,snowDepthM,
         ice:values.ice??hit.ice,frost:values.frost??hit.frost}
       if(root){
         const state=result.wetness||result.ice||result.frost?undefined:resting(at)
         root.kept=state===undefined?undefined:{state,y:p.y,up:hit.normal[1],south:hit.normal[2],values:freeze({...result})}
       }
       return result
-    },(s,air)=>s===city?bareGround(p,surface,air,root):undefined,
+    },(s,air)=>s===city?bareGround(p,surface,air,root,moving):undefined,
     city.celsius<=0&&city.humidityPct>80&&city.cloud<1)
   }
   const service={
@@ -330,11 +341,11 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:((p:Point)=>I
         p.surface!==undefined||p.object||p.rest||paths.size)return sample(p)
       const surface=ground(p.x,p.z)
       if(contacts.has(surface))return sample(p)
-      const peak=snow.sample(1,1)
+      const top=peak()
       // When rebuilding the ice field, its own wetness and glaze do
       // not change the catchment. Other contributors still see contacts.
       const skip=writers.get('ice')?.owner===owner?owner:undefined
-      if(peak.snowDepthM||peak.ice)return sample(p)
+      if(top.snowDepthM||top.ice)return sample(p)
       const hit={...p,surface}
       return env.readGround(hit,(s,exposure)=>{
         if(s!==city||groundFilm(hit,'rain',skip)===undefined)return
@@ -356,7 +367,7 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:((p:Point)=>I
         // A wet face may still be free of snow. Only the open horizontal
         // maximum is needed when every field certifies this patch.
         if(p.level==='ground'&&!paths.size&&!contacts.has(surface)&&
-          snow.sample(1,1).snowDepthM===0&&groundFilm(p,'impact')!==undefined){
+          peak().snowDepthM===0&&groundFilm(p,'impact')!==undefined){
           unit(p.normal)
           observed=true
           if(exposure!=='unknown')known.add(surface)
@@ -375,14 +386,19 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:((p:Point)=>I
       if(p.level!=='ground'||!p.normal||!p.part||p.object||p.surface||p.rest)return sample(p)
       return deposits(p,rootOf(p))??sample(p)
     },
-    // A tyre needs the same deposits and temperature, never the local
-    // illumination. Moving contacts have no stationary root to retain.
+    // Feet, tyres and runners need the same deposits and temperature, never
+    // the local illumination. Their snow is only what falls now. Moving
+    // contacts have no stationary root to retain.
     traction(p:Hit){
       check()
-      if(p.level!=='ground'||!p.normal||!p.part||p.object||p.surface||p.rest)return sample(p)
-      const film=deposits(p)
-      if(!film)return sample(p)
-      return {wetness:film.wetness,snowDepthM:film.snowDepthM,ice:film.ice,celsius:city.celsius}
+      if(p.level==='ground'&&p.normal&&p.part&&!p.object&&!p.surface&&!p.rest){
+        const film=deposits(p,undefined,true)
+        if(film)return {wetness:film.wetness,snowDepthM:film.snowDepthM,ice:film.ice,celsius:city.celsius}
+      }
+      const hit=sample(p)
+      if(!hit)return null
+      const {wetness,ice,celsius}=hit,fixed=['pin','durable'].includes(hit.provenance.snowDepthM)
+      return {wetness,snowDepthM:fixed?hit.snowDepthM:falling.depth(hit.A,hit.B),ice,celsius}
     },
     // Only a previously sampled, stationary patch can skip the full
     // environment query. The open horizontal surface bounds all winter ice.
@@ -469,12 +485,12 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:((p:Point)=>I
   }
   return {service,film:()=>active,solid:()=>snow,failures,report,
     contacts,contactRevision:()=>contactRevision,committed:()=>active===history,
-    reset(){active=new Film(city.instant,supply(city));snow=new Winter(city.instant,winter(city))},
-    restore(){active=history;snow=solids},
+    reset(){active=new Film(city.instant,supply(city));snow=new Winter(city.instant,winter(city));falling.reset()},
+    restore(){active=history;snow=solids;falling.restore()},
     stop(){
       if(stopped)return
       stopped=true
-      unsubscribe();groundOff();unregister();listeners.clear();writers.clear();known.clear();paths.clear();clearContacts()
+      unsubscribe();falling.stop();groundOff();unregister();listeners.clear();writers.clear();known.clear();paths.clear();clearContacts()
     }}
 }
 export type SurfaceWeather=ReturnType<typeof install>['service']
