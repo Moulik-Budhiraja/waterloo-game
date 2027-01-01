@@ -2,6 +2,9 @@ import {Grid,bounds,distSq,inRing,type Pt} from '../../geo.ts'
 import type {Area,Campus,Line} from '../../data.ts'
 import {fromCode,fromTag,isKind,tagged,type Kind} from './kinds.ts'
 import {clamp,combine,dry,type Condition,type Numbers} from './feel.ts'
+import type {Room} from '../../room.ts'
+import {roomPoint} from '../environment-state/geometry.ts'
+import type {SurfaceWeather} from '../surface-weather-layer/service.ts'
 
 export type Source='forced'|'refined'|'room'|'face'|'row'|'area'|'bridge'|'code'
 type Name={kind:Kind,source:Source,part:string|null,ready:boolean}
@@ -32,6 +35,15 @@ export type Index={
   contactAt(x:number,z:number,y:number):Face|null
   groundAt(x:number,z:number,level?:string):Face|null
   deck(x:number,z:number):Face|null
+}
+type Weather=Pick<SurfaceWeather,'traction'>
+// Everything that walks, rolls or slides reads its weather here, in rooms and
+// on decks and bridges too.
+export const weatherAt=(weather:Weather)=>({x,y,z,room,level,normal,...at}:Place):Condition|null=>{
+  if(room)return weather.traction({...roomPoint({x,y,z},room as unknown as Room),normal})
+  if(level==='ground'&&normal&&at.part)return weather.traction({x,y,z,level,normal,...at})
+  const cell=level+'/'+Math.floor(2*x)+'/'+Math.floor(2*z)
+  return weather.traction({x,y,z,level,normal,...at,...(level.startsWith('deck')?{}:{surface:cell})})
 }
 type World={
   index:Index

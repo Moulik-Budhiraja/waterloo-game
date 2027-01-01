@@ -116,9 +116,9 @@ export function bindMaterial(m:T.Material,values:Uniforms,qa:boolean,air?:Graphi
 }
 // Explicit materials must return to their weather hook after every view.
 // Keep the functions for reuse while the underlying hooks stay the same.
-export function materialBinding(m:T.Material,values:Uniforms,qa:boolean,air?:Graphics["air"]){
+export function materialBinding(m:T.Material&{finishBinding?:unknown},values:Uniforms,qa:boolean,air?:Graphics["air"]){
   const compile=m.onBeforeCompile,key=m.customProgramCacheKey
-  let original:string,live=false
+  let original:string,live=false,finish:unknown
   const wrapped:typeof compile=function(s,r){
     compile.call(m,s,r)
     if(!live)return
@@ -186,6 +186,7 @@ export function materialBinding(m:T.Material,values:Uniforms,qa:boolean,air?:Gra
     live=false
     if(m.onBeforeCompile===wrapped)m.onBeforeCompile=compile
     if(m.customProgramCacheKey===cache)m.customProgramCacheKey=key
+    if(m.finishBinding===wrapped)m.finishBinding=finish
     m.needsUpdate=true
   }
   return {
@@ -194,6 +195,9 @@ export function materialBinding(m:T.Material,values:Uniforms,qa:boolean,air?:Gra
     },
     attach(){
       original=key.call(m);live=true
+      // A later binding reuses the program from an earlier one. Have the
+      // renderer replace the uniforms, or it samples maps already released.
+      finish=m.finishBinding;m.finishBinding=wrapped
       m.customProgramCacheKey=cache;m.onBeforeCompile=wrapped;m.needsUpdate=true
       return restore
     }
