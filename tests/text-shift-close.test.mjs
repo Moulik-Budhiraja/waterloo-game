@@ -143,6 +143,21 @@ test('leaving for good after serving is a missed text shift, even when one skip 
   assert.deepEqual(cents(a),[5400,5400])
 }))
 
+for(const meal of [false,true])test(`calling out ${meal?'at the meal':'after serving'} is a missed text shift, even once the roster has moved on`,()=>
+  accepted(({a,at,job,press,state,settle,until,shiftDay})=>{
+    until(shiftDay,840)
+    at.here=true
+    press('sign-in');press('ask-for-order');press('ring-up-order')
+    if(meal){press('work-until-18-00');until(shiftDay,1080);press('take-meal-break')}
+    else{job().attended=30;at.here=false}
+    press('call-out')
+    // Both presses fit between two looks at the messages.
+    press('check-tomorrow-s-roster');settle()
+    assert.deepEqual([job().phase,...state()],['vacancy','missed',false,0])
+    payShift(a.city)
+    assert.deepEqual(cents(a),meal?[11700,11700]:[5400,5400])
+  }))
+
 test('asking for tomorrow’s roster in the afternoon still brings the text and its shift',()=>accepted(({a,state,until,shiftDay})=>{
   until(shiftDay,840)
   assert.deepEqual(state(),['booked',true,0])

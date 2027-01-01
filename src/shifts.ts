@@ -274,6 +274,8 @@ export function shiftPage(city:CityState,c:Workplace){
   })
   const callOut=()=>{
     const cents=wages(s)
+    // The work so far is paid, but walking out never completes the shift.
+    for(const r of s.receipts)if(r.day===s.day&&r.task===english(till))r.missed=true
     fallback(s,c.people)
     earned(s,cents)
   }
