@@ -76,7 +76,7 @@ const server=http.createServer(async(req,res)=>{
       if(bytes){res.end(bytes);return}
       stream=handle.createReadStream({start:0})
       pipeline(stream,res,()=>{})
-    }finally{if(!stream)await handle.close()}
+    }finally{if(!stream)handle.close().catch(()=>{})}
   }catch{fail(400)}
 })
 server.listen(port,host,()=>console.log('Waterloo  http://'+host+':'+server.address().port+'/'))
