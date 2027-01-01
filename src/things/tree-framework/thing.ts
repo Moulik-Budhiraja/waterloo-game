@@ -104,7 +104,7 @@ export default {
         for(const [row,entry] of grown){
           ready.set(row,entry)
           const e=standing(row),mesh=e&&!bound(row)&&adopt(e)
-          if(mesh)woods.bind(e!,mesh)
+          if(mesh)woods!.bind(e!,mesh)
         }
       }
       // A page never waits for its trees. The earlier mesh stands until the new
