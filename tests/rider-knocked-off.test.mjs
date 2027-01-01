@@ -218,3 +218,50 @@ test('the passenger of the used car is inside it, so traffic cannot knock them o
   s.fall()
   assert.deepEqual(s.log,['down','recovered'],'on foot the same car must still connect')
 })
+
+// A car left standing on the fallen bike, as the solver sees both.
+const solid=s=>s.solver.overlap({kind:'sphere',radius:.1},{position:[s.v.at.x,.6,s.v.at.y]},{accepts:['world'],actors:false}).length>0
+function cover(s){
+  const {v,solver}=s,x=Math.cos(v.yaw),z=-Math.sin(v.yaw)
+  const car=solver.registerBody({owner:'cars',id:'over',group:'car',mode:'awake',mass:1305,position:[v.at.x+1.9*x,.75,v.at.y+1.9*z],
+    orientation:[0,Math.sin(v.yaw/2+Math.PI/4),0,Math.cos(v.yaw/2+Math.PI/4)],parts:[{id:'body',shape:{kind:'box',half:[.9,.6,2.2]}}]})
+  assert(car.ok,car.reason)
+  return {stays(n,name){
+    const [x,y,z]=solver.read(car.handle).position
+    for(let i=0;i<n;i++){
+      s.frame()
+      const [u,h,w]=solver.read(car.handle).position
+      assert(Math.hypot(u-x,w-z)<.1&&Math.abs(h-y)<.15,name+': the bike threw the car to '+[u-x,h-y,w-z].map(k=>k.toFixed(2)))
+    }
+    assert(!solid(s),name+': solid under a car')
+  },leave(){
+    car.remove()
+    for(let i=0;i<3;i++)s.frame()
+    assert(solid(s),'still loose with no car near')
+    // The next car stops against it.
+    const next=solver.registerBody({owner:'cars',id:'next',group:'car',mode:'awake',mass:1305,position:[v.at.x+6*x,.75,v.at.y+6*z],velocity:[-4*x,0,-4*z],
+      orientation:[0,Math.sin(v.yaw/2+Math.PI/4),0,Math.cos(v.yaw/2+Math.PI/4)],parts:[{id:'body',shape:{kind:'box',half:[.9,.6,2.2]}}]})
+    for(let i=0;i<120;i++)s.frame()
+    const [u,,w]=solver.read(next.handle).position
+    assert((u-v.at.x)*x+(w-v.at.y)*z>2.3,'drove through the bike')
+    assert(solid(s))
+    next.remove()
+  }}
+}
+for(const active of [0,1])test(`a car on top of fallen cycle ${active} is never thrown off it`,async()=>{
+  const s=await city(active),{c,v,solver}=s
+  ride(s,1)
+  s.hit()
+  for(let i=0;i<180&&!solver.falls.player;i++)s.frame()
+  assert(solver.falls.player,'never knocked down')
+  for(let i=0;i<30;i++)s.frame()
+  s.clear()
+  const car=cover(s)
+  for(let i=0;i<600&&solver.falls.player;i++)s.frame()
+  assert(!solver.falls.player)
+  car.stays(120,'after standing up')
+  // A reload makes new cycles and forgets that this one was loose.
+  s.v=c.vehicles[active]={...v,at:v.at.clone()}
+  car.stays(120,'after a reload')
+  car.leave()
+})

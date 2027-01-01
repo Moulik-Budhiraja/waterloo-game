@@ -39,6 +39,9 @@ const emergencyFuel={litres:.1,amount:16}
 import type {CityState} from './city-state.ts'
 type Journey={delivered?:number,inventory:Cycles['resident']['inventory'],licensed:boolean,lease:boolean,elapsed:number,debt:number,
   fuel:number,charge:number,leg:number,guest:number,met:boolean,hasHelmet:boolean}
+// Parked cycles that keep cars out. Not saved, so a reload checks each again.
+const solid=new WeakSet<object>()
+
 export class Cycles {
  saddle=(exit:boolean,forced=false)=>true
  groundMaterials?:GroundMaterials
@@ -695,16 +698,23 @@ export class Cycles {
   }
  }
  // A cycle nobody rides keeps walkers and cars out. While the player is down
- // it only keeps them from standing up inside it.
+ // it only keeps them from standing up inside it. After a fall or a reload a
+ // car can be on top of it, so it lets every car clear before it turns solid.
  outline(v:Cycles['vehicles'][number],i:number){
-  if(Math.hypot(this.p.x-v.at.x,this.p.z-v.at.y)>=25)return
+  if(Math.hypot(this.p.x-v.at.x,this.p.z-v.at.y)>=25){solid.delete(v);return}
   const d=i?.70:.58,x=Math.sin(v.yaw)*d,z=Math.cos(v.yaw)*d,y=this.phys.height(v.at.x,v.at.y)
-  this.phys.vehicles.line([v.at.x-x,v.at.y-z],[v.at.x+x,v.at.y+z],i?.405:.34,y,y+1.15,false).loose=!!this.phys.bodies?.falls?.player
+  const r=i?.405:.34,bodies=this.phys.bodies
+  if(bodies?.falls?.player)solid.delete(v)
+  else if(!solid.has(v)&&!bodies?.sweep({kind:'capsule',radius:r-.03,halfLength:.58-r},
+   {position:[v.at.x-x,y+.6,v.at.y-z]},{position:[v.at.x+x,y+.6,v.at.y+z]},
+   {owner:'cars',accepts:['car'],actors:false}).length)solid.add(v)
+  this.phys.vehicles.line([v.at.x-x,v.at.y-z],[v.at.x+x,v.at.y+z],r,y,y+1.15,false).loose=!solid.has(v)
  }
  draw(deferPlayer=false){
   this.vehicles.forEach((v,i)=>{
    const k=i?'moto':'bike',model=this.root.getObjectByName(k)!,on=i===this.active
-   if(!on)this.outline(v,i)
+   if(on)solid.delete(v)
+   else this.outline(v,i)
 
    const part=(s:string)=>model.getObjectByName(k+s)!
    part('Stand').visible=!on&&(!!i||!this.bike.fallen)
