@@ -182,7 +182,7 @@ test('a rejected tile costs only itself, and idle workers are released',async t=
   made[0].reply({error:'Wrong ground page'})
   assert.equal(await tile,undefined)
   assert.deepEqual(workers.stats(),{workers:1,waiting:0,faults:0})
-  t.mock.timers.tick(15000)
+  t.mock.timers.tick(3000)
   assert.equal(workers.stats().workers,0)
   assert(made[0].dead)
   const next=workers.build(request('b'),()=>true)
@@ -192,7 +192,7 @@ test('a rejected tile costs only itself, and idle workers are released',async t=
 })
 
 test('weak devices keep a core for the game',()=>{
-  assert.deepEqual([1,2,4,16].map(cores=>crewSize(false,cores)),[0,1,3,4])
+  assert.deepEqual([1,2,4,16].map(cores=>crewSize(false,cores)),[0,1,3,3])
   assert.equal(crewSize(true,8),2)
 })
 

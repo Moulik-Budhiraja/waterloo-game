@@ -10,10 +10,11 @@ type Reply={ready:true}|{id:number,tile?:PackedTile,error?:string}
 type Job={id:number,request:TileRequest,wanted:()=>boolean,resolve:(tile?:PackedTile)=>void,sent?:boolean,done?:boolean,tile?:PackedTile}
 type Member={worker:Worker,ready:boolean,job?:Job,quiet:number}
 
-// Leave a core for the game. Touch devices have less memory and share
-// their fast cores with the GPU driver.
+// Leave a core for the game. Every worker warms up its own copy of the
+// compiler and holds 60 to 90 MB while it runs, so a fourth one costs more
+// than it saves. Touch devices have less memory to lend.
 export function crewSize(mobile:boolean,cores=navigator.hardwareConcurrency||2){
- return Math.min(mobile?2:4,cores-1)
+ return Math.min(mobile?2:3,cores-1)
 }
 
 // Compile survey tiles on other threads. Every request settles, in the
@@ -109,11 +110,11 @@ export class TileWorkers{
  // Count turns of this thread's own clock, not time. A long frame or a
  // sleeping laptop is one turn and never looks like a stuck worker.
  private tick(){
-  // Each thread keeps its own compiled code and survey. Let them go
-  // between tiles; the next one restarts as many as it needs. Before the
-  // first tile they are only waiting for a slow download of the city.
+  // Give that memory back soon after the last tile. A walk reaches the
+  // next one much later, and restarts only as many workers as it needs.
+  // Before the first tile they just wait for a slow download of the city.
   this.rest=this.line.length||!this.serial?0:this.rest+1
-  if(this.rest>=15){this.stop();return}
+  if(this.rest>=3){this.stop();return}
   for(const m of this.crew)if(m.job&&++m.quiet>=(m.ready?10:5)){this.fail('no reply for '+m.job.request.key);return}
  }
 }
