@@ -466,12 +466,13 @@ async function start(){
     paintDesk()
     dutyButton.disabled=day.owner==='relief'
     dutyButton.style.cssText='position:fixed;left:50%;bottom:92px;transform:translateX(-50%);padding:12px;background:#ffcf36;color:#192123;border-radius:6px;z-index:4'
-    dutyButton.onclick=()=>{
+    dutyButton.onclick=e=>{
       if(!atDesk()||day.owner==='relief')return
       hud.feedback?.('desk','duty','select')
       if(day.owner==='depot'&&!requested){
         requested=true
         paintDesk()
+        if(e.detail)el('scene').focus({preventScroll:true})
         return
       }
       if(!saveSignOn(day,city.state)){
