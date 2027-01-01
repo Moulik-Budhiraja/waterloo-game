@@ -28,7 +28,7 @@ export function connect(ctx:Context,policy:Policy){
   // A wallet this build cannot read, such as a newer one, may still answer for
   // the cash, so a damaged city file waits for it.
   const found=store.snapshot(id,'status').status
-  if(policy.city&&(ctx.saved||found==='empty'||found==='corrupt'))city.replaceDamaged()
+  if(policy.city&&(ctx.saved||found==='empty'||found==='corrupt'))city.replaceDamaged(!!ctx.saved)
   // An unreadable wallet can be opened again from the balance and fines that
   // the city last saved. Its own bytes are kept aside first.
   const reopened=!!policy.city&&found==='corrupt'&&opening(city).valid&&store.setAside(id)
@@ -51,11 +51,10 @@ export function connect(ctx:Context,policy:Policy){
       actor:'world',reason:reopened?'reopening':'opening',place:'offsite',instant,id,cents}},()=>true)
   }
   if(legacy?.valid&&legacy.owed)batch(ledger,policy.instant).issue('import',legacy.owed)
-  // The cash is only the city's word, or a new player's if that was lost too.
-  const lost=reopened||policy.city&&!!city.data.repaired?.city&&!ctx.saved
-  if(lost)city.data.repaired={...city.data.repaired,wallet:true}
+  // The player hears about the wallet too, unless everything was lost with it.
+  if(reopened&&city.data.repaired?.city!=='lost')city.data.repaired={...city.data.repaired,wallet:true}
   // The tab can close before the city saves against a reopened wallet.
-  if(policy.city&&!protectedRead&&(lost||(city.data.paymentSequence??0)>ledger.sequence))city.walletReopened()
+  if(policy.city&&!protectedRead&&(reopened||(city.data.paymentSequence??0)>ledger.sequence))city.walletReopened()
   const listeners=new Map<string,Set<Listener>>()
   function emit(receipt?:Receipt){
     const targets=new Set(receipt?.entries.map(e=>owner(e.id))??listeners.keys())

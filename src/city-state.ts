@@ -23,7 +23,7 @@ export function unopenedOrder(item?:Item):item is Item{
 }
 export type Memory={riceOrder?:number,pickup?:{day:number,product:string},trust:number,met:boolean,hits:number,relayed?:boolean,lunchReceived?:Product,lunchDay?:number}
 export type IncidentReceipt={participants?:Record<number,string>,id:string,description:string,fine:number,witnesses:number[],victim?:number}
-export type Save=History & {repaired?:{city?:'restored'|'restarted',wallet?:true},groceryReceipt?:string,paymentSequence?:number,property?:import("./things/inventory-and-ownership/city.ts").Book,phoneAccount?:import('./things/phone-network-and-numbers/account.ts').Ledger,phoneReceipts?:PhoneReceipt[],incidents?:IncidentReceipt[],residentSerial?:number,clockTransaction?:number,supply?:Stock,learning?:import('./learning.ts').Term,notices?:import('./things/email-and-notices/journal.ts').Journal,picnic?:import('./picnic.ts').Picnic,lester?:import('./repairs.ts').Incident,health?:import('./recovery.ts').Episode,employment?:import("./shifts.ts").Roster,devices?:Account,custody?:Receipt,pendingReturn?:Receipt,serial?:number,busDuty?:import("./duty.ts").State,fleet?:import("./fleet.ts").State,transitPass?:{owner:string,valid:boolean},cash:number,jobs:number,owed:number,reports:number,people:Record<number,Memory>,work?:Order,item?:Item,keys:string[],taken:string[]}
+export type Save=History & {repaired?:{city?:'restored'|'restarted'|'lost',wallet?:true},groceryReceipt?:string,paymentSequence?:number,property?:import("./things/inventory-and-ownership/city.ts").Book,phoneAccount?:import('./things/phone-network-and-numbers/account.ts').Ledger,phoneReceipts?:PhoneReceipt[],incidents?:IncidentReceipt[],residentSerial?:number,clockTransaction?:number,supply?:Stock,learning?:import('./learning.ts').Term,notices?:import('./things/email-and-notices/journal.ts').Journal,picnic?:import('./picnic.ts').Picnic,lester?:import('./repairs.ts').Incident,health?:import('./recovery.ts').Episode,employment?:import("./shifts.ts").Roster,devices?:Account,custody?:Receipt,pendingReturn?:Receipt,serial?:number,busDuty?:import("./duty.ts").State,fleet?:import("./fleet.ts").State,transitPass?:{owner:string,valid:boolean},cash:number,jobs:number,owed:number,reports:number,people:Record<number,Memory>,work?:Order,item?:Item,keys:string[],taken:string[]}
 export function firstName(id:number){
   if(id===steward)return 'Lin'
   const staff:Record<number,string>={9000000054:'Jas',9000000026:'Lee',9000000001:'Shift lead',9000000018:'Ira',9000000021:'Nell'}
@@ -66,11 +66,16 @@ export class CityState {
       if(raw!==null&&!read(raw)){
         this.invalidWallet=true
         if(store)return
+        let missed=false
+        const reads={getItem:(k:string)=>{try{return this.store!.getItem(k)}catch(e){missed=true;throw e}}}
         // The wallet keeps the city as it was at the last payment.
-        const copy=read(recover(this.store!,null))
+        const copy=read(recover(reads,null))
         if(copy)this.data=copy
-        this.damaged={raw,city:copy?'restored':'restarted'}
-        catchUp(this.store!,this.data)
+        this.damaged={raw,copied:!!copy}
+        catchUp(reads,this.data)
+        // Something the repair needs could not be read. Leave the file as it is,
+        // so the next load tries again.
+        if(missed)this.damaged=undefined
       }else{
         const text=!store&&this.store?recover(this.store,raw):raw,d=read(text)
         if(d)this.data=d
@@ -81,10 +86,10 @@ export class CityState {
   // The file could not be read. Once the wallet can answer for the cash, keep
   // those bytes aside and save this city in their place. With no copy to go
   // back to, that is a new city.
-  private damaged?:{raw:string,city:'restored'|'restarted'}
-  replaceDamaged(){
+  private damaged?:{raw:string,copied:boolean}
+  replaceDamaged(cashKept:boolean){
     if(!this.damaged)return
-    const {raw,city}=this.damaged
+    const {raw,copied}=this.damaged,city=copied?'restored':cashKept?'restarted':'lost'
     // Saved with the city until the player has been told.
     const text=JSON.stringify({...this.data,repaired:{city}})
     try{

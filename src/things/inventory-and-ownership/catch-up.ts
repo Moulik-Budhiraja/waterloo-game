@@ -32,7 +32,8 @@ export function catchUp(store:Pick<Storage,'getItem'>,d:Save){
     if(!left||!old&&(v.def.use!=='life'||v.owner!==player&&!v.thefts?.length))continue
     const item:Item={...(old??{stolen:!!v.thefts?.length,...(v.def.refill?{refill:true}:{})}),type:v.def.kind as Item['type'],left}
     if('xyz' in v.place)(book.looseFood??={})[v.id]=item
-    else if(v.holder===player||v.sealedBy==='review'||'anchor' in v.place&&v.place.anchor==='review'){book.food=v.id;d.item=item}
+    // The bag can lie anywhere with the food still in it.
+    else if(v.holder===player||v.path.includes(itemId(source,'pack'))||v.sealedBy==='review'||'anchor' in v.place&&v.place.anchor==='review'){book.food=v.id;d.item=item}
   }
 
   const own=(lock:string)=>{if(!d.keys.includes(lock))d.keys.push(lock)}

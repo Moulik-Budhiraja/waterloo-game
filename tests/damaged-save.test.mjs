@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
 import {CityState,key} from '../src/city-state.ts'
-import economy,{account,cash,connect} from '../src/things/economy/thing.ts'
+import economy,{account,bank,cash,connect} from '../src/things/economy/thing.ts'
 import {accepts,createInventory,itemId,profiles} from '../src/things/inventory-and-ownership/index.ts'
 import {bindCity} from '../src/things/inventory-and-ownership/city.ts'
 import {adapters} from '../src/things/inventory-and-ownership/providers.ts'
@@ -200,6 +200,31 @@ test(`a coffee ${name} after the last payment does not block food, or the phone,
   }
 })
 
+test('a coffee in a bag left on the ground can be used again once the bag is fetched',t=>{
+  const pack=itemId('city-property','pack')
+  const move=(s,producer,change)=>{
+    const q={producer,actor:'player',serial:s.inv.serial(producer),minute:10,expected:{},changes:[{id:pack,holder:'player',...change}]}
+    assert.equal(s.inv.commit({...q,expected:s.inv.preview(q).expected}).status,'committed')
+  }
+  for(const broken of [[key],[key,wallet]]){
+    const b=played(t),first=b.open()
+    assert.ok(first.state.purchase('coffee'))
+    move(first,'held-props-and-grips',{kind:'drop',place:{anchor:JSON.stringify(['loose',pack]),city:'Waterloo',room:'exterior',level:0,xyz:[2,0,1],q:[0,0,0,1]}})
+    assert.ok(first.state.save())
+    for(const k of broken)b.disk.set(k,half(b.disk.get(k)))
+    assert.ok(b.open().state.save())
+    const now=b.open()
+    move(now,'loose-prop',{kind:'move',holder:null,place:{actor:'player',slot:'back'}})
+    assert.ok(now.state.save())
+    const next=b.open()
+    assert.equal(next.data.item?.left,3)
+    assert.ok(next.state.property.equip(true))
+    delete next.data.item
+    assert.ok(next.state.save())
+    assert.ok(next.state.purchase('tea'))
+  }
+})
+
 test('a city that starts over can buy the same phone again',t=>{
   const b=played(t),buy=s=>arrange(s.state,'compact',contact)&&settle(s.state,'compact',s.data.devices.offers.compact.version,contact.id,'player')
   const first=b.open()
@@ -262,6 +287,82 @@ test('a repair is announced again on the next load until the notice has run, the
   }
 })
 
+test('a wallet damaged while the city’s notice is waiting gets its own notice',t=>{
+  const unpaid=t=>{
+    const b=browser(t),first=b.open()
+    first.frame()
+    assert.ok(first.state.save())
+    return b
+  }
+  for(const [make,city] of [[played,/at your last payment/],[unpaid,/jobs, keys and classes start over/]]){
+    const b=make(t)
+    b.disk.set(key,half(b.disk.get(key)))
+    const first=b.open()
+    first.frame()
+    assert.match(first.said('en-CA',1)[0],city)
+    b.disk.set(wallet,half(b.disk.get(wallet)))
+    const now=b.open(),said=now.said('en-CA',30)
+    assert.equal(said.length,2)
+    assert.match(said[0],city)
+    assert.match(said[1],/^Your wallet was damaged\./)
+    now.frame()
+    assert.deepEqual(b.open().said(),[])
+  }
+})
+
+test('a read that fails during a repair leaves the files alone, and the next load repairs them',t=>{
+  const belongings='waterloo.thing.1.'+goods
+  for(const [broken,unread] of [[[key,wallet],belongings],[[key],belongings],[[key],wallet]]){
+    const b=played(t),first=b.open()
+    assert.ok(first.state.purchase('coffee'))
+    first.data.item.left=1
+    assert.ok(first.state.save())
+    for(const k of broken)b.disk.set(k,half(b.disk.get(k)))
+    const files=[key,wallet].map(k=>b.disk.get(k)),getItem=b.storage.getItem
+    let failed=false
+    b.storage.getItem=k=>{
+      if(k!==unread||failed)return getItem(k)
+      failed=true
+      throw Error('NotReadableError')
+    }
+    const now=b.open()
+    now.frame()
+    assert.ok(failed)
+    assert.equal(now.state.save(),false)
+    assert.deepEqual([key,wallet].map(k=>b.disk.get(k)),files)
+    for(let load=0;load<2;load++){
+      const next=b.open()
+      assert.deepEqual([next.data.jobs,next.data.item?.left,next.state.property.canUnpack(),next.state.save()],[broken.length>1?0:4,1,true,true])
+    }
+  }
+})
+
+test('a healthy wallet is not counted as damaged when the browser writes dates another way',t=>{
+  const b=played(t),first=b.open()
+  first.state.money.rental(30000)
+  assert.ok(first.state.record('Wages',100,'employer'))
+  const revision=id=>first.bank.wallet('player').find(p=>p.id===id).revision
+  assert.equal(first.bank.transfer({producer:'deposit',serial:1,actor:'player',reason:'Deposit',place:'Waterloo',instant:noon,
+    legs:[{id:cash,cents:-4000,revision:revision(cash)},{id:bank,cents:4000,revision:revision(bank)}]}).status,'committed')
+  assert.ok(first.state.save())
+  const owing=s=>s.bank.obligations('player').reduce((n,o)=>n+o.remaining,0)
+  const has=s=>[s.data.cash,s.bank.balance(bank),owing(s)],before=has(first)
+  assert.ok(before.every(n=>n>0))
+  const real=Object.getOwnPropertyDescriptor(Intl.DateTimeFormat.prototype,'format')
+  t.after(()=>Object.defineProperty(Intl.DateTimeFormat.prototype,'format',real))
+  for(const order of ['$2/$3/$1','$3/$2/$1','$1/$2/$3']){
+    Object.defineProperty(Intl.DateTimeFormat.prototype,'format',{configurable:true,get(){
+      const write=real.get.call(this)
+      return x=>write(x).replace(/^(\d{4})-(\d\d)-(\d\d)$/,order)
+    }})
+    const page=b.open()
+    page.frame()
+    assert.deepEqual(has(page),before)
+    assert.ok(page.state.save())
+    assert.deepEqual([page.said(),b.disk.has(aside(wallet)),b.disk.has(aside(key))],[[],false,false])
+  }
+})
+
 test('nothing is replaced when there is no room to keep the damaged file',t=>{
   for(const k of [key,wallet]){
     const b=played(t),broken=half(b.disk.get(k))
@@ -303,7 +404,7 @@ test('a damaged city file waits for a wallet this build cannot read, or another 
   b.disk.set(wallet,record)
   const late=new CityState()
   b.disk.set(key,good)
-  late.replaceDamaged()
+  late.replaceDamaged(true)
   assert.equal(b.disk.get(key),good)
   assert.equal(late.save(),false)
 })

@@ -1482,11 +1482,18 @@ export class Connections {
   private tellRepaired(){
     const {money,data}=this.state,{repaired}=data
     if(!repaired||!money||this.p.elapsed<2||this.until>this.p.elapsed||this.open)return
-    if(this.toldRepaired){delete data.repaired;this.state.save();return}
+    if(this.toldRepaired){
+      // The wallet can be damaged while the city's notice is still waiting.
+      this.toldRepaired=false
+      if(repaired.city&&repaired.wallet)delete repaired.city
+      else delete data.repaired
+      this.state.save()
+      return
+    }
     this.toldRepaired=true
     const amount=cents(data.cash)
     this.notify(repaired.city==='restored'?label('connections.notice.save-restored'):
-      repaired.city&&!repaired.wallet?label('connections.notice.save-restarted'):
+      repaired.city==='restarted'?label('connections.notice.save-restarted'):
       ref(repaired.city?'connections.notice.save-lost':'connections.notice.wallet-reopened',{amount}))
     this.until+=4
   }
