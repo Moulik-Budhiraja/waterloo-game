@@ -5,8 +5,9 @@ import {isAbsolute,join,relative} from 'node:path'
 import {mkdirSync,writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright-core'
+import {budget,fieldReplay,gateReplay,picture} from './attendance.mjs'
 const [, ,stage,out]=process.argv
-assert(stage==='1'&&isAbsolute(out)&&relative('.',out).startsWith('../'))
+assert(['1','2'].includes(stage)&&isAbsolute(out)&&relative('.',out).startsWith('../'))
 mkdirSync(out,{recursive:true})
 await withViewBuild(out,async root=>{
  const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
@@ -14,10 +15,8 @@ await withViewBuild(out,async root=>{
  try{
   const [line]=await once(server.stdout,'data')
   browser=await chromium.launch({channel:'chrome',args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
-  const epoch=Date.parse('2026-10-06T17:00Z')
-  for(const field of [true,false]){
-   const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1})
-   const log=[]
+  async function open(epoch){
+   const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1}),log=[]
    page.on('pageerror',e=>console.error(e.message))
    page.on('console',m=>{if(m.type()==='error'&&log.length<5){log.push(m.text().slice(0,450));console.error(log.at(-1))}})
    await page.route('**/conditions',r=>r.fulfill({json:{clock:epoch,report:null}}))
@@ -30,7 +29,50 @@ await withViewBuild(out,async root=>{
     window.requestAnimationFrame=f=>raf(t=>{window.walk?.freeze();f(t)})
    })
    await page.goto(line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa')
-   await page.waitForFunction(()=>window.walk?.things.ready&&document.body.classList.contains('ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0',null,{timeout:120000})
+   const ready=()=>page.waitForFunction(()=>window.walk?.things.ready&&document.body.classList.contains('ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0',null,{timeout:120000})
+   await ready()
+   return {page,log,ready}
+  }
+  for(const field of process.env.ONLY?[process.env.ONLY==='field']:[true,false]){
+   const {page,log,ready}=await open(Date.parse('2026-10-06T17:00Z'))
+   if(stage==='2'){
+    const prepare=(target=page)=>target.evaluate(async legacy=>{
+     const w=walk
+     await w.things.ready;await document.fonts.ready
+     if(!window.athleticsQA?.ready)throw Error(JSON.stringify(w.things.trace().filter(r=>r.error)).slice(0,1100))
+     w.freeze();w.chase.distance=2.7
+     if(legacy){w.materialQA.mode({legacy:true});w.renderer.shadowMap.enabled=false}
+    },!!process.env.LEGACY)
+    await prepare()
+    await page.evaluate(async({field,t})=>{
+     const w=walk,[x,z,a,b]=field?[-612.273,-451.815,.45477,.09]:[-284.7180157543348,-263.9083796689867,1.32,.51]
+     w.clockQA.pin(t,'Clear')
+     if(!await w.go(x,z,a,b))throw Error('travel')
+     await w.rooms.active?.ready
+     w.chase.place(a,b);w.update(0,true)
+     for(let i=0;i<12;i++)w.update(1/120)
+    },{field,t:Date.parse(field?'2026-10-03T17:00Z':'2026-10-06T17:00Z')})
+    const requests=[]
+    page.on('request',r=>{requests.push(new URL(r.url()).pathname)})
+    const view=field?'field':'gate',input={page,out,view,requests:()=>requests,ready:async()=>{await ready();await prepare()}}
+    // Measure the budget even when a case fails, then report the failure.
+    const faults=[]
+    if(field){
+     await picture(page,out,'field','field')
+     const {result,faults:found}=await fieldReplay(input)
+     console.log('field',JSON.stringify([result.arrival.last,result.tie.last,result.joint,result.skip,result.live]));faults.push(...found)
+    }else{
+     const gate=await gateReplay(input)
+     console.log('gate',gate.cases.join(' '));faults.push(...gate.faults)
+     const winter=await open(Date.parse('2026-12-26T18:00Z'))
+     await prepare(winter.page)
+     const shut=await gateReplay({...input,page:winter.page,shut:true})
+     faults.push(...shut.faults,...winter.log);await winter.page.close()
+    }
+    await budget(input)
+    assert.deepEqual(faults,[])
+    assert.deepEqual(log,[]);await page.close();continue
+   }
    const result=await page.evaluate(async({field,legacy})=>{
     const w=walk
     await w.things.ready;await document.fonts.ready
@@ -58,7 +100,8 @@ await withViewBuild(out,async root=>{
     const records=[],consumer=[]
     const off=qa.bind('replay',e=>consumer.push({instant:e.instant,count:e.next.sessions.length,cause:e.cause}))
     const read=(s,instant,env={})=>{
-     const result=qa.queryAt(instant,env).sessions
+     // These checks pin the estimated timetable. Posted sessions have their own tests.
+     const result=qa.queryAt(instant,{inferred:true,...env}).sessions
      records.push({seconds:s,instant,rows:result})
      return result
     }

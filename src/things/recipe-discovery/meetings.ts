@@ -86,7 +86,7 @@ export function meetings(ctx:Context,hosts:Hosts,groups:Record<string,string[]>,
       if(point)body.push(describe(point,start,end))
       for(const [subject,ids] of Object.entries(groups)){
         const topic=literal(subjectName(subject,french()))
-        const available=(id:string)=>!r.current(id)?.present&&freeAt(r,id,start,end,local())&&teaches(id,subject)
+        const available=(id:string)=>!ctx.people.errands?.has(id)&&!r.current(id)?.present&&freeAt(r,id,start,end,local())&&teaches(id,subject)
         const id=point&&ids.find(available)
         if(!point||!id){body.push(ref('recipe-discovery.meeting.unavailable',{topic}));continue}
         choices.push(choice(ref('recipe-discovery.meeting.tutor',{topic,name:literal(r.get(id)!.name)}),()=>{
@@ -106,7 +106,7 @@ export function meetings(ctx:Context,hosts:Hosts,groups:Record<string,string[]>,
   }
   ctx.onCleanup(release)
   function free(q:Visit){
-    return q===visit&&r.minute()>=q.start&&r.minute()<q.end&&freeAt(r,q.id,r.minute(),q.end,local())&&
+    return q===visit&&!ctx.people.errands?.has(q.id)&&r.minute()>=q.start&&r.minute()<q.end&&freeAt(r,q.id,r.minute(),q.end,local())&&
       r.get(q.id)?.assignments.some(a=>a.provider===provider&&a.start===q.start&&a.end===q.end)===true
   }
   function face(who:Person,q:Visit){
