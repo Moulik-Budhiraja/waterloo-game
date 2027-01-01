@@ -33,7 +33,7 @@ export function ivoWalk(phys:Physics){
   const roads=(x:number,z:number)=>(plan?.roads.at(x,z)??[]).filter(l=>l.type==='road'&&!l.sky)
   const onRoad=(p:Point)=>roads(p.x,p.z).some(l=>nearLine(p.x,p.z,l.p,l.w/2+radius))
   // Only a car's sides are solid, so its middle would look clear.
-  const parked=(p:Point)=>[...phys.vehicles.grid.around(p.x,p.z,1.1)].some(w=>distSq(p.x,p.z,w.a,w.b)<1.21)
+  const parked=(p:Point)=>blocked(p)||[...phys.vehicles.grid.around(p.x,p.z,1.1)].some(w=>distSq(p.x,p.z,w.a,w.b)<1.21)
   function walls(a:Point,b:Point,pad:number,low=.15){
     const found=new Set<Barrier>(),x=(a.x+b.x)/2,z=(a.z+b.z)/2,reach=distance(a,b)/2+pad
     for(const layer of [phys.walls,phys.outdoor,phys.coach,phys.closure,phys.furniture,phys.vehicles,phys.parcels])
@@ -150,9 +150,10 @@ export function ivoWalk(phys:Physics){
     // A car may be parked on his walk. Put him down at the next clear point.
     const way=s.phase==='primary'?1:-1
     let spot=Math.max(1,s.target)
-    while(still>=60&&parked(path[spot])&&path[spot+way])spot+=way
-    const ahead=spot?path[spot]:collect
-    if(!missing&&!same(s.ivo,ahead)&&due(still,s.ivo,ahead)){
+    const at=(i:number)=>i?path[i]:collect
+    while(still>=60&&parked(at(spot))&&path[spot+way])spot+=way
+    const ahead=at(spot)
+    if(!missing&&!same(s.ivo,ahead)&&due(still,s.ivo,ahead)&&!parked(ahead)){
       s.ivo={...ahead}
       if(s.target)s.target=spot
       if(s.phase==='primary'){s.next=spot;s.position={...ahead}}

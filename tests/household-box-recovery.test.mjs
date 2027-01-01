@@ -6,9 +6,11 @@ import {readFileSync} from 'node:fs'
 import {registerHooks} from 'node:module'
 import {PerspectiveCamera,Scene} from 'three'
 import {phys,plan} from './world.mjs'
-import {nearLine} from '../src/geo.ts'
+import {Driving} from '../src/driving.ts'
+import {Grid,nearLine} from '../src/geo.ts'
 import {Bounds} from '../src/physics.ts'
-import {action,clock,distance,path,start} from '../src/household.ts'
+import {lengths,roofs,widths} from '../src/road-contact.ts'
+import {action,clock,collect,distance,path,start} from '../src/household.ts'
 // Stand in for the models, but only where the neighbours load them. The map
 // above has already imported the real modules.
 const stubs={
@@ -339,18 +341,26 @@ test('a failed search does not hold up a box moved within reach, or the next err
 })
 
 test('a car parked on his walk does not trap Ivo',async t=>{
-  const was=phys.vehicles
-  t.after(()=>{phys.vehicles=was})
-  for(const at of [1,2,3,4])for(const [x,z] of [[path[2].x+.4,path[2].z+1.5],[path[0].x+.55,path[0].z-1.02]]){
+  // The player's own cars and the town's are kept in different layers.
+  const was=phys.vehicles,drive=new Driving(new Grid(52),phys),half=widths[0],len=lengths[0],top=roofs[0]
+  let car
+  t.after(()=>{phys.vehicles=was;if(car?.parking.walls.length)drive.unstore(car)})
+  for(const own of [true,false])for(const at of [0,1,2,3,4])for(const [x,z] of [[path[2].x+.4,path[2].z+1.5],[path[0].x+.55,path[0].z-1.02]]){
     phys.vehicles=new Bounds()
-    const h=await open(t),car=path[at]
+    const h=await open(t),spot=at?path[at]:collect,y=plan.floor(spot.x,spot.z)
     h.drop(x,z)
-    phys.vehicles.box(car.x,car.z,4.6,1.9,0,plan.floor(car.x,car.z)-.2,1.6)
-    for(let i=0;i<900&&h.s.phase!=='delivered';i++){
+    car={...spot,y,a:0,body:0,coat:0,parking:{key:'t',half,len,top,walls:[]}}
+    if(own)drive.store(car)
+    else phys.vehicles.box(car.x,car.z,2*half,2*len,0,y-.2,top+.2)
+    for(let i=0;i<(at?900:300)&&h.s.phase!=='delivered';i++){
       h.run(1)
       const {ivo}=h.s
-      assert.ok(Math.abs(ivo.x-car.x)>2.3||Math.abs(ivo.z-car.z)>.95,'inside the car at point '+at)
+      assert.ok(Math.abs(ivo.x-car.x)>half||Math.abs(ivo.z-car.z)>len,`inside ${own?'the player\'s':'a'} car at point ${at}`)
     }
+    // Nobody can lift the box from under a car. He waits until it has gone.
+    if(own)drive.unstore(car)
+    phys.vehicles=new Bounds()
+    for(let i=0;i<400&&h.s.phase!=='delivered';i++)h.run(1)
     h.finished()
   }
 })
