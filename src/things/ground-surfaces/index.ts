@@ -306,13 +306,16 @@ export class Surfaces{
    if(spans)for(let i=0;i<spans.length;i++)if(inRing(x,z,spans[i].part.ring))return true
    return false
   }
+  // The index costs more than a whole slice. Build it from the same page
+  // that resolves the parts, and keep it while this loop is suspended.
+  const cuts=this.original?undefined:page?.edges()
   for(let i=0;i<indices.length;i+=3){
    if(i%768===0)yield
    const a=indices[i],b=indices[i+1],d=indices[i+2]
    if(this.original){out.push(a,b,d);continue}
    const u=(p.getX(a)+p.getX(b)+p.getX(d))/3,v=(p.getZ(a)+p.getZ(b)+p.getZ(d))/3
    const c=page?undefined:cell(u,v),road=!page&&!!ring?.band.at(u,v)
-   const edges=page?.edges.at(u,v)??c?.edges,walk=road?ring?.edges.at(u,v):undefined,curb=stone?.cuts.at(u,v)
+   const edges=cuts?.at(u,v)??c?.edges,walk=road?ring?.edges.at(u,v):undefined,curb=stone?.cuts.at(u,v)
    if(!edges?.length&&!walk?.length&&!curb?.length){
     if(covered(u,v))continue
     const part=resolve(u,v,c,road)
