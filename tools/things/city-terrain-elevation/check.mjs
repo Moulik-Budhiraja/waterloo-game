@@ -11,7 +11,7 @@ import {join,sep} from 'node:path'
 import {parseArgs} from 'node:util'
 
 const {values:o}=parseArgs({options:{case:{type:'string'},out:{type:'string'},root:{type:'string'},baseline:{type:'string'},
-  pairs:{type:'string',default:'3'},offline:{type:'boolean'},minutes:{type:'string',default:'25'}}})
+  pairs:{type:'string',default:'5'},offline:{type:'boolean'},minutes:{type:'string',default:'25'}}})
 const cases=new Set((o.case??'').split(',').map(Number))
 if(!cases.size||[...cases].some(n=>![1,2,11].includes(n)))throw Error('This milestone has checks 1, 2 and 11')
 mkdirSync(o.out,{recursive:true})
@@ -97,17 +97,20 @@ async function visit({name,pose,timed}){
   const frame=new Uint8Array(1440*900*4)
   gl.readPixels(0,0,1440,900,gl.RGBA,gl.UNSIGNED_BYTE,frame)
   const hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('').slice(0,16)
-  const placed=[]
+  // One line per drawn object. Loading order may shuffle the scene, so sort.
+  const meshes=[]
+  let matrices=0
   w.scene.updateMatrixWorld(true)
-  w.scene.traverseVisible(o=>{
-    if(!o.isMesh)return
-    placed.push(...o.matrixWorld.elements)
-    for(let i=0;i<(o.instanceMatrix?o.count*16:0);i++)placed.push(o.instanceMatrix.array[i])
-  })
+  w.scene.traverseVisible(o=>{if(o.isMesh)meshes.push(o)})
+  const placed=(await Promise.all(meshes.map(async o=>{
+    const e=o.matrixWorld.elements,all=[...e,...o.instanceMatrix?.array.subarray(0,o.count*16)??[]],g=o.geometry
+    matrices+=all.length/16
+    return [o.name,(g.index??g.attributes.position).count,...[12,13,14].map(i=>e[i].toFixed(3)),await hash(new Float64Array(all))].join(' ')
+  }))).sort()
   ;(window.frames_??={})[name]=frame
   const {x,y,z,blocked,wet}=w.info()
   return {name,x,y,z,blocked,wet,eye:w.chase.camera.position.toArray(),ms:timed?[times[9],times[18]]:undefined,calls,triangles,error:gl.getError(),
-    frame:await hash(frame),placed:await hash(new Float64Array(placed)),matrices:placed.length/16|0,
+    frame:await hash(frame),placed,matrices,
     heights:[[0,0],[1.3,.4],[-2.2,3.1],[6.5,-4.7]].map(([a,b])=>w.phys.height(x+a,z+b)),
     tiles:w.terrain.tiles.size,pages:w.terrain.ground.pages.size,ground:w.terrain.ground.pageBytes}
 }
@@ -134,7 +137,8 @@ async function online(url,chromium,prime,settle){
     try{
       const start=performance.now()
       await page.goto(url+'?qa',{timeout:240000})
-      await page.waitForFunction(()=>window.walk&&document.body.classList.contains('ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0',null,{timeout:240000,polling:50})
+      // The fixture stops the page's timers, so poll on its animation frames.
+      await page.waitForFunction(()=>window.walk&&document.body.classList.contains('ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0',null,{timeout:240000})
       const ready=performance.now()-start
       await page.evaluate(settle,fixture)
       const settled=requests.length,bytes=requests.reduce((n,[,b])=>n+b,0)
@@ -148,16 +152,23 @@ async function online(url,chromium,prime,settle){
       if(errors.length)report.failures.push(variant+' page errors')
       report.launches.push(row)
       return row
+    }catch(e){
+      await page.screenshot({path:join(out,'failed-'+variant+'.png'),timeout:10000}).catch(()=>{})
+      e.message+=' '+JSON.stringify({variant,errors,requests:requests.length})
+      throw e
     }finally{
       await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide'))).catch(()=>{})
       await context.close()
     }
   }
   const pair=views.slice(0,2)
+  // The first launch to draw a view sets what later ones must place.
+  const placed={}
   const visitAll=async(page,list,{timed=false,photos=false}={})=>{
     const rows=[]
     for(const [name,pose] of list){
-      const row=await page.evaluate(visit,{name,pose,timed})
+      const row=await page.evaluate(visit,{name,pose,timed}),own=row.placed,first=placed[name]??=own
+      if(own)row.placed=[...own.filter(v=>!first.includes(v)),...first.filter(v=>!own.includes(v))].slice(0,20)
       if(photos&&!row.unavailable)await page.screenshot({path:join(out,name+'.png')})
       rows.push(row)
     }
@@ -166,13 +177,16 @@ async function online(url,chromium,prime,settle){
   const pixels=(page,name)=>page.evaluate(n=>{let s='';const f=window.frames_[n];for(let i=0;i<f.length;i+=32768)s+=String.fromCharCode(...f.subarray(i,i+32768));return btoa(s)},name).then(s=>Buffer.from(s,'base64'))
   const frames={},kept={}
   try{
+    // The first launch of a browser draws a few pixels one step off, in
+    // either variant, so warm it up with one that counts for nothing.
+    await launch(o.baseline?'main':'branch',async page=>({warm:true,views:await visitAll(page,pair)}))
     // Every view, and the two named checks, on the first launch of each.
     await launch('branch',async page=>{
       const list=await visitAll(page,views,{photos:true})
       kept.branch=list
       if(o.baseline)for(const v of list)if(!v.unavailable)frames[v.name]=await pixels(page,v.name)
-      await named(page)
-      if(cases.has(11))await disposal(page)
+      // One broken check must not hide the others.
+      for(const part of [named,cases.has(11)&&disposal])if(part)await part(page).catch(e=>check(part.name+' stopped',false,String(e.stack)))
       return {views:list}
     })
     if(o.baseline)await launch('main',async page=>{
@@ -187,16 +201,18 @@ async function online(url,chromium,prime,settle){
           const a=await pixels(page,v.name),c=frames[v.name]
           for(let k=0;k<a.length;k+=4){const d=Math.max(Math.abs(a[k]-c[k]),Math.abs(a[k+1]-c[k+1]),Math.abs(a[k+2]-c[k+2]));if(d){changed++;worst=Math.max(worst,d)}}
         }
-        rows.push({name:v.name,changed,worst,placed:v.placed===b.placed,matrices:v.matrices,heights:JSON.stringify(v.heights)===JSON.stringify(b.heights),
-          draws:v.calls===b.calls&&v.triangles===b.triangles})
+        rows.push({name:v.name,changed,worst,placed:!v.placed.length&&!b.placed.length,matrices:v.matrices,eye:JSON.stringify(v.eye)===JSON.stringify(b.eye),heights:JSON.stringify(v.heights)===JSON.stringify(b.heights),
+          draws:v.calls===b.calls&&v.triangles===b.triangles&&v.matrices===b.matrices})
       }
-      check('1 same views as main',rows.every(r=>r.skipped||!r.changed&&r.placed&&r.heights&&r.draws),rows)
+      check('1 same views as main',rows.every(r=>r.skipped||!r.changed&&r.placed&&r.eye&&r.heights&&r.draws),rows)
       return {views:list}
     })
     if(cases.has(11)){
       const rows={branch:[],main:[]}
       for(let n=0;n<Number(o.pairs);n++)for(const variant of n%2?['branch','main']:['main','branch'])
         rows[variant].push(await launch(variant,async page=>({views:await visitAll(page,pair,{timed:true})})))
+      const repeats=[...rows.main,...rows.branch].map(r=>r.views.map(v=>[v.frame,v.placed.length]))
+      check('11 same picture every launch',new Set(repeats.map(String)).size===1&&repeats.flat().every(v=>!v[1]),repeats)
       const mid=list=>[...list].sort((a,b)=>a-b)[list.length>>1],diff=f=>mid(rows.branch.map((r,i)=>f(r)-f(rows.main[i])))
       const cost=Object.fromEntries(pair.map(([name],i)=>[name,{median:diff(r=>r.views[i].ms[0]),p95:diff(r=>r.views[i].ms[1]),calls:diff(r=>r.views[i].calls),triangles:diff(r=>r.views[i].triangles),
         main:rows.main.map(r=>r.views[i].ms),branch:rows.branch.map(r=>r.views[i].ms)}]))
@@ -219,9 +235,11 @@ async function online(url,chromium,prime,settle){
           committed:await q.compare(),previews:await q.compare(all),stats:q.stats(),same:JSON.stringify(started)===JSON.stringify(again)}
       })
       const {path,centre}=r
-      check('1 path',near(r.feet[1],5.207)&&near(r.eye[0],62.315845)&&near(r.eye[1],8.250054)&&near(r.eye[2],58.703238)&&near(path.base,5.207)&&near(path.height,5.207)&&
+      check('1 path',near(r.feet[1],5.207)&&near(path.base,5.207)&&near(path.height,5.207)&&
         String(path.cell)==='56,58'&&String(path.corners)==='520,521,516,516'&&near(path.fractions[0],.9)&&near(path.fractions[1],.05)&&path.code===4&&r.base.H===null&&r.same,
-        {feet:r.feet,eye:r.eye,cell:path.cell,corners:path.corners,fractions:path.fractions,base:path.base,code:path.code,snapshot:r.same})
+        {feet:r.feet,cell:path.cell,corners:path.corners,fractions:path.fractions,base:path.base,code:path.code,snapshot:r.same})
+      // Main's follow camera changed after the spec measured this.
+      check('1 path camera',[62.315845,8.250054,58.703238].every((v,i)=>near(r.eye[i],v)),{eye:r.eye})
       check('1 diagonal',centre.limits.every(v=>near(v,5.185)),centre.limits)
       check('1 residency',r.stats.pages===25&&r.stats.tiles===15,{pages:r.stats.pages,tiles:r.stats.tiles})
       check('1 streamed bytes',!r.committed.wrong.length&&!r.previews.wrong.length&&r.previews.checked===141,{committed:r.committed,previews:r.previews})

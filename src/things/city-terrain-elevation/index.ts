@@ -138,7 +138,7 @@ export class CityTerrain{
     const {ground}=this,n=ground.facets(x,z),size=2/n
     const i=Math.floor(x/size),j=Math.floor(z/size),s=x/size-i,t=z/size-j
     const y=(a:number,b:number)=>ground.at((i+a)*size,(j+b)*size)
-    return Object.freeze({status,kind:'base',revision:this.revision,key:k,level:0,point:[x,ground.at(x,z),z],H:null,
+    return Object.freeze({status,kind:'base',revision:this.revision,key:k,level:0,point:[x,ground.at(x,z),z] as const,H:null,
       ...plane(s,t,size,y(0,0),y(1,0),y(0,1),y(1,1)),sources:[legacy.id],dates:[legacy.acquired],spacing:size,
       confidence:'interpreted',uncertainty:null,constraints:[legacy.id,...ground.passes(x,z)]})
   }
@@ -153,7 +153,7 @@ export class CityTerrain{
     const guessed=used.some(n=>inferred(page,n)),h=page.height,y=corners.reduce((sum,n,w)=>sum+weights[w]*h[n],0)*.01
     const flat=plane(s,t,2,...corners.map(n=>h[n]*.01) as [number,number,number,number])
     return Object.freeze({status:status==='valid'&&guessed?'inferred':status,kind:'survey',revision:this.revision,key:k,level:0,
-      point:[x,y,z],H:y+ORIGIN,...flat,sources:[...new Set(used.map(n=>survey.id+'/'+tiles[origin(page,n)]))],dates:[survey.acquired],
+      point:[x,y,z] as const,H:y+ORIGIN,...flat,sources:[...new Set(used.map(n=>survey.id+'/'+tiles[origin(page,n)]))],dates:[survey.acquired],
       spacing:SPACING,confidence:guessed?'inferred':'observed',uncertainty:survey.accuracy,constraints:[]})
   }
 
