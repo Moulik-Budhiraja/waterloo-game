@@ -49,8 +49,10 @@ export function install(ctx:Context,service:FoodItems){
  let cleaned:number|undefined,tried:number|undefined
  // Cleaners come at midnight. After a refused write, try again a minute later.
  function clean(){
-  const {date,dayKey}=clock.now(),minute=residents.minute()
-  if(dayKey===undefined||dayKey===cleaned||minute===tried)return
+  const {date,dayKey}=clock.now()
+  if(dayKey===undefined||dayKey===cleaned)return
+  const minute=residents.minute()
+  if(minute===tried)return
   tried=minute
   if(journal.collect(Math.floor(clock.serviceInstant(date,0)/60000)))cleaned=dayKey
  }
