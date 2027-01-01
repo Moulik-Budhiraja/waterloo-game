@@ -184,12 +184,13 @@ test('acceptance 6: a witness knows the end after thirty seconds away and only t
   }
 })
 
-function trial(rows,at,{save,...options}={}){
+/** `kept` gets what the modules save of their own accord, which is all that is left when the page is lost. */
+function trial(rows,at,{save,kept,...options}={}){
   const skill=()=>50
   let t=at
-  const engine=createRules({now:()=>t,skill,saved:save?.sports,calendar:createCalendar({skill,rows:[]})})
+  const engine=createRules({now:()=>t,skill,saved:save?.sports,calendar:createCalendar({skill,rows:[]}),...(kept?{checkpoint(){kept.sports=structuredClone(engine.save())}}:{})})
   const owner=createResults(engine.service,()=>t,{rows,saved:save?.results,equal:true,...options})
-  return {engine,...owner,step(time){t=time;engine.update(.05);owner.update(()=>true)},dump(){
+  return {engine,...owner,step(time){t=time;engine.update(.05);owner.update(()=>{if(kept)kept.results=structuredClone(owner.save());return true})},dump(){
     const sports=engine.save(),results=owner.save()
     assert(sportsSave(sports));assert(accepts(results))
     return structuredClone({sports,results})
@@ -300,6 +301,91 @@ test('games of the same minute begin in the same order in one long skip and in s
     seen.push(rows.map(f=>[f.row,t.service.plays(f.id)[0].at,t.service.snapshot(f.id).instant]))
   }
   assert.deepEqual(seen[0],seen[1])
+})
+test('whoever waits behind a game that is called off in a storm gets the ground',()=>{
+  const start=derby.start,rows=[derby,like(derby,'b',{start:start+minute}),like(derby,'c',{start:start+2*minute})],[a,b,c]=rows.map(f=>f.id),weather=storms(start,[30,300])
+  for(const extra of [{action:'postpone'},{action:'cancel'},{action:'move',date:'2026-10-09',minute:900}]){
+    const t=trial(rows,start-1000,{weather}),{service}=t
+    const decide=(id,x)=>t.amend({provider:'oua',receipt:id+x.action,expected:service.snapshot(id).revision,id,reason:'Weather',...x}).status
+    t.step(start+60*minute)
+    assert.equal(decide(a,{action:'abandon'}),'committed')
+    t.step(start+120*minute)
+    assert.deepEqual([b,c].map(id=>[service.snapshot(id).phase,service.fixture(id).reason]),[['delayed','storm'],['delayed','venue']])
+    assert.equal(decide(b,extra),'committed')
+    t.step(start+12*60*minute)
+    // Thirty clear minutes after the storm.
+    assert.equal(service.plays(c)[0]?.at,start+330*minute,extra.action)
+    assert.equal(service.snapshot(c).phase,'final')
+  }
+})
+test('a goal put in by hand counts the same after the page is lost',()=>{
+  const game=find(one),kept={},intervene=()=>true,t=trial([game],first-1000,{kept,intervene})
+  for(const at of [first-1000,first,first+minute])t.step(at)
+  const match=t.engine.service.match(one),s=match.snapshot()
+  assert.equal(match.event({source:'hand',serial:1,instant:s.instant,kind:'score',actor:s.line.a.active[0],data:{points:1}}),'committed')
+  t.step(first+minute+1000)
+  const back=trial([game],first+minute+1000,{save:structuredClone(kept),intervene})
+  for(const x of [t,back])x.step(first+6*3600000)
+  assert.equal(t.service.snapshot(one).phase,'final')
+  assert.deepEqual(back.service.plays(one),t.service.plays(one))
+  assert.deepEqual(back.service.snapshot(one),t.service.snapshot(one))
+})
+test('an abandoned attempt can be read after the game is booked again',()=>{
+  const day=86400000
+  for(const game of [find(one),derby]){
+    const {id,start}=game,at=m=>start+m*minute,t=trial([game],start-1000),date=new Date(start+3*day).toISOString().slice(0,10)
+    const decide=(t,x)=>t.amend({provider:'league',receipt:x.action+t.service.now(),expected:t.service.snapshot(id).revision,id,reason:'Ice',...x}).status
+    const look=(t,report=true)=>[30,60,90].map(m=>[t.service.snapshot(id,at(m)),t.service.plays(id,0,at(m)),report&&t.service.report(id,'radio',at(m))])
+    t.step(start-1000)
+    t.engine.sighted(t.engine.service.match(id)?.snapshot().id??(game===derby?derby.row+'/2026-10-03':id))
+    t.step(at(20));t.engine.sighted(null)
+    t.step(at(60))
+    assert.equal(decide(t,{action:'abandon'}),'committed')
+    t.step(at(120))
+    const was=look(t),then=look(t,false)
+    assert.deepEqual(was.map(([s])=>[s.attempt,s.phase,s.attended,s.fixture.start]),[[1,was[0][0].phase,true,start],[1,'abandoned',true,start],[1,'abandoned',true,start]])
+    assert(was[0][1].length>1&&was[1][1].length>was[0][1].length)
+    assert.equal(decide(t,{action:'replay',date,minute:game.minute}),'committed')
+    assert.deepEqual(look(t),was)
+    assert.deepEqual([t.service.snapshot(id).attempt,t.service.snapshot(id).phase,t.service.snapshot(id).attended],[2,'scheduled',false])
+    const save=t.dump(),back=trial([game],at(120),{save})
+    assert.deepEqual(look(back),was)
+    for(const x of [t,back])x.step(start+4*day)
+    assert.deepEqual(look(back,false),then)
+    assert.deepEqual([back.service.snapshot(id).attempt,back.service.snapshot(id).phase],[2,'final'])
+    assert.deepEqual(back.service.plays(id),t.service.plays(id))
+    // A save that kept only the last score of the attempt, or nothing of it, still opens.
+    for(const voided of [[[1,at(60),0,0]],undefined]){
+      const old=structuredClone(save)
+      for(const [,l] of old.results.ledger)if(voided)l.voided=voided;else delete l.voided
+      assert(accepts(old.results))
+      const t=trial([game],at(120),{save:old})
+      t.step(start+4*day)
+      assert.deepEqual(t.service.plays(id),back.service.plays(id))
+    }
+  }
+})
+test('what is kept of abandoned attempts has an end',()=>{
+  const day=86400000,game=find(one),years=[game,project([game],2027)[0],project([game],2028)[0]].map(f=>({...f,status:'scheduled'})),t=trial(years,first-1000),{service}=t
+  const voided=()=>t.save().ledger.find(([id])=>id===game.id)[1].voided,decide=(n,x)=>t.amend({provider:'ohl',receipt:n+x.action,expected:service.snapshot(one).revision,id:one,reason:'Ice',...x}).status
+  t.step(first-1000)
+  for(let n=0;n<8;n++){
+    const {start}=service.fixture(one),date=new Date(first+(n+1)*2*day).toISOString().slice(0,10)
+    t.step(start);t.step(start+minute)
+    // What is done by hand takes more room than a script.
+    const match=t.engine.service.match(game.id+'/replay'.repeat(n))
+    for(let i=0;i<9;i++)assert.equal(match.substitute(match.snapshot().line.a.active[1]),'committed')
+    t.step(start+60*minute)
+    const was=service.plays(one)
+    assert.equal(decide(n,{action:'abandon'}),'committed')
+    t.step(start+70*minute)
+    assert.equal(decide(n,{action:'replay',date,minute:1140}),'committed')
+    assert.deepEqual(service.plays(one,0,start+60*minute-1),was.filter(p=>p.at<start+60*minute))
+    assert(JSON.stringify(voided()).length<=40000)
+  }
+  assert(voided().length>1&&voided().length<8,voided().length+' attempts')
+  t.step(Date.parse('2028-11-01T12:00Z'))
+  assert.equal(voided(),undefined)
 })
 test('moves, postponements, awards and replays count once and only against what they were decided on',()=>{
   const game=find(one),back=find(two),t=trial([game,back],first-7*86400000),{service}=t
@@ -462,6 +548,31 @@ test('a correction opens a decided pairing again, unless the next round has begu
   late.step(Date.parse('2027-07-31T12:00Z'))
   assert.equal(late.service.standings('ohl',2026).playoffs.status,'disputed')
   assert.deepEqual(dates(late).map(d=>d[0]),['cancelled','cancelled'])
+})
+test('a correction that decides a pairing during its next game does not begin the next round at once',()=>{
+  const all=season('ohl',2026),t=trial(all,all[0].start-1000,{seed:22}),{service}=t,playoffs=()=>service.standings('ohl',2026).playoffs,at=Date.parse('2027-04-04T22:40Z')
+  t.step(at)
+  // Erie has lost the sixth game in overtime, so that the seventh is on. With that goal at the other end it needs none.
+  const {games,won}=playoffs().series.find(s=>s.slot===5),[sixth,seventh]=games.slice(5),{revision,line,decision}=service.snapshot(sixth)
+  assert.deepEqual([won,decision,service.snapshot(seventh).winner,service.plays(seventh).length>0],[{high:3,low:3},'overtime',null,true])
+  const goal=service.plays(sixth).findLast(p=>p.type==='score'),side=goal.after[0]>goal.before[0]?'b':'a'
+  assert.equal(t.amend({provider:'ohl',receipt:'goal',expected:revision,id:sixth,reason:'Scoring change',action:'correct',serial:goal.serial,
+    event:{kind:'score',actor:line[side].active[0],data:{points:1}}}).status,'committed')
+  const next=playoffs().series.find(s=>s.after.includes(5)&&[s.high,s.low].includes('erie'))
+  assert.equal(service.fixture(next.games[0]).date,'2027-04-06')
+  t.step(at+4*86400000)
+  assert(service.plays(next.games[0])[0].at>service.snapshot(seventh).instant)
+})
+test('an older world has its playoffs on the days on which they would have been',()=>{
+  const all=season('cbl',2026),end=Date.parse('2026-12-01T12:00Z'),whole=trial(all,all[0].start-1000),regular=f=>!(f.id??f[0]).includes('/playoffs/')
+  whole.step(end)
+  const {sports,results:{version,fingerprint,seed,cursor,model,finals,inputs,aliases}}=whole.dump()
+  const old=trial(all,end,{save:{sports:{...sports,finals:sports.finals.filter(regular)},results:{version,fingerprint,seed,cursor,model,finals:finals.filter(regular),inputs,aliases}}})
+  old.step(end+1000)
+  const {playoffs}=whole.service.standings('cbl',2026)
+  assert.equal(playoffs.status,'decided')
+  assert.deepEqual(old.service.standings('cbl',2026).playoffs,playoffs)
+  for(const id of playoffs.series.flatMap(s=>s.games))assert.equal(old.service.fixture(id).start,whole.service.fixture(id).start)
 })
 test('an older world gets its tables, and older seasons keep theirs without the games',()=>{
   const pair=[find(one),find(two)],end=Date.parse('2026-10-01T12:00Z')
