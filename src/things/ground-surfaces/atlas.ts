@@ -1,5 +1,6 @@
 import type {Splits} from './borders.ts'
 import {Grid,type Pt,type Ring,type Rect} from '../../geo.ts'
+import {request} from '../../connection.ts'
 import type {Part} from './ring.ts'
 import type {Surfaces} from './index.ts'
 import {surveyGrid,type LocalGround} from '../world-streaming/ground.ts'
@@ -222,8 +223,7 @@ export async function loadManifest(date:string){
 export async function loadPlan(m:Manifest,key:string,signal?:AbortSignal){
  const integrity=m.pages[key]
  if(!integrity)throw Error('No ground plan '+key)
- const timeout=AbortSignal.timeout(45000)
- const r=await fetch(base+key+'.bin',{signal:signal?AbortSignal.any([signal,timeout]):timeout,integrity})
+ const r=await request(base+key+'.bin',{signal,integrity},true)
  if(!r.ok)throw Error('Missing surface plan '+key)
  return new Atlas(key,await r.arrayBuffer(),m.splits?.[key])
 }

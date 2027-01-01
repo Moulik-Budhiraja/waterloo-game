@@ -16,16 +16,48 @@ function boot(valid,copy){
   }catch{}
   const fr=root.lang==='fr-CA'
   const retry=document.getElementById('retry')
+  const say=text=>{document.getElementById('status').textContent=text[Number(fr)]}
   function fail(){
     if(document.body.classList.contains('ready'))return
-    document.getElementById('status').textContent=copy.failure[Number(fr)]
+    say(copy.failure)
     retry.hidden=false
     retry.onclick=()=>location.reload()
   }
+  // A page never asks twice for a module address that failed, so a repeat
+  // needs another one. Ask the server first: a missing file is final.
+  let tries=0
+  function again(url,load){
+    if(++tries>45)return fail()
+    say(copy['shell.play.waiting'])
+    let timer,busy=false
+    async function ask(){
+      if(busy)return
+      busy=true
+      clearTimeout(timer)
+      const reply=await fetch(url,{method:'HEAD'}).catch(()=>{})
+      busy=false
+      if(reply?.status<502||++tries>45){
+        window.removeEventListener('online',ask)
+        if(!reply?.ok)return fail()
+        say(copy['shell.boot.loading'])
+        load(url+'&again='+tries)
+      }else timer=setTimeout(ask,Math.min(2000,250*2**tries))
+    }
+    window.addEventListener('online',ask)
+    timer=setTimeout(ask,250)
+  }
   if(fr)for(const n of document.querySelectorAll('[data-boot]'))n.textContent=copy[n.dataset.boot][1]
   window.addEventListener('error',event=>{
-    if(event.target?.id==='game-module'||!globalThis.Intl)fail()
+    const old=event.target
+    if(!globalThis.Intl)fail()
+    else if(old?.id==='game-module')again(old.src.split('&')[0],src=>{
+      const script=document.createElement('script')
+      old.replaceWith(Object.assign(script,{id:old.id,type:'module',src}))
+    })
   },true)
+  // Scripts wait for the stylesheet above them, so by now it is in or lost.
+  const style=document.querySelector('link[rel=stylesheet]')
+  if(style&&!style.sheet)again(style.href,href=>{style.href=href})
   if(!globalThis.Intl?.NumberFormat||!Intl.DateTimeFormat||!Intl.PluralRules)fail()
 }
 
@@ -50,6 +82,7 @@ export function project(html){
     !used.has('shell.boot.loading')||!used.has('shell.boot.retry'))throw Error('Missing shell fields')
   if(source.match(/<script id="boot-copy">[\s\S]*?<\/script>/g)?.length!==1)throw Error('Missing or duplicate boot projection')
   early.failure=values('shell.boot.connection')
+  early['shell.play.waiting']=values('shell.play.waiting')
   const script='('+boot.toString()+')('+accepts.toString().replace(/ +(?=\)|\r?\n|\{)/g,'')+','+JSON.stringify(early).replaceAll('<','\\u003c')+')'
   return source.replace(/<script id="boot-copy">[\s\S]*?<\/script>/,()=>'<script id="boot-copy">'+script+'</script>')
 }

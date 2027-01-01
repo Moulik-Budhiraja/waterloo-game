@@ -2,6 +2,7 @@ import type {Placement} from '../placement-data/index.ts'
 import {cellRows,type CellRow} from '../placement-data/decode.ts'
 import type {AreaKey,Page,Provider,WorldStreaming} from '../world-streaming/index.ts'
 import {consumeJSON} from '../world-streaming/input.ts'
+import {request} from '../../connection.ts'
 
 const fields=['type','era','style','storeys','roof','cladding','unitCount'] as const
 type Field=typeof fields[number]
@@ -31,7 +32,7 @@ function validate(row:Placement):asserts row is BuildingRecord{
 }
 async function read(page:Page,signal:AbortSignal,records:Map<string,Member>){
  async function bytes(file:string){
-  const response=await fetch(root+file,{signal,cache:'no-cache'})
+  const response=await request(root+file,{signal,cache:'no-cache'},true)
   if(!response.ok)throw Error(file+' HTTP '+response.status)
   const data=await response.arrayBuffer()
   if(signal.aborted)data.transfer?.(0)
@@ -63,7 +64,7 @@ export function buildings(stream:WorldStreaming,session:AbortSignal){
  }
  const provider:Provider={id:owner,layer,async stage(page,signal,local){
   check(page,signal)
-  const {revision,rows}=await read(page,AbortSignal.any([session,signal,AbortSignal.timeout(45000)]),records)
+  const {revision,rows}=await read(page,AbortSignal.any([session,signal]),records)
   check(page,signal)
   let members=rows.map(record=>{
    const {value}=record

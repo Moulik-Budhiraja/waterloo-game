@@ -1,6 +1,7 @@
 import type {Context} from '../feature-modules/index.ts'
 import type {PlacementService,Placement,PlacementHandle} from './index.ts'
 import {insideWorld} from '../../geo.ts'
+import {request} from '../../connection.ts'
 import {bounds,intersects,side} from './spatial.ts'
 import {key,freeze,manifest,cellRows,type CellRow} from './decode.ts'
 
@@ -38,7 +39,7 @@ function acquire<T>(cache:Map<string,Entry<T>>,layer:string,file:string,decode:(
     const [owner,family]=layer.split('/')
     const url='/assets/things/'+owner+'/placements/'+family+'/'+file
     const load=async()=>{
-      const response=await fetch(url,{signal:ctrl.signal,cache:'no-store'})
+      const response=await request(url,{signal:ctrl.signal,cache:'no-store'},true)
       if(!response.ok)throw Error('HTTP '+response.status)
       const value=await decode(await response.arrayBuffer())
       if(retain&&cache.get(file)===created)created.drop=retain(value)
@@ -46,7 +47,7 @@ function acquire<T>(cache:Map<string,Entry<T>>,layer:string,file:string,decode:(
     }
     const created:Entry<T>={ctrl,pending:true,refs:0,promise:load().catch(error=>{
       if(cache.get(file)===created)cache.delete(file)
-      throw Error(layer+' '+file+': '+error)
+      throw Error(layer+' '+file+': '+error,{cause:error})
     }).finally(()=>{created.pending=false})}
     cache.set(file,created)
     entry=created

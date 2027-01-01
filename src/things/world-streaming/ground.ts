@@ -2,7 +2,8 @@ import {identifyLand,landBitmap} from '../ground-surfaces/masks.ts'
 import type {Campus,Block,Tree} from '../../data.ts'
 import {LocalScene} from './local.ts'
 import {validReceipt} from '../../custody.ts'
-import {clamp,insideWorld} from '../../geo.ts'
+import {clamp,insideWorld,type Rect} from '../../geo.ts'
+import {dropped} from '../../connection.ts'
 import {Ground} from '../../height.ts'
 import {header,key,select,WorldStreaming,type AreaKey,type Ticket,type Position,type Page} from './index.ts'
 import {consumeJSON} from './input.ts'
@@ -388,14 +389,22 @@ export class Session{
     for(const x of [p.x-reach,p.x+reach])for(const z of [p.z-reach,p.z+reach]){
       const i=Math.floor(x/256),j=Math.floor(z/256)
       if(!this.committed.has(`${i-2}_${j-2}`)||!this.committed.has(`${i+2}_${j+2}`)){
-        if(!this.pending&&this.retries<2){
+        if(!this.pending&&this.retries<2)void this.move(p,'move',true).catch(e=>{
+          if(passing(e))return
           this.retries++
-          void this.move(p,'move',true).catch(e=>{if(e.name!=='AbortError')this.onError?.(e)})
-        }
+          this.onError?.(e)
+        })
         return false
       }
     }
     return true
+  }
+  // Committed pages form a rectangle. This is the part of it where a body
+  // keeps its full neighbourhood, for a walker waiting on the next strip.
+  extent(reach:number):Rect{
+    const ids=[...this.committed].map(k=>k.split('_').map(Number)),x=ids.map(k=>k[0]),z=ids.map(k=>k[1])
+    return [Math.min(...x)*256+512+reach,Math.min(...z)*256+512+reach,
+      Math.max(...x)*256-256-reach,Math.max(...z)*256-256-reach]
   }
   async move(target:Position,reason:'move'|'start'|'restore'='move',required=true){
     const tag=select(target.x,target.z).join(',')
@@ -411,7 +420,7 @@ export class Session{
       await ticket.commit()
       if(this.moving===ticket)this.accept(tag)
     }catch(error){
-      if(this.moving===ticket)this.failed=tag
+      if(this.moving===ticket&&!passing(error))this.failed=tag
       throw error
     }finally{
       if(this.moving===ticket){this.pending='';this.moving=undefined}
@@ -434,6 +443,9 @@ export class Session{
     return this.world
   }
 }
+// Neither a cancelled read nor a lost connection says anything about the
+// pages themselves, so asking for them again is always worthwhile.
+const passing=(e:unknown)=>(e as Error)?.name==='AbortError'||dropped(e)
 export function startTarget(normal:Position,duty:boolean){
   const saved=(name:string)=>{try{return JSON.parse(localStorage.getItem(name)??'null')}catch{return null}}
   const receipt=saved('waterloo.city.1')?.custody

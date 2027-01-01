@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {picture} from './connection.ts'
 import type {Room} from './room.ts'
 
 export const roomInputs=`
@@ -107,7 +108,7 @@ export class LightPool {
     let entry=this.maps.get(key)
     if(!entry){
       const sampler={value:neutral as T.Texture}
-      const ready=this.loader.loadAsync('/assets/lights/'+key+'.webp').then(tex=>{
+      const ready=picture(this.loader,'/assets/lights/'+key+'.webp',true).then(tex=>{
         if(!this.maps.has(key)||this.maps.get(key)?.sampler!==sampler){tex.dispose();return}
         tex.colorSpace=T.NoColorSpace
         tex.anisotropy=2

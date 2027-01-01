@@ -1894,6 +1894,7 @@ export const messages=[
   message('shell.play.map-tip','Map shortcut',{},'Open campus map (M)','Ouvrir la carte du campus (M)'),
   message('shell.play.jump','Jump button and hint',{},'Jump','Sauter'),
   message('shell.play.boundary','World edge warning',{},'Campus boundary','Limite du campus'),
+  message('shell.play.waiting','Loading or the ground ahead is held up',{},'Waiting for the connection','En attente de la connexion'),
   message('shell.play.dialog','Default dialog heading',{},'City interactions','Interactions en ville'),
   message('shell.help.move','Movement hint',{},'Move','Se déplacer'),
   message('shell.help.look','View hint',{},'Look','Regarder'),

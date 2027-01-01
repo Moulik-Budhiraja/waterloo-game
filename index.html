@@ -36,7 +36,7 @@
       <button id="jump" data-name="shell.play.jump" aria-label="Jump"><svg viewBox="0 0 32 32"><path d="M7 14L16 5L25 14M16 6V23M6 27H26"/></svg></button>
       <div id="routeHint" hidden></div>
       <button id="act" hidden></button>
-      <div id="boundary" hidden data-copy="shell.play.boundary">Campus boundary</div>
+      <div id="boundary" hidden><span data-copy="shell.play.boundary">Campus boundary</span><span hidden data-copy="shell.play.waiting">Waiting for the connection</span></div>
     </div>
     <section id="phonePanel" role="dialog" data-name="shell.play.dialog" aria-label="City interactions" tabindex="-1" hidden></section>
     <section id="lift" role="dialog" aria-modal="true" data-name="lift.picker.name" aria-label="Elevator" hidden>
@@ -94,16 +94,48 @@
   }catch{}
   const fr=root.lang==='fr-CA'
   const retry=document.getElementById('retry')
+  const say=text=>{document.getElementById('status').textContent=text[Number(fr)]}
   function fail(){
     if(document.body.classList.contains('ready'))return
-    document.getElementById('status').textContent=copy.failure[Number(fr)]
+    say(copy.failure)
     retry.hidden=false
     retry.onclick=()=>location.reload()
   }
+  // A page never asks twice for a module address that failed, so a repeat
+  // needs another one. Ask the server first: a missing file is final.
+  let tries=0
+  function again(url,load){
+    if(++tries>45)return fail()
+    say(copy['shell.play.waiting'])
+    let timer,busy=false
+    async function ask(){
+      if(busy)return
+      busy=true
+      clearTimeout(timer)
+      const reply=await fetch(url,{method:'HEAD'}).catch(()=>{})
+      busy=false
+      if(reply?.status<502||++tries>45){
+        window.removeEventListener('online',ask)
+        if(!reply?.ok)return fail()
+        say(copy['shell.boot.loading'])
+        load(url+'&again='+tries)
+      }else timer=setTimeout(ask,Math.min(2000,250*2**tries))
+    }
+    window.addEventListener('online',ask)
+    timer=setTimeout(ask,250)
+  }
   if(fr)for(const n of document.querySelectorAll('[data-boot]'))n.textContent=copy[n.dataset.boot][1]
   window.addEventListener('error',event=>{
-    if(event.target?.id==='game-module'||!globalThis.Intl)fail()
+    const old=event.target
+    if(!globalThis.Intl)fail()
+    else if(old?.id==='game-module')again(old.src.split('&')[0],src=>{
+      const script=document.createElement('script')
+      old.replaceWith(Object.assign(script,{id:old.id,type:'module',src}))
+    })
   },true)
+  // Scripts wait for the stylesheet above them, so by now it is in or lost.
+  const style=document.querySelector('link[rel=stylesheet]')
+  if(style&&!style.sheet)again(style.href,href=>{style.href=href})
   if(!globalThis.Intl?.NumberFormat||!Intl.DateTimeFormat||!Intl.PluralRules)fail()
 })(function accepts(data){
   if(!data||typeof data!=='object'||Object.getPrototypeOf(data)!==Object.prototype||Object.keys(data).length!==3)return false
@@ -111,7 +143,7 @@
   const{locale,text,subtitle}=data
   const scale=(n)=>typeof n==='number'&&n>=1&&n<=2
   return (locale==='en-CA'||locale==='fr-CA')&&scale(text)&&scale(subtitle)
-},{"localized-text-system.document.title":["Waterloo · Campus Walk","Waterloo · Promenade sur le campus"],"shell.boot.brand":["WATERLOO","WATERLOO"],"shell.boot.loading":["Loading campus","Chargement du campus"],"shell.boot.retry":["Try again","Réessayer"],"map.location.quad":["Arts Quad","Cour des arts"],"weather.time.live":["Live","En direct"],"failure":["Unable to load campus. Check the connection and try again.","Impossible de charger le campus. Vérifiez la connexion et réessayez."]})</script>
+},{"localized-text-system.document.title":["Waterloo · Campus Walk","Waterloo · Promenade sur le campus"],"shell.boot.brand":["WATERLOO","WATERLOO"],"shell.boot.loading":["Loading campus","Chargement du campus"],"shell.boot.retry":["Try again","Réessayer"],"map.location.quad":["Arts Quad","Cour des arts"],"weather.time.live":["Live","En direct"],"failure":["Unable to load campus. Check the connection and try again.","Impossible de charger le campus. Vérifiez la connexion et réessayez."],"shell.play.waiting":["Waiting for the connection","En attente de la connexion"]})</script>
   <script id="game-module" type="module" src="main.js?v=__BUILD__"></script>
 </body>
 </html>

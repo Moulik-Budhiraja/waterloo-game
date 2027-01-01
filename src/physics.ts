@@ -27,7 +27,7 @@ import {courtCeiling} from './west-luther-court.ts'
 import {heightsCeiling,heightsDeck,heightsDeckLevel,heightsTerrace} from './west-heights-plan.ts'
 import {parkFloor} from './park-plan.ts'
 import {deckProgress,portalDepth,type Portal,type Passage} from './links.ts'
-import {CENTER,edgeRadius,RADIUS,Grid,along,bounds,boxRing,clamp,distSq,inRing,lerp,local,nearLine,segments,smooth,wrap,type Pt,type Ring} from './geo.ts'
+import {CENTER,edgeRadius,RADIUS,Grid,along,bounds,boxRing,clamp,distSq,inRing,lerp,local,nearLine,segments,smooth,wrap,type Pt,type Rect,type Ring} from './geo.ts'
 import type {Layout} from './layout.ts'
 import {Plan,strips} from './layout.ts'
 import type {Line,Area} from './data.ts'
@@ -170,6 +170,8 @@ export class Physics {
   vehicles=new Bounds()
   carFloor?:(x:number,z:number)=>number|undefined
   riding=false
+  // Set while the next strip of ground is still on its way.
+  loaded?:Rect
   // The scooter or motorcycle the player rides, which follows a route and is
   // no body of the solver. `half` is from its middle to each wheel.
   cycle?:()=>{x:number,z:number,yaw:number,speed:number,half:number}|undefined

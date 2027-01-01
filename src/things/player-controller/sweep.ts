@@ -1,5 +1,5 @@
 import {brake,type Drift} from '../moving-platform-riding/momentum.ts'
-import {CENTER,edgeRadius,RADIUS} from '../../geo.ts'
+import {CENTER,clamp,edgeRadius,RADIUS} from '../../geo.ts'
 import type {Physics,Walker} from '../../physics.ts'
 import type {Hit,PhysicsService,Vec} from '../physics-and-ragdoll/service.ts'
 import {dot,hitTime,length,project,scale,segment,type Vector} from './drive.ts'
@@ -10,6 +10,16 @@ export {floorAt} from './support.ts'
 
 const epsilon=1e-9
 export function fence(phys:Physics,p:Walker,move:Vector){
+  // Someone already past the edge, after a shove, may only come back.
+  const edge=phys.loaded
+  if(edge){
+    const stop=(at:number,by:number,low:number,high:number)=>{
+      const to=clamp(at+by,Math.min(low,at),Math.max(high,at))
+      return to===at+by?by:to-at
+    }
+    const x=stop(p.x,move.x,edge[0],edge[2]),z=stop(p.z,move.z,edge[1],edge[3])
+    if(x!==move.x||z!==move.z)move={x,z}
+  }
   const x=p.x+move.x,z=p.z+move.z
   const r=Math.hypot(x-CENTER[0],z-CENTER[1])
   // The radial fence bounds the published Waterloo survey. A separately

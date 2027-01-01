@@ -401,6 +401,14 @@ export class Hud {
     this.mapEvent?.('close')
     el('scene').focus({preventScroll:true})
   }
+  private waiting=false
+  // The ground ahead is late. Shares the world edge notice and its placing.
+  wait(on:boolean){
+    if(this.waiting===on)return
+    this.waiting=on
+    const box=el('boundary'),[edge,late]=box.children as unknown as HTMLElement[]
+    edge.hidden=on;late.hidden=!on;box.hidden=!on
+  }
   draw(p:Walker,yaw:number,title:string,room?:Room,onBridge=false,text?:Reference){
     this.cam=yaw
     const changed=this.title!==title||this.titleText?.key!==text?.key||this.titleRevision!==revision()||this.radar?.room!==room
@@ -410,7 +418,7 @@ export class Hud {
       this.writeTitle()
       el('place').classList.toggle('campus-title',text?.key==='map.location.campus')
     }
-    el('boundary').hidden=insideWorld(p.x,p.z,4)
+    if(!this.waiting)el('boundary').hidden=insideWorld(p.x,p.z,4)
     this.drawRadar(p,yaw,room,onBridge)
   }
   private drawRadar(p:Walker,yaw:number,room:Room|undefined,onBridge:boolean){

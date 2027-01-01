@@ -44,7 +44,7 @@ import {junction} from './things/junction-control-and-signal-timing/thing.ts'
 import {label as words} from './things/localized-text-system/city.ts'
 import {primaryText,caption} from './things/localized-text-system/controls.ts'
 import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
-import {copy,english,fixed,phrase} from './things/localized-text-system/screen.ts'
+import {copy,english,fixed,phrase,type StaticKey} from './things/localized-text-system/screen.ts'
 import {presentDetail} from './things/level-of-detail/thing.ts'
 import {beforeServicePhysics} from './things/offscreen-city-simulation/thing.ts'
 import {cityServicesQA} from './things/offscreen-city-simulation/qa.ts'
@@ -188,15 +188,32 @@ import type {Campus} from './data.ts'
 import {PetWalk} from './pet-walk.ts'
 import {leadBlocksTravel} from './care.ts'
 import {clamp,wrap} from './geo.ts'
+import {failFast,guarded,steadyLoading} from './connection.ts'
 
 async function asset(path:string) {
   const r=await fetch(URL_BASE+path)
   if(!r.ok)throw Error('Could not load '+path)
   return r
 }
+// A face that failed once stays failed, so a repeat has to supply its own.
+async function font(use:string,file:string){
+  try{await guarded(document.fonts.load(use))}
+  catch{
+    const [,weight,family]=/^(\d+) \S+ "?([^"]+)/.exec(use)!
+    const bytes=await (await asset(file+'.woff2')).arrayBuffer()
+    document.fonts.add(await new FontFace(family,bytes,{weight}).load())
+  }
+}
 const status=el('status')
+let phase:StaticKey='shell.boot.loading',waiting=false,failed=false
+const report=()=>{status.textContent=copy(waiting?'shell.play.waiting':phase)}
+const loaded=steadyLoading(value=>{waiting=value;report()})
 function fail(error:unknown) {
   console.error(error)
+  loaded()
+  failed=true
+  // A walk holds the pointer, and every click would go to the canvas.
+  document.exitPointerLock?.()
   status.textContent=copy(error instanceof Error&&/WebGL/.test(error.message)?'shell.boot.graphics':'shell.boot.connection')
   el('retry').hidden=false
   el('retry').onclick=()=>location.reload()
@@ -227,9 +244,9 @@ async function start(){
   const origin=startTarget(places[0],onDuty)
   const [session,models,vehicles]=await Promise.all([
     bootstrap(origin),
-    getModels(),motorModels(),gfx.load(renderer),loadFountain(),loadLounge(),document.fonts.load('700 44px "Barlow Condensed"'),document.fonts.load('700 15px Inter')
+    getModels(),motorModels(),gfx.load(renderer),loadFountain(),loadLounge(),font('700 44px "Barlow Condensed"','barlow-condensed-700'),font('700 15px Inter','inter-700')
   ])
-  status.textContent=copy('shell.boot.trees')
+  phase='shell.boot.trees';report()
   const data:Campus=session.campus
   data.assembly=session.local?.assembly??await asset('assembly.json').then(r=>r.json())
   const ground=session.ground
@@ -292,6 +309,7 @@ async function start(){
   receiver(gfx.air,grass.mesh.material,'grass')
   for(const batch of motors.bins)if(!Array.isArray(batch.material))receiver(gfx.air,batch.material,'motor')
   scene.add(transit.group,crowd.group,motors.group,gfx.sky,rooms.group,terrain.group,arch.group,woods.group,site.group,avatar.group)
+  let late=0
   let paused=false,travelling=false,freeze=false,dirty=true,lastDraw=0,steps=0
   let nextWorld=0,lastYaw=Infinity,lastLook=0
   const sound=new Sound(el<HTMLButtonElement>('audio'),data)
@@ -340,7 +358,7 @@ async function start(){
     const [u,v]=r.world(-17.45,13.43)
     return !city.state.data.item&&life.visible(p,phys,u,r.y,v)&&Math.abs(p.y-r.y)<.15&&x<=-18.03&&Math.hypot(x+18.06,z-13.43)<.55&&Math.sin(chase.yaw-r.yaw)<-.54
   }
-  const controls:Controls=new Controls(chase,()=>onDuty||travelling||controls.blocked||!controls.permits('look'),toggle,travel)
+  const controls:Controls=new Controls(chase,()=>onDuty||travelling||failed||controls.blocked||!controls.permits('look'),toggle,travel)
   lift.allowed=()=>!!controls.activity?.can('menuChoice',{owner:'lift'}).allowed
   lift.focus=open=>{
     const a=controls.activity
@@ -407,9 +425,9 @@ async function start(){
     travelling=true
     sound.travel(true,{x:-908.63092,z:-118.15566})
     controls.clear()
-    const a=controls.activity,token=a.begin('travel',{owner:'recovery',target:'MKV'})
+    const a=controls.activity,token=a.begin('travel',{owner:'recovery',target:'MKV'}),settle=failFast()
     try{return !!token&&await go(-908.63092,-118.15566,-1.47,.18,true,token)}
-    finally{if(token)a.finish(token);travelling=false;sound.travel(false)}
+    finally{settle();if(token)a.finish(token);travelling=false;sound.travel(false)}
   })
   const account=city.state.data
   const study=practiceTable(models.street,p,()=>waterloo.value.minute,
@@ -956,7 +974,19 @@ async function start(){
       }
       return
     }
-    if(!snap&&dt>0&&!session.supported(p,Math.min(30,6+Math.max(45,p.speed)*dutyDelta(dt))))return
+    phys.loaded=undefined
+    if(!snap&&dt>0){
+      const open=session.supported(p,Math.min(30,6+Math.max(45,p.speed)*dutyDelta(dt)))
+      late=open?0:late+dt
+      hud.wait(late>1)
+      if(!open){
+        // Anything faster than walking could outrun the edge in one step, so
+        // it pauses. On foot, stop at the edge with the way back still open.
+        if(run||drive.car||cycles.mounted||phys.riding||shift?.aboard||fleet.moving||city.passage?.active||city.passage?.support||
+          !session.supported(p,6))return
+        phys.loaded=session.extent(7)
+      }
+    }
     if(snap)budget.reset()
     if(sound.service&&(snap||dt>0))sound.service.batching=true
     if(run){dt=dutyDelta(dt);p.elapsed+=dt}
@@ -1462,6 +1492,7 @@ async function start(){
     })
     closeWeather()
     release()
+    const settle=initial?()=>{}:failFast()
     travelling=true
     lens.exposure?.preview(false)
     if(paused)hud.mapEvent?.('travel')
@@ -1594,10 +1625,13 @@ async function start(){
         // The flight borrowed the chase camera. Recompute its ground pose
         // before presenting the recovery frame, even while the map is paused.
         chase.place(chase.yaw,chase.pitch)
-        update(0,true)
-        render()
+        if(session.supported(p,6)){
+          update(0,true)
+          render()
+        }
       }
     }finally{
+      settle()
       unsubscribe()
       if(journey===token){
         journey=undefined
@@ -1609,7 +1643,8 @@ async function start(){
       // A cancelled approach may already have published the destination
       // pages while waiting for its landing meshes. Reacquire the player's
       // neighbourhood before rebuilding fixtures for the first street draw.
-      if(flight.signal.aborted&&!journey){
+      // So may a trip that lost its connection between the two.
+      if(!journey&&(flight.signal.aborted||!session.supported(p,6))){
         try{
           await session.move(p,'restore')
           if(!journey)await terrain.loadStart(p.x,p.z,410)
@@ -1640,7 +1675,7 @@ async function start(){
     terminalModels=(x,z)=>{modelsAt(x,z);lampsAt(x,z)}
     if(pets.restoreGroceries())pets.save()
     bridge(city)?.ready()
-    status.textContent=copy('shell.boot.opening')
+    phase='shell.boot.opening';report()
     if(!run)response.restore()
     if(detained()&&!run){
       const {x,z}=account.custody!.pose
@@ -1790,6 +1825,7 @@ async function start(){
     }else budget.reset()
     requestAnimationFrame(frame)
   }
+  loaded()
   document.body.classList.add('ready')
   if(!recording)requestAnimationFrame(frame)
 }

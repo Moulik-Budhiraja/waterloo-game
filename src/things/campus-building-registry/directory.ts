@@ -1,4 +1,5 @@
 import {freeze} from '../placement-data/decode.ts'
+import {request} from '../../connection.ts'
 import {owner,normalize,result,choose,unavailable,type LookupResult,type Scope,type PlaceSummary,type Hit} from './identity.ts'
 
 const base='/assets/things/'+owner+'/'
@@ -36,8 +37,8 @@ async function read(transport:Transport,file:string,signal:AbortSignal){
   throw error
  }finally{stream.releaseLock()}
 }
-export async function loadHeader(signal:AbortSignal,transport:Transport=fetch):Promise<Header>{
- const raw=await read(transport,'release.json',AbortSignal.any([signal,AbortSignal.timeout(45000)]))
+export async function loadHeader(signal:AbortSignal,transport:Transport=request):Promise<Header>{
+ const raw=await read(transport,'release.json',signal)
  if(typeof raw==='number')throw Error('Campus release HTTP '+raw)
  const {header,digest:expected}=JSON.parse(decoder.decode(raw))
  if(header.version!==1||!valid(header.release)||!valid(header.places)||!valid(header.entrances)||

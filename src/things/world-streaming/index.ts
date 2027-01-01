@@ -1,4 +1,5 @@
 import {insideWorld} from '../../geo.ts'
+import {failFast,request} from '../../connection.ts'
 import {consumeJSON} from './input.ts'
 export type AreaKey=`${number}_${number}`
 export type Position={x:number,z:number,y?:number,level?:number,interior?:string}
@@ -75,8 +76,8 @@ function pool(limit:number){
 }
 function safely(fn:()=>void){try{fn()}catch(e){console.error(e)}}
 function dispose(e:Entry){for(const b of [...e.batches.values()].reverse())safely(()=>b.dispose());e.batches.clear()}
-async function read(url:string,signal:AbortSignal){
-  const r=await fetch(root+url,{cache:'no-cache',signal:AbortSignal.any([signal,AbortSignal.timeout(45000)])})
+async function read(url:string,signal:AbortSignal,steady=false){
+  const r=await request(root+url,{cache:'no-cache',signal},steady)
   if(!r.ok)throw Error(url+' HTTP '+r.status)
   return r.arrayBuffer()
 }
@@ -95,7 +96,7 @@ async function stage(p:Provider,page:Page,signal:AbortSignal,visible=false,targe
       disposed=true
       try{b.dispose()}finally{drain()}
     }}
-  }catch(e){drain();throw Error('stage '+p.id+' '+page.key+' '+e)}
+  }catch(e){drain();throw Error('stage '+p.id+' '+page.key+' '+e,{cause:e})}
 }
 export class WorldStreaming{
   private live=new Map<AreaKey,Entry>()
@@ -170,14 +171,14 @@ export class WorldStreaming{
     const bytes=await this.jobs.run(signal,()=>read('roles-'+k+'.json',signal))
     const {version,ref}=consumeJSON(bytes)
     if(version!==this.version)throw Error('Role version')
-    return consumeJSON(await this.payload(ref,signal)) as Record<number,[string,string,number]>
+    return consumeJSON(await this.payload(ref,signal,false)) as Record<number,[string,string,number]>
   }
   async identity(id:string,signal:AbortSignal){
     if(!/^p[0-9]+$/.test(id))throw Error('Invalid identity')
     const bytes=await this.jobs.run(signal,()=>read('identity-'+Math.floor(Number(id.slice(1))/64)+'.json',signal))
     const {version,ref}=consumeJSON(bytes)
     if(version!==this.version)throw Error('Identity version')
-    const rows=consumeJSON(await this.payload(ref,signal)) as import('../../household.ts').Town[]
+    const rows=consumeJSON(await this.payload(ref,signal,false)) as import('../../household.ts').Town[]
     const batch=rows.find(row=>row.people.some(p=>p.id===id))
     if(signal.aborted)throw abort()
     if(!batch)throw Error('Identity mismatch')
@@ -191,21 +192,23 @@ export class WorldStreaming{
   }
   async view(k:string,signal:AbortSignal){
     const page=await this.sheet(k,signal)
-    return new Int16Array(await this.payload(page.raster,signal))
+    return new Int16Array(await this.payload(page.raster,signal,false))
   }
   async vectors(k:string,layer:'map'|'air',signal:AbortSignal){
     this.viewPeak=Math.max(this.viewPeak,++this.views)
     try{
       const page=await this.sheet(k,signal)
-      return consumeJSON(await this.payload(page[layer],signal))
+      return consumeJSON(await this.payload(page[layer],signal,false))
     }finally{this.views--}
   }
-  async payload(ref:Ref,signal:AbortSignal){
+  // Ground the player is walking toward waits out a lost connection. Names,
+  // maps and residents have their own answer for a failed read.
+  async payload(ref:Ref,signal:AbortSignal,steady=true){
     if(!/^[0-9a-f]{64}$/.test(ref.digest)||!['bin','json','png'].some(ext=>ref.url===ref.digest+'.'+ext)||!Number.isSafeInteger(ref.bytes)||ref.bytes<1)throw Error('Invalid payload reference')
     this.reserved+=ref.bytes
     this.reservePeak=Math.max(this.reservePeak,this.reserved)
     try{
-      const b=await this.jobs.run(signal,()=>read(ref.url,signal))
+      const b=await this.jobs.run(signal,()=>read(ref.url,signal,steady))
       try{return await this.decodes.run(signal,()=>verify(ref,b))}
       catch(error){b.transfer?.(0);throw error}
     }finally{this.reserved-=ref.bytes}
@@ -226,6 +229,8 @@ export class WorldStreaming{
     this.pending?.cancel()
     const generation=++this.serial,ctrl=new AbortController(),signal=ctrl.signal
     const fresh=new Map<AreaKey,Entry>(),staged=deferred<void>(),ready=deferred<Snapshot>()
+    // A trip or a pin can be refused, so it never waits for a connection.
+    const settle=['start','move','restore'].includes(reason)?()=>{}:failFast()
     let completed=0,total=0,leases=0,done=false,committing=false
     const emit=(event:EventName,k:string=centre,error?:string)=>{
       const n={event,key:k,reason,generation,completed,total,provider:'ground',error}
@@ -234,7 +239,7 @@ export class WorldStreaming{
     const check=()=>{if(signal.aborted||this.stopped||generation!==this.serial)throw abort()}
     const finish=(error:unknown)=>{
       if(done)return
-      done=true;ctrl.abort()
+      done=true;settle();ctrl.abort()
       if(this.serial===generation)this.pending=undefined
       for(const e of fresh.values())dispose(e)
       staged.reject(error);ready.reject(error)
@@ -260,7 +265,7 @@ export class WorldStreaming{
         emit('leaving',e.page.key)
         for(const b of e.batches.values())safely(()=>b.snapshot())
       }
-      this.live=next;this.pending=undefined;done=true
+      this.live=next;this.pending=undefined;done=true;settle()
       const ks=Object.freeze([...next.keys()])
       const boxes=[...next.values()].map(e=>e.page.bounds)
       const bounds=Object.freeze([0,1,2,3].map(i=>(i<2?Math.min:Math.max)(...boxes.map(b=>b[i]))))
@@ -301,7 +306,7 @@ export class WorldStreaming{
       const visible=(p:Page)=>reason!=='preview'&&distance(p.key,x,z)<410&&!!p.land
       const cost=(p:Page)=>p.ground.bytes+(p.records?.bytes??0)+(visible(p)?p.land.bytes:0)
       const pages=await Promise.all(missing.map(async k=>{
-        const bytes=await this.jobs.run(signal,()=>read(k+'.json',signal))
+        const bytes=await this.jobs.run(signal,()=>read(k+'.json',signal,true))
         if(signal.aborted)bytes.transfer?.(0)
         check()
         const page:Page=consumeJSON(bytes)

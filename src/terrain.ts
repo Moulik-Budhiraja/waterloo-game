@@ -8,6 +8,7 @@ import * as T from 'three'
 import type {Ground} from './height.ts'
 import type {Campus} from './data.ts'
 import {Graphics,URL_BASE} from './graphics.ts'
+import {dropped} from './connection.ts'
 import {Surfaces} from './things/ground-surfaces/index.ts'
 import {surveyLand} from './things/ground-surfaces/masks.ts'
 
@@ -250,7 +251,8 @@ export class Terrain {
       const t=this.tiles.get(i+'_'+j)
       if(t)t.used=this.gen
       else if(!this.pending.has(i+'_'+j))void this.load(i,j,true).catch(e=>{
-        if(e.name!=='AbortError')(this.onError??console.error)(e)
+        // Retried on a later pass. The coarse ground stays meanwhile.
+        if(e.name!=='AbortError'&&!dropped(e))(this.onError??console.error)(e)
       })
     }
     for(const t of this.tiles.values())if(t.used!==this.gen)this.drop(t)
