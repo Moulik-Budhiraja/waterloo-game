@@ -9,6 +9,7 @@ import {materialMessages} from '../crafting-materials/messages.ts'
 import {sportsMessages} from '../sports-rules/messages.ts'
 import {traitMessages} from '../personality-traits/messages.ts'
 import {moodMessages} from '../moods-and-emotions/messages.ts'
+import {gameMessages} from '../tabletop-minigames/messages.ts'
 import type {Profile} from './formats.ts'
 
 export type Channel='interface'|'speech'|'sound'|'display'|'help'
@@ -102,6 +103,7 @@ export const messages=[
   ...traitMessages,
   ...moodMessages,
   ...sportsMessages,
+  ...gameMessages,
   message('crafting-system.printer.quote','Printer material, inserts, cost and supports',
     {name:'literal',grams:'count',price:'cents',polymer:['pla','petg','reclaimed'],inserts:['with','without'],support:['one','none']},
     printerQuote('reclaimed',' + 20 g inserts','no supports'),printerQuote('recyclé',' + inserts 20 g','sans support')),

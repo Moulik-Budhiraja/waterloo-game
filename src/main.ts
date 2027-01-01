@@ -65,6 +65,7 @@ import {labs as behaviourLabs} from './things/animal-behaviour-framework/thing.t
 import {qaWorlds as perceptionWorlds} from './things/perception/thing.ts'
 import {parts as reachParts} from './things/reach-and-press/fit.ts'
 import {reaches,labs as reachLabs} from './things/reach-and-press/thing.ts'
+import {tables,labs as tableLabs} from './things/tabletop-minigames/thing.ts'
 import {chairBack} from './things/interaction-arbitration/geometry.ts'
 import {pointKey,choices,action as actionOffer,space} from './things/interaction-arbitration/live.ts'
 import {pickups,pickupQA} from './things/pick-up-and-hold/thing.ts'
@@ -1276,6 +1277,7 @@ async function start(){
     finishPose(avatar,p.elapsed)
     deskPose(avatar,life.seat?.point)
     reach?.after()
+    tables.get(life)?.draw()
     if(qa)pickupQA.get(city)?.focus()
     controls.arbitration?.present(chase.bearing,host.ready)
     if(snap||dirty||p.elapsed-lastDraw>1/30) {
@@ -1708,6 +1710,7 @@ async function start(){
     get homeDesksQA(){return deskLabs.get(life)},
     get officeFurnitureQA(){return officeLabs.get(avatar)},
     get furnitureQA(){return restLabs.get(life)},
+    get tabletopQA(){return tableLabs.get(life)?.attach({update,render})},
     get plumbingQA(){return plumbingLabs.get(life)},
     get softSeatingQA(){return seatingLabs.get(life)},
     get smartQA(){return smartCourts.get(city)},
