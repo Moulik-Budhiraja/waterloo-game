@@ -106,7 +106,7 @@ async function shop(width,extra=()=>{},x=width<1.5?width/2-.35:0,height=2.3,hand
   return {...f,p,pose,leaves,reach,tap,walls}
 }
 
-async function storefrontPull(blocked,run,{height=2.284,inside=false,beside=.19,from=.436,stride}={}){
+async function storefrontPull(blocked,run,{height=2.284,inside=false,beside=.19,from=.436,stride,arm}={}){
   const width=1.09,side=inside?-1:1
   const f=await shop(width,walls=>{
     if(blocked)walls.line([-.51,.65],[-.39,.65],.02,.1,.8)
@@ -140,18 +140,28 @@ async function storefrontPull(blocked,run,{height=2.284,inside=false,beside=.19,
     const camera=new PerspectiveCamera(60,1,.01,10)
     ctx.camera=camera
     camera.position.set(p.x,1.5,side*2.1)
-    camera.lookAt(...grip.center);camera.updateMatrixWorld()
+    camera.lookAt(...grip.center)
+    if(arm){
+      // The view in play: level, over the right shoulder, `arm` metres back.
+      const back=arm*Math.cos(.1),shoulder=arm<1?.15:.42
+      camera.position.set(p.x+side*shoulder,1.65+arm*.19,p.z+side*back)
+      camera.rotation.set(-.1,p.heading,0,'YXZ')
+    }
+    camera.updateMatrixWorld()
     const resolver=world.resolver
     const {interact}=resolver.present({feet:p,lens:camera.position,layer:'exterior',yaw:p.heading,
       ray:camera.getWorldDirection(new Vector3()),matrix:new Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).toArray(),
       fov:camera.fov,width:800,height:800,clear:(a,b)=>clear(ctx.physics,a,b)})
     assert.equal(interact?.label,inside?'Push':'Pull',(inside?'Inside ':'Outside ')+from+' m from a '+height+' m door')
     for(const down of [true,false])resolver.input({slot:'interact',control:'e',device:'keyboard',down})
+    const apart=()=>bank.aperture(key,bank.occupants()[0])
+    let free=apart()
     run({p,ctx,bank,leaf,events,width,panel,step:seconds=>{
       p.elapsed+=seconds
       solver.advance(seconds);f.pose();input.step(seconds)
-      // A push may start with the student already against the bar.
-      assert(inside||bank.aperture(key,bank.occupants()[0]),'Swing crossed the player')
+      // Up against the glass, the student starts out touching the handle.
+      assert(apart()||!free,'Swing crossed the player')
+      free||=apart()
     }})
   }finally{input.dispose();stop();lease.release();bodies.dispose();bank.dispose();f.close()}
 }
@@ -192,14 +202,24 @@ for(const fps of [30,60,120])for(const cause of ['sidestep','lost footing'])
 
 test('a student at a furnished shop door opens it from either side with the first tap',async()=>{
   // Shop doors are 2.14 to 2.30 m high and their hardware scales with them.
-  // Inside, 0.33 m is right up against the push bar. Seen mid-stride, the
+  // Walking into one stops the student 0.32 m away. Seen mid-stride, the
   // shoulder is lower than when the hand arrives.
   for(const height of [2.143,2.284])for(const inside of [false,true])
-    for(const [from,stride] of [[inside?.33:.36],[.45],[.60],[.50,.25],[.70,.25]])
+    for(const [from,stride] of [[.32],[.45],[.60],[.50,.25],[.70,.25]])
       await storefrontPull(false,({leaf,events,step})=>{
         for(let i=0;i<66;i++)step(1/60)
         assert.equal(leaf.q,1,(inside?'Push':'Pull')+' from '+from+' m on a '+height+' m door'+(stride?' mid-stride: ':': ')+events.join(' '))
       },{height,inside,from,stride})
+})
+test('facing a furnished shop door is enough, however close the camera comes',async()=>{
+  // A parked car behind the student leaves the camera 0.45 m of room and the
+  // handle off the screen. On a pair, the bar's middle is 0.3 m to one side.
+  for(const inside of [false,true])for(const arm of [.45,1.5,3.35,4.85])for(const from of [.32,.60])
+    for(const beside of inside?[-.32,0,.32]:[0,.19])
+      await storefrontPull(false,({leaf,events,step})=>{
+        for(let i=0;i<66;i++)step(1/60)
+        assert.equal(leaf.q,1,(inside?'Push':'Pull')+' from '+from+' m, '+beside+' m along, camera '+arm+' m back: '+events.join(' '))
+      },{height:2.143,inside,from,beside,arm})
 })
 test('a narrow shop door offers its pull beside the wall, a wall across the handle still blocks it',async()=>{
   for(const width of [.94,1.09]){
