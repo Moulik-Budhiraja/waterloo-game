@@ -2,6 +2,9 @@
 //   node build.mjs RASTERS NATIONAL   read decoded tiles and write every page
 //   node build.mjs                    refresh what depends on ground.bin
 // The second form needs no survey files. tools/map.mjs runs it after a new map.
+// For the first, run fetch.mjs, then python -I raster.py RASTERS/ID for each
+// tile, and NATIONAL/NAME for the URL and window of both national mosaics in
+// sources.json. Keep all of it outside the repository.
 import {createHash} from 'node:crypto'
 import {existsSync,mkdirSync,readFileSync,readdirSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'

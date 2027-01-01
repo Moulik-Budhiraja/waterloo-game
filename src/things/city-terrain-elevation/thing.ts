@@ -1,4 +1,4 @@
-import {PlacementService} from '../placement-data/index.ts'
+import type {PlacementService} from '../placement-data/index.ts'
 import type {Thing} from '../feature-modules/index.ts'
 import {sessions} from '../world-streaming/ground.ts'
 import {CityTerrain} from './index.ts'

@@ -10,11 +10,12 @@ import {CityTerrain,covered,keys,plane} from '../src/things/city-terrain-elevati
 import {BYTES,COUNT,SIDE,decodePage,encodePage,held,inferred} from '../src/things/city-terrain-elevation/page.ts'
 import {accept,bilinear,bridge,encode,overlap,preferred,window} from '../src/things/city-terrain-elevation/register.ts'
 import {sources} from '../src/things/city-terrain-elevation/sources.ts'
+import {controls} from '../src/things/city-terrain-elevation/qa.ts'
 import {grid,refresh,sheet} from '../tools/things/city-terrain-elevation/build.mjs'
 import {readFamily} from '../tools/things/placement-data/cli.mjs'
 
 const folder='public/assets/things/city-terrain-elevation/'
-const manifest=JSON.parse(readFileSync(folder+'survey.json')),controls=JSON.parse(readFileSync(folder+'controls.json'))
+const manifest=JSON.parse(readFileSync(folder+'survey.json')),readings=JSON.parse(readFileSync(folder+'controls.json'))
 const near=(a,b,d=.001)=>assert.ok(Math.abs(a-b)<d,a+' is not within '+d+' of '+b)
 const sound={units:'metre',vertical:'CGVD2013',horizontal:'NAD83(CSRS) UTM 17N'}
 const files=url=>{
@@ -103,13 +104,13 @@ test('every current sheet has one intact survey page and matches the ground',()=
   assert.ok(Math.abs(median)<1&&p95<20,'The republished flight registers with its source files')
 })
 test('the frozen readings keep three separate years',()=>{
-  const list=controls.Path.observations
+  const list=readings.Path.observations
   assert.deepEqual(list.map(o=>o.years[1]),[2018,2014,2018])
   for(const [o,H] of list.map((o,i)=>[o,[334.998138,336.580265,335.020987][i]])){
     near(o.H,H)
     if(o.cells)near(bilinear(o.cells,...o.fractions),H)
   }
-  assert.equal(encode(controls.Doon.observations[0].H),-5465)
+  assert.equal(encode(readings.Doon.observations[0].H),-5465)
 })
 test('base queries read the shipped ground and name what shaped it',()=>{
   const city=new CityTerrain(ground),at=(x,z,kind='base',level=0,rev=1)=>city.terrainAt(x,z,level,rev,kind)
@@ -133,7 +134,7 @@ test('survey leases load on request, verify, and free their pages',async t=>{
   const s=city.terrainAt(57.8,58.1,0,1,'survey')
   assert.equal(s.status,'valid');assert.match(s.sources[0],/^lake-erie-2018\/1km/);assert.equal(s.uncertainty.checks,813)
   // The 2 m model stays within the flight's half metre detail on the quad.
-  near(s.H,controls.Path.native.H,.05)
+  near(s.H,readings.Path.native.H,.05)
   a();a();assert.equal(city.stats().surveys,1)
   b();assert.deepEqual([city.stats().surveys,city.stats().bytes],[0,0])
   await assert.rejects(city.loadSurvey(['0_0','9_9']),/No survey page/);assert.equal(city.stats().surveys,0)
@@ -188,4 +189,26 @@ test('dated footprints find the flight under a point',()=>{
     const [i,j]=k.split('_').map(Number),tiles=family.query([i*256,j*256,i*256+256,j*256+256]).filter(r=>r.variant==='flight-tile').map(r=>r.attributes.payload)
     assert.ok(tiles.length>=1&&manifest.pages[k].tiles.length>=1,k)
   }
+})
+test('the fault controls hold one page against a hand-wound clock',async t=>{
+  const cleanup=[],session={ground:{pages:new Map(),pageBytes:0,raw:(...p)=>ground.raw(...p),at:(...p)=>ground.at(...p),passes:()=>[],
+    finished:(...p)=>ground.finished(...p),surface:(...p)=>ground.surface(...p)},world:{current:()=>undefined,stats:()=>({jobs:0})}}
+  const qa=controls(new CityTerrain(ground),session,{id:'city-terrain-elevation',physics:phys,onCleanup:f=>cleanup.push(f)})
+  t.after(()=>cleanup.forEach(f=>f()))
+  const hold=key=>{const ctrl=new AbortController(),held=qa.hold(key);return {ctrl,held,page:k=>session.gate(k,ctrl.signal)}}
+  let h=hold('3_-2')
+  await h.page('0_0')
+  let job=h.page('3_-2');await h.held
+  assert.deepEqual(qa.advanceRequestClock(44.999),{clock:44.999,pending:true})
+  assert.deepEqual(qa.advanceRequestClock(.001),{clock:45,pending:false})
+  await assert.rejects(job,{name:'TimeoutError'});assert.equal(session.gate,undefined)
+  h=hold('3_-2');job=h.page('3_-2');await h.held;qa.reject();await assert.rejects(job,/Injected/)
+  h=hold('3_-2');job=h.page('3_-2');await h.held;qa.release();await job;assert.equal(qa.stats().held,false)
+  h=hold('3_-2');job=h.page('3_-2');await h.held;h.ctrl.abort();await assert.rejects(job,{name:'AbortError'})
+  const path=qa.trace(57.8,58.1)
+  assert.deepEqual([path.cell,path.corners,path.code],[[56,58],[520,521,516,516],4]);near(path.base,5.207);near(path.height,5.207)
+  for(const v of qa.trace(57,59).limits)near(v,5.185)
+  assert.equal(qa.preview({observation:{...sound,H:275.350006}}).cm,-5465)
+  assert.equal(qa.preview({row:[329,null,331]}).H,330);assert.equal(qa.preview({row:[329,null,331],walls:[[.5,-1,.5,1]]}).status,'unavailable')
+  assert.throws(()=>qa.preview({observation:{...sound,units:'unknown',H:335}}),/units/)
 })
