@@ -11,7 +11,7 @@ import {retrieved,source as portal} from './listing.ts'
 import {draw} from './league.ts'
 import {rulesets} from '../sports-rules/rulesets.ts'
 import {seed,type Residents} from '../resident-model/index.ts'
-import {accepts as attendance,createAdmissions,type Attendance,type Command,type Session} from './admission.ts'
+import {accepts as attendance,createAdmissions,same,type Attendance,type Command,type Session} from './admission.ts'
 import {createConsumers,type Adapter,type Sheet} from './consumers.ts'
 
 export const version='2026-12-19'
@@ -56,7 +56,7 @@ export function createSchedule(clock:GameClock,input:Inputs={}){
  const cleanup=[install(clock)],years=new Map<number,Slot[]>(),terms=new Map<string,ReturnType<typeof draw>>()
  const daily=new Map<string,ReturnType<typeof allocate>>()
  let stopped=false,weather=input.weather?.()??{}
- function invalidate(){building.clear();years.clear();terms.clear();daily.clear();cached=undefined;edgeDate=''}
+ function invalidate(){building.clear();endings.clear();years.clear();terms.clear();daily.clear();cached=undefined;edgeDate=''}
  function season(year:number){
   return freeze([...ledger(year),...ledger(year+1)].filter(r=>r.season===String(year)).sort(order))
  }
@@ -143,7 +143,7 @@ export function createSchedule(clock:GameClock,input:Inputs={}){
   const d=clock.at(t)
   return [d.dayKey-1,d.dayKey,d.dayKey+1].filter(k=>k>=key('2000-01-01')&&k<=key('9999-12-31')).flatMap(k=>plan(iso(k),env).accepted)
  }
- function describe(r:Slot,t:number,env:Environment,used=new Map<string,number[]>()){
+ function describe(r:Slot,t:number,env:Environment,used=new Map<string,number[]>(),inside?:number){
   const g=r.ground,finish=r.end,kickoff=Math.max(r.start,r.actual??r.start),doors=kickoff-30*minute
   const binding=state.edits.slice().reverse().find(e=>e.id===g&&e.ready&&e.instant<=t)?.ready
   const capacity=Math.min(r.capacity,binding?.usable??Infinity)
@@ -151,7 +151,8 @@ export function createSchedule(clock:GameClock,input:Inputs={}){
   const taken=used.get(g)??limit.map(()=>0)
   const peak=env.peaks?.[r.fixtureId??r.id]??r.peak??0
   const elapsed=Math.floor((t-doors)/minute),left=30-Math.floor((t-finish)/minute)
-  const fans=crowd(peak,Math.min(elapsed,left),limit.map((n,i)=>Math.max(0,Math.min(n,binding?.seats?.[i]??n)-taken[i])))
+  const seats=limit.map((n,i)=>Math.min(n,binding?.seats?.[i]??n))
+  const fans=crowd(peak,Math.min(elapsed,left),seats.map((n,i)=>Math.max(0,n-taken[i])))
   if(t>=doors&&t<finish+30*minute){
    let need=fans.target
    used.set(g,taken.map((n,i)=>{const add=Math.min(need,fans.areas[i]);need-=add;return n+add}))
@@ -159,7 +160,7 @@ export function createSchedule(clock:GameClock,input:Inputs={}){
   const suspended=outdoor(g)&&(env.storm||binding?.playable===false||!binding&&env.snow)
   const reason=r.reason??(r.kind==='closure'||r.kind==='academic'||r.kind==='service'?r.sport:
     suspended?env.storm?'storm':'unplayable':binding&&!binding.ready?binding.reason??'changeover':null)
-  const tally=admissions.tally(r)
+  const tally=admissions.tally(r),here=inside??tally.present
   const active=t>=r.start&&t<r.end,open=active&&!r.restriction&&!reason&&r.kind!=='external'&&r.kind!=='gathering'
   const m=clock.at(t).minuteOfDay
   const target=r.kind==='drop-in'?Math.min(capacity,binding?.measured??Math.floor(capacity*(m<720?.5:m<960?.75:1))):capacity
@@ -170,15 +171,25 @@ export function createSchedule(clock:GameClock,input:Inputs={}){
    setup,doors,kickoff,release:Math.max(r.release??finish,finish),lastEntry:finish,eligibleOnly:!!r.restriction&&active&&!reason,open,reason,
    status:suspended?'suspended':t>=finish?'released':t<setup?'reserved':t<r.start?'setting up':reason?'closed':'ready',
    binding:binding?'attached':'unbound',capacity,target,withdrawn:!!r.reason,
-   confirmed:tally.held+tally.seats,present:active?tally.present:0,departing:active?0:tally.present,
+   confirmed:tally.held+tally.seats,present:active?here:0,departing:active?0:here,
    remaining:open?Math.max(0,capacity-tally.present-tally.held):0,
-   fans:{...fans,present:t<finish?tally.fans:0,departing:t<finish?0:tally.fans}})
+   fans:{...fans,places:seats.reduce((a,b)=>a+b),present:t<finish?tally.fans:0,departing:t<finish?0:tally.fans}})
  }
  function queryAt(t:number,env:Environment={}){
   integer(t)
   const used=new Map<string,number[]>()
-  const sessions=nearby(t,env).filter(r=>t>=Math.min(r.setup??r.start-15*minute,r.start-30*minute)&&t<Math.max(r.release??r.end,r.end+(r.peak?30*minute:0)))
-   .sort(order).map(r=>describe(r,t,env,used))
+  const near=nearby(t,env),rows=near.filter(r=>t>=Math.min(r.setup??r.start-15*minute,r.start-30*minute)&&t<Math.max(r.release??r.end,r.end+(r.peak?30*minute:0)))
+  // A class can cut a session in two, so count people in the part under way, else the one they are leaving, else the next.
+  // A finished session stays listed while they leave it.
+  const inside=new Map<Slot,number>()
+  for(const [id,n] of admissions.inside()){
+   const parts=near.filter(r=>same(r,id)&&(rows.includes(r)||t>=r.end&&t<r.end+30*minute))
+   const r=parts.find(r=>t>=r.start&&t<r.end)??parts.filter(r=>t>=r.end).at(-1)??parts[0]
+   if(!r)continue
+   if(!rows.includes(r))rows.push(r)
+   inside.set(r,(inside.get(r)??0)+n)
+  }
+  const sessions=rows.sort(order).map(r=>describe(r,t,env,used,inside.get(r)??0))
   return freeze({edition:version,revision:state.revision,instant:t,sessions})
  }
  type Snapshot=ReturnType<typeof queryAt>
@@ -228,6 +239,22 @@ export function createSchedule(clock:GameClock,input:Inputs={}){
   return row?describe(row,t,weather):null
  }
  const find=(id:string,t:number)=>session(id,t)??distant(id,t)
+ // When what someone joined at this moment ends. It depends only on the timetable, so steps and skips agree.
+ // They go on to a later part if its doors open before they would have left. A late start because the last game ran over is no reason to go.
+ const endings=new Map<string,number|undefined>()
+ function ends({session:id,ground}:{session:string,ground?:string},from:number){
+  const k=[id,ground,from].join()
+  if(!endings.has(k)){
+   let end:number|undefined
+   for(const r of nearby(from,{}).filter(r=>same(r,id)&&(!ground||r.ground===ground)).sort(order)){
+    const start=r.start-(r.delay??0)
+    if(start<=from||start<=(end??from)+60*minute)end=r.end
+   }
+   if(endings.size>5000)endings.clear()
+   endings.set(k,end)
+  }
+  return endings.get(k)
+ }
  const building=new Map<string,boolean>()
  // A home game lets people in half an hour before it starts.
  const entry=(r:Slot)=>r.kind==='drop-in'?r.start:r.kind==='varsity'?Math.max(r.start,r.actual??r.start)-30*minute:Infinity
@@ -251,7 +278,7 @@ export function createSchedule(clock:GameClock,input:Inputs={}){
    const s=find(id,t)
    return s&&{...s,roster:s.roster??sheets(s)} as Session
   },
-  now:()=>clock.now().instant,
+  now:()=>clock.now().instant,ends,
   // Members' hours are the hours when something in the building is open to them.
   open(s,t){
    const k=s+'/'+Math.floor(t/minute)
@@ -326,10 +353,24 @@ export function createSchedule(clock:GameClock,input:Inputs={}){
  // Holds, departures and announcements follow each committed change, never a preview.
  // They settle before anyone is told, so a subscriber never reads places that are about to go.
  function follow(t:number,arriving=false){
+  if(left!==undefined)passed(left,t)
+  left=undefined
   admissions.settle(t)
-  const today=plan(clock.at(t).date)
-  consumers.announce([...nearby(t,weather),...today.rejected].filter(r=>r.kind==='varsity').map(r=>describe(r,t,weather)),t,arriving)
+  consumers.announce(games(t,weather),t,arriving)
   cached=undefined
+ }
+ const games=(t:number,env:Environment)=>[...nearby(t,env),...plan(clock.at(t).date).rejected].filter(r=>r.kind==='varsity').map(r=>describe(r,t,env))
+ // Where the clock last moved from, until this schedule has caught up. Another part of the game can change the day before then.
+ let left:number|undefined
+ // Games passed on the way get receipts at their own times, as far back as receipts are kept. Nobody was there, so none are voiced.
+ // The weather is only known for the day the skip began.
+ function passed(from:number,t:number){
+  if(t-from<=minute)return
+  const today=clock.at(t).dayKey
+  for(let k=clock.at(Math.max(from,t-4320*minute)).dayKey;k<=today;k++){
+   const noticed=Math.max(from,local(iso(k),0))
+   consumers.announce(games(noticed,noticed===from?weather:{}),Math.min(local(iso(k),1440),t-minute-1),true,noticed)
+  }
  }
  function update(){
   const next=input.weather?.()??{}
@@ -351,7 +392,7 @@ export function createSchedule(clock:GameClock,input:Inputs={}){
    }
    for(const e of state.edits)times.add(e.instant)
    for(const h of admissions.state.holds){const s=find(h.session,after);if(s)times.add(s.start-30*minute)}
-   for(const p of admissions.state.present){const s=find(p.session,after);if(s)times.add(s.end+30*minute)}
+   for(const p of admissions.state.present)times.add(admissions.due(p,after))
    edges=[...times].sort((a,b)=>a-b);edgeDate=d.date
   }
   const instant=edges.find(t=>t>after)
@@ -361,10 +402,12 @@ export function createSchedule(clock:GameClock,input:Inputs={}){
   due:(a,b)=>Math.floor(a/minute)!==Math.floor(b/minute)||state.edits.some(e=>e.instant>a&&e.instant<=b),
   snapshot:()=>({cursor:state.cursor}),nextBoundary,
   advance:(_,t,s)=>{s.cursor=t},reduce:(e,s)=>{s.cursor=e.instant},
-  validate:s=>Number.isSafeInteger(s.cursor),commit:s=>{state.cursor=s.cursor},restore:s=>{state.cursor=s.cursor}
+  validate:s=>Number.isSafeInteger(s.cursor),commit:s=>{left=clock.now().instant;state.cursor=s.cursor},restore:s=>{state.cursor=s.cursor}
  }))
  cleanup.push(clock.subscribe(owner,e=>{
   if('reached' in e&&e.crossed.some(c=>c.owner===owner)){follow(e.reached);publish('clock',e.reached,'clock/'+e.revision)}
+  // A skip that passed nothing here leaves nothing to catch up on.
+  if('reached' in e)left=undefined
  }))
  // Upstream changes can arrive hundreds at a time, so only work out the day again when someone holds a place or is listening.
  function refresh(){
