@@ -8,6 +8,7 @@ import {allowed} from './things/player-activity-state/live.ts'
 import {box,load,previewStock,type Stock,shortage,shortageCaption,shortageReasons,cargo,kitchenLines,nextStop,stockOffer,counterOffer,transfer,steward,pickupSpot,customer} from './supply.ts'
 import {collisionAid} from './recovery.ts'
 import {shiftWaitRefused,mealDue,serviceNotice,shiftPage,syncShift,trainingWindow,wageEvent,type Workplace} from './shifts.ts'
+import {decided} from './things/email-and-notices/journal.ts'
 import {Devices} from './device-services.ts'
 import {handset,paintApps,refreshClock,type HandsetRenderer} from './handset.ts'
 import {touches} from './contact.ts'
@@ -41,6 +42,7 @@ export class Connections {
   classifieds?:{open:()=>void,key:(e:KeyboardEvent)=>boolean,leave:()=>void}
   /** Local scores on the phone. */
   scores?:{options:(choices:Choice[])=>void,leave:()=>void}
+  mail?:{options:(choices:Choice[])=>void}
   voice?:{turn:(actor:Person,line:Reference,valid:()=>boolean)=>void,advance:()=>void,close:()=>void}
   mobile?:ReturnType<typeof import('./things/phone-network-and-numbers/live.ts').mobile>
   remote(onRefusal?:(reason:Line)=>void){return this.mobile?.remote(onRefusal)??true}
@@ -521,8 +523,8 @@ export class Connections {
       choice(label(d.work?'phone.home.current':'phone.home.jobs'),()=>this.jobs(),{app:0}),
       choice(label('wallet-and-id-cards.account.title'),()=>this.wallet(),{app:1}),
       choice(label('phone.home.listings'),()=>this.listings(),{app:2}),
-      choice(label('phone.home.map'),()=>this.map(false),{app:3}),
-      choice(label('phone.home.weather'),()=>this.map(true),{app:4}),
+      choice(label('phone.home.map'),()=>{this.close();this.map(false)},{app:3}),
+      choice(label('phone.home.weather'),()=>{this.close();this.map(true)},{app:4}),
       choice(label('phone.home.activity'),()=>this.show(label('phone.home.activity'),historyLines(d),
         [choice(label('phone.home.back'),()=>this.phone())],'activity'),{app:5})
     ]
@@ -581,8 +583,10 @@ export class Connections {
     if(this.devices.client==='Phone'){
       this.mobile?.options(choices)
       this.projectOptions?.(choices)
+      this.mail?.options(choices)
       return this.mobile?this.mobile.open(choices,summary):this.home(summary,choices)
     }
+    this.mail?.options(choices)
     this.show(ref(this.devices.client==='Laptop'?'city.dialog.laptop':'city.dialog.computer',{amount:cents(d.cash)}),summary,choices)
   }
   wallet(){
@@ -712,6 +716,7 @@ export class Connections {
         }else this.setMinute(s.minute)
       }
       this.crowd.next=0
+      decided(d,undo.employment.phase)
       this.state.save()
       // A wait can shut down the handset or replace even a same-named page.
       if(changedTime&&(!this.open||this.panel.dataset.page!==originalPage||this.panel.firstElementChild!==original))return
