@@ -6,7 +6,7 @@ import {liveSources} from '../src/things/messaging-backend/live.ts'
 import {messaging,pair} from '../src/things/messaging-backend/index.ts'
 import {owners} from '../src/things/game-clock/owners.ts'
 import {start as home} from '../src/household.ts'
-import {roster,shiftPage} from '../src/shifts.ts'
+import {payShift,roster,shiftPage} from '../src/shifts.ts'
 import {fixture} from '../src/things/phone-network-and-numbers/fixture.ts'
 import {network} from '../src/things/phone-network-and-numbers/network.ts'
 import {routing} from '../src/things/phone-network-and-numbers/routing.ts'
@@ -131,6 +131,17 @@ test('skipping only to 15:00 still reports the miss once, and an early call-out 
     assert.deepEqual(state(),['cancelled',false,0])
   })
 })
+
+test('leaving for good after serving is a missed text shift, even when one skip passes midnight',()=>accepted(({x,a,at,job,press,state,until,settle,shiftDay})=>{
+  until(shiftDay,840)
+  at.here=true
+  press('sign-in');press('ask-for-order');press('ring-up-order')
+  job().attended=30;at.here=false
+  x.advance(3*day);settle()
+  assert.deepEqual([job().phase,...state()],['finished','missed',false,1])
+  payShift(a.city)
+  assert.deepEqual(cents(a),[5400,5400])
+}))
 
 test('asking for tomorrow’s roster in the afternoon still brings the text and its shift',()=>accepted(({a,state,until,shiftDay})=>{
   until(shiftDay,840)
