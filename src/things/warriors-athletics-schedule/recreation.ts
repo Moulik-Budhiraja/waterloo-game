@@ -5,6 +5,16 @@ import {complete,covered,published} from './published.ts'
 const fitness='https://athletics.uwaterloo.ca/sports/2010/7/21/Facility_Hours.aspx'
 export const lit=(g:string)=>g==='warrior-field'||g==='playing-field-7'
 export const sunset=(date:string)=>Math.floor(waterlooSun(local(date,720)).sunset)
+const shut=['02-14','02-15','03-26','03-28','05-01','05-02'],short=['2027-02-13','2027-03-27']
+const reduced=(date:string)=>short.includes(date)||date>='2027-05-03'
+// Facility Hours covers 24 December to 9 May. Null is closed all day and undefined is not published.
+function hours(date:string,weekend:boolean,pac:boolean){
+ if(date<'2026-12-24'||date>'2027-05-09')return
+ if(date<'2027-01-04'||shut.includes(date.slice(5)))return null
+ if(reduced(date))return weekend?[540,1050]:[480,990]
+ const first=date<'2027-01-11'
+ return [!weekend?360:first?540:420,first||weekend&&date>='2027-04-12'?1350:date==='2027-04-07'&&pac?990:1470]
+}
 export const install=(clock:GameClock)=>clock.registerSchedule(owner,'staffed',{weekly:[
  {id:'weekday',start:420,end:1350,payload:{site:'pac-cif',kind:'staffed'}}],mask:[false,true,true,true,true,true,false]})
 export function recreation(clock:GameClock,date:string,listed=false){
@@ -15,6 +25,10 @@ export function recreation(clock:GameClock,date:string,listed=false){
  const staffed=clock.between(owner+'/staffed',midnight,tomorrow).find(e=>e.kind==='start')
  const morning=staffed?(staffed.start-midnight)/minute:540
  function add(g:string,sport:string,a:number,b:number,cap:number,kind:Kind='drop-in',source?:string,restriction?:string){
+  // An estimate never runs outside its building's published hours.
+  const span=source||outdoor(g)?undefined:hours(date,weekend,g.startsWith('pac-'))
+  if(span===null)return
+  if(span){a=Math.max(a,span[0]);b=Math.min(b,span[1])}
   const start=local(date,a),end=local(date,b)
   if(end<=start||listed&&!source&&complete(g,date))return
   const row=slot([date,g,sport,a].join('/'),date,g,sport,kind,start,end,cap,source)
@@ -30,19 +44,13 @@ export function recreation(clock:GameClock,date:string,listed=false){
   rows.push({...r})
   if(r.sport==='skate')rows.push(Object.assign(slot(r.id+'/resurface',date,r.ground,'resurface','service',r.end,r.end+15*minute,0),{block:true}))
  }
- if(date>='2026-12-24'&&date<='2027-05-09'){
-  const reduced=['2027-02-13','2027-03-27'].includes(date)||date>='2027-05-03'
-  const shut=date<'2027-01-04'||['02-14','02-15','03-26','03-28','05-01','05-02'].includes(date.slice(5))
-  for(const g of ['pac-fitness','cif-fitness']){
-   const cif=g==='cif-fitness',late=date>='2027-04-12'
-   if(shut){add(g,'closed',0,1440,0,'closure',fitness);continue}
-   const first=date<'2027-01-11'
-   const a=reduced?(weekend?540:480):weekend?(first?540:420):!cif?360:late?480:900
-   const b=reduced?(weekend?1050:990):first||late&&weekend?1350:date==='2027-04-07'&&!cif?990:1470
-   add(g,'fitness',a,b,80,'drop-in',fitness)
-   if(cif&&!weekend&&!reduced)add(g,'fitness',late?360:780,late?480:900,80,'drop-in',fitness,
-     d%2?'women':'trans-nonbinary-2slgbtqia+')
-  }
+ const late=date>='2027-04-12'
+ if(hours(date,weekend,true)!==undefined)for(const g of ['pac-fitness','cif-fitness']){
+  const span=hours(date,weekend,g==='pac-fitness'),split=g==='cif-fitness'&&!weekend&&!reduced(date)
+  if(!span){add(g,'closed',0,1440,0,'closure',fitness);continue}
+  add(g,'fitness',!split?span[0]:late?480:900,span[1],80,'drop-in',fitness)
+  if(split)add(g,'fitness',late?360:780,late?480:900,80,'drop-in',fitness,
+    d%2?'women':'trans-nonbinary-2slgbtqia+')
  }else if(open)for(const g of ['pac-fitness','cif-fitness'])add(g,'fitness',morning,1350,80)
  if(open){
   for(let i=1;i<=4;i++){
@@ -84,7 +92,8 @@ export function recreation(clock:GameClock,date:string,listed=false){
  return rows
 }
 const rank:Record<Kind,number>={closure:0,academic:1,varsity:2,league:3,practice:4,service:5,'drop-in':6,external:7,gathering:7}
-const place=(r:Slot)=>rank[r.kind]+(r.block?.5:0)
+// Posted building hours end open recreation. Practices, exams and games booked inside them still run.
+const place=(r:Slot)=>r.kind==='closure'&&r.sport==='building'?5.6:rank[r.kind]+(r.block?.5:0)
 export function allocate(input:Slot[]){
  const accepted:Slot[]=[],rejected:Slot[]=[]
  for(const row of input.sort((a,b)=>place(a)-place(b)||Number(a.estimated)-Number(b.estimated)||Number(!a.restriction)-Number(!b.restriction)||order(a,b))){

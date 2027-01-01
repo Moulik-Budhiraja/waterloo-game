@@ -228,6 +228,19 @@ export function createSchedule(clock:GameClock,input:Inputs={}){
   return row?describe(row,t,weather):null
  }
  const building=new Map<string,boolean>()
+ // A home game lets people in half an hour before it starts.
+ const entry=(r:Slot)=>r.kind==='drop-in'?r.start:r.kind==='varsity'?Math.max(r.start,r.actual??r.start)-30*minute:Infinity
+ // When members can next get into a building, looking two weeks ahead.
+ function opens(name:string,after:number){
+  for(let i=0;i<15;i++){
+   const d=clock.at(after).dayKey+i
+   if(d>key('9999-12-31'))break
+   const rows=plan(iso(d)).accepted.filter(r=>!r.restriction&&site(r.ground)===name&&entry(r)>after&&entry(r)<Infinity)
+   const at=Math.min(...rows.map(entry))
+   if(rows.length)return {at,estimated:rows.every(r=>r.estimated||entry(r)>at)}
+  }
+  return null
+ }
  const admissions=createAdmissions({people:input.people,fallback:input.fallback,located:input.located,saved:kept,
   classes:classes&&((id,from,until)=>classes.itinerary(id,from,until)),event:id=>events?.get(id),
   permission:()=>consumers.hook('credential'),route:()=>consumers.hook('route'),
@@ -237,12 +250,13 @@ export function createSchedule(clock:GameClock,input:Inputs={}){
    const s=session(id,t)??distant(id,t)
    return s&&{...s,roster:s.roster??sheets(s)} as Session
   },
+  now:()=>clock.now().instant,
   // Members' hours are the hours when something in the building is open to them.
   open(s,t){
    const k=s+'/'+Math.floor(t/minute)
    if(!building.has(k)){
     if(building.size>64)building.clear()
-    building.set(k,nearby(t,{}).some(r=>r.kind==='drop-in'&&site(r.ground)===s&&r.start<=t&&r.end>t))
+    building.set(k,nearby(t,{}).some(r=>site(r.ground)===s&&entry(r)<=t&&r.end>t))
    }
    return building.get(k)!
   },
@@ -305,10 +319,11 @@ export function createSchedule(clock:GameClock,input:Inputs={}){
   state={...state,revision:state.revision+1,edits:[...state.edits,structuredClone(edit)]}
   invalidate()
   try{snapshot()}catch{state=before;invalidate();return result('refused','invalid edition')}
-  input.checkpoint?.();publish('revision',clock.now().instant,edit.receipt);follow(clock.now().instant)
+  follow(clock.now().instant);input.checkpoint?.();publish('revision',clock.now().instant,edit.receipt)
   return result('accepted')
  }
  // Holds, departures and announcements follow each committed change, never a preview.
+ // They settle before anyone is told, so a subscriber never reads places that are about to go.
  function follow(t:number,arriving=false){
   admissions.settle(t)
   const today=plan(clock.at(t).date)
@@ -320,7 +335,7 @@ export function createSchedule(clock:GameClock,input:Inputs={}){
   if(stopped)return
   admissions.reconcile(clock.now().instant)
   if(next.storm!==weather.storm||next.snow!==weather.snow){
-   weather=next;cached=undefined;publish('weather',clock.now().instant,'weather/'+clock.now().instant);follow(clock.now().instant)
+   weather=next;cached=undefined;follow(clock.now().instant);publish('weather',clock.now().instant,'weather/'+clock.now().instant)
   }
  }
  let edges:number[]=[],edgeDate=''
@@ -335,6 +350,7 @@ export function createSchedule(clock:GameClock,input:Inputs={}){
    }
    for(const e of state.edits)times.add(e.instant)
    for(const h of admissions.state.holds){const s=session(h.session,after);if(s)times.add(s.start-30*minute)}
+   for(const p of admissions.state.present){const s=session(p.session,after);if(s)times.add(s.end+30*minute)}
    edges=[...times].sort((a,b)=>a-b);edgeDate=d.date
   }
   const instant=edges.find(t=>t>after)
@@ -347,7 +363,7 @@ export function createSchedule(clock:GameClock,input:Inputs={}){
   validate:s=>Number.isSafeInteger(s.cursor),commit:s=>{state.cursor=s.cursor},restore:s=>{state.cursor=s.cursor}
  }))
  cleanup.push(clock.subscribe(owner,e=>{
-  if('reached' in e&&e.crossed.some(c=>c.owner===owner)){publish('clock',e.reached,'clock/'+e.revision);follow(e.reached)}
+  if('reached' in e&&e.crossed.some(c=>c.owner===owner)){follow(e.reached);publish('clock',e.reached,'clock/'+e.revision)}
  }))
  const refresh=()=>{invalidate();publish('provider',clock.now().instant,'provider/'+clock.revision)}
  if(events)cleanup.push(events.subscribe({},e=>{if('type' in e&&e.type==='revised')refresh()}))
@@ -381,15 +397,7 @@ export function createSchedule(clock:GameClock,input:Inputs={}){
    const s=session(id,t)??distant(id,t),rows=s&&(s.roster??sheets(s))
    return rows?freeze(rows.map(side=>side.slice())):null
   },
-  // When members can next get into a building, looking two weeks ahead.
-  opening(name:string,after:number){
-   for(let i=0;i<15;i++){
-    const d=clock.at(after).dayKey+i
-    const row=d<=key('9999-12-31')&&plan(iso(d)).accepted.find(r=>r.kind==='drop-in'&&!r.restriction&&site(r.ground)===name&&r.start>after)
-    if(row)return row.start
-   }
-   return null
-  },
+  opens,opening:(name:string,after:number)=>opens(name,after)?.at??null,
   // The time left over on a ground once every booking is taken out.
   free(g:string,from:number,until:number){
    const rows:{start:number,end:number}[]=[]

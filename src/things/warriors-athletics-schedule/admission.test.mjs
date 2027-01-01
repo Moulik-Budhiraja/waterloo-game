@@ -5,7 +5,8 @@ import {createResidents} from '../resident-model/index.ts'
 import {accepts,createSchedule} from './index.ts'
 import {local,slot,minute} from './edition.ts'
 import {draw} from './league.ts'
-import {complete,published} from './published.ts'
+import {complete,published,term} from './published.ts'
+import {attach} from './entrance.ts'
 import {createCalendar} from '../events-calendar/index.ts'
 import {edition} from '../events-calendar/catalogue.ts'
 const tuesday='2026-10-06',one=local(tuesday,780)
@@ -344,4 +345,94 @@ test('unconstrained Thursday basketball keeps six eligible weeks',()=>{
  const {rows}=draw(createClock(one),2026,'fall',[])
  assert.deepEqual(rows.filter(r=>r.division.endsWith('/Basketball')&&r.round<7).map(r=>r.date),
   ['2026-09-17','2026-09-24','2026-10-01','2026-10-08','2026-10-22','2026-10-29'])
+})
+test('PAC stays shut whenever the calendar or Facility Hours closes the building',()=>{
+ const s=createSchedule(createClock(one),{listed:true,fallback:()=>true}),open=(d,m)=>s.access('player','pac',local(d,m)).credential==='valid'
+ const shut=term('2026-09-08','2027-04-30').filter(r=>r.sport==='building'&&r.ground.startsWith('pac-'))
+ const game=t=>s.snapshot(t).sessions.some(r=>r.site==='pac'&&r.kind==='varsity'&&t>=r.doors&&t<r.end)
+ assert.ok(shut.length>1000)
+ const checked=new Set()
+ for(const r of shut)for(let t=r.start;t<r.end;t+=30*minute)checked.add(t)
+ for(const t of checked)assert.equal(s.access('player','pac',t).credential==='valid',game(t),new Date(t).toISOString())
+ for(const d of ['2026-10-11','2027-02-14','2027-03-28','2027-05-01','2027-05-02'])for(let m=0;m<1440;m+=30)assert.equal(open(d,m),false,d+' '+m)
+ // Facility Hours also shortens a few days.
+ for(const [d,a,b] of [['2027-03-27',540,1050],['2027-04-07',360,990],['2027-05-04',480,990],['2027-05-08',540,1050]])
+  assert.deepEqual([a-1,a,b-1,b].map(m=>open(d,m)),[false,true,true,false],d)
+ // Friday's posted hours run to 00:30, but the building is posted shut from midnight.
+ assert.deepEqual([open('2026-12-11',1439),open('2026-12-12',15)],[true,false])
+ s.stop()
+})
+test('a posted closure ends open recreation and leaves practices and games alone',()=>{
+ const s=createSchedule(createClock(one),{listed:true,fallback:()=>true}),on=(d,kind,g)=>s.day(d).accepted.filter(r=>r.kind===kind&&r.ground===g)
+ assert.deepEqual(on('2026-12-28','practice','pac-main').map(r=>[r.sport,r.start,r.end]),[['basketball',local('2026-12-28',540),local('2026-12-28',720)]])
+ assert.equal(on('2026-12-28','drop-in','pac-main').length,0)
+ assert.equal(s.day('2026-10-11').rejected.find(r=>r.ground==='pac-squash-1'&&r.kind==='drop-in').reason,'building')
+ // The swim meet starts at eight, an hour before the building's posted opening.
+ const [meet]=on('2026-10-31','varsity','pac-pool'),[a,b]=[local('2026-10-31',450),local('2026-10-31',480)]
+ assert.equal(meet.start,b)
+ assert.deepEqual([a-minute,a,b].map(t=>s.access('player','pac',t).credential),['unrecognised','valid','valid'])
+ assert.equal(s.opening('pac',local('2026-10-31',60)),a)
+ s.stop()
+})
+test('a repeating entry stops at its last instant, not at the end of that day',()=>{
+ for(const [d,n] of [['2026-12-05',1],['2026-12-06',0],['2026-12-17',1],['2026-12-18',0],['2026-12-21',1],['2026-12-22',0]])
+  assert.equal(published(d).filter(r=>r.ground==='pac-fitness'&&r.kind==='drop-in').length,n,d)
+})
+test('a subscriber hears about a change only after places have settled',()=>{
+ const {s,ask,clock}=world(local(tuesday,660)),seen=[]
+ s.bind('routes',{route:()=>30})
+ s.subscribe({site:'pac'},c=>seen.push([c.cause,c.instant,at(s,court,c.instant)?.confirmed,c.next.sessions.find(r=>r.id===court)?.confirmed]))
+ assert.equal(s.reserve(ask(ids[0],court)).status,'accepted')
+ for(let m=661;m<=725;m++)clock.step(60)
+ const start=seen.find(([cause,t])=>cause==='clock'&&t===local(tuesday,720))
+ assert.deepEqual(start.slice(2),[0,0])
+ assert.equal(s.session(court).confirmed,0)
+ s.stop()
+})
+test('a storm empties the field before the weather change is announced',()=>{
+ const t=local('2026-10-06',1030),clock=createClock(t),seen=[]
+ let storm=false
+ const s=createSchedule(clock,{people:town(t),weather:()=>({storm,snow:false})}),id=s.snapshot().sessions.find(r=>r.ground==='warrior-field'&&r.open).id
+ assert.equal(s.enterSession({receipt:'in',expected:0,actor:ids[0],subject:id,instant:t}).status,'accepted')
+ s.subscribe({},c=>{if(c.cause==='weather')seen.push(c.next.sessions.find(r=>r.id===id).present)})
+ storm=true;s.update()
+ assert.deepEqual(seen,[0]);assert.equal(s.session(id).present,0)
+ s.stop()
+})
+test('people leave half an hour after the end whether time steps or skips',()=>{
+ const end=local(tuesday,840),left=[]
+ for(const skip of [false,true]){
+  const {s,ask,inside,clock,people}=world(),here=()=>s.save().attendance.present.length
+  for(const id of ['player',ids[0]]){inside(id,one);assert.equal(s.enterSession(ask(id,court)).status,'accepted')}
+  if(skip)clock.skip({owner:'qa',id:'late',reason:'wait',untilMs:end+45*minute})
+  else {
+   while(clock.now().instant<end+29*minute)clock.step(60)
+   assert.equal(here(),2)
+   clock.step(60)
+  }
+  assert.equal(here(),0)
+  left.push(people.fact(ids[0],'warriors-athletics-schedule',court+'/'+ids[0]))
+  s.stop()
+ }
+ assert.deepEqual(left.map(f=>[f.state,f.at]),[1,2].map(()=>['left',end/minute+30]))
+})
+test('a refused command dated ahead leaves other plans alone',()=>{
+ const {s,ask}=world(local(tuesday,660))
+ s.bind('routes',{route:()=>30})
+ assert.equal(s.reserve(ask(ids[0],court)).status,'accepted')
+ assert.equal(s.enterSession(ask('player',court,local(tuesday,1000))).status,'refused')
+ assert.equal(s.status().holds,1);assert.equal(s.released().length,0)
+ s.stop()
+})
+test('the reader says when the next opening is an estimate',()=>{
+ const said=date=>{
+  const clock=createClock(local(date,180)),s=createSchedule(clock,{listed:true,fallback:()=>true}),notes=[],heard=new Map()
+  const gate=attach({plan:{layouts:[]},player:{x:0,y:0,z:0},rooms:{},city:{notify:m=>notes.push(m)}},
+   {authorize:()=>()=>{},read:()=>undefined,subscribe:(key,fn)=>{heard.set(key,fn);return ()=>{}}},clock,s)
+  ;[...heard.values()][0]({event:'refusal',actor:'player',reason:'Access denied'})
+  gate.stop();s.stop()
+  return JSON.stringify(notes)
+ }
+ assert.match(said('2027-01-20'),/entry\.opens/)
+ assert.match(said('2027-06-15'),/entry\.estimated/)
 })

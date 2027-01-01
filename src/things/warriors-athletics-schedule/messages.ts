@@ -5,6 +5,7 @@ function entry<const K extends string,const P extends Row['params']>(key:K,conte
 }
 export const athleticsMessages=[
  entry('opens','PAC reader refusal with the next known opening',{date:'civil',time:'minute'},'PAC closed · Opens {date} at {time}','PAC fermé · Ouvre le {date} à {time}'),
+ entry('estimated','PAC reader refusal when no hours are posted and the next opening is a guess',{date:'civil',time:'minute'},'PAC closed · Estimated opening {date} at {time}','PAC fermé · Ouverture estimée le {date} à {time}'),
  entry('closed','PAC reader refusal without a known opening',{},'PAC closed','PAC fermé'),
  entry('membership','Recreation membership is not paid',{},'No current recreation membership','Aucun abonnement aux loisirs en vigueur'),
  entry('expired','Recreation card expired',{},'Recreation access expired','Accès aux loisirs expiré'),

@@ -56,7 +56,7 @@ type Inputs={
  event?:(id:string)=>{open:number}|null|undefined,
  // False means the person is somewhere else. Undefined means nobody has looked yet.
  located?:(actor:string,site:string)=>boolean|undefined,
- find:(id:string,instant:number)=>Session|null,open:(site:string,instant:number)=>boolean,
+ now:()=>number,find:(id:string,instant:number)=>Session|null,open:(site:string,instant:number)=>boolean,
  minuteOfDay:(instant:number)=>number,term:(instant:number)=>string,revision:()=>number,
  changed:(instant:number,receipt:string)=>void,saved?:Attendance
 }
@@ -221,9 +221,9 @@ export function createAdmissions(input:Inputs){
    else if(!h.sought&&instant>=s.start-30*minute)seek(h,s,instant)
   }
   for(const p of [...state.present]){
-   const s=input.find(p.session,instant)
+   const s=input.find(p.session,instant),last=s?s.end+30*minute:p.at+day
    // A storm clears an outdoor ground at once. Otherwise people get the usual half hour to leave.
-   if(s?instant>=s.end+30*minute||s.status==='suspended':instant-p.at>day)depart(p,instant)
+   if(instant>=last||s?.status==='suspended')depart(p,Math.min(instant,last))
   }
   const term=input.term(instant)
   state.exceptions=state.exceptions.filter(e=>e.term===term||e.at>instant)
@@ -306,7 +306,8 @@ export function createAdmissions(input:Inputs){
    state.visits=[...state.visits.filter(v=>v.actor!==c.actor),{actor:c.actor,site,at:c.instant}]
   },
   enterSession(c:Command){
-   settle(c.instant)
+   // A command dated ahead cannot run down anyone else's time.
+   settle(Math.min(c.instant,input.now()))
    const s=input.find(c.subject,c.instant),role=c.role??'player'
    if(!s)return fail('unknown session')
    if(s.reason)return s.reason

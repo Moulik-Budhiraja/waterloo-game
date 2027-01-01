@@ -5,6 +5,7 @@
 import {readFileSync,writeFileSync} from 'node:fs'
 import {isAbsolute,join} from 'node:path'
 import assert from 'node:assert/strict'
+import {local,outdoor} from '../../../src/things/warriors-athletics-schedule/edition.ts'
 const [, ,dir,retrieved]=process.argv
 assert(isAbsolute(dir)&&/^\d{4}-\d\d-\d\d$/.test(retrieved))
 const day=864e5,from='2026-09-08',until='2027-04-30'
@@ -24,7 +25,9 @@ const sports=[[/multi/i,'multi-sport'],[/inner ?tube/i,'water-polo'],[/basketbal
  [/hockey|ringette/i,'hockey'],[/track/i,'track'],[/lacrosse/i,'lacrosse'],[/cricket/i,'cricket'],[/soccer|6v6|7v7|11v11/i,'soccer'],[/family rec/i,'family-swim'],[/fitness and rec/i,'lanes'],[/swim/i,'swim'],[/squash/i,'squash'],[/climb/i,'climbing']]
 const limits=[[/women/i,'women'],[/black folx/i,'black-folx'],[/trans/i,'trans-nonbinary-2slgbtqia+']]
 function read(text,g){
- if(/^building closed|set.?up|tear ?down|power outage|^busy$|^golf simulator$|^squash \(|grooming|^research/i.test(text)||/^(exhibition )?vs\b|^(exhibition|scrimmage)\b/i.test(text))return
+ // The calendar stamps building hours on the fields too. Only indoor spaces keep them.
+ if(/^building closed/i.test(text))return outdoor(g)?undefined:{kind:'closure',sport:'building'}
+ if(/set.?up|tear ?down|power outage|^busy$|^golf simulator$|^squash \(|grooming|^research/i.test(text)||/^(exhibition )?vs\b|^(exhibition|scrimmage)\b/i.test(text))return
  const sport=sports.find(([r])=>r.test(text))?.[1]??usual[g]??(g.startsWith('pac-squash')?'squash':g.includes('sand')?'beach-volleyball':'soccer')
  if(/closed|hold - closure|deep clean|maintenance|ice recovery|vacuuming|holds drying/i.test(text)){
   return {kind:/winter|closure|^closed$|deep clean|^pool closed|climbing wall/i.test(text)?'closure':'service',sport:/winter/i.test(text)?'winter':/pool closed/i.test(text)?'mechanical':'maintenance'}
@@ -39,15 +42,17 @@ function read(text,g){
  return {kind:'practice',sport:'booking'}
 }
 function dates(r){
- const first=T(r.StartDate),out=new Set(),skip=new Set((r.RecurrenceException??'').split(',').map(s=>s.slice(0,8)))
+ const first=T(r.StartDate),a=mins(r.StartDate),out=new Set(),skip=new Set((r.RecurrenceException??'').split(',').map(s=>s.slice(0,8)))
  const rule=Object.fromEntries((r.RecurrenceRule??'').split(';').filter(Boolean).map(s=>s.split('=')))
  if(!rule.FREQ)return [first]
  assert(['WEEKLY','DAILY'].includes(rule.FREQ),rule.FREQ)
- const end=rule.UNTIL?T(rule.UNTIL.replace(/^(\d{4})(\d\d)(\d\d).*/,'$1-$2-$3')):T(until)
+ // UNTIL is an instant in UTC. Start times and exceptions are local.
+ const end=rule.UNTIL?Date.parse(rule.UNTIL.replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z$/,'$1-$2-$3T$4:$5:$6Z')):Infinity
+ assert(end>0,rule.UNTIL)
  const by=rule.BYDAY?.split(',').map(d=>['SU','MO','TU','WE','TH','FR','SA'].indexOf(d))??[new Date(first).getUTCDay()]
  const week=t=>Math.floor((t/day+4)/7),step=+(rule.INTERVAL??1)
  let n=+(rule.COUNT??Infinity)
- for(let t=first;t<=end&&n>0;t+=day){
+ for(let t=first;t<=T(until)&&local(iso(t),a)<=end&&n>0;t+=day){
   if(rule.FREQ==='WEEKLY'?!by.includes(new Date(t).getUTCDay())||(week(t)-week(first))%step:(t-first)/day%step)continue
   n--
   if(!skip.has(iso(t).replaceAll('-','')))out.add(t)
@@ -62,7 +67,7 @@ for(const [name,[g,part=0]] of Object.entries(files)){
  for(const r of rows){
   const entry=read(r.Text.trim(),g)
   // Coaching and rentals share the fitness floor with members.
-  if(!entry||g.endsWith('fitness')&&entry.kind!=='drop-in')continue
+  if(!entry||g.endsWith('fitness')&&entry.kind!=='drop-in'&&entry.sport!=='building')continue
   const a=mins(r.StartDate),b=Math.round((Date.parse(r.EndDate+'Z')-T(r.StartDate))/6e4)
   assert(b>a,name)
   for(const t of dates(r)){

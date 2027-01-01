@@ -35,9 +35,10 @@ export function attach(ctx:Context,doors:DoorHandling,clock:GameClock,schedule:S
  function explain(){
   const {reason}=schedule.access('player','pac')
   if(reason==='closed'){
-   const next=schedule.opening('pac',now())
-   ctx.city.notify(next===null?ref('warriors-athletics-schedule.entry.closed'):
-    ref('warriors-athletics-schedule.entry.opens',{date:clock.at(next).date,time:clock.at(next).minuteOfDay}))
+   const next=schedule.opens('pac',now()),at=next&&clock.at(next.at)
+   ctx.city.notify(!at?ref('warriors-athletics-schedule.entry.closed'):
+    next.estimated?ref('warriors-athletics-schedule.entry.estimated',{date:at.date,time:at.minuteOfDay}):
+     ref('warriors-athletics-schedule.entry.opens',{date:at.date,time:at.minuteOfDay}))
   }else if(reason==='membership'||reason==='expired'||reason==='revoked')ctx.city.notify(
    reason==='membership'?ref('warriors-athletics-schedule.entry.membership'):
    reason==='expired'?ref('warriors-athletics-schedule.entry.expired'):ref('warriors-athletics-schedule.entry.revoked'))
