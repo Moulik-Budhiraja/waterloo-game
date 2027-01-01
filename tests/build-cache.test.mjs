@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {execFileSync,spawn} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import {once} from 'node:events'
-import {appendFileSync,copyFileSync,cpSync,existsSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,realpathSync,rmSync,symlinkSync,utimesSync,writeFileSync} from 'node:fs'
+import {appendFileSync,chmodSync,copyFileSync,cpSync,existsSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,realpathSync,rmSync,symlinkSync,utimesSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join,relative,resolve} from 'node:path'
 
@@ -219,6 +219,13 @@ test('failed stages, damaged entries and an unusable folder never change a resul
   const unkept=await f.build('shared,asset,data',{BUILD_CACHE_DIR:f.path('file')})
   assert.deepEqual(unkept.ran,both)
   assert.match(unkept.errors,/could not keep the text rows/)
+  // Windows and root ignore these permissions.
+  if(process.platform!=='win32'&&process.getuid()!==0){
+    mkdirSync(f.path('locked'));chmodSync(f.path('locked'),0o600)
+    const locked=await f.build('shared,asset,data',{BUILD_CACHE_DIR:f.path('locked')})
+    chmodSync(f.path('locked'),0o700)
+    assert.deepEqual(locked.ran,both)
+  }
   assert.deepEqual((await f.build('shared,asset,data',{BUILD_CACHE_MB:'0'})).ran,both)
   const bad=await f.start({BUILD_CACHE_MB:'lots'})
   assert.equal(bad.code,1)

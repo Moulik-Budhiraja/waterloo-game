@@ -198,7 +198,7 @@ export async function openCache(){
     },
     close(){
       worker?.terminate()
-      for(const {temp} of pending)rmSync(temp,{recursive:true,force:true})
+      for(const {temp} of pending)attempt('clean up',()=>rmSync(temp,{recursive:true,force:true}))
     }
   }
 }
