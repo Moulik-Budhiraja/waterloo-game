@@ -146,4 +146,7 @@ export function calendarBook(){
   }
   return {at,calendar,record,additions,clear(){years.clear();additions.clear()}}
 }
+// UW also closes its offices over the winter break. These are the published dates.
+export const officesClosed=({date,closed}:{date:string,closed:boolean})=>closed||
+  date>='2026-12-24'&&date<='2027-01-03'||date>='2027-12-24'&&date<='2028-01-03'
 export type Civil=ReturnType<ReturnType<typeof calendarBook>['at']>

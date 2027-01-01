@@ -128,6 +128,7 @@ import {lake} from './things/wind-field/water.ts'
 import {mapWalls} from './things/wind-field/walls.ts'
 import {advanceWind} from './things/wind-field/motion.ts'
 import {snowQA} from './things/snowfall-rendering/thing.ts'
+import {coverQA} from './things/snow-cover-accumulation/thing.ts'
 import {windQA} from './things/wind-field/thing.ts'
 import {rainQA} from './things/rain-rendering/thing.ts'
 import {Repairs,shop as repairShop} from './repairs.ts'
@@ -1741,7 +1742,8 @@ async function start(){
     get iceQA(){return iceQA(city)},
     get weatherQA(){return weatherQA(city)},
     get phenologyQA(){return phenologyQA(city)},
-    get snowQA(){return snowQA(city)},
+    get snowQA(){return coverQA(city,snowQA(city))},
+    get snowCoverQA(){return coverQA(city)},
     get windQA(){return windQA(city)},
     get rainQA(){return rainQA(city)},
     get comfortQA(){return comfortQA(city)},
