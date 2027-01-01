@@ -48,6 +48,8 @@ for(const kind of kinds)test('the '+stock[kind].kind+' goes down on clear ground
   assert.ok(w.root(id).visible)
   assert.ok(Math.abs(box.min.y-phys.height(xyz[0],xyz[2]))<.015)
   assert.ok(Math.hypot(xyz[0]-w.p.x,xyz[2]-w.p.z)<.94,'within reach')
+  const feet=w.root(id).worldToLocal(new Vector3(w.p.x,xyz[1],w.p.z)).setY(size.min.y)
+  assert.ok(size.distanceToPoint(feet)>=.26,'clear of the feet: '+size.distanceToPoint(feet))
   assert.ok(w.root(id).position.distanceTo(new Vector3(...xyz))<1e-6)
   w.aim(id);w.press()
   assert.equal(w.notices.length,0)
@@ -56,6 +58,17 @@ for(const kind of kinds)test('the '+stock[kind].kind+' goes down on clear ground
   assert.equal(w.pickup.held('player')?.id,id)
   assert.ok(w.pickup.fits.every(f=>f.status==='fit'&&f.gap>=-.002))
   assert.equal(w.inv.history(id).length,2)
+})
+
+test('beside a parking bay the item still goes down in front of the player',async t=>{
+  // The first meeting place, where the front left is a marked bay.
+  const w=await world(t,{at:[-31.995,81.866]})
+  w.p.heading=.471166
+  const id=w.buy('furniture');await w.load();w.run(1)
+  assert.ok(w.pickup.release());w.run(.5)
+  const [x,,z]=w.place(id).xyz
+  assert.ok((w.p.x-x)*Math.sin(w.p.heading)+(w.p.z-z)*Math.cos(w.p.heading)>.2,[x,z].join())
+  assert.equal(w.look(Math.atan2(w.p.x-x,w.p.z-z),.7)?.verb,'pickup')
 })
 
 test('a glance down offers what was just put down, and only to free hands that can reach it',async t=>{
