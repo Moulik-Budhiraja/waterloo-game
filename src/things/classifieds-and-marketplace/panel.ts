@@ -1,13 +1,19 @@
 import {ref,literal} from '../localized-text-system/index.ts'
 import type {Connections} from '../../connections.ts'
 import {choice,label,type Choice} from '../localized-text-system/city.ts'
-import {good,kinds,type Filters,type Cursor,type Copy} from './market.ts'
+import {clockTime} from './exchange.ts'
+import {good,kinds,type Filters,type Cursor,type Copy,type Place} from './market.ts'
 import type {Session} from './service.ts'
 
 const date=(t:number)=>new Date(t).toLocaleString('en-CA',{timeZone:'America/Toronto',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})
 const price=(p:{price:number,basis:string})=>p.price?'$'+p.price+p.basis:'Notice'
 type Row=NonNullable<ReturnType<Session['detail']>>
-export function panel(city:Connections,connect:()=>Session,now:()=>number,limited:()=>boolean){
+type Thread=NonNullable<ReturnType<Session['thread']>>
+type Meeting=NonNullable<ReturnType<Session['inspect']>>
+const bids={open:'',countered:'replaced by a new offer',declined:'declined',expired:'expired',accepted:'accepted',unavailable:'no longer available'}
+const meetings={booked:'Booked',reaching:'Handing over',sold:'Sold',cancelled:'Cancelled. Nobody paid.',missed:'The meeting time ran out. Nobody paid.',
+  unavailable:'The item is no longer for sale. Nobody paid.',disputed:'The payment record doesn’t match this sale.'}
+export function panel(city:Connections,connect:()=>Session,now:()=>number,limited:()=>boolean,locate?:(at:Place)=>void){
   let site:Session,filters:Filters={},stack:(Cursor|undefined)[]=[undefined],scroll=0
   let cancel:(()=>void)|undefined,submit:(()=>void)|undefined
   const leave=()=>{cancel=submit=undefined}
@@ -71,13 +77,44 @@ export function panel(city:Connections,connect:()=>Session,now:()=>number,limite
       site.draft(key,'');browse()
     },()=>thread?conversation(thread):detail(p.id),key)
   }
+  // Every price stays in the thread with its outcome.
+  function terms({text,bid}:Thread['lines'][number]){
+    return bid?text+' · '+(bids[bid.state]||'open until '+clockTime(bid.until)):text
+  }
+  function offer(p:Omit<Row,'thread'>,c?:Thread,line?:number){
+    form(p.title,['Asking '+price(p),'Offer whole dollars, up to the asking price.'],{Price:String(p.price)},'Send offer',v=>{
+      const amount=Number(v.Price.trim()||NaN)
+      conversation(site.submit(site.command(c?{op:'counter',target:c.id,expected:p.revision,through:line,price:amount}:
+        {op:'offer',target:p.id,expected:p.revision,price:amount})))
+    },()=>c?conversation(c.id):detail(p.id))
+  }
   function conversation(id:string){
     const c=site.thread(id)
     if(!c)throw Error('Unavailable')
-    const p=c.listing
-    paint(p.title,c.lines.map(l=>(l.mine?'You':'Member')+' · '+date(l.at)+(l.delivered?'':' · queued')+'\n'+l.text),
-      [...p.state==='open'?[button('Reply',()=>compose(p,'question','',id))]:[],back(mine)])
+    const p=c.listing,buttons:Choice[]=[],l=c.lines.find(l=>l.bid?.actions.length)
+    if(l?.bid){
+      const {price}=l.bid,answer=(op:'accept'|'decline')=>site.submit(site.command({op,target:id,expected:p.revision,through:l.line,price}))
+      buttons.push(button('Accept $'+price,()=>meeting(answer('accept'))),button('Counter',()=>offer(p,c,l.line)),
+        button('Decline',()=>{answer('decline');conversation(id)}))
+    }else if(p.actions.includes('offer'))buttons.push(button('Make an offer',()=>offer(p)))
+    if(c.deal)buttons.push(button('Meeting',()=>meeting(c.deal!)))
+    if(p.state==='open')buttons.push(button('Reply',()=>compose(p,'question','',id)))
+    paint(p.title,c.lines.map(l=>(l.mine?'You':'Member')+' · '+date(l.at)+(l.delivered?'':' · queued')+'\n'+terms(l)),[...buttons,back(mine)])
     if(c.cursor<c.lines.length)site.submit(site.command({op:'read',target:id,expected:p.revision,through:c.lines.length}))
+  }
+  function meeting(id:string){
+    const m=site.inspect(id)
+    if(!m)throw Error('Unavailable')
+    const on=m.state==='booked'||m.state==='reaching',{moved}=m,buttons:Choice[]=[]
+    const change=(op:'move'|'cancel')=>{site.submit(site.command({op,target:id,expected:m.revision}));meeting(id)}
+    if(on){
+      if(locate)buttons.push(button('Show on map',()=>locate(moved??m.place)))
+      if(moved)buttons.push(button('Use the new spot',()=>change('move')))
+      buttons.push(button('Cancel meeting',()=>change('cancel')))
+    }
+    paint(m.title,[(m.buying?'You pay $':'They pay you $')+m.price+(m.condition?' · '+m.condition:''),
+      date(m.start)+' to '+clockTime(m.end),moved?'That spot is blocked. New spot: '+moved.name:m.place.name,
+      m.paid?'Paid in cash '+date(m.paid):meetings[m.state]],[...buttons,button('Conversation',()=>conversation(m.thread)),back(mine)])
   }
   function detail(id:string){
     const p=site.detail(id)
@@ -90,6 +127,7 @@ export function panel(city:Connections,connect:()=>Session,now:()=>number,limite
           site.submit(site.command({op,target:id,expected:p.revision}));browse()
         }))
       }else{
+        if(p.actions.includes('offer')&&!p.thread)buttons.push(button('Make an offer',()=>offer(p)))
         buttons.push(button('Enquire',()=>compose(p)))
         if(p.kind==='pet')buttons.push(button('Report sighting',()=>compose(p,'sighting','Seen near '+p.area+' at '+date(now()))))
         if(p.kind==='job')buttons.push(button('Offer to help',()=>compose(p,'work','I can help with this job.')))
@@ -103,8 +141,10 @@ export function panel(city:Connections,connect:()=>Session,now:()=>number,limite
       p.state==='open'?'Closes '+date(p.close):p.state].filter(Boolean),[...buttons,back(browse)])
   }
   function mine(){
-    const {threads,posts}=site.mine()
+    const {threads,posts,meetings}=site.mine()
+    const when=(m:Meeting)=>m.state==='booked'||m.state==='reaching'?'Meet '+date(m.start):m.state
     paint('My ads & messages',threads.length||posts.length?[]:['No activity yet'],[
+      ...meetings.map(m=>button(when(m)+' · '+m.title,()=>meeting(m.id))),
       ...threads.map(c=>button((c.unread?'Unread · ':'')+c.title,()=>conversation(c.id))),
       ...posts.map(p=>button(p.title+' · '+p.state,()=>detail(p.id))),back(browse)])
   }
