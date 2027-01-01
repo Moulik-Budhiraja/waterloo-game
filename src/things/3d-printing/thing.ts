@@ -1,7 +1,8 @@
 import type {Context,Thing} from '../feature-modules/index.ts'
 import type {Equipment} from '../makerspace-equipment/thing.ts'
 import type {Crafting} from '../crafting-system/index.ts'
-import {literal,ref} from '../localized-text-system/index.ts'
+import {ref} from '../localized-text-system/index.ts'
+import {productName,slotName} from '../crafting-interface/names.ts'
 import {clear} from '../interaction-arbitration/geometry.ts'
 import {space} from '../held-props-and-grips/impact.ts'
 import {models} from './view.ts'
@@ -167,7 +168,7 @@ async function setup(ctx:Context){
         const price=desk.terms('player',s.id,route)?.cents??0
         const tag=key+batch.product+batch.feed+price
         if(last!==tag)ctx.city.notify(ref('crafting-system.printer.quote',{
-          name:literal(craft.result(batch.product)?.name??'','en-CA'),grams:batch.grams,price,
+          name:productName(craft,batch.product),grams:batch.grams,price,
           polymer:batch.feed==='pla-bundle'?'pla':batch.feed==='print-filament'?'petg':'reclaimed',
           inserts:batch.inserts?'with':'without',support:supported.has(batch.product)?'one':'none'
         }))
@@ -180,10 +181,10 @@ async function setup(ctx:Context){
         const preview=craft.preview('player',s.id,route)
         const alternate=preview.reason==='busy'||preview.reason==='output'||preview.reason==='turn'
           ?desk.free('player',group,route)[0]:undefined
-        const shortage=preview.shortages[0]?.name
-        const tag=shortage??alternate
+        const shortage=preview.shortages[0]
+        const tag=shortage?.name??alternate
         if(tag){
-          if(tag!==last)ctx.city.notify(shortage?ref('crafting-system.printer.shortage',{name:literal(shortage,'en-CA')}):
+          if(tag!==last)ctx.city.notify(shortage?ref('crafting-system.printer.shortage',{name:slotName(craft,route,shortage.slot)}):
             ref('crafting-system.printer.available',{number:placement(tag)!.ordinal}))
           last=tag
           return
@@ -199,7 +200,7 @@ async function setup(ctx:Context){
         const known=job.drawing&&craft.requirement(job.actor,decode(job.drawing)?.route??job.drawing)?.known==='known'
         const progress={grams:state.grams,batch:batch.grams,seconds:state.remaining,layers:state.complete,total:state.total}
         ctx.city.notify(known?
-          ref('crafting-system.printer.progress',{name:literal(craft.result(job.product)!.name,'en-CA'),...progress}):
+          ref('crafting-system.printer.progress',{name:productName(craft,job.product),...progress}):
           ref('crafting-system.printer.trial',progress),last.startsWith(job.id+'/'))
       }
       last=mark

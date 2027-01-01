@@ -326,7 +326,7 @@ export function shiftPage(city:CityState,c:Workplace){
       add(fixed('shifts.button.check-tomorrow-s-roster'),()=>{nextDay();vacancy(s)})
   }
   const date=new Date(s.day*86400000).toISOString().slice(0,10)
-  const heading=ref('shifts.panel.heading',{day:literal(date),time:s.minute%1440})
+  const heading=ref('shifts.panel.heading',{day:date,time:s.minute%1440})
   const wallet=ref('shifts.panel.balance',{amount:Math.round(d.cash*100)})
   const text=screen.map(english).join('')
   const fieldsForReply=s.replyFields

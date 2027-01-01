@@ -57,7 +57,7 @@ function circulationResult(s:Term){
   return ref('learning.feedback.borrowed-due-tomorrow-at-time',{time:literal(clock(s.now))})
 }
 function clock(t:number){return english(ref('localized-text-system.value.clock',{value:t%day}))}
-function when(t:number){return {date:literal(new Date(t*60000).toISOString().slice(0,10)),time:t%day}}
+function when(t:number){return {date:new Date(t*60000).toISOString().slice(0,10),time:t%day}}
 function stamp(t:number){return ref('learning.study.time',when(t))}
 export function lecture(s:Term,room:string){return english(lectureResult(s,room))}
 function lectureResult(s:Term,room:string){

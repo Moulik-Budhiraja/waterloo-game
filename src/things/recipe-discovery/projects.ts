@@ -1,4 +1,4 @@
-import {titles,stockNames,verbs,terms} from '../crafting-interface/french.ts'
+import {partName,titles,verbs,terms} from '../crafting-interface/french.ts'
 import type {Crafting,Product} from '../crafting-system/index.ts'
 import {forbidden} from '../crafting-system/catalogue.ts'
 import {key} from '../inventory-and-ownership/index.ts'
@@ -37,7 +37,7 @@ export function projectTitle(p:Product,fr:boolean){
   return ref('recipe-discovery.project.title',{name:projectName(p,fr)})
 }
 function materials(p:Product,fr:boolean){
-  return p.routes[0].slots.map(s=>fr?stockNames[String(s.require.form)]??stockNames[s.id.replace(/-\d+$/,'')]??s.name:s.name)
+  return p.routes[0].slots.map(s=>fr?partName(s):s.name)
 }
 function equipment(p:Product,fr:boolean){
   return p.routes[0].needs.map(n=>fr?terms[n.capability]??label(n.capability):label(n.capability)).join(' + ')
@@ -54,7 +54,8 @@ export function instructionFields(p:Product,fr=false):Reference[]{
   const joint=Object.hasOwn(techniques,subject)?techniques[subject as keyof typeof techniques]:techniques.general
   return [ref('recipe-discovery.project.tools',{tools:literal(equipment(p,fr),locale(fr))}),
     ref('recipe-discovery.project.order',{parts}),fixed(joint.id),
-    ref('recipe-discovery.project.test',{use:literal(label(p.use),'en-CA'),
+    // What a design does is recorded as English words such as feed, garden and birds.
+    fr?ref('recipe-discovery.project.try',{name:projectName(p,fr)}):ref('recipe-discovery.project.test',{use:literal(label(p.use),'en-CA'),
       target:literal(label(p.effect.on),'en-CA'),effect:literal(label(p.effect.field),'en-CA')})]
 }
 export function instructions(p:Product,fr=false){return render(instructionFields(p,fr),fr)}

@@ -1,3 +1,4 @@
+import {methodName,productName} from '../crafting-interface/names.ts'
 import {selectors} from '../crafting-interface/selector.ts'
 import {DirectionalLight,PlaneGeometry,Mesh,MeshBasicMaterial} from 'three'
 import type {Context,Thing} from '../feature-modules/index.ts'
@@ -188,7 +189,7 @@ function setup(ctx:Context){
         const choice=choices[bound&&wrapped.has(b)?0:(index+1)%choices.length]
         if(choice.status!=='ready')continue
         offers.push({...selector,revision:JSON.stringify(choice.plan),metadata:{route:choice.route},
-          ...caption(ref('electronics-bench.action.plan',{name:literal(choice.name,'en-CA'),method:literal(choice.method,'en-CA'),
+          ...caption(ref('electronics-bench.action.plan',{name:productName(c,choice.product),method:methodName(c,choice),
             seconds:choice.seconds,quality:choice.quality,risk:choice.failure}))})
       }
       if(free())for(const b of stations.values()){

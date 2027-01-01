@@ -1,5 +1,5 @@
 import {ref,literal,resolve,type Reference,type Resolution} from './index.ts'
-import {english,fixed,wording,revision,type StaticKey} from './screen.ts'
+import {english,fixed,nested,wording,revision,type StaticKey} from './screen.ts'
 
 export type Line=string|Reference|(()=>Reference)
 export type Lines=Line|readonly Line[]
@@ -103,10 +103,7 @@ export function historyLines(data:History,count=10):Line[]{
     if(!entry)return ref('wallet.history.legacy',{line:literal(data.history[i],'en-CA')})
     const {field,cents,wage}=entry
     if(!cents)return field
-    return ()=>{
-      const value=wording(field)
-      const event=literal(value.text,value.runs.length===1?value.runs[0].lang:value.locale)
-      return ref(wage?'wallet.history.wage':cents<0?'wallet.history.debit':'wallet.history.credit',{event,amount:Math.abs(cents)})
-    }
+    return ()=>ref(wage?'wallet.history.wage':cents<0?'wallet.history.debit':'wallet.history.credit',
+      {event:nested(field),amount:Math.abs(cents)})
   })
 }

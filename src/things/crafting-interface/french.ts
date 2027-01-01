@@ -1,4 +1,4 @@
-import type {Crafting,Preview} from '../crafting-system/index.ts'
+import type {Crafting,Preview,Slot} from '../crafting-system/index.ts'
 
 export const titles:Record<string,string>={
   'wooden-spoon':'Cuillère en bois',
@@ -310,7 +310,16 @@ export const stockNames:Record<string,string>={
   'polypropylene-offcut':'Chute de polypropylène',
   'steel-kart-frame':'Châssis de kart en acier',
   'aluminium-kart-frame':'Châssis de kart en aluminium',
+  filament:'Filament d’impression',
+  sheet:'Chute de polypropylène',
   'kart-wheel':'Roue de kart',
+  'wheel-front-left':'Roue avant gauche',
+  'wheel-front-right':'Roue avant droite',
+  'wheel-rear-left':'Roue arrière gauche',
+  'wheel-rear-right':'Roue arrière droite',
+  'steering-unit':'Direction de kart',
+  'brake-unit':'Frein de kart',
+  seat:'Siège de kart',
   'kart-steering':'Direction de kart',
   'kart-brake':'Frein de kart',
   'kart-seat':'Siège de kart',
@@ -429,10 +438,15 @@ export const verbs:Record<string,string>={
   Knit:'Tricoter',Quilt:'Matelasser',Mix:'Mélanger',Boil:'Faire bouillir',Fry:'Frire',Toast:'Griller',Bake:'Cuire au four',
   Blend:'Passer au mélangeur',Steam:'Cuire à la vapeur'
 }
+// The material tells two kart frames apart, and the slot tells four wheels apart.
+export function partName({id,name,require}:Pick<Slot,'id'|'name'|'require'>){
+  const form=String(require.form)
+  return stockNames[require.material+'-'+form]??stockNames[form]??stockNames[id.replace(/-\d+$/,'')]??name
+}
 export function french(c:Crafting,p:Preview):Preview{
   const route=c.result(p.product)?.routes.find(r=>r.id===JSON.parse(p.route)[1])
   const verb=verbs[p.verb]??p.verb,name=titles[p.product]??p.name
-  const parts=route?.slots.map(s=>stockNames[String(s.require.form)]??stockNames[s.id.replace(/-\d+$/,'')]??s.name)
+  const parts=route?.slots.map(partName)
   return {...p,name,verb,method:parts?.length?verb+' · '+[...new Set(parts)].join(', '):p.method}
 }
 
@@ -571,6 +585,7 @@ export const terms:Record<string,string>={
   herbs:'herbes','maple-syrup':'sirop d’érable',fish:'poisson','wild-mushroom':'champignon sauvage',saffron:'safran',
   'reserve-cheddar':'cheddar vieilli',rope:'corde',reflective:'réfléchissant',caster:'roulette',rubber:'caoutchouc',
   'bicycle-frame':'cadre de vélo','bicycle-wheel':'roue de vélo','skate-deck':'plateau de planche à roulettes',
+  'skate-truck':'essieu de planche à roulettes',
   carving:'sculpture',saw:'scie',printing:'impression','laser-cutting':'découpe laser',assembly:'assemblage',
   'electrical-testing':'essai électrique','metal-joining':'soudage',gluing:'collage',clamping:'serrage',
   'metal-cutting':'découpe de métal',forming:'formage',filing:'limage',joinery:'menuiserie',drilling:'perçage',

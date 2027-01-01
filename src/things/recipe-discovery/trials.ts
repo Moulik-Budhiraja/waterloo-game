@@ -7,7 +7,7 @@ import {specialists} from './record.ts'
 
 type Approve=(plan:Plan,serial:number)=>ReturnType<Crafting['start']>
 export type Inspection={station:string,valid:()=>boolean,confirm:Approve}
-type Part={name:string,number:number,source:'carried'|'bench'|'nearby',condition:string,grams:number,taken:boolean}
+type Part={kind:string,name:string,number:number,source:'carried'|'bench'|'nearby',condition:string,grams:number,taken:boolean}
 type Terms={parts:Part[],operation:string,tools:string[],destination:'bay'|'tray',seconds:number,cents:number,
   skill:number,failure:number,loss:number,waste:number,quality:number}
 export type Quote=Readonly<{status:'ready',id:string,revision:number,terms:Terms}|{status:'refused',reason:string}>
@@ -22,7 +22,7 @@ export function stock(c:Crafting,actor:string,station:string){
     if(!m||right==='none'||v.def.fixed||v.def.authorization||v.def.locks?.length)return []
     const number=(counts.get(m.name)??0)+1
     counts.set(m.name,number)
-    const part:Part={name:m.name,number,source:v.holder?'carried':'parent' in v.place?'bench':'nearby',
+    const part:Part={kind:m.id,name:m.name,number,source:v.holder?'carried':'parent' in v.place?'bench':'nearby',
       condition:v.def.condition?.replace(/^materials \d+: /,'')??'intact',grams:v.gross,taken:right==='taken'}
     return [{id:v.id,part,v,m}]
   })

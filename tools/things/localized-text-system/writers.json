@@ -178,7 +178,6 @@
     "src/things/laser-cutting-and-cnc/editor.ts | textContent | title",
     "src/things/laser-cutting-and-cnc/editor.ts | aria-label | title",
     "src/things/laser-cutting-and-cnc/view.ts | textContent | name(id,p.product)",
-    "src/things/crafting-interface/bill.ts | label | (pinned?'✓ ':'')+describe(x)+'\\n'+v.def.size.join(' × ')+' mm · '+condition+' · '+v.owner",
     "src/things/crafting-interface/thing.ts | label | (confirmed&&p.route===method?'✓ ':'')+p.method+'\\n'+reason(p.reason,t)",
     "src/things/crafting-interface/thing.ts | label | confirmed||detail.problem?current.verb:current.verb+' · '+hint",
     "src/things/crafting-interface/thing.ts | label | message",

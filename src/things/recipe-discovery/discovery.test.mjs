@@ -76,9 +76,11 @@ test('the discovery menu relabels a real quote without revealing or committing t
     assert.equal(item('attempt').disabled,'')
     const fr=item('terms').label
     assert.match(fr,/bac de sortie · [0-9,]+ s · 0,00 \$/)
+    assert.match(fr,/Bloc-piles 1 \+ Ruban à DEL 1|Ruban à DEL 1 \+ Bloc-piles 1/)
+    assert.match(fr,/^électronique · brasage · /m)
     assert.match(fr,/Qualité 45\/100 · 160 g de déchets/)
-    assert.match(fr,/10 % d’échec · Perte de /)
-    assert.deepEqual(model.items.filter(i=>i.value).map(i=>i.label),selection)
+    assert.match(fr,/10\u00a0% d’échec · Perte\u00a0: (Bloc-piles|Ruban à DEL) 1 /)
+    assert.deepEqual(model.items.filter(i=>i.value).map(i=>i.label.replace('Bloc-piles','battery pack').replace('Ruban à DEL','LED strip')),selection)
     assert.doesNotMatch(en+fr,/bike-tail-light|bike tail light|experiment|crafting-system/i)
     root.lang='en-CA';menu.update()
     assert.equal(item('terms').label,en)

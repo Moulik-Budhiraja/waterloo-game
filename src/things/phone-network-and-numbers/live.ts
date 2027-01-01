@@ -154,7 +154,7 @@ export function mobile(city:Connections,phone:Carrier,clock:GameClock,sample:()=
   const off=phone.subscribe(e=>{
     if(e.type==='billIssued'||e.type==='billChanged')billDirty=true
     if(e.reason==='shutdown'&&active)city.close()
-    if(e.type==='statusChanged'&&e.reason.endsWith('%')&&e.device===phone.status()?.id)city.notify(ref('phone.network.battery',{level:literal(e.reason)}))
+    if(e.type==='statusChanged'&&e.reason.endsWith('%')&&e.device===phone.status()?.id)city.notify(ref('phone.network.battery',{level:parseInt(e.reason)/100}))
   })
   sync()
   return {open,remote,listingRefusal,screen,sleep,sync,options,off}

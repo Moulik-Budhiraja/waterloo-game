@@ -45,7 +45,8 @@ import {junction} from './things/junction-control-and-signal-timing/thing.ts'
 import {label as words} from './things/localized-text-system/city.ts'
 import {primaryText,caption} from './things/localized-text-system/controls.ts'
 import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
-import {copy,english,fixed,phrase} from './things/localized-text-system/screen.ts'
+import {planned} from './things/localized-text-system/messages.ts'
+import {copy,english,fixed,nested,phrase} from './things/localized-text-system/screen.ts'
 import {presentDetail} from './things/level-of-detail/thing.ts'
 import {beforeServicePhysics} from './things/offscreen-city-simulation/thing.ts'
 import {cityServicesQA} from './things/offscreen-city-simulation/qa.ts'
@@ -457,7 +458,7 @@ async function start(){
   let requested=false
   const paintDesk=()=>{
     if(run)return
-    const field=day.owner==='relief'?ref('bus.desk.relief',{amount:day.receipts[duty],plan:literal(day.residents[3].plan)}):
+    const field=day.owner==='relief'?ref('bus.desk.relief',{amount:day.receipts[duty],plan:planned(day.residents[3].plan)}):
       day.owner==='depot'&&!requested?fixed('bus.desk.ask'):
         ref(day.owner==='driver'?'bus.desk.resume':'bus.desk.start',{time:literal(clock(day.seconds))})
     dutyButton.textContent=phrase(field)
@@ -675,7 +676,7 @@ async function start(){
         if(product&&q.order){
           const amount=prices[product]*100
           const price=q.point?.till==='biryani'?ref(q.relief?'interaction.till.lee':'interaction.till.price',{amount}):
-            ref('interaction.action.price',{action:literal(q.label,'en-CA'),amount})
+            ref('interaction.action.price',{action:q.text?nested(q.text):literal(q.label,'en-CA'),amount})
           Object.assign(q,caption(price))
         }
         const o=choice(q,!!aim,h=>use(q,h),!!life.seat,life.gesture==='folding')

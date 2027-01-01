@@ -3,6 +3,7 @@ import {collecting} from './things/reach-and-press/fit.ts'
 import {choice,alias,bindLines,cents,historyLines,label,original,type Line,type Lines,type Choice,verbatim} from './things/localized-text-system/city.ts'
 import {phrase,english,fixed,revision as textRevision} from './things/localized-text-system/screen.ts'
 import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
+import {carBodies} from './things/localized-text-system/messages.ts'
 import {action as promptText,caption} from './things/localized-text-system/controls.ts'
 import {allowed} from './things/player-activity-state/live.ts'
 import {box,load,previewStock,type Stock,shortage,shortageCaption,shortageReasons,cargo,kitchenLines,nextStop,stockOffer,counterOffer,transfer,steward,pickupSpot,customer} from './supply.ts'
@@ -603,7 +604,7 @@ export class Connections {
     const d=this.state.data
     const occupied=this.passage?.passengerCar
     const car=[...this.motors.map.around(this.p.x,this.p.z,250)].filter(c=>c!==occupied&&c.parking&&!c.build&&!trafficKey(c.parking.key)).sort((a,b)=>range(this.p,a)-range(this.p,b))[0]
-    const vehicle=car&&{value:verbatim(names[car.body]),direction:verbatim(this.bearing(car))}
+    const vehicle=car&&{value:carBodies[car.body],direction:verbatim(this.bearing(car))}
     const shop=this.crowd.phys.plan.layouts.find(l=>l.b.ref==='HLTH')
     const cafe=shop&&healthWorld(27.26,45.566)
     this.show(label('connections.page.waterloo-local-listings'),[

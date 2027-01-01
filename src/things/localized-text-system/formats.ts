@@ -57,7 +57,8 @@ export function formats(locale:Locale){
         f=new Intl.DateTimeFormat(locale,{dateStyle:'long',timeZone:p==='civil'?'UTC':'America/Toronto',calendar:'gregory',numberingSystem:'latn'})
         dates.set(p,f)
       }
-      return f.format(t)
+      // French writes only the first of the month as an ordinal: « 1er janvier ».
+      return locale==='fr-CA'?f.format(t).replace(/^1(?=\s)/,'1er'):f.format(t)
     }
     if(typeof value!=='number'||!Number.isFinite(value))throw RangeError('Invalid number')
     const n=value||0

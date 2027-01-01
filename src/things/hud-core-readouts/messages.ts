@@ -1,13 +1,14 @@
-import type {Row} from '../localized-text-system/messages.ts'
+import type {Pattern,Row} from '../localized-text-system/messages.ts'
 
-function reading<const K extends string,const P extends Row['params']>(key:K,params:P,en:string,fr:string){
+function reading<const K extends string,const P extends Row['params']>(key:K,params:P,en:Pattern,fr:Pattern){
   return {id:`hud-core-readouts.${key}` as const,owner:'hud-core-readouts',context:'Player readout · '+key,
     channel:'interface',params,'en-CA':en,'fr-CA':fr,status:'translated'} as const satisfies Row
 }
 
 export const bodyMessages=[
   reading('extension.score',{team:'literal'},'{team}','{team}'),
-  reading('extension.points',{points:'count'},'{points} pts','{points} pts'),
+  reading('extension.points',{points:'count'},
+    {select:'points',branches:{one:'{points} pt',other:'{points} pts'}},{select:'points',branches:{one:'{points} pt',many:'{points} pts',other:'{points} pts'}}),
   reading('extension.warning',{},'Warning','Alerte'),
   reading('hand.title',{},'In hand','En main'),
   reading('hand.fists',{},'Fists','Poings'),
