@@ -9,6 +9,7 @@ import {workbenchMessages} from '../crafting-interface/messages.ts'
 import {craftingMessages} from '../crafting-system/messages.ts'
 import {materialMessages} from '../crafting-materials/messages.ts'
 import {sportsMessages} from '../sports-rules/messages.ts'
+import {resultsMessages} from '../simulated-local-sports-results/messages.ts'
 import {athleticsMessages} from '../warriors-athletics-schedule/messages.ts'
 import {traitMessages} from '../personality-traits/messages.ts'
 import {moodMessages} from '../moods-and-emotions/messages.ts'
@@ -130,6 +131,7 @@ export const messages=[
   ...moodMessages,
   ...datingMessages,
   ...sportsMessages,
+  ...resultsMessages,
   ...athleticsMessages,
   ...gameMessages,
   ...emailMessages,

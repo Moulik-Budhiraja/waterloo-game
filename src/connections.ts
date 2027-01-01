@@ -42,6 +42,8 @@ import {exchangeContact} from './city-state.ts'
 export class Connections {
   classifieds?:{open:()=>void,key:(e:KeyboardEvent)=>boolean,leave:()=>void,
     topic?:(id:number,choices:Choice[],valid:()=>boolean)=>void,tick?:(avatar:Person)=>void,presenting?:()=>boolean}
+  /** Local scores on the phone. */
+  scores?:{options:(choices:Choice[])=>void,leave:()=>void}
   mail?:{options:(choices:Choice[])=>void}
   voice?:{turn:(actor:Person,line:Reference,valid:()=>boolean)=>void,advance:()=>void,close:()=>void}
   mobile?:ReturnType<typeof import('./things/phone-network-and-numbers/live.ts').mobile>
@@ -237,6 +239,7 @@ export class Connections {
   private reviewing=false
   close(voluntary=false){
     this.classifieds?.leave()
+    this.scores?.leave()
     const handset=this.open&&this.panel.classList.contains('handset')
     if(voluntary&&this.open)this.feedback?.('phone','close',handset?'phone-lower':'back')
     this.removeDetails?.();this.removeDetails=undefined

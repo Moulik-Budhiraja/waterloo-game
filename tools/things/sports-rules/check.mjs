@@ -1172,12 +1172,12 @@ try{
     out.ticks=await startClock(page);assert.equal(out.ticks,50)
     out.wait=await page.evaluate(()=>sports.waitFor('2026-11-13'));assert(out.wait.now>='2026-11-13T05:00',out.wait.now)
     const end=await page.evaluate(()=>({games:sports.schedule('autumn'),table:sports.table('autumn'),finals:sports.finals().filter(f=>f.id.startsWith('autumn/')),told:sports.notices().filter(e=>e.type==='table'&&e.match==='autumn').length,
-      varsity:sports.finals().filter(f=>/^(warriors|laurier)-/.test(f.id)).map(f=>f.id),due:sports.audit().matches.filter(m=>m.start>Date.parse('2026-09-17T12:00:00-04:00')&&m.start<Date.parse('2026-11-13T00:00:00-05:00')).map(m=>m.id)}))
+      schools:sports.schools(Date.parse('2026-09-17T12:00:00-04:00'),Date.parse('2026-11-13T00:00:00-05:00'))}))
     const semi=end.games.filter(g=>g.stage==='semi'),last=end.games.filter(g=>g.stage==='final'),champion=end.table.filter(r=>r.champion)
     out.playoffs=[semi.map(g=>g.date),last.map(g=>g.date),champion.map(r=>r.name),end.finals.filter(f=>f.title).length];out.table=end.table.map(r=>[r.rank,r.name,r.played,r.won,r.lost,r.points,r.for,r.against,r.spirit])
     assert.deepEqual([semi.map(g=>g.date),last.map(g=>g.date),champion.length,end.finals.length,end.told,end.finals.filter(f=>f.title).length],[['2026-11-05','2026-11-05'],['2026-11-12'],1,24,24,1])
-    // The schools' own games of those weeks were played as well, each of them once.
-    out.varsity=end.varsity.length;assert.deepEqual([...end.varsity].sort(),[...end.due].sort())
+    // The schools' own games of those weeks were played as well, each of them once. The results service plays them, and it has more of them than the calendar.
+    out.varsity=end.schools.finals.length;assert.equal(out.varsity,287);assert.deepEqual(end.schools.finals,end.schools.due)
     await arrive();const back=await page.evaluate(()=>({table:sports.table('autumn'),finals:sports.finals().filter(f=>f.id.startsWith('autumn/')).length,again:sports.report('autumn',{game:'autumn/final',score:[1,0]})}))
     assert.deepEqual(back,{table:end.table,finals:24,again:'duplicate'});out.reload='same table'
     return out

@@ -78,7 +78,7 @@ export default {
       person:id=>({resolve:traits.temper(id)??character(numberOf(id)).resolve,age:residents.get(id)?.age??20})})
     const traits=ctx.get<Personalities>('personality-traits')
     const line=scoreLine(ctx.get<HudReadouts>('hud-core-readouts'),ctx.get<TextService>('localized-text-system'),engine.service,
-      ()=>({world:'waterloo',x:ctx.player.x,y:ctx.player.y,z:ctx.player.z}),s=>sees(ctx,s))
+      ()=>({world:'waterloo',x:ctx.player.x,y:ctx.player.y,z:ctx.player.z}),s=>sees(ctx,s),engine.sighted)
     const activity=ctx.get<PlayerActivity>('player-activity-state')
     const say:Say=({kind,name='',count=0})=>{
       const who={name:literal(name,'en-CA')}
