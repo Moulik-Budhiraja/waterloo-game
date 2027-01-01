@@ -340,7 +340,7 @@ async function start(){
   function available(){
     const r=rooms.active
     if(!r||!dishDrop.ready||dishDrop.root.parent!==r.group||!p.grounded||!controls.activity?.can('use',{owner:'return',hands:2}).allowed||
-      city.otherDuty()||life.seat||pets.s.phase!=='idle'||life.returns.item!=='renison-empty'||!life.takeawayOpen())return false
+      city.otherDuty()||life.seat||leadBlocksTravel(pets.s)||life.returns.item!=='renison-empty'||!life.takeawayOpen())return false
     const [x,z]=r.toRoom([p.x,p.z])
     const [u,v]=r.world(-17.45,13.43)
     return !city.state.data.item&&life.visible(p,phys,u,r.y,v)&&Math.abs(p.y-r.y)<.15&&x<=-18.03&&Math.hypot(x+18.06,z-13.43)<.55&&Math.sin(chase.yaw-r.yaw)<-.54
@@ -407,7 +407,7 @@ async function start(){
   const learning=city.learning=new Learning(city,rooms)
   city.atTill=()=>servicePoint()?.till==='biryani'
   const recovery=new Recovery(city,()=>waterloo.value.sky==='Snow',async()=>{
-    if(!controls.activity?.can('travel',{owner:'recovery'}).allowed||travelling||city.out||detained()||city.passage?.active||cabins.pulling||cabins.exiting||city.satchels.move||pets.s.phase!=='idle'||life.product||life.seat||life.motion||city.otherDuty()||crowd.encounters.carrying!==undefined)return false
+    if(!controls.activity?.can('travel',{owner:'recovery'}).allowed||travelling||city.out||detained()||city.passage?.active||cabins.pulling||cabins.exiting||city.satchels.move||leadBlocksTravel(pets.s)||life.product||life.seat||life.motion||city.otherDuty()||crowd.encounters.carrying!==undefined)return false
     release()
     travelling=true
     sound.travel(true,{x:-908.63092,z:-118.15566})
