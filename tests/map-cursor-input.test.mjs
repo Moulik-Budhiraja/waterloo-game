@@ -112,12 +112,20 @@ test('pin completion cannot revive a canvas press across map invalidation or dur
   assert.deepEqual([...presses.keys()],[9])
 })
 
-test('the update notice joins the map page while it is open, where Tab finds its button',t=>{
-  const {overlay,hud,nodes}=mapKeyboard(t),{credit,updated}=nodes
+test('Tab on the map page reaches the button of the update notice, which goes back when the map closes',t=>{
+  const {overlay,hud,nodes,key,element}=mapKeyboard(t),{resume,credit,updated}=nodes
+  const button=n=>Object.assign(n,{tabIndex:0,matches:()=>false,closest:()=>null,getClientRects:()=>[{}],focus(){document.activeElement=n}})
+  const reload=button(element())
+  button(resume)
   overlay.append=(...added)=>{for(const n of added)n.parentNode=overlay}
   overlay.after=n=>{n.parentNode='page'}
+  overlay.querySelectorAll=()=>updated.parentNode===overlay?[resume,reload]:[resume]
   hud.mapEvent('open')
-  assert.ok(updated.parentNode===overlay&&credit.parentNode===overlay)
+  assert.ok(document.activeElement===resume)
+  assert.equal(key('Tab'),true)
+  assert.ok(document.activeElement===reload,'Tab did not reach Reload')
+  key('Tab')
+  assert.ok(document.activeElement===resume)
   hud.mapEvent('close')
   assert.ok(updated.parentNode==='page'&&credit.parentNode==='page')
 })

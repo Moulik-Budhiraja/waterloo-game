@@ -105,34 +105,33 @@ test('a ground picture that a release removed is not asked for on every step',as
   await until(()=>{step();return count()>1},'the picture was never asked for again')
 })
 
+// What three failures of one page lead to, two of them at the same moment.
+async function ask(){
+  let updated=0
+  const error=Error('area'),failed=[],report=watchRelease(version,()=>({'0_0':'sha256-old'}),()=>updated++)(e=>failed.push(e))
+  await Promise.all([report(error),report(error)])
+  await report(error)
+  return updated?'updated '+updated+', failed '+failed.length:'failed '+failed.length
+}
+// Requests that the server never answers. They end only when their own time limit does.
+function silence(t,ms){
+  t.mock.method(AbortSignal,'timeout',()=>{
+    const limit=new AbortController()
+    setTimeout(()=>limit.abort(new DOMException('Timed out','TimeoutError')),ms).unref()
+    return limit.signal
+  })
+  const ask=globalThis.fetch
+  return silent=>t.mock.method(globalThis,'fetch',(url,init)=>silent(String(url))?
+    new Promise((_,reject)=>init?.signal?.addEventListener('abort',()=>reject(init.signal.reason))):ask(url,init))
+}
+
 test('only a release is announced, and every other failure goes on to its handler',async t=>{
-  const net=town(t),error=Error('area')
-  const ask=async()=>{
-    let updated=0
-    const failed=[],report=watchRelease(version,()=>({'0_0':'sha256-old'}),()=>updated++)(e=>failed.push(e))
-    await Promise.all([report(error),report(error)])
-    await report(error)
-    return updated?'updated '+updated+', failed '+failed.length:'failed '+failed.length
-  }
+  const net=town(t)
   assert.equal(await ask(),'failed 3','a damaged file')
   net.rule=()=>{throw new TypeError('Failed to fetch')}
   assert.equal(await ask(),'failed 3','a lost connection')
   net.rule=()=>new Response('Bad gateway',{status:502})
   assert.equal(await ask(),'failed 3','a server in trouble')
-  // A server that stops answering holds nothing up for good.
-  let stop=new AbortController()
-  const silent=()=>new Promise((_,reject)=>stop.signal.addEventListener('abort',e=>reject(e.target.reason)))
-  t.mock.method(AbortSignal,'timeout',()=>stop.signal)
-  net.rule=silent
-  const stalled=ask()
-  await wait(20)
-  stop.abort(Error('Timed out'))
-  assert.equal(await stalled,'failed 3','no answer')
-  stop=new AbortController()
-  net.rule=name=>name==='start.json'?undefined:silent()
-  net.version=later
-  assert.equal(await Promise.race([ask(),wait(5000)]),'updated 1, failed 0','one answer of three')
-  net.version=version
   net.rule=undefined
   for(const [what,change] of [['map',{version:later}],['ground plan',{pages:{'0_0':'sha256-new'}}],['game',{build:'main.js?v=def456'}]]){
     const before={...net}
@@ -140,4 +139,17 @@ test('only a release is announced, and every other failure goes on to its handle
     assert.equal(await ask(),'updated 1, failed 0',what)
     Object.assign(net,before)
   }
+})
+
+test('a server that stops answering does not hold a failure back',async t=>{
+  town(t)
+  silence(t,50)(()=>true)
+  assert.equal(await Promise.race([ask(),wait(3000)]),'failed 3')
+})
+
+test('one answer that shows a release is enough, without waiting for the others',async t=>{
+  const net=town(t)
+  net.version=later
+  silence(t,20000)(url=>!url.includes('start.json'))
+  assert.equal(await Promise.race([ask(),wait(3000)]),'updated 1, failed 0')
 })
