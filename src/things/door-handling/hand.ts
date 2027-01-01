@@ -109,7 +109,7 @@ export function occupied(ctx:Context,arm:Side){
 export function choose(ctx:Context,l:Leaf,v:Pick<View,'ray'|'lens'>,plate=false,resident?:Visitor){
   const {avatar,physics}=ctx,body=resident?.body??avatar.body,p=resident??ctx.player
   if(!body||body.released||body.controlled||!resident&&!ctx.player.grounded||!l.enabled||Math.abs(p.y-l.at.y)>.30)return
-  const delta=new V(p.x-l.pivot[0],0,p.z-l.pivot[1]),d=delta.dot(l.normal())
+  const n=l.normal(),delta=new V(p.x-l.pivot[0],0,p.z-l.pivot[1]),d=delta.dot(n)
   const side=plate?1:Math.abs(d)<1e-7?l.face:Math.sign(d)
   if(!side)return
   if(!plate)l.face=side
@@ -152,8 +152,12 @@ export function choose(ctx:Context,l:Leaf,v:Pick<View,'ray'|'lens'>,plate=false,
     // A student who can bend for it may be seen mid-stride, with the shoulder
     // up to 94 mm lower than it will be when they stand and reach.
     const drop=l.bends.length>1?Math.max(0,p.y+1.46-shoulder.y):0
-    const reaches=(x:number,z:number,slack=0)=>l.bends.some(lean=>{
+    const waist=body.bones.Spine.getWorldPosition(new V()).y,neck=body.bones.Head.getWorldPosition(new V()).y
+    const reaches=(x:number,z:number,slack=0,clear=true)=>l.bends.some(lean=>{
       c.lean=lean
+      // A bend carries the face, 0.17 m ahead of the feet, towards the glass.
+      const gap=((x-l.pivot[0])*n.x+(z-l.pivot[1])*n.z)*side
+      if(lean&&clear&&gap<.20+(neck-waist)*Math.sin(lean))return false
       const view=goal.clone().sub(new V(x,p.y,z)),here=new V(p.x,p.y,p.z)
       if(!fits(body,c,view.clone().add(here),slack+drop))return false
       if(!l.ordinary||resident)return true
@@ -161,15 +165,18 @@ export function choose(ctx:Context,l:Leaf,v:Pick<View,'ray'|'lens'>,plate=false,
       for(let i=0;i<4;i++)a+=facing(l,c,x,z,a)
       return fits(body,c,view.applyAxisAngle(new V(0,1,0),p.heading-a).add(here),slack+drop)
     })
-    if(!reaches(p.x,p.z,l.ordinary?.01:0)){
+    // Still walking at the door, they cannot step back to keep it clear.
+    const {input}=ctx.controls,walking=!resident&&!!(input.forward||input.right)
+    if(!reaches(p.x,p.z,l.ordinary?.01:0,!walking)){
       const stand=aim.clone().addScaledVector(plate?l.normal(0):l.normal(),side*(plate?.35:.42))
       const yaw=plate?l.at.yaw:l.yaw()
       stand.addScaledVector(new V(Math.cos(yaw),0,-Math.sin(yaw)),(arm==='R'?-1:1)*side*.19)
       stand.y=p.y
       const step=stand.clone().sub(new V(p.x,p.y,p.z))
-      if(step.length()>(plate?.25:.30)||!reaches(stand.x,stand.z)||
+      // Too low a handle to reach with a clear face, they come as near to it as they can.
+      if(step.length()>(plate?.25:.30)||!reaches(stand.x,stand.z)&&!reaches(stand.x,stand.z,0,false)||
         physics.blocked(stand.x,p.y+.14,stand.z,.299,1.56)||Math.abs(physics.height(stand.x,stand.z)-p.y)>.30){
-        if(!l.ordinary||!reaches(p.x,p.z))continue
+        if(!l.ordinary||!reaches(p.x,p.z,0,false))continue
       }else c.stance=stand.toArray()
     }
     const pad=new V().setFromMatrixPosition(frame(l,c))
@@ -196,7 +203,10 @@ export function reachLayer(ctx:Context,l:Leaf,c:Choice,token:string,depth=()=>0,
     if(assisted&&p.elapsed-start<(c.part==='plate'?.25:.30)-1e-9){
       // During the assisted step the approach travels with the shoulder.
       // At the marker always test the actual hardware, even if blocked.
-      matrix.elements[12]+=p.x-c.stance[0];matrix.elements[14]+=p.z-c.stance[2]
+      const step=new V(p.x-c.stance[0],0,p.z-c.stance[2]),n=l.normal(plate?0:undefined)
+      // Stepping back from a door, the hand does not start behind its face.
+      step.addScaledVector(n,Math.max(0,-step.dot(n)*c.side)*c.side)
+      matrix.elements[12]+=step.x;matrix.elements[14]+=step.z
     }
     // The arm blends from its rest pose by joint angle, so the hand swings
     // low and forward. Come in from in front of the face, or it passes
@@ -221,8 +231,9 @@ export function reachLayer(ctx:Context,l:Leaf,c:Choice,token:string,depth=()=>0,
       last=b.clone()
       return path(ctx,l,c,origin,b,r,carried)
     }}
-  const mask=bend?{...masks[c.arm],Spine:1}:masks[c.arm]
-  const lean=bend?{Spine:bent(bend)}:undefined
+  const mask={...masks[c.arm],...bend?{Spine:1}:{},...c.lean?{Head:1}:{}}
+  // Bending to a low shop handle, the student still looks ahead.
+  const lean=bend?{Spine:bent(bend),...c.lean?{Head:bent(-bend)}:{}}:undefined
   const action=playLayer(body,{token,start:resident?resident.time-age:start,rate:1,kind:'held',mask,loop:true,
     clip:{duration:1,sample:lean?()=>lean:undefined},envelope:weight})
   if(!action.accepted)return

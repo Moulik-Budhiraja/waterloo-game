@@ -58,12 +58,12 @@ function adapter({bank,bodies}:Live,p:Pose,s:Socket){
 function faced(leaf:Leaf,v:View,aim:Vector3){
   const n=leaf.normal(),seen=new Vector3().copy(v.lens),ray=new Vector3().copy(v.ray)
   const t=aim.clone().sub(seen).dot(n)/ray.dot(n)
-  if(!(t>0&&t<Infinity))return aim
+  if(!(t>0&&t<Infinity))return
   seen.addScaledVector(ray,t)
   const along=new Vector3(Math.cos(leaf.yaw()),0,-Math.sin(leaf.yaw())).multiplyScalar(leaf.sign)
-  const from=(p:Vector3)=>(p.x-leaf.pivot[0])*along.x+(p.z-leaf.pivot[1])*along.z
-  return aim.clone().addScaledVector(along,clamp(from(seen),.1,leaf.width-.1)-from(aim))
-    .setY(clamp(seen.y,aim.y,leaf.at.y+1.7))
+  const from=(p:Vector3)=>(p.x-leaf.pivot[0])*along.x+(p.z-leaf.pivot[1])*along.z,at=from(seen)
+  return {past:at>leaf.width,aim:aim.clone().addScaledVector(along,clamp(at,.1,leaf.width-.1)-from(aim))
+    .setY(clamp(seen.y,aim.y,leaf.at.y+1.7))}
 }
 // The shared reach solver sweeps a full palm to a projecting bar. For a
 // recessed control keep that sweep until the last finger length, then test
@@ -154,7 +154,12 @@ export function contacts(ctx:Context,live:()=>Live[],note:Note){
             context:{owner:id,target:p.m.key,hands:1,movement:'free'},directOnly:lock||reader||socket.part==='key',
             space:{aim,base:{x:aim.x,y:bank.frame.y,z:aim.z},reach:1.2,allowance:.30,radius:lock?.02:plate?.076:reader?.045:fixed?.04:.055},
             metadata:{key:p.m.key,socket:socket.id,choice}}
-          if(bank.assembly.cut.legacy&&!v.touch&&!project(v,offer))offer.space={...offer.space!,aim:faced(leaf,v,aim),contact:aim}
+          const seen=bank.assembly.cut.legacy&&!v.touch&&!project(v,offer)&&faced(leaf,v,aim)
+          if(seen){
+            offer.space={...offer.space!,aim:seen.aim,contact:aim}
+            // Looking past the meeting edge of a pair, the other leaf comes first.
+            if(seen.past)offer.priority--
+          }
           offers.push(offer)
         }
       }
