@@ -1,6 +1,6 @@
 import {signals} from './signals.ts'
 import {serves} from './consumers.ts'
-import {advance,attendance,close,deadlines,empty,receive,units,validateLedger,type Controls,type Effect,type Ledger,type Report} from './operations.ts'
+import {advance,attendance,close,deadlines,empty,receive,settle,units,validateLedger,type Controls,type Effect,type Ledger,type Report} from './operations.ts'
 import {deliver} from './attendance.ts'
 import {route,streets,type Trip} from './network.ts'
 export type {Report,Controls,Trip}
@@ -106,6 +106,7 @@ export function createCalendar(clock:GameClock,saved?:Saved,checkpoint=()=>{},se
   let state:Saved=saved?structuredClone(saved):{catalogue:1,seed,cursor:clock.now().instant,batches:[],history:[],delivered:0}
   const fresh=!state.ledger
   state.ledger??=empty()
+  state.ledger.jobs.forEach(settle)
   const graph=controls.graph??streets
   function job(id:string,l=state.ledger!){
     for(let i=l.jobs.length-1;i>=0;i--)if(l.jobs[i].row.id===id)return l.jobs[i]

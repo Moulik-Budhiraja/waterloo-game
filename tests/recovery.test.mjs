@@ -10,13 +10,14 @@ import {phys} from './world.mjs'
 import {createActivity} from '../src/things/player-activity-state/index.ts'
 import {registerOwners} from '../src/things/player-activity-state/live.ts'
 import {resolve} from '../src/things/localized-text-system/index.ts'
+import {iso,key} from '../src/things/game-clock/calendar.ts'
 const thu=Date.UTC(2026,11,17)/86400000
-function fixture(){
+function fixture(today=thu){
  let text=null,m=840,buttons,lines,focused,nodes,draws=0
  const panel={dataset:{},querySelector:()=>focused,querySelectorAll:()=>nodes}
  const store={getItem:()=>text,setItem:(_,s)=>text=s}
- const c={p:new Walker(),state:new CityState(store),life:{visible:()=>true},crowd:{selected:[],phys:{current:{b:{id:43250611}}}},drive:{},devices:{},workDay:()=>thu,
-  clock:()=>m,setMinute:n=>m=n,otherDuty:()=>false,notify:()=>{},panel,close(){this.open=false},show(a,b,list,page){
+ const c={p:new Walker(),state:new CityState(store),life:{visible:()=>true},crowd:{selected:[],phys:{current:{b:{id:43250611}}}},drive:{},devices:{},workDay:()=>today,
+  clock:()=>m,setMinute:n=>m=n,setDay:n=>today=n,otherDuty:()=>false,notify:()=>{},panel,close(){this.open=false},show(a,b,list,page){
    draws++;lines=b;buttons=new Map(list);this.open=true;panel.dataset.page=page;focused=undefined
    nodes=list.map(c=>({dataset:{control:c[0]},key:c.field.key,focus(){focused=this}}))
   }}
@@ -141,6 +142,45 @@ test('appointment calendar respects phone pause, weekends, closures and shortene
  assert.equal(closing(thu+26),1170)
  assert.equal(closing(thu+60),0)
  assert.equal(closing(thu+61),990)
+})
+// Every day from the 2026 winter break to the 2028 one on which UW says its offices are closed.
+// https://uwaterloo.ca/important-dates, read 31 December 2026
+const published=['2027-02-15','2027-03-26','2027-05-24','2027-07-01','2027-07-02','2027-08-02','2027-09-06','2027-10-11',
+ '2027-12-24','2027-12-27','2027-12-28','2027-12-29','2027-12-30','2027-12-31','2028-01-03']
+test('the clinic takes no bookings on a weekday when UW is closed, and every other weekday it does',()=>{
+ const shut=[]
+ for(let day=key('2027-01-04');day<=key('2028-01-07');day++){
+  const weekday=new Date(day*86400000).getUTCDay()
+  if(!weekday||weekday===6){assert.equal(closing(day),0);continue}
+  assert.equal(nextSlot(day,600)===undefined,closing(day)===0,iso(day))
+  if(!closing(day))shut.push(iso(day))
+ }
+ assert.deepEqual(shut,published)
+ // Later years have no published winter closure, but keep the statutory holidays.
+ for(const date of ['2028-04-14','2028-07-01','2029-12-25','2031-01-01'])assert.equal(closing(key(date)),0,date)
+})
+for(const ticket of [undefined,18])test(`a saved holiday booking ${ticket?'with a ticket':'without a ticket'} lapses and can be made again the next day`,()=>{
+ for(const date of ['2027-03-26','2027-05-24','2027-07-01','2027-09-06','2027-10-11']){
+  const day=key(date),{c,h,act,store,view}=fixture(day),notices=[]
+  c.notify=field=>notices.push(field.key)
+  c.setMinute(610)
+  c.state.data.health={cause:'Fall',rest:0,walk:0,latest:day*1440+610,slot:day*1440+620,...ticket&&{ticket}}
+  h.restore();h.restore()
+  const saved=new CityState(store).data.health
+  assert.equal(saved.cause,'Fall')
+  assert.deepEqual([saved.slot,saved.ticket],[undefined,undefined],date)
+  assert.deepEqual(notices,['recovery.notice.appointment-missed-rebook-from-recovery'])
+  h.page()
+  assert.ok(view().lines.some(l=>l.key==='recovery.line.health-services-booking-closed'))
+  assert.equal([...view().buttons.keys()].some(k=>String(k).startsWith('Book ')),false)
+  // Good Friday and Canada Day are followed by other days off.
+  let next=day+1
+  while(!closing(next))next++
+  c.setDay(next);act('Book 10:20')
+  assert.equal(h.current.slot,next*1440+620)
+  h.restore()
+  assert.equal(h.current.slot,next*1440+620)
+ }
 })
 test('interrupted contact, restored ticket, no second print and missed call',()=>{
  const {c,h,act,store}=fixture()

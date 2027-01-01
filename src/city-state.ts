@@ -82,9 +82,17 @@ export class CityState {
   fleetTransfer?:(next:import('./fleet.ts').State,apply:()=>boolean)=>boolean
   cycleTransfer?:(apply:()=>boolean)=>boolean
   canSave=()=>true
+  // Why the last save was refused, until one goes through.
+  unsaved?:'conflict'|'failed'
   save():boolean{
-    if(this.property)return this.property.save(()=>this.persist())
-    return this.persist()
+    const ok=this.property?this.property.save(()=>this.persist()):this.persist()
+    this.unsaved=ok?undefined:this.changedElsewhere()?'conflict':'failed'
+    return ok
+  }
+  private changedElsewhere(){
+    try{
+      return !!this.money?.conflict?.()||!!this.lastCity&&(this.store?.getItem(key)??null)!==this.lastCity.text
+    }catch{return false}
   }
   // Care can still be byte-for-byte current after a different tab paid.
   // Include the wallet mirror in case its city write was lost too.
