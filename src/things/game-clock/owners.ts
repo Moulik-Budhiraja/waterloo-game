@@ -3,7 +3,7 @@ import type {GameClock,Participant} from './index.ts'
 import type {Connections} from '../../connections.ts'
 import type {CityState,Save} from '../../city-state.ts'
 import {advance as learn} from '../../learning.ts'
-import {syncShift} from '../../shifts.ts'
+import {recoverRoster,syncShift} from '../../shifts.ts'
 import {clock as household,type Save as Home} from '../../household.ts'
 import {advance as picnic} from '../../picnic.ts'
 import {load,nextStop} from '../../supply.ts'
@@ -91,9 +91,11 @@ export function owners(clock:GameClock,c:Connections,h:Home,storm:(instant:numbe
       return list
     },
     advance(from,to,draft,v){
-      if(Math.floor(from/60000)!==Math.floor(to/60000))settle(draft,v.now,to-from>=60000)
+      if(Math.floor(from/60000)!==Math.floor(to/60000))settle(draft,v.now,!v.live)
     },
     reduce(){},validate:({data})=>Number.isFinite(data.cash),commit:apply,restore:apply
   }
+  const now=clock.now()
+  recoverRoster(c.state.data.employment,now.dayKey,now.minuteOfDay)
   return clock.participate('city',adapter)
 }

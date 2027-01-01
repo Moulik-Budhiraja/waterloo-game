@@ -18,12 +18,12 @@ const town=JSON.parse(readFileSync('public/assets/population.json','utf8'))
 const game={phoneQA:{fixture,isolated:network,provider:routing},homes:{town},residents:{isolated:createResidents},
   relationshipProbe:{reset:relationships},messagingQA:{reset:messaging}}
 const day=86400000,me='player'
-// Ask about tomorrow's roster after closing, then accept that shift by text at 11:00. The clock, roster, wallet and messages are the shipped ones.
-function accepted(run){
+// Ask about tomorrow's roster, after closing unless told otherwise, then accept that shift by text at 11:00. The clock, roster, wallet and messages are the shipped ones.
+function accepted(run,asked='22:00'){
   trials(7,game,(_,setup)=>{
-    const x=setup({grants:false,start:Date.parse('2026-09-17T22:00:00-04:00')}),a=world(),c=a.city,now=x.clock.now(),lead=x.r.role('staff','lead','Shift lead','shop',9000000001)
+    const x=setup({grants:false,start:Date.parse('2026-09-17T'+asked+':00-04:00')}),a=world(),c=a.city,now=x.clock.now(),lead=x.r.role('staff','lead','Shift lead','shop',9000000001)
     x.r.alias(9000000001,lead);x.phone.sync()
-    c.data.employment={...roster(now.dayKey,1320),phase:'finished',modules:3,available:true}
+    c.data.employment={...roster(now.dayKey,now.minuteOfDay),phase:'finished',modules:3,available:true}
     const at={here:false,busy:false,people:town.people,customer:9000000018}
     const press=key=>{
       const p=shiftPage(c,{...at,day:job().day,minute:job().minute}),f=[...p.fields].find(([,v])=>v.key==='shifts.button.'+key)
@@ -131,3 +131,9 @@ test('skipping only to 15:00 still reports the miss once, and an early call-out 
     assert.deepEqual(state(),['cancelled',false,0])
   })
 })
+
+test('asking for tomorrow’s roster in the afternoon still brings the text and its shift',()=>accepted(({a,state,until,shiftDay})=>{
+  until(shiftDay,840)
+  assert.deepEqual(state(),['booked',true,0])
+  assert.deepEqual(cents(a),[4500,4500])
+},'15:00'))
