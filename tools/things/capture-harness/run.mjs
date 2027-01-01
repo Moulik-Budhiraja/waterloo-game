@@ -109,7 +109,8 @@ export async function run(caseData,out,{control=false,rejectGround=false,hold=fa
   }
  }
  try{
-  progress()
+  // The first gate starts the watchdog. Building and queueing for a browser
+  // slot take as long as the machine's other checks make them take.
   const manifest=await withViewBuild(tmp,async root=>{
    try{
     if(fatal)throw fatal

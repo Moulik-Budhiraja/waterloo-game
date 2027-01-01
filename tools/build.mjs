@@ -22,19 +22,21 @@ async function checkCampus(scratch){
 // A view owns its entire build. Clones retain source mtimes, so never reuse
 // sidecars from an earlier capture. Captures run over loopback, where gzip and
 // Brotli cost far more to make than they save. Set compressed when the check
-// reads encoded sizes or compares transfers with a release.
-export async function withViewBuild(parent,capture,{compressed=false,clone=process.platform==='darwin'?clonePublic:null}={}){
+// reads encoded sizes or compares transfers with a release. Build before
+// taking a browser slot, so checks queue only for the browser itself.
+export async function withViewBuild(parent,capture,{compressed=false,slot=true,clone=process.platform==='darwin'?clonePublic:null}={}){
   if(stagedViews.getStore())return capture(stagedViews.getStore())
   const assets=realpathSync('public')
   const destination=realpathSync(parent)
   if(destination===assets||destination.startsWith(assets+sep))throw Error('View output must be outside public')
+  const hold=slot?(await import('./browser-slots.mjs')).withBrowserSlot:run=>run()
   const temp=mkdtempSync(join(parent,'.view-'))
   const out=join(temp,'dist')
   try{
     const verifyCopy=await checkCampus(temp)
     copyPublic(out,clone)
     await build(out,{view:true,compressed,verifyCopy})
-    return await capture(out)
+    return await hold(()=>capture(out))
   }finally{
     rmSync(temp,{recursive:true,force:true})
   }

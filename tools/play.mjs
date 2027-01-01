@@ -19,4 +19,5 @@ await withViewBuild(tmpdir(),async root=>{
   })
   const [code]=await once(server,'exit')
   if(!stopping)process.exitCode=code??1
-})
+  // Someone can play for hours. Leave the browser slots to checks.
+},{slot:false})

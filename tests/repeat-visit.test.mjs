@@ -12,6 +12,10 @@ import {copyFileSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,renameSync,r
 import {build} from 'esbuild'
 import {withViewBuild} from '../tools/build.mjs'
 
+// Keep this file's fake captures out of the machine's shared browser slots.
+process.env.BROWSER_SLOT_DIR=mkdtempSync(join(tmpdir(),'visit-slots-'))
+test.after(()=>rmSync(process.env.BROWSER_SLOT_DIR,{recursive:true,force:true}))
+
 const sha=value=>createHash('sha256').update(value).digest('hex')
 const forever='public, max-age=31536000, immutable'
 const temporary=t=>{

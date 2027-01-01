@@ -19,7 +19,7 @@ You build one milestone of one wishlist item, exactly as its spec describes. Nob
 
 Run every acceptance check for your milestone yourself and look at every image or recording. Use the capture harness once it exists. Until then, use `node tools/world/views.mjs` for fixed views and a short Playwright script for inputs. Fix anything that fails and run the checks again. Then look at the result from the normal player camera as a player would, and fix anything a player would notice: clipping, floating objects, stretched or repeating textures, popping, wrong scale, broken walking surfaces, text that looks like a sticker or controls that feel wrong.
 
-Run the focused tests for what you changed and `npm run check`. Leave the full suite to the release service.
+Run the focused tests for what you changed and `npm run check`. Leave the full suite to the release service. Checks queue for a browser by themselves, so never wrap them, a build or a type check in `lockf` or another lock.
 
 ## Submit
 
