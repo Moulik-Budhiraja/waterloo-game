@@ -149,19 +149,53 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
       delete book.units[model];return false
     },seller,legacy?undefined:{seller,buyer:who,currency:'CAD',cents:price*100})
   }
+  // One card carries up to 32 shared cars. Cars taken without paying go on their
+  // own card, because theft claims belong to the whole card. Adding a car reissues
+  // the card and retires the earlier one in the same change. Each reissue is saved
+  // whole, so the limit keeps the save from growing with the square of the cars.
+  const cards=(paid:boolean)=>s.contents(pack).filter(v=>v.def.kind==='card'&&
+    JSON.parse(v.id)[0]===source&&(v.owner===player)===paid&&(v.def.credentials?.length??0)<32)
+  function reissue(id:string,paid:boolean,place:Place,owner:string,added:string[]=[]){
+    const prior=cards(paid),claims=[...new Set(prior.flatMap(v=>v.thefts??[]))]
+    const credentials=[...prior.flatMap(v=>v.def.credentials??[]),...added.map(lock=>({lock,version:1,uses:['drive']}))]
+    const changes:Change[]=[{kind:'issue',id,def:{...profiles.card,credentials},owner,place,...(claims.length?{claims}:{})},
+      ...prior.map((v):Change=>({kind:'retire',id:v.id,cause:'reissued',successors:[id]}))]
+    return {changes,assign(apply:()=>boolean){
+      const units=book.units
+      book.units={...units,...Object.fromEntries(credentials.map(c=>[key(c.lock),id]))}
+      if(apply())return true
+      book.units=units;return false
+    }}
+  }
+  function carCard(lock:string,buy:boolean,legacy=false){
+    const id=next(lock),seller='car-share',held=legacy&&buy
+    const card=reissue(id,buy,held?packed:off(lock),held?player:seller,[lock])
+    if(!buy)card.changes.push({kind:'take',id,location:lock,case:id,place:packed})
+    else if(!legacy)card.changes.push({kind:'sell',id,place:packed})
+    const sale:Request['sale']=buy&&!legacy?{seller,buyer:player,currency:'CAD',cents:1200}:undefined
+    return {...card,actor:buy?seller:player,sale}
+  }
+  // The pack can still be full of other things when the first card is issued.
+  function roomForCar(lock:string,buy:boolean){
+    const {changes,actor,sale}=carCard(lock,buy)
+    return !!preview(changes,actor,sale)
+  }
+  function roomForOrder(type:Item['type']){
+    const id=next('order')
+    return !storage()||!!preview([{kind:'issue',id,def:product({type,left:1,stolen:false}),owner:player,place:packed}])
+  }
   function drive(lock:string,buy:boolean,apply:()=>boolean,legacy=false){
     if(trafficKey(lock))return apply()
     if(!legacy&&!storage())return false
-    const id=next(lock),seller='car-share'
-    const def:Definition={...profiles.card,credentials:[{lock,version:1,uses:['drive']}]}
-    const changes:Change[]=[{kind:'issue',id,def,owner:legacy&&buy?player:seller,place:legacy&&buy?packed:off(lock)}]
-    if(!buy)changes.push({kind:'take',id,location:lock,case:id,place:packed})
-    else if(!legacy)changes.push({kind:'sell',id,place:packed})
-    return transact(changes,()=>{
-      book.units[key(lock)]=id
-      if(apply())return true
-      delete book.units[key(lock)];return false
-    },buy?seller:player,buy&&!legacy?{seller,buyer:player,currency:'CAD',cents:1200}:undefined)
+    const card=carCard(lock,buy,legacy)
+    return transact(card.changes,()=>card.assign(apply),card.actor,card.sale)
+  }
+  // Older saves hold a card for each car. Merge them so the pack has room again.
+  function mergeCards(){
+    for(const paid of [true,false])if(cards(paid).length>1){
+      const card=reissue(next('car-share'),paid,packed,paid?player:'car-share')
+      transact(card.changes,()=>card.assign(store))
+    }
   }
   function sync(){
     const changes:Change[]=[],food=book.food,a=d.devices,phone=book.phone??original
@@ -210,7 +244,7 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
     if(id)transact([{kind:'retire',id,cause:'spent'}],()=>{delete book.projectile;return store()})
   }
   const binding={
-    order,canTake,equip,canUnpack:()=>canEquip(true),canStowFood:()=>canEquip(false),give,device,drive,impact,handling,storage,
+    order,canTake,equip,canUnpack:()=>canEquip(true),canStowFood:()=>canEquip(false),give,device,drive,roomForCar,roomForOrder,impact,handling,storage,
     dropOrder(id:string,place:Extract<Place,{xyz:number[]}>){
       const item=d.item
       if(id!==book.food||!item||!s.get(id)?.grip)return false
@@ -267,7 +301,9 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
     const offer=d.devices?.offers[model]
     if(offer&&offer.buyer!==undefined&&!book.units[model])device(model,offer.version,offer.seller.id,offer.buyer,offer.amount,store,true)
   }
-  if(!existing)for(const lock of [...d.keys,...d.taken])if(!['cab key','plaza-motorcycle',d.fleet?.vin].includes(lock)&&!book.units[key(lock)]&&!trafficKey(lock))drive(lock,d.keys.includes(lock),store,true)
+  // A full pack could also leave a paid car without its card.
+  for(const lock of [...d.keys,...d.taken])if(!['cab key','plaza-motorcycle',d.fleet?.vin].includes(lock)&&!book.units[key(lock)]&&!trafficKey(lock))drive(lock,d.keys.includes(lock),store,true)
+  mergeCards()
   impact();sync()
   return binding
 }

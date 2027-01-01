@@ -10,8 +10,8 @@ import {east,eastYaw} from '../../../../src/plaza.ts'
 const folder=resolve(process.argv[2])
 const trees=[[302.01,-240.02],[305.85,-240.34],[307.9,-236.24]]
 const routes=[
-  ['lane',293,-246,9,12,470],
-  ['arcade',...east(-35,1.5),15*Math.cos(eastYaw),-15*Math.sin(eastYaw),470]
+  ['lane',293,-246,9,12,652],
+  ['arcade',...east(-35,1.5),15*Math.cos(eastYaw),-15*Math.sin(eastYaw),652]
 ]
 
 // Compare the same foot samples in the same projection. A dark texel
