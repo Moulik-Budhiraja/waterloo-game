@@ -2,7 +2,7 @@ import {readonlyGuard,reusableRow} from '../feature-modules/storage.ts'
 import {freeze,exact} from '../localized-text-system/catalogue.ts'
 import {rulesets,valid,dated,type Ruleset} from './rulesets.ts'
 import {initial,advance,next,reduce,order,over,pass,pastHalf,gather,suspend,resume,reopened,without,shorten,names,phases,kinds,grades,
-  other,replay,forfeit,sideSize,overtimeLine,
+  other,replay,forfeit,sideSize,overtimeLine,settle as finished,
   type State,type Grade,type Side,type Pair,type Line,type PlayEvent,type Phase} from './families.ts'
 import {fresh,validBook,type Book} from './queue.ts'
 import {validExtra} from './play.ts'
@@ -118,6 +118,19 @@ export type Outcome=Readonly<{id:string,league?:string,sport:string,rules:string
   score:readonly [number,number],winner:State['winner'],overtime?:true,estimated?:true,title?:true}>
 export type CompetitionProfile={
   seed?:number,ratings?:Pair<number>,timeline?:(base:State,steps:readonly Step[])=>number[]
+  /** Dice of its own, for a replay in which only the events it is fed may score. */
+  rng?:()=>number
+}
+/** What a competition may do with its own matches, each at the world instant at which it happens. */
+export interface Desk {
+  suspend(id:string,at:number):Status
+  resume(id:string,at:number):Status
+  /** Stop a match for good. Its attempt has no result. */
+  abandon(id:string,at:number):Status
+  /** The league has awarded the game against this side. */
+  forfeit(id:string,side:Side,at:number):Status
+  /** A table that changed without another final. */
+  table(league:string,revision:number,at:number):void
 }
 export interface Competition {
   owns(id:string):boolean
@@ -126,13 +139,24 @@ export interface Competition {
   definition(id:string):MatchDef
   profile(id:string):CompetitionProfile
   inputs(id:string,rates:Pair<number[]>,base:State,world:number):void
-  reached(id:string,at:number,state:State,event?:Step['event']):void
-  receipt(final:Final):void
+  /** `scripted` when the seeds give this state again. */
+  reached(id:string,at:number,state:State,event?:Step['event'],scripted?:boolean):void
+  /** Gives the table that a final changes, whose notice follows that of the final. */
+  receipt(final:Final):Readonly<{league:string,revision:number}>|void
   recorded(id:string):Final|undefined
   archive():readonly Final[]
   intervene?(id:string,event:PlayEvent):boolean
   results(from:number,until:number):readonly Outcome[]
+  /** Rank 0 where too few of a league's games are known to put anybody in a place. */
   table(id:string):readonly Row[]
+  attach?(desk:Desk):void
+  /** When it next acts by itself, and do that. It comes before any play of the same instant. */
+  next?():number
+  act?(at:number):void
+  /** Whether the ground is free. Otherwise the game is due again later. */
+  clear?(id:string,at:number):boolean
+  /** The score strip shows this match to somebody who can see it, or no match any more. */
+  sighted?(id:string|null):void
 }
 export interface SportsRules {
   bindCompetition(owner:string,provider:Competition):()=>void
@@ -341,6 +365,9 @@ export function createRules(options:{now:()=>number,saved?:unknown,
   let due:Due[]=[],mine:Own[]=[]
   const drivers=createDrivers()
   let provider:Competition|undefined
+  /** The instant a competition is at while the world catches up. */
+  let moment:number|undefined
+  const present=()=>moment??options.now()
   const attached=(id:string)=>provider?.owns(id)?provider:undefined
   /** What residents remember. Whoever keeps their memories answers for them. */
   let recall:{played(person:string,id:string):boolean,talk(person:string):readonly Topic[]}|undefined
@@ -397,20 +424,20 @@ export function createRules(options:{now:()=>number,saved?:unknown,
     m.people=next
   }
   /** Make `state` the present one, and say what changed. */
-  function commit(m:Live,state:State,steps=1,at=options.now(),event?:Step['event']){
+  function commit(m:Live,state:State,steps=1,at=present(),event?:Step['event']){
     const was=m.state
-    let league:League|undefined
+    let league:League|undefined,changed:ReturnType<Competition['receipt']>=undefined
     m.state=state;m.revision+=steps
     noteLine(m,state)
     const source=attached(m.def.id)
-    if(source&&state.phase!=='gathering'&&state.phase!=='planned')source.reached(m.def.id,at,state,event)
+    if(source&&state.phase!=='gathering'&&state.phase!=='planned')source.reached(m.def.id,at,state,event,!!m.list)
     if(over(state.phase)){
       m.mark=null;m.batch=[]
       finals.push(freeze(reusableRow({id:m.def.id,rules:m.rules.id,start:m.def.start,at,phase:state.phase,
         score:[state.score.a,state.score.b] as const,names:[m.def.sides.a.name,m.def.sides.b.name] as const,winner:state.winner,
         ...(campus(m.rules)&&state.phase!=='abandoned'?{spirit:[spirit(m).a,spirit(m).b] as const}:{}),
         ...(state.overtime||state.shootout?{overtime:true as const}:{})})))
-      if(source)source.receipt(finals.at(-1)!)
+      if(source)changed=source.receipt(finals.at(-1)!)
       else league=receive(m)
       remember(m)
       m.captains=m.rules.organised?{a:captain(m,'a'),b:captain(m,'b')}:null
@@ -429,6 +456,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,
     if((state.phase==='suspended')!==(was.phase==='suspended')&&!over(state.phase))tell(m,'suspended')
     if(over(state.phase))tell(m,'final')
     if(league)say({type:'table',match:league.id,instant:at,revision:league.results.length})
+    if(changed)say({type:'table',match:changed.league,instant:at,revision:changed.revision})
     // A campus game that was stopped for good in its first half is played again a week later.
     if(state.phase==='abandoned'&&was.phase==='suspended'&&campus(m.rules)&&!stopped)
       service.open('sports-rules',{...m.def,id:(m.def.id+'/replay').slice(-120),start:options.week?.(m.def.start)??m.def.start+7*86400000})
@@ -595,7 +623,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,
       const {players}=sides[k]
       for(let i=0;i<players.length;i++)known.set(players[i],rates[k][i])
     }
-    playOn(m.rules,m.state,newShifts(),{rng:random(profile?.seed??seed('sports-rules/'+m.def.id+(from?'/'+from:''))),until:Infinity,home:place(m),steps,
+    playOn(m.rules,m.state,newShifts(),{rng:profile?.rng??random(profile?.seed??seed('sports-rules/'+m.def.id+(from?'/'+from:''))),until:Infinity,home:place(m),steps,
       forecast:true,rate:p=>known.get(p)??50,fit:p=>!m.state.out.includes(p)})
     source?.inputs(m.def.id,rates,m.state,world)
     m.list={from,world,rates,base:m.state,steps,times:profile?.timeline?.(m.state,steps),i:0}
@@ -611,7 +639,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,
   }
   /** Start a match that goes on by itself, or take it up again once the player has no part in it. */
   function begin(m:Live){
-    const {phase}=m.state,now=options.now(),{start}=m.def
+    const {phase}=m.state,now=present(),{start}=m.def
     if(m.list||phase==='suspended')return
     if(phase!=='planned'&&phase!=='gathering'){if(!inside(m))foresee(m,now);return}
     if(now<start)return
@@ -642,10 +670,15 @@ export function createRules(options:{now:()=>number,saved?:unknown,
   /** Merge starts and reached events by world instant. A long skip holds only the
    * scripts that overlap. Observing a covered game never drives its clock. */
   function advanceCompetition(source:Competition,now:number){
-    const due=source.due(now)
+    let due=source.due(now)
     // Only a few matches overlap. Scan the array in place instead of creating a Set iterator for every play.
     const active=[...live.values()].filter(m=>source.owns(m.def.id)&&m.def.background&&!over(m.state.phase))
     let index=0
+    /** Starts that follow from what has just happened, such as a playoff round or a freed ground. */
+    const more=()=>{
+      const fresh=source.due(now)
+      if(fresh.length){due=[...due.slice(index),...fresh].sort((a,b)=>a.start-b.start||(a.id<b.id?-1:1));index=0}
+    }
     while(true){
       const d=due[index]
       let at=d?.start??Infinity,id=d?.id??'',selected=-1
@@ -658,9 +691,17 @@ export function createRules(options:{now:()=>number,saved?:unknown,
         }else t=m.state.phase==='planned'||m.state.phase==='gathering'?m.def.start:Infinity
         if(t<at||t===at&&m.def.id<id){selected=i;at=t;id=m.def.id}
       }
+      const own=source.next?.()??Infinity
+      if(own<=now&&own<=at){
+        source.act!(own)
+        for(let i=active.length;i--;)if(over(active[i].state.phase))active.splice(i,1)
+        more()
+        continue
+      }
       if(at>now)break
       if(selected<0){
         index++
+        if(source.clear?.(id,at)===false)continue
         if(!live.has(id)&&service.open('sports-rules',source.definition(id)).status==='invalid')throw Error('Invalid competition game '+id)
         const m=live.get(id)
         if(m&&!over(m.state.phase)&&!active.includes(m))active.push(m)
@@ -672,16 +713,47 @@ export function createRules(options:{now:()=>number,saved?:unknown,
       const idle=!list&&!next.list,done=over(next.state.phase)
       if(idle||done)active.splice(selected,1)
       if(done&&now-at>whole&&!sights.has(id)&&!floors.has(id))live.delete(id)
+      if(done)more()
     }
     for(const m of active){
-      const l=m.list
-      if(!l){if(!inside(m)&&m.state.phase!=='suspended')begin(m);continue}
-      const prev=l.i?l.steps[l.i-1].at:l.from
-      const elapsed=now-l.world-(l.i?l.times?.[l.i-1]??(prev-l.from):0)
-      const scale=l.times&&m.state.phase==='live'?1.9:1
-      m.now=Math.max(m.now,prev+Math.floor(elapsed/scale))
-      m.total=m.now
+      if(m.list)elapse(m,now)
+      else if(!inside(m)&&m.state.phase!=='suspended')begin(m)
     }
+  }
+  /** Let a list's match reach an instant that lies before its next step. */
+  function elapse(m:Live,to:number){
+    const l=m.list
+    if(!l)return
+    const prev=l.i?l.steps[l.i-1].at:l.from
+    const elapsed=to-l.world-(l.i?l.times?.[l.i-1]??(prev-l.from):0)
+    const scale=l.times&&m.state.phase==='live'?1.9:1
+    m.now=Math.max(m.now,prev+Math.floor(elapsed/scale))
+    m.total=m.now
+  }
+  const desk:Desk={
+    suspend:(id,at)=>decide(id,at,m=>change(m,s=>suspend(s,year))),
+    resume:(id,at)=>decide(id,at,m=>change(m,resume)),
+    abandon:(id,at)=>decide(id,at,m=>change(m,s=>finished(s,'abandoned',null))),
+    forfeit(id,side,at){
+      // The league can award a game that never began.
+      if(!live.has(id)&&attached(id))service.open('sports-rules',provider!.definition(id))
+      return decide(id,at,m=>change(m,s=>forfeit(m.rules,{...s,short:[side]},side)))
+    },
+    table:(league,revision,at)=>say({type:'table',match:league,instant:at,revision})
+  }
+  /** What the league of a match has decided, dated at that instant. */
+  function decide(id:string,at:number,fn:(m:Live)=>Status):Status{
+    const m=live.get(id)
+    if(stopped||!m||!attached(id))return 'invalid'
+    const was=moment
+    moment=at
+    try{
+      elapse(m,at)
+      const status=fn(m),{phase}=m.state
+      // What is left is worked out from here.
+      if(status==='committed'&&!m.list&&!inside(m)&&(phase==='live'||phase==='dead'||phase==='break'))foresee(m,at)
+      return status
+    }finally{moment=was}
   }
   /** Something other than a play event changes the state now. */
   function change(m:Live,fn:(s:State)=>State|'late'|'invalid'):Status{
@@ -1132,6 +1204,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,
       if(stopped||provider||!text(owner))throw Error('Competition unavailable')
       provider=source
       wake=-Infinity
+      source.attach?.(desk)
       for(const f of finals)if(source.owns(f.id))source.receipt(f)
       // The save may have been read before its provider was attached.
       for(const m of live.values())if(source.owns(m.def.id)){
@@ -1301,6 +1374,8 @@ export function createRules(options:{now:()=>number,saved?:unknown,
     settled(id:string){const n=due.length;due=due.filter(d=>d.id!==id);if(due.length<n)dirty=true},
     /** The player's own games. */
     own:():readonly Own[]=>mine,
+    /** The score strip has this match, or none any more. */
+    sighted(id:string|null){provider?.sighted?.(id!==null&&provider.owns(id)?id:null)},
     /** These people have looked at the ball for so many seconds more. */
     looked(id:string,persons:Iterable<string>,seconds:number){
       const m=live.get(id)

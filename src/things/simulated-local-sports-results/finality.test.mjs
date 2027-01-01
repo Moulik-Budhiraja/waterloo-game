@@ -1,0 +1,401 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {registerHooks} from 'node:module'
+import {createRules,accepts as sportsSave} from '../sports-rules/index.ts'
+import {createCalendar,squad} from '../sports-rules/fixtures.ts'
+import {resolve} from '../localized-text-system/index.ts'
+import {CityState} from '../../city-state.ts'
+import {edition,project} from './edition.ts'
+import {createResults,accepts} from './index.ts'
+import {probe,outlets} from './qa.ts'
+import {today,about} from './scores.ts'
+import {compare,share,rank,form} from './standings.ts'
+import {formats} from './formats.ts'
+import {createFeed,kept} from './feed.ts'
+
+const hooks=registerHooks({load(url,context,nextLoad){
+  return url.endsWith('.css')?{format:'module',shortCircuit:true,source:''}:nextLoad(url,context)
+}})
+const {Connections}=await import('../../connections.ts').finally(()=>hooks.deregister())
+const one='ohl-2026-5',two='ohl-2026-13',minute=60000,first=Date.parse('2026-09-18T19:00:00-04:00'),second=Date.parse('2026-09-19T19:00:00-04:00')
+const winner=Date.parse('2026-09-18T21:31:54-04:00'),paced=m=>1.9*m*minute
+const text=(lines,locale='en-CA')=>lines.map(l=>resolve(l,locale).text)
+const rows=q=>q.service.standings('ohl',2026).rows,row=(q,team)=>rows(q).find(r=>r.team===team)
+const line=r=>[r.played,r.won,r.lost,r.overtimeLosses,r.points,r.for,r.against,r.rank]
+/** Two goals a side in the first period of the opening game, home first, and then its break at 2–2. */
+function level(q,consumers=true){
+  q.reset('pair',first-1000)
+  if(consumers)q.bind(()=>{},'The Aud')
+  q.advanceTo(first)
+  for(const [m,side] of [[2,'a'],[4,'b'],[6,'a'],[8,'b']]){
+    q.advanceTo(first+paced(m))
+    assert.equal(q.feed(one,{goal:side}),'committed')
+  }
+  q.advanceTo(first+148*minute)
+}
+function opener(q,{admit=true}={}){
+  level(q)
+  const s=q.service.snapshot(one)
+  assert.deepEqual([s.phase,s.score,s.winner],['break',[2,2],null])
+  if(admit)assert.equal(q.feed(one,{gate:'admission'}),true)
+  q.advanceTo(winner-1)
+  assert.equal(q.service.snapshot(one).winner,null)
+  q.advanceTo(winner)
+  assert.equal(q.feed(one,{goal:'a'}),'committed')
+}
+function away(q){
+  q.advanceTo(second)
+  for(const m of [2,4]){q.advanceTo(second+paced(m));assert.equal(q.feed(two,{goal:'b'}),'committed')}
+  q.advanceTo(second+148*minute)
+}
+const city=()=>Object.assign(Object.create(Connections.prototype),{state:new CityState({getItem:()=>null,setItem(){}})})
+
+test('acceptance 4: one attended overtime final, its table and the return game',()=>{
+  const seen=[]
+  for(const admit of [true,false]){
+    const q=probe({edition(){}})
+    opener(q,{admit})
+    let s=q.service.snapshot(one)
+    assert.deepEqual([s.instant,s.phase,s.score,s.winner,s.decision,s.overtime],[winner,'final',[3,2],'a','overtime',true])
+    assert.equal(s.attended,admit)
+    if(admit)assert.equal(q.feed(one,{gate:'departure'}),true)
+    assert.deepEqual(line(row(q,'kitchener')),[1,1,0,0,2,3,2,1])
+    assert.deepEqual(line(row(q,'owen-sound')),[1,0,1,1,1,2,3,2])
+    const form=t=>q.service.team('ohl/mens-ice-hockey/'+t).streak
+    assert.deepEqual([form('kitchener'),form('owen-sound')],[{kind:'W',count:1},{kind:'L',count:1}])
+    for(const name of Object.keys(outlets)){
+      const count=type=>q.heard()[name].filter(c=>c.type===type).length
+      assert.deepEqual(['play','final','table','correction'].map(count),[5,1,1,0],name)
+      assert.deepEqual(q.heard()[name].slice(-4).map(c=>c.type),['play','final','table','publication'],name)
+    }
+    // Neither the goal that was already given nor a restored world is another result.
+    const before=[q.service.plays(one),rows(q),q.heard().news.at(-1).sequence]
+    assert.notEqual(q.feed(one,{goal:'a'}),'committed')
+    q.reload();q.bind(()=>{},'The Aud')
+    assert.deepEqual([q.service.plays(one),rows(q)],before.slice(0,2))
+    assert.deepEqual(q.heard().news.filter(c=>c.sequence>before[2]),[])
+    assert.equal(q.service.snapshot(one).attended,admit)
+    away(q)
+    s=q.service.snapshot(two)
+    assert.deepEqual([s.instant,s.score,s.winner,s.decision,s.attended],[second+148*minute,[0,2],'b','regulation',false])
+    assert.deepEqual(line(row(q,'kitchener')),[2,2,0,0,4,5,2,1])
+    assert.deepEqual(line(row(q,'owen-sound')),[2,0,2,1,1,2,5,2])
+    assert.deepEqual([form('kitchener'),form('owen-sound')],[{kind:'W',count:2},{kind:'L',count:2}])
+    assert.equal(q.heard().news.filter(c=>c.type==='final').length,2)
+    seen.push([rows(q),q.service.plays(one),q.service.plays(two),q.service.results(first,q.service.now())])
+    q.stop()
+  }
+  assert.deepEqual(seen[0],seen[1])
+})
+test('acceptance 5: phone, outlets and a fan give the same facts, and none is offered without trust',()=>{
+  const q=probe({edition(){}})
+  opener(q);away(q)
+  q.advanceTo(Date.parse('2026-09-19T22:00:00-04:00'))
+  const list=today(q.service),team=about(q.service,'ohl/mens-ice-hockey/kitchener')
+  assert.deepEqual(list.parts.map(p=>text(p)),[['Home team first'],['Final: Owen Sound 0, Kitchener 2']])
+  assert.deepEqual(text(team.parts[0]),['League: 1 of 2','Midwest Division: 1 of 2','Record 2–0–0, 4 points','Scored 5, allowed 2','Streak W2','Last ten 2–0–0'])
+  assert.deepEqual(text(team.parts[1]),['Latest, September 19, 2026','Final: Owen Sound 0, Kitchener 2'])
+  assert(text(team.parts.flat(),'fr-CA').includes('Série V2'))
+  for(const [id,score] of [[one,[3,2]],[two,[0,2]]])for(const r of Object.values(q.outlets(id)))
+    assert.deepEqual([r.id,r.facts.score,r.status],[q.service.fixture(id).id,score,'final'])
+  const {offered,shown}=q.converse(0,city())
+  assert(offered);assert.equal(resolve(shown.at(-1).text,'en-CA').text,'I heard Kitchener beat Owen Sound 2–0.')
+  const wary=q.converse(-1,city())
+  assert.equal(wary.offered,false);assert.equal(wary.shown.length,1)
+  // A replay keeps the score and the part of the game it is from, and gives how it ended apart from that.
+  const replay=q.service.report(one,'television',first+149*minute)
+  assert.deepEqual([replay.status,replay.facts.score,replay.facts.period,replay.final.score,replay.final.decision],['replay',[2,2],3,[3,2],'overtime'])
+  assert.deepEqual(text(replay.text),['This is a replay.','Kitchener 2, Owen Sound 2, at the break after the 3rd'])
+  assert.equal(replay.play,q.service.plays(one,0,first+149*minute).at(-1).id)
+  q.stop()
+})
+test('acceptance 6: a stopped game goes on once, and a correction replaces its winner',async()=>{
+  const q=probe({edition(){}})
+  level(q)
+  const decision=(action,receipt,extra={})=>q.feed(one,{amend:{provider:'ohl',receipt,expected:q.service.snapshot(one).revision,reason:'Ice',action,...extra}})
+  const before=q.service.snapshot(one).revision
+  assert.equal(decision('suspend','stop-1').status,'committed')
+  const held=q.service.snapshot(one)
+  assert.deepEqual([held.phase,held.score,held.reason],['suspended',[2,2],'Ice'])
+  q.reload();q.bind(()=>{},'The Aud')
+  // The engine has put its overtime line-up on the ice already when it comes back from a save.
+  assert.deepEqual({...q.service.snapshot(one),line:held.line},held)
+  q.advanceTo(first+168*minute)
+  assert.deepEqual([q.service.snapshot(one).phase,q.service.snapshot(one).score],['suspended',[2,2]])
+  // A restart that was decided on an older state of the game is refused, and so is the same one twice.
+  assert.equal(decision('resume','go-0',{expected:before}).status,'stale')
+  assert.equal(decision('resume','go-1').status,'committed')
+  assert.equal(decision('resume','go-1').status,'duplicate')
+  assert.notEqual(decision('resume','go-2').status,'committed')
+  q.advanceTo(winner+20*minute)
+  assert.equal(q.feed(one,{goal:'a'}),'committed')
+  const final=q.service.snapshot(one),goal=q.service.plays(one).at(-1)
+  assert.deepEqual([final.instant,final.score,final.winner,final.decision],[winner+20*minute,[3,2],'a','overtime'])
+  assert.deepEqual([goal.type,goal.before,goal.after],['score',[2,2],[3,2]])
+  away(q)
+  assert.deepEqual(line(row(q,'kitchener')),[2,2,0,0,4,5,2,1])
+  q.feed(one,{failing:'radio'})
+  const error=console.error,log=[];console.error=(...x)=>log.push(x)
+  const old=q.service.snapshot(one).revision,change={serial:goal.serial,event:{kind:'score',actor:q.match(one).line.b.active[0],data:{points:1}}}
+  const fixed=decision('correct','fix-1',change)
+  console.error=error
+  assert.equal(log.length,1)
+  assert.equal(fixed.status,'committed');assert(fixed.revision>old)
+  const put=q.service.snapshot(one)
+  assert.deepEqual([put.score,put.winner,put.decision,put.corrected],[[2,3],'b','overtime',true])
+  const table=()=>[line(row(q,'kitchener')),line(row(q,'owen-sound'))]
+  assert.deepEqual(table(),[[2,1,1,1,3,4,3,1],[2,1,1,0,2,3,4,2]])
+  const streak=t=>q.service.team('ohl/mens-ice-hockey/'+t).streak
+  assert.deepEqual([streak('kitchener'),streak('owen-sound')],[{kind:'W',count:1},{kind:'L',count:1}])
+  for(const name of Object.keys(outlets)){
+    const all=q.heard()[name]
+    assert.equal(all.filter(c=>c.type==='correction').length,1,name)
+    assert.deepEqual(all.slice(-3).map(c=>c.type),['correction','table','publication'],name)
+  }
+  assert.equal(q.service.results(first,q.service.now()).length,2)
+  // What was said before the correction can still be quoted as of then.
+  assert.deepEqual(q.service.snapshot(one,winner+21*minute).score,[3,2])
+  assert.equal(decision('correct','fix-2',{...change,expected:old}).status,'stale')
+  assert.equal(decision('correct','fix-1',change).status,'duplicate')
+  assert.deepEqual(table(),[[2,1,1,1,3,4,3,1],[2,1,1,0,2,3,4,2]])
+  assert.equal(new Set(Object.values(q.outlets(one)).map(r=>JSON.stringify([r.id,r.facts.score,r.revision,r.status]))).size,1)
+  q.reload()
+  assert.deepEqual(table(),[[2,1,1,1,3,4,3,1],[2,1,1,0,2,3,4,2]])
+  assert.deepEqual(q.service.snapshot(one),put)
+  q.stop()
+})
+test('acceptance 6: a witness knows the end after thirty seconds away and only the last score after more',async()=>{
+  for(const [seconds,late,kind] of [[300,30000,'watched'],[300,30001,'left'],[298,0,null]]){
+    const q=probe({edition(){}}),by='p900000'
+    level(q,false)
+    // The last look is so many milliseconds of play before the winning goal.
+    q.advanceTo(first+150*minute+Math.ceil(1.9*(minute-late)))
+    q.feed(one,{looked:seconds,by})
+    const from=q.match(one).instant
+    q.advanceTo(winner)
+    assert.equal(q.match(one).instant-from,late)
+    q.feed(one,{goal:'a'})
+    await q.remember()
+    const [topic]=q.talk(by)
+    assert.equal(topic?.kind??null,kind)
+    if(kind==='watched')assert.deepEqual(topic.score,[3,2])
+    if(kind==='left')assert.deepEqual(topic.score,[2,2])
+    q.stop()
+  }
+})
+
+function trial(rows,at,{save,...options}={}){
+  const skill=()=>50
+  let t=at
+  const engine=createRules({now:()=>t,skill,saved:save?.sports,calendar:createCalendar({skill,rows:[]})})
+  const owner=createResults(engine.service,()=>t,{rows,saved:save?.results,equal:true,...options})
+  return {engine,...owner,step(time){t=time;engine.update(.05);owner.update(()=>true)},dump(){
+    const sports=engine.save(),results=owner.save()
+    assert(sportsSave(sports));assert(accepts(results))
+    return structuredClone({sports,results})
+  }}
+}
+const find=row=>edition.games.find(g=>g.row===row),derby=find('warriors-9409')
+/** A day with storms at these minutes after an instant. */
+const storms=(zero,...spells)=>{
+  const list=spells.map(([a,b])=>[zero+a*minute,zero+b*minute])
+  return {simulated:()=>true,storm:t=>list.some(([a,b])=>t>=a&&t<b),next:(after,until)=>list.flat().sort((a,b)=>a-b).find(t=>t>after&&t<=until)??null}
+}
+test('a storm stops a game outdoors until thirty clear minutes have passed',()=>{
+  const start=derby.start,plain=trial([derby],start-1000)
+  plain.step(start+6*3600000)
+  const end=plain.service.snapshot(derby.row).instant
+  for(const skip of [false,true]){
+    const t=trial([derby],start-1000,{weather:storms(start,[10,20],[49,50])})
+    if(!skip){
+      t.step(start+15*minute)
+      const s=t.service.snapshot(derby.row)
+      assert.deepEqual([s.phase,s.reason],['suspended','storm'])
+      // The next storm comes a minute too soon, and the wait begins again.
+      t.step(start+80*minute-1000)
+      assert.equal(t.service.snapshot(derby.row).phase,'suspended')
+      t.step(start+80*minute)
+      assert.notEqual(t.service.snapshot(derby.row).phase,'suspended')
+    }
+    t.step(start+12*3600000)
+    const s=t.service.snapshot(derby.row)
+    assert.equal(s.phase,'final')
+    assert(s.instant>end+60*minute&&s.instant<end+80*minute,String(s.instant-end))
+  }
+  const late=trial([derby],start-1000,{weather:storms(start,[-5,5])})
+  late.step(start+minute)
+  assert.deepEqual([late.service.snapshot(derby.row).phase,late.service.fixture(derby.row).reason],['delayed','storm'])
+  late.step(start+35*minute)
+  assert.deepEqual(late.service.snapshot(derby.row).score,[0,0])
+  // Nobody plays hockey in the rain.
+  const game=find(one),indoors=trial([game],game.start-1000,{weather:storms(game.start,[10,20])}),dry=trial([game],game.start-1000)
+  for(const t of [indoors,dry])t.step(game.start+5*3600000)
+  assert.deepEqual(indoors.service.plays(one),dry.service.plays(one))
+})
+test('a stopped game comes back from a save and ends as it would have',()=>{
+  const start=derby.start,weather=storms(start,[10,20]),whole=trial([derby],start-1000,{weather})
+  whole.step(start+12*3600000)
+  let t=trial([derby],start-1000,{weather})
+  for(const at of [5,15,45,60]){t.step(start+at*minute);t=trial([derby],start+at*minute,{weather,save:t.dump()})}
+  t.step(start+12*3600000)
+  assert.deepEqual(t.service.plays(derby.row),whole.service.plays(derby.row))
+  assert.equal(t.engine.service.finals().length,1)
+})
+test('two games do not share a ground',()=>{
+  const other={...derby,id:derby.id+'0',row:'warriors-9409-b',aliases:[],home:'laurier-golden-hawks',away:'waterloo-warriors',names:[...derby.names].reverse()}
+  const t=trial([derby,other],derby.start-1000)
+  t.step(derby.start+minute)
+  const [a,b]=[derby.row,other.row].map(id=>t.service.snapshot(id))
+  assert.deepEqual([a.score,b.score,b.phase,t.service.fixture(other.row).reason],[[0,0],null,'delayed','venue'])
+  t.step(derby.start+9*3600000)
+  const [f,g]=[derby.row,other.row].map(id=>t.service.snapshot(id))
+  assert.equal(t.service.plays(other.row)[0].at,f.instant)
+  assert.equal(g.phase,'final')
+})
+test('moves, postponements, awards and replays count once and only against what they were decided on',()=>{
+  const game=find(one),back=find(two),t=trial([game,back],first-7*86400000),{service}=t
+  t.step(first-7*86400000)
+  const decide=(id,receipt,action,extra={})=>t.amend({provider:'ohl',receipt,expected:service.snapshot(id).revision,id,reason:'League',action,...extra}).status
+  assert.equal(decide(one,'a','postpone'),'committed')
+  assert.equal(decide(one,'a','postpone'),'duplicate')
+  assert.equal(decide(one,'b','move',{date:'2026-09-20',minute:1140,expected:0}),'stale')
+  t.step(first+3600000)
+  assert.deepEqual([service.snapshot(one).phase,service.snapshot(one).score],['postponed',null])
+  assert.equal(decide(one,'c','move',{date:'2026-09-20',minute:1140}),'committed')
+  assert.equal(service.fixture(one).id,game.id)
+  t.step(second+3600000)
+  assert.equal(decide(two,'d','abandon'),'committed')
+  assert.deepEqual([service.snapshot(two).decision,service.standings('ohl',2026).rows.map(r=>r.played)],['abandoned',[0,0]])
+  assert.equal(decide(two,'e','replay',{date:'2026-09-22',minute:1140}),'committed')
+  t.step(Date.parse('2026-09-23T04:00Z'))
+  assert.equal(service.snapshot(two).attempt,2)
+  assert.deepEqual(service.standings('ohl',2026).rows.map(r=>r.played),[2,2])
+  assert.equal(service.results(0,Date.parse('2026-09-23T04:00Z')).length,2)
+  const again=trial([game,back],Date.parse('2026-09-23T04:00Z'),{save:t.dump()})
+  again.step(Date.parse('2026-09-23T04:00Z'))
+  assert.deepEqual(again.service.standings('ohl',2026),service.standings('ohl',2026))
+  assert.deepEqual(again.service.plays(two),service.plays(two))
+  const f=trial([game],first-3600000)
+  f.step(first-3600000)
+  assert.equal(f.amend({provider:'ohl',receipt:'x',expected:0,id:one,reason:'No show',action:'forfeit',side:'b'}).status,'committed')
+  const s=f.service.snapshot(one)
+  assert.deepEqual([s.winner,s.decision],['a','default'])
+  f.step(first+5*3600000)
+  assert.equal(f.engine.service.finals().length,1)
+})
+test('the score strip attends a game that it shows, and not through a floor',()=>{
+  for(const level of [true,false]){
+    const t=trial([derby],derby.start-1000,{level:()=>level}),id=derby.row+'/2026-10-03'
+    t.step(derby.start-1000)
+    t.engine.sighted(id)
+    t.step(derby.start+5*minute)
+    assert.equal(t.service.snapshot(derby.row).attended,level)
+    t.step(derby.start+20*minute);t.engine.sighted(null)
+    t.step(derby.start+5*3600000)
+    const {attendance:a,winner}=t.service.snapshot(derby.row)
+    if(level)assert.deepEqual([a.first[1],a.last[1]],[derby.start,derby.start+20*minute]);else assert.equal(a,null)
+    assert(winner)
+  }
+})
+test('a school has its record but no place, because only its own games are known',()=>{
+  const q=probe({edition:()=>({})}),page='oua/mens-ice-hockey/waterloo-warriors'
+  q.reset('schools',Date.parse('2026-12-05T20:10:00-05:00'))
+  const {rows,partial}=q.service.standings('oua/mens-ice-hockey',2026),t=q.service.team(page),all=rows.map(r=>r.played)
+  // Everybody else has only met the two schools here.
+  assert(Math.min(...all)<5&&t.row.played>15)
+  assert.equal(partial,true);assert(rows.every(r=>r.rank===null));assert.deepEqual([t.partial,t.rank,t.inferred],[true,null,false])
+  const keys=about(q.service,page).parts.flat().map(l=>l.key.split('.').at(-1))
+  assert(keys.includes('hockey')&&keys.includes('streak'))
+  assert(!keys.some(k=>['rank','unranked','division','inferred'].includes(k)),keys.join())
+  const said=squad('waterloo-warriors','mens-ice-hockey',true).flatMap(id=>q.talk(id))
+  assert(!said.some(t=>t.kind==='table'),JSON.stringify(said[0]))
+  q.stop()
+  q.reset('ohl',Date.parse('2026-12-05T20:10:00-05:00'))
+  assert.equal(q.service.standings('ohl',2026).partial,false)
+  assert.equal(about(q.service,'ohl/mens-ice-hockey/kitchener').parts[0][0].key.split('.').at(-1),'rank')
+  q.stop()
+})
+test('rows, fractions, ties and form',()=>{
+  assert.equal(share(0,0,0),'–');assert.equal(share(0,0,1),'.000');assert.equal(share(1,0,1),'1.000');assert.equal(share(1,0,3),'.333')
+  assert(compare([1,0],[9,1])>0);assert.equal(compare([0,0],[1,1]),0);assert(compare([2,3],[5,8])>0)
+  const game=(id,a,b,x,y,decision='regulation')=>({id,a,b,score:[x,y],winner:x===y?'draw':x>y?'a':'b',at:Number(id),decision})
+  const results=[game('1','x','y',2,1),game('2','y','x',0,1),game('3','x','z',0,1),game('4','z','x',4,0),game('5','x','w',1,1)]
+  assert.deepEqual(form('x',results),{streak:{kind:'D',count:1},lastTen:['W','W','L','L','D']})
+  const order=(teams,list,format=formats.ohl)=>rank(teams,list,{...format,divisions:undefined,conferences:undefined},t=>t)
+  // Level on points, one of them won in normal time and the other after a shootout.
+  const level=order(['p','q','r','s'],[game('1','p','r',3,2,'shootout'),game('2','q','s',1,0)])
+  assert.deepEqual(level.slice(0,2).map(r=>[r.team,r.points,r.rank,!!r.inferred]),[['q',2,1,false],['p',2,2,false]])
+  // Everything up to their own games is level, and no rule of the league says that those come next.
+  const met=order(['p','q','r'],[game('1','p','q',2,1),game('2','q','r',5,0)])
+  assert.deepEqual(met.map(r=>[r.team,r.points,!!r.inferred]),[['p',2,true],['q',2,true],['r',0,false]])
+  // With a third team among them that has not met both, goals decide instead.
+  const three=order(['p','q','r','s'],[game('1','p','q',2,1),game('2','q','r',5,0),game('3','s','r',1,0)])
+  assert.deepEqual(three.map(r=>r.team),['q','p','s','r'])
+  assert.deepEqual(order(['b','a'],[]).map(r=>[r.team,r.rank]),[['a',null],['b',null]])
+  const ball=order(['m','n','o'],[game('1','m','n',3,1)],formats.cbl)
+  assert.deepEqual(ball.map(r=>[r.team,r.share]),[['m','1.000'],['n','.000'],['o','–']])
+})
+test('a consumer resumes after what it has dealt with, or starts again from the whole',()=>{
+  const source={matches:()=>true,full:()=>({instant:0,games:[]})},row=n=>({type:'play',fixture:'f',revision:n,instant:n,receipt:'r'+n})
+  const feed=createFeed(undefined,source),got=[]
+  const off=feed.subscribe('a',{},null,c=>got.push(c))
+  assert.equal(got[0].type,'snapshot')
+  for(let i=1;i<=3;i++){feed.stage(row(i));feed.commit()}
+  assert.equal(feed.ack('a',9),false);assert.equal(feed.ack('a',2),true);assert.equal(feed.ack('a',1),false)
+  assert.throws(()=>feed.subscribe('a',{},null,()=>{}))
+  off();off()
+  const again=createFeed(structuredClone(feed.save()),source),more=[]
+  again.subscribe('a',{},null,c=>more.push(c))
+  assert.deepEqual(more.map(c=>[c.sequence,c.receipt]),[[3,'r3']])
+  const late=createFeed(structuredClone(feed.save()),source),whole=[]
+  for(let i=0;i<=kept;i++)late.stage(row(i))
+  late.commit()
+  late.subscribe('a',{},null,c=>whole.push(c))
+  assert.deepEqual(whole.map(c=>c.type),['snapshot'])
+})
+const season=(competition,year)=>edition.games.filter(g=>g.competition===competition&&g.season===year)
+for(const [competition,year,until,pairs] of [['ohl',2026,'2027-07-31T12:00Z',15],['cbl',2026,'2026-12-01T12:00Z',4]])test(competition+' playoffs follow from the table and end with one champion',()=>{
+  const all=season(competition,year),t=trial(all,all[0].start-1000)
+  t.step(Date.parse(until))
+  const table=t.service.standings(competition,year),{playoffs}=table,open=all.filter(g=>g.status==='postponed')
+  assert.equal(table.provisional,open.length>0)
+  assert.equal(playoffs.series.length,pairs);assert.equal(playoffs.status,'decided')
+  const seed=new Map(table.rows.map(r=>[r.team,r.rank]))
+  for(const s of playoffs.series){
+    assert.equal(Math.max(s.won.high,s.won.low),(s.best+1)/2)
+    const rows=s.games.map(id=>t.service.snapshot(id))
+    assert.equal(rows.filter(r=>r.winner).length,s.won.high+s.won.low)
+    assert(rows.filter(r=>!r.winner).every(r=>r.phase==='cancelled'&&r.score===null))
+    assert(rows.every(r=>!r.fixture.counts&&r.fixture.inferred))
+    if(competition==='cbl')assert(seed.get(s.high)<seed.get(s.low))
+  }
+  assert(playoffs.series.some(s=>s.winner===playoffs.champion))
+  // Nothing of it is in the season's table.
+  assert.equal(table.rows.reduce((n,r)=>n+r.played,0),all.filter(g=>g.counts&&t.service.snapshot(g.id).winner).length*2-(competition==='ohl'?8:0))
+  // The same playoffs come out of a world that was saved on the way.
+  const half=trial(all,all[0].start-1000)
+  half.step(t.service.fixture(playoffs.series.at(-1).games[1]).start+30*minute)
+  const back=trial(all,half.service.now(),{save:half.dump()})
+  back.step(Date.parse(until))
+  assert.deepEqual(back.service.standings(competition,year),table)
+  assert.equal(back.service.edition().fixtures,t.service.edition().fixtures)
+})
+test('an older world gets its tables, and older seasons keep theirs without the games',()=>{
+  const pair=[find(one),find(two)],end=Date.parse('2026-10-01T12:00Z')
+  const t=trial(pair,first-1000);t.step(end)
+  const {sports,results:{version,fingerprint,seed,cursor,model,finals,inputs,aliases}}=t.dump()
+  const old=trial(pair,end,{save:{sports,results:{version,fingerprint,seed,cursor,model,finals,inputs,aliases}}})
+  old.step(end)
+  assert.deepEqual(old.service.standings('ohl',2026),t.service.standings('ohl',2026))
+  const years=[pair,project(pair,2027),project(pair,2028)].flat().map(f=>({...f,status:'scheduled'})),long=trial(years,first-1000)
+  long.step(end)
+  const then=long.service.standings('ohl',2026).rows
+  long.step(Date.parse('2028-11-01T12:00Z'))
+  assert.deepEqual(long.service.standings('ohl',2026).rows,then)
+  assert.equal(long.service.snapshot(one).phase,'archived');assert.deepEqual(long.service.plays(one),[])
+  assert(long.service.snapshot(two+'@2028').winner)
+  const back=trial(years,Date.parse('2028-11-01T12:00Z'),{save:long.dump()})
+  back.step(Date.parse('2028-11-01T12:00Z'))
+  assert.deepEqual(back.service.standings('ohl',2026).rows,then)
+  assert.equal(back.engine.service.finals().length,long.engine.service.finals().length)
+})
