@@ -1,13 +1,13 @@
 import type {GameClock} from '../game-clock/index.ts'
 import {waterlooSun} from '../../weather.ts'
-import {closedPool,keys,local,minute,order,outdoor,owner,slot,touches,type Slot,type Kind} from './edition.ts'
+import {closedPool,closure,keys,local,minute,order,outdoor,owner,slot,touches,type Slot,type Kind} from './edition.ts'
+import {complete,covered,published} from './published.ts'
 const fitness='https://athletics.uwaterloo.ca/sports/2010/7/21/Facility_Hours.aspx'
-const notice='https://athletics.uwaterloo.ca/sports/2026/11/16/pac-pool-closed-due-to-mechanical-issues.aspx'
 export const lit=(g:string)=>g==='warrior-field'||g==='playing-field-7'
 export const sunset=(date:string)=>Math.floor(waterlooSun(local(date,720)).sunset)
 export const install=(clock:GameClock)=>clock.registerSchedule(owner,'staffed',{weekly:[
  {id:'weekday',start:420,end:1350,payload:{site:'pac-cif',kind:'staffed'}}],mask:[false,true,true,true,true,true,false]})
-export function recreation(clock:GameClock,date:string){
+export function recreation(clock:GameClock,date:string,listed=false){
  const [day]=clock.calendar('uw',date,date),{month,dayOfWeek:d}=day,weekend=d===6||d===0
  const rows:Slot[]=[],midnight=local(date,0),tomorrow=local(date,1440)
  const winterBreak=date.slice(5)>='12-24'||date.slice(5)<='01-03'
@@ -16,12 +16,20 @@ export function recreation(clock:GameClock,date:string){
  const morning=staffed?(staffed.start-midnight)/minute:540
  function add(g:string,sport:string,a:number,b:number,cap:number,kind:Kind='drop-in',source?:string,restriction?:string){
   const start=local(date,a),end=local(date,b)
-  if(end<=start)return
+  if(end<=start||listed&&!source&&complete(g,date))return
   const row=slot([date,g,sport,a].join('/'),date,g,sport,kind,start,end,cap,source)
   row.restriction=restriction
+  if(listed&&!source&&kind==='drop-in'&&covered(date))row.mixed=true
   rows.push(row)
  }
- if(date>=closedPool)add('pac-pool','mechanical',0,1440,0,'closure',notice)
+ for(const g of ['pac-pool','field-house']){
+  const shut=closure(g,date)
+  if(shut)add(g,shut.sport,0,1440,0,'closure',shut.source)
+ }
+ if(listed)for(const r of published(date)){
+  rows.push({...r})
+  if(r.sport==='skate')rows.push(Object.assign(slot(r.id+'/resurface',date,r.ground,'resurface','service',r.end,r.end+15*minute,0),{block:true}))
+ }
  if(date>='2026-12-24'&&date<='2027-05-09'){
   const reduced=['2027-02-13','2027-03-27'].includes(date)||date>='2027-05-03'
   const shut=date<'2027-01-04'||['02-14','02-15','03-26','03-28','05-01','05-02'].includes(date.slice(5))
@@ -44,7 +52,7 @@ export function recreation(clock:GameClock,date:string){
   for(const g of ['pac-studio','cif-studio'])add(g,'studio',morning,1350,20)
   add('pac-esports','esports',morning,1350,12)
   add('pac-climbing','climbing',morning,1350,12,'drop-in',undefined,'climbing')
-  add('cif-golf','golf',morning,1350,4)
+  add('pac-golf','golf',morning,1350,4)
   add('pac-main','basketball',720,840,20)
   add('pac-main','basketball',960,1080,20)
   add('pac-small','volleyball',960,1080,18)
@@ -76,24 +84,25 @@ export function recreation(clock:GameClock,date:string){
  return rows
 }
 const rank:Record<Kind,number>={closure:0,academic:1,varsity:2,league:3,practice:4,service:5,'drop-in':6,external:7,gathering:7}
+const place=(r:Slot)=>rank[r.kind]+(r.block?.5:0)
 export function allocate(input:Slot[]){
  const accepted:Slot[]=[],rejected:Slot[]=[]
- for(const row of input.sort((a,b)=>rank[a.kind]-rank[b.kind]||Number(a.estimated)-Number(b.estimated)||order(a,b))){
+ for(const row of input.sort((a,b)=>place(a)-place(b)||Number(a.estimated)-Number(b.estimated)||Number(!a.restriction)-Number(!b.restriction)||order(a,b))){
   if(row.reason){rejected.push(row);continue}
   const locks=accepted.filter(a=>touches(row,a)).sort(order)
   if(!locks.length){accepted.push(row);continue}
   const [winner]=locks
   rejected.push({...row,winner:winner.id,reason:winner.sport})
-  if(row.kind!=='drop-in'&&row.kind!=='academic'&&row.kind!=='closure'){
+  if(row.kind!=='drop-in'&&row.kind!=='academic'&&row.kind!=='closure'&&!row.block){
    if(row.kind==='varsity'&&row.start<winner.start)accepted.push({...row,end:winner.start,finish:winner.start})
    continue
   }
   let start=row.start
   for(const lock of locks){
-   if(lock.start>start)accepted.push({...row,id:row.id+'/'+start,start,end:lock.start})
+   if(lock.start>start)accepted.push({...row,id:row.id+'/'+start,aliases:[...row.aliases??[],row.id],start,end:lock.start})
    start=Math.max(start,lock.end)
   }
-  if(start<row.end)accepted.push({...row,id:row.id+'/'+start,start})
+  if(start<row.end)accepted.push({...row,id:row.id+'/'+start,aliases:[...row.aliases??[],row.id],start})
  }
  return {accepted:accepted.sort(order),rejected:rejected.sort(order)}
 }

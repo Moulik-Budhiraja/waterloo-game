@@ -6,24 +6,30 @@ import {varsity} from '../events-calendar/varsity.ts'
 import {grounds} from '../sports-rules/grounds.ts'
 import {convert,seasonOf,squad} from '../sports-rules/fixtures.ts'
 import type {SportsRules} from '../sports-rules/index.ts'
+import {teamName} from '../sports-rules/teams.ts'
 import {scores} from './scores.ts'
 
 export const owner='warriors-athletics-schedule',minute=60000
 export const keys=freeze(grounds.map(g=>g.id).filter(id=>/^(pac-|cif-|playing-field-|warrior-field$|icefield$|field-house$|campus-sand-[345]$)/.test(id)))
-export const amenities=['pac-fitness','cif-fitness','pac-studio','cif-studio','pac-climbing','cif-golf']
+export const amenities=['pac-fitness','cif-fitness','pac-studio','cif-studio','pac-climbing','pac-golf']
 export const outdoor=(g:string)=>/^(playing-field|campus-sand|warrior-field|cif-grounds)/.test(g)
 export const site=(g:string)=>g.startsWith('pac-')?'pac':g==='warrior-field'||g==='field-house'?g:outdoor(g)&&g!=='cif-grounds'?'north-fields':'cif'
-export const resources=(g:string)=>g==='pac-small'?[1,2,3,4].map(i=>'pac-badminton-'+i):g==='cif-pair'?['cif-gym-1','cif-gym-2']:[g]
+export const resources=(g:string)=>g==='pac-small'?[1,2,3,4].map(i=>'pac-badminton-'+i):g==='cif-pair'?['cif-gym-1','cif-gym-2']:g==='field-house'?['field-house-a','field-house-b','field-house-c']:[g]
 export const order=(a:Slot,b:Slot)=>a.start-b.start|| (a.id<b.id?-1:a.id>b.id?1:0)
 export const touches=(a:Slot,b:Slot)=>a.start<b.end&&b.start<a.end&&a.resources.some(g=>b.resources.includes(g))
 export const local=(date:string,m:number)=>boundary(iso(key(date)+Math.floor(m/1440)),m%1440)
 export const closedPool='2026-11-16'
+const pool='https://athletics.uwaterloo.ca/sports/2026/11/16/pac-pool-closed-due-to-mechanical-issues.aspx'
+const turf='https://athletics.uwaterloo.ca/news/2026/11/19/general-feridun-hamdullahpur-field-house-closed-for-artificial-turf-replacement.aspx'
+// The turf notice runs through January. The facility calendar keeps the hall shut through 9 January.
+export const closure=(g:string,date:string)=>g==='pac-pool'&&date>=closedPool?{sport:'mechanical',source:pool}:
+ g==='field-house'&&date>='2026-11-23'&&date<='2027-01-09'?{sport:'turf replacement',source:turf}:undefined
 export type Kind='closure'|'academic'|'varsity'|'league'|'practice'|'service'|'drop-in'|'external'|'gathering'
 export type Slot={id:string,date:string,ground:string,resources:string[],sport:string,kind:Kind,start:number,end:number,capacity:number,
  estimated:boolean,source:string,restriction?:string,winner?:string,reason?:string,scheduled?:number,actual?:number,finish?:number,
  fixtureId?:string,aliases?:string[],peak?:number,attendance?:number,roster?:string[][],setup?:number,release?:number,
  season?:string,round?:number,division?:string,cutoff?:number,size?:readonly number[],rules?:string,delay?:number,
- original?:string,box?:string,venue?:string,revision?:number,minimum?:number,mixed?:boolean}
+ original?:string,box?:string,venue?:string,teams?:string[],revision?:number,minimum?:number,mixed?:boolean,block?:boolean,listed?:string}
 export function slot(id:string,date:string,ground:string,sport:string,kind:Kind,start:number,end:number,capacity:number,source='estimated'){
  return {id,date,ground,sport,kind,start,end,capacity,resources:resources(ground),estimated:source==='estimated',source} as Slot
 }
@@ -51,7 +57,7 @@ export function home(year:number,events?:Calendar,sports?:SportsRules){
   const row=slot(id,date,ground,code,kind,start,finish??start+duration*minute,roster.flat().length||24,'https://'+host+'/sports/'+code+'/schedule/')
   const cancellation=listing&&events?.operations(listing.id,start)?.cancellation
   Object.assign(row,{fixtureId,aliases:[fixtureId,...game?.aliases??[],...base?[base.id]:[]],venue,scheduled,actual,finish,roster,
-   season:String(seasonOf(date)),rules:game?.rules,original:stamp,estimated:!exact||!!game?.estimated||!game||venue==='Waterloo',
+   season:String(seasonOf(date)),rules:game?.rules,teams:game?[teamName(game.home),teamName(game.away)]:undefined,original:stamp,estimated:!exact||!!game?.estimated||!game||venue==='Waterloo',
    setup:listing?.setup,release:listing?.release,revision:listing?.revision,box:box?'https://'+host+box.path:undefined,
    attendance:box?.attendance,peak:box?.attendance??listing?.observedPeak??(ground==='icefield'?200:listing?.peak??600)})
   if(cancellation)row.reason=cancellation
