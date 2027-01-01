@@ -265,3 +265,25 @@ for(const active of [0,1])test(`a car on top of fallen cycle ${active} is never 
   car.stays(120,'after a reload')
   car.leave()
 })
+
+test('light loose boxes all round a fallen rider do not keep them down',async()=>{
+  for(const mass of [3,14]){
+    const s=await city(0),{solver}=s
+    ride(s,.9)
+    s.hit()
+    for(let i=0;i<180&&!solver.falls.player;i++)s.frame()
+    s.clear()
+    let boxes=0,time=0
+    for(;solver.falls.player&&time<10;time+=dt){
+      s.frame()
+      if(boxes||!(solver.falls.player?.supported>.25))continue
+      // Ten of them, each as close to the body as it fits.
+      const [x,,z]=s.hips()
+      for(let k=0;k<10;k++)for(let a=k*Math.PI/5,d=.4;d<1.2;d+=.04)
+        if(solver.registerBody({owner:'loose',id:'box'+k,mode:'awake',mass,position:[x+d*Math.sin(a),.235,z+d*Math.cos(a)],
+          orientation:[0,Math.sin(a/2),0,Math.cos(a/2)],parts:[{id:'box',shape:{kind:'box',half:[.15,.225,.09]}}]}).ok){boxes++;break}
+    }
+    assert.equal(boxes,10)
+    assert(time<4,`still down among ${mass} kg boxes after ${time.toFixed(1)} s`)
+  }
+})

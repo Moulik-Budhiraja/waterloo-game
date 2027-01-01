@@ -9,6 +9,12 @@ import type {PhysicsService,Support,Handle} from './service.ts'
 export function ease(t:number){const u=clamp(t,0,1);return u*u*(3-2*u)}
 const standing=1.74,low=.58,r=.29
 const filter={sensors:false,actors:false}
+// A parcel or a cone slides aside. It never keeps anyone down.
+const light=15
+const firm=(s:PhysicsService)=>({...filter,test:(h:Handle)=>{
+  const b=s.motion(h)
+  return !(b&&(b.mode==='awake'||b.mode==='sleeping')&&b.mass<light)
+}})
 export type Floor={p:V,support:Handle,velocity:V,normal:V}
 export type Site=Floor&{heading:number,feet:[number,number],palms?:[number,number]}
 export function ground(service:PhysicsService,p:V,above=.32,below=.35):Floor|undefined{
@@ -22,7 +28,7 @@ export function ground(service:PhysicsService,p:V,above=.32,below=.35):Floor|und
 export function clear(service:PhysicsService,from:V,to:V,height=standing){
   // The small sole clearance accommodates the contact solver's resting slop.
   const pose=(p:V)=>({position:[p.x,p.y+height/2+.012,p.z] as [number,number,number]})
-  return !service.sweep({kind:'capsule',radius:r,halfLength:Math.max(0,height/2-r)},pose(from),pose(to),filter)
+  return !service.sweep({kind:'capsule',radius:r,halfLength:Math.max(0,height/2-r)},pose(from),pose(to),firm(service))
     .some(h=>h.normal[1]<.65||h.point[1]>Math.max(from.y,to.y)+.115)
 }
 export function findSite(s:PhysicsService,ctx:Context,origin:V,heading:number,search=true,approve?:(site:Site)=>boolean){
@@ -79,7 +85,7 @@ export function riseClear(s:PhysicsService,site:Site,track:ReturnType<typeof ris
       const from=centre(previous,name),to=centre(next,name)
       from.y=Math.max(from.y,site.p.y+radius+.008)
       to.y=Math.max(to.y,site.p.y+radius+.008)
-      if(s.sweep({kind:'sphere',radius},{position:from.toArray()},{position:to.toArray()},filter)
+      if(s.sweep({kind:'sphere',radius},{position:from.toArray()},{position:to.toArray()},firm(s))
         .some(h=>h.normal[1]<.65||h.point[1]>site.p.y+.115))return false
     }
     previous=next
