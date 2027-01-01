@@ -1,4 +1,4 @@
-import {ownerName,productName,slotName,sourceName} from '../crafting-interface/names.ts'
+import {methodName,ownerName,productName,slotName,sourceName} from '../crafting-interface/names.ts'
 import {selectors} from '../crafting-interface/selector.ts'
 import {local} from '../../geo.ts'
 import type {Context} from '../feature-modules/index.ts'
@@ -245,7 +245,7 @@ export function chooser(ctx:Context,resolver:InteractionArbitration,craft:Crafti
         button(side,'square',copy('laser-cutting-and-cnc.menu.square'),()=>pick(square),square)
         button(side,'triangle',copy('laser-cutting-and-cnc.menu.triangle'),()=>pick(triangle),triangle)
       }
-      for(const r of rows)if(!options.some(t=>key(t)===r.route))button(side,r.route===route?'scraper':r.route,r.route===route?copy('laser-cutting-and-cnc.menu.scraper'):r.name+' · '+r.method,()=>{
+      for(const r of rows)if(!options.some(t=>key(t)===r.route))button(side,r.route===route?'scraper':r.route,r.route===route?copy('laser-cutting-and-cnc.menu.scraper'):productName(craft,r.product).literal+' · '+methodName(craft,r).literal,()=>{
         slot=undefined;bill=r.route;s=undefined;load([]);refresh()
       })
     }

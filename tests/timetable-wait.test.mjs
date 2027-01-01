@@ -31,7 +31,7 @@ for(const interrupted of [false,true])test('timetable explains a '+(interrupted?
   wait()
   assert.equal(learning.now,day*1440+(interrupted?570:540))
   assert.equal(resolve(city.lines[0],'en-CA').text,'Could not wait until December 29, 2026, 10:00. Try again.')
-  assert.equal(resolve(city.lines[0],'fr-CA').text,'Impossible d’attendre le 29 décembre 2026 à 10:00. Réessayez.')
+  assert.equal(resolve(city.lines[0],'fr-CA').text,'Impossible d’attendre jusqu’au 29 décembre 2026 à 10:00. Réessayez.')
   wait()
   assert.equal(learning.now,day*1440+600)
   assert.equal(city.lines[0],'')

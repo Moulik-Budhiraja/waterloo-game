@@ -36,7 +36,6 @@ type Resident=Crowd['selected'][number]
 type Point={x:number,z:number}
 const range=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z)
 const atPickup=(person:Point)=>range(person,pickupSpot)<.5
-const names=['Sedan','SUV','Hatchback','Sports car']
 
 import {exchangeContact} from './city-state.ts'
 export class Connections {
@@ -564,7 +563,7 @@ export class Connections {
         return door&&!door.unsupported&&!door.locked?door:null
       }
       const offered=front()
-      if(offered!==null)choices.push([names[car.body],()=>{
+      if(offered!==null)choices.push(choice(ref('connections.page.car',{body:carBodies[car.body]}),()=>{
         const selected=front()
         if(selected===null||offered&&!selected){
           this.close()
@@ -572,7 +571,7 @@ export class Connections {
           return
         }
         this.vehicle(car,selected)
-      }])
+      }))
     }
     const picnic=d.picnic
     if(picnic&&!picnic.checked)choices.push(choice(label('phone.home.art'),()=>this.showPicnic()))
@@ -1276,7 +1275,7 @@ export class Connections {
       this.notify(!pay?d.history[0]:label('connections.notice.steer-with-wasd-or-the-stick-jump-to-brake'))
     }
     if(d.keys.includes(id)||d.taken.includes(id)){start(true);return}
-    this.show(names[c.body],
+    this.show(ref('connections.page.car',{body:carBodies[c.body]}),
       label('connections.dialogue.join-car-share-for-this-vehicle-or-take-it'),[choice(label('connections.choice.get-keys-12'),()=>start(true)),choice(label('connections.choice.steal-car'),()=>start(false),{},true)])
   }
   leave(travel=false,side?:number,reserved?:number,clear?:LandingCheck){

@@ -33,7 +33,7 @@ export const emailMessages=[
 
   message('sender.course',{},'Paths and numbers','Chemins et nombres'),
   message('subject.assigned',{room:'literal'},'Your class is in {room}','Votre cours a lieu dans {room}'),
-  message('subject.moved',{room:'literal'},'Room change: go to {room}','Changement de salle : allez dans {room}'),
+  message('subject.moved',{room:'literal'},'Room change: go to {room}','Changement de salle : allez au {room}'),
   message('course.enrolled',{},'You’re enrolled in Paths and numbers.','Votre inscription au cours Chemins et nombres est confirmée.'),
   message('course.first',sitting,'Your first class is {date}, {start} to {end}, in {room}.',
     'Votre premier cours a lieu le {date}, de {start} à {end}, dans {room}.'),

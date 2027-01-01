@@ -307,11 +307,11 @@ export const titles:Record<string,string>={
 export const stockNames:Record<string,string>={
   'hardwood-blank':'Ébauche en bois dur',
   'hardwood-rail':'Traverse en bois dur',
-  'print-filament':'Filament d’impression',
+  'print-filament':'Filament PETG',
   'polypropylene-offcut':'Chute de polypropylène',
   'steel-kart-frame':'Châssis de kart en acier',
   'aluminium-kart-frame':'Châssis de kart en aluminium',
-  filament:'Filament d’impression',
+  filament:'Filament PETG',
   sheet:'Chute de polypropylène',
   'kart-wheel':'Roue de kart',
   'wheel-front-left':'Roue avant gauche',

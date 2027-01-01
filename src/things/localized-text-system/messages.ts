@@ -89,13 +89,13 @@ function planChoices(locale:'en-CA'|'fr-CA',suffix=''):Pattern{
 }
 // The shift saves each rider's plan as its English line, so the two must match.
 const ridePlans={
-  lab:['Meet lab partner','Rencontre avec un partenaire de labo'],
+  lab:['Meet lab partner','Rencontre avec son partenaire de labo'],
   club:['Visit University Club','Visite à l’University Club'],
   workshop:['08:15 workshop','Atelier à 8 h 15'],
   appointment:['South Campus Hall appointment','Rendez-vous à South Campus Hall'],
   friend:['Meet friend','Rencontre entre amis'],
-  makeup:['09:00 make-up workshop','Atelier de reprise à 9 h'],
-  rerouted:['08:32 bus · 08:37 EV3 · 09:00 make-up workshop','Autobus de 8 h 32 · EV3 à 8 h 37 · atelier de reprise à 9 h']
+  makeup:['09:00 make-up workshop','Atelier de rattrapage à 9 h'],
+  rerouted:['08:32 bus · 08:37 EV3 · 09:00 make-up workshop','Autobus de 8 h 32 · EV3 à 8 h 37 · atelier de rattrapage à 9 h']
 } as const
 type RidePlan=keyof typeof ridePlans
 const listed=Object.keys(ridePlans) as RidePlan[],busPlans:readonly (RidePlan|'none')[]=[...listed,'none']
@@ -105,9 +105,10 @@ function planLine(prefix:string,locale:0|1):Pattern{
 }
 // In the order of a car's body number.
 export const carBodies=['sedan','utility','hatch','sport'] as const
+const carNames={'en-CA':['Sedan','SUV','Hatchback','Sports car'],'fr-CA':['Berline','VUS','Voiture à hayon','Voiture sport']}
+const carName=(locale:keyof typeof carNames):Pattern=>({select:'body',branches:Object.fromEntries(carBodies.map((body,i)=>[body,carNames[locale][i]]))})
 function parkedCar(locale:'en-CA'|'fr-CA',suffix:string):Pattern{
-  const names=locale==='en-CA'?['Sedan','SUV','Hatchback','Sports car']:['Berline','VUS','Voiture à hayon','Voiture sport']
-  return {select:'value',branches:Object.fromEntries(carBodies.map((body,i)=>[body,names[i]+' · {direction} · '+suffix]))}
+  return {select:'value',branches:Object.fromEntries(carBodies.map((body,i)=>[body,carNames[locale][i]+' · {direction} · '+suffix]))}
 }
 function printerQuote(reclaimed:string,inserts:string,none:string):Pattern{
   const price=(feed:string)=>({select:'support',branches:{
@@ -456,6 +457,7 @@ export const messages=[
   message("connections.line.talk-to-residents-to-rebuild-trust","connections · line",{},"Talk to residents to rebuild trust.",null),
   message("connections.line.thanks-can-you-check-the-parcel-manifest","connections · line",{"parcel":"literal"},"Thanks. Can you check the {parcel} manifest?",null),
   message("connections.line.lunch-request","connections · line · lunch request",{"amount":"price"},"That would help. Anything from a food counter is fine. Keep the receipt and I’ll cover it plus {amount}.",null),
+  message('connections.page.car','Kind of a parked car',{body:carBodies},carName('en-CA'),carName('fr-CA')),
   message("connections.line.stolen-car","connections · line",{value:carBodies,direction:'literal'},parkedCar('en-CA','Stolen'),parkedCar('fr-CA','Véhicule volé')),
   message("connections.line.member-car","connections · line",{value:carBodies,direction:'literal'},parkedCar('en-CA','Member'),parkedCar('fr-CA','Membre')),
   message("connections.line.car-access","connections · line",{value:carBodies,direction:'literal',amount:'price'},parkedCar('en-CA','{amount} access'),parkedCar('fr-CA','Accès à {amount}')),
@@ -532,10 +534,10 @@ export const messages=[
   message("learning.button.open-referral","learning · button",{},"Open referral","Voir la recommandation"),
   message("learning.button.take-out-book","learning · button",{},"Take out book","Sortir le manuel"),
   message("learning.button.wait-for-return","learning · button",{},"Wait for return","Attendre le retour du livre"),
-  message("learning.button.wait-to-tomorrow-10-00","learning · button",{},"Wait to tomorrow · 10:00","Attendre à demain · 10 h"),
+  message("learning.button.wait-to-tomorrow-10-00","learning · button",{},"Wait to tomorrow · 10:00","Attendre jusqu’à demain · 10 h"),
   message("learning.button.wait-until-class","learning · button",{},"Wait until class","Attendre le début du cours"),
   message("learning.button.wait-until-noon","learning · button",{},"Wait until noon","Attendre midi"),
-  message("learning.button.wait-until-time-documents-held","learning · button",{date:"civil",time:"phone"},"Wait until {date}, {time} · Documents held","Attendre le {date} à {time} · Documents retenus"),
+  message("learning.button.wait-until-time-documents-held","learning · button",{date:"civil",time:"phone"},"Wait until {date}, {time} · Documents held","Attendre jusqu’au {date} à {time} · Documents retenus"),
   message("learning.feedback.attendance-already-recorded","learning · feedback",{},"Attendance already recorded.","Présence déjà enregistrée."),
   message("learning.feedback.borrowed-due-tomorrow-at-time","learning · feedback",{"time":"literal"},"Borrowed · Due tomorrow at {time}","Emprunt confirmé · À rendre demain à {time}"),
   message("learning.feedback.hold-placed","learning · feedback · hold placed",{},"Hold placed · Seven days to collect after return.","Réservation confirmée · Vous aurez sept jours pour récupérer le livre après son retour."),
@@ -560,7 +562,7 @@ export const messages=[
   message("learning.study.referral","learning · study · referral",{},"Graduated · Jin recommends Aunty’s Kitchen at University Shops Plaza.","Diplôme obtenu · Jin recommande Aunty’s Kitchen à University Shops Plaza."),
   message("learning.study.graduated-return-lost-copy-for-documents","learning · study",{},"Graduated · Return lost copy for documents.","Diplôme obtenu · Rendez le livre perdu pour récupérer vos documents."),
   message("learning.study.wait-incomplete","Timetable wait refused or interrupted",{date:"civil",time:"phone"},
-    "Could not wait until {date}, {time}. Try again.","Impossible d’attendre le {date} à {time}. Réessayez."),
+    "Could not wait until {date}, {time}. Try again.","Impossible d’attendre jusqu’au {date} à {time}. Réessayez."),
   message("learning.study.time","Timetable date and time",{date:"civil",time:"phone"},"{date}, {time}","{date}, {time}"),
   message("learning.study.loan","Course copy on loan, left somewhere else",
     {date:"civil",time:"phone",state:["due","dueWaiting","overdue","overdueWaiting"]},
@@ -1873,7 +1875,7 @@ export const messages=[
   message('cycle.action.invite','Cycle control',{},'Invite Maya aboard','Inviter Maya à monter'),
   message('cycle.action.give','Cycle control',{},'Hand over helmet','Donner le casque'),
   message('cycle.action.offer','Cycle control',{},'Offer ride','Proposer de la conduire'),
-  message('cycle.action.hold','Cycle control',{},'Hold forward to ride · A/D steer','Maintenir Avancer pour rouler · A/D pour tourner'),
+  message('cycle.action.hold','Cycle control',{},'Hold forward to ride · A/D steer','Maintenir la touche pour avancer · A/D pour tourner'),
   message('cycle.action.decline','Cycle control',{},'Decline','Refuser'),
   message('cycle.action.return','Cycle control',{},'Return bike','Rendre le vélo'),
   message('cycle.action.take','Cycle control',{},'Take nozzle','Prendre le pistolet'),

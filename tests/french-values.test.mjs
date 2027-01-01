@@ -13,16 +13,16 @@ test('a rider’s saved plan reads the same in English and is French in French',
   const line=(r,locale)=>say(ref('bus.status.plan',{name:literal(r.name),plan:planned(r.plan)}),locale)
   for(const r of residents)assert.equal(line(r,'en-CA'),r.name+' · '+r.plan)
   assert.deepEqual(residents.map(r=>line(r,'fr-CA')),[
-    'Ren · Rendez-vous à South Campus Hall','Jo · Rencontre avec un partenaire de labo','Sam · Visite à l’University Club',
+    'Ren · Rendez-vous à South Campus Hall','Jo · Rencontre avec son partenaire de labo','Sam · Visite à l’University Club',
     'Imani · Atelier à 8 h 15','Bea · Rencontre entre amis'])
   const imani=residents[3]
   miss(imani,'full')
   assert.equal(line(imani,'en-CA'),'Imani · '+imani.plan)
   assert.equal(say(ref('bus.desk.relief',{amount:900,plan:planned(imani.plan)}),'fr-CA'),
-    'Ligne 30 · Relève · 9,00 $ · Imani · Autobus de 8 h 32 · EV3 à 8 h 37 · atelier de reprise à 9 h')
+    'Ligne 30 · Relève · 9,00 $ · Imani · Autobus de 8 h 32 · EV3 à 8 h 37 · atelier de rattrapage à 9 h')
   imani.plan='09:00 make-up workshop'
   assert.equal(line(imani,'en-CA'),'Imani · 09:00 make-up workshop')
-  assert.equal(line(imani,'fr-CA'),'Imani · Atelier de reprise à 9 h')
+  assert.equal(line(imani,'fr-CA'),'Imani · Atelier de rattrapage à 9 h')
   // A plan nobody wrote a line for is left out, not shown in the wrong language.
   assert.equal(line({name:'Imani',plan:'something else'},'fr-CA'),'Imani')
 })
