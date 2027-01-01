@@ -131,6 +131,7 @@ import {advanceWind} from './things/wind-field/motion.ts'
 import {snowQA} from './things/snowfall-rendering/thing.ts'
 import {coverQA} from './things/snow-cover-accumulation/thing.ts'
 import {windQA} from './things/wind-field/thing.ts'
+import {treeQA} from './things/tree-framework/thing.ts'
 import {rainQA} from './things/rain-rendering/thing.ts'
 import {Repairs,shop as repairShop} from './repairs.ts'
 import {prices} from './city-state.ts'
@@ -1738,6 +1739,7 @@ async function start(){
     get snowQA(){return coverQA(city,snowQA(city))},
     get snowCoverQA(){return coverQA(city)},
     get windQA(){return windQA(city)},
+    get treeQA(){return treeQA(city)},
     get rainQA(){return rainQA(city)},
     get comfortQA(){return comfortQA(city)},
     get relationshipProbe(){
