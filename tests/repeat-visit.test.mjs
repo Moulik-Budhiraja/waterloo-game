@@ -176,6 +176,7 @@ test('every loader in the game bundle asks for the version the build listed',asy
 })
 
 test('no asset request overrules the cache policy of the server',()=>{
-  const forced=readdirSync('src',{recursive:true}).filter(f=>f.endsWith('.ts')&&/cache:\s*['"]/.test(readFileSync(join('src',f),'utf8')))
-  assert.deepEqual(forced,['weather.ts'])
+  // Live weather is never kept. World streaming asks past the cache only when a file fails its digest.
+  const forced=readdirSync('src',{recursive:true}).filter(f=>f.endsWith('.ts')&&/cache:\s*['"]/.test(readFileSync(join('src',f),'utf8'))).sort()
+  assert.deepEqual(forced,['things/world-streaming/index.ts','weather.ts'])
 })

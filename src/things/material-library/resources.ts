@@ -62,7 +62,7 @@ async function load(renderer:T.WebGLRenderer,signal:AbortSignal,options:Options)
 type Pack=Awaited<ReturnType<typeof load>>
 const pools=new WeakMap<T.WebGLRenderer,ReturnType<typeof pool>>()
 function pool(renderer:T.WebGLRenderer){
- let generation=0,owners=0,peak=0,timers=0
+ let generation=0,owners=0,peak=0
  let pack:Pack|undefined,last:Status|undefined,controller:AbortController|undefined,options:Options={}
  let ready:Promise<Status>
  const updates=new Set<()=>void>()
@@ -78,31 +78,16 @@ function pool(renderer:T.WebGLRenderer){
    if(id===generation){last=s;for(const fn of listeners)fn(s)}
    return s
   }
+  // steady.ts repeats a dropped or stalled request. There is no time limit:
+  // 5 MB behind the rest of the first visit takes minutes on a slow link.
   async function run(){
-   for(let attempt=0;;attempt++){
-    const abort=new AbortController()
-    const cancel=()=>abort.abort()
-    ctrl.signal.addEventListener('abort',cancel)
-    timers++
-    const timeout=setTimeout(cancel,8000)
-    let error=''
-    try{
-     const result=await load(renderer,abort.signal,next)
-     if(id!==generation||abort.signal.aborted){result.arrays.forEach(t=>t.dispose());throw Error('Obsolete generation')}
-     peak=Math.max(peak,(pack?.bytes??0)+result.bytes)
-     drop();pack=result;for(const update of updates)update()
-     return publish(null)
-    }catch(e){error=String(e)}
-    finally{clearTimeout(timeout);timers--;ctrl.signal.removeEventListener('abort',cancel)}
-    if(attempt||ctrl.signal.aborted||!abort.signal.aborted)return publish(error)
-    await new Promise<void>(resolve=>{
-     timers++
-     const timer=setTimeout(finish,2000)
-     function finish(){clearTimeout(timer);timers--;ctrl.signal.removeEventListener('abort',finish);resolve()}
-     ctrl.signal.addEventListener('abort',finish)
-    })
-    if(ctrl.signal.aborted)return publish('Cancelled')
-   }
+   try{
+    const result=await load(renderer,ctrl.signal,next)
+    if(id!==generation||ctrl.signal.aborted){result.arrays.forEach(t=>t.dispose());throw Error('Obsolete generation')}
+    peak=Math.max(peak,(pack?.bytes??0)+result.bytes)
+    drop();pack=result;for(const update of updates)update()
+    return publish(null)
+   }catch(e){return publish(String(e))}
   }
   return ready=run()
  }
@@ -130,7 +115,7 @@ function pool(renderer:T.WebGLRenderer){
     mine.add(listener);listeners.add(listener);if(last)fn(last)
     return ()=>{listeners.delete(listener);mine.delete(listener)}
    },
-   stats:()=>({generation,owners,listeners:listeners.size,timers,peak,bytes:pack?.bytes??0,arrays:pack?.arrays.length??0,levels:pack?10-pack.first:0,compressed:pack?.compressed??false,status:last}),
+   stats:()=>({generation,owners,listeners:listeners.size,peak,bytes:pack?.bytes??0,arrays:pack?.arrays.length??0,levels:pack?10-pack.first:0,compressed:pack?.compressed??false,status:last}),
    release(){
     if(closed)return
     closed=true;for(const fn of releases)fn()

@@ -1924,6 +1924,7 @@ export const messages=[
   message('shell.play.map','Map button',{},'Open campus map','Ouvrir la carte du campus'),
   message('shell.play.map-tip','Map shortcut',{},'Open campus map (M)','Ouvrir la carte du campus (M)'),
   message('shell.play.jump','Jump button and hint',{},'Jump','Sauter'),
+  message('shell.play.waiting','Connection lost or slow',{},'Waiting for the connection','En attente de la connexion'),
   message('shell.play.boundary','World edge warning',{},'Campus boundary','Limite du campus'),
   message('shell.play.dialog','Default dialog heading',{},'City interactions','Interactions en ville'),
   message('shell.help.move','Movement hint',{},'Move','Se déplacer'),
