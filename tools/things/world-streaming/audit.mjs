@@ -6,7 +6,7 @@ import {start,settle,pair} from './scale.mjs'
 import {adopted} from '../street-prop-instancing/rows.mjs'
 const read=path=>JSON.parse(readFileSync(path))
 // A hydrant or drain is stored as the fixture that its page publishes.
-const post=({family,p:[x,,z],a,code})=>family==='hydrant'?[x,z,a,family,code]:[x,z,a,'drain',family==='drain-double'?'double':null]
+const post=({family,p:[x,,z],a,code})=>family==='drain-double'?[x,z,a,'drain',code??'double']:[x,z,a,family,code??null]
 const order=(a,b)=>{const [x,z]=a.split('_').map(Number),[u,v]=b.split('_').map(Number);return x-u||z-v}
 export function coverage(root){
   const dir=join(root,'assets/things/world-streaming'),file=name=>read(join(dir,name))
