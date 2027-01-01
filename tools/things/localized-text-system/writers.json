@@ -136,6 +136,7 @@
     "src/things/localized-text-system/catalogue.ts | record | row.params",
     "src/things/localized-text-system/catalogue.ts | record | v",
     "src/things/localized-text-system/presentation.ts | present | owner",
+    "src/things/metalworking-station/press.ts | record | Date.UTC(t.year,t.month-1,t.day)/day",
     "src/things/movement-test-courses/sites.ts | present | city.cam.bearing",
     "src/things/perception/index.ts | record | e",
     "src/things/phone-network-and-numbers/routing.ts | notify | {type:'disconnected',event:r.event,target:r.target!,reason}",
