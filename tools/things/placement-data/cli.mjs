@@ -3,11 +3,13 @@ import {join,resolve,dirname,isAbsolute} from 'node:path'
 import {Readable} from 'node:stream'
 import {pipeline} from 'node:stream/promises'
 import {fileURLToPath} from 'node:url'
+import {gunzipSync} from 'node:zlib'
 import {observations} from './adapters.mjs'
 import {requireValue as check,shape} from './geometry.mjs'
 import {validate,resolve as reconcile,key,json,hash,unique,compare} from './records.mjs'
 import {pack,reader,partFile,pieces,limit} from './audit.mjs'
 import {touched,bounds,intersects} from '../../../src/things/placement-data/spatial.ts'
+import {pack as shrink,unpack} from '../../../src/things/placement-data/packed.ts'
 
 // JSON.parse validates the syntax. Check decoded member names before accepting its last-key wins result.
 export function parse(raw){
@@ -46,7 +48,8 @@ function getPaths(root,owner,family){
 function read(file,digest){
   const bytes=fs.readFileSync(file)
   if(digest)check(hash(bytes)===digest,'digest '+file)
-  return parse(bytes.toString())
+  const value=parse((file.endsWith('.gz')?gunzipSync(bytes):bytes).toString())
+  return value?.packed===1?unpack(value):value
 }
 function current(paths,owner,family){
   if(!fs.existsSync(paths.manifest))return
@@ -79,6 +82,15 @@ function compile(paths,owner,family,previous,max){
       counts.sources[input.source]=(counts.sources[input.source]??0)+input.count
     }catch(e){throw Error(input.file+' row/input '+e.message)}
   }
+  // A crosswalk names other registers' features for a footprint without a second
+  // copy of its outline: [source, feature, disposition, [[id, part], ...]].
+  if(config.links){
+    config.aliases=new Map()
+    for(const [source,feature,,homes] of read(safe(paths.t,config.links)))for(const [id,part] of homes??[]){
+      if(!config.aliases.has(id))config.aliases.set(id,[])
+      config.aliases.get(id).push({source,feature,part})
+    }
+  }
   const audit=reconcile(config,all,previous?.audit)
   const cells=new Map()
   for(const row of audit.records){
@@ -98,11 +110,12 @@ function compile(paths,owner,family,previous,max){
   }
   // Keep digests here and write each file's text when it is staged. A city
   // family's files do not fit in memory together.
-  const files=new Map()
-  const {index,parts,full}=pack(audit,previous?.audit,max),auditText=json(index)
-  const m={version:1,owner,family,counts,coverage,auditDigest:hash(auditText),cells:[]}
+  // A packed family writes each repeated value once and is small enough to keep.
+  const files=new Map(),encode=config.packed&&(v=>JSON.stringify(shrink(v,owner+'/'+family))+'\n')
+  const {index,parts,full}=pack(audit,previous?.audit,max,encode),auditText=json(index)
+  const m={version:1,owner,family,counts,coverage,auditDigest:hash(auditText),...encode&&{packed:true},cells:[]}
   for(const c of [...cells.values()].sort((a,b)=>a.x-b.x||a.z-b.z)){
-    const {x,z}=c,text=()=>json(c),digest=hash(text()),file=x+'_'+z+'_'+digest+'.json'
+    const {x,z}=c,bytes=encode&&encode(c),text=()=>bytes||json(c),digest=hash(text()),file=x+'_'+z+'_'+digest+'.json'
     files.set(file,{digest,text})
     m.cells.push({x,z,file,digest})
   }
@@ -205,18 +218,20 @@ export function readFamily(owner,family,{root=process.cwd(),audit=false}={}){
     source:m.audit.sources[r.positionSource]}))
   const ids=new Map(rows.map(r=>[r.id,r])),aliases=new Map(rows.flatMap(r=>r.aliases.map(a=>[json(a),r])))
   const index=new Map()
-  for(const c of m.cells){
-    const data=read(safe(paths.p,c.file),c.digest)
-    index.set(c,data.rows.map(({id,geometry})=>({id,geometry})))
+  // current() has verified every cell. Decode one when a query first needs it.
+  const list=c=>{
+    if(!index.has(c))index.set(c,read(safe(paths.p,c.file),c.digest).rows.map(({id,geometry})=>({id,geometry})))
+    return index.get(c)
   }
+  if(!m.packed)m.cells.forEach(list)
   return {revision:m.revision,coverage:m.coverage,audit:full,
     rows:()=>rows,get:id=>ids.get(id)??ids.get(owner+'/'+family+'/'+id),
     byAlias:(source,feature,part='')=>aliases.get(json({source,feature:String(feature),part})),
     query(rect){
       const r=bounds(rect),found=new Set()
-      for(const [c,list] of index){
+      for(const c of m.cells){
         if(c.x*25600>=r[2]||c.z*25600>=r[3]||(c.x+1)*25600<=r[0]||(c.z+1)*25600<=r[1])continue
-        for(const row of list)if(intersects(row.geometry,r))found.add(row.id)
+        for(const row of list(c))if(intersects(row.geometry,r))found.add(row.id)
       }
       return [...found].sort().map(id=>ids.get(id))
     }}

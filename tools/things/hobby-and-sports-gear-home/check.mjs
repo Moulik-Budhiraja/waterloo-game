@@ -3,6 +3,7 @@ import {Box3,Vector3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {build} from 'esbuild'
 import {catalogPlugin} from '../feature-modules/catalog.mjs'
+import {read} from '../building-classification/pages.mjs'
 import {readFileSync,existsSync,mkdtempSync,rmSync} from 'node:fs'
 import {chromium} from 'playwright-core'
 import {writeFileSync} from 'node:fs'
@@ -151,10 +152,9 @@ try{
       }
     }
     if(['7','coverage','audit'].includes(trials)){
-      const root='public/assets/things/building-classification/placements/footprints/'
       const cities={}
-      for(const c of JSON.parse(readFileSync(root+'manifest.json')).cells){
-        for(const b of JSON.parse(readFileSync(root+c.file)).rows){
+      for(const c of read('manifest.json').cells){
+        for(const b of read(c.file).rows){
           const match=b.id.match(/\/campus-(-?\d+)$/)
           if(match)cities[match[1]]=b.city
         }

@@ -8,7 +8,7 @@ const census={
  Kitchener:[[47405,5420,12900,3185,30800,90,15],[19090,29425,12795,10355,7510,6865,6025,7755]]
 }
 const homes=['detached','semi','row','duplex','apartment','other-attached','mobile']
-const residential=t=>homes.includes(t)||['mixed','accessory-dwelling'].includes(t)
+export const residential=t=>homes.includes(t)||['mixed','accessory-dwelling'].includes(t)
 export const era=y=>Number.isSafeInteger(y)&&y>0?bands[ends.findIndex(n=>n>=y)]:undefined
 const count=n=>Number.isSafeInteger(n)&&n>=0
 function rounded(n){
@@ -111,7 +111,8 @@ export function classify(r,observations){
    reason,alternatives:[],decision:value,rule:1,seed:12345,...extra}
  }
  function borrow(k){
-  const pick=choose(r,k,observations[k]??[])
+  const pool=observations[k]??[]
+  const pick=choose(r,k,typeof pool==='function'?pool():pool)
   if(!pick)return false
   set(k,pick.value,'Comparable survey observations',pick)
   return true
@@ -136,12 +137,15 @@ export function classify(r,observations){
   if(r.priorEra)basis.era.alternatives.push(r.priorEra)
  }
  else if(r.interval&&r.periods.length===1)set('era',r.periods[0],'Dated presence interval',{confidence:'interpreted'})
+ // A register's own estimate stays an estimate. It never dates a neighbour.
+ else if(r.periods.includes(era(r.estimate?.year)))set('era',era(r.estimate.year),r.estimate.reason,{originalYear:r.estimate.year})
  else if(!borrow('era')){
   const age=census[r.city][1],ids=r.periods.map(p=>bands.indexOf(p))
   set('era',home?bands[ranked(ids,age)]:r.periods[0],home?homeSource+' modal construction period':'Earliest compatible period')
  }
  if(r.year!=null&&!era(r.year))basis.era.alternatives.push({year:r.year,rejected:'Invalid original year'})
- if(r.interval)basis.era.interval=r.interval
+ if(r.estimate&&basis.era.originalYear!==r.estimate.year)basis.era.alternatives.push({year:r.estimate.year,rejected:r.estimate.reason+'. '+(r.year?'A recorded year replaces it':'Dated surveys exclude it')})
+ if(r.interval)Object.assign(basis.era,{interval:r.interval},r.bounds&&{bounds:r.bounds})
  if(r.storeys!=null){assert(count(r.storeys));direct('storeys',r.storeys)}
  else if(r.noFloor)set('storeys',0,'No above-grade floor')
  else if(floors(r.eave,home))set('storeys',floors(r.eave,home),'Measured eave in metres',{eave:r.eave})

@@ -4,6 +4,7 @@ import {readFileSync,writeFileSync,globSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {survey,consumers} from '../../../src/things/checkout-counters-and-tills/city.ts'
 import {site,data} from '../../../tests/world.mjs'
+import {read} from '../building-classification/pages.mjs'
 const json=file=>JSON.parse(readFileSync(file))
 const audit=json(process.argv[2])
 assert.deepEqual(audit.consumers,Object.keys(consumers).sort())
@@ -12,7 +13,7 @@ const imports=new Map(),aliases=new Map()
 for(const file of files){
   const {cell}=json(file).payload
   if(!cell)continue
-  for(const r of json('public/assets/things/building-classification/placements/footprints/'+cell.file).rows){
+  for(const r of read(cell.file).rows){
     if(imports.has(r.id))continue
     const row={id:r.id,city:r.city,type:r.attributes.type,date:r.attributes.basis.type.date,
       businessUnits:r.attributes.businessUnits,source:r.positionSource,disposition:'no authored sales anchor'}

@@ -1,5 +1,6 @@
 import type {Placement,Geometry,Coverage,Source,Pair} from './index.ts'
 import {intersects,side} from './spatial.ts'
+import {unpack} from './packed.ts'
 
 export type Cell={x:number,z:number,file:string,digest:string}
 type Manifest={cells:Cell[],revision:string,coverage:Coverage[],counts:Record<string,number|Record<string,number>>}
@@ -19,7 +20,8 @@ function requireValid(ok:unknown,field:string){
   if(!ok)throw Error('Invalid '+field)
 }
 function parse(bytes:ArrayBuffer,layer:string){
-  const data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))
+  let data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))
+  if(data.packed)data=unpack(data)
   requireValid(data.version===1&&data.owner+'/'+data.family===layer&&key(data.owner)&&key(data.family),'layer or version')
   return data
 }
@@ -120,7 +122,8 @@ class CellRow {
     for(const e of row.evidence)for(const data of [e.fields,e.properties]){
       if(!data)continue
       for(const field of ['geometry','anchor','attributes','support'] as const){
-        if(same(data[field],row[field]))data[field]=row[field]
+        // A packed cell already shares them, and an earlier row may have frozen them.
+        if(data[field]!==row[field]&&same(data[field],row[field]))data[field]=row[field]
       }
     }
     this.row=row

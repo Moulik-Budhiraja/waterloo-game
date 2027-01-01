@@ -1,4 +1,6 @@
 import {complete} from './first.mjs'
+import {extend} from './citywide.mjs'
+import {gunzipSync} from 'node:zlib'
 import {pages,base} from './pages.mjs'
 import {ShapeUtils,Vector2} from 'three'
 import fs from 'node:fs'
@@ -110,6 +112,19 @@ export function inventory({blocks,date,controls,pages}=snapshot(),isolated=false
   return files
 }
 
+// Citywide inputs arrive compressed. Compare those by content, since another
+// build of zlib may compress the same bytes differently.
+function* stored(files,dir){
+  files.family.inputs.sort((a,b)=>compare(a.source,b.source))
+  for(const [name,value] of Object.entries(files)){
+    const gz=name.endsWith('.gz')
+    yield [join(dir,gz?name:name+'.json'),gz?value:json(value)]
+  }
+}
+function matches(path,bytes){
+  const text=b=>path.endsWith('.gz')?gunzipSync(b):Buffer.from(b)
+  assert(text(fs.readFileSync(path)).equals(text(bytes)),'input drift '+path)
+}
 export const directory=root=>join(root,'tools/things',owner,'placements',family)
 export function survey(action,root,files=inventory(),beforeSwitch){
   fs.mkdirSync(root,{recursive:true})
@@ -117,10 +132,8 @@ export function survey(action,root,files=inventory(),beforeSwitch){
   assert(!(root+sep).startsWith(fs.realpathSync('.')+sep),'private fixture root required')
   const dir=directory(root)
   fs.mkdirSync(dir,{recursive:true})
-  files.family.inputs.sort((a,b)=>compare(a.source,b.source))
-  for(const [name,value] of Object.entries(files)){
-    const bytes=json(value),path=join(dir,name+'.json')
-    if(action==='check')assert.equal(fs.readFileSync(path,'utf8'),bytes,'input drift '+name)
+  for(const [path,bytes] of stored(files,dir)){
+    if(action==='check')matches(path,bytes)
     else fs.writeFileSync(path,bytes)
   }
   return run(action,owner,family,{root,beforeSwitch})
@@ -145,27 +158,26 @@ export function readBuildings(root,audit=false){
 // Build a private release including the companion page references. Nothing
 // becomes visible to a reader until the whole directory has been verified.
 export function release(action,root,packed){
-  const files=complete(inventory())
+  const files=extend(complete(inventory()))
   const version=read(join(packed,'assets/things/world-streaming/start.json')).version
   const tiles=read('public/assets/campus.json').tiles
-  if(action==='inspect'||action==='check'){
-    if(action==='check'){
-      for(const [name,value] of Object.entries(files)){
-        if(name==='family')value.inputs.sort((a,b)=>compare(a.source,b.source))
-        assert.equal(hash(fs.readFileSync(join(directory(root),name+'.json'))),hash(json(value)),'input drift '+name)
-      }
-      const result=run('check',owner,family,{root})
-      pages(root,version,tiles,true)
-      return result
-    }
-    return survey(action,root,files)
+  if(action==='check'){
+    for(const pair of stored(files,directory(root)))matches(...pair)
+    const result=run('check',owner,family,{root})
+    pages(root,version,tiles,true)
+    return result
   }
+  if(action==='inspect')return survey(action,root,files)
   assert.equal(action,'build')
   root=resolve(root)
   const parent=fs.realpathSync(dirname(root))
   assert(!(parent+sep).startsWith(fs.realpathSync('.')+sep)&&!fs.existsSync(root),'choose a fresh private release directory')
   const stage=fs.mkdtempSync(join(parent,'.buildings-'))
   try{
+    // Start from the published release, so its rows keep their history and any
+    // that would disappear are reported.
+    for(const dir of [join('tools/things',owner,'placements',family,'audit'),base])
+      if(fs.existsSync(dir))fs.cpSync(dir,join(stage,dir),{recursive:true,filter:f=>!f.endsWith('/pages')})
     const result=survey('build',stage,files)
     pages(stage,version,tiles)
     pages(stage,version,tiles,true)

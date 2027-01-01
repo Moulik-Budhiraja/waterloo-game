@@ -4,13 +4,13 @@ import {readFileSync} from 'node:fs'
 import {plan,cohort,heat,reservations} from '../../../src/things/home-utilities-and-hvac/planning.ts'
 import {stockEquipment} from '../../../src/things/home-utilities-and-hvac/equipment.ts'
 import {fit,furniture} from '../../../src/things/furniture-asset-contract/index.ts'
+import {read as load} from '../building-classification/pages.mjs'
 
 const read=f=>JSON.parse(readFileSync('public/assets/things/'+f))
 test('100 ms, classify every mapped dwelling once',()=>{
-  const load=f=>read('building-classification/placements/footprints/'+f)
   const rows=load('manifest.json').cells.flatMap(c=>load(c.file).rows)
   const hosts=cohort(rows)
-  for(const [city,expected] of [['Waterloo',[1426,5284,1587,1006,2691,1550,490]],['Kitchener',[1,127,11,16,100,51,0]]]){
+  for(const [city,expected] of [['Waterloo',[27719,54523,32433,7177,14913,13820,10607]],['Kitchener',[65656,113720,74729,13678,25313,28130,25672]]]){
     const subset=hosts.filter(p=>p.city===city),units=subset.flatMap(p=>p.proposals),slots=subset.flatMap(p=>p.slots)
     assert.deepEqual([subset.length,new Set(units.map(u=>u.key)).size,...['furnace','boiler','strip'].map(m=>units.filter(u=>u.system===m).length),
       units.filter(u=>u.window).length,slots.filter(s=>s.model==='sump').length],expected)

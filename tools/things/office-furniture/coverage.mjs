@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {sites} from '../../../src/things/banking-and-cards/coverage.ts'
 import {layout} from '../../../src/things/office-furniture/index.ts'
-const read=file=>JSON.parse(readFileSync('public/assets/things/building-classification/placements/footprints/'+file))
+import {read} from '../building-classification/pages.mjs'
 const {revision,cells}=read('manifest.json')
 const pages=cells.map(c=>read(c.file).rows)
 const clinics=[...readFileSync('src/things/map-icon-set/campus.ts','utf8').matchAll(/\[(\d+),"(clinic|dental)",/g)]

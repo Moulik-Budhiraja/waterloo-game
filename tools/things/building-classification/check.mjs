@@ -12,8 +12,9 @@ import {cases} from './cases.mjs'
 import {driver} from './driver.mjs'
 import {surveyReads,lifetime} from './live.mjs'
 import {decisions} from './decisions.mjs'
-assert(['1','2'].includes(process.argv[2]))
-const selected=process.argv[2]==='1'?cases:[...cases,surveyReads,decisions,lifetime]
+import {joins,locality} from './consumers.mjs'
+assert(['1','2','3'].includes(process.argv[2]))
+const selected=process.argv[2]==='1'?cases:[...cases,surveyReads,decisions,lifetime,...process.argv[2]==='3'?[joins,locality]:[]]
 mkdirSync(process.argv[3])
 const out=realpathSync(process.argv[3])
 assert(!(out+sep).startsWith(realpathSync('.')+sep))

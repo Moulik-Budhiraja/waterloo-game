@@ -2,8 +2,14 @@ import fs from 'node:fs'
 import {join} from 'node:path'
 import assert from 'node:assert/strict'
 import {hash,json} from '../placement-data/records.mjs'
+import {unpack} from '../../../src/things/placement-data/packed.ts'
 const directory='assets/things/building-classification/placements/footprints'
 export const base='public/'+directory
+// One published file of the family as plain data: the manifest, a page or a cell.
+export function read(file){
+ const data=JSON.parse(fs.readFileSync(join(base,file)))
+ return data.packed===1?unpack(data):data
+}
 export function pages(root,version,keys,check=false){
  return packPages(join(root,'public'),version,keys,check)
 }

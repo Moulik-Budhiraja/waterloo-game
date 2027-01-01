@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {appearance,draw,leisure,propose} from '../../../src/things/home-electronics/stock.ts'
 import {accepts,electronics} from '../../../src/things/home-electronics/index.ts'
+import {read as published} from '../building-classification/pages.mjs'
 
 export async function coverage(out){
   for(const id of ['home-electronics','living-and-family-rooms-generator']){
@@ -12,9 +13,8 @@ export async function coverage(out){
   }
   const read=file=>JSON.parse(readFileSync('public/assets/'+file))
   const {households,people}=read('population.json')
-  const path='things/building-classification/placements/footprints/'
   const stock=new Map()
-  for(const c of read(path+'manifest.json').cells)for(const r of read(path+c.file).rows)stock.set(r.id,r)
+  for(const c of published('manifest.json').cells)for(const r of published(c.file).rows)stock.set(r.id,r)
   const homes=new Map()
   for(const b of stock.values())for(const alias of b.aliases)if(alias.source==='campus'&&!alias.part){
     assert(!homes.has(alias.feature)||homes.get(alias.feature)===b)

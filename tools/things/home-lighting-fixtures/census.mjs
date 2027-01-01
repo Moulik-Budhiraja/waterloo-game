@@ -1,9 +1,9 @@
-import {readFileSync,existsSync} from 'node:fs'
+import {existsSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {census,select,grid,boardClear,chinaClear} from '../../../src/things/home-lighting-fixtures/coverage.ts'
+import {read} from '../building-classification/pages.mjs'
 
 export function verify(){
-  const read=name=>JSON.parse(readFileSync('public/assets/things/building-classification/placements/footprints/'+name))
   const {cells,revision}=read('manifest.json'),buildings=new Map()
   for(const {file} of cells)for(const b of read(file).rows)buildings.set(b.id,b)
   const totals=[]
