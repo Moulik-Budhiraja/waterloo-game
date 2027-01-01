@@ -26,7 +26,7 @@ export function ground(service:PhysicsService,p:V,above=.32,below=.35):Floor|und
   if(moving)velocity.add(vec(moving.spin).cross(delta(vec(hit.point),vec(moving.position))))
   return {p:vec(hit.point),normal:vec(hit.normal),support:hit.body,velocity}
 }
-export function clear(service:PhysicsService,from:V,to:V,height=standing,only=firm(service)){
+export function clear(service:PhysicsService,from:V,to:V,height=standing,only:typeof filter=firm(service)){
   // The small sole clearance accommodates the contact solver's resting slop.
   const pose=(p:V)=>({position:[p.x,p.y+height/2+.012,p.z] as [number,number,number]})
   return !service.sweep({kind:'capsule',radius:r,halfLength:Math.max(0,height/2-r)},pose(from),pose(to),only)
