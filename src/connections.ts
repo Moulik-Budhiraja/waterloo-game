@@ -7,7 +7,7 @@ import {action as promptText,caption} from './things/localized-text-system/contr
 import {allowed} from './things/player-activity-state/live.ts'
 import {box,load,previewStock,type Stock,shortage,shortageCaption,shortageReasons,cargo,kitchenLines,nextStop,stockOffer,counterOffer,transfer,steward,pickupSpot,customer} from './supply.ts'
 import {collisionAid} from './recovery.ts'
-import {shiftWaitRefused,mealDue,serviceNotice,shiftPage,syncShift,trainingWindow,wageEvent,type Workplace} from './shifts.ts'
+import {shiftWaitRefused,mealDue,payShift,serviceNotice,shiftPage,syncShift,tillCustomer,trainingWindow,wageEvent,type Workplace} from './shifts.ts'
 import {decided} from './things/email-and-notices/journal.ts'
 import {Devices} from './device-services.ts'
 import {handset,paintApps,refreshClock,type HandsetRenderer} from './handset.ts'
@@ -39,7 +39,8 @@ const names=['Sedan','SUV','Hatchback','Sports car']
 
 import {exchangeContact} from './city-state.ts'
 export class Connections {
-  classifieds?:{open:()=>void,key:(e:KeyboardEvent)=>boolean,leave:()=>void}
+  classifieds?:{open:()=>void,key:(e:KeyboardEvent)=>boolean,leave:()=>void,
+    topic?:(id:number,choices:Choice[],valid:()=>boolean)=>void,tick?:(avatar:Person)=>void,presenting?:()=>boolean}
   mail?:{options:(choices:Choice[])=>void}
   voice?:{turn:(actor:Person,line:Reference,valid:()=>boolean)=>void,advance:()=>void,close:()=>void}
   mobile?:ReturnType<typeof import('./things/phone-network-and-numbers/live.ts').mobile>
@@ -111,7 +112,7 @@ export class Connections {
   combination=0
   meals=new Map<number,{type:Product,start:number,interval:number,hands:Gestures,receipt?:{point:Vector3,yaw:number}}>()
   get presentingOrder(){
-    if(this.exchange&&this.exchange.kind!=='message')return true
+    if(this.exchange&&this.exchange.kind!=='message'||this.classifieds?.presenting?.())return true
     if(this.meals.size)for(const meal of this.meals.values()){
       if(meal.receipt&&this.p.elapsed-meal.start<.34)return true
     }
@@ -143,10 +144,7 @@ export class Connections {
     this.drive=new Driving(motors.map,crowd.phys)
     life.deliveryTarget=()=>this.state.data.work?.kind==='lunch'?this.state.data.work.customer.id:undefined
     life.talk=r=>this.talk(r)
-    crowd.pickup=()=>{
-      const s=this.state.data.employment
-      if(s?.phase==='working'&&!s.served&&!mealDue(s))return s.meal?9000000021:9000000018
-    }
+    crowd.pickup=()=>tillCustomer(this.state)
     crowd.cashier=()=>{
       const s=this.state.data.employment,m=this.clock()
       if(serviceNotice(s,m)||s?.phase==='working')return
@@ -657,9 +655,10 @@ export class Connections {
   private workplace():Workplace{
     const d=this.state.data
     const id=this.crowd.pickup()
-    const customer=id&&this.crowd.selected.find(r=>r.id===id&&r.actor?.person.group.visible&&this.near(r,2.8)&&
-      !this.crowd.encounters.active.has(r.id)&&(d.people[r.id]?.trust??0)>=0)
-    return {customer:customer?id:undefined,day:this.workDay(),minute:this.clock(),people:this.workers,here:this.atTill(),
+    const present=id&&this.crowd.selected.some(r=>r.id===id&&r.actor?.person.group.visible&&this.near(r,2.8)&&
+      !this.crowd.encounters.active.has(r.id))?id:undefined
+    const refusing=present&&(d.people[present]?.trust??0)<0?present:undefined
+    return {customer:refusing?undefined:present,refusing,day:this.workDay(),minute:this.clock(),people:this.workers,here:this.atTill(),
       inCar:!!(this.drive?.car||this.passage?.passengerCar),
       busy:!this.allows('work','work',1)||!!(d.custody||d.work||d.item||this.crowd.encounters.carrying!==undefined)}
   }
@@ -705,7 +704,7 @@ export class Connections {
             const {employment,history,historyText}=d,wage=wageEvent(undo.employment)
             Object.assign(d,undo)
             // A refused wait takes back the wage with the work. If the wallet can't, keep both.
-            if(s.receipts.length>undo.employment.receipts.length&&this.state.money&&!this.state.money.reverse(wage))
+            if(s.receipts.length>undo.employment.receipts.length&&!s.receipts.at(-1)!.due&&this.state.money&&!this.state.money.reverse(wage))
               Object.assign(d,{employment,history,historyText})
             else if(this.drive?.car)shiftWaitRefused(undo.employment,'driver')
             else if(this.crowd.phys?.riding||this.life?.commute?.aboard)shiftWaitRefused(undo.employment,'transit')
@@ -924,6 +923,7 @@ export class Connections {
     this.state.save()
     if(!line)this.numbers?.topic(id,choices,()=>this.speaking(r))
     if(!line)this.dating?.topic(id,choices,()=>this.speaking(r))
+    if(!line)this.classifieds?.topic?.(id,choices,()=>this.speaking(r))
     if(!line)this.makerTopic?.(r,choices,()=>this.speaking(r),opening)
     if(readout)line=readout
     this.show(ref('connections.heading.resident',{name:literal(firstName(id)),
@@ -1312,6 +1312,7 @@ export class Connections {
     if(batch&&(this.stockStamp?.()??this.workDay()*1440+Math.floor(this.clock()))>batch.start+batch.minute)this.stock()
     const s=this.state.data.employment
     if(s&&(s.phase==='working'||Math.floor(this.clock())>s.minute||this.workDay()>s.day))syncShift(this.state,this.workplace())
+    payShift(this.state)
     // The clock can sync the roster before this frame. Compare with the choice actually shown.
     const shown=this.shiftShown
     if(shown&&s&&this.open&&this.panel.dataset.page===shown.page&&
@@ -1345,6 +1346,7 @@ export class Connections {
   tick(dt:number,avatar:Person){
     const {life,p,drive,state,crowd}=this,d=state.data
     this.devices.tick(avatar)
+    this.classifieds?.tick?.(avatar)
     avatar.group.visible=!drive.car
     document.body.classList.toggle('driving',!!drive.car)
     for(const [id,meal] of this.meals){

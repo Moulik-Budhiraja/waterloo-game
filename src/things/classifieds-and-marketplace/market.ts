@@ -1,4 +1,5 @@
 import {freeze,type Inventory} from '../inventory-and-ownership/index.ts'
+import type {Place as Custody} from '../inventory-and-ownership/graph.ts'
 import {allowed,reachable} from '../inventory-and-ownership/rights.ts'
 
 export const kinds=['book','bike','furniture','sublet','roommate','pet','job'] as const
@@ -7,15 +8,25 @@ export type Facts={start?:number,end?:number,duration?:number,observed?:number,m
 export type Copy={title:string,description:string,price:number}
 export type Source=Copy&{id:string,subject:string,author:string,city:'Waterloo'|'Kitchener',area:string,kind:Kind,
   revision:number,active:boolean,inferred:boolean,until:number,facts:Facts,storage?:string,children?:string[],committed?:boolean}
-export type Post=Copy&{id:string,source:string,version:number,revision:number,author:string,created:number,close:number,state:string}
-type Note={from:string,text:string,at:number,delivered:number,answer:number,intent:string}
-type Chat={id:string,post:string,buyer:string,lines:Note[],buyerRead:number,authorRead:number}
+export type Post=Copy&{id:string,source:string,version:number,revision:number,author:string,created:number,close:number,state:string,
+  buyers?:{next:number,tried:string[]}}
+export type Bid={price:number,until:number,state:'open'|'countered'|'declined'|'expired'|'accepted'|'unavailable'}
+type Note={from:string,text:string,at:number,delivered:number,answer:number,intent:string,bid?:Bid}
+export type Chat={id:string,post:string,buyer:string,lines:Note[],buyerRead:number,authorRead:number}
+export type Point=[number,number]
+// The player stands on the first spot. Between two residents that is the buyer.
+export type Place={lot:number,name:string,x:number,y:number,z:number,spots:[Point,Point]}
+export type Deal={id:string,chat:string,line:number,seller:string,buyer:string,subject:string,price:number,version:number,
+  revision:number,at:number,start:number,end:number,travel:Record<string,number>,place:Place,moved?:Place,
+  state:'booked'|'reaching'|'sold'|'cancelled'|'missed'|'unavailable'|'disputed',intent?:{at:number,to:Custody},
+  walk?:{x:number,y:number,z:number,at:number},closed?:number,ended?:number}
 export type Command={actor:string,producer:string,event:string,serial:number,at:number,target:string,expected:number,
-  op:'publish'|'edit'|'withdraw'|'resolve'|'send'|'read',copy?:Copy,text?:string,intent?:string,through?:number}
+  op:typeof ops[number],copy?:Copy,text?:string,intent?:string,through?:number,price?:number,to?:Custody}
+const ops=['publish','edit','withdraw','resolve','send','read','offer','counter','accept','decline','cancel','exchange','move'] as const
 type Receipt={command:Command,id:string}
-export type State={sources:Source[],posts:Post[],chats:Chat[],receipts:Receipt[],drafts:{key:string,value:string}[],sequence:number}
+export type State={sources:Source[],posts:Post[],chats:Chat[],receipts:Receipt[],drafts:{key:string,value:string}[],sequence:number,deals?:Deal[]}
 export const empty=():State=>({sources:[],posts:[],chats:[],receipts:[],drafts:[],sequence:0})
-export const minute=60000,day=1440*minute
+export const minute=60000,day=1440*minute,patience=120*minute,wait=20*minute
 export const good=(k:Kind)=>k==='book'||k==='bike'||k==='furniture'
 export const lifetime=(s:Source)=>day*(s.kind==='pet'?30:['sublet','roommate'].includes(s.kind)?14:7)
 export function deadline(s:Source,t:number){
@@ -67,14 +78,20 @@ export function chat(d:State,id:string,a:string){
 }
 export function visible(c:Chat,a:string){return c.lines.filter(l=>l.from===a||l.delivered)}
 export function readKey(c:Chat,a:string){return c.buyer===a?'buyerRead':'authorRead'}
+export const live=(x:Deal)=>x.state==='booked'||x.state==='reaching'
+export const deal=(d:State,id:string,a?:string)=>d.deals?.find(x=>x.id===id&&(a===undefined||x.seller===a||x.buyer===a))
+export const standing=(c:Chat)=>c.lines.find(l=>l.bid?.state==='open')
+// What a resident takes for an ad asking this much, and bids for it first.
+export const least=(ask:number)=>Math.ceil(4*ask/5)
+const offered=(price:number)=>'Offer: $'+price
 export type Filters={city?:string,kind?:string,max?:number,search?:string}
 export type Cursor={anchor:number,time:number,id:string}
 const fold=(v:string)=>v.normalize('NFC').toUpperCase().toLowerCase().normalize('NFC')
 export function project(d:State,p:Post,a:string){
   const {kind,area,city,facts}=source(d,p.source)
-  const {author,source:_,...row}=p
+  const {author,source:_,buyers,...row}=p
   return {...row,kind,area,city,facts,own:a===author,basis:kind==='pet'?'':kind==='roommate'||kind==='sublet'?'/month':kind==='job'?' total':'',
-    actions:p.state!=='open'?[]:a===author?['edit',good(kind)?'withdraw':'resolve']:['send']}
+    actions:p.state!=='open'?[]:a===author?['edit',good(kind)?'withdraw':'resolve']:good(kind)?['send','offer']:['send']}
 }
 export function query(d:State,a:string,f:Filters={},cursor?:Cursor){
   const anchor=cursor?.anchor??d.posts.length,terms=fold(f.search??'').split(/\s+/)
@@ -87,21 +104,42 @@ export function query(d:State,a:string,f:Filters={},cursor?:Cursor){
   const last=rows[11]
   return freeze(structuredClone({rows:rows.slice(0,12).map(p=>project(d,p,a)),next:rows.length>12?{anchor,time:last.created,id:last.id}:null}))
 }
+const closed=['changed','expired','unavailable']
+function validPlace(p:Place){
+  return nat(Math.abs(p.lot))&&!!clean(p.name)&&[p.x,p.y,p.z].every(Number.isFinite)&&p.spots.length===2&&
+    p.spots.every(q=>q.length===2&&q.every(Number.isFinite))
+}
+function validDeals(d:State){
+  return (d.deals??[]).every((x,i)=>{
+    const c=d.chats.find(c=>c.id===x.chat)!,p=post(d,c.post),l=c.lines[x.line-1],walk=x.walk
+    return x.id==='D'+(i+1)&&l.bid?.state==='accepted'&&l.bid.price===x.price&&x.seller===p.author&&x.buyer===c.buyer&&
+      x.subject===source(d,p.source).subject&&nat(x.version)&&x.version<=p.version&&nat(x.at)&&x.at>=l.at&&x.start%minute===0&&
+      x.start>=x.at+15*minute&&x.start<=x.at+day&&x.end===x.start+wait&&x.end<=p.close&&validPlace(x.place)&&(!x.moved||validPlace(x.moved))&&
+      Object.entries(x.travel).every(([a,ms])=>(a===x.seller||a===x.buyer)&&nat(ms)&&x.start-ms>=x.at)&&
+      (!walk||[walk.x,walk.y,walk.z].every(Number.isFinite)&&nat(walk.at))&&
+      ['booked','reaching','sold','cancelled','missed','unavailable','disputed'].includes(x.state)&&
+      (x.state==='reaching')===!!x.intent&&(!x.intent||nat(x.intent.at)&&!!x.intent.to)&&
+      (live(x)?x.closed===undefined&&x.ended===undefined&&p.state==='reserved':nat(x.closed)&&x.closed>=x.at&&nat(x.ended)&&x.ended>x.revision)&&
+      (x.state!=='sold'||p.state==='sold')
+  })
+}
 export function accepts(raw:unknown):raw is State{
   try{
-    const d=raw as State,live=new Set<string>(),marks=new Map<string,number>(),keys=new Set<string>()
+    const d=raw as State,active=new Set<string>(),marks=new Map<string,number>(),keys=new Set<string>(),deals=d.deals??[]
     const unique=(xs:string[])=>xs.length===new Set(xs).size
     if(!nat(d.sequence)||!unique(d.sources.map(s=>s.id))||!d.sources.every(validSource)||
       !unique(d.drafts.map(r=>r.key))||!d.drafts.every(r=>clean(r.key)&&typeof r.value==='string'&&r.value.length<=4096))return false
     for(const [i,p] of d.posts.entries()){
-      const s=source(d,p.source)
+      const s=source(d,p.source),b=p.buyers
       if(p.id!=='L'+(i+1)||p.author!==s.author||!validCopy(p,s.kind)||!nat(p.created)||!nat(p.close)||p.close<=p.created||
         p.close>p.created+lifetime(s)||!nat(p.revision)||p.revision<1||!nat(p.version)||!p.version||p.version>s.revision||
-        !['open','withdrawn','expired','resolved','unavailable','changed'].includes(p.state))return false
-      if(p.state==='open'){
-        if(live.has(s.subject)||!s.active||p.version!==s.revision)return false
-        live.add(s.subject)
+        b&&(!nat(b.next)||!unique(b.tried)||!b.tried.every(a=>clean(a)))||
+        !['open','withdrawn','resolved','reserved','sold',...closed].includes(p.state))return false
+      if(p.state==='open'||p.state==='reserved'){
+        if(active.has(s.subject)||!s.active||p.version!==s.revision)return false
+        active.add(s.subject)
       }
+      if(deals.filter(x=>live(x)&&d.chats.find(c=>c.id===x.chat)?.post===p.id).length!==Number(p.state==='reserved'))return false
     }
     if(!unique(d.chats.map(c=>JSON.stringify([c.post,c.buyer]))))return false
     for(const [i,c] of d.chats.entries()){
@@ -110,85 +148,281 @@ export function accepts(raw:unknown):raw is State{
       for(const a of [p.author,c.buyer])if(!nat(c[readKey(c,a)])||c[readKey(c,a)]>visible(c,a).length)return false
       if(!c.lines.every((l,j)=>[p.author,c.buyer].includes(l.from)&&clean(l.text)&&nat(l.at)&&l.at>=(c.lines[j-1]?.at??p.created)&&
         l.at<p.close&&nat(l.delivered)&&(!l.delivered||l.delivered>=l.at)&&nat(l.answer)&&(!l.answer||l.delivered&&l.answer>=l.delivered+5*minute)))return false
+      const bids=c.lines.filter(l=>l.bid)
+      if(bids.filter(l=>l.bid!.state==='open').length>Number(p.state==='open')||!bids.every(l=>{
+        const {price,until,state}=l.bid!
+        return nat(price)&&price>=1&&price<=100000&&l.text===offered(price)&&nat(until)&&until>l.at&&until<=Math.min(p.close,l.at+patience)&&
+          ['open','countered','declined','expired','accepted','unavailable'].includes(state)&&
+          deals.filter(x=>x.chat===c.id&&x.line===c.lines.indexOf(l)+1).length===Number(state==='accepted')
+      }))return false
     }
-    const publications=new Set<string>(),versions=new Map<string,number>(),sent=new Map<string,number>(),owners=new Map<string,string>()
+    if(!validDeals(d))return false
+    const sent=new Map<string,number>(),owners=new Map<string,string>(),latest=new Map<string,number>()
+    // Each publication, edit, closure, reservation and its end takes exactly one revision of the ad.
+    const revisions=new Map(d.posts.map(p=>[p.id,[] as number[]]))
+    for(const x of deals)revisions.get(d.chats.find(c=>c.id===x.chat)!.post)!.push(x.revision,...x.ended?[x.ended]:[])
+    const booked=new Set(d.posts.filter(p=>revisions.get(p.id)!.length).map(p=>p.id))
     for(const {command:q,id} of d.receipts){
       if(owners.has(q.producer)&&owners.get(q.producer)!==q.actor)return false
       owners.set(q.producer,q.actor)
       if(!clean(q.actor)||!clean(q.producer)||!clean(q.event)||!nat(q.at)||!nat(q.expected)||!nat(q.serial)||
-        q.serial!==(marks.get(q.producer)??0)+1||keys.has(q.event)||!['publish','edit','withdraw','resolve','send','read'].includes(q.op))return false
-      if(q.op==='send'||q.op==='read'){
-        const c=chat(d,id,q.actor)
-        if(!c||!publications.has(c.post)||q.expected!==(versions.get(c.post)??0)&&q.op==='send')return false
-        if(q.op==='send'){
-          const index=sent.get(id)??0,line=c.lines.filter(l=>l.intent!=='automatic')[index]
-          if(!line||line.text!==clean(q.text!)||line.at!==q.at||line.from!==q.actor)return false
-          sent.set(id,index+1)
-        }
-        if(q.op==='send'?!clean(q.text!)||c.post!==q.target:c.id!==q.target)return false
+        q.serial!==(marks.get(q.producer)??0)+1||keys.has(q.event)||!ops.includes(q.op))return false
+      const x=['accept','cancel','exchange','move'].includes(q.op)?deal(d,id,q.actor):undefined
+      const c=chat(d,x?.chat??id,q.actor),p=post(d,c?.post??id),seen=latest.get(p?.id)
+      if(!p)return false
+      const current=seen!==undefined&&(booked.has(p.id)?q.expected>=seen&&q.expected<=p.revision:q.expected===seen)
+      if(['send','offer','counter'].includes(q.op)){
+        const index=sent.get(id)??0,line=c?.lines.filter(l=>l.intent!=='automatic')[index]
+        if(!c||!current||!line||line.at!==q.at||line.from!==q.actor||q.target!==(q.op==='counter'?c.id:p.id)||
+          line.text!==(q.op==='send'?clean(q.text!):offered(q.price!))||(q.op==='send')!==!line.bid)return false
+        sent.set(id,index+1)
+      }else if(q.op==='read'||q.op==='decline'){
+        if(!c||seen===undefined||c.id!==q.target||q.op==='decline'&&c.lines[q.through!-1]?.bid?.state!=='declined')return false
+      }else if(x){
+        if(!current||q.target!==(q.op==='accept'?x.chat:x.id)||q.op==='accept'&&(x.at!==q.at||x.revision!==q.expected+1)||
+          q.op==='cancel'&&(x.state!=='cancelled'||x.ended!==q.expected+1))return false
       }else{
-        const p=post(d,id)
+        if(c||['accept','cancel','exchange','move'].includes(q.op))return false
         if(q.op==='publish'){
-          if(publications.has(id)||q.at!==p?.created||q.expected!==p.version)return false
-          publications.add(id);versions.set(id,1)
+          if(seen!==undefined||q.at!==p.created||q.expected!==p.version)return false
+          latest.set(id,1);revisions.get(id)!.push(1)
         }else{
-          if(versions.get(id)!==q.expected)return false
-          versions.set(id,q.expected+1)
+          if(!current)return false
+          latest.set(id,q.expected+1);revisions.get(id)!.push(q.expected+1)
         }
-        if(!p||p.author!==q.actor||q.target!==(q.op==='publish'?p.source:id)||q.copy&&!validCopy(q.copy,source(d,p.source).kind))return false
+        if(p.author!==q.actor||q.target!==(q.op==='publish'?p.source:id)||q.copy&&!validCopy(q.copy,source(d,p.source).kind))return false
       }
       keys.add(q.event);marks.set(q.producer,q.serial)
     }
-    return d.posts.every(p=>publications.has(p.id)&&p.revision===(versions.get(p.id)??0)+(['changed','expired','unavailable'].includes(p.state)?1:0))&&
-      d.chats.every(c=>sent.get(c.id)===c.lines.filter(l=>l.intent!=='automatic').length)
+    return d.posts.every(p=>{
+      const used=revisions.get(p.id)!.sort((a,b)=>a-b)
+      if(closed.includes(p.state)&&used.length<p.revision)used.push(p.revision)
+      return latest.has(p.id)&&used.length===p.revision&&used.every((n,i)=>n===i+1)
+    })&&d.chats.every(c=>(sent.get(c.id)??0)===c.lines.filter(l=>l.intent!=='automatic').length)
   }catch{return false}
 }
 
+export type Meeting={place:Place,travel:Record<string,number>}|{reason:string,pending?:boolean}
+// What a sale needs from the people, map, clock and ledger around it.
+export type Trade={meet:(s:Source,seller:string,buyer:string,t:number)=>Meeting,
+  clear:(a:string,from:number,to:number)=>boolean,open:(from:number,to:number)=>boolean,morning:(t:number)=>number,
+  cash:(a:string)=>number,value:(s:Source)=>number,buyer:(p:Post,s:Source,t:number)=>string|undefined,
+  condition:(s:Source)=>string|undefined,
+  // Somebody may soon agree to a price, so work out early how they would get there.
+  warm?:(a:string,t:number)=>void,
+  // When the ledger took this deal's payment, if it did.
+  paid:(x:Deal)=>number|'conflict'|undefined}
 export type Gates={usable:(s:Source,t:number)=>boolean,available:(a:string,b:string)=>boolean,online:(a:string)=>boolean,
-  free:(a:string,t:number)=>boolean,working:(t:number)=>number}
-export type Change={type:'listingChanged'|'messageDelivered'|'leadCreated',id:string,instant:number,reason:string,sequence:number,revision:number}
+  free:(a:string,t:number)=>boolean,working:(t:number)=>number,trade?:Trade}
+export type Change={type:'listingChanged'|'messageDelivered'|'leadCreated'|'dealChanged'|'sold',id:string,instant:number,reason:string,sequence:number,revision:number}
+// The ad an event is about. Deals and threads both belong to one.
+export function about(d:State,id:string){
+  return post(d,d.chats.find(c=>c.id===(deal(d,id)?.chat??id))?.post??id)
+}
 export function reduce(d:State,g:Gates,events:Change[]){
   const emit=(type:Change['type'],id:string,instant:number,reason:string,revision:number)=>
     events.push({type,id,instant,reason,sequence:++d.sequence,revision})
+  const {trade}=g
   function close(p:Post,reason:string,t:number){
     p.state=reason
     emit('listingChanged',p.id,t,reason,++p.revision)
+    for(const c of d.chats)if(c.post===p.id)lapse(c,'unavailable',t)
+  }
+  // An open ad ends with its deadline, its source or the goods.
+  function check(p:Post,t:number){
+    if(p.state!=='open')return
+    const s=source(d,p.source)
+    if(p.close<=t)close(p,'expired',p.close)
+    else if(s.revision!==p.version||!g.usable(s,t))close(p,s.active?'changed':'unavailable',t)
   }
   function deliver(c:Chat,l:Note,t:number){
     const p=post(d,c.post),to=l.from===p.author?c.buyer:p.author
     if(!g.online(to)||!g.available(l.from,to))return
     l.delivered=t
-    if(to!=='player'&&l.from==='player'&&l.from!==p.author)l.answer=g.working(t+5*minute)
+    if(to!=='player'&&(l.bid?.state==='open'||l.from==='player'&&l.from!==p.author&&l.intent!=='automatic'&&!l.bid))l.answer=g.working(t+5*minute)
     emit('messageDelivered',c.id,t,'received',c.lines.indexOf(l)+1)
   }
-  function append(c:Chat,from:string,text:string,t:number,intent:string){
-    const l={from,text,at:t,delivered:0,answer:0,intent}
+  function append(c:Chat,from:string,text:string,t:number,intent:string,bid?:Bid){
+    const l={from,text,at:t,delivered:0,answer:0,intent,...(bid?{bid}:{})}
     c.lines.push(l)
     deliver(c,l,t)
   }
+  function thread(p:Post,buyer:string){
+    let c=d.chats.find(r=>r.post===p.id&&r.buyer===buyer)
+    if(!c){
+      c={id:'T'+(d.chats.length+1),post:p.id,buyer,lines:[],buyerRead:0,authorRead:0}
+      d.chats.push(c)
+    }
+    return c
+  }
+  function propose(c:Chat,from:string,price:number,t:number,intent:string){
+    const old=standing(c)
+    if(old){old.bid!.state='countered';old.answer=0}
+    append(c,from,offered(price),t,intent,{price,until:Math.min(t+patience,post(d,c.post).close),state:'open'})
+  }
+  function lapse(c:Chat,state:Bid['state'],t:number){
+    const l=standing(c),b=post(d,c.post).buyers
+    if(!l)return
+    l.bid!.state=state;l.answer=0
+    emit('dealChanged',c.id,t,state,c.lines.indexOf(l)+1)
+    // The next resident gets a turn in the morning.
+    if(b&&trade&&!b.next)b.next=trade.morning(t)
+  }
+  function slot(p:Post,pair:string[],travel:Record<string,number>,t:number){
+    const lead=Math.max(15*minute,...pair.map(a=>travel[a]??0))
+    for(let start=Math.ceil((t+lead)/minute)*minute;start<=t+day&&start+wait<=p.close;start+=minute){
+      const end=start+wait
+      if(trade!.open(start,end)&&pair.every(a=>{
+        const from=start-(travel[a]??0)
+        return trade!.clear(a,from,end)&&!d.deals?.some(x=>live(x)&&(x.seller===a||x.buyer===a)&&
+          from<x.end&&x.start-(x.travel[a]??0)<end)
+      }))return start
+    }
+  }
+  // Settle where and when before anyone is bound. The first valid acceptance
+  // takes the goods and closes every other proposal.
+  function book(c:Chat,l:Note,by:string,t:number):{reason:string,pending?:boolean}|undefined{
+    const p=post(d,c.post),s=source(d,p.source)
+    const meeting=trade?.meet(s,p.author,c.buyer,t)??{reason:'Meetings are unavailable'}
+    if('reason' in meeting)return meeting
+    const start=slot(p,[p.author,c.buyer],meeting.travel,t)
+    if(start===undefined)return {reason:'There’s no time that suits both of you before this ad closes.'}
+    l.bid!.state='accepted';l.answer=0
+    p.state='reserved'
+    for(const r of d.chats)if(r.post===p.id)lapse(r,'unavailable',t)
+    if(p.buyers)p.buyers.next=0
+    const x:Deal={id:'D'+((d.deals??=[]).length+1),chat:c.id,line:c.lines.indexOf(l)+1,seller:p.author,buyer:c.buyer,subject:s.subject,
+      price:l.bid!.price,version:p.version,revision:++p.revision,at:t,start,end:start+wait,travel:meeting.travel,place:meeting.place,state:'booked'}
+    d.deals.push(x)
+    emit('listingChanged',p.id,t,'reserved',p.revision)
+    emit('dealChanged',x.id,t,'booked',p.revision)
+    append(c,by,'Agreed. See you at the meeting point.',t,'automatic')
+  }
+  function end(x:Deal,state:Exclude<Deal['state'],'booked'|'reaching'>,t:number){
+    const p=about(d,x.id)
+    x.state=state;x.closed=t;delete x.intent;delete x.moved
+    p.state=state==='sold'?'sold':state==='disputed'?'unavailable':'open'
+    if(state==='sold')source(d,p.source).active=false
+    x.ended=++p.revision
+    emit('listingChanged',p.id,t,p.state==='open'?'reopened':p.state,p.revision)
+    emit('dealChanged',x.id,t,state,p.revision)
+    if(state==='sold')emit('sold',x.id,t,'paid',p.revision)
+    if(p.buyers&&trade&&p.state==='open')p.buyers.next=trade.morning(t)
+    check(p,t)
+  }
+  // A seller names one price for low bids. A buyer raises the first bid once.
+  function respond(c:Chat,l:Note,t:number){
+    const p=post(d,c.post),s=source(d,p.source),{price}=l.bid!
+    const selling=l.from!==p.author,a=selling?p.author:c.buyer
+    const limit=selling?least(p.price):Math.min(p.price,trade!.cash(a),trade!.value(s))
+    if(selling?price>=limit:price<=limit){
+      const refused=book(c,l,a,t)
+      if(refused){
+        l.answer=g.working(t+minute)
+        if(!refused.pending&&!c.lines.some(n=>n.from===a&&n.text===refused.reason))append(c,a,refused.reason,t,'automatic')
+      }
+      return
+    }
+    const bids=c.lines.filter(n=>n.from===a&&n.bid).map(n=>n.bid!.price)
+    if(selling?!bids.length:bids.length<2&&limit>(bids.at(-1)??0))return propose(c,a,limit,t,'automatic')
+    lapse(c,'declined',t)
+    append(c,a,selling?'Sorry, that’s too low for me.':'Sorry, that’s more than I can pay.',t,'automatic')
+  }
   function advance(t:number){
-    for(const p of d.posts)if(p.state==='open'){
-      const s=source(d,p.source)
-      if(p.close<=t)close(p,'expired',p.close)
-      else if(s.revision!==p.version||!g.usable(s,t))close(p,s.active?'changed':'unavailable',t)
+    // Paid receipts come first, then lost goods and closing times, then decisions.
+    for(const x of d.deals??[])if(live(x)){
+      const p=about(d,x.id),s=source(d,p.source),paid=trade?.paid(x)
+      if(paid!==undefined)end(x,paid==='conflict'?'disputed':'sold',paid==='conflict'?t:paid)
+      else if(x.end<=t)end(x,'missed',x.end)
+      else if(!g.available(x.seller,x.buyer))end(x,'cancelled',t)
+      else if(s.revision!==p.version||!g.usable(s,t))end(x,'unavailable',t)
+    }
+    for(const p of d.posts)check(p,t)
+    for(const c of d.chats){
+      const until=standing(c)?.bid!.until
+      if(until===undefined)continue
+      if(until<=t)lapse(c,'expired',until)
+      else if(!g.available(post(d,c.post).author,c.buyer))lapse(c,'unavailable',t)
     }
     for(const c of d.chats){
       const p=post(d,c.post)
       for(const l of c.lines.slice()){
         if(!l.delivered)deliver(c,l,t)
         if(!l.answer||l.answer>t)continue
+        const a=l.from===p.author?c.buyer:p.author
         if(p.state!=='open'||!g.available(p.author,c.buyer)){l.answer=0;continue}
-        if(!g.online(p.author)||!g.free(p.author,t)||g.working(t)!==t){l.answer=g.working(t+minute);continue}
+        if(!g.online(a)||!g.free(a,t)||g.working(t)!==t){l.answer=g.working(t+minute);continue}
         l.answer=0
+        if(l.bid){respond(c,l,t);continue}
         const reply=l.intent==='sighting'?'Thank you. I’ll check there.':l.intent==='viewing'?'Yes, we can arrange a viewing.':
           l.intent==='work'?'Yes, the work is still available.':p.description
         append(c,p.author,reply,t,'automatic')
         if(['viewing','work'].includes(l.intent))emit('leadCreated',c.id,t,l.intent,c.lines.indexOf(l)+1)
       }
     }
+    if(trade)for(const p of d.posts){
+      const s=source(d,p.source)
+      if(p.state!=='open'||p.author!=='player'||!good(s.kind))continue
+      // Ads saved before residents could bid start waiting now.
+      const b=p.buyers??={next:g.working(t+5*minute),tried:[]}
+      if(!b.next||b.next>t)continue
+      const a=trade.buyer(p,s,t)
+      if(a)b.tried.push(a)
+      const limit=a?Math.min(p.price,trade.cash(a),trade.value(s)):0
+      b.next=limit<1?trade.morning(t):0
+      if(a&&limit>=1)propose(thread(p,a),a,Math.min(least(p.price),limit),t,'automatic')
+    }
+  }
+  function bargain(q:Command){
+    const {actor:a,op,target,at:t,expected,price}=q
+    const x=['cancel','exchange','move'].includes(op)?deal(d,target,a):undefined
+    const c=op==='offer'?undefined:chat(d,x?.chat??target,a),p=post(d,c?.post??target)
+    if(!p||expected!==p.revision)throw Error('Listing changed')
+    const whole=()=>{
+      if(!nat(price)||price<1||price>p.price)throw Error('Offer whole dollars, up to the asking price')
+      return price
+    }
+    if(x){
+      if(!live(x)||trade?.paid(x)!==undefined||x.end<=t)throw Error('This meeting is over')
+      if(op==='cancel'){
+        end(x,'cancelled',t)
+        append(c!,a,'I can’t make it. The sale is off.',t,'automatic')
+      }else if(op==='move'){
+        if(!x.moved)throw Error('The meeting point has not changed')
+        x.place=x.moved;delete x.moved
+        emit('dealChanged',x.id,t,'moved',p.revision)
+      }else{
+        if(t<x.start||x.state!=='booked'||!q.to)throw Error('It is not time to trade yet')
+        x.state='reaching';x.intent={at:t,to:q.to}
+        emit('dealChanged',x.id,t,'reaching',p.revision)
+      }
+      return x.id
+    }
+    const s=source(d,p.source)
+    if(p.state!=='open'||p.close<=t||!good(s.kind)||!g.usable(s,t))throw Error('Listing changed')
+    if(op==='offer'){
+      if(a===p.author)throw Error('You can’t bid on your own ad')
+      if(!g.available(a,p.author))throw Error('Unavailable')
+      const amount=whole(),c=thread(p,a)
+      propose(c,a,amount,t,'offer')
+      return c.id
+    }
+    const l=c&&standing(c)
+    if(!c||!l||l.from===a||!l.delivered||l.bid!.until<=t||q.through!==c.lines.indexOf(l)+1||op!=='counter'&&price!==l.bid!.price)
+      throw Error('That offer has closed')
+    if(!g.available(p.author,c.buyer))throw Error('Unavailable')
+    if(op==='counter')propose(c,a,whole(),t,'offer')
+    else if(op==='decline')lapse(c,'declined',t)
+    else{
+      const refused=book(c,l,a,t)
+      if(refused)throw Error(refused.reason)
+      return d.deals!.at(-1)!.id
+    }
+    return c.id
   }
   function apply(q:Command){
     const {actor:a,op,target,at:t,expected}=q
+    if(['offer','counter','accept','decline','cancel','exchange','move'].includes(op))return bargain(q)
     let p=post(d,target)
     if(op==='read'){
       const c=chat(d,target,a)
@@ -199,16 +433,13 @@ export function reduce(d:State,g:Gates,events:Change[]){
     const s=source(d,op==='publish'?target:p?.source)
     if(!s||expected!==(op==='publish'?s.revision:p.revision)||op!=='publish'&&p.state!=='open'||!g.usable(s,t))throw Error('Listing changed')
     if(op==='send'){
-      let c=d.chats.find(r=>r.post===p.id&&(r.buyer===a||a===p.author&&q.intent===r.id))
-      if(a===p.author&&!c)throw Error('Choose a conversation')
-      const to=a===p.author?c!.buyer:p.author
+      const prior=d.chats.find(r=>r.post===p.id&&(r.buyer===a||a===p.author&&q.intent===r.id))
+      if(a===p.author&&!prior)throw Error('Choose a conversation')
+      const to=a===p.author?prior!.buyer:p.author
       if(!g.available(a,to))throw Error('Unavailable')
       const text=clean(q.text!)
       if(!text)throw Error('Use 1 to 400 characters')
-      if(!c){
-        c={id:'T'+(d.chats.length+1),post:p.id,buyer:a,lines:[],buyerRead:0,authorRead:0}
-        d.chats.push(c)
-      }
+      const c=prior??thread(p,a)
       const intent=a===p.author?'reply':q.intent??'question'
       if(!(intent==='question'||intent==='reply'||intent==='work'&&s.kind==='job'||intent==='viewing'&&['sublet','roommate'].includes(s.kind)||intent==='sighting'&&s.kind==='pet'))throw Error('Invalid response')
       append(c,a,text,t,intent)
@@ -226,18 +457,27 @@ export function reduce(d:State,g:Gates,events:Change[]){
     if(!validCopy(fields,s.kind)||!good(s.kind)&&fields.price!==s.price)throw Error('Check title, description and price')
     const copy={title:clean(fields.title,60),description:clean(fields.description,400,true),price:fields.price}
     if(op==='publish'){
-      if(d.posts.some(x=>x.state==='open'&&source(d,x.source).subject===s.subject))throw Error('Already listed')
-      p={...copy,author:a,id:'L'+(d.posts.length+1),version:s.revision,revision:1,created:t,close:deadline(s,t),state:'open',source:s.id}
+      if(d.posts.some(x=>['open','reserved'].includes(x.state)&&source(d,x.source).subject===s.subject))throw Error('Already listed')
+      p={...copy,author:a,id:'L'+(d.posts.length+1),version:s.revision,revision:1,created:t,close:deadline(s,t),state:'open',source:s.id,
+        ...(trade&&a==='player'&&good(s.kind)?{buyers:{next:g.working(t+5*minute),tried:[]}}:{})}
       d.posts.push(p)
-    }else Object.assign(p,copy,{revision:p.revision+1})
+    }else{
+      Object.assign(p,copy,{revision:p.revision+1})
+      // Nobody is held to a price agreed for different terms.
+      for(const c of d.chats)if(c.post===p.id)lapse(c,'unavailable',t)
+    }
     emit('listingChanged',p.id,t,op,p.revision)
     return p.id
   }
-  return {apply,advance,close}
+  return {apply,advance}
 }
 export function due(d:State){
   let t=Infinity
-  for(const p of d.posts)if(p.state==='open')t=Math.min(t,p.close)
-  for(const c of d.chats)for(const l of c.lines)if(l.answer)t=Math.min(t,l.answer)
+  for(const p of d.posts)if(p.state==='open')t=Math.min(t,p.close,p.buyers?.next||Infinity)
+  for(const c of d.chats)for(const l of c.lines){
+    if(l.answer)t=Math.min(t,l.answer)
+    if(l.bid?.state==='open')t=Math.min(t,l.bid.until)
+  }
+  for(const x of d.deals??[])if(live(x))t=Math.min(t,x.end)
   return t
 }

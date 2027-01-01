@@ -1320,12 +1320,14 @@ totalEmissiveRadiance+=(diffuseColor.rgb+.049)*poolAt(vPoint)*1.17*vec3(1.,.695,
 `
 type Tex=Record<string,T.Texture>
 import {SurfaceStage} from './things/surface-weather-layer/shader.ts'
+import {TurfStage} from './things/lawn-grass-system/stage.ts'
 import {WorldFinishes} from './things/material-library/world.ts'
 export class Graphics {
   private paving=Object.assign(new T.UniformsGroup().setName('Paving'),{packedData:surveys.data})
   followMask=new Mask()
   finishes=new WorldFinishes()
   surfaceStage=new SurfaceStage()
+  turfStage=new TurfStage()
   textures:Tex={}
   time={value:0}
   junctionLens={value:new Float32Array(198).fill(-1)}
@@ -1403,6 +1405,7 @@ export class Graphics {
     this.surfaceStage?.track(m,interior?'rooms':!!control)
     if(this.air)receiver(this.air,m,'surface')
     if(control)wetReceiver(this,m)
+    if(control)this.turfStage?.track(m)
     Object.assign(m,{cityFinish:control?'terrain':interior?'inside':finish==='bark'?'bark':'walls'})
     rigidSurface(m)
     if(finish==='bark'){

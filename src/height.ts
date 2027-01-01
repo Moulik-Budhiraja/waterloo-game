@@ -11,6 +11,7 @@ export class Ground {
   surfaces?:import('./things/ground-surfaces/index.ts').Surfaces
   fine?:Uint8Array|Record<number,number>
   private grades=new Map<number,Grade[]>()
+  private named:Record<string,Grade[]>={}
   data:Int16Array
   half:number
   width:number
@@ -48,8 +49,9 @@ export class Ground {
     return this.code(u,v)>>(4*(u&1))&15
   }
   code(u:number,v:number){return this.cover![v*(COVER_SIDE/2)+(u>>1)]}
-  grade(list:Grade[]){
+  grade(list:Grade[],named:Record<string,Grade[]>={}){
     const w=this.width
+    this.named=named
     this.fine=undefined;this.grades.clear()
     const fine:Uint8Array|Record<number,number>=this.data.length===w*w?new Uint8Array(w*w):Object.create(null)
     for(const g of list){
@@ -75,6 +77,22 @@ export class Ground {
     const w=this.width,k=Math.floor(clamp(z*.5+this.half,0,w-1.000001))*w+Math.floor(clamp(x*.5+this.half,0,w-1.000001))
     if(this.fine[k])for(const g of this.grades.get(k)!)y=g.at(x,z,y)
     return y
+  }
+  private cell(x:number,z:number){
+    const w=this.width
+    return Math.floor(clamp(z*.5+this.half,0,w-1.000001))*w+Math.floor(clamp(x*.5+this.half,0,w-1.000001))
+  }
+  facets(x:number,z:number){return this.fine?.[this.cell(x,z)]||1}
+  // The grades that move this point, in the order they apply.
+  passes(x:number,z:number){
+    const names=new Set<string>()
+    let y=this.raw(x,z)
+    for(const g of this.grades.get(this.cell(x,z))??[]){
+      const next=g.at(x,z,y)
+      if(next!==y)names.add(Object.keys(this.named).find(id=>this.named[id].includes(g))??'grade')
+      y=next
+    }
+    return [...names]
   }
   // The surveyed grid on its own.
   raw(x:number,z:number) {

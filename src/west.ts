@@ -38,8 +38,8 @@ export function izna(r:Room){
   m.box(.091,1.551,-1.377,w-.47,3.066,.036,0xefe5d4,33)
   gridLights(r,0,3.256,2.644,9.067,2,5,0xffebca)
   gridLights(r,-.246,.861,2.256,.141,2,1,0xffd493,2)
-  m.box(right-.291,.728,7.769,.329,1.462,.789,0xddd0b6,BOARD)
-  m.box(right-.364,.744,7.776,.419,.056,.91,ivory,BOARD)
+  m.box(right-.291,.728,7.699,.329,1.462,.789,0xddd0b6,BOARD)
+  m.box(right-.364,.744,7.706,.419,.056,.91,ivory,BOARD)
   r.block(right-.34,7.667,.427,.841)
   r.patron('browse',.969,2.089,pi-.077)
 }
@@ -167,7 +167,8 @@ export function harveys(r:Room){
   r.wall([1.51,7.486],[1.51,8.169],.07,1.235,false)
   banquette(r,right-.518,.587,5.442,-half,0x4e4135,0x322d27,0x402f27)
   for(let i=0;i<3;i++){
-    const v=2.503-i*1.832,x=right-1.168
+    // Leave room to stand between the last table and the till.
+    const v=2.753-i*1.832,x=right-1.168
     dinerTable(r,x,v,-half,{...style,top:i===1?0xdb6936:0xd8b783},1.452,.742,2,i===0?0:1,-1)
     if(i!==1)board(r,'Harvey print '+(i?1:0),right-.17,2.135,v,.965,1.164,-half)
   }

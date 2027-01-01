@@ -13,7 +13,7 @@ async function digest(data:ArrayBuffer){
  return Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join('')
 }
 async function read(transport:Transport,file:string,signal:AbortSignal){
- const response=await transport(base+file,{cache:'no-cache',signal})
+ const response=await transport(base+file,{signal})
  signal.throwIfAborted()
  if(!response.ok)return response.status
  // Content-Length can refer to compressed bytes or be absent. Cap the

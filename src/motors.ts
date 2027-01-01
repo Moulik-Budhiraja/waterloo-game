@@ -219,7 +219,7 @@ function publish(m:T.InstancedMesh){
   }
 }
 
-export type RoadCar=Pick<Driver,'build'|'suspension'|'matrix'|'body'|'coat'|'x'|'y'|'z'|'rx'|'rz'|'half'|'forward'|'gap'|'brake'|'wheel'|'priority'|'blinker'>
+export type RoadCar=Pick<Driver,'build'|'suspension'|'matrix'|'body'|'coat'|'x'|'y'|'z'|'rx'|'rz'|'half'|'forward'|'gap'|'brake'|'wheel'|'priority'|'blinker'|'lamps'>
 export class Motors {
   group=new T.Group()
   panes:T.InstancedMesh[]=[]

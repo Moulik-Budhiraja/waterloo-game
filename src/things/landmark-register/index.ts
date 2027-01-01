@@ -69,7 +69,7 @@ function index(records:Landmark[],count:number){
 
 export async function load(signal:AbortSignal){
   async function request(path:string){
-    const response=await fetch(base+path,{signal,cache:'no-store'})
+    const response=await fetch(base+path,{signal})
     signal.throwIfAborted()
     if(!response.ok)throw Error(path+' HTTP '+response.status)
     return response

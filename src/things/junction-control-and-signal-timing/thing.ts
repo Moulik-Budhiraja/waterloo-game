@@ -44,7 +44,7 @@ export default {
     }
     c.step((now.instant-t)/1000)
    }
-   const adapter=road(c,traffic),contact=contacts(ctx,c,traffic)
+   const adapter=road(c),contact=contacts(ctx,c,traffic)
    gates(nav,c,adapter,fn=>ctx.onCleanup(fn))
    const qa=local?controls(ctx,c,nav,adapter):undefined
    if(qa)ctx.onCleanup(qa.stop)

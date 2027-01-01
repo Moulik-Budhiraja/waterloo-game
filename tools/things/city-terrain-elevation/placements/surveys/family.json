@@ -1,0 +1,300 @@
+{
+ "version": 1,
+ "owner": "city-terrain-elevation",
+ "family": "surveys",
+ "sources": {
+  "hrdem-lake-erie-2018": {
+   "publisher": "Natural Resources Canada",
+   "kind": "survey",
+   "url": "https://datacube.services.geo.ca/stac/api/collections/hrdem-lidar",
+   "locator": "https://canelevation-dem.s3.ca-central-1.amazonaws.com/hrdem-lidar/ON-Lake_Erie_2018-1m-dtm.tif",
+   "credit": "Contains information licensed under the Open Government Licence – Canada",
+   "licence": "https://open.canada.ca/en/open-government-licence-canada",
+   "date": [
+    "2018-05-08",
+    "2018-05-08"
+   ],
+   "meaning": "capture",
+   "retrieved": "2027-01-01"
+  },
+  "hrdem-waterloo-2014": {
+   "publisher": "Natural Resources Canada",
+   "kind": "survey",
+   "url": "https://datacube.services.geo.ca/stac/api/collections/hrdem-lidar",
+   "locator": "https://canelevation-dem.s3.ca-central-1.amazonaws.com/hrdem-lidar/VILLE_WATERLOO-VILLE_WATERLOO-1m-dtm.tif",
+   "credit": "Contains information licensed under the Open Government Licence – Canada",
+   "licence": "https://open.canada.ca/en/open-government-licence-canada",
+   "date": [
+    "2014-10-24",
+    "2014-11-03"
+   ],
+   "meaning": "capture",
+   "retrieved": "2027-01-01"
+  },
+  "lake-erie-2018": {
+   "publisher": "Ontario Ministry of Natural Resources",
+   "kind": "survey",
+   "url": "https://www.arcgis.com/home/item.html?id=776819a7a0de42f3b75e40527cc36a0a",
+   "locator": "https://ws.gisetl.lrc.gov.on.ca/fmedatadownload/Packages/LIDAR2016to18_DTM-LkErie-S.zip",
+   "credit": "Contains information licensed under the Open Government Licence – Ontario",
+   "licence": "https://www.ontario.ca/page/open-government-licence-ontario",
+   "date": [
+    "2018-03-01",
+    "2018-05-31"
+   ],
+   "meaning": "capture",
+   "retrieved": "2027-01-01"
+  },
+  "legacy-campus": {
+   "publisher": "Waterloo Walk",
+   "kind": "owner",
+   "url": "https://www.openstreetmap.org/copyright",
+   "locator": "tools/map.mjs",
+   "credit": "Built from Natural Resources Canada HRDEM and OpenStreetMap",
+   "licence": "https://www.openstreetmap.org/copyright",
+   "date": [
+    "2014-10-24",
+    "2026-12-13"
+   ],
+   "meaning": "snapshot",
+   "retrieved": "2026-12-13"
+  }
+ },
+ "inputs": [
+  {
+   "file": "hrdem-lake-erie-2018.json",
+   "source": "hrdem-lake-erie-2018",
+   "adapter": "survey",
+   "count": 1,
+   "map": {
+    "id": "key",
+    "attributes": "attributes",
+    "city": "city",
+    "confidence": "confidence",
+    "variant": "variant"
+   },
+   "defaults": {
+    "support": {
+     "kind": "ground",
+     "offset": 0
+    },
+    "yaw": null
+   }
+  },
+  {
+   "file": "hrdem-waterloo-2014.json",
+   "source": "hrdem-waterloo-2014",
+   "adapter": "survey",
+   "count": 1,
+   "map": {
+    "id": "key",
+    "attributes": "attributes",
+    "city": "city",
+    "confidence": "confidence",
+    "variant": "variant"
+   },
+   "defaults": {
+    "support": {
+     "kind": "ground",
+     "offset": 0
+    },
+    "yaw": null
+   }
+  },
+  {
+   "file": "lake-erie-2018.json",
+   "source": "lake-erie-2018",
+   "adapter": "survey",
+   "count": 16,
+   "map": {
+    "id": "key",
+    "attributes": "attributes",
+    "city": "city",
+    "confidence": "confidence",
+    "variant": "variant"
+   },
+   "defaults": {
+    "support": {
+     "kind": "ground",
+     "offset": 0
+    },
+    "yaw": null
+   }
+  },
+  {
+   "file": "legacy-campus.json",
+   "source": "legacy-campus",
+   "adapter": "survey",
+   "count": 1,
+   "map": {
+    "id": "key",
+    "attributes": "attributes",
+    "city": "city",
+    "confidence": "confidence",
+    "variant": "variant"
+   },
+   "defaults": {
+    "support": {
+     "kind": "ground",
+     "offset": 0
+    },
+    "yaw": null
+   }
+  }
+ ],
+ "decisions": {
+  "hrdem-lake-erie-2018": {
+   "distinct": "Two dated surveys read over the same window"
+  },
+  "hrdem-waterloo-2014": {
+   "distinct": "Two dated surveys read over the same window"
+  }
+ },
+ "coverage": [
+  {
+   "city": "Waterloo",
+   "date": "2027-01-01",
+   "state": "partial",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       768,
+       -1536
+      ],
+      [
+       768,
+       -1280
+      ],
+      [
+       1280,
+       -1280
+      ],
+      [
+       1280,
+       -768
+      ],
+      [
+       1536,
+       -768
+      ],
+      [
+       1536,
+       -256
+      ],
+      [
+       1792,
+       -256
+      ],
+      [
+       1792,
+       1024
+      ],
+      [
+       1536,
+       1024
+      ],
+      [
+       1536,
+       1280
+      ],
+      [
+       1024,
+       1280
+      ],
+      [
+       1024,
+       1536
+      ],
+      [
+       256,
+       1536
+      ],
+      [
+       256,
+       1792
+      ],
+      [
+       -512,
+       1792
+      ],
+      [
+       -512,
+       1536
+      ],
+      [
+       -1024,
+       1536
+      ],
+      [
+       -1024,
+       1280
+      ],
+      [
+       -1280,
+       1280
+      ],
+      [
+       -1280,
+       1024
+      ],
+      [
+       -1536,
+       1024
+      ],
+      [
+       -1536,
+       256
+      ],
+      [
+       -1792,
+       256
+      ],
+      [
+       -1792,
+       -256
+      ],
+      [
+       -1536,
+       -256
+      ],
+      [
+       -1536,
+       -1024
+      ],
+      [
+       -1280,
+       -1024
+      ],
+      [
+       -1280,
+       -1280
+      ],
+      [
+       -1024,
+       -1280
+      ],
+      [
+       -1024,
+       -1536
+      ],
+      [
+       768,
+       -1536
+      ]
+     ]
+    ]
+   },
+   "sources": [
+    "hrdem-lake-erie-2018",
+    "hrdem-waterloo-2014",
+    "lake-erie-2018",
+    "legacy-campus"
+   ],
+   "gaps": [
+    "Both cities beyond the current playable map"
+   ]
+  }
+ ]
+}

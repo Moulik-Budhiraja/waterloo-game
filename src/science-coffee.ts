@@ -3,6 +3,7 @@ import {BRICK,STEEL,WOOD,LIGHT,PAINT} from './mesh.ts'
 import {glassPanel} from './eng-glazing.ts'
 import {half,ivory,pi} from './furniture.ts'
 import type {Room} from './room.ts'
+import {machine} from './things/reach-and-press/surfaces.ts'
 
 const oak=0x98623b,blue=0x284795,metal=0xbcc1bf,ink=0x201f21
 // B1 160, two doors on the public side and a glazed east return.
@@ -76,7 +77,8 @@ export function scienceCoffee(r:Room){
       for(const h of [.024,.089])m.box(0,y+h,.187,.715,.009,.009,ink)
     }
   })
-  r.counter(words('science-coffee.counter.pick-a-snack'),-125.566,106.715,'snack')
+  // The packets sit behind two wires, so the hand goes to the shelf's edge.
+  machine(r,r.counter(words('science-coffee.counter.pick-a-snack'),-125.566,106.715,'snack'),-125.111,106.811,-half,0,1.135,.233,.12,.019)
   for(let i=0;i<3;i++){
     m.box(-128.572+i*.557,1.854,104.014,.41,.511,.015,[0xd8ca9e,0xbfdbba,0xc2cad3][i])
     for(let j=0;j<5;j++)m.box(-128.572+i*.557,1.972-j*.053,104.023,.243+j%2*.057,.01,.005,ink)

@@ -78,7 +78,7 @@ function dispose(e:Entry){for(const b of [...e.batches.values()].reverse())safel
 // steady.ts asks again after a dropped or stalled connection. A total time
 // limit here would also count the wait behind every other file.
 async function read(url:string,signal:AbortSignal,again?:RequestInit){
-  const r=await fetch(root+url,{cache:'no-cache',signal,...again})
+  const r=await fetch(root+url,{signal,...again})
   if(!r.ok)throw Error(url+' HTTP '+r.status)
   return r.arrayBuffer()
 }

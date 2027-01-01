@@ -18,9 +18,13 @@ import type {Woods} from '../../trees.ts'
 import type {Stroll} from '../../paths.ts'
 import type {WorldStreaming} from './index.ts'
 import {consumeJSON} from './input.ts'
+import {hydrantShape,solid} from '../street-prop-instancing/shape.ts'
 
 type Walk={path:Stroll,dog?:{chance:number,scale:number,lead:number}}
-type RecordRow={id:string,row:number,value:{id:number,file:string}|Tree|Walk|Resident|Assembly|Mark|{id:number}|Parked,offset?:number}
+type RecordRow={id:string,row:number,value:{id:number,file:string}|Tree|Walk|Resident|Assembly|Mark|{id:number}|Parked|Fixture,offset?:number}
+// A street fixture that a feature draws in shared batches.
+export type Fixture={family:string,p:[number,number,number],a:number,code?:string|null}
+export type FixtureRow=Omit<RecordRow,'value'>&{value:Fixture}
 type Parked=Omit<Car,'matrix'|'parking'>&{matrix:number[],key?:string}
 type Binding=(()=>void)|ReturnType<typeof index>
 type Member={id:string,refs:number,row?:RecordRow,release?:Binding}
@@ -91,7 +95,7 @@ function dropWalls(target:Bounds,refs:ReturnType<typeof publishWalls>){
 }
 // A trunk and a parked vehicle each have their own segment numbering.
 // Record their original occupied cells, even if a vehicle moves later.
-function publishObstacle(target:Bounds,items:Barrier[]){
+export function publishObstacle(target:Bounds,items:Barrier[]){
   // Each wall stores the first key and the offsets to the last column and row.
   const refs=new Array<number|Barrier>(items.length*4)
   const size=Bounds.cellSize,cells=target.grid.cells
@@ -115,7 +119,7 @@ function publishObstacle(target:Bounds,items:Barrier[]){
   }
   return refs
 }
-function dropObstacle(target:Bounds,refs:ReturnType<typeof publishObstacle>){
+export function dropObstacle(target:Bounds,refs:ReturnType<typeof publishObstacle>){
   for(let i=0;i<refs.length;i+=4){
     const wall=refs[i] as Barrier,first=refs[i+1] as number
     const dx=refs[i+2] as number,dz=refs[i+3] as number
@@ -140,7 +144,7 @@ function marking(site:CampusProps,mark:Mark){
 // each layer and preserve their original order, including for pin searches.
 function groupRows(records:RecordRow[]){
   const shells:RecordRow[]=[],props:RecordRow[]=[],rooms:RecordRow[]=[],people:RecordRow[]=[]
-  const lights:RecordRow[]=[],obstacles:RecordRow[]=[]
+  const lights:RecordRow[]=[],obstacles:RecordRow[]=[],fixtures:FixtureRow[]=[]
   for(const row of records){
     const id=row.id
     if(id.startsWith('blocks:')){shells.push(row);obstacles.push(row)}
@@ -149,13 +153,24 @@ function groupRows(records:RecordRow[]){
     else if(id.startsWith('assembly:'))rooms.push(row)
     else if(id.startsWith('lights:'))lights.push(row)
     else if(/^(walk|seat):/.test(id))people.push(row)
+    else if((id.startsWith('posts:')||id==='university-west-drain')&&'family' in row.value){
+      fixtures.push(row as FixtureRow);obstacles.push(row)
+    }
   }
-  return {shells,props,rooms,people,lights,obstacles}
+  return {shells,props,rooms,people,lights,obstacles,fixtures}
 }
 export class LocalScene {
   readonly town:Town&{riderStart:number,routeLimit:number}
   readonly assembly:Record<string,Assembly>={}
   private staged=new Map<AreaKey,object>()
+  // A feature can register after these pages are live. Keep just its own
+  // few rows with the page, so that nothing has to fetch the payload again.
+  private fixtures=new WeakMap<object,readonly FixtureRow[]>()
+  fixtureRows(page:object){
+    const rows=this.fixtures.get(page)
+    if(!rows)throw Error('Unread fixture rows')
+    return rows
+  }
   private pendingRows=new WeakMap<object,RecordRow[]>()
   // The synchronous pin search may look 110 m away from the chosen point.
   // Add only unpublished obstacles, then unwind before any observer can run.
@@ -181,7 +196,7 @@ export class LocalScene {
           const half=[.907,.965,.88,.92][body],len=[2.368,2.412,2.145,2.313][body],top=[1.493,1.812,1.603,1.462][body]
           temp.outdoor.box(x,z,2*half,2*len,a,y-.19,top+.216)
           temp.outdoor.line(local(x,z,a,0,-len+half),local(x,z,a,0,len-half),half,y-.19,y+top+.026)
-        }
+        }else if('family' in r.value&&r.value.family==='hydrant')publishObstacle(temp.outdoor,[solid(hydrantShape,r.value.p)])
       }
       undo.push(walls(phy.walls,temp.walls),walls(phy.outdoor,temp.outdoor))
       return read()
@@ -378,10 +393,12 @@ export class LocalScene {
       if(layer==='shells'){
         const bytes=page.records&&await world.payload(page.records,signal)
         const records:RecordRow[]=bytes?consumeJSON(bytes):[]
+        await this.hold?.('records',page.key,signal)
         // Instanced preview sheets share immutable geometry in local coordinates.
         // The directory supplies the world translation and distinct owner IDs.
         const groups=groupRows(records)
         data.set(page,groups)
+        this.fixtures.set(page,groups.fixtures)
         if(!signal.aborted){
           this.staged.set(page.key,page)
           this.pendingRows.set(page,groups.obstacles)

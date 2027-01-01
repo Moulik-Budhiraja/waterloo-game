@@ -104,6 +104,7 @@ import {catalogue} from './things/feature-modules/catalog.ts'
 import {drawGround} from './things/ground-surfaces/flight.ts'
 import {Surfaces} from './things/ground-surfaces/index.ts'
 import {groundQA} from './things/ground-surfaces/thing.ts'
+import {terrainQA} from './things/city-terrain-elevation/qa.ts'
 import {practiceTable} from './porter-practice.ts'
 import {dressStudent} from './eng-hoodie.ts'
 import {tryFrames} from './optical-frames.ts'
@@ -124,11 +125,14 @@ import {probes as bicycleProbes} from './things/bicycle-riding/thing.ts'
 import {installCycles} from './cycles.ts'
 import {neighbours} from './neighbours.ts'
 import {meadow} from './grass.ts'
+import {grassQA} from './things/lawn-grass-system/thing.ts'
 import {lake} from './things/wind-field/water.ts'
 import {mapWalls} from './things/wind-field/walls.ts'
 import {advanceWind} from './things/wind-field/motion.ts'
 import {snowQA} from './things/snowfall-rendering/thing.ts'
+import {coverQA} from './things/snow-cover-accumulation/thing.ts'
 import {windQA} from './things/wind-field/thing.ts'
+import {treeQA} from './things/tree-framework/thing.ts'
 import {rainQA} from './things/rain-rendering/thing.ts'
 import {Repairs,shop as repairShop} from './repairs.ts'
 import {prices} from './city-state.ts'
@@ -192,6 +196,7 @@ import type {Campus} from './data.ts'
 import {PetWalk} from './pet-walk.ts'
 import {leadBlocksTravel} from './care.ts'
 import {clamp,wrap} from './geo.ts'
+import {versioned} from './asset-versions.ts'
 
 async function asset(path:string) {
   const r=await fetch(URL_BASE+path)
@@ -231,6 +236,7 @@ async function start(){
   const qa=['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')
   const recording=qa&&'__take' in window
   if(recording)Object.assign(window,{captureLoads:T.DefaultLoadingManager})
+  T.DefaultLoadingManager.setURLModifier(versioned)
   const waterloo=new Waterloo()
   const scene=new T.Scene()
   scene.background=new T.Color(0xc0d5e3)
@@ -362,7 +368,7 @@ async function start(){
   function available(){
     const r=rooms.active
     if(!r||!dishDrop.ready||dishDrop.root.parent!==r.group||!p.grounded||!controls.activity?.can('use',{owner:'return',hands:2}).allowed||
-      city.otherDuty()||life.seat||pets.s.phase!=='idle'||life.returns.item!=='renison-empty'||!life.takeawayOpen())return false
+      city.otherDuty()||life.seat||leadBlocksTravel(pets.s)||life.returns.item!=='renison-empty'||!life.takeawayOpen())return false
     const [x,z]=r.toRoom([p.x,p.z])
     const [u,v]=r.world(-17.45,13.43)
     return !city.state.data.item&&life.visible(p,phys,u,r.y,v)&&Math.abs(p.y-r.y)<.15&&x<=-18.03&&Math.hypot(x+18.06,z-13.43)<.55&&Math.sin(chase.yaw-r.yaw)<-.54
@@ -429,7 +435,7 @@ async function start(){
   const learning=city.learning=new Learning(city,rooms)
   city.atTill=()=>servicePoint()?.till==='biryani'
   const recovery=new Recovery(city,()=>waterloo.value.sky==='Snow',async()=>{
-    if(!controls.activity?.can('travel',{owner:'recovery'}).allowed||travelling||city.out||detained()||city.passage?.active||cabins.pulling||cabins.exiting||city.satchels.move||pets.s.phase!=='idle'||life.product||life.seat||life.motion||city.otherDuty()||crowd.encounters.carrying!==undefined)return false
+    if(!controls.activity?.can('travel',{owner:'recovery'}).allowed||travelling||city.out||detained()||city.passage?.active||cabins.pulling||cabins.exiting||city.satchels.move||leadBlocksTravel(pets.s)||life.product||life.seat||life.motion||city.otherDuty()||crowd.encounters.carrying!==undefined)return false
     release()
     travelling=true
     sound.travel(true,{x:-908.63092,z:-118.15566})
@@ -839,7 +845,7 @@ async function start(){
   const districts=new Districts(plan,places)
   function placeName(describe:(text?:Reference)=>void){
     const info=pets.statusText(p)??response.statusText(p)??
-      (scenario!==null||shift?.aboard||shift?.resident.stage&&shift.resident.stage<5?shift?.titleText():undefined)??transit.titleText()
+      (scenario!==null?shift?.titleText():undefined)??transit.titleText()
     if(info){describe(info);return english(info)}
     const room=rooms.title(p,(name,level)=>describe(level>0?ref('map.location.floor',{name:literal(name),floor:literal(String(level))}):ref('map.location.lower',{name:literal(name)})))
     if(room)return room
@@ -1461,7 +1467,7 @@ async function start(){
     return {...point,label,text,yaw:chase.yaw,pitch:.16}
   }
   async function travel(i:number,q:Destination=places[i]) {
-    if(detained()||fleet.moving||travelling||!q)return
+    if(detained()||travelling||!q)return
     controls.reconcile?.()
     if(homes.carrying||homes.busy){toggle();city.notify(words('main.notice.set-the-books-down-before-fast-travel'));return}
     const a=controls.activity
@@ -1474,7 +1480,11 @@ async function start(){
     }
     const kind=a.read().hands?.kind
     const token=initial?undefined:a.begin('travel',{owner:'map',target:q.x+'/'+q.z,keep:kind==='satchel'||kind==='prop'?'keep':kind==='food'?'stow':undefined})
-    if(!initial&&!token)return
+    if(!initial&&!token){
+      if(paused)toggle()
+      city.notify(words(a.read().status.moving?'main.notice.travel-while-moving':'main.notice.travel-unavailable-try-again'))
+      return
+    }
     if(token&&life.product&&city.state.property&&!city.state.property.canStowFood()){
       a.cancel(token,'refused')
       if(paused)toggle()
@@ -1768,8 +1778,10 @@ async function start(){
     get iceQA(){return iceQA(city)},
     get weatherQA(){return weatherQA(city)},
     get phenologyQA(){return phenologyQA(city)},
-    get snowQA(){return snowQA(city)},
+    get snowQA(){return coverQA(city,snowQA(city))},
+    get snowCoverQA(){return coverQA(city)},
     get windQA(){return windQA(city)},
+    get treeQA(){return treeQA(city)},
     get rainQA(){return rainQA(city)},
     get comfortQA(){return comfortQA(city)},
     get relationshipProbe(){
@@ -1778,7 +1790,9 @@ async function start(){
     },
     get bicycleQA(){return bicycleProbes.get(cycles)},
     get groundQA(){return groundQA.get(ground)},
+    get terrainQA(){return terrainQA.get(ground)},
     get groundFeel(){return groundFeelQA(city)},
+    get grassQA(){return grassQA(city)},
     get moonQA(){return moonQA.get(gfx)},
     get skyQA(){return skyQA(gfx)},
     get fogQA(){return fogQA(gfx)},
