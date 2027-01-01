@@ -15,11 +15,13 @@ const start=Date.parse('2026-01-15T13:00:00-05:00')
 // The real clock, environment, weather and surface layer over flat grass.
 function scene(t,when=start){
   const ctrl=new AbortController(),cleanups=[],clock=createClock(when)
-  const env=createEnvironment(clock,()=>outlook(waterlooSun(clock.now().instant),null,'Clear'))
+  const env=createEnvironment(clock,()=>outlook(waterlooSun(clock.now().instant),null,'Clear'),
+    undefined,{site:()=>({exposure:'open'})})
   const weather=createWeather(clock,env,17),stage=new SurfaceStage()
   const ground={revision:1,groundChanged:()=>()=>{},supportsAt:()=>[1],groundReady:async()=>{},
     groundAt:(x,z,level='ground')=>({x,y:0,z,level,normal:[0,1,0],code:1,part:'lawn'})}
-  const layer=install(env,ground,()=>[],ctrl.signal,()=>clock.now().instant,async()=>{})
+  let looks=0
+  const layer=install(env,ground,()=>{looks++;return []},ctrl.signal,()=>clock.now().instant,async()=>{})
   const services={'game-clock':clock,'environment-state':env,'weather-system':weather,'surface-weather-layer':layer.service,
     'temperature-and-comfort':{curve,derive,at:()=>({celsius:-4})},'ground-surfaces':ground,
     'snowfall-rendering':{current:()=>null,at:()=>({reach:1})}}
@@ -31,7 +33,7 @@ function scene(t,when=start){
   })
   const tick=seconds=>{clock.step(seconds);env.refresh();update()}
   const depthAt=()=>layer.service.sample({x:0,y:0,z:0}).snowDepthM
-  return {tick,depthAt,stage,service,layer,env,clock,cleanups}
+  return {tick,depthAt,stage,service,layer,env,clock,cleanups,looks:()=>looks}
 }
 test('winter ground starts with the season behind it, summer ground certifies itself bare',t=>{
   const winter=scene(t),p={x:0,y:0,z:0}
@@ -45,6 +47,30 @@ test('winter ground starts with the season behind it, summer ground certifies it
   assert.equal(summer.depthAt(),0)
   const lawn={...p,level:'ground',normal:[0,1,0],part:'lawn',code:1}
   for(let i=0;i<2;i++)assert.deepEqual(summer.layer.service.coating(lawn),{wetness:0,snowDepthM:0,ice:0,frost:0})
+})
+test('a field of weeds keeps its snow reading until the snow, the weather or the plant changes',t=>{
+  const s=scene(t),{coating}=s.layer.service
+  const lawn={x:0,y:0,z:0,level:'ground',normal:[0,1,0],part:'lawn',code:1}
+  const first=coating(lawn),n=s.looks()
+  assert.ok(first.snowDepthM>.01)
+  assert.equal(first.snowDepthM,s.depthAt())
+  const again=s.looks()
+  for(let i=0;i<50;i++)assert.deepEqual(coating(lawn),first)
+  assert.equal(s.looks(),again,'Nothing was traced again')
+  assert.ok(again>n)
+  // A plant that moves or leans needs its own reading.
+  lawn.normal=[0,.6,.8]
+  assert.ok(coating(lawn).snowDepthM<first.snowDepthM)
+  lawn.normal=[0,1,0]
+  coating(lawn)
+  s.env.replacePins('test',{precipitation:'snow',rateMmH:36,celsius:-9})
+  assert.ok(Math.abs(coating(lawn).snowDepthM-s.depthAt())<1e-9)
+  s.tick(10)
+  assert.ok(coating(lawn).snowDepthM>first.snowDepthM+5e-4)
+  assert.ok(Math.abs(coating(lawn).snowDepthM-s.depthAt())<1e-9)
+  s.env.replacePins('test',{precipitation:'rain',rateMmH:8,celsius:3})
+  s.tick(60)
+  assert.ok(coating(lawn).wetness>0)
 })
 test('ordinary frames publish at most once in five seconds, a skip lands at once',t=>{
   const s=scene(t),seen=[]

@@ -22,10 +22,10 @@ export const suns=12
 // Keep no strong reference to a tile after it leaves the scene.
 function heights(){
   const frustum=new T.Frustum(),projection=new T.Matrix4()
-  function snapshot(mesh:T.Mesh,rank:number){
+  function snapshot(mesh:T.Mesh,rank:number,parts?:string){
     const g=mesh.geometry,index=g.index,p=g.attributes.position
     const poses=mesh instanceof T.InstancedMesh?mesh.instanceMatrix:undefined
-    return {rank,cycle,g,index,indices:index?.array,order:sourceVersion(index),p,points:p.array,
+    return {rank,cycle,parts,g,index,indices:index?.array,order:sourceVersion(index),p,points:p.array,
       version:'data' in p?p.data.version:p.version,start:g.drawRange.start,length:g.drawRange.count,
       matrix:mesh.matrixWorld.clone(),poses,instances:poses?.version,count:mesh instanceof T.InstancedMesh?mesh.count:1}
   }
@@ -55,13 +55,17 @@ function heights(){
     }
     if(o.frustumCulled&&!frustum.intersectsObject(o))return
     const g=o.geometry,p=g.attributes.position,m=o.material
-    if(!p||Array.isArray(m)||!m.allowOverride||o instanceof T.SkinnedMesh||o instanceof T.BatchedMesh){
+    // A mesh with several materials draws one range for each visible one.
+    const ranges=Array.isArray(m)?g.groups.filter(r=>m[r.materialIndex??0]?.visible):undefined
+    const plain=Array.isArray(m)?ranges!.every(r=>m[r.materialIndex??0].allowOverride):m.allowOverride
+    if(!p||!plain||o instanceof T.SkinnedMesh||o instanceof T.BatchedMesh){
       supported=false
       return
     }
-    if(!m.visible)return
+    if(Array.isArray(m)?!ranges!.length:!m.visible)return
+    const parts=ranges?.map(r=>r.start+'+'+r.count).join()
     const old=previous.get(o),rank=seen++
-    if(old&&old.cycle===cycle-1&&old.rank===rank&&old.g===g&&old.p===p&&old.points===p.array&&
+    if(old&&old.cycle===cycle-1&&old.rank===rank&&old.parts===parts&&old.g===g&&old.p===p&&old.points===p.array&&
       old.version===('data' in p?p.data.version:p.version)&&sameOrder(old,g.index)&&
       old.start===g.drawRange.start&&old.length===g.drawRange.count&&
       old.matrix.equals(o.matrixWorld)&&(!(o instanceof T.InstancedMesh)||
@@ -70,7 +74,7 @@ function heights(){
       return
     }
     same=false
-    previous.set(o,snapshot(o,rank))
+    previous.set(o,snapshot(o,rank,parts))
   }
   return (scene:T.Scene,groups:Set<T.Object3D>,eye:T.OrthographicCamera)=>{
     camera=eye
@@ -211,6 +215,10 @@ export class Shelter {
     renderer.readRenderTargetPixelsAsync(this.target,0,0,width,width,data).then(()=>{
       if(ticket===this.reading)this.sunny={x,z,width,data}
     },()=>{/* A lost context keeps the last complete map. */})
+    // Three keeps its buffer bound until the copy arrives, and any direct
+    // reading of the screen in those frames would come back empty.
+    const gl=renderer.getContext() as WebGL2RenderingContext
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null)
   }
   // Surface notifications can arrive after the roof pass. Keep its centre
   // paired with the last completed texture until we draw the replacement.

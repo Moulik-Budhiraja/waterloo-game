@@ -230,7 +230,7 @@ function install(ctx:Context){
   observe()
   draw()
   ctx.onCleanup(ctx.gfx.surfaceStage.bindSnow({get carrying(){return carrying},compile:display.compile,ride}))
-  ctx.onCleanup(layer.contribute(id,'snowDepthM',contact,{fullField:true,bareInRain:true,bare:()=>!carrying}))
+  ctx.onCleanup(layer.contribute(id,'snowDepthM',contact,{fullField:true,bareInRain:true,bare:()=>!carrying,state:()=>revision}))
   ctx.onCleanup(env.subscribe(id,({changed})=>{
     if(changed.some(k=>['origins','sky','precipitation','rateMmH'].includes(k))&&observe()&&current===world)publish(false)
   }))

@@ -107,7 +107,7 @@ await build(out,async root=>{
       q.force({cloud:snow?1:0,sun:[0,.6,.8]})
       await q.ready()
     },{snow,t})
-    for(const h of (hours?hours.split(',').map(Number):quad?[0,1,5]:[0,1])){
+    for(const [turn,h] of (hours?hours.split(',').map(Number):quad?[0,1,5]:[0,1]).entries()){
       await page.evaluate(async ms=>{walk.snowQA.advanceTo(ms);await walk.snowQA.ready()},t+h*3600000)
       await page.evaluate(draw,{view:views[0],tick:0,control:true})
       const before=await probes()
@@ -124,6 +124,9 @@ await build(out,async root=>{
       if(snow)near(before[0].horizontal.depthM,.03925*h)
       for(const view of views){
         const file=join(out,h+'-'+view.id)
+        // One second between the recorder's poses, and its clock never runs
+        // back: an hour later each pose starts after the last one ended.
+        const tick=view.at?180*turn+60*['wide','tree','high'].indexOf(view.id):0
         async function take(mode){
           await page.evaluate(async mode=>{
             const q=walk.snowQA
@@ -135,21 +138,23 @@ await build(out,async root=>{
             lens.draw=function(...args){inside=true;try{return draw.apply(this,args)}finally{inside=false}}
             window.restoreDraw=()=>{renderer.render=render;lens.draw=draw;return outside}
           },mode)
-          const tick=60*Math.max(0,['wide','tree','high'].indexOf(view.id))
           const {png,...counts}=await page.evaluate(draw,{view,tick})
           counts.outside=await page.evaluate(()=>restoreDraw())
           const buf=png?Buffer.from(png,'base64'):await page.screenshot()
           writeFileSync(file+'-'+mode+'.png',buf)
           return {buf,counts}
         }
-        await page.evaluate(draw,{view,tick:0,control:true})
+        await page.evaluate(draw,{view,tick,control:true})
         const off=h===1?await take('off'):null
         const auto=await take('automatic')
         if(h<=1){
           const full=await take('full')
           const delta=await compare(auto.buf,full.buf)
           console.log(file,auto.counts,off?.counts,delta)
-          if(off&&JSON.stringify(auto.counts)!==JSON.stringify(off.counts))failures.push(file+' draw budget')
+          // Only falling snow needs the map of shelter with the field off, and
+          // the recorder's own poses always redraw it. Under a clear sky
+          // compare the player's view.
+          if(off&&(snow||!view.at)&&JSON.stringify(auto.counts)!==JSON.stringify(off.counts))failures.push(file+' draw budget')
           if(view.id==='high'){
             const pair=[]
             for(const mode of ['automatic','full']){
