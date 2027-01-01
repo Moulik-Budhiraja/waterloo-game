@@ -79,6 +79,10 @@ The game uses short edited, equalized loops and individual footfalls from these 
 - [kentspublicdomain, creek](https://freesound.org/people/kentspublicdomain/sounds/325182/)
 - [Fantozzi and qubodup, grass, sand and stone footsteps](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone)
 
+The drill press at the PSE project shop uses short edited passages from one CC BY 4.0 recording of a geared head press.
+
+- [Work With Sounds / Werstas, IMA IG 30-8 drill press](https://commons.wikimedia.org/wiki/File:WWS_IMAGearedHeadDrillPress.ogg), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
 ## North campus sports facilities
 
 The [WalterFedy campus plan](https://uwaterloo.ca/secretariat/sites/default/files/uploads/files/bp_2017-01-20_agenda_package_open_web_0.pdf#page=13) shows the existing Icefield and a proposed expansion. The [revised design](https://uwaterloo.ca/secretariat/sites/default/files/uploads/files/20171031agbog_open_package.pdf#page=86), [construction record](https://athletics.uwaterloo.ca/sports/2017/11/28/field-house-project-updates.aspx?id=317) and [glazing case study](https://advancedglazings.com/case-studies/university-of-waterloo-fieldhouse/) guided the completed Field House, its 100 × 50 m playing surface, high windows and link to the Icefield. The model shows the playing surface in use outside the [temporary turf replacement closure](https://athletics.uwaterloo.ca/news/2026/11/19/general-feridun-hamdullahpur-field-house-closed-for-artificial-turf-replacement.aspx?path=cheer).
