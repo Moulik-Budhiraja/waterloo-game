@@ -1,6 +1,6 @@
 export type Rect={x:number,y:number,width:number,height:number}
 export type Snapshot=Readonly<{owner:string,page:string,revision:number,focus:string,device:string,
-  capture:string,safe:Rect,occupied:Record<string,Rect>}>
+  capture:string,safe:Rect,occupied:Record<string,Rect>,radar?:Rect}>
 export type Diagnostics={read():Snapshot,trace():unknown[],resetTrace():void,seek(ms:number):void}
 export type Handler=(e:{serial:number,owner:string,revision:number|string,control:string,value?:string|boolean|number,point?:number[],phase?:string,device?:string})=>void|Promise<void>
 export type Item={id:string,label:string,
