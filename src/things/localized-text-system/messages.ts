@@ -1,3 +1,4 @@
+import {emailMessages} from '../email-and-notices/messages.ts'
 import {laserMessages} from '../laser-cutting-and-cnc/messages.ts'
 import {bodyMessages} from '../hud-core-readouts/messages.ts'
 import {touchMessages} from '../touch-hud-layout/messages.ts'
@@ -7,6 +8,7 @@ import {workbenchMessages} from '../crafting-interface/messages.ts'
 import {craftingMessages} from '../crafting-system/messages.ts'
 import {materialMessages} from '../crafting-materials/messages.ts'
 import {sportsMessages} from '../sports-rules/messages.ts'
+import {athleticsMessages} from '../warriors-athletics-schedule/messages.ts'
 import {traitMessages} from '../personality-traits/messages.ts'
 import {moodMessages} from '../moods-and-emotions/messages.ts'
 import {gameMessages} from '../tabletop-minigames/messages.ts'
@@ -103,7 +105,9 @@ export const messages=[
   ...traitMessages,
   ...moodMessages,
   ...sportsMessages,
+  ...athleticsMessages,
   ...gameMessages,
+  ...emailMessages,
   message('crafting-system.printer.quote','Printer material, inserts, cost and supports',
     {name:'literal',grams:'count',price:'cents',polymer:['pla','petg','reclaimed'],inserts:['with','without'],support:['one','none']},
     printerQuote('reclaimed',' + 20 g inserts','no supports'),printerQuote('recyclé',' + inserts 20 g','sans support')),

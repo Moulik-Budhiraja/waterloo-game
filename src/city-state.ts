@@ -21,8 +21,12 @@ export function unopenedOrder(item?:Item):item is Item{
 }
 export type Memory={riceOrder?:number,pickup?:{day:number,product:string},trust:number,met:boolean,hits:number,relayed?:boolean,lunchReceived?:Product,lunchDay?:number}
 export type IncidentReceipt={participants?:Record<number,string>,id:string,description:string,fine:number,witnesses:number[],victim?:number}
-export type Save=History & {groceryReceipt?:string,paymentSequence?:number,property?:import("./things/inventory-and-ownership/city.ts").Book,phoneAccount?:import('./things/phone-network-and-numbers/account.ts').Ledger,phoneReceipts?:PhoneReceipt[],incidents?:IncidentReceipt[],residentSerial?:number,clockTransaction?:number,supply?:Stock,learning?:import('./learning.ts').Term,picnic?:import('./picnic.ts').Picnic,lester?:import('./repairs.ts').Incident,health?:import('./recovery.ts').Episode,employment?:import("./shifts.ts").Roster,devices?:Account,custody?:Receipt,pendingReturn?:Receipt,serial?:number,busDuty?:import("./duty.ts").State,fleet?:import("./fleet.ts").State,transitPass?:{owner:string,valid:boolean},cash:number,jobs:number,owed:number,reports:number,people:Record<number,Memory>,work?:Order,item?:Item,keys:string[],taken:string[]}
+export type Save=History & {groceryReceipt?:string,paymentSequence?:number,property?:import("./things/inventory-and-ownership/city.ts").Book,phoneAccount?:import('./things/phone-network-and-numbers/account.ts').Ledger,phoneReceipts?:PhoneReceipt[],incidents?:IncidentReceipt[],residentSerial?:number,clockTransaction?:number,supply?:Stock,learning?:import('./learning.ts').Term,notices?:import('./things/email-and-notices/journal.ts').Journal,picnic?:import('./picnic.ts').Picnic,lester?:import('./repairs.ts').Incident,health?:import('./recovery.ts').Episode,employment?:import("./shifts.ts").Roster,devices?:Account,custody?:Receipt,pendingReturn?:Receipt,serial?:number,busDuty?:import("./duty.ts").State,fleet?:import("./fleet.ts").State,transitPass?:{owner:string,valid:boolean},cash:number,jobs:number,owed:number,reports:number,people:Record<number,Memory>,work?:Order,item?:Item,keys:string[],taken:string[]}
+// Crowd numbers that stand for a named resident.
+export const named=new Map<number,string>()
 export function firstName(id:number){
+  const name=named.get(id)
+  if(name)return name
   if(id===steward)return 'Lin'
   const staff:Record<number,string>={9000000054:'Jas',9000000026:'Lee',9000000001:'Shift lead',9000000018:'Ira',9000000021:'Nell'}
   if(staff[id])return staff[id]

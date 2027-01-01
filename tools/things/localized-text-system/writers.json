@@ -107,6 +107,8 @@
     "src/things/character-animation/owners.ts | record | 'cycles'",
     "src/things/character-animation/owners.ts | record | 'renison-exchange/'+i",
     "src/things/character-animation/owners.ts | record | 'trail'",
+    "src/things/classifieds-and-marketplace/exchange.ts | present | giver",
+    "src/things/classifieds-and-marketplace/exchange.ts | present | taker",
     "src/things/events-calendar/index.ts | record | draft",
     "src/things/events-calendar/index.ts | record | s",
     "src/things/game-clock/calendar.ts | record | a+i",
@@ -156,7 +158,8 @@
     "src/things/recipe-discovery/live.ts | present | {meeting:m,product:p.id,book:true}",
     "src/things/recipe-discovery/live.ts | present | {meeting:m,product:examples[0].id,book:true}",
     "src/things/recipe-discovery/menu.ts | show | current.product",
-    "src/things/recipe-discovery/phone.ts | present | p"
+    "src/things/recipe-discovery/phone.ts | present | p",
+    "src/things/email-and-notices/thing.ts | option | choices"
   ],
   "descriptor-relay": [
     "src/neighbours.ts | body | choices",
@@ -426,7 +429,13 @@
     "src/things/recipe-discovery/phone.ts | body | body",
     "src/things/recipe-discovery/phone.ts | choice | subjectField(s)",
     "src/things/recipe-discovery/phone.ts | show | projectTitle(p,french())",
-    "src/things/recipe-discovery/phone.ts | body | body"
+    "src/things/recipe-discovery/phone.ts | body | body",
+    "src/things/email-and-notices/panel.ts | bindLines | body",
+    "src/things/email-and-notices/panel.ts | bindLines | state",
+    "src/things/email-and-notices/panel.ts | body | [header(view.fact)]",
+    "src/things/email-and-notices/panel.ts | body | lines",
+    "src/things/email-and-notices/panel.ts | choice | rowText(r)",
+    "src/things/email-and-notices/panel.ts | show | subject"
   ],
   "decorative-svg": [
     "src/conditions.ts | innerHTML | symbol(sky)",
