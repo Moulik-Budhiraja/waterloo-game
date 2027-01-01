@@ -176,6 +176,10 @@ both('signing in again within the minute keeps an on-time arrival',booked,
   [...press('sign-in'),x=>x.live(1),x=>x.away(0),x=>x.back(),...press('sign-in','ask-for-order','ring-up-order'),
     ...evening,...press('work-until-22-00')],
   x=>assert.deepEqual([x.job().late,x.job().paid,x.job().reliable],[false,450,1]))
+both('turning away before the first minute is up does not make the arrival late',booked,
+  [...press('sign-in'),x=>x.away(5),x=>x.back(),...press('sign-in','ask-for-order','ring-up-order'),
+    ...evening,...press('work-until-22-00')],
+  x=>assert.deepEqual([x.job().late,x.job().paid],[false,445]))
 both('a first sign-in after 14:00 is late, also after turning away',booked,
   [x=>x.live(5),...press('sign-in'),x=>x.away(0),x=>x.back(),...press('sign-in','ask-for-order','ring-up-order'),
     ...evening,...press('work-until-22-00')],
