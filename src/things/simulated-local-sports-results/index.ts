@@ -25,10 +25,11 @@ type RecordRow=[string,number,number,number,Final['winner'],Final['phase'],boole
 type Note=Readonly<{shootout?:true,short?:readonly Side[],absent?:readonly Side[],totals?:readonly [number,number]}>
 /** What became of a fixture since the edition: its attempt, how far its revisions have moved on, and a new date or state. */
 type Ledger={attempt:number,offset:number,status?:string,reason?:string,date?:string,minute?:number,start?:number
-  voided?:readonly Voided[]}
-/** An attempt that was stopped for good: until when it stood, when it was to be played, and everything in it. */
-type Voided=Readonly<{until:number,attempt:number,offset:number,fixture:Pick<Fixture,'status'|'reason'|'date'|'minute'|'start'>,final:Final,note:Note,
-  size:number,tape:readonly Entry[],seen?:Attendance}>
+  voided?:readonly Voided[],before?:readonly Before[]}
+/** What a fixture was until an instant: its day and state, and how far its revisions had moved on. */
+type Before=Readonly<{until:number,offset:number,fixture:Pick<Fixture,'status'|'reason'|'date'|'minute'|'start'>}>
+/** An attempt that was stopped for good, with everything in it. */
+type Voided=Before&Readonly<{attempt:number,final:Final,note:Note,size:number,tape:readonly Entry[],seen?:Attendance}>
 /** A final that a correction replaced: until when it stood, the play it went wrong at, and everything from there on. */
 type Version={until:number,final:Final,note:Note,from:number,tail:readonly Entry[],offset:number,receipt:string,reason:string,source:string}
 type Hold={cause:'storm'|'danger'|'operator',since:number,reason?:string
@@ -38,8 +39,9 @@ type Hold={cause:'storm'|'danger'|'operator',since:number,reason?:string
   league?:true}
 type Look=readonly [revision:number,instant:number]
 export type Attendance=Readonly<{first:Look,last:Look}>
-type Shelf=readonly [id:string,champion:string|null,rows:readonly Row[]]
-type Bracket={series:Series[],disputed?:string}
+type Shelf=readonly [id:string,champion:string|null,rows:readonly Row[],ended?:number]
+/** The pairings of a season, those that a correction took back, and since when the league has to decide. */
+type Bracket={series:Series[],gone?:readonly Readonly<{series:Series,until:number}>[],disputed?:string,since?:number}
 export type Save={version:1,fingerprint:string,seed:number,cursor:number,model:number,finals:RecordRow[],inputs:[string,Rates][],aliases:[string,string][]
   /** Everything below came with the second milestone. */
   through?:number,notes?:[string,Note][],tapes?:[string,readonly Entry[]][],ledger?:[string,Ledger][],versions?:[string,readonly Version[]][],
@@ -50,8 +52,10 @@ const whole=(...v:unknown[])=>v.every(Number.isSafeInteger)
 const words=(...v:unknown[])=>v.every(x=>x===undefined||typeof x==='string')
 const validFinal=(f:unknown)=>object(f)&&typeof f.id==='string'&&whole(f.start,f.at)&&over(f.phase as State['phase'])&&Array.isArray(f.score)&&f.score.length===2&&whole(...f.score)
 const validLook=(a:unknown)=>object(a)&&[a.first,a.last].every(l=>Array.isArray(l)&&l.length===2&&whole(...l))
-const validVoided=(v:unknown)=>object(v)&&whole(v.until,v.attempt,v.offset,v.size)&&object(v.fixture)&&typeof v.fixture.status==='string'&&typeof v.fixture.date==='string'&&words(v.fixture.reason)&&
-  whole(v.fixture.minute,v.fixture.start)&&validFinal(v.final)&&object(v.note)&&Array.isArray(v.tape)&&v.tape.every(validEntry)&&(v.seen===undefined||validLook(v.seen))
+const validBefore=(v:unknown)=>object(v)&&whole(v.until,v.offset)&&object(v.fixture)&&typeof v.fixture.status==='string'&&typeof v.fixture.date==='string'&&words(v.fixture.reason)&&
+  whole(v.fixture.minute,v.fixture.start)
+const validVoided=(v:unknown)=>object(v)&&validBefore(v)&&whole(v.attempt,v.size)&&validFinal(v.final)&&object(v.note)&&Array.isArray(v.tape)&&v.tape.every(validEntry)&&(v.seen===undefined||validLook(v.seen))
+const validSeries=(x:unknown)=>object(x)&&whole(x.slot,x.round,x.best)&&[x.high,x.low,x.first].every(y=>typeof y==='string')&&Array.isArray(x.after)&&(x.known===undefined||whole(x.known))
 export function accepts(value:unknown):value is Save{
   const v=value as Save
   return !!v&&v.version===1&&v.model===modelVersion&&typeof v.fingerprint==='string'&&/^[0-9a-f]{64}$/.test(v.fingerprint)&&Number.isSafeInteger(v.seed)&&Number.isSafeInteger(v.cursor)&&
@@ -61,13 +65,14 @@ export function accepts(value:unknown):value is Save{
     Array.isArray(v.aliases)&&v.aliases.every(a=>Array.isArray(a)&&a.length===2&&a.every(x=>typeof x==='string'))&&
     (v.through===undefined||whole(v.through))&&rows(v.notes,object)&&rows(v.tapes,t=>Array.isArray(t)&&t.every(validEntry))&&
     rows(v.ledger,l=>object(l)&&whole(l.attempt,l.offset)&&Number(l.attempt)>0&&Number(l.offset)>=0&&words(l.status,l.reason,l.date)&&[l.minute,l.start].every(n=>n===undefined||whole(n))&&
-      (l.voided===undefined||Array.isArray(l.voided)))&&
+      [l.voided,l.before].every(x=>x===undefined||Array.isArray(x)))&&
     rows(v.versions,l=>Array.isArray(l)&&l.every(x=>object(x)&&whole(x.until,x.from,x.offset)&&validFinal(x.final)&&object(x.note)&&Array.isArray(x.tail)&&x.tail.every(validEntry)&&typeof x.receipt==='string'))&&
     (v.receipts===undefined||Array.isArray(v.receipts)&&v.receipts.every(r=>typeof r==='string'))&&
     rows(v.attended,validLook)&&
     rows(v.holds,h=>object(h)&&whole(h.since)&&['storm','danger','operator'].includes(h.cause as string))&&
-    rows(v.brackets,b=>object(b)&&Array.isArray(b.series)&&b.series.every(x=>object(x)&&whole(x.slot,x.round,x.best)&&[x.high,x.low,x.first].every(y=>typeof y==='string')&&Array.isArray(x.after)))&&
-    (v.shelf===undefined||Array.isArray(v.shelf)&&v.shelf.every(x=>Array.isArray(x)&&x.length===3&&typeof x[0]==='string'&&Array.isArray(x[2])))&&
+    rows(v.brackets,b=>object(b)&&Array.isArray(b.series)&&b.series.every(validSeries)&&(b.since===undefined||whole(b.since))&&
+      (b.gone===undefined||Array.isArray(b.gone)&&b.gone.every(x=>object(x)&&whole(x.until)&&validSeries(x.series))))&&
+    (v.shelf===undefined||Array.isArray(v.shelf)&&v.shelf.every(x=>Array.isArray(x)&&typeof x[0]==='string'&&Array.isArray(x[2])&&(x.length===3||x.length===4&&whole(x[3]))))&&
     (v.sky===undefined||Array.isArray(v.sky)&&v.sky.every(x=>Array.isArray(x)&&whole(x[0])&&typeof x[1]==='boolean'))&&(v.feed===undefined||validFeed(v.feed))
 }
 
@@ -110,7 +115,10 @@ export function createResults(sports:SportsRules,now:()=>number,options:{
   const ledger=new Map<string,Ledger>(saved?.ledger??[]),versions=new Map<string,readonly Version[]>(saved?.versions??[])
   const notes=new Map<string,Note>(saved?.notes??[]),tapes=new Map<string,readonly Entry[]>(saved?.tapes??[])
   // At first only the last score was kept of them. One that cannot be read does not cost the rest of the record.
-  for(const b of ledger.values())if(b.voided)b.voided=b.voided.filter(validVoided)
+  for(const b of ledger.values()){
+    if(b.voided)b.voided=b.voided.filter(validVoided)
+    if(b.before)b.before=b.before.filter(validBefore)
+  }
   const receipts=new Set<string>(saved?.receipts??[]),attended=new Map<string,Attendance>(saved?.attended??[])
   const holds=new Map<string,Hold>(saved?.holds??[]),brackets=new Map<string,Bracket>(saved?.brackets??[])
   const shelf=new Map((saved?.shelf??[]).map(s=>[s[0],s] as const))
@@ -230,11 +238,26 @@ export function createResults(sports:SportsRules,now:()=>number,options:{
   }
   /** The attempt that counted at an instant, where the game has been booked again since. */
   const past=(f:Fixture,t:number)=>ledger.get(f.id)?.voided?.find(v=>t<v.until)
-  /** The fixture as it was for that attempt. */
-  function booked(f:Fixture,v:Voided|undefined):Fixture{
+  /** The fixture as it was before that. */
+  function booked(f:Fixture,v:Before|undefined):Fixture{
     if(!v)return f
     const {reason:_,...rest}=f
     return freeze({...rest,...v.fixture})
+  }
+  /** What has been changed since an instant: the day or state of a fixture, its attempt or its final, whichever came first. */
+  function earlier(f:Fixture,t:number):Before|Version|undefined{
+    const v=version(f,t),b=ledger.get(f.id)?.before?.find(b=>t<b.until)
+    return b&&(!v||b.until<v.until)?b:v
+  }
+  /** The fixture as it stood at an instant. */
+  function asOf(f:Fixture,t:number){
+    const old=earlier(f,t)
+    return old&&'fixture' in old?booked(f,old):f
+  }
+  /** Whether a playoff game had its pairing by then. */
+  function drawn(f:Fixture,t:number){
+    const s=f.series&&brackets.get(league(f))?.series.find(s=>s.slot===f.series!.slot)
+    return !f.series||(s?s.known:f.start)<=t
   }
   /** What the game looked like at an instant, before whatever was corrected or played again later. */
   function logAt(f:Fixture,t:number){
@@ -260,7 +283,7 @@ export function createResults(sports:SportsRules,now:()=>number,options:{
     const final=version(f,t)?.final??finals.get(f.id)
     return final&&final.at<=t?final:null
   }
-  const offsetAt=(f:Fixture,t:number)=>version(f,t)?.offset??ledger.get(f.id)?.offset??0
+  const offsetAt=(f:Fixture,t:number)=>earlier(f,t)?.offset??ledger.get(f.id)?.offset??0
   /** How a final came about. Older saves do not say, so their games are looked at once. */
   function noteOf(f:Fixture,t=Infinity):Note{
     const old=version(f,t)
@@ -293,8 +316,11 @@ export function createResults(sports:SportsRules,now:()=>number,options:{
     const place=f.competition==='oua'?placeOf(f.venue,f.rules):undefined
     return place?.world==='waterloo'?[place.x,place.z].join():[f.competition,f.sport,f.venue,...f.competition==='oua'?[f.home,f.away].sort():[]].join('/')
   }
-  function schedule(f:Fixture,patch:Partial<Fixture>){
-    const b=book(f.id),next=revise(f,patch)
+  const timing=({status,reason,date,minute,start}:Fixture)=>({status,...(reason?{reason}:{}),date,minute,start})
+  function schedule(f:Fixture,patch:Partial<Fixture>,at=cursor){
+    const b=book(f.id),was=timing(byId.get(f.id)!),next=revise(f,patch)
+    // Of several changes at once only the first was ever seen, and an attempt that was stopped for good keeps its own.
+    if(at>Math.max(...[b.before,b.voided].map(l=>l?.at(-1)?.until??-Infinity)))b.before=[...b.before??[],{until:at,offset:b.offset,fixture:was}].slice(-20)
     b.offset++;b.status=next.status;b.reason=next.reason;b.date=next.date;b.minute=next.minute;b.start=next.start
     dirty=true
     feed.stage({type:'schedule',fixture:f.id,revision:revisionOf(next),instant:Math.max(cursor,0),receipt:f.id+'/schedule/'+b.offset})
@@ -306,7 +332,7 @@ export function createResults(sports:SportsRules,now:()=>number,options:{
     const f=byId.get(id)
     if(finals.has(id)||open.has(id)||f?.status!=='delayed')return false
     const start=Math.max(at,f.start)
-    if(start!==f.start)schedule(f,{start})
+    if(start!==f.start)schedule(f,{start},at)
     insert(id,start)
     return true
   }
@@ -400,10 +426,10 @@ export function createResults(sports:SportsRules,now:()=>number,options:{
     for(const [l,ids] of groups){
       const [competition,sport,season]=l.split('/')
       if(competition!==f.competition||sport!==f.sport||Number(season)>f.season-2||shelf.has(l)||![...ids].some(id=>counting(byId.get(id)!)))continue
-      shelf.set(l,freeze([l,championOf(l),standing(l,Infinity)] as Shelf))
+      shelf.set(l,freeze([l,championOf(l),standing(l,Infinity),Math.max(0,...[...ids].flatMap(id=>finals.get(id)?.at??[]))] as Shelf))
       for(const id of ids){
         for(const m of [sizes,inputs,tapes,logs,cache] as Map<string,unknown>[])m.delete(id)
-        delete ledger.get(id)?.voided
+        delete ledger.get(id)?.voided;delete ledger.get(id)?.before
         if(!attended.has(id)&&!versions.has(id)){finals.delete(id);notes.delete(id)}
       }
       brackets.delete(l)
@@ -429,9 +455,11 @@ export function createResults(sports:SportsRules,now:()=>number,options:{
   const ranked=new Map<string,{revision:number,rows:readonly Row[]}>()
   /** Of the other schools only the games against the two local ones are known, so that nobody's place among them means anything. */
   const partial=(competition:string)=>competition==='oua'
+  /** What is kept of a season on the shelf. Nothing is known of it from before its end. */
+  const kept=(l:string,t:number)=>{const s=shelf.get(l);return s&&(s[3]??-Infinity)<=t?s:undefined}
   /** The table of a regular season. A guest from another league is never in it. */
   function standing(l:string,t:number):readonly Row[]{
-    if(shelf.has(l))return shelf.get(l)![2]
+    if(shelf.has(l))return kept(l,t)?.[2]??[]
     const revision=tables.get(l)??0,old=ranked.get(l)
     if(t>=cursor&&old?.revision===revision)return old.rows
     const group=[...groups.get(l)??[]].map(id=>byId.get(id)!).filter(counting)
@@ -458,7 +486,7 @@ export function createResults(sports:SportsRules,now:()=>number,options:{
   function left(l:string,t=Infinity){
     let dated=0,undated=0
     for(const id of groups.get(l)??[]){
-      const f=byId.get(id)!
+      const f=asOf(byId.get(id)!,t)
       if(!counting(f)||finalAt(f,t)||f.status==='cancelled')continue
       if(plays.includes(f.status))dated++;else undated++
     }
@@ -483,7 +511,7 @@ export function createResults(sports:SportsRules,now:()=>number,options:{
   }
   const championOf=(l:string,t=Infinity)=>{
     const kind=formats[l.split('/')[0]]?.playoffs
-    return shelf.get(l)?.[1]??(kind?winner(l,kind==='ohl'?15:4,t):null)
+    return kept(l,t)?.[1]??(kind?winner(l,kind==='ohl'?15:4,t):null)
   }
   const begun=(f:Fixture)=>finals.has(f.id)||open.has(f.id)
   function stageGames(l:string,s:Series){
@@ -511,13 +539,16 @@ export function createResults(sports:SportsRules,now:()=>number,options:{
     const b=ledger.get(f.id)
     if(b?.status)revise(f,{status:b.status,reason:b.reason,date:b.date!,minute:b.minute!,start:b.start!})
   }
+  /** When the last game ended that a pairing follows from. */
+  const settled=(l:string,after:readonly number[])=>Math.max(...(after.length?after.flatMap(slot=>games(l,slot)):[...groups.get(l)!].map(id=>byId.get(id)!).filter(counting))
+    .flatMap(f=>finals.get(f.id)?.at??[]))
   function follow(l:string,at:number){
     const format=formats[l.split('/')[0]]
     if(!format?.playoffs||shelf.has(l)||left(l).dated)return
-    const rows=standing(l,Infinity),b=brackets.get(l)??{series:[]}
+    const rows=standing(l,Infinity),b:Bracket=brackets.get(l)??{series:[]},on=Math.max(at,through)
     if(!rows.length||b.disputed)return
     // The rest of a decided pairing is not played.
-    for(const s of b.series)if(winner(l,s.slot))for(const f of games(l,s.slot))if(!begun(f)&&f.status!=='cancelled')schedule(f,{status:'cancelled',reason:'clinched'})
+    for(const s of b.series)if(winner(l,s.slot))for(const f of games(l,s.slot))if(!begun(f)&&f.status!=='cancelled')schedule(f,{status:'cancelled',reason:'clinched'},on)
     const wanted=pairings(format,rows,slot=>winner(l,slot))
     for(const s of [...b.series]){
       const w=wanted.find(w=>w.slot===s.slot)
@@ -525,11 +556,11 @@ export function createResults(sports:SportsRules,now:()=>number,options:{
       const all=games(l,s.slot)
       if(all.some(begun)){
         // What was played stays. The league has to say who goes on.
-        b.disputed=String(s.slot);dirty=true
+        b.disputed=String(s.slot);b.since=on;dirty=true
         console.warn('sports results: playoff pairing',l,s.slot,'no longer follows from the table')
         return
       }
-      b.series=b.series.filter(x=>x!==s)
+      b.series=b.series.filter(x=>x!==s);b.gone=[...b.gone??[],{series:s,until:on}]
       for(const f of all){for(const id of names(f))byId.delete(id);groups.get(l)!.delete(f.id);ledger.delete(f.id);cache.delete(f.id)}
       listing=undefined
     }
@@ -539,16 +570,15 @@ export function createResults(sports:SportsRules,now:()=>number,options:{
       const dates=back.some(f=>f.start<=at)?days({best:back.length,first:rested(dateOf(at))},()=>true):back.map(f=>f.date)
       for(const [i,f] of back.entries()){
         const date=dates[i],start=boundary(date,f.minute)
-        schedule(f,{status:'provisional',reason:undefined,date,start});insert(f.id,start)
+        schedule(f,{status:'provisional',reason:undefined,date,start},on);insert(f.id,start)
       }
     }
     for(const w of wanted){
       if(b.series.some(s=>s.slot===w.slot))continue
-      const before=w.after.length?w.after.flatMap(slot=>games(l,slot)):[...groups.get(l)!].map(id=>byId.get(id)!).filter(counting)
-      const last=Math.max(...before.flatMap(f=>finals.get(f.id)?.at??[]))
+      const last=settled(l,w.after)
       if(last<0)continue
       // A decision can come later than the last of them.
-      const s:Series=freeze({...w,first:rested(dateOf(Math.max(at,last)))})
+      const known=Math.max(at,last),s:Series=freeze({...w,first:rested(dateOf(known)),known})
       b.series.push(s);brackets.set(l,b);dirty=true
       stageGames(l,s)
       if(at>told)for(const f of games(l,s.slot))feed.stage({type:'schedule',fixture:f.id,revision:0,instant:at,receipt:f.id+'/schedule/0'})
@@ -618,7 +648,7 @@ export function createResults(sports:SportsRules,now:()=>number,options:{
       through=Math.max(through,at)
       // A long skip asks for all its starts at once, and this one has been called off or moved since.
       if(!plays.includes(f.status)||f.start>at||finals.has(f.id))return false
-      const wait=(reason:string)=>{if(f.status!=='delayed'||f.reason!==reason)schedule(f,{status:'delayed',reason});return false}
+      const wait=(reason:string)=>{if(f.status!=='delayed'||f.reason!==reason)schedule(f,{status:'delayed',reason},at);return false}
       if(closed){holds.set(f.id,{cause:'operator',since:at,early:true});return wait(closed)}
       if(other&&other!==f.id&&!finals.has(other)){
         const queue=queues.get(key)??[]
@@ -677,6 +707,8 @@ export function createResults(sports:SportsRules,now:()=>number,options:{
   for(const [l,b] of [...brackets]){
     if(!groups.has(l)){brackets.delete(l);continue}
     for(const s of b.series)stageGames(l,s)
+    // At first a save did not say when they were decided.
+    b.series=b.series.map(s=>freeze({...s,known:s.known??Math.max(0,settled(l,s.after))}))
   }
   for(const [id,final] of [...finals]){
     const f=byId.get(id)
@@ -723,7 +755,9 @@ export function createResults(sports:SportsRules,now:()=>number,options:{
     const live=!ended&&t===cursor&&t>=f.start?sports.match(current(f))?.snapshot():null
     const factor=f.competition==='ohl'&&s?.phase==='live'?1.9:1
     const state=live&&live.phase!=='planned'&&live.phase!=='gathering'?live:s&&!ended?pass(sports.rules(f.rules)!,s,s.at+Math.floor((t-mark!.at)/factor)):s
-    const v=past(f,t),g=booked(f,v),seen=v?v.seen:attended.get(f.id),there=seen&&seen.first[1]<=t?seen:null,put=versions.get(f.id),stop=v?undefined:holds.get(f.id)
+    const v=past(f,t),g=asOf(f,t),seen=v?v.seen:attended.get(f.id),put=versions.get(f.id),hold=v?undefined:holds.get(f.id),stop=hold&&hold.since<=t?hold:undefined
+    // Whoever left later was still there.
+    const there=!seen||seen.first[1]>t?null:seen.last[1]<=t?seen:{first:seen.first,last:seen.first}
     return freeze({fixture:g,attempt:v?.attempt??attempt(f),revision:(n||Number(!!ended))+offsetAt(f,t),instant:ended?.at??t,
       phase:ended?.phase??state?.phase??(shelf.has(league(f))&&f.start<t?'archived':g.status),score:ended?.score??(state?[state.score.a,state.score.b] as const:null),
       period:state?.period??null,remaining:state?.clock??null,extra:state?.extra??null,ball:state?.ball??null,line:state?.line??null,
@@ -735,9 +769,10 @@ export function createResults(sports:SportsRules,now:()=>number,options:{
   function snapshot(id:string,t=cursor){
     check(t)
     const f=fixture(id)
-    if(!f)return null
-    const old=cache.get(f.id)
-    if(old&&(old.instant===t||finals.get(f.id)?.at===old.instant&&old.instant<=t&&!versions.has(f.id)))return old
+    if(!f||!drawn(f,t))return null
+    // What was read last says nothing of a time before the game was put right.
+    const old=t===cursor||!versions.has(f.id)?cache.get(f.id):undefined
+    if(old&&(old.instant===t||finals.get(f.id)?.at===old.instant&&old.instant<=t))return old
     const row=read(f,t)
     if(t===cursor){
       if(cache.size>200)cache.clear()
@@ -769,22 +804,26 @@ export function createResults(sports:SportsRules,now:()=>number,options:{
   function bracket(l:string,t:number){
     const b=brackets.get(l),format=formats[l.split('/')[0]]
     if(!format?.playoffs)return {status:'unresolved' as const,gap:'No published playoff format',series:[],champion:null}
-    const series=(b?.series??[]).map(s=>({...s,won:wins(l,s,t),winner:winner(l,s.slot,t),games:games(l,s.slot).map(f=>f.id)}))
-    return {status:b?.disputed?'disputed' as const:championOf(l,t)?'decided' as const:series.length?'playing' as const:'waiting' as const,
-      ...(b?.disputed?{gap:'The played pairing in slot '+b.disputed+' no longer follows from the table'}:{}),series,champion:championOf(l,t)}
+    // A pairing that was taken back has no games any more.
+    const gone=(b?.gone??[]).filter(g=>t<g.until).map(g=>g.series),disputed=!!b?.disputed&&(b.since??-Infinity)<=t
+    const series=[...b?.series??[],...gone].filter(s=>s.known<=t).sort((x,y)=>x.known-y.known||x.slot-y.slot)
+      .map(s=>{const {known:_,...row}=s;return {...row,won:wins(l,s,t),winner:winner(l,s.slot,t),games:gone.includes(s)?[]:games(l,s.slot).map(f=>f.id)}})
+    return {status:disputed?'disputed' as const:championOf(l,t)?'decided' as const:series.length?'playing' as const:'waiting' as const,
+      ...(disputed?{gap:'The played pairing in slot '+b!.disputed+' no longer follows from the table'}:{}),series,champion:championOf(l,t)}
   }
   function standings(competition:string,season:number,stage='regular',t=cursor){
     check(t)
     const l=leagueOf(competition,season)
     if(!l)return null
     const format=formats[l.split('/')[0]],rest=left(l,t),rows=stage==='regular'?standing(l,t):[]
-    return freeze({league:l,season,stage,instant:t,partial:partial(l.split('/')[0]),provisional:!shelf.has(l)&&rest.dated+rest.undated>0,inferred:rows.some(r=>r.rank&&r.inferred),sources:format?.sources??[],rows,
+    return freeze({league:l,season,stage,instant:t,partial:partial(l.split('/')[0]),provisional:!kept(l,t)&&rest.dated+rest.undated>0,inferred:rows.some(r=>r.rank&&r.inferred),sources:format?.sources??[],rows,
       playoffs:bracket(l,t)})
   }
   function team(id:string,t=cursor){
     check(t)
     const [,competition,sport,year,key]=/^([^/]+)\/([^/]+)\/(?:(\d{4})\/)?([^/]+)$/.exec(id)??[]
-    const mine=key?list().filter(f=>f.competition===competition&&f.sport===sport&&(f.home===key||f.away===key)&&(!year||f.season===Number(year))):[]
+    const mine=key?list().filter(f=>f.competition===competition&&f.sport===sport&&(f.home===key||f.away===key)&&(!year||f.season===Number(year))&&drawn(f,t))
+      .map(f=>asOf(f,t)).sort((a,b)=>a.start-b.start||(a.id<b.id?-1:1)):[]
     if(!mine.length)return null
     const past=mine.filter(f=>f.start<=t),counted=past.filter(f=>f.counts||f.series),{season}=counted.at(-1)??past.at(-1)??mine[0]
     const l=[competition,sport,season].join('/'),rows=standing(l,t),at=rows.findIndex(r=>r.team===key),row=rows[at]??null,rest=left(l,t)
@@ -794,13 +833,13 @@ export function createResults(sports:SportsRules,now:()=>number,options:{
     const name=(f:Fixture)=>f.names[f.home===key?0:1],format=formats[competition]
     return freeze({id:[competition,sport,key].join('/'),team:key,name:name(past.at(-1)??mine[0]),competition,sport,season,league:l,stage,instant:t,
       row,partial:partial(competition),rank:row?.rank??null,of:rows.length,division:row?.division??null,divisionRank:row?.divisionRank??null,divisionOf:rows.filter(r=>r.division&&r.division===row?.division).length,
-      conference:conferenceOf(format,key)??null,...own,live:past.find(f=>open.has(f.id)&&!finalAt(f,t))?.id??null,previous:ended.length?read(ended.at(-1)!.f,t):null,
-      next:mine.find(f=>f.start>t&&plays.includes(f.status))??null,provisional:!shelf.has(l)&&rest.dated+rest.undated>0,inferred:!!row?.rank&&!!row.inferred})
+      conference:conferenceOf(format,key)??null,...own,live:past.find(f=>!finalAt(f,t)&&(t===cursor?open.has(f.id):logAt(f,t)[0]?.at<=t))?.id??null,previous:ended.length?read(byId.get(ended.at(-1)!.f.id)!,t):null,
+      next:mine.find(f=>f.start>t&&plays.includes(f.status))??null,provisional:!kept(l,t)&&rest.dated+rest.undated>0,inferred:!!row?.rank&&!!row.inferred})
   }
   function report(id:string,channel:Channel,t=cursor):Report|null{
     check(t)
     const f=fixture(id)
-    return f?describe(channel,read(f,t),read(f,cursor),playsOf(id,0,t).at(-1)?.id??null,sports.rules(f.rules)!,t,cursor):null
+    return f&&drawn(f,t)?describe(channel,read(f,t),read(f,cursor),playsOf(id,0,t).at(-1)?.id??null,sports.rules(f.rules)!,t,cursor):null
   }
 
   // ---- Decisions of a league or of whoever runs a ground.
@@ -873,8 +912,8 @@ export function createResults(sports:SportsRules,now:()=>number,options:{
       case 'replay':{
         const start=boundary(a.date,a.minute),b=book(f.id)
         if(final?.phase!=='abandoned'||start<=cursor)return final||playing?'late':'invalid'
-        const {status,reason,date,minute}=f,tape=tapes.get(f.id),rates=inputs.get(f.id)??null,seen=attended.get(f.id)
-        const all:Voided[]=[...b.voided??[],{until:cursor,attempt:b.attempt,offset:b.offset,fixture:{status,...(reason?{reason}:{}),date,minute,start:f.start},final,note:noteOf(f),
+        const tape=tapes.get(f.id),rates=inputs.get(f.id)??null,seen=attended.get(f.id)
+        const all:Voided[]=[...b.voided??[],{until:cursor,attempt:b.attempt,offset:b.offset,fixture:timing(f),final,note:noteOf(f),
           size:tape?sizes.get(f.id)??0:0,tape:(tape??[]).map(e=>e[0]==='s'?['s',e[1],e[2],e[3],e[4]??rates] as const:e),...(seen?{seen}:{})}]
         // As much is kept of all of them as of one game that was played by hand. The first go first.
         while(all.length>1&&JSON.stringify(all).length>longest)all.shift()

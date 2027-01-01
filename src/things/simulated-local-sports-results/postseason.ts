@@ -6,8 +6,8 @@ import type {Row} from './standings.ts'
 export type Pairing=Readonly<{slot:number,round:number,best:1|7,high:string,low:string
   /** The slots it follows from, or none where it follows from the season's table. */
   after:readonly number[]}>
-/** A pairing with the day of its first game. */
-export type Series=Pairing&Readonly<{first:string}>
+/** A pairing with the day of its first game and the instant at which it was decided. */
+export type Series=Pairing&Readonly<{first:string,known:number}>
 /** Who is at home in a best of seven. The single game belongs to the higher seed. */
 export const hosts='hhllhlh'
 type Winner=(slot:number)=>string|null

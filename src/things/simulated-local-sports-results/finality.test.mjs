@@ -475,6 +475,41 @@ test('an abandoned attempt can be read after the game is booked again',()=>{
     }
   }
 })
+test('a game that was put off, stopped for good, played again and put right reads at each instant as it did then',()=>{
+  const day=86400000,game=find(two),{id,start,minute:hour}=game,t=trial([game],start-5*day),{service}=t,was=[],on=n=>new Date(start+n*day).toISOString().slice(0,10)
+  const read=(s,at)=>[s.snapshot(id,at),s.report(id,'phone',at).facts,s.plays(id,0,at),s.team('ohl/mens-ice-hockey/kitchener',at)]
+  const look=()=>{const at=service.now();was.push([at,structuredClone(read(service,at))])}
+  const decide=(action,x={})=>{assert.equal(t.amend({provider:'ohl',receipt:action+service.now(),expected:service.snapshot(id).revision,id,reason:'Ice',action,...x}).status,'committed',action);look()}
+  const to=at=>{t.step(at);look()}
+  to(start-5*day)
+  to(start-4*day);decide('postpone')
+  to(start-3*day);decide('move',{date:on(1),minute:hour})
+  to(start+day);to(start+day+40*minute);decide('abandon')
+  to(start+2*day);decide('replay',{date:on(3),minute:hour})
+  t.step(start+3*day);t.engine.sighted(t.engine.service.match(id+'/replay').snapshot().id)
+  to(start+3*day+40*minute);t.step(start+3*day+50*minute);t.engine.sighted(null);to(start+4*day)
+  assert.deepEqual(was.at(-1)[1][0].attendance.last[1],start+3*day+50*minute)
+  const final=service.snapshot(id),first=read(service,final.instant),goal=service.plays(id).findLast(p=>p.type==='score'),side=goal.after[0]>goal.before[0]?'b':'a'
+  was.push([final.instant,structuredClone(first)])
+  t.step(start+5*day);decide('correct',{serial:goal.serial,event:{kind:'score',actor:final.line[side].active[0],data:{points:1}}})
+  const put=service.snapshot(id)
+  assert.deepEqual([final.attempt,put.corrected,put.instant],[2,true,final.instant]);assert.notDeepEqual(put.score,final.score)
+  // The last state is asked for first, so that it is the one at hand.
+  assert.deepEqual(service.snapshot(id,final.instant),final)
+  const back=trial([game],service.now(),{save:t.dump()})
+  back.step(service.now())
+  // Of several reads at one instant the last one holds.
+  const held=[...new Map(was)]
+  assert.deepEqual([...new Set(held.map(([,[s]])=>s.phase))],['scheduled','postponed','live','abandoned','break','final'])
+  for(const s of [service,back.service])for(const [at,then] of held){s.snapshot(id);assert.deepEqual(read(s,at),then,new Date(at).toISOString())}
+  // An earlier state that is damaged costs nothing but itself.
+  for(const harm of [b=>{b.fixture.status=null},b=>{delete b.fixture},b=>{b.until='x'},()=>null]){
+    const hurt=t.dump(),l=hurt.results.ledger[0][1],copy=structuredClone(l.before[0])
+    l.before=[harm(copy)===null?null:copy,...l.before]
+    assert(accepts(hurt.results),String(harm))
+    assert.deepEqual(read(trial([game],service.now(),{save:hurt}).service,held[0][0]),held[0][1])
+  }
+})
 test('a game that is booked again keeps its plays while older games are read',()=>{
   const day=86400000,all=edition.games.filter(g=>g.competition==='ohl'),game=all[40],older=all.slice(0,14),t=trial([...older,game],older[0].start-1000),{service}=t
   const decide=x=>t.amend({provider:'ohl',receipt:x.action,expected:service.snapshot(game.id).revision,id:game.id,reason:'Ice',...x}).status
@@ -659,6 +694,28 @@ for(const [competition,year,until,pairs] of [['ohl',2026,'2027-07-31T12:00Z',15]
   assert.deepEqual(back.service.standings(competition,year),table)
   assert.equal(back.service.edition().fixtures,t.service.edition().fixtures)
 })
+test('the playoffs of an earlier instant are those that were known then',()=>{
+  const all=season('cbl',2026),begin=all[0].start-1000,end=Date.parse('2026-12-01T12:00Z'),whole=trial(all,begin);whole.step(end)
+  const {series,champion}=whole.service.standings('cbl',2026).playoffs,of=(s,n)=>whole.service.snapshot(s.games[n]).instant
+  const last=s=>Math.max(...s.games.map(id=>whole.service.snapshot(id)).filter(s=>s.winner).map(s=>s.instant))
+  const regular=Math.max(...all.filter(g=>g.counts).map(g=>whole.service.snapshot(g.id)).filter(s=>s.winner).map(s=>s.instant))
+  // The same season in steps, with what was said at each of them.
+  const t=trial(all,begin),was=[],teams=['kitchener','guelph'].map(n=>'cbl/baseball/'+n),read=(s,at)=>[s.standings('cbl',2026,'regular',at),...teams.map(n=>s.team(n,at))]
+  const times=[begin,all[40].start+minute,regular-1,regular,of(series[0],0),of(series[0],0)+1,...series.flatMap(s=>[last(s)-1,last(s)]),end]
+  for(const at of [...new Set(times)].sort((a,b)=>a-b)){t.step(at);was.push([at,structuredClone(read(t.service,at))])}
+  assert.deepEqual(was.at(-1)[1][0].playoffs,whole.service.standings('cbl',2026).playoffs)
+  const back=trial(all,end,{save:whole.dump()})
+  for(const {service} of [whole,t,back]){
+    const at=x=>{const {playoffs:p}=service.standings('cbl',2026,'regular',x);return [p.status,p.series.length,p.champion]}
+    assert.deepEqual([begin,regular-1,regular].map(at),[['waiting',0,null],['waiting',0,null],['playing',2,null]])
+    assert.deepEqual([last(series[3])-1,last(series[3]),end].map(at),[['playing',4,null],['decided',4,champion],['decided',4,champion]])
+    for(const [at,then] of was)assert.deepEqual(read(service,at),then,new Date(at).toISOString())
+    // Nobody has heard of a final before it is known who plays in it.
+    const [game]=series[3].games,known=Math.max(...series[3].after.map(n=>last(series.find(s=>s.slot===n))))
+    assert.deepEqual([service.snapshot(game,known-1),service.report(game,'phone',known-1)],[null,null])
+    assert.equal(service.snapshot(game,known).phase,'provisional')
+  }
+})
 test('a correction opens a decided pairing again, unless the next round has begun',()=>{
   const all=season('ohl',2026),series=(t,slot)=>t.service.standings('ohl',2026).playoffs.series.find(s=>s.slot===slot)
   const whole=trial(all,all[0].start-1000)
@@ -668,13 +725,19 @@ test('a correction opens a decided pairing again, unless the next round has begu
   assert.deepEqual([won,score,decision],[{high:1,low:4},[4,3],'overtime'])
   const goal=whole.service.plays(third).findLast(p=>p.type==='score')
   const dates=t=>[sixth,seventh].map(id=>[t.service.fixture(id).status,t.service.fixture(id).date])
+  // What was said of the pairings before, and that it is still said of then. One that was taken back has no games any more.
+  const told=(t,at)=>{const {status,series}=t.service.standings('ohl',2026,'regular',at).playoffs;return [status,series.map(({games:_,...s})=>s)]}
+  let before
+  const earlier=(t,at)=>assert.deepEqual(told(t,at-1),before)
   const correct=at=>{
     const t=trial(all,at,{save:structuredClone(save)})
+    t.step(at-1);before=told(t,at-1)
     t.step(at)
     assert.deepEqual(dates(t),[['cancelled','2027-04-02'],['cancelled','2027-04-04']])
     assert.equal(t.amend({provider:'ohl',receipt:'goal',expected:revision,id:third,reason:'Scoring change',action:'correct',serial:goal.serial,
       event:{kind:'score',actor:line.b.active[0],data:{points:1}}}).status,'committed')
     assert.deepEqual([t.service.snapshot(third).score,series(t,3).won],[[3,4],{high:2,low:3}])
+    earlier(t,at)
     return t
   }
   for(const [at,due] of [['2027-04-01T13:00Z',['2027-04-02','2027-04-04']],['2027-04-03T13:00Z',['2027-04-05','2027-04-07']]]){
@@ -683,14 +746,19 @@ test('a correction opens a decided pairing again, unless the next round has begu
     assert.deepEqual(dates(t),due.map(d=>['provisional',d]))
     assert.equal(t.service.standings('ohl',2026).playoffs.series.some(s=>s.round>1),false)
     t=trial(all,Date.parse(at),{save:t.dump()})
-    assert.deepEqual(dates(t),due.map(d=>['provisional',d]))
+    assert.deepEqual(dates(t),due.map(d=>['provisional',d]));earlier(t,Date.parse(at))
     t.step(Date.parse('2027-07-31T12:00Z'))
     assert.equal(Math.max(...Object.values(series(t,3).won)),4)
     assert.equal(t.service.standings('ohl',2026).playoffs.status,'decided')
   }
-  const late=correct(Date.parse('2027-04-06T13:00Z'))
+  const at=Date.parse('2027-04-06T13:00Z'),late=correct(at)
   late.step(Date.parse('2027-07-31T12:00Z'))
   assert.equal(late.service.standings('ohl',2026).playoffs.status,'disputed')
+  for(const t of [late,trial(all,late.service.now(),{save:late.dump()})]){
+    const then=[at-1,at].map(x=>t.service.standings('ohl',2026,'regular',x).playoffs)
+    assert.deepEqual(then.map(p=>[p.status,'gap' in p]),[['playing',false],['disputed',true]])
+    earlier(t,at)
+  }
   assert.deepEqual(dates(late).map(d=>d[0]),['cancelled','cancelled'])
 })
 test('a correction that decides a pairing during its next game does not begin the next round at once',()=>{
@@ -735,5 +803,10 @@ test('an older world gets its tables, and older seasons keep theirs without the 
   const back=trial(years,Date.parse('2028-11-01T12:00Z'),{save:long.dump()})
   back.step(Date.parse('2028-11-01T12:00Z'))
   assert.deepEqual(back.service.standings('ohl',2026).rows,then)
+  // Of the time before its end only the games could have told, so that nothing is said of it.
+  for(const {service} of [long,back]){
+    const over=Math.max(...[one,two].map(id=>t.service.snapshot(id).instant)),at=x=>{const s=service.standings('ohl',2026,'regular',x);return [s.rows.length,s.provisional]}
+    assert.deepEqual([first,over-1,over].map(at),[[0,true],[0,true],[2,false]])
+  }
   assert.equal(back.engine.service.finals().length,long.engine.service.finals().length)
 })
