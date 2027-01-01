@@ -16,6 +16,8 @@ mkdirSync(out,{recursive:true})
 await withViewBuild(out,async root=>{
   const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
   let browser
+  // A page that never answers fails every case left, and the build is still cleared away.
+  const limit=setTimeout(()=>{console.log('Stopped after ten minutes');process.exitCode=1;void browser?.close();server.kill()},600000)
   try{
     const [line]=await once(server.stdout,'data'),url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]
     browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--enable-gpu',...process.platform==='darwin'?['--use-angle=metal']:[]]})
@@ -35,7 +37,7 @@ await withViewBuild(out,async root=>{
     }
     writeFileSync(join(out,'report.json'),JSON.stringify(report,null,1))
     if(report.some(r=>!r.ok))process.exitCode=1
-  }finally{await browser?.close();server.kill()}
+  }finally{clearTimeout(limit);await browser?.close();server.kill()}
 })
 
 async function start(browser,url,device){
