@@ -26,11 +26,11 @@ export function controls(s:Session){
     },
     revise:(tag:number,revision:number,time:number,absent=false)=>s.local!.revise(tag,revision,time,absent),
     fault(layer?:string){if(s.local)s.local.fault=layer},
-    holdRoom(phase:string){
+    holdRoom(phase:string,at?:string){
       held=new Promise<void>(r=>started=r)
       const gate=new Promise<void>((r,f)=>{release=r;reject=()=>f(Error('Held '+phase))})
-      s.local!.hold=async step=>{
-        if(step!==phase)return
+      s.local!.hold=async (step,key)=>{
+        if(step!==phase||at&&key!==at)return
         s.local!.hold=undefined;started();await gate
       }
       return held

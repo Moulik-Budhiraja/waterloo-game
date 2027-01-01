@@ -92,6 +92,8 @@ export async function replay(url,shots,out){
     const errors=[]
     page.on('pageerror',e=>errors.push(e.message))
     page.on('console',q=>{if(q.type()==='error')errors.push(q.text().slice(0,400))})
+    // Start on bare ground, whatever fell in this world's forecast.
+    await page.addInitScript(()=>{localStorage['waterloo.atmosphere.v1']??='{"sky":"Clear"}'})
     await page.goto(new URL('/?qa',url).href)
     await page.waitForFunction(()=>window.walk)
     for(const [name,shot] of Object.entries(shots)){

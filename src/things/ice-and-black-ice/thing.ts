@@ -208,12 +208,11 @@ function install(ctx:Context){
   const service=Object.freeze({sample,claimResponse:response.claimResponse,contact:(body:object)=>sample(ground.groundContact(body)),ready,acceptMelt,
     subscribe:(owner:string,fn:(event:Notice)=>void)=>subscribe(listeners,owner,fn),
     registerSource(owner:string,reader:Reader){const remove=subscribe(sources,owner,reader);geometry=true;return remove}})
-  function refresh(){
+  function survey(next:State){
     input.path=connected?surface.physics():[]
     input.paths=surface.paths()
     for(const path of [input.path,...input.paths.values()])for(const site of path)
-      site.cooling=road.offset(site,site.level,site.part,air,state.sun)
-    const next=structuredClone(state)
+      site.cooling=road.offset(site,site.level,site.part,air,next.sun)
     for(const [k,c] of Object.entries(next.cells)){
       const hit=ground.groundAt(c.x,c.z,c.level)
       if(hit&&hit.part!==c.part){next.drain+=(c.I+c.L)*c.area;delete next.cells[k]}
@@ -248,8 +247,25 @@ function install(ctx:Context){
       if(!c.L&&!c.I&&!c.T&&!c.pool)delete next.cells[k]
     }
     for(const c of Object.values(next.cells))if(c.contactC===null)c.cooling=road.offset(c,c.level,c.part,air,next.sun)
+  }
+  function refresh(){
+    const next=structuredClone(state)
+    survey(next)
     geometry=false
     publish(next,false);start=next
+  }
+  // Freeze, thaw and dry through a skip under the weather of each step.
+  // Puddles form where rain first lands, even if it has stopped by now.
+  function replay(steps:NonNullable<ReturnType<typeof env.replay>>){
+    const next=structuredClone(state)
+    let surveyed=false
+    for(const {to,sample} of steps){
+      air=sample
+      if(!surveyed&&rain(air)){survey(next);surveyed=true}
+      integrate(next,to,air,input,thermal.film)
+    }
+    state=next
+    geometry=true
   }
   function update(){
     if(!active)return
@@ -258,7 +274,9 @@ function install(ctx:Context){
     const current=env.current()
     if(current.instant!==clock.now().instant)return
     if(current.instant<state.instant){start=empty(current.instant);publish(start,false);geometry=true}
-    if(current.instant>state.instant){
+    const steps=current.instant-state.instant>1000?env.replay(state.instant,current.instant):null
+    if(steps)replay(steps)
+    else if(current.instant>state.instant){
       // Seal whole UTC hours once. Re-evaluate only the partial hour
       // from its original reservoirs, independent of update frequency.
       const boundary=current.instant-current.instant%hour
