@@ -11,7 +11,7 @@ export type Report={id:string,revision:number,work:string,ok:boolean,person?:str
   link?:string,units?:string[],origin?:string,minutes?:number}
 type Receipt={owner:string,receipt:string,result:Report,at:number}
 export type Job={row:Session,plan:ReturnType<typeof orders>,crew:string[],buses:string[],police:string[],simulated:string[],
-  routes:Record<string,{origin:string,minutes:number}>,declines:Record<string,[string,number,number][]>,guests:Guest[],decided:boolean,installed:number,removed:number,startClear:number|null,retry:number|null,
+  routes:Record<string,{origin:string,minutes:number}>,declines:Record<string,[string,number,number][]>,declined?:number,guests:Guest[],decided:boolean,installed:number,removed:number,startClear:number|null,retry:number|null,
   cancelled:string|null,released:number|null,opened:boolean,controls:Record<string,boolean>,damaged:string[],receipts:string[]}
 export type Effect={id:string,revision:number,instant:number,type:'work'|'restriction'|'service'|'dispatch'|'decision'|'presence'|'cleared',
   cause:string,keys:string[],before:number,after:number,sequence:number,cue:null}
@@ -24,8 +24,14 @@ export function emit(l:Ledger,j:Job,t:number,type:Effect['type'],cause:string,be
 export function attendance(j:Job){
   const count=(state:Guest['state'])=>j.guests.filter(g=>g.state===state).length
   const reserved=count('reserved'),departed=count('departed')
-  return {reserved,departed,pending:reserved+departed,observed:count('present'),declined:count('declined')+Object.values(j.declines).reduce((n,a)=>n+a.length,0),
+  return {reserved,departed,pending:reserved+departed,observed:count('present'),declined:count('declined')+(j.declined??0)+Object.values(j.declines).reduce((n,a)=>n+a.length,0),
     missed:count('missed'),returning:count('left'),complete:count('complete'),visits:j.guests.filter(g=>g.entered!==null).length}
+}
+// Draws only matter while someone can still come. Afterwards history needs the count.
+export function settle(j:Job){
+  if(j.released===null||!Object.keys(j.declines).length)return
+  j.declined=attendance(j).declined-j.guests.filter(g=>g.state==='declined').length
+  j.declines={}
 }
 export function units(r:Session,j?:Job){
   const inventory={...r.inventory,barrier:j?2*j.plan.entries.length:r.inventory.barrier??0}
@@ -131,6 +137,7 @@ function clear(l:Ledger,j:Job,t:number,c:Controls){
     j.released=t
     emit(l,j,t,'cleared','release',j.plan.links.length,0)
     j.buses=[];j.police=[]
+    settle(j)
   }else if(stageTime(j,5+j.removed)<=t)clear(l,j,t,c)
 }
 function decide(l:Ledger,jobs:Job[],c:Controls,world:number,t:number){
@@ -315,6 +322,8 @@ export function validateLedger(l:Ledger,cursor:number,get:(id:string)=>Session|n
     if((j.released!==null)!==(j.removed===4)||j.removed&&j.startClear===null||j.opened&&j.installed!==4||
       !unique([...j.crew,...j.buses,...j.police])||!unique(j.receipts)||!unique(j.guests.map(g=>g.id))||
       j.receipts.length!==j.installed+j.removed||j.receipts.some((x,i)=>x!==r.id+'/'+r.revision+'/'+stages[i<j.installed?i:i-j.installed+4]))return false
+    integer(j.declined??0,0,max)
+    if(j.declined&&j.released===null)return false
     const declined=Object.values(j.declines).flat()
     if(!unique([...declined.map(d=>d[0]),...j.guests.map(g=>g.id)])||declined.some(d=>!(d[1]>=0&&d[1]<1&&d[2]>=0&&d[2]<=1)))return false
     if(!unique(j.plan.links)||j.plan.links.some(k=>!r.links.includes(k))||j.plan.posts.length!==2*j.plan.inbound||
