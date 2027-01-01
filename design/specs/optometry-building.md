@@ -2,7 +2,7 @@
 
 ## Summary
 
-The Optometry building already stands in the game with its measured shell, four walkable floors, four lecture rooms, a café counter, a museum lobby and a library. This item keeps all of that and finishes the parts that do not yet behave like the real school. It makes the Lot X doors a true controlled entrance, where nobody gets in from outside until the desk answers a call or someone walking out holds the way open. It builds the pre-clinic, room OPT 402, on floor 4, where optometry students examine each other's eyes in twelve bays during their real lab hours and in booked sessions between them. The player can sit down as the practice patient, read a chart whose letters are the correct size, choose between lenses and leave at any moment. It also gives the library seven real study rooms, moving shelves and published hours, fills the museum and Alumni Hall with the right objects and years, and gives the café its hours. The clinic wing, the lifts and the vending and phone machines stay with the items that own them.
+The Optometry building already stands in the game with its measured shell, four walkable floors, four lecture rooms, a café counter, a museum lobby and a library. This item keeps all of that and finishes the parts that do not yet behave like the real school. It makes the Lot X doors a true controlled entrance, which opens from outside only when the desk answers a call or someone walks out. It builds the pre-clinic, room OPT 402, on floor 4, where optometry students examine each other's eyes in twelve bays during their real lab hours and in booked sessions between them. The player can sit down as the practice patient, read a chart whose letters are the correct size, choose between lenses and leave at any moment. It also gives the library seven real study rooms, moving shelves and published hours, fills the museum and Alumni Hall with the right objects and years, and gives the café its hours. The clinic wing, the lifts and the vending and phone machines stay with the items that own them.
 
 ## References
 
@@ -20,15 +20,15 @@ I checked every page below on 31 December 2026 unless a line says otherwise. I u
 - The [architect's page](https://www.rdharch.com/u-waterloo-optometry-building) describes the 2009 south addition with clear, tinted and translucent fritted glass and geometric graphics.
 - The [simulation lab article](https://uwaterloo.ca/optometry-vision-science-newsletter/news/introducing-newest-addition-wovs-simulation-lab) of 8 February 2021 describes the eye-examination simulators but gives no public location.
 - [Visual acuity in StatPearls](https://ncbi.nlm.nih.gov/books/NBK558961) gives the rule used for the chart: a 20/20 letter covers five minutes of arc.
-- Typical sizes for an examination chair, an instrument stand and a powered table came from search summaries of a [Rodek chair](https://www.medicalexpo.com/prod/rodek/product-110970-1052950.html), a [Frastema unit](https://medicalexpo.com/prod/frastema/product-95937-606785.html) and an [Essilor stand](https://www.essilorinstrumentsusa.com/wp-content/uploads/2025/06/OSC_600_Brochure_US_v1_06-2025-web.pdf). I did not open those three pages, so the sizes are chosen values of a plausible scale.
+- Typical sizes for an examination chair, an instrument stand and a powered table came from search summaries of a [Rodek chair](https://www.medicalexpo.com/prod/rodek/product-110970-1052950.html), a [Frastema unit](https://medicalexpo.com/prod/frastema/product-95937-606785.html) and an [Essilor stand](https://www.essilorinstrumentsusa.com/wp-content/uploads/2025/06/OSC_600_Brochure_US_v1_06-2025-web.pdf). I did not open those pages, so the sizes are chosen.
 
-These items are inferred. No public source gives the position of OPT 402 within floor 4, so I place it in the unused floor area beside OPT 401. The bay count, bay size and furniture layout are chosen. The library desk is assumed to answer extension 4082. The 2019 to 2026 composites and all class sizes are inferred. The café may be closed today, and I use its newest listed hours.
+These items are inferred. No public source gives the position of OPT 402 within floor 4, so I place it in the unused floor area beside OPT 401. The bay count, bay size and furniture layout are chosen. The library desk is assumed to answer extension 4082. The 2019 to 2026 composites and all class sizes are inferred. The café's hours are its newest listed ones.
 
 ## Player experience
 
-The player comes up the Lot X stair and reaches two pairs of glass doors. The first pair opens. The second pair stays shut, however close the player stands. A steel panel beside it has a CALL button. Pressing E gives three notes, and half a second later the light turns green and the doors slide open. At night the panel rings twice, nobody answers and the light turns red. Someone leaving the building opens the doors from inside, and the player can walk in behind them. Nobody objects.
+The player enters from Lot X through two pairs of glass doors. The first pair opens. The second stays shut, however close the player stands. A steel panel beside it has a CALL button. Pressing E gives three notes, and half a second later the light turns green and the doors slide open. At night the panel rings twice, nobody answers and the light turns red. Someone leaving the building opens the doors from inside, and the player can walk in behind them. Nobody objects.
 
-On floor 4, past OPT 401, a long window looks into the pre-clinic. Twelve bays line the room. In each bay one student sits in a tall powered chair while another leans in with a light, swings lenses across their eyes or bends to a slit lamp. At the half-way bell in a lab they stand up and swap places. On Tuesday at 11:40 one student in bay 12 has no partner. As the player walks up, the student asks, "Could I practise on you?"
+On floor 4, past OPT 401, a long window looks into the pre-clinic. In each of its twelve bays one student sits in a tall powered chair while another leans in with a light, swings lenses across their eyes or bends to a slit lamp. At the half-way bell they swap places. On Tuesday at 11:40 one student in bay 12 has no partner. As the player walks up, the student asks, "Could I practise on you?"
 
 Pressing E on the chair accepts. The player sits, and the view moves to the player's own eyes. A row of letters appears on the small screen across the bay. The player presses E when the letters can no longer be read. Then two lenses alternate and the player presses E while the sharper one is in. A paddle passes across each eye, and a slit of light crosses the view. The student writes up a practice card and thanks the player. Walking away at any point simply ends the exam.
 
@@ -53,7 +53,7 @@ One table drives the desk, the library and the pre-clinic. Times are Toronto tim
 | Saturday and Sunday, 1 June to 1 September | closed | closed |
 | University holidays and closures | closed | closed |
 
-The library column is published for 2026–27, and repeating it in other years is chosen because no other calendar is public. The pre-clinic column is the published rule of one hour earlier. The Friday extension is chosen because a scheduled lab on 9 October 2026 runs to 16:20. Read holidays from the [game clock calendar](../../src/things/game-clock/calendar.ts).
+The library column is published for 2026–27, and repeating it in other years is chosen because no other calendar is public. The pre-clinic column is the published rule of one hour earlier. The Friday extension is chosen because a scheduled lab runs to 16:20. Read holidays from the [game clock calendar](../../src/things/game-clock/calendar.ts).
 
 ### Lot X entrance
 
@@ -79,7 +79,7 @@ Residents who arrive by Lot X use the same button. They wait up to 10 s, which i
 
 ### The pre-clinic room
 
-Room 402 uses floor area that already exists behind the diagonal wall next to OPT 401. Extend the floor 4 plate with the polygon (−7.221, 5.153), (2.211, 5.153), (9.528, 12.479), (9.528, 25.814), (−5.682, 25.814), (−6.811, 25.357), (−7.221, 24.235), which has an area of 318.6 m². Leave the 9.3 m² triangle beside the lift solid as it is today. The room has no outside window, because the present outer wall there is solid brick.
+Room 402 goes into empty space behind the diagonal wall next to OPT 401. I placed the player there in the current game. Brick outer walls enclose it, but it has no ceiling, part of its floor is missing and the floors below can be seen. A concrete deck at 19.321 m covers the rest, 58 mm below the new floor, so make the new floor at most 50 mm thick there. Extend the floor 4 plate with the polygon (−7.221, 5.153), (2.211, 5.153), (9.528, 12.479), (9.528, 25.814), (−5.682, 25.814), (−6.811, 25.357), (−7.221, 24.235), which has an area of 318.6 m², and draw a complete floor, ceiling and inner wall face across all of it. Leave the 9.3 m² triangle beside the lift closed as it is today. The room has no outside window, because the present outer wall there is solid brick.
 
 The diagonal wall runs 16.000 m from (2.211, 5.153) to (13.518, 16.474). Measure t along it from its first point. Put a 1.00 m wide, 2.13 m high door at t = 2.90 to 3.90, centred on (4.614, 7.559). Put a window from t = 5.00 to 10.20, with its sill at 0.90 m and its head at 2.40 m. The door is chosen near OPT 401 because the strip beside the lift is only about 1.3 m wide. Hang a flat ceiling at 2.75 m, chosen to hide the services and leave the bays at room scale.
 
@@ -123,7 +123,7 @@ Labs come from the committed timetable. Filter the 1269 and 1271 terms for subje
 | Fall 2026 (1269) | 10 | 1,220 |
 | Winter 2027 (1271) | 6 | 780 |
 
-The fall rows are 122L on Wednesday 8:30–10:20 and 10:30–12:20 with 44 students each, 245L on Monday at the same two times with 45 and 46, 252L on Friday 9:30–12:20 with 46 and 13:30–16:20 with 45, 347L on Tuesday with 47 and Thursday with 48 at 10:30–12:20, and 375L on Tuesday with 47 and Thursday with 48 at 15:30–17:20. The winter rows are 132L on Wednesday 9:30–12:20 and 13:30–16:20 with 44 each, 255L on Monday 10:30–12:20 with 46 and 15:30–17:20 with 45, and 262 on Monday 8:30–10:20 with 46 and 13:30–15:20 with 45. Assigning these labs to 402 is inferred, because the published timetable leaves their rooms blank.
+Sections have 44 to 48 students, and each meeting lasts 110 or 170 minutes. The checks below use 347L, which meets on Tuesday from 10:30 to 12:20 with 47 students. The Friday extension above comes from 252L, which meets from 13:30 to 16:20. Assigning these labs to 402 is inferred, because the published timetable leaves their rooms blank.
 
 A section is larger than the room, so it splits into half A, the larger half of n ÷ 2 rounded up, and half B. They swap once, with ten minutes between them, as the 2024 schedule does. A 110-minute lab runs 50 + 10 + 50 minutes and a 170-minute lab runs 80 + 10 + 80. The half that is not in the room is off the floor, because OPT 440's position is not public. Each block opens with a five-minute briefing at the island. Two equal turns follow, of (50 − 5) ÷ 2 = 22.5 minutes or (80 − 5) ÷ 2 = 37.5 minutes. Partners swap roles between turns at a single soft bell.
 
@@ -144,7 +144,7 @@ Each pair repeats this sequence, which lasts 136 s including six 2 s changes: 12
 | Slit lamp | 30 s | Swings the lamp in and steers the joystick | Puts chin on rest and forehead on band |
 | Notes | 8 s | Writes at the side desk | Sits back and blinks |
 
-The times are chosen so the whole examination can be watched in about two minutes. Everyone wears plain scrubs during labs, following the school's first-year checklist, and ordinary clothes with no white coat in booked sessions. The instruments are real carried objects that leave their charging well and return to it. Supervisors walk from bay to bay and stop for 20 to 40 s, drawn from the session seed.
+Everyone wears plain scrubs during labs, following the school's first-year checklist, and ordinary clothes with no white coat in booked sessions. The instruments are carried objects that leave their charging well and return to it. Supervisors walk from bay to bay and stop for 20 to 40 s, drawn from the session seed.
 
 ### The player as patient
 
@@ -174,18 +174,18 @@ Before each step, sweep the shelf's volume. If a person, a dropped object or a c
 
 ### Museum, Alumni Hall and café
 
-Keep the present cases, the Hall of Frame display and the refractor wheels. Add two display cases from the corridor kit, 1.60 m wide, 0.45 m deep and 2.00 m high on 0.30 m plinths, against the empty wall at u −6.885. Centre them at v 47.49 and 49.17, which leaves 0.08 m between them on a face that runs from 46.65 to 50.10. Move the plant at (−5.178, 49.509) to (−6.20, 51.20).
+Keep the present exhibits. Add two display cases from the corridor kit, 1.60 m wide, 0.45 m deep and 2.00 m high on 0.30 m plinths, against the empty wall at u −6.885. Centre them at v 47.49 and 49.17, which leaves 0.08 m between them on a face that runs from 46.65 to 50.10. Move the plant at (−5.178, 49.509) to (−6.20, 51.20).
 
 The first case holds instruments with printed cards: Paris opera glasses of the nineteenth century, a trial lens set of about 1875, a retinoscope-type skiameter of about 1900, respirator spectacles of about 1914 and a tray of prosthetic eyes. The second holds seven spectacles: tortoiseshell of about 1780, a Chinese pair of about 1830, black zylonite of about 1925, amber clip-ons of about 1930, zylonite of about 1950, tinted prescription sunglasses of about 1955 and gold-filled frames of about 1960. Hall of Frame cards describe the frame and its decade and name no real person or brand. A stand by the cases reads "Museum closed until further notice. Please enjoy the display cases." The case lights stay on during library hours. Each new case gets the same close look on E as the four present exhibits.
 
-Alumni Hall shows one framed composite for each surviving class. From 1919 to 1967 there are 49 years less seven missing, which is 42. From 1968 to 2026 there are 59 years less three missing, which is 56. Order them by year along the top row and then the bottom row of each panel.
+Alumni Hall shows one framed composite for each surviving class. From 1919 to 1967 there are 49 years less seven missing, which is 42. From 1968 to 2026 there are 59 years less three missing, which is 56. Order them by year along the top row and then the bottom row of each panel. Two of today's panels near room 1129 must go, because one hangs 5 m past the end of its wall, across an open corridor. The wall there is solid only from u −39.86 to −26.04, so one new panel replaces both.
 
 | Floor | Panels | Frames |
 | --- | --- | --- |
 | 3 | Two of 10.02 m at (17.689 ± 6.023, −5.002) | 18 each, in two rows of nine |
 | 3 | Two of 3.474 m at (17.689 ± 8.172, 4.361) | 3 each, in one row |
 | 1 | 14.121 m at (2.673, 43.073) | 32, in two rows of 16 |
-| 1 | 8.081 m at (−35.192, 37.494) and 8.511 m at (−24.984, 37.494) | 12 each, in two rows of six |
+| 1 | 12.888 m at (−32.95, 37.494) | 24, in two rows of 12, 1.10 m apart |
 
 Every frame is 0.788 by 0.615 m, as now, and prints its year at least 35 mm high. Portraits are invented faces with no names. Class sizes are inferred: 12 + (year × 7,919 mod 20) before 1968, 60 until 1999, then an even rise to 90 in 2009 and 90 after that. This gives 935 portraits on floor 3 and 3,940 on floor 1. A small card at the end of each panel group lists the missing years.
 
@@ -195,6 +195,8 @@ The café counter keeps its position, its two service points and its five tables
 
 Keep room 1129, its rake and the present outer shell of the 2009 addition. Register its glazing so the lobby, museum and café are truly visible from outside. Add the frit as a pattern of fine white horizontal bands, 20 mm deep at 40 mm spacing, on the bottom 0.60 m of every second upper pane. The architect's text supports fritted glass with geometric graphics, but the exact pattern is chosen. It must never cover the pane at a standing eye height of 1.60 m.
 
+My captures show two unfinished places that this item must close. The ground-floor space under the library, about u 2.8 to 25.7 and v 32.6 to 52.0, has no floor, so the undersides of the bookshelves and a blue gap show through the glass from the front court and from Columbia Street. No public source describes that space, so keep it closed. Give it a floor, a ceiling and lowered pale roller blinds inside its glazing. The blinds are inferred. The upper floors also lack undersides beside the openings over the atrium and above Alumni Hall, so chair legs show from below. Add those undersides.
+
 ## States and edge cases
 
 - **The desk closes during a call.** The decision is read once at 0.496 s. A call answered at 22:59:59 still gets its full opening and hold.
@@ -202,8 +204,7 @@ Keep room 1129, its rake and the present outer shell of the 2009 addition. Regis
 - **The glass of the Lot X pair is broken.** The player may step through the empty frame. The lock still holds the remaining frame. Repair restores the lock in its current state.
 - **Power fails.** The CALL panel goes dark and does nothing. The pair keeps opening from inside on its own battery, which is chosen so that nobody is trapped.
 - **The pre-clinic closes with the player inside.** The door locks from the corridor only. Students pack up in the last five minutes and leave. The player can stay, leave and use the equipment.
-- **The player takes the chair as a booked pair arrives.** The chair is reserved by whoever's request is accepted first. The pair uses the next empty bay. If every bay is busy they wait at the island.
-- **The partnerless student's session ends during an exam.** The exam continues to its end. The student then leaves. A new pair assigned to that bay waits at the island.
+- **The player is in a chair when a new pair is due there.** The first accepted request holds the chair. An exam in progress runs to its end, even past the session. The pair uses the next empty bay or waits at the island.
 - **The player fires, hits or frightens someone during an exam.** The exam ends, the lens head swings clear within 0.30 s and ordinary danger behaviour takes over.
 - **The chair, chart or lens head breaks.** The chair stays usable until its seat part breaks. Steps that need a broken part are skipped. With both chart and lens head broken, the student offers no exam.
 - **The pre-clinic fails to load.** Keep the old wall and the smaller floor plate. Publish one failure, release everything that did load and retry on the next visit to floor 4. Never open a doorway onto missing floor.
@@ -239,7 +240,7 @@ One accepted exam sends `examStarted` at seat contact, one `examStep` as each st
 - **Door-handling** moves all leaves. Use `District.access(read)` for the lock rule. That slot takes one reader and currently has no caller, so the reader must answer only for this building's Lot X, 402 and library keys and return undefined for all others. When building-access-hours ships, hand the same rule to its `bind` and remove the local reader. Unlock the vestibule side before setting `mount.call`, because the motor ignores a call while the policy is locked.
 - **Sitting-leaning-lying-poses** supplies `planRest`, `startRest` and `endRest` for both people. **Reach-and-press** supplies button contact. **Held-props-and-grips** holds the instruments. **Third-person-camera** grants the seated view through `chase.views.request` and `submit`, and its release restores the old view. If the view is refused, run the exam from the normal camera.
 - **Uw-course-timetable** replaces the local lab table as soon as it reports a release that covers the date. Building the local table is an offline step that reads the committed term data.
-- **Uw-undergraduate-routines** may later send named students to the bays. Until then the local session table fills them from the resident pool.
+- **Uw-undergraduate-routines** may later name the students. Until then the session table fills bays from the resident pool.
 - **Study-space-kit** captures the existing carrels and the tables in the seven study rooms.
 
 Put every caption, spoken line, card and sign through the localized-text-system catalogue, and register spoken lines with subtitles-and-captions.
@@ -256,7 +257,7 @@ Put every caption, spoken line, card and sign through the localized-text-system 
 | `alumni` fills panels with 56 and 68 blank frames | 42 and 56 dated frames |
 | The café counter is always open | The hours rule, when a clock is attached |
 
-`optWalkPlate` is called by [room](../../src/room.ts), [optometry](../../src/optometry.ts), [optometry-skin](../../src/optometry-skin.ts), `tools/optometry.mjs` and `tools/survey/optometry-check.mjs`. Keep its default result unchanged and pass the larger plate as an explicit option from `room.ts`, so the outer skin, the offline builder and the survey check keep their present input. The other users of the Optometry modules are `furniture.ts`, `buildings.ts`, `faculty-plan.ts`, `physics.ts`, `layout.ts`, `interiors.ts`, `site.ts` and `venues.ts` in `src`, and `map.mjs`, `survey/sight.mjs`, `survey/precinct.mjs` and `survey/photos/optometry.mjs` in `tools`. They need no change. Keep the cached outer skin and the one-time building mesh load as they are.
+`optWalkPlate` is called by [room](../../src/room.ts), [optometry](../../src/optometry.ts), [optometry-skin](../../src/optometry-skin.ts), `tools/optometry.mjs` and `tools/survey/optometry-check.mjs`. Keep its default result unchanged and pass the larger plate as an explicit option from `room.ts`, so the outer skin, the offline builder and the survey check keep their present input. The other users of the Optometry modules are `furniture.ts`, `buildings.ts`, `faculty-plan.ts`, `physics.ts`, `layout.ts`, `interiors.ts`, `site.ts` and `venues.ts` in `src`, and `map.mjs`, `survey/sight.mjs`, `survey/precinct.mjs` and `survey/photos/optometry.mjs` in `tools`. They need no change, and neither do the cached outer skin and the one-time building mesh load.
 
 In `tests/optometry.test.mjs`, two assertions change. After the exit test, an approach from outside to (−46.182, 27.929) now has to leave the pair shut, and the number of museum exhibits rises from four to six. The `routes.X` walk must press CALL before it goes in. All other assertions stay, and `tests/optometry-release.test.mjs` stays whole, since it already expects the pair to have closed 5.0 s after a press. No file is deleted. The only new saved values are the shelf position and damage, under their owners.
 
@@ -272,7 +273,7 @@ There is one building. This table maps every part of the wish to its result.
 | Hall of Frame | Present stands with decade cards | 6 |
 | Alumni Hall | 42 frames on floor 3 and 56 on floor 1, which is 98 | 6 |
 | The Optometry library | Entry doors, hours, three ranges with one that moves, seven study rooms | 5 |
-| The south addition | Room 1129 and shell kept, glazing registered, frit added | 7 |
+| The south addition | Room 1129 and shell kept, glazing registered, frit added, missing floor and undersides closed | 7 |
 | The controlled entrance from Lot X | Locked inner pair, desk call, free exit | 1 |
 | Students practise exams on each other | Room 402 with 12 bays, 16 weekly lab meetings over two terms and booked sessions | 2, 3 and 4 |
 
@@ -280,17 +281,17 @@ Two lift positions are published, but the game has one shaft. Lockers are not pl
 
 ## Art direction
 
-Build every new model in Blender from a repeatable script, at real size, and export GLB files. Review the exam chair beside the approved Arts Quad bench from art-reference-set, and the glazed walls beside its approved house bay. If an approval is missing, say so in the review instead of treating the model as approved.
+Build every new model in Blender from a repeatable script, at real size, and export GLB files. Review the exam chair beside the approved Arts Quad bench from art-reference-set, and the glazed walls beside its approved house bay. Report any missing approval.
 
-The pre-clinic should look like a working teaching clinic: pale grey vinyl floor, white walls with scuffs at hand and chair height, light oak desk tops and cool, even ceiling light at about 4,000 K. The chairs are dark teal vinyl, #2F5D62, with a visible seam, a worn front edge and a paper strip on the headrest. Columns and arms are satin white enamel over steel, with black grips polished by use. The silhouette to protect is the tall chair with the lens head hanging in front of it. Cables run down the column.
+Give the pre-clinic a pale grey vinyl floor, white walls with scuffs at hand and chair height, light oak desk tops and cool, even ceiling light at about 4,000 K. The chairs are dark teal vinyl, #2F5D62, with a visible seam, a worn front edge and a paper strip on the headrest. Columns and arms are satin white enamel over steel, with black grips polished by use. The silhouette to protect is the tall chair with the lens head hanging in front of it. Cables run down the column.
 
-Use metals, painted metal, vinyl, glass, wood and fabric from the material library with its wear buckets. Lens glass has a faint coating colour at a glancing angle. The chart screen gives off light but never lights the whole bay. The retinoscope's streak is a real narrow light shape with no glow around it. No part carries a maker's name.
+Use metals, painted metal, vinyl, glass, wood and fabric from the material library with its wear buckets. Lens glass has a faint coating colour at a glancing angle. The retinoscope's streak is a narrow light shape with no glow around it. No part carries a maker's name.
 
 Text belongs to its object: the 402 plate, bay numbers 60 mm high on the front rail, museum cards with 6 mm capitals, and composite years of at least 35 mm. The library end panels show the kit's call-number range.
 
 ### Budgets
 
-These limits are for this item's new parts. L0 is the full model. Use L1 and L2 only where the comparison check passes, since a visible change is a fault at any distance.
+These limits cover this item's new parts. L0 is the full model. Use L1 and L2 only where the comparison check passes.
 
 | Part | Count | L0 triangles each | L1 | L2 |
 | --- | --- | --- | --- | --- |
@@ -301,8 +302,9 @@ These limits are for this item's new parts. L0 is the full model. Use L1 and L2 
 | Composite frame | 98 | 300 | 120 | 24 |
 | Portraits, two triangles each | 4,875 | 2 | 2 | 2 |
 | Lot X, library leaves, grille, shelf rails | 1 set | 20,000 | 8,000 | 2,500 |
+| Blinds, closed ground-floor space and missing undersides | 1 set | 6,000 | 3,000 | 1,000 |
 
-On floor 4 the worst case is every bay in view: 12 × 31,500 + 40,000 = 418,000 triangles at L0, 110,000 at L1 and 28,000 at L2. On floor 1 it is 2 × 24,000 + 56 × 300 + 3,940 × 2 + 20,000 = 92,680 at L0. On floor 2 it is 4 × 9,000 + 20,000 = 56,000. Adding floor 3's 42 × 300 + 935 × 2 = 14,470 gives 581,150 for the whole item at L0. One shadow pass may add the same number again. People use their own budget.
+On floor 4 the worst case is every bay in view: 12 × 31,500 + 40,000 = 418,000 triangles at L0, 110,000 at L1 and 28,000 at L2. On floor 1 it is 2 × 24,000 + 56 × 300 + 3,940 × 2 + 20,000 + 6,000 = 98,680 at L0. On floor 2 it is 4 × 9,000 + 20,000 = 56,000. Adding floor 3's 42 × 300 + 935 × 2 = 14,470 gives 587,150 for the whole item at L0. One shadow pass may add the same number again. People use their own budget.
 
 Draw the twelve bays as shared instances in at most 20 colour draw calls. Allow floor 4 a total of 28, floor 1 a total of 24, floor 2 a total of 14 and floor 3 a total of 4.
 
@@ -338,7 +340,7 @@ Use one new set of three 2,048-pixel square maps and one 1,024-pixel square atla
   },
   {
     "title": "Join the whole building from street to top floor",
-    "goal": "Make the glazed south addition show its real rooms, and prove the whole building at night, under damage, at reduced detail and within its cost limits."
+    "goal": "Make the glazed south addition show its real rooms, close the floors that can be seen through, and prove the whole building at night, under damage, at reduced detail and within its cost limits."
   }
 ]
 ```
@@ -349,25 +351,29 @@ Use one new set of three 2,048-pixel square maps and one 1,024-pixel square atla
 
 Milestone 1 supplies `node tools/things/optometry-building/check.mjs --case N --out DIR` and a loopback-only `optometryQA` object with these controls: `reset`, `clock`, `pose`, `observe`, `input`, `actor`, `session`, `part`, `load`, `cost` and `capture`. Later milestones add their own fields to the same object. Run it on the Mac mini in headless Chrome with Metal, at 1,440 by 900 pixels and scale 1, with empty storage and the view build opened with `?qa`. No other device or account is needed.
 
-Unless a check says otherwise, fix the browser clock and the `/conditions` reply at 6 October 2026, 17:00 UTC, which is Tuesday 13:00 in Toronto, minute 780. Use clear weather. Seed `Math.random` before loading with state 37, where each draw is state × 1,664,525 + 1,013,904,223 modulo 2³², divided by 2³². Wait for `window.walk`, the ready class, a fully faded loading layer, fonts, pending terrain and the named room's `ready`. Then freeze the world, place the player with `walk.go`, `rooms.load`, `rooms.enter` and `p.teleport`, set the camera distance to 2.7 m, and call `update(0, true)` and `render()`. Hold all other residents at their seeded places. Input times count from 0 s after this.
+Unless a check says otherwise, fix the browser clock and the `/conditions` reply at 6 October 2026, 17:00 UTC, which is Tuesday 13:00 in Toronto, minute 780. Use clear weather. Seed `Math.random` before loading with state 37, where each draw is state × 1,664,525 + 1,013,904,223 modulo 2³², divided by 2³². Build with `withViewBuild` from [build](../../tools/build.mjs). Wait for `window.walk`, the ready class, a fully faded loading layer, fonts, pending terrain and the named room's `ready`. Then freeze the world, place the player with `walk.go`, `rooms.load`, `rooms.enter` and `p.teleport`, set the camera distance to 2.7 m, and call `update(0, true)` and `render()`. Hold all other residents at their seeded places. Input times count from 0 s after this.
 
-Take the normal view from the player's camera. Take the wide view from a second camera that stays still while the player moves. Each pose below gives the floor, the player's (u, v), the yaw added to the building's 0.45672, and the wide camera's (u, height above floor, v) and target.
+Take the normal view from the player's camera. Pitch is 0.12 radians. Take the wide view from a second camera with the same lens that stays still while the player moves. Each pose below gives the floor, the player's (u, v), the yaw added to the building's 0.45672, and the wide camera's (u, height above floor, v) and target.
 
-| Pose | Floor | u, v | Yaw added | Wide camera | Now, normal | Now, wide |
-| --- | --- | --- | --- | --- | --- | --- |
-| V | 2 | −46.99, 27.051 | −π/2 | (−48.0, 2.5, 25.4) to (−44.5, 1.2, 28.0) | - | - |
-| I | 2 | −40.20, 27.93 | +π/2 | none | - | none |
-| C | 4 | 6.60, 5.60 | +3π/4 | (11.5, 2.7, 5.5) to (5.5, 1.2, 9.0) | - | - |
-| R | 4 | 3.20, 11.20 | +3π/4 | (8.9, 2.6, 13.6) to (−4.0, 1.0, 19.0) | not open yet | not open yet |
-| B | 4 | 1.35, 7.20 | 0 | (−0.2, 2.0, 10.5) to (1.35, 1.1, 6.2) | not open yet | not open yet |
-| E | 2 | 0.60, 34.30 | −π/2 | (−1.5, 2.7, 32.6) to (3.5, 1.3, 34.3) | - | - |
-| K | 2 | −17.00, 42.00 | −π/2 | (−17.6, 2.8, 50.5) to (−15.3, 1.1, 43.2) | - | - |
-| S | 2 | 9.60, 37.30 | π | (5.5, 3.0, 36.9) to (10.7, 1.0, 41.9) | - | - |
-| M | 1 | −3.20, 48.30 | +π/2 | (1.9, 2.6, 50.5) to (−6.8, 1.1, 46.0) | - | - |
-| A3 | 3 | 26.20, −7.60 | +3π/4 | (28.5, 2.7, −10.5) to (23.7, 1.5, −5.0) | - | - |
-| A1 | 1 | −0.80, 40.00 | −π/2 | (−1.5, 2.8, 50.0) to (2.6, 1.5, 41.0) | - | - |
-| F | 1 | 13.00, 29.80 | 0 | (8.5, 2.8, 31.0) to (14.0, 1.1, 27.6) | - | - |
-| G | ground | 14.00, 46.00 | −0.30 | (20, 4, 60) to (8, 3, 30) | - | - |
+| Pose | Floor | u, v | Yaw added | Wide camera | Calls / triangles now |
+| --- | --- | --- | --- | --- | --- |
+| V | 2 | −46.99, 27.051 | −π/2 | (−48.0, 2.5, 25.4) to (−44.5, 1.2, 28.0) | 528 / 3,318,911 |
+| I | 2 | −40.20, 27.93 | +π/2 | none | 330 / 2,282,276 |
+| C | 4 | 6.60, 5.60 | +3π/4 | (9.4, 2.6, 6.0) to (5.8, 1.2, 9.3) | 460 / 2,540,899 |
+| R | 4 | 3.20, 11.20 | +3π/4 | (8.9, 2.6, 13.6) to (−4.0, 1.0, 19.0) | not open yet |
+| B | 4 | 1.35, 7.20 | 0 | (−0.2, 2.0, 10.5) to (1.35, 1.1, 6.2) | not open yet |
+| E | 2 | 0.60, 34.30 | −π/2 | (−1.5, 2.7, 32.6) to (3.5, 1.3, 34.3) | 423 / 2,737,442 |
+| K | 2 | −17.00, 42.00 | −π/2 | (−17.6, 2.8, 50.5) to (−15.3, 1.1, 43.2) | 502 / 3,107,014 |
+| S | 2 | 9.60, 37.30 | π | (7.0, 2.6, 36.9) to (11.6, 1.0, 42.0) | 559 / 2,926,702 |
+| M | 1 | −3.20, 48.30 | +π/2 | (1.9, 2.6, 50.5) to (−6.8, 1.1, 46.0) | 402 / 2,525,973 |
+| A3 | 3 | 26.20, −7.60 | +3π/4 | (28.5, 2.7, −10.5) to (23.7, 1.5, −5.0) | 693 / 3,894,462 |
+| A1 | 1 | −0.80, 40.00 | −π/2 | (−1.5, 2.8, 50.0) to (2.6, 1.5, 41.0) | 411 / 2,555,650 |
+| A2 | 1 | −33.00, 34.50 | π | (−27.0, 2.6, 33.6) to (−34.0, 1.5, 37.4) | 574 / 2,701,558 |
+| F | 1 | 13.00, 29.80 | 0 | (8.5, 2.8, 31.0) to (14.0, 1.1, 27.6) | 295 / 2,224,049 |
+| J | outside | 33.00, 35.00 | +0.50 | (40, 4, 42) to (16, 2, 28) | 270 / 1,503,134 |
+| G | outside | 14.00, 58.00 | 0 | (24, 4, 66) to (12, 3, 50) | 280 / 1,575,077 |
+
+I ran every pose except R and B in the current game at 13:00 and looked at each picture. None was blocked, and each showed today's version of what its check names. R and B need the new room. The outside poses use a camera distance of 5 m. The counts cover the whole scene and depend on what else has loaded: C gave 520 calls in one run and 460 in another. Compare counts only within one run.
 
 ### Cases
 
@@ -379,14 +385,14 @@ Take the normal view from the player's camera. Take the wide view from a second 
 6. Milestone 3, edge case. At 10:40 expect 24 students and two supervisors, which is 26. At 11:25, during the changeover, expect no seated student. At 13:00 the booking that began at 12:30 has an even hash and its missing partner is in bay 1, so expect 10 pairs, one student alone and one supervisor, which is 20 + 1 + 1 = 22. At 10:40 allow only 20 people. Two supervisors leave 18 places, so nine pairs remain and the three farthest pairs are absent, with no half pair. Check the 16 lab meetings in the two terms against the two totals of 1,220 and 780 minutes. Let a player shove one examiner. That pair stops, steps apart and every other pair continues.
 7. Milestone 4, normal and wide view. Set Tuesday 11:40 and start at B. The student speaks once. Press E at 1 s. After the view has moved to the player's eyes, press E 0.5 s into the seventh line, which is 20/20. The result is the line before, 20/25, and the letters step lasts 6 × 2.5 + 0.5 = 15.5 s. Force the sharper lens to come first and press 0.5 s into each round, for four matches in 2.0 s. From seat contact to the returned view expect 0.6 + 15.5 + 2.0 + 8 + 10 + 4 + 0.6 + 4 × 1.2 = 45.5 s, within 0.3. The wide view shows two bodies, a lens head in front of the seated face and no overlap. The card reads 20/25 and 4 of 4.
 8. Milestone 4, edge case. Repeat the exam and press S once in each of the five steps, in separate runs. Each time the player is standing and free within 1.20 s, and one `examEnded` with cause `left` is sent. Press S before seat contact. The player never sits and no exam event is sent. Run once with no answers at all. It ends by itself after 86.5 s, within 0.5. With reduced motion on, the slit-lamp step has no moving band. In the ordinary step the band covers at most 15 percent of the pixels in every captured frame.
-9. Milestone 5, normal and wide view. Start at E, then K. Enter all seven study rooms and leave again. Expect plates 2109 to 2115 and 4 × 4 = 16 chairs in the four new rooms. Confirm the block's old invisible wall is gone. Start at S and press the right-hand button. The shelf goes from u 10.662 to 12.056, which is 1.394 m, in 1.394 ÷ 0.25 = 5.58 s, within 0.1. Its books move with it and the wide view shows a 2.912 m aisle.
+9. Milestone 5, normal and wide view. Start at E, then K. Enter all seven study rooms and leave again. Expect plates 2109 to 2115 and 4 × 4 = 16 chairs in the four new rooms. Confirm the block's old invisible wall is gone. Start at S and press the left-hand button. The shelf goes from u 10.662 to 12.056, which is 1.394 m, in 1.394 ÷ 0.25 = 5.58 s, within 0.1. Its books move with it and the wide view shows a 2.912 m aisle.
 10. Milestone 5, edge case. Stand a test resident in the closing aisle and press the button. The shelf stops between 0.05 and 0.06 m from the body, the light turns red and the resident does not move. Press again while the resident stays. It does not start. At Saturday 21:00 the entry pair is locked from the corridor and opens from inside. At Saturday 20:50 the lights dip once.
-11. Milestone 6, normal and wide view. Start at M. Both new cases and all present exhibits are lit, the stand reads as written and six exhibits answer E. Every card can be read in the close look. At A3 and A1 count the frames by year. Expect 18 + 3 + 3 + 18 = 42 on floor 3 and 32 + 12 + 12 = 56 on floor 1. None of the ten missing years has a frame. Start at F at 12:59:58, order a coffee and wait. The order finishes, and the grille then reaches the counter in 6 s.
+11. Milestone 6, normal and wide view. Start at M. Both new cases and all present exhibits are lit, the stand reads as written and six exhibits answer E. Every card can be read in the close look. At A3, A1 and A2 count the frames by year, and find solid wall behind every frame. Expect 18 + 3 + 3 + 18 = 42 on floor 3 and 32 + 24 = 56 on floor 1. None of the ten missing years has a frame. Start at F at 12:59:58, order a coffee and wait. The order finishes, and the grille then reaches the counter in 6 s.
 12. Milestone 6, edge case. Put a cup on the counter under the closing grille. The grille stops between 0.05 and 0.06 m above it and tries again after 2 s. The cup does not move. Remove the clock. The counter is open and the public-use part of `tests/optometry.test.mjs` passes. At 13:10 sit at all ten café chairs in turn. Each one works.
-13. Milestone 7, normal and wide view. From G at 13:00 and again at 21:00, minute 1,260, see the real lobby and café fittings through the glass, with the same furniture as inside. The frit never crosses eye height at 1.60 m. Walk without a reset from Lot X, calling the desk, through the library, up to room 402, down to Alumni Hall, the museum and the café, and out by the front. Every floor change is a stair or lift ride, and no step changes height by more than 0.081 m.
+13. Milestone 7, normal and wide view. From J and G at 13:00 and again at 21:00, minute 1,260, see the real lobby and café fittings through the glass, with the same furniture as inside. The blinds cover the closed space under the library, and no gap, sky or shelf underside shows. The frit never crosses eye height at 1.60 m. Walk without a reset from Lot X, calling the desk, through the library, up to room 402, down to Alumni Hall, the museum and the café, and out by the front. Every floor change is a stair or lift ride, and no step changes height by more than 0.081 m.
 14. Milestone 7, edge case. Break one Lot X pane, one exam chair, one chart, one lens head, one study-room pane and one museum case. Only those parts change. Step through the broken Lot X pane. Ask for an exam in the bay with no chart and no lens head, and expect no offer. Save, reload and find the same six parts broken. Repair them and compare with the first captures.
-15. Milestone 7, reduced detail. At C, R, M, A1, S and G capture the automatic detail level and forced full detail from the same camera, without the HUD. Repeat with the camera moved back 12, 30 and 60 m along its own line wherever the view is not blocked, and list the blocked ones. Every pixel must have the same coverage and differ by at most 1 in 255 in each colour channel.
-16. Milestone 7, cost. At the same six poses read draw calls and triangles straight after `render()` with this item's parts shown and then hidden. The difference stays within the Budgets section: at C and R at most 28 calls and 418,000 triangles for colour and the same again for one shadow pass. Count texture memory from the actual compressed files and require at most 18.175424 MB. Then run 600 unfrozen frames at R at 10:40, timing `update` and `render` with `performance.now()` and a one-pixel read to finish the frame. The median may rise by at most 1.5 ms over the same run with the item hidden. That limit is chosen as under a tenth of a 60-per-second frame, 16.7 ms. Afterwards leave and return ten times. The number of live rooms, listeners and textures is the same as after the first visit.
+15. Milestone 7, reduced detail. At C, R, M, A1, S and J capture the automatic detail level and forced full detail from the same camera, without the HUD. Repeat with the camera moved back 12, 30 and 60 m along its own line wherever the view is not blocked, and list the blocked ones. Every pixel must have the same coverage and differ by at most 1 in 255 in each colour channel.
+16. Milestone 7, cost. At the same six poses read draw calls and triangles straight after `render()` with this item's parts shown and then hidden. The difference stays within the Budgets section: at C and R at most 28 calls and 418,000 triangles for colour and the same again for one shadow pass. Count texture memory from the actual compressed files and require at most 18.175424 MB. Then run 600 unfrozen frames at R at 10:40, timing `update` and `render` with `performance.now()` and a one-pixel read to finish the frame. The median may rise by at most 1.5 ms over the same run with the item hidden. That limit is chosen as under a tenth of a 16.7 ms frame. Afterwards leave and return ten times. The number of live rooms, listeners and textures is the same as after the first visit.
 
 ## Out of scope
 
@@ -394,6 +400,6 @@ Take the normal view from the player's camera. Take the wide view from a second 
 - The simulation lab and rooms 439 and 440 have no public position, so they are not built.
 - Lift cars and the second lift belong to building-elevators. Washrooms belong to the plumbing and washroom items.
 - Vending machines belong to campus-vending-microwaves and pay phones to payphones.
-- Student lives, enrolment and grades belong to uw-undergraduate-routines and uw-course-timetable. Room booking and loans belong to library-services.
-- Building-wide locks and the front doors' hours belong to building-access-hours. Cards and keys belong to property-access-and-keys.
+- Student lives and enrolment belong to uw-undergraduate-routines and uw-course-timetable, and room booking and loans to library-services.
+- Other building locks belong to building-access-hours, and keys to property-access-and-keys.
 - Real eye tests, prescriptions and medical advice are not part of the game.
