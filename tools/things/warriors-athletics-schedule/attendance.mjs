@@ -38,9 +38,9 @@ async function cost(page,view){
  },wide[view])
 }
 const p95=(busy,base)=>busy.map((t,i)=>Math.max(0,t-base[i])/100).sort((a,b)=>a-b)[94]
-export async function gateReplay({page,out,ready}){
+export async function gateReplay({page,out,ready,shut}){
  const rows={}
- const hold=(name,row)=>{rows[name]=row;writeFileSync(join(out,'gate-taps.json'),JSON.stringify(rows,null,2));return row}
+ const hold=(name,row)=>{rows[name]=row;writeFileSync(join(out,shut?'gate-closed.json':'gate-taps.json'),JSON.stringify(rows,null,2));return row}
  const install=()=>page.evaluate(()=>{
   const qa=athleticsQA,t=window.trial={card:{credential:'valid',paid:true},notices:[]}
   qa.bind('watcard',{credential:(actor,site)=>actor==='player'&&site==='pac'?t.card:actor.startsWith('p0')?{credential:'missing',paid:true}:undefined})
@@ -85,6 +85,18 @@ export async function gateReplay({page,out,ready}){
  const faults=[],step=async(name,fn)=>{try{await fn()}catch(error){faults.push(name+': '+error.message);console.error('gate case',name,error.stack)}
   for(const k of ['e','a','w'])await page.keyboard.up(k)}
  await install()
+ // Over the winter break the reader refuses a good card and says when PAC opens again.
+ if(shut){
+  await step('closed',async()=>{
+   await begin();await tap(false)
+   const row=hold('closed',await to(.45)),words=await page.evaluate(()=>document.body.innerText)
+   hold('words',words.split('\n').filter(x=>/PAC/.test(x)))
+   await page.screenshot({path:join(out,'gate-closed-message.jpg'),quality:95})
+   assert.equal(events(row,'refusal')[0]?.reason,'Access denied');assert(!row.lanes[0].grants.length&&row.lanes[0].lamp==='red'&&!row.visits.length)
+   assert.match(words,/PAC closed · Opens .*4.*6:00/)
+  })
+  return {cases:Object.keys(rows),faults}
+ }
  for(const touch of [false,true])await step(touch?'touch':'keyboard',async()=>{
   const name=touch?'touch':'keyboard',start=await begin()
   await tap(touch)
@@ -119,7 +131,7 @@ export async function gateReplay({page,out,ready}){
   await begin();await tap(false);await to(.25);await page.evaluate(()=>{trial.card={credential:'revoked',paid:true}})
   const revoked=hold('revoked',await to(.45))
   assert.deepEqual(events(revoked,'sound').map(e=>[e.hz,e.pulses]),[[220,2]]);assert.equal(revoked.lanes[0].grants.length,0);assert.equal(revoked.lanes[0].lamp,'red')
-  await picture(page,out,'gate-revoked','gate')
+  await picture(page,out,'gate-revoked','gate');await page.screenshot({path:join(out,'gate-revoked-message.jpg'),quality:95})
  })
  await step('blur',async()=>{
   await begin();await tap(false);await to(.2);await page.evaluate(()=>dispatchEvent(new Event('blur')))

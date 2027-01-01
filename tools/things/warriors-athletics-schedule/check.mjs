@@ -15,10 +15,8 @@ await withViewBuild(out,async root=>{
  try{
   const [line]=await once(server.stdout,'data')
   browser=await chromium.launch({channel:'chrome',args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
-  const epoch=Date.parse('2026-10-06T17:00Z')
-  for(const field of process.env.ONLY?[process.env.ONLY==='field']:[true,false]){
-   const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1})
-   const log=[]
+  async function open(epoch){
+   const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1}),log=[]
    page.on('pageerror',e=>console.error(e.message))
    page.on('console',m=>{if(m.type()==='error'&&log.length<5){log.push(m.text().slice(0,450));console.error(log.at(-1))}})
    await page.route('**/conditions',r=>r.fulfill({json:{clock:epoch,report:null}}))
@@ -33,8 +31,12 @@ await withViewBuild(out,async root=>{
    await page.goto(line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa')
    const ready=()=>page.waitForFunction(()=>window.walk?.things.ready&&document.body.classList.contains('ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0',null,{timeout:120000})
    await ready()
+   return {page,log,ready}
+  }
+  for(const field of process.env.ONLY?[process.env.ONLY==='field']:[true,false]){
+   const {page,log,ready}=await open(Date.parse('2026-10-06T17:00Z'))
    if(stage==='2'){
-    const prepare=()=>page.evaluate(async legacy=>{
+    const prepare=(target=page)=>target.evaluate(async legacy=>{
      const w=walk
      await w.things.ready;await document.fonts.ready
      if(!window.athleticsQA?.ready)throw Error(JSON.stringify(w.things.trace().filter(r=>r.error)).slice(0,1100))
@@ -62,6 +64,10 @@ await withViewBuild(out,async root=>{
     }else{
      const gate=await gateReplay(input)
      console.log('gate',gate.cases.join(' '));faults.push(...gate.faults)
+     const winter=await open(Date.parse('2026-12-26T18:00Z'))
+     await prepare(winter.page)
+     const shut=await gateReplay({...input,page:winter.page,shut:true})
+     faults.push(...shut.faults,...winter.log);await winter.page.close()
     }
     await budget(input)
     assert.deepEqual(faults,[])
